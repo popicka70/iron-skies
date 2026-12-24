@@ -772,6 +772,7 @@ public partial class Main : Node3D
         }
 
         UpdateHud();
+        UpdateIceWarning();
 
         if (_cockpitAuditDir is not null && !_cockpitAuditStarted && _tick >= _cockpitAuditStart)
         {

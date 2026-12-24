@@ -8,7 +8,7 @@ public sealed class WeatherGeneratorTests
 {
     private static readonly string Root = ShippedWeather.Root;
     private static readonly CloudTypeCatalog Catalog = CloudTypeCatalog.LoadFromFile(Path.Combine(Root, "catalog", "cloud-types.json"));
-    private static readonly WeatherGenerator Generator = Load();
+    internal static readonly WeatherGenerator Generator = Load();
     private static readonly WeatherRequest Normandy = new(49.27, -0.36, WeatherRequest.MiddleOf(6), 9.0);
 
     private static WeatherGenerator Load() => new(

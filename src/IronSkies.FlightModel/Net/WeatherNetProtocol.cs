@@ -13,6 +13,9 @@ public sealed class NetWeatherMap
     /// <summary>Simulation time of the server when it sent the message; clouds and fronts depend on it.</summary>
     public required double ServerTimeSec { get; init; }
 
+    /// <summary>What the weather does to aircraft; nothing in messages from before version 5.</summary>
+    public required WeatherEffects Effects { get; init; }
+
     public string PresetName => Preset.Name;
 
     public WeatherPreset ToPreset() => Preset;
@@ -34,7 +37,7 @@ public static class WeatherNetProtocol
     /// Raise this when the layout changes, and also when the same message would produce another sky or
     /// wind: a server and a client that disagree must not fly together.
     /// </summary>
-    public const byte Version = 4;
+    public const byte Version = 5;
 
     public const int MaxMessageBytes = 24 * 1024;
     public const int MaxCloudLayersPerScope = 64;
@@ -58,7 +61,8 @@ public static class WeatherNetProtocol
     /// Encodes a preset. Throws <see cref="ArgumentException"/> with a readable reason when it does not
     /// fit; the preset loader therefore refuses such a map before anybody can choose it.
     /// </summary>
-    public static byte[] Encode(WeatherPreset preset, ulong sessionSeed, double serverTimeSec = 0.0)
+    public static byte[] Encode(
+        WeatherPreset preset, ulong sessionSeed, double serverTimeSec = 0.0, WeatherEffects effects = WeatherEffects.All)
     {
         ArgumentNullException.ThrowIfNull(preset);
         using var stream = new MemoryStream();
@@ -67,6 +71,7 @@ public static class WeatherNetProtocol
         w.Write(Version);
         w.Write(sessionSeed);
         w.Write(double.IsFinite(serverTimeSec) ? serverTimeSec : 0.0);
+        w.Write((byte)(effects & WeatherEffects.All));
         WriteState(w, preset);
         w.Write((byte)preset.Regions.Count);
         foreach (WeatherRegion r in preset.Regions)
@@ -144,7 +149,7 @@ public static class WeatherNetProtocol
     }
 
     /// <summary>
-    /// Decodes versions 2 to 4, and version 1 for sessions saved before spec 0082. A client must refuse other
+    /// Decodes versions 2 to 5, and version 1 for sessions saved before spec 0082. A client must refuse other
     /// versions first, see <see cref="IsOtherVersion"/>. Damaged data gives false and never throws.
     /// </summary>
     public static bool TryDecode(byte[]? data, out NetWeatherMap map)
@@ -163,13 +168,14 @@ public static class WeatherNetProtocol
             bool packed = data[1] >= 2;
             ulong seed = r.ReadUInt64();
             double serverTime = packed ? r.ReadDouble() : 0.0;
+            WeatherEffects effects = data[1] >= 5 ? (WeatherEffects)r.ReadByte() & WeatherEffects.All : WeatherEffects.None;
             WeatherPreset preset = ReadPreset(r, packed, hasTimeline: data[1] >= 4);
             if (stream.Position != stream.Length || !double.IsFinite(serverTime))
             {
                 return false;
             }
 
-            map = new NetWeatherMap { Preset = preset, SessionSeed = seed, ServerTimeSec = serverTime };
+            map = new NetWeatherMap { Preset = preset, SessionSeed = seed, ServerTimeSec = serverTime, Effects = effects };
             return true;
         }
         catch (Exception error) when (error is EndOfStreamException or ArgumentException or InvalidDataException)

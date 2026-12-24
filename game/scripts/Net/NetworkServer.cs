@@ -768,7 +768,7 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
         byte[]? weather = System.Text.Encoding.UTF8.GetByteCount(_weather.Name) <= 255
             ? NetProtocol.EncodeWeather(_weather, _weatherSeed)
             : null;
-        byte[] weatherMap = WeatherNetProtocol.Encode(_weather, _weatherSeed, _simStep / 240.0);
+        byte[] weatherMap = WeatherNetProtocol.Encode(_weather, _weatherSeed, _simStep / 240.0, WeatherEffects);
         byte[] welcome = IsGlobe ? GlobeNetProtocol.EncodeWelcome(playerId, state, loadout?.Name ?? "")
             : NetProtocol.EncodeWelcome(playerId, state);
         if (IsGlobe)
@@ -1376,20 +1376,6 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
         owner.Targets[victim.Id] = target;
         owner.Sim.AddTarget(target);
     }
-
-    /// <summary>
-    /// Samples the server-owned weather preset at the aircraft's geodetic position and
-    /// height above terrain (spec 0012 step 7 + spec 0024 regional weather). Calm leaves
-    /// both at zero, so the default (calm) server is byte-identical to the pre-spec path.
-    /// </summary>
-    private void ApplyWeather(AircraftSimulator sim, IGroundSurface ground, GlobeFlight? globe = null) =>
-        WeatherPresetDiscovery.ApplyWeatherToSim(
-            sim,
-            _weather,
-            ground,
-            GlobeOrigin ?? DefaultWeatherOrigin,
-            _simStep / 240.0,
-            globe);
 
     private AircraftState SpawnState(byte playerId, AircraftDefinition definition, IGroundSurface terrain)
     {

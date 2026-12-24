@@ -40,6 +40,9 @@ public static class GameSettings
     /// <summary>Diagnostic (<c>--head-tracking-sampling latest|interpolate</c>, never saved): spec 0038 L7.</summary>
     public static HeadTrackingSampling HeadTrackingSampling { get; set; } = HeadTrackingSampling.Interpolate;
     public static bool CockpitCameraShakeEnabled { get; set; }
+
+    /// <summary>Ice on aircraft in solo flights and on servers of this computer (spec 0087).</summary>
+    public static bool IcingEnabled { get; set; } = true;
     /// <summary>Armoured windscreen refraction (periscope lift through the thick flat front panel).</summary>
     public static bool ArmoredGlassRefractionEnabled { get; set; } = true;
 
@@ -113,6 +116,7 @@ public static class GameSettings
         HeadTrackingTranslationEnabled = (bool)config.GetValue("head_tracking", "translation_enabled", true);
         HeadTrackingRollEnabled = (bool)config.GetValue("head_tracking", "roll_enabled", true);
         CockpitCameraShakeEnabled = (bool)config.GetValue("game", "cockpit_camera_shake", false);
+        IcingEnabled = (bool)config.GetValue("game", "icing", true);
         ArmoredGlassRefractionEnabled = (bool)config.GetValue("game", "armored_glass_refraction", true);
 
         string colorVisionRaw = (string)config.GetValue("accessibility", "color_vision_mode", "default");
@@ -172,6 +176,7 @@ public static class GameSettings
         config.SetValue("head_tracking", "translation_enabled", HeadTrackingTranslationEnabled);
         config.SetValue("head_tracking", "roll_enabled", HeadTrackingRollEnabled);
         config.SetValue("game", "cockpit_camera_shake", CockpitCameraShakeEnabled);
+        config.SetValue("game", "icing", IcingEnabled);
         config.SetValue("game", "armored_glass_refraction", ArmoredGlassRefractionEnabled);
 
         config.SetValue("accessibility", "color_vision_mode", AccessibilityModel.ToConfigString(ColorVision));
@@ -328,6 +333,10 @@ public static class GameSettings
             else if (arg == "--camera-shake")
             {
                 CockpitCameraShakeEnabled = true;
+            }
+            else if (arg is "--icing" or "--no-icing")
+            {
+                IcingEnabled = arg == "--icing";
             }
             else if (arg == "--no-camera-shake")
             {

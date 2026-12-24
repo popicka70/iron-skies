@@ -492,69 +492,39 @@ public partial class Main : Node3D
         return false;
     }
 
-    private (AircraftState State, Vec3 Ecef) NearestEnemyState(Wingman wingman)
+    private bool TryFindVisibleEnemy(
+        Wingman wingman, WeatherCloudLineOfSight sight, out AircraftState state, out Vec3 ecef)
     {
-        Enemy? best = null;
-        AircraftState? bestState = null;
-        Vec3 bestEcef = default;
+        AircraftState? best = null;
+        ecef = default;
         double bestDistance = double.MaxValue;
         foreach (Enemy enemy in _enemies)
         {
-            if (enemy.Down)
-            {
-                continue;
-            }
-
-            double distance = wingman.Globe is { } ownship
-                ? (enemy.Target.Position - ownship.PositionEcef).Length
-                : (enemy.Sim.State.Position - wingman.Sim.State.Position).Length;
-            if (distance < bestDistance)
-            {
-                bestDistance = distance;
-                best = enemy;
-            }
+            if (!enemy.Down)
+                Consider(enemy.Sim.State, enemy.Target, ref ecef);
         }
 
         foreach (Bomber bomber in _bombers)
         {
-            if (bomber.Down)
+            if (!bomber.Down)
+                Consider(bomber.Sim.State, bomber.Target, ref ecef);
+        }
+
+        state = best!;
+        return best is not null;
+
+        void Consider(AircraftState candidate, DamageTarget target, ref Vec3 bestEcef)
+        {
+            Vec3 own = wingman.Sim.State.Position;
+            double distance = wingman.Globe is { } flight
+                ? (target.Position - flight.PositionEcef).Length
+                : (candidate.Position - own).Length;
+            if (distance < bestDistance && sight.IsClear(
+                    own, wingman.Globe?.GridDirectionTo(target.Position) ?? candidate.Position - own))
             {
-                continue;
-            }
-
-            double distance = wingman.Globe is { } ownship
-                ? (bomber.Target.Position - ownship.PositionEcef).Length
-                : (bomber.Sim.State.Position - wingman.Sim.State.Position).Length;
-            if (distance < bestDistance)
-            {
-                bestDistance = distance;
-                bestState = bomber.Sim.State;
-                bestEcef = bomber.Target.Position;
+                (bestDistance, best, bestEcef) = (distance, candidate, target.Position);
             }
         }
-
-        if (bestState is not null)
-        {
-            return (bestState, bestEcef);
-        }
-
-        if (best is not null)
-        {
-            return (best.Sim.State, best.Target.Position);
-        }
-
-        Vec3 forward = _sim.State.Orientation.Rotate(Vec3.UnitX);
-        Vec3 right = _sim.State.Orientation.Rotate(Vec3.UnitY);
-        Vec3 point = _sim.State.Position + forward * 100.0
-            + right * (wingman.Side * 120.0);
-        return (new AircraftState
-        {
-            Position = point,
-            VelocityEnu = _sim.State.VelocityEnu,
-            Orientation = _sim.State.Orientation,
-            MassKg = _definition.MassKg,
-            FuelKg = _definition.FuelMassKg,
-        }, _globeNavigation?.GridToEcef(point) ?? default);
     }
 
     private GlobeFlight? CreateCombatFlight(AircraftState state, AircraftDefinition definition) =>

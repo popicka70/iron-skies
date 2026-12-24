@@ -141,6 +141,8 @@ public sealed partial class MultiplayerMain : Node3D
     // per-aircraft gust seed so prediction does not drift. Null until the message lands.
     private WeatherPreset? _weatherPreset;
     private ulong _weatherSessionSeed;
+    private AircraftWeather? _aircraftWeather;
+    private IceWarning _iceWarning;
     private double _weatherTimeOffsetSec;
     private bool _weatherReceived;
     private bool _weatherMapReceived;
@@ -492,6 +494,7 @@ public sealed partial class MultiplayerMain : Node3D
                 SessionSmokeMutate = sessionSmokeMutate,
                 DisableAaa = HasFlag("--no-aaa"),
                 TrafficDensity = GameSettings.TrafficDensity,
+                WeatherEffects = AircraftWeather.FromSettings(),
             };
             AddChild(_server);
             GD.Print(CloudFields.Describe(weather, weatherSeed, _map.Meta.Origin, 0.0));
@@ -926,6 +929,8 @@ public sealed partial class MultiplayerMain : Node3D
         {
             _hudTimer = 0.0;
             UpdateHud();
+            if (_localSim is not null && AircraftWeather.Text(_iceWarning.Update(_localSim.IceDragShare)) is { } ice)
+                ShowHeadTrackStatus(ice, 6.0);
             if (_hasWelcome && _localSim is not null && _telemetryGraphPanel is not null)
             {
                 double frameMs = _graphMaxFrameMs > 0.0 ? _graphMaxFrameMs : _graphLastFrameMs;

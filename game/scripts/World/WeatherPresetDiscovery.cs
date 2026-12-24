@@ -125,46 +125,73 @@ public static class WeatherPresetDiscovery
             visibility);
     }
 
+    /// <summary>
+    /// Sets wind, turbulence, icing and runway grip of one aircraft for its next step. Without
+    /// <paramref name="effects"/> it sets only the average wind and turbulence of the weather.
+    /// </summary>
     internal static void ApplyWeatherToSim(
         AircraftSimulator sim,
         WeatherPreset preset,
         IGroundSurface ground,
         TerrainOrigin origin,
         double simTimeSec,
-        GlobeFlight? globe = null)
+        GlobeFlight? globe = null,
+        AircraftWeather? effects = null)
     {
+        sim.Icing = default;
+        sim.Runway = RunwayCondition.Dry;
+        sim.IcingEnabled = effects is not null && (effects.Effects & WeatherEffects.Icing) != 0;
+        bool local = effects is not null && effects.Matters(preset);
         if (!preset.Varies)
         {
-            if (preset.Profile is null
-                && preset.SurfaceWindSpeedMs <= 0.0
-                && preset.SurfaceTurbulence <= 0.0
-                && preset.TurbulenceFloor <= 0.0)
-            {
-                sim.WindVelocityEnu = Vec3.Zero;
-                sim.TurbulenceIntensity = 0.0;
-                return;
-            }
+            ApplyUniformWind(sim, preset, ground, globe);
+        }
 
-            double agl = globe is not null
-                ? globe.HeightAboveGround
-                : WeatherPreset.WindAltitudeAgl(
-                    sim.State.AltitudeMeters,
-                    ground.HeightAt(sim.State.Position.X, sim.State.Position.Y));
-            Vec3 wind = preset.WindAt(agl, globe?.PositionMsl.Height ?? sim.State.AltitudeMeters);
-            sim.WindVelocityEnu = globe is not null
-                ? globe.TrueEnuToLocal(wind)
-                : wind;
-            sim.TurbulenceIntensity = preset.TurbulenceAt(agl);
+        if (!preset.Varies && !local)
+        {
             return;
         }
 
         (double latDeg, double lonDeg, double altMslM, double groundHeightM) =
             ResolveSampleCoords(sim, ground, origin, globe);
         WeatherSample sample = preset.SampleAt(latDeg, lonDeg, altMslM, simTimeSec, groundHeightM);
+        if (preset.Varies)
+        {
+            sim.WindVelocityEnu = globe is not null
+                ? globe.TrueEnuToLocal(sample.WindVelocityEnu)
+                : sample.WindVelocityEnu;
+            sim.TurbulenceIntensity = sample.TurbulenceIntensity;
+        }
+
+        if (local)
+        {
+            effects!.Apply(sim, preset, in sample, groundHeightM, simTimeSec, globe);
+        }
+    }
+
+    private static void ApplyUniformWind(
+        AircraftSimulator sim, WeatherPreset preset, IGroundSurface ground, GlobeFlight? globe)
+    {
+        if (preset.Profile is null
+            && preset.SurfaceWindSpeedMs <= 0.0
+            && preset.SurfaceTurbulence <= 0.0
+            && preset.TurbulenceFloor <= 0.0)
+        {
+            sim.WindVelocityEnu = Vec3.Zero;
+            sim.TurbulenceIntensity = 0.0;
+            return;
+        }
+
+        double agl = globe is not null
+            ? globe.HeightAboveGround
+            : WeatherPreset.WindAltitudeAgl(
+                sim.State.AltitudeMeters,
+                ground.HeightAt(sim.State.Position.X, sim.State.Position.Y));
+        Vec3 wind = preset.WindAt(agl, globe?.PositionMsl.Height ?? sim.State.AltitudeMeters);
         sim.WindVelocityEnu = globe is not null
-            ? globe.TrueEnuToLocal(sample.WindVelocityEnu)
-            : sample.WindVelocityEnu;
-        sim.TurbulenceIntensity = sample.TurbulenceIntensity;
+            ? globe.TrueEnuToLocal(wind)
+            : wind;
+        sim.TurbulenceIntensity = preset.TurbulenceAt(agl);
     }
 
     internal static (double SpeedMs, double DirectionDeg) SampleSurfaceWind(

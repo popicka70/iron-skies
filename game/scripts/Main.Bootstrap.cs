@@ -690,7 +690,7 @@ public partial class Main : Node3D
         // mission only needs to know which id to spawn.
         LoadingScreen.Step(LocalizationService.Tr("loading.step.arming"));
         _definition = LoadAircraft(playerAircraft);
-        _loadoutName = _replayData?.Globe?.Loadout ?? (_strikeTest
+        _loadoutName = _replayData?.Globe?.Loadout ?? _replayData?.Start?.Loadout ?? (_strikeTest
             ? "2x500lb+108gal"
             : _destructionTest ? "2x1000lb"
             : ReadUserOption("--loadout") ?? LaunchConfig.CurrentLoadout);

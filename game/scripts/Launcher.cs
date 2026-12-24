@@ -219,6 +219,7 @@ public sealed partial class Launcher : Control
     private SpinBox _headTrackingPortSpin = null!;
     private CheckBox _headTracking6DofCheck = null!;
     private CheckBox _cockpitCameraShakeCheck = null!;
+    private CheckBox _icingCheck = null!;
     private CheckBox _armoredGlassRefractionCheck = null!;
     private OptionButton _graphicsQualityOption = null!;
     private OptionButton _antiAliasingOption = null!;

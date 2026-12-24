@@ -16,7 +16,9 @@ public readonly record struct EngineControlFrame(
     bool Feathered,
     bool Failed);
 
-public readonly record struct GlobeReplayInput(Vec3 Wind, double Turbulence);
+/// <summary>Weather at the aircraft in one step. Recordings before version 8 hold only wind and turbulence.</summary>
+public readonly record struct GlobeReplayInput(
+    Vec3 Wind, double Turbulence, IcingConditions Icing = default, RunwayCondition? Runway = null);
 
 /// <summary>Exact initial Cartesian state, including the unrounded body axes.</summary>
 public sealed record GlobeReplayFrame(
@@ -55,7 +57,13 @@ public sealed class ReplayData
     /// starts at weather time 0. Null in recordings from before version 7.
     /// </summary>
     public byte[]? Weather { get; init; }
+
+    /// <summary>Null in recordings from before version 8; a globe flight has its own in <see cref="Globe"/>.</summary>
+    public ReplayStart? Start { get; init; }
 }
+
+/// <summary>Setup of the aircraft at the start of a flat flight.</summary>
+public readonly record struct ReplayStart(double Gear, double Flap, string Loadout);
 
 /// <summary>Binary replay codec. Little-endian, one versioned stream.</summary>
 public static class ReplayCodec
@@ -68,6 +76,7 @@ public static class ReplayCodec
     private const byte Version5 = 5;
     private const byte Version6 = 6;
     private const byte Version7 = 7;
+    private const byte Version8 = 8; // start setup; releases in flat flights; icing and runway in globe inputs
     private const int MaxWeatherBytes = 1024 * 1024;
     private const int GlobeControlsSize = 12 * sizeof(double) + 4 + 4 * sizeof(double);
 
@@ -95,7 +104,7 @@ public static class ReplayCodec
         }
 
         byte version = replay.Weather is not null
-            ? Version7
+            ? Version8
             : hasBrakes ? Version6
             : replay.Globe is not null ? Version5 : hasEngines ? Version4 : Version3;
 
@@ -107,10 +116,20 @@ public static class ReplayCodec
         writer.Write(replay.Dt);
         writer.Write(replay.InitialHealth);
         WriteState(writer, replay.InitialState);
-        if (version == Version7)
+        if (version >= Version7)
         {
             writer.Write(replay.Weather!.Length);
             writer.Write(replay.Weather);
+        }
+        if (version >= Version8)
+        {
+            writer.Write(replay.Start is not null);
+            if (replay.Start is { } start)
+            {
+                writer.Write(start.Gear);
+                writer.Write(start.Flap);
+                writer.Write(start.Loadout);
+            }
         }
         if (version >= Version6)
         {
@@ -149,12 +168,25 @@ public static class ReplayCodec
                 writer.Write(c.BrakeLeft);
                 writer.Write(c.BrakeRight);
             }
-            if (replay.GlobeInputs is { } inputs)
+            if (version >= Version8 || replay.GlobeInputs is not null)
             {
                 writer.Write(c.Release);
                 writer.Write(c.Jettison);
+            }
+            if (replay.GlobeInputs is { } inputs)
+            {
                 WriteVector(writer, inputs[frame].Wind);
                 writer.Write(inputs[frame].Turbulence);
+                if (version >= Version8)
+                {
+                    IcingConditions icing = inputs[frame].Icing;
+                    RunwayCondition runway = inputs[frame].Runway ?? RunwayCondition.Dry;
+                    writer.Write(icing.LiquidWaterGm3);
+                    writer.Write(icing.DropDiameterUm);
+                    writer.Write(icing.TemperatureC);
+                    writer.Write(runway.Braking);
+                    writer.Write(runway.AddedRolling);
+                }
             }
 
             if (!hasEngines)
@@ -196,7 +228,7 @@ public static class ReplayCodec
             }
 
             byte version = reader.ReadByte();
-            if (version is < Version1 or > Version7)
+            if (version is < Version1 or > Version8)
             {
                 return false;
             }
@@ -207,7 +239,7 @@ public static class ReplayCodec
             AircraftState state = ReadState(reader);
             GlobeReplayFrame? globe = null;
             byte[]? weather = null;
-            if (version == Version7)
+            if (version >= Version7)
             {
                 int weatherLength = reader.ReadInt32();
                 if (weatherLength is <= 0 or > MaxWeatherBytes)
@@ -220,6 +252,18 @@ public static class ReplayCodec
                 {
                     return false;
                 }
+            }
+
+            ReplayStart? start = null;
+            if (version >= Version8 && reader.ReadBoolean())
+            {
+                var setup = new ReplayStart(reader.ReadDouble(), reader.ReadDouble(), reader.ReadString());
+                if (setup.Gear is not (>= 0.0 and <= 1.0) || setup.Flap is not (>= 0.0 and <= 1.0))
+                {
+                    return false;
+                }
+
+                start = setup;
             }
 
             bool engineData;
@@ -292,14 +336,32 @@ public static class ReplayCodec
                     BrakeLeft: brakeLeft,
                     BrakeRight: brakeRight);
 
-                if (globeInputs is not null)
+                if (version >= Version8 || globeInputs is not null)
                 {
                     frames[i] = frames[i] with { Release = reader.ReadBoolean(), Jettison = reader.ReadBoolean() };
+                }
+
+                if (globeInputs is not null)
+                {
                     Vec3 wind = ReadVector(reader);
                     double turbulence = reader.ReadDouble();
                     if (!Finite(wind) || !double.IsFinite(turbulence) || turbulence < 0)
                         return false;
-                    globeInputs[i] = new(wind, turbulence);
+                    IcingConditions icing = default;
+                    RunwayCondition? runway = null;
+                    if (version >= Version8)
+                    {
+                        icing = new IcingConditions(reader.ReadDouble(), reader.ReadDouble(), reader.ReadDouble());
+                        var grip = new RunwayCondition(reader.ReadDouble(), reader.ReadDouble());
+                        runway = grip;
+                        if (!double.IsFinite(icing.LiquidWaterGm3 + icing.DropDiameterUm + icing.TemperatureC)
+                            || grip.Braking is not (>= 0.0 and <= 1.0) || grip.AddedRolling is not (>= 0.0 and <= 1.0))
+                        {
+                            return false;
+                        }
+                    }
+
+                    globeInputs[i] = new(wind, turbulence, icing, runway);
                 }
 
                 if (engineFrames is null)
@@ -335,6 +397,7 @@ public static class ReplayCodec
                 Globe = globe,
                 GlobeInputs = globeInputs,
                 Weather = weather,
+                Start = start,
             };
             if ((globe is not null || version >= Version6) && stream.Position != stream.Length)
             {

@@ -53,6 +53,9 @@ public sealed class AircraftDefinition
     /// </summary>
     public double GroundEffectStrength { get; init; }
 
+    /// <summary>Equipment against ice (spec 0087); none by default.</summary>
+    public IceProtection IceProtection { get; init; }
+
     /// <summary>
     /// Propwash-on-tail factor, 0 (default) … 1. The slipstream raises the dynamic
     /// pressure used for the <em>elevator and rudder</em> control moments only, by

@@ -166,6 +166,7 @@ public partial class Main : Node3D
         public PursuitPilot Pilot { get; } = new();
         public int Side;
         public bool Down;
+        public TargetMemory LastSeen;
         public RenderPoseTrack Pose;
     }
 
@@ -452,7 +453,6 @@ public partial class Main : Node3D
     private PolicyNetwork? _learnedAiPolicy;
     private LearnedPilot? _playerLearnedPilot;
     private readonly Dictionary<AiPilotPersonality, PolicyNetwork> _learnedAiPolicies = new();
-    private WeatherCloudLineOfSight? _aiCloudSight;
     private bool _takeoffTest;
     private bool _takeoffTrace;
     private int _takeoffTraceEvery = 1;
@@ -736,6 +736,7 @@ public partial class Main : Node3D
     private ulong _globeReplayRolling;
     private string _replayTerrainIdentity = "";
     private AircraftState? _recordInitial;
+    private ReplayStart _recordStart;
     private double _recordInitialHealth;
     private bool _replaying;
     private int _replayIndex;

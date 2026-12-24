@@ -206,7 +206,13 @@ public partial class Main : Node3D
         _sim = new AircraftSimulator(
             _definition, initial, _globeFlight ?? _ground,
             obstacles: SimBridge.ObstaclesFor(_obstacles, _globeFlight),
-            loadout: _globeFlight is null ? null : _loadout, storeCatalogue: StoreCatalog.Catalogue);
+            loadout: _globeFlight is null && _replayData.Start is null ? null : _loadout,
+            storeCatalogue: StoreCatalog.Catalogue);
+        if (_replayData.Start is { } start)
+        {
+            _sim.State.MassKg = _replayData.InitialState.MassKg;
+            _sim.SetGearAndFlaps(start.Gear, start.Flap);
+        }
         if (_replayData.Globe is { } globeFrame)
         {
             _sim.State.MassKg = _replayData.InitialState.MassKg;
