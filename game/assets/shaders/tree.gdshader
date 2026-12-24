@@ -141,12 +141,12 @@ void fragment() {
         }
     }
     vec4 texel = texture(albedo_tex, UV);
+    // Never write ALPHA_ANTIALIASING_EDGE here: it moves the crowns to the transparent pass, where they
+    // are drawn after the clouds, without rain or fog in front of them, and over smoke and glass.
     ALPHA = texel.a;
     ALPHA_SCISSOR_THRESHOLD = v_blast_defoliate > 0.001
         ? mix(alpha_scissor, 0.95, clamp(v_blast_defoliate * 0.92, 0.0, 0.96))
         : alpha_scissor;
-    ALPHA_ANTIALIASING_EDGE = 0.35;
-    ALPHA_TEXTURE_COORDINATE = UV * vec2(1024.0, 1024.0);
     vec3 lit_normal_ws = crown_normal_ws;
     float leaf_thickness = 0.55;
     if (normal_tex_enabled > 0.5 && cam_dist < 520.0) {
