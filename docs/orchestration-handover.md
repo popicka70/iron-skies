@@ -82,8 +82,8 @@ registry cross-check (latest: Scandinavia, 44 regions, 0 duplicate ids).
   `structures`, move the old bundle to `~/.cache/iron-skies/backup/$r-structures.<ts>`, move the new one in, check again.
 - **Merge a landmark lane:** in the lane worktree `git merge main` → `python3 tools/orchestration/resolve_landmark_merge.py` (if conflicts) → commit →
   `python3 tools/generate_landmark_starts.py` (commit the JSON; `--check` must say OK) → `tools/run_gates.sh --only build,unittest,python,licenses`
-  (confirm `GATE PASSED`) → in `~/GitHub/iron-skies-wt/merge-main`: `git merge --no-ff`, add the merged-lane paragraph to
-  `agent-orchestration.md`, `git lfs push origin main`, `git push` → refresh the owner's checkout
+  (confirm `GATE PASSED`) → add the merged-lane paragraph to `agent-orchestration.md` → `git push -u origin <branch>` (LFS files
+  go with it), `gh pr create`, `gh pr merge <n> --merge` → refresh the owner's checkout
   (`git checkout -q --detach main && git lfs pull && dotnet build game/IronSkies.Game.csproj && XDG_DATA_HOME=$HOME/.cache/iron-skies/orchestrator-xdg godot --headless --path game --import`)
   → one registry cross-check (`python3 tools/check_structures.py game/assets/terrain/<r>/structures/manifest.json --registry theatres/structures-regions.toml`).
 

@@ -45,7 +45,8 @@ required branch/commit workflow for AI sessions. Humans should follow the same s
 - Work on `feature/<spec-number>-<short-step>`, never directly on `main`.
 - Commit and push after each step; keep one logical change per commit.
 - Update the spec’s checklist, acceptance notes and changelog in the same change.
-- Merge with `--no-ff` once the local checks and CI are green.
+- Every change goes through a pull request; direct pushes to `main` are rejected. Merge it with a merge
+  commit once the local checks and CI are green.
 
 ## Pull requests
 

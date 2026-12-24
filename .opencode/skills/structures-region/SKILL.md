@@ -23,7 +23,7 @@ Work queue and status: [`docs/specs/0010-europe-structures.md`](../../../docs/sp
 4. Build → `tools/check_structures.py` 0 issues → unit tests → in-game standard poses
    (playbook §4.6) → telemetry gate (§4.7).
 5. Record numbers in the spec row, commit JPEGs to `docs/media/structures/`, changelog
-   line, push, merge `--no-ff` when green, watch CI.
+   line, push, open a pull request, merge it when green, watch CI.
 
 ## Never
 
