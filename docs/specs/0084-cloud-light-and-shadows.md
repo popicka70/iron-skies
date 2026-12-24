@@ -1,7 +1,7 @@
 # 0084 — Light in, under and between clouds
 
-**Status:** proposed
-**Updated:** 2026-12-23
+**Status:** implemented, vote and skylight map open
+**Updated:** 2026-12-24
 **Area:** rendering, atmosphere
 
 > **Related:** [ADR-0041](../adr/0041-living-weather-and-cloud-light.md) step W3,
@@ -16,13 +16,8 @@ bright rather than black, a storm is dark with a bright edge, and evening sun en
 
 ## Current state
 
-- Cloud colours, storm darkness and exposure are constants in `volumetric_clouds_raymarch.glsl`. Light
-  steps reach only about 2.2 km into a cloud. Every type has almost the same density.
-- The 512² shadow map covers 140 km, so one pixel is 273 m. It stores one value per place, is off when
-  the sun is below 2°, and limits the shadow offset to 12 km.
-- Haze on clouds starts only at 16 km.
-- Fronts and showers are nearly black (mean luminance 0.24 to 0.30), fog tops nearly white (95th
-  percentile 0.92).
+See Results. Before this spec, cloud colours were hand-made constants and one 512² shadow map of 140 km
+ignored the height of the receiver and went out below 12° of sun.
 
 ## Requirements and constraints
 
@@ -35,9 +30,11 @@ bright rather than black, a storm is dark with a bright edge, and evening sun en
 - **Inside the cloud:** extinction from the catalogue, forward and backward scattering, and an
   approximation of multiple scattering with a few falling octaves. Light from below uses ground colour,
   so clouds over snow or sea look different.
-- **Layered shadow map:** each pixel stores front height, mean extinction and total optical depth, as in
-  Unreal Engine's "Beer shadow map". Any receiver height gets the right shadow, including an aircraft
-  between two layers. Two levels: 24 km at about 24 m, 160 km at about 160 m, refreshed in turns.
+- **Layered shadow map:** a texel belongs to one ray towards the sun, found by the point where the ray
+  leaves sea level. It stores the share of sun behind the low deck and behind everything above, and the top
+  and base of the low deck on that ray. Any receiver height gets the right shadow. Two maps of 1024²: 24.6 km
+  at 24 m and 164 km at 160 m. A new pair is drawn over 32 frames into a second picture and then shown; both
+  drift with the clouds in between.
 - **Skylight map:** how much sky is hidden and what light arrives from cloud bases, per 1 km. It gives
   darkness under a storm, brightness at its edge and warm light below an evening deck.
 - **Low sun:** no 12 km limit. Shadow direction follows the real sun down to the horizon, fading with
@@ -46,18 +43,31 @@ bright rather than black, a storm is dark with a bright edge, and evening sun en
 
 ## Plan
 
-1. [ ] Extinction per type and physical scattering; remove powder, storm tint and exposure constants.
-2. [ ] Reference images: slow path-traced render of three simple clouds in Blender Cycles from the same
-   density. Fit the multiple-scattering approximation to them.
-3. [ ] Haze from the shared table on clouds at every distance; sky and cloud meet without a hard line.
-4. [ ] Layered shadow map, two levels, world-fixed pixels.
-5. [ ] World and aircraft shaders use it through `direct_sun.gdshaderinc` (spec 0076), including height.
-6. [ ] Skylight map and its use in ambient light of world, aircraft and cockpit.
-7. [ ] Sunbeams through gaps and in the haze layer.
-8. [ ] Night: moonlit clouds, city glow and searchlights on cloud bases, aurora behind clouds.
-9. [ ] Lightning light inside clouds uses the same scattering (position comes from spec 0086).
-10. [ ] Retune nothing by preset. Any weather that looks wrong is fixed in data or model, not with a
-    colour override.
+1. [x] Extinction per type and physical scattering; powder, storm tint and exposure constants are gone.
+2. [x] Reference: `tools/cloud_light_reference` follows single light paths through round clouds and layers
+   (instead of Blender Cycles: exact for these shapes and finished in seconds). The formula of the shader was
+   fitted to it.
+3. [x] Haze from the shared table on clouds at every distance (spec 0075).
+4. [x] Layered shadow map, two levels, world-fixed texels.
+5. [x] World shaders use it with height through `cloud_shadow_map.gdshaderinc`. The aircraft keeps the exact
+   share of the CPU (`CloudFieldModel.OpticalDepth`) in the main light.
+6. [ ] Skylight map. First step only: 18 % of the direct light arrives in the shadow of single clouds.
+7. [x] Sunbeams: 12 looks along the view into the shadow maps change the direct light of the haze.
+8. [ ] Night: the moon lights clouds with the same formula; city glow and searchlights on bases are open.
+9. [ ] Lightning light inside clouds (with spec 0086).
+10. [x] Nothing tuned by preset.
+11. [ ] Clouds in reflections and in the sky light probe.
+
+## Results
+
+- Formula against reference, optical depth 3 to 160, sun 8° to 60°: mean light within 25 % (thin round clouds
+  under a high sun are the worst case, most cases within 12 %); error between directions 0.02 to 0.12.
+- Shadows: sharp outlines on ground, forest and town; none on terrain above a fog layer; they reach to the
+  horizon at sunset. Largest change of one frame when a new pair is shown: 0.27 of 255 over the ground
+  (evening, sun 6°), 0.06 at noon.
+- Cost of shadow maps and beams: about 0.4 ms at 1080p; see spec 0083 for the whole frame.
+- A new texture in a global shader parameter makes Godot rebuild all materials that use it: 10 to 14 ms
+  frames ten times a second. Both pictures therefore stay bound and a number says which one is finished.
 
 ## Acceptance and verification
 
@@ -78,8 +88,13 @@ bright rather than black, a storm is dark with a bright edge, and evening sun en
 
 ## Remaining work
 
-Everything; not started.
+- Owner: blind vote for set W, in the worktree that holds the captures: `python3 tools/photoreal_review.py
+  vote --set W --old build/review/before75-ultra --new build/review/after84-ultra --out build/review/vote84-W`.
+  "Old" is main before spec 0075, so it judges specs 0075, 0076, 0083 and 0084 together.
+- Skylight map (6), clouds in reflections (11), night (8), lightning (9).
+- Time series at one fixed spot under broken cloud from 60° to 2° of sun was not recorded.
 
 ## Changelog
 
 - 2026-12-23 — Proposed.
+- 2026-12-24 — Physical light, reference tool, two layered shadow maps and sunbeams.
