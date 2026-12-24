@@ -13,6 +13,7 @@ internal sealed class CloudMapTextures
 {
     private const int LayersPerMap = 3;
     private const int Maps = 2; // near, far
+    private const int RegionalLayers = 2; // types, matter
     private const float BlendStep = 1.0f / 64.0f;
     private const RenderingDevice.DataFormat Format = RenderingDevice.DataFormat.R16G16B16A16Sfloat;
 
@@ -56,10 +57,10 @@ internal sealed class CloudMapTextures
         _regionalStrip = Create(CloudMap.RegionalSize, CloudMap.RegionalSize, 1, Strip);
         _steps0 = Create(CloudMap.Size, CloudMap.Size, Maps * LayersPerMap, Steps);
         _steps1 = Create(CloudMap.Size, CloudMap.Size, Maps * LayersPerMap, Steps);
-        _stepsRegional = Create(CloudMap.RegionalSize, CloudMap.RegionalSize, LayersPerMap, Steps);
+        _stepsRegional = Create(CloudMap.RegionalSize, CloudMap.RegionalSize, RegionalLayers * LayersPerMap, Steps);
         Shown0 = Create(CloudMap.Size, CloudMap.Size, Maps, Shown);
         Shown1 = Create(CloudMap.Size, CloudMap.Size, Maps, Shown);
-        ShownRegional = Create(CloudMap.RegionalSize, CloudMap.RegionalSize, 1, Shown);
+        ShownRegional = Create(CloudMap.RegionalSize, CloudMap.RegionalSize, RegionalLayers, Shown);
         _set0 = CreateSet(_steps0, Shown0);
         _set1 = CreateSet(_steps1, Shown1);
         _setRegional = CreateSet(_stepsRegional, ShownRegional);
@@ -71,7 +72,7 @@ internal sealed class CloudMapTextures
     /// <summary>Rim distance, base and top of the middle deck, rim distance of the high deck.</summary>
     public Rid Shown1 { get; }
 
-    /// <summary>Types and wind direction over the window of the far map.</summary>
+    /// <summary>Over the window of the far map: types and wind direction, then extinction and cell size.</summary>
     public Rid ShownRegional { get; }
 
     /// <summary>
@@ -130,10 +131,14 @@ internal sealed class CloudMapTextures
         _rd.TextureCopy(_strip, _steps1, Vector3.Zero, to, size, 0, 0, 0, layer);
         if (index == 1 && map.UploadRow == 0)
         {
-            _rd.TextureUpdate(_regionalStrip, 0, map.Regional);
-            _rd.TextureCopy(
-                _regionalStrip, _stepsRegional, Vector3.Zero, Vector3.Zero,
-                new Vector3(CloudMap.RegionalSize, CloudMap.RegionalSize, 1.0f), 0, 0, 0, (uint)map.UploadLayer);
+            for (int i = 0; i < RegionalLayers; i++)
+            {
+                _rd.TextureUpdate(_regionalStrip, 0, i == 0 ? map.Regional : map.RegionalMatter);
+                _rd.TextureCopy(
+                    _regionalStrip, _stepsRegional, Vector3.Zero, Vector3.Zero,
+                    new Vector3(CloudMap.RegionalSize, CloudMap.RegionalSize, 1.0f), 0, 0, 0,
+                    (uint)(i * LayersPerMap + map.UploadLayer));
+            }
         }
 
         map.StripUploaded();
@@ -172,9 +177,12 @@ internal sealed class CloudMapTextures
         Dispatch(list, _set1, in p);
         if (index == 1)
         {
-            (p.Size, p.LayerFrom, p.LayerTo, p.LayerShown) =
-                (CloudMap.RegionalSize, map.From.Layer, map.To.Layer, 0);
-            Dispatch(list, _setRegional, in p);
+            for (int i = 0; i < RegionalLayers; i++)
+            {
+                (p.Size, p.LayerFrom, p.LayerTo, p.LayerShown) =
+                    (CloudMap.RegionalSize, i * LayersPerMap + map.From.Layer, i * LayersPerMap + map.To.Layer, i);
+                Dispatch(list, _setRegional, in p);
+            }
         }
 
         _rd.ComputeListEnd();

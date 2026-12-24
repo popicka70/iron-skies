@@ -16,19 +16,22 @@ public readonly record struct VolumetricCloudQualityConfig(
     int LightSteps);
 
 /// <summary>
-/// Deterministic sliding 2D cloud shadow map window parameters (Spec 0028 Phase 3).
-/// Snapped in absolute ENU space so shadow texels remain world-locked across camera motion
-/// and 4 km floating-origin rebases.
+/// The two cloud shadow maps around the camera (spec 0084). Both hold what a ray towards the sun meets,
+/// by the point where the ray leaves sea level, so one map serves every height. Centres are absolute and
+/// snapped, so shadow edges do not swim when the camera or the render origin moves.
 /// </summary>
-public readonly record struct VolumetricCloudShadowParams(
+/// <param name="SlopeEast">Metres the ray to the sun goes east per metre up.</param>
+/// <param name="SlopeNorth">The same towards north.</param>
+/// <param name="Strength">0 while the sun is below the horizon, 1 with a full sun.</param>
+public readonly record struct CloudShadowWindow(
     bool Active,
     int Resolution,
-    int UpdateIntervalFrames,
-    double CenterAbsEastM,
-    double CenterAbsNorthM,
-    double CenterRelEastM,
-    double CenterRelNorthM,
-    double ExtentMeters,
+    double NearEastM,
+    double NearNorthM,
+    double FarEastM,
+    double FarNorthM,
+    double SlopeEast,
+    double SlopeNorth,
     double Strength);
 
 /// <summary>
@@ -61,29 +64,20 @@ public static class VolumetricCloudModel
     /// <summary>Minimum cloud coverage below which volumetric rendering skips cleanly.</summary>
     public const double MinActiveCoverage = 0.01;
 
-    /// <summary>Sliding 2D GPU cloud shadow map horizontal extent (140 × 140 km).</summary>
-    public const double ShadowMapExtentMeters = 140_000.0;
+    /// <summary>Width of the near cloud shadow map: 24 m per texel on High.</summary>
+    public const double ShadowNearExtentM = 24_576.0;
 
-    /// <summary>Cloud shadow map resolution on Low graphics quality (updated every 2 frames).</summary>
-    public const int ShadowMapLowResolution = 256;
+    /// <summary>Width of the far cloud shadow map: 160 m per texel on High.</summary>
+    public const double ShadowFarExtentM = 163_840.0;
 
-    /// <summary>Cloud shadow map resolution on Medium / High / Ultra quality (~273.4 m/texel).</summary>
-    public const int ShadowMapHighResolution = 512;
+    /// <summary>Rays to the sun are never flatter than this, or they would leave the cloud maps.</summary>
+    public const double ShadowMinSlopeElevationDeg = 2.0;
 
-    /// <summary>
-    /// World-space snap quantum (<c>140,000 / 256 = 546.875 m</c>, exact multiple of both
-    /// 256² and 512² texel sizes) preventing shadow texel swimming as the camera moves.
-    /// </summary>
-    public const double ShadowMapSnapMeters = ShadowMapExtentMeters / ShadowMapLowResolution;
+    /// <summary>Cloud shadows fade in while the sun rises from the horizon to this height.</summary>
+    public const double ShadowFullElevationDeg = 1.5;
 
-    /// <summary>Solar elevation (degrees) at or below which cloud shadows are strictly inactive.</summary>
-    public const double ShadowMapMinSunElevationDeg = 2.0;
-
-    /// <summary>Normalized radial distance [0..1] where the shadow map starts fading to clear.</summary>
-    public const double ShadowMapFadeStartFraction = 0.80;
-
-    /// <summary>Normalized radial distance [0..1] where the shadow map reaches clear (1.0).</summary>
-    public const double ShadowMapFadeEndFraction = 0.97;
+    private const double ShadowNearSnapM = 768.0;  // whole texels of every quality
+    private const double ShadowFarSnapM = 2_560.0;
 
     /// <summary>Vertical transition margin (metres) for smooth in-cloud entry/exit blending.</summary>
     public const double EdgeTransitionMeters = 120.0;
@@ -268,62 +262,35 @@ public static class VolumetricCloudModel
         return false;
     }
 
-    /// <summary>
-    /// Computes deterministic sliding 2D cloud shadow map window parameters snapped in
-    /// absolute ENU space so shadow texels stay world-locked across camera motion and 4 km
-    /// floating-origin rebases. Strictly returns inactive (<see cref="VolumetricCloudShadowParams.Active"/> == <c>false</c>)
-    /// when clear (<paramref name="maxCloudCoverage"/> &lt;= <see cref="MinActiveCoverage"/>),
-    /// at twilight/night (<paramref name="sunElevationDeg"/> &lt;= <see cref="ShadowMapMinSunElevationDeg"/>),
-    /// or when any input is non-finite.
-    /// </summary>
-    public static VolumetricCloudShadowParams ComputeShadowMapParams(
-        double camAbsEastM,
-        double camAbsNorthM,
-        double renderOriginEastM,
-        double renderOriginNorthM,
-        double maxCloudCoverage,
-        double sunElevationDeg,
-        GraphicsQualityPreset quality)
+    /// <summary>Place and direction of the cloud shadow maps; inactive when the sun is down.</summary>
+    /// <param name="toSunEast">Direction to the sun, any length.</param>
+    /// <param name="toSunNorth">Direction to the sun, any length.</param>
+    /// <param name="toSunUp">Direction to the sun, any length.</param>
+    public static CloudShadowWindow ShadowWindow(
+        double camAbsEastM, double camAbsNorthM,
+        double toSunEast, double toSunNorth, double toSunUp, GraphicsQualityPreset quality)
     {
-        if (!double.IsFinite(camAbsEastM)
-            || !double.IsFinite(camAbsNorthM)
-            || !double.IsFinite(renderOriginEastM)
-            || !double.IsFinite(renderOriginNorthM)
-            || !double.IsFinite(maxCloudCoverage)
-            || !double.IsFinite(sunElevationDeg))
+        double level = DeterministicMath.Sqrt(toSunEast * toSunEast + toSunNorth * toSunNorth);
+        double length = DeterministicMath.Sqrt(level * level + toSunUp * toSunUp);
+        if (!double.IsFinite(camAbsEastM) || !double.IsFinite(camAbsNorthM) || !double.IsFinite(length)
+            || length < 1e-9 || toSunUp <= 0.0)
         {
             return default;
         }
 
-        if (maxCloudCoverage <= MinActiveCoverage || sunElevationDeg <= ShadowMapMinSunElevationDeg)
-        {
-            return default;
-        }
-
-        double strength = WeatherVisualParams.SmoothStep(ShadowMapMinSunElevationDeg, 12.0, sunElevationDeg);
-        if (strength <= 1e-4)
-        {
-            return default;
-        }
-
-        int resolution = quality == GraphicsQualityPreset.Low
-            ? ShadowMapLowResolution
-            : ShadowMapHighResolution;
-        int updateInterval = quality == GraphicsQualityPreset.Low ? 2 : 1;
-
-        double centerAbsE = DeterministicMath.Floor(camAbsEastM / ShadowMapSnapMeters + 0.5) * ShadowMapSnapMeters;
-        double centerAbsN = DeterministicMath.Floor(camAbsNorthM / ShadowMapSnapMeters + 0.5) * ShadowMapSnapMeters;
-
-        return new VolumetricCloudShadowParams(
+        double elevationDeg = DeterministicMath.Asin(DeterministicMath.Min(toSunUp / length, 1.0)) / DeterministicMath.DegToRad;
+        double minSin = DeterministicMath.Sin(ShadowMinSlopeElevationDeg * DeterministicMath.DegToRad);
+        double sin = DeterministicMath.Max(toSunUp / length, minSin);
+        double slope = level > 1e-9 ? DeterministicMath.Sqrt(DeterministicMath.Max(1.0 - sin * sin, 0.0)) / (sin * level) : 0.0;
+        return new CloudShadowWindow(
             Active: true,
-            Resolution: resolution,
-            UpdateIntervalFrames: updateInterval,
-            CenterAbsEastM: centerAbsE,
-            CenterAbsNorthM: centerAbsN,
-            CenterRelEastM: centerAbsE - renderOriginEastM,
-            CenterRelNorthM: centerAbsN - renderOriginNorthM,
-            ExtentMeters: ShadowMapExtentMeters,
-            Strength: strength);
+            Resolution: quality == GraphicsQualityPreset.Low ? 512 : 1024,
+            Snap(camAbsEastM, ShadowNearSnapM), Snap(camAbsNorthM, ShadowNearSnapM),
+            Snap(camAbsEastM, ShadowFarSnapM), Snap(camAbsNorthM, ShadowFarSnapM),
+            toSunEast * slope, toSunNorth * slope,
+            WeatherVisualParams.SmoothStep(0.0, ShadowFullElevationDeg, elevationDeg));
+
+        static double Snap(double value, double step) => DeterministicMath.Floor(value / step + 0.5) * step;
     }
 
     /// <summary>

@@ -125,8 +125,9 @@ internal static class CloudPattern
             case CloudOrganisation.ClosedCells:
                 return 0.3 * clusters + Cells(u, v, seed, closed: true) + 0.12 * Noise(u * 2.1, v * 2.1, seed + 3UL);
             default:
-                return 0.7 * clusters + 0.5 * DeterministicMath.Cos(DeterministicMath.TwoPi * (v + 0.35 * Noise(u * 0.1, v * 0.2, seed)))
-                    + 0.2 * Noise(u * 0.4, v * 0.9, seed + 3UL);
+                // Crests across the wind, broken into lenses two to four times as long as they are wide.
+                return 0.6 * clusters + 0.5 * DeterministicMath.Cos(DeterministicMath.TwoPi * (v + 0.6 * Noise(u * 0.22, v * 0.3, seed)))
+                    + Noise(u * 0.42, v * 0.8, seed + 3UL);
         }
     }
 

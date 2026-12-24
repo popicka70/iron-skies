@@ -1,7 +1,7 @@
 # 0083 — Cloud shapes for every type and real layers
 
-**Status:** proposed
-**Updated:** 2026-12-23
+**Status:** implemented, vote and naming test open
+**Updated:** 2026-12-24
 **Area:** rendering, atmosphere
 
 > **Related:** [ADR-0041](../adr/0041-living-weather-and-cloud-light.md) step W2 and its stop rule,
@@ -16,17 +16,8 @@ are separate, with clear air between them.
 
 ## Current state
 
-Views in ADR-0041 show:
-
-- Fixed in spec 0082: tall clouds were torn vertical columns. They now have round tops from the shared
-  cloud maps. Cauliflower detail, cirrus streaks and light on shaded sides are still plain.
-- White specks at cloud edges seen from 2,500 m over Caen. Cause unknown: the 2×2 checkerboard, the
-  history filter and the detail noise are candidates.
-- Fog and stratus tops are blank white; the thunderstorm base is a flat grey plate with a bright slit
-  at the horizon.
-- One density file (428 lines) handles low and middle clouds; cirrus is one flat sheet.
-- Clouds cost 2.5 ms (`High`) and 2.6 ms (`Ultra`) in the London storm at 3608×2030.
-- `VolumetricCloudsCompositorEffect.cs` (1,390 lines) may not grow.
+See Results. Before this spec, tall clouds were extruded columns with cone-shaped noise, stratus tops
+were blank, cirrus was one flat sheet and white specks sat on cloud edges.
 
 ## Requirements and constraints
 
@@ -52,20 +43,32 @@ Views in ADR-0041 show:
 
 ## Plan
 
-1. [ ] Find the cause of the white specks with `--cloud-checker 1`, history off and detail off. Fix it
-   on today's code if possible.
-2. [ ] Cloud test scene: `--cloud-type <id>` fills the sky with one type at a set cover, for captures
-   from below, side, inside and above.
-3. [ ] Split the compositor effect into resources, passes and uniforms without a change in the picture.
-4. [ ] **Prototype:** heap family with the column map; compare shape and cost with today.
-5. [ ] Step skipping per layer; check up to six layers.
-6. [ ] Cumulus types: fair-weather, streets, broken, towering.
-7. [ ] Sheet types with visible texture on top, and fog that follows valleys and terrain height.
-8. [ ] Cell types: stratocumulus sheet and rolls, altocumulus field, cirrocumulus.
-9. [ ] Cumulonimbus with and without anvil from the cell list.
-10. [ ] Cirrus, cirrostratus and lenticularis; scud below rain cloud.
-11. [ ] Edges at terrain and aircraft: no halo around wings, mountains reach into the cloud.
+1. [x] White specks: gone. The coarse search looked for a smooth cloud and began the fine steps behind the
+   knobs of the real one; the pieces it missed were the specks, and they also drew contour lines.
+2. [x] Cloud test scene: `--cloud-type <id>[:cover]`.
+3. [x] Compositor effect split: `.Uniforms.cs`, `.Shadows.cs`; the main file fell from 1,285 to 1,088 lines.
+4. [x] Heap family from distances in metres to the rim of the map (results below).
+5. [ ] Step skipping per layer. Not needed for the time limit so far; up to six layers not measured.
+6. [x] Cumulus types: fair-weather, streets, broken, towering.
+7. [x] Sheets with texture on top. [ ] Fog that follows valleys and terrain height.
+8. [x] Stratocumulus, altocumulus, cirrocumulus. [ ] Direction of stratocumulus rolls.
+9. [x] Cumulonimbus with and without anvil, as cells and as a layer. [ ] Overshooting top, fibrous anvil edge.
+10. [x] Cirrus fibres bent by eddies, cirrostratus, lenses of finite length. [ ] Cirrus as a volume; scud.
+11. [ ] Edges at terrain and aircraft: nothing new seen in the review views, not tested on purpose.
 12. [ ] `Low` and `Medium` settings; remove `Cloudscape.cs` billboards and `--legacy-clouds`.
+
+## Results
+
+- One function `vc_sample_matter` gives extinction, distance to the top and to the base in metres. Heaps:
+  the map gives the outline, the height profile and noise of 1.3 km, 640 m, 320 m and finer move the
+  surface. Sheets: the noise lifts the top and opens seams between the elements.
+- `HeapReach` (1.8) and the cubic dome are shared by the model and the shader, so an AI pilot loses sight
+  behind the cloud that is drawn. The hashes in `CloudFieldModelTests` and `WeatherNetProtocol.Version`
+  (3) changed with them. A mature storm is drawn up to 16 % narrower half way up than the model has it.
+- The noise hash is made of integers now. The old one from `sin()` drew rows of equal knobs.
+- Cost at 3608×2030 over London, whole frame, GPU median: storm 7.82 ms `High` and 15.90 ms `Ultra`
+  (before: 7.83 and 16.06), with specs 0083 and 0084 together. Clear sky 6.88 and 14.27 ms.
+- Views: `build/review/before75-ultra` and `after84-ultra`; one picture per type with `--cloud-type`.
 
 ## Acceptance and verification
 
@@ -85,8 +88,12 @@ Views in ADR-0041 show:
 
 ## Remaining work
 
-Everything; not started.
+- Owner: naming test and blind vote. The command is in spec 0084.
+- Open points of the plan: 5, 7 (valley fog, with spec 0086), 8 (rolls), 9, 10, 11, 12.
+- Stratocumulus seen from close below is still plain; lit sides of heaps have little contrast at noon.
+- Shimmer in a fast roll was not measured; two views of 100 and 140 frames in straight flight have no jumps.
 
 ## Changelog
 
 - 2026-12-23 — Proposed.
+- 2026-12-24 — Shapes, test scene, noise and search for the surface rewritten.

@@ -1,45 +1,16 @@
 #[compute]
 #version 450
 
-// Spherical-shell 3D volumetric cloud compute raymarcher (Specs 0028 & 0058).
-// Evaluates concentric WGS84 Earth shells (R = 6,371 km) clipped by conservative 2x2
-// reverse-Z depth, with Nyquist noise band-limiting, anti-skipping coarse-to-fine
-// marching, smooth horizon completion, shimmer-free sun shadows, 1-tap vertical sky AO,
-// 4-octave multiple scattering, dual-lobe HG phase, flow-aligned cirrus/cirrocumulus/
-// cirrostratus veil, and full dawn/dusk/night/aurora/lightning parity.
+// Ray march through the cloud decks on a round earth (specs 0028, 0083 and 0084). Shape and extinction
+// come from the shared cloud maps and volumetric_clouds_density.glslinc, light from
+// volumetric_clouds_light.glslinc; there are no colours of its own here.
 // Protected project-original shader (ADR-0015).
 
+#include "volumetric_clouds_params.glslinc"
 #include "volumetric_clouds_density.glslinc"
+#include "volumetric_clouds_light.glslinc"
 
 layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
-
-layout(std140, set = 0, binding = 0) uniform CloudParams {
-    mat4 inv_proj;
-    mat4 cam_to_world;
-    mat4 prev_vp_in_cur_space;
-
-    vec4 cam_pos_and_alt;
-    vec4 sun_dir_and_energy;
-    vec4 sun_color_and_elev;
-    vec4 sky_top_and_lowsun;
-    vec4 sky_horizon_and_night;
-    vec4 sky_solar_and_overcast;
-    vec4 sky_antisolar_and_flash;
-    vec4 fog_color_and_outer;
-    vec4 ground_color_and_snow;
-    vec4 moon_dir_and_silver;
-    vec4 aurora_and_lightning;
-
-    vec4 adv_low_mid;
-    vec4 adv_high_and_wf_center;
-    vec4 shell_bounds;
-    vec4 screen_and_fog;
-    vec4 fog_params;
-    ivec4 frame_and_quality;
-    ivec4 flags_and_bayer;
-    vec4 shadow_params;
-    vec4 adv_delta_and_cone;
-} u;
 
 layout(set = 0, binding = 1) uniform sampler3D tex_base_noise;
 layout(set = 0, binding = 2) uniform sampler3D tex_detail_noise;
@@ -54,35 +25,21 @@ layout(rg32f, set = 0, binding = 9) uniform writeonly image2D out_raw_meta;
 layout(set = 0, binding = 10) uniform sampler2DArray tex_weather2;
 layout(set = 0, binding = 11) uniform sampler2D tex_air_gas;
 layout(set = 0, binding = 12) uniform sampler2D tex_air_haze;
-
-const float PI = 3.14159265359;
-const float GOLDEN_RATIO = 0.61803398875;
+layout(set = 0, binding = 13) uniform sampler2D tex_shadow_map;
 
 // Haze up to a distance, as atmo_air() in atmosphere.gdshaderinc: added light (rgb), lost share (a).
 vec4 haze_to(vec3 dir, float distance_m, float cos_theta) {
     vec2 size = vec2(textureSize(tex_air_gas, 0));
     vec2 grid = vec2(
-        sqrt(min(distance_m / u.fog_params.x, 1.0)),
+        sqrt(min(distance_m / u.glow_time_and_air.w, 1.0)),
         0.5 + 0.5 * sign(dir.y) * sqrt(abs(dir.y)));
     vec2 uv = (grid * (size - 1.0) + 0.5) / size;
     vec4 gas = textureLod(tex_air_gas, uv, 0.0);
-    float side = dir.y * u.sun_dir_and_energy.y;
-    float gas_phase = mix(1.0, (1.0 + cos_theta * cos_theta) / (1.0 + side * side), u.fog_params.y);
+    float side = dir.y * u.haze_dir_and_phase.y;
+    float gas_phase = mix(1.0, (1.0 + cos_theta * cos_theta) / (1.0 + side * side), u.haze_dir_and_phase.w);
     float b = 1.3844 - 1.24 * cos_theta;
     float haze_phase = 0.387267 * (1.0 + cos_theta * cos_theta) / (b * sqrt(b));
     return vec4(gas.rgb * gas_phase + textureLod(tex_air_haze, uv, 0.0).rgb * haze_phase, 1.0 - gas.a);
-}
-
-float hg_phase(float cos_theta, float g) {
-    float g2 = g * g;
-    float denom = max(1.0 + g2 - 2.0 * g * cos_theta, 1e-4);
-    return (1.0 - g2) / (4.0 * PI * denom * sqrt(denom));
-}
-
-float dual_hg_phase(float cos_theta, float g_fwd, float g_back, float fwd_weight) {
-    float p_fwd = hg_phase(cos_theta, g_fwd);
-    float p_back = hg_phase(cos_theta, g_back);
-    return mix(p_back, p_fwd, fwd_weight);
 }
 
 vec2 intersect_sphere(vec3 ro, vec3 rd, vec3 center, float radius) {
@@ -117,74 +74,152 @@ vec3 get_earth_center() {
     return vec3(0.0, geoid_y - VC_EARTH_RADIUS_M, 0.0);
 }
 
-// Shimmer-free sun light march (4-6 smooth blue-noise jittered exponential steps up to ~2.2 km).
-// Never fetches high-frequency dn_fine so rotating aircraft cameras never shimmer self-shadows.
-float march_sun_optical_depth(
-    vec3 start_pos,
-    vec3 sun_dir,
-    vec3 earth_center,
-    float min_shell_m,
-    float max_shell_m,
-    int light_steps,
-    float bn_jitter)
-{
-    float tau = 0.0;
-    float step_len = 52.0;
-    float dist = 28.0 + bn_jitter * 26.0;
-    for (int i = 0; i < 6; i++) {
-        if (i >= light_steps) {
-            break;
-        }
-        vec3 p = start_pos + sun_dir * (dist + step_len * (0.35 + 0.18 * bn_jitter));
-        float alt = length(p - earth_center) - VC_EARTH_RADIUS_M;
-        if (alt >= min_shell_m - 30.0 && alt <= max_shell_m + 30.0) {
-            vec2 pos_en = vec2(p.x, -p.z);
-            CloudWeatherSample wf = vc_sample_weather_field(
-                tex_weather0, tex_weather1, tex_weather2, pos_en,
-                CLOUD_MAP_CENTERS);
-            if (i >= 2) {
-                tau += vc_smooth_density(wf, alt) * step_len;
-                if (tau > 220.0) {
-                    break;
-                }
-                dist += step_len;
-                step_len *= (i >= 4) ? 2.15 : 1.88;
-                continue;
-            }
-            float h_unused;
-            float storm_unused;
-            float sun_detail = (i == 0) ? 0.15 : 0.0;
-            float sun_fp = (i == 0) ? 120.0 : 500.0;
-            float d = vc_sample_cloud_density(
-                pos_en, alt, wf,
-                u.adv_low_mid.xy, u.adv_low_mid.zw,
-                u.aurora_and_lightning.z, sun_detail, sun_fp,
-                tex_base_noise, tex_detail_noise, tex_curl_noise,
-                h_unused, storm_unused);
-            tau += d * step_len;
-            if (tau > 220.0) {
-                break;
-            }
-        }
-        dist += step_len;
-        step_len *= (i >= 4) ? 2.15 : 1.88;
-    }
-    return tau * 0.042;
+// Height above the sea. The distance to the centre of the earth has steps of half a metre in a float.
+float height_of(vec3 p, vec3 earth_center) {
+    vec2 side = p.xz - earth_center.xz;
+    return p.y - (u.cam_pos_and_alt.y - u.cam_pos_and_alt.w) + dot(side, side) / (2.0 * VC_EARTH_RADIUS_M);
 }
 
-// Analytical flow-aligned high ice cloud layer (~8,400 m MSL):
-// morphs smoothly between Cirrus fibratus/uncinus (high_type ~ 0), rippled Cirrocumulus (0.5),
-// and milky Cirrostratus veil (1.0).
+CloudWeatherSample map_at(vec2 pos_en) {
+    return vc_sample_weather_field(tex_weather0, tex_weather1, tex_weather2, pos_en, CLOUD_MAP_CENTERS);
+}
+
+CloudMatter matter_at(vec2 pos_en, float alt, CloudWeatherSample wf, float detail, float footprint_m) {
+    return vc_sample_matter(
+        pos_en, alt, wf, u.adv_low_mid.xy, u.adv_low_mid.zw, u.glow_time_and_air.z, detail, footprint_m,
+        tex_base_noise, tex_detail_noise, tex_curl_noise);
+}
+
+// Optical depth towards the light: near looks see the real surface, far ones a smooth cloud. No fine
+// detail, so that shadows do not shimmer when the view turns.
+float depth_to_light(vec3 start, vec3 light_dir, vec3 earth_center, float min_m, float max_m, int steps, float jitter) {
+    float depth = 0.0;
+    float step_len = 26.0;
+    float dist = 0.0;
+    for (int i = 0; i < steps && depth < 80.0; i++) {
+        vec3 p = start + light_dir * (dist + step_len * (0.25 + 0.5 * jitter));
+        float alt = height_of(p, earth_center);
+        if (alt > max_m + 30.0) {
+            break;
+        }
+        if (alt >= min_m - 30.0) {
+            vec2 pos_en = vec2(p.x, -p.z);
+            CloudWeatherSample wf = map_at(pos_en);
+            depth += step_len * (i < 3
+                ? matter_at(pos_en, alt, wf, i == 0 ? 0.6 : 0.0, i == 0 ? 90.0 : 500.0).ext
+                : vc_smooth_density(wf, alt));
+        }
+        dist += step_len;
+        step_len *= 2.2;
+    }
+    return depth;
+}
+
+// Light that a point in a cloud sends to the eye (per unit of extinction).
+vec3 light_at(vec3 p, float alt, vec3 earth_center, CloudWeatherSample wf, CloudMatter m,
+    vec3 light_dir, vec3 phases, float min_m, float max_m, int steps, float jitter)
+{
+    vec3 light = u.light_and_flash.rgb;
+    vec3 sky = u.sky_light_and_night.rgb;
+    float light_sin = max(light_dir.y, 0.0);
+    bool tower = wf.storm_weight > 0.4;
+    bool in_low = tower || !vc_has_mid(wf) || alt < wf.mid_base_m;
+
+    // Through how much cloud the light from above and from below comes: this deck and the others.
+    vec2 around = vec2(m.above_m, m.below_m) * (in_low ? wf.low_ext : wf.mid_ext) * 0.75;
+    float above_deck = wf.high_depth * vc_high_cover(wf);
+    if (in_low && !tower && vc_has_mid(wf)) {
+        above_deck += vc_deck_depths(wf.mid_rim, wf.mid_base_m, wf.mid_top_m, wf.mid_ext, alt).x;
+    }
+    float below_deck = !in_low && vc_has_low(wf)
+        ? vc_deck_depths(wf.low_rim, wf.low_base_m, wf.low_top_m, wf.low_ext, alt).y : 0.0;
+    // One look upwards finds the hollows between the heads.
+    vec3 p_up = p + vec3(0.0, 90.0, 0.0);
+    around.x = max(around.x * mix(0.6, 1.0, m.sheet),
+        (1.0 - m.sheet) * 220.0 * matter_at(vec2(p_up.x, -p_up.z), alt + 90.0, wf, 0.0, 300.0).ext);
+
+    float from_sky = vc_sky_share(around.x + above_deck, around.y + below_deck, m.sheet);
+    // Above a lower deck the light from below comes from its top, not from the ground.
+    float deck = VC_TURN * below_deck / (VC_TURN * below_deck + 1.5);
+    vec3 below = mix(u.ground_light_and_outer.rgb, sky + light * light_sin, deck);
+    vec3 result = mix(below, sky, from_sky);
+
+    // Decks far above are not reached by the few steps.
+    float depth = depth_to_light(p, light_dir, earth_center, min_m, max_m, steps, jitter)
+        + above_deck / max(light_sin, 0.15);
+    float away = min(around.y / max(light_sin, 0.15), m.ext * mix(0.5, 4.0, m.sheet) * wf.low_cell_m);
+    return result + light * vc_sun_light(phases, depth, away, light_sin, m.sheet);
+}
+
+// Share of the sun at a place in the air; cloud_sun_share() of cloud_shadow_map.gdshaderinc.
+float sun_share(vec2 en, float height) {
+    vec2 foot = en - u.beam_slope.xy * height;
+    vec2 near_uv = (foot - u.beam_centers.xy) / VC_SHADOW_NEAR_M;
+    vec2 far_uv = clamp((foot - u.beam_centers.zw) / VC_SHADOW_FAR_M + 0.5, vec2(0.002), vec2(0.998));
+    bool near = max(abs(near_uv.x), abs(near_uv.y)) < 0.49;
+    vec4 deck = textureLod(tex_shadow_map, near
+        ? vec2(0.5 * (near_uv.x + 0.5), near_uv.y + 0.5) : vec2(0.5 + 0.5 * far_uv.x, far_uv.y), 0.0);
+    float low = clamp((deck.b - height) / max(deck.b - deck.a, 20.0), 0.0, 1.0);
+    float high = clamp((u.beam_slope.z - height) / max(u.beam_slope.z - deck.b, 20.0), 0.0, 1.0);
+    return pow(max(deck.r, 1e-4), low) * pow(max(deck.g, 1e-4), high);
+}
+
+// Haze table up to a distance: light of the haze droplets before their phase, and in a the lost share.
+vec4 haze_light(vec3 rd, float distance_m) {
+    vec2 size = vec2(textureSize(tex_air_haze, 0));
+    vec2 grid = vec2(sqrt(min(distance_m / u.glow_time_and_air.w, 1.0)), 0.5 + 0.5 * sign(rd.y) * sqrt(abs(rd.y)));
+    vec2 uv = (grid * (size - 1.0) + 0.5) / size;
+    return vec4(textureLod(tex_air_haze, uv, 0.0).rgb, 1.0 - textureLod(tex_air_gas, uv, 0.0).a);
+}
+
+// Sunbeams: the haze table knows only the mean share of the sun below the clouds. Returns the light to
+// add, below zero where most of the haze on the way lies in shadow. Haze reaches to the cloud, or
+// through a gap to the scene behind it.
+const int BEAM_STEPS = 12;
+const float BEAM_REACH_M = 30000.0;
+
+vec3 sunbeams(
+    vec3 ro, vec3 rd, vec3 earth_center, float cloud_m, float scene_m, float transmittance, float cos_theta, float jitter)
+{
+    float mean = u.beam_share.x;
+    // Under a closed deck there are no beams, and the light of the haze comes from everywhere.
+    float strength = u.beam_slope.w * smoothstep(0.02, 0.20, mean);
+    float reach = min(transmittance > 0.3 ? scene_m : cloud_m, BEAM_REACH_M);
+    if (strength <= 0.0 || reach < 200.0) {
+        return vec3(0.0);
+    }
+    float lit = 0.0;
+    float sum = 0.0;
+    float from = 0.0;
+    for (int i = 1; i <= BEAM_STEPS; i++) {
+        float x = float(i) / float(BEAM_STEPS);
+        float to = reach * x * sqrt(x);
+        vec3 p = ro + rd * mix(from, to, jitter);
+        float height = height_of(p, earth_center);
+        // Most haze is near the ground, and what is far away is hidden by what is near.
+        float w = (to - from) * exp(-max(height, 0.0) / 1500.0 - to / 25000.0);
+        lit += w * sun_share(vec2(p.x, -p.z), height);
+        sum += w;
+        from = to;
+    }
+    float change = clamp(lit / max(sum, 1.0) / max(mean, 0.05), 0.15, 3.0) - 1.0;
+
+    vec4 haze = mix(haze_light(rd, min(cloud_m, BEAM_REACH_M)), haze_light(rd, min(scene_m, BEAM_REACH_M)), transmittance);
+    float b = 1.3844 - 1.24 * cos_theta;
+    float phase = 0.387267 * (1.0 + cos_theta * cos_theta) / (b * sqrt(b));
+    // Haze in shadow is not black: sky, ground and cloud light it from all sides.
+    vec3 around = 0.5 * (u.sky_light_and_night.rgb + u.ground_light_and_outer.rgb) * (haze.a * max(-change, 0.0));
+    return (haze.rgb * (phase * change) + around) * strength;
+}
+
+// High ice cloud, drawn as one thin layer.
 void evaluate_high_cirrus(
     vec3 ro,
     vec3 rd,
     vec3 earth_center,
     float scene_dist,
     float max_dist,
-    vec3 sun_dir,
-    vec3 sun_col,
-    vec3 sky_top,
-    vec3 sky_hor,
+    vec3 light_dir,
     float cos_theta,
     inout vec3 accum_col,
     inout float transmittance,
@@ -203,62 +238,38 @@ void evaluate_high_cirrus(
 
     vec3 p = ro + rd * t;
     vec2 pos_en = vec2(p.x, -p.z);
-    CloudWeatherSample wf = vc_sample_weather_field(
-        tex_weather0, tex_weather1, tex_weather2, pos_en,
-        CLOUD_MAP_CENTERS);
+    CloudWeatherSample wf = map_at(pos_en);
     if (wf.high_rim <= -0.98) {
         return;
     }
 
-    vec2 adv_en = pos_en + u.adv_high_and_wf_center.xy;
-    vec2 flow = vec2(-sin(wf.flow_angle_rad), -cos(wf.flow_angle_rad));
-    vec2 perp = vec2(-flow.y, flow.x);
-    vec2 aligned = vec2(dot(adv_en, flow), dot(adv_en, perp));
-
-    vec2 curl = textureLod(tex_curl_noise, aligned / (VC_CURL_TILE_M * 1.5), 0.0).rg * 2.0 - 1.0;
-    float w_cc = smoothstep(0.22, 0.44, wf.high_type) * (1.0 - smoothstep(0.58, 0.78, wf.high_type));
-    float w_cs = smoothstep(0.60, 0.86, wf.high_type);
-
-    vec2 c_uv_fib = (aligned * vec2(0.48, 1.85)) / VC_CIRRUS_TILE_M + curl * 0.14;
-    vec2 c_uv_fil = (aligned * vec2(0.95, 2.65)) / (VC_CIRRUS_TILE_M * 0.5) - curl * 0.08;
-    vec2 c_uv_cc = (aligned * vec2(1.45, 1.65)) / (VC_CIRRUS_TILE_M * 0.35) + curl * 0.05;
-
-    float n1 = textureLod(tex_base_noise, vec3(c_uv_fib, 0.22), 0.0).r;
-    float n2 = textureLod(tex_base_noise, vec3(c_uv_fil, 0.68), 0.0).g;
-    float n_cc = textureLod(tex_base_noise, vec3(c_uv_cc, 0.44), 0.0).r;
-    float wisp = n1 * 0.64 + n2 * 0.36;
-    float ripple = mix(wisp, wisp * 0.45 + n_cc * 0.55, w_cc);
-    float veil = mix(ripple, 0.55 + 0.45 * n1, w_cs * 0.72);
-
-    // The streaks fray the patch of the map, so its outline never shows.
-    float high_cover = smoothstep(-0.55, 1.05, wf.high_rim + (ripple - 0.52) * mix(3.2, 1.4, w_cs));
-    high_cover *= smoothstep(-0.98, -0.55, wf.high_rim);
-    float thresh = mix(0.80, 0.24, high_cover);
-    float d = vc_remap_clamped(veil, thresh, thresh + mix(0.62, 0.64, w_cs), 0.0, 1.0);
-    if (d <= 0.002) {
+    float cover = vc_cirrus(pos_en, wf, u.adv_high_and_far_center.xy, tex_detail_noise, tex_curl_noise);
+    if (cover <= 0.002) {
         return;
     }
 
-    float horizon_fade = smoothstep(max_dist, max_dist * 0.58, t);
-    float optical_depth = d * high_cover * mix(0.38, 0.26, w_cs) * horizon_fade;
-    float c_trans = exp(-optical_depth);
+    // Straight down through the layer; a flat view goes through more of it.
+    vec3 up = normalize(p - earth_center);
+    float depth = cover * 2.0 * wf.high_depth / max(abs(dot(rd, up)), 0.12);
+    depth *= smoothstep(max_dist, max_dist * 0.58, t);
+    float c_trans = exp(-depth);
     float alpha = 1.0 - c_trans;
 
-    float p_raw = dual_hg_phase(cos_theta, 0.72, -0.20, 0.80) * 4.0 * PI;
-    float phase = 0.55 + 0.45 * (p_raw / (1.0 + 0.35 * p_raw));
-    float day_vis = smoothstep(-5.0, 6.0, u.sun_color_and_elev.w);
-    vec3 direct = sun_col * (u.sun_dir_and_energy.w * 0.58 * day_vis * phase);
-    vec3 amb = mix(sky_top, sky_hor, 0.55) * 0.56;
-    vec3 cirrus_col = direct + amb;
+    // Ice crystals throw light forward even more than droplets; the layer is thin, so the light that
+    // passes it hardly loses its direction.
+    float phase = VC_PI * (0.75 * min(vc_hg(cos_theta, 0.80), 3.0) + 0.25 * vc_hg(cos_theta, 0.20));
+    float sun_depth = 0.5 * wf.high_depth * cover / max(light_dir.y, 0.1);
+    vec3 light = u.light_and_flash.rgb * (phase * exp(-0.3 * sun_depth) * smoothstep(-0.02, 0.02, light_dir.y + 0.05))
+        + 0.5 * (u.sky_light_and_night.rgb + u.ground_light_and_outer.rgb);
 
-    accum_col += transmittance * cirrus_col * alpha;
+    accum_col += transmittance * light * alpha;
     transmittance *= c_trans;
     weighted_dist += t * alpha;
     dist_weight += alpha;
 }
 
 void main() {
-    ivec2 low_size = ivec2(u.screen_and_fog.zw);
+    ivec2 low_size = ivec2(u.screen.zw);
     ivec2 dispatch_id = ivec2(gl_GlobalInvocationID.xy);
     int cb = u.frame_and_quality.y;
 
@@ -275,7 +286,7 @@ void main() {
     // Depth-conservative 2x2 fetch: use farthest reverse-Z depth (min_raw_depth) for ray
     // clipping so subpixel mountain ridges/trees never cause flickering ray cuts, while
     // storing the center depth in out_raw_meta.g for exact bilateral upsampling.
-    ivec2 full_size = ivec2(u.screen_and_fog.xy);
+    ivec2 full_size = ivec2(u.screen.xy);
     ivec2 fpx = clamp(ivec2(uv * vec2(full_size)), ivec2(0), full_size - 1);
     float raw_depth = texelFetch(tex_scene_depth, fpx, 0).r;
     float d01 = texelFetch(tex_scene_depth, min(fpx + ivec2(1, 0), full_size - 1), 0).r;
@@ -296,7 +307,7 @@ void main() {
 
     float shell_min_m = max(u.shell_bounds.x - 150.0, 40.0);
     float shell_max_m = max(u.shell_bounds.y + 185.0, shell_min_m + 320.0);
-    float outer_max_m = max(u.fog_color_and_outer.w, 130000.0);
+    float outer_max_m = max(u.ground_light_and_outer.w, 130000.0);
     float max_march_dist = min(outer_max_m * 1.25, 220000.0);
     float cone_angle = max(u.adv_delta_and_cone.z, 1e-4);
 
@@ -335,34 +346,9 @@ void main() {
         }
     }
 
-    vec3 sun_dir = normalize(u.sun_dir_and_energy.xyz);
-    vec3 moon_dir = normalize(u.moon_dir_and_silver.xyz);
-    float cos_theta = dot(rd, sun_dir);
-    float cos_moon = dot(rd, moon_dir);
-
-    vec3 sun_col = u.sun_color_and_elev.rgb;
-    float sun_elev = u.sun_color_and_elev.w;
-    vec3 sky_top = u.sky_top_and_lowsun.rgb;
-    float low_sun = u.sky_top_and_lowsun.w;
-    vec3 sky_hor = u.sky_horizon_and_night.rgb;
-    float night_w = u.sky_horizon_and_night.w;
-    vec3 sky_solar = u.sky_solar_and_overcast.rgb;
-    vec3 sky_antisolar = u.sky_antisolar_and_flash.rgb;
-    float lightning_flash = u.sky_antisolar_and_flash.w;
-    vec3 fog_col = u.fog_color_and_outer.rgb;
-    vec3 ground_col = u.ground_color_and_snow.rgb;
-    float snow_bias = u.ground_color_and_snow.w;
-
-    vec2 rd_h = rd.xz;
-    vec2 sun_h = sun_dir.xz;
-    float cos_az = (length(rd_h) > 1e-4 && length(sun_h) > 1e-4)
-        ? dot(normalize(rd_h), normalize(sun_h))
-        : 0.0;
-    vec3 az_horizon = sky_hor;
-    if (low_sun > 0.001) {
-        az_horizon = mix(az_horizon, sky_solar, smoothstep(-0.35, 0.90, cos_az) * 0.80);
-        az_horizon = mix(az_horizon, sky_antisolar, smoothstep(0.10, -0.85, cos_az) * 0.72);
-    }
+    vec3 light_dir = u.light_dir_and_elev.xyz;
+    float cos_theta = dot(rd, light_dir);
+    vec3 phases = vc_sun_phases(cos_theta);
 
     vec3 accum_col = vec3(0.0);
     float transmittance = 1.0;
@@ -373,34 +359,25 @@ void main() {
     if (cirrus_before_main) {
         evaluate_high_cirrus(
             ro, rd, earth_center, scene_dist, max_march_dist,
-            sun_dir, sun_col, sky_top, az_horizon, cos_theta,
+            light_dir, cos_theta,
             accum_col, transmittance, weighted_dist, dist_weight);
     }
 
     if (has_shell_interval && transmittance > 0.01) {
         int primary_steps = clamp(u.frame_and_quality.z, 16, 96);
-        int light_steps = clamp(u.frame_and_quality.w, 3, 8);
+        int light_steps = clamp(u.frame_and_quality.w, 3, 6);
 
         ivec2 bn_coord = px & 63;
         float bn = texelFetch(tex_blue_noise, bn_coord, 0).r;
-        float jitter = fract(bn + float(u.frame_and_quality.x & 255) * GOLDEN_RATIO);
+        // A pixel is new only every checkerboard-squared frames, so count those.
+        int turn = (u.frame_and_quality.x & 1023) / max(u.frame_and_quality.y * u.frame_and_quality.y, 1);
+        vec3 jitters = fract(bn + vec3(0.0, 0.37, 0.71) + float(turn) * vec3(0.6180340, 0.7548777, 0.5698403));
+        float jitter = jitters.x;
 
         float span = t_end - t_start;
         float march_span = min(span, 115000.0);
         float t_stop = min(t_end, t_start + march_span);
         bool inside_deck = (cam_alt >= shell_min_m && cam_alt <= shell_max_m);
-
-        // 4-octave soft-knee Henyey-Greenstein phases (including crisp forward silver lining
-        // and natural back-scatter opposition glow).
-        float p0_raw = dual_hg_phase(cos_theta, 0.78, -0.24, 0.70) * 4.0 * PI;
-        float phase0 = p0_raw / (1.0 + 0.36 * p0_raw);
-        float p1_raw = dual_hg_phase(cos_theta, 0.44, -0.16, 0.65) * 4.0 * PI;
-        float phase1 = p1_raw / (1.0 + 0.24 * p1_raw);
-        float phase2 = dual_hg_phase(cos_theta, 0.16, -0.08, 0.60) * 4.0 * PI;
-        float phase3 = hg_phase(cos_theta, -0.24) * 4.0 * PI;
-        float day_sun_vis = smoothstep(-3.0, 5.0, sun_elev);
-        float moon_phase_raw = dual_hg_phase(cos_moon, 0.80, -0.20, 0.78) * 4.0 * PI;
-        float moon_phase = moon_phase_raw / (1.0 + 0.30 * moon_phase_raw);
 
         int max_iters = clamp(primary_steps * 2 + 44, 96, 156);
         float abs_rdy = abs(rd.y);
@@ -417,6 +394,8 @@ void main() {
         // frayed rim of a cloud again and again, until the last few steps jump deep into it.
         float t_done = t_start;
         float t_hit = 0.0;
+        float last_ext = 0.0;
+        vec3 last_radiance = vec3(0.0);
 
         for (int i = 0; i < 156; i++) {
             if (i >= max_iters || t >= t_stop || transmittance < 0.025) {
@@ -441,35 +420,29 @@ void main() {
             }
 
             vec3 p = ro + rd * t;
-            float alt = length(p - earth_center) - VC_EARTH_RADIUS_M;
+            float alt = height_of(p, earth_center);
             if (alt < shell_min_m - 40.0 || alt > shell_max_m + 40.0) {
                 t += dt;
                 continue;
             }
 
             vec2 pos_en = vec2(p.x, -p.z);
-            CloudWeatherSample wf = vc_sample_weather_field(
-                tex_weather0, tex_weather1, tex_weather2, pos_en,
-                CLOUD_MAP_CENTERS);
+            CloudWeatherSample wf = map_at(pos_en);
 
             if (!vc_has_low(wf) && !vc_has_mid(wf)) {
                 in_cloud = false;
+                last_ext = 0.0;
                 t += dt_coarse;
                 continue;
             }
 
             float footprint_m = t * cone_angle;
-            float detail_w = in_cloud ? (1.0 - smoothstep(28000.0, 95000.0, t) * 0.72) : 0.0;
-            float h_frac;
-            float storm_loc;
-            float density = vc_sample_cloud_density(
-                pos_en, alt, wf,
-                u.adv_low_mid.xy, u.adv_low_mid.zw,
-                u.aurora_and_lightning.z, detail_w, footprint_m,
-                tex_base_noise, tex_detail_noise, tex_curl_noise,
-                h_frac, storm_loc);
+            float detail_w = in_cloud ? (1.0 - smoothstep(28000.0, 95000.0, t) * 0.72) : -1.0;
+            CloudMatter m = matter_at(pos_en, alt, wf, detail_w, footprint_m);
+            float ext = m.ext;
 
-            if (density <= 0.002) {
+            if (ext <= 1.0e-6) {
+                last_ext = 0.0;
                 if (in_cloud) {
                     empty_steps_in_cloud++;
                     t_done = t + dt;
@@ -481,137 +454,70 @@ void main() {
                 continue;
             }
 
-            // Deterministic fractional step-back on entering cloud (no second random multiplier).
+            // Search the last coarse step again with fine ones, from a new random place: the coarse steps
+            // are much the same for all neighbours and would draw contour lines on the cloud.
             if (!in_cloud) {
                 in_cloud = true;
                 empty_steps_in_cloud = 0;
                 t_hit = t;
-                t = max(t_done, t - dt_coarse * 0.90);
+                t = max(t_done, t - dt_coarse) + dt_fine * jitters.z;
                 continue;
             }
 
             empty_steps_in_cloud = 0;
 
-            float step_dist = min(dt, t_stop - t);
-            float near_ramp = smoothstep(2.0, 35.0, t);
-            float wispy_density = density * (0.44 + 0.56 * smoothstep(0.0, 0.26, density));
-            float sigma_t = wispy_density * mix(0.032, 0.040, storm_loc) * near_ramp;
-            float step_tau = sigma_t * step_dist;
-            if (step_tau <= 1e-5) {
-                t += dt;
-                continue;
-            }
+            // Between two looks the extinction is taken as a straight line; that makes the edge of a cloud
+            // smooth even when a step is longer than the light reaches into it.
+            float step_dist = min(dt, t - t_start + 1.0);
+            float near_ramp = smoothstep(2.0, 20.0, t);
+            float step_depth = 0.5 * (last_ext + ext) * near_ramp * step_dist
+                * smoothstep(max_march_dist, max_march_dist * 0.65, t);
+            // The part of the step that is seen, not its end, decides about the light.
+            float seen_m = last_ext < 0.5 * ext ? sqrt(1.4 * step_dist / ext) : step_dist * 0.5;
+            last_ext = ext;
+            float back_m = clamp(step_dist - seen_m, 0.0, step_dist * 0.9);
+            vec3 p_lit = p - rd * back_m;
+            vec3 radiance = light_at(
+                p_lit, alt - rd.y * back_m, earth_center, wf, m, light_dir, phases,
+                shell_min_m, shell_max_m, light_steps, jitters.y);
+            radiance += vec3(0.10, 0.62, 0.40) * (u.glow_time_and_air.x * 0.12);
+            float flash = max(u.light_and_flash.w, u.glow_time_and_air.y) * wf.storm_weight;
+            radiance += vec3(0.76, 0.86, 1.05) * (flash * 1.2);
 
-            float tau_sun = march_sun_optical_depth(
-                p, sun_dir, earth_center, shell_min_m, shell_max_m, light_steps, bn);
-
-            // Sky light from above: deep inside it only depends on the depth below the top of this
-            // cloud, near the top one look upwards shows the pockets between the heads. The look alone
-            // would paint a thick cloud with two flat greys, because it finds either cloud or none.
-            float sky_ao = vc_sky_opening(wf, alt);
-            float look_w = smoothstep(0.30, 0.65, h_frac);
-            vec3 p_up = p + vec3(0.0, 200.0, 0.0);
-            float alt_up = length(p_up - earth_center) - VC_EARTH_RADIUS_M;
-            if (look_w > 0.01 && alt_up <= shell_max_m + 20.0) {
-                vec2 en_up = vec2(p_up.x, -p_up.z);
-                CloudWeatherSample wf_up = vc_sample_weather_field(
-                    tex_weather0, tex_weather1, tex_weather2, en_up,
-                    CLOUD_MAP_CENTERS);
-                float h_up;
-                float st_up;
-                float d_up = vc_sample_cloud_density(
-                    en_up, alt_up, wf_up,
-                    u.adv_low_mid.xy, u.adv_low_mid.zw,
-                    u.aurora_and_lightning.z, 0.0, 500.0,
-                    tex_base_noise, tex_detail_noise, tex_curl_noise,
-                    h_up, st_up);
-                sky_ao = mix(sky_ao, exp(-d_up * 1.35), look_w);
-            }
-
-            // 4-octave Wrenninge/Oz multiple scattering.
-            float ms0 = exp(-tau_sun * 1.25) * (0.36 + 0.64 * phase0);
-            float ms1 = exp(-tau_sun * 0.44) * (0.52 + 0.48 * phase1) * 0.40;
-            float ms2 = exp(-tau_sun * 0.18) * (0.68 + 0.32 * phase2) * 0.20;
-            float ms3 = exp(-tau_sun * 0.08) * (0.72 + 0.28 * phase3) * 0.10;
-            float multi_scatter = ms0 + ms1 + ms2 + ms3;
-
-            // Gentle physical Beer-Powder term (floored >= 0.62 so thin cloud edges never turn into dark ink lines).
-            float powder = 1.0 - 0.58 * exp(-2.2 * max(tau_sun, density * 0.65));
-            float powder_mix = mix(0.76 + 0.28 * powder, 0.62 + 0.54 * powder, smoothstep(-0.20, 0.85, cos_theta));
-
-            float top_exposure = mix(mix(0.56, 0.36, storm_loc), 1.06, smoothstep(0.05, 0.88, h_frac));
-            float storm_absorb = mix(1.0, 0.44, storm_loc * (1.0 - smoothstep(0.35, 0.88, h_frac)) * (1.0 - 0.55 * snow_bias));
-            vec3 direct_sun = sun_col * (u.sun_dir_and_energy.w * 0.64 * day_sun_vis
-                * multi_scatter * powder_mix * top_exposure * storm_absorb);
-
-            float day_lum = clamp(u.sun_dir_and_energy.w / 1.40, 0.06, 1.0);
-            float day_floor = 1.0 - night_w;
-            vec3 amb_top = mix(sky_top * 0.96 + vec3(0.20, 0.24, 0.28) * day_floor, az_horizon * 0.90, 0.40);
-            vec3 neutral_sky = mix(az_horizon, vec3(dot(az_horizon, vec3(0.2126, 0.7152, 0.0722))), 0.46);
-            vec3 amb_base_fair = mix(
-                neutral_sky * 0.68 + vec3(0.19, 0.21, 0.24) * day_floor,
-                ground_col * 0.46 + vec3(0.14, 0.16, 0.18) * day_floor,
-                0.28);
-            vec3 amb_base_storm = mix(
-                vec3(0.075, 0.092, 0.122) * mix(0.22, 1.0, day_floor),
-                vec3(0.28, 0.31, 0.36) * mix(0.28, 1.0, day_floor),
-                snow_bias);
-            vec3 amb_base = mix(amb_base_fair, amb_base_storm, clamp(storm_loc * 0.88, 0.0, 1.0));
-            float underside_relief = mix(1.24, 0.68, clamp(density * 0.72, 0.0, 1.0));
-            float amb_shadow = mix(mix(0.76, 0.58, storm_loc), 1.06, exp(-tau_sun * 0.34));
-            float amb_gain = mix(
-                0.35 + 0.36 * day_lum,
-                0.10 + 0.18 * clamp(u.moon_dir_and_silver.w, 0.0, 1.0),
-                night_w);
-            vec3 ambient = mix(amb_base * underside_relief, amb_top, smoothstep(0.08, 0.78, h_frac))
-                * amb_gain
-                * amb_shadow
-                * mix(0.62, 1.06, sky_ao);
-
-            vec3 night_contrib = vec3(0.0);
-            if (night_w > 0.005 || lightning_flash > 0.005) {
-                float moon_silver = u.moon_dir_and_silver.w;
-                if (moon_silver > 0.001) {
-                    float edge_trans = exp(-tau_sun * 0.35);
-                    night_contrib += vec3(0.68, 0.78, 1.00) * (moon_silver * 0.34 * moon_phase * edge_trans);
-                }
-                float aurora_g = u.aurora_and_lightning.x;
-                if (aurora_g > 0.001) {
-                    night_contrib += vec3(0.10, 0.62, 0.40) * (aurora_g * 0.30 * smoothstep(0.08, 0.85, h_frac));
-                }
-                float flash_core = max(lightning_flash, u.aurora_and_lightning.y);
-                if (flash_core > 0.005 && storm_loc > 0.05) {
-                    float core_glow = smoothstep(0.05, 0.65, density) * (0.40 + 0.60 * storm_loc);
-                    night_contrib += vec3(0.76, 0.86, 1.05) * (flash_core * core_glow * 1.65);
-                }
-            }
-
-            vec3 sample_radiance = direct_sun + ambient + night_contrib;
-
-            float outer_fade = smoothstep(max_march_dist, max_march_dist * 0.65, t);
-            float step_trans = exp(-step_tau * outer_fade);
+            float step_trans = exp(-step_depth);
             float step_alpha = 1.0 - step_trans;
-
-            vec3 integ_scatter = sample_radiance * step_alpha;
-            accum_col += transmittance * integ_scatter;
-            weighted_dist += t * (transmittance * step_alpha);
+            last_radiance = radiance;
+            accum_col += radiance * (transmittance * step_alpha);
+            weighted_dist += (t - back_m) * (transmittance * step_alpha);
             dist_weight += transmittance * step_alpha;
             transmittance *= step_trans;
 
             t += dt;
+        }
+
+        // The rest between the last look and the ground or a wing.
+        if (last_ext > 0.0 && t >= t_stop) {
+            float rest_alpha = 1.0 - exp(-last_ext * min(20.0, t_stop - t_start));
+            accum_col += last_radiance * (transmittance * rest_alpha);
+            transmittance *= 1.0 - rest_alpha;
         }
     }
 
     if (!cirrus_before_main && transmittance > 0.01) {
         evaluate_high_cirrus(
             ro, rd, earth_center, scene_dist, max_march_dist,
-            sun_dir, sun_col, sky_top, az_horizon, cos_theta,
+            light_dir, cos_theta,
             accum_col, transmittance, weighted_dist, dist_weight);
     }
 
     float mean_cloud_dist = dist_weight > 1e-4 ? (weighted_dist / dist_weight) : min(scene_dist, max_march_dist);
-    vec4 air = haze_to(rd, mean_cloud_dist, cos_theta);
+    vec4 air = haze_to(rd, mean_cloud_dist, dot(rd, u.haze_dir_and_phase.xyz));
     accum_col = accum_col * (1.0 - air.a) + air.rgb * (1.0 - transmittance);
+    int beam_turn = (u.frame_and_quality.x & 1023) / max(u.frame_and_quality.y * u.frame_and_quality.y, 1);
+    float beam_jitter = fract(texelFetch(tex_blue_noise, px & 63, 0).r + float(beam_turn) * 0.6180340);
+    accum_col += sunbeams(
+        ro, rd, earth_center, mean_cloud_dist, min(scene_dist, max_march_dist), transmittance,
+        dot(rd, u.haze_dir_and_phase.xyz), beam_jitter);
     imageStore(out_raw_cloud, px, vec4(accum_col, clamp(transmittance, 0.0, 1.0)));
     imageStore(out_raw_meta, px, vec4(mean_cloud_dist, raw_depth, 0.0, 0.0));
 }

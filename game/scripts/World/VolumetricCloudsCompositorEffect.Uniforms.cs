@@ -37,7 +37,6 @@ public sealed partial class VolumetricCloudsCompositorEffect
     private void PackUniformBuffer(
         in VolumetricCloudFrameState state,
         in VolumetricCloudQualityConfig qualityCfg,
-        in VolumetricCloudShadowParams shadowParams,
         in Projection proj,
         in Projection invProj,
         in Transform3D camTransform,
@@ -64,87 +63,39 @@ public sealed partial class VolumetricCloudsCompositorEffect
         f[o++] = camTransform.Origin.Z;
         f[o++] = (float)state.CameraAltitudeMslM;
 
-        // sun_dir_and_energy: pass UN-DIMMED solar energy above the cloud tops!
-        // The sun shining onto cloud crowns is never attenuated by the clouds themselves;
-        // internal cloud self-shadowing (tau_sun) dims the undersides physically.
-        SkyAtmosphereState clearSolar = SkyAtmosphereModel.Evaluate(state.Atmosphere.SunElevationDegrees);
-        if (state.Atmosphere.Physical)
+        // Nothing dims this light for the clouds themselves: the ray march does that from their depth.
+        bool sunlit = PhysicalAtmosphere.SunIsMainLight || !state.Atmosphere.Physical;
+        Vector3 haze = state.SunDirection;
+        Vector3 light = sunlit || !state.NightLighting.Active ? haze : new Vector3(
+            state.NightLighting.MoonDirX, state.NightLighting.MoonDirY, state.NightLighting.MoonDirZ).Normalized();
+        AtmosphereFrame air = PhysicalAtmosphere.Shown;
+        LinearRgb facing = sunlit ? air.SunAtClouds : air.Moon, sky = air.SkyLight, ground = air.Ground;
+        if (!state.Atmosphere.Physical)
         {
-            LinearRgb sun = state.SunAtClouds;
-            clearSolar = clearSolar with
-            {
-                DirectionalLightEnergy = (float)sun.Max,
-                DirectionalLightColor = PhysicalAtmosphere.ToSrgb(sun * (1.0 / Math.Max(sun.Max, 1.0e-9))),
-            };
+            // --legacy-light: the hand-picked colours stand in for the calculated ones.
+            SkyAtmosphereState clear = SkyAtmosphereModel.Evaluate(state.Atmosphere.SunElevationDegrees);
+            facing = ToLinearRgb(clear.DirectionalLightColor) * clear.DirectionalLightEnergy;
+            sky = (ToLinearRgb(state.Atmosphere.SkyTopColor) + ToLinearRgb(state.Atmosphere.SkyHorizonColor)) * 0.4;
+            ground = ToLinearRgb(state.Atmosphere.GroundHorizonColor) * 0.3;
         }
 
-        f[o++] = state.SunDirection.X;
-        f[o++] = state.SunDirection.Y;
-        f[o++] = state.SunDirection.Z;
-        f[o++] = clearSolar.DirectionalLightEnergy;
+        ground *= 1.0 + 1.5 * state.SnowBias; // snow on the ground lights the clouds from below
 
-        // Convert sRGB atmosphere palette to Linear HDR to match Forward+ render target!
-        Color sunLin = ToLinear(clearSolar.DirectionalLightColor);
-        Color skyTopLin = ToLinear(state.Atmosphere.SkyTopColor);
-        Color skyHorLin = ToLinear(state.Atmosphere.SkyHorizonColor);
-        Color skySolLin = ToLinear(state.Atmosphere.SkySolarHorizonColor);
-        Color skyAntiLin = ToLinear(state.Atmosphere.SkyAntiSolarHorizonColor);
-        Color fogLin = ToLinear(state.Atmosphere.FogLightColor);
-        Color groundLin = ToLinear(state.Atmosphere.GroundHorizonColor);
+        static void Write(ReadOnlySpan<float> values, Span<float> to, ref int at)
+        {
+            values.CopyTo(to[at..]);
+            at += values.Length;
+        }
 
-        // sun_color_and_elev
-        f[o++] = sunLin.R;
-        f[o++] = sunLin.G;
-        f[o++] = sunLin.B;
-        f[o++] = state.Atmosphere.SunElevationDegrees;
-
-        // sky_top_and_lowsun
-        f[o++] = skyTopLin.R;
-        f[o++] = skyTopLin.G;
-        f[o++] = skyTopLin.B;
-        f[o++] = state.Atmosphere.LowSunFactor;
-
-        // sky_horizon_and_night
-        f[o++] = skyHorLin.R;
-        f[o++] = skyHorLin.G;
-        f[o++] = skyHorLin.B;
-        f[o++] = state.Atmosphere.NightFactor;
-
-        // sky_solar_and_overcast
-        f[o++] = skySolLin.R;
-        f[o++] = skySolLin.G;
-        f[o++] = skySolLin.B;
-        f[o++] = state.Atmosphere.OvercastFactor;
-
-        // sky_antisolar_and_flash
-        f[o++] = skyAntiLin.R;
-        f[o++] = skyAntiLin.G;
-        f[o++] = skyAntiLin.B;
-        f[o++] = state.Atmosphere.LightningFlash;
-
-        // fog_color_and_outer
-        f[o++] = fogLin.R;
-        f[o++] = fogLin.G;
-        f[o++] = fogLin.B;
-        f[o++] = (float)state.OuterRangeMeters;
-
-        // ground_color_and_snow
-        f[o++] = groundLin.R;
-        f[o++] = groundLin.G;
-        f[o++] = groundLin.B;
-        f[o++] = (float)state.SnowBias;
-
-        // moon_dir_and_silver
-        f[o++] = state.NightLighting.Active ? state.NightLighting.MoonDirX : 0.0f;
-        f[o++] = state.NightLighting.Active ? state.NightLighting.MoonDirY : 1.0f;
-        f[o++] = state.NightLighting.Active ? state.NightLighting.MoonDirZ : 0.0f;
-        f[o++] = state.NightLighting.Active ? state.NightLighting.MoonSilverStrength : 0.0f;
-
-        // aurora_and_lightning
-        f[o++] = state.NightLighting.Active ? state.NightLighting.AuroraCloudGlow : 0.0f;
-        f[o++] = state.NightLighting.Active ? state.NightLighting.LightningCoreGlow : 0.0f;
-        f[o++] = (float)(state.SimTimeSec % 86_400.0);
-        f[o++] = state.GlobalMaxTopMslM;
+        CloudLightingModel.NightCloudLightingParams night = state.NightLighting;
+        Write([light.X, light.Y, light.Z, Mathf.RadToDeg(Mathf.Asin(Mathf.Clamp(light.Y, -1.0f, 1.0f)))], f, ref o);
+        Write([(float)facing.R, (float)facing.G, (float)facing.B, state.Atmosphere.LightningFlash], f, ref o);
+        Write([(float)sky.R, (float)sky.G, (float)sky.B, state.Atmosphere.NightFactor], f, ref o);
+        Write([(float)ground.R, (float)ground.G, (float)ground.B, (float)state.OuterRangeMeters], f, ref o);
+        Write([haze.X, haze.Y, haze.Z, PhysicalAtmosphere.GasPhaseShare], f, ref o);
+        Write([
+            night.Active ? night.AuroraCloudGlow : 0.0f, night.Active ? night.LightningCoreGlow : 0.0f,
+            (float)(state.SimTimeSec % 86_400.0), (float)AtmosphereFrame.AirMaxM], f, ref o);
 
         // Wrapped double-precision origin-relative advection offsets (rebase-invariant!)
         CloudDrift adv = state.Drift.RelativeTo(state.RenderOriginEastM, state.RenderOriginNorthM);
@@ -157,7 +108,7 @@ public sealed partial class VolumetricCloudsCompositorEffect
         f[o++] = (float)adv.MidEastM;
         f[o++] = (float)adv.MidNorthM;
 
-        // adv_high_and_wf_center (zw: centre of the far cloud map)
+        // adv_high_and_far_center (zw: centre of the far cloud map)
         f[o++] = (float)adv.HighEastM;
         f[o++] = (float)adv.HighNorthM;
         f[o++] = state.FarCenterM.X;
@@ -169,17 +120,11 @@ public sealed partial class VolumetricCloudsCompositorEffect
         f[o++] = state.NearCenterM.X;
         f[o++] = state.HighAltitudeM;
 
-        // screen_and_fog
+        // screen
         f[o++] = fullSize.X;
         f[o++] = fullSize.Y;
         f[o++] = lowSize.X;
         f[o++] = lowSize.Y;
-
-        // fog_params (x: distance of the last haze column, y: share of gas light with a phase)
-        f[o++] = (float)AtmosphereFrame.AirMaxM;
-        f[o++] = PhysicalAtmosphere.GasPhaseShare;
-        f[o++] = 0.0f;
-        f[o++] = 0.0f;
 
         // frame_and_quality (ivec4)
         iv[o++] = _frameIndex;
@@ -193,15 +138,7 @@ public sealed partial class VolumetricCloudsCompositorEffect
         iv[o++] = bayerY;
         iv[o++] = 0;
 
-        // shadow_params (vec4: center_rel_east, center_rel_north, extent_m, dim)
-        f[o++] = (float)shadowParams.CenterRelEastM;
-        f[o++] = (float)shadowParams.CenterRelNorthM;
-        f[o++] = (float)(shadowParams.ExtentMeters > 0.0
-            ? shadowParams.ExtentMeters
-            : VolumetricCloudModel.ShadowMapExtentMeters);
-        f[o++] = shadowParams.Resolution > 0
-            ? shadowParams.Resolution
-            : VolumetricCloudModel.ShadowMapHighResolution;
+        WriteShadowJob(in state, f, ref o);
 
         // adv_delta_and_cone (vec4: dLowAdvEastM, dLowAdvNorthM, pixelConeAngleRad, north centre of the near cloud map)
         float dAdvE = 0.0f;
@@ -247,7 +184,7 @@ public sealed partial class VolumetricCloudsCompositorEffect
         _hasPrevFrame = false;
         _hasPrevAdv = false;
         _activeCloudsRendered = false;
-        _shadowMapActive = false;
+        StopShadowMaps();
     }
 
     private static double ResolveCameraAltitudeMsl(
@@ -291,6 +228,9 @@ public sealed partial class VolumetricCloudsCompositorEffect
         dst[offset++] = m.W.X; dst[offset++] = m.W.Y; dst[offset++] = m.W.Z; dst[offset++] = m.W.W;
     }
 
-    private static Color ToLinear(Rgb rgb) =>
-        new Color(rgb.R, rgb.G, rgb.B, 1.0f).SrgbToLinear();
+    private static LinearRgb ToLinearRgb(Rgb rgb)
+    {
+        Color c = new Color(rgb.R, rgb.G, rgb.B).SrgbToLinear();
+        return new LinearRgb(c.R, c.G, c.B);
+    }
 }

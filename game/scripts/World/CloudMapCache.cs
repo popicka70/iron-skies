@@ -42,6 +42,8 @@ internal readonly record struct CloudMapSlice(
 /// deck.</description></item>
 /// <item><description>Regional (<see cref="RegionalSize"/>²): type of the low, middle and high deck, wind
 /// direction in radians without a jump at north.</description></item>
+/// <item><description>RegionalMatter: greatest extinction (1/m) of the low and middle deck, optical depth
+/// of the high deck, cell size of the low deck in metres.</description></item>
 /// </list>
 /// Free of engine types. The caller must hold one lock for all members except the fill itself.
 /// </summary>
@@ -55,6 +57,7 @@ internal sealed class CloudMap
     private const double MinBlendSec = 1.0;
     private const float StormLowShare = 0.35f;     // part of a tower that belongs to the low deck
     private const float AnvilStormWeight = 0.2f;   // below the value where the shader joins the decks
+    private const float YoungStormWeight = 0.8f;   // a tower without an anvil; with one it has the weight 1
 
     private enum Loading
     {
@@ -87,6 +90,7 @@ internal sealed class CloudMap
     public byte[] Texels0 { get; } = new byte[Size * Size * BytesPerTexel];
     public byte[] Texels1 { get; } = new byte[Size * Size * BytesPerTexel];
     public byte[] Regional { get; } = new byte[RegionalSize * RegionalSize * BytesPerTexel];
+    public byte[] RegionalMatter { get; } = new byte[RegionalSize * RegionalSize * BytesPerTexel];
 
     public CloudMapSlice From { get; private set; }
     public CloudMapSlice To { get; private set; }
@@ -184,7 +188,9 @@ internal sealed class CloudMap
 
     // --- Texels ---
 
-    private const int RegionValues = 9; // low base and top, middle base and top, three types, two filled flags
+    // Low base and top, middle base and top, three types, two filled flags, extinction low and middle,
+    // optical depth high, cell size low.
+    private const int RegionValues = 13;
 
     private void Fill(ref CloudMapSlice slice)
     {
@@ -204,6 +210,7 @@ internal sealed class CloudMap
                     west + (x + 0.5) * TexelM, south + (y + 0.5) * TexelM, slice.TimeSec, shapes);
                 CloudShape low = Nothing, mid = Nothing, tower = Nothing;
                 double high = -1.0;
+                bool anvil = false;
                 foreach (CloudShape shape in shapes[..count])
                 {
                     if (shape.Slot == HighSlot)
@@ -220,6 +227,7 @@ internal sealed class CloudMap
                         highest = Math.Max(highest, shape.TopM);
                     }
 
+                    anvil |= shape.Slot == CloudFieldModel.AnvilSlot && shape.Inside > 0.0;
                     if (shape.Slot == CloudFieldModel.StormSlot)
                     {
                         tower = shape;
@@ -248,7 +256,7 @@ internal sealed class CloudMap
                 if (tower.Inside > 0.0 || (tower.TopM > 0.0 && tower.Inside > Math.Max(lowInside, midInside)))
                 {
                     lowInside = midInside = tower.Inside;
-                    storm = 1.0f;
+                    storm = anvil ? 1.0f : YoungStormWeight;
                     (lowBase, midTop) = ((float)tower.BaseM, (float)tower.TopM);
                     lowTop = midBase = lowBase + StormLowShare * (midTop - lowBase);
                 }
@@ -274,7 +282,7 @@ internal sealed class CloudMap
     private const int HighSlot = 5;
     private static readonly CloudShape Nothing = new(-1, CloudType.Stratus, -1.0, 0.0, 0.0);
 
-    private static Half Rim(double inside) => (Half)Math.Clamp(inside, -1.0, 1.0);
+    private static Half Rim(double inside) => (Half)Math.Clamp(inside, -1.0, 2.0);
 
     // Two layers of one deck above the same place: the one with more cloud is drawn. In a gap of both,
     // the one with the nearer rim.
@@ -299,6 +307,7 @@ internal sealed class CloudMap
                 Span<float> r = _regions.AsSpan(node * RegionValues, RegionValues);
                 r.Clear();
                 (r[0], r[1], r[2], r[3], r[4], r[5]) = (1_000.0f, 1_400.0f, 3_000.0f, 3_500.0f, 0.38f, 0.5f);
+                (r[9], r[10], r[11], r[12]) = (0.04f, 0.02f, 0.3f, 1_500.0f);
                 CloudSurroundings low = default, mid = default;
                 double windE = 0.0, windN = 0.0;
                 foreach (CloudSurroundings layer in layers[..count])
@@ -308,6 +317,7 @@ internal sealed class CloudMap
                     if (layer.Slot == HighSlot)
                     {
                         r[6] = Genus(layer.Type);
+                        r[11] = (float)(layer.ExtinctionPerM * (layer.TopM - layer.BaseM));
                     }
                     else if (layer.Slot >= FirstMidSlot)
                     {
@@ -322,11 +332,13 @@ internal sealed class CloudMap
                 if (low.Cover > 0.0)
                 {
                     (r[0], r[1], r[4], r[7]) = ((float)low.BaseM, (float)low.TopM, Genus(low.Type), 1.0f);
+                    (r[9], r[12]) = ((float)low.ExtinctionPerM, (float)low.CellM);
                 }
 
                 if (mid.Cover > 0.0)
                 {
                     (r[2], r[3], r[5], r[8]) = ((float)mid.BaseM, (float)mid.TopM, Genus(mid.Type), 1.0f);
+                    r[10] = (float)mid.ExtinctionPerM;
                 }
 
                 // Direction the wind comes from, as in weather reports. Each node continues from its
@@ -340,16 +352,21 @@ internal sealed class CloudMap
             }
         }
 
-        Spread(flag: 7, first: 0, type: 4);
-        Spread(flag: 8, first: 2, type: 5);
+        Spread(flag: 7, [0, 1, 4, 9, 12]);
+        Spread(flag: 8, [2, 3, 5, 10]);
+        Span<Half> matter = MemoryMarshal.Cast<byte, Half>(RegionalMatter.AsSpan());
         for (int node = 0; node < RegionalSize * RegionalSize; node++)
         {
             ReadOnlySpan<float> r = _regions.AsSpan(node * RegionValues, RegionValues);
             (texels[node * 4], texels[node * 4 + 1], texels[node * 4 + 2]) = ((Half)r[4], (Half)r[5], (Half)r[6]);
+            for (int i = 0; i < 4; i++)
+            {
+                matter[node * 4 + i] = (Half)r[9 + i];
+            }
         }
     }
 
-    private void Spread(int flag, int first, int type)
+    private void Spread(int flag, ReadOnlySpan<int> values)
     {
         _queue.Clear();
         for (int node = 0; node < RegionalSize * RegionalSize; node++)
@@ -363,31 +380,24 @@ internal sealed class CloudMap
         while (_queue.TryDequeue(out int node))
         {
             int x = node % RegionalSize, y = node / RegionalSize;
-            Visit(x - 1, y, node);
-            Visit(x + 1, y, node);
-            Visit(x, y - 1, node);
-            Visit(x, y + 1, node);
-        }
-
-        void Visit(int x, int y, int from)
-        {
-            if (x < 0 || y < 0 || x >= RegionalSize || y >= RegionalSize)
+            for (int side = 0; side < 4; side++)
             {
-                return;
-            }
+                int nx = x + (side == 0 ? -1 : side == 1 ? 1 : 0);
+                int ny = y + (side == 2 ? -1 : side == 3 ? 1 : 0);
+                int to = (ny * RegionalSize + nx) * RegionValues;
+                if (nx < 0 || ny < 0 || nx >= RegionalSize || ny >= RegionalSize || _regions[to + flag] > 0.0f)
+                {
+                    continue;
+                }
 
-            int to = (y * RegionalSize + x) * RegionValues;
-            if (_regions[to + flag] > 0.0f)
-            {
-                return;
-            }
+                foreach (int value in values)
+                {
+                    _regions[to + value] = _regions[node * RegionValues + value];
+                }
 
-            from *= RegionValues;
-            _regions[to + first] = _regions[from + first];
-            _regions[to + first + 1] = _regions[from + first + 1];
-            _regions[to + type] = _regions[from + type];
-            _regions[to + flag] = 1.0f;
-            _queue.Enqueue(to / RegionValues);
+                _regions[to + flag] = 1.0f;
+                _queue.Enqueue(to / RegionValues);
+            }
         }
     }
 
@@ -412,20 +422,21 @@ internal sealed class CloudMap
 
     /// <summary>
     /// Place of a type on the scale of its deck in the shader: low 0 flat stratus, 0.38 rolls and
-    /// patches, 0.69 heaps, 0.95 thunderstorm; middle 0.15 sheet, 0.5 patches; high 0.12 fibres,
+    /// patches, 0.69 heaps, 0.95 thunderstorm; middle 0.15 sheet, 0.5 patches, 0.85 lenses; high 0.12 fibres,
     /// 0.45 ripples, 0.85 veil.
     /// </summary>
     internal static float Genus(CloudType type) => type switch
     {
         CloudType.Fog or CloudType.Stratus => 0.08f,
-        CloudType.StratusFractus => 0.14f,
+        CloudType.StratusFractus => 0.69f,
         CloudType.Nimbostratus => 0.18f,
         CloudType.Stratocumulus or CloudType.StratocumulusRolls => 0.38f,
         CloudType.CumulusHumilis or CloudType.CumulusStreets or CloudType.CumulusMediocris => 0.69f,
         CloudType.CumulusCongestus => 0.74f,
         CloudType.Cumulonimbus or CloudType.CumulonimbusIncus => 0.95f,
         CloudType.Altostratus => 0.15f,
-        CloudType.Altocumulus or CloudType.AltocumulusLenticularis => 0.5f,
+        CloudType.Altocumulus => 0.5f,
+        CloudType.AltocumulusLenticularis => 0.85f,
         CloudType.Cirrus => 0.12f,
         CloudType.Cirrocumulus => 0.45f,
         CloudType.Cirrostratus => 0.85f,

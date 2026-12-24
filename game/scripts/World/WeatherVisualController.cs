@@ -683,9 +683,12 @@ internal sealed class WeatherVisualController
         float effectShare = (float)visual.SunDimmingFactor;
         float belowClouds = (float)WeatherVisualParams.DirectSunShare(in sample);
         float cameraShare = MathF.Max(_smoothedLocalSunTrans, CloudSunlight.MinShare);
-        VolumetricCloudShadowBinding map = _volumetricClouds is { Enabled: true } clouds && _renderOrigin is not null
-            ? clouds.GetPublishedShadowBinding(_renderOrigin, atmo.SunElevationDegrees)
-            : default;
+        CloudShadowBinding map = default;
+        if (_renderOrigin is not null)
+        {
+            _volumetricClouds?.TryGetShadowBinding(_renderOrigin, out map);
+        }
+
         DirectionalLight3D? main = SkyAtmosphereApplier.SunIsMainLight(in atmo) ? _sun : _moon;
         if (atmo.Physical || ReferenceEquals(main, _sun))
         {
@@ -704,7 +707,7 @@ internal sealed class WeatherVisualController
             cameraShare = effectShare; // the hand-picked moonlight keeps its average
         }
 
-        CloudSunlight.Publish(in map, cameraShare, belowClouds, effectShare);
+        CloudSunlight.Publish(in map, cameraShare, belowClouds, effectShare, _renderOrigin?.Globe is not null);
     }
 
     private const double MinShadowCoverage = 0.05;

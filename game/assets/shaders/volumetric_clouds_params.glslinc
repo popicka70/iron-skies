@@ -1,0 +1,32 @@
+// Values per frame for all cloud passes (specs 0028, 0083 and 0084). VolumetricCloudsCompositorEffect
+// writes them in this order. Protected project-original shader (ADR-0015).
+
+layout(std140, set = 0, binding = 0) uniform CloudParams {
+    mat4 inv_proj;
+    mat4 cam_to_world;
+    mat4 prev_vp_in_cur_space;
+
+    vec4 cam_pos_and_alt;
+    vec4 light_dir_and_elev;      // towards the sun, or the moon at night; w: height in degrees
+    vec4 light_and_flash;         // rgb: radiance of a white surface that faces the light; w: lightning
+    vec4 sky_light_and_night;     // rgb: mean radiance of the clear sky; w: 1 at night
+    vec4 ground_light_and_outer;  // rgb: radiance of the ground from above; w: end of the world, m
+    vec4 haze_dir_and_phase;      // towards the sun; w: share of gas light with a phase
+    vec4 glow_time_and_air;       // aurora, glow inside storm cells, time in s, last haze column in m
+
+    vec4 adv_low_mid;
+    vec4 adv_high_and_far_center;
+    vec4 shell_bounds;            // lowest base, highest top, east centre of the near map, cirrus height
+    vec4 screen;                  // full size, size of the cloud picture
+    ivec4 frame_and_quality;      // frame, checkerboard, steps along the view, steps to the light
+    ivec4 flags_and_bayer;
+    vec4 shadow_centers;          // of the near (xy) and the far (zw) shadow map, relative to the render origin
+    vec4 shadow_job;              // texels per side, first row, metres the ray to the sun goes east and north per metre up
+    vec4 beam_centers;            // of the finished shadow maps, near xy and far zw
+    vec4 beam_slope;              // slope of the rays in them, height without cloud above, strength (0: no map)
+    vec4 beam_share;              // x: mean share of the sun below the clouds, which the haze table contains
+    vec4 adv_delta_and_cone;      // drift since the last frame, pixel angle, north centre of the near map
+} u;
+
+// Map centres relative to the render origin: near xy, far zw.
+#define CLOUD_MAP_CENTERS vec4(u.shell_bounds.z, u.adv_delta_and_cone.w, u.adv_high_and_far_center.zw)

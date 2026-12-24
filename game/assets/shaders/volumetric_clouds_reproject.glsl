@@ -8,33 +8,7 @@
 
 layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
 
-layout(std140, set = 0, binding = 0) uniform CloudParams {
-    mat4 inv_proj;
-    mat4 cam_to_world;
-    mat4 prev_vp_in_cur_space;
-
-    vec4 cam_pos_and_alt;
-    vec4 sun_dir_and_energy;
-    vec4 sun_color_and_elev;
-    vec4 sky_top_and_lowsun;
-    vec4 sky_horizon_and_night;
-    vec4 sky_solar_and_overcast;
-    vec4 sky_antisolar_and_flash;
-    vec4 fog_color_and_outer;
-    vec4 ground_color_and_snow;
-    vec4 moon_dir_and_silver;
-    vec4 aurora_and_lightning;
-
-    vec4 adv_low_mid;
-    vec4 adv_high_and_wf_center;
-    vec4 shell_bounds;
-    vec4 screen_and_fog;
-    vec4 fog_params;
-    ivec4 frame_and_quality;
-    ivec4 flags_and_bayer;
-    vec4 shadow_params;
-    vec4 adv_delta_and_cone;
-} u;
+#include "volumetric_clouds_params.glslinc"
 
 layout(set = 0, binding = 1) uniform sampler2D tex_raw_cloud;
 layout(set = 0, binding = 2) uniform sampler2D tex_raw_meta;
@@ -54,7 +28,7 @@ vec3 rgb_to_ycocg(vec3 c) {
 
 vec3 ycocg_to_rgb(vec3 ycc) {
     float tmp = ycc.x - ycc.z;
-    return max(vec3(tmp + ycc.y, ycc.x + ycc.z, tmp - ycc.y), vec3(0.0));
+    return vec3(tmp + ycc.y, ycc.x + ycc.z, tmp - ycc.y); // below zero where haze lies in shadow
 }
 
 // 5-tap Jimenez/Filmic Catmull-Rom bicubic history lookup clamped to local 2x2 bilinear
@@ -107,7 +81,7 @@ vec4 sample_history_catmull_rom(sampler2D tex, vec2 uv, ivec2 tex_size) {
 }
 
 void main() {
-    ivec2 low_size = ivec2(u.screen_and_fog.zw);
+    ivec2 low_size = ivec2(u.screen.zw);
     ivec2 px = ivec2(gl_GlobalInvocationID.xy);
     if (px.x >= low_size.x || px.y >= low_size.y) {
         return;
@@ -119,7 +93,7 @@ void main() {
         || ((px.x % cb) == u.flags_and_bayer.y && (px.y % cb) == u.flags_and_bayer.z);
 
     vec2 uv = (vec2(px) + 0.5) / vec2(low_size);
-    ivec2 full_size = ivec2(u.screen_and_fog.xy);
+    ivec2 full_size = ivec2(u.screen.xy);
     ivec2 fpx = clamp(ivec2(uv * vec2(full_size)), ivec2(0), full_size - 1);
     float cur_scene_depth = texelFetch(tex_scene_depth, fpx, 0).r;
 
@@ -188,7 +162,7 @@ void main() {
 
     if (reset_history) {
         vec4 init_val = mix(fresh_val, fallback_val, mix(0.35, 0.80, low_alpha));
-        imageStore(out_history, px, vec4(max(init_val.rgb, vec3(0.0)), clamp(init_val.a, 0.0, 1.0)));
+        imageStore(out_history, px, vec4(init_val.rgb, clamp(init_val.a, 0.0, 1.0)));
         imageStore(out_meta, px, vec4(fresh_meta.x, cur_scene_depth, 0.0, 0.0));
         return;
     }
@@ -272,6 +246,6 @@ void main() {
         }
     }
 
-    imageStore(out_history, px, vec4(max(result.rgb, vec3(0.0)), clamp(result.a, 0.0, 1.0)));
+    imageStore(out_history, px, vec4(result.rgb, clamp(result.a, 0.0, 1.0)));
     imageStore(out_meta, px, vec4(out_dist, cur_scene_depth, 0.0, 0.0));
 }

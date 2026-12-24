@@ -15,7 +15,8 @@ public readonly record struct CloudColumnLayer(
 
 /// <summary>Average of one layer around a place, whether there is a cloud right there or not.</summary>
 public readonly record struct CloudSurroundings(
-    int Slot, CloudType Type, double Cover, double BaseM, double TopM, double WindEastMs, double WindNorthMs);
+    int Slot, CloudType Type, double Cover, double BaseM, double TopM, double WindEastMs, double WindNorthMs,
+    double ExtinctionPerM, double CellM);
 
 /// <summary>
 /// Shape of one layer at a place, for the picture. <see cref="Inside"/> is the distance from the rim in
@@ -65,6 +66,9 @@ public sealed partial class CloudFieldModel
     private const double EdgeGain = 4.0;      // full density a quarter of a standard deviation inside
     private const double PatchPerElement = 20.0;
 
+    /// <summary>Heaps reach their full height this far from the rim, so that small ones stay low.</summary>
+    public const double HeapReach = 1.8;
+
     // Base heights that belong to the slots: fog, low, low heaps, middle, upper middle, high.
     private static readonly double[] SlotBaseM = [0.0, 600.0, 1_400.0, 3_500.0, 5_000.0, 8_500.0];
 
@@ -80,7 +84,7 @@ public sealed partial class CloudFieldModel
     {
         public CloudTypeSpec Spec;
         public CloudOrganisation Organisation;
-        public double CellM, CosA, SinA, MinFill;
+        public double CellM, CosA, SinA, MinFill, Reach;
         public ulong Seed;
     }
 
@@ -249,8 +253,8 @@ public sealed partial class CloudFieldModel
     /// </summary>
     public static double Dome(double inside, double rim)
     {
-        double x = DeterministicMath.Clamp(inside, 0.0, 1.0);
-        return rim + (1.0 - rim) * x * (2.0 - x);
+        double left = 1.0 - DeterministicMath.Clamp(inside, 0.0, 1.0);
+        return rim + (1.0 - rim) * (1.0 - left * left * left);
     }
 
     /// <summary>
@@ -267,7 +271,7 @@ public sealed partial class CloudFieldModel
         int count = 0;
         for (int slot = 0; slot < Slots; slot++)
         {
-            double cover = 0.0, bas = 0.0, top = 0.0, windE = 0.0, windN = 0.0, most = 0.0;
+            double cover = 0.0, bas = 0.0, top = 0.0, windE = 0.0, windN = 0.0, most = 0.0, ext = 0.0;
             int pattern = 0;
             for (int i = 0; i < 8; i++)
             {
@@ -279,6 +283,7 @@ public sealed partial class CloudFieldModel
                 top += w * c.TopM;
                 windE += w * c.WindE;
                 windN += w * c.WindN;
+                ext += w * c.Extinction;
                 if (w > most)
                 {
                     (most, pattern) = (w, c.Pattern);
@@ -289,7 +294,8 @@ public sealed partial class CloudFieldModel
             {
                 double inv = 1.0 / cover;
                 result[count++] = new CloudSurroundings(
-                    slot, _patterns[pattern].Spec.Type, cover, bas * inv, top * inv, windE * inv, windN * inv);
+                    slot, _patterns[pattern].Spec.Type, cover, bas * inv, top * inv, windE * inv, windN * inv,
+                    ext * inv, _patterns[pattern].CellM);
             }
         }
 
@@ -414,7 +420,7 @@ public sealed partial class CloudFieldModel
     }
 
     private readonly record struct LayerShape(
-        CloudType Type, CloudType SecondType, double SecondShare, double Inside, double Rim,
+        CloudType Type, CloudType SecondType, double SecondShare, double Inside, double Rim, double Reach,
         double BaseM, double FullTopM, double TopBumpM, double ExtinctionPerM);
 
     // False without cloud between the two heights.
@@ -426,7 +432,7 @@ public sealed partial class CloudFieldModel
             return false;
         }
 
-        double topM = s.BaseM + (s.FullTopM - s.TopBumpM - s.BaseM) * Dome(s.Inside, s.Rim) + s.TopBumpM;
+        double topM = s.BaseM + (s.FullTopM - s.TopBumpM - s.BaseM) * Dome(s.Inside / s.Reach, s.Rim) + s.TopBumpM;
         layer = CreateLayer(
             slot, s.Type, s.SecondType, s.SecondShare, s.BaseM, DeterministicMath.Max(topM, s.BaseM + 20.0),
             s.ExtinctionPerM * DeterministicMath.Min(1.0, s.Inside * EdgeGain));
@@ -516,6 +522,7 @@ public sealed partial class CloudFieldModel
         double bumpM = topVar * inv * Unit(CloudPattern.Noise(u, v, seed + 601UL));
         shape = new LayerShape(
             a.Spec.Type, b.Spec.Type, secondShare, inside, DeterministicMath.Lerp(a.MinFill, b.MinFill, secondShare),
+            DeterministicMath.Lerp(a.Reach, b.Reach, secondShare),
             baseM, baseM + (top - bas) * inv + bumpM, bumpM, ext * inv);
         return true;
     }
@@ -873,6 +880,7 @@ public sealed partial class CloudFieldModel
                 CloudFamily.Waves => 0.5,
                 _ => 0.15,
             },
+            Reach = spec.Family == CloudFamily.Heaps && !CloudTypes.IsStorm(layer.Type) ? HeapReach : 1.0,
             Seed = unchecked(_seed + (ulong)(id + 1) * 7_919UL),
         };
     }

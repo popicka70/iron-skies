@@ -91,13 +91,21 @@ atmo_time={
 "type": "float",
 "value": 0.0
 }
-cloud_sun_map={
+cloud_sun_map_a={
+"type": "sampler2D",
+"value": ""
+}
+cloud_sun_map_b={
 "type": "sampler2D",
 "value": ""
 }
 cloud_sun_area={
 "type": "vec4",
-"value": Vector4(0, 0, 1, 0)
+"value": Vector4(0, 0, 0, 0)
+}
+cloud_sun_slope={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
 }
 cloud_sun_light={
 "type": "vec4",
