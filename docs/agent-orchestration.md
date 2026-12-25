@@ -223,9 +223,13 @@ The orchestrator never merges on the report alone. Per branch:
 5. **Verdict**:
    - **accept** → tick the spec row, changelog line, apply any **Wiki delta**, push the branch, open
      and merge its PR (`gh pr merge <n> --merge --match-head-commit <sha> --delete-branch`), then in
-     the main checkout pull `main`, run `dotnet build game/IronSkies.Game.csproj` (and
-     `XDG_DATA_HOME="$PWD/build/gates/xdg" godot --headless --path game --import` if assets changed),
-     and remove the worktree (`git worktree remove` before `git branch -d`).
+     the main checkout run `git pull --ff-only && git lfs pull`, `dotnet build game/IronSkies.Game.csproj`,
+     and `XDG_DATA_HOME="$PWD/build/gates/xdg" godot --headless --path game --import` whenever
+     `python3 tools/workflow/status.py --check-imports` fails or any assets/`.import`/shaders changed
+     (reverting stray `game/assets/terrain` and `game/default_bus_layout.tres`; clear
+     `game/.godot/imported/volumetric_clouds_*.{res,md5}` first when a `.glslinc` changed), confirm
+     `python3 tools/workflow/status.py` reports a fresh build and import cache, and remove the worktree
+     (`git worktree remove` before `git branch -d`).
    - **fix** small defects directly (orchestrator commit with numbers in the body);
    - **rework** with a rework brief (same worker, or escalate per [Routing](#routing));
    - **drop** if unusable — tell the owner first.

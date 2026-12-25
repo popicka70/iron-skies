@@ -145,6 +145,7 @@ public sealed partial class AircraftVisual
         private Task<MeshSurfaceData[]?>? _cached;
         private Phase _phase = Phase.Load;
         private bool _keeping;
+        private bool _modelsComplete;
         private int _next;
 
         /// <param name="cacheOnly">Reads the surfaces, stores them in the cache, and builds nothing.</param>
@@ -278,6 +279,7 @@ public sealed partial class AircraftVisual
 
         private void CollectFiles()
         {
+            int loadedModels = 0;
             foreach (string path in _paths)
             {
                 if (ResourceLoader.LoadThreadedGet(path) is not { } file)
@@ -288,9 +290,15 @@ public sealed partial class AircraftVisual
                 _files.Add(file);
                 if (file is PackedScene scene && !path.Contains("_pilot", StringComparison.Ordinal))
                 {
+                    if (_models.Contains(path))
+                    {
+                        loadedModels++;
+                    }
                     CollectSurfaces(scene);
                 }
             }
+
+            _modelsComplete = _models.Count > 0 && loadedModels == _models.Count;
         }
 
         private void CollectSurfaces(PackedScene scene)
@@ -373,7 +381,10 @@ public sealed partial class AircraftVisual
 
             _arrays.Clear();
             MeshSurfaceData[] surfaces = _converted;
-            _ = Task.Run(() => AircraftMeshCache.Write(AircraftId, _models, surfaces)); // nobody waits for it
+            if (_modelsComplete && surfaces.Length > 0)
+            {
+                _ = Task.Run(() => AircraftMeshCache.Write(AircraftId, _models, surfaces)); // nobody waits for it
+            }
         }
 
         private void KeepConvertedSurfaces()

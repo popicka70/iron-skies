@@ -217,13 +217,13 @@ user = "do(es)? not belong|visual flaws?|\\bis (just )?(plain )?wrong|probably t
 
 [[lesson]]
 id = "stale-artifact"
-title = "A build that failed early leaves the old output, and the old output gets judged"
-stage = "tool"
+title = "A build that failed early or skipped Godot --import leaves stale or missing outputs"
+stage = "gate"
 since = 2026-12-26
-fix = "loop.py compares artifact hashes; status.py reports a stale game assembly"
+fix = "loop.py compares artifact hashes; status.py checks game assembly, tracked .import dest_files, source_md5 and .glslinc; run_gates.sh enforces 0 missing imports"
 [lesson.detect]
-error = 'geometry != shipped GLB|rebuild the cockpit first'
-user = 'wrong (icon|binary)|not seeing the .{0,40}(menu|change)'
+error = 'geometry != shipped GLB|rebuild the cockpit first|Unable to open file:.*\.bptc\.ctex'
+user = 'wrong (icon|binary)|not seeing the .{0,40}(menu|change)|basic aircraft'
 
 [[lesson]]
 id = "system-python-missing-module"
