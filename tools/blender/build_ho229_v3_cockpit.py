@@ -493,10 +493,22 @@ def canopy_sill_at(y: float) -> tuple[float, float]:
     return 0.408 - 0.165 * (t ** 1.35), 0.886 - 0.022 * t
 
 
+def _clamp_inside_hull(x: float, y: float, z: float, hull_bvh: BVHTree, margin: float = 0.012) -> tuple[float, float, float]:
+    """Ensure point (x, y, z) lies strictly at least *margin* inside exterior hull_bvh."""
+    sx = 1.0 if x >= 0.0 else -1.0
+    hx, _, _, _ = hull_bvh.ray_cast(Vector((sx * 1.5, y, z)), Vector((-sx, 0.0, 0.0)), 1.6)
+    if hx is not None and abs(x) > abs(hx.x) - margin:
+        x = sx * max(0.0, abs(hx.x) - margin)
+    ht, _, _, _ = hull_bvh.ray_cast(Vector((x, y, 1.8)), Vector((0.0, 0.0, -1.0)), 2.0)
+    if ht is not None and z > ht.z - margin:
+        z = ht.z - margin
+    return (x, y, z)
+
+
 def sample_canopy_ring(y: float, bvh: BVHTree, count: int = 41, inset: float = 0.0045) -> list[tuple[float, float, float]]:
     """Sample symmetric starboard-to-port interior canopy cross-section on *bvh* at *y*."""
     sx, sz = canopy_sill_at(y)
-    origin = Vector((0.0, y, sz - 0.055))
+    origin = Vector((0.0, y, sz + 0.004))
     raw: list[Vector] = []
     for i in range(count):
         th = math.pi * i / (count - 1)
@@ -507,6 +519,9 @@ def sample_canopy_ring(y: float, bvh: BVHTree, count: int = 41, inset: float = 0
         else:
             p = snap_to_bvh(origin + d * 0.36, bvh)
             p = Vector((p.x, y, p.z))
+            p_near = snap_to_bvh(p, bvh)
+            if (p_near - p).length > 0.004:
+                p = p_near
         rad = p - origin
         if rad.length > inset * 2.0:
             p = origin + rad * ((rad.length - inset) / rad.length)
@@ -891,7 +906,8 @@ class Ho229ShowcaseCockpit:
 # ---------------------------------------------------------------------------
 
 
-def build_tub_and_truss(c: Ho229ShowcaseCockpit) -> None:
+def build_tub_and_truss(c: Ho229ShowcaseCockpit, ext: dict) -> None:
+    hull_bvh = ext["hull_bvh"]
     # Sealed cockpit bathtub spanning y in [1.74, 3.07], strictly inside |x|<=0.405, z in [0.28..sill]
     ys = [1.74 + i * (3.07 - 1.74) / 28 for i in range(29)]
     shell_rings = []
@@ -914,18 +930,35 @@ def build_tub_and_truss(c: Ho229ShowcaseCockpit) -> None:
     aft_r = shell_rings[0]
     c.plate("Aft cockpit bulkhead", [(p[0] * 0.99, p[2]) for p in aft_r], 1.742, .014, "frame", .002)
 
-    # Sealed upper glare-shield deck bridging from panel top (y=2.87) forward to nose windscreen foot (y=3.20)
-    glare_ys = [2.85, 2.94, 3.03, 3.12, 3.205]
+    # Sealed upper glare-shield deck bridging from panel top (y=2.85) forward to nose windscreen foot (y=3.206).
+    # Center gunsight channel (|x| <= 0.13) stays <= 0.858 m so 0 deg and -2 deg borelines pass freely;
+    # outboard flanks rise smoothly to the canopy sill (sz + 0.008) clamped inside hull_bvh -> 0 skin penetration & 0 deg2 see-through!
+    glare_ys = [2.85, 2.94, 3.03, 3.11, 3.165, 3.204]
     glare_rings = []
     for gy in glare_ys:
         sx, sz = canopy_sill_at(gy)
-        gx = min(0.395, sx - 0.006)
-        zc = 0.858 if gy < 3.05 else (0.858 + 0.022 * (gy - 3.05) / 0.155)
-        glare_rings.append([
-            (-gx, gy, sz - 0.008), (-gx * 0.55, gy, zc - 0.004), (0.0, gy, zc),
-            (gx * 0.55, gy, zc - 0.004), (gx, gy, sz - 0.008),
-        ])
-    c.skin("Forward glare shield shroud", glare_rings, "frame", thickness=0.008, smooth=True)
+        gx = min(0.392, sx - 0.010)
+        z_ctr = 0.846 if gy <= 3.11 else (0.846 + 0.016 * (gy - 3.11) / 0.094)
+        z_edge = sz + 0.010
+        row = []
+        for u in (-1.0, -0.78, -0.52, -0.32, 0.0, 0.32, 0.52, 0.78, 1.0):
+            px = u * gx
+            au = abs(u)
+            if au <= 0.32:
+                pz = z_ctr
+                row.append(_clamp_inside_hull(px, gy, pz, hull_bvh, margin=0.008))
+            else:
+                t_fl = (au - 0.32) / 0.68
+                t_sm = t_fl * t_fl * (3.0 - 2.0 * t_fl)
+                pz = z_ctr + (z_edge - z_ctr) * t_sm
+                row.append(_clamp_inside_hull(px, gy, pz, hull_bvh, margin=0.014))
+        glare_rings.append(row)
+    c.skin("Forward glare shield shroud", glare_rings, "frame", thickness=0.006, smooth=True)
+    # Forward nose shadow baffle directly behind main panel sealing footwell to glare shield (0 deg2 see-through)
+    c.plate("Forward instrument bay baffle", [
+        (-0.340, 0.340), (0.340, 0.340), (0.375, 0.620), (0.355, 0.875),
+        (0.140, 0.846), (0.0, 0.844), (-0.140, 0.846), (-0.355, 0.875), (-0.375, 0.620),
+    ], 2.965, .010, "frame", .002)
 
     # Sealed aft equipment deck behind headrest bridging y=1.745 back to rear canopy arch y=1.245
     aft_deck_ys = [1.245, 1.40, 1.56, 1.745]
@@ -1117,10 +1150,25 @@ def build_canopy(c: Ho229ShowcaseCockpit, ext: dict) -> dict:
     y_aft = 1.745
     y_tail = 1.250
 
-    wind_bow = sample_canopy_ring(y_wind, canopy_bvh, count=41, inset=0.0045)
-    mid_bow = sample_canopy_ring(y_mid, hood_bvh, count=41, inset=0.0045)
-    aft_bow = sample_canopy_ring(y_aft, hood_bvh, count=41, inset=0.0045)
-    tail_bow = sample_canopy_ring(y_tail, hood_bvh, count=41, inset=0.0055)
+    def _smooth_bow(pts: list[tuple[float, float, float]], passes: int = 5) -> list[tuple[float, float, float]]:
+        arr = list(pts)
+        for _ in range(passes):
+            nxt = [arr[0]]
+            for k in range(1, len(arr) - 1):
+                a, b, d = arr[k - 1], arr[k], arr[k + 1]
+                nxt.append((
+                    0.25 * a[0] + 0.50 * b[0] + 0.25 * d[0],
+                    b[1],
+                    0.25 * a[2] + 0.50 * b[2] + 0.25 * d[2],
+                ))
+            nxt.append(arr[-1])
+            arr = nxt
+        return arr
+
+    wind_bow = _smooth_bow(sample_canopy_ring(y_wind, canopy_bvh, count=41, inset=0.0045))
+    mid_bow = _smooth_bow(sample_canopy_ring(y_mid, hood_bvh, count=41, inset=0.0045))
+    aft_bow = _smooth_bow(sample_canopy_ring(y_aft, hood_bvh, count=41, inset=0.0045))
+    tail_bow = _smooth_bow(sample_canopy_ring(y_tail, hood_bvh, count=41, inset=0.0055))
 
     # 1. Hood glazing (HoodPane): y in [1.250, 2.735] conforming within 4.5 mm of exterior CanopyHoodGlass
     hood_ys = [y_tail + i * (y_wind - y_tail) / 14.0 for i in range(15)]
@@ -1128,7 +1176,9 @@ def build_canopy(c: Ho229ShowcaseCockpit, ext: dict) -> dict:
     hood_glazing = [c.skin("HoodPane main", hood_rings, "glass", smooth=True)]
 
     # 2. Sharply raked armoured central windscreen pane (ArmourPane + thick green ArmourEdge + Armour rebate)
-    c_bl = snap_to_bvh((-0.114, 3.195, 0.892), wind_bvh)
+    # Foot sits at (y=3.204, z=0.870) cleanly inside exterior Canopy (0 skin penetration!) while keeping
+    # both 0 deg and -2 deg gunsight rays well inside ArmourPane (+55 mm margin, W 0/-2 = 1.000).
+    c_bl = snap_to_bvh((-0.112, 3.204, 0.870), wind_bvh)
     c_br = Vector((abs(c_bl.x), c_bl.y, c_bl.z))
     c_bl = Vector((-abs(c_bl.x), c_bl.y, c_bl.z))
     c_tl = snap_to_bvh((-0.106, y_wind, 1.116), canopy_bvh)
@@ -1176,9 +1226,11 @@ def build_canopy(c: Ho229ShowcaseCockpit, ext: dict) -> dict:
 
     # Twin wrap-around triangular windscreen side panes (QuarterPanes)
     quarter_glazing = []
+    quarter_sill_pts: dict[int, list[tuple[float, float, float]]] = {}
     wind_ys = [y_wind + i * (y_foot - y_wind) / 6.0 for i in range(7)]
     for side in (-1, 1):
         q_rings = []
+        sill_edge = []
         for k, wy in enumerate(wind_ys):
             frac = k / (len(wind_ys) - 1)
             post_p = (c_tr if side > 0 else c_tl).lerp(c_br if side > 0 else c_bl, frac)
@@ -1193,7 +1245,9 @@ def build_canopy(c: Ho229ShowcaseCockpit, ext: dict) -> dict:
                 if rad.length > 0.01:
                     snapped = ctr + rad * ((rad.length - 0.0045) / rad.length)
                 row.append(tuple(snapped))
+            sill_edge.append(row[0])
             q_rings.append(row if side > 0 else list(reversed(row)))
+        quarter_sill_pts[side] = sill_edge
         quarter_glazing.append(c.skin("QuarterPanes side", q_rings, "glass", smooth=True))
 
     # 3. Structural swept U-channel canopy bows + rivets + rubber seals + sill rails + dorsal spine
@@ -1232,16 +1286,29 @@ def build_canopy(c: Ho229ShowcaseCockpit, ext: dict) -> dict:
                     "frame", split_deg=26.0, flange_mat="flange", flange_edges=(4, 5, 6, 7, 8))
     shadows.append(c.tube("DorsalSpine shadow", spine_pts, .005, "frame", 2))
 
-    # Port & Starboard interior sill rails hugging canopy base cleanly
-    sill_prof = [(-0.009, 0.000), (0.009, 0.000), (0.010, 0.004), (0.009, 0.014),
-                 (0.005, 0.016), (-0.005, 0.016), (-0.009, 0.014), (-0.010, 0.004)]
-    for side in (-1, 1):
-        s_pts = [r[0] if side > 0 else r[-1] for r in hood_rings]
-        sfx = "R" if side > 0 else "L"
-        c.swept_section(f"Inner HoodSill{sfx}", s_pts, sill_prof,
-                        lambda _p, s=side: Vector((-s * 0.85, 0.0, -0.45)).normalized(),
-                        "frame", split_deg=26.0, flange_mat="flange", flange_edges=(3, 4, 5, 6))
-        shadows.append(c.tube(f"HoodSill{sfx} shadow", s_pts, .005, "frame", 2))
+    # Port & Starboard interior sill rails (hood + windscreen) with lower inboard coaming skirt
+    # sealing cleanly from glazing edge down into the plywood tub / aft deck (zero sill sliver).
+    def _ho229_sill_prof(side: int):
+        base_prof = [
+            (-0.028, 0.016), (-0.009, 0.000), (0.015, 0.000),
+            (0.015, 0.004), (0.013, 0.014), (0.005, 0.016),
+            (-0.005, 0.016), (-0.018, 0.018), (-0.028, 0.021),
+        ]
+        if side > 0:
+            return base_prof
+        return [(-pu, pv) for pu, pv in reversed(base_prof)]
+
+    for seg_name, get_pts in (
+        ("HoodSill", lambda s: [r[0] if s > 0 else r[-1] for r in hood_rings]),
+        ("WindscreenSill", lambda s: quarter_sill_pts[s]),
+    ):
+        for side in (-1, 1):
+            s_pts = get_pts(side)
+            sfx = "R" if side > 0 else "L"
+            c.swept_section(f"Inner {seg_name}{sfx}", s_pts, _ho229_sill_prof(side),
+                            lambda _p, s=side: Vector((-s * 0.85, 0.0, -0.45)).normalized(),
+                            "frame", split_deg=26.0, flange_mat="flange", flange_edges=(4, 5, 6))
+            shadows.append(c.tube(f"CabinShadow {seg_name}{sfx}", s_pts, .005, "frame", 2))
 
     # Port canopy latch handle & starboard hinge pins
     lx = -0.372
@@ -1295,10 +1362,10 @@ def build_panel_and_gunsight(c: Ho229ShowcaseCockpit) -> None:
     # Stamped sheet-metal top glare lip
     c.tube("Panel top return lip", [(x, panel_y - .002, z + .002) for x, z in panel_outline[3:9]], .0038, "frame", 3)
 
-    # Panel attachment brackets connecting main board cleanly into sidewall steel truss
+    # Panel attachment brackets anchored cleanly into BOTH main board (|x|=0.28) and sidewall truss/tub wall
     for sx in (-1, 1):
-        for sz in (.635, .765):
-            c.box("Panel mount strut", (sx * .315, panel_y + .008, sz), (.068, .020, .020), "paint", .003)
+        for sz, cx_s, w_s in ((.635, .312, .088), (.765, .326, .118)):
+            c.box("Panel mount strut", (sx * cx_s, panel_y + .008, sz), (w_s, .020, .020), "paint", .003)
             c.screw((sx * .272, panel_y - .002, sz), .0032)
 
     # Shock-mounted Blind-Flying sub-panel (Geräteträger Fl 22000) — shifted slightly port so Climb stays clear of Revi housing!
@@ -1489,19 +1556,20 @@ def build_consoles(c: Ho229ShowcaseCockpit) -> None:
         c.knob_sculpted("Fuel cock knob", fx, 2.724, .584, .008, .008, .008, mcol)
     c.placard_console("FuelCock", -.272, 2.705, .555, .064, .018, side=-1)
 
-    # Hydraulic GearLever & FlapLever on forward port wall
+    # Hydraulic GearLever & FlapLever mounted solidly in an RLM 66 quadrant housing anchored to port console & truss
+    c.box("Hydraulic gear flap quadrant", (-.352, 2.718, .570), (.038, .148, .092), "frame", .005)
     gear_parts = [
-        c.disk("Gear quadrant collar", (-.336, 2.755, .590), .013, .011, "steel", 16, (1, 0, 0)),
-        c.rod("Gear lever arm", (-.336, 2.755, .590), (-.306, 2.775, .604), .0045, "steel", 12),
+        c.disk("Gear quadrant collar", (-.334, 2.755, .590), .013, .011, "steel", 16, (1, 0, 0)),
+        c.rod("Gear lever arm", (-.334, 2.755, .590), (-.306, 2.775, .604), .0045, "steel", 12),
         c.knob_sculpted("Gear red ball", -.302, 2.778, .606, .010, .010, .010, "red"),
     ]
-    c.animated_specs.append(("GearLever", gear_parts, (-.336, 2.755, .590), None))
+    c.animated_specs.append(("GearLever", gear_parts, (-.334, 2.755, .590), None))
     flap_parts = [
-        c.disk("Flap quadrant collar", (-.336, 2.680, .585), .013, .011, "steel", 16, (1, 0, 0)),
-        c.rod("Flap lever arm", (-.336, 2.680, .585), (-.306, 2.700, .598), .0042, "steel", 12),
+        c.disk("Flap quadrant collar", (-.334, 2.680, .585), .013, .011, "steel", 16, (1, 0, 0)),
+        c.rod("Flap lever arm", (-.334, 2.680, .585), (-.306, 2.700, .598), .0042, "steel", 12),
         c.knob_sculpted("Flap yellow ball", -.302, 2.703, .600, .0095, .0095, .0095, "yellow"),
     ]
-    c.animated_specs.append(("FlapLever", flap_parts, (-.336, 2.680, .585), None))
+    c.animated_specs.append(("FlapLever", flap_parts, (-.334, 2.680, .585), None))
 
     # Twin Riedel starter pull T-handles + Tail Braking-Chute T-handle aft of throttle
     c.box("Riedel starter plate", (-.314, 2.405, .536), (.096, .086, .018), "frame", .004)
@@ -1626,7 +1694,7 @@ def build_all(output: Path, exterior: Path, atlas_override: str | None = None) -
             for key in ("crinkle", "truss", "plywood", "frame", "steel", "rubber")
         }
         c = Ho229ShowcaseCockpit(atlas_path, surface_maps)
-        build_tub_and_truss(c)
+        build_tub_and_truss(c, ext)
         build_canopy(c, ext)
         build_panel_and_gunsight(c)
         build_consoles(c)
