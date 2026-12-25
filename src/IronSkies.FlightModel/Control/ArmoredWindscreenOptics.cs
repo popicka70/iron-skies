@@ -176,7 +176,7 @@ public static class ArmoredWindscreenOptics
     private static readonly string[] Ids =
     [
         "fw190-a8", "fw190-d9", "bf109-f2", "bf109-g6", "bf109-k4", "hurricane-mk2b", "spitfire-mk2a", "spitfire-mk9", "spitfire-mk14", "p51d-25",
-        "p47b", "p47d-25", "typhoon-1b", "tempest-v", "me262-a1a", "ho229-v3", "me163-b1a", "p38j", "bf110-g4", "mosquito-fb6",
+        "p47b", "p47d-25", "typhoon-1b", "tempest-v", "me262-a1a", "ho229-v3", "me163-b1a", "p38j", "bf110-g4", "mosquito-fb6", "la5fn",
     ];
 
     /// <summary>All aircraft with a modelled armoured windscreen, in database order.</summary>
@@ -220,6 +220,8 @@ public static class ArmoredWindscreenOptics
             "p38j" => new("p38j", 1.5 * Inch, Glass, 0.0, 1.0, 62.8, Integral, Low),
             "bf110-g4" => new("bf110-g4", 0.050, Glass, 0.0, 1.0, 56.9, Integral, Low),
             "mosquito-fb6" => new("mosquito-fb6", 1.5 * Inch, Glass, 0.0, 1.0, 57.3, Integral, Low),
+            // La-5FN: 55 mm laminated K-4 armoured front windscreen (NII VVS / Lavochkin manuals).
+            "la5fn" => new("la5fn", 0.055, Glass, 0.0, 1.0, 48.0, Integral, High),
             _ => default,
         };
         return spec.GlassThicknessM > 0.0;

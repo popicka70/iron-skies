@@ -109,7 +109,7 @@ public class FleetExteriorKinematicsTests
     {
         string aircraftRoot = Path.Combine(AppContext.BaseDirectory, "aircraft");
         AircraftCatalogEntry[] catalog = AircraftCatalog.LoadFromDirectory(aircraftRoot);
-        Assert.Equal(33, catalog.Length);
+        Assert.Equal(34, catalog.Length);
 
         Assert.False(FleetExteriorKinematicsModel.UsesFleetLivingExterior("spitfire-mk9"));
         Assert.False(FleetExteriorKinematicsModel.UsesFleetLivingExterior(""));
@@ -139,7 +139,7 @@ public class FleetExteriorKinematicsTests
             }
         }
 
-        Assert.Equal(32, fleetCount);
+        Assert.Equal(33, fleetCount);
     }
 
     [Fact]
@@ -147,7 +147,7 @@ public class FleetExteriorKinematicsTests
     {
         string aircraftRoot = Path.Combine(AppContext.BaseDirectory, "aircraft");
         AircraftCatalogEntry[] catalog = AircraftCatalog.LoadFromDirectory(aircraftRoot);
-        Assert.Equal(33, catalog.Length);
+        Assert.Equal(34, catalog.Length);
 
         var expectedTwinTail = new HashSet<string>(StringComparer.Ordinal)
         {
@@ -663,7 +663,7 @@ public class FleetExteriorKinematicsTests
     {
         string aircraftRoot = Path.Combine(AppContext.BaseDirectory, "aircraft");
         AircraftCatalogEntry[] catalog = AircraftCatalog.LoadFromDirectory(aircraftRoot);
-        Assert.Equal(33, catalog.Length);
+        Assert.Equal(34, catalog.Length);
 
         string decalsPath = Path.Combine(RepoRoot(), "game", "scripts", "DamageDecals.cs");
         string decalsSrc = File.ReadAllText(decalsPath);

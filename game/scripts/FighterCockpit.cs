@@ -9,7 +9,7 @@ namespace IronSkies.Game;
 /// <summary>Render-only telemetry for individual fighter instrument fits.</summary>
 internal sealed class FighterCockpit
 {
-    private enum Fit { Bf109, Bf109K4, Komet, Fw190, Fw190D9, Mustang, Thunderbolt, Typhoon, Me262, Lightning, Mosquito, Wellington, Bf110, Ar234, Havoc, Ju88, Mitchell, Marauder, He111, Skytrain, Fortress, Liberator, Lancaster, Halifax, TanteJu }
+    private enum Fit { Bf109, Bf109K4, Komet, Fw190, Fw190D9, Mustang, Thunderbolt, Typhoon, VvsFighter, Me262, Lightning, Mosquito, Wellington, Bf110, Ar234, Havoc, Ju88, Mitchell, Marauder, He111, Skytrain, Fortress, Liberator, Lancaster, Halifax, TanteJu }
 
     private static readonly double[] SpeedMarks = [100, 150, 200, 300, 400, 500, 600, 700, 750];
     private static readonly float[] SpeedAngles = [-144, -132, -110, -60, -8, 44, 94, 132, 150];
@@ -167,6 +167,7 @@ internal sealed class FighterCockpit
             "p47b" => (Fit.Thunderbolt, "P-47B"),
             "p47d-25" => (Fit.Thunderbolt, "P-47D-25"),
             "typhoon-1b" => (Fit.Typhoon, "Typhoon Mk Ib"),
+            "la5fn" => (Fit.VvsFighter, "Lavochkin La-5FN"),
             "me262-a1a" => (Fit.Me262, "Me 262 A-1a"),
             "ho229-v3" => (Fit.Me262, "Horten Ho 229 V3"),
             "me163-b1a" => (Fit.Komet, "Me 163 B-1a Komet"),
@@ -221,6 +222,17 @@ internal sealed class FighterCockpit
             }
             node.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
             moving.Add(name, node);
+        }
+        if (fit == Fit.VvsFighter)
+        {
+            foreach (string opt in new[] { "NeedleTurn", "CompassCard", "NeedleCoolant" })
+            {
+                if (!moving.ContainsKey(opt) && root.FindChild(opt, true, false) is MeshInstance3D optNode)
+                {
+                    optNode.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+                    moving.Add(opt, optNode);
+                }
+            }
         }
 
         MeshInstance3D? Mesh(string name) => root.FindChild(name, true, false) as MeshInstance3D;
@@ -640,9 +652,9 @@ internal sealed class FighterCockpit
         bool isRocket = sim.Definition.EngineUnits.Length > 0 && sim.Definition.EngineUnits[0].IsRocket;
         SetAngle("NeedleRpm", isRocket
             ? Linear(sim.EngineRpm, 0.0, Math.Max(1.0, sim.Definition.EngineUnits[0].MaxRpm))
-            : Linear(sim.EngineRpm, us || typhoon ? 0 : 500, _fit switch
+            : Linear(sim.EngineRpm, us || typhoon || _fit == Fit.VvsFighter ? 0 : 500, _fit switch
             {
-                Fit.Fw190 => 3000,
+                Fit.Fw190 or Fit.VvsFighter => 3000,
                 Fit.Fw190D9 => 3500,
                 Fit.Thunderbolt => 4500,
                 Fit.Typhoon => 4000,
@@ -653,6 +665,7 @@ internal sealed class FighterCockpit
         {
             Fit.Mustang or Fit.Thunderbolt => Linear(sim.ManifoldPressureInHg, 10, 80),
             Fit.Typhoon => Linear((sim.ManifoldPressureInHg - 29.92126) * 0.491154, -4, 20),
+            Fit.VvsFighter => Linear(sim.ManifoldPressureInHg * 25.4, 300, 1200),
             Fit.Fw190D9 => Linear(sim.ManifoldPressureInHg * (3386.389 / 98066.5), 0.5, 2.5),
             Fit.Bf109K4 => Interpolate(sim.ManifoldPressureInHg * (3386.389 / 98066.5), K4BoostMarks, K4BoostAngles),
             _ => Linear(sim.ManifoldPressureInHg * (3386.389 / 98066.5), 0.6, 1.8),

@@ -645,6 +645,57 @@
       "selfDestructS": 0.0,
       "damageScale": 0.90,
       "source": "Luftwaffe 20x80mmRB Pzsprgr. / Pzbrgr. AP-I (MG FF/M, 115 g, 600 m/s)."
+    },
+    {
+      "id": "20mm-shvak-oz-hei",
+      "caliberMm": 20.0,
+      "massKg": 0.0960,
+      "dragFactorM2PerKg": 0.00175,
+      "kind": "hei",
+      "penetrationMmRha": 7.0,
+      "explosiveMassKg": 0.0067,
+      "blastRadiusM": 0.85,
+      "incendiary": true,
+      "tracerColor": "none",
+      "tracerIgnitionDelayS": 0.0,
+      "tracerBurnS": 0.0,
+      "selfDestructS": 0.0,
+      "damageScale": 1.10,
+      "source": "Soviet 20x99mmR ShVAK OZ HE-Incendiary (96 g shell, 6.7 g HE/incendiary filler, ~790-800 m/s)."
+    },
+    {
+      "id": "20mm-shvak-ozt-heit",
+      "caliberMm": 20.0,
+      "massKg": 0.0965,
+      "dragFactorM2PerKg": 0.00178,
+      "kind": "hei",
+      "penetrationMmRha": 6.5,
+      "explosiveMassKg": 0.0028,
+      "blastRadiusM": 0.70,
+      "incendiary": true,
+      "tracerColor": "red",
+      "tracerIgnitionDelayS": 0.025,
+      "tracerBurnS": 2.20,
+      "selfDestructS": 2.50,
+      "damageScale": 1.00,
+      "source": "Soviet 20x99mmR ShVAK OZT HE-Incendiary-Tracer (96.5 g, ~790 m/s, red tracer, self-destruct ~2.5 s)."
+    },
+    {
+      "id": "20mm-shvak-bz-api",
+      "caliberMm": 20.0,
+      "massKg": 0.0960,
+      "dragFactorM2PerKg": 0.00168,
+      "kind": "api",
+      "penetrationMmRha": 20.0,
+      "explosiveMassKg": 0.0,
+      "blastRadiusM": 0.0,
+      "incendiary": true,
+      "tracerColor": "none",
+      "tracerIgnitionDelayS": 0.0,
+      "tracerBurnS": 0.0,
+      "selfDestructS": 0.0,
+      "damageScale": 0.95,
+      "source": "Soviet 20x99mmR ShVAK BZ Armour-Piercing Incendiary (96 g, hardened steel core, ~790-800 m/s)."
     }
   ],
   "belts": [
@@ -722,6 +773,11 @@
       "id": "lw-mgff",
       "rounds": [ "20mm-mgff-minengeschoss", "20mm-mgff-minengeschoss", "20mm-mgff-heit-sd", "20mm-mgff-api" ],
       "source": "Luftwaffe 20x80mmRB MG FF/M 30-rd drum mix (2x M-Geschoss, HEI-T Zerleger, AP-I)."
+    },
+    {
+      "id": "vvs-shvak",
+      "rounds": [ "20mm-shvak-oz-hei", "20mm-shvak-bz-api", "20mm-shvak-oz-hei", "20mm-shvak-ozt-heit" ],
+      "source": "1943-1945 VVS 20 mm ShVAK fighter belt (2x OZ HEI, 1x BZ AP-I, 1x OZT HEI-T red tracer)."
     }
   ]
 }

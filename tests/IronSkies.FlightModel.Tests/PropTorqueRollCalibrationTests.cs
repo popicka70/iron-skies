@@ -146,12 +146,12 @@ public sealed class PropTorqueRollCalibrationTests
             .Where(d => File.Exists(Path.Combine(d, "aircraft.json")))
             .OrderBy(d => d, StringComparer.Ordinal)
             .ToArray();
-        Assert.Equal(33, dirs.Length);
+        Assert.Equal(34, dirs.Length);
 
         var singlePropIds = new HashSet<string>(StringComparer.Ordinal)
         {
             "bf109-f2", "bf109-g6", "bf109-k4", "fw190-a8", "fw190-d9", "p47b", "p47d-25",
-            "p51d-25", "hurricane-mk2b", "spitfire-mk2a", "spitfire-mk9", "spitfire-mk14", "tempest-v", "typhoon-1b",
+            "p51d-25", "hurricane-mk2b", "la5fn", "spitfire-mk2a", "spitfire-mk9", "spitfire-mk14", "tempest-v", "typhoon-1b",
         };
         var multiSameHandIds = new HashSet<string>(StringComparer.Ordinal)
         {

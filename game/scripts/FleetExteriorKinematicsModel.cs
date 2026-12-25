@@ -185,7 +185,7 @@ public static class FleetExteriorKinematicsModel
             or "fw190-a8" or "fw190-d9" or "halifax-b3" or "he111-h16"
             or "ju52-3m" or "ju88-a4" or "lancaster-b1" or "me262-a1a"
             or "mosquito-fb6" or "p38j" or "p47b" or "p47d-25" or "p51d-25"
-            or "hurricane-mk2b" or "spitfire-mk14" or "spitfire-mk2a" or "tempest-v" or "typhoon-1b" or "wellington-bx" or "ho229-v3" or "me163-b1a" => true,
+            or "hurricane-mk2b" or "la5fn" or "spitfire-mk14" or "spitfire-mk2a" or "tempest-v" or "typhoon-1b" or "wellington-bx" or "ho229-v3" or "me163-b1a" => true,
         _ => false,
     };
 
@@ -634,6 +634,23 @@ public static class FleetExteriorKinematicsModel
 
     // Hawker Hurricane Mk IIb (verified rear-sliding greenhouse hood +0.48 m,
     // reworked midspan hinge origins -> Pivot = Vec3F.Zero, 80 deg hydraulic split flaps).
+    // Lavochkin La-5FN (verified rear-sliding teardrop canopy +0.55 m, zero-pivot plane-bisected
+    // control surfaces, 60 deg pneumatic split landing flaps, differential ailerons +24/-18 deg).
+    private static readonly KinematicsProfile ProfileLa5fn = BuildProfile(
+        aileronUpDeg: 24.0f, aileronDownDeg: 18.0f,
+        elevatorUpDeg: 28.0f, elevatorDownDeg: 20.0f,
+        rudderMaxDeg: 28.0f,
+        hasTwinRudder: false,
+        slidingCanopyTravelM: 0.55f,
+        aileronLeft: H(0.9709f, -0.0983f, 0.2184f),
+        elevatorLeft: H(0.9998f, 0.0f, 0.0204f),
+        rudderLeftOrSingle: H(0.0f, 1.0f, 0.0f),
+        radiator: RadiatorSpec.None,
+        mainWheelLeft: W(0.321f),
+        thirdWheel: W(0.152f),
+        flapLeft: H(0.9847f, -0.0899f, 0.1493f),
+        flapMaxDeg: 60.0f);
+
     private static readonly KinematicsProfile ProfileHurricaneMk2b = BuildProfile(
         aileronUpDeg: 24.0f, aileronDownDeg: 16.0f,
         elevatorUpDeg: 28.0f, elevatorDownDeg: 20.0f,
@@ -832,6 +849,7 @@ public static class FleetExteriorKinematicsModel
         "wellington-bx" => ProfileWellingtonBx,
         "ho229-v3" => ProfileHo229v3,
         "me163-b1a" => ProfileMe163b1a,
+        "la5fn" => ProfileLa5fn,
         _ => DefaultProfile,
     };
 
