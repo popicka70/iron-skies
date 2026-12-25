@@ -1237,7 +1237,12 @@ def build(atlas: str, output: Path, exterior: Path):
 
     # Lower cylindrical optical column + twin scalloped range/wingspan drums (FOF photo)
     cylinder("Sight optical upper collar", (0, .504, .640), .042, .028, collection, black, vertices=32)
-    placard("Sight", 0, .460, .640, .062, .022)
+    # The data is engraved around the black neck (FOF photo), not on a flat plate: wrap the card.
+    wrap = [.062 / .0424 * (i / 12 - .5) for i in range(13)]
+    create_card(collection, "Sight engraving",
+                [(.0424 * math.sin(a), .504 - .0424 * math.cos(a), z) for z in (.629, .651) for a in wrap],
+                [(i, i + 1, i + 14, i + 13) for i in range(12)], dial,
+                lambda vi: band_uv("Sight", (vi % 13) / 12, vi // 13))
     # Upper Range drum (z = 0.588) & Lower Wingspan drum (z = 0.568) with scalloped finger teeth
     for dz, rad, n_teeth, mat_d in ((.588, .042, 20, black), (.568, .045, 22, black)):
         cylinder("Sight adjustment drum", (0, .506, dz), rad, .014, collection, mat_d, vertices=36)
@@ -1254,12 +1259,12 @@ def build(atlas: str, output: Path, exterior: Path):
     coil_pts = []
     for k in range(37):
         a = k * math.tau * 1.5 / 36
-        rad_c = .026 + .003 * math.sin(a * 1.7)
-        coil_pts.append((.074 + rad_c * math.cos(a), .552 + .004 * (k / 36.0) + .002 * math.sin(a * 2),
+        rad_c = .034 + .003 * math.sin(a * 1.7)
+        coil_pts.append((.086 + rad_c * math.cos(a), .546 + .004 * (k / 36.0) + .002 * math.sin(a * 2),
                          .554 + rad_c * 1.08 * math.sin(a)))
-    smooth_pipe("Sight power coil", coil_pts, .0030, brass, resolution=2)
+    smooth_pipe("Sight power coil", coil_pts, .0022, pad, resolution=2)
     disk("Sight power socket", .074, .572, .576, .012, .014, black, 16)
-    rod("Sight power lead feed", (.034, .528, .554), (.050, .548, .556), .0032, brass, 10)
+    rod("Sight power lead feed", (.034, .528, .554), (.050, .546, .556), .0024, pad, 10)
 
     # Upper optical head casting, recessed condenser lens, & iconic pebbled leather forehead crash pad
     block("Reflector casting", (0, .504, .668), (.106, .092, .036), black, .008)
@@ -1287,7 +1292,7 @@ def build(atlas: str, output: Path, exterior: Path):
 
     # Spare sight bulb holder & dimmer rheostat tucked on glare deck behind sight
     block("Sight dimmer box", (.076, .588, .636), (.034, .038, .024), black, .004)
-    disk("Sight dimmer knob", .076, .567, .638, .010, .010, brass, 14)
+    disk("Sight dimmer knob", .076, .567, .638, .010, .010, black, 14)
     block("Spare bulb box", (-.074, .588, .636), (.030, .034, .020), rail, .004)
 
     def pane(name, corners):
