@@ -314,4 +314,42 @@ public sealed class MapEditorModelTests : IDisposable
         });
         Assert.Equal(0L, codecAlloc);
     }
+
+    [Fact]
+    public void Wave2AirfieldAndAaaPlaceables_RoundTripAcrossTokensBinaryAndJson()
+    {
+        EditorPlaceableKind[] wave2Kinds =
+        {
+            EditorPlaceableKind.RafJHangar,
+            EditorPlaceableKind.CasemateBunker,
+            EditorPlaceableKind.FrenchHouse,
+            EditorPlaceableKind.Flak88,
+        };
+
+        var model = new MapEditorModel("normandy-1944");
+        Span<byte> buf = stackalloc byte[MapEditorModel.BinaryObjectDeltaSize];
+        double offset = 0.0;
+        foreach (EditorPlaceableKind kind in wave2Kinds)
+        {
+            Assert.False(string.IsNullOrWhiteSpace(MapEditorModel.DisplayName(kind)));
+            Assert.True(MapEditorModel.DefaultFootprintRadius(kind) >= 4.0);
+            string token = MapEditorModel.KindToken(kind);
+            Assert.True(MapEditorModel.TryParsePlaceableKind(token, out EditorPlaceableKind parsed));
+            Assert.Equal(kind, parsed);
+
+            MapEditorPlacedObject placed = model.PlaceObject(kind, 1200.0 + offset, 6400.0 + offset, 45.0, 90.0, 1.0);
+            Assert.True(MapEditorModel.TryEncodeObjectDelta(buf, in placed, out int written));
+            Assert.Equal(MapEditorModel.BinaryObjectDeltaSize, written);
+            Assert.True(MapEditorModel.TryDecodeObjectDelta(buf, out MapEditorPlacedObject decoded));
+            Assert.Equal(placed, decoded);
+            offset += 80.0;
+        }
+
+        string filePath = Path.Combine(_tempRoot, "wave2_placeables.json");
+        model.SaveDeltaFile(filePath);
+        var reloaded = new MapEditorModel();
+        Assert.True(reloaded.LoadDeltaFile(filePath, out string? error), error);
+        Assert.Equal(wave2Kinds.Length, reloaded.ObjectCount);
+        Assert.Equal(model.ComputeStateHash(), reloaded.ComputeStateHash());
+    }
 }

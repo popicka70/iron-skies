@@ -697,14 +697,14 @@ public partial class Main : Node3D
 
         string[] column =
         {
-            "kubelwagen_82",
+            "sdkfz_222",
             "sdkfz_234",
             "opel_blitz_36",
             "opel_blitz_tanker",
-            "sdkfz_251",
+            "opel_blitz_flatbed",
             "panzer_iv_h",
             "opel_blitz_tanker",
-            "opel_blitz_36",
+            "tiger_i",
             "wirbelwind",
             "sdkfz_7",
         };

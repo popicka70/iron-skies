@@ -3,6 +3,7 @@ using System.IO;
 using IronSkies.FlightModel.Aircraft;
 using IronSkies.FlightModel.Combat;
 using IronSkies.FlightModel.Math;
+using IronSkies.FlightModel.Traffic;
 using IronSkies.FlightModel.Vehicles;
 using IronSkies.FlightModel.World;
 using Xunit;
@@ -95,9 +96,9 @@ public sealed class GroundVehicleAndTrainTests
         Assert.False(tiger.IsActiveOn(new MissionDate(1940, 6, 15)));
         Assert.True(tiger.IsActiveOn(new MissionDate(1944, 6, 6)));
 
-        // All 16 road vehicle archetypes and all 13 train archetypes wire authored GLBs.
+        // All 19 road vehicle archetypes and all 14 train archetypes wire authored GLBs.
         GroundVehicleCatalog roadVehicles = GroundVehicleCatalog.LoadFromFile(RepoPath("game", "assets", "vehicles", "ground_vehicles.json"));
-        Assert.Equal(16, roadVehicles.Count);
+        Assert.Equal(19, roadVehicles.Count);
         for (int i = 0; i < roadVehicles.Count; i++)
         {
             VehicleArchetype a = roadVehicles.GetAt(i);
@@ -105,8 +106,20 @@ public sealed class GroundVehicleAndTrainTests
             Assert.EndsWith(".glb", a.ModelPath, StringComparison.Ordinal);
         }
         Assert.Equal("res://assets/vehicles/ground/tiger-i.glb", tiger.ModelPath);
+        Assert.True(roadVehicles.TryGetById("sdkfz_222", out VehicleArchetype sdkfz222));
+        Assert.Equal(VehicleCategory.ArmoredCar, sdkfz222.Category);
+        Assert.Equal(VehicleFaction.Axis, sdkfz222.Faction);
+        Assert.Equal("res://assets/vehicles/ground/sdkfz-222.glb", sdkfz222.ModelPath);
+        Assert.True(roadVehicles.TryGetById("kv1_e", out VehicleArchetype kv1e));
+        Assert.Equal(VehicleCategory.HeavyTank, kv1e.Category);
+        Assert.Equal(VehicleFaction.Allies, kv1e.Faction);
+        Assert.Equal("res://assets/vehicles/ground/kv1-e.glb", kv1e.ModelPath);
+        Assert.True(roadVehicles.TryGetById("opel_blitz_flatbed", out VehicleArchetype blitzFlatbed));
+        Assert.Equal(VehicleCategory.UtilityTruck, blitzFlatbed.Category);
+        Assert.Equal(VehicleFaction.Axis, blitzFlatbed.Faction);
+        Assert.Equal("res://assets/vehicles/ground/opel-blitz-flatbed.glb", blitzFlatbed.ModelPath);
         GroundVehicleCatalog trains = GroundVehicleCatalog.LoadFromFile(RepoPath("game", "assets", "vehicles", "trains.json"));
-        Assert.Equal(13, trains.Count);
+        Assert.Equal(14, trains.Count);
         for (int i = 0; i < trains.Count; i++)
         {
             VehicleArchetype a = trains.GetAt(i);
@@ -118,6 +131,70 @@ public sealed class GroundVehicleAndTrainTests
         Assert.Equal(11.6, shunter.LengthM, 1e-6);
         Assert.True(shunter.IsLocomotive);
         Assert.Equal("res://assets/vehicles/trains/loco-shunter.glb", shunter.ModelPath);
+
+        Assert.True(trains.TryGetById("lner_a4_wartime", out VehicleArchetype a4));
+        Assert.Equal("res://assets/vehicles/trains/loco-lner-a4.glb", a4.ModelPath);
+        Assert.True(a4.IsLocomotive);
+        Assert.Equal(VehicleCategory.SteamLocomotive, a4.Category);
+        Assert.Equal(VehicleFaction.Allies, a4.Faction);
+        Assert.Equal(14.2, a4.LengthM, 1e-6);
+        Assert.Equal((ushort)1435, a4.GaugeMm);
+        Assert.True(a4.IsActiveOn(new MissionDate(1940, 9, 15)));
+        Assert.True(a4.IsActiveOn(new MissionDate(1944, 6, 6)));
+
+        Assert.True(trains.TryGetById("armoured_gun_car_bp42", out VehicleArchetype gunCar));
+        Assert.Equal("res://assets/vehicles/trains/armored-gun-car.glb", gunCar.ModelPath);
+        Assert.Equal(VehicleCategory.ArmoredGunCar, gunCar.Category);
+        Assert.Equal(7.0, gunCar.LengthM, 1e-6);
+        Assert.Equal((ushort)1435, gunCar.GaugeMm);
+    }
+
+    [Fact]
+    public void RailConsistTemplates_WireLnerA4AndArmouredGunCar_ZeroAllocSim()
+    {
+        GroundVehicleCatalog catalog = LoadFullCatalog();
+
+        string[] alliedExpress = RailConsistTemplates.BuildMovingConsistCars(catalog, isAllied: true, variant: 0);
+        Assert.Equal("lner_a4_wartime", alliedExpress[0]);
+        Assert.Equal("tender_br52", alliedExpress[1]);
+        Assert.Contains("coach_drg", alliedExpress);
+
+        string[] alliedParked = RailConsistTemplates.BuildParkedConsistCars(catalog, isAllied: true, variant: 0, maxTrackLenM: 250.0);
+        Assert.Equal("lner_a4_wartime", alliedParked[0]);
+
+        string[] axisArmored = RailConsistTemplates.BuildMovingConsistCars(catalog, isAllied: false, variant: 1);
+        Assert.Equal("armoured_loco_bp42", axisArmored[0]);
+        Assert.Equal(2, axisArmored.Count(id => id == "armoured_gun_car_bp42"));
+
+        string[] axisParkedArmored = RailConsistTemplates.BuildParkedConsistCars(catalog, isAllied: false, variant: 1, maxTrackLenM: 250.0);
+        Assert.Contains("armoured_gun_car_bp42", axisParkedArmored);
+
+        // Determinism and zero hot-path allocations when stepping both consists on standard-gauge track.
+        RailNetworkGraph graph = BuildStraightMainlineGraph(4000.0);
+        var simA = new TrainConsistSim(catalog, graph);
+        var simB = new TrainConsistSim(catalog, graph);
+        simA.SpawnConsist(101u, new[] { 0 }, alliedExpress, 1200.0, 22.0, FlatGround.Instance, seed: 4498UL);
+        simA.SpawnConsist(102u, new[] { 0 }, axisArmored, 2400.0, 14.0, FlatGround.Instance, seed: 4242UL);
+        simB.SpawnConsist(101u, new[] { 0 }, alliedExpress, 1200.0, 22.0, FlatGround.Instance, seed: 4498UL);
+        simB.SpawnConsist(102u, new[] { 0 }, axisArmored, 2400.0, 14.0, FlatGround.Instance, seed: 4242UL);
+
+        simA.StepFrom240Hz(FlatGround.Instance);
+        simB.StepFrom240Hz(FlatGround.Instance);
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        for (int t = 0; t < 240; t++)
+        {
+            simA.StepFrom240Hz(FlatGround.Instance);
+        }
+        long allocBytes = GC.GetAllocatedBytesForCurrentThread() - before;
+        Assert.Equal(0L, allocBytes);
+
+        for (int t = 0; t < 240; t++)
+        {
+            simB.StepFrom240Hz(FlatGround.Instance);
+        }
+
+        Assert.Equal(simA.GetConsist(0).LeadDistanceAlongRouteM, simB.GetConsist(0).LeadDistanceAlongRouteM);
+        Assert.Equal(simA.GetConsist(1).LeadDistanceAlongRouteM, simB.GetConsist(1).LeadDistanceAlongRouteM);
     }
 
     [Fact]
@@ -842,6 +919,60 @@ public sealed class GroundVehicleAndTrainTests
             for (int k = 0; k < 256; k++)
             {
                 sim.GetInterpolatedPose(idx, 0.5, out _, out _, out _, out _);
+            }
+        });
+        Assert.Equal(0, alloc);
+    }
+
+    [Fact]
+    public void RoadVehicleRoster_SelectsWave2ArchetypesAcrossFactionsAndDates_ZeroAlloc()
+    {
+        GroundVehicleCatalog roadVehicles = GroundVehicleCatalog.LoadFromFile(
+            RepoPath("game", "assets", "vehicles", "ground_vehicles.json"));
+        var dday = new MissionDate(1944, 6, 6);
+        var france1940 = new MissionDate(1940, 5, 20);
+
+        // Axis convoys include sdkfz_222, opel_blitz_flatbed, panzer_iv_h, and tiger_i in 1944.
+        Assert.Equal("sdkfz_222", RoadVehicleRoster.PickRoadArchetype(roadVehicles, TrafficFaction.Axis, dday, false, 0, 1));
+        Assert.Equal("panzer_iv_h", RoadVehicleRoster.PickRoadArchetype(roadVehicles, TrafficFaction.Axis, dday, false, 0, 2));
+        Assert.Equal("tiger_i", RoadVehicleRoster.PickRoadArchetype(roadVehicles, TrafficFaction.Axis, dday, false, 0, 4));
+        Assert.Equal("opel_blitz_flatbed", RoadVehicleRoster.PickRoadArchetype(roadVehicles, TrafficFaction.Axis, dday, false, 1, 1));
+        Assert.Equal("opel_blitz_flatbed", RoadVehicleRoster.PickParkedArchetype(roadVehicles, TrafficFaction.Axis, dday, TrafficHubKind.Airfield, 1));
+        Assert.Equal("sdkfz_222", RoadVehicleRoster.PickParkedArchetype(roadVehicles, TrafficFaction.Axis, dday, TrafficHubKind.Airfield, 2));
+
+        // Pre-1943 Axis convoys cleanly fall back from tiger_i / sdkfz_234 to active sdkfz_222.
+        Assert.Equal("sdkfz_222", RoadVehicleRoster.PickRoadArchetype(roadVehicles, TrafficFaction.Axis, france1940, false, 0, 3));
+        Assert.Equal("sdkfz_222", RoadVehicleRoster.PickRoadArchetype(roadVehicles, TrafficFaction.Axis, france1940, false, 0, 4));
+
+        // Soviet Eastern Front convoys & depots spawn kv1_e in 1941-1945; Western Allies keep Sherman.
+        Assert.Equal("kv1_e", RoadVehicleRoster.PickRoadArchetype(roadVehicles, TrafficFaction.Soviet, dday, false, 0, 1));
+        Assert.Equal("kv1_e", RoadVehicleRoster.PickParkedArchetype(roadVehicles, TrafficFaction.Soviet, dday, TrafficHubKind.Depot, 1));
+        Assert.NotEqual("kv1_e", RoadVehicleRoster.PickRoadArchetype(roadVehicles, TrafficFaction.Soviet, france1940, false, 0, 1));
+        Assert.Equal("sherman_m4", RoadVehicleRoster.PickRoadArchetype(roadVehicles, TrafficFaction.Allies, dday, false, 0, 2));
+
+        // Spawn and step all three new archetypes deterministically in GroundVehicleSim.
+        var route = new[] { new RoadEdgeSpan(1, 0.0, 0.0, 600.0, 0.0, 16.0) };
+        var sim = new GroundVehicleSim(roadVehicles, route, maxVehicles: 8);
+        int i222 = sim.Spawn(101, "sdkfz_222", 0, 180.0, 14.0, seed: 101);
+        int ikv1 = sim.Spawn(102, "kv1_e", 0, 120.0, 8.5, seed: 102);
+        int iflat = sim.Spawn(103, "opel_blitz_flatbed", 0, 60.0, 12.0, seed: 103);
+        Assert.True(i222 >= 0 && ikv1 >= 0 && iflat >= 0);
+        for (int s = 0; s < GroundVehicleSim.NominalSubTicks * 2; s++)
+        {
+            sim.StepFrom240Hz(FlatGround.Instance);
+        }
+        Assert.True(sim.GetVehicleRef(i222).EastM > 180.0);
+        Assert.True(sim.GetVehicleRef(ikv1).EastM > 120.0);
+        Assert.True(sim.GetVehicleRef(iflat).EastM > 60.0);
+
+        // Zero heap allocations in RoadVehicleRoster dispatch.
+        long alloc = AllocationProbe.MinAllocatedBytes(() =>
+        {
+            for (int v = 0; v < 24; v++)
+            {
+                _ = RoadVehicleRoster.PickRoadArchetype(roadVehicles, TrafficFaction.Axis, dday, false, v % 6, v);
+                _ = RoadVehicleRoster.PickRoadArchetype(roadVehicles, TrafficFaction.Soviet, dday, false, v % 6, v);
+                _ = RoadVehicleRoster.PickParkedArchetype(roadVehicles, TrafficFaction.Axis, dday, TrafficHubKind.Airfield, v);
             }
         });
         Assert.Equal(0, alloc);

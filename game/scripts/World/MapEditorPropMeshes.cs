@@ -42,8 +42,21 @@ internal static class MapEditorPropMeshes
             AirfieldPropKind.PerimeterMarker, AirfieldSurfaceType.SommerfeldTrack),
         EditorPlaceableKind.TreeCluster => _treeClusterMesh ??= BuildTreeCluster(),
         EditorPlaceableKind.Barricade => _barricadeMesh ??= BuildBarricade(),
+        EditorPlaceableKind.RafJHangar => AirfieldPropMeshes.GetRafJHangarMesh(),
+        EditorPlaceableKind.CasemateBunker => AirfieldPropMeshes.GetCasemateBunkerMesh(),
+        EditorPlaceableKind.FrenchHouse => AirfieldPropMeshes.GetFrenchHouseMesh(),
+        EditorPlaceableKind.Flak88 => AirfieldPropMeshes.GetFlak88Mesh(),
         _ => AirfieldPropMeshes.GetMesh(
             AirfieldPropKind.PerimeterMarker, AirfieldSurfaceType.SommerfeldTrack),
+    };
+
+    internal static float VisibilityRangeEndFor(EditorPlaceableKind kind) => kind switch
+    {
+        EditorPlaceableKind.RafJHangar => 8000.0f,
+        EditorPlaceableKind.Revetment => 5200.0f,
+        EditorPlaceableKind.FrenchHouse => 4800.0f,
+        EditorPlaceableKind.CasemateBunker => 3800.0f,
+        _ => 3200.0f,
     };
 
     /// <summary>

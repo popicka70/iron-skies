@@ -938,116 +938,16 @@ public partial class Main : Node3D
         MissionDate date,
         bool civilianSingle,
         int slotInConvoy,
-        int variant)
-    {
-        if (civilianSingle)
-        {
-            return PickActiveVehicle(catalog, date, "civ_sedan_1939",
-                faction == TrafficFaction.Axis ? "kubelwagen_82" : "willys_mb");
-        }
-
-        if (faction == TrafficFaction.Axis)
-        {
-            return (slotInConvoy, variant % 4) switch
-            {
-                (0, 0) => PickActiveVehicle(catalog, date, "kubelwagen_82", "opel_blitz_36"),
-                (0, 1) => PickActiveVehicle(catalog, date, "sdkfz_251", "opel_blitz_36"),
-                (0, 2) => PickActiveVehicle(catalog, date, "panzer_iv_h", "sdkfz_234", "opel_blitz_36"),
-                (0, _) => PickActiveVehicle(catalog, date, "sdkfz_234", "kubelwagen_82", "opel_blitz_36"),
-                (1, 0) => PickActiveVehicle(catalog, date, "opel_blitz_36"),
-                (1, 1) => PickActiveVehicle(catalog, date, "opel_blitz_tanker", "opel_blitz_36"),
-                (1, 2) => PickActiveVehicle(catalog, date, "sdkfz_7", "opel_blitz_36"),
-                (2, _) => PickActiveVehicle(catalog, date, "opel_blitz_36", "opel_blitz_tanker"),
-                (3, 0 or 2) => PickActiveVehicle(catalog, date, "opel_blitz_tanker", "opel_blitz_36"),
-                (3, _) => PickActiveVehicle(catalog, date, "sdkfz_251", "opel_blitz_36"),
-                (4, _) => PickActiveVehicle(catalog, date, "opel_blitz_36", "sdkfz_7"),
-                (5, _) => PickActiveVehicle(catalog, date, "wirbelwind", "sdkfz_251", "opel_blitz_36"),
-                _ => PickActiveVehicle(catalog, date, "opel_blitz_36", "civ_sedan_1939"),
-            };
-        }
-
-        if (faction == TrafficFaction.Neutral)
-        {
-            return PickActiveVehicle(catalog, date, "civ_sedan_1939", "cckw_353", "opel_blitz_36");
-        }
-
-        return (slotInConvoy, variant % 4) switch
-        {
-            (0, 0) => PickActiveVehicle(catalog, date, "willys_mb", "cckw_353"),
-            (0, 1) => PickActiveVehicle(catalog, date, "m3_halftrack", "cckw_353"),
-            (0, 2) => PickActiveVehicle(catalog, date, "sherman_m4", "m3_halftrack", "cckw_353"),
-            (0, _) => PickActiveVehicle(catalog, date, "willys_mb", "m3_halftrack", "cckw_353"),
-            (1, 0) => PickActiveVehicle(catalog, date, "cckw_353"),
-            (1, 1) => PickActiveVehicle(catalog, date, "bedford_bowser", "cckw_353"),
-            (1, 2) => PickActiveVehicle(catalog, date, "m3_halftrack", "cckw_353"),
-            (2, _) => PickActiveVehicle(catalog, date, "cckw_353", "bedford_bowser"),
-            (3, 0 or 2) => PickActiveVehicle(catalog, date, "bedford_bowser", "cckw_353"),
-            (3, _) => PickActiveVehicle(catalog, date, "m3_halftrack", "cckw_353"),
-            (4, _) => PickActiveVehicle(catalog, date, "cckw_353", "willys_mb"),
-            (5, _) => PickActiveVehicle(catalog, date, "m16_mgmc", "m3_halftrack", "cckw_353"),
-            _ => PickActiveVehicle(catalog, date, "cckw_353", "civ_sedan_1939"),
-        };
-    }
+        int variant) =>
+        RoadVehicleRoster.PickRoadArchetype(catalog, faction, date, civilianSingle, slotInConvoy, variant);
 
     private static string PickParkedArchetype(
         GroundVehicleCatalog catalog,
         TrafficFaction faction,
         MissionDate date,
         TrafficHubKind kind,
-        int slot)
-    {
-        if (faction == TrafficFaction.Neutral)
-        {
-            return PickActiveVehicle(catalog, date, "civ_sedan_1939", "cckw_353", "opel_blitz_36");
-        }
-
-        bool isAxis = faction == TrafficFaction.Axis;
-        if (kind == TrafficHubKind.Airfield)
-        {
-            return (slot % 4) switch
-            {
-                0 => PickActiveVehicle(catalog, date, isAxis ? "opel_blitz_tanker" : "bedford_bowser", isAxis ? "opel_blitz_36" : "cckw_353"),
-                1 => PickActiveVehicle(catalog, date, isAxis ? "opel_blitz_36" : "cckw_353"),
-                2 => PickActiveVehicle(catalog, date, isAxis ? "kubelwagen_82" : "willys_mb", isAxis ? "opel_blitz_36" : "cckw_353"),
-                _ => PickActiveVehicle(catalog, date, isAxis ? "wirbelwind" : "m16_mgmc", isAxis ? "sdkfz_251" : "m3_halftrack", isAxis ? "opel_blitz_36" : "cckw_353"),
-            };
-        }
-
-        if (kind is TrafficHubKind.Station or TrafficHubKind.Port or TrafficHubKind.Depot)
-        {
-            return (slot % 3) switch
-            {
-                0 => PickActiveVehicle(catalog, date, isAxis ? "opel_blitz_36" : "cckw_353"),
-                1 => PickActiveVehicle(catalog, date, isAxis ? "opel_blitz_tanker" : "bedford_bowser", isAxis ? "opel_blitz_36" : "cckw_353"),
-                _ => PickActiveVehicle(catalog, date, isAxis ? "sdkfz_7" : "m3_halftrack", isAxis ? "opel_blitz_36" : "cckw_353"),
-            };
-        }
-
-        return (slot % 2 == 0)
-            ? PickActiveVehicle(catalog, date, "civ_sedan_1939", isAxis ? "kubelwagen_82" : "willys_mb")
-            : PickActiveVehicle(catalog, date, isAxis ? "opel_blitz_36" : "cckw_353", "civ_sedan_1939");
-    }
-
-    private static string PickActiveVehicle(GroundVehicleCatalog catalog, MissionDate date, params string[] ids)
-    {
-        for (int i = 0; i < ids.Length; i++)
-        {
-            if (catalog.TryGetById(ids[i], out VehicleArchetype arch) && arch.IsActiveOn(date))
-            {
-                return ids[i];
-            }
-        }
-
-        for (int i = 0; i < ids.Length; i++)
-        {
-            if (catalog.TryGetIndex(ids[i], out _))
-            {
-                return ids[i];
-            }
-        }
-
-        return string.Empty;
-    }
+        int slot) =>
+        RoadVehicleRoster.PickParkedArchetype(catalog, faction, date, kind, slot);
 
     private static double CompassToEnuYaw(double compassRad) =>
         DeterministicMath.Atan2(DeterministicMath.Cos(compassRad), DeterministicMath.Sin(compassRad));

@@ -59,7 +59,7 @@ public partial class Main : Node3D
         GlobeNavigation nav,
         IGroundSurface ground)
     {
-        // 1. Verify all 16 ground vehicle archetypes reference existing GLB models.
+        // 1. Verify all 19 ground vehicle archetypes reference existing GLB models.
         int groundGlbs = 0;
         for (int i = 0; i < catalogs.GroundOnly.Count; i++)
         {
