@@ -37,6 +37,9 @@
   - `check_cockpit_geometry.py --aircraft pe2 --strict-controls`: **0 defects, 0 warnings** across all 8 checks (`glazing_fit 4.50 mm`, `frames_hug_glass 8.08 mm`, `floating_parts 0`, `skin_penetration 0`, `pilot_clearance_view 184.37 mm`, `bezel_overlaps 0`).
   - `check_cockpit_parts.py`: `_PART_ID missing`, identical geometry hash, `661` part names, `0` unknown.
   - `measure_windscreen_geometry.py --check pe2`: `55.0 mm` glass, **`50.4°` rake**, `194.9 mm` roof headroom, `refl Δy = 0.0 mm` (`on glass`), `W 0° = 1.000`, `W -2° = 1.000`, `nose' = -15.68°` (PASS).
+- **Non-Pilot Defensive Crew Stations (`pe2_stations.glb`, `tools/blender/build_pe2_stations.py`, Protected ADR-0015):**
+  - `688.0 KB` (`<= 2.5 MB` budget), `13,430` triangles, `44` nodes across all 4 defensive mounts (`dorsal` FT semi-turret 12.7 mm UBT, `ventral` MV-2/LU hatch bay 12.7 mm UBT, `beam_left` & `beam_right` oval waist window 7.62 mm ShKAS bays, K-8T ring sights, RPK-10/RSB-bis radio bays).
+  - `check_crew_stations.py --require-all` & `--glb`: **0 missing nodes, 0 raycast obstructions** across all 8 `EyeTrack`/`EyeAds` sightlines.
 
 ## Takeoff Golden & Snapshots
 - **Takeoff Golden (`tests/data/takeoff_goldens.json`, `check_takeoffs.py --only pe2`):** lift-off `576 m` (`55.0 m/s`), 15 m screen **`distance_m = 932.0`**, **`tick = 6219`**, **`hash = 79C30F3C27482E51`** (`25 s`, `64.1 m/s`, `max-bank = 0.16°`, `max-heading-error = 0.16°`).
