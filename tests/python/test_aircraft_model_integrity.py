@@ -115,6 +115,18 @@ class AircraftModelIntegrityTests(unittest.TestCase):
             "LOD0 GLB contract-node mismatches:\n  " + "\n  ".join(missing_contract_nodes),
         )
 
+    def test_every_lod0_sidecar_import_has_its_texture(self) -> None:
+        """Godot never restores a deleted sidecar while the md5 in its .import still matches.
+
+        The scene then carries that texture uncompressed instead of the BPTC import.
+        """
+        orphans = [
+            str(path.relative_to(AIRCRAFT_ROOT))
+            for path in sorted(AIRCRAFT_ROOT.glob("*/model/*_lod0_*.png.import"))
+            if not path.with_suffix("").exists()
+        ]
+        self.assertEqual(orphans, [], "extracted textures missing next to their .import files")
+
     def test_no_committed_lod0_sidecar_textures_diverge_from_embedded_glb(self) -> None:
         aircraft_ids = _shipped_aircraft_ids()
         stale_reports: list[str] = []
