@@ -1,6 +1,6 @@
 # Spec 0117 — Expanded Monthly Weather Presets & Semi-Dynamic Preset Generation
 
-- **Status:** active
+- **Status:** done
 - **Area:** weather, flight-model, net, UI, settings, tools, localization, tests
 - **Date:** 2026-12-25
 
@@ -30,13 +30,14 @@
 
 ## Plan
 
-1. [ ] Refactor monthly preset builder into `tools/weather_presets/` (`<= 1,200` lines/file), preserve all 36 existing presets, and add 60 new ERA5-grounded schema-v3 presets (5 new per month → 8/month = 96 total).
-2. [ ] Implement `RegionalWeatherDynamics`, `PresetWeatherCode`, and `PresetWeatherGenerator` in `IronSkies.FlightModel.Atmosphere`, wired into `WeatherPreset`, `RegionalWeatherMap`, `CloudFieldModel`, `WeatherMapPreviewModel`, `WeatherMapForecastGeometry`, `WeatherNetProtocol` (v9), and `WeatherPresetHelper`.
-3. [ ] Wire Launcher Single Player + Host & Play UI (`Semi-dynamic` toggle, `Other weather`, `Weather changes`, `WeatherMapPreview` `Now/+2h/+4h` forecast tabs), `GameSettings` persistence (`[single_player] weather_semi_dynamic`), runtime resolution (`WeatherSituations`, `Main`, `MultiplayerMain`, `SessionPersistenceHost`), and all 29 locales.
-4. [ ] Add comprehensive C# and Python unit tests (`PresetWeatherGeneratorTests`, `MonthlyWeatherAndPreviewTests`, `WeatherNetProtocolTests`, `SinglePlayerMissionSettingsTests`, `LocalizationModelTests`, `test_monthly_weather_presets.py`).
-5. [ ] Run Godot headless persistence/selftest QA, GPU Launcher captures (EN/DE/RU, preset dropdown, semi-dynamic reroll, `+0h/+2h/+4h` forecast progression), and in-flight `--globe` visual captures.
-6. [ ] Update `docs/weather-presets.md`, `docs/wiki/weather-and-clouds.md`, `docs/wiki/owner-preferences.md`, run full `tools/run_gates.sh` + `replay_smoke_test.sh`, open PR, merge, and rebuild owner's checkout.
+1. [x] Refactor monthly preset builder into `tools/weather_presets/` (`<= 1,200` lines/file), preserve all 36 existing presets, and add 60 new ERA5-grounded schema-v3 presets (5 new per month → 8/month = 96 total).
+2. [x] Implement `RegionalWeatherDynamics`, `PresetWeatherCode`, and `PresetWeatherGenerator` in `IronSkies.FlightModel.Atmosphere`, wired into `WeatherPreset`, `RegionalWeatherMap`, `CloudFieldModel`, `WeatherMapPreviewModel`, `WeatherMapForecastGeometry`, `WeatherNetProtocol` (v9), and `WeatherPresetHelper`.
+3. [x] Wire Launcher Single Player + Host & Play UI (`Semi-dynamic` toggle, `Other weather`, `Weather changes`, `WeatherMapPreview` `Now/+2h/+4h` forecast tabs), `GameSettings` persistence (`[single_player] weather_semi_dynamic`), runtime resolution (`WeatherSituations`, `Main`, `MultiplayerMain`, `SessionPersistenceHost`), and all 29 locales.
+4. [x] Add comprehensive C# and Python unit tests (`PresetWeatherGeneratorTests`, `MonthlyWeatherAndPreviewTests`, `WeatherNetProtocolTests`, `SinglePlayerMissionSettingsTests`, `LocalizationModelTests`, `test_monthly_weather_presets.py`).
+5. [x] Run Godot headless persistence/selftest QA, GPU Launcher captures (EN/DE/RU, preset dropdown, semi-dynamic reroll, `+0h/+2h/+4h` forecast progression), and in-flight `--globe` visual captures.
+6. [x] Update `docs/weather-presets.md`, `docs/wiki/weather-and-clouds.md`, `docs/wiki/owner-preferences.md`, run full `tools/run_gates.sh` + `replay_smoke_test.sh`, open PR, merge, and rebuild owner's checkout.
 
 ## Changelog
 
 - 2026-12-25 — initial spec created on `feature/0117-expanded-weather-presets-and-semi-dynamic`.
+- 2026-12-25 — expanded monthly presets 36 → 96 (`8/month`, 18/18 cloud types), implemented `RegionalWeatherDynamics` + `PresetWeatherGenerator` + `WeatherNetProtocol` v9, wired Launcher/Host/runtime/29 locales (`896` keys each, 0 missing glyphs), verified persistence QA, replay smoke test, and EN/DE/RU + in-flight GPU visual QA.

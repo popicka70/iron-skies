@@ -27,9 +27,9 @@ Iron Skies simulates deterministic, spatially varying European weather across th
 
 ### Monthly Continental European Weather Maps (`game/assets/weather/presets/monthly/*.json`)
 
-Built deterministically by `tools/build_monthly_weather_presets.py` from the committed 5-year Open-Meteo Copernicus ERA5 monthly climatology snapshot (`data/weather/era5_europe_monthly_climatology.json`, 16 European & North African stations, CC BY 4.0): **36 continental presets** (`3` synoptic patterns × `12` months, `12–16` blended regional cells each) tagged with `"scope": "continental"` and `"month": 1..12`.
+Built deterministically by `tools/build_monthly_weather_presets.py` (backed by `tools/weather_presets/`) from the committed 5-year Open-Meteo Copernicus ERA5 monthly climatology snapshot (`data/weather/era5_europe_monthly_climatology.json`, 16 European & North African stations, CC BY 4.0): **96 continental presets** (`8` synoptic patterns × `12` months, `12–16` blended regional cells each) tagged with `"scope": "continental"` and `"month": 1..12`. The 36 original v2 presets stay bit-identical, while the 60 expanded schema-v3 presets add 5 new synoptic regimes per month (convective cloud streets & showers, marine/valley fog & low stratus, Baltic/Eastern Front/Carpathian regimes, Mediterranean/Iberian/North African regimes, and jet/mountain-wave/multi-deck frontal systems) covering all 18 cloud types.
 
-- **Launcher:** every theatre offers the **Month** picker (`All Months` or `January`–`December`), the regional weather maps and the interactive **Continental Weather Map** preview (`Radar / Rain`, `Clouds`, `Wind`, `Temp / 0°C` layers with live hover/click `RegionalWeatherMap.SampleAt` inspection). Theatres smaller than `europe-1944` list the uniform presets (`calm`, `breezy`, `gusty`, `stormy`) first; on **`europe-1944`** only the regional maps are listed.
+- **Launcher:** every theatre offers the **Month** picker (`All Months` or `January`–`December`), the regional weather maps and the interactive **Continental Weather Map** preview (`Radar / Rain`, `Clouds`, `Wind`, `Temp / 0°C` layers, **`Forecast: Now / +2h / +4h`** time preview for dynamic weather, and live hover/click `RegionalWeatherMap.SampleAt` inspection). Theatres smaller than `europe-1944` list the uniform presets (`calm`, `breezy`, `gusty`, `stormy`) first; on **`europe-1944`** only the regional maps are listed.
 
 ---
 
@@ -236,6 +236,28 @@ A value is a range `[lowest, highest]`; the seed chooses inside it.
 | `temperatureC`, `inversionM`, `inversionC`, `hazeTopM`, `freezingLevelM` | Difference to the average temperature, height and strength of an inversion, top of the haze, allowed freezing level. |
 | `steps` | Two to eight states with `at`, `visibilityKm`, `rain`, `storm`, `turbulence`, `windFactor`, `veerDeg`, `temperatureC` and `layers`. |
 | `layers` | `type` from the cloud types above, `cover`, `baseM` and `depthM` above the ground, optional `density`. |
+
+---
+
+## Semi-Dynamic Generation From Any Preset (spec 0117)
+
+Any predefined preset — monthly continental map, curated continental map, uniform preset (`calm`, `breezy`, `gusty`, `stormy`), or custom drop-in JSON — can be used either **exactly as authored** or as the anchor for **semi-dynamic weather generation**:
+
+- **Format:** `preset:<id>:seed=<n>[:constant]` (canonicalized through `WeatherNetProtocol` v9 for bit-identical single-player, multiplayer, and replay simulation).
+- **Seeded variation:** coherently shifts and slightly rotates the preset's synoptic pattern, perturbs winds, temperatures/freezing levels, visibility, cloud decks, and precipitation/storm cores, and inserts 2–3 procedural sub-synoptic local cells while preserving the chosen preset's meteorological character and season.
+- **Flight-time evolution:** unless `:constant` is set, regional presets evolve continuously via `RegionalWeatherDynamics` (steering-flow synoptic advection, cyclogenesis/decay breathing, wind veer, and solar diurnal heating / morning fog burn-off), and uniform presets evolve over a 5-key 12-hour `WeatherTimeline`. All evolution stays synchronized across `RegionalWeatherMap`, `CloudFieldModel`, `WeatherMapPreview` (`Now` / `+2h` / `+4h`), `WeatherLayerDiagram`, `WeatherOutlook`, and ATC radio (`WeatherWatch`).
+- **Launcher & Host & Play:** toggle **Semi-dynamic** on any predefined preset (persisted under `[single_player] weather_semi_dynamic`), press **Other weather** to reroll the seed, toggle **Weather changes** for evolving vs frozen-at-start weather, and step the map with **Forecast: Now / +2h / +4h**.
+- **Command line (solo & dedicated server):**
+
+  ```bash
+  # Deterministic semi-dynamic variation of a monthly preset
+  godot --path game scenes/Main.tscn -- --globe --theatre europe-1944 \
+    --weather preset:06-normandy-overlord-front:seed=42
+
+  # Equivalent CLI convenience flags (also works with --weather-constant and --weather-elapsed)
+  godot --path game scenes/Main.tscn -- --globe --theatre europe-1944 \
+    --weather 06-pyrenees-alps-mountain-waves --weather-dynamic --weather-seed 55
+  ```
 
 ---
 
