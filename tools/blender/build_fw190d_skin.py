@@ -447,9 +447,10 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
     is_papagei_red = under_wing_mask | under_tail_mask | under_belly_mask | (tag == 6)
 
     # Chordwise white identification stripes across lower wings (0.16 m wide, 0.56 m pitch)
+    # Also project seamlessly across flush retracted GearStowedDoor (tag==6 & Nz < -0.5)
     stripe_phase = np.abs(((absX - 0.55) % 0.56) - 0.28)
     wing_white_stripe = np.where(
-        under_wing_mask & (absX > 0.65) & (absX < 5.05),
+        (under_wing_mask | ((tag == 6) & (Nz < -0.50))) & (absX > 0.65) & (absX < 5.05),
         1.0 - smoothstep(0.074, 0.084, stripe_phase),
         0.0,
     )
@@ -536,12 +537,12 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
     marking_mask = np.maximum(marking_mask, n1_blk)
     del n1_blk_port, n1_red_port, n1_blk_stbd, n1_red_stbd, n1_blk, n1_red
 
-    # Werknummer "600424" on enlarged D-9 vertical fin (Y = -5.20..-4.75, Z = +0.92; zero swastika!)
+    # Werknummer "600424" on Fw 190 D-9 vertical fin (Y = -5.18..-4.75, Z = +0.88; zero swastika!)
     fin_side = (tag == 7) & (np.abs(Nx) > 0.45)
     wn_ys_port = [-4.76, -4.83, -4.90, -4.97, -5.04, -5.11]
     wn_ys_stbd = [-5.11, -5.04, -4.97, -4.90, -4.83, -4.76]
-    wn_port_img = rasterize_lw_string("600424", wn_ys_port, 0.92, 0.11, 0.054, 0.014, side_u, side_v, ppm=280, mirror_u=True)
-    wn_stbd_img = rasterize_lw_string("600424", wn_ys_stbd, 0.92, 0.11, 0.054, 0.014, side_u, side_v, ppm=280, mirror_u=False)
+    wn_port_img = rasterize_lw_string("600424", wn_ys_port, 0.88, 0.105, 0.052, 0.013, side_u, side_v, ppm=280, mirror_u=True)
+    wn_stbd_img = rasterize_lw_string("600424", wn_ys_stbd, 0.88, 0.105, 0.052, 0.013, side_u, side_v, ppm=280, mirror_u=False)
     wn_w = np.where(fin_side & (X < 0.0), sample_2d(wn_port_img, Y, Z, side_u, side_v),
                     np.where(fin_side & (X >= 0.0), sample_2d(wn_stbd_img, Y, Z, side_u, side_v), 0.0))
     albedo = albedo * (1.0 - 0.90 * wn_w[:, :, None]) + COL_LW_BLACK * (0.90 * wn_w[:, :, None])
@@ -584,7 +585,7 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
     # =========================================================================
     print("[fw190d-skin] Applying sun-chalking, sheet-aligned panel toning & airflow weathering...")
     fuse_bins = np.searchsorted(
-        np.array([-5.0, -4.40, -3.72, -3.15, -2.55, -1.95, -1.35, -0.82, 0.72, 1.62, 2.30, 2.95, 3.44, 3.63], dtype=np.float32),
+        np.array([-5.0, -4.40, -3.72, -3.15, -2.55, -1.95, -1.35, -0.82, 0.72, 1.55, 1.76, 2.35, 2.84, 3.13, 3.34], dtype=np.float32),
         Y,
     )
     fuse_z_bins = np.searchsorted(np.array([-0.15, 0.15, 0.42], dtype=np.float32), Z)
@@ -649,20 +650,20 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
             np.maximum(wear_edge_prox, ew, out=wear_edge_prox)
 
     is_fuse = (tag == 0)
-    is_cowl = is_fuse & (Y > 1.60) & (Y < 4.02)
+    is_cowl = is_fuse & (Y > 1.54) & (Y < 3.76)
     is_aft_fuse = is_fuse & (Y < -0.75) & (Y > -5.25)
 
-    # Jumo 213A cowling removable panel seams & annular radiator joint
-    for cy in (3.63, 3.44, 2.95, 2.30, 1.62):
+    # Jumo 213A cowling removable panel seams, cooling gill ring & annular radiator joint (Huber stations)
+    for cy in (3.55, 3.34, 3.13, 2.80, 2.24, 1.74, 1.55):
         add_groove(np.abs(Y - cy), is_fuse | (tag == 1), 0.0026, 0.64, 0.40, edge_wear=0.95)
     # Aft fuselage circumferential structural frame seams + +0.55 m plug seams
     for fy in (0.72, -0.82, -1.45, -2.05, -2.65, -3.20, -3.72, -4.38, -4.95):
         add_groove(np.abs(Y - fy), is_fuse, 0.0020, 0.34, 0.22, edge_wear=0.30 if fy > 0.0 else 0.14)
     # Jumo cowling horizontal panel splits & MG 131 hood hinge line
-    add_groove(np.abs(Z - 0.38), is_cowl & (absX > 0.18), 0.0024, 0.58, 0.36, edge_wear=0.88)
-    add_groove(np.abs(Z - 0.10), is_cowl, 0.0024, 0.56, 0.34, edge_wear=0.82)
-    add_groove(np.abs(Z + 0.16), is_cowl, 0.0022, 0.52, 0.32, edge_wear=0.72)
-    add_groove(absX, is_cowl & (Z > 0.32), 0.0023, 0.52, 0.30, edge_wear=0.78)
+    add_groove(np.abs(Z - 0.42), is_cowl & (absX > 0.18), 0.0024, 0.58, 0.36, edge_wear=0.88)
+    add_groove(np.abs(Z - 0.02), is_cowl, 0.0024, 0.56, 0.34, edge_wear=0.82)
+    add_groove(np.abs(Z + 0.24), is_cowl, 0.0022, 0.52, 0.32, edge_wear=0.72)
+    add_groove(absX, is_cowl & (Z > 0.38), 0.0023, 0.52, 0.30, edge_wear=0.78)
     # Aft fuselage longitudinal stringer lap seams
     add_groove(np.abs(Z - 0.24), is_aft_fuse, 0.0019, 0.26, 0.17)
     add_groove(np.abs(Z + 0.18), is_aft_fuse, 0.0019, 0.26, 0.17)
@@ -677,14 +678,14 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
 
     # Cowling toggle clasps & quarter-turn fasteners along Jumo cowl seams
     theta = np.arctan2(Z, X)
-    arc_s = theta * 0.50
+    arc_s = theta * 0.56
     arc_mod = np.abs(((arc_s + 0.055) % 0.11) - 0.055)
     fast_d = np.full((H, W), 1.0, dtype=np.float32)
-    for cy in (3.63, 3.44, 2.95, 2.30, 1.62):
+    for cy in (3.55, 3.34, 3.13, 2.80, 2.24, 1.74, 1.55):
         dy_f = np.minimum(np.abs(Y - (cy - 0.020)), np.abs(Y - (cy + 0.020)))
         fast_d = np.minimum(fast_d, np.hypot(dy_f, arc_mod))
     y_mod = np.abs(((Y + 0.055) % 0.11) - 0.055)
-    for cz in (0.38, 0.10, -0.16):
+    for cz in (0.42, 0.02, -0.24):
         dz_f = np.minimum(np.abs(Z - (cz - 0.020)), np.abs(Z - (cz + 0.020)))
         fast_d = np.minimum(fast_d, np.hypot(y_mod, dz_f))
     fast_ring = np.where(is_cowl, np.exp(-((fast_d - 0.0065) / 0.0016) ** 2), 0.0)
@@ -756,11 +757,11 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
     height[:] += np.where(is_fabric, fabric_sag + rib_tape, 0.0)
     cavity[:] *= np.where(is_fabric, 1.0 - 0.08 * np.sin(math.pi * rib_phase), 1.0)
     add_groove(np.abs(Z - 0.90), tag == 7, 0.0021, 0.36, 0.21)
-    add_groove(np.abs(Y + 4.86), tag == 8, 0.0021, 0.38, 0.21)
+    add_groove(np.abs(Y + 4.74), tag == 8, 0.0021, 0.38, 0.21)
 
-    # Spinner backplate seam & screws (tag == 3)
-    add_groove(np.abs(Y - 4.02), is_spinner, 0.0024, 0.52, 0.32, edge_wear=0.60)
-    sp_fast = np.where(is_spinner, 1.0 - smoothstep(0.0045, 0.0068, np.hypot(Y - 4.045, arc_mod)), 0.0)
+    # Spinner backplate seam & screws (tag == 3, backplate at Y=3.73, front cap seam at Y=4.05)
+    add_groove(np.abs(Y - 4.05), is_spinner, 0.0024, 0.52, 0.32, edge_wear=0.60)
+    sp_fast = np.where(is_spinner, 1.0 - smoothstep(0.0045, 0.0068, np.hypot(Y - 4.075, arc_mod)), 0.0)
     height[:] -= sp_fast * 0.34
     cavity[:] *= 1.0 - sp_fast * 0.24
     fastener_metal = np.maximum(fastener_metal, sp_fast * 0.55)
@@ -806,12 +807,12 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
     roughness += 0.02 * marking_mask * up_exposure
     metallic = np.full((H, W), 0.025, dtype=np.float32)
 
-    # --- A. Jumo 213A 6+6 side exhaust plumes (sweeping from Y=3.24..2.40 across cowl & wing root) ---
-    ex_t = np.clip((3.24 - Y) / 3.40, 0.0, 1.0)
-    ex_z_center = -0.23 - 0.16 * (ex_t ** 1.1)
-    ex_half_h = 0.075 + 0.19 * (ex_t ** 0.85)
-    in_ex_y = smoothstep(3.32, 3.00, Y) * (1.0 - smoothstep(0.60, -0.30, Y))
-    on_ex_zone = ((tag == 0) | (tag == 1)) & (absX > 0.30) & (absX < 0.88) & (Y < 3.35) & (Y > -0.35)
+    # --- A. Jumo 213A 6+6 side exhaust plumes (sweeping from Y=2.84..1.84, Z=-0.180 across cowl & wing root) ---
+    ex_t = np.clip((2.86 - Y) / 3.25, 0.0, 1.0)
+    ex_z_center = -0.180 - 0.16 * (ex_t ** 1.1)
+    ex_half_h = 0.078 + 0.19 * (ex_t ** 0.85)
+    in_ex_y = smoothstep(2.94, 2.62, Y) * (1.0 - smoothstep(0.40, -0.45, Y))
+    on_ex_zone = ((tag == 0) | (tag == 1)) & (absX > 0.30) & (absX < 0.90) & (Y < 2.98) & (Y > -0.50)
     dz_ex = (Z - ex_z_center) / ex_half_h
     ex_turb = 0.82 + 0.32 * n_stream + 0.15 * (n_fine - 0.5)
 
@@ -828,10 +829,10 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
     )
     soot_dark = np.clip(soot_dark, 0.0, 0.76)
 
-    # Upper MG 131 cowling gun-trough soot wisps (|X|=0.11..0.21, Y=2.40..3.97, Z>0.18)
+    # Upper MG 131 cowling gun-trough soot wisps (|X|=0.155, Y=1.74..3.00, Z>0.46)
     mg131_soot = np.where(
-        is_cowl & (Z > 0.18) & (Y > 2.15) & (Y < 3.97),
-        np.exp(-((absX - 0.17) / 0.055) ** 2) * smoothstep(3.97, 3.68, Y) * (1.0 - smoothstep(2.70, 2.15, Y)) * 0.42 * (0.7 + 0.5 * n_stream_fine),
+        is_cowl & (Z > 0.46) & (Y > 1.72) & (Y < 3.04),
+        np.exp(-((absX - 0.155) / 0.048) ** 2) * smoothstep(3.04, 2.65, Y) * (1.0 - smoothstep(1.90, 1.70, Y)) * 0.38 * (0.7 + 0.5 * n_stream_fine),
         0.0,
     )
     soot_dark = np.maximum(soot_dark, mg131_soot)

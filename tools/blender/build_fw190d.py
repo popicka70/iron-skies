@@ -121,13 +121,13 @@ def _z(rel: float) -> float:
     return THRUST_Z + rel
 
 
-SPINNER_BACK_S = 0.34
-PROP_S = 0.30
+SPINNER_BACK_S = 0.62
+PROP_S = 0.50
 WINDSCREEN_S = 3.72
 CANOPY_REAR_S = 4.92
-FIN_LE_S = 8.55
-RUDDER_HINGE_S = 9.45
-FUSELAGE_END_S = 10.16
+FIN_LE_S = 8.45
+RUDDER_HINGE_S = 9.645
+FUSELAGE_END_S = 10.20
 SILL_Z = _z(0.70)
 
 _LEGACY_FUSELAGE_TOP = None
@@ -205,11 +205,12 @@ PLUG_SHIFT_Y = -0.55  # +0.55 m aft fuselage plug behind Y=-2.25
 
 FUSELAGE_CUT_FRONT_Y = 0.72
 FUSELAGE_CUT_REAR_Y = -0.82
-FIREWALL_Y = 1.62
-NOSE_LIP_Y = 3.99
+FIREWALL_Y = 1.55
+NOSE_LIP_Y = 3.74
+RUDDER_HINGE_Y = -5.295
 CANOPY_HOOD_SPLIT_Y = 0.18
 
-PROP_Y = _y(PROP_S)  # 4.05 m
+PROP_Y = _y(PROP_S)  # 3.85 m
 PROP_RADIUS = 1.75   # 3.50 m VS 111 three-blade propeller
 
 # Ground contact heights preserved from aircraft.json:
@@ -389,36 +390,53 @@ def _jumo_cross_section(
     t: float,
     y_val: float,
 ) -> Vector:
-    """Morph a firewall boundary point (t=0, Y=1.62) into the Jumo 213A inline cowling."""
+    """Morph a firewall boundary point (t=0, Y=1.55) into the authentic full-diameter
+    Fw 190 D-9 Jumo 213A inline cowling and circular annular radiator ring (Huber 3-view)."""
     ang = math.atan2(base_pt.z, base_pt.x)
     ca, sa = math.cos(ang), math.sin(ang)
 
-    # Target half-width, top crown, and bottom chin along the Jumo 213A cowling:
-    # Sleek inverted V-12 cowling tapering cleanly into the 0.475 m annular radiator ring.
-    if t < 0.84:
-        u = t / 0.84
-        # Slight slimming behind the annular radiator step at Y ~ 3.55
-        half_w = 0.635 - 0.145 * smoothstep_scalar(0.0, 0.90, u) - 0.015 * u
-        z_top = 0.715 - 0.210 * smoothstep_scalar(0.0, 0.95, u)
-        z_bot = -0.665 + 0.170 * smoothstep_scalar(0.0, 0.95, u)
-        # Subtle inverted-V lower chin fullness for Jumo oil pan
-        if sa < -0.25:
-            z_bot -= 0.025 * math.sin(math.pi * u)
+    # Exact Huber Fw 190 D-9 station profile (Y = 1.55 -> 3.74):
+    # - Y=1.55..1.76: crisp step down from the raised MG 131 breech cover (z_top ~0.72 -> 0.625)
+    # - Y=1.76..3.13: sleek full-diameter Jumo 213A cowling (half_w 0.612->0.560, z_top 0.625->0.558, z_bot -0.654->-0.568)
+    # - Y=3.13..3.34: recessed radiator exhaust collar under the 12 hinged annular cooling flaps (R=0.542)
+    # - Y=3.34..3.74: full-diameter circular annular radiator barrel (R=0.562 -> 1.124 m dia) + bullnose lip
+    if y_val < 3.12:
+        u = max(0.0, min(1.0, (y_val - FIREWALL_Y) / (3.12 - FIREWALL_Y)))
+        half_w = 0.625 - 0.065 * u
+        # Clean step off MG 131 breech cover (Y=1.55..1.86) onto straight gently-sloped Jumo upper deck
+        step_cover = 1.0 - smoothstep_scalar(1.56, 1.88, y_val)
+        z_top = (0.612 - 0.054 * u) + 0.095 * step_cover
+        z_bot = -0.665 + 0.097 * u
+        n_upper = 2.25 - 0.25 * u
+        n_lower = 2.15 - 0.15 * u
+    elif y_val < 3.34:
+        # Recessed inner exhaust barrel behind the 12 hinged annular radiator cooling gills
+        half_w = 0.542
+        z_top = 0.542
+        z_bot = -0.542
+        n_upper = 2.0
+        n_lower = 2.0
     else:
-        # Annular radiator barrel collar (Y = 3.60 .. 3.99): proud lip at rear, tapering to R=0.475
-        v = (t - 0.84) / 0.16
-        step = 0.018 * (1.0 - smoothstep_scalar(0.15, 1.0, v))
-        half_w = 0.475 + step
-        z_top = 0.475 + step + 0.012 * (1.0 - v)
-        z_bot = -0.475 - step - 0.012 * (1.0 - v)
+        # Full-diameter circular annular radiator barrel (R=0.562 m, 1.124 m diameter) with
+        # Huber's generous quarter-round bullnose leading lip (Y=3.56..3.74)
+        if y_val <= 3.56:
+            r_rad = 0.562
+        else:
+            v = max(0.0, min(1.0, (y_val - 3.56) / (NOSE_LIP_Y - 3.56)))
+            # Quarter-ellipse bullnose from R=0.562 at Y=3.56 to R=0.460 at Y=3.74 (authentic wide annular radiator lip)
+            r_rad = 0.460 + 0.102 * math.sqrt(max(0.0, 1.0 - v * v))
+        half_w = r_rad
+        z_top = r_rad
+        z_bot = -r_rad
+        n_upper = 2.0
+        n_lower = 2.0
 
-    # Smoothly superelliptical cross-section at the target
     if sa >= 0.0:
-        n_exp = 2.05 + 0.25 * (1.0 - t)
+        n_exp = n_upper
         rx = half_w
         rz = z_top
     else:
-        n_exp = 2.15
+        n_exp = n_lower
         rx = half_w
         rz = -z_bot
 
@@ -426,25 +444,20 @@ def _jumo_cross_section(
     xt = rx * math.copysign(abs(ca) ** p_exp, ca)
     zt = rz * math.copysign(abs(sa) ** p_exp, sa)
 
-    # Blend from exact firewall boundary at t=0 -> target Jumo section
-    w_blend = smoothstep_scalar(0.0, 0.48, t)
+    # Blend smoothly from exact firewall loop at t=0 -> target Jumo section by Y=1.82
+    w_blend = smoothstep_scalar(0.0, 0.14, t)
     x = base_pt.x * (1.0 - w_blend) + xt * w_blend
     z = base_pt.z * (1.0 - w_blend) + zt * w_blend
 
-    # Twin upper MG 131 breech bulges (Y in [1.95, 3.05], |X| ~ 0.165)
-    # and recessed twin MG 131 gun blast troughs (Y in [2.75, 3.99], |X| = 0.17)
-    if sa > 0.35:
+    # Subtle narrow twin MG 131 blast troughs along upper cowl deck (Y=1.74..3.00, |X|=0.155 m),
+    # stopping cleanly BEHIND the cooling gills so the circular annular radiator stays untouched.
+    if sa > 0.55 and 1.72 <= y_val <= 3.04:
         ax = abs(x)
-        if 1.92 <= y_val <= 3.08:
-            by = math.sin(math.pi * (y_val - 1.92) / (3.08 - 1.92)) ** 0.75
-            bx = math.exp(-((ax - 0.170) / 0.068) ** 2)
-            z += 0.044 * by * bx
-        if y_val >= 2.72:
-            ty = smoothstep_scalar(2.72, 2.98, y_val)
-            d_tr = abs(ax - 0.170)
-            if d_tr < 0.056:
-                tr = 1.0 - (d_tr / 0.056) ** 2
-                z -= 0.044 * ty * tr
+        d_tr = abs(ax - 0.155)
+        if d_tr < 0.032:
+            ty = smoothstep_scalar(1.72, 1.84, y_val) * (1.0 - smoothstep_scalar(2.75, 3.04, y_val))
+            tr = 1.0 - (d_tr / 0.032) ** 2
+            z -= 0.022 * ty * tr
 
     return Vector((x, y_val, z))
 
@@ -483,13 +496,44 @@ def build_and_slice_d9_fuselage(
     bm.edges.ensure_lookup_table()
     bm.faces.ensure_lookup_table()
 
-    # 2. Apply +0.55 m aft fuselage extension plug behind Y = -2.20
-    #    and ensure tailcone smoothly tapers into the enlarged D-9 fin post.
+    # 2. Apply +0.55 m aft fuselage extension plug behind Y = -2.20,
+    #    gently refine forward MG 131 breech crown (Y=0.80..1.55 -> Huber z_top ~0.720),
+    #    and ensure tailcone smoothly tapers into the vertical rudder post (Y=-5.295, Z_bot=-0.148).
     for v in bm.verts:
         p = v.co
         if p.y < -2.20:
             t_plug = smoothstep_scalar(2.20, 3.25, -p.y)
             p.y += PLUG_SHIFT_Y * t_plug
+
+        # Trim excess mgg8 A-8 cowl hump ahead of windscreen (Y > 0.78) to Huber's sleek D-9 MG 131 cover
+        # while keeping cockpit bay Y <= 0.72 100% untouched.
+        if p.y > 0.78 and p.z > 0.45:
+            wy_n = smoothstep_scalar(0.78, 1.12, p.y)
+            wz_n = smoothstep_scalar(0.45, 0.62, p.z)
+            # Subtle twin MG 131 breech blisters around |X|=0.145 m
+            blister = 0.016 * math.exp(-((abs(p.x) - 0.145) / 0.075) ** 2) * smoothstep_scalar(0.82, 1.15, p.y)
+            target_z = min(p.z, 0.715 + blister)
+            p.z = p.z + (target_z - p.z) * wy_n * wz_n
+
+        # Trim excess mgg8 A-8 belly pylon bulge under center wing (Y in [-0.55, +1.55], Z < -0.58)
+        # smoothly to Huber's clean Fw 190 D-9 belly contour (Z_min ~ -0.672, 63 cm below cockpit floor)
+        if -0.55 <= p.y <= 1.55 and p.z < -0.58:
+            wy_b = smoothstep_scalar(-0.55, -0.10, p.y) * (1.0 - smoothstep_scalar(1.15, 1.55, p.y))
+            wz_b = 1.0 - smoothstep_scalar(-0.72, -0.58, p.z)
+            target_zb = max(p.z, -0.672)
+            p.z = p.z + (target_zb - p.z) * wy_b * wz_b
+
+        # Taper stretched aft dorsal spine cleanly to Huber's straight slender D-9 turtledeck
+        # (strictly aft of cockpit bulkhead Y <= -0.95)
+        if -3.85 <= p.y <= -0.95 and p.z > 0.32:
+            wy_s = smoothstep_scalar(0.95, 1.55, -p.y) * (1.0 - smoothstep_scalar(3.35, 3.85, -p.y))
+            wz_s = smoothstep_scalar(0.32, 0.52, p.z)
+            p.z -= 0.045 * wy_s * wz_s
+
+        # Gently raise rear-most tailcone belly aft of Y=-4.55 to meet Huber's rudder bottom (-0.148 m)
+        if p.y < -4.55 and p.z < 0.05:
+            wt = smoothstep_scalar(4.55, 5.295, -p.y)
+            p.z += 0.036 * wt * (1.0 - smoothstep_scalar(-0.15, 0.05, p.z))
 
         # Slight cockpit sidewall flare around untouched CockpitStructure (|X| <= 0.320)
         if -0.82 <= p.y <= 0.68 and 0.05 <= p.z <= 0.66 and abs(p.x) > 0.20:
@@ -499,6 +543,29 @@ def build_and_slice_d9_fuselage(
             env_req = 0.355 if p.y > -0.30 else (0.355 - 0.04 * (-0.30 - p.y) / 0.52)
             target_x = max(abs(p.x), env_req)
             p.x = sx * (abs(p.x) + (target_x - abs(p.x)) * wy * wz)
+
+    # 2b. Trim rear fuselage cleanly at the vertical rudder post (Y = RUDDER_HINGE_Y = -5.295)
+    #     so nothing bulges aft of the rudder hinge line, and cap the vertical rudder post.
+    bmesh.ops.bisect_plane(
+        bm,
+        geom=list(bm.verts) + list(bm.edges) + list(bm.faces),
+        plane_co=(0.0, RUDDER_HINGE_Y, 0.0),
+        plane_no=(0.0, -1.0, 0.0),
+        clear_outer=True,
+        clear_inner=False,
+    )
+    bm.verts.ensure_lookup_table()
+    bm.edges.ensure_lookup_table()
+    bm.faces.ensure_lookup_table()
+    tail_cap_edges = [
+        e for e in bm.edges
+        if e.is_boundary and abs(e.verts[0].co.y - RUDDER_HINGE_Y) < 0.015 and abs(e.verts[1].co.y - RUDDER_HINGE_Y) < 0.015
+    ]
+    if tail_cap_edges:
+        bmesh.ops.holes_fill(bm, edges=tail_cap_edges, sides=0)
+    bm.verts.ensure_lookup_table()
+    bm.edges.ensure_lookup_table()
+    bm.faces.ensure_lookup_table()
 
     # 3. Cut clean cockpit bay opening (Y in [-0.74, +0.62], |X| < 0.31, Z > -0.10)
     #    so CockpitStructure sits inside with zero deck or sidewall clipping.
@@ -576,13 +643,14 @@ def build_and_slice_d9_fuselage(
             n_stations = 22
             prev_ring = loop_verts
 
-            # Station t values with denser clustering around annular radiator step & nose lip
-            ts = [
-                0.06, 0.13, 0.21, 0.29, 0.37, 0.45, 0.53, 0.61, 0.69, 0.76,
-                0.81, 0.84, 0.855, 0.875, 0.90, 0.93, 0.96, 0.985, 1.00,
+            # Explicit Y stations with crisp step transitions at cooling gills (3.12..3.34)
+            # and smooth bullnose rounding across the circular annular radiator lip (3.56..3.74)
+            y_stations = [
+                1.64, 1.76, 1.92, 2.16, 2.44, 2.72, 2.96, 3.11,
+                3.13, 3.24, 3.33, 3.35, 3.46, 3.56, 3.63, 3.69, 3.740,
             ]
-            for t in ts:
-                y_val = FIREWALL_Y + (NOSE_LIP_Y - FIREWALL_Y) * t
+            for y_val in y_stations:
+                t = (y_val - FIREWALL_Y) / (NOSE_LIP_Y - FIREWALL_Y)
                 cur_ring = [bm.verts.new(_jumo_cross_section(bp, t, y_val)) for bp in base_pts]
                 for i in range(n_ring):
                     j = (i + 1) % n_ring
@@ -592,8 +660,13 @@ def build_and_slice_d9_fuselage(
                         pass
                 prev_ring = cur_ring
 
-            # Rolled annular radiator intake lip turning inward to R = 0.425 m at Y = 3.93 m
-            for r_tgt, y_lip in ((0.462, NOSE_LIP_Y + 0.018), (0.438, NOSE_LIP_Y + 0.004), (0.424, NOSE_LIP_Y - 0.055)):
+            # Thick smooth rolled annular radiator intake lip turning cleanly inward to R = 0.454 m at Y = 3.54 m
+            # (deeply sealed behind RadiatorMatrix + RadiatorBulkhead so zero sky gap is ever visible)
+            for r_tgt, y_lip in (
+                (0.458, NOSE_LIP_Y - 0.012),
+                (0.454, NOSE_LIP_Y - 0.065),
+                (0.454, NOSE_LIP_Y - 0.200),
+            ):
                 lip_ring = []
                 for v_prev in prev_ring:
                     ang = math.atan2(v_prev.co.z, v_prev.co.x)
@@ -831,35 +904,47 @@ def build_d9_fin_and_rudder(
     mats: dict[str, bpy.types.Material],
     exterior: bpy.types.Collection,
 ) -> tuple[bpy.types.Object, bpy.types.Object]:
-    """Build the enlarged broad-chord Fw 190 D-9 / Ta 152-type vertical fin and rudder."""
-    hinge_y = -5.28
-    top_z = 1.61
+    """Build the crisp, authentic Fw 190 D-9 vertical fin and rudder directly from the
+    Huber 3-view (straight swept leading edge, flat horizontal fin crown + aerial horn,
+    straight gently forward-raked rudder trailing edge, rounded bottom heel; length 10.200 m)."""
+    hinge_y = RUDDER_HINGE_Y  # -5.295 m exact vertical rudder post
+    top_z = 1.475
 
-    # Profile stations: (z, leading_edge_y, trailing_edge_y)
-    # Enlarged, broader-chord D-9 / Ta 152-type vertical fin and rudder;
-    # tail trailing edge reaches Y = -5.850 m -> length = 4.35 - (-5.85) = 10.200 m exact.
+    # Exact Huber Fw 190 D-9 side-view profile: (z, leading_edge_y, trailing_edge_y)
+    # Straight diagonal fin LE from dorsal fillet (z=0.58 -> z=1.36), crisp tight shoulder
+    # into flat horizontal fin top (z=1.475), smooth upper rudder corner into straight
+    # forward-raked trailing edge (z=1.18..0.25), and classic Fw 190 curved bottom heel
+    # reaching Y = -5.850 m -> overall length 4.350 - (-5.850) = 10.200 m exact.
     profile = [
-        (-0.14, -4.55, -5.58),
-        (0.08, -4.35, -5.74),
-        (0.28, -3.72, -5.83),
-        (0.46, -3.98, -5.85),
-        (0.68, -4.22, -5.85),
-        (0.92, -4.40, -5.82),
-        (1.16, -4.56, -5.77),
-        (1.36, -4.70, -5.70),
-        (1.50, -4.82, -5.60),
-        (1.58, -4.96, -5.48),
-        (1.61, -5.08, -5.36),
+        (-0.148, -4.78, -5.355),
+        (-0.105, -4.60, -5.505),
+        (-0.020, -4.38, -5.665),
+        (0.080, -4.18, -5.770),
+        (0.200, -3.98, -5.838),
+        (0.270, -3.86, -5.850),
+        (0.400, -3.80, -5.835),
+        (0.480, -3.96, -5.822),
+        (0.560, -4.16, -5.810),
+        (0.640, -4.26, -5.794),
+        (0.800, -4.38, -5.756),
+        (1.000, -4.53, -5.708),
+        (1.180, -4.66, -5.664),
+        (1.280, -4.74, -5.615),
+        (1.360, -4.80, -5.545),
+        (1.415, -4.86, -5.465),
+        (1.452, -4.93, -5.385),
+        (1.472, -5.01, -5.325),
+        (1.475, -5.12, -5.298),
     ]
 
-    hinge_z = 0.74
+    hinge_z = 0.68
     fin_rings = []
     rudder_rings = []
     for z, le_y, te_y in profile:
         chord = max(0.08, le_y - te_y)
-        local_hinge = max(te_y + 0.03, min(le_y - 0.03, hinge_y))
+        local_hinge = max(te_y + 0.002, min(le_y - 0.03, hinge_y))
         hinge_frac = (le_y - local_hinge) / chord
-        thickness = 0.105 - 0.042 * max(0.0, min(1.0, (z - 0.35) / (top_z - 0.35)))
+        thickness = 0.095 - 0.035 * max(0.0, min(1.0, (z - 0.35) / (top_z - 0.35)))
 
         def half(c: float) -> float:
             return naca_offset(0.0, 0.4, thickness, c)[1]
@@ -868,7 +953,7 @@ def build_d9_fin_and_rudder(
             return (sign * half(c) * chord, le_y - c * chord, z)
 
         fin_cs = [hinge_frac * 0.5 * (1.0 - math.cos(math.pi * i / 12.0)) for i in range(13)]
-        rud_cs = [hinge_frac + (1.0 - hinge_frac) * i / 9.0 for i in range(10)]
+        rud_cs = [hinge_frac + (1.0 - hinge_frac) * i / 10.0 for i in range(11)]
 
         fin_rings.append([pt(c, 1.0) for c in fin_cs] + [pt(c, -1.0) for c in reversed(fin_cs[1:])])
         rudder_rings.append([
@@ -876,7 +961,23 @@ def build_d9_fin_and_rudder(
             for p in ([pt(c, 1.0) for c in rud_cs] + [pt(c, -1.0) for c in reversed(rud_cs[:-1])])
         ])
 
-    fin_obj = loft("Fin", fin_rings, exterior, mats["airframe"], cap_start=True, cap_end=True, split_angle_deg=32.0)
+    fin_body = loft("FinBody", fin_rings, exterior, mats["airframe"], cap_start=True, cap_end=True, split_angle_deg=32.0)
+    # Small distinctive Fw 190 D-9 triangular fin-tip aerial horn sitting on the flat fin top
+    horn_rings = []
+    for z_h, y_le_h, y_te_h, hw_h in (
+        (1.465, -4.960, -5.085, 0.018),
+        (1.510, -4.990, -5.068, 0.014),
+        (1.560, -5.012, -5.052, 0.009),
+        (1.595, -5.022, -5.042, 0.005),
+    ):
+        yc_h = 0.5 * (y_le_h + y_te_h)
+        hl_h = 0.5 * (y_le_h - y_te_h)
+        horn_rings.append([
+            (hw_h * math.sin(math.tau * k / 12.0), yc_h + hl_h * math.cos(math.tau * k / 12.0), z_h)
+            for k in range(12)
+        ])
+    fin_horn = loft("FinAerialHorn", horn_rings, exterior, mats["airframe"], cap_start=True, cap_end=True, split_angle_deg=35.0)
+    fin_obj = join_meshes("Fin", [fin_body, fin_horn], exterior)
     set_part_tag(fin_obj, 7)
 
     rud_pivot = Vector((0.0, hinge_y, hinge_z))
@@ -885,12 +986,14 @@ def build_d9_fin_and_rudder(
     rud_surf.location = rud_pivot
     set_part_tag(rud_surf, 2)
 
-    trim_tab = box("RudderTrimTab", (0.0, -5.78, 0.54), (0.014, 0.10, 0.30), exterior, mats["airframe"])
+    # Flush recessed Flettner trim-tab relief along the straight raked rudder TE (no protruding step)
+    trim_tab = box("RudderTrimTab", (0.0, -5.772, 0.56), (0.007, 0.052, 0.30), exterior, mats["airframe"],
+                   rotation=(math.radians(13.5), 0.0, 0.0))
     set_part_tag(trim_tab, 2)
     rud_body = join_meshes("RudderBody", [rud_surf, trim_tab], exterior)
     repivot_and_parent(rud_body, rud_pivot, rud_empty)
 
-    tail_nav = cylinder("NavLightTail", (0.0, -5.842, 0.46), 0.015, 0.026, exterior, mats["tail_lens"],
+    tail_nav = cylinder("NavLightTail", (0.0, -5.846, 0.27), 0.014, 0.024, exterior, mats["tail_lens"],
                         axis=(0.0, 1.0, 0.0), vertices=10)
     repivot_and_parent(tail_nav, rud_pivot, rud_empty)
 
@@ -908,21 +1011,25 @@ def build_jumo_cowl_and_details(
     mats: dict[str, bpy.types.Material],
     exterior: bpy.types.Collection,
 ) -> tuple[list[bpy.types.Object], list[bpy.types.Object]]:
-    """Build Jumo 213A annular radiator, 12 cooling gills, 6+6 recessed exhausts,
-    starboard supercharger scoop, MG 131 & MG 151/20 barrels, pitot & aerials."""
+    """Build Jumo 213A annular radiator (R=0.562 m), 12 cooling flaps around full 360 deg,
+    6+6 recessed exhausts + front blister, bold starboard supercharger intake scoop,
+    MG 131 & MG 151/20 barrels, and blown-canopy aerial wire (no fake dorsal mast)."""
     af_parts: list[bpy.types.Object] = []
     hw_parts: list[bpy.types.Object] = []
     bvh_cowl = make_bvh([fuselage_front])
     bvh_w = make_bvh([wing_obj])
 
-    # 1. Recessed radial radiator matrix + 24 cooling grille vanes + inner spinner shroud
-    matrix_y = 3.74
-    hw_parts.append(cylinder("RadiatorRecess", (0.0, 3.66, THRUST_Z), 0.435, 0.04, exterior, mats["exhaust_bore"],
-                             axis=(0.0, 1.0, 0.0), vertices=32))
-    # Annular radiator core face
-    inner_r, outer_r = 0.215, 0.430
+    # 1. Sealed recessed annular radiator cavity:
+    #    - Solid dark bulkhead disc behind the radiator core (R=0.538 m at Y=3.53..3.57) completely sealing the nose
+    #      against any sky see-through from low front-underside camera angles
+    #    - Annular radiator core (R=0.285..0.464 at Y=3.59), 12 radial guide vanes, 4 concentric shutter rings,
+    #      and top 12 o'clock oil-cooler fairing block (matching Huber front view)
+    matrix_y = 3.59
+    hw_parts.append(cylinder("RadiatorBulkhead", (0.0, 3.545, THRUST_Z), 0.538, 0.055, exterior, mats["cockpit_dark"],
+                             axis=(0.0, 1.0, 0.0), vertices=36))
+    inner_r, outer_r = 0.285, 0.464
     rad_verts, rad_faces = [], []
-    n_seg = 40
+    n_seg = 44
     for r in (inner_r, outer_r):
         for i in range(n_seg):
             a = math.tau * i / n_seg
@@ -932,106 +1039,133 @@ def build_jumo_cowl_and_details(
         rad_faces.append((i, j, n_seg + j, n_seg + i))
     hw_parts.append(mesh_object("RadiatorMatrix", rad_verts, rad_faces, exterior, mats["rad_core"], smooth=False))
 
-    # 18 radial intake grille vanes + 2 concentric support rings
-    for i in range(18):
-        a = math.tau * i / 18.0
+    # 12 radial intake guide vanes + 4 concentric circular radiator shutter rings
+    for i in range(12):
+        a = math.tau * i / 12.0
         hw_parts.append(box(
             f"RadiatorVane_{i}",
-            (0.322 * math.cos(a), matrix_y + 0.06, THRUST_Z + 0.322 * math.sin(a)),
-            (0.215, 0.045, 0.010),
+            (0.376 * math.cos(a), matrix_y + 0.042, THRUST_Z + 0.376 * math.sin(a)),
+            (0.168, 0.036, 0.008),
             exterior,
             mats["gun_metal"],
             rotation=(0.0, a + math.pi * 0.5, 0.0),
         ))
-    for r_ring in (0.285, 0.365):
-        ring_pts = [(r_ring * math.cos(math.tau * k / 28), matrix_y + 0.08, THRUST_Z + r_ring * math.sin(math.tau * k / 28)) for k in range(29)]
-        hw_parts.append(tube_from_points(f"RadiatorRing_{r_ring:.2f}", ring_pts, 0.006, exterior, mats["gun_metal"], resolution=0))
+    for r_ring in (0.330, 0.365, 0.400, 0.434):
+        ring_pts = [
+            (r_ring * math.cos(math.tau * k / 32), matrix_y + 0.048, THRUST_Z + r_ring * math.sin(math.tau * k / 32))
+            for k in range(33)
+        ]
+        hw_parts.append(tube_from_points(f"RadiatorRing_{r_ring:.3f}", ring_pts, 0.0055, exterior, mats["gun_metal"], resolution=0))
 
-    # Inner spinner shroud wall closing the central nose hub
+    # Top 12 o'clock oil-cooler divider fairing visible in the Huber front view
+    oil_div = box("RadiatorTopFairing", (0.0, matrix_y + 0.055, THRUST_Z + 0.382), (0.068, 0.100, 0.168), exterior, mats["airframe"])
+    set_part_tag(oil_div, 0)
+    af_parts.append(oil_div)
+
+    # Solid inner spinner shroud & nose-cone collar bridging cleanly from bulkhead (Y=3.53) to spinner backplate (Y=3.75)
     shroud_rings = []
-    for y_s, r_s in ((3.68, 0.210), (3.86, 0.220), (4.00, 0.235)):
-        shroud_rings.append([(r_s * math.cos(math.tau * k / 24), y_s, THRUST_Z + r_s * math.sin(math.tau * k / 24)) for k in range(24)])
-    hw_parts.append(loft("SpinnerShroud", shroud_rings, exterior, mats["dark"], cap_start=False, cap_end=False, split_angle_deg=45.0))
+    for y_s, r_s in ((3.53, 0.292), (3.64, 0.298), (3.75, 0.305)):
+        shroud_rings.append([(r_s * math.cos(math.tau * k / 28), y_s, THRUST_Z + r_s * math.sin(math.tau * k / 28)) for k in range(28)])
+    hw_parts.append(loft("SpinnerShroud", shroud_rings, exterior, mats["cockpit_dark"], cap_start=True, cap_end=True, split_angle_deg=45.0))
 
-    # 2. 12 curved hinged annular radiator cooling gills around Y = 3.44..3.63
+    # 2. 12 curved hinged annular radiator cooling flaps around full 360 deg (Y = 3.13..3.34, R = 0.562..0.570)
     for i in range(12):
         a_mid = math.tau * (i + 0.5) / 12.0
-        if math.sin(a_mid) > 0.88:
-            continue
-        da = math.tau / 12.0 * 0.42
+        da = math.tau / 12.0 * 0.465
         gill_rings = []
-        for y_g, r_g in ((3.63, 0.480), (3.54, 0.491), (3.44, 0.502)):
+        for y_g, r_g in ((3.345, 0.562), (3.240, 0.567), (3.130, 0.571)):
             ring = []
-            for s in range(4):
-                ak = a_mid - da + (2.0 * da) * (s / 3.0)
+            for s in range(5):
+                ak = a_mid - da + (2.0 * da) * (s / 4.0)
                 ring.append((r_g * math.cos(ak), y_g, THRUST_Z + r_g * math.sin(ak)))
-            for s in range(3, -1, -1):
-                ak = a_mid - da + (2.0 * da) * (s / 3.0)
-                ring.append(((r_g - 0.008) * math.cos(ak), y_g, THRUST_Z + (r_g - 0.008) * math.sin(ak)))
+            for s in range(4, -1, -1):
+                ak = a_mid - da + (2.0 * da) * (s / 4.0)
+                ring.append(((r_g - 0.011) * math.cos(ak), y_g, THRUST_Z + (r_g - 0.011) * math.sin(ak)))
             gill_rings.append(ring)
         gill = loft(f"CowlGill_{i}", gill_rings, exterior, mats["airframe"], cap_start=True, cap_end=True, split_angle_deg=35.0)
         set_part_tag(gill, 0)
         af_parts.append(gill)
 
-    # 3. 6 + 6 Jumo 213A side exhaust stubs in recessed fairing troughs (Y = 2.40..3.32)
+    # 3. 6 + 6 Jumo 213A side exhaust stubs in recessed fairing troughs (Y = 1.84..2.83, Z = -0.180)
+    #    plus the characteristic streamlined forward fairing blister (Y = 2.85..3.02) per Huber side/top views
     for side, sfx in ((-1.0, "L"), (1.0, "R")):
-        slot_y = 2.84
-        slot_z = -0.23
-        hit_s, _, _, _ = bvh_cowl.ray_cast(Vector((side * 0.90, slot_y, slot_z)), Vector((-side, 0.0, 0.0)), 0.80)
-        sx_wall = hit_s.x if hit_s is not None else side * 0.49
-        hw_parts.append(box(f"ExhaustTrough_{sfx}", (sx_wall - side * 0.012, slot_y, slot_z),
-                            (0.042, 0.96, 0.088), exterior, mats["exhaust_bore"]))
+        slot_y = 2.34
+        slot_z = -0.180
+        hit_s, _, _, _ = bvh_cowl.ray_cast(Vector((side * 0.95, slot_y, slot_z)), Vector((-side, 0.0, 0.0)), 0.85)
+        sx_wall = hit_s.x if hit_s is not None else side * 0.575
+        hw_parts.append(box(f"ExhaustTrough_{sfx}", (sx_wall - side * 0.014, slot_y, slot_z),
+                            (0.044, 1.06, 0.112), exterior, mats["exhaust_bore"]))
+
+        # Streamlined aerodynamic blister immediately ahead of stack #1 (Y = 2.85..3.02)
+        blis_rings = []
+        for f, bw, bh in ((0.0, 0.010, 0.014), (0.25, 0.042, 0.044), (0.65, 0.056, 0.052), (1.0, 0.054, 0.050)):
+            yb = 3.02 - 0.17 * f
+            hit_b, _, _, _ = bvh_cowl.ray_cast(Vector((side * 0.95, yb, slot_z)), Vector((-side, 0.0, 0.0)), 0.85)
+            bx = (hit_b.x - side * 0.014) if hit_b is not None else sx_wall
+            ring = []
+            for k in range(14):
+                a = math.tau * k / 14.0
+                px = bx + side * max(-0.015, bw * math.cos(a))
+                pz = slot_z + bh * math.sin(a)
+                ring.append((px, yb, pz))
+            blis_rings.append(ring)
+        blister_obj = loft(f"ExhaustBlister_{sfx}", blis_rings, exterior, mats["airframe"],
+                           cap_start=True, cap_end=True, split_angle_deg=38.0)
+        set_part_tag(blister_obj, 0)
+        af_parts.append(blister_obj)
+
         for i in range(6):
-            sy = 3.24 - i * 0.155
-            hit_e, _, _, _ = bvh_cowl.ray_cast(Vector((side * 0.90, sy, slot_z)), Vector((-side, 0.0, 0.0)), 0.80)
+            sy = 2.83 - i * 0.194
+            hit_e, _, _, _ = bvh_cowl.ray_cast(Vector((side * 0.95, sy, slot_z)), Vector((-side, 0.0, 0.0)), 0.85)
             bx = hit_e.x - side * 0.012 if hit_e is not None else sx_wall
             base = (bx, sy, slot_z)
-            tip = (bx + side * 0.068, sy - 0.105, slot_z - 0.036)
-            hw_parts.append(tapered_tube(f"ExhaustStub_{sfx}_{i}", base, tip, 0.026, 0.036,
+            tip = (bx + side * 0.072, sy - 0.115, slot_z - 0.020)
+            hw_parts.append(tapered_tube(f"ExhaustStub_{sfx}_{i}", base, tip, 0.032, 0.040,
                                          exterior, mats["hot_steel"], segments=12))
-            hw_parts.append(cylinder(f"ExhaustBore_{sfx}_{i}", tip, 0.022, 0.018, exterior, mats["exhaust_bore"],
-                                     axis=(side * 0.45, -0.85, -0.25), vertices=10))
+            hw_parts.append(cylinder(f"ExhaustBore_{sfx}_{i}", tip, 0.025, 0.018, exterior, mats["exhaust_bore"],
+                                     axis=(side * 0.48, -0.86, -0.15), vertices=10))
 
-    # 4. Starboard Jumo 213A supercharger air scoop (X > 0, Y = 2.55..3.25, Z = -0.05)
+    # 4. Starboard Jumo 213A Supercharger Intake Scoop (X > 0, exact Huber top + front coordinates:
+    #    lip at Y=2.35, sleek streamlined teardrop merging flush into cowl at Y=1.65, Z=+0.185, X_max=+0.735)
     scoop_rings = []
-    for f, hw, hh, x_off in (
-        (0.00, 0.055, 0.055, 0.048),
-        (0.20, 0.072, 0.070, 0.076),
-        (0.55, 0.066, 0.064, 0.066),
-        (0.85, 0.042, 0.042, 0.036),
-        (1.00, 0.018, 0.018, 0.012),
+    for y_s, rw, rh, x_ctr_off in (
+        (2.35, 0.088, 0.088, 0.068),
+        (2.26, 0.092, 0.090, 0.074),
+        (2.12, 0.088, 0.086, 0.064),
+        (1.94, 0.070, 0.072, 0.034),
+        (1.78, 0.044, 0.048, 0.004),
+        (1.65, 0.018, 0.022, -0.020),
     ):
-        ys = 3.22 - 0.68 * f
-        hit_sc, _, _, _ = bvh_cowl.ray_cast(Vector((0.90, ys, -0.05)), Vector((-1.0, 0.0, 0.0)), 0.80)
-        cx = (hit_sc.x - 0.018) if hit_sc is not None else 0.49
+        hit_sc, _, _, _ = bvh_cowl.ray_cast(Vector((1.05, y_s, 0.185)), Vector((-1.0, 0.0, 0.0)), 0.95)
+        cx_wall = (hit_sc.x - 0.012) if hit_sc is not None else 0.58
+        cx = cx_wall + x_ctr_off
         ring = []
-        for k in range(18):
-            a = math.tau * k / 18.0
-            # D-shaped half-teardrop proud of starboard flank
-            px = cx + max(-0.02, hw * math.cos(a) + x_off * 0.5)
-            pz = -0.05 + hh * math.sin(a)
-            ring.append((px, ys, pz))
+        for k in range(20):
+            a = math.tau * k / 20.0
+            px = max(cx_wall - 0.035, cx + rw * math.cos(a))
+            pz = 0.185 + rh * math.sin(a)
+            ring.append((px, y_s, pz))
         scoop_rings.append(ring)
     scoop_obj = loft("SuperchargerScoop", scoop_rings, exterior, mats["airframe"],
                      cap_start=False, cap_end=True, split_angle_deg=38.0)
     set_part_tag(scoop_obj, 0)
     af_parts.append(scoop_obj)
-    # Dark open scoop mouth
-    hit_m, _, _, _ = bvh_cowl.ray_cast(Vector((0.90, 3.20, -0.05)), Vector((-1.0, 0.0, 0.0)), 0.80)
-    mx = (hit_m.x + 0.026) if hit_m is not None else 0.52
-    hw_parts.append(cylinder("SuperchargerMouth", (mx, 3.20, -0.05), 0.042, 0.04, exterior, mats["exhaust_bore"],
-                             axis=(0.0, 1.0, 0.0), vertices=14))
+    # Sealed dark supercharger intake bore at Y = 2.35, Z = +0.185
+    hit_m, _, _, _ = bvh_cowl.ray_cast(Vector((1.05, 2.35, 0.185)), Vector((-1.0, 0.0, 0.0)), 0.95)
+    mx = ((hit_m.x - 0.012) if hit_m is not None else 0.58) + 0.068
+    hw_parts.append(cylinder("SuperchargerMouth", (mx, 2.332, 0.185), 0.076, 0.06, exterior, mats["exhaust_bore"],
+                             axis=(0.0, 1.0, 0.0), vertices=18))
 
-    # 5. Twin synchronised 13 mm MG 131 nose gun barrels inside the upper cowl troughs
-    #    (aircraft.json muzzle = [3.97, +-0.17, -0.22] -> Blender ( +-0.17, 3.97, +0.22 ))
+    # 5. Twin synchronised 13 mm MG 131 nose gun muzzles peeking cleanly out of breech cover ports
+    #    into the shallow upper cowl blast troughs (per Huber side & top views)
     for side, sfx in ((-1.0, "L"), (1.0, "R")):
-        gx = side * 0.17
-        hw_parts.append(tapered_tube(f"MG131Barrel_{sfx}", (gx, 3.55, 0.24), (gx, 3.97, 0.22),
-                                     0.018, 0.014, exterior, mats["gun_metal"], segments=10))
-        hw_parts.append(cylinder(f"MG131Muzzle_{sfx}", (gx, 3.972, 0.22), 0.008, 0.012,
+        gx = side * 0.155
+        hw_parts.append(tapered_tube(f"MG131Barrel_{sfx}", (gx, 1.70, 0.608), (gx, 1.94, 0.602),
+                                     0.019, 0.014, exterior, mats["gun_metal"], segments=10))
+        hw_parts.append(cylinder(f"MG131Muzzle_{sfx}", (gx, 1.944, 0.602), 0.008, 0.012,
                                  exterior, mats["exhaust_bore"], axis=(0.0, 1.0, 0.0), vertices=8))
 
-    # 6. Flush wing-root 20 mm MG 151/20 cannon barrels + muzzles (|X| = 1.08 m, muzzle Y = 1.90 m)
+    # 6. Flush wing-root 20 mm MG 151/20 cannon barrels + muzzles (|X| = 1.08 m, muzzle Y = 1.96 m)
     for side, sfx in ((-1.0, "L"), (1.0, "R")):
         cx = side * 1.08
         le_y = 1.84
@@ -1044,13 +1178,15 @@ def build_jumo_cowl_and_details(
         hw_parts.append(cylinder(f"WingCannonMuzzle_{sfx}", (cx, 1.962, zc), 0.009, 0.010,
                                  exterior, mats["exhaust_bore"], axis=(0.0, 1.0, 0.0), vertices=8))
 
-    # 7. Dorsal antenna mast (Y = -1.52) + wire to enlarged fin top + ventral FuG 25a whip + Morane whip
-    hw_parts.append(tapered_tube("AntennaMast", (0.0, -1.50, 0.62), (0.0, -1.56, 0.96),
-                                 0.016, 0.005, exterior, mats["dark"], segments=8))
-    hw_parts.append(cylinder_between("AntennaWire", (0.0, -1.56, 0.95), (0.0, -5.06, 1.58),
-                                     0.003, exterior, mats["dark"], vertices=6))
-    hw_parts.append(tapered_tube("FuG25aAerial", (0.0, -3.15, -0.38), (0.0, -3.32, -0.66),
-                                 0.012, 0.004, exterior, mats["dark"], segments=8))
+    # 7. Authentic blown Galland-canopy radio aerial wire (runs directly from blown hood crown to
+    #    fin-tip horn with thin vertical lead-in wire — NO fake dorsal mast behind the canopy!)
+    #    plus ventral FuG 25a whip + Morane whip.
+    hw_parts.append(cylinder_between("AntennaWire", (0.0, -0.05, 1.012), (0.0, -5.03, 1.590),
+                                     0.0028, exterior, mats["dark"], vertices=6))
+    hw_parts.append(cylinder_between("AntennaLeadIn", (0.0, -3.18, 1.375), (0.0, -3.10, 0.425),
+                                     0.0024, exterior, mats["dark"], vertices=6))
+    hw_parts.append(tapered_tube("FuG25aAerial", (0.0, -2.84, -0.39), (0.0, -2.87, -0.71),
+                                 0.010, 0.003, exterior, mats["dark"], segments=8))
     hw_parts.append(cylinder_between("MoraneWhip", (-2.42, 0.20, -0.25), (-2.42, 0.00, -0.49),
                                      0.005, exterior, mats["dark"], vertices=8))
 
@@ -1058,17 +1194,19 @@ def build_jumo_cowl_and_details(
 
 
 # ---------------------------------------------------------------------------
-# Conical Spinner (part_tag=3) & 3.50 m Wide-Blade VS 111 Propeller
+# Blunt-Ogive Spinner (part_tag=3) & 3.50 m Wide-Blade VS 111 Propeller
 # ---------------------------------------------------------------------------
 
 
 SPINNER_PROFILE = [
-    (0.004, 0.018),
-    (0.060, 0.110),
-    (0.120, 0.172),
-    (0.190, 0.224),
-    (0.260, 0.264),
-    (0.355, 0.292),
+    (0.004, 0.022),
+    (0.050, 0.140),
+    (0.120, 0.202),
+    (0.200, 0.246),
+    (0.300, 0.278),
+    (0.420, 0.298),
+    (0.540, 0.307),
+    (0.620, 0.310),
 ]
 
 
@@ -1083,27 +1221,28 @@ def build_d9_propeller_and_spinner(
     mats: dict[str, bpy.types.Material],
     exterior: bpy.types.Collection,
 ) -> tuple[bpy.types.Object, list[bpy.types.Object]]:
-    """Build pointed D-9 spinner (painted via airframe) and 3-blade 3.50 m VS 111 propeller."""
+    """Build authentic blunt-ogive D-9 spinner (Y=3.73..4.35 m, R=0.310 m, painted via airframe)
+    and 3-blade 3.50 m Junkers VS 111 wooden paddle propeller at PROP_Y = 3.85 m."""
     rings = []
-    for i in range(10):
-        f = i / 9.0
-        sta = 0.355 * (1.0 - f) ** 1.12 + 0.004
+    for i in range(14):
+        f = i / 13.0
+        sta = SPINNER_BACK_S * (1.0 - f) ** 1.15 + 0.004
         y = _y(sta)
-        r = max(0.008, _spinner_radius(sta)) if i < 9 else 0.008
+        r = max(0.010, _spinner_radius(sta)) if i < 13 else 0.010
         rings.append([(r * math.cos(math.tau * k / 32.0), y, THRUST_Z + r * math.sin(math.tau * k / 32.0)) for k in range(32)])
     spinner_obj = loft("SpinnerCone", rings, exterior, mats["airframe"], cap_start=True, cap_end=True, split_angle_deg=45.0)
     set_part_tag(spinner_obj, 3)
 
     sp_hw = [
-        cylinder("SpinnerBack", (0.0, _y(0.365), THRUST_Z), 0.285, 0.032, exterior, mats["dark"],
-                 axis=(0.0, 1.0, 0.0), vertices=28),
+        cylinder("SpinnerBack", (0.0, _y(SPINNER_BACK_S + 0.010), THRUST_Z), 0.304, 0.032, exterior, mats["dark"],
+                 axis=(0.0, 1.0, 0.0), vertices=32),
     ]
 
-    # 3.50 m Junkers VS 111 wooden paddle propeller (PROP_Y = 4.05 m, radius = 1.75 m)
+    # 3.50 m Junkers VS 111 wooden paddle propeller (PROP_Y = 3.85 m, radius = 1.75 m)
     prop_pivot = Vector((0.0, PROP_Y, THRUST_Z))
     prop_empty = empty("Propeller", prop_pivot, exterior)
 
-    stations = [0.26, 0.45, 0.72, 1.02, 1.32, 1.56, 1.70, 1.75]
+    stations = [0.27, 0.45, 0.72, 1.02, 1.32, 1.56, 1.70, 1.75]
     chords = [0.24, 0.36, 0.43, 0.44, 0.40, 0.31, 0.19, 0.08]
     for b_idx in range(3):
         angle = math.tau * b_idx / 3.0
@@ -1111,7 +1250,7 @@ def build_d9_propeller_and_spinner(
         verts, faces = [], []
         ring_indices = []
         for r, chord in zip(stations, chords):
-            pitch = math.radians(48.0 - 25.0 * (r - 0.26) / 1.49)
+            pitch = math.radians(48.0 - 25.0 * (r - 0.27) / 1.48)
             section = airfoil_loop(0.04, 0.4, 0.13, count=14)
             start = len(verts)
             for cx, cz in section:
@@ -1137,7 +1276,7 @@ def build_d9_propeller_and_spinner(
         blade.location = prop_pivot
         parent_keep(blade, prop_empty)
 
-    root = cylinder("PropellerRoot", prop_pivot, 0.16, 0.18, exterior, mats["dark"],
+    root = cylinder("PropellerRoot", prop_pivot, 0.18, 0.18, exterior, mats["dark"],
                     axis=(0.0, 1.0, 0.0), vertices=20)
     repivot_and_parent(root, prop_pivot, prop_empty)
 
@@ -1364,6 +1503,86 @@ def carve_and_build_d9_wheel_wells(
     bpy.ops.object.modifier_apply(modifier=es_w.name)
     set_part_tag(wing_obj, 1)
 
+    # Build stowed in-flight main undercarriage (GearStowedL / GearStowedR):
+    # flush painted outer leg-trough fairing door (airframe, part_tag=6) + recessed retracted
+    # main tyre & alloy hub nestled inside the circular RLM 02 wheel well (0 upper-wing poke-through).
+    for sign, sfx in ((-1.0, "L"), (1.0, "R")):
+        stowed_root = empty(f"GearStowed{sfx}", (0.0, 0.0, 0.0), exterior)
+        cx_bay, cy_bay_s = sign * 0.98, cy_bay
+        tx_bay, ty_bay = sign * 1.985, 1.48
+        # 1. Flush painted outer leg-trough fairing door covering |X|=1.25..2.02 (airframe material)
+        dux, duy = tx_bay - cx_bay, ty_bay - cy_bay_s
+        dist = math.hypot(dux, duy)
+        ux, uy = dux / dist, duy / dist
+        vx, vy = -uy, ux
+        hw_d = 0.095
+        door_2d = []
+        # Inner curved lip hugging circular bay edge + straight trough sides + outboard semicircular cap
+        p_in_a = (cx_bay + ux * 0.30 + vx * hw_d, cy_bay_s + uy * 0.30 + vy * hw_d)
+        p_in_b = (cx_bay + ux * 0.30 - vx * hw_d, cy_bay_s + uy * 0.30 - vy * hw_d)
+        door_2d.append(p_in_a)
+        base_ang = math.atan2(uy, ux)
+        for k in range(9):
+            a = base_ang - math.pi * 0.5 + math.pi * (k / 8.0)
+            door_2d.append((tx_bay + hw_d * math.cos(a), ty_bay + hw_d * math.sin(a)))
+        door_2d.append(p_in_b)
+        nd = len(door_2d)
+        d_bot, d_top = [], []
+        for px, py in door_2d:
+            zlo, zhi = _wing_surface_z(bvh, px, py)
+            d_bot.append((px, py, zlo - 0.002))
+            d_top.append((px, py, min(zhi - 0.045, zlo + 0.010)))
+        dv = d_bot + d_top
+        df = [(i, (i + 1) % nd, nd + ((i + 1) % nd), nd + i) for i in range(nd)]
+        df += [tuple(reversed(range(nd))), tuple(range(nd, 2 * nd))]
+        stowed_door = mesh_object(f"GearStowedDoor_{sfx}", dv, df, exterior, mats["airframe"], smooth=True, split_angle_deg=180.0)
+        stowed_door.modifiers.clear()
+        bm_sd = bmesh.new()
+        bm_sd.from_mesh(stowed_door.data)
+        bmesh.ops.triangulate(bm_sd, faces=[f for f in bm_sd.faces if len(f.verts) > 4])
+        _ensure_outward_solid(bm_sd)
+        bm_sd.to_mesh(stowed_door.data)
+        bm_sd.free()
+        set_part_tag(stowed_door, 6)
+        parent_keep(stowed_door, stowed_root)
+
+        # 2. Retracted tyre + pressed-alloy hub nestled cleanly inside the circular bay
+        #    Strictly below upper wing skin (zhi - 0.048) with zero poke-through!
+        zlo_c, zhi_c = _wing_surface_z(bvh, cx_bay, cy_bay_s)
+        z_tyre_bot = zlo_c + 0.006
+        z_tyre_top = min(zhi_c - 0.052, zlo_c + 0.112)
+        z_tyre_mid = 0.5 * (z_tyre_bot + z_tyre_top)
+        tyre_h = max(0.06, z_tyre_top - z_tyre_bot)
+        r_tyre_s = 0.312
+        r_hub_s = 0.168
+        # Build flat toroidal stowed tyre (single material: tyre)
+        n_ang, n_sec = 22, 10
+        r_maj = 0.5 * (r_tyre_s + r_hub_s)
+        r_min_x = 0.5 * (r_tyre_s - r_hub_s)
+        r_min_z = 0.5 * tyre_h
+        tv, tf = [], []
+        for i in range(n_ang):
+            a = math.tau * i / n_ang
+            ca, sa = math.cos(a), math.sin(a)
+            for j in range(n_sec):
+                b = math.tau * j / n_sec
+                rr = r_maj + r_min_x * math.cos(b)
+                zz = z_tyre_mid + r_min_z * math.sin(b)
+                tv.append((cx_bay + rr * ca, cy_bay_s + rr * sa, zz))
+        for i in range(n_ang):
+            ni = (i + 1) % n_ang
+            for j in range(n_sec):
+                nj = (j + 1) % n_sec
+                tf.append((i * n_sec + j, ni * n_sec + j, ni * n_sec + nj, i * n_sec + nj))
+        stowed_tyre = mesh_object(f"GearStowedTyre_{sfx}", tv, tf, exterior, mats["tyre"], smooth=True, split_angle_deg=180.0)
+        parent_keep(stowed_tyre, stowed_root)
+
+        stowed_hub = cylinder(
+            f"GearStowedHub_{sfx}", (cx_bay, cy_bay_s, z_tyre_mid),
+            r_hub_s + 0.008, tyre_h * 0.72, exterior, mats["metal_hub"], axis=(0.0, 0.0, 1.0), vertices=22,
+        )
+        parent_keep(stowed_hub, stowed_root)
+
     return well_parts
 
 
@@ -1486,16 +1705,16 @@ def build_d9_gear(
         upper_parts.append(tube_from_points(f"BrakeHose_{suffix}", brake_pts, 0.007, exterior, mats["dark"], resolution=1))
         lower_parts.append(cylinder_between(f"BrakeUnion_{suffix}", brake_pts[-2], brake_pts[-1], 0.010, exterior, mats["hydraulic_brass"], vertices=8))
 
-        # Sculpted two-piece Fw 190 D-9 articulated main gear doors (part_tag=6, JV 44 Red):
-        # Upper tapered cambered leg fairing + lower curved teardrop wheel cover meeting cleanly
-        # at the oleo gland seal (ZERO bare detached gap and ZERO oleo/scissor clipping!).
+        # Broad Huber-matched two-piece Fw 190 D-9 articulated main gear doors (part_tag=6, JV 44 Red):
+        # Upper tapered cambered leg fairing + broad curved triangular lower wheel spat
+        # meeting cleanly at the oleo gland seal (matching Huber side view).
         fwd_dir = (Vector((0.0, 1.0, 0.0)) - axis * Vector((0.0, 1.0, 0.0)).dot(axis)).normalized()
         up_stations = [
-            (-0.01, 0.140, 0.068),
-            (0.16, 0.132, 0.067),
-            (0.35, 0.120, 0.066),
-            (0.54, 0.106, 0.066),
-            (0.68, 0.096, 0.066),
+            (-0.01, 0.165, 0.068),
+            (0.16, 0.155, 0.067),
+            (0.35, 0.140, 0.066),
+            (0.54, 0.124, 0.066),
+            (0.68, 0.112, 0.066),
         ]
         n_u = 6
         ring_sz = 2 * n_u
@@ -1558,11 +1777,11 @@ def build_d9_gear(
             frac = max(0.0, min(1.25, (neck_pt.z - pz) / max(0.05, neck_pt.z - p_hub_out.z)))
             return neck_pt.x + (p_hub_out.x - neck_pt.x) * frac
 
-        z_top_lo = neck_pt.z + 0.020
-        y_top_aft = neck_pt.y - 0.095
-        y_top_fwd = neck_pt.y + 0.085
+        z_top_lo = neck_pt.z + 0.024
+        y_top_aft = neck_pt.y - 0.112
+        y_top_fwd = neck_pt.y + 0.108
         yc_lo, zc_lo = wheel_center.y, wheel_center.z
-        r_cov = 0.255  # bottom at -1.83 - 0.255 = -2.085 m (8.5 cm above -2.170 m runway!)
+        r_cov = 0.278  # broad Huber teardrop spat (bottom at -2.108 m, 6.2 cm above -2.170 m runway!)
         prof_yz: list[tuple[float, float]] = [(y_top_fwd, z_top_lo), (y_top_aft, z_top_lo)]
         n_arc_lo = 18
         a_start = math.atan2((z_top_lo - 0.24) - zc_lo, (y_top_aft - 0.06) - yc_lo)
@@ -1616,15 +1835,20 @@ def build_d9_gear(
         repivot_and_parent(wheel_mesh, wheel_center, wheel_empty)
 
     # Tail gear (aircraft.json contact = [-4.67, 0.0, 1.02] -> Y=-4.67, Z_min=-1.020 m)
+    # Sculpted Fw 190 D-9 oleo barrel + scissor collar + angled trailing fork (matching Huber tail detail)
     tail_pivot = Vector((0.0, -4.60, -0.18))
     tail_empty = empty("GearTail", tail_pivot, exterior)
-    tail_r = 0.150
-    tail_wheel_center = Vector((0.0, -4.67, TAIL_WHEEL_Z_MIN + tail_r))  # -0.870 m -> Z_min = -1.020 m
+    tail_r = 0.155
+    tail_wheel_center = Vector((0.0, -4.67, TAIL_WHEEL_Z_MIN + tail_r))  # -0.865 m -> Z_min = -1.020 m
     tail_strut_parts = [
-        cylinder_between("GearTailLeg", tail_pivot, (0.0, -4.65, tail_wheel_center.z + 0.12), 0.032, exterior, mats["metal_strut"], vertices=14),
-        cylinder_between("GearTailForkL", (-0.055, -4.64, tail_wheel_center.z + 0.16), (-0.055, -4.67, tail_wheel_center.z), 0.013, exterior, mats["metal_strut"], vertices=10),
-        cylinder_between("GearTailForkR", (0.055, -4.64, tail_wheel_center.z + 0.16), (0.055, -4.67, tail_wheel_center.z), 0.013, exterior, mats["metal_strut"], vertices=10),
-        cylinder_between("GearTailAxle", (-0.06, -4.67, tail_wheel_center.z), (0.06, -4.67, tail_wheel_center.z), 0.014, exterior, mats["metal_strut"], vertices=10),
+        cylinder_between("GearTailCollar", (0.0, -4.60, -0.14), (0.0, -4.61, -0.34), 0.052, exterior, mats["dark"], vertices=16),
+        cylinder_between("GearTailUpperStrut", (0.0, -4.60, -0.26), (0.0, -4.63, -0.58), 0.036, exterior, mats["metal_strut"], vertices=14),
+        cylinder_between("GearTailPiston", (0.0, -4.63, -0.54), (0.0, -4.64, tail_wheel_center.z + 0.14), 0.026, exterior, mats["chrome"], vertices=14),
+        cylinder_between("GearTailDragLink", (0.0, -4.46, -0.24), (0.0, -4.62, -0.50), 0.016, exterior, mats["metal_strut"], vertices=10),
+        cylinder_between("GearTailForkL", (-0.056, -4.62, tail_wheel_center.z + 0.18), (-0.056, -4.67, tail_wheel_center.z), 0.015, exterior, mats["metal_strut"], vertices=10),
+        cylinder_between("GearTailForkR", (0.056, -4.62, tail_wheel_center.z + 0.18), (0.056, -4.67, tail_wheel_center.z), 0.015, exterior, mats["metal_strut"], vertices=10),
+        cylinder_between("GearTailYoke", (-0.060, -4.62, tail_wheel_center.z + 0.17), (0.060, -4.62, tail_wheel_center.z + 0.17), 0.020, exterior, mats["metal_strut"], vertices=10),
+        cylinder_between("GearTailAxle", (-0.064, -4.67, tail_wheel_center.z), (0.064, -4.67, tail_wheel_center.z), 0.015, exterior, mats["metal_strut"], vertices=10),
     ]
     tail_asm = join_meshes("GearAssemblyTail", tail_strut_parts, exterior)
     repivot_and_parent(tail_asm, tail_pivot, tail_empty)
@@ -1943,12 +2167,66 @@ def main() -> None:
         all_pts = [p for isl in isls for p in isl["coords"]]
         pivot = fit_le_pivot(all_pts)
         obj = fw8.make_mesh_from_islands(
-            name, isls, exterior, mats["airframe"], pivot=pivot, decimate_ratio=decimate, split_angle_deg=28.0
+            name, isls, exterior, mats["airframe"], pivot=pivot, decimate_ratio=decimate, split_angle_deg=180.0
         )
+        # Clean stray open/nonmanifold edges on decimated mgg8 control surfaces before EdgeSplit
+        bm_h = bmesh.new()
+        bm_h.from_mesh(obj.data)
+        bmesh.ops.remove_doubles(bm_h, verts=bm_h.verts, dist=0.0025)
+        bmesh.ops.dissolve_degenerate(bm_h, edges=bm_h.edges, dist=0.001)
+        bm_h.edges.ensure_lookup_table()
+        bm_h.faces.ensure_lookup_table()
+        # Drop any internal faces attached to >2-face nonmanifold edges (smallest area first)
+        for _ in range(6):
+            nm_edges = [e for e in bm_h.edges if len(e.link_faces) > 2]
+            if not nm_edges:
+                break
+            drop_f = set()
+            for e in nm_edges:
+                fs = sorted(e.link_faces, key=lambda f: f.calc_area())
+                for f in fs[:-2]:
+                    drop_f.add(f)
+            if not drop_f:
+                break
+            bmesh.ops.delete(bm_h, geom=list(drop_f), context="FACES")
+            bmesh.ops.remove_doubles(bm_h, verts=bm_h.verts, dist=0.001)
+        b_edges = [e for e in bm_h.edges if e.is_boundary]
+        if b_edges:
+            bmesh.ops.holes_fill(bm_h, edges=b_edges, sides=0)
+        # Re-check nonmanifold after hole-fill
+        for _ in range(4):
+            nm_edges = [e for e in bm_h.edges if len(e.link_faces) > 2]
+            if not nm_edges:
+                break
+            drop_f = set()
+            for e in nm_edges:
+                fs = sorted(e.link_faces, key=lambda f: f.calc_area())
+                for f in fs[:-2]:
+                    drop_f.add(f)
+            if not drop_f:
+                break
+            bmesh.ops.delete(bm_h, geom=list(drop_f), context="FACES")
+        ngons = [f for f in bm_h.faces if len(f.verts) > 4]
+        if ngons:
+            bmesh.ops.triangulate(bm_h, faces=ngons)
+        _ensure_outward_solid(bm_h)
+        bm_h.to_mesh(obj.data)
+        bm_h.free()
+        for p in obj.data.polygons:
+            p.use_smooth = True
+        bpy.ops.object.select_all(action="DESELECT")
+        obj.select_set(True)
+        bpy.context.view_layer.objects.active = obj
+        es = obj.modifiers.new("EdgeSplit", "EDGE_SPLIT")
+        es.use_edge_angle = True
+        es.split_angle = math.radians(28.0)
+        es.use_edge_sharp = False
+        bpy.ops.object.modifier_apply(modifier=es.name)
         set_part_tag(obj, tag_id)
         return obj
 
-    tail_dy = BASE_DY + PLUG_SHIFT_Y  # -0.77 m
+    # Align horizontal tailplane + elevators to Huber 3-view (LE Y=-4.24, Elevator TE Y=-5.14, cleanly clear of rudder post Y=-5.295)
+    tail_dy = BASE_DY + PLUG_SHIFT_Y + 0.11  # -0.66 m
     build_hinged("FlapL", shift_islands(air_grp["flap_l"], dy=BASE_DY, sx=wing_sx), 0.13, 5)
     build_hinged("FlapR", shift_islands(air_grp["flap_r"], dy=BASE_DY, sx=wing_sx), 0.13, 5)
     build_hinged("AileronL", shift_islands(air_grp["aileron_l"], dy=BASE_DY, sx=wing_sx), 0.13, 5)
@@ -2006,15 +2284,12 @@ def main() -> None:
     # --- Pointed D-9 Spinner & 3.50 m VS 111 Propeller ---
     spinner_obj, sp_hw_parts = build_d9_propeller_and_spinner(mats, exterior)
 
-    # --- Pitot, Nav Lights & ETC 504 Belly Rack ---
+    # --- Pitot & Nav Lights (JV 44 Platzschutzstaffel "Red 1" flew clean interceptor configuration without ETC 504 rack) ---
     extra_hw = []
     pitot_isls = [isl for isl in hw_grp["pitot_and_aerial"] if abs(isl["ctr"].x) > 3.5]
     if pitot_isls:
         extra_hw.append(fw8.make_mesh_from_islands("Pitot", shift_islands(pitot_isls, dy=BASE_DY, sx=wing_sx),
                                                    exterior, mats["gun_metal"], split_angle_deg=42.0))
-    if hw_grp["etc501_rack"]:
-        extra_hw.append(fw8.make_mesh_from_islands("ETC504Rack", shift_islands(hw_grp["etc501_rack"], dy=BASE_DY),
-                                                   exterior, mats["dark"], split_angle_deg=42.0))
     if nav_green_isl:
         extra_hw.append(fw8.make_mesh_from_islands("NavGreen", shift_islands(nav_green_isl, dy=BASE_DY, sx=wing_sx),
                                                    exterior, mats["starboard_lens"], split_angle_deg=60.0))
