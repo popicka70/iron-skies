@@ -1,0 +1,92 @@
+{
+  "id": "po2",
+  "source": "po2_lod0.glb",
+  "bounds": {
+    "min": [
+      -5.686,
+      -5.7459,
+      -1.6694
+    ],
+    "max": [
+      5.686,
+      2.4313,
+      1.7657
+    ],
+    "size": [
+      11.372,
+      8.1773,
+      3.4351
+    ]
+  },
+  "expected_span_m": 11.4,
+  "expected_length_m": 8.17,
+  "triangles": 56671,
+  "objects": 39,
+  "meshes": 25,
+  "materials": [
+    "airframe",
+    "cockpit_dark",
+    "crankcase",
+    "cyl_iron",
+    "dark_metal",
+    "exhaust_bore",
+    "glass",
+    "gun_metal",
+    "hot_steel",
+    "leather",
+    "metal_hub",
+    "prop_wood",
+    "rigging_wire",
+    "tyre",
+    "wood_skid"
+  ],
+  "images": [
+    "po2_camo_ao-po2_camo_orm",
+    "po2_camo_normal",
+    "po2_paint_albedo"
+  ],
+  "nodes": [
+    "AileronL",
+    "AileronLowerL",
+    "AileronLowerR",
+    "AileronR",
+    "Canopy",
+    "CanopyFrameLegacy",
+    "CockpitFallbackMesh",
+    "CockpitInterior",
+    "DamageSmokeAnchor",
+    "ElevatorL",
+    "ElevatorR",
+    "ExteriorHardware",
+    "ExteriorHideCap_rear",
+    "ExteriorShkasGun",
+    "ExteriorShkasYoke",
+    "ExteriorStatic",
+    "ExteriorTurretPitch_rear",
+    "ExteriorTurretYaw_rear",
+    "FlapL",
+    "FlapR",
+    "FuselageCenter",
+    "FuselageFront",
+    "FuselageRear",
+    "GearMainL",
+    "GearMainR",
+    "GearOleoL",
+    "GearOleoR",
+    "GearStrutsL",
+    "GearStrutsR",
+    "GearTail",
+    "GearTailSkid",
+    "GearTyreHubL",
+    "GearTyreHubR",
+    "GearWheelL",
+    "GearWheelR",
+    "PropBlades",
+    "PropHub",
+    "Propeller",
+    "Rudder"
+  ],
+  "missing_contract_nodes": [],
+  "warnings": [],
+  "failures": []
+}

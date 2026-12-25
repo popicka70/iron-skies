@@ -1,0 +1,43 @@
+Iron Skies Polikarpov Po-2 (U-2VS "Night Witches") model and textures
+=====================================================================
+
+Combined provenance notice (CC0 1.0 adapted mesh + Protected ADR-0015 textures, details, hero cockpit & rear gunner station):
+----------------------------------------------------------------------------------------------------------------------------
+
+1. Exterior base mesh & adapted 3D geometry (CC0 1.0):
+   The 3D exterior base airframe geometry in `po2_lod0.glb`, `po2_lod1.glb`,
+   `po2_lod2.glb`, and `art/aircraft/po2/po2.blend` is adapted from:
+
+     "Polikarpov Po-2" (`polikarpov_po-2.glb`) by mgg8 ("airmuseums")
+     Source: Sketchfab `e0e5b6f650ef498e8dde1b8a5d3b8f0b`
+     SHA-256 (source GLB): `1ac159f5c16eabdb`
+     Licence: Creative Commons Zero v1.0 Universal (CC0 1.0, https://creativecommons.org/publicdomain/zero/1.0/)
+
+   Modifications made by Iron Skies (`tools/blender/build_po2.py`):
+   stripped 100% of third-party materials, textures, UVs, all floating 3D star/number/
+   propeller-logo decal polygons, and the raw forward-stowed rear MG; rotated 180 deg
+   around Z and levelled -13.11 deg about X into the Iron Skies Blender frame (+Y nose,
+   +X starboard, +Z up, origin at CoG, 11.40 m span x 8.17 m length); added original
+   procedural 3-panel U-2VS open-cockpit wrap windscreen and Spec 0095 aft-facing rear
+   observer scarf ring + 7.62 mm ShKAS mount (`ExteriorHideCap_rear`,
+   `ExteriorTurretYaw_rear`, `ExteriorTurretPitch_rear`); split `FuselageFront`/
+   `FuselageCenter`/`FuselageRear`, upper & lower biplane `AileronL/R` & `AileronLowerL/R`,
+   `ElevatorL/R`, horn-balanced `Rudder`, 2-blade wooden `Propeller` + `PropHub`,
+   fixed main `GearMainL/R`/`GearOleoL/R`/`GearWheelL/R` & fixed tail skid `GearTail`,
+   decimated to LOD0/LOD1/LOD2, and repacked into a single unified 4K UV atlas.
+
+2. Original procedural PBR textures, skin builder & impostor (Protected — ADR-0015):
+   `po2_paint_albedo.png`, `po2_camo_normal.png`, `po2_camo_orm.png`, `po2_camo_ao.png`,
+   `imposter.png`, `tools/blender/build_po2.py`, and `tools/blender/build_po2_skin.py`
+   are 100% original Iron Skies assets and are **Protected** (all rights reserved;
+   see `LICENSE-ASSETS.md` per ADR-0015).
+   Skin depicts 46th Guards Night Bomber Aviation Regiment ("Night Witches", Eastern
+   Front 1943-44, white tactical "18"): AMT-4 Camouflage Green / AMT-6 Matte Black
+   wavy night-camo upper over AMT-7 Light Blue undersides, pronounced doped-linen wing
+   rib scalloping, birch-plywood forward fuselage, and 1943-45 outlined Soviet Red Stars.
+
+3. Hero Cockpit & Rear Gunner Station (Protected — ADR-0015):
+   `po2_cockpit.glb`, `po2_cockpit_parts.json`, `art/aircraft/po2/cockpit_geometry.toml`,
+   `tools/blender/build_po2_cockpit.py`, `po2_stations.glb`, and
+   `tools/blender/build_po2_stations.py` are **Protected** (all rights reserved;
+   see `LICENSE-ASSETS.md` per ADR-0015).

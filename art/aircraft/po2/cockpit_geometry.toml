@@ -1,0 +1,36 @@
+aircraft = "po2"
+
+[exterior]
+canopy_objects = ["Canopy"]
+hull_objects = ["FuselageFront", "FuselageCenter", "FuselageRear", "Canopy"]
+
+[glazing]
+objects = ["HoodPane", "ArmourPane"]
+mount_pairs = [["HoodPane", "ArmourPane"]]
+
+[frames]
+objects = ["Windscreen *"]
+materials = ["*Frame*"]
+excluded_objects = ["CabinShadow*"]
+
+[floating]
+detail_objects = ["*rivet*", "*screw*", "*stitch*", "*ferrule*", "Tread serration*", "Needle*", "*glass*", "* label*", "Power", "Trim", "FuelCock", "Ignition", "BombSalvo", "Electrical", "Limits"]
+whitelist = { "ReflectorPane*" = "Unarmed night bomber: hidden eye-line reference quad aft of center windscreen (no forward reflector gunsight; hidden at runtime in FighterCockpit.cs)", "GaugeGlazing*" = "gauge cover glass is mounted to instrument bezels", "CabinShadow*" = "non-visible shadow proxy, not a physical fitting" }
+
+[skin]
+intrusion_objects = ["ExteriorStatic"]
+# Hollow open-cockpit front pilot bay strictly clear of ExteriorStatic cabane/lower-wing vertices (|x| >= 0.348).
+intrusion_box = { min_m = [-0.340, -0.380, -0.520], max_m = [0.340, 0.440, 0.850] }
+penetration_exceptions = { "ReflectorPane*" = "Unarmed night bomber: hidden eye-line reference quad aft of center windscreen", "CabinShadow*" = "non-visible shadow proxy" }
+
+[pilot]
+open_cockpit = true
+eye_m = [0.0, -0.140, 0.720]
+windscreen_bow_z_m = 0.816
+reflector_objects = ["ReflectorPane"]
+frame_materials = ["*Frame*"]
+panel_materials = ["*CockpitPanelFace*"]
+
+[controls]
+column_objects = ["ControlColumn"]
+require_control_column = true
