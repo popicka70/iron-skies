@@ -83,9 +83,9 @@ def session_start(data: dict, client: str | None = None) -> None:
 
 def friction(path: Path, offset: int) -> tuple[int, dict[str, int], bool]:
     """(points, signals, changed the repository) since a byte offset of the transcript."""
-    from lessons import GUARD_TAG, load
+    from lessons import load
     from retro import lesson_hits
-    from transcripts import events
+    from transcripts import GUARD_ID_RE, events
 
     lessons, _ = load()
     points, changed = 0, False
@@ -102,8 +102,9 @@ def friction(path: Path, offset: int) -> tuple[int, dict[str, int], bool]:
         elif ev.kind == "edit":
             changed = changed or "iron-skies" in ev.text
         elif ev.kind == "error":
-            if GUARD_TAG in ev.text:
-                add("guard " + ev.text.split(GUARD_TAG, 1)[1].split("]", 1)[0], 1)
+            guard_match = GUARD_ID_RE.search(ev.text)
+            if guard_match:
+                add("guard " + guard_match.group(1), 1)
             else:
                 hits = lesson_hits("error", ev.text, lessons)
                 add("lesson " + hits[0] if hits else "tool error", 1)
