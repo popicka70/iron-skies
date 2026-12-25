@@ -5,25 +5,23 @@ Copyright © 2026 Pavel Opička (GitHub: popicka70). All rights reserved for
 original project assets and colour-only PBR railway material palettes.
 
 1. 100% original procedural ADR-0015 rolling stock (Protected — LICENSE-ASSETS.md):
-   Built by `tools/blender/vehicles/build_ww2_rolling_stock.py` (replacing 4
-   excluded third-party train downloads):
+   Built by `tools/blender/vehicles/build_ww2_rolling_stock.py`:
    - `boxcar-g10.glb` (9.30 m, 2,828 tris): European G10 wooden-plank covered
      freight wagon.
    - `tankcar-zas.glb` (10.60 m, 2,808 tris): welded fuel tank car with dome,
      walkway, and saddle cradles.
    - `tender-br52.glb` (9.20 m, 2,420 tris): Kriegslok / Wannentender coal and
      water tender.
-   - `armored-gun-car.glb` (12.80 m, 2,744 tris): sloped-armour railway gun car
-     with 75 mm turret.
    - `flak-flatcar.glb` (12.20 m, 2,944 tris): heavy flatbed with sandbagged
      shielded AA flak mount.
    Zero third-party meshes, ripped game assets, or external textures are used.
 
 2. Adapted CC BY 4.0 base meshes + Protected ADR-0015 colour-only PBR palettes
-   (adapted via `tools/blender/vehicles/adapt_ccby_trains.py`; all embedded
+   (adapted via `tools/blender/vehicles/adapt_ccby_trains.py` and
+   `tools/blender/vehicles/adapt_ccby_trains_wave2.py`; all embedded
    third-party textures, UVs, empties, rails, sleepers, ground planes, separate
-   tenders, and interior-only meshes stripped; normalized to +X forward / +Y up /
-   +Z right / Y=0 railhead in glTF; decimated):
+   tenders, animations, and interior-only meshes stripped; normalized to +X
+   forward / +Y up / +Z right / Y=0 railhead in glTF; decimated):
    - `loco-br01.glb`: mesh adapted from "BR 01 German steam locomotive" by
      tomm8 (Tom Zimmermann, Sketchfab cdf7e415aa75441897c0b5dfb384302f) under
      Creative Commons Attribution 4.0 (CC BY 4.0).
@@ -41,5 +39,15 @@ original project assets and colour-only PBR railway material palettes.
    - `flatbed-car.glb`: mesh adapted from "Flatbed Railroad Car" by maxsammich
      (Sketchfab 5fa1bc9236634fcdb93c0a9d953407b5) under Creative Commons
      Attribution 4.0 (CC BY 4.0).
+   - `armored-gun-car.glb`: mesh adapted from "Artilleriewagen s.Sp. | WWII
+     Armored Draisine" by Alexandr Kovbasa (@AlexandrKovbasa1, Sketchfab
+     6dc5bc10dc5345f587b6c8ec5874d89b) under Creative Commons Attribution 4.0
+     (CC BY 4.0); embedded PNG textures/UVs stripped and Wehrmacht
+     Dunkelgelb/Panzergrau colour-only PBR palette applied.
+   - `loco-lner-a4.glb`: locomotive mesh adapted from "Class A4 Sir Nigel
+     Gresley Wartime Black" by timblewee (Sketchfab
+     f4d0c3a9dafe4fdf80308f83ee9453c9) under Creative Commons Attribution 4.0
+     (CC BY 4.0); coupled tender, animation, cab interior, 3D lettering, and
+     micro-rivets stripped; LNER Wartime Black colour-only PBR palette applied.
    Original WW2 European railway colour-only PBR palettes assigned during
    adaptation are **Protected** (ADR-0015).

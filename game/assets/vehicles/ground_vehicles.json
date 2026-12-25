@@ -110,6 +110,33 @@
       ]
     },
     {
+      "id": "opel_blitz_flatbed",
+      "name": "Opel Blitz 3.6-36S Flatbed Truck",
+      "modelPath": "res://assets/vehicles/ground/opel-blitz-flatbed.glb",
+      "domain": "Road",
+      "category": "UtilityTruck",
+      "faction": "Axis",
+      "activeFrom": "1939-01-01",
+      "activeTo": "1945-05-08",
+      "lengthM": 6.02,
+      "widthM": 2.2,
+      "heightM": 2.76,
+      "massKg": 5500,
+      "maxSpeedMs": 23.6,
+      "powerKw": 55,
+      "maxAccelMs2": 1.65,
+      "maxBrakeDecelMs2": 5.3,
+      "armor": { "frontMm": 1.5, "sideMm": 1.2, "rearMm": 1.0, "topMm": 0.5 },
+      "structuralHp": 52,
+      "engineHp": 26,
+      "cargoHazard": "Troops",
+      "wreckVariant": "truck_burnt",
+      "hitboxes": [
+        { "zone": "EngineOrBoiler", "centerX": 2.1, "centerY": 0.0, "centerZ": 0.95, "halfX": 0.8, "halfY": 0.85, "halfZ": 0.65, "armorScale": 1.2 },
+        { "zone": "HullOrCargo", "centerX": -0.75, "centerY": 0.0, "centerZ": 1.35, "halfX": 2.1, "halfY": 1.08, "halfZ": 0.95, "armorScale": 1.0 }
+      ]
+    },
+    {
       "id": "cckw_353",
       "name": "GMC CCKW-353 2.5-ton Truck",
       "modelPath": "res://assets/vehicles/ground/allied-cargo-truck.glb",
@@ -336,6 +363,43 @@
       ]
     },
     {
+      "id": "sdkfz_222",
+      "name": "Sd.Kfz. 222 Leichter Panzerspaehwagen",
+      "modelPath": "res://assets/vehicles/ground/sdkfz-222.glb",
+      "domain": "Road",
+      "category": "ArmoredCar",
+      "faction": "Axis",
+      "activeFrom": "1939-01-01",
+      "activeTo": "1945-05-08",
+      "lengthM": 4.8,
+      "widthM": 2.07,
+      "heightM": 1.94,
+      "massKg": 4800,
+      "maxSpeedMs": 22.2,
+      "powerKw": 60,
+      "maxAccelMs2": 2.0,
+      "maxBrakeDecelMs2": 5.8,
+      "armor": { "frontMm": 14.5, "sideMm": 8.0, "rearMm": 8.0, "topMm": 5.0 },
+      "structuralHp": 95,
+      "engineHp": 48,
+      "cargoHazard": "Ammunition",
+      "hazardProfile": {
+        "hazardProfileId": "ammo-depot",
+        "equivalentTntKg": 20.0,
+        "bleveDelayMinS": 2.0,
+        "bleveDelayMaxS": 8.0,
+        "cookoffRadiusM": 8.0,
+        "smokePlumeKind": "cordite_grey",
+        "allowCannonIncendiary": false
+      },
+      "wreckVariant": "armored_car_burnt",
+      "hitboxes": [
+        { "zone": "EngineOrBoiler", "centerX": -1.55, "centerY": 0.0, "centerZ": 0.85, "halfX": 0.8, "halfY": 0.85, "halfZ": 0.48, "armorScale": 0.9 },
+        { "zone": "HullOrCargo", "centerX": 0.25, "centerY": 0.0, "centerZ": 0.9, "halfX": 1.65, "halfY": 1.0, "halfZ": 0.55, "armorScale": 1.0 },
+        { "zone": "TurretOrAa", "centerX": 0.1, "centerY": 0.0, "centerZ": 1.62, "halfX": 0.65, "halfY": 0.65, "halfZ": 0.34, "armorScale": 0.85 }
+      ]
+    },
+    {
       "id": "panzer_iv_h",
       "name": "Panzerkampfwagen IV Ausf. H",
       "modelPath": "res://assets/vehicles/ground/panzer-iv-h.glb",
@@ -444,6 +508,43 @@
         { "zone": "EngineOrBoiler", "centerX": -2.0, "centerY": 0.0, "centerZ": 1.2, "halfX": 1.05, "halfY": 1.35, "halfZ": 0.65, "armorScale": 0.55 },
         { "zone": "HullOrCargo", "centerX": 0.4, "centerY": 0.0, "centerZ": 1.2, "halfX": 2.45, "halfY": 1.7, "halfZ": 0.72, "armorScale": 1.0 },
         { "zone": "TurretOrAa", "centerX": 0.0, "centerY": 0.0, "centerZ": 2.42, "halfX": 1.35, "halfY": 1.3, "halfZ": 0.55, "armorScale": 1.0 }
+      ]
+    },
+    {
+      "id": "kv1_e",
+      "name": "KV-1E Heavy Tank",
+      "modelPath": "res://assets/vehicles/ground/kv1-e.glb",
+      "domain": "Road",
+      "category": "HeavyTank",
+      "faction": "Allies",
+      "activeFrom": "1941-05-01",
+      "activeTo": "1945-05-08",
+      "lengthM": 6.75,
+      "widthM": 3.29,
+      "heightM": 2.71,
+      "massKg": 47500,
+      "maxSpeedMs": 9.7,
+      "powerKw": 447,
+      "maxAccelMs2": 0.85,
+      "maxBrakeDecelMs2": 4.2,
+      "armor": { "frontMm": 100.0, "sideMm": 95.0, "rearMm": 70.0, "topMm": 35.0 },
+      "structuralHp": 480,
+      "engineHp": 160,
+      "cargoHazard": "Ammunition",
+      "hazardProfile": {
+        "hazardProfileId": "ammo-depot",
+        "equivalentTntKg": 80.0,
+        "bleveDelayMinS": 3.0,
+        "bleveDelayMaxS": 12.0,
+        "cookoffRadiusM": 14.0,
+        "smokePlumeKind": "hydrocarbon_black",
+        "allowCannonIncendiary": false
+      },
+      "wreckVariant": "tank_burnt",
+      "hitboxes": [
+        { "zone": "EngineOrBoiler", "centerX": -2.05, "centerY": 0.0, "centerZ": 1.12, "halfX": 1.15, "halfY": 1.3, "halfZ": 0.58, "armorScale": 0.65 },
+        { "zone": "HullOrCargo", "centerX": 0.35, "centerY": 0.0, "centerZ": 1.12, "halfX": 2.6, "halfY": 1.6, "halfZ": 0.65, "armorScale": 1.0 },
+        { "zone": "TurretOrAa", "centerX": 0.25, "centerY": 0.0, "centerZ": 2.18, "halfX": 1.28, "halfY": 1.02, "halfZ": 0.48, "armorScale": 1.0 }
       ]
     },
     {

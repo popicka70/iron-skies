@@ -1040,101 +1040,14 @@ public partial class Main : Node3D
         northM = 0.0;
     }
 
-    private static string[] BuildMovingConsistCars(GroundVehicleCatalog catalog, bool isAllied, int variant)
-    {
-        string? tender = PickFirst(catalog, "tender_br52", "drg_tender_2_2_t26");
-        string? box = PickFirst(catalog, "boxcar_g10");
-        string? tank = PickFirst(catalog, "tanker_zas", "tankcar_zas");
-        string? flat = PickFirst(catalog, "flatbed_ssys");
-        string? flak = PickFirst(catalog, "flak_flatcar_20mm", "flak_flatcar");
-        string? coach = PickFirst(catalog, "coach_drg");
-        string? ammo = PickFirst(catalog, "ammo_wagon_de", "boxcar_g10");
-        string? gun = PickFirst(catalog, "armoured_gun_car_bp42", "armored_gun_car");
+    private static string[] BuildMovingConsistCars(GroundVehicleCatalog catalog, bool isAllied, int variant) =>
+        RailConsistTemplates.BuildMovingConsistCars(catalog, isAllied, variant);
 
-        string?[] raw;
-        if (isAllied)
-        {
-            raw = (variant % 4) switch
-            {
-                0 => new[] { PickFirst(catalog, "usatc_s160", "shunter_steam", "br52_kriegslok"), tender, box, flat, tank, box, flat, box },
-                1 => new[] { PickFirst(catalog, "usatc_s160", "br01_express", "br52_kriegslok"), tender, coach, coach, coach, coach, box },
-                2 => new[] { PickFirst(catalog, "shunter_steam", "usatc_s160", "br52_kriegslok"), box, flat, tank, box, flat, box },
-                _ => new[] { PickFirst(catalog, "usatc_s160", "shunter_steam", "br52_kriegslok"), tender, tank, tank, box, flat, tank },
-            };
-        }
-        else
-        {
-            raw = (variant % 4) switch
-            {
-                0 => new[] { PickFirst(catalog, "br52_kriegslok", "br01_express"), tender, box, tank, flat, box, flak, tank, box },
-                1 => new[] { PickFirst(catalog, "br01_express", "br52_kriegslok"), tender, coach, coach, coach, coach, flak },
-                2 => new[] { PickFirst(catalog, "armoured_loco_bp42", "br52_kriegslok"), tender, gun, flat, ammo, tank, box, gun },
-                _ => new[] { PickFirst(catalog, "br52_kriegslok", "br01_express"), tender, tank, tank, ammo, flak, box, flat },
-            };
-        }
+    private static string[] BuildParkedConsistCars(GroundVehicleCatalog catalog, bool isAllied, int variant, double maxTrackLenM) =>
+        RailConsistTemplates.BuildParkedConsistCars(catalog, isAllied, variant, maxTrackLenM);
 
-        return CompactIds(raw);
-    }
-
-    private static string[] BuildParkedConsistCars(GroundVehicleCatalog catalog, bool isAllied, int variant, double maxTrackLenM)
-    {
-        string? tender = PickFirst(catalog, "tender_br52", "drg_tender_2_2_t26");
-        string? box = PickFirst(catalog, "boxcar_g10");
-        string? tank = PickFirst(catalog, "tanker_zas", "tankcar_zas");
-        string? flat = PickFirst(catalog, "flatbed_ssys");
-        string? coach = PickFirst(catalog, "coach_drg");
-
-        string?[] raw = isAllied
-            ? (variant % 2 == 0
-                ? new[] { PickFirst(catalog, "shunter_steam", "usatc_s160"), box, flat, tank, box }
-                : new[] { PickFirst(catalog, "usatc_s160", "shunter_steam"), tender, coach, coach, box })
-            : (variant % 2 == 0
-                ? new[] { PickFirst(catalog, "br52_kriegslok", "br01_express"), tender, box, tank, flat }
-                : new[] { PickFirst(catalog, "br01_express", "br52_kriegslok"), tender, coach, coach, box });
-
-        var cars = new List<string>(CompactIds(raw));
-        while (cars.Count > 2 && EstimateConsistLengthM(catalog, cars) + 20.0 > maxTrackLenM)
-        {
-            cars.RemoveAt(cars.Count - 1);
-        }
-
-        return cars.ToArray();
-    }
-
-    private static string? PickFirst(GroundVehicleCatalog catalog, params string[] ids)
-    {
-        for (int i = 0; i < ids.Length; i++)
-        {
-            if (catalog.TryGetIndex(ids[i], out _)) return ids[i];
-        }
-
-        return null;
-    }
-
-    private static string[] CompactIds(string?[] ids)
-    {
-        var list = new List<string>(ids.Length);
-        for (int i = 0; i < ids.Length; i++)
-        {
-            if (!string.IsNullOrEmpty(ids[i])) list.Add(ids[i]!);
-        }
-
-        return list.ToArray();
-    }
-
-    private static double EstimateConsistLengthM(GroundVehicleCatalog catalog, IReadOnlyList<string> carIds)
-    {
-        double total = 0.0;
-        for (int i = 0; i < carIds.Count; i++)
-        {
-            if (catalog.TryGetById(carIds[i], out VehicleArchetype arch))
-            {
-                total += arch.LengthM + (i < carIds.Count - 1 ? arch.CouplerGapM : 0.0);
-            }
-        }
-
-        return total;
-    }
+    private static double EstimateConsistLengthM(GroundVehicleCatalog catalog, IReadOnlyList<string> carIds) =>
+        RailConsistTemplates.EstimateConsistLengthM(catalog, carIds);
 
     private static double FindClosestRailRouteProgress(
         RailNetworkGraph graph,

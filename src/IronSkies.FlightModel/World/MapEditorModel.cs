@@ -28,6 +28,10 @@ public enum EditorPlaceableKind : byte
     MarkerPost = 5,
     TreeCluster = 6,
     Barricade = 7,
+    RafJHangar = 8,
+    CasemateBunker = 9,
+    FrenchHouse = 10,
+    Flak88 = 11,
 }
 
 /// <summary>Terrain-conforming ground paint decal brush categories.</summary>
@@ -75,7 +79,7 @@ public readonly record struct MapEditorDeltaMutation(
 /// zero-allocation binary delta encoding, standalone JSON delta files, and
 /// <see cref="SessionWorldStore"/> integration.
 /// </summary>
-public sealed class MapEditorModel
+public sealed partial class MapEditorModel
 {
     public const int FormatVersion = 1;
     public const int DefaultMaxHistoryDepth = 128;
@@ -244,38 +248,12 @@ public sealed class MapEditorModel
     public static double ClampBrushOpacity(double opacity) =>
         DeterministicMath.Clamp(SanitizeFinite(opacity, DefaultBrushOpacity), MinBrushOpacity, MaxBrushOpacity);
 
-    public static double DefaultFootprintRadius(EditorPlaceableKind kind) => kind switch
-    {
-        EditorPlaceableKind.Revetment => 22.0,
-        EditorPlaceableKind.SandbagPit => 5.0,
-        EditorPlaceableKind.TreeCluster => 7.5,
-        EditorPlaceableKind.Barricade => 4.5,
-        EditorPlaceableKind.CrateStack => 3.5,
-        EditorPlaceableKind.Bowser => 3.0,
-        EditorPlaceableKind.FuelDrums => 3.0,
-        EditorPlaceableKind.MarkerPost => 2.5,
-        _ => 4.0,
-    };
-
     public static string DisplayName(MapEditorTool tool) => tool switch
     {
         MapEditorTool.PlaceObject => "Place Object",
         MapEditorTool.RemoveObject => "Remove Object",
         MapEditorTool.PaintGround => "Paint Ground",
         _ => "Unknown",
-    };
-
-    public static string DisplayName(EditorPlaceableKind kind) => kind switch
-    {
-        EditorPlaceableKind.Revetment => "E-Pen Revetment",
-        EditorPlaceableKind.FuelDrums => "Fuel Drum Stack",
-        EditorPlaceableKind.Bowser => "Refuel Bowser",
-        EditorPlaceableKind.SandbagPit => "Sandbag AA Pit",
-        EditorPlaceableKind.CrateStack => "Supply Crates",
-        EditorPlaceableKind.MarkerPost => "Perimeter Marker",
-        EditorPlaceableKind.TreeCluster => "Tree Cluster",
-        EditorPlaceableKind.Barricade => "Road Barricade",
-        _ => "Prop",
     };
 
     public static string DisplayName(GroundBrushKind brush) => brush switch
@@ -288,77 +266,6 @@ public sealed class MapEditorModel
         GroundBrushKind.Grass => "Grass",
         _ => "Ground",
     };
-
-    public static string KindToken(EditorPlaceableKind kind) => kind switch
-    {
-        EditorPlaceableKind.Revetment => "revetment",
-        EditorPlaceableKind.FuelDrums => "fuel_drums",
-        EditorPlaceableKind.Bowser => "bowser",
-        EditorPlaceableKind.SandbagPit => "sandbag_pit",
-        EditorPlaceableKind.CrateStack => "crate_stack",
-        EditorPlaceableKind.MarkerPost => "marker_post",
-        EditorPlaceableKind.TreeCluster => "tree_cluster",
-        EditorPlaceableKind.Barricade => "barricade",
-        _ => "revetment",
-    };
-
-    public static bool TryParsePlaceableKind(string? token, out EditorPlaceableKind kind)
-    {
-        kind = EditorPlaceableKind.Revetment;
-        if (string.IsNullOrWhiteSpace(token))
-        {
-            return false;
-        }
-
-        string normalized = token.Trim();
-        if (string.Equals(normalized, "revetment", StringComparison.OrdinalIgnoreCase))
-        {
-            kind = EditorPlaceableKind.Revetment;
-            return true;
-        }
-        if (string.Equals(normalized, "fuel_drums", StringComparison.OrdinalIgnoreCase)
-            || string.Equals(normalized, "fueldrums", StringComparison.OrdinalIgnoreCase))
-        {
-            kind = EditorPlaceableKind.FuelDrums;
-            return true;
-        }
-        if (string.Equals(normalized, "bowser", StringComparison.OrdinalIgnoreCase))
-        {
-            kind = EditorPlaceableKind.Bowser;
-            return true;
-        }
-        if (string.Equals(normalized, "sandbag_pit", StringComparison.OrdinalIgnoreCase)
-            || string.Equals(normalized, "sandbagpit", StringComparison.OrdinalIgnoreCase))
-        {
-            kind = EditorPlaceableKind.SandbagPit;
-            return true;
-        }
-        if (string.Equals(normalized, "crate_stack", StringComparison.OrdinalIgnoreCase)
-            || string.Equals(normalized, "cratestack", StringComparison.OrdinalIgnoreCase))
-        {
-            kind = EditorPlaceableKind.CrateStack;
-            return true;
-        }
-        if (string.Equals(normalized, "marker_post", StringComparison.OrdinalIgnoreCase)
-            || string.Equals(normalized, "markerpost", StringComparison.OrdinalIgnoreCase))
-        {
-            kind = EditorPlaceableKind.MarkerPost;
-            return true;
-        }
-        if (string.Equals(normalized, "tree_cluster", StringComparison.OrdinalIgnoreCase)
-            || string.Equals(normalized, "treecluster", StringComparison.OrdinalIgnoreCase))
-        {
-            kind = EditorPlaceableKind.TreeCluster;
-            return true;
-        }
-        if (string.Equals(normalized, "barricade", StringComparison.OrdinalIgnoreCase))
-        {
-            kind = EditorPlaceableKind.Barricade;
-            return true;
-        }
-
-        return false;
-    }
 
     public static string BrushToken(GroundBrushKind brush) => brush switch
     {
@@ -732,7 +639,7 @@ public sealed class MapEditorModel
         }
 
         byte kindRaw = source[12];
-        if (kindRaw > (byte)EditorPlaceableKind.Barricade)
+        if (kindRaw > (byte)EditorPlaceableKind.Flak88)
         {
             return false;
         }

@@ -10,7 +10,6 @@ original project assets and colour-only PBR ground-vehicle material palettes.
    - `opel-blitz-tanker.glb` (6.43 m, 2,828 tris): Kfz.385 aviation fuel tanker.
    - `sdkfz-251.glb` (5.85 m, 1,972 tris): Sd.Kfz. 251 Hanomag armored half-track.
    - `sdkfz-7.glb` (6.79 m, 2,148 tris): Sd.Kfz. 7 8-ton artillery prime mover.
-   - `panzer-iv-h.glb` (7.16 m, 2,040 tris): Panzerkampfwagen IV Ausf. H w/ Schürzen.
    - `wirbelwind.glb` (6.05 m, 2,035 tris): Flakpanzer IV Wirbelwind w/ quad 20 mm Flak.
    - `civ-sedan-1939.glb` (4.37 m, 992 tris): 1939 European fastback touring sedan.
    - `willys-mb.glb` (3.44 m, 1,072 tris): Willys MB 1/4-ton utility car (replaces
@@ -18,11 +17,11 @@ original project assets and colour-only PBR ground-vehicle material palettes.
    - `bedford-bowser.glb` (6.11 m, 1,872 tris): RAF Bedford QL refueller bowser.
    - `m3-halftrack.glb` (6.02 m, 1,552 tris): US M3 armored personnel half-track.
    - `sherman-m4.glb` (6.34 m, 1,508 tris): US M4A3 Sherman medium tank.
-   - `tiger-i.glb` (8.11 m, 2,032 tris): Panzerkampfwagen VI Tiger I heavy tank.
    Zero third-party meshes, ripped game assets, or external textures are used.
 
 2. Adapted CC BY 4.0 base meshes + Protected ADR-0015 colour-only PBR palettes
-   (adapted via `tools/blender/vehicles/adapt_ccby_ground.py`; all embedded
+   (adapted via `tools/blender/vehicles/adapt_ccby_ground.py` and
+   `tools/blender/vehicles/adapt_ccby_ground_wave2.py`; all embedded
    third-party textures, UVs, color attributes, and empty nodes stripped;
    normalized to +X forward / +Y up / +Z right / Y=0 tyre/track contact in glTF;
    per-part decimated):
@@ -39,5 +38,20 @@ original project assets and colour-only PBR ground-vehicle material palettes.
    - `m16-halftrack.glb`: mesh adapted from "M16 half-truck" by amanpatel9725
      (Sketchfab be03389b481b461b9d3c84519995abb2) under Creative Commons
      Attribution 4.0 (CC BY 4.0).
+   - `panzer-iv-h.glb`: mesh adapted from "Panzer IV" by Greg McKechnie
+     (mckechniegreg6, Sketchfab 098195c920b645e3af7ae7a744caeda2) under Creative
+     Commons Attribution 4.0 (CC BY 4.0).
+   - `tiger-i.glb`: mesh adapted from "Tiger I (PzKpfw VI Ausf. E)" by M1RON
+     (Sketchfab 5dde7ae017584613a823784f744935fc) under Creative Commons
+     Attribution 4.0 (CC BY 4.0).
+   - `sdkfz-222.glb`: mesh adapted from "Sd.Kfz. 222" by vmatthew
+     (Sketchfab 959ff84aa9f34ab4b010acd01df26f9e) under Creative Commons
+     Attribution 4.0 (CC BY 4.0).
+   - `kv1-e.glb`: mesh adapted from "KV1-E WW2 Tank" by Artieee
+     (Sketchfab a23d2ed121da474cb01dda6512c2fa9f) under Creative Commons
+     Attribution 4.0 (CC BY 4.0).
+   - `opel-blitz-flatbed.glb`: mesh adapted from "[FREE] Low Poly Opel Blitz" by
+     Ravrt (brzozaaa, Sketchfab 74f021f18d9045fba476372bc9e18081) under Creative
+     Commons Attribution 4.0 (CC BY 4.0).
    Original WW2 European ground-vehicle colour-only PBR palettes assigned during
    adaptation are **Protected** (ADR-0015).
