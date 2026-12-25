@@ -23,14 +23,14 @@ public sealed class MixtureLeaningTests
     private static readonly string[] AutoMixturePistons =
     {
         "bf109-f2", "bf109-g6", "bf109-k4", "bf110-g4", "fw190-a8", "fw190-d9",
-        "halifax-b3", "he111-h16", "ju88-a4", "lancaster-b1", "mosquito-fb6", "wellington-bx",
-        "p38j", "p47b", "p47d-25", "p51d-25", "hurricane-mk2b", "spitfire-mk14", "spitfire-mk2a", "spitfire-mk9",
+        "halifax-b3", "he111-h16", "ju87d", "ju88-a4", "lancaster-b1", "mosquito-fb6", "wellington-bx",
+        "p38j", "p39q", "p47b", "p47d-25", "p51d-25", "hurricane-mk2b", "la5fn", "spitfire-mk14", "spitfire-mk2a", "spitfire-mk9",
         "tempest-v", "typhoon-1b",
     };
 
     private static readonly string[] ManualMixturePistons =
     {
-        "a20g", "b17g", "b24j", "b25j", "b26b", "c47", "ju52-3m",
+        "a20g", "b17g", "b24j", "b25j", "b26b", "c47", "il2m3", "ju52-3m", "pe2", "yak9", "yak3",
     };
 
     private static readonly string[] Jets = { "ar234-b2", "ho229-v3", "me262-a1a" };
@@ -66,7 +66,7 @@ public sealed class MixtureLeaningTests
     [Fact]
     public void FleetDefinitions_HaveExpectedMixtureFlagsAndUntouchedJets()
     {
-        Assert.Equal(29, AutoMixturePistons.Length + ManualMixturePistons.Length);
+        Assert.Equal(36, AutoMixturePistons.Length + ManualMixturePistons.Length);
 
         foreach (string id in AutoMixturePistons)
         {

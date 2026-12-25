@@ -14,14 +14,32 @@ public static partial class FleetExhaustAndPropModel
             case "hurricane-mk2b":
                 profile = new(true, 1, 3, 1.640f, 0.122f, 0.0f, 0.477f, 3000.0f, SpitfireBladeColor, SpitfireTipColor, 1.0f, false);
                 return true;
+            case "yak9":
+                profile = new(true, 1, 3, 1.500f, 0.125f, 0.0f, 0.666f, 2700.0f, SpitfireBladeColor, new(0.86f, 0.86f, 0.82f), 0.55f, false);
+                return true;
+            case "il2m3":
+                profile = new(true, 1, 3, 1.800f, 0.145f, 0.0f, 0.732f, 2350.0f, SpitfireBladeColor, SpitfireTipColor, 1.0f, false);
+                return true;
             case "wellington-bx":
                 profile = new(true, 2, 3, 1.780f, 0.125f, 0.0f, 0.444f, 2900.0f, SpitfireBladeColor, SpitfireTipColor, 1.0f, false);
+                return true;
+            case "pe2":
+                profile = new(true, 2, 3, 1.564f, 0.118f, 0.0f, 0.666f, 2700.0f, SpitfireBladeColor, SpitfireTipColor, 1.0f, false);
                 return true;
             case "ho229-v3":
                 profile = new(false, 2, 0, 0.0f, 0.0f, 0.0f, 0.0f, 8700.0f, SpitfireBladeColor, SpitfireTipColor, 0.0f, false);
                 return true;
             case "me163-b1a":
                 profile = new(false, 1, 0, 0.0f, 0.0f, 0.0f, 0.0f, 100.0f, SpitfireBladeColor, SpitfireTipColor, 0.0f, false);
+                return true;
+            case "la5fn":
+                profile = new(true, 1, 3, 1.550f, 0.118f, 0.0f, 0.6875f, 2500.0f, SpitfireBladeColor, SpitfireTipColor, 1.0f, false);
+                return true;
+            case "p39q":
+                profile = new(true, 1, 3, 1.771f, 0.125f, 0.0f, 0.448f, 3000.0f, SpitfireBladeColor, UsaafTipColor, 1.0f, false);
+                return true;
+            case "yak3":
+                profile = new(true, 1, 3, 1.500f, 0.120f, 0.0f, 0.590f, 2700.0f, SpitfireBladeColor, SpitfireTipColor, 0.55f, false);
                 return true;
             case "ju87d":
                 profile = new(true, 1, 3, 1.703f, 0.178f, 0.0f, 0.645f, 2600.0f, LuftwaffeRlm70BladeColor, LuftwaffeWornTipColor, 0.18f, false);
@@ -44,9 +62,21 @@ public static partial class FleetExhaustAndPropModel
                 profile = new(true, ExhaustTopology.InlineEjectorBanks, 1, 180.0f, 450.0f, 3000.0f,
                     SpitfireFlameCore, SpitfireFlameTip, 1.0f, 1.0f, false, 1.0f, PistonSmokeDark, PistonSmokeLight, 3.5f);
                 return true;
+            case "yak9":
+                profile = new(true, ExhaustTopology.InlineEjectorBanks, 1, 180.0f, 450.0f, 2700.0f,
+                    SpitfireFlameCore, SpitfireFlameTip, 1.0f, 1.0f, false, 1.0f, PistonSmokeDark, PistonSmokeLight, 3.5f);
+                return true;
+            case "il2m3":
+                profile = new(true, ExhaustTopology.InlineEjectorBanks, 1, 180.0f, 450.0f, 2350.0f,
+                    SpitfireFlameCore, SpitfireFlameTip, 1.05f, 1.05f, false, 1.10f, PistonSmokeDark, PistonSmokeLight, 3.6f);
+                return true;
             case "wellington-bx":
                 profile = new(true, ExhaustTopology.RadialCollectorRing, 2, 180.0f, 450.0f, 2900.0f,
                     RadialFlameCore, RadialFlameTip, 0.85f, 1.15f, false, 0.85f, PistonSmokeDark, PistonSmokeLight, 3.7f);
+                return true;
+            case "pe2":
+                profile = new(true, ExhaustTopology.InlineEjectorBanks, 2, 180.0f, 450.0f, 2700.0f,
+                    SpitfireFlameCore, SpitfireFlameTip, 0.95f, 1.00f, false, 0.95f, PistonSmokeDark, PistonSmokeLight, 3.6f);
                 return true;
             case "ho229-v3":
                 profile = new(true, ExhaustTopology.AxialTurbojet, 2, 1200.0f, 2800.0f, 8700.0f,
@@ -56,6 +86,19 @@ public static partial class FleetExhaustAndPropModel
                 profile = new(true, ExhaustTopology.RocketPlume, 1, 10.0f, 100.0f, 100.0f,
                     new(1.0f, 0.94f, 0.72f), new(1.0f, 0.48f, 0.14f), 2.40f, 2.10f, true, 0.85f,
                     new(0.88f, 0.90f, 0.94f), new(0.96f, 0.97f, 1.0f), 2.5f);
+                return true;
+            case "la5fn":
+                profile = new(true, ExhaustTopology.InlineEjectorBanks, 1, 180.0f, 450.0f, 2500.0f,
+                    RadialFlameCore, RadialFlameTip, 0.95f, 1.05f, false, 0.95f, PistonSmokeDark, PistonSmokeLight, 3.6f);
+                return true;
+            case "p39q":
+                profile = new(true, ExhaustTopology.InlineEjectorBanks, 1, 180.0f, 450.0f, 3000.0f,
+                    MerlinBlueOrangeCore, MerlinBlueOrangeTip, 1.15f, 1.05f, false, 1.0f,
+                    PistonSmokeDark, PistonSmokeLight, 3.5f);
+                return true;
+            case "yak3":
+                profile = new(true, ExhaustTopology.InlineEjectorBanks, 1, 180.0f, 450.0f, 2700.0f,
+                    SpitfireFlameCore, SpitfireFlameTip, 0.95f, 0.95f, false, 0.95f, PistonSmokeDark, PistonSmokeLight, 3.4f);
                 return true;
             case "ju87d":
                 profile = new(true, ExhaustTopology.InlineEjectorBanks, 1, 180.0f, 500.0f, 2600.0f,
@@ -79,9 +122,22 @@ public static partial class FleetExhaustAndPropModel
                 hubs[0] = new(0.0f, 0.100f, -4.150f);
                 count = 1;
                 return true;
+            case "yak9":
+                hubs[0] = new(0.0f, 0.120f, -2.868f);
+                count = 1;
+                return true;
+            case "il2m3":
+                hubs[0] = new(0.0f, 0.000f, -2.975f);
+                count = 1;
+                return true;
             case "wellington-bx":
                 hubs[0] = new(-2.930f, -0.378f, -5.751f);
                 hubs[1] = new(2.930f, -0.378f, -5.751f);
+                count = 2;
+                return true;
+            case "pe2":
+                hubs[0] = new(-2.280f, -0.245f, -3.355f);
+                hubs[1] = new(2.280f, -0.245f, -3.355f);
                 count = 2;
                 return true;
             case "ho229-v3":
@@ -91,6 +147,18 @@ public static partial class FleetExhaustAndPropModel
                 return true;
             case "me163-b1a":
                 hubs[0] = new(0.0f, 0.088f, -2.965f);
+                count = 1;
+                return true;
+            case "la5fn":
+                hubs[0] = new(0.0f, 0.000f, -2.440f);
+                count = 1;
+                return true;
+            case "p39q":
+                hubs[0] = new(0.0f, 0.0f, -3.065f);
+                count = 1;
+                return true;
+            case "yak3":
+                hubs[0] = new(0.0f, 0.095f, -2.934f);
                 count = 1;
                 return true;
             case "ju87d":
@@ -129,6 +197,22 @@ public static partial class FleetExhaustAndPropModel
                     lengthM: 0.54f, startHalfW: 0.030f, endHalfW: 0.086f, smokeScale: 1.0f,
                     ref emitterCounter, dst, count);
                 return true;
+            case "yak9":
+                count = AppendSymmetricBank(hub, engineIndex, stubsPerSide: 6,
+                    xFront: 0.420f, xAft: 0.435f, yFront: 0.030f, yAft: 0.030f,
+                    zFront: 0.89f, zAft: 1.82f,
+                    outwardDirX: 0.18f, dirY: -0.02f,
+                    lengthM: 0.52f, startHalfW: 0.028f, endHalfW: 0.082f, smokeScale: 1.0f,
+                    ref emitterCounter, dst, count);
+                return true;
+            case "il2m3":
+                count = AppendSymmetricBank(hub, engineIndex, stubsPerSide: 6,
+                    xFront: 0.495f, xAft: 0.505f, yFront: 0.145f, yAft: 0.145f,
+                    zFront: 0.56f, zAft: 1.66f,
+                    outwardDirX: 0.18f, dirY: -0.02f,
+                    lengthM: 0.60f, startHalfW: 0.034f, endHalfW: 0.096f, smokeScale: 1.08f,
+                    ref emitterCounter, dst, count);
+                return true;
             case "ju87d":
                 // Measured Jumo 211J 6+6 ejector stubs along cowling flanks (Blender Y=+3.037..+1.762, Z=-0.072).
                 count = AppendSymmetricBank(hub, engineIndex, stubsPerSide: 6,
@@ -162,6 +246,39 @@ public static partial class FleetExhaustAndPropModel
                     lengthM: 3.10f, startHalfW: 0.18f, endHalfW: 0.48f, smokeScale: 1.25f,
                     sideSign: 0.0f, engineIndex: engineIndex, ref emitterCounter, dst, count);
                 return true;
+            case "la5fn":
+                count = AppendSymmetricBank(hub, engineIndex, stubsPerSide: 4,
+                    xFront: 0.615f, xAft: 0.615f, yFront: 0.120f, yAft: -0.080f,
+                    zFront: 1.54f, zAft: 1.72f,
+                    outwardDirX: 0.18f, dirY: -0.03f,
+                    lengthM: 0.56f, startHalfW: 0.032f, endHalfW: 0.088f, smokeScale: 1.0f,
+                    ref emitterCounter, dst, count);
+                return true;
+            case "p39q":
+                // Mid-engine Allison V-1710-85: 12 exhaust stacks aft of the car-door cabin.
+                count = AppendSymmetricBank(hub, engineIndex, stubsPerSide: 6,
+                    xFront: 0.445f, xAft: 0.425f, yFront: 0.010f, yAft: 0.010f,
+                    zFront: 3.445f, zAft: 4.335f,
+                    outwardDirX: 0.18f, dirY: -0.02f,
+                    lengthM: 0.56f, startHalfW: 0.032f, endHalfW: 0.088f, smokeScale: 1.0f,
+                    ref emitterCounter, dst, count);
+                return true;
+            case "yak3":
+                count = AppendSymmetricBank(hub, engineIndex, stubsPerSide: 6,
+                    xFront: 0.415f, xAft: 0.445f, yFront: 0.070f, yAft: 0.070f,
+                    zFront: 0.554f, zAft: 1.514f,
+                    outwardDirX: 0.17f, dirY: -0.02f,
+                    lengthM: 0.50f, startHalfW: 0.028f, endHalfW: 0.080f, smokeScale: 0.95f,
+                    ref emitterCounter, dst, count);
+                return true;
+            case "pe2":
+                count = AppendSymmetricBank(hub, engineIndex, stubsPerSide: 6,
+                    xFront: 0.490f, xAft: 0.490f, yFront: 0.425f, yAft: 0.425f,
+                    zFront: 0.50f, zAft: 1.42f,
+                    outwardDirX: 0.18f, dirY: -0.02f,
+                    lengthM: 0.50f, startHalfW: 0.028f, endHalfW: 0.080f, smokeScale: 0.95f,
+                    ref emitterCounter, dst, count);
+                return true;
             default:
                 return false;
         }
@@ -179,6 +296,14 @@ public static partial class FleetExhaustAndPropModel
                 anchors = new(new(-6.050f, 0.140f, -0.820f), new(6.050f, 0.140f, -0.820f), new(0.0f, 0.520f, 5.450f),
                     new(-2.750f, -0.120f, -1.250f), 0.033f, 0.54f, -11.5f, 172.0f, 32.0f);
                 return true;
+            case "yak9":
+                anchors = new(new(-4.870f, 0.050f, -0.380f), new(4.870f, 0.050f, -0.380f), new(0.0f, 0.250f, 5.330f),
+                    new(-2.250f, -0.220f, -0.920f), 0.030f, 0.50f, -11.5f, 170.0f, 32.0f);
+                return true;
+            case "il2m3":
+                anchors = new(new(-7.270f, 0.020f, 0.500f), new(7.270f, 0.020f, 0.500f), new(0.0f, 0.480f, 8.050f),
+                    new(-3.200f, -0.180f, -0.950f), 0.036f, 0.58f, -10.5f, 175.0f, 32.0f);
+                return true;
             case "wellington-bx":
                 anchors = new(new(-13.050f, 0.550f, -0.250f), new(13.050f, 0.550f, -0.250f), new(0.0f, 0.650f, 10.650f),
                     new(-5.400f, 0.050f, -2.050f), 0.046f, 0.74f, -10.5f, 205.0f, 33.0f);
@@ -190,6 +315,22 @@ public static partial class FleetExhaustAndPropModel
             case "me163-b1a":
                 anchors = new(new(-4.620f, 0.050f, 1.350f), new(4.620f, 0.050f, 1.350f), new(0.0f, 0.420f, 2.950f),
                     new(-2.050f, -0.100f, -0.350f), 0.030f, 0.48f, -11.0f, 165.0f, 31.0f);
+                return true;
+            case "la5fn":
+                anchors = new(new(-4.880f, 0.045f, 0.250f), new(4.880f, 0.045f, 0.250f), new(0.0f, 0.680f, 5.880f),
+                    new(-1.820f, -0.360f, -0.580f), 0.031f, 0.50f, -11.5f, 170.0f, 32.0f);
+                return true;
+            case "p39q":
+                anchors = new(new(-5.120f, -0.170f, 0.220f), new(5.120f, -0.170f, 0.220f), new(0.0f, 0.295f, 5.835f),
+                    new(-2.100f, -0.520f, -0.820f), 0.032f, 0.52f, -11.0f, 172.0f, 32.0f);
+                return true;
+            case "yak3":
+                anchors = new(new(-4.585f, -0.005f, -0.220f), new(4.585f, -0.005f, -0.220f), new(0.0f, 0.650f, 5.050f),
+                    new(-1.600f, -0.270f, -1.020f), 0.030f, 0.50f, -10.5f, 168.0f, 31.0f);
+                return true;
+            case "pe2":
+                anchors = new(new(-8.568f, 0.550f, 0.400f), new(8.568f, 0.550f, 0.400f), new(0.0f, 0.500f, 8.285f),
+                    new(-3.800f, -0.050f, -0.950f), 0.038f, 0.64f, -11.0f, 190.0f, 32.0f);
                 return true;
             case "ju87d":
                 anchors = new(new(-7.480f, 0.280f, 0.350f), new(7.480f, 0.280f, 0.350f), new(0.0f, 0.620f, 7.600f),

@@ -63,8 +63,16 @@ public sealed partial class Main
     {
         Vec3 forward = _sim.State.Orientation.Rotate(Vec3.UnitX);
         Vec3 right = _sim.State.Orientation.Rotate(Vec3.UnitY);
-        return PointToFollow(
-            _sim.State.Position + forward * 100.0 + right * (wingman.Side * 120.0), _sim.State.VelocityEnu);
+        int rank = wingman.SlotIndex / 2;
+        double lateral = wingman.Side * (120.0 + rank * 90.0);
+        double ahead = 100.0 - rank * 60.0;
+        Vec3 target = _sim.State.Position + forward * ahead + right * lateral;
+        double safeZ = System.Math.Max(target.Z, _ground.HeightAt(target.X, target.Y) + 250.0);
+        target = new Vec3(target.X, target.Y, safeZ);
+        Vec3 velocity = _sim.State.VelocityEnu.Length >= 60.0
+            ? _sim.State.VelocityEnu
+            : forward * 120.0;
+        return PointToFollow(target, velocity);
     }
 
     private (AircraftState State, Vec3 Ecef) PointToFollow(Vec3 point, Vec3 velocity) =>

@@ -19,7 +19,7 @@
     ]
   },
   "expected_span_m": 9.33,
-  "expected_length_m": 6.03,
+  "expected_length_m": 5.7,
   "triangles": 43544,
   "objects": 54,
   "meshes": 33,
@@ -31,8 +31,12 @@
     "PilotLeather",
     "PilotSkin",
     "airframe",
+    "chrome",
     "cockpit_dark",
+    "dark",
+    "exhaust_bore",
     "glass",
+    "gun_metal",
     "hot_steel",
     "metal_strut",
     "needle",
@@ -101,6 +105,8 @@
     "WindscreenFrame"
   ],
   "missing_contract_nodes": [],
-  "warnings": [],
+  "warnings": [
+    "length 6.03 m differs from 5.70 m by 5.7%"
+  ],
   "failures": []
 }

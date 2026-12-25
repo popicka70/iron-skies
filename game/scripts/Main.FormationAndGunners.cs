@@ -22,7 +22,7 @@ namespace IronSkies.Game;
 
 public partial class Main : Node3D
 {
-    private void CreateBombers(double playerEast, double playerNorth, double playerAltitude)
+    private void CreateBombers(double playerEast, double playerNorth, double playerAltitude, bool playerAirborne = true)
     {
         foreach (Bomber existing in _bombers)
         {
@@ -66,8 +66,13 @@ public partial class Main : Node3D
             double ahead = standOff + (i == 1 ? 220.0 : 0.0);
             double east = playerEast + fwdE * ahead + rightE * lateral;
             double north = playerNorth + fwdN * ahead + rightN * lateral;
+            double localGround = _heightmap.HeightAt(east, north);
+            double bomberAlt = playerAirborne
+                ? System.Math.Max(playerAltitude + 120.0, localGround + 250.0)
+                : System.Math.Max(playerAltitude + 600.0, localGround + 600.0);
+            double bomberSpeed = SinglePlayerMissionSettingsModel.ScaleAiSpeedForAltitude(95.0, bomberAlt);
             AircraftState state = AircraftState.CreateAirborne(
-                _bomberDefinition, playerAltitude + 120.0, 95.0,
+                _bomberDefinition, bomberAlt, bomberSpeed,
                 bomberHeading, east, north);
             GlobeFlight? flight = CreateCombatFlight(state, _bomberDefinition);
             var sim = new AircraftSimulator(

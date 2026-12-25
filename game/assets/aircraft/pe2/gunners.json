@@ -1,0 +1,146 @@
+{
+  "notes": "Petlyakov Pe-2FT defensive gun mounts (1943-44 production FT standard, 3-man crew: pilot, navigator/dorsal FT gunner, radio-op/ventral & lateral gunner). Body frame +X forward, +Y right, +Z down, origin at CoG. Mount pivots measured directly on pe2_lod0.glb with twin-endplate vertical fin occlusion cutouts.",
+  "mounts": [
+    {
+      "name": "dorsal",
+      "pivot": [0.72, 0.0, -1.08],
+      "gun": {
+        "name": "12.7 mm Berezin UBT",
+        "muzzleVelocity": 850,
+        "rpm": 1000,
+        "ammo": 200,
+        "damage": 4.2,
+        "dispersion": 0.0038,
+        "projectileMass": 0.048,
+        "beltId": "vvs-ub-127"
+      },
+      "count": 1,
+      "barrelLengthM": 0.80,
+      "azimuth": [100, 260],
+      "elevation": [0, 75],
+      "startAzimuthDeg": 180,
+      "startElevationDeg": 15,
+      "traverse": 55,
+      "elevationRate": 50,
+      "powered": false,
+      "computingSight": false,
+      "crew": [0.95, 0.0, -0.78],
+      "crewMemberId": "crew_navigator",
+      "feedKind": "belt",
+      "sightKind": "RingAndBead",
+      "isOpenSlipstream": false,
+      "planformNormPos": [0.50, 0.36],
+      "occlusion": [
+        { "direction": [0, 0, 1], "halfAngle": 62 },
+        { "direction": [-0.952, -0.303, 0.034], "halfAngle": 10 },
+        { "direction": [-0.952, 0.303, 0.034], "halfAngle": 10 }
+      ],
+      "source": "Pe-2FT FT dorsal semi-turret (Frontovoye Trebovaniye): 1x 12.7 mm Berezin UBT (200-rd belt), K-8T ring sight, manual traverse with twin endplate vertical fin cutouts at +-17.6 deg astern."
+    },
+    {
+      "name": "ventral",
+      "pivot": [-2.85, 0.0, 0.58],
+      "gun": {
+        "name": "12.7 mm Berezin UBT",
+        "muzzleVelocity": 850,
+        "rpm": 1000,
+        "ammo": 200,
+        "damage": 4.2,
+        "dispersion": 0.0040,
+        "projectileMass": 0.048,
+        "beltId": "vvs-ub-127"
+      },
+      "count": 1,
+      "barrelLengthM": 0.78,
+      "azimuth": [145, 215],
+      "elevation": [-50, -2],
+      "startAzimuthDeg": 180,
+      "startElevationDeg": -16,
+      "traverse": 50,
+      "elevationRate": 45,
+      "powered": false,
+      "computingSight": false,
+      "crew": [-2.65, 0.0, 0.15],
+      "crewMemberId": "crew_radio_op",
+      "feedKind": "belt",
+      "sightKind": "RingAndBead",
+      "isOpenSlipstream": false,
+      "planformNormPos": [0.50, 0.64],
+      "occlusion": [
+        { "direction": [0, 0, -1], "halfAngle": 65 },
+        { "direction": [-0.996, 0.0, 0.085], "halfAngle": 7 }
+      ],
+      "source": "Pe-2FT MV-2 ventral hatch mount (radio operator / gunner): 1x 12.7 mm Berezin UBT (200-rd belt) with OP-2L periscopic sight and tailwheel cutout."
+    },
+    {
+      "name": "beam_left",
+      "pivot": [-3.28, -0.61, -0.03],
+      "gun": {
+        "name": "7.62 mm ShKAS",
+        "muzzleVelocity": 825,
+        "rpm": 1800,
+        "ammo": 250,
+        "damage": 2.4,
+        "dispersion": 0.0045,
+        "projectileMass": 0.0096,
+        "beltId": "vvs-shkas"
+      },
+      "count": 1,
+      "barrelLengthM": 0.62,
+      "azimuth": [-140, -55],
+      "elevation": [-35, 35],
+      "startAzimuthDeg": -100,
+      "startElevationDeg": 0,
+      "traverse": 65,
+      "elevationRate": 60,
+      "powered": false,
+      "computingSight": false,
+      "crew": [-3.20, -0.25, -0.02],
+      "crewMemberId": "crew_radio_op",
+      "feedKind": "belt",
+      "sightKind": "RingAndBead",
+      "isOpenSlipstream": false,
+      "planformNormPos": [0.36, 0.66],
+      "occlusion": [
+        { "direction": [0, 1, 0], "halfAngle": 55 },
+        { "direction": [-0.90, -0.42, -0.15], "halfAngle": 12 }
+      ],
+      "source": "Pe-2FT port oval fuselage waist window socket (shared with starboard waist socket, manned by crew_radio_op): 1x 7.62 mm ShKAS (250-rd belt), port twin endplate fin cutout."
+    },
+    {
+      "name": "beam_right",
+      "pivot": [-3.28, 0.61, -0.03],
+      "gun": {
+        "name": "7.62 mm ShKAS",
+        "muzzleVelocity": 825,
+        "rpm": 1800,
+        "ammo": 250,
+        "damage": 2.4,
+        "dispersion": 0.0045,
+        "projectileMass": 0.0096,
+        "beltId": "vvs-shkas"
+      },
+      "count": 1,
+      "barrelLengthM": 0.62,
+      "azimuth": [55, 140],
+      "elevation": [-35, 35],
+      "startAzimuthDeg": 100,
+      "startElevationDeg": 0,
+      "traverse": 65,
+      "elevationRate": 60,
+      "powered": false,
+      "computingSight": false,
+      "crew": [-3.20, 0.25, -0.02],
+      "crewMemberId": "crew_radio_op",
+      "feedKind": "belt",
+      "sightKind": "RingAndBead",
+      "isOpenSlipstream": false,
+      "planformNormPos": [0.64, 0.66],
+      "occlusion": [
+        { "direction": [0, -1, 0], "halfAngle": 55 },
+        { "direction": [-0.90, 0.42, -0.15], "halfAngle": 12 }
+      ],
+      "source": "Pe-2FT starboard oval fuselage waist window socket (shared with port waist socket, manned by crew_radio_op): 1x 7.62 mm ShKAS (250-rd belt), starboard twin endplate fin cutout."
+    }
+  ]
+}

@@ -20,6 +20,7 @@ public sealed class MultiEngineTests
     // Hashes re-recorded for ADR-0018 (inertial translational integration).
     [Theory]
     [InlineData("hurricane-mk2b", 0x3C46004E7C49CC57UL)]
+    [InlineData("yak9", 0xC97E47E8553E00B6UL)]
     [InlineData("spitfire-mk2a", 0x780DAC28F2AE9EEBUL)]
     [InlineData("spitfire-mk9", 0x4D021F625C6EFEABUL)]
     [InlineData("bf109-f2", 0x80D872C982F2525AUL)]
@@ -33,6 +34,10 @@ public sealed class MultiEngineTests
     [InlineData("tempest-v", 0x599A7180BDD47776UL)]
     [InlineData("spitfire-mk14", 0xDE4EEDC5BBAA0176UL)]
     [InlineData("fw190-d9", 0xCF41CEF663681BE4UL)]
+    [InlineData("la5fn", 0xF0D373F3B246CFC3UL)]
+    [InlineData("p39q", 0x7799EE5C276247BAUL)]
+    [InlineData("yak3", 0xAB1A91AA118B13F7UL)]
+    [InlineData("il2m3", 0x753C55C04D87F520UL)]
     [InlineData("ju87d", 0x9901B723F2516714UL)]
     public void ShippedSingleEngineAircraft_KeepTheRecordedTrajectory(
         string id, ulong expectedHash)

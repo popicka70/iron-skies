@@ -69,6 +69,8 @@ _AFT_ONLY_MOUNTS = {
     ("ju88-a4", "dorsal_r"),
     ("ju88-a4", "ventral"),
     ("a20g", "ventral"),
+    ("pe2", "dorsal"),
+    ("pe2", "ventral"),
 }
 
 

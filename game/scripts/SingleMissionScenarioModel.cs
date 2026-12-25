@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using IronSkies.FlightModel.Aero;
 using IronSkies.FlightModel.Aircraft;
+using IronSkies.FlightModel.Atmosphere;
 using IronSkies.FlightModel.Math;
 using IronSkies.FlightModel.World;
 
@@ -92,6 +93,29 @@ public static class SingleMissionScenarioModel
     /// <summary>Default stabilized final-approach flight-path angle in radians (~ −3.8°).</summary>
     public static double ApproachGlideslopeRad =>
         -DeterministicMath.Atan2(ApproachAltitudeAglMeters, ApproachDistanceMeters);
+
+    /// <summary>
+    /// Safe flight-path angle in radians for a final approach started at <paramref name="aglMeters"/>.
+    /// Preserves <see cref="ApproachGlideslopeRad"/> near the default 430 m approach and flattens
+    /// safely to level flight above 1,200 m so custom high-altitude starts never dive steeply.
+    /// </summary>
+    public static double ComputeApproachGlideslopeRad(double aglMeters)
+    {
+        if (!double.IsFinite(aglMeters)
+            || DeterministicMath.Abs(aglMeters - ApproachAltitudeAglMeters) <= 100.0)
+        {
+            return ApproachGlideslopeRad;
+        }
+
+        if (aglMeters > 1200.0)
+        {
+            return 0.0;
+        }
+
+        double raw = -DeterministicMath.Atan2(
+            DeterministicMath.Max(aglMeters, 50.0), ApproachDistanceMeters);
+        return DeterministicMath.Clamp(raw, -6.0 * DeterministicMath.DegToRad, -2.0 * DeterministicMath.DegToRad);
+    }
 
     private static readonly ScenarioAlternative[] StandardAirfieldAlternatives =
     {
@@ -540,6 +564,82 @@ public static class SingleMissionScenarioModel
             DeterministicMath.Max((0.78 * totalPowerW) / (0.5 * rho * area * cd0), 1.0));
         double safeCruiseCap = DeterministicMath.Max(ComputeApproachSpeedMs(definition) * 1.25, vEstMax * 0.82);
         return DeterministicMath.Min(baseSpeed, safeCruiseCap);
+    }
+
+    /// <summary>
+    /// Altitude-aware airborne spawn speed (m/s TAS) for <paramref name="altitudeMslMeters"/> using
+    /// real ISA density so spawns from 20 m to 12,000 m stay comfortably above clean stall speed
+    /// and below structural Vne across the entire fleet. Deterministic and zero-allocation.
+    /// </summary>
+    public static double ComputeAirborneSpawnSpeedMs(
+        SingleMissionScenarioSpec scenario,
+        AircraftDefinition definition,
+        double altitudeMslMeters)
+    {
+        if (!double.IsFinite(altitudeMslMeters) || altitudeMslMeters <= 2500.0)
+        {
+            return ComputeAirborneSpawnSpeedMs(scenario, definition);
+        }
+
+        double altM = DeterministicMath.Clamp(altitudeMslMeters, 0.0, 14_000.0);
+        double rho = DeterministicMath.Max(Isa.Sample(altM).DensityKgM3, 0.22);
+        double densityRatio = rho / SeaLevelAirDensityKgM3;
+        double tasScale = DeterministicMath.Sqrt(SeaLevelAirDensityKgM3 / rho);
+
+        double cleanStallSl = ComputeFlappedStallSpeedMs(definition, flaps: 0.0);
+        double minSafeTas = DeterministicMath.Max(cleanStallSl * 1.45 * tasScale, 60.0);
+        double maxSafeTas = definition.VneIasMs > 50.0
+            ? definition.VneIasMs * 0.80 * tasScale
+            : 250.0;
+        if (maxSafeTas < minSafeTas)
+        {
+            maxSafeTas = minSafeTas;
+        }
+
+        EngineDefinition[] units = definition.EngineUnits;
+        bool isJet = false;
+        bool isRocket = false;
+        double totalPowerW = 0.0;
+        for (int i = 0; i < units.Length; i++)
+        {
+            if (units[i].IsJet)
+            {
+                isJet = true;
+            }
+            else if (units[i].IsRocket)
+            {
+                isRocket = true;
+            }
+            else
+            {
+                totalPowerW += units[i].Gearbox?.PowerWattsAt(altM, densityRatio)
+                    ?? units[i].EnginePower?.PowerWattsAt(altM)
+                    ?? units[i].MaxStaticThrustN * 120.0;
+            }
+        }
+
+        if (isJet)
+        {
+            return DeterministicMath.Clamp(180.0 * DeterministicMath.Clamp(tasScale, 1.0, 1.35), minSafeTas, maxSafeTas);
+        }
+
+        if (isRocket)
+        {
+            double rocketBase = scenario.Id == SingleMissionScenarioId.Strike ? 155.0 : 175.0;
+            return DeterministicMath.Clamp(rocketBase * DeterministicMath.Clamp(tasScale, 1.0, 1.35), minSafeTas, maxSafeTas);
+        }
+
+        double baseSpeed = (scenario.CruiseSpeedMs > 10.0 ? scenario.CruiseSpeedMs : 120.0)
+            * DeterministicMath.Clamp(tasScale, 1.0, 1.45);
+        double cd0 = DeterministicMath.Max(definition.Cd0, 0.015);
+        double area = DeterministicMath.Max(definition.WingAreaM2, 5.0);
+        double vEstMax = System.Math.Cbrt(
+            DeterministicMath.Max((0.78 * totalPowerW) / (0.5 * rho * area * cd0), 1.0));
+        double safeCruiseCap = DeterministicMath.Max(minSafeTas, vEstMax * 0.85);
+        return DeterministicMath.Clamp(
+            DeterministicMath.Min(baseSpeed, safeCruiseCap),
+            minSafeTas,
+            maxSafeTas);
     }
 
     /// <summary>

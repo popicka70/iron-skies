@@ -69,15 +69,18 @@ public sealed class CrewManifestTests
     [InlineData("me262-a1a")]
     [InlineData("ho229-v3")]
     [InlineData("hurricane-mk2b")]
+    [InlineData("yak9")]
     [InlineData("spitfire-mk2a")]
     [InlineData("spitfire-mk9")]
     [InlineData("spitfire-mk14")]
     [InlineData("typhoon-1b")]
     [InlineData("tempest-v")]
     [InlineData("p38j")]
+    [InlineData("p39q")]
     [InlineData("p47b")]
     [InlineData("p47d-25")]
     [InlineData("p51d-25")]
+    [InlineData("yak3")]
     public void SingleSeatFighters_ArePilotOnlyWithNoPilotLeaveFlag(string aircraftId)
     {
         CrewManifest manifest = LoadAircraftManifest(aircraftId);
@@ -272,15 +275,15 @@ public sealed class CrewManifestTests
         Assert.False(ar234.HasNonPilotStations);
         Assert.False(ar234.HasNonPilotBombardier);
 
-        // Every one of the 14 multi-crew aircraft ships a valid on-disk crew.json manifest.
-        string[] allFourteen =
+        // Every one of the 15 multi-crew aircraft ships a valid on-disk crew.json manifest.
+        string[] allFifteen =
         {
             "b17g", "b24j", "b25j", "b26b", "a20g",
             "lancaster-b1", "halifax-b3", "wellington-bx",
             "he111-h16", "ju88-a4", "bf110-g4", "ju52-3m",
-            "mosquito-fb6", "c47",
+            "mosquito-fb6", "c47", "il2m3",
         };
-        foreach (string id in allFourteen)
+        foreach (string id in allFifteen)
         {
             Assert.True(File.Exists(Path.Combine(AircraftDir(id), "crew.json")), $"{id}: missing on-disk crew.json");
             CrewManifest m = LoadFromDisk(id);

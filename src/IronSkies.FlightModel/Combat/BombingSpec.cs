@@ -295,9 +295,9 @@ public sealed class DiveBrakeSpec
     public double Cd0Increment { get; init; }
     public double TransitSeconds { get; init; } = 1.5;
     public bool HasAutoPullout { get; init; }
+    public bool HasDiveSiren { get; init; }
     public double PulloutG { get; init; } = 4.2;
     public double DefaultReleaseAglM { get; init; } = 600.0;
-    public bool HasDiveSiren { get; init; }
 
     public void Validate()
     {
@@ -344,6 +344,7 @@ public sealed class BombingSpec
 
     public bool HasBombBay => BombBay is { HasBay: true };
     public bool HasDiveBrakes => DiveBrakes is { Cd0Increment: > 0.0 };
+    public bool HasDiveSiren => DiveBrakes is { HasDiveSiren: true };
 
     public void Validate()
     {

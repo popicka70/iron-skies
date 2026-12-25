@@ -133,6 +133,13 @@ public sealed partial class BombBayVisual : Node3D
             ExteriorColor: new Color(0.09f, 0.09f, 0.10f),
             CameraPosLocal: new Vector3(0.0f, -1.19f, -2.10f),
             CameraLookLocal: new Vector3(0.0f, -3.36f, 0.35f), CameraFovDeg: 65.0f),
+        ["pe2"] = new(
+            ZMin: -1.10f, ZMax: 1.50f, HalfWidth: 0.44f, BottomY: -0.82f, TopY: -0.18f,
+            DoorStyle: BombBayDoorStyle.Clamshell, HasCenterCatwalk: false,
+            InteriorColor: new Color(0.36f, 0.39f, 0.41f),
+            ExteriorColor: new Color(0.45f, 0.62f, 0.72f),
+            CameraPosLocal: new Vector3(0.0f, -0.58f, -0.90f),
+            CameraLookLocal: new Vector3(0.0f, -2.30f, 0.45f), CameraFovDeg: 62.0f),
     };
 
     public static bool TryGetSpec(string aircraftId, out BombBaySpec spec) =>

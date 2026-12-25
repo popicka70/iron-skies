@@ -14,8 +14,12 @@ public sealed partial class AircraftVisual : Node3D
     private static float GetPropellerRadius(string aircraftId) => aircraftId switch
     {
         "hurricane-mk2b" => 1.64f,
+        "la5fn" => 1.55f,
+        "yak9" => 1.50f,
+        "il2m3" => 1.80f,
         "spitfire-mk2a" => 1.64f,
         "bf109-f2" => 1.50f,
+        "yak3" => 1.50f,
         "bf109-g6" => 1.54f,
         "bf109-k4" => 1.52f,
         "ju87d" => 1.703f,
@@ -29,6 +33,7 @@ public sealed partial class AircraftVisual : Node3D
         "lancaster-b1" => 1.98f,
         "halifax-b3" => 1.98f,
         "wellington-bx" => 1.78f,
+        "pe2" => 1.564f,
         "mosquito-fb6" => 1.905f,
         "he111-h16" => 1.75f,
         "bf110-g4" => 1.70f,
@@ -47,6 +52,7 @@ public sealed partial class AircraftVisual : Node3D
         "me163-b1a" => 0.0f,
         "me262-a1a" => 0.0f,
         "p38j" => 1.755f,
+        "p39q" => 1.771f,
         _ => 1.65f,
     };
 

@@ -147,20 +147,26 @@ public sealed class Ju87dDataTests
         SpitfireAudioMath.FleetSoundscapeProfile profile = SpitfireAudioMath.BuildFleetProfile(d);
         Assert.True(profile.HasDiveSiren);
 
-        var ground = SpitfireAudioMath.ComputeDiveWhistle(120.0, 0.35, d.CriticalMach, onGround: true, in profile);
+        var ground = SpitfireAudioMath.ComputeDiveSiren(120.0, 1.225, 0.0, onGround: true, enabled: profile.HasDiveSiren);
         Assert.Equal(0.0, ground.Gain, 9);
 
-        var slow = SpitfireAudioMath.ComputeDiveWhistle(80.0, 0.24, d.CriticalMach, onGround: false, in profile);
+        var slow = SpitfireAudioMath.ComputeDiveSiren(80.0, 1.225, 0.0, onGround: false, enabled: profile.HasDiveSiren);
         Assert.Equal(0.0, slow.Gain, 9);
 
-        var midDive = SpitfireAudioMath.ComputeDiveWhistle(130.0, 0.39, d.CriticalMach, onGround: false, in profile);
-        var steepDive = SpitfireAudioMath.ComputeDiveWhistle(165.0, 0.49, d.CriticalMach, onGround: false, in profile);
-        Assert.True(midDive.Gain > 0.5 && steepDive.Gain > midDive.Gain);
-        Assert.InRange(midDive.FrequencyHz, 850.0, 1050.0);
-        Assert.InRange(steepDive.FrequencyHz, 1380.0, 1460.0);
+        var brakedSlow = SpitfireAudioMath.ComputeDiveSiren(80.0, 1.225, 1.0, onGround: false, enabled: profile.HasDiveSiren);
+        Assert.True(brakedSlow.Gain > 0.0);
 
-        // Spitfire showcase profile must not have HasDiveSiren enabled.
+        var midDive = SpitfireAudioMath.ComputeDiveSiren(130.0, 1.225, 0.0, onGround: false, enabled: profile.HasDiveSiren);
+        var steepDive = SpitfireAudioMath.ComputeDiveSiren(165.0, 1.225, 0.0, onGround: false, enabled: profile.HasDiveSiren);
+        Assert.True(midDive.Gain > 0.45 && steepDive.Gain > midDive.Gain);
+        Assert.InRange(midDive.FundamentalHz, 900.0, 1150.0);
+        Assert.InRange(steepDive.FundamentalHz, 1350.0, 1650.0);
+        Assert.True(steepDive.HarmonicMix > 0.4);
+
+        // Spitfire showcase profile must not have HasDiveSiren enabled and stays strictly silent.
         Assert.False(SpitfireAudioMath.FleetSoundscapeProfile.SpitfireShowcase.HasDiveSiren);
+        var spitfireSiren = SpitfireAudioMath.ComputeDiveSiren(165.0, 1.225, 1.0, onGround: false, enabled: SpitfireAudioMath.FleetSoundscapeProfile.SpitfireShowcase.HasDiveSiren);
+        Assert.Equal(0.0, spitfireSiren.Gain, 9);
     }
 
     private static double SolveAlpha(AircraftDefinition d, double cl)

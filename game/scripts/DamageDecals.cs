@@ -42,8 +42,12 @@ public sealed partial class DamageDecals : Node3D
         _anchors.AddRange(aircraftId switch
         {
             "hurricane-mk2b" => SpitfireMk14Anchors(),
+            "la5fn" => Fw190Anchors(),
+            "yak9" => Bf109Anchors(),
+            "il2m3" => SpitfireMk14Anchors(),
             "spitfire-mk2a" => SpitfireMk14Anchors(),
             "bf109-f2" => Bf109Anchors(),
+            "yak3" => Bf109Anchors(),
             "bf109-g6" => Bf109Anchors(),
             "bf109-k4" => Bf109K4Anchors(),
             "ju87d" => Bf109Anchors(),
@@ -57,12 +61,14 @@ public sealed partial class DamageDecals : Node3D
             "lancaster-b1" => LancasterB1Anchors(),
             "halifax-b3" => HalifaxB3Anchors(),
             "wellington-bx" => B25jAnchors(),
+            "pe2" => Pe2Anchors(),
             "mosquito-fb6" => MosquitoFb6Anchors(),
             "ar234-b2" => Ar234Anchors(),
             "me262-a1a" => Me262Anchors(),
             "ho229-v3" => Me262Anchors(),
             "me163-b1a" => Bf109K4Anchors(),
             "p38j" => P38jAnchors(),
+            "p39q" => P39qAnchors(),
             "he111-h16" => He111Anchors(),
             "bf110-g4" => Bf110Anchors(),
             "ju52-3m" => Ju52Anchors(),
@@ -416,6 +422,21 @@ public sealed partial class DamageDecals : Node3D
         new Anchor(new Vector3(1.60f, -0.433f, -1.10f), new Vector3(-0.069f, 0.998f, 0.0f), 0.16f),
     };
 
+    private static Anchor[] Pe2Anchors() => new[]
+    {
+        // Measured in Godot local coords (+X right, +Y up, -Z forward) on pe2_lod0.glb.
+        new Anchor(new Vector3(-0.56f, 0.05f, -2.20f), Vector3.Left, 0.17f),
+        new Anchor(new Vector3(0.56f, 0.05f, -2.20f), Vector3.Right, 0.17f),
+        new Anchor(new Vector3(-0.66f, 0.08f, 0.50f), Vector3.Left, 0.19f),
+        new Anchor(new Vector3(0.66f, 0.08f, 0.50f), Vector3.Right, 0.19f),
+        new Anchor(new Vector3(-0.38f, 0.18f, 4.20f), Vector3.Left, 0.16f),
+        new Anchor(new Vector3(0.38f, 0.18f, 4.20f), Vector3.Right, 0.16f),
+        new Anchor(new Vector3(-2.78f, -0.10f, -1.60f), Vector3.Left, 0.18f),
+        new Anchor(new Vector3(2.78f, -0.10f, -1.60f), Vector3.Right, 0.18f),
+        new Anchor(new Vector3(-4.20f, 0.36f, -0.10f), Vector3.Up, 0.21f),
+        new Anchor(new Vector3(4.20f, 0.36f, -0.10f), Vector3.Up, 0.21f),
+    };
+
     private static Anchor[] TyphoonAnchors() => new[]
     {
         new Anchor(new Vector3(-0.52f, -0.38f, -2.40f), Vector3.Left, 0.16f),
@@ -663,5 +684,18 @@ public sealed partial class DamageDecals : Node3D
         new Anchor(new Vector3(-5.10f, 0.48f, 0.55f), Vector3.Up, 0.18f),
     };
 
-
+    private static Anchor[] P39qAnchors() => new[]
+    {
+        // Bell P-39Q-15 Airacobra (CoG origin, Godot +X right, +Y up, -Z forward).
+        new Anchor(new Vector3(-0.36f, 0.05f, -2.10f), Vector3.Left, 0.16f),
+        new Anchor(new Vector3(0.36f, 0.05f, -2.10f), Vector3.Right, 0.16f),
+        new Anchor(new Vector3(-0.43f, 0.04f, 0.85f), Vector3.Left, 0.18f),
+        new Anchor(new Vector3(0.43f, 0.04f, 0.85f), Vector3.Right, 0.18f),
+        new Anchor(new Vector3(-0.24f, 0.15f, 3.15f), Vector3.Left, 0.15f),
+        new Anchor(new Vector3(0.24f, 0.15f, 3.15f), Vector3.Right, 0.15f),
+        new Anchor(new Vector3(-2.35f, -0.25f, -0.10f), new Vector3(-0.07f, 0.998f, 0.0f), 0.19f),
+        new Anchor(new Vector3(2.35f, -0.25f, -0.10f), new Vector3(0.07f, 0.998f, 0.0f), 0.19f),
+        new Anchor(new Vector3(-1.25f, -0.34f, -0.22f), new Vector3(-0.07f, 0.998f, 0.0f), 0.16f),
+        new Anchor(new Vector3(1.25f, -0.34f, -0.22f), new Vector3(0.07f, 0.998f, 0.0f), 0.16f),
+    };
 }

@@ -1,0 +1,44 @@
+Iron Skies Petlyakov Pe-2FT model and textures
+===============================================
+
+Combined provenance notice (CC0 1.0 adapted mesh + Protected ADR-0015 textures & hero cockpit):
+-----------------------------------------------------------------------------------------------
+
+1. Exterior base mesh & adapted 3D geometry (CC0 1.0):
+   The 3D exterior mesh geometry in `pe2_lod0.glb`, `pe2_lod1.glb`,
+   `pe2_lod2.glb`, `imposter.png`, and `art/aircraft/pe2/pe2.blend` is adapted from:
+
+     "Petlyakov Pe-2" (`petlyakov_pe-2.glb`) by mgg8 ("airmuseums")
+     Source: Sketchfab `2d121f516ff04bb3808888cb35fed32b`
+     SHA-256 (source GLB): `e2545276876e47c1`
+     Licence: Creative Commons Zero v1.0 Universal (CC0 1.0, https://creativecommons.org/publicdomain/zero/1.0/)
+
+   Modifications made by Iron Skies (`tools/blender/build_pe2.py`):
+   stripped all 11 third-party materials, 9 textures, UVs, floating 3D red-star decals,
+   static hanging display bombs, static deployed wing flaps, static trim strips, and
+   low-poly source interior junk; rotated 180 deg around Z into the Iron Skies frame
+   (+Y nose, +X starboard, +Z up) and levelled -8.09 deg from ground stance to flight
+   datum; cut open the pilot cockpit aperture and added matte interior nose/aft bulkheads;
+   rebuilt exact straight-hinged `AileronL/R`, `FlapL/R`, `ElevatorL/R`, and twin endplate
+   `RudderL/R` (under `Rudder`) with sealed coves; separated twin 3-blade VISh-61B
+   propellers (`PropellerL`/`PropellerR`) and concentric landing gear (`GearMainL/R`,
+   `GearOleoL/R`, `GearWheelL/R`, `GearDoorsL/R`, `GearTail`, `GearWheelTail`); added
+   recessed nacelle wheel wells, symmetrical VK-105PF exhaust stacks, dorsal FT turret
+   blister, ventral & waist defensive barrels, and nose 12.7 mm UB + 7.62 mm ShKAS barrels;
+   decimated cleanly to ~56k tris LOD0 and packed into an original unified UV atlas.
+
+2. Original procedural PBR textures and skin builder (Protected — ADR-0015):
+   `pe2_paint_albedo.png`, `pe2_camo_normal.png`, `pe2_camo_orm.png`,
+   `pe2_camo_ao.png`, `tools/blender/build_pe2.py`, and
+   `tools/blender/build_pe2_skin.py` are 100% original Iron Skies assets
+   and are **Protected** (all rights reserved; see `LICENSE-ASSETS.md` per ADR-0015).
+   Skin depicts a 1944 VVS Guards Bomber Aviation Regiment Petlyakov Pe-2FT
+   (AMT-4 Green / AMT-12 Dark Grey / AMT-6 Black disruptive upper over AMT-7 Light
+   Blue undersides, NKAP red stars with white/red outlines, white tactical "24",
+   red spinners, and VK-105PF exhaust soot).
+
+3. Hero Cockpit (`pe2_cockpit.glb`, Protected — ADR-0015):
+   `pe2_cockpit.glb`, `pe2_cockpit_parts.json`,
+   `art/aircraft/pe2/cockpit_geometry.toml`, and
+   `tools/blender/build_pe2_cockpit.py` are **Protected** (all rights
+   reserved; see `LICENSE-ASSETS.md` per ADR-0015).

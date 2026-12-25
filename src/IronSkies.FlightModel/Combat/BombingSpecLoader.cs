@@ -122,9 +122,9 @@ public static class BombingSpecLoader
                 Cd0Increment = dto.DiveBrakes.Cd0Increment,
                 TransitSeconds = dto.DiveBrakes.TransitSeconds,
                 HasAutoPullout = dto.DiveBrakes.HasAutoPullout,
+                HasDiveSiren = dto.DiveBrakes.HasDiveSiren,
                 PulloutG = dto.DiveBrakes.PulloutG,
                 DefaultReleaseAglM = dto.DiveBrakes.DefaultReleaseAglM,
-                HasDiveSiren = dto.DiveBrakes.HasDiveSiren,
             };
 
         var spec = new BombingSpec
@@ -316,9 +316,9 @@ internal sealed class DiveBrakeDto
     public double Cd0Increment { get; init; }
     public double TransitSeconds { get; init; } = 1.5;
     public bool HasAutoPullout { get; init; }
+    public bool HasDiveSiren { get; init; }
     public double PulloutG { get; init; } = 4.2;
     public double DefaultReleaseAglM { get; init; } = 600.0;
-    public bool HasDiveSiren { get; init; }
 }
 
 [JsonSourceGenerationOptions(PropertyNameCaseInsensitive = true)]
