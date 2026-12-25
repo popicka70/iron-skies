@@ -1,5 +1,5 @@
 {
-  "notes": "Lancaster B.I defensive gun mounts (spec 0011 S2 goal 1). Body frame +X forward, +Y right, +Z down, origin at the CoG (sim origin at s 7.19 m from the nose, 30 % MAC). The three FN turrets are the published fit: FN5 nose (2 x .303), FN50 mid-upper (2 x .303), FN20 tail (4 x .303) \u2014 8 .303 total, all turret mounts (no pilot-fired guns). Stations estimated from the FM 30-30 sheet 233 general arrangement (nose, mid-upper just aft of the wing, tail). Arcs and own-airframe occlusion cones are engineering estimates (no gunner's manual available): the mid-upper cannot fire down through the fuselage/wing (down cone); the nose and tail have clear forward/rear hemispheres. Gun data: .303 Browning Mk II (744 m/s, 1000 rpm, 0.0113 kg, 2.5 dmg) is the standard British rifle-calibre machine gun. computingSight=true on all three powered FN turrets (FN computing sight); there are no hand-held mounts.",
+  "notes": "Lancaster B Mk I R5868 (PO-S, mid-1944) defensive gun mounts (ADR-0052 / Spec 0101). Body frame +X forward, +Y right, +Z down, origin at CoG (s = 7.19 m from nose, 30% MAC). Three hydraulic Frazer-Nash turrets: FN.5 nose (2 x .303, 1000 rpg), FN.50 mid-upper (2 x .303, 1000 rpg, mechanical cam fire interrupter & elevation lift cam for twin oval fins and cockpit), FN.20 tail (4 x .303, 2500 rpg / 10000 total via mid-fuselage boxes & servo-fed steel tracks). All three mounts use mid-1944 non-computing Mk II/III fixed reflector sights (computingSight=false) and 1150 rpm .303 Browning Mk II guns.",
   "mounts": [
     {
       "name": "nose",
@@ -11,8 +11,8 @@
       "gun": {
         "name": ".303 Browning",
         "muzzleVelocity": 744,
-        "rpm": 1000,
-        "ammo": 500,
+        "rpm": 1150,
+        "ammo": 1000,
         "damage": 2.5,
         "dispersion": 0.004,
         "projectileMass": 0.0113,
@@ -25,24 +25,45 @@
         0.16
       ],
       "azimuth": [
-        -60,
-        60
+        -95,
+        95
       ],
       "elevation": [
-        -60,
+        -45,
         60
       ],
-      "traverse": 60,
-      "elevationRate": 60,
+      "traverse": 45,
+      "elevationRate": 40,
+      "slewAccelDegPerSec2": 160,
       "powered": true,
-      "computingSight": true,
+      "computingSight": false,
+      "feedKind": "belt",
+      "sightKind": "ReflectorFixed",
+      "turretKit": "FN5",
+      "isOpenSlipstream": false,
+      "startAzimuthDeg": 0,
+      "startElevationDeg": 0,
+      "crewMemberId": "air_bomber",
+      "planformNormPos": [
+        0.5,
+        0.04
+      ],
       "crew": [
         6.0,
         0.0,
         -0.35
       ],
-      "occlusion": [],
-      "source": "FN5 nose turret (2 x .303, powered); station estimated from the FM 30-30 sheet 233 nose; forward hemisphere arc estimated."
+      "occlusion": [
+        {
+          "direction": [
+            -0.92,
+            0.0,
+            -0.39
+          ],
+          "halfAngle": 24
+        }
+      ],
+      "source": "AP 2062A & Frazer-Nash FN.5 hydraulic nose turret handbook (2 x .303 Browning Mk II, 1000 rpg armrest boxes, Mk II/IIIA reflector sight; aft-high nose fairing cutout)."
     },
     {
       "name": "mid_upper",
@@ -54,8 +75,8 @@
       "gun": {
         "name": ".303 Browning",
         "muzzleVelocity": 744,
-        "rpm": 1000,
-        "ammo": 500,
+        "rpm": 1150,
+        "ammo": 1000,
         "damage": 2.5,
         "dispersion": 0.004,
         "projectileMass": 0.0113,
@@ -73,12 +94,29 @@
       ],
       "elevation": [
         0,
-        89
+        85
       ],
-      "traverse": 90,
-      "elevationRate": 90,
+      "traverse": 40,
+      "elevationRate": 35,
+      "slewAccelDegPerSec2": 150,
       "powered": true,
-      "computingSight": true,
+      "computingSight": false,
+      "feedKind": "belt",
+      "sightKind": "ReflectorFixed",
+      "turretKit": "FN50",
+      "isOpenSlipstream": false,
+      "startAzimuthDeg": 180,
+      "startElevationDeg": 10,
+      "profileCamMinElDeg": [
+        14, 10, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        9, 19, 17, 6, 0, 0, 0, 0, 0, 6, 17, 19,
+        9, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 10
+      ],
+      "crewMemberId": "mid_upper_gunner",
+      "planformNormPos": [
+        0.5,
+        0.65
+      ],
       "crew": [
         -6.57,
         0.0,
@@ -92,9 +130,33 @@
             1
           ],
           "halfAngle": 55
+        },
+        {
+          "direction": [
+            -0.673,
+            -0.73,
+            -0.116
+          ],
+          "halfAngle": 12
+        },
+        {
+          "direction": [
+            -0.673,
+            0.73,
+            -0.116
+          ],
+          "halfAngle": 12
+        },
+        {
+          "direction": [
+            1.0,
+            0.0,
+            -0.011
+          ],
+          "halfAngle": 12
         }
       ],
-      "source": "FN50 mid-upper turret (2 x .303, powered) just aft of the wing; 360 deg azimuth, cannot fire down through the fuselage (down cone); arc estimated."
+      "source": "AP 2062A & Frazer-Nash FN.50 hydraulic mid-upper turret handbook (2 x .303 Browning Mk II, 1000 rpg, Mk II/III reflector sight, mechanical cam fire interrupter & elevation lift cam clearing twin oval fins and cockpit)."
     },
     {
       "name": "tail",
@@ -106,8 +168,8 @@
       "gun": {
         "name": ".303 Browning",
         "muzzleVelocity": 744,
-        "rpm": 1000,
-        "ammo": 800,
+        "rpm": 1150,
+        "ammo": 2500,
         "damage": 2.5,
         "dispersion": 0.004,
         "projectileMass": 0.0113,
@@ -122,24 +184,53 @@
         0.3
       ],
       "azimuth": [
-        150,
-        210
+        90,
+        270
       ],
       "elevation": [
         -45,
-        45
+        60
       ],
-      "traverse": 60,
-      "elevationRate": 60,
+      "traverse": 35,
+      "elevationRate": 35,
+      "slewAccelDegPerSec2": 140,
       "powered": true,
-      "computingSight": true,
+      "computingSight": false,
+      "feedKind": "belt",
+      "sightKind": "ReflectorFixed",
+      "turretKit": "FN20",
+      "isOpenSlipstream": false,
+      "startAzimuthDeg": 180,
+      "startElevationDeg": 0,
+      "crewMemberId": "rear_gunner",
+      "planformNormPos": [
+        0.5,
+        0.97
+      ],
       "crew": [
         -12.8,
         0.0,
         0.18
       ],
-      "occlusion": [],
-      "source": "FN20 tail turret (4 x .303, powered); rear hemisphere arc (150..210 wraps through 180) estimated."
+      "occlusion": [
+        {
+          "direction": [
+            0.18,
+            -0.98,
+            0.04
+          ],
+          "halfAngle": 12
+        },
+        {
+          "direction": [
+            0.18,
+            0.98,
+            0.04
+          ],
+          "halfAngle": 12
+        }
+      ],
+      "source": "AP 2062A & Frazer-Nash FN.20 hydraulic tail turret handbook (4 x .303 Browning Mk II, 2500 rpg / 10000 total via mid-fuselage boxes & servo steel tracks, +/-90 deg overhang traverse, Mk III reflector sight)."
     }
   ]
 }

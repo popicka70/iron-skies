@@ -133,3 +133,14 @@ Verified by `FleetEnvelopeTests` (`240 Hz`, ISA calm air, clean config unless no
 | Roll rate (`1,000 m`, `300/450/600/700 km/h` IAS) | `13.7 / 17.2 / 15.5 / 13.1 °/s` (`700 km/h` = `13.1 °/s`) | Dynamic-pressure stiffening + class envelope |
 | Stall & spin (`3,000 m`) | Buffet margin `2.5°` (`12.5°` vs `15.0°` stall), `1G/3G` pre-stall `|p| = 0.6/0.0 °/s`, spin `max|r| = 14.8 °/s`, recovery loss `114.6 m` | Pre-stall buffet `1°–3°`, smooth break, loss `<= 300 m` |
 | Landing, trim & flat takeoff | `3 m/s` rebound `0.000 m`, rollout `Δhdg = 0.07°`, flap+gear `maxUpVz = 0.65 m/s`, takeoff `1179 m` (`tick 7587`, hash `F3D8D137F954C83A`) | Rebound `< 0.50 m`, `Δhdg < 5.0°`, `maxUpVz <= 3.0 m/s` |
+
+## Spec 0101 Non-Pilot Crew Stations & Turrets (ADR-0052)
+
+- **Playable `CrewManifest` (`crew.json` + `gunners.json` + `bombing.json`):** 5 playable stations (`pilot`, `bombardier`, `nose`, `mid_upper`, `tail`) with dual-role `crewMemberId = "air_bomber"` linking `bombardier` (prone nose blister, RAF Mk XIV / SABS Mk II) and `nose` (FN.5 overhead cupola).
+- **Mid-1944 `R5868` Defensive Turrets (`gunners.json`):**
+  - `nose` (Frazer-Nash FN.5, 2× `.303 Browning Mk II`, `1,150 rpm`, `1,000 rpg` / `2,000` total, `[-95, 95]` az, `[-45, 60]` el, `45/40°/s`, `computingSight = false` Mk II/IIIA reflector, aft-high fairing cutout).
+  - `mid_upper` (Frazer-Nash FN.50, 2× `.303`, `1,150 rpm`, `1,000 rpg` / `2,000` total, `[-180, 180]` az, `[0, 85]` el, `40/35°/s`, `computingSight = false`, `startAzimuthDeg = 180`, 36-point `profileCamMinElDeg` elevation lift cam + twin oval fin `[-0.673, ±0.730, -0.116]` `12°`, forward cockpit `[1.000, 0.0, -0.011]` `12°`, and downward fuselage cutouts).
+  - `tail` (Frazer-Nash FN.20, 4× `.303`, `1,150 rpm`, `2,500 rpg` / `10,000` total, `[90, 270]` az, `[-45, 60]` el, `35/35°/s`, `computingSight = false` Mk III reflector, tailplane edge cutouts).
+- **3D Assets:**
+  - `lancaster-b1_stations.glb` (`tools/blender/build_lancaster_b1_stations.py`, Protected ADR-0015): `19,332` tris, `974.3 KB` (`<= 4.5 MB`), 4 hero interior stations (FN.5, FN.50 w/ mechanical interrupter cam rim, FN.20 w/ removed central night-ops viewing slot & curved steel servo ammo tracks, unobstructed prone Mk XIV/SABS nose blister); `check_crew_stations.py` **0 missing nodes, 0 raycast obstructions**.
+  - Exterior `lancaster-b1_lod0/1/2.glb` (`46,168` tris LOD0): articulated `ExteriorTurretYaw/Pitch_{nose,mid_upper,tail}` and `ExteriorHideCap_{nose,mid_upper,tail,bombardier}` preserving exact 4K airframe UV atlas and bounds (`31.09 × 21.164 × 6.27 m`).
