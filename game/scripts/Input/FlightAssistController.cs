@@ -19,12 +19,58 @@ internal sealed class FlightAssistController
 
     public bool AutopilotEngaged => _assist.AutopilotEngaged;
 
+    public AutopilotOrigin AutopilotOrigin => _assist.AutopilotOrigin;
+
     public double TargetAltitudeM => _assist.TargetAltitudeM;
 
     public void Reset() => _assist.Reset();
 
     internal bool EngageForTest(AircraftSimulator sim, in Controls pilot) =>
         _assist.EngageAutopilot(sim.State, sim.Telemetry, pilot);
+
+    /// <summary>
+    /// Automatically engages Spec 0069 straight-and-level autopilot when leaving the pilot seat
+    /// for a dedicated crew station (ADR-0046 Pillar 2). Leaves any already-active manual,
+    /// crew-handoff, or bombing autopilot untouched and returns false when nothing newly engaged.
+    /// </summary>
+    public bool TryEngageCrewHandoff(
+        AircraftState state,
+        in FlightTelemetry tel,
+        in Controls pilot,
+        bool bombingAutopilotEngaged,
+        bool crashed = false)
+    {
+        if (!GameSettings.AutoLevelOnCrewStation
+            || crashed
+            || tel.OnGround
+            || tel.SpeedMs < 20.0
+            || _assist.AutopilotEngaged
+            || bombingAutopilotEngaged)
+        {
+            return false;
+        }
+
+        return _assist.EngageCrewHandoff(state, in tel, in pilot);
+    }
+
+    /// <summary>Convenience overload forwarding simulator state, telemetry, and bombing-AP status.</summary>
+    public bool TryEngageCrewHandoff(AircraftSimulator sim, in Controls pilot)
+    {
+        FlightTelemetry tel = sim.Telemetry;
+        return TryEngageCrewHandoff(
+            sim.State,
+            in tel,
+            in pilot,
+            sim.BombingAutopilotState.Engaged,
+            sim.Crashed);
+    }
+
+    /// <summary>
+    /// Re-latches the stick breakout reference when the player returns to the pilot seat so
+    /// Option B smooth stick breakout (&gt;20% deflection or F6) triggers cleanly with zero jerk.
+    /// </summary>
+    public void OnReturnedToPilotSeat(in Controls currentPilot) =>
+        _assist.SyncStickReference(in currentPilot);
 
     /// <summary>Reads both toggles. Returns a status message to flash, or null.</summary>
     public string? ReadHotkeys(AircraftSimulator sim, in Controls pilot)
@@ -67,8 +113,15 @@ internal sealed class FlightAssistController
     /// <summary>
     /// Applies the active aids for one fixed step. Returns true in <paramref name="handedBack"/>
     /// when the pilot's stick (or a landing or crash) has just switched the autopilot off.
+    /// Pass <paramref name="awayFromPilotSeat"/> = <see langword="true"/> while occupying a
+    /// non-pilot crew station so noisy or off-center joystick axes cannot cancel autopilot.
     /// </summary>
-    public Controls Apply(AircraftSimulator sim, in Controls pilot, double dt, out bool handedBack)
+    public Controls Apply(
+        AircraftSimulator sim,
+        in Controls pilot,
+        double dt,
+        out bool handedBack,
+        bool awayFromPilotSeat = false)
     {
         bool wasEngaged = _assist.AutopilotEngaged;
         if (sim.Crashed || sim.BombingAutopilotState.Engaged)
@@ -79,12 +132,16 @@ internal sealed class FlightAssistController
         }
 
         _assist.RudderAssistEnabled = GameSettings.RudderAssistEnabled;
-        Controls controls = _assist.Apply(sim.State, sim.Telemetry, pilot, dt);
+        Controls controls = _assist.Apply(
+            sim.State, sim.Telemetry, pilot, dt, suppressStickBreakout: awayFromPilotSeat);
         handedBack = wasEngaged && !_assist.AutopilotEngaged;
         return controls;
     }
 
     public static string AutopilotOffMessage() => Status("hud.assist.autopilot", false);
+
+    public static string AutopilotCrewEngagedMessage() =>
+        LocalizationService.Tr("crew.hud.autopilot_engaged");
 
     /// <summary>Small steady indicator so an engaged aid is never a hidden mode.</summary>
     public void BuildIndicator(CanvasLayer layer)

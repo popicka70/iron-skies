@@ -31,6 +31,8 @@ public static class GameSettings
     public static float HotasDeadzone { get; set; } = 0.08f;
     /// <summary>Automatic rudder (spec 0069): coordinated flight and a straight take-off run.</summary>
     public static bool RudderAssistEnabled { get; set; }
+    /// <summary>Automatically engage straight-and-level autopilot when leaving the pilot seat (ADR-0046 / spec 0095).</summary>
+    public static bool AutoLevelOnCrewStation { get; set; } = true;
     public static float StickExpo { get; set; } = (float)IronSkies.FlightModel.Input.StickResponse.DefaultStickExpo;
     public static CockpitFovMode CockpitFovControlMode { get; set; } = CockpitFovMode.Presets;
     public static bool HeadTrackingEnabled { get; set; }
@@ -107,6 +109,7 @@ public static class GameSettings
         HotasDeadzone = Mathf.Clamp(
             (float)config.GetValue("game", "hotas_deadzone", 0.08f), 0.02f, 0.3f);
         RudderAssistEnabled = (bool)config.GetValue("controls", "rudder_assist", false);
+        AutoLevelOnCrewStation = (bool)config.GetValue("flight_assists", "auto_level_on_crew_station", true);
         StickExpo = Mathf.Clamp(
             (float)config.GetValue("game", "stick_expo",
                 (float)IronSkies.FlightModel.Input.StickResponse.DefaultStickExpo), 0.0f, 0.75f);
@@ -173,6 +176,7 @@ public static class GameSettings
         config.SetValue("game", "hotas_deadzone", HotasDeadzone);
         config.SetValue("game", "stick_expo", StickExpo);
         config.SetValue("controls", "rudder_assist", RudderAssistEnabled);
+        config.SetValue("flight_assists", "auto_level_on_crew_station", AutoLevelOnCrewStation);
         config.SetValue("controls", "cockpit_fov_mode",
             CockpitFovModel.ToConfigString(CockpitFovControlMode));
         config.SetValue("head_tracking", "enabled", HeadTrackingEnabled);
@@ -342,6 +346,10 @@ public static class GameSettings
             else if (arg is "--icing" or "--no-icing")
             {
                 IcingEnabled = arg == "--icing";
+            }
+            else if (arg is "--auto-level-crew" or "--no-auto-level-crew")
+            {
+                AutoLevelOnCrewStation = arg == "--auto-level-crew";
             }
             else if (arg == "--reduce-flashes")
             {
