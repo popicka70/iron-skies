@@ -78,3 +78,14 @@ Verified by `FleetEnvelopeTests` (`240 Hz`, ISA calm air, clean config unless no
 | Roll rate (`1,000 m`, `300/450/600/700 km/h` IAS) | `27.5 / 34.9 / 31.5 / 26.7 °/s` (`700 km/h` = `26.7 °/s`) | Dynamic-pressure stiffening + class envelope |
 | Stall & spin (`3,000 m`) | Buffet margin `2.5°` (`13.5°` vs `16.0°` stall), `1G/3G` pre-stall `|p| = 0.5/0.0 °/s`, spin `max|r| = 17.2 °/s`, recovery loss `134.6 m` | Pre-stall buffet `1°–3°`, smooth break, loss `<= 300 m` |
 | Landing, trim & flat takeoff | `3 m/s` rebound `0.000 m`, rollout `Δhdg = 0.06°`, flap+gear `maxUpVz = 2.57 m/s`, takeoff `822 m` (`tick 5922`, hash `FAB81A45EDDCAF0B`) | Rebound `< 0.50 m`, `Δhdg < 5.0°`, `maxUpVz <= 3.0 m/s` |
+
+## Spec 0102 Non-Pilot Crew Stations & Turrets (ADR-0053)
+
+- **Playable `CrewManifest` (`crew.json` + `gunners.json` + `bombing.json`):** 5 playable stations (`pilot`, `bombardier`, `nose`, `dorsal`, `tail`) with dual-role `crewMemberId = "bomb_aimer"` linking `bombardier` and `nose` inside the Series IA blown Perspex nose cone; zero ventral turret (mutually exclusive with H2S belly radome).
+- **1944 `LV907` Defensive Armament (`gunners.json`):**
+  - `nose` (Flexible `.303 Vickers K`, `950 rpm`, `feedKind = "drum"`, `magazineCapacity = 97`, `reserveMagazines = 3`, `388` rounds total, `reloadDurationSec = 4.5 s`, `[-35, 35]` az, `[-30, 25]` el, `50/45°/s` manual, `RingAndBead` sight).
+  - `dorsal` (Boulton Paul Type A Mk VIII, 4× `.303 Browning Mk II`, `1,150 rpm`, `600 rpg` / `2,400` total, `[-180, 180]` az, `[0, 84]` el, `35/35°/s`, `computingSight = false` Mk II/III reflector, `startAzimuthDeg = 180`, 36-point `profileCamMinElDeg` + twin D-fin, forward cockpit, and downward fuselage cutouts).
+  - `tail` (Boulton Paul Type E Mk II/III, 4× `.303`, `1,150 rpm`, `2,500 rpg` / `10,000` total, `[90, 270]` az, `[-45, 60]` el, `35/35°/s`, `computingSight = false` Mk III reflector, tailplane edge cutouts).
+- **3D Assets:**
+  - `halifax-b3_stations.glb` (`tools/blender/build_halifax_b3_stations.py`, Protected ADR-0015): `20,778` tris, `1,029.1 KB` (`<= 4.5 MB`), 4 hero interior stations (Series IA blown Perspex nose w/ animated 97-rd `MagazineDrum_nose` & spare pan rack, BP Type A dorsal w/ single-column handle, BP Type E tail w/ clear night-ops slot & sliding doors, unobstructed prone Mk XIV nose); `check_crew_stations.py` **0 missing nodes, 0 raycast obstructions**.
+  - Exterior `halifax-b3_lod0/1/2.glb` (`49,881` tris LOD0): articulated `ExteriorTurretYaw/Pitch_{nose,dorsal,tail}` and `ExteriorHideCap_{nose,dorsal,tail,bombardier}` preserving exact 4K airframe UV atlas and bounds (`31.75 × 21.831 × 6.55 m`).
