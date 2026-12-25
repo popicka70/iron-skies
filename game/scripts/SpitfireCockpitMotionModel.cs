@@ -413,9 +413,11 @@ public static class SpitfireCockpitMotionModel
         "mosquito-fb6", "lancaster-b1", "halifax-b3", "wellington-bx",
         // USAAF (10)
         "p51d-25", "p47b", "p47d-25", "p38j", "a20g", "b25j", "b26b", "b17g", "b24j", "c47",
-        // Luftwaffe (10)
+        // Luftwaffe (13)
         "bf109-f2", "bf109-g6", "bf109-k4", "fw190-a8", "fw190-d9", "bf110-g4",
         "ju88-a4", "he111-h16", "ju52-3m", "me262-a1a", "ar234-b2", "ho229-v3", "me163-b1a",
+        // VVS (1)
+        "la5fn",
     ];
 
     public enum CockpitLightingNation
@@ -643,6 +645,7 @@ public static class SpitfireCockpitMotionModel
             "halifax-b3" => (-0.300f, 1.120f, -4.300f),
             "wellington-bx" => (-0.310f, 0.450f, -5.920f),
             "ju52-3m" => (-0.310f, 1.290f, -2.160f),
+            "la5fn" => (0.0f, 0.785f, 1.160f),
             _ => (0.0f, 0.720f, 0.05f),
         };
 
@@ -669,6 +672,7 @@ public static class SpitfireCockpitMotionModel
             // Retain the original P-38 eye for fallback and A/B runs.
             "p38j" => (0.0f, 0.70f, -0.25f),
             "p47b" => (0.0f, 1.015f, 1.020f),
+            "la5fn" => (0.0f, 0.785f, 1.160f),
             _ => (0.0f, 0.72f, -0.05f),
         };
 
@@ -709,6 +713,7 @@ public static class SpitfireCockpitMotionModel
 
             case "spitfire-mk14":
             case "p47b":
+            case "la5fn":
                 return new CockpitLightPlacement(
                     BounceX: 0.0f, BounceY: ey + 0.075f, BounceZ: ez + 0.12f, BounceRange: 1.55f,
                     FloodX: ex, FloodY: ey - 0.17f, FloodZ: ez - 0.18f, FloodRange: 1.55f,

@@ -39,5 +39,6 @@ public sealed partial class Gallery
         new("me262-a1a", "Me 262 A-1a", "Messerschmitt Me 262 A-1a Schwalbe"),
         new("mosquito-fb6", "Mosquito FB Mk VI", "de Havilland Mosquito FB Mk VI"),
         new("p38j", "P-38J-25", "Lockheed P-38J-25-LO Lightning"),
+        new("la5fn", "La-5FN", "Lavochkin La-5FN"),
     };
 }

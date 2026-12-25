@@ -561,7 +561,9 @@ internal sealed class FighterCockpit
             Fit.Bf109K4 => Interpolate(ias * 3.6, K4SpeedMarks, K4SpeedAngles),
             Fit.He111 => Interpolate(ias * 3.6, He111SpeedMarks, He111SpeedAngles),
             Fit.TanteJu => Interpolate(ias * 3.6, Ju52SpeedMarks, Ju52SpeedAngles),
-            Fit.VvsFighter => Interpolate(ias * 3.6, VvsSpeedMarks, VvsSpeedAngles),
+            Fit.VvsFighter => _aircraftId == "la5fn"
+                ? Interpolate(ias * 3.6, SpeedMarks, SpeedAngles)
+                : Interpolate(ias * 3.6, VvsSpeedMarks, VvsSpeedAngles),
             _ => Interpolate(ias * 3.6, SpeedMarks, SpeedAngles),
         });
         const double FeetPerMetre = 3.280839895;
@@ -717,7 +719,7 @@ internal sealed class FighterCockpit
                 Fit.Fw190D9 => 3500,
                 Fit.Thunderbolt => 4500,
                 Fit.Typhoon => 4000,
-                Fit.VvsFighter => 3500,
+                Fit.VvsFighter => _aircraftId == "la5fn" ? 3000 : 3500,
                 _ => 3500,
             }));
         // ata is absolute technical atmospheres (1 kgf/cm²); VVS MV-12/16 gauges read mmHg (1 inHg = 25.4 mmHg).
@@ -727,7 +729,7 @@ internal sealed class FighterCockpit
             Fit.Typhoon => Linear((sim.ManifoldPressureInHg - 29.92126) * 0.491154, -4, 20),
             Fit.Fw190D9 => Linear(sim.ManifoldPressureInHg * (3386.389 / 98066.5), 0.5, 2.5),
             Fit.Bf109K4 => Interpolate(sim.ManifoldPressureInHg * (3386.389 / 98066.5), K4BoostMarks, K4BoostAngles),
-            Fit.VvsFighter => Linear(sim.ManifoldPressureInHg * 25.4, 300.0, 1600.0),
+            Fit.VvsFighter => Linear(sim.ManifoldPressureInHg * 25.4, 300.0, _aircraftId == "la5fn" ? 1200.0 : 1600.0),
             _ => Linear(sim.ManifoldPressureInHg * (3386.389 / 98066.5), 0.6, 1.8),
         });
         SetAngle("NeedleOilTemp", Linear(sim.OilC, 0, fw190 ? 130 : 120));
