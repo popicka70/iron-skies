@@ -1,6 +1,6 @@
 # 0118 — Eastern Front Air War Phase 2 (Wave 3B Eastern Front Roster)
 
-**Status:** active
+**Status:** done
 **Updated:** 2026-12-25
 **Area:** flight-model, combat, audio, aircraft art, rendering, aircraft data, tools, docs
 
@@ -30,16 +30,17 @@ because [Spec 0117](0117-expanded-weather-presets-and-semi-dynamic.md) merged on
 
 ## Current State
 
-- **Shipped fleet (46 / 47 flyable aircraft):** 33 Western Front aircraft + 7 Eastern Front
-  Phase 1 aircraft ([Spec 0115](0115-eastern-front-air-war.md)) + 6 Phase 2 aircraft (`yak1`,
-  `tu2`, `la7`, `il4`, `i16`, `hs129`), leaving 1 Phase 2 aircraft (`po2`) in integration.
+- **Shipped fleet (47 / 47 flyable aircraft):** 33 Western Front aircraft + 7 Eastern Front
+  Phase 1 aircraft ([Spec 0115](0115-eastern-front-air-war.md)) + all 7 Phase 2 aircraft (`yak1`,
+  `tu2`, `la7`, `il4`, `i16`, `hs129`, `po2`).
 - **Landed Phase 2 aircraft:**
   - `yak1` (Yakovlev Yak-1, VVS early-war fighter) — PR #47, fleet `40 -> 41`.
   - `tu2` (Tupolev Tu-2S, VVS fast medium/dive bomber) — PR #49, fleet `41 -> 42`.
   - `la7` (Lavochkin La-7, VVS late-war fighter) — PR #50, fleet `42 -> 43`.
   - `il4` (Ilyushin Il-4 / DB-3F, VVS long-range medium bomber) — PR #51, fleet `43 -> 44`.
   - `i16` (Polikarpov I-16 Type 24, VVS early-war radial fighter) — PR #52, fleet `44 -> 45`.
-  - `hs129` (Henschel Hs 129 B-2 "Panzerknacker", Axis anti-tank attack) — fleet `45 -> 46`.
+  - `hs129` (Henschel Hs 129 B-2 "Panzerknacker", Axis anti-tank attack) — PR #53, fleet `45 -> 46`.
+  - `po2` (Polikarpov Po-2 / U-2VS "Night Witches", VVS light night bomber) — fleet `46 -> 47`.
 
 ## Phase 2 Eastern Front Roster
 
@@ -49,7 +50,7 @@ because [Spec 0117](0117-expanded-weather-presets-and-semi-dynamic.md) merged on
 | EF2-02 | `tu2` | Tupolev Tu-2S | VVS | Fast medium / dive bomber | `vvs-shvak`, `vvs-ub-127` | `fab-250sv`, `fab-500sv` | `Fit.VvsTwin` / `Vvs` + `tu2_stations.glb` (3× UBT) | **done** |
 | EF2-03 | `la7` | Lavochkin La-7 | VVS | Late-war fighter | `vvs-shvak` (2× 20 mm) | `fab-50sv`, `fab-100` | `Fit.VvsFighter` / `Vvs` | **done** |
 | EF2-04 | `i16` | Polikarpov I-16 Type 24 | VVS | Early-war fighter | `vvs-shvak`, `vvs-shkas` | `rs-82`, `fab-50sv`, `fab-100` | `Fit.VvsFighter` / `Vvs` | **done** |
-| EF2-05 | `po2` | Polikarpov Po-2 (U-2VS) | VVS | Light night bomber | `vvs-shkas` (rear) | `fab-50sv`, `fab-100` | Open cockpit / `Vvs` + `po2_stations.glb` (rear ShKAS) | pending |
+| EF2-05 | `po2` | Polikarpov Po-2 (U-2VS) | VVS | Light night bomber | `vvs-shkas` (rear) | `fab-50sv`, `fab-100` | Open cockpit / `Vvs` + `po2_stations.glb` (rear ShKAS) | **done** |
 | EF2-06 | `hs129` | Henschel Hs 129 B-2 | Axis | Anti-tank attack | `lw-mk103-heavy`, `lw-mg151-mgeschoss`, `lw-mg17-fighter` | `sc-50`, `sd-50`, `ab-250` | `Fit.Bf110` / Luftwaffe | **done** |
 | EF2-07 | `il4` | Ilyushin Il-4 (DB-3F) | VVS | Long-range medium bomber | `vvs-shkas`, `vvs-ub-127` | `fab-100`, `fab-250sv`, `fab-500sv` | `Fit.VvsTwin` / `Vvs` + `il4_stations.glb` (OPB-1R + 3 gunners) | **done** |
 
@@ -83,7 +84,7 @@ because [Spec 0117](0117-expanded-weather-presets-and-semi-dynamic.md) merged on
    `"White 27"` 4K BC7 skin, hero cockpit (55 mm K-4 armoured glass, PBP-1A sight), 2× ShVAK + FAB.
 4. [x] **Polikarpov I-16 Type 24 (`i16`, fleet `44 -> 45`):** Early-war M-63 radial fighter,
    retractable gear, hero cockpit, ShVAK/ShKAS + RS-82/FAB loadouts.
-5. [ ] **Polikarpov Po-2 (`po2`, fleet `44 -> 45`):** Open-cockpit U-2VS "Night Witches" biplane,
+5. [x] **Polikarpov Po-2 (`po2`, fleet `46 -> 47`):** Open-cockpit U-2VS "Night Witches" biplane,
    fixed gear + tail skid, rear ShKAS 3D gunner station (`po2_stations.glb`), low-Vne airborne
    spawn protection, M-11D FDM + FAB loadouts.
 6. [x] **Henschel Hs 129 B-2 (`hs129`, fleet `45 -> 46`):** CC0 1.0 `mgg8` base mesh (clean fin,
@@ -119,12 +120,18 @@ errors.
 
 ## Remaining Work
 
-- Land and merge `po2` (`46 -> 47`), marking this spec `done` on the 7th/final PR, followed by
-  the 4-step owner checkout rebuild in the main checkout.
+None — all 7 Eastern Front Phase 2 Tier A aircraft (`yak1`, `tu2`, `la7`, `il4`, `i16`, `hs129`,
+`po2`) are integrated (`47 / 47` playable aircraft), followed by the 4-step main checkout rebuild.
 
 ## Changelog
 
-- 2026-12-25 — `feature/0118-hs129` — Landed **Henschel Hs 129 B-2 (`hs129`)** with 4K BC7
+- 2026-12-25 — `feature/0118-po2` — Landed **Polikarpov Po-2 (U-2VS "Night Witches", `po2`)** with
+  4K BC7 46th Guards `"18"` skin, 0-defect open front cockpit (`open_cockpit = true`), rear Tur-8
+  ShKAS 3D gunner station (`po2_stations.glb`), linked biplane `AileronLowerL/R` binding, low-Vne
+  airborne/AI spawn speed protection, and Shvetsov M-11D FDM + FAB loadouts, expanding the shipped
+  fleet from `46` to **`47` aircraft** and closing Spec 0118 as **`done`** (plus 3 Phase 1/2 swarm
+  workflow lessons recorded in `docs/wiki/pitfalls-and-gotchas.md`).
+- 2026-12-25 — `feature/0118-hs129` (PR #53) — Landed **Henschel Hs 129 B-2 (`hs129`)** with 4K BC7
   4.(Pz)/Sch.G 1 `S9+HK` skin (clean fin, zero banned emblems), 75 mm Panzerglas armoured tub
   cockpit (`Fit.Bf110`, Revi C/12D), 2× Gnome-Rhône 14M-4/5 FDM, and ventral 30 mm MK 103 +
   MG 151/20 + MG 17 armament, expanding the shipped fleet from `45` to **`46` aircraft**.

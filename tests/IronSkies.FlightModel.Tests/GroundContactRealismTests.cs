@@ -51,10 +51,14 @@ public sealed class GroundContactRealismTests
     public void FleetSweep_30DegTerrainDive_CrashesFatallyAndHalts(string id)
     {
         AircraftDefinition d = Load(id);
+        // Ultra-light biplanes (Vne < 80 m/s, e.g. Po-2) have 31 kg/m^2 wing loading and pull
+        // out of a 30 deg / 75 m dive before touching ground; test a steeper 45 deg / 50 m/s dive within Vne.
+        double diveAngle = d.VneIasMs < 80.0 ? 45.0 : 30.0;
+        double diveSpeed = d.VneIasMs < 80.0 ? 50.0 : 120.0;
         GroundContactScenarios.TerrainImpactResult result =
-            GroundContactScenarios.RunTerrainImpact(d, diveAngleDeg: 30.0, speedMs: 120.0, gearDown: false);
+            GroundContactScenarios.RunTerrainImpact(d, diveAngleDeg: diveAngle, speedMs: diveSpeed, gearDown: false);
 
-        Assert.True(result.Crashed, $"{id}: 30 deg dive at 120 m/s must crash fatally");
+        Assert.True(result.Crashed, $"{id}: {diveAngle:F0} deg dive at {diveSpeed:F0} m/s must crash fatally");
         Assert.Equal(0.0, result.FinalHealth, 9);
         Assert.Equal(0.0, result.FinalSpeedMs, 6);
         Assert.Equal(CrashCause.Terrain, result.CrashCause);

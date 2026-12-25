@@ -769,6 +769,7 @@ public partial class Main : Node3D
         "la5fn" or "la7" => "fw190-a8",
         "il2m3" => "bf109-g6",
         "i16" => "bf109-f2",
+        "po2" => "bf109-f2",
         _ => "bf109-g6",
     };
 

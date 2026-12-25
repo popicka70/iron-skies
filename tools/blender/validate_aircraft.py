@@ -330,6 +330,12 @@ REQUIRED_NODES = {
         "GearMainL", "GearMainR", "GearTail",
         "Canopy", "CockpitInterior", "DamageSmokeAnchor", "FuselageCenter",
     ],
+    "po2": [
+        "Propeller", "AileronL", "AileronR", "FlapL", "FlapR",
+        "ElevatorL", "ElevatorR", "Rudder",
+        "GearMainL", "GearMainR", "GearTail",
+        "Canopy", "CockpitInterior", "DamageSmokeAnchor", "FuselageCenter",
+    ],
 }
 
 

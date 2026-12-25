@@ -17,17 +17,17 @@ public sealed class InFlightStructuralFailureTests
     {
         string aircraftRoot = Path.Combine(AppContext.BaseDirectory, "aircraft");
         string[] dirs = Directory.GetDirectories(aircraftRoot);
-        Assert.Equal(46, dirs.Length);
+        Assert.Equal(47, dirs.Length);
 
         foreach (string dir in dirs)
         {
             string id = Path.GetFileName(dir);
             AircraftDefinition def = Load(id);
-            Assert.True(def.VneIasMs > 80.0, $"{id}: missing VneIasMs");
+            Assert.True(def.VneIasMs > 50.0, $"{id}: missing VneIasMs");
             Assert.True(def.CriticalMachLimit is >= 0.55 and <= 1.0, $"{id}: bad CriticalMachLimit");
             Assert.True(def.LimitLoadPositiveG >= 2.0, $"{id}: missing LimitLoadPositiveG");
             Assert.True(def.LimitLoadNegativeG <= -0.5, $"{id}: missing LimitLoadNegativeG");
-            Assert.True(def.VfeFlapsMs >= 45.0, $"{id}: missing VfeFlapsMs");
+            Assert.True(def.VfeFlapsMs >= 45.0 || def.FlapTravelSeconds == 0.0, $"{id}: missing VfeFlapsMs");
         }
     }
 

@@ -534,10 +534,13 @@ public partial class Main : Node3D
                 ? SingleMissionScenarioModel.ComputeAirborneSpawnSpeedMs(_scenario, _definition, spawnAltitude)
             : _hasScenarioOverride && _scenario.AirborneOverride
                 ? SingleMissionScenarioModel.ComputeAirborneSpawnSpeedMs(_scenario, _definition, spawnAltitude)
-            : _strikeStart ? 90.0
+            : _strikeStart ? (_definition.VneIasMs > 0.0 && _definition.VneIasMs * 0.80 < 90.0 && !_strikeTest
+                ? SingleMissionScenarioModel.ComputeAirborneSpawnSpeedMs(_scenario, _definition, spawnAltitude)
+                : 90.0)
             : _destructionTest ? DestructionTestSpeed
-            : (_definition.EngineUnits.Length > 0 && _definition.EngineUnits[0].IsDirectThrust
-                && !_takeoffTest && !_missionTest && !_strikeTest && !_formationTest && !_gunnerTest && !_warmupTest)
+            : ((_definition.EngineUnits.Length > 0 && _definition.EngineUnits[0].IsDirectThrust)
+                || (_definition.VneIasMs > 0.0 && _definition.VneIasMs * 0.80 < 120.0))
+                && !_takeoffTest && !_missionTest && !_strikeTest && !_formationTest && !_gunnerTest && !_warmupTest
                 ? SingleMissionScenarioModel.ComputeAirborneSpawnSpeedMs(_scenario, _definition, spawnAltitude)
             : 120.0;
         double spawnHeading = structuresStart ? structuresHeading

@@ -52,5 +52,6 @@ public sealed partial class Gallery
         new("la7", "La-7", "Lavochkin La-7"),
         new("yak3", "Yak-3", "Yakovlev Yak-3"),
         new("i16", "I-16 Type 24", "Polikarpov I-16 Type 24 'Ishak'"),
+        new("po2", "Po-2 (U-2VS)", "Polikarpov Po-2 (U-2VS)"),
     };
 }

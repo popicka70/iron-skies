@@ -59,6 +59,9 @@ public static partial class FleetExhaustAndPropModel
             case "hs129":
                 profile = new(true, 2, 3, 1.286f, 0.135f, 0.0f, 0.710f, 3030.0f, LuftwaffeRlm70BladeColor, LuftwaffeWornTipColor, 0.20f, false);
                 return true;
+            case "po2":
+                profile = new(true, 1, 2, 1.177f, 0.105f, 0.0f, 1.000f, 1760.0f, new(0.16f, 0.085f, 0.045f), new(0.68f, 0.56f, 0.24f), 0.35f, false);
+                return true;
             case "tu2":
                 profile = new(true, 2, 3, 1.900f, 0.130f, 0.0f, 0.6875f, 2500.0f, SpitfireBladeColor, SpitfireTipColor, 1.0f, false);
                 return true;
@@ -141,6 +144,10 @@ public static partial class FleetExhaustAndPropModel
             case "hs129":
                 profile = new(true, ExhaustTopology.RadialCollectorRing, 2, 180.0f, 500.0f, 3030.0f,
                     RadialFlameCore, RadialFlameTip, 0.85f, 1.05f, false, 0.85f, PistonSmokeDark, PistonSmokeLight, 3.6f);
+                return true;
+            case "po2":
+                profile = new(true, ExhaustTopology.RadialCollectorRing, 1, 180.0f, 450.0f, 1760.0f,
+                    RadialFlameCore, RadialFlameTip, 0.55f, 0.72f, false, 0.70f, PistonSmokeDark, PistonSmokeLight, 3.2f);
                 return true;
             case "tu2":
                 profile = new(true, ExhaustTopology.RadialCollectorRing, 2, 180.0f, 450.0f, 2500.0f,
@@ -228,6 +235,10 @@ public static partial class FleetExhaustAndPropModel
                 hubs[0] = new(-1.855f, -0.0953f, -2.2306f);
                 hubs[1] = new(1.855f, -0.0953f, -2.2306f);
                 count = 2;
+                return true;
+            case "po2":
+                hubs[0] = new(0.0f, 0.004f, -2.327f);
+                count = 1;
                 return true;
             case "tu2":
                 hubs[0] = new(-2.615f, -0.108f, -3.005f);
@@ -384,6 +395,14 @@ public static partial class FleetExhaustAndPropModel
                     sideSign: outSign, engineIndex: engineIndex, ref emitterCounter, dst, count);
                 return true;
             }
+            case "po2":
+                // Shvetsov M-11D 5-cylinder exposed radial with port exhaust collector pipe.
+                count = AppendSingleEmitter(
+                    new(-0.420f, -0.300f, -0.750f),
+                    Normalize(new(-0.12f, -0.04f, 1.0f)),
+                    lengthM: 0.46f, startHalfW: 0.036f, endHalfW: 0.095f, smokeScale: 0.72f,
+                    sideSign: -1.0f, engineIndex: engineIndex, ref emitterCounter, dst, count);
+                return true;
             case "il4":
                 // Dual side collector exhaust pipes on each Tumansky M-88B nacelle flank (Blender Y=+1.08..+1.75, Z=-0.64).
                 count = AppendSymmetricBank(hub, engineIndex, stubsPerSide: 1,
@@ -477,6 +496,10 @@ public static partial class FleetExhaustAndPropModel
             case "hs129":
                 anchors = new(new(-7.090f, 0.420f, -0.250f), new(7.090f, 0.420f, -0.250f), new(0.0f, 0.480f, 7.230f),
                     new(-3.350f, 0.020f, -0.460f), 0.032f, 0.56f, -11.0f, 175.0f, 32.0f);
+                return true;
+            case "po2":
+                anchors = new(new(-5.620f, 1.360f, -0.250f), new(5.620f, 1.360f, -0.250f), new(0.0f, 0.580f, 5.730f),
+                    new(-2.200f, -0.440f, -0.280f), 0.030f, 0.48f, -11.0f, 150.0f, 30.0f);
                 return true;
             case "tu2":
                 anchors = new(new(-9.380f, 0.632f, 0.323f), new(9.380f, 0.632f, 0.323f), new(0.0f, 0.013f, 9.330f),

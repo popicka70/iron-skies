@@ -66,7 +66,7 @@ public sealed class RosterCompressibilityTests
     public void AllRosterAircraft_DefineBoundedCompressibilityAndBuffetParameters()
     {
         IReadOnlyList<(string Id, AircraftDefinition Def)> roster = LoadRoster();
-        Assert.Equal(46, roster.Count);
+        Assert.Equal(47, roster.Count);
 
         var expectedBounds = new Dictionary<string, (double MinMcr, double MaxMcr)>
         {
@@ -106,6 +106,7 @@ public sealed class RosterCompressibilityTests
             // Medium & heavy bombers / dive bombers / transports
             ["ju87d"] = (0.61, 0.67),
             ["hs129"] = (0.61, 0.67),
+            ["po2"] = (0.55, 0.62),
             ["ju88-a4"] = (0.65, 0.70),
             ["pe2"] = (0.66, 0.72),
             ["il4"] = (0.62, 0.68),
@@ -367,11 +368,12 @@ public sealed class RosterCompressibilityTests
                 }
             }
 
-            // Full 6-DOF low-speed cruise/climb trajectory (M <= 0.30, unstalled) is bit-identical
+            // Full 6-DOF low-speed cruise/climb trajectory (M <= 0.30, unstalled, well below Vne) is bit-identical
             // to the baseline with compressibility and buffet removed.
-            var simNew = new AircraftSimulator(d, AircraftState.CreateAirborne(d, 500.0, 95.0));
+            double lowSpeedMs = d.VneIasMs > 125.0 ? 95.0 : d.VneIasMs * 0.65;
+            var simNew = new AircraftSimulator(d, AircraftState.CreateAirborne(d, 500.0, lowSpeedMs));
             simNew.SetGearAndFlaps(0.0, 0.0);
-            var simOld = new AircraftSimulator(baseline, AircraftState.CreateAirborne(baseline, 500.0, 95.0));
+            var simOld = new AircraftSimulator(baseline, AircraftState.CreateAirborne(baseline, 500.0, lowSpeedMs));
             simOld.SetGearAndFlaps(0.0, 0.0);
             var controls = new Controls(Elevator: 0.0, Throttle: 0.75, GearDown: 0.0);
 

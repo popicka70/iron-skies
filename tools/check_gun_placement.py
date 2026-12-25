@@ -73,6 +73,7 @@ _AFT_ONLY_MOUNTS = {
     ("pe2", "ventral"),
     ("il4", "dorsal"),
     ("il4", "ventral"),
+    ("po2", "rear"),
     ("tu2", "dorsal_fwd"),
     ("tu2", "dorsal_aft"),
     ("tu2", "ventral"),

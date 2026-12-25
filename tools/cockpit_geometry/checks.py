@@ -553,9 +553,12 @@ def check_pilot(cockpit: list[Mesh], islands: list[Mesh], canopy: list[Mesh],
     canopy_tree = bvh_factory(canopy)
     cockpit_tree = bvh_factory(cockpit)
     failures, measurements = [], {}
+    open_cockpit = bool(settings.get("open_cockpit", False))
     inside = canopy_tree.inside(eye)
     measurements["eye_inside_hood"] = inside
-    if not inside:
+    if open_cockpit:
+        measurements["open_cockpit"] = True
+    elif not inside:
         failures.append({"part": "pilot_eye", "message": "eye point is outside the hood volume"})
 
     canopy_clearance = float(canopy_tree.nearest(eye)[0])

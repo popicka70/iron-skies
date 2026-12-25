@@ -213,6 +213,24 @@ public static partial class FleetExteriorKinematicsModel
         flapLeft: H(0.9786f, -0.0551f, 0.1984f),
         flapMaxDeg: 42.0f);
 
+    // Polikarpov Po-2 (U-2VS "Night Witches"): open-cockpit biplane with linked upper/lower
+    // wing ailerons (zero-pivot measured axes), horn-balanced rudder, fixed 700x150 main wheels
+    // (0.345 m), wooden tail skid (WheelSpec.Disabled), and no wing flaps (flapMaxDeg = 0).
+    private static readonly KinematicsProfile ProfilePo2 = BuildProfile(
+        aileronUpDeg: 24.0f, aileronDownDeg: 18.0f,
+        elevatorUpDeg: 28.0f, elevatorDownDeg: 24.0f,
+        rudderMaxDeg: 30.0f,
+        hasTwinRudder: false,
+        slidingCanopyTravelM: 0.0f,
+        aileronLeft: H(0.9998f, -0.0202f, -0.0084f),
+        elevatorLeft: H(1.0f, 0.0f, 0.0f),
+        rudderLeftOrSingle: H(0.0f, 1.0f, 0.0f),
+        radiator: RadiatorSpec.None,
+        mainWheelLeft: W(0.345f),
+        thirdWheel: WheelSpec.Disabled,
+        flapLeft: H(1.0f, 0.0f, 0.0f),
+        flapMaxDeg: 0.0f);
+
     // Ilyushin Il-4 (DB-3F, twin Tumansky M-88B 14-cyl radial medium bomber; tall single
     // dorsal fin/rudder with vertical sternpost hinge at Y=-8.450 m, tapered wing ailerons/flaps,
     // split elevators, 1000x350 mm main wheels & 480x200 mm tailwheel at origin, fixed greenhouse).

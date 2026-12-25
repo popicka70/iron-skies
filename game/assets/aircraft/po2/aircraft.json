@@ -1,0 +1,254 @@
+{
+  "id": "po2",
+  "displayName": "Polikarpov Po-2 (U-2VS)",
+  "notes": "Soviet 2-seat wooden/fabric biplane light night bomber & utility aircraft (46th Guards Night Bomber Aviation Regiment 'Night Witches'). Exposed 5-cylinder air-cooled Shvetsov M-11D radial (115 hp SL, unsupercharged), fixed undercarriage + tail skid, no wing flaps, no forward pilot guns (rear observer 7.62 mm ShKAS in gunners.json). Engineering estimate shaped to published Po-2 / U-2VS performance; see validation.md.",
+  "aeroTable": "aero.csv",
+  "emptyMassKg": 770.0,
+  "fuelMassKg": 90.0,
+  "fixedPayloadKg": 170.0,
+  "fuelTanks": [
+    {
+      "name": "Center Fuselage",
+      "arm": [
+        0.55,
+        0.0,
+        -0.12
+      ],
+      "capacityKg": 90.0
+    }
+  ],
+  "wingAreaM2": 33.15,
+  "wingSpanM": 11.4,
+  "meanChordM": 1.65,
+  "cl0": 0.28,
+  "clAlphaPerRad": 4.35,
+  "clElevatorPerRad": 0.22,
+  "clFlapsPerUnit": 0.0,
+  "alphaStallDeg": 16.5,
+  "stallBlendDeg": 3.5,
+  "cd0": 0.0315,
+  "oswaldEfficiency": 0.75,
+  "cdGear": 0.0,
+  "cdFlapsPerUnit": 0.0,
+  "cdRadiator": 0.0005,
+  "cyBetaPerRad": 0.68,
+  "cm0": 0.032,
+  "cmAlphaPerRad": -0.58,
+  "cmElevatorPerRad": 0.48,
+  "cmQ": -14.0,
+  "clBetaPerRad": -0.165,
+  "clAileronPerRad": 0.055,
+  "clP": -0.78,
+  "cnBetaPerRad": 0.28,
+  "cnRudderPerRad": 0.068,
+  "cnR": -0.155,
+  "ixxKgM2": 1450.0,
+  "iyyKgM2": 1950.0,
+  "izzKgM2": 3100.0,
+  "maxStaticThrustN": 2850.0,
+  "fuelBurnKgPerSecondAtFullThrottle": 0.0085,
+  "propellerEfficiency": 0.72,
+  "propellerDiameterM": 2.4,
+  "propellerInertiaKgM2": 2.8,
+  "rotation": "cw",
+  "cnAileronPerRad": -0.005,
+  "clRudderPerRad": 0.008,
+  "groundEffectStrength": 1.15,
+  "propwashLiftFactor": 0.32,
+  "propwashTailFactor": 0.34,
+  "criticalMach": 0.58,
+  "machTuckFactor": 0.2,
+  "buffetStrength": 0.035,
+  "wingDropStrength": 0.036,
+  "idleRpm": 450,
+  "maxRpm": 1700,
+  "engineSound": {
+    "layout": "radial5",
+    "cylinders": 5,
+    "displacementL": 8.6,
+    "firingOrder": [
+      1,
+      3,
+      5,
+      2,
+      4
+    ],
+    "exhaust": "collector",
+    "outletCount": 5,
+    "outletDiameterM": 0.036,
+    "outletNote": "Exposed 5-cylinder Shvetsov M-11D radial with collector pipes venting aft along lower port fuselage.",
+    "propRatio": 1.0,
+    "blades": 2,
+    "boostDrive": "",
+    "boostStages": 0,
+    "boostRatios": [],
+    "boostVanes": 0,
+    "shiftM": 0
+  },
+  "rpmLagSeconds": 1.2,
+  "maxManifoldPressureInHg": 29.8,
+  "boostLimitSeconds": 600,
+  "coolantMaxC": 235,
+  "oilMaxC": 95,
+  "mixtureLeaningEnabled": true,
+  "autoMixtureControl": false,
+  "trim": {
+    "elevator": true,
+    "aileron": false,
+    "rudder": false
+  },
+  "trimElevatorAuthority": 0.35,
+  "trimAileronAuthority": 0.08,
+  "trimRudderAuthority": 0.16,
+  "flapTravelSeconds": 0.0,
+  "gearTravelSeconds": 0.0,
+  "gear": [
+    {
+      "contact": [
+        0.527,
+        -0.835,
+        1.669
+      ],
+      "spring": 32000,
+      "damping": 7800,
+      "maxCompression": 0.32,
+      "rollingFriction": 0.035,
+      "lateralFriction": 0.9,
+      "braked": true,
+      "retractable": false,
+      "reboundDampingMultiplier": 2.6
+    },
+    {
+      "contact": [
+        0.527,
+        0.835,
+        1.669
+      ],
+      "spring": 32000,
+      "damping": 7800,
+      "maxCompression": 0.32,
+      "rollingFriction": 0.035,
+      "lateralFriction": 0.9,
+      "braked": true,
+      "retractable": false,
+      "reboundDampingMultiplier": 2.6
+    },
+    {
+      "contact": [
+        -4.479,
+        0.0,
+        0.513
+      ],
+      "spring": 12000,
+      "damping": 2800,
+      "maxCompression": 0.28,
+      "rollingFriction": 0.06,
+      "lateralFriction": 0.55,
+      "braked": false,
+      "steerable": true,
+      "retractable": false,
+      "reboundDampingMultiplier": 2.6
+    }
+  ],
+  "enginePowerHp": [
+    [
+      0,
+      115
+    ],
+    [
+      1000,
+      103
+    ],
+    [
+      2000,
+      90
+    ],
+    [
+      3000,
+      76
+    ],
+    [
+      4000,
+      62
+    ],
+    [
+      5000,
+      48
+    ]
+  ],
+  "weapons": [],
+  "structuralHealth": 680.0,
+  "convergenceDistanceM": 200.0,
+  "takeoff": {
+    "rotateSpeedMs": 20.5,
+    "takeoffPitchDeg": 11.0
+  },
+  "propellerGearRatio": 1.0,
+  "pFactorStrength": 0.32,
+  "slipstreamSwirlFactor": 0.85,
+  "slipstreamTorqueRecovery": 0.6,
+  "engineSideCantDeg": 0.8,
+  "engineDownThrustDeg": 0.2,
+  "finOffsetDeg": 1.9364,
+  "wingWashInDiffDeg": 0.0617,
+  "fixedElevatorTabBias": 0.01022,
+  "cyR": 0.32,
+  "cyP": -0.02,
+  "cyRudderPerRad": 0.14,
+  "clR": 0.025,
+  "clRPerCl": 0.08,
+  "cnP": 0.014,
+  "cnPPerCl": -0.03,
+  "cmAlphaDot": -4.2,
+  "aileronStiffeningQPa": 12000.0,
+  "elevatorStiffeningQPa": 14000.0,
+  "rudderStiffeningQPa": 12000.0,
+  "machControlRolloff": 1.0,
+  "superchargerGears": [
+    {
+      "ratedPowerHp": 115,
+      "fullThrottleHeightM": 0.0,
+      "decayExponent": 1.245
+    }
+  ],
+  "propellerEfficiencySchedule": [
+    [
+      0.0,
+      0.01
+    ],
+    [
+      0.16,
+      0.48
+    ],
+    [
+      0.32,
+      0.66
+    ],
+    [
+      0.48,
+      0.72
+    ],
+    [
+      0.62,
+      0.72
+    ],
+    [
+      2.0,
+      0.72
+    ]
+  ],
+  "buffetOnsetMarginDeg": 3.0,
+  "wingDropBias": 0.06,
+  "wingDropBetaScaleDeg": 5.5,
+  "stallAileronWashout": 0.35,
+  "stallElevatorWashout": 0.28,
+  "cnAlphaSpin": 0.12,
+  "cmFlapsPerUnit": 0.0,
+  "cmGear": 0.0,
+  "vneIasMs": 58.3,
+  "criticalMachLimit": 0.58,
+  "limitLoadPositiveG": 4.8,
+  "limitLoadNegativeG": -2.0,
+  "vfeFlapsMs": 0.0,
+  "vleGearMs": 0.0
+}

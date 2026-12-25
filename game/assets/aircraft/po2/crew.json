@@ -1,0 +1,21 @@
+{
+  "stations": [
+    {
+      "id": "pilot",
+      "kind": "pilot",
+      "crewMemberId": "crew_pilot",
+      "requiresLeavingPilotSeat": false,
+      "planformNormPos": [0.5, 0.28],
+      "isOpenSlipstream": true,
+      "usesSharedCockpit": true
+    },
+    {
+      "id": "rear",
+      "kind": "gunner",
+      "crewMemberId": "crew_gunner",
+      "requiresLeavingPilotSeat": true,
+      "planformNormPos": [0.5, 0.42],
+      "isOpenSlipstream": true
+    }
+  ]
+}

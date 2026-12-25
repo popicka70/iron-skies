@@ -70,7 +70,9 @@ public partial class Main : Node3D
             double bomberAlt = playerAirborne
                 ? System.Math.Max(playerAltitude + 120.0, localGround + 250.0)
                 : System.Math.Max(playerAltitude + 600.0, localGround + 600.0);
-            double bomberSpeed = SinglePlayerMissionSettingsModel.ScaleAiSpeedForAltitude(95.0, bomberAlt);
+            double bomberSpeed = _bomberDefinition.VneIasMs > 0.0 && _bomberDefinition.VneIasMs * 0.80 < 95.0
+                ? SingleMissionScenarioModel.ComputeAirborneSpawnSpeedMs(_scenario, _bomberDefinition, bomberAlt)
+                : SinglePlayerMissionSettingsModel.ScaleAiSpeedForAltitude(95.0, bomberAlt);
             AircraftState state = AircraftState.CreateAirborne(
                 _bomberDefinition, bomberAlt, bomberSpeed,
                 bomberHeading, east, north);

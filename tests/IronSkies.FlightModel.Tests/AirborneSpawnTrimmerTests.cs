@@ -27,7 +27,7 @@ public sealed class AirborneSpawnTrimmerTests
         string[] files = Directory.GetFiles(AircraftRootDir, "aircraft.json", SearchOption.AllDirectories)
             .OrderBy(p => p, StringComparer.Ordinal)
             .ToArray();
-        Assert.Equal(46, files.Length);
+        Assert.Equal(47, files.Length);
 
         var defs = new AircraftDefinition[files.Length];
         for (int i = 0; i < files.Length; i++)
@@ -72,7 +72,7 @@ public sealed class AirborneSpawnTrimmerTests
         double denom = 0.5 * 1.058 * DeterministicMath.Max(def.WingAreaM2, 5.0) * cd0;
         double vCube = (0.65 * totalPowerW) / denom;
         double vEst = System.Math.Cbrt(DeterministicMath.Max(vCube, 1.0));
-        double minCruise = DeterministicMath.Max(approachMs * 1.25, 65.0);
+        double minCruise = DeterministicMath.Max(approachMs * 1.20, DeterministicMath.Min(65.0, vEst * 0.80));
         return DeterministicMath.Clamp(vEst * 0.85, minCruise, 125.0);
     }
 
