@@ -32,6 +32,7 @@ from mathutils.bvhtree import BVHTree
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from gunner_station_kit import (  # noqa: E402
     MeshBuilder,
+    _dir_to_euler_bl,
     body_to_blender,
     create_empty,
     ensure_inward_normals,
@@ -48,14 +49,19 @@ SPINNER_TIP_Y = 7.00
 ASTRODOME_S = 4.10
 ASTRO_Y = SPINNER_TIP_Y - ASTRODOME_S  # +2.900 m
 ASTRO_TOP_Z = 1.590                    # FUSELAGE_TOP(2.900)
-EYE_BODY = (2.900, 0.000, -1.780)      # Sim Body (+X fwd, +Y stbd, +Z down)
-EYE_BL = body_to_blender(EYE_BODY)     # (0.000, 2.900, +1.780)
+# Lowered cleanly INTO the blown Perspex dome (+0.085 m above roof rim, 0.05 m aft of center)
+# with a subtle -3.5 deg forward-downward pitch so the cast clamping collar, cam latches,
+# brass azimuth bezel, octant bracket & chart compartment rim frame the lower view while
+# preserving a 100% unobstructed forward sightline over the roof & full 360 deg horizon!
+EYE_BODY = (2.850, 0.000, -1.675)      # Sim Body (+X fwd, +Y stbd, +Z down)
+EYE_BL = body_to_blender(EYE_BODY)     # (0.000, 2.850, +1.675)
 ROOT_BL = (0.0, ASTRO_Y, ASTRO_TOP_Z)  # (0.000, 2.900, +1.590)
 EYE_LOCAL = (
     EYE_BL[0] - ROOT_BL[0],
     EYE_BL[1] - ROOT_BL[1],
     EYE_BL[2] - ROOT_BL[2],
-)  # (0.0, 0.0, +0.190)
+)  # (0.0, -0.050, +0.085)
+EYE_PITCH_DEG = -3.5
 
 # Compartment bounds in local coords (relative to ROOT_BL = (0, 2.90, 1.59)):
 #   Y_local = +1.12 -> Y_bl = 4.02 m (just aft of flight-deck AFT_BULKHEAD_Y = 4.045 m)
@@ -186,48 +192,54 @@ def _build_astrodome_collar(parent: bpy.types.Object, col: bpy.types.Collection)
     mb = MeshBuilder(default_double_sided=True)
     segs = 32
 
-    # Inner aluminum coaming sleeve bridging the roof cutout cleanly (Z_l = -0.068..+0.014)
+    # Inner aluminum coaming sleeve bridging the roof cutout cleanly (Z_l = -0.068..+0.026)
     sleeve = [
         [(HATCH_RX * math.cos(math.tau * k / segs), HATCH_RY * math.sin(math.tau * k / segs), z) for k in range(segs)]
-        for z in (-0.068, -0.025, 0.014)
+        for z in (-0.068, -0.018, 0.026)
     ]
     mb.inward_shell(sleeve, "aluminum_bare", (0.0, 0.0, -0.02), closed_ring=True)
 
-    # Outer clamping flange & dark vulcanized rubber sealing gasket (all strictly <= Z_l +0.024!)
-    flange_in = [(HATCH_RX * math.cos(math.tau * k / segs), HATCH_RY * math.sin(math.tau * k / segs), 0.014) for k in range(segs)]
-    flange_out = [((HATCH_RX + 0.036) * math.cos(math.tau * k / segs), (HATCH_RY + 0.036) * math.sin(math.tau * k / segs), 0.008) for k in range(segs)]
+    # Raised cast-aluminum clamping flange & dark vulcanized rubber sealing gasket (clearly framing lower view!)
+    flange_in = [(HATCH_RX * math.cos(math.tau * k / segs), HATCH_RY * math.sin(math.tau * k / segs), 0.026) for k in range(segs)]
+    flange_out = [((HATCH_RX + 0.042) * math.cos(math.tau * k / segs), (HATCH_RY + 0.042) * math.sin(math.tau * k / segs), 0.016) for k in range(segs)]
     mb.inward_shell([flange_in, flange_out], "aluminum_bare", (0.0, 0.0, 0.25), closed_ring=True)
 
-    # Lower bezel trim ring & engraved brass azimuth scale ring around inner hatch rim
-    bezel_pts = [((HATCH_RX + 0.014) * math.cos(math.tau * k / segs), (HATCH_RY + 0.014) * math.sin(math.tau * k / segs), 0.014) for k in range(segs)]
-    mb.tube(bezel_pts, 0.010, "rubber_grip", segs=8, closed=True)
-    brass_pts = [((HATCH_RX - 0.004) * math.cos(math.tau * k / segs), (HATCH_RY - 0.004) * math.sin(math.tau * k / segs), -0.058) for k in range(segs)]
-    mb.tube(brass_pts, 0.007, "brass_casings", segs=8, closed=True)
+    # Upper rubber dome-seat bezel & engraved brass azimuth scale ring clearly visible around inner rim
+    bezel_pts = [((HATCH_RX + 0.012) * math.cos(math.tau * k / segs), (HATCH_RY + 0.012) * math.sin(math.tau * k / segs), 0.028) for k in range(segs)]
+    mb.tube(bezel_pts, 0.012, "rubber_grip", segs=8, closed=True)
+    brass_pts = [((HATCH_RX - 0.004) * math.cos(math.tau * k / segs), (HATCH_RY - 0.004) * math.sin(math.tau * k / segs), 0.004) for k in range(segs)]
+    mb.tube(brass_pts, 0.008, "brass_casings", segs=8, closed=True)
 
     # 16 perimeter clamping studs around cast aluminum ring
     for k in range(16):
         ang = math.tau * k / 16
-        sx = (HATCH_RX + 0.024) * math.cos(ang)
-        sy = (HATCH_RY + 0.024) * math.sin(ang)
-        mb.cyl((sx, sy, 0.006), (sx, sy, 0.020), 0.0045, 0.0045, "steel_machined", segs=8)
+        sx = (HATCH_RX + 0.026) * math.cos(ang)
+        sy = (HATCH_RY + 0.026) * math.sin(ang)
+        mb.cyl((sx, sy, 0.016), (sx, sy, 0.036), 0.0050, 0.0050, "steel_machined", segs=8)
 
-    # 4 radial quick-release clamping cam latches (at ±45°, ±135°, kept low <= Z_l +0.028)
+    # 4 radial quick-release clamping cam latches (at ±45°, ±135°, prominently framing collar rim!)
     for deg in (45.0, 135.0, 225.0, 315.0):
         ang = math.radians(deg)
         ca, sa = math.cos(ang), math.sin(ang)
-        p0 = ((HATCH_RX + 0.002) * ca, (HATCH_RY + 0.002) * sa, -0.026)
-        p1 = ((HATCH_RX - 0.024) * ca, (HATCH_RY - 0.024) * sa, -0.036)
-        mb.box(p0, (0.024, 0.024, 0.024), "steel_machined", bevel=0.003, rot=(0.0, 0.0, ang))
-        mb.cyl(p0, p1, 0.0065, 0.0065, "steel_machined", segs=8)
-        mb.cyl(p1, (p1[0] - 0.014 * sa, p1[1] + 0.014 * ca, p1[2]), 0.0085, 0.0085, "rubber_grip", segs=8)
+        p0 = ((HATCH_RX + 0.004) * ca, (HATCH_RY + 0.004) * sa, 0.018)
+        p1 = ((HATCH_RX - 0.028) * ca, (HATCH_RY - 0.028) * sa, 0.010)
+        mb.box(p0, (0.026, 0.026, 0.026), "steel_machined", bevel=0.003, rot=(0.0, 0.0, ang))
+        mb.cyl(p0, p1, 0.0070, 0.0070, "steel_machined", segs=8)
+        mb.cyl(p1, (p1[0] - 0.016 * sa, p1[1] + 0.016 * ca, p1[2]), 0.0095, 0.0095, "rubber_grip", segs=8)
 
-    # Stowable brass octant / bubble-sextant suspension bracket on aft-starboard rim (az = +135°, Z_l <= +0.015)
-    o_ang = math.radians(-42.0)  # +X starboard, -Y aft
+    # Forward-starboard brass octant / bubble-sextant suspension bracket & gimbal hook (clearly visible in default view!)
+    o_ang = math.radians(52.0)  # +X starboard, +Y forward (angle ~38° right of nose, well clear of el >= 0°!)
     ox0 = (HATCH_RX - 0.002) * math.cos(o_ang)
     oy0 = (HATCH_RY - 0.002) * math.sin(o_ang)
-    mb.box((ox0, oy0, -0.034), (0.032, 0.032, 0.044), "brass_casings", bevel=0.003, rot=(0.0, 0.0, o_ang))
-    mb.cyl((ox0, oy0, -0.030), (ox0 * 0.78, oy0 * 0.78, -0.024), 0.007, 0.007, "brass_casings", segs=10)
-    mb.ring((ox0 * 0.75, oy0 * 0.75, -0.024), (0.0, 0.0, 1.0), 0.015, 0.0035, "brass_casings", segs=16, tube_segs=6)
+    mb.box((ox0, oy0, 0.018), (0.034, 0.034, 0.044), "brass_casings", bevel=0.003, rot=(0.0, 0.0, o_ang))
+    mb.cyl((ox0, oy0, 0.024), (ox0 * 0.78, oy0 * 0.78, 0.030), 0.0075, 0.0075, "brass_casings", segs=10)
+    mb.ring((ox0 * 0.74, oy0 * 0.74, 0.030), (0.0, 0.0, 1.0), 0.016, 0.0040, "brass_casings", segs=16, tube_segs=6)
+    # Forward-port brass lubber-line azimuth vernier index on rim (symmetrical visual cue, below horizon!)
+    p_ang = math.radians(128.0)  # -X port, +Y forward
+    px0 = (HATCH_RX - 0.002) * math.cos(p_ang)
+    py0 = (HATCH_RY - 0.002) * math.sin(p_ang)
+    mb.box((px0, py0, 0.018), (0.028, 0.028, 0.034), "brass_casings", bevel=0.003, rot=(0.0, 0.0, p_ang))
+    mb.cyl((px0, py0, 0.024), (px0 * 0.82, py0 * 0.82, 0.028), 0.0055, 0.0055, "steel_machined", segs=8)
 
     # Reinforced curved ceiling doubler beams boxing the astrodome hatch strictly inside hull skin
     for sx in (-1.0, 1.0):
@@ -638,7 +650,9 @@ def main() -> int:
     get_or_create_material("perspex_clear", double_sided=True)
 
     root = create_empty("Station_navigator_astrodome_Root", ROOT_BL, None, col, display_size=0.14)
-    eye = create_empty("EyeTrack_navigator_astrodome", EYE_LOCAL, root, col, display_size=0.09)
+    pitch_r = math.radians(EYE_PITCH_DEG)
+    look_rot = _dir_to_euler_bl((0.0, math.cos(pitch_r), math.sin(pitch_r)))
+    eye = create_empty("EyeTrack_navigator_astrodome", EYE_LOCAL, root, col, rotation_euler=look_rot, display_size=0.09)
 
     dome = _build_astrodome_bubble(root, col)
     _build_astrodome_collar(root, col)

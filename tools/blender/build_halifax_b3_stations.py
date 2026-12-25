@@ -145,8 +145,8 @@ def _add_bp_type_e_tail_details(h: dict, col: bpy.types.Collection) -> None:
     mb.box((0.0, 0.14, -0.24), (0.40, 0.020, 0.28), "gunmetal_parkerized", bevel=0.004)
     mb.cyl((0.0, -0.16, -0.46), (0.0, -0.19, -0.10), 0.026, 0.022, "gunmetal_parkerized", segs=12)
     mb.box((0.0, -0.19, -0.085), (0.10, 0.048, 0.070), "rubber_grip", bevel=0.005)
-    # Adjustable mounting arm supporting the Mk III reflector sight housing
-    mb.cyl((-0.14, 0.04, -0.14), (-0.04, 0.06, 0.02), 0.011, 0.011, "steel_machined", segs=8)
+    # Adjustable mounting arm cleanly bracing underside of Mk III reflector sight cradle (never poking out left!)
+    mb.cyl((0.0, 0.13, -0.14), (0.0, 0.08, -0.04), 0.011, 0.011, "steel_machined", segs=8)
     # Forward port-fuselage 2,500-rpg feed-assisted ammo tracks entering turret ring
     for sx in (-1.0, 1.0):
         for off_x, off_z in ((0.29, -0.16), (0.37, -0.22)):

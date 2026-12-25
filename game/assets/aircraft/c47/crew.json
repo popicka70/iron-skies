@@ -29,7 +29,7 @@
       "requiresLeavingPilotSeat": true,
       "usesSharedCockpit": false,
       "isOpenSlipstream": false,
-      "eyeBody": [2.900, 0.000, -1.780],
+      "eyeBody": [2.850, 0.000, -1.675],
       "planformNormPos": [0.50, 0.21]
     }
   ]
