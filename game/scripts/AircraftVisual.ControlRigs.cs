@@ -594,17 +594,64 @@ public sealed partial class AircraftVisual : Node3D
         }
     }
 
-    private void BindMe262Gear(Node3D model) => _me262Gear.Add((
-        model.FindChild("GearMainL", true, false) as Node3D,
-        model.FindChild("GearMainR", true, false) as Node3D,
-        model.FindChild("GearTail", true, false) as Node3D));
+    private readonly record struct FleetGearRig(
+        BoundSurface Left,
+        BoundSurface Right,
+        BoundSurface Tail,
+        Node3D? StowedLeft,
+        Node3D? StowedRight,
+        Node3D? StowedTail);
 
-    private static void SetMe262MainGear(Node3D? leg, bool visible, double extension, float side)
+    private void BindFleetGear(Node3D model)
     {
-        if (leg is not null)
+        var left = model.FindChild("GearMainL", true, false) as Node3D;
+        var right = model.FindChild("GearMainR", true, false) as Node3D;
+        var tail = model.FindChild("GearTail", true, false) as Node3D;
+        var stowedL = model.FindChild("GearStowedL", true, false) as Node3D;
+        var stowedR = model.FindChild("GearStowedR", true, false) as Node3D;
+        var stowedTail = model.FindChild("GearStowedTail", true, false) as Node3D;
+        if (stowedL is not null) stowedL.Visible = false;
+        if (stowedR is not null) stowedR.Visible = false;
+        if (stowedTail is not null) stowedTail.Visible = false;
+        if (left is not null || right is not null || tail is not null
+            || stowedL is not null || stowedR is not null || stowedTail is not null)
         {
-            leg.Rotation = new Vector3(0.0f, 0.0f, side * (1.0f - (float)extension) * Mathf.Pi * 0.5f);
-            leg.Visible = visible;
+            _fleetGearRigs.Add(new FleetGearRig(
+                BoundSurface.Bind(left),
+                BoundSurface.Bind(right),
+                BoundSurface.Bind(tail),
+                stowedL,
+                stowedR,
+                stowedTail));
+        }
+    }
+
+    private static void ApplyGearPose(
+        in BoundSurface leg,
+        Node3D? stowed,
+        in FleetExteriorKinematicsModel.GearPoseVisualState pose)
+    {
+        if (leg.Node is not null)
+        {
+            leg.Node.Visible = pose.ExtendedVisible;
+            if (pose.ExtendedVisible)
+            {
+                leg.Node.Basis = pose.RotationDeg != 0.0f
+                    ? leg.RestBasis * new Basis(ToGodotVec(pose.RotationAxis), Mathf.DegToRad(pose.RotationDeg))
+                    : leg.RestBasis;
+                leg.Node.Position = pose.OffsetY != 0.0f
+                    ? leg.RestPosition + new Vector3(0.0f, pose.OffsetY, 0.0f)
+                    : leg.RestPosition;
+                if (pose.ScaleY != 1.0f)
+                {
+                    leg.Node.Scale = new Vector3(1.0f, pose.ScaleY, 1.0f);
+                }
+            }
+        }
+
+        if (stowed is not null)
+        {
+            stowed.Visible = pose.StowedVisible;
         }
     }
 

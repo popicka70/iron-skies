@@ -622,15 +622,6 @@ public sealed partial class AircraftVisual : Node3D
             }
             SyncCrewStationBallTurretLift();
         }
-        else if (_me262Gear.Count > 0)
-        {
-            foreach (var (left, right, nose) in _me262Gear)
-            {
-                SetMe262MainGear(left, legL.Visible, legL.Extension, 1.0f);
-                SetMe262MainGear(right, legR.Visible, legR.Extension, -1.0f);
-                SetGearLeg(nose, legT);
-            }
-        }
         else if (_aftFoldingGear.Count > 0)
         {
             foreach (var (left, right, tail) in _aftFoldingGear)
@@ -640,13 +631,23 @@ public sealed partial class AircraftVisual : Node3D
                 SetGearLeg(tail, legT);
             }
         }
-        else if (_genericGearLods.Count > 0)
+        else if (_fleetGearRigs.Count > 0)
         {
-            foreach (var (left, right, tail) in _genericGearLods)
+            for (int i = 0; i < _fleetGearRigs.Count; i++)
             {
-                SetGearLeg(left, legL);
-                SetGearLeg(right, legR);
-                SetGearLeg(tail, legT);
+                FleetGearRig rig = _fleetGearRigs[i];
+                var poseL = FleetExteriorKinematicsModel.ComputeMainGearPose(
+                    in _gearKinematics, gearPosition, gearLDet, _gearRetractable.MainLeft,
+                    isRight: false, hasStowedMesh: rig.StowedLeft is not null);
+                var poseR = FleetExteriorKinematicsModel.ComputeMainGearPose(
+                    in _gearKinematics, gearPosition, gearRDet, _gearRetractable.MainRight,
+                    isRight: true, hasStowedMesh: rig.StowedRight is not null);
+                var poseT = FleetExteriorKinematicsModel.ComputeTailGearPose(
+                    in _gearKinematics, gearPosition, gearTDet, _gearRetractable.Third,
+                    hasStowedMesh: rig.StowedTail is not null);
+                ApplyGearPose(rig.Left, rig.StowedLeft, in poseL);
+                ApplyGearPose(rig.Right, rig.StowedRight, in poseR);
+                ApplyGearPose(rig.Tail, rig.StowedTail, in poseT);
             }
         }
         else
