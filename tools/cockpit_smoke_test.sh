@@ -69,6 +69,7 @@ case "$aircraft" in
   ho229-v3) hero="Horten Ho 229 V3" ;;
   wellington-bx) hero="Wellington B Mk X" ;;
   hurricane-mk2b) hero="Hurricane Mk IIb" ;;
+  yak9) hero="Yak-9D" ;;
   spitfire-mk2a) hero="Spitfire Mk IIa" ;;
   bf109-f2) hero="Bf 109 F-2" ;;
   bf109-g6) hero="Bf 109 G-6" ;;
