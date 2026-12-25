@@ -69,6 +69,9 @@ public class StructureObstacleTelemetryTests
             // Background prewarm followed by DrainPrewarmed leaves SyncCellLoadCount at zero.
             using StructureObstacleField asyncField = StructureObstacleField.Discover(
                 tempRoot, FlatGround.Instance)!;
+            Assert.False(asyncField.IsPrewarmed(2100.0, 200.0, 300.0));
+            Assert.True(asyncField.IsPrewarmed(50_000.0, 50_000.0, 300.0)); // no cell there, so nothing to read
+            Assert.Equal(0, asyncField.LoadedCells); // asking loads nothing
             asyncField.QueuePrewarm(1000.0, 200.0, 2500.0);
             DateTime deadline = DateTime.UtcNow.AddSeconds(5);
             while (asyncField.LoadedCells < 2 && DateTime.UtcNow < deadline)
@@ -78,6 +81,7 @@ public class StructureObstacleTelemetryTests
             }
 
             Assert.Equal(2, asyncField.LoadedCells);
+            Assert.True(asyncField.IsPrewarmed(2100.0, 200.0, 300.0));
             Assert.Equal(0L, asyncField.SyncCellLoadCount);
             _ = asyncField.Intersects(new Vec3(2100.0, 200.0, 10.0));
             Assert.Equal(0L, asyncField.SyncCellLoadCount);

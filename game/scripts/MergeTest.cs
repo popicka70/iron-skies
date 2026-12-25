@@ -31,6 +31,20 @@ public sealed partial class MergeTest : Node3D
     public override void _Ready()
     {
         bool ok = true;
+
+        // With a window (without --headless) the merged meshes come from the in-flight preload instead of
+        // from the build, so both ways to make them can be checked.
+        foreach (string type in Types)
+        {
+            AircraftVisual.RequestAsyncPreload(type);
+        }
+
+        AircraftVisual.FinishAsyncPreloads((type, built) =>
+        {
+            GD.Print($"[merge-test] {type} preloaded");
+            built?.Free();
+        });
+
         foreach (string type in Types)
         {
             ok &= CheckType(type);

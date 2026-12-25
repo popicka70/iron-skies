@@ -816,6 +816,7 @@ public partial class Main : Node3D
         }
         _pacing?.FlushIfRecording();
         (_obstacles as IDisposable)?.Dispose();
+        AircraftVisual.CancelAsyncPreloads();
         _headTrackingReceiver.Dispose();
         _terrain?.SetVolumetricCloudBuffer(null, false);
         _damHydrologyRenderer?.SetVolumetricCloudBuffer(null, false);

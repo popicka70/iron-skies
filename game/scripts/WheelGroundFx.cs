@@ -118,7 +118,7 @@ public sealed partial class WheelGroundFx : Node3D
         }
 
         _isJet = isJet;
-        _rng = 0x71E5C0DEu ^ (uint)GetInstanceId() ^ (uint)StringComparer.Ordinal.GetHashCode(aircraftId ?? "");
+        _rng = 0x71E5C0DEu ^ (uint)GetInstanceId() ^ (uint)StringComparer.Ordinal.GetHashCode(aircraftId);
         if (_rng == 0)
         {
             _rng = 0x71E5C0DEu;
@@ -127,7 +127,7 @@ public sealed partial class WheelGroundFx : Node3D
         ReadAirfieldOverridesOnce();
         _profileLibrary = Airfield.LoadProfileLibrary();
 
-        MeasureWheelAnchors(owner, gearMainLeft, gearMainRight, gearTail, fxBounds, fallbackRoot);
+        MeasureWheelAnchors(owner, aircraftId, gearMainLeft, gearMainRight, gearTail, fxBounds, fallbackRoot);
 
         // Never hold static strong references to Godot resources (avoids exit RID leak warnings).
         Shader? shader = ResourceLoader.Load<Shader>("res://assets/shaders/wheel_ground_fx.gdshader");
@@ -926,6 +926,7 @@ public sealed partial class WheelGroundFx : Node3D
 
     private void MeasureWheelAnchors(
         Node3D owner,
+        string aircraftId,
         Node3D? gearMainLeft,
         Node3D? gearMainRight,
         Node3D? gearTail,
@@ -941,9 +942,9 @@ public sealed partial class WheelGroundFx : Node3D
             : 9.0f;
         _airframeScale = WheelGroundFxModel.ComputeAirframeScale(wingSpanM);
 
-        bool hasLeft = gearMainLeft is not null && TryMeasureTyreBottom(owner, gearMainLeft, out _mainLeftLocal);
-        bool hasRight = gearMainRight is not null && TryMeasureTyreBottom(owner, gearMainRight, out _mainRightLocal);
-        _hasTailWheel = gearTail is not null && TryMeasureTyreBottom(owner, gearTail, out _tailWheelLocal);
+        bool hasLeft = gearMainLeft is not null && TryMeasureTyre(owner, aircraftId, gearMainLeft, out _mainLeftLocal);
+        bool hasRight = gearMainRight is not null && TryMeasureTyre(owner, aircraftId, gearMainRight, out _mainRightLocal);
+        _hasTailWheel = gearTail is not null && TryMeasureTyre(owner, aircraftId, gearTail, out _tailWheelLocal);
 
         if (hasLeft && !hasRight)
         {
@@ -970,109 +971,11 @@ public sealed partial class WheelGroundFx : Node3D
         }
     }
 
-    private static bool TryMeasureTyreBottom(Node3D owner, Node3D gearNode, out Vector3 contactLocal)
+    private static bool TryMeasureTyre(Node3D owner, string aircraftId, Node3D gearNode, out Vector3 contactLocal)
     {
-        contactLocal = Vector3.Zero;
-        var meshes = new List<MeshInstance3D>();
-        CollectMeshes(gearNode, meshes);
-        if (meshes.Count == 0)
-        {
-            return false;
-        }
-
-        float minY = float.PositiveInfinity;
-        var cachedVerts = new List<(Vector3[] Verts, Transform3D ToOwner)>(meshes.Count);
-        foreach (MeshInstance3D mi in meshes)
-        {
-            if (mi.Mesh is null)
-            {
-                continue;
-            }
-
-            Transform3D toOwner = RelativeTransform(owner, mi);
-            for (int s = 0; s < mi.Mesh.GetSurfaceCount(); s++)
-            {
-                Godot.Collections.Array arrays = mi.Mesh.SurfaceGetArrays(s);
-                if (arrays.Count == 0)
-                {
-                    continue;
-                }
-
-                Vector3[] verts = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array();
-                if (verts.Length == 0)
-                {
-                    continue;
-                }
-
-                cachedVerts.Add((verts, toOwner));
-                for (int i = 0; i < verts.Length; i++)
-                {
-                    Vector3 p = toOwner * verts[i];
-                    if (p.Y < minY)
-                    {
-                        minY = p.Y;
-                    }
-                }
-            }
-        }
-
-        if (!float.IsFinite(minY))
-        {
-            return false;
-        }
-
-        // Isolate the bottom tyre contact patch (within 0.22 m of minY) so splayed struts
-        // anchor directly under the rubber tyre rather than halfway up the leg.
-        const float bandHeight = 0.22f;
-        double sumX = 0.0;
-        double sumZ = 0.0;
-        int count = 0;
-        foreach ((Vector3[] verts, Transform3D toOwner) in cachedVerts)
-        {
-            for (int i = 0; i < verts.Length; i++)
-            {
-                Vector3 p = toOwner * verts[i];
-                if (p.Y <= minY + bandHeight)
-                {
-                    sumX += p.X;
-                    sumZ += p.Z;
-                    count++;
-                }
-            }
-        }
-
-        if (count == 0)
-        {
-            return false;
-        }
-
-        contactLocal = new Vector3((float)(sumX / count), minY, (float)(sumZ / count));
-        return true;
-    }
-
-    private static void CollectMeshes(Node node, List<MeshInstance3D> output)
-    {
-        if (node is MeshInstance3D mi)
-        {
-            output.Add(mi);
-        }
-
-        foreach (Node child in node.GetChildren())
-        {
-            CollectMeshes(child, output);
-        }
-    }
-
-    private static Transform3D RelativeTransform(Node3D ancestor, Node3D node)
-    {
-        Transform3D xform = Transform3D.Identity;
-        Node? cursor = node;
-        while (cursor is Node3D current && cursor != ancestor)
-        {
-            xform = current.Transform * xform;
-            cursor = cursor.GetParent();
-        }
-        return xform;
+        bool found = TyreContactProbe.TryGet(aircraftId, owner, gearNode, out TyreContact tyre);
+        contactLocal = tyre.Position;
+        return found;
     }
 
     private static Aabb ComputeSubtreeAabb(Node3D owner, Node root)
@@ -1080,7 +983,7 @@ public sealed partial class WheelGroundFx : Node3D
         var bounds = new Aabb();
         bool any = false;
         var meshes = new List<MeshInstance3D>();
-        CollectMeshes(root, meshes);
+        TyreContactProbe.CollectMeshes(root, meshes);
         foreach (MeshInstance3D mi in meshes)
         {
             if (mi.Mesh is null)
@@ -1094,7 +997,7 @@ public sealed partial class WheelGroundFx : Node3D
                 continue;
             }
 
-            Transform3D toOwner = RelativeTransform(owner, mi);
+            Transform3D toOwner = TyreContactProbe.RelativeTransform(owner, mi);
             for (int i = 0; i < 8; i++)
             {
                 Vector3 c = toOwner * new Vector3(

@@ -98,95 +98,8 @@ public sealed partial class AircraftVisual : Node3D
     /// </summary>
     private static readonly HashSet<string> _warmedTypes = new(StringComparer.Ordinal);
 
-    private static readonly Dictionary<string, List<string>> _asyncPreloadPaths = new(StringComparer.Ordinal);
-
-    /// <summary>True when <see cref="Warm"/> has already built this type this process.</summary>
+    /// <summary>True when this type has already been built once in this process.</summary>
     public static bool IsWarmed(string aircraftId) => _warmedTypes.Contains(aircraftId);
-
-    /// <summary>
-    /// Starts asynchronous Godot background loading of the GLB assets for
-    /// <paramref name="aircraftId"/> so subsequent <see cref="PollAsyncPreload"/> can
-    /// finish <see cref="Warm"/> without blocking the main thread on disk I/O (ADR-0044).
-    /// </summary>
-    public static void RequestAsyncPreload(string aircraftId)
-    {
-        if (string.IsNullOrEmpty(aircraftId)
-            || DisplayServer.GetName() == "headless"
-            || _warmedTypes.Contains(aircraftId)
-            || _asyncPreloadPaths.ContainsKey(aircraftId))
-        {
-            return;
-        }
-
-        string[] candidates =
-        {
-            $"res://assets/aircraft/{aircraftId}/model/{aircraftId}_lod0.glb",
-            $"res://assets/aircraft/{aircraftId}/model/{aircraftId}_lod1.glb",
-            $"res://assets/aircraft/{aircraftId}/model/{aircraftId}_lod2.glb",
-            $"res://assets/aircraft/{aircraftId}/model/{aircraftId}_pilot_lod0.glb",
-            $"res://assets/aircraft/{aircraftId}/model/{aircraftId}_pilot_lod1.glb",
-        };
-        var requested = new List<string>(candidates.Length);
-        for (int i = 0; i < candidates.Length; i++)
-        {
-            string path = candidates[i];
-            if (!ResourceLoader.Exists(path))
-            {
-                continue;
-            }
-
-            if (ResourceLoader.LoadThreadedRequest(path) == Error.Ok)
-            {
-                requested.Add(path);
-            }
-        }
-
-        _asyncPreloadPaths[aircraftId] = requested;
-    }
-
-    /// <summary>
-    /// Polls an in-flight <see cref="RequestAsyncPreload"/>. Returns <c>true</c> once the
-    /// type is warmed (or already warmed); returns <c>false</c> while background GLB reads
-    /// are still running.
-    /// </summary>
-    public static bool PollAsyncPreload(string aircraftId)
-    {
-        if (_warmedTypes.Contains(aircraftId))
-        {
-            _asyncPreloadPaths.Remove(aircraftId);
-            return true;
-        }
-
-        if (!_asyncPreloadPaths.TryGetValue(aircraftId, out List<string>? paths))
-        {
-            return false;
-        }
-
-        for (int i = 0; i < paths.Count; i++)
-        {
-            ResourceLoader.ThreadLoadStatus status = ResourceLoader.LoadThreadedGetStatus(paths[i]);
-            if (status == ResourceLoader.ThreadLoadStatus.InProgress)
-            {
-                return false;
-            }
-        }
-
-        // Keep loaded scenes alive across Warm(aircraftId) so ResourceLoader.Load hits cache cleanly.
-        var scenes = new List<PackedScene>(paths.Count);
-        for (int i = 0; i < paths.Count; i++)
-        {
-            if (ResourceLoader.LoadThreadedGetStatus(paths[i]) == ResourceLoader.ThreadLoadStatus.Loaded
-                && ResourceLoader.LoadThreadedGet(paths[i]) is PackedScene scene)
-            {
-                scenes.Add(scene);
-            }
-        }
-
-        _asyncPreloadPaths.Remove(aircraftId);
-        Warm(aircraftId);
-        scenes.Clear();
-        return true;
-    }
 
     /// <summary>
     /// Pre-builds one hidden instance of <paramref name="aircraftId"/> so the GLB load,
@@ -194,7 +107,8 @@ public sealed partial class AircraftVisual : Node3D
     /// type first becomes possible (multiplayer), not on the frame the first real instance
     /// is shown. The hidden node is freed immediately; the merged meshes and the LOD
     /// material copies are static and stay cached, so the next real Build is a cache hit.
-    /// Idempotent (a second call for the same type is a no-op).
+    /// Idempotent (a second call for the same type is a no-op). Blocks for 0.6 s when the type is not
+    /// loaded yet: in flight use <see cref="RequestAsyncPreload"/>.
     /// </summary>
     public static void Warm(string aircraftId)
     {
@@ -203,9 +117,17 @@ public sealed partial class AircraftVisual : Node3D
             return;
         }
 
-        var warm = new AircraftVisual();
-        warm.Build(aircraftId);
-        warm.Free();
+        MeshReadback.BeginKeep();
+        try
+        {
+            var warm = new AircraftVisual();
+            warm.Build(aircraftId);
+            warm.Free();
+        }
+        finally
+        {
+            MeshReadback.EndKeep();
+        }
     }
 
     private void MergeNode(Node3D node, int lodLevel, string path)
@@ -300,7 +222,16 @@ public sealed partial class AircraftVisual : Node3D
         }
         else
         {
-            mergedMesh = BuildMergedMesh(groups);
+            var plan = new MergedMeshPlan(groups);
+            if (_deferredMerges is not null)
+            {
+                // A preload computes the mesh on a worker and then runs the merge again.
+                _deferredMerges.Add(((_aircraftId, lodLevel, path), plan));
+                return;
+            }
+
+            plan.Compute();
+            mergedMesh = plan.Commit();
             MergedMeshCache[(_aircraftId, lodLevel, path)] = mergedMesh;
         }
 
@@ -325,88 +256,6 @@ public sealed partial class AircraftVisual : Node3D
             node.RemoveChild(instance);
             instance.QueueFree();
         }
-    }
-
-    /// <summary>
-    /// Builds one surface per material from the grouped (mesh, surface) pairs, with
-    /// each child's local transform baked into the vertices and the surface's own
-    /// material set on the merged surface (so every merged surface keeps its
-    /// original material). Materials are ordered by instance id for a deterministic
-    /// cache image.
-    /// </summary>
-    private static Mesh BuildMergedMesh(
-        Dictionary<Material, List<(MeshInstance3D Mesh, int Surface)>> groups)
-    {
-        var materials = new List<Material>(groups.Keys);
-        materials.Sort((a, b) => a.GetInstanceId().CompareTo(b.GetInstanceId()));
-
-        var merged = new ArrayMesh();
-        for (int m = 0; m < materials.Count; m++)
-        {
-            // Godot 4.7 surfaces are System arrays (Vector3[]/Vector4[]/Color[]/
-            // Vector2[]/int[]); read them with the Variant As*Array conversions (no
-            // packed-array type in the C# API).
-            var vertices = new List<Vector3>();
-            var normals = new List<Vector3>();
-            var tangents = new List<float>();
-            var colors = new List<Color>();
-            var uvs = new List<Vector2>();
-            var uvs2 = new List<Vector2>();
-            var indices = new List<int>();
-            int baseIndex = 0;
-
-            foreach ((MeshInstance3D instance, int surface) in groups[materials[m]])
-            {
-                Mesh mesh = instance.Mesh!;
-                Transform3D xform = instance.Transform;
-                Basis basis = xform.Basis;
-                Godot.Collections.Array arrays = mesh.SurfaceGetArrays(surface);
-                var v = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array();
-                var n = arrays[(int)Mesh.ArrayType.Normal].AsVector3Array();
-                var t = arrays[(int)Mesh.ArrayType.Tangent].AsVector4Array();
-                var c = arrays[(int)Mesh.ArrayType.Color].AsColorArray();
-                var uv = arrays[(int)Mesh.ArrayType.TexUV].AsVector2Array();
-                var uv2 = arrays[(int)Mesh.ArrayType.TexUV2].AsVector2Array();
-                var idx = arrays[(int)Mesh.ArrayType.Index].AsInt32Array();
-                for (int i = 0; i < v.Length; i++)
-                {
-                    vertices.Add(xform * v[i]);
-                    normals.Add((basis * n[i]).Normalized());
-                    Vector4 tan = t[i];
-                    Vector3 tanXyz = new Vector3(tan.X, tan.Y, tan.Z);
-                    tanXyz = basis * tanXyz;
-                    // The tangent slot is a packed float array (4 floats per vertex).
-                    tangents.Add(tanXyz.X);
-                    tangents.Add(tanXyz.Y);
-                    tangents.Add(tanXyz.Z);
-                    tangents.Add(tan.W);
-                    colors.Add(i < c.Length ? c[i] : Colors.White);
-                    uvs.Add(i < uv.Length ? uv[i] : Vector2.Zero);
-                    uvs2.Add(i < uv2.Length ? uv2[i] : Vector2.Zero);
-                }
-
-                for (int i = 0; i < idx.Length; i++)
-                {
-                    indices.Add(idx[i] + baseIndex);
-                }
-
-                baseIndex += v.Length;
-            }
-
-            var arraysOut = new Godot.Collections.Array();
-            arraysOut.Resize((int)Mesh.ArrayType.Max);
-            arraysOut[(int)Mesh.ArrayType.Vertex] = vertices.ToArray();
-            arraysOut[(int)Mesh.ArrayType.Normal] = normals.ToArray();
-            arraysOut[(int)Mesh.ArrayType.Tangent] = tangents.ToArray();
-            arraysOut[(int)Mesh.ArrayType.Color] = colors.ToArray();
-            arraysOut[(int)Mesh.ArrayType.TexUV] = uvs.ToArray();
-            arraysOut[(int)Mesh.ArrayType.TexUV2] = uvs2.ToArray();
-            arraysOut[(int)Mesh.ArrayType.Index] = indices.ToArray();
-            merged.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arraysOut);
-            merged.SurfaceSetMaterial(m, materials[m]);
-        }
-
-        return merged;
     }
 
     private void ResolveNodes()
