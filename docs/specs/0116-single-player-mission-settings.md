@@ -1,6 +1,6 @@
 # Spec 0116 — Single Player Mission Settings Persistence, Forces & Starting Altitude
 
-- **Status:** active
+- **Status:** done
 - **Area:** UI, settings, flight-model, mission, localization, tests
 - **Date:** 2026-12-25
 
@@ -45,8 +45,9 @@
 - [x] `Main` runtime spawn wiring (bandits, allies, starting altitude, runway/airborne safety, `--globe` parity).
 - [x] 29-language localization parity (`tools/check_locales.py`, 29 locales × 888 keys, 0 missing glyphs).
 - [x] Unit tests (`SinglePlayerMissionSettingsTests`) & Godot headless/GPU QA verification (cross-process persistence, Europe/Normandy/El Alamein `--globe` spawns, 1600×900 & 1280×720 English/German/Russian UI captures).
-- [ ] Full `tools/run_gates.sh`, PR, merge, and owner checkout rebuild.
+- [x] Full `tools/run_gates.sh`, PR, merge, and owner checkout rebuild.
 
 ## Changelog
 
 - 2026-12-25 — initial spec created on `feature/0116-single-player-mission-settings`.
+- 2026-12-25 — implemented full Single Player settings persistence (`[single_player]` + `[game]`), Bandits (`0–12`), Allies (`0–12`), and Starting Altitude (`0–12,000 m AGL`) controls, 29-locale translations, `SinglePlayerMissionSettingsTests`, cross-process Godot persistence/spawn QA, localized GPU UI captures, and full gate verification (`unittest` `4,234/4,234`, `takeoffs`, `mission`, `formation`, `strike`, `gunner`, `destruction`, `net`, `alloc` `120.4 B/f`, `replay`, `--hunt-test`, `--bomber-test`).
