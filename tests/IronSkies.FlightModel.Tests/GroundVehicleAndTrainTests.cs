@@ -96,7 +96,7 @@ public sealed class GroundVehicleAndTrainTests
         Assert.False(tiger.IsActiveOn(new MissionDate(1940, 6, 15)));
         Assert.True(tiger.IsActiveOn(new MissionDate(1944, 6, 6)));
 
-        // All 19 road vehicle archetypes and all 13 train archetypes wire authored GLBs.
+        // All 19 road vehicle archetypes and all 14 train archetypes wire authored GLBs.
         GroundVehicleCatalog roadVehicles = GroundVehicleCatalog.LoadFromFile(RepoPath("game", "assets", "vehicles", "ground_vehicles.json"));
         Assert.Equal(19, roadVehicles.Count);
         for (int i = 0; i < roadVehicles.Count; i++)
