@@ -1,0 +1,41 @@
+goal = "The view through one reflector sight is as clear as on a photo of the real one"
+# The aircraft needs [sight_view] in its cockpit_geometry.toml; without it the metric gives no number.
+# aircraft: gate id (tools/check_all_cockpits.sh). builder: the part of tools/blender/build_<builder>_cockpit.py.
+params = ["aircraft", "builder"]
+scope = [
+  "tools/blender/build_{builder}_cockpit.py",
+  "game/assets/aircraft/{aircraft}/model/{aircraft}_cockpit*",
+]
+
+[build]
+command = "flock /tmp/iron-skies-blender.lock blender --background --threads 6 --python-exit-code 1 --python tools/blender/build_{builder}_cockpit.py"
+artifacts = ["game/assets/aircraft/{aircraft}/model/{aircraft}_cockpit.glb"]
+
+[[metric]]
+id = "sight_excess"
+command = "flock /tmp/iron-skies-blender.lock blender --background --threads 6 --python-exit-code 1 --python tools/blender/check_cockpit_geometry.py -- --aircraft {aircraft}"
+json = "build/cockpit_geometry/{aircraft}.json"
+key = ["sight_view", "excess"]
+goal = "min"
+target = 0
+primary = true
+
+[[metric]]
+id = "sight_high"
+json = "build/cockpit_geometry/{aircraft}.json"
+key = ["sight_view", "high"]
+goal = "min"
+target = 0
+primary = true
+
+[[metric]]
+id = "defects"
+json = "build/cockpit_geometry/{aircraft}.json"
+key = ["defect_count"]
+goal = "min"
+target = 0
+
+[limits]
+iterations = 25
+stall = 8
+hours = 8

@@ -11,6 +11,7 @@ See docs/aircraft-playbook.md section 7 and docs/specs/0016-photoreal-cockpits.m
 import argparse
 import math
 import os
+import subprocess
 import sys
 from pathlib import Path
 
@@ -1653,10 +1654,13 @@ def build(atlas: str, output: Path, exterior: Path):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--atlas", required=True)
+    parser.add_argument("--atlas", help="dial atlas PNG; drawn with spitfire_dial_atlas.py when omitted")
     parser.add_argument("--output", type=Path, default=Path(
         "game/assets/aircraft/spitfire-mk9/model/spitfire-mk9_cockpit.glb"))
     parser.add_argument("--exterior", type=Path, default=Path(
         "game/assets/aircraft/spitfire-mk9/model/spitfire-mk9_lod0.glb"))
-    args = parser.parse_args(sys.argv[sys.argv.index("--") + 1:])
+    args = parser.parse_args(sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else [])
+    if not args.atlas:  # Pillow lives in the system Python, not in Blender's
+        args.atlas = str(Path("build/spitfire-mk9_dials.png").resolve())
+        subprocess.run(["python3", str(Path(__file__).with_name("spitfire_dial_atlas.py")), args.atlas], check=True)
     build(args.atlas, args.output, args.exterior)
