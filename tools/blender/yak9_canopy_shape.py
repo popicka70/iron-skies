@@ -1,7 +1,7 @@
 """Yak-9D rear glazing shape shared by ``refine_yak9.py`` and ``build_yak9_cockpit.py``.
 
 One clear piece from the sliding hood to the rear deck with a U-shaped aft end, no middle arch and no
-stringers (spec 0118 Y9-2). Blender frame: +X starboard, +Y nose, +Z up, metres. Original Iron Skies
+stringers (spec 0119 Y9-2). Blender frame: +X starboard, +Y nose, +Z up, metres. Original Iron Skies
 artwork (Protected, ADR-0015).
 """
 

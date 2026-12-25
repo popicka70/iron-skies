@@ -19,7 +19,7 @@ air-superiority scheme):
   vertical tail fin (historically omitted on upper wings in 1943-44 VVS)
 - Tactical fuselage number: crisp white "24" with thin crimson trim outline forward
   of the fuselage star, reading left-to-right cleanly on BOTH port and starboard sides
-- Surface realism (spec 0118 Y9-5): the cowling and side panel joints of the drawing, a smooth
+- Surface realism (spec 0119 Y9-5): the cowling and side panel joints of the drawing, a smooth
   plywood wing with its filler caps, five faint stringers per side under the rear fuselage
   fabric, light rib tapes on the control surfaces, and soot behind the four exhaust outlets.
   Every edge is feathered over about one texel; no mask ends on a straight box side.

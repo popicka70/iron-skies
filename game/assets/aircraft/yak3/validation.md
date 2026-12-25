@@ -46,7 +46,7 @@ supercharger, 3.00 m VISh-105SV 3-blade constant-speed propeller).
 - Headless Normandy airfield takeoff golden (`tests/data/takeoff_goldens.json`): lift-off
   at `520 m` (`49.2 m/s`), 15 m AGL clearance at **`800 m`** (`25 s`, `58.6 m/s`,
   `max-bank = 0.39 deg`, `max-heading-error = 1.77 deg`, `tick = 6224`, `hash = 41675A6DB7D51001`).
-- Undercarriage geometry (spec 0118, 2026-12-25). The legs were 0.46 m too short: with the fuselage level
+- Undercarriage geometry (spec 0119, 2026-12-25). The legs were 0.46 m too short: with the fuselage level
   the 3.00 m propeller reached 0.11 m below the ground, while two independent three-view drawings give
   0.33-0.37 m of clearance. Contacts are the lowest point of the extended wheels, as on the other types:
 

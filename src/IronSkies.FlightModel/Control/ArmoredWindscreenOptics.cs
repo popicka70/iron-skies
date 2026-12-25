@@ -175,7 +175,7 @@ public static class ArmoredWindscreenOptics
 
     private static readonly string[] Ids =
     [
-        "fw190-a8", "fw190-d9", "bf109-f2", "bf109-g6", "bf109-k4", "hurricane-mk2b", "il2m3", "yak9", "yak3", "spitfire-mk2a", "spitfire-mk9", "spitfire-mk14", "p51d-25",
+        "fw190-a8", "fw190-d9", "bf109-f2", "bf109-g6", "bf109-k4", "hurricane-mk2b", "il2m3", "yak1", "yak9", "yak3", "spitfire-mk2a", "spitfire-mk9", "spitfire-mk14", "p51d-25",
         "p47b", "p47d-25", "typhoon-1b", "tempest-v", "me262-a1a", "ho229-v3", "me163-b1a", "p38j", "p39q", "bf110-g4", "ju87d", "mosquito-fb6", "la5fn", "pe2",
     ];
 
@@ -202,6 +202,8 @@ public static class ArmoredWindscreenOptics
             "bf109-k4" => new("bf109-k4", 2.5 * Inch, Glass, 0.25 * Inch, AcrylicIndex, 39.9, Integral, Low),
             // 1½ in is the RAF/USAAF fighter standard; Spitfire figure unsourced (internal panel from Mk Vc).
             "hurricane-mk2b" => new("hurricane-mk2b", 1.5 * Inch, Glass, 0.0, 1.0, 43.6, Integral, Low),
+            // Yakovlev Yak-1 (1941-42 razorback): 64 mm flat integral bullet-resistant front windscreen.
+            "yak1" => new("yak1", 0.064, Glass, 0.0, 1.0, 52.8, Integral, High),
             // Yakovlev Yak-9D: 64 mm flat bullet-resistant front windscreen (VVS 1943/44 armoured glass).
             "yak9" => new("yak9", 0.064, Glass, 0.0, 1.0, 44.8, Integral, High),
             // 64 mm flat laminated K-4 bullet-resistant front windscreen (Il-2M3 Technical Description, 1944).

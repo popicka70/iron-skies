@@ -1,4 +1,4 @@
-"""P-39Q-15 refine stage: corrections P39-1..P39-5 of spec 0118 on the frozen base scene.
+"""P-39Q-15 refine stage: corrections P39-1..P39-5 of spec 0119 on the frozen base scene.
 
     flock /tmp/iron-skies-blender.lock blender -b --python tools/blender/refine_p39q.py [-- --fast --shots ...]
 

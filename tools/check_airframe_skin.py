@@ -11,7 +11,7 @@ in the game even though Blender shows it. The model is drawn from six sides with
 
     python3 tools/check_airframe_skin.py [--aircraft il2m3 ...] [--glb file.glb]
 
-Exit 1 when an aircraft of ``LIMITS_CM2`` exceeds its limit. Spec 0118.
+Exit 1 when an aircraft of ``LIMITS_CM2`` exceeds its limit. Spec 0119.
 """
 
 from __future__ import annotations

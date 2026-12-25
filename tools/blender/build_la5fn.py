@@ -18,7 +18,7 @@ Reproducible pipeline (3D-model driven — zero third-party textures shipped):
        - Hero cockpit eye datum: Blender (0.000, -1.160, +0.785)
   2. Preserves and refines authentic Lavochkin La-5FN geometry:
      - Fuselage skin, exhaust flaps, fin fillet and canopy come from `la5fn_refine.py`
-       (spec 0118, LA1 to LA5): the donor's own spine and channel, no decimation
+       (spec 0119, LA1 to LA5): the donor's own spine and channel, no decimation
      - Cut-down rear fuselage spine with all-round vision teardrop sliding canopy
        (`Canopy` fixed flat armoured windscreen + quarter-panes, `WindscreenFrame`,
        sliding `CanopyHood` -> `CanopyHoodGlass` + `CanopyHoodFrame`, fixed

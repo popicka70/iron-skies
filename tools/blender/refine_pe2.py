@@ -1,4 +1,4 @@
-"""Refine the Petlyakov Pe-2 (`pe2`, series 350 of 1944) against drawings and photographs (spec 0118).
+"""Refine the Petlyakov Pe-2 (`pe2`, series 350 of 1944) against drawings and photographs (spec 0119).
 
     blender -b --python tools/blender/refine_pe2.py -- --fast --shots "side:270,0,14"
     blender -b --python tools/blender/refine_pe2.py

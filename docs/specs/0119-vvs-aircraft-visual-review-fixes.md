@@ -1,4 +1,4 @@
-# Spec 0118 — VVS aircraft visual review and shape fixes
+# Spec 0119 — VVS aircraft visual review and shape fixes
 
 - **Status:** done
 - **Area:** aircraft art, aircraft data, tools, docs
@@ -110,3 +110,4 @@ P0 looks broken at chase distance, P1 is recognisably the wrong shape, P2 is det
 - 2026-12-25: IL1 to IL9 fixed. Added PE7 from the review document, which this list had missed.
 - 2026-12-25: PE1 to PE6, P39-1 to P39-5, LA1 to LA5 and Y9-1 to Y9-6 fixed. Y9-6 and P39-5 were low and medium confidence; photographs supported both. The P-39's nose-up stance exposed a wrong sign in `TakeoffPilot` and `AirTrafficPilot`, fixed with a test.
 - 2026-12-25: Y3-1 to Y3-9 fixed; all six aircraft merged, gallery pictures and distant silhouettes renewed.
+- 2026-12-25: Renumbered from 0118, which [Eastern Front phase 2](0118-eastern-front-phase2.md) took on `main` first. Commit messages on this branch still say 0118.

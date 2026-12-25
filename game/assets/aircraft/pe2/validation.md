@@ -41,7 +41,7 @@
   - `688.0 KB` (`<= 2.5 MB` budget), `13,430` triangles, `44` nodes across all 4 defensive mounts (`dorsal` FT semi-turret 12.7 mm UBT, `ventral` MV-2/LU hatch bay 12.7 mm UBT, `beam_left` & `beam_right` oval waist window 7.62 mm ShKAS bays, K-8T ring sights, RPK-10/RSB-bis radio bays).
   - `check_crew_stations.py --require-all` & `--glb`: **0 missing nodes, 0 raycast obstructions** across all 8 `EyeTrack`/`EyeAds` sightlines.
 
-### Shape corrections (spec 0118, series 350 drawing and photographs)
+### Shape corrections (spec 0119, series 350 drawing and photographs)
 | Item | Before | After | Reference |
 | --- | --- | --- | --- |
 | Nacelle width | 1.36 m | 0.87 m | 0.85 to 0.88 m, two drawings |
@@ -55,5 +55,5 @@
 - **Main gear length is an estimate (+0.30 m, uncertainty 0.10 m):** no drawing shows the gear down. With the 0.90 m tyre as the scale, the distance from the bay edge to the axle is 0.83 (Warsaw museum), 0.95 and 1.05 (one period photograph, both wheels) and 0.97 tyre diameters (a second one); the model has 0.97. The open doors end level with the top of the tyre, as photographed. Contacts moved with the wheels (`z 1.8451` to `2.1451`).
 
 ## Takeoff Golden & Snapshots
-- **Takeoff Golden (`tests/data/takeoff_goldens.json`, `check_takeoffs.py --only pe2`):** 15 m screen **`distance_m = 909.0`**, **`tick = 6202`**, **`hash = F11F9425C6BB1D2C`** (`25 s`, `63.1 m/s`). Before the longer main gear of spec 0118: `932.0 m`, tick `6219`, hash `79C30F3C27482E51`, `64.1 m/s`.
+- **Takeoff Golden (`tests/data/takeoff_goldens.json`, `check_takeoffs.py --only pe2`):** 15 m screen **`distance_m = 909.0`**, **`tick = 6202`**, **`hash = F11F9425C6BB1D2C`** (`25 s`, `63.1 m/s`). Before the longer main gear of spec 0119: `932.0 m`, tick `6219`, hash `79C30F3C27482E51`, `64.1 m/s`.
 - **Inspected Snapshots:** 9 Gallery views in `docs/media/aircraft/snapshots/pe2/` plus `cockpit_smoke_test.sh pe2` (0 frustum/shader errors).

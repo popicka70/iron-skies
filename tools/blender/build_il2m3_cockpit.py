@@ -1050,7 +1050,7 @@ HOOD_SECTION = (
     (0.2890, 1.0180, 0.000),   # upper roof shoulder (5 mm inside exterior 0.294)
     (0.0000, 1.0850, 0.000),   # roof crown (6 mm inside exterior 1.091)
 )
-# Fixed windscreen arch, hood front frame, rear edge of the hood window, rear armour (spec 0118 IL4).
+# Fixed windscreen arch, hood front frame, rear edge of the hood window, rear armour (spec 0119 IL4).
 # Glass spans the second gap only; the arch and the hood behind the pilot's shoulder are steel plate.
 HOOD_BOWS = ((-0.480, 0.0), (-0.580, 0.0), (-0.800, 0.0), (-1.120, 0.0))
 

@@ -1,4 +1,4 @@
-"""Il-2M3 canopy, crew and radio mast (spec 0118, IL4 and IL5).
+"""Il-2M3 canopy, crew and radio mast (spec 0119, IL4 and IL5).
 
 The shipped canopy was one round greenhouse of tubular hoops. The aeroplane has three separate pieces:
 an armoured windscreen with a flat front pane and one flat pane per side, a sliding pilot's hood that

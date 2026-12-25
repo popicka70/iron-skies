@@ -89,7 +89,7 @@ ATLAS_SIZE = 2048
 ATLAS_CELL = 292
 ATLAS_COLS = 7
 CARD_AUDIT_ID = "yak3"
-# Spec 0118 (Y3-2): the cockpit sits 0.525 m further forward than it was built. Everything below keeps
+# Spec 0119 (Y3-2): the cockpit sits 0.525 m further forward than it was built. Everything below keeps
 # the fitted stations of the *cockpit frame*; the exterior is sampled moved back by this amount, and
 # export() moves the finished cockpit forward again. Same number as CANOPY_DY in refine_yak3.py.
 COCKPIT_DY = 0.525

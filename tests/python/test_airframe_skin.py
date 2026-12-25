@@ -1,4 +1,4 @@
-"""Holes and inside-out skin on the aircraft that tools/check_airframe_skin.py holds to a limit (spec 0118)."""
+"""Holes and inside-out skin on the aircraft that tools/check_airframe_skin.py holds to a limit (spec 0119)."""
 
 from __future__ import annotations
 

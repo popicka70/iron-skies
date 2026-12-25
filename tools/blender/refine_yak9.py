@@ -1,4 +1,4 @@
-"""Yak-9D refine stage: corrections Y9-1..Y9-6 of spec 0118 on the frozen base scene.
+"""Yak-9D refine stage: corrections Y9-1..Y9-6 of spec 0119 on the frozen base scene.
 
     flock /tmp/iron-skies-blender.lock blender -b --python tools/blender/refine_yak9.py [-- --fast --shots ...]
 

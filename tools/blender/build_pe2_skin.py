@@ -233,7 +233,7 @@ def main() -> None:
     base = np.where(on_walkway[..., None], COL_WALKWAY, base)
 
     # 4. Twin Klimov VK-105PF exhaust soot streaks on BOTH inboard & outboard nacelle flanks
-    #    Exhaust stubs sit at Y in [1.42, 2.37], Z = -0.075 (spec 0118); the streak spreads and fades aft
+    #    Exhaust stubs sit at Y in [1.42, 2.37], Z = -0.075 (spec 0119); the streak spreads and fades aft
     soot_y = np.clip((2.35 - y) / 3.00, 0.0, 1.0)
     soot_band_z = np.exp(-(((z - (-0.075 + 0.10 * soot_y)) / (0.075 + 0.17 * soot_y)) ** 2))
     on_nac_flank = (tag == 5) & (y < 2.45) & (y > -1.60) & (np.abs(nx) > 0.35)

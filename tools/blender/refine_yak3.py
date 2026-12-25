@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Yak-3 refine stage: corrections Y3-1..Y3-9 of spec 0118 on the frozen base scene.
+"""Yak-3 refine stage: corrections Y3-1..Y3-9 of spec 0119 on the frozen base scene.
 
     blender -b --python tools/blender/refine_yak3.py -- --fast --shots "port:270,4,13"
     blender -b --python tools/blender/refine_yak3.py

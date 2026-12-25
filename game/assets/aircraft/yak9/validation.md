@@ -46,11 +46,11 @@ Solved via Gauss-Newton trim equilibrium at 2,000 m cruise:
 - **Takeoff golden (`--takeoff-test --aircraft yak9`):**
   - 15 m screen: **`856.0 m`** (`27 s`, `57.7 m/s`), `max-bank = 0.35°`, `max-heading-error = 1.21°`
   - Completion tick: **`6674`**, physical state hash: **`128E9FDA9E3AB5C5`** (recorded in `tests/data/takeoff_goldens.json`)
-  - Before the gear correction of spec 0118 (Y9-6): `846.0 m`, tick `6879`, hash `3C1E1190EC2E6109`. Only the three gear contacts changed: main wheels `[0.7077, ±1.495, 1.860]` -> `[0.8687, ±1.495, 1.560]`, tailwheel `[-4.0595, 0, 0.660]` -> `[-4.4145, 0, 0.615]`.
+  - Before the gear correction of spec 0119 (Y9-6): `846.0 m`, tick `6879`, hash `3C1E1190EC2E6109`. Only the three gear contacts changed: main wheels `[0.7077, ±1.495, 1.860]` -> `[0.8687, ±1.495, 1.560]`, tailwheel `[-4.0595, 0, 0.660]` -> `[-4.4145, 0, 0.615]`.
 - **Gear evidence (Y9-6):** bottom of the main wheel below the model origin: drawing `1.56 m`; photographs, scaled by the 3.0 m propeller or a camera fit, `1.49-1.54 m`, `1.46-1.65 m` and (weakest) `1.28-1.59 m`; old model `1.86 m`. Tailwheel centre: drawing `y = -4.42 m`, photographs `-4.25` to `-4.45 m`, old model `-4.06 m`. The drawing gives a 0.65 m main tyre, so the wheel size was kept.
 
 ## 3D Model, Hero Cockpit & Licensing
-- **Exterior GLB (frozen base `art/aircraft/yak9/yak9_base.blend` from `tools/blender/build_yak9.py`, corrected by `tools/blender/refine_yak9.py` for spec 0118; Protected ADR-0015):**
+- **Exterior GLB (frozen base `art/aircraft/yak9/yak9_base.blend` from `tools/blender/build_yak9.py`, corrected by `tools/blender/refine_yak9.py` for spec 0119; Protected ADR-0015):**
   - `yak9_lod0.glb`: **48,758 tris** (8.7 MB), bounds `[-4.869, -5.339, -1.560]` to `[4.869, 3.227, 1.584]` (`9.738 × 8.566 × 3.144 m`), **0 missing contract nodes, 0 warnings, 0 failures** (`validate_aircraft.py`).
   - `yak9_lod1.glb` (821 KB), `yak9_lod2.glb` (370 KB) via `build_lods.py`; `imposter.png` (951×951 RGBA, 22 KB) is still the silhouette of the first build.
   - Exact plane-bisected control surfaces (`hinged_surface.py:rebuild_trailing_surface`, `Pivot = Vec3F.Zero`), ventral `RadiatorFlap`, sliding `CanopyHood`, carved wheel wells + articulated `GearMainL/R`/`GearOleoL/R`/`GearWheelL/R`/`GearDoorsL/R` & `GearTail`, four grouped M-105PF exhaust outlets per side (narrow, wide, wide, narrow) in one slot, upright aerial mast at `y = -1.425 m` with two wires to the fin, one-piece rear glazing, flush wingtip lamps, VISh-105SV 3-blade prop + pointed spinner, stationary ShVAK hub barrel & port UBS trough.

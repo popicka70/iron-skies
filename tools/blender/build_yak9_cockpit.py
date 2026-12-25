@@ -1181,7 +1181,7 @@ def build_tub_and_spaceframe(c: Yak9ShowcaseCockpit, ext: dict) -> None:
         ]
         c.mesh("Forward panel side cheek", cverts, cfaces, "paint", smooth=False)
 
-    # Rear radio / equipment shelf behind the seat, inside the foot of the one-piece rear glazing (spec 0118 Y9-2)
+    # Rear radio / equipment shelf behind the seat, inside the foot of the one-piece rear glazing (spec 0119 Y9-2)
     foot = [p for p in rear_foot_curve() if p.x >= 0.0][::-1]  # front corner to the end of the U
 
     def foot_at(y: float) -> tuple[float, float]:

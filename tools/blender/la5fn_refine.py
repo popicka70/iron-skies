@@ -1,4 +1,4 @@
-"""La-5FN shape corrections LA1 to LA5 of spec 0118, used by ``build_la5fn.py``.
+"""La-5FN shape corrections LA1 to LA5 of spec 0119, used by ``build_la5fn.py``.
 
 The donor (manilov.ap, CC BY 4.0) already is a cut-down La-5: its spine, canopy section, fin fillet
 and exhaust channel agree with the drawings and the period photographs. The first builder lowered

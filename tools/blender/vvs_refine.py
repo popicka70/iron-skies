@@ -1,8 +1,8 @@
-"""Shared refine stage for the six VVS aircraft (spec 0118).
+"""Shared refine stage for the six VVS aircraft (spec 0119).
 
 The donor meshes of four of these aircraft are no longer on disk, but the adapted scene is.
 ``art/aircraft/<id>/<id>_base.blend`` is that scene, frozen: it is an *input* and is never saved
-again. ``refine_<id>.py`` opens it, corrects the shape against the references of spec 0118 and calls
+again. ``refine_<id>.py`` opens it, corrects the shape against the references of spec 0119 and calls
 ``finish()``, which re-packs the UV atlas, re-bakes, repaints, and writes ``<id>.blend`` and
 ``<id>_lod0.glb``. Running it twice gives the same result.
 

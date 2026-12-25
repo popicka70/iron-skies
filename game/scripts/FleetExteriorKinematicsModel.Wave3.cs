@@ -53,6 +53,24 @@ public static partial class FleetExteriorKinematicsModel
         flapLeft: H(0.9858f, -0.1097f, 0.1275f),
         flapMaxDeg: 43.0f);
 
+    // Yakovlev Yak-1 (1941-42 early-war razorback; exact plane-bisected ailerons, flaps &
+    // elevators -> Pivot = Vec3F.Zero, slanted sternpost rudder, sliding framed greenhouse +0.56 m,
+    // ventral RadiatorFlap, 600x180 mm main wheels & 300x125 mm tailwheel).
+    private static readonly KinematicsProfile ProfileYak1 = BuildProfile(
+        aileronUpDeg: 22.0f, aileronDownDeg: 18.0f,
+        elevatorUpDeg: 26.0f, elevatorDownDeg: 22.0f,
+        rudderMaxDeg: 26.0f,
+        hasTwinRudder: false,
+        slidingCanopyTravelM: 0.56f,
+        aileronLeft: H(0.9644f, -0.1091f, 0.2407f),
+        elevatorLeft: H(0.9996f, 0.0f, 0.0279f),
+        rudderLeftOrSingle: H(0.0f, 0.9866f, -0.1629f),
+        radiator: new RadiatorSpec(true, true, 28.0f, H(1.0f, 0.0f, 0.0f)),
+        mainWheelLeft: W(0.300f),
+        thirdWheel: W(0.150f),
+        flapLeft: H(0.9772f, -0.0704f, 0.2005f),
+        flapMaxDeg: 55.0f);
+
     // Yakovlev Yak-9D (exact plane-bisected Frise ailerons & 55 deg split flaps -> Pivot = Vec3F.Zero,
     // slanted sternpost rudder hinge, sliding glasshouse hood +0.56 m, ventral RadiatorFlap).
     private static readonly KinematicsProfile ProfileYak9 = BuildProfile(
@@ -71,7 +89,7 @@ public static partial class FleetExteriorKinematicsModel
         flapMaxDeg: 55.0f);
 
     // Yakovlev Yak-3 (verified rear-sliding bubble hood +0.52 m, reworked midspan hinge
-    // origins -> Pivot = Vec3F.Zero, 55 deg split flaps, forward-raked -6.8 deg rudder (spec 0118),
+    // origins -> Pivot = Vec3F.Zero, 55 deg split flaps, forward-raked -6.8 deg rudder (spec 0119),
     // single tucked ventral water RadiatorFlap).
     private static readonly KinematicsProfile ProfileYak3 = BuildProfile(
         aileronUpDeg: 22.0f, aileronDownDeg: 18.0f,

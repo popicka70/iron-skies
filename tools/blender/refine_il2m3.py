@@ -1,4 +1,4 @@
-"""Il-2M3 refine stage: corrections IL1..IL9 of spec 0118 on the frozen base scene.
+"""Il-2M3 refine stage: corrections IL1..IL9 of spec 0119 on the frozen base scene.
 
     flock /tmp/iron-skies-blender.lock blender -b --python tools/blender/refine_il2m3.py [-- --fast --shots ...]
 
