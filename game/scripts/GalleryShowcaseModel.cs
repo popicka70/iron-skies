@@ -368,6 +368,7 @@ public static class GalleryShowcaseModel
             SpitfireCockpitMotionModel.CockpitLightingNation.Raf => "RAF (United Kingdom)",
             SpitfireCockpitMotionModel.CockpitLightingNation.UsaAf => "USAAF (United States)",
             SpitfireCockpitMotionModel.CockpitLightingNation.Luftwaffe => "Luftwaffe (Germany)",
+            SpitfireCockpitMotionModel.CockpitLightingNation.Vvs => "VVS (Soviet Union)",
             _ => "Allied",
         };
 
