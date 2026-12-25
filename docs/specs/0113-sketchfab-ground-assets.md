@@ -12,7 +12,7 @@ Replace low-poly procedural placeholders (`panzer-iv-h`, `tiger-i`, `armored-gun
 
 ## Current state
 
-Twelve raw Sketchfab CC BY 4.0 downloads (cached locally outside Git under `/home/pavel/.cache/iron-skies/sketchfab-ground-20261225/`) passed full provenance forensics (SHA-256 matched; zero War Thunder, World of Warships, NinjaRipper, SketchUp 3D Warehouse, FlightGear GPL, or swastika signatures). Eleven models were adapted into shipped GLBs; `t2_hangar.glb` (668 tris, single-material bare box) was retained in reserve unused because the existing original `game/assets/airfields/models/raf-t2-hangar.glb` (922 tris, 5 materials, open doors, trusses, brick annexes) is strictly higher geometric fidelity.
+Twelve raw Sketchfab CC BY 4.0 downloads (cached locally outside Git under `~/.cache/iron-skies/sketchfab-ground-20261225/`) passed full provenance forensics (SHA-256 matched; zero War Thunder, World of Warships, NinjaRipper, SketchUp 3D Warehouse, FlightGear GPL, or swastika signatures). Eleven models were adapted into shipped GLBs; `t2_hangar.glb` (668 tris, single-material bare box) was retained in reserve unused because the existing original `game/assets/airfields/models/raf-t2-hangar.glb` (922 tris, 5 materials, open doors, trusses, brick annexes) is strictly higher geometric fidelity.
 
 | Shipped asset | Source (CC BY 4.0) | Tris | Size | Dimensions (L×W×H m) | Wiring |
 | --- | --- | ---: | ---: | --- | --- |

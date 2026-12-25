@@ -1,6 +1,6 @@
 """Adapt 5 forensically vetted CC BY 4.0 Sketchfab train GLBs for Iron Skies.
 
-Inputs (local /home/pavel/Downloads/, never committed):
+Inputs (local ~/Downloads/, never committed):
   1. br_01_german_steam_locomotive.glb           -> loco-br01.glb            (14.5 m, 8k-12k tris, <= 0.8 MB)
   2. liberty_express_no._14_1910_-_train_engine.glb -> loco-allied-pacific.glb (13.5 m, 8k-10k tris, <= 0.8 MB)
   3. mayo_lumber_company_no_3.glb                -> loco-shunter.glb         (11.6 m, 6k-9k tris,  <= 0.7 MB)
@@ -38,7 +38,7 @@ from mathutils import Matrix, Vector
 
 ROOT = Path(__file__).resolve().parents[3]
 OUT_DIR = ROOT / "game" / "assets" / "vehicles" / "trains"
-DOWNLOADS = Path("/home/pavel/Downloads")
+DOWNLOADS = Path.home() / "Downloads"
 
 FORBIDDEN_TOKENS = (
     "warthunder", "war_thunder", "dagor", "wows", "wargaming", "ninjaripper",

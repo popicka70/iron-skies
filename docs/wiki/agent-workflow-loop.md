@@ -61,10 +61,10 @@ way is impossible). Text that did not help is not rewritten, it moves up.
   measures first for this reason.
 - **Hooks load at session start.** A session that was open before a change keeps the old wiring, but reads the
   current `lessons.toml` of the checkout it started in.
-- **Multi-host transcripts and `POP9` gate mismatches.** The primary Fedora host holds Claude Code transcripts,
-  while `POP9` (Debian 13) holds Antigravity transcripts; `retro.py finish` preserves distinct `(date, days)`
+- **Multi-host transcripts and secondary-host gate mismatches.** The primary Fedora host holds Claude Code transcripts,
+  while a secondary Debian 13 build host holds Antigravity transcripts; `retro.py finish` preserves distinct `(date, days)`
   entries in `scorecard.json`, and `due_reason()` falls back to the latest scorecard date when local cache has no
-  `finished` timestamp. On `POP9`, `python` gate runs fail on 4 pre-existing host-environment tests
+  `finished` timestamp. On Debian 13, `python` gate runs fail on 4 pre-existing host-environment tests
   (`test_structures_fixture.py` GEOS/Shapely 2.1.0 digest vs Fedora reference, and `test_youtube_kit.py` missing
   `rsvg-convert`/`cairosvg` despite `gi.repository.Rsvg` being installed); never alter goldens to mask host drift.
 - **Inline Python scripts:** use `python3 - <<'PY' ... PY` heredocs instead of `python3 -c '...'` with `\"` inside

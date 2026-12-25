@@ -1,6 +1,6 @@
 """Adapt 5 forensically vetted CC BY 4.0 Sketchfab WW2 ground-vehicle GLBs (Wave 2).
 
-Inputs (/home/pavel/.cache/iron-skies/sketchfab-ground-20261225/, never committed):
+Inputs (~/.cache/iron-skies/sketchfab-ground-20261225/, never committed):
   1. panzer_iv.glb                -> panzer-iv-h.glb        (6.70 m, 8k-15k tris, <= 950 KB)
   2. tiger_i_pzkpfw_vi_ausf._e.glb -> tiger-i.glb           (8.45 m, 8k-15k tris, <= 950 KB)
   3. sd.kfz._222.glb              -> sdkfz-222.glb          (4.80 m, 6k-14k tris, <= 950 KB)
@@ -34,7 +34,7 @@ from mathutils import Matrix, Vector
 
 ROOT = Path(__file__).resolve().parents[3]
 OUT_DIR = ROOT / "game" / "assets" / "vehicles" / "ground"
-SRC_DIR = Path("/home/pavel/.cache/iron-skies/sketchfab-ground-20261225")
+SRC_DIR = Path.home() / ".cache" / "iron-skies" / "sketchfab-ground-20261225"
 
 FORBIDDEN_TOKENS = (
     "warthunder", "war_thunder", "dagor", "wows", "wargaming", "ninjaripper",

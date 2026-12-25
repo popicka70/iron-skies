@@ -60,7 +60,7 @@ def build_state(checkout: Path) -> list[str]:
         stamp = max((f.stat().st_mtime for f in imported.glob("*.glb-*.scn")), default=0.0)
         newest, source = _newest(checkout, "game/assets/*.glb")
         if stamp and newest > stamp:
-            out.append(f"import cache may be STALE: {source} is newer (godot --headless --path game --import)")
+            out.append(f'import cache may be STALE: {source} is newer (XDG_DATA_HOME="$PWD/build/gates/xdg" godot --headless --path game --import)')
     return out
 
 

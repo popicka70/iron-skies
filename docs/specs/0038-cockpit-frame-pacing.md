@@ -706,7 +706,7 @@ Godot 4.7.2 supports `--render-thread separate` (`RenderingServerWrapMT`, projec
 
 #### Final verification matrix (`ce89a70e`, `pacing_bench.sh --no-repeat`, `3608×2030`)
 
-Logs in `/home/pavel/.cache/iron-skies/0038-followups/final`. `Auto` cap applies to windowed VSync on (`High` storm `4.4 %`, clear/Sofia/fwd `2.5–7.1 %` off modal duration, `Ultra` clear `5.0–5.8 %` at `53 fps`); `st_forest_ms` max `0.51–0.68 ms` across all 16 runs, `>1.5×` frames `0.0–0.1 %`.
+Logs in `~/.cache/iron-skies/0038-followups/final`. `Auto` cap applies to windowed VSync on (`High` storm `4.4 %`, clear/Sofia/fwd `2.5–7.1 %` off modal duration, `Ultra` clear `5.0–5.8 %` at `53 fps`); `st_forest_ms` max `0.51–0.68 ms` across all 16 runs, `>1.5×` frames `0.0–0.1 %`.
 
 | Scenario | Preset | VSync off `p50` / `gpu50` / `max` ms (`>1.5×`) | VSync on (`auto`) `p50` / `gpu50` ms (`disp≠` %) |
 | --- | --- | --- | --- |
@@ -721,7 +721,7 @@ Logs in `/home/pavel/.cache/iron-skies/0038-followups/final`. `Auto` cap applies
 
 #### `DOTNET_GCgen0size=0x400000` verification & launch wrappers (`feature/0038-gc-launch-wrappers`)
 
-Read-only A/B traces on `73cf3e09` (Spitfire side, London clear, `3608×2030`, logs in `/home/pavel/.cache/iron-skies/0038-followups/gc-verify`):
+Read-only A/B traces on `73cf3e09` (Spitfire side, London clear, `3608×2030`, logs in `~/.cache/iron-skies/0038-followups/gc-verify`):
 
 - **120 s VSync-off A/B:** `High` `gc0/1/2` `3/3/0 → 41/10/0`, max GC pause **`20.85 → 5.46 ms`**, `>10 ms` pauses `3 → 0`, max frame **`25.64 → 11.14 ms`** (`total pause 53.26 → 87.91 ms`); `Ultra` `3/3/0 → 40/11/0`, max GC pause **`20.15 → 7.49 ms`**, `>10 ms` pauses `3 → 0`, max frame **`34.91 → 22.91 ms`**.
 - **60 s `Ultra` VSync-on A/B:** `2/2/0 → 24/6/0`, max GC pause **`19.25 → 4.88 ms`**, `>10 ms` pauses `2 → 0`, judder `0.52 → 0.41 ms`.

@@ -27,7 +27,7 @@ block = [
   'while pgrep -f "build_structures" >/dev/null; do sleep 60; done',
   'until ! pgrep -fa "^agy .*r34" ; do sleep 5; done',
   'while [ -n "$(pgrep -f run_gates)" ]; do sleep 5; done',
-  "ssh -n pavel@pop9 'while pgrep -f build_structures; do sleep 30; done'",
+  "ssh -n user@buildhost 'while pgrep -f build_structures; do sleep 30; done'",
   "timeout 500 bash -c 'while pgrep -f x.sh; do sleep 5; done'",
 ]
 allow = [
@@ -90,7 +90,7 @@ unless = ' (--dry-run|-n)( |$)'
 message = """main takes pull requests only: push the branch, `gh pr create`, run the gate, then
 `gh pr merge <n> --merge --match-head-commit <sha>`."""
 block = ['git push origin main', 'git push -q origin HEAD:main', 'cd x && git push origin d771eee4:main 2>&1']
-allow = ['git push -u origin feature/x', 'git push -q pavel@pop9:github/iron-skies main:refs/heads/orch-main', 'git push origin feature/main-menu']
+allow = ['git push -u origin feature/x', 'git push -q user@buildhost:github/iron-skies main:refs/heads/orch-main', 'git push origin feature/main-menu']
 
 [[lesson]]
 id = "force-push"
@@ -172,7 +172,7 @@ unless = '^sudo( -\S+)* -n\b'
 local_only = true
 message = "sudo cannot prompt here, and neither can the `!` prefix. Give the owner the exact command for a separate terminal."
 block = ['sudo dnf install x']
-allow = ['sudo -n true', "ssh pavel@pop9 'sudo dnf install x'"]
+allow = ['sudo -n true', "ssh user@buildhost 'sudo dnf install x'"]
 
 [[lesson]]
 id = "inline-python-quote-escape"

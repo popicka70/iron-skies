@@ -2,7 +2,7 @@
 # See LICENSE-ASSETS.md and docs/assets-and-licensing.md.
 #
 # Run headless:
-#   flock /tmp/iron-skies-blender.lock /home/pavel/.local/bin/blender \
+#   flock /tmp/iron-skies-blender.lock blender \
 #       --background --python tools/blender/airfields/build_regional_assets.py
 """Build the 17 regional 1940-1945 airfield architectural GLBs (colour-only PBR).
 

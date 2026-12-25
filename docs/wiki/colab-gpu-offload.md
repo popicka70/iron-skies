@@ -43,7 +43,7 @@ Compact L2 guide for utilizing the owner's Google AI Ultra Colab GPU/TPU allocat
 | 29-locale WW2 VHF radio voice packs | Colab `L4` | `tools/colab/gen_radio_voices.py` (`Kokoro-82M` / `Piper` + `ffmpeg`) |
 | Background RL curriculum / league | Colab `CPU --high-mem` (or `L4` for PyTorch CUDA) | `tools/colab/run_ai_training.py` |
 | Godot Vulkan, gallery, perf benchmarks | Local `RX 9060 XT` | `flock /tmp/iron-skies-gpu.lock` + absolute `XDG_DATA_HOME` |
-| C# builds, tests, `bmesh` lofts, DEM/OSM `.pck` | Local `5800X3D` / `pop9` | `dotnet`, `tools/run_gates.sh`, `tools/mapgen/` |
+| C# builds, tests, `bmesh` lofts, DEM/OSM `.pck` | Local workstation / secondary build host | `dotnet`, `tools/run_gates.sh`, `tools/mapgen/` |
 
 ## Key Entry Points
 

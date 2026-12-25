@@ -1,6 +1,6 @@
 """Adapt 9 clean CC BY 4.0 Sketchfab boat/ship GLBs into Iron Skies maritime vessels.
 
-Inputs (local /home/pavel/Downloads/, never committed):
+Inputs (local ~/Downloads/, never committed):
   - liberty_ship (1).glb                    -> freighter-liberty.glb    (134.6 m LOA)
   - ss_norrtelje_lowpoly.glb                -> coastal-steamer.glb      ( 55.0 m LOA)
   - swedish_2nd_class_torpedo_boat_1908.glb -> torpedo-boat.glb         ( 38.0 m LOA)
@@ -41,7 +41,7 @@ from mathutils import Matrix, Vector
 
 ROOT = Path(__file__).resolve().parents[3]
 OUT_DIR = ROOT / "game" / "assets" / "vehicles" / "vessels"
-DOWNLOADS = Path("/home/pavel/Downloads")
+DOWNLOADS = Path.home() / "Downloads"
 
 FORBIDDEN_TOKENS = (
     "warthunder", "war_thunder", "dagor", "wows", "wargaming", "ninjaripper",

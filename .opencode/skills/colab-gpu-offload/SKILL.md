@@ -18,7 +18,7 @@ Use the owner's Google AI Ultra Colab allocation (`colab` CLI v0.8.1+, ~2,000+ m
 | Background Spec 0036 RL curriculum / league | **Colab (`CPU --high-mem`)** | `tools/colab/run_ai_training.py --compute cpu-high-mem` (or `L4` for PyTorch CUDA) |
 | Hero aircraft exteriors & cockpits (`IoU >= 0.93`) | **Local** | Blender lofting scripts (`aircraft-geometry-pass` skill) |
 | Godot Vulkan rendering, gallery, perf benchmarks | **Local** | `flock /tmp/iron-skies-gpu.lock` + isolated `XDG_DATA_HOME` |
-| C# builds, unit tests, `run_gates.sh`, `bmesh` lofts | **Local** | 5800X3D / `pop9` |
+| C# builds, unit tests, `run_gates.sh`, `bmesh` lofts | **Local** | Local workstation / secondary build host |
 | Continental DEM / OSM `.pck` baking | **Local** | Large local `game/assets/terrain/*-1944/` datasets |
 
 ## Non-negotiable safety rules

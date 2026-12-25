@@ -1,6 +1,6 @@
 """Adapt 2 forensically vetted CC BY 4.0 Sketchfab WW2 train GLBs (Wave 2) for Iron Skies.
 
-Inputs (local /home/pavel/.cache/iron-skies/sketchfab-ground-20261225/, never committed):
+Inputs (local ~/.cache/iron-skies/sketchfab-ground-20261225/, never committed):
   1. artilleriewagen_s.sp.__wwii_armored_draisine.glb -> armored-gun-car.glb (7.00 m, 6k-15k tris, <= 950 KB)
   2. class_a4_sir_nigel_gresley_wartime_black.glb     -> loco-lner-a4.glb    (14.20 m, 6k-15k tris, <= 950 KB)
 
@@ -35,7 +35,7 @@ from mathutils import Matrix, Vector
 
 ROOT = Path(__file__).resolve().parents[3]
 OUT_DIR = ROOT / "game" / "assets" / "vehicles" / "trains"
-DEFAULT_SRC_DIR = Path("/home/pavel/.cache/iron-skies/sketchfab-ground-20261225")
+DEFAULT_SRC_DIR = Path.home() / ".cache" / "iron-skies" / "sketchfab-ground-20261225"
 
 FORBIDDEN_TOKENS = (
     "warthunder", "war_thunder", "dagor", "wows", "wargaming", "ninjaripper",
