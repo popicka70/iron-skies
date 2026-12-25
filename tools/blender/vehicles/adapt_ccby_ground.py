@@ -1,6 +1,6 @@
 """Adapt 4 forensically vetted CC BY 4.0 Sketchfab WW2 ground-vehicle GLBs for Iron Skies.
 
-Inputs (local /home/pavel/Downloads/, never committed):
+Inputs (local ~/Downloads/, never committed):
   1. free_ww2_canopy_truck_based_on_opel.glb -> opel-blitz-canopy.glb  (6.02 m, 5k-10k tris, <= 800 KB)
   2. truck.glb                               -> allied-cargo-truck.glb (6.51 m, 5k-10k tris, <= 800 KB)
   3. sd.kfz.251_6-rad.glb                    -> sdkfz-armored-car.glb  (6.40 m, 6k-13k tris, <= 950 KB)
@@ -32,7 +32,7 @@ from mathutils import Matrix, Vector
 
 ROOT = Path(__file__).resolve().parents[3]
 OUT_DIR = ROOT / "game" / "assets" / "vehicles" / "ground"
-DOWNLOADS = Path("/home/pavel/Downloads")
+DOWNLOADS = Path.home() / "Downloads"
 
 FORBIDDEN_TOKENS = (
     "warthunder", "war_thunder", "dagor", "wows", "wargaming", "ninjaripper",

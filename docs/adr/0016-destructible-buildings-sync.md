@@ -23,7 +23,7 @@ against a 32 KB/s per-client target. Building destruction must:
    buildings per 2 km cell).
 4. Support late-joiners and players flying into areas bombed earlier without unbounded
    event replay or main-thread hitches.
-5. Tolerate cross-host offline bundle build differences (pop9 vs local ~1 in 300k box-fit
+5. Tolerate cross-host offline bundle build differences (cross-host vs local ~1 in 300k box-fit
    variations) without state divergence or false kicks.
 6. Work identically in flat UTM and `--globe` WGS84 ECEF multiplayer sessions.
 
@@ -38,7 +38,7 @@ revision acknowledgements:
    keeping generated church towers distinct via `| 7UL`, and preserving full 64-bit IDs
    with bit 63 set for procedural fill). Store named landmarks in a separate uncapped
    table keyed by `landmarks.json` key. Because whole-building IDs are invariant to box
-   decomposition splits, pop9 and local builds address identical buildings.
+   decomposition splits, cross-host and local builds address identical buildings.
 2. **Sparse per-cell state & razed-sector cap:** Store only non-default buildings in
    `WorldDestructionState` (default `Intact` = 0 B in RAM and on wire), replicating a
    1-byte `BuildingDamageFlags` bitfield (`DamageStage`, `FireState`, `BreachVariant`).
@@ -65,7 +65,7 @@ revision acknowledgements:
    - `24` `TypeStructCompat` (bidirectional, Channel 0 reliable): protocol version hard
      check plus a 64-bit **source-pin fingerprint** computed from each installed region's
      `manifest.json` source pins (`era`, `year`, OSM PBF and GHSL tile SHA-256s) and
-     sorted landmark keys — explicitly excluding binary cell digests so pop9 and local
+     sorted landmark keys — explicitly excluding binary cell digests so cross-host and local
      builds match. Protocol version mismatch rejects the connection; source-pin mismatch
      logs a warning and continues, ignoring unknown building IDs.
    - Encode OSM IDs as sorted unsigned LEB128 delta-varints over `CompactOsmId`
@@ -98,10 +98,10 @@ revision acknowledgements:
 
 | Option | Why not |
 | --- | --- |
-| **Option B: Deterministic detonation event-log replay** | Requires storing and replaying every historical bomb event on late-join/area-load (CPU hitches and unbounded log unless compacted into Option A snapshots anyway); any 1-in-300k pop9 box-fit difference near a blast edge causes permanent client/server divergence. |
+| **Option B: Deterministic detonation event-log replay** | Requires storing and replaying every historical bomb event on late-join/area-load (CPU hitches and unbounded log unless compacted into Option A snapshots anyway); any 1-in-300k remote-host box-fit difference near a blast edge causes permanent client/server divergence. |
 | **Option C: Piggybacked 30 Hz `NetSnapshot` delta extension** | Couples bulk world state to latency-critical 30 Hz aircraft packets, pushing 64-player packets past the 1,200 B MTU; snapshot history is only 3 s (90 ticks), so late-join/area-load still requires a separate bulk channel. |
 | **ENet Reliable Channel 2 (without app-level acks)** | Queued chunks for cells an aircraft has already flown past cause head-of-line blocking and cannot be cancelled by ENet once enqueued. |
-| **Binary bundle SHA-256 compatibility check** | Rejects valid pop9 vs local builds that differ in 1-in-300k box fits despite sharing identical canonical whole-building IDs and OSM source pins. |
+| **Binary bundle SHA-256 compatibility check** | Rejects valid cross-host vs local builds that differ in 1-in-300k box fits despite sharing identical canonical whole-building IDs and OSM source pins. |
 
 ## Consequences
 

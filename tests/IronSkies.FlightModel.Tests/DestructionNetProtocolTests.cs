@@ -613,7 +613,7 @@ public class DestructionNetProtocolTests
         try
         {
             WriteSyntheticBundle(tempRootA, osmSha: "98fb87f001cc", cellRecordCount: 10, landmarkKey: 0xF000_0000_0000_0001UL);
-            // Bundle B has the EXACT SAME source pins + landmark keys, but different cell list/counts (simulating pop9 vs local).
+            // Bundle B has the EXACT SAME source pins + landmark keys, but different cell list/counts (simulating cross-host vs local).
             WriteSyntheticBundle(tempRootB, osmSha: "98fb87f001cc", cellRecordCount: 99, landmarkKey: 0xF000_0000_0000_0001UL);
             // Bundle C has a DIFFERENT OSM PBF SHA-256 pin.
             WriteSyntheticBundle(tempRootC, osmSha: "deadbeefcafe", cellRecordCount: 10, landmarkKey: 0xF000_0000_0000_0001UL);

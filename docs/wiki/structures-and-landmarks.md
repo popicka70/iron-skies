@@ -44,7 +44,7 @@ Compact L2 operational guide for continental OSM structures (`0009`/`0010`) and 
 - **Follow `structures-playbook.md`:** Never invent ad-hoc building filters, palette hashes, or landmark export conventions; follow the documented archetype/material pipeline.
 - **Generated structure/forest bundles stay out of git:** `game/assets/terrain/*-1944/{structures,forests,osm}` are local-only build outputs (ADR-0013), verified byte-reproducibly via `check_structures.py --digest`.
 - **Landmark material discipline:** Export consolidated landmark GLBs (`<= 2` surfaces, colour-only PBR textures sized safely, single material family shared cleanly with runtime prewarming per spec 0029) and never commit `reference-photos/` or CC BY labels on original art (ADR-0015).
-- **Respect host RAM limits (`<= 16–24 GiB`):** Run at most two `build_structures.py --workers 2` processes concurrently, and at most one `check_structures.py --registry` process (`~21 GB` RSS); offload heavy region builds to `pop9` when appropriate.
+- **Respect host RAM limits (`<= 16–24 GiB`):** Run at most two `build_structures.py --workers 2` processes concurrently, and at most one `check_structures.py --registry` process (`~21 GB` RSS); offload heavy region builds to a secondary build host when available.
 
 ## Owner Feedback & Lessons Learned
 

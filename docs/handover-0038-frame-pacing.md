@@ -133,7 +133,7 @@ Three acceptance numbers were amended during the night, each with its reason in 
 ## 7. How to fly it and compare
 
 ```bash
-cd /home/pavel/GitHub/iron-skies            # everything is on main
+cd <repo-root>            # everything is on main
 dotnet build game/IronSkies.Game.csproj --disable-build-servers   # already built
 ./tools/launch.sh                                                 # Linux wrapper (DOTNET_GCgen0size=0x400000); Windows: tools\launch.cmd
 ```

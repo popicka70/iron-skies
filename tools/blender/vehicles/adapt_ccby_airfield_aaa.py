@@ -1,6 +1,6 @@
 """Adapt 4 forensically vetted CC BY 4.0 WW2 airfield & AAA assets for Iron Skies.
 
-Inputs (local /home/pavel/.cache/iron-skies/sketchfab-ground-20261225/, never committed):
+Inputs (local ~/.cache/iron-skies/sketchfab-ground-20261225/, never committed):
   1. anti-aircraft_gun_8.8_cm_flak_18.glb -> game/assets/combat/models/flak-88-18.glb
      (7.60 m length, 4k-10k tris, <= 750 KB, Dunkelgelb/Panzergrau + Gunmetal barrel)
   2. j_type_hanger.glb                    -> game/assets/airfields/models/raf-j-hangar.glb
@@ -41,8 +41,8 @@ import bpy
 from mathutils import Matrix, Vector
 
 ROOT = Path(__file__).resolve().parents[3]
-RAW_DIR = Path("/home/pavel/.cache/iron-skies/sketchfab-ground-20261225")
-SCRATCH_DIR = Path("/home/pavel/.cache/iron-skies/airfields-aaa")
+RAW_DIR = Path.home() / ".cache" / "iron-skies" / "sketchfab-ground-20261225"
+SCRATCH_DIR = Path.home() / ".cache" / "iron-skies" / "airfields-aaa"
 
 FORBIDDEN_TOKENS = (
     "warthunder", "war_thunder", "dagor", "wows", "wargaming", "ninjaripper",

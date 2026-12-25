@@ -294,7 +294,7 @@ types `18..24`, with every packet capped at **≤ 1,100 bytes** (MTU-safe):
   `Welcome`/`Weather`. Carries the 1-byte wire protocol version (hard check — mismatch
   rejects with `AuthFailed` reason `5`) and a 64-bit **source-pin fingerprint** computed
   from installed regions' `manifest.json` source pins (`era`, `year`, OSM PBF / GHSL
-  SHA-256s) and sorted landmark keys (not binary cell digests, so pop9 and local builds
+  SHA-256s) and sorted landmark keys (not binary cell digests, so cross-host and local builds
   match). A fingerprint mismatch logs a warning and continues; unknown IDs are ignored.
 - `TypeStructCellDelta` (**18**, server → client, Channel 2 unreliable): incremental
   2 km cell revision delta (`fromRev → toRev`) with optional 32-byte `16 × 16` razed

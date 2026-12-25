@@ -203,7 +203,7 @@ class HookTests(unittest.TestCase):
         if start_out:
             self.assertIn("systemMessage", start_out["injectSteps"][0])
         rows = [
-            _agy_planner(("edit_file", {"Path": "/home/pavel/GitHub/iron-skies/tools/a.py"})),
+            _agy_planner(("edit_file", {"Path": "/workspace/iron-skies/tools/a.py"})),
             _agy_generic("Created At: 2026-12-25T10:00:00Z\nCommand exited with code 1.\nboom", exit_code=1),
             _agy_generic(status="ERROR", error="bad edit"),
             _agy_generic(content="[workflow-guard:broad-git-add] blocked"),
@@ -238,7 +238,7 @@ class TranscriptTests(unittest.TestCase):
     def test_antigravity_transcript_events_and_project_filter(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            project = Path("/home/pavel/GitHub/iron-skies")
+            project = Path("/workspace/iron-skies")
             brain = root / "antigravity" / "brain"
 
             def make_conv(cid: str, *rows: str) -> Path:

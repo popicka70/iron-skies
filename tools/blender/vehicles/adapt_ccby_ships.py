@@ -43,7 +43,7 @@ from mathutils import Matrix, Vector
 
 ROOT = Path(__file__).resolve().parents[3]
 OUT_DIR = ROOT / "game" / "assets" / "vehicles" / "vessels"
-DOWNLOADS = Path("/home/pavel/Downloads")
+DOWNLOADS = Path.home() / "Downloads"
 
 # Forensic guardrail: reject any hidden ripped-game / GPL signatures immediately.
 FORBIDDEN_TOKENS = (

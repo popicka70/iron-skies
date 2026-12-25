@@ -318,7 +318,7 @@ public sealed partial class StructureObstacleField : IScaledDestructibleObstacle
     public int LandmarkCount => _landmarkCount;
 
     /// <summary>
-    /// Pop9-tolerant 64-bit FNV-1a fingerprint computed exclusively from installed regions'
+    /// Cross-host-tolerant 64-bit FNV-1a fingerprint computed exclusively from installed regions'
     /// source pins (<c>era</c>, <c>year</c>, OSM PBF / GHSL SHA-256s) and sorted landmark
     /// keys — never from binary cell/block files (spec 0022 D3.3, ADR-0016).
     /// </summary>

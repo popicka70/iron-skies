@@ -72,9 +72,9 @@ Still rebuild and attach both installers via `./tools/build_installers.sh` (~10 
    ```bash
    rm -rf build/minimal build/installers build/release-<VER>
    ```
-2. Refresh Godot imports (do **not** isolate `XDG_DATA_HOME` during export so Godot locates `~/.local/share/godot/export_templates/4.7.2.stable.mono/`):
+2. Refresh Godot imports with an isolated absolute `XDG_DATA_HOME` (keeps the owner's `settings.cfg` untouched and satisfies `lessons.toml`'s `godot-owner-profile` guard), then export **Minimal** builds with the real `XDG_DATA_HOME` so Godot locates `~/.local/share/godot/export_templates/4.7.2.stable.mono/`:
    ```bash
-   godot --headless --path game --import
+   XDG_DATA_HOME="$PWD/build/gates/xdg" godot --headless --path game --import
    ./tools/export_builds.sh --minimal
    ```
    Never run bare `./tools/export_builds.sh` for GitHub Releases (it builds ~102 GiB monolithic exports).

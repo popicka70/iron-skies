@@ -12,7 +12,7 @@ namespace IronSkies.FlightModel.World;
 ///       <c>record.Id = (fp_id &lt;&lt; 3) | part</c> (<c>part</c> in 0..2),
 ///       <c>mesh.Id = fp_id &lt;&lt; 3</c>. Stripping the low 3 part bits maps every
 ///       part of a multi-box building — and any extruded fallback of the same footprint —
-///       to one canonical whole-building ID, eliminating cross-host pop9 vs local fit drift.
+///       to one canonical whole-building ID, eliminating cross-host cross-host vs local fit drift.
 ///     </description>
 ///   </item>
 ///   <item>

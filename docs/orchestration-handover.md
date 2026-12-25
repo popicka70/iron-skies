@@ -6,7 +6,7 @@ unmerged branches, open pull requests, and whether the owner's checkout is rebui
 
 ## Before a reboot
 
-1. `python3 tools/workflow/jobs.py status`: let jobs finish or stop your own. Jobs on pop9 survive the reboot.
+1. `python3 tools/workflow/jobs.py status`: let jobs finish or stop your own. Remote build-host jobs survive a local reboot.
 2. In every worktree that `status.py` shows with changed files, commit to its branch.
 3. Push unmerged branches. Note decisions that wait for the owner in the active spec.
 
@@ -19,7 +19,7 @@ unmerged branches, open pull requests, and whether the owner's checkout is rebui
 
 ## Recipes
 
-- **Install a pop9 bundle:** `r=<region>; st=~/.cache/iron-skies/pop9-stage/$r; rm -rf $st; mkdir -p $st; rsync -a pavel@pop9:github/iron-skies/game/assets/terrain/$r/structures $st/;`
+- **Install a remote-host bundle:** `r=<region>; st=~/.cache/iron-skies/remote-stage/$r; rm -rf $st; mkdir -p $st; rsync -a <remote-host>:<repo>/game/assets/terrain/$r/structures $st/;`
   `python3 tools/check_structures.py $st/structures/manifest.json` (0 issues), then in the main checkout: `test ! -L` on the region dir and on its
   `structures`, move the old bundle to `~/.cache/iron-skies/backup/$r-structures.<ts>`, move the new one in, check again.
 - **Merge a landmark lane:** in the lane worktree `git merge main` → `python3 tools/orchestration/resolve_landmark_merge.py` (if conflicts) → commit →
