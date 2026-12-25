@@ -9,7 +9,7 @@ namespace IronSkies.Game;
 /// <summary>Render-only telemetry for individual fighter instrument fits.</summary>
 internal sealed class FighterCockpit
 {
-    internal enum Fit { Bf109, Bf109K4, Komet, Fw190, Fw190D9, Mustang, Thunderbolt, Typhoon, Me262, Lightning, Mosquito, Wellington, Bf110, Ar234, Havoc, Ju88, Mitchell, Marauder, He111, Skytrain, Fortress, Liberator, Lancaster, Halifax, TanteJu, VvsFighter }
+    internal enum Fit { Bf109, Bf109K4, Komet, Fw190, Fw190D9, Mustang, Thunderbolt, Typhoon, Me262, Lightning, Airacobra, Mosquito, Wellington, Bf110, Ar234, Havoc, Ju88, Mitchell, Marauder, He111, Skytrain, Fortress, Liberator, Lancaster, Halifax, TanteJu, VvsFighter }
 
     private static readonly double[] SpeedMarks = [100, 150, 200, 300, 400, 500, 600, 700, 750];
     private static readonly float[] SpeedAngles = [-144, -132, -110, -60, -8, 44, 94, 132, 150];
@@ -186,6 +186,7 @@ internal sealed class FighterCockpit
             "ho229-v3" => (Fit.Me262, "Horten Ho 229 V3"),
             "me163-b1a" => (Fit.Komet, "Me 163 B-1a Komet"),
             "p38j" => (Fit.Lightning, "P-38J-25"),
+            "p39q" => (Fit.Airacobra, "P-39Q-15"),
             "mosquito-fb6" => (Fit.Mosquito, "Mosquito FB VI"),
             "wellington-bx" => (Fit.Wellington, "Wellington B Mk X"),
             "bf110-g4" => (Fit.Bf110, "Bf 110 G-4"),
@@ -220,6 +221,7 @@ internal sealed class FighterCockpit
         {
             Fit.Bf109 or Fit.Bf109K4 or Fit.Komet => [.. CommonMovingNodes, .. Bf109K4MovingNodes],
             Fit.Mustang => [.. CommonMovingNodes, .. MustangMovingNodes],
+            Fit.Airacobra => [.. CommonMovingNodes, .. Bf109MovingNodes],
             Fit.Thunderbolt => [.. CommonMovingNodes, .. ThunderboltMovingNodes],
             Fit.Typhoon => [.. CommonMovingNodes, .. TyphoonMovingNodes],
             Fit.Me262 or Fit.Ar234 => Me262MovingNodes,
@@ -542,13 +544,13 @@ internal sealed class FighterCockpit
         _lightingRig.Update(World.SkyAtmosphereModel.Current.SunElevationDegrees);
         _weatherRig.Update(sim);
 
-        bool us = _fit is Fit.Mustang or Fit.Thunderbolt or Fit.Lightning or Fit.Havoc or Fit.Mitchell or Fit.Marauder or Fit.Skytrain or Fit.Fortress or Fit.Liberator;
+        bool us = _fit is Fit.Mustang or Fit.Thunderbolt or Fit.Lightning or Fit.Airacobra or Fit.Havoc or Fit.Mitchell or Fit.Marauder or Fit.Skytrain or Fit.Fortress or Fit.Liberator;
         bool typhoon = _fit == Fit.Typhoon;
         bool fw190 = _fit is Fit.Fw190 or Fit.Fw190D9;
         double ias = Math.Sqrt(2.0 * sim.Telemetry.DynamicPressurePa / Isa.SeaLevelDensityKgM3);
         SetAngle("NeedleAirspeed", _fit switch
         {
-            Fit.Mustang or Fit.Thunderbolt or Fit.Lightning => Linear(ias * 2.23693629, 0, 600, -144, 144),
+            Fit.Mustang or Fit.Thunderbolt or Fit.Lightning or Fit.Airacobra => Linear(ias * 2.23693629, 0, 600, -144, 144),
             Fit.Havoc => Linear(ias * 2.23693629, 0, 450, -144, 144),
             Fit.Mitchell or Fit.Marauder => Linear(ias * 2.23693629, 0, 400, -144, 144),
             Fit.Skytrain => Linear(ias * 2.23693629, 0, 300, -144, 144),
@@ -574,7 +576,7 @@ internal sealed class FighterCockpit
         double fpm = sim.State.VelocityEnu.Z * FeetPerMetre * 60;
         SetAngle("NeedleClimb", _fit switch
         {
-            Fit.Mustang or Fit.Thunderbolt or Fit.Lightning or Fit.Mosquito or Fit.Wellington or Fit.Havoc or Fit.Mitchell or Fit.Marauder or Fit.Skytrain or Fit.Fortress or Fit.Liberator or Fit.Lancaster or Fit.Halifax => Interpolate(fpm, UsClimbMarks, ClimbAngles),
+            Fit.Mustang or Fit.Thunderbolt or Fit.Lightning or Fit.Airacobra or Fit.Mosquito or Fit.Wellington or Fit.Havoc or Fit.Mitchell or Fit.Marauder or Fit.Skytrain or Fit.Fortress or Fit.Liberator or Fit.Lancaster or Fit.Halifax => Interpolate(fpm, UsClimbMarks, ClimbAngles),
             Fit.Typhoon => Linear(fpm, -3000, 3000),
             Fit.Komet => Interpolate(sim.State.VelocityEnu.Z, KometClimbMarks, ClimbAngles),
             Fit.Ju88 or Fit.He111 => Interpolate(sim.State.VelocityEnu.Z, Ju88ClimbMarks, ClimbAngles),
@@ -725,7 +727,7 @@ internal sealed class FighterCockpit
         // ata is absolute technical atmospheres (1 kgf/cm²); VVS MV-12/16 gauges read mmHg (1 inHg = 25.4 mmHg).
         SetAngle("NeedleBoost", _fit switch
         {
-            Fit.Mustang or Fit.Thunderbolt => Linear(sim.ManifoldPressureInHg, 10, 80),
+            Fit.Mustang or Fit.Thunderbolt or Fit.Airacobra => Linear(sim.ManifoldPressureInHg, 10, 80),
             Fit.Typhoon => Linear((sim.ManifoldPressureInHg - 29.92126) * 0.491154, -4, 20),
             Fit.Fw190D9 => Linear(sim.ManifoldPressureInHg * (3386.389 / 98066.5), 0.5, 2.5),
             Fit.Bf109K4 => Interpolate(sim.ManifoldPressureInHg * (3386.389 / 98066.5), K4BoostMarks, K4BoostAngles),
@@ -769,7 +771,7 @@ internal sealed class FighterCockpit
             {
                 SetAngle("NeedleTurn", Linear(sim.State.AngularVelocityBody.Z, -0.10472, 0.10472, -45, 45));
             }
-            if (_fit is Fit.Bf109 or Fit.Bf109K4 or Fit.Mustang)
+            if (_fit is Fit.Bf109 or Fit.Bf109K4 or Fit.Mustang or Fit.Airacobra)
             {
                 SetAngle("NeedleCoolant", Linear(sim.CoolantC, us ? 0 : 40, 140));
             }

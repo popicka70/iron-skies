@@ -1,0 +1,36 @@
+Bell P-39Q-15 Airacobra exterior model, 4K VVS Lend-Lease PBR skin, hero 3D cockpit, and LODs
+==============================================================================================
+
+Project-original assets in this directory (`p39q_lod0.glb`, `p39q_lod1.glb`,
+`p39q_lod2.glb`, `p39q_cockpit.glb`, `imposter.png`, extracted 4K PBR textures,
+and the build scripts `tools/blender/build_p39q.py`, `build_p39q_skin.py`, and
+`build_p39q_cockpit.py`) are Copyright (c) Iron Skies contributors, all rights
+reserved under the root `LICENSE-ASSETS.md` (see ADR-0015).
+
+Third-party CC0 1.0 base geometry notice
+----------------------------------------
+The exterior airframe base geometry in `p39q_lod0.glb` was adapted from:
+
+  Title:       "Bell P-39Q Airacobra (44-3887)"
+  Author:      mgg8 ("airmuseums")
+  Source:      https://sketchfab.com/3d-models/bell-p-39q-airacobra-44-3887-15a589ee57774a389a8bd832574a2c5b
+  License:     CC0 1.0 Universal (Public Domain Dedication)
+               https://creativecommons.org/publicdomain/zero/1.0/
+
+Modifications made by Iron Skies (`tools/blender/build_p39q.py`):
+- Stripped all 9 bundled third-party materials, 9 textures, UVs, and floating
+  3D USAAF decal/stencil polygons ("3E", USAAF star-and-bar, yellow tail serial).
+- Levelled from the 3.07 deg ground attitude to the flight datum, shifted origin
+  to the aerodynamic CoG, levelled the tricycle tyres on a common ground plane,
+  decimated and cleaned outward normals, added twin underwing .50 cal M2 gun pods
+  and nose gun ports, bisected hinged control surfaces (`AileronL/R`, `FlapL/R`,
+  `ElevatorL/R`, `Rudder`), separated single-surface glazing (`Canopy`,
+  `CanopyHoodGlass`), and repacked all UVs for Iron Skies contract nodes.
+- Authored 100% original 4K procedural PBR textures (`build_p39q_skin.py`,
+  1944 VVS Lend-Lease Guards Fighter Regiment "White 42" scheme), 951x951
+  impostor, authored LOD1/LOD2, and 100% original hero 3D cockpit
+  (`build_p39q_cockpit.py`, car-door cabin, internal flat armoured glass,
+  N-3B reflector sight, USAAF Bell instrument panel).
+
+Flight-model data files (`aircraft.json`, `aero.csv`, `loadouts.json`,
+`bombing.json`, `validation.md`) are licensed under the repository MIT license.

@@ -19,7 +19,7 @@ public sealed class FleetSoundscapeTests
         string[] files = Directory.GetFiles(root, "aircraft.json", SearchOption.AllDirectories)
             .OrderBy(static f => f, StringComparer.Ordinal)
             .ToArray();
-        Assert.Equal(34, files.Length);
+        Assert.Equal(35, files.Length);
 
         // Unknown / placeholder IDs safely fall back to false.
         Assert.False(SpitfireAudioMath.IsShowcaseAircraftId(null));
@@ -77,6 +77,7 @@ public sealed class FleetSoundscapeTests
         Assert.True(LoadProfile("me262-a1a").IsTricycleGear);
         Assert.True(LoadProfile("ar234-b2").IsTricycleGear);
         Assert.True(LoadProfile("p38j").IsTricycleGear);
+        Assert.True(LoadProfile("p39q").IsTricycleGear);
         Assert.True(LoadProfile("b24j").IsTricycleGear);
         Assert.True(LoadProfile("b25j").IsTricycleGear);
         Assert.True(LoadProfile("b26b").IsTricycleGear);

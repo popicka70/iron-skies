@@ -24,6 +24,7 @@ public class CockpitNightLightingTests
         ("p47b", SpitfireCockpitMotionModel.CockpitLightingNation.UsaAf),
         ("p47d-25", SpitfireCockpitMotionModel.CockpitLightingNation.UsaAf),
         ("p38j", SpitfireCockpitMotionModel.CockpitLightingNation.UsaAf),
+        ("p39q", SpitfireCockpitMotionModel.CockpitLightingNation.UsaAf),
         ("a20g", SpitfireCockpitMotionModel.CockpitLightingNation.UsaAf),
         ("b25j", SpitfireCockpitMotionModel.CockpitLightingNation.UsaAf),
         ("b26b", SpitfireCockpitMotionModel.CockpitLightingNation.UsaAf),
@@ -51,8 +52,8 @@ public class CockpitNightLightingTests
     [Fact]
     public void All26Aircraft_MapToExpectedHistoricalNationProfiles()
     {
-        Assert.Equal(34, ExpectedFleetNations.Length);
-        Assert.Equal(34, SpitfireCockpitMotionModel.AllFleetAircraftIds.Length);
+        Assert.Equal(35, ExpectedFleetNations.Length);
+        Assert.Equal(35, SpitfireCockpitMotionModel.AllFleetAircraftIds.Length);
 
         var seen = new HashSet<string>(StringComparer.Ordinal);
         foreach ((string id, SpitfireCockpitMotionModel.CockpitLightingNation expectedNation) in ExpectedFleetNations)
