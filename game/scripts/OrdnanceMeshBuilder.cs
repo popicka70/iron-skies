@@ -337,6 +337,7 @@ public static class OrdnanceMeshBuilder
             case "lw-sd-ring":
             case "lw-pc-ring":
             case "lw-ab-cluster":
+            case "vvs-fab-ring":
                 BuildLuftwaffeBomb(body, steel, gun, len, bodyLen, dia, finSpan, kopfring, profile);
                 break;
             case "rocket-rp3":
@@ -393,6 +394,7 @@ public static class OrdnanceMeshBuilder
             : store.Id.StartsWith("uk-sbc", StringComparison.Ordinal) ? "uk-sbc-box"
             : store.Id.StartsWith("uk-", StringComparison.Ordinal) ? "uk-mc-drum"
             : store.Id.StartsWith("sc-", StringComparison.Ordinal) ? "lw-sc-ring"
+            : store.Id.StartsWith("fab-", StringComparison.Ordinal) ? "vvs-fab-ring"
             : "us-gp-boxfin",
     };
 

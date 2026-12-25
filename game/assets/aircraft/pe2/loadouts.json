@@ -1,0 +1,133 @@
+{
+  "loadouts": [
+    {
+      "name": "4x-fab100",
+      "releaseMode": "pairs",
+      "source": "Petlyakov Pe-2FT standard internal dive-bombing load: 4 x FAB-100 (100 kg) HE bombs carried internally in the fuselage bomb bay (KD2-323 cassettes). Stations measured from pe2_lod0.glb in Sim Body frame (+X fwd, +Y right, +Z down).",
+      "stations": [
+        {
+          "store": "fab-100",
+          "count": 1,
+          "position": [0.42, -0.20, 0.56],
+          "internal": true,
+          "rackStyle": "internal-bay",
+          "bayGroup": "internal",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "fab-100",
+          "count": 1,
+          "position": [0.42, 0.20, 0.56],
+          "internal": true,
+          "rackStyle": "internal-bay",
+          "bayGroup": "internal",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "fab-100",
+          "count": 1,
+          "position": [-0.42, -0.20, 0.56],
+          "internal": true,
+          "rackStyle": "internal-bay",
+          "bayGroup": "internal",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "fab-100",
+          "count": 1,
+          "position": [-0.42, 0.20, 0.56],
+          "internal": true,
+          "rackStyle": "internal-bay",
+          "bayGroup": "internal",
+          "orientation": "horizontal"
+        }
+      ]
+    },
+    {
+      "name": "4x-fab250sv",
+      "releaseMode": "pairs",
+      "source": "Petlyakov Pe-2FT heavy strike load (1,000 kg): 2 x FAB-250sv internal in fuselage bomb bay + 2 x FAB-250sv on inner-wing DER-21 external racks between fuselage and VK-105PF nacelles. Stations measured from pe2_lod0.glb.",
+      "stations": [
+        {
+          "store": "fab-250sv",
+          "count": 1,
+          "position": [0.05, -0.22, 0.54],
+          "internal": true,
+          "rackStyle": "internal-bay",
+          "bayGroup": "internal",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "fab-250sv",
+          "count": 1,
+          "position": [0.05, 0.22, 0.54],
+          "internal": true,
+          "rackStyle": "internal-bay",
+          "bayGroup": "internal",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "fab-250sv",
+          "count": 1,
+          "position": [0.20, -1.28, 0.50],
+          "internal": false,
+          "rackStyle": "vvs-der",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "fab-250sv",
+          "count": 1,
+          "position": [0.20, 1.28, 0.50],
+          "internal": false,
+          "rackStyle": "vvs-der",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        }
+      ]
+    },
+    {
+      "name": "2x-fab500sv+2x-fab100",
+      "releaseMode": "pairs",
+      "source": "Petlyakov Pe-2FT maximum anti-fortification / bridge-buster load (1,200 kg overload): 2 x FAB-500sv on inner-wing DER-21 external racks + 2 x FAB-100 internal in the fuselage bomb bay. Stations measured from pe2_lod0.glb.",
+      "stations": [
+        {
+          "store": "fab-500sv",
+          "count": 1,
+          "position": [0.24, -1.28, 0.56],
+          "internal": false,
+          "rackStyle": "vvs-der",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "fab-500sv",
+          "count": 1,
+          "position": [0.24, 1.28, 0.56],
+          "internal": false,
+          "rackStyle": "vvs-der",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "fab-100",
+          "count": 1,
+          "position": [0.05, -0.20, 0.56],
+          "internal": true,
+          "rackStyle": "internal-bay",
+          "bayGroup": "internal",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "fab-100",
+          "count": 1,
+          "position": [0.05, 0.20, 0.56],
+          "internal": true,
+          "rackStyle": "internal-bay",
+          "bayGroup": "internal",
+          "orientation": "horizontal"
+        }
+      ]
+    }
+  ]
+}

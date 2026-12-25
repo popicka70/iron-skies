@@ -1,0 +1,51 @@
+{
+  "aircraftId": "pe2",
+  "sight": "ReflectorDive",
+  "secondarySight": "None",
+  "sightVariantId": "pbp-1-opb-1",
+  "secondarySightVariantId": "",
+  "autopilot": "LevelHold",
+  "defaultApproach": "dive",
+  "defaultFuze": "Instant",
+  "rackProfile": "der-21+internal-bay",
+  "optics": {
+    "magnification": 1.2,
+    "fovDeg": 38.0,
+    "maxForwardDeg": 68.0,
+    "trailMaxMrad": 280.0
+  },
+  "station": {
+    "eyeBody": [3.35, 0.0, 0.15],
+    "lookDirBody": [0.55, 0.0, 0.835],
+    "freeLookFovDeg": 60.0,
+    "opticalFlatBody": [3.60, 0.0, 0.35],
+    "isGlazedNose": true,
+    "hasExteriorCutout": false,
+    "posture": "pilot"
+  },
+  "bombBay": {
+    "style": "Clamshell",
+    "zMin": -0.95,
+    "zMax": 1.05,
+    "halfWidth": 0.44,
+    "bottomY": -0.84,
+    "topY": -0.05,
+    "hasCenterCatwalk": false,
+    "interiorColor": "#5a6468",
+    "exteriorColor": "#749cb6",
+    "transitSeconds": 3.0,
+    "openDragAreaM2": 0.48,
+    "pitchMomentCue": -0.006,
+    "cameraPosLocal": [0.12, -0.32, -0.85],
+    "cameraLookLocal": [0.0, -2.40, 0.25],
+    "cameraFovDeg": 62.0,
+    "wingCells": []
+  },
+  "diveBrakes": {
+    "cd0Increment": 0.068,
+    "transitSeconds": 1.6,
+    "hasAutoPullout": false,
+    "pulloutG": 4.0,
+    "defaultReleaseAglM": 500.0
+  }
+}

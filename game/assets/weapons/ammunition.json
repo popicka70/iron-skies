@@ -645,6 +645,91 @@
       "selfDestructS": 0.0,
       "damageScale": 0.90,
       "source": "Luftwaffe 20x80mmRB Pzsprgr. / Pzbrgr. AP-I (MG FF/M, 115 g, 600 m/s)."
+    },
+    {
+      "id": "762-shkas-t46",
+      "caliberMm": 7.62,
+      "massKg": 0.0096,
+      "dragFactorM2PerKg": 0.00166,
+      "kind": "ball",
+      "penetrationMmRha": 7.0,
+      "explosiveMassKg": 0.0,
+      "blastRadiusM": 0.0,
+      "incendiary": true,
+      "tracerColor": "green",
+      "tracerIgnitionDelayS": 0.030,
+      "tracerBurnS": 1.25,
+      "selfDestructS": 0.0,
+      "damageScale": 0.95,
+      "source": "Soviet 7.62x54mmR ShKAS T-46 green tracer (9.6 g, ~825 m/s)."
+    },
+    {
+      "id": "762-shkas-pz",
+      "caliberMm": 7.62,
+      "massKg": 0.0104,
+      "dragFactorM2PerKg": 0.00164,
+      "kind": "hei",
+      "penetrationMmRha": 6.0,
+      "explosiveMassKg": 0.0005,
+      "blastRadiusM": 0.25,
+      "incendiary": true,
+      "tracerColor": "none",
+      "tracerIgnitionDelayS": 0.0,
+      "tracerBurnS": 0.0,
+      "selfDestructS": 0.0,
+      "damageScale": 1.25,
+      "source": "Soviet 7.62x54mmR ShKAS PZ sighting-incendiary bullet (10.4 g)."
+    },
+    {
+      "id": "127-ub-b32-api",
+      "caliberMm": 12.7,
+      "massKg": 0.0483,
+      "dragFactorM2PerKg": 0.00096,
+      "kind": "api",
+      "penetrationMmRha": 25.0,
+      "explosiveMassKg": 0.0,
+      "blastRadiusM": 0.0,
+      "incendiary": true,
+      "tracerColor": "none",
+      "tracerIgnitionDelayS": 0.0,
+      "tracerBurnS": 0.0,
+      "selfDestructS": 0.0,
+      "damageScale": 1.20,
+      "source": "Soviet 12.7x108mm Berezin UB B-32 AP-Incendiary (48.3 g, ~850 m/s, ~25 mm RHA at 100 m)."
+    },
+    {
+      "id": "127-ub-mdz-hei",
+      "caliberMm": 12.7,
+      "massKg": 0.0410,
+      "dragFactorM2PerKg": 0.00105,
+      "kind": "hei",
+      "penetrationMmRha": 8.0,
+      "explosiveMassKg": 0.0038,
+      "blastRadiusM": 0.55,
+      "incendiary": true,
+      "tracerColor": "none",
+      "tracerIgnitionDelayS": 0.0,
+      "tracerBurnS": 0.0,
+      "selfDestructS": 0.0,
+      "damageScale": 1.35,
+      "source": "Soviet 12.7x108mm Berezin UB MDZ instant-action HEI (41 g, ~3.8 g PETN/incendiary fill)."
+    },
+    {
+      "id": "127-ub-bzt-apit",
+      "caliberMm": 12.7,
+      "massKg": 0.0440,
+      "dragFactorM2PerKg": 0.00100,
+      "kind": "api",
+      "penetrationMmRha": 22.0,
+      "explosiveMassKg": 0.0,
+      "blastRadiusM": 0.0,
+      "incendiary": true,
+      "tracerColor": "red",
+      "tracerIgnitionDelayS": 0.040,
+      "tracerBurnS": 2.00,
+      "selfDestructS": 0.0,
+      "damageScale": 1.15,
+      "source": "Soviet 12.7x108mm Berezin UB BZT AP-Incendiary Tracer (44 g, crimson-red tracer)."
     }
   ],
   "belts": [
@@ -722,6 +807,16 @@
       "id": "lw-mgff",
       "rounds": [ "20mm-mgff-minengeschoss", "20mm-mgff-minengeschoss", "20mm-mgff-heit-sd", "20mm-mgff-api" ],
       "source": "Luftwaffe 20x80mmRB MG FF/M 30-rd drum mix (2x M-Geschoss, HEI-T Zerleger, AP-I)."
+    },
+    {
+      "id": "vvs-shkas",
+      "rounds": [ "762-shkas-api", "762-shkas-pz", "762-shkas-ball", "762-shkas-t46" ],
+      "source": "VVS 1943-45 7.62 mm ShKAS combat belt (B-32 API / PZ HEI / L Ball / T-46 Tracer)."
+    },
+    {
+      "id": "vvs-ub-127",
+      "rounds": [ "127-ub-b32-api", "127-ub-mdz-hei", "127-ub-b32-api", "127-ub-bzt-apit" ],
+      "source": "VVS 1943-45 12.7 mm Berezin UB/UBT combat belt (B-32 API / MDZ HEI / B-32 API / BZT API-T)."
     }
   ]
 }

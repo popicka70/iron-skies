@@ -344,15 +344,16 @@ public sealed partial class AircraftVisual : Node3D
             return;
         }
 
-        // Ground panels directly against the Ju 88 A-4 lower wing skin outboard of nacelles (|X| = 3.9..5.65).
-        float xIn = 3.95f;
-        float xOut = 5.60f;
-        float zHinge = -0.32f;
-        float yIn = SampleWingLowerY(xIn, zHinge, fallbackY: 1.11f);
-        float yOut = SampleWingLowerY(xOut, zHinge, fallbackY: 1.24f);
+        // Ground panels directly against the lower wing skin outboard of engine nacelles.
+        bool isPe2 = string.Equals(_aircraftId, "pe2", StringComparison.Ordinal);
+        float xIn = isPe2 ? 3.05f : 3.95f;
+        float xOut = isPe2 ? 4.70f : 5.60f;
+        float zHinge = isPe2 ? -0.35f : -0.32f;
+        float yIn = SampleWingLowerY(xIn, zHinge, fallbackY: isPe2 ? -0.10f : 1.11f);
+        float yOut = SampleWingLowerY(xOut, zHinge, fallbackY: isPe2 ? 0.08f : 1.24f);
         float span = MathF.Sqrt((xOut - xIn) * (xOut - xIn) + (yOut - yIn) * (yOut - yIn));
         float dihedral = MathF.Atan2(yOut - yIn, xOut - xIn);
-        const float chord = 0.42f;
+        float chord = isPe2 ? 0.36f : 0.42f;
         float xMid = 0.5f * (xIn + xOut);
         float yMid = 0.5f * (yIn + yOut) - 0.022f;
 
@@ -422,11 +423,13 @@ public sealed partial class AircraftVisual : Node3D
 
     private float SampleWingLowerY(float absX, float targetZ, float fallbackY)
     {
-        if (_model?.FindChild("ExteriorSkin", true, false) is not MeshInstance3D skin || skin.Mesh is not Mesh mesh)
+        MeshInstance3D? skin = _model?.FindChild("ExteriorSkin", true, false) as MeshInstance3D
+            ?? _model?.FindChild("ExteriorStatic", true, false) as MeshInstance3D;
+        if (skin is null || skin.Mesh is not Mesh mesh)
         {
             return fallbackY;
         }
-        Transform3D xform = skin.Transform;
+        Transform3D xform = _model is not null ? GetTransformRelativeTo(_model, skin) : skin.Transform;
         float minY = float.PositiveInfinity;
         for (int s = 0; s < mesh.GetSurfaceCount(); s++)
         {

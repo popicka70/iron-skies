@@ -16,8 +16,8 @@ public sealed class BallisticsAndBeltsTests
     public void AmmunitionCatalogue_LoadsAllCartridgesAndBelts()
     {
         AmmunitionCatalogue catalogue = LoadCatalogue();
-        Assert.Equal(38, catalogue.AmmunitionCount);
-        Assert.Equal(15, catalogue.BeltCount);
+        Assert.Equal(43, catalogue.AmmunitionCount);
+        Assert.Equal(17, catalogue.BeltCount);
 
         Assert.True(catalogue.TryGetBelt("raf-hispano-1944", out BeltDefinition hispano));
         Assert.Equal(4, hispano.Rounds.Length);

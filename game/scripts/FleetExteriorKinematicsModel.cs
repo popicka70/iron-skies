@@ -185,7 +185,7 @@ public static class FleetExteriorKinematicsModel
             or "fw190-a8" or "fw190-d9" or "halifax-b3" or "he111-h16"
             or "ju52-3m" or "ju88-a4" or "lancaster-b1" or "me262-a1a"
             or "mosquito-fb6" or "p38j" or "p47b" or "p47d-25" or "p51d-25"
-            or "hurricane-mk2b" or "spitfire-mk14" or "spitfire-mk2a" or "tempest-v" or "typhoon-1b" or "wellington-bx" or "ho229-v3" or "me163-b1a" => true,
+            or "hurricane-mk2b" or "spitfire-mk14" or "spitfire-mk2a" or "tempest-v" or "typhoon-1b" or "wellington-bx" or "ho229-v3" or "me163-b1a" or "pe2" => true,
         _ => false,
     };
 
@@ -794,6 +794,24 @@ public static class FleetExteriorKinematicsModel
             InnerMaxUpDeg: 12.0f,
             InnerMaxDownDeg: 12.0f));
 
+    // Petlyakov Pe-2FT (twin Klimov VK-105PF dive bomber; twin endplate vertical fins/rudders
+    // with vertical hinge at X=+-2.500 m, tapered wing ailerons/flaps, split elevators, concentric
+    // wheels at origin, fixed multi-pane greenhouse canopy).
+    private static readonly KinematicsProfile ProfilePe2 = BuildProfile(
+        aileronUpDeg: 22.0f, aileronDownDeg: 18.0f,
+        elevatorUpDeg: 25.0f, elevatorDownDeg: 20.0f,
+        rudderMaxDeg: 25.0f,
+        hasTwinRudder: true,
+        slidingCanopyTravelM: 0.0f,
+        aileronLeft: H(0.9882f, -0.0905f, 0.1239f),
+        elevatorLeft: H(0.9958f, -0.0896f, 0.0174f),
+        rudderLeftOrSingle: H(0.0f, 1.0f, 0.0f),
+        radiator: RadiatorSpec.None,
+        mainWheelLeft: W(0.450f),
+        thirdWheel: W(0.230f),
+        flapLeft: H(0.9868f, -0.0916f, 0.1339f),
+        flapMaxDeg: 45.0f);
+
     /// <summary>
     /// Resolves the calibrated kinematics profile for <paramref name="aircraftId"/>.
     /// Zero allocations.
@@ -832,6 +850,7 @@ public static class FleetExteriorKinematicsModel
         "wellington-bx" => ProfileWellingtonBx,
         "ho229-v3" => ProfileHo229v3,
         "me163-b1a" => ProfileMe163b1a,
+        "pe2" => ProfilePe2,
         _ => DefaultProfile,
     };
 

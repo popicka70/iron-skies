@@ -170,6 +170,12 @@ public static class OrdnanceTextureFactory
                 });
         }
 
+        if (rackStyle.StartsWith("der-", StringComparison.OrdinalIgnoreCase)
+            || rackStyle.StartsWith("bd-", StringComparison.OrdinalIgnoreCase))
+        {
+            return DarkSteel;
+        }
+
         return rackStyle.Equals("hvar-stub", StringComparison.OrdinalIgnoreCase)
             ? DarkSteel
             : (s_usPylon ??= new StandardMaterial3D
@@ -223,7 +229,9 @@ public static class OrdnanceTextureFactory
                     ? "lw-rlm02-sd-red"
                     : store.Id.StartsWith("pc-", StringComparison.Ordinal)
                         ? "lw-rlm02-pc-blue"
-                        : "us-od-he-yellow",
+                        : store.Id.StartsWith("fab-", StringComparison.Ordinal)
+                            ? "vvs-grey-fab"
+                            : "us-od-he-yellow",
     };
 
     private static Dictionary<string, PaintSpec> BuildPaintSpecs() => new(StringComparer.Ordinal)
@@ -326,6 +334,11 @@ public static class OrdnanceTextureFactory
             new BandSpec(0.18f, 0.016f, RafWhiteBand),
         }),
         ["lw-rlm76"] = new(LwRlm76, LwRlm76.Darkened(0.04f), 0.50f, 0.62f, 0.24f, 0.20f, 0.09f, false, false, Array.Empty<BandSpec>()),
+        ["vvs-grey-fab"] = new(ColorFromHex(0x5b625c), ColorFromHex(0x525852), 0.72f, 0.74f, 0.18f, 0.20f, 0.12f, false, false, new[]
+        {
+            new BandSpec(0.22f, 0.022f, LwYellow),
+            new BandSpec(0.32f, 0.012f, LwRed),
+        }),
     };
 
     private static Color DarkStrap() => ColorFromHex(0x3a3b38);

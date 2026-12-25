@@ -171,6 +171,10 @@ public static class OrdnanceRackBuilder
         {
             return "raf-carrier";
         }
+        if (aircraftId.StartsWith("pe2", StringComparison.Ordinal))
+        {
+            return "vvs-der";
+        }
         return aircraftId.StartsWith("p38", StringComparison.Ordinal) ? "us-pylon-b10" : "us-pylon-b7";
     }
 
@@ -197,6 +201,7 @@ public static class OrdnanceRackBuilder
                 BuildSlipperFlushPlate(parent, storeCenter, r, steel, gun);
                 break;
             case "raf-carrier":
+            case "vvs-der":
                 BuildStreamlinedPylon(parent, new Vector3(storeCenter.X, topY, storeCenter.Z), 0.72f, 0.13f, 0.15f, r, bodyMat, steel, isLuftwaffe: false);
                 break;
             case "pvc-1006":
