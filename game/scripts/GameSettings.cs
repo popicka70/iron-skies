@@ -31,8 +31,10 @@ public static class GameSettings
     public static string SingleWeather { get; set; } = "";
     /// <summary>Persisted seed for generated Single Player weather situations (0 = fresh seed on first launch).</summary>
     public static ulong SingleWeatherSeed { get; set; }
-    /// <summary>Persisted changing-weather toggle for generated Single Player weather situations.</summary>
+    /// <summary>Persisted changing-weather toggle for generated Single Player weather situations and semi-dynamic presets.</summary>
     public static bool SingleWeatherChanging { get; set; } = true;
+    /// <summary>Persisted semi-dynamic toggle when selecting a predefined weather preset (spec 0117).</summary>
+    public static bool SingleWeatherSemiDynamic { get; set; } = true;
     /// <summary>Persisted active layer on the Single Player continental weather map preview.</summary>
     public static WeatherMapLayer SingleWeatherMapLayer { get; set; } = WeatherMapLayer.Radar;
     /// <summary>Persisted Single Player time of day in UTC hours [0, 24].</summary>
@@ -123,6 +125,7 @@ public static class GameSettings
         SingleWeatherSeed = SinglePlayerMissionSettingsModel.ParseWeatherSeedSetting(
             config.GetValue("single_player", "weather_seed", "").AsString());
         SingleWeatherChanging = config.GetValue("single_player", "weather_changing", true).AsBool();
+        SingleWeatherSemiDynamic = config.GetValue("single_player", "weather_semi_dynamic", true).AsBool();
         SingleWeatherMapLayer = SinglePlayerMissionSettingsModel.ParseWeatherMapLayer(
             config.GetValue(
                 "single_player",
@@ -229,6 +232,7 @@ public static class GameSettings
             "weather_seed",
             SinglePlayerMissionSettingsModel.FormatWeatherSeedSetting(SingleWeatherSeed));
         config.SetValue("single_player", "weather_changing", SingleWeatherChanging);
+        config.SetValue("single_player", "weather_semi_dynamic", SingleWeatherSemiDynamic);
         config.SetValue(
             "single_player",
             "weather_map_layer",

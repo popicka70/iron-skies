@@ -34,6 +34,7 @@ public sealed class RegionalWeatherMap
     private readonly double _baseThunderstormActivity;
     private readonly WeatherRegion[] _regions;
     private readonly SynopticSystem[] _synopticSystems;
+    private readonly RegionalWeatherDynamics _dynamics;
 
     public RegionalWeatherMap(
         double surfaceWindSpeedMs,
@@ -53,7 +54,8 @@ public sealed class RegionalWeatherMap
         double thunderstormActivity = 0.0,
         WeatherRegion[]? regions = null,
         SynopticSystem[]? synopticSystems = null,
-        WeatherProfile? profile = null)
+        WeatherProfile? profile = null,
+        RegionalWeatherDynamics dynamics = default)
     {
         WeatherRegion.ValidateAtmosphericParameters(
             surfaceWindSpeedMs,
@@ -115,11 +117,14 @@ public sealed class RegionalWeatherMap
         }
 
         _synopticSystems = synopticSystems ?? SynopticFieldModel.BakeFromRegions(_regions);
+        dynamics.Validate();
+        _dynamics = dynamics;
     }
 
     public IReadOnlyList<WeatherRegion> Regions => _regions;
     public IReadOnlyList<SynopticSystem> SynopticSystems => _synopticSystems;
     public IReadOnlyList<CloudLayerSpec> BaselineCloudLayers => _baseCloudLayers;
+    public RegionalWeatherDynamics Dynamics => _dynamics;
 
     /// <summary>
     /// Samples the continuous synoptic mean sea-level pressure (hPa) at a WGS84 point.
@@ -129,7 +134,21 @@ public sealed class RegionalWeatherMap
     {
         if (_synopticSystems.Length > 0)
         {
-            return SynopticFieldModel.EvaluateAt(_synopticSystems, latDeg, lonDeg, simTimeSec).PressureHpa;
+            double evalLat = latDeg;
+            double evalLon = lonDeg;
+            double deltaHpa = 0.0;
+            if (_dynamics.IsActive && simTimeSec != 0.0)
+            {
+                _dynamics.AdvectLookup(latDeg, lonDeg, simTimeSec, out evalLat, out evalLon);
+                deltaHpa = _dynamics.EvaluateModulation(latDeg, lonDeg, simTimeSec).PressureDeltaHpa;
+            }
+
+            double pressure = SynopticFieldModel.EvaluateAt(_synopticSystems, evalLat, evalLon, simTimeSec).PressureHpa
+                + deltaHpa;
+            return DeterministicMath.Clamp(
+                pressure,
+                SynopticFieldModel.MinPressureHpa,
+                SynopticFieldModel.MaxPressureHpa);
         }
 
         WeatherSample sample = SampleAt(latDeg, lonDeg, WeatherMapPreviewModel.PreviewSampleAltM, simTimeSec, 0.0);
@@ -202,8 +221,15 @@ public sealed class RegionalWeatherMap
         double lat = DeterministicMath.Clamp(latDeg, -90.0, 90.0);
         double lon = WrapLongitudeDeg(lonDeg);
         double agl = altMslM - groundHeightM;
+        bool hasDynamics = _dynamics.IsActive && simTimeSec != 0.0;
+        double evalLat = lat;
+        double evalLon = lon;
+        if (hasDynamics)
+        {
+            _dynamics.AdvectLookup(lat, lon, simTimeSec, out evalLat, out evalLon);
+        }
 
-        if (_regions.Length == 0)
+        if (_regions.Length == 0 && !hasDynamics)
         {
             return SampleBaselineOnly(lat, lon, altMslM, agl, simTimeSec, groundHeightM);
         }
@@ -216,7 +242,7 @@ public sealed class RegionalWeatherMap
         for (int i = 0; i < _regions.Length; i++)
         {
             WeatherRegion region = _regions[i];
-            double distKm = GreatCircleDistanceKm(lat, lon, region.LatDeg, region.LonDeg);
+            double distKm = GreatCircleDistanceKm(evalLat, evalLon, region.LatDeg, region.LonDeg);
             double falloff = region.FalloffAtDistanceKm(distKm);
             if (falloff <= 0.0)
             {
@@ -229,7 +255,7 @@ public sealed class RegionalWeatherMap
         }
 
         // Fronts and vortex wind reach past the regions, or they would end at an invisible wall.
-        if (_synopticSystems.Length == 0 && (activeCount == 0 || totalInfluence <= 0.0))
+        if (!hasDynamics && _synopticSystems.Length == 0 && (activeCount == 0 || totalInfluence <= 0.0))
         {
             return SampleBaselineOnly(lat, lon, altMslM, agl, simTimeSec, groundHeightM);
         }
@@ -257,7 +283,7 @@ public sealed class RegionalWeatherMap
                     continue;
                 }
 
-                double distKm = GreatCircleDistanceKm(lat, lon, region.LatDeg, region.LonDeg);
+                double distKm = GreatCircleDistanceKm(evalLat, evalLon, region.LatDeg, region.LonDeg);
                 if (region.FalloffAtDistanceKm(distKm) > 0.0)
                 {
                     hasAnyVisibility = true;
@@ -327,7 +353,7 @@ public sealed class RegionalWeatherMap
         for (int i = 0; i < _regions.Length; i++)
         {
             WeatherRegion region = _regions[i];
-            double distKm = GreatCircleDistanceKm(lat, lon, region.LatDeg, region.LonDeg);
+            double distKm = GreatCircleDistanceKm(evalLat, evalLon, region.LatDeg, region.LonDeg);
             double falloff = region.FalloffAtDistanceKm(distKm);
             if (falloff <= 0.0)
             {
@@ -389,8 +415,8 @@ public sealed class RegionalWeatherMap
         if (_synopticSystems.Length > 0)
         {
             ApplySynopticModulation(
-                lat,
-                lon,
+                evalLat,
+                evalLon,
                 altMslM,
                 agl,
                 simTimeSec,
@@ -403,6 +429,30 @@ public sealed class RegionalWeatherMap
                 ref rainIntensity,
                 ref snowIntensity,
                 ref thunderstorm);
+        }
+
+        if (hasDynamics)
+        {
+            ApplyDynamicsModulation(
+                lat,
+                lon,
+                simTimeSec,
+                ref windEast,
+                ref windNorth,
+                ref turbulence,
+                ref tempOffset,
+                ref airOffset,
+                ref freezingLevel,
+                ref lowCloud,
+                ref midCloud,
+                ref highCloud,
+                ref rainIntensity,
+                ref snowIntensity,
+                ref thunderstorm,
+                hasAnyVisibility,
+                ref extinctionSum,
+                ref fogTopNum,
+                ref fogTopDen);
         }
 
         Vec3 windEnu = new(windEast, windNorth, 0.0);
@@ -542,6 +592,84 @@ public sealed class RegionalWeatherMap
         {
             thunderstorm = syn.StormBoost;
         }
+    }
+
+    private void ApplyDynamicsModulation(
+        double lat,
+        double lon,
+        double simTimeSec,
+        ref double windEast,
+        ref double windNorth,
+        ref double turbulence,
+        ref double tempOffset,
+        ref double airOffset,
+        ref double freezingLevel,
+        ref CloudLayerSpec lowCloud,
+        ref CloudLayerSpec midCloud,
+        ref CloudLayerSpec highCloud,
+        ref double rainIntensity,
+        ref double snowIntensity,
+        ref double thunderstorm,
+        bool hasAnyVisibility,
+        ref double extinctionSum,
+        ref double fogTopNum,
+        ref double fogTopDen)
+    {
+        DynamicsModulation mod = _dynamics.EvaluateModulation(lat, lon, simTimeSec);
+
+        const double maxWindMs = 38.0;
+        RegionalWeatherDynamics.ApplyWind(windEast, windNorth, in mod, maxWindMs, out windEast, out windNorth);
+
+        turbulence = DeterministicMath.Clamp(turbulence * mod.WindSpeedScale, 0.0, 1.0);
+        tempOffset += mod.TempDeltaC;
+        airOffset += mod.TempDeltaC;
+        // ISA lapse rate is 6.5 C per 1,000 m (~153.85 m/C).
+        freezingLevel = DeterministicMath.Max(0.0, freezingLevel + mod.TempDeltaC * 153.84615384615384);
+
+        lowCloud = ModulateDeck(lowCloud, in mod);
+        midCloud = ModulateDeck(midCloud, in mod);
+        highCloud = ModulateDeck(highCloud, in mod);
+
+        rainIntensity = DeterministicMath.Clamp(rainIntensity * mod.PrecipScale, 0.0, 1.0);
+        snowIntensity = DeterministicMath.Clamp(snowIntensity * mod.PrecipScale, 0.0, 1.0);
+        thunderstorm = DeterministicMath.Clamp(thunderstorm * mod.StormScale, 0.0, 1.0);
+
+        if (hasAnyVisibility && extinctionSum > 0.0)
+        {
+            double effectiveVisScale = mod.VisibilityScale;
+            double currentVisKm = WeatherVisibility.KoschmiederConstant / extinctionSum / 1_000.0;
+            if (currentVisKm < 12.0 && mod.FogBurnoffFactor > 0.0)
+            {
+                double fogWeight = DeterministicMath.Clamp((12.0 - currentVisKm) / 10.0, 0.0, 1.0);
+                effectiveVisScale *= 1.0 + mod.FogBurnoffFactor * fogWeight * 4.5;
+            }
+
+            double adjustedVisKm = DeterministicMath.Clamp(currentVisKm * effectiveVisScale, 0.2, 120.0);
+            extinctionSum = WeatherVisibility.ExtinctionPerMeter(adjustedVisKm);
+        }
+
+        if (fogTopDen > 0.0 && mod.FogBurnoffFactor > 0.0)
+        {
+            double avgFogTop = fogTopNum / fogTopDen;
+            double lifted = avgFogTop * (1.0 + mod.FogBurnoffFactor * 0.35);
+            fogTopNum = lifted * fogTopDen;
+        }
+    }
+
+    private static CloudLayerSpec ModulateDeck(CloudLayerSpec deck, in DynamicsModulation mod)
+    {
+        if (!deck.IsActive)
+        {
+            return default;
+        }
+
+        double newCov = RegionalWeatherDynamics.ApplyCloudCoverage(deck.Coverage, deck.BaseMslM, in mod);
+        if (newCov <= 0.005)
+        {
+            return default;
+        }
+
+        return new CloudLayerSpec(deck.BaseMslM, deck.TopMslM, newCov, deck.IsStormCell);
     }
 
     private WeatherSample SampleBaselineOnly(
