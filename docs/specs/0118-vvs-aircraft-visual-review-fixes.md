@@ -67,6 +67,7 @@ P0 looks broken at chase distance, P1 is recognisably the wrong shape, P2 is det
 - [ ] **PE4** (P1) main gear too short, 0.2 to 0.3 m estimated from photos (no drawing with gear down). Level propeller clearance is only 0.035 m.
 - [ ] **PE5** (P1) no crew.
 - [ ] **PE6** (P2) nacelle tail cones about 0.6 m too long; white dashes along the leading edge; ragged propeller blade edges.
+- [x] **PE7** (data) both fixed guns named their shell mass `projectileMass`, a key the loader ignores, so they fired massless rounds without recoil. `RecoilTests` now checks every shipped fixed gun.
 
 ### P-39Q-15
 - [ ] **P39-1** (P1) the wing-root fillet splits behind the wing into two loose fins on each side. Photo p39q-8 shows one smooth fillet.
@@ -98,3 +99,4 @@ P0 looks broken at chase distance, P1 is recognisably the wrong shape, P2 is det
 ## Changelog
 
 - 2026-12-25: Created from the review.
+- 2026-12-25: IL1 to IL9 fixed. Added PE7 from the review document, which this list had missed.
