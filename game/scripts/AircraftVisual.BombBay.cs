@@ -430,8 +430,7 @@ public sealed partial class AircraftVisual : Node3D
         float minY = float.PositiveInfinity;
         for (int s = 0; s < mesh.GetSurfaceCount(); s++)
         {
-            var arrays = mesh.SurfaceGetArrays(s);
-            var verts = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array();
+            Vector3[] verts = MeshReadback.ReadVertices(mesh, s);
             for (int i = 0; i < verts.Length; i++)
             {
                 Vector3 p = xform * verts[i];

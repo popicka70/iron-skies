@@ -127,6 +127,7 @@
     <Compile Include="..\..\game\scripts\SortieDebriefModel.cs" Link="SortieDebriefModel.cs" />
     <Compile Include="..\..\game\scripts\World\PacingTraceModel.cs" Link="PacingTraceModel.cs" />
     <Compile Include="..\..\game\scripts\World\SchedulerWait.cs" Link="SchedulerWait.cs" />
+    <Compile Include="..\..\game\scripts\World\ArrayCacheFile.cs" Link="ArrayCacheFile.cs" />
   </ItemGroup>
 
   <ItemGroup>

@@ -57,6 +57,7 @@ related_specs:
   - "0089"
   - "0093"
   - "0111"
+  - "0112"
 ---
 
 # Rendering, Frame Pacing & London High Budgets
@@ -84,6 +85,7 @@ Streaming, GPU Early-Z, shader material consolidation, and GC-elimination rules 
 - **Reserve what a job holds:** block network lists are 44 B per vertex and a city block has over a thousand bridges; use `StructureNetwork.BridgeVertexCapacity`, not a flat reserve. Rent block buffers in `StructureStreamer.Decode`, never on the main thread.
 - **One background Gen2 0.5 s after the hand-off (`Main.PostLoadCollection.cs`):** the first frame lets go of about 1,300 native resources of the loading. Releasing them costs one frame of about 24 ms whenever the next Gen2 comes, so it is made to come at once.
 - **Aircraft types and new traffic never stall a frame (spec 0109):** at loading use `AircraftVisual.FinishAsyncPreloads`, in flight `RequestAsyncPreload` + `StepAsyncPreload`; `AircraftVisual.Warm` in flight costs 40-150 ms. Read meshes only through `MeshReadback` and wheels through `TyreContactProbe`, which keep the result. Trim new aircraft on a worker with `ObstacleCheckSuspended`, and attach them only when `StructureObstacleField.IsPrewarmed` says so.
+- **Local mesh cache (spec 0112):** `user://cache/aircraft-mesh/` holds the read-back surfaces of every type, keyed by a hash of the imported models; the menu makes missing files. Raise `AircraftMeshCache.Format` when `MeshSurfaceData` or the order of `CollectSurfaces` changes. Build code must read meshes through `MeshReadback`, or it waits for the GPU again. Use `ArrayCacheFile` for other data the game can compute itself; ship only what a player cannot make. Compare with `--no-mesh-cache`, and never benchmark a cold cache by accident: a new `XDG_DATA_HOME` starts empty.
 - **Vehicles, trains, ships and runways (spec 0111):** load vertex-coloured models only through `VertexColorModelLoader`, for all types behind the loading screen; the first vehicle of a type otherwise costs a frame of 20-60 ms. Bend draped meshes onto the globe on a worker before the first upload (`Airfield.Drape.cs`), never by reading them back.
 - **Per-aircraft work multiplies by traffic and 240 Hz (spec 0111):** 10 us per aircraft and tick is about 0.5 ms of a 60 Hz frame with 14 aircraft. A globe-to-map conversion costs about 1 us, so test the cheap bound first (`IObstacleField.MayHitWithin`), and take no lock on the ground-height path.
 - **A long frame without a cause:** look at `cpu_queue_ms` in the pacing trace first. It is the time the main thread waited for a CPU core because other programs (builds, `opentrack`) held them. Never measure frame times while another session builds.
