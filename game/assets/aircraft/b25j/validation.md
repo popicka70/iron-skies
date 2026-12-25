@@ -138,3 +138,15 @@ Verified by `FleetEnvelopeTests` (`240 Hz`, ISA calm air, clean config unless no
 | Roll rate (`1,000 m`, `300/450/600/700 km/h` IAS) | `19.2 / 26.5 / 25.9 / 23.2 °/s` (`700 km/h` = `23.2 °/s`) | Dynamic-pressure stiffening + class envelope |
 | Stall & spin (`3,000 m`) | Buffet margin `2.2°` (`12.4°` vs `14.5°` stall), `1G/3G` pre-stall `|p| = 1.9/0.0 °/s`, spin `max|r| = 19.5 °/s`, recovery loss `165.3 m` | Pre-stall buffet `1°–3°`, smooth break, loss `<= 300 m` |
 | Landing, trim & flat takeoff | `3 m/s` rebound `0.000 m`, rollout `Δhdg = 0.06°`, flap+gear `maxUpVz = 0.64 m/s`, takeoff `1183 m` (`tick 8150`, hash `FE7980776836D0F9`) | Rebound `< 0.50 m`, `Δhdg < 5.0°`, `maxUpVz <= 3.0 m/s` |
+
+## Spec 0098 Non-Pilot Crew & Gunner Stations (ADR-0049)
+
+Standard 6-man glass-nose B-25J-25-NC / RAF Mitchell Mk III (`HD358` NO-J) roster (`crew.json`, `gunners.json`, `b25j_stations.glb`):
+
+| Station | `CrewMemberId` | Mount / Sight | Armament & Ammo | Arc & Slew |
+| --- | --- | --- | --- | --- |
+| `bombardier` | `bombardier` | Framed glass nose, Norden M-9 / C-1 | Dual-role with `nose` | Unobstructed optical flat |
+| `top` | `flight_engineer` | Bendix Model R (A-9) electric dorsal, N-6A (`computingSight=false`) | 2 × .50 M2, 400 rpg | `[-180, 180]` / `[0, 85]`, `33/33 °/s`, twin-fin & cockpit cutouts |
+| `tail` | `tail_gunner` | Bell Type M-7 manual counterbalanced (`powered=false`), N-8 | 2 × .50 M2, 600 rpg | `[133, 227]` / `[-45, 45]`, `55/50 °/s` |
+| `waist_l` / `waist_r` | `radio_operator` | Staggered open-slipstream pintles, ring-and-bead | 1 × .50 M2 ea, 200 rpg | `[-130, -50]` / `[50, 130]`, `[-30, 35]`, `45/45 °/s` |
+| `nose` | `bombardier` | Nose-tip rubber ball-socket, ring-and-bead | 1 × .50 M2, 300 rpg | `[-40, 40]` / `[-30, 30]`, `45/45 °/s` |
