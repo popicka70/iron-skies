@@ -9,7 +9,7 @@ namespace IronSkies.Game;
 /// <summary>Render-only telemetry for individual fighter instrument fits.</summary>
 internal sealed class FighterCockpit
 {
-    internal enum Fit { Bf109, Bf109K4, Komet, Fw190, Fw190D9, Mustang, Thunderbolt, Typhoon, Me262, Lightning, Airacobra, Mosquito, Wellington, Bf110, Ar234, Havoc, Ju88, Mitchell, Marauder, He111, Skytrain, Fortress, Liberator, Lancaster, Halifax, TanteJu, VvsFighter, VvsTwin }
+    internal enum Fit { Bf109, Bf109K4, Ju87, Komet, Fw190, Fw190D9, Mustang, Thunderbolt, Typhoon, Me262, Lightning, Airacobra, Mosquito, Wellington, Bf110, Ar234, Havoc, Ju88, Mitchell, Marauder, He111, Skytrain, Fortress, Liberator, Lancaster, Halifax, TanteJu, VvsFighter, VvsTwin }
 
     private static readonly double[] SpeedMarks = [100, 150, 200, 300, 400, 500, 600, 700, 750];
     private static readonly float[] SpeedAngles = [-144, -132, -110, -60, -8, 44, 94, 132, 150];
@@ -144,7 +144,7 @@ internal sealed class FighterCockpit
         _gearUp = gearUp;
         _gearDown = gearDown;
         _flapLamps = flapLamps;
-        if (fit is Fit.Bf109 or Fit.Bf109K4 or Fit.Komet && root.FindChild("LowFuelLamp", true, false) is MeshInstance3D lowFuelMesh)
+        if (fit is Fit.Bf109 or Fit.Bf109K4 or Fit.Ju87 or Fit.Komet && root.FindChild("LowFuelLamp", true, false) is MeshInstance3D lowFuelMesh)
         {
             _lowFuelLamp = CreateLamp(new Color("#d99022"));
             lowFuelMesh.MaterialOverride = _lowFuelLamp;
@@ -192,6 +192,7 @@ internal sealed class FighterCockpit
             "bf110-g4" => (Fit.Bf110, "Bf 110 G-4"),
             "ar234-b2" => (Fit.Ar234, "Ar 234 B-2"),
             "a20g" => (Fit.Havoc, "A-20G Havoc"),
+            "ju87d" => (Fit.Ju87, "Ju 87 D-5 Stuka"),
             "ju88-a4" => (Fit.Ju88, "Ju 88 A-4"),
             "b25j" => (Fit.Mitchell, "B-25J Mitchell"),
             "b26b" => (Fit.Marauder, "B-26B Marauder"),
@@ -220,7 +221,7 @@ internal sealed class FighterCockpit
         var moving = new Dictionary<string, Node3D>();
         string[] required = fit switch
         {
-            Fit.Bf109 or Fit.Bf109K4 or Fit.Komet => [.. CommonMovingNodes, .. Bf109K4MovingNodes],
+            Fit.Bf109 or Fit.Bf109K4 or Fit.Ju87 or Fit.Komet => [.. CommonMovingNodes, .. Bf109K4MovingNodes],
             Fit.Mustang => [.. CommonMovingNodes, .. MustangMovingNodes],
             Fit.Airacobra => [.. CommonMovingNodes, .. Bf109MovingNodes],
             Fit.Thunderbolt => [.. CommonMovingNodes, .. ThunderboltMovingNodes],
@@ -269,7 +270,7 @@ internal sealed class FighterCockpit
 
         MeshInstance3D? Mesh(string name) => root.FindChild(name, true, false) as MeshInstance3D;
         var rearArmour = Mesh("RearArmourPane");
-        bool fixedGear = fit == Fit.TanteJu;
+        bool fixedGear = fit is Fit.TanteJu or Fit.Ju87;
         var gearUpMesh = Mesh("GearUp");
         var gearDownLeft = Mesh("GearDownLeft");
         var gearDownRight = Mesh("GearDownRight");
@@ -772,7 +773,7 @@ internal sealed class FighterCockpit
             {
                 SetAngle("NeedleTurn", Linear(sim.State.AngularVelocityBody.Z, -0.10472, 0.10472, -45, 45));
             }
-            if (_fit is Fit.Bf109 or Fit.Bf109K4 or Fit.Mustang or Fit.Airacobra)
+            if (_fit is Fit.Bf109 or Fit.Bf109K4 or Fit.Ju87 or Fit.Mustang or Fit.Airacobra)
             {
                 SetAngle("NeedleCoolant", Linear(sim.CoolantC, us ? 0 : 40, 140));
             }

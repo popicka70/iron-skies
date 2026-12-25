@@ -176,7 +176,7 @@ public static class ArmoredWindscreenOptics
     private static readonly string[] Ids =
     [
         "fw190-a8", "fw190-d9", "bf109-f2", "bf109-g6", "bf109-k4", "hurricane-mk2b", "il2m3", "yak9", "yak3", "spitfire-mk2a", "spitfire-mk9", "spitfire-mk14", "p51d-25",
-        "p47b", "p47d-25", "typhoon-1b", "tempest-v", "me262-a1a", "ho229-v3", "me163-b1a", "p38j", "p39q", "bf110-g4", "mosquito-fb6", "la5fn", "pe2",
+        "p47b", "p47d-25", "typhoon-1b", "tempest-v", "me262-a1a", "ho229-v3", "me163-b1a", "p38j", "p39q", "bf110-g4", "ju87d", "mosquito-fb6", "la5fn", "pe2",
     ];
 
     /// <summary>All aircraft with a modelled armoured windscreen, in database order.</summary>
@@ -225,6 +225,8 @@ public static class ArmoredWindscreenOptics
             // Bell P-39Q-15 (AN 01-110FP-1): 1½ in flat bullet-resistant glass behind curved outer windscreen.
             "p39q" => new("p39q", 1.5 * Inch, Glass, 0.0, 1.0, 56.1, SeparateInternal, High),
             "bf110-g4" => new("bf110-g4", 0.050, Glass, 0.0, 1.0, 54.0, Integral, Low),
+            // Junkers Ju 87 D-5: 50 mm integral flat Panzerglas armoured windscreen (D.(Luft) T. 2087 D-5).
+            "ju87d" => new("ju87d", 0.050, Glass, 0.0, 1.0, 42.2, Integral, Medium),
             "mosquito-fb6" => new("mosquito-fb6", 1.5 * Inch, Glass, 0.0, 1.0, 57.3, Integral, Low),
             // La-5FN: 55 mm laminated K-4 armoured front windscreen (NII VVS / Lavochkin manuals).
             "la5fn" => new("la5fn", 0.055, Glass, 0.0, 1.0, 48.0, Integral, High),

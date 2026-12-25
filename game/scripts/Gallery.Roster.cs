@@ -14,6 +14,7 @@ public sealed partial class Gallery
         new("bf109-f2", "Bf 109 F-2", "Messerschmitt Bf 109 F-2"),
         new("bf109-g6", "Bf 109 G-6", "Messerschmitt Bf 109 G-6"),
         new("bf109-k4", "Bf 109 K-4", "Messerschmitt Bf 109 K-4"),
+        new("ju87d", "Ju 87 D-5", "Junkers Ju 87 D-5 Stuka"),
         new("ju88-a4", "Ju 88 A-4", "Junkers Ju 88 A-4"),
         new("c47", "C-47A Skytrain", "Douglas C-47A Skytrain"),
         new("b26b", "B-26B Marauder", "Martin B-26B Marauder"),

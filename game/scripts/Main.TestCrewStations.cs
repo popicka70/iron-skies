@@ -32,6 +32,7 @@ public partial class Main : Node3D
         "halifax-b3",
         "wellington-bx",
         "he111-h16",
+        "ju87d",
         "ju88-a4",
         "bf110-g4",
         "ju52-3m",

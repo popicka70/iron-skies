@@ -1,0 +1,321 @@
+{
+  "id": "ju87d",
+  "displayName": "Junkers Ju 87 D-5 Stuka",
+  "notes": "Single Junkers Jumo 211J-1 inverted V-12 dive bomber with fixed trousered landing gear, slatted underwing dive brakes, and Jericho Trumpet sirens. Engineering estimate shaped to published Ju 87 D-5 performance; see validation.md.",
+  "aeroTable": "aero.csv",
+  "emptyMassKg": 4350.0,
+  "fuelMassKg": 800.0,
+  "fixedPayloadKg": 700.0,
+  "fuelTanks": [
+    {
+      "name": "Port Wing",
+      "arm": [
+        -0.15,
+        -1.15,
+        0.25
+      ],
+      "capacityKg": 400.0
+    },
+    {
+      "name": "Starboard Wing",
+      "arm": [
+        -0.15,
+        1.15,
+        0.25
+      ],
+      "capacityKg": 400.0
+    }
+  ],
+  "wingAreaM2": 33.6,
+  "wingSpanM": 15.0,
+  "meanChordM": 2.24,
+  "cl0": 0.36,
+  "clAlphaPerRad": 4.9,
+  "clElevatorPerRad": 0.16,
+  "clFlapsPerUnit": 0.48,
+  "alphaStallDeg": 16.0,
+  "stallBlendDeg": 3.0,
+  "cd0": 0.0296,
+  "oswaldEfficiency": 0.78,
+  "cdGear": 0.0,
+  "cdFlapsPerUnit": 0.075,
+  "cdRadiator": 0.003,
+  "cyBetaPerRad": 0.32,
+  "cm0": 0.025,
+  "cmAlphaPerRad": -0.62,
+  "cmElevatorPerRad": 0.42,
+  "cmQ": -13.5,
+  "clBetaPerRad": -0.09,
+  "clAileronPerRad": 0.042,
+  "clP": -0.78,
+  "cnBetaPerRad": 0.155,
+  "cnRudderPerRad": 0.055,
+  "cnR": -0.50,
+  "ixxKgM2": 16500.0,
+  "iyyKgM2": 24000.0,
+  "izzKgM2": 35000.0,
+  "maxStaticThrustN": 17000.0,
+  "fuelBurnKgPerSecondAtFullThrottle": 0.115,
+  "propellerEfficiency": 0.79,
+  "propellerDiameterM": 3.4,
+  "propellerInertiaKgM2": 14.5,
+  "rotation": "cw",
+  "cnAileronPerRad": -0.010,
+  "clRudderPerRad": 0.008,
+  "groundEffectStrength": 1.0,
+  "propwashLiftFactor": 0.34,
+  "propwashTailFactor": 0.28,
+  "criticalMach": 0.65,
+  "machTuckFactor": 0.35,
+  "buffetStrength": 0.045,
+  "wingDropStrength": 0.036,
+  "idleRpm": 500,
+  "maxRpm": 2600,
+  "engineSound": {
+    "layout": "v12",
+    "cylinders": 12,
+    "displacementL": 35.0,
+    "firingOrder": [
+      1,
+      9,
+      4,
+      11,
+      2,
+      7,
+      6,
+      10,
+      3,
+      8,
+      5,
+      12
+    ],
+    "exhaust": "stubs",
+    "outletCount": 12,
+    "outletDiameterM": 0.042,
+    "outletNote": "Six ejector stubs per cylinder bank along the Jumo 211J cowling flanks.",
+    "propRatio": 0.645,
+    "blades": 3,
+    "boostDrive": "gear",
+    "boostStages": 1,
+    "boostRatios": [
+      6.0,
+      8.8
+    ],
+    "boostVanes": 14,
+    "shiftM": 2800
+  },
+  "rpmLagSeconds": 1.5,
+  "maxManifoldPressureInHg": 41.5,
+  "boostLimitSeconds": 300,
+  "coolantMaxC": 120,
+  "oilMaxC": 95,
+  "mixtureLeaningEnabled": true,
+  "autoMixtureControl": true,
+  "trim": {
+    "elevator": true,
+    "aileron": false,
+    "rudder": true
+  },
+  "trimElevatorAuthority": 0.32,
+  "trimAileronAuthority": 0.1,
+  "trimRudderAuthority": 0.2,
+  "flapTravelSeconds": 10.0,
+  "gearTravelSeconds": 0.0,
+  "gear": [
+    {
+      "contact": [
+        0.851,
+        -1.5,
+        2.23
+      ],
+      "spring": 165000,
+      "damping": 39000,
+      "maxCompression": 0.42,
+      "rollingFriction": 0.03,
+      "lateralFriction": 0.9,
+      "braked": true,
+      "retractable": false,
+      "reboundDampingMultiplier": 2.6
+    },
+    {
+      "contact": [
+        0.851,
+        1.5,
+        2.23
+      ],
+      "spring": 165000,
+      "damping": 39000,
+      "maxCompression": 0.42,
+      "rollingFriction": 0.03,
+      "lateralFriction": 0.9,
+      "braked": true,
+      "retractable": false,
+      "reboundDampingMultiplier": 2.6
+    },
+    {
+      "contact": [
+        -6.731,
+        0.0,
+        1.03
+      ],
+      "spring": 55000,
+      "damping": 12000,
+      "maxCompression": 0.36,
+      "rollingFriction": 0.05,
+      "lateralFriction": 0.5,
+      "braked": false,
+      "steerable": true,
+      "retractable": false,
+      "reboundDampingMultiplier": 2.6
+    }
+  ],
+  "enginePowerHp": [
+    [
+      0,
+      1210
+    ],
+    [
+      1500,
+      1230
+    ],
+    [
+      2800,
+      1050
+    ],
+    [
+      4100,
+      1190
+    ],
+    [
+      4900,
+      1174
+    ],
+    [
+      6000,
+      920
+    ],
+    [
+      7300,
+      620
+    ],
+    [
+      8500,
+      360
+    ]
+  ],
+  "superchargerGears": [
+    {
+      "ratedPowerHp": 1230,
+      "fullThrottleHeightM": 1500.0,
+      "decayExponent": 1.1
+    },
+    {
+      "ratedPowerHp": 1190,
+      "fullThrottleHeightM": 4900.0,
+      "decayExponent": 1.45
+    }
+  ],
+  "weapons": [
+    {
+      "name": "MG 151/20 (L)",
+      "muzzleVelocity": 795,
+      "rpm": 700,
+      "ammo": 500,
+      "damage": 10,
+      "dispersion": 0.0035,
+      "projectileMassKg": 0.092,
+      "recoilGasFactor": 1.41,
+      "muzzle": [
+        1.38,
+        -1.98,
+        0.33
+      ],
+      "synchronized": false,
+      "beltId": "lw-mg151-mgeschoss"
+    },
+    {
+      "name": "MG 151/20 (R)",
+      "muzzleVelocity": 795,
+      "rpm": 700,
+      "ammo": 500,
+      "damage": 10,
+      "dispersion": 0.0035,
+      "projectileMassKg": 0.092,
+      "recoilGasFactor": 1.41,
+      "muzzle": [
+        1.38,
+        1.98,
+        0.33
+      ],
+      "synchronized": false,
+      "beltId": "lw-mg151-mgeschoss"
+    }
+  ],
+  "structuralHealth": 1450.0,
+  "convergenceDistanceM": 300.0,
+  "takeoff": {
+    "rotateSpeedMs": 42.0,
+    "takeoffPitchDeg": 9.5
+  },
+  "propellerGearRatio": 0.645,
+  "pFactorStrength": 0.45,
+  "slipstreamSwirlFactor": 1.0,
+  "slipstreamTorqueRecovery": 0.62,
+  "engineSideCantDeg": 0.8,
+  "engineDownThrustDeg": 0.4,
+  "finOffsetDeg": 2.1838,
+  "wingWashInDiffDeg": 0.0937,
+  "fixedElevatorTabBias": 0.03354,
+  "cyR": 0.3,
+  "cyP": -0.02,
+  "cyRudderPerRad": 0.12,
+  "clR": 0.04,
+  "clRPerCl": 0.24,
+  "cnP": 0.015,
+  "cnPPerCl": -0.07,
+  "cmAlphaDot": -2.8,
+  "aileronStiffeningQPa": 18000.0,
+  "elevatorStiffeningQPa": 22000.0,
+  "rudderStiffeningQPa": 20000.0,
+  "machControlRolloff": 1.1,
+  "propellerEfficiencySchedule": [
+    [
+      0.0,
+      0.01
+    ],
+    [
+      0.18,
+      0.46
+    ],
+    [
+      0.35,
+      0.68
+    ],
+    [
+      0.52,
+      0.76
+    ],
+    [
+      0.68,
+      0.79
+    ],
+    [
+      2.2,
+      0.79
+    ]
+  ],
+  "buffetOnsetMarginDeg": 2.6,
+  "wingDropBias": 0.1,
+  "wingDropBetaScaleDeg": 5.0,
+  "stallAileronWashout": 0.4,
+  "stallElevatorWashout": 0.32,
+  "cnAlphaSpin": 0.12,
+  "cmFlapsPerUnit": -0.085,
+  "cmGear": 0.0,
+  "vneIasMs": 166.7,
+  "criticalMachLimit": 0.65,
+  "limitLoadPositiveG": 6.5,
+  "limitLoadNegativeG": -2.5,
+  "vfeFlapsMs": 66.7,
+  "vleGearMs": 0.0
+}

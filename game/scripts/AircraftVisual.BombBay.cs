@@ -344,16 +344,17 @@ public sealed partial class AircraftVisual : Node3D
             return;
         }
 
-        // Ground panels directly against the lower wing skin outboard of engine nacelles.
-        bool isPe2 = string.Equals(_aircraftId, "pe2", StringComparison.Ordinal);
-        float xIn = isPe2 ? 3.05f : 3.95f;
-        float xOut = isPe2 ? 4.70f : 5.60f;
-        float zHinge = isPe2 ? -0.35f : -0.32f;
-        float yIn = SampleWingLowerY(xIn, zHinge, fallbackY: isPe2 ? -0.10f : 1.11f);
-        float yOut = SampleWingLowerY(xOut, zHinge, fallbackY: isPe2 ? 0.08f : 1.24f);
+        // Ground panels directly against the lower wing skin outboard of nacelles (Ju 88 / Pe-2) or gear/cannons (Ju 87).
+        (float xIn, float xOut, float zHinge, float fbIn, float fbOut, float chord) = _aircraftId switch
+        {
+            "ju87d" => (2.25f, 3.85f, -0.35f, -0.47f, -0.24f, 0.34f),
+            "pe2" => (3.05f, 4.70f, -0.35f, -0.10f, 0.08f, 0.36f),
+            _ => (3.95f, 5.60f, -0.32f, 1.11f, 1.24f, 0.42f),
+        };
+        float yIn = SampleWingLowerY(xIn, zHinge, fallbackY: fbIn);
+        float yOut = SampleWingLowerY(xOut, zHinge, fallbackY: fbOut);
         float span = MathF.Sqrt((xOut - xIn) * (xOut - xIn) + (yOut - yIn) * (yOut - yIn));
         float dihedral = MathF.Atan2(yOut - yIn, xOut - xIn);
-        float chord = isPe2 ? 0.36f : 0.42f;
         float xMid = 0.5f * (xIn + xOut);
         float yMid = 0.5f * (yIn + yOut) - 0.022f;
 

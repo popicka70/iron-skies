@@ -17,7 +17,7 @@ public sealed class InFlightStructuralFailureTests
     {
         string aircraftRoot = Path.Combine(AppContext.BaseDirectory, "aircraft");
         string[] dirs = Directory.GetDirectories(aircraftRoot);
-        Assert.Equal(39, dirs.Length);
+        Assert.Equal(40, dirs.Length);
 
         foreach (string dir in dirs)
         {

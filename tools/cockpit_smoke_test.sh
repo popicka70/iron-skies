@@ -90,6 +90,7 @@ case "$aircraft" in
   bf110-g4) hero="Bf 110 G-4" ;;
   ar234-b2) hero="Ar 234 B-2" ;;
   a20g) hero="A-20G Havoc" ;;
+  ju87d) hero="Ju 87 D-5 Stuka" ;;
   ju88-a4) hero="Ju 88 A-4" ;;
   b25j) hero="B-25J Mitchell" ;;
   b26b) hero="B-26B Marauder" ;;

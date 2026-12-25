@@ -125,4 +125,21 @@ public static partial class FleetExteriorKinematicsModel
         thirdWheel: W(0.230f),
         flapLeft: H(0.9868f, -0.0916f, 0.1339f),
         flapMaxDeg: 45.0f);
+
+    // Junkers Ju 87 D-5 Stuka (inverted gull wing, Junkers double-wing flaps & ailerons,
+    // fixed spatted main gear 0.395 m + fixed tailwheel 0.180 m, sliding pilot hood 0.62 m).
+    private static readonly KinematicsProfile ProfileJu87d = BuildProfile(
+        aileronUpDeg: 22.0f, aileronDownDeg: 14.0f,
+        elevatorUpDeg: 25.0f, elevatorDownDeg: 18.0f,
+        rudderMaxDeg: 28.0f,
+        hasTwinRudder: false,
+        slidingCanopyTravelM: 0.62f,
+        aileronLeft: H(0.9277f, -0.1189f, 0.3539f),
+        elevatorLeft: H(1.0f, 0.0f, 0.0f),
+        rudderLeftOrSingle: H(0.0f, 1.0f, 0.0f),
+        radiator: RadiatorSpec.None,
+        mainWheelLeft: W(0.395f),
+        thirdWheel: W(0.180f),
+        flapLeft: H(0.9775f, -0.0663f, 0.2000f),
+        flapMaxDeg: 40.0f);
 }

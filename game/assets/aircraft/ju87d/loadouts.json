@@ -1,0 +1,188 @@
+{
+  "loadouts": [
+    {
+      "name": "sc-500",
+      "releaseMode": "single",
+      "source": "Junkers Ju 87 D-5 standard Eastern Front precision dive-bombing fit: 1x SC 500 (500 kg) bomb on the centerline ETC 500/IXb swinging dive-bomb crutch (Abwurfgabel). Body-frame station measured against ju87d_lod0.glb belly.",
+      "stations": [
+        {
+          "store": "sc-500",
+          "count": 1,
+          "position": [
+            0.05,
+            0.0,
+            1.06
+          ],
+          "internal": false,
+          "rackStyle": "etc-500",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        }
+      ]
+    },
+    {
+      "name": "sc-1000",
+      "releaseMode": "single",
+      "source": "Junkers Ju 87 D-5 heavy bunker/anti-shipping dive fit: 1x SC 1000 (1,000 kg) 'Hermann' bomb on the centerline ETC 500/IXb crutch (short-range overload). Body-frame station measured against ju87d_lod0.glb belly.",
+      "stations": [
+        {
+          "store": "sc-1000",
+          "count": 1,
+          "position": [
+            0.05,
+            0.0,
+            1.14
+          ],
+          "internal": false,
+          "rackStyle": "etc-500",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        }
+      ]
+    },
+    {
+      "name": "sc-250+4x-sc50",
+      "releaseMode": "salvo",
+      "source": "Junkers Ju 87 D-5 close-support Eastern Front fit: 1x SC 250 centerline + 4x SC 50 underwing on ETC 50 racks outboard of dive brakes. Body-frame stations measured against ju87d_lod0.glb.",
+      "stations": [
+        {
+          "store": "sc-250",
+          "count": 1,
+          "position": [
+            0.05,
+            0.0,
+            1.02
+          ],
+          "internal": false,
+          "rackStyle": "etc-500",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "sc-50",
+          "count": 1,
+          "position": [
+            0.05,
+            -4.05,
+            0.39
+          ],
+          "internal": false,
+          "rackStyle": "etc-50",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "sc-50",
+          "count": 1,
+          "position": [
+            0.05,
+            4.05,
+            0.39
+          ],
+          "internal": false,
+          "rackStyle": "etc-50",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "sc-50",
+          "count": 1,
+          "position": [
+            0.0,
+            -4.55,
+            0.31
+          ],
+          "internal": false,
+          "rackStyle": "etc-50",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "sc-50",
+          "count": 1,
+          "position": [
+            0.0,
+            4.55,
+            0.31
+          ],
+          "internal": false,
+          "rackStyle": "etc-50",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        }
+      ]
+    },
+    {
+      "name": "sc-500+4x-sc50",
+      "releaseMode": "salvo",
+      "source": "Junkers Ju 87 D-5 maximum tactical Eastern Front dive fit: 1x SC 500 centerline + 4x SC 50 underwing on ETC 50 racks (700 kg total ordnance, gross 6,550 kg <= 6,600 kg MTOW). Body-frame stations measured against ju87d_lod0.glb.",
+      "stations": [
+        {
+          "store": "sc-500",
+          "count": 1,
+          "position": [
+            0.05,
+            0.0,
+            1.06
+          ],
+          "internal": false,
+          "rackStyle": "etc-500",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "sc-50",
+          "count": 1,
+          "position": [
+            0.05,
+            -4.05,
+            0.39
+          ],
+          "internal": false,
+          "rackStyle": "etc-50",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "sc-50",
+          "count": 1,
+          "position": [
+            0.05,
+            4.05,
+            0.39
+          ],
+          "internal": false,
+          "rackStyle": "etc-50",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "sc-50",
+          "count": 1,
+          "position": [
+            0.0,
+            -4.55,
+            0.31
+          ],
+          "internal": false,
+          "rackStyle": "etc-50",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "sc-50",
+          "count": 1,
+          "position": [
+            0.0,
+            4.55,
+            0.31
+          ],
+          "internal": false,
+          "rackStyle": "etc-50",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        }
+      ]
+    }
+  ]
+}

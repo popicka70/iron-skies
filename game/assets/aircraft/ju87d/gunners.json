@@ -1,0 +1,75 @@
+{
+  "notes": "Junkers Ju 87 D-5 Stuka rear B-Stand gunner (D.(Luft) T. 2087 D-5). Twin 7.92 mm MG 81Z flexible mount on GSL-K 81Z curved rail at the aft greenhouse cutout, 1,000 rounds per barrel (2,000 total) belt-fed. Body frame +X forward, +Y right, +Z down, origin at CoG. Vertical tail fin at X = -6.96 m, Z = -1.73 m is masked by a dedicated aft occlusion cone.",
+  "mounts": [
+    {
+      "name": "rear",
+      "pivot": [
+        -2.664,
+        0.0,
+        -0.79
+      ],
+      "gun": {
+        "name": "MG 81Z",
+        "muzzleVelocity": 760,
+        "rpm": 1600,
+        "ammo": 1000,
+        "damage": 2.5,
+        "dispersion": 0.005,
+        "projectileMass": 0.0115,
+        "beltId": "lw-mg81-def"
+      },
+      "count": 2,
+      "barrelLengthM": 0.56,
+      "barrelLateralOffsetsM": [
+        -0.045,
+        0.045
+      ],
+      "azimuth": [
+        120,
+        240
+      ],
+      "elevation": [
+        -8,
+        70
+      ],
+      "startAzimuthDeg": 180,
+      "startElevationDeg": 18,
+      "traverse": 75,
+      "elevationRate": 65,
+      "powered": false,
+      "computingSight": false,
+      "crew": [
+        -2.1,
+        0.0,
+        -0.58
+      ],
+      "crewMemberId": "crew_gunner",
+      "feedKind": "belt",
+      "sightKind": "RingAndBead",
+      "isOpenSlipstream": false,
+      "planformNormPos": [
+        0.5,
+        0.54
+      ],
+      "occlusion": [
+        {
+          "direction": [
+            1,
+            0,
+            0
+          ],
+          "halfAngle": 40
+        },
+        {
+          "direction": [
+            -0.996,
+            0.0,
+            -0.09
+          ],
+          "halfAngle": 9
+        }
+      ],
+      "source": "D.(Luft) T. 2087 D-5 rear B-Stand GSL-K 81Z: twin 7.92 mm MG 81Z, 1,000 rpg (2,000 total) belt boxes, az +-60 deg ([120, 240]), el [-8, +70], Kreiskorn ring-and-bead sight, single vertical fin cutout."
+    }
+  ]
+}

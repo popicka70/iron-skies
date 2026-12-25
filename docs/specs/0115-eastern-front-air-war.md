@@ -1,6 +1,6 @@
 # 0115 — Eastern Front Air War Expansion & Shared VVS/Axis Foundation
 
-**Status:** active
+**Status:** done
 **Updated:** 2026-12-25
 **Area:** flight-model, combat, audio, aircraft art, rendering, aircraft data, tools, docs
 
@@ -27,10 +27,11 @@ existing aircraft bit-identical.
 
 ## Current State
 
-- **Existing fleet:** 33 flyable Western Front / Europe aircraft (10 RAF, 10 USAAF, 13
-  Luftwaffe) with 4K PBR exteriors, Spec 0016 hero cockpits, Spec 0061 bombing systems, and
-  Spec 0091–0093 ballistics/tracers. `TrafficFaction.Soviet` already exists in
-  `src/IronSkies.FlightModel/Traffic/AirTrafficPlan.cs`.
+- **Shipped fleet (40 flyable aircraft):** All 33 Western Front aircraft (10 RAF, 10 USAAF, 13
+  Luftwaffe) plus all 7 Eastern Front Wave 3 aircraft (`la5fn`, `p39q`, `yak9`, `yak3`, `il2m3`,
+  `pe2`, `ju87d`) — 10 RAF, 10 USAAF, 14 Luftwaffe, and 6 VVS — with 4K BC7 PBR exteriors,
+  0-defect Spec 0016 hero cockpits, Spec 0095 defensive gunner station GLBs (`il2m3`, `pe2`,
+  `ju87d`), Spec 0061 bombing systems, and Spec 0091–0093 ballistics/tracers.
 - **Forensic 3D base meshes already staged (clean CC BY 4.0):**
   - `art/reference-models/la5-manilov/la5.glb` (`manilov.ap`, Sketchfab
     `c57d2bcc90bc4184aaebf8d009122a87`, 34,247 tris, early razorback La-5 requiring rear-deck
@@ -144,17 +145,21 @@ existing aircraft bit-identical.
    - Add `CockpitLightingNation.Vvs` (`SpitfireCockpitMotionModel.cs`, `GalleryShowcaseModel.cs`),
      `FighterCockpit.Fit.VvsFighter` metric panel fit, and `assets/aircraft/*/bombing.json` in
      `tools/gen_export_presets.py` / `game/export_presets.cfg`.
-2. [ ] **First VVS Fighters (`la5fn`, `yak9`):** Adapt vetted CC BY 4.0 base meshes
-   (`la5-manilov` cut down to La-5FN bubble canopy; `yak9-starpovich` smooth-refined), author
-   Protected ADR-0015 4K VVS skins, hero metric cockpits (`Fit.VvsFighter`), validated FDMs, and
-   gallery/cockpit QA.
-3. [ ] **Shturmovik & Stuka (`il2m3`, `ju87d`):** Stage & forensically vet CC0/CC BY meshes (or
-   blueprint lofts), wire `il2m3` rear UBT gunner + `vvs-vya23`/`fab-*`/`rs-82`/`rs-132` loadouts
-   and `ju87d` dive brakes + `hasDiveSiren: true` + `lw-bk37-at` anti-tank pod loadout.
-4. [ ] **Wave 3 Completion (`yak3`, `p39q`, `pe2`):** Deliver Yak-3, VVS Lend-Lease P-39Q
-   (`usaaf-37mm-m4`), and twin-engine Pe-2 dive bomber with defensive gunners.
-5. [ ] **Fleet Integration & Golden Sweep:** Reconcile fleet count assertions, `takeoff_goldens.json`,
-   Eastern Front mission pairings (`Main.WorldBuild.cs`), and run full 13-check `tools/run_gates.sh`.
+2. [x] **First VVS Fighters (`la5fn`, `yak9`):** Adapted vetted CC BY 4.0 base meshes
+   (`la5-manilov` cut down to La-5FN bubble canopy, PR #36; `yak9-starpovich` smooth-refined,
+   PR #39), authored Protected ADR-0015 4K VVS skins, hero metric cockpits (`Fit.VvsFighter`),
+   validated FDMs, and gallery/cockpit QA.
+3. [x] **Shturmovik & Stuka (`il2m3`, `ju87d`):** Forensically vetted CC0 `mgg8` meshes, wired
+   `il2m3` rear UBT gunner + `il2m3_stations.glb` + `vvs-vya23`/`fab-*`/`rs-82`/`rs-132` loadouts
+   (PR #42) and `ju87d` slatted dive brakes + `hasDiveSiren: true` + `ju87d_stations.glb` + SC
+   500/1000 dive-bomber loadouts (zero banned tail emblems).
+4. [x] **Wave 3 Completion (`yak3`, `p39q`, `pe2`):** Delivered Yak-3 (PR #40), VVS Lend-Lease
+   P-39Q (`usaaf-37mm-m4`, PR #38), and twin-engine Pe-2FT dive bomber with 4 defensive gunner
+   stations (`pe2_stations.glb`, `Fit.VvsTwin`, PR #43).
+5. [x] **Fleet Integration & Golden Sweep:** Reconciled all 40-aircraft fleet counts,
+   `takeoff_goldens.json`, `AirTrafficPlan` IDs (`205u`, `305u`–`310u`), `FleetExteriorKinematicsModel.Wave3.cs`,
+   `Main.WorldBuild.cs` pairings, `check_crew_stations.py --require-all` (40 aircraft / 16 `*_stations.glb`),
+   and full 14-check `tools/run_gates.sh`.
 
 ## Acceptance and Verification
 
@@ -198,9 +203,9 @@ set -o pipefail; tools/run_gates.sh --changed origin/main
 
 ## Remaining Work
 
-1. Land `feature/0115-eastern-front-foundation` onto `main` after verifier review.
-2. Complete Steps 2–5 (`la5fn`, `yak9`, `il2m3`, `ju87d`, `yak3`, `p39q`, `pe2`) against the
-   canonical IDs and VVS cockpit contracts established here.
+None — Steps 1–5 are complete (fleet expanded from `33` to **`40` flyable aircraft**). Follow-on
+Wave 3 types (`mc205`, `hurricane-2c`, etc.) and optional Ju 87 G `lw-bk37-at` anti-tank gun-pod
+loadout remain tracked in [Spec 0011](0011-aircraft-roster.md).
 
 ## Changelog
 
@@ -209,3 +214,8 @@ set -o pipefail; tools/run_gates.sh --changed origin/main
   (`45`) with procedural FAB/RS meshes, RO rails, and PBR textures, Eastern Front gun-calibre audio
   and data-gated Ju 87 *Jericho-Trompete* dive-siren hook, `CockpitLightingNation.Vvs` +
   `Fit.VvsFighter`, and `bombing.json` export preset inclusion.
+- 2026-12-25 — Wave 3 Eastern Front integration (`PR #35` foundation, `PR #36` `la5fn`, `PR #38`
+  `p39q`, `PR #39` `yak9`, `PR #40` `yak3`, `PR #42` `il2m3`, `PR #43` `pe2`, `feature/0011-ju87d`
+  `ju87d`) — Completed Steps 2–5 and expanded the shipped fleet from `33` to **`40` aircraft**
+  with full 14-check merge gates green and `check_crew_stations.py --require-all` passing across
+  all 40 aircraft (16 `*_stations.glb`).
