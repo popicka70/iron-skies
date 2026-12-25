@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """What runs, what is merged, what is rebuilt: read from Git and the disk, never from memory.
 
-    status.py             jobs, worktrees, branches with unmerged work, game build, gate
-    status.py --remote    also open pull requests (GitHub)
+    status.py                 jobs, worktrees, branches with unmerged work, game build, gate
+    status.py --remote        also open pull requests (GitHub)
     status.py --next-number   first spec and ADR number that no branch uses (fetches origin)
+    status.py --check-imports verify game/.godot/imported has every tracked .import dest_file
 
 Use its output for the final report and for a handover; do not keep a written status table.
 """
@@ -12,6 +13,7 @@ from __future__ import annotations
 
 import argparse
 from datetime import datetime
+import hashlib
 from pathlib import Path
 import re
 import subprocess
@@ -24,6 +26,11 @@ from jobs import table  # noqa: E402
 ROOT = Path(__file__).resolve().parents[2]
 DLL = "game/.godot/mono/temp/bin/Debug/IronSkies.Game.dll"
 IMPORTED = "game/.godot/imported"
+IMPORT_CMD = 'XDG_DATA_HOME="$PWD/build/gates/xdg" godot --headless --path game --import'
+_DEST_FILES_RE = re.compile(r"^dest_files=\[(.*?)\]", re.M | re.S)
+_RES_PATH_RE = re.compile(r'"(res://[^"]+)"')
+_IMPORT_STEM_RE = re.compile(r"^(.+-[0-9a-f]{32})\.[^/]+$")
+_SOURCE_MD5_RE = re.compile(r'^source_md5="([0-9a-f]{32})"', re.M)
 
 
 def git(*args: str, cwd: Path = ROOT) -> str:
@@ -46,6 +53,83 @@ def _newest(checkout: Path, *patterns: str) -> tuple[float, str]:
     return best
 
 
+def _glslinc_change_time(checkout: Path) -> tuple[float, str]:
+    """Latest real change time of tracked *.glslinc files (commit time when clean, mtime when dirty)."""
+    incs = git("ls-files", "--", "game/assets/shaders/*.glslinc", cwd=checkout).splitlines()
+    if not incs:
+        return (0.0, "")
+    dirty = set(git("diff", "--name-only", "--", *incs, cwd=checkout).splitlines())
+    dirty |= set(git("diff", "--name-only", "--cached", "--", *incs, cwd=checkout).splitlines())
+    best = (0.0, "")
+    for rel in incs:
+        try:
+            if rel in dirty:
+                ts = (checkout / rel).stat().st_mtime
+            else:
+                raw = git("log", "-1", "--format=%ct", "--", rel, cwd=checkout)
+                ts = float(raw) if raw else (checkout / rel).stat().st_mtime
+            best = max(best, (ts, rel))
+        except (OSError, ValueError):
+            continue
+    return best
+
+
+def import_cache_issues(checkout: Path) -> list[str]:
+    """Check that every tracked non-terrain .import has its dest_files and current source_md5."""
+    imports = git("ls-files", "--", "game/*.import", ":!game/assets/terrain/**", cwd=checkout).splitlines()
+    if not imports:
+        return []
+    imported = checkout / IMPORTED
+    if not imported.is_dir():
+        return [f"import cache missing ({IMPORT_CMD})"]
+    missing: list[str] = []
+    stale: list[str] = []
+    for rel in imports:
+        imp = checkout / rel
+        if not imp.is_file():
+            continue
+        m = _DEST_FILES_RE.search(imp.read_text(encoding="utf-8", errors="replace"))
+        if not m:
+            continue
+        dests = _RES_PATH_RE.findall(m.group(1))
+        if not dests:
+            continue
+        src = Path(str(imp)[:-7])
+        src_mtime = src.stat().st_mtime if src.is_file() else 0.0
+        need_hash = False
+        for dest in dests:
+            target = checkout / "game" / dest.removeprefix("res://")
+            if not target.is_file():
+                missing.append(dest)
+                need_hash = False
+                break
+            if src_mtime > target.stat().st_mtime:
+                need_hash = True
+        if need_hash and dests[0].startswith("res://.godot/imported/"):
+            sm = _IMPORT_STEM_RE.match(dests[0].removeprefix("res://.godot/imported/"))
+            if sm:
+                md5_path = imported / f"{sm.group(1)}.md5"
+                if not md5_path.is_file():
+                    stale.append(rel[:-7])
+                else:
+                    mm = _SOURCE_MD5_RE.search(md5_path.read_text(encoding="utf-8", errors="replace"))
+                    if not mm or mm.group(1) != hashlib.md5(src.read_bytes()).hexdigest():
+                        stale.append(rel[:-7])
+    out: list[str] = []
+    if missing:
+        out.append(f"import cache INCOMPLETE: {len(missing)} missing file(s) (e.g. {missing[0]}) ({IMPORT_CMD})")
+    if stale:
+        out.append(f"import cache STALE: {len(stale)} asset(s) changed since import (e.g. {stale[0]}) ({IMPORT_CMD})")
+    newest_inc, inc_source = _glslinc_change_time(checkout)
+    cloud_res = list(imported.glob("volumetric_clouds_*.res"))
+    if newest_inc and cloud_res and newest_inc > min(f.stat().st_mtime for f in cloud_res):
+        out.append(
+            f"compute shader cache STALE: {inc_source} is newer than volumetric_clouds_*.res "
+            f"(rm -f game/.godot/imported/volumetric_clouds_*.{{res,md5}} && {IMPORT_CMD})"
+        )
+    return out
+
+
 def build_state(checkout: Path) -> list[str]:
     """Problems with the compiled game and the import cache of a checkout; empty when fresh."""
     out = []
@@ -55,12 +139,7 @@ def build_state(checkout: Path) -> list[str]:
         out.append("game not built (dotnet build game/IronSkies.Game.csproj)")
     elif newest > dll.stat().st_mtime:
         out.append(f"game build is STALE: {source} is newer (dotnet build game/IronSkies.Game.csproj)")
-    imported = checkout / IMPORTED
-    if imported.is_dir():
-        stamp = max((f.stat().st_mtime for f in imported.glob("*.glb-*.scn")), default=0.0)
-        newest, source = _newest(checkout, "game/assets/*.glb")
-        if stamp and newest > stamp:
-            out.append(f'import cache may be STALE: {source} is newer (XDG_DATA_HOME="$PWD/build/gates/xdg" godot --headless --path game --import)')
+    out += import_cache_issues(checkout)
     return out
 
 
@@ -108,7 +187,13 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--remote", action="store_true")
     parser.add_argument("--next-number", action="store_true")
+    parser.add_argument("--check-imports", action="store_true")
     args = parser.parse_args(argv)
+    if args.check_imports:
+        issues = import_cache_issues(ROOT)
+        for line in issues:
+            print(line)
+        return 1 if issues else 0
     if args.next_number:
         git("fetch", "-q", "origin")
         print(f"spec {next_number('specs')}\nadr {next_number('adr')}")

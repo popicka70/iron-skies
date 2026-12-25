@@ -125,6 +125,80 @@ class StatusTests(unittest.TestCase):
                 (specs / "0007-c.md").write_text("c")
                 self.assertEqual(status.next_number("specs"), "0008")
 
+    def test_import_cache_issues_catches_missing_bptc_stale_md5_and_glslinc(self) -> None:
+        import hashlib
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            model_dir = root / "game" / "assets" / "aircraft" / "b24j" / "model"
+            shader_dir = root / "game" / "assets" / "shaders"
+            imported = root / "game" / ".godot" / "imported"
+            for d in (model_dir, shader_dir, imported):
+                d.mkdir(parents=True)
+
+            def git(*args: str) -> None:
+                subprocess.run(["git", "-C", tmp, "-c", "user.name=t", "-c", "user.email=t@example.invalid",
+                                "-c", "commit.gpgsign=false", *args], check=True, capture_output=True)
+
+            git("init", "-q", "-b", "main")
+            png = model_dir / "b24j_lod0_albedo.png"
+            png.write_bytes(b"png-v1")
+            h = "0123456789abcdef0123456789abcdef"
+            imp = model_dir / "b24j_lod0_albedo.png.import"
+            imp.write_text(
+                f'[deps]\ndest_files=["res://.godot/imported/b24j_lod0_albedo.png-{h}.bptc.ctex"]\n',
+                encoding="utf-8",
+            )
+            inc = shader_dir / "volumetric_clouds_density.glslinc"
+            inc.write_text("// density v1\n", encoding="utf-8")
+            git("add", "game/assets")
+            git("commit", "-q", "-m", "assets")
+
+            # Old lossless .ctex exists, but .bptc.ctex required by .import is missing (Spec 0114 trap).
+            (imported / f"b24j_lod0_albedo.png-{h}.ctex").write_bytes(b"old")
+            issues = status.import_cache_issues(root)
+            self.assertEqual(len(issues), 1)
+            self.assertIn("INCOMPLETE", issues[0])
+            self.assertIn("bptc.ctex", issues[0])
+
+            # Creating the .bptc.ctex and matching .md5 makes the cache clean.
+            bptc = imported / f"b24j_lod0_albedo.png-{h}.bptc.ctex"
+            md5 = imported / f"b24j_lod0_albedo.png-{h}.md5"
+            bptc.write_bytes(b"bc7")
+            md5.write_text(f'source_md5="{hashlib.md5(b"png-v1").hexdigest()}"\n', encoding="utf-8")
+            cloud_res = imported / f"volumetric_clouds_raymarch.glsl-{h}.res"
+            cloud_res.write_bytes(b"spirv")
+            now = time.time()
+            os.utime(png, (now - 10, now - 10))
+            os.utime(inc, (now - 10, now - 10))
+            os.utime(bptc, (now, now))
+            os.utime(cloud_res, (now, now))
+            self.assertEqual(status.import_cache_issues(root), [])
+
+            # Updating source bytes with newer mtime triggers STALE (source_md5 mismatch).
+            png.write_bytes(b"png-v2")
+            os.utime(png, (now + 5, now + 5))
+            issues = status.import_cache_issues(root)
+            self.assertEqual(len(issues), 1)
+            self.assertIn("STALE", issues[0])
+            self.assertIn("b24j_lod0_albedo.png", issues[0])
+
+            # Restoring source bytes (matching source_md5 even with newer mtime) produces no false positive.
+            png.write_bytes(b"png-v1")
+            os.utime(png, (now + 5, now + 5))
+            self.assertEqual(status.import_cache_issues(root), [])
+
+            # Touching a clean .glslinc mtime (like git worktree add) must not false-positive.
+            os.utime(inc, (now + 10, now + 10))
+            self.assertEqual(status.import_cache_issues(root), [])
+
+            # Editing .glslinc locally after volumetric_clouds_*.res flags stale compute shaders.
+            inc.write_text("// density v2\n", encoding="utf-8")
+            os.utime(inc, (now + 10, now + 10))
+            issues = status.import_cache_issues(root)
+            self.assertEqual(len(issues), 1)
+            self.assertIn("compute shader cache STALE", issues[0])
+
 
 class LoopTests(unittest.TestCase):
     def setUp(self) -> None:

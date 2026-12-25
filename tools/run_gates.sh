@@ -260,6 +260,9 @@ classify_changed_checks() {  # reads newline-separated paths on stdin; prints ch
 needs_godot_import() {
   [ "$FORCE_IMPORT" -eq 1 ] && return 0
   [ ! -d "$ROOT/game/.godot/imported" ] && return 0
+  if ! python3 "$ROOT/tools/workflow/status.py" --check-imports >/dev/null 2>&1; then
+    return 0
+  fi
 
   local base=""
   if [ "$CHANGED" -eq 1 ]; then
@@ -280,7 +283,7 @@ needs_godot_import() {
     case "$p" in
       game/project.godot|\
       *.glb|*.gltf|*.png|*.jpg|*.jpeg|*.webp|*.svg|*.ico|\
-      *.tscn|*.tres|*.gdshader|*.gdshaderinc|*.glsl|*.import|*.wav|*.ogg)
+      *.tscn|*.tres|*.gdshader|*.gdshaderinc|*.glsl|*.glslinc|*.import|*.wav|*.ogg)
         return 0
         ;;
     esac
@@ -465,7 +468,7 @@ gate_build() {
   local log="$1" rc=0 key missing import_note="import skipped (no asset changes)"
   missing="$(missing_uids)"
   if [ -n "$missing" ]; then
-    printf 'No .uid in Git for:\n%s\nRun godot --headless --path game --import and commit the .uid files.\n' \
+    printf 'No .uid in Git for:\n%s\nRun XDG_DATA_HOME="$PWD/build/gates/xdg" godot --headless --path game --import and commit the .uid files.\n' \
       "$missing" | tee -a "$log" >&2
     finish FAIL "$(printf '%s\n' "$missing" | wc -l) file(s) without a committed .uid (see log)"
     return
@@ -477,6 +480,12 @@ gate_build() {
     return
   fi
   if needs_godot_import; then
+    local import_issues
+    import_issues="$(python3 "$ROOT/tools/workflow/status.py" --check-imports 2>&1 || true)"
+    if printf '%s\n' "$import_issues" | grep -q 'volumetric_clouds_\*\.res'; then
+      echo "== clearing stale volumetric_clouds_*.{res,md5} before import ==" >>"$log"
+      rm -f "$ROOT"/game/.godot/imported/volumetric_clouds_*.res "$ROOT"/game/.godot/imported/volumetric_clouds_*.md5
+    fi
     echo "== godot --headless --path game --import ==" >>"$log"
     rc=0
     run_timed "$log" 900 godot --headless --path game --import || rc=$?
@@ -491,6 +500,10 @@ gate_build() {
     import_note="built+imported"
   else
     echo "== godot --import skipped (no asset changes) ==" >>"$log"
+  fi
+  if ! python3 "$ROOT/tools/workflow/status.py" --check-imports >>"$log" 2>&1; then
+    finish FAIL "incomplete or stale Godot import cache (see log)"
+    return
   fi
   key="$(last_match "$log" 'Build succeeded\.')"
   finish PASS "${key:-$import_note}"
