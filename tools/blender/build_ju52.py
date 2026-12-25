@@ -550,6 +550,7 @@ def build_fuselage_and_cockpit(exterior, mats):
     # so the round nose NACA cowling & 9-cylinder radial engine stand out authentically!
     longitudinal = sorted(set(
         stations(1.60, 3.80, 0.22)
+        + [3.85, 4.00, 4.20, 4.40, 4.55]
         + stations(3.80, 15.60, 0.40)
         + stations(15.60, FUSELAGE_END_S, 0.28)
     ))
@@ -568,7 +569,7 @@ def build_fuselage_and_cockpit(exterior, mats):
     fuse = loft("Fuselage", rings, exterior, mats["airframe"],
                 cap_start=True, cap_end=True, split_angle_deg=32.0)
 
-    # Real carved flight-deck cutout strictly inside the stepped Ju 52 greenhouse perimeter!
+    # Real carved flight-deck cutout + recessed ventral Goerz Gv 219d sighting hatch (Spec 0107)!
     bm = bmesh.new()
     bm.from_mesh(fuse.data)
     bm.faces.ensure_lookup_table()
@@ -578,6 +579,11 @@ def build_fuselage_and_cockpit(exterior, mats):
         s_c = NOSE_Y - c.y
         if 2.18 <= s_c <= 3.38 and c.z >= FUSELAGE_TOP(c.y) - 0.14 and abs(c.x) <= CANOPY_HALF(c.y) - 0.04:
             to_delete.append(f)
+            continue
+        # Recessed ventral belly floor sighting cutout aligned with bombing.json opticalFlatBody [0.80, 0.0, 0.95] (s=4.20)
+        if 3.95 <= s_c <= 4.50 and abs(c.x) <= 0.28 and c.z <= FUSELAGE_BOTTOM(c.y) + 0.08:
+            to_delete.append(f)
+            continue
     if to_delete:
         bmesh.ops.delete(bm, geom=to_delete, context="FACES")
 
@@ -842,19 +848,30 @@ def build_fuselage_and_cockpit(exterior, mats):
         cylinder_between(f"{lbl}HandleBar", (xh + sign * 0.013, yh - 0.04, zh),
                          (xh + sign * 0.013, yh + 0.04, zh), 0.009, exterior, mats["metal_hub"], vertices=6)
 
-    # --- Open Dorsal B-Stand MG 15 Gunner Ring, Perspex Windscreen & Machine Gun (s = 6.10) ---
+    # Recessed ventral Goerz Gv 219d floor sighting hatch frame + hideable dark interior cap (Spec 0107)
+    # Strictly recessed upward inside flat belly contour so ONI 1943 side/top IoU stays unchanged!
+    y_h0, y_h1 = _y(4.50), _y(3.95)
+    z_hb = float(FUSELAGE_BOTTOM(_y(4.20))) + 0.015
+    clean_tube(
+        "VentralHatchFrame",
+        [(-0.26, y_h0, z_hb), (0.26, y_h0, z_hb), (0.26, y_h1, z_hb), (-0.26, y_h1, z_hb), (-0.26, y_h0, z_hb)],
+        0.014, exterior, mats["frame"], sides=6,
+    )
+    bomb_cap = empty("ExteriorHideCap_bombardier", (0.0, _y(4.20), z_hb + 0.10), exterior)
+    parent_keep(
+        box("VentralHatchInteriorCap", (0.0, _y(4.22), z_hb + 0.11), (0.58, 0.62, 0.03),
+            exterior, mats["cockpit_dark"]),
+        bomb_cap,
+    )
+
+    # --- Open Dorsal B-Stand MG 15 Gunner Ring, Perspex Windscreen & Articulated MG 15 (s = 6.10, Spec 0107) ---
     yg = _y(DORSAL_GUN_S)
     _, top_g, _, _ = fuselage_station_at(yg)
-    # Recessed dark gunner well + circular aluminum coaming collar + traverse ring rail
-    cylinder("BStandWell", (0.0, yg, top_g - 0.02), 0.34, 0.06,
-             exterior, mats["cockpit_dark"], axis=(0, 0, 1), vertices=20)
+    dorsal_cap = empty("ExteriorHideCap_dorsal", (0.0, -1.38, 1.92), exterior)
     ring_pts = [(0.36 * math.cos(math.tau * i / 20), yg + 0.36 * math.sin(math.tau * i / 20), top_g + 0.025)
                 for i in range(21)]
-    clean_tube("BStandCoaming", ring_pts, 0.032, exterior, mats["frame"], sides=6)
     rail_pts = [(0.35 * math.cos(math.tau * i / 20), yg + 0.35 * math.sin(math.tau * i / 20), top_g + 0.075)
                 for i in range(21)]
-    clean_tube("BStandTraverseRail", rail_pts, 0.014, exterior, mats["metal_hub"], sides=6)
-    # Aerodynamic forward curved Perspex slipstream windscreen ahead of B-Stand ring
     ws_verts, ws_faces = [], []
     n_ws = 10
     for i in range(n_ws + 1):
@@ -864,37 +881,57 @@ def build_fuselage_and_cockpit(exterior, mats):
         ws_verts.append((0.30 * ca, yg + 0.24 * sa, top_g + 0.25))
     for i in range(n_ws):
         ws_faces.append((2 * i, 2 * i + 2, 2 * i + 3, 2 * i + 1))
-    mesh_object("BStandWindscreen", ws_verts, ws_faces, exterior, mats["glass_clear"],
-                smooth=True, split_angle_deg=50.0)
-    clean_tube("BStandWsFrameTop", [ws_verts[2 * i + 1] for i in range(n_ws + 1)],
-               0.012, exterior, mats["frame"], sides=5)
+
+    dorsal_ring_objs = [
+        cylinder("BStandWell", (0.0, yg, top_g - 0.02), 0.34, 0.06,
+                 exterior, mats["cockpit_dark"], axis=(0, 0, 1), vertices=20),
+        clean_tube("BStandCoaming", ring_pts, 0.032, exterior, mats["frame"], sides=6),
+        clean_tube("BStandTraverseRail", rail_pts, 0.014, exterior, mats["metal_hub"], sides=6),
+        mesh_object("BStandWindscreen", ws_verts, ws_faces, exterior, mats["glass_clear"],
+                    smooth=True, split_angle_deg=50.0),
+        clean_tube("BStandWsFrameTop", [ws_verts[2 * i + 1] for i in range(n_ws + 1)],
+                   0.012, exterior, mats["frame"], sides=5),
+        cylinder_between("Mg15Pintle", (0.0, yg - 0.28, top_g + 0.06), (0.0, yg - 0.28, top_g + 0.22),
+                         0.016, exterior, mats["metal_strut"], vertices=10),
+    ]
     for ws_end in (0, n_ws):
-        clean_tube(f"BStandWsSide{ws_end}", [ws_verts[2 * ws_end], ws_verts[2 * ws_end + 1]],
-                   0.012, exterior, mats["frame"], sides=5)
-    # MG 15 pintle mount, twin-arm cradle, receiver, perforated barrel jacket, AA ring sight & twin drum
-    cylinder_between("Mg15Pintle", (0.0, yg - 0.28, top_g + 0.06), (0.0, yg - 0.28, top_g + 0.22),
-                     0.016, exterior, mats["metal_strut"], vertices=10)
-    for cs in (-0.045, 0.045):
-        cylinder_between(f"Mg15Cradle{cs:+.2f}", (0.0, yg - 0.28, top_g + 0.16),
-                         (cs, yg - 0.28, top_g + 0.23), 0.010, exterior, mats["metal_strut"], vertices=6)
-    box("Mg15Receiver", (0.0, yg - 0.30, top_g + 0.23), (0.068, 0.34, 0.082),
-        exterior, mats["engine_iron"])
-    cylinder_between("Mg15Jacket", (0.0, yg - 0.44, top_g + 0.235), (0.0, yg - 0.96, top_g + 0.18),
-                     0.022, exterior, mats["engine_iron"], vertices=12)
-    cylinder_between("Mg15Muzzle", (0.0, yg - 0.96, top_g + 0.18), (0.0, yg - 1.07, top_g + 0.168),
-                     0.014, exterior, mats["dark"], vertices=10)
-    # Anti-aircraft spider-web ring gunsight ahead of receiver
+        dorsal_ring_objs.append(
+            clean_tube(f"BStandWsSide{ws_end}", [ws_verts[2 * ws_end], ws_verts[2 * ws_end + 1]],
+                       0.012, exterior, mats["frame"], sides=5)
+        )
+    for obj_dr in dorsal_ring_objs:
+        parent_keep(obj_dr, dorsal_cap)
+
+    # Articulated MG 15 on gun_metal material at exact gunners.json pivot (0.0, -1.38, 1.92), facing aft!
+    yaw_dorsal = empty("ExteriorTurretYaw_dorsal", (0.0, -1.38, 1.92), exterior)
+    yaw_dorsal.rotation_euler = (0.0, 0.0, -math.pi)
+    pitch_dorsal = empty("ExteriorTurretPitch_dorsal", (0.0, 0.0, 0.0), exterior)
+    pitch_dorsal.parent = yaw_dorsal
+    pitch_dorsal.rotation_euler = (math.radians(8.0), 0.0, 0.0)
     sight_pts = [
-        (0.036 * math.cos(math.tau * i / 12), yg - 0.56, top_g + 0.275 + 0.036 * math.sin(math.tau * i / 12))
+        (0.036 * math.cos(math.tau * i / 12), 0.28, 0.055 + 0.036 * math.sin(math.tau * i / 12))
         for i in range(13)
     ]
-    clean_tube("Mg15AaSightRing", sight_pts, 0.004, exterior, mats["dark"], sides=5)
-    # Twin saddle-drum Doppeltrommel 75-round magazine on top of MG 15 receiver + spare rack
-    for ds in (-0.062, 0.062):
-        cylinder(f"Mg15Drum_{ds:+.2f}", (ds, yg - 0.27, top_g + 0.29), 0.068, 0.048,
-                 exterior, mats["dark"], axis=(0, 1, 0), vertices=14)
-    cylinder_between("Mg15Butt", (0.0, yg - 0.14, top_g + 0.22), (0.0, yg + 0.04, top_g + 0.19),
-                     0.020, exterior, mats["leather"], vertices=8)
+    mg15_objs = [
+        cylinder_between("Mg15Cradle-0.05", (0.0, 0.0, -0.07), (-0.045, 0.0, 0.0),
+                         0.010, exterior, mats["metal_strut"], vertices=6),
+        cylinder_between("Mg15Cradle+0.05", (0.0, 0.0, -0.07), (0.045, 0.0, 0.0),
+                         0.010, exterior, mats["metal_strut"], vertices=6),
+        box("Mg15Receiver", (0.0, 0.02, 0.0), (0.068, 0.34, 0.082), exterior, mats["gun_metal"]),
+        cylinder_between("Mg15Jacket", (0.0, 0.16, 0.005), (0.0, 0.68, 0.005),
+                         0.022, exterior, mats["gun_metal"], vertices=12),
+        cylinder_between("Mg15Muzzle", (0.0, 0.68, 0.005), (0.0, 0.79, 0.005),
+                         0.014, exterior, mats["gun_metal"], vertices=10),
+        clean_tube("Mg15AaSightRing", sight_pts, 0.004, exterior, mats["gun_metal"], sides=5),
+        cylinder("Mg15Drum_-0.06", (-0.062, -0.01, 0.06), 0.068, 0.048,
+                 exterior, mats["gun_metal"], axis=(0, 1, 0), vertices=14),
+        cylinder("Mg15Drum_+0.06", (0.062, -0.01, 0.06), 0.068, 0.048,
+                 exterior, mats["gun_metal"], axis=(0, 1, 0), vertices=14),
+        cylinder_between("Mg15Butt", (0.0, -0.14, -0.01), (0.0, -0.32, -0.04),
+                         0.020, exterior, mats["leather"], vertices=8),
+    ]
+    for obj_mg in mg15_objs:
+        obj_mg.parent = pitch_dorsal
 
 
 # ---------------------------------------------------------------------------
@@ -943,7 +980,7 @@ def build_wing_and_doppelfluegel(exterior, mats):
     plus cleanly suspended Junkers Doppelfluegel flaps/ailerons on structural actuator brackets.
     """
     half = [x / SPAN_HALF for x in span_stations(SPAN_HALF, 26)]
-    half = sorted(set(half + [0.90 / SPAN_HALF, WING_BREAK_X / SPAN_HALF,
+    half = sorted(set(half + [0.30 / SPAN_HALF, 0.90 / SPAN_HALF, WING_BREAK_X / SPAN_HALF,
                               NACELLE_X / SPAN_HALF, 0.985, 0.994]))
     span = [-t for t in reversed(half[1:])] + half
     profile_cs = [0.5 * (1.0 - math.cos(math.pi * i / 23)) for i in range(24)]
@@ -967,6 +1004,18 @@ def build_wing_and_doppelfluegel(exterior, mats):
         rings.append(section)
     wing_obj = loft("Wing", rings, exterior, mats["airframe"], cap_start=True, cap_end=True,
                     split_angle_deg=32.0)
+    # Carve hidden internal wing-box faces strictly inside the recessed ventral Goerz Gv 219d hatch (|x| <= 0.30 m,
+    # completely inside the 1.80 m wide fuselage box -> 0.000 mm exterior change, 100% open bombardier view!)
+    bm_w = bmesh.new()
+    bm_w.from_mesh(wing_obj.data)
+    w_del = [
+        f for f in bm_w.faces
+        if 3.90 <= (NOSE_Y - f.calc_center_median().y) <= 4.55 and abs(f.calc_center_median().x) <= 0.30
+    ]
+    if w_del:
+        bmesh.ops.delete(bm_w, geom=w_del, context="FACES")
+        bm_w.to_mesh(wing_obj.data)
+    bm_w.free()
     set_part_tag(wing_obj, 1)
 
     # Iconic Junkers Doppelfluegel full-span auxiliary wing (FlapL/R, AileronL/R)
@@ -1649,9 +1698,9 @@ def build_details(exterior, mats):
     fin_anchor = (0.0, _y(17.10), 3.12)
     clean_tube("AerialWireMain", [mast_top, (0.0, _y(12.4), 2.58), fin_anchor],
                0.0045, exterior, mats["dark"], sides=5)
-    # Forward aerial wire to cockpit roof insulator + lead-in drop wire
-    cockpit_anchor = (0.0, _y(3.35), CANOPY_TOP(_y(3.35)) + 0.02)
-    clean_tube("AerialWireFwd", [cockpit_anchor, (0.0, _y(5.50), 2.02), mast_top],
+    # Forward aerial wire routed starboard (+0.26 m) clear of open B-Stand dorsal gun ring & sightline
+    cockpit_anchor = (0.26, _y(3.35), CANOPY_TOP(_y(3.35)) + 0.02)
+    clean_tube("AerialWireFwd", [cockpit_anchor, (0.26, _y(5.50), 2.02), mast_top],
                0.0042, exterior, mats["dark"], sides=5)
     clean_tube("AerialLeadIn", [(0.0, _y(8.50), 2.30), (0.0, _y(8.55), m_top)],
                0.0040, exterior, mats["dark"], sides=5)
@@ -1852,6 +1901,7 @@ def create_materials(texture_dir: Path, fast: bool) -> dict[str, bpy.types.Mater
         "engine_grey": material("engine_grey", (0.24, 0.26, 0.28), roughness=0.52, metallic=0.34),
         "engine_iron": material("engine_iron", (0.068, 0.070, 0.072), roughness=0.56, metallic=0.72),
         "hot_steel": material("hot_steel", (0.14, 0.10, 0.082), roughness=0.48, metallic=0.78),
+        "gun_metal": material("gun_metal", (0.058, 0.062, 0.068), roughness=0.36, metallic=0.84),
         "exhaust": material("exhaust", (0.092, 0.064, 0.048), roughness=0.68, metallic=0.46),
         "exhaust_bore": material("exhaust_bore", (0.008, 0.008, 0.009), roughness=0.95, metallic=0.0),
         "prop_blade": material("prop_blade", (0.026, 0.032, 0.025), roughness=0.40, metallic=0.22),
@@ -1883,7 +1933,10 @@ def consolidate(exterior, mats):
     protected = {
         part
         for obj in objects
-        if obj.name.startswith(("Propeller", "Gear", "FlapL", "FlapR", "Aileron", "Rudder", "Elevator"))
+        if obj.name.startswith((
+            "Propeller", "Gear", "FlapL", "FlapR", "Aileron", "Rudder", "Elevator",
+            "ExteriorTurretYaw", "ExteriorTurretPitch", "ExteriorHideCap",
+        ))
         for part in descendants(obj)
     }
 
@@ -1899,6 +1952,7 @@ def consolidate(exterior, mats):
         ("ExteriorEngineGrey", mats["engine_grey"]),
         ("ExteriorEngineIron", mats["engine_iron"]),
         ("ExteriorHotSteel", mats["hot_steel"]),
+        ("ExteriorGunMetal", mats["gun_metal"]),
         ("ExteriorExhaust", mats["exhaust"]),
         ("ExteriorExhaustBore", mats["exhaust_bore"]),
         ("ExteriorDark", mats["dark"]),

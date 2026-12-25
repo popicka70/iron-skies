@@ -314,3 +314,14 @@ Verified by `FleetEnvelopeTests` (`240 Hz`, ISA calm air, clean config unless no
 | Roll rate (`1,000 m`, `300/450/600/700 km/h` IAS) | `14.5 / 17.7 / 17.0 / 15.6 °/s` (`700 km/h` = `15.6 °/s`) | Dynamic-pressure stiffening + class envelope |
 | Stall & spin (`3,000 m`) | Buffet margin `2.8°` (`12.2°` vs `15.0°` stall), `1G/3G` pre-stall `|p| = 0.8/0.0 °/s`, spin `max|r| = 16.3 °/s`, recovery loss `24.6 m` | Pre-stall buffet `1°–3°`, smooth break, loss `<= 300 m` |
 | Landing, trim & flat takeoff | `3 m/s` rebound `0.000 m`, rollout `Δhdg = 0.98°`, flap+gear `maxUpVz = 0.62 m/s`, takeoff `413 m` (`tick 4811`, hash `2FCACCA6352A530F`) | Rebound `< 0.50 m`, `Δhdg < 5.0°`, `maxUpVz <= 3.0 m/s` |
+
+## Non-Pilot Crew & Defensive Stations (ADR-0058 / Spec 0107)
+
+Locked to the **Ju 52/3m g4e utility-bomber configuration** (`WNr 5074 G6+HU`, `3` interactive
+`CrewManifest` stations in `crew.json`, `gunners.json`, `bombing.json`, and
+`model/ju52-3m_stations.glb`).
+
+| Station | Role / `crewMemberId` | Equipment / Weapon | Arc (Az / El) & Sight | Notes |
+| --- | --- | --- | --- | --- |
+| `bombardier` | *Beobachter* (`crew_observer`) | *Goerz Gv 219d* (`Fl. 52375-1`) mechanical bombsight | Prone corrugated cabin floor hatch (`hasExteriorCutout: true`) | Recessed exterior ventral floor hatch carved at `s = 4.20 m` (zero pitch-black blockage) |
+| `dorsal` (`B-Stand`) | *Bordfunker* (`crew_radio_op`) | `1× 7.92 mm MG 15` (`15 × 75-rd` *Doppeltrommel 15* drums = `1,125` rds, `4.5 s` swap) | `[-180, 180]` (`startAzimuthDeg: 180`), `[0, 85]`, *Kreiskorn* (`WeathervaneRing`) | Open corrugated *Wellblech* `Drehkranz D 30` ring (`isOpenSlipstream: true`), dead-6 tail-fin cutout |
