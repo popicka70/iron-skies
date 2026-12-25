@@ -214,3 +214,16 @@ Verified by `FleetEnvelopeTests` (`240 Hz`, ISA calm air, clean config unless no
 | Roll rate (`1,000 m`, `300/450/600/700 km/h` IAS) | `20.4 / 25.5 / 23.6 / 20.4 °/s` (`700 km/h` = `20.4 °/s`) | Dynamic-pressure stiffening + class envelope |
 | Stall & spin (`3,000 m`) | Buffet margin `2.5°` (`13.5°` vs `16.0°` stall), `1G/3G` pre-stall `|p| = 0.5/0.0 °/s`, spin `max|r| = 17.2 °/s`, recovery loss `49.7 m` | Pre-stall buffet `1°–3°`, smooth break, loss `<= 300 m` |
 | Landing, trim & flat takeoff | `3 m/s` rebound `0.000 m`, rollout `Δhdg = 0.03°`, flap+gear `maxUpVz = 0.62 m/s`, takeoff `1151 m` (`tick 7744`, hash `078DC28879CD6345`) | Rebound `< 0.50 m`, `Δhdg < 5.0°`, `maxUpVz <= 3.0 m/s` |
+
+## Non-Pilot Crew & Defensive Stations (ADR-0055 / Spec 0104)
+
+Locked to the standard production **He 111 H-16** five-man crew (`7` interactive `CrewManifest`
+stations in `crew.json`, `gunners.json`, `bombing.json`, and `model/he111-h16_stations.glb`):
+
+| Station | Role / `crewMemberId` | Weapon & Feed | Arc (Az / El) & Sight | Notes |
+| --- | --- | --- | --- | --- |
+| `bombardier` | *Beobachter* (`crew_observer`, dual-role w/ `nose`) | *Lotfe 7C* + *Kurssteuerung K 4ü* | Prone starboard glazed *Bugkanzel* | Unobstructed lower optical flat (`ExteriorHideCap_bombardier`) |
+| `nose` (`A-Stand`) | *Beobachter* (`crew_observer`) | `1× 20 mm MG FF/M` (`lw-mgff`, `8 × 30-rd` drums = `240` rds, `4.5 s` reload) | `[-25, 25]` / `[-18, 15]`, *V 41* (`RingAndBead`) | *Ikaria-Kugellafette* port-offset ball mount |
+| `dorsal` (`B-Stand`) | *Bordfunker* (`crew_radio_op`) | `1× 13 mm MG 131` (`lw-mg131-mix`, `1,000` rds belt) | `[110, 250]` / `[0, 72]`, flexible *Revi* (`ReflectorFixed`) | Manual sliding hood; electrical tail-fin & DF-loop cutouts |
+| `ventral` (`C-Stand`) | *Bordmechaniker* (`crew_engineer`) | `1× twin 7.92 mm MG 81Z` (`lw-mg81-def`, `850` rpg / `1,700` total) | `[135, 225]` / `[-65, 0]`, *VE 42* (`RingAndBead`) | Rear *Bodenwanne* bathtub; aft belly & tailwheel cutout |
+| `waist_l` / `waist_r` (`D-Stand`) | *Bordschütze* (`crew_waist`, dual-role) | `1× 7.92 mm MG 81` each (`500` rds belt, `isOpenSlipstream: true`) | `[-125, -55]` / `[55, 125]`, `[-40, 30]`, *Kreiskorn* (`WeathervaneRing`) | Carved exterior fuselage waist openings replacing flat stickers |
