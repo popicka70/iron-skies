@@ -1,0 +1,45 @@
+{
+  "loadouts": [
+    {
+      "name": "10x-fab100",
+      "releaseMode": "pairs",
+      "source": "Ilyushin Il-4 (DB-3F) standard internal long-range bombing load (1,000 kg): 10 x FAB-100 (100 kg) HE bombs in two internal bay cassette rows (KD2-323). Stations measured from il4_lod0.glb in Sim Body frame (+X fwd, +Y right, +Z down).",
+      "stations": [
+        { "store": "fab-100", "count": 1, "position": [ 0.96, -0.21, 0.30], "internal": true, "rackStyle": "internal-bay", "bayGroup": "internal", "orientation": "horizontal" },
+        { "store": "fab-100", "count": 1, "position": [ 0.96,  0.21, 0.30], "internal": true, "rackStyle": "internal-bay", "bayGroup": "internal", "orientation": "horizontal" },
+        { "store": "fab-100", "count": 1, "position": [ 0.46, -0.21, 0.30], "internal": true, "rackStyle": "internal-bay", "bayGroup": "internal", "orientation": "horizontal" },
+        { "store": "fab-100", "count": 1, "position": [ 0.46,  0.21, 0.30], "internal": true, "rackStyle": "internal-bay", "bayGroup": "internal", "orientation": "horizontal" },
+        { "store": "fab-100", "count": 1, "position": [-0.04, -0.21, 0.30], "internal": true, "rackStyle": "internal-bay", "bayGroup": "internal", "orientation": "horizontal" },
+        { "store": "fab-100", "count": 1, "position": [-0.04,  0.21, 0.30], "internal": true, "rackStyle": "internal-bay", "bayGroup": "internal", "orientation": "horizontal" },
+        { "store": "fab-100", "count": 1, "position": [-0.54, -0.21, 0.30], "internal": true, "rackStyle": "internal-bay", "bayGroup": "internal", "orientation": "horizontal" },
+        { "store": "fab-100", "count": 1, "position": [-0.54,  0.21, 0.30], "internal": true, "rackStyle": "internal-bay", "bayGroup": "internal", "orientation": "horizontal" },
+        { "store": "fab-100", "count": 1, "position": [-1.04, -0.21, 0.30], "internal": true, "rackStyle": "internal-bay", "bayGroup": "internal", "orientation": "horizontal" },
+        { "store": "fab-100", "count": 1, "position": [-1.04,  0.21, 0.30], "internal": true, "rackStyle": "internal-bay", "bayGroup": "internal", "orientation": "horizontal" }
+      ]
+    },
+    {
+      "name": "4x-fab250sv",
+      "releaseMode": "pairs",
+      "source": "Ilyushin Il-4 medium-heavy strike load (1,000 kg): 2 x FAB-250sv internal in fuselage bomb bay + 2 x FAB-250sv on inner-wing VVS DER external racks between fuselage and M-88B nacelles. Stations measured from il4_lod0.glb.",
+      "stations": [
+        { "store": "fab-250sv", "count": 1, "position": [0.05, -0.22, 0.34], "internal": true,  "rackStyle": "internal-bay", "bayGroup": "internal", "orientation": "horizontal" },
+        { "store": "fab-250sv", "count": 1, "position": [0.05,  0.22, 0.34], "internal": true,  "rackStyle": "internal-bay", "bayGroup": "internal", "orientation": "horizontal" },
+        { "store": "fab-250sv", "count": 1, "position": [0.10, -1.48, 0.62], "internal": false, "rackStyle": "vvs-der",      "bayGroup": "external", "orientation": "horizontal" },
+        { "store": "fab-250sv", "count": 1, "position": [0.10,  1.48, 0.62], "internal": false, "rackStyle": "vvs-der",      "bayGroup": "external", "orientation": "horizontal" }
+      ]
+    },
+    {
+      "name": "2x-fab500sv+4x-fab100",
+      "releaseMode": "pairs",
+      "source": "Ilyushin Il-4 heavy long-range strike load (1,400 kg): 2 x FAB-500sv on inner-wing VVS DER external racks + 4 x FAB-100 internal in the fuselage bomb bay. Stations measured from il4_lod0.glb.",
+      "stations": [
+        { "store": "fab-500sv", "count": 1, "position": [ 0.12, -1.48, 0.68], "internal": false, "rackStyle": "vvs-der",      "bayGroup": "external", "orientation": "horizontal" },
+        { "store": "fab-500sv", "count": 1, "position": [ 0.12,  1.48, 0.68], "internal": false, "rackStyle": "vvs-der",      "bayGroup": "external", "orientation": "horizontal" },
+        { "store": "fab-100",   "count": 1, "position": [ 0.46, -0.21, 0.30], "internal": true,  "rackStyle": "internal-bay", "bayGroup": "internal", "orientation": "horizontal" },
+        { "store": "fab-100",   "count": 1, "position": [ 0.46,  0.21, 0.30], "internal": true,  "rackStyle": "internal-bay", "bayGroup": "internal", "orientation": "horizontal" },
+        { "store": "fab-100",   "count": 1, "position": [-0.46, -0.21, 0.30], "internal": true,  "rackStyle": "internal-bay", "bayGroup": "internal", "orientation": "horizontal" },
+        { "store": "fab-100",   "count": 1, "position": [-0.46,  0.21, 0.30], "internal": true,  "rackStyle": "internal-bay", "bayGroup": "internal", "orientation": "horizontal" }
+      ]
+    }
+  ]
+}

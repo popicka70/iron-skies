@@ -139,6 +139,14 @@ public static partial class FleetExteriorKinematicsModel
             TailTransitMaxDeg: 85.0f,
             TailSemiRetractLiftM: 0.0f),
 
+        // Polikarpov I-16 Type 24: manual cable inward-up main gear (GearStowedL/R) and fixed tailwheel.
+        "i16" => new GearKinematicsSpec(
+            MainMode: MainGearRetractMode.SwingInwardUp,
+            MainTransitMaxDeg: 85.0f,
+            TailMode: TailGearRetractMode.Fixed,
+            TailTransitMaxDeg: 0.0f,
+            TailSemiRetractLiftM: 0.0f),
+
         _ => GearKinematicsSpec.Default,
     };
 

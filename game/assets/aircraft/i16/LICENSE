@@ -1,0 +1,47 @@
+Iron Skies Polikarpov I-16 Type 24 model and textures
+=====================================================
+
+Combined provenance notice (CC0 1.0 adapted mesh + Protected ADR-0015 textures & hero cockpit):
+-----------------------------------------------------------------------------------------------
+
+1. Exterior base mesh & adapted 3D geometry (CC0 1.0):
+   The 3D exterior mesh geometry in `i16_lod0.glb`, `i16_lod1.glb`,
+   `i16_lod2.glb`, and `art/aircraft/i16/i16.blend` is adapted from:
+
+     "Polikarpov I-16" (`polikarpov_i-16.glb`) by mgg8 ("airmuseums")
+     Source: Sketchfab `42537a71eb3242e390c3164eb182750d`
+     Raw GLB SHA-256 prefix: `6ffca80db9a7ab14`
+     Licence: Creative Commons Zero v1.0 Universal (CC0 1.0, https://creativecommons.org/publicdomain/zero/1.0/)
+
+   Modifications made by Iron Skies (`tools/blender/build_i16.py`):
+   stripped all bundled third-party materials, textures, source UVs, floating
+   3D decal polygons (wings/fuselage/fin stars and numbers), and source interior
+   junk; rotated 180 deg around Z into the Iron Skies frame (+Y nose, +X starboard,
+   +Z up) and levelled -15.78 deg from ground stance to cruise datum; scaled to
+   exact 9.00 m span x 6.13 m length; rescaled the 2-blade AV-1 propeller to
+   exact 2.30 m diameter; preserved the Shvetsov M-63 barrel radial cowling with
+   9 front shutter slots and 9 individual radial exhaust stub ports; sliced
+   `FuselageFront`/`FuselageCenter`/`FuselageRear`, bisected `AileronL/R`,
+   `FlapL/R`, `ElevatorL/R`, `Rudder`, `Propeller`, carved inward-retracting
+   main wheel wells and symmetric narrow-track landing gear (`GearMainL/R`,
+   `GearOleoL/R`, `GearWheelL/R`, `GearDoorsL/R`, fixed `GearTail`), open
+   cockpit wrap-around windscreen (`Canopy`, `WindscreenFrame`), 2x wing 20 mm
+   ShVAK barrels and 2x upper-cowl 7.62 mm ShKAS troughs, and repacked into a
+   single unified 4K UV atlas.
+
+2. Original procedural PBR textures and skin builder (Protected — ADR-0015):
+   `i16_paint_albedo.png`, `i16_camo_normal.png`, `i16_camo_orm.png`,
+   `i16_camo_ao.png`, `imposter.png`, and `tools/blender/build_i16_skin.py`
+   are 100% original Iron Skies assets and are **Protected** (all rights
+   reserved; see `LICENSE-ASSETS.md` per ADR-0015). Skin depicts a 1941-42 VVS
+   Eastern Front defence scheme (AII Green / AMT-4 upper over AII Light Blue /
+   AMT-7 undersides, linen wing rib-taping relief, aluminium barrel cowl panels,
+   outlined VVS red stars on wings, fuselage, and fin, white tactical "11"
+   readable left-to-right on both fuselage flanks, and radial exhaust oil
+   streaking).
+
+3. Hero Open Cockpit (`i16_cockpit.glb`, Protected — ADR-0015):
+   `i16_cockpit.glb`, `i16_cockpit_parts.json`,
+   `art/aircraft/i16/cockpit_geometry.toml`, and
+   `tools/blender/build_i16_cockpit.py` are **Protected** (all rights
+   reserved; see `LICENSE-ASSETS.md` per ADR-0015).

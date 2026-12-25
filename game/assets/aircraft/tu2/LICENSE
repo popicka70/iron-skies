@@ -1,0 +1,48 @@
+Iron Skies Tupolev Tu-2S model and textures
+============================================
+
+Combined provenance notice (CC0 1.0 adapted mesh + Protected ADR-0015 textures, hero cockpit & crew stations):
+---------------------------------------------------------------------------------------------------------------
+
+1. Exterior base mesh & adapted 3D geometry (CC0 1.0):
+   The 3D exterior mesh geometry in `tu2_lod0.glb`, `tu2_lod1.glb`,
+   `tu2_lod2.glb`, `imposter.png`, and `art/aircraft/tu2/tu2.blend` is adapted from:
+
+     "Tupolev Tu-2" (`tupolev_tu-2.glb`) by mgg8 ("airmuseums")
+     Source: Sketchfab `043f87569bd54dad98859bc8b796f9bc`
+     SHA-256 (source GLB): `8b12d1d10dff3d65`
+     Licence: Creative Commons Zero v1.0 Universal (CC0 1.0, https://creativecommons.org/publicdomain/zero/1.0/)
+
+   Modifications made by Iron Skies (`tools/blender/build_tu2.py`):
+   stripped all bundled third-party materials, textures, UVs, floating 3D fin
+   red-star/number decals, static rudder trim strips, static under-belly display
+   bar, crude gun stubs, and low-poly source cockpit interior junk; rotated 180 deg
+   around Z into the Iron Skies frame (+Y nose, +X starboard, +Z up) and levelled
+   -11.91 deg from ground stance to flight datum; cut open the pilot cockpit
+   aperture and added matte interior nose/navigator/aft bulkheads; converted the
+   4-blade post-war source blades into authentic WW2 1944-45 3-blade AV-5-167A
+   3.80 m propellers (`PropellerL`/`PropellerR`) with VVS red spinners; built
+   static 14-cylinder Shvetsov ASh-82FN twin-row radial cylinder faces and
+   symmetrical nacelle exhaust stacks; rebuilt exact straight-hinged `AileronL/R`,
+   `FlapL/R`, `ElevatorL/R`, and twin endplate `RudderL/R` (under `Rudder`) with
+   sealed coves (`Pivot = Vec3F.Zero`); carved recessed nacelle wheel wells and
+   articulated landing gear (`GearMainL/R`, `GearOleoL/R`, `GearWheelL/R`,
+   `GearDoorsL/R`, `GearTail`, `GearWheelTail`); added wing-root 20 mm ShVAK
+   cannon fairings/barrels and 3x 12.7 mm UBT defensive barrels; decimated cleanly
+   below 60k tris LOD0 and packed into an original unified UV atlas.
+
+2. Original procedural PBR textures and skin builder (Protected — ADR-0015):
+   `tu2_paint_albedo.png`, `tu2_camo_normal.png`, `tu2_camo_orm.png`,
+   `tu2_camo_ao.png`, `tools/blender/build_tu2.py`, and
+   `tools/blender/build_tu2_skin.py` are 100% original Iron Skies assets
+   and are **Protected** (all rights reserved; see `LICENSE-ASSETS.md` per ADR-0015).
+   Skin depicts a 1944-45 VVS Bomber Aviation Division Tupolev Tu-2S
+   (AMT-4 Green / AMT-12 Dark Grey / AMT-1 Light Brown disruptive upper over
+   AMT-7 Light Blue undersides, NKAP red stars with white/red outlines, white
+   tactical "08", red spinners, and ASh-82FN radial exhaust soot).
+
+3. Hero Cockpit & 3D Defensive Crew Stations (Protected — ADR-0015):
+   `tu2_cockpit.glb`, `tu2_cockpit_parts.json`, `tu2_stations.glb`,
+   `art/aircraft/tu2/cockpit_geometry.toml`, `tools/blender/build_tu2_cockpit.py`,
+   and `tools/blender/build_tu2_stations.py` are **Protected** (all rights
+   reserved; see `LICENSE-ASSETS.md` per ADR-0015).

@@ -206,6 +206,13 @@ public class CloudTypeCatalogTests
                 continue;
             }
 
+            if (layer.Detail?.Type is { } explicitType)
+            {
+                Assert.Equal(explicitType, types[i]);
+                compared++;
+                continue;
+            }
+
             bool low = layer.BaseMslM < CloudTypeClassifier.MidBandBaseM;
             bool high = layer.BaseMslM >= CloudTypeClassifier.HighBandBaseM;
             CloudMorphologyParams drawn = VolumetricCloudModel.ClassifyMorphology(

@@ -1,0 +1,37 @@
+{
+  "stations": [
+    {
+      "id": "pilot",
+      "kind": "pilot",
+      "crewMemberId": "crew_pilot",
+      "requiresLeavingPilotSeat": false,
+      "planformNormPos": [0.50, 0.26],
+      "isOpenSlipstream": false,
+      "usesSharedCockpit": true
+    },
+    {
+      "id": "dorsal_fwd",
+      "kind": "gunner",
+      "crewMemberId": "crew_navigator",
+      "requiresLeavingPilotSeat": true,
+      "planformNormPos": [0.50, 0.38],
+      "isOpenSlipstream": false
+    },
+    {
+      "id": "dorsal_aft",
+      "kind": "gunner",
+      "crewMemberId": "crew_radio_op",
+      "requiresLeavingPilotSeat": true,
+      "planformNormPos": [0.50, 0.66],
+      "isOpenSlipstream": false
+    },
+    {
+      "id": "ventral",
+      "kind": "gunner",
+      "crewMemberId": "crew_ventral_gunner",
+      "requiresLeavingPilotSeat": true,
+      "planformNormPos": [0.50, 0.78],
+      "isOpenSlipstream": false
+    }
+  ]
+}

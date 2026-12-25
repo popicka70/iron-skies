@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using IronSkies.FlightModel.Atmosphere;
 using IronSkies.FlightModel.Math;
 
 namespace IronSkies.FlightModel.Mission;
@@ -297,7 +298,10 @@ public static class ScriptedMissionCatalog
         {
             errors.Add("Weather preset id must not be empty.");
         }
-        else if (validWeatherIds is not null && !ContainsExact(validWeatherIds, mission.Weather))
+        else if (validWeatherIds is not null
+            && !ContainsExact(validWeatherIds, mission.Weather)
+            && !(PresetWeatherCode.TryParse(mission.Weather, out PresetWeatherCode presetCode)
+                && ContainsExact(validWeatherIds, presetCode.PresetId)))
         {
             errors.Add($"Unknown weather preset '{mission.Weather}'.");
         }

@@ -102,6 +102,7 @@ internal sealed class SessionPersistenceHost : IDisposable
         bool explicitWeatherCli =
             readOption("--weather") is not null
             || readOption("--weather-situation") is not null
+            || Array.IndexOf(OS.GetCmdlineUserArgs(), "--weather-dynamic") >= 0
             || readOption("--wind") is not null
             || readOption("--turbulence") is not null
             || readOption("--visibility") is not null
@@ -133,7 +134,7 @@ internal sealed class SessionPersistenceHost : IDisposable
 
         string name = readOption("--weather") ?? LaunchConfig.Weather;
         ulong freshSeed = WeatherSeed.DefaultSessionSeed;
-        if (WeatherSituations.TryMake(readOption, place, out WeatherPreset preset, out ulong cloudSeed))
+        if (WeatherSituations.TryMake(readOption, place, out WeatherPreset preset, out ulong cloudSeed, library))
         {
             freshSeed = cloudSeed;
         }

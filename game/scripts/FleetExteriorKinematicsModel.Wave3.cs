@@ -36,6 +36,23 @@ public static partial class FleetExteriorKinematicsModel
         flapLeft: H(0.9847f, -0.0899f, 0.1493f),
         flapMaxDeg: 60.0f);
 
+    // Lavochkin La-7 (verified rear-sliding teardrop canopy +0.55 m, zero-pivot plane-bisected
+    // control surfaces, 60 deg pneumatic split landing flaps, differential ailerons +24/-18 deg).
+    private static readonly KinematicsProfile ProfileLa7 = BuildProfile(
+        aileronUpDeg: 24.0f, aileronDownDeg: 18.0f,
+        elevatorUpDeg: 28.0f, elevatorDownDeg: 20.0f,
+        rudderMaxDeg: 28.0f,
+        hasTwinRudder: false,
+        slidingCanopyTravelM: 0.55f,
+        aileronLeft: H(0.9715f, -0.0753f, 0.2247f),
+        elevatorLeft: H(0.9977f, 0.0001f, -0.0677f),
+        rudderLeftOrSingle: H(0.0f, 1.0f, 0.0f),
+        radiator: RadiatorSpec.None,
+        mainWheelLeft: W(0.325f),
+        thirdWheel: W(0.155f),
+        flapLeft: H(0.9783f, -0.0769f, 0.1924f),
+        flapMaxDeg: 60.0f);
+
     // Bell P-39Q-15 Airacobra (car-door framed cabin -> SlidingCanopyTravelM = 0;
     // midspan bisected hinge origins -> Pivot = Vec3F.Zero; level tricycle gear).
     private static readonly KinematicsProfile ProfileP39q = BuildProfile(
@@ -52,6 +69,24 @@ public static partial class FleetExteriorKinematicsModel
         thirdWheel: W(0.214f),
         flapLeft: H(0.9858f, -0.1097f, 0.1275f),
         flapMaxDeg: 43.0f);
+
+    // Yakovlev Yak-1 (1941-42 early-war razorback; exact plane-bisected ailerons, flaps &
+    // elevators -> Pivot = Vec3F.Zero, slanted sternpost rudder, sliding framed greenhouse +0.56 m,
+    // ventral RadiatorFlap, 600x180 mm main wheels & 300x125 mm tailwheel).
+    private static readonly KinematicsProfile ProfileYak1 = BuildProfile(
+        aileronUpDeg: 22.0f, aileronDownDeg: 18.0f,
+        elevatorUpDeg: 26.0f, elevatorDownDeg: 22.0f,
+        rudderMaxDeg: 26.0f,
+        hasTwinRudder: false,
+        slidingCanopyTravelM: 0.56f,
+        aileronLeft: H(0.9644f, -0.1091f, 0.2407f),
+        elevatorLeft: H(0.9996f, 0.0f, 0.0279f),
+        rudderLeftOrSingle: H(0.0f, 0.9866f, -0.1629f),
+        radiator: new RadiatorSpec(true, true, 28.0f, H(1.0f, 0.0f, 0.0f)),
+        mainWheelLeft: W(0.300f),
+        thirdWheel: W(0.150f),
+        flapLeft: H(0.9772f, -0.0704f, 0.2005f),
+        flapMaxDeg: 55.0f);
 
     // Yakovlev Yak-9D (exact plane-bisected Frise ailerons & 55 deg split flaps -> Pivot = Vec3F.Zero,
     // slanted sternpost rudder hinge, sliding glasshouse hood +0.56 m, ventral RadiatorFlap).
@@ -90,6 +125,24 @@ public static partial class FleetExteriorKinematicsModel
         mainWheelLeft: W(0.301f),
         thirdWheel: W(0.150f),
         flapLeft: H(0.9858f, -0.0970f, 0.1372f),
+        flapMaxDeg: 55.0f);
+
+    // Polikarpov I-16 Type 24 "Ishak" (open cockpit with fixed wrap-around windscreen ->
+    // SlidingCanopyTravelM = 0; reworked midspan plane-bisected hinge origins -> Pivot = Vec3F.Zero;
+    // narrow-track inward-retracting main wheels 0.335 m + fixed tailwheel 0.075 m).
+    private static readonly KinematicsProfile ProfileI16 = BuildProfile(
+        aileronUpDeg: 24.0f, aileronDownDeg: 18.0f,
+        elevatorUpDeg: 28.0f, elevatorDownDeg: 22.0f,
+        rudderMaxDeg: 28.0f,
+        hasTwinRudder: false,
+        slidingCanopyTravelM: 0.0f,
+        aileronLeft: H(0.9900f, -0.0260f, 0.1385f),
+        elevatorLeft: H(0.9997f, 0.0006f, -0.0234f),
+        rudderLeftOrSingle: H(0.0f, 1.0f, 0.0f),
+        radiator: RadiatorSpec.None,
+        mainWheelLeft: W(0.335f),
+        thirdWheel: W(0.075f),
+        flapLeft: H(0.9895f, -0.0287f, 0.1418f),
         flapMaxDeg: 55.0f);
 
     // Ilyushin Il-2M3 Shturmovik (1944 swept-wing; calibrated directly from il2m3_lod0.glb).
@@ -159,4 +212,40 @@ public static partial class FleetExteriorKinematicsModel
         thirdWheel: W(0.174f),
         flapLeft: H(0.9786f, -0.0551f, 0.1984f),
         flapMaxDeg: 42.0f);
+
+    // Ilyushin Il-4 (DB-3F, twin Tumansky M-88B 14-cyl radial medium bomber; tall single
+    // dorsal fin/rudder with vertical sternpost hinge at Y=-8.450 m, tapered wing ailerons/flaps,
+    // split elevators, 1000x350 mm main wheels & 480x200 mm tailwheel at origin, fixed greenhouse).
+    private static readonly KinematicsProfile ProfileIl4 = BuildProfile(
+        aileronUpDeg: 22.0f, aileronDownDeg: 18.0f,
+        elevatorUpDeg: 25.0f, elevatorDownDeg: 20.0f,
+        rudderMaxDeg: 25.0f,
+        hasTwinRudder: false,
+        slidingCanopyTravelM: 0.0f,
+        aileronLeft: H(0.9957f, -0.0422f, 0.0824f),
+        elevatorLeft: H(0.9894f, -0.0240f, 0.1434f),
+        rudderLeftOrSingle: H(0.0f, 1.0f, 0.0f),
+        radiator: RadiatorSpec.None,
+        mainWheelLeft: W(0.500f),
+        thirdWheel: W(0.240f),
+        flapLeft: H(0.9986f, -0.0499f, 0.0180f),
+        flapMaxDeg: 45.0f);
+
+    // Tupolev Tu-2S (twin Shvetsov ASh-82FN fast medium/dive bomber; twin endplate vertical
+    // fins/rudders with vertical hinge at X=+-2.600 m, plane-bisected zero-pivot ailerons/flaps/
+    // elevators, concentric wheels at origin, fixed multi-pane greenhouse canopy).
+    private static readonly KinematicsProfile ProfileTu2 = BuildProfile(
+        aileronUpDeg: 22.0f, aileronDownDeg: 18.0f,
+        elevatorUpDeg: 25.0f, elevatorDownDeg: 20.0f,
+        rudderMaxDeg: 25.0f,
+        hasTwinRudder: true,
+        slidingCanopyTravelM: 0.0f,
+        aileronLeft: H(0.9896f, -0.0624f, 0.1299f),
+        elevatorLeft: H(1.0f, 0.0f, 0.0078f),
+        rudderLeftOrSingle: H(0.0f, 1.0f, 0.0f),
+        radiator: RadiatorSpec.None,
+        mainWheelLeft: W(0.500f),
+        thirdWheel: W(0.210f),
+        flapLeft: H(0.9881f, -0.0572f, 0.1424f),
+        flapMaxDeg: 45.0f);
 }
