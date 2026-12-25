@@ -92,6 +92,15 @@ _WING_TE_Y = np.array(
     dtype=np.float32,
 )
 
+# Side plate behind the exhaust flap and the seams of the engine cowling, measured on two side drawings.
+PLATE_Y = (-0.22, 0.75)
+PLATE_Z = (-0.20, 0.42)
+COWL_RING_Y = (1.80, 1.07)      # nose ring to side panel, side panel to exhaust bay
+COWL_SPLIT_Z = (0.085, -0.55)   # side panel: upper to lower half, lower half to belly
+NOSE_SPLIT_Z = 0.145
+BAY_LINE_Z = 0.43               # riveted line above the exhaust bay
+LOUVRES = ((-0.13, 0.33), (-0.13, 0.13), (-0.13, -0.04))
+
 _TAIL_X = np.array([0.00, 0.30, 0.60, 0.90, 1.20, 1.50, 1.66], dtype=np.float32)
 _TAIL_LE_Y = np.array([-4.05, -4.10, -4.23, -4.37, -4.50, -4.65, -4.78], dtype=np.float32)
 _TAIL_TE_Y = np.array([-5.43, -5.43, -5.43, -5.40, -5.35, -5.21, -5.04], dtype=np.float32)
@@ -341,8 +350,8 @@ def vvs_camo_dark_mask(x: np.ndarray, y: np.ndarray, z: np.ndarray) -> np.ndarra
     b4 = smoothstep(-2.45, -3.15, xw) * smoothstep(-0.20, 0.30, yw)
     # 5. Aft fuselage diagonal dark band sweeping across spine & flanks ahead of tailplane
     b5 = smoothstep(-3.85, -3.25, yw + 0.25 * xw) * (1.0 - smoothstep(-2.55, -1.95, yw + 0.22 * xw))
-    # 6. Tailplane port & vertical fin upper dark sweep
-    b6 = smoothstep(-5.85, -5.25, yw) * smoothstep(0.32, 0.72, z + 0.15 * xw)
+    # 6. Fin and rudder: one dark field over both, as in the period photographs
+    b6 = smoothstep(-4.05, -4.45, yw) * smoothstep(0.32, 0.72, z + 0.15 * xw)
     b7 = smoothstep(-4.95, -4.45, yw) * (1.0 - smoothstep(-0.10, 0.55, xw)) * smoothstep(0.25, 0.45, z)
 
     m = np.maximum.reduce([b1, b2, b3, b4, b5, b6, b7])
@@ -381,16 +390,19 @@ def synthesize(cache_dir: Path, tex_dir: Path) -> None:
     #   0 = fuselage (forward metal cowl y>0.55, rear delta-drevesina plywood y<=0.55)
     #   1 = main wings + coves
     #   3 = tailplanes
+    #   2 = rudder (fabric-covered, painted with the fin)
     #   4 = vertical fin
-    #   5 = fabric-covered control surfaces (ailerons, elevators, rudder)
+    #   5 = fabric-covered control surfaces (ailerons, elevators)
     #   6 = spinner
     #   7 = landing gear doors (underside AMT-7)
     #   8 = flaps (underside AMT-7 / inner)
-    is_fuse = (tag == 0)
+    #   9 = exhaust flap plates on the cowling sides
+    is_flap = (tag == 9)
+    is_fuse = (tag == 0) | is_flap
     is_wing = (tag == 1) | (tag == 8)
     is_tail = (tag == 3)
-    is_fin = (tag == 4)
-    is_ctrl = (tag == 5)
+    is_fin = (tag == 4) | (tag == 2)
+    is_ctrl = (tag == 5) | (tag == 2)
     is_spin = (tag == 6)
     is_door = (tag == 7)
 
@@ -423,13 +435,8 @@ def synthesize(cache_dir: Path, tex_dir: Path) -> None:
     albedo = lower_col * (1.0 - is_upper[:, :, None]) + upper_col * is_upper[:, :, None]
 
     # 2. Matte Dark Anti-Glare Panel ahead of Windscreen & Dorsal Scoop Top
-    antiglare = (
-        is_fuse
-        & (y > -0.36) & (y < 2.24)
-        & (ax < 0.28 + 0.06 * smoothstep(0.0, 1.5, y))
-        & (z > 0.42) & (nz > 0.35)
-    ).astype(np.float32)
-    antiglare = smoothstep(0.32, 0.55, nz) * smoothstep(0.32, 0.24, ax) * smoothstep(-0.38, -0.28, y) * smoothstep(2.26, 2.15, y) * is_fuse
+    # It runs on under the glass, where the pilot looks over it.
+    antiglare = smoothstep(0.32, 0.55, nz) * smoothstep(0.32, 0.24, ax) * smoothstep(-0.64, -0.54, y) * smoothstep(2.26, 2.15, y) * is_fuse
     albedo = albedo * (1.0 - 0.65 * antiglare[:, :, None]) + COL_ANTIGLARE * (0.65 * antiglare[:, :, None])
 
     # 3. Guards White Spinner Nose Cap + AMT-11 Rear Spinner Band (iconic 1944 VVS GvIAP!)
@@ -443,17 +450,18 @@ def synthesize(cache_dir: Path, tex_dir: Path) -> None:
         (is_fin | is_ctrl)
         & (ax < 0.14)
         & (y < -4.20)
-        & (z > 1.24)
-        & (z < 1.40)
-    ).astype(np.float32)
+    ).astype(np.float32) * smoothstep(1.238, 1.242, z) * (1.0 - smoothstep(1.398, 1.402, z))
     albedo = albedo * (1.0 - fin_stripe[:, :, None]) + COL_INSIG_WHITE * fin_stripe[:, :, None]
 
-    # 4. Bare Heat-Resistant Stainless Steel Plates behind Side Exhaust Banks (authentic La-5FN!)
+    # 4. Bare heat-resistant steel plate behind each exhaust flap (drawing: y -0.22 to 0.75, z -0.20 to 0.42)
+    # Beside the flap the plate ends at its rear edge; in the channel under the flap it runs to the bulkhead.
+    beside = (z > 0.318) | (z < -0.19)
+    plate_front = np.where(beside, 1.0 - smoothstep(PLATE_Y[1] - 0.012, PLATE_Y[1] - 0.004, y), (y < 0.965).astype(np.float32))
     heat_plate = (
-        is_fuse.astype(np.float32)
-        * smoothstep(0.50, 0.53, ax)
-        * smoothstep(0.02, 0.06, y) * (1.0 - smoothstep(0.84, 0.88, y))
-        * smoothstep(-0.22, -0.18, z) * (1.0 - smoothstep(0.28, 0.32, z))
+        (is_fuse & ~is_flap & (ax > 0.36)).astype(np.float32)
+        * smoothstep(PLATE_Y[0], PLATE_Y[0] + 0.01, y)
+        * np.where(ax < 0.56, 1.0 - smoothstep(0.955, 0.965, y), 1.0) * plate_front
+        * smoothstep(PLATE_Z[0], PLATE_Z[0] + 0.01, z) * (1.0 - smoothstep(PLATE_Z[1] - 0.01, PLATE_Z[1], z))
     )
     heat_tint = COL_HEAT_SHIELD * (0.85 + 0.18 * n_fine[:, :, None])
     albedo = albedo * (1.0 - 0.88 * heat_plate[:, :, None]) + heat_tint * (0.88 * heat_plate[:, :, None])
@@ -541,21 +549,56 @@ def synthesize(cache_dir: Path, tex_dir: Path) -> None:
     # 7. Authentic Lavochkin Mixed Metal / Delta-Drevesina Plywood Panel Lines & Surface Relief
     height = np.zeros((H, W), dtype=np.float32)
 
-    # 7a. Forward metal cowling & engine bay circumferential seams (Y > 0.55)
-    cowl_seams_y = (2.10, 1.85, 1.38, 0.92, 0.55)
+    # 7a. Metal cowling (LA4): smooth panels with the few seams of the drawings, fasteners only along them
+    skin = is_fuse & ~is_flap
     seam_mask = np.zeros((H, W), dtype=np.float32)
-    for sy in cowl_seams_y:
-        seam_mask = np.maximum(seam_mask, np.exp(-((y - sy) / 0.0065) ** 2) * is_fuse)
+    dzus = np.zeros((H, W), dtype=np.float32)
+    cowl_zone = (skin & (y > COWL_RING_Y[1]) & (y < 2.24)).astype(np.float32)
+    around = np.arctan2(z, x) * 0.60  # arc length on a mean radius of 0.6 m
 
-    # Longitudinal cowling panel splits (top/side latches)
-    cowl_zone = (is_fuse & (y > 0.54) & (y < 2.24)).astype(np.float32)
-    ang_cowl = np.arctan2(z, x)
-    for a_deg in (-150, -90, -30, 30, 90, 150):
-        da = np.abs(np.arctan2(np.sin(ang_cowl - math.radians(a_deg)), np.cos(ang_cowl - math.radians(a_deg))))
-        seam_mask = np.maximum(seam_mask, np.exp(-((da / 0.015) ** 2)) * cowl_zone)
+    def line(d: np.ndarray, where: np.ndarray, width: float = 0.0045) -> None:
+        nonlocal seam_mask
+        seam_mask = np.maximum(seam_mask, np.exp(-(d / width) ** 2) * where)
+
+    def fasteners(d: np.ndarray, along: np.ndarray, where: np.ndarray, pitch: float = 0.080) -> None:
+        """Flush screw heads, 9 mm wide, in a row beside a seam."""
+        nonlocal dzus
+        step = along - np.rint(along / pitch) * pitch
+        dzus = np.maximum(dzus, np.exp(-(d * d + step * step) / 0.0042 ** 2) * where)
+
+    for sy in COWL_RING_Y:
+        line(y - sy, skin)
+        fasteners(y - sy - 0.020, around, skin)
+        fasteners(y - sy + 0.020, around, skin)
+    side_panel = skin & (y > COWL_RING_Y[1]) & (y < COWL_RING_Y[0]) & (ax > 0.12)
+    for sz in COWL_SPLIT_Z:
+        line(z - sz, side_panel)
+        fasteners(z - sz - 0.018, y, side_panel, 0.105)
+    line(z - NOSE_SPLIT_Z, skin & (y > COWL_RING_Y[0]) & (ax > 0.30))
+    bay = skin & (y > PLATE_Y[0]) & (y < COWL_RING_Y[1]) & (ax > 0.25)
+    line(z - BAY_LINE_Z, bay)
+    fasteners(z - BAY_LINE_Z - 0.018, y, bay)
+    line(y - PLATE_Y[0], skin & (z > -0.45), 0.0065)
+    # Edge of the wing-root fairing panel, falling from the bay to the wing trailing edge
+    fairing_z = 0.42 - 0.362 * (PLATE_Y[0] - y)
+    line((z - fairing_z) * 0.94, skin & (y < PLATE_Y[0]) & (y > -1.85) & (ax > 0.15), 0.0065)
+
+    # Over-centre latches across the seams: a raised strap in a shallow recess
+    latch = np.zeros((H, W), dtype=np.float32)
+    for ly, lz, hy, hz in ((1.07, 0.015, 0.034, 0.013), (1.07, -0.36, 0.034, 0.013),
+                           (1.62, 0.085, 0.012, 0.030), (1.25, 0.085, 0.012, 0.030)):
+        d = np.maximum(np.abs(y - ly) - hy, np.abs(z - lz) - hz)
+        body = (1.0 - smoothstep(-0.002, 0.002, d)) * skin * (ax > 0.30)
+        latch = np.maximum(latch, body)
+        seam_mask = np.maximum(seam_mask * (1.0 - body), 0.7 * np.exp(-((d - 0.003) / 0.003) ** 2) * skin * (ax > 0.30))
+    # Cooling louvres at the rear edge of the bay
+    louvre = np.zeros((H, W), dtype=np.float32)
+    for ly, lz in LOUVRES:
+        r = np.hypot((y - ly) / 0.016, (z - lz) / 0.040)
+        louvre = np.maximum(louvre, (1.0 - smoothstep(0.80, 1.0, r)) * (y < ly + 0.006) * skin * (ax > 0.30))
 
     # Subtle aft fuselage plywood skin joints (wider spaced, softer than metal rivets!)
-    for sy in (-0.30, -1.55, -2.65, -3.70, -4.55):
+    for sy in (-1.55, -2.65, -3.70, -4.55):
         seam_mask = np.maximum(seam_mask, 0.55 * np.exp(-((y - sy) / 0.008) ** 2) * is_fuse)
 
     # 7b. Wing planform chordwise fraction & automatic leading-edge slats (|X|=2.45..4.62)
@@ -582,19 +625,14 @@ def synthesize(cache_dir: Path, tex_dir: Path) -> None:
     t_frac = np.clip((t_le - y) / t_chord, 0.0, 1.0)
     seam_mask = np.maximum(seam_mask, 0.70 * np.exp(-(((t_frac - 0.35) * t_chord) / 0.006) ** 2) * is_tail)
 
-    # Heat shield perimeter groove
-    hs_edge = (
-        (np.exp(-((y - 0.04) / 0.006) ** 2) + np.exp(-((y - 0.86) / 0.006) ** 2))
-        * (z > -0.22) * (z < 0.32)
-        + (np.exp(-((z - (-0.20)) / 0.006) ** 2) + np.exp(-((z - 0.30) / 0.006) ** 2))
-        * (y > 0.02) * (y < 0.88)
-    ) * is_fuse * (ax > 0.50)
-    seam_mask = np.maximum(seam_mask, np.clip(hs_edge, 0.0, 1.0))
-
-    # Dzus fasteners along forward metal cowling seams only (authentic metal cowl / plywood aft!)
-    dzus_u = np.sin((y - 0.55) * 48.0) ** 24
-    dzus_v = np.sin(ang_cowl * 28.0) ** 24
-    dzus = (dzus_u * np.exp(-((ax - 0.58) / 0.12) ** 2) + dzus_v * (np.exp(-((y - 1.85) / 0.025) ** 2) + np.exp(-((y - 0.92) / 0.025) ** 2))) * cowl_zone
+    # Frame of the plate behind the exhaust flap
+    on_plate = skin & (ax > 0.36)
+    line(z - PLATE_Z[0], on_plate & (y > PLATE_Y[0]) & (y < 0.98))
+    line(z - PLATE_Z[1], on_plate & (y > PLATE_Y[0]) & (y < PLATE_Y[1]))
+    line(y - PLATE_Y[1] + 0.004, on_plate & (z > 0.325) & (z < PLATE_Z[1]))
+    for sz in (PLATE_Z[0] + 0.018, PLATE_Z[1] - 0.018):
+        fasteners(z - sz, y, on_plate & (y > PLATE_Y[0]) & (y < 0.72), 0.095)
+    fasteners(y - PLATE_Y[0] - 0.018, z, on_plate & (z > PLATE_Z[0]) & (z < PLATE_Z[1]), 0.095)
 
     # Fabric rib scalloping on ailerons, elevators, and rudder (tag == 5)
     rib_wing = np.cos(ax * math.tau / 0.16) * (z < 0.15) * is_ctrl
@@ -604,20 +642,23 @@ def synthesize(cache_dir: Path, tex_dir: Path) -> None:
     # Combine height field for normal map
     height = (
         -0.75 * seam_mask
-        - 0.25 * dzus
+        - 0.30 * dzus
+        + 0.45 * latch
+        - 0.80 * louvre
         + fabric_relief
         + 0.08 * (n_fine - 0.5) * (1.0 - 0.5 * is_fuse)
         + 0.04 * (n_micro - 0.5)
     )
 
     # Darken panel seams subtly in albedo & cavity-enriched AO
-    albedo = albedo * (1.0 - 0.22 * seam_mask[:, :, None])
+    albedo = albedo * (1.0 - 0.22 * np.maximum(seam_mask, 0.6 * dzus)[:, :, None])
+    albedo = albedo * (1.0 - 0.80 * louvre[:, :, None])
     ao_cavity = np.clip(ao * (1.0 - 0.28 * seam_mask), 0.18, 1.0)
 
     # 8. Weathering: ASh-82FN Dual Side Exhaust Soot, ShVAK Blast Scorch, Oil Seepage & Chipping
     # 8a. Dual ASh-82FN side exhaust plumes trailing aft from Y = 0.78, Z = 0.04 along fuselage & wing root
-    ex_dy = np.clip(0.84 - y, 0.0, 3.2)
-    ex_valid = ((y < 0.88) & (y > -2.30) & (ax > 0.36)).astype(np.float32)
+    ex_dy = np.clip(0.75 - y, 0.0, 3.2)
+    ex_valid = ((y < 0.965) & (y > -2.30) & (ax > 0.36) & ~is_flap).astype(np.float32)
     ex_spread_z = 0.14 + 0.10 * ex_dy
     ex_center_z = 0.04 - 0.05 * ex_dy
     ex_profile = np.exp(-((z - ex_center_z) / ex_spread_z) ** 2) * np.exp(-ex_dy / 1.15) * ex_valid * (is_fuse | is_wing)
@@ -692,7 +733,7 @@ def synthesize(cache_dir: Path, tex_dir: Path) -> None:
     # Lacquered plywood Lavochkin wings/aft fuselage are semi-satin (~0.46-0.56); metal cowl ~0.48;
     # matte anti-glare & exhaust soot high roughness (~0.78-0.88); bare heat shield & chips metallic!
     roughness = np.full((H, W), 0.52, dtype=np.float32)
-    roughness = np.where(is_fuse & (y > 0.55), 0.48, roughness)
+    roughness = np.where(is_fuse & (y > PLATE_Y[0]), 0.48, roughness)
     roughness = np.where(is_ctrl, 0.64, roughness)  # doped fabric slightly more matte
     roughness = np.where(is_spin, 0.40, roughness)  # glossy spinner cone
     roughness += (n_med - 0.5) * 0.12 + (n_fine - 0.5) * 0.06

@@ -247,9 +247,10 @@ public static partial class FleetExhaustAndPropModel
                     sideSign: 0.0f, engineIndex: engineIndex, ref emitterCounter, dst, count);
                 return true;
             case "la5fn":
+                // Eight pipes per side under the exhaust flap (la5fn_refine.py), one plume per pair of pipe ends.
                 count = AppendSymmetricBank(hub, engineIndex, stubsPerSide: 4,
-                    xFront: 0.615f, xAft: 0.615f, yFront: 0.120f, yAft: -0.080f,
-                    zFront: 1.54f, zAft: 1.72f,
+                    xFront: 0.572f, xAft: 0.582f, yFront: 0.235f, yAft: -0.121f,
+                    zFront: 1.690f, zAft: 1.690f,
                     outwardDirX: 0.18f, dirY: -0.03f,
                     lengthM: 0.56f, startHalfW: 0.032f, endHalfW: 0.088f, smokeScale: 1.0f,
                     ref emitterCounter, dst, count);
