@@ -1312,7 +1312,7 @@ def build_tub(c: Me262ShowcaseCockpit, ext: dict) -> None:
 
     # Forward firewall sealing FuselageFront cut at y=+0.530 & aft bulkhead sealing FuselageRear at y=-1.196
     fwd_ring = rings[-1]
-    c.plate("Forward nose-bay bulkhead", [(p[0] * 0.96, p[2] - 0.005) for p in fwd_ring], 0.524, .012, "frame", .002)
+    c.plate("Forward nose-bay bulkhead", [(p[0] * 0.995, p[2] - 0.001) for p in fwd_ring], 0.524, .012, "frame", .002)
     aft_ring = rings[0]
     c.plate("Aft fuselage closure bulkhead", [(p[0] * 0.97, p[2] - 0.004) for p in aft_ring], -1.198, .012, "frame", .002)
 
