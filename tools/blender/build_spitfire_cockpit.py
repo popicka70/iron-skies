@@ -1267,15 +1267,16 @@ def build(atlas: str, output: Path, exterior: Path):
     cylinder("Projector lens barrel", (0, .492, .687), .035, .012, collection, black, vertices=32)
     cylinder("Projector lens", (0, .492, .692), .028, .004, collection, glass, vertices=32)
 
-    # Contoured tapered vertical cast-alloy cheek-ears cradling the tilted combiner glass
+    # Hooked cast-alloy clips on the lower half of the combiner glass (FOF photo: they end at 54 % of
+    # its height). The pilot-side edge stays 3 mm in front of the glass all the way up.
     for s in (-1, 1):
-        xx = s * .053
+        xx = s * .0545
         ear_pts = [
-            (xx, .462, .668), (xx, .534, .668), (xx, .536, .712),
-            (xx, .520, .748), (xx, .506, .750), (xx, .474, .700),
+            (xx, .459, .668), (xx, .536, .668), (xx, .538, .694), (xx, .530, .712), (xx, .516, .726),
+            (xx, .503, .7315), (xx, .492, .729), (xx, .480, .718), (xx, .4665, .705), (xx, .459, .694),
         ]
-        # Extrude each contoured cheek ear 7 mm thick in X
-        hw = .0038
+        # Extrude each clip 5 mm thick in X
+        hw = .0025
         ev = [(p[0] - hw, p[1], p[2]) for p in ear_pts] + [(p[0] + hw, p[1], p[2]) for p in ear_pts]
         ne = len(ear_pts)
         ef = [tuple(range(ne)), tuple(range(2 * ne - 1, ne - 1, -1))] + [
