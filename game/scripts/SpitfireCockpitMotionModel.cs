@@ -650,6 +650,14 @@ public static class SpitfireCockpitMotionModel
         };
 
     /// <summary>
+    /// The cockpit lamps are stand-ins for indirect light and must not shine on canopy glass
+    /// (<c>HoodPane</c>, <c>QuarterPanes</c>, <c>RearArmourPane</c>, ...): its clear coat mirrors
+    /// the lamp itself as a white spot in the pilot's view.
+    /// </summary>
+    public static bool IsLitByCockpitLamps(string meshName) =>
+        !meshName.EndsWith("Pane", StringComparison.Ordinal) && !meshName.EndsWith("Panes", StringComparison.Ordinal);
+
+    /// <summary>
     /// Computes sky-bounce and night-flood light positions and radii anchored to the actual
     /// flight deck eye datum. Preserves exact midday bounce coordinates and ranges on
     /// <c>spitfire-mk9</c> and single-seat fighters while fixing forward-station multi-engine,

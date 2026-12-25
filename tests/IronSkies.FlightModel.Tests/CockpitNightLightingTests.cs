@@ -339,4 +339,16 @@ public class CockpitNightLightingTests
         Assert.True(float.IsFinite(rgb.G) && rgb.G >= 0.0f && rgb.G <= 1.0f, $"Invalid G: {rgb.G}");
         Assert.True(float.IsFinite(rgb.B) && rgb.B >= 0.0f && rgb.B <= 1.0f, $"Invalid B: {rgb.B}");
     }
+
+    [Theory]
+    [InlineData("HoodPane", false)]
+    [InlineData("ArmourPane", false)]
+    [InlineData("RearArmourPane", false)]
+    [InlineData("QuarterPanes", false)]
+    [InlineData("ReflectorPane", false)]
+    [InlineData("CockpitStructure", true)]
+    [InlineData("ControlColumn", true)]
+    [InlineData("GaugeGlazing", true)]
+    public void CockpitLampsDoNotShineOnCanopyGlass(string meshName, bool lit) =>
+        Assert.Equal(lit, SpitfireCockpitMotionModel.IsLitByCockpitLamps(meshName));
 }
