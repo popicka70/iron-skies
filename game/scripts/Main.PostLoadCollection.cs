@@ -2,15 +2,14 @@ using System;
 
 namespace IronSkies.Game;
 
-// One background collection once the flight has settled (spec 0094).
+// One background collection right after the hand-off (specs 0094 and 0095).
 //
-// Loading drops about 2,000 native resources only after the hand-off: some with the first frame, the
-// rest when the last aircraft type is preloaded. CompactHeapForFlight is too early for them, and the next
-// natural Gen2 comes minutes later, possibly in a fight, where releasing them all costs a frame of
-// about 24 ms. Right after the preload that frame is one among many.
+// About 1,300 native resources of the loading are dropped only with the first frame, so CompactHeapForFlight
+// is too early for them, and the next natural Gen2 comes minutes later, possibly in a fight, where releasing
+// them all costs a frame of about 24 ms. In the first second of flight nobody notices it.
 public sealed partial class Main
 {
-    private const double PostLoadCollectionMinSeconds = 5.0;
+    private const double PostLoadCollectionMinSeconds = 0.5;
     private double _postLoadCollectionIn;
 
     // Headless runs have no such frame to protect, and --alloc-probe counts every collection.
