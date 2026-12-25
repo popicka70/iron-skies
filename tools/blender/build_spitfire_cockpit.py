@@ -1283,7 +1283,7 @@ def build(atlas: str, output: Path, exterior: Path):
             (i, (i + 1) % ne, ne + (i + 1) % ne, ne + i) for i in range(ne)
         ]
         mesh("Reflector bracket", ev, ef, black, smooth=False)
-        disk("Reflector adjustment", xx + s * .005, .502, .696, .009, .008, steel, 14)
+        disk("Reflector adjustment", xx + s * .004, .502, .679, .005, .005, steel, 14)
 
     # Spare sight bulb holder & dimmer rheostat tucked on glare deck behind sight
     block("Sight dimmer box", (.076, .588, .636), (.034, .038, .024), black, .004)
