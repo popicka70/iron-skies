@@ -1,7 +1,7 @@
 """Build the Ilyushin Il-4 (DB-3F) (`il4`) exterior from CC BY 4.0 il4.glb.
 
 Adapts the vetted CC BY 4.0 `manilov.ap` base mesh
-(`/home/pavel/.cache/iron-skies/sketchfab-eastern-front-20261225/il4.glb`,
+(`~/.cache/iron-skies/sketchfab-eastern-front-20261225/il4.glb`,
 Sketchfab `0a41d326f797462e87c35a434a2183f0`, SHA-256 `a749ef6db57a806e`)
 into the Iron Skies Blender datum (+Y nose, +X starboard, +Z up, origin at CoG,
 21.440 m span x ~14.85 m fuselage length):
@@ -75,7 +75,7 @@ from wave3_builder_lib import (  # noqa: E402
 )
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-DEFAULT_SRC_GLB = "/home/pavel/.cache/iron-skies/sketchfab-eastern-front-20261225/il4.glb"
+DEFAULT_SRC_GLB = os.path.expanduser("~/.cache/iron-skies/sketchfab-eastern-front-20261225/il4.glb")
 OUT_GLB = os.path.join(ROOT, "game/assets/aircraft/il4/model/il4_lod0.glb")
 OUT_BLEND = os.path.join(ROOT, "art/aircraft/il4/il4.blend")
 TEX_DIR = os.path.join(ROOT, "game/assets/aircraft/il4/model/textures")
