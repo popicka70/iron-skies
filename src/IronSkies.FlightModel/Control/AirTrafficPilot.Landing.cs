@@ -645,7 +645,7 @@ public sealed partial class AirTrafficPilot
         if (nose is not null)
         {
             staticGroundPitchRad = DeterministicMath.Atan2(
-                mainZ - nose.ContactBody.Z,
+                nose.ContactBody.Z - mainZ,
                 nose.ContactBody.X - mainX);
             return true;
         }

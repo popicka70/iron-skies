@@ -123,4 +123,39 @@ public sealed class TakeoffPilotTests
         Assert.InRange(distM, 250.0, 2500.0);
     }
 
+    [Fact]
+    public void NoseUpTricycle_WithoutExplicitPitch_RotatesAboveItsGroundAttitude()
+    {
+        // The P-39 stands about 6 deg nose-up. With the wrong sign the default target was 2 deg, so
+        // the pilot pushed the nose down at rotation speed and the run grew from about 380 m to 1,540 m.
+        string source = Path.Combine(AppContext.BaseDirectory, "aircraft", "p39q");
+        string copy = Directory.CreateTempSubdirectory("p39q-default-pitch-").FullName;
+        try
+        {
+            foreach (string file in Directory.GetFiles(source))
+            {
+                File.Copy(file, Path.Combine(copy, Path.GetFileName(file)));
+            }
+            string json = Path.Combine(copy, "aircraft.json");
+            var node = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(json))!;
+            Assert.True(node["takeoff"]!.AsObject().Remove("takeoffPitchDeg"));
+            File.WriteAllText(json, node.ToJsonString());
+
+            AircraftDefinition d = AircraftLoader.LoadFromDirectory(copy);
+            var sim = new AircraftSimulator(d, AircraftState.CreateOnGround(d, 0.0), FlatGround.Instance);
+            var pilot = new TakeoffPilot(d);
+            for (int i = 0; i < 60 * 240 && (sim.Telemetry.OnGround || i < 240); i++)
+            {
+                sim.Step(pilot.Compute(sim.State, sim.Telemetry, Dt), Dt);
+            }
+
+            Assert.False(sim.Telemetry.OnGround);
+            double run = sim.State.Position.Y;
+            Assert.True(run < 800.0, $"lift-off after {run:F0} m");
+        }
+        finally
+        {
+            Directory.Delete(copy, recursive: true);
+        }
+    }
 }
