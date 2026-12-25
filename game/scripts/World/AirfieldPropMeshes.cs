@@ -19,11 +19,31 @@ internal static class AirfieldPropMeshes
     private static ArrayMesh? _perimeterMarkerMesh;
     private static ArrayMesh? _sandbagAaPitMesh;
     private static ArrayMesh? _apronSupportClusterMesh;
+    private static ArrayMesh? _flak88Mesh;
+    private static ArrayMesh? _rafJHangarMesh;
+    private static ArrayMesh? _casemateBunkerMesh;
+    private static ArrayMesh? _frenchHouseMesh;
 
     internal static ShaderMaterial SharedMaterial => _sharedMaterial ??= new ShaderMaterial
     {
         Shader = GD.Load<Shader>("res://assets/shaders/airfield_prop.gdshader"),
     };
+
+    internal static ArrayMesh GetFlak88Mesh() =>
+        _flak88Mesh ??= AaaSiteRenderer.TryFlattenGlbForPropShader(
+            AaaSiteRenderer.HeavyFlakModelPath, SharedMaterial) ?? BuildSandbagAaPit();
+
+    internal static ArrayMesh GetRafJHangarMesh() =>
+        _rafJHangarMesh ??= AaaSiteRenderer.TryFlattenGlbForPropShader(
+            "res://assets/airfields/models/raf-j-hangar.glb", SharedMaterial) ?? BuildEpenRevetment();
+
+    internal static ArrayMesh GetCasemateBunkerMesh() =>
+        _casemateBunkerMesh ??= AaaSiteRenderer.TryFlattenGlbForPropShader(
+            "res://assets/airfields/models/casemate-bunker.glb", SharedMaterial) ?? BuildSandbagAaPit();
+
+    internal static ArrayMesh GetFrenchHouseMesh() =>
+        _frenchHouseMesh ??= AaaSiteRenderer.TryFlattenGlbForPropShader(
+            "res://assets/airfields/models/french-house-ww2.glb", SharedMaterial) ?? BuildApronSupportCluster();
 
     internal static ArrayMesh GetMesh(AirfieldPropKind kind, AirfieldSurfaceType surfaceStyle) => kind switch
     {

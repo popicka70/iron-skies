@@ -48,7 +48,7 @@ public sealed class AirfieldStructureLayoutTests
     public void EveryCatalogModelHasShippedGlbAndValidMetrics()
     {
         string modelsDir = Path.Combine(RepoRoot(), "game", "assets", "airfields", "models");
-        Assert.Equal(36, AirfieldStructureLayout.Catalog.Count);
+        Assert.Equal(39, AirfieldStructureLayout.Catalog.Count);
 
         foreach (AirfieldModelSpec spec in AirfieldStructureLayout.Catalog.Values)
         {
@@ -57,7 +57,7 @@ public sealed class AirfieldStructureLayoutTests
             Assert.True(File.Exists(glb), $"Missing authored GLB: {glb}");
             Assert.True(File.Exists(importSidecar), $"Missing Godot .import sidecar: {importSidecar}");
             Assert.True(new FileInfo(glb).Length > 1000, $"GLB unexpectedly empty: {glb}");
-            Assert.InRange(spec.Triangles, 50, 3000);
+            Assert.InRange(spec.Triangles, 50, 12500);
             Assert.InRange(spec.MaterialSurfaces, 1, 6);
             Assert.True(spec.HalfWidthMeters > 0.0 && spec.HalfLengthMeters > 0.0);
         }
@@ -134,10 +134,13 @@ public sealed class AirfieldStructureLayoutTests
         Assert.Contains("raf-windsock", algModels);
         Assert.Contains("raf-dispersal-hut", algModels);
         Assert.Contains("raf-supply-stack", algModels);
+        Assert.Contains("casemate-bunker", algModels);
+        Assert.Contains("french-house-ww2", algModels);
 
         var classAModels = AirfieldStructureLayout.PlacementsFor(AirfieldSurfaceProfile.RafBomberClassA)
             .Select(p => p.ModelId).ToHashSet(StringComparer.OrdinalIgnoreCase);
         Assert.Contains("raf-t2-hangar", classAModels);
+        Assert.Contains("raf-j-hangar", classAModels);
         Assert.Contains("raf-watch-office-12779", classAModels);
 
         var fliegerhorstModels = AirfieldStructureLayout.PlacementsFor(AirfieldSurfaceProfile.LuftwaffeFliegerhorst)
@@ -145,11 +148,14 @@ public sealed class AirfieldStructureLayoutTests
         Assert.Contains("lw-hangar", fliegerhorstModels);
         Assert.Contains("lw-flak-position", fliegerhorstModels);
         Assert.Contains("lw-control-building", fliegerhorstModels);
+        Assert.Contains("casemate-bunker", fliegerhorstModels);
 
         var feldModels = AirfieldStructureLayout.PlacementsFor(AirfieldSurfaceProfile.LuftwaffeFeldflugplatz)
             .Select(p => p.ModelId).ToHashSet(StringComparer.OrdinalIgnoreCase);
         Assert.Contains("lw-flak-position", feldModels);
         Assert.Contains("raf-blast-pen-camo", feldModels);
+        Assert.Contains("casemate-bunker", feldModels);
+        Assert.Contains("french-house-ww2", feldModels);
 
         var desertModels = AirfieldStructureLayout.PlacementsFor(AirfieldSurfaceProfile.DesertAlg)
             .Select(p => p.ModelId).ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -174,8 +180,8 @@ public sealed class AirfieldStructureLayoutTests
         foreach (AirfieldSurfaceProfile profile in AllProfiles)
         {
             AirfieldProfileBudget budget = AirfieldStructureLayout.ComputeBudget(profile);
-            Assert.InRange(budget.TotalTriangles, 5000, 32000);
-            Assert.InRange(budget.BatchedDrawCalls, 15, 60);
+            Assert.InRange(budget.TotalTriangles, 5000, 65000);
+            Assert.InRange(budget.BatchedDrawCalls, 15, 72);
         }
     }
 

@@ -830,7 +830,7 @@ public sealed partial class MapEditorController : Node
                 Multimesh = multi,
                 MaterialOverride = material,
                 CastShadow = GeometryInstance3D.ShadowCastingSetting.On,
-                VisibilityRangeEnd = kind == EditorPlaceableKind.Revetment ? 5200.0f : 3200.0f,
+                VisibilityRangeEnd = MapEditorPropMeshes.VisibilityRangeEndFor(kind),
             };
             _worldContainer.AddChild(instance);
             _propBatches[kind] = instance;
@@ -1186,7 +1186,7 @@ public sealed partial class MapEditorController : Node
         }
         else
         {
-            const int Count = 8;
+            const int Count = (int)EditorPlaceableKind.Flak88 + 1;
             int next = (((int)_model.SelectedKind + delta) % Count + Count) % Count;
             _model.SelectedKind = (EditorPlaceableKind)next;
             _statusMessage = LocalizationService.Tr("map_editor.status.object", LocalizedPlaceableName(_model.SelectedKind));
@@ -1358,7 +1358,7 @@ public sealed partial class MapEditorController : Node
             }
             else
             {
-                for (int i = 0; i <= (int)EditorPlaceableKind.Barricade; i++)
+                for (int i = 0; i <= (int)EditorPlaceableKind.Flak88; i++)
                 {
                     _paletteOption.AddItem(LocalizedPlaceableName((EditorPlaceableKind)i), i);
                 }

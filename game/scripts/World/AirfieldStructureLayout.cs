@@ -192,6 +192,11 @@ public static class AirfieldStructureLayout
             ["desert-stone-watchhouse"] = new("desert-stone-watchhouse", 3.4, 3.2, 0.90, AirfieldSeatingMode.PlumbWithFootings, 116, 4, 5800f, true, 0.52f),
             ["nordic-timber-tower"] = new("nordic-timber-tower", 3.4, 3.4, 1.10, AirfieldSeatingMode.PlumbWithFootings, 80, 4, 6000f, true, 0.52f),
             ["nordic-camo-shelter"] = new("nordic-camo-shelter", 8.3, 6.9, 0.60, AirfieldSeatingMode.PlumbWithFootings, 108, 3, 5200f, true, 0.46f),
+
+            // Wave 2 adapted CC BY 4.0 airfield structures (ADR-0015 colour-only PBR palettes)
+            ["raf-j-hangar"] = new("raf-j-hangar", 26.2, 38.0, 0.20, AirfieldSeatingMode.PlumbWithFootings, 8162, 5, 8500f, true, 0.58f),
+            ["casemate-bunker"] = new("casemate-bunker", 4.9, 3.6, 0.25, AirfieldSeatingMode.PlumbWithFootings, 8400, 4, 3800f, true, 0.46f),
+            ["french-house-ww2"] = new("french-house-ww2", 4.3, 3.2, 0.25, AirfieldSeatingMode.PlumbWithFootings, 10799, 6, 4800f, true, 0.50f),
         };
 
     // -------------------------------------------------------------------------
@@ -255,6 +260,11 @@ public static class AirfieldStructureLayout
         new("raf-supply-stack",     -81.0, 688.0,  -90.0, "pen-w3-supply"),
         new("raf-blast-pen",        -76.0, 810.0,  -90.0, "pen-w4"),
         new("raf-blast-pen-camo",   -74.0, 945.0, -102.0, "pen-w5-camo"),
+
+        // Normandy perimeter farmhouse edges & captured concrete casemate emplacement
+        new("casemate-bunker",      104.0, 140.0,   90.0, "alg-casemate-se"),
+        new("french-house-ww2",     118.0,  82.0,   90.0, "normandy-farmhouse-e1"),
+        new("french-house-ww2",    -118.0, 124.0,  -90.0, "normandy-farmhouse-w1"),
     };
 
     // -------------------------------------------------------------------------
@@ -289,6 +299,8 @@ public static class AirfieldStructureLayout
         new("raf-nissen-hut",        -98.0, 456.0,    0.0, "classa-hangar-nissen-2"),
         new("raf-nissen-hut",        -84.0, 604.0,    0.0, "classa-hangar-nissen-3"),
         new("raf-nissen-hut",        -98.0, 604.0,    0.0, "classa-hangar-nissen-4"),
+        // North West technical apron: RAF Type J arched bomber hangar
+        new("raf-j-hangar",         -104.0, 760.0,    0.0, "j-hangar-north"),
     };
 
     // -------------------------------------------------------------------------
@@ -312,10 +324,12 @@ public static class AirfieldStructureLayout
         new("raf-fuel-bowser",       -48.0, 530.0,  -40.0, "lw-bay1-bowser"),
         new("raf-supply-stack",      -50.0, 484.0,    0.0, "lw-bay1-supply"),
 
-        // Perimeter blast pens
+        // Perimeter blast pens & reinforced concrete casemate bunkers
         new("raf-blast-pen",         -74.0, 290.0,  -90.0, "lw-pen-w1"),
         new("raf-blast-pen-camo",    -74.0, 675.0,  -90.0, "lw-pen-w2-camo"),
         new("raf-blast-pen",          72.0, 340.0,   90.0, "lw-pen-e1"),
+        new("casemate-bunker",        74.0, 140.0,   90.0, "lw-casemate-se"),
+        new("casemate-bunker",       -84.0, 140.0,  -90.0, "lw-casemate-sw"),
     };
 
     // -------------------------------------------------------------------------
@@ -342,6 +356,8 @@ public static class AirfieldStructureLayout
         new("raf-dispersal-hut",     -62.0, 558.0,  -90.0, "feld-west-hut"),
         new("raf-supply-stack",      -58.0, 545.0,  -15.0, "feld-west-supply"),
         new("raf-blast-pen",         -72.0, 760.0,  -90.0, "feld-pen-w3"),
+        new("casemate-bunker",        76.0, 145.0,   90.0, "feld-casemate-se"),
+        new("french-house-ww2",      114.0,  92.0,   90.0, "feld-farmhouse-e1"),
     };
 
     // -------------------------------------------------------------------------
@@ -405,6 +421,7 @@ public static class AirfieldStructureLayout
         new("raf-e-pen-brick",        -74.0, 260.0,  -90.0, "sector-epen-w1"),
         new("raf-e-pen-brick",        -74.0, 680.0,  -90.0, "sector-epen-w2"),
         new("raf-supply-stack",       -62.0, 700.0,    0.0, "sector-west-supply"),
+        new("raf-j-hangar",          -104.0, 770.0,    0.0, "sector-j-hangar-north"),
     };
 
     // -------------------------------------------------------------------------
@@ -545,6 +562,7 @@ public static class AirfieldStructureLayout
         new("raf-tractor",            -50.0, 128.0,  -55.0, "alpine-bay0-tractor"),
         new("raf-supply-stack",       -52.0,  82.0,    0.0, "alpine-bay0-supply"),
         new("raf-supply-stack",       -62.0, 700.0,    0.0, "alpine-west-supply"),
+        new("casemate-bunker",         76.0, 150.0,   90.0, "alpine-casemate-se"),
     };
 
     // -------------------------------------------------------------------------
@@ -1151,64 +1169,6 @@ public static class AirfieldStructureLayout
             // Map to [-1.0, +1.0] deterministically.
             return ((h & 0xFFFFu) / 32767.5) - 1.0;
         }
-    }
-}
-
-/// <summary>
-/// Instantaneous live-wind kinematics for an airfield windsock swivel &amp; fabric cone.
-/// Pure value type (zero allocations per frame).
-/// </summary>
-public readonly record struct AirfieldWindsockState(
-    double YawRad,
-    double Fill,
-    double SpeedMs,
-    double Turbulence);
-
-/// <summary>
-/// Pure engine-free windsock aerodynamics model: converts ENU wind velocity (m/s)
-/// from <c>WeatherPreset.WindAt(WindsockMastHeightMeters)</c> into downwind swivel yaw
-/// (Godot +Y CCW from +X East) and fabric inflation fill (0 = calm limp hang, 1 = taut).
-/// </summary>
-public static class AirfieldWindsockModel
-{
-    /// <summary>Height of the windsock swivel bearing above ground (m AGL).</summary>
-    public const double MastHeightMeters = 6.55;
-
-    private const double MinDirectionSpeedMs = 0.15;
-    private const double ReferenceFillSpeedMs = 5.4;
-
-    /// <summary>
-    /// Evaluates downwind swivel yaw and fabric inflation from live ENU wind components.
-    /// Zero heap allocations; safe to call every frame.
-    /// </summary>
-    public static AirfieldWindsockState Evaluate(
-        double windEastMs,
-        double windNorthMs,
-        double turbulence,
-        double timeSeconds,
-        double defaultYawRad)
-    {
-        double speed = Math.Sqrt(windEastMs * windEastMs + windNorthMs * windNorthMs);
-        double clampedTurb = Math.Clamp(turbulence, 0.0, 1.0);
-
-        if (speed < MinDirectionSpeedMs)
-        {
-            return new AirfieldWindsockState(defaultYawRad, 0.0, speed, 0.0);
-        }
-
-        // Standard 15-knot (~7.7 m/s) aviation windsock inflation curve:
-        // 0 m/s -> 0.00, 5 m/s -> 0.59, 7.7 m/s -> 0.82, 9 m/s -> 0.89, 16 m/s -> 0.995.
-        double fill = 1.0 - Math.Exp(-Math.Pow(speed / ReferenceFillSpeedMs, 1.55));
-        fill = Math.Clamp(fill, 0.0, 1.0);
-
-        // Downwind heading in Godot ENU (+X East, -Z North):
-        // local +X rotated by +yaw around +Y maps to (cos(yaw), 0, -sin(yaw)),
-        // matching downwind vector (windEast, 0, -windNorth) when yaw = atan2(windNorth, windEast).
-        double downwindYaw = Math.Atan2(windNorthMs, windEastMs);
-        double wander = clampedTurb * (0.12 * Math.Sin(timeSeconds * 1.15)
-            + 0.05 * Math.Sin(timeSeconds * 2.7 + 1.3));
-
-        return new AirfieldWindsockState(downwindYaw + wander, fill, speed, clampedTurb);
     }
 }
 

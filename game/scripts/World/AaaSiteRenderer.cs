@@ -278,7 +278,11 @@ public sealed partial class AaaSiteRenderer : Node3D
             switch (item.Category)
             {
                 case AaaEquipmentCategory.HeavyGun:
-                    if (heavyN < MaxUnitsPerBatch) WriteInstance(_heavyGunBuf, heavyN++, basis, pos, tint, unitCustom);
+                    if (heavyN < MaxUnitsPerBatch)
+                    {
+                        Color heavyTint = _hasAuthoredHeavyGunMesh ? ResolveAuthoredHeavyGunTint(item.State) : tint;
+                        WriteInstance(_heavyGunBuf, heavyN++, basis, pos, heavyTint, unitCustom);
+                    }
                     break;
                 case AaaEquipmentCategory.LightGun:
                     if (lightN < MaxUnitsPerBatch) WriteInstance(_lightGunBuf, lightN++, basis, pos, tint, unitCustom);
@@ -326,7 +330,7 @@ public sealed partial class AaaSiteRenderer : Node3D
 
         var bounds = new Aabb(new Vector3(-30_000f, -2_000f, -30_000f), new Vector3(60_000f, 10_000f, 60_000f));
         _revetmentNode = CreateBatch("AaaRevetments", BuildRevetmentMesh(_propMaterial), bounds);
-        _heavyGunNode = CreateBatch("AaaHeavyGuns", BuildGunMesh(_propMaterial, heavy: true), bounds);
+        _heavyGunNode = CreateBatch("AaaHeavyGuns", BuildHeavyGunMesh(_propMaterial), bounds);
         _lightGunNode = CreateBatch("AaaLightGuns", BuildGunMesh(_propMaterial, heavy: false), bounds);
         _radarNode = CreateBatch("AaaRadars", BuildRadarMesh(_propMaterial), bounds);
         _directorNode = CreateBatch("AaaDirectors", BuildDirectorMesh(_propMaterial), bounds);
