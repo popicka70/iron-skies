@@ -35,7 +35,7 @@ Before closing any task, **reflect** on owner corrections, stated preferences, r
 
 Every final task report and feature merge must include an explicit **Persistence / Wiki delta** (updated rule, doc, L2 wiki page, or skill — or confirmed none needed).
 
-**This is measured and partly automatic** ([`docs/wiki/agent-workflow-loop.md`](docs/wiki/agent-workflow-loop.md), ADR-0060): `tools/workflow/lessons.toml` lists the known workflow mistakes with the rule that stops each one, hooks enforce them in Claude Code, and the `workflow-retro` skill checks which lessons work and changes those that do not.
+**This is measured and partly automatic** ([`docs/wiki/agent-workflow-loop.md`](docs/wiki/agent-workflow-loop.md), ADR-0060): `tools/workflow/lessons.toml` lists the known workflow mistakes with the rule that stops each one, hooks enforce them in Claude Code and Antigravity, and the `workflow-retro` skill checks which lessons work and changes those that do not.
 
 ## Mandatory workflow
 
