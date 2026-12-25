@@ -97,6 +97,17 @@ class CheckDocsTests(unittest.TestCase):
             self.assertEqual(check_docs.check_docs(root), [])
             self.assertEqual(check_docs.main(["--root", str(root)]), 0)
 
+    def test_duplicate_number_fails_even_as_warning(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._seed_minimal_repo(root)
+            for name in ("0002-a.md", "0002-b.md"):
+                (root / "docs" / "specs" / name).write_text("# 0002\n", encoding="utf-8")
+            index = root / "docs" / "specs" / "README.md"
+            index.write_text(index.read_text() + "0002-a.md 0002-b.md\n", encoding="utf-8")
+            self.assertEqual([i.kind for i in check_docs.check_docs(root)], ["duplicate-number"])
+            self.assertEqual(check_docs.main(["--root", str(root), "--warn-only"]), 1)
+
     def test_detects_broken_link_orphans_frontmatter_and_budget(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

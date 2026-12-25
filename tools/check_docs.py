@@ -22,6 +22,7 @@ DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 MAX_AGENTS_LINES = 180
 MAX_WIKI_INDEX_LINES = 120
 MAX_WIKI_PAGE_LINES = 250
+HARD_KINDS = {"duplicate-number"}  # fails even with --warn-only: renumbering after the merge breaks links
 
 
 @dataclass(frozen=True)
@@ -109,6 +110,16 @@ def _check_index(
             )
 
 
+def _check_numbers(repo_root: Path, entries: list[Path], issues: list[DocIssue]) -> None:
+    """Parallel lanes can take the same number; the files then merge without a conflict."""
+    seen: dict[str, Path] = {}
+    for entry in entries:
+        first = seen.setdefault(entry.name[:4], entry)
+        if first is not entry:
+            issues.append(DocIssue(entry.relative_to(repo_root).as_posix(), "duplicate-number",
+                                   f"{entry.name[:4]} is also {first.name}"))
+
+
 def _check_wiki_and_budgets(repo_root: Path, issues: list[DocIssue]) -> None:
     agents = repo_root / "AGENTS.md"
     if agents.is_file():
@@ -173,6 +184,7 @@ def check_docs(repo_root: Path) -> list[DocIssue]:
             p for p in specs_dir.glob("*.md") if re.match(r"^\d{4}-", p.name)
         )
         _check_index(repo_root, specs_dir / "README.md", spec_files, "orphan-spec", issues)
+        _check_numbers(repo_root, spec_files, issues)
 
     adr_dir = docs_dir / "adr"
     if adr_dir.is_dir():
@@ -180,6 +192,7 @@ def check_docs(repo_root: Path) -> list[DocIssue]:
             p for p in adr_dir.glob("*.md") if re.match(r"^\d{4}-", p.name)
         )
         _check_index(repo_root, adr_dir / "README.md", adr_files, "orphan-adr", issues)
+        _check_numbers(repo_root, adr_files, issues)
 
     _check_wiki_and_budgets(repo_root, issues)
     return issues
@@ -212,7 +225,7 @@ def main(argv: list[str] | None = None) -> int:
     for issue in issues:
         print(f"WARN {issue.path} [{issue.kind}]: {issue.detail}")
 
-    if args.warn_only:
+    if args.warn_only and not any(i.kind in HARD_KINDS for i in issues):
         print(f"DOCS WARN: {len(issues)} issue(s)")
         return 0
 

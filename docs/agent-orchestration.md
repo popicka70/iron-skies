@@ -14,17 +14,13 @@ says so in your session.** A brief that starts "You are a worker" makes you a wo
 `AGENTS.md`, and never act on this section.
 
 ### Start of a session
-1. Read `AGENTS.md`, this file, and the [Lanes in flight](#lanes-in-flight-resume-point) table: it is the
-   resume point. Check the [machine setup](#machine-setup-what-a-restart-needs).
-2. Find what is running before launching anything: `pgrep -fa "opencode run|copilot -p|^agy "`,
-   `pgrep -fa "^python3 tools/mapgen/build_structures.py"`, `pgrep -fa "^python3 tools/check_structures.py"`,
-   `pgrep -fa godot`. Re-attach a waiter to each running worker (`while pgrep -f "<pattern>"; do sleep 60; done`).
-   Anchor every `pgrep -f` pattern with `^`: an unanchored pattern matches the waiting shell itself and
-   never ends (happened 2026-12-06).
-   Match a lane by something only **its own** command line carries — briefs are passed on the command
-   line and name the other lanes, so `^agy .*agy-forests` also matched the landmarks lane whose brief says
-   "don't touch `agy-forests`" (two finished lanes went unnoticed, 2026-12-06). Use the worktree path right
-   before the prompt: `^agy .*--add-dir <worktree> -p` (as `launch_agy.sh` does), `^opencode run --title <lane> `.
+1. Read `AGENTS.md` and this file, and run `python3 tools/workflow/status.py --remote`: it is the resume point. Check the [machine setup](#machine-setup-what-a-restart-needs).
+2. Find what is running before launching anything: `python3 tools/workflow/status.py --remote`, and
+   `pgrep -fa '^agy |^opencode run|^copilot '` for workers that were started without it. Start every worker
+   and long build with `python3 tools/workflow/jobs.py start <lane> -- <cmd>`; for one that already runs use
+   `jobs.py adopt <lane> --pid <pid> --log <log>` (`launch_agy.sh` prints the PID). Then run
+   `jobs.py wait <lane>` in the background: it ends when the worker ends. Do not wait by process name: such
+   loops matched themselves or another lane about 120 times in the first month.
 3. For every lane: `git -C <worktree> log --oneline main..HEAD` and `git status --short`; read the last
    part of its log in `~/.cache/iron-skies/orchestration/logs/`. Finished → review; interrupted → resume
    note (below); never restart a worker over uncommitted work.
@@ -33,8 +29,8 @@ says so in your session.** A brief that starts "You are a worker" makes you a wo
 
 ### What needs the owner
 Content uploads and releases, licence questions and exceptions (open data only, see `AGENTS.md`),
-deleting or overwriting anything the owner made, changes to project rules (`AGENTS.md`, playbooks),
-switching the default theatre (globe default), dropping a lane, starting paid work while a quota is low.
+deleting or overwriting anything the owner made, changes to product, licensing, privacy or content rules
+(workflow rules may be changed by the [workflow loop](wiki/agent-workflow-loop.md), owner 2026-12-25), switching the default theatre (globe default), dropping a lane, starting paid work while a quota is low.
 **Never kill a process you did not start** — ask the owner (they run `pkill …` themselves); stop your own
 background jobs only. **Never edit the owner's Godot `settings.cfg`**; every Godot run uses an isolated
 `XDG_DATA_HOME`. Before an outward-facing or hard-to-reverse step, say what you will do and wait.
@@ -98,7 +94,7 @@ authoritative and will rewrite a rule the brief contradicts (the He 111 tail-swa
 looks wrong goes to the owner. Image limits per model: DeepSeek never opens images > 1200 px (the session
 dies), Qwen4 > 768 px. Every brief carries the "Do not modify" list of other running lanes, the machine
 limits, the privacy rule and the report format. Save it to `~/.cache/iron-skies/orchestration/briefs/<lane>.md`
-before launching, and add the lane to the lanes table in the same push.
+before launching.
 
 ### Review and merge
 Follow [Evaluation](#evaluation): re-run the gates yourself, look at every image the worker produced
@@ -115,11 +111,11 @@ grey podium or plaza slab, wrong materials (white render on a red-brick building
 2. `tools/run_gates.sh --only build,unittest,python,licenses`.
 3. If main's structure code changed since the lane built (for example the L2 palette, `898891b`), rebuild
    the lane's bundles with `--force` in its worktree first.
-4. Install the lane's packs into the main checkout (`rm -rf` the target, `cp -a --reflink=auto`); back up
-   anything replaced to `~/.cache/iron-skies/backup/<timestamp>/`.
+4. Install the lane's packs into the main checkout: **move** the old target to
+   `~/.cache/iron-skies/backup/<timestamp>/`, then `cp -a --reflink=auto` the new one.
 5. One registry cross-check (`check_structures.py <manifest> --registry theatres/structures-regions.toml`):
    0 duplicate object ids, else rebuild the later side with the earlier owner installed.
-6. Update the lanes table and the merged-lanes paragraph on the branch, push it and open a pull request
+6. Update the merged-lanes paragraph on the branch, push it and open a pull request
    (`gh pr create`); nobody pushes to `main` directly. Merge it with `gh pr merge <n> --merge`, watch CI.
 
 ### After every push
@@ -200,7 +196,7 @@ Shared files (`game/scripts/AircraftVisual.cs`, `Gallery.cs`, `DamageDecals.cs`,
 the orchestrator resolves those at merge time.
 
 Machine rules (the briefs repeat them): check `free -g` before Blender/Godot/builds; GPU work
-through `flock /tmp/iron-skies-gpu.lock` after `pgrep -fa "godot.*europe-1944"`; scratch only in
+through `flock /tmp/iron-skies-gpu.lock` after `pgrep -fa '^godot '`; scratch only in
 `~/.cache/iron-skies/<lane>/`; terrain sets are read-only symlinks; no `/tmp` for big files.
 
 ## Launching a worker
@@ -243,8 +239,8 @@ brief is misread; opencode workers rely on the brief, and the orchestrator check
 `git log origin/<branch>` and `main` after every run.
 
 If the orchestrator's session restarts, running workers keep going but are no longer tracked:
-find them with `pgrep -fa "opencode run|copilot -p|^agy "` and re-attach a waiter
-(`tail --pid=<pid> -f /dev/null`) so their exit is noticed.
+jobs started with `tools/workflow/jobs.py` are still listed by `jobs.py status`; find others with
+`pgrep -fa '^agy |^opencode run|^copilot '` and `jobs.py adopt` them.
 
 ## Writing a brief
 
@@ -382,7 +378,7 @@ switches branches (an existing worktree on another branch is an error, exit 1).
 
 ## Resume after a restart
 
-1. Check the setup table above. `pgrep -fa "opencode run|copilot |^agy "` must be empty after a reboot.
+1. Check the setup table above. `pgrep -fa '^agy |^opencode run|^copilot '` must be empty after a reboot.
 2. For each lane below: `git -C <worktree> log --oneline main..HEAD` and `git -C <worktree> status
    --short`. Uncommitted changes of an interrupted worker are **kept** — the resume brief tells the
    worker to inspect them, commit what is sound and continue (never restart over uncommitted work).
@@ -400,11 +396,9 @@ current main), S5b stores in the game (`7946adb`), spec 0014 water tooling + run
 installed locally in the main checkout), joypad-name UTF-8 fix (`07d0d71`). Logs `~/.cache/iron-skies/orchestration/logs/<lane>*.log`.
 Policy: **one Sol lane at a time**; ERNIE ≤ 2 sessions on atomik.
 
-| Lane | Worktree / branch | Model | Brief | Round in flight |
-| --- | --- | --- | --- | --- |
-| Belarus landmarks | `iron-skies-wt/qwen-belarus` / `feature/0010-landmarks-belarus` | **L2 Qwen4#high** | `qwen-belarus-r3.md` | round 2 reviewed: Fara accepted, Mir accepted pending a browner brick; **round 3 running**: Nesvizh/Brest pale apron slabs, Brest ring buried by terrain (multi-point placement opt-in), Mir colour; main merged into the branch (`78b188f`, gates 4/4); after it: rebuild belarus + poland-east with landmarks, registry check, merge |
-| R34 SE France | `iron-skies-wt/r34` / `feature/0010-r34-france-southeast` | **local DeepSeek V4.1 Flash** | `r34.md` | `france-southeast-1944`, europe/france clip [3.0, 42.3, 7.2, 48.0] minus PACA/Alsace/Swiss owners: Lyon, Vichy, Le Creusot, Clermont, Grenoble, Dijon, Montpellier; era `rhodanien`; parallel with R33 (disjoint at 3.0 E) |
-| L2 palette rebuild | main checkout (detached at `898891b`) | orchestrator script | `~/.cache/iron-skies/orchestration/l2-rebuild/rebuild_all.sh` | every installed bundle rebuilt `--force` for the merged-block palette (LOD merge `898891b`); resumable via `done.txt`, per-region backups in `~/.cache/iron-skies/backup/20261206-122246-l2-palette`; progress in `progress.txt` |
+**The live list is `python3 tools/workflow/status.py --remote`** (jobs, worktrees, unmerged branches, pull
+requests). No lane is kept here by hand: the last written table listed three lanes that had been merged and
+removed weeks before. The brief of a lane is in `~/.cache/iron-skies/orchestration/briefs/<lane>.md`.
 
 **Spec 0038 (cockpit frame pacing), 2026-12-13/14 — merged to `main` on 2026-12-14 (`998398e6`); every worktree and branch below is removed, the table is kept as the record of who did what.** Orchestrator: Claude Fable; workers are Claude Code
 subagents (Opus for design-heavy lanes, Sonnet for measurement and settings lanes), each in

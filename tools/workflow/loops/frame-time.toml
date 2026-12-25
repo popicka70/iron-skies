@@ -1,0 +1,40 @@
+goal = "Lower frame spikes in one pacing scenario, on the owner's quality (Ultra) and on High"
+# scenario: tools/pacing_bench.sh --list. Opens a game window: do not run it while the owner uses the machine.
+params = ["scenario"]
+scope = ["game/scripts/**", "game/assets/shaders/**", "src/IronSkies.FlightModel/**"]
+checks = ["tools/run_gates.sh --only unittest,alloc,destruction"]
+
+[build]
+command = "dotnet build game/IronSkies.Game.csproj -v q -nologo"
+artifacts = ["game/.godot/mono/temp/bin/Debug/*.dll"]
+
+[[metric]]
+id = "ultra_p99_ms"
+command = "tools/pacing_bench.sh build/loop-pacing --scenario {scenario} --quality ultra --quality high --vsync off --no-repeat"
+json = "build/loop-pacing/report.json"
+key = ["traces", "{scenario}.ultra.vsync-off", "p99_ms"]
+goal = "min"
+primary = true
+tolerance = 0.15
+min_gain = 0.15
+
+[[metric]]
+id = "ultra_spike_ms"
+json = "build/loop-pacing/report.json"
+key = ["traces", "{scenario}.ultra.vsync-off", "spike_ms"]
+goal = "min"
+primary = true
+tolerance = 0.1
+min_gain = 0.1
+
+[[metric]]
+id = "high_p99_ms"
+json = "build/loop-pacing/report.json"
+key = ["traces", "{scenario}.high.vsync-off", "p99_ms"]
+goal = "min"
+tolerance = 0.15
+
+[limits]
+iterations = 15
+stall = 5
+hours = 6

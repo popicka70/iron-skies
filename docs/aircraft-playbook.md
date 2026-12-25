@@ -38,7 +38,7 @@ The Fw 190 A-8 (`fw190-a8`) is the reference for a new single-engine fighter:
   (this repo keeps it in `docs/art/reference/<id>/` with a sibling `LICENSE`).
 - **Resource rules** (a world build may run in parallel):
   - GPU/windowed Godot: `flock /tmp/iron-skies-gpu.lock <cmd>`. Before taking the
-    lock, `pgrep -fa "godot.*europe-1944"`; if another agent's game is running,
+    lock, `pgrep -fa '^godot '`; if another agent's game is running,
     wait/poll. Never kill another process.
   - Blender: `--threads 6`, one Blender at a time, keep RAM under ~12 GB.
   - Never run `build_structures.py`; never write through `game/assets/terrain/`,

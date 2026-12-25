@@ -195,6 +195,7 @@ Ordered next steps for the next session. Keep this honest; it is the resume poin
 | [0107 — Junkers Ju 52/3m non-pilot crew & gunner stations](0107-ju52-3m-non-pilot-stations.md) | **proposed** | aircraft art, combat, flight-model, cameras, tools | ADR-0058: open dorsal `B-Stand` `MG 15` (`startAzimuthDeg=180` aft, `15 × 75`-rd *Doppeltrommel* reloads, tail-fin cutout) + carved ventral floor-hatch `Goerz Gv 219d` bombardier (fixing pitch-black screen), both auto-engaging Spec 0069 level AP, and corrugated *Wellblech* `ju52-3m_stations.glb`. |
 | [0108 — Unarmed multi-crew observer stations (Mosquito FB Mk VI, C-47A) & Ar 234 B-2 single-seat fix](0108-unarmed-multicrew-observer-stations.md) | **proposed** | aircraft art, combat, flight-model, cameras, tools | ADR-0059: optional `Observer` stations with Spec 0069 auto-level handoff on `mosquito-fb6` (`navigator`, shared `mosquito-fb6_cockpit.glb`) and `c47` (`copilot` shared `c47_cockpit.glb` + 360° dorsal `navigator_astrodome` in `c47_stations.glb`), plus `Main.Bombing.cs` single-seat `ar234-b2` fix and 18-fighter regression suite. |
 | [0109 — Aircraft preload stutter at the start of a flight](0109-aircraft-preload-stutter.md) | **done** | performance, rendering, living world, multiplayer | Types near the spawn finish behind the loading screen, later ones are spread over frames; trim and mesh merging on workers. |
+| [0110 — Self-improving agent workflow](0110-self-improving-agent-workflow.md) | **done** | tools, docs, workflow | ADR-0060: guards for measured mistakes, reflection and retro hooks, job runner by PID, generated status, closed-loop referee |
 
 Order for the photorealism and weather work: 0074 and 0082 first (they do not depend on each other), then
 0075 → 0076 → 0083 → 0084 → 0077. 0085 and 0087 follow 0082 at any time. 0086 needs 0084; 0078 to 0081
@@ -206,4 +207,5 @@ Order for the non-pilot crew & gunner stations work: [0095](0095-non-pilot-crew-
 per-aircraft specs ([0096](0096-b17g-non-pilot-stations.md)–[0108](0108-unarmed-multicrew-observer-stations.md))
 in parallel.
 
-Next number: `0110`.
+Next number: `python3 tools/workflow/status.py --next-number` (looks at every branch; a number written here was out of
+date twice in one day).
