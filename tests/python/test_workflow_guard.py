@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import contextlib
+import io
 import json
 import os
 from pathlib import Path
@@ -297,6 +299,79 @@ class TranscriptTests(unittest.TestCase):
                 else:
                     os.environ["ANTIGRAVITY_CONFIG_DIR"] = old_agy
             self.assertEqual(set(found), {main_p, wt_p, sub_p})
+
+    def test_agy_truncated_command_decoding_and_guard_read_file_filter(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "agy-trunc.jsonl"
+            trunc_cmd = '"cd /repo && python3 - <<\'PY\'\\nprint(\\"hi\\")\\nPY\\n\\u00\n<truncated 42 bytes>'
+            planner = json.dumps({
+                "type": "PLANNER_RESPONSE",
+                "created_at": "2026-12-25T10:00:00Z",
+                "tool_calls": [{"name": "run_command", "args": {"CommandLine": trunc_cmd}}],
+            }) + "\n"
+            # Reading source files that mention GUARD_TAG must not be classified as a guard denial.
+            read_source = _agy_generic(
+                "Created At: t\nCompleted At: t\nShowing lines 1-20 of 20\n"
+                'GUARD_TAG = "[workflow-guard:"\n[workflow-guard:broad-git-add] blocked',
+                status="DONE",
+            )
+            grep_ok = _agy_generic(
+                'Created At: t\n[workflow-guard:broad-git-add] matched in test file',
+                status="DONE",
+                exit_code=0,
+            )
+            real_deny = _agy_generic(
+                "Created At: t\nHook denied: [workflow-guard:broad-git-add] Stage explicit paths",
+                status="DONE",
+            )
+            path.write_text(planner + read_source + grep_ok + real_deny)
+            evs = list(transcripts.events(path))
+            self.assertEqual([e.kind for e in evs], ["command", "error"])
+            self.assertTrue(evs[0].text.startswith("cd /repo && python3 - <<'PY'\nprint(\"hi\")\nPY\n"))
+            self.assertIn("[workflow-guard:broad-git-add]", evs[1].text)
+
+    def test_retro_signature_skips_xunit_header_and_scorecard_fallback(self) -> None:
+        err = (
+            "  Failed Foo.Bar [10 ms]\n"
+            "  Error Message:\n"
+            "   Assert.Equal() Failure: expected 0\n"
+            "  Stack Trace:\n"
+            "     at Foo.Bar() in /a/b/c.cs:line 10\n"
+        )
+        self.assertNotEqual(retro.signature(err), "Error Message:")
+        self.assertIn("Assert.Equal", retro.signature(err))
+        with tempfile.TemporaryDirectory() as tmp:
+            card = Path(tmp) / "scorecard.json"
+            card.write_text(json.dumps({"reviews": [{"date": "2026-12-25", "days": 28}]}))
+            ts = retro._scorecard_last_ts(card)
+            self.assertGreater(ts, 1_700_000_000)
+
+            old_card = retro.SCORECARD
+            old_measure = retro.measure
+            old_write = retro._write
+            old_state = retro.STATE_DIR
+            retro.SCORECARD = card
+            retro.STATE_DIR = Path(tmp) / "state"
+            retro.measure = lambda days: {
+                "date": "2026-12-25", "days": days, "sessions": 1, "commands": 10,
+                "errors": 0, "owner_messages": 0, "lessons": {}, "_groups": [],
+            }
+            retro._write = lambda _name, _data: None
+            try:
+                with contextlib.redirect_stdout(io.StringIO()):
+                    retro.cmd_finish(type("Args", (), {"days": 14})())
+                    reviews = json.loads(card.read_text())["reviews"]
+                    self.assertEqual([(r["date"], r["days"]) for r in reviews],
+                                     [("2026-12-25", 28), ("2026-12-25", 14)])
+                    # Re-running the same (date, days) is idempotent.
+                    retro.cmd_finish(type("Args", (), {"days": 14})())
+                    reviews2 = json.loads(card.read_text())["reviews"]
+                    self.assertEqual(len(reviews2), 2)
+            finally:
+                retro.SCORECARD = old_card
+                retro.measure = old_measure
+                retro._write = old_write
+                retro.STATE_DIR = old_state
 
 
 if __name__ == "__main__":

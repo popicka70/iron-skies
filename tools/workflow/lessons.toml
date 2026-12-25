@@ -175,6 +175,29 @@ block = ['sudo dnf install x']
 allow = ['sudo -n true', "ssh pavel@pop9 'sudo dnf install x'"]
 
 [[lesson]]
+id = "inline-python-quote-escape"
+title = "Backslash-escaped quotes inside f-string expressions in python -c raise SyntaxError"
+stage = "guard"
+since = 2026-12-26
+fix = "use a single-quoted heredoc: python3 - <<'PY' ... PY"
+[lesson.guard]
+match = '''(?s)^python3?\b.*? -c .*?(?<![A-Za-z0-9_])r?f"(?:[^"\\\n]|\\.)*\{[^}\n]*\\"'''
+message = """Backslash-escaped quotes inside an f-string expression in `python3 -c '...'` are a Python SyntaxError
+(single quotes do not unescape `\\"`). Use a heredoc instead: `python3 - <<'PY' ... PY`."""
+block = [
+  '''python3 -c 'd={"id":1}; print(f"{d[\"id\"]}")' ''',
+  '''python3 -c '\nimport json\nprint(f"tag={m.get(\"release\", {}).get(\"tag\")}")\n' ''',
+  '''python -c 'print(f"{d[\"k\"]}")' ''',
+]
+allow = [
+  '''python3 - <<'PY'\nd = {"id": 1}\nprint(f'{d["id"]}')\nPY''',
+  '''python3 -c 'print(f"hello \"world\" {1+1}")' ''',
+  '''python3 -c 'd={"id":1}; print(f"{d[chr(105)+chr(100)]}")' ''',
+  '''python3 -c 'print(f"a={1}", "{x=\"y\"}")' ''',
+  '''git commit -m 'fix: block python3 -c print(f"{d[\"id\"]}")' ''',
+]
+
+[[lesson]]
 id = "owner-asks-for-status"
 title = "The owner has to ask whether work runs, is merged or is rebuilt"
 stage = "tool"
