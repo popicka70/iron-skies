@@ -83,7 +83,8 @@ public sealed class WeatherPreset
         int? month = null,
         WeatherPresetScope scope = WeatherPresetScope.Any,
         WeatherProfile? profile = null,
-        WeatherTimeline? timeline = null)
+        WeatherTimeline? timeline = null,
+        RegionalWeatherDynamics dynamics = default)
     {
         if (string.IsNullOrWhiteSpace(name))
         {
@@ -117,6 +118,12 @@ public sealed class WeatherPreset
             throw new ArgumentException("A weather preset has regions or a timeline, not both.", nameof(timeline));
         }
 
+        dynamics.Validate();
+        if (timeline is not null && dynamics.IsActive)
+        {
+            throw new ArgumentException("A weather preset has a timeline or regional dynamics, not both.", nameof(dynamics));
+        }
+
         string trimmedName = name.Trim();
         Name = trimmedName;
         DisplayName = string.IsNullOrWhiteSpace(displayName) ? trimmedName : displayName.Trim();
@@ -135,6 +142,7 @@ public sealed class WeatherPreset
         Scope = scope;
         Profile = profile;
         Timeline = timeline;
+        Dynamics = dynamics;
         SurfaceTemperatureOffsetC = surfaceTemperatureOffsetC;
         FreezingLevelMslM = freezingLevelMslM;
         ExplicitPrecipitationKind = precipitationKind;
@@ -158,7 +166,8 @@ public sealed class WeatherPreset
             PrecipitationIntensity,
             ThunderstormActivity,
             regions,
-            profile: Profile);
+            profile: Profile,
+            dynamics: Dynamics);
     }
 
     public string Name { get; }
@@ -267,10 +276,16 @@ public sealed class WeatherPreset
     public WeatherTimeline? Timeline { get; }
 
     /// <summary>
+    /// Continuous regional advection and diurnal/intensity evolution (spec 0117), or
+    /// <see cref="RegionalWeatherDynamics.None"/> for static fixed presets.
+    /// </summary>
+    public RegionalWeatherDynamics Dynamics { get; }
+
+    /// <summary>
     /// True when the weather depends on place or time, so that only <see cref="SampleAt"/> gives the
     /// right answer and not the fixed values of the preset.
     /// </summary>
-    public bool Varies => HasRegions || Timeline is not null;
+    public bool Varies => HasRegions || Timeline is not null || Dynamics.IsActive;
 
     public RegionalWeatherMap RegionalMap { get; }
 

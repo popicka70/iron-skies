@@ -6,6 +6,7 @@ using System.Linq;
 using Godot;
 using IronSkies.FlightModel.Atmosphere;
 using IronSkies.FlightModel.Control;
+using IronSkies.FlightModel.Net;
 using IronSkies.FlightModel.World;
 
 namespace IronSkies.Game.World;
@@ -28,25 +29,59 @@ internal static class WeatherSituations
 
     /// <summary>The same with the start time and day from the options.</summary>
     public static bool TryMake(
-        Func<string, string?> option, (double LatDeg, double LonDeg) place, out WeatherPreset preset, out ulong cloudSeed)
+        Func<string, string?> option,
+        (double LatDeg, double LonDeg) place,
+        out WeatherPreset preset,
+        out ulong cloudSeed,
+        WeatherLibrary? library = null)
     {
         double? hours = TimeOfDayModel.TryParseUtcHours(option("--time-of-day"), out double given)
             ? given
             : LaunchConfig.TimeOfDayUtcHours;
         int? day = int.TryParse(option("--month-day"), NumberStyles.Integer, CultureInfo.InvariantCulture, out int d)
             && d is >= 1 and <= 365 ? d : null;
-        return TryMake(option, place.LatDeg, place.LonDeg, hours, day, out preset, out cloudSeed);
+        return TryMake(option, place.LatDeg, place.LonDeg, hours, day, out preset, out cloudSeed, library);
     }
 
     /// <summary>
-    /// The weather that the options or the launcher ask for. False when they name a fixed preset. A
-    /// situation that is impossible here is reported and replaced by the typical weather of the month.
+    /// The weather that the options or the launcher ask for (generated situation or semi-dynamic
+    /// predefined preset; specs 0085 &amp; 0117). False when they name a plain fixed preset.
     /// </summary>
     public static bool TryMake(
-        Func<string, string?> option, double latDeg, double lonDeg, double? startUtcHours, int? dayOfYear,
-        out WeatherPreset preset, out ulong cloudSeed)
+        Func<string, string?> option,
+        double latDeg,
+        double lonDeg,
+        double? startUtcHours,
+        int? dayOfYear,
+        out WeatherPreset preset,
+        out ulong cloudSeed,
+        WeatherLibrary? library = null)
     {
         (preset, cloudSeed) = (null!, 0UL);
+        double resolvedHours = startUtcHours ?? TimeOfDayModel.DefaultUtcHours;
+
+        if (TryReadPresetChoice(option, out PresetWeatherCode presetCode))
+        {
+            WeatherLibrary activeLibrary = library ?? WeatherPresetDiscovery.Load().Library;
+            if (!activeLibrary.TryResolve(presetCode.PresetId, out WeatherPreset basePreset))
+            {
+                GD.PushError($"[weather] Unknown base preset '{presetCode.PresetId}'; using {activeLibrary.Default.Name}.");
+                basePreset = activeLibrary.Default;
+                presetCode = presetCode with { PresetId = basePreset.Name };
+            }
+
+            preset = PresetWeatherGenerator.Generate(basePreset, presetCode, resolvedHours, latDeg, lonDeg);
+            cloudSeed = PresetWeatherGenerator.CloudSeed(presetCode);
+            if (Number(option("--weather-elapsed")) is { } presetElapsedSec && presetElapsedSec > 0.0)
+            {
+                preset = PresetWeatherGenerator.SnapshotAt(preset, presetElapsedSec, latDeg, lonDeg);
+            }
+
+            GD.Print(FormattableString.Invariant(
+                $"[weather] {preset.Name} at {latDeg:F2},{lonDeg:F2} start={resolvedHours:F1}h regions={preset.Regions.Count} dyn={preset.Dynamics.IsActive} keys={preset.Timeline?.Keys.Count ?? 1}"));
+            return true;
+        }
+
         if (!TryReadChoice(option, out WeatherCode code))
         {
             return false;
@@ -54,7 +89,7 @@ internal static class WeatherSituations
 
         var request = new WeatherRequest(
             latDeg, lonDeg, dayOfYear ?? CelestialEphemeris.DefaultSolsticeDayOfYear,
-            startUtcHours ?? TimeOfDayModel.DefaultUtcHours);
+            resolvedHours);
         try
         {
             preset = Generator.Generate(code, request);
@@ -79,14 +114,33 @@ internal static class WeatherSituations
     }
 
     /// <summary>Day in the middle of the month of a generated weather, so that the sun fits to it.</summary>
-    public static int? DayFor(WeatherPreset preset) =>
-        WeatherCode.TryParse(preset.Name, out WeatherCode code) && code.Month > 0
-            ? WeatherRequest.MiddleOf(code.Month)
-            : null;
+    public static int? DayFor(WeatherPreset preset)
+    {
+        if (WeatherCode.TryParse(preset.Name, out WeatherCode code) && code.Month > 0)
+        {
+            return WeatherRequest.MiddleOf(code.Month);
+        }
+
+        if (PresetWeatherCode.IsCode(preset.Name) && preset.Month is >= 1 and <= 12)
+        {
+            return WeatherRequest.MiddleOf(preset.Month.Value);
+        }
+
+        return null;
+    }
 
     /// <summary>The name without seed and month, for lists where only an identifier fits.</summary>
-    public static string ShortName(string presetName) =>
-        WeatherCode.TryParse(presetName, out WeatherCode code) ? code.Situation : presetName;
+    public static string ShortName(string presetName)
+    {
+        string shortId = WeatherCode.TryParse(presetName, out WeatherCode code)
+            ? code.Situation
+            : PresetWeatherCode.TryParse(presetName, out PresetWeatherCode presetCode)
+                ? presetCode.PresetId
+                : presetName;
+        return shortId.Length <= ServerRegistryModel.MaxWeatherPresetLength
+            ? shortId
+            : shortId[..ServerRegistryModel.MaxWeatherPresetLength];
+    }
 
     /// <summary>Where the flight starts, as far as the options and the launcher say it.</summary>
     public static (double LatDeg, double LonDeg) StartPlace(Func<string, string?> option)
@@ -105,6 +159,54 @@ internal static class WeatherSituations
         return TheatreCatalog.FindStartLocation(id) is { } start
             ? (start.Latitude, start.Longitude)
             : (CelestialEphemeris.DefaultNormandyLatitudeDeg, CelestialEphemeris.DefaultNormandyLongitudeDeg);
+    }
+
+    private static bool TryReadPresetChoice(Func<string, string?> option, out PresetWeatherCode code)
+    {
+        code = default;
+        if (option("--weather-situation") is not null)
+        {
+            return false;
+        }
+
+        string name = option("--weather") ?? LaunchConfig.Weather;
+        if (PresetWeatherCode.IsCode(name))
+        {
+            if (!PresetWeatherCode.TryParse(name, out code))
+            {
+                GD.PushError($"[weather] '{name}' is not a valid preset weather code; using calm.");
+                code = new PresetWeatherCode("calm", 1);
+            }
+        }
+        else if (!WeatherCode.IsCode(name)
+            && !string.IsNullOrWhiteSpace(name)
+            && Array.IndexOf(OS.GetCmdlineUserArgs(), "--weather-dynamic") >= 0)
+        {
+            code = new PresetWeatherCode(name.Trim(), NewSeed());
+        }
+        else
+        {
+            return false;
+        }
+
+        if (option("--weather-seed") is { } text)
+        {
+            if (ulong.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out ulong seed))
+            {
+                code = code with { Seed = seed };
+            }
+            else
+            {
+                GD.PushError($"--weather-seed '{text}' is not a whole number; ignoring");
+            }
+        }
+
+        if (Array.IndexOf(OS.GetCmdlineUserArgs(), "--weather-constant") >= 0)
+        {
+            code = code with { Constant = true };
+        }
+
+        return true;
     }
 
     private static bool TryReadChoice(Func<string, string?> option, out WeatherCode code)

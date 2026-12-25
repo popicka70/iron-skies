@@ -9,7 +9,7 @@ using IronSkies.Game.World;
 namespace IronSkies.FlightModel.Tests;
 
 /// <summary>
-/// Unit tests for the 36 ERA5-grounded monthly continental weather presets,
+/// Unit tests for the 96 ERA5-grounded monthly continental weather presets (8 per month),
 /// theatre-aware filtering (europe-1944 vs Normandy/NW France), schema extensions
 /// (month/scope), zero-allocation sampling, NetProtocol parity, and the Windy-style
 /// <see cref="WeatherMapPreviewModel"/>.
@@ -33,7 +33,7 @@ public sealed class MonthlyWeatherAndPreviewTests
     }
 
     [Fact]
-    public void All36MonthlyPresets_LoadValidateAndCoverAll12MonthsWithSpatialContrast()
+    public void All96MonthlyPresets_LoadValidateAndCoverAll12MonthsWithSpatialContrast()
     {
         Assert.True(Directory.Exists(MonthlyPresetsDir), $"Missing monthly presets directory: {MonthlyPresetsDir}");
 
@@ -44,7 +44,7 @@ public sealed class MonthlyWeatherAndPreviewTests
 
         Assert.False(result.HasErrors, string.Join("\n", result.Diagnostics));
         Assert.Empty(result.Diagnostics);
-        Assert.Equal(36, result.Library.Presets.Count);
+        Assert.Equal(96, result.Library.Presets.Count);
 
         var countsByMonth = new int[13];
         var janTemps = new List<double>();
@@ -110,7 +110,7 @@ public sealed class MonthlyWeatherAndPreviewTests
 
         for (int m = 1; m <= 12; m++)
         {
-            Assert.Equal(3, countsByMonth[m]);
+            Assert.Equal(8, countsByMonth[m]);
         }
 
         double janAvg = 0.0;
@@ -218,11 +218,11 @@ public sealed class MonthlyWeatherAndPreviewTests
                 all, smallTheatre, month: 6, preferredPresetName: "no-such-preset").Name);
         }
 
-        // Europe 4,000 km with a specific month (1..12) returns that month's 3 continental presets.
+        // Europe 4,000 km with a specific month (1..12) returns that month's 8 continental presets.
         for (int month = 1; month <= 12; month++)
         {
             WeatherPreset[] monthly = WeatherPresetHelper.FilterForTheatre(all, "europe-1944", month);
-            Assert.Equal(3, monthly.Length);
+            Assert.Equal(8, monthly.Length);
             Assert.All(monthly, p =>
             {
                 Assert.Equal(month, p.Month);
@@ -231,9 +231,9 @@ public sealed class MonthlyWeatherAndPreviewTests
             });
         }
 
-        // Europe 4,000 km with All Months (null / 0) returns all 36 monthly + curated regional presets, no uniform local presets.
+        // Europe 4,000 km with All Months (null / 0) returns all 96 monthly + curated regional presets, no uniform local presets.
         WeatherPreset[] allEurope = WeatherPresetHelper.FilterForTheatre(all, "europe-1944", month: null);
-        Assert.True(allEurope.Length >= 41); // 36 monthly + curated continental maps
+        Assert.True(allEurope.Length >= 101); // 96 monthly + curated continental maps
         Assert.All(allEurope, p => Assert.True(WeatherPresetHelper.IsContinentalPreset(p)));
         Assert.DoesNotContain(allEurope, p => p.Name == "calm");
 
