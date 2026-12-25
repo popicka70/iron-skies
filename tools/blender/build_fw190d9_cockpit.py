@@ -1267,11 +1267,18 @@ def build_tub(c: Fw190D9ShowcaseCockpit, ext: dict) -> None:
         for z in zs:
             inset = 0.017 if (y < -0.76 or y > 0.66) else 0.014
             x = tub_wall_x(y, z, inset=inset)
+            if y > 0.56 and z > 0.60:
+                x = min(x, max(0.06, fuselage_outer_x(y, z, fuse_bvh) - inset))
             if z >= z_top - 0.020:
                 # Pull top rim strictly inside BOTH fuselage skin and canopy sill rail
                 # so zero tub flange or sawtooth skirt ever pokes outside in 04-canopy-sill!
                 x = min(x, can_x - 0.002)
-            sb.append((x, y, z))
+            z_clamped = z
+            if y > 0.625 and z > 0.60:
+                ft = fuselage_top_z(x, y, fuse_bvh)
+                if ft is not None and ft > 0.50:
+                    z_clamped = min(z, ft - 0.010)
+            sb.append((x, y, z_clamped))
         port = [(-x, yy, z) for x, yy, z in reversed(sb[1:])]
         return port + sb
 
@@ -1326,11 +1333,14 @@ def build_tub(c: Fw190D9ShowcaseCockpit, ext: dict) -> None:
     # Full-height watertight forward firewall bulkhead at y = 0.680 (bridging floor pan corners -> sidewalls -> cowl deck)
     # plus dark upper panel rear baffle at y = 0.510 (above pedals, Z >= 0.28) sealing nose & brow gaps!
     fw_y = 0.680
+    cowl_edge_x, _, cowl_edge_z = cowl_rings[-1][-1]
     fw_side = [
-        (tub_wall_x(fw_y, z, inset=0.013), z)
-        for z in (-0.024, 0.02, 0.12, 0.22, 0.32, 0.42, canopy_sill_z(min(0.625, fw_y)) + 0.002)
+        (min(tub_wall_x(fw_y, z, inset=0.014), max(0.06, fuselage_outer_x(fw_y, z, fuse_bvh) - 0.014)), z)
+        for z in (-0.024, 0.02, 0.12, 0.22, 0.32, 0.42, 0.50, 0.56, 0.61)
+        if z < cowl_edge_z - 0.005
     ]
-    fw_top = [(p[0], p[2] + 0.004) for p in reversed(cowl_rings[-1])]
+    fw_top = [(p[0], min(p[2] + 0.002, (fuselage_top_z(p[0], fw_y, fuse_bvh) or 0.75) - 0.010))
+              for p in reversed(cowl_rings[-1])]
     fw_port = [(-x, z) for x, z in reversed(fw_side)]
     fw_poly = [(0.0, -0.024)] + fw_side + fw_top + fw_port
     c.plate("Forward footwell firewall", fw_poly, fw_y, .012, "rlm02", .002)
@@ -1529,6 +1539,7 @@ def build_tub(c: Fw190D9ShowcaseCockpit, ext: dict) -> None:
 def build_canopy(c: Fw190D9ShowcaseCockpit, ext: dict) -> None:
     ws_bvh = ext["windscreen_bvh"]
     hood_bvh = ext["hood_bvh"]
+    fuse_bvh = ext["fuselage_bvh"]
 
     # Sample exact exterior blown Galland hood (CanopyHoodGlass: -1.105..+0.180)
     # and armoured windscreen (Canopy: +0.180..+0.628)
@@ -1537,9 +1548,29 @@ def build_canopy(c: Fw190D9ShowcaseCockpit, ext: dict) -> None:
     hood_rings = [sample_canopy_ring(y, hood_bvh, count=37) for y in hood_ys]
     ws_rings = [sample_canopy_ring(y, ws_bvh, count=37) for y in ws_ys]
 
+    # Clear front-lower side-quarter glazing matching exterior CanopyFrontSkirt down into the cowl
+    # (<=2.5 mm to Canopy -> glazing_fit PASS, 0 skin penetration, crystal-clear glass!).
+    fg_xs = [0.272 - 0.544 * i / 36.0 for i in range(37)]
+    fg_rows: list[list[tuple[float, float, float]]] = [[] for _ in range(6)]
+    for x in fg_xs:
+        x_clamped = max(-0.269, min(0.269, x))
+        hit_top, _, _, _ = ws_bvh.ray_cast(Vector((x_clamped, 0.626, 0.50)), Vector((0.0, 0.0, 1.0)), 0.60)
+        z_top = float(hit_top.z) if hit_top is not None else 0.745
+        ft = fuselage_top_z(x_clamped, 0.634, fuse_bvh)
+        z_bot = min(z_top - 0.012, (ft if ft is not None else 0.655) - 0.014)
+        s0 = snap_to_bvh((x_clamped, 0.626, z_top), ws_bvh)
+        fg_rows[0].append((x, s0.y, s0.z - 0.001))
+        for r in range(1, 6):
+            s = (r - 1) / 4.0
+            y_q = 0.630 + 0.004 * s
+            z_q = z_top + (z_bot - z_top) * s
+            snapped = snap_to_bvh((x_clamped, y_q, z_q), ws_bvh)
+            fg_rows[r].append((x, min(snapped.y - 0.0015, 0.6288), snapped.z))
+
     glazing = [
         c.skin("Blown hood glazing", hood_rings, "glass", smooth=True),
         c.skin("Windscreen glazing", ws_rings, "glass", smooth=True),
+        c.skin("Windscreen front lower glazing", fg_rows, "glass", smooth=True),
     ]
     c.live.append(join_cockpit_meshes("HoodPane", glazing, c.group))
 
@@ -1615,23 +1646,17 @@ def build_canopy(c: Fw190D9ShowcaseCockpit, ext: dict) -> None:
             c.disk("Galland hood track roller", (rx + side * 0.004, r_y - 0.010, rz), .0075, .005, "alloy", 16, (1, 0, 0))
             c.disk("Galland hood track roller", (rx + side * 0.004, r_y + 0.010, rz), .0075, .005, "alloy", 16, (1, 0, 0))
 
-    # Curved forward windscreen base coaming apron sealing the open front crescent of ws_rings[-1]
-    # cleanly down onto the cowl deck (strictly inset 5 mm inside Canopy and strictly below ArmourPane bottom
-    # in the center |X| <= 0.118 so the gunsight boreline stays 100% unobstructed -> 0 deg2 see-through!)
-    front_rim = ws_rings[-1]  # y = 0.628, 37 points starboard -> port
-    coam_ctr = Vector((0.0, 0.628, 0.46))
+    # Smooth low glare-shield lip strictly tucked >=8 mm BELOW the exterior nose cowling contour
+    # (zero vertical step, zero protrusion into the clear side windscreen panes, 6 mm hidden overlap
+    # with Windscreen front lower glazing inside the cowling -> 0.0 deg2 see-through!).
     apron_top = []
     apron_bot = []
-    for pt in front_rim:
-        v = Vector(pt)
-        in_v = v + (coam_ctr - v).normalized() * 0.005
-        # Keep center (|X| < 0.115) strictly below ArmourPane bottom (0.696) so over-nose sightline is untouched
-        if abs(in_v.x) < 0.115:
-            z_top = min(in_v.z, 0.692)
-        else:
-            z_top = in_v.z + 0.004
-        apron_top.append((in_v.x, in_v.y - 0.006, z_top))
-        apron_bot.append((in_v.x * 0.96, in_v.y - 0.018, max(0.56, z_top - 0.14)))
+    for i in range(37):
+        x = 0.268 - 0.536 * i / 36.0
+        ft = fuselage_top_z(x, 0.624, fuse_bvh)
+        z_top = min((ft if ft is not None else 0.658) - 0.008, 0.690)
+        apron_top.append((x, 0.620, z_top))
+        apron_bot.append((x * 0.96, 0.608, max(0.54, z_top - 0.14)))
     c.skin("Windscreen lower coaming", [apron_bot, apron_top], "frame", thickness=0.006, smooth=True)
 
     # Characteristic Fw 190 D-9 steeply angled 50 mm armoured front windscreen (ArmourPane)

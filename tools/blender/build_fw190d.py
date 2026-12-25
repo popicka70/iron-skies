@@ -724,19 +724,25 @@ def build_and_slice_d9_fuselage(
             else:
                 z_sill = 0.452 + 0.223 * min(1.0, (yk - 0.18) / 0.45) ** 1.25
             # The skin leaves the glass right at its lower edge and drops straight to the fuselage
-            # shoulder. A level ledge outside the glass stands beside the panel as a green plate.
+            # shoulder. Taper the forward rim smoothly under the Jumo 213A cowl contour so no
+            # square green shoulder corner stands proud outboard of the windscreen pillars.
             x_lip = max(x_sill + 0.004, glass_foot_x(yk) + 0.008)
-            # Join at the rim of the cutout (z = 0.45): a rim standing proud shows its dark inside.
             z_lip, z_out = z_sill - 0.004, z_fl
+            w_cowl = smoothstep_scalar(0.42, 0.62, yk)
+            hit_sill, _, _, _ = bvh_fus.ray_cast(Vector((side * x_sill, 0.625, 1.2)), Vector((0.0, 0.0, -1.0)), 1.0)
+            if hit_sill is not None and z_sill > hit_sill.z - 0.002:
+                z_sill = z_sill + w_cowl * ((hit_sill.z - 0.002) - z_sill)
+            hit_lip, _, _, _ = bvh_fus.ray_cast(Vector((side * x_lip, 0.625, 1.2)), Vector((0.0, 0.0, -1.0)), 1.0)
+            if hit_lip is not None and z_lip > hit_lip.z - 0.003:
+                z_lip = z_lip + w_cowl * ((hit_lip.z - 0.003) - z_lip)
             rows[0].append((side * x_sill, yk, z_sill))
-            w_cowl = smoothstep_scalar(0.50, 0.62, yk)
             for r in range(1, len(rows)):
                 t = (r - 1) / (len(rows) - 2)
                 x, z = x_lip + (x_outer - x_lip) * t, z_lip + (z_out - z_lip) * t
                 # Bulge forward to meet the convex cowl, or its open rim shows behind the slope.
                 hit, _, _, _ = bvh_fus.ray_cast(Vector((side * x, 0.625, 1.2)), Vector((0.0, 0.0, -1.0)), 1.0)
                 if hit is not None and 0.0 < t < 1.0:
-                    z += w_cowl * max(0.0, min(hit.z + 0.001, z_lip) - z)
+                    z += w_cowl * max(0.0, min(hit.z - 0.001, z_lip) - z)
                 rows[r].append((side * x, yk, z))
         sv = [p for row in rows for p in row]
         nk = len(rows[0])
@@ -1872,6 +1878,7 @@ def build_d9_canopy(
     air_grp: dict[str, list[dict]],
     hw_grp: dict[str, list[dict]],
     glass_isls: list[dict],
+    hull_objs: list[bpy.types.Object],
     mats: dict[str, bpy.types.Material],
     exterior: bpy.types.Collection,
 ) -> None:
@@ -1885,6 +1892,7 @@ def build_d9_canopy(
     canopy_windscreen = fw8._bisect_segment(raw_glass, None, "Canopy", CANOPY_HOOD_SPLIT_Y, None, exterior, mats["glass"])
     hood_glass_obj = fw8._bisect_segment(raw_glass, None, "CanopyHoodGlass", None, CANOPY_HOOD_SPLIT_Y, exterior, mats["glass"])
     bpy.data.objects.remove(raw_glass, do_unlink=True)
+    canopy_windscreen = fw8.seal_canopy_front_to_cowl(canopy_windscreen, hull_objs, mats["glass"], exterior)
 
     canopy_hood_empty = empty("CanopyHood", (0.0, 0.0, 0.0), exterior)
     parent_keep(canopy_hood_empty, canopy_windscreen)
@@ -2309,7 +2317,7 @@ def main() -> None:
     )
 
     # --- Canopy, Exterior Cockpit & Fallback Cockpit ---
-    build_d9_canopy(air_grp, hw_grp, glass_islands, mats, exterior)
+    build_d9_canopy(air_grp, hw_grp, glass_islands, [f_front, f_center], mats, exterior)
     build_legacy_cockpit_fallback(cockpit, mats)
 
     # --- Articulated Undercarriage (Z_min = -2.17 m main / -1.02 m tail) ---

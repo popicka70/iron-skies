@@ -1241,22 +1241,22 @@ def build_tub(c: Fw190ShowcaseCockpit, ext: dict) -> None:
             c.box("Tread serration", (side * .138, .110 + i * .048, -.047), (.118, .010, .0035), "rubber", .0008)
 
     # Forward cowl deck bridge sealing top between instrument brow (y=0.532) and forward bay (y=0.752)
-    # Full sill-to-sill width hugging windscreen lower rim & cowl top so zero sky slit appears under the arch!
+    # Stays strictly inside intrusion_box (y <= 0.752) and strictly below the exterior nose cowling contour!
     cowl_ys = [0.532, 0.586, 0.640, 0.695, 0.752]
     cowl_rings = []
     for cy in cowl_ys:
         z_sill = canopy_sill_z(cy)
         can_edge = snap_to_bvh((0.30, cy, z_sill + 0.01), canopy_bvh)
-        half_w = min(abs(can_edge.x) - 0.002, tub_wall_x(cy, z_sill, inset=0.013))
+        half_w = min(abs(can_edge.x) - 0.004, tub_wall_x(cy, z_sill, inset=0.015))
         row = []
         for k in range(17):
             u = -1.0 + 2.0 * k / 16.0
             cx = u * half_w
-            crown = 0.692 + (cy - 0.532) * 0.065
+            crown = min(0.686, 0.678 + (cy - 0.532) * 0.036)
             cz = z_sill + (crown - z_sill) * (1.0 - u * u) ** 0.52
-            ft = fuselage_top_z(cx, cy, fuse_bvh)
-            if ft is not None and ft > z_sill + 0.02:
-                cz = min(cz, ft - 0.010)
+            ft = fuselage_top_z(cx, 0.844, fuse_bvh)
+            if ft is not None and ft > 0.50:
+                cz = min(cz, ft - 0.006)
             h_can, _, _, _ = canopy_bvh.ray_cast(Vector((cx, cy, 0.35)), Vector((0.0, 0.0, 1.0)), 1.0)
             if h_can is not None:
                 cz = min(cz, h_can.z - 0.008)
@@ -1462,17 +1462,38 @@ def build_canopy(c: Fw190ShowcaseCockpit, ext: dict) -> None:
     ws_bvh = ext["windscreen_bvh"]
     hood_bvh = ext["hood_bvh"]
     canopy_bvh = ext["canopy_bvh"]
+    fuse_bvh = ext["fuselage_bvh"]
 
-    # Sample exact exterior blown hood (CanopyHoodGlass: -0.88..+0.40) and windscreen (Canopy: +0.40..+0.84)
+    # Sample exact exterior blown hood (CanopyHoodGlass: -0.88..+0.40) and windscreen (Canopy: +0.40..+0.848)
     # Use ~24 mm longitudinal spacing so swept sill rail edge lengths stay well under 35 mm section gate!
     hood_ys = [-0.880 + i * (0.400 - (-0.880)) / 64 for i in range(65)]
-    ws_ys = [0.400 + i * (0.840 - 0.400) / 22 for i in range(23)]
+    ws_ys = [0.400 + i * (0.848 - 0.400) / 22 for i in range(23)]
     hood_rings = [sample_canopy_ring(y, hood_bvh, count=37) for y in hood_ys]
     ws_rings = [sample_canopy_ring(y, ws_bvh, count=37) for y in ws_ys]
+
+    # Clear front-lower side-quarter glazing matching exterior CanopyFrontSkirt down into the cowl
+    # (1.5 mm inset inside Canopy -> <=2 mm glazing_fit, 0 skin penetration, crystal-clear glass!).
+    fg_xs = [0.271 - 0.542 * i / 36.0 for i in range(37)]
+    fg_rows: list[list[tuple[float, float, float]]] = [[] for _ in range(6)]
+    for x in fg_xs:
+        hit_top, _, _, _ = ws_bvh.ray_cast(Vector((x, 0.846, 0.48)), Vector((0.0, 0.0, 1.0)), 0.60)
+        z_top = float(hit_top.z) if hit_top is not None else 0.725
+        ft = fuselage_top_z(x, 0.854, fuse_bvh)
+        z_bot = min(z_top - 0.012, (ft if ft is not None else 0.635) - 0.014)
+        # Row 0 overlaps ws_rings[-1] (y=0.848) by 2 mm so no hairline seam opens at the top corner
+        s0 = snap_to_bvh((x, 0.846, z_top), ws_bvh)
+        fg_rows[0].append((s0.x, s0.y, s0.z - 0.001))
+        for r in range(1, 6):
+            s = (r - 1) / 4.0
+            y_q = 0.850 + 0.004 * s
+            z_q = z_top + (z_bot - z_top) * s
+            snapped = snap_to_bvh((x, y_q, z_q), ws_bvh)
+            fg_rows[r].append((snapped.x, snapped.y - 0.0015, snapped.z))
 
     glazing = [
         c.skin("Blown hood glazing", hood_rings, "glass", smooth=True),
         c.skin("Windscreen glazing", ws_rings, "glass", smooth=True),
+        c.skin("Windscreen front lower glazing", fg_rows, "glass", smooth=True),
     ]
     c.live.append(join_cockpit_meshes("HoodPane", glazing, c.group))
 
@@ -1537,23 +1558,18 @@ def build_canopy(c: Fw190ShowcaseCockpit, ext: dict) -> None:
         for p in hood_sill_pts[4:-4:8]:
             c.screw((p[0] - side * 0.014, p[1], p[2] + 0.003), .0030, (-side, 0, 1))
 
-    # Curved forward windscreen base coaming apron sealing the open front crescent below ws_rings
-    # cleanly down onto the cowl deck inside y <= 0.752 (strictly inside hull/Canopy, 0 skin penetration,
-    # and strictly below ArmourPane bottom in center |X| <= 0.122 -> 0 deg2 see-through!)
+    # Smooth low glare-shield lip inside y <= 0.752 strictly tucked BELOW the exterior nose cowling
+    # sightline (zero vertical step, zero protrusion into the clear side windscreen panes, zero skin
+    # penetration, overlapping Windscreen front lower glazing behind the cowl -> 0.0 deg2 see-through!).
     coam_y = 0.752
-    front_rim = sample_canopy_ring(coam_y, ws_bvh, count=37)
-    coam_ctr = Vector((0.0, coam_y, 0.44))
     apron_top = []
     apron_bot = []
-    for pt in front_rim:
-        v = Vector(pt)
-        in_v = v + (coam_ctr - v).normalized() * 0.0025
-        if abs(in_v.x) < 0.122:
-            z_top = min(in_v.z, 0.688)
-        else:
-            z_top = in_v.z + 0.003
-        apron_top.append((in_v.x, coam_y, z_top))
-        apron_bot.append((in_v.x * 0.94, coam_y - 0.014, max(0.54, z_top - 0.15)))
+    for i in range(37):
+        x = 0.272 - 0.544 * i / 36.0
+        ft = fuselage_top_z(max(-0.27, min(0.27, x * 1.06)), 0.850, fuse_bvh)
+        z_top = min((ft if ft is not None else 0.635) - 0.004, 0.686)
+        apron_top.append((x, coam_y, z_top))
+        apron_bot.append((x * 0.95, coam_y - 0.014, max(0.54, z_top - 0.14)))
     c.skin("Windscreen lower coaming", [apron_bot, apron_top], "frame", thickness=0.006, smooth=True)
 
     # Characteristic Fw 190 A-8 steeply angled 50 mm armoured front windscreen (ArmourPane)
