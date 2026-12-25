@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Threading.Tasks;
 using Godot;
 using IronSkies.FlightModel.Aircraft;
 using IronSkies.FlightModel.Atmosphere;
@@ -252,27 +253,30 @@ public sealed partial class Airfield : Node3D
         }
     }
 
-    public void Build(
+    internal void Build(
         ITerrainSource map,
         AirfieldSurfaceProfile? profile = null,
         (Texture2D? Texture, Vector4 Rect)? terrainOrtho = null,
         Func<WeatherPreset?>? weatherProvider = null,
-        bool enableProps = true)
+        bool enableProps = true,
+        GlobeRender? globe = null)
     {
-        Build(map, AirfieldCatalog.DefaultNormandyPlacement, profile, terrainOrtho, weatherProvider, enableProps);
+        Build(map, AirfieldCatalog.DefaultNormandyPlacement, profile, terrainOrtho, weatherProvider, enableProps, globe);
     }
 
-    public void Build(
+    internal void Build(
         ITerrainSource map,
         AirfieldPlacementSpec placement,
         AirfieldSurfaceProfile? profile = null,
         (Texture2D? Texture, Vector4 Rect)? terrainOrtho = null,
         Func<WeatherPreset?>? weatherProvider = null,
-        bool enableProps = true)
+        bool enableProps = true,
+        GlobeRender? globe = null)
     {
-        IEnumerator steps = BuildSteps(map, placement, profile, terrainOrtho, weatherProvider, enableProps);
+        IEnumerator steps = BuildSteps(map, placement, profile, terrainOrtho, weatherProvider, enableProps, globe);
         while (steps.MoveNext())
         {
+            (steps.Current as Task)?.GetAwaiter().GetResult();
         }
     }
 
@@ -280,7 +284,9 @@ public sealed partial class Airfield : Node3D
     /// The same work as <c>Build</c> split into steps: each <c>MoveNext</c> runs one construction phase (grade, runway strip,
     /// aprons, structures, ...) and returns, so a streamer can spread an airfield over several
     /// frames instead of paying 25-55 ms in one (spec 0038 L6). Build the node before adding it to
-    /// the tree, exactly as <c>Build</c> does; the result is identical.
+    /// the tree, exactly as <c>Build</c> does; the result is identical. A step that returns a
+    /// <see cref="Task"/> is waiting for a worker: do not continue before it is done. On the globe pass
+    /// <paramref name="globe"/>, and call <see cref="ProjectRunway"/> once the node is in the tree.
     /// </summary>
     internal IEnumerator BuildSteps(
         ITerrainSource map,
@@ -288,9 +294,12 @@ public sealed partial class Airfield : Node3D
         AirfieldSurfaceProfile? profile = null,
         (Texture2D? Texture, Vector4 Rect)? terrainOrtho = null,
         Func<WeatherPreset?>? weatherProvider = null,
-        bool enableProps = true)
+        bool enableProps = true,
+        GlobeRender? globe = null)
     {
         _placement = placement;
+        _drapeGlobe = globe;
+        _drapes.Clear();
         _weatherProvider = weatherProvider;
         _surfaceMaterials.Clear();
         _weatherWasDry = true;
@@ -319,6 +328,11 @@ public sealed partial class Airfield : Node3D
         }
 
         foreach (object? step in BuildPerimeterTrack(map, active, bays, terrainOrtho))
+        {
+            yield return step;
+        }
+
+        foreach (object? step in FinishDrapes())
         {
             yield return step;
         }
@@ -499,25 +513,13 @@ public sealed partial class Airfield : Node3D
         _globeConvergenceRad = globe.ConvergenceAt(_placement.CenterEast, _placement.CenterNorth);
         globe.Place(this, _placement.CenterEast, _placement.CenterNorth, absoluteVertices: false);
         UpdateWindsocks(0.0);
-        var anchor = globe.UnitAt(_placement.CenterEast, _placement.CenterNorth).Basis;
+        GlobeGeodesy.Frame anchor = globe.UnitAt(_placement.CenterEast, _placement.CenterNorth).Basis;
         foreach (string name in DrapedMeshNames)
         {
-            if (GetNodeOrNull<MeshInstance3D>(name) is not { } instance)
+            if (GetNodeOrNull<MeshInstance3D>(name) is { } instance)
             {
-                continue;
+                globe.Place(instance, _placement.CenterEast, _placement.CenterNorth, exactMesh: true);
             }
-
-            using var arrays = instance.Mesh.SurfaceGetArrays(0);
-            var positions = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array();
-            var normals = arrays[(int)Mesh.ArrayType.Normal].AsVector3Array();
-            globe.ProjectMesh(_placement.CenterEast, _placement.CenterNorth, anchor, positions, normals);
-            MeshRelease.SetArray(arrays, Mesh.ArrayType.Vertex, positions);
-            MeshRelease.SetArray(arrays, Mesh.ArrayType.Normal, normals);
-            using var mesh = new ArrayMesh();
-            mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
-            MeshRelease.ReleaseOwnedGeometry(instance);
-            instance.Mesh = mesh;
-            globe.Place(instance, _placement.CenterEast, _placement.CenterNorth, exactMesh: true);
         }
 
         // Project all batched MultiMesh structures/props and single MeshInstance structures
@@ -2487,24 +2489,5 @@ public sealed partial class Airfield : Node3D
             EmitSockVertex(tool, p11, d1, Vector2.Zero, color);
             EmitSockVertex(tool, p01, d1, Vector2.Zero, color);
         }
-    }
-
-    private void AddMesh(SurfaceTool tool, string name, Material material)
-    {
-        tool.GenerateNormals();
-        ArrayMesh mesh = tool.Commit();
-        if (mesh.GetSurfaceCount() == 0)
-        {
-            return;
-        }
-
-        AddChild(new MeshInstance3D
-        {
-            Name = name,
-            Mesh = mesh,
-            MaterialOverride = material,
-            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-            GIMode = GeometryInstance3D.GIModeEnum.Disabled,
-        });
     }
 }
