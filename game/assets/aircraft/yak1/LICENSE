@@ -1,0 +1,50 @@
+Iron Skies Yakovlev Yak-1 model and textures
+============================================
+
+Combined provenance notice (CC BY 4.0 adapted mesh + Protected ADR-0015 textures & hero cockpit):
+-------------------------------------------------------------------------------------------------
+
+1. Exterior base mesh & adapted 3D geometry (CC BY 4.0):
+   The 3D exterior mesh geometry in `yak1_lod0.glb`, `yak1_lod1.glb`,
+   `yak1_lod2.glb`, and `art/aircraft/yak1/yak1.blend` is adapted from:
+
+     "Yak-1" (`yak1.glb`) by manilov.ap
+     Source: Sketchfab `fa960d51684f4b70acb5e4cb414941df`
+     SHA-256: `e1c38f397c4559201ec7598a78fb89937cc80cc0dd8b8ce6c38b36539ab1a90a`
+     Licence: Creative Commons Attribution 4.0 (https://creativecommons.org/licenses/by/4.0/)
+
+   Attribution: "Exterior mesh adapted from 'Yak-1' by manilov.ap
+   (Sketchfab fa960d51684f4b70acb5e4cb414941df) under Creative Commons Attribution
+   4.0 (CC BY 4.0)."
+
+   Summary of modifications made by Iron Skies (`tools/blender/build_yak1.py`):
+   stripped all third-party Sketchfab materials, embedded textures, UVs, Poser
+   pilot meshes, raw canopy shards, and root pose yaw (`-56.6 deg`); scaled to
+   10.00 m span x 8.48 m length in the Iron Skies Blender frame (+Y nose, +X
+   starboard, +Z up, CoG origin); subdivided and smoothed the early Yak-1
+   razorback airframe; bisected watertight `FuselageFront`/`FuselageCenter`/
+   `FuselageRear`; separated plane-bisected zero-pivot hinged control surfaces
+   (`FlapL/R`, `AileronL/R`, `ElevatorL/R`, `Rudder`, `RadiatorFlap`); built
+   3.00 m 3-blade VISh-61P propeller with hollow 20 mm ShVAK hub barrel, twin
+   7.62 mm ShKAS nose troughs, 6x streamlined Klimov M-105PA ejector exhaust
+   stubs per side, carved Soviet A-14 steel-grey wheel wells, articulated main
+   and tail landing gear (`GearMainL/R`, `GearOleoL/R`, `GearWheelL/R`,
+   `GearDoorsL/R`, `GearTail`, `GearWheelTail`), and single-surface early Yak-1
+   framed sliding greenhouse canopy (`Canopy` + `CanopyHood` + `RearCanopyGlass`
+   + `CanopyFrameLegacy`); repacked into an original 4K UV atlas.
+
+2. Original 4K procedural PBR textures and skin builder (Protected — ADR-0015):
+   The 4K/2K procedural PBR textures (`yak1_paint_albedo.png`,
+   `yak1_camo_normal.png`, `yak1_camo_orm.png`, `yak1_camo_ao.png` and their
+   extracted GLB images), `imposter.png`, and `tools/blender/build_yak1_skin.py`
+   are 100% original Iron Skies assets and are **Protected** (all rights reserved;
+   see `LICENSE-ASSETS.md` per ADR-0015). Skin artwork depicts a 1941-42 Battle
+   of Moscow / Stalingrad VVS early Yak-1 in NKAP AMT-4 Green / AMT-6 Black
+   splinter-wave upper camouflage over AMT-7 Light Blue undersides with outlined
+   Red Stars and tactical white "12".
+
+3. Hero Cockpit (`yak1_cockpit.glb`, Protected — ADR-0015):
+   `yak1_cockpit.glb`, `yak1_cockpit_parts.json`,
+   `art/aircraft/yak1/cockpit_geometry.toml`, and
+   `tools/blender/build_yak1_cockpit.py` are **Protected** (all rights reserved;
+   see `LICENSE-ASSETS.md` per ADR-0015).

@@ -1,0 +1,34 @@
+aircraft = "yak1"
+
+[exterior]
+canopy_objects = ["Canopy", "CanopyHoodGlass", "RearCanopyGlass"]
+hull_objects = ["FuselageFront", "FuselageCenter", "FuselageRear", "ExteriorStatic", "Canopy", "CanopyHoodGlass", "RearCanopyGlass", "WindscreenFrame", "CanopyHoodFrame", "RearCanopyFrame"]
+
+[glazing]
+objects = ["HoodPane", "QuarterPanes", "ArmourPane"]
+mount_pairs = [["QuarterPanes", "ArmourPane"]]
+
+[frames]
+objects = ["Hood bow*", "Hood side rail*", "Sliding rail web*", "Windscreen frame*", "Windscreen quarter sill*"]
+materials = ["*Frame*"]
+excluded_objects = ["CabinShadow*"]
+
+[floating]
+detail_objects = ["*rivet*", "*screw*", "Tread serration*", "Needle*", "*glass*", "* label*", "Power", "Trim", "Electrical", "Limits", "Oxygen", "Supercharger", "Radiator", "Radio", "Pneumatic"]
+whitelist = { "ReflectorPane*" = "reflector glass is carried by the PBP-1 reflector sight arms", "GaugeGlazing*" = "gauge cover glass is mounted to instrument bezels", "CabinShadow*" = "non-visible shadow proxy, not a physical fitting" }
+
+[skin]
+intrusion_objects = ["ExteriorStatic"]
+intrusion_box = { min_m = [-0.32, -1.24, -0.02], max_m = [0.32, 0.30, 0.86] }
+penetration_exceptions = { "CabinShadow*" = "non-visible shadow proxy" }
+
+[pilot]
+eye_m = [0.0, -0.520, 0.720]
+windscreen_bow_z_m = 0.850
+reflector_objects = ["ReflectorPane"]
+frame_materials = ["*Frame*"]
+panel_materials = ["*CockpitPanelFace*"]
+
+[controls]
+column_objects = ["ControlColumn"]
+require_control_column = true
