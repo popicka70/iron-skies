@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-24
+updated: 2026-12-25
 covers:
   - "tools/**"
   - "game/scripts/**"
@@ -79,6 +79,7 @@ Hard-won debugging lessons so agents never repeat the same mistakes. Delete a bu
 - **Showcase cameras that jump kilometres see coarse terrain first (spec 0069):** for about 3 s after `--living-world-showcase` moves to a distant train, 50–200 m terrain triangles stand above the real ground and hide tracks. Record a longer clip and cut the lead-in, or spawn next to the subject. Mesh colours written as display values also need `VertexColorIsSrgb`, or they wash out to white.
 - **`LearnedPilotTests` 20 µs budgets need a free CPU (2026-12-22):** they run in the non-parallel `WallClock` collection; put new wall-clock tests there. `run_gates.sh` still runs `unittest` beside take-offs and Python, so if only they fail, confirm with `tools/run_gates.sh --only unittest`; do not raise the budget. Piping the gate into `tail` hides its exit code.
 - **A lambda allocates where its captured variable is declared, not where it is used:** a method that returns early 99.9 % of the time still makes the closure on entry if the lambda captures a parameter or an outer local. In per-frame and per-tick code put the `Task.Run`/`new Thread` part in a method of its own (spec 0094).
+- **`net` or `LocalAirTests` fails in the gate, passes alone:** the computer was overloaded (load above about 15, other sessions). The second network client starts too late, and the time budget of the weather test is wall-clock time. Run both alone, then the whole gate again with `tools/run_gates.sh --jobs 3`. Do not raise the limits.
 - **`Mesh.SurfaceGetArrays` is a GPU readback:** the first call in a frame waits until the GPU is done (3-8 ms at 1080p, a whole frame at 4K Ultra), later calls in the same frame cost 0.2-0.3 ms. Read many surfaces in few frames, and start a time budget after the first read.
 - **`ResourceLoader.LoadThreadedGet` on the main thread runs deferred calls while it waits:** during `_Ready` this made an `add_child` fail ("Parent node is busy setting up children"). Poll `LoadThreadedGetStatus` with a short sleep, then get the finished resource.
 - **`Enum.CompareTo` boxes both sides:** in sort comparers compare the underlying `byte`/`int`.
