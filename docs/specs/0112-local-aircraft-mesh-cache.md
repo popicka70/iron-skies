@@ -41,6 +41,7 @@ runs each.
 - All 33 types: 58 MB on disk, made in 29 s in the menu (1080p window), 8 of about 4,500 frames over 25 ms, at
   most 220 MB more video memory while it runs.
 - The cached surfaces of all 33 types are bit-identical to a new readback. A damaged file was found and made again.
+- Checked in an exported Linux build (models inside the pack): all 33 files are made, and the next start keeps them.
 - The time of the loading screen does not change measurably.
 
 ### The single frames of 53-91 ms (spec 0111)
