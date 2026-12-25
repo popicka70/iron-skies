@@ -198,12 +198,21 @@ public static partial class FleetExhaustAndPropModel
                     ref emitterCounter, dst, count);
                 return true;
             case "yak9":
-                count = AppendSymmetricBank(hub, engineIndex, stubsPerSide: 6,
-                    xFront: 0.420f, xAft: 0.435f, yFront: 0.030f, yAft: 0.030f,
-                    zFront: 0.89f, zAft: 1.82f,
-                    outwardDirX: 0.18f, dirY: -0.02f,
-                    lengthM: 0.52f, startHalfW: 0.028f, endHalfW: 0.082f, smokeScale: 1.0f,
-                    ref emitterCounter, dst, count);
+                // Four grouped M-105PF outlets per side in one slot: narrow, wide, wide, narrow (a wide one takes two cylinders).
+                for (float side = -1.0f; side < 2.0f; side += 2.0f)
+                {
+                    for (int outlet = 0; outlet < 4; outlet++)
+                    {
+                        bool wide = outlet is 1 or 2;
+                        float x = outlet switch { 0 => 0.420f, 1 => 0.468f, _ => 0.482f };
+                        float aft = outlet switch { 0 => 0.783f, 1 => 1.132f, 2 => 1.480f, _ => 1.731f };
+                        count = AppendSingleEmitter(
+                            new(hub.X + side * x, hub.Y + 0.0855f, hub.Z + aft),
+                            Normalize(new(side * 0.18f, -0.02f, 1.0f)),
+                            lengthM: 0.52f, startHalfW: wide ? 0.036f : 0.028f, endHalfW: wide ? 0.104f : 0.082f, smokeScale: wide ? 1.4f : 1.0f,
+                            sideSign: side, engineIndex: engineIndex, ref emitterCounter, dst, count);
+                    }
+                }
                 return true;
             case "il2m3":
                 count = AppendSymmetricBank(hub, engineIndex, stubsPerSide: 6,
@@ -297,7 +306,7 @@ public static partial class FleetExhaustAndPropModel
                     new(-2.750f, -0.120f, -1.250f), 0.033f, 0.54f, -11.5f, 172.0f, 32.0f);
                 return true;
             case "yak9":
-                anchors = new(new(-4.870f, 0.050f, -0.380f), new(4.870f, 0.050f, -0.380f), new(0.0f, 0.250f, 5.330f),
+                anchors = new(new(-4.830f, -0.115f, -0.460f), new(4.830f, -0.115f, -0.460f), new(0.0f, 0.265f, 5.330f),
                     new(-2.250f, -0.220f, -0.920f), 0.030f, 0.50f, -11.5f, 170.0f, 32.0f);
                 return true;
             case "il2m3":
