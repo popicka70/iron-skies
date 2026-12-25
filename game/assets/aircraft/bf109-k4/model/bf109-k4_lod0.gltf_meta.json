@@ -4,25 +4,25 @@
   "bounds": {
     "min": [
       -4.96,
-      -5.424,
+      -5.4138,
       -1.5
     ],
     "max": [
       4.96,
       3.5957,
-      1.7253
+      1.695
     ],
     "size": [
       9.92,
-      9.0197,
-      3.2253
+      9.0096,
+      3.195
     ]
   },
-  "expected_span_m": 9.92,
+  "expected_span_m": 9.97,
   "expected_length_m": 9.02,
-  "triangles": 46521,
-  "objects": 49,
-  "meshes": 37,
+  "triangles": 56283,
+  "objects": 55,
+  "meshes": 40,
   "materials": [
     "airframe",
     "chrome",
@@ -81,6 +81,12 @@
     "GearOleoPistonL",
     "GearOleoPistonR",
     "GearOleoR",
+    "GearStowedDoorL",
+    "GearStowedDoorR",
+    "GearStowedL",
+    "GearStowedR",
+    "GearStowedTail",
+    "GearStowedTailDoors",
     "GearTail",
     "GearTyreHubL",
     "GearTyreHubR",
