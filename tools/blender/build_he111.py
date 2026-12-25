@@ -799,9 +799,13 @@ def build_fuselage_and_glazing(exterior, mats):
         tuple(opt_c + opt_u * (0.18 * math.cos(a)) + opt_v * (0.22 * math.sin(a)))
         for a in (math.tau * i / 16 for i in range(16))
     ]
-    mesh_object("BombSightOpticalPane", opt_pts, [tuple(range(len(opt_pts)))],
-                exterior, mats["glass_clear"], smooth=False)
-    clean_tube("BombSightOpticalFrame", opt_pts + opt_pts[:1], 0.014, exterior, mats["frame"], sides=6)
+    opt_pane = mesh_object("BombSightOpticalPane", opt_pts, [tuple(range(len(opt_pts)))],
+                           exterior, mats["glass_clear"], smooth=False)
+    opt_frame = clean_tube("BombSightOpticalFrame", opt_pts + opt_pts[:1], 0.014, exterior, mats["frame"], sides=6)
+    bomb_cap_ref = bpy.data.objects.get("ExteriorHideCap_bombardier")
+    if bomb_cap_ref is not None:
+        parent_keep(opt_pane, bomb_cap_ref)
+        parent_keep(opt_frame, bomb_cap_ref)
 
     # --- 2. Offset Port MG FF/M Spherical Kugellafette Nose Mount & Articulated Barrel (Spec 0104) ---
     # Sits offset to port (x = -0.22 m) in the forward glazed Bugkanzel dome,
@@ -2137,22 +2141,29 @@ def main():
         assign_fast_uvs(others)
 
         ao_path = str(textures / "he111-h16_camo_ao.png")
-        cache_dir = os.path.expanduser("~/.cache/iron-skies/he111-h16-exterior-pbr/skin_bake")
-        os.makedirs(cache_dir, exist_ok=True)
-
-        bake_atlas_ao(painted, ao_path, size=2048)
-        shutil.copyfile(ao_path, os.path.join(cache_dir, "ao_raw.png"))
-        bake_geometry_buffers(painted, cache_dir, size=4096)
-
-        subprocess.run(
-            [
-                "python3",
-                str(Path(__file__).resolve().parent / "build_he111_skin.py"),
-                cache_dir,
-                str(textures),
-            ],
-            check=True,
+        reuse_skin = (
+            os.getenv("REUSE_EXISTING_SKIN") == "1"
+            and all((textures / fn).is_file() for fn in (
+                "he111-h16_paint_albedo.png", "he111-h16_camo_normal.png", "he111-h16_camo_orm.png", "he111-h16_camo_ao.png"
+            ))
         )
+        if not reuse_skin:
+            cache_dir = os.path.expanduser("~/.cache/iron-skies/he111-h16-exterior-pbr/skin_bake")
+            os.makedirs(cache_dir, exist_ok=True)
+
+            bake_atlas_ao(painted, ao_path, size=2048)
+            shutil.copyfile(ao_path, os.path.join(cache_dir, "ao_raw.png"))
+            bake_geometry_buffers(painted, cache_dir, size=4096)
+
+            subprocess.run(
+                [
+                    "python3",
+                    str(Path(__file__).resolve().parent / "build_he111_skin.py"),
+                    cache_dir,
+                    str(textures),
+                ],
+                check=True,
+            )
 
         if os.path.exists(ao_path):
             attach_occlusion(mats["airframe"], ao_path)

@@ -26,6 +26,7 @@ import bpy
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from gunner_station_kit import (  # noqa: E402
     MeshBuilder,
+    _dir_to_euler_bl,
     body_to_blender,
     build_radar_operator_station,
     build_sight_ring_and_bead,
@@ -95,45 +96,75 @@ def _build_rear_greenhouse_bay(root: bpy.types.Object, col: bpy.types.Collection
 
 
 def _build_radar_op_enclosure(root: bpy.types.Object, col: bpy.types.Collection) -> bpy.types.Object:
-    """Middle Bordfunker angular RLM 66 greenhouse, FuG 16ZY radio rack & pilot armour bulkhead."""
-    # EyeTrack_radar_op sits at local (0, -0.34, +0.18) looking +Y (horizontal sightline at z=+0.18!)
-    eye_ref = (0.0, -0.34, 0.18)
+    """Middle Bordfunker angular RLM 66 greenhouse, FuG 16ZY radio rack & glowing FuG 220b SN-2 scope detail.
+
+    `root` sits at Blender (0.0, 0.56, 0.995) so the raised, upward-tilted `RadarConsole_radar_op_FuG220b`
+    and both emerald-green phosphor CRT scopes sit cleanly ABOVE the Bf 110 fuselage crown (z = 0.79 m)
+    while staying below the -7.5 deg forward sightline from EyeTrack_radar_op (local (0, -0.34, +0.005)).
+    """
+    eye_ref = (0.0, -0.34, 0.005)
     mb = MeshBuilder(default_double_sided=True)
 
-    # Angular flat-panel G-4 mid-canopy glazing around the Bordfunker station
-    can_sts = (
-        (-0.56, 0.40, 0.26, -0.24, 0.38),
-        (0.02, 0.42, 0.27, -0.24, 0.40),
-        (0.54, 0.41, 0.26, -0.24, 0.38),
-    )
-    rings = [
-        [(-w_b, y_s, z_b), (-w_t, y_s, z_t), (w_t, y_s, z_t), (w_b, y_s, z_b)]
-        for y_s, w_b, w_t, z_b, z_t in can_sts
-    ]
-    mb.inward_shell(rings, "perspex_clear", eye_ref, closed_ring=False)
-    for ring in rings:
-        mb.tube(ring, 0.014, "rlm66_dark_grey", segs=6)
-    for k in range(4):
-        mb.tube([r[k] for r in rings], 0.013, "rlm66_dark_grey", segs=6)
+    # Exterior Bf 110 greenhouse canopy (y > -0.05) already provides the crisp forward angular glazing
+    # and transverse bows; build only the rear Bordfunker rollover bow behind the eye (-Y = -0.56) so
+    # there is zero doubled overhead canopy framing in the forward view!
+    aft_arch = [(-0.38, -0.56, -0.24), (-0.24, -0.56, 0.06), (0.24, -0.56, 0.06), (0.38, -0.56, -0.24)]
+    mb.tube(aft_arch, 0.013, "rlm66_dark_grey", segs=6)
 
-    # Cockpit floor, lower sidewalls, tubular cord-net Bordfunker seat
-    mb.box((0.0, -0.04, -0.46), (0.76, 1.12, 0.032), "rlm66_dark_grey", bevel=0.004)
-    for sx in (-0.39, 0.39):
-        mb.box((sx, -0.04, -0.34), (0.03, 1.08, 0.24), "rlm66_dark_grey")
-    mb.box((0.0, -0.34, -0.36), (0.36, 0.30, 0.035), "canvas_olive", bevel=0.006)
-    mb.tube([(-0.19, -0.48, -0.44), (-0.19, -0.48, 0.04), (0.19, -0.48, 0.04), (0.19, -0.48, -0.44)],
+    # Lower RLM 66 deck sills & tubular cord-net Bordfunker seat behind eye (-Y)
+    mb.box((0.0, -0.04, -0.24), (0.74, 1.10, 0.026), "rlm66_dark_grey", bevel=0.004)
+    for sx in (-0.37, 0.37):
+        mb.box((sx, -0.04, -0.21), (0.03, 1.06, 0.12), "rlm66_dark_grey")
+    mb.box((0.0, -0.34, -0.20), (0.36, 0.30, 0.032), "canvas_olive", bevel=0.006)
+    mb.tube([(-0.19, -0.48, -0.22), (-0.19, -0.48, 0.04), (0.19, -0.48, 0.04), (0.19, -0.48, -0.22)],
             0.012, "steel_machined", segs=8)
 
-    # Pilot's sloped armour bulkhead ahead of FuG 220b console (strictly <= z=+0.06 so z=+0.18 sightline is clear!)
-    mb.box((0.0, 0.44, -0.18), (0.64, 0.045, 0.42), "rlm66_dark_grey", bevel=0.005)
-    # FuG 16ZY radio receiver / homing control boxes along port & starboard sidewalls
-    mb.box((-0.31, -0.02, -0.16), (0.12, 0.42, 0.20), "rlm66_dark_grey", bevel=0.004)
-    mb.box((0.31, -0.02, -0.16), (0.12, 0.42, 0.20), "rlm66_dark_grey", bevel=0.004)
+    # Low glare-shield console pedestal & pilot armour apron strictly <= world z = 0.84 (local z <= -0.155)
+    mb.box((0.0, 0.36, -0.22), (0.58, 0.14, 0.10), "rlm66_dark_grey", bevel=0.004)
+
+    # FuG 16ZY radio receiver / homing control boxes along port & starboard sidewalls (world z = 0.80..0.93)
+    mb.box((-0.31, -0.04, -0.13), (0.11, 0.44, 0.13), "rlm66_dark_grey", bevel=0.004)
+    mb.box((0.31, -0.04, -0.13), (0.11, 0.44, 0.13), "rlm66_dark_grey", bevel=0.004)
     for dy in (-0.14, 0.0, 0.14):
-        mb.cyl((-0.24, dy, -0.14), (-0.23, dy, -0.14), 0.022, 0.022, "brass_casings", segs=12)
-        mb.cyl((0.23, dy, -0.14), (0.24, dy, -0.14), 0.020, 0.020, "steel_machined", segs=12)
-    # Dual illuminated scope hood shrouds accenting the FuG 220b SN-2 green phosphor CRTs
-    mb.box((0.0, 0.18, -0.32), (0.48, 0.28, 0.12), "gunmetal_parkerized", bevel=0.004)
+        mb.cyl((-0.25, dy, -0.11), (-0.235, dy, -0.11), 0.018, 0.018, "brass_casings", segs=12)
+        mb.cyl((0.235, dy, -0.11), (0.25, dy, -0.11), 0.016, 0.016, "steel_machined", segs=12)
+
+    # Authentic FuG 220b Lichtenstein SN-2 dual scope detail on the upward-tilted (-20 deg) face:
+    # - Dual recessed CRT range-scale bezels, glowing green horizontal/vertical trace axes, range ticks & echo blips
+    # - Upper row of machined steel & brass gain/range tuning knobs clearly above the fuselage deck (world z >= 0.81)!
+    tilt = math.radians(-20.0)
+    ct, st = math.cos(tilt), math.sin(tilt)
+    z_off = -0.020  # matches RadarConsole_radar_op_FuG220b local offset (0.0, 0.0, -0.020)
+
+    def _c2r(cx: float, cy: float, cz: float) -> tuple[float, float, float]:
+        return (cx, cy * ct - cz * st, z_off + cy * st + cz * ct)
+
+    for ox in (-0.11, 0.11):
+        # Dark recessed cathode-ray tube glass face behind the glowing green phosphor traces
+        mb.cyl(_c2r(ox, 0.0445, -0.10), _c2r(ox, 0.0465, -0.10), 0.049, 0.049, "gunmetal_blued", segs=22)
+        # Angled rubber glare-hood collar around each phosphor CRT screen
+        hood_ring = [
+            _c2r(ox + 0.055 * math.cos(a), 0.032, -0.10 + 0.055 * math.sin(a))
+            for a in (math.tau * k / 18 for k in range(18))
+        ]
+        mb.tube(hood_ring, 0.0055, "rubber_grip", segs=6, closed=True)
+        # Glowing green phosphor center range baseline + calibrated tick bars + radar target echo spike!
+        mb.cyl(_c2r(ox, 0.0425, -0.145), _c2r(ox, 0.0425, -0.055), 0.0024, 0.0024, "crt_phosphor_green", segs=6)
+        mb.cyl(_c2r(ox - 0.042, 0.0425, -0.10), _c2r(ox + 0.042, 0.0425, -0.10), 0.0020, 0.0020, "crt_phosphor_green", segs=6)
+        for tz in (-0.132, -0.116, -0.084, -0.068):
+            mb.cyl(_c2r(ox - 0.013, 0.0425, tz), _c2r(ox + 0.013, 0.0425, tz), 0.0018, 0.0018, "crt_phosphor_green", segs=6)
+        # Bright target return blip offset right/left on azimuth & elevation scopes
+        blip_dir = 0.026 if ox < 0 else -0.022
+        mb.cyl(_c2r(ox, 0.0415, -0.082), _c2r(ox + blip_dir, 0.0415, -0.082), 0.0034, 0.0020, "crt_phosphor_green", segs=6)
+        # Subtle glowing range-ring rim inside scope bezel
+        mb.ring(_c2r(ox, 0.0435, -0.10), (0.0, -ct, -st), 0.047, 0.0024, "crt_phosphor_green", segs=22, tube_segs=6)
+
+    # Accessible row of range, brilliance & gain knobs cleanly above the deck (local z = -0.168 -> world z = 0.818)
+    for kx, kmat in ((-0.19, "steel_machined"), (-0.06, "brass_casings"), (0.0, "steel_machined"),
+                     (0.06, "brass_casings"), (0.19, "steel_machined")):
+        mb.cyl(_c2r(kx, 0.026, -0.168), _c2r(kx, 0.052, -0.168), 0.011, 0.0095, kmat, segs=12)
+    # Power toggle switch & amber/red indicator bezel between scopes
+    mb.cyl(_c2r(0.0, 0.036, -0.115), _c2r(0.0, 0.052, -0.115), 0.006, 0.006, "steel_machined", segs=8)
 
     obj = mb.finish("BayInterior_radar_op_Greenhouse", root, col, eye_ref=eye_ref)
     ensure_inward_normals(obj, eye_ref)
@@ -154,11 +185,17 @@ def main() -> None:
     _build_rear_greenhouse_bay(h_rear["root"], col)
 
     # 2. Middle Bordfunker radar_op (FuG 220b Lichtenstein SN-2 dual green phosphor CRT scopes)
-    # Place root so EyeTrack_radar_op at local (0, -0.34, +0.18) sits at exact body [0.22, 0.0, -0.98] -> Bl (0, 0.22, 0.98),
-    # cleanly clearing the overhead G-4 transverse canopy bow at z=1.04!
-    eye_bl = body_to_blender((0.22, 0.0, -0.98))
-    r_root = create_empty("Station_radar_op_Root", (eye_bl[0], eye_bl[1] + 0.34, eye_bl[2] - 0.18), None, col, display_size=0.14)
-    build_radar_operator_station("radar_op", r_root, col, paint="rlm66_dark_grey", eye_offset=(0.0, -0.34, 0.18))
+    # Place root at Bl (0.0, 0.56, 0.995) so the upward-tilted (-20 deg) FuG 220b dual CRT scopes sit
+    # cleanly ABOVE the Bf 110 fuselage crown (z = 0.79 m), and pitch EyeTrack_radar_op at Bl (0.0, 0.22, 1.00)
+    # slightly downward (-7.5 deg) so BOTH glowing green scopes frame the lower-center view while the center
+    # sightline clears the console top & forward windscreen cleanly to the horizon!
+    eye_bl = body_to_blender((0.22, 0.0, -1.00))
+    r_root = create_empty("Station_radar_op_Root", (eye_bl[0], eye_bl[1] + 0.34, eye_bl[2] - 0.005), None, col, display_size=0.14)
+    r_res = build_radar_operator_station("radar_op", r_root, col, paint="rlm66_dark_grey", eye_offset=(0.0, -0.34, 0.005))
+    r_res["console"].location = (0.0, 0.0, -0.020)
+    r_res["console"].rotation_euler = (math.radians(-20.0), 0.0, 0.0)
+    pitch_rad = math.radians(-7.5)
+    r_res["eye_track"].rotation_euler = _dir_to_euler_bl((0.0, math.cos(pitch_rad), math.sin(pitch_rad)))
     _build_radar_op_enclosure(r_root, col)
 
     bpy.context.view_layer.update()

@@ -131,12 +131,17 @@ def _build_doppellinsendach_bay(sid: str, root: bpy.types.Object, col: bpy.types
 
 
 def _build_ventral_bola_bay(root: bpy.types.Object, col: bpy.types.Collection) -> bpy.types.Object:
-    """Narrow aft-facing Ju 88 A-4 C-Stand armored Bola 81Z ventral gondola bathtub."""
-    eye_ref = (0.0, 0.30, 0.10)
+    """Narrow aft-facing Ju 88 A-4 C-Stand armored Bola 81Z ventral gondola bathtub.
+
+    Built strictly below the sealed exterior Ju 88 fuselage belly (`Bl z = +0.185` -> `local z = +0.025`)
+    so the gunner has an authentic enclosed prone Bola ceiling meeting the aft belly seamlessly with
+    zero hollow-fuselage leak, and a crisp open aft glazing looking out over the twin MG 81Z barrels!
+    """
+    eye_ref = (0.0, 0.34, 0.00)
     mb = MeshBuilder(default_double_sided=True)
-    # Narrow armored RLM 66/02 trough running forward (+Y) from the aft twin-gun cutout (-Y)
+    # Narrow armored RLM 66 trough running forward (+Y) from the aft twin-gun cutout (-Y)
     trough = []
-    for y_s, hw, z_bot in ((0.96, 0.36, -0.26), (0.40, 0.38, -0.28), (-0.12, 0.34, -0.24), (-0.40, 0.28, -0.20)):
+    for y_s, hw, z_bot in ((0.96, 0.36, -0.34), (0.40, 0.38, -0.36), (-0.08, 0.34, -0.32), (-0.36, 0.30, -0.28)):
         ring = []
         for j in range(11):
             ang = math.radians(-105.0 + 210.0 * j / 10.0)
@@ -144,20 +149,22 @@ def _build_ventral_bola_bay(root: bpy.types.Object, col: bpy.types.Collection) -
         trough.append(ring)
     mb.inward_shell(trough, "rlm66_dark_grey", eye_ref, closed_ring=False)
 
-    mb.box((0.0, 0.50, 0.26), (0.68, 0.88, 0.03), "rlm66_dark_grey")
-    mb.box((0.0, 0.52, -0.21), (0.44, 0.78, 0.060), "leather_brown", bevel=0.012)
-    # Flush Bola side observation panes + aft Perspex gunner glazing (clear of -8 deg aft sightline)
+    # Watertight overhead RLM 66 Bola ceiling plate tucked flush just below exterior fuselage belly (local z = +0.022 -> Bl z = +0.182)
+    mb.box((0.0, 0.30, 0.022), (0.72, 1.32, 0.016), "rlm66_dark_grey")
+    # Forward padded leather prone chest mattress (+Y)
+    mb.box((0.0, 0.52, -0.29), (0.44, 0.78, 0.058), "leather_brown", bevel=0.012)
+    # Flush Bola side observation panes + aft Perspex gunner glazing (top flush with ceiling lintel z=+0.016)
     for sx in (-0.34, 0.34):
-        mb.quad_face([(sx, -0.32, -0.08), (sx, 0.46, -0.08), (sx, 0.46, 0.20), (sx, -0.32, 0.20)],
+        mb.quad_face([(sx, -0.32, -0.16), (sx, 0.46, -0.16), (sx, 0.46, 0.014), (sx, -0.32, 0.014)],
                      "perspex_clear", double_sided=True)
-    mb.quad_face([(-0.28, -0.40, -0.18), (0.28, -0.40, -0.18), (0.28, -0.40, 0.20), (-0.28, -0.40, 0.20)],
+    mb.quad_face([(-0.30, -0.36, -0.28), (0.30, -0.36, -0.28), (0.30, -0.36, 0.016), (-0.30, -0.36, 0.016)],
                  "perspex_clear", double_sided=True)
-    mb.tube([(-0.28, -0.40, -0.18), (0.28, -0.40, -0.18), (0.28, -0.40, 0.20), (-0.28, -0.40, 0.20)],
-            0.012, "rlm66_dark_grey", segs=6, closed=True)
-    # Paired 750-rd belt boxes & canvas spent-brass catch bags
+    mb.tube([(-0.30, -0.36, -0.28), (0.30, -0.36, -0.28), (0.30, -0.36, 0.016), (-0.30, -0.36, 0.016)],
+            0.011, "rlm66_dark_grey", segs=6, closed=True)
+    # Paired 750-rd belt boxes & canvas spent-brass catch bags flanking the twin MG 81Z mount
     for sx in (-0.26, 0.26):
-        mb.box((sx, 0.06, -0.13), (0.11, 0.28, 0.16), "rlm02_grau", bevel=0.004)
-        mb.box((sx * 0.78, -0.14, -0.18), (0.08, 0.16, 0.13), "canvas_olive", bevel=0.008)
+        mb.box((sx, 0.10, -0.22), (0.10, 0.28, 0.14), "rlm02_grau", bevel=0.004)
+        mb.box((sx * 0.80, -0.12, -0.26), (0.08, 0.16, 0.12), "canvas_olive", bevel=0.008)
 
     obj = mb.finish("BayInterior_ventral_Bola81Z", root, col, eye_ref=eye_ref)
     ensure_inward_normals(obj, eye_ref)
@@ -248,11 +255,13 @@ def main() -> None:
         _build_doppellinsendach_bay(sid, hd["root"], col, side_sign=side_sign)
 
     # 4. C-Stand ventral Bola 81Z (twin 7.92 mm MG 81Z, VE 42 sight — hung cleanly below fuselage belly)
+    # EyeTrack_ventral sits a full 0.42 m behind the twin MG 81Z origin & 0.12 m above receiver center
+    # (Bl z = +0.149, cleanly 3.6 cm below the sealed exterior Ju 88 belly z = +0.185 and Bola ceiling z = +0.182)!
     h_vent = create_station_hierarchy("ventral", body_to_blender((-0.99, 0.0, -0.16)), col, start_az_deg=180.0, start_el_deg=-13.0)
     w_vent = build_weapon_mg81z_twin("ventral", h_vent["pitch"], col, barrel_spacing=0.09, barrel_length=0.73,
-                                     location=(0.0, 0.18, -0.120))
+                                     location=(0.0, 0.08, -0.210))
     build_sight_ring_and_bead("ventral", h_vent["pitch"], col, sight_origin=w_vent["recommended_sight_origin"])
-    create_empty("EyeTrack_ventral", (0.0, -0.11, -0.005), h_vent["pitch"], col, display_size=0.09)
+    create_empty("EyeTrack_ventral", w_vent["recommended_eye_track"], h_vent["pitch"], col, display_size=0.09)
     _build_ventral_bola_bay(h_vent["root"], col)
 
     # 5. Bombardier (Beetle-eye Kanzel Lotfe 7C; Stuvi 5B stays on Pilot)

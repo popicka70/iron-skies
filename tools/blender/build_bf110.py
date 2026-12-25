@@ -632,27 +632,35 @@ def build_exterior_crew_cockpit(exterior, mats):
 
     # Dark RLM 66 interior deck/liner hugging just above the closed exterior fuselage crown
     # clamped strictly below canopy_top(st) - 0.035 so it NEVER pokes through the glazing!
-    deck_sts = stations(WS_FOOT_S + 0.08, 5.26, 0.24)
-    deck_rings = []
-    for st in deck_sts:
-        y = _y(st)
-        hw = canopy_half_width(st) * 0.80
-        z_roof_lim = canopy_top(st) - 0.035
-        z_crown = min(float(FUSELAGE_TOP(y)) + 0.006, z_roof_lim)
-        z_sill = min(canopy_base(st) + 0.010, z_crown - 0.005)
-        deck_rings.append([
-            (-hw, y, z_sill),
-            (-hw * 0.55, y, z_crown),
-            (0.0, y, min(z_crown + 0.003, z_roof_lim)),
-            (hw * 0.55, y, z_crown),
-            (hw, y, z_sill),
-            (hw * 0.88, y, z_sill - 0.020),
-            (-hw * 0.88, y, z_sill - 0.020),
-        ])
-    parts_by_mat["ExtCockpitDark"].append(
-        loft("ExtCockpitFloorLiner", deck_rings, exterior, mats["cockpit_dark"],
-             cap_start=True, cap_end=True, split_angle_deg=45.0)
-    )
+    # Split at s = 4.10 (y = -0.10): forward half stays under CanopyFrameLegacy, aft half goes
+    # under top-level ExteriorHideCap_rear so rear gunner view has zero duplicate liner clutter.
+    def _build_deck_liner(name: str, s0: float, s1: float):
+        d_rings = []
+        for st in stations(s0, s1, 0.24):
+            y = _y(st)
+            hw = canopy_half_width(st) * 0.80
+            z_roof_lim = canopy_top(st) - 0.035
+            z_crown = min(float(FUSELAGE_TOP(y)) + 0.006, z_roof_lim)
+            z_sill = min(canopy_base(st) + 0.010, z_crown - 0.005)
+            d_rings.append([
+                (-hw, y, z_sill),
+                (-hw * 0.55, y, z_crown),
+                (0.0, y, min(z_crown + 0.003, z_roof_lim)),
+                (hw * 0.55, y, z_crown),
+                (hw, y, z_sill),
+                (hw * 0.88, y, z_sill - 0.020),
+                (-hw * 0.88, y, z_sill - 0.020),
+            ])
+        return loft(name, d_rings, exterior, mats["cockpit_dark"],
+                    cap_start=True, cap_end=True, split_angle_deg=45.0)
+
+    parts_by_mat["ExtCockpitDark"].append(_build_deck_liner("ExtCockpitFloorLiner", WS_FOOT_S + 0.08, 4.10))
+
+    # Mid-cabin FuG 220b SN-2 Lichtenstein radar scope console, forward dummy pilot & rollover bulkhead
+    # Nested under ExteriorHideCap_radar_op inside CanopyFrameLegacy so it hides cleanly in BOTH
+    # Pilot hero cockpit (via CanopyFrameLegacy) and Bordfunker radar_op view (clear forward sightline)!
+    radar_cap = empty("ExteriorHideCap_radar_op", (0.0, _y(3.60), 0.90), exterior)
+    parent_keep(radar_cap, legacy)
 
     # Forward angled pilot Geraetebrett instrument panel coaming + Revi 16B reflector sight
     # Placed cleanly aft of the sloped windscreen bow (s = 2.34, where canopy_top >= 1.07 m!)
@@ -661,38 +669,24 @@ def build_exterior_crew_cockpit(exterior, mats):
     z_pan_base = float(FUSELAGE_TOP(y_pan)) + 0.015
     z_pan_roof = canopy_top(s_pan) - 0.085
     z_coam = min(z_pan_base + 0.075, z_pan_roof - 0.045)
-    parts_by_mat["ExtCockpitDark"].append(
-        box("ExtPilotCoaming", (0.0, y_pan, z_coam), (0.44, 0.14, 0.085), exterior, mats["cockpit_dark"])
-    )
-    parts_by_mat["ExtCockpitRlm66"].append(
-        box("ExtPilotPanel", (0.0, y_pan - 0.05, z_coam - 0.025), (0.42, 0.06, 0.095), exterior, mats["interior"])
-    )
-    # Compact Revi 16B gunsight body & angled combiner glass strictly below windscreen arch!
     z_revi = min(z_coam + 0.062, canopy_top(s_pan) - 0.095)
-    parts_by_mat["ExtCockpitDark"].append(
-        box("ExtReviBody", (0.0, y_pan - 0.02, z_revi), (0.052, 0.072, 0.042), exterior, mats["cockpit_dark"])
-    )
-    parts_by_mat["ExtCockpitGlass"].append(
+    for obj_fwd in (
+        box("ExtPilotCoaming", (0.0, y_pan, z_coam), (0.44, 0.14, 0.085), exterior, mats["cockpit_dark"]),
+        box("ExtPilotPanel", (0.0, y_pan - 0.05, z_coam - 0.025), (0.42, 0.06, 0.095), exterior, mats["interior"]),
+        box("ExtReviBody", (0.0, y_pan - 0.02, z_revi), (0.052, 0.072, 0.042), exterior, mats["cockpit_dark"]),
         box("ExtReviGlass", (0.0, y_pan - 0.04, z_revi + 0.036), (0.050, 0.010, 0.042),
-            exterior, mats["glass_clear"], rotation=(math.radians(-38.0), 0.0, 0.0))
-    )
+            exterior, mats["glass_clear"], rotation=(math.radians(-38.0), 0.0, 0.0)),
+        box("ExtMidBulkhead", (0.0, _y(3.18), 0.88), (0.54, 0.040, 0.21), exterior, mats["interior"]),
+        box("ExtPilotHeadrest", (0.0, _y(3.08), 0.96), (0.14, 0.055, 0.10), exterior, mats["leather"]),
+    ):
+        parent_keep(obj_fwd, radar_cap)
 
-    # Side consoles & intermediate rollover armour bulkhead between pilot & bordfunker
+    # Side consoles remain under CanopyFrameLegacy (flanking outside radar_op sightline)
     for sign, sfx in ((-1.0, "L"), (1.0, "R")):
         parts_by_mat["ExtCockpitRlm66"].append(
             box(f"ExtSideConsole{sfx}", (sign * 0.28, _y(3.15), 0.80), (0.075, 1.18, 0.085), exterior, mats["interior"])
         )
-    parts_by_mat["ExtCockpitRlm66"].append(
-        box("ExtMidBulkhead", (0.0, _y(3.18), 0.88), (0.54, 0.040, 0.21), exterior, mats["interior"])
-    )
-    parts_by_mat["ExtCockpitLeather"].append(
-        box("ExtPilotHeadrest", (0.0, _y(3.08), 0.96), (0.14, 0.055, 0.10), exterior, mats["leather"])
-    )
 
-    # Mid-cabin FuG 220b SN-2 Lichtenstein radar scope console & FuG 16ZY radio rack (s = 3.45..3.68)
-    # Nested under ExteriorHideCap_radar_op inside CanopyFrameLegacy so it hides in Pilot hero & radar_op views!
-    radar_cap = empty("ExteriorHideCap_radar_op", (0.0, _y(3.60), 0.90), exterior)
-    parent_keep(radar_cap, legacy)
     for obj_rc in (
         box("ExtRadarConsole", (0.0, _y(3.50), 0.89), (0.42, 0.24, 0.18), exterior, mats["cockpit_dark"]),
         cylinder("ExtRadarScope-0.10", (-0.10, _y(3.62), 0.92), 0.040, 0.036,
@@ -702,9 +696,11 @@ def build_exterior_crew_cockpit(exterior, mats):
     ):
         parent_keep(obj_rc, radar_cap)
 
-    # Rear twin MG 81Z paired RECTANGULAR sheet-metal belt boxes & chutes (Spec 0106; replaces ahistorical saddle drums!)
+    # Top-level ExteriorHideCap_rear (NOT under CanopyFrameLegacy!) so Pilot Hero Cockpit keeps the
+    # aft greenhouse canopy intact when looking back, while Rear Gunner view hides BOTH the exterior
+    # aft canopy hatch (ExtRearCanopyGlass/Frame split post-unwrap) AND exterior rear ammo/gunner meshes!
     rear_cap = empty("ExteriorHideCap_rear", (0.0, _y(4.30), 0.88), exterior)
-    parent_keep(rear_cap, legacy)
+    parent_keep(_build_deck_liner("ExtRearFloorLiner", 4.10, 5.26), rear_cap)
     parent_keep(
         box("ExtRearGunCradle", (0.0, _y(4.46), 0.86), (0.20, 0.16, 0.12), exterior, mats["cockpit_dark"]),
         rear_cap,
@@ -763,8 +759,9 @@ def build_exterior_crew_cockpit(exterior, mats):
                 parts_by_mat[grp].append(o)
 
     # Authentic 3-man Bf 110 G-4/R6 night-fighter crew (ADR-0057 / Spec 0106):
-    # 1. Pilot (forward seat facing nose +Y at s = 2.75)
-    add_crewman("Pilot", s_pos=2.75, face_sign=1.0)
+    # 1. Pilot (forward seat facing nose +Y at s = 2.75; under radar_cap inside CanopyFrameLegacy so
+    #    exterior/rear views show pilot while radar_op & Pilot hero cockpit stay 100% clear)
+    add_crewman("Pilot", s_pos=2.75, face_sign=1.0, target_parent=radar_cap)
     # 2. Middle Bordfunker / Radar Operator (facing forward +Y at FuG 220b SN-2 scopes, s = 3.74)
     add_crewman("Bordfunker", s_pos=3.74, face_sign=1.0, target_parent=radar_cap)
     # 3. Rear Bordschuetze / Gunner (facing aft -Y at GSL-K 81Z MG 81Z, s = 4.18)
@@ -2380,22 +2377,29 @@ def main():
         assign_fast_uvs(others)
 
         ao_path = str(textures / "bf110_g4_camo_ao.png")
-        cache_dir = os.path.expanduser("~/.cache/iron-skies/bf110-g4-exterior-pbr/skin_bake")
-        os.makedirs(cache_dir, exist_ok=True)
-
-        bake_atlas_ao(painted, ao_path, size=2048)
-        shutil.copyfile(ao_path, os.path.join(cache_dir, "ao_raw.png"))
-        bake_geometry_buffers(painted, cache_dir, size=4096)
-
-        subprocess.run(
-            [
-                "python3",
-                str(Path(__file__).resolve().parent / "build_bf110_g4_skin.py"),
-                cache_dir,
-                str(textures),
-            ],
-            check=True,
+        reuse_skin = (
+            os.getenv("REUSE_EXISTING_SKIN") == "1"
+            and all((textures / fn).is_file() for fn in (
+                "bf110_g4_paint_albedo.png", "bf110_g4_camo_normal.png", "bf110_g4_camo_orm.png", "bf110_g4_camo_ao.png"
+            ))
         )
+        if not reuse_skin:
+            cache_dir = os.path.expanduser("~/.cache/iron-skies/bf110-g4-exterior-pbr/skin_bake")
+            os.makedirs(cache_dir, exist_ok=True)
+
+            bake_atlas_ao(painted, ao_path, size=2048)
+            shutil.copyfile(ao_path, os.path.join(cache_dir, "ao_raw.png"))
+            bake_geometry_buffers(painted, cache_dir, size=4096)
+
+            subprocess.run(
+                [
+                    "python3",
+                    str(Path(__file__).resolve().parent / "build_bf110_g4_skin.py"),
+                    cache_dir,
+                    str(textures),
+                ],
+                check=True,
+            )
 
         if os.path.exists(ao_path):
             attach_occlusion(mats["airframe"], ao_path)
@@ -2413,6 +2417,75 @@ def main():
     for obj in objects:
         if obj.type == "MESH" and (attr := obj.data.color_attributes.get("part_tag")):
             obj.data.color_attributes.remove(attr)
+
+    # Split aft rear-gunner canopy glass & framing (y <= -0.05, aft of CanopyFrame4.02) AND the
+    # rear gunner cockpit crown (airframe top deck inside BayInterior_rear_GSLK81Z, y in [-0.62, +0.18])
+    # out of ExteriorStatic AFTER atlas_unwrap so 4K airframe UVs stay 100% bit-identical while
+    # ExteriorHideCap_rear cleanly opens the aft Heckstand hatch across el = 0..+80 deg!
+    ext_static_obj = bpy.data.objects.get("ExteriorStatic")
+    rear_cap_ref = bpy.data.objects.get("ExteriorHideCap_rear")
+    if ext_static_obj is not None and rear_cap_ref is not None:
+        mat_slots = ext_static_obj.data.materials
+        split_specs = (
+            ("ExtRearCanopyGlass", "glass", lambda f: f.calc_center_median().y <= -0.05),
+            ("ExtRearCanopyFrame", "frame", lambda f: f.calc_center_median().y <= -0.05),
+            (
+                "ExtRearCockpitCrown",
+                "airframe",
+                lambda f: (
+                    -0.62 <= f.calc_center_median().y <= 0.18
+                    and abs(f.calc_center_median().x) <= 0.36
+                    and f.calc_center_median().z >= 0.70
+                    and f.normal.z > 0.45
+                ),
+            ),
+        )
+        for split_name, mat_name, face_pred in split_specs:
+            slot_idxs = {i for i, m in enumerate(mat_slots) if m and m.name == mat_name}
+            if not slot_idxs:
+                continue
+            dup = ext_static_obj.copy()
+            dup.data = ext_static_obj.data.copy()
+            dup.name = split_name
+            dup.data.name = split_name
+            exterior.objects.link(dup)
+
+            bm_keep = bmesh.new()
+            bm_keep.from_mesh(dup.data)
+            bm_keep.normal_update()
+            drop_dup = [
+                f for f in bm_keep.faces
+                if f.material_index not in slot_idxs or not face_pred(f)
+            ]
+            if drop_dup:
+                bmesh.ops.delete(bm_keep, geom=drop_dup, context="FACES")
+            if len(bm_keep.faces) == 0:
+                bm_keep.free()
+                bpy.data.objects.remove(dup, do_unlink=True)
+                continue
+            for f in bm_keep.faces:
+                f.material_index = 0
+            bm_keep.to_mesh(dup.data)
+            bm_keep.free()
+            dup.data.materials.clear()
+            dup.data.materials.append(mats[mat_name])
+            dup.data.update()
+            parent_keep(dup, rear_cap_ref)
+
+            bm_src = bmesh.new()
+            bm_src.from_mesh(ext_static_obj.data)
+            bm_src.normal_update()
+            drop_src = [
+                f for f in bm_src.faces
+                if f.material_index in slot_idxs and face_pred(f)
+            ]
+            if drop_src:
+                bmesh.ops.delete(bm_src, geom=drop_src, context="FACES")
+                bm_src.to_mesh(ext_static_obj.data)
+                ext_static_obj.data.update()
+            bm_src.free()
+
+    objects = collection_objects(exterior)
 
     scene = bpy.context.scene
     scene["aircraft_id"] = ID
