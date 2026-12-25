@@ -1,0 +1,36 @@
+{
+  "aircraftId": "la5fn",
+  "sight": "ReflectorDive",
+  "secondarySight": "None",
+  "sightVariantId": "pbp-1a",
+  "secondarySightVariantId": null,
+  "autopilot": "None",
+  "defaultApproach": "dive",
+  "defaultFuze": "Instant",
+  "rackProfile": "dz-40-underwing",
+  "optics": {
+    "magnification": 1.0,
+    "fovDeg": 12.0,
+    "maxForwardDeg": 15.0,
+    "trailMaxMrad": 150.0
+  },
+  "station": {
+    "eyeBody": [
+      -1.16,
+      0.0,
+      -0.785
+    ],
+    "lookDirBody": [
+      0.985,
+      0.0,
+      0.174
+    ],
+    "freeLookFovDeg": 60.0,
+    "opticalFlatBody": null,
+    "isGlazedNose": false,
+    "hasExteriorCutout": false,
+    "posture": "pilot"
+  },
+  "bombBay": null,
+  "diveBrakes": null
+}

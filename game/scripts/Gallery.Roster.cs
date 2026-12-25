@@ -9,6 +9,7 @@ public sealed partial class Gallery
         new("spitfire-mk2a", "Spitfire Mk IIa", "Supermarine Spitfire Mk IIa"),
         new("spitfire-mk9", "Spitfire LF Mk IX", "Supermarine Spitfire LF Mk IX"),
         new("hurricane-mk2b", "Hurricane Mk IIb", "Hawker Hurricane Mk IIb"),
+        new("yak9", "Yak-9D", "Yakovlev Yak-9D"),
         new("bf109-f2", "Bf 109 F-2", "Messerschmitt Bf 109 F-2"),
         new("bf109-g6", "Bf 109 G-6", "Messerschmitt Bf 109 G-6"),
         new("bf109-k4", "Bf 109 K-4", "Messerschmitt Bf 109 K-4"),
@@ -39,6 +40,8 @@ public sealed partial class Gallery
         new("me262-a1a", "Me 262 A-1a", "Messerschmitt Me 262 A-1a Schwalbe"),
         new("mosquito-fb6", "Mosquito FB Mk VI", "de Havilland Mosquito FB Mk VI"),
         new("p38j", "P-38J-25", "Lockheed P-38J-25-LO Lightning"),
+        new("p39q", "P-39Q-15 Airacobra", "Bell P-39Q-15 Airacobra"),
+        new("la5fn", "La-5FN", "Lavochkin La-5FN"),
         new("yak3", "Yak-3", "Yakovlev Yak-3"),
     };
 }

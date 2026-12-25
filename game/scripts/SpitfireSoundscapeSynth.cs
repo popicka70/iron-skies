@@ -34,7 +34,9 @@ public readonly record struct SpitfireAudioFrameState(
     Vec3 ListenerVel,
     Vec3 ListenerRight,
     double BrakeFraction = 0.0,
-    double TailwheelLoadFraction = 0.0);
+    double TailwheelLoadFraction = 0.0,
+    bool DiveSirenEnabled = false,
+    double DiveBrakeFraction = 0.0);
 
 /// <summary>Snapshot of one nearby AI/remote aircraft for exterior flyby Doppler audio.</summary>
 public readonly record struct RemoteAircraftAudioState(
@@ -91,7 +93,7 @@ public struct AudioMixMeter
 /// <para>Stems mirror <c>game/default_bus_layout.tres</c> (<c>Engine</c>, <c>Weapons</c>,
 /// <c>Airframe</c>, <c>Ambience</c> -> <c>Master</c> with soft peak limiting).</para>
 /// </summary>
-internal sealed class SpitfireSoundscapeSynth
+internal sealed partial class SpitfireSoundscapeSynth
 {
     public const int Rate = SpitfireAudioMath.SampleRate;
     public const int MaxGunVoices = 16;
@@ -774,6 +776,7 @@ internal sealed class SpitfireSoundscapeSynth
         double diveHz = Math.Clamp(dive.FrequencyHz * _dopplerRatio, 300.0, 4500.0);
         _diveStep = diveHz * InvRate;
         _diveSvfF = 2.0 * Math.Sin(Math.PI * _diveStep);
+        UpdateDiveSiren(s, smooth);
 
         UpdateMechanisms(s, clampedDt, smooth);
 
@@ -1051,6 +1054,7 @@ internal sealed class SpitfireSoundscapeSynth
         double diveHz = Math.Clamp(dive.FrequencyHz * _dopplerRatio, 300.0, 4500.0);
         _diveStep = diveHz * InvRate;
         _diveSvfF = 2.0 * Math.Sin(Math.PI * _diveStep);
+        UpdateDiveSiren(s, smooth);
 
         UpdateMechanisms(s, clampedDt, smooth);
 
@@ -1480,6 +1484,7 @@ internal sealed class SpitfireSoundscapeSynth
             airL += whistle;
             airR += whistle;
         }
+        if (_diveSirenGain > 1e-5) RenderDiveSiren(ref airL, ref airR);
 
         if (_gearPumpGain > 1e-4)
         {
@@ -1687,15 +1692,6 @@ internal sealed class SpitfireSoundscapeSynth
 
         left = (float)mixL;
         right = (float)mixR;
-    }
-
-    private static float[] BuildSineTable()
-    {
-        var table = new float[SineTableSize + 1];
-        for (int i = 0; i < SineTableSize; i++)
-            table[i] = (float)Math.Sin(Math.Tau * i / SineTableSize);
-        table[SineTableSize] = 0.0f;
-        return table;
     }
 
     private static double Sin(double phase)

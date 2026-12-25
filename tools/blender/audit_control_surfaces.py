@@ -61,24 +61,33 @@ def parse_args() -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
-def runtime_hinges() -> dict[str, tuple[Vector, Vector]]:
-    """Left-aileron (axis, pivot) per aircraft id in Godot node-local space."""
+def runtime_hinges(surface: str = "Aileron") -> dict[str, tuple[Vector, Vector]]:
+    """Left control-surface (axis, pivot) per aircraft id in Godot node-local space."""
+    param_map = {
+        "Aileron": ("aileronLeft", "AileronLeftAxis", False),
+        "Elevator": ("elevatorLeft", "ElevatorLeftAxis", False),
+        "Flap": ("flapLeft", "FlapLeftAxis", True),
+    }
+    if surface not in param_map:
+        return {}
+    fleet_param, spit_const, default_x = param_map[surface]
     out: dict[str, tuple[Vector, Vector]] = {}
     fleet = open(os.path.join(ROOT, "game/scripts/FleetExteriorKinematicsModel.cs")).read()
     profiles: dict[str, tuple[Vector, Vector]] = {}
     for m in re.finditer(r"KinematicsProfile (Profile\w+) = BuildProfile\((.*?)\);", fleet, re.S):
-        h = re.search(r"aileronLeft: H\(([^)]*)\)", m.group(2))
-        if not h:
-            continue
-        vals = [float(v.strip().rstrip("f")) for v in h.group(1).split(",")]
-        axis = Vector(vals[:3]).normalized()
-        pivot = Vector(vals[3:6]) if len(vals) >= 6 else Vector((0.0, 0.0, 0.0))
-        profiles[m.group(1)] = (axis, pivot)
+        h = re.search(rf"{fleet_param}:\s*H\(([^)]*)\)", m.group(2))
+        if h:
+            vals = [float(v.strip().rstrip("f")) for v in h.group(1).split(",")]
+            axis = Vector(vals[:3]).normalized()
+            pivot = Vector(vals[3:6]) if len(vals) >= 6 else Vector((0.0, 0.0, 0.0))
+            profiles[m.group(1)] = (axis, pivot)
+        elif default_x:
+            profiles[m.group(1)] = (Vector((1.0, 0.0, 0.0)), Vector((0.0, 0.0, 0.0)))
     for m in re.finditer(r'"([\w-]+)" => (Profile\w+)', fleet):
         if m.group(2) in profiles:
             out[m.group(1)] = profiles[m.group(2)]
     spit = open(os.path.join(ROOT, "game/scripts/SpitfireExteriorMotionModel.cs")).read()
-    a = re.search(r"AileronLeftAxis = new\(([^)]*)\)", spit)
+    a = re.search(rf"{spit_const} = new\(([^)]*)\)", spit)
     if a:
         vals = [float(v.strip().rstrip("f")) for v in a.group(1).split(",")]
         out["spitfire-mk9"] = (Vector(vals).normalized(), Vector((0.0, 0.0, 0.0)))
@@ -292,7 +301,7 @@ def _bbox_overlaps(o: bpy.types.Object, lo: Vector, hi: Vector) -> bool:
 
 def main() -> None:
     args = parse_args()
-    hinges = runtime_hinges() if args.surface == "Aileron" else {}
+    hinges = runtime_hinges(args.surface)
     base = os.path.join(ROOT, "game", "assets", "aircraft")
     ids = [a for a in args.aircraft.split(",") if a] or sorted(
         d for d in os.listdir(base)

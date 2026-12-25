@@ -26,7 +26,7 @@ public sealed class NightAirfieldAndNavLightsTests
     [Fact]
     public void All26Aircraft_HaveValidNonNanNavAndLandingLightAnchors()
     {
-        Assert.Equal(34, FleetExhaustAndPropModel.All26Aircraft.Length);
+        Assert.Equal(37, FleetExhaustAndPropModel.All26Aircraft.Length);
 
         var seen = new HashSet<string>(StringComparer.Ordinal);
         foreach (string id in FleetExhaustAndPropModel.All26Aircraft)

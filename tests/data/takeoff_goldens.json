@@ -97,6 +97,11 @@
       "tick": 6645,
       "hash": "4FE7C39BF9D14D6B"
     },
+    "la5fn": {
+      "distance_m": 792.0,
+      "tick": 5789,
+      "hash": "571812B3AC3244DC"
+    },
     "lancaster-b1": {
       "distance_m": 1180.0,
       "tick": 7709,
@@ -121,6 +126,11 @@
       "distance_m": 1148.0,
       "tick": 7433,
       "hash": "13859931510387BE"
+    },
+    "p39q": {
+      "distance_m": 813.0,
+      "tick": 5501,
+      "hash": "D58CE5AEF038E156"
     },
     "p47b": {
       "distance_m": 940.0,
@@ -171,6 +181,11 @@
       "distance_m": 783.0,
       "tick": 6036,
       "hash": "99FBE34EEA2B14D4"
+    },
+    "yak9": {
+      "distance_m": 846.0,
+      "tick": 6879,
+      "hash": "3C1E1190EC2E6109"
     }
   },
   "default": {

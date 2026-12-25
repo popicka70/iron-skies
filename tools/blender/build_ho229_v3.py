@@ -814,6 +814,136 @@ def build_treaded_wheel_mesh(
     return out
 
 
+def _ho229_belly_z(env: Envelope, x: float, y: float, z_fb: float = -0.30) -> float:
+    hit = env.z(x, y)
+    if hit is not None:
+        return hit[1]
+    return z_fb
+
+
+def _build_coons_belly_cover(
+    name: str,
+    x0: float,
+    x1: float,
+    y0: float,
+    y1: float,
+    env: Envelope,
+    col_ext: bpy.types.Collection,
+    mat: bpy.types.Material,
+    n_x: int = 9,
+    n_y: int = 9,
+    z_pad_out: float = 0.004,
+    thick: float = 0.014,
+    seam_col: int | None = None,
+    sample_pad_x: float = 0.03,
+    sample_pad_y: float = 0.03,
+) -> bpy.types.Object:
+    """Build a watertight Coons-patch bay cover smoothly interpolated from the 4 intact
+    exterior belly edges surrounding an open wheel well (zero jagged steps or Z-fighting)."""
+    xs = [x0 + (x1 - x0) * i / (n_x - 1) for i in range(n_x)]
+    ys = [y0 + (y1 - y0) * j / (n_y - 1) for j in range(n_y)]
+    sx0 = x0 - sample_pad_x if x0 < x1 else x0 + sample_pad_x
+    sx1 = x1 + sample_pad_x if x0 < x1 else x1 - sample_pad_x
+    sy0 = y0 - sample_pad_y
+    sy1 = y1 + sample_pad_y
+
+    # Sample the 4 intact perimeter boundary curves on env and lightly smooth any donor triangulation jitter
+    def _smooth_1d(vals: list[float], passes: int = 2) -> list[float]:
+        arr = list(vals)
+        for _ in range(passes):
+            nxt = [arr[0]]
+            for k in range(1, len(arr) - 1):
+                nxt.append(0.25 * arr[k - 1] + 0.50 * arr[k] + 0.25 * arr[k + 1])
+            nxt.append(arr[-1])
+            arr = nxt
+        return arr
+
+    z_y0 = _smooth_1d([_ho229_belly_z(env, px, sy0) for px in xs])
+    z_y1 = _smooth_1d([_ho229_belly_z(env, px, sy1) for px in xs])
+    z_x0 = _smooth_1d([_ho229_belly_z(env, sx0, py) for py in ys])
+    z_x1 = _smooth_1d([_ho229_belly_z(env, sx1, py) for py in ys])
+
+    # Match corners consistently
+    c00 = 0.5 * (z_y0[0] + z_x0[0])
+    c10 = 0.5 * (z_y0[-1] + z_x1[0])
+    c01 = 0.5 * (z_y1[0] + z_x0[-1])
+    c11 = 0.5 * (z_y1[-1] + z_x1[-1])
+
+    outer_v: list[tuple[float, float, float]] = []
+    inner_v: list[tuple[float, float, float]] = []
+    for j, py in enumerate(ys):
+        v = j / (n_y - 1)
+        for i, px in enumerate(xs):
+            u = i / (n_x - 1)
+            z_lin = (
+                (1.0 - v) * z_y0[i] + v * z_y1[i]
+                + (1.0 - u) * z_x0[j] + u * z_x1[j]
+                - ((1.0 - u) * (1.0 - v) * c00 + u * (1.0 - v) * c10 + (1.0 - u) * v * c01 + u * v * c11)
+            )
+            groove = 0.0025 if (seam_col is not None and i == seam_col) else 0.0
+            outer_v.append((px, py, z_lin - z_pad_out + groove))
+            inner_v.append((px, py, z_lin + thick))
+
+    off = n_x * n_y
+    verts = outer_v + inner_v
+    faces: list[tuple[int, int, int, int]] = []
+    for j in range(n_y - 1):
+        for i in range(n_x - 1):
+            a = j * n_x + i
+            b = a + 1
+            d = (j + 1) * n_x + i
+            e = d + 1
+            faces.append((a, d, e, b))
+            faces.append((off + a, off + b, off + e, off + d))
+    for i in range(n_x - 1):
+        faces.append((i, i + 1, off + i + 1, off + i))
+        r0 = (n_y - 1) * n_x
+        faces.append((r0 + i + 1, r0 + i, off + r0 + i, off + r0 + i + 1))
+    for j in range(n_y - 1):
+        a = j * n_x
+        b = (j + 1) * n_x
+        faces.append((b, a, off + a, off + b))
+        a2 = j * n_x + (n_x - 1)
+        b2 = (j + 1) * n_x + (n_x - 1)
+        faces.append((a2, b2, off + b2, off + a2))
+    obj = mesh_object(name, verts, faces, col_ext, mat, smooth=True)
+    ensure_closed_outward(obj, weld_dist=1e-4)
+    es = obj.modifiers.new("EdgeSplit", "EDGE_SPLIT")
+    es.use_edge_angle = True
+    es.split_angle = math.radians(35.0)
+    es.use_edge_sharp = False
+    bpy.ops.object.select_all(action="DESELECT")
+    obj.select_set(True)
+    bpy.context.view_layer.objects.active = obj
+    bpy.ops.object.modifier_apply(modifier=es.name)
+    set_tag_attribute(obj, 0)
+    return obj
+
+
+def build_stowed_gear_covers(
+    env: Envelope,
+    col_ext: bpy.types.Collection,
+    mat: bpy.types.Material,
+) -> tuple[bpy.types.Object, bpy.types.Object, bpy.types.Object]:
+    """Build flush closed underside covers sealing the Ho 229 main and nose wheel bays in flight."""
+    cov_l = _build_coons_belly_cover(
+        "GearStowedCoverL", -1.62, -0.18, -1.22, -0.55,
+        env, col_ext, mat, n_x=9, n_y=7, z_pad_out=0.004, thick=0.014,
+        sample_pad_x=0.04, sample_pad_y=0.04,
+    )
+    cov_r = _build_coons_belly_cover(
+        "GearStowedCoverR", 0.18, 1.62, -1.22, -0.55,
+        env, col_ext, mat, n_x=9, n_y=7, z_pad_out=0.004, thick=0.014,
+        sample_pad_x=0.04, sample_pad_y=0.04,
+    )
+    cov_t = _build_coons_belly_cover(
+        "GearStowedCoverTail", -0.41, 0.41, 0.55, 2.87,
+        env, col_ext, mat, n_x=9, n_y=11, z_pad_out=0.004, thick=0.014,
+        seam_col=4, sample_pad_x=0.04, sample_pad_y=0.05,
+    )
+    return cov_l, cov_r, cov_t
+
+
 def build_parametric_gear_doors(
     col_ext: bpy.types.Collection,
     mat: bpy.types.Material,
@@ -1043,6 +1173,12 @@ def main() -> None:
             idx = int(o.name.split(".")[1])
             if idx in keep_airframe_ids:
                 if idx in well_ids:
+                    # Keep recessed nose-wheel bay roof strictly below the birch plywood cockpit floor (z <= 0.285)
+                    # so exterior FuselageCenter well walls never poke up into the hero cockpit floor or port wall!
+                    for v in o.data.vertices:
+                        if abs(v.co.x) < 0.42 and 1.68 <= v.co.y <= 3.12 and v.co.z > 0.285:
+                            v.co.z = 0.285
+                    o.data.update()
                     set_tag_attribute(o, 4)
                 elif idx in duct_ids:
                     set_tag_attribute(o, 5)
@@ -1195,13 +1331,13 @@ def main() -> None:
             ((+1.65, 0.0, 0.0), (1.0, 0.0, 0.0)),
             ((-0.46, 0.0, 0.0), (1.0, 0.0, 0.0)),
             ((+0.46, 0.0, 0.0), (1.0, 0.0, 0.0)),
-            ((0.0, 3.12, 0.0), (0.0, 1.0, 0.0)),
+            ((0.0, 3.225, 0.0), (0.0, 1.0, 0.0)),
             ((0.0, 1.20, 0.0), (0.0, 1.0, 0.0)),
         ],
     )
 
     def is_cockpit_bay(c: Vector) -> bool:
-        return abs(c.x) < 0.46 and 1.20 <= c.y < 3.12
+        return abs(c.x) < 0.46 and 1.20 <= c.y < 3.225
 
     f_center = extract_bisected_region(wf_all, "FuselageCenter", is_cockpit_bay, col_ext, keep_normals_from=env_src)
     f_front = extract_bisected_region(
@@ -1259,6 +1395,11 @@ def main() -> None:
     if inner_coves:
         f_rear = join_objects([f_rear] + inner_coves, "FuselageRear", col_ext)
 
+    # Build painted parametric gear bay doors + flush stowed flight bay covers BEFORE UV atlas packing
+    # so all of them bake cleanly with RLM 76 underside paint + AO!
+    door_l, door_r, nose_doors = build_parametric_gear_doors(col_ext, tmp_mat)
+    stowed_cov_l, stowed_cov_r, stowed_cov_tail = build_stowed_gear_covers(env_full, col_ext, tmp_mat)
+
     bpy.data.objects.remove(wf_all, do_unlink=True)
     bpy.data.objects.remove(env_src, do_unlink=True)
 
@@ -1269,14 +1410,12 @@ def main() -> None:
         canopy_glass = empty_node("Canopy", (0.0, 2.95, 1.00), col_ext)
         canopy_hood = empty_node("CanopyHoodGlass", (0.0, 2.15, 1.02), col_ext)
 
-    # Build painted parametric gear bay doors BEFORE UV atlas packing so they bake with RLM 76/02 + AO!
-    door_l, door_r, nose_doors = build_parametric_gear_doors(col_ext, tmp_mat)
-
     # Bake UV buffers + AO and synthesize RLM 81/82 splinter / plywood / weathered heat-shield PBR maps
     painted = [
         f_front, f_center, f_rear, ext_static,
         ail_l, ail_r, elev_l, elev_r, flp_l, flp_r,
         *drag_rudders, door_l, door_r, *nose_doors,
+        stowed_cov_l, stowed_cov_r, stowed_cov_tail,
     ]
     painted = [o for o in painted if len(o.data.vertices) > 0]
     # Unwrap with angle_limit=34 deg (<45 deg) so rounded wing leading edges NEVER fold
@@ -1336,9 +1475,9 @@ def main() -> None:
     nose_wh_mesh = build_treaded_wheel_mesh("TailWheelMesh", Vector((0.0, 2.540, -1.112)), 0.488, 0.350, 0.0, col_ext, mats, is_nose=True)
     strut_l_mesh, strut_r_mesh, nose_strut_mesh = build_parametric_gear_struts(col_ext, mats)
 
-    for side, tyre, strut, door, sx in (
-        ("L", tyre_l_mesh, strut_l_mesh, door_l, -1.630),
-        ("R", tyre_r_mesh, strut_r_mesh, door_r, +1.630),
+    for side, tyre, strut, door, stowed_cov, sx in (
+        ("L", tyre_l_mesh, strut_l_mesh, door_l, stowed_cov_l, -1.630),
+        ("R", tyre_r_mesh, strut_r_mesh, door_r, stowed_cov_r, +1.630),
     ):
         wh_piv = Vector((sx, -0.750, -1.213))
         top_piv = Vector((sx * (1.440 / 1.630), -0.750, -0.360))
@@ -1351,6 +1490,8 @@ def main() -> None:
         repivot_and_parent(strut, top_piv, mg)
         repivot_and_parent(door, top_piv, mg)
         repivot_and_parent(tyre, wh_piv, th)
+        stowed_node = empty_node(f"GearStowed{side}", top_piv, col_ext)
+        repivot_and_parent(stowed_cov, top_piv, stowed_node)
 
     nw_piv = Vector((0.0, 2.540, -1.112))
     nw_top = Vector((0.0, 2.660, -0.060))
@@ -1362,6 +1503,8 @@ def main() -> None:
     for nd in nose_doors:
         repivot_and_parent(nd, nw_top, nwm)
     repivot_and_parent(nose_wh_mesh, nw_piv, nwh)
+    stowed_tail = empty_node("GearStowedTail", nw_top, col_ext)
+    repivot_and_parent(stowed_cov_tail, nw_top, stowed_tail)
 
     # Cockpit & contract stubs
     empty_node("CockpitInterior", (0.0, 2.35, 0.72), col_cock)

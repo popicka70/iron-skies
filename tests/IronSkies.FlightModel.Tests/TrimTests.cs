@@ -67,6 +67,7 @@ public sealed class TrimTests
     [InlineData("c47", true, true)]
     [InlineData("mosquito-fb6", true, true)]
     [InlineData("p38j", true, true)]
+    [InlineData("p39q", true, true)]
     [InlineData("me262-a1a", false, true)]
     [InlineData("ar234-b2", false, true)]
     [InlineData("ho229-v3", false, true)]

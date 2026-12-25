@@ -5,7 +5,7 @@ canopy_objects = ["Canopy", "CanopyHoodGlass"]
 hull_objects = ["FuselageFront", "FuselageCenter", "FuselageRear", "Fin", "Rudder", "Canopy", "CanopyHoodGlass", "CanopyHoodFrame", "WindscreenFrame"]
 
 [glazing]
-objects = ["HoodPane", "ArmourPane", "QuarterPanes"]
+objects = ["HoodPane*", "ArmourPane*", "QuarterPanes*"]
 internal_objects = ["ArmourPane"]
 mount_objects = ["Armour rebate*"]
 
@@ -23,6 +23,9 @@ whitelist = { "ArmourPane" = "planar 90 mm internal Panzerglas carried along all
 intrusion_objects = ["FuselageFront", "FuselageRear", "ExteriorStatic"]
 intrusion_box = { min_m = [-0.36, 0.34, 0.14], max_m = [0.36, 1.52, 1.02] }
 penetration_exceptions = { "CabinShadow*" = "shadow-only cabin proxy, not a physical fitting", "* shadow" = "shadow-only canopy frame proxy, not a physical fitting" }
+
+[see_through]
+deck_objects = ["Forward cowl glare deck"]
 
 [pilot]
 eye_m = [0.0, 0.88, 0.82]

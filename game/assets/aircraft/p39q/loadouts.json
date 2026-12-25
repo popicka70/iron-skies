@@ -1,0 +1,64 @@
+{
+  "loadouts": [
+    {
+      "name": "1xFAB-250",
+      "releaseMode": "single",
+      "source": "VVS Lend-Lease P-39Q centreline belly shackle carrying one Soviet 250 kg FAB-250sv HE bomb (field-adapted Soviet bomb lug adapter on the Bell centreline rack). Body-frame station measured at belly keel Z_bl=-0.91 m.",
+      "stations": [
+        {
+          "store": "fab-250sv",
+          "count": 1,
+          "position": [
+            0.05,
+            0.0,
+            1.08
+          ],
+          "internal": false,
+          "rackStyle": "us-pylon-b7",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        }
+      ]
+    },
+    {
+      "name": "1x500lb",
+      "releaseMode": "single",
+      "source": "Bell P-39Q-15 standard centreline belly shackle carrying one US AN-M64 500 lb (227 kg) GP bomb. AN 01-110FP-1 Pilot's Flight Operating Instructions; body-frame station measured at belly keel.",
+      "stations": [
+        {
+          "store": "an-m64-500",
+          "count": 1,
+          "position": [
+            0.05,
+            0.0,
+            1.10
+          ],
+          "internal": false,
+          "rackStyle": "us-pylon-b7",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        }
+      ]
+    },
+    {
+      "name": "1x75gal",
+      "releaseMode": "single",
+      "source": "Bell P-39Q-15 ferry/long-range escort fit: one 75 US gal (284 L) jettisonable belly drop tank on the centreline fuselage shackle. AN 01-110FP-1; body-frame station measured at belly keel.",
+      "stations": [
+        {
+          "store": "tank-75us",
+          "count": 1,
+          "position": [
+            0.05,
+            0.0,
+            1.14
+          ],
+          "internal": false,
+          "rackStyle": "us-pylon-b7",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        }
+      ]
+    }
+  ]
+}

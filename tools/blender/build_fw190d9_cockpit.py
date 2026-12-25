@@ -1196,6 +1196,10 @@ class Fw190D9ShowcaseCockpit:
         animated_nodes: list[bpy.types.Object] = []
         for node_name, parts, pivot in self.animated_specs:
             pivot_vec = Vector(pivot)
+            for p_obj in parts:
+                if not p_obj.matrix_world.is_identity:
+                    p_obj.data.transform(p_obj.matrix_world)
+                    p_obj.matrix_world = Matrix.Identity(4)
             joined = join_cockpit_meshes(node_name, parts, self.group)
             joined.data.name = node_name
             bpy.context.view_layer.objects.active = joined
@@ -1263,11 +1267,18 @@ def build_tub(c: Fw190D9ShowcaseCockpit, ext: dict) -> None:
         for z in zs:
             inset = 0.017 if (y < -0.76 or y > 0.66) else 0.014
             x = tub_wall_x(y, z, inset=inset)
+            if y > 0.56 and z > 0.60:
+                x = min(x, max(0.06, fuselage_outer_x(y, z, fuse_bvh) - inset))
             if z >= z_top - 0.020:
                 # Pull top rim strictly inside BOTH fuselage skin and canopy sill rail
                 # so zero tub flange or sawtooth skirt ever pokes outside in 04-canopy-sill!
                 x = min(x, can_x - 0.002)
-            sb.append((x, y, z))
+            z_clamped = z
+            if y > 0.625 and z > 0.60:
+                ft = fuselage_top_z(x, y, fuse_bvh)
+                if ft is not None and ft > 0.50:
+                    z_clamped = min(z, ft - 0.010)
+            sb.append((x, y, z_clamped))
         port = [(-x, yy, z) for x, yy, z in reversed(sb[1:])]
         return port + sb
 
@@ -1275,18 +1286,11 @@ def build_tub(c: Fw190D9ShowcaseCockpit, ext: dict) -> None:
     # Solidify strictly INWARD (offset=+1.0 along inward ring normal) so outer tub wall stays 100% smooth!
     c.skin("Continuous formed cockpit liner", rings, "paint", thickness=0.005, smooth=True, offset=1.0)
 
-    # Forward footwell firewall & aft fuselage bulkhead sealing cockpit bay completely
-    # Seated cleanly within intrusion_box Y in [-0.67, +0.70] and Z >= -0.018!
-    fwd_ring = [(p[0] * 0.96, max(-0.016, min(0.66, p[2]))) for p in tub_ring(0.682) if p[2] >= -0.025]
-    c.plate("Forward footwell firewall", fwd_ring, 0.682, .012, "rlm02", .002)
-    aft_ring = [(p[0] * 0.96, max(-0.016, p[2])) for p in tub_ring(-0.662) if p[2] >= -0.025]
-    c.plate("Aft cabin bulkhead", aft_ring, -0.662, .012, "paint", .002)
-
-    # Stiffened cockpit floor pan at Z = -0.015 + RLM 02 primer structural ribs + anti-slip footplates
-    floor_ys = [-0.660 + i * (0.688 - (-0.660)) / 32 for i in range(33)]
+    # Stiffened cockpit floor pan at Z = -0.015 extending cleanly past forward firewall (y=0.694) -> 0 footwell slit!
+    floor_ys = [-0.665 + i * (0.694 - (-0.665)) / 32 for i in range(33)]
     floor_rings = []
     for y in floor_ys:
-        w = max(0.22, tub_wall_x(y, -0.01, inset=0.024))
+        w = max(0.24, tub_wall_x(y, -0.015, inset=0.014))
         floor_rings.append([(-w, y, -0.015), (0.0, y, -0.017), (w, y, -0.015)])
     c.skin("Cockpit floor pan", floor_rings, "rlm02", thickness=0.004, smooth=False)
 
@@ -1302,32 +1306,56 @@ def build_tub(c: Fw190D9ShowcaseCockpit, ext: dict) -> None:
         for i in range(9):
             c.box("Tread serration", (side * .136, .065 + i * .046, .014), (.114, .010, .0035), "rubber", .0008)
 
-    # Forward cowl deck bridge sealing top between upper instrument brow (y=+0.456) and firewall (y=+0.688)
-    # Tapered cleanly inside BROW_XZ & Canopy windscreen -> zero stray corner tabs, zero leaks!
-    cowl_ys = [0.456, 0.505, 0.562, 0.618, 0.655, 0.688]
+    # Forward cowl deck bridge sealing top between upper instrument brow (y=+0.448) and firewall (y=+0.688)
+    # Full sill-to-sill width hugging the windscreen lower rim & exterior cowl so zero sky slit appears under the arch!
+    cowl_ys = [0.448, 0.500, 0.558, 0.618, 0.656, 0.688]
     cowl_rings = []
     for cy in cowl_ys:
         z_sill = canopy_sill_z(min(0.628, cy))
         can_edge = snap_to_bvh((0.30, min(0.628, cy), z_sill + 0.01), canopy_bvh)
-        t_fwd = max(0.0, min(1.0, (cy - 0.456) / 0.16))
-        brow_cap = 0.238 + 0.036 * t_fwd
-        half_w = min(brow_cap, abs(can_edge.x) - 0.008, tub_wall_x(cy, z_sill, inset=0.018))
+        half_w = min(abs(can_edge.x) - 0.002, tub_wall_x(cy, z_sill, inset=0.014))
         row = []
         for k in range(17):
             u = -1.0 + 2.0 * k / 16.0
             cx = u * half_w
+            crown = 0.686 + (cy - 0.448) * 0.085
+            cz = z_sill + (crown - z_sill) * (1.0 - u * u) ** 0.52
             ft = fuselage_top_z(cx, cy, fuse_bvh)
-            if ft is not None:
-                cz = ft - 0.012
-            else:
-                crown = 0.686 + (cy - 0.456) * 0.085
-                cz = z_sill + (crown - z_sill) * (1.0 - u * u) ** 0.55
+            if ft is not None and ft > z_sill + 0.02:
+                cz = min(cz, ft - 0.012)
             h_can, _, _, _ = canopy_bvh.ray_cast(Vector((cx, cy, 0.35)), Vector((0.0, 0.0, 1.0)), 1.0)
             if h_can is not None:
-                cz = min(cz, h_can.z - 0.012)
+                cz = min(cz, h_can.z - 0.008)
             row.append((cx, cy, cz))
         cowl_rings.append(row)
     c.skin("Forward cowl deck bridge", cowl_rings, "paint", thickness=0.006, smooth=True)
+
+    # Full-height watertight forward firewall bulkhead at y = 0.680 (bridging floor pan corners -> sidewalls -> cowl deck)
+    # plus dark upper panel rear baffle at y = 0.510 (above pedals, Z >= 0.28) sealing nose & brow gaps!
+    fw_y = 0.680
+    cowl_edge_x, _, cowl_edge_z = cowl_rings[-1][-1]
+    fw_side = [
+        (min(tub_wall_x(fw_y, z, inset=0.014), max(0.06, fuselage_outer_x(fw_y, z, fuse_bvh) - 0.014)), z)
+        for z in (-0.024, 0.02, 0.12, 0.22, 0.32, 0.42, 0.50, 0.56, 0.61)
+        if z < cowl_edge_z - 0.005
+    ]
+    fw_top = [(p[0], min(p[2] + 0.002, (fuselage_top_z(p[0], fw_y, fuse_bvh) or 0.75) - 0.010))
+              for p in reversed(cowl_rings[-1])]
+    fw_port = [(-x, z) for x, z in reversed(fw_side)]
+    fw_poly = [(0.0, -0.024)] + fw_side + fw_top + fw_port
+    c.plate("Forward footwell firewall", fw_poly, fw_y, .012, "rlm02", .002)
+
+    bf_y = 0.510
+    bf_side = [
+        (tub_wall_x(bf_y, z, inset=0.015), z)
+        for z in (0.28, 0.36, 0.44)
+    ]
+    bf_top = [(p[0], p[2] + 0.003) for p in reversed(cowl_rings[1])]
+    bf_port = [(-x, z) for x, z in reversed(bf_side)]
+    c.plate("Panel rear baffle", [(0.0, 0.28)] + bf_side + bf_top + bf_port, bf_y, .010, "paint", .002)
+
+    aft_ring = [(p[0] * 0.98, max(-0.018, p[2])) for p in tub_ring(-0.662) if p[2] >= -0.025]
+    c.plate("Aft cabin bulkhead", aft_ring, -0.662, .012, "paint", .002)
 
     # Aft turtledeck shelf bridging behind seat/head armour (y=-0.46..-0.820) cleanly under FuselageRear
     aft_ys = [-0.820, -0.710, -0.590, -0.465]
@@ -1511,6 +1539,7 @@ def build_tub(c: Fw190D9ShowcaseCockpit, ext: dict) -> None:
 def build_canopy(c: Fw190D9ShowcaseCockpit, ext: dict) -> None:
     ws_bvh = ext["windscreen_bvh"]
     hood_bvh = ext["hood_bvh"]
+    fuse_bvh = ext["fuselage_bvh"]
 
     # Sample exact exterior blown Galland hood (CanopyHoodGlass: -1.105..+0.180)
     # and armoured windscreen (Canopy: +0.180..+0.628)
@@ -1519,9 +1548,29 @@ def build_canopy(c: Fw190D9ShowcaseCockpit, ext: dict) -> None:
     hood_rings = [sample_canopy_ring(y, hood_bvh, count=37) for y in hood_ys]
     ws_rings = [sample_canopy_ring(y, ws_bvh, count=37) for y in ws_ys]
 
+    # Clear front-lower side-quarter glazing matching exterior CanopyFrontSkirt down into the cowl
+    # (<=2.5 mm to Canopy -> glazing_fit PASS, 0 skin penetration, crystal-clear glass!).
+    fg_xs = [0.272 - 0.544 * i / 36.0 for i in range(37)]
+    fg_rows: list[list[tuple[float, float, float]]] = [[] for _ in range(6)]
+    for x in fg_xs:
+        x_clamped = max(-0.269, min(0.269, x))
+        hit_top, _, _, _ = ws_bvh.ray_cast(Vector((x_clamped, 0.626, 0.50)), Vector((0.0, 0.0, 1.0)), 0.60)
+        z_top = float(hit_top.z) if hit_top is not None else 0.745
+        ft = fuselage_top_z(x_clamped, 0.634, fuse_bvh)
+        z_bot = min(z_top - 0.012, (ft if ft is not None else 0.655) - 0.014)
+        s0 = snap_to_bvh((x_clamped, 0.626, z_top), ws_bvh)
+        fg_rows[0].append((x, s0.y, s0.z - 0.001))
+        for r in range(1, 6):
+            s = (r - 1) / 4.0
+            y_q = 0.630 + 0.004 * s
+            z_q = z_top + (z_bot - z_top) * s
+            snapped = snap_to_bvh((x_clamped, y_q, z_q), ws_bvh)
+            fg_rows[r].append((x, min(snapped.y - 0.0015, 0.6288), snapped.z))
+
     glazing = [
         c.skin("Blown hood glazing", hood_rings, "glass", smooth=True),
         c.skin("Windscreen glazing", ws_rings, "glass", smooth=True),
+        c.skin("Windscreen front lower glazing", fg_rows, "glass", smooth=True),
     ]
     c.live.append(join_cockpit_meshes("HoodPane", glazing, c.group))
 
@@ -1596,6 +1645,19 @@ def build_canopy(c: Fw190D9ShowcaseCockpit, ext: dict) -> None:
             c.box("Galland hood roller bracket", (rx, r_y, rz + 0.004), (.014, .036, .016), "frame", .002)
             c.disk("Galland hood track roller", (rx + side * 0.004, r_y - 0.010, rz), .0075, .005, "alloy", 16, (1, 0, 0))
             c.disk("Galland hood track roller", (rx + side * 0.004, r_y + 0.010, rz), .0075, .005, "alloy", 16, (1, 0, 0))
+
+    # Smooth low glare-shield lip strictly tucked >=8 mm BELOW the exterior nose cowling contour
+    # (zero vertical step, zero protrusion into the clear side windscreen panes, 6 mm hidden overlap
+    # with Windscreen front lower glazing inside the cowling -> 0.0 deg2 see-through!).
+    apron_top = []
+    apron_bot = []
+    for i in range(37):
+        x = 0.268 - 0.536 * i / 36.0
+        ft = fuselage_top_z(x, 0.624, fuse_bvh)
+        z_top = min((ft if ft is not None else 0.658) - 0.008, 0.690)
+        apron_top.append((x, 0.620, z_top))
+        apron_bot.append((x * 0.96, 0.608, max(0.54, z_top - 0.14)))
+    c.skin("Windscreen lower coaming", [apron_bot, apron_top], "frame", thickness=0.006, smooth=True)
 
     # Characteristic Fw 190 D-9 steeply angled 50 mm armoured front windscreen (ArmourPane)
     # 9-strip grid (18 vertices, ALL on top/bottom perimeter edges -> 0.00 mm glazing fit to rebate,
@@ -2015,39 +2077,41 @@ def build_consoles(c: Fw190D9ShowcaseCockpit, ext: dict) -> None:
 
     # Flap bank (y=-0.084): 3 push-buttons (EIN / START / LAND)
     c.box("Flap button plate", (-.254, -.084, .430), (.106, .070, .014), "frame", .004, rotation=rot_port)
-    c.placard_console("Flap", -.252, -.064, .438, .092, .024, side=-1, slope_deg=slope_deg, along_y=True)
+    c.placard_console("Flap", -.252, -.064, .439, .086, .021, side=-1, slope_deg=slope_deg, along_y=False)
     for i, mat_key in enumerate(("green", "yellow", "blue")):
         bx = -.280 + i * .028
         bz = .444 - i * .006
         c.disk("Push-button ring", (bx, -.100, bz), .010, .007, "steel", 18, (.21, 0, .98))
         c.disk("Electric control button", (bx, -.100, bz + .005), .0070, .010, mat_key, 18, (.21, 0, .98))
 
-    # Electric Horizontal Stabilizer Trim Drum/Switch (y=-0.168)
+    # Electric Horizontal Stabilizer Trim Drum/Switch (y=-0.168) with live animated ElevatorTrimWheel
     c.box("Trim rocker housing", (-.254, -.168, .432), (.106, .074, .018), "frame", .004, rotation=rot_port)
-    c.placard_console("Trim", -.252, -.148, .442, .092, .024, side=-1, slope_deg=slope_deg, along_y=True)
-    c.box("Trim pitch rocker", (-.266, -.184, .447), (.026, .024, .014), "black", .003, rotation=(.18, math.radians(slope_deg), 0))
-    c.disk("Trim position drum", (-.228, -.184, .440), .012, .014, "black", 18, (1, 0, 0))
-    c.box("Trim index needle", (-.228, -.184, .451), (.014, .003, .003), "ink", .0006, rotation=rot_port)
+    c.placard_console("Trim", -.212, -.168, .434, .066, .018, side=-1, slope_deg=slope_deg, along_y=True)
+    c.box("Trim pitch rocker", (-.278, -.168, .449), (.024, .024, .014), "black", .003, rotation=(.18, math.radians(slope_deg), 0))
+    trim_parts = [
+        c.disk("Trim position drum", (-.244, -.168, .443), .012, .014, "black", 18, (1, 0, 0)),
+        c.box("Trim index needle", (-.244, -.168, .454), (.014, .003, .003), "ink", .0006, rotation=rot_port),
+    ]
+    c.animated_specs.append(("ElevatorTrimWheel", trim_parts, (-.244, -.168, .443)))
 
     # 4. Aft Port MW-50 Sonder-Notleistung Master Box & FuG 16ZY Radio Selector + Red Jettison Handle
     c.box("FuG switch enclosure", (-.254, -.280, .438), (.106, .122, .034), "frame", .007, rotation=rot_port)
-    c.placard_console("Radio", -.252, -.246, .456, .092, .024, side=-1, slope_deg=slope_deg, along_y=True)
+    c.placard_console("Radio", -.214, -.280, .449, .084, .022, side=-1, slope_deg=slope_deg, along_y=True)
     for i in range(3):
-        kx = -.282 + i * .030
-        kz = .461 - i * .0062
-        c.disk("Radio selector collar", (kx, -.296, kz - .004), .012, .004, "alloy", 18, (.21, 0, .98))
-        c.disk("Radio selector", (kx, -.296, kz + .004), .0095, .012, "black", 18, (.21, 0, .98))
+        ky = -.244 - i * .036
+        c.disk("Radio selector collar", (-.268, ky, .458), .012, .004, "alloy", 18, (.21, 0, .98))
+        c.disk("Radio selector", (-.268, ky, .466), .0095, .012, "black", 18, (.21, 0, .98))
 
     # MW-50 boost master switch placard & guarded red toggle on port console inboard bevel
     c.placard_side("Mw50Placard", -.194, .115, .362, .086, .026, normal_x=1.0)
     c.disk("MW50 switch base", (-.194, .115, .332), .006, .005, "steel", 14, (1, 0, 0))
     c.rod("MW50 toggle lever", (-.192, .115, .332), (-.178, .115, .340), .0024, "red", 10)
 
-    # Red emergency canopy jettison pull-handle mounted along port sill edge
-    c.box("Jettison handle bracket", (-.290, -.058, .448), (.024, .104, .019), "frame", .003)
-    c.strip("Emergency jettison handle", (-.292, -.098, .454), (-.272, -.012, .475), .013, .013, "red")
-    c.knob_sculpted("Jettison ball grip", -.270, -.008, .477, .0105, .0105, .0105, "red")
-    c.placard_side("Latch", -.278, -.058, .418, .088, .022, normal_x=1.0)
+    # Red emergency canopy jettison pull-handle mounted cleanly on inboard port console flank (zero button overlap)
+    c.box("Jettison handle bracket", (-.196, -.126, .384), (.018, .092, .018), "frame", .003)
+    c.strip("Emergency jettison handle", (-.188, -.160, .380), (-.182, -.088, .402), .012, .012, "red")
+    c.knob_sculpted("Jettison ball grip", -.181, -.084, .404, .010, .010, .010, "red")
+    c.placard_side("Latch", -.194, -.126, .354, .084, .020, normal_x=1.0)
 
     # ==================== STARBOARD CONSOLE (+X) ====================
     rot_stbd = (0.0, -math.radians(slope_deg), 0.0)
@@ -2085,7 +2149,7 @@ def build_consoles(c: Fw190D9ShowcaseCockpit, ext: dict) -> None:
     # 3. FuG 16ZY / FuG 25a Radio & IFF Control Box on mid-starboard console (y=-0.092)
     c.box("FuG 25a radio enclosure", (.254, -.092, .438), (.108, .114, .034), "frame", .007, rotation=rot_stbd)
     c.box("FuG 25a bezel face", (.250, -.092, .455), (.096, .098, .006), "black", .002, rotation=rot_stbd)
-    c.placard_console("Iff", .252, -.062, .460, .088, .024, side=1, slope_deg=slope_deg, along_y=True)
+    c.placard_console("Iff", .252, -.062, .458, .086, .022, side=1, slope_deg=slope_deg, along_y=False)
     for i in range(3):
         rx = .224 + i * .029
         rz = .458 + i * .0062
@@ -2097,10 +2161,10 @@ def build_consoles(c: Fw190D9ShowcaseCockpit, ext: dict) -> None:
 
     # 4. Höhenatemgerät Oxygen Regulator + Valve Wheel + Corrugated Hose (Oxygen gauges sit on Spant 3!)
     c.box("Oxygen regulator body", (.256, -.220, .440), (.102, .104, .040), "blue", .009, rotation=rot_stbd)
-    c.placard_console("OxygenValve", .252, -.188, .462, .088, .025, side=1, slope_deg=slope_deg, along_y=True)
+    c.placard_console("OxygenValve", .218, -.220, .454, .078, .022, side=1, slope_deg=slope_deg, along_y=True)
     oxy_n = Vector((-.21, 0.0, .98)).normalized()
-    c.disk("Oxygen blinker bezel", (.272, -.228, .466), .0105, .008, "brass", 18, tuple(oxy_n))
-    c.disk("Oxygen valve handwheel", (.240, -.244, .461), .016, .010, "black", 18, tuple(oxy_n))
+    c.disk("Oxygen blinker bezel", (.268, -.196, .465), .0105, .008, "brass", 18, tuple(oxy_n))
+    c.disk("Oxygen valve handwheel", (.266, -.242, .465), .016, .010, "black", 18, tuple(oxy_n))
     # Blue oxygen high-pressure feed pipe tucked cleanly inside tub liner wall & behind lower panel
     c.tube("Oxygen feed tube", [
         (.288, -.220, .424), (.300, -.140, .382), (.302, .140, .348),
@@ -2117,14 +2181,15 @@ def build_consoles(c: Fw190D9ShowcaseCockpit, ext: dict) -> None:
             (side * .195, -.360, .312),
         ], strands=4, r=.0024, mat_key="rubber", up=(side, 0.0, 0.0))
 
-    # 5. Starboard Vertical Sliding Galland-Hood Canopy Hand-Crank Wheel (mounted on inner wall above console)
-    hx, hy, hz = .304, -.280, .492
-    c.box("Canopy drive gearbox", (hx + .018, hy, hz), (.024, .064, .064), "frame", .006)
-    c.placard_side("CanopyCrank", .294, hy + .078, hz - .008, .072, .020, normal_x=-1.0)
-    knurled_handwheel(c, "Sliding hood drive wheel", (hx, hy, hz), (-1, 0, 0), .056, .0058, "steel",
-                      teeth=42, spokes=4, spoke_mat="steel", hub_r=.012, hub_len=.010)
-    c.rod("Hood drive crank", (hx, hy + .040, hz), (hx - .020, hy + .040, hz), .0048, "steel", 12)
-    c.disk("Hood crank grip", (hx - .024, hy + .040, hz), .0076, .016, "black", 18, (-1, 0, 0))
+    # 5. Starboard Vertical Sliding Galland-Hood Canopy Hand-Crank Wheel
+    #    Tucked strictly inside the starboard sidewall BELOW the sill rail (z_top=0.452 < z_sill=0.466, x_max=0.294 < outer wall)
+    hx, hy, hz = .274, -.315, .416
+    c.box("Canopy drive gearbox", (hx + .012, hy, hz), (.016, .048, .048), "frame", .005)
+    c.placard_side("CanopyCrank", .286, hy - .066, hz + .004, .064, .018, normal_x=-1.0)
+    knurled_handwheel(c, "Sliding hood drive wheel", (hx, hy, hz), (-1, 0, 0), .036, .0048, "steel",
+                      teeth=32, spokes=4, spoke_mat="steel", hub_r=.010, hub_len=.009)
+    c.rod("Hood drive crank", (hx, hy + .026, hz), (hx - .018, hy + .026, hz), .0042, "steel", 12)
+    c.disk("Hood crank grip", (hx - .022, hy + .026, hz), .0068, .014, "black", 18, (-1, 0, 0))
 
 
 # ---------------------------------------------------------------------------

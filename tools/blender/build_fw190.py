@@ -357,6 +357,79 @@ def _ensure_outward_winding(bm: bmesh.types.BMesh) -> None:
         bmesh.ops.reverse_faces(bm, faces=bm.faces)
 
 
+def seal_canopy_front_to_cowl(
+    canopy_obj: bpy.types.Object,
+    hull_objs: list[bpy.types.Object],
+    glass_mat: bpy.types.Material,
+    exterior: bpy.types.Collection,
+) -> bpy.types.Object:
+    """Close the open vertical front crescent of exterior Canopy down into the curved nose cowl.
+
+    The raw mgg8 windscreen glazing ends at a flat front plane whose upper rim sits 11..89 mm
+    above the curved fuselage cowling. Extending clear glass smoothly down from that front arch
+    into the cowl (14 mm tuck) seals the real exterior side-quarter glazing and lets the cockpit
+    HoodPane follow it with <=2 mm fit and 0.0 deg2 see-through without opaque metal blinders.
+    """
+    from mathutils.bvhtree import BVHTree
+
+    h_verts: list[tuple[float, float, float]] = []
+    h_tris: list[tuple[int, int, int]] = []
+    for obj in hull_objs:
+        mesh = obj.data
+        mesh.calc_loop_triangles()
+        mw = obj.matrix_world
+        off = len(h_verts)
+        h_verts.extend(tuple(mw @ v.co) for v in mesh.vertices)
+        h_tris.extend((t.vertices[0] + off, t.vertices[1] + off, t.vertices[2] + off) for t in mesh.loop_triangles)
+    bvh_hull = BVHTree.FromPolygons(h_verts, h_tris, all_triangles=True)
+
+    mw_c = canopy_obj.matrix_world
+    world_v = [mw_c @ v.co for v in canopy_obj.data.vertices]
+    y_front = max(v.y for v in world_v)
+    by_x: dict[int, list[Vector]] = {}
+    for v in world_v:
+        if v.y >= y_front - 0.005:
+            by_x.setdefault(round(v.x * 500.0), []).append(v)
+    arch_pts = [max(pts, key=lambda p: p.z) for _, pts in sorted(by_x.items())]
+    x_pos = [p for p in arch_pts if p.x > 0.001]
+    z_mid = max((p.z for p in arch_pts if abs(p.x) <= 0.004), default=arch_pts[len(arch_pts) // 2].z)
+    sym_arch = [(-p.x, p.z) for p in reversed(x_pos)] + [(0.0, z_mid)] + [(p.x, p.z) for p in x_pos]
+
+    def cowl_z(x: float, y: float, fallback: float) -> float:
+        hit, _, _, _ = bvh_hull.ray_cast(Vector((x, y, 1.5)), Vector((0.0, 0.0, -1.0)), 1.5)
+        if hit is not None and hit.z > 0.45:
+            return float(hit.z)
+        return fallback
+
+    n_rows = 5
+    n_cols = len(sym_arch)
+    verts: list[tuple[float, float, float]] = []
+    for r in range(n_rows):
+        s = r / (n_rows - 1)
+        y_r = y_front + 0.004 * s
+        for x, z_top in sym_arch:
+            zc = cowl_z(x, y_front + 0.005, z_top - 0.08)
+            z_bot = min(z_top - 0.012, zc - 0.014)
+            z_r = z_top + (z_bot - z_top) * s
+            verts.append((x, y_r, z_r))
+    faces: list[tuple[int, int, int, int]] = []
+    for r in range(n_rows - 1):
+        for k in range(n_cols - 1):
+            faces.append((r * n_cols + k, (r + 1) * n_cols + k, (r + 1) * n_cols + k + 1, r * n_cols + k + 1))
+
+    skirt = mesh_object("CanopyFrontSkirt", verts, faces, exterior, glass_mat, smooth=True, split_angle_deg=180.0)
+    skirt.modifiers.clear()
+    bm = bmesh.new()
+    bm.from_mesh(skirt.data)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    if sum(f.normal.y for f in bm.faces) < 0.0:
+        bmesh.ops.reverse_faces(bm, faces=bm.faces)
+    bm.to_mesh(skirt.data)
+    bm.free()
+    skirt.data.update()
+    return join_meshes("Canopy", [canopy_obj, skirt], exterior)
+
+
 def _bisect_segment(
     src_obj: bpy.types.Object,
     donor_obj: bpy.types.Object | None,
@@ -973,6 +1046,78 @@ def carve_and_build_wheel_wells(
     es_w.use_edge_sharp = False
     bpy.ops.object.modifier_apply(modifier=es_w.name)
 
+    # Build stowed in-flight main undercarriage (GearStowedL / GearStowedR):
+    # flush RLM 76 painted outer leg-trough fairing door (airframe, auto-tagged 6 via Gear* prefix)
+    # + recessed retracted tyre & pressed-alloy hub nestled inside circular RLM 02 bay (0 poke-through).
+    for sign, sfx in ((-1.0, "L"), (1.0, "R")):
+        stowed_root = empty(f"GearStowed{sfx}", (0.0, 0.0, 0.0), exterior)
+        cx_bay, cy_bay = sign * 0.98, 1.54
+        tx_bay, ty_bay = sign * 1.99, 1.74
+        dux, duy = tx_bay - cx_bay, ty_bay - cy_bay
+        dist = math.hypot(dux, duy)
+        ux, uy = dux / dist, duy / dist
+        vx, vy = -uy, ux
+        hw_d = 0.098
+        door_2d = [(cx_bay + ux * 0.30 + vx * hw_d, cy_bay + uy * 0.30 + vy * hw_d)]
+        base_ang = math.atan2(uy, ux)
+        for k in range(9):
+            a = base_ang - math.pi * 0.5 + math.pi * (k / 8.0)
+            door_2d.append((tx_bay + hw_d * math.cos(a), ty_bay + hw_d * math.sin(a)))
+        door_2d.append((cx_bay + ux * 0.30 - vx * hw_d, cy_bay + uy * 0.30 - vy * hw_d))
+        nd = len(door_2d)
+        d_bot, d_top = [], []
+        for px, py in door_2d:
+            zlo, zhi = _wing_surface_z(bvh, px, py)
+            d_bot.append((px, py, zlo - 0.002))
+            d_top.append((px, py, min(zhi - 0.045, zlo + 0.010)))
+        dv = d_bot + d_top
+        df = [(i, (i + 1) % nd, nd + ((i + 1) % nd), nd + i) for i in range(nd)]
+        df += [tuple(reversed(range(nd))), tuple(range(nd, 2 * nd))]
+        stowed_door = mesh_object(f"GearStowedDoor_{sfx}", dv, df, exterior, mats["airframe"], smooth=True, split_angle_deg=180.0)
+        stowed_door.modifiers.clear()
+        bm_sd = bmesh.new()
+        bm_sd.from_mesh(stowed_door.data)
+        bmesh.ops.triangulate(bm_sd, faces=[f for f in bm_sd.faces if len(f.verts) > 4])
+        _ensure_outward_winding(bm_sd)
+        bm_sd.to_mesh(stowed_door.data)
+        bm_sd.free()
+        parent_keep(stowed_door, stowed_root)
+
+        # Retracted tyre + hub nestled cleanly inside the circular bay strictly below upper wing skin
+        zlo_c, zhi_c = _wing_surface_z(bvh, cx_bay, cy_bay)
+        z_tyre_bot = zlo_c + 0.006
+        z_tyre_top = min(zhi_c - 0.052, zlo_c + 0.110)
+        z_tyre_mid = 0.5 * (z_tyre_bot + z_tyre_top)
+        tyre_h = max(0.06, z_tyre_top - z_tyre_bot)
+        r_tyre_s = 0.318
+        r_hub_s = 0.170
+        n_ang, n_sec = 22, 10
+        r_maj = 0.5 * (r_tyre_s + r_hub_s)
+        r_min_x = 0.5 * (r_tyre_s - r_hub_s)
+        r_min_z = 0.5 * tyre_h
+        tv, tf = [], []
+        for i in range(n_ang):
+            a = math.tau * i / n_ang
+            ca, sa = math.cos(a), math.sin(a)
+            for j in range(n_sec):
+                b = math.tau * j / n_sec
+                rr = r_maj + r_min_x * math.cos(b)
+                zz = z_tyre_mid + r_min_z * math.sin(b)
+                tv.append((cx_bay + rr * ca, cy_bay + rr * sa, zz))
+        for i in range(n_ang):
+            ni = (i + 1) % n_ang
+            for j in range(n_sec):
+                nj = (j + 1) % n_sec
+                tf.append((i * n_sec + j, ni * n_sec + j, ni * n_sec + nj, i * n_sec + nj))
+        stowed_tyre = mesh_object(f"GearStowedTyre_{sfx}", tv, tf, exterior, mats["tyre"], smooth=True, split_angle_deg=180.0)
+        parent_keep(stowed_tyre, stowed_root)
+
+        stowed_hub = cylinder(
+            f"GearStowedHub_{sfx}", (cx_bay, cy_bay, z_tyre_mid),
+            r_hub_s + 0.008, tyre_h * 0.72, exterior, mats["metal_hub"], axis=(0.0, 0.0, 1.0), vertices=22,
+        )
+        parent_keep(stowed_hub, stowed_root)
+
     return well_parts
 
 
@@ -1404,9 +1549,61 @@ def main() -> None:
     def build_hinged_surface(name: str, isls: list[dict], decimate: float):
         all_pts = [p for isl in isls for p in isl["coords"]]
         pivot = fit_leading_edge_pivot(all_pts)
-        return make_mesh_from_islands(
-            name, isls, exterior, mats["airframe"], pivot=pivot, decimate_ratio=decimate, split_angle_deg=28.0
+        obj = make_mesh_from_islands(
+            name, isls, exterior, mats["airframe"], pivot=pivot, decimate_ratio=decimate, split_angle_deg=180.0
         )
+        # Clean stray open/nonmanifold edges on decimated mgg8 control surfaces before EdgeSplit
+        bm_h = bmesh.new()
+        bm_h.from_mesh(obj.data)
+        bmesh.ops.remove_doubles(bm_h, verts=bm_h.verts, dist=0.0025)
+        bmesh.ops.dissolve_degenerate(bm_h, edges=bm_h.edges, dist=0.001)
+        bm_h.edges.ensure_lookup_table()
+        bm_h.faces.ensure_lookup_table()
+        for _ in range(6):
+            nm_edges = [e for e in bm_h.edges if len(e.link_faces) > 2]
+            if not nm_edges:
+                break
+            drop_f = set()
+            for e in nm_edges:
+                fs = sorted(e.link_faces, key=lambda f: f.calc_area())
+                for f in fs[:-2]:
+                    drop_f.add(f)
+            if not drop_f:
+                break
+            bmesh.ops.delete(bm_h, geom=list(drop_f), context="FACES")
+            bmesh.ops.remove_doubles(bm_h, verts=bm_h.verts, dist=0.001)
+        b_edges = [e for e in bm_h.edges if e.is_boundary]
+        if b_edges:
+            bmesh.ops.holes_fill(bm_h, edges=b_edges, sides=0)
+        for _ in range(4):
+            nm_edges = [e for e in bm_h.edges if len(e.link_faces) > 2]
+            if not nm_edges:
+                break
+            drop_f = set()
+            for e in nm_edges:
+                fs = sorted(e.link_faces, key=lambda f: f.calc_area())
+                for f in fs[:-2]:
+                    drop_f.add(f)
+            if not drop_f:
+                break
+            bmesh.ops.delete(bm_h, geom=list(drop_f), context="FACES")
+        ngons = [f for f in bm_h.faces if len(f.verts) > 4]
+        if ngons:
+            bmesh.ops.triangulate(bm_h, faces=ngons)
+        _ensure_outward_winding(bm_h)
+        bm_h.to_mesh(obj.data)
+        bm_h.free()
+        for p in obj.data.polygons:
+            p.use_smooth = True
+        bpy.ops.object.select_all(action="DESELECT")
+        obj.select_set(True)
+        bpy.context.view_layer.objects.active = obj
+        es = obj.modifiers.new("EdgeSplit", "EDGE_SPLIT")
+        es.use_edge_angle = True
+        es.split_angle = math.radians(28.0)
+        es.use_edge_sharp = False
+        bpy.ops.object.modifier_apply(modifier=es.name)
+        return obj
 
     build_hinged_surface("FlapL", air_grp["flap_l"], 0.16)
     build_hinged_surface("FlapR", air_grp["flap_r"], 0.16)
@@ -1532,6 +1729,9 @@ def main() -> None:
     canopy_windscreen = _bisect_segment(raw_glass, None, "Canopy", CANOPY_HOOD_SPLIT_Y, None, exterior, mats["glass"])
     hood_glass_obj = _bisect_segment(raw_glass, None, "CanopyHoodGlass", None, CANOPY_HOOD_SPLIT_Y, exterior, mats["glass"])
     bpy.data.objects.remove(raw_glass, do_unlink=True)
+    canopy_windscreen = seal_canopy_front_to_cowl(
+        canopy_windscreen, [fuselage_front, fuselage_center], mats["glass"], exterior
+    )
 
     canopy_hood_empty = empty("CanopyHood", (0.0, 0.0, 0.0), exterior)
     parent_keep(canopy_hood_empty, canopy_windscreen)

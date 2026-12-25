@@ -1,0 +1,94 @@
+namespace IronSkies.Game;
+
+public static partial class FleetExteriorKinematicsModel
+{
+    // Vickers Wellington B Mk X (twin-radial bomber, reworked midspan hinge origins -> Pivot = Vec3F.Zero,
+    // +4.17 deg raked tall rudder, 70 deg hydraulic split flaps, circular tailwheel 0.260 m).
+    private static readonly KinematicsProfile ProfileWellingtonBx = BuildProfile(
+        aileronUpDeg: 22.0f, aileronDownDeg: 15.0f,
+        elevatorUpDeg: 24.0f, elevatorDownDeg: 18.0f,
+        rudderMaxDeg: 26.0f,
+        hasTwinRudder: false,
+        slidingCanopyTravelM: 0.0f,
+        aileronLeft: H(0.9910f, -0.0472f, 0.1249f),
+        elevatorLeft: H(0.9986f, -0.0010f, -0.0525f),
+        rudderLeftOrSingle: H(0.0f, 0.9974f, 0.0727f),
+        radiator: RadiatorSpec.None,
+        mainWheelLeft: W(0.650f),
+        thirdWheel: W(0.260f),
+        flapLeft: H(0.9860f, -0.0638f, 0.1540f),
+        flapMaxDeg: 70.0f);
+
+    // Lavochkin La-5FN (verified rear-sliding teardrop canopy +0.55 m, zero-pivot plane-bisected
+    // control surfaces, 60 deg pneumatic split landing flaps, differential ailerons +24/-18 deg).
+    private static readonly KinematicsProfile ProfileLa5fn = BuildProfile(
+        aileronUpDeg: 24.0f, aileronDownDeg: 18.0f,
+        elevatorUpDeg: 28.0f, elevatorDownDeg: 20.0f,
+        rudderMaxDeg: 28.0f,
+        hasTwinRudder: false,
+        slidingCanopyTravelM: 0.55f,
+        aileronLeft: H(0.9709f, -0.0983f, 0.2184f),
+        elevatorLeft: H(0.9998f, 0.0f, 0.0204f),
+        rudderLeftOrSingle: H(0.0f, 1.0f, 0.0f),
+        radiator: RadiatorSpec.None,
+        mainWheelLeft: W(0.321f),
+        thirdWheel: W(0.152f),
+        flapLeft: H(0.9847f, -0.0899f, 0.1493f),
+        flapMaxDeg: 60.0f);
+
+    // Bell P-39Q-15 Airacobra (car-door framed cabin -> SlidingCanopyTravelM = 0;
+    // midspan bisected hinge origins -> Pivot = Vec3F.Zero; level tricycle gear).
+    private static readonly KinematicsProfile ProfileP39q = BuildProfile(
+        aileronUpDeg: 24.0f, aileronDownDeg: 18.0f,
+        elevatorUpDeg: 28.0f, elevatorDownDeg: 22.0f,
+        rudderMaxDeg: 30.0f,
+        hasTwinRudder: false,
+        slidingCanopyTravelM: 0.0f,
+        aileronLeft: H(0.9765f, -0.1037f, 0.1891f),
+        elevatorLeft: H(0.9980f, 0.0f, -0.0638f),
+        rudderLeftOrSingle: H(0.0f, 0.9986f, 0.0525f),
+        radiator: RadiatorSpec.None,
+        mainWheelLeft: W(0.304f),
+        thirdWheel: W(0.214f),
+        flapLeft: H(0.9858f, -0.1097f, 0.1275f),
+        flapMaxDeg: 43.0f);
+
+    // Yakovlev Yak-9D (exact plane-bisected Frise ailerons & 55 deg split flaps -> Pivot = Vec3F.Zero,
+    // slanted sternpost rudder hinge, sliding glasshouse hood +0.56 m, ventral RadiatorFlap).
+    private static readonly KinematicsProfile ProfileYak9 = BuildProfile(
+        aileronUpDeg: 22.0f, aileronDownDeg: 18.0f,
+        elevatorUpDeg: 26.0f, elevatorDownDeg: 22.0f,
+        rudderMaxDeg: 26.0f,
+        hasTwinRudder: false,
+        slidingCanopyTravelM: 0.56f,
+        aileronLeft: H(0.9745f, -0.0992f, 0.2013f),
+        elevatorLeft: H(1.0f, 0.0f, 0.0f),
+        rudderLeftOrSingle: H(0.0f, 0.9917f, -0.1284f),
+        radiator: new RadiatorSpec(true, true, 28.0f, H(1.0f, 0.0f, 0.0f)),
+        mainWheelLeft: W(0.325f),
+        thirdWheel: W(0.150f),
+        flapLeft: H(0.9795f, -0.0942f, 0.1778f),
+        flapMaxDeg: 55.0f);
+
+    // Yakovlev Yak-3 (verified rear-sliding bubble hood +0.52 m, reworked midspan hinge
+    // origins -> Pivot = Vec3F.Zero, 55 deg split flaps, forward-raked -11.9 deg rudder,
+    // single tucked ventral water RadiatorFlap).
+    private static readonly KinematicsProfile ProfileYak3 = BuildProfile(
+        aileronUpDeg: 22.0f, aileronDownDeg: 18.0f,
+        elevatorUpDeg: 28.0f, elevatorDownDeg: 20.0f,
+        rudderMaxDeg: 28.0f,
+        hasTwinRudder: false,
+        slidingCanopyTravelM: 0.52f,
+        aileronLeft: H(0.9834f, -0.0966f, 0.1536f),
+        elevatorLeft: H(0.9998f, 0.0f, -0.0216f),
+        rudderLeftOrSingle: H(0.0f, 0.9784f, -0.2065f),
+        radiator: new RadiatorSpec(
+            HasRadiator: true,
+            IsSingleCenter: true,
+            MaxDeg: 28.0f,
+            Hinge: H(1.0f, 0.0f, 0.0f)),
+        mainWheelLeft: W(0.301f),
+        thirdWheel: W(0.150f),
+        flapLeft: H(0.9858f, -0.0970f, 0.1372f),
+        flapMaxDeg: 55.0f);
+}

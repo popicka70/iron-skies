@@ -144,15 +144,22 @@ public static class GalleryShowcaseModel
         bool mainRight = !hasRight || retRight;
         bool third = !hasThird || retThird;
 
-        // Douglas C-47A Skytrain carries a non-retractable castoring tailwheel even though
-        // its main undercarriage retracts into the engine nacelles.
-        if (string.Equals(definition.Id, "c47", StringComparison.OrdinalIgnoreCase))
+        // Aircraft with non-retractable castoring tailwheels whose main undercarriage still
+        // retracts cleanly: C-47A Skytrain, Bf 109 F-2 (fixed-strut fit), Bf 109 G-6, and Bf 110 G-4.
+        if (HasFixedTailwheel(definition.Id))
         {
             third = false;
         }
 
         return new FleetExteriorKinematicsModel.GearRetractableMask(mainLeft, mainRight, third);
     }
+
+    /// <summary>True for retractable-main-gear aircraft whose authored tailwheel is fixed (non-retractable).</summary>
+    public static bool HasFixedTailwheel(string? aircraftId) =>
+        string.Equals(aircraftId, "c47", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(aircraftId, "bf109-f2", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(aircraftId, "bf109-g6", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(aircraftId, "bf110-g4", StringComparison.OrdinalIgnoreCase);
 
     public const float CockpitYawLimitDeg = 145.0f;
     public const float CockpitPitchMinDeg = -45.0f;
@@ -361,6 +368,7 @@ public static class GalleryShowcaseModel
             SpitfireCockpitMotionModel.CockpitLightingNation.Raf => "RAF (United Kingdom)",
             SpitfireCockpitMotionModel.CockpitLightingNation.UsaAf => "USAAF (United States)",
             SpitfireCockpitMotionModel.CockpitLightingNation.Luftwaffe => "Luftwaffe (Germany)",
+            SpitfireCockpitMotionModel.CockpitLightingNation.Vvs => "VVS (Soviet Union)",
             _ => "Allied",
         };
 

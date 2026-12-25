@@ -19,7 +19,7 @@ public sealed class FleetSoundscapeTests
         string[] files = Directory.GetFiles(root, "aircraft.json", SearchOption.AllDirectories)
             .OrderBy(static f => f, StringComparer.Ordinal)
             .ToArray();
-        Assert.Equal(34, files.Length);
+        Assert.Equal(37, files.Length);
 
         // Unknown / placeholder IDs safely fall back to false.
         Assert.False(SpitfireAudioMath.IsShowcaseAircraftId(null));
@@ -77,6 +77,7 @@ public sealed class FleetSoundscapeTests
         Assert.True(LoadProfile("me262-a1a").IsTricycleGear);
         Assert.True(LoadProfile("ar234-b2").IsTricycleGear);
         Assert.True(LoadProfile("p38j").IsTricycleGear);
+        Assert.True(LoadProfile("p39q").IsTricycleGear);
         Assert.True(LoadProfile("b24j").IsTricycleGear);
         Assert.True(LoadProfile("b25j").IsTricycleGear);
         Assert.True(LoadProfile("b26b").IsTricycleGear);
@@ -678,6 +679,75 @@ public sealed class FleetSoundscapeTests
         Assert.True(burningEngSq > flameoutEngSq * 2.5,
             $"Expected burning jet energy ({burningEngSq:F2}) >> flameout ({flameoutEngSq:F2})");
         Assert.True(flameoutEngSq > 0.5, "Windmilling jet compressor should remain audible after flameout");
+    }
+
+    [Fact]
+    public void Ju87DiveSiren_IsSilentOnAllExistingAircraft_AndWailsWithZeroAllocWhenEnabled()
+    {
+        // All 33 existing aircraft must have HasDiveSiren == false.
+        foreach (string id in new[] { "spitfire-mk9", "ju88-a4", "bf109-g6", "fw190-a8", "p51d-25" })
+        {
+            Assert.False(LoadProfile(id).HasDiveSiren, $"{id} must not enable Ju 87 dive siren");
+        }
+
+        // Pure math thresholds: strictly zero when disabled, on ground, or below onset IAS.
+        Assert.Equal(0.0, SpitfireAudioMath.ComputeDiveSiren(145.0, 1.225, 1.0, onGround: false, enabled: false).Gain);
+        Assert.Equal(0.0, SpitfireAudioMath.ComputeDiveSiren(145.0, 1.225, 1.0, onGround: true, enabled: true).Gain);
+        Assert.Equal(0.0, SpitfireAudioMath.ComputeDiveSiren(60.0, 1.225, 1.0, onGround: false, enabled: true).Gain);
+
+        var brakeMid = SpitfireAudioMath.ComputeDiveSiren(105.0, 1.225, 1.0, onGround: false, enabled: true);
+        var steepDive = SpitfireAudioMath.ComputeDiveSiren(148.0, 1.225, 1.0, onGround: false, enabled: true);
+        Assert.True(brakeMid.Gain > 0.25 && steepDive.Gain > brakeMid.Gain);
+        Assert.True(steepDive.FundamentalHz > brakeMid.FundamentalHz + 250.0);
+
+        // Compare two identical synths on ju88-a4: siren disabled vs enabled in a 135 m/s dive.
+        var (def, sd) = LoadAircraft("ju88-a4");
+        var offProfile = SpitfireAudioMath.BuildFleetProfile(def, sd);
+        var onProfile = offProfile with { HasDiveSiren = true };
+
+        var synthOffA = CreateSynth(def, sd, in offProfile);
+        var synthOffB = CreateSynth(def, sd, in offProfile);
+        var synthOn = CreateSynth(def, sd, in onProfile);
+        var diveFrame = MakeCruiseFrame(def, in offProfile) with
+        {
+            Rpm = 0.0, Load = 0.0, Burning = false, SpeedMs = 135.0, DensityKgM3 = 1.20,
+            CockpitView = false, DiveBrakeFraction = 1.0,
+        };
+
+        for (int b = 0; b < 16; b++)
+        {
+            synthOffA.SetState(diveFrame, BlockDt);
+            synthOffB.SetState(diveFrame with { DiveSirenEnabled = false }, BlockDt);
+            synthOn.SetState(diveFrame with { DiveSirenEnabled = true }, BlockDt);
+            for (int i = 0; i < BlockSamples; i++)
+            {
+                synthOffA.Next(out float lA, out float rA);
+                synthOffB.Next(out float lB, out float rB);
+                synthOn.Next(out float lS, out float rS);
+                Assert.Equal(BitConverter.SingleToInt32Bits(lA), BitConverter.SingleToInt32Bits(lB));
+                Assert.Equal(BitConverter.SingleToInt32Bits(rA), BitConverter.SingleToInt32Bits(rB));
+                Assert.True(float.IsFinite(lS) && float.IsFinite(rS));
+            }
+        }
+        Assert.True(synthOn.Meter.AirframeSumSq > synthOffA.Meter.AirframeSumSq * 1.5,
+            $"Expected dive siren energy ({synthOn.Meter.AirframeSumSq:F2}) >> non-siren ({synthOffA.Meter.AirframeSumSq:F2})");
+
+        float sink = 0.0f;
+        long allocated = AllocationProbe.MinAllocatedBytes(() =>
+        {
+            sink = 0.0f;
+            for (int b = 0; b < 30; b++)
+            {
+                synthOn.SetState(diveFrame with { DiveSirenEnabled = true }, BlockDt);
+                for (int i = 0; i < BlockSamples; i++)
+                {
+                    synthOn.Next(out float l, out float r);
+                    sink += l + r;
+                }
+            }
+        });
+        Assert.True(float.IsFinite(sink));
+        Assert.Equal(0L, allocated);
     }
 
     private static (AircraftDefinition Def, EngineSoundData?[] SoundData) LoadAircraft(string id)

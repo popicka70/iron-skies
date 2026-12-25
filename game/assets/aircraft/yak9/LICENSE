@@ -1,0 +1,48 @@
+Iron Skies Yakovlev Yak-9D model and textures
+=============================================
+
+Combined provenance notice (CC BY 4.0 adapted mesh + Protected ADR-0015 textures & hero cockpit):
+-------------------------------------------------------------------------------------------------
+
+1. Exterior base mesh & adapted 3D geometry (CC BY 4.0):
+   The 3D exterior mesh geometry in `yak9_lod0.glb`, `yak9_lod1.glb`,
+   `yak9_lod2.glb`, and `art/aircraft/yak9/yak9.blend` is adapted from:
+
+     "Yak-9" (`yak-9.glb`) by Starpovich
+     Source: Sketchfab `08ea8d09a2b943bead5814e1aa712684`
+     Local reference: `art/reference-models/yak9-starpovich/yak-9.glb`
+     Licence: Creative Commons Attribution 4.0 (https://creativecommons.org/licenses/by/4.0/)
+
+   Attribution: "Exterior mesh adapted from 'Yak-9' by Starpovich
+   (Sketchfab 08ea8d09a2b943bead5814e1aa712684) under Creative Commons Attribution
+   4.0 (CC BY 4.0)."
+
+   Summary of modifications made by Iron Skies (`tools/blender/build_yak9.py`):
+   stripped all third-party Sketchfab materials, embedded PNG textures, UVs, and
+   empty nodes; reset root pose transform to flight-level symmetry and scaled to
+   9.74 m span x 8.55 m length in the Iron Skies Blender frame (+Y nose, +X
+   starboard, +Z up, CoG origin); subdivided and smoothed the base airframe;
+   bisected watertight `FuselageFront`/`FuselageCenter`/`FuselageRear`, separated
+   plane-bisected hinged control surfaces (`FlapL/R`, `AileronL/R`, `ElevatorL/R`,
+   `Rudder`, `RadiatorFlap`), 3.00 m 3-blade VISh-105SV propeller with hollow
+   20 mm ShVAK hub cannon muzzle and port 12.7 mm UBS cowling gun, circularized
+   main/tail wheels and oleo gear assemblies (`GearMainL/R`, `GearOleoL/R`,
+   `GearWheelL/R`, `GearDoorsL/R`, `GearTail`, `GearWheelTail`), replaced raw
+   canopy/cockpit shards with a single-surface Yak-9D framed canopy (`Canopy` +
+   `CanopyHood` + `RearCanopyGlass` + `CanopyFrameLegacy`), and repacked into an
+   original 4K UV atlas.
+
+2. Original 4K procedural PBR textures and skin builder (Protected — ADR-0015):
+   The 4K/2K procedural PBR textures (`yak9_paint_albedo.png`,
+   `yak9_camo_normal.png`, `yak9_camo_orm.png`, `yak9_camo_ao.png` and their
+   extracted GLB images), `imposter.png`, and `tools/blender/build_yak9_skin.py`
+   are 100% original Iron Skies assets and are **Protected** (all rights reserved;
+   see `LICENSE-ASSETS.md` per ADR-0015). Skin artwork depicts a 1944 VVS Eastern
+   Front Fighter Regiment Yak-9D in NKAP AMT-11 Blue-Grey / AMT-12 Dark Grey over
+   AMT-7 Light Blue with 1943-pattern Red Stars and tactical white "24".
+
+3. Hero Cockpit (`yak9_cockpit.glb`, Protected — ADR-0015):
+   `yak9_cockpit.glb`, `yak9_cockpit_parts.json`,
+   `art/aircraft/yak9/cockpit_geometry.toml`, and
+   `tools/blender/build_yak9_cockpit.py` are **Protected** (all rights reserved;
+   see `LICENSE-ASSETS.md` per ADR-0015).
