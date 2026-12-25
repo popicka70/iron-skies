@@ -337,6 +337,62 @@ def fix_winding_per_island(obj: bpy.types.Object, flip_open_radial: bool = False
     obj.data.update()
 
 
+def _clean_surface_manifold(obj: bpy.types.Object) -> None:
+    """Remove duplicate/zero-area faces, trim non-manifold internal fins, and fill tiny boundary holes."""
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=0.0004)
+    bmesh.ops.dissolve_degenerate(bm, dist=1e-4, edges=bm.edges[:])
+    # Delete exact duplicate-vertex faces
+    seen: set[frozenset[int]] = set()
+    dup_faces = []
+    for f in bm.faces:
+        key = frozenset(v.index for v in f.verts)
+        if key in seen or f.calc_area() < 1e-7:
+            dup_faces.append(f)
+        else:
+            seen.add(key)
+    if dup_faces:
+        bmesh.ops.delete(bm, geom=dup_faces, context="FACES")
+
+    # Iteratively prune stray internal fin faces attached to >2-face non-manifold edges
+    for _ in range(12):
+        bm.edges.ensure_lookup_table()
+        bm.faces.ensure_lookup_table()
+        nm_edges = [e for e in bm.edges if len(e.link_faces) > 2]
+        if not nm_edges:
+            break
+        to_drop = set()
+        for e in nm_edges:
+            # Prefer dropping the smallest face (or one with boundary edges) attached to this non-manifold edge
+            cands = [f for f in e.link_faces if f not in to_drop]
+            if len(cands) <= 2:
+                continue
+            cands.sort(key=lambda f: (
+                -sum(1 for fe in f.edges if fe.is_boundary),
+                f.calc_area(),
+            ))
+            to_drop.add(cands[0])
+        if not to_drop:
+            break
+        bmesh.ops.delete(bm, geom=list(to_drop), context="FACES")
+
+    # Fill open boundary loops so surface stays watertight
+    for _ in range(3):
+        bdy = [e for e in bm.edges if e.is_boundary]
+        if not bdy:
+            break
+        res = bmesh.ops.holes_fill(bm, edges=bdy, sides=0)
+        new_ngons = [f for f in res.get("faces", []) if len(f.verts) > 4]
+        if new_ngons:
+            bmesh.ops.triangulate(bm, faces=new_ngons)
+
+    _fix_winding_bm(bm, flip_open_radial=False)
+    bm.to_mesh(obj.data)
+    bm.free()
+    obj.data.update()
+
+
 def make_mesh_from_islands(
     name: str,
     island_list: list[dict],
@@ -347,6 +403,7 @@ def make_mesh_from_islands(
     smooth: bool = True,
     split_angle_deg: float = 42.0,
     z_shift: float = 0.0,
+    clean_manifold: bool = False,
 ) -> bpy.types.Object:
     """Create a Blender mesh object from a list of island dicts with outward normals per island."""
     pivot = Vector(pivot) if pivot is not None else Vector((0.0, 0.0, 0.0))
@@ -391,6 +448,9 @@ def make_mesh_from_islands(
         bpy.ops.object.modifier_apply(modifier=mod.name)
         # Re-verify winding & outward signed volume after Decimate collapse!
         fix_winding_per_island(obj, flip_open_radial=False)
+
+    if clean_manifold:
+        _clean_surface_manifold(obj)
 
     if split_angle_deg is not None and split_angle_deg < 179.0:
         bpy.ops.object.select_all(action="DESELECT")
@@ -792,16 +852,143 @@ def _surface_z(bvh: BVHTree, x: float, y: float, z_lo_fb: float = -0.80, z_hi_fb
     return z_lo, z_hi
 
 
+def _make_flush_patch(
+    name: str,
+    grid_xy: list[list[tuple[float, float]]],
+    bvh: BVHTree,
+    z_fb: float,
+    exterior: bpy.types.Collection,
+    mat: bpy.types.Material,
+    z_pad_out: float = 0.0025,
+    thick: float = 0.012,
+    seam_col: int | None = None,
+) -> bpy.types.Object:
+    """Build a watertight belly-contoured cover plate sampled onto *bvh*."""
+    n_r = len(grid_xy)
+    n_c = len(grid_xy[0])
+    verts: list[tuple[float, float, float]] = []
+    # Outer (bottom, -Z) layer then inner (top, +Z) layer
+    for r in range(n_r):
+        for c in range(n_c):
+            px, py = grid_xy[r][c]
+            zlo, _ = _surface_z(bvh, px, py, z_lo_fb=z_fb)
+            groove = 0.0025 if (seam_col is not None and c == seam_col) else 0.0
+            verts.append((px, py, zlo - z_pad_out + groove))
+    for r in range(n_r):
+        for c in range(n_c):
+            px, py = grid_xy[r][c]
+            zlo, _ = _surface_z(bvh, px, py, z_lo_fb=z_fb)
+            verts.append((px, py, zlo + thick))
+    off = n_r * n_c
+    faces: list[tuple[int, int, int, int]] = []
+    for r in range(n_r - 1):
+        for c in range(n_c - 1):
+            a = r * n_c + c
+            b = a + 1
+            d = (r + 1) * n_c + c
+            e = d + 1
+            faces.append((a, d, e, b))
+            faces.append((off + a, off + b, off + e, off + d))
+    # Perimeter side walls
+    for c in range(n_c - 1):
+        faces.append((c, c + 1, off + c + 1, off + c))
+        r0 = (n_r - 1) * n_c
+        faces.append((r0 + c + 1, r0 + c, off + r0 + c, off + r0 + c + 1))
+    for r in range(n_r - 1):
+        a = r * n_c
+        b = (r + 1) * n_c
+        faces.append((b, a, off + a, off + b))
+        a2 = r * n_c + (n_c - 1)
+        b2 = (r + 1) * n_c + (n_c - 1)
+        faces.append((a2, b2, off + b2, off + a2))
+    obj = mesh_object(name, verts, faces, exterior, mat, smooth=True)
+    fix_winding_per_island(obj, flip_open_radial=False)
+    es = obj.modifiers.new("EdgeSplit", "EDGE_SPLIT")
+    es.use_edge_angle = True
+    es.split_angle = math.radians(35.0)
+    es.use_edge_sharp = False
+    bpy.ops.object.select_all(action="DESELECT")
+    obj.select_set(True)
+    bpy.context.view_layer.objects.active = obj
+    bpy.ops.object.modifier_apply(modifier=es.name)
+    return obj
+
+
+def _make_flush_disc(
+    name: str,
+    cx: float,
+    cy: float,
+    radius: float,
+    bvh: BVHTree,
+    z_fb: float,
+    exterior: bpy.types.Collection,
+    mat: bpy.types.Material,
+    n_seg: int = 28,
+    n_rad: int = 4,
+    z_pad_out: float = 0.0025,
+    thick: float = 0.012,
+) -> bpy.types.Object:
+    """Build a watertight circular belly-contoured cover plate sampled onto *bvh*."""
+    zlo_c, _ = _surface_z(bvh, cx, cy, z_lo_fb=z_fb)
+    # Index 0: outer center, 1..n_rad*n_seg: outer rings
+    # Index off: inner center, off+1..: inner rings
+    outer_pts = [(cx, cy, zlo_c - z_pad_out)]
+    inner_pts = [(cx, cy, zlo_c + thick)]
+    for kr in range(1, n_rad + 1):
+        rr = radius * kr / n_rad
+        for i in range(n_seg):
+            ang = math.tau * i / n_seg
+            px = cx + rr * math.cos(ang)
+            py = cy + rr * math.sin(ang)
+            zlo, _ = _surface_z(bvh, px, py, z_lo_fb=z_fb)
+            outer_pts.append((px, py, zlo - z_pad_out))
+            inner_pts.append((px, py, zlo + thick))
+    off = len(outer_pts)
+    verts = outer_pts + inner_pts
+    faces = []
+    # Center fans
+    for i in range(n_seg):
+        ni = (i + 1) % n_seg
+        faces.append((0, 1 + ni, 1 + i))
+        faces.append((off, off + 1 + i, off + 1 + ni))
+    # Concentric quads
+    for kr in range(n_rad - 1):
+        r0 = 1 + kr * n_seg
+        r1 = 1 + (kr + 1) * n_seg
+        for i in range(n_seg):
+            ni = (i + 1) % n_seg
+            faces.append((r0 + i, r0 + ni, r1 + ni, r1 + i))
+            faces.append((off + r0 + i, off + r1 + i, off + r1 + ni, off + r0 + ni))
+    # Outer rim wall
+    r_last = 1 + (n_rad - 1) * n_seg
+    for i in range(n_seg):
+        ni = (i + 1) % n_seg
+        faces.append((r_last + i, r_last + ni, off + r_last + ni, off + r_last + i))
+    obj = mesh_object(name, verts, faces, exterior, mat, smooth=True)
+    fix_winding_per_island(obj, flip_open_radial=False)
+    es = obj.modifiers.new("EdgeSplit", "EDGE_SPLIT")
+    es.use_edge_angle = True
+    es.split_angle = math.radians(35.0)
+    es.use_edge_sharp = False
+    bpy.ops.object.select_all(action="DESELECT")
+    obj.select_set(True)
+    bpy.context.view_layer.objects.active = obj
+    bpy.ops.object.modifier_apply(modifier=es.name)
+    return obj
+
+
 def carve_and_build_wheel_wells(
     fuselage_front: bpy.types.Object,
     fuselage_center: bpy.types.Object,
     wing_obj: bpy.types.Object,
     mats: dict[str, bpy.types.Material],
     exterior: bpy.types.Collection,
-) -> list[bpy.types.Object]:
+) -> tuple[list[bpy.types.Object], dict[str, bpy.types.Object]]:
     """Carve recessed Me 262 main wheel bays (belly + wing root) and forward
-    nose wheel bay, and build RLM 02 liners, ribs, retract jacks & hydraulic lines."""
+    nose wheel bay, build RLM 02 liners, ribs, retract jacks & hydraulic lines,
+    and sample flush stowed bay covers onto the intact hull BVHs BEFORE carving."""
     well_parts: list[bpy.types.Object] = []
+    stowed_covers: dict[str, bpy.types.Object] = {}
 
     # Build combined BVH of fuselage_center + wing_obj for main wheel well surface heights
     verts_comb: list[Vector] = []
@@ -812,6 +999,22 @@ def carve_and_build_wheel_wells(
         verts_comb.extend(obj.matrix_world @ v.co for v in obj.data.vertices)
         tris_comb.extend((t.vertices[0] + off, t.vertices[1] + off, t.vertices[2] + off) for t in obj.data.loop_triangles)
     bvh_main = BVHTree.FromPolygons(verts_comb, tris_comb, all_triangles=True)
+
+    # Sample flush closed main-bay covers onto intact belly/wing BVH BEFORE carving!
+    for sign, sfx in ((-1.0, "L"), (1.0, "R")):
+        disc = _make_flush_disc(
+            f"GearStowedDisc{sfx}", sign * 0.44, -0.34, 0.440,
+            bvh_main, -0.78, exterior, mats["airframe"],
+        )
+        t_xs = [sign * (0.70 + (1.52 - 0.70) * k / 6.0) for k in range(7)]
+        if sign < 0:
+            t_xs = list(reversed(t_xs))
+        t_ys = [-0.490 + (-0.190 - (-0.490)) * r / 4.0 for r in range(5)]
+        t_grid = [[(px, py) for px in t_xs] for py in t_ys]
+        trough = _make_flush_patch(
+            f"GearStowedTrough{sfx}", t_grid, bvh_main, -0.74, exterior, mats["airframe"],
+        )
+        stowed_covers[sfx] = join_meshes(f"GearStowedCover{sfx}", [disc, trough], exterior)
 
     # Main wheel bays: circular tyre recess at |x|=0.44, y=-0.34, R=0.39 + leg trough to |x|=1.46
     def _in_main_well(x: float, y: float, pad: float = 0.0) -> bool:
@@ -944,6 +1147,14 @@ def carve_and_build_wheel_wells(
     nf_tris = [tuple(t.vertices) for t in fuselage_front.data.loop_triangles]
     bvh_nose = BVHTree.FromPolygons(nf_verts, nf_tris, all_triangles=True)
 
+    # Sample flush closed nose-bay twin doors (with crisp 2.5 mm centerline panel groove) BEFORE carving!
+    n_xs = [-0.190, -0.125, -0.055, -0.004, 0.0, 0.004, 0.055, 0.125, 0.190]
+    n_ys = [2.37 + (3.35 - 2.37) * r / 8.0 for r in range(9)]
+    n_grid = [[(px, py) for px in n_xs] for py in n_ys]
+    stowed_covers["Tail"] = _make_flush_patch(
+        "GearStowedCoverTail", n_grid, bvh_nose, -0.65, exterior, mats["airframe"], seam_col=4,
+    )
+
     def _in_nose_well(x: float, y: float, pad: float = 0.0) -> bool:
         return abs(x) < (0.155 + pad) and (2.42 - pad) < y < (3.30 + pad)
 
@@ -991,7 +1202,7 @@ def carve_and_build_wheel_wells(
     well_parts.append(cylinder_between("NoseRetractActuator", (0.04, 2.55, nz_a), (0.04, 3.15, nz_b), 0.018, exterior, mats["wheel_well_rib"], vertices=10))
     well_parts.append(tube_from_points("NoseWellHydLine", [(-0.08, 2.48, nz_a), (-0.09, 2.88, nz_a - 0.02), (-0.06, 3.22, nz_b)], 0.005, exterior, mats["hydraulic_brass"], resolution=1))
 
-    return well_parts
+    return well_parts, stowed_covers
 
 
 def build_jumo004_internals(
@@ -1003,15 +1214,15 @@ def build_jumo004_internals(
     exterior: bpy.types.Collection,
 ) -> tuple[bpy.types.Object, list[bpy.types.Object]]:
     """Build detailed 32-blade axial compressor rotor (`PropellerL/R` -> `CompressorL/R`)
-    plus dark intake throat liner and deep Jumo 004 turbine exhaust cavity."""
+    plus full-diameter sealed dark intake throat liner/bulkhead and Jumo 004 exhaust cavity."""
     prop_empty = empty(f"Propeller{side_sfx}", intake_center, exterior)
     comp_parts: list[bpy.types.Object] = []
-    # Compressor hub disc + 32 radial pitched axial compressor blades
+    # Compressor hub disc + 32 radial pitched axial compressor blades reaching cleanly to throat bore
     comp_parts.append(
         cylinder(f"CompHub_{side_sfx}", intake_center, 0.125, 0.04, exterior, mats["gun_metal"], axis=(0.0, 1.0, 0.0), vertices=24)
     )
     n_blades = 32
-    r_in, r_out = 0.115, 0.255
+    r_in, r_out = 0.115, 0.285
     for k in range(n_blades):
         ang = math.tau * k / n_blades
         ca, sa = math.cos(ang), math.sin(ang)
@@ -1030,12 +1241,36 @@ def build_jumo004_internals(
     comp_mesh.matrix_world = Matrix.Translation(intake_center)
     parent_keep(comp_mesh, prop_empty)
 
-    # Static intake dark throat backing & rear turbine exhaust cavity
+    # Full-diameter watertight dark intake throat sleeve & backing bulkhead sealing 100% of the
+    # nacelle mouth around the compressor (zero sky shining past the blades!) while staying
+    # strictly inside the outer nacelle cowling skin (r_nac >= 0.331 @ y=1.66, >= 0.414 @ y=1.38).
+    cx, cy, cz = intake_center.x, intake_center.y, intake_center.z
+    liner_prof = [
+        (cy + 0.10, 0.312),
+        (cy - 0.02, 0.352),
+        (cy - 0.18, 0.382),
+        (cy - 0.18, 0.288),
+        (cy + 0.10, 0.288),
+    ]
+    n_seg = 32
+    n_lp = len(liner_prof)
+    lv = [
+        (cx + r * math.cos(math.tau * j / n_seg), yy, cz + r * math.sin(math.tau * j / n_seg))
+        for yy, r in liner_prof for j in range(n_seg)
+    ]
+    lf = [
+        (i * n_seg + j, ((i + 1) % n_lp) * n_seg + j, ((i + 1) % n_lp) * n_seg + (j + 1) % n_seg, i * n_seg + (j + 1) % n_seg)
+        for i in range(n_lp) for j in range(n_seg)
+    ]
+    liner_obj = mesh_object(f"IntakeDuctLiner_{side_sfx}", lv, lf, exterior, mats["exhaust_bore"], smooth=True)
+    fix_winding_per_island(liner_obj, flip_open_radial=False)
+
     static_hw: list[bpy.types.Object] = [
+        liner_obj,
         cylinder(
             f"IntakeThroat_{side_sfx}",
-            (intake_center.x, intake_center.y - 0.08, intake_center.z),
-            0.252, 0.08, exterior, mats["exhaust_bore"], axis=(0.0, 1.0, 0.0), vertices=24,
+            (cx, cy - 0.18, cz),
+            0.382, 0.07, exterior, mats["exhaust_bore"], axis=(0.0, 1.0, 0.0), vertices=32,
         ),
         cylinder(
             f"ExhaustBore_{side_sfx}",
@@ -1368,7 +1603,8 @@ def main() -> None:
         all_pts = [p for isl in isls for p in isl["coords"]]
         pivot = fit_leading_edge_pivot(all_pts)
         return make_mesh_from_islands(
-            name, isls, exterior, mats["airframe"], pivot=pivot, decimate_ratio=decimate, split_angle_deg=28.0
+            name, isls, exterior, mats["airframe"], pivot=pivot, decimate_ratio=decimate,
+            split_angle_deg=28.0, clean_manifold=True,
         )
 
     build_hinged_surface("FlapL", air_grp["flap_l"], 0.18)
@@ -1384,14 +1620,14 @@ def main() -> None:
     make_mesh_from_islands(
         "Rudder", air_grp["rudder"], exterior, mats["airframe"],
         pivot=Vector((0.0, rudder_hinge_y, rudder_hinge_z)),
-        decimate_ratio=0.18, split_angle_deg=30.0,
+        decimate_ratio=0.18, split_angle_deg=30.0, clean_manifold=True,
     )
 
-    # --- Wing + Carved Main & Nose Wheel Wells + Nacelles + Tailplane + Fin ---
+    # --- Wing + Carved Main & Nose Wheel Wells + Flush Stowed Bay Covers + Nacelles + Tail ---
     wing_obj = make_mesh_from_islands(
         "Wing", air_grp["wings"], exterior, mats["airframe"], decimate_ratio=0.21, split_angle_deg=28.0
     )
-    well_hw_parts = carve_and_build_wheel_wells(fuselage_front, fuselage_center, wing_obj, mats, exterior)
+    well_hw_parts, stowed_covers = carve_and_build_wheel_wells(fuselage_front, fuselage_center, wing_obj, mats, exterior)
 
     nac_l = make_mesh_from_islands(
         "NacelleL", [isl for isl in nac_islands if isl["ctr"].x < 0.0], exterior, mats["airframe"],
@@ -1599,6 +1835,14 @@ def main() -> None:
         wheel_mesh.matrix_world = Matrix.Translation(wheel_center)
         parent_keep(wheel_mesh, wheel_empty)
 
+        # Flush closed bay cover (`GearStowedL/R`) toggled visible in flight when gear retracts
+        stowed_empty = empty(f"GearStowed{suffix}", pivot, exterior)
+        stowed_mesh = stowed_covers[suffix]
+        bpy.context.view_layer.update()
+        stowed_mesh.data.transform(Matrix.Translation(-pivot) @ stowed_mesh.matrix_world)
+        stowed_mesh.matrix_world = Matrix.Translation(pivot)
+        parent_keep(stowed_mesh, stowed_empty)
+
     # Nose gear (contract node name: GearTail -> GearAssemblyTail + GearWheelTail -> GearTyreHubTail)
     nose_wheel_center, nose_wheel_parts, _ = build_detailed_tyre_and_hub(
         "Tail", 1.0, hw_grp["gear_nose_tyre"], -NOSE_GEAR_STATIC_EXTEND_M, mats, exterior, is_nose=True
@@ -1620,6 +1864,14 @@ def main() -> None:
     nose_wheel_mesh.data.transform(Matrix.Translation(-nose_wheel_center) @ nose_wheel_mesh.matrix_world)
     nose_wheel_mesh.matrix_world = Matrix.Translation(nose_wheel_center)
     parent_keep(nose_wheel_mesh, nose_wheel_empty)
+
+    # Flush closed twin nose-bay doors (`GearStowedTail`) toggled visible in flight
+    stowed_tail_empty = empty("GearStowedTail", nose_pivot, exterior)
+    stowed_tail_mesh = stowed_covers["Tail"]
+    bpy.context.view_layer.update()
+    stowed_tail_mesh.data.transform(Matrix.Translation(-nose_pivot) @ stowed_tail_mesh.matrix_world)
+    stowed_tail_mesh.matrix_world = Matrix.Translation(nose_pivot)
+    parent_keep(stowed_tail_mesh, stowed_tail_empty)
 
     # --- Legacy fallback cockpit + DamageSmokeAnchor ---
     build_legacy_cockpit_fallback(cockpit, mats)
@@ -1720,8 +1972,10 @@ def bake_geometry_buffers(objects: list[bpy.types.Object], out_dir: str, size: i
         # Tags: 0=fuselage, 1=wing/fillet, 2=tailplane/fin, 3=nacelles,
         #       4=canopy_frame, 5=control_surfaces, 6=gear_door
         name = obj.name
-        if name.startswith("Fuselage"):
+        if name.startswith("Fuselage") or name == "GearStowedCoverTail":
             base_tag = 0
+        elif name.startswith("GearStowedCover"):
+            base_tag = 1
         elif name in ("Rudder", "ElevatorL", "ElevatorR", "FlapL", "FlapR", "AileronL", "AileronR"):
             base_tag = 5
         elif name.startswith(("Canopy", "Rail", "Windscreen", "Hood")):
