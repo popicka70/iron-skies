@@ -38,7 +38,7 @@ from pathlib import Path
 
 import bmesh
 import bpy
-from mathutils import Vector
+from mathutils import Matrix, Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -249,6 +249,59 @@ def parent_keep(child, parent):
     bpy.context.view_layer.update()
     child.parent = parent
     child.matrix_parent_inverse = parent.matrix_world.inverted()
+
+
+def _create_ext_turret(
+    station_id: str,
+    pivot_bl: tuple[float, float, float],
+    rest_az_deg: float,
+    rest_el_deg: float,
+    collection,
+    parent: bpy.types.Object | None = None,
+):
+    """Create canonical Spec 0095 exterior nodes:
+    ExteriorHideCap_<id> -> ExteriorTurretYaw_<id> -> ExteriorTurretPitch_<id>.
+    """
+    cap = empty(f"ExteriorHideCap_{station_id}", pivot_bl, collection)
+    if parent is not None:
+        parent_keep(cap, parent)
+    yaw = empty(f"ExteriorTurretYaw_{station_id}", (0.0, 0.0, 0.0), collection)
+    yaw.rotation_euler = (0.0, 0.0, -math.radians(rest_az_deg))
+    yaw.parent = cap
+    pitch = empty(f"ExteriorTurretPitch_{station_id}", (0.0, 0.0, 0.0), collection)
+    pitch.rotation_euler = (math.radians(rest_el_deg), 0.0, 0.0)
+    pitch.parent = yaw
+    bpy.context.view_layer.update()
+    return cap, yaw, pitch
+
+
+def _attach_grouped_local(
+    prefix: str,
+    parts: list[bpy.types.Object],
+    parent: bpy.types.Object,
+    collection,
+) -> list[bpy.types.Object]:
+    """Join parts by single material and bake them into `parent`'s local frame."""
+    by_mat: dict[str, list[bpy.types.Object]] = {}
+    for obj in parts:
+        if obj.type != "MESH":
+            continue
+        mname = obj.material_slots[0].material.name if obj.material_slots and obj.material_slots[0].material else "mat"
+        by_mat.setdefault(mname, []).append(obj)
+    bpy.context.view_layer.update()
+    inv = parent.matrix_world.inverted()
+    created: list[bpy.types.Object] = []
+    for mname, group in by_mat.items():
+        obj = maybe_join(f"{prefix}_{mname}", group, collection)
+        obj.data.transform(inv @ obj.matrix_world)
+        obj.matrix_world = parent.matrix_world.copy()
+        obj.parent = parent
+        obj.matrix_parent_inverse = Matrix.Identity(4)
+        obj.location = (0.0, 0.0, 0.0)
+        obj.rotation_euler = (0.0, 0.0, 0.0)
+        obj.scale = (1.0, 1.0, 1.0)
+        created.append(obj)
+    return created
 
 
 def maybe_join(name: str, parts: list[bpy.types.Object], collection) -> bpy.types.Object:
@@ -735,8 +788,11 @@ def build_exterior_flight_deck(exterior, mats):
 def build_bombardier_nose(exterior, mats):
     """Clear glazed B-25J Plexiglas bombardier nose (s = 0.02..2.00) with multi-pane
     framing, flat optical bomb-aiming window, ANA 611 Interior Green floor,
-    bombardier kneeling pad, Norden M-9 bombsight & flexible .50-cal M2 nose gun.
+    bombardier kneeling pad, Norden M-9 bombsight & articulated flexible .50-cal M2 nose gun.
     """
+    cap_bomb = empty("ExteriorHideCap_bombardier", (0.0, 4.75, 0.08), exterior)
+    before_bomb = set(collection_objects(exterior))
+
     # Rear nose compartment bulkhead just forward of watertight Fuselage cap at s = 1.999
     y_aft = _y(1.985)
     _, top_a, bot_a, mid_a = fuselage_station_at(y_aft)
@@ -769,16 +825,17 @@ def build_bombardier_nose(exterior, mats):
             0.012, exterior, mats["interior"], sides=5,
         )
 
-    # Detailed Norden M-9 bombsight on articulated pedestal right behind optical aiming panel
+    # Detailed Norden M-9 bombsight tucked low over optical panel (clear of nose gun sightline!)
     y_norden = _y(0.68)
     _, _, bot_n, mid_n = fuselage_station_at(y_norden)
-    cylinder("NordenPost", (0.0, y_norden, bot_n + 0.28), 0.022, 0.28,
+    n_dz = -0.10
+    cylinder("NordenPost", (0.0, y_norden, bot_n + 0.22), 0.022, 0.20,
              exterior, mats["metal_strut"], vertices=8)
-    box("NordenStabilizer", (0.0, y_norden + 0.05, mid_n - 0.06), (0.16, 0.18, 0.13),
+    box("NordenStabilizer", (0.0, y_norden + 0.05, mid_n - 0.06 + n_dz), (0.16, 0.18, 0.12),
         exterior, mats["cockpit_dark"])
-    box("NordenSightHead", (0.0, y_norden + 0.10, mid_n + 0.06), (0.13, 0.15, 0.13),
+    box("NordenSightHead", (0.0, y_norden + 0.10, mid_n + 0.04 + n_dz), (0.13, 0.15, 0.11),
         exterior, mats["metal_hub"])
-    cylinder("NordenTelescope", (0.0, y_norden + 0.19, mid_n + 0.06), 0.026, 0.12,
+    cylinder("NordenTelescope", (0.0, y_norden + 0.19, mid_n + 0.04 + n_dz), 0.024, 0.12,
              exterior, mats["cockpit_dark"], axis=(0, 1, 0), vertices=10)
 
     # Clear blown Plexiglas B-25J bombardier nose cone (exact section_ring envelope!)
@@ -808,12 +865,23 @@ def build_bombardier_nose(exterior, mats):
                 exterior, mats["glass_clear"], smooth=False)
     clean_tube("OpticalPanelFrame", opt_pts + opt_pts[:1], 0.012, exterior, mats["frame_ext"], sides=6)
 
-    # Flexible .50-cal M2 Browning nose gun in ball mount (kept inside drawn nose envelope!)
+    bomb_parts = [o for o in collection_objects(exterior) if o not in before_bomb and o.type == "MESH"]
+    _attach_grouped_local("ExtBombardierNose", bomb_parts, cap_bomb, exterior)
+
+    # Articulated flexible .50-cal M2 Browning nose gun (child of ExteriorHideCap_bombardier
+    # so both `bombardier` and `nose` first-person views hide the exterior gun cleanly!)
+    _cap_nose, _yaw_nose, pitch_nose = _create_ext_turret(
+        "nose", (0.0, 4.71, 0.11), rest_az_deg=0.0, rest_el_deg=0.0,
+        collection=exterior, parent=cap_bomb,
+    )
+    before_nose = set(collection_objects(exterior))
     ny = _y(0.86)
     _, _, _, mid_g = fuselage_station_at(ny)
-    build_m2_gun("NoseGun", (0.0, ny, mid_g + 0.04), (0.0, _y(0.03), mid_g + 0.02), exterior, mats)
-    cylinder("NoseGunBallMount", (0.0, _y(0.14), mid_g + 0.02), 0.048, 0.036,
+    build_m2_gun("NoseGun", (0.0, ny, mid_g + 0.04), (0.0, _y(0.03), mid_g + 0.04), exterior, mats)
+    cylinder("NoseGunBallMount", (0.0, _y(0.14), mid_g + 0.04), 0.048, 0.036,
              exterior, mats["metal_strut"], axis=(0, 1, 0), vertices=12)
+    nose_gun_parts = [o for o in collection_objects(exterior) if o not in before_nose and o.type == "MESH"]
+    _attach_grouped_local("ExtNoseGun", nose_gun_parts, pitch_nose, exterior)
 
 
 # ---------------------------------------------------------------------------
@@ -1654,6 +1722,14 @@ def build_turrets_guns_and_details(exterior, mats):
     _, d_top, _, _ = fuselage_station_at(dy)
     d_base_z = d_top - 0.04
     d_h = 0.36
+    # Static fuselage mounting collar stays visible even in first-person dorsal view
+    cylinder("DorsalTurretCollar", (0.0, dy, d_base_z + 0.02), 0.57, 0.075,
+             exterior, mats["metal_strut"], axis=(0, 0, 1), vertices=26)
+
+    _cap_top, yaw_top, pitch_top = _create_ext_turret(
+        "top", (0.0, 1.06, 1.58), rest_az_deg=180.0, rest_el_deg=0.0, collection=exterior,
+    )
+    before_top_yaw = set(collection_objects(exterior))
     dorsal_rings = [
         [(0.54 * w * math.cos(a), dy + 0.56 * w * math.sin(a), d_base_z + h * d_h)
          for a in (i * math.tau / 26 for i in range(26))]
@@ -1661,8 +1737,6 @@ def build_turrets_guns_and_details(exterior, mats):
     ]
     loft("DorsalTurretGlass", dorsal_rings, exterior, mats["glass_clear"],
          cap_start=False, cap_end=True, split_angle_deg=50.0)
-    cylinder("DorsalTurretCollar", (0.0, dy, d_base_z + 0.02), 0.57, 0.075,
-             exterior, mats["metal_strut"], axis=(0, 0, 1), vertices=26)
     clean_tube("DorsalTurretSill", dorsal_rings[0] + dorsal_rings[0][:1], 0.017,
                exterior, mats["frame_ext"], sides=6)
     clean_tube("DorsalTurretMidRing", dorsal_rings[2] + dorsal_rings[2][:1], 0.011,
@@ -1670,22 +1744,38 @@ def build_turrets_guns_and_details(exterior, mats):
     for idx in (0, 6, 13, 19):
         clean_tube(f"DorsalTurretBow{idx}", [ring[idx] for ring in dorsal_rings], 0.011,
                    exterior, mats["frame_ext"], sides=6)
-    # Interior gun cradle, twin ammo boxes, gunner helmet & twin .50-cal M2 Brownings
     box("DorsalTurretCradle", (0.0, dy, d_base_z + 0.09), (0.42, 0.26, 0.14),
         exterior, mats["cockpit_dark"])
     for side in (-1.0, 1.0):
         box(f"DorsalAmmoBox{side:+.0f}", (side * 0.26, dy + 0.02, d_base_z + 0.11),
             (0.11, 0.24, 0.14), exterior, mats["interior"])
-        build_m2_gun(
-            f"DorsalGun{side:+.0f}",
-            (side * 0.10, dy - 0.04, d_base_z + 0.20),
-            (side * 0.11, dy - 0.86, d_base_z + 0.16),
-            exterior, mats,
-        )
     cylinder("DorsalGunnerHelmet", (0.0, dy + 0.08, d_base_z + 0.17), 0.075, 0.105,
              exterior, mats["leather"], axis=(0, 0, 1), vertices=10)
+    _attach_grouped_local(
+        "ExtTopDome",
+        [o for o in collection_objects(exterior) if o not in before_top_yaw and o.type == "MESH"],
+        yaw_top, exterior,
+    )
 
-    # --- 2. Glazed Bell M-6/M-7 Rear Tail-Gunner Turret (s = 15.45..16.05) ---
+    before_top_pitch = set(collection_objects(exterior))
+    for side in (-1.0, 1.0):
+        build_m2_gun(
+            f"DorsalGun{side:+.0f}",
+            (side * 0.10, dy - 0.04, d_base_z + 0.19),
+            (side * 0.10, dy - 0.86, d_base_z + 0.19),
+            exterior, mats,
+        )
+    _attach_grouped_local(
+        "ExtTopGuns",
+        [o for o in collection_objects(exterior) if o not in before_top_pitch and o.type == "MESH"],
+        pitch_top, exterior,
+    )
+
+    # --- 2. Glazed Bell M-7 Rear Tail-Gunner Compartment (s = 15.45..16.05) ---
+    cap_tail, _yaw_tail, pitch_tail = _create_ext_turret(
+        "tail", (0.0, -9.87, 0.49), rest_az_deg=180.0, rest_el_deg=0.0, collection=exterior,
+    )
+    before_tail_cap = set(collection_objects(exterior))
     ty0 = _y(TAIL_TURRET_S + 0.01)
     _, top_t0, bot_t0, mid_t0 = fuselage_station_at(ty0)
     inset_bulkhead("TailTurretBulkhead", TAIL_TURRET_S + 0.01, bot_t0 + 0.03, top_t0 - 0.03, 0.018,
@@ -1722,18 +1812,36 @@ def build_turrets_guns_and_details(exterior, mats):
                    exterior, mats["frame_ext"], sides=5)
     box("TailTurretCradle", (0.0, _y(15.65), mid_t0 + 0.05), (0.24, 0.34, 0.22),
         exterior, mats["cockpit_dark"])
+    _attach_grouped_local(
+        "ExtTailCap",
+        [o for o in collection_objects(exterior) if o not in before_tail_cap and o.type == "MESH"],
+        cap_tail, exterior,
+    )
+
+    before_tail_guns = set(collection_objects(exterior))
     for side in (-1.0, 1.0):
         build_m2_gun(
             f"TailGun{side:+.0f}",
-            (side * 0.080, _y(15.68), mid_t0 + 0.12),
-            (side * 0.092, _y(16.07), mid_t0 + 0.08),
+            (side * 0.080, _y(15.68), mid_t0 + 0.10),
+            (side * 0.080, _y(16.07), mid_t0 + 0.10),
             exterior, mats,
         )
+    _attach_grouped_local(
+        "ExtTailGuns",
+        [o for o in collection_objects(exterior) if o not in before_tail_guns and o.type == "MESH"],
+        pitch_tail, exterior,
+    )
 
-    # --- 3. Staggered Waist Gun Windows & Flexible .50-cal M2 Waist Guns ---
+    # --- 3. Staggered Waist Gun Windows & Articulated Flexible .50-cal M2 Waist Guns ---
     # Historically staggered aft of the wing trailing edge (port s=8.20, stbd s=8.60)
     # and 100% clear of the NO-J squadron codes (Y = -3.42..-3.88)!
-    for sign, side, ws in ((-1.0, "L", WAIST_GUN_PORT_S), (1.0, "R", WAIST_GUN_STBD_S)):
+    for sign, side, sid, ws, piv_bl, rest_az in (
+        (-1.0, "L", "waist_l", WAIST_GUN_PORT_S, (-0.80, -2.31, 0.39), -120.0),
+        (1.0, "R", "waist_r", WAIST_GUN_STBD_S, (0.80, -2.71, 0.39), 120.0),
+    ):
+        cap_w, _yaw_w, pitch_w = _create_ext_turret(
+            sid, piv_bl, rest_az_deg=rest_az, rest_el_deg=0.0, collection=exterior,
+        )
         wy = _y(ws)
         _, _, _, mid_w = fuselage_station_at(wy)
 
@@ -1744,16 +1852,27 @@ def build_turrets_guns_and_details(exterior, mats):
             z_p = mw - 0.04 + 0.32 * v
             return (fuselage_side_x(y_p, z_p, sign, offset=off), y_p, z_p)
 
+        before_w_cap = set(collection_objects(exterior))
         curved_patch(f"WaistWinBack{side}", lambda u, v, f=_waist_pt: f(u, v, off=0.004),
                      exterior, mats, pane="dark_ext", div=2, frame_r=0.0)
         curved_patch(f"WaistWin{side}", lambda u, v, f=_waist_pt: f(u, v, off=0.013),
                      exterior, mats, pane="window", div=2, frame_r=0.010)
+        _attach_grouped_local(
+            f"ExtWaistWin{side}",
+            [o for o in collection_objects(exterior) if o not in before_w_cap and o.type == "MESH"],
+            cap_w, exterior,
+        )
+
+        before_w_gun = set(collection_objects(exterior))
+        az_r = math.radians(rest_az)
         gx = fuselage_side_x(wy, mid_w + 0.12, sign, offset=0.01)
-        build_m2_gun(
-            f"WaistGun{side}",
-            (gx - sign * 0.04, wy + 0.04, mid_w + 0.12),
-            (gx + sign * 0.28, wy - 0.52, mid_w + 0.08),
-            exterior, mats,
+        p0 = (gx - sign * 0.04, wy + 0.04, mid_w + 0.12)
+        p1 = (p0[0] + 0.68 * math.sin(az_r), p0[1] + 0.68 * math.cos(az_r), mid_w + 0.12)
+        build_m2_gun(f"WaistGun{side}", p0, p1, exterior, mats)
+        _attach_grouped_local(
+            f"ExtWaistGun{side}",
+            [o for o in collection_objects(exterior) if o not in before_w_gun and o.type == "MESH"],
+            pitch_w, exterior,
         )
 
     # --- 4. Four Fixed Side-Fuselage .50-cal Cheek Package Gun Blisters ---
@@ -1828,16 +1947,17 @@ def build_turrets_guns_and_details(exterior, mats):
         exterior, mats["metal_hub"], cap_start=True, cap_end=True, split_angle_deg=44.0,
     )
 
-    # Radio aerial mast aft of cockpit (s = 3.85) & twin HF wires to both twin fins!
+    # Radio aerial mast aft of cockpit (s = 3.85), offset starboard (+0.26 m) to clear Bendix dorsal sightline!
     my = _y(3.85)
-    mast_top = (0.0, my - 0.10, CANOPY_TOP(my) + 0.38)
-    cylinder_between("AntennaMast", (0.0, my, CANOPY_TOP(my) - 0.02), mast_top,
+    mast_x = 0.26
+    mast_top = (mast_x, my - 0.10, CANOPY_TOP(my) + 0.34)
+    cylinder_between("AntennaMast", (mast_x, my, CANOPY_TOP(my) - 0.04), mast_top,
                      0.014, exterior, mats["dark_ext"], vertices=8)
     for sign, suffix in ((-1.0, "L"), (1.0, "R")):
         fin_anchor = (sign * (TAIL_SPAN_HALF - 0.10), _y(14.10), 2.66)
         clean_tube(
             f"AntennaWire{suffix}",
-            [mast_top, (sign * 1.45, _y(8.8), 2.15), fin_anchor],
+            [mast_top, (sign * 1.45, _y(8.8), 2.22), fin_anchor],
             0.0042, exterior, mats["dark_ext"], sides=5,
         )
 
@@ -2074,7 +2194,8 @@ def consolidate(exterior, mats):
         part
         for obj in objects
         if obj.name.startswith((
-            "Propeller", "Gear", "FlapL", "FlapR", "Aileron", "Rudder", "Elevator", "CanopyFrameLegacy"
+            "Propeller", "Gear", "FlapL", "FlapR", "Aileron", "Rudder", "Elevator",
+            "CanopyFrameLegacy", "ExteriorHideCap", "ExteriorTurretYaw", "ExteriorTurretPitch",
         ))
         for part in descendants(obj)
     }
@@ -2199,22 +2320,29 @@ def main():
         assign_fast_uvs(others)
 
         ao_path = str(textures / "b25j_camo_ao.png")
-        cache_dir = os.path.expanduser("~/.cache/iron-skies/b25j-exterior-pbr/skin_bake")
-        os.makedirs(cache_dir, exist_ok=True)
-
-        bake_atlas_ao(painted, ao_path, size=2048)
-        shutil.copyfile(ao_path, os.path.join(cache_dir, "ao_raw.png"))
-        bake_geometry_buffers(painted, cache_dir, size=4096)
-
-        subprocess.run(
-            [
-                "python3",
-                str(Path(__file__).resolve().parent / "build_b25j_skin.py"),
-                cache_dir,
-                str(textures),
-            ],
-            check=True,
+        reuse_skin = (
+            os.getenv("REUSE_EXISTING_SKIN") == "1"
+            and all((textures / fn).is_file() for fn in (
+                "b25j_paint_albedo.png", "b25j_camo_normal.png", "b25j_camo_orm.png", "b25j_camo_ao.png"
+            ))
         )
+        if not reuse_skin:
+            cache_dir = os.path.expanduser("~/.cache/iron-skies/b25j-exterior-pbr/skin_bake")
+            os.makedirs(cache_dir, exist_ok=True)
+
+            bake_atlas_ao(painted, ao_path, size=2048)
+            shutil.copyfile(ao_path, os.path.join(cache_dir, "ao_raw.png"))
+            bake_geometry_buffers(painted, cache_dir, size=4096)
+
+            subprocess.run(
+                [
+                    "python3",
+                    str(Path(__file__).resolve().parent / "build_b25j_skin.py"),
+                    cache_dir,
+                    str(textures),
+                ],
+                check=True,
+            )
 
         if os.path.exists(ao_path):
             attach_occlusion(mats["airframe"], ao_path)
