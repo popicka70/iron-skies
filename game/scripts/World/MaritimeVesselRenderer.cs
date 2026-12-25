@@ -198,34 +198,6 @@ public sealed partial class MaritimeVesselRenderer : Node3D
     }
 
     /// <summary>
-    /// Prewarms authored GLB <see cref="MultiMeshInstance3D"/> batches before flight
-    /// (e.g. before <c>Main.CompactHeapForFlight()</c>) to eliminate mid-flight load hitches.
-    /// </summary>
-    public int PrewarmModelBatches(IEnumerable<string> modelPaths)
-    {
-        if (!_initialized || modelPaths is null)
-        {
-            return 0;
-        }
-
-        int warmed = 0;
-        foreach (string path in modelPaths)
-        {
-            if (string.IsNullOrEmpty(path))
-            {
-                continue;
-            }
-
-            if (GetOrCreateModelBatch(path) is not null)
-            {
-                warmed++;
-            }
-        }
-
-        return warmed;
-    }
-
-    /// <summary>
     /// Updates all per-archetype <see cref="MultiMesh"/> transforms relative to the current
     /// <see cref="RenderOrigin"/> cell. Zero heap allocations per frame.
     /// </summary>

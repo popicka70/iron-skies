@@ -330,6 +330,25 @@ public partial class Main : Node3D
         SeedMaritimeTrafficActors(catalogs, date, isContinental);
     }
 
+    /// <summary>All road and rail models (26 files, 9 MB of vertices) while the loading screen is up.</summary>
+    private void PrewarmVehicleModels()
+    {
+        if (_lwCatalogs is null || _noWarmup || GameSettings.TrafficDensity == TrafficDensityPreset.Off)
+        {
+            return;
+        }
+
+        var road = new List<string>();
+        var rail = new List<string>();
+        foreach (VehicleArchetype archetype in _lwCatalogs.Vehicles.Archetypes)
+        {
+            (archetype.Domain == VehicleDomain.Rail ? rail : road).Add(archetype.ModelPath);
+        }
+
+        _groundVehicleRenderer?.PrewarmModelBatches(road);
+        _trainRenderer?.PrewarmModelBatches(rail);
+    }
+
     private void BuildLivingWorldRenderers()
     {
         _railDamageVisual = new RailDamageVisual
@@ -355,6 +374,8 @@ public partial class Main : Node3D
         };
         AddChild(_trainRenderer);
         _trainRenderer.Initialize();
+
+        PrewarmVehicleModels();
 
         _maritimeVesselRenderer = new MaritimeVesselRenderer
         {
