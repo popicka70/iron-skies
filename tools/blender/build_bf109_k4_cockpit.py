@@ -1414,14 +1414,37 @@ def build_canopy(c: Bf109K4ShowcaseCockpit, ext: dict) -> None:
             bp = a.lerp(b, t) + pane_n * 0.0275
             c.disk("Windscreen hex bolt", bp, .0036, .0042, "alloy", 6, tuple(pane_n))
 
-    # Inner face of the rear fairing, hood rear bow to the fuselage opening
-    c.skin("Hood rear fairing liner", [[tuple(p) for p in rear_bow], rear_fairing_ring(len(rear_bow), 0.005, 0.014)],
+    # Inner face of the rear fairing, hood rear bow to the fuselage opening, skirted cleanly into the tub wall
+    rf_ring = rear_fairing_ring(len(rear_bow), 0.005, 0.014)
+    ox_rb_skirt = fuselage_outer_x(rear_y, 0.415, fuse_bvh) - 0.018
+    ox_rf_skirt = fuselage_outer_x(rf_ring[0][1], 0.415, fuse_bvh) - 0.018
+    rb_skirt = [(ox_rb_skirt, rear_y, 0.414), *[tuple(p) for p in rear_bow], (-ox_rb_skirt, rear_y, 0.414)]
+    rf_skirt = [(ox_rf_skirt, rf_ring[0][1], 0.414), *rf_ring, (-ox_rf_skirt, rf_ring[-1][1], 0.414)]
+    c.skin("Hood rear fairing liner", [rb_skirt, rf_skirt],
            "paint", thickness=0.003, smooth=True)
-    shadows.append(c.skin("Cabin shadow rear fairing", [[tuple(p) for p in rear_bow],
-                                                        rear_fairing_ring(len(rear_bow), 0.005, 0.014)], "frame"))
+    shadows.append(c.skin("Cabin shadow rear fairing", [[tuple(p) for p in rear_bow], rf_ring], "frame"))
     # Closes the crescent between the turtledeck bridge and the fairing crown (seen through the head armour glass)
-    crown = [(p[0], p[2]) for p in rear_fairing_ring(41, 0.004, 0.0) if p[2] > 0.60]
-    c.plate("Rear fairing bulkhead", crown, -0.668, 0.004, "paint", 0)
+    # Placed at y=-0.652 (strictly ahead of FuselageRear's y=-0.660 lip) so no exterior back-face arc shows.
+    crown = [(p[0] * 0.97, p[2] - 0.004) for p in rear_fairing_ring(41, 0.006, 0.0) if p[2] > 0.415]
+    c.plate("Rear fairing bulkhead", crown, -0.652, 0.006, "paint", 0)
+
+    # Inner cheek liner covering FuselageCenter's sloping rear shoulder ahead of K-4 rear bow (y=-0.38..-0.48)
+    cheek_stations = (
+        (-0.384, 0.312, 0.442),
+        (-0.418, 0.296, 0.484),
+        (-0.448, 0.282, 0.520),
+        (-0.478, 0.268, 0.556),
+    )
+    for side in (-1, 1):
+        cheek_top, cheek_mid, cheek_bot = [], [], []
+        for cy, cx, cz in cheek_stations:
+            ox_lo = fuselage_outer_x(cy, 0.415, fuse_bvh) - 0.018
+            cheek_top.append((side * (cx + 0.004), cy - 0.004, cz))
+            cheek_mid.append((side * (cx - 0.006), cy + 0.006, max(0.440, cz - 0.004)))
+            cheek_bot.append((side * ox_lo, cy + 0.006, 0.414))
+        c.skin("Rear cheek liner",
+               [cheek_top, cheek_mid, cheek_bot] if side > 0 else [cheek_bot, cheek_mid, cheek_top],
+               "paint", thickness=0.004, smooth=True)
 
     # Roof panel from the cross-bar to the bow (exported with QuarterPanes)
     half = len(fore_bow) // 2
@@ -1452,25 +1475,35 @@ def build_canopy(c: Bf109K4ShowcaseCockpit, ext: dict) -> None:
         c.swept_section("Windscreen roof rail", [tuple(ct), tuple(rail_end)], rail_prof,
                         lambda _p, d=roof_in: d, "frame", split_deg=28.0)
 
-        # Sheet metal below the rail, closed onto the dash arch and the tub wall: nothing but
-        # structure is visible between the glass and the panel or sill.
+        # Sheet metal below the rail, closed onto the dash arch and stepping cleanly OVER the
+        # FuselageCenter (x=0.326, z=0.436) lip down inside the tub wall so zero exterior back-face shows.
         upper_knots = [Vector((side * x, cb.y - 0.006, cb.z - 0.004)) for x in (.100, .150)]
         upper_knots += [cb.lerp(bow_foot, t) + in_dir * 0.004 + Vector((0.0, 0.0, -0.006)) for t in (.0, .2, .4, .6, .8, 1.0)]
+        mid_knots = [Vector((side * x, y, z)) for x, y, z in (
+            (.100, .602, .600), (.150, .602, .577), (.190, .602, .549), (.250, .602, .488), (.308, .602, .440),
+            (.312, .530, .440), (.312, .430, .440), (.312, front_y, .440))]
         lower_knots = [Vector((side * x, y, z)) for x, y, z in (
-            (.100, .602, .600), (.150, .602, .577), (.190, .602, .549), (.250, .602, .488), (.306, .602, .416),
-            (.318, .530, .432), (.320, .430, .434), (.320, front_y, .434))]
+            (.100, .602, .592), (.150, .602, .569), (.190, .602, .541), (.250, .602, .480), (.306, .602, .414),
+            (.306, .530, .414), (.306, .430, .414), (.306, front_y, .414))]
         def _dense(knots):
             return [tuple(p.lerp(q, k / 3.0)) for p, q in zip(knots, knots[1:]) for k in range(3)] + [tuple(knots[-1])]
-        c.skin("Windscreen side fairing", [_dense(upper_knots), _dense(lower_knots)], "frame", thickness=0.004, smooth=True)
+        c.skin("Windscreen side fairing",
+               [_dense(upper_knots), _dense(mid_knots), _dense(lower_knots)] if side > 0
+               else [_dense(lower_knots), _dense(mid_knots), _dense(upper_knots)],
+               "frame", thickness=0.004, smooth=True)
 
-        # Hood sill cap: the glass stands outboard of the tub wall, so bridge coaming to sill rail
-        cap_out, cap_in = [], []
+        # Hood sill cap: L-shelf stepping cleanly OVER FuselageCenter's (x=0.326, z=0.436) lip down inside tub wall
+        cap_out, cap_mid, cap_in = [], [], []
         for ring in hood_rings:
             sill = Vector(ring[0] if side > 0 else ring[-1])
             cap_out.append((sill.x - side * 0.004, sill.y, sill.z + 0.003))
-            wall = fuselage_outer_x(sill.y, 0.425, fuse_bvh) - 0.022
-            cap_in.append((side * wall, sill.y, 0.434))
-        c.skin("Hood sill cap", [cap_out, cap_in], "frame", thickness=0.004, smooth=True)
+            wall_mid = fuselage_outer_x(sill.y, 0.425, fuse_bvh) - 0.015
+            cap_mid.append((side * wall_mid, sill.y, 0.440))
+            wall_in = fuselage_outer_x(sill.y, 0.415, fuse_bvh) - 0.020
+            cap_in.append((side * wall_in, sill.y, 0.414))
+        c.skin("Hood sill cap",
+               [cap_out, cap_mid, cap_in] if side > 0 else [cap_in, cap_mid, cap_out],
+               "frame", thickness=0.004, smooth=True)
 
         # Upper longitudinal hood rail (drawing: side glass and roof glass meet in a riveted frame)
         roof_pts = [r[rail_i if side > 0 else -1 - rail_i] for r in hood_rings]
