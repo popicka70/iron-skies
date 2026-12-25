@@ -18,6 +18,9 @@ You change files; `tools/workflow/loop.py` measures and decides. Do not judge yo
    python3 tools/workflow/loop.py start cockpit-geometry --set aircraft=me262-a1a --set builder=me262
    ```
 
+   DONE at the start means only that this metric is satisfied. Check that every object in the config was
+   measured and look at the picture (step 4) before you report success; `cockpit-see-through` finds holes
+   that `cockpit-geometry` does not.
 3. Repeat until it prints DONE or STOP:
    - Take the largest cause from the last log. Make **one** small change for it.
    - `python3 tools/workflow/loop.py step -m "<what and why>"`. If a step takes minutes, run it with
