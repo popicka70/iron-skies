@@ -1318,9 +1318,9 @@ def build_tub(c: Me262ShowcaseCockpit, ext: dict) -> None:
 
     # Forward nose-deck & cowl fairing sealing from main panel coaming (y=+0.04) to FuselageFront (+0.540)
     cowl_ys = [0.14, 0.22, 0.30, 0.38, 0.43, 0.47, 0.50, 0.538]
-    cowl_rings = []
     n_cx = 21
-    for cy in cowl_ys:
+
+    def cowl_row(cy: float) -> list[tuple[float, float, float]]:
         sz = _sill_z_at(cy)
         sx = max(0.12, fuselage_outer_x(cy, sz, fuse_bvh) - 0.014)
         if cy <= 0.43:
@@ -1335,8 +1335,16 @@ def build_tub(c: Me262ShowcaseCockpit, ext: dict) -> None:
             x = u * sx
             z_prof = sz + (zc - sz) * max(0.0, 1.0 - u * u) ** 0.75
             row.append(_clamp_inside_hull(x, cy, z_prof, hull_bvh, margin=0.010))
-        cowl_rings.append(row)
+        return row
+
+    cowl_rings = [cowl_row(cy) for cy in cowl_ys]
     c.skin("Forward cowl deck closure", cowl_rings, "paint", thickness=0.005, smooth=True)
+    # The panel steps down to starboard, so above the engine gauges the pilot looks under the deck.
+    # This shroud closes the nose bay right behind the panel, up to the deck.
+    shroud_top = cowl_row(0.170)[1:-1]
+    c.plate("Nose bay shroud behind panel",
+            [(shroud_top[0][0], 0.300), (shroud_top[-1][0], 0.300)] + [(p[0], p[2] - 0.001) for p in reversed(shroud_top)],
+            0.170, .006, "paint", .001)
 
     # Sloped inner cheek liner walls narrowing the trapezoidal bay away from outer wing-root fairing pockets
     for side in (-1, 1):
