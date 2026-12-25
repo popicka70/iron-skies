@@ -48,6 +48,7 @@ AIRCRAFT_REL = Path("game/assets/aircraft")
 HEAVY_BOMBERS = frozenset({"b17g", "b24j", "lancaster-b1", "halifax-b3"})
 MEDIUM_MULTICREW = frozenset({"b25j", "b26b", "wellington-bx", "he111-h16", "ju88-a4", "ju52-3m", "c47"})
 SMALL_MULTICREW = frozenset({"a20g", "bf110-g4", "mosquito-fb6"})
+SHARED_COCKPIT_ONLY_MULTICREW = frozenset({"mosquito-fb6"})
 MULTICREW_AIRCRAFT = HEAVY_BOMBERS | MEDIUM_MULTICREW | SMALL_MULTICREW
 
 BUDGET_HEAVY_BYTES = int(6.5 * 1024 * 1024)
@@ -444,7 +445,10 @@ def _validate_crew_json(aid: str, crew_data: dict[str, Any]) -> tuple[list[str],
         pos = st.get("planformNormPos")
         if pos is not None and (not isinstance(pos, list) or len(pos) != 2 or not all(isinstance(v, (int, float)) for v in pos)):
             errors.append(f"{aid}: crew.json station '{sid}' invalid planformNormPos {pos!r}")
-        if kind in ("observer", "bombardier"):
+        eye = st.get("eyeBody")
+        if eye is not None and (not isinstance(eye, list) or len(eye) != 3 or not all(isinstance(v, (int, float)) for v in eye)):
+            errors.append(f"{aid}: crew.json station '{sid}' invalid eyeBody {eye!r}")
+        if kind in ("observer", "bombardier") and not bool(st.get("usesSharedCockpit", False)):
             extra_ids.append(sid)
     return errors, extra_ids
 
@@ -708,7 +712,12 @@ def check_aircraft_dir(
 
     # Rule 4: <id>_stations.glb hierarchy, budget & sightline raycasts
     has_bomb = _has_dedicated_bombardier(bombing)
-    needs_stations_glb = (aid in MULTICREW_AIRCRAFT) or len(mounts) > 0 or has_bomb or len(observer_ids) > 0
+    needs_stations_glb = (
+        (aid in MULTICREW_AIRCRAFT and aid not in SHARED_COCKPIT_ONLY_MULTICREW)
+        or len(mounts) > 0
+        or has_bomb
+        or len(observer_ids) > 0
+    )
     if glb_exists:
         errors.extend(validate_stations_glb(aid, glb_path, mounts, has_bombardier=has_bomb, observer_ids=observer_ids))
     elif require_all and needs_stations_glb:

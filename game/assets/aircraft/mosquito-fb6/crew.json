@@ -1,0 +1,25 @@
+{
+  "stations": [
+    {
+      "id": "pilot",
+      "kind": "Pilot",
+      "crewMemberId": "pilot",
+      "displayNameKey": "crew.station.pilot",
+      "requiresLeavingPilotSeat": false,
+      "usesSharedCockpit": true,
+      "eyeBody": [0.905, -0.238, -0.850],
+      "planformNormPos": [0.44, 0.30]
+    },
+    {
+      "id": "navigator",
+      "kind": "Observer",
+      "crewMemberId": "navigator",
+      "displayNameKey": "crew.station.navigator",
+      "requiresLeavingPilotSeat": true,
+      "usesSharedCockpit": true,
+      "isOpenSlipstream": false,
+      "eyeBody": [0.790, 0.258, -0.835],
+      "planformNormPos": [0.56, 0.34]
+    }
+  ]
+}

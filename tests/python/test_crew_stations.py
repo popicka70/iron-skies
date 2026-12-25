@@ -331,13 +331,42 @@ class CrewStationsValidatorTests(unittest.TestCase):
     def test_require_all_enforces_multicrew_glbs_but_skips_single_seat_fighters(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
-            for aid in ("spitfire-mk9", "a20g"):
+            for aid in ("spitfire-mk9", "a20g", "mosquito-fb6"):
                 d = root / "game" / "assets" / "aircraft" / aid
                 d.mkdir(parents=True)
                 (d / "aircraft.json").write_text("{}", encoding="utf-8")
+            (root / "game" / "assets" / "aircraft" / "mosquito-fb6" / "crew.json").write_text(json.dumps({
+                "stations": [
+                    {"id": "pilot", "kind": "Pilot", "usesSharedCockpit": True, "planformNormPos": [0.44, 0.30]},
+                    {"id": "navigator", "kind": "Observer", "usesSharedCockpit": True, "eyeBody": [0.79, 0.258, -0.835], "planformNormPos": [0.56, 0.34]},
+                ]
+            }), encoding="utf-8")
             errs, _, _ = ccs.check_fleet(root, require_all=True)
             self.assertEqual(len(errs), 1, errs)
             self.assertIn("a20g_stations.glb", errs[0])
+
+    def test_shared_cockpit_observer_skipped_from_stations_glb_node_check(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            ad = Path(td) / "c47"
+            (ad / "model").mkdir(parents=True)
+            (ad / "aircraft.json").write_text("{}", encoding="utf-8")
+            (ad / "crew.json").write_text(json.dumps({
+                "stations": [
+                    {"id": "pilot", "kind": "Pilot", "usesSharedCockpit": True, "planformNormPos": [0.44, 0.13]},
+                    {"id": "copilot", "kind": "Observer", "usesSharedCockpit": True, "eyeBody": [4.48, 0.34, -1.22], "planformNormPos": [0.56, 0.13]},
+                    {"id": "navigator_astrodome", "kind": "Observer", "usesSharedCockpit": False, "eyeBody": [2.9, 0.0, -1.78], "planformNormPos": [0.50, 0.21]},
+                ]
+            }), encoding="utf-8")
+            # GLB intentionally omits Station_copilot_Root (reuses c47_cockpit.glb!) and has only navigator_astrodome.
+            nodes = [
+                {"name": "Station_navigator_astrodome_Root", "translation": [0.0, 1.59, -2.9], "children": [1]},
+                {"name": "EyeTrack_navigator_astrodome", "translation": [0.0, 0.19, 0.0]},
+            ]
+            _write_synthetic_glb(ad / "model" / "c47_stations.glb", nodes)
+            errs, warns, has_glb = ccs.check_aircraft_dir(ad, require_all=True)
+            self.assertTrue(has_glb)
+            self.assertEqual(errs, [], f"expected shared-cockpit copilot skipped, got {errs}")
+            self.assertEqual(warns, [])
 
     def test_kit_showcase_glb_passes_standalone_if_present(self) -> None:
         showcase = Path.home() / ".cache/iron-skies/kit-builder/selftest/kit_showcase.glb"
