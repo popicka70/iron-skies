@@ -79,9 +79,9 @@
     "displacementL": 35.08,
     "firingOrder": [1, 8, 5, 10, 3, 7, 6, 11, 2, 9, 4, 12],
     "exhaust": "stubs",
-    "outletCount": 12,
-    "outletDiameterM": 0.038,
-    "outletNote": "Klimov M-105PF six individual ejector stubs per bank.",
+    "outletCount": 8,
+    "outletDiameterM": 0.0465,
+    "outletNote": "Klimov M-105PF four grouped outlets per bank (1+2+2+1 cylinders); diameter keeps the bore area of twelve 38 mm stubs.",
     "propRatio": 0.666,
     "blades": 3,
     "boostDrive": "gear",
@@ -109,7 +109,7 @@
   "gearTravelSeconds": 9.0,
   "gear": [
     {
-      "contact": [0.7077, -1.4950, 1.8600],
+      "contact": [0.8687, -1.4950, 1.5600],
       "spring": 98000,
       "damping": 22500,
       "maxCompression": 0.42,
@@ -119,7 +119,7 @@
       "reboundDampingMultiplier": 2.6
     },
     {
-      "contact": [0.7077, 1.4950, 1.8600],
+      "contact": [0.8687, 1.4950, 1.5600],
       "spring": 98000,
       "damping": 22500,
       "maxCompression": 0.42,
@@ -129,7 +129,7 @@
       "reboundDampingMultiplier": 2.6
     },
     {
-      "contact": [-4.0595, 0.0, 0.6600],
+      "contact": [-4.4145, 0.0, 0.6150],
       "spring": 52000,
       "damping": 7800,
       "maxCompression": 0.40,
