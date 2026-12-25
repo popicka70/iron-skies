@@ -54,11 +54,11 @@ P0 looks broken at chase distance, P1 is recognisably the wrong shape, P2 is det
 - [ ] **Y3-9** (P2) no aerial wire from fin to canopy; canopy cross-section too round; ragged propeller blade edges; oil-cooler inlets stand proud of the wing root.
 
 ### La-5FN
-- [ ] **LA1** (P0) torn, jagged geometry at the exhaust opening on both sides. Photos la5fn-4 and la5fn-6 show a clean rectangular flap and a flat plate.
-- [ ] **LA2** (P1) fuselage spine behind the canopy 0.18 to 0.23 m too low (two drawings).
-- [ ] **LA3** (P1) the front of the fin ends in a loose point standing off the fuselage instead of a small smooth fillet.
-- [ ] **LA4** (P1) cowling side panels are ribbed like corrugated sheet; the real panels are smooth.
-- [ ] **LA5** (P2) rudder and lower tail are bluish against a dark fin; canopy cross-section too round.
+- [x] **LA1** (P0) torn, jagged geometry at the exhaust opening on both sides. Photos la5fn-4 and la5fn-6 show a clean rectangular flap and a flat plate.
+- [x] **LA2** (P1) fuselage spine behind the canopy 0.18 to 0.23 m too low (two drawings).
+- [x] **LA3** (P1) the front of the fin ends in a loose point standing off the fuselage instead of a small smooth fillet.
+- [x] **LA4** (P1) cowling side panels are ribbed like corrugated sheet; the real panels are smooth.
+- [x] **LA5** (P2) rudder and lower tail are bluish against a dark fin; canopy cross-section too round.
 
 ### Pe-2FT
 - [x] **PE1** (P1) engine nacelles about 55% too wide (1.36 m against 0.85 to 0.88 m); spinners about 20% too large.
@@ -70,19 +70,19 @@ P0 looks broken at chase distance, P1 is recognisably the wrong shape, P2 is det
 - [x] **PE7** (data) both fixed guns named their shell mass `projectileMass`, a key the loader ignores, so they fired massless rounds without recoil. `RecoilTests` now checks every shipped fixed gun.
 
 ### P-39Q-15
-- [ ] **P39-1** (P1) the wing-root fillet splits behind the wing into two loose fins on each side. Photo p39q-8 shows one smooth fillet.
-- [ ] **P39-2** (P1) radiator inlets are two dark plates hanging under the leading edge. The real ones are openings in it, two per side (p39q-1).
-- [ ] **P39-3** (P2) aerial mast 0.44 m too far aft and too short; wing gun pods about 0.57 m too far inboard.
-- [ ] **P39-4** (P2) square bump on top of the fin; stretched texture at the base of the rudder.
-- [ ] **P39-5** (P2) nose leg about 0.14 m too short and main legs 0.16 m too long, so it sits level instead of slightly nose-up (one drawing, medium confidence).
+- [x] **P39-1** (P1) the wing-root fillet splits behind the wing into two loose fins on each side. Photo p39q-8 shows one smooth fillet.
+- [x] **P39-2** (P1) radiator inlets are two dark plates hanging under the leading edge. The real ones are openings in it, two per side (p39q-1).
+- [x] **P39-3** (P2) aerial mast 0.44 m too far aft and too short; wing gun pods about 0.57 m too far inboard.
+- [x] **P39-4** (P2) square bump on top of the fin; stretched texture at the base of the rudder.
+- [x] **P39-5** (P2) nose leg about 0.14 m too short and main legs 0.16 m too long, so it sits level instead of slightly nose-up (one drawing, medium confidence).
 
 ### Yak-9D
-- [ ] **Y9-1** (P1) aerial mast 1.28 m too far aft and leaning back about 45 degrees. The real one is upright, right behind the canopy, with a wire to the fin (yak9d-4).
-- [ ] **Y9-2** (P1) rear canopy is a cage of many frames; the real one is mostly clear.
-- [ ] **Y9-3** (P2) exhausts are six equal stubs; the drawing and photo yak9d-4 show four grouped outlets.
-- [ ] **Y9-4** (P2) bulbous wingtip lamps (23 x 15 cm) where the drawing has thin flush ones.
-- [ ] **Y9-5** (P2) jagged white edges on propeller tips and below the canopy frame; hard rectangular patches in the paint; fabric ribbing too strong.
-- [ ] **Y9-6** (P2) main legs about 0.3 m longer and tailwheel about 0.35 m further forward than the drawing (one drawing, low confidence).
+- [x] **Y9-1** (P1) aerial mast 1.28 m too far aft and leaning back about 45 degrees. The real one is upright, right behind the canopy, with a wire to the fin (yak9d-4).
+- [x] **Y9-2** (P1) rear canopy is a cage of many frames; the real one is mostly clear.
+- [x] **Y9-3** (P2) exhausts are six equal stubs; the drawing and photo yak9d-4 show four grouped outlets.
+- [x] **Y9-4** (P2) bulbous wingtip lamps (23 x 15 cm) where the drawing has thin flush ones.
+- [x] **Y9-5** (P2) jagged white edges on propeller tips and below the canopy frame; hard rectangular patches in the paint; fabric ribbing too strong.
+- [x] **Y9-6** (P2) main legs about 0.3 m longer and tailwheel about 0.35 m further forward than the drawing (one drawing, low confidence).
 
 
 ## Verification
@@ -100,3 +100,4 @@ P0 looks broken at chase distance, P1 is recognisably the wrong shape, P2 is det
 
 - 2026-12-25: Created from the review.
 - 2026-12-25: IL1 to IL9 fixed. Added PE7 from the review document, which this list had missed.
+- 2026-12-25: PE1 to PE6, P39-1 to P39-5, LA1 to LA5 and Y9-1 to Y9-6 fixed. Y9-6 and P39-5 were low and medium confidence; photographs supported both. The P-39's nose-up stance exposed a wrong sign in `TakeoffPilot` and `AirTrafficPilot`, fixed with a test.
