@@ -1,5 +1,5 @@
 {
-  "notes": "Messerschmitt Bf 110 G-4/R6 rear gunner. One flexible MG 81Z twin 7.92 mm machine gun in the rear cockpit, firing aft over the canopy. The G-4 three-crew night fighter carried the radio/radar operator and a rear gunner; the RAF Museum's W.Nr. 730301 is a G-4/R6 with the rear gun position. Body frame +X forward, +Y right, +Z down, origin at the CoG. The gun data are the standard MG 81 values used by the Ju 88 A-4 mount (760 m/s, 1,600 rpm for the twin, 0.0115 kg projectile, damage 2.5 on the existing scale); the ammunition load is 1,700 rounds (850 per barrel) and the arc/traverse are engineering estimates of the hand-held mount, not a gunner's-manual figure.",
+  "notes": "Messerschmitt Bf 110 G-4/R6 (RAF Museum W.Nr. 730301, D5+RL, 1./NJG 3; ADR-0057 / Spec 0106) rear Heckstand gunner. One flexible twin 7.92 mm MG 81Z on a GSL-K 81Z curved sliding-rail mount firing aft from the open rear canopy slot. Ammunition is 850 rounds per barrel (1,700 rounds total across 2 barrels) fed from paired rectangular sheet-metal belt boxes and flexible chutes. Body frame +X forward, +Y right, +Z down, origin at CoG. Twin H-tail vertical fins at Y = +-2.30 m, X ~ -7.40 m are blocked by twin occlusion cones leaving dead-6 (180 deg) cleanly open between them.",
   "mounts": [
     {
       "name": "rear",
@@ -12,9 +12,9 @@
         "name": "MG 81Z",
         "muzzleVelocity": 760,
         "rpm": 1600,
-        "ammo": 1700,
+        "ammo": 850,
         "damage": 2.5,
-        "dispersion": 0.006,
+        "dispersion": 0.005,
         "projectileMass": 0.0115,
         "beltId": "lw-mg81-def"
       },
@@ -25,20 +25,31 @@
         0.055
       ],
       "azimuth": [
-        130,
-        230
+        110,
+        250
       ],
       "elevation": [
-        -35,
-        75
+        -12,
+        80
       ],
-      "traverse": 90,
-      "elevationRate": 60,
+      "startAzimuthDeg": 180,
+      "startElevationDeg": 5,
+      "traverse": 75,
+      "elevationRate": 65,
       "powered": false,
+      "computingSight": false,
       "crew": [
         -0.56,
         0.0,
         -0.65
+      ],
+      "crewMemberId": "crew_gunner",
+      "feedKind": "belt",
+      "sightKind": "RingAndBead",
+      "isOpenSlipstream": true,
+      "planformNormPos": [
+        0.5,
+        0.46
       ],
       "occlusion": [
         {
@@ -47,10 +58,26 @@
             0,
             0
           ],
-          "halfAngle": 32
+          "halfAngle": 35
+        },
+        {
+          "direction": [
+            -0.948,
+            -0.317,
+            -0.02
+          ],
+          "halfAngle": 8
+        },
+        {
+          "direction": [
+            -0.948,
+            0.317,
+            -0.02
+          ],
+          "halfAngle": 8
         }
       ],
-      "source": "Bf 110 G-4 rear cockpit MG 81Z (twin 7.92 mm, hand-held), 1,700 rounds; arc estimated aft 130-230 deg, cannot fire forward through the cockpit (forward cone)."
+      "source": "D.(Luft) T. 2110 G-4 / RAF Museum W.Nr. 730301 Heckstand GSL-K 81Z: twin 7.92 mm MG 81Z, 850 rpg (1,700 total) belt boxes, az +-70 deg ([110, 250]), el [-12, +80], VE 42 / Kreiskorn sight, twin vertical tail-fin cutouts."
     }
   ]
 }

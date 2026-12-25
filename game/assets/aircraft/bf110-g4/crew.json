@@ -1,0 +1,32 @@
+{
+  "stations": [
+    {
+      "id": "pilot",
+      "kind": "pilot",
+      "crewMemberId": "crew_pilot",
+      "requiresLeavingPilotSeat": false,
+      "planformNormPos": [0.5, 0.22],
+      "isOpenSlipstream": false,
+      "usesSharedCockpit": true
+    },
+    {
+      "id": "radar_op",
+      "kind": "observer",
+      "displayNameKey": "crew.station.radar_op",
+      "crewMemberId": "crew_radar_op",
+      "requiresLeavingPilotSeat": true,
+      "planformNormPos": [0.5, 0.32],
+      "isOpenSlipstream": false,
+      "eyeBody": [0.22, 0.0, -0.98],
+      "usesSharedCockpit": false
+    },
+    {
+      "id": "rear",
+      "kind": "gunner",
+      "crewMemberId": "crew_gunner",
+      "requiresLeavingPilotSeat": true,
+      "planformNormPos": [0.5, 0.46],
+      "isOpenSlipstream": true
+    }
+  ]
+}
