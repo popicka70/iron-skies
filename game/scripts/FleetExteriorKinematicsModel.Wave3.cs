@@ -37,7 +37,7 @@ public static partial class FleetExteriorKinematicsModel
         flapMaxDeg: 60.0f);
 
     // Bell P-39Q-15 Airacobra (car-door framed cabin -> SlidingCanopyTravelM = 0;
-    // midspan bisected hinge origins -> Pivot = Vec3F.Zero; level tricycle gear).
+    // midspan bisected hinge origins -> Pivot = Vec3F.Zero; nose-up tricycle gear).
     private static readonly KinematicsProfile ProfileP39q = BuildProfile(
         aileronUpDeg: 24.0f, aileronDownDeg: 18.0f,
         elevatorUpDeg: 28.0f, elevatorDownDeg: 22.0f,

@@ -80,7 +80,7 @@ public sealed class P39qDataTests
     }
 
     [Fact]
-    public void TricycleGear_SettlesLevelOnRunwayWithNosewheelContact()
+    public void TricycleGear_SettlesNoseUpOnRunwayWithNosewheelContact()
     {
         AircraftDefinition d = Load();
         var sim = new AircraftSimulator(d, AircraftState.CreateOnGround(d, 0.0), FlatGround.Instance);
@@ -93,8 +93,9 @@ public sealed class P39qDataTests
         Assert.True(sim.Telemetry.OnGround);
         Vec3 forward = sim.State.Orientation.Rotate(Vec3.UnitX);
         double pitchDeg = System.Math.Asin(System.Math.Clamp(forward.Z, -1.0, 1.0)) * (180.0 / System.Math.PI);
-        Assert.InRange(pitchDeg, -1.5, 1.5);
-        Assert.InRange(sim.State.Position.Z, 1.72, 1.92);
+        // Parked P-39s stand nose-up: 5.8 deg on the three-view, 2.4 to 7 deg measured on photographs.
+        Assert.InRange(pitchDeg, 6.4, 7.4);
+        Assert.InRange(sim.State.Position.Z, 1.60, 1.80);
     }
 
     private static double EquilibriumSpeed(AircraftDefinition d, double altM)
