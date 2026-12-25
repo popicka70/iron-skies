@@ -1238,12 +1238,6 @@ public sealed partial class AircraftSimulator
     }
 
     /// <summary>
-    /// Turns the structure collision test off. For trimming a new aircraft on a worker thread, where the
-    /// shared obstacle field must not be queried. Never set while the aircraft is flown.
-    /// </summary>
-    public bool ObstacleCheckSuspended { get; set; }
-
-    /// <summary>
     /// Sweeps the airframe's extremities (nose, tail, wingtips and gear contact
     /// points) from the previous to the current pose. The swept test cannot tunnel
     /// through a thin spire at 150 m/s; a hit stops the aircraft at the impact.

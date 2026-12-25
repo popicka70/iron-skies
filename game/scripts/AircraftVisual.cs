@@ -348,7 +348,7 @@ public sealed partial class AircraftVisual : Node3D
     }
 
     /// <summary>
-    /// The build is cut into stages so that a preload can spread them over frames (spec 0095). The
+    /// The build is cut into stages so that a preload can spread them over frames (spec 0109). The
     /// order matters: the merge must come last, because the stages before it look nodes up by name.
     /// </summary>
     private const int BuildStageCount = 5;

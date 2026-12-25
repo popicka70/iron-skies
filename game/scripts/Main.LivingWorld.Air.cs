@@ -139,7 +139,7 @@ public partial class Main : Node3D
 
     /// <summary>
     /// Loads the aircraft types that fly within 65 km. Behind the loading screen it finishes them, so that the
-    /// first seconds of flight build none (spec 0095). In flight they come over the next frames.
+    /// first seconds of flight build none (spec 0109). In flight they come over the next frames.
     /// </summary>
     internal void WarmLivingWorldAirTrafficVisuals(bool loading)
     {

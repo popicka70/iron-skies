@@ -305,7 +305,7 @@ public sealed class AirborneSpawnTrimmerTests
         }
     }
 
-    /// <summary>New traffic is trimmed on a worker, where the shared obstacle field must stay untouched (spec 0095).</summary>
+    /// <summary>New traffic is trimmed on a worker, where the shared obstacle field must stay untouched (spec 0109).</summary>
     [Fact]
     public void TrimWithSuspendedObstacleCheck_AsksNoObstacles_AndGivesTheSameState()
     {

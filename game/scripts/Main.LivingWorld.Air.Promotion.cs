@@ -11,7 +11,7 @@ using IronSkies.Game.World;
 
 namespace IronSkies.Game;
 
-// Turning a macro traffic plan into a fully simulated aircraft (spec 0072, spec 0095).
+// Turning a macro traffic plan into a fully simulated aircraft (spec 0072, spec 0109).
 //
 // Grading the runways, paging in the terrain under the aircraft and trimming it cost 10-60 ms, so in flight a
 // worker prepares the simulator and the main thread only attaches it a few frames later. The aircraft starts

@@ -7,7 +7,7 @@ using IronSkies.Game.World;
 
 namespace IronSkies.Game;
 
-// Preloading an aircraft type in flight (ADR-0044, spec 0095).
+// Preloading an aircraft type in flight (ADR-0044, spec 0109).
 //
 // Building a type for the first time costs 30-85 ms on the main thread, so in flight it is spread out. Godot
 // loads the files on its own threads. Then, a few milliseconds a frame: every mesh surface is read back once,

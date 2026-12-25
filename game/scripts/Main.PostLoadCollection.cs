@@ -2,7 +2,7 @@ using System;
 
 namespace IronSkies.Game;
 
-// One background collection right after the hand-off (specs 0094 and 0095).
+// One background collection right after the hand-off (specs 0094 and 0109).
 //
 // About 1,300 native resources of the loading are dropped only with the first frame, so CompactHeapForFlight
 // is too early for them, and the next natural Gen2 comes minutes later, possibly in a fight, where releasing
