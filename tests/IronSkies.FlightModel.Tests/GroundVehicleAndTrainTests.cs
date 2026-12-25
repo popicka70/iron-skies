@@ -119,7 +119,7 @@ public sealed class GroundVehicleAndTrainTests
         Assert.Equal(VehicleFaction.Axis, blitzFlatbed.Faction);
         Assert.Equal("res://assets/vehicles/ground/opel-blitz-flatbed.glb", blitzFlatbed.ModelPath);
         GroundVehicleCatalog trains = GroundVehicleCatalog.LoadFromFile(RepoPath("game", "assets", "vehicles", "trains.json"));
-        Assert.Equal(13, trains.Count);
+        Assert.Equal(14, trains.Count);
         for (int i = 0; i < trains.Count; i++)
         {
             VehicleArchetype a = trains.GetAt(i);
@@ -131,6 +131,70 @@ public sealed class GroundVehicleAndTrainTests
         Assert.Equal(11.6, shunter.LengthM, 1e-6);
         Assert.True(shunter.IsLocomotive);
         Assert.Equal("res://assets/vehicles/trains/loco-shunter.glb", shunter.ModelPath);
+
+        Assert.True(trains.TryGetById("lner_a4_wartime", out VehicleArchetype a4));
+        Assert.Equal("res://assets/vehicles/trains/loco-lner-a4.glb", a4.ModelPath);
+        Assert.True(a4.IsLocomotive);
+        Assert.Equal(VehicleCategory.SteamLocomotive, a4.Category);
+        Assert.Equal(VehicleFaction.Allies, a4.Faction);
+        Assert.Equal(14.2, a4.LengthM, 1e-6);
+        Assert.Equal((ushort)1435, a4.GaugeMm);
+        Assert.True(a4.IsActiveOn(new MissionDate(1940, 9, 15)));
+        Assert.True(a4.IsActiveOn(new MissionDate(1944, 6, 6)));
+
+        Assert.True(trains.TryGetById("armoured_gun_car_bp42", out VehicleArchetype gunCar));
+        Assert.Equal("res://assets/vehicles/trains/armored-gun-car.glb", gunCar.ModelPath);
+        Assert.Equal(VehicleCategory.ArmoredGunCar, gunCar.Category);
+        Assert.Equal(7.0, gunCar.LengthM, 1e-6);
+        Assert.Equal((ushort)1435, gunCar.GaugeMm);
+    }
+
+    [Fact]
+    public void RailConsistTemplates_WireLnerA4AndArmouredGunCar_ZeroAllocSim()
+    {
+        GroundVehicleCatalog catalog = LoadFullCatalog();
+
+        string[] alliedExpress = RailConsistTemplates.BuildMovingConsistCars(catalog, isAllied: true, variant: 0);
+        Assert.Equal("lner_a4_wartime", alliedExpress[0]);
+        Assert.Equal("tender_br52", alliedExpress[1]);
+        Assert.Contains("coach_drg", alliedExpress);
+
+        string[] alliedParked = RailConsistTemplates.BuildParkedConsistCars(catalog, isAllied: true, variant: 0, maxTrackLenM: 250.0);
+        Assert.Equal("lner_a4_wartime", alliedParked[0]);
+
+        string[] axisArmored = RailConsistTemplates.BuildMovingConsistCars(catalog, isAllied: false, variant: 1);
+        Assert.Equal("armoured_loco_bp42", axisArmored[0]);
+        Assert.Equal(2, axisArmored.Count(id => id == "armoured_gun_car_bp42"));
+
+        string[] axisParkedArmored = RailConsistTemplates.BuildParkedConsistCars(catalog, isAllied: false, variant: 1, maxTrackLenM: 250.0);
+        Assert.Contains("armoured_gun_car_bp42", axisParkedArmored);
+
+        // Determinism and zero hot-path allocations when stepping both consists on standard-gauge track.
+        RailNetworkGraph graph = BuildStraightMainlineGraph(4000.0);
+        var simA = new TrainConsistSim(catalog, graph);
+        var simB = new TrainConsistSim(catalog, graph);
+        simA.SpawnConsist(101u, new[] { 0 }, alliedExpress, 1200.0, 22.0, FlatGround.Instance, seed: 4498UL);
+        simA.SpawnConsist(102u, new[] { 0 }, axisArmored, 2400.0, 14.0, FlatGround.Instance, seed: 4242UL);
+        simB.SpawnConsist(101u, new[] { 0 }, alliedExpress, 1200.0, 22.0, FlatGround.Instance, seed: 4498UL);
+        simB.SpawnConsist(102u, new[] { 0 }, axisArmored, 2400.0, 14.0, FlatGround.Instance, seed: 4242UL);
+
+        simA.StepFrom240Hz(FlatGround.Instance);
+        simB.StepFrom240Hz(FlatGround.Instance);
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        for (int t = 0; t < 240; t++)
+        {
+            simA.StepFrom240Hz(FlatGround.Instance);
+        }
+        long allocBytes = GC.GetAllocatedBytesForCurrentThread() - before;
+        Assert.Equal(0L, allocBytes);
+
+        for (int t = 0; t < 240; t++)
+        {
+            simB.StepFrom240Hz(FlatGround.Instance);
+        }
+
+        Assert.Equal(simA.GetConsist(0).LeadDistanceAlongRouteM, simB.GetConsist(0).LeadDistanceAlongRouteM);
+        Assert.Equal(simA.GetConsist(1).LeadDistanceAlongRouteM, simB.GetConsist(1).LeadDistanceAlongRouteM);
     }
 
     [Fact]
