@@ -38,6 +38,7 @@ public partial class Main : Node3D
         "ju52-3m",
         "mosquito-fb6",
         "c47",
+        "tu2",
     ];
 
     private bool RunCrewAutopilotTestSuite()

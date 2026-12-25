@@ -368,4 +368,24 @@ public sealed class CrewManifestTests
 
         Assert.Equal(0L, allocated);
     }
+
+    [Fact]
+    public void OnDiskCrewJson_LoadsFourStationsForTu2s()
+    {
+        string dir = AircraftDir("tu2");
+        BombingSpec? bombing = BombingSpecLoader.LoadFromDirectory(dir);
+        GunMountDefinition[] gunners = GunnerLoader.LoadFromDirectory(dir);
+        CrewManifest tu2 = CrewManifest.LoadFromDirectory(dir, "tu2", bombing, gunners);
+
+        Assert.Equal(4, tu2.StationCount);
+        Assert.Equal(3, tu2.GunnerStationCount);
+        Assert.Equal(0, tu2.ObserverStationCount);
+        Assert.False(tu2.HasNonPilotBombardier);
+        Assert.Equal("dorsal_fwd", tu2[1].Id);
+        Assert.Equal("dorsal_aft", tu2[2].Id);
+        Assert.Equal("ventral", tu2[3].Id);
+        Assert.Equal(CrewStationKind.Gunner, tu2[1].Kind);
+        Assert.Equal(CrewStationKind.Gunner, tu2[2].Kind);
+        Assert.Equal(CrewStationKind.Gunner, tu2[3].Kind);
+    }
 }

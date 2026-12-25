@@ -44,6 +44,9 @@ public static partial class FleetExhaustAndPropModel
             case "ju87d":
                 profile = new(true, 1, 3, 1.703f, 0.178f, 0.0f, 0.645f, 2600.0f, LuftwaffeRlm70BladeColor, LuftwaffeWornTipColor, 0.18f, false);
                 return true;
+            case "tu2":
+                profile = new(true, 2, 3, 1.900f, 0.130f, 0.0f, 0.6875f, 2500.0f, SpitfireBladeColor, SpitfireTipColor, 1.0f, false);
+                return true;
             default:
                 profile = default;
                 return false;
@@ -103,6 +106,10 @@ public static partial class FleetExhaustAndPropModel
             case "ju87d":
                 profile = new(true, ExhaustTopology.InlineEjectorBanks, 1, 180.0f, 500.0f, 2600.0f,
                     InlineAmberCore, InlineAmberTip, 1.05f, 1.05f, false, 1.0f, PistonSmokeDark, PistonSmokeLight, 3.6f);
+                return true;
+            case "tu2":
+                profile = new(true, ExhaustTopology.RadialCollectorRing, 2, 180.0f, 450.0f, 2500.0f,
+                    RadialFlameCore, RadialFlameTip, 0.90f, 1.10f, false, 0.90f, PistonSmokeDark, PistonSmokeLight, 3.7f);
                 return true;
             default:
                 profile = default;
@@ -164,6 +171,11 @@ public static partial class FleetExhaustAndPropModel
             case "ju87d":
                 hubs[0] = new(0.0f, 0.105f, -3.428f);
                 count = 1;
+                return true;
+            case "tu2":
+                hubs[0] = new(-2.615f, -0.108f, -3.005f);
+                hubs[1] = new(2.615f, -0.108f, -3.005f);
+                count = 2;
                 return true;
             default:
                 count = 0;
@@ -279,6 +291,14 @@ public static partial class FleetExhaustAndPropModel
                     lengthM: 0.50f, startHalfW: 0.028f, endHalfW: 0.080f, smokeScale: 0.95f,
                     ref emitterCounter, dst, count);
                 return true;
+            case "tu2":
+                count = AppendSymmetricBank(hub, engineIndex, stubsPerSide: 4,
+                    xFront: 0.640f, xAft: 0.640f, yFront: 0.100f, yAft: -0.080f,
+                    zFront: 1.38f, zAft: 1.58f,
+                    outwardDirX: 0.18f, dirY: -0.03f,
+                    lengthM: 0.56f, startHalfW: 0.032f, endHalfW: 0.088f, smokeScale: 1.0f,
+                    ref emitterCounter, dst, count);
+                return true;
             default:
                 return false;
         }
@@ -335,6 +355,10 @@ public static partial class FleetExhaustAndPropModel
             case "ju87d":
                 anchors = new(new(-7.480f, 0.280f, 0.350f), new(7.480f, 0.280f, 0.350f), new(0.0f, 0.620f, 7.600f),
                     new(-3.200f, -0.180f, -0.480f), 0.034f, 0.56f, -11.0f, 175.0f, 32.0f);
+                return true;
+            case "tu2":
+                anchors = new(new(-9.380f, 0.632f, 0.323f), new(9.380f, 0.632f, 0.323f), new(0.0f, 0.013f, 9.330f),
+                    new(-4.100f, 0.120f, -1.050f), 0.038f, 0.64f, -11.0f, 195.0f, 32.0f);
                 return true;
             default:
                 anchors = default;

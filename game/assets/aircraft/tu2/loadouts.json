@@ -1,0 +1,115 @@
+{
+  "loadouts": [
+    {
+      "name": "4x-fab250sv",
+      "releaseMode": "pairs",
+      "source": "Tupolev Tu-2S standard internal tactical bombing load (1,000 kg): 4 x FAB-250sv (250 kg) HE bombs carried internally in the fuselage clamshell bomb bay (KD2-323 cassettes). Stations measured from tu2_lod0.glb in Sim Body frame (+X fwd, +Y right, +Z down).",
+      "stations": [
+        {
+          "store": "fab-250sv",
+          "count": 1,
+          "position": [-0.15, -0.22, 0.42],
+          "internal": true,
+          "rackStyle": "internal-bay",
+          "bayGroup": "internal",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "fab-250sv",
+          "count": 1,
+          "position": [-0.15, 0.22, 0.42],
+          "internal": true,
+          "rackStyle": "internal-bay",
+          "bayGroup": "internal",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "fab-250sv",
+          "count": 1,
+          "position": [-1.65, -0.22, 0.42],
+          "internal": true,
+          "rackStyle": "internal-bay",
+          "bayGroup": "internal",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "fab-250sv",
+          "count": 1,
+          "position": [-1.65, 0.22, 0.42],
+          "internal": true,
+          "rackStyle": "internal-bay",
+          "bayGroup": "internal",
+          "orientation": "horizontal"
+        }
+      ]
+    },
+    {
+      "name": "2x-fab500sv",
+      "releaseMode": "pairs",
+      "source": "Tupolev Tu-2S internal heavy strike load (1,000 kg): 2 x FAB-500sv (500 kg) HE bombs carried internally side-by-side inside the fuselage clamshell bomb bay. Stations measured from tu2_lod0.glb.",
+      "stations": [
+        {
+          "store": "fab-500sv",
+          "count": 1,
+          "position": [-0.85, -0.24, 0.44],
+          "internal": true,
+          "rackStyle": "internal-bay",
+          "bayGroup": "internal",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "fab-500sv",
+          "count": 1,
+          "position": [-0.85, 0.24, 0.44],
+          "internal": true,
+          "rackStyle": "internal-bay",
+          "bayGroup": "internal",
+          "orientation": "horizontal"
+        }
+      ]
+    },
+    {
+      "name": "4x-fab500sv",
+      "releaseMode": "pairs",
+      "source": "Tupolev Tu-2S maximum heavy strike / bridge-buster load (2,000 kg): 2 x FAB-500sv internal in fuselage bomb bay + 2 x FAB-500sv external on inner-wing DER-21/BDZ-40 racks between fuselage and ASh-82FN nacelles. Stations measured from tu2_lod0.glb.",
+      "stations": [
+        {
+          "store": "fab-500sv",
+          "count": 1,
+          "position": [-0.85, -0.24, 0.44],
+          "internal": true,
+          "rackStyle": "internal-bay",
+          "bayGroup": "internal",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "fab-500sv",
+          "count": 1,
+          "position": [-0.85, 0.24, 0.44],
+          "internal": true,
+          "rackStyle": "internal-bay",
+          "bayGroup": "internal",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "fab-500sv",
+          "count": 1,
+          "position": [0.05, -1.32, 0.16],
+          "internal": false,
+          "rackStyle": "vvs-der",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "fab-500sv",
+          "count": 1,
+          "position": [0.05, 1.32, 0.16],
+          "internal": false,
+          "rackStyle": "vvs-der",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        }
+      ]
+    }
+  ]
+}
