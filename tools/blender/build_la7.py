@@ -1,6 +1,6 @@
 """Build the photoreal Lavochkin La-7 exterior from the forensically vetted CC0 1.0 mgg8 GLB.
 
-Adapts `/home/pavel/.cache/iron-skies/sketchfab-eastern-front-20261225/lavochkin_la-7.glb`
+Adapts `~/.cache/iron-skies/sketchfab-eastern-front-20261225/lavochkin_la-7.glb`
 (mgg8 "airmuseums", CC0 1.0 Public Domain, Sketchfab `f96f49d5d37749138e58ecaefb76bf3f`,
 SHA-256 `e6baedb6e101a0e9`) into the Iron Skies contract (+Y nose, +X starboard, +Z up,
 CoG at origin, 9.80 m span x 8.67 m length):
