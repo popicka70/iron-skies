@@ -66,7 +66,7 @@ public sealed class RosterCompressibilityTests
     public void AllRosterAircraft_DefineBoundedCompressibilityAndBuffetParameters()
     {
         IReadOnlyList<(string Id, AircraftDefinition Def)> roster = LoadRoster();
-        Assert.Equal(37, roster.Count);
+        Assert.Equal(38, roster.Count);
 
         var expectedBounds = new Dictionary<string, (double MinMcr, double MaxMcr)>
         {
@@ -79,6 +79,7 @@ public sealed class RosterCompressibilityTests
             ["spitfire-mk14"] = (0.70, 0.76),
             ["hurricane-mk2b"] = (0.65, 0.72),
             ["yak9"] = (0.68, 0.75),
+            ["il2m3"] = (0.60, 0.68),
             ["spitfire-mk2a"] = (0.68, 0.74),
             ["spitfire-mk9"] = (0.68, 0.74),
             ["tempest-v"] = (0.72, 0.77),

@@ -39,6 +39,7 @@ public sealed class TrimTests
 
     [Theory]
     [InlineData("hurricane-mk2b", false, true)]
+    [InlineData("il2m3", false, true)]
     [InlineData("spitfire-mk2a", false, true)]
     [InlineData("spitfire-mk9", false, true)]
     [InlineData("spitfire-mk14", false, true)]
