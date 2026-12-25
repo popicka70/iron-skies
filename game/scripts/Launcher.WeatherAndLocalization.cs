@@ -48,6 +48,8 @@ public sealed partial class Launcher : Control
         _hostWeatherMapHeader.AddThemeColorOverride("font_color", new Color(0.68f, 0.84f, 0.90f));
         vbox.AddChild(_hostWeatherMapHeader);
 
+        BuildHostSituationControls(vbox);
+
         _hostWeatherMapPreview = new WeatherMapPreview
         {
             SizeFlagsHorizontal = SizeFlags.ExpandFill,
@@ -70,16 +72,10 @@ public sealed partial class Launcher : Control
             activeTheatre,
             activeMonth);
 
-        _selectedWeather = WeatherCode.IsCode(_selectedWeather)
-            ? ValidSituation(_selectedWeather)
-            : WeatherPresetHelper.ResolveValidForTheatre(
-                library.Presets, activeTheatre, activeMonth, _selectedWeather).Name;
+        _selectedWeather = ResolveSelectedWeatherForTheatre(library, activeTheatre, activeMonth, _selectedWeather);
         LaunchConfig.Weather = _selectedWeather;
 
-        _selectedHostWeather = WeatherCode.IsCode(_selectedHostWeather)
-            ? ValidSituation(_selectedHostWeather)
-            : WeatherPresetHelper.ResolveValidForTheatre(
-                library.Presets, activeTheatre, activeMonth, _selectedHostWeather).Name;
+        _selectedHostWeather = ResolveSelectedWeatherForTheatre(library, activeTheatre, activeMonth, _selectedHostWeather);
 
         _syncingWeatherPickers = true;
         try
@@ -97,6 +93,25 @@ public sealed partial class Launcher : Control
         RefreshSingleWeatherSummary();
         UpdateWeatherOptionTooltip(_hostWeatherOption, _selectedHostWeather);
         RefreshHostWeatherMapPreview();
+    }
+
+    private string ResolveSelectedWeatherForTheatre(
+        WeatherLibrary library,
+        string activeTheatre,
+        int? activeMonth,
+        string current)
+    {
+        if (WeatherCode.IsCode(current))
+        {
+            return ValidSituation(current);
+        }
+
+        string baseId = PresetWeatherCode.TryParse(current, out PresetWeatherCode pre)
+            ? pre.PresetId
+            : current;
+        string validBaseId = WeatherPresetHelper.ResolveValidForTheatre(
+            library.Presets, activeTheatre, activeMonth, baseId).Name;
+        return WithSeed(validBaseId);
     }
 
     private static void PopulateMonthOption(OptionButton? option, int selectedMonth)
@@ -145,6 +160,9 @@ public sealed partial class Launcher : Control
 
         option.Clear();
         int first = AddSituations(option, selectedName, out int selectedIndex);
+        string selectedPresetId = PresetWeatherCode.TryParse(selectedName, out PresetWeatherCode selectedPre)
+            ? selectedPre.PresetId
+            : selectedName;
         for (int k = 0; k < presets.Count; k++)
         {
             WeatherPreset preset = presets[k];
@@ -153,7 +171,7 @@ public sealed partial class Launcher : Control
             option.SetItemMetadata(i, preset.Name);
             loadResult.PresetSources.TryGetValue(preset.Name, out string? sourcePath);
             option.SetItemTooltip(i, FormatLocalizedWeatherTooltip(preset, sourcePath));
-            if (string.Equals(preset.Name, selectedName, StringComparison.Ordinal))
+            if (string.Equals(preset.Name, selectedPresetId, StringComparison.Ordinal))
             {
                 selectedIndex = i;
             }
@@ -173,7 +191,7 @@ public sealed partial class Launcher : Control
         }
 
         WeatherPreset preset = ResolveLauncherWeather(_selectedWeather);
-        _singleWeatherSummary.Text = WeatherCode.IsCode(preset.Name)
+        _singleWeatherSummary.Text = WeatherCode.IsCode(preset.Name) || PresetWeatherCode.IsCode(preset.Name)
             ? FormatWeatherOutlook(preset)
             : FormatLocalizedWeatherSummary(preset);
         UpdateWeatherOptionTooltip(_singleWeatherOption, _selectedWeather);
@@ -192,6 +210,7 @@ public sealed partial class Launcher : Control
         }
 
         _hostWeatherMapPreview.SetPreset(ResolveLauncherWeather(_selectedHostWeather));
+        SyncHostSituationControls();
     }
 
     private void ApplyWeatherMapCliReviewOptions()
@@ -225,6 +244,13 @@ public sealed partial class Launcher : Control
                 _singleWeatherMapPreview.SetPinnedProbe(lat, lon);
             }
         }
+
+        string? hoursArg = ReadOption("--weather-preview-hours");
+        if (!string.IsNullOrWhiteSpace(hoursArg)
+            && double.TryParse(hoursArg, NumberStyles.Float, CultureInfo.InvariantCulture, out double previewHours))
+        {
+            _singleWeatherMapPreview.SetPreviewTimeHours(previewHours);
+        }
     }
 
     private void UpdateWeatherOptionTooltip(OptionButton? option, string presetName)
@@ -238,6 +264,15 @@ public sealed partial class Launcher : Control
         {
             WeatherPreset made = ResolveLauncherWeather(presetName);
             option.TooltipText = $"{LocalizedSituationName(made)}\n{FormatWeatherOutlook(made)}\n{made.Name}";
+            return;
+        }
+
+        if (PresetWeatherCode.TryParse(presetName, out PresetWeatherCode preCode))
+        {
+            WeatherPreset made = ResolveLauncherWeather(presetName);
+            string modeLine = $"{LocalizationService.Tr("weather.tooltip.mode_semi_dynamic")} · {LocalizationService.Tr("weather.tooltip.seed", preCode.Seed.ToString(CultureInfo.InvariantCulture))}";
+            string summaryPart = string.IsNullOrWhiteSpace(made.Summary) ? "" : $"\n{made.Summary}";
+            option.TooltipText = $"{LocalizedSituationName(made)} ({modeLine}){summaryPart}\n{FormatWeatherOutlook(made)}\n{made.Name}";
             return;
         }
 
@@ -289,16 +324,20 @@ public sealed partial class Launcher : Control
             return LocalizedSituationName(code.Situation, code.Situation);
         }
 
+        string lookupName = PresetWeatherCode.TryParse(weatherName, out PresetWeatherCode presetCode)
+            ? presetCode.PresetId
+            : weatherName;
+
         if (_weatherLoadResult is not null
-            && _weatherLoadResult.Library.TryResolve(weatherName, out WeatherPreset preset))
+            && _weatherLoadResult.Library.TryResolve(lookupName, out WeatherPreset preset))
         {
             return LocalizedWeatherDisplayName(preset);
         }
 
-        string key = $"weather.preset.{weatherName}";
+        string key = $"weather.preset.{lookupName}";
         return LocalizationService.Catalog.ContainsKey(key)
             ? LocalizationService.Tr(key)
-            : weatherName;
+            : lookupName;
     }
 
     private static string LocalizedTheatreName(string theatreId)

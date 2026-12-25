@@ -20,7 +20,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from aircraft_common import export_glb  # noqa: E402
 
-AIRCRAFT = ("tu2", "pe2", "il2m3", "yak9", "la5fn", "me163-b1a", "ho229-v3", "wellington-bx", "hurricane-mk2b", "spitfire-mk2a", "spitfire-mk9", "bf109-f2", "bf109-g6", "ju87d", "ju88-a4", "p51d-25", "fw190-a8", "p47b", "p47d-25",
+AIRCRAFT = ("tu2", "yak1", "pe2", "il2m3", "yak9", "la5fn", "me163-b1a", "ho229-v3", "wellington-bx", "hurricane-mk2b", "spitfire-mk2a", "spitfire-mk9", "bf109-f2", "bf109-g6", "ju87d", "ju88-a4", "p51d-25", "fw190-a8", "p47b", "p47d-25",
             "typhoon-1b", "c47", "b26b", "b17g", "lancaster-b1", "b25j",
             "he111-h16", "a20g", "tempest-v", "spitfire-mk14", "fw190-d9", "bf109-k4",
             "bf110-g4", "ju52-3m", "b24j", "halifax-b3", "ar234-b2", "me262-a1a",

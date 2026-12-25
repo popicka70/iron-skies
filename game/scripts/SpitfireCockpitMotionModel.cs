@@ -416,8 +416,8 @@ public static class SpitfireCockpitMotionModel
         // Luftwaffe (14)
         "bf109-f2", "bf109-g6", "bf109-k4", "fw190-a8", "fw190-d9", "bf110-g4",
         "ju87d", "ju88-a4", "he111-h16", "ju52-3m", "me262-a1a", "ar234-b2", "ho229-v3", "me163-b1a",
-        // VVS (6 — il2m3 listed above)
-        "la5fn", "yak9", "yak3", "pe2", "tu2",
+        // VVS (7 — il2m3 listed above)
+        "la5fn", "yak1", "yak9", "yak3", "pe2", "tu2",
     ];
 
     public enum CockpitLightingNation
@@ -559,7 +559,7 @@ public static class SpitfireCockpitMotionModel
             "bf109-f2" or "bf109-g6" or "bf109-k4" or "fw190-a8" or "fw190-d9" or "bf110-g4"
                 or "ju87d" or "ju88-a4" or "he111-h16" or "ju52-3m" or "me262-a1a" or "ar234-b2" or "ho229-v3" or "me163-b1a"
                 => CockpitLightingNation.Luftwaffe,
-            "la5fn" or "yak9" or "yak3" or "il2m3" or "pe2" or "tu2"
+            "la5fn" or "yak1" or "yak9" or "yak3" or "il2m3" or "pe2" or "tu2"
                 => CockpitLightingNation.Vvs,
             _ => CockpitLightingNation.Raf,
         };
@@ -616,6 +616,7 @@ public static class SpitfireCockpitMotionModel
             // Spitfire IX: on the reflector centre (was 0.720), so the reticle ring clears the
             // windscreen deck fairing; Spitfire XIV: shifted forward (+0.255 m) & lowered to match lowered sill.
             "hurricane-mk2b" => (0.0f, 0.920f, 0.02f),
+            "yak1" => (0.0f, 0.720f, 0.520f),
             "yak9" => (0.0f, 0.720f, 0.400f),
             "il2m3" => (0.0f, 0.900f, 0.740f),
             "spitfire-mk2a" => (0.0f, 0.731f, 0.05f),
@@ -722,6 +723,7 @@ public static class SpitfireCockpitMotionModel
             case "spitfire-mk14":
             case "p47b":
             case "la5fn":
+            case "yak1":
             case "yak9":
             case "yak3":
             case "il2m3":

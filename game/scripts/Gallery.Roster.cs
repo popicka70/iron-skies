@@ -9,6 +9,7 @@ public sealed partial class Gallery
         new("spitfire-mk2a", "Spitfire Mk IIa", "Supermarine Spitfire Mk IIa"),
         new("spitfire-mk9", "Spitfire LF Mk IX", "Supermarine Spitfire LF Mk IX"),
         new("hurricane-mk2b", "Hurricane Mk IIb", "Hawker Hurricane Mk IIb"),
+        new("yak1", "Yak-1", "Yakovlev Yak-1"),
         new("yak9", "Yak-9D", "Yakovlev Yak-9D"),
         new("il2m3", "Il-2M3 Shturmovik", "Ilyushin Il-2M3 Shturmovik"),
         new("bf109-f2", "Bf 109 F-2", "Messerschmitt Bf 109 F-2"),

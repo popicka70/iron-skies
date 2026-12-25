@@ -14,6 +14,9 @@ public static partial class FleetExhaustAndPropModel
             case "hurricane-mk2b":
                 profile = new(true, 1, 3, 1.640f, 0.122f, 0.0f, 0.477f, 3000.0f, SpitfireBladeColor, SpitfireTipColor, 1.0f, false);
                 return true;
+            case "yak1":
+                profile = new(true, 1, 3, 1.500f, 0.125f, 0.0f, 0.666f, 2700.0f, SpitfireBladeColor, new(0.86f, 0.86f, 0.82f), 0.55f, false);
+                return true;
             case "yak9":
                 profile = new(true, 1, 3, 1.500f, 0.125f, 0.0f, 0.666f, 2700.0f, SpitfireBladeColor, new(0.86f, 0.86f, 0.82f), 0.55f, false);
                 return true;
@@ -63,6 +66,10 @@ public static partial class FleetExhaustAndPropModel
                 return true;
             case "hurricane-mk2b":
                 profile = new(true, ExhaustTopology.InlineEjectorBanks, 1, 180.0f, 450.0f, 3000.0f,
+                    SpitfireFlameCore, SpitfireFlameTip, 1.0f, 1.0f, false, 1.0f, PistonSmokeDark, PistonSmokeLight, 3.5f);
+                return true;
+            case "yak1":
+                profile = new(true, ExhaustTopology.InlineEjectorBanks, 1, 180.0f, 450.0f, 2700.0f,
                     SpitfireFlameCore, SpitfireFlameTip, 1.0f, 1.0f, false, 1.0f, PistonSmokeDark, PistonSmokeLight, 3.5f);
                 return true;
             case "yak9":
@@ -127,6 +134,10 @@ public static partial class FleetExhaustAndPropModel
                 return true;
             case "hurricane-mk2b":
                 hubs[0] = new(0.0f, 0.100f, -4.150f);
+                count = 1;
+                return true;
+            case "yak1":
+                hubs[0] = new(0.0f, 0.100f, -2.773f);
                 count = 1;
                 return true;
             case "yak9":
@@ -207,6 +218,14 @@ public static partial class FleetExhaustAndPropModel
                     zFront: 0.76f, zAft: 1.72f,
                     outwardDirX: 0.17f, dirY: -0.02f,
                     lengthM: 0.54f, startHalfW: 0.030f, endHalfW: 0.086f, smokeScale: 1.0f,
+                    ref emitterCounter, dst, count);
+                return true;
+            case "yak1":
+                count = AppendSymmetricBank(hub, engineIndex, stubsPerSide: 6,
+                    xFront: 0.440f, xAft: 0.480f, yFront: 0.025f, yAft: 0.025f,
+                    zFront: 0.613f, zAft: 1.613f,
+                    outwardDirX: 0.18f, dirY: -0.02f,
+                    lengthM: 0.52f, startHalfW: 0.028f, endHalfW: 0.082f, smokeScale: 1.0f,
                     ref emitterCounter, dst, count);
                 return true;
             case "yak9":
@@ -315,6 +334,10 @@ public static partial class FleetExhaustAndPropModel
             case "hurricane-mk2b":
                 anchors = new(new(-6.050f, 0.140f, -0.820f), new(6.050f, 0.140f, -0.820f), new(0.0f, 0.520f, 5.450f),
                     new(-2.750f, -0.120f, -1.250f), 0.033f, 0.54f, -11.5f, 172.0f, 32.0f);
+                return true;
+            case "yak1":
+                anchors = new(new(-4.999f, 0.080f, -0.260f), new(4.999f, 0.080f, -0.260f), new(0.0f, 0.420f, 5.360f),
+                    new(-2.250f, -0.240f, -0.920f), 0.030f, 0.50f, -11.5f, 170.0f, 32.0f);
                 return true;
             case "yak9":
                 anchors = new(new(-4.870f, 0.050f, -0.380f), new(4.870f, 0.050f, -0.380f), new(0.0f, 0.250f, 5.330f),
