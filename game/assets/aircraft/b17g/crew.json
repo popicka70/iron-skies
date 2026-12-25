@@ -1,0 +1,88 @@
+{
+  "stations": [
+    {
+      "id": "pilot",
+      "kind": "pilot",
+      "displayNameKey": "crew.station.pilot",
+      "crewMemberId": "pilot",
+      "requiresLeavingPilotSeat": false,
+      "planformNormPos": [0.46, 0.23],
+      "usesSharedCockpit": true
+    },
+    {
+      "id": "bombardier",
+      "kind": "bombardier",
+      "displayNameKey": "crew.station.bombardier",
+      "crewMemberId": "bombardier",
+      "requiresLeavingPilotSeat": true,
+      "planformNormPos": [0.50, 0.06],
+      "eyeBody": [5.86, 0.0, 0.86]
+    },
+    {
+      "id": "chin",
+      "kind": "gunner",
+      "displayNameKey": "crew.station.chin",
+      "crewMemberId": "bombardier",
+      "planformNormPos": [0.50, 0.13]
+    },
+    {
+      "id": "cheek_l",
+      "kind": "gunner",
+      "displayNameKey": "crew.station.cheek_l",
+      "crewMemberId": "navigator",
+      "planformNormPos": [0.38, 0.16]
+    },
+    {
+      "id": "cheek_r",
+      "kind": "gunner",
+      "displayNameKey": "crew.station.cheek_r",
+      "crewMemberId": "bombardier",
+      "planformNormPos": [0.62, 0.16]
+    },
+    {
+      "id": "top",
+      "kind": "gunner",
+      "displayNameKey": "crew.station.top",
+      "crewMemberId": "flight_engineer",
+      "planformNormPos": [0.50, 0.30]
+    },
+    {
+      "id": "ball",
+      "kind": "gunner",
+      "displayNameKey": "crew.station.ball",
+      "crewMemberId": "ball_gunner",
+      "planformNormPos": [0.50, 0.49]
+    },
+    {
+      "id": "waist_l",
+      "kind": "gunner",
+      "displayNameKey": "crew.station.waist_l",
+      "crewMemberId": "waist_gunner_l",
+      "isOpenSlipstream": true,
+      "planformNormPos": [0.35, 0.65]
+    },
+    {
+      "id": "waist_r",
+      "kind": "gunner",
+      "displayNameKey": "crew.station.waist_r",
+      "crewMemberId": "waist_gunner_r",
+      "isOpenSlipstream": true,
+      "planformNormPos": [0.65, 0.69]
+    },
+    {
+      "id": "tail",
+      "kind": "gunner",
+      "displayNameKey": "crew.station.tail",
+      "crewMemberId": "tail_gunner",
+      "planformNormPos": [0.50, 0.94]
+    },
+    {
+      "id": "radio",
+      "kind": "gunner",
+      "displayNameKey": "crew.station.radio",
+      "crewMemberId": "radio_operator",
+      "isOpenSlipstream": true,
+      "planformNormPos": [0.50, 0.56]
+    }
+  ]
+}

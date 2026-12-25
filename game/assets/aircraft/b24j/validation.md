@@ -55,9 +55,17 @@ bank was 1.71°, maximum heading error 0.45°; tick 8040, hash
 EW.126 reports 1,180 yd ground roll and 1,730 yd to 50 ft at 60,000 lb
 (1,550 yd and 2,630 yd at 65,000 lb), with no 51,273 lb run.
 
-The ball-turret lift and outward gear swing only affect the exterior;
-the simulation uses the three calibrated ground contacts. There is no authored
-Tier B cockpit or pilot-operated turret lift.
+The ball-turret lift (`BallTurretLift`) and outward gear swing animate on the
+exterior, while the simulation uses the three calibrated ground contacts.
+Defensive armament and non-pilot crew stations follow ADR-0048 / Spec 0097:
+`gunners.json`, `crew.json`, and `bombing.json` (`hasExteriorCutout: true`)
+define the 10-man ETO crew across 7 non-pilot stations (6 defensive gun mounts
+with `10 × .50 AN/M2` and AN 01-5E ammo loads 250–500 rpg, Consolidated A-6B
+nose/tail, Martin 250CE-13 / A-3D upper turret with twin-fin occlusion,
+retractable Sperry A-13 ball turret with `Sperry K-4` `computingSight: true`
+and `BallTurretLift` stowage sync, staggered K-6 waist mounts, plus the
+enclosed under-turret Norden M-9 bombardier nose). First-person 3D interiors
+for all 7 non-pilot stations live in `model/b24j_stations.glb`.
 
 ## Spec 0023 Handling & Envelope Validation
 

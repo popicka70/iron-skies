@@ -1,11 +1,15 @@
 # B-17G Flying Fortress — validation
 
 **Variant:** Boeing B-17G-30-BO, serial 42-31909 "Nine-O-Nine", 323rd Bomb
-Squadron / 91st Bomb Group, 8th Air Force, June 1944. Four Wright R-1820-97
-Cyclone, Bendix chin turret, standard "stinger" tail turret (the Cheyenne
-turret entered factory production at the -80-BO block), no invasion stripes.
-**Tier B** (AI-flown): no 3D cockpit; the gallery/preset/damage/impostor chain
-is shared with the C-47 and B-26B.
+Squadron / 91st Bomb Group, 8th Air Force, June 1944, in its 1944 ETO
+combat-modified **Cheyenne tail turret** and **staggered enclosed K-6 waist
+window** configuration (ADR-0047 / Spec 0096, matching the exterior loft in
+`tools/blender/build_b17g.py` and the 10 non-pilot stations in
+`b17g_stations.glb`). Four Wright R-1820-97 Cyclones, Bendix Model D remote
+chin turret (N-6A sight), Sperry A-1A upper turret (K-3 gyro sight), Sperry
+A-2 ball turret (K-4 gyro sight), Cheyenne tail turret (N-8 sight), staggered
+K-6 waist mounts, K-5 cheek and radio-room mounts, and Norden M-9 glazed nose,
+no invasion stripes.
 
 ## Geometry and weights
 
@@ -159,9 +163,15 @@ tail cone.
   10.100 x 3.640 m fin / 7.833 x 3.400 m rudder station numbers are retired.
   LOD0 is **50,108 tris** (was 48,968); the validator, contract nodes,
   span/length and take-off golden are unchanged.
-- **No gunners or bombs.** The 13 × .50 are turret/flexible mounts and the
-  bomb load is a data loadout; both wait for S2 and S5. Column 6 is unticked
-  and `weapons` is empty.
+- **Defensive armament & non-pilot stations (ADR-0047 / Spec 0096):**
+  `gunners.json` and `crew.json` define all 9 defensive mounts (13 × `.50 AN/M2`
+  with SAC combat ammo loads 300–600 rpg, T.O. 11-45C-1 / AN 11-45G-1 slew
+  rates, Sperry K-3/K-4 `computingSight: true` on `top`/`ball`, non-computing
+  N-6A on `chin`, N-8 on `tail`, outboard `cheek_l`/`cheek_r` arcs, `radio`
+  vertical-fin interrupter, and dual-role `bombardier` crew linkage across
+  `bombardier` + `chin` + `cheek_r`). First-person 3D interiors for all 10
+  non-pilot stations live in `model/b17g_stations.glb`. Fixed pilot `weapons`
+  remains empty (no pilot-fired guns).
 - **No AI bomber mission.** Tier B AI/formation work waits for S4.
 - **Take-off** uses the shared propeller/thrust model; the measured run is
   conservative (see above).
