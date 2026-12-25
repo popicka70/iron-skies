@@ -973,6 +973,78 @@ def carve_and_build_wheel_wells(
     es_w.use_edge_sharp = False
     bpy.ops.object.modifier_apply(modifier=es_w.name)
 
+    # Build stowed in-flight main undercarriage (GearStowedL / GearStowedR):
+    # flush RLM 76 painted outer leg-trough fairing door (airframe, auto-tagged 6 via Gear* prefix)
+    # + recessed retracted tyre & pressed-alloy hub nestled inside circular RLM 02 bay (0 poke-through).
+    for sign, sfx in ((-1.0, "L"), (1.0, "R")):
+        stowed_root = empty(f"GearStowed{sfx}", (0.0, 0.0, 0.0), exterior)
+        cx_bay, cy_bay = sign * 0.98, 1.54
+        tx_bay, ty_bay = sign * 1.99, 1.74
+        dux, duy = tx_bay - cx_bay, ty_bay - cy_bay
+        dist = math.hypot(dux, duy)
+        ux, uy = dux / dist, duy / dist
+        vx, vy = -uy, ux
+        hw_d = 0.098
+        door_2d = [(cx_bay + ux * 0.30 + vx * hw_d, cy_bay + uy * 0.30 + vy * hw_d)]
+        base_ang = math.atan2(uy, ux)
+        for k in range(9):
+            a = base_ang - math.pi * 0.5 + math.pi * (k / 8.0)
+            door_2d.append((tx_bay + hw_d * math.cos(a), ty_bay + hw_d * math.sin(a)))
+        door_2d.append((cx_bay + ux * 0.30 - vx * hw_d, cy_bay + uy * 0.30 - vy * hw_d))
+        nd = len(door_2d)
+        d_bot, d_top = [], []
+        for px, py in door_2d:
+            zlo, zhi = _wing_surface_z(bvh, px, py)
+            d_bot.append((px, py, zlo - 0.002))
+            d_top.append((px, py, min(zhi - 0.045, zlo + 0.010)))
+        dv = d_bot + d_top
+        df = [(i, (i + 1) % nd, nd + ((i + 1) % nd), nd + i) for i in range(nd)]
+        df += [tuple(reversed(range(nd))), tuple(range(nd, 2 * nd))]
+        stowed_door = mesh_object(f"GearStowedDoor_{sfx}", dv, df, exterior, mats["airframe"], smooth=True, split_angle_deg=180.0)
+        stowed_door.modifiers.clear()
+        bm_sd = bmesh.new()
+        bm_sd.from_mesh(stowed_door.data)
+        bmesh.ops.triangulate(bm_sd, faces=[f for f in bm_sd.faces if len(f.verts) > 4])
+        _ensure_outward_winding(bm_sd)
+        bm_sd.to_mesh(stowed_door.data)
+        bm_sd.free()
+        parent_keep(stowed_door, stowed_root)
+
+        # Retracted tyre + hub nestled cleanly inside the circular bay strictly below upper wing skin
+        zlo_c, zhi_c = _wing_surface_z(bvh, cx_bay, cy_bay)
+        z_tyre_bot = zlo_c + 0.006
+        z_tyre_top = min(zhi_c - 0.052, zlo_c + 0.110)
+        z_tyre_mid = 0.5 * (z_tyre_bot + z_tyre_top)
+        tyre_h = max(0.06, z_tyre_top - z_tyre_bot)
+        r_tyre_s = 0.318
+        r_hub_s = 0.170
+        n_ang, n_sec = 22, 10
+        r_maj = 0.5 * (r_tyre_s + r_hub_s)
+        r_min_x = 0.5 * (r_tyre_s - r_hub_s)
+        r_min_z = 0.5 * tyre_h
+        tv, tf = [], []
+        for i in range(n_ang):
+            a = math.tau * i / n_ang
+            ca, sa = math.cos(a), math.sin(a)
+            for j in range(n_sec):
+                b = math.tau * j / n_sec
+                rr = r_maj + r_min_x * math.cos(b)
+                zz = z_tyre_mid + r_min_z * math.sin(b)
+                tv.append((cx_bay + rr * ca, cy_bay + rr * sa, zz))
+        for i in range(n_ang):
+            ni = (i + 1) % n_ang
+            for j in range(n_sec):
+                nj = (j + 1) % n_sec
+                tf.append((i * n_sec + j, ni * n_sec + j, ni * n_sec + nj, i * n_sec + nj))
+        stowed_tyre = mesh_object(f"GearStowedTyre_{sfx}", tv, tf, exterior, mats["tyre"], smooth=True, split_angle_deg=180.0)
+        parent_keep(stowed_tyre, stowed_root)
+
+        stowed_hub = cylinder(
+            f"GearStowedHub_{sfx}", (cx_bay, cy_bay, z_tyre_mid),
+            r_hub_s + 0.008, tyre_h * 0.72, exterior, mats["metal_hub"], axis=(0.0, 0.0, 1.0), vertices=22,
+        )
+        parent_keep(stowed_hub, stowed_root)
+
     return well_parts
 
 
@@ -1404,9 +1476,61 @@ def main() -> None:
     def build_hinged_surface(name: str, isls: list[dict], decimate: float):
         all_pts = [p for isl in isls for p in isl["coords"]]
         pivot = fit_leading_edge_pivot(all_pts)
-        return make_mesh_from_islands(
-            name, isls, exterior, mats["airframe"], pivot=pivot, decimate_ratio=decimate, split_angle_deg=28.0
+        obj = make_mesh_from_islands(
+            name, isls, exterior, mats["airframe"], pivot=pivot, decimate_ratio=decimate, split_angle_deg=180.0
         )
+        # Clean stray open/nonmanifold edges on decimated mgg8 control surfaces before EdgeSplit
+        bm_h = bmesh.new()
+        bm_h.from_mesh(obj.data)
+        bmesh.ops.remove_doubles(bm_h, verts=bm_h.verts, dist=0.0025)
+        bmesh.ops.dissolve_degenerate(bm_h, edges=bm_h.edges, dist=0.001)
+        bm_h.edges.ensure_lookup_table()
+        bm_h.faces.ensure_lookup_table()
+        for _ in range(6):
+            nm_edges = [e for e in bm_h.edges if len(e.link_faces) > 2]
+            if not nm_edges:
+                break
+            drop_f = set()
+            for e in nm_edges:
+                fs = sorted(e.link_faces, key=lambda f: f.calc_area())
+                for f in fs[:-2]:
+                    drop_f.add(f)
+            if not drop_f:
+                break
+            bmesh.ops.delete(bm_h, geom=list(drop_f), context="FACES")
+            bmesh.ops.remove_doubles(bm_h, verts=bm_h.verts, dist=0.001)
+        b_edges = [e for e in bm_h.edges if e.is_boundary]
+        if b_edges:
+            bmesh.ops.holes_fill(bm_h, edges=b_edges, sides=0)
+        for _ in range(4):
+            nm_edges = [e for e in bm_h.edges if len(e.link_faces) > 2]
+            if not nm_edges:
+                break
+            drop_f = set()
+            for e in nm_edges:
+                fs = sorted(e.link_faces, key=lambda f: f.calc_area())
+                for f in fs[:-2]:
+                    drop_f.add(f)
+            if not drop_f:
+                break
+            bmesh.ops.delete(bm_h, geom=list(drop_f), context="FACES")
+        ngons = [f for f in bm_h.faces if len(f.verts) > 4]
+        if ngons:
+            bmesh.ops.triangulate(bm_h, faces=ngons)
+        _ensure_outward_winding(bm_h)
+        bm_h.to_mesh(obj.data)
+        bm_h.free()
+        for p in obj.data.polygons:
+            p.use_smooth = True
+        bpy.ops.object.select_all(action="DESELECT")
+        obj.select_set(True)
+        bpy.context.view_layer.objects.active = obj
+        es = obj.modifiers.new("EdgeSplit", "EDGE_SPLIT")
+        es.use_edge_angle = True
+        es.split_angle = math.radians(28.0)
+        es.use_edge_sharp = False
+        bpy.ops.object.modifier_apply(modifier=es.name)
+        return obj
 
     build_hinged_surface("FlapL", air_grp["flap_l"], 0.16)
     build_hinged_surface("FlapR", air_grp["flap_r"], 0.16)
