@@ -26,6 +26,7 @@ public sealed partial class Gallery
         new("halifax-b3", "Halifax B.III", "Handley Page Halifax B.III"),
         new("wellington-bx", "Wellington B Mk X", "Vickers Wellington B Mk X"),
         new("pe2", "Pe-2FT", "Petlyakov Pe-2FT"),
+        new("il4", "Il-4 (DB-3F)", "Ilyushin Il-4 (DB-3F)"),
         new("he111-h16", "He 111 H-16", "Heinkel He 111 H-16"),
         new("bf110-g4", "Bf 110 G-4", "Messerschmitt Bf 110 G-4/R6"),
         new("ju52-3m", "Ju 52/3m", "Junkers Ju 52/3m g4e/g7e"),
