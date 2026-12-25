@@ -15,25 +15,32 @@ public sealed partial class MultiplayerMain : Node3D
     private const double MpGunnerMouseDegPerPxBase = 0.14;
     private const double MpGunnerKeySlewDegPerSec = 55.0;
     private const double MpCrewSendIntervalSec = 1.0 / 30.0;
-    private const float MpObserverDefaultFovDeg = 65.0f;
 
     private AircraftSimulator? _mpCrewConfiguredSim;
     private CrewManifest? _mpCrewManifest;
     private GunnerSystem? _mpPlayerGunner;
     private GunnerSightOverlay? _mpGunnerSightOverlay;
+    private CanvasLayer? _mpCrewSchematicLayer;
+    private CrewStationSchematicOverlay? _mpCrewSchematicOverlay;
+    private Node3D? _mpBombardierNoseFrame;
     private MpCrewInputHook? _mpCrewInputHook;
+    private GunnerCameraRigState _mpGunnerRigState;
 
     private int _mpActiveStationIndex;
     private int _mpActiveGunnerMountIndex;
     private bool _mpGunnerAds;
+    private bool _mpGunnerFreeLookHeld;
+    private float _mpGunnerFreeLookDeltaYawRad;
+    private float _mpGunnerFreeLookDeltaPitchRad;
     private bool _mpGunnerTriggerHeld;
     private bool _mpGunnerReloadRequested;
-    private float _mpGunnerCurrentFovDeg = GunnerCameraRig.NormalFovDeg;
+    private float _mpGunnerCurrentFovDeg = GunnerCameraRig.HeroTrackFovDeg;
     private bool _mpBombardierEyepiece;
     private double _mpStationLookYawRad;
     private double _mpStationLookPitchRad;
 
-    // Edge trackers for Spec 0095 crew controls.
+    // Edge trackers for Spec 0095 crew controls (1:1 FlightInput / HotasInput parity).
+    private bool _prevMpSchematicKey;
     private bool _prevMpGunnerStationKey;
     private bool _prevMpGunnerNextKey;
     private bool _prevMpGunnerPrevKey;
@@ -42,11 +49,6 @@ public sealed partial class MultiplayerMain : Node3D
     private bool _prevMpGunnerReloadKey;
     private bool _prevMpGunnerRoeKey;
     private bool _prevMpGunnerRangeKey;
-
-    // Spec 0069 Option B smooth stick breakout latch after returning to Pilot (F1).
-    private bool _mpReturnBreakoutPending;
-    private double _mpReturnEleRef;
-    private double _mpReturnAilRef;
 
     // Local predicted gunner audio edge trackers (preallocated, zero heap allocs).
     private readonly int[] _mpGunnerLastFired = new int[16];
@@ -73,47 +75,33 @@ public sealed partial class MultiplayerMain : Node3D
     /// and Top remain strictly disallowed.
     /// </summary>
     private static bool IsAllowedOnlineCameraMode(CameraMode mode) =>
-        mode is CameraMode.Cockpit
-            or CameraMode.Bombardier
-            or CameraMode.Gunner
-            or CameraMode.Observer;
+        mode is CameraMode.Cockpit or CameraMode.Bombardier or CameraMode.Gunner or CameraMode.Observer;
 
-    private bool IsInInteriorCrewStation() =>
-        IsAllowedOnlineCameraMode(_cameraMode);
+    private bool IsInInteriorCrewStation() => IsAllowedOnlineCameraMode(_cameraMode);
 
-    private bool IsMpAwayFromPilotSeat()
-    {
-        if (_cameraMode == CameraMode.Cockpit || _mpCrewManifest is null)
-        {
-            return false;
-        }
+    private bool IsMpAwayFromPilotSeat() =>
+        _cameraMode != CameraMode.Cockpit
+        && _mpCrewManifest is not null
+        && ((uint)_mpActiveStationIndex >= (uint)_mpCrewManifest.StationCount
+            || _mpCrewManifest[_mpActiveStationIndex].RequiresLeavingPilotSeat);
 
-        if ((uint)_mpActiveStationIndex >= (uint)_mpCrewManifest.StationCount)
-        {
-            return true;
-        }
+    private bool IsMpSharedCockpitObserver() =>
+        _cameraMode == CameraMode.Observer
+        && _mpCrewManifest is not null
+        && (uint)_mpActiveStationIndex < (uint)_mpCrewManifest.StationCount
+        && _mpCrewManifest[_mpActiveStationIndex].UsesSharedCockpit;
 
-        return _mpCrewManifest[_mpActiveStationIndex].RequiresLeavingPilotSeat;
-    }
-
-    private bool IsMpSharedCockpitObserver()
-    {
-        if (_cameraMode != CameraMode.Observer || _mpCrewManifest is null)
-        {
-            return false;
-        }
-
-        return (uint)_mpActiveStationIndex < (uint)_mpCrewManifest.StationCount
-            && _mpCrewManifest[_mpActiveStationIndex].UsesSharedCockpit;
-    }
-
-    private bool HasMpPlayerGunners() =>
-        _mpPlayerGunner is { MountCount: > 0 };
+    private bool HasMpPlayerGunners() => _mpPlayerGunner is { MountCount: > 0 };
 
     private CrewStationDefinition? ActiveMpCrewStation() =>
         _mpCrewManifest is not null && (uint)_mpActiveStationIndex < (uint)_mpCrewManifest.StationCount
             ? _mpCrewManifest[_mpActiveStationIndex]
             : null;
+
+    private ulong CurrentMpCrewAliveMask() =>
+        _mpCrewManifest is null
+            ? 0UL
+            : _mpCrewManifest.BuildCrewAliveMask(_mpPlayerGunner, pilotAlive: _localSim is null || !_localSim.Destroyed);
 
     private void EnsureMpCrewConfigured()
     {
@@ -143,17 +131,32 @@ public sealed partial class MultiplayerMain : Node3D
 
         if (!_headlessClient && !_serverMode)
         {
-            if (_mpGunnerSightOverlay is null && _mpPlayerGunner is not null)
+            if (_mpGunnerSightOverlay is null && _mpCrewManifest.HasNonPilotStations)
             {
                 _mpGunnerSightOverlay = new GunnerSightOverlay { Name = "MpGunnerSightOverlay" };
                 AddChild(_mpGunnerSightOverlay);
                 _mpGunnerSightOverlay.SetState(default);
             }
 
+            if (_mpCrewSchematicOverlay is null && _mpCrewManifest.HasNonPilotStations)
+            {
+                _mpCrewSchematicLayer = new CanvasLayer { Name = "MpCrewStationSchematicLayer", Layer = 10 };
+                AddChild(_mpCrewSchematicLayer);
+                _mpCrewSchematicOverlay = new CrewStationSchematicOverlay { Name = "MpCrewStationSchematicOverlay" };
+                _mpCrewSchematicLayer.AddChild(_mpCrewSchematicOverlay);
+                _mpCrewSchematicOverlay.StationClicked += idx => EnterMpCrewStation(idx, in _lastControls);
+            }
+            _mpCrewSchematicOverlay?.Configure(_mpCrewManifest);
+
             if (_mpBombingSpec is not null && _playerVisual is not null
                 && CrewManifest.HasDedicatedBombardierStation(_mpBombingSpec))
             {
                 BombardierCameraRig.BuildNoseFrameNode(_playerVisual, _mpBombingSpec);
+                _mpBombardierNoseFrame = _playerVisual.GetNodeOrNull<Node3D>(BombardierCameraRig.NoseFrameNodeName);
+            }
+            else
+            {
+                _mpBombardierNoseFrame = null;
             }
 
             if (_mpCrewInputHook is null)
@@ -168,15 +171,20 @@ public sealed partial class MultiplayerMain : Node3D
         _mpActiveStationIndex = 0;
         _mpActiveGunnerMountIndex = 0;
         _mpGunnerAds = false;
+        _mpGunnerFreeLookHeld = false;
+        _mpGunnerFreeLookDeltaYawRad = 0.0f;
+        _mpGunnerFreeLookDeltaPitchRad = 0.0f;
         _mpGunnerTriggerHeld = false;
         _mpGunnerReloadRequested = false;
-        _mpGunnerCurrentFovDeg = GunnerCameraRig.NormalFovDeg;
+        _mpGunnerCurrentFovDeg = GunnerCameraRig.HeroTrackFovDeg;
+        _mpGunnerRigState.Reset();
         _mpBombardierEyepiece = false;
         _mpStationLookYawRad = 0.0;
         _mpStationLookPitchRad = 0.0;
-        _mpReturnBreakoutPending = false;
         _mpGunnerAudioInit = false;
         _mpGunnerSightOverlay?.SetState(default);
+        _mpCrewSchematicOverlay?.HideImmediate();
+        _playerVisual?.SetActiveCrewStation(null, isFirstPersonStation: false);
         _audio?.SetCrewStationAcoustics(false, false, 0.0f, 0.0f, 0.0f);
         _audio?.UpdateTurretMotorHum(false, 0.0f, false);
 
@@ -190,11 +198,7 @@ public sealed partial class MultiplayerMain : Node3D
     private static GunMountDefinition[]? LoadMpGunnerMounts(string aircraftId)
     {
         string path = $"res://assets/aircraft/{aircraftId}/gunners.json";
-        if (!FileAccess.FileExists(path))
-        {
-            return null;
-        }
-
+        if (!FileAccess.FileExists(path)) return null;
         try
         {
             return GunnerLoader.Parse(FileAccess.GetFileAsString(path));
@@ -215,69 +219,54 @@ public sealed partial class MultiplayerMain : Node3D
     private void ReadMpCrewControls(ref Controls controls)
     {
         EnsureMpCrewConfigured();
-        if (_localSim is null || _mpCrewManifest is null || _scriptedNetInput)
-        {
-            return;
-        }
+        if (_localSim is null || _mpCrewManifest is null || _scriptedNetInput) return;
 
-        // Detect return to Pilot seat triggered by F1 (or outside-view lock in ReadControls),
-        // or return cleanly to Pilot if the local aircraft was destroyed while in a non-pilot seat.
         if (_mpActiveStationIndex != 0
             && (_cameraMode == CameraMode.Cockpit || _localSim.Destroyed || _localSim.Health <= 0.0))
         {
             ReturnToMpPilotSeat(in controls);
         }
 
-        bool ctrlHeld = Input.IsKeyPressed(Key.Ctrl);
-        bool shiftHeld = Input.IsKeyPressed(Key.Shift);
-
-        bool gunnerPrevKey = ctrlHeld && Input.IsPhysicalKeyPressed(Key.F7);
-        bool gunnerNextKey = !ctrlHeld && (FlightInput.Pressed(FlightAction.GunnerNextMount)
-            || HotasInput.Pressed(HotasButton.GunnerNextMount));
-        bool gunnerStationKey = !ctrlHeld && !gunnerNextKey
-            && (FlightInput.Pressed(FlightAction.GunnerStation)
-                || HotasInput.Pressed(HotasButton.GunnerStation));
-
-        if (gunnerStationKey && !_prevMpGunnerStationKey)
+        bool schematicKey = FlightInput.Pressed(FlightAction.CrewStationSchematic)
+            || HotasInput.Pressed(HotasButton.CrewStationSchematic);
+        if (schematicKey && !_prevMpSchematicKey && _mpCrewManifest.HasNonPilotStations)
         {
-            HandleMpGunnerStationKey(in controls);
+            _mpCrewSchematicOverlay?.TogglePinned();
+            SyncMpMouseModeForCrewStation();
         }
+        _prevMpSchematicKey = schematicKey;
+
+        bool gunnerPrevKey = FlightInput.Pressed(FlightAction.GunnerPrevMount)
+            || HotasInput.Pressed(HotasButton.GunnerPrevMount);
+        bool gunnerNextKey = FlightInput.Pressed(FlightAction.GunnerNextMount)
+            || HotasInput.Pressed(HotasButton.GunnerNextMount);
+        bool gunnerStationKey = FlightInput.Pressed(FlightAction.GunnerStation)
+            || HotasInput.Pressed(HotasButton.GunnerStation);
+
+        if (gunnerStationKey && !_prevMpGunnerStationKey) HandleMpGunnerStationKey(in controls);
         _prevMpGunnerStationKey = gunnerStationKey;
 
-        if (gunnerNextKey && !_prevMpGunnerNextKey)
-        {
-            CycleMpGunnerMount(+1, in controls);
-        }
+        if (gunnerNextKey && !_prevMpGunnerNextKey) CycleMpGunnerMount(+1, in controls);
         _prevMpGunnerNextKey = gunnerNextKey;
 
-        if (gunnerPrevKey && !_prevMpGunnerPrevKey)
-        {
-            CycleMpGunnerMount(-1, in controls);
-        }
+        if (gunnerPrevKey && !_prevMpGunnerPrevKey) CycleMpGunnerMount(-1, in controls);
         _prevMpGunnerPrevKey = gunnerPrevKey;
 
         bool bombEyeKey = FlightInput.Pressed(FlightAction.BombsightView)
             || HotasInput.Pressed(HotasButton.BombsightView);
-        bool bombStationKey = !bombEyeKey
-            && (FlightInput.Pressed(FlightAction.BombsightStation)
-                || HotasInput.Pressed(HotasButton.BombsightStation));
+        bool bombStationKey = FlightInput.Pressed(FlightAction.BombsightStation)
+            || HotasInput.Pressed(HotasButton.BombsightStation);
 
-        if (bombStationKey && !_prevMpBombardierKey)
-        {
-            ToggleMpBombardierStation(eyepiece: false, in controls);
-        }
+        if (bombStationKey && !_prevMpBombardierKey) ToggleMpBombardierStation(eyepiece: false, in controls);
         _prevMpBombardierKey = bombStationKey;
 
-        if (bombEyeKey && !_prevMpBombardierEyeKey)
-        {
-            ToggleMpBombardierStation(eyepiece: true, in controls);
-        }
+        if (bombEyeKey && !_prevMpBombardierEyeKey) ToggleMpBombardierStation(eyepiece: true, in controls);
         _prevMpBombardierEyeKey = bombEyeKey;
 
-        // Crew ROE / range controls (Shift+G / Ctrl+G) work on any gunner-equipped aircraft.
         if (HasMpPlayerGunners())
         {
-            bool roeKey = shiftHeld && !ctrlHeld && Input.IsPhysicalKeyPressed(Key.G);
+            bool roeKey = FlightInput.Pressed(FlightAction.GunnerRoeCycle)
+                || HotasInput.Pressed(HotasButton.GunnerRoeCycle);
             if (roeKey && !_prevMpGunnerRoeKey)
             {
                 GunnerRoe nextRoe = _mpPlayerGunner!.CycleRoe();
@@ -288,22 +277,17 @@ public sealed partial class MultiplayerMain : Node3D
             }
             _prevMpGunnerRoeKey = roeKey;
 
-            bool rangeKey = ctrlHeld && !shiftHeld && Input.IsPhysicalKeyPressed(Key.G);
+            bool rangeKey = FlightInput.Pressed(FlightAction.GunnerRangeCycle)
+                || HotasInput.Pressed(HotasButton.GunnerRangeCycle);
             if (rangeKey && !_prevMpGunnerRangeKey)
             {
                 GunnerRangeBand nextBand = _mpPlayerGunner!.CycleRangeBand();
                 _mpCrewDirty = true;
-                string key = nextBand switch
+                (string key, string fallback) = nextBand switch
                 {
-                    GunnerRangeBand.Close => "crew.hud.range_close",
-                    GunnerRangeBand.Normal => "crew.hud.range_normal",
-                    _ => "crew.hud.range_long",
-                };
-                string fallback = nextBand switch
-                {
-                    GunnerRangeBand.Close => "AI RANGE: CLOSE (350 m)",
-                    GunnerRangeBand.Normal => "AI RANGE: NORMAL (650 m)",
-                    _ => "AI RANGE: LONG (1000 m)",
+                    GunnerRangeBand.Close => ("crew.hud.range_close", "AI RANGE: CLOSE (350 m)"),
+                    GunnerRangeBand.Normal => ("crew.hud.range_normal", "AI RANGE: NORMAL (650 m)"),
+                    _ => ("crew.hud.range_long", "AI RANGE: LONG (1000 m)"),
                 };
                 ShowMpCrewStatus(key, fallback);
             }
@@ -329,7 +313,8 @@ public sealed partial class MultiplayerMain : Node3D
                 _mpPlayerGunner.TakeManualControl(_mpActiveGunnerMountIndex);
             }
 
-            bool reloadKey = shiftHeld && !ctrlHeld && Input.IsPhysicalKeyPressed(Key.R);
+            bool reloadKey = FlightInput.Pressed(FlightAction.GunnerReload)
+                || HotasInput.Pressed(HotasButton.GunnerReload);
             if (reloadKey && !_prevMpGunnerReloadKey)
             {
                 _mpPlayerGunner.RequestManualReload(_mpActiveGunnerMountIndex);
@@ -338,11 +323,13 @@ public sealed partial class MultiplayerMain : Node3D
             }
             _prevMpGunnerReloadKey = reloadKey;
 
-            bool trigger = Input.IsMouseButtonPressed(MouseButton.Left)
+            bool overSchematic = IsMpPointerOverCrewSchematic();
+            bool trigger = (!overSchematic && Input.IsMouseButtonPressed(MouseButton.Left))
                 || FlightInput.Pressed(FlightAction.Fire)
                 || HotasInput.Pressed(HotasButton.Fire);
             _mpGunnerTriggerHeld = trigger;
             _mpGunnerAds = Input.IsMouseButtonPressed(MouseButton.Right);
+            _mpGunnerFreeLookHeld = Input.IsMouseButtonPressed(MouseButton.Middle);
 
             // Prevent turret LMB / Space trigger from also firing fixed forward pilot guns.
             _fire = false;
@@ -359,7 +346,13 @@ public sealed partial class MultiplayerMain : Node3D
             _prevMpGunnerReloadKey = false;
             _mpGunnerTriggerHeld = false;
             _mpGunnerAds = false;
+            _mpGunnerFreeLookHeld = false;
             _mpGunnerReloadRequested = false;
+            if (_cameraMode == CameraMode.Observer)
+            {
+                _fire = false;
+                controls = controls with { Fire = false };
+            }
             if (_mpPlayerGunner is { ManualMountIndex: >= 0 })
             {
                 _mpPlayerGunner.ReleaseManualControl();
@@ -367,57 +360,42 @@ public sealed partial class MultiplayerMain : Node3D
         }
     }
 
+    private bool IsMpPointerOverCrewSchematic() =>
+        _mpCrewSchematicOverlay is { Visible: true } schematic
+        && Input.MouseMode != Input.MouseModeEnum.Captured
+        && schematic.GetGlobalRect().HasPoint(GetViewport().GetMousePosition());
+
     private void HandleMpGunnerStationKey(in Controls controls)
     {
-        if (_mpCrewManifest is null)
-        {
-            return;
-        }
+        if (_mpCrewManifest is null) return;
 
         if (HasMpPlayerGunners())
         {
             if (_cameraMode != CameraMode.Gunner)
             {
+                ulong alive = CurrentMpCrewAliveMask();
                 int stationIdx = _mpCrewManifest.FindStationByMountIndex(_mpActiveGunnerMountIndex);
-                if (stationIdx < 0)
+                if (stationIdx < 0 || !_mpCrewManifest.IsStationAvailable(stationIdx, alive))
                 {
-                    stationIdx = _mpCrewManifest.NextAvailableStation(
-                        -1, _mpCrewManifest.BuildCrewAliveMask(_mpPlayerGunner), CrewStationKind.Gunner, +1);
+                    stationIdx = _mpCrewManifest.NextAvailableStation(-1, alive, CrewStationKind.Gunner, +1);
                 }
-
-                if (stationIdx >= 0)
-                {
-                    EnterMpCrewStation(stationIdx, in controls);
-                }
+                if (stationIdx >= 0) EnterMpCrewStation(stationIdx, in controls);
                 return;
             }
 
-            if (_mpCrewManifest.GunnerStationCount > 1)
-            {
-                CycleMpGunnerMount(+1, in controls);
-            }
-            else
-            {
-                ReturnToMpPilotSeat(in controls);
-            }
+            if (_mpCrewManifest.GunnerStationCount > 1) CycleMpGunnerMount(+1, in controls);
+            else ReturnToMpPilotSeat(in controls);
             return;
         }
 
-        // Unarmed multi-crew aircraft (e.g., mosquito-fb6, c47): F7 cycles observer seats.
         if (_mpCrewManifest.ObserverStationCount > 0)
         {
-            ulong alive = _mpCrewManifest.BuildCrewAliveMask(null);
+            ulong alive = CurrentMpCrewAliveMask();
             int nextObs = _mpCrewManifest.NextAvailableStation(
                 _cameraMode == CameraMode.Observer ? _mpActiveStationIndex : -1,
                 alive, CrewStationKind.Observer, +1);
-            if (nextObs >= 0 && nextObs != _mpActiveStationIndex)
-            {
-                EnterMpCrewStation(nextObs, in controls);
-            }
-            else
-            {
-                ReturnToMpPilotSeat(in controls);
-            }
+            if (nextObs >= 0 && nextObs != _mpActiveStationIndex) EnterMpCrewStation(nextObs, in controls);
+            else ReturnToMpPilotSeat(in controls);
             return;
         }
 
@@ -426,30 +404,33 @@ public sealed partial class MultiplayerMain : Node3D
 
     private void CycleMpGunnerMount(int step, in Controls controls)
     {
-        if (!HasMpPlayerGunners() || _mpCrewManifest is null)
+        if (_mpCrewManifest is null) return;
+
+        if (!HasMpPlayerGunners())
         {
+            if (_mpCrewManifest.ObserverStationCount > 0)
+            {
+                int nextObs = _mpCrewManifest.NextAvailableStation(
+                    _cameraMode == CameraMode.Observer ? _mpActiveStationIndex : -1,
+                    CurrentMpCrewAliveMask(), CrewStationKind.Observer, step);
+                if (nextObs >= 0) EnterMpCrewStation(nextObs, in controls);
+            }
             return;
         }
 
-        ulong alive = _mpCrewManifest.BuildCrewAliveMask(_mpPlayerGunner);
+        ulong alive = CurrentMpCrewAliveMask();
         int currentStation = _cameraMode == CameraMode.Gunner
             ? _mpActiveStationIndex
             : _mpCrewManifest.FindStationByMountIndex(_mpActiveGunnerMountIndex);
         int nextStation = _mpCrewManifest.NextAvailableStation(
             _cameraMode == CameraMode.Gunner ? currentStation : -1,
             alive, CrewStationKind.Gunner, step);
-        if (nextStation >= 0)
-        {
-            EnterMpCrewStation(nextStation, in controls);
-        }
+        if (nextStation >= 0) EnterMpCrewStation(nextStation, in controls);
     }
 
     private void ToggleMpBombardierStation(bool eyepiece, in Controls controls)
     {
-        if (_mpCrewManifest is null || !_mpCrewManifest.HasNonPilotBombardier)
-        {
-            return;
-        }
+        if (_mpCrewManifest is null || !_mpCrewManifest.HasNonPilotBombardier) return;
 
         if (_cameraMode == CameraMode.Bombardier)
         {
@@ -459,7 +440,6 @@ public sealed partial class MultiplayerMain : Node3D
                 ResetMpStationLook();
                 return;
             }
-
             ReturnToMpPilotSeat(in controls);
             return;
         }
@@ -470,8 +450,7 @@ public sealed partial class MultiplayerMain : Node3D
 
     private void EnterMpCrewStation(int stationIndex, in Controls controls)
     {
-        if (_mpCrewManifest is null || _localSim is null
-            || (uint)stationIndex >= (uint)_mpCrewManifest.StationCount)
+        if (_mpCrewManifest is null || _localSim is null || (uint)stationIndex >= (uint)_mpCrewManifest.StationCount)
         {
             return;
         }
@@ -482,8 +461,7 @@ public sealed partial class MultiplayerMain : Node3D
             return;
         }
 
-        ulong aliveMask = _mpCrewManifest.BuildCrewAliveMask(_mpPlayerGunner);
-        if (!_mpCrewManifest.IsStationAvailable(stationIndex, aliveMask))
+        if (!_mpCrewManifest.IsStationAvailable(stationIndex, CurrentMpCrewAliveMask()))
         {
             ShowMpCrewStatus("crew.hud.kia", "CREW INCAPACITATED");
             return;
@@ -491,13 +469,9 @@ public sealed partial class MultiplayerMain : Node3D
 
         CrewStationDefinition station = _mpCrewManifest[stationIndex];
         _mpActiveStationIndex = stationIndex;
-        _mpReturnBreakoutPending = false;
         ResetMpStationLook();
 
-        if (station.RequiresLeavingPilotSeat)
-        {
-            EngageMpCrewAutopilotIfNeeded();
-        }
+        if (station.RequiresLeavingPilotSeat) EngageMpCrewAutopilotIfNeeded();
 
         switch (station.Kind)
         {
@@ -507,32 +481,33 @@ public sealed partial class MultiplayerMain : Node3D
                 _mpBombardierEyepiece = false;
                 _mpActiveGunnerMountIndex = station.LinkedMountIndex;
                 _mpGunnerAds = false;
+                _mpGunnerFreeLookHeld = false;
+                _mpGunnerFreeLookDeltaYawRad = 0.0f;
+                _mpGunnerFreeLookDeltaPitchRad = 0.0f;
                 _mpGunnerTriggerHeld = false;
                 _mpGunnerReloadRequested = false;
+                _mpGunnerRigState.Reset();
                 _cameraMode = CameraMode.Gunner;
                 _mpPlayerGunner.TakeManualControl(_mpActiveGunnerMountIndex);
+                _playerVisual?.SetActiveCrewStation(station.Id, true, station.UsesSharedCockpit);
                 _mpCrewDirty = true;
                 break;
 
             case CrewStationKind.Bombardier:
                 _mpPlayerGunner?.ReleaseManualControl();
+                _mpGunnerSightOverlay?.SetState(default);
                 _cameraMode = CameraMode.Bombardier;
-                if (_mpLastSentStation != CrewNetProtocol.NoStation)
-                {
-                    _mpCrewDirty = true;
-                    _mpCrewReleaseBurstLeft = 2;
-                }
+                _playerVisual?.SetActiveCrewStation("bombardier", true, station.UsesSharedCockpit);
+                QueueMpGunnerReleaseIfNeeded();
                 break;
 
             case CrewStationKind.Observer:
                 _mpBombardierEyepiece = false;
                 _mpPlayerGunner?.ReleaseManualControl();
+                _mpGunnerSightOverlay?.SetState(default);
                 _cameraMode = CameraMode.Observer;
-                if (_mpLastSentStation != CrewNetProtocol.NoStation)
-                {
-                    _mpCrewDirty = true;
-                    _mpCrewReleaseBurstLeft = 2;
-                }
+                _playerVisual?.SetActiveCrewStation(station.Id, true, station.UsesSharedCockpit);
+                QueueMpGunnerReleaseIfNeeded();
                 break;
 
             default:
@@ -541,7 +516,17 @@ public sealed partial class MultiplayerMain : Node3D
         }
 
         SyncMpMouseModeForCrewStation();
+        _mpCrewSchematicOverlay?.TriggerAutoFlash();
         ShowMpCrewStatus(station.DisplayNameKey, station.Id.ToUpperInvariant());
+    }
+
+    private void QueueMpGunnerReleaseIfNeeded()
+    {
+        if (_mpLastSentStation != CrewNetProtocol.NoStation)
+        {
+            _mpCrewDirty = true;
+            _mpCrewReleaseBurstLeft = 2;
+        }
     }
 
     private void ReturnToMpPilotSeat(in Controls controls)
@@ -558,121 +543,63 @@ public sealed partial class MultiplayerMain : Node3D
         _mpActiveStationIndex = 0;
         _mpBombardierEyepiece = false;
         _mpGunnerAds = false;
+        _mpGunnerFreeLookHeld = false;
+        _mpGunnerFreeLookDeltaYawRad = 0.0f;
+        _mpGunnerFreeLookDeltaPitchRad = 0.0f;
         _mpGunnerTriggerHeld = false;
         _mpGunnerReloadRequested = false;
         _mpPlayerGunner?.ReleaseManualControl();
         _mpGunnerSightOverlay?.SetState(default);
+        _playerVisual?.SetActiveCrewStation(null, isFirstPersonStation: false);
 
-        // Spec 0069 Option B smooth breakout: latch current physical stick position so an
-        // off-center joystick does not snap/drop autopilot until intentional >20% input or F6.
-        if (_flightAssist.AutopilotEngaged)
-        {
-            _mpReturnBreakoutPending = true;
-            _mpReturnEleRef = Math.Abs(controls.Elevator);
-            _mpReturnAilRef = Math.Abs(controls.Aileron);
-        }
-        else
-        {
-            _mpReturnBreakoutPending = false;
-        }
+        // Spec 0069 Option B smooth breakout: sync stick reference via FlightAssistController.
+        _flightAssist.OnReturnedToPilotSeat(in controls);
 
         if (hadGunner)
         {
             _mpCrewDirty = true;
             _mpCrewReleaseBurstLeft = 2;
         }
-
+        if (_mpCrewManifest is { HasNonPilotStations: true })
+        {
+            _mpCrewSchematicOverlay?.TriggerAutoFlash();
+        }
         SyncMpMouseModeForCrewStation();
     }
 
     private void EngageMpCrewAutopilotIfNeeded()
     {
-        if (_localSim is null
-            || _localSim.Crashed
-            || _localSim.Destroyed
-            || _localSim.Telemetry.OnGround
-            || _localSim.Telemetry.SpeedMs < 20.0
-            || _localSim.BombingAutopilotState.Engaged
-            || _flightAssist.AutopilotEngaged)
+        if (_localSim is null || _localSim.Destroyed) return;
+        if (_flightAssist.TryEngageCrewHandoff(_localSim, Controls.Neutral))
         {
-            return;
-        }
-
-        // Strict Spec 0069 straight-and-level autopilot handoff (engage with neutral stick
-        // reference so stick-breakout suppression stays clean while away from pilot seat).
-        if (_flightAssist.EngageForTest(_localSim, Controls.Neutral))
-        {
-            ShowMpCrewStatus("crew.hud.autopilot_engaged", "AUTOPILOT: LEVEL HOLD");
+            ShowHeadTrackStatus(FlightAssistController.AutopilotCrewEngagedMessage());
         }
     }
 
     /// <summary>
-    /// Suppresses pilot stick/rudder noise breakout while away from the pilot seat and
-    /// implements Option B smooth stick breakout on return to Pilot (F1). Zero allocations.
+    /// Suppresses pilot stick/rudder noise breakout while away from the pilot seat.
+    /// Option B smooth stick breakout on return to Pilot (F1) is handled natively by
+    /// <see cref="FlightAssistController.OnReturnedToPilotSeat"/>. Zero allocations.
     /// </summary>
-    private Controls FilterMpCrewFlightControls(in Controls pilot)
-    {
-        if (_scriptedNetInput || !_flightAssist.AutopilotEngaged)
-        {
-            _mpReturnBreakoutPending = false;
-            return pilot;
-        }
-
-        if (IsMpAwayFromPilotSeat())
-        {
-            return pilot with { Elevator = 0.0, Aileron = 0.0, Rudder = 0.0 };
-        }
-
-        if (_mpReturnBreakoutPending)
-        {
-            double ele = Math.Abs(pilot.Elevator);
-            double ail = Math.Abs(pilot.Aileron);
-            _mpReturnEleRef = Math.Min(_mpReturnEleRef, ele);
-            _mpReturnAilRef = Math.Min(_mpReturnAilRef, ail);
-            if (ele > _mpReturnEleRef + FlightAssist.BreakoutThreshold
-                || ail > _mpReturnAilRef + FlightAssist.BreakoutThreshold)
-            {
-                _mpReturnBreakoutPending = false;
-                return pilot;
-            }
-
-            if (_mpReturnEleRef < 0.05 && _mpReturnAilRef < 0.05)
-            {
-                _mpReturnBreakoutPending = false;
-                return pilot;
-            }
-
-            return pilot with { Elevator = 0.0, Aileron = 0.0 };
-        }
-
-        return pilot;
-    }
+    private Controls FilterMpCrewFlightControls(in Controls pilot) =>
+        (_scriptedNetInput || !_flightAssist.AutopilotEngaged || !IsMpAwayFromPilotSeat())
+            ? pilot
+            : pilot with { Elevator = 0.0, Aileron = 0.0, Rudder = 0.0 };
 
     private void StepMpCrewLocal()
     {
-        if (_localSim is null || _mpPlayerGunner is null)
-        {
-            return;
-        }
+        if (_localSim is null || _mpPlayerGunner is null) return;
 
         FlightTelemetry tel = _localSim.Telemetry;
         _mpPlayerGunner.SetFlightEnvironment(tel.DynamicPressurePa, tel.SpeedMs, tel.LoadFactorG);
         _mpPlayerGunner.Step(
-            _localSim.State.Orientation,
-            _localSim.State.Position,
-            _localSim.State.VelocityEnu,
-            _ground,
-            PhysicsDt);
-
+            _localSim.State.Orientation, _localSim.State.Position, _localSim.State.VelocityEnu, _ground, PhysicsDt);
         SyncMpPredictedGunnerAudioCues();
     }
 
     private void SyncMpPredictedGunnerAudioCues()
     {
-        if (_mpPlayerGunner is null || _audio is null || _headlessClient)
-        {
-            return;
-        }
+        if (_mpPlayerGunner is null || _audio is null || _headlessClient) return;
 
         int count = Math.Min(_mpPlayerGunner.MountCount, _mpGunnerLastFired.Length);
         if (!_mpGunnerAudioInit)
@@ -700,10 +627,7 @@ public sealed partial class MultiplayerMain : Node3D
             _mpGunnerWasReloading[i] = mt.IsReloading;
             _mpGunnerWasOverheated[i] = mt.IsOverheated;
 
-            if (i != activeMount)
-            {
-                continue;
-            }
+            if (i != activeMount) continue;
 
             GunMountDefinition def = _mpPlayerGunner.MountDefinition(i);
             float calMm = MuzzleFlashVisualModel.InferCaliberMm(def.Gun);
@@ -718,21 +642,9 @@ public sealed partial class MultiplayerMain : Node3D
                     _audio.PlayGunnerStationCue(GunnerAudioCue.BrassClink, calMm, pan);
                 }
             }
-
-            if (mt.TriggerBlockedByCutout)
-            {
-                _audio.PlayGunnerStationCue(GunnerAudioCue.InterrupterCutoutClick, calMm);
-            }
-
-            if (!wasRel && mt.IsReloading)
-            {
-                _audio.PlayGunnerStationCue(GunnerAudioCue.DrumReloadStart, calMm);
-            }
-            else if (wasRel && !mt.IsReloading)
-            {
-                _audio.PlayGunnerStationCue(GunnerAudioCue.DrumReloadComplete, calMm);
-            }
-
+            if (mt.TriggerBlockedByCutout) _audio.PlayGunnerStationCue(GunnerAudioCue.InterrupterCutoutClick, calMm);
+            if (!wasRel && mt.IsReloading) _audio.PlayGunnerStationCue(GunnerAudioCue.DrumReloadStart, calMm);
+            else if (wasRel && !mt.IsReloading) _audio.PlayGunnerStationCue(GunnerAudioCue.DrumReloadComplete, calMm);
             if ((!wasHeat && mt.IsOverheated) || (mt.IsOverheated && _mpGunnerTriggerHeld))
             {
                 _audio.PlayGunnerStationCue(GunnerAudioCue.OverheatStop, calMm);
@@ -748,9 +660,7 @@ public sealed partial class MultiplayerMain : Node3D
     /// </summary>
     private void SendMpCrewInput(double delta)
     {
-        if (_client is not { Connected: true, Joined: true }
-            || _localSim is null
-            || _mpPlayerGunner is null)
+        if (_client is not { Connected: true, Joined: true } || _localSim is null || _mpPlayerGunner is null)
         {
             return;
         }
@@ -769,41 +679,18 @@ public sealed partial class MultiplayerMain : Node3D
         GunnerRoe roe = _mpPlayerGunner.Roe;
         GunnerRangeBand range = _mpPlayerGunner.RangeBand;
 
-        bool stateChanged = _mpCrewDirty
-            || stationByte != _mpLastSentStation
-            || trigger != _mpLastSentTrigger
-            || reload != _mpLastSentReload
-            || ads != _mpLastSentAds
-            || roe != _mpLastSentRoe
-            || range != _mpLastSentRange;
+        bool stateChanged = _mpCrewDirty || stationByte != _mpLastSentStation || trigger != _mpLastSentTrigger
+            || reload != _mpLastSentReload || ads != _mpLastSentAds || roe != _mpLastSentRoe || range != _mpLastSentRange;
 
         _mpCrewSendTimer += delta;
-        bool periodicDue = (inGunner || _mpCrewReleaseBurstLeft > 0)
-            && _mpCrewSendTimer >= MpCrewSendIntervalSec;
-
-        if (!stateChanged && !periodicDue)
-        {
-            return;
-        }
+        bool periodicDue = (inGunner || _mpCrewReleaseBurstLeft > 0) && _mpCrewSendTimer >= MpCrewSendIntervalSec;
+        if (!stateChanged && !periodicDue) return;
 
         _mpCrewSendTimer = 0.0;
         _mpCrewDirty = false;
-        if (!inGunner && _mpCrewReleaseBurstLeft > 0)
-        {
-            _mpCrewReleaseBurstLeft--;
-        }
+        if (!inGunner && _mpCrewReleaseBurstLeft > 0) _mpCrewReleaseBurstLeft--;
 
-        var frame = new GunnerInputFrame(
-            Sequence: ++_mpCrewSequence,
-            StationIdx: stationByte,
-            AzimuthDeg: azDeg,
-            ElevationDeg: elDeg,
-            Trigger: trigger,
-            Reload: reload,
-            Roe: roe,
-            RangeBand: range,
-            Ads: ads);
-
+        var frame = new GunnerInputFrame(++_mpCrewSequence, stationByte, azDeg, elDeg, trigger, reload, roe, range, ads);
         CrewNetProtocol.Encode(in frame, _mpCrewPacketBuf);
         _client.SendLivingWorldAck(_mpCrewPacketBuf, channel: 1);
 
@@ -818,16 +705,27 @@ public sealed partial class MultiplayerMain : Node3D
 
     private void UpdateMpCrewAudioAndPresentation(double delta)
     {
-        if (_localSim is null || _audio is null)
+        if (_localSim is null) return;
+
+        _playerVisual?.UpdateCrewStationAnimation(_mpPlayerGunner, delta);
+        if (_mpBombardierNoseFrame is not null)
         {
-            return;
+            BombardierCameraRig.SyncLegacyNoseFrameVisibility(
+                _playerVisual, _cameraMode == CameraMode.Bombardier, _mpBombardierEyepiece);
         }
 
-        // Toggle procedural bombardier nose frame visibility cleanly.
-        if (_playerVisual?.GetNodeOrNull<Node3D>(BombardierCameraRig.NoseFrameNodeName) is { } noseFrame)
+        if (_mpCrewSchematicOverlay is not null
+            && _mpCrewManifest is { HasNonPilotStations: true }
+            && ((_hudVisible && _mpCrewSchematicOverlay.IsShowing) || _mpCrewSchematicOverlay.Visible))
         {
-            noseFrame.Visible = _cameraMode == CameraMode.Bombardier && !_mpBombardierEyepiece;
+            bool paused = GetTree().Paused || (_inGameMenu is { IsOpen: true });
+            _mpCrewSchematicOverlay.SyncFrom(
+                _mpCrewManifest, _mpPlayerGunner, _mpActiveStationIndex, CurrentMpCrewAliveMask(),
+                _hudVisible, paused, delta, GameSettings.HudScale, GetViewport().GetVisibleRect().Size,
+                GameSettings.ColorVision, GameSettings.HudHighContrast);
         }
+
+        if (_audio is null) return;
 
         CrewStationDefinition? station = ActiveMpCrewStation();
         bool inNonPilotInterior = _cameraMode != CameraMode.Cockpit && IsInInteriorCrewStation();
@@ -850,8 +748,7 @@ public sealed partial class MultiplayerMain : Node3D
             bodyX = (float)def.PivotBody.X;
             bodyY = (float)def.PivotBody.Y;
             openSlipstream = openSlipstream || def.IsOpenSlipstream;
-            float angVel = (float)_mpPlayerGunner.MountAngularSpeedDegPerSec(idx);
-            _audio.UpdateTurretMotorHum(def.Powered, angVel, activeInStation: true);
+            _audio.UpdateTurretMotorHum(def.Powered, (float)_mpPlayerGunner.MountAngularSpeedDegPerSec(idx), true);
         }
         else
         {
@@ -860,11 +757,24 @@ public sealed partial class MultiplayerMain : Node3D
                 bodyX = (float)station.EyeBody.Value.X;
                 bodyY = (float)station.EyeBody.Value.Y;
             }
-            _audio.UpdateTurretMotorHum(false, 0.0f, activeInStation: false);
+            _audio.UpdateTurretMotorHum(false, 0.0f, false);
         }
 
         _audio.SetCrewStationAcoustics(true, openSlipstream, bodyX, bodyY, iasMs);
-        _ = delta;
+    }
+
+    private HeadTrackingPose EvaluateMpCrewHeadTracking()
+    {
+        if (!GameSettings.HeadTrackingEnabled || IsHeadTrackingBypassed() || _localSim is null)
+        {
+            return default;
+        }
+        _headTrackingReceiver.DrainInto(_headTrackingModel);
+        return _headTrackingModel.Evaluate(
+            OpenTrackUdpReceiver.GetTimestampSeconds(),
+            CockpitHeadBox.ForAircraftId(_localSim.Definition.Id),
+            GameSettings.HeadTrackingTranslationEnabled,
+            GameSettings.HeadTrackingRollEnabled);
     }
 
     private void UpdateMpGunnerCamera(double delta, Vector3 position, Basis basis)
@@ -876,68 +786,72 @@ public sealed partial class MultiplayerMain : Node3D
             return;
         }
 
-        float targetFov = _mpGunnerAds ? GunnerCameraRig.ZoomFovDeg : GunnerCameraRig.NormalFovDeg;
-        float lerpAlpha = delta > 0.0 ? 1.0f - Mathf.Exp((float)(-14.0 * delta)) : 1.0f;
-        _mpGunnerCurrentFovDeg = Mathf.Lerp(_mpGunnerCurrentFovDeg, targetFov, lerpAlpha);
+        int idx = Math.Clamp(_mpActiveGunnerMountIndex, 0, _mpPlayerGunner!.MountCount - 1);
+        _playerVisual?.SetActiveCrewStation(_mpPlayerGunner.MountName(idx), true, false);
 
-        if (GunnerCameraRig.TryComputeMountPose(
-                _mpPlayerGunner,
-                _mpActiveGunnerMountIndex,
-                position,
-                basis,
-                _mpGunnerCurrentFovDeg,
-                out Vector3 camPos,
-                out Basis camBasis,
-                out Vector3 boreWorldPoint))
+        var rigInput = new GunnerCameraRigInput(
+            MountIndex: idx, AdsRequested: _mpGunnerAds, FreeLookHeld: _mpGunnerFreeLookHeld,
+            FreeLookDeltaYawRad: _mpGunnerFreeLookDeltaYawRad, FreeLookDeltaPitchRad: _mpGunnerFreeLookDeltaPitchRad,
+            CameraShakeEnabled: GameSettings.CockpitCameraShakeEnabled, HeadPose: EvaluateMpCrewHeadTracking(),
+            DeltaSeconds: delta);
+        _mpGunnerFreeLookDeltaYawRad = 0.0f;
+        _mpGunnerFreeLookDeltaPitchRad = 0.0f;
+
+        if (GunnerCameraRig.TryComputeRigPose(
+                _playerVisual, _mpPlayerGunner, position, basis, in rigInput, ref _mpGunnerRigState, out GunnerCameraRigPose pose))
         {
-            _camera.Fov = _mpGunnerCurrentFovDeg;
-            _camera.GlobalTransform = new Transform3D(camBasis, camPos);
-            UpdateMpGunnerSightOverlay(boreWorldPoint);
+            _mpGunnerCurrentFovDeg = pose.FovDeg;
+            _camera.Fov = pose.FovDeg;
+            _camera.GlobalTransform = new Transform3D(pose.CameraBasisWorld, pose.CameraPosWorld);
+            _playerVisual?.SetCrewStationCamera(pose.CameraBasisWorld, basis, pose.SeatOffsetWorld);
+            UpdateMpGunnerSightOverlay(pose.BoreWorldPoint, pose.IsHeroStation);
         }
     }
 
     private void UpdateMpBombardierCamera(double delta, Vector3 position, Basis basis)
     {
         _ = delta;
-        HideMpCrewOverlays();
+        _mpGunnerSightOverlay?.SetState(default);
+        _playerVisual?.SetActiveCrewStation("bombardier", true, ActiveMpCrewStation()?.UsesSharedCockpit ?? false);
+
         if (BombardierCameraRig.TryComputeStationPose(
-                _mpBombingSpec,
-                position,
-                basis,
-                _mpStationLookYawRad,
-                _mpStationLookPitchRad,
-                _mpBombardierEyepiece,
-                out Vector3 camPos,
-                out Basis camBasis,
-                out float fovDeg))
+                _playerVisual, _mpBombingSpec, position, basis, _mpStationLookYawRad, _mpStationLookPitchRad,
+                _mpBombardierEyepiece, EvaluateMpCrewHeadTracking(), out Vector3 camPos, out Basis camBasis,
+                out Vector3 seatOffsetWorld, out float fovDeg, out _))
         {
             _camera.Fov = fovDeg;
             _camera.GlobalTransform = new Transform3D(camBasis, camPos);
+            _playerVisual?.SetCrewStationCamera(camBasis, basis, seatOffsetWorld);
         }
     }
 
     private void UpdateMpObserverCamera(double delta, Vector3 position, Basis basis)
     {
         _ = delta;
-        HideMpCrewOverlays();
         CrewStationDefinition? station = ActiveMpCrewStation();
-        Vec3 eyeBody = station?.EyeBody ?? new Vec3(0.0, 0.0, -0.5);
-        Vector3 eyeLocal = GunnerCameraRig.BodyToLocal(eyeBody);
-        float yaw = Mathf.Clamp((float)_mpStationLookYawRad, -2.45f, 2.45f);
-        float pitch = Mathf.Clamp((float)_mpStationLookPitchRad, -1.25f, 1.15f);
-        Basis look = basis.Rotated(basis.Y, yaw);
-        look = look.Rotated(look.X, pitch);
-        _camera.Fov = MpObserverDefaultFovDeg;
-        _camera.GlobalTransform = new Transform3D(look.Orthonormalized(), position + basis * eyeLocal);
-    }
-
-    private void UpdateMpGunnerSightOverlay(Vector3 boreWorldPoint)
-    {
-        if (_mpGunnerSightOverlay is null)
+        if (station is null)
         {
+            _cameraMode = CameraMode.Cockpit;
+            HideMpCrewOverlays();
             return;
         }
 
+        _playerVisual?.SetActiveCrewStation(station.Id, true, station.UsesSharedCockpit);
+        if (GunnerCameraRig.TryComputeObserverPose(
+                _playerVisual, station, position, basis, _mpStationLookYawRad, _mpStationLookPitchRad,
+                EvaluateMpCrewHeadTracking(), out Vector3 camPos, out Basis camBasis,
+                out Vector3 seatOffsetWorld, out float fovDeg, out bool isHeroStation))
+        {
+            _camera.Fov = fovDeg;
+            _camera.GlobalTransform = new Transform3D(camBasis, camPos);
+            _playerVisual?.SetCrewStationCamera(camBasis, basis, seatOffsetWorld);
+            UpdateMpObserverOverlay(station, isHeroStation);
+        }
+    }
+
+    private void UpdateMpGunnerSightOverlay(Vector3 boreWorldPoint, bool isHeroStation)
+    {
+        if (_mpGunnerSightOverlay is null) return;
         bool paused = GetTree().Paused || (_inGameMenu is { IsOpen: true });
         if (!_hudVisible || paused || _cameraMode != CameraMode.Gunner || !HasMpPlayerGunners())
         {
@@ -948,42 +862,64 @@ public sealed partial class MultiplayerMain : Node3D
         GunnerSystem gunner = _mpPlayerGunner!;
         int idx = Math.Clamp(_mpActiveGunnerMountIndex, 0, gunner.MountCount - 1);
         GunMountDefinition def = gunner.MountDefinition(idx);
+        GunnerMountTelemetry mt = gunner.GetMountTelemetry(idx);
         GunnerSystem.GetAzimuthArcBounds(def, out double centerDeg, out double halfSpanDeg, out bool isFull360);
-
         bool boreOnScreen = !_camera.IsPositionBehind(boreWorldPoint);
         Vector2 boreScreen = boreOnScreen ? _camera.UnprojectPosition(boreWorldPoint) : Vector2.Zero;
 
         var state = new GunnerSightOverlayState(
-            Active: true,
-            MountIndex: idx,
-            MountCount: gunner.MountCount,
-            MountName: def.Name,
-            GunName: def.Gun.Name,
-            GunCount: def.GunCount,
-            Ammo: gunner.MountAmmo(idx),
-            InitialAmmo: gunner.MountInitialAmmo(idx),
-            CrewState: gunner.MountCrewState(idx),
-            IsOccluded: gunner.MountIsOccluded(idx),
-            IsZoomed: _mpGunnerAds,
-            IsFiring: _mpGunnerTriggerHeld && gunner.MountAmmo(idx) > 0 && !gunner.MountIsOccluded(idx),
-            AzimuthDeg: gunner.MountAzimuthDeg(idx),
-            ElevationDeg: gunner.MountElevationDeg(idx),
-            TargetAzimuthDeg: gunner.MountTargetAzimuthDeg(idx),
-            TargetElevationDeg: gunner.MountTargetElevationDeg(idx),
-            AzimuthCenterDeg: centerDeg,
-            AzimuthHalfSpanDeg: halfSpanDeg,
-            IsFull360: isFull360,
-            ElevationMinDeg: def.ElevationMinDeg,
-            ElevationMaxDeg: def.ElevationMaxDeg,
-            BoreOnScreen: boreOnScreen,
-            BoreScreenX: boreScreen.X,
-            BoreScreenY: boreScreen.Y,
-            ComputingSight: def.ComputingSight);
+            Active: true, MountIndex: idx, MountCount: gunner.MountCount, MountName: def.Name,
+            GunName: def.Gun.Name, GunCount: def.GunCount, Ammo: gunner.MountAmmo(idx),
+            InitialAmmo: gunner.MountInitialAmmo(idx), CrewState: gunner.MountCrewState(idx),
+            IsOccluded: mt.IsCutout, IsZoomed: _mpGunnerAds,
+            IsFiring: _mpGunnerTriggerHeld && mt.TotalAmmoRemaining > 0 && !mt.IsCutout && !mt.IsReloading && !mt.IsOverheated,
+            AzimuthDeg: gunner.MountAzimuthDeg(idx), ElevationDeg: gunner.MountElevationDeg(idx),
+            TargetAzimuthDeg: gunner.MountTargetAzimuthDeg(idx), TargetElevationDeg: gunner.MountTargetElevationDeg(idx),
+            AzimuthCenterDeg: centerDeg, AzimuthHalfSpanDeg: halfSpanDeg, IsFull360: isFull360,
+            ElevationMinDeg: def.ElevationMinDeg, ElevationMaxDeg: def.ElevationMaxDeg,
+            BoreOnScreen: boreOnScreen, BoreScreenX: boreScreen.X, BoreScreenY: boreScreen.Y,
+            ComputingSight: def.ComputingSight, HasHeroStation: isHeroStation, IsObserverStation: false,
+            StationDisplayNameKey: ActiveMpCrewStation()?.DisplayNameKey ?? $"crew.station.{def.Name}",
+            FeedKind: def.FeedKind, AmmoInMag: mt.AmmoInMag, MagazineCapacity: def.MagazineCapacity,
+            ReserveMagazines: mt.ReserveMagazines, IsReloading: mt.IsReloading,
+            ReloadProgress: (float)mt.ReloadProgress, BarrelHeat: (float)mt.BarrelHeat,
+            IsOverheated: mt.IsOverheated, TriggerBlockedByCutout: mt.TriggerBlockedByCutout,
+            AiRoe: gunner.Roe, AiRangeBand: gunner.RangeBand, HudVisible: _hudVisible);
         _mpGunnerSightOverlay.SetState(in state);
     }
 
-    private void HideMpCrewOverlays() =>
+    private void UpdateMpObserverOverlay(CrewStationDefinition station, bool isHeroStation)
+    {
+        if (_mpGunnerSightOverlay is null) return;
+        bool paused = GetTree().Paused || (_inGameMenu is { IsOpen: true });
+        if (!_hudVisible || paused || _cameraMode != CameraMode.Observer)
+        {
+            _mpGunnerSightOverlay.SetState(default);
+            return;
+        }
+
+        var state = new GunnerSightOverlayState(
+            Active: true, MountIndex: 0, MountCount: _mpCrewManifest?.ObserverStationCount ?? 1,
+            MountName: station.Id, GunName: string.Empty, GunCount: 0, Ammo: 0, InitialAmmo: 0,
+            CrewState: GunnerState.Ok, IsOccluded: false, IsZoomed: false, IsFiring: false,
+            AzimuthDeg: 0.0, ElevationDeg: 0.0, TargetAzimuthDeg: 0.0, TargetElevationDeg: 0.0,
+            AzimuthCenterDeg: 0.0, AzimuthHalfSpanDeg: 180.0, IsFull360: true,
+            ElevationMinDeg: -90.0, ElevationMaxDeg: 90.0, BoreOnScreen: false, BoreScreenX: 0.0f, BoreScreenY: 0.0f,
+            ComputingSight: false, HasHeroStation: isHeroStation, IsObserverStation: true,
+            StationDisplayNameKey: station.DisplayNameKey,
+            AiRoe: _mpPlayerGunner?.Roe ?? GunnerRoe.FireAtWill,
+            AiRangeBand: _mpPlayerGunner?.RangeBand ?? GunnerRangeBand.Long, HudVisible: _hudVisible);
+        _mpGunnerSightOverlay.SetState(in state);
+    }
+
+    private void HideMpCrewOverlays()
+    {
         _mpGunnerSightOverlay?.SetState(default);
+        if (_cameraMode == CameraMode.Cockpit && _playerVisual is { IsFirstPersonCrewStationActive: true })
+        {
+            _playerVisual.SetActiveCrewStation(null, isFirstPersonStation: false);
+        }
+    }
 
     private void ResetMpStationLook()
     {
@@ -999,8 +935,7 @@ public sealed partial class MultiplayerMain : Node3D
             double dEl = pitch * MpGunnerKeySlewDegPerSec * PhysicsDt;
             if (Math.Abs(dAz) > 1e-6 || Math.Abs(dEl) > 1e-6)
             {
-                _mpPlayerGunner!.ApplyManualAimDelta(
-                    _mpActiveGunnerMountIndex, dAz, dEl, _mpGunnerTriggerHeld);
+                _mpPlayerGunner!.ApplyManualAimDelta(_mpActiveGunnerMountIndex, dAz, dEl, _mpGunnerTriggerHeld);
             }
             return;
         }
@@ -1014,43 +949,29 @@ public sealed partial class MultiplayerMain : Node3D
 
     private void ApplyMpGunnerMouseDelta(float dx, float dy)
     {
-        if (_cameraMode != CameraMode.Gunner || !HasMpPlayerGunners())
-        {
-            return;
-        }
-
-        double fovScale = _mpGunnerCurrentFovDeg / GunnerCameraRig.NormalFovDeg;
-        double degPerPx = MpGunnerMouseDegPerPxBase * fovScale;
-        _mpPlayerGunner!.ApplyManualAimDelta(
-            _mpActiveGunnerMountIndex, dx * degPerPx, -dy * degPerPx, _mpGunnerTriggerHeld);
+        if (_cameraMode != CameraMode.Gunner || !HasMpPlayerGunners()) return;
+        double degPerPx = MpGunnerMouseDegPerPxBase * (_mpGunnerCurrentFovDeg / GunnerCameraRig.HeroTrackFovDeg);
+        _mpPlayerGunner!.ApplyManualAimDelta(_mpActiveGunnerMountIndex, dx * degPerPx, -dy * degPerPx, _mpGunnerTriggerHeld);
     }
 
     private bool HandleMpCrewInputEvent(InputEvent @event)
     {
         if (_serverMode || _headlessClient || _scriptedNetInput
             || _inGameMenu is { IsOpen: true }
-            || _mpCrewManifest is null
-            || _cameraMode == CameraMode.Cockpit)
+            || _mpCrewManifest is null)
         {
             return false;
         }
 
-        // Direct station jump via digits 1-9 / 0 while inside any non-pilot crew station.
-        if (@event is InputEventKey key && key.Pressed && !key.Echo
+        bool allowDirectJump = _cameraMode != CameraMode.Cockpit || (_mpCrewSchematicOverlay is { IsShowing: true });
+        if (allowDirectJump && _mpCrewManifest.HasNonPilotStations
+            && @event is InputEventKey key && key.Pressed && !key.Echo
             && !key.CtrlPressed && !key.AltPressed && !key.ShiftPressed)
         {
             int stationIdx = key.PhysicalKeycode switch
             {
-                Key.Key1 => 0,
-                Key.Key2 => 1,
-                Key.Key3 => 2,
-                Key.Key4 => 3,
-                Key.Key5 => 4,
-                Key.Key6 => 5,
-                Key.Key7 => 6,
-                Key.Key8 => 7,
-                Key.Key9 => 8,
-                Key.Key0 => 9,
+                Key.Key1 => 0, Key.Key2 => 1, Key.Key3 => 2, Key.Key4 => 3, Key.Key5 => 4,
+                Key.Key6 => 5, Key.Key7 => 6, Key.Key8 => 7, Key.Key9 => 8, Key.Key0 => 9,
                 _ => -1,
             };
             if (stationIdx >= 0 && stationIdx < _mpCrewManifest.StationCount)
@@ -1060,18 +981,32 @@ public sealed partial class MultiplayerMain : Node3D
             }
         }
 
+        if (_cameraMode == CameraMode.Cockpit) return false;
+
         if (_cameraMode == CameraMode.Gunner && HasMpPlayerGunners())
         {
+            bool schematicPinned = _mpCrewSchematicOverlay is { IsPinned: true };
             if (@event is InputEventMouseMotion motion)
             {
-                ApplyMpGunnerMouseDelta(motion.Relative.X, motion.Relative.Y);
+                if (schematicPinned && Input.MouseMode != Input.MouseModeEnum.Captured) return false;
+                if (_mpGunnerFreeLookHeld)
+                {
+                    _mpGunnerFreeLookDeltaYawRad += -motion.Relative.X * 0.004f;
+                    _mpGunnerFreeLookDeltaPitchRad += -motion.Relative.Y * 0.004f;
+                }
+                else
+                {
+                    ApplyMpGunnerMouseDelta(motion.Relative.X, motion.Relative.Y);
+                }
                 return true;
             }
 
             if (@event is InputEventMouseButton button)
             {
+                if (button.ButtonIndex == MouseButton.Middle) { _mpGunnerFreeLookHeld = button.Pressed; return true; }
                 if (button.ButtonIndex == MouseButton.Left)
                 {
+                    if (schematicPinned && IsMpPointerOverCrewSchematic()) return false;
                     _mpGunnerTriggerHeld = button.Pressed;
                     _mpPlayerGunner!.SetManualAim(
                         _mpActiveGunnerMountIndex,
@@ -1081,33 +1016,16 @@ public sealed partial class MultiplayerMain : Node3D
                     _mpCrewDirty = true;
                     return true;
                 }
-
-                if (button.ButtonIndex == MouseButton.Right)
-                {
-                    _mpGunnerAds = button.Pressed;
-                    _mpCrewDirty = true;
-                    return true;
-                }
-
-                if (button.Pressed && button.ButtonIndex == MouseButton.WheelUp)
-                {
-                    CycleMpGunnerMount(-1, in _lastControls);
-                    return true;
-                }
-
-                if (button.Pressed && button.ButtonIndex == MouseButton.WheelDown)
-                {
-                    CycleMpGunnerMount(+1, in _lastControls);
-                    return true;
-                }
+                if (button.ButtonIndex == MouseButton.Right) { _mpGunnerAds = button.Pressed; _mpCrewDirty = true; return true; }
+                if (button.Pressed && button.ButtonIndex == MouseButton.WheelUp) { CycleMpGunnerMount(-1, in _lastControls); return true; }
+                if (button.Pressed && button.ButtonIndex == MouseButton.WheelDown) { CycleMpGunnerMount(+1, in _lastControls); return true; }
             }
-
             return false;
         }
 
         if (_cameraMode is CameraMode.Bombardier or CameraMode.Observer
             && @event is InputEventMouseMotion lookMotion
-            && Input.IsMouseButtonPressed(MouseButton.Right))
+            && (Input.IsMouseButtonPressed(MouseButton.Right) || Input.IsMouseButtonPressed(MouseButton.Middle)))
         {
             _mpStationLookYawRad = Math.Clamp(_mpStationLookYawRad - lookMotion.Relative.X * 0.004, -2.45, 2.45);
             _mpStationLookPitchRad = Math.Clamp(_mpStationLookPitchRad - lookMotion.Relative.Y * 0.004, -1.25, 1.15);
@@ -1126,16 +1044,15 @@ public sealed partial class MultiplayerMain : Node3D
             return;
         }
 
-        if (_cameraMode == CameraMode.Gunner)
+        if (_mpCrewSchematicOverlay is { IsPinned: true })
         {
-            Input.MouseMode = Input.MouseModeEnum.Captured;
+            Input.MouseMode = Input.MouseModeEnum.Visible;
+            return;
         }
-        else
-        {
-            Input.MouseMode = Input.IsMouseButtonPressed(MouseButton.Right)
-                ? Input.MouseModeEnum.Captured
-                : Input.MouseModeEnum.Visible;
-        }
+
+        Input.MouseMode = _cameraMode == CameraMode.Gunner || Input.IsMouseButtonPressed(MouseButton.Right)
+            ? Input.MouseModeEnum.Captured
+            : Input.MouseModeEnum.Visible;
     }
 
     private void ShowMpCrewStatus(string localeKey, string fallback) =>
@@ -1151,10 +1068,7 @@ public sealed partial class MultiplayerMain : Node3D
 
         public override void _Input(InputEvent @event)
         {
-            if (_owner.HandleMpCrewInputEvent(@event))
-            {
-                GetViewport().SetInputAsHandled();
-            }
+            if (_owner.HandleMpCrewInputEvent(@event)) GetViewport().SetInputAsHandled();
         }
     }
 }

@@ -27,7 +27,7 @@ public partial class Main : Node3D
         _camera = new Camera3D
         {
             Fov = 72.0f,
-            Near = _cameraMode is CameraMode.Cockpit or CameraMode.Bombardier or CameraMode.Gunner ? 0.05f : 1.0f,
+            Near = IsInteriorCrewStationMode(_cameraMode) ? 0.05f : 1.0f,
             Far = MaxViewDistance,
         };
         AddChild(_camera);
@@ -94,6 +94,8 @@ public partial class Main : Node3D
         _trackState.Reset();
         _bombardierLookYawRad = 0.0;
         _bombardierLookPitchRad = 0.0;
+        _observerLookYawRad = 0.0;
+        _observerLookPitchRad = 0.0;
     }
 
     private bool IsAutomatedCameraLocked() =>
@@ -185,6 +187,10 @@ public partial class Main : Node3D
         {
             ApplyGunnerKeyLook(yaw, pitch);
         }
+        else if (_cameraMode == CameraMode.Observer)
+        {
+            ApplyObserverLook(yaw, pitch);
+        }
     }
 
     /// <summary>
@@ -224,21 +230,39 @@ public partial class Main : Node3D
         bool inBombBayView = _cameraMode == CameraMode.BombBay
             && !(_camFixedOffset.HasValue
                 && PromoCameraModel.ShouldCutBombBayToImpact(_tick * PhysicsDt + _viewTimeOffset, _bombBayCutAtSec));
-        _camera.Near = _cameraMode is CameraMode.Cockpit or CameraMode.Bombardier or CameraMode.Gunner ? 0.05f : inBombBayView ? 0.08f : 1.0f;
+        _camera.Near = IsInteriorCrewStationMode(_cameraMode) ? 0.05f : inBombBayView ? 0.08f : 1.0f;
         if (_cameraMode != _lastCameraMode)
         {
             _cockpitViewStabilizer.Reset();
-            if (_lastCameraMode == CameraMode.Gunner)
+            if (_lastCameraMode is CameraMode.Gunner or CameraMode.Observer)
             {
                 HideGunnerSightOverlay();
+            }
+            if (IsNonPilotCrewStationMode(_lastCameraMode) && !IsNonPilotCrewStationMode(_cameraMode))
+            {
+                _activeCrewStationIndex = _crewManifest?.PilotStationIndex ?? 0;
+                if (_cameraMode != CameraMode.BombBay)
+                {
+                    NotifyReturnedToPilotSeat();
+                }
             }
             _lastCameraMode = _cameraMode;
             SyncMouseModeForActiveView();
         }
         bool cockpit = _cameraMode == CameraMode.Cockpit;
+        bool nonPilotStation = IsNonPilotCrewStationMode(_cameraMode);
         bool cinemaCamera = _cameraMode is CameraMode.Flyby or CameraMode.Track;
-        _aircraft.SetCockpitView(cockpit, _useHeroCockpit);
-        bool heroCockpit = _aircraft.HasActiveHeroCockpit;
+        if (nonPilotStation)
+        {
+            ResolveActiveCrewStationVisualTarget(out string? stationId, out bool usesSharedCockpit);
+            _aircraft.SetActiveCrewStation(stationId, isFirstPersonStation: stationId is not null, usesSharedCockpit: usesSharedCockpit);
+        }
+        else
+        {
+            _aircraft.SetActiveCrewStation(null, isFirstPersonStation: false);
+            _aircraft.SetCockpitView(cockpit, _useHeroCockpit);
+        }
+        bool heroCockpit = cockpit && _aircraft.HasActiveHeroCockpit;
         _crosshair.Visible = HudMessagePolicy.ShouldShowFallbackCrosshair(_hudVisible, cockpit, heroCockpit);
         _cockpitPanel.Visible = _hudVisible && cockpit && (!heroCockpit || _forceCockpitOverlay);
         UpdateEnginePanelVisibility(cockpit && heroCockpit);
@@ -306,6 +330,12 @@ public partial class Main : Node3D
         if (_cameraMode == CameraMode.Gunner)
         {
             UpdateGunnerCamera(delta);
+            return;
+        }
+
+        if (_cameraMode == CameraMode.Observer)
+        {
+            UpdateObserverCamera(delta);
             return;
         }
 

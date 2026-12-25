@@ -98,7 +98,7 @@ public partial class Main : Node3D
         bool camF1Key = Input.IsPhysicalKeyPressed(Key.F1);
         if (camF1Key && !_prevCamF1Key)
         {
-            _cameraMode = CameraMode.Cockpit;
+            ReturnToPilotSeat(flashSchematic: IsNonPilotCrewStationMode(_cameraMode));
         }
         _prevCamF1Key = camF1Key;
 
@@ -291,8 +291,12 @@ public partial class Main : Node3D
         _brake = brake;
         _brakeLeft = brakeLeft;
         _brakeRight = brakeRight;
-        bool suppressMouseFire = IsBombsightUiInteractive() || _cameraMode == CameraMode.Gunner;
-        _fire = _autoFire || (_cameraMode != CameraMode.Gunner && (FlightInput.Pressed(FlightAction.Fire)
+        bool suppressPilotWeapons = _cameraMode is CameraMode.Gunner or CameraMode.Observer;
+        bool suppressMouseFire = IsBombsightUiInteractive()
+            || suppressPilotWeapons
+            || _cameraMode == CameraMode.Bombardier
+            || (_crewSchematicOverlay is { IsPinned: true });
+        _fire = _autoFire || (!suppressPilotWeapons && (FlightInput.Pressed(FlightAction.Fire)
             || HotasInput.Pressed(HotasButton.Fire)))
             || (!suppressMouseFire && Input.IsMouseButtonPressed(MouseButton.Left));
 
@@ -545,6 +549,7 @@ public partial class Main : Node3D
         }
         HideBombingOverlays();
         HideGunnerSightOverlay();
+        HideCrewSchematicOverlay();
         Input.MouseMode = Input.MouseModeEnum.Visible;
         GetTree().Paused = true;
     }
@@ -579,9 +584,14 @@ public partial class Main : Node3D
     private void UpdateEnginePanelVisibility(bool inHeroCockpit)
     {
         bool paused = GetTree().Paused || (_inGameMenu is { IsOpen: true });
+        bool inCockpit = _cameraMode == CameraMode.Cockpit;
         _compassPanel.Visible = HudMessagePolicy.ShouldShowCompassPanel(_hudVisible, paused);
-        _enginePanel.Visible = HudMessagePolicy.ShouldShowEnginePanel(
+        _enginePanel.Visible = inCockpit && HudMessagePolicy.ShouldShowEnginePanel(
             _hudVisible, _enginePanelVisible, paused, inHeroCockpit);
+        if (_keyLegend is not null)
+        {
+            _keyLegend.Visible = _hudVisible && inCockpit && !paused;
+        }
         bool showGraphs = HudMessagePolicy.ShouldShowTelemetryGraphs(
             _hudVisible, _telemetryGraphsVisible, paused);
         if (showGraphs && !_telemetryGraphPanel.Visible)
@@ -811,6 +821,10 @@ public partial class Main : Node3D
             else if (_cameraMode == CameraMode.Bombardier)
             {
                 ApplyBombardierMouseDelta(motion.Relative.X, motion.Relative.Y);
+            }
+            else if (_cameraMode == CameraMode.Observer)
+            {
+                ApplyObserverMouseDelta(motion.Relative.X, motion.Relative.Y);
             }
 
             GetViewport().SetInputAsHandled();

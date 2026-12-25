@@ -597,7 +597,7 @@ public partial class Main : Node3D
             }
             else
             {
-                playerControls = ApplyFlightAssist(pilotControls);
+                playerControls = ApplyFlightAssist(pilotControls, IsCrewStationAwayFromPilotSeat());
             }
 
             // Every step also in flat flights, so that a recording meets the same air again.
@@ -764,6 +764,11 @@ public partial class Main : Node3D
             // Defensive gunners (spec 0011 S2b): step every mount after all aircraft have
             // moved, using the same target-snapshot timing in both worlds. The player's
             // target pose stays at the start of the tick even though its aircraft has moved.
+            if (_playerGunner is not null)
+            {
+                FlightTelemetry gt = _sim.Telemetry;
+                _playerGunner.SetFlightEnvironment(gt.DynamicPressurePa, gt.SpeedMs, gt.LoadFactorG);
+            }
             StepGunners(PhysicsDt);
             StepLivingWorld(PhysicsDt);
 
