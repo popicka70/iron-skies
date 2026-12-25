@@ -1,13 +1,9 @@
 {
-  "notes": "B-26B Marauder defensive gun mounts (spec 0011 S2 goal 1). Body frame +X forward, +Y right, +Z down, origin at the CoG (estimated at 40 % of the 17.75 m length, s 7.1 m from the nose). The published B-26B fit is a Martin dorsal turret (2 x .50), a Bell tail turret (2 x .50), two hand-held waist guns (1 x .50 each) and a hand-held nose gun (1 x .50); the ventral tunnel gun is represented by the two waist mounts (the tunnel position is not separately modelled). Stations estimated from the AN 01-35E-2 general arrangement (dorsal just aft of the wing, tail, waist windows). Arcs and own-airframe occlusion cones are engineering estimates (no gunner's manual available): the dorsal cannot fire down through the fuselage/wing (down cone); the waist guns cover their own hemisphere. Gun data: .50 M2 (870 m/s, 800 rpm, 0.046 kg, 4 dmg) is the standard US heavy machine gun (same data as the four pilot-fired package guns in aircraft.json). All flexible/turret mounts; the four package guns are fixed and stay in aircraft.json. computingSight=true on the powered Martin dorsal turret (K-series computing sight); the hand-held nose/waist mounts use the larger ring-sight lead error.",
+  "notes": "Martin B-26B-55-MA Marauder (42-96142 'Dee-Feater', X2-A, 596th BS / 397th BG, 9th AF, June 1944) defensive gun mounts (ADR-0050 / Spec 0099). Body frame +X forward, +Y right, +Z down, origin at CoG. Standard 7-man crew: pilot + copilot (4 pilot-fired external package .50s + N-3B in aircraft.json), bombardier (dual-role Norden M-9 + flexible bullet-nose .50, 270 rpg), dorsal_gunner (Martin Model 250CE electric upper turret, 2x .50, 400 rpg, non-computing N-6 reflector sight, 40/38 deg/s, [-5..85] el, tall-fin & cockpit/prop interrupters), radio_operator (port recessed waist hatch .50, 240 rpg), waist_gunner_r (starboard recessed waist hatch .50, 240 rpg), tail_gunner (hydraulically boosted Bell Type M-6 tail turret, powered=true, 2x .50, 800 rpg via aft booster tracks, N-8 reflector sight, 35/35 deg/s, +/-45 deg cone). Martin physically deleted the early-block ventral tunnel gun beginning at B-26B-10-MA, so B-26B-55-MA carries no ventral tunnel mount.",
   "mounts": [
     {
       "name": "top",
-      "pivot": [
-        -5.26,
-        0.0,
-        -1.1
-      ],
+      "pivot": [-5.26, 0.0, -1.1],
       "gun": {
         "name": ".50 M2",
         "muzzleVelocity": 870,
@@ -20,51 +16,44 @@
       },
       "count": 2,
       "barrelLengthM": 1.05,
-      "barrelLateralOffsetsM": [
-        -0.11,
-        0.11
-      ],
-      "azimuth": [
-        -180,
-        180
-      ],
-      "elevation": [
-        0,
-        89
-      ],
-      "traverse": 90,
-      "elevationRate": 90,
+      "barrelLateralOffsetsM": [-0.11, 0.11],
+      "azimuth": [-180, 180],
+      "elevation": [-5, 85],
+      "traverse": 40,
+      "elevationRate": 38,
+      "slewAccelDegPerSec2": 165,
       "powered": true,
-      "computingSight": true,
-      "crew": [
-        -5.26,
-        0.0,
-        -0.7
+      "computingSight": false,
+      "feedKind": "belt",
+      "sightKind": "ReflectorFixed",
+      "turretKit": "Martin250CE",
+      "isOpenSlipstream": false,
+      "crewMemberId": "dorsal_gunner",
+      "crew": [-5.26, 0.0, -0.7],
+      "startAzimuthDeg": 0,
+      "startElevationDeg": 12,
+      "planformNormPos": [0.5, 0.67],
+      "profileCamMinElDeg": [
+        6, 4, 0, -5, -5, -5, -5, -5, -5, -5, -5, -5,
+        -5, -5, -5, 0, 10, 22, 26, 22, 10, 0, -5, -5,
+        -5, -5, -5, -5, -5, -5, -5, -5, -5, -5, 0, 4
       ],
       "occlusion": [
-        {
-          "direction": [
-            0,
-            0,
-            1
-          ],
-          "halfAngle": 55
-        }
+        { "direction": [0, 0, 1], "halfAngle": 55 },
+        { "direction": [-0.98, 0, -0.18], "halfAngle": 13 },
+        { "direction": [0.95, -0.28, 0.14], "halfAngle": 13 },
+        { "direction": [0.95, 0.28, 0.14], "halfAngle": 13 }
       ],
-      "source": "Martin dorsal turret (2 x .50, powered); 360 deg azimuth, cannot fire down through the fuselage (down cone); station/arc estimated."
+      "source": "Martin Model 250CE electric amplidyne dorsal turret (2x .50 M2, 400 rpg, N-6 non-computing reflector sight, 40/38 deg/s, [-5..85] el, tall single vertical fin & forward canopy/prop fire interrupters; AN 01-35E-1/-2 & 320th BG archive, ADR-0050)."
     },
     {
       "name": "tail",
-      "pivot": [
-        -10.35,
-        0.0,
-        -0.12
-      ],
+      "pivot": [-10.35, 0.0, -0.12],
       "gun": {
         "name": ".50 M2",
         "muzzleVelocity": 870,
         "rpm": 800,
-        "ammo": 400,
+        "ammo": 800,
         "damage": 4,
         "dispersion": 0.003,
         "projectileMass": 0.046,
@@ -72,41 +61,37 @@
       },
       "count": 2,
       "barrelLengthM": 0.66,
-      "barrelLateralOffsetsM": [
-        -0.09,
-        0.09
+      "barrelLateralOffsetsM": [-0.09, 0.09],
+      "azimuth": [135, 225],
+      "elevation": [-45, 45],
+      "traverse": 35,
+      "elevationRate": 35,
+      "slewAccelDegPerSec2": 150,
+      "powered": true,
+      "computingSight": false,
+      "feedKind": "belt",
+      "sightKind": "ReflectorFixed",
+      "turretKit": "BellM6Tail",
+      "isOpenSlipstream": false,
+      "crewMemberId": "tail_gunner",
+      "crew": [-9.9, 0.0, -0.12],
+      "startAzimuthDeg": 180,
+      "startElevationDeg": 0,
+      "planformNormPos": [0.5, 0.94],
+      "occlusion": [
+        { "direction": [0.45, -0.89, 0], "halfAngle": 14 },
+        { "direction": [0.45, 0.89, 0], "halfAngle": 14 }
       ],
-      "azimuth": [
-        150,
-        210
-      ],
-      "elevation": [
-        -30,
-        30
-      ],
-      "traverse": 60,
-      "elevationRate": 60,
-      "powered": false,
-      "crew": [
-        -9.9,
-        0.0,
-        -0.12
-      ],
-      "occlusion": [],
-      "source": "Bell tail turret (2 x .50); rear hemisphere arc (150..210 wraps through 180) estimated."
+      "source": "Bell Type M-6 hydraulically boosted tail turret (Bell-Sundstrand hydraulic drive, powered=true, 2x .50 M2, 800 rpg via aft booster tracks, 35/35 deg/s, +/-45 deg cone [135..225] / [-45..45], N-8 reflector sight, rigid Plexiglas cap; AN 01-35E-1/-2 & 320th BG archive, ADR-0050)."
     },
     {
       "name": "waist_l",
-      "pivot": [
-        -5.87,
-        -1.08,
-        -0.18
-      ],
+      "pivot": [-5.87, -1.08, -0.18],
       "gun": {
         "name": ".50 M2",
         "muzzleVelocity": 870,
         "rpm": 800,
-        "ammo": 200,
+        "ammo": 240,
         "damage": 4,
         "dispersion": 0.003,
         "projectileMass": 0.046,
@@ -114,37 +99,34 @@
       },
       "count": 1,
       "barrelLengthM": 0.75,
-      "azimuth": [
-        -120,
-        -60
-      ],
-      "elevation": [
-        -30,
-        30
-      ],
+      "azimuth": [-130, -50],
+      "elevation": [-35, 35],
       "traverse": 45,
       "elevationRate": 45,
       "powered": false,
-      "crew": [
-        -5.87,
-        -0.68,
-        -0.18
+      "computingSight": false,
+      "feedKind": "belt",
+      "sightKind": "RingAndBead",
+      "isOpenSlipstream": true,
+      "crewMemberId": "radio_operator",
+      "crew": [-5.87, -0.68, -0.18],
+      "startAzimuthDeg": -90,
+      "startElevationDeg": 0,
+      "planformNormPos": [0.33, 0.72],
+      "occlusion": [
+        { "direction": [-0.86, -0.5, 0], "halfAngle": 14 },
+        { "direction": [0.75, -0.64, -0.18], "halfAngle": 14 }
       ],
-      "occlusion": [],
-      "source": "port waist window (1 x .50, hand-held); left hemisphere arc estimated. The ventral tunnel gun is represented by the waist mounts."
+      "source": "Port recessed waist hatch (1x .50 M2, 240 rpg overhead gravity track, ring-and-bead sight, open slipstream; ventral tunnel deleted at B-26B-10-MA; AN 01-35E-1/-2, ADR-0050)."
     },
     {
       "name": "waist_r",
-      "pivot": [
-        -5.87,
-        1.08,
-        -0.18
-      ],
+      "pivot": [-5.87, 1.08, -0.18],
       "gun": {
         "name": ".50 M2",
         "muzzleVelocity": 870,
         "rpm": 800,
-        "ammo": 200,
+        "ammo": 240,
         "damage": 4,
         "dispersion": 0.003,
         "projectileMass": 0.046,
@@ -152,37 +134,34 @@
       },
       "count": 1,
       "barrelLengthM": 0.75,
-      "azimuth": [
-        60,
-        120
-      ],
-      "elevation": [
-        -30,
-        30
-      ],
+      "azimuth": [50, 130],
+      "elevation": [-35, 35],
       "traverse": 45,
       "elevationRate": 45,
       "powered": false,
-      "crew": [
-        -5.87,
-        0.68,
-        -0.18
+      "computingSight": false,
+      "feedKind": "belt",
+      "sightKind": "RingAndBead",
+      "isOpenSlipstream": true,
+      "crewMemberId": "waist_gunner_r",
+      "crew": [-5.87, 0.68, -0.18],
+      "startAzimuthDeg": 90,
+      "startElevationDeg": 0,
+      "planformNormPos": [0.67, 0.72],
+      "occlusion": [
+        { "direction": [-0.86, 0.5, 0], "halfAngle": 14 },
+        { "direction": [0.75, 0.64, -0.18], "halfAngle": 14 }
       ],
-      "occlusion": [],
-      "source": "starboard waist window (1 x .50, hand-held); right hemisphere arc estimated."
+      "source": "Starboard recessed waist hatch (1x .50 M2, 240 rpg overhead gravity track, ring-and-bead sight, open slipstream; AN 01-35E-1/-2, ADR-0050)."
     },
     {
       "name": "nose",
-      "pivot": [
-        5.94,
-        0.0,
-        0.11
-      ],
+      "pivot": [5.94, 0.0, 0.11],
       "gun": {
         "name": ".50 M2",
         "muzzleVelocity": 870,
         "rpm": 800,
-        "ammo": 200,
+        "ammo": 270,
         "damage": 4,
         "dispersion": 0.003,
         "projectileMass": 0.046,
@@ -190,24 +169,22 @@
       },
       "count": 1,
       "barrelLengthM": 0.74,
-      "azimuth": [
-        -50,
-        50
-      ],
-      "elevation": [
-        -30,
-        30
-      ],
+      "azimuth": [-40, 40],
+      "elevation": [-30, 30],
       "traverse": 45,
       "elevationRate": 45,
       "powered": false,
-      "crew": [
-        5.5,
-        0.0,
-        0.11
-      ],
+      "computingSight": false,
+      "feedKind": "belt",
+      "sightKind": "RingAndBead",
+      "isOpenSlipstream": false,
+      "crewMemberId": "bombardier",
+      "crew": [5.5, 0.0, 0.11],
+      "startAzimuthDeg": 0,
+      "startElevationDeg": 0,
+      "planformNormPos": [0.5, 0.07],
       "occlusion": [],
-      "source": "hand-held nose gun (1 x .50, flexible) in the bombardier glazing; forward arc estimated."
+      "source": "Flexible bullet-nose ball-socket .50 M2 (270 rpg, +/-40 deg az, +/-30 deg el, ring-and-bead sight, dual-role bombardier; AN 01-35E-1/-2, ADR-0050)."
     }
   ]
 }
