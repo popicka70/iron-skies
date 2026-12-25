@@ -11,7 +11,7 @@ marked as such.
 
 | Item | Value | Source |
 | --- | --- | --- |
-| Variant modelled | B-26B (long-wing, tall-fin airframe; paint as B-26B-25-MA 41-31773) | drawings, NASM |
+| Variant modelled | B-26B-55-MA (long-wing, tall-fin airframe; paint as B-26B-55-MA 42-96142 "Dee-Feater", X2-A, 596th BS / 397th BG, 9th AF, June 1944) | AN 01-35E-2, `build_b26b.py`, ADR-0050 |
 | Span | 21.641 m (71 ft 0 in) | published; AN 01-35E-2 prints 852 in |
 | Length | 17.726 m (697.892 in) | AN 01-35E-2; published 58 ft 3 in is 699 in (0.16 % round-off) |
 | Height (ground to fin top) | 6.555 m | model; AN 01-35E-2 prints 258.134 in = 6.557 m |
@@ -103,8 +103,8 @@ the aircraft rolls > 10 m/s in 10 s at full throttle).
 | Installation | Modelled | Rounds | Source |
 | --- | --- | --- | --- |
 | 4 × .50 M2 package guns, fuselage sides, fixed forward (pilot-fired) | **yes** (column 6) | 200 rpg, 750 rpm, 870 m/s, damage 4 on the shared .50 scale | published B-26B package-gun installation |
-| 1 × .50 in the glazed nose (bombardier, flexible) | no — waits for S2 | — | flexible mount |
-| 2 × .50 Martin 250CE dorsal turret, 2 × waist, 2 × tail (Bell M-6) | no — waits for S2 | — | turret/flexible guns |
+| 1 × .50 in the glazed bullet nose (bombardier, flexible) | **yes** (`gunners.json`, `b26b_stations.glb`) | 270 rpg, 800 rpm, ring-and-bead | AN 01-35E-1/-2, ADR-0050 |
+| 2 × .50 Martin 250CE dorsal turret, 2 × recessed waist, 2 × Bell M-6 hydraulic tail turret | **yes** (`gunners.json`, `b26b_stations.glb`) | 400 rpg dorsal (N-6), 240 rpg waist, 800 rpg tail (`powered=true`, N-8) | AN 01-35E-1/-2, ADR-0050 (ventral tunnel deleted at B-26B-10-MA) |
 
 Bombs (up to 4,000 lb) wait for S5. Column 7 is n/a (tier B, no 3D cockpit);
 the gallery/data integration follows the C-47/Ju 88 pattern.
@@ -191,3 +191,15 @@ Verified by `FleetEnvelopeTests` (`240 Hz`, ISA calm air, clean config unless no
 | Roll rate (`1,000 m`, `300/450/600/700 km/h` IAS) | `15.5 / 24.4 / 27.4 / 26.6 °/s` (`700 km/h` = `26.6 °/s`) | Dynamic-pressure stiffening + class envelope |
 | Stall & spin (`3,000 m`) | Buffet margin `1.8°` (`13.7°` vs `15.5°` stall), `1G/3G` pre-stall `|p| = 1.3/0.0 °/s`, spin `max|r| = 14.1 °/s`, recovery loss `122.9 m` | Pre-stall buffet `1°–3°`, smooth break, loss `<= 300 m` |
 | Landing, trim & flat takeoff | `3 m/s` rebound `0.000 m`, rollout `Δhdg = 0.06°`, flap+gear `maxUpVz = 0.66 m/s`, takeoff `1179 m` (`tick 8645`, hash `4C0EF3462C121C76`) | Rebound `< 0.50 m`, `Δhdg < 5.0°`, `maxUpVz <= 3.0 m/s` |
+
+## Spec 0099 Non-Pilot Crew & Gunner Stations (ADR-0050)
+
+Standard 7-man Martin B-26B-55-MA (`42-96142` *"Dee-Feater"*) roster (`crew.json`, `gunners.json`, `b26b_stations.glb`; no ventral tunnel gun — deleted by Martin at B-26B-10-MA):
+
+| Station | `CrewMemberId` | Mount / Sight | Armament & Ammo | Arc & Slew |
+| --- | --- | --- | --- | --- |
+| `bombardier` | `bombardier` | Cigar bullet nose, Norden M-9 / C-1 | Dual-role with `nose` | Unobstructed optical flat |
+| `top` | `dorsal_gunner` | Martin 250CE electric dorsal, N-6 (`computingSight=false`) | 2 × .50 M2, 400 rpg | `[-180, 180]` / `[-5, 85]`, `40/38 °/s`, tall-fin & canopy/prop cutouts |
+| `tail` | `tail_gunner` | Bell Type M-6 hydraulic-boosted (`powered=true`), N-8 | 2 × .50 M2, 800 rpg | `[135, 225]` / `[-45, 45]`, `35/35 °/s` |
+| `waist_l` / `waist_r` | `radio_operator` / `waist_gunner_r` | Recessed circular-fuselage open waist hatches, ring-and-bead | 1 × .50 M2 ea, 240 rpg | `[-130, -50]` / `[50, 130]`, `[-35, 35]`, `45/45 °/s` |
+| `nose` | `bombardier` | Bullet-nose ball-socket, ring-and-bead | 1 × .50 M2, 270 rpg | `[-40, 40]` / `[-30, 30]`, `45/45 °/s` |

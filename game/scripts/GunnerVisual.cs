@@ -25,11 +25,14 @@ public sealed partial class GunnerVisual : Node3D
 
     private const int MaxTurretCorditePuffs = 128;
     private const int MaxRemoteTurretFlashes = 32;
+    private const int MaxSpentBrassCasings = 96;
 
     private sealed class Binding
     {
         public required GunnerSystem Gunner { get; init; }
         public required Node3D Shooter { get; init; }
+        public AircraftVisual? AircraftVisual { get; init; }
+        public string[] MountNames = Array.Empty<string>();
         public int[] LastAmmo = Array.Empty<int>();
         public float[] Age = Array.Empty<float>();
         public float[] Duration = Array.Empty<float>();
@@ -41,6 +44,19 @@ public sealed partial class GunnerVisual : Node3D
         public Node3D?[] RetractNodes = Array.Empty<Node3D?>();
         public Vector3 PrevShooterOrigin;
         public bool HasPrevOrigin;
+    }
+
+    private struct SpentBrassCasing
+    {
+        public bool Active;
+        public Vector3 Pos;
+        public Vector3 Vel;
+        public Vector3 Axis;
+        public float Angle;
+        public float SpinRate;
+        public float Age;
+        public float Lifetime;
+        public float Scale;
     }
 
     private struct TurretCorditePuff
@@ -89,6 +105,12 @@ public sealed partial class GunnerVisual : Node3D
     private int _remoteFlashCursor;
     private bool _anyRemoteFlashes;
 
+    private MultiMesh _brassMm = null!;
+    private MultiMeshInstance3D _brassNode = null!;
+    private readonly SpentBrassCasing[] _brass = new SpentBrassCasing[MaxSpentBrassCasings];
+    private int _brassCursor;
+    private bool _anyBrassActive;
+
     private uint _rng = 0x6A09E667u;
 
     /// <summary>Flashes lit on the last frame (the <c>[perf]</c> log).</summary>
@@ -96,6 +118,9 @@ public sealed partial class GunnerVisual : Node3D
 
     /// <summary>Turret cordite smoke puffs active on the last frame.</summary>
     public int ActiveCorditeCount { get; private set; }
+
+    /// <summary>Spent brass shell casings tumbling in first-person gunner view on the last frame.</summary>
+    public int ActiveBrassCount { get; private set; }
 
     public void Build()
     {
@@ -149,6 +174,38 @@ public sealed partial class GunnerVisual : Node3D
             Visible = false,
         };
         AddChild(_corditeNode);
+
+        // Lightweight pooled brass shell casings for first-person gunner view (0 draw calls when idle).
+        var brassMat = new StandardMaterial3D
+        {
+            AlbedoColor = new Color(0.84f, 0.66f, 0.28f),
+            Metallic = 0.88f,
+            Roughness = 0.28f,
+        };
+        _brassMm = new MultiMesh
+        {
+            TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
+            InstanceCount = MaxSpentBrassCasings,
+            VisibleInstanceCount = 0,
+            Mesh = new CylinderMesh
+            {
+                TopRadius = 0.0065f,
+                BottomRadius = 0.0080f,
+                Height = 0.068f,
+                RadialSegments = 6,
+                Rings = 1,
+            },
+        };
+        _brassNode = new MultiMeshInstance3D
+        {
+            Name = "SpentBrassCasings",
+            Multimesh = _brassMm,
+            MaterialOverride = brassMat,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            CustomAabb = WorldFxBounds,
+            Visible = false,
+        };
+        AddChild(_brassNode);
         SetProcess(false);
     }
 
@@ -168,6 +225,8 @@ public sealed partial class GunnerVisual : Node3D
             {
                 Gunner = gunner,
                 Shooter = shooter,
+                AircraftVisual = shooter as AircraftVisual,
+                MountNames = new string[mountCount],
                 LastAmmo = new int[mountCount],
                 Age = new float[mountCount],
                 Duration = new float[mountCount],
@@ -180,10 +239,11 @@ public sealed partial class GunnerVisual : Node3D
             };
             for (int m = 0; m < mountCount; m++)
             {
+                GunMountDefinition mountDef = gunner.MountDefinition(m);
+                binding.MountNames[m] = mountDef.Name;
                 binding.LastAmmo[m] = gunner.MountAmmo(m);
                 int barrels = System.Math.Max(1, gunner.MountGunCount(m));
                 binding.BarrelCount[m] = barrels;
-                GunMountDefinition mountDef = gunner.MountDefinition(m);
                 binding.CaliberMm[m] = MuzzleFlashVisualModel.InferCaliberMm(mountDef.Gun);
                 binding.Archetypes[m] = MuzzleFlashVisualModel.DeriveTurretArchetype(mountDef.Gun.MuzzleArchetype);
                 totalBarrels += barrels;
@@ -202,7 +262,7 @@ public sealed partial class GunnerVisual : Node3D
         _flashes.InstanceCount = _flashPoolCapacity;
         _flashes.VisibleInstanceCount = 0;
         _flashesNode.Visible = false;
-        SetProcess(_bindings.Count > 0 || _anyRemoteFlashes || _anyCorditeActive);
+        SetProcess(_bindings.Count > 0 || _anyRemoteFlashes || _anyCorditeActive || _anyBrassActive);
     }
 
     /// <summary>
@@ -351,20 +411,44 @@ public sealed partial class GunnerVisual : Node3D
                     : default;
 
                 int barrelCount = binding.BarrelCount[m];
+                string mountName = binding.MountNames[m];
+                AircraftVisual? av = binding.AircraftVisual;
+                bool emitFirstPersonBrass = fired
+                    && av is { IsFirstPersonCrewStationActive: true }
+                    && string.Equals(av.ActiveCrewStationId, mountName, StringComparison.OrdinalIgnoreCase);
+
                 for (int g = 0; g < barrelCount; g++)
                 {
-                    Vec3 muzzle = binding.Gunner.MountBarrelMuzzleBody(m, g);
-                    Vector3 local = new(
-                        (float)muzzle.Y,
-                        (float)-muzzle.Z + retractDeltaY,
-                        (float)-muzzle.X);
-                    Vector3 world = shooter * local;
+                    Vector3 world;
+                    Vector3 barrelAimWorld = aimWorld;
+                    if (av is not null
+                        && av.TryGetStationMuzzleWorld(mountName, g, out Vector3 liveMuzzlePos, out Vector3 liveMuzzleDir))
+                    {
+                        world = liveMuzzlePos;
+                        if (liveMuzzleDir.LengthSquared() > 0.01f)
+                        {
+                            barrelAimWorld = liveMuzzleDir;
+                        }
+                    }
+                    else
+                    {
+                        Vec3 muzzle = binding.Gunner.MountBarrelMuzzleBody(m, g);
+                        Vector3 local = new(
+                            (float)muzzle.Y,
+                            (float)-muzzle.Z + retractDeltaY,
+                            (float)-muzzle.X);
+                        world = shooter * local;
+                    }
+
+                    Vector3 barrelShearedDir = barrelAimWorld == aimWorld
+                        ? shearedDir
+                        : ComputeCrossflowShearedDirection(barrelAimWorld, shooterVelWorld, shear);
 
                     if (activeFlashes < _flashPoolCapacity)
                     {
                         float phase = (binding.Phase[m] + g * 0.29f) % 1.0f;
                         Basis basis = BuildAimedFlashBasis(
-                            shearedDir, phase, sample.TransverseRadiusMeters, sample.ForwardLengthMeters);
+                            barrelShearedDir, phase, sample.TransverseRadiusMeters, sample.ForwardLengthMeters);
                         _flashes.SetInstanceTransform(activeFlashes, new Transform3D(basis, world));
                         _flashes.SetInstanceCustomData(
                             activeFlashes,
@@ -382,11 +466,16 @@ public sealed partial class GunnerVisual : Node3D
                         // so relative to the bomber it streams straight aft along the slipstream.
                         SpawnTurretCordite(
                             world,
-                            shooterVelWorld * puff.AftAdvectionFactor + aimWorld * 2.2f + jitter,
+                            shooterVelWorld * puff.AftAdvectionFactor + barrelAimWorld * 2.2f + jitter,
                             puff.LifetimeSeconds,
                             puff.StartScaleMeters,
                             puff.EndScaleMeters,
                             puff.Opacity);
+
+                        if (emitFirstPersonBrass)
+                        {
+                            SpawnSpentBrassCasing(av!, mountName, g, calMm, shooter, binding.Gunner.MountPivotBody(m), retractDeltaY, barrelAimWorld, shooterVelWorld);
+                        }
                     }
                 }
             }
@@ -461,8 +550,9 @@ public sealed partial class GunnerVisual : Node3D
         }
 
         UploadTurretCordite(dt);
+        UploadSpentBrassCasings(dt);
 
-        if (_bindings.Count == 0 && !_anyRemoteFlashes && !_anyCorditeActive && activeFlashes == 0)
+        if (_bindings.Count == 0 && !_anyRemoteFlashes && !_anyCorditeActive && !_anyBrassActive && activeFlashes == 0)
         {
             SetProcess(false);
         }
@@ -557,6 +647,98 @@ public sealed partial class GunnerVisual : Node3D
         ActiveCorditeCount = visible;
         _corditeMm.VisibleInstanceCount = visible;
         _corditeNode.Visible = visible > 0;
+    }
+
+    private void SpawnSpentBrassCasing(
+        AircraftVisual av,
+        string mountName,
+        int barrelIndex,
+        float caliberMm,
+        in Transform3D shooter,
+        Vec3 pivotBody,
+        float retractDeltaY,
+        Vector3 aimWorld,
+        Vector3 shooterVelWorld)
+    {
+        Vector3 ejectPos;
+        Vector3 ejectDir;
+        Vector3 upDir;
+        if (!av.TryGetStationEjectWorld(mountName, barrelIndex, out ejectPos, out ejectDir, out _, out upDir))
+        {
+            Vector3 pivotLocal = new((float)pivotBody.Y, (float)-pivotBody.Z + retractDeltaY, (float)-pivotBody.X);
+            Vector3 pivotWorld = shooter * pivotLocal;
+            upDir = shooter.Basis.Y.Normalized();
+            Vector3 rightDir = aimWorld.Cross(upDir);
+            rightDir = rightDir.LengthSquared() > 1e-4f ? rightDir.Normalized() : shooter.Basis.X.Normalized();
+            float sideSign = (barrelIndex & 1) == 0 ? 1.0f : -1.0f;
+            ejectPos = pivotWorld - aimWorld * 0.14f - upDir * 0.06f + rightDir * (0.07f * sideSign);
+            ejectDir = (rightDir * (0.68f * sideSign) - upDir * 0.52f - aimWorld * 0.30f).Normalized();
+        }
+
+        float scale = caliberMm >= 18.0f ? 1.45f : (caliberMm >= 11.5f ? 1.0f : 0.65f);
+        float speed = 1.15f + NextFloat() * 0.95f;
+        Vector3 velJitter = new(
+            (NextFloat() - 0.5f) * 0.55f,
+            (NextFloat() - 0.5f) * 0.45f,
+            (NextFloat() - 0.5f) * 0.55f);
+        Vector3 axis = new Vector3(NextFloat() - 0.5f, NextFloat() - 0.5f, NextFloat() - 0.5f);
+        axis = axis.LengthSquared() > 1e-4f ? axis.Normalized() : Vector3.Right;
+
+        int slot = _brassCursor;
+        _brassCursor = (_brassCursor + 1) % MaxSpentBrassCasings;
+        _brass[slot] = new SpentBrassCasing
+        {
+            Active = true,
+            Pos = ejectPos,
+            Vel = shooterVelWorld + ejectDir * speed + upDir * (0.25f + NextFloat() * 0.35f) + velJitter,
+            Axis = axis,
+            Angle = NextFloat() * Mathf.Tau,
+            SpinRate = 14.0f + NextFloat() * 16.0f,
+            Age = 0.0f,
+            Lifetime = 0.70f + NextFloat() * 0.45f,
+            Scale = scale,
+        };
+        _anyBrassActive = true;
+    }
+
+    private void UploadSpentBrassCasings(float dt)
+    {
+        if (!_anyBrassActive)
+        {
+            ActiveBrassCount = 0;
+            return;
+        }
+
+        int visible = 0;
+        Vector3 gravityStep = new(0.0f, -9.81f * dt, 0.0f);
+        for (int i = 0; i < MaxSpentBrassCasings; i++)
+        {
+            if (!_brass[i].Active)
+            {
+                continue;
+            }
+
+            _brass[i].Age += dt;
+            if (_brass[i].Age >= _brass[i].Lifetime)
+            {
+                _brass[i].Active = false;
+                continue;
+            }
+
+            _brass[i].Vel += gravityStep;
+            _brass[i].Pos += _brass[i].Vel * dt;
+            _brass[i].Angle += _brass[i].SpinRate * dt;
+
+            float s = _brass[i].Scale;
+            Basis b = new Basis(_brass[i].Axis, _brass[i].Angle).ScaledLocal(new Vector3(s, s, s));
+            _brassMm.SetInstanceTransform(visible, new Transform3D(b, _brass[i].Pos));
+            visible++;
+        }
+
+        _anyBrassActive = visible > 0;
+        ActiveBrassCount = visible;
+        _brassMm.VisibleInstanceCount = visible;
+        _brassNode.Visible = visible > 0;
     }
 
     private float NextFloat()

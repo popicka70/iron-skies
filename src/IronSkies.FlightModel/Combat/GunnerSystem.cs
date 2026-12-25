@@ -181,8 +181,6 @@ public sealed partial class GunnerSystem
             {
                 ammoCatalogue.TryGetBelt(def.Gun.BeltId, out belt);
             }
-            // Start at the middle of the arc (the short way round for a wrap arc).
-            double startAz = NormalizeDeg(0.5 * (def.AzimuthMinDeg + def.AzimuthMaxDeg));
             MountState m = new MountState
             {
                 Def = def,
@@ -190,8 +188,6 @@ public sealed partial class GunnerSystem
                 CaliberMm = caliberMm,
                 Explosive = caliberMm >= 20.0,
                 Ammo = def.Gun.Ammo,
-                AzimuthDeg = startAz,
-                ElevationDeg = DeterministicMath.Clamp(0.0, def.ElevationMinDeg, def.ElevationMaxDeg),
                 Random = new DeterministicRandom(randomSeed ^ (0x9E3779B97F4A7C15UL * (ulong)(i + 1))),
             };
 
@@ -205,6 +201,9 @@ public sealed partial class GunnerSystem
             m.PhaseEl2 = m.Random.NextDouble() * 2.0 * DeterministicMath.Pi;
             m.PhaseEl3 = m.Random.NextDouble() * 2.0 * DeterministicMath.Pi;
             InitMountBallistics(m);
+            InitMountAmmoHeat(m);
+            InitMountKinematics(m);
+            InitMountStartPose(m);
             _mounts[i] = m;
         }
 
@@ -390,11 +389,15 @@ public sealed partial class GunnerSystem
         {
             m.CrewHealth = 0.0;
             m.Crew = GunnerState.Killed;
+            m.ManualTrigger = false;
+            m.IsReloading = false;
         }
         else if (m.CrewHealth < 100.0)
         {
             m.Crew = GunnerState.Wounded;
         }
+
+        PropagateCrewState(m);
     }
 
     /// <summary>
@@ -428,8 +431,17 @@ public sealed partial class GunnerSystem
         int mountIndex, MountState m, Quat orientation, Vec3 position, Vec3 velocity, double dt,
         ICombatFrame? frame, Vec3 windVelocityEnu)
     {
+        double coolingIas = _indicatedAirspeedMs > 0.0
+            ? _indicatedAirspeedMs
+            : (velocity - (frame?.ToWorldVector(windVelocityEnu) ?? windVelocityEnu)).Length;
+        StepMountThermalAndRecoil(m, dt, coolingIas);
+
         if (m.Crew == GunnerState.Killed)
         {
+            m.AzimuthVelDegPerSec = 0.0;
+            m.ElevationVelDegPerSec = 0.0;
+            m.AngularSpeedDegPerSec = 0.0;
+            m.TriggerBlockedByCutout = false;
             return;
         }
 
@@ -438,11 +450,15 @@ public sealed partial class GunnerSystem
             m.Cooldown = DeterministicMath.Max(0.0, m.Cooldown - dt);
         }
 
+        StepMountReload(m, dt);
+
         if (m.ManualControl)
         {
             StepManualMount(mountIndex, m, orientation, position, velocity, dt, frame);
             return;
         }
+
+        m.TriggerBlockedByCutout = false;
 
         // Per-skill gunnery parameters (rework 3): the aim-wobble amplitude, the
         // lead-bias draw, the bias decay time constant (tracer correction), the
@@ -465,6 +481,9 @@ public sealed partial class GunnerSystem
         SelectTarget(m, frame?.ToWorldPoint(position) ?? position, frame?.ToWorldVector(velocity) ?? velocity, frame);
         if (m.TargetIndex < 0)
         {
+            m.AzimuthVelDegPerSec = 0.0;
+            m.ElevationVelDegPerSec = 0.0;
+            m.AngularSpeedDegPerSec = 0.0;
             return;
         }
 
@@ -491,13 +510,12 @@ public sealed partial class GunnerSystem
         double desiredEl = RadiansToDeg(DeterministicMath.Atan2(
             -bodyDir.Z, DeterministicMath.Sqrt(bodyDir.X * bodyDir.X + bodyDir.Y * bodyDir.Y)));
 
-        m.AzimuthDeg = MoveAngleToward(m.AzimuthDeg, desiredAz, m.Def.TraverseRateDegPerSec * dt);
-        m.ElevationDeg = MoveToward(
-            m.ElevationDeg, desiredEl, m.Def.ElevationRateDegPerSec * dt);
+        StepMountKinematics(m, desiredAz, desiredEl, dt, clampToArc: true);
 
         Vec3 curDir = FromAzEl(m.AzimuthDeg, m.ElevationDeg);
         double aimErrorRad = AngleBetween(curDir, bodyDir);
         m.LastAimErrorDeg = RadiansToDeg(aimErrorRad);
+        m.IsCutout = IsOccluded(m, curDir);
 
         if (m.ReactionTimer > 0.0)
         {
@@ -508,12 +526,16 @@ public sealed partial class GunnerSystem
         // during the burst (the gunner walks the burst onto the target from the tracers).
         UpdateBurst(m, dt, leadError, biasTau, burstSeconds, pauseSeconds);
 
-        bool canFire = m.Ammo > 0 && m.Cooldown <= 0.0 && m.InBurst
+        Vec3 pivotGlobal = frame?.ToWorldPoint(pivotWorld) ?? pivotWorld;
+        double targetRangeM = (target.Position - pivotGlobal).Length;
+        bool canFire = CanMountFire(m)
+            && CanAiEngageByRoe(targetRangeM)
+            && m.Cooldown <= 0.0 && m.InBurst
             && m.ReactionTimer <= 0.0
             && aimErrorRad <= tol
             && IsWithinArc(m, curDir)
-            && !IsOccluded(m, curDir)
-            && !FriendInLine(frame?.ToWorldPoint(pivotWorld) ?? pivotWorld,
+            && !m.IsCutout
+            && !FriendInLine(pivotGlobal,
                 frame?.ToWorldVector(orientation.Rotate(curDir)) ?? orientation.Rotate(curDir), m);
         if (!canFire)
         {
@@ -683,6 +705,7 @@ public sealed partial class GunnerSystem
 
         m.Ammo--;
         m.Cooldown = 60.0 / m.Def.Gun.RoundsPerMinute;
+        OnMountFired(m);
     }
 
     private void SpawnProjectile(
@@ -824,14 +847,7 @@ public sealed partial class GunnerSystem
         double az = RadiansToDeg(DeterministicMath.Atan2(bodyDir.Y, bodyDir.X));
         double el = RadiansToDeg(DeterministicMath.Atan2(
             -bodyDir.Z, DeterministicMath.Sqrt(bodyDir.X * bodyDir.X + bodyDir.Y * bodyDir.Y)));
-        if (el < m.Def.ElevationMinDeg || el > m.Def.ElevationMaxDeg)
-        {
-            return false;
-        }
-
-        double min = m.Def.AzimuthMinDeg;
-        double max = m.Def.AzimuthMaxDeg;
-        return min <= max ? (az >= min && az <= max) : (az >= min || az <= max);
+        return IsWithinMountArc(m.Def, az, el);
     }
 
     private bool IsOccluded(MountState m, Vec3 bodyDir)

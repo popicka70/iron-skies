@@ -86,6 +86,11 @@ public enum HotasButton
     RudderAssistToggle,
     GunnerStation,
     GunnerNextMount,
+    CrewStationSchematic,
+    GunnerPrevMount,
+    GunnerReload,
+    GunnerRoeCycle,
+    GunnerRangeCycle,
 }
 
 public sealed class HotasAxisBinding
@@ -272,6 +277,11 @@ public static class HotasInput
         HotasButton.RudderAssistToggle => "input.action.rudder_assist_toggle",
         HotasButton.GunnerStation => "input.action.gunner_station",
         HotasButton.GunnerNextMount => "input.action.gunner_next_mount",
+        HotasButton.CrewStationSchematic => "input.action.crew_station_schematic",
+        HotasButton.GunnerPrevMount => "input.action.gunner_prev_mount",
+        HotasButton.GunnerReload => "input.action.gunner_reload",
+        HotasButton.GunnerRoeCycle => "input.action.gunner_roe_cycle",
+        HotasButton.GunnerRangeCycle => "input.action.gunner_range_cycle",
         _ => string.Empty,
     };
 
@@ -343,8 +353,13 @@ public static class HotasInput
             HotasButton.BombsightRateUp => "Bombsight rate up",
             HotasButton.AutopilotToggle => "Toggle level autopilot",
             HotasButton.RudderAssistToggle => "Toggle rudder assistance",
-            HotasButton.GunnerStation => "Toggle gunner station",
+            HotasButton.GunnerStation => "Gunner station / cycle",
             HotasButton.GunnerNextMount => "Next gunner turret",
+            HotasButton.CrewStationSchematic => "Crew stations",
+            HotasButton.GunnerPrevMount => "Previous gunner station",
+            HotasButton.GunnerReload => "Gunner reload",
+            HotasButton.GunnerRoeCycle => "AI gunners: fire / hold",
+            HotasButton.GunnerRangeCycle => "AI gunners: engagement range",
             _ => action.ToString(),
         };
     }
@@ -417,6 +432,11 @@ public static class HotasInput
             case FlightAction.RudderAssistToggle: button = HotasButton.RudderAssistToggle; return true;
             case FlightAction.GunnerStation: button = HotasButton.GunnerStation; return true;
             case FlightAction.GunnerNextMount: button = HotasButton.GunnerNextMount; return true;
+            case FlightAction.CrewStationSchematic: button = HotasButton.CrewStationSchematic; return true;
+            case FlightAction.GunnerPrevMount: button = HotasButton.GunnerPrevMount; return true;
+            case FlightAction.GunnerReload: button = HotasButton.GunnerReload; return true;
+            case FlightAction.GunnerRoeCycle: button = HotasButton.GunnerRoeCycle; return true;
+            case FlightAction.GunnerRangeCycle: button = HotasButton.GunnerRangeCycle; return true;
             default:
                 button = default;
                 return false;

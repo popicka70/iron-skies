@@ -65,6 +65,7 @@ public partial class Main : Node3D
             _globeFlight is { } navigationFlight ? navigationFlight.TrueHeading / GlobeGeodesy.Degrees : null,
             _playerTarget,
             relHumidity);
+        _aircraft.UpdateCrewStationAnimation(_playerGunner, delta);
         SyncBombingBayAndDiveBrakeVisuals(delta);
         _fleetContrails?.UpdateAircraft(_sim, _aircraft, _renderOrigin, playerXform);
         _aircraft.UpdateGroundContact(_ground, _renderOrigin, _sim.State.Position, _sim.GearPosition);
@@ -121,6 +122,7 @@ public partial class Main : Node3D
             Transform3D bomberXform = EvaluateAiTransform(in bomber.Pose, bomber.Sim);
             bomber.Visual.GlobalTransform = bomberXform;
             bomber.Visual.UpdateFrom(bomber.Sim, delta, damageTarget: bomber.Target, relativeHumidity: relHumidity);
+            bomber.Visual.UpdateCrewStationAnimation(bomber.Gunner, delta);
             _fleetContrails?.UpdateAircraft(bomber.Sim, bomber.Visual, _renderOrigin, bomberXform);
             bomber.Visual.Visible = !bomber.Sim.Destroyed
                 || bomber.Sim.State.Position.Z > _heightmap.HeightAt(
@@ -153,7 +155,10 @@ public partial class Main : Node3D
         _fleetContrails?.EndFrame();
 
         _hud.Visible = HudMessagePolicy.ShouldShowLegacyTelemetryText(_hudVisible, _debugHudTextVisible);
-        _keyLegend.Visible = _hudVisible;
+        _keyLegend.Visible = _hudVisible
+            && _cameraMode == CameraMode.Cockpit
+            && !(_inGameMenu is { IsOpen: true })
+            && !GetTree().Paused;
         if (!_hudVisible)
         {
             _message.Visible = false;
@@ -171,6 +176,7 @@ public partial class Main : Node3D
             }
             HideBombingOverlays();
             HideGunnerSightOverlay();
+            HideCrewSchematicOverlay();
         }
         _viewRange.Tick(delta);
         if (_renderOrigin.Globe is { } rangeGlobe)
@@ -189,17 +195,22 @@ public partial class Main : Node3D
         poseStart = PerfTrace.GlobeStages ? Stopwatch.GetTimestamp() : 0;
         UpdateCamera(delta);
         GraphicsQualityApplier.FitFirstShadowCascade(
-            _sun, _moon, _cameraMode is CameraMode.Cockpit or CameraMode.Bombardier or CameraMode.Gunner,
+            _sun, _moon, IsInteriorCrewStationMode(_cameraMode),
             _camera.GlobalPosition.DistanceTo(_aircraft.GlobalPosition), _definition.WingSpanM);
         UpdateBombingOverlays();
+        UpdateCrewSchematicOverlay(delta);
         if (PerfTrace.GlobeStages)
             PerfTrace.AddPose(Stopwatch.GetElapsedTime(poseStart).TotalMilliseconds);
 
+        bool inInteriorStation = IsInteriorCrewStationMode(_cameraMode) && _audioFlybyCamEnu is null;
+        double stationCanopyOpen = _cameraMode == CameraMode.Cockpit
+            ? _aircraft.CanopyOpenFraction
+            : (IsActiveStationOpenSlipstream() ? 1.0 : 0.0);
         _weatherVisual?.Update(
             _weatherPreset, _sim, _ground, _heightmap.Meta.Origin, _globeFlight,
             _weatherSessionSeed, _tick * PhysicsDt * _weatherShowRate, delta, _camera,
-            _cameraMode == CameraMode.Cockpit && _audioFlybyCamEnu is null,
-            _aircraft.CanopyOpenFraction);
+            inInteriorStation,
+            stationCanopyOpen);
         long visFxAllocStart = _allocProbeRecording ? GC.GetAllocatedBytesForCurrentThread() : 0L;
         UpdateAircraftVisibilityFx();
         if (_allocProbeRecording)
@@ -959,7 +970,7 @@ public partial class Main : Node3D
             ?? 40.0) * 1000.0;
         _aircraftVisibility.BeginFrame(_camera, GetViewport(), _sun, visMeters);
 
-        bool cockpitView = _cameraMode == CameraMode.Cockpit && _audioFlybyCamEnu is null;
+        bool cockpitView = IsInteriorCrewStationMode(_cameraMode) && _audioFlybyCamEnu is null;
         if (_aircraft.Visible)
         {
             double len = _definition.FuselageLengthM > 1.0

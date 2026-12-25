@@ -1,6 +1,6 @@
 # 0106 — Messerschmitt Bf 110 G-4/R6 Non-Pilot Crew & Gunner Stations
 
-**Status:** proposed
+**Status:** done
 **Updated:** 2026-12-25
 **Area:** aircraft data, combat, cameras, rendering, art, audio
 
@@ -87,11 +87,11 @@ Crew manifest (`game/assets/aircraft/bf110-g4/crew.json`, `3` stations / `3` cre
 
 ## Plan
 
-1. [ ] Fix `game/assets/aircraft/bf110-g4/gunners.json` (`ammo: 1700 -> 850` rpg, `elevation: [-35, 75] -> [-12, 80]`, `azimuth: [130, 230] -> [110, 250]`, `slew: 75/65`, `sightKind: "RingAndBead"`, add twin vertical tail-fin occlusion cones) and add 3-crew manifest metadata in `game/assets/aircraft/bf110-g4/crew.json`.
-2. [ ] Update `tools/blender/build_bf110.py` to replace cylindrical `ExtRearAmmoDrum` with rectangular `MG 81Z` belt boxes, add the 3rd exterior crewman (middle forward-facing *Bordfunker*), export articulated `ExteriorTurretYaw_rear` -> `ExteriorTurretPitch_rear` nodes, and tag hideable `ExteriorHideCap_rear` / `ExteriorHideCap_radar_op` blockers; rebuild `bf110-g4_lod0.glb` under `flock /tmp/iron-skies-blender.lock` and reimport.
-3. [ ] Author `tools/blender/build_bf110_stations.py` and generate `bf110-g4_stations.glb` (`Station_rear_Root` + `Station_radar_op_Root` with `FuG 220b SN-2` scopes); wire into `AircraftVisual.SetActiveCrewStation`.
-4. [ ] Add xUnit assertions verifying `bf110-g4` fires exactly `1,700` total rounds (`850` twin cycles), enforces `-12°` elevation floor, and blocks fire across both twin vertical tail fins.
-5. [ ] Run live GPU visual verification of `rear` (tracking + ADS + fin cutouts), `radar_op` (day & night CRT readability), and chase turret articulation + full gates.
+1. [x] Fix `game/assets/aircraft/bf110-g4/gunners.json` (`ammo: 1700 -> 850` rpg, `elevation: [-35, 75] -> [-12, 80]`, `azimuth: [130, 230] -> [110, 250]`, `slew: 75/65`, `sightKind: "RingAndBead"`, add twin vertical tail-fin occlusion cones) and add 3-crew manifest metadata in `game/assets/aircraft/bf110-g4/crew.json`.
+2. [x] Update `tools/blender/build_bf110.py` to replace cylindrical `ExtRearAmmoDrum` with rectangular `MG 81Z` belt boxes, add the 3rd exterior crewman (middle forward-facing *Bordfunker*), export articulated `ExteriorTurretYaw_rear` -> `ExteriorTurretPitch_rear` nodes, and tag hideable `ExteriorHideCap_rear` / `ExteriorHideCap_radar_op` blockers; rebuild `bf110-g4_lod0.glb` under `flock /tmp/iron-skies-blender.lock` and reimport.
+3. [x] Author `tools/blender/build_bf110_g4_stations.py` and generate `bf110-g4_stations.glb` (`Station_rear_Root` + `Station_radar_op_Root` with `FuG 220b SN-2` scopes); wire into `AircraftVisual.SetActiveCrewStation`.
+4. [x] Add xUnit assertions verifying `bf110-g4` fires exactly `1,700` total rounds (`850` twin cycles), enforces `-12°` elevation floor, and blocks fire across both twin vertical tail fins.
+5. [x] Run live GPU visual verification of `rear` (tracking + ADS + fin cutouts), `radar_op` (day & night CRT readability), and chase turret articulation + full gates.
 
 ## Acceptance and verification
 
@@ -135,10 +135,9 @@ Expected results:
 
 ## Remaining work
 
-1. Wait for [Spec 0095](0095-non-pilot-crew-stations-core.md) core runtime (`Observer` station,
-   `AutoCrewHandoff`, `gunner_station_kit.py`).
-2. Execute Plan steps 1–5 on `feature/0106-bf110-g4-non-pilot-stations`.
+- None (both non-pilot stations delivered, `bf110-g4_stations.glb` = `267.9 KB` / `4,996` tris, `rear` twin `MG 81Z` `850 rpg` + clear aft greenhouse over twin H-tail fins + `radar_op` glowing green `FuG 220b Lichtenstein SN-2` CRT scopes with forward *Hirschgeweih* dipoles visible, 3rd exterior crewman + rectangular belt boxes, Round 2 live GPU QA PASS).
 
 ## Changelog
 
 - 2026-12-25 — draft — Initial specification created from ADR-0046 and ADR-0057.
+- 2026-12-25 — `feature/0096-0108-fleet-stations` — Completed Steps 1–5 (`850 rpg` / `[110, 250]` / `[-12, 80]` ADR-0057 fix, split rear canopy hide cap, glowing FuG 220b CRT `radar_op`, `bf110-g4_stations.glb`, Round 2 live GPU QA PASS); marked **done**.

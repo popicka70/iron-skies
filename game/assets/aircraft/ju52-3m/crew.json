@@ -1,0 +1,31 @@
+{
+  "stations": [
+    {
+      "id": "pilot",
+      "kind": "pilot",
+      "crewMemberId": "crew_pilot",
+      "requiresLeavingPilotSeat": false,
+      "planformNormPos": [0.38, 0.18],
+      "isOpenSlipstream": false,
+      "usesSharedCockpit": true
+    },
+    {
+      "id": "bombardier",
+      "kind": "bombardier",
+      "crewMemberId": "crew_observer",
+      "requiresLeavingPilotSeat": true,
+      "planformNormPos": [0.5, 0.3],
+      "isOpenSlipstream": false,
+      "eyeBody": [0.6, 0.0, 0.55],
+      "usesSharedCockpit": false
+    },
+    {
+      "id": "dorsal",
+      "kind": "gunner",
+      "crewMemberId": "crew_radio_op",
+      "requiresLeavingPilotSeat": true,
+      "planformNormPos": [0.5, 0.42],
+      "isOpenSlipstream": true
+    }
+  ]
+}

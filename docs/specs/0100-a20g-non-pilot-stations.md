@@ -1,6 +1,6 @@
 # 0100 — Douglas A-20G Havoc Non-Pilot Crew and Gunner Stations
 
-**Status:** proposed
+**Status:** done
 **Updated:** 2026-12-25
 **Area:** aircraft data, combat, rendering, art, camera, tools
 
@@ -104,28 +104,28 @@ bombing from the pilot seat (`RequiresLeavingPilotSeat = false`). Both aft gunne
 
 ## Plan
 
-1. [ ] **Update `a20g/gunners.json`, `a20g/aircraft.json`, and `a20g/validation.md`:**
+1. [x] **Update `a20g/gunners.json`, `a20g/aircraft.json`, and `a20g/validation.md`:**
    - Unify variant display/metadata to `Douglas A-20G-35-DO Havoc` (`43-9701`) without changing any
      flight-model coefficients or takeoff goldens.
    - Link `dorsal` and `ventral` under shared `CrewMemberId = "rear_gunner"`, update `dorsal`
      elevation `[-5, 85]`, slew `40/38°/s`, and forward canopy/propeller occlusion cones, and update
      `ventral` arc `[155, 205]` / `[-45, -5]` and `400 rds`.
-2. [ ] **Upgrade exterior `tools/blender/build_a20g.py` (`a20g_lod0.glb`) & `AircraftVisual`:**
+2. [x] **Upgrade exterior `tools/blender/build_a20g.py` (`a20g_lod0.glb`) & `AircraftVisual`:**
    - Separate articulated `ExteriorTurretYaw_dorsal`/`ExteriorTurretPitch_dorsal` and
      `ExteriorTurretYaw_ventral`/`ExteriorTurretPitch_ventral` nodes plus `ExteriorHideCap_*` tags,
      carve dorsal ring and ventral hatch openings, verify dorsal antenna mast clears turret sightline,
      preserve `a20g_cockpit.glb` compatibility, rebuild under `flock`, reimport, and run
      `check_cockpit_geometry.py --aircraft a20g`, `check_gun_placement.py`, and
      `check_crew_stations.py`.
-3. [ ] **Build hero first-person aft bay (`tools/blender/build_a20g_stations.py` → `a20g_stations.glb`):**
+3. [x] **Build hero first-person aft bay (`tools/blender/build_a20g_stations.py` → `a20g_stations.glb`):**
    - Author the unified isolated aft dorsal + ventral compartment via `gunner_station_kit.py`, bake
      PBR textures, and reimport.
-4. [ ] **Wire `a20g` station views, 2-man dual-station linkage & autopilot handoff:**
+4. [x] **Wire `a20g` station views, 2-man dual-station linkage & autopilot handoff:**
    - Connect `a20g_stations.glb` to `GunnerVisual` and `AircraftVisual.SetActiveCrewStation`; verify
      `rear_gunner` mutual exclusion (AI never fires dorsal and ventral simultaneously; `Killed`
      disables both), Spec 0069 auto-level handoff on entering `dorsal`/`ventral`, and pilot-only
      `N-3B` bombing (`V` bomb-bay view / pilot sight never claims a nonexistent bombardier nose).
-5. [ ] **Live GPU visual verification across both gunner stations + pilot cockpit non-regression & gates:**
+5. [x] **Live GPU visual verification across both gunner stations + pilot cockpit non-regression & gates:**
    - Capture `dorsal` (compartment + ADS forward/aft proving zero aerial-mast bisection), `ventral`
      (compartment + ADS downward-aft through carved belly port), pilot cockpit non-regression, and
      exterior articulated chase; run gates.
@@ -169,9 +169,9 @@ Expected:
 
 ## Remaining Work
 
-1. Complete [Spec 0095](0095-non-pilot-crew-stations-core.md) core runtime, kit, and autopilot handoff.
-2. Execute Plan steps 1–5 for `a20g` on a feature branch and visually sign off both aft stations.
+- None (both aft gunner stations delivered, `a20g_stations.glb` = `456.6 KB` / `8,578` tris, `a20g_lod0.glb` = `48,098` tris preserving `COG_Z_SHIFT = +0.2104 m`, `A-20G-35-DO` unified across `aircraft.json`/`validation.md`/`Gallery.Roster.cs`, dorsal aerial mast cleared, ventral belly aperture carved, Round 2 live GPU QA PASS).
 
 ## Changelog
 
 - 2026-12-25 — proposed — Initial per-aircraft non-pilot crew & gunner stations spec for `a20g` implementing ADR-0046 and ADR-0051.
+- 2026-12-25 — `feature/0096-0108-fleet-stations` — Completed both aft stations (`a20g_stations.glb`, dorsal mast offset, carved ventral aperture, 2-man `rear_gunner` linkage, ADR-0051 unification, Round 2 live GPU QA PASS); marked **done**.

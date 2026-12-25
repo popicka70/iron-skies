@@ -517,7 +517,7 @@ def build_fuselage_and_cockpit(exterior, mats):
     base_s = {0.02 + i * (FUSELAGE_END_S - 0.02) / 84 for i in range(85)}
     extra_s = {
         0.004, 0.015, 0.04, 0.09, 0.16, 0.30, 0.50, 0.90, 1.30, 1.54, 1.56, 1.76, 1.98, 2.24, 2.54, 2.82, 2.98,
-        3.50, 4.10, 5.00, 6.00, 11.30, 12.80, 15.35, 17.50, 18.80, FUSELAGE_END_S,
+        3.50, 3.88, 4.10, 4.32, 5.00, 6.00, 11.30, 12.80, 15.35, 17.50, 18.80, FUSELAGE_END_S,
     }
     st_list = sorted(base_s | extra_s)
     rings = [section_ring(_y(s)) for s in st_list]
@@ -525,14 +525,21 @@ def build_fuselage_and_cockpit(exterior, mats):
                 cap_start=True, cap_end=True, split_angle_deg=34.0)
 
     # Real fuselage cutout strictly inside the stepped V-pane windshield & side window perimeter
-    # (1.56 <= s_c <= 2.98, c.z >= 0.92), eliminating the old nose-strip overhang completely!
+    # (1.56 <= s_c <= 2.98, c.z >= 0.92), plus the dorsal astrodome hatch strictly inside
+    # AstrodomeSill (plugged cleanly by ExteriorHideCap_navigator_astrodome in external views!).
+    astro_y = _y(ASTRODOME_S)
     bm = bmesh.new()
     bm.from_mesh(fuse.data)
     bm.faces.ensure_lookup_table()
     to_delete = [
         f for f in bm.faces
-        if 1.56 <= (SPINNER_TIP_Y - f.calc_center_median().y) <= 2.98
-        and f.calc_center_median().z >= 0.92
+        if (
+            1.56 <= (SPINNER_TIP_Y - f.calc_center_median().y) <= 2.98
+            and f.calc_center_median().z >= 0.92
+        ) or (
+            f.calc_center_median().z >= 1.50
+            and ((f.calc_center_median().x / 0.222) ** 2 + ((f.calc_center_median().y - astro_y) / 0.242) ** 2) < 1.0
+        )
     ]
     if to_delete:
         bmesh.ops.delete(bm, geom=to_delete, context="FACES")
@@ -843,19 +850,27 @@ def build_fuselage_and_cockpit(exterior, mats):
                      (x_hdl - 0.014, _y(s_dm - 0.10), 0.02),
                      0.010, exterior, mats["metal_hub"], vertices=6)
 
-    # --- Navigator's Dorsal Blown Perspex Astrodome (s = 4.10) ---
+    # --- Navigator's Dorsal Blown Perspex Astrodome (s = 4.10, Spec 0108 ExteriorHideCap) ---
     ay = _y(ASTRODOME_S)
     _, a_top, _, _ = fuselage_station_at(ay)
+    astro_cap = empty("ExteriorHideCap_navigator_astrodome", (0.0, 0.0, 0.0), exterior)
     astro_rings = [
         [(0.23 * w * math.cos(a), ay + 0.25 * w * math.sin(a), a_top - 0.02 + h * 0.17)
          for a in (i * math.tau / 20 for i in range(20))]
         for h, w in ((0.0, 1.0), (0.35, 0.96), (0.72, 0.78), (1.0, 0.22))
     ]
-    loft("Astrodome", astro_rings, exterior, mats["glass"],
-         cap_start=False, cap_end=True, split_angle_deg=52.0)
-    clean_tube("AstrodomeSill", astro_rings[0] + astro_rings[0][:1], 0.016, exterior, mats["frame"], sides=6)
-    cylinder("AstrodomeWell", (0.0, ay, a_top - 0.01), 0.19, 0.03,
-             exterior, mats["cockpit_dark"], axis=(0, 0, 1), vertices=14)
+    astro_dome = loft("Astrodome", astro_rings, exterior, mats["glass"],
+                      cap_start=False, cap_end=True, split_angle_deg=52.0)
+    astro_sill = clean_tube("AstrodomeSill", astro_rings[0] + astro_rings[0][:1], 0.016, exterior, mats["frame"], sides=6)
+    well_rings = [
+        [(0.228 * math.cos(a), ay + 0.248 * math.sin(a), z_w)
+         for a in (i * math.tau / 20 for i in range(20))]
+        for z_w in (a_top - 0.032, a_top + 0.002)
+    ]
+    astro_well = loft("AstrodomeWell", well_rings, exterior, mats["cockpit_dark"],
+                      cap_start=True, cap_end=True, split_angle_deg=45.0)
+    for part in (astro_dome, astro_sill, astro_well):
+        parent_keep(part, astro_cap)
 
 
 # ---------------------------------------------------------------------------
@@ -1875,7 +1890,7 @@ def consolidate(exterior, mats):
     protected = {
         part
         for obj in objects
-        if obj.name.startswith(("Propeller", "Gear", "FlapL", "FlapR", "Aileron", "Rudder", "Elevator"))
+        if obj.name.startswith(("Propeller", "Gear", "FlapL", "FlapR", "Aileron", "Rudder", "Elevator", "ExteriorHideCap_"))
         for part in descendants(obj)
     }
 

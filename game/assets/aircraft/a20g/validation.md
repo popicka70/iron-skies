@@ -1,4 +1,4 @@
-# Douglas A-20G-20-DO Havoc — flight model validation
+# Douglas A-20G-35-DO Havoc — flight model validation
 
 Tier B attack bomber, `a20g`. Data set: two Wright R-2600-23 Cyclone 14
 two-speed-supercharged radials driving Hamilton Standard three-blade
@@ -12,7 +12,7 @@ coefficient is marked as such.
 
 | Item | Value | Source |
 | --- | --- | --- |
-| Variant modelled | A-20G-20-DO (six-gun nose, Martin 250CE turret, wider upper fuselage, taller fin) | published block description; paint as A-20G-35-DO 43-9701 |
+| Variant modelled | A-20G-35-DO (43-9701, 5H-H, 668th BS / 416th BG, 9th AF, summer 1944; six-gun solid nose, Martin 250CE-10 dorsal turret, .50 ventral tunnel gun, wider upper fuselage, taller fin) | AN 01-40AL-2, `build_a20g.py`, ADR-0051 |
 | Span | 18.694 m (61 ft 4 in) | published; AN 01-40AL-2 |
 | Length | 14.630 m (47 ft 11 7/8 in) | published; the A-20G-1 drawing is 14.427 m (47 ft 4 in) |
 | Height (fin top, level tricycle) | 5.74 m; the GA prints the 82 in fuselage height and the 82 1/2 in reference-line-to-ground, but no overall height | AN 01-40AL-2 p4 side measures 753 px fin-top-to-ground at the 131.2 px/m length scale (5.74 m); the front view at its own 122.4 px/m span scale measures ~5.5 m. The standard published 17 ft 7 in (5.36 m) is 0.38 m shorter and is recorded as an external-figure disagreement. The variant-matched GA side view is the mask source and the accepted silhouette, so its drawn fin/ground line governs the shape; the CoG shift is a pure vertical translation and does not change the height. |
@@ -117,8 +117,8 @@ the nose leg is s 1.74 m, 3.62 m ahead.
 | Installation | Modelled | Rounds | Source |
 | --- | --- | --- | --- |
 | 6 x .50 M2 Browning, fixed forward in the solid nose (pilot-fired) | **yes** (column 6) | 350 rpg, 750 rpm, 870 m/s, damage 4 on the shared .50 scale | published A-20G nose armament |
-| 2 x .50 Martin 250CE dorsal turret | geometry only | 400 rpg | waits for S2 |
-| 1 x .50 ventral tunnel gun | geometry only | 400 rpg | waits for S2 |
+| 2 x .50 Martin 250CE-10 (Type A-11) dorsal turret | **yes** (`gunners.json`, `a20g_stations.glb`) | 400 rpg, 800 rpm, N-6 reflector | AN 01-40AL-1/-2, ADR-0051 |
+| 1 x .50 ventral tunnel gun | **yes** (`gunners.json`, `a20g_stations.glb`) | 400 rds, 800 rpm, ring-and-bead | AN 01-40AL-1/-2, ADR-0051 (shared `rear_gunner`) |
 
 `loadouts.json` adds the cited internal bomb-bay fit: 4 x 500 lb AN-M64
 (2,000 lb / 907 kg) in the four-cell bay. The external 2,000 lb wing racks
@@ -229,3 +229,12 @@ Verified by `FleetEnvelopeTests` (`240 Hz`, ISA calm air, clean config unless no
 | Roll rate (`1,000 m`, `300/450/600/700 km/h` IAS) | `21.1 / 29.6 / 30.1 / 27.3 °/s` (`700 km/h` = `27.3 °/s`) | Dynamic-pressure stiffening + class envelope |
 | Stall & spin (`3,000 m`) | Buffet margin `2.1°` (`13.4°` vs `15.5°` stall), `1G/3G` pre-stall `|p| = 1.3/0.0 °/s`, spin `max|r| = 15.4 °/s`, recovery loss `125.5 m` | Pre-stall buffet `1°–3°`, smooth break, loss `<= 300 m` |
 | Landing, trim & flat takeoff | `3 m/s` rebound `0.000 m`, rollout `Δhdg = 0.04°`, flap+gear `maxUpVz = 0.73 m/s`, takeoff `1183 m` (`tick 8107`, hash `87536D91FEB96CCA`) | Rebound `< 0.50 m`, `Δhdg < 5.0°`, `maxUpVz <= 3.0 m/s` |
+
+## Spec 0100 Non-Pilot Crew & Gunner Stations (ADR-0051)
+
+Standard 9th AF ETO 2-man solid-nose Douglas A-20G-35-DO (`43-9701` `5H-H`) roster (`crew.json`, `gunners.json`, `a20g_stations.glb`; pilot retains fixed 6 × .50 nose guns and `N-3B` low-level sight without leaving the pilot seat, zero bombardier nose):
+
+| Station | `CrewMemberId` | Mount / Sight | Armament & Ammo | Arc & Slew |
+| --- | --- | --- | --- | --- |
+| `dorsal` | `rear_gunner` | Martin 250CE-10 (A-11) electric dorsal, N-6 (`computingSight=false`) | 2 × .50 M2, 400 rpg | `[-180, 180]` / `[-5, 85]`, `40/38 °/s`, tall-fin & canopy/prop cutouts |
+| `ventral` | `rear_gunner` | Aft belly tunnel open-slipstream hatch, ring-and-bead | 1 × .50 M2, 400 rds | `[155, 205]` / `[-45, -5]`, `40/40 °/s` |

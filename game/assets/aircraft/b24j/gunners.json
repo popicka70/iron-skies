@@ -1,5 +1,5 @@
 {
-  "notes": "Six simulated defensive stations, 10 flexible .50s total; no pilot-fired guns. Mount types follow A&AEE Report 769(c), fourth part, EW.126, \u00a72, and the AN 01-5E-3 general arrangement, p. ix. Pivots are drawing-based estimates in the simulator's forward/right/down frame relative to the 7.85 m datum. Arcs, rates, ammunition and occlusion are gameplay approximations, not measured turret limits.",
+  "notes": "Consolidated B-24J-155-CO Liberator (44-40250, RN-O, 703rd BS / 445th BG, December 1944) defensive gun mounts (ADR-0048 / Spec 0097). Body frame: +X forward, +Y right, +Z down, origin at CoG (s = 7.85 m, 29.8% MAC). Six defensive stations (10 x .50 AN/M2 Browning, 870 m/s, 800 rpm, 0.046 kg, beltId usaaf-50-bomber-m21, continuous belt feed) follow AN 01-5E-1/-2/-3, A&AEE Report 769(c) Part 4 (EW.126), Wings Museum Consolidated A-6B turret data, Martin 250CE-13 (A-3D) documentation, and AN 11-45G-1 (retractable Sperry A-13 ball turret with K-4 gyro computing sight and BallTurretLift sync).",
   "mounts": [
     {
       "name": "nose",
@@ -12,7 +12,7 @@
         "name": ".50 M2",
         "muzzleVelocity": 870,
         "rpm": 800,
-        "ammo": 200,
+        "ammo": 400,
         "damage": 4,
         "dispersion": 0.003,
         "projectileMass": 0.046,
@@ -25,23 +25,44 @@
         0.278
       ],
       "azimuth": [
-        -65,
-        65
+        -61,
+        61
       ],
       "elevation": [
-        -35,
-        40
+        -40,
+        70
       ],
-      "traverse": 55,
-      "elevationRate": 55,
+      "startAzimuthDeg": 0.0,
+      "startElevationDeg": 0.0,
+      "traverse": 45,
+      "elevationRate": 50,
       "powered": true,
+      "computingSight": false,
+      "crewMemberId": "nose_gunner",
+      "feedKind": "belt",
+      "sightKind": "ReflectorFixed",
+      "turretKit": "ConsolidatedA6B",
+      "isOpenSlipstream": false,
+      "planformNormPos": [
+        0.50,
+        0.07
+      ],
       "crew": [
         6.8,
         0.0,
         0.14
       ],
-      "occlusion": [],
-      "source": "Consolidated A-6 nose installation: EW.126 \u00a72 and GA p. ix; simulated forward sector."
+      "occlusion": [
+        {
+          "direction": [
+            0.20,
+            0.0,
+            0.98
+          ],
+          "halfAngle": 18
+        }
+      ],
+      "source": "Consolidated A-6B / A-15 hydraulic nose turret (2 x .50 AN/M2, 400 rpg AN 01-5E, dedicated 10-man ETO nose_gunner): [-61, 61] deg az, [-40, 70] deg el, 45/50 deg/s slew, N-6A/N-8 reflector sight, nose collar / open nose gear door occlusion (ADR-0048)."
     },
     {
       "name": "top",
@@ -54,7 +75,7 @@
         "name": ".50 M2",
         "muzzleVelocity": 870,
         "rpm": 800,
-        "ammo": 200,
+        "ammo": 400,
         "damage": 4,
         "dispersion": 0.003,
         "projectileMass": 0.046,
@@ -71,12 +92,24 @@
         180
       ],
       "elevation": [
-        5,
+        -5,
         85
       ],
-      "traverse": 70,
-      "elevationRate": 65,
+      "startAzimuthDeg": 0.0,
+      "startElevationDeg": 8.0,
+      "traverse": 40,
+      "elevationRate": 38,
       "powered": true,
+      "computingSight": false,
+      "crewMemberId": "flight_engineer",
+      "feedKind": "belt",
+      "sightKind": "ReflectorFixed",
+      "turretKit": "Martin250CE",
+      "isOpenSlipstream": false,
+      "planformNormPos": [
+        0.50,
+        0.30
+      ],
       "crew": [
         2.02,
         0.0,
@@ -85,14 +118,46 @@
       "occlusion": [
         {
           "direction": [
-            -1,
-            0,
-            0
+            -0.93,
+            -0.34,
+            -0.14
           ],
-          "halfAngle": 12
+          "halfAngle": 11
+        },
+        {
+          "direction": [
+            -0.93,
+            0.34,
+            -0.14
+          ],
+          "halfAngle": 11
+        },
+        {
+          "direction": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "halfAngle": 55
+        },
+        {
+          "direction": [
+            0.92,
+            -0.34,
+            0.16
+          ],
+          "halfAngle": 13
+        },
+        {
+          "direction": [
+            0.92,
+            0.34,
+            0.16
+          ],
+          "halfAngle": 13
         }
       ],
-      "source": "Martin upper installation: EW.126 \u00a72 and GA p. ix; simulated upper hemisphere."
+      "source": "Martin 250CE-13 (Type A-3D) electric amplidyne upper turret (2 x .50 AN/M2, 400 rpg AN 01-5E): 360 deg az, [-5, 85] deg el, 40/38 deg/s slew, N-6 reflector sight, twin vertical fin [-0.93, +/-0.34, -0.14] 11 deg, Davis wing/fuselage, and cockpit/prop interrupters (ADR-0048)."
     },
     {
       "name": "ball",
@@ -105,7 +170,7 @@
         "name": ".50 M2",
         "muzzleVelocity": 870,
         "rpm": 800,
-        "ammo": 200,
+        "ammo": 500,
         "damage": 4,
         "dispersion": 0.003,
         "projectileMass": 0.046,
@@ -124,18 +189,55 @@
       ],
       "elevation": [
         -89,
-        -5
+        0
       ],
-      "traverse": 55,
-      "elevationRate": 55,
+      "startAzimuthDeg": 180.0,
+      "startElevationDeg": -20.0,
+      "traverse": 45,
+      "elevationRate": 30,
       "powered": true,
+      "computingSight": true,
+      "crewMemberId": "ball_gunner",
+      "feedKind": "belt",
+      "sightKind": "ComputingGyro",
+      "turretKit": "SperryBall",
+      "isOpenSlipstream": false,
+      "planformNormPos": [
+        0.50,
+        0.57
+      ],
       "crew": [
         -4.5,
         0.0,
         1.42
       ],
-      "occlusion": [],
-      "source": "Sperry ventral installation: EW.126 \u00a72 and GA p. ix; simulated lower hemisphere."
+      "occlusion": [
+        {
+          "direction": [
+            0.0,
+            0.0,
+            -1.0
+          ],
+          "halfAngle": 55
+        },
+        {
+          "direction": [
+            0.85,
+            -0.50,
+            -0.10
+          ],
+          "halfAngle": 12
+        },
+        {
+          "direction": [
+            0.85,
+            0.50,
+            -0.10
+          ],
+          "halfAngle": 12
+        }
+      ],
+      "source": "Sperry Type A-13 retractable electro-hydraulic ventral ball turret (2 x .50 AN/M2, 500 rpg AN 01-5E, BallTurretLift): AN 11-45G-1 slew 45/30 deg/s, Sperry K-4 automatic gyro computing sight, belly/wing and forward prop interrupters (ADR-0048)."
     },
     {
       "name": "waist_l",
@@ -148,7 +250,7 @@
         "name": ".50 M2",
         "muzzleVelocity": 870,
         "rpm": 800,
-        "ammo": 200,
+        "ammo": 250,
         "damage": 4,
         "dispersion": 0.003,
         "projectileMass": 0.046,
@@ -157,23 +259,52 @@
       "count": 1,
       "barrelLengthM": 0.65,
       "azimuth": [
-        -128,
-        -55
+        -130,
+        -50
       ],
       "elevation": [
         -30,
-        30
+        35
       ],
+      "startAzimuthDeg": -90.0,
+      "startElevationDeg": 0.0,
       "traverse": 45,
       "elevationRate": 45,
       "powered": false,
+      "computingSight": false,
+      "crewMemberId": "waist_gunner_l",
+      "feedKind": "belt",
+      "sightKind": "RingAndBead",
+      "turretKit": "K6Waist",
+      "isOpenSlipstream": true,
+      "planformNormPos": [
+        0.35,
+        0.70
+      ],
       "crew": [
         -6.66,
         -0.75,
         -0.29
       ],
-      "occlusion": [],
-      "source": "GA p. ix, port beam window; simulated beam sector."
+      "occlusion": [
+        {
+          "direction": [
+            -0.86,
+            -0.50,
+            0.0
+          ],
+          "halfAngle": 15
+        },
+        {
+          "direction": [
+            0.75,
+            -0.62,
+            -0.22
+          ],
+          "halfAngle": 14
+        }
+      ],
+      "source": "Staggered aft port K-6 waist window mount (1 x .50 AN/M2, 250 rpg ready box AN 01-5E): [-130, -50] deg az, [-30, 35] deg el, ring-and-bead sight, port twin fin/tailplane & high Davis wing TE occlusion (ADR-0048)."
     },
     {
       "name": "waist_r",
@@ -186,7 +317,7 @@
         "name": ".50 M2",
         "muzzleVelocity": 870,
         "rpm": 800,
-        "ammo": 200,
+        "ammo": 250,
         "damage": 4,
         "dispersion": 0.003,
         "projectileMass": 0.046,
@@ -195,23 +326,52 @@
       "count": 1,
       "barrelLengthM": 0.65,
       "azimuth": [
-        55,
-        128
+        50,
+        130
       ],
       "elevation": [
         -30,
-        30
+        35
       ],
+      "startAzimuthDeg": 90.0,
+      "startElevationDeg": 0.0,
       "traverse": 45,
       "elevationRate": 45,
       "powered": false,
+      "computingSight": false,
+      "crewMemberId": "radio_operator",
+      "feedKind": "belt",
+      "sightKind": "RingAndBead",
+      "turretKit": "K6Waist",
+      "isOpenSlipstream": true,
+      "planformNormPos": [
+        0.65,
+        0.66
+      ],
       "crew": [
         -6.26,
         0.75,
         -0.29
       ],
-      "occlusion": [],
-      "source": "GA p. ix, starboard beam window; simulated beam sector."
+      "occlusion": [
+        {
+          "direction": [
+            -0.86,
+            0.50,
+            0.0
+          ],
+          "halfAngle": 15
+        },
+        {
+          "direction": [
+            0.75,
+            0.62,
+            -0.22
+          ],
+          "halfAngle": 14
+        }
+      ],
+      "source": "Staggered forward starboard K-6 waist window mount (1 x .50 AN/M2, 250 rpg ready box AN 01-5E, manned by radio_operator): [50, 130] deg az, [-30, 35] deg el, ring-and-bead sight, starboard twin fin/tailplane & high Davis wing TE occlusion (ADR-0048)."
     },
     {
       "name": "tail",
@@ -224,7 +384,7 @@
         "name": ".50 M2",
         "muzzleVelocity": 870,
         "rpm": 800,
-        "ammo": 200,
+        "ammo": 400,
         "damage": 4,
         "dispersion": 0.003,
         "projectileMass": 0.046,
@@ -241,19 +401,48 @@
         245
       ],
       "elevation": [
-        -35,
-        45
+        -40,
+        70
       ],
-      "traverse": 55,
-      "elevationRate": 55,
+      "startAzimuthDeg": 180.0,
+      "startElevationDeg": 0.0,
+      "traverse": 45,
+      "elevationRate": 50,
       "powered": true,
+      "computingSight": false,
+      "crewMemberId": "tail_gunner",
+      "feedKind": "belt",
+      "sightKind": "ReflectorFixed",
+      "turretKit": "ConsolidatedA6B",
+      "isOpenSlipstream": false,
+      "planformNormPos": [
+        0.50,
+        0.94
+      ],
       "crew": [
         -11.5,
         0.0,
         0.13
       ],
-      "occlusion": [],
-      "source": "Consolidated tail installation: EW.126 \u00a72 and GA p. ix; simulated aft sector."
+      "occlusion": [
+        {
+          "direction": [
+            0.42,
+            -0.90,
+            0.0
+          ],
+          "halfAngle": 15
+        },
+        {
+          "direction": [
+            0.42,
+            0.90,
+            0.0
+          ],
+          "halfAngle": 15
+        }
+      ],
+      "source": "Consolidated A-6B hydraulic tail turret (2 x .50 AN/M2, 400 rpg AN 01-5E): [115, 245] deg az, [-40, 70] deg el, 45/50 deg/s slew, N-6A/N-8 reflector sight, twin vertical fins & horizontal stabilizer occlusion (ADR-0048)."
     }
   ]
 }

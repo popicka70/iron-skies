@@ -190,6 +190,9 @@ public sealed partial class MultiplayerMain : Node3D
         Chase,
         Cockpit,
         Top,
+        Bombardier,
+        Gunner,
+        Observer,
     }
 
     private CameraMode _cameraMode = CameraMode.Cockpit;
@@ -778,6 +781,7 @@ public sealed partial class MultiplayerMain : Node3D
         else
         {
             controls = ReadControls();
+            ReadMpCrewControls(ref controls);
             _lastControls = controls;
         }
         controls = TestControls(controls);
@@ -803,8 +807,9 @@ public sealed partial class MultiplayerMain : Node3D
             }
 
             ApplyLocalWeather();
-            appliedControls = ApplyMpFlightAssist(controls);
+            appliedControls = ApplyMpFlightAssist(FilterMpCrewFlightControls(controls));
             StepLocal(appliedControls);
+            StepMpCrewLocal();
             _accumulator -= PhysicsDt;
             _tick++;
             steps++;
@@ -813,6 +818,7 @@ public sealed partial class MultiplayerMain : Node3D
         _client?.SendControls(appliedControls, delta, _lastSnapshotTick);
         _lastAppliedControls = appliedControls;
         SendMpBombingInputIfChanged();
+        SendMpCrewInput(delta);
         TickClientDestruction(delta);
 
         if (_globe)
@@ -937,22 +943,24 @@ public sealed partial class MultiplayerMain : Node3D
                 _storeHud.StationRemaining);
             UpdateExplosionsAndDestructionVisuals(visualDelta, relHumidity);
             _playerSmoke.Update(_localSim.Damage.Smoke, _localSim.Damage.Fire);
-            _audio.UpdateFrom(_localSim, _throttle, _cameraMode == CameraMode.Cockpit);
+            bool interiorStation = IsInInteriorCrewStation();
+            UpdateMpCrewAudioAndPresentation(visualDelta);
+            _audio.UpdateFrom(_localSim, _throttle, interiorStation);
             _detonationAudio?.UpdateListener(
                 _camera.GlobalPosition,
                 _camera.GlobalTransform.Basis.X,
-                _cameraMode == CameraMode.Cockpit,
+                interiorStation,
                 _playerVisual.CanopyOpenFraction);
             UpdateCamera(visualDelta);
             GraphicsQualityApplier.FitFirstShadowCascade(
-                _sun, _moon, _cameraMode == CameraMode.Cockpit,
+                _sun, _moon, interiorStation,
                 _camera.GlobalPosition.DistanceTo(_playerVisual.GlobalPosition), _definition.WingSpanM);
             if (_weatherReceived)
             {
                 _weatherVisual?.Update(
                     _weatherPreset, _localSim, _ground, _map.Meta.Origin, _localGlobe,
                     _weatherSessionSeed, WeatherTimeSec, visualDelta, _camera,
-                    _cameraMode == CameraMode.Cockpit, _playerVisual.CanopyOpenFraction);
+                    interiorStation, _playerVisual.CanopyOpenFraction);
             }
         }
 

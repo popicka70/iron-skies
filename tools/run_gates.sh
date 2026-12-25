@@ -507,9 +507,9 @@ gate_unittest() {  # dotnet test (C# unit tests, Release)
   fi
 }
 
-gate_python() {  # parallel python unit tests + fleet gun placement gate (Spec 0091)
+gate_python() {  # parallel python unit tests + fleet gun placement & crew station gates (Specs 0091, 0095-0108)
   local log="$1" rc=0 key
-  run_timed "$log" 600 bash -c 'python3 tools/run_python_tests.py && python3 tools/check_gun_placement.py' || rc=$?
+  run_timed "$log" 600 bash -c 'python3 tools/run_python_tests.py && python3 tools/check_gun_placement.py && python3 tools/check_crew_stations.py --require-all' || rc=$?
   key="$(last_match "$log" 'Ran [0-9]+ tests')"
   if [ "$rc" -eq 0 ]; then
     finish PASS "${key:-ok}"
@@ -605,9 +605,10 @@ gate_gunner() {
   run_timed "$log" 1200 godot --headless --path game scenes/Main.tscn \
     -- --gunner-test || rc=$?
   key="$(last_match "$log" 'rounds=[0-9]+ hits=[0-9]+')"
-  # Golden updated for combined Spec 0091 + Spec 0092 (aligned B-17G turret pivots, barrel-tip spawns,
-  # aft-only radio arc [120, 240], and GunnerSystem ISA quadratic drag + drag-aware ComputeLead).
-  if [ "$rc" -eq 0 ] && grep -Eq 'rounds=1248 hits=2([^0-9]|$)' "$log" \
+  # Golden updated for Spec 0095 core + Spec 0096 / ADR-0047 b17g/gunners.json (historical
+  # Sperry A-1A 34/28 deg/s & Bendix chin 33 deg/s slew, outboard cheek arcs, aft-only radio
+  # [135, 225]/[5, 65], plus Spec 0095 ROE 1000 m range band, turret inertia, and thermal model).
+  if [ "$rc" -eq 0 ] && grep -Eq 'rounds=682 hits=0([^0-9]|$)' "$log" \
     && grep -q 'deterministic' "$log"; then
     finish PASS "${key:-ok} deterministic"
   else

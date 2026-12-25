@@ -235,3 +235,15 @@ Verified by `FleetEnvelopeTests` (`240 Hz`, ISA calm air, clean config unless no
 | Roll rate (`1,000 m`, `300/450/600/700 km/h` IAS) | `22.7 / 31.4 / 30.7 / 27.4 °/s` (`700 km/h` = `27.4 °/s`) | Dynamic-pressure stiffening + class envelope |
 | Stall & spin (`3,000 m`) | Buffet margin `2.0°` (`13.0°` vs `15.0°` stall), `1G/3G` pre-stall `|p| = 2.0/0.0 °/s`, spin `max|r| = 22.5 °/s`, recovery loss `91.4 m` | Pre-stall buffet `1°–3°`, smooth break, loss `<= 300 m` |
 | Landing, trim & flat takeoff | `3 m/s` rebound `0.000 m`, rollout `Δhdg = 0.06°`, flap+gear `maxUpVz = 0.86 m/s`, takeoff `849 m` (`tick 5627`, hash `2ED166480051F96A`) | Rebound `< 0.50 m`, `Δhdg < 5.0°`, `maxUpVz <= 3.0 m/s` |
+
+## Non-Pilot Crew & Defensive Stations (ADR-0057 / Spec 0106)
+
+Locked to **RAF Museum `W.Nr. 730301` (`Bf 110 G-4/R6`, `D5+RL`, 3-man crew, rear `MG 81Z`, no
+*Schräge Musik*)** across `3` interactive `CrewManifest` stations (`crew.json`, `gunners.json`,
+`model/bf110-g4_stations.glb`). Exterior model updated with all 3 seated crewmen and authentic
+paired rectangular `MG 81Z` sheet-metal belt boxes replacing cylindrical `MG 15` saddle drums.
+
+| Station | Role / `crewMemberId` | Equipment / Weapon | Arc (Az / El) & Sight | Notes |
+| --- | --- | --- | --- | --- |
+| `radar_op` (`Observer`) | *Bordfunker* (`crew_radar_op`) | Dual **FuG 220b Lichtenstein SN-2** CRT scopes & *FuG 16ZY* radio | Middle forward-facing greenhouse seat | Auto-engages Spec 0069 level autopilot while occupied |
+| `rear` (`Heckstand`) | *Bordschütze* (`crew_gunner`) | `1× twin 7.92 mm MG 81Z` on `GSL-K 81Z` sliding rail (`850` rpg / `1,700` total belt) | `[110, 250]` / `[-12, 80]`, *VE 42* (`RingAndBead`) | Fixed 2× ammo bug; twin vertical tail-fin cutouts (`±18.5°`), dead-6 clear |

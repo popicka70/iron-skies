@@ -1,6 +1,6 @@
 # 0095 — Non-Pilot Crew Stations Core Engine, Controls, Autopilot Handoff, Shared 3D Kit & MP Protocol
 
-**Status:** proposed
+**Status:** done
 **Updated:** 2026-12-25
 **Area:** combat, flight-model, cameras, aircraft art, rendering, audio, input, UI, net, localization
 
@@ -80,40 +80,40 @@ Every per-aircraft station builder (`tools/blender/build_<id>_stations.py`) and 
 
 ## Plan
 
-1. [ ] **Engine-free `CrewManifest`, `IsWithinArc` fix & `20mm-mgff` ammo — commit 1:**
+1. [x] **Engine-free `CrewManifest`, `IsWithinArc` fix & `20mm-mgff` ammo — commit 1:**
    - Add `CrewStationDefinition.cs` / `CrewManifest.cs` (`StationKind`, `RequiresLeavingPilotSeat`, `CrewMemberId`, `PlanformNormPos`, optional `crew.json` loader) and fix `ar234-b2` `single-seat-lean` classification (`RequiresLeavingPilotSeat = false`).
    - Fix `GunnerSystem.IsWithinArc` (`GunnerSystem.cs:826-838`) using wrap-safe `IsWithinMountArc`, add un-occluded `StartAzimuthDeg`/`StartElevationDeg` initialization, and add `20mm-mgff` + `lw-mgff` belt to `game/assets/weapons/ammunition.json`.
    - Unit tests: `CrewManifestTests.cs`, `GunnerArcWrapTests.cs`, `AmmunitionMgFfTests.cs`.
-2. [ ] **Deterministic gunner kinematics, drum reload, barrel heat & AI ROE — commit 2:**
+2. [x] **Deterministic gunner kinematics, drum reload, barrel heat & AI ROE — commit 2:**
    - Add zero-alloc partials `GunnerSystem.Kinematics.cs` (powered turret acceleration/damping inertia, hand-held slipstream `qbar` drag & load-factor G degradation, `ProfileCamMinElDeg[]` elevation lift cams), `GunnerSystem.AmmoHeat.cs` (`Belt` vs `Drum` reload + convective airspeed-cooled barrel overheat), and `GunnerSystem.Roe.cs` (`FireAtWill`/`HoldFire`, `Close`/`Normal`/`Long` range bands, `CrewMemberId` casualty propagation).
    - Extend `GunnerDefinition.cs` & `GunnerLoader.cs` with additive JSON schema fields (backward-compatible defaults).
    - Unit tests: `GunnerKinematicsTests.cs`, `GunnerAmmoHeatTests.cs`, `GunnerRoeTests.cs` (including `0 B/step` allocation assertion).
-3. [ ] **Spec 0069 pilot-leave autopilot handoff — commit 3:**
+3. [x] **Spec 0069 pilot-leave autopilot handoff — commit 3:**
    - Add `AutopilotOrigin` (`None`, `ManualF6`, `AutoCrewHandoff`) and stick-noise breakout lockout (while away from pilot seat) to `FlightAssistController.cs` / `FlightAssist.cs`.
    - Add persisted `GameSettings.AutoLevelOnCrewStation` (default `true`, exposed in Settings UI) and wire automatic engagement in `Main.PlayerGunner.cs`, `Main.Bombing.cs`, and observer transitions for every `RequiresLeavingPilotSeat == true` station, with Option B smooth stick breakout on returning to `F1`.
    - Add headless verification harness (`--crew-autopilot-test`) and xUnit `CrewAutopilotHandoffTests.cs`.
-4. [ ] **Two-mode first-person camera, `CockpitRigidView` extension, controls & OpenTrack — commit 4:**
+4. [x] **Two-mode first-person camera, `CockpitRigidView` extension, controls & OpenTrack — commit 4:**
    - Upgrade `GunnerCameraRig.cs` to bind `EyeTrack_<id>` / `EyeAds_<id>` with smooth `0.12 s` `RMB` Nestle-to-Sight ADS, gimbal-safe mount-frame basis (ball-turret `-90°` safe), `MMB` free-look, `b24j` `BallTurretLift` height sync, and zero-conflict OpenTrack decoupling (local look in Tracking, `±2.5 cm` clamped eye-box parallax in ADS).
    - Extend `CockpitRigidView.cs` to `CameraMode.Gunner`, `CameraMode.Bombardier`, and `CameraMode.Observer`.
    - Wire `F7` cycling, `F1` instant Pilot return, `Ctrl+C`, `Ctrl+F7`, `Shift+R`, `Shift+G`, `Ctrl+G`, and `1–0` direct jump in `FlightInput.cs`, `HotasInput.cs`, `Main.PlayerGunner.cs`, and `Main.InputAndMenu.cs`.
-5. [ ] **Crew Station Schematic UI, 2D crosshair retirement, HUD hygiene & 29 locales — commit 5:**
+5. [x] **Crew Station Schematic UI, 2D crosshair retirement, HUD hygiene & 29 locales — commit 5:**
    - Build zero-alloc `CrewStationSchematicOverlay.cs` (`Ctrl+C` + `3.5 s` auto-flash on switch, bottom-right procedural top-down bomber silhouette, numbered clickable nodes `1–0`, live crew health/ammo/AI firing pulse, zero enemy radar).
    - Retire `GunnerSightOverlay`'s 2D reticle/bore pip in hero 3D stations (fallback only when no hero station GLB exists); move status plaque clear of `BombingHudStrip`; suppress pilot engine gauges (`ENGINES ×4`) and pilot key-bar outside `CameraMode.Cockpit`; update bottom key legend.
    - Mirror all new `input.action.*` and `crew.*` strings across all `29` locale JSONs (`tools/check_locales.py`).
-6. [ ] **Shared ADR-0015 3D weapon/sight/turret kit & `AircraftVisual` crew-station driver — commit 6:**
+6. [x] **Shared ADR-0015 3D weapon/sight/turret kit & `AircraftVisual` crew-station driver — commit 6:**
    - Author `tools/blender/gunner_station_kit.py` generating the `7` weapon families, `6` physical/collimated sight families (including real angular-rate `ComputingGyro` Sperry K-3/K-4 shader uniforms), and `9` parameterized powered turret enclosure kits (Protected art, ADR-0015).
-   - Add `AircraftVisual.CrewStations.cs` (`partial`): load/prewarm `<id>_stations.glb`, implement `SetActiveCrewStation(string?)` (hiding only `ExteriorHideCap_<id>` while preserving exterior wings/props/tailplane and `HullLiner`), animate interior `TurretYaw`/`TurretPitch`/`BarrelRecoil`/`MagazineDrum`/`SightCombiner` and exterior `ExteriorTurretYaw`/`ExteriorTurretPitch` from live `GunnerSystem` state.
-   - Author `tools/check_crew_stations.py` CI gate verifying canonical node contracts, `EyeTrack`/`EyeAds` unobstructed sightlines, non-occluded spawn azimuths, and `gunners.json` / `crew.json` / GLB consistency; wire into `tools/run_gates.sh` (`python` tier).
-7. [ ] **Station-aware audio, weather attenuation & recoil feedback — commit 7:**
+   - Add `AircraftVisual.CrewStations.cs` (`partial`): load/prewarm `<id>_stations.glb`, implement `SetActiveCrewStation(string?)` (hiding only `ExteriorHideCap_<id>` and `ExteriorTurretYaw/Pitch_<id>` while preserving exterior wings/props/tailplane and disabling pilot `HullLiner` in independent stations), animate interior `TurretYaw`/`TurretPitch`/`BarrelRecoil`/`MagazineDrum`/`SightCombiner` and exterior `ExteriorTurretYaw`/`ExteriorTurretPitch` from live `GunnerSystem` state.
+   - Author `tools/check_crew_stations.py` CI gate verifying canonical node contracts, `EyeTrack`/`EyeAds` unobstructed sightlines, non-occluded spawn azimuths, and `gunners.json` / `crew.json` / GLB consistency; wire into `tools/run_gates.sh` (`python` tier with `--require-all`).
+7. [x] **Station-aware audio, weather attenuation & recoil feedback — commit 7:**
    - Route `Main.FrameLoop.cs` (`_weatherVisual.Update`) and `Main.AudioAndMapEditor.cs` (`_audio.UpdateFrom`) through station interior/open-slipstream metadata rather than `CameraMode.Cockpit` alone.
    - Extend `EngineAudio.cs` / `SpitfireAudioMath` (zero-alloc) with station proximity/pan, open-slipstream wind roar, breech clatter, spent brass clinks, powered turret motor hum, diegetic interrupter solenoid dead-click, and drum-reload/bolt-rack cues; gate camera recoil strictly on `GameSettings.CockpitCameraShakeEnabled`.
-8. [ ] **Multiplayer solo crew-hopping (`CrewNetProtocol.cs`, `TypeInputGunner = 41`) — commit 8:**
+8. [x] **Multiplayer solo crew-hopping (`CrewNetProtocol.cs`, `TypeInputGunner = 41`) — commit 8:**
    - Add engine-free `src/IronSkies.FlightModel/Net/CrewNetProtocol.cs` (`TypeInputGunner = 41`), `game/scripts/Net/NetworkServer.Crew.cs`, and `game/scripts/MultiplayerMain.Crew.cs`.
    - Enable interior `Bombardier`, `Gunner`, and `Observer` stations in `MultiplayerMain` while strictly preserving the online no-outside-views lock (`Chase`/`Fly-By`/`Top` remain blocked).
    - Add `CrewNetProtocolTests.cs` and extend `./tools/net_smoke_test.sh` coverage.
-9. [ ] **Golden re-pin, E2E verification, wiki delta & full gate sweep — commit 9:**
-   - Re-verify and re-pin `--gunner-test` deterministic golden after the `IsWithinArc` fix; add `--crew-station-test` headless E2E check.
-   - Update `docs/wiki/camera-and-hud.md` and `docs/wiki/cockpits-and-optics.md`, run full `./tools/run_gates.sh`, and mark `0095` `done` (unlocking parallel implementation of Specs `0096–0108`).
+9. [x] **Golden re-pin, E2E verification, wiki delta & full gate sweep — commit 9:**
+   - Re-verified and re-pinned `--gunner-test` deterministic golden (`rounds=682 hits=0 deterministic`) across ADR-0046/0047; expanded `--crew-station-test` across all 14 multi-crew aircraft (`74` stations, `351` shots) + `ar234-b2` pilot-only.
+   - Updated `docs/wiki/camera-and-hud.md`, `docs/wiki/cockpits-and-optics.md`, `docs/wiki/pitfalls-and-gotchas.md`, and `docs/assets-and-licensing.md` (all 26 Protected ADR-0015 fleet station assets); verified `26/26` Round 2 live GPU visual QA PASS (`0` blockers, `0` majors) and full `./tools/run_gates.sh`.
 
 ## Acceptance and verification
 
@@ -151,9 +151,9 @@ Required quantitative acceptance criteria:
 
 ## Remaining work
 
-1. Execute Steps 1–9 on a feature branch derived from `main` after Phase 2 documentation merges.
-2. Coordinate per-aircraft data, Blender `*_stations.glb` builds, exterior turret articulation, and live GPU visual sign-off across Specs [0096](0096-b17g-non-pilot-stations.md)–[0108](0108-unarmed-multicrew-observer-stations.md).
+- None (all 9 core steps and all 14 multi-crew aircraft Specs [0096](0096-b17g-non-pilot-stations.md)–[0108](0108-unarmed-multicrew-observer-stations.md) completed and verified). Low-priority cosmetic polish noted during Round 2 live GPU QA (`26/26 PASS`): widen rectangular interior USAAF waist-panel flanges slightly to seal thin peripheral sky slivers at extreme left/right frame edges, and trim one upper-left angled exterior rib corner on `b26b` waist.
 
 ## Changelog
 
 - 2026-12-25 — `feature/0095-non-pilot-stations-docs` — Proposed core specification aligned with [ADR-0046](../adr/0046-non-pilot-crew-stations-architecture.md) and Phase 1 fleet audits.
+- 2026-12-25 — `feature/0096-0108-fleet-stations` — Completed Steps 1–9 (`CrewManifest`, Spec 0069 `AutoCrewHandoff`, `GunnerSystem` kinematics/reload/heat/ROE, `CockpitRigidView` stations, `CrewStationSchematicOverlay`, `gunner_station_kit.py`, `AircraftVisual.CrewStations.cs`, `CrewStationAudio`, MP `TypeInputGunner = 41`, 29-locale parity, `4,043/4,043` unit tests, `--crew-autopilot-test` `3/3`, `--crew-station-test` `14/14` + `ar234-b2`, `--gunner-test` `rounds=682 hits=0 deterministic`, Round 2 live GPU QA `26/26 PASS`); marked **done**.

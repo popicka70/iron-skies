@@ -1,6 +1,6 @@
 # Spec 0108: Unarmed Multi-Crew Observer Stations (Mosquito FB Mk VI, C-47A) & Ar 234 B-2 Single-Seat Fix
 
-- **Status:** proposed
+- **Status:** done
 - **Updated:** 2026-12-25
 - **Related:** [ADR-0046](../adr/0046-non-pilot-crew-stations-architecture.md), [ADR-0059](../adr/0059-unarmed-multicrew-observer-stations.md), [Spec 0095](0095-non-pilot-crew-stations-core.md), [Spec 0069](0069-ground-roll-flight-aids-and-rail-bed.md), [Spec 0090](0090-mouse-bombsight-and-gunners.md), [ADR-0009](../adr/0009-aircraft-visual-review-loop.md), [ADR-0015](../adr/0015-open-code-protected-assets.md), [ADR-0030](../adr/0030-ww2-bombing-systems-sights-crew-and-ordnance.md)
 
@@ -68,12 +68,12 @@ Complete the fleet-wide non-pilot station coverage across all 33 aircraft by imp
 
 ## Plan
 
-1. [ ] **Fix `ar234-b2` single-seat classification in `Main.Bombing.cs` & verify `CrewManifest` across all 19 single-seat aircraft:** Replace `HasDedicatedBombardierStation` heuristic with `CrewManifest`-backed lookup; confirm `ar234-b2` exposes `pilot` only (`RequiresLeavingPilotSeat = false`), preserves `Lotfe 7K` lean + `PatinPds` + `BZA 1`/`PV 1B` behavior inside `ar234-b2_cockpit.glb`, and fix the `RF 2C` -> `PV 1B` comment in [build_ar234_b2.py](../../tools/blender/build_ar234_b2.py).
-2. [ ] **Add `crew.json` observer definitions for `mosquito-fb6` and `c47`:** Register `navigator` in `game/assets/aircraft/mosquito-fb6/crew.json` and `copilot` + `navigator_astrodome` in `game/assets/aircraft/c47/crew.json`, all with `CrewStationKind.Observer` and `RequiresLeavingPilotSeat = true` wired to Spec 0069 `AutoCrewHandoff`.
-3. [ ] **Upgrade `mosquito-fb6_cockpit.glb` starboard Navigator details & validate eye clearance:** Add Gee Mk II indicator, bomb-selector/fuzing box, and compact chart kneeboard clip in [build_mosquito_fb6_cockpit.py](../../tools/blender/build_mosquito_fb6_cockpit.py), audit BVH clearance at `EyeTrack_navigator`, and rebuild `mosquito-fb6_cockpit.glb` under `flock /tmp/iron-skies-blender.lock`.
-4. [ ] **Upgrade `c47_cockpit.glb` Co-Pilot controls, tag `c47` exterior astrodome hide group & build `c47_stations.glb`:** Slave Co-Pilot yoke/pedals in [build_c47_cockpit.py](../../tools/blender/build_c47_cockpit.py), tag `ExteriorHideCap_navigator_astrodome` in [build_c47.py](../../tools/blender/build_c47.py), author `tools/blender/build_c47_stations.py` -> `c47_stations.glb` (`<= 1.8 MB`), and rebuild under `flock /tmp/iron-skies-blender.lock`.
-5. [ ] **Reimport, capture & visual sign-off:** Run mandatory Godot headless reimport, revert stray `.import`/`default_bus_layout.tres` diffs, capture live screenshots of `mosquito-fb6` (`navigator`), `c47` (`copilot` + `navigator_astrodome` forward/aft/side), and `ar234-b2` (pilot + `Lotfe 7K` single-seat lean) under isolated `XDG_DATA_HOME` + `flock /tmp/iron-skies-gpu.lock`, confirming unobstructed views, live instruments/yoke motion, clean HUD, and zero `AstrodomeWell` blockage.
-6. [ ] **Run full required verification gates & update docs/wiki:** Verify `c47_stations.glb` package size, run `python3 tools/check_crew_stations.py`, `dotnet test`, `dotnet build`, `check_file_sizes.py`, `check_licenses.py`, `check_docs.py`, and `tools/run_gates.sh --changed origin/main`.
+1. [x] **Fix `ar234-b2` single-seat classification in `Main.Bombing.cs` & verify `CrewManifest` across all 19 single-seat aircraft:** Replace `HasDedicatedBombardierStation` heuristic with `CrewManifest`-backed lookup; confirm `ar234-b2` exposes `pilot` only (`RequiresLeavingPilotSeat = false`), preserves `Lotfe 7K` lean + `PatinPds` + `BZA 1`/`PV 1B` behavior inside `ar234-b2_cockpit.glb`, and fix the `RF 2C` -> `PV 1B` comment in [build_ar234_b2.py](../../tools/blender/build_ar234_b2.py).
+2. [x] **Add `crew.json` observer definitions for `mosquito-fb6` and `c47`:** Register `navigator` in `game/assets/aircraft/mosquito-fb6/crew.json` and `copilot` + `navigator_astrodome` in `game/assets/aircraft/c47/crew.json`, all with `CrewStationKind.Observer` and `RequiresLeavingPilotSeat = true` wired to Spec 0069 `AutoCrewHandoff`.
+3. [x] **Upgrade `mosquito-fb6_cockpit.glb` starboard Navigator details & validate eye clearance:** Add Gee Mk II indicator, bomb-selector/fuzing box, and compact chart kneeboard clip in [build_mosquito_fb6_cockpit.py](../../tools/blender/build_mosquito_fb6_cockpit.py), audit BVH clearance at `EyeTrack_navigator`, and rebuild `mosquito-fb6_cockpit.glb` under `flock /tmp/iron-skies-blender.lock`.
+4. [x] **Upgrade `c47_cockpit.glb` Co-Pilot controls, tag `c47` exterior astrodome hide group & build `c47_stations.glb`:** Slave Co-Pilot yoke/pedals in [build_c47_cockpit.py](../../tools/blender/build_c47_cockpit.py), tag `ExteriorHideCap_navigator_astrodome` in [build_c47.py](../../tools/blender/build_c47.py), author `tools/blender/build_c47_stations.py` -> `c47_stations.glb` (`<= 1.8 MB`), and rebuild under `flock /tmp/iron-skies-blender.lock`.
+5. [x] **Reimport, capture & visual sign-off:** Run mandatory Godot headless reimport, revert stray `.import`/`default_bus_layout.tres` diffs, capture live screenshots of `mosquito-fb6` (`navigator`), `c47` (`copilot` + `navigator_astrodome` forward/aft/side), and `ar234-b2` (pilot + `Lotfe 7K` single-seat lean) under isolated `XDG_DATA_HOME` + `flock /tmp/iron-skies-gpu.lock`, confirming unobstructed views, live instruments/yoke motion, clean HUD, and zero `AstrodomeWell` blockage.
+6. [x] **Run full required verification gates & update docs/wiki:** Verify `c47_stations.glb` package size, run `python3 tools/check_crew_stations.py`, `dotnet test`, `dotnet build`, `check_file_sizes.py`, `check_licenses.py`, `check_docs.py`, and `tools/run_gates.sh --changed origin/main`.
 
 ## Acceptance & Verification
 
@@ -117,8 +117,9 @@ Complete the fleet-wide non-pilot station coverage across all 33 aircraft by imp
 
 ## Remaining Work
 
-- All 6 plan items remain `[ ]` pending completion of core framework [Spec 0095](0095-non-pilot-crew-stations-core.md).
+- None (all observer stations and `ar234-b2` single-seat fix delivered and verified: `mosquito-fb6` shared-cockpit `navigator`, `c47` shared-cockpit `copilot` + `c47_stations.glb` `472.5 KB` / `9,576` tris 360° dorsal Perspex `navigator_astrodome` w/ clamping collar & brass latches, `ar234-b2` strictly pilot-only + `PV 1B` comment fix, `18/18` single-seat fighters pilot-only, Round 2 live GPU QA PASS).
 
 ## Changelog
 
 - **2026-12-25:** Initial proposed specification authored against [ADR-0046](../adr/0046-non-pilot-crew-stations-architecture.md) and [ADR-0059](../adr/0059-unarmed-multicrew-observer-stations.md).
+- **2026-12-25 (`feature/0096-0108-fleet-stations`):** Completed all 6 plan items (`mosquito-fb6`/`c47` `crew.json`, `c47_stations.glb` dorsal Perspex astrodome, `ar234-b2` `single-seat-lean` fix & `PV 1B` comment fix, `--crew-station-test` `14/14 + ar234`, Round 2 live GPU QA PASS); marked **done**.

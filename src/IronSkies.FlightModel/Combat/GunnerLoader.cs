@@ -65,6 +65,17 @@ public static class GunnerLoader
             }
 
             WeaponDefinition gun = ParseGun(name, row.Gun);
+            GunFeedKind feedKind = ParseFeedKind(name, row.FeedKind);
+            int magCap = row.MagazineCapacity ?? 0;
+            int reserveMags = row.ReserveMagazines
+                ?? (feedKind == GunFeedKind.Drum && magCap > 0 && gun.Ammo > magCap
+                    ? (gun.Ammo - magCap) / magCap
+                    : 0);
+            GunSightKind sightKind = string.IsNullOrWhiteSpace(row.SightKind)
+                ? (row.ComputingSight ? GunSightKind.ComputingGyro : GunSightKind.RingAndBead)
+                : ParseSightKind(name, row.SightKind);
+            PlanformNormPos? planformPos = ParsePlanformNormPos(name, row.PlanformNormPos);
+
             GunMountDefinition mount = new()
             {
                 Name = name,
@@ -85,6 +96,19 @@ public static class GunnerLoader
                 ComputingSight = row.ComputingSight,
                 CrewStationBody = new Vec3(crew[0], crew[1], crew[2]),
                 Occlusion = ParseOcclusion(name, row.Occlusion),
+                CrewMemberId = string.IsNullOrWhiteSpace(row.CrewMemberId) ? null : row.CrewMemberId.Trim(),
+                FeedKind = feedKind,
+                MagazineCapacity = magCap,
+                ReserveMagazines = reserveMags,
+                ReloadDurationSec = row.ReloadDurationSec ?? 4.0,
+                SightKind = sightKind,
+                TurretKit = string.IsNullOrWhiteSpace(row.TurretKit) ? null : row.TurretKit.Trim(),
+                IsOpenSlipstream = row.IsOpenSlipstream,
+                StartAzimuthDeg = row.StartAzimuthDeg,
+                StartElevationDeg = row.StartElevationDeg,
+                ProfileCamMinElDeg = row.ProfileCamMinElDeg is { Length: > 0 } ? row.ProfileCamMinElDeg : null,
+                PlanformNormPos = planformPos,
+                SlewAccelDegPerSec2 = row.SlewAccelDegPerSec2,
                 Source = row.Source ?? "",
             };
             mount.Validate("gunners", i);
@@ -143,6 +167,51 @@ public static class GunnerLoader
 
         return result;
     }
+
+    private static string NormalizeToken(string raw) =>
+        raw.Trim().ToLowerInvariant().Replace("-", "").Replace("_", "").Replace(" ", "");
+
+    private static GunFeedKind ParseFeedKind(string mount, string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            return GunFeedKind.Belt;
+        }
+
+        return NormalizeToken(raw) switch
+        {
+            "belt" => GunFeedKind.Belt,
+            "drum" or "pan" or "magazine" => GunFeedKind.Drum,
+            _ => throw new InvalidDataException($"mount '{mount}' has unknown feedKind '{raw}'."),
+        };
+    }
+
+    private static GunSightKind ParseSightKind(string mount, string raw) =>
+        NormalizeToken(raw) switch
+        {
+            "ringandbead" or "ringbead" or "kreiskorn" or "v41" or "ve42" => GunSightKind.RingAndBead,
+            "spidersight" or "spider" => GunSightKind.SpiderSight,
+            "weathervanering" or "weathervane" => GunSightKind.WeathervaneRing,
+            "ironpost" or "iron" => GunSightKind.IronPost,
+            "reflectorfixed" or "reflector" or "n6a" or "n8" or "revi" or "mk2" or "mk3" => GunSightKind.ReflectorFixed,
+            "computinggyro" or "gyro" or "computing" or "sperryk3" or "sperryk4" or "k3" or "k4" => GunSightKind.ComputingGyro,
+            _ => throw new InvalidDataException($"mount '{mount}' has unknown sightKind '{raw}'."),
+        };
+
+    private static PlanformNormPos? ParsePlanformNormPos(string mount, double[]? values)
+    {
+        if (values is null)
+        {
+            return null;
+        }
+
+        if (values.Length != 2)
+        {
+            throw new InvalidDataException($"mount '{mount}' planformNormPos must be [x, y].");
+        }
+
+        return new PlanformNormPos(values[0], values[1]);
+    }
 }
 
 internal sealed class GunnerCatalogueDto
@@ -168,6 +237,19 @@ internal sealed class MountDto
     public bool ComputingSight { get; init; }
     public double[]? Crew { get; init; }
     public OcclusionDto[]? Occlusion { get; init; }
+    public string? CrewMemberId { get; init; }
+    public string? FeedKind { get; init; }
+    public int? MagazineCapacity { get; init; }
+    public int? ReserveMagazines { get; init; }
+    public double? ReloadDurationSec { get; init; }
+    public string? SightKind { get; init; }
+    public string? TurretKit { get; init; }
+    public bool IsOpenSlipstream { get; init; }
+    public double? StartAzimuthDeg { get; init; }
+    public double? StartElevationDeg { get; init; }
+    public double[]? ProfileCamMinElDeg { get; init; }
+    public double[]? PlanformNormPos { get; init; }
+    public double? SlewAccelDegPerSec2 { get; init; }
     public string? Source { get; init; }
 }
 

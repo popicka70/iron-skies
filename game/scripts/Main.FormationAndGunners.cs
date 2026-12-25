@@ -460,6 +460,7 @@ public partial class Main : Node3D
                 }
             }
         }
+        BuildCrewManifestForCurrentAircraft();
         ApplyInitialPlayerGunnerCliState();
 
         for (int i = 0; i < _bombers.Count; i++)

@@ -48,6 +48,7 @@ public sealed partial class EngineAudio : AudioStreamPlayer
     private AudioStreamGeneratorPlayback? _playback;
     private EngineSynth? _synth;
     private SpitfireSoundscapeSynth? _soundscape;
+    private readonly CrewStationAudio _crewStationAudio = new();
     private Vector2[]? _buffer;
     private EngineSoundInput[]? _inputs;
     private EngineSoundData?[]? _soundData;
@@ -109,16 +110,109 @@ public sealed partial class EngineAudio : AudioStreamPlayer
     /// <summary>Triggers a single defensive machine-gun shot through the showcase soundscape (zero-alloc).</summary>
     public void TriggerPlayerGunnerShot(string gunName, double projectileMassKg, double stereoPan)
     {
-        if (_soundscape is null || _headlessSilent)
+        if (_headlessSilent)
         {
             return;
         }
 
-        SpitfireAudioMath.GunCalibre calibre = SpitfireAudioMath.ClassifyGunCalibre(0, gunName, projectileMassKg);
+        if (_soundscape is not null && _soundscape.Profile.HasForwardGuns)
+        {
+            SpitfireAudioMath.GunCalibre calibre = SpitfireAudioMath.ClassifyGunCalibre(0, gunName, projectileMassKg);
+            lock (_synthLock)
+            {
+                _soundscape.TriggerGunShot(calibre, stereoPan);
+            }
+            return;
+        }
+
+        float caliberMm = InferCaliberMmFromAudio(gunName, projectileMassKg);
         lock (_synthLock)
         {
-            _soundscape.TriggerGunShot(calibre, stereoPan);
+            _crewStationAudio.PlayCue(GunnerAudioCue.BreechShot, caliberMm, (float)stereoPan);
         }
+    }
+
+    /// <summary>
+    /// Configures station-aware interior attenuation, longitudinal engine distance shift, and
+    /// open-slipstream wind roar for non-pilot crew stations (Spec 0095 Step 7, zero-alloc).
+    /// </summary>
+    public void SetCrewStationAcoustics(
+        bool inInteriorStation,
+        bool isOpenSlipstream,
+        float stationBodyX,
+        float stationBodyY,
+        float iasMs)
+    {
+        if (_headlessSilent)
+        {
+            return;
+        }
+
+        lock (_synthLock)
+        {
+            _crewStationAudio.SetAcoustics(
+                inInteriorStation, isOpenSlipstream, stationBodyX, stationBodyY, iasMs);
+        }
+    }
+
+    /// <summary>
+    /// Drives subtle procedural hydraulic/electric turret drive hum scaled smoothly by |omega|
+    /// when slewing a powered turret (Spec 0095 Step 7, zero-alloc).
+    /// </summary>
+    public void UpdateTurretMotorHum(bool powered, float angularSpeedDegPerSec, bool activeInStation)
+    {
+        if (_headlessSilent)
+        {
+            return;
+        }
+
+        lock (_synthLock)
+        {
+            _crewStationAudio.UpdateTurretMotorHum(powered, angularSpeedDegPerSec, activeInStation);
+        }
+    }
+
+    /// <summary>
+    /// Plays one diegetic gunner station mechanical or weapon cue (breech shot, brass clink,
+    /// rate-limited ~5 Hz interrupter solenoid dead-click, drum reload, or overheat stop). Zero-alloc.
+    /// </summary>
+    public void PlayGunnerStationCue(GunnerAudioCue cue, float caliberMm = 12.7f)
+    {
+        if (_headlessSilent)
+        {
+            return;
+        }
+
+        lock (_synthLock)
+        {
+            _crewStationAudio.PlayCue(cue, caliberMm, 0.0f);
+        }
+    }
+
+    /// <summary>Plays one diegetic gunner station cue with explicit stereo pan in [-0.85, +0.85]. Zero-alloc.</summary>
+    public void PlayGunnerStationCue(GunnerAudioCue cue, float caliberMm, float stereoPan)
+    {
+        if (_headlessSilent)
+        {
+            return;
+        }
+
+        lock (_synthLock)
+        {
+            _crewStationAudio.PlayCue(cue, caliberMm, stereoPan);
+        }
+    }
+
+    private static float InferCaliberMmFromAudio(string gunName, double projectileMassKg)
+    {
+        SpitfireAudioMath.GunCalibre cal = SpitfireAudioMath.ClassifyGunCalibre(0, gunName, projectileMassKg);
+        return cal switch
+        {
+            SpitfireAudioMath.GunCalibre.Cannon30mm => 30.0f,
+            SpitfireAudioMath.GunCalibre.Hispano20mm => 20.0f,
+            SpitfireAudioMath.GunCalibre.Browning50 => 12.7f,
+            _ => 7.7f,
+        };
     }
 
     public void Configure(AircraftDefinition aircraft, bool legacy, bool roarOff, bool allowShowcaseSoundscape = true)
@@ -142,6 +236,19 @@ public sealed partial class EngineAudio : AudioStreamPlayer
         _tailwheelLegIndex = -1;
         _hasPrevGroundSpeed = false;
         _prevGroundSpeedMs = 0.0;
+        lock (_synthLock)
+        {
+            _crewStationAudio.Reset();
+            if (aircraft.EngineUnits.Length > 0)
+            {
+                double sumX = 0.0;
+                for (int i = 0; i < aircraft.EngineUnits.Length; i++)
+                {
+                    sumX += aircraft.EngineUnits[i].PositionBody.X;
+                }
+                _crewStationAudio.SetEngineReferenceX((float)(sumX / aircraft.EngineUnits.Length));
+            }
+        }
         string path = $"res://assets/aircraft/{aircraft.Id}/aircraft.json";
         if (legacy || !FileAccess.FileExists(path))
             return;
@@ -412,6 +519,19 @@ public sealed partial class EngineAudio : AudioStreamPlayer
         _lastPlayerHealth = sim.Health;
 
         // 3. Snapshot read-only flight, mechanism, damage, and propagation state.
+        bool inCrewStation = _crewStationAudio.InInteriorStation;
+        bool openCrewSlipstream = _crewStationAudio.IsOpenSlipstream;
+        bool effectiveCockpit = cockpit || inCrewStation;
+        double effectiveCanopyOpen = inCrewStation
+            ? (openCrewSlipstream ? Math.Max(canopyOpenFraction, 0.55) : 0.0)
+            : canopyOpenFraction;
+        if (inCrewStation && !cockpit)
+        {
+            listenerPosEnu = sim.State.Position;
+            listenerVelEnu = sim.State.VelocityEnu;
+            listenerRightEnu = sim.State.Orientation.Rotate(Vec3.UnitY);
+        }
+
         FlightTelemetry tel = sim.Telemetry;
         if (_soundscape.Profile.IsSpitfireShowcase)
         {
@@ -443,8 +563,8 @@ public sealed partial class EngineAudio : AudioStreamPlayer
                 Feathered: sim.EngineFeatheredAt(0),
                 EngineSeized: sim.Damage.EngineSeized,
                 OnGround: tel.OnGround,
-                CockpitView: cockpit,
-                CanopyOpenFraction: canopyOpenFraction,
+                CockpitView: effectiveCockpit,
+                CanopyOpenFraction: effectiveCanopyOpen,
                 GearPosition: sim.GearPosition,
                 FlapPosition: sim.FlapPosition,
                 ShiftAltitudeM: _shiftAltitudes[0],
@@ -543,8 +663,8 @@ public sealed partial class EngineAudio : AudioStreamPlayer
             Feathered: allFeathered,
             EngineSeized: anySeized,
             OnGround: tel.OnGround,
-            CockpitView: cockpit,
-            CanopyOpenFraction: canopyOpenFraction,
+            CockpitView: effectiveCockpit,
+            CanopyOpenFraction: effectiveCanopyOpen,
             GearPosition: sim.GearPosition,
             FlapPosition: sim.FlapPosition,
             ShiftAltitudeM: _shiftAltitudes[0],
@@ -566,9 +686,15 @@ public sealed partial class EngineAudio : AudioStreamPlayer
 
         if (_soundscape is not null)
         {
+            bool inCrewStation = _crewStationAudio.InInteriorStation;
+            bool openCrewSlipstream = _crewStationAudio.IsOpenSlipstream;
+            bool effectiveCockpit = cockpit || inCrewStation;
+            double effectiveCanopy = inCrewStation
+                ? (openCrewSlipstream ? 0.55 : 0.0)
+                : (cockpit ? 0.0 : 1.0);
             UpdateSoundscape(
-                sim, throttle, cockpit,
-                canopyOpenFraction: cockpit ? 0.0 : 1.0,
+                sim, throttle, effectiveCockpit,
+                canopyOpenFraction: effectiveCanopy,
                 playerTarget: null,
                 listenerPosEnu: sim.State.Position,
                 listenerVelEnu: sim.State.VelocityEnu,
@@ -579,7 +705,7 @@ public sealed partial class EngineAudio : AudioStreamPlayer
         _speedTarget = sim.Telemetry.SpeedMs;
         if (_inputs is { } inputs && _synth is not null)
         {
-            _cockpit = cockpit;
+            _cockpit = cockpit || _crewStationAudio.InInteriorStation;
             _altitude = sim.State.Position.Z;
             for (int i = 0; i < inputs.Length; i++)
             {
@@ -657,6 +783,7 @@ public sealed partial class EngineAudio : AudioStreamPlayer
                     for (int i = 0; i < want; i++)
                     {
                         soundscape.Next(out float l, out float r);
+                        _crewStationAudio.ProcessSample(ref l, ref r);
                         ssBuffer[i] = new Vector2(l, r);
                     }
                     WriteWavFrames(ssBuffer, want);
@@ -685,6 +812,7 @@ public sealed partial class EngineAudio : AudioStreamPlayer
             for (int i = 0; i < avail; i++)
             {
                 soundscape.Next(out float l, out float r);
+                _crewStationAudio.ProcessSample(ref l, ref r);
                 ssBuffer[i] = new Vector2(l, r);
             }
             if (avail > 0)
@@ -715,10 +843,14 @@ public sealed partial class EngineAudio : AudioStreamPlayer
                     synth.SetEngine(i, inputs[i], _speedTarget, _altitude, delta);
             }
             int available = Math.Min(_playback.GetFramesAvailable(), buffer.Length);
-            for (int i = 0; i < available; i++)
+            lock (_synthLock)
             {
-                synth.Next(out float left, out float right);
-                buffer[i] = new Vector2(left, right);
+                for (int i = 0; i < available; i++)
+                {
+                    synth.Next(out float left, out float right);
+                    _crewStationAudio.ProcessSample(ref left, ref right);
+                    buffer[i] = new Vector2(left, right);
+                }
             }
             if (available > 0)
                 _playback.PushBuffer(buffer.AsSpan(0, available));
@@ -787,7 +919,10 @@ public sealed partial class EngineAudio : AudioStreamPlayer
                 * engineAmplitude + _noiseFiltered * windAmplitude;
             sample = Math.Clamp(sample, -1.0, 1.0);
 
-            _playback.PushFrame(new Vector2((float)sample, (float)sample));
+            float sampleL = (float)sample;
+            float sampleR = (float)sample;
+            _crewStationAudio.ProcessSample(ref sampleL, ref sampleR);
+            _playback.PushFrame(new Vector2(sampleL, sampleR));
         }
     }
 
@@ -889,6 +1024,7 @@ public sealed partial class EngineAudio : AudioStreamPlayer
                     for (int i = 0; i < WorkerBlockFrames; i++)
                     {
                         synth.Next(out float l, out float r);
+                        _crewStationAudio.ProcessSample(ref l, ref r);
                         block[i] = new Vector2(l, r);
                     }
                 }

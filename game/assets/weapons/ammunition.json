@@ -594,6 +594,57 @@
       "selfDestructS": 0.0,
       "damageScale": 1.15,
       "source": "Soviet 7.62x54mmR ShKAS B-32 AP-Incendiary (10.4 g)."
+    },
+    {
+      "id": "20mm-mgff-minengeschoss",
+      "caliberMm": 20.0,
+      "massKg": 0.0920,
+      "dragFactorM2PerKg": 0.00185,
+      "kind": "minengeschoss",
+      "penetrationMmRha": 5.0,
+      "explosiveMassKg": 0.0186,
+      "blastRadiusM": 1.35,
+      "incendiary": false,
+      "tracerColor": "none",
+      "tracerIgnitionDelayS": 0.0,
+      "tracerBurnS": 0.0,
+      "selfDestructS": 0.0,
+      "damageScale": 1.35,
+      "source": "Luftwaffe 20x80mmRB M-Geschoss (MG FF/M, 92 g shell, 18.6 g PETN/wax filler, ~600-700 m/s)."
+    },
+    {
+      "id": "20mm-mgff-heit-sd",
+      "caliberMm": 20.0,
+      "massKg": 0.1150,
+      "dragFactorM2PerKg": 0.00165,
+      "kind": "hei",
+      "penetrationMmRha": 7.0,
+      "explosiveMassKg": 0.0065,
+      "blastRadiusM": 0.85,
+      "incendiary": true,
+      "tracerColor": "green",
+      "tracerIgnitionDelayS": 0.025,
+      "tracerBurnS": 2.00,
+      "selfDestructS": 2.20,
+      "damageScale": 1.0,
+      "source": "Luftwaffe 20x80mmRB Brsprgr. L'spur Zerleger (MG FF/M, 115 g, 600 m/s, green L'spur, self-destruct ~2.2 s)."
+    },
+    {
+      "id": "20mm-mgff-api",
+      "caliberMm": 20.0,
+      "massKg": 0.1150,
+      "dragFactorM2PerKg": 0.00160,
+      "kind": "api",
+      "penetrationMmRha": 15.0,
+      "explosiveMassKg": 0.0,
+      "blastRadiusM": 0.0,
+      "incendiary": true,
+      "tracerColor": "none",
+      "tracerIgnitionDelayS": 0.0,
+      "tracerBurnS": 0.0,
+      "selfDestructS": 0.0,
+      "damageScale": 0.90,
+      "source": "Luftwaffe 20x80mmRB Pzsprgr. / Pzbrgr. AP-I (MG FF/M, 115 g, 600 m/s)."
     }
   ],
   "belts": [
@@ -666,6 +717,11 @@
       "id": "lw-mk103-heavy",
       "rounds": [ "30mm-mk103-minengeschoss", "30mm-mk103-minengeschoss", "30mm-mk103-apcr" ],
       "source": "Luftwaffe 30 mm MK 103 heavy-cannon belt (2x M-Geschoss, APCR-T)."
+    },
+    {
+      "id": "lw-mgff",
+      "rounds": [ "20mm-mgff-minengeschoss", "20mm-mgff-minengeschoss", "20mm-mgff-heit-sd", "20mm-mgff-api" ],
+      "source": "Luftwaffe 20x80mmRB MG FF/M 30-rd drum mix (2x M-Geschoss, HEI-T Zerleger, AP-I)."
     }
   ]
 }

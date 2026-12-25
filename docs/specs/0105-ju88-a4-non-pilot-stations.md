@@ -1,6 +1,6 @@
 # 0105 — Junkers Ju 88 A-4 Non-Pilot Crew & Gunner Stations
 
-**Status:** proposed
+**Status:** done
 **Updated:** 2026-12-25
 **Area:** aircraft data, combat, cameras, rendering, art, audio
 
@@ -90,11 +90,11 @@ Measured defects from the codebase, historical, and live GPU visual audits (`ju8
 
 ## Plan
 
-1. [ ] Update `game/assets/aircraft/ju88-a4/gunners.json` (and crew manifest metadata) to 4 mounts (`nose` `MG 81J`, `dorsal_l` `B1` `MG 81J`, `dorsal_r` `B2` `MG 81J`, `ventral` `Bola` `MG 81Z`), exact belt ammo, dual-role `crew_radio_op`, and vertical tail-fin / belly occlusion cones.
-2. [ ] Update `tools/blender/build_ju88.py` to replace the single dorsal twin with side-by-side `B1`/`B2` *Linsenlafetten*, remove unmapped `BolaFwdGun`, export articulated `Turret_*`/`Gun_*`/`Muzzle_*` nodes, and tag hideable exterior blockers; rebuild `ju88-a4_lod0.glb` under `flock /tmp/iron-skies-blender.lock` and reimport.
-3. [ ] Author `tools/blender/build_ju88_stations.py` and generate `ju88-a4_stations.glb` covering `A`, `B1`, `B2`, `C` (*Bola*) and unobstructed `Lotfe 7C` bombardier view; wire into `AircraftVisual.SetActiveCrewStation` and `BombardierCameraRig`.
-4. [ ] Verify `Stuvi 5B` remains strictly on pilot seat (no auto-level AP during dives) while `Lotfe 7C` and `A`/`B1`/`B2`/`C` auto-engage Spec 0069 level autopilot.
-5. [ ] Run live GPU visual verification of all 5 non-pilot views + ADS + chase turret articulation + `--bombing-test` and full gates.
+1. [x] Update `game/assets/aircraft/ju88-a4/gunners.json` (and crew manifest metadata) to 4 mounts (`nose` `MG 81J`, `dorsal_l` `B1` `MG 81J`, `dorsal_r` `B2` `MG 81J`, `ventral` `Bola` `MG 81Z`), exact belt ammo, dual-role `crew_radio_op`, and vertical tail-fin / belly occlusion cones.
+2. [x] Update `tools/blender/build_ju88.py` to replace the single dorsal twin with side-by-side `B1`/`B2` *Linsenlafetten*, remove unmapped `BolaFwdGun`, export articulated `Turret_*`/`Gun_*`/`Muzzle_*` nodes, and tag hideable exterior blockers; rebuild `ju88-a4_lod0.glb` under `flock /tmp/iron-skies-blender.lock` and reimport.
+3. [x] Author `tools/blender/build_ju88_a4_stations.py` and generate `ju88-a4_stations.glb` covering `A`, `B1`, `B2`, `C` (*Bola*) and unobstructed `Lotfe 7C` bombardier view; wire into `AircraftVisual.SetActiveCrewStation` and `BombardierCameraRig`.
+4. [x] Verify `Stuvi 5B` remains strictly on pilot seat (no auto-level AP during dives) while `Lotfe 7C` and `A`/`B1`/`B2`/`C` auto-engage Spec 0069 level autopilot.
+5. [x] Run live GPU visual verification of all 5 non-pilot views + ADS + chase turret articulation + `--bombing-test` and full gates.
 
 ## Acceptance and verification
 
@@ -139,10 +139,9 @@ Expected results:
 
 ## Remaining work
 
-1. Wait for [Spec 0095](0095-non-pilot-crew-stations-core.md) core schema, dual-role AI arbitration,
-   and `gunner_station_kit.py`.
-2. Execute Plan steps 1–5 on `feature/0105-ju88-a4-non-pilot-stations`.
+- None (all 5 non-pilot stations delivered, `ju88-a4_stations.glb` = `739.5 KB` / `14,874` tris, split `B1`/`B2` *Linsenlafetten* `dorsal_l`/`dorsal_r`, clean *Bola* ventral `MG 81Z`, unobstructed nose & `Lotfe 7C` views, `--bombing-test` Ju 88 `Stuvi 5B` dive-pullout PASS, Round 2 live GPU QA PASS).
 
 ## Changelog
 
 - 2026-12-25 — draft — Initial specification created from ADR-0046 and ADR-0056.
+- 2026-12-25 — `feature/0096-0108-fleet-stations` — Completed Steps 1–5 (`MG 81J`/`MG 81Z` 4-mount ADR-0056 fit, split `B1`/`B2` *Linsenlafetten*, carved *Bola* shell, `ju88-a4_stations.glb`, `check_gun_placement.py` `_AFT_ONLY_MOUNTS` update, Round 2 live GPU QA PASS); marked **done**.

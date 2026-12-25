@@ -4,6 +4,14 @@ using IronSkies.FlightModel.Math;
 
 namespace IronSkies.FlightModel.Control;
 
+/// <summary>How the straight-and-level autopilot was engaged (ADR-0046 / Spec 0095).</summary>
+public enum AutopilotOrigin : byte
+{
+    None = 0,
+    ManualF6 = 1,
+    AutoCrewHandoff = 2,
+}
+
 /// <summary>
 /// Optional player aids (spec 0069): automatic rudder and a straight-and-level autopilot.
 /// Both only move the normal <see cref="Controls"/>, so the aircraft keeps its own limits, and
@@ -45,6 +53,7 @@ public sealed class FlightAssist
 
     public bool RudderAssistEnabled { get; set; }
     public bool AutopilotEngaged { get; private set; }
+    public AutopilotOrigin AutopilotOrigin { get; private set; }
     public bool DisengagedByPilot { get; private set; }
     public double TargetAltitudeM { get; private set; }
     public double TargetHeadingRad { get; private set; }
@@ -53,6 +62,7 @@ public sealed class FlightAssist
     public void Reset()
     {
         AutopilotEngaged = false;
+        AutopilotOrigin = Control.AutopilotOrigin.None;
         DisengagedByPilot = false;
         _rudder = 0.0;
         _rudderIntegral = 0.0;
@@ -60,8 +70,19 @@ public sealed class FlightAssist
         _rollLatched = false;
     }
 
-    /// <summary>Engages straight-and-level hold. Refused on the ground or below flying speed.</summary>
-    public bool EngageAutopilot(AircraftState state, in FlightTelemetry telemetry, in Controls pilot)
+    /// <summary>Engages straight-and-level hold (manual F6 origin). Refused on the ground or below flying speed.</summary>
+    public bool EngageAutopilot(AircraftState state, in FlightTelemetry telemetry, in Controls pilot) =>
+        EngageAutopilot(state, in telemetry, in pilot, Control.AutopilotOrigin.ManualF6);
+
+    /// <summary>
+    /// Engages straight-and-level hold with an explicit <see cref="Control.AutopilotOrigin"/>
+    /// (Spec 0069 / ADR-0046). Refused on the ground or below flying speed.
+    /// </summary>
+    public bool EngageAutopilot(
+        AircraftState state,
+        in FlightTelemetry telemetry,
+        in Controls pilot,
+        AutopilotOrigin origin)
     {
         if (telemetry.OnGround || telemetry.SpeedMs < MinAirspeedMs)
         {
@@ -69,6 +90,9 @@ public sealed class FlightAssist
         }
 
         AutopilotEngaged = true;
+        AutopilotOrigin = origin == Control.AutopilotOrigin.None
+            ? Control.AutopilotOrigin.ManualF6
+            : origin;
         DisengagedByPilot = false;
         _altitudeCaptured = false;
         _headingCaptured = false;
@@ -82,10 +106,54 @@ public sealed class FlightAssist
         return true;
     }
 
-    public void DisengageAutopilot() => AutopilotEngaged = false;
+    /// <summary>
+    /// Engages straight-and-level autopilot on leaving the pilot seat if not already engaged
+    /// (preserving an existing <see cref="Control.AutopilotOrigin.ManualF6"/> or ongoing
+    /// <see cref="Control.AutopilotOrigin.AutoCrewHandoff"/> across station-to-station switches).
+    /// Returns true only when this call newly engaged autopilot.
+    /// </summary>
+    public bool EngageCrewHandoff(AircraftState state, in FlightTelemetry telemetry, in Controls pilot)
+    {
+        if (AutopilotEngaged)
+        {
+            return false;
+        }
+
+        return EngageAutopilot(state, in telemetry, in pilot, Control.AutopilotOrigin.AutoCrewHandoff);
+    }
+
+    /// <summary>
+    /// Re-latches the stick breakout baseline to the pilot's current stick deflection (e.g. on
+    /// returning to the pilot seat after an off-center stick moved while away). Zero allocations.
+    /// </summary>
+    public void SyncStickReference(in Controls pilot)
+    {
+        _stickElevatorRef = DeterministicMath.Abs(pilot.Elevator);
+        _stickAileronRef = DeterministicMath.Abs(pilot.Aileron);
+    }
+
+    public void DisengageAutopilot()
+    {
+        AutopilotEngaged = false;
+        AutopilotOrigin = Control.AutopilotOrigin.None;
+    }
 
     /// <summary>Returns the pilot's controls with the active aids applied. Call once per fixed tick.</summary>
-    public Controls Apply(AircraftState state, in FlightTelemetry telemetry, in Controls pilot, double dt)
+    public Controls Apply(AircraftState state, in FlightTelemetry telemetry, in Controls pilot, double dt) =>
+        Apply(state, in telemetry, in pilot, dt, suppressStickBreakout: false);
+
+    /// <summary>
+    /// Returns the pilot's controls with the active aids applied. Pass
+    /// <paramref name="suppressStickBreakout"/> = <see langword="true"/> while the player occupies
+    /// a non-pilot crew station so off-center or noisy HOTAS axes cannot disengage straight-and-level
+    /// autopilot behind the player's back (ADR-0046 Pillar 2). Allocates nothing.
+    /// </summary>
+    public Controls Apply(
+        AircraftState state,
+        in FlightTelemetry telemetry,
+        in Controls pilot,
+        double dt,
+        bool suppressStickBreakout)
     {
         DisengagedByPilot = false;
         Attitude attitude = Attitude.From(state);
@@ -93,14 +161,16 @@ public sealed class FlightAssist
 
         if (AutopilotEngaged)
         {
-            if (PilotTakesOver(pilot))
+            if (!suppressStickBreakout && PilotTakesOver(pilot))
             {
                 AutopilotEngaged = false;
+                AutopilotOrigin = Control.AutopilotOrigin.None;
                 DisengagedByPilot = true;
             }
             else if (telemetry.OnGround)
             {
                 AutopilotEngaged = false;
+                AutopilotOrigin = Control.AutopilotOrigin.None;
             }
             else
             {
@@ -110,7 +180,10 @@ public sealed class FlightAssist
 
         if (RudderAssistEnabled || AutopilotEngaged)
         {
-            controls = controls with { Rudder = StepRudder(state, telemetry, pilot, attitude, dt) };
+            Controls rudderSource = suppressStickBreakout && AutopilotEngaged
+                ? pilot with { Rudder = 0.0 }
+                : pilot;
+            controls = controls with { Rudder = StepRudder(state, telemetry, rudderSource, attitude, dt) };
         }
         else
         {

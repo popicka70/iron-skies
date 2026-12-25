@@ -46,7 +46,7 @@ from pathlib import Path
 
 import bmesh
 import bpy
-from mathutils import Vector
+from mathutils import Matrix, Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -246,6 +246,59 @@ def parent_keep(child, parent):
     bpy.context.view_layer.update()
     child.parent = parent
     child.matrix_parent_inverse = parent.matrix_world.inverted()
+
+
+def _create_ext_turret(
+    station_id: str,
+    pivot_bl: tuple[float, float, float],
+    rest_az_deg: float,
+    rest_el_deg: float,
+    collection,
+    parent: bpy.types.Object | None = None,
+):
+    """Create canonical Spec 0095 exterior nodes:
+    ExteriorHideCap_<id> -> ExteriorTurretYaw_<id> -> ExteriorTurretPitch_<id>.
+    """
+    cap = empty(f"ExteriorHideCap_{station_id}", pivot_bl, collection)
+    if parent is not None:
+        parent_keep(cap, parent)
+    yaw = empty(f"ExteriorTurretYaw_{station_id}", (0.0, 0.0, 0.0), collection)
+    yaw.rotation_euler = (0.0, 0.0, -math.radians(rest_az_deg))
+    yaw.parent = cap
+    pitch = empty(f"ExteriorTurretPitch_{station_id}", (0.0, 0.0, 0.0), collection)
+    pitch.rotation_euler = (math.radians(rest_el_deg), 0.0, 0.0)
+    pitch.parent = yaw
+    bpy.context.view_layer.update()
+    return cap, yaw, pitch
+
+
+def _attach_grouped_local(
+    prefix: str,
+    parts: list[bpy.types.Object],
+    parent: bpy.types.Object,
+    collection,
+) -> list[bpy.types.Object]:
+    """Join parts by single material and bake them into `parent`'s local frame."""
+    by_mat: dict[str, list[bpy.types.Object]] = {}
+    for obj in parts:
+        if obj.type != "MESH":
+            continue
+        mname = obj.material_slots[0].material.name if obj.material_slots and obj.material_slots[0].material else "mat"
+        by_mat.setdefault(mname, []).append(obj)
+    bpy.context.view_layer.update()
+    inv = parent.matrix_world.inverted()
+    created: list[bpy.types.Object] = []
+    for mname, group in by_mat.items():
+        obj = maybe_join(f"{prefix}_{mname}", group, collection)
+        obj.data.transform(inv @ obj.matrix_world)
+        obj.matrix_world = parent.matrix_world.copy()
+        obj.parent = parent
+        obj.matrix_parent_inverse = Matrix.Identity(4)
+        obj.location = (0.0, 0.0, 0.0)
+        obj.rotation_euler = (0.0, 0.0, 0.0)
+        obj.scale = (1.0, 1.0, 1.0)
+        created.append(obj)
+    return created
 
 
 def maybe_join(name: str, parts: list[bpy.types.Object], collection) -> bpy.types.Object:
@@ -1595,12 +1648,20 @@ def build_nose_guns_turrets_and_details(exterior, mats):
     cylinder("NoseCameraLens", (0.0, y_cam + 0.018, -0.06), 0.042, 0.018,
              exterior, mats["glass_clear"], axis=(0, 1, 0), vertices=14)
 
-    # --- 2. Martin 250CE Twin-.50 Dorsal Turret at Aft Fuselage Station ---
+    # --- 2. Martin 250CE-10 Twin-.50 Dorsal Turret at Aft Fuselage Station ---
     dy = _y(DORSAL_TURRET_S)  # -2.29 m (aft fuselage station right behind wing box)
     _, d_top, _, _ = fuselage_station_at(dy)
     d_base_z = d_top - 0.05
     d_h = 0.30
-    # Properly centered horizontal multi-panel blown Plexiglas turret dome!
+    # Horizontal circular turret base ring & collar stays static on fuselage spine
+    cylinder("DorsalTurretCollar", (0.0, dy, d_base_z + 0.025), 0.51, 0.072,
+             exterior, mats["metal_strut"], axis=(0, 0, 1), vertices=32)
+
+    # Pre-shift pivot so shift_to_cog() (+COG_Z_SHIFT) seats ExteriorHideCap_dorsal at exact (0, -2.29, +1.25)!
+    _cap_dorsal, yaw_dorsal, pitch_dorsal = _create_ext_turret(
+        "dorsal", (0.0, -2.29, 1.25 - COG_Z_SHIFT), rest_az_deg=180.0, rest_el_deg=0.0, collection=exterior,
+    )
+    before_dorsal_yaw = set(collection_objects(exterior))
     dorsal_rings = [
         [(0.48 * w * math.cos(a), dy + 0.50 * w * math.sin(a), d_base_z + h * d_h)
          for a in (i * math.tau / 32 for i in range(32))]
@@ -1608,9 +1669,6 @@ def build_nose_guns_turrets_and_details(exterior, mats):
     ]
     loft("DorsalTurretGlass", dorsal_rings, exterior, mats["glass_clear"],
          cap_start=False, cap_end=True, split_angle_deg=50.0)
-    # Horizontal circular turret base ring & collar (Z-axis vertical, flat in X-Y plane!)
-    cylinder("DorsalTurretCollar", (0.0, dy, d_base_z + 0.025), 0.51, 0.072,
-             exterior, mats["metal_strut"], axis=(0, 0, 1), vertices=32)
     clean_tube("DorsalTurretSill", dorsal_rings[0] + dorsal_rings[0][:1], 0.015,
                exterior, mats["frame_ext"], sides=6)
     clean_tube("DorsalTurretMidRing", dorsal_rings[2] + dorsal_rings[2][:1], 0.010,
@@ -1618,20 +1676,32 @@ def build_nose_guns_turrets_and_details(exterior, mats):
     for idx in (0, 8, 16, 24):
         clean_tube(f"DorsalTurretBow{idx}", [ring[idx] for ring in dorsal_rings], 0.010,
                    exterior, mats["frame_ext"], sides=6)
-    # Interior turret gun cradle, twin ANA 611 ammo boxes, gunner helmet & twin .50-cal M2 barrels
     box("DorsalTurretCradle", (0.0, dy, d_base_z + 0.08), (0.38, 0.24, 0.13),
         exterior, mats["cockpit_dark"])
     for side in (-1.0, 1.0):
         box(f"DorsalAmmoBox{side:+.0f}", (side * 0.24, dy + 0.02, d_base_z + 0.10),
             (0.10, 0.22, 0.13), exterior, mats["interior"])
-        build_m2_gun(
-            f"DorsalGun{side:+.0f}",
-            (side * 0.095, dy - 0.04, d_base_z + 0.19),
-            (side * 0.105, dy - 0.84, d_base_z + 0.15),
-            exterior, mats,
-        )
     cylinder("DorsalGunnerHelmet", (0.0, dy + 0.07, d_base_z + 0.16), 0.072, 0.100,
              exterior, mats["leather"], axis=(0, 0, 1), vertices=10)
+    _attach_grouped_local(
+        "ExtDorsalDome",
+        [o for o in collection_objects(exterior) if o not in before_dorsal_yaw and o.type == "MESH"],
+        yaw_dorsal, exterior,
+    )
+
+    before_dorsal_pitch = set(collection_objects(exterior))
+    for side in (-1.0, 1.0):
+        build_m2_gun(
+            f"DorsalGun{side:+.0f}",
+            (side * 0.102, dy - 0.04, d_base_z + 0.18),
+            (side * 0.102, dy - 0.84, d_base_z + 0.18),
+            exterior, mats,
+        )
+    _attach_grouped_local(
+        "ExtDorsalGuns",
+        [o for o in collection_objects(exterior) if o not in before_dorsal_pitch and o.type == "MESH"],
+        pitch_dorsal, exterior,
+    )
 
     # --- 3. Ventral .50-Cal Tunnel Gun & Glazed Blister ---
     vy = _y(VENTRAL_GUN_S)
@@ -1649,7 +1719,12 @@ def build_nose_guns_turrets_and_details(exterior, mats):
     vb = loft("VentralBlister", v_rings, exterior, mats["airframe"],
               cap_start=True, cap_end=True, split_angle_deg=44.0)
     set_part_tag(vb, 0)
-    # Ventral rear glazed gun port & framing
+
+    # Pre-shift pivot so shift_to_cog() seats ExteriorHideCap_ventral at exact (0, -0.95, -0.77)!
+    cap_vent, _yaw_vent, pitch_vent = _create_ext_turret(
+        "ventral", (0.0, -0.95, -0.77 - COG_Z_SHIFT), rest_az_deg=180.0, rest_el_deg=-5.0, collection=exterior,
+    )
+    before_vent_cap = set(collection_objects(exterior))
     vg_pts = [
         (0.15 * math.cos(a), _y(6.58) - 0.02 * abs(math.sin(a)), v_bot - 0.02 + 0.065 * math.sin(a))
         for a in (math.tau * i / 14 for i in range(14))
@@ -1657,11 +1732,23 @@ def build_nose_guns_turrets_and_details(exterior, mats):
     mesh_object("VentralGunGlass", vg_pts, [tuple(range(len(vg_pts)))],
                 exterior, mats["glass_clear"], smooth=False)
     clean_tube("VentralGunFrame", vg_pts + vg_pts[:1], 0.011, exterior, mats["frame_ext"], sides=6)
+    _attach_grouped_local(
+        "ExtVentralCap",
+        [o for o in collection_objects(exterior) if o not in before_vent_cap and o.type == "MESH"],
+        cap_vent, exterior,
+    )
+
+    before_vent_gun = set(collection_objects(exterior))
     build_m2_gun(
         "VentralGun",
         (0.0, _y(6.35), v_bot - 0.01),
-        (0.0, _y(7.20), v_bot - 0.06),
+        (0.0, _y(7.20), v_bot - 0.084),
         exterior, mats,
+    )
+    _attach_grouped_local(
+        "ExtVentralGun",
+        [o for o in collection_objects(exterior) if o not in before_vent_gun and o.type == "MESH"],
+        pitch_vent, exterior,
     )
 
     # --- 4. DF Loop Teardrop Fairing, Radio Antenna Mast & HF Aerial Wire ---
@@ -1678,16 +1765,18 @@ def build_nose_guns_turrets_and_details(exterior, mats):
         exterior, mats["metal_hub"], cap_start=True, cap_end=True, split_angle_deg=44.0,
     )
 
-    # Radio mast behind canopy / ahead of DF loop (s = 5.15) & taut HF wire to tall fin cap!
+    # Radio mast behind canopy (s = 5.15), offset starboard (+0.22 m) to eliminate the 0.31 m
+    # dorsal aerial-mast crosshair bisection while keeping side silhouette IoU identical!
     my = _y(5.15)
-    _, m_top, _, _ = fuselage_station_at(my)
-    mast_top = (0.0, my - 0.08, m_top + 0.44)
-    cylinder_between("AntennaMast", (0.0, my, m_top - 0.02), mast_top,
+    mast_x = 0.22
+    m_top = upper_surface_z(my, mast_x, 0.0)
+    mast_top = (mast_x, my - 0.08, m_top + 0.38)
+    cylinder_between("AntennaMast", (mast_x, my, m_top - 0.02), mast_top,
                      0.014, exterior, mats["dark_ext"], vertices=8)
     fin_anchor = (0.0, _y(12.22), 3.38)
     clean_tube(
         "AntennaWireMain",
-        [mast_top, (0.0, _y(8.80), 2.38), fin_anchor],
+        [mast_top, (0.18, _y(8.80), 2.50), fin_anchor],
         0.0040, exterior, mats["dark_ext"], sides=5,
     )
 
@@ -1922,7 +2011,8 @@ def consolidate(exterior, mats):
         part
         for obj in objects
         if obj.name.startswith((
-            "Propeller", "Gear", "FlapL", "FlapR", "Aileron", "Rudder", "Elevator", "CanopyFrameLegacy"
+            "Propeller", "Gear", "FlapL", "FlapR", "Aileron", "Rudder", "Elevator",
+            "CanopyFrameLegacy", "ExteriorHideCap", "ExteriorTurretYaw", "ExteriorTurretPitch",
         ))
         for part in descendants(obj)
     }
@@ -2060,26 +2150,35 @@ def main():
         assign_fast_uvs(others)
 
         ao_path = str(textures / "a20g_camo_ao.png")
-        cache_dir = os.path.expanduser("~/.cache/iron-skies/a20g-exterior-pbr/skin_bake")
-        os.makedirs(cache_dir, exist_ok=True)
-
-        bake_atlas_ao(painted, ao_path, size=2048)
-        shutil.copyfile(ao_path, os.path.join(cache_dir, "ao_raw.png"))
-        bake_geometry_buffers(painted, cache_dir, size=4096)
-
-        subprocess.run(
-            [
-                "python3",
-                str(Path(__file__).resolve().parent / "build_a20g_skin.py"),
-                cache_dir,
-                str(textures),
-            ],
-            check=True,
+        reuse_skin = (
+            os.getenv("REUSE_EXISTING_SKIN") == "1"
+            and all((textures / fn).is_file() for fn in (
+                "a20g_paint_albedo.png", "a20g_camo_normal.png", "a20g_camo_orm.png", "a20g_camo_ao.png"
+            ))
         )
+        if not reuse_skin:
+            cache_dir = os.path.expanduser("~/.cache/iron-skies/a20g-exterior-pbr/skin_bake")
+            os.makedirs(cache_dir, exist_ok=True)
+
+            bake_atlas_ao(painted, ao_path, size=2048)
+            shutil.copyfile(ao_path, os.path.join(cache_dir, "ao_raw.png"))
+            bake_geometry_buffers(painted, cache_dir, size=4096)
+
+            subprocess.run(
+                [
+                    "python3",
+                    str(Path(__file__).resolve().parent / "build_a20g_skin.py"),
+                    cache_dir,
+                    str(textures),
+                ],
+                check=True,
+            )
 
         if os.path.exists(ao_path):
             attach_occlusion(mats["airframe"], ao_path)
         for img in list(bpy.data.images):
+            if img.name.endswith(".png"):
+                img.name = img.name[:-4]
             if img.filepath and os.path.exists(bpy.path.abspath(img.filepath)):
                 try:
                     img.unpack(method="REMOVE")
@@ -2094,8 +2193,101 @@ def main():
         if obj.type == "MESH" and (attr := obj.data.color_attributes.get("part_tag")):
             obj.data.color_attributes.remove(attr)
 
+    # Carve exact aft-downward ventral tunnel hatch opening in `ExteriorStatic` AFTER
+    # `atlas_unwrap` (and BEFORE `shift_to_cog()`, keeping COG_Z_SHIFT = +0.2104 m exact!)
+    # moving the carved belly & VentralBlister faces into `ExteriorHideCap_ventral` so
+    # external views stay 100% unchanged while `EyeTrack_ventral`/`EyeAds_ventral` are 100% clear!
+    ext_static_obj = bpy.data.objects.get("ExteriorStatic")
+    cap_vent_obj = bpy.data.objects.get("ExteriorHideCap_ventral")
+    if ext_static_obj is not None and ext_static_obj.type == "MESH":
+        from mathutils import Matrix
+
+        x0, x1, y0, y1, z0, z1 = -0.80, 0.80, -2.55, -0.35, -1.25, -0.40
+        mw_skin = ext_static_obj.matrix_world.copy()
+        bm_v = bmesh.new()
+        bm_v.from_mesh(ext_static_obj.data)
+        bm_v.faces.ensure_lookup_table()
+        for p_co, p_no in (
+            ((-0.44, 0.0, 0.0), (1.0, 0.0, 0.0)),
+            ((0.44, 0.0, 0.0), (1.0, 0.0, 0.0)),
+            ((0.0, -2.20, 0.0), (0.0, 1.0, 0.0)),
+            ((0.0, -0.72, 0.0), (0.0, 1.0, 0.0)),
+            ((0.0, 0.0, -0.68), (0.0, 0.0, 1.0)),
+        ):
+            loc_faces = [
+                f for f in bm_v.faces
+                if any(x0 <= v.co.x <= x1 and y0 <= v.co.y <= y1 and z0 <= v.co.z <= z1 for v in f.verts)
+            ]
+            if not loc_faces:
+                continue
+            loc_edges = list({e for f in loc_faces for e in f.edges})
+            loc_verts = list({v for f in loc_faces for v in f.verts})
+            bmesh.ops.bisect_plane(
+                bm_v, geom=loc_faces + loc_edges + loc_verts, dist=1e-4,
+                plane_co=Vector(p_co), plane_no=Vector(p_no),
+                use_snap_center=False, clear_outer=False, clear_inner=False,
+            )
+        bm_v.faces.ensure_lookup_table()
+        loc_ngons = [
+            f for f in bm_v.faces
+            if len(f.verts) > 4
+            and any(x0 <= v.co.x <= x1 and y0 <= v.co.y <= y1 and z0 <= v.co.z <= z1 for v in f.verts)
+        ]
+        if loc_ngons:
+            bmesh.ops.triangulate(bm_v, faces=loc_ngons)
+        bm_v.faces.ensure_lookup_table()
+        vent_faces = [
+            f for f in bm_v.faces
+            if abs(f.calc_center_median().x) <= 0.44
+            and -2.20 <= f.calc_center_median().y <= -0.72
+            and f.calc_center_median().z <= -0.68
+        ]
+        if vent_faces and cap_vent_obj is not None:
+            bpy.context.view_layer.update()
+            inv_cap = cap_vent_obj.matrix_world.inverted()
+            src_uv = bm_v.loops.layers.uv.active
+            bm_out = bmesh.new()
+            dst_uv = bm_out.loops.layers.uv.new(src_uv.name if src_uv else "UVMap")
+            vmap: dict[int, bmesh.types.BMVert] = {}
+            for f in vent_faces:
+                nverts = []
+                for v in f.verts:
+                    nv = vmap.get(v.index)
+                    if nv is None:
+                        nv = bm_out.verts.new(inv_cap @ (mw_skin @ v.co))
+                        vmap[v.index] = nv
+                    nverts.append(nv)
+                try:
+                    nf = bm_out.faces.new(nverts)
+                except ValueError:
+                    continue
+                nf.smooth = f.smooth
+                nf.material_index = f.material_index
+                if src_uv is not None:
+                    for sl, dl in zip(f.loops, nf.loops):
+                        dl[dst_uv].uv = sl[src_uv].uv.copy()
+            bm_out.normal_update()
+            vmesh = bpy.data.meshes.new("ExtCap_ventral_skin")
+            bm_out.to_mesh(vmesh)
+            bm_out.free()
+            for m in ext_static_obj.data.materials:
+                vmesh.materials.append(m)
+            vmesh.update()
+            vobj = bpy.data.objects.new("ExtCap_ventral_skin", vmesh)
+            exterior.objects.link(vobj)
+            vobj.parent = cap_vent_obj
+            vobj.matrix_parent_inverse = Matrix.Identity(4)
+            vobj.location = (0.0, 0.0, 0.0)
+            bmesh.ops.delete(bm_v, geom=vent_faces, context="FACES")
+            bm_v.normal_update()
+            bm_v.to_mesh(ext_static_obj.data)
+            ext_static_obj.data.update()
+            print(f"[a20g] carved {len(vent_faces)} ventral belly/blister faces -> ExtCap_ventral_skin")
+        bm_v.free()
+
     # Move the finished visual frame onto the sim CoG (pure +Z root translation)
     shift_to_cog()
+    objects = collection_objects(exterior)
 
     bpy.context.scene["aircraft_id"] = ID
     bpy.context.scene["display_name"] = "Douglas A-20G-35-DO Havoc"

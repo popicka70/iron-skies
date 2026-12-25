@@ -95,23 +95,35 @@ public sealed class GunnerLoaderTests
     [Fact]
     public void Ju88_LoadsNoseDorsalAndVentral()
     {
+        // ADR-0056 / Spec 0105: D.(Luft) T. 2088 A-4 100% MG 81J/MG 81Z fit across 4 Staende.
         GunMountDefinition[] mounts = Load("ju88-a4");
-        Assert.Equal(3, mounts.Length);
-        Assert.Equal("MG 81", Get(mounts, "nose").Gun.Name);
-        Assert.Equal("MG 131", Get(mounts, "dorsal").Gun.Name);
-        Assert.Equal("MG 131", Get(mounts, "ventral").Gun.Name);
+        Assert.Equal(4, mounts.Length);
+        Assert.Equal("MG 81J", Get(mounts, "nose").Gun.Name);
+        Assert.Equal(1, Get(mounts, "nose").GunCount);
+        Assert.Equal("MG 81J", Get(mounts, "dorsal_l").Gun.Name);
+        Assert.Equal(1, Get(mounts, "dorsal_l").GunCount);
+        Assert.Equal("MG 81J", Get(mounts, "dorsal_r").Gun.Name);
+        Assert.Equal(1, Get(mounts, "dorsal_r").GunCount);
+        Assert.Equal("MG 81Z", Get(mounts, "ventral").Gun.Name);
+        Assert.Equal(2, Get(mounts, "ventral").GunCount);
     }
 
     [Fact]
     public void He111_LoadsNoseDorsalVentralAndWaist()
     {
+        // ADR-0055 / Spec 0104: L.Dv.T. 2111 H-16/Wa production armament across A/B/C/D-Staende.
         GunMountDefinition[] mounts = Load("he111-h16");
-        foreach (string name in new[] { "nose", "dorsal", "ventral", "waist_l", "waist_r" })
-        {
-            Assert.Contains(mounts, m => m.Name == name);
-        }
-
-        Assert.All(mounts, m => Assert.Equal("MG 15", m.Gun.Name));
+        Assert.Equal(5, mounts.Length);
+        Assert.Equal("MG FF/M", Get(mounts, "nose").Gun.Name);
+        Assert.Equal(1, Get(mounts, "nose").GunCount);
+        Assert.Equal("MG 131", Get(mounts, "dorsal").Gun.Name);
+        Assert.Equal(1, Get(mounts, "dorsal").GunCount);
+        Assert.Equal("MG 81Z", Get(mounts, "ventral").Gun.Name);
+        Assert.Equal(2, Get(mounts, "ventral").GunCount);
+        Assert.Equal("MG 81", Get(mounts, "waist_l").Gun.Name);
+        Assert.Equal(1, Get(mounts, "waist_l").GunCount);
+        Assert.Equal("MG 81", Get(mounts, "waist_r").Gun.Name);
+        Assert.Equal(1, Get(mounts, "waist_r").GunCount);
     }
 
     [Fact]

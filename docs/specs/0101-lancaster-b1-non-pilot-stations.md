@@ -1,6 +1,6 @@
 # Spec 0101: Avro Lancaster B Mk I Non-Pilot Crew Stations & Turrets
 
-- **Status:** proposed
+- **Status:** done
 - **Updated:** 2026-12-25
 - **Related:** [ADR-0046](../adr/0046-non-pilot-crew-stations-architecture.md), [ADR-0052](../adr/0052-lancaster-b1-non-pilot-stations.md), [Spec 0095](0095-non-pilot-crew-stations-core.md), [Spec 0069](0069-ground-roll-flight-aids-and-rail-bed.md), [Spec 0090](0090-mouse-bombsight-and-gunners.md), [Spec 0091](0091-fleet-gun-placement-audit-and-alignment.md), [ADR-0009](../adr/0009-aircraft-visual-review-loop.md), [ADR-0015](../adr/0015-open-code-protected-assets.md)
 
@@ -68,12 +68,12 @@ Deliver historically accurate, fully playable, first-person 3D non-pilot crew st
 
 ## Plan
 
-1. [ ] **Update `lancaster-b1` data configs:** Update [gunners.json](../../game/assets/aircraft/lancaster-b1/gunners.json) (and optional `crew.json` for `bombardier` `crewMemberId`/`planformNormPos`) with mid-1944 FN.5/FN.50/FN.20 arcs, ammo (`1000`/`1000`/`2500` rpg), `rpm: 1150`, `feedKind: "belt"`, `sightKind: "ReflectorFixed"`, `computingSight: false`, hydraulic slew/creep rates, `profileCamMinElDeg` + interrupter cones (twin fins, forward cockpit, tailplane edges), and dual-role `crewMemberId` metadata (`air_bomber`, `mid_upper_gunner`, `rear_gunner`).
-2. [ ] **Refactor exterior `build_lancaster_b1.py` turrets into animated contract nodes:** Split FN.5, FN.50, and FN.20 exterior turrets into `ExteriorTurretYaw_*`/`ExteriorTurretPitch_*` pivots matching `gunners.json`, tag `ExteriorHideCap_*` groups for interior occupation, rebuild `lancaster-b1_lod0/1/2.glb` under `flock /tmp/iron-skies-blender.lock`, and verify `check_gun_placement.py` alignment (`<= 5 cm`).
-3. [ ] **Author `tools/blender/build_lancaster_b1_stations.py` & export `lancaster-b1_stations.glb`:** Build all 3 Frazer-Nash turret interiors (including FN.20 removed central night-vision Perspex pane and curved servo ammo tracks) plus the clean prone Mk XIV Bomb Aimer nose blister using `tools/blender/gunner_station_kit.py`, keeping output `<= 4.5 MB`.
-4. [ ] **Wire `lancaster-b1` station camera datums, ADS optics & `AircraftVisual` hiding:** Bind `EyeTrack_*`/`EyeAds_*`, `SightCombiner_*`, `BarrelRecoil_*`, and `ExteriorHideCap_*` groups; verify Bomb Aimer <-> FN.5 Nose Gunner `air_bomber` AI stand-down rule and Spec 0069 `AutoCrewHandoff` in SP and MP.
-5. [ ] **Reimport, capture & visual sign-off:** Run mandatory Godot headless reimport, revert any stray `.import`/`default_bus_layout.tres` diffs, capture live screenshots of all 4 non-pilot stations (default + `RMB` ADS + prone bombardier + exterior animated turret angles) under isolated `XDG_DATA_HOME` + `flock /tmp/iron-skies-gpu.lock`, and visually verify zero clipping, zero dummy blocks, zero 2D HUD crosshairs, and zero pilot gauge clutter.
-6. [ ] **Run full required verification gates & update docs/wiki:** Update `docs/assets-and-licensing.md` (if needed), check `lancaster-b1_stations.glb` package size, run `check_gun_placement.py`, `check_crew_stations.py`, `dotnet test`, `check_file_sizes.py`, `check_licenses.py`, `check_docs.py`, and `tools/run_gates.sh --changed origin/main`.
+1. [x] **Update `lancaster-b1` data configs:** Update [gunners.json](../../game/assets/aircraft/lancaster-b1/gunners.json) (and optional `crew.json` for `bombardier` `crewMemberId`/`planformNormPos`) with mid-1944 FN.5/FN.50/FN.20 arcs, ammo (`1000`/`1000`/`2500` rpg), `rpm: 1150`, `feedKind: "belt"`, `sightKind: "ReflectorFixed"`, `computingSight: false`, hydraulic slew/creep rates, `profileCamMinElDeg` + interrupter cones (twin fins, forward cockpit, tailplane edges), and dual-role `crewMemberId` metadata (`air_bomber`, `mid_upper_gunner`, `rear_gunner`).
+2. [x] **Refactor exterior `build_lancaster_b1.py` turrets into animated contract nodes:** Split FN.5, FN.50, and FN.20 exterior turrets into `ExteriorTurretYaw_*`/`ExteriorTurretPitch_*` pivots matching `gunners.json`, tag `ExteriorHideCap_*` groups for interior occupation, rebuild `lancaster-b1_lod0/1/2.glb` under `flock /tmp/iron-skies-blender.lock`, and verify `check_gun_placement.py` alignment (`<= 5 cm`).
+3. [x] **Author `tools/blender/build_lancaster_b1_stations.py` & export `lancaster-b1_stations.glb`:** Build all 3 Frazer-Nash turret interiors (including FN.20 removed central night-vision Perspex pane and curved servo ammo tracks) plus the clean prone Mk XIV Bomb Aimer nose blister using `tools/blender/gunner_station_kit.py`, keeping output `<= 4.5 MB`.
+4. [x] **Wire `lancaster-b1` station camera datums, ADS optics & `AircraftVisual` hiding:** Bind `EyeTrack_*`/`EyeAds_*`, `SightCombiner_*`, `BarrelRecoil_*`, and `ExteriorHideCap_*` groups; verify Bomb Aimer <-> FN.5 Nose Gunner `air_bomber` AI stand-down rule and Spec 0069 `AutoCrewHandoff` in SP and MP.
+5. [x] **Reimport, capture & visual sign-off:** Run mandatory Godot headless reimport, revert any stray `.import`/`default_bus_layout.tres` diffs, capture live screenshots of all 4 non-pilot stations (default + `RMB` ADS + prone bombardier + exterior animated turret angles) under isolated `XDG_DATA_HOME` + `flock /tmp/iron-skies-gpu.lock`, and visually verify zero clipping, zero dummy blocks, zero 2D HUD crosshairs, and zero pilot gauge clutter.
+6. [x] **Run full required verification gates & update docs/wiki:** Update `docs/assets-and-licensing.md` (if needed), check `lancaster-b1_stations.glb` package size, run `check_gun_placement.py`, `check_crew_stations.py`, `dotnet test`, `check_file_sizes.py`, `check_licenses.py`, `check_docs.py`, and `tools/run_gates.sh --changed origin/main`.
 
 ## Acceptance & Verification
 
@@ -115,8 +115,9 @@ Deliver historically accurate, fully playable, first-person 3D non-pilot crew st
 
 ## Remaining Work
 
-- All 6 plan items remain `[ ]` pending completion of core framework [Spec 0095](0095-non-pilot-crew-stations-core.md).
+- None (all 4 non-pilot stations delivered, `lancaster-b1_stations.glb` = `974.3 KB` / `19,332` tris, `lancaster-b1_lod0.glb` = `46,168` tris, articulated FN.5/FN.50/FN.20 turrets + `ExteriorTailLens` hidden inside `ExteriorHideCap_tail`, Round 2 live GPU QA PASS).
 
 ## Changelog
 
 - **2026-12-25:** Initial proposed specification authored against [ADR-0046](../adr/0046-non-pilot-crew-stations-architecture.md) and [ADR-0052](../adr/0052-lancaster-b1-non-pilot-stations.md).
+- **2026-12-25 (`feature/0096-0108-fleet-stations`):** Completed all 6 plan items (`lancaster-b1_stations.glb`, articulated exterior FN.5/FN.50/FN.20 turrets, ADR-0052 data/crew manifest, Round 2 live GPU QA PASS); marked **done**.

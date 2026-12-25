@@ -1,5 +1,5 @@
 {
-  "notes": "He 111 H-16 defensive gun mounts (spec 0011 S2 goal 1). Body frame +X forward, +Y right, +Z down, origin at the CoG (sim origin at s 4.80 m from the nose, 30 % MAC). The published He 111 H-16 fit is a hand-held nose MG 15 (in the nose glazing), a dorsal B-stand MG 15, a ventral Bola-gondola MG 15 and two hand-held waist MG 15 (one each side). Stations estimated from the FM 30-30 p.124 card / standard He 111 layout. Arcs and own-airframe occlusion cones are engineering estimates (no gunner's manual available): the dorsal cannot fire down through the fuselage (down cone); the ventral Bola cannot fire up through the fuselage (up cone); the waist guns cover their own hemisphere. Gun data: MG 15 (7.92 mm, 760 m/s, 1000 rpm, 0.0115 kg, 2.5 dmg) is the standard German flexible machine gun. All flexible mounts (no powered turret).",
+  "notes": "Heinkel He 111 H-16 defensive gun mounts (ADR-0055 / Spec 0104; L.Dv.T. 2111 H-11, H-14 und H-16 / Wa). Body frame +X forward, +Y right, +Z down, origin at the CoG (s = 4.805 m from nose tip, 30% MAC). Standard production H-16 fit: A-Stand port-offset nose 1x 20 mm MG FF/M (8 x 30-rd flexible drums = 240 rds, lw-mgff), B-Stand manual sliding-hood dorsal 1x 13 mm MG 131 (1,000 rds belt, Revi reflector sight, tail-fin & DF-loop interrupter cutouts), C-Stand rear ventral Bodenwanne 1x twin 7.92 mm MG 81Z (850 rpg / 1,700 total), and D-Stand port/starboard waist windows 1x 7.92 mm MG 81 each (500 rds belt, open slipstream). All mounts are manual flexible.",
   "mounts": [
     {
       "name": "nose",
@@ -9,35 +9,49 @@
         0.36
       ],
       "gun": {
-        "name": "MG 15",
-        "muzzleVelocity": 760,
-        "rpm": 1000,
-        "ammo": 300,
-        "damage": 2.5,
-        "dispersion": 0.004,
-        "projectileMass": 0.0115,
-        "beltId": "lw-mg81-def"
+        "name": "MG FF/M",
+        "muzzleVelocity": 600,
+        "rpm": 540,
+        "ammo": 240,
+        "damage": 10,
+        "dispersion": 0.0045,
+        "projectileMass": 0.092,
+        "beltId": "lw-mgff"
       },
       "count": 1,
       "barrelLengthM": 0.76,
       "azimuth": [
-        -50,
-        50
+        -25,
+        25
       ],
       "elevation": [
-        -30,
-        30
+        -18,
+        15
       ],
-      "traverse": 45,
-      "elevationRate": 45,
+      "startAzimuthDeg": 0,
+      "startElevationDeg": 0,
+      "traverse": 40,
+      "elevationRate": 38,
       "powered": false,
+      "computingSight": false,
       "crew": [
         3.8,
         -0.1,
         0.36
       ],
+      "crewMemberId": "crew_observer",
+      "feedKind": "drum",
+      "magazineCapacity": 30,
+      "reserveMagazines": 7,
+      "reloadDurationSec": 4.5,
+      "sightKind": "RingAndBead",
+      "isOpenSlipstream": false,
+      "planformNormPos": [
+        0.4,
+        0.08
+      ],
       "occlusion": [],
-      "source": "hand-held nose MG 15 (1 x 7.92 mm) in the nose glazing; forward arc estimated."
+      "source": "L.Dv.T. 2111 H-16/Wa A-Stand Ikaria-Kugellafette: 1x 20 mm MG FF/M, 8 x 30-rd drums (240 rds), V 41 ring-and-bead sight; dual-role crew_observer."
     },
     {
       "name": "dorsal",
@@ -47,14 +61,14 @@
         -1.05
       ],
       "gun": {
-        "name": "MG 15",
-        "muzzleVelocity": 760,
-        "rpm": 1000,
-        "ammo": 300,
-        "damage": 2.5,
-        "dispersion": 0.004,
-        "projectileMass": 0.0115,
-        "beltId": "lw-mg81-def"
+        "name": "MG 131",
+        "muzzleVelocity": 750,
+        "rpm": 900,
+        "ammo": 1000,
+        "damage": 6,
+        "dispersion": 0.0038,
+        "projectileMass": 0.034,
+        "beltId": "lw-mg131-mix"
       },
       "count": 1,
       "barrelLengthM": 1.03,
@@ -64,15 +78,26 @@
       ],
       "elevation": [
         0,
-        75
+        72
       ],
-      "traverse": 60,
-      "elevationRate": 60,
+      "startAzimuthDeg": 180,
+      "startElevationDeg": 25,
+      "traverse": 50,
+      "elevationRate": 48,
       "powered": false,
+      "computingSight": false,
       "crew": [
         -0.68,
         0.0,
         -0.7
+      ],
+      "crewMemberId": "crew_radio_op",
+      "feedKind": "belt",
+      "sightKind": "ReflectorFixed",
+      "isOpenSlipstream": false,
+      "planformNormPos": [
+        0.5,
+        0.42
       ],
       "occlusion": [
         {
@@ -82,9 +107,25 @@
             1
           ],
           "halfAngle": 55
+        },
+        {
+          "direction": [
+            -1,
+            0,
+            -0.18
+          ],
+          "halfAngle": 10
+        },
+        {
+          "direction": [
+            -0.95,
+            0,
+            0.25
+          ],
+          "halfAngle": 12
         }
       ],
-      "source": "dorsal B-stand MG 15 (1 x 7.92 mm, hand-held); 360 deg azimuth, cannot fire down through the fuselage (down cone); arc estimated."
+      "source": "L.Dv.T. 2111 H-16/Wa B-Stand sliding-hood dorsal cupola: 1x 13 mm MG 131, 1,000-rd belt, flexible Revi reflector sight, electrical tail-fin and DF-loop Feuerunterbrecher cutouts."
     },
     {
       "name": "ventral",
@@ -94,12 +135,12 @@
         1.19
       ],
       "gun": {
-        "name": "MG 15",
+        "name": "MG 81Z",
         "muzzleVelocity": 760,
-        "rpm": 1000,
-        "ammo": 300,
+        "rpm": 1600,
+        "ammo": 850,
         "damage": 2.5,
-        "dispersion": 0.004,
+        "dispersion": 0.0045,
         "projectileMass": 0.0115,
         "beltId": "lw-mg81-def"
       },
@@ -110,20 +151,31 @@
         0.055
       ],
       "azimuth": [
-        125,
-        235
+        135,
+        225
       ],
       "elevation": [
-        -60,
+        -65,
         0
       ],
+      "startAzimuthDeg": 180,
+      "startElevationDeg": -10,
       "traverse": 60,
-      "elevationRate": 60,
+      "elevationRate": 55,
       "powered": false,
+      "computingSight": false,
       "crew": [
         -3.99,
         0.0,
         0.9
+      ],
+      "crewMemberId": "crew_engineer",
+      "feedKind": "belt",
+      "sightKind": "RingAndBead",
+      "isOpenSlipstream": false,
+      "planformNormPos": [
+        0.5,
+        0.62
       ],
       "occlusion": [
         {
@@ -133,9 +185,17 @@
             -1
           ],
           "halfAngle": 55
+        },
+        {
+          "direction": [
+            -0.99,
+            0,
+            -0.12
+          ],
+          "halfAngle": 9
         }
       ],
-      "source": "ventral Bola-gondola MG 15 (1 x 7.92 mm, hand-held); 360 deg azimuth, cannot fire up through the fuselage (up cone); arc estimated."
+      "source": "L.Dv.T. 2111 H-16/Wa C-Stand ventral Bodenwanne: 1x twin 7.92 mm MG 81Z (850 rpg / 1,700 total belt-fed), VE 42 ring-and-bead sight, belly and tailwheel cutout."
     },
     {
       "name": "waist_l",
@@ -145,35 +205,46 @@
         0.03
       ],
       "gun": {
-        "name": "MG 15",
+        "name": "MG 81",
         "muzzleVelocity": 760,
-        "rpm": 1000,
-        "ammo": 200,
+        "rpm": 1600,
+        "ammo": 500,
         "damage": 2.5,
-        "dispersion": 0.004,
+        "dispersion": 0.0045,
         "projectileMass": 0.0115,
         "beltId": "lw-mg81-def"
       },
       "count": 1,
       "barrelLengthM": 0.47,
       "azimuth": [
-        -120,
-        -60
+        -125,
+        -55
       ],
       "elevation": [
-        -30,
+        -40,
         30
       ],
-      "traverse": 45,
-      "elevationRate": 45,
+      "startAzimuthDeg": -90,
+      "startElevationDeg": 0,
+      "traverse": 65,
+      "elevationRate": 60,
       "powered": false,
+      "computingSight": false,
       "crew": [
         -3.02,
         -0.75,
         0.03
       ],
+      "crewMemberId": "crew_waist",
+      "feedKind": "belt",
+      "sightKind": "WeathervaneRing",
+      "isOpenSlipstream": true,
+      "planformNormPos": [
+        0.22,
+        0.56
+      ],
       "occlusion": [],
-      "source": "port waist window (1 x 7.92 mm, hand-held); left hemisphere arc estimated."
+      "source": "L.Dv.T. 2111 H-16/Wa D-Stand Links Fensterlafette: 1x 7.92 mm MG 81 (500-rd belt box), Kreiskorn + Windfahnenkorn, shared crew_waist."
     },
     {
       "name": "waist_r",
@@ -183,35 +254,46 @@
         0.03
       ],
       "gun": {
-        "name": "MG 15",
+        "name": "MG 81",
         "muzzleVelocity": 760,
-        "rpm": 1000,
-        "ammo": 200,
+        "rpm": 1600,
+        "ammo": 500,
         "damage": 2.5,
-        "dispersion": 0.004,
+        "dispersion": 0.0045,
         "projectileMass": 0.0115,
         "beltId": "lw-mg81-def"
       },
       "count": 1,
       "barrelLengthM": 0.47,
       "azimuth": [
-        60,
-        120
+        55,
+        125
       ],
       "elevation": [
-        -30,
+        -40,
         30
       ],
-      "traverse": 45,
-      "elevationRate": 45,
+      "startAzimuthDeg": 90,
+      "startElevationDeg": 0,
+      "traverse": 65,
+      "elevationRate": 60,
       "powered": false,
+      "computingSight": false,
       "crew": [
         -3.02,
         0.75,
         0.03
       ],
+      "crewMemberId": "crew_waist",
+      "feedKind": "belt",
+      "sightKind": "WeathervaneRing",
+      "isOpenSlipstream": true,
+      "planformNormPos": [
+        0.78,
+        0.56
+      ],
       "occlusion": [],
-      "source": "starboard waist window (1 x 7.92 mm, hand-held); right hemisphere arc estimated."
+      "source": "L.Dv.T. 2111 H-16/Wa D-Stand Rechts Fensterlafette: 1x 7.92 mm MG 81 (500-rd belt box), Kreiskorn + Windfahnenkorn, shared crew_waist."
     }
   ]
 }

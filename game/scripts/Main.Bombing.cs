@@ -2,6 +2,7 @@ using System;
 using Godot;
 using IronSkies.FlightModel.Aircraft;
 using IronSkies.FlightModel.Combat;
+using IronSkies.FlightModel.Control;
 using IronSkies.FlightModel.Math;
 
 namespace IronSkies.Game;
@@ -502,9 +503,12 @@ public partial class Main : Node3D
                 _bombsightEyepieceActive = false;
                 if (_cameraMode == CameraMode.Bombardier)
                 {
-                    _cameraMode = CameraMode.Cockpit;
+                    ReturnToPilotSeat(flashSchematic: false);
                 }
-                SyncMouseModeForActiveView();
+                else
+                {
+                    SyncMouseModeForActiveView();
+                }
                 break;
         }
     }
@@ -648,9 +652,10 @@ public partial class Main : Node3D
         bool hasStation = HasDedicatedBombardierStation(_bombingSpec);
         bool hasBay = (_bombingSpec?.HasBombBay ?? false) || _aircraft.SupportsBombBay;
 
+        CameraMode targetMode;
         if (hasStation && hasBay)
         {
-            _cameraMode = _cameraMode switch
+            targetMode = _cameraMode switch
             {
                 CameraMode.Cockpit => CameraMode.Bombardier,
                 CameraMode.Bombardier => CameraMode.BombBay,
@@ -660,13 +665,13 @@ public partial class Main : Node3D
         }
         else if (hasStation)
         {
-            _cameraMode = _cameraMode == CameraMode.Bombardier
+            targetMode = _cameraMode == CameraMode.Bombardier
                 ? CameraMode.Cockpit
                 : CameraMode.Bombardier;
         }
         else if (hasBay)
         {
-            _cameraMode = _cameraMode == CameraMode.BombBay
+            targetMode = _cameraMode == CameraMode.BombBay
                 ? CameraMode.Cockpit
                 : CameraMode.BombBay;
         }
@@ -675,10 +680,29 @@ public partial class Main : Node3D
             return;
         }
 
-        if (_cameraMode == CameraMode.Bombardier)
+        if (targetMode == CameraMode.Bombardier)
         {
-            _bombardierLookYawRad = 0.0;
-            _bombardierLookPitchRad = 0.0;
+            if (_crewManifest is { HasNonPilotBombardier: true })
+            {
+                EnterCrewStation(_crewManifest.BombardierStationIndex, flashSchematic: true);
+            }
+            else
+            {
+                EnsureCrewStationAutopilot();
+                _cameraMode = CameraMode.Bombardier;
+                _bombardierLookYawRad = 0.0;
+                _bombardierLookPitchRad = 0.0;
+                _aircraft?.SetActiveCrewStation("bombardier", isFirstPersonStation: true);
+            }
+        }
+        else if (targetMode == CameraMode.Cockpit)
+        {
+            ReturnToPilotSeat(flashSchematic: true);
+        }
+        else
+        {
+            _cameraMode = targetMode;
+            _aircraft?.SetActiveCrewStation(null, isFirstPersonStation: false);
         }
     }
 
@@ -704,7 +728,8 @@ public partial class Main : Node3D
         if (_cameraMode == CameraMode.Cockpit)
         {
             bool hasCockpitSight = _bombingSpec.Sight == BombsightKind.ReflectorDive
-                || _bombingSpec.SecondarySight is BombsightKind.Stuvi5B or BombsightKind.ReflectorDive;
+                || _bombingSpec.SecondarySight is BombsightKind.Stuvi5B or BombsightKind.ReflectorDive
+                || !HasDedicatedBombardierStation(_bombingSpec);
             if (hasCockpitSight)
             {
                 _bombsightEyepieceActive = !_bombsightEyepieceActive;
@@ -712,23 +737,41 @@ public partial class Main : Node3D
             }
             else if (HasDedicatedBombardierStation(_bombingSpec))
             {
-                _cameraMode = CameraMode.Bombardier;
                 _bombsightEyepieceActive = true;
                 _bombingUseSecondarySight = false;
-                _bombardierLookYawRad = 0.0;
-                _bombardierLookPitchRad = 0.0;
+                if (_crewManifest is { HasNonPilotBombardier: true })
+                {
+                    EnterCrewStation(_crewManifest.BombardierStationIndex, flashSchematic: true);
+                }
+                else
+                {
+                    EnsureCrewStationAutopilot();
+                    _cameraMode = CameraMode.Bombardier;
+                    _bombardierLookYawRad = 0.0;
+                    _bombardierLookPitchRad = 0.0;
+                    _aircraft?.SetActiveCrewStation("bombardier", isFirstPersonStation: true);
+                }
             }
             return;
         }
 
-        // From external views, jump into the airframe's primary sight station cleanly.
+        // From external views or other crew stations, jump into the airframe's primary sight station cleanly.
         if (HasDedicatedBombardierStation(_bombingSpec))
         {
-            _cameraMode = CameraMode.Bombardier;
             _bombsightEyepieceActive = true;
             _bombingUseSecondarySight = false;
-            _bombardierLookYawRad = 0.0;
-            _bombardierLookPitchRad = 0.0;
+            if (_crewManifest is { HasNonPilotBombardier: true })
+            {
+                EnterCrewStation(_crewManifest.BombardierStationIndex, flashSchematic: true);
+            }
+            else
+            {
+                EnsureCrewStationAutopilot();
+                _cameraMode = CameraMode.Bombardier;
+                _bombardierLookYawRad = 0.0;
+                _bombardierLookPitchRad = 0.0;
+                _aircraft?.SetActiveCrewStation("bombardier", isFirstPersonStation: true);
+            }
         }
     }
 
@@ -799,7 +842,7 @@ public partial class Main : Node3D
 
         if (_bombardierNoseFrame is not null)
         {
-            _bombardierNoseFrame.Visible = inBombardier;
+            BombardierCameraRig.SyncLegacyNoseFrameVisibility(_aircraft, inBombardier, _bombsightEyepieceActive);
         }
 
         if (!_hudVisible || paused)
@@ -935,9 +978,10 @@ public partial class Main : Node3D
         {
             _bombingHudStrip.Visible = false;
         }
-        if (_bombardierNoseFrame is not null && _cameraMode != CameraMode.Bombardier)
+        if (_bombardierNoseFrame is not null)
         {
-            _bombardierNoseFrame.Visible = false;
+            BombardierCameraRig.SyncLegacyNoseFrameVisibility(
+                _aircraft, _cameraMode == CameraMode.Bombardier, _bombsightEyepieceActive);
         }
     }
 
@@ -1006,14 +1050,7 @@ public partial class Main : Node3D
     }
 
     private static bool HasDedicatedBombardierStation(BombingSpec? spec) =>
-        spec is { Station: not null }
-        && (spec.Station.IsGlazedNose
-            || spec.Sight is BombsightKind.NordenM9
-                or BombsightKind.RafMk14
-                or BombsightKind.RafSabs
-                or BombsightKind.Lotfe7
-                or BombsightKind.Lotfe7K
-                or BombsightKind.GoerzGv219);
+        CrewManifest.HasDedicatedBombardierStation(spec);
 
     private void ApplyBombardierLook(double yaw, double pitch)
     {
@@ -1061,20 +1098,26 @@ public partial class Main : Node3D
             aircraftBasis = globe.Orientation(_viewPosition, aircraftBasis);
         }
 
+        HeadTrackingPose headPose = EvaluateCrewStationHeadTracking(_definition.Id);
         if (BombardierCameraRig.TryComputeStationPose(
+                _aircraft,
                 _bombingSpec,
                 aircraftPos,
                 aircraftBasis,
                 _bombardierLookYawRad,
                 _bombardierLookPitchRad,
                 _bombsightEyepieceActive,
+                headPose,
                 out Vector3 camPos,
                 out Basis camBasis,
+                out Vector3 seatOffsetWorld,
                 out float fovDeg,
+                out _,
                 _bombsightFovOffsetDeg))
         {
             _camera.Fov = fovDeg;
             _camera.GlobalTransform = new Transform3D(camBasis, camPos);
+            _aircraft.SetCrewStationCamera(camBasis, aircraftBasis, seatOffsetWorld);
             return;
         }
 

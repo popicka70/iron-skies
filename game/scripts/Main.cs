@@ -578,6 +578,7 @@ public partial class Main : Node3D
         BombBay,
         Bombardier,
         Gunner,
+        Observer,
     }
 
     private CameraMode _cameraMode = CameraMode.Cockpit;
@@ -749,6 +750,7 @@ public partial class Main : Node3D
     private bool IsAutomatedOrHeadlessRun() =>
         _isHeadlessDisplay
         || _takeoffTest || _missionTest || _strikeTest || _formationTest || _bombingTest
+        || _crewAutopilotTest || _crewStationTest
         || _gunnerTest || _destructionTest || _bridgeDamTest || _bridgeDamVisualProof || _visibilityTest || _damageTest || _damageShowcaseDir is not null || _warmupTest
         || _structuresTest || _forestsTest || _traversalTest
         || _benchmarkMode || _replaying || _perfBox || _mapEditorSmoke
@@ -835,6 +837,36 @@ public partial class Main : Node3D
         var startup = default(StartupContext);
         if (!InitializeDisplayAndEarlyChecks())
         {
+            return;
+        }
+        if (HasUserFlag("--crew-autopilot-test"))
+        {
+            _crewAutopilotTest = true;
+            _quitAfterInit = true;
+            bool pass = false;
+            try
+            {
+                pass = RunCrewAutopilotTestSuite();
+            }
+            finally
+            {
+                GetTree().Quit(pass ? 0 : 1);
+            }
+            return;
+        }
+        if (HasUserFlag("--crew-station-test"))
+        {
+            _crewStationTest = true;
+            _quitAfterInit = true;
+            bool pass = false;
+            try
+            {
+                pass = RunCrewStationTestSuite();
+            }
+            finally
+            {
+                GetTree().Quit(pass ? 0 : 1);
+            }
             return;
         }
         if (!ParseCoreCliOptions(ref startup))

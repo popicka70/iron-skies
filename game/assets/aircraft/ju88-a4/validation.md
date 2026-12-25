@@ -181,3 +181,18 @@ Verified by `FleetEnvelopeTests` (`240 Hz`, ISA calm air, clean config unless no
 | Roll rate (`1,000 m`, `300/450/600/700 km/h` IAS) | `19.8 / 27.1 / 26.2 / 22.8 °/s` (`700 km/h` = `22.8 °/s`) | Dynamic-pressure stiffening + class envelope |
 | Stall & spin (`3,000 m`) | Buffet margin `2.1°` (`13.9°` vs `16.0°` stall), `1G/3G` pre-stall `|p| = 1.3/0.0 °/s`, spin `max|r| = 18.9 °/s`, recovery loss `88.4 m` | Pre-stall buffet `1°–3°`, smooth break, loss `<= 300 m` |
 | Landing, trim & flat takeoff | `3 m/s` rebound `0.050 m`, rollout `Δhdg = 0.14°`, flap+gear `maxUpVz = 0.76 m/s`, takeoff `1027 m` (`tick 7302`, hash `BA6DDD7DEEC40BB8`) | Rebound `< 0.50 m`, `Δhdg < 5.0°`, `maxUpVz <= 3.0 m/s` |
+
+## Non-Pilot Crew & Defensive Stations (ADR-0056 / Spec 0105)
+
+Locked to the standard production **Ju 88 A-4** four-man *Kampfkopf* crew (`6` interactive
+`CrewManifest` stations in `crew.json`, `gunners.json`, `bombing.json`, and
+`model/ju88-a4_stations.glb`). All defensive weapons are belt-fed 7.92 mm `MG 81J` / `MG 81Z`
+(*D.(Luft) T. 2088 A-4 Teil 12A*), replacing the earlier ahistorical quad `MG 131` fit; unmapped
+forward `BolaFwdGun` removed from the exterior bomber *Bola* glazing.
+
+| Station | Role / `crewMemberId` | Weapon & Feed | Arc (Az / El) & Sight | Notes |
+| --- | --- | --- | --- | --- |
+| `bombardier` | *Beobachter* (`crew_observer`, dual-role w/ `nose`) | *Lotfe 7C* + *Patin PDS* | Prone glazed *Kanzel* nose | Unobstructed nose optical flat (`Stuvi 5B` dive sight remains on Pilot) |
+| `nose` (`A-Stand`) | *Beobachter* (`crew_observer`) | `1× 7.92 mm MG 81J` (`750` rds belt) | `[-35, 35]` / `[-25, 30]`, *Kreiskorn* (`WeathervaneRing`) | Starboard beetle-eye *Linsenlafette* clear of Jumo 211 props |
+| `dorsal_l` / `dorsal_r` (`B1` / `B2`) | *Bordfunker* (`crew_radio_op`, dual-role) | `1× 7.92 mm MG 81J` each (`750` rds belt each) | `[170, 260]` / `[100, 190]`, `[0, 52]`, *VE 42* (`RingAndBead`) | Independent side-by-side rear *Doppellinsendach* *Linsenlafetten*; tail-fin cutouts |
+| `ventral` (`C-Stand`) | *Bordschütze* (`crew_ventral`) | `1× twin 7.92 mm MG 81Z` (`750` rpg / `1,500` total) | `[140, 220]` / `[-40, 0]`, *VE 42* (`RingAndBead`) | Prone aft-facing armored *Bola 81Z* gondola; belly & tailwheel cutout |

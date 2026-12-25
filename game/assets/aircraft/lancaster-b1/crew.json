@@ -1,0 +1,60 @@
+{
+  "notes": "Avro Lancaster B Mk I R5868 (PO-S) playable crew roster (ADR-0052 / Spec 0101): 5 playable stations (Pilot, Air Bomber prone blister + FN.5 nose dual role, Mid-Upper Gunner FN.50, Rear Gunner FN.20).",
+  "stations": [
+    {
+      "id": "pilot",
+      "kind": "pilot",
+      "crewMemberId": "pilot",
+      "requiresLeavingPilotSeat": false,
+      "planformNormPos": [
+        0.44,
+        0.25
+      ]
+    },
+    {
+      "id": "bombardier",
+      "kind": "bombardier",
+      "crewMemberId": "air_bomber",
+      "requiresLeavingPilotSeat": true,
+      "planformNormPos": [
+        0.5,
+        0.08
+      ],
+      "eyeBody": [
+        6.45,
+        0.0,
+        0.78
+      ]
+    },
+    {
+      "id": "nose",
+      "kind": "gunner",
+      "crewMemberId": "air_bomber",
+      "requiresLeavingPilotSeat": true,
+      "planformNormPos": [
+        0.5,
+        0.04
+      ]
+    },
+    {
+      "id": "mid_upper",
+      "kind": "gunner",
+      "crewMemberId": "mid_upper_gunner",
+      "requiresLeavingPilotSeat": true,
+      "planformNormPos": [
+        0.5,
+        0.65
+      ]
+    },
+    {
+      "id": "tail",
+      "kind": "gunner",
+      "crewMemberId": "rear_gunner",
+      "requiresLeavingPilotSeat": true,
+      "planformNormPos": [
+        0.5,
+        0.97
+      ]
+    }
+  ]
+}

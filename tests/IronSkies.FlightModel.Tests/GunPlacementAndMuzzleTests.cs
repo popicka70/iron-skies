@@ -184,10 +184,11 @@ public sealed class GunPlacementAndMuzzleTests
         GunMountDefinition[] mounts = GunnerLoader.LoadFromDirectory(AircraftDir("b17g"));
         GunMountDefinition radio = mounts.Single(m => m.Name == "radio");
 
-        Assert.Equal(120.0, radio.AzimuthMinDeg, precision: 3);
-        Assert.Equal(240.0, radio.AzimuthMaxDeg, precision: 3);
-        Assert.Equal(0.0, radio.ElevationMinDeg, precision: 3);
-        Assert.Equal(60.0, radio.ElevationMaxDeg, precision: 3);
+        // ADR-0047 / Spec 0096: B-17G radio room K-5 hatch is strictly aft-only [135, 225] az / [5, 65] el.
+        Assert.Equal(135.0, radio.AzimuthMinDeg, precision: 3);
+        Assert.Equal(225.0, radio.AzimuthMaxDeg, precision: 3);
+        Assert.Equal(5.0, radio.ElevationMinDeg, precision: 3);
+        Assert.Equal(65.0, radio.ElevationMaxDeg, precision: 3);
         Assert.False(GunnerSystem.IsWithinMountArc(radio, azDeg: 0.0, elDeg: 10.0));
         Assert.True(GunnerSystem.IsWithinMountArc(radio, azDeg: 180.0, elDeg: 20.0));
 

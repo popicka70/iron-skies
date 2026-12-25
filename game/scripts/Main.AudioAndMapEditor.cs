@@ -136,22 +136,27 @@ public partial class Main : Node3D
 
     private void UpdateAudioFromScene(double delta)
     {
-        bool cockpit = _cameraMode == CameraMode.Cockpit && _audioFlybyCamEnu is null;
+        bool interiorStation = IsInteriorCrewStationMode(_cameraMode) && _audioFlybyCamEnu is null;
+        double effectiveCanopyOpen = _cameraMode == CameraMode.Cockpit
+            ? _aircraft.CanopyOpenFraction
+            : (IsActiveStationOpenSlipstream() ? 1.0 : 0.0);
+        SyncCrewStationAcousticsAndAudio(interiorStation);
         if (_detonationAudio is not null)
         {
             _detonationAudio.UpdateListener(
-                _camera.GlobalPosition, _camera.GlobalTransform.Basis.X, cockpit, _aircraft.CanopyOpenFraction);
+                _camera.GlobalPosition, _camera.GlobalTransform.Basis.X, interiorStation, effectiveCanopyOpen);
         }
         if (!_audio.HasShowcaseSoundscape)
         {
-            _audio.UpdateFrom(_sim, _throttle, cockpit);
+            _audio.UpdateFrom(_sim, _throttle, interiorStation);
+            SyncPlayerGunnerAudio();
             return;
         }
 
         Vec3 listenerPosEnu;
         Vec3 listenerVelEnu;
         Vec3 listenerRightEnu;
-        if (cockpit)
+        if (interiorStation)
         {
             listenerPosEnu = _sim.State.Position;
             listenerVelEnu = _sim.State.VelocityEnu;
@@ -193,8 +198,8 @@ public partial class Main : Node3D
         _audio.UpdateSoundscape(
             _sim,
             _throttle,
-            cockpit,
-            _aircraft.CanopyOpenFraction,
+            interiorStation,
+            effectiveCanopyOpen,
             _playerTarget,
             listenerPosEnu,
             listenerVelEnu,
@@ -415,7 +420,7 @@ public partial class Main : Node3D
             }
 
             _hud.Visible = HudMessagePolicy.ShouldShowLegacyTelemetryText(_hudVisible, _debugHudTextVisible);
-            _keyLegend.Visible = _hudVisible;
+            _keyLegend.Visible = _hudVisible && _cameraMode == CameraMode.Cockpit;
             UpdateEnginePanelVisibility();
             Input.MouseMode = Input.MouseModeEnum.Captured;
         }

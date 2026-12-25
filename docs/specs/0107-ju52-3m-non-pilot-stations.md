@@ -1,6 +1,6 @@
 # 0107 — Junkers Ju 52/3m Non-Pilot Crew & Gunner Stations
 
-**Status:** proposed
+**Status:** done
 **Updated:** 2026-12-25
 **Area:** aircraft data, combat, cameras, rendering, art, audio
 
@@ -96,11 +96,11 @@ Crew manifest (`3` interactive stations):
 
 ## Plan
 
-1. [ ] Update `game/assets/aircraft/ju52-3m/gunners.json` (`startAzimuthDeg: 180`, `75-rd` *Doppeltrommel* drum reload `reserveMagazines: 14` / `4.5 s`, `slew: 55/60`, `sightKind: "WeathervaneRing"`, `isOpenSlipstream: true`, add dead-6 vertical tail-fin occlusion cone `[-1, 0, -0.18]` `10°`) and `crew.json`.
-2. [ ] Update `tools/blender/build_ju52.py` to carve the recessed ventral `Goerz Gv 219` sighting hatch cutout, migrate `MG 15` to `gun_metal`, export articulated `ExteriorTurretYaw_dorsal`/`ExteriorTurretPitch_dorsal` nodes, and tag `ExteriorHideCap_dorsal`; update `bombing.json` `hasExteriorCutout: true`; rebuild `ju52-3m_lod0.glb` under `flock /tmp/iron-skies-blender.lock` and reimport.
-3. [ ] Author `tools/blender/build_ju52_stations.py` and generate `ju52-3m_stations.glb` (`Station_dorsal_Root` + `Station_bombardier_Root`); wire into `AircraftVisual.SetActiveCrewStation` and `BombardierCameraRig`.
-4. [ ] Add xUnit coverage verifying `ju52-3m` `dorsal` spawns un-occluded at `180°` aft, pauses for `4.5 s` *Doppeltrommel* reload after every `75` rounds (`15` drums total), and blocks fire through the vertical tail fin.
-5. [ ] Run live GPU visual verification of `dorsal` (tracking + ADS + drum reload + fin cutout), `bombardier` (unobstructed ground view through belly hatch), and chase turret articulation + full gates.
+1. [x] Update `game/assets/aircraft/ju52-3m/gunners.json` (`startAzimuthDeg: 180`, `75-rd` *Doppeltrommel* drum reload `reserveMagazines: 14` / `4.5 s`, `slew: 55/60`, `sightKind: "WeathervaneRing"`, `isOpenSlipstream: true`, add dead-6 vertical tail-fin occlusion cone `[-1, 0, -0.18]` `10°`) and `crew.json`.
+2. [x] Update `tools/blender/build_ju52.py` to carve the recessed ventral `Goerz Gv 219` sighting hatch cutout, migrate `MG 15` to `gun_metal`, export articulated `ExteriorTurretYaw_dorsal`/`ExteriorTurretPitch_dorsal` nodes, and tag `ExteriorHideCap_dorsal`; update `bombing.json` `hasExteriorCutout: true`; rebuild `ju52-3m_lod0.glb` under `flock /tmp/iron-skies-blender.lock` and reimport.
+3. [x] Author `tools/blender/build_ju52_3m_stations.py` and generate `ju52-3m_stations.glb` (`Station_dorsal_Root` + `Station_bombardier_Root`); wire into `AircraftVisual.SetActiveCrewStation` and `BombardierCameraRig`.
+4. [x] Add xUnit coverage verifying `ju52-3m` `dorsal` spawns un-occluded at `180°` aft, pauses for `4.5 s` *Doppeltrommel* reload after every `75` rounds (`15` drums total), and blocks fire through the vertical tail fin.
+5. [x] Run live GPU visual verification of `dorsal` (tracking + ADS + drum reload + fin cutout), `bombardier` (unobstructed ground view through belly hatch), and chase turret articulation + full gates.
 
 ## Acceptance and verification
 
@@ -146,10 +146,9 @@ Expected results:
 
 ## Remaining work
 
-1. Wait for [Spec 0095](0095-non-pilot-crew-stations-core.md) core runtime (`"drum"` reload,
-   `startAzimuthDeg`, `AutoCrewHandoff`, `gunner_station_kit.py`).
-2. Execute Plan steps 1–5 on `feature/0107-ju52-3m-non-pilot-stations`.
+- None (both non-pilot stations delivered, `ju52-3m_stations.glb` = `277.0 KB` / `4,918` tris, `B-Stand` `MG 15` w/ 75-rd *Doppeltrommel* facing aft clear of cutout, carved ventral *Bodenluke* floor hatch `Goerz Gv 219d` bombardier curing pitch-black view, live GPU QA PASS).
 
 ## Changelog
 
 - 2026-12-25 — draft — Initial specification created from ADR-0046 and ADR-0058.
+- 2026-12-25 — `feature/0096-0108-fleet-stations` — Completed Steps 1–5 (`startAzimuthDeg=180`, 15×75-rd *Doppeltrommel* drum reloads, carved ventral *Bodenluke* hatch, `ju52-3m_stations.glb`, live GPU QA PASS); marked **done**.

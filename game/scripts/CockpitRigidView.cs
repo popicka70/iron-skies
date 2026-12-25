@@ -31,64 +31,104 @@ internal sealed class CockpitRigidView
     private readonly Node3D _root;
     private readonly List<TrackedMesh> _meshes = new();
     private readonly List<MirroredMaterial> _mirrors = new();
+    private readonly Dictionary<StandardMaterial3D, ShaderMaterial?> _mirroredMap = new();
     private Transform3D _previous = Transform3D.Identity;
+    private bool _hasPrevious;
+
+    /// <summary>Root interior node bound by this rigid-origin view (cockpit or crew stations).</summary>
+    public Node3D Root => _root;
 
     public CockpitRigidView(Node3D root)
     {
         _root = root;
-        var mirrored = new Dictionary<StandardMaterial3D, ShaderMaterial?>();
         foreach (Node node in root.FindChildren("*", "MeshInstance3D", true, false))
         {
-            if (node is not MeshInstance3D { Mesh: not null } mesh
-                || mesh.CastShadow == GeometryInstance3D.ShadowCastingSetting.ShadowsOnly)
+            if (node is MeshInstance3D mesh)
             {
-                continue;
+                RegisterMesh(mesh);
             }
-
-            if (mesh.MaterialOverride is StandardMaterial3D whole)
-            {
-                if (Mirror(whole, mirrored) is { } replacement)
-                {
-                    mesh.MaterialOverride = replacement;
-                }
-            }
-            else if (mesh.MaterialOverride is null)
-            {
-                for (int i = 0; i < mesh.Mesh.GetSurfaceCount(); i++)
-                {
-                    if (mesh.GetActiveMaterial(i) is StandardMaterial3D surface
-                        && Mirror(surface, mirrored) is { } replacement)
-                    {
-                        mesh.SetSurfaceOverrideMaterial(i, replacement);
-                    }
-                }
-            }
-            _meshes.Add(new TrackedMesh(mesh));
         }
     }
 
     /// <summary>
+    /// Registers an additional interior mesh (e.g. a dynamically attached crew-station or
+    /// bombardier mesh) for rigid-origin tracking and PBR shader mirroring.
+    /// </summary>
+    public void RegisterMesh(MeshInstance3D mesh)
+    {
+        if (mesh.Mesh is null
+            || mesh.CastShadow == GeometryInstance3D.ShadowCastingSetting.ShadowsOnly)
+        {
+            return;
+        }
+
+        for (int i = 0; i < _meshes.Count; i++)
+        {
+            if (ReferenceEquals(_meshes[i].Mesh, mesh))
+            {
+                return;
+            }
+        }
+
+        if (mesh.MaterialOverride is StandardMaterial3D whole)
+        {
+            if (Mirror(whole, _mirroredMap) is { } replacement)
+            {
+                mesh.MaterialOverride = replacement;
+            }
+        }
+        else if (mesh.MaterialOverride is null)
+        {
+            for (int i = 0; i < mesh.Mesh.GetSurfaceCount(); i++)
+            {
+                if (mesh.GetActiveMaterial(i) is StandardMaterial3D surface
+                    && Mirror(surface, _mirroredMap) is { } replacement)
+                {
+                    mesh.SetSurfaceOverrideMaterial(i, replacement);
+                }
+            }
+        }
+        _meshes.Add(new TrackedMesh(mesh));
+    }
+
+    /// <summary>
+    /// Resets the previous-frame transform history so switching between interior camera modes
+    /// (Cockpit / Gunner / Bombardier / Observer) starts cleanly without a motion-vector jump.
+    /// </summary>
+    public void ResetHistory() => _hasPrevious = false;
+
+    /// <summary>
     /// Publishes this frame's transform. <paramref name="seat"/> is the camera position relative to
     /// the aircraft origin in render axes: it must never have been added to the aircraft position.
+    /// Safe across all first-person interior modes (Cockpit, Gunner, Bombardier, Observer).
     /// </summary>
     public void Update(Basis look, Basis airframe, Vector3 seat)
     {
         Basis toView = look.Inverse();
         var aircraftToView = new Transform3D(toView * airframe, -(toView * seat));
         Transform3D current = aircraftToView * _root.Transform;
+        Transform3D previous = _hasPrevious ? _previous : current;
         PublishRows(ToViewRows, current);
-        PublishRows(ToViewPreviousRows, _previous);
+        PublishRows(ToViewPreviousRows, previous);
         _previous = current;
+        _hasPrevious = true;
 
-        // Needles turn about their own origin; levers, pedals and the slip ball also move it.
-        foreach (TrackedMesh tracked in _meshes)
+        // Needles turn about their own origin; levers, pedals, turrets, and recoil slides also move it.
+        // Skip meshes in currently hidden crew stations so multi-station bundles pay zero idle cost.
+        for (int i = 0; i < _meshes.Count; i++)
         {
+            TrackedMesh tracked = _meshes[i];
+            if (!tracked.Mesh.IsVisibleInTree())
+            {
+                continue;
+            }
+
             tracked.Publish(AircraftVisual.TransformBelow(tracked.Mesh, _root).Origin);
         }
-        // The cockpit code keeps driving its StandardMaterial3D lamps and lume; follow them.
-        foreach (MirroredMaterial mirror in _mirrors)
+        // The cockpit/station code keeps driving its StandardMaterial3D lamps and lume; follow them.
+        for (int i = 0; i < _mirrors.Count; i++)
         {
-            mirror.Sync();
+            _mirrors[i].Sync();
         }
     }
 
@@ -127,7 +167,7 @@ internal sealed class CockpitRigidView
 
     private static bool IsPlainPbr(StandardMaterial3D m) =>
         m.Transparency is BaseMaterial3D.TransparencyEnum.Disabled or BaseMaterial3D.TransparencyEnum.Alpha
-            or BaseMaterial3D.TransparencyEnum.AlphaDepthPrePass
+            or BaseMaterial3D.TransparencyEnum.AlphaDepthPrePass or BaseMaterial3D.TransparencyEnum.AlphaScissor
         && m.ShadingMode == BaseMaterial3D.ShadingModeEnum.PerPixel
         && m.BlendMode == BaseMaterial3D.BlendModeEnum.Mix
         && m.CullMode != BaseMaterial3D.CullModeEnum.Front
@@ -168,6 +208,10 @@ internal sealed class CockpitRigidView
         SetTexture("texture_emission", source.EmissionTexture);
         material.SetShaderParameter("uv1_scale", source.Uv1Scale);
         material.SetShaderParameter("uv1_offset", source.Uv1Offset);
+        if (source.Transparency == BaseMaterial3D.TransparencyEnum.AlphaScissor)
+        {
+            material.SetShaderParameter("alpha_scissor_threshold", source.AlphaScissorThreshold);
+        }
         if (normalMapped)
         {
             SetTexture("texture_normal", source.NormalTexture);
@@ -179,13 +223,14 @@ internal sealed class CockpitRigidView
     private static Shader ShaderFor(bool doubleSided, bool normalMapped, bool vertexTint,
         BaseMaterial3D.TransparencyEnum transparency)
     {
-        // GLB blend materials import as AlphaDepthPrePass.
+        // GLB blend materials import as AlphaDepthPrePass; scissor cutouts use ALPHA_SCISSOR.
         string prepass = transparency == BaseMaterial3D.TransparencyEnum.AlphaDepthPrePass ? "depth_prepass_alpha, " : string.Empty;
         string code = "shader_type spatial;\n"
             + $"render_mode blend_mix, depth_draw_opaque, {prepass}{(doubleSided ? "cull_disabled" : "cull_back")}, diffuse_burley, specular_schlick_ggx;\n"
             + (normalMapped ? "#define NORMAL_MAPPED\n" : string.Empty)
             + (vertexTint ? "#define VERTEX_TINT\n" : string.Empty)
             + (transparency != BaseMaterial3D.TransparencyEnum.Disabled ? "#define TRANSPARENT\n" : string.Empty)
+            + (transparency == BaseMaterial3D.TransparencyEnum.AlphaScissor ? "#define ALPHA_SCISSOR\n" : string.Empty)
             + "#include \"res://assets/shaders/cockpit_rigid_pbr.gdshaderinc\"\n";
         if (!s_shaders.TryGetValue(code, out Shader? shader))
         {

@@ -19,6 +19,16 @@ namespace IronSkies.Game;
 
 public sealed partial class Launcher : Control
 {
+    private CheckBox _autoLevelOnCrewStationCheck = null!;
+
+    private void OnAutoLevelSettingLanguageChanged()
+    {
+        if (_autoLevelOnCrewStationCheck is not null)
+        {
+            _autoLevelOnCrewStationCheck.Text = LocalizationService.Tr("settings.auto_level_on_crew_station");
+        }
+    }
+
     private void BuildSettingsOverlay()
     {
         _settingsOverlay = new Control { Visible = false };
@@ -438,6 +448,29 @@ public sealed partial class Launcher : Control
             GameSettings.Save();
         };
         headTrackOptionsRow.AddChild(_armoredGlassRefractionCheck);
+
+        // Row 2e: Crew-station auto-level autopilot handoff (ADR-0046 / spec 0095)
+        var crewAssistRow = new HBoxContainer();
+        crewAssistRow.AddThemeConstantOverride("separation", 16);
+        content.AddChild(crewAssistRow);
+
+        _autoLevelOnCrewStationCheck = new CheckBox
+        {
+            Text = LocalizationService.Tr("settings.auto_level_on_crew_station"),
+            ButtonPressed = GameSettings.AutoLevelOnCrewStation,
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+        };
+        RegisterFontScale(_autoLevelOnCrewStationCheck, 14);
+        _autoLevelOnCrewStationCheck.Toggled += pressed =>
+        {
+            if (_syncingSettings) return;
+            GameSettings.AutoLevelOnCrewStation = pressed;
+            GameSettings.Save();
+        };
+        LocalizationService.LanguageChanged += OnAutoLevelSettingLanguageChanged;
+        _autoLevelOnCrewStationCheck.TreeExiting += () =>
+            LocalizationService.LanguageChanged -= OnAutoLevelSettingLanguageChanged;
+        crewAssistRow.AddChild(_autoLevelOnCrewStationCheck);
     }
 
     private void BuildSettingsAircraftAndTheatreSection(VBoxContainer content)
@@ -808,6 +841,7 @@ public sealed partial class Launcher : Control
             _vsyncOption,
             _headTrackingEnabledCheck,
             _headTracking6DofCheck,
+            _autoLevelOnCrewStationCheck,
             _aircraftOption,
             _theatreOption,
             _colorVisionOption,
@@ -847,14 +881,14 @@ public sealed partial class Launcher : Control
 
         _cockpitCameraShakeCheck.FocusMode = FocusModeEnum.All;
         _cockpitCameraShakeCheck.FocusNeighborTop = _headTrackingPortSpin.GetPath();
-        _cockpitCameraShakeCheck.FocusNeighborBottom = _loadoutOption.GetPath();
+        _cockpitCameraShakeCheck.FocusNeighborBottom = _autoLevelOnCrewStationCheck.GetPath();
 
         _armoredGlassRefractionCheck.FocusMode = FocusModeEnum.All;
         _armoredGlassRefractionCheck.FocusNeighborTop = _headTrackingPortSpin.GetPath();
-        _armoredGlassRefractionCheck.FocusNeighborBottom = _loadoutOption.GetPath();
+        _armoredGlassRefractionCheck.FocusNeighborBottom = _autoLevelOnCrewStationCheck.GetPath();
 
         _loadoutOption.FocusMode = FocusModeEnum.All;
-        _loadoutOption.FocusNeighborTop = _cockpitCameraShakeCheck.GetPath();
+        _loadoutOption.FocusNeighborTop = _autoLevelOnCrewStationCheck.GetPath();
         _loadoutOption.FocusNeighborBottom = _theatreOption.GetPath();
 
         _uiTextScaleSlider.FocusMode = FocusModeEnum.All;
@@ -899,6 +933,8 @@ public sealed partial class Launcher : Control
             _icingCheck.ButtonPressed = GameSettings.IcingEnabled;
             _reduceFlashesCheck.ButtonPressed = GameSettings.ReduceFlashes;
             _armoredGlassRefractionCheck.ButtonPressed = GameSettings.ArmoredGlassRefractionEnabled;
+            _autoLevelOnCrewStationCheck.Text = LocalizationService.Tr("settings.auto_level_on_crew_station");
+            _autoLevelOnCrewStationCheck.ButtonPressed = GameSettings.AutoLevelOnCrewStation;
             for (int i = 0; i < _theatreOption.ItemCount; i++)
             {
                 if (_theatreOption.GetItemMetadata(i).AsString() == GameSettings.Theatre)

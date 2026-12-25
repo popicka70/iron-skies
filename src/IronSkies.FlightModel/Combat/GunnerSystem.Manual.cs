@@ -210,32 +210,15 @@ public sealed partial class GunnerSystem
         m.WobbleEl = 0.0;
         m.LastAimErrorDeg = 0.0;
 
-        double maxAzStep = m.Def.TraverseRateDegPerSec * dt;
-        double maxElStep = m.Def.ElevationRateDegPerSec * dt;
-
-        GetAzimuthArcBounds(m.Def, out double centerDeg, out double halfSpanDeg, out bool isFull360);
-        if (isFull360)
-        {
-            m.AzimuthDeg = MoveAngleToward(m.AzimuthDeg, m.ManualTargetAzimuthDeg, maxAzStep);
-        }
-        else
-        {
-            // Slew inside the permitted arc so a limited turret never whips across the fuselage.
-            double curOffset = DeterministicMath.Clamp(NormalizeDeg(m.AzimuthDeg - centerDeg), -halfSpanDeg, halfSpanDeg);
-            double tgtOffset = DeterministicMath.Clamp(NormalizeDeg(m.ManualTargetAzimuthDeg - centerDeg), -halfSpanDeg, halfSpanDeg);
-            double nextOffset = MoveToward(curOffset, tgtOffset, maxAzStep);
-            m.AzimuthDeg = NormalizeDeg(centerDeg + nextOffset);
-        }
-
-        double targetEl = DeterministicMath.Clamp(
-            m.ManualTargetElevationDeg, m.Def.ElevationMinDeg, m.Def.ElevationMaxDeg);
-        m.ElevationDeg = MoveToward(m.ElevationDeg, targetEl, maxElStep);
+        StepMountKinematics(m, m.ManualTargetAzimuthDeg, m.ManualTargetElevationDeg, dt, clampToArc: true);
 
         Vec3 curDir = FromAzEl(m.AzimuthDeg, m.ElevationDeg);
         bool occluded = IsOccluded(m, curDir);
         m.ManualBlockedByOcclusion = occluded;
+        m.IsCutout = occluded;
+        m.TriggerBlockedByCutout = m.ManualTrigger && occluded;
 
-        if (!m.ManualTrigger || m.Ammo <= 0 || m.Cooldown > 0.0 || occluded)
+        if (!m.ManualTrigger || !CanMountFire(m) || m.Cooldown > 0.0 || occluded)
         {
             return;
         }

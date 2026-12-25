@@ -620,6 +620,7 @@ public sealed partial class AircraftVisual : Node3D
                         ballRestY + Mathf.Lerp(-0.33f, 0.55f, (float)gearPosition), ball.Position.Z);
                 }
             }
+            SyncCrewStationBallTurretLift();
         }
         else if (_me262Gear.Count > 0)
         {
