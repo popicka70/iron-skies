@@ -74,6 +74,7 @@
     <Compile Include="..\..\game\scripts\LauncherCommandLine.cs" Link="LauncherCommandLine.cs" />
     <Compile Include="..\..\game\scripts\LauncherNavigation.cs" Link="LauncherNavigation.cs" />
     <Compile Include="..\..\game\scripts\SingleMissionScenarioModel.cs" Link="SingleMissionScenarioModel.cs" />
+    <Compile Include="..\..\game\scripts\SinglePlayerMissionSettingsModel.cs" Link="SinglePlayerMissionSettingsModel.cs" />
     <Compile Include="..\..\game\scripts\StartLocationResolver.cs" Link="StartLocationResolver.cs" />
     <Compile Include="..\..\game\scripts\World\StartLocationCatalog.cs" Link="StartLocationCatalog.cs" />
     <Compile Include="..\..\game\scripts\World\LegacyRibbonClip.cs" Link="LegacyRibbonClip.cs" />

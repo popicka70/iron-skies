@@ -164,6 +164,7 @@ public partial class Main : Node3D
         public required DamageSmoke Smoke { get; init; }
         public GlobeFlight? Globe { get; init; }
         public PursuitPilot Pilot { get; } = new();
+        public int SlotIndex;
         public int Side;
         public bool Down;
         public TargetMemory LastSeen;
@@ -185,6 +186,7 @@ public partial class Main : Node3D
     private bool _playerDown;
     private int _banditCount = 1;
     private int _wingmanCount;
+    private bool _explicitAlliesRequested;
     private AircraftDefinition? _bomberDefinition;
     private bool _bomberStart;
     private string? _formationId;
