@@ -17,6 +17,9 @@ uniform bool emission_multiply = false;
 uniform sampler2D texture_emission : source_color, hint_default_black, filter_linear_mipmap, repeat_enable;
 uniform vec3 uv1_scale = vec3(1.0);
 uniform vec3 uv1_offset = vec3(0.0);
+#ifdef ALPHA_SCISSOR
+uniform float alpha_scissor_threshold = 0.5;
+#endif
 #ifdef NORMAL_MAPPED
 uniform sampler2D texture_normal : hint_normal, filter_linear_mipmap, repeat_enable;
 uniform float normal_scale = 1.0;
@@ -35,6 +38,9 @@ void fragment() {
 	ALBEDO = albedo.rgb * base.rgb;
 #ifdef TRANSPARENT
 	ALPHA = albedo.a * base.a;
+#ifdef ALPHA_SCISSOR
+	ALPHA_SCISSOR_THRESHOLD = alpha_scissor_threshold;
+#endif
 #endif
 	METALLIC = dot(texture(texture_metallic, UV), metallic_channel) * metallic;
 	ROUGHNESS = dot(texture(texture_roughness, UV), roughness_channel) * roughness;

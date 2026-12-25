@@ -1,19 +1,22 @@
 using System;
 using Godot;
 using IronSkies.FlightModel.Combat;
+using IronSkies.FlightModel.Control;
 using IronSkies.FlightModel.Math;
 
 namespace IronSkies.Game;
 
 /// <summary>
-/// Computes bombardier nose/eyepiece camera poses in aircraft world space and builds a
-/// lightweight procedural 3D bombardier nose frame / sight pedestal / switchbox bezel
-/// (ADR-0015 procedural geometry, zero GLB downloads).
+/// Computes bombardier nose/eyepiece camera poses in aircraft world space, binding cleanly to
+/// hero 3D <c>EyeTrack_bombardier</c> / <c>EyeAds_bombardier</c> datums inside
+/// <c>&lt;id&gt;_stations.glb</c> when available and falling back to a lightweight procedural
+/// bombardier sight pedestal only on aircraft without <c>_stations.glb</c> (ADR-0015 / Spec 0095).
 /// </summary>
 public static class BombardierCameraRig
 {
     public const string NoseFrameNodeName = "BombardierNoseFrame";
     private const float OpaqueCutoutStepM = 0.22f;
+    private const float BombardierHeadBoxClampM = 0.10f;
 
     /// <summary>
     /// Converts body-frame vector (<c>+X</c> fwd, <c>+Y</c> right, <c>+Z</c> down) to
@@ -22,6 +25,180 @@ public static class BombardierCameraRig
     /// </summary>
     private static Vector3 BodyToLocal(Vec3 b) =>
         new((float)b.Y, (float)-b.Z, (float)-b.X);
+
+    /// <summary>
+    /// Spec 0095 hero-aware bombardier station / eyepiece camera solver. When
+    /// <paramref name="aircraftVisual"/> provides a hero 3D <c>bombardier</c> station inside
+    /// <c>&lt;id&gt;_stations.glb</c>, hides any legacy procedural <see cref="NoseFrameNodeName"/>
+    /// fallback and positions the camera cleanly at <c>EyeTrack_bombardier</c> (or
+    /// <c>EyeAds_bombardier</c> in eyepiece mode). Returns <paramref name="seatOffsetWorld"/>
+    /// relative to the aircraft origin for zero-jitter <see cref="CockpitRigidView"/> rendering.
+    /// </summary>
+    public static bool TryComputeStationPose(
+        AircraftVisual? aircraftVisual,
+        BombingSpec? spec,
+        Vector3 aircraftPos,
+        Basis aircraftBasis,
+        double lookYawRad,
+        double lookPitchRad,
+        bool eyepieceMode,
+        HeadTrackingPose headPose,
+        out Vector3 camPos,
+        out Basis camBasis,
+        out Vector3 seatOffsetWorld,
+        out float fovDeg,
+        out bool isHeroStation,
+        float eyepieceFovOffsetDeg = 0.0f)
+    {
+        Transform3D trackLocal = Transform3D.Identity;
+        Transform3D adsLocal = Transform3D.Identity;
+        bool hasHero = aircraftVisual is not null
+            && aircraftVisual.HasHeroStation("bombardier")
+            && aircraftVisual.TryGetStationEyeTransforms("bombardier", out trackLocal, out adsLocal);
+
+        if (hasHero)
+        {
+            if (aircraftVisual!.GetNodeOrNull<Node3D>(NoseFrameNodeName) is { Visible: true } legacyNose)
+            {
+                legacyNose.Visible = false;
+            }
+
+            isHeroStation = true;
+            Vector3 authoredFwd = (-trackLocal.Basis.Z).LengthSquared() > 1e-6f
+                ? (-trackLocal.Basis.Z).Normalized()
+                : Vector3.Forward;
+            Vector3 specLookLocal = spec?.Station is { } st && BodyToLocal(st.LookDirBody).LengthSquared() > 1e-6f
+                ? BodyToLocal(st.LookDirBody).Normalized()
+                : authoredFwd;
+            Vector3 baseLookLocal = trackLocal.Basis.IsEqualApprox(Basis.Identity)
+                ? specLookLocal
+                : authoredFwd;
+
+            if (eyepieceMode)
+            {
+                bool hasDistinctAds = !adsLocal.Origin.IsEqualApprox(trackLocal.Origin);
+                Vector3 localPos = hasDistinctAds
+                    ? adsLocal.Origin
+                    : (spec?.Station?.OpticalFlatBody is { } flatBody
+                        ? BodyToLocal(flatBody)
+                        : trackLocal.Origin);
+                Vector3 sightDir = hasDistinctAds && (-adsLocal.Basis.Z).LengthSquared() > 1e-6f
+                    ? (-adsLocal.Basis.Z).Normalized()
+                    : baseLookLocal;
+                if (!hasDistinctAds && spec?.Station?.OpticalFlatBody is { } flatForDir)
+                {
+                    Vector3 toFlat = BodyToLocal(flatForDir) - trackLocal.Origin;
+                    if (toFlat.LengthSquared() > 1e-4f)
+                    {
+                        sightDir = toFlat.Normalized();
+                    }
+                }
+
+                float rawFov = spec?.Optics is { FovDeg: > 0.0 } optics
+                    ? (float)optics.FovDeg
+                    : (spec?.Sight is BombsightKind.NordenM9 or BombsightKind.Lotfe7 or BombsightKind.Lotfe7K
+                        ? 20.0f
+                        : (float)(spec?.Station?.FreeLookFovDeg ?? 60.0));
+                fovDeg = Mathf.Clamp(rawFov + eyepieceFovOffsetDeg, 10.0f, 68.0f);
+
+                float clampedYaw = Mathf.Clamp((float)lookYawRad, -0.45f, 0.45f);
+                float clampedPitch = Mathf.Clamp((float)lookPitchRad, -0.45f, 0.45f);
+                Basis localSight = BuildLocalLookBasis(sightDir, clampedYaw, clampedPitch);
+                seatOffsetWorld = aircraftBasis * localPos;
+                camPos = aircraftPos + seatOffsetWorld;
+                camBasis = (aircraftBasis * localSight).Orthonormalized();
+                return true;
+            }
+
+            Vector3 localEye = trackLocal.Origin;
+            float freeYaw = headPose.IsActive
+                ? Mathf.Clamp((float)headPose.YawRad, -2.35f, 2.35f)
+                : Mathf.Clamp((float)lookYawRad, -2.35f, 2.35f);
+            float freePitch = headPose.IsActive
+                ? Mathf.Clamp((float)headPose.PitchRad, -1.25f, 1.15f)
+                : Mathf.Clamp((float)lookPitchRad, -1.25f, 1.15f);
+            Basis localFree = BuildLocalLookBasis(baseLookLocal, freeYaw, freePitch);
+            if (headPose.IsActive)
+            {
+                if (headPose.RollRad != 0.0)
+                {
+                    localFree = (localFree * new Basis(Vector3.Back, (float)headPose.RollRad)).Orthonormalized();
+                }
+
+                localEye += new Vector3(
+                    Mathf.Clamp((float)headPose.OffsetXM, -BombardierHeadBoxClampM, BombardierHeadBoxClampM),
+                    Mathf.Clamp((float)headPose.OffsetYM, -BombardierHeadBoxClampM, BombardierHeadBoxClampM),
+                    Mathf.Clamp((float)headPose.OffsetZM, -BombardierHeadBoxClampM, BombardierHeadBoxClampM));
+            }
+
+            fovDeg = spec?.Station is { FreeLookFovDeg: > 10.0 } stationDef
+                ? Mathf.Clamp((float)stationDef.FreeLookFovDeg, 35.0f, 80.0f)
+                : 65.0f;
+            seatOffsetWorld = aircraftBasis * localEye;
+            camPos = aircraftPos + seatOffsetWorld;
+            camBasis = (aircraftBasis * localFree).Orthonormalized();
+            return true;
+        }
+
+        // Clean non-blocking fallback when <id>_stations.glb is absent.
+        isHeroStation = false;
+        double effectiveYaw = !eyepieceMode && headPose.IsActive ? headPose.YawRad : lookYawRad;
+        double effectivePitch = !eyepieceMode && headPose.IsActive ? headPose.PitchRad : lookPitchRad;
+        if (!TryComputeStationPose(
+                spec,
+                aircraftPos,
+                aircraftBasis,
+                effectiveYaw,
+                effectivePitch,
+                eyepieceMode,
+                out camPos,
+                out camBasis,
+                out fovDeg,
+                eyepieceFovOffsetDeg))
+        {
+            seatOffsetWorld = Vector3.Zero;
+            return false;
+        }
+
+        if (!eyepieceMode && headPose.IsActive)
+        {
+            Vector3 headOffsetLocal = new(
+                Mathf.Clamp((float)headPose.OffsetXM, -BombardierHeadBoxClampM, BombardierHeadBoxClampM),
+                Mathf.Clamp((float)headPose.OffsetYM, -BombardierHeadBoxClampM, BombardierHeadBoxClampM),
+                Mathf.Clamp((float)headPose.OffsetZM, -BombardierHeadBoxClampM, BombardierHeadBoxClampM));
+            camPos += aircraftBasis * headOffsetLocal;
+            if (headPose.RollRad != 0.0)
+            {
+                camBasis = (camBasis * new Basis(Vector3.Back, (float)headPose.RollRad)).Orthonormalized();
+            }
+        }
+
+        // Recompute seat offset cleanly from spec local position so CockpitRigidView never cancels world km coords.
+        seatOffsetWorld = ComputeFallbackSeatOffsetWorld(spec!, aircraftBasis, eyepieceMode, headPose);
+        camPos = aircraftPos + seatOffsetWorld;
+        return true;
+    }
+
+    /// <summary>
+    /// Hides the legacy procedural <see cref="NoseFrameNodeName"/> whenever a hero 3D
+    /// <c>bombardier</c> station exists in <c>&lt;id&gt;_stations.glb</c>, when not in
+    /// bombardier view, or when looking through the optical bombsight eyepiece.
+    /// </summary>
+    public static void SyncLegacyNoseFrameVisibility(
+        AircraftVisual? aircraftVisual,
+        bool inBombardierStation,
+        bool eyepieceMode)
+    {
+        if (aircraftVisual?.GetNodeOrNull<Node3D>(NoseFrameNodeName) is not { } noseFrame)
+        {
+            return;
+        }
+
+        bool showFallback = inBombardierStation
+            && !eyepieceMode
+            && !aircraftVisual.HasHeroStation("bombardier");
+        noseFrame.Visible = showFallback;
+    }
 
     /// <summary>
     /// Computes the world-space camera pose for the bombardier station or optical eyepiece.
@@ -124,7 +301,8 @@ public static class BombardierCameraRig
         }
 
         if (spec.Station is not { } station
-            || spec.Sight is BombsightKind.None or BombsightKind.ReflectorDive)
+            || spec.Sight is BombsightKind.None or BombsightKind.ReflectorDive
+            || (parent is AircraftVisual av && av.HasHeroStation("bombardier")))
         {
             return;
         }
@@ -346,6 +524,42 @@ public static class BombardierCameraRig
             MaterialOverride = mat,
             Mesh = new BoxMesh { Size = size },
         });
+    }
+
+    private static Vector3 ComputeFallbackSeatOffsetWorld(
+        BombingSpec spec,
+        Basis aircraftBasis,
+        bool eyepieceMode,
+        in HeadTrackingPose headPose)
+    {
+        BombardierStationSpec station = spec.Station!;
+        Vector3 localEye = BodyToLocal(station.EyeBody);
+        if (eyepieceMode)
+        {
+            Vector3 localPos = station.OpticalFlatBody.HasValue
+                ? BodyToLocal(station.OpticalFlatBody.Value)
+                : localEye;
+            if (station.OpticalFlatBody.HasValue && !station.HasExteriorCutout)
+            {
+                Vector3 toFlat = BodyToLocal(station.OpticalFlatBody.Value) - localEye;
+                Vector3 sightDir = toFlat.LengthSquared() > 1e-4f
+                    ? toFlat.Normalized()
+                    : (BodyToLocal(station.LookDirBody).LengthSquared() > 1e-6f
+                        ? BodyToLocal(station.LookDirBody).Normalized()
+                        : Vector3.Forward);
+                localPos += sightDir * OpaqueCutoutStepM;
+            }
+            return aircraftBasis * localPos;
+        }
+
+        if (headPose.IsActive)
+        {
+            localEye += new Vector3(
+                Mathf.Clamp((float)headPose.OffsetXM, -BombardierHeadBoxClampM, BombardierHeadBoxClampM),
+                Mathf.Clamp((float)headPose.OffsetYM, -BombardierHeadBoxClampM, BombardierHeadBoxClampM),
+                Mathf.Clamp((float)headPose.OffsetZM, -BombardierHeadBoxClampM, BombardierHeadBoxClampM));
+        }
+        return aircraftBasis * localEye;
     }
 
     private static Basis BuildLocalLookBasis(Vector3 forwardLocal, float yawRad, float pitchRad)
