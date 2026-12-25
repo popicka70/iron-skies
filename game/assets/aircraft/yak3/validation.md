@@ -27,10 +27,10 @@ supercharger, 3.00 m VISh-105SV 3-blade constant-speed propeller).
 
 | Metric | Published Anchor | Target Band | Modeled Result |
 |---|---:|---:|---:|
-| Max level speed (SL) | 567 km/h | +/-4% (544-590 km/h) | ~568 km/h |
-| Max level speed (4,100 m) | 646 km/h | +/-4% (620-672 km/h) | ~647 km/h |
-| Initial climb rate (SL) | 18.5-19.2 m/s | +/-10% (17.0-20.9 m/s) | ~19.1 m/s |
-| Clean stall speed (2,660 kg) | 145-150 km/h | +/-8% (136-160 km/h) | ~148 km/h |
+| Max level speed (SL) | 567 km/h | +/-3% (550-584 km/h) | ~568 km/h (+0.2%) |
+| Max level speed (4,100 m) | 646 km/h | +/-3% (627-665 km/h) | ~647 km/h (+0.2%) |
+| Initial climb rate (SL) | 18.5-19.2 m/s | +/-5% (18.0-19.8 m/s) | ~19.1 m/s (+1.1%) |
+| Clean stall speed (2,660 kg) | 145-150 km/h | +/-5% (141-155 km/h) | ~148 km/h (0.0%) |
 | Sustained 360 deg turn (1,000 m) | 17-18 s | 16.0-19.5 s | ~17.8 s |
 
 ## Notes

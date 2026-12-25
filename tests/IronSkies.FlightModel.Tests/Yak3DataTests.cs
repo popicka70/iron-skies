@@ -46,32 +46,32 @@ public sealed class Yak3DataTests
     }
 
     [Fact]
-    public void MaxLevelSpeed_AtSeaLevel_IsWithinFourPercentOf567Kmh()
+    public void MaxLevelSpeed_AtSeaLevel_IsWithinThreePercentOf567Kmh()
     {
         double speed = EquilibriumSpeed(Load(), 0.0) * KmhPerMs;
-        Assert.InRange(speed, 567.0 * 0.96, 567.0 * 1.04);
+        Assert.InRange(speed, 567.0 * 0.97, 567.0 * 1.03);
     }
 
     [Fact]
-    public void MaxLevelSpeed_At4100Metres_IsWithinFourPercentOf646Kmh()
+    public void MaxLevelSpeed_At4100Metres_IsWithinThreePercentOf646Kmh()
     {
         double speed = EquilibriumSpeed(Load(), 4100.0) * KmhPerMs;
-        Assert.InRange(speed, 646.0 * 0.96, 646.0 * 1.04);
+        Assert.InRange(speed, 646.0 * 0.97, 646.0 * 1.03);
     }
 
     [Fact]
-    public void InitialClimb_IsWithinTenPercentOf18Point9Ms()
+    public void InitialClimb_IsWithinFivePercentOf18Point9Ms()
     {
         double climb = ClimbRate(Load(), 0.0, 75.0);
-        Assert.InRange(climb, 18.9 * 0.90, 18.9 * 1.10);
+        Assert.InRange(climb, 18.9 * 0.95, 18.9 * 1.05);
     }
 
     [Fact]
-    public void CleanStall_At2660Kg_IsWithinEightPercentOf148Kmh()
+    public void CleanStall_At2660Kg_IsWithinFivePercentOf148Kmh()
     {
         AircraftDefinition d = Load();
         double stall = StallSpeedKmh(d, MaxCl(d.Table!), TestMassKg);
-        Assert.InRange(stall, 148.0 * 0.92, 148.0 * 1.08);
+        Assert.InRange(stall, 148.0 * 0.95, 148.0 * 1.05);
     }
 
     [Fact]

@@ -106,8 +106,8 @@ YAK3_BEZEL_CODE: dict[str, str] = {
 YAK3_DIALS: dict[str, tuple] = {
     "Airspeed": (
         "СКОРОСТЬ", "км/ч",
-        (0, 100, 200, 300, 400, 500, 600, 700, 800),
-        (-150, -112.5, -75, -37.5, 0, 37.5, 75, 112.5, 150),
+        (50, 100, 150, 200, 300, 400, 500, 600, 700, 800),
+        (-144, -132, -116, -96, -54, -12, 30, 72, 112, 150),
         2,
     ),
     "Horizon": ("", "", (), (), 1),
@@ -122,8 +122,13 @@ YAK3_DIALS: dict[str, tuple] = {
     "Direction": ("КУРС", "", (), (), 1),
     "Compass": ("", "", ("С", 3, 6, "В", 12, 15, "Ю", 21, 24, "З", 30, 33), tuple(range(0, 360, 30)), 3),
     "Rpm": ("ОБОРОТЫ", "об/мин ×100", (0, 5, 10, 15, 20, 25, 30, 35), (-135, -96.4, -57.9, -19.3, 19.3, 57.9, 96.4, 135), 5),
-    "Boost": ("НАДДУВ", "мм рт.ст.", (3, 4, 5, 6, 7, 8, 9, 10, 11, 12), (-135, -105, -75, -45, -15, 15, 45, 75, 105, 135), 2),
-    "Coolant": ("ВОДА", "°C", (0, 20, 40, 60, 80, 100, 120, 140), (-135, -96.4, -57.9, -19.3, 19.3, 57.9, 96.4, 135), 2),
+    "Boost": (
+        "НАДДУВ", "мм рт.ст.",
+        (3, 4, 6, 8, 10, 12, 14, 16),
+        (-135.0, -114.2, -72.7, -31.2, 10.4, 51.9, 93.5, 135.0),
+        2,
+    ),
+    "Coolant": ("ВОДА", "°C", (0, 20, 40, 60, 80, 100, 120), (-135, -90, -45, 0, 45, 90, 135), 2),
     "OilTemp": ("МАСЛО", "°C", (0, 20, 40, 60, 80, 100, 120), (-135, -90, -45, 0, 45, 90, 135), 2),
     "Fuel": ("БЕНЗИН", "кг", (0, 68, 136, 204, 272), (-135, -67.5, 0, 67.5, 135), 4),
     "Clock": ("ЧАСЫ", "АЧС-1", tuple(range(1, 13)), tuple(range(30, 361, 30)), 5),
@@ -134,8 +139,8 @@ YAK3_DIALS: dict[str, tuple] = {
 YAK3_ARCS: dict[str, list[tuple[float, float, tuple[int, int, int]]]] = {
     "Airspeed": [(120, 150, (206, 46, 36))],
     "Rpm": [(4, 65, (64, 158, 74)), (65, 74, (214, 168, 48)), (74, 135, (206, 46, 36))],
-    "Boost": [(-15, 90, (64, 158, 74)), (90, 135, (206, 46, 36))],
-    "Coolant": [(-19, 58, (64, 158, 74)), (58, 87, (214, 168, 48)), (87, 135, (206, 46, 36))],
+    "Boost": [(-52, 21, (64, 158, 74)), (21, 52, (214, 168, 48)), (52, 135, (206, 46, 36))],
+    "Coolant": [(0, 90, (64, 158, 74)), (90, 124, (214, 168, 48)), (124, 135, (206, 46, 36))],
     "OilTemp": [(-22, 68, (64, 158, 74)), (68, 112, (214, 168, 48)), (112, 135, (206, 46, 36))],
     "Fuel": [(-135, -98, (206, 46, 36))],
     "AirPressure": [(-135, -81, (206, 46, 36)), (-27, 135, (72, 156, 84))],
@@ -147,8 +152,8 @@ VVS_CODES: dict[str, str] = {
     "Altitude": "ВД-12",
     "Climb": "ВР-30",
     "Rpm": "ТЭ-22",
-    "Boost": "МВ-12 ×100",
-    "Coolant": "ТУЭ-48",
+    "Boost": "МВ-16 ×100",
+    "Coolant": "ТВЭ-41",
     "OilTemp": "ТУЭ-48",
     "Fuel": "272 кг",
     "AirPressure": "50 атм",
@@ -1354,32 +1359,36 @@ def build_canopy_and_armour(c: Yak3ShowcaseCockpit, ext: dict) -> dict:
 
     c.pane("ArmourPane", [tuple(p) for p in inner_ws])
 
-    # Translucent bottle-green laminated slab edges (`ArmourEdge`), clamped >= 8 mm inside outer Canopy BVH
-    slab_thick = 0.048
-    outer_ws = []
+    # Translucent bottle-green laminated slab edges (`ArmourEdge`), strictly inset inside the
+    # steel U-channel `Armour rebate` so zero unframed glass ever protrudes past the top bar!
+    slab_d = 0.024
     for p in inner_ws:
-        cand = p + pane_n * slab_thick
         ht, _, _, _ = wind_bvh.ray_cast(p, pane_n, 0.25)
         if ht is not None:
-            avail = max(0.018, (ht - p).length - 0.008)
-            cand = p + pane_n * min(slab_thick, avail)
-        outer_ws.append(cand)
+            slab_d = min(slab_d, max(0.016, (ht - p).length - 0.012))
+
+    pane_ctr = sum(inner_ws, Vector((0.0, 0.0, 0.0))) * 0.25
+    inner_edge_ws = [p + (pane_ctr - p).normalized() * 0.005 for p in inner_ws]
+    outer_edge_ws = [p + pane_n * slab_d for p in inner_edge_ws]
 
     armour_edge_obj = c.mesh(
         "ArmourEdge",
-        [tuple(p) for p in outer_ws] + [tuple(p) for p in inner_ws],
+        [tuple(p) for p in outer_edge_ws] + [tuple(p) for p in inner_edge_ws],
         [(i, (i + 1) % 4, (i + 1) % 4 + 4, i + 4) for i in range(4)],
         "armour_edge",
         smooth=False,
     )
     c.live.append(armour_edge_obj)
 
-    # Heavy bolted A-14 steel U-channel subframe (`Armour rebate`) clamping the 64 mm glass slab
+    # Full-depth bolted A-14 steel U-channel subframe (`Armour rebate`) completely wrapping
+    # the slab depth from outer glass lip (-slab_d - 0.002) to inner bolted flange (+0.007).
+    # Total section depth <= 33 mm (< 35 mm gate), width <= 21 mm (< 45 mm gate).
+    pv_out = -(slab_d + 0.002)
     rebate_prof = [
-        (-0.0095, -0.004), (0.0095, -0.004),
-        (0.0105, 0.003), (0.0095, 0.011),
-        (0.0060, 0.0135), (-0.0060, 0.0135),
-        (-0.0095, 0.011), (-0.0105, 0.003),
+        (-0.0095, pv_out), (0.0095, pv_out),
+        (0.0105, pv_out + 0.004), (0.0105, 0.004),
+        (0.0065, 0.0075), (-0.0065, 0.0075),
+        (-0.0105, 0.004), (-0.0105, pv_out + 0.004),
     ]
     inward_n = -pane_n
     for i in range(4):
@@ -1390,7 +1399,7 @@ def build_canopy_and_armour(c: Yak3ShowcaseCockpit, ext: dict) -> dict:
             split_deg=24.0, flange_mat="flange", flange_edges=(4, 5, 6),
         )
         for t in (0.16, 0.50, 0.84):
-            bp = a.lerp(b, t) + inward_n * 0.016
+            bp = a.lerp(b, t) + inward_n * 0.0095
             c.disk("Armour rebate bolt", bp, .0032, .004, "alloy", 6, tuple(inward_n))
 
     # Solid steel mounting brackets anchoring the internal 64 mm armour frame directly to the
@@ -1625,9 +1634,21 @@ def build_panel_and_sight(c: Yak3ShowcaseCockpit, ext: dict) -> None:
             reflector[0], reflector[1], reflector[3], side_ear, 0.0036,
             0.0005, 0.0040, 0.009, 0.018, 0.0032, 0.0022, 0.0022,
         )
-        c.mesh(f"PBP-1A corner ear {'R' if side_ear > 0 else 'L'}", ev, ef, "frame", smooth=False)
+        sfx = "R" if side_ear > 0 else "L"
+        c.mesh(f"PBP-1A corner ear {sfx}", ev, ef, "frame", smooth=False)
         px = side_ear * .0445
         c.disk("PBP-1A thumbscrew", (px + side_ear * .003, sy - .012, ez - .018), .0040, .005, "steel", 12, (1, 0, 0))
+        # Twin machined steel side fork brackets rising solidly from PBP-1A optical housing to grip the corner ears
+        c.box(f"PBP-1A fork boss {sfx}", (side_ear * .030, sy - .013, 0.618), (.012, .016, .018), "frame", .002)
+        c.tube(
+            f"PBP-1A reflector arm {sfx}",
+            [
+                (side_ear * .030, sy - .013, 0.618),
+                (side_ear * .043, sy - .014, 0.638),
+                (px, sy - .014, ez - .022),
+            ],
+            .0042, "frame", 3,
+        )
 
     # Folded smoked sun filter ahead of combiner top edge
     hinged_sun_filter(

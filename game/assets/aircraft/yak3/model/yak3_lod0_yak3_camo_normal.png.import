@@ -2,14 +2,14 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://iqn8w64voe8g"
+uid="uid://bba513t3r0wlj"
 path.bptc="res://.godot/imported/yak3_lod0_yak3_camo_normal.png-3b14a7c9e0835cdd844f670a474156a5.bptc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 generator_parameters={
-"md5": "7580d7da7e6aafb9043dc65cc3dd5c9d"
+"md5": "9a28a5918c7f9ba36bea1b1aa5b7beff"
 }
 
 [deps]

@@ -364,14 +364,17 @@ def rebuild_yak3_rudder(
         return float(hl.x), float(hr.x)
 
     def trailing_y(z: float, y_start: float) -> float:
-        y = y_start
-        last = y_start
-        while y > y_start - 1.2:
-            y -= 0.006
-            if x_width(y, z) is None:
+        # Scan back-to-front so any interior fin/rudder seam never stops the walk early.
+        y = y_start - 1.20
+        hit_y = None
+        while y <= y_start:
+            if x_width(y, z) is not None:
+                hit_y = y
                 break
-            last = y
-        lo, hi = last - 0.006, last
+            y += 0.005
+        if hit_y is None:
+            return y_start - 0.12
+        lo, hi = hit_y - 0.005, hit_y
         for _ in range(10):
             mid = 0.5 * (lo + hi)
             if x_width(mid, z) is None:
@@ -392,15 +395,56 @@ def rebuild_yak3_rudder(
     def cosine_u(n: int) -> list[float]:
         return [0.5 * (1.0 - math.cos(math.pi * i / (n - 1))) for i in range(n)]
 
-    rings = []
-    radii = []
-    te_map = {}
-    arc = [math.radians(a) for a in (90, 60, 30, 0, -30, -60, -90)]
+    # Pre-sample raw trailing-edge Y and fair into a smooth convex Yak-3 rudder profile
+    # so any raw mesh trim-tab crease or polygon step never creates a notch.
+    raw_te = []
     for z in stations:
         yc = axis_y(z)
         y_te = trailing_y(z, yc + 0.02)
         if y_te > yc - 0.08:
             y_te = yc - 0.08
+        raw_te.append(y_te)
+
+    # Upper convex hull of (z, -y_te) fills any inward bite/notch on the rudder trailing edge.
+    pts_2d = [(stations[i], -raw_te[i]) for i in range(len(stations))]
+    hull: list[tuple[float, float]] = []
+    for pt in pts_2d:
+        while len(hull) >= 2:
+            x1, y1 = hull[-2]
+            x2, y2 = hull[-1]
+            x3, y3 = pt
+            # Keep upper convex envelope (negative cross product means turning clockwise/convex up)
+            if (x2 - x1) * (y3 - y1) - (y2 - y1) * (x3 - x1) >= 0.0:
+                hull.pop()
+            else:
+                break
+        hull.append(pt)
+
+    faired_te = []
+    hi_idx = 0
+    for z in stations:
+        while hi_idx + 1 < len(hull) and hull[hi_idx + 1][0] < z:
+            hi_idx += 1
+        if hi_idx + 1 < len(hull):
+            z_a, v_a = hull[hi_idx]
+            z_b, v_b = hull[hi_idx + 1]
+            t = 0.0 if abs(z_b - z_a) < 1e-9 else (z - z_a) / (z_b - z_a)
+            faired_te.append(-(v_a * (1.0 - t) + v_b * t))
+        else:
+            faired_te.append(-hull[-1][1])
+    # One gentle interior binomial smoothing pass for a razor-clean aerodynamic trailing edge
+    for _ in range(2):
+        sm = faired_te[:]
+        for i in range(1, len(sm) - 1):
+            sm[i] = 0.25 * faired_te[i - 1] + 0.50 * faired_te[i] + 0.25 * faired_te[i + 1]
+        faired_te = sm
+
+    rings = []
+    radii = []
+    te_map = {}
+    arc = [math.radians(a) for a in (90, 60, 30, 0, -30, -60, -90)]
+    for z, y_te in zip(stations, faired_te):
+        yc = axis_y(z)
         te_map[z] = y_te
         xw = x_width(yc, z) or (-0.018, 0.018)
         xc = 0.5 * (xw[0] + xw[1])
@@ -1062,9 +1106,15 @@ def main() -> None:
             pitot_parts.append(o)
             continue
 
-        # 6i. External canopy framing bars (5 transverse arches d.x > 0.44 + 4 longitudinal rails d.y > 1.60)
+        # 6i. External canopy framing bars (exclude internal windscreen bolster/shelf & mid-windscreen arch)
         if mn.z > 0.36 and -1.78 < mn.y and mx.y < 0.14 and abs(c.x) < 0.38 and (d.x > 0.44 or d.y > 1.60):
-            canopy_frame_parts.append(o)
+            is_ws_bolster = (d.z < 0.08 and mn.y > -0.26 and mx.y < 0.01)
+            is_ws_mid_arch = (-0.26 < c.y < -0.16 and d.y < 0.08)
+            if is_ws_bolster or is_ws_mid_arch:
+                bpy.data.objects.remove(o, do_unlink=True)
+                discarded_decals_and_junk += 1
+            else:
+                canopy_frame_parts.append(o)
             continue
 
         # Everything else (ALL floating 3D stars / "18" / white stripes / raw cockpit junk / asymmetric cowl trough) -> STRIP!
@@ -1267,6 +1317,20 @@ def main() -> None:
     ws_frame_mesh, cf_aft_tmp = bisect_split(
         cframe_all, "WindscreenFrame", "CfAftTmp", (0.0, CANOPY_WS_BOW_Y, 0.0), (0.0, 1.0, 0.0), col_ext
     )
+    # Strip any stray internal bolster/mid-arch/high-side-bar faces spanning the clear blown windscreen
+    # opening (-0.345 < y < 0.010, z > 0.565), preserving the rear bow, front foot rim, and lower sill rails.
+    bm_ws = bmesh.new()
+    bm_ws.from_mesh(ws_frame_mesh.data)
+    drop_ws = [
+        f for f in bm_ws.faces
+        if -0.345 < f.calc_center_median().y < 0.010 and f.calc_center_median().z > 0.565
+    ]
+    if drop_ws:
+        bmesh.ops.delete(bm_ws, geom=drop_ws, context="FACES")
+        bm_ws.to_mesh(ws_frame_mesh.data)
+        ws_frame_mesh.data.update()
+    bm_ws.free()
+
     hood_frame_mesh, rear_frame_mesh = bisect_split(
         cf_aft_tmp, "CanopyHoodFrame", "RearCanopyFrame", (0.0, CANOPY_HOOD_AFT_Y, 0.0), (0.0, 1.0, 0.0), col_ext
     )
@@ -1277,8 +1341,27 @@ def main() -> None:
     # 12. Propeller (Spinner + 3-blade VISh-105SV scaled radially to exact 3.00 m diameter)
     # -----------------------------------------------------------------------
     prop_blades = join_objects(prop_blades_parts, "PropellerBlades", col_ext)
-    decimate(prop_blades, 0.35)
     prop_hub = Vector((0.0, obj_center(prop_blades).y, obj_center(spinner_obj).z))
+    # Weld split front/back blade halves and strip internal transverse tip-band cap discs
+    # before light decimation so blade tips have crisp, artifact-free normals.
+    weld_and_orient(prop_blades, dist=0.002)
+    bm_pb = bmesh.new()
+    bm_pb.from_mesh(prop_blades.data)
+    bm_pb.normal_update()
+    drop_pb = []
+    for f in bm_pb.faces:
+        fc = f.calc_center_median()
+        rad = Vector((fc.x - prop_hub.x, 0.0, fc.z - prop_hub.z))
+        r_len = rad.length
+        if 0.45 < r_len < 1.42 and abs(f.normal.dot(rad / r_len)) > 0.85:
+            drop_pb.append(f)
+    if drop_pb:
+        bmesh.ops.delete(bm_pb, geom=drop_pb, context="FACES")
+    bmesh.ops.recalc_face_normals(bm_pb, faces=bm_pb.faces)
+    bm_pb.to_mesh(prop_blades.data)
+    bm_pb.free()
+    prop_blades.data.update()
+    decimate(prop_blades, 0.72)
     # Scale blades radially in (X, Z) around prop_hub to exact R = 1.500 m (3.00 m VISh-105SV)
     cur_r = max(math.hypot(v.co.x - prop_hub.x, v.co.z - prop_hub.z) for v in prop_blades.data.vertices)
     if cur_r > 0.5:
