@@ -567,6 +567,10 @@ public static class SingleMissionScenarioModel
         double vEstMax = System.Math.Cbrt(
             DeterministicMath.Max((0.78 * totalPowerW) / (0.5 * rho * area * cd0), 1.0));
         double safeCruiseCap = DeterministicMath.Max(ComputeApproachSpeedMs(definition) * 1.25, vEstMax * 0.82);
+        if (definition.VneIasMs > 0.0)
+        {
+            safeCruiseCap = DeterministicMath.Min(safeCruiseCap, definition.VneIasMs * 0.80);
+        }
         return DeterministicMath.Min(baseSpeed, safeCruiseCap);
     }
 
@@ -591,7 +595,8 @@ public static class SingleMissionScenarioModel
         double tasScale = DeterministicMath.Sqrt(SeaLevelAirDensityKgM3 / rho);
 
         double cleanStallSl = ComputeFlappedStallSpeedMs(definition, flaps: 0.0);
-        double minSafeTas = DeterministicMath.Max(cleanStallSl * 1.45 * tasScale, 60.0);
+        double minSafeFloor = definition.VneIasMs > 0.0 && definition.VneIasMs < 80.0 ? 28.0 : 60.0;
+        double minSafeTas = DeterministicMath.Max(cleanStallSl * 1.45 * tasScale, minSafeFloor);
         double maxSafeTas = definition.VneIasMs > 50.0
             ? definition.VneIasMs * 0.80 * tasScale
             : 250.0;

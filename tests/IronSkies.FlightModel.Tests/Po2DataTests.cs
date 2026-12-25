@@ -2,7 +2,9 @@ using IronSkies.FlightModel.Aero;
 using IronSkies.FlightModel.Aircraft;
 using IronSkies.FlightModel.Atmosphere;
 using IronSkies.FlightModel.Combat;
+using IronSkies.FlightModel.Control;
 using IronSkies.FlightModel.Math;
+using IronSkies.Game;
 
 namespace IronSkies.FlightModel.Tests;
 
@@ -128,6 +130,70 @@ public sealed class Po2DataTests
         Assert.Equal("vvs-shkas", rear.Gun.BeltId);
         Assert.Equal("crew_gunner", rear.CrewMemberId);
         Assert.NotEmpty(rear.Occlusion);
+    }
+
+    [Fact]
+    public void AirborneSpawnSpeed_StaysSafelyBelowVneWithoutStructuralFailure()
+    {
+        AircraftDefinition d = AircraftLoader.LoadFromDirectory(Dir());
+        double cleanStallSl = SingleMissionScenarioModel.ComputeFlappedStallSpeedMs(d, flaps: 0.0);
+        double[] altitudes = { 200.0, 600.0, 1500.0, 2000.0, 2600.0, 3000.0, 5000.0 };
+        SingleMissionScenarioId[] scenarios =
+        {
+            SingleMissionScenarioId.FreeFlight,
+            SingleMissionScenarioId.FighterSweep,
+            SingleMissionScenarioId.Strike,
+            SingleMissionScenarioId.BomberIntercept,
+        };
+
+        foreach (SingleMissionScenarioId id in scenarios)
+        {
+            SingleMissionScenarioSpec scenario = SingleMissionScenarioModel.Get(id);
+            foreach (double altM in altitudes)
+            {
+                double tas = SingleMissionScenarioModel.ComputeAirborneSpawnSpeedMs(scenario, d, altM);
+                double rho = DeterministicMath.Max(Isa.Sample(altM).DensityKgM3, 0.22);
+                double tasScale = DeterministicMath.Sqrt(SingleMissionScenarioModel.SeaLevelAirDensityKgM3 / rho);
+                double stallTas = cleanStallSl * tasScale;
+                double vneCapTas = d.VneIasMs * tasScale * 0.90;
+
+                Assert.True(tas > stallTas * 1.15,
+                    $"po2 {id} @ {altM:0}m: TAS {tas:F1} m/s too close to stall {stallTas:F1} m/s");
+                Assert.True(tas < vneCapTas,
+                    $"po2 {id} @ {altM:0}m: TAS {tas:F1} m/s exceeds 90% Vne TAS {vneCapTas:F1} m/s");
+            }
+        }
+
+        // Verify 5 seconds of airborne start at 2000 m stays structurally intact (no overspeed wing rip).
+        double spawnTas = SingleMissionScenarioModel.ComputeAirborneSpawnSpeedMs(
+            SingleMissionScenarioModel.Default, d, 2000.0);
+        var sim = new AircraftSimulator(d, AircraftState.CreateAirborne(d, 2000.0, spawnTas, 0.0));
+        AirborneTrimResult trim = AirborneSpawnTrimmer.SolveAndSettle(
+            sim, 0.0, spawnTas, 0.0, 0.0, 0.0, 0.85, 0.5);
+        var ctrl = new Controls(
+            Throttle: trim.Throttle,
+            Elevator: 0.0,
+            Aileron: 0.0,
+            Rudder: 0.0,
+            Flaps: 0.0,
+            GearDown: 1.0,
+            Radiator: 0.5,
+            TrimElevator: trim.TrimElevator,
+            TrimAileron: trim.TrimAileron,
+            TrimRudder: trim.TrimRudder,
+            Mixture: 0.85);
+        for (int i = 0; i < 600; i++)
+        {
+            sim.Step(ctrl, 1.0 / 120.0);
+            Assert.False(sim.AirframeDamage.IsDetached(AirframePartId.WingOuterL),
+                $"Left outer wing detached at step {i} (V={sim.State.VelocityEnu.Length:F1} m/s)");
+            Assert.False(sim.AirframeDamage.IsDetached(AirframePartId.WingOuterR),
+                $"Right outer wing detached at step {i} (V={sim.State.VelocityEnu.Length:F1} m/s)");
+            Assert.False(sim.AirframeDamage.IsDetached(AirframePartId.WingInnerL),
+                $"Left inner wing detached at step {i} (V={sim.State.VelocityEnu.Length:F1} m/s)");
+            Assert.False(sim.AirframeDamage.IsDetached(AirframePartId.WingInnerR),
+                $"Right inner wing detached at step {i} (V={sim.State.VelocityEnu.Length:F1} m/s)");
+        }
     }
 
     private static double SolveAlpha(AircraftDefinition d, double cl)

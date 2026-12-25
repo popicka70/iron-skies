@@ -219,7 +219,10 @@ public partial class Main : Node3D
         Vec3 forward = _sim.State.Orientation.Rotate(Vec3.UnitX);
         Vec3 right = _sim.State.Orientation.Rotate(Vec3.UnitY);
         double heading = System.Math.Atan2(forward.X, forward.Y);
-        double baseSpeed = System.Math.Max(120.0, _sim.State.VelocityEnu.Length);
+        bool lowVneWingman = _definition.VneIasMs > 0.0 && _definition.VneIasMs * 0.80 < 120.0;
+        double baseSpeed = lowVneWingman
+            ? _sim.State.VelocityEnu.Length
+            : System.Math.Max(120.0, _sim.State.VelocityEnu.Length);
 
         for (int i = 0; i < _wingmanCount; i++)
         {
@@ -232,11 +235,13 @@ public partial class Main : Node3D
             double wingAltitude = _wingmenTrail
                 ? position.Z + altOffset
                 : System.Math.Max(position.Z + altOffset, localGround + 250.0);
-            double wingSpeed = _wingmenTrail
-                ? baseSpeed
-                : System.Math.Max(
-                    baseSpeed,
-                    SinglePlayerMissionSettingsModel.ScaleAiSpeedForAltitude(120.0, wingAltitude));
+            double wingSpeed = lowVneWingman
+                ? SingleMissionScenarioModel.ComputeAirborneSpawnSpeedMs(_scenario, _definition, wingAltitude)
+                : _wingmenTrail
+                    ? baseSpeed
+                    : System.Math.Max(
+                        baseSpeed,
+                        SinglePlayerMissionSettingsModel.ScaleAiSpeedForAltitude(120.0, wingAltitude));
             AircraftState state = AircraftState.CreateAirborne(
                 _definition,
                 wingAltitude,
@@ -643,7 +648,9 @@ public partial class Main : Node3D
             double altitude = closeSpawn
                 ? System.Math.Max(playerAltitude + (i - (_banditCount - 1) * 0.5) * 80.0, ground + 150.0)
                 : System.Math.Max(playerAltitude + 300.0, ground + 400.0) + i * 80.0;
-            double enemySpeed = SinglePlayerMissionSettingsModel.ScaleAiSpeedForAltitude(130.0, altitude);
+            double enemySpeed = _aiDefinition.VneIasMs > 0.0 && _aiDefinition.VneIasMs * 0.80 < 130.0
+                ? SingleMissionScenarioModel.ComputeAirborneSpawnSpeedMs(_scenario, _aiDefinition, altitude)
+                : SinglePlayerMissionSettingsModel.ScaleAiSpeedForAltitude(130.0, altitude);
 
             AircraftState state = AircraftState.CreateAirborne(
                 _aiDefinition, altitude, enemySpeed, enemyHeading, east, north);

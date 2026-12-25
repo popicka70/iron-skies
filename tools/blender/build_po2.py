@@ -67,8 +67,8 @@ AIRCRAFT_ID = "po2"
 SPAN = 11.40
 LENGTH = 8.17
 
-DEFAULT_SOURCE_GLB = (
-    "/home/pavel/.cache/iron-skies/sketchfab-eastern-front-20261225/polikarpov_po-2.glb"
+DEFAULT_SOURCE_GLB = os.path.expanduser(
+    "~/.cache/iron-skies/sketchfab-eastern-front-20261225/polikarpov_po-2.glb"
 )
 
 # Raw mgg8 GLB faces -Y pitched nose-up 13.11 deg on Y=0 ground plane.
