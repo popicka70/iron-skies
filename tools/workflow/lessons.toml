@@ -1,0 +1,230 @@
+# Lessons ledger: what went wrong in the agent workflow, what stops it, and how we check that it did.
+#
+# Read by tools/workflow/hook.py (enforces [lesson.guard] before each Bash call) and by
+# tools/workflow/retro.py (measures every lesson in the session transcripts, before and after `since`).
+# How to change it: docs/wiki/agent-workflow-loop.md. No transcript quotes here, the repo is public.
+#
+# stage:  doc -> tool -> guard/gate. If the scorecard says "not working", move up a stage.
+# detect: error = tool error text, user = owner message, command = Bash text (all regex).
+#         A lesson with a guard is measured by its guard rule and needs no detect.
+# guard:  match/unless = regex on one simple command (heredocs and quoted text are already removed).
+#         when = "wait-loop" | "pipe-then-chain" | "on-main". block/allow are the rule's tests.
+
+[[lesson]]
+id = "wait-by-process-name"
+title = "Wait loops that search processes by name match themselves or miss the end"
+stage = "guard"
+since = 2026-12-26
+fix = "tools/workflow/jobs.py starts, adopts and waits by PID"
+[lesson.guard]
+match = '^(pgrep|pkill)\b|^ps\b'
+unless = '^pgrep( -\w+)* -\w*x'
+when = "wait-loop"
+message = """Do not wait with pgrep/ps in a loop: the pattern matches this shell, or misses the end of the job.
+Start it with `python3 tools/workflow/jobs.py start <name> -- <cmd>` and use `jobs.py wait <name>`;
+for a process that already runs use `jobs.py adopt <name> --pid <pid>` first."""
+block = [
+  'while pgrep -f "build_structures" >/dev/null; do sleep 60; done',
+  'until ! pgrep -fa "^agy .*r34" ; do sleep 5; done',
+  'while [ -n "$(pgrep -f run_gates)" ]; do sleep 5; done',
+  "ssh -n pavel@pop9 'while pgrep -f build_structures; do sleep 30; done'",
+  "timeout 500 bash -c 'while pgrep -f x.sh; do sleep 5; done'",
+]
+allow = [
+  'while kill -0 "$PID" 2>/dev/null; do sleep 5; done; pgrep -fa "^godot "',
+  'until grep -q done build.log; do sleep 5; done',
+  'git commit -m "docs: never write while pgrep -f x; do sleep 1; done"',
+]
+
+[[lesson]]
+id = "unanchored-process-match"
+title = "pgrep -f / pkill -f without an anchor also matches the calling shell"
+stage = "guard"
+since = 2026-12-26
+fix = "anchor with ^ or bracket one letter; stop own jobs with jobs.py stop"
+[lesson.guard]
+match = '^(pgrep|pkill)\b.* -\w*f'
+unless = '''['" ](\^|\\?\[)'''
+message = """This pattern also matches the shell that runs it. Anchor it (`pgrep -fa '^godot '`) or bracket a letter
+(`'[g]odot'`). To stop a job of your own use `python3 tools/workflow/jobs.py stop <name>`."""
+block = ['pgrep -fa "godot.*europe-1944"', 'pkill -f step12.sh', 'pgrep -af "locked_build|godot --path" | head']
+allow = ["pgrep -fa '^godot '", "pkill -f '[s]tep12b.sh'", 'pgrep -x godot', 'pgrep -fa "^agy |^opencode run"']
+
+[[lesson]]
+id = "broad-git-add"
+title = "Staging the whole tree picks up generated files (145 .uid files once)"
+stage = "guard"
+since = 2026-12-26
+fix = "stage explicit paths and read git diff --cached --stat"
+[lesson.guard]
+match = '^git( -C \S+)? add( -\S+)* ?(\.|:/|\*)?$'
+unless = ' (-u|--update|-p|--patch|-n|--dry-run|--help)( |$)'
+message = """Stage explicit paths: `git add <file or directory> ...`, then check `git diff --cached --stat`.
+`git add -A <directory>` is fine; the whole tree is not (Godot writes .uid, .import and bus-layout files)."""
+block = ['git add -A', 'git add . && git commit -m x', 'git -C ../wt add --all', 'git add -A && git status']
+allow = ['git add -A src docs', 'git add tools/a.py', 'git add -u', 'git add -A --dry-run', "python3 - <<'E'\ngit add -A\nE"]
+
+[[lesson]]
+id = "commit-all"
+title = "git commit -a includes tracked files that Godot rewrote"
+stage = "guard"
+since = 2026-12-26
+fix = "commit staged paths, or git commit -m ... -- <paths>"
+[lesson.guard]
+match = '^git( -C \S+)?( -c \S+)* commit\b.*? (--all|-[a-z]*a[a-z]*)( |$)'
+unless = '^git( -C \S+)?( -c \S+)* commit( -[b-z]+)* -[b-z]*m '
+message = """Do not use `git commit -a`: Godot rewrites tracked .import and bus-layout files.
+Use `git add <paths>` and `git commit -m ...`, or `git commit -m ... -- <paths>`."""
+block = ['git commit -qam "docs: x"', 'git commit -a -m x', 'git commit --all -m x']
+allow = ['git commit -m "fix: run with -a flag"', 'git commit -q --amend --no-edit', 'git commit -qm "x" -- a.md', 'git commit -q -m "drop -a from docs"']
+
+[[lesson]]
+id = "push-to-main"
+title = "main is changed by pull request only"
+stage = "guard"
+since = 2026-12-26
+fix = "gh pr create, then gh pr merge when the gate is green"
+[lesson.guard]
+match = '^git( -C \S+)? push\b.* (origin|\S*github\.com\S*) (.* )?(\S*:)?(refs/heads/)?main( |$)'
+unless = ' (--dry-run|-n)( |$)'
+message = """main takes pull requests only: push the branch, `gh pr create`, run the gate, then
+`gh pr merge <n> --merge --match-head-commit <sha>`."""
+block = ['git push origin main', 'git push -q origin HEAD:main', 'cd x && git push origin d771eee4:main 2>&1']
+allow = ['git push -u origin feature/x', 'git push -q pavel@pop9:github/iron-skies main:refs/heads/orch-main', 'git push origin feature/main-menu']
+
+[[lesson]]
+id = "force-push"
+title = "Published history is never rewritten"
+stage = "guard"
+since = 2026-12-26
+fix = "merge origin/main into the branch and add commits on top"
+[lesson.guard]
+match = '^git( -C \S+)? push\b(?=.* (origin|\S*github\.com\S*)( |$)).* (--force\S*|-f|\+\S+)( |$)'
+message = "Never rewrite published history. Merge origin/main into the branch and add new commits."
+block = ['git push --force origin feature/x', 'git push origin +feature/x', 'git push -f origin feature/x']
+allow = ['git push origin feature/x', 'git push -u origin feature/force-feedback']
+
+[[lesson]]
+id = "commit-on-main"
+title = "Work belongs in a worktree and branch, not in the owner's checkout on main"
+stage = "guard"
+since = 2026-12-26
+fix = "tools/new_worktree.sh <lane> <branch>"
+[lesson.guard]
+match = '^git( -C \S+)?( -c \S+)* commit\b'
+when = "on-main"
+message = "This checkout is on main. Use `tools/new_worktree.sh <lane> feature/<topic>` and commit there."
+block = ['git commit -m x']
+allow = ['git log -1']
+
+[[lesson]]
+id = "gate-exit-code-lost"
+title = "A pipe hides the exit code of the gate, and the next step runs after a failure"
+stage = "guard"
+since = 2026-12-26
+fix = "run the gate alone, or set -o pipefail; look for GATE PASSED"
+[lesson.guard]
+match = '(^|/| )(run_gates\.sh|check_\w+\.(py|sh)|run_python_tests\.py)\b|^dotnet (test|build)\b'
+when = "pipe-then-chain"
+message = """The pipe hides this command's exit code, so `&&` continues after a failure.
+Put `set -o pipefail;` first, or run the check on its own."""
+block = ['tools/run_gates.sh --changed origin/main | tail -5 && gh pr merge 3', 'dotnet build x.csproj 2>&1 | tail -1 && godot --version']
+allow = ['set -o pipefail; tools/run_gates.sh | tail -5 && gh pr merge 3', 'tools/run_gates.sh | tail -5', 'tools/run_gates.sh && gh pr merge 3', 'tools/run_gates.sh | grep -q "GATE PASSED" && gh pr merge 3']
+
+[[lesson]]
+id = "installed-terrain-delete"
+title = "Installed terrain bundles take hours to rebuild and are not in Git"
+stage = "guard"
+since = 2026-12-26
+fix = "move the old bundle to ~/.cache/iron-skies/backup/<timestamp>/ first"
+[lesson.guard]
+match = '^rm\b.* -\w*[rR]\w* .*assets/terrain(/|\b)|^rm\b.* -\w*[rR]\w* \S*reference-photos'
+local_only = false
+message = """Installed terrain and reference photos are not in Git (the ukraine-west bundle was lost this way).
+Move it instead: `mkdir -p ~/.cache/iron-skies/backup/<timestamp> && mv <dir> ~/.cache/iron-skies/backup/<timestamp>/`."""
+block = ['rm -rf game/assets/terrain/czechia-1944/structures', 'cd x && rm -r $M/game/assets/terrain/$r', 'rm -rf reference-photos']
+allow = ['rm -rf build/terrain-review', 'mv game/assets/terrain/a/structures ~/.cache/iron-skies/backup/x/', 'rm game/assets/terrain/a/x.import']
+
+[[lesson]]
+id = "godot-owner-profile"
+title = "Godot without an absolute XDG_DATA_HOME uses and changes the owner's settings"
+stage = "guard"
+since = 2026-12-26
+fix = 'XDG_DATA_HOME="$PWD/build/gates/xdg" godot ...'
+[lesson.guard]
+match = '^(\S*/)?godot\b'
+unless = ' (--version|--help|-h)( |$)'
+unless_env_abs = "XDG_DATA_HOME"
+message = """Set an absolute profile first: `XDG_DATA_HOME="$PWD/build/gates/xdg" godot ...`. Without it Godot reads
+and writes the owner's settings.cfg. To start the game for the owner use tools/launch.sh."""
+block = ['godot --headless --path game --import', 'timeout 90 godot --path game', 'XDG_DATA_HOME=build/xdg godot --path game']
+allow = ['XDG_DATA_HOME="$PWD/build/gates/xdg" godot --headless --path game --import', 'export XDG_DATA_HOME=/tmp/x; flock /tmp/l godot --path game', 'godot --version', 'tools/launch.sh', 'which godot']
+
+[[lesson]]
+id = "sudo-needs-owner"
+title = "sudo cannot ask for a password here"
+stage = "guard"
+since = 2026-12-26
+fix = "give the owner the command for a separate terminal"
+[lesson.guard]
+match = '^sudo\b'
+unless = '^sudo( -\S+)* -n\b'
+local_only = true
+message = "sudo cannot prompt here, and neither can the `!` prefix. Give the owner the exact command for a separate terminal."
+block = ['sudo dnf install x']
+allow = ['sudo -n true', "ssh pavel@pop9 'sudo dnf install x'"]
+
+[[lesson]]
+id = "owner-asks-for-status"
+title = "The owner has to ask whether work runs, is merged or is rebuilt"
+stage = "tool"
+since = 2026-12-26
+fix = "tools/workflow/status.py; final reports state merged, rebuilt and still running"
+[lesson.detect]
+user = '\b(is|are|was) .{0,60}\b(progressing|stall|still running|rebuilt|persisted|stale)\b|did it stall|what.{0,12} (is )?running|how (is|are) .{0,40}(doing|progressing)|\bunmerged\b|when will it be merged|leave some branches'
+
+[[lesson]]
+id = "owner-finds-defect"
+title = "The owner sees a defect that our review and gates did not report"
+stage = "tool"
+since = 2026-12-26
+fix = "closed-loop referee refuses a change that makes any metric worse; second reviewer without the author's conclusion"
+[lesson.detect]
+user = "do(es)? not belong|visual flaws?|\\bis (just )?(plain )?wrong|probably the wrong|are just plain wrong|i'?m not seeing|not what i see|strange .{0,40}instead"
+
+[[lesson]]
+id = "stale-artifact"
+title = "A build that failed early leaves the old output, and the old output gets judged"
+stage = "tool"
+since = 2026-12-26
+fix = "loop.py compares artifact hashes; status.py reports a stale game assembly"
+[lesson.detect]
+error = 'geometry != shipped GLB|rebuild the cockpit first'
+user = 'wrong (icon|binary)|not seeing the .{0,40}(menu|change)'
+
+[[lesson]]
+id = "system-python-missing-module"
+title = "Scripts that need a Python module this machine does not have"
+stage = "doc"
+since = 2026-12-26
+fix = "module list in AGENTS.md, Agent environment"
+[lesson.detect]
+error = "ModuleNotFoundError: No module named '(pyproj|rasterio|cv2|numpy|PIL|osmium|shapely|scipy)"
+
+[[lesson]]
+id = "nvidia-tools-on-amd"
+title = "nvidia-smi on a machine with an AMD card"
+stage = "doc"
+since = 2026-12-26
+fix = "the GPU is AMD (AGENTS.md, Agent environment)"
+[lesson.detect]
+error = 'nvidia-smi: command not found'
+
+[[lesson]]
+id = "permission-stall"
+title = "Work stops because the authority to merge or push was not clear"
+stage = "doc"
+since = 2026-12-26
+fix = "standing authority in AGENTS.md: merge own pull requests when the gate is green"
+[lesson.detect]
+error = 'Permission for this action was denied by the Claude Code auto mode'

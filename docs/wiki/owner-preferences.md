@@ -55,6 +55,7 @@ Standing owner decisions collected from direct feedback. Update or replace bulle
 
 ## Owner Feedback & Lessons Learned
 
+- **Full autonomy and a workflow that improves itself (owner, 2026-12-25):** do not ask for review of single decisions. Agents evaluate what works and what hinders, change the workflow and merge it ([`agent-workflow-loop.md`](agent-workflow-loop.md)). Say without being asked what is merged, rebuilt and still running: questions like "is it progressing?", "is it rebuilt?" and "why is it unmerged?" were the most common interruptions.
 - **Model routing by strength (explicit owner preference):**
   - Use **Claude** for 3D cockpit geometry, spatial alignment (`cockpits`, `gunsights`, `refraction`), complex landmarks (e.g. Slovakian landmarks), and high-reasoning physics audits (landing physics / ADR-0018).
   - Use capable agents over small local models when visual quality matters; only inspect downscaled screenshots (`<= 1200 px`).

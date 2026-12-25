@@ -1,0 +1,189 @@
+"""Tests of the job runner and the closed-loop referee (tools/workflow)."""
+
+from __future__ import annotations
+
+import contextlib
+import io
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+from unittest import mock
+
+ROOT = Path(__file__).resolve().parents[2]
+WORKFLOW = ROOT / "tools" / "workflow"
+sys.path.insert(0, str(WORKFLOW))
+
+import jobs  # noqa: E402
+import loop  # noqa: E402
+
+DEFINITION = """
+goal = "small"
+params = ["name"]
+scope = ["src/**", "tools/check_*", "out.bin"]
+checks = ["! grep -q bad src/{name}.txt"]
+[build]
+command = "if [ -f skip ]; then exit 0; fi; cp src/{name}.txt build/out.bin"
+artifacts = ["build/out.bin"]
+[[metric]]
+id = "size"
+command = "wc -c < build/out.bin"
+pattern = '(\\d+)'
+goal = "min"
+target = 2
+primary = true
+[[metric]]
+id = "lines"
+command = "wc -l < build/out.bin"
+pattern = '(\\d+)'
+goal = "min"
+[limits]
+stall = 3
+"""
+
+
+class JobTests(unittest.TestCase):
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.env = {**os.environ, "IRON_SKIES_JOBS": tmp.name}
+        patch = mock.patch.object(jobs, "JOBS", Path(tmp.name))
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def cli(self, *args: str) -> subprocess.CompletedProcess[str]:
+        return subprocess.run([sys.executable, str(WORKFLOW / "jobs.py"), *args],
+                              capture_output=True, text=True, env=self.env, timeout=30)
+
+    def test_wait_returns_the_exit_code_and_the_log_is_kept(self) -> None:
+        self.assertEqual(self.cli("start", "a", "--", "bash", "-c", "echo hello; exit 7").returncode, 0)
+        p = self.cli("wait", "a", "--poll", "0.05")
+        self.assertEqual((p.returncode, p.stdout), (7, "a: ended, exit 7\n"))
+        self.assertEqual((jobs.JOBS / "a" / "log").read_text(), "hello\n")
+
+    def test_a_waiter_does_not_wait_for_itself(self) -> None:
+        self.cli("start", "same-name", "--", "true")
+        started = time.monotonic()
+        subprocess.run(["bash", "-c", f"{sys.executable} {WORKFLOW}/jobs.py wait same-name --poll 0.05"],
+                       env=self.env, timeout=10, check=True, stdout=subprocess.DEVNULL)
+        self.assertLess(time.monotonic() - started, 5)
+
+    def test_timeout_second_start_and_stop(self) -> None:
+        self.cli("start", "b", "--", "sleep", "60")
+        self.assertEqual(self.cli("wait", "b", "--timeout", "0.2", "--poll", "0.05").returncode, 124)
+        self.assertEqual(self.cli("start", "b", "--", "true").returncode, 3)
+        self.assertIn("running", self.cli("status").stdout)
+        self.assertEqual(self.cli("stop", "b").returncode, 0)
+        self.assertNotEqual(jobs.state_of("b")[0], "running")
+
+    def test_killed_job_is_lost_and_a_reused_pid_is_not_the_job(self) -> None:
+        self.cli("start", "c", "--", "sleep", "60")
+        job = jobs.read_job("c")
+        os.killpg(job["pid"], 9)
+        self.assertEqual(self.cli("wait", "c", "--poll", "0.05").returncode, 1)
+        self.assertEqual(jobs.state_of("c"), ("lost", None))
+        jobs.write_json(jobs.JOBS / "c" / "job.json", {**job, "pid": os.getpid()})
+        self.assertEqual(jobs.state_of("c")[0], "lost")
+
+    def test_adopted_process_is_watched_but_not_stopped(self) -> None:
+        with subprocess.Popen(["sleep", "60"]) as proc:
+            self.cli("adopt", "d", "--pid", str(proc.pid))
+            self.assertEqual(jobs.state_of("d")[0], "running")
+            self.assertEqual(self.cli("stop", "d").returncode, 1)
+            proc.kill()
+        self.assertEqual(jobs.state_of("d")[0], "ended")
+
+
+class LoopTests(unittest.TestCase):
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name) / "repo"
+        definitions = Path(tmp.name) / "loops"
+        for d in (self.root / "src", self.root / "build", definitions):
+            d.mkdir(parents=True)
+        (definitions / "t.toml").write_text(DEFINITION)
+        for name, value in (("DEFINITIONS", definitions), ("STATE_DIR", Path(tmp.name) / "state")):
+            patch = mock.patch.object(loop, name, value)
+            patch.start()
+            self.addCleanup(patch.stop)
+        self.addCleanup(os.chdir, os.getcwd())
+        os.chdir(self.root)
+        self.source = self.root / "src" / "a.txt"
+        self.source.write_text("12345678\n")
+        (self.root / ".gitignore").write_text("build/\nskip\n")
+        for args in (["init", "-q", "-b", "main"], ["config", "user.email", "t@example.invalid"],
+                     ["config", "user.name", "t"], ["config", "commit.gpgsign", "false"],
+                     ["add", "src", ".gitignore"], ["commit", "-q", "-m", "start"]):
+            subprocess.run(["git", *args], check=True)
+        self.assertEqual(self.run_loop("start", "t", "--set", "name=a")[0], loop.PROBLEM)  # on main
+        subprocess.run(["git", "switch", "-q", "-c", "feature/x"], check=True)
+        self.assertEqual(self.run_loop("start", "t", "--set", "name=a")[0], loop.KEEP)
+
+    def run_loop(self, *args: str) -> tuple[int, str]:
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+            code = loop.main(list(args))
+        return code, out.getvalue()
+
+    def step(self, text: str) -> tuple[int, str]:
+        self.source.write_text(text)
+        return self.run_loop("step", "-m", "try")
+
+    def commits(self) -> int:
+        return int(subprocess.check_output(["git", "rev-list", "--count", "HEAD"]))
+
+    def test_better_is_committed_and_the_goal_ends_the_loop(self) -> None:
+        self.assertEqual(self.step("1234\n")[0], loop.KEEP)
+        code, out = self.step("1\n")
+        self.assertEqual((code, self.commits()), (loop.KEEP, 3))
+        self.assertIn("DONE", out)
+        self.assertIn("| best |", self.run_loop("report")[1])
+
+    def test_worse_or_failing_check_is_undone_and_saved(self) -> None:
+        for text, why in (("123456789\n", "worse: size"), ("1\n2\n3\n", "worse: lines"), ("bad\n", "check failed")):
+            code, out = self.step(text)
+            self.assertIn(why, out)
+            self.assertIn(code, (loop.REVERT, loop.STOP))
+            self.assertEqual(self.source.read_text(), "12345678\n")
+        self.assertEqual((code, self.commits()), (loop.STOP, 1), "three steps without improvement end the loop")
+        saved = list((loop.STATE_DIR / "loops").glob("*/1/src/a.txt"))
+        self.assertEqual(saved[0].read_text(), "123456789\n")
+
+    def test_new_file_of_a_rejected_step_is_removed_but_saved(self) -> None:
+        (self.root / "src" / "new.txt").write_text("x")
+        self.step("1234567890\n")
+        self.assertFalse((self.root / "src" / "new.txt").exists())
+        self.assertTrue(list((loop.STATE_DIR / "loops").glob("*/1/src/new.txt")))
+
+    def test_stale_build_output_is_not_judged(self) -> None:
+        (self.root / "skip").touch()  # the build exits 0 without building
+        code, out = self.step("1\n")
+        self.assertEqual(code, loop.PROBLEM)
+        self.assertIn("did not change", out)
+        self.assertEqual(self.source.read_text(), "1\n", "a problem must not undo the work")
+
+    def test_gates_and_other_files_are_out_of_reach(self) -> None:
+        for rel in ("tools/check_size.py", "README.md"):
+            path = self.root / rel
+            path.parent.mkdir(exist_ok=True)
+            path.write_text("x")
+            code, out = self.step("1\n")
+            self.assertEqual(code, loop.PROBLEM)
+            self.assertIn(rel, out)
+            path.unlink()
+
+    def test_shipped_definitions_load(self) -> None:
+        with mock.patch.object(loop, "DEFINITIONS", WORKFLOW / "loops"):
+            for name, values in (("cockpit-geometry", {"aircraft": "a", "builder": "b"}),
+                                 ("frame-time", {"scenario": "s"}), ("allocations", {})):
+                loop.load_definition(name, values)
+            with self.assertRaises(loop.Problem):
+                loop.load_definition("cockpit-geometry", {"aircraft": "a; rm -rf x", "builder": "b"})
+
+
+if __name__ == "__main__":
+    unittest.main()

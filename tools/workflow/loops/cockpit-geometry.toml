@@ -1,0 +1,32 @@
+goal = "No measured cockpit geometry defect on one aircraft"
+# aircraft: gate id (tools/check_all_cockpits.sh). builder: the part of tools/blender/build_<builder>_cockpit.py.
+params = ["aircraft", "builder"]
+scope = [
+  "tools/blender/build_{builder}_cockpit.py",
+  "game/assets/aircraft/{aircraft}/model/{aircraft}_cockpit*",
+]
+
+[build]
+command = "flock /tmp/iron-skies-blender.lock blender --background --threads 6 --python-exit-code 1 --python tools/blender/build_{builder}_cockpit.py"
+artifacts = ["game/assets/aircraft/{aircraft}/model/{aircraft}_cockpit.glb"]
+
+[[metric]]
+id = "defects"
+command = "flock /tmp/iron-skies-blender.lock blender --background --threads 6 --python-exit-code 1 --python tools/blender/check_cockpit_geometry.py -- --aircraft {aircraft}"
+json = "build/cockpit_geometry/{aircraft}.json"
+key = ["defect_count"]
+goal = "min"
+target = 0
+primary = true
+
+[[metric]]
+id = "failures"
+json = "build/cockpit_geometry/{aircraft}.json"
+key = ["failure_count"]
+goal = "min"
+target = 0
+
+[limits]
+iterations = 25
+stall = 8
+hours = 8

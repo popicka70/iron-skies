@@ -1,0 +1,31 @@
+goal = "Fewer managed bytes per frame in combat, with and without the living world"
+params = []
+scope = ["game/scripts/**", "src/IronSkies.FlightModel/**"]
+checks = ["tools/run_gates.sh --only unittest,destruction,gunner"]
+
+[build]
+command = "dotnet build game/IronSkies.Game.csproj -v q -nologo"
+artifacts = ["game/.godot/mono/temp/bin/Debug/*.dll"]
+
+[[metric]]
+id = "bytes_per_frame"
+command = "tools/run_gates.sh --only alloc | tee build/loop-alloc.txt"
+pattern = 'avg_b_per_frame=([0-9.]+)'
+goal = "min"
+primary = true
+tolerance = 10
+min_gain = 10
+
+[[metric]]
+id = "living_world_bytes_per_frame"
+command = "cat build/loop-alloc.txt"
+pattern = 'living=([0-9.]+)'
+goal = "min"
+primary = true
+tolerance = 10
+min_gain = 10
+
+[limits]
+iterations = 15
+stall = 5
+hours = 6

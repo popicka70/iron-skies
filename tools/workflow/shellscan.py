@@ -1,0 +1,293 @@
+"""Split a Bash command line into the simple commands it runs.
+
+The workflow guard matches rules against real commands, so text inside heredocs, comments,
+commit messages and other quoted arguments must not count. This is a small scanner, not a full
+shell: when it cannot follow something it yields less, and the guard then lets the command pass.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+import os
+import re
+import shlex
+
+ASSIGN_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*\+?=")
+KEYWORDS = {"do", "then", "else", "elif", "if", "!", "{", "}", "time", "while", "until", "done", "fi"}
+SHELLS = {"bash", "sh", "zsh", "dash"}
+MAX_DEPTH = 6
+
+
+@dataclass
+class Command:
+    """One simple command with the context the guard rules need."""
+
+    argv: list[str]
+    env: dict[str, str] = field(default_factory=dict)
+    in_wait_loop: bool = False  # condition or body of while/until
+    piped: bool = False  # its output goes into a pipe
+    pipe_then_chain: bool = False  # ... and `&&` follows that pipeline, without pipefail
+    cwd: str | None = None  # None: not known
+    remote: bool = False  # runs through ssh
+
+    @property
+    def text(self) -> str:
+        """argv joined for matching; an argument with spaces stays quoted."""
+        return " ".join(shlex.quote(a) if re.search(r"\s", a) else a for a in self.argv)
+
+
+def _close_paren(s: str, i: int) -> int:
+    """Index of the `)` that closes a `$(` whose content starts at i."""
+    depth = 1
+    while i < len(s):
+        c = s[i]
+        if c == "\\":
+            i += 2
+            continue
+        if c == "'":
+            j = s.find("'", i + 1)
+            i = len(s) if j < 0 else j + 1
+            continue
+        if c == '"':
+            i += 1
+            while i < len(s) and s[i] != '"':
+                if s[i] == "\\":
+                    i += 1
+                elif s.startswith("$(", i):
+                    i = _close_paren(s, i + 2)
+                i += 1
+        elif c == "(":
+            depth += 1
+        elif c == ")":
+            depth -= 1
+            if depth == 0:
+                return i
+        i += 1
+    return len(s)
+
+
+def tokenize(s: str) -> tuple[list[tuple[str, str]], list[str]]:
+    """Return (tokens, command substitutions). Tokens are ('word', text) or ('op', operator)."""
+    tokens: list[tuple[str, str]] = []
+    subs: list[str] = []
+    heredocs: list[tuple[str, bool]] = []
+    word: list[str] | None = None
+    drop_next = False  # the next word is a redirection target
+    want_heredoc: bool | None = None  # next word is a heredoc delimiter (value: strip tabs)
+
+    def end_word() -> None:
+        nonlocal word, drop_next, want_heredoc
+        if word is None:
+            return
+        text = "".join(word)
+        word = None
+        if want_heredoc is not None:
+            heredocs.append((text, want_heredoc))
+            want_heredoc = None
+        elif drop_next:
+            drop_next = False
+        else:
+            tokens.append(("word", text))
+
+    i, n = 0, len(s)
+    while i < n:
+        c = s[i]
+        if c == "\\" and i + 1 < n:
+            if s[i + 1] != "\n":
+                word = (word or []) + [s[i + 1]]
+            i += 2
+        elif c == "'":
+            j = s.find("'", i + 1)
+            j = n if j < 0 else j
+            word = (word or []) + [s[i + 1:j]]
+            i = j + 1
+        elif c == '"':
+            word = word or []
+            i += 1
+            while i < n and s[i] != '"':
+                if s[i] == "\\" and i + 1 < n:
+                    word.append(s[i + 1])
+                    i += 2
+                elif s.startswith("$(", i):
+                    j = _close_paren(s, i + 2)
+                    subs.append(s[i + 2:j])
+                    word.append("$()")
+                    i = j + 1
+                else:
+                    word.append(s[i])
+                    i += 1
+            i += 1
+        elif s.startswith("$(", i):
+            j = _close_paren(s, i + 2)
+            subs.append(s[i + 2:j])
+            word = (word or []) + ["$()"]
+            i = j + 1
+        elif c == "`":
+            j = s.find("`", i + 1)
+            j = n if j < 0 else j
+            subs.append(s[i + 1:j])
+            word = (word or []) + ["$()"]
+            i = j + 1
+        elif c == "#" and word is None:
+            j = s.find("\n", i)
+            i = n if j < 0 else j
+        elif c == "\n":
+            end_word()
+            tokens.append(("op", ";"))
+            i += 1
+            for delim, strip_tabs in heredocs:
+                while i < n:
+                    j = s.find("\n", i)
+                    j = n if j < 0 else j
+                    line = s[i:j]
+                    i = j + 1
+                    if (line.lstrip("\t") if strip_tabs else line) == delim:
+                        break
+            heredocs.clear()
+        elif c in " \t\r":
+            end_word()
+            i += 1
+        elif c in "<>" or s.startswith("&>", i):
+            if word is not None and "".join(word).isdigit():
+                word = None  # file descriptor number
+            end_word()
+            m = re.compile(r"<<<|<<-?|&>>?|>>|>\||[<>]&(?:\d+|-)?|[<>]").match(s, i)
+            op = m.group(0)
+            i = m.end()
+            if op in ("<<", "<<-"):
+                want_heredoc = op == "<<-"
+            elif not re.fullmatch(r"[<>]&(?:\d+|-)", op):
+                drop_next = True
+        elif c in ";&|()":
+            end_word()
+            op = next((o for o in ("&&", "||", ";;", "|&") if s.startswith(o, i)), c)
+            tokens.append(("op", "|" if op == "|&" else op))
+            i += len(op)
+        else:
+            word = (word or []) + [c]
+            i += 1
+    end_word()
+    return tokens, subs
+
+
+def _strip_wrappers(argv: list[str], env: dict[str, str]) -> list[str]:
+    """Remove `VAR=x`, env, timeout, nohup, flock … so argv[0] is the program that matters."""
+    argv = list(argv)
+    while argv:
+        head = os.path.basename(argv[0])
+        if ASSIGN_RE.match(argv[0]):
+            key, value = argv.pop(0).split("=", 1)
+            env[key.rstrip("+")] = value
+        elif head in ("nohup", "setsid", "command", "exec", "stdbuf", "ionice", "env", "nice", "time"):
+            argv.pop(0)
+            while argv and argv[0].startswith("-"):
+                flag = argv.pop(0)
+                if flag in ("-n", "-u", "-c") and argv:
+                    argv.pop(0)
+        elif head in ("timeout", "flock"):
+            argv.pop(0)
+            while argv and argv[0].startswith("-"):
+                flag = argv.pop(0)
+                if flag in ("-k", "-s", "-w", "-E") and argv:
+                    argv.pop(0)
+            if argv:
+                argv.pop(0)  # duration or lock file
+            if head == "flock" and argv and argv[0] == "-c":
+                argv = ["bash"] + argv
+        else:
+            break
+    return argv
+
+
+def _resolve_dir(path: str, cwd: str | None) -> str | None:
+    path = os.path.expanduser(path)
+    if path.startswith("$HOME"):
+        path = os.path.expanduser("~") + path[5:]
+    if "$" in path or "*" in path or path == "-":
+        return None
+    if os.path.isabs(path):
+        return os.path.normpath(path)
+    return os.path.normpath(os.path.join(cwd, path)) if cwd else None
+
+
+def scan(command: str, cwd: str | None = None, _loop: bool = False, _remote: bool = False,
+         _env: dict[str, str] | None = None, _depth: int = 0) -> list[Command]:
+    """All simple commands in a command line, in order, including nested shells."""
+    if _depth > MAX_DEPTH:
+        return []
+    tokens, subs = tokenize(command)
+    exported = dict(_env or {})
+    out: list[Command] = []
+    pipeline: list[Command] = []
+    loops: list[bool] = []
+    pipefail = False
+    argv: list[str] = []
+
+    def flush(op: str) -> None:
+        nonlocal argv, cwd, pipefail, pipeline
+        words, argv = argv, []
+        while words and words[0] in KEYWORDS:
+            kw = words.pop(0)
+            if kw in ("while", "until"):
+                loops.append(True)
+            elif kw == "done" and loops:
+                loops.pop()
+        found: list[Command] = []
+        if words and words[0] in ("for", "select", "case"):
+            if words[0] != "case":
+                loops.append(False)
+        elif words:
+            env = dict(exported)
+            args = _strip_wrappers(words, env)
+            in_loop = _loop or any(loops)
+            if not args:
+                exported.update(env)
+            else:
+                name = os.path.basename(args[0])
+                cmd = Command(args, env, in_loop, op == "|", False, cwd, _remote)
+                if name == "export":
+                    for a in args[1:]:
+                        if ASSIGN_RE.match(a):
+                            key, value = a.split("=", 1)
+                            exported[key] = value
+                elif name == "cd":
+                    cwd = _resolve_dir(args[1], cwd) if len(args) > 1 else os.path.expanduser("~")
+                elif name == "set" and "pipefail" in args:
+                    pipefail = "-o" in args or any(a.startswith("-") and a.endswith("o") for a in args)
+                found.append(cmd)
+                nested, remote = None, _remote
+                if name in SHELLS:
+                    flag = next((k for k, a in enumerate(args[1:], 1)
+                                 if re.fullmatch(r"-[a-z]*c", a)), None)
+                    if flag is not None and flag + 1 < len(args):
+                        nested = args[flag + 1]
+                elif name == "eval":
+                    nested = " ".join(args[1:])
+                elif name == "ssh":
+                    k = 1
+                    while k < len(args) and args[k].startswith("-"):
+                        k += 2 if args[k] in ("-o", "-i", "-p", "-l", "-F", "-J", "-L", "-R") else 1
+                    nested, remote = " ".join(args[k + 1:]), True
+                if nested:
+                    found += scan(nested, None if remote else cwd, in_loop, remote, env, _depth + 1)
+        out.extend(found)
+        pipeline.extend(found[:1])
+        if op != "|":
+            # `check | grep -q PASSED && next` tests the output on purpose.
+            tests_output = bool(pipeline) and re.match(r"[ef]?grep .*-\w*q", pipeline[-1].text)
+            if op == "&&" and len(pipeline) > 1 and not pipefail and not tests_output:
+                for cmd in pipeline[:-1]:
+                    cmd.pipe_then_chain = True
+            pipeline = []
+
+    for kind, text in tokens:
+        if kind == "word":
+            argv.append(text)
+        else:
+            flush(text)
+    flush(";")
+    # A substitution may sit in a loop condition; `while [ -n "$(pgrep -f x)" ]` waits as well.
+    waits = _loop or bool(re.search(r"(?:^|[\s;(])(?:while|until)\s", command))
+    for sub in subs:
+        out += scan(sub, cwd, waits, _remote, exported, _depth + 1)
+    return out
