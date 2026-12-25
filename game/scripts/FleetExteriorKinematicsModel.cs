@@ -92,6 +92,9 @@ public static partial class FleetExteriorKinematicsModel
     {
         public static readonly RadiatorSpec None =
             new(false, false, 0.0f, new HingeSpec(Vec3F.UnitX, Vec3F.Zero));
+
+        /// <summary>Starboard radiator hinge mirrored across aircraft YZ plane for dihedralled twin radiators.</summary>
+        public HingeSpec RightHinge => IsSingleCenter ? Hinge : Hinge.MirrorLeftToRightX();
     }
 
     /// <summary>
