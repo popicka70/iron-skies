@@ -852,6 +852,8 @@ public partial class Main : Node3D
             _maritimeVesselRenderer.SyncVessels(_vessels, maritimeAlpha, visualDt);
         }
 
+        StepAirTypePreload();
+
         // Keep bubble promotion, static rail cuts, AAA, and strategic facilities at 20 Hz.
         _livingWorldVisualAccumSec += delta;
         if (_livingWorldVisualAccumSec < 0.05)

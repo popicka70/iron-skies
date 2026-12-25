@@ -253,39 +253,27 @@ public sealed partial class AircraftVisual : Node3D
         return xform;
     }
 
-    /// <summary>
-    /// Grounds bay door heights against the actual GLB hull vertices when a data-authored
-    /// <c>bottomY</c> diverges from the exterior skin by more than 0.15 m, preventing floating
-    /// doors on bombers whose GLB origin sits differently from body CoG (including split-fuselage
-    /// hulls such as Wellington where belly skin lives in <c>FuselageCenter</c>/<c>FuselageRear</c>).
-    /// </summary>
-    private BombBaySpec ResolveGroundedBaySpec(BombBaySpec raw)
-    {
-        if (_model is null)
-        {
-            return raw;
-        }
+    private static readonly Dictionary<(string Aircraft, float ZMin, float ZMax, float HalfWidth),
+        (float MinY, float MaxY, int Hits)> s_bayHullCache = new();
 
+    /// <summary>Lowest and highest hull vertex inside the bay footprint, and how many there are.</summary>
+    private static (float MinY, float MaxY, int Hits) MeasureBayHull(Node3D model, BombBaySpec raw)
+    {
         float minY = float.PositiveInfinity;
         float maxY = float.NegativeInfinity;
         int hits = 0;
         for (int n = 0; n < BombBayHullNodes.Length; n++)
         {
-            if (_model.FindChild(BombBayHullNodes[n], true, false) is not MeshInstance3D hull
+            if (model.FindChild(BombBayHullNodes[n], true, false) is not MeshInstance3D hull
                 || hull.Mesh is not Mesh mesh)
             {
                 continue;
             }
 
-            Transform3D xform = GetTransformRelativeTo(_model, hull);
+            Transform3D xform = GetTransformRelativeTo(model, hull);
             for (int s = 0; s < mesh.GetSurfaceCount(); s++)
             {
-                var arrays = mesh.SurfaceGetArrays(s);
-                if (arrays.Count <= (int)Mesh.ArrayType.Vertex)
-                {
-                    continue;
-                }
-                var verts = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array();
+                Vector3[] verts = MeshReadback.ReadVertices(mesh, s);
                 for (int i = 0; i < verts.Length; i++)
                 {
                     Vector3 p = xform * verts[i];
@@ -299,6 +287,31 @@ public sealed partial class AircraftVisual : Node3D
             }
         }
 
+        return (minY, maxY, hits);
+    }
+
+    /// <summary>
+    /// Grounds bay door heights against the actual GLB hull vertices when a data-authored
+    /// <c>bottomY</c> diverges from the exterior skin by more than 0.15 m, preventing floating
+    /// doors on bombers whose GLB origin sits differently from body CoG (including split-fuselage
+    /// hulls such as Wellington where belly skin lives in <c>FuselageCenter</c>/<c>FuselageRear</c>).
+    /// </summary>
+    private BombBaySpec ResolveGroundedBaySpec(BombBaySpec raw)
+    {
+        if (_model is null)
+        {
+            return raw;
+        }
+
+        // Every aircraft of a type has the same hull, and reading it back from the GPU is slow.
+        var key = (_aircraftId, raw.ZMin, raw.ZMax, raw.HalfWidth);
+        if (!s_bayHullCache.TryGetValue(key, out (float MinY, float MaxY, int Hits) hull))
+        {
+            hull = MeasureBayHull(_model, raw);
+            s_bayHullCache[key] = hull;
+        }
+
+        (float minY, float maxY, int hits) = hull;
         if (hits < 8 || !float.IsFinite(minY))
         {
             return raw;

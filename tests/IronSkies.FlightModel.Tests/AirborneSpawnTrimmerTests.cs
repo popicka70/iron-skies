@@ -286,4 +286,54 @@ public sealed class AirborneSpawnTrimmerTests
                 $"{def.Id} ({label}): 3-axis trimmed bank drift {maxBankDeg5s:F2} deg exceeded 2.5 deg over 5 s");
         }
     }
+
+    private sealed class CountingObstacles : IronSkies.FlightModel.World.IObstacleField
+    {
+        public int Queries { get; private set; }
+
+        public bool Intersects(Vec3 point)
+        {
+            Queries++;
+            return false;
+        }
+
+        public bool SegmentHits(Vec3 from, Vec3 to, out double t)
+        {
+            Queries++;
+            t = 0.0;
+            return false;
+        }
+    }
+
+    /// <summary>New traffic is trimmed on a worker, where the shared obstacle field must stay untouched (spec 0095).</summary>
+    [Fact]
+    public void TrimWithSuspendedObstacleCheck_AsksNoObstacles_AndGivesTheSameState()
+    {
+        AircraftDefinition def = LoadAll26Aircraft()[0];
+        double speed = CruiseSpeedFor(def);
+        (ulong Hash, int TrimQueries, int FlightQueries) Run(bool suspend)
+        {
+            var obstacles = new CountingObstacles();
+            var sim = new AircraftSimulator(
+                def,
+                AircraftState.CreateAirborne(def, altitudeMeters: 1500.0, speedMs: speed, headingRad: 0.0),
+                obstacles: obstacles)
+            {
+                ObstacleCheckSuspended = suspend,
+            };
+            AirborneSpawnTrimmer.SolveAndSettle(sim, 0.0, speed, 0.0, 0.0, 0.0);
+            int trimQueries = obstacles.Queries;
+            sim.ObstacleCheckSuspended = false;
+            ulong hash = sim.State.StateHash();
+            sim.Step(new Controls(Throttle: 0.6), PhysicsDt);
+            return (hash, trimQueries, obstacles.Queries - trimQueries);
+        }
+
+        var normal = Run(suspend: false);
+        var suspended = Run(suspend: true);
+        Assert.True(normal.TrimQueries > 0);
+        Assert.Equal(0, suspended.TrimQueries);
+        Assert.True(suspended.FlightQueries > 0);
+        Assert.Equal(normal.Hash, suspended.Hash);
+    }
 }
