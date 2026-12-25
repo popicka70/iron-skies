@@ -38,6 +38,7 @@ public sealed partial class MultiplayerMain : Node3D
                     ? CockpitLookModel.DefaultCockpitPitchRadians
                     : 0.0);
         }
+        ResetMpStationLook();
         _chaseYaw = 0.0f;
         _chasePitch = 15.0f;
         _chaseDistance = 30.0f;
@@ -83,6 +84,10 @@ public sealed partial class MultiplayerMain : Node3D
                 return;
             }
             _cockpitLook.ApplyPanInput(yaw, pitch, PhysicsDt);
+        }
+        else if (_cameraMode is CameraMode.Gunner or CameraMode.Bombardier or CameraMode.Observer)
+        {
+            ApplyMpStationKeyLook(yaw, pitch);
         }
         else if (_cameraMode == CameraMode.Chase)
         {
@@ -160,7 +165,9 @@ public sealed partial class MultiplayerMain : Node3D
             return;
         }
 
-        if (_cameraMode != CameraMode.Cockpit)
+        // Online outside-view lock (owner rule 2026-12-22 / ADR-0046 Pillar 7):
+        // ONLY first-person interior stations are permitted online (Chase/Fly-By/Track/Top blocked).
+        if (!IsAllowedOnlineCameraMode(_cameraMode))
         {
             _cameraMode = CameraMode.Cockpit;
         }
@@ -169,19 +176,20 @@ public sealed partial class MultiplayerMain : Node3D
             ? HudMessagePolicy.ShouldShowLegacyTelemetryText(_hudVisible, _debugHudTextVisible)
             : _hudVisible;
         _hud.Visible = showLegacyHud;
+        bool cockpit = _cameraMode == CameraMode.Cockpit;
+        bool interiorStation = IsInInteriorCrewStation();
         if (_keyLegend is not null)
         {
-            _keyLegend.Visible = _hudVisible;
+            _keyLegend.Visible = _hudVisible && cockpit;
         }
-        _camera.Near = _cameraMode == CameraMode.Cockpit ? 0.05f : 1.0f;
+        _camera.Near = interiorStation ? 0.05f : 1.0f;
         if (_cameraMode != _lastCameraMode)
         {
             _cockpitViewStabilizer.Reset();
             _lastCameraMode = _cameraMode;
         }
-        bool cockpit = _cameraMode == CameraMode.Cockpit;
-        _playerVisual.SetCockpitView(cockpit);
-        bool heroCockpit = _playerVisual.HasActiveHeroCockpit;
+        _playerVisual.SetCockpitView(cockpit || IsMpSharedCockpitObserver());
+        bool heroCockpit = cockpit && _playerVisual.HasActiveHeroCockpit;
         _crosshair.Visible = HudMessagePolicy.ShouldShowFallbackCrosshair(_hudVisible, cockpit, heroCockpit);
         if (_compassPanel is not null)
         {
@@ -217,8 +225,8 @@ public sealed partial class MultiplayerMain : Node3D
         _camera.Fov = cockpit ? (float)_cockpitFovModel.CurrentFovDegrees : 72.0f;
         if (_enginePanel is not null)
         {
-            bool inHeroCockpit = _cameraMode == CameraMode.Cockpit && heroCockpit;
-            _enginePanel.Visible = _hasWelcome
+            bool inHeroCockpit = cockpit && heroCockpit;
+            _enginePanel.Visible = _hasWelcome && cockpit
                 && HudMessagePolicy.ShouldShowEnginePanel(
                     _hudVisible, _enginePanelVisible, _inGameMenu.IsOpen || GetTree().Paused, inHeroCockpit);
         }
@@ -266,6 +274,25 @@ public sealed partial class MultiplayerMain : Node3D
             return;
         }
 
+        if (_cameraMode == CameraMode.Gunner)
+        {
+            UpdateMpGunnerCamera(delta, position, basis);
+            return;
+        }
+
+        if (_cameraMode == CameraMode.Bombardier)
+        {
+            UpdateMpBombardierCamera(delta, position, basis);
+            return;
+        }
+
+        if (_cameraMode == CameraMode.Observer)
+        {
+            UpdateMpObserverCamera(delta, position, basis);
+            return;
+        }
+
+        HideMpCrewOverlays();
         if (_cameraMode == CameraMode.Cockpit)
         {
             // Same eye table as single player (Main.UpdateCamera).

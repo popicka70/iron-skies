@@ -809,6 +809,7 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
         }
 
         _playersById.Remove(removed.Id);
+        OnServerPlayerCrewRemoved(removed.Id);
         _relevanceScheduler.ResetPeer(removed.Id);
         _destructionScheduler.RemovePeer(peerId);
         _registryReporter?.UpdateState(_players.Count, _accessControl.WhitelistEnabled);
@@ -1000,7 +1001,7 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
             return;
         }
 
-        if (TryHandleBombingPacket(player, packet) || TryHandleLivingWorldPacket(peerId, packet)) return;
+        if (TryHandleBombingPacket(player, packet) || TryHandleCrewPacket(player, packet) || TryHandleLivingWorldPacket(peerId, packet)) return;
         if (!NetProtocol.TryDecodeInputBrakes(packet, out NetControlFrame frame))
         {
             return;
@@ -1167,16 +1168,7 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
                 // fire events are broadcast so clients draw the tracers. No gunner = no-op.
                 if (player.Gunner is { } gunner)
                 {
-                    gunner.SetCloudSight(AiCloudSight(), player.Sim.State.Position);
-                    if (player.Globe is { } globe)
-                        globe.StepGunner(gunner, player.Sim.State, 1.0 / 240.0);
-                    else
-                    {
-                        gunner.Step(
-                            player.Sim.State.Orientation, player.Sim.State.Position,
-                            player.Sim.State.VelocityEnu, _map, 1.0 / 240.0);
-                        SendGunnerFire(player, gunner);
-                    }
+                    StepServerPlayerGunner(player, gunner);
                 }
             }
 
@@ -1277,6 +1269,7 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
             ammoCatalogue: AmmoCatalog.Catalogue);
         newSim.Stores.StructureImpactHandler = _impactHandler;
         ConfigureServerPlayerBombing(player.Id, newSim, player.Definition);
+        OnServerPlayerCrewRespawned(player);
         // Keep this player's damage against other aircraft; only the respawned
         // aircraft's own hitbox is reset below.
         foreach (DamageTarget target in player.Targets.Values)
