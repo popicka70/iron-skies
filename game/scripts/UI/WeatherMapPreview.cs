@@ -34,6 +34,8 @@ public sealed partial class WeatherMapPreview : VBoxContainer
     private double _probeLonDeg;
     private WeatherPreviewCell _probeCell;
 
+    public event Action<WeatherMapLayer>? LayerChanged;
+
     public WeatherMapLayer ActiveLayer => _activeLayer;
 
     public WeatherMapPreview()
@@ -52,13 +54,18 @@ public sealed partial class WeatherMapPreview : VBoxContainer
         RefreshReadout();
     }
 
-    public void SetLayer(WeatherMapLayer layer)
+    public void SetLayer(WeatherMapLayer layer, bool notify = false)
     {
+        bool changed = _activeLayer != layer;
         _activeLayer = layer;
         SyncLayerButtonStyles();
         _canvas.UpdateData(_preset, _preview, _activeLayer);
         _legendBar.SetLayer(_activeLayer);
         RefreshReadout();
+        if (notify && changed)
+        {
+            LayerChanged?.Invoke(layer);
+        }
     }
 
     public void SetSpawnLocation(double latDeg, double lonDeg, string label)
@@ -125,7 +132,7 @@ public sealed partial class WeatherMapPreview : VBoxContainer
                 CustomMinimumSize = new Vector2(0.0f, 24.0f),
             };
             btn.AddThemeFontSizeOverride("font_size", 11);
-            btn.Pressed += () => SetLayer(layer);
+            btn.Pressed += () => SetLayer(layer, notify: true);
             tabRow.AddChild(btn);
             _layerButtons[i] = btn;
         }

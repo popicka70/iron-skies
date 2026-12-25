@@ -186,13 +186,14 @@ public sealed partial class Launcher : Control
         };
         _singleWeatherOption.ItemSelected += index =>
         {
-            if (_syncingWeatherPickers)
+            if (_syncingWeatherPickers || _syncingSinglePlayer)
             {
                 return;
             }
 
             _selectedWeather = WithSeed(_singleWeatherOption.GetItemMetadata((int)index).AsString());
             LaunchConfig.Weather = _selectedWeather;
+            SaveSinglePlayerSettings();
             RefreshSingleWeatherSummary();
             RefreshSinglePlayerSummary();
         };
@@ -217,7 +218,7 @@ public sealed partial class Launcher : Control
         PopulateSingleTimeOptions();
         _singleTimeOption.ItemSelected += index =>
         {
-            if (_syncingTimePicker)
+            if (_syncingTimePicker || _syncingSinglePlayer)
             {
                 return;
             }
@@ -228,6 +229,7 @@ public sealed partial class Launcher : Control
                 _selectedTimeOfDayHours = TimeOfDayModel.ClampUtcHours(hours);
                 LaunchConfig.TimeOfDayUtcHours = _selectedTimeOfDayHours;
                 SyncSingleTimePicker();
+                SaveSinglePlayerSettings();
                 RefreshSingleWeatherSummary();
                 RefreshSinglePlayerSummary();
             }
@@ -245,7 +247,7 @@ public sealed partial class Launcher : Control
         };
         _singleTimeSpin.ValueChanged += value =>
         {
-            if (_syncingTimePicker)
+            if (_syncingTimePicker || _syncingSinglePlayer)
             {
                 return;
             }
@@ -253,6 +255,7 @@ public sealed partial class Launcher : Control
             _selectedTimeOfDayHours = TimeOfDayModel.ClampUtcHours(value);
             LaunchConfig.TimeOfDayUtcHours = _selectedTimeOfDayHours;
             SyncSingleTimePicker();
+            SaveSinglePlayerSettings();
             RefreshSingleWeatherSummary();
             RefreshSinglePlayerSummary();
         };
@@ -359,6 +362,9 @@ public sealed partial class Launcher : Control
         _singleScenarioSummary.AddThemeColorOverride("font_color", new Color(0.76f, 0.86f, 0.78f));
         leftColumn.AddChild(_singleScenarioSummary);
 
+        // Forces (Bandits / Allies) + Starting Altitude row (spec 0116).
+        BuildSinglePlayerForcesAndAltitudeRow(leftColumn);
+
         // Cross-country search bar.
         var searchRow = new HBoxContainer();
         searchRow.AddThemeConstantOverride("separation", 6);
@@ -397,7 +403,7 @@ public sealed partial class Launcher : Control
         var split = new HBoxContainer
         {
             SizeFlagsVertical = SizeFlags.ExpandFill,
-            CustomMinimumSize = new Vector2(0.0f, 210.0f),
+            CustomMinimumSize = new Vector2(0.0f, 175.0f),
         };
         split.AddThemeConstantOverride("separation", 10);
         leftColumn.AddChild(split);
@@ -494,8 +500,139 @@ public sealed partial class Launcher : Control
             SizeFlagsHorizontal = SizeFlags.ExpandFill,
             SizeFlagsVertical = SizeFlags.ExpandFill,
         };
+        _singleWeatherMapPreview.SetLayer(GameSettings.SingleWeatherMapLayer);
+        _singleWeatherMapPreview.LayerChanged += _ => SaveSinglePlayerSettings();
         weatherMapPane.AddChild(_singleWeatherMapPreview);
         weatherMapPane.AddChild(_weatherLayers = new WeatherLayerDiagram());
+    }
+
+    private void BuildSinglePlayerForcesAndAltitudeRow(VBoxContainer leftColumn)
+    {
+        var forcesRow = new HBoxContainer();
+        forcesRow.AddThemeConstantOverride("separation", 10);
+        leftColumn.AddChild(forcesRow);
+
+        var banditsBox = new VBoxContainer { CustomMinimumSize = new Vector2(108.0f, 0.0f) };
+        banditsBox.AddThemeConstantOverride("separation", 2);
+        forcesRow.AddChild(banditsBox);
+        _singleBanditsLabel = new Label { Text = LocalizationService.Tr("single.bandits") };
+        _singleBanditsLabel.AddThemeFontSizeOverride("font_size", 12);
+        _singleBanditsLabel.AddThemeColorOverride("font_color", new Color(0.72f, 0.78f, 0.72f));
+        banditsBox.AddChild(_singleBanditsLabel);
+        _singleBanditsSpin = new SpinBox
+        {
+            MinValue = SinglePlayerMissionSettingsModel.MinBandits,
+            MaxValue = SinglePlayerMissionSettingsModel.MaxBandits,
+            Step = 1,
+            Rounded = true,
+            Value = _selectedBandits,
+            CustomMinimumSize = new Vector2(108.0f, 30.0f),
+        };
+        _singleBanditsSpin.ValueChanged += value =>
+        {
+            if (_syncingSinglePlayer)
+            {
+                return;
+            }
+
+            _selectedBandits = SinglePlayerMissionSettingsModel.ClampBandits((int)Math.Round(value));
+            SaveSinglePlayerSettings();
+            RefreshSinglePlayerSummary();
+        };
+        banditsBox.AddChild(_singleBanditsSpin);
+
+        var alliesBox = new VBoxContainer { CustomMinimumSize = new Vector2(108.0f, 0.0f) };
+        alliesBox.AddThemeConstantOverride("separation", 2);
+        forcesRow.AddChild(alliesBox);
+        _singleAlliesLabel = new Label { Text = LocalizationService.Tr("single.allies") };
+        _singleAlliesLabel.AddThemeFontSizeOverride("font_size", 12);
+        _singleAlliesLabel.AddThemeColorOverride("font_color", new Color(0.72f, 0.78f, 0.72f));
+        alliesBox.AddChild(_singleAlliesLabel);
+        _singleAlliesSpin = new SpinBox
+        {
+            MinValue = SinglePlayerMissionSettingsModel.MinAllies,
+            MaxValue = SinglePlayerMissionSettingsModel.MaxAllies,
+            Step = 1,
+            Rounded = true,
+            Value = _selectedAllies,
+            CustomMinimumSize = new Vector2(108.0f, 30.0f),
+        };
+        _singleAlliesSpin.ValueChanged += value =>
+        {
+            if (_syncingSinglePlayer)
+            {
+                return;
+            }
+
+            _selectedAllies = SinglePlayerMissionSettingsModel.ClampAllies((int)Math.Round(value));
+            SaveSinglePlayerSettings();
+            RefreshSinglePlayerSummary();
+        };
+        alliesBox.AddChild(_singleAlliesSpin);
+
+        var altBox = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        altBox.AddThemeConstantOverride("separation", 2);
+        forcesRow.AddChild(altBox);
+        _singleAltitudeLabel = new Label { Text = LocalizationService.Tr("single.start_altitude") };
+        _singleAltitudeLabel.AddThemeFontSizeOverride("font_size", 12);
+        _singleAltitudeLabel.AddThemeColorOverride("font_color", new Color(0.72f, 0.78f, 0.72f));
+        altBox.AddChild(_singleAltitudeLabel);
+
+        var altControlsRow = new HBoxContainer();
+        altControlsRow.AddThemeConstantOverride("separation", 6);
+        altBox.AddChild(altControlsRow);
+
+        _singleAltitudeOption = new OptionButton
+        {
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            CustomMinimumSize = new Vector2(160.0f, 30.0f),
+        };
+        PopulateSingleAltitudeOptions();
+        _singleAltitudeOption.ItemSelected += index =>
+        {
+            if (_syncingAltitudePicker || _syncingSinglePlayer)
+            {
+                return;
+            }
+
+            double meters = _singleAltitudeOption.GetItemMetadata((int)index).AsDouble();
+            if (meters >= 0.0)
+            {
+                _selectedStartAltitudeM = SinglePlayerMissionSettingsModel.ClampStartAltitudeMeters(meters);
+                SyncSingleAltitudePicker();
+                SaveSinglePlayerSettings();
+                UpdateLocationDetail(TheatreCatalog.FindStartLocation(_selectedStartId));
+                RefreshSinglePlayerSummary();
+            }
+        };
+        altControlsRow.AddChild(_singleAltitudeOption);
+
+        _singleAltitudeSpin = new SpinBox
+        {
+            MinValue = SinglePlayerMissionSettingsModel.MinStartAltitudeMeters,
+            MaxValue = SinglePlayerMissionSettingsModel.MaxStartAltitudeMeters,
+            Step = 10,
+            CustomArrowStep = 100,
+            Rounded = true,
+            Value = _selectedStartAltitudeM,
+            Suffix = " m",
+            CustomMinimumSize = new Vector2(108.0f, 30.0f),
+        };
+        _singleAltitudeSpin.ValueChanged += value =>
+        {
+            if (_syncingAltitudePicker || _syncingSinglePlayer)
+            {
+                return;
+            }
+
+            _selectedStartAltitudeM = SinglePlayerMissionSettingsModel.ClampStartAltitudeMeters(value);
+            SyncSingleAltitudePicker();
+            SaveSinglePlayerSettings();
+            UpdateLocationDetail(TheatreCatalog.FindStartLocation(_selectedStartId));
+            RefreshSinglePlayerSummary();
+        };
+        altControlsRow.AddChild(_singleAltitudeSpin);
+        SyncSingleAltitudePicker();
     }
 
     private void BuildSinglePlayerActionButtons(VBoxContainer content)
@@ -561,7 +698,8 @@ public sealed partial class Launcher : Control
         UiAccessibility.WireHorizontalChain(new Control[] { _singleAircraftOption, _singleLoadoutOption, _singleTheatreOption });
         UiAccessibility.WireHorizontalChain(new Control[] { _singleMonthOption, _singleWeatherOption, _singleTimeOption, _singleTimeSpin });
         UiAccessibility.WireHorizontalChain(new Control[] { _singleScenarioOption, _singleAlternativeOption });
-        UiAccessibility.WireHorizontalChain(new Control[] { _singleSearch, _singleSearchClear });
+        UiAccessibility.WireHorizontalChain(new Control[] { _singleBanditsSpin, _singleAlliesSpin, _singleAltitudeOption, _singleAltitudeSpin });
+        UiAccessibility.WireHorizontalChain(new Control[] { _singleSearch, _singleSearchClear, _singleDateOption });
         UiAccessibility.WireHorizontalChain(new Control[] { _countryList, _locationList });
         UiAccessibility.WireHorizontalChain(new Control[] { _singleBackButton, _singleSettingsButton, _singleMissionsButton, _singleMapEditorButton, _singleFlyButton }, wrap: true);
 
@@ -578,14 +716,25 @@ public sealed partial class Launcher : Control
         _singleTimeSpin.FocusNeighborBottom = _singleAlternativeOption.GetPath();
 
         _singleScenarioOption.FocusNeighborTop = _singleWeatherOption.GetPath();
-        _singleScenarioOption.FocusNeighborBottom = _singleSearch.GetPath();
+        _singleScenarioOption.FocusNeighborBottom = _singleBanditsSpin.GetPath();
         _singleAlternativeOption.FocusNeighborTop = _singleTimeOption.GetPath();
-        _singleAlternativeOption.FocusNeighborBottom = _singleSearch.GetPath();
+        _singleAlternativeOption.FocusNeighborBottom = _singleAltitudeOption.GetPath();
 
-        _singleSearch.FocusNeighborTop = _singleScenarioOption.GetPath();
+        _singleBanditsSpin.FocusNeighborTop = _singleScenarioOption.GetPath();
+        _singleBanditsSpin.FocusNeighborBottom = _singleSearch.GetPath();
+        _singleAlliesSpin.FocusNeighborTop = _singleScenarioOption.GetPath();
+        _singleAlliesSpin.FocusNeighborBottom = _singleSearch.GetPath();
+        _singleAltitudeOption.FocusNeighborTop = _singleAlternativeOption.GetPath();
+        _singleAltitudeOption.FocusNeighborBottom = _singleDateOption.GetPath();
+        _singleAltitudeSpin.FocusNeighborTop = _singleAlternativeOption.GetPath();
+        _singleAltitudeSpin.FocusNeighborBottom = _singleDateOption.GetPath();
+
+        _singleSearch.FocusNeighborTop = _singleBanditsSpin.GetPath();
         _singleSearch.FocusNeighborBottom = _countryList.GetPath();
-        _singleSearchClear.FocusNeighborTop = _singleAlternativeOption.GetPath();
+        _singleSearchClear.FocusNeighborTop = _singleAlliesSpin.GetPath();
         _singleSearchClear.FocusNeighborBottom = _locationList.GetPath();
+        _singleDateOption.FocusNeighborTop = _singleAltitudeOption.GetPath();
+        _singleDateOption.FocusNeighborBottom = _locationList.GetPath();
 
         _countryList.FocusNeighborTop = _singleSearch.GetPath();
         _countryList.FocusNeighborBottom = _singleBackButton.GetPath();
@@ -622,8 +771,8 @@ public sealed partial class Launcher : Control
             GameSettings.Theatre = TheatreCatalog.EuropeId;
         }
 
-        GameSettings.StartLocation = location.Id;
-        GameSettings.Save();
+        _selectedStartId = location.Id;
+        SaveSinglePlayerSettings(force: true);
         SingleMissionScenarioSpec scenario = mapEditor
             ? SingleMissionScenarioModel.Default
             : SingleMissionScenarioModel.Resolve(_selectedScenarioId);
@@ -635,6 +784,9 @@ public sealed partial class Launcher : Control
         LaunchConfig.WeatherChosen = true;
         LaunchConfig.TimeOfDayUtcHours = _selectedTimeOfDayHours;
         LaunchConfig.MissionDate = _selectedMissionDate;
+        LaunchConfig.Bandits = mapEditor ? 0 : _selectedBandits;
+        LaunchConfig.Allies = mapEditor ? 0 : _selectedAllies;
+        LaunchConfig.StartAltitudeAglMeters = mapEditor ? null : _selectedStartAltitudeM;
         LaunchConfig.Globe = location.GlobeOnly;
         LaunchConfig.MapEditor = mapEditor;
         HideSinglePlayer();
@@ -642,6 +794,164 @@ public sealed partial class Launcher : Control
             ? location.Label
             : $"{LocalizedScenarioDisplayName(scenario)} — {location.Label}";
         LoadingScreen.Go("res://scenes/Main.tscn", loadingTitle, SinglePlayerDetail());
+    }
+
+    private void RestoreSinglePlayerSettingsFromGameSettings()
+    {
+        string savedDate = SinglePlayerMissionSettingsModel.NormalizeMissionDateSetting(GameSettings.SingleMissionDate);
+        _selectedMissionDate = !string.IsNullOrEmpty(savedDate) && MissionDate.TryParse(savedDate, out MissionDate parsedDate)
+            ? parsedDate
+            : null;
+
+        string savedStartId = string.IsNullOrWhiteSpace(GameSettings.StartLocation)
+            ? "airfield"
+            : GameSettings.StartLocation;
+        StartLocationEntry? savedStart = StartLocationCatalog.FindById(
+            TheatreCatalog.StartLocationsForDate(_selectedMissionDate), savedStartId)
+            ?? TheatreCatalog.FindStartLocation(savedStartId)
+            ?? TheatreCatalog.FindStartLocation("airfield");
+        _selectedStartId = savedStart?.Id ?? "airfield";
+        _selectedCountry = savedStart?.Country ?? "France";
+
+        _selectedScenarioId = SingleMissionScenarioModel.Resolve(GameSettings.SingleScenario).Key;
+        _selectedBandits = SinglePlayerMissionSettingsModel.ClampBandits(GameSettings.SingleBandits);
+        _selectedAllies = SinglePlayerMissionSettingsModel.ClampAllies(GameSettings.SingleAllies);
+        _selectedStartAltitudeM = SinglePlayerMissionSettingsModel.ClampStartAltitudeMeters(
+            GameSettings.SingleStartAltitudeMeters);
+
+        _selectedWeatherMonth = WeatherPresetHelper.ClampMonthSetting(GameSettings.WeatherMonth);
+        _weatherSeed = GameSettings.SingleWeatherSeed > 0UL
+            ? GameSettings.SingleWeatherSeed
+            : WeatherSituations.NewSeed();
+        _weatherConstant = !GameSettings.SingleWeatherChanging;
+
+        string? cliWeather = ReadOption("--weather");
+        string savedWeather = SinglePlayerMissionSettingsModel.NormalizeWeatherSetting(GameSettings.SingleWeather);
+        string initialWeather;
+        if (!string.IsNullOrWhiteSpace(cliWeather))
+        {
+            initialWeather = cliWeather;
+        }
+        else if (!string.IsNullOrWhiteSpace(savedWeather))
+        {
+            initialWeather = savedWeather;
+            if (WeatherCode.TryParse(savedWeather, out WeatherCode savedCode))
+            {
+                _weatherSeed = savedCode.Seed;
+                _weatherConstant = savedCode.Constant;
+            }
+        }
+        else
+        {
+            initialWeather = WithSeed(WeatherCode.Prefix + WeatherCode.Typical);
+        }
+
+        _selectedWeather = initialWeather;
+        _selectedHostWeather = initialWeather;
+
+        if (TimeOfDayModel.TryParseUtcHours(ReadOption("--time-of-day"), out double cliHours))
+        {
+            _selectedTimeOfDayHours = cliHours;
+        }
+        else
+        {
+            _selectedTimeOfDayHours = TimeOfDayModel.ClampUtcHours(GameSettings.SingleTimeOfDayHours);
+        }
+    }
+
+    private void SaveSinglePlayerSettings(bool force = false)
+    {
+        if (!force && (_syncingSinglePlayer || _syncingSettings))
+        {
+            return;
+        }
+
+        GameSettings.StartLocation = _selectedStartId;
+        GameSettings.WeatherMonth = WeatherPresetHelper.ClampMonthSetting(_selectedWeatherMonth);
+        GameSettings.SingleWeather = SinglePlayerMissionSettingsModel.NormalizeWeatherSetting(_selectedWeather);
+        GameSettings.SingleWeatherSeed = _weatherSeed;
+        GameSettings.SingleWeatherChanging = !_weatherConstant;
+        if (_singleWeatherMapPreview is not null)
+        {
+            GameSettings.SingleWeatherMapLayer = _singleWeatherMapPreview.ActiveLayer;
+        }
+        GameSettings.SingleTimeOfDayHours = TimeOfDayModel.ClampUtcHours(_selectedTimeOfDayHours);
+        GameSettings.SingleScenario = SingleMissionScenarioModel.Resolve(_selectedScenarioId).Key;
+        GameSettings.SingleMissionDate = _selectedMissionDate?.ToIsoString() ?? "";
+        GameSettings.SingleBandits = SinglePlayerMissionSettingsModel.ClampBandits(_selectedBandits);
+        GameSettings.SingleAllies = SinglePlayerMissionSettingsModel.ClampAllies(_selectedAllies);
+        GameSettings.SingleStartAltitudeMeters =
+            SinglePlayerMissionSettingsModel.ClampStartAltitudeMeters(_selectedStartAltitudeM);
+        GameSettings.Save();
+    }
+
+    private void PopulateSingleAltitudeOptions()
+    {
+        if (_singleAltitudeOption is null)
+        {
+            return;
+        }
+
+        _singleAltitudeOption.Clear();
+        for (int i = 0; i < SinglePlayerMissionSettingsModel.AltitudePresets.Length; i++)
+        {
+            StartAltitudePreset preset = SinglePlayerMissionSettingsModel.AltitudePresets[i];
+            string label = preset.AltitudeMeters <= 0.5
+                ? LocalizationService.Tr("single.altitude_preset.runway")
+                : $"{preset.AltitudeMeters.ToString("N0", CultureInfo.InvariantCulture)} m";
+            _singleAltitudeOption.AddItem(label);
+            _singleAltitudeOption.SetItemMetadata(i, preset.AltitudeMeters);
+        }
+
+        int customIdx = _singleAltitudeOption.ItemCount;
+        _singleAltitudeOption.AddItem(LocalizationService.Tr("single.altitude_custom"));
+        _singleAltitudeOption.SetItemMetadata(customIdx, -1.0);
+    }
+
+    private void SyncSingleAltitudePicker()
+    {
+        if (_singleAltitudeOption is null || _singleAltitudeSpin is null)
+        {
+            return;
+        }
+
+        _syncingAltitudePicker = true;
+        try
+        {
+            _singleAltitudeSpin.Value = _selectedStartAltitudeM;
+            int presetIdx = SinglePlayerMissionSettingsModel.FindAltitudePresetIndex(_selectedStartAltitudeM);
+            _singleAltitudeOption.Selected = presetIdx >= 0
+                ? presetIdx
+                : _singleAltitudeOption.ItemCount - 1;
+        }
+        finally
+        {
+            _syncingAltitudePicker = false;
+        }
+    }
+
+    private void SyncSingleForcesAndAltitudeControls()
+    {
+        bool wasSyncing = _syncingSinglePlayer;
+        _syncingSinglePlayer = true;
+        try
+        {
+            if (_singleBanditsSpin is not null)
+            {
+                _singleBanditsSpin.Value = _selectedBandits;
+            }
+
+            if (_singleAlliesSpin is not null)
+            {
+                _singleAlliesSpin.Value = _selectedAllies;
+            }
+
+            SyncSingleAltitudePicker();
+        }
+        finally
+        {
+            _syncingSinglePlayer = wasSyncing;
+        }
     }
 
     private void RefreshSinglePlayerSummary()
@@ -669,34 +979,50 @@ public sealed partial class Launcher : Control
 
     private void ShowSinglePlayer()
     {
-        string currentId = LaunchConfig.CurrentStartLocation;
-        StartLocationEntry? current = TheatreCatalog.FindStartLocation(currentId)
-            ?? TheatreCatalog.FindStartLocation("airfield");
-        _selectedStartId = current?.Id ?? "airfield";
-        _selectedCountry = current?.Country ?? "France";
-        _selectedScenarioId = SingleMissionScenarioModel.Resolve(LaunchConfig.Scenario).Key;
-
-        _singleSearch.Text = "";
-        _singleSearchClear.Visible = false;
-        _singleCountryPane.Visible = true;
-
-        _syncingSettings = true;
+        _syncingSinglePlayer = true;
         try
         {
-            PopulateTheatreOptions();
+            string currentId = string.IsNullOrWhiteSpace(_selectedStartId)
+                ? GameSettings.StartLocation
+                : _selectedStartId;
+            StartLocationEntry? current = StartLocationCatalog.FindById(
+                TheatreCatalog.StartLocationsForDate(_selectedMissionDate), currentId)
+                ?? TheatreCatalog.FindStartLocation(currentId)
+                ?? TheatreCatalog.FindStartLocation("airfield");
+            _selectedStartId = current?.Id ?? "airfield";
+            _selectedCountry = current?.Country ?? "France";
+            _selectedScenarioId = SingleMissionScenarioModel.Resolve(_selectedScenarioId).Key;
+
+            _singleSearch.Text = "";
+            _singleSearchClear.Visible = false;
+            _singleCountryPane.Visible = true;
+
+            _syncingSettings = true;
+            try
+            {
+                PopulateTheatreOptions();
+            }
+            finally
+            {
+                _syncingSettings = false;
+            }
+
+            PopulateSingleMissionDateOptions();
+            _singleWeatherMapPreview?.SetLayer(GameSettings.SingleWeatherMapLayer);
+            _changingWeatherCheck?.SetPressedNoSignal(!_weatherConstant);
+            RefreshWeatherPresets();
+            SyncSingleTimePicker();
+            SyncSingleForcesAndAltitudeControls();
+            PopulateCountryList();
+            PopulateLocationsForCountry(_selectedCountry);
+            SyncSingleScenarioPickers();
+            UpdateLocationDetail(TheatreCatalog.FindStartLocation(_selectedStartId));
+            RefreshSinglePlayerSummary();
         }
         finally
         {
-            _syncingSettings = false;
+            _syncingSinglePlayer = false;
         }
-
-        RefreshWeatherPresets();
-        SyncSingleTimePicker();
-        PopulateCountryList();
-        PopulateLocationsForCountry(_selectedCountry);
-        SyncSingleScenarioPickers();
-        UpdateLocationDetail(TheatreCatalog.FindStartLocation(_selectedStartId));
-        RefreshSinglePlayerSummary();
 
         NavigateTo(LauncherScreen.SinglePlayer);
         if (ReadOption("--launcher-shot") is null)

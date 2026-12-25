@@ -279,30 +279,41 @@ public partial class Main : Node3D
             _hasScenarioOverride = false;
         }
 
-        _banditCount = _replaying ? 0 : int.TryParse(
-            ReadUserOption("--bandits"), out int bandits)
-            ? System.Math.Clamp(bandits, 0, 6)
-            : _strikeTest || _gunnerTest || _warmupTest || _benchmarkMode || _destructionTest || _bridgeDamTest || _bridgeDamVisualProof ? 0
-            : _scriptedMission is not null ? System.Math.Clamp(_scriptedMission.Bandits, 0, ScriptedMissionCatalog.MaxBandits)
-            : _hasScenarioOverride ? _scenario.DefaultBandits
-            : _strikeStart || _huntStart ? 2 : 1;
-        if (_huntStart && _scriptedMission is null && _banditCount < 1)
-        {
-            _banditCount = 1;
-        }
+        bool forceZeroForces = _replaying || _strikeTest || _gunnerTest || _warmupTest
+            || _benchmarkMode || _destructionTest || _bridgeDamTest || _bridgeDamVisualProof;
+        int? cliBandits = int.TryParse(ReadUserOption("--bandits"), out int parsedBandits)
+            ? parsedBandits
+            : null;
+        _banditCount = SinglePlayerMissionSettingsModel.ResolveBanditCount(
+            forceZeroForCleanTest: forceZeroForces,
+            cliBandits: cliBandits,
+            scriptedMissionBandits: _scriptedMission?.Bandits,
+            scriptedMaxBandits: ScriptedMissionCatalog.MaxBandits,
+            launchBandits: LaunchConfig.Bandits,
+            hasScenarioOverride: _hasScenarioOverride,
+            scenario: _scenario,
+            strikeOrHuntStart: _strikeStart || _huntStart,
+            huntRequiresAtLeastOne: _huntStart && _scriptedMission is null);
 
         _autoFire = HasUserFlag("--autofire");
         _duel = HasUserFlag("--duel") || LaunchConfig.Mission == "duel"
             || (_hasScenarioOverride && _scenario.Id == SingleMissionScenarioId.Duel);
-        if (!_replaying)
-        {
-            _wingmanCount = int.TryParse(ReadUserOption("--wingmen"), out int wingmen)
-                ? System.Math.Clamp(wingmen, 0, 3)
-                : _duel || _strikeTest || _gunnerTest || _warmupTest || _benchmarkMode || _destructionTest || _bridgeDamTest || _bridgeDamVisualProof ? 0
-                : _scriptedMission is not null ? System.Math.Clamp(_scriptedMission.Escorts, 0, ScriptedMissionCatalog.MaxEscorts)
-                : _hasScenarioOverride ? _scenario.DefaultWingmen
-                : 2;
-        }
+        string? cliAlliesRaw = ReadUserOption("--wingmen") ?? ReadUserOption("--allies");
+        int? cliAllies = int.TryParse(cliAlliesRaw, out int parsedAllies)
+            ? parsedAllies
+            : null;
+        _wingmanCount = SinglePlayerMissionSettingsModel.ResolveAllyCount(
+            forceZeroForCleanTest: forceZeroForces,
+            cliAllies: cliAllies,
+            scriptedMissionEscorts: _scriptedMission?.Escorts,
+            scriptedMaxEscorts: ScriptedMissionCatalog.MaxEscorts,
+            launchAllies: LaunchConfig.Allies,
+            isDuel: _duel,
+            hasScenarioOverride: _hasScenarioOverride,
+            scenario: _scenario);
+        _explicitAlliesRequested = cliAllies.HasValue
+            || LaunchConfig.Allies.HasValue
+            || _scriptedMission is { Escorts: > 0 };
 
         if (_destructionTest)
         {
@@ -484,9 +495,9 @@ public partial class Main : Node3D
         }
         if (_globe && (_milanRoute || (_missionKind == MissionKind.None && !_duel)))
         {
-            if (_milanRoute || ReadUserOption("--bandits") is null)
+            if (_milanRoute || (ReadUserOption("--bandits") is null && !LaunchConfig.Bandits.HasValue))
                 _banditCount = 0;
-            if (_milanRoute || ReadUserOption("--wingmen") is null)
+            if (_milanRoute || (ReadUserOption("--wingmen") is null && ReadUserOption("--allies") is null && !LaunchConfig.Allies.HasValue))
                 _wingmanCount = 0;
         }
         if (_globe && _recordPath is not null && (_missionKind != MissionKind.None || _duel

@@ -35,15 +35,20 @@ public sealed partial class Launcher
         _newWeatherButton.Pressed += () =>
         {
             _weatherSeed = WeatherSituations.NewSeed();
-            ApplySituationSettings();
+            ApplySituationSettings(persist: true);
         };
         _situationRow.AddChild(_newWeatherButton);
         _changingWeatherCheck = new CheckButton { ButtonPressed = !_weatherConstant };
         _changingWeatherCheck.AddThemeFontSizeOverride("font_size", 12);
         _changingWeatherCheck.Toggled += pressed =>
         {
+            if (_syncingWeatherPickers || _syncingSinglePlayer)
+            {
+                return;
+            }
+
             _weatherConstant = !pressed;
-            ApplySituationSettings();
+            ApplySituationSettings(persist: true);
         };
         _situationRow.AddChild(_changingWeatherCheck);
         LocalizeSituationControls();
@@ -60,11 +65,15 @@ public sealed partial class Launcher
     }
 
     // The seed, the month and the switch for change apply to both the own flight and the hosted game.
-    private void ApplySituationSettings()
+    private void ApplySituationSettings(bool persist = false)
     {
         _selectedWeather = WithSeed(_selectedWeather);
         _selectedHostWeather = WithSeed(_selectedHostWeather);
         LaunchConfig.Weather = _selectedWeather;
+        if (persist)
+        {
+            SaveSinglePlayerSettings();
+        }
         RefreshSingleWeatherSummary();
         RefreshSinglePlayerSummary();
         UpdateWeatherOptionTooltip(_hostWeatherOption, _selectedHostWeather);

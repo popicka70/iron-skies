@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-23
+updated: 2026-12-25
 covers:
   - "*"
 related_adrs:
@@ -38,6 +38,7 @@ related_specs:
   - "0059"
   - "0060"
   - "0071"
+  - "0116"
 ---
 
 # Owner Preferences & Product Taste
@@ -87,6 +88,7 @@ Standing owner decisions collected from direct feedback. Update or replace bulle
 - **Frequent modular releases & mandatory LLM feedback persistence (owner 2026-12-20):** Follow [`.opencode/skills/release-publish/SKILL.md`](../../.opencode/skills/release-publish/SKILL.md) for frequent app releases (reuse `world-pck-*` whenever `game/assets/terrain/` is unchanged; existing installers auto-discover new `v*` releases and `world-packs.json` dynamically). At the end of every task, proactively reflect on owner requests, corrections, and recurring workflow questions and persist durable updates into `AGENTS.md`, `docs/wiki/*.md`, or `.opencode/skills/` so instructions improve automatically across sessions.
 - **Forensic 3D model vetting & vertex-colour linearity (2026-12-21):** Inspect every user-supplied or downloaded 3D model before ingesting it: reject ripped game assets (World of Warships, War Thunder), SketchUp 3D Warehouse re-uploads (`"Not my model."`), and GPL/FlightGear sources even when mislabelled CC0/CC BY on Sketchfab, log exclusions in `art/reference-models/README.md`, and substitute a 100% original procedural ADR-0015 asset where needed (e.g. `destroyer-v-class.glb`). When rendering vertex-coloured GLB meshes in Godot (`MaritimeVesselRenderer.ModelLoader.cs`), convert sRGB vertex colours to linear (`SrgbToLinear()`) so hulls do not render washed out.
 - **Maximize Google AI Ultra Colab GPU offload (owner, 2026-12-22):** Actively use the owner's Google AI Ultra Colab allocation (`colab` CLI + `tools/colab/` + [`colab-gpu-offload`](../../.opencode/skills/colab-gpu-offload/SKILL.md) skill) for OptiX 4K Cycles texture baking, permissively licensed generative 3D base meshes (vehicles/ships/AAA/landmarks/props — **never** blueprint-lofted hero aircraft exteriors or cockpits), seamless PBR/ortho upscaling, 29-language WW2 VHF radio voice packs, and background RL training. Keep Godot Vulkan rendering, C# builds/tests, `bmesh` geometry scripts, and continental DEM/OSM `.pck` baking local.
+- **Single Player mission settings persistence, forces & starting altitude ([Spec 0116](../specs/0116-single-player-mission-settings.md), owner 2026-12-25):** Every Single Player setup control — aircraft, loadout, theatre, month, weather (preset or generated situation code, seed, changing toggle, and map layer), time of day, scenario, bandits (`0–12`), allies (`0–12`), starting altitude (`0–12,000 m AGL`, `0 m` = runway at airfields / location default at cities), mission date, and start location — persists immediately in `user://settings.cfg` (`[single_player]` + `[game]`) and restores verbatim across restarts and in-session returns. Keep direct CLI/gate launches isolated via `LaunchConfig` (never read `[single_player]` overrides in `Main` when bypassing the Launcher), and restore start location/date before `RefreshWeatherPresets()` so climate-specific weather situations are not dropped.
 - **Realistic physical friendly fire & advanced airframe damage ([ADR-0038](../adr/0038-realistic-friendly-fire-and-advanced-damage.md), [Spec 0071](../specs/0071-advanced-damage-and-friendly-fire.md), owner 2026-12-22):** Physical friendly fire is always **ON** — bullets, turret rounds, flak, and bombs never discriminate friend or foe once fired, while AI pilots, gunners, and AAA still avoid aiming at or through friendlies. Terminal ballistics must separate calibers strongly (`7.62/7.7 mm << 12.7/13 mm << 15/20 mm << 30 mm`), coolant/oil leaks degrade engines gradually to seizure (throttling back slows wear), fuel leaks drain finite per-tank fuel and stop/starve fires when empty, persistent fires progressively fail onboard equipment, damaged airframes exhibit asymmetric handling/fracture seams/spar stubs/fuel-leak mist ribbons, and intact flight remains unchanged. Aircraft may disintegrate in the air, but every part must fall to the ground: nothing may hang or vanish in mid-air.
 
 ## Key Entry Points

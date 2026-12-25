@@ -204,8 +204,13 @@ public partial class Main : Node3D
         }
 
         _wingmen.Clear();
-        if (_wingmanCount <= 0
-            || (!_wingmenTrail && _damageShowcaseDir is null && _enemies.Count == 0 && _bombers.Count == 0))
+        if (!SinglePlayerMissionSettingsModel.ShouldSpawnWingmen(
+                _wingmanCount,
+                _explicitAlliesRequested,
+                _wingmenTrail,
+                _damageShowcaseDir is not null,
+                _enemies.Count,
+                _bombers.Count))
         {
             WireAllAircraftTargets();
             return;
@@ -214,7 +219,7 @@ public partial class Main : Node3D
         Vec3 forward = _sim.State.Orientation.Rotate(Vec3.UnitX);
         Vec3 right = _sim.State.Orientation.Rotate(Vec3.UnitY);
         double heading = System.Math.Atan2(forward.X, forward.Y);
-        double speed = System.Math.Max(120.0, _sim.State.VelocityEnu.Length);
+        double baseSpeed = System.Math.Max(120.0, _sim.State.VelocityEnu.Length);
 
         for (int i = 0; i < _wingmanCount; i++)
         {
@@ -223,10 +228,19 @@ public partial class Main : Node3D
             double ahead = _wingmenTrail ? (-26.0 - (i / 2) * 14.0) : (80.0 + (i / 2) * 50.0);
             double altOffset = _wingmenTrail ? 2.4 : 40.0;
             Vec3 position = _sim.State.Position + forward * ahead + right * (side * lateral);
+            double localGround = _ground.HeightAt(position.X, position.Y);
+            double wingAltitude = _wingmenTrail
+                ? position.Z + altOffset
+                : System.Math.Max(position.Z + altOffset, localGround + 250.0);
+            double wingSpeed = _wingmenTrail
+                ? baseSpeed
+                : System.Math.Max(
+                    baseSpeed,
+                    SinglePlayerMissionSettingsModel.ScaleAiSpeedForAltitude(120.0, wingAltitude));
             AircraftState state = AircraftState.CreateAirborne(
                 _definition,
-                position.Z + altOffset,
-                speed,
+                wingAltitude,
+                wingSpeed,
                 heading,
                 position.X, position.Y);
 
@@ -274,6 +288,7 @@ public partial class Main : Node3D
                 Visual = visual,
                 Smoke = smoke,
                 Globe = flight,
+                SlotIndex = i,
                 Side = side,
             });
         }
@@ -559,7 +574,7 @@ public partial class Main : Node3D
     private Vector3 CombatRenderPosition(Vec3 position) =>
         _renderOrigin.Globe?.EcefPosition(position) ?? SimBridge.ToGodot(position, _renderOrigin);
 
-    private void CreateEnemies(double playerEast, double playerNorth, double playerAltitude)
+    private void CreateEnemies(double playerEast, double playerNorth, double playerAltitude, bool playerAirborne = true)
     {
         foreach (Enemy existing in _enemies)
         {
@@ -606,7 +621,7 @@ public partial class Main : Node3D
             _playerTarget.RecordHitPointBody(new Vec3(-1.85, 0.34, -0.44));
         }
 
-        bool closeSpawn = _duel || _huntStart;
+        bool closeSpawn = playerAirborne && (_duel || _huntStart);
         bool useScenarioHeading = _scriptedMission is not null || _hasScenarioOverride;
         double fwdE = useScenarioHeading ? Math.Sin(_resolvedStartHeadingRad) : 0.0;
         double fwdN = useScenarioHeading ? Math.Cos(_resolvedStartHeadingRad) : 1.0;
@@ -626,11 +641,12 @@ public partial class Main : Node3D
             double north = playerNorth + fwdN * ahead + rightN * lateral;
             double ground = _heightmap.HeightAt(east, north);
             double altitude = closeSpawn
-                ? playerAltitude + (i - (_banditCount - 1) * 0.5) * 80.0
+                ? System.Math.Max(playerAltitude + (i - (_banditCount - 1) * 0.5) * 80.0, ground + 150.0)
                 : System.Math.Max(playerAltitude + 300.0, ground + 400.0) + i * 80.0;
+            double enemySpeed = SinglePlayerMissionSettingsModel.ScaleAiSpeedForAltitude(130.0, altitude);
 
             AircraftState state = AircraftState.CreateAirborne(
-                _aiDefinition, altitude, 130.0, enemyHeading, east, north);
+                _aiDefinition, altitude, enemySpeed, enemyHeading, east, north);
             GlobeFlight? flight = CreateCombatFlight(state, _aiDefinition);
             var sim = new AircraftSimulator(
                 _aiDefinition, state, flight ?? _ground,
