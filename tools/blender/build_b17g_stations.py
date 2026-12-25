@@ -87,8 +87,11 @@ def _add_b17_nose_enclosure(
                for y, rx, rz, zc in nose_specs]
         mb.tube(pts, 0.011, "ana611_interior_green", segs=6)
 
-    # Flat circular lower optical bomb-aiming glass frame at nose apex (strictly transparent center!)
-    mb.ring(loc(0.0, 6.11, -1.11), (0.0, 0.95, -0.30), 0.19, 0.013, "gunmetal_parkerized", segs=24, tube_segs=6)
+    # Flat circular lower optical bomb-aiming glass frame aligned to bombardier sightline (hollow center!)
+    if include_stowed_yoke:
+        mb.ring(loc(0.0, 5.90, -1.26), (0.0, 0.82, -0.57), 0.21, 0.014, "gunmetal_parkerized", segs=24, tube_segs=6)
+    else:
+        mb.ring(loc(0.0, 6.11, -1.11), (0.0, 0.95, -0.30), 0.19, 0.013, "gunmetal_parkerized", segs=24, tube_segs=6)
 
     # ANA 611 Interior Green floor deck + aft bulkhead w/ crawlway arch to flight deck
     mb.box(loc(0.0, 5.10, -1.56), (1.36, 1.38, 0.04), "ana611_interior_green", bevel=0.004)
@@ -110,13 +113,13 @@ def _add_b17_nose_enclosure(
     mb.cyl(loc(-0.72, 5.22, -1.36), loc(-0.72, 5.56, -1.36), 0.068, 0.068, "zinc_chromate_yellow", segs=14)
     mb.box(loc(-0.62, 5.28, -1.16), (0.14, 0.34, 0.20), "ana611_interior_green", bevel=0.004)
 
-    # Detailed Norden M-9 stabilized bombsight on shock pedestal (kept low below sightline!)
+    # Detailed Norden M-9 stabilized bombsight on shock pedestal (framed in lower bombardier view, clear of sightline!)
     if include_norden:
-        ny, nz = 5.66, -1.42
+        ny, nz = 5.64, -1.39
         mb.cyl(loc(0.0, ny, -1.54), loc(0.0, ny, nz + 0.04), 0.032, 0.026, "steel_machined", segs=14)
         mb.cyl(loc(0.0, ny, nz + 0.04), loc(0.0, ny, nz + 0.13), 0.078, 0.068, "gunmetal_parkerized", segs=18)
         mb.box(loc(0.0, ny + 0.01, nz + 0.17), (0.125, 0.135, 0.085), "gunmetal_blued", bevel=0.007)
-        mb.cyl(loc(0.0, ny - 0.04, nz + 0.20), loc(0.0, ny - 0.07, nz + 0.24), 0.020, 0.018, "rubber_grip", segs=12)
+        mb.cyl(loc(0.0, ny - 0.04, nz + 0.20), loc(0.0, ny - 0.07, nz + 0.23), 0.020, 0.018, "rubber_grip", segs=12)
         for sx in (-0.078, 0.078):
             mb.cyl(loc(sx, ny, nz + 0.16), loc(sx * 1.35, ny, nz + 0.16), 0.024, 0.024, "brass_casings", segs=14)
 
@@ -129,11 +132,12 @@ def _add_b17_nose_enclosure(
 
 
 def build_bombardier(col: bpy.types.Collection) -> dict:
-    """1. Glazed-nose Norden M-9 bombardier station (exact bombing.json eyeBody)."""
+    """1. Glazed-nose Norden M-9 bombardier station (pulled aft behind Norden pedestal)."""
     root_pos = (0.0, 5.55, -0.98)
     root = kit.create_empty("Station_bombardier_Root", root_pos, None, col, display_size=0.14)
-    # bombing.json eyeBody=[5.86, 0, 0.86] -> Blender (0, 5.86, -0.86) -> local (0, +0.31, +0.12)
-    eye_local = (0.0, 0.31, 0.12)
+    # bombing.json eyeBody=[5.26, 0, 0.82] -> Blender (0, 5.26, -0.82) -> local (0, -0.29, +0.16)
+    # Places the 3D Norden M-9 (Y=5.64) + side consoles cleanly in the lower view ahead of camera!
+    eye_local = (0.0, -0.29, 0.16)
     look_bl = Vector((0.0, 0.82, -0.57)).normalized()
     enc = _add_b17_nose_enclosure(
         "BayInterior_bombardier_Nose", root, col, root_pos, eye_local,
@@ -174,7 +178,7 @@ def build_chin(col: bpy.types.Collection) -> dict:
     for sx in (-0.18, 0.18):
         pm.cyl((sx, -0.10, -0.12), (sx, -0.10, 0.01), 0.016, 0.015, "rubber_grip", segs=12)
         pm.box((sx, -0.085, -0.04), (0.012, 0.022, 0.042), "steel_machined", bevel=0.002)
-    pm.cyl((0.18, -0.115, 0.005), (0.18, -0.132, 0.005), 0.008, 0.008, "warning_lamp_red", segs=10)
+    pm.cyl((0.18, -0.115, 0.005), (0.18, -0.132, 0.005), 0.008, 0.008, "steel_machined", segs=10)
     pm.tube([(0.06, -0.04, -0.05), (0.10, -0.02, -0.18), (0.08, 0.02, -0.34)], 0.007, "rubber_grip", segs=6)
     # Cast remote under-chin turret pod breech cradle visible beneath nose floor (z = -1.08)
     pm.box((0.0, -0.62, -1.08), (0.44, 0.36, 0.20), "gunmetal_parkerized", bevel=0.012)

@@ -1976,8 +1976,9 @@ def build_turrets_guns_and_details(exterior, mats):
         cylinder(f"NavLight{side}", (tx, tle - 0.08, tz), 0.022, 0.046,
                  exterior, lmat, axis=(0, 1, 0), vertices=10)
     _, _, _, mid_end = fuselage_station_at(_y(FUSELAGE_END_S))
-    cylinder("TailNavLight", (0.0, _y(FUSELAGE_END_S - 0.04), mid_end + 0.16), 0.017, 0.030,
-             exterior, mats["tail_lens"], axis=(0, 1, 0), vertices=8)
+    tail_nav = cylinder("TailNavLight", (0.0, _y(FUSELAGE_END_S - 0.04), mid_end + 0.16), 0.017, 0.030,
+                        exterior, mats["tail_lens"], axis=(0, 1, 0), vertices=8)
+    _attach_grouped_local("ExtTailNavLens", [tail_nav], cap_tail, exterior)
 
 
 # ---------------------------------------------------------------------------
@@ -2277,6 +2278,130 @@ def assign_fast_uvs(objects) -> None:
                     uv_layer[li].uv = (v.x * 0.1 + 0.5, v.z * 0.1 + 0.5)
 
 
+def _extract_skin_cutout(
+    skin_obj: bpy.types.Object,
+    hide_cap: bpy.types.Object | None,
+    patch_name: str,
+    planes: list[tuple[tuple[float, float, float], tuple[float, float, float]]],
+    margin_box: tuple[float, float, float, float, float, float],
+    select_fn,
+    collection,
+) -> int:
+    """Bisect `skin_obj` locally along `planes` (preserving & interpolating 4K UVs) and
+    move faces matching `select_fn(centroid)` into `patch_name` parented under `hide_cap`.
+    """
+    from mathutils import Matrix
+
+    x0, x1, y0, y1, z0, z1 = margin_box
+    mw_skin = skin_obj.matrix_world.copy()
+    bm = bmesh.new()
+    bm.from_mesh(skin_obj.data)
+    bm.faces.ensure_lookup_table()
+
+    for p_co, p_no in planes:
+        loc_faces = [
+            f for f in bm.faces
+            if any(x0 <= v.co.x <= x1 and y0 <= v.co.y <= y1 and z0 <= v.co.z <= z1 for v in f.verts)
+        ]
+        if not loc_faces:
+            continue
+        loc_edges = list({e for f in loc_faces for e in f.edges})
+        loc_verts = list({v for f in loc_faces for v in f.verts})
+        bmesh.ops.bisect_plane(
+            bm, geom=loc_faces + loc_edges + loc_verts, dist=1e-4,
+            plane_co=Vector(p_co), plane_no=Vector(p_no),
+            use_snap_center=False, clear_outer=False, clear_inner=False,
+        )
+
+    bm.faces.ensure_lookup_table()
+    loc_ngons = [
+        f for f in bm.faces
+        if len(f.verts) > 4
+        and any(x0 <= v.co.x <= x1 and y0 <= v.co.y <= y1 and z0 <= v.co.z <= z1 for v in f.verts)
+    ]
+    if loc_ngons:
+        bmesh.ops.triangulate(bm, faces=loc_ngons)
+
+    bm.faces.ensure_lookup_table()
+    cut_faces = [f for f in bm.faces if select_fn(f.calc_center_median())]
+    if not cut_faces:
+        bm.free()
+        return 0
+
+    if hide_cap is not None:
+        bpy.context.view_layer.update()
+        inv_cap = hide_cap.matrix_world.inverted()
+        src_uv = bm.loops.layers.uv.active
+        bm_out = bmesh.new()
+        dst_uv = bm_out.loops.layers.uv.new(src_uv.name if src_uv else "UVMap")
+        vmap: dict[int, bmesh.types.BMVert] = {}
+        for f in cut_faces:
+            nverts = []
+            for v in f.verts:
+                nv = vmap.get(v.index)
+                if nv is None:
+                    nv = bm_out.verts.new(inv_cap @ (mw_skin @ v.co))
+                    vmap[v.index] = nv
+                nverts.append(nv)
+            try:
+                nf = bm_out.faces.new(nverts)
+            except ValueError:
+                continue
+            nf.smooth = f.smooth
+            nf.material_index = f.material_index
+            if src_uv is not None:
+                for sl, dl in zip(f.loops, nf.loops):
+                    dl[dst_uv].uv = sl[src_uv].uv.copy()
+        bm_out.normal_update()
+        mesh = bpy.data.meshes.new(patch_name)
+        bm_out.to_mesh(mesh)
+        bm_out.free()
+        for m in skin_obj.data.materials:
+            mesh.materials.append(m)
+        mesh.update()
+        patch_obj = bpy.data.objects.new(patch_name, mesh)
+        collection.objects.link(patch_obj)
+        patch_obj.parent = hide_cap
+        patch_obj.matrix_parent_inverse = Matrix.Identity(4)
+        patch_obj.location = (0.0, 0.0, 0.0)
+
+    bmesh.ops.delete(bm, geom=cut_faces, context="FACES")
+    bm.normal_update()
+    bm.to_mesh(skin_obj.data)
+    skin_obj.data.update()
+    bm.free()
+    return len(cut_faces)
+
+
+def carve_station_cutouts(exterior) -> None:
+    """Carve exact staggered waist-window openings in `ExteriorStatic` AFTER `atlas_unwrap`
+    so 4K UVs stay bit-identical while moving the skin patches into `ExteriorHideCap_waist_l/_r`.
+    """
+    skin = bpy.data.objects.get("ExteriorStatic")
+    if skin is None or skin.type != "MESH":
+        return
+    specs = (
+        (
+            "waist_l", "ExtCap_waist_l_skin",
+            [((0.0, -2.68, 0.0), (0.0, 1.0, 0.0)), ((0.0, -1.94, 0.0), (0.0, 1.0, 0.0)),
+             ((0.0, 0.0, 0.22), (0.0, 0.0, 1.0)), ((0.0, 0.0, 0.78), (0.0, 0.0, 1.0))],
+            (-1.05, -0.35, -3.05, -1.55, -0.10, 1.10),
+            lambda c: c.x < -0.45 and -2.68 <= c.y <= -1.94 and 0.22 <= c.z <= 0.78,
+        ),
+        (
+            "waist_r", "ExtCap_waist_r_skin",
+            [((0.0, -3.08, 0.0), (0.0, 1.0, 0.0)), ((0.0, -2.34, 0.0), (0.0, 1.0, 0.0)),
+             ((0.0, 0.0, 0.22), (0.0, 0.0, 1.0)), ((0.0, 0.0, 0.78), (0.0, 0.0, 1.0))],
+            (0.35, 1.05, -3.45, -1.95, -0.10, 1.10),
+            lambda c: c.x > 0.45 and -3.08 <= c.y <= -2.34 and 0.22 <= c.z <= 0.78,
+        ),
+    )
+    for sid, patch_name, planes, mbox, pred in specs:
+        cap = bpy.data.objects.get(f"ExteriorHideCap_{sid}")
+        n = _extract_skin_cutout(skin, cap, patch_name, planes, mbox, pred, exterior)
+        print(f"[b25j] carved {n} skin faces -> {patch_name} (under ExteriorHideCap_{sid})")
+
+
 def main():
     root = Path(__file__).resolve().parents[2]
     model = root / "game/assets/aircraft" / ID / "model"
@@ -2347,6 +2472,8 @@ def main():
         if os.path.exists(ao_path):
             attach_occlusion(mats["airframe"], ao_path)
         for img in list(bpy.data.images):
+            if img.name.endswith(".png"):
+                img.name = img.name[:-4]
             if img.filepath and os.path.exists(bpy.path.abspath(img.filepath)):
                 try:
                     img.unpack(method="REMOVE")
@@ -2356,6 +2483,9 @@ def main():
                 img.pack()
     else:
         assign_fast_uvs([obj for obj in objects if obj.type == "MESH"])
+
+    carve_station_cutouts(exterior)
+    objects = collection_objects(exterior)
 
     for obj in objects:
         if obj.type == "MESH" and (attr := obj.data.color_attributes.get("part_tag")):

@@ -242,7 +242,7 @@ def build_ball(col: bpy.types.Collection) -> dict:
         rm.cyl((sx, 0.0, 0.0), (sx * 0.90, 0.0, 0.72), 0.036, 0.032, "steel_machined", segs=12)
         rm.cyl((sx * 0.90, 0.0, 0.72), (sx * 0.86, 0.0, 1.08), 0.048, 0.048, "ana611_interior_green", segs=12)
         rm.tube([(sx * 0.42, -0.18, 0.78), (sx * 0.34, -0.10, 0.54)], 0.026, "aluminum_bare", segs=8)
-    rm.finish("RetractYoke_ball_SperryA13", h["root"], col)
+    rm.finish("RetractYoke_ball_SperryA13", h["yaw"], col)
 
     w = kit.build_weapon_m2_50_twin("ball", h["pitch"], col, barrel_spacing=0.48, barrel_length=0.68)
     sight = kit.build_sight_computing_gyro(

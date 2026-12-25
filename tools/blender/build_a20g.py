@@ -2177,6 +2177,8 @@ def main():
         if os.path.exists(ao_path):
             attach_occlusion(mats["airframe"], ao_path)
         for img in list(bpy.data.images):
+            if img.name.endswith(".png"):
+                img.name = img.name[:-4]
             if img.filepath and os.path.exists(bpy.path.abspath(img.filepath)):
                 try:
                     img.unpack(method="REMOVE")
@@ -2191,29 +2193,101 @@ def main():
         if obj.type == "MESH" and (attr := obj.data.color_attributes.get("part_tag")):
             obj.data.color_attributes.remove(attr)
 
-    # Remove only the invisible upward-facing VentralBlister roof faces buried strictly inside
-    # the fuselage belly AFTER atlas_unwrap so 4K UVs stay bit-identical while EyeTrack/EyeAds_ventral
-    # look cleanly downward-aft through the belly blister with zero opaque airframe occlusion!
+    # Carve exact aft-downward ventral tunnel hatch opening in `ExteriorStatic` AFTER
+    # `atlas_unwrap` (and BEFORE `shift_to_cog()`, keeping COG_Z_SHIFT = +0.2104 m exact!)
+    # moving the carved belly & VentralBlister faces into `ExteriorHideCap_ventral` so
+    # external views stay 100% unchanged while `EyeTrack_ventral`/`EyeAds_ventral` are 100% clear!
     ext_static_obj = bpy.data.objects.get("ExteriorStatic")
+    cap_vent_obj = bpy.data.objects.get("ExteriorHideCap_ventral")
     if ext_static_obj is not None and ext_static_obj.type == "MESH":
+        from mathutils import Matrix
+
+        x0, x1, y0, y1, z0, z1 = -0.80, 0.80, -2.55, -0.35, -1.25, -0.40
+        mw_skin = ext_static_obj.matrix_world.copy()
         bm_v = bmesh.new()
         bm_v.from_mesh(ext_static_obj.data)
-        bm_v.normal_update()
-        buried_roof = [
+        bm_v.faces.ensure_lookup_table()
+        for p_co, p_no in (
+            ((-0.44, 0.0, 0.0), (1.0, 0.0, 0.0)),
+            ((0.44, 0.0, 0.0), (1.0, 0.0, 0.0)),
+            ((0.0, -2.20, 0.0), (0.0, 1.0, 0.0)),
+            ((0.0, -0.72, 0.0), (0.0, 1.0, 0.0)),
+            ((0.0, 0.0, -0.68), (0.0, 0.0, 1.0)),
+        ):
+            loc_faces = [
+                f for f in bm_v.faces
+                if any(x0 <= v.co.x <= x1 and y0 <= v.co.y <= y1 and z0 <= v.co.z <= z1 for v in f.verts)
+            ]
+            if not loc_faces:
+                continue
+            loc_edges = list({e for f in loc_faces for e in f.edges})
+            loc_verts = list({v for f in loc_faces for v in f.verts})
+            bmesh.ops.bisect_plane(
+                bm_v, geom=loc_faces + loc_edges + loc_verts, dist=1e-4,
+                plane_co=Vector(p_co), plane_no=Vector(p_no),
+                use_snap_center=False, clear_outer=False, clear_inner=False,
+            )
+        bm_v.faces.ensure_lookup_table()
+        loc_ngons = [
             f for f in bm_v.faces
-            if -1.50 <= f.calc_center_median().y <= -0.38
-            and abs(f.calc_center_median().x) <= 0.21
-            and -0.968 <= f.calc_center_median().z <= -0.82
-            and f.normal.z > 0.05
+            if len(f.verts) > 4
+            and any(x0 <= v.co.x <= x1 and y0 <= v.co.y <= y1 and z0 <= v.co.z <= z1 for v in f.verts)
         ]
-        if buried_roof:
-            bmesh.ops.delete(bm_v, geom=buried_roof, context="FACES")
+        if loc_ngons:
+            bmesh.ops.triangulate(bm_v, faces=loc_ngons)
+        bm_v.faces.ensure_lookup_table()
+        vent_faces = [
+            f for f in bm_v.faces
+            if abs(f.calc_center_median().x) <= 0.44
+            and -2.20 <= f.calc_center_median().y <= -0.72
+            and f.calc_center_median().z <= -0.68
+        ]
+        if vent_faces and cap_vent_obj is not None:
+            bpy.context.view_layer.update()
+            inv_cap = cap_vent_obj.matrix_world.inverted()
+            src_uv = bm_v.loops.layers.uv.active
+            bm_out = bmesh.new()
+            dst_uv = bm_out.loops.layers.uv.new(src_uv.name if src_uv else "UVMap")
+            vmap: dict[int, bmesh.types.BMVert] = {}
+            for f in vent_faces:
+                nverts = []
+                for v in f.verts:
+                    nv = vmap.get(v.index)
+                    if nv is None:
+                        nv = bm_out.verts.new(inv_cap @ (mw_skin @ v.co))
+                        vmap[v.index] = nv
+                    nverts.append(nv)
+                try:
+                    nf = bm_out.faces.new(nverts)
+                except ValueError:
+                    continue
+                nf.smooth = f.smooth
+                nf.material_index = f.material_index
+                if src_uv is not None:
+                    for sl, dl in zip(f.loops, nf.loops):
+                        dl[dst_uv].uv = sl[src_uv].uv.copy()
+            bm_out.normal_update()
+            vmesh = bpy.data.meshes.new("ExtCap_ventral_skin")
+            bm_out.to_mesh(vmesh)
+            bm_out.free()
+            for m in ext_static_obj.data.materials:
+                vmesh.materials.append(m)
+            vmesh.update()
+            vobj = bpy.data.objects.new("ExtCap_ventral_skin", vmesh)
+            exterior.objects.link(vobj)
+            vobj.parent = cap_vent_obj
+            vobj.matrix_parent_inverse = Matrix.Identity(4)
+            vobj.location = (0.0, 0.0, 0.0)
+            bmesh.ops.delete(bm_v, geom=vent_faces, context="FACES")
+            bm_v.normal_update()
             bm_v.to_mesh(ext_static_obj.data)
             ext_static_obj.data.update()
+            print(f"[a20g] carved {len(vent_faces)} ventral belly/blister faces -> ExtCap_ventral_skin")
         bm_v.free()
 
     # Move the finished visual frame onto the sim CoG (pure +Z root translation)
     shift_to_cog()
+    objects = collection_objects(exterior)
 
     bpy.context.scene["aircraft_id"] = ID
     bpy.context.scene["display_name"] = "Douglas A-20G-35-DO Havoc"

@@ -2163,6 +2163,10 @@ def articulate_exterior_turrets(exterior):
     / `ExteriorTurretPitch_*`), preserving flight-deck cockpit cutaways & airframe UVs.
     """
     if bpy.data.objects.get("ExteriorHideCap_nose") is not None:
+        hide_tail = bpy.data.objects.get("ExteriorHideCap_tail")
+        g_tail_lens = bpy.data.objects.get("ExteriorTailLens")
+        if hide_tail is not None and g_tail_lens is not None and g_tail_lens.parent is not hide_tail:
+            _attach_local(g_tail_lens, hide_tail)
         return
     g_glass = bpy.data.objects.get("ExteriorGlass")
     g_opt = bpy.data.objects.get("ExteriorOpticalGlass")
@@ -2207,6 +2211,9 @@ def articulate_exterior_turrets(exterior):
     yaw_tail = _turret_empty("ExteriorTurretYaw_tail", (0.0, 0.0, 0.0), exterior, parent=hide_tail, rot=(0.0, 0.0, -math.pi))
     pitch_tail = _turret_empty("ExteriorTurretPitch_tail", (0.0, 0.0, 0.0), exterior, parent=yaw_tail)
     _attach_local(_extract_islands_by_bbox(g_dark, lambda mn, mx: -12.80 < mn.y and mx.y < -12.60, "TailTurretBulkhead", exterior), hide_tail)
+    g_tail_lens = bpy.data.objects.get("ExteriorTailLens")
+    if g_tail_lens is not None:
+        _attach_local(g_tail_lens, hide_tail)
     for src, pred, nm, dst in (
         (g_glass, lambda mn, mx: mx.y < -12.60, "TailTurretGlass", yaw_tail),
         (g_frame, lambda mn, mx: mx.y < -12.60, "TailTurretFrame", yaw_tail),
