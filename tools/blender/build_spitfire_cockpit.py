@@ -11,6 +11,7 @@ See docs/aircraft-playbook.md section 7 and docs/specs/0016-photoreal-cockpits.m
 import argparse
 import math
 import os
+import subprocess
 import sys
 from pathlib import Path
 
@@ -1236,7 +1237,12 @@ def build(atlas: str, output: Path, exterior: Path):
 
     # Lower cylindrical optical column + twin scalloped range/wingspan drums (FOF photo)
     cylinder("Sight optical upper collar", (0, .504, .640), .042, .028, collection, black, vertices=32)
-    placard("Sight", 0, .460, .640, .062, .022)
+    # The data is engraved around the black neck (FOF photo), not on a flat plate: wrap the card.
+    wrap = [.062 / .0424 * (i / 12 - .5) for i in range(13)]
+    create_card(collection, "Sight engraving",
+                [(.0424 * math.sin(a), .504 - .0424 * math.cos(a), z) for z in (.629, .651) for a in wrap],
+                [(i, i + 1, i + 14, i + 13) for i in range(12)], dial,
+                lambda vi: band_uv("Sight", (vi % 13) / 12, vi // 13))
     # Upper Range drum (z = 0.588) & Lower Wingspan drum (z = 0.568) with scalloped finger teeth
     for dz, rad, n_teeth, mat_d in ((.588, .042, 20, black), (.568, .045, 22, black)):
         cylinder("Sight adjustment drum", (0, .506, dz), rad, .014, collection, mat_d, vertices=36)
@@ -1249,16 +1255,17 @@ def build(atlas: str, output: Path, exterior: Path):
     cylinder("Sight lamp housing", (0, .506, .544), .031, .034, collection, black, vertices=28)
     cylinder("Sight lamp base cap", (0, .506, .526), .024, .008, collection, steel, vertices=24)
 
-    # Twin-loop organic braided cloth power lead on starboard side of sight body (FOF photo)
+    # Braided power lead: one slack loop to starboard, from the socket round to the lamp housing (FOF photo)
     coil_pts = []
-    for k in range(37):
-        a = k * math.tau * 1.5 / 36
-        rad_c = .026 + .003 * math.sin(a * 1.7)
-        coil_pts.append((.074 + rad_c * math.cos(a), .552 + .004 * (k / 36.0) + .002 * math.sin(a * 2),
+    for k in range(61):
+        t = k / 60
+        a, near = 2.06 + t * (3 * math.pi - 2.06), max(0.0, 1 - t * 4) ** 2
+        rad_c = .034 + .003 * math.sin(a * 1.7) - .009 * near
+        coil_pts.append((.086 + rad_c * math.cos(a), .546 + .002 * math.sin(a * 2) * (1 - t) + .022 * near,
                          .554 + rad_c * 1.08 * math.sin(a)))
-    smooth_pipe("Sight power coil", coil_pts, .0030, brass, resolution=2)
+    smooth_pipe("Sight power coil", coil_pts, .0022, bakelite_brown, resolution=2)
     disk("Sight power socket", .074, .572, .576, .012, .014, black, 16)
-    rod("Sight power lead feed", (.034, .528, .554), (.050, .548, .556), .0032, brass, 10)
+    rod("Sight power lead feed", (.034, .528, .554), (.050, .546, .556), .0024, bakelite_brown, 10)
 
     # Upper optical head casting, recessed condenser lens, & iconic pebbled leather forehead crash pad
     block("Reflector casting", (0, .504, .668), (.106, .092, .036), black, .008)
@@ -1266,26 +1273,27 @@ def build(atlas: str, output: Path, exterior: Path):
     cylinder("Projector lens barrel", (0, .492, .687), .035, .012, collection, black, vertices=32)
     cylinder("Projector lens", (0, .492, .692), .028, .004, collection, glass, vertices=32)
 
-    # Contoured tapered vertical cast-alloy cheek-ears cradling the tilted combiner glass
+    # Hooked cast-alloy clips on the lower half of the combiner glass (FOF photo: they end at 54 % of
+    # its height). The pilot-side edge stays 3 mm in front of the glass all the way up.
     for s in (-1, 1):
-        xx = s * .053
+        xx = s * .0545
         ear_pts = [
-            (xx, .462, .668), (xx, .534, .668), (xx, .536, .712),
-            (xx, .520, .748), (xx, .506, .750), (xx, .474, .700),
+            (xx, .459, .668), (xx, .522, .668), (xx, .523, .694), (xx, .521, .712), (xx, .513, .726),
+            (xx, .503, .7315), (xx, .492, .729), (xx, .480, .718), (xx, .4665, .705), (xx, .459, .694),
         ]
-        # Extrude each contoured cheek ear 7 mm thick in X
-        hw = .0038
+        # Extrude each clip 4 mm thick in X
+        hw = .0020
         ev = [(p[0] - hw, p[1], p[2]) for p in ear_pts] + [(p[0] + hw, p[1], p[2]) for p in ear_pts]
         ne = len(ear_pts)
         ef = [tuple(range(ne)), tuple(range(2 * ne - 1, ne - 1, -1))] + [
             (i, (i + 1) % ne, ne + (i + 1) % ne, ne + i) for i in range(ne)
         ]
         mesh("Reflector bracket", ev, ef, black, smooth=False)
-        disk("Reflector adjustment", xx + s * .005, .502, .696, .009, .008, steel, 14)
+        disk("Reflector adjustment", xx + s * .004, .502, .679, .005, .005, steel, 14)
 
     # Spare sight bulb holder & dimmer rheostat tucked on glare deck behind sight
     block("Sight dimmer box", (.076, .588, .636), (.034, .038, .024), black, .004)
-    disk("Sight dimmer knob", .076, .567, .638, .010, .010, brass, 14)
+    disk("Sight dimmer knob", .076, .567, .638, .010, .010, black, 14)
     block("Spare bulb box", (-.074, .588, .636), (.030, .034, .020), rail, .004)
 
     def pane(name, corners):
@@ -1653,10 +1661,13 @@ def build(atlas: str, output: Path, exterior: Path):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--atlas", required=True)
+    parser.add_argument("--atlas", help="dial atlas PNG; drawn with spitfire_dial_atlas.py when omitted")
     parser.add_argument("--output", type=Path, default=Path(
         "game/assets/aircraft/spitfire-mk9/model/spitfire-mk9_cockpit.glb"))
     parser.add_argument("--exterior", type=Path, default=Path(
         "game/assets/aircraft/spitfire-mk9/model/spitfire-mk9_lod0.glb"))
-    args = parser.parse_args(sys.argv[sys.argv.index("--") + 1:])
+    args = parser.parse_args(sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else [])
+    if not args.atlas:  # Pillow lives in the system Python, not in Blender's
+        args.atlas = str(Path("build/spitfire-mk9_dials.png").resolve())
+        subprocess.run(["python3", str(Path(__file__).with_name("spitfire_dial_atlas.py")), args.atlas], check=True)
     build(args.atlas, args.output, args.exterior)
