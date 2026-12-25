@@ -724,9 +724,16 @@ def make_historical_hardware(
     fuse_bvh: BVHTree,
     wing_env: Envelope,
     col: bpy.types.Collection,
+    mats: dict[str, bpy.types.Material],
 ) -> bpy.types.Object:
-    """Build historical-scale Me 163 B-1a dorsal mast, pitot, rocket nozzle, guns, and ventral skid."""
+    """Build historical-scale Me 163 B-1a dorsal mast, pitot, rocket nozzle, guns, and ventral skid
+    with authentic per-part materials (weathered steel skid/mast/pitot, gunmetal cannons, hot_steel nozzle)."""
     parts: list[bpy.types.Object] = []
+
+    def _add(obj: bpy.types.Object, mat_key: str) -> None:
+        apply_material(obj, mats[mat_key])
+        ensure_box_uv(obj)
+        parts.append(obj)
 
     # 0. Armored ventral steel landing skid (Landekufe) + suspension struts & belly bay fairing
     #    Runs cleanly beneath the belly (y = 0.00..1.90, flat sole at z = -0.865) so the jettisonable
@@ -753,7 +760,7 @@ def make_historical_hardware(
             (-hw * 0.90, sy, zt),
             (-hw, sy, zb + th * 0.35),
         ])
-    parts.append(loft("VentralLandingSkid", skid_rings, col, None, cap_start=True, cap_end=True, split_angle_deg=35.0))
+    _add(loft("VentralLandingSkid", skid_rings, col, None, cap_start=True, cap_end=True, split_angle_deg=35.0), "metal_strut")
 
     # Streamlined ventral skid bay shroud / fairing bridging skid linkages into belly hull
     bay_stations = [
@@ -771,13 +778,13 @@ def make_historical_hardware(
             (hw, by, zt),
             (-hw, by, zt),
         ])
-    parts.append(loft("SkidBayShroud", bay_rings, col, None, cap_start=True, cap_end=True, split_angle_deg=35.0))
+    _add(loft("SkidBayShroud", bay_rings, col, None, cap_start=True, cap_end=True, split_angle_deg=35.0), "dark")
 
     # Skid hydraulic shock strut + forward/aft hinged link arms inside skid bay
-    parts.append(make_strut("SkidMainOleo", Vector((0.0, 0.78, -0.69)), Vector((0.0, 0.78, -0.84)), 0.032, col, r2=0.026, segments=14))
-    parts.append(make_strut("SkidFwdLink", Vector((0.0, 1.38, -0.70)), Vector((0.0, 1.48, -0.84)), 0.020, col, segments=12))
-    parts.append(make_strut("SkidAftLink", Vector((0.0, 0.28, -0.70)), Vector((0.0, 0.16, -0.83)), 0.020, col, segments=12))
-    parts.append(make_strut("SkidDragBrace", Vector((0.0, 0.96, -0.71)), Vector((0.0, 0.56, -0.84)), 0.016, col, segments=12))
+    _add(make_strut("SkidMainOleo", Vector((0.0, 0.78, -0.69)), Vector((0.0, 0.78, -0.84)), 0.032, col, r2=0.026, segments=14), "metal_strut")
+    _add(make_strut("SkidFwdLink", Vector((0.0, 1.38, -0.70)), Vector((0.0, 1.48, -0.84)), 0.020, col, segments=12), "metal_strut")
+    _add(make_strut("SkidAftLink", Vector((0.0, 0.28, -0.70)), Vector((0.0, 0.16, -0.83)), 0.020, col, segments=12), "metal_strut")
+    _add(make_strut("SkidDragBrace", Vector((0.0, 0.96, -0.71)), Vector((0.0, 0.56, -0.84)), 0.016, col, segments=12), "metal_strut")
 
     # 1. Dorsal radio aerial mast — cleanly AFT of the teardrop canopy (y = -0.34, canopy ends at y = +0.08!)
     ht, _, _, _ = fuse_bvh.ray_cast(Vector((0.0, -0.34, 1.5)), Vector((0.0, 0.0, -1.0)), 2.0)
@@ -798,29 +805,29 @@ def make_historical_hardware(
             (-hw * 0.65, yc - ch * 0.25, z),
             (-hw, yc + ch * 0.1, z),
         ])
-    parts.append(loft("DorsalRadioMast", mast_rings, col, None, cap_start=True, cap_end=True, split_angle_deg=45.0))
-    parts.append(make_strut(
+    _add(loft("DorsalRadioMast", mast_rings, col, None, cap_start=True, cap_end=True, split_angle_deg=45.0), "dark")
+    _add(make_strut(
         "DorsalMastBase", Vector((0.0, -0.34, mast_z0)), Vector((0.0, -0.34, mast_z0 + 0.035)),
         0.018, col, r2=0.012, segments=14,
-    ))
+    ), "metal_strut")
 
     # 2. Port wing leading-edge pitot tube (historical Komet scale, x = -2.20 m)
     px = -2.20
     yle = wing_env.leading_edge(px, 0.10)
     z_pair = wing_env.z(px, yle - 0.04)
     pz = 0.5 * (z_pair[0] + z_pair[1]) if z_pair is not None else 0.09
-    parts.append(make_strut(
+    _add(make_strut(
         "PitotMount", Vector((px, yle - 0.05, pz)), Vector((px, yle + 0.08, pz + 0.005)),
         0.013, col, r2=0.0085, segments=12,
-    ))
-    parts.append(make_strut(
+    ), "metal_strut")
+    _add(make_strut(
         "PitotTube", Vector((px, yle + 0.07, pz + 0.005)), Vector((px, yle + 0.40, pz + 0.005)),
         0.0075, col, r2=0.0045, segments=12,
-    ))
-    parts.append(make_strut(
+    ), "metal_strut")
+    _add(make_strut(
         "PitotHead", Vector((px, yle + 0.40, pz + 0.005)), Vector((px, yle + 0.44, pz + 0.005)),
         0.0048, col, r2=0.0032, segments=12,
-    ))
+    ), "chrome")
 
     # 3. Walter HWK 109-509A rocket exhaust nozzle bell + recessed dark combustion throat & igniter cone
     noz_rings = []
@@ -832,22 +839,24 @@ def make_historical_hardware(
             (r_n * math.cos(math.tau * j / 24), y_n, -0.055 + r_n * math.sin(math.tau * j / 24))
             for j in range(24)
         ])
-    parts.append(loft("RocketNozzleBell", noz_rings, col, None, cap_start=True, cap_end=True, split_angle_deg=35.0))
+    _add(loft("RocketNozzleBell", noz_rings, col, None, cap_start=True, cap_end=True, split_angle_deg=35.0), "hot_steel")
     # Internal combustion-chamber backplate & flameholder cone inside throat
-    parts.append(make_strut(
+    _add(make_strut(
         "RocketChamberPlug", Vector((0.0, -2.62, -0.055)), Vector((0.0, -2.78, -0.055)),
         0.086, col, r2=0.032, segments=18,
-    ))
+    ), "exhaust_bore")
 
     # 4. Wing-root MK 108 30 mm gun barrels recessed slightly inside port/stbd wing roots
     for sx in (-0.64, 0.64):
-        parts.append(make_strut(
+        _add(make_strut(
             f"MK108Port{'R' if sx > 0 else 'L'}",
             Vector((sx, 1.30, 0.04)), Vector((sx, 1.50, 0.04)),
             0.022, col, r2=0.019, segments=14,
-        ))
+        ), "gun_metal")
 
-    return join_objects(parts, "ExteriorHardware", col)
+    hw = join_objects(parts, "ExteriorHardware", col)
+    ensure_box_uv(hw)
+    return hw
 
 
 def build_exterior_cockpit_and_pilot(
@@ -1275,11 +1284,6 @@ def main() -> None:
         [wing_l_static, wing_r_static, ail_l_res.cove, ail_r_res.cove, elev_l_res.cove, elev_r_res.cove],
         "ExteriorStatic", col_ext,
     )
-    bpy.data.objects.remove(wing_l_env, do_unlink=True)
-    bpy.data.objects.remove(wing_r_env, do_unlink=True)
-
-    # Build hardware before removing tmp materials
-    hw_mesh = make_historical_hardware(fuse_bvh, wing_env, col_ext)
     prop_mesh = join_objects(prop_raw, "PropBlades", col_ext) if prop_raw else None
 
     # Jettisonable 2-wheel takeoff dolly clamping directly onto the ventral landing skid at y = 0.45
@@ -1377,6 +1381,9 @@ def main() -> None:
     bake_buffers_and_ao(painted, CACHE_DIR, TEX_DIR, "me163_b1a", size=2048, ao_size=1024, ao_samples=24)
     subprocess.check_call(["python3", SKIN_SCRIPT, CACHE_DIR, TEX_DIR])
     mats = create_common_materials(TEX_DIR, "me163_b1a", load_airframe=True)
+    hw_mesh = make_historical_hardware(fuse_bvh, wing_env, col_ext, mats)
+    bpy.data.objects.remove(wing_l_env, do_unlink=True)
+    bpy.data.objects.remove(wing_r_env, do_unlink=True)
 
     # Restore exact hinge-axis pivot local coordinates for ALL control surfaces!
     for o, piv in pivoted_surfs:
@@ -1421,7 +1428,6 @@ def main() -> None:
     apply_material(canopy_hood, mats["glass"])
     apply_material(ws_frame, canopy_frame_mat)
     apply_material(hood_frame, canopy_frame_mat)
-    apply_material(hw_mesh, mats["hot_steel"])
     if prop_mesh:
         apply_material(prop_mesh, mats["prop_blade"])
     for o in (strut_l_mesh, strut_r_mesh, tw_strut):

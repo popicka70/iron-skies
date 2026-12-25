@@ -531,22 +531,22 @@ public static class SpitfireCockpitMotionModel
         NightBounceTint: new NightRgb(0.22f, 0.26f, 0.40f),
         ReflectorNightDimMax: 0.48f);
 
-    // VVS (Soviet Air Forces): warm-amber/blue-slate indirect side-lamps + bright pale
-    // yellow-green radium phosphor dial graduations & pointers (ASh-82FN / VVS night ops).
+    // VVS (Soviet Air Forces): cool blue-white / ultraviolet-excited cyan-green phosphor
+    // instrument flood & dial luminescence (UL-2 / UF cockpit lamps; Spec 0115).
     private static readonly CockpitNightLightingProfile VvsNightProfile = new(
         Nation: CockpitLightingNation.Vvs,
-        FloodColor: new NightRgb(0.58f, 0.66f, 0.88f),
+        FloodColor: new NightRgb(0.42f, 0.72f, 0.94f),
         FloodMaxEnergy: 0.44f,
-        DialLumeColor: new NightRgb(0.74f, 0.98f, 0.66f),
+        DialLumeColor: new NightRgb(0.48f, 0.96f, 0.86f),
         DialLumeMaxEnergy: 0.94f,
-        NeedleLumeColor: new NightRgb(0.80f, 1.00f, 0.72f),
+        NeedleLumeColor: new NightRgb(0.56f, 1.00f, 0.90f),
         NeedleLumeMaxEnergy: 0.60f,
-        HorizonLumeColor: new NightRgb(0.74f, 0.96f, 0.66f),
+        HorizonLumeColor: new NightRgb(0.50f, 0.95f, 0.84f),
         HorizonLumeMaxEnergy: 0.72f,
-        NightBounceTint: new NightRgb(0.24f, 0.28f, 0.36f),
+        NightBounceTint: new NightRgb(0.18f, 0.30f, 0.38f),
         ReflectorNightDimMax: 0.48f);
 
-    /// <summary>Maps any fleet aircraft ID to its historical cockpit lighting nation.</summary>
+    /// <summary>Maps a fleet aircraft ID to its historical cockpit lighting nation.</summary>
     public static CockpitLightingNation GetNightLightingNation(string? aircraftId) =>
         aircraftId switch
         {
@@ -559,20 +559,24 @@ public static class SpitfireCockpitMotionModel
             "bf109-f2" or "bf109-g6" or "bf109-k4" or "fw190-a8" or "fw190-d9" or "bf110-g4"
                 or "ju88-a4" or "he111-h16" or "ju52-3m" or "me262-a1a" or "ar234-b2" or "ho229-v3" or "me163-b1a"
                 => CockpitLightingNation.Luftwaffe,
-            "la5fn"
+            "la5fn" or "yak9" or "yak3" or "il2m3" or "pe2"
                 => CockpitLightingNation.Vvs,
             _ => CockpitLightingNation.Raf,
         };
 
-    /// <summary>Returns the historically calibrated night cockpit lighting profile for an aircraft.</summary>
-    public static CockpitNightLightingProfile GetNightLightingProfile(string? aircraftId) =>
-        GetNightLightingNation(aircraftId) switch
+    /// <summary>Returns the historically calibrated night cockpit lighting profile for a nation.</summary>
+    public static CockpitNightLightingProfile GetNightLightingProfile(CockpitLightingNation nation) =>
+        nation switch
         {
             CockpitLightingNation.UsaAf => UsaAfNightProfile,
             CockpitLightingNation.Luftwaffe => LuftwaffeNightProfile,
             CockpitLightingNation.Vvs => VvsNightProfile,
             _ => RafNightProfile,
         };
+
+    /// <summary>Returns the historically calibrated night cockpit lighting profile for an aircraft.</summary>
+    public static CockpitNightLightingProfile GetNightLightingProfile(string? aircraftId) =>
+        GetNightLightingProfile(GetNightLightingNation(aircraftId));
 
     /// <summary>
     /// Smooth C1 monotonic twilight-to-night ramp: strictly 0.0 for sun elevation &gt;= +5 deg
@@ -671,6 +675,14 @@ public static class SpitfireCockpitMotionModel
             "la5fn" => (0.0f, 0.785f, 1.160f),
             _ => (0.0f, 0.72f, -0.05f),
         };
+
+    /// <summary>
+    /// The cockpit lamps are stand-ins for indirect light and must not shine on canopy glass
+    /// (<c>HoodPane</c>, <c>QuarterPanes</c>, <c>RearArmourPane</c>, ...): its clear coat mirrors
+    /// the lamp itself as a white spot in the pilot's view.
+    /// </summary>
+    public static bool IsLitByCockpitLamps(string meshName) =>
+        !meshName.EndsWith("Pane", StringComparison.Ordinal) && !meshName.EndsWith("Panes", StringComparison.Ordinal);
 
     /// <summary>
     /// Computes sky-bounce and night-flood light positions and radii anchored to the actual

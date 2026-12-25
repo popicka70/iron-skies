@@ -10,7 +10,7 @@
           "count": 1,
           "position": [0.15, -1.80, 0.58],
           "internal": false,
-          "rackStyle": "etc-501",
+          "rackStyle": "vvs-der",
           "bayGroup": "external",
           "orientation": "horizontal"
         },
@@ -19,7 +19,7 @@
           "count": 1,
           "position": [0.15, 1.80, 0.58],
           "internal": false,
-          "rackStyle": "etc-501",
+          "rackStyle": "vvs-der",
           "bayGroup": "external",
           "orientation": "horizontal"
         }
@@ -35,7 +35,7 @@
           "count": 1,
           "position": [0.15, -1.80, 0.62],
           "internal": false,
-          "rackStyle": "etc-501",
+          "rackStyle": "vvs-der",
           "bayGroup": "external",
           "orientation": "horizontal"
         },
@@ -44,7 +44,7 @@
           "count": 1,
           "position": [0.15, 1.80, 0.62],
           "internal": false,
-          "rackStyle": "etc-501",
+          "rackStyle": "vvs-der",
           "bayGroup": "external",
           "orientation": "horizontal"
         }

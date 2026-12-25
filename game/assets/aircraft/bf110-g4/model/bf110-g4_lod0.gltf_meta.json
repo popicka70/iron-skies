@@ -18,11 +18,11 @@
       3.3901
     ]
   },
-  "expected_span_m": 16.27,
-  "expected_length_m": 13.06,
-  "triangles": 44834,
-  "objects": 129,
-  "meshes": 116,
+  "expected_span_m": 16.25,
+  "expected_length_m": 12.1,
+  "triangles": 47218,
+  "objects": 135,
+  "meshes": 120,
   "materials": [
     "airframe",
     "ceramic",
@@ -135,6 +135,12 @@
     "GearLegR",
     "GearMainL",
     "GearMainR",
+    "GearStowedCoverL",
+    "GearStowedCoverR",
+    "GearStowedL",
+    "GearStowedR",
+    "GearStowedTyreL",
+    "GearStowedTyreR",
     "GearTail",
     "GearTailChrome",
     "GearTailHub",
@@ -189,6 +195,8 @@
     "SpinnerSpiralR"
   ],
   "missing_contract_nodes": [],
-  "warnings": [],
+  "warnings": [
+    "length 13.08 m differs from 12.10 m by 8.1%"
+  ],
   "failures": []
 }

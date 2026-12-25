@@ -16,8 +16,8 @@ public sealed class BallisticsAndBeltsTests
     public void AmmunitionCatalogue_LoadsAllCartridgesAndBelts()
     {
         AmmunitionCatalogue catalogue = LoadCatalogue();
-        Assert.Equal(41, catalogue.AmmunitionCount);
-        Assert.Equal(16, catalogue.BeltCount);
+        Assert.Equal(55, catalogue.AmmunitionCount);
+        Assert.Equal(22, catalogue.BeltCount);
 
         Assert.True(catalogue.TryGetBelt("raf-hispano-1944", out BeltDefinition hispano));
         Assert.Equal(4, hispano.Rounds.Length);
@@ -71,10 +71,49 @@ public sealed class BallisticsAndBeltsTests
         Assert.True(catalogue.TryGetAmmunition("762-shkas-api", out AmmunitionDefinition shkasApi));
         Assert.True(shkasApi.Incendiary);
 
-        Assert.True(catalogue.TryGetBelt("vvs-shvak", out BeltDefinition shvak));
-        Assert.Equal(4, shvak.Rounds.Length);
-        Assert.Equal(20.0, shvak.Rounds[0].CaliberMm);
-        Assert.Equal(TracerColorKind.Red, shvak.Rounds[3].TracerColor);
+        // Eastern Front (Spec 0115) cartridges & belts
+        Assert.True(catalogue.TryGetBelt("vvs-shkas", out BeltDefinition vvsShkas));
+        Assert.Equal(5, vvsShkas.Rounds.Length);
+        Assert.Equal(1, vvsShkas.Rounds.Count(r => r.TracerColor != TracerColorKind.None));
+        Assert.Equal(TracerColorKind.Green, vvsShkas.Rounds[4].TracerColor);
+        Assert.Equal(AmmunitionKind.HighExplosiveIncendiary, vvsShkas.Rounds[2].Kind);
+
+        Assert.True(catalogue.TryGetBelt("vvs-ub-127", out BeltDefinition vvsUb));
+        Assert.Equal(4, vvsUb.Rounds.Length);
+        Assert.Equal(12.7, vvsUb.Rounds[0].CaliberMm);
+        Assert.Equal(1, vvsUb.Rounds.Count(r => r.TracerColor != TracerColorKind.None));
+        Assert.Equal(AmmunitionKind.HighExplosiveIncendiary, vvsUb.Rounds[1].Kind);
+        Assert.True(vvsUb.Rounds[1].ExplosiveMassKg > 0.0);
+
+        Assert.True(catalogue.TryGetBelt("vvs-shvak", out BeltDefinition vvsShvak));
+        Assert.Equal(4, vvsShvak.Rounds.Length);
+        Assert.Equal(20.0, vvsShvak.Rounds[0].CaliberMm);
+        Assert.Equal(1, vvsShvak.Rounds.Count(r => r.TracerColor != TracerColorKind.None));
+        Assert.Equal(TracerColorKind.Red, vvsShvak.Rounds[3].TracerColor);
+
+        Assert.True(catalogue.TryGetBelt("vvs-vya23", out BeltDefinition vvsVya23));
+        Assert.Equal(4, vvsVya23.Rounds.Length);
+        Assert.Equal(23.0, vvsVya23.Rounds[0].CaliberMm);
+        Assert.Equal(1, vvsVya23.Rounds.Count(r => r.TracerColor != TracerColorKind.None));
+        Assert.True(vvsVya23.Rounds[1].PenetrationMmRha >= 25.0);
+
+        Assert.True(catalogue.TryGetBelt("vvs-ns37", out BeltDefinition vvsNs37));
+        Assert.Equal(2, vvsNs37.Rounds.Length);
+        Assert.Equal(37.0, vvsNs37.Rounds[0].CaliberMm);
+        Assert.True(vvsNs37.Rounds[0].ExplosiveMassKg > 0.03);
+        Assert.True(vvsNs37.Rounds[1].PenetrationMmRha >= 45.0);
+
+        Assert.True(catalogue.TryGetBelt("usaaf-37mm-m4", out BeltDefinition m4));
+        Assert.Equal(3, m4.Rounds.Length);
+        Assert.Equal(37.0, m4.Rounds[0].CaliberMm);
+        Assert.True(m4.Rounds[0].SelfDestructSeconds > 3.0);
+        Assert.Equal(AmmunitionKind.ArmorPiercing, m4.Rounds[2].Kind);
+
+        Assert.True(catalogue.TryGetBelt("lw-bk37-at", out BeltDefinition bk37));
+        Assert.Equal(3, bk37.Rounds.Length);
+        Assert.Equal(37.0, bk37.Rounds[0].CaliberMm);
+        Assert.True(bk37.Rounds[0].PenetrationMmRha >= 130.0);
+        Assert.True(bk37.Rounds[2].SelfDestructSeconds > 2.5);
     }
 
     [Fact]
@@ -491,5 +530,76 @@ public sealed class BallisticsAndBeltsTests
 
         bool sawTracer = ws.Projectiles.Any(p => p.TracerColor != TracerColorKind.None);
         Assert.True(sawTracer);
+    }
+
+    [Theory]
+    [InlineData("127-ub-b32-api", 850.0, 595.0, 695.0, 425.0, 535.0)]
+    [InlineData("20mm-shvak-oz-hei", 790.0, 440.0, 545.0, 260.0, 365.0)]
+    [InlineData("23mm-vya-oz-hei", 900.0, 600.0, 710.0, 415.0, 525.0)]
+    [InlineData("37mm-ns37-ap-t", 880.0, 665.0, 765.0, 515.0, 625.0)]
+    [InlineData("37mm-m4-he-t", 610.0, 405.0, 495.0, 280.0, 375.0)]
+    [InlineData("37mm-bk37-pzgr40-apcr", 1140.0, 725.0, 865.0, 485.0, 625.0)]
+    public void EasternFrontRounds_QuadraticDrag_MatchHistoricalVelocityBands(
+        string ammoId, double muzzleMs, double min500Yd, double max500Yd, double min1000Yd, double max1000Yd)
+    {
+        QuadraticDrag_MatchesHistoricalDownrangeVelocityBand(
+            ammoId, muzzleMs, min500Yd, max500Yd, min1000Yd, max1000Yd);
+    }
+
+    [Theory]
+    [InlineData("vvs-shkas", 7.62, 825.0, 1800.0)]
+    [InlineData("vvs-ub-127", 12.7, 850.0, 1000.0)]
+    [InlineData("vvs-shvak", 20.0, 790.0, 800.0)]
+    [InlineData("vvs-vya23", 23.0, 900.0, 600.0)]
+    [InlineData("vvs-ns37", 37.0, 880.0, 250.0)]
+    [InlineData("usaaf-37mm-m4", 37.0, 610.0, 150.0)]
+    [InlineData("lw-bk37-at", 37.0, 1140.0, 160.0)]
+    public void EasternFrontBelts_FireDeterministicallyWithZeroAllocation(
+        string beltId, double expectedCaliberMm, double muzzleMs, double rpm)
+    {
+        AmmunitionCatalogue catalogue = LoadCatalogue();
+        Assert.True(catalogue.TryGetBelt(beltId, out BeltDefinition belt));
+
+        var def = new AircraftDefinition
+        {
+            Id = $"ef-{beltId}",
+            DisplayName = beltId,
+            Weapons =
+            [
+                new WeaponDefinition
+                {
+                    Name = beltId,
+                    MuzzleVelocityMs = muzzleMs,
+                    RoundsPerMinute = rpm,
+                    Ammo = 5000,
+                    Damage = 10.0,
+                    DispersionRad = 0.003,
+                    BeltId = beltId,
+                    MuzzleOffsetBody = new Vec3(1.5, 0.0, 0.0),
+                },
+            ],
+        };
+
+        var ws = new WeaponSystem(def, 99UL, catalogue);
+        Assert.True(ws.SlotHasBelt(0));
+        for (int i = 0; i < 480; i++)
+        {
+            ws.Step(true, Quat.Identity, new Vec3(0, 0, 2500), new Vec3(130, 0, 0), FlatGround.Instance, Dt);
+        }
+
+        Assert.True(ws.SlotFiredCount(0) >= belt.Rounds.Length, $"Expected full belt cycle for {beltId}");
+        Assert.All(ws.Projectiles, p => Assert.Equal(expectedCaliberMm, p.CaliberMm));
+        Assert.Contains(ws.Projectiles, p => p.TracerColor != TracerColorKind.None);
+
+        long allocated = AllocationProbe.MinAllocatedBytes(
+            beforeAttempt: () => ws.Reset(),
+            body: () =>
+            {
+                for (int i = 0; i < 480; i++)
+                {
+                    ws.Step(true, Quat.Identity, new Vec3(0, 0, 2500), new Vec3(130, 0, 0), FlatGround.Instance, Dt);
+                }
+            });
+        Assert.Equal(0L, allocated);
     }
 }
