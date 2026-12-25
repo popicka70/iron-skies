@@ -514,7 +514,7 @@ def extract_exterior_geometry(exterior_path: Path) -> dict:
         return BVHTree.FromPolygons(verts, tris, all_triangles=True)
 
     return {
-        "canopy_bvh": make_bvh(("Canopy", "CanopyHoodGlass")),
+        "canopy_bvh": make_bvh(("Canopy", "CanopyHoodGlass", "WindscreenFrame", "CanopyHoodFrame")),
         "fuselage_bvh": make_bvh(("FuselageFront", "FuselageCenter", "FuselageRear")),
     }
 
@@ -1050,8 +1050,9 @@ HOOD_SECTION = (
     (0.2890, 1.0180, 0.000),   # upper roof shoulder (5 mm inside exterior 0.294)
     (0.0000, 1.0850, 0.000),   # roof crown (6 mm inside exterior 1.091)
 )
-# Four vertical armoured greenhouse bows (front windscreen arch starts at y=-0.365 aft of front taper!)
-HOOD_BOWS = ((-0.365, 0.0), (-0.620, 0.0), (-0.875, 0.0), (-1.120, 0.0))
+# Fixed windscreen arch, hood front frame, rear edge of the hood window, rear armour (spec 0118 IL4).
+# Glass spans the second gap only; the arch and the hood behind the pilot's shoulder are steel plate.
+HOOD_BOWS = ((-0.480, 0.0), (-0.580, 0.0), (-0.800, 0.0), (-1.120, 0.0))
 
 # Windscreen side edge matching HOOD_SECTION node-for-node and meeting flat 64 mm ArmourPane on exterior Canopy!
 WINDSCREEN_EDGE = (
@@ -1100,13 +1101,10 @@ def full_arch(half: list[Vector]) -> list[Vector]:
 def rear_bulkhead_outline(inset: float = 0.0, z_min: float = 0.12) -> list[Vector]:
     """Port-to-starboard outline of the 12 mm steel pilot-to-gunner rear armoured bulkhead at y = -1.120."""
     y_b = -1.120
-    half_pts = [
-        Vector((max(0.0, 0.392 - inset), y_b, z_min)),
-        Vector((max(0.0, 0.390 - inset), y_b, 0.455)),
-        Vector((max(0.0, 0.376 - inset), y_b, 0.780)),
-        Vector((max(0.0, 0.285 - inset), y_b, 1.016 - inset * 0.5)),
-        Vector((0.0, y_b, 1.080 - inset)),
-    ]
+    # Follows the steel hood plate closely: a coarser outline let slits of sky in above the shoulders.
+    section = ((.392, z_min), (.390, .455), (.387, .700), (.377, .800), (.354, .900), (.314, 1.000),
+               (.278, 1.041), (.220, 1.066), (.120, 1.079), (.0, 1.084))
+    half_pts = [Vector((max(0.0, x - inset), y_b, z if z < .8 else z - inset * (z - .8) / .284)) for x, z in section]
     port = [Vector((-p.x, p.y, p.z)) for p in half_pts[:-1]]
     return port + list(reversed(half_pts))
 
@@ -1291,8 +1289,12 @@ def build_armoured_canopy(c: Il2ShowcaseCockpit, ext: dict) -> None:
     c.live.append(join_meshes("HoodPane", [
         c.skin("Greenhouse hood glazing", [panel_edge(a, -PANEL_REBATE), panel_edge(b, PANEL_REBATE)],
                "glass", smooth=True)
-        for a, b in zip(bows, bows[1:])
+        for a, b in (bows[1:3],)
     ], c.group))
+    for name, a, b in (("Hood plate arch", bows[0], bows[1]), ("Hood plate aft", bows[2], bows[3])):
+        mid = [snap_to_canopy(p.lerp(q, 0.5), 0.003) for p, q in zip(a, b)]
+        c.skin(name, [[tuple(p) for p in a], [tuple(p) for p in mid], [tuple(p) for p in b]],
+               "canopy", thickness=.003, smooth=True)
     # Quarter panes bridge windscreen edge to front hood bow with intermediate conformed ring for tight curvature fit
     q_mid = [snap_to_canopy(a.lerp(b, 0.5), 0.003) for a, b in zip(screen, bows[0])]
     c.live.append(join_meshes("QuarterPanes", [

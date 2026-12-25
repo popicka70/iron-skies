@@ -273,8 +273,10 @@ def _mat(name: str) -> bpy.types.Material:
 
 
 def crew_figure(name: str, seat, facing: float = 1.0, scale: float = 1.0,
-                parent: bpy.types.Object | None = None, reach: float = 0.36) -> bpy.types.Object:
-    """Seated airman in a leather helmet with goggles. ``seat``: hip point; facing +1 nose, -1 tail."""
+                parent: bpy.types.Object | None = None, reach: float = 0.36,
+                hand_z: float = 0.16) -> bpy.types.Object:
+    """Seated airman in a leather helmet with goggles. ``seat``: hip point; facing +1 nose, -1 tail;
+    hands at ``reach`` ahead of and ``hand_z`` above it."""
     sx, sy, sz = seat
 
     def p(x: float, y: float, z: float) -> tuple[float, float, float]:
@@ -294,7 +296,7 @@ def crew_figure(name: str, seat, facing: float = 1.0, scale: float = 1.0,
                       for a, b, y0, z in ((.12, .09, .0, -.06), (.17, .12, .01, .06), (.17, .12, .0, .22),
                                           (.205, .12, -.01, .38), (.20, .10, -.02, .47), (.09, .07, -.01, .54))])
         for s in (-1, 1):
-            add_tube(bm, [p(s * .19, -.01, .44), p(s * .245, .08, .24), p(s * .13, reach, .16)],
+            add_tube(bm, [p(s * .19, -.01, .44), p(s * .245, .08, .24 + .5 * max(0.0, hand_z - .3)), p(s * .13, reach, hand_z)],
                      [.062 * k, .052 * k, .038 * k])
             add_tube(bm, [p(s * .09, .02, .0), p(s * .12, .42, .10), p(s * .11, .62, -.24)],
                      [.082 * k, .066 * k, .048 * k])
@@ -303,7 +305,7 @@ def crew_figure(name: str, seat, facing: float = 1.0, scale: float = 1.0,
         add_ball(bm, p(0, -.012, .690), (.092 * scale, .108 * scale, .112 * scale))
         for s in (-1, 1):
             add_ball(bm, p(s * .088, -.005, .672), (.020 * scale, .034 * scale, .040 * scale), 10, 7)
-            add_ball(bm, p(s * .13, reach + .02, .165), (.040 * scale, .052 * scale, .034 * scale), 10, 7)
+            add_ball(bm, p(s * .13, reach + .02, hand_z + .005), (.040 * scale, .052 * scale, .034 * scale), 10, 7)
 
     part("pilot_suit", suit)
     part("leather", helmet)

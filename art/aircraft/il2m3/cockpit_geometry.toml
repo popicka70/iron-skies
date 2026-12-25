@@ -1,7 +1,7 @@
 aircraft = "il2m3"
 
 [exterior]
-canopy_objects = ["Canopy", "CanopyHoodGlass"]
+canopy_objects = ["Canopy", "CanopyHoodGlass", "WindscreenFrame", "CanopyHoodFrame"]
 hull_objects = ["FuselageFront", "FuselageCenter", "FuselageRear", "Canopy", "CanopyHoodGlass", "WindscreenFrame", "CanopyHoodFrame"]
 
 [glazing]
@@ -11,7 +11,7 @@ mount_pairs = [["QuarterPanes", "ArmourPane"]]
 [frames]
 objects = ["Hood bow*", "Hood side rail*", "Quarter panel rail*", "Quarter upper rail*", "Sliding rail web*", "Windscreen frame*", "Windscreen quarter sill*", "Windscreen roof rail*", "Windscreen lower rail*"]
 materials = ["*Frame*"]
-excluded_objects = ["CabinShadow*"]
+excluded_objects = ["CabinShadow*", "Hood plate*"]  # plates span the hood, they are not bars
 
 [floating]
 detail_objects = ["*rivet*", "*screw*", "*stitch*", "*ferrule*", "Tread serration*", "Needle*", "*glass*", "* label*", "Power", "Trim", "Flap", "FuelCock", "Electrical", "Limits", "Oxygen", "Radiator", "Radio", "Hydraulic", "Ignition", "Armament", "Salvo"]

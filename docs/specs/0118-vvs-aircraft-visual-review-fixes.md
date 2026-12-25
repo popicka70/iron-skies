@@ -32,15 +32,15 @@ a check.
 P0 looks broken at chase distance, P1 is recognisably the wrong shape, P2 is detail.
 
 ### Il-2M3
-- [ ] **IL1** (P0) port wingtip has a see-through gap. The tip cap outboard of 6.9 m is inside out, and the game culls back faces of the airframe skin (AircraftVisual.LoadingAndLods.cs:674). The starboard tip is correct.
-- [ ] **IL2** (P0) hole through the rear fuselage below the tailplane, about 800 cm2, light visible through it (z 6.25 to 6.98 m).
-- [ ] **IL3** (P0) open wedge in front of both elevators, about 1,200 cm2 per side.
-- [ ] **IL4** (P1) canopy is a round-hooped greenhouse. The real one has a flat-paned armoured windscreen, a framed sliding hood and a separate gunner section (Il-2m3_MWP_01, _02).
-- [ ] **IL5** (P1) no pilot and no gunner.
-- [ ] **IL6** (P1) the air intake on top of the cowling is closed over. The drawing shows a wide open mouth.
-- [ ] **IL7** (P2) round intake pipe at both wing roots. The drawing and photo il2-6 show one, on the starboard side.
-- [ ] **IL8** (P2) undercarriage pods hang below the wing as separate balls instead of blending into the leading edge. The round front itself is right (il2-7, il2-10).
-- [ ] **IL9** (P2) camouflage changes colour exactly at the rudder hinge, through the star.
+- [x] **IL1** (P0) port wingtip has a see-through gap. The tip cap outboard of 6.9 m is inside out, and the game culls back faces of the airframe skin (AircraftVisual.LoadingAndLods.cs:674). The starboard tip is correct.
+- [x] **IL2** (P0) hole through the rear fuselage below the tailplane, about 800 cm2, light visible through it (z 6.25 to 6.98 m).
+- [x] **IL3** (P0) open wedge in front of both elevators, about 1,200 cm2 per side.
+- [x] **IL4** (P1) canopy is a round-hooped greenhouse. The real one has a flat-paned armoured windscreen, a framed sliding hood and a separate gunner section (Il-2m3_MWP_01, _02).
+- [x] **IL5** (P1) no pilot and no gunner.
+- [x] **IL6** (P1) the air intake on top of the cowling is closed over. The drawing shows a wide open mouth.
+- [x] **IL7** (P2) round intake pipe at both wing roots. The drawing and photo il2-6 show one, on the starboard side.
+- [x] **IL8** (P2) undercarriage pods hang below the wing as separate balls instead of blending into the leading edge. The round front itself is right (il2-7, il2-10).
+- [x] **IL9** (P2) camouflage changes colour exactly at the rudder hinge, through the star.
 
 ### Yak-3
 - [ ] **Y3-1** (P0) main legs about 0.45 m too short. In level attitude the propeller reaches 0.11 m below the ground; drawings give 0.33 to 0.37 m clearance. The gear contact height in aircraft.json (1.292 m) has the same error.
