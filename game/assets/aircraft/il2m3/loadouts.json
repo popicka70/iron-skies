@@ -1,0 +1,194 @@
+{
+  "loadouts": [
+    {
+      "name": "4x-fab100",
+      "releaseMode": "pairs",
+      "source": "Standard 1944 Il-2M3 strike load: 4x 100 kg FAB-100 HE bombs on inner/outer underwing DER-21 bomb racks (400 kg).",
+      "stations": [
+        {
+          "store": "fab-100",
+          "count": 1,
+          "position": [0.05, -1.15, 0.56],
+          "internal": false,
+          "rackStyle": "vvs-der",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "fab-100",
+          "count": 1,
+          "position": [0.05, 1.15, 0.56],
+          "internal": false,
+          "rackStyle": "vvs-der",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "fab-100",
+          "count": 1,
+          "position": [0.0, -2.25, 0.54],
+          "internal": false,
+          "rackStyle": "vvs-der",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "fab-100",
+          "count": 1,
+          "position": [0.0, 2.25, 0.54],
+          "internal": false,
+          "rackStyle": "vvs-der",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        }
+      ]
+    },
+    {
+      "name": "2x-fab250",
+      "releaseMode": "pairs",
+      "source": "Heavy anti-fortification / bridge-busting Il-2M3 load: 2x 250 kg FAB-250sv bombs on underwing DER-21 bomb racks (500 kg).",
+      "stations": [
+        {
+          "store": "fab-250sv",
+          "count": 1,
+          "position": [0.05, -1.15, 0.62],
+          "internal": false,
+          "rackStyle": "vvs-der",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "fab-250sv",
+          "count": 1,
+          "position": [0.05, 1.15, 0.62],
+          "internal": false,
+          "rackStyle": "vvs-der",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        }
+      ]
+    },
+    {
+      "name": "4x-rs82+4x-fab100",
+      "releaseMode": "pairs",
+      "source": "Combined Il-2M3 close-air-support load: 4x 100 kg FAB-100 bombs plus 4x 82 mm RS-82 unguided rockets on outer-wing RO-82 rails.",
+      "stations": [
+        {
+          "store": "fab-100",
+          "count": 1,
+          "position": [0.05, -1.15, 0.56],
+          "internal": false,
+          "rackStyle": "vvs-der",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "fab-100",
+          "count": 1,
+          "position": [0.05, 1.15, 0.56],
+          "internal": false,
+          "rackStyle": "vvs-der",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "fab-100",
+          "count": 1,
+          "position": [0.0, -2.25, 0.54],
+          "internal": false,
+          "rackStyle": "vvs-der",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "fab-100",
+          "count": 1,
+          "position": [0.0, 2.25, 0.54],
+          "internal": false,
+          "rackStyle": "vvs-der",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "rs-82",
+          "count": 1,
+          "position": [-0.1, -3.35, 0.42],
+          "internal": false,
+          "rackStyle": "ro82-rail",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "rs-82",
+          "count": 1,
+          "position": [-0.1, 3.35, 0.42],
+          "internal": false,
+          "rackStyle": "ro82-rail",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "rs-82",
+          "count": 1,
+          "position": [-0.28, -4.15, 0.37],
+          "internal": false,
+          "rackStyle": "ro82-rail",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "rs-82",
+          "count": 1,
+          "position": [-0.28, 4.15, 0.37],
+          "internal": false,
+          "rackStyle": "ro82-rail",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        }
+      ]
+    },
+    {
+      "name": "4x-rs132",
+      "releaseMode": "pairs",
+      "source": "Heavy anti-armour Il-2M3 rocket load: 4x 132 mm RS-132 rockets on outer-wing RO-132 launch rails.",
+      "stations": [
+        {
+          "store": "rs-132",
+          "count": 1,
+          "position": [-0.1, -3.35, 0.45],
+          "internal": false,
+          "rackStyle": "ro132-rail",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "rs-132",
+          "count": 1,
+          "position": [-0.1, 3.35, 0.45],
+          "internal": false,
+          "rackStyle": "ro132-rail",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "rs-132",
+          "count": 1,
+          "position": [-0.28, -4.15, 0.40],
+          "internal": false,
+          "rackStyle": "ro132-rail",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "rs-132",
+          "count": 1,
+          "position": [-0.28, 4.15, 0.40],
+          "internal": false,
+          "rackStyle": "ro132-rail",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        }
+      ]
+    }
+  ]
+}

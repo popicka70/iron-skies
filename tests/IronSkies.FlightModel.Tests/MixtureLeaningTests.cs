@@ -30,7 +30,7 @@ public sealed class MixtureLeaningTests
 
     private static readonly string[] ManualMixturePistons =
     {
-        "a20g", "b17g", "b24j", "b25j", "b26b", "c47", "ju52-3m", "yak9", "yak3",
+        "a20g", "b17g", "b24j", "b25j", "b26b", "c47", "il2m3", "ju52-3m", "yak9", "yak3",
     };
 
     private static readonly string[] Jets = { "ar234-b2", "ho229-v3", "me262-a1a" };
@@ -66,7 +66,7 @@ public sealed class MixtureLeaningTests
     [Fact]
     public void FleetDefinitions_HaveExpectedMixtureFlagsAndUntouchedJets()
     {
-        Assert.Equal(33, AutoMixturePistons.Length + ManualMixturePistons.Length);
+        Assert.Equal(34, AutoMixturePistons.Length + ManualMixturePistons.Length);
 
         foreach (string id in AutoMixturePistons)
         {

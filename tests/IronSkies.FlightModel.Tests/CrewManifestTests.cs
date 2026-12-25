@@ -258,15 +258,15 @@ public sealed class CrewManifestTests
         Assert.False(ar234.HasNonPilotStations);
         Assert.False(ar234.HasNonPilotBombardier);
 
-        // Every one of the 14 multi-crew aircraft ships a valid on-disk crew.json manifest.
-        string[] allFourteen =
+        // Every one of the 15 multi-crew aircraft ships a valid on-disk crew.json manifest.
+        string[] allFifteen =
         {
             "b17g", "b24j", "b25j", "b26b", "a20g",
             "lancaster-b1", "halifax-b3", "wellington-bx",
             "he111-h16", "ju88-a4", "bf110-g4", "ju52-3m",
-            "mosquito-fb6", "c47",
+            "mosquito-fb6", "c47", "il2m3",
         };
-        foreach (string id in allFourteen)
+        foreach (string id in allFifteen)
         {
             Assert.True(File.Exists(Path.Combine(AircraftDir(id), "crew.json")), $"{id}: missing on-disk crew.json");
             CrewManifest m = LoadFromDisk(id);

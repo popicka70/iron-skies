@@ -160,7 +160,7 @@ public sealed class ArmoredWindscreenOpticsTests
     [Fact]
     public void Database_CoversTheFighterFleetWithPlausibleValues()
     {
-        Assert.Equal(24, ArmoredWindscreenOptics.AircraftIds.Count);
+        Assert.Equal(25, ArmoredWindscreenOptics.AircraftIds.Count);
         foreach (string id in ArmoredWindscreenOptics.AircraftIds)
         {
             Assert.True(ArmoredWindscreenOptics.TryGetSpec(id, out ArmoredWindscreenSpec spec), id);
@@ -215,6 +215,10 @@ public sealed class ArmoredWindscreenOpticsTests
         Assert.Equal(ArmoredGlassMounting.SeparateInternal, yak3.Mounting);
         Assert.Equal(51.0, yak3.ReferenceRakeDeg, 6);
         Assert.True(ArmoredWindscreenOptics.LateralShift(yak3, yak3.ReferenceRakeDeg * Deg) >= 0.025);
+
+        Assert.True(ArmoredWindscreenOptics.TryGetSpec("il2m3", out ArmoredWindscreenSpec il2m3));
+        Assert.Equal(0.064, il2m3.GlassThicknessM, 6);
+        Assert.Equal(38.1, il2m3.ReferenceRakeDeg, 6);
     }
 
     [Fact]

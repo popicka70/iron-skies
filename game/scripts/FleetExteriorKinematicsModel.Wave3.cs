@@ -91,4 +91,20 @@ public static partial class FleetExteriorKinematicsModel
         thirdWheel: W(0.150f),
         flapLeft: H(0.9858f, -0.0970f, 0.1372f),
         flapMaxDeg: 55.0f);
+
+    // Ilyushin Il-2M3 Shturmovik (1944 swept-wing; calibrated directly from il2m3_lod0.glb).
+    private static readonly KinematicsProfile ProfileIl2m3 = BuildProfile(
+        aileronUpDeg: 20.0f, aileronDownDeg: 18.0f,
+        elevatorUpDeg: 26.0f, elevatorDownDeg: 22.0f,
+        rudderMaxDeg: 28.0f,
+        hasTwinRudder: false,
+        slidingCanopyTravelM: 0.50f,
+        aileronLeft: H(0.9970f, -0.0413f, 0.0652f),
+        elevatorLeft: H(0.9986f, 0.0f, -0.0528f),
+        rudderLeftOrSingle: H(0.0f, 1.0f, 0.0f),
+        radiator: RadiatorSpec.None,
+        mainWheelLeft: W(0.401f),
+        thirdWheel: W(0.210f),
+        flapLeft: H(0.9936f, -0.0249f, 0.1100f),
+        flapMaxDeg: 45.0f);
 }

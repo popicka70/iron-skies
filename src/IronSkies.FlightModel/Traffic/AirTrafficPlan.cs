@@ -151,6 +151,7 @@ public sealed partial class AirTrafficPlanner
         new(306u, "p39q", TrafficFaction.Soviet, 102.0, 52.0, 7.5, 950.0, 700.0, 1700.0, true, true, 10.36, 9.19),
         new(307u, "yak9", TrafficFaction.Soviet, 102.0, 50.0, 8.0, 850.0, 650.0, 1750.0, true, true, 9.74, 8.55),
         new(308u, "yak3", TrafficFaction.Soviet, 108.0, 48.0, 8.0, 850.0, 650.0, 1700.0, true, true, 9.2, 8.5),
+        new(309u, "il2m3", TrafficFaction.Soviet, 86.0, 48.0, 5.5, 800.0, 450.0, 1400.0, true, true, 14.6, 11.65),
 
         // Neutral — Swedish, Swiss, Spanish, and Portuguese transport & training types
         new(400u, "c47", TrafficFaction.Neutral, 72.0, 44.0, 4.0, 900.0, 750.0, 1700.0, true, true, 29.1, 19.6),
