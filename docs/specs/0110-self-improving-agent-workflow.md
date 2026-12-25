@@ -32,9 +32,10 @@ Known mistakes cannot repeat, new ones are noticed without the owner, and the wo
 - [x] Closed-loop referee with cockpit-geometry, frame-time and allocation loops. Real run on `mosquito-fb6` (38 s a step): start
   0 defects; an edit without effect was refused as stale; a harmful edit (defects 0 -> 2) was reverted
 - [x] Skills `workflow-retro` and `closed-loop`; Claude Code sees all repository skills through `.claude/skills`
+- [x] Antigravity hooks (`.agents/hooks.json`) and transcript parsing (`tools/workflow/transcripts.py`) wired to the same lessons ledger and retro
 
 ## Remaining work
 
 - The first retro (about 2027-01-01) gives the first after-rates; until then every verdict is "too early".
 - The frame-time loop is not run yet: it opens game windows, so it needs a time when the owner is away.
-- If other agents (Antigravity, opencode) repeat guarded mistakes, give them the same guard through their own hooks.
+- If `opencode` workers repeat guarded mistakes, give them the same guard through their own hooks.

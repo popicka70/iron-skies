@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Claude Code hooks of this repository (wired in .claude/settings.json).
+"""Workflow hooks of this repository (wired in .claude/settings.json and .agents/hooks.json).
 
-    hook.py pretool        PreToolUse/Bash: stop a command that repeats a known mistake
-    hook.py session-start  SessionStart: running jobs, stale build, retro due
-    hook.py stop           Stop: ask once for a reflection when the session had friction
+    hook.py [--client claude|agy] pretool        PreToolUse: stop a command that repeats a known mistake
+    hook.py [--client claude|agy] session-start  SessionStart: running jobs, stale build, retro due
+    hook.py [--client claude|agy] stop           Stop: ask once for a reflection when the session had friction
 
 Every failure of the hook itself lets the session continue: a broken guard must not block work.
 Any other agent can test a command with: hook.py pretool --command '<bash>'
@@ -24,6 +24,15 @@ REFLECT_AT = 3  # friction points
 FIRST_READ_LIMIT = 20_000_000
 
 
+AGY_KEYS = ("conversationId", "toolCall", "transcriptPath", "hookEventName", "terminationReason")
+
+
+def _is_agy(data: dict, client: str | None) -> bool:
+    if client is not None:
+        return client == "agy"
+    return any(k in data for k in AGY_KEYS)
+
+
 def deny_reason(command: str, cwd: str | None) -> str:
     from lessons import GUARD_TAG, current_branch, load, violations
 
@@ -32,20 +41,29 @@ def deny_reason(command: str, cwd: str | None) -> str:
     return "\n".join(f"{GUARD_TAG}{lesson.id}] {lesson.guard.message}\n  in: {part}" for lesson, part in found)
 
 
-def pretool(data: dict) -> None:
-    reason = deny_reason((data.get("tool_input") or {}).get("command", ""), data.get("cwd"))
-    if reason:
+def pretool(data: dict, client: str | None = None) -> None:
+    agy = _is_agy(data, client)
+    if agy:
+        command = ((data.get("toolCall") or {}).get("args") or {}).get("CommandLine", "")
+    else:
+        command = (data.get("tool_input") or {}).get("command", "")
+    reason = deny_reason(command, data.get("cwd"))
+    if agy:
+        print(json.dumps({"decision": "deny", "reason": reason} if reason else {"decision": "allow"}))
+    elif reason:
         print(json.dumps({"hookSpecificOutput": {
             "hookEventName": "PreToolUse", "permissionDecision": "deny",
             "permissionDecisionReason": reason}}))
 
 
-def session_start(data: dict) -> None:
+def session_start(data: dict, client: str | None = None) -> None:
     from retro import _read, _write, due_reason
     from status import attention
 
-    name = f"session-{data.get('session_id', 'none')}.json"
-    path = Path(data.get("transcript_path") or "/nonexistent")
+    agy = _is_agy(data, client)
+    sid = data.get("conversationId") or data.get("session_id") or "none"
+    name = f"session-{sid}.json"
+    path = Path(data.get("transcriptPath") or data.get("transcript_path") or "/nonexistent")
     if not _read(name):
         _write(name, {"offset": path.stat().st_size if path.is_file() else 0})
     lines = attention()
@@ -54,8 +72,13 @@ def session_start(data: dict) -> None:
         lines.append(f"Workflow retro is due ({reason}). Do the owner's request first; when the session has "
                      "changed the repository, the Stop hook will ask for the `workflow-retro` skill.")
     if lines:
-        print("Workflow state (tools/workflow/status.py shows all of it):")
-        print("\n".join(f"- {x}" for x in lines))
+        msg = "Workflow state (tools/workflow/status.py shows all of it):\n" + "\n".join(f"- {x}" for x in lines)
+        if agy:
+            print(json.dumps({"injectSteps": [{"systemMessage": {"systemMessage": msg}}]}))
+        else:
+            print(msg)
+    elif agy:
+        print("{}")
 
 
 def friction(path: Path, offset: int) -> tuple[int, dict[str, int], bool]:
@@ -90,19 +113,37 @@ def friction(path: Path, offset: int) -> tuple[int, dict[str, int], bool]:
     return points, signals, changed
 
 
-def stop(data: dict) -> None:
+def stop(data: dict, client: str | None = None) -> None:
     from retro import _read, _write, due_reason
 
-    if data.get("stop_hook_active") or data.get("background_tasks") or os.environ.get("IRON_SKIES_NO_REFLECT"):
+    agy = _is_agy(data, client)
+
+    def allow_stop() -> None:
+        if agy:
+            print("{}")
+
+    if os.environ.get("IRON_SKIES_NO_REFLECT"):
+        allow_stop()
         return
-    path = Path(data.get("transcript_path") or "/nonexistent")
+    if agy:
+        if (data.get("continuationActive")
+                or data.get("fullyIdle") is False
+                or data.get("terminationReason") not in (None, "", "NO_TOOL_CALL")):
+            allow_stop()
+            return
+    elif data.get("stop_hook_active") or data.get("background_tasks"):
+        return
+    path = Path(data.get("transcriptPath") or data.get("transcript_path") or "/nonexistent")
     if not path.is_file():
+        allow_stop()
         return
-    name = f"session-{data.get('session_id', 'none')}.json"
+    sid = data.get("conversationId") or data.get("session_id") or "none"
+    name = f"session-{sid}.json"
     state = _read(name)
     size = path.stat().st_size
     points, signals, changed = friction(path, state.get("offset", max(0, size - FIRST_READ_LIMIT)))
     if not changed:
+        allow_stop()
         return
     reason = ""
     if points >= REFLECT_AT:
@@ -124,23 +165,32 @@ def stop(data: dict) -> None:
                       "at most five lines. If the owner is waiting for an answer from you, skip it.")
     if reason:
         _write(name, state)
-        print(json.dumps({"decision": "block", "reason": reason}))
+        print(json.dumps({"decision": "continue" if agy else "block", "reason": reason}))
+    else:
+        allow_stop()
 
 
 def main(argv: list[str]) -> int:
-    mode = argv[0] if argv else ""
-    if mode == "pretool" and len(argv) == 3 and argv[1] == "--command":
-        reason = deny_reason(argv[2], os.getcwd())
+    client: str | None = None
+    args = list(argv)
+    if len(args) >= 2 and args[0] == "--client":
+        client, args = args[1], args[2:]
+    mode = args[0] if args else ""
+    if mode == "pretool" and len(args) == 3 and args[1] == "--command":
+        reason = deny_reason(args[2], os.getcwd())
         print(reason or "allowed")
         return 1 if reason else 0
     handler = {"pretool": pretool, "session-start": session_start, "stop": stop}.get(mode)
-    if handler is None:
+    if handler is None or client not in (None, "claude", "agy"):
         print(__doc__, file=sys.stderr)
         return 1
     try:
-        handler(json.load(sys.stdin))
+        handler(json.load(sys.stdin), client)
     except Exception as exc:  # noqa: BLE001 - see the module docstring
         print(f"workflow hook {mode}: {exc!r}", file=sys.stderr)
+        if client == "agy":
+            print(json.dumps({"decision": "allow"}) if mode == "pretool" else "{}")
+            return 0
         return 1  # non-blocking error: shown as a notice, the session goes on
     return 0
 
