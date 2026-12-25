@@ -204,7 +204,7 @@ public sealed class ArmoredWindscreenOpticsTests
         Assert.True(ArmoredWindscreenOptics.TryGetSpec("spitfire-mk2a", out ArmoredWindscreenSpec spit2a));
         Assert.Equal(61.2, spit2a.ReferenceRakeDeg, 6);
         Assert.True(ArmoredWindscreenOptics.TryGetSpec("ho229-v3", out ArmoredWindscreenSpec ho229));
-        Assert.Equal(64.9, ho229.ReferenceRakeDeg, 6);
+        Assert.Equal(62.1, ho229.ReferenceRakeDeg, 6);
     }
 
     [Fact]

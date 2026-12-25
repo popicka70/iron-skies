@@ -438,12 +438,12 @@ public static partial class FleetExteriorKinematicsModel
         hasTwinRudder: true,
         slidingCanopyTravelM: 0.0f,
         aileronLeft: H(0.9921f, -0.0417f, 0.1185f, 0.0f, -0.002f, 0.025f),
-        elevatorLeft: H(0.9999f, 0.0038f, -0.0101f),
+        elevatorLeft: H(0.9986f, 0.0f, 0.0537f, 0.0f, 0.0f, 0.036f),
         rudderLeftOrSingle: H(0.0f, 0.9983f, -0.0583f, -2.280f, 0.0f, -0.055f),
         radiator: RadiatorSpec.None,
         mainWheelLeft: W(0.328f, -2.420f, -1.420f, -0.650f),
         thirdWheel: W(0.170f, 0.0f, -0.330f, 7.200f),
-        flapLeft: H(0.9922f, -0.0458f, 0.1159f, 0.0f, 0.025f, -0.362f),
+        flapLeft: H(0.9916f, -0.0448f, 0.1212f, 0.0f, 0.010f, 0.078f),
         flapMaxDeg: 50.0f);
 
     // Douglas C-47 Skytrain (twin-engine transport; fixed castoring GearTailWheel at local origin)
