@@ -41,6 +41,20 @@ FIXED_TAILWHEEL_IDS = frozenset({"bf109-f2", "bf109-g6", "bf110-g4"})
 GYRO_GUNSIGHT_IDS = frozenset({"fw190-d9"})
 TWIN_RUDDER_IDS = frozenset({"bf110-g4"})
 DRAG_RUDDER_IDS = frozenset({"ho229-v3"})
+BF109_RADIATOR_IDS = frozenset({"bf109-f2", "bf109-g6", "bf109-k4"})
+
+# Required stowed-undercarriage bay nodes across LOD0-LOD2 so empty in-flight wheel bays never regress.
+REQUIRED_GEAR_STOWED: dict[str, tuple[str, ...]] = {
+    "bf109-f2": ("GearStowedL", "GearStowedR"),
+    "bf109-g6": ("GearStowedL", "GearStowedR"),
+    "bf109-k4": ("GearStowedL", "GearStowedR", "GearStowedTail"),
+    "fw190-a8": ("GearStowedL", "GearStowedR"),
+    "fw190-d9": ("GearStowedL", "GearStowedR"),
+    "bf110-g4": ("GearStowedL", "GearStowedR"),
+    "me262-a1a": ("GearStowedL", "GearStowedR", "GearStowedTail"),
+    "me163-b1a": (),
+    "ho229-v3": ("GearStowedL", "GearStowedR", "GearStowedTail"),
+}
 
 # Expected C# kinematic style per German fighter for controls that exist in the cockpit GLB.
 EXPECTED_FLAP_STYLES = {
@@ -435,11 +449,24 @@ def audit_all() -> dict:
         req_ext += ["RudderL", "RudderR"] if aid in TWIN_RUDDER_IDS else ["Rudder"]
         if aid in DRAG_RUDDER_IDS:
             req_ext += ["DragRudderUpperL", "DragRudderLowerL", "DragRudderUpperR", "DragRudderLowerR"]
+        if aid in BF109_RADIATOR_IDS:
+            req_ext += ["RadiatorFlapL", "RadiatorFlapR"]
         missing_ext = [n for n in req_ext if n not in e_nodes]
         if missing_ext:
             errors.append(f"{lod0_path.name} missing exterior contract nodes: {missing_ext}")
 
+        req_stowed = REQUIRED_GEAR_STOWED.get(aid, ())
         info["gear_stowed_present"] = [n for n in ("GearStowedL", "GearStowedR", "GearStowedTail") if n in e_nodes]
+        if req_stowed:
+            for lod in (0, 1, 2):
+                lod_path = lod0_path if lod == 0 else ROOT / "game/assets/aircraft" / aid / "model" / f"{aid}_lod{lod}.glb"
+                if not lod_path.is_file():
+                    errors.append(f"missing {lod_path.name}")
+                    continue
+                lod_nodes = e_nodes if lod == 0 else glb_nodes_by_name(read_glb(lod_path)[0])
+                missing_stowed = [n for n in req_stowed if n not in lod_nodes]
+                if missing_stowed:
+                    errors.append(f"{lod_path.name} missing required stowed-bay nodes: {missing_stowed}")
 
         if aid not in cs["gear_kinematics"]:
             errors.append(f"FleetExteriorKinematicsModel.Gear.cs missing ResolveGearKinematics entry for {aid}")
@@ -489,7 +516,7 @@ def main() -> int:
         print(f"GLOBAL FAIL: {err}")
     for entry in report["aircraft"]:
         status = "PASS" if entry["pass"] else "FAIL"
-        stowed = ",".join(entry.get("gear_stowed_present", [])) or "none-yet"
+        stowed = ",".join(entry.get("gear_stowed_present", [])) or "n/a"
         modes = entry.get("gear_modes", {})
         print(
             f"[{status}] {entry['aircraft']:10s} needles={entry.get('needle_count', 0):2d} "
