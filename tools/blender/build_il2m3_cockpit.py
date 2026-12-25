@@ -1347,6 +1347,38 @@ def build_armoured_canopy(c: Il2ShowcaseCockpit, ext: dict) -> None:
         c.mitred_bar("Sliding rail web", [front[0], rear[0]], sill_sec, lambda _d, n=n_hood: n, "canopy")
         c.mitred_bar("Windscreen quarter sill", [front[0], edge[0]], sill_sec, lambda _d, n=n_quarter: n, "canopy")
 
+        # Continuous structural tie-ins anchoring K-4 windscreen corners cleanly into front hood bow & sill!
+        ws_top = Vector((s * 0.140, -0.298, 1.044))
+        ws_bot = Vector((s * 0.140, -0.082, 0.768))
+        bow_top = snap_to_canopy(Vector((s * 0.140, HOOD_BOWS[0][0], 1.073)), 0.003)
+        n_roof = Vector((-0.20 * s, -0.20, -0.96)).normalized()
+        n_upper_q = (front[2] - ws_top).cross(front[1] - ws_top).normalized()
+        if n_upper_q.x * s > 0:
+            n_upper_q = -n_upper_q
+        c.mitred_bar("Windscreen roof rail", [ws_top, bow_top], rail_sec, lambda _d, n=n_roof: n, "canopy")
+        c.mitred_bar("Quarter upper rail", [ws_top, front[2]], rail_sec, lambda _d, n=n_upper_q: n, "canopy")
+        c.mitred_bar("Windscreen lower rail", [ws_bot, edge[0]], rail_sec, lambda _d, n=n_quarter: n, "canopy")
+        shadow("Quarter upper shadow", [ws_top, front[2]], .005)
+
+    # Solid steel armoured windscreen roof header closing the 67 mm crown span between K-4 top rail & front hood bow
+    hdr_steps = 8
+    hdr_front = [
+        snap_to_canopy(Vector((-0.140 + 0.280 * k / hdr_steps, -0.298, 1.044)), 0.008)
+        for k in range(hdr_steps + 1)
+    ]
+    hdr_aft = [
+        snap_to_canopy(Vector((-0.140 + 0.280 * k / hdr_steps, HOOD_BOWS[0][0], 1.084)), 0.008)
+        for k in range(hdr_steps + 1)
+    ]
+    hdr_mid = [snap_to_canopy(a.lerp(b, 0.5), 0.008) for a, b in zip(hdr_front, hdr_aft)]
+    c.skin(
+        "Windscreen roof header",
+        [[tuple(p) for p in hdr_front], [tuple(p) for p in hdr_mid], [tuple(p) for p in hdr_aft]],
+        "armour",
+        thickness=.008,
+        smooth=True,
+    )
+
     # Heavy bolted armoured frame around the 64 mm flat windscreen
     centre = sum(armour_pts, Vector()) / len(armour_pts)
     ws_sec = [
@@ -1617,10 +1649,14 @@ def build_sidewall_controls(c: Il2ShowcaseCockpit, ext: dict) -> None:
     c.rod("Oxygen mount", (ox, oy, oz), (wall_x(1, oy, oz), oy, oz), .008, "steel", 10)
     c.placard_side("Oxygen", ox - .033, oy, oz + .018, .076, .027, normal_x=-1.0)
 
-    # 4. Cockpit UL-2 UV Instrument Flood Lamps (port & starboard upper sill)
+    # 4. Cockpit UL-2 UV Instrument Flood Lamps bolted flush onto forward Armoured sill longeron (z=0.454..0.467)
     for side in (-1, 1):
-        c.box("UV flood clamp", (side * .345, -.345, .645), (.024, .030, .024), "frame", .002)
-        c.disk("UV flood lamp", (side * .330, -.350, .640), .012, .022, "black", 14, (-side * .6, .6, -.5))
+        uv_parts = [
+            c.box("UV flood clamp", (side * .366, -.365, .474), (.024, .034, .022), "frame", .002),
+            c.rod("UV flood stalk", (side * .366, -.365, .482), (side * .348, -.355, .496), .005, "steel", 10),
+            c.disk("UV flood lamp", (side * .344, -.350, .498), .012, .022, "black", 14, (-side * .65, .65, .38)),
+        ]
+        join_meshes("UV flood lamp assembly", uv_parts, c.group)
 
 
 def build_shadow_proxy(c: Il2ShowcaseCockpit, ext: dict) -> None:

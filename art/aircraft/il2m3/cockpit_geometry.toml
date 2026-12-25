@@ -9,7 +9,7 @@ objects = ["HoodPane", "QuarterPanes", "ArmourPane"]
 mount_pairs = [["QuarterPanes", "ArmourPane"]]
 
 [frames]
-objects = ["Hood bow*", "Hood side rail*", "Quarter panel rail*", "Sliding rail web*", "Windscreen frame*", "Windscreen quarter sill*"]
+objects = ["Hood bow*", "Hood side rail*", "Quarter panel rail*", "Quarter upper rail*", "Sliding rail web*", "Windscreen frame*", "Windscreen quarter sill*", "Windscreen roof rail*", "Windscreen lower rail*"]
 materials = ["*Frame*"]
 excluded_objects = ["CabinShadow*"]
 

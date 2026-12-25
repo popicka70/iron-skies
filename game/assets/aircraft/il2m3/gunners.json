@@ -29,7 +29,7 @@
         50
       ],
       "startAzimuthDeg": 180,
-      "startElevationDeg": 8,
+      "startElevationDeg": 22,
       "traverse": 65,
       "elevationRate": 58,
       "powered": false,
@@ -39,7 +39,7 @@
         0.0,
         -0.55
       ],
-      "crewMemberId": "crew_gunner",
+      "crewMemberId": "rear_gunner",
       "feedKind": "belt",
       "sightKind": "RingAndBead",
       "isOpenSlipstream": true,
