@@ -21,6 +21,9 @@ AGY_PRODUCTS = ("antigravity", "antigravity-cli", "antigravity-ide")
 AGY_EDIT_TOOLS = ("edit_file", "write_file", "replace_file_content",
                   "multi_replace_file_content", "write_to_file")
 GUARD_TAG = "[workflow-guard:"
+GUARD_ID_RE = re.compile(r"\[workflow-guard:([a-z0-9-]+)\]")
+GUARD_DENY_RE = re.compile(r"^(?:[^\n]{0,120})?\[workflow-guard:[a-z0-9-]+\]")
+TRUNC_RE = re.compile(r"\n<truncated \d+ bytes>$")
 
 
 @dataclass
@@ -88,16 +91,29 @@ def _owner_text(text: str) -> str:
 
 
 def _agy_str(value: object) -> str:
-    """Decode Antigravity transcript tool_call args (often JSON-quoted strings)."""
+    """Decode Antigravity transcript tool_call args (JSON-quoted, possibly truncated)."""
     if not isinstance(value, str):
         return ""
-    if len(value) >= 2 and value[0] == '"' and value[-1] == '"':
+    if not value.startswith('"'):
+        return value
+    raw = TRUNC_RE.sub("", value)
+    if len(raw) >= 2 and raw[-1] == '"':
         try:
-            decoded = json.loads(value)
+            decoded = json.loads(raw)
             if isinstance(decoded, str):
                 return decoded
         except ValueError:
             pass
+    # Truncated JSON string literal: trim any incomplete escape sequence and close the quote.
+    body = re.sub(r"\\u[0-9a-fA-F]{0,3}$", "", raw[1:])
+    if (len(body) - len(body.rstrip("\\"))) % 2 == 1:
+        body = body[:-1]
+    try:
+        decoded = json.loads('"' + body + '"')
+        if isinstance(decoded, str):
+            return decoded
+    except ValueError:
+        pass
     return value
 
 
@@ -141,8 +157,10 @@ def _agy_events(row: dict, session: str) -> Iterator[Event]:
             yield Event("error", err or _strip_agy_header(content), when, session)
         elif row.get("exit_code") not in (None, 0):
             yield Event("error", _strip_agy_header(content), when, session)
-        elif GUARD_TAG in content:
-            yield Event("error", _strip_agy_header(content), when, session)
+        elif row.get("exit_code") is None:
+            stripped = _strip_agy_header(content)
+            if not stripped.startswith("Showing lines ") and GUARD_DENY_RE.match(stripped):
+                yield Event("error", stripped, when, session)
     elif kind == "USER_INPUT" and row.get("source") == "USER_EXPLICIT":
         said = _agy_owner_text(row.get("content") if isinstance(row.get("content"), str) else "")
         if said:

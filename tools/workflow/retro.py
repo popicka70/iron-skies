@@ -27,8 +27,8 @@ import tomllib
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from lessons import GUARD_TAG, LEDGER, STAGES, Lesson, load, violations  # noqa: E402
-from transcripts import STATE_DIR, all_transcripts, events, is_subagent  # noqa: E402
+from lessons import LEDGER, STAGES, Lesson, load, violations  # noqa: E402
+from transcripts import GUARD_ID_RE, STATE_DIR, all_transcripts, events, is_subagent  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 SCORECARD = Path(__file__).with_name("scorecard.json")
@@ -73,18 +73,20 @@ def lesson_hits(event_kind: str, text: str, lessons: list[Lesson]) -> list[str]:
         ids = [lesson.id for lesson, _ in violations(text, lessons)]
         return ids + [x.id for x in lessons if "command" in x.detect and x.detect["command"].search(text)]
     key = {"error": "error", "owner": "user"}.get(event_kind)
-    if key is None or GUARD_TAG in text:
+    if key is None or GUARD_ID_RE.search(text):
         return []
     return [x.id for x in lessons if key in x.detect and x.detect[key].search(text)]
 
 
 def signature(error: str) -> str:
     """Short form of an error without numbers and paths, so equal failures group together."""
-    skip = ("Exit code", "Command exited with code", "Created At:", "Completed At:", "Command output:")
-    lines = [x.strip() for x in error.splitlines() if x.strip() and not x.startswith(skip)]
+    skip = ("Exit code", "Command exited with code", "Created At:", "Completed At:",
+            "Command output:", "Error Message:", "Stack Trace:")
+    lines = [s for x in error.splitlines() if (s := x.strip()) and not s.startswith(skip)]
     if not lines:
         return ""
-    line = next((x for x in reversed(lines) if re.search(r"error|fatal|denied|not found|cannot|No such", x, re.I)),
+    line = next((x for x in reversed(lines)
+                 if re.search(r"error|fatal|fail(?:ed|ure)?|denied|not found|cannot|No such", x, re.I)),
                 lines[-1])
     line = re.sub(r"(/[\w.@+-]+){2,}", "<path>", line)
     return re.sub(r"\b[0-9a-f]{7,}\b|\d+", "N", line)[:110]
@@ -123,8 +125,8 @@ def measure(days: int) -> dict:
             if ev.when[:19] >= recent:
                 totals[ev.kind] += 1
                 sessions.add(ev.session)
-            if ev.kind == "error" and GUARD_TAG in ev.text:
-                stopped[ev.text.split(GUARD_TAG, 1)[1].split("]", 1)[0]] += 1
+            if ev.kind == "error" and (guard_match := GUARD_ID_RE.search(ev.text)):
+                stopped[guard_match.group(1)] += 1
                 continue
             hits = lesson_hits(ev.kind, ev.text, lessons)
             for lesson_id in hits:
@@ -221,14 +223,26 @@ def cmd_note(args: argparse.Namespace) -> int:
     return 0
 
 
-def due_reason() -> str:
+def _scorecard_last_ts(scorecard: Path = SCORECARD) -> float:
+    """UTC midnight timestamp of the latest committed review in scorecard.json, or 0.0."""
+    try:
+        reviews = json.loads(scorecard.read_text(encoding="utf-8")).get("reviews") or []
+        dates = [r["date"] for r in reviews if isinstance(r, dict) and isinstance(r.get("date"), str)]
+        if not dates:
+            return 0.0
+        return datetime.fromisoformat(f"{max(dates)}T00:00:00+00:00").timestamp()
+    except (OSError, ValueError):
+        return 0.0
+
+
+def due_reason(scorecard: Path = SCORECARD) -> str:
     """Why a retro is due now, or an empty string."""
     state = _read("retro.json")
     claim = state.get("claimed", 0)
     now = datetime.now().timestamp()
     if now - claim < CLAIM_HOURS * 3600:
         return ""
-    last = state.get("finished", 0)
+    last = state.get("finished", 0) or _scorecard_last_ts(scorecard)
     notes = len(read_notes())
     if notes >= DUE_NOTES:
         return f"{notes} open notes"
@@ -265,14 +279,19 @@ def cmd_finish(args: argparse.Namespace) -> int:
         card = json.loads(SCORECARD.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         card = {"reviews": []}
-    card["reviews"] = [r for r in card["reviews"] if r["date"] != m["date"]] + [m]
+    # Match both date and window so a same-day retro on a second host preserves a baseline entry.
+    card["reviews"] = [
+        r for r in card["reviews"]
+        if not (r.get("date") == m["date"] and r.get("days") == m["days"])
+    ] + [m]
     card["reviews"] = card["reviews"][-KEEP_REVIEWS:]
     SCORECARD.write_text(json.dumps(card, indent=1) + "\n", encoding="utf-8")
     notes = STATE_DIR / "notes.jsonl"
     if notes.exists():
         notes.replace(STATE_DIR / f"notes-{datetime.now():%Y%m%d-%H%M%S}.jsonl")
     _write("retro.json", {"finished": datetime.now().timestamp()})
-    print(f"wrote {SCORECARD.relative_to(ROOT)}; notes archived")
+    shown = SCORECARD.relative_to(ROOT) if SCORECARD.is_relative_to(ROOT) else SCORECARD
+    print(f"wrote {shown}; notes archived")
     return 0
 
 

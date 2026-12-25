@@ -61,7 +61,7 @@ Decide and carry on; the owner does not review each step. Standing authority: im
 - **Final report and handover:** run `python3 tools/workflow/status.py --remote` and say per branch what is merged (commit), what is rebuilt, and what still runs. Never write state from memory.
 - **Spec and ADR numbers:** take them from `python3 tools/workflow/status.py --next-number`, right before you create the file.
 - **Installed data** (`game/assets/terrain/*`, `reference-photos/`) is not in Git: move it to `~/.cache/iron-skies/backup/<timestamp>/`, never delete it.
-- **Agent environment:** Fedora, Wayland, AMD GPU (no `nvidia-smi`). System Python has numpy, PIL, rasterio, shapely and osmium, but not pyproj, scipy or cv2 (use `rasterio.warp` for projections). `sudo` cannot prompt: give the owner the command for a separate terminal.
+- **Agent environment:** Fedora, Wayland, AMD GPU (no `nvidia-smi`). System Python has numpy, PIL, rasterio, shapely and osmium, but not pyproj, scipy or cv2 (use `rasterio.warp` for projections). Use `python3 - <<'PY'` heredocs for multi-line or f-string inline Python (not `python3 -c '...'` with `\"`). `sudo` cannot prompt: give the owner the command for a separate terminal.
 
 ## Required checks
 
