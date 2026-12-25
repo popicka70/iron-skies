@@ -21,8 +21,8 @@
   "expected_span_m": 20.1,
   "expected_length_m": 14.36,
   "triangles": 48874,
-  "objects": 123,
-  "meshes": 103,
+  "objects": 124,
+  "meshes": 104,
   "materials": [
     "airframe",
     "chrome",
@@ -95,6 +95,7 @@
     "DorsalMgJacket_dorsal_r",
     "ElevatorL",
     "ElevatorR",
+    "ExtBolaVentralShell",
     "ExtCockpitDark",
     "ExtCockpitGlass",
     "ExtCockpitLeather",

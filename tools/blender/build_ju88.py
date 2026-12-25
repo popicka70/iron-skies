@@ -2345,22 +2345,29 @@ def main():
         assign_fast_uvs(others)
 
         ao_path = str(textures / "ju88_camo_ao.png")
-        cache_dir = os.path.expanduser("~/.cache/iron-skies/ju88-a4-exterior-pbr/skin_bake")
-        os.makedirs(cache_dir, exist_ok=True)
-
-        bake_atlas_ao(painted, ao_path, size=2048)
-        shutil.copyfile(ao_path, os.path.join(cache_dir, "ao_raw.png"))
-        bake_geometry_buffers(painted, cache_dir, size=4096)
-
-        subprocess.run(
-            [
-                "python3",
-                str(Path(__file__).resolve().parent / "build_ju88_skin.py"),
-                cache_dir,
-                str(textures),
-            ],
-            check=True,
+        reuse_skin = (
+            os.getenv("REUSE_EXISTING_SKIN") == "1"
+            and all((textures / fn).is_file() for fn in (
+                "ju88_paint_albedo.png", "ju88_camo_normal.png", "ju88_camo_orm.png", "ju88_camo_ao.png"
+            ))
         )
+        if not reuse_skin:
+            cache_dir = os.path.expanduser("~/.cache/iron-skies/ju88-a4-exterior-pbr/skin_bake")
+            os.makedirs(cache_dir, exist_ok=True)
+
+            bake_atlas_ao(painted, ao_path, size=2048)
+            shutil.copyfile(ao_path, os.path.join(cache_dir, "ao_raw.png"))
+            bake_geometry_buffers(painted, cache_dir, size=4096)
+
+            subprocess.run(
+                [
+                    "python3",
+                    str(Path(__file__).resolve().parent / "build_ju88_skin.py"),
+                    cache_dir,
+                    str(textures),
+                ],
+                check=True,
+            )
 
         if os.path.exists(ao_path):
             attach_occlusion(mats["airframe"], ao_path)
@@ -2378,6 +2385,47 @@ def main():
     for obj in objects:
         if obj.type == "MESH" and (attr := obj.data.color_attributes.get("part_tag")):
             obj.data.color_attributes.remove(attr)
+
+    # Split ONLY the aft Bola ventral gondola shell strictly BELOW the sealed fuselage belly
+    # (y in [-1.06, -0.05], z <= 0.172, |x| <= 0.36) AFTER atlas_unwrap so 4K UVs stay 100%
+    # bit-identical and the real fuselage belly skin at z = +0.185 stays 100% watertight overhead
+    # while ExteriorHideCap_ventral cleanly exposes the interior Bola bathtub & twin MG 81Z!
+    ext_skin_obj = bpy.data.objects.get("ExteriorSkin")
+    vent_cap_ref = bpy.data.objects.get("ExteriorHideCap_ventral")
+    if ext_skin_obj is not None and vent_cap_ref is not None:
+        def _is_bola_ventral_face(c: Vector) -> bool:
+            return (-1.06 <= c.y <= -0.05) and (c.z <= 0.172) and (abs(c.x) <= 0.36)
+
+        dup = ext_skin_obj.copy()
+        dup.data = ext_skin_obj.data.copy()
+        dup.name = "ExtBolaVentralShell"
+        dup.data.name = "ExtBolaVentralShell"
+        exterior.objects.link(dup)
+
+        bm_keep = bmesh.new()
+        bm_keep.from_mesh(dup.data)
+        drop_dup = [f for f in bm_keep.faces if not _is_bola_ventral_face(f.calc_center_median())]
+        if drop_dup:
+            bmesh.ops.delete(bm_keep, geom=drop_dup, context="FACES")
+        if len(bm_keep.faces) > 0:
+            bm_keep.to_mesh(dup.data)
+            bm_keep.free()
+            dup.data.update()
+            parent_keep(dup, vent_cap_ref)
+
+            bm_src = bmesh.new()
+            bm_src.from_mesh(ext_skin_obj.data)
+            drop_src = [f for f in bm_src.faces if _is_bola_ventral_face(f.calc_center_median())]
+            if drop_src:
+                bmesh.ops.delete(bm_src, geom=drop_src, context="FACES")
+                bm_src.to_mesh(ext_skin_obj.data)
+                ext_skin_obj.data.update()
+            bm_src.free()
+        else:
+            bm_keep.free()
+            bpy.data.objects.remove(dup, do_unlink=True)
+
+    objects = collection_objects(exterior)
 
     scene = bpy.context.scene
     scene["aircraft_id"] = ID
