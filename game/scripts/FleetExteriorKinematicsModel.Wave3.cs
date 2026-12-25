@@ -142,4 +142,21 @@ public static partial class FleetExteriorKinematicsModel
         thirdWheel: W(0.180f),
         flapLeft: H(0.9775f, -0.0663f, 0.2000f),
         flapMaxDeg: 40.0f);
+
+    // Henschel Hs 129 B-2 ("Panzerknacker"): twin Gnome-Rhone 14M-4/5 counter-rotating radials,
+    // aft-retracting main gear (0.413 m) + fixed tailwheel (0.174 m), sliding canopy hood 0.55 m.
+    private static readonly KinematicsProfile ProfileHs129 = BuildProfile(
+        aileronUpDeg: 22.0f, aileronDownDeg: 15.0f,
+        elevatorUpDeg: 25.0f, elevatorDownDeg: 18.0f,
+        rudderMaxDeg: 28.0f,
+        hasTwinRudder: false,
+        slidingCanopyTravelM: 0.55f,
+        aileronLeft: H(0.9812f, -0.0530f, 0.1857f),
+        elevatorLeft: H(0.9994f, 0.0001f, -0.0338f),
+        rudderLeftOrSingle: H(0.0f, 1.0f, 0.0f),
+        radiator: RadiatorSpec.None,
+        mainWheelLeft: W(0.413f),
+        thirdWheel: W(0.174f),
+        flapLeft: H(0.9786f, -0.0551f, 0.1984f),
+        flapMaxDeg: 42.0f);
 }

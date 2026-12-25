@@ -44,6 +44,9 @@ public static partial class FleetExhaustAndPropModel
             case "ju87d":
                 profile = new(true, 1, 3, 1.703f, 0.178f, 0.0f, 0.645f, 2600.0f, LuftwaffeRlm70BladeColor, LuftwaffeWornTipColor, 0.18f, false);
                 return true;
+            case "hs129":
+                profile = new(true, 2, 3, 1.286f, 0.135f, 0.0f, 0.710f, 3030.0f, LuftwaffeRlm70BladeColor, LuftwaffeWornTipColor, 0.20f, false);
+                return true;
             default:
                 profile = default;
                 return false;
@@ -103,6 +106,10 @@ public static partial class FleetExhaustAndPropModel
             case "ju87d":
                 profile = new(true, ExhaustTopology.InlineEjectorBanks, 1, 180.0f, 500.0f, 2600.0f,
                     InlineAmberCore, InlineAmberTip, 1.05f, 1.05f, false, 1.0f, PistonSmokeDark, PistonSmokeLight, 3.6f);
+                return true;
+            case "hs129":
+                profile = new(true, ExhaustTopology.RadialCollectorRing, 2, 180.0f, 500.0f, 3030.0f,
+                    RadialFlameCore, RadialFlameTip, 0.85f, 1.05f, false, 0.85f, PistonSmokeDark, PistonSmokeLight, 3.6f);
                 return true;
             default:
                 profile = default;
@@ -164,6 +171,11 @@ public static partial class FleetExhaustAndPropModel
             case "ju87d":
                 hubs[0] = new(0.0f, 0.105f, -3.428f);
                 count = 1;
+                return true;
+            case "hs129":
+                hubs[0] = new(-1.855f, -0.0953f, -2.2306f);
+                hubs[1] = new(1.855f, -0.0953f, -2.2306f);
+                count = 2;
                 return true;
             default:
                 count = 0;
@@ -279,6 +291,17 @@ public static partial class FleetExhaustAndPropModel
                     lengthM: 0.50f, startHalfW: 0.028f, endHalfW: 0.080f, smokeScale: 0.95f,
                     ref emitterCounter, dst, count);
                 return true;
+            case "hs129":
+            {
+                // Twin Gnome-Rhone 14M-4/5 radial collector dorsal nacelle exhaust pipes (Blender Y=+0.15..+0.95, Z=+0.26).
+                float outSign = hub.X < 0.0f ? -1.0f : 1.0f;
+                count = AppendSingleEmitter(
+                    new(hub.X + outSign * 0.18f, hub.Y + 0.36f, hub.Z + 1.55f),
+                    Normalize(new(outSign * 0.10f, 0.06f, 1.0f)),
+                    lengthM: 0.62f, startHalfW: 0.052f, endHalfW: 0.125f, smokeScale: 1.05f,
+                    sideSign: outSign, engineIndex: engineIndex, ref emitterCounter, dst, count);
+                return true;
+            }
             default:
                 return false;
         }
@@ -335,6 +358,10 @@ public static partial class FleetExhaustAndPropModel
             case "ju87d":
                 anchors = new(new(-7.480f, 0.280f, 0.350f), new(7.480f, 0.280f, 0.350f), new(0.0f, 0.620f, 7.600f),
                     new(-3.200f, -0.180f, -0.480f), 0.034f, 0.56f, -11.0f, 175.0f, 32.0f);
+                return true;
+            case "hs129":
+                anchors = new(new(-7.090f, 0.420f, -0.250f), new(7.090f, 0.420f, -0.250f), new(0.0f, 0.480f, 7.230f),
+                    new(-3.350f, 0.020f, -0.460f), 0.032f, 0.56f, -11.0f, 175.0f, 32.0f);
                 return true;
             default:
                 anchors = default;
