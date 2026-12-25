@@ -1,6 +1,6 @@
 # 0096 — Boeing B-17G Flying Fortress Non-Pilot Crew and Gunner Stations
 
-**Status:** proposed
+**Status:** done
 **Updated:** 2026-12-25
 **Area:** aircraft data, combat, rendering, art, camera, tools
 
@@ -130,7 +130,7 @@ All `9` mounts use `.50 M2` (`870 m/s`, `800 rpm`, `0.046 kg`, `beltId: "usaaf-5
 
 ## Plan
 
-1. [ ] **Update `b17g` data & docs (`gunners.json`, optional `crew.json`, `bombing.json`, `validation.md`):**
+1. [x] **Update `b17g` data & docs (`gunners.json`, optional `crew.json`, `bombing.json`, `validation.md`):**
    - Apply the exact target crew manifest, arcs, slew rates, `computingSight` fixes (`chin=false`,
      `top=true`, `ball=true`), ammo capacities, sight types, and occlusion cones (including `radio`
      tail-fin cone and outboard `cheek_l/r` arcs) in `game/assets/aircraft/b17g/gunners.json` (plus
@@ -139,21 +139,21 @@ All `9` mounts use `.50 M2` (`870 m/s`, `800 rpm`, `0.046 kg`, `beltId: "usaaf-5
      staggered K-6 waist fit matching `build_b17g.py`.
    - Re-verify and re-pin the deterministic `--gunner-test` golden in `Main.TestGunnerAndFormation.cs`
      / unit tests (recording exact old vs new `rounds`/`hits` delta).
-2. [ ] **Upgrade exterior `tools/blender/build_b17g.py` (`b17g_lod0.glb`) & `AircraftVisual`:**
+2. [x] **Upgrade exterior `tools/blender/build_b17g.py` (`b17g_lod0.glb`) & `AircraftVisual`:**
    - Separate articulated `ExteriorTurretYaw_<id>` / `ExteriorTurretPitch_<id>` nodes and
      `ExteriorHideCap_<id>` tags for all 9 mounts, carve cheek/waist/radio skin openings, fix
      single-sided ball sphere, rebuild LOD0/LOD1/LOD2 under `flock /tmp/iron-skies-blender.lock`,
      reimport via Godot headless, and verify `validate_aircraft.py`, `check_gun_placement.py`, and
      `check_crew_stations.py`.
-3. [ ] **Build hero first-person stations (`tools/blender/build_b17g_stations.py` → `b17g_stations.glb`):**
+3. [x] **Build hero first-person stations (`tools/blender/build_b17g_stations.py` → `b17g_stations.glb`):**
    - Author all 6 compartment interiors covering all 10 non-pilot stations (including detailed Norden
      M-9 nose replacing `BombardierCameraRig`'s primitive dummy), bake PBR textures, and reimport.
-4. [ ] **Wire `b17g` station views, K-3/K-4 sights, exterior cutaways & autopilot handoff:**
+4. [x] **Wire `b17g` station views, K-3/K-4 sights, exterior cutaways & autopilot handoff:**
    - Hook `b17g_stations.glb` into `GunnerVisual`, `GunnerCameraRig`, `BombardierCameraRig`, and
      `AircraftVisual.SetActiveCrewStation`; verify gimbal-safe ball turret pitch, live K-3/K-4 gyro
      deflection, `bombardier` dual-role linkage (`bombardier` + `chin` + `cheek_r`), and Spec 0069
      auto-level handoff on leaving the pilot seat.
-5. [ ] **Live GPU visual verification across all 10 stations + ADS + chase & gate sweep:**
+5. [x] **Live GPU visual verification across all 10 stations + ADS + chase & gate sweep:**
    - Capture and inspect live screenshots of every station (compartment + ADS sight view), bombardier
      nose, and exterior chase with slewing turrets; verify zero floating cameras, zero un-occluded
      tail-fin fire, zero 2D HUD crosshairs, and passing `run_gates.sh`.
@@ -206,9 +206,9 @@ Expected:
 
 ## Remaining Work
 
-1. Complete [Spec 0095](0095-non-pilot-crew-stations-core.md) core runtime, kit, and autopilot handoff.
-2. Execute Plan steps 1–5 for `b17g` on a dedicated feature branch and verify all 10 stations visually.
+- None (all 10 non-pilot stations delivered, `b17g_stations.glb` = `1.74 MiB` / `35,760` tris, `b17g_lod0.glb` = `49,913` tris, `--gunner-test` re-pinned at `rounds=682 hits=0 deterministic`, Round 2 live GPU QA PASS across `ball` Track/`-90°` ADS, `top` Track/ADS clear of offset mast, `bombardier` Norden M-9, `chin` + clean 11-station schematic, carved `waist_l`/`waist_r`/`cheek_l`, `radio`, and `tail`). Low-priority cosmetic polish: widen rectangular interior waist-wall flanges slightly to seal thin extreme-edge peripheral sky slivers.
 
 ## Changelog
 
 - 2026-12-25 — proposed — Initial per-aircraft non-pilot crew & gunner stations spec for `b17g` implementing ADR-0046 and ADR-0047.
+- 2026-12-25 — `feature/0096-0108-fleet-stations` — Completed all 10 stations (`b17g_stations.glb`, carved exterior apertures, articulated turrets, ADR-0047 data/crew manifest, `--gunner-test` golden `682/0`, Round 2 live GPU QA PASS); marked **done**.

@@ -1,13 +1,9 @@
 {
-  "notes": "B-25J Mitchell defensive gun mounts (spec 0011 S2 goal 1). Body frame +X forward, +Y right, +Z down, origin at the CoG (sim origin at s 5.71 m from the nose, 25 % MAC). The published B-25J fit is a forward Bendix dorsal turret (2 x .50), a Bell tail turret (2 x .50), two hand-held waist guns (1 x .50 each) and a hand-held flexible nose gun (1 x .50); the four fixed package guns and the fixed nose gun stay in aircraft.json. Stations estimated from the CC0 MLWatts 3-view / AN 01-60GE-1 (dorsal forward of the wing, tail, waist windows). Arcs and own-airframe occlusion cones are engineering estimates (no gunner's manual available): the dorsal cannot fire down through the fuselage (down cone); the waist guns cover their own hemisphere. Gun data: .50 M2 (870 m/s, 800 rpm, 0.046 kg, 4 dmg) is the standard US heavy machine gun. computingSight=true on the powered Bendix dorsal turret (K-series); the hand-held tail/waist/nose mounts use the larger ring-sight lead error.",
+  "notes": "North American B-25J-25-NC Mitchell / RAF Mitchell Mk III (HD358 NO-J, No. 320 Sqn) defensive gun mounts (ADR-0049 / Spec 0098). Body frame +X forward, +Y right, +Z down, origin at CoG (s 5.71 m from nose, 25% MAC). Standard 6-man crew: pilot + copilot (5 pilot-fired fixed .50s + N-3B in aircraft.json), bombardier (dual-role Norden M-9 + flexible nose .50, 300 rpg), flight_engineer (forward Bendix Model R / Type A-9 dorsal turret, 2x .50, 400 rpg, non-computing N-6A reflector sight, 33/33 deg/s, twin-fin & cockpit interrupters), radio_operator (dual-role staggered port & starboard open-slipstream waist .50s, 200 rpg each), tail_gunner (manual counterbalanced Bell Type M-7 tail mount, 2x .50, 600 rpg via electric booster chutes, N-8 reflector sight, +/-47 deg az, +/-45 deg el). All 5 mounts fire .50 AN/M2 (870 m/s, 800 rpm, 0.046 kg, beltId usaaf-50-bomber-m21).",
   "mounts": [
     {
       "name": "top",
-      "pivot": [
-        1.06,
-        0.0,
-        -1.58
-      ],
+      "pivot": [1.06, 0.0, -1.58],
       "gun": {
         "name": ".50 M2",
         "muzzleVelocity": 870,
@@ -20,51 +16,44 @@
       },
       "count": 2,
       "barrelLengthM": 0.96,
-      "barrelLateralOffsetsM": [
-        -0.1,
-        0.1
-      ],
-      "azimuth": [
-        -180,
-        180
-      ],
-      "elevation": [
-        0,
-        89
-      ],
-      "traverse": 90,
-      "elevationRate": 90,
+      "barrelLateralOffsetsM": [-0.1, 0.1],
+      "azimuth": [-180, 180],
+      "elevation": [0, 85],
+      "traverse": 33,
+      "elevationRate": 33,
+      "slewAccelDegPerSec2": 140,
       "powered": true,
-      "computingSight": true,
-      "crew": [
-        1.06,
-        0.0,
-        -1.1
+      "computingSight": false,
+      "feedKind": "belt",
+      "sightKind": "ReflectorFixed",
+      "turretKit": "BendixModelR",
+      "isOpenSlipstream": false,
+      "crewMemberId": "flight_engineer",
+      "crew": [1.06, 0.0, -1.1],
+      "startAzimuthDeg": 180,
+      "startElevationDeg": 10,
+      "planformNormPos": [0.5, 0.3],
+      "profileCamMinElDeg": [
+        10, 8, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 8, 12, 8, 0, 8, 12, 8, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4, 8
       ],
       "occlusion": [
-        {
-          "direction": [
-            0,
-            0,
-            1
-          ],
-          "halfAngle": 55
-        }
+        { "direction": [0, 0, 1], "halfAngle": 55 },
+        { "direction": [-0.93, -0.35, -0.05], "halfAngle": 12 },
+        { "direction": [-0.93, 0.35, -0.05], "halfAngle": 12 },
+        { "direction": [0.95, 0, 0.3], "halfAngle": 16 }
       ],
-      "source": "Bendix forward dorsal turret (2 x .50, powered); 360 deg azimuth, cannot fire down through the fuselage (down cone); station/arc estimated."
+      "source": "Bendix Model R (Type A-9) electric amplidyne forward dorsal turret (2x .50 M2, 400 rpg, N-6/N-6A non-computing reflector sight, 12/33 deg/s track/slew, twin-fin & cockpit greenhouse fire interrupters; AN 01-60GE-1 & Bendix Model R service data, ADR-0049)."
     },
     {
       "name": "tail",
-      "pivot": [
-        -9.87,
-        0.0,
-        -0.49
-      ],
+      "pivot": [-9.87, 0.0, -0.49],
       "gun": {
         "name": ".50 M2",
         "muzzleVelocity": 870,
         "rpm": 800,
-        "ammo": 400,
+        "ammo": 600,
         "damage": 4,
         "dispersion": 0.003,
         "projectileMass": 0.046,
@@ -72,36 +61,31 @@
       },
       "count": 2,
       "barrelLengthM": 0.49,
-      "barrelLateralOffsetsM": [
-        -0.08,
-        0.08
-      ],
-      "azimuth": [
-        150,
-        210
-      ],
-      "elevation": [
-        -30,
-        30
-      ],
-      "traverse": 60,
-      "elevationRate": 60,
+      "barrelLateralOffsetsM": [-0.08, 0.08],
+      "azimuth": [133, 227],
+      "elevation": [-45, 45],
+      "traverse": 55,
+      "elevationRate": 50,
       "powered": false,
-      "crew": [
-        -9.4,
-        0.0,
-        -0.49
+      "computingSight": false,
+      "feedKind": "belt",
+      "sightKind": "ReflectorFixed",
+      "turretKit": "BellM7Tail",
+      "isOpenSlipstream": false,
+      "crewMemberId": "tail_gunner",
+      "crew": [-9.4, 0.0, -0.49],
+      "startAzimuthDeg": 180,
+      "startElevationDeg": 0,
+      "planformNormPos": [0.5, 0.94],
+      "occlusion": [
+        { "direction": [0.42, -0.9, 0], "halfAngle": 14 },
+        { "direction": [0.42, 0.9, 0], "halfAngle": 14 }
       ],
-      "occlusion": [],
-      "source": "Bell tail turret (2 x .50); rear hemisphere arc (150..210 wraps through 180) estimated."
+      "source": "Bell Type M-7 manually counterbalanced twin-.50 tail mount (600 rpg via electric booster chutes, +/-47 deg az [133..227], +/-45 deg el, N-8 illuminated reflector sight; AN 01-60GE-1 & Bell M-7 documentation, ADR-0049)."
     },
     {
       "name": "waist_l",
-      "pivot": [
-        -2.31,
-        -0.8,
-        -0.39
-      ],
+      "pivot": [-2.31, -0.8, -0.39],
       "gun": {
         "name": ".50 M2",
         "muzzleVelocity": 870,
@@ -114,32 +98,29 @@
       },
       "count": 1,
       "barrelLengthM": 0.71,
-      "azimuth": [
-        -120,
-        -60
-      ],
-      "elevation": [
-        -30,
-        30
-      ],
+      "azimuth": [-130, -50],
+      "elevation": [-30, 35],
       "traverse": 45,
       "elevationRate": 45,
       "powered": false,
-      "crew": [
-        -2.31,
-        -0.5,
-        -0.39
+      "computingSight": false,
+      "feedKind": "belt",
+      "sightKind": "RingAndBead",
+      "isOpenSlipstream": true,
+      "crewMemberId": "radio_operator",
+      "crew": [-2.31, -0.5, -0.39],
+      "startAzimuthDeg": -90,
+      "startElevationDeg": 0,
+      "planformNormPos": [0.34, 0.56],
+      "occlusion": [
+        { "direction": [-0.86, -0.5, 0], "halfAngle": 14 },
+        { "direction": [0.76, -0.65, 0], "halfAngle": 14 }
       ],
-      "occlusion": [],
-      "source": "port waist window (1 x .50, hand-held); left hemisphere arc estimated."
+      "source": "Staggered port-forward open-slipstream waist pintle (1x .50 M2, 200 rpg, ring-and-bead sight, manned by radio_operator; AN 01-60GE-1 & SAC, ADR-0049)."
     },
     {
       "name": "waist_r",
-      "pivot": [
-        -2.71,
-        0.8,
-        -0.39
-      ],
+      "pivot": [-2.71, 0.8, -0.39],
       "gun": {
         "name": ".50 M2",
         "muzzleVelocity": 870,
@@ -152,37 +133,34 @@
       },
       "count": 1,
       "barrelLengthM": 0.71,
-      "azimuth": [
-        60,
-        120
-      ],
-      "elevation": [
-        -30,
-        30
-      ],
+      "azimuth": [50, 130],
+      "elevation": [-30, 35],
       "traverse": 45,
       "elevationRate": 45,
       "powered": false,
-      "crew": [
-        -2.71,
-        0.5,
-        -0.39
+      "computingSight": false,
+      "feedKind": "belt",
+      "sightKind": "RingAndBead",
+      "isOpenSlipstream": true,
+      "crewMemberId": "radio_operator",
+      "crew": [-2.71, 0.5, -0.39],
+      "startAzimuthDeg": 90,
+      "startElevationDeg": 0,
+      "planformNormPos": [0.66, 0.6],
+      "occlusion": [
+        { "direction": [-0.86, 0.5, 0], "halfAngle": 14 },
+        { "direction": [0.76, 0.65, 0], "halfAngle": 14 }
       ],
-      "occlusion": [],
-      "source": "starboard waist window (1 x .50, hand-held); right hemisphere arc estimated."
+      "source": "Staggered starboard-aft open-slipstream waist pintle (1x .50 M2, 200 rpg, ring-and-bead sight, shared radio_operator; AN 01-60GE-1 & SAC, ADR-0049)."
     },
     {
       "name": "nose",
-      "pivot": [
-        4.71,
-        0.0,
-        -0.11
-      ],
+      "pivot": [4.71, 0.0, -0.11],
       "gun": {
         "name": ".50 M2",
         "muzzleVelocity": 870,
         "rpm": 800,
-        "ammo": 200,
+        "ammo": 300,
         "damage": 4,
         "dispersion": 0.003,
         "projectileMass": 0.046,
@@ -190,24 +168,22 @@
       },
       "count": 1,
       "barrelLengthM": 0.97,
-      "azimuth": [
-        -50,
-        50
-      ],
-      "elevation": [
-        -30,
-        30
-      ],
+      "azimuth": [-40, 40],
+      "elevation": [-30, 30],
       "traverse": 45,
       "elevationRate": 45,
       "powered": false,
-      "crew": [
-        4.4,
-        0.0,
-        -0.11
-      ],
+      "computingSight": false,
+      "feedKind": "belt",
+      "sightKind": "RingAndBead",
+      "isOpenSlipstream": false,
+      "crewMemberId": "bombardier",
+      "crew": [4.4, 0.0, -0.11],
+      "startAzimuthDeg": 0,
+      "startElevationDeg": 0,
+      "planformNormPos": [0.5, 0.07],
       "occlusion": [],
-      "source": "hand-held flexible nose gun (1 x .50) in the bombardier glazing; forward arc estimated."
+      "source": "Flexible glass-nose ball-socket .50 M2 (300 rpg, +/-40 deg az, +/-30 deg el, ring-and-bead sight, dual-role bombardier; AN 01-60GE-1 & SAC, ADR-0049)."
     }
   ]
 }

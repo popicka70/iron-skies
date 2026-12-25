@@ -1,6 +1,6 @@
 # Spec 0103: Vickers Wellington B Mk X Non-Pilot Crew Stations & Tail Turret Repair
 
-- **Status:** proposed
+- **Status:** done
 - **Updated:** 2026-12-25
 - **Related:** [ADR-0046](../adr/0046-non-pilot-crew-stations-architecture.md), [ADR-0054](../adr/0054-wellington-bx-non-pilot-stations.md), [Spec 0095](0095-non-pilot-crew-stations-core.md), [Spec 0069](0069-ground-roll-flight-aids-and-rail-bed.md), [Spec 0090](0090-mouse-bombsight-and-gunners.md), [Spec 0091](0091-fleet-gun-placement-audit-and-alignment.md), [ADR-0009](../adr/0009-aircraft-visual-review-loop.md), [ADR-0010](../adr/0010-blueprint-driven-aircraft.md), [ADR-0015](../adr/0015-open-code-protected-assets.md)
 
@@ -69,12 +69,12 @@ Repair the missing exterior tail turret, remove non-historical waist mounts, and
 
 ## Plan
 
-1. [ ] **Update `wellington-bx` data configs:** Remove `beam_left` and `beam_right` from [gunners.json](../../game/assets/aircraft/wellington-bx/gunners.json); update `nose` (`[-95, 95]`, `[-45, 60]`, `45/40°/s`, `feedKind: "belt"`, `sightKind: "ReflectorFixed"`, keeping `600 rpg` & `computingSight: false`) and `tail` (`2500 rpg`, `[90, 270]`, `[-45, 60]`, `35/35°/s`, interrupter cones); author 4-station `CrewManifest` (`pilot`, `bombardier`, `nose`, `tail`) with dual-role `crewMemberId: "air_bomber"` (plus optional `crew.json` for `bombardier` metadata).
-2. [ ] **Repair exterior FN.20 tail turret & split contract nodes in `build_wellington_bx.py`:** Model the missing exterior FN.20 cupola, glass, framing, and 4× `.303` barrels at the tail; export `ExteriorTurretYaw_*`/`ExteriorTurretPitch_*` plus `ExteriorHideCap_*` groups; rebuild `wellington-bx_lod0/1/2.glb` under `flock /tmp/iron-skies-blender.lock`; verify `blueprint_score.py` IoU `>= 0.93` and `check_gun_placement.py` alignment (`<= 5 cm`).
-3. [ ] **Author `tools/blender/build_wellington_bx_stations.py` & export `wellington-bx_stations.glb`:** Build the FN.5 nose cupola, FN.20 tail cupola, signature Barnes Wallis geodetic alloy-lattice fuselage interior walls/tunnel, and unobstructed lower chin Mk XIV Bomb Aimer compartment using `tools/blender/gunner_station_kit.py`, keeping output `<= 3.8 MB`.
-4. [ ] **Wire `wellington-bx` station datums, animations & `AircraftVisual` hiding:** Bind `EyeTrack_*`/`EyeAds_*`, `SightCombiner_*`, `BarrelRecoil_*`, `ExteriorHideCap_*`, dual-role `air_bomber` AI stand-down, and Spec 0069 `AutoCrewHandoff`.
-5. [ ] **Reimport, capture & visual sign-off:** Run mandatory Godot headless reimport, revert stray `.import`/`default_bus_layout.tres` diffs, capture live screenshots of exterior chase/gallery views (confirming the new exterior FN.20 tail turret!) plus all 3 non-pilot interior stations (default + `RMB` ADS + prone bombardier) under isolated `XDG_DATA_HOME` + `flock /tmp/iron-skies-gpu.lock`, verifying zero checkerboard artifacts, zero missing tail geometry, zero 2D HUD crosshairs, and zero pilot gauge clutter.
-6. [ ] **Run required verification gates & update docs/wiki:** Update `docs/specs/0091-fleet-gun-placement-audit-and-alignment.md` / fleet mount counts as needed, verify `wellington-bx_stations.glb` and `wellington-bx_lod0.glb` package sizes, run `check_gun_placement.py`, `check_crew_stations.py`, `dotnet test`, `check_file_sizes.py`, `check_licenses.py`, `check_docs.py`, and `tools/run_gates.sh --changed origin/main`.
+1. [x] **Update `wellington-bx` data configs:** Remove `beam_left` and `beam_right` from [gunners.json](../../game/assets/aircraft/wellington-bx/gunners.json); update `nose` (`[-95, 95]`, `[-45, 60]`, `45/40°/s`, `feedKind: "belt"`, `sightKind: "ReflectorFixed"`, keeping `600 rpg` & `computingSight: false`) and `tail` (`2500 rpg`, `[90, 270]`, `[-45, 60]`, `35/35°/s`, interrupter cones); author 4-station `CrewManifest` (`pilot`, `bombardier`, `nose`, `tail`) with dual-role `crewMemberId: "air_bomber"` (plus optional `crew.json` for `bombardier` metadata).
+2. [x] **Repair exterior FN.20 tail turret & split contract nodes in `build_wellington_bx.py`:** Model the missing exterior FN.20 cupola, glass, framing, and 4× `.303` barrels at the tail; export `ExteriorTurretYaw_*`/`ExteriorTurretPitch_*` plus `ExteriorHideCap_*` groups; rebuild `wellington-bx_lod0/1/2.glb` under `flock /tmp/iron-skies-blender.lock`; verify `blueprint_score.py` IoU `>= 0.93` and `check_gun_placement.py` alignment (`<= 5 cm`).
+3. [x] **Author `tools/blender/build_wellington_bx_stations.py` & export `wellington-bx_stations.glb`:** Build the FN.5 nose cupola, FN.20 tail cupola, signature Barnes Wallis geodetic alloy-lattice fuselage interior walls/tunnel, and unobstructed lower chin Mk XIV Bomb Aimer compartment using `tools/blender/gunner_station_kit.py`, keeping output `<= 3.8 MB`.
+4. [x] **Wire `wellington-bx` station datums, animations & `AircraftVisual` hiding:** Bind `EyeTrack_*`/`EyeAds_*`, `SightCombiner_*`, `BarrelRecoil_*`, `ExteriorHideCap_*`, dual-role `air_bomber` AI stand-down, and Spec 0069 `AutoCrewHandoff`.
+5. [x] **Reimport, capture & visual sign-off:** Run mandatory Godot headless reimport, revert stray `.import`/`default_bus_layout.tres` diffs, capture live screenshots of exterior chase/gallery views (confirming the new exterior FN.20 tail turret!) plus all 3 non-pilot interior stations (default + `RMB` ADS + prone bombardier) under isolated `XDG_DATA_HOME` + `flock /tmp/iron-skies-gpu.lock`, verifying zero checkerboard artifacts, zero missing tail geometry, zero 2D HUD crosshairs, and zero pilot gauge clutter.
+6. [x] **Run required verification gates & update docs/wiki:** Update `docs/specs/0091-fleet-gun-placement-audit-and-alignment.md` / fleet mount counts as needed, verify `wellington-bx_stations.glb` and `wellington-bx_lod0.glb` package sizes, run `check_gun_placement.py`, `check_crew_stations.py`, `dotnet test`, `check_file_sizes.py`, `check_licenses.py`, `check_docs.py`, and `tools/run_gates.sh --changed origin/main`.
 
 ## Acceptance & Verification
 
@@ -115,8 +115,9 @@ Repair the missing exterior tail turret, remove non-historical waist mounts, and
 
 ## Remaining Work
 
-- All 6 plan items remain `[ ]` pending completion of core framework [Spec 0095](0095-non-pilot-crew-stations-core.md).
+- None (all 3 non-pilot stations delivered, phantom `beam_left`/`beam_right` mounts removed, brand-new exterior FN.20 quad-.303 tail turret cupola/glass/4 barrels added across LOD0–2 in `build_wellington_bx.py`, `wellington-bx_stations.glb` = `970.0 KB` / `18,608` tris w/ Barnes Wallis geodetic alloy-lattice interior, live GPU QA PASS including exterior chase verification).
 
 ## Changelog
 
 - **2026-12-25:** Initial proposed specification authored against [ADR-0046](../adr/0046-non-pilot-crew-stations-architecture.md) and [ADR-0054](../adr/0054-wellington-bx-non-pilot-stations.md).
+- **2026-12-25 (`feature/0096-0108-fleet-stations`):** Completed all 6 plan items (exterior FN.20 quad tail turret repair, removed phantom waist guns, `wellington-bx_stations.glb` geodetic interiors, ADR-0054 data/crew manifest, live GPU QA PASS); marked **done**.

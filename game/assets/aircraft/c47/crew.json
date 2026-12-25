@@ -1,0 +1,36 @@
+{
+  "stations": [
+    {
+      "id": "pilot",
+      "kind": "Pilot",
+      "crewMemberId": "pilot",
+      "displayNameKey": "crew.station.pilot",
+      "requiresLeavingPilotSeat": false,
+      "usesSharedCockpit": true,
+      "eyeBody": [4.480, -0.340, -1.220],
+      "planformNormPos": [0.44, 0.13]
+    },
+    {
+      "id": "copilot",
+      "kind": "Observer",
+      "crewMemberId": "copilot",
+      "displayNameKey": "crew.station.copilot",
+      "requiresLeavingPilotSeat": true,
+      "usesSharedCockpit": true,
+      "isOpenSlipstream": false,
+      "eyeBody": [4.480, 0.340, -1.220],
+      "planformNormPos": [0.56, 0.13]
+    },
+    {
+      "id": "navigator_astrodome",
+      "kind": "Observer",
+      "crewMemberId": "navigator",
+      "displayNameKey": "crew.station.navigator_astrodome",
+      "requiresLeavingPilotSeat": true,
+      "usesSharedCockpit": false,
+      "isOpenSlipstream": false,
+      "eyeBody": [2.850, 0.000, -1.675],
+      "planformNormPos": [0.50, 0.21]
+    }
+  ]
+}

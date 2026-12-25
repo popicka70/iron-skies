@@ -59,6 +59,7 @@ public sealed partial class InGameMenu : CanvasLayer
     private CheckBox _headTracking6DofCheck = null!;
     private CheckBox _cockpitCameraShakeCheck = null!;
     private CheckBox _armoredGlassRefractionCheck = null!;
+    private CheckBox _autoLevelOnCrewStationCheck = null!;
     private HSlider _hudScaleSlider = null!;
     private OptionButton _colorVisionOption = null!;
     private CheckButton _highContrastCheck = null!;
@@ -209,12 +210,22 @@ public sealed partial class InGameMenu : CanvasLayer
         BuildConfirmation();
         BuildSettingsPanel();
         LocalizationService.LanguageChanged += OnLanguageChanged;
+        LocalizationService.LanguageChanged += OnCrewAssistLabelLanguageChanged;
         ApplyAccessibilityTheme();
     }
 
     public override void _ExitTree()
     {
         LocalizationService.LanguageChanged -= OnLanguageChanged;
+        LocalizationService.LanguageChanged -= OnCrewAssistLabelLanguageChanged;
+    }
+
+    private void OnCrewAssistLabelLanguageChanged()
+    {
+        if (_autoLevelOnCrewStationCheck is not null)
+        {
+            _autoLevelOnCrewStationCheck.Text = LocalizationService.Tr("settings.auto_level_on_crew_station");
+        }
     }
 
     private Button AddButton(string text, Action action)
@@ -581,6 +592,22 @@ public sealed partial class InGameMenu : CanvasLayer
         body.AddChild(_armoredGlassRefractionCheck);
         _settingsFocusControls.Add(_armoredGlassRefractionCheck);
 
+        _autoLevelOnCrewStationCheck = new CheckBox
+        {
+            Text = LocalizationService.Tr("settings.auto_level_on_crew_station"),
+            ButtonPressed = GameSettings.AutoLevelOnCrewStation,
+        };
+        RegisterFontScale(_autoLevelOnCrewStationCheck, 14);
+        _autoLevelOnCrewStationCheck.Toggled += pressed =>
+        {
+            if (_syncingSettings) return;
+            GameSettings.AutoLevelOnCrewStation = pressed;
+            GameSettings.Save();
+            SettingsChanged?.Invoke();
+        };
+        body.AddChild(_autoLevelOnCrewStationCheck);
+        _settingsFocusControls.Add(_autoLevelOnCrewStationCheck);
+
         // HUD scale
         var hudScaleRow = new HBoxContainer();
         _hudScaleLabel = new Label
@@ -885,6 +912,8 @@ public sealed partial class InGameMenu : CanvasLayer
             _headTracking6DofCheck.ButtonPressed = GameSettings.HeadTrackingTranslationEnabled;
             _cockpitCameraShakeCheck.ButtonPressed = GameSettings.CockpitCameraShakeEnabled;
             _armoredGlassRefractionCheck.ButtonPressed = GameSettings.ArmoredGlassRefractionEnabled;
+            _autoLevelOnCrewStationCheck.Text = LocalizationService.Tr("settings.auto_level_on_crew_station");
+            _autoLevelOnCrewStationCheck.ButtonPressed = GameSettings.AutoLevelOnCrewStation;
             _hudScaleSlider.Value = GameSettings.HudScale;
             _hudScaleValueLabel.Text = $"{Mathf.RoundToInt(GameSettings.HudScale * 100.0f)}%";
             _colorVisionOption.Selected = (int)GameSettings.ColorVision;

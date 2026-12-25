@@ -166,6 +166,7 @@ public sealed partial class AircraftVisual : Node3D
                 || _halifaxHiddenFittings.Contains(mesh) || IsHalifaxCutaway(mesh)
                 || _ju52HiddenFittings.Contains(mesh) || IsJu52Cutaway(mesh)
                 || IsBombBayCutaway(mesh)
+                || IsProtectedCrewStationExteriorNode(mesh)
                 || _propBladeNodeSet.Contains(mesh)
                 || mesh.Name.ToString().StartsWith("PropDisc_", StringComparison.Ordinal))
             {
@@ -560,6 +561,7 @@ public sealed partial class AircraftVisual : Node3D
             BindGenericGear(_model);
         }
         RegisterBombBayCutaways();
+        DiscoverCrewStationExteriorNodes(_model, clearExisting: true);
     }
 
     private void BindGenericGear(Node3D model)
@@ -757,6 +759,7 @@ public sealed partial class AircraftVisual : Node3D
             Node3D lod = scene.Instantiate<Node3D>();
             AddChild(lod);
             _lods.Add(lod);
+            DiscoverCrewStationExteriorNodes(lod, clearExisting: false);
             if (_aircraftId == "b24j")
             {
                 BindLiberatorMechanisms(lod);

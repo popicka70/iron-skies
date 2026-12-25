@@ -1,7 +1,7 @@
 {
   "id": "a20g",
-  "displayName": "Douglas A-20G-20-DO Havoc",
-  "notes": "Twin R-2600-23 attack bomber. Published geometry and weights (24,127 lb normal take-off; 339 mph at 12,400 ft). The aero coefficients, inertia and power curve are engineering estimates shaped to the published anchors; see validation.md.",
+  "displayName": "Douglas A-20G-35-DO Havoc",
+  "notes": "Douglas A-20G-35-DO Havoc (43-9701, 5H-H, 668th BS / 416th BG, 9th AF, summer 1944; twin R-2600-23 attack bomber, ADR-0051). Published geometry and weights (24,127 lb normal take-off; 339 mph at 12,400 ft). The aero coefficients, inertia and power curve are engineering estimates shaped to the published anchors; see validation.md.",
   "takeoff": {
     "rotateSpeedMs": 49.2,
     "takeoffPitchDeg": 8.0,

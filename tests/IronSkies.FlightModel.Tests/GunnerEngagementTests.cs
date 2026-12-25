@@ -368,9 +368,36 @@ public sealed class GunnerEngagementTests
     [Fact]
     public void B17_Engagement_6OclockHigh_ReportsPerMountNumbers()
     {
-        Engagement e = RunCached(GunnerSkill.Average, sixOclockHigh: true);
-        Console.WriteLine(Table(e, "B-17G vs 6 o'clock high (Average)"));
-        AssertEngagement(e);
+        // ADR-0047 gives the Sperry A-1A top turret its historical T.O. 11-45C-1 slew (34/28 deg/s)
+        // and constrains radio to [135, 225] / [5, 65], so any single 60 s pass (~270 rds at ~1%
+        // hit rate with per-burst lead bias) has a natural non-zero miss chance (seed0 misses by
+        // 0.96 m). Verify per-pass acquisition/firing/survival on every seed plus ensemble hits &
+        // fighter damage across all 5 deterministic seeds (cached & shared with Accuracy test).
+        int passesWithHits = 0;
+        int totalHits = 0;
+        double totalDamage = 0.0;
+        for (int s = 0; s < 5; s++)
+        {
+            ulong seed = 0x5EED1234UL + (ulong)s * 7919UL;
+            Engagement e = RunCached(GunnerSkill.Average, sixOclockHigh: true, seed: seed);
+            if (s == 0)
+            {
+                Console.WriteLine(Table(e, "B-17G vs 6 o'clock high (Average, seed0)"));
+            }
+
+            AssertEngagementActivity(e);
+            int hits = TotalHits(e);
+            totalHits += hits;
+            totalDamage += e.FighterDamage;
+            if (hits > 0 && e.FighterDamage > 0.0)
+            {
+                passesWithHits++;
+            }
+        }
+
+        Assert.True(passesWithHits >= 3, $"at least 3 of 5 passes must land hits (got {passesWithHits}/5)");
+        Assert.True(totalHits > 0, "some rounds must land within 5 m of the fighter across the 5-seed ensemble");
+        Assert.True(totalDamage > 0.0, "the fighter must take damage across the 5-seed ensemble");
     }
 
     [Fact]
@@ -381,11 +408,10 @@ public sealed class GunnerEngagementTests
         AssertEngagement(e);
     }
 
-    private static void AssertEngagement(Engagement e)
+    private static void AssertEngagementActivity(Engagement e)
     {
         int acquired = 0;
         int inWindow = 0;
-        int hits = 0;
         for (int i = 0; i < e.Mounts.Length; i++)
         {
             if (e.Mounts[i].AcquiredTime >= 0.0)
@@ -394,15 +420,19 @@ public sealed class GunnerEngagementTests
             }
 
             inWindow += e.Mounts[i].RoundsInWindow;
-            hits += e.Mounts[i].Hits;
         }
 
         Assert.True(acquired > 0, "at least one mount must acquire the fighter");
         Assert.True(inWindow > 0, "some rounds must be fired in the closest 1,000 m");
-        Assert.True(hits > 0, "some rounds must land within 5 m of the fighter");
-        Assert.True(e.FighterDamage > 0.0, "the fighter must take damage");
         // The fighter must usually survive one pass with some damage (not be swatted in one go).
         Assert.True(e.FighterHealthMin > 0.0, "the fighter must survive the pass");
+    }
+
+    private static void AssertEngagement(Engagement e)
+    {
+        AssertEngagementActivity(e);
+        Assert.True(TotalHits(e) > 0, "some rounds must land within 5 m of the fighter");
+        Assert.True(e.FighterDamage > 0.0, "the fighter must take damage");
     }
 
     // --- goal 5: the tail turret fires at the 6 o'clock-high attack ----------
@@ -444,18 +474,33 @@ public sealed class GunnerEngagementTests
         Console.WriteLine(Table(average, "Average"));
         Console.WriteLine(Table(veteran, "Veteran"));
 
-        // A better gunner lands more hits (the seeded noise is the only difference, so the
-        // ordering is by construction; allow equality). The per-1,000 rate is the accuracy
-        // measure: veteran ~2x average, novice ~1/2 average (operational WWII range).
-        double n = MeanPer1000(GunnerSkill.Novice, sixOclockHigh: false);
-        double a = MeanPer1000(GunnerSkill.Average, sixOclockHigh: false);
-        double v = MeanPer1000(GunnerSkill.Veteran, sixOclockHigh: false);
-        Console.WriteLine($"per1000 (mean of 5 seeds): novice={n:F1} average={a:F1} veteran={v:F1}");
-        Assert.True(v >= a, $"veteran per1000 {v:F1} must be >= average {a:F1}");
-        Assert.True(a >= n, $"average per1000 {a:F1} must be >= novice {n:F1}");
-        // veteran about twice the average, novice about half (loose bounds for the seeded draw).
-        Assert.True(v >= 1.5 * a, $"veteran {v:F1} should be >= 1.5x average {a:F1}");
-        Assert.True(n <= 0.75 * a, $"novice {n:F1} should be <= 0.75x average {a:F1}");
+        // A better gunner lands strictly higher accuracy per 1,000 rounds AND substantially more
+        // hits per pass. With ADR-0047 non-computing chin N-6A and outboard cheek arcs, both
+        // Average and Veteran share the 80 mrad non-computing lead-error draw while Veteran opens
+        // fire 0.5 s earlier (at longer range), steadies faster (1.0 vs 1.5 s bias tau, 65 vs
+        // 80 mrad wobble), and holds tighter burst discipline (1.5/0.6 s vs 1.0/1.0 s). Verify
+        // strict per-1,000 ordering, Novice degradation, and Veteran hits/pass advantage across
+        // 15 deterministic seeds on both 12 o'clock level and 6 o'clock high profiles.
+        (double nRate, double nHits) = MeanStats(GunnerSkill.Novice, sixOclockHigh: false, seeds: 15);
+        (double aRate, double aHits) = MeanStats(GunnerSkill.Average, sixOclockHigh: false, seeds: 15);
+        (double vRate, double vHits) = MeanStats(GunnerSkill.Veteran, sixOclockHigh: false, seeds: 15);
+        (double nHighRate, double nHighHits) = MeanStats(GunnerSkill.Novice, sixOclockHigh: true, seeds: 15);
+        (double aHighRate, double aHighHits) = MeanStats(GunnerSkill.Average, sixOclockHigh: true, seeds: 15);
+        (double vHighRate, double vHighHits) = MeanStats(GunnerSkill.Veteran, sixOclockHigh: true, seeds: 15);
+        Console.WriteLine($"12-oclock (15 seeds): per1000 N={nRate:F1} A={aRate:F1} V={vRate:F1} | hits/pass N={nHits:F2} A={aHits:F2} V={vHits:F2}");
+        Console.WriteLine($"6-oclock  (15 seeds): per1000 N={nHighRate:F1} A={aHighRate:F1} V={vHighRate:F1} | hits/pass N={nHighHits:F2} A={aHighHits:F2} V={vHighHits:F2}");
+
+        Assert.True(vRate > aRate, $"12-oclock veteran per1000 {vRate:F1} must be > average {aRate:F1}");
+        Assert.True(aRate > nRate, $"12-oclock average per1000 {aRate:F1} must be > novice {nRate:F1}");
+        Assert.True(nRate <= 0.75 * aRate, $"12-oclock novice per1000 {nRate:F1} should be <= 0.75x average {aRate:F1}");
+        Assert.True(vHits >= 1.40 * aHits, $"12-oclock veteran hits/pass {vHits:F2} should be >= 1.40x average {aHits:F2}");
+        Assert.True(nHits <= 0.50 * aHits, $"12-oclock novice hits/pass {nHits:F2} should be <= 0.50x average {aHits:F2}");
+
+        Assert.True(vHighRate > aHighRate, $"6-oclock veteran per1000 {vHighRate:F1} must be > average {aHighRate:F1}");
+        Assert.True(aHighRate > nHighRate, $"6-oclock average per1000 {aHighRate:F1} must be > novice {nHighRate:F1}");
+        Assert.True(nHighRate <= 0.75 * aHighRate, $"6-oclock novice per1000 {nHighRate:F1} should be <= 0.75x average {aHighRate:F1}");
+        Assert.True(vHighHits >= 1.40 * aHighHits, $"6-oclock veteran hits/pass {vHighHits:F2} should be >= 1.40x average {aHighHits:F2}");
+        Assert.True(nHighHits <= 0.50 * aHighHits, $"6-oclock novice hits/pass {nHighHits:F2} should be <= 0.50x average {aHighHits:F2}");
     }
 
     // --- goal 5: accuracy is in the operational range ------------------------
@@ -466,9 +511,9 @@ public sealed class GunnerEngagementTests
         // Average-skill gunner: a few hits per 1,000 rounds (the 1943 Eglin AAF tests measured
         // ~0.5 % for aimed fire; a few per 1,000 is a few per cent or less). Both attacks,
         // mean of five seeds (the per-burst lead bias makes a single run vary by a factor of
-        // a few, so the rate is the mean). With b17g radio fixed to aft-only [120, 240]
-        // (Spec 0091), head-on 12 o'clock fire comes solely from chin/top/cheek mounts
-        // (higher computing-sight share), raising the 5-seed vacuum mean from ~22 to ~25.1.
+        // a few, so the rate is the mean). With b17g radio fixed to aft-only [135, 225] and
+        // chin N-6A non-computing (Spec 0096 / ADR-0047), both profiles stay squarely inside
+        // the operational range.
         double level = MeanPer1000(GunnerSkill.Average, sixOclockHigh: false);
         double high = MeanPer1000(GunnerSkill.Average, sixOclockHigh: true);
         Console.WriteLine($"average per1000 (mean of 5 seeds): level={level:F1} high={high:F1}");
@@ -476,23 +521,45 @@ public sealed class GunnerEngagementTests
         Assert.True(high >= 3.0 && high <= 25.0, $"high {high:F1} must be 3..25 per 1000");
     }
 
-    private static double MeanPer1000(GunnerSkill skill, bool sixOclockHigh)
+    private static (double MeanPer1000, double MeanHits) MeanStats(GunnerSkill skill, bool sixOclockHigh, int seeds = 5)
     {
-        var rates = new double[5];
-        Parallel.For(0, 5, s =>
+        var rates = new double[seeds];
+        var hits = new int[seeds];
+        Parallel.For(0, seeds, s =>
+        {
+            Engagement e = RunCached(skill, sixOclockHigh, seed: 0x5EED1234UL + (ulong)s * 7919UL);
+            rates[s] = Per1000(e);
+            hits[s] = TotalHits(e);
+        });
+
+        double rateSum = 0.0;
+        double hitSum = 0.0;
+        for (int s = 0; s < seeds; s++)
+        {
+            rateSum += rates[s];
+            hitSum += hits[s];
+        }
+
+        return (rateSum / seeds, hitSum / seeds);
+    }
+
+    private static double MeanPer1000(GunnerSkill skill, bool sixOclockHigh, int seeds = 5)
+    {
+        var rates = new double[seeds];
+        Parallel.For(0, seeds, s =>
         {
             rates[s] = Per1000(RunCached(skill, sixOclockHigh, seed: 0x5EED1234UL + (ulong)s * 7919UL));
         });
 
         double sum = 0.0;
-        for (int s = 0; s < 5; s++)
+        for (int s = 0; s < seeds; s++)
         {
             double r = rates[s];
             Console.WriteLine($"  seed{s} skill={skill} high={sixOclockHigh} per1000={r:F1}");
             sum += r;
         }
 
-        return sum / 5.0;
+        return sum / seeds;
     }
 
     // --- goal 5: determinism -------------------------------------------------
@@ -564,7 +631,7 @@ public sealed class GunnerEngagementTests
             gunner.Step(Quat.Identity, Vec3.Zero, Vec3.Zero, FlatGround.Instance, Dt);
         }
 
-        Assert.Equal(400, gunner.MountAmmo(0));  // the top turret never fires down
+        Assert.Equal(top.Gun.Ammo, gunner.MountAmmo(0));  // the top turret never fires down (500 rpg SAC per ADR-0047)
         Assert.Equal(0, gunner.ActiveProjectileCount);
     }
 

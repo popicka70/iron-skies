@@ -45,6 +45,7 @@ public sealed partial class AircraftVisual : Node3D
             _fighterCockpit.Root.Visible = false;
             _fighterCockpit.Root.Position = Vector3.Zero;
         }
+        PrewarmCrewStations();
     }
 
     private void EnsureHeroCockpitLoaded(bool useHeroCockpit)
@@ -80,6 +81,10 @@ public sealed partial class AircraftVisual : Node3D
     public void SetCockpitView(bool active, bool useHeroCockpit = true)
     {
         _isPlayerAircraft = true;
+        if (active && _crewStationFirstPersonActive && !_crewStationUsesSharedCockpit)
+        {
+            ClearActiveCrewStationState(restoreExteriorForChase: false);
+        }
         if (_cockpitView == active)
         {
             return;

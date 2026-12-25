@@ -1,5 +1,5 @@
 {
-  "notes": "Douglas A-20G-35-DO Havoc defensive gun mounts (Spec 0091 / ADR-0045 Pillar A). Body frame +X forward, +Y right, +Z down, origin at CoG. Coordinates measured directly from game/assets/aircraft/a20g/model/a20g_lod0.glb (Martin 250CE dorsal twin-.50 turret and ventral .50 tunnel gun).",
+  "notes": "Douglas A-20G-35-DO Havoc (43-9701, 5H-H, 668th BS / 416th BG, 9th AF, summer 1944) defensive gun mounts (ADR-0051 / Spec 0100). Body frame +X forward, +Y right, +Z down, origin at CoG. Standard 9th AF ETO 2-man crew: pilot (solid 6x .50 nose + N-3B low-level sight, never leaves pilot seat) and rear_gunner (isolated aft fuselage bay sharing both the Martin Model 250CE-10 / Type A-11 electric twin-.50 dorsal turret and the flexible .50 ventral tunnel gun). Coordinates measured directly from game/assets/aircraft/a20g/model/a20g_lod0.glb.",
   "mounts": [
     {
       "name": "dorsal",
@@ -18,16 +18,33 @@
       "barrelLengthM": 0.84,
       "barrelLateralOffsetsM": [-0.102, 0.102],
       "azimuth": [-180, 180],
-      "elevation": [0, 85],
-      "traverse": 60,
-      "elevationRate": 50,
+      "elevation": [-5, 85],
+      "traverse": 40,
+      "elevationRate": 38,
+      "slewAccelDegPerSec2": 165,
       "powered": true,
+      "computingSight": false,
+      "feedKind": "belt",
+      "sightKind": "ReflectorFixed",
+      "turretKit": "Martin250CE",
+      "isOpenSlipstream": false,
+      "crewMemberId": "rear_gunner",
       "crew": [-2.29, 0.0, -0.75],
+      "startAzimuthDeg": 0,
+      "startElevationDeg": 12,
+      "planformNormPos": [0.5, 0.56],
+      "profileCamMinElDeg": [
+        5, 3, -2, -5, -5, -5, -5, -5, -5, -5, -5, -5,
+        -5, -5, -5, 0, 10, 21, 25, 21, 10, 0, -5, -5,
+        -5, -5, -5, -5, -5, -5, -5, -5, -5, -5, -2, 3
+      ],
       "occlusion": [
         { "direction": [0, 0, 1], "halfAngle": 55 },
-        { "direction": [-1, 0, -0.15], "halfAngle": 14 }
+        { "direction": [-1, 0, -0.15], "halfAngle": 14 },
+        { "direction": [0.96, -0.25, 0.08], "halfAngle": 14 },
+        { "direction": [0.96, 0.25, 0.08], "halfAngle": 14 }
       ],
-      "source": "Martin 250CE dorsal powered turret (2 x .50 M2, 400 rpg); measured from a20g_lod0.glb dome (-2.29, 0, -1.25) and barrel tips (-3.131, +-0.102, -1.236)."
+      "source": "Martin Model 250CE-10 (Type A-11) electric dorsal turret (2x .50 M2, 400 rpg, N-6 non-computing reflector sight, 40/38 deg/s, [-5..85] el, tall-fin & forward canopy/prop fire interrupters, shared rear_gunner; AN 01-40AL-1/-2, ADR-0051)."
     },
     {
       "name": "ventral",
@@ -36,7 +53,7 @@
         "name": ".50 M2",
         "muzzleVelocity": 870,
         "rpm": 800,
-        "ammo": 350,
+        "ammo": 400,
         "damage": 4,
         "dispersion": 0.0035,
         "projectileMass": 0.046,
@@ -44,16 +61,24 @@
       },
       "count": 1,
       "barrelLengthM": 0.89,
-      "azimuth": [145, 215],
-      "elevation": [-50, 0],
-      "traverse": 45,
-      "elevationRate": 45,
+      "azimuth": [155, 205],
+      "elevation": [-45, -5],
+      "traverse": 40,
+      "elevationRate": 40,
       "powered": false,
+      "computingSight": false,
+      "feedKind": "belt",
+      "sightKind": "RingAndBead",
+      "isOpenSlipstream": true,
+      "crewMemberId": "rear_gunner",
       "crew": [-0.95, 0.0, 0.35],
+      "startAzimuthDeg": 180,
+      "startElevationDeg": -20,
+      "planformNormPos": [0.5, 0.48],
       "occlusion": [
         { "direction": [0, 0, -1], "halfAngle": 55 }
       ],
-      "source": "Ventral tunnel flexible .50 M2 (350 rounds); measured from a20g_lod0.glb breech (-0.95, 0, +0.77) and tip (-1.841, 0, +0.806)."
+      "source": "Flexible rear-belly .50 M2 ventral tunnel gun (400 rds, narrow [155..205] az / [-45..-5] el tunnel arc, ring-and-bead sight, open slipstream belly hatch, shared rear_gunner; AN 01-40AL-1/-2, ADR-0051)."
     }
   ]
 }

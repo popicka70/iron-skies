@@ -32,7 +32,7 @@
       0.95
     ],
     "isGlazedNose": false,
-    "hasExteriorCutout": false,
+    "hasExteriorCutout": true,
     "posture": "hatch-prone"
   },
   "bombBay": {

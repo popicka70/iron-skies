@@ -1701,7 +1701,7 @@ def create_materials(texture_dir: Path, fast: bool) -> dict[str, bpy.types.Mater
     return {
         "airframe": skin_mat,
         "metal_strut": material("metal_strut", (0.28, 0.30, 0.31), roughness=0.44, metallic=0.62),
-        "metal_hub": material("metal_hub", (0.50, 0.52, 0.54), roughness=0.32, metallic=0.78),
+        "metal_hub": material("metal_hub", (0.50, 0.52, 0.54), roughness=0.32, metallic=0.78, double_sided=True),
         "chrome": material("chrome", (0.82, 0.84, 0.86), roughness=0.11, metallic=0.96),
         "engine_grey": material("engine_grey", (0.22, 0.24, 0.26), roughness=0.42, metallic=0.55),
         "engine_iron": material("engine_iron", (0.048, 0.050, 0.054), roughness=0.58, metallic=0.72),
@@ -1730,6 +1730,340 @@ def create_materials(texture_dir: Path, fast: bool) -> dict[str, bpy.types.Mater
     }
 
 
+def _parent_bake_local(child: bpy.types.Object, parent: bpy.types.Object) -> None:
+    """Reparent mesh cleanly into `parent` local space with identity TRS (exact rest world pose)."""
+    bpy.context.view_layer.update()
+    inv = parent.matrix_world.inverted()
+    if child.type == "MESH":
+        child.data.transform(inv @ child.matrix_world)
+        child.data.update()
+    child.parent = parent
+    child.matrix_parent_inverse.identity()
+    child.rotation_mode = "XYZ"
+    child.rotation_quaternion = (1.0, 0.0, 0.0, 0.0)
+    child.location = (0.0, 0.0, 0.0)
+    child.rotation_euler = (0.0, 0.0, 0.0)
+    child.scale = (1.0, 1.0, 1.0)
+
+
+def _join_and_attach_by_mat(
+    prefix: str,
+    objs: list[bpy.types.Object],
+    parent: bpy.types.Object,
+    exterior,
+) -> None:
+    by_mat: dict[str, list[bpy.types.Object]] = {}
+    for obj in objs:
+        if obj is None or obj.type != "MESH" or not obj.material_slots:
+            continue
+        mname = obj.material_slots[0].material.name if obj.material_slots[0].material else "mat"
+        by_mat.setdefault(mname, []).append(obj)
+    for mname, group in by_mat.items():
+        bpy.context.view_layer.update()
+        for o in group:
+            if o.parent is not None:
+                wm = o.matrix_world.copy()
+                o.parent = None
+                o.matrix_world = wm
+        if len(group) == 1:
+            joined = group[0]
+            joined.name = f"{prefix}_{mname}"
+        else:
+            joined = join_meshes(f"{prefix}_{mname}", group, exterior)
+        _parent_bake_local(joined, parent)
+
+
+def attach_exterior_turret_rigs(exterior) -> None:
+    """Wrap exterior B-24J domes, dummy heads & guns in Spec 0095 `ExteriorHideCap_<id>` and
+    articulated `ExteriorTurretYaw_<id>` -> `ExteriorTurretPitch_<id>` nodes while preserving
+    `BallTurretLift` parent on `ball`, exact rest world transforms, silhouette IoU, and untouched
+    `ExteriorSkin`.
+    """
+    import fnmatch
+
+    ball_lift = next((o for o in collection_objects(exterior) if o.name == "BallTurretLift"), None)
+    claimed: set[str] = set()
+
+    def grab(*patterns: str) -> list[bpy.types.Object]:
+        out = []
+        for o in list(collection_objects(exterior)):
+            if o.type != "MESH" or o.name in claimed or o.name.startswith(("ExtCap_", "ExtYaw_", "ExtPitch_")):
+                continue
+            if any(fnmatch.fnmatchcase(o.name, p) for p in patterns):
+                claimed.add(o.name)
+                out.append(o)
+        return out
+
+    def make_rig(
+        sid: str,
+        pivot_bl: tuple[float, float, float],
+        rest_az_deg: float,
+        rest_el_deg: float,
+        cap_objs: list[bpy.types.Object],
+        yaw_objs: list[bpy.types.Object],
+        pitch_objs: list[bpy.types.Object],
+        parent_node: bpy.types.Object | None = None,
+    ) -> None:
+        if parent_node is not None:
+            cap = empty(f"ExteriorHideCap_{sid}", (0.0, 0.0, 0.0), exterior)
+            cap.parent = parent_node
+        else:
+            cap = empty(f"ExteriorHideCap_{sid}", pivot_bl, exterior)
+        yaw = empty(f"ExteriorTurretYaw_{sid}", (0.0, 0.0, 0.0), exterior)
+        yaw.parent = cap
+        yaw.rotation_euler = (0.0, 0.0, -math.radians(rest_az_deg))
+        pitch = empty(f"ExteriorTurretPitch_{sid}", (0.0, 0.0, 0.0), exterior)
+        pitch.parent = yaw
+        pitch.rotation_euler = (math.radians(rest_el_deg), 0.0, 0.0)
+        bpy.context.view_layer.update()
+        _join_and_attach_by_mat(f"ExtCap_{sid}", cap_objs, cap, exterior)
+        _join_and_attach_by_mat(f"ExtYaw_{sid}", yaw_objs, yaw, exterior)
+        _join_and_attach_by_mat(f"ExtPitch_{sid}", pitch_objs, pitch, exterior)
+
+    # 1. Under-turret bombardier lower nose cap
+    bomb_cap = empty("ExteriorHideCap_bombardier", (0.0, 6.45, -1.04), exterior)
+    _join_and_attach_by_mat(
+        "ExtCap_bombardier",
+        grab("BombardierWindowBack*", "BombardierWindowL*", "BombardierWindowR*", "NoseTurretFloor"),
+        bomb_cap, exterior,
+    )
+
+    # 2. All 6 articulated defensive mounts (preserving BallTurretLift as parent of ball!)
+    make_rig("nose", (0.0, 7.18, -0.14), 0.0, -20.1,
+             grab("NoseTurretBulkhead", "NoseTurretRing"),
+             grab("NoseTurret", "NoseTurretFrame*", "NoseTurretBow*", "NoseTurretCradle", "NoseGunnerHead"),
+             grab("NoseTurretBreech*", "NoseTurretJacket*", "NoseTurretBarrel*"))
+    make_rig("top", (0.0, 2.02, 1.42), 0.0, 0.0,
+             grab("DorsalTurretCollar"),
+             grab("DorsalTurret", "DorsalTurretFrame*", "DorsalTurretBow*", "DorsalTurretCradle", "DorsalGunnerHead"),
+             grab("DorsalTurretBreech*", "DorsalTurretJacket*", "DorsalTurretBarrel*"))
+    make_rig("ball", (0.0, -4.50, -1.42), 180.0, -6.3,
+             [],
+             grab("BallTurretTrunnion_*", "BallTurretYoke_*"),
+             grab("BallTurret", "BallTurretFrame*", "BallTurretGlass",
+                  "BallTurretBreech*", "BallTurretJacket*", "BallTurretBarrel*"),
+             parent_node=ball_lift)
+    make_rig("waist_l", (-1.18, -6.66, 0.29), -108.7, -2.7,
+             grab("WaistRecessL", "WaistWindowL*", "WaistMountL"), [],
+             grab("WaistReceiverL", "WaistJacketL", "WaistBarrelL"))
+    make_rig("waist_r", (1.18, -6.26, 0.29), 108.7, -2.7,
+             grab("WaistRecessR", "WaistWindowR*", "WaistMountR"), [],
+             grab("WaistReceiverR", "WaistJacketR", "WaistBarrelR"))
+    make_rig("tail", (0.0, -11.98, -0.13), 180.0, -17.1,
+             grab("TailTurretBulkhead", "TailTurretRing", "TailLight"),
+             grab("TailTurret", "TailTurretFrame*", "TailTurretBow*", "TailTurretCradle"),
+             grab("TailTurretBreech*", "TailTurretJacket*", "TailTurretBarrel*"))
+
+
+def _extract_skin_cutout(
+    skin_obj: bpy.types.Object,
+    hide_cap: bpy.types.Object | None,
+    patch_name: str,
+    planes: list[tuple[tuple[float, float, float], tuple[float, float, float]]],
+    margin_box: tuple[float, float, float, float, float, float],
+    select_fn,
+    collection,
+) -> int:
+    """Bisect `skin_obj` locally along `planes` (preserving & interpolating 4K UVs) and
+    move faces matching `select_fn(centroid)` into `patch_name` parented under `hide_cap`
+    (or delete cleanly when `hide_cap` is None, e.g. real retractable ball-turret belly well).
+    """
+    from mathutils import Matrix
+
+    x0, x1, y0, y1, z0, z1 = margin_box
+    mw_skin = skin_obj.matrix_world.copy()
+    bm = bmesh.new()
+    bm.from_mesh(skin_obj.data)
+    bm.faces.ensure_lookup_table()
+
+    for p_co, p_no in planes:
+        loc_faces = [
+            f for f in bm.faces
+            if any(
+                x0 <= v.co.x <= x1 and y0 <= v.co.y <= y1 and z0 <= v.co.z <= z1
+                for v in f.verts
+            )
+        ]
+        if not loc_faces:
+            continue
+        loc_edges = list({e for f in loc_faces for e in f.edges})
+        loc_verts = list({v for f in loc_faces for v in f.verts})
+        bmesh.ops.bisect_plane(
+            bm,
+            geom=loc_faces + loc_edges + loc_verts,
+            dist=1e-4,
+            plane_co=Vector(p_co),
+            plane_no=Vector(p_no),
+            use_snap_center=False,
+            clear_outer=False,
+            clear_inner=False,
+        )
+
+    bm.faces.ensure_lookup_table()
+    loc_ngons = [
+        f for f in bm.faces
+        if len(f.verts) > 4
+        and any(x0 <= v.co.x <= x1 and y0 <= v.co.y <= y1 and z0 <= v.co.z <= z1 for v in f.verts)
+    ]
+    if loc_ngons:
+        bmesh.ops.triangulate(bm, faces=loc_ngons)
+
+    bm.faces.ensure_lookup_table()
+    cut_faces = [f for f in bm.faces if select_fn(f.calc_center_median())]
+    if not cut_faces:
+        bm.free()
+        return 0
+
+    if hide_cap is not None:
+        bpy.context.view_layer.update()
+        inv_cap = hide_cap.matrix_world.inverted()
+        src_uv = bm.loops.layers.uv.active
+        bm_out = bmesh.new()
+        dst_uv = bm_out.loops.layers.uv.new(src_uv.name if src_uv else "UVMap")
+        vmap: dict[int, bmesh.types.BMVert] = {}
+        for f in cut_faces:
+            nverts = []
+            for v in f.verts:
+                nv = vmap.get(v.index)
+                if nv is None:
+                    nv = bm_out.verts.new(inv_cap @ (mw_skin @ v.co))
+                    vmap[v.index] = nv
+                nverts.append(nv)
+            try:
+                nf = bm_out.faces.new(nverts)
+            except ValueError:
+                continue
+            nf.smooth = f.smooth
+            nf.material_index = f.material_index
+            if src_uv is not None:
+                for sl, dl in zip(f.loops, nf.loops):
+                    dl[dst_uv].uv = sl[src_uv].uv.copy()
+        bm_out.normal_update()
+        mesh = bpy.data.meshes.new(patch_name)
+        bm_out.to_mesh(mesh)
+        bm_out.free()
+        for m in skin_obj.data.materials:
+            mesh.materials.append(m)
+        mesh.update()
+        patch_obj = bpy.data.objects.new(patch_name, mesh)
+        collection.objects.link(patch_obj)
+        patch_obj.parent = hide_cap
+        patch_obj.matrix_parent_inverse = Matrix.Identity(4)
+        patch_obj.location = (0.0, 0.0, 0.0)
+
+    bmesh.ops.delete(bm, geom=cut_faces, context="FACES")
+    bm.normal_update()
+    bm.to_mesh(skin_obj.data)
+    skin_obj.data.update()
+    bm.free()
+    return len(cut_faces)
+
+
+def carve_station_cutouts(exterior) -> None:
+    """Carve exact bombardier chin glazing, staggered waist windows, and retractable Sperry
+    ball-turret belly well in `ExteriorSkin` AFTER 4K UVs are assigned.
+    """
+    skin = bpy.data.objects.get("ExteriorSkin")
+    if skin is None or skin.type != "MESH":
+        return
+
+    specs = (
+        (
+            "bombardier", "ExtCap_bombardier_skin", True,
+            [((-0.44, 0.0, 0.0), (1.0, 0.0, 0.0)), ((0.44, 0.0, 0.0), (1.0, 0.0, 0.0)),
+             ((0.0, 6.62, 0.0), (0.0, 1.0, 0.0)), ((0.0, 0.0, -0.76), (0.0, 0.0, 1.0))],
+            (-0.78, 0.78, 6.15, 8.05, -1.80, -0.40),
+            lambda c: abs(c.x) <= 0.44 and c.y >= 6.62 and c.z <= -0.76,
+        ),
+        (
+            "waist_l", "ExtCap_waist_l_skin", True,
+            [((0.0, -7.06, 0.0), (0.0, 1.0, 0.0)), ((0.0, -6.30, 0.0), (0.0, 1.0, 0.0)),
+             ((0.0, 0.0, 0.06), (0.0, 0.0, 1.0)), ((0.0, 0.0, 0.64), (0.0, 0.0, 1.0))],
+            (-1.35, -0.45, -7.45, -5.90, -0.25, 0.95),
+            lambda c: c.x < -0.50 and -7.06 <= c.y <= -6.30 and 0.06 <= c.z <= 0.64,
+        ),
+        (
+            "waist_r", "ExtCap_waist_r_skin", True,
+            [((0.0, -6.66, 0.0), (0.0, 1.0, 0.0)), ((0.0, -5.90, 0.0), (0.0, 1.0, 0.0)),
+             ((0.0, 0.0, 0.06), (0.0, 0.0, 1.0)), ((0.0, 0.0, 0.64), (0.0, 0.0, 1.0))],
+            (0.45, 1.35, -7.05, -5.50, -0.25, 0.95),
+            lambda c: c.x > 0.50 and -6.66 <= c.y <= -5.90 and 0.06 <= c.z <= 0.64,
+        ),
+        (
+            "ball", "BallBellyWell", False,
+            [((-0.495, 0.0, 0.0), (1.0, 0.0, 0.0)), ((0.495, 0.0, 0.0), (1.0, 0.0, 0.0)),
+             ((0.0, -5.02, 0.0), (0.0, 1.0, 0.0)), ((0.0, -3.98, 0.0), (0.0, 1.0, 0.0)),
+             ((0.0, -4.50, 0.0), (0.707, 0.707, 0.0)), ((0.35, -4.15, 0.0), (0.707, 0.707, 0.0)),
+             ((-0.35, -4.85, 0.0), (0.707, 0.707, 0.0)), ((0.35, -4.85, 0.0), (0.707, -0.707, 0.0)),
+             ((-0.35, -4.15, 0.0), (0.707, -0.707, 0.0)), ((0.0, 0.0, -1.35), (0.0, 0.0, 1.0))],
+            (-0.88, 0.88, -5.40, -3.60, -2.05, -1.05),
+            lambda c: ((c.x / 0.495) ** 2 + ((c.y + 4.50) / 0.52) ** 2) <= 1.0 and c.z <= -1.35,
+        ),
+    )
+    for sid, patch_name, keep_in_cap, planes, mbox, pred in specs:
+        cap = bpy.data.objects.get(f"ExteriorHideCap_{sid}") if keep_in_cap else None
+        n = _extract_skin_cutout(skin, cap, patch_name, planes, mbox, pred, exterior)
+        dest = f"under ExteriorHideCap_{sid}" if keep_in_cap else "open belly well"
+        print(f"[b24j] carved {n} skin faces -> {patch_name} ({dest})")
+
+
+def _blend_skin_loop_count(blend_path: str) -> int | None:
+    import tempfile
+    with tempfile.TemporaryDirectory() as td:
+        tmp = os.path.join(td, "src.blend")
+        shutil.copyfile(blend_path, tmp)
+        with bpy.data.libraries.load(tmp, link=False) as (data_from, data_to):
+            if "ExteriorSkin" in data_from.objects:
+                data_to.objects = ["ExteriorSkin"]
+        if not data_to.objects or data_to.objects[0] is None:
+            return None
+        src = data_to.objects[0]
+        try:
+            return len(src.data.loops) if src.type == "MESH" else None
+        finally:
+            mesh = src.data
+            bpy.data.objects.remove(src, do_unlink=True)
+            if mesh is not None and mesh.users == 0:
+                bpy.data.meshes.remove(mesh)
+
+
+def _copy_uvs_from_blend(painted: list[bpy.types.Object], blend_path: str) -> None:
+    """Copy shipped 4K `UVMap` loop coordinates verbatim from existing `.blend`."""
+    import tempfile
+    want = {obj.name: obj for obj in painted}
+    with tempfile.TemporaryDirectory() as td:
+        tmp = os.path.join(td, "src.blend")
+        shutil.copyfile(blend_path, tmp)
+        with bpy.data.libraries.load(tmp, link=False) as (data_from, data_to):
+            orig_names = [n for n in data_from.objects if n in want]
+            data_to.objects = list(orig_names)
+        pairs = [(nm, o) for nm, o in zip(orig_names, data_to.objects) if o is not None]
+        try:
+            copied = 0
+            for orig_name, src in pairs:
+                dst = want.get(orig_name)
+                if dst is None or src.type != "MESH" or not src.data.uv_layers:
+                    continue
+                if len(src.data.loops) != len(dst.data.loops):
+                    raise RuntimeError(
+                        f"UV preserve mismatch on {dst.name}: blend loops={len(src.data.loops)} != current={len(dst.data.loops)}"
+                    )
+                src_uv = src.data.uv_layers[0].data
+                dst_layer = dst.data.uv_layers.get("UVMap") or dst.data.uv_layers.new(name="UVMap")
+                buf = [0.0] * (len(src.data.loops) * 2)
+                src_uv.foreach_get("uv", buf)
+                dst_layer.data.foreach_set("uv", buf)
+                copied += 1
+            if copied != len(want):
+                raise RuntimeError(f"Copied UVs for {copied}/{len(want)} painted objects from {blend_path}")
+        finally:
+            for _, src in pairs:
+                mesh = src.data
+                bpy.data.objects.remove(src, do_unlink=True)
+                if mesh is not None and mesh.users == 0:
+                    bpy.data.meshes.remove(mesh)
+
+
 def consolidate(exterior, mats):
     """Join static non-animated meshes cleanly per material so every mesh keeps 1 material
     slot (preserving exact LOD1/LOD2 material lookup in AircraftVisual.cs!).
@@ -1737,7 +2071,8 @@ def consolidate(exterior, mats):
     objects = collection_objects(exterior)
     protected = {
         part for obj in objects if obj.name.startswith(
-            ("Propeller", "Gear", "FlapL", "FlapR", "Aileron", "Rudder", "Elevator", "BallTurretLift")
+            ("Propeller", "Gear", "FlapL", "FlapR", "Aileron", "Rudder", "Elevator", "BallTurretLift",
+             "ExteriorHideCap_", "ExteriorTurretYaw_", "ExteriorTurretPitch_")
         )
         for part in descendants(obj)
     }
@@ -1842,6 +2177,7 @@ def main():
     build_engines(exterior, mats)
     build_gear(exterior, mats)
     build_turrets_and_details(exterior, mats)
+    attach_exterior_turret_rigs(exterior)
     empty("DamageSmokeAnchor", (0, y(8.7), 1.1), exterior)
     empty("FuselageCenter", (0, 0, 0), exterior)
 
@@ -1851,8 +2187,44 @@ def main():
     consolidate(exterior, mats)
     objects = collection_objects(exterior)
     painted = textured_objects(objects, "airframe")
+    preserve_skin = os.getenv("PRESERVE_SKIN") == "1"
+    blend_path = str(root / "art/aircraft" / ID / f"{ID}.blend")
 
-    if not fast:
+    if not fast and preserve_skin and os.path.exists(blend_path):
+        skin_obj = bpy.data.objects.get("ExteriorSkin")
+        blend_loops = _blend_skin_loop_count(blend_path)
+        if skin_obj is not None and blend_loops == len(skin_obj.data.loops):
+            _copy_uvs_from_blend(painted, blend_path)
+            carve_station_cutouts(exterior)
+        else:
+            carve_station_cutouts(exterior)
+            objects = collection_objects(exterior)
+            painted = textured_objects(objects, "airframe")
+            _copy_uvs_from_blend(painted, blend_path)
+        objects = collection_objects(exterior)
+        painted = textured_objects(objects, "airframe")
+        others = [obj for obj in objects if obj.type == "MESH" and obj not in painted]
+        assign_fast_uvs(others)
+        ao_path = str(textures / "b24j_camo_ao.png")
+        for img in list(bpy.data.images):
+            if img.users == 0:
+                bpy.data.images.remove(img)
+        if os.path.exists(ao_path):
+            attach_occlusion(mats["airframe"], ao_path)
+        for img in list(bpy.data.images):
+            if img.users == 0:
+                bpy.data.images.remove(img)
+                continue
+            if ".png" in img.name:
+                img.name = img.name.split(".png")[0]
+            if img.filepath and os.path.exists(bpy.path.abspath(img.filepath)):
+                try:
+                    img.unpack(method="REMOVE")
+                except RuntimeError:
+                    pass
+                img.reload()
+                img.pack()
+    elif not fast:
         atlas_unwrap(painted, margin=0.0040)
         others = [obj for obj in objects if obj.type == "MESH" and obj not in painted]
         assign_fast_uvs(others)
@@ -1875,9 +2247,13 @@ def main():
             check=True,
         )
 
+        carve_station_cutouts(exterior)
+        objects = collection_objects(exterior)
         if os.path.exists(ao_path):
             attach_occlusion(mats["airframe"], ao_path)
         for img in list(bpy.data.images):
+            if img.name.endswith(".png"):
+                img.name = img.name[:-4]
             if img.filepath and os.path.exists(bpy.path.abspath(img.filepath)):
                 try:
                     img.unpack(method="REMOVE")
@@ -1886,6 +2262,8 @@ def main():
                 img.reload()
                 img.pack()
     else:
+        carve_station_cutouts(exterior)
+        objects = collection_objects(exterior)
         assign_fast_uvs([obj for obj in objects if obj.type == "MESH"])
 
     for obj in objects:
@@ -1898,8 +2276,9 @@ def main():
         "B-24J-155-CO 44-40250 (RN-O, 703rd BS / 445th BG, December 1944, Protected ADR-0015)"
     )
     bpy.context.preferences.filepaths.save_version = 0
-    blend_path = str(root / "art/aircraft" / ID / f"{ID}.blend")
-    bpy.ops.wm.save_as_mainfile(filepath=blend_path)
+    if os.getenv("NO_SAVE_BLEND") != "1":
+        bpy.ops.wm.save_as_mainfile(filepath=blend_path)
+        print(f"Wrote {blend_path}")
     glb_path = str(model / f"{ID}_lod0.glb")
     export_glb(glb_path, objects)
 
@@ -1909,7 +2288,17 @@ def main():
             obj.data.calc_loop_triangles()
             total_tris += len(obj.data.loop_triangles)
     print(f"Wrote {glb_path} ({total_tris:,} tris)")
-    print(f"Wrote {blend_path}")
+
+    if os.getenv("EXPORT_LODS") == "1":
+        for level, ratio in ((1, 0.45), (2, 0.16)):
+            for obj in objects:
+                if obj.type == "MESH":
+                    mod = obj.modifiers.get("LodDecimate") or obj.modifiers.new("LodDecimate", "DECIMATE")
+                    mod.ratio = ratio
+                    mod.use_collapse_triangulate = True
+            lod_out = str(model / f"{ID}_lod{level}.glb")
+            export_glb(lod_out, [o for o in objects if o.type in ("MESH", "EMPTY")], materials="NONE")
+            print(f"Wrote {lod_out} ({ratio:.0%} decimate)")
 
 
 if __name__ == "__main__":

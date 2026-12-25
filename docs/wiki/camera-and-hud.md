@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-23
+updated: 2026-12-25
 covers:
   - "game/scripts/CameraCinemaModel.cs"
   - "game/scripts/PromoCameraModel.cs"
@@ -7,6 +7,7 @@ covers:
   - "game/scripts/BombingHudStrip.cs"
   - "game/scripts/BombardierCameraRig.cs"
   - "game/scripts/BombsightOverlay*.cs"
+  - "game/scripts/CrewStationSchematicOverlay.cs"
   - "game/scripts/GunnerCameraRig.cs"
   - "game/scripts/GunnerSightOverlay.cs"
   - "game/scripts/HudMessagePolicy.cs"
@@ -16,6 +17,7 @@ covers:
   - "game/scripts/Main*.cs"
   - "game/scripts/MultiplayerMain*.cs"
   - "game/scripts/Input/OpenTrackUdpReceiver.cs"
+  - "src/IronSkies.FlightModel/Combat/CrewManifest.cs"
   - "src/IronSkies.FlightModel/Control/CockpitLookModel.cs"
   - "src/IronSkies.FlightModel/Control/CockpitViewStabilizer.cs"
   - "src/IronSkies.FlightModel/Control/HeadTrackingModel.cs"
@@ -25,6 +27,7 @@ related_adrs:
   - "0007"
   - "0030"
   - "0042"
+  - "0046"
 related_specs:
   - "0007"
   - "0018"
@@ -33,6 +36,7 @@ related_specs:
   - "0061"
   - "0088"
   - "0090"
+  - "0095"
 ---
 
 # Camera, Head Tracking & HUD Policy
@@ -41,8 +45,9 @@ Contracts for external cameras (`Chase`, `Fly-By`, `Target Track`, `Top`), cockp
 
 ## Non-Negotiable Invariants
 
-- **Camera hotkeys, defaults & online lock:** Both single-player (`Main`) and multiplayer (`MultiplayerMain`) start in `Cockpit` by default (CLI captures opt into Chase with `--camera chase` or `--chase-*`). In single-player, `C` toggles strictly `Cockpit <-> Chase` and direct keys are `F1` Cockpit, `F2` Chase, `F3` Fly-By, `F4` Track (SP), `F5` Top. In online missions (`MultiplayerMain`), external views (`Chase`/`Top`) are disallowed — `C`, `F2`, and `F5` keep the camera inside `Cockpit`.
-- **Fallback crosshair rule:** `HudMessagePolicy.ShouldShowFallbackCrosshair(hudVisible, inCockpit, hasHeroCockpit)` shows the centre yellow `+` label **only** in fallback/legacy cockpit view without a hero 3D gunsight — never in `Chase`, `Fly-By`, `Track`, `Top`, or hero cockpits.
+- **Camera hotkeys, defaults & online lock:** Both single-player (`Main`) and multiplayer (`MultiplayerMain`) start in `Cockpit` by default (CLI captures opt into Chase with `--camera chase` or `--chase-*`). In single-player, `C` toggles strictly `Cockpit <-> Chase` and direct keys are `F1` Cockpit, `F2` Chase, `F3` Fly-By, `F4` Track (SP), `F5` Top. In online missions (`MultiplayerMain`), external views (`Chase`/`Fly-By`/`Track`/`Top`) remain strictly disallowed (`C`, `F2`, `F5` keep the camera inside `Cockpit`), while interior multi-crew stations (`Bombardier`, `Gunner`, `Observer`) run at full SP/MP parity (`MultiplayerMain.Crew.cs`, `TypeInputGunner = 41`).
+- **Unified non-pilot crew stations & pilot-leave autopilot handoff (Specs 0095–0108, ADR-0046):** `CrewManifest` unifies Pilot, Bombardier, Gunner, and Observer stations across all 14 multi-crew aircraft (`ar234-b2` `single-seat-lean` and all 18 fighters stay strictly pilot-only). Controls: `F7` enters/cycles gunner stations, `Shift+F7`/`Ctrl+F7` step next/previous, `V` enters Bombardier, `1–0` direct-jump stations, `Ctrl+C` toggles the bottom-right clickable `CrewStationSchematicOverlay` (`3.5 s` auto-flash, zero enemy radar), `F1` returns instantly to Pilot, `RMB` blends `0.12 s` Tracking `<->` Nestle-to-Sight ADS, `MMB` / OpenTrack decouple local look in Tracking and clamp to `±2.5 cm` eye-box parallax in ADS (with `GunnerCameraRig.TryComputeObserverPose` keeping level horizon on pitched datums), `Shift+R` reloads drum/pan feeds, and `Shift+G`/`Ctrl+G` cycle AI ROE/range band. Leaving the pilot seat airborne (`RequiresLeavingPilotSeat == true`) engages pure Spec 0069 straight-and-level `AutopilotOrigin.AutoCrewHandoff` (respecting persisted `GameSettings.AutoLevelOnCrewStation`, default `true`), locks out joystick noise breakout while away from the seat, and retains Option B smooth stick breakout (`>20%` delta) upon `F1` return.
+- **2D crosshair retirement & pilot HUD suppression in hero stations:** `HudMessagePolicy.ShouldShowFallbackCrosshair` and `GunnerSightOverlay` retire all 2D yellow reticles/bore pips whenever a hero 3D cockpit or `<id>_stations.glb` station is active (using physical/collimated 3D sights exclusively); pilot `_enginePanel` (`ENGINES ×N`), pilot `_keyLegend`, and forward pilot `_fire` are strictly suppressed outside `CameraMode.Cockpit`, and `GunnerSightOverlay` dynamically measures/wraps top-left plaque hints across all 29 locales.
 - **Zero-allocation view math:** `CameraCinemaModel`, `CockpitViewStabilizer`, `CockpitCameraImpulseModel`, and `HeadTrackingModel` run every frame with strictly zero heap allocations.
 - **Cockpit camera shake default OFF:** When `GameSettings.CockpitCameraShakeEnabled == false`, `FleetCockpitLifeModel.StepPilotLife` returns `Zero`, `CockpitCameraImpulseModel.Step` returns `Zero`, and the camera is locked to the airframe (`stabilizeView = false`; no angular lag against the canopy bars). Spec 0088 shock-arrival cockpit jolt polled via `DetonationFxSystem.EvaluateAircraftShockBuffet` in `Main.ExplosionsAndDestruction.cs` and `MultiplayerMain.ExplosionsAndDestruction.cs` is likewise strictly gated on `GameSettings.CockpitCameraShakeEnabled` (`cockpit_camera_shake`, default `false`).
 - **Cockpit tremble with shake OFF is float32, not a shake model (owner report 2026-12-23):** Render coordinates reach 8 km (16 km origin cell) plus the altitude, and the engine's `view * model` leaves 1–2 mm of noise at arm's length: 3–4 px at 4K. `CockpitRigidView.cs` gives every cockpit mesh its own origin and the shaders `cockpit_to_view`; `cockpit_rigid.gdshaderinc` replaces only the translation column. Rules: keep the pilot's `seat` offset relative to the aircraft and never add the aircraft position before `SetCockpitCamera`; both `Main.Camera.cs` and `MultiplayerMain.CameraAndHud.cs` must call it; a new cockpit shader must include the file and set `MODELVIEW_MATRIX[3]` first in `vertex()`. Plain GLB materials are mirrored automatically; an unsupported feature logs a warning. Publish per-frame shader globals as `vec4` rows: a `Projection`/`Transform3D` Variant allocates 112 bytes per call and fails the alloc gate. Measure with `--write-movie` at `--spawn-east 7000 --spawn-north 7000`, A/B with `--no-cockpit-rigid`. The exterior (engine cowl) keeps the engine transform and still moves up to ~1.5 px at the edge of a cell.
@@ -64,10 +69,11 @@ Contracts for external cameras (`Chase`, `Fly-By`, `Target Track`, `Top`), cockp
 
 - `game/scripts/Main.cs` (`UpdateCamera`, `_UnhandledInput`, `ReadControls`) & `game/scripts/MultiplayerMain.cs`
 - `game/scripts/CameraCinemaModel.cs`, `game/scripts/PromoCameraModel.cs`, `game/scripts/BombBayVisual.cs`, `game/scripts/BombingHudStrip.cs`, `game/scripts/BombardierCameraRig.cs`, `game/scripts/Main.Bombing.cs`, `game/scripts/HudMessagePolicy.cs`, `game/scripts/FlightInput.cs`, `game/scripts/Input/HotasInput.cs`, `game/scripts/StoreHudState.cs`
+- `game/scripts/Main.CrewStations.cs`, `game/scripts/Main.PlayerGunner.cs`, `game/scripts/MultiplayerMain.Crew.cs`, `game/scripts/CrewStationSchematicOverlay.cs`, `game/scripts/GunnerCameraRig.cs`, `game/scripts/GunnerSightOverlay.cs`, `src/IronSkies.FlightModel/Combat/CrewManifest.cs`
 - `tools/render_promo_set.py` (40-video 1080p60 AV1/MP4 promo set generator)
 - `src/IronSkies.FlightModel/Control/CockpitViewStabilizer.cs`, `src/IronSkies.FlightModel/Control/HeadTrackingModel.cs`
 
 ## Verification
 
-- `dotnet test --filter "FullyQualifiedName~CameraCinemaTests|FullyQualifiedName~PromoCameraModelTests|FullyQualifiedName~HudMessagePolicyTests|FullyQualifiedName~CockpitViewStabilizerTests|FullyQualifiedName~HeadTrackingTests"`
-- Headless/GPU visual spot-check in `Chase` confirming no centre yellow `+` over the airframe.
+- `dotnet test --filter "FullyQualifiedName~CameraCinemaTests|FullyQualifiedName~PromoCameraModelTests|FullyQualifiedName~HudMessagePolicyTests|FullyQualifiedName~CockpitViewStabilizerTests|FullyQualifiedName~HeadTrackingTests|FullyQualifiedName~CrewManifestTests|FullyQualifiedName~CrewAutopilotHandoffTests"`
+- Headless E2E: `--crew-autopilot-test` (`3/3`), `--crew-station-test` (`14/14` multi-crew + `ar234-b2` pilot-only), and live GPU spot-check confirming zero centre yellow `+` or pilot HUD leaks in Chase/Gunner/Bombardier/Observer views.

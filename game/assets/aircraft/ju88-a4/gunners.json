@@ -1,5 +1,5 @@
 {
-  "notes": "Ju 88 A-4 defensive gun mounts (spec 0011 S2 goal 1). Body frame +X forward, +Y right, +Z down, origin at the CoG (estimated at 40 % of the 14.36 m length, s 5.7 m from the nose). The published Ju 88 A-4 fit is a hand-held nose MG 81 (in the nose glazing), a dorsal B-stand MG 131 (aft of the cockpit) and a ventral Bola-gondola MG 131. Stations estimated from the FM 30-30 card / standard Ju 88 layout. Arcs and own-airframe occlusion cones are engineering estimates (no gunner's manual available): the dorsal cannot fire down through the fuselage (down cone); the ventral Bola cannot fire up through the fuselage (up cone). Gun data: MG 81 (7.92 mm, 760 m/s, 1600 rpm, 0.0115 kg, 2.5 dmg) and MG 131 (13 mm, 750 m/s, 900 rpm, 0.034 kg, 6 dmg) are the standard German aircraft machine guns. All flexible mounts (no powered turret on the A-4).",
+  "notes": "Junkers Ju 88 A-4 defensive gun mounts (ADR-0056 / Spec 0105; D.(Luft) T. 2088 A-4 Teil 12A: Schusswaffenanlage). Body frame +X forward, +Y right, +Z down, origin at the CoG (NOSE_Y = 4.00 m). Standard production A-4 fit: 100% belt-fed 7.92 mm MG 81J / MG 81Z battery across four Luftwaffe Staende — A-Stand forward beetle-eye nose 1x MG 81J (750 rds), independent side-by-side B1-Stand (dorsal_l) & B2-Stand (dorsal_r) rear-canopy Linsenlafetten 1x MG 81J each (750 rds each, dual-role crew_radio_op, vertical tail-fin cutouts), and C-Stand ventral Bola 1x twin MG 81Z (750 rpg / 1,500 total). All mounts are manual flexible and enclosed inside the Kanzel/Bola.",
   "mounts": [
     {
       "name": "nose",
@@ -9,10 +9,10 @@
         -0.13
       ],
       "gun": {
-        "name": "MG 81",
+        "name": "MG 81J",
         "muzzleVelocity": 760,
         "rpm": 1600,
-        "ammo": 300,
+        "ammo": 750,
         "damage": 2.5,
         "dispersion": 0.004,
         "projectileMass": 0.0115,
@@ -21,62 +21,80 @@
       "count": 1,
       "barrelLengthM": 0.56,
       "azimuth": [
-        -50,
-        50
+        -35,
+        35
       ],
       "elevation": [
-        -30,
+        -25,
         30
       ],
-      "traverse": 45,
-      "elevationRate": 45,
+      "startAzimuthDeg": 0,
+      "startElevationDeg": 0,
+      "traverse": 60,
+      "elevationRate": 55,
       "powered": false,
+      "computingSight": false,
       "crew": [
         2.5,
         0.1,
         -0.13
       ],
+      "crewMemberId": "crew_observer",
+      "feedKind": "belt",
+      "sightKind": "WeathervaneRing",
+      "isOpenSlipstream": false,
+      "planformNormPos": [
+        0.62,
+        0.08
+      ],
       "occlusion": [],
-      "source": "hand-held nose MG 81 (1 x 7.92 mm) in the nose glazing; forward arc estimated."
+      "source": "D.(Luft) T. 2088 A-4 Teil 12A A-Stand forward Kanzel Linsenlafette: 1x 7.92 mm MG 81J (750-rd belt), Kreiskorn + Windfahnenkorn, clamped clear of Jumo 211 propeller arcs; dual-role crew_observer."
     },
     {
-      "name": "dorsal",
+      "name": "dorsal_l",
       "pivot": [
         0.51,
-        0.0,
-        -1.7
+        -0.24,
+        -1.68
       ],
       "gun": {
-        "name": "MG 131",
-        "muzzleVelocity": 750,
-        "rpm": 900,
-        "ammo": 300,
-        "damage": 6,
-        "dispersion": 0.0035,
-        "projectileMass": 0.034,
-        "beltId": "lw-mg131-mix"
+        "name": "MG 81J",
+        "muzzleVelocity": 760,
+        "rpm": 1600,
+        "ammo": 750,
+        "damage": 2.5,
+        "dispersion": 0.004,
+        "projectileMass": 0.0115,
+        "beltId": "lw-mg81-def"
       },
-      "count": 2,
+      "count": 1,
       "barrelLengthM": 0.78,
-      "barrelLateralOffsetsM": [
-        -0.055,
-        0.055
-      ],
       "azimuth": [
-        115,
-        245
+        170,
+        260
       ],
       "elevation": [
         0,
-        70
+        52
       ],
-      "traverse": 60,
+      "startAzimuthDeg": 215,
+      "startElevationDeg": 10,
+      "traverse": 65,
       "elevationRate": 60,
       "powered": false,
+      "computingSight": false,
       "crew": [
         0.51,
-        0.0,
+        -0.16,
         -1.2
+      ],
+      "crewMemberId": "crew_radio_op",
+      "feedKind": "belt",
+      "sightKind": "RingAndBead",
+      "isOpenSlipstream": false,
+      "planformNormPos": [
+        0.38,
+        0.34
       ],
       "occlusion": [
         {
@@ -86,9 +104,83 @@
             1
           ],
           "halfAngle": 55
+        },
+        {
+          "direction": [
+            -1,
+            0,
+            -0.14
+          ],
+          "halfAngle": 9
         }
       ],
-      "source": "dorsal B-stand MG 131 (1 x 13 mm, hand-held) aft of the cockpit; 360 deg azimuth, cannot fire down through the fuselage (down cone); arc estimated."
+      "source": "D.(Luft) T. 2088 A-4 Teil 12A B1-Stand port rear Doppellinsendach Linsenlafette: 1x 7.92 mm MG 81J (750-rd belt), VE 42 / Kreiskorn sight, vertical tail-fin cutout; dual-role crew_radio_op."
+    },
+    {
+      "name": "dorsal_r",
+      "pivot": [
+        0.51,
+        0.24,
+        -1.68
+      ],
+      "gun": {
+        "name": "MG 81J",
+        "muzzleVelocity": 760,
+        "rpm": 1600,
+        "ammo": 750,
+        "damage": 2.5,
+        "dispersion": 0.004,
+        "projectileMass": 0.0115,
+        "beltId": "lw-mg81-def"
+      },
+      "count": 1,
+      "barrelLengthM": 0.78,
+      "azimuth": [
+        100,
+        190
+      ],
+      "elevation": [
+        0,
+        52
+      ],
+      "startAzimuthDeg": 145,
+      "startElevationDeg": 10,
+      "traverse": 65,
+      "elevationRate": 60,
+      "powered": false,
+      "computingSight": false,
+      "crew": [
+        0.51,
+        0.16,
+        -1.2
+      ],
+      "crewMemberId": "crew_radio_op",
+      "feedKind": "belt",
+      "sightKind": "RingAndBead",
+      "isOpenSlipstream": false,
+      "planformNormPos": [
+        0.62,
+        0.34
+      ],
+      "occlusion": [
+        {
+          "direction": [
+            0,
+            0,
+            1
+          ],
+          "halfAngle": 55
+        },
+        {
+          "direction": [
+            -1,
+            0,
+            -0.14
+          ],
+          "halfAngle": 9
+        }
+      ],
+      "source": "D.(Luft) T. 2088 A-4 Teil 12A B2-Stand starboard rear Doppellinsendach Linsenlafette: 1x 7.92 mm MG 81J (750-rd belt), VE 42 / Kreiskorn sight, vertical tail-fin cutout; dual-role crew_radio_op."
     },
     {
       "name": "ventral",
@@ -98,14 +190,14 @@
         -0.16
       ],
       "gun": {
-        "name": "MG 131",
-        "muzzleVelocity": 750,
-        "rpm": 900,
-        "ammo": 300,
-        "damage": 6,
-        "dispersion": 0.0035,
-        "projectileMass": 0.034,
-        "beltId": "lw-mg131-mix"
+        "name": "MG 81Z",
+        "muzzleVelocity": 760,
+        "rpm": 1600,
+        "ammo": 750,
+        "damage": 2.5,
+        "dispersion": 0.0045,
+        "projectileMass": 0.0115,
+        "beltId": "lw-mg81-def"
       },
       "count": 2,
       "barrelLengthM": 0.73,
@@ -114,20 +206,31 @@
         0.045
       ],
       "azimuth": [
-        130,
-        230
+        140,
+        220
       ],
       "elevation": [
-        -55,
+        -40,
         0
       ],
-      "traverse": 60,
-      "elevationRate": 60,
+      "startAzimuthDeg": 180,
+      "startElevationDeg": -13,
+      "traverse": 55,
+      "elevationRate": 50,
       "powered": false,
+      "computingSight": false,
       "crew": [
         -0.99,
         0.0,
         -0.35
+      ],
+      "crewMemberId": "crew_ventral",
+      "feedKind": "belt",
+      "sightKind": "RingAndBead",
+      "isOpenSlipstream": false,
+      "planformNormPos": [
+        0.54,
+        0.48
       ],
       "occlusion": [
         {
@@ -137,9 +240,17 @@
             -1
           ],
           "halfAngle": 55
+        },
+        {
+          "direction": [
+            -0.99,
+            0,
+            -0.1
+          ],
+          "halfAngle": 8
         }
       ],
-      "source": "ventral Bola-gondola MG 131 (1 x 13 mm, hand-held); 360 deg azimuth, cannot fire up through the fuselage (up cone); arc estimated."
+      "source": "D.(Luft) T. 2088 A-4 Teil 12A C-Stand armored Bola 81Z ventral gondola: 1x twin 7.92 mm MG 81Z (750 rpg / 1,500 total belt-fed), VE 42 ring-and-bead sight, belly and tailwheel cutout."
     }
   ]
 }

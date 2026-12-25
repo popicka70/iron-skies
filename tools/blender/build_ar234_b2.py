@@ -1447,10 +1447,10 @@ def build_gear(exterior, mats):
 
 
 # ---------------------------------------------------------------------------
-# Exterior Details (RF 2C Periscope, PeilG 6 DF Loop, Aerials, Pitot, Nav Lights)
+# Exterior Details (PV 1B Periscope, PeilG 6 DF Loop, Aerials, Pitot, Nav Lights)
 # ---------------------------------------------------------------------------
 def build_details(exterior, mats):
-    # 1. RF 2C Periscope / rear-view sight offset starboard on upper roof (mats["frame"] so it
+    # 1. PV 1B Periscope / rear-view sight offset starboard on upper roof (mats["frame"] so it
     #    merges into ExteriorFrame and hides automatically in hero cockpit view!)
     top_z = FUSELAGE_TOP(y(1.42)) - 0.015
     cylinder("PeriscopeBase", (0.135, y(1.42), top_z - 0.05), 0.068, 0.14,
@@ -1755,7 +1755,7 @@ def consolidate(exterior, mats):
     if glass_parts:
         join_meshes("ExteriorGlass", glass_parts, exterior)
 
-    # 3. ExteriorFrame (nose greenhouse mullions & exterior RF 2C periscope)
+    # 3. ExteriorFrame (nose greenhouse mullions & exterior PV 1B periscope)
     frame_parts = [
         obj for obj in collection_objects(exterior)
         if obj.type == "MESH" and obj not in protected

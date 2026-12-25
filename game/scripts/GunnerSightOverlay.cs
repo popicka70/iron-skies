@@ -31,12 +31,30 @@ public readonly record struct GunnerSightOverlayState(
     bool BoreOnScreen,
     float BoreScreenX,
     float BoreScreenY,
-    bool ComputingSight);
+    bool ComputingSight,
+    bool HasHeroStation = false,
+    bool IsObserverStation = false,
+    string StationDisplayNameKey = "",
+    GunFeedKind FeedKind = GunFeedKind.Belt,
+    int AmmoInMag = -1,
+    int MagazineCapacity = 0,
+    int ReserveMagazines = 0,
+    bool IsReloading = false,
+    float ReloadProgress = 0.0f,
+    float BarrelHeat = 0.0f,
+    bool IsOverheated = false,
+    bool TriggerBlockedByCutout = false,
+    GunnerRoe AiRoe = GunnerRoe.FireAtWill,
+    GunnerRangeBand AiRangeBand = GunnerRangeBand.Long,
+    bool HudVisible = true);
 
 /// <summary>
-/// Period-authentic WW2 defensive machine gunner ring-and-bead / reflector sight overlay.
-/// Renders zero-allocation Canvas2D mouse aim crosshair, live slewing barrel bore pip,
-/// traverse/elevation arc limits, own-airframe interrupter cutout warning, and station readout.
+/// Spec 0095 defensive gunner / observer station HUD overlay (zero per-frame allocations).
+/// Retires the 2D arcade deflection crosshair, bore pip, and arc bars whenever a hero 3D
+/// station interior is active (<see cref="GunnerSightOverlayState.HasHeroStation"/> == true),
+/// retaining the 2D sight strictly as legacy fallback matching <see cref="HudMessagePolicy"/>.
+/// Renders a compact top-left station plaque (clear of top-right <see cref="BombingHudStrip"/>),
+/// localized station/weapon/ammo/mode/AI-ROE status, and diegetic HUD-gated status badges.
 /// </summary>
 public sealed partial class GunnerSightOverlay : CanvasLayer
 {
@@ -45,11 +63,18 @@ public sealed partial class GunnerSightOverlay : CanvasLayer
     private static readonly Color BoreReady = new(0.38f, 0.96f, 0.52f, 0.92f);
     private static readonly Color BoreSlewing = new(0.98f, 0.78f, 0.28f, 0.88f);
     private static readonly Color BoreBlocked = new(0.98f, 0.28f, 0.22f, 0.95f);
-    private static readonly Color PanelBg = new(0.035f, 0.045f, 0.040f, 0.84f);
-    private static readonly Color PanelBorder = new(0.42f, 0.44f, 0.36f, 0.88f);
+    private static readonly Color PanelBg = new(0.032f, 0.044f, 0.042f, 0.82f);
+    private static readonly Color PanelBorder = new(0.38f, 0.43f, 0.36f, 0.86f);
+    private static readonly Color ModeTrackBg = new(0.10f, 0.14f, 0.13f, 0.92f);
+    private static readonly Color ModeAdsBg = new(0.42f, 0.32f, 0.08f, 0.94f);
     private static readonly Color TextPrimary = new(0.95f, 0.94f, 0.86f, 0.96f);
-    private static readonly Color TextMuted = new(0.76f, 0.78f, 0.72f, 0.88f);
-    private static readonly Color WarnBg = new(0.56f, 0.14f, 0.08f, 0.92f);
+    private static readonly Color TextMuted = new(0.75f, 0.78f, 0.72f, 0.88f);
+    private static readonly Color WarnBg = new(0.54f, 0.13f, 0.08f, 0.92f);
+    private static readonly Color AmberBg = new(0.42f, 0.27f, 0.06f, 0.92f);
+    private static readonly Color BarTrackBg = new(0.10f, 0.12f, 0.11f, 0.90f);
+    private static readonly Color HeatWarm = new(0.94f, 0.64f, 0.20f, 0.92f);
+    private static readonly Color HeatHot = new(0.96f, 0.24f, 0.16f, 0.96f);
+    private static readonly Color RoeHoldCol = new(0.95f, 0.76f, 0.28f, 0.92f);
 
     private SightCanvas _canvas = null!;
     private Font _font = null!;
@@ -60,24 +85,49 @@ public sealed partial class GunnerSightOverlay : CanvasLayer
     private int _qMountCount;
     private int _qAmmo;
     private int _qInitialAmmo;
+    private int _qAmmoInMag;
+    private int _qMagCap;
+    private int _qReserveMags;
     private int _qGunCount;
     private int _qAz;
     private int _qEl;
     private int _qBoreX;
     private int _qBoreY;
+    private int _qReloadPct;
+    private int _qHeatPct;
     private int _qFlags;
+    private int _qHudScalePct;
     private GunnerState _qCrew;
+    private GunFeedKind _qFeedKind;
+    private GunnerRoe _qRoe;
+    private GunnerRangeBand _qRange;
     private string _qMountName = string.Empty;
+    private string _qDisplayKey = string.Empty;
     private string _qGunName = string.Empty;
     private string _qLang = string.Empty;
 
     private string _txtStation = string.Empty;
     private string _txtWeapon = string.Empty;
     private string _txtAmmo = string.Empty;
-    private string _txtInterrupter = "AIRFRAME CUTOUT";
+    private string _txtAiStatus = string.Empty;
+    private string _txtCutout = "AIRFRAME CUTOUT";
+    private string _txtReloading = "RELOADING";
+    private string _txtOverheat = "BARREL OVERHEAT";
     private string _txtCrewWounded = "WOUNDED";
-    private string _txtCrewKilled = "KILLED";
-    private string _txtControlsHint = "LMB Fire · RMB Zoom · Wheel Switch · F7 Exit";
+    private string _txtCrewKia = "CREW INCAPACITATED";
+    private string _txtModeTrack = "TRACK";
+    private string _txtModeAds = "SIGHT";
+    private string _txtRoeFire = "AI: FIRE AT WILL";
+    private string _txtRoeHold = "AI: HOLD FIRE";
+    private string _txtRangeClose = "RANGE: 350 m";
+    private string _txtRangeNormal = "RANGE: 650 m";
+    private string _txtRangeLong = "RANGE: 1000 m";
+    private string _txtHintGunner = "LMB Fire · RMB Sight · MMB Look · F7/1-0 Switch · Shift+R Reload · Ctrl+C Crew · F1 Pilot";
+    private string _txtHintGunnerLine1 = "LMB Fire · RMB Sight · MMB Look · F7/1-0 Switch";
+    private string _txtHintGunnerLine2 = "Shift+R Reload · Ctrl+C Crew · F1 Pilot";
+    private string _txtHintObserver = "MMB/Mouse Look · F7/1-0 Switch · Ctrl+C Crew · F1 Pilot";
+    private string _txtHintObserverLine1 = "MMB/Mouse Look · F7/1-0 Switch";
+    private string _txtHintObserverLine2 = "Ctrl+C Crew · F1 Pilot";
 
     private sealed partial class SightCanvas : Control
     {
@@ -92,6 +142,14 @@ public sealed partial class GunnerSightOverlay : CanvasLayer
 
         public override void _Draw() => _owner.DrawSight(this);
     }
+
+    /// <summary>
+    /// Policy rule matching <see cref="HudMessagePolicy.ShouldShowFallbackCrosshair"/>:
+    /// draws the legacy 2D arcade deflection crosshair and bore pip ONLY when no hero 3D
+    /// station interior exists and the station is a gunner seat with HUD enabled.
+    /// </summary>
+    public static bool ShouldDrawFallback2dCrosshair(in GunnerSightOverlayState state) =>
+        state.Active && state.HudVisible && !state.HasHeroStation && !state.IsObserverStation;
 
     public override void _Ready()
     {
@@ -118,7 +176,7 @@ public sealed partial class GunnerSightOverlay : CanvasLayer
     public void SetState(in GunnerSightOverlayState state)
     {
         _state = state;
-        if (!state.Active)
+        if (!state.Active || !state.HudVisible)
         {
             if (Visible)
             {
@@ -157,7 +215,7 @@ public sealed partial class GunnerSightOverlay : CanvasLayer
     {
         RefreshLocalizedConstants();
         _hasSnapshot = false;
-        if (Visible && _state.Active)
+        if (Visible && _state.Active && _state.HudVisible)
         {
             RefreshCacheIfDirty(in _state);
             _canvas?.QueueRedraw();
@@ -167,10 +225,97 @@ public sealed partial class GunnerSightOverlay : CanvasLayer
     private void RefreshLocalizedConstants()
     {
         _qLang = LocalizationService.CurrentLanguage;
-        _txtInterrupter = TrOrDefault("gunner.hud.interrupter", "AIRFRAME CUTOUT");
+        _txtCutout = TrOrDefault("crew.hud.cutout", TrOrDefault("gunner.hud.interrupter", "AIRFRAME CUTOUT"));
+        _txtReloading = TrOrDefault("crew.hud.reloading", "RELOADING");
+        _txtOverheat = TrOrDefault("crew.hud.overheat", "BARREL OVERHEAT");
         _txtCrewWounded = TrOrDefault("gunner.hud.crew_wounded", "WOUNDED");
-        _txtCrewKilled = TrOrDefault("gunner.hud.crew_killed", "KILLED");
-        _txtControlsHint = TrOrDefault("gunner.hud.controls_hint", "LMB Fire · RMB Zoom · Wheel Switch · F7 Exit");
+        _txtCrewKia = TrOrDefault("crew.hud.kia", TrOrDefault("gunner.hud.crew_killed", "CREW INCAPACITATED"));
+        _txtModeTrack = TrOrDefault("crew.hud.track_label", "TRACK");
+        _txtModeAds = TrOrDefault("crew.hud.ads_label", "SIGHT");
+        _txtRoeFire = TrOrDefault("crew.hud.roe_fire_at_will", "AI: FIRE AT WILL");
+        _txtRoeHold = TrOrDefault("crew.hud.roe_hold_fire", "AI: HOLD FIRE");
+        _txtRangeClose = TrOrDefault("crew.hud.range_close", "RANGE: 350 m");
+        _txtRangeNormal = TrOrDefault("crew.hud.range_normal", "RANGE: 650 m");
+        _txtRangeLong = TrOrDefault("crew.hud.range_long", "RANGE: 1000 m");
+        _txtHintGunner = TrOrDefault(
+            "crew.hud.hint_gunner",
+            "LMB Fire · RMB Sight · MMB Look · F7/1-0 Switch · Shift+R Reload · Ctrl+C Crew · F1 Pilot");
+        _txtHintObserver = TrOrDefault(
+            "crew.hud.hint_observer",
+            "MMB/Mouse Look · F7/1-0 Switch · Ctrl+C Crew · F1 Pilot");
+        SplitHintIntoBalancedLines(_txtHintGunner, out _txtHintGunnerLine1, out _txtHintGunnerLine2);
+        SplitHintIntoBalancedLines(_txtHintObserver, out _txtHintObserverLine1, out _txtHintObserverLine2);
+    }
+
+    private static void SplitHintIntoBalancedLines(string hint, out string line1, out string line2)
+    {
+        if (string.IsNullOrWhiteSpace(hint))
+        {
+            line1 = string.Empty;
+            line2 = string.Empty;
+            return;
+        }
+
+        string trimmed = hint.Trim();
+        const string sep = " · ";
+        int bestIdx = -1;
+        int bestMaxLen = int.MaxValue;
+        int search = 0;
+        while (search < trimmed.Length)
+        {
+            int idx = trimmed.IndexOf(sep, search, StringComparison.Ordinal);
+            if (idx < 0)
+            {
+                break;
+            }
+
+            int leftLen = idx;
+            int rightLen = trimmed.Length - (idx + sep.Length);
+            int maxLen = Math.Max(leftLen, rightLen);
+            if (maxLen < bestMaxLen)
+            {
+                bestMaxLen = maxLen;
+                bestIdx = idx;
+            }
+
+            search = idx + sep.Length;
+        }
+
+        if (bestIdx > 0)
+        {
+            line1 = trimmed.Substring(0, bestIdx).TrimEnd();
+            line2 = trimmed.Substring(bestIdx + sep.Length).TrimStart();
+            return;
+        }
+
+        if (trimmed.Length > 44)
+        {
+            int mid = trimmed.Length / 2;
+            int spaceIdx = -1;
+            int bestDist = int.MaxValue;
+            for (int i = 1; i < trimmed.Length - 1; i++)
+            {
+                if (trimmed[i] == ' ')
+                {
+                    int d = Math.Abs(i - mid);
+                    if (d < bestDist)
+                    {
+                        bestDist = d;
+                        spaceIdx = i;
+                    }
+                }
+            }
+
+            if (spaceIdx > 0)
+            {
+                line1 = trimmed.Substring(0, spaceIdx).TrimEnd();
+                line2 = trimmed.Substring(spaceIdx + 1).TrimStart();
+                return;
+            }
+        }
+
+        line1 = trimmed;
+        line2 = string.Empty;
     }
 
     private static string TrOrDefault(string key, string fallback) =>
@@ -178,16 +323,26 @@ public sealed partial class GunnerSightOverlay : CanvasLayer
 
     private bool RefreshCacheIfDirty(in GunnerSightOverlayState s)
     {
-        int qAz = (int)System.Math.Round(s.AzimuthDeg * 2.0);
-        int qEl = (int)System.Math.Round(s.ElevationDeg * 2.0);
-        int qBoreX = s.BoreOnScreen ? (int)System.Math.Round(s.BoreScreenX) : int.MinValue;
-        int qBoreY = s.BoreOnScreen ? (int)System.Math.Round(s.BoreScreenY) : int.MinValue;
+        bool draw2d = ShouldDrawFallback2dCrosshair(in s);
+        int qAz = draw2d ? (int)System.Math.Round(s.AzimuthDeg * 2.0) : 0;
+        int qEl = draw2d ? (int)System.Math.Round(s.ElevationDeg * 2.0) : 0;
+        int qBoreX = draw2d && s.BoreOnScreen ? (int)System.Math.Round(s.BoreScreenX) : int.MinValue;
+        int qBoreY = draw2d && s.BoreOnScreen ? (int)System.Math.Round(s.BoreScreenY) : int.MinValue;
+        int qReloadPct = s.IsReloading ? (int)System.Math.Round(Mathf.Clamp(s.ReloadProgress, 0.0f, 1.0f) * 100.0f) : 0;
+        int qHeatPct = (int)System.Math.Round(Mathf.Clamp(s.BarrelHeat, 0.0f, 1.0f) * 100.0f);
+        int qHudScalePct = (int)System.Math.Round(Mathf.Clamp(GameSettings.HudScale, 0.8f, 1.4f) * 100.0f);
         int qFlags = (s.IsOccluded ? 1 : 0)
             | (s.IsZoomed ? 2 : 0)
             | (s.IsFiring ? 4 : 0)
             | (s.BoreOnScreen ? 8 : 0)
-            | (s.ComputingSight ? 16 : 0);
+            | (s.ComputingSight ? 16 : 0)
+            | (s.HasHeroStation ? 32 : 0)
+            | (s.IsObserverStation ? 64 : 0)
+            | (s.IsReloading ? 128 : 0)
+            | (s.IsOverheated ? 256 : 0)
+            | (s.TriggerBlockedByCutout ? 512 : 0);
         string mount = s.MountName ?? string.Empty;
+        string displayKey = s.StationDisplayNameKey ?? string.Empty;
         string gun = s.GunName ?? string.Empty;
         string lang = LocalizationService.CurrentLanguage;
 
@@ -196,14 +351,24 @@ public sealed partial class GunnerSightOverlay : CanvasLayer
             && _qMountCount == s.MountCount
             && _qAmmo == s.Ammo
             && _qInitialAmmo == s.InitialAmmo
+            && _qAmmoInMag == s.AmmoInMag
+            && _qMagCap == s.MagazineCapacity
+            && _qReserveMags == s.ReserveMagazines
             && _qGunCount == s.GunCount
             && _qAz == qAz
             && _qEl == qEl
             && _qBoreX == qBoreX
             && _qBoreY == qBoreY
+            && _qReloadPct == qReloadPct
+            && _qHeatPct == qHeatPct
             && _qFlags == qFlags
+            && _qHudScalePct == qHudScalePct
             && _qCrew == s.CrewState
+            && _qFeedKind == s.FeedKind
+            && _qRoe == s.AiRoe
+            && _qRange == s.AiRangeBand
             && string.Equals(_qMountName, mount, StringComparison.Ordinal)
+            && string.Equals(_qDisplayKey, displayKey, StringComparison.Ordinal)
             && string.Equals(_qGunName, gun, StringComparison.Ordinal)
             && string.Equals(_qLang, lang, StringComparison.Ordinal))
         {
@@ -214,45 +379,106 @@ public sealed partial class GunnerSightOverlay : CanvasLayer
             || _qMountIndex != s.MountIndex
             || _qMountCount != s.MountCount
             || _qGunCount != s.GunCount
+            || ((_qFlags ^ qFlags) & 64) != 0
             || !string.Equals(_qMountName, mount, StringComparison.Ordinal)
+            || !string.Equals(_qDisplayKey, displayKey, StringComparison.Ordinal)
             || !string.Equals(_qGunName, gun, StringComparison.Ordinal)
             || !string.Equals(_qLang, lang, StringComparison.Ordinal);
-        bool ammoChanged = !_hasSnapshot || _qAmmo != s.Ammo || _qInitialAmmo != s.InitialAmmo;
+        bool ammoChanged = !_hasSnapshot
+            || _qAmmo != s.Ammo
+            || _qInitialAmmo != s.InitialAmmo
+            || _qAmmoInMag != s.AmmoInMag
+            || _qMagCap != s.MagazineCapacity
+            || _qReserveMags != s.ReserveMagazines
+            || _qFeedKind != s.FeedKind
+            || _qGunCount != s.GunCount
+            || !string.Equals(_qLang, lang, StringComparison.Ordinal);
+        bool aiChanged = !_hasSnapshot
+            || _qRoe != s.AiRoe
+            || _qRange != s.AiRangeBand
+            || !string.Equals(_qLang, lang, StringComparison.Ordinal);
 
         _hasSnapshot = true;
         _qMountIndex = s.MountIndex;
         _qMountCount = s.MountCount;
         _qAmmo = s.Ammo;
         _qInitialAmmo = s.InitialAmmo;
+        _qAmmoInMag = s.AmmoInMag;
+        _qMagCap = s.MagazineCapacity;
+        _qReserveMags = s.ReserveMagazines;
         _qGunCount = s.GunCount;
         _qAz = qAz;
         _qEl = qEl;
         _qBoreX = qBoreX;
         _qBoreY = qBoreY;
+        _qReloadPct = qReloadPct;
+        _qHeatPct = qHeatPct;
         _qFlags = qFlags;
+        _qHudScalePct = qHudScalePct;
         _qCrew = s.CrewState;
+        _qFeedKind = s.FeedKind;
+        _qRoe = s.AiRoe;
+        _qRange = s.AiRangeBand;
         _qMountName = mount;
+        _qDisplayKey = displayKey;
         _qGunName = gun;
         _qLang = lang;
 
         if (stationChanged)
         {
-            string prettyName = FormatMountName(mount);
-            _txtStation = LocalizationService.Catalog.ContainsKey("gunner.hud.station_fmt")
-                ? LocalizationService.TrFormat("gunner.hud.station_fmt", prettyName, s.MountIndex + 1, s.MountCount)
-                : $"{prettyName} ({s.MountIndex + 1}/{s.MountCount})";
-            _txtWeapon = s.GunCount > 1
-                ? $"{s.GunCount}x {gun}"
-                : gun;
+            string localizedStation = ResolveLocalizedStationName(mount, displayKey);
+            if (!s.IsObserverStation && s.MountCount > 0 && s.MountIndex >= 0)
+            {
+                _txtStation = LocalizationService.Catalog.ContainsKey("gunner.hud.station_fmt")
+                    ? LocalizationService.TrFormat("gunner.hud.station_fmt", localizedStation, s.MountIndex + 1, s.MountCount)
+                    : $"{localizedStation} ({s.MountIndex + 1}/{s.MountCount})";
+            }
+            else
+            {
+                _txtStation = localizedStation;
+            }
+
+            _txtWeapon = s.IsObserverStation
+                ? string.Empty
+                : (s.GunCount > 1 ? $"{s.GunCount}x {gun}" : gun);
         }
 
         if (ammoChanged)
         {
-            int totalAmmo = s.Ammo * Math.Max(1, s.GunCount);
-            int totalInitial = s.InitialAmmo * Math.Max(1, s.GunCount);
-            _txtAmmo = LocalizationService.Catalog.ContainsKey("gunner.hud.ammo_fmt")
-                ? LocalizationService.TrFormat("gunner.hud.ammo_fmt", totalAmmo, totalInitial)
-                : $"{totalAmmo}/{totalInitial}";
+            int barrels = Math.Max(1, s.GunCount);
+            if (s.IsObserverStation)
+            {
+                _txtAmmo = string.Empty;
+            }
+            else if (s.FeedKind == GunFeedKind.Drum && s.AmmoInMag >= 0)
+            {
+                int magRounds = s.AmmoInMag * barrels;
+                int magCap = s.MagazineCapacity > 0 ? s.MagazineCapacity * barrels : 0;
+                _txtAmmo = magCap > 0
+                    ? string.Create(CultureInfo.InvariantCulture, $"{magRounds}/{magCap}  +{s.ReserveMagazines}")
+                    : string.Create(CultureInfo.InvariantCulture, $"{magRounds}  +{s.ReserveMagazines}");
+            }
+            else
+            {
+                int curAmmo = s.AmmoInMag >= 0 ? s.AmmoInMag : s.Ammo;
+                int totalAmmo = curAmmo * barrels;
+                int totalInitial = s.InitialAmmo * barrels;
+                _txtAmmo = LocalizationService.Catalog.ContainsKey("gunner.hud.ammo_fmt")
+                    ? LocalizationService.TrFormat("gunner.hud.ammo_fmt", totalAmmo, totalInitial)
+                    : string.Create(CultureInfo.InvariantCulture, $"{totalAmmo}/{totalInitial}");
+            }
+        }
+
+        if (aiChanged)
+        {
+            string roeTxt = s.AiRoe == GunnerRoe.HoldFire ? _txtRoeHold : _txtRoeFire;
+            string rangeTxt = s.AiRangeBand switch
+            {
+                GunnerRangeBand.Close => _txtRangeClose,
+                GunnerRangeBand.Normal => _txtRangeNormal,
+                _ => _txtRangeLong,
+            };
+            _txtAiStatus = $"{roeTxt}  ·  {rangeTxt}";
         }
 
         return true;
@@ -260,7 +486,7 @@ public sealed partial class GunnerSightOverlay : CanvasLayer
 
     private void DrawSight(Control c)
     {
-        if (!_state.Active)
+        if (!_state.Active || !_state.HudVisible)
         {
             return;
         }
@@ -271,11 +497,22 @@ public sealed partial class GunnerSightOverlay : CanvasLayer
             return;
         }
 
+        // Legacy 2D arcade deflection crosshair + bore pip + arc bars ONLY when no hero 3D station exists.
+        if (ShouldDrawFallback2dCrosshair(in _state))
+        {
+            DrawLegacyFallbackReticle(c, size);
+        }
+
+        // Compact station status plaque anchored top-left below compass (completely clear of top-right BombingHudStrip).
+        DrawStationPlaqueAndBadges(c);
+    }
+
+    private void DrawLegacyFallbackReticle(Control c, Vector2 size)
+    {
         Vector2 center = size * 0.5f;
         float minDim = Mathf.Min(size.X, size.Y);
         float ringScale = _state.IsZoomed ? 1.45f : 1.0f;
 
-        // Outer deflection lead ring (WW2 ring-and-bead / N-6A / K-series reflector).
         float outerR = minDim * 0.075f * ringScale;
         float innerR = minDim * 0.032f * ringScale;
         c.DrawArc(center, outerR, 0.0f, Mathf.Tau, 48, SightAmberDim, 1.4f, true);
@@ -284,7 +521,6 @@ public sealed partial class GunnerSightOverlay : CanvasLayer
             c.DrawArc(center, innerR, 0.0f, Mathf.Tau, 32, SightAmber, 1.3f, true);
         }
 
-        // Open crosshairs centered on mouse aim direction.
         float gap = _state.ComputingSight ? innerR * 0.45f : 7.0f;
         float arm = outerR * 1.18f;
         c.DrawLine(center + new Vector2(-arm, 0.0f), center + new Vector2(-gap, 0.0f), SightAmber, 1.6f, true);
@@ -293,7 +529,6 @@ public sealed partial class GunnerSightOverlay : CanvasLayer
         c.DrawLine(center + new Vector2(0.0f, gap), center + new Vector2(0.0f, arm), SightAmber, 1.6f, true);
         c.DrawCircle(center, 2.0f, SightAmber);
 
-        // Live projected physical gun bore indicator (slews at real traverse/elevation rate).
         if (_state.BoreOnScreen)
         {
             Vector2 bore = new(
@@ -301,6 +536,7 @@ public sealed partial class GunnerSightOverlay : CanvasLayer
                 Mathf.Clamp(_state.BoreScreenY, 16.0f, size.Y - 16.0f));
             float distPx = bore.DistanceTo(center);
             Color boreCol = _state.CrewState == GunnerState.Killed || _state.IsOccluded || _state.Ammo <= 0
+                || _state.IsReloading || _state.IsOverheated
                 ? BoreBlocked
                 : (distPx < 10.0f ? BoreReady : BoreSlewing);
 
@@ -314,43 +550,332 @@ public sealed partial class GunnerSightOverlay : CanvasLayer
             }
         }
 
-        // Compact azimuth / elevation mechanical arc indicators near bottom-right of sight.
         DrawArcBars(c, center, outerR);
+    }
 
-        // Warning badges (airframe interrupter cutout or wounded/killed gunner).
-        float warnY = center.Y + outerR + 34.0f;
+    private float MeasureTextWidth(string text, int fontSize) =>
+        string.IsNullOrEmpty(text)
+            ? 0.0f
+            : _font.GetStringSize(text, HorizontalAlignment.Left, -1.0f, fontSize).X;
+
+    private void DrawStationPlaqueAndBadges(Control c)
+    {
+        float scale = Mathf.Clamp(GameSettings.HudScale, 0.8f, 1.35f);
+        float marginX = 18.0f;
+        float topY = 74.0f;
+        float pad = 10.0f * scale;
+        int titleSize = Mathf.Max(11, Mathf.RoundToInt(13.0f * scale));
+        int bodySize = Mathf.Max(10, Mathf.RoundToInt(11.0f * scale));
+        int smallSize = Mathf.Max(9, Mathf.RoundToInt(9.5f * scale));
+
+        float availViewportW = Mathf.Max(160.0f, c.Size.X - marginX * 2.0f);
+        float maxPlaqueW = Mathf.Min(availViewportW, Mathf.Max(260.0f * scale, c.Size.X * 0.48f));
+        float minBoxW = Mathf.Min((_state.IsObserverStation ? 276.0f : 316.0f) * scale, maxPlaqueW);
+
+        float stationW = MeasureTextWidth(_txtStation, titleSize);
+        float pillW = 0.0f;
+        float heatBarW = 68.0f * scale;
+        float ammoW = 0.0f;
+        bool useTwoHintLines;
+        float neededInnerW;
+
+        if (!_state.IsObserverStation)
+        {
+            float modeMaxW = Mathf.Max(
+                MeasureTextWidth(_txtModeTrack, smallSize),
+                MeasureTextWidth(_txtModeAds, smallSize));
+            pillW = Mathf.Max(56.0f * scale, Mathf.Ceil(modeMaxW + 14.0f * scale));
+            float row1W = stationW + 10.0f * scale + pillW;
+
+            float weaponW = MeasureTextWidth(_txtWeapon, bodySize);
+            ammoW = MeasureTextWidth(_txtAmmo, bodySize);
+            float row2W = weaponW + (ammoW > 0.0f ? 14.0f * scale + ammoW : 0.0f);
+
+            float aiW = MeasureTextWidth(_txtAiStatus, smallSize);
+            float row3W = aiW + 12.0f * scale + heatBarW;
+
+            useTwoHintLines = !string.IsNullOrEmpty(_txtHintGunnerLine2);
+            float hintW = useTwoHintLines
+                ? Mathf.Max(
+                    MeasureTextWidth(_txtHintGunnerLine1, smallSize),
+                    MeasureTextWidth(_txtHintGunnerLine2, smallSize))
+                : MeasureTextWidth(_txtHintGunner, smallSize);
+
+            neededInnerW = Mathf.Max(Mathf.Max(row1W, row2W), Mathf.Max(row3W, hintW));
+        }
+        else
+        {
+            float singleObsW = MeasureTextWidth(_txtHintObserver, smallSize);
+            bool fitsOneLine = singleObsW + pad * 2.0f + 4.0f * scale <= maxPlaqueW;
+            useTwoHintLines = !fitsOneLine && !string.IsNullOrEmpty(_txtHintObserverLine2);
+            float hintW = useTwoHintLines
+                ? Mathf.Max(
+                    MeasureTextWidth(_txtHintObserverLine1, smallSize),
+                    MeasureTextWidth(_txtHintObserverLine2, smallSize))
+                : singleObsW;
+            neededInnerW = Mathf.Max(stationW, hintW);
+        }
+
+        float boxW = Mathf.Clamp(
+            Mathf.Ceil(neededInnerW + pad * 2.0f + 4.0f * scale),
+            minBoxW,
+            maxPlaqueW);
+        float boxH = _state.IsObserverStation
+            ? (useTwoHintLines ? 56.0f : 44.0f) * scale
+            : (useTwoHintLines ? 91.0f : 79.0f) * scale;
+        var plaque = new Rect2(marginX, topY, boxW, boxH);
+        float innerW = Mathf.Max(40.0f, boxW - pad * 2.0f);
+
+        c.DrawRect(plaque, PanelBg, filled: true);
+        c.DrawRect(plaque, _state.IsFiring ? SightAmber : PanelBorder, filled: false, width: 1.3f);
+
+        // Row 1: Localized station name + TRACK/SIGHT mode badge pill.
+        c.DrawString(
+            _font,
+            new Vector2(plaque.Position.X + pad, plaque.Position.Y + 17.0f * scale),
+            _txtStation,
+            HorizontalAlignment.Left,
+            Mathf.Max(40.0f, innerW - (_state.IsObserverStation ? 0.0f : pillW + 6.0f * scale)),
+            titleSize,
+            TextPrimary);
+
+        if (!_state.IsObserverStation)
+        {
+            string modeTxt = _state.IsZoomed ? _txtModeAds : _txtModeTrack;
+            var pillRect = new Rect2(
+                plaque.End.X - pad - pillW,
+                plaque.Position.Y + 5.0f * scale,
+                pillW,
+                16.0f * scale);
+            c.DrawRect(pillRect, _state.IsZoomed ? ModeAdsBg : ModeTrackBg, filled: true);
+            c.DrawRect(pillRect, _state.IsZoomed ? SightAmber : PanelBorder, filled: false, width: 1.0f);
+            c.DrawString(
+                _font,
+                new Vector2(pillRect.Position.X, pillRect.Position.Y + 12.0f * scale),
+                modeTxt,
+                HorizontalAlignment.Center,
+                pillW,
+                smallSize,
+                _state.IsZoomed ? SightAmber : TextMuted);
+
+            // Row 2: Weapon name (left) and magazine/belt ammo (right).
+            float row2Y = plaque.Position.Y + 35.0f * scale;
+            float weaponMaxW = Mathf.Max(40.0f, innerW - (ammoW > 0.0f ? ammoW + 8.0f * scale : 0.0f));
+            c.DrawString(
+                _font,
+                new Vector2(plaque.Position.X + pad, row2Y),
+                _txtWeapon,
+                HorizontalAlignment.Left,
+                weaponMaxW,
+                bodySize,
+                TextMuted);
+
+            bool lowAmmo = _state.Ammo <= 0
+                || (_state.FeedKind == GunFeedKind.Drum && _state.AmmoInMag == 0)
+                || (_state.Ammo * 5 < Math.Max(1, _state.InitialAmmo));
+            Color ammoCol = _state.Ammo <= 0 ? BoreBlocked : (lowAmmo ? SightAmber : TextPrimary);
+            c.DrawString(
+                _font,
+                new Vector2(plaque.Position.X + pad, row2Y),
+                _txtAmmo,
+                HorizontalAlignment.Right,
+                innerW,
+                bodySize,
+                ammoCol);
+
+            // Row 3: AI ROE / Range status + subtle barrel thermal gauge.
+            float row3Y = plaque.Position.Y + 52.0f * scale;
+            Color aiCol = _state.AiRoe == GunnerRoe.HoldFire ? RoeHoldCol : TextMuted;
+            c.DrawString(
+                _font,
+                new Vector2(plaque.Position.X + pad, row3Y),
+                _txtAiStatus,
+                HorizontalAlignment.Left,
+                Mathf.Max(40.0f, innerW - heatBarW - 8.0f * scale),
+                smallSize,
+                aiCol);
+
+            float heatNorm = Mathf.Clamp(_state.BarrelHeat, 0.0f, 1.0f);
+            var heatRect = new Rect2(
+                plaque.End.X - pad - heatBarW,
+                row3Y - 7.5f * scale,
+                heatBarW,
+                5.5f * scale);
+            c.DrawRect(heatRect, BarTrackBg, filled: true);
+            if (heatNorm > 0.01f)
+            {
+                Color heatCol = _state.IsOverheated || heatNorm >= 0.85f
+                    ? HeatHot
+                    : HeatWarm.Lerp(HeatHot, Mathf.Clamp((heatNorm - 0.35f) / 0.55f, 0.0f, 1.0f));
+                c.DrawRect(new Rect2(heatRect.Position, new Vector2(heatRect.Size.X * heatNorm, heatRect.Size.Y)), heatCol, filled: true);
+            }
+            c.DrawRect(heatRect, PanelBorder, filled: false, width: 0.9f);
+
+            // Row 4: Compact localized controls hint (wrapped cleanly onto 2 balanced lines so zero text clips).
+            if (useTwoHintLines)
+            {
+                c.DrawString(
+                    _font,
+                    new Vector2(plaque.Position.X + pad, plaque.Position.Y + 69.0f * scale),
+                    _txtHintGunnerLine1,
+                    HorizontalAlignment.Left,
+                    innerW,
+                    smallSize,
+                    TextMuted);
+                c.DrawString(
+                    _font,
+                    new Vector2(plaque.Position.X + pad, plaque.Position.Y + 82.0f * scale),
+                    _txtHintGunnerLine2,
+                    HorizontalAlignment.Left,
+                    innerW,
+                    smallSize,
+                    TextMuted);
+            }
+            else
+            {
+                c.DrawString(
+                    _font,
+                    new Vector2(plaque.Position.X + pad, plaque.Position.Y + 70.0f * scale),
+                    _txtHintGunner,
+                    HorizontalAlignment.Left,
+                    innerW,
+                    smallSize,
+                    TextMuted);
+            }
+        }
+        else if (useTwoHintLines)
+        {
+            c.DrawString(
+                _font,
+                new Vector2(plaque.Position.X + pad, plaque.Position.Y + 34.0f * scale),
+                _txtHintObserverLine1,
+                HorizontalAlignment.Left,
+                innerW,
+                smallSize,
+                TextMuted);
+            c.DrawString(
+                _font,
+                new Vector2(plaque.Position.X + pad, plaque.Position.Y + 47.0f * scale),
+                _txtHintObserverLine2,
+                HorizontalAlignment.Left,
+                innerW,
+                smallSize,
+                TextMuted);
+        }
+        else
+        {
+            c.DrawString(
+                _font,
+                new Vector2(plaque.Position.X + pad, plaque.Position.Y + 35.0f * scale),
+                _txtHintObserver,
+                HorizontalAlignment.Left,
+                innerW,
+                smallSize,
+                TextMuted);
+        }
+
+        // Diegetic HUD-gated status badges stacked cleanly beneath the top-left plaque
+        // so the center 3D gunsight / iron sight aperture remains 100% unobstructed.
+        float badgeY = plaque.End.Y + 6.0f * scale;
+        float badgeStep = 26.0f * scale;
+
         if (_state.CrewState == GunnerState.Killed)
         {
-            DrawBadge(c, new Vector2(center.X, warnY), _txtCrewKilled, TextPrimary, WarnBg, BoreBlocked);
-            warnY += 26.0f;
+            DrawLeftBadge(c, marginX, badgeY, boxW, maxPlaqueW, scale, _txtCrewKia, TextPrimary, WarnBg, BoreBlocked, -1.0f, BoreBlocked);
+            badgeY += badgeStep;
         }
         else if (_state.CrewState == GunnerState.Wounded)
         {
-            DrawBadge(c, new Vector2(center.X, warnY), _txtCrewWounded, SightAmber, PanelBg, SightAmber);
-            warnY += 26.0f;
+            DrawLeftBadge(c, marginX, badgeY, boxW, maxPlaqueW, scale, _txtCrewWounded, SightAmber, AmberBg, SightAmber, -1.0f, SightAmber);
+            badgeY += badgeStep;
         }
 
-        if (_state.IsOccluded)
+        if (!_state.IsObserverStation && _state.IsOverheated)
         {
-            DrawBadge(c, new Vector2(center.X, warnY), _txtInterrupter, TextPrimary, WarnBg, BoreBlocked);
+            DrawLeftBadge(
+                c, marginX, badgeY, boxW, maxPlaqueW, scale, _txtOverheat, TextPrimary, WarnBg, HeatHot,
+                Mathf.Clamp(_state.BarrelHeat, 0.0f, 1.0f), HeatHot);
+            badgeY += badgeStep;
         }
 
-        // Station plaque at top-right below compass strip.
-        const float boxW = 228.0f;
-        const float boxH = 58.0f;
-        var plaque = new Rect2(size.X - boxW - 18.0f, 74.0f, boxW, boxH);
-        c.DrawRect(plaque, PanelBg, filled: true);
-        c.DrawRect(plaque, _state.IsFiring ? SightAmber : PanelBorder, filled: false, width: 1.3f);
-        c.DrawString(_font, new Vector2(plaque.Position.X + 10.0f, plaque.Position.Y + 18.0f), _txtStation, HorizontalAlignment.Left, boxW - 20.0f, 13, TextPrimary);
-        c.DrawString(_font, new Vector2(plaque.Position.X + 10.0f, plaque.Position.Y + 36.0f), _txtWeapon, HorizontalAlignment.Left, boxW - 96.0f, 11, TextMuted);
-        Color ammoCol = _state.Ammo <= 0 ? BoreBlocked : (_state.Ammo * 5 < Math.Max(1, _state.InitialAmmo) ? SightAmber : TextPrimary);
-        c.DrawString(_font, new Vector2(plaque.Position.X + 10.0f, plaque.Position.Y + 36.0f), _txtAmmo, HorizontalAlignment.Right, boxW - 20.0f, 12, ammoCol);
-        c.DrawString(_font, new Vector2(plaque.Position.X + 10.0f, plaque.Position.Y + 51.0f), _txtControlsHint, HorizontalAlignment.Left, boxW - 20.0f, 9, TextMuted);
+        if (!_state.IsObserverStation && _state.IsReloading)
+        {
+            DrawLeftBadge(
+                c, marginX, badgeY, boxW, maxPlaqueW, scale, _txtReloading, TextPrimary, AmberBg, SightAmber,
+                Mathf.Clamp(_state.ReloadProgress, 0.0f, 1.0f), SightAmber);
+            badgeY += badgeStep;
+        }
+
+        if (!_state.IsObserverStation && (_state.IsOccluded || _state.TriggerBlockedByCutout))
+        {
+            Color border = _state.TriggerBlockedByCutout ? BoreBlocked : SightAmber;
+            Color bg = _state.TriggerBlockedByCutout ? WarnBg : AmberBg;
+            DrawLeftBadge(c, marginX, badgeY, boxW, maxPlaqueW, scale, _txtCutout, TextPrimary, bg, border, -1.0f, border);
+        }
+    }
+
+    private void DrawLeftBadge(
+        Control c,
+        float x,
+        float y,
+        float minW,
+        float maxW,
+        float scale,
+        string text,
+        Color fg,
+        Color bg,
+        Color border,
+        float progressNorm,
+        Color progressCol)
+    {
+        if (string.IsNullOrEmpty(text))
+        {
+            return;
+        }
+
+        int fontSize = Mathf.Max(10, Mathf.RoundToInt(11.0f * scale));
+        float pad = 10.0f * scale;
+        bool hasBar = progressNorm >= 0.0f;
+        float barW = hasBar ? 86.0f * scale : 0.0f;
+        float textW = MeasureTextWidth(text, fontSize);
+        float neededW = Mathf.Ceil(textW + pad * 2.0f + (hasBar ? barW + 10.0f * scale : 0.0f) + 4.0f * scale);
+        float w = Mathf.Clamp(Mathf.Max(minW, neededW), minW, Mathf.Max(minW, maxW));
+
+        float h = 21.0f * scale;
+        var rect = new Rect2(x, y, w, h);
+        c.DrawRect(rect, bg, filled: true);
+        c.DrawRect(rect, border, filled: false, width: 1.3f);
+
+        c.DrawString(
+            _font,
+            new Vector2(rect.Position.X + pad, rect.Position.Y + 14.5f * scale),
+            text,
+            HorizontalAlignment.Left,
+            Mathf.Max(40.0f, w - pad * 2.0f - barW - (hasBar ? 8.0f * scale : 0.0f)),
+            fontSize,
+            fg);
+
+        if (hasBar)
+        {
+            var barRect = new Rect2(
+                rect.End.X - pad - barW,
+                rect.Position.Y + 7.0f * scale,
+                barW,
+                7.0f * scale);
+            c.DrawRect(barRect, BarTrackBg, filled: true);
+            if (progressNorm > 0.005f)
+            {
+                c.DrawRect(
+                    new Rect2(barRect.Position, new Vector2(barRect.Size.X * progressNorm, barRect.Size.Y)),
+                    progressCol,
+                    filled: true);
+            }
+            c.DrawRect(barRect, border, filled: false, width: 0.9f);
+        }
     }
 
     private void DrawArcBars(Control c, Vector2 center, float outerR)
     {
-        // Horizontal traverse bar below sight ring.
         float barW = Mathf.Max(110.0f, outerR * 1.9f);
         float barY = center.Y + outerR + 14.0f;
         var azRect = new Rect2(center.X - barW * 0.5f, barY, barW, 5.0f);
@@ -373,7 +898,6 @@ public sealed partial class GunnerSightOverlay : CanvasLayer
         float azX = azRect.Position.X + azNorm * azRect.Size.X;
         c.DrawRect(new Rect2(azX - 2.5f, azRect.Position.Y - 1.5f, 5.0f, 8.0f), SightAmber, filled: true);
 
-        // Vertical elevation bar to the right of the sight ring.
         float barH = Mathf.Max(80.0f, outerR * 1.6f);
         float barX = center.X + outerR + 14.0f;
         var elRect = new Rect2(barX, center.Y - barH * 0.5f, 5.0f, barH);
@@ -386,18 +910,24 @@ public sealed partial class GunnerSightOverlay : CanvasLayer
         c.DrawRect(new Rect2(elRect.Position.X - 1.5f, elY - 2.5f, 8.0f, 5.0f), SightAmber, filled: true);
     }
 
-    private void DrawBadge(Control c, Vector2 center, string text, Color fg, Color bg, Color border)
+    private static string ResolveLocalizedStationName(string mountName, string explicitDisplayKey)
     {
-        if (string.IsNullOrEmpty(text))
+        if (!string.IsNullOrWhiteSpace(explicitDisplayKey)
+            && LocalizationService.Catalog.ContainsKey(explicitDisplayKey))
         {
-            return;
+            return LocalizationService.Tr(explicitDisplayKey);
         }
 
-        Vector2 sz = _font.GetStringSize(text, HorizontalAlignment.Left, -1.0f, 12);
-        var rect = new Rect2(center.X - sz.X * 0.5f - 10.0f, center.Y - 11.0f, sz.X + 20.0f, 22.0f);
-        c.DrawRect(rect, bg, filled: true);
-        c.DrawRect(rect, border, filled: false, width: 1.3f);
-        c.DrawString(_font, new Vector2(rect.Position.X + 10.0f, rect.Position.Y + 15.0f), text, HorizontalAlignment.Left, -1.0f, 12, fg);
+        if (!string.IsNullOrWhiteSpace(mountName))
+        {
+            string key = $"crew.station.{mountName}";
+            if (LocalizationService.Catalog.ContainsKey(key))
+            {
+                return LocalizationService.Tr(key);
+            }
+        }
+
+        return FormatMountName(mountName);
     }
 
     private static string FormatMountName(string name)

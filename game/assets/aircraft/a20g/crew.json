@@ -1,0 +1,32 @@
+{
+  "stations": [
+    {
+      "id": "pilot",
+      "kind": "pilot",
+      "displayNameKey": "crew.station.pilot",
+      "crewMemberId": "pilot",
+      "requiresLeavingPilotSeat": false,
+      "planformNormPos": [0.5, 0.28],
+      "isOpenSlipstream": false,
+      "usesSharedCockpit": true
+    },
+    {
+      "id": "dorsal",
+      "kind": "gunner",
+      "displayNameKey": "crew.station.dorsal",
+      "crewMemberId": "rear_gunner",
+      "requiresLeavingPilotSeat": true,
+      "planformNormPos": [0.5, 0.56],
+      "isOpenSlipstream": false
+    },
+    {
+      "id": "ventral",
+      "kind": "gunner",
+      "displayNameKey": "crew.station.ventral",
+      "crewMemberId": "rear_gunner",
+      "requiresLeavingPilotSeat": true,
+      "planformNormPos": [0.5, 0.48],
+      "isOpenSlipstream": true
+    }
+  ]
+}

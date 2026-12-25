@@ -14,6 +14,8 @@ uniform float opacity = 0.025;
 uniform float env_refl_strength = 0.15;
 uniform bool reflector = false;
 uniform bool gyro_pattern = false;
+uniform vec2 gyro_lead_rad = vec2(0.0, 0.0);
+uniform float wingspan_stadia_rad = 0.030;
 // Optional scene sky/sun/night reflection uniforms (safe midday defaults when unset).
 uniform vec3 env_sky_zenith : source_color = vec3(0.15, 0.32, 0.62);
 uniform vec3 env_sky_horizon : source_color = vec3(0.68, 0.76, 0.84);
@@ -108,24 +110,38 @@ void fragment() {
 		float halo = 0.0;
 		float ghost = 0.0;
 		if (gyro_pattern) {
-			// K-14A / Mk IIC virtual gyro-ring diamond pattern + central pip.
+			// K-14A / Mk IIC / Sperry K-3 & K-4 virtual gyro-ring diamond pattern + central pip.
+			// When gyro_lead_rad is (0, 0) and wingspan_stadia_rad is 0.030 (fighter defaults),
+			// this produces bit-identical output to the original fighter K-14A reticle.
+			vec2 gyro_ang = angular - clamp(gyro_lead_rad, vec2(-0.085), vec2(0.085));
+			float gyro_r = length(gyro_ang);
+			float stadia_r = clamp(wingspan_stadia_rad, 0.008, 0.095);
 			float sector = PI / 3.0;
-			float theta = atan(angular.y, angular.x);
+			float theta = atan(gyro_ang.y, gyro_ang.x);
 			theta = mod(theta + sector * 0.5, sector) - sector * 0.5;
-			vec2 local = radius * vec2(cos(theta), sin(theta)) - vec2(0.030, 0.0);
+			vec2 local = gyro_r * vec2(cos(theta), sin(theta)) - vec2(stadia_r, 0.0);
 			float diamond = abs(abs(local.x) + 1.4 * abs(local.y) - 0.0026);
-			float pip = 1.0 - smoothstep(0.00145, 0.00145 + aa * 1.15, radius);
+			float pip = 1.0 - smoothstep(0.00145, 0.00145 + aa * 1.15, gyro_r);
 			float ring_diamonds = 1.0 - smoothstep(0.00055, 0.00055 + aa, diamond);
 			core = max(ring_diamonds, pip);
 			halo = exp(-pow(length(local) / 0.0046, 2.0)) * 0.16
-				+ exp(-pow(radius / 0.0038, 2.0)) * 0.18;
+				+ exp(-pow(gyro_r / 0.0038, 2.0)) * 0.18;
 
-			float theta_g = atan(ang_g.y, ang_g.x);
+			// Faint fixed gun-bore reference pip when gyro lead deflects away from boresight.
+			float lead_mag = length(gyro_lead_rad);
+			if (lead_mag > 0.0015) {
+				float bore_pip = (1.0 - smoothstep(0.0011, 0.0011 + aa * 1.1, radius)) * 0.32;
+				core = max(core, bore_pip);
+			}
+
+			vec2 gyro_ang_g = gyro_ang + vec2(0.0015, -0.0013);
+			float gyro_r_g = length(gyro_ang_g);
+			float theta_g = atan(gyro_ang_g.y, gyro_ang_g.x);
 			theta_g = mod(theta_g + sector * 0.5, sector) - sector * 0.5;
-			vec2 local_g = r_g * vec2(cos(theta_g), sin(theta_g)) - vec2(0.030, 0.0);
+			vec2 local_g = gyro_r_g * vec2(cos(theta_g), sin(theta_g)) - vec2(stadia_r, 0.0);
 			float diamond_g = abs(abs(local_g.x) + 1.4 * abs(local_g.y) - 0.0026);
 			ghost = max(1.0 - smoothstep(0.00085, 0.00085 + aa * 1.3, diamond_g),
-				1.0 - smoothstep(0.0016, 0.0016 + aa * 1.3, r_g)) * 0.10;
+				1.0 - smoothstep(0.0016, 0.0016 + aa * 1.3, gyro_r_g)) * 0.10;
 		} else {
 			// Classic reflector sight: sighting ring + clean stadia cross + central pip.
 			float ring = 1.0 - smoothstep(0.00078, 0.00078 + aa, abs(radius - 0.024));

@@ -38,17 +38,23 @@ internal static class VertexColorModelLoader
     /// </summary>
     internal static void Load(IReadOnlyList<string> paths, Style style, Action<string, Model?> onLoaded)
     {
+        // Godot 4.7.2's headless Dummy MeshStorage RID_Owner is not thread-safe under concurrent
+        // LoadThreadedRequest + main-thread PackedScene.Instantiate; load synchronously when headless.
+        bool threaded = DisplayServer.GetName() != "headless";
         var requested = new bool[paths.Count];
         for (int i = 0; i < paths.Count; i++)
         {
             requested[i] = ResourceLoader.Exists(paths[i])
-                && ResourceLoader.LoadThreadedRequest(paths[i]) == Error.Ok;
+                && (!threaded || ResourceLoader.LoadThreadedRequest(paths[i]) == Error.Ok);
         }
 
         var work = new Task<Flattened>?[paths.Count];
         for (int i = 0; i < paths.Count; i++)
         {
-            if (requested[i] && WaitForScene(paths[i]) is { } scene)
+            PackedScene? scene = requested[i]
+                ? (threaded ? WaitForScene(paths[i]) : ResourceLoader.Load<PackedScene>(paths[i]))
+                : null;
+            if (scene is not null)
             {
                 work[i] = StartFlatten(CollectParts(scene, style), style);
             }

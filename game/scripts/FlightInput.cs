@@ -67,6 +67,11 @@ public enum FlightAction
     RudderAssistToggle,
     GunnerStation,
     GunnerNextMount,
+    CrewStationSchematic,
+    GunnerPrevMount,
+    GunnerReload,
+    GunnerRoeCycle,
+    GunnerRangeCycle,
 }
 
 [Flags]
@@ -148,6 +153,12 @@ public static class FlightInput
         // Spec 0090 mouse-controlled defensive gunners: F7 / Shift+F7 (free function key).
         [FlightAction.GunnerStation] = Key.F7,
         [FlightAction.GunnerNextMount] = Key.F7,
+        // Spec 0095 non-pilot crew stations & AI gunner controls (verified conflict-free).
+        [FlightAction.CrewStationSchematic] = Key.C,
+        [FlightAction.GunnerPrevMount] = Key.F7,
+        [FlightAction.GunnerReload] = Key.R,
+        [FlightAction.GunnerRoeCycle] = Key.G,
+        [FlightAction.GunnerRangeCycle] = Key.G,
     };
 
     private static readonly Dictionary<FlightAction, Key> Keys = new();
@@ -173,6 +184,11 @@ public static class FlightInput
         [FlightAction.BombsightRateUp] = FlightModifiers.Shift,
         [FlightAction.RudderAssistToggle] = FlightModifiers.Shift,
         [FlightAction.GunnerNextMount] = FlightModifiers.Shift,
+        [FlightAction.CrewStationSchematic] = FlightModifiers.Ctrl,
+        [FlightAction.GunnerPrevMount] = FlightModifiers.Ctrl,
+        [FlightAction.GunnerReload] = FlightModifiers.Shift,
+        [FlightAction.GunnerRoeCycle] = FlightModifiers.Shift,
+        [FlightAction.GunnerRangeCycle] = FlightModifiers.Ctrl,
     };
 
     static FlightInput()
@@ -432,6 +448,11 @@ public static class FlightInput
         FlightAction.RudderAssistToggle => "input.action.rudder_assist_toggle",
         FlightAction.GunnerStation => "input.action.gunner_station",
         FlightAction.GunnerNextMount => "input.action.gunner_next_mount",
+        FlightAction.CrewStationSchematic => "input.action.crew_station_schematic",
+        FlightAction.GunnerPrevMount => "input.action.gunner_prev_mount",
+        FlightAction.GunnerReload => "input.action.gunner_reload",
+        FlightAction.GunnerRoeCycle => "input.action.gunner_roe_cycle",
+        FlightAction.GunnerRangeCycle => "input.action.gunner_range_cycle",
         _ => string.Empty,
     };
 
@@ -503,8 +524,13 @@ public static class FlightInput
             FlightAction.BombsightRateUp => "Bombsight rate up",
             FlightAction.AutopilotToggle => "Toggle level autopilot",
             FlightAction.RudderAssistToggle => "Toggle rudder assistance",
-            FlightAction.GunnerStation => "Toggle gunner station",
+            FlightAction.GunnerStation => "Gunner station / cycle",
             FlightAction.GunnerNextMount => "Next gunner turret",
+            FlightAction.CrewStationSchematic => "Crew stations",
+            FlightAction.GunnerPrevMount => "Previous gunner station",
+            FlightAction.GunnerReload => "Gunner reload",
+            FlightAction.GunnerRoeCycle => "AI gunners: fire / hold",
+            FlightAction.GunnerRangeCycle => "AI gunners: engagement range",
             _ => action.ToString(),
         };
     }

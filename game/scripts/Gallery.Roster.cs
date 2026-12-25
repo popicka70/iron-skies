@@ -16,7 +16,7 @@ public sealed partial class Gallery
         new("c47", "C-47A Skytrain", "Douglas C-47A Skytrain"),
         new("b26b", "B-26B Marauder", "Martin B-26B Marauder"),
         new("b25j", "B-25J Mitchell", "North American B-25J Mitchell"),
-        new("a20g", "A-20G Havoc", "Douglas A-20G-20-DO Havoc"),
+        new("a20g", "A-20G Havoc", "Douglas A-20G-35-DO Havoc"),
         new("b17g", "B-17G Flying Fortress", "Boeing B-17G Flying Fortress"),
         new("b24j", "B-24J Liberator", "Consolidated B-24J-155-CO Liberator"),
         new("lancaster-b1", "Lancaster B.I", "Avro Lancaster B.I"),

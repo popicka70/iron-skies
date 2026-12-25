@@ -1,6 +1,6 @@
 # Spec 0102: Handley Page Halifax B Mk III Non-Pilot Crew Stations & Turrets
 
-- **Status:** proposed
+- **Status:** done
 - **Updated:** 2026-12-25
 - **Related:** [ADR-0046](../adr/0046-non-pilot-crew-stations-architecture.md), [ADR-0053](../adr/0053-halifax-b3-non-pilot-stations.md), [Spec 0095](0095-non-pilot-crew-stations-core.md), [Spec 0069](0069-ground-roll-flight-aids-and-rail-bed.md), [Spec 0090](0090-mouse-bombsight-and-gunners.md), [Spec 0091](0091-fleet-gun-placement-audit-and-alignment.md), [ADR-0009](../adr/0009-aircraft-visual-review-loop.md), [ADR-0015](../adr/0015-open-code-protected-assets.md)
 
@@ -66,12 +66,12 @@ Deliver historically accurate, fully playable, first-person 3D non-pilot crew st
 
 ## Plan
 
-1. [ ] **Update `halifax-b3` data configs:** Update [gunners.json](../../game/assets/aircraft/halifax-b3/gunners.json) (and optional `crew.json` for `bombardier` `crewMemberId`/`planformNormPos`) with 97-round pan-drum metadata (`feedKind: "drum"`, `magazineCapacity: 97`, `reserveMagazines: 3`, `reloadDurationSec: 4.5`, `sightKind: "RingAndBead"`) on `nose`, `600 rpg` + `[0, 84]` + `sightKind: "ReflectorFixed"` + forward cockpit/down cutouts on `dorsal`, `2500 rpg` + `[90, 270]` / `[-45, 60]` + `35°/s` slew on `tail`, `computingSight: false` across all mounts, and dual-role `crewMemberId: "bomb_aimer"` metadata.
-2. [ ] **Refactor exterior `build_halifax_b3.py` into animated contract nodes:** Split exterior `ExteriorTurretYaw_*`/`ExteriorTurretPitch_*` for `nose`, `dorsal`, and `tail` matching `gunners.json` pivots, tag `ExteriorHideCap_*` groups, rebuild `halifax-b3_lod0/1/2.glb` under `flock /tmp/iron-skies-blender.lock`, and confirm `check_gun_placement.py` alignment (`<= 5 cm`).
-3. [ ] **Author `tools/blender/build_halifax_b3_stations.py` & export `halifax-b3_stations.glb`:** Build the shared Series IA blown Perspex nose compartment (Vickers K with animated 97-rd `MagazineDrum_nose` + prone Mk XIV bombardier), Boulton Paul Type A Mk VIII dorsal cupola, and Boulton Paul Type E tail turret via `tools/blender/gunner_station_kit.py`, keeping output `<= 4.5 MB`.
-4. [ ] **Wire `halifax-b3` station datums, pan-drum reload animation & `AircraftVisual` hiding:** Bind `EyeTrack_*`/`EyeAds_*`, `SightCombiner_*`, `MagazineDrum_nose` rotation/reload swap animation, `BarrelRecoil_*`, `ExteriorHideCap_*`, dual-role `bomb_aimer` AI stand-down, and Spec 0069 `AutoCrewHandoff`.
-5. [ ] **Reimport, capture & visual sign-off:** Run mandatory Godot headless reimport, revert stray `.import`/`default_bus_layout.tres` diffs, capture live screenshots of all 4 non-pilot stations (default + `RMB` ADS + Vickers K reload + prone bombardier + exterior animated turrets) under isolated `XDG_DATA_HOME` + `flock /tmp/iron-skies-gpu.lock`, and confirm zero clipping, zero brown slab/black block artifacts, zero 2D HUD crosshairs, and zero pilot gauge clutter.
-6. [ ] **Run required verification gates & update docs/wiki:** Verify `halifax-b3_stations.glb` package size, run `check_gun_placement.py`, `check_crew_stations.py`, `dotnet test`, `check_file_sizes.py`, `check_licenses.py`, `check_docs.py`, and `tools/run_gates.sh --changed origin/main`.
+1. [x] **Update `halifax-b3` data configs:** Update [gunners.json](../../game/assets/aircraft/halifax-b3/gunners.json) (and optional `crew.json` for `bombardier` `crewMemberId`/`planformNormPos`) with 97-round pan-drum metadata (`feedKind: "drum"`, `magazineCapacity: 97`, `reserveMagazines: 3`, `reloadDurationSec: 4.5`, `sightKind: "RingAndBead"`) on `nose`, `600 rpg` + `[0, 84]` + `sightKind: "ReflectorFixed"` + forward cockpit/down cutouts on `dorsal`, `2500 rpg` + `[90, 270]` / `[-45, 60]` + `35°/s` slew on `tail`, `computingSight: false` across all mounts, and dual-role `crewMemberId: "bomb_aimer"` metadata.
+2. [x] **Refactor exterior `build_halifax_b3.py` into animated contract nodes:** Split exterior `ExteriorTurretYaw_*`/`ExteriorTurretPitch_*` for `nose`, `dorsal`, and `tail` matching `gunners.json` pivots, tag `ExteriorHideCap_*` groups, rebuild `halifax-b3_lod0/1/2.glb` under `flock /tmp/iron-skies-blender.lock`, and confirm `check_gun_placement.py` alignment (`<= 5 cm`).
+3. [x] **Author `tools/blender/build_halifax_b3_stations.py` & export `halifax-b3_stations.glb`:** Build the shared Series IA blown Perspex nose compartment (Vickers K with animated 97-rd `MagazineDrum_nose` + prone Mk XIV bombardier), Boulton Paul Type A Mk VIII dorsal cupola, and Boulton Paul Type E tail turret via `tools/blender/gunner_station_kit.py`, keeping output `<= 4.5 MB`.
+4. [x] **Wire `halifax-b3` station datums, pan-drum reload animation & `AircraftVisual` hiding:** Bind `EyeTrack_*`/`EyeAds_*`, `SightCombiner_*`, `MagazineDrum_nose` rotation/reload swap animation, `BarrelRecoil_*`, `ExteriorHideCap_*`, dual-role `bomb_aimer` AI stand-down, and Spec 0069 `AutoCrewHandoff`.
+5. [x] **Reimport, capture & visual sign-off:** Run mandatory Godot headless reimport, revert stray `.import`/`default_bus_layout.tres` diffs, capture live screenshots of all 4 non-pilot stations (default + `RMB` ADS + Vickers K reload + prone bombardier + exterior animated turrets) under isolated `XDG_DATA_HOME` + `flock /tmp/iron-skies-gpu.lock`, and confirm zero clipping, zero brown slab/black block artifacts, zero 2D HUD crosshairs, and zero pilot gauge clutter.
+6. [x] **Run required verification gates & update docs/wiki:** Verify `halifax-b3_stations.glb` package size, run `check_gun_placement.py`, `check_crew_stations.py`, `dotnet test`, `check_file_sizes.py`, `check_licenses.py`, `check_docs.py`, and `tools/run_gates.sh --changed origin/main`.
 
 ## Acceptance & Verification
 
@@ -113,8 +113,9 @@ Deliver historically accurate, fully playable, first-person 3D non-pilot crew st
 
 ## Remaining Work
 
-- All 6 plan items remain `[ ]` pending completion of core framework [Spec 0095](0095-non-pilot-crew-stations-core.md).
+- None (all 4 non-pilot stations delivered, `halifax-b3_stations.glb` = `1,029.1 KB` / `20,778` tris, `halifax-b3_lod0.glb` = `49,881` tris, Vickers K 97-rd pan drum reload, BP Type A `600 rpg`, BP Type E `2,500 rpg` w/ braced sight arm & hidden `ExteriorTailLens`, Round 2 live GPU QA PASS).
 
 ## Changelog
 
 - **2026-12-25:** Initial proposed specification authored against [ADR-0046](../adr/0046-non-pilot-crew-stations-architecture.md) and [ADR-0053](../adr/0053-halifax-b3-non-pilot-stations.md).
+- **2026-12-25 (`feature/0096-0108-fleet-stations`):** Completed all 6 plan items (`halifax-b3_stations.glb`, articulated exterior turrets, Vickers K 97-rd pan drum, ADR-0053 data/crew manifest, Round 2 live GPU QA PASS); marked **done**.

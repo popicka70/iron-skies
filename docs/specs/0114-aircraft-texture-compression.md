@@ -47,7 +47,9 @@ RX 9070 XT, London, `--globe`, Ultra, 4K, one type requested in flight, three ru
 | Minimal Linux build, installed binary | 1,489 MB | 2,144 MB |
 
 - Gallery, 297 pictures of 33 aircraft: PSNR at least 60.7 dB against the lossless textures. The textures
-  themselves: 50-57 dB on average, the worst is the normal map of the Ju 52 with 42.7 dB.
+  themselves: 50-57 dB on average, the worst is the normal map of the Ju 52 with 42.6 dB.
+- Size: BC7 alone makes the download about 140 MB larger; leaving out the masters (about 305 MB) more than
+  pays for it. The installed game is 655 MB larger, because BC7 files are not packed inside the binary.
 - The exported build draws the same pictures as the project.
 
 ## Remaining work
