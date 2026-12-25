@@ -1,0 +1,46 @@
+Iron Skies Henschel Hs 129 B-2 ("Panzerknacker") model and textures
+===================================================================
+
+Combined provenance notice (CC0 1.0 adapted mesh + Protected ADR-0015 textures, details & hero cockpit):
+--------------------------------------------------------------------------------------------------------
+
+1. Exterior base mesh & adapted 3D geometry (CC0 1.0):
+   The 3D exterior base airframe geometry in `hs129_lod0.glb`, `hs129_lod1.glb`,
+   `hs129_lod2.glb`, and `art/aircraft/hs129/hs129.blend` is adapted from:
+
+     "Henschel Hs 129 B-1 / FE-4600" (`henschel_hs_129_b-1__fe-4600.glb`) by mgg8 ("airmuseums")
+     Source: Sketchfab `e1dcef28c654466ca4a66de4ac7ed092`
+     Archive SHA-256: `16db111295786ed9`
+     Licence: Creative Commons Zero v1.0 Universal (CC0 1.0, https://creativecommons.org/publicdomain/zero/1.0/)
+
+   Modifications made by Iron Skies (`tools/blender/build_hs129.py`):
+   stripped 100% of third-party materials, textures, UVs, all floating 3D tail-fin
+   emblem polygons, all 3D wing/fuselage crosses and unit codes, ground boarding
+   ladder, crude interior meshes, and flat wheel-well plates; rotated 180 deg
+   around Z and levelled -10.45 deg about X into the Iron Skies Blender frame
+   (+Y nose, +X starboard, +Z up, origin at CoG, 14.20 m span x 9.75 m length);
+   authored original 30 mm MK 103 ventral barrel + slotted muzzle brake and crisp
+   nose gun sleeves (2x 20 mm MG 151/20, 2x 7.92 mm MG 17), carved nacelle wheel
+   wells + clamshell gear doors + stowed bay covers, and exact 33.3 deg flat 75 mm
+   armoured windscreen (`Canopy`, `WindscreenFrame`) + sliding `CanopyHood`; split
+   `FuselageFront`/`FuselageCenter`/`FuselageRear`, `AileronL/R`, `FlapL/R`,
+   `ElevatorL/R`, `Rudder`, counter-rotating 3-blade `PropellerL/R`, articulated
+   `GearMainL/R`/`GearOleoL/R`/`GearWheelL/R`/`GearDoorsL/R` & fixed `GearTail`/
+   `GearWheelTail`, decimated to LOD0/LOD1/LOD2, and repacked into a unified 4K
+   UV atlas.
+
+2. Original procedural PBR textures, skin builder & impostor (Protected — ADR-0015):
+   `hs129_paint_albedo.png`, `hs129_camo_normal.png`, `hs129_camo_orm.png`,
+   `hs129_camo_ao.png`, `imposter.png`, `tools/blender/build_hs129.py`, and
+   `tools/blender/build_hs129_skin.py` are 100% original Iron Skies assets and are
+   **Protected** (all rights reserved; see `LICENSE-ASSETS.md` per ADR-0015).
+   Skin depicts 4.(Pz)/Sch.G 1 (Eastern Front, Kursk 1943, `S9+HK`, W.Nr. 031246):
+   RLM 70/71 geometric splinter upper over RLM 65 undersides, Eastern Front RLM 04
+   yellow lower wingtips, nose tip & rear fuselage band, generic Balkenkreuz only
+   (zero banned tail emblems).
+
+3. Hero Cockpit (`hs129_cockpit.glb`, Protected — ADR-0015):
+   `hs129_cockpit.glb`, `hs129_cockpit_parts.json`,
+   `art/aircraft/hs129/cockpit_geometry.toml`, and
+   `tools/blender/build_hs129_cockpit.py` are **Protected** (all rights reserved;
+   see `LICENSE-ASSETS.md` per ADR-0015).
