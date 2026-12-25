@@ -409,7 +409,7 @@ public static class SpitfireCockpitMotionModel
     public static readonly string[] AllFleetAircraftIds =
     [
         // RAF (7)
-        "hurricane-mk2b", "spitfire-mk2a", "spitfire-mk9", "spitfire-mk14", "typhoon-1b", "tempest-v",
+        "hurricane-mk2b", "il2m3", "spitfire-mk2a", "spitfire-mk9", "spitfire-mk14", "typhoon-1b", "tempest-v",
         "mosquito-fb6", "lancaster-b1", "halifax-b3", "wellington-bx",
         // USAAF (11)
         "p51d-25", "p47b", "p47d-25", "p38j", "p39q", "a20g", "b25j", "b26b", "b17g", "b24j", "c47",
@@ -617,6 +617,7 @@ public static class SpitfireCockpitMotionModel
             // windscreen deck fairing; Spitfire XIV: shifted forward (+0.255 m) & lowered to match lowered sill.
             "hurricane-mk2b" => (0.0f, 0.920f, 0.02f),
             "yak9" => (0.0f, 0.720f, 0.400f),
+            "il2m3" => (0.0f, 0.900f, 0.740f),
             "spitfire-mk2a" => (0.0f, 0.731f, 0.05f),
             "spitfire-mk9" => (0.0f, 0.731f, 0.05f),
             "spitfire-mk14" => (0.0f, 0.680f, -0.205f),
@@ -720,6 +721,7 @@ public static class SpitfireCockpitMotionModel
             case "la5fn":
             case "yak9":
             case "yak3":
+            case "il2m3":
                 return new CockpitLightPlacement(
                     BounceX: 0.0f, BounceY: ey + 0.075f, BounceZ: ez + 0.12f, BounceRange: 1.55f,
                     FloodX: ex, FloodY: ey - 0.17f, FloodZ: ez - 0.18f, FloodRange: 1.55f,

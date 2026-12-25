@@ -754,7 +754,7 @@ public sealed partial class AircraftVisual : Node3D
             {
                 BindLiberatorMechanisms(lod);
             }
-            else if (_aircraftId is "halifax-b3" or "mosquito-fb6")
+            else if (_aircraftId is "halifax-b3" or "mosquito-fb6" or "il2m3")
             {
                 BindAftFoldingGear(lod);
             }

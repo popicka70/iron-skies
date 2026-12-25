@@ -17,6 +17,9 @@ public static partial class FleetExhaustAndPropModel
             case "yak9":
                 profile = new(true, 1, 3, 1.500f, 0.125f, 0.0f, 0.666f, 2700.0f, SpitfireBladeColor, new(0.86f, 0.86f, 0.82f), 0.55f, false);
                 return true;
+            case "il2m3":
+                profile = new(true, 1, 3, 1.800f, 0.145f, 0.0f, 0.732f, 2350.0f, SpitfireBladeColor, SpitfireTipColor, 1.0f, false);
+                return true;
             case "wellington-bx":
                 profile = new(true, 2, 3, 1.780f, 0.125f, 0.0f, 0.444f, 2900.0f, SpitfireBladeColor, SpitfireTipColor, 1.0f, false);
                 return true;
@@ -56,6 +59,10 @@ public static partial class FleetExhaustAndPropModel
             case "yak9":
                 profile = new(true, ExhaustTopology.InlineEjectorBanks, 1, 180.0f, 450.0f, 2700.0f,
                     SpitfireFlameCore, SpitfireFlameTip, 1.0f, 1.0f, false, 1.0f, PistonSmokeDark, PistonSmokeLight, 3.5f);
+                return true;
+            case "il2m3":
+                profile = new(true, ExhaustTopology.InlineEjectorBanks, 1, 180.0f, 450.0f, 2350.0f,
+                    SpitfireFlameCore, SpitfireFlameTip, 1.05f, 1.05f, false, 1.10f, PistonSmokeDark, PistonSmokeLight, 3.6f);
                 return true;
             case "wellington-bx":
                 profile = new(true, ExhaustTopology.RadialCollectorRing, 2, 180.0f, 450.0f, 2900.0f,
@@ -103,6 +110,10 @@ public static partial class FleetExhaustAndPropModel
                 return true;
             case "yak9":
                 hubs[0] = new(0.0f, 0.120f, -2.868f);
+                count = 1;
+                return true;
+            case "il2m3":
+                hubs[0] = new(0.0f, 0.000f, -2.975f);
                 count = 1;
                 return true;
             case "wellington-bx":
@@ -169,6 +180,14 @@ public static partial class FleetExhaustAndPropModel
                     zFront: 0.89f, zAft: 1.82f,
                     outwardDirX: 0.18f, dirY: -0.02f,
                     lengthM: 0.52f, startHalfW: 0.028f, endHalfW: 0.082f, smokeScale: 1.0f,
+                    ref emitterCounter, dst, count);
+                return true;
+            case "il2m3":
+                count = AppendSymmetricBank(hub, engineIndex, stubsPerSide: 6,
+                    xFront: 0.495f, xAft: 0.505f, yFront: 0.145f, yAft: 0.145f,
+                    zFront: 0.56f, zAft: 1.66f,
+                    outwardDirX: 0.18f, dirY: -0.02f,
+                    lengthM: 0.60f, startHalfW: 0.034f, endHalfW: 0.096f, smokeScale: 1.08f,
                     ref emitterCounter, dst, count);
                 return true;
             case "wellington-bx":
@@ -240,6 +259,10 @@ public static partial class FleetExhaustAndPropModel
             case "yak9":
                 anchors = new(new(-4.870f, 0.050f, -0.380f), new(4.870f, 0.050f, -0.380f), new(0.0f, 0.250f, 5.330f),
                     new(-2.250f, -0.220f, -0.920f), 0.030f, 0.50f, -11.5f, 170.0f, 32.0f);
+                return true;
+            case "il2m3":
+                anchors = new(new(-7.270f, 0.020f, 0.500f), new(7.270f, 0.020f, 0.500f), new(0.0f, 0.480f, 8.050f),
+                    new(-3.200f, -0.180f, -0.950f), 0.036f, 0.58f, -10.5f, 175.0f, 32.0f);
                 return true;
             case "wellington-bx":
                 anchors = new(new(-13.050f, 0.550f, -0.250f), new(13.050f, 0.550f, -0.250f), new(0.0f, 0.650f, 10.650f),

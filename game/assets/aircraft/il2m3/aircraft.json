@@ -1,0 +1,364 @@
+{
+  "id": "il2m3",
+  "displayName": "Ilyushin Il-2M3 Shturmovik",
+  "notes": "Ilyushin Il-2M3 Shturmovik (1944 swept-wing two-seat armoured ground-attack aircraft): Mikulin AM-38F single-speed low-altitude V-12 (1,720 hp TO / 1,550 hp @ 750 m), 3-blade AV-5L-158 3.60 m propeller, 2x 23 mm VYa-23 wing cannons + 2x 7.62 mm ShKAS wing MGs, rear flexible 12.7 mm UBT gunner, up to 600 kg FAB bombs + RS-82/RS-132 rockets. See validation.md.",
+  "aeroTable": "aero.csv",
+  "emptyMassKg": 4525.0,
+  "fuelMassKg": 535.0,
+  "fixedPayloadKg": 1100.0,
+  "fuelTanks": [
+    {
+      "name": "ForwardArmour",
+      "arm": [
+        0.45,
+        0.0,
+        0.05
+      ],
+      "capacityKg": 200.0,
+      "drainGroup": 0
+    },
+    {
+      "name": "UnderPilot",
+      "arm": [
+        -0.55,
+        0.0,
+        0.2
+      ],
+      "capacityKg": 185.0,
+      "drainGroup": 0
+    },
+    {
+      "name": "AftFuselage",
+      "arm": [
+        -1.55,
+        0.0,
+        0.05
+      ],
+      "capacityKg": 150.0,
+      "drainGroup": 1
+    }
+  ],
+  "wingAreaM2": 38.5,
+  "wingSpanM": 14.6,
+  "meanChordM": 2.64,
+  "cl0": 0.28,
+  "clAlphaPerRad": 4.35,
+  "clElevatorPerRad": 0.18,
+  "clFlapsPerUnit": 0.55,
+  "alphaStallDeg": 16.0,
+  "stallBlendDeg": 3.0,
+  "cd0": 0.0226,
+  "oswaldEfficiency": 0.76,
+  "cdGear": 0.028,
+  "cdFlapsPerUnit": 0.115,
+  "cdRadiator": 0.004,
+  "cyBetaPerRad": 0.34,
+  "cm0": 0.0,
+  "cmAlphaPerRad": -0.62,
+  "cmElevatorPerRad": 0.36,
+  "cmQ": -14.5,
+  "clBetaPerRad": -0.072,
+  "clAileronPerRad": 0.032,
+  "clP": -0.88,
+  "cnBetaPerRad": 0.14,
+  "cnRudderPerRad": 0.055,
+  "cnR": -0.45,
+  "ixxKgM2": 16500.0,
+  "iyyKgM2": 24500.0,
+  "izzKgM2": 36800.0,
+  "maxStaticThrustN": 14800.0,
+  "fuelBurnKgPerSecondAtFullThrottle": 0.148,
+  "propellerEfficiency": 0.81,
+  "propellerDiameterM": 3.6,
+  "propellerInertiaKgM2": 32.0,
+  "rotation": "cw",
+  "cnAileronPerRad": -0.014,
+  "clRudderPerRad": 0.01,
+  "groundEffectStrength": 1.0,
+  "propwashLiftFactor": 0.28,
+  "propwashTailFactor": 0.25,
+  "criticalMach": 0.62,
+  "machTuckFactor": 0.22,
+  "buffetStrength": 0.065,
+  "wingDropStrength": 0.032,
+  "idleRpm": 600,
+  "maxRpm": 2150,
+  "takeoffPowerW": 1282604,
+  "takeoffRpm": 2350,
+  "takeoffManifoldInHg": 51.2,
+  "takeoffAltitudeLimitM": 750,
+  "takeoffTimeLimitS": 600,
+  "engineSound": {
+    "layout": "v12",
+    "cylinders": 12,
+    "displacementL": 46.66,
+    "firingOrder": [
+      1,
+      12,
+      5,
+      8,
+      3,
+      10,
+      6,
+      7,
+      2,
+      11,
+      4,
+      9
+    ],
+    "exhaust": "stubs",
+    "outletCount": 12,
+    "outletDiameterM": 0.044,
+    "outletNote": "Mikulin AM-38F six individual ejector exhaust stubs per bank.",
+    "propRatio": 0.732,
+    "blades": 3,
+    "boostDrive": "gear",
+    "boostStages": 1,
+    "boostRatios": [
+      7.8
+    ],
+    "boostVanes": 12,
+    "shiftM": 0
+  },
+  "rpmLagSeconds": 1.4,
+  "maxManifoldPressureInHg": 59,
+  "boostLimitSeconds": 600,
+  "coolantMaxC": 120,
+  "oilMaxC": 105,
+  "mixtureLeaningEnabled": true,
+  "autoMixtureControl": false,
+  "trim": {
+    "elevator": true,
+    "aileron": false,
+    "rudder": true
+  },
+  "trimElevatorAuthority": 0.32,
+  "trimAileronAuthority": 0.0,
+  "trimRudderAuthority": 0.22,
+  "flapTravelSeconds": 7.5,
+  "gearTravelSeconds": 11.0,
+  "gear": [
+    {
+      "contact": [
+        0.768,
+        -1.703,
+        2.087
+      ],
+      "spring": 195000,
+      "damping": 42000,
+      "maxCompression": 0.42,
+      "rollingFriction": 0.032,
+      "lateralFriction": 0.92,
+      "braked": true,
+      "reboundDampingMultiplier": 2.6
+    },
+    {
+      "contact": [
+        0.768,
+        1.703,
+        2.087
+      ],
+      "spring": 195000,
+      "damping": 42000,
+      "maxCompression": 0.42,
+      "rollingFriction": 0.032,
+      "lateralFriction": 0.92,
+      "braked": true,
+      "reboundDampingMultiplier": 2.6
+    },
+    {
+      "contact": [
+        -7.7,
+        0.0,
+        0.514
+      ],
+      "spring": 85000,
+      "damping": 14000,
+      "maxCompression": 0.4,
+      "rollingFriction": 0.05,
+      "lateralFriction": 0.52,
+      "braked": false,
+      "steerable": true,
+      "reboundDampingMultiplier": 2.6
+    }
+  ],
+  "superchargerGears": [
+    {
+      "ratedPowerHp": 1550,
+      "fullThrottleHeightM": 750.0,
+      "decayExponent": 1.05
+    }
+  ],
+  "enginePowerHp": [
+    [
+      0,
+      1550
+    ],
+    [
+      750,
+      1550
+    ],
+    [
+      1500,
+      1434
+    ],
+    [
+      2500,
+      1290
+    ],
+    [
+      4000,
+      1100
+    ],
+    [
+      5500,
+      925
+    ],
+    [
+      7000,
+      770
+    ]
+  ],
+  "weapons": [
+    {
+      "name": "23mm VYa-23 (L)",
+      "muzzleVelocity": 890,
+      "rpm": 600,
+      "ammo": 150,
+      "damage": 28.0,
+      "dispersion": 0.0032,
+      "projectileMassKg": 0.198,
+      "recoilGasFactor": 1.45,
+      "muzzle": [
+        1.706,
+        -2.695,
+        0.284
+      ],
+      "beltId": "vvs-vya23"
+    },
+    {
+      "name": "23mm VYa-23 (R)",
+      "muzzleVelocity": 890,
+      "rpm": 600,
+      "ammo": 150,
+      "damage": 28.0,
+      "dispersion": 0.0032,
+      "projectileMassKg": 0.198,
+      "recoilGasFactor": 1.45,
+      "muzzle": [
+        1.706,
+        2.695,
+        0.284
+      ],
+      "beltId": "vvs-vya23"
+    },
+    {
+      "name": "7.62mm ShKAS (L)",
+      "muzzleVelocity": 825,
+      "rpm": 1800,
+      "ammo": 750,
+      "damage": 2.3,
+      "dispersion": 0.0044,
+      "projectileMassKg": 0.0096,
+      "recoilGasFactor": 1.3,
+      "muzzle": [
+        1.13,
+        -2.38,
+        0.234
+      ],
+      "beltId": "vvs-shkas"
+    },
+    {
+      "name": "7.62mm ShKAS (R)",
+      "muzzleVelocity": 825,
+      "rpm": 1800,
+      "ammo": 750,
+      "damage": 2.3,
+      "dispersion": 0.0044,
+      "projectileMassKg": 0.0096,
+      "recoilGasFactor": 1.3,
+      "muzzle": [
+        1.13,
+        2.38,
+        0.234
+      ],
+      "beltId": "vvs-shkas"
+    }
+  ],
+  "structuralHealth": 2100.0,
+  "convergenceDistanceM": 300.0,
+  "takeoff": {
+    "rotateSpeedMs": 42.0,
+    "takeoffPitchDeg": 10.5
+  },
+  "propellerGearRatio": 0.732,
+  "pFactorStrength": 0.48,
+  "slipstreamSwirlFactor": 1.0,
+  "slipstreamTorqueRecovery": 0.62,
+  "engineSideCantDeg": 0.8,
+  "engineDownThrustDeg": 0.5,
+  "finOffsetDeg": 1.798,
+  "wingWashInDiffDeg": 0.0913,
+  "fixedElevatorTabBias": 0.03119,
+  "cyR": 0.32,
+  "cyP": -0.02,
+  "cyRudderPerRad": 0.13,
+  "clR": 0.04,
+  "clRPerCl": 0.24,
+  "cnP": 0.015,
+  "cnPPerCl": -0.075,
+  "cmAlphaDot": -6.2,
+  "aileronStiffeningQPa": 14000.0,
+  "elevatorStiffeningQPa": 26000.0,
+  "rudderStiffeningQPa": 22000.0,
+  "machControlRolloff": 1.1,
+  "propellerEfficiencySchedule": [
+    [
+      0.0,
+      0.01
+    ],
+    [
+      0.18,
+      0.42
+    ],
+    [
+      0.35,
+      0.57
+    ],
+    [
+      0.5,
+      0.665
+    ],
+    [
+      0.65,
+      0.75
+    ],
+    [
+      0.8,
+      0.81
+    ],
+    [
+      2.2,
+      0.81
+    ]
+  ],
+  "buffetOnsetMarginDeg": 2.5,
+  "wingDropBias": 0.14,
+  "wingDropBetaScaleDeg": 2.8,
+  "stallAileronWashout": 0.55,
+  "stallElevatorWashout": 0.25,
+  "cnAlphaSpin": 0.26,
+  "cmFlapsPerUnit": -0.065,
+  "cmGear": -0.02,
+  "vneIasMs": 158.0,
+  "criticalMachLimit": 0.68,
+  "limitLoadPositiveG": 6.5,
+  "limitLoadNegativeG": -3.0,
+  "vfeFlapsMs": 68.0,
+  "vleGearMs": 75.0,
+  "perception": {
+    "rearBlindHalfAngleDeg": 16,
+    "downwardLimitForwardDeg": 11,
+    "downwardLimitSideDeg": 28
+  }
+}

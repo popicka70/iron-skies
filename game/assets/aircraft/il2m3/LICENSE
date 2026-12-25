@@ -1,0 +1,44 @@
+Iron Skies Ilyushin Il-2M3 Shturmovik model and textures
+========================================================
+
+Combined provenance notice (CC0 1.0 adapted mesh + Protected ADR-0015 textures & hero cockpit):
+-----------------------------------------------------------------------------------------------
+
+1. Exterior base mesh & adapted 3D geometry (CC0 1.0):
+   The 3D exterior mesh geometry in `il2m3_lod0.glb`, `il2m3_lod1.glb`,
+   `il2m3_lod2.glb`, and `art/aircraft/il2m3/il2m3.blend` is adapted from:
+
+     "Ilyushin Il-2M3 Shturmovik" (`ilyushin-il-2.glb`) by mgg8 ("airmuseums")
+     Source: Sketchfab `b7dd5d5e966944718f8499789ec10747`
+     Archive SHA-256 prefix: `33201278e2dc49bf`
+     Licence: Creative Commons Zero v1.0 Universal (CC0 1.0, https://creativecommons.org/publicdomain/zero/1.0/)
+
+   Modifications made by Iron Skies (`tools/blender/build_il2m3.py`):
+   stripped all 10 third-party materials, 9 bundled textures, UVs, floating 3D
+   decal polygons (red stars, borders, tail numbers, nacelle stencils), and
+   source low-poly cockpit interior junk; rotated 180 deg around Z into the
+   Iron Skies frame (+Y nose, +X starboard, +Z up) and levelled -10.53 deg from
+   ground stance to cruise waterline (14.60 m span x 11.65 m length); decimated
+   cleanly to ~48-55k tris LOD0; sliced `FuselageFront`/`FuselageCenter`/
+   `FuselageRear`, rebuilt hinged `AileronL/R`, `FlapL/R`, `ElevatorL/R`, and
+   `Rudder` with sealed coves, articulated 3-blade AV-5L-158 `Propeller`,
+   aft-folding `GearMainL/R`/`GearOleoL/R`/`GearWheelL/R`/`GearDoorsL/R` and
+   `GearTail`/`GearWheelTail`, single-surface outward `Canopy` + sliding
+   `CanopyHood`, outer-wing 2x 23 mm VYa-23 + 2x 7.62 mm ShKAS barrels,
+   articulated rear-gunner 12.7 mm UBT mount (`ExteriorTurretYaw_rear` /
+   `ExteriorTurretPitch_rear`), and repacked into an original 4K UV atlas.
+
+2. Original procedural 4K PBR textures and skin builder (Protected — ADR-0015):
+   `il2m3_paint_albedo.png`, `il2m3_camo_normal.png`, `il2m3_camo_orm.png`,
+   `il2m3_camo_ao.png`, `imposter.png`, and `tools/blender/build_il2m3_skin.py`
+   are 100% original Iron Skies assets and are **Protected** (all rights
+   reserved; see `LICENSE-ASSETS.md` per ADR-0015). Skin depicts a 1944 Guards
+   Assault Aviation Regiment VVS 3-tone attack camouflage scheme (AMT-4 Green /
+   AMT-1 Light Brown / AMT-12 Dark Grey over AMT-7 Light Blue undersides,
+   outlined Soviet Red Stars, white tactical number "24" readable on both sides).
+
+3. Hero Cockpit (`il2m3_cockpit.glb`, Protected — ADR-0015):
+   `il2m3_cockpit.glb`, `il2m3_cockpit_parts.json`,
+   `art/aircraft/il2m3/cockpit_geometry.toml`, and
+   `tools/blender/build_il2m3_cockpit.py` are **Protected** (all rights
+   reserved; see `LICENSE-ASSETS.md` per ADR-0015).
