@@ -416,8 +416,8 @@ public static class SpitfireCockpitMotionModel
         // Luftwaffe (13)
         "bf109-f2", "bf109-g6", "bf109-k4", "fw190-a8", "fw190-d9", "bf110-g4",
         "ju88-a4", "he111-h16", "ju52-3m", "me262-a1a", "ar234-b2", "ho229-v3", "me163-b1a",
-        // VVS (2)
-        "la5fn", "yak9",
+        // VVS (3)
+        "la5fn", "yak9", "yak3",
     ];
 
     public enum CockpitLightingNation
@@ -648,6 +648,7 @@ public static class SpitfireCockpitMotionModel
             "wellington-bx" => (-0.310f, 0.450f, -5.920f),
             "ju52-3m" => (-0.310f, 1.290f, -2.160f),
             "la5fn" => (0.0f, 0.785f, 1.160f),
+            "yak3" => (0.0f, 0.680f, 0.820f),
             _ => (0.0f, 0.720f, 0.05f),
         };
 
@@ -718,6 +719,7 @@ public static class SpitfireCockpitMotionModel
             case "p47b":
             case "la5fn":
             case "yak9":
+            case "yak3":
                 return new CockpitLightPlacement(
                     BounceX: 0.0f, BounceY: ey + 0.075f, BounceZ: ez + 0.12f, BounceRange: 1.55f,
                     FloodX: ex, FloodY: ey - 0.17f, FloodZ: ez - 0.18f, FloodRange: 1.55f,

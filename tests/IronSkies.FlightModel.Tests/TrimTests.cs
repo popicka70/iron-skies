@@ -72,6 +72,7 @@ public sealed class TrimTests
     [InlineData("ar234-b2", false, true)]
     [InlineData("ho229-v3", false, true)]
     [InlineData("me163-b1a", false, true)]
+    [InlineData("yak3", false, false)]
     public void FlyableAircraft_HaveDocumentedTrimFit(
         string aircraftId, bool aileron, bool rudder)
     {
