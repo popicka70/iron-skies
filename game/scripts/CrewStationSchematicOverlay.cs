@@ -159,7 +159,7 @@ public sealed partial class CrewStationSchematicOverlay : Control
             float cy = plotY + (float)def.PlanformNormPos.Y * plotH;
             _slots[i] = new StationSlot
             {
-                Center = new Vector2(cx, cy),
+                Center = ClampToPlot(new Vector2(cx, cy), plotX, plotY, plotW, plotH),
                 LinkedMountIndex = def.LinkedMountIndex,
                 Kind = def.Kind,
                 Status = NodeStatus.AiReady,
@@ -168,11 +168,15 @@ public sealed partial class CrewStationSchematicOverlay : Control
             };
         }
 
-        // Deterministic gentle separation so coincident nose/chin or twin dorsal stations never overlap.
-        const float minDist = NodeRadius * 2.15f;
-        float minDistSq = minDist * minDist;
-        for (int pass = 0; pass < 4; pass++)
+        // Deterministic zero-alloc minimum-distance separation pass enforcing >= 2.55 * NodeRadius
+        // clearance (covering active/hover rings and gunner ammo bars) across dense multi-crew
+        // layouts such as the 11-station B-17G nose cluster (1/2/3/6 and 7/11).
+        const float minDist = NodeRadius * 2.55f;
+        const float minDistSq = minDist * minDist;
+        const int maxPasses = 16;
+        for (int pass = 0; pass < maxPasses; pass++)
         {
+            bool moved = false;
             for (int a = 0; a < _stationCount; a++)
             {
                 for (int b = a + 1; b < _stationCount; b++)
@@ -181,14 +185,21 @@ public sealed partial class CrewStationSchematicOverlay : Control
                     float d2 = delta.LengthSquared();
                     if (d2 < minDistSq)
                     {
-                        Vector2 dir = d2 > 1e-4f
-                            ? delta / MathF.Sqrt(d2)
-                            : new Vector2(0.0f, 1.0f);
-                        float push = (minDist - MathF.Sqrt(d2)) * 0.52f;
+                        float dist = d2 > 1e-4f ? MathF.Sqrt(d2) : 0.0f;
+                        Vector2 dir = dist > 1e-4f
+                            ? delta / dist
+                            : new Vector2(0.35f, 0.9367f);
+                        float push = (minDist - dist) * 0.52f;
                         _slots[a].Center = ClampToPlot(_slots[a].Center - dir * push, plotX, plotY, plotW, plotH);
                         _slots[b].Center = ClampToPlot(_slots[b].Center + dir * push, plotX, plotY, plotW, plotH);
+                        moved = true;
                     }
                 }
+            }
+
+            if (!moved)
+            {
+                break;
             }
         }
 
@@ -747,6 +758,6 @@ public sealed partial class CrewStationSchematicOverlay : Control
 
     private static Vector2 ClampToPlot(Vector2 p, float x, float y, float w, float h) =>
         new(
-            Mathf.Clamp(p.X, x + NodeRadius + 2.0f, x + w - NodeRadius - 2.0f),
-            Mathf.Clamp(p.Y, y + NodeRadius + 2.0f, y + h - NodeRadius - 6.0f));
+            Mathf.Clamp(p.X, x + NodeRadius + 3.0f, x + w - NodeRadius - 3.0f),
+            Mathf.Clamp(p.Y, y + NodeRadius + 3.0f, y + h - NodeRadius - 7.0f));
 }

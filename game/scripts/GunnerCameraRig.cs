@@ -430,8 +430,12 @@ public static class GunnerCameraRig
                 Mathf.Clamp((float)headPose.OffsetZM, -TrackOpenTrackForeAftClampM, TrackOpenTrackForeAftClampM));
         }
 
-        Basis localLook = baseLocalBasis
-            * new Basis(Vector3.Up, yaw)
+        // Apply yaw around aircraft-up before trackLocal.Basis so pitched observer datums (e.g.
+        // bf110-g4 radar_op pitched down onto the FuG 220b CRT scopes or c47 navigator_astrodome
+        // pitched down onto the collar/chart table) start looking directly at the authored target
+        // at neutral (0, 0) while keeping the horizon level when panning left or right.
+        Basis localLook = new Basis(Vector3.Up, yaw)
+            * baseLocalBasis
             * new Basis(Vector3.Right, pitch)
             * new Basis(Vector3.Back, roll);
 
