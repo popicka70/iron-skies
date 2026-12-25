@@ -105,6 +105,7 @@ from build_bf109 import (  # noqa: E402
     build_bf109_radiators,
     build_bf109_stowed_gear,
     build_bf109_tail,
+    build_bf109_trailing_fork_and_wheel,
     heal_fbx_wing_underside,
     prepare_bf109_fuselage,
 )
@@ -170,11 +171,12 @@ def rear_fairing_ring(count: int, inset: float, tuck: float) -> list[tuple[float
 
 # Static runway wheel contacts matching game/assets/aircraft/bf109-k4/aircraft.json:
 #   main: (1.00 fwd, +-1.20, -1.500 bottom) with R=0.330 m -> center Z=-1.170 m
-#   tail: (-4.00 aft, 0.0, -0.350 bottom) with R=0.130 m -> center Z=-0.220 m
+#   tail: (-4.00 aft, 0.0, -0.350 bottom) with R=0.145 m (290x110 mm K-4 retractable tyre) -> center Z=-0.205 m
 MAIN_WHEEL_POS = (1.20, 1.00, -1.170)
 MAIN_WHEEL_RADIUS = 0.330
-TAIL_WHEEL_POS = (0.0, -4.00, -0.220)
-TAIL_WHEEL_RADIUS = 0.130
+TAIL_WHEEL_POS = (0.0, -4.000, -0.205)
+TAIL_WHEEL_RADIUS = 0.145
+TAIL_WHEEL_HALF_WIDTH = 0.055
 
 # ---------------------------------------------------------------------------
 # Compatibility exports for build_bf109_k4_cockpit.py (preserved untouched)
@@ -1498,23 +1500,38 @@ def build_landing_gear(
         ])
     hw_parts.append(loft("TailWheelBayLiner", tw_liner_rings, exterior, mats["wheel_well"], cap_start=True, cap_end=True, split_angle_deg=30.0))
 
-    # K-4 High-Set Retractable Tail Landing Gear (`GearTail` -> `GearAssemblyTail` + `GearWheelTail`)
-    tail_pivot = Vector((0.0, -3.96, 0.14))
+    # K-4 High-Set Retractable Trailing Tail Landing Gear (`GearTail` -> `GearAssemblyTail` + `GearWheelTail`)
+    # Forward bay pivot at Y=-3.780 inside TailWheelBayLiner (Y in [-3.76, -4.16]), ~22.6 deg aft-raked
+    # upper strut + chrome oleo, ~46 deg aft-swept cast trailing fork (matching Messerschmitt_Bf_109_K-4_3-seiten_neu.jpg),
+    # and 290x110 mm wheel seated strictly on aircraft.json contact (Y=-4.000, Z_bottom=-0.350 m).
+    tail_pivot = Vector((0.0, -3.780, 0.115))
     tail_empty = empty("GearTail", tail_pivot, exterior)
     tail_wheel_center = Vector(TAIL_WHEEL_POS)
-    tail_fork_top = Vector((0.0, -3.99, -0.09))
 
-    # Sleek leather upper dust sleeve + chrome oleo + angled castoring fork
+    fork_angle_rad = math.radians(46.0)
+    yoke_dist = TAIL_WHEEL_RADIUS + 0.056
+    p_yoke = Vector((
+        0.0,
+        tail_wheel_center.y + yoke_dist * math.sin(fork_angle_rad),
+        tail_wheel_center.z + yoke_dist * math.cos(fork_angle_rad),
+    ))
+    strut_vec = p_yoke - tail_pivot
+    strut_len = strut_vec.length
+    u_strut = strut_vec / strut_len  # ~22.6 deg aft from vertical
+    p_oleo_top = tail_pivot + (strut_len * 0.64) * u_strut
+    p_collar_exit = tail_pivot + (strut_len * 0.34) * u_strut
+
+    fork_parts, tw_parts = build_bf109_trailing_fork_and_wheel(
+        p_yoke, u_strut, tail_wheel_center, TAIL_WHEEL_RADIUS, TAIL_WHEEL_HALF_WIDTH, 0.029, mats, exterior
+    )
+
+    # Retractable K-4 strut casing (RLM 02 painted upper tube + bay dust collar + chrome lower oleo + trailing fork)
     tail_upper_parts = [
-        cylinder_between("GearTailLeg", tail_pivot, (0.0, -3.98, -0.01), 0.032, exterior, mats["leather"], vertices=14),
-        cylinder_between("GearTailOleo", (0.0, -3.98, 0.00), tail_fork_top, 0.024, exterior, mats["chrome"], vertices=14),
-        cylinder("GearTailYoke", tail_fork_top, 0.032, 0.032, exterior, mats["metal_strut"], axis=(0.0, 0.0, 1.0), vertices=14),
-        cylinder_between("GearTailForkCrownL", tail_fork_top, (-0.050, -3.995, -0.12), 0.014, exterior, mats["metal_strut"], vertices=10),
-        cylinder_between("GearTailForkCrownR", tail_fork_top, (0.050, -3.995, -0.12), 0.014, exterior, mats["metal_strut"], vertices=10),
-        cylinder_between("GearTailForkL", (-0.050, -3.995, -0.12), (-0.050, tail_wheel_center.y, tail_wheel_center.z), 0.012, exterior, mats["metal_strut"], vertices=10),
-        cylinder_between("GearTailForkR", (0.050, -3.995, -0.12), (0.050, tail_wheel_center.y, tail_wheel_center.z), 0.012, exterior, mats["metal_strut"], vertices=10),
-        cylinder_between("GearTailAxle", (-0.056, tail_wheel_center.y, tail_wheel_center.z), (0.056, tail_wheel_center.y, tail_wheel_center.z), 0.014, exterior, mats["metal_strut"], vertices=10),
-    ]
+        cylinder_between("GearTailBayGaiter", tail_pivot, p_collar_exit, 0.032, exterior, mats["leather"], vertices=14),
+        cylinder_between("GearTailLeg", p_collar_exit - 0.008 * u_strut, p_oleo_top, 0.027, exterior, mats["metal_strut"], vertices=14),
+        cylinder("GearTailSealRing", p_oleo_top, 0.030, 0.012, exterior, mats["dark"], axis=u_strut, vertices=14),
+        cylinder_between("GearTailOleo", p_oleo_top - 0.006 * u_strut, p_yoke, 0.021, exterior, mats["chrome"], vertices=14),
+    ] + fork_parts
     # Slender curved open clamshell bay doors swung cleanly outward along bay flanks (never obscuring strut!)
     tw_door_stations = [
         # (y, hinge_x_abs, hinge_z, depth, thick)
@@ -1560,45 +1577,6 @@ def build_landing_gear(
 
     tail_wheel_empty = empty("GearWheelTail", tail_wheel_center, exterior)
     parent_keep(tail_wheel_empty, tail_empty)
-    _tw_verts: list[Vector] = []
-    _tw_faces: list[tuple[int, ...]] = []
-    _r_inner, _r_outer = 0.062, TAIL_WHEEL_RADIUS
-    _r_mid = 0.5 * (_r_inner + _r_outer)
-    _r_tube = 0.5 * (_r_outer - _r_inner)
-    _prof = [
-        (0.036, _r_inner),
-        (0.040, _r_mid - 0.5 * _r_tube),
-        (0.032, _r_mid + 0.45 * _r_tube),
-        (0.018, _r_outer - 0.004),
-        (0.000, _r_outer),
-        (-0.018, _r_outer - 0.004),
-        (-0.032, _r_mid + 0.45 * _r_tube),
-        (-0.040, _r_mid - 0.5 * _r_tube),
-        (-0.036, _r_inner),
-    ]
-    _n_seg, _n_p = 24, len(_prof)
-    for _si in range(_n_seg):
-        _ang = math.tau * _si / _n_seg
-        _cy, _cz = math.cos(_ang), math.sin(_ang)
-        for _px, _pr in _prof:
-            _tw_verts.append(Vector((
-                tail_wheel_center.x + _px,
-                tail_wheel_center.y + _pr * _cy,
-                tail_wheel_center.z + _pr * _cz,
-            )))
-    for _si in range(_n_seg):
-        _sn = (_si + 1) % _n_seg
-        for _pi in range(_n_p - 1):
-            _tw_faces.append((
-                _si * _n_p + _pi,
-                _sn * _n_p + _pi,
-                _sn * _n_p + _pi + 1,
-                _si * _n_p + _pi + 1,
-            ))
-    tw_parts = [
-        mesh_object("TailTyre", _tw_verts, _tw_faces, exterior, mats["tyre"], smooth=True, split_angle_deg=55.0),
-        cylinder("TailHub", tail_wheel_center, 0.064, 0.076, exterior, mats["metal_hub"], axis=(1.0, 0.0, 0.0), vertices=24),
-    ]
     tail_wheel_mesh = join_meshes("GearTyreHubTail", tw_parts, exterior)
     repivot_and_parent(tail_wheel_mesh, tail_wheel_center, tail_wheel_empty)
     return hw_parts
