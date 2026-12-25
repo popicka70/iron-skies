@@ -1759,9 +1759,10 @@ def build_canopy(c: Me262ShowcaseCockpit, ext: dict) -> None:
                             lambda _p, s=side: Vector((-s * 0.85, 0.0, -0.45)).normalized(),
                             "frame", split_deg=26.0, flange_mat="flange", flange_edges=(3, 4, 5, 6))
             shadows.append(c.tube(f"{seg_name}{sfx} shadow", sh_pts, .005, "frame", 2))
-            # Rubber bead between glass edge and rail: without it a 2-3 mm slit shows daylight.
-            seal = [_clamp_inside_hull(*p, ext["hull_bvh"], margin=.0055) for p in s_pts]
-            c.tube(f"Glazing seal {seg_name}{sfx}", seal, .0045, "rubber", 2)
+            # Rubber bead between glass edge and rail: without it a 2-7 mm slit shows daylight.
+            bead = .0065 if seg_name == "HoodSill" else .0045
+            seal = [_clamp_inside_hull(*p, ext["hull_bvh"], margin=bead + .001) for p in s_pts]
+            c.tube(f"Glazing seal {seg_name}{sfx}", seal, bead, "rubber", 2)
 
     # Starboard hinged canopy bearings (Me 262 hood opens sideways to starboard!) + port lock handle
     for hy in (-0.82, -0.26):
