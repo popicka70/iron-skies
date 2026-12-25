@@ -107,4 +107,22 @@ public static partial class FleetExteriorKinematicsModel
         thirdWheel: W(0.210f),
         flapLeft: H(0.9936f, -0.0249f, 0.1100f),
         flapMaxDeg: 45.0f);
+
+    // Petlyakov Pe-2FT (twin Klimov VK-105PF dive bomber; twin endplate vertical fins/rudders
+    // with vertical hinge at X=+-2.500 m, tapered wing ailerons/flaps, split elevators, concentric
+    // wheels at origin, fixed multi-pane greenhouse canopy).
+    private static readonly KinematicsProfile ProfilePe2 = BuildProfile(
+        aileronUpDeg: 22.0f, aileronDownDeg: 18.0f,
+        elevatorUpDeg: 25.0f, elevatorDownDeg: 20.0f,
+        rudderMaxDeg: 25.0f,
+        hasTwinRudder: true,
+        slidingCanopyTravelM: 0.0f,
+        aileronLeft: H(0.9882f, -0.0905f, 0.1239f),
+        elevatorLeft: H(0.9958f, -0.0896f, 0.0174f),
+        rudderLeftOrSingle: H(0.0f, 1.0f, 0.0f),
+        radiator: RadiatorSpec.None,
+        mainWheelLeft: W(0.450f),
+        thirdWheel: W(0.230f),
+        flapLeft: H(0.9868f, -0.0916f, 0.1339f),
+        flapMaxDeg: 45.0f);
 }

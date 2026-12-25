@@ -68,6 +68,7 @@ case "$aircraft" in
   me163-b1a) hero="Me 163 B-1a Komet" ;;
   ho229-v3) hero="Horten Ho 229 V3" ;;
   wellington-bx) hero="Wellington B Mk X" ;;
+  pe2) hero="Petlyakov Pe-2FT" ;;
   hurricane-mk2b) hero="Hurricane Mk IIb" ;;
   yak9) hero="Yak-9D" ;;
   il2m3) hero="Ilyushin Il-2M3" ;;

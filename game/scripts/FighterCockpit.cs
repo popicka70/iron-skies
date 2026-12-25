@@ -9,7 +9,7 @@ namespace IronSkies.Game;
 /// <summary>Render-only telemetry for individual fighter instrument fits.</summary>
 internal sealed class FighterCockpit
 {
-    internal enum Fit { Bf109, Bf109K4, Komet, Fw190, Fw190D9, Mustang, Thunderbolt, Typhoon, Me262, Lightning, Airacobra, Mosquito, Wellington, Bf110, Ar234, Havoc, Ju88, Mitchell, Marauder, He111, Skytrain, Fortress, Liberator, Lancaster, Halifax, TanteJu, VvsFighter }
+    internal enum Fit { Bf109, Bf109K4, Komet, Fw190, Fw190D9, Mustang, Thunderbolt, Typhoon, Me262, Lightning, Airacobra, Mosquito, Wellington, Bf110, Ar234, Havoc, Ju88, Mitchell, Marauder, He111, Skytrain, Fortress, Liberator, Lancaster, Halifax, TanteJu, VvsFighter, VvsTwin }
 
     private static readonly double[] SpeedMarks = [100, 150, 200, 300, 400, 500, 600, 700, 750];
     private static readonly float[] SpeedAngles = [-144, -132, -110, -60, -8, 44, 94, 132, 150];
@@ -206,6 +206,7 @@ internal sealed class FighterCockpit
             "yak9" => (Fit.VvsFighter, "Yakovlev Yak-9D"),
             "yak3" => (Fit.VvsFighter, "Yakovlev Yak-3"),
             "il2m3" => (Fit.VvsFighter, "Ilyushin Il-2M3"),
+            "pe2" => (Fit.VvsTwin, "Petlyakov Pe-2FT"),
             _ => throw new ArgumentOutOfRangeException(nameof(aircraftId), aircraftId, "No fighter cockpit fit"),
         };
         string path = $"res://assets/aircraft/{aircraftId}/model/{aircraftId}_cockpit.glb";
@@ -225,7 +226,7 @@ internal sealed class FighterCockpit
             Fit.Thunderbolt => [.. CommonMovingNodes, .. ThunderboltMovingNodes],
             Fit.Typhoon => [.. CommonMovingNodes, .. TyphoonMovingNodes],
             Fit.Me262 or Fit.Ar234 => Me262MovingNodes,
-            Fit.Lightning or Fit.Mosquito or Fit.Wellington or Fit.Bf110 or Fit.Ju88 or Fit.He111 => PistonTwinMovingNodes,
+            Fit.Lightning or Fit.Mosquito or Fit.Wellington or Fit.Bf110 or Fit.Ju88 or Fit.He111 or Fit.VvsTwin => PistonTwinMovingNodes,
             Fit.Mitchell or Fit.Marauder or Fit.Havoc or Fit.Skytrain => TwinUtilityMovingNodes,
             Fit.TanteJu => PistonTriMovingNodes,
             Fit.Fortress or Fit.Liberator => UsBomberMovingNodes,
@@ -649,7 +650,7 @@ internal sealed class FighterCockpit
             return;
         }
 
-        if (_fit is Fit.Lightning or Fit.Mosquito or Fit.Wellington or Fit.Bf110 or Fit.Havoc or Fit.Ju88 or Fit.Mitchell or Fit.Marauder or Fit.He111 or Fit.Skytrain)
+        if (_fit is Fit.Lightning or Fit.Mosquito or Fit.Wellington or Fit.Bf110 or Fit.Havoc or Fit.Ju88 or Fit.Mitchell or Fit.Marauder or Fit.He111 or Fit.Skytrain or Fit.VvsTwin)
         {
             UpdatePistonEngine(sim, 0, "Left");
             UpdatePistonEngine(sim, 1, "Right");
@@ -908,12 +909,13 @@ internal sealed class FighterCockpit
             {
                 Fit.Mosquito or Fit.Lancaster or Fit.Halifax or Fit.Wellington => Linear((map - 29.92126) * 0.491154, -4, 20),
                 Fit.Bf110 or Fit.Ju88 or Fit.He111 => Linear(map * (3386.389 / 98066.5), 0.6, 1.8),
+                Fit.VvsTwin => Linear(map * 25.4, 300, 1200),
                 Fit.Havoc or Fit.Mitchell or Fit.Marauder or Fit.Skytrain or Fit.Fortress or Fit.Liberator => Linear(map, 10, 60),
                 _ => Linear(map, 10, 80),
             });
             SetAngle("NeedleCoolant" + side, _fit is Fit.Havoc or Fit.Mitchell or Fit.Marauder or Fit.Skytrain or Fit.Fortress or Fit.Liberator or Fit.Halifax or Fit.Wellington
                 ? Linear(sim.EngineCoolantAt(index) * 2.15, 0, 300)
-                : he111
+                : he111 || _fit == Fit.VvsTwin
                     ? Linear(sim.EngineCoolantAt(index), 0, 120)
                     : ju88
                         ? Linear(sim.EngineCoolantAt(index), 50, 130)

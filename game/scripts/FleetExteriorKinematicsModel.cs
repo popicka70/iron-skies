@@ -187,7 +187,7 @@ public static partial class FleetExteriorKinematicsModel
             or "bf109-f2" or "bf109-g6" or "bf109-k4" or "bf110-g4" or "c47"
             or "fw190-a8" or "fw190-d9" or "halifax-b3" or "he111-h16"
             or "ju52-3m" or "ju88-a4" or "lancaster-b1" or "me262-a1a"
-            or "mosquito-fb6" or "p38j" or "p39q" or "p47b" or "p47d-25" or "p51d-25"
+            or "mosquito-fb6" or "p38j" or "p39q" or "p47b" or "p47d-25" or "p51d-25" or "pe2"
             or "hurricane-mk2b" or "il2m3" or "la5fn" or "yak9" or "yak3" or "spitfire-mk14" or "spitfire-mk2a" or "tempest-v" or "typhoon-1b" or "wellington-bx" or "ho229-v3" or "me163-b1a" => true,
         _ => false,
     };
@@ -848,6 +848,7 @@ public static partial class FleetExteriorKinematicsModel
         "me163-b1a" => ProfileMe163b1a,
         "la5fn" => ProfileLa5fn,
         "yak3" => ProfileYak3,
+        "pe2" => ProfilePe2,
         _ => DefaultProfile,
     };
 

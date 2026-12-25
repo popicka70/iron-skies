@@ -32,6 +32,7 @@ public sealed partial class AircraftVisual : Node3D
         "lancaster-b1" => 1.98f,
         "halifax-b3" => 1.98f,
         "wellington-bx" => 1.78f,
+        "pe2" => 1.564f,
         "mosquito-fb6" => 1.905f,
         "he111-h16" => 1.75f,
         "bf110-g4" => 1.70f,
