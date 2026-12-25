@@ -50,8 +50,8 @@ def _local(node: dict) -> np.ndarray:
     return m
 
 
-def load(path: Path) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """World triangles, culled flag, node name per triangle."""
+def load(path: Path, skip: tuple[str, ...] = SKIP, skip_tree: tuple[str, ...] = ()) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """World triangles, culled flag, node name per triangle; ``skip_tree`` also drops the children."""
     raw = path.read_bytes()
     size = struct.unpack_from("<I", raw, 12)[0]
     gltf = json.loads(raw[20:20 + size])
@@ -70,7 +70,9 @@ def load(path: Path) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         node = gltf["nodes"][i]
         world = parent @ _local(node)
         name = node.get("name", "")
-        if "mesh" in node and not any(s in name for s in SKIP):
+        if any(s in name for s in skip_tree):
+            return
+        if "mesh" in node and not any(s in name for s in skip):
             for prim in gltf["meshes"][node["mesh"]]["primitives"]:
                 mat = gltf["materials"][prim["material"]] if "material" in prim else {}
                 v = accessor(prim["attributes"]["POSITION"]) @ world[:3, :3].T + world[:3, 3]
