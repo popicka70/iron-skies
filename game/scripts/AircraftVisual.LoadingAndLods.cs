@@ -23,7 +23,8 @@ public sealed partial class AircraftVisual : Node3D
             "ElevatorL", "ElevatorR", "Rudder", "RudderL", "RudderR",
             "DragRudderUpperL", "DragRudderUpperR", "DragRudderLowerL", "DragRudderLowerR",
             "GearMainL",
-            "GearMainR", "GearTail", "GearOleoL", "GearOleoR", "GearOleoPistonL", "GearOleoPistonR",
+            "GearMainR", "GearTail", "GearStowedL", "GearStowedR", "GearStowedTail",
+            "GearOleoL", "GearOleoR", "GearOleoPistonL", "GearOleoPistonR",
             "GearWheelL", "GearWheelR", "GearWheelTail", "GearTailWheel", "GearNoseWheel",
             "GearTyreMainL", "GearTyreMainR", "GearTyreTail",
             "GearTyreHubL", "GearTyreHubR", "GearTyreHubTail",
@@ -556,23 +557,12 @@ public sealed partial class AircraftVisual : Node3D
         }
         if (_model is not null
             && !_useShowcaseExterior
-            && _aircraftId is not ("b24j" or "halifax-b3" or "mosquito-fb6" or "me262-a1a"))
+            && _aircraftId is not ("b24j" or "halifax-b3" or "mosquito-fb6"))
         {
-            BindGenericGear(_model);
+            BindFleetGear(_model);
         }
         RegisterBombBayCutaways();
         DiscoverCrewStationExteriorNodes(_model, clearExisting: true);
-    }
-
-    private void BindGenericGear(Node3D model)
-    {
-        var left = model.FindChild("GearMainL", true, false) as Node3D;
-        var right = model.FindChild("GearMainR", true, false) as Node3D;
-        var tail = model.FindChild("GearTail", true, false) as Node3D;
-        if (left is not null || right is not null || tail is not null)
-        {
-            _genericGearLods.Add((left, right, tail));
-        }
     }
 
     private static ShaderMaterial GetOrCreateExteriorCanopyMaterial(string aircraftId)
@@ -768,17 +758,13 @@ public sealed partial class AircraftVisual : Node3D
             {
                 BindAftFoldingGear(lod);
             }
-            else if (_aircraftId == "me262-a1a")
-            {
-                BindMe262Gear(lod);
-            }
             else if (_useShowcaseExterior)
             {
                 BindSpitfireExterior(lod);
             }
             else
             {
-                BindGenericGear(lod);
+                BindFleetGear(lod);
             }
 
             if (_useFleetLivingExterior)
