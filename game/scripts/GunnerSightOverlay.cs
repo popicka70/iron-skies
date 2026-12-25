@@ -123,7 +123,11 @@ public sealed partial class GunnerSightOverlay : CanvasLayer
     private string _txtRangeNormal = "RANGE: 650 m";
     private string _txtRangeLong = "RANGE: 1000 m";
     private string _txtHintGunner = "LMB Fire · RMB Sight · MMB Look · F7/1-0 Switch · Shift+R Reload · Ctrl+C Crew · F1 Pilot";
+    private string _txtHintGunnerLine1 = "LMB Fire · RMB Sight · MMB Look · F7/1-0 Switch";
+    private string _txtHintGunnerLine2 = "Shift+R Reload · Ctrl+C Crew · F1 Pilot";
     private string _txtHintObserver = "MMB/Mouse Look · F7/1-0 Switch · Ctrl+C Crew · F1 Pilot";
+    private string _txtHintObserverLine1 = "MMB/Mouse Look · F7/1-0 Switch";
+    private string _txtHintObserverLine2 = "Ctrl+C Crew · F1 Pilot";
 
     private sealed partial class SightCanvas : Control
     {
@@ -239,6 +243,79 @@ public sealed partial class GunnerSightOverlay : CanvasLayer
         _txtHintObserver = TrOrDefault(
             "crew.hud.hint_observer",
             "MMB/Mouse Look · F7/1-0 Switch · Ctrl+C Crew · F1 Pilot");
+        SplitHintIntoBalancedLines(_txtHintGunner, out _txtHintGunnerLine1, out _txtHintGunnerLine2);
+        SplitHintIntoBalancedLines(_txtHintObserver, out _txtHintObserverLine1, out _txtHintObserverLine2);
+    }
+
+    private static void SplitHintIntoBalancedLines(string hint, out string line1, out string line2)
+    {
+        if (string.IsNullOrWhiteSpace(hint))
+        {
+            line1 = string.Empty;
+            line2 = string.Empty;
+            return;
+        }
+
+        string trimmed = hint.Trim();
+        const string sep = " · ";
+        int bestIdx = -1;
+        int bestMaxLen = int.MaxValue;
+        int search = 0;
+        while (search < trimmed.Length)
+        {
+            int idx = trimmed.IndexOf(sep, search, StringComparison.Ordinal);
+            if (idx < 0)
+            {
+                break;
+            }
+
+            int leftLen = idx;
+            int rightLen = trimmed.Length - (idx + sep.Length);
+            int maxLen = Math.Max(leftLen, rightLen);
+            if (maxLen < bestMaxLen)
+            {
+                bestMaxLen = maxLen;
+                bestIdx = idx;
+            }
+
+            search = idx + sep.Length;
+        }
+
+        if (bestIdx > 0)
+        {
+            line1 = trimmed.Substring(0, bestIdx).TrimEnd();
+            line2 = trimmed.Substring(bestIdx + sep.Length).TrimStart();
+            return;
+        }
+
+        if (trimmed.Length > 44)
+        {
+            int mid = trimmed.Length / 2;
+            int spaceIdx = -1;
+            int bestDist = int.MaxValue;
+            for (int i = 1; i < trimmed.Length - 1; i++)
+            {
+                if (trimmed[i] == ' ')
+                {
+                    int d = Math.Abs(i - mid);
+                    if (d < bestDist)
+                    {
+                        bestDist = d;
+                        spaceIdx = i;
+                    }
+                }
+            }
+
+            if (spaceIdx > 0)
+            {
+                line1 = trimmed.Substring(0, spaceIdx).TrimEnd();
+                line2 = trimmed.Substring(spaceIdx + 1).TrimStart();
+                return;
+            }
+        }
+
+        line1 = trimmed;
+        line2 = string.Empty;
     }
 
     private static string TrOrDefault(string key, string fallback) =>
@@ -476,31 +553,89 @@ public sealed partial class GunnerSightOverlay : CanvasLayer
         DrawArcBars(c, center, outerR);
     }
 
+    private float MeasureTextWidth(string text, int fontSize) =>
+        string.IsNullOrEmpty(text)
+            ? 0.0f
+            : _font.GetStringSize(text, HorizontalAlignment.Left, -1.0f, fontSize).X;
+
     private void DrawStationPlaqueAndBadges(Control c)
     {
         float scale = Mathf.Clamp(GameSettings.HudScale, 0.8f, 1.35f);
         float marginX = 18.0f;
         float topY = 74.0f;
-        float boxW = (_state.IsObserverStation ? 276.0f : 316.0f) * scale;
-        float boxH = (_state.IsObserverStation ? 44.0f : 80.0f) * scale;
-        var plaque = new Rect2(marginX, topY, boxW, boxH);
-
-        c.DrawRect(plaque, PanelBg, filled: true);
-        c.DrawRect(plaque, _state.IsFiring ? SightAmber : PanelBorder, filled: false, width: 1.3f);
-
         float pad = 10.0f * scale;
         int titleSize = Mathf.Max(11, Mathf.RoundToInt(13.0f * scale));
         int bodySize = Mathf.Max(10, Mathf.RoundToInt(11.0f * scale));
         int smallSize = Mathf.Max(9, Mathf.RoundToInt(9.5f * scale));
 
+        float availViewportW = Mathf.Max(160.0f, c.Size.X - marginX * 2.0f);
+        float maxPlaqueW = Mathf.Min(availViewportW, Mathf.Max(260.0f * scale, c.Size.X * 0.48f));
+        float minBoxW = Mathf.Min((_state.IsObserverStation ? 276.0f : 316.0f) * scale, maxPlaqueW);
+
+        float stationW = MeasureTextWidth(_txtStation, titleSize);
+        float pillW = 0.0f;
+        float heatBarW = 68.0f * scale;
+        float ammoW = 0.0f;
+        bool useTwoHintLines;
+        float neededInnerW;
+
+        if (!_state.IsObserverStation)
+        {
+            float modeMaxW = Mathf.Max(
+                MeasureTextWidth(_txtModeTrack, smallSize),
+                MeasureTextWidth(_txtModeAds, smallSize));
+            pillW = Mathf.Max(56.0f * scale, Mathf.Ceil(modeMaxW + 14.0f * scale));
+            float row1W = stationW + 10.0f * scale + pillW;
+
+            float weaponW = MeasureTextWidth(_txtWeapon, bodySize);
+            ammoW = MeasureTextWidth(_txtAmmo, bodySize);
+            float row2W = weaponW + (ammoW > 0.0f ? 14.0f * scale + ammoW : 0.0f);
+
+            float aiW = MeasureTextWidth(_txtAiStatus, smallSize);
+            float row3W = aiW + 12.0f * scale + heatBarW;
+
+            useTwoHintLines = !string.IsNullOrEmpty(_txtHintGunnerLine2);
+            float hintW = useTwoHintLines
+                ? Mathf.Max(
+                    MeasureTextWidth(_txtHintGunnerLine1, smallSize),
+                    MeasureTextWidth(_txtHintGunnerLine2, smallSize))
+                : MeasureTextWidth(_txtHintGunner, smallSize);
+
+            neededInnerW = Mathf.Max(Mathf.Max(row1W, row2W), Mathf.Max(row3W, hintW));
+        }
+        else
+        {
+            float singleObsW = MeasureTextWidth(_txtHintObserver, smallSize);
+            bool fitsOneLine = singleObsW + pad * 2.0f + 4.0f * scale <= maxPlaqueW;
+            useTwoHintLines = !fitsOneLine && !string.IsNullOrEmpty(_txtHintObserverLine2);
+            float hintW = useTwoHintLines
+                ? Mathf.Max(
+                    MeasureTextWidth(_txtHintObserverLine1, smallSize),
+                    MeasureTextWidth(_txtHintObserverLine2, smallSize))
+                : singleObsW;
+            neededInnerW = Mathf.Max(stationW, hintW);
+        }
+
+        float boxW = Mathf.Clamp(
+            Mathf.Ceil(neededInnerW + pad * 2.0f + 4.0f * scale),
+            minBoxW,
+            maxPlaqueW);
+        float boxH = _state.IsObserverStation
+            ? (useTwoHintLines ? 56.0f : 44.0f) * scale
+            : (useTwoHintLines ? 91.0f : 79.0f) * scale;
+        var plaque = new Rect2(marginX, topY, boxW, boxH);
+        float innerW = Mathf.Max(40.0f, boxW - pad * 2.0f);
+
+        c.DrawRect(plaque, PanelBg, filled: true);
+        c.DrawRect(plaque, _state.IsFiring ? SightAmber : PanelBorder, filled: false, width: 1.3f);
+
         // Row 1: Localized station name + TRACK/SIGHT mode badge pill.
-        float pillW = _state.IsObserverStation ? 0.0f : 56.0f * scale;
         c.DrawString(
             _font,
             new Vector2(plaque.Position.X + pad, plaque.Position.Y + 17.0f * scale),
             _txtStation,
             HorizontalAlignment.Left,
-            boxW - pad * 2.0f - pillW - 6.0f * scale,
+            Mathf.Max(40.0f, innerW - (_state.IsObserverStation ? 0.0f : pillW + 6.0f * scale)),
             titleSize,
             TextPrimary);
 
@@ -525,12 +660,13 @@ public sealed partial class GunnerSightOverlay : CanvasLayer
 
             // Row 2: Weapon name (left) and magazine/belt ammo (right).
             float row2Y = plaque.Position.Y + 35.0f * scale;
+            float weaponMaxW = Mathf.Max(40.0f, innerW - (ammoW > 0.0f ? ammoW + 8.0f * scale : 0.0f));
             c.DrawString(
                 _font,
                 new Vector2(plaque.Position.X + pad, row2Y),
                 _txtWeapon,
                 HorizontalAlignment.Left,
-                boxW * 0.52f,
+                weaponMaxW,
                 bodySize,
                 TextMuted);
 
@@ -543,20 +679,19 @@ public sealed partial class GunnerSightOverlay : CanvasLayer
                 new Vector2(plaque.Position.X + pad, row2Y),
                 _txtAmmo,
                 HorizontalAlignment.Right,
-                boxW - pad * 2.0f,
+                innerW,
                 bodySize,
                 ammoCol);
 
             // Row 3: AI ROE / Range status + subtle barrel thermal gauge.
             float row3Y = plaque.Position.Y + 52.0f * scale;
             Color aiCol = _state.AiRoe == GunnerRoe.HoldFire ? RoeHoldCol : TextMuted;
-            float heatBarW = 68.0f * scale;
             c.DrawString(
                 _font,
                 new Vector2(plaque.Position.X + pad, row3Y),
                 _txtAiStatus,
                 HorizontalAlignment.Left,
-                boxW - pad * 2.0f - heatBarW - 8.0f * scale,
+                Mathf.Max(40.0f, innerW - heatBarW - 8.0f * scale),
                 smallSize,
                 aiCol);
 
@@ -576,13 +711,54 @@ public sealed partial class GunnerSightOverlay : CanvasLayer
             }
             c.DrawRect(heatRect, PanelBorder, filled: false, width: 0.9f);
 
-            // Row 4: Compact localized controls hint.
+            // Row 4: Compact localized controls hint (wrapped cleanly onto 2 balanced lines so zero text clips).
+            if (useTwoHintLines)
+            {
+                c.DrawString(
+                    _font,
+                    new Vector2(plaque.Position.X + pad, plaque.Position.Y + 69.0f * scale),
+                    _txtHintGunnerLine1,
+                    HorizontalAlignment.Left,
+                    innerW,
+                    smallSize,
+                    TextMuted);
+                c.DrawString(
+                    _font,
+                    new Vector2(plaque.Position.X + pad, plaque.Position.Y + 82.0f * scale),
+                    _txtHintGunnerLine2,
+                    HorizontalAlignment.Left,
+                    innerW,
+                    smallSize,
+                    TextMuted);
+            }
+            else
+            {
+                c.DrawString(
+                    _font,
+                    new Vector2(plaque.Position.X + pad, plaque.Position.Y + 70.0f * scale),
+                    _txtHintGunner,
+                    HorizontalAlignment.Left,
+                    innerW,
+                    smallSize,
+                    TextMuted);
+            }
+        }
+        else if (useTwoHintLines)
+        {
             c.DrawString(
                 _font,
-                new Vector2(plaque.Position.X + pad, plaque.Position.Y + 71.0f * scale),
-                _txtHintGunner,
+                new Vector2(plaque.Position.X + pad, plaque.Position.Y + 34.0f * scale),
+                _txtHintObserverLine1,
                 HorizontalAlignment.Left,
-                boxW - pad * 2.0f,
+                innerW,
+                smallSize,
+                TextMuted);
+            c.DrawString(
+                _font,
+                new Vector2(plaque.Position.X + pad, plaque.Position.Y + 47.0f * scale),
+                _txtHintObserverLine2,
+                HorizontalAlignment.Left,
+                innerW,
                 smallSize,
                 TextMuted);
         }
@@ -593,7 +769,7 @@ public sealed partial class GunnerSightOverlay : CanvasLayer
                 new Vector2(plaque.Position.X + pad, plaque.Position.Y + 35.0f * scale),
                 _txtHintObserver,
                 HorizontalAlignment.Left,
-                boxW - pad * 2.0f,
+                innerW,
                 smallSize,
                 TextMuted);
         }
@@ -605,19 +781,19 @@ public sealed partial class GunnerSightOverlay : CanvasLayer
 
         if (_state.CrewState == GunnerState.Killed)
         {
-            DrawLeftBadge(c, marginX, badgeY, boxW, scale, _txtCrewKia, TextPrimary, WarnBg, BoreBlocked, -1.0f, BoreBlocked);
+            DrawLeftBadge(c, marginX, badgeY, boxW, maxPlaqueW, scale, _txtCrewKia, TextPrimary, WarnBg, BoreBlocked, -1.0f, BoreBlocked);
             badgeY += badgeStep;
         }
         else if (_state.CrewState == GunnerState.Wounded)
         {
-            DrawLeftBadge(c, marginX, badgeY, boxW, scale, _txtCrewWounded, SightAmber, AmberBg, SightAmber, -1.0f, SightAmber);
+            DrawLeftBadge(c, marginX, badgeY, boxW, maxPlaqueW, scale, _txtCrewWounded, SightAmber, AmberBg, SightAmber, -1.0f, SightAmber);
             badgeY += badgeStep;
         }
 
         if (!_state.IsObserverStation && _state.IsOverheated)
         {
             DrawLeftBadge(
-                c, marginX, badgeY, boxW, scale, _txtOverheat, TextPrimary, WarnBg, HeatHot,
+                c, marginX, badgeY, boxW, maxPlaqueW, scale, _txtOverheat, TextPrimary, WarnBg, HeatHot,
                 Mathf.Clamp(_state.BarrelHeat, 0.0f, 1.0f), HeatHot);
             badgeY += badgeStep;
         }
@@ -625,7 +801,7 @@ public sealed partial class GunnerSightOverlay : CanvasLayer
         if (!_state.IsObserverStation && _state.IsReloading)
         {
             DrawLeftBadge(
-                c, marginX, badgeY, boxW, scale, _txtReloading, TextPrimary, AmberBg, SightAmber,
+                c, marginX, badgeY, boxW, maxPlaqueW, scale, _txtReloading, TextPrimary, AmberBg, SightAmber,
                 Mathf.Clamp(_state.ReloadProgress, 0.0f, 1.0f), SightAmber);
             badgeY += badgeStep;
         }
@@ -634,7 +810,7 @@ public sealed partial class GunnerSightOverlay : CanvasLayer
         {
             Color border = _state.TriggerBlockedByCutout ? BoreBlocked : SightAmber;
             Color bg = _state.TriggerBlockedByCutout ? WarnBg : AmberBg;
-            DrawLeftBadge(c, marginX, badgeY, boxW, scale, _txtCutout, TextPrimary, bg, border, -1.0f, border);
+            DrawLeftBadge(c, marginX, badgeY, boxW, maxPlaqueW, scale, _txtCutout, TextPrimary, bg, border, -1.0f, border);
         }
     }
 
@@ -642,7 +818,8 @@ public sealed partial class GunnerSightOverlay : CanvasLayer
         Control c,
         float x,
         float y,
-        float w,
+        float minW,
+        float maxW,
         float scale,
         string text,
         Color fg,
@@ -656,22 +833,25 @@ public sealed partial class GunnerSightOverlay : CanvasLayer
             return;
         }
 
-        float h = 21.0f * scale;
-        var rect = new Rect2(x, y, w, h);
-        c.DrawRect(rect, bg, filled: true);
-        c.DrawRect(rect, border, filled: false, width: 1.3f);
-
         int fontSize = Mathf.Max(10, Mathf.RoundToInt(11.0f * scale));
         float pad = 10.0f * scale;
         bool hasBar = progressNorm >= 0.0f;
         float barW = hasBar ? 86.0f * scale : 0.0f;
+        float textW = MeasureTextWidth(text, fontSize);
+        float neededW = Mathf.Ceil(textW + pad * 2.0f + (hasBar ? barW + 10.0f * scale : 0.0f) + 4.0f * scale);
+        float w = Mathf.Clamp(Mathf.Max(minW, neededW), minW, Mathf.Max(minW, maxW));
+
+        float h = 21.0f * scale;
+        var rect = new Rect2(x, y, w, h);
+        c.DrawRect(rect, bg, filled: true);
+        c.DrawRect(rect, border, filled: false, width: 1.3f);
 
         c.DrawString(
             _font,
             new Vector2(rect.Position.X + pad, rect.Position.Y + 14.5f * scale),
             text,
             HorizontalAlignment.Left,
-            w - pad * 2.0f - barW - (hasBar ? 8.0f * scale : 0.0f),
+            Mathf.Max(40.0f, w - pad * 2.0f - barW - (hasBar ? 8.0f * scale : 0.0f)),
             fontSize,
             fg);
 

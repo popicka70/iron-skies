@@ -141,9 +141,11 @@ public sealed partial class AircraftVisual : Node3D
     /// <summary>
     /// Activates or clears a first-person non-pilot crew station. When active with a hero station,
     /// hides the pilot cockpit, shows ONLY <c>Station_&lt;stationId&gt;_Root</c>, hides ONLY
-    /// <c>ExteriorHideCap_&lt;stationId&gt;</c> (plus nearby exterior dummy gunner head nodes), and
-    /// keeps exterior wings, engines, props, tailplane, fuselage, and <c>HullLiner</c> visible.
-    /// Passing <see langword="null"/> restores all <c>ExteriorHideCap_*</c> and hides <c>_crewStationsRoot</c>.
+    /// <c>ExteriorHideCap_&lt;stationId&gt;</c>, <c>ExteriorTurretYaw_&lt;stationId&gt;</c>, and
+    /// <c>ExteriorTurretPitch_&lt;stationId&gt;</c> (plus dummy gunner head nodes for that station),
+    /// keeps OTHER unmanned turrets and exterior wings/engines/props/tailplane/fuselage visible,
+    /// and disables <c>HullLiner</c> (which is kept enabled ONLY for shared-pilot-cockpit observers).
+    /// Passing <see langword="null"/> restores all exterior station nodes and hides <c>_crewStationsRoot</c>.
     /// </summary>
     public void SetActiveCrewStation(string? stationId, bool isFirstPersonStation) =>
         SetActiveCrewStation(stationId, isFirstPersonStation, usesSharedCockpit: false);
@@ -191,7 +193,7 @@ public sealed partial class AircraftVisual : Node3D
         {
             // Observer shares the pilot's hero cockpit (e.g. Mosquito Navigator, C-47 Co-Pilot).
             if (_crewStationsRoot is not null) _crewStationsRoot.Visible = false;
-            RestoreAllExteriorHideCaps();
+            RestoreAllExteriorStationNodes();
             SetCockpitView(true, useHeroCockpit: true);
             _cockpitRigidView?.ResetHistory();
             return;
@@ -235,12 +237,15 @@ public sealed partial class AircraftVisual : Node3D
             }
         }
 
-        // Hide ONLY ExteriorHideCap_<stationId> (and dummy gunner head nodes for that station).
-        for (int i = 0; i < _exteriorStationNodeList.Count; i++)
+        // Restore every station's exterior hide-caps and articulated turret nodes first, then hide
+        // ONLY the active hero station's HideCaps, ExteriorTurretYaw_<id>, and ExteriorTurretPitch_<id>
+        // (keeping all OTHER unmanned turrets visible and slewing from your window).
+        RestoreAllExteriorStationNodes();
+        if (hasHero && _exteriorStationNodes.TryGetValue(normalizedId!, out ExteriorStationNodes? activeExt))
         {
-            ExteriorStationNodes ext = _exteriorStationNodeList[i];
-            bool hideThis = hasHero && string.Equals(ext.StationId, normalizedId, StringComparison.OrdinalIgnoreCase);
-            for (int h = 0; h < ext.HideCaps.Count; h++) ext.HideCaps[h].Visible = !hideThis;
+            for (int h = 0; h < activeExt.HideCaps.Count; h++) activeExt.HideCaps[h].Visible = false;
+            for (int y = 0; y < activeExt.TurretYaws.Count; y++) activeExt.TurretYaws[y].Visible = false;
+            for (int p = 0; p < activeExt.TurretPitches.Count; p++) activeExt.TurretPitches[p].Visible = false;
         }
 
         // Keep LOD0 exterior wings/engines/props/tailplane/fuselage crisp; hide LOD1/2 and imposter.
@@ -255,7 +260,10 @@ public sealed partial class AircraftVisual : Node3D
                 _propBlurMaterials[i].SetShaderParameter(PropBlurCockpitView, 1.0f);
         }
         if (_fuselageCentre is not null) _fuselageCentre.Visible = true;
-        SetHullLiner(hasHero);
+        // Keep HullLiner OFF inside independent hero stations: HullLiner only clips at the pilot
+        // glazing sill and otherwise draws a pitch-black inward shell over ball turrets, waist
+        // windows, ventral tunnels, chin bombardier bays, and rear greenhouses.
+        SetHullLiner(false);
         SyncCrewStationBallTurretLift();
     }
 
@@ -277,7 +285,6 @@ public sealed partial class AircraftVisual : Node3D
         {
             _crewStationRigidView ??= new CockpitRigidView(_crewStationsRoot);
             _crewStationRigidView.Update(look, airframe, seat);
-            PublishHullLinersToRigidView(_crewStationRigidView);
             return;
         }
 
@@ -670,7 +677,7 @@ public sealed partial class AircraftVisual : Node3D
             }
         }
 
-        RestoreAllExteriorHideCaps();
+        RestoreAllExteriorStationNodes();
         _crewStationRigidView?.ResetHistory();
 
         if (restoreExteriorForChase)
@@ -697,7 +704,7 @@ public sealed partial class AircraftVisual : Node3D
         }
     }
 
-    private void RestoreAllExteriorHideCaps()
+    private void RestoreAllExteriorStationNodes()
     {
         for (int i = 0; i < _exteriorStationNodeList.Count; i++)
         {
@@ -706,20 +713,14 @@ public sealed partial class AircraftVisual : Node3D
             {
                 ext.HideCaps[h].Visible = true;
             }
-        }
-    }
-
-    private void PublishHullLinersToRigidView(CockpitRigidView rigidView)
-    {
-        if (_hullLiners is null)
-        {
-            return;
-        }
-
-        for (int i = 0; i < _hullLiners.Count; i++)
-        {
-            MeshInstance3D liner = _hullLiners[i].Liner;
-            rigidView.PublishAircraftMesh(liner, TransformBelow(liner, this).Origin);
+            for (int y = 0; y < ext.TurretYaws.Count; y++)
+            {
+                ext.TurretYaws[y].Visible = true;
+            }
+            for (int p = 0; p < ext.TurretPitches.Count; p++)
+            {
+                ext.TurretPitches[p].Visible = true;
+            }
         }
     }
 
