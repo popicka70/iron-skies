@@ -1,0 +1,36 @@
+{
+  "aircraftId": "hs129",
+  "sight": "ReflectorDive",
+  "secondarySight": "None",
+  "sightVariantId": "revi-c12d",
+  "secondarySightVariantId": null,
+  "autopilot": "None",
+  "defaultApproach": "dive",
+  "defaultFuze": "Instant",
+  "rackProfile": "4x-etc-50-underwing",
+  "optics": {
+    "magnification": 1.0,
+    "fovDeg": 14.0,
+    "maxForwardDeg": 18.0,
+    "trailMaxMrad": 180.0
+  },
+  "station": {
+    "eyeBody": [
+      0.85,
+      0.0,
+      -0.735
+    ],
+    "lookDirBody": [
+      0.985,
+      0.0,
+      0.174
+    ],
+    "freeLookFovDeg": 60.0,
+    "opticalFlatBody": null,
+    "isGlazedNose": false,
+    "hasExteriorCutout": false,
+    "posture": "pilot"
+  },
+  "bombBay": null,
+  "diveBrakes": null
+}

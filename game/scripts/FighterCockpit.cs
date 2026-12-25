@@ -190,6 +190,7 @@ internal sealed class FighterCockpit
             "mosquito-fb6" => (Fit.Mosquito, "Mosquito FB VI"),
             "wellington-bx" => (Fit.Wellington, "Wellington B Mk X"),
             "bf110-g4" => (Fit.Bf110, "Bf 110 G-4"),
+            "hs129" => (Fit.Bf110, "Henschel Hs 129 B-2"),
             "ar234-b2" => (Fit.Ar234, "Ar 234 B-2"),
             "a20g" => (Fit.Havoc, "A-20G Havoc"),
             "ju87d" => (Fit.Ju87, "Ju 87 D-5 Stuka"),

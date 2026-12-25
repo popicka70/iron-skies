@@ -160,6 +160,7 @@ public static class GalleryShowcaseModel
         || string.Equals(aircraftId, "bf109-f2", StringComparison.OrdinalIgnoreCase)
         || string.Equals(aircraftId, "bf109-g6", StringComparison.OrdinalIgnoreCase)
         || string.Equals(aircraftId, "bf110-g4", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(aircraftId, "hs129", StringComparison.OrdinalIgnoreCase)
         || string.Equals(aircraftId, "i16", StringComparison.OrdinalIgnoreCase);
 
     public const float CockpitYawLimitDeg = 145.0f;

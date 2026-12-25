@@ -26,6 +26,7 @@ public sealed partial class AircraftVisual : Node3D
         "bf109-g6" => 1.54f,
         "bf109-k4" => 1.52f,
         "ju87d" => 1.703f,
+        "hs129" => 1.286f,
         "ju88-a4" => 1.70f,
         "c47" => 1.7525f,
         "b26b" => 2.055f,

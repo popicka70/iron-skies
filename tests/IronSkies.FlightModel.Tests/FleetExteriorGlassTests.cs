@@ -84,7 +84,7 @@ public class FleetExteriorGlassTests
     {
         string aircraftRoot = Path.Combine(AppContext.BaseDirectory, "aircraft");
         AircraftCatalogEntry[] catalog = AircraftCatalog.LoadFromDirectory(aircraftRoot);
-        Assert.Equal(45, catalog.Length);
+        Assert.Equal(46, catalog.Length);
 
         foreach (AircraftCatalogEntry entry in catalog)
         {
@@ -160,7 +160,7 @@ public class FleetExteriorGlassTests
     {
         string aircraftRoot = Path.Combine(AppContext.BaseDirectory, "aircraft");
         AircraftCatalogEntry[] catalog = AircraftCatalog.LoadFromDirectory(aircraftRoot);
-        Assert.Equal(45, catalog.Length);
+        Assert.Equal(46, catalog.Length);
 
         foreach (AircraftCatalogEntry entry in catalog)
         {
