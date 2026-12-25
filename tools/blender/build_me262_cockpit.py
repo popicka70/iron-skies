@@ -1312,25 +1312,20 @@ def build_tub(c: Me262ShowcaseCockpit, ext: dict) -> None:
 
     # Forward firewall sealing FuselageFront cut at y=+0.530 & aft bulkhead sealing FuselageRear at y=-1.196
     fwd_ring = rings[-1]
-    fwd_pts = [
-        (_clamp_inside_hull(p[0] * 0.995, 0.524, p[2] - 0.002, hull_bvh, margin=0.011)[0],
-         _clamp_inside_hull(p[0] * 0.995, 0.524, p[2] - 0.002, hull_bvh, margin=0.011)[2])
-        for p in fwd_ring
-    ]
-    c.plate("Forward nose-bay bulkhead", fwd_pts, 0.524, .012, "frame", .002)
+    c.plate("Forward nose-bay bulkhead", [(p[0] * 0.995, p[2] - 0.001) for p in fwd_ring], 0.524, .012, "frame", .002)
     aft_ring = rings[0]
-    c.plate("Aft fuselage closure bulkhead", [(p[0] * 0.985, p[2] - 0.003) for p in aft_ring], -1.198, .012, "frame", .002)
+    c.plate("Aft fuselage closure bulkhead", [(p[0] * 0.97, p[2] - 0.004) for p in aft_ring], -1.198, .012, "frame", .002)
 
-    # Forward nose-deck & cowl fairing sealing from main panel coaming (y=+0.125) to FuselageFront (+0.538)
-    cowl_ys = [0.125, 0.17, 0.22, 0.30, 0.38, 0.43, 0.47, 0.50, 0.538]
-    cowl_rings = []
+    # Forward nose-deck & cowl fairing sealing from main panel coaming (y=+0.04) to FuselageFront (+0.540)
+    cowl_ys = [0.14, 0.22, 0.30, 0.38, 0.43, 0.47, 0.50, 0.538]
     n_cx = 21
-    for cy in cowl_ys:
+
+    def cowl_row(cy: float) -> list[tuple[float, float, float]]:
         sz = _sill_z_at(cy)
-        sx = max(0.12, fuselage_outer_x(cy, sz, fuse_bvh) - 0.010)
+        sx = max(0.12, fuselage_outer_x(cy, sz, fuse_bvh) - 0.014)
         if cy <= 0.43:
-            t = max(0.0, (cy - 0.125) / 0.305)
-            zc = 0.578 * (1.0 - t) + 0.590 * t
+            t = (cy - 0.14) / 0.29
+            zc = 0.585 * (1.0 - t) + 0.590 * t
         else:
             t = (cy - 0.43) / 0.108
             zc = 0.590 * (1.0 - t) + 0.506 * t
@@ -1340,60 +1335,44 @@ def build_tub(c: Me262ShowcaseCockpit, ext: dict) -> None:
             x = u * sx
             z_prof = sz + (zc - sz) * max(0.0, 1.0 - u * u) ** 0.75
             row.append(_clamp_inside_hull(x, cy, z_prof, hull_bvh, margin=0.010))
-        cowl_rings.append(row)
-    c.skin("Forward cowl deck closure", cowl_rings, "paint", thickness=0.006, smooth=True)
+        return row
 
-    # Sealed RLM 66 instrument-bay shadow baffle behind the stepped main panel (y = +0.235)
-    # closes the forward nose gun bay cleanly from the cockpit floor right up into the cowl deck.
-    baffle_y = 0.235
-    baffle_sz = _sill_z_at(baffle_y)
-    baffle_sx = max(0.16, fuselage_outer_x(baffle_y, baffle_sz, fuse_bvh) - 0.012)
-    baffle_zc = 0.580
-    baffle_top = []
-    for j in range(15):
-        u = -1.0 + 2.0 * j / 14.0
-        bx = u * baffle_sx
-        bz = baffle_sz + (baffle_zc - baffle_sz) * max(0.0, 1.0 - u * u) ** 0.75
-        cl = _clamp_inside_hull(bx, baffle_y, bz, hull_bvh, margin=0.012)
-        baffle_top.append((cl[0], cl[2]))
-    baffle_x_cap = fuselage_outer_x(baffle_y, max(0.28, baffle_sz - 0.03), fuse_bvh) + 0.010
-    baffle_sides_r = []
-    for z in (baffle_sz - 0.03, 0.24, 0.10, -0.05, -0.18):
-        ox = min(fuselage_outer_x(baffle_y, z, fuse_bvh), baffle_x_cap) - 0.016
-        cl = _clamp_inside_hull(max(0.12, ox), baffle_y, z, hull_bvh, margin=0.014)
-        baffle_sides_r.append((cl[0], cl[2]))
-    baffle_sides_l = [(-x, z) for x, z in reversed(baffle_sides_r)]
-    baffle_poly = baffle_sides_l + baffle_top + baffle_sides_r
-    c.plate("Forward panel shadow baffle", baffle_poly, baffle_y, .010, "frame", .002)
+    cowl_rings = [cowl_row(cy) for cy in cowl_ys]
+    c.skin("Forward cowl deck closure", cowl_rings, "paint", thickness=0.005, smooth=True)
+    # The panel steps down to starboard, so above the engine gauges the pilot looks under the deck.
+    # This shroud closes the nose bay up to the deck. The panel leans forward by 8 degrees: any
+    # closer than this and the shroud cuts through the top of the blind-flying bay.
+    shroud_y = 0.215
+    shroud_top = cowl_row(shroud_y)[1:-1]
+    c.plate("Nose bay shroud behind panel",
+            [(shroud_top[0][0], 0.300), (shroud_top[-1][0], 0.300)] + [(p[0], p[2] - 0.001) for p in reversed(shroud_top)],
+            shroud_y, .006, "paint", .001)
 
     # Sloped inner cheek liner walls narrowing the trapezoidal bay away from outer wing-root fairing pockets
     for side in (-1, 1):
         cheek_rings = []
-        for cy in (-0.76, -0.50, -0.24, 0.02, 0.16, 0.34, 0.525):
+        for cy in (-0.76, -0.50, -0.24, 0.02, 0.16, 0.34):
             sz = _sill_z_at(cy)
             ox_sill = fuselage_outer_x(cy, min(sz, 0.42), fuse_bvh)
-            top_pt = _clamp_inside_hull(side * (ox_sill - 0.018), cy, sz - 0.002, hull_bvh, margin=0.012)
+            top_pt = _clamp_inside_hull(side * (ox_sill - 0.036), cy, sz - 0.014, hull_bvh, margin=0.014)
             mid_pt = _clamp_inside_hull(side * (0.282 if cy < 0.14 else 0.268), cy, 0.06, hull_bvh, margin=0.014)
             bot_pt = (side * 0.258, cy, -0.180)
             cheek_rings.append([bot_pt, mid_pt, top_pt] if side > 0 else [top_pt, mid_pt, bot_pt])
-        c.skin(f"Inner cheek liner {'R' if side > 0 else 'L'}", cheek_rings, "paint", thickness=0.005, smooth=False)
+        c.skin(f"Inner cheek liner {'R' if side > 0 else 'L'}", cheek_rings, "paint", thickness=0.004, smooth=False)
 
     # Aft deck shelf behind seat bulkhead bridging y=-0.755 back to FuselageRear (-1.200)
     aft_deck_rings = []
     for ay in (-1.200, -1.04, -0.89, -0.755):
         sz = _sill_z_at(ay)
-        sx = max(0.28, fuselage_outer_x(ay, sz, fuse_bvh) - 0.010)
-        p_out_l = _clamp_inside_hull(-sx, ay, sz + 0.012, hull_bvh, margin=0.010)
-        p_out_r = _clamp_inside_hull(sx, ay, sz + 0.012, hull_bvh, margin=0.010)
+        sx = max(0.28, fuselage_outer_x(ay, sz, fuse_bvh) - 0.012)
         aft_deck_rings.append([
-            p_out_l,
-            (-sx * 0.55, ay, sz + 0.016),
-            (0.0, ay, sz + 0.022),
-            (sx * 0.55, ay, sz + 0.016),
-            p_out_r,
+            (-sx, ay, sz - 0.008),
+            (-sx * 0.55, ay, sz + 0.012),
+            (0.0, ay, sz + 0.020),
+            (sx * 0.55, ay, sz + 0.012),
+            (sx, ay, sz - 0.008),
         ])
     c.skin("Aft equipment deck", aft_deck_rings, "paint", thickness=0.006, smooth=False)
-
     # Aft FuG / DF radio receiver rack visible through rear teardrop canopy
     c.box("Aft radio receiver rack", (0.0, -1.05, 0.425), (.34, .22, .11), "frame", .008)
     c.box("Aft radio junction cover", (0.0, -1.05, 0.486), (.26, .16, .014), "black", .003)
@@ -1743,21 +1722,13 @@ def build_canopy(c: Me262ShowcaseCockpit, ext: dict) -> None:
         rivet_polyline(c, f"{name} rivet", bow, lambda p, cc=ctr: (cc - p).normalized(), lift, every=3,
                        radius=.0017, skip_ends=3)
 
-    # Segmented canopy sill rails (windscreen, hood, teardrop) with lower inboard coaming skirt
-    # sealing cleanly from canopy glazing down into the fuselage tub shell (zero sill sliver).
-    def _sill_prof_for(side: int):
-        # For side=+1 (R), +u points up-inboard (+Z) and -u points down-outboard (-Z);
-        # for side=-1 (L), +u points down-outboard (-Z). Span ~41 mm (< 45 mm gate cap)
-        # bridging cleanly from above HoodPane/QuarterPanes bottom down into the cabin sill.
-        base_prof = [
-            (-0.026, 0.018), (-0.010, 0.000), (0.021, 0.000),
-            (0.021, 0.005), (0.019, 0.015), (0.006, 0.018),
-            (-0.006, 0.018), (-0.016, 0.020), (-0.026, 0.023),
-        ]
-        if side > 0:
-            return base_prof
-        return [(-pu, pv) for pu, pv in reversed(base_prof)]
-
+    # Segmented canopy sill rails (windscreen, hood, teardrop) so each straight section hugs glass tightly
+    sill_prof = [
+        (-0.010, 0.000), (0.010, 0.000),
+        (0.011, 0.004), (0.010, 0.015),
+        (0.006, 0.018), (-0.006, 0.018),
+        (-0.010, 0.015), (-0.011, 0.004),
+    ]
     for seg_name, y0, y1, steps in (
         ("WindscreenSill", y_wind, y_foot, 8),
         ("HoodSill", y_rear, y_wind, 12),
@@ -1779,17 +1750,30 @@ def build_canopy(c: Me262ShowcaseCockpit, ext: dict) -> None:
             s_pts = []
             sh_pts = []
             for sy, (sx, sz) in zip(seg_ys, smooth_sills):
-                base = snap_to_bvh((side * (sx - 0.002), sy, sz + 0.024), canopy_bvh)
+                base = snap_to_bvh((side * (sx - 0.002), sy, sz + 0.010), canopy_bvh)
                 inw = Vector((-side * 0.85, 0.0, -0.35)).normalized()
                 pt = base + inw * 0.004
                 s_pts.append((pt.x, sy, pt.z))
                 sh_pt = _clamp_inside_hull(pt.x - side * 0.014, sy, pt.z - 0.006, ext["hull_bvh"], margin=0.014)
                 sh_pts.append(sh_pt)
             sfx = "R" if side > 0 else "L"
-            c.swept_section(f"Inner {seg_name}{sfx}", s_pts, _sill_prof_for(side),
+            c.swept_section(f"Inner {seg_name}{sfx}", s_pts, sill_prof,
                             lambda _p, s=side: Vector((-s * 0.85, 0.0, -0.45)).normalized(),
-                            "frame", split_deg=26.0, flange_mat="flange", flange_edges=(4, 5, 6))
+                            "frame", split_deg=26.0, flange_mat="flange", flange_edges=(3, 4, 5, 6))
             shadows.append(c.tube(f"{seg_name}{sfx} shadow", sh_pts, .005, "frame", 2))
+            # Rubber bead between glass edge and rail: without it a 2-3 mm slit shows daylight.
+            seal = [_clamp_inside_hull(*p, ext["hull_bvh"], margin=.0055) for p in s_pts]
+            c.tube(f"Glazing seal {seg_name}{sfx}", seal, .0045, "rubber", 2)
+            if seg_name == "HoodSill":
+                # Behind the seat the glass edge climbs 1-2 cm above the smoothed rail: close down to it.
+                edge = [ring[-1] if (ring[-1][0] > 0) == (side > 0) else ring[0] for ring in hood_rings]
+                strip = []
+                for x, y, z in s_pts:
+                    k = min(len(edge) - 2, max(0, int((y - y_rear) / (y_wind - y_rear) * (len(edge) - 1))))
+                    top = Vector(edge[k]).lerp(Vector(edge[k + 1]), (y - edge[k][1]) / (edge[k + 1][1] - edge[k][1]))
+                    top = _clamp_inside_hull(top.x, y, top.z + .005, ext["hull_bvh"], margin=.003)
+                    strip.append([(x, y, z), top])
+                c.skin(f"Glazing seal strip {sfx}", strip, "frame", thickness=.002, smooth=False)
 
     # Starboard hinged canopy bearings (Me 262 hood opens sideways to starboard!) + port lock handle
     for hy in (-0.82, -0.26):

@@ -589,6 +589,8 @@ flock /tmp/iron-skies-blender.lock blender --background --threads 6 \
 godot --headless --path game --import
 ```
 
+Without `--atlas` the builder draws the dials itself, which is how `tools/workflow/loop.py` runs it.
+
 The Tempest V is the second worked example: `tools/blender/build_tempest_cockpit.py`
 and `tools/blender/tempest_dial_atlas.py` reuse the Spitfire panel/sidewall
 recipe with a Gyro Gunsight Mk II and a 150 imp gal fuel dial, and

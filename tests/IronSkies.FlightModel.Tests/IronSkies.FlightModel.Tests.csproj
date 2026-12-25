@@ -101,6 +101,7 @@
     <Compile Include="..\..\game\scripts\World\WeatherAudioSynth.cs" Link="WeatherAudioSynth.cs" />
     <Compile Include="..\..\game\scripts\World\DetonationAudioSynth.cs" Link="DetonationAudioSynth.cs" />
     <Compile Include="..\..\game\scripts\SpitfireCockpitMotionModel.cs" Link="SpitfireCockpitMotionModel.cs" />
+    <Compile Include="..\..\game\scripts\FighterCockpitMotionModel.cs" Link="FighterCockpitMotionModel.cs" />
     <Compile Include="..\..\game\scripts\FleetCockpitLifeModel.cs" Link="FleetCockpitLifeModel.cs" />
     <Compile Include="..\..\game\scripts\CockpitCameraImpulseModel.cs" Link="CockpitCameraImpulseModel.cs" />
     <Compile Include="..\..\game\scripts\SpitfireExteriorMotionModel.cs" Link="SpitfireExteriorMotionModel.cs" />
@@ -117,6 +118,7 @@
     <Compile Include="..\..\game\scripts\CanopyWeatherFxModel.cs" Link="CanopyWeatherFxModel.cs" />
     <Compile Include="..\..\game\scripts\FleetCanopyGlassModel.cs" Link="FleetCanopyGlassModel.cs" />
     <Compile Include="..\..\game\scripts\FleetExteriorKinematicsModel.cs" Link="FleetExteriorKinematicsModel.cs" />
+    <Compile Include="..\..\game\scripts\FleetExteriorKinematicsModel.Gear.cs" Link="FleetExteriorKinematicsModel.Gear.cs" />
     <Compile Include="..\..\game\scripts\WheelGroundFxModel.cs" Link="WheelGroundFxModel.cs" />
     <Compile Include="..\..\game\scripts\SpitfireAudioMath.cs" Link="SpitfireAudioMath.cs" />
     <Compile Include="..\..\game\scripts\SpitfireSoundscapeSynth.cs" Link="SpitfireSoundscapeSynth.cs" />

@@ -30,6 +30,15 @@ reflector_objects = ["ReflectorPane"]
 frame_materials = ["*Frame*", "CockpitArmourEdge"]
 panel_materials = ["*Crackle*", "*Blind*"]
 
+# Reference: FOF Mk XVI "Hud and windscreen" photo, same Mk II* sight: the clips cover 8 % of the glass
+# (as the pilot sees it) and end at 54 % of its height; the cowling behind the sight is clean.
+[sight_view]
+body_objects = ["Sight forehead crash pad*", "Reflector casting*", "Projector lens barrel*"]
+exterior_objects = ["FuselageFront", "FuselageCenter", "ExteriorStatic", "ExteriorHardware"]
+view_limits = ["FuselageFront", "FuselageCenter", "Windscreen *", "Armour mount bolt*", "Glare shield deck*"]
+reference_ratio = 0.085
+reference_height = 0.56
+
 [controls]
 column_objects = ["ControlColumn"]
 require_control_column = true
