@@ -79,6 +79,7 @@ EYES: dict[str, tuple[float, float, float]] = {
     "ho229-v3": (0.0, 0.90, -2.50),
     "hurricane-mk2b": (0.0, 0.920, 0.02),
     "yak9": (0.0, 0.720, 0.400),
+    "yak1": (0.0, 0.720, 0.520),
     "il2m3": (0.0, 0.900, 0.740),
     "spitfire-mk2a": (0.0, 0.731, 0.05),
     "spitfire-mk14": (0.0, 0.680, -0.205),
@@ -94,8 +95,11 @@ EYES: dict[str, tuple[float, float, float]] = {
     "ju87d": (0.0, 0.935, 0.450),
     "mosquito-fb6": (-0.238, 0.850, -0.905),
     "la5fn": (0.0, 0.785, 1.160),
+    "la7": (0.0, 0.765, 1.080),
     "yak3": (0.0, 0.680, 0.820),
     "pe2": (0.0, 1.045, -2.080),
+    "il4": (0.0, 1.380, -0.920),
+    "tu2": (0.0, 1.005, -2.240),
 }
 
 # Remaining 12 non-armoured/bomber/transport flyable aircraft from
@@ -129,6 +133,7 @@ GLASS: dict[str, tuple[float, float, float, float]] = {
     "spitfire-mk9": (1.5 * INCH, 1.52, 0.0, 1.0),
     "hurricane-mk2b": (1.5 * INCH, 1.52, 0.0, 1.0),
     "yak9": (0.064, 1.52, 0.0, 1.0),
+    "yak1": (0.064, 1.52, 0.0, 1.0),
     "il2m3": (0.064, 1.52, 0.0, 1.0),
     "spitfire-mk2a": (1.5 * INCH, 1.52, 0.0, 1.0),
     "spitfire-mk14": (1.5 * INCH, 1.52, 0.0, 1.0),
@@ -146,8 +151,11 @@ GLASS: dict[str, tuple[float, float, float, float]] = {
     "ju87d": (0.050, 1.52, 0.0, 1.0),
     "mosquito-fb6": (1.5 * INCH, 1.52, 0.0, 1.0),
     "la5fn": (0.055, 1.52, 0.0, 1.0),
+    "la7": (0.055, 1.52, 0.0, 1.0),
     "yak3": (0.064, 1.52, 0.0, 1.0),
     "pe2": (0.055, 1.52, 0.0, 1.0),
+    "il4": (0.055, 1.52, 0.0, 1.0),
+    "tu2": (0.055, 1.52, 0.0, 1.0),
 }
 
 # ArmoredWindscreenOptics.DefaultEdgeBlendM and the runtime FrameEdgeBlendOutsetM

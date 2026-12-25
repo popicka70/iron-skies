@@ -309,7 +309,8 @@ public static class WeatherMapPreviewModel
         }
 
         WeatherPreviewSynopticMarker[] markers = BuildSynopticMarkers(preset, simTimeSec);
-        SynopticFrontCurve[] fronts = WeatherMapForecastGeometry.BuildFrontCurves(preset.SynopticSystems);
+        SynopticFrontCurve[] fronts = WeatherMapForecastGeometry.BuildFrontCurves(
+            preset.SynopticSystems, preset.Dynamics, simTimeSec);
         (WeatherIsobarSegment[] isobars, WeatherIsobarLabel[] isobarLabels) =
             WeatherMapForecastGeometry.BuildIsobars(cells, cols, rows, stepHpa: 4.0);
         WeatherWindStreamline[] streamlines = WeatherMapForecastGeometry.BuildWindStreamlines(preset, simTimeSec);
@@ -412,20 +413,21 @@ public static class WeatherMapPreviewModel
             for (int i = 0; i < preset.SynopticSystems.Count; i++)
             {
                 SynopticSystem sys = preset.SynopticSystems[i];
-                if (sys.CenterLatDeg < MinLatDeg - 1.0 || sys.CenterLatDeg > MaxLatDeg + 1.0
-                    || sys.CenterLonDeg < MinLonDeg - 1.0 || sys.CenterLonDeg > MaxLonDeg + 1.0)
+                preset.Dynamics.AdvectFeature(sys.CenterLatDeg, sys.CenterLonDeg, simTimeSec, out double movedLat, out double movedLon);
+                if (movedLat < MinLatDeg - 1.0 || movedLat > MaxLatDeg + 1.0
+                    || movedLon < MinLonDeg - 1.0 || movedLon > MaxLonDeg + 1.0)
                 {
                     continue;
                 }
 
-                (double u, double v) = Project(sys.CenterLatDeg, sys.CenterLonDeg);
-                double pressure = preset.SamplePressureHpa(sys.CenterLatDeg, sys.CenterLonDeg, simTimeSec);
+                (double u, double v) = Project(movedLat, movedLon);
+                double pressure = preset.SamplePressureHpa(movedLat, movedLon, simTimeSec);
                 markers.Add(new WeatherPreviewSynopticMarker(
                     sys.Kind == SynopticSystemKind.Low ? "L" : "H",
                     u,
                     v,
-                    sys.CenterLatDeg,
-                    sys.CenterLonDeg,
+                    movedLat,
+                    movedLon,
                     pressure,
                     sys.Kind == SynopticSystemKind.Low,
                     sys.Kind == SynopticSystemKind.Low && sys.ThunderstormActivity >= 0.40));

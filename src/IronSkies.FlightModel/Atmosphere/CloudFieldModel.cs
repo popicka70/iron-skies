@@ -119,6 +119,7 @@ public sealed partial class CloudFieldModel
     private readonly SynopticSystem[] _systems;
     private readonly double[] _unitX, _unitY, _unitZ, _cosOuter;
     private readonly WeatherTimeline? _timeline;
+    private readonly RegionalWeatherDynamics _dynamics;
 
     // [source * Slots + slot]: the regions and then the baseline, or the keys of the timeline.
     private readonly SlotLayer[] _sources;
@@ -150,6 +151,7 @@ public sealed partial class CloudFieldModel
         _gradientHeightM = preset.GradientHeightM;
 
         _timeline = preset.Timeline;
+        _dynamics = preset.Dynamics;
         int n = _timeline?.Keys.Count - 1 ?? preset.Regions.Count;
         _regions = [.. preset.Regions];
         _systems = [.. preset.SynopticSystems];
@@ -700,7 +702,15 @@ public sealed partial class CloudFieldModel
             return;
         }
 
-        ToUnit(lat, lon, out double x, out double y, out double z);
+        double evalLat = lat;
+        double evalLon = lon;
+        bool hasDynamics = _dynamics.IsActive && timeSec != 0.0;
+        if (hasDynamics)
+        {
+            _dynamics.AdvectLookup(lat, lon, timeSec, out evalLat, out evalLon);
+        }
+
+        ToUnit(evalLat, evalLon, out double x, out double y, out double z);
 
         Span<int> active = stackalloc int[RegionalWeatherMap.MaxRegions];
         Span<double> influence = stackalloc double[RegionalWeatherMap.MaxRegions];
@@ -746,7 +756,26 @@ public sealed partial class CloudFieldModel
         storm.Finish();
         if (_systems.Length > 0)
         {
-            ApplyPressureSystems(lat, lon, timeSec, layers, strongest, ref storm, ref steering);
+            ApplyPressureSystems(evalLat, evalLon, timeSec, layers, strongest, ref storm, ref steering);
+        }
+
+        if (hasDynamics)
+        {
+            DynamicsModulation mod = _dynamics.EvaluateModulation(lat, lon, timeSec);
+            RegionalWeatherDynamics.ApplyWind(steering.X, steering.Y, in mod, MaxWindMs, out double sE, out double sN);
+            steering = new Vec3(sE, sN, 0.0);
+            for (int slot = 0; slot < Slots; slot++)
+            {
+                ref SlotLayer layer = ref layers[slot];
+                if (layer.Cover > 0.0)
+                {
+                    layer.Cover = RegionalWeatherDynamics.ApplyCloudCoverage(layer.Cover, layer.BaseM, in mod);
+                    layer.RainMmH *= mod.PrecipScale;
+                    RegionalWeatherDynamics.ApplyWind(layer.WindE, layer.WindN, in mod, MaxWindMs, out layer.WindE, out layer.WindN);
+                }
+            }
+
+            storm.Activity = DeterministicMath.Clamp(storm.Activity * mod.StormScale, 0.0, 1.0);
         }
 
         storm.SetWind(steering);

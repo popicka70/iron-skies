@@ -1,0 +1,54 @@
+{
+  "loadouts": [
+    {
+      "name": "2x-fab50sv",
+      "releaseMode": "pairs",
+      "source": "Lavochkin La-7 fighter-bomber fit: two 50 kg FAB-50sv HE bombs on underwing DZ-40 racks.",
+      "stations": [
+        {
+          "store": "fab-50sv",
+          "count": 1,
+          "position": [0.10, -1.80, 0.58],
+          "internal": false,
+          "rackStyle": "vvs-der",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "fab-50sv",
+          "count": 1,
+          "position": [0.10, 1.80, 0.58],
+          "internal": false,
+          "rackStyle": "vvs-der",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        }
+      ]
+    },
+    {
+      "name": "2x-fab100",
+      "releaseMode": "pairs",
+      "source": "Lavochkin La-7 fighter-bomber fit: two 100 kg FAB-100 HE bombs on underwing DZ-40 racks.",
+      "stations": [
+        {
+          "store": "fab-100",
+          "count": 1,
+          "position": [0.10, -1.80, 0.62],
+          "internal": false,
+          "rackStyle": "vvs-der",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "fab-100",
+          "count": 1,
+          "position": [0.10, 1.80, 0.62],
+          "internal": false,
+          "rackStyle": "vvs-der",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        }
+      ]
+    }
+  ]
+}

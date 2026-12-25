@@ -204,11 +204,15 @@ internal sealed class FighterCockpit
             "halifax-b3" => (Fit.Halifax, "Halifax B.III"),
             "ju52-3m" => (Fit.TanteJu, "Ju 52/3m"),
             "la5fn" => (Fit.VvsFighter, "Lavochkin La-5FN"),
+            "la7" => (Fit.VvsFighter, "Lavochkin La-7"),
+            "yak1" => (Fit.VvsFighter, "Yakovlev Yak-1"),
             "yak9" => (Fit.VvsFighter, "Yakovlev Yak-9D"),
             "yak3" => (Fit.VvsFighter, "Yakovlev Yak-3"),
             "i16" => (Fit.VvsFighter, "Polikarpov I-16 Type 24"),
             "il2m3" => (Fit.VvsFighter, "Ilyushin Il-2M3"),
             "pe2" => (Fit.VvsTwin, "Petlyakov Pe-2FT"),
+            "il4" => (Fit.VvsTwin, "Ilyushin Il-4 (DB-3F)"),
+            "tu2" => (Fit.VvsTwin, "Tupolev Tu-2S"),
             _ => throw new ArgumentOutOfRangeException(nameof(aircraftId), aircraftId, "No fighter cockpit fit"),
         };
         string path = $"res://assets/aircraft/{aircraftId}/model/{aircraftId}_cockpit.glb";
@@ -305,7 +309,8 @@ internal sealed class FighterCockpit
             SetPassiveGlazing(rearArmour, passiveGlass, 0.038f, 1);
         }
         SetPassiveGlazing(gauges, passiveGlass, 0.013f, 1);
-        if (fit is Fit.Ar234 or Fit.He111 or Fit.Skytrain or Fit.Fortress or Fit.Liberator or Fit.Lancaster or Fit.Halifax or Fit.Wellington or Fit.TanteJu)
+        if (fit is Fit.Ar234 or Fit.He111 or Fit.Skytrain or Fit.Fortress or Fit.Liberator or Fit.Lancaster or Fit.Halifax or Fit.Wellington or Fit.TanteJu
+            || aircraftId == "il4")
         {
             // Unarmed transport / heavy or glazed-nose bomber without forward fixed guns: keep eye-line reference quad hidden at runtime.
             reflector.Visible = false;
@@ -917,8 +922,10 @@ internal sealed class FighterCockpit
             });
             SetAngle("NeedleCoolant" + side, _fit is Fit.Havoc or Fit.Mitchell or Fit.Marauder or Fit.Skytrain or Fit.Fortress or Fit.Liberator or Fit.Halifax or Fit.Wellington
                 ? Linear(sim.EngineCoolantAt(index) * 2.15, 0, 300)
-                : he111 || _fit == Fit.VvsTwin
-                    ? Linear(sim.EngineCoolantAt(index), 0, 120)
+                : _fit == Fit.VvsTwin
+                    ? Linear(sim.EngineCoolantAt(index), 0, sim.Definition.CoolantMaxC > 140.0 ? 300 : 120)
+                    : he111
+                        ? Linear(sim.EngineCoolantAt(index), 0, 120)
                     : ju88
                         ? Linear(sim.EngineCoolantAt(index), 50, 130)
                         : Linear(sim.EngineCoolantAt(index), bf110 ? 40 : 0, rafMerlin ? 150 : 140));

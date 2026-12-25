@@ -150,7 +150,8 @@ public static class OrdnanceRackBuilder
             || aircraftId.StartsWith("la5", StringComparison.Ordinal)
             || aircraftId.StartsWith("yak", StringComparison.Ordinal)
             || aircraftId.StartsWith("il2", StringComparison.Ordinal)
-            || aircraftId.StartsWith("pe2", StringComparison.Ordinal))
+            || aircraftId.StartsWith("pe2", StringComparison.Ordinal)
+            || aircraftId.StartsWith("tu2", StringComparison.Ordinal))
         {
             return "vvs-der";
         }

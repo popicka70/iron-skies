@@ -1,0 +1,476 @@
+{
+  "version": 3,
+  "name": "03-alpine-pyrenees-wave-deck",
+  "displayName": "Mar — Spring Jet & Mountain Waves",
+  "summary": "Strong March jet stream carving crisp lenticular wave bars downwind of the Alps, Pyrenees, and Norwegian fjords beneath sweeping high cirrus and an approaching Channel front.",
+  "month": 3,
+  "scope": "continental",
+  "season": "summer",
+  "surfaceWindSpeedMs": 3.07,
+  "surfaceWindDirectionDeg": 236.5,
+  "shearExponent": 0.142857,
+  "gradientHeightM": 320.0,
+  "surfaceTurbulence": 0.24,
+  "turbulenceScaleHeightM": 160.0,
+  "turbulenceFloor": 0.03,
+  "visibilityKm": 46.0,
+  "hazeTopM": 2500.0,
+  "surfaceTemperatureOffsetC": -5.2,
+  "freezingLevelMslM": 1507.7,
+  "cloudLayers": [
+    {
+      "baseMslM": 4400.0,
+      "topMslM": 6200.0,
+      "coverage": 0.38,
+      "type": "altocumulus"
+    },
+    {
+      "baseMslM": 8200.0,
+      "topMslM": 10200.0,
+      "coverage": 0.54,
+      "type": "cirrus"
+    }
+  ],
+  "precipitationKind": "none",
+  "precipitationIntensity": 0.0,
+  "thunderstormActivity": 0.0,
+  "regions": [
+    {
+      "name": "alps-lenticular-stack",
+      "latDeg": 47.5,
+      "lonDeg": 11.4,
+      "innerRadiusKm": 95.0,
+      "outerRadiusKm": 260.0,
+      "weight": 1.8,
+      "surfaceWindSpeedMs": 9.1,
+      "surfaceWindDirectionDeg": 195.0,
+      "gradientHeightM": 367.4,
+      "surfaceTurbulence": 0.64,
+      "turbulenceScaleHeightM": 222.4,
+      "turbulenceFloor": 0.09,
+      "visibilityKm": 80.0,
+      "surfaceTemperatureOffsetC": -1.4,
+      "freezingLevelMslM": 2092.3,
+      "cloudLayers": [
+        {
+          "baseMslM": 4600.0,
+          "topMslM": 6100.0,
+          "coverage": 0.66,
+          "type": "altocumulus-lenticularis",
+          "cellSizeKm": 11.5,
+          "alignmentDeg": 85.0
+        },
+        {
+          "baseMslM": 8400.0,
+          "topMslM": 10200.0,
+          "coverage": 0.46,
+          "type": "cirrus"
+        }
+      ],
+      "precipitationKind": "none",
+      "precipitationIntensity": 0.0,
+      "thunderstormActivity": 0.0,
+      "fogTopMslM": 2200.0
+    },
+    {
+      "name": "pyrenees-wave-bars",
+      "latDeg": 43.1,
+      "lonDeg": 1.0,
+      "innerRadiusKm": 85.0,
+      "outerRadiusKm": 230.0,
+      "weight": 1.75,
+      "surfaceWindSpeedMs": 14.92,
+      "surfaceWindDirectionDeg": 205.0,
+      "gradientHeightM": 448.9,
+      "surfaceTurbulence": 0.58,
+      "turbulenceScaleHeightM": 212.8,
+      "turbulenceFloor": 0.08,
+      "visibilityKm": 76.0,
+      "surfaceTemperatureOffsetC": 2.6,
+      "freezingLevelMslM": 2707.7,
+      "cloudLayers": [
+        {
+          "baseMslM": 4500.0,
+          "topMslM": 5900.0,
+          "coverage": 0.6,
+          "type": "altocumulus-lenticularis",
+          "cellSizeKm": 10.5,
+          "alignmentDeg": 105.0
+        },
+        {
+          "baseMslM": 8600.0,
+          "topMslM": 10200.0,
+          "coverage": 0.42,
+          "type": "cirrus"
+        }
+      ],
+      "precipitationKind": "none",
+      "precipitationIntensity": 0.0,
+      "thunderstormActivity": 0.0,
+      "fogTopMslM": 2200.0
+    },
+    {
+      "name": "norway-fjord-waves",
+      "latDeg": 60.1,
+      "lonDeg": 9.0,
+      "innerRadiusKm": 145.0,
+      "outerRadiusKm": 380.0,
+      "weight": 1.65,
+      "surfaceWindSpeedMs": 12.52,
+      "surfaceWindDirectionDeg": 275.0,
+      "gradientHeightM": 415.3,
+      "surfaceTurbulence": 0.58,
+      "turbulenceScaleHeightM": 212.8,
+      "turbulenceFloor": 0.08,
+      "visibilityKm": 68.0,
+      "surfaceTemperatureOffsetC": -10.8,
+      "freezingLevelMslM": 646.2,
+      "cloudLayers": [
+        {
+          "baseMslM": 4300.0,
+          "topMslM": 5700.0,
+          "coverage": 0.62,
+          "type": "altocumulus-lenticularis",
+          "cellSizeKm": 11.0,
+          "alignmentDeg": 20.0
+        },
+        {
+          "baseMslM": 7800.0,
+          "topMslM": 9600.0,
+          "coverage": 0.5,
+          "type": "cirrocumulus"
+        }
+      ],
+      "precipitationKind": "none",
+      "precipitationIntensity": 0.0,
+      "thunderstormActivity": 0.0,
+      "fogTopMslM": 2200.0
+    },
+    {
+      "name": "brest-channel-rain-front",
+      "latDeg": 49.0,
+      "lonDeg": -3.4,
+      "innerRadiusKm": 170.0,
+      "outerRadiusKm": 470.0,
+      "weight": 1.65,
+      "surfaceWindSpeedMs": 17.9,
+      "surfaceWindDirectionDeg": 240.0,
+      "gradientHeightM": 490.6,
+      "surfaceTurbulence": 0.54,
+      "turbulenceScaleHeightM": 206.4,
+      "turbulenceFloor": 0.08,
+      "visibilityKm": 5.2,
+      "surfaceTemperatureOffsetC": -3.8,
+      "freezingLevelMslM": 1723.1,
+      "cloudLayers": [
+        {
+          "baseMslM": 620.0,
+          "topMslM": 2700.0,
+          "coverage": 0.92,
+          "type": "nimbostratus"
+        },
+        {
+          "baseMslM": 3200.0,
+          "topMslM": 6200.0,
+          "coverage": 0.84,
+          "type": "altostratus"
+        },
+        {
+          "baseMslM": 7600.0,
+          "topMslM": 9600.0,
+          "coverage": 0.74,
+          "type": "cirrostratus"
+        }
+      ],
+      "precipitationKind": "rain",
+      "precipitationIntensity": 0.76,
+      "thunderstormActivity": 0.0,
+      "fogTopMslM": 2200.0
+    },
+    {
+      "name": "london-normandy-veil",
+      "latDeg": 50.8,
+      "lonDeg": -0.4,
+      "innerRadiusKm": 165.0,
+      "outerRadiusKm": 440.0,
+      "weight": 1.45,
+      "surfaceWindSpeedMs": 8.36,
+      "surfaceWindDirectionDeg": 230.0,
+      "gradientHeightM": 357.0,
+      "surfaceTurbulence": 0.38,
+      "turbulenceScaleHeightM": 180.8,
+      "turbulenceFloor": 0.05,
+      "visibilityKm": 15.0,
+      "surfaceTemperatureOffsetC": -6.1,
+      "freezingLevelMslM": 1369.2,
+      "cloudLayers": [
+        {
+          "baseMslM": 1200.0,
+          "topMslM": 2400.0,
+          "coverage": 0.64,
+          "type": "stratocumulus"
+        },
+        {
+          "baseMslM": 3600.0,
+          "topMslM": 6200.0,
+          "coverage": 0.82,
+          "type": "altostratus"
+        },
+        {
+          "baseMslM": 7800.0,
+          "topMslM": 9800.0,
+          "coverage": 0.78,
+          "type": "cirrostratus"
+        }
+      ],
+      "precipitationKind": "rain",
+      "precipitationIntensity": 0.34,
+      "thunderstormActivity": 0.0,
+      "fogTopMslM": 2200.0
+    },
+    {
+      "name": "paris-rhine-mackerel-sky",
+      "latDeg": 49.2,
+      "lonDeg": 5.0,
+      "innerRadiusKm": 170.0,
+      "outerRadiusKm": 440.0,
+      "weight": 1.3,
+      "surfaceWindSpeedMs": 6.35,
+      "surfaceWindDirectionDeg": 220.0,
+      "gradientHeightM": 328.9,
+      "surfaceTurbulence": 0.28,
+      "turbulenceScaleHeightM": 164.8,
+      "turbulenceFloor": 0.04,
+      "visibilityKm": 44.0,
+      "surfaceTemperatureOffsetC": -4.7,
+      "freezingLevelMslM": 1584.6,
+      "cloudLayers": [
+        {
+          "baseMslM": 4400.0,
+          "topMslM": 5800.0,
+          "coverage": 0.58,
+          "type": "altocumulus"
+        },
+        {
+          "baseMslM": 7600.0,
+          "topMslM": 9400.0,
+          "coverage": 0.68,
+          "type": "cirrocumulus"
+        }
+      ],
+      "precipitationKind": "none",
+      "precipitationIntensity": 0.0,
+      "thunderstormActivity": 0.0,
+      "fogTopMslM": 2200.0
+    },
+    {
+      "name": "berlin-prague-cirrostratus",
+      "latDeg": 51.4,
+      "lonDeg": 13.8,
+      "innerRadiusKm": 210.0,
+      "outerRadiusKm": 540.0,
+      "weight": 1.25,
+      "surfaceWindSpeedMs": 3.46,
+      "surfaceWindDirectionDeg": 215.0,
+      "gradientHeightM": 288.4,
+      "surfaceTurbulence": 0.22,
+      "turbulenceScaleHeightM": 155.2,
+      "turbulenceFloor": 0.03,
+      "visibilityKm": 54.0,
+      "surfaceTemperatureOffsetC": -7.9,
+      "freezingLevelMslM": 1092.3,
+      "cloudLayers": [
+        {
+          "baseMslM": 4800.0,
+          "topMslM": 6200.0,
+          "coverage": 0.44,
+          "type": "altocumulus"
+        },
+        {
+          "baseMslM": 8200.0,
+          "topMslM": 10200.0,
+          "coverage": 0.64,
+          "type": "cirrostratus"
+        }
+      ],
+      "precipitationKind": "none",
+      "precipitationIntensity": 0.0,
+      "thunderstormActivity": 0.0,
+      "fogTopMslM": 2200.0
+    },
+    {
+      "name": "warsaw-bright-cirrus",
+      "latDeg": 52.3,
+      "lonDeg": 21.2,
+      "innerRadiusKm": 220.0,
+      "outerRadiusKm": 560.0,
+      "weight": 1.2,
+      "surfaceWindSpeedMs": 2.98,
+      "surfaceWindDirectionDeg": 205.0,
+      "gradientHeightM": 281.7,
+      "surfaceTurbulence": 0.16,
+      "turbulenceScaleHeightM": 145.6,
+      "turbulenceFloor": 0.02,
+      "visibilityKm": 66.0,
+      "surfaceTemperatureOffsetC": -9.6,
+      "freezingLevelMslM": 830.8,
+      "cloudLayers": [
+        {
+          "baseMslM": 8600.0,
+          "topMslM": 10400.0,
+          "coverage": 0.44,
+          "type": "cirrus"
+        }
+      ],
+      "precipitationKind": "none",
+      "precipitationIntensity": 0.0,
+      "thunderstormActivity": 0.0,
+      "fogTopMslM": 2200.0
+    },
+    {
+      "name": "bergen-upslope-rain",
+      "latDeg": 60.4,
+      "lonDeg": 5.2,
+      "innerRadiusKm": 150.0,
+      "outerRadiusKm": 400.0,
+      "weight": 1.55,
+      "surfaceWindSpeedMs": 13.59,
+      "surfaceWindDirectionDeg": 255.0,
+      "gradientHeightM": 430.3,
+      "surfaceTurbulence": 0.56,
+      "turbulenceScaleHeightM": 209.6,
+      "turbulenceFloor": 0.08,
+      "visibilityKm": 4.2,
+      "surfaceTemperatureOffsetC": -11.9,
+      "freezingLevelMslM": 476.9,
+      "cloudLayers": [
+        {
+          "baseMslM": 540.0,
+          "topMslM": 2700.0,
+          "coverage": 0.9,
+          "type": "nimbostratus"
+        }
+      ],
+      "precipitationKind": "auto",
+      "precipitationIntensity": 0.74,
+      "thunderstormActivity": 0.0,
+      "fogTopMslM": 2200.0
+    },
+    {
+      "name": "iberia-clear-ridge",
+      "latDeg": 40.2,
+      "lonDeg": -3.9,
+      "innerRadiusKm": 220.0,
+      "outerRadiusKm": 560.0,
+      "weight": 1.0,
+      "surfaceWindSpeedMs": 2.81,
+      "surfaceWindDirectionDeg": 225.0,
+      "gradientHeightM": 279.3,
+      "surfaceTurbulence": 0.08,
+      "turbulenceScaleHeightM": 132.8,
+      "turbulenceFloor": 0.01,
+      "visibilityKm": 70.0,
+      "surfaceTemperatureOffsetC": 1.2,
+      "freezingLevelMslM": 2492.3,
+      "cloudLayers": [
+        {
+          "baseMslM": 8200.0,
+          "topMslM": 9600.0,
+          "coverage": 0.16,
+          "type": "cirrus"
+        }
+      ],
+      "precipitationKind": "none",
+      "precipitationIntensity": 0.0,
+      "thunderstormActivity": 0.0,
+      "fogTopMslM": 2500.0
+    },
+    {
+      "name": "tyrrhenian-humilis",
+      "latDeg": 41.6,
+      "lonDeg": 12.6,
+      "innerRadiusKm": 210.0,
+      "outerRadiusKm": 530.0,
+      "weight": 1.0,
+      "surfaceWindSpeedMs": 2.28,
+      "surfaceWindDirectionDeg": 225.0,
+      "gradientHeightM": 271.9,
+      "surfaceTurbulence": 0.1,
+      "turbulenceScaleHeightM": 136.0,
+      "turbulenceFloor": 0.01,
+      "visibilityKm": 74.0,
+      "surfaceTemperatureOffsetC": -2.3,
+      "freezingLevelMslM": 1953.8,
+      "cloudLayers": [
+        {
+          "baseMslM": 1650.0,
+          "topMslM": 2350.0,
+          "coverage": 0.2,
+          "type": "cumulus-humilis"
+        }
+      ],
+      "precipitationKind": "none",
+      "precipitationIntensity": 0.0,
+      "thunderstormActivity": 0.0,
+      "fogTopMslM": 2500.0
+    },
+    {
+      "name": "tunis-med-ridge",
+      "latDeg": 36.7,
+      "lonDeg": 10.2,
+      "innerRadiusKm": 220.0,
+      "outerRadiusKm": 560.0,
+      "weight": 1.1,
+      "surfaceWindSpeedMs": 2.79,
+      "surfaceWindDirectionDeg": 257.9,
+      "gradientHeightM": 279.1,
+      "surfaceTurbulence": 0.09,
+      "turbulenceScaleHeightM": 134.4,
+      "turbulenceFloor": 0.01,
+      "visibilityKm": 80.0,
+      "surfaceTemperatureOffsetC": 0.8,
+      "freezingLevelMslM": 2430.8,
+      "cloudLayers": [
+        {
+          "baseMslM": 8600.0,
+          "topMslM": 9900.0,
+          "coverage": 0.12,
+          "type": "cirrus"
+        }
+      ],
+      "precipitationKind": "none",
+      "precipitationIntensity": 0.0,
+      "thunderstormActivity": 0.0,
+      "fogTopMslM": 2600.0
+    },
+    {
+      "name": "libya-aegean-bright",
+      "latDeg": 34.6,
+      "lonDeg": 21.8,
+      "innerRadiusKm": 270.0,
+      "outerRadiusKm": 660.0,
+      "weight": 1.1,
+      "surfaceWindSpeedMs": 3.83,
+      "surfaceWindDirectionDeg": 359.2,
+      "gradientHeightM": 293.6,
+      "surfaceTurbulence": 0.08,
+      "turbulenceScaleHeightM": 132.8,
+      "turbulenceFloor": 0.01,
+      "visibilityKm": 85.0,
+      "surfaceTemperatureOffsetC": 3.1,
+      "freezingLevelMslM": 2784.6,
+      "cloudLayers": [
+        {
+          "baseMslM": 8800.0,
+          "topMslM": 10000.0,
+          "coverage": 0.08,
+          "type": "cirrus"
+        }
+      ],
+      "precipitationKind": "none",
+      "precipitationIntensity": 0.0,
+      "thunderstormActivity": 0.0,
+      "fogTopMslM": 2800.0
+    }
+  ]
+}

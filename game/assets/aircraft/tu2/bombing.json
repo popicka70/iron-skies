@@ -1,0 +1,44 @@
+{
+  "aircraftId": "tu2",
+  "sight": "ReflectorDive",
+  "secondarySight": "None",
+  "sightVariantId": "pbp-1-opb-1",
+  "secondarySightVariantId": "",
+  "autopilot": "LevelHold",
+  "defaultApproach": "dive",
+  "defaultFuze": "Instant",
+  "rackProfile": "der-21+internal-bay",
+  "optics": {
+    "magnification": 1.2,
+    "fovDeg": 38.0,
+    "maxForwardDeg": 68.0,
+    "trailMaxMrad": 280.0
+  },
+  "station": {
+    "eyeBody": [3.65, 0.0, 0.12],
+    "lookDirBody": [0.55, 0.0, 0.835],
+    "freeLookFovDeg": 60.0,
+    "opticalFlatBody": [3.95, 0.0, 0.32],
+    "isGlazedNose": true,
+    "hasExteriorCutout": false,
+    "posture": "pilot"
+  },
+  "bombBay": {
+    "style": "Clamshell",
+    "zMin": -1.45,
+    "zMax": 1.65,
+    "halfWidth": 0.48,
+    "bottomY": -0.70,
+    "topY": -0.02,
+    "hasCenterCatwalk": false,
+    "interiorColor": "#5a6468",
+    "exteriorColor": "#749cb8",
+    "transitSeconds": 2.8,
+    "openDragAreaM2": 0.56,
+    "pitchMomentCue": -0.007,
+    "cameraPosLocal": [0.12, -0.35, -0.35],
+    "cameraLookLocal": [0.0, -2.50, 0.90],
+    "cameraFovDeg": 64.0,
+    "wingCells": []
+  }
+}
