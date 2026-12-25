@@ -35,6 +35,7 @@ public sealed class MultiEngineTests
     [InlineData("spitfire-mk14", 0xDE4EEDC5BBAA0176UL)]
     [InlineData("fw190-d9", 0xCF41CEF663681BE4UL)]
     [InlineData("la5fn", 0xF0D373F3B246CFC3UL)]
+    [InlineData("la7", 0x4A10B308999665C7UL)]
     [InlineData("p39q", 0x7799EE5C276247BAUL)]
     [InlineData("yak3", 0xAB1A91AA118B13F7UL)]
     [InlineData("il2m3", 0x753C55C04D87F520UL)]

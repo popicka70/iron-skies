@@ -417,7 +417,7 @@ public static class SpitfireCockpitMotionModel
         "bf109-f2", "bf109-g6", "bf109-k4", "fw190-a8", "fw190-d9", "bf110-g4",
         "ju87d", "ju88-a4", "he111-h16", "ju52-3m", "me262-a1a", "ar234-b2", "ho229-v3", "me163-b1a",
         // VVS (5 — il2m3 listed above)
-        "la5fn", "yak9", "yak3", "pe2",
+        "la5fn", "la7", "yak9", "yak3", "pe2",
     ];
 
     public enum CockpitLightingNation
@@ -559,7 +559,7 @@ public static class SpitfireCockpitMotionModel
             "bf109-f2" or "bf109-g6" or "bf109-k4" or "fw190-a8" or "fw190-d9" or "bf110-g4"
                 or "ju87d" or "ju88-a4" or "he111-h16" or "ju52-3m" or "me262-a1a" or "ar234-b2" or "ho229-v3" or "me163-b1a"
                 => CockpitLightingNation.Luftwaffe,
-            "la5fn" or "yak9" or "yak3" or "il2m3" or "pe2"
+            "la5fn" or "la7" or "yak9" or "yak3" or "il2m3" or "pe2"
                 => CockpitLightingNation.Vvs,
             _ => CockpitLightingNation.Raf,
         };
@@ -650,6 +650,7 @@ public static class SpitfireCockpitMotionModel
             "wellington-bx" => (-0.310f, 0.450f, -5.920f),
             "ju52-3m" => (-0.310f, 1.290f, -2.160f),
             "la5fn" => (0.0f, 0.785f, 1.160f),
+            "la7" => (0.0f, 0.765f, 1.080f),
             "yak3" => (0.0f, 0.680f, 0.820f),
             "pe2" => (0.000f, 1.045f, -2.080f),
             _ => (0.0f, 0.720f, 0.05f),
@@ -680,6 +681,7 @@ public static class SpitfireCockpitMotionModel
             "p39q" => (0.0f, 0.635f, -0.160f),
             "p47b" => (0.0f, 1.015f, 1.020f),
             "la5fn" => (0.0f, 0.785f, 1.160f),
+            "la7" => (0.0f, 0.765f, 1.080f),
             _ => (0.0f, 0.72f, -0.05f),
         };
 
@@ -721,6 +723,7 @@ public static class SpitfireCockpitMotionModel
             case "spitfire-mk14":
             case "p47b":
             case "la5fn":
+            case "la7":
             case "yak9":
             case "yak3":
             case "il2m3":

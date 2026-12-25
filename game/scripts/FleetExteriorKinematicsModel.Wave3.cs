@@ -36,6 +36,23 @@ public static partial class FleetExteriorKinematicsModel
         flapLeft: H(0.9847f, -0.0899f, 0.1493f),
         flapMaxDeg: 60.0f);
 
+    // Lavochkin La-7 (verified rear-sliding teardrop canopy +0.55 m, zero-pivot plane-bisected
+    // control surfaces, 60 deg pneumatic split landing flaps, differential ailerons +24/-18 deg).
+    private static readonly KinematicsProfile ProfileLa7 = BuildProfile(
+        aileronUpDeg: 24.0f, aileronDownDeg: 18.0f,
+        elevatorUpDeg: 28.0f, elevatorDownDeg: 20.0f,
+        rudderMaxDeg: 28.0f,
+        hasTwinRudder: false,
+        slidingCanopyTravelM: 0.55f,
+        aileronLeft: H(0.9715f, -0.0753f, 0.2247f),
+        elevatorLeft: H(0.9977f, 0.0001f, -0.0677f),
+        rudderLeftOrSingle: H(0.0f, 1.0f, 0.0f),
+        radiator: RadiatorSpec.None,
+        mainWheelLeft: W(0.325f),
+        thirdWheel: W(0.155f),
+        flapLeft: H(0.9783f, -0.0769f, 0.1924f),
+        flapMaxDeg: 60.0f);
+
     // Bell P-39Q-15 Airacobra (car-door framed cabin -> SlidingCanopyTravelM = 0;
     // midspan bisected hinge origins -> Pivot = Vec3F.Zero; level tricycle gear).
     private static readonly KinematicsProfile ProfileP39q = BuildProfile(
