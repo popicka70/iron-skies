@@ -930,16 +930,17 @@ def build_tub_and_truss(c: Ho229ShowcaseCockpit, ext: dict) -> None:
     aft_r = shell_rings[0]
     c.plate("Aft cockpit bulkhead", [(p[0] * 0.99, p[2]) for p in aft_r], 1.742, .014, "frame", .002)
 
-    # Sealed upper glare-shield deck bridging from panel top (y=2.85) forward to nose windscreen foot (y=3.206).
-    # Center gunsight channel (|x| <= 0.13) stays <= 0.858 m so 0 deg and -2 deg borelines pass freely;
-    # outboard flanks rise smoothly to the canopy sill (sz + 0.008) clamped inside hull_bvh -> 0 skin penetration & 0 deg2 see-through!
-    glare_ys = [2.85, 2.94, 3.03, 3.11, 3.165, 3.204]
+    # Sealed upper glare-shield deck seated flush at panel top (y=2.890, cleanly forward of Überrollbügel y=2.875)
+    # forward to nose windscreen foot (y=3.204). Center gunsight channel (|u| <= 0.35) stays <= 0.862 m so 0 deg
+    # and -2 deg borelines pass freely; outboard flanks tuck smoothly into the birch tub sill (sz - 0.004) with
+    # zero floating overhang or protruding horns!
+    glare_ys = [2.890, 2.955, 3.030, 3.110, 3.165, 3.204]
     glare_rings = []
-    for gy in glare_ys:
+    for idx_g, gy in enumerate(glare_ys):
         sx, sz = canopy_sill_at(gy)
-        gx = min(0.392, sx - 0.010)
-        z_ctr = 0.846 if gy <= 3.11 else (0.846 + 0.016 * (gy - 3.11) / 0.094)
-        z_edge = sz + 0.010
+        gx = min(0.396, sx - 0.005)
+        z_ctr = 0.844 if gy <= 3.11 else (0.844 + 0.018 * (gy - 3.11) / 0.094)
+        z_edge = (sz - 0.006) if idx_g == 0 else (sz + 0.008 if idx_g >= 2 else sz + 0.001)
         row = []
         for u in (-1.0, -0.78, -0.52, -0.32, 0.0, 0.32, 0.52, 0.78, 1.0):
             px = u * gx
@@ -951,13 +952,13 @@ def build_tub_and_truss(c: Ho229ShowcaseCockpit, ext: dict) -> None:
                 t_fl = (au - 0.32) / 0.68
                 t_sm = t_fl * t_fl * (3.0 - 2.0 * t_fl)
                 pz = z_ctr + (z_edge - z_ctr) * t_sm
-                row.append(_clamp_inside_hull(px, gy, pz, hull_bvh, margin=0.014))
+                row.append(_clamp_inside_hull(px, gy, pz, hull_bvh, margin=0.010 if idx_g >= 3 else 0.014))
         glare_rings.append(row)
     c.skin("Forward glare shield shroud", glare_rings, "frame", thickness=0.006, smooth=True)
     # Forward nose shadow baffle directly behind main panel sealing footwell to glare shield (0 deg2 see-through)
     c.plate("Forward instrument bay baffle", [
-        (-0.340, 0.340), (0.340, 0.340), (0.375, 0.620), (0.355, 0.875),
-        (0.140, 0.846), (0.0, 0.844), (-0.140, 0.846), (-0.355, 0.875), (-0.375, 0.620),
+        (-0.340, 0.340), (0.340, 0.340), (0.375, 0.620), (0.355, 0.868),
+        (0.140, 0.844), (0.0, 0.842), (-0.140, 0.844), (-0.355, 0.868), (-0.375, 0.620),
     ], 2.965, .010, "frame", .002)
 
     # Sealed aft equipment deck behind headrest bridging y=1.745 back to rear canopy arch y=1.245
