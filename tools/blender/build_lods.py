@@ -24,7 +24,7 @@ AIRCRAFT = ("tu2", "yak1", "pe2", "il2m3", "yak9", "la5fn", "me163-b1a", "ho229-
             "typhoon-1b", "c47", "b26b", "b17g", "lancaster-b1", "b25j",
             "he111-h16", "a20g", "tempest-v", "spitfire-mk14", "fw190-d9", "bf109-k4",
             "bf110-g4", "ju52-3m", "b24j", "halifax-b3", "ar234-b2", "me262-a1a",
-            "mosquito-fb6", "p38j", "p39q", "yak3")
+            "mosquito-fb6", "p38j", "p39q", "yak3", "la7")
 RATIOS = {1: 0.45, 2: 0.16}
 
 

@@ -765,7 +765,7 @@ public partial class Main : Node3D
         "spitfire-mk14" => "fw190-a8",
         "p38j" => "fw190-a8",
         "p39q" => "bf109-g6",
-        "la5fn" => "fw190-a8",
+        "la5fn" or "la7" => "fw190-a8",
         "il2m3" => "bf109-g6",
         _ => "bf109-g6",
     };

@@ -51,6 +51,7 @@ AIRCRAFT = (
     "halifax-b3",
     "ju52-3m",
     "la5fn",
+    "la7",
     "yak3",
     "tu2",
 )

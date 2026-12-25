@@ -204,6 +204,7 @@ internal sealed class FighterCockpit
             "halifax-b3" => (Fit.Halifax, "Halifax B.III"),
             "ju52-3m" => (Fit.TanteJu, "Ju 52/3m"),
             "la5fn" => (Fit.VvsFighter, "Lavochkin La-5FN"),
+            "la7" => (Fit.VvsFighter, "Lavochkin La-7"),
             "yak1" => (Fit.VvsFighter, "Yakovlev Yak-1"),
             "yak9" => (Fit.VvsFighter, "Yakovlev Yak-9D"),
             "yak3" => (Fit.VvsFighter, "Yakovlev Yak-3"),

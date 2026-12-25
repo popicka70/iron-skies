@@ -103,6 +103,7 @@ case "$aircraft" in
   halifax-b3) hero="Halifax B.III" ;;
   ju52-3m) hero="Ju 52/3m" ;;
   la5fn) hero="Lavochkin La-5FN" ;;
+  la7) hero="Lavochkin La-7" ;;
   yak3) hero="Yakovlev Yak-3" ;;
   tu2) hero="Tupolev Tu-2S" ;;
 esac

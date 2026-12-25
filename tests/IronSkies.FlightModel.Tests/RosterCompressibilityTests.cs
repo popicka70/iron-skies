@@ -66,7 +66,7 @@ public sealed class RosterCompressibilityTests
     public void AllRosterAircraft_DefineBoundedCompressibilityAndBuffetParameters()
     {
         IReadOnlyList<(string Id, AircraftDefinition Def)> roster = LoadRoster();
-        Assert.Equal(42, roster.Count);
+        Assert.Equal(43, roster.Count);
 
         var expectedBounds = new Dictionary<string, (double MinMcr, double MaxMcr)>
         {
@@ -93,6 +93,7 @@ public sealed class RosterCompressibilityTests
             ["p47b"] = (0.66, 0.72),
             ["p47d-25"] = (0.66, 0.72),
             ["la5fn"] = (0.68, 0.74),
+            ["la7"] = (0.70, 0.76),
             ["typhoon-1b"] = (0.65, 0.70),
             ["p38j"] = (0.65, 0.70),
             ["p39q"] = (0.65, 0.71),
@@ -314,7 +315,7 @@ public sealed class RosterCompressibilityTests
         {
             "bf109-f2", "bf109-g6", "bf109-k4", "bf110-g4", "fw190-a8", "fw190-d9",
             "mosquito-fb6", "p38j", "p39q", "p47b", "p47d-25", "p51d-25",
-            "hurricane-mk2b", "yak1", "yak9", "yak3", "spitfire-mk2a", "spitfire-mk9", "spitfire-mk14", "tempest-v", "typhoon-1b",
+            "hurricane-mk2b", "la7", "yak1", "yak9", "yak3", "spitfire-mk2a", "spitfire-mk9", "spitfire-mk14", "tempest-v", "typhoon-1b",
         };
 
         foreach (string fighterId in propFighters)
