@@ -53,6 +53,8 @@ way is impossible). Text that did not help is not rewritten, it moves up.
   comments do not trigger them. A plain regex over the whole command line does.
 - **Hooks see Claude Code only.** Antigravity, opencode and Copilot workers are not stopped; briefs for them
   can use `python3 tools/workflow/hook.py pretool --command '<bash>'` as a check.
+- **Old reports lie.** The usage report said the Mosquito cockpit fails its gate; a fresh run gave 0 defects. `loop.py start`
+  measures first for this reason.
 - **Hooks load at session start.** A session that was open before a change keeps the old wiring, but reads the
   current `lessons.toml` of the checkout it started in.
 

@@ -29,7 +29,8 @@ Known mistakes cannot repeat, new ones are noticed without the owner, and the wo
 - [x] Hooks: guard, session start, reflection; tested in live headless sessions
 - [x] Retro with before/after rates, new error groups, gate health and failing tests with last-seen dates
 - [x] Job runner by PID; status from Git and disk; documents that taught the old way corrected
-- [x] Closed-loop referee with cockpit-geometry, frame-time and allocation loops
+- [x] Closed-loop referee with cockpit-geometry, frame-time and allocation loops. Real run on `mosquito-fb6` (38 s a step): start
+  0 defects; an edit without effect was refused as stale; a harmful edit (defects 0 -> 2) was reverted
 - [x] Skills `workflow-retro` and `closed-loop`; Claude Code sees all repository skills through `.claude/skills`
 
 ## Remaining work
