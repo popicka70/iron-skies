@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-12-25
 - **Area:** tools, docs, workflow
-- **Related:** [ADR-0015](0015-open-code-protected-assets.md), [spec 0109](../specs/0109-self-improving-agent-workflow.md),
+- **Related:** [ADR-0015](0015-open-code-protected-assets.md), [spec 0110](../specs/0110-self-improving-agent-workflow.md),
   [workflow page](../wiki/agent-workflow-loop.md)
 
 ## Context

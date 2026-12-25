@@ -19,6 +19,7 @@ sys.path.insert(0, str(WORKFLOW))
 
 import jobs  # noqa: E402
 import loop  # noqa: E402
+import status  # noqa: E402
 
 DEFINITION = """
 goal = "small"
@@ -95,6 +96,34 @@ class JobTests(unittest.TestCase):
             self.assertEqual(self.cli("stop", "d").returncode, 1)
             proc.kill()
         self.assertEqual(jobs.state_of("d")[0], "ended")
+
+
+class StatusTests(unittest.TestCase):
+    def test_next_number_sees_other_branches_and_uncommitted_files(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            specs = root / "docs" / "specs"
+            specs.mkdir(parents=True)
+
+            def git(*args: str) -> None:
+                subprocess.run(["git", "-C", tmp, "-c", "user.name=t", "-c", "user.email=t@example.invalid",
+                                "-c", "commit.gpgsign=false", *args], check=True, capture_output=True)
+
+            git("init", "-q", "-b", "main")
+            (specs / "0001-a.md").write_text("a")
+            git("add", "docs")
+            git("commit", "-q", "-m", "a")
+            git("update-ref", "refs/remotes/origin/main", "HEAD")
+            git("switch", "-q", "-c", "feature/other")
+            (specs / "0004-b.md").write_text("b")
+            git("add", "docs")
+            git("commit", "-q", "-m", "b")
+            git("switch", "-q", "main")
+            with mock.patch.object(status, "ROOT", root), \
+                    mock.patch.object(status.git, "__kwdefaults__", {"cwd": root}):
+                self.assertEqual(status.next_number("specs"), "0005")
+                (specs / "0007-c.md").write_text("c")
+                self.assertEqual(status.next_number("specs"), "0008")
 
 
 class LoopTests(unittest.TestCase):

@@ -125,6 +125,7 @@ public sealed partial class AircraftVisual : Node3D
 
     private static readonly Dictionary<string, FleetCombatFxModel.AirframeFxBounds> s_fxBoundsCache =
         new(StringComparer.Ordinal);
+    private static readonly Dictionary<string, float> s_bladeRadiusCache = new(StringComparer.Ordinal);
     private static readonly Dictionary<string, FleetExhaustAndPropModel.NavLightAnchors> s_navAnchorsCache =
         new(StringComparer.Ordinal);
     private static readonly Dictionary<string, FleetExteriorKinematicsModel.GearRetractableMask> s_gearRetractableCache =
@@ -334,6 +335,29 @@ public sealed partial class AircraftVisual : Node3D
 
     public void Build(string aircraftId, Color? tint = null)
     {
+        if (!BeginBuild(aircraftId))
+        {
+            BuildWithoutModel(tint);
+            return;
+        }
+
+        for (int stage = 0; stage < BuildStageCount; stage++)
+        {
+            RunBuildStage(stage);
+        }
+    }
+
+    /// <summary>
+    /// The build is cut into stages so that a preload can spread them over frames (spec 0109). The
+    /// order matters: the merge must come last, because the stages before it look nodes up by name.
+    /// </summary>
+    private const int BuildStageCount = 5;
+
+    private FleetCombatFxModel.AirframeFxBounds _buildFxBounds;
+
+    /// <summary>Loads and binds the model. False when this type has none.</summary>
+    private bool BeginBuild(string aircraftId)
+    {
         _aircraftId = aircraftId;
         _isJet = JetAircraft.Contains(aircraftId) || RocketAircraft.Contains(aircraftId);
         _useShowcasePropBlur = UsesShowcasePropBlur(aircraftId);
@@ -350,73 +374,46 @@ public sealed partial class AircraftVisual : Node3D
         _exhaustState.Reset();
         _genericGearLods.Clear();
         string path = $"res://assets/aircraft/{aircraftId}/model/{aircraftId}_lod0.glb";
-        if (ResourceLoader.Exists(path))
+        if (!ResourceLoader.Exists(path) || ResourceLoader.Load<PackedScene>(path) is not PackedScene scene)
         {
-            PackedScene? scene = ResourceLoader.Load<PackedScene>(path);
-            if (scene is not null)
-            {
-                _model = scene.Instantiate<Node3D>();
-                AddChild(_model);
-                ResolveNodes();
-                if (_aircraftId == "b24j")
-                {
-                    BindLiberatorMechanisms(_model);
-                }
-                else if (_aircraftId is "halifax-b3" or "mosquito-fb6")
-                {
-                    BindAftFoldingGear(_model);
-                }
-                else if (_aircraftId == "me262-a1a")
-                {
-                    BindMe262Gear(_model);
-                }
-                else if (_useShowcaseExterior)
-                {
-                    BindSpitfireExterior(_model);
-                }
+            return false;
+        }
 
-                if (_useFleetLivingExterior)
-                {
-                    BindFleetControlRig(_model);
-                }
+        _model = scene.Instantiate<Node3D>();
+        AddChild(_model);
+        ResolveNodes();
+        return true;
+    }
 
+    private void RunBuildStage(int stage)
+    {
+        switch (stage)
+        {
+            case 0:
+                BindModelRigs(_model!);
                 ConfigureMaterials();
                 BuildPropDisc();
                 BuildShowcaseExhaust();
-                FleetCombatFxModel.AirframeFxBounds fxBounds = ComputeOrGetFxBounds();
-                BuildNavAndLandingLights(fxBounds);
-                if (_useShowcaseCombatFx)
-                {
-                    Span<Vector3> propLocalPositions = stackalloc Vector3[4];
-                    int propCount = Math.Min(_propellers.Count, 4);
-                    for (int p = 0; p < propCount; p++)
-                    {
-                        propLocalPositions[p] = GetLocalPositionInVisual(_propellers[p]);
-                    }
-                    _spitfireCombatFx = new SpitfireCombatFx();
-                    AddChild(_spitfireCombatFx);
-                    _spitfireCombatFx.Build(
-                        _aircraftId,
-                        fxBounds,
-                        propLocalPositions[..propCount],
-                        _isJet,
-                        GetPropellerRadius(_aircraftId),
-                        hasModelBounds: fxBounds.WingtipX > 0.5f);
-                }
+                break;
+            case 1:
+                _buildFxBounds = ComputeOrGetFxBounds();
+                BuildNavAndLandingLights(_buildFxBounds);
+                BuildCombatFx(_buildFxBounds);
                 _damageDecals = new DamageDecals();
-                _damageDecals.Build(aircraftId);
+                _damageDecals.Build(_aircraftId);
                 AddChild(_damageDecals);
-                _contactShadows = new WheelContactShadows { Name = "WheelContactShadows" };
-                _contactShadows.Build(this, _gearMainLeft, _gearMainRight, _gearTail);
-                AddChild(_contactShadows);
-                _wheelGroundFx = new WheelGroundFx { Name = "WheelGroundFx" };
-                _wheelGroundFx.Build(this, _aircraftId, _gearMainLeft, _gearMainRight, _gearTail, _isJet, fxBounds);
-                AddChild(_wheelGroundFx);
+                break;
+            case 2:
+                BuildWheelFx(_buildFxBounds, _gearMainLeft, _gearMainRight, _gearTail);
+                break;
+            case 3:
                 CacheLodMaterials();
                 LoadLods();
                 LoadPilot();
                 BuildImposter();
                 ApplyLodRangeToModel();
+                break;
+            default:
                 // Merge same-material sibling meshes (static parts) into one surface per
                 // material, per LOD (spec 0011 W2-09 follow-up). The contract nodes the
                 // runtime animates (propellers, gear, flaps, ball turret) stay separate
@@ -427,19 +424,78 @@ public sealed partial class AircraftVisual : Node3D
                     MergeStaticSurfaces();
                 }
 
-                return;
-            }
+                break;
+        }
+    }
+
+    private void BindModelRigs(Node3D model)
+    {
+        if (_aircraftId == "b24j")
+        {
+            BindLiberatorMechanisms(model);
+        }
+        else if (_aircraftId is "halifax-b3" or "mosquito-fb6")
+        {
+            BindAftFoldingGear(model);
+        }
+        else if (_aircraftId == "me262-a1a")
+        {
+            BindMe262Gear(model);
+        }
+        else if (_useShowcaseExterior)
+        {
+            BindSpitfireExterior(model);
         }
 
-        GD.Print($"[art] no model for {aircraftId}; using the primitive fallback");
-        BuildFallback(tint);
-        BuildNavAndLandingLights(default);
+        if (_useFleetLivingExterior)
+        {
+            BindFleetControlRig(model);
+        }
+    }
+
+    private void BuildCombatFx(FleetCombatFxModel.AirframeFxBounds fxBounds)
+    {
+        if (!_useShowcaseCombatFx)
+        {
+            return;
+        }
+
+        Span<Vector3> propLocalPositions = stackalloc Vector3[4];
+        int propCount = Math.Min(_propellers.Count, 4);
+        for (int p = 0; p < propCount; p++)
+        {
+            propLocalPositions[p] = GetLocalPositionInVisual(_propellers[p]);
+        }
+
+        _spitfireCombatFx = new SpitfireCombatFx();
+        AddChild(_spitfireCombatFx);
+        _spitfireCombatFx.Build(
+            _aircraftId,
+            fxBounds,
+            propLocalPositions[..propCount],
+            _isJet,
+            GetPropellerRadius(_aircraftId),
+            hasModelBounds: fxBounds.WingtipX > 0.5f);
+    }
+
+    private void BuildWheelFx(
+        FleetCombatFxModel.AirframeFxBounds fxBounds,
+        Node3D? gearLeft, Node3D? gearRight, Node3D? gearTail, Node3D? fallback = null)
+    {
         _contactShadows = new WheelContactShadows { Name = "WheelContactShadows" };
-        _contactShadows.Build(this, null, null, null, _fallbackPlane as Node3D ?? _fallbackBomber);
+        _contactShadows.Build(this, _aircraftId, gearLeft, gearRight, gearTail, fallback);
         AddChild(_contactShadows);
         _wheelGroundFx = new WheelGroundFx { Name = "WheelGroundFx" };
-        _wheelGroundFx.Build(this, _aircraftId, null, null, null, _isJet, default, _fallbackPlane as Node3D ?? _fallbackBomber);
+        _wheelGroundFx.Build(this, _aircraftId, gearLeft, gearRight, gearTail, _isJet, fxBounds, fallback);
         AddChild(_wheelGroundFx);
+    }
+
+    private void BuildWithoutModel(Color? tint)
+    {
+        GD.Print($"[art] no model for {_aircraftId}; using the primitive fallback");
+        BuildFallback(tint);
+        BuildNavAndLandingLights(default);
+        BuildWheelFx(default, null, null, null, _fallbackPlane as Node3D ?? _fallbackBomber);
     }
 
     private void BuildFallback(Color? tint)

@@ -1245,7 +1245,7 @@ public sealed partial class AircraftSimulator
     private void CheckObstacles(Vec3 previousPosition, Quat previousOrientation,
         Quat orientation)
     {
-        if (Crashed)
+        if (Crashed || ObstacleCheckSuspended)
         {
             return;
         }

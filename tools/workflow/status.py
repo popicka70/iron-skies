@@ -3,6 +3,7 @@
 
     status.py             jobs, worktrees, branches with unmerged work, game build, gate
     status.py --remote    also open pull requests (GitHub)
+    status.py --next-number   first spec and ADR number that no branch uses (fetches origin)
 
 Use its output for the final report and for a handover; do not keep a written status table.
 """
@@ -12,6 +13,7 @@ from __future__ import annotations
 import argparse
 from datetime import datetime
 from pathlib import Path
+import re
 import subprocess
 import sys
 
@@ -78,6 +80,19 @@ def unmerged() -> list[tuple[str, int]]:
     return [(n, int(git("rev-list", "--count", f"origin/main..{n}") or 0)) for n in names]
 
 
+def next_number(folder: str) -> str:
+    """First free number in docs/<folder> over main, all remote branches and the unmerged local ones."""
+    refs = git("for-each-ref", "--no-merged", "origin/main", "--format=%(refname)",
+               "refs/heads", "refs/remotes").splitlines()
+    used = [0]
+    for ref in ["refs/remotes/origin/main", *refs]:
+        names = git("ls-tree", "--name-only", ref, f"docs/{folder}/").splitlines()
+        used += [int(m.group(1)) for n in names if (m := re.search(r"/(\d{4})-[^/]*$", n))]
+    for path, _ in worktrees():  # files that are not committed yet
+        used += [int(p.name[:4]) for p in (path / "docs" / folder).glob("[0-9][0-9][0-9][0-9]-*.md")]
+    return f"{max(used) + 1:04d}"
+
+
 def attention() -> list[str]:
     """Short list for the start of a session: only what needs attention."""
     main = main_checkout()
@@ -92,7 +107,12 @@ def attention() -> list[str]:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--remote", action="store_true")
+    parser.add_argument("--next-number", action="store_true")
     args = parser.parse_args(argv)
+    if args.next_number:
+        git("fetch", "-q", "origin")
+        print(f"spec {next_number('specs')}\nadr {next_number('adr')}")
+        return 0
     checkout = main_checkout()
     print(f"# State at {datetime.now():%Y-%m-%d %H:%M}\n\n## Jobs")
     print("\n".join(table(False)) or "none running")
@@ -100,7 +120,7 @@ def main(argv: list[str] | None = None) -> int:
     for path, branch in worktrees():
         dirty = len(git("status", "--porcelain", cwd=path).splitlines())
         ahead = git("rev-list", "--count", f"origin/main..{branch}") or "?"
-        merged = "on main" if branch == "main" else "MERGED" if ahead == "0" else f"NOT merged, {ahead} commits"
+        merged = "on main" if branch == "main" else "merged or empty" if ahead == "0" else f"NOT merged, {ahead} commits"
         print(f"{path}: {branch}, {merged}, {dirty} changed files")
     print("\n## Local branches with unmerged commits")
     print("\n".join(f"{n}: {c} commits" for n, c in unmerged()) or "none")

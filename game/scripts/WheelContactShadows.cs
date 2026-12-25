@@ -45,6 +45,7 @@ public sealed partial class WheelContactShadows : Node3D
 
     public void Build(
         Node3D owner,
+        string aircraftId,
         Node3D? gearMainLeft,
         Node3D? gearMainRight,
         Node3D? gearTail,
@@ -64,9 +65,9 @@ public sealed partial class WheelContactShadows : Node3D
                 bodyAabb.GetCenter().Z * 0.55f);
         }
 
-        TryAddWheel(owner, gearMainLeft, isSecondary: false, "WheelShadowL");
-        TryAddWheel(owner, gearMainRight, isSecondary: false, "WheelShadowR");
-        TryAddWheel(owner, gearTail, isSecondary: true, "WheelShadowTail");
+        TryAddWheel(owner, aircraftId, gearMainLeft, isSecondary: false, "WheelShadowL");
+        TryAddWheel(owner, aircraftId, gearMainRight, isSecondary: false, "WheelShadowR");
+        TryAddWheel(owner, aircraftId, gearTail, isSecondary: true, "WheelShadowTail");
 
         // Fallback aircraft (SpitfireVisual / BomberVisual without named GLB gear legs).
         if (_wheels.Count == 0 && fallbackRoot is not null)
@@ -258,19 +259,20 @@ public sealed partial class WheelContactShadows : Node3D
         _visibleAny = false;
     }
 
-    private void TryAddWheel(Node3D owner, Node3D? gearNode, bool isSecondary, string name)
+    private void TryAddWheel(
+        Node3D owner, string aircraftId, Node3D? gearNode, bool isSecondary, string name)
     {
         if (gearNode is null)
         {
             return;
         }
 
-        if (!TryMeasureTyreBottom(owner, gearNode, out Vector3 contact, out float widthM, out float lengthM))
+        if (!TyreContactProbe.TryGet(aircraftId, owner, gearNode, out TyreContact tyre))
         {
             return;
         }
 
-        AddExplicitWheel(contact, widthM, lengthM, isSecondary, name);
+        AddExplicitWheel(tyre.Position, tyre.WidthM, tyre.LengthM, isSecondary, name);
     }
 
     private void AddExplicitWheel(
@@ -302,136 +304,12 @@ public sealed partial class WheelContactShadows : Node3D
         };
     }
 
-    /// <summary>
-    /// Isolates the lowest vertices of a gear leg subtree (within 0.20 m of the leg's
-    /// minimum Y) in <paramref name="owner"/> local space so splayed legs (e.g. Bf 109,
-    /// Spitfire) place the contact shadow directly under the rubber tyre rather than
-    /// halfway up the strut.
-    /// </summary>
-    private static bool TryMeasureTyreBottom(
-        Node3D owner, Node3D gearNode,
-        out Vector3 contactLocal, out float widthM, out float lengthM)
-    {
-        contactLocal = Vector3.Zero;
-        widthM = 0.24f;
-        lengthM = 0.55f;
-
-        var meshes = new List<MeshInstance3D>();
-        CollectMeshes(gearNode, meshes);
-        if (meshes.Count == 0)
-        {
-            return false;
-        }
-
-        // First pass: find minimum Y in owner-local space across all gear vertices.
-        float minY = float.PositiveInfinity;
-        var cachedVerts = new List<(Vector3[] Verts, Transform3D ToOwner)>(meshes.Count);
-        foreach (MeshInstance3D mi in meshes)
-        {
-            if (mi.Mesh is null)
-            {
-                continue;
-            }
-
-            Transform3D toOwner = RelativeTransform(owner, mi);
-            for (int s = 0; s < mi.Mesh.GetSurfaceCount(); s++)
-            {
-                Godot.Collections.Array arrays = mi.Mesh.SurfaceGetArrays(s);
-                if (arrays.Count == 0)
-                {
-                    continue;
-                }
-
-                Vector3[] verts = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array();
-                if (verts.Length == 0)
-                {
-                    continue;
-                }
-
-                cachedVerts.Add((verts, toOwner));
-                for (int i = 0; i < verts.Length; i++)
-                {
-                    Vector3 p = toOwner * verts[i];
-                    if (p.Y < minY)
-                    {
-                        minY = p.Y;
-                    }
-                }
-            }
-        }
-
-        if (!float.IsFinite(minY))
-        {
-            return false;
-        }
-
-        // Second pass: horizontal centroid and span of vertices within the bottom tyre band.
-        const float bandHeight = 0.22f;
-        float minX = float.PositiveInfinity, maxX = float.NegativeInfinity;
-        float minZ = float.PositiveInfinity, maxZ = float.NegativeInfinity;
-        double sumX = 0.0, sumZ = 0.0;
-        int count = 0;
-        foreach ((Vector3[] verts, Transform3D toOwner) in cachedVerts)
-        {
-            for (int i = 0; i < verts.Length; i++)
-            {
-                Vector3 p = toOwner * verts[i];
-                if (p.Y <= minY + bandHeight)
-                {
-                    sumX += p.X;
-                    sumZ += p.Z;
-                    count++;
-                    if (p.X < minX) minX = p.X;
-                    if (p.X > maxX) maxX = p.X;
-                    if (p.Z < minZ) minZ = p.Z;
-                    if (p.Z > maxZ) maxZ = p.Z;
-                }
-            }
-        }
-
-        if (count == 0)
-        {
-            return false;
-        }
-
-        contactLocal = new Vector3((float)(sumX / count), minY, (float)(sumZ / count));
-        widthM = Math.Max(0.05f, maxX - minX);
-        lengthM = Math.Max(0.05f, maxZ - minZ);
-        return true;
-    }
-
-    private static void CollectMeshes(Node node, List<MeshInstance3D> output)
-    {
-        if (node is MeshInstance3D mi)
-        {
-            output.Add(mi);
-        }
-
-        foreach (Node child in node.GetChildren())
-        {
-            CollectMeshes(child, output);
-        }
-    }
-
-    private static Transform3D RelativeTransform(Node3D ancestor, Node3D node)
-    {
-        Transform3D xform = Transform3D.Identity;
-        Node? cursor = node;
-        while (cursor is Node3D current && cursor != ancestor)
-        {
-            xform = current.Transform * xform;
-            cursor = cursor.GetParent();
-        }
-
-        return xform;
-    }
-
     private static Aabb ComputeSubtreeAabb(Node3D owner, Node root)
     {
         var bounds = new Aabb();
         bool any = false;
         var meshes = new List<MeshInstance3D>();
-        CollectMeshes(root, meshes);
+        TyreContactProbe.CollectMeshes(root, meshes);
         foreach (MeshInstance3D mi in meshes)
         {
             if (mi.Mesh is null)
@@ -445,7 +323,7 @@ public sealed partial class WheelContactShadows : Node3D
                 continue;
             }
 
-            Transform3D toOwner = RelativeTransform(owner, mi);
+            Transform3D toOwner = TyreContactProbe.RelativeTransform(owner, mi);
             for (int i = 0; i < 8; i++)
             {
                 Vector3 c = toOwner * new Vector3(

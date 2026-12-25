@@ -95,9 +95,7 @@ public sealed partial class AircraftVisual : Node3D
                 int surfCount = mesh.GetSurfaceCount();
                 for (int s = 0; s < surfCount; s++)
                 {
-                    Godot.Collections.Array arrays = mesh.SurfaceGetArrays(s);
-                    if (arrays.Count <= (int)Mesh.ArrayType.Vertex) continue;
-                    Vector3[] verts = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array();
+                    Vector3[] verts = MeshReadback.ReadVertices(mesh, s);
                     for (int v = 0; v < verts.Length; v++)
                     {
                         Vector3 w = cur * verts[v];
@@ -145,6 +143,17 @@ public sealed partial class AircraftVisual : Node3D
         return measured;
     }
 
+    private float GetOrMeasurePropellerBladeRadius()
+    {
+        if (!s_bladeRadiusCache.TryGetValue(_aircraftId, out float radius))
+        {
+            radius = MeasurePropellerBladeRadius(_propellers[0]);
+            s_bladeRadiusCache[_aircraftId] = radius;
+        }
+
+        return radius;
+    }
+
     private static float MeasurePropellerBladeRadius(Node3D propeller)
     {
         float maxR = 0.0f;
@@ -162,12 +171,7 @@ public sealed partial class AircraftVisual : Node3D
             int surfCount = mesh.GetSurfaceCount();
             for (int s = 0; s < surfCount; s++)
             {
-                Godot.Collections.Array arrays = mesh.SurfaceGetArrays(s);
-                if (arrays.Count <= (int)Mesh.ArrayType.Vertex)
-                {
-                    continue;
-                }
-                Vector3[] verts = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array();
+                Vector3[] verts = MeshReadback.ReadVertices(mesh, s);
                 for (int v = 0; v < verts.Length; v++)
                 {
                     Vector3 p = xform * verts[v];
@@ -194,7 +198,7 @@ public sealed partial class AircraftVisual : Node3D
         {
             float measured = _aircraftId == "spitfire-mk9" || _propellers.Count == 0
                 ? 0.0f
-                : MeasurePropellerBladeRadius(_propellers[0]);
+                : GetOrMeasurePropellerBladeRadius();
             float discRadius = FleetExhaustAndPropModel.ResolveDiscRadius(_aircraftId, measured);
             if (discRadius > 0.0f)
             {

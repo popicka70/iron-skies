@@ -9,7 +9,7 @@ covers:
 related_adrs:
   - "0060"
 related_specs:
-  - "0109"
+  - "0110"
 ---
 
 # Agent Workflow Loop

@@ -228,3 +228,12 @@ since = 2026-12-26
 fix = "standing authority in AGENTS.md: merge own pull requests when the gate is green"
 [lesson.detect]
 error = 'Permission for this action was denied by the Claude Code auto mode'
+
+[[lesson]]
+id = "number-collision"
+title = "Parallel lanes take the same spec or ADR number"
+stage = "gate"
+since = 2026-12-26
+fix = "status.py --next-number looks at every branch; check_docs.py fails on a duplicate"
+[lesson.detect]
+error = 'duplicate-number'

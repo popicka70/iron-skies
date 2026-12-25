@@ -59,6 +59,7 @@ Decide and carry on; the owner does not review each step. Standing authority: im
 - **Fleet:** check a shared fix on every aircraft, not only the reported one. No metric may get worse to improve another. No swastikas, also not in briefs.
 - **Measurable goals:** use the `closed-loop` skill; `tools/workflow/loop.py` decides keep or revert, not the author.
 - **Final report and handover:** run `python3 tools/workflow/status.py --remote` and say per branch what is merged (commit), what is rebuilt, and what still runs. Never write state from memory.
+- **Spec and ADR numbers:** take them from `python3 tools/workflow/status.py --next-number`, right before you create the file.
 - **Installed data** (`game/assets/terrain/*`, `reference-photos/`) is not in Git: move it to `~/.cache/iron-skies/backup/<timestamp>/`, never delete it.
 - **Agent environment:** Fedora, Wayland, AMD GPU (no `nvidia-smi`). System Python has numpy, PIL, rasterio, shapely and osmium, but not pyproj, scipy or cv2 (use `rasterio.warp` for projections). `sudo` cannot prompt: give the owner the command for a separate terminal.
 

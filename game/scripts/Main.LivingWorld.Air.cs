@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using Godot;
 using IronSkies.FlightModel.Aircraft;
 using IronSkies.FlightModel.Combat;
@@ -20,16 +21,6 @@ public partial class Main : Node3D
     private const double AirBubbleSyncIntervalSec = 0.5;
     private const double AirReseedJumpMeters = 150_000.0;
     private const double AirWreckMaxFallSec = 45.0;
-
-    private static readonly string[] CoreAirTrafficWarmupIds =
-    {
-        "c47",
-        "ju52-3m",
-        "ju88-a4",
-        "he111-h16",
-        "spitfire-mk2a",
-        "bf109-f2",
-    };
 
     private sealed class AirTrafficSlot
     {
@@ -113,6 +104,11 @@ public partial class Main : Node3D
             : new Color(0.24f, 0.29f, 0.20f);
         var visual = new AircraftVisual();
         visual.Build(aircraftId, fallbackTint);
+        return (visual, AttachAirTrafficVisual(visual));
+    }
+
+    private DamageSmoke AttachAirTrafficVisual(AircraftVisual visual)
+    {
         visual.SetHumidityOverride(_humidityOverride);
         visual.SetContrailsEnabled(!_noContrails);
         AddChild(visual);
@@ -120,7 +116,7 @@ public partial class Main : Node3D
         var smoke = new DamageSmoke();
         visual.GetSmokeAnchor().AddChild(smoke);
         smoke.Build();
-        return (visual, smoke);
+        return smoke;
     }
 
     private void ReleaseAirTrafficVisual(string aircraftId, AircraftVisual? visual, DamageSmoke? smoke)
@@ -142,12 +138,10 @@ public partial class Main : Node3D
     }
 
     /// <summary>
-    /// Prewarms nearby air-traffic <see cref="AircraftVisual"/> meshes/materials and loads
-    /// their <see cref="AircraftDefinition"/>s before <c>CompactHeapForFlight()</c> so initial
-    /// Tier-0 promotions pay zero GLB/merge stalls while distant regional archetypes defer to
-    /// async approach prewarming (ADR-0044 / Spec 0089 P1-1).
+    /// Loads the aircraft types that fly within 65 km. Behind the loading screen it finishes them, so that the
+    /// first seconds of flight build none (spec 0109). In flight they come over the next frames.
     /// </summary>
-    internal void WarmLivingWorldAirTrafficVisuals()
+    internal void WarmLivingWorldAirTrafficVisuals(bool loading)
     {
         EnsureAirTrafficSlotsInitialized();
         if (!_livingWorldEnabled
@@ -158,75 +152,13 @@ public partial class Main : Node3D
             return;
         }
 
-        if (_airTrafficPlanner.PlanCount > 0)
+        RequestAirTypesNear(_airSeedFocusE, _airSeedFocusN);
+        if (loading)
         {
-            double promoteRadiusSq = AirBubblePromoteRadiusM * AirBubblePromoteRadiusM;
-            double asyncRadiusSq = AirBubbleAsyncPrewarmRadiusM * AirBubbleAsyncPrewarmRadiusM;
-            var immediateCandidates = new List<(double DistSq, string AircraftId)>(8);
-            var asyncIds = new HashSet<string>(StringComparer.Ordinal);
-            for (int i = 0; i < _airTrafficPlanner.PlanCount; i++)
-            {
-                ref readonly AirTrafficPlanRecord plan = ref _airTrafficPlanner.GetPlanReadOnly(i);
-                double dx = plan.EastM - _airSeedFocusE;
-                double dy = plan.NorthM - _airSeedFocusN;
-                double distSq = dx * dx + dy * dy;
-                if (distSq > asyncRadiusSq)
-                {
-                    continue;
-                }
-
-                if (!AirTrafficPlanner.TryGetArchetype(plan.ArchetypeId, out AirTrafficArchetype arch))
-                {
-                    continue;
-                }
-
-                if (distSq <= promoteRadiusSq)
-                {
-                    immediateCandidates.Add((distSq, arch.AircraftId));
-                }
-                else
-                {
-                    asyncIds.Add(arch.AircraftId);
-                }
-            }
-
-            immediateCandidates.Sort((a, b) => a.DistSq.CompareTo(b.DistSq));
-            var warmed = new HashSet<string>(StringComparer.Ordinal);
-            int immediateLimit = Math.Min(4, immediateCandidates.Count);
-            for (int i = 0; i < immediateLimit; i++)
-            {
-                string id = immediateCandidates[i].AircraftId;
-                if (warmed.Add(id))
-                {
-                    _ = GetOrLoadAirTrafficDef(id);
-                    AircraftVisual.Warm(id);
-                }
-            }
-
-            for (int i = immediateLimit; i < immediateCandidates.Count; i++)
-            {
-                asyncIds.Add(immediateCandidates[i].AircraftId);
-            }
-
-            foreach (string id in asyncIds)
-            {
-                if (AircraftVisual.IsWarmed(id) || _airAsyncPreloadPending.Contains(id))
-                {
-                    continue;
-                }
-
-                _ = GetOrLoadAirTrafficDef(id);
-                AircraftVisual.RequestAsyncPreload(id);
-                _airAsyncPreloadPending.Add(id);
-            }
-            return;
-        }
-
-        for (int i = 0; i < CoreAirTrafficWarmupIds.Length; i++)
-        {
-            string id = CoreAirTrafficWarmupIds[i];
-            _ = GetOrLoadAirTrafficDef(id);
-            AircraftVisual.Warm(id);
+            var sw = Stopwatch.StartNew();
+            int count = _airAsyncPreloadPending.Count;
+            AircraftVisual.FinishAsyncPreloads(PoolPreloadedAircraft);
+            GD.Print($"[warmup] air traffic: {count} type(s) in {sw.Elapsed.TotalMilliseconds:F1} ms");
         }
     }
 
@@ -259,22 +191,12 @@ public partial class Main : Node3D
         return src is GeodeticTerrain geo ? new CoarseGeodeticGroundSurface(geo) : _ground;
     }
 
-    private void StepLivingWorldAirAsyncPrewarm(double focusE, double focusN)
+    /// <summary>Starts loading every aircraft type that flies within 65 km and is not loaded yet.</summary>
+    private void RequestAirTypesNear(double focusE, double focusN)
     {
         if (_noWarmup || _isHeadlessDisplay)
         {
             return;
-        }
-
-        // Complete at most one ready async preload per sync interval so warm-up never stacks in one frame.
-        for (int i = 0; i < _airAsyncPreloadPending.Count; i++)
-        {
-            string id = _airAsyncPreloadPending[i];
-            if (AircraftVisual.PollAsyncPreload(id))
-            {
-                _airAsyncPreloadPending.RemoveAt(i);
-                break;
-            }
         }
 
         double prewarmRSq = AirBubbleAsyncPrewarmRadiusM * AirBubbleAsyncPrewarmRadiusM;
@@ -327,6 +249,7 @@ public partial class Main : Node3D
             ClearAirTrafficSlot(slot);
         }
 
+        _airPromotion = null;
         _airActiveSlotCount = 0;
         _airTrafficSeeded = false;
         _airBubbleSyncAccumSec = 0.0;
@@ -342,7 +265,8 @@ public partial class Main : Node3D
         double spawnEastM,
         double spawnNorthM,
         bool playerStartedOnGround,
-        int playerAirfieldIndex)
+        int playerAirfieldIndex,
+        bool loading = true)
     {
         EnsureAirTrafficSlotsInitialized();
         ResetLivingWorldAirTraffic();
@@ -404,10 +328,14 @@ public partial class Main : Node3D
 
         if (_airTrafficSeeded)
         {
-            WarmLivingWorldAirTrafficVisuals();
-            // Pre-promote initial nearby Tier-0 aircraft during spawn handoff before CompactHeapForFlight().
-            SyncLivingWorldAirBubble(spawnEastM, spawnNorthM, maxPromotionsPerCall: 4);
-            WireLivingWorldAirDamageTargets();
+            WarmLivingWorldAirTrafficVisuals(loading);
+            if (loading)
+            {
+                // Promote everything in range during the spawn hand-off, before CompactHeapForFlight().
+                SyncLivingWorldAirBubble(spawnEastM, spawnNorthM, maxPromotionsPerCall: _airTrafficSlots.Length);
+                WireLivingWorldAirDamageTargets();
+            }
+
             GD.Print($"[living-world-air] seeded plans={seeded} tier0={_airActiveSlotCount} " +
                      $"focus=({spawnEastM:F0},{spawnNorthM:F0}) playerGround={playerStartedOnGround} afIdx={resolvedPlayerAf}");
         }
@@ -442,7 +370,7 @@ public partial class Main : Node3D
         double dySeed = focusNorthM - _airSeedFocusN;
         if (dxSeed * dxSeed + dySeed * dySeed > AirReseedJumpMeters * AirReseedJumpMeters)
         {
-            SeedLivingWorldAirTrafficAfterSpawn(focusEastM, focusNorthM, playerStartedOnGround: false, playerAirfieldIndex: -1);
+            SeedLivingWorldAirTrafficAfterSpawn(focusEastM, focusNorthM, playerStartedOnGround: false, playerAirfieldIndex: -1, loading: false);
             return;
         }
 
@@ -450,8 +378,12 @@ public partial class Main : Node3D
         if (_airBubbleSyncAccumSec >= AirBubbleSyncIntervalSec)
         {
             _airBubbleSyncAccumSec = 0.0;
-            StepLivingWorldAirAsyncPrewarm(focusEastM, focusNorthM);
-            SyncLivingWorldAirBubble(focusEastM, focusNorthM, maxPromotionsPerCall: 1);
+            RequestAirTypesNear(focusEastM, focusNorthM);
+            SyncLivingWorldAirBubble(focusEastM, focusNorthM, maxPromotionsPerCall: 1, inBackground: true);
+        }
+        else
+        {
+            TickAirPromotion();
         }
     }
 
@@ -610,7 +542,7 @@ public partial class Main : Node3D
         }
     }
 
-    private void SyncLivingWorldAirBubble(double focusE, double focusN, int maxPromotionsPerCall)
+    private void SyncLivingWorldAirBubble(double focusE, double focusN, int maxPromotionsPerCall, bool inBackground = false)
     {
         if (_trafficDirector is null)
         {
@@ -655,7 +587,7 @@ public partial class Main : Node3D
             }
         }
 
-        if (_airActiveSlotCount >= tier0Cap || maxPromotionsPerCall <= 0)
+        if (_airActiveSlotCount >= tier0Cap || maxPromotionsPerCall <= 0 || _airPromotion is not null)
         {
             return;
         }
@@ -680,7 +612,7 @@ public partial class Main : Node3D
             double dx = plan.EastM - focusE;
             double dy = plan.NorthM - focusN;
             double distSq = dx * dx + dy * dy;
-            if (distSq > promoteRSq)
+            if (distSq > promoteRSq || (inBackground && !IsAirTypeReady(plan.ArchetypeId)))
             {
                 continue;
             }
@@ -710,175 +642,16 @@ public partial class Main : Node3D
             _airCandPlanIndices[bestPos] = _airCandPlanIndices[candCount];
             _airCandDistSq[bestPos] = _airCandDistSq[candCount];
 
-            if (TryPromoteAirTrafficPlan(planIdx))
+            if (TryPromoteAirTrafficPlan(planIdx, inBackground))
             {
                 promoted++;
             }
         }
 
-        if (promoted > 0)
+        if (promoted > 0 && !inBackground)
         {
             WireLivingWorldAirDamageTargets();
         }
-    }
-
-    private bool TryPromoteAirTrafficPlan(int planIndex)
-    {
-        AirTrafficSlot? freeSlot = null;
-        for (int i = 0; i < _airTrafficSlots.Length; i++)
-        {
-            if (!_airTrafficSlots[i].Active)
-            {
-                freeSlot = _airTrafficSlots[i];
-                break;
-            }
-        }
-
-        if (freeSlot is null)
-        {
-            return false;
-        }
-
-        ref AirTrafficPlanRecord plan = ref _airTrafficPlanner.GetPlan(planIndex);
-        if (!AirTrafficPlanner.TryGetArchetype(plan.ArchetypeId, out AirTrafficArchetype arch))
-        {
-            return false;
-        }
-
-        // Warm graded runway decks before any wheel touches ground.
-        if (_ground is AirfieldSurface afSurface)
-        {
-            afSurface.WarmAirfield(plan.Departure.AirfieldIndex);
-            afSurface.WarmAirfield(plan.Arrival.AirfieldIndex);
-        }
-
-        AircraftDefinition def = GetOrLoadAirTrafficDef(arch.AircraftId);
-        bool onGroundPhase = plan.Phase is AirTrafficPhase.Parked or AirTrafficPhase.Turnaround
-            or AirTrafficPhase.TakeoffRoll or AirTrafficPhase.Rollout or AirTrafficPhase.VacateRunway;
-
-        // Enforce player runway deconfliction if promoting onto ground/takeoff.
-        if (onGroundPhase && _sim is not null)
-        {
-            AirfieldRunwayPlacement depRwy = _airTrafficPlanner.Airfields[plan.Departure.AirfieldIndex]
-                .GetRunway(plan.Departure.RunwayIndex);
-            Vec3 playerLocal = ResolveLivingWorldPlayerFocusLocal();
-            double playerAgl = playerLocal.Z - _ground.HeightAt(playerLocal.X, playerLocal.Y);
-            if (_airTrafficPlanner.IsRunwayOccupied(plan.Departure.AirfieldIndex, plan.Departure.RunwayIndex, plan.ActorId, _airTrafficPlanner.SimTimeSeconds)
-                || AirTrafficPlanner.IsPointInRunwaySafetyZone(in depRwy, playerLocal.X, playerLocal.Y, playerAgl))
-            {
-                return false;
-            }
-        }
-
-        AircraftState state;
-        double gearInit = 0.0;
-        double flapInit = 0.0;
-        if (onGroundPhase)
-        {
-            double groundZ = _ground.HeightAt(plan.EastM, plan.NorthM);
-            state = AircraftState.CreateOnGround(def, groundZ, plan.HeadingRad, plan.EastM, plan.NorthM, speedMs: 0.0);
-            gearInit = 1.0;
-            flapInit = plan.Phase == AirTrafficPhase.TakeoffRoll ? def.Takeoff.Flaps : 0.0;
-        }
-        else
-        {
-            double groundZ = _ground.HeightAt(plan.EastM, plan.NorthM);
-            double safeAlt = DeterministicMath.Max(plan.AltitudeM, groundZ + 120.0);
-            double spawnSpeed = DeterministicMath.Clamp(plan.SpeedMs, def.Takeoff.RotateSpeedMs * 1.10, plan.CruiseSpeedMs);
-            state = AircraftState.CreateAirborne(def, safeAlt, spawnSpeed, plan.HeadingRad, plan.EastM, plan.NorthM);
-            if (plan.Phase is AirTrafficPhase.FinalApproach or AirTrafficPhase.Flare)
-            {
-                gearInit = 1.0;
-                flapInit = 0.5;
-            }
-        }
-
-        GlobeFlight? flight = _globe
-            ? new GlobeFlight(
-                _heightmap.Meta.Origin,
-                _ground,
-                state,
-                def,
-                airborne: !onGroundPhase,
-                radialGravity: HasUserFlag("--globe-radial-gravity"),
-                diagnostics: _globeCombatDiagnostics)
-            : null;
-
-        var sim = new AircraftSimulator(
-            def,
-            state,
-            flight ?? _ground,
-            0xA127_0000UL ^ plan.ActorId,
-            obstacles: SimBridge.ObstaclesFor(_obstacles, flight),
-            forestCanopy: SimBridge.ForestCanopyFor(_forests, flight),
-            ammoCatalogue: AmmoCatalog.Catalogue);
-        sim.SetGearAndFlaps(gearInit, flapInit);
-
-        // Trim airborne promoted aircraft cleanly (with --globe (0,0,Z) UTM guard).
-        if (!onGroundPhase)
-        {
-            double glideslope = plan.Phase == AirTrafficPhase.FinalApproach ? -3.0 * DeterministicMath.DegToRad : 0.0;
-            Vec3 savedGridPos = sim.State.Position;
-            if (flight is not null)
-            {
-                sim.State.Position = new Vec3(0.0, 0.0, savedGridPos.Z);
-            }
-
-            _ = AirborneSpawnTrimmer.SolveAndSettle(
-                sim,
-                plan.HeadingRad,
-                sim.State.VelocityEnu.Length,
-                glideslope,
-                gearInit,
-                flapInit);
-            if (flight is not null)
-            {
-                sim.State.Position = savedGridPos;
-                flight.ResetPoseFromGrid(sim.State);
-            }
-        }
-
-        var target = new DamageTarget
-        {
-            Position = state.Position,
-            Orientation = state.Orientation,
-            Radius = DeterministicMath.Clamp(def.WingSpanM * 0.45, 5.5, 13.0),
-            MaxHealth = def.StructuralHealth,
-            Health = def.StructuralHealth,
-            Static = false,
-            AirframeDamage = sim.AirframeDamage,
-            HitboxLayout = sim.HitboxLayout,
-        };
-        if (def.EngineCount > 1)
-        {
-            target.ConfigureEngines(def.EngineUnits);
-        }
-
-        (AircraftVisual visual, DamageSmoke smoke) = AcquireAirTrafficVisual(arch.AircraftId, plan.Faction);
-        visual.GlobalTransform = SimBridge.ToGodot(sim.State.Orientation, sim.State.Position, _renderOrigin);
-        visual.UpdateFrom(sim, 0.0);
-
-        freeSlot.Active = true;
-        freeSlot.PlanIndex = planIndex;
-        freeSlot.ActorId = plan.ActorId;
-        freeSlot.DirectorIndex = plan.DirectorIndex;
-        freeSlot.AircraftId = arch.AircraftId;
-        freeSlot.Faction = plan.Faction;
-        freeSlot.Sim = sim;
-        freeSlot.Pilot = new AirTrafficPilot(def);
-        freeSlot.Target = target;
-        freeSlot.Visual = visual;
-        freeSlot.Smoke = smoke;
-        freeSlot.Globe = flight;
-        freeSlot.Pose = default;
-        freeSlot.LastCombatSimTimeSec = -1000.0;
-        freeSlot.WreckElapsedSec = 0.0;
-        freeSlot.MarkedDeadInDirector = false;
-        freeSlot.PreviousHealth = sim.Health;
-
-        plan.IsTier0Controlled = true;
-        _airActiveSlotCount++;
-        return true;
     }
 
     private void DemoteAirTrafficSlot(AirTrafficSlot slot, bool isDead)
