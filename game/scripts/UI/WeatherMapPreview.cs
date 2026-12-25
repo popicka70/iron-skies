@@ -22,6 +22,7 @@ public sealed partial class WeatherMapPreview : VBoxContainer
     private WeatherPreset? _preset;
     private WeatherMapPreviewData? _preview;
     private WeatherMapLayer _activeLayer = WeatherMapLayer.Radar;
+    private double _previewTimeSec;
 
     private bool _hasSpawnPin;
     private double _spawnLatDeg = 49.27;
@@ -47,9 +48,20 @@ public sealed partial class WeatherMapPreview : VBoxContainer
     public void SetPreset(WeatherPreset? preset)
     {
         _preset = preset;
-        _preview = preset is null ? null : WeatherMapPreviewModel.BuildPreview(preset);
+        if (!SupportsTimePreview)
+        {
+            _previewTimeSec = 0.0;
+        }
+
+        SyncTimeControls();
+        RebuildPreviewAndRedraw();
+    }
+
+    private void RebuildPreviewAndRedraw()
+    {
+        _preview = _preset is null ? null : WeatherMapPreviewModel.BuildPreview(_preset, simTimeSec: _previewTimeSec);
         RefreshProbeSample();
-        _canvas.UpdateData(_preset, _preview, _activeLayer);
+        _canvas.UpdateData(_preset, _preview, _activeLayer, _previewTimeSec);
         _legendBar.SetLayer(_activeLayer);
         RefreshReadout();
     }
@@ -59,7 +71,7 @@ public sealed partial class WeatherMapPreview : VBoxContainer
         bool changed = _activeLayer != layer;
         _activeLayer = layer;
         SyncLayerButtonStyles();
-        _canvas.UpdateData(_preset, _preview, _activeLayer);
+        _canvas.UpdateData(_preset, _preview, _activeLayer, _previewTimeSec);
         _legendBar.SetLayer(_activeLayer);
         RefreshReadout();
         if (notify && changed)
@@ -103,6 +115,7 @@ public sealed partial class WeatherMapPreview : VBoxContainer
         _layerButtons[(int)WeatherMapLayer.Clouds].Text = LocalizationService.Tr("weather.map.tab.clouds");
         _layerButtons[(int)WeatherMapLayer.Wind].Text = LocalizationService.Tr("weather.map.tab.wind");
         _layerButtons[(int)WeatherMapLayer.Temperature].Text = LocalizationService.Tr("weather.map.tab.temp");
+        LocalizeTimeControls();
         _legendBar.QueueRedraw();
         RefreshReadout();
     }
@@ -136,6 +149,8 @@ public sealed partial class WeatherMapPreview : VBoxContainer
             tabRow.AddChild(btn);
             _layerButtons[i] = btn;
         }
+
+        BuildTimeControls();
 
         _canvas = new WeatherMapCanvas
         {
@@ -253,7 +268,7 @@ public sealed partial class WeatherMapPreview : VBoxContainer
             return;
         }
 
-        _probeCell = WeatherMapPreviewModel.InspectAt(_preset, _probeLatDeg, _probeLonDeg);
+        _probeCell = WeatherMapPreviewModel.InspectAt(_preset, _probeLatDeg, _probeLonDeg, _previewTimeSec);
     }
 
     private void RefreshReadout()
@@ -273,13 +288,18 @@ public sealed partial class WeatherMapPreview : VBoxContainer
         }
         else if (_hasSpawnPin)
         {
-            cell = WeatherMapPreviewModel.InspectAt(_preset, _spawnLatDeg, _spawnLonDeg);
+            cell = WeatherMapPreviewModel.InspectAt(_preset, _spawnLatDeg, _spawnLonDeg, _previewTimeSec);
             prefix = $"{_spawnLabel} ({FormatLatLon(_spawnLatDeg, _spawnLonDeg)})";
         }
         else
         {
-            cell = WeatherMapPreviewModel.InspectAt(_preset, 49.27, -0.36);
+            cell = WeatherMapPreviewModel.InspectAt(_preset, 49.27, -0.36, _previewTimeSec);
             prefix = FormatLatLon(49.27, -0.36);
+        }
+
+        if (_previewTimeSec > 60.0)
+        {
+            prefix = $"{prefix} [{FormatTimeButtonLabel(_previewTimeSec / 3_600.0)}]";
         }
 
         double windKt = cell.WindSpeedMs * WeatherMapPreviewModel.KnotsPerMs;
@@ -477,6 +497,7 @@ public sealed partial class WeatherMapPreview : VBoxContainer
         private WeatherPreset? _preset;
         private WeatherMapPreviewData? _preview;
         private WeatherMapLayer _layer = WeatherMapLayer.Radar;
+        private double _simTimeSec;
         private ImageTexture? _heatmapTexture;
 
         private bool _hasSpawnPin;
@@ -495,11 +516,16 @@ public sealed partial class WeatherMapPreview : VBoxContainer
             MouseExited += () => HoverExited?.Invoke();
         }
 
-        public void UpdateData(WeatherPreset? preset, WeatherMapPreviewData? preview, WeatherMapLayer layer)
+        public void UpdateData(
+            WeatherPreset? preset,
+            WeatherMapPreviewData? preview,
+            WeatherMapLayer layer,
+            double simTimeSec = 0.0)
         {
             _preset = preset;
             _preview = preview;
             _layer = layer;
+            _simTimeSec = simTimeSec;
             RebuildHeatmapTexture();
             QueueRedraw();
         }
@@ -872,7 +898,7 @@ public sealed partial class WeatherMapPreview : VBoxContainer
                             continue;
                         }
 
-                        WeatherPreviewCell hc = WeatherMapPreviewModel.InspectAt(_preset, hubs[i].LatDeg, hubs[i].LonDeg);
+                        WeatherPreviewCell hc = WeatherMapPreviewModel.InspectAt(_preset, hubs[i].LatDeg, hubs[i].LonDeg, _simTimeSec);
                         (double u, double v) = WeatherMapPreviewModel.Project(hubs[i].LatDeg, hubs[i].LonDeg);
                         Vector2 p = new((float)(u * sz.X), (float)(v * sz.Y));
                         string txt = string.Format(CultureInfo.InvariantCulture, "{0:F0}°", hc.TemperatureC);
@@ -1021,7 +1047,7 @@ public sealed partial class WeatherMapPreview : VBoxContainer
 
             if (_preset is not null)
             {
-                WeatherPreviewCell sc = WeatherMapPreviewModel.InspectAt(_preset, _spawnLatDeg, _spawnLonDeg);
+                WeatherPreviewCell sc = WeatherMapPreviewModel.InspectAt(_preset, _spawnLatDeg, _spawnLonDeg, _simTimeSec);
                 if (sc.WindSpeedMs > 1.0)
                 {
                     double towardRad = (sc.WindDirectionDeg + 180.0) * Math.PI / 180.0;

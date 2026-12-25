@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using IronSkies.FlightModel.Atmosphere;
 using IronSkies.FlightModel.Math;
+using IronSkies.FlightModel.Mission;
 using IronSkies.FlightModel.Net;
 using IronSkies.Game.World;
 using Xunit;
@@ -380,5 +381,32 @@ public sealed class PresetWeatherGeneratorTests
         WeatherPreset overridden = WeatherPresetHelper.ApplyOverrides(
             evolving, windSpeedMs: 12.0, windDirectionDeg: 270.0, turbulence: null, visibilityKm: null);
         Assert.Equal(evolving.Dynamics, overridden.Dynamics);
+    }
+
+    [Fact]
+    public void ScriptedMissionCatalog_AcceptsValidSemiDynamicPresetCodeAndRejectsUnknown()
+    {
+        var validWeather = AllPresets.Presets.Select(p => p.Name).ToArray();
+        var mission = new ScriptedMissionDefinition
+        {
+            Id = "semi-dyn-test",
+            Title = "Semi-Dynamic Test",
+            Theatre = "europe-1944",
+            Aircraft = "spitfire-mk9",
+            Weather = "preset:06-normandy-overlord-front:seed=42",
+            SpawnLat = 49.27,
+            SpawnLon = -0.36,
+            AltitudeM = 1200.0,
+            HeadingDeg = 90.0,
+            Briefing = "Test semi-dynamic weather sortie.",
+            Objectives = [ScriptedObjectiveKind.AirCombat],
+        };
+
+        MissionValidationResult ok = ScriptedMissionCatalog.Validate(mission, validWeatherIds: validWeather);
+        Assert.True(ok.IsValid, string.Join("; ", ok.Errors));
+
+        mission.Weather = "preset:no-such-preset:seed=42";
+        MissionValidationResult bad = ScriptedMissionCatalog.Validate(mission, validWeatherIds: validWeather);
+        Assert.False(bad.IsValid);
     }
 }
