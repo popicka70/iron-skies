@@ -21,7 +21,8 @@ from cockpit_geometry.checks import (  # noqa: E402
     game_eye_to_blender,
 )
 from cockpit_geometry.crops import crop_box  # noqa: E402
-from cockpit_geometry.mesh import Mesh, authored_parts, connected_islands  # noqa: E402
+from cockpit_geometry.mesh import Mesh, TriangleBVH, authored_parts, connected_islands  # noqa: E402
+from cockpit_geometry.see_through import measure  # noqa: E402
 
 
 def box(name, centre=(0, 0, 0), size=(1, 1, 1), material="Frame"):
@@ -46,6 +47,37 @@ def quad(name, points, material="Frame", inward=(0, -1, 0)):
     normals = np.tile(np.asarray(inward), (2, 1))
     return Mesh(name, np.asarray(points, dtype=float), triangles, (material,),
                 np.zeros(2, dtype=int), normals)
+
+
+class SeeThroughTests(unittest.TestCase):
+    """A pilot in a box: closed below, a window ahead, and a nose deck behind an instrument panel."""
+
+    CONFIG = {"pilot": {"eye_m": [0, 0, 0]}, "see_through": {"deck_objects": ["Deck"]}}
+
+    def area(self, *extra, config=None, panes=True):
+        tub = [quad("Tub", [(-3, -3, -1), (3, -3, -1), (3, 3, -1), (-3, 3, -1)]),
+               quad("Deck", [(-3, 1, -.2), (3, 1, -.2), (3, 2, -.2), (-3, 2, -.2)]), *extra]
+        glass = [quad("HoodPane", [(-9, 2.1, -2), (9, 2.1, -2), (9, 2.1, 5), (-9, 2.1, 5)], "Glass")] if panes else []
+        hull = [quad("FuselageFront", [(-9, 4, -9), (9, 4, -9), (9, 4, 9), (-9, 4, 9)])]
+        return measure(tub + glass, hull, tub, config or self.CONFIG, TriangleBVH, step_deg=4.0, yaw_deg=20.0,
+                       pitch_deg=(-40.0, 0.0))
+
+    def test_view_out_beneath_the_deck_is_a_hole_even_through_glass(self):
+        self.assertGreater(self.area()["area_deg2"], 0)
+
+    def test_a_closed_panel_leaves_no_hole_and_the_window_is_allowed(self):
+        panel = quad("Panel", [(-3, 1, -1), (3, 1, -1), (3, 1, -.2), (-3, 1, -.2)])
+        self.assertEqual(self.area(panel)["area_deg2"], 0)
+
+    def test_shadow_proxies_and_glass_materials_close_nothing(self):
+        points = [(-3, 1, -1), (3, 1, -1), (3, 1, -.2), (-3, 1, -.2)]
+        hidden = quad("CabinShadowPanel", points), quad("Filter", points, "SunFilterGlass")
+        self.assertEqual(self.area(*hidden)["area_deg2"], self.area()["area_deg2"])
+
+    def test_no_number_when_nothing_can_be_measured(self):
+        self.assertNotIn("area_deg2", self.area(panes=False))
+        wrong = {**self.CONFIG, "see_through": {"deck_objects": ["Renamed deck"]}}
+        self.assertNotIn("area_deg2", self.area(config=wrong))
 
 
 class GlazingFitTests(unittest.TestCase):

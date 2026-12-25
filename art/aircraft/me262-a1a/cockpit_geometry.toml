@@ -5,7 +5,8 @@ canopy_objects = ["Canopy", "CanopyHoodGlass"]
 hull_objects = ["FuselageFront", "FuselageCenter", "FuselageRear", "ExteriorStatic", "Canopy", "CanopyHoodGlass", "CanopyHoodFrame"]
 
 [glazing]
-objects = ["HoodPane", "ArmourPane", "QuarterPanes"]
+# Joined panes are measured per authored part ("HoodPane main"), so the names need the wildcard.
+objects = ["HoodPane*", "ArmourPane*", "QuarterPanes*"]
 internal_objects = ["ArmourPane"]
 mount_objects = ["Armour rebate*"]
 
@@ -23,6 +24,9 @@ whitelist = { "ArmourPane" = "planar 90 mm windscreen inner face carried along a
 intrusion_objects = ["FuselageFront", "FuselageRear", "ExteriorStatic"]
 intrusion_box = { min_m = [-0.37, -0.95, -0.20], max_m = [0.37, 0.44, 0.65] }
 penetration_exceptions = { "CabinShadow*" = "shadow-only cabin proxy, not a physical fitting" }
+
+[see_through]
+deck_objects = ["Forward cowl deck closure"]
 
 [pilot]
 eye_m = [0.0, -0.44, 0.72]
