@@ -4,6 +4,7 @@
   "author": "U.S. War Department (FM 30-30) / Navy Department (BUAER 3)",
   "license": "Public domain",
   "note": "Recognition card 'Focke-Wulf F.W. 190', page 116 of the April 1943 FM 30-30 recognition pictorial manual. The card is labelled F.W.190A-3; the A-5 onward added 0.15 m to the forward fuselage, so the profiles are stretched +0.15 m ahead of the wing to the A-8's 9.00 m length. Span, wing planform, cowl and short tail are unchanged A-3..A-8. US federal government work, public domain.",
+  "score_hide": ["PropBlade"],
   "threshold": 150,
   "clean": {
     "input": "docs/art/reference/fw190-a8/FW190_A-3_FM30-30_p116.png",

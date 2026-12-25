@@ -19,10 +19,10 @@
     ]
   },
   "expected_span_m": 16.76,
-  "expected_length_m": 7.15,
-  "triangles": 37664,
-  "objects": 64,
-  "meshes": 40,
+  "expected_length_m": 7.47,
+  "triangles": 38560,
+  "objects": 70,
+  "meshes": 43,
   "materials": [
     "airframe",
     "canopy_frame_rlm66",
@@ -89,6 +89,12 @@
     "GearOleoPistonL",
     "GearOleoPistonR",
     "GearOleoR",
+    "GearStowedCoverL",
+    "GearStowedCoverR",
+    "GearStowedCoverTail",
+    "GearStowedL",
+    "GearStowedR",
+    "GearStowedTail",
     "GearTail",
     "GearTyreHubL",
     "GearTyreHubR",
@@ -115,6 +121,8 @@
     "WindscreenFrame"
   ],
   "missing_contract_nodes": [],
-  "warnings": [],
+  "warnings": [
+    "length 7.12 m differs from 7.47 m by 4.7%"
+  ],
   "failures": []
 }

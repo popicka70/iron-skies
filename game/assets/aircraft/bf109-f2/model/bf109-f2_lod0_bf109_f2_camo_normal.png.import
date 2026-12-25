@@ -2,14 +2,14 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cge4yacyws7qt"
+uid="uid://bt563ifoan7e4"
 path.bptc="res://.godot/imported/bf109-f2_lod0_bf109_f2_camo_normal.png-45c5db2aa4fcaea3eaeff6d537206bec.bptc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 generator_parameters={
-"md5": "8316b96a6d6b189968576c61f446108c"
+"md5": "807e100c4df8611e7a12c5a330073e07"
 }
 
 [deps]
