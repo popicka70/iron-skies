@@ -69,6 +69,7 @@ public sealed class CrewManifestTests
     [InlineData("me262-a1a")]
     [InlineData("ho229-v3")]
     [InlineData("hurricane-mk2b")]
+    [InlineData("yak9")]
     [InlineData("spitfire-mk2a")]
     [InlineData("spitfire-mk9")]
     [InlineData("spitfire-mk14")]

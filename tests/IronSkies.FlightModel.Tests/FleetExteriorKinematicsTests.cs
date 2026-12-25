@@ -109,7 +109,7 @@ public class FleetExteriorKinematicsTests
     {
         string aircraftRoot = Path.Combine(AppContext.BaseDirectory, "aircraft");
         AircraftCatalogEntry[] catalog = AircraftCatalog.LoadFromDirectory(aircraftRoot);
-        Assert.Equal(35, catalog.Length);
+        Assert.Equal(36, catalog.Length);
 
         Assert.False(FleetExteriorKinematicsModel.UsesFleetLivingExterior("spitfire-mk9"));
         Assert.False(FleetExteriorKinematicsModel.UsesFleetLivingExterior(""));
@@ -139,7 +139,7 @@ public class FleetExteriorKinematicsTests
             }
         }
 
-        Assert.Equal(34, fleetCount);
+        Assert.Equal(35, fleetCount);
     }
 
     [Fact]
@@ -147,7 +147,7 @@ public class FleetExteriorKinematicsTests
     {
         string aircraftRoot = Path.Combine(AppContext.BaseDirectory, "aircraft");
         AircraftCatalogEntry[] catalog = AircraftCatalog.LoadFromDirectory(aircraftRoot);
-        Assert.Equal(35, catalog.Length);
+        Assert.Equal(36, catalog.Length);
 
         var expectedTwinTail = new HashSet<string>(StringComparer.Ordinal)
         {
@@ -310,7 +310,7 @@ public class FleetExteriorKinematicsTests
             Assert.Equal(0.0f, state.OpenFraction);
         }
 
-        string[] verifiedSliding = ["hurricane-mk2b", "p47d-25", "p51d-25", "spitfire-mk2a", "spitfire-mk14", "tempest-v", "typhoon-1b"];
+        string[] verifiedSliding = ["hurricane-mk2b", "yak9", "p47d-25", "p51d-25", "spitfire-mk2a", "spitfire-mk14", "tempest-v", "typhoon-1b"];
         foreach (string id in verifiedSliding)
         {
             var profile = FleetExteriorKinematicsModel.ResolveProfile(id);
@@ -667,7 +667,7 @@ public class FleetExteriorKinematicsTests
     {
         string aircraftRoot = Path.Combine(AppContext.BaseDirectory, "aircraft");
         AircraftCatalogEntry[] catalog = AircraftCatalog.LoadFromDirectory(aircraftRoot);
-        Assert.Equal(35, catalog.Length);
+        Assert.Equal(36, catalog.Length);
 
         string decalsPath = Path.Combine(RepoRoot(), "game", "scripts", "DamageDecals.cs");
         string decalsSrc = File.ReadAllText(decalsPath);

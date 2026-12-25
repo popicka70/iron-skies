@@ -15,6 +15,7 @@ public sealed partial class AircraftVisual : Node3D
     {
         "hurricane-mk2b" => 1.64f,
         "la5fn" => 1.55f,
+        "yak9" => 1.50f,
         "spitfire-mk2a" => 1.64f,
         "bf109-f2" => 1.50f,
         "bf109-g6" => 1.54f,

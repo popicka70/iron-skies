@@ -119,6 +119,7 @@
     <Compile Include="..\..\game\scripts\FleetCanopyGlassModel.cs" Link="FleetCanopyGlassModel.cs" />
     <Compile Include="..\..\game\scripts\FleetExteriorKinematicsModel.cs" Link="FleetExteriorKinematicsModel.cs" />
     <Compile Include="..\..\game\scripts\FleetExteriorKinematicsModel.Gear.cs" Link="FleetExteriorKinematicsModel.Gear.cs" />
+    <Compile Include="..\..\game\scripts\FleetExteriorKinematicsModel.Wave3.cs" Link="FleetExteriorKinematicsModel.Wave3.cs" />
     <Compile Include="..\..\game\scripts\WheelGroundFxModel.cs" Link="WheelGroundFxModel.cs" />
     <Compile Include="..\..\game\scripts\SpitfireAudioMath.cs" Link="SpitfireAudioMath.cs" />
     <Compile Include="..\..\game\scripts\SpitfireAudioMath.DiveSiren.cs" Link="SpitfireAudioMath.DiveSiren.cs" />
