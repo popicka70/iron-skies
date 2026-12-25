@@ -69,7 +69,7 @@
         {
           "store": "fab-250sv",
           "count": 1,
-          "position": [0.20, -1.28, 0.50],
+          "position": [0.20, -1.28, 0.67],
           "internal": false,
           "rackStyle": "vvs-der",
           "bayGroup": "external",
@@ -78,7 +78,7 @@
         {
           "store": "fab-250sv",
           "count": 1,
-          "position": [0.20, 1.28, 0.50],
+          "position": [0.20, 1.28, 0.67],
           "internal": false,
           "rackStyle": "vvs-der",
           "bayGroup": "external",
@@ -94,7 +94,7 @@
         {
           "store": "fab-500sv",
           "count": 1,
-          "position": [0.24, -1.28, 0.56],
+          "position": [0.24, -1.28, 0.73],
           "internal": false,
           "rackStyle": "vvs-der",
           "bayGroup": "external",
@@ -103,7 +103,7 @@
         {
           "store": "fab-500sv",
           "count": 1,
-          "position": [0.24, 1.28, 0.56],
+          "position": [0.24, 1.28, 0.73],
           "internal": false,
           "rackStyle": "vvs-der",
           "bayGroup": "external",

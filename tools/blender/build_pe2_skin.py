@@ -8,8 +8,7 @@ NKAP three-tone disruptive bomber scheme:
   - Lower surfaces: AMT-7 Light Blue undersides & lower fuselage flanks.
   - National insignia: crisp 1943–45 NKAP 5-pointed VVS Red Stars with white
     inner border and thin red outer outline on upper/lower wings, rear fuselage
-    sides, and outer faces of both twin endplate vertical fins (strictly forward
-    of rudder hinge).
+    sides, and outer faces of both twin endplate vertical fins.
   - Tactical markings: bold white Soviet stencil tactical number "24" readable
     left-to-right on BOTH port and starboard fuselage sides, plus subtle Guards
     trim accents, wing root non-slip walkways, recessed panel lines & rivet rows,
@@ -37,7 +36,6 @@ COL_VVS_WHITE = np.array([224, 222, 214], dtype=np.float32) / 255.0
 COL_WALKWAY = np.array([36, 38, 38], dtype=np.float32) / 255.0
 COL_EXHAUST_SOOT = np.array([24, 22, 20], dtype=np.float32) / 255.0
 COL_EXHAUST_CORE = np.array([72, 64, 56], dtype=np.float32) / 255.0
-COL_ALUMINUM_CHIP = np.array([176, 182, 186], dtype=np.float32) / 255.0
 COL_CODE_OUTLINE = np.array([34, 38, 34], dtype=np.float32) / 255.0
 
 # Bold angular Soviet VVS tactical stencil numerals (normalized [0..1] box, y=0 top -> y=1 bottom)
@@ -175,7 +173,7 @@ def main() -> None:
     demarc_z = -0.14 + 0.08 * np.sin(y * 0.85)
     t_fuse_up = smoothstep(-0.08, 0.12, z - demarc_z)
     t_wing_up = smoothstep(-0.12, 0.15, nz)
-    t_nac_up = smoothstep(-0.10, 0.14, z - (-0.34 + 0.05 * np.sin(y * 1.1)))
+    t_nac_up = smoothstep(-0.07, 0.09, z - (-0.50 + 0.05 * np.sin(y * 1.1)))
     t_up = np.where(
         tag == 0,
         t_fuse_up,
@@ -200,10 +198,14 @@ def main() -> None:
     seam_fuse = np.maximum(fuse_frame, fuse_str * 0.70)
     seam_wing = np.maximum(wing_rib, wing_spar * 0.78)
     seam_nac = np.maximum(nac_frame, nac_long * 0.75)
+    # Endplates: metal fin with one spar line and ribs, fabric rudder with close ribs
+    fin_metal = np.maximum(np.exp(-(((y + 6.73) / 0.006) ** 2)), np.exp(-((np.sin((z - 0.10) * math.pi / 0.26) / 0.028) ** 2)) * 0.7)
+    fin_fabric = np.exp(-((np.sin((z - 0.10) * math.pi / 0.155) / 0.060) ** 2)) * 0.6
+    seam_fin = np.where(y > -7.225, fin_metal, fin_fabric)
     seam = np.where(
-        (tag == 0) | (tag == 7),
+        tag == 0,
         seam_fuse,
-        np.where(tag == 5, seam_nac, seam_wing),
+        np.where(tag == 7, seam_fin, np.where(tag == 5, seam_nac, seam_wing)),
     ).astype(np.float32)
     seam = np.where(valid, seam, 0.0).astype(np.float32)
 
@@ -231,29 +233,23 @@ def main() -> None:
     base = np.where(on_walkway[..., None], COL_WALKWAY, base)
 
     # 4. Twin Klimov VK-105PF exhaust soot streaks on BOTH inboard & outboard nacelle flanks
-    #    Exhaust stubs sit at Y in [1.90, 2.85], Z in [0.16, 0.28], |x| around 1.79 (inboard) & 2.77 (outboard)
-    soot_y = np.clip((2.75 - y) / 3.20, 0.0, 1.0)
-    soot_band_z = np.exp(-(((z - (0.20 - 0.08 * soot_y)) / (0.14 + 0.14 * soot_y)) ** 2))
-    on_nac_flank = (tag == 5) & (y < 2.85) & (y > -1.60) & (np.abs(nx) > 0.35)
-    soot_w = np.where(on_nac_flank, 0.72 * soot_band_z * np.exp(-soot_y * 1.15) * smoothstep(2.85, 2.55, y), 0.0)
+    #    Exhaust stubs sit at Y in [1.42, 2.37], Z = -0.075 (spec 0118); the streak spreads and fades aft
+    soot_y = np.clip((2.35 - y) / 3.00, 0.0, 1.0)
+    soot_band_z = np.exp(-(((z - (-0.075 + 0.10 * soot_y)) / (0.075 + 0.17 * soot_y)) ** 2))
+    on_nac_flank = (tag == 5) & (y < 2.45) & (y > -1.60) & (np.abs(nx) > 0.35)
+    soot_start = smoothstep(2.42, 2.10, y)
+    soot_w = np.where(on_nac_flank, 0.70 * soot_band_z * np.exp(-soot_y * 1.15) * soot_start, 0.0)
     # Lighter lead-grey exhaust core right aft of stubs
-    core_w = np.where(on_nac_flank, 0.34 * np.exp(-(((z - 0.20) / 0.07) ** 2)) * np.exp(-soot_y * 2.8) * smoothstep(2.82, 2.55, y), 0.0)
+    core_w = np.where(on_nac_flank, 0.30 * np.exp(-(((z + 0.075) / 0.05) ** 2)) * np.exp(-soot_y * 2.8) * soot_start, 0.0)
     base = base * (1.0 - soot_w[..., None]) + COL_EXHAUST_SOOT * soot_w[..., None]
     base = base * (1.0 - core_w[..., None]) + COL_EXHAUST_CORE * core_w[..., None]
 
     # Subtle soot wash over upper wing root directly behind nacelle exhausts
-    wing_soot_x = np.exp(-(((np.abs(x) - 2.78) / 0.32) ** 2)) + np.exp(-(((np.abs(x) - 1.78) / 0.28) ** 2))
+    wing_soot_x = np.exp(-(((np.abs(x) - 2.84) / 0.26) ** 2)) + np.exp(-(((np.abs(x) - 1.72) / 0.26) ** 2))
     wing_soot_y = np.clip((1.05 - y) / 2.60, 0.0, 1.0)
     on_wing_soot = (tag == 1) & (nz > 0.40) & (y < 1.05) & (y > -1.80)
     wsoot_w = np.where(on_wing_soot, 0.26 * np.minimum(1.0, wing_soot_x) * (1.0 - wing_soot_y), 0.0)
     base = base * (1.0 - wsoot_w[..., None]) + COL_EXHAUST_SOOT * wsoot_w[..., None]
-
-    # 5. Subtle leading-edge paint chipping (duralumin flecks on wing & fin leading edges)
-    le_wing = (tag == 1) & (ny > 0.68) & (np.abs(x) > 0.80)
-    le_fin = (tag == 7) & (ny > 0.65)
-    chip_noise = np.sin(x * 43.0 + y * 57.0) * np.cos(z * 61.0 - x * 29.0)
-    chip_w = np.where((le_wing | le_fin) & (chip_noise > 0.58), 0.45, 0.0).astype(np.float32)
-    base = base * (1.0 - chip_w[..., None]) + COL_ALUMINUM_CHIP * chip_w[..., None]
 
     # 6. National Insignia — 1943–45 NKAP 5-pointed VVS Red Stars (white + thin red border)
     # 6a. Wings (upper AND lower outer wing panels, forward of aileron hinge, point forward +Y)
@@ -266,9 +262,9 @@ def main() -> None:
     on_fside = (tag == 0) & (np.abs(nx) > 0.50)
     base = paint_vvs_star(base, on_fside, y - (-5.20), z - 0.16, radius=0.33)
 
-    # 6c. Twin endplate vertical fins (BOTH outer faces, strictly forward of rudder hinge Y=-7.25 & above tailplane Z=0.75!)
-    on_fin_outer = (tag == 7) & (np.abs(nx) > 0.45) & ((x * nx) > 0.0) & (y > -7.22)
-    base = paint_vvs_star(base, on_fin_outer, y - (-6.78), z - 1.15, radius=0.23)
+    # 6c. Twin endplate vertical fins (BOTH outer faces, across fin and rudder as on the period photographs)
+    on_fin_outer = (tag == 7) & (np.abs(nx) > 0.45) & ((x * nx) > 0.0)
+    base = paint_vvs_star(base, on_fin_outer, y - (-7.08), z - 0.80, radius=0.42)
 
     # 7. White Tactical Number "24" on BOTH fuselage sides (readable left-to-right on BOTH sides!)
     #    Placed cleanly between aft oval gunner window (Y=-3.55..-3.01) and fuselage star (Y=-5.53..-4.87):
@@ -317,11 +313,11 @@ def main() -> None:
         np.array([0.5, 0.5, 1.0], np.float32),
     )
 
-    # 10. Roughness & Metallic (ORM): semi-matte VVS lacquer over duralumin, matte soot & walkways, shiny chipped edges
+    # 10. Roughness & Metallic (ORM): semi-matte VVS lacquer over duralumin, matte soot & walkways
     rough = (0.64 * t_up + 0.58 * (1.0 - t_up)).astype(np.float32)
     rough = np.where(on_walkway, 0.90, rough)
-    rough = np.clip(rough + 0.24 * soot_w + 0.10 * seam - 0.34 * chip_w, 0.22, 0.96)
-    metal = np.clip(0.10 + 0.65 * chip_w - 0.08 * soot_w, 0.02, 0.82).astype(np.float32)
+    rough = np.clip(rough + 0.24 * soot_w + 0.10 * seam, 0.22, 0.96)
+    metal = np.clip(0.10 - 0.08 * soot_w, 0.02, 0.82).astype(np.float32)
     metal = np.where(on_walkway, 0.02, metal)
     orm = np.stack([ao, rough, metal], -1)
 

@@ -117,13 +117,13 @@ public static partial class FleetExteriorKinematicsModel
         rudderMaxDeg: 25.0f,
         hasTwinRudder: true,
         slidingCanopyTravelM: 0.0f,
-        aileronLeft: H(0.9882f, -0.0905f, 0.1239f),
+        aileronLeft: H(0.9851f, -0.1201f, 0.1235f),
         elevatorLeft: H(0.9958f, -0.0896f, 0.0174f),
         rudderLeftOrSingle: H(0.0f, 1.0f, 0.0f),
         radiator: RadiatorSpec.None,
         mainWheelLeft: W(0.450f),
         thirdWheel: W(0.230f),
-        flapLeft: H(0.9868f, -0.0916f, 0.1339f),
+        flapLeft: H(0.9836f, -0.1212f, 0.1335f),
         flapMaxDeg: 45.0f);
 
     // Junkers Ju 87 D-5 Stuka (inverted gull wing, Junkers double-wing flaps & ailerons,
