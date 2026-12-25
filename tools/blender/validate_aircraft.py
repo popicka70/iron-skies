@@ -21,6 +21,13 @@ import bpy
 from mathutils import Vector
 
 REQUIRED_NODES = {
+    "yak1": [
+        "Propeller",
+        "AileronL", "AileronR", "FlapL", "FlapR",
+        "ElevatorL", "ElevatorR", "Rudder",
+        "GearMainL", "GearMainR", "GearTail",
+        "Canopy", "CockpitInterior", "DamageSmokeAnchor", "FuselageCenter",
+    ],
     "yak9": [
         "Propeller",
         "AileronL", "AileronR", "FlapL", "FlapR",
@@ -72,6 +79,13 @@ REQUIRED_NODES = {
         "PropellerL", "PropellerR",
         "AileronL", "AileronR", "FlapL", "FlapR",
         "ElevatorL", "ElevatorR", "Rudder",
+        "GearMainL", "GearMainR", "GearTail",
+        "Canopy", "CockpitInterior", "DamageSmokeAnchor", "FuselageCenter",
+    ],
+    "tu2": [
+        "PropellerL", "PropellerR",
+        "AileronL", "AileronR", "FlapL", "FlapR",
+        "ElevatorL", "ElevatorR", "Rudder", "RudderL", "RudderR",
         "GearMainL", "GearMainR", "GearTail",
         "Canopy", "CockpitInterior", "DamageSmokeAnchor", "FuselageCenter",
     ],
@@ -292,6 +306,12 @@ REQUIRED_NODES = {
         "Canopy", "CockpitInterior", "DamageSmokeAnchor", "FuselageCenter",
     ],
     "yak3": [
+        "Propeller", "AileronL", "AileronR", "FlapL", "FlapR",
+        "ElevatorL", "ElevatorR", "Rudder",
+        "GearMainL", "GearMainR", "GearTail",
+        "Canopy", "CockpitInterior", "DamageSmokeAnchor", "FuselageCenter",
+    ],
+    "la7": [
         "Propeller", "AileronL", "AileronR", "FlapL", "FlapR",
         "ElevatorL", "ElevatorR", "Rudder",
         "GearMainL", "GearMainR", "GearTail",

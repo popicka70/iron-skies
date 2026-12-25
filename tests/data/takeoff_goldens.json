@@ -117,6 +117,11 @@
       "tick": 5789,
       "hash": "571812B3AC3244DC"
     },
+    "la7": {
+      "distance_m": 854.0,
+      "tick": 6554,
+      "hash": "97C7E6BC4DA91488"
+    },
     "lancaster-b1": {
       "distance_m": 1180.0,
       "tick": 7709,
@@ -187,6 +192,11 @@
       "tick": 5890,
       "hash": "7FB3D1C832CF9B0F"
     },
+    "tu2": {
+      "distance_m": 809.0,
+      "tick": 5640,
+      "hash": "133D16DEB781AFDE"
+    },
     "typhoon-1b": {
       "distance_m": 767.0,
       "tick": 5588,
@@ -196,6 +206,11 @@
       "distance_m": 956.0,
       "tick": 7067,
       "hash": "37C4C7AFF60B318F"
+    },
+    "yak1": {
+      "distance_m": 811.0,
+      "tick": 6649,
+      "hash": "93894A8AC45C355B"
     },
     "yak3": {
       "distance_m": 783.0,

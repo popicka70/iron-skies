@@ -1,0 +1,47 @@
+Iron Skies Lavochkin La-7 model and textures
+============================================
+
+Combined provenance notice (CC0 1.0 adapted mesh + Protected ADR-0015 textures & hero cockpit):
+-----------------------------------------------------------------------------------------------
+
+1. Exterior base mesh & adapted 3D geometry (CC0 1.0):
+   The 3D exterior mesh geometry in `la7_lod0.glb`, `la7_lod1.glb`,
+   `la7_lod2.glb`, and `art/aircraft/la7/la7.blend` is adapted from:
+
+     "Lavochkin La-7" (`lavochkin_la-7.glb`) by mgg8 ("airmuseums")
+     Source: Sketchfab `f96f49d5d37749138e58ecaefb76bf3f`
+     Raw GLB SHA-256 prefix: `e6baedb6e101a0e9`
+     Licence: Creative Commons Zero v1.0 Universal (CC0 1.0, https://creativecommons.org/publicdomain/zero/1.0/)
+
+   Modifications made by Iron Skies (`tools/blender/build_la7.py`):
+   stripped all 9 third-party materials, 9 bundled textures, source UVs, floating
+   3D decal polygons, asymmetric raw cowl slab, and source interior junk; rotated
+   180 deg around Z into the Iron Skies frame (+Y nose, +X starboard, +Z up) and
+   levelled -13.82 deg from ground stance to cruise datum; scaled to exact 9.80 m
+   span x 8.67 m length with physical CoG at origin; preserved La-7 aerodynamic
+   refinements (smooth unbroken upper nose cowling, wing-root leading-edge
+   carburettor intake, mid-fuselage belly oil cooler); authored procedural 14-cyl
+   twin-row Shvetsov ASh-82FN radial engine, radial cowl shutters, symmetric rear
+   cowl cooling gills, and 2x 20 mm ShVAK upper-nose cannon barrels/troughs;
+   sliced `FuselageFront`/`FuselageCenter`/`FuselageRear`, bisected `AileronL/R`,
+   `FlapL/R`, `ElevatorL/R`, vertical sternpost `Rudder`, `Propeller` (3.10 m
+   3-blade VISh-105V), carved A-14 wheel wells and symmetric landing gear
+   (`GearMainL/R`, `GearOleoL/R`, `GearWheelL/R`, `GearDoorsL/R`, `GearTail`,
+   `GearWheelTail`), clear sliding teardrop canopy (`Canopy`, `CanopyHood`,
+   `RearCanopyGlass`), and repacked into a single unified 4K UV atlas.
+
+2. Original procedural PBR textures and skin builder (Protected — ADR-0015):
+   `la7_paint_albedo.png`, `la7_camo_normal.png`, `la7_camo_orm.png`,
+   `la7_camo_ao.png`, `imposter.png`, and `tools/blender/build_la7_skin.py`
+   are 100% original Iron Skies assets and are **Protected** (all rights
+   reserved; see `LICENSE-ASSETS.md` per ADR-0015). Skin depicts a Spring 1945
+   VVS Guards Fighter Aviation Regiment (176th GIAP / Berlin-era) air-superiority
+   scheme (AMT-11 Blue-Grey / AMT-12 Dark Grey upper over AMT-7 Light Blue
+   undersides, crimson forward cowl band and spinner, outlined VVS Red Stars,
+   and white tactical "27" readable left-to-right on both fuselage flanks).
+
+3. Hero Cockpit (`la7_cockpit.glb`, Protected — ADR-0015):
+   `la7_cockpit.glb`, `la7_cockpit_parts.json`,
+   `art/aircraft/la7/cockpit_geometry.toml`, and
+   `tools/blender/build_la7_cockpit.py` are **Protected** (all rights
+   reserved; see `LICENSE-ASSETS.md` per ADR-0015).

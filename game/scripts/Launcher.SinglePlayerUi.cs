@@ -151,9 +151,17 @@ public sealed partial class Launcher : Control
         weatherRow.AddThemeConstantOverride("separation", 10);
         content.AddChild(weatherRow);
 
+        var leftControls = new VBoxContainer();
+        leftControls.AddThemeConstantOverride("separation", 3);
+        weatherRow.AddChild(leftControls);
+
+        var pickersRow = new HBoxContainer();
+        pickersRow.AddThemeConstantOverride("separation", 10);
+        leftControls.AddChild(pickersRow);
+
         var monthBox = new VBoxContainer { CustomMinimumSize = new Vector2(132.0f, 0.0f) };
         monthBox.AddThemeConstantOverride("separation", 2);
-        weatherRow.AddChild(monthBox);
+        pickersRow.AddChild(monthBox);
         _singleMonthLabel = new Label { Text = LocalizationService.Tr("single.weather_month") };
         _singleMonthLabel.AddThemeFontSizeOverride("font_size", 12);
         _singleMonthLabel.AddThemeColorOverride("font_color", new Color(0.72f, 0.78f, 0.72f));
@@ -173,16 +181,16 @@ public sealed partial class Launcher : Control
         };
         monthBox.AddChild(_singleMonthOption);
 
-        var weatherBox = new VBoxContainer { CustomMinimumSize = new Vector2(248.0f, 0.0f) };
+        var weatherBox = new VBoxContainer { CustomMinimumSize = new Vector2(272.0f, 0.0f) };
         weatherBox.AddThemeConstantOverride("separation", 2);
-        weatherRow.AddChild(weatherBox);
+        pickersRow.AddChild(weatherBox);
         _singleWeatherLabel = new Label { Text = LocalizationService.Tr("single.weather") };
         _singleWeatherLabel.AddThemeFontSizeOverride("font_size", 12);
         _singleWeatherLabel.AddThemeColorOverride("font_color", new Color(0.72f, 0.78f, 0.72f));
         weatherBox.AddChild(_singleWeatherLabel);
         _singleWeatherOption = new OptionButton
         {
-            CustomMinimumSize = new Vector2(248.0f, 30.0f),
+            CustomMinimumSize = new Vector2(272.0f, 30.0f),
         };
         _singleWeatherOption.ItemSelected += index =>
         {
@@ -198,11 +206,10 @@ public sealed partial class Launcher : Control
             RefreshSinglePlayerSummary();
         };
         weatherBox.AddChild(_singleWeatherOption);
-        BuildSituationControls(weatherBox);
 
         var timeBox = new VBoxContainer { CustomMinimumSize = new Vector2(252.0f, 0.0f) };
         timeBox.AddThemeConstantOverride("separation", 2);
-        weatherRow.AddChild(timeBox);
+        pickersRow.AddChild(timeBox);
         _singleTimeLabel = new Label { Text = LocalizationService.Tr("single.time_of_day") };
         _singleTimeLabel.AddThemeFontSizeOverride("font_size", 12);
         _singleTimeLabel.AddThemeColorOverride("font_color", new Color(0.72f, 0.78f, 0.72f));
@@ -261,6 +268,8 @@ public sealed partial class Launcher : Control
         };
         timeControlsRow.AddChild(_singleTimeSpin);
         SyncSingleTimePicker();
+
+        BuildSituationControls(leftControls);
 
         var weatherSummaryBox = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
         weatherSummaryBox.AddThemeConstantOverride("separation", 2);
@@ -824,13 +833,45 @@ public sealed partial class Launcher : Control
             ? GameSettings.SingleWeatherSeed
             : WeatherSituations.NewSeed();
         _weatherConstant = !GameSettings.SingleWeatherChanging;
+        _presetSemiDynamic = GameSettings.SingleWeatherSemiDynamic;
 
         string? cliWeather = ReadOption("--weather");
         string savedWeather = SinglePlayerMissionSettingsModel.NormalizeWeatherSetting(GameSettings.SingleWeather);
         string initialWeather;
         if (!string.IsNullOrWhiteSpace(cliWeather))
         {
-            initialWeather = cliWeather;
+            initialWeather = cliWeather.Trim();
+            if (WeatherCode.TryParse(initialWeather, out WeatherCode cliSit))
+            {
+                _weatherSeed = cliSit.Seed;
+                _weatherConstant = cliSit.Constant;
+            }
+            else if (PresetWeatherCode.TryParse(initialWeather, out PresetWeatherCode cliPre))
+            {
+                _presetSemiDynamic = true;
+                _weatherSeed = cliPre.Seed;
+                _weatherConstant = cliPre.Constant;
+            }
+            else
+            {
+                bool cliDynamic = Array.IndexOf(OS.GetCmdlineUserArgs(), "--weather-dynamic") >= 0;
+                _presetSemiDynamic = cliDynamic;
+                if (ReadOption("--weather-seed") is { } seedArg
+                    && ulong.TryParse(seedArg, NumberStyles.None, CultureInfo.InvariantCulture, out ulong parsedSeed))
+                {
+                    _weatherSeed = parsedSeed;
+                }
+
+                if (Array.IndexOf(OS.GetCmdlineUserArgs(), "--weather-constant") >= 0)
+                {
+                    _weatherConstant = true;
+                }
+
+                if (cliDynamic)
+                {
+                    initialWeather = WithSeed(initialWeather);
+                }
+            }
         }
         else if (!string.IsNullOrWhiteSpace(savedWeather))
         {
@@ -839,6 +880,16 @@ public sealed partial class Launcher : Control
             {
                 _weatherSeed = savedCode.Seed;
                 _weatherConstant = savedCode.Constant;
+            }
+            else if (PresetWeatherCode.TryParse(savedWeather, out PresetWeatherCode savedPresetCode))
+            {
+                _presetSemiDynamic = true;
+                _weatherSeed = savedPresetCode.Seed;
+                _weatherConstant = savedPresetCode.Constant;
+            }
+            else
+            {
+                _presetSemiDynamic = false;
             }
         }
         else
@@ -871,6 +922,7 @@ public sealed partial class Launcher : Control
         GameSettings.SingleWeather = SinglePlayerMissionSettingsModel.NormalizeWeatherSetting(_selectedWeather);
         GameSettings.SingleWeatherSeed = _weatherSeed;
         GameSettings.SingleWeatherChanging = !_weatherConstant;
+        GameSettings.SingleWeatherSemiDynamic = _presetSemiDynamic;
         if (_singleWeatherMapPreview is not null)
         {
             GameSettings.SingleWeatherMapLayer = _singleWeatherMapPreview.ActiveLayer;
@@ -1009,6 +1061,7 @@ public sealed partial class Launcher : Control
 
             PopulateSingleMissionDateOptions();
             _singleWeatherMapPreview?.SetLayer(GameSettings.SingleWeatherMapLayer);
+            _semiDynamicCheck?.SetPressedNoSignal(_presetSemiDynamic);
             _changingWeatherCheck?.SetPressedNoSignal(!_weatherConstant);
             RefreshWeatherPresets();
             SyncSingleTimePicker();

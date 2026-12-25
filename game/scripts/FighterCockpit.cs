@@ -204,11 +204,14 @@ internal sealed class FighterCockpit
             "halifax-b3" => (Fit.Halifax, "Halifax B.III"),
             "ju52-3m" => (Fit.TanteJu, "Ju 52/3m"),
             "la5fn" => (Fit.VvsFighter, "Lavochkin La-5FN"),
+            "la7" => (Fit.VvsFighter, "Lavochkin La-7"),
+            "yak1" => (Fit.VvsFighter, "Yakovlev Yak-1"),
             "yak9" => (Fit.VvsFighter, "Yakovlev Yak-9D"),
             "yak3" => (Fit.VvsFighter, "Yakovlev Yak-3"),
             "il2m3" => (Fit.VvsFighter, "Ilyushin Il-2M3"),
             "pe2" => (Fit.VvsTwin, "Petlyakov Pe-2FT"),
             "il4" => (Fit.VvsTwin, "Ilyushin Il-4 (DB-3F)"),
+            "tu2" => (Fit.VvsTwin, "Tupolev Tu-2S"),
             _ => throw new ArgumentOutOfRangeException(nameof(aircraftId), aircraftId, "No fighter cockpit fit"),
         };
         string path = $"res://assets/aircraft/{aircraftId}/model/{aircraftId}_cockpit.glb";
