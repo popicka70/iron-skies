@@ -1232,9 +1232,10 @@ def build(atlas: str, output: Path, exterior: Path):
     block("Sight deck", (0, .592, .622), (.172, .095, .024), rail, .005)
     # Connecting trunnion bridge tying sight body solidly to horizontal crossbar & sight deck
     block("Sight mounting yoke", (0, .534, .614), (.126, .078, .028), black, .005)
-    for sx in (-.0525, .0525):  # clear of the clamp ring
-        disk("Sight yoke hex bolt", sx, .493, .614, .0075, .009, alloy, 6)
-        disk("Sight yoke washer", sx, .497, .614, .0095, .003, steel, 14)
+    for sx in (-.0505, .0505):  # clear of the clamp ring and on the flat of the lug
+        disk("Sight yoke hex bolt", sx, .493, .614, .0060, .007, steel, 6)
+        disk("Sight yoke bolt end", sx, .489, .614, .0034, .003, alloy, 14)
+        disk("Sight yoke washer", sx, .4955, .614, .0075, .003, steel, 14)
 
     # Lower cylindrical optical column + twin scalloped range/wingspan drums (FOF photo)
     cylinder("Sight optical upper collar", (0, .506, .640), .042, .028, collection, black, vertices=32)
@@ -1249,13 +1250,13 @@ def build(atlas: str, output: Path, exterior: Path):
             ("Sight base scale", "SightScales", mk2_sight.arc_card(mk2_sight.BASE_BAND, scale, (0, share))),
             ("Sight pad leather", "SightPad", mk2_sight.pad_card())):
         smooth_shade(create_card(collection, name, cv, cf, dial, lambda vi, k=key, uv=cuv: band_uv(k, *uv[vi])))
-    # Range drum (z = .588) and base drum (z = .568): fine scalloped finger grip between plain rims
-    for dz, rad, n_teeth in ((.588, .042, 30), (.568, .044, 32)):
+    # Range drum over base drum, stacked tightly: rounded finger scallops between plain rims
+    for dz, rad, n_teeth in ((.5880, .042, 28), (.5738, .0425, 28)):
         cylinder("Sight adjustment drum", (0, .506, dz), rad, .014, collection, black, vertices=48)
         for k in range(n_teeth):
             a = k * math.tau / n_teeth
-            tx, ty = (rad + .0008) * math.cos(a), .506 + (rad + .0008) * math.sin(a)
-            rod("Sight drum tooth", (tx, ty, dz - .005), (tx, ty, dz + .005), .0024, black, 6)
+            tx, ty = (rad - .0004) * math.cos(a), .506 + (rad - .0004) * math.sin(a)
+            rod("Sight drum tooth", (tx, ty, dz - .005), (tx, ty, dz + .005), .0031, black, 8)
     cylinder("Sight lamp housing", (0, .506, .544), .031, .034, collection, black, vertices=28)
     cylinder("Sight lamp base cap", (0, .506, .526), .024, .008, collection, steel, vertices=24)
 

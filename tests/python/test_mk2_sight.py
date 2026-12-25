@@ -55,7 +55,7 @@ class Mk2SightTests(unittest.TestCase):
         angles = [a for a, _ in sight.RANGE_MARKS] + [sight.RANGE_RED_MARK]
         self.assertEqual(angles, sorted(angles))
         self.assertLess(max(abs(a) for a in angles + [a for a, _ in sight.BASE_MARKS]), half)
-        self.assertEqual([t for _, t in sight.RANGE_MARKS if t], ["2", "3", "4", "5", "6"])
+        self.assertEqual([t for _, t in sight.RANGE_MARKS if t], ["1.5", "2", "3", "4", "5", "6"])
         self.assertEqual([t for _, t in sight.BASE_MARKS], ["100", "80", "60", "40"])
 
     def test_leather_is_repeatable_and_has_dark_cracks(self):

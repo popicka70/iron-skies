@@ -19,10 +19,10 @@ SCALE_HALF_ANGLE = math.radians(75)
 NECK = ((0.042, 0.6272), (0.042, 0.6468))  # the crash pad hides everything above, seen from the seat
 NECK_HALF_ANGLE = math.radians(46)
 RANGE_CONE = ((0.0420, 0.5945), (0.0362, 0.6065))
-BASE_BAND = ((0.0380, 0.5500), (0.0380, 0.5610))
+BASE_BAND = ((0.0380, 0.5560), (0.0380, 0.5670))
 
 # Angle from the pilot's side in degrees, + to starboard (right).
-RANGE_MARKS = ((-46, ""), (-34, "2"), (-11, "3"), (6, "4"), (18, "5"), (29, "6"))
+RANGE_MARKS = ((-46, "1.5"), (-34, "2"), (-11, "3"), (6, "4"), (18, "5"), (29, "6"))
 RANGE_RED_MARK = 41
 BASE_MARKS = ((-49, "100"), (-31, "80"), (-13, "60"), (12, "40"))
 
@@ -108,9 +108,10 @@ def pad_card(nx: int = 28, nz: int = 12, roll: int = 4):
 
 # --------------------------------------------------------------------------- painters (Pillow)
 
-BLACK = (22, 21, 20)
+BLACK = (30, 28, 26)  # reads like the bakelite casting around the card
 INK = (226, 222, 206)
 RED = (196, 46, 40)
+EDGE_LEATHER = (50, 40, 35)  # the plain CockpitLeather around the card
 
 
 def _text(draw, xy, text, size, fill=INK):
@@ -135,7 +136,10 @@ def paint_engraving(w: int, h: int, lines):
         size = int(step * 0.92)
         while size > 8 and draw.textlength(line, font=ImageFont.load_default(size=size)) > 0.94 * w:
             size -= 1
-        _text(draw, (w / 2, step * (i + 0.7)), line, size)
+        _text(draw, (w / 2, step * (i + 0.7)), line.rstrip("*"), size)
+        if line.endswith("*"):  # the font's own asterisk is too small to read
+            end = w / 2 + draw.textlength(line.rstrip("*"), font=ImageFont.load_default(size=size)) / 2
+            _text(draw, (end + 0.30 * size, step * (i + 0.7) - 0.10 * size), "*", int(1.7 * size))
     return tile
 
 
@@ -154,7 +158,7 @@ def paint_scales(w: int, h: int):
         _text(draw, (x_at(deg), 0.30 * split), label, int(0.50 * split))
     draw.line((x_at(RANGE_RED_MARK), 0.10 * split, x_at(RANGE_RED_MARK), 0.97 * split), fill=RED, width=stroke + 2)
     for deg, label in BASE_MARKS:
-        _text(draw, (x_at(deg), split + 0.52 * (h - split)), label, int(0.66 * (h - split)))
+        _text(draw, (x_at(deg), split + 0.52 * (h - split)), label, int(0.56 * (h - split)))
     return tile
 
 
@@ -197,6 +201,11 @@ def paint_leather(w: int, h: int, seed: int = 2361):
     dark = np.array((24, 19, 17), np.float32)
     grain = 1.0 + 0.10 * smooth_noise(0.5) + 0.10 * smooth_noise(12.0)
     rgb = dark + (light - dark) * (crack * tone * dome * grain)[..., None]
+    # Worn smooth towards the rolled edge, where the plain leather of the block takes over.
+    row, col = np.mgrid[0:h, 0:w].astype(np.float32)
+    edge = np.minimum(np.minimum(col, w - 1 - col), np.minimum(row, h - 1 - row)) / (3.5 * mm)
+    fade = np.clip(edge + 0.25 * smooth_noise(3.0), 0.0, 1.0)[..., None]
+    rgb = EDGE_LEATHER + (rgb - EDGE_LEATHER) * fade
     return Image.fromarray(np.clip(rgb, 0, 255).astype(np.uint8))
 
 
