@@ -445,8 +445,12 @@ public sealed partial class AircraftVisual : Node3D
             ? new(ToGodotVec(_fleetKinematics.DragRudders.LowerRight.Axis), Mathf.DegToRad(dragRudders.LowerRightDeg))
             : Basis.Identity;
 
-        Basis radRot = _fleetKinematics.Radiator.HasRadiator
-            ? new(ToGodotVec(_fleetKinematics.Radiator.Hinge.Axis), Mathf.DegToRad(radDeg))
+        float radRad = Mathf.DegToRad(radDeg);
+        Basis radLRot = _fleetKinematics.Radiator.HasRadiator
+            ? new(ToGodotVec(_fleetKinematics.Radiator.Hinge.Axis), radRad)
+            : Basis.Identity;
+        Basis radRRot = _fleetKinematics.Radiator.HasRadiator && !_fleetKinematics.Radiator.IsSingleCenter
+            ? new(ToGodotVec(_fleetKinematics.Radiator.RightHinge.Axis), radRad)
             : Basis.Identity;
 
         Basis wheelLRot = _fleetKinematics.MainWheelLeft.Enabled
@@ -471,7 +475,8 @@ public sealed partial class AircraftVisual : Node3D
         Vector3 dragLowerLPivot = ToGodotVec(_fleetKinematics.DragRudders.LowerLeft.Pivot);
         Vector3 dragUpperRPivot = ToGodotVec(_fleetKinematics.DragRudders.UpperRight.Pivot);
         Vector3 dragLowerRPivot = ToGodotVec(_fleetKinematics.DragRudders.LowerRight.Pivot);
-        Vector3 radPivot = ToGodotVec(_fleetKinematics.Radiator.Hinge.Pivot);
+        Vector3 radLPivot = ToGodotVec(_fleetKinematics.Radiator.Hinge.Pivot);
+        Vector3 radRPivot = ToGodotVec(_fleetKinematics.Radiator.RightHinge.Pivot);
         Vector3 wheelLPivot = ToGodotVec(_fleetKinematics.MainWheelLeft.LocalCenter);
         Vector3 wheelRPivot = ToGodotVec(_fleetKinematics.MainWheelRight.LocalCenter);
         Vector3 wheelThirdPivot = ToGodotVec(_fleetKinematics.ThirdWheel.LocalCenter);
@@ -554,10 +559,10 @@ public sealed partial class AircraftVisual : Node3D
             }
             if (_fleetKinematics.Radiator.HasRadiator)
             {
-                ApplyPivotRotation(rig.RadiatorFlapLOrCenter, in radRot, in radPivot);
+                ApplyPivotRotation(rig.RadiatorFlapLOrCenter, in radLRot, in radLPivot);
                 if (!_fleetKinematics.Radiator.IsSingleCenter)
                 {
-                    ApplyPivotRotation(rig.RadiatorFlapR, in radRot, in radPivot);
+                    ApplyPivotRotation(rig.RadiatorFlapR, in radRRot, in radRPivot);
                 }
             }
             if (_fleetKinematics.MainWheelLeft.Enabled)

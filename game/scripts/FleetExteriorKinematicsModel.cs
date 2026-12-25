@@ -92,6 +92,9 @@ public static partial class FleetExteriorKinematicsModel
     {
         public static readonly RadiatorSpec None =
             new(false, false, 0.0f, new HingeSpec(Vec3F.UnitX, Vec3F.Zero));
+
+        /// <summary>Starboard radiator hinge mirrored across aircraft YZ plane for dihedralled twin radiators.</summary>
+        public HingeSpec RightHinge => IsSingleCenter ? Hinge : Hinge.MirrorLeftToRightX();
     }
 
     /// <summary>
@@ -362,7 +365,8 @@ public static partial class FleetExteriorKinematicsModel
         thirdWheel: W(0.458f, 0.0f, -2.380f, -4.850f));
 
     // Messerschmitt Bf 109 F-2 (1941 framed birdcage side-hinged canopy -> travel = 0;
-    // reworked midspan hinge origins -> Pivot = Vec3F.Zero; F-series differential +22.7/-11.3 deg).
+    // reworked midspan hinge origins -> Pivot = Vec3F.Zero; F-series differential +22.7/-11.3 deg;
+    // dihedralled underwing RadiatorFlapL/R with leading-edge zero pivot).
     private static readonly KinematicsProfile ProfileBf109f2 = BuildProfile(
         aileronUpDeg: 22.7f, aileronDownDeg: 11.3f,
         elevatorUpDeg: 28.0f, elevatorDownDeg: 24.0f,
@@ -372,7 +376,11 @@ public static partial class FleetExteriorKinematicsModel
         aileronLeft: H(0.9815f, -0.1082f, 0.1578f),
         elevatorLeft: H(1.0f, 0.0f, 0.0f),
         rudderLeftOrSingle: H(0.0f, 1.0f, 0.0f),
-        radiator: RadiatorSpec.None,
+        radiator: new RadiatorSpec(
+            HasRadiator: true,
+            IsSingleCenter: false,
+            MaxDeg: 26.0f,
+            Hinge: H(0.9970f, -0.0778f, 0.0f)),
         mainWheelLeft: W(0.340f),
         thirdWheel: W(0.140f),
         flapLeft: H(0.9849f, -0.1323f, 0.1115f),
@@ -380,44 +388,45 @@ public static partial class FleetExteriorKinematicsModel
 
     // Messerschmitt Bf 109 G-6 (side-hinged Erla/framed canopy -> SlidingCanopyTravelM = 0;
     // cambered splayed main wheels -> calibrated axle axis prevents lateral wobble;
-    // horn-balanced elevators -> pivot at z = +0.323 m keeps hinge flush on stabilizer;
-    // vertical rudder post at local z = 0 with upper horn balance -> H(0, 1, 0);
-    // calibrated 40 deg trailing-edge flaps matching bf109-g6_lod0.glb).
+    // rebuilt zero-pivot Aileron/Flap/Elevator/Rudder/RadiatorFlapL/R matching PR #31 GLB).
     private static readonly KinematicsProfile ProfileBf109g6 = BuildProfile(
         aileronUpDeg: 24.0f, aileronDownDeg: 16.0f,
         elevatorUpDeg: 28.0f, elevatorDownDeg: 24.0f,
         rudderMaxDeg: 28.0f,
         hasTwinRudder: false,
         slidingCanopyTravelM: 0.0f,
-        aileronLeft: H(0.9818f, -0.1080f, 0.1565f, 0.0f, -0.090f, 0.099f),
-        elevatorLeft: H(1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.323f),
+        aileronLeft: H(0.9813f, -0.1080f, 0.1593f),
+        elevatorLeft: H(1.0f, 0.0f, 0.0f),
         rudderLeftOrSingle: H(0.0f, 1.0f, 0.0f),
-        radiator: RadiatorSpec.None,
+        radiator: new RadiatorSpec(
+            HasRadiator: true,
+            IsSingleCenter: false,
+            MaxDeg: 26.0f,
+            Hinge: H(0.9970f, -0.0778f, 0.0f)),
         mainWheelLeft: W(0.342f, 0.0f, 0.0f, 0.0f, 0.963f, -0.268f, 0.0f),
         thirdWheel: W(0.140f),
-        flapLeft: H(0.9853f, -0.1312f, 0.1097f, 0.0f, -0.109f, 0.071f),
+        flapLeft: H(0.9849f, -0.1325f, 0.1110f),
         flapMaxDeg: 40.0f);
 
     // Messerschmitt Bf 109 K-4 (side-hinged Erla Haube -> SlidingCanopyTravelM = 0;
-    // underwing RadiatorFlapL/R with non-identity rest pitch & leading-edge pivot at z = -0.070 m;
-    // calibrated 40 deg trailing-edge flaps matching bf109-k4_lod0.glb).
+    // rebuilt zero-pivot Aileron/Flap/Elevator/Rudder/RadiatorFlapL/R matching PR #31 GLB).
     private static readonly KinematicsProfile ProfileBf109k4 = BuildProfile(
         aileronUpDeg: 24.0f, aileronDownDeg: 16.0f,
         elevatorUpDeg: 28.0f, elevatorDownDeg: 24.0f,
         rudderMaxDeg: 28.0f,
         hasTwinRudder: false,
         slidingCanopyTravelM: 0.0f,
-        aileronLeft: H(0.9818f, -0.1080f, 0.1565f, 0.0f, -0.090f, 0.099f),
-        elevatorLeft: H(1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.323f),
+        aileronLeft: H(0.9813f, -0.1080f, 0.1593f),
+        elevatorLeft: H(1.0f, 0.0f, 0.0f),
         rudderLeftOrSingle: H(0.0f, 1.0f, 0.0f),
         radiator: new RadiatorSpec(
             HasRadiator: true,
             IsSingleCenter: false,
             MaxDeg: 26.0f,
-            Hinge: H(1.0f, 0.0f, 0.0f, 0.0f, 0.0f, -0.070f)),
+            Hinge: H(0.9970f, -0.0778f, 0.0f)),
         mainWheelLeft: W(0.346f, 0.0f, 0.0f, 0.0f, 0.950f, -0.311f, 0.0f),
         thirdWheel: W(0.130f),
-        flapLeft: H(0.9853f, -0.1312f, 0.1097f, 0.0f, -0.109f, 0.071f),
+        flapLeft: H(0.9849f, -0.1325f, 0.1110f),
         flapMaxDeg: 40.0f);
 
     // Messerschmitt Bf 110 G-4 (twin-engine night fighter, twin endplate rudders at x = ±2.280 m;
@@ -429,12 +438,12 @@ public static partial class FleetExteriorKinematicsModel
         hasTwinRudder: true,
         slidingCanopyTravelM: 0.0f,
         aileronLeft: H(0.9921f, -0.0417f, 0.1185f, 0.0f, -0.002f, 0.025f),
-        elevatorLeft: H(0.9999f, 0.0038f, -0.0101f),
+        elevatorLeft: H(0.9986f, 0.0f, 0.0537f, 0.0f, 0.0f, 0.036f),
         rudderLeftOrSingle: H(0.0f, 0.9983f, -0.0583f, -2.280f, 0.0f, -0.055f),
         radiator: RadiatorSpec.None,
         mainWheelLeft: W(0.328f, -2.420f, -1.420f, -0.650f),
         thirdWheel: W(0.170f, 0.0f, -0.330f, 7.200f),
-        flapLeft: H(0.9922f, -0.0458f, 0.1159f, 0.0f, 0.025f, -0.362f),
+        flapLeft: H(0.9916f, -0.0448f, 0.1212f, 0.0f, 0.010f, 0.078f),
         flapMaxDeg: 50.0f);
 
     // Douglas C-47 Skytrain (twin-engine transport; fixed castoring GearTailWheel at local origin)

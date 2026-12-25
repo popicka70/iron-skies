@@ -214,7 +214,7 @@ public static class ArmoredWindscreenOptics
             // 1.5 in + 0.25 in glass, 1.75 in total (Ovčáčík & Susa, Hawker Tempest).
             "tempest-v" => new("tempest-v", 1.75 * Inch, Glass, 0.0, 1.0, 52.0, Integral, Medium),
             "me262-a1a" => new("me262-a1a", 0.090, Glass, 0.0, 1.0, 64.9, Integral, Low),
-            "ho229-v3" => new("ho229-v3", 0.050, Glass, 0.0, 1.0, 64.9, Integral, Low),
+            "ho229-v3" => new("ho229-v3", 0.050, Glass, 0.0, 1.0, 62.1, Integral, Low),
             // 90 mm separate internal Panzerglas slab behind the outer Plexiglas teardrop (Me 163 B-1a Handbuch).
             "me163-b1a" => new("me163-b1a", 0.090, Glass, 0.0, 1.0, 53.2, SeparateInternal, High),
             "p38j" => new("p38j", 1.5 * Inch, Glass, 0.0, 1.0, 62.8, Integral, Low),

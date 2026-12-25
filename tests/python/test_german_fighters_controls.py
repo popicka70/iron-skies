@@ -41,6 +41,12 @@ class GermanFightersControlsAndKinematicsTest(unittest.TestCase):
         tip_down = audit._lever_tip_y_after_x_rot(0.026, -0.042, -25.0)
         self.assertGreater(tip_up, tip_down)
 
+    def test_all_wheeled_german_fighters_export_required_gear_stowed_across_lods(self) -> None:
+        by_id = {entry["aircraft"]: entry for entry in self.report["aircraft"]}
+        for aid, required in audit.REQUIRED_GEAR_STOWED.items():
+            with self.subTest(aircraft=aid):
+                self.assertEqual(tuple(by_id[aid]["gear_stowed_present"]), required)
+
 
 if __name__ == "__main__":
     unittest.main()
