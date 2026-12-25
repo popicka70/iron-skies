@@ -109,7 +109,7 @@ public class FleetExteriorKinematicsTests
     {
         string aircraftRoot = Path.Combine(AppContext.BaseDirectory, "aircraft");
         AircraftCatalogEntry[] catalog = AircraftCatalog.LoadFromDirectory(aircraftRoot);
-        Assert.Equal(34, catalog.Length);
+        Assert.Equal(35, catalog.Length);
 
         Assert.False(FleetExteriorKinematicsModel.UsesFleetLivingExterior("spitfire-mk9"));
         Assert.False(FleetExteriorKinematicsModel.UsesFleetLivingExterior(""));
@@ -139,7 +139,7 @@ public class FleetExteriorKinematicsTests
             }
         }
 
-        Assert.Equal(33, fleetCount);
+        Assert.Equal(34, fleetCount);
     }
 
     [Fact]
@@ -147,7 +147,7 @@ public class FleetExteriorKinematicsTests
     {
         string aircraftRoot = Path.Combine(AppContext.BaseDirectory, "aircraft");
         AircraftCatalogEntry[] catalog = AircraftCatalog.LoadFromDirectory(aircraftRoot);
-        Assert.Equal(34, catalog.Length);
+        Assert.Equal(35, catalog.Length);
 
         var expectedTwinTail = new HashSet<string>(StringComparer.Ordinal)
         {
@@ -551,9 +551,13 @@ public class FleetExteriorKinematicsTests
                     profile.MainWheelLeft, ref wheelState, 0.016, 25.0, true, 0.0, 1.0);
                 var comp = FleetExteriorKinematicsModel.ComputePivotCompensationLocal(
                     profile.RudderLeftOrSingle.Pivot, profile.RudderLeftOrSingle.Axis, 0.3f);
+                var gearSpec = FleetExteriorKinematicsModel.ResolveGearKinematics(id);
+                var gL = FleetExteriorKinematicsModel.ComputeMainGearPose(in gearSpec, 0.4, false, true, false, true);
+                var gT = FleetExteriorKinematicsModel.ComputeTailGearPose(in gearSpec, 0.4, false, true, true);
                 sink += cs.AileronLeftDeg + cs.AileronRightDeg + cs.ElevatorLeftDeg + cs.RudderDeg
                     + flp + dr.UpperLeftDeg + dr.LowerRightDeg
-                    + rad + can + whl + comp.X + comp.Y + comp.Z;
+                    + rad + can + whl + comp.X + comp.Y + comp.Z
+                    + gL.RotationDeg + gL.ScaleY + gT.RotationDeg + gT.OffsetY;
             }
         }
 
@@ -663,7 +667,7 @@ public class FleetExteriorKinematicsTests
     {
         string aircraftRoot = Path.Combine(AppContext.BaseDirectory, "aircraft");
         AircraftCatalogEntry[] catalog = AircraftCatalog.LoadFromDirectory(aircraftRoot);
-        Assert.Equal(34, catalog.Length);
+        Assert.Equal(35, catalog.Length);
 
         string decalsPath = Path.Combine(RepoRoot(), "game", "scripts", "DamageDecals.cs");
         string decalsSrc = File.ReadAllText(decalsPath);
@@ -690,5 +694,140 @@ public class FleetExteriorKinematicsTests
         string bombBayVisualSrc = File.ReadAllText(bombBayVisualPath);
         Assert.Contains("[\"wellington-bx\"] = new(", bombBayVisualSrc);
         Assert.Contains("BottomY: -1.76f", bombBayVisualSrc);
+    }
+
+    [Fact]
+    public void GermanFightersGearKinematicsPreserveFixedTailwheelsSemiRetractFw190AndBindGearStowed()
+    {
+        string aircraftRoot = Path.Combine(AppContext.BaseDirectory, "aircraft");
+
+        // Bf 109 F-2, Bf 109 G-6, and Bf 110 G-4 have non-retractable tailwheels that must remain
+        // extended & visible in flight (gearPosition = 0.0).
+        foreach (string fixedTailId in new[] { "bf109-f2", "bf109-g6", "bf110-g4" })
+        {
+            AircraftDefinition def = AircraftLoader.LoadFromDirectory(Path.Combine(aircraftRoot, fixedTailId));
+            var mask = GalleryShowcaseModel.ResolveGearRetractableMask(def);
+            Assert.True(mask.MainLeft && mask.MainRight, $"{fixedTailId} main gear must retract");
+            Assert.False(mask.Third, $"{fixedTailId} tailwheel must be fixed");
+
+            var spec = FleetExteriorKinematicsModel.ResolveGearKinematics(fixedTailId);
+            Assert.Equal(FleetExteriorKinematicsModel.TailGearRetractMode.Fixed, spec.TailMode);
+            var tailInFlight = FleetExteriorKinematicsModel.ComputeTailGearPose(
+                in spec, gearPosition: 0.0, detached: false, retractable: mask.Third, hasStowedMesh: false);
+            Assert.True(tailInFlight.ExtendedVisible, $"{fixedTailId} fixed tailwheel must stay visible in flight");
+            Assert.False(tailInFlight.StowedVisible);
+            Assert.Equal(0.0f, tailInFlight.OffsetY);
+            Assert.Equal(1.0f, tailInFlight.ScaleY);
+        }
+
+        // Bf 109 main gear swings outward-up (port = -Z, starboard = +Z); Fw 190 / Me 262 / Ho 229
+        // swing inward-up (port = +Z, starboard = -Z); Bf 110 swings aft (-X); Me 163 jettisons dolly.
+        foreach (string bf109Id in new[] { "bf109-f2", "bf109-g6", "bf109-k4" })
+        {
+            var spec = FleetExteriorKinematicsModel.ResolveGearKinematics(bf109Id);
+            Assert.Equal(FleetExteriorKinematicsModel.MainGearRetractMode.SwingOutwardUp, spec.MainMode);
+            var midL = FleetExteriorKinematicsModel.ComputeMainGearPose(in spec, 0.5, false, true, isRight: false, hasStowedMesh: true);
+            var midR = FleetExteriorKinematicsModel.ComputeMainGearPose(in spec, 0.5, false, true, isRight: true, hasStowedMesh: true);
+            Assert.True(midL.ExtendedVisible && !midL.StowedVisible);
+            Assert.True(midL.RotationDeg < -20.0f, $"{bf109Id} port leg must swing outward (-Z)");
+            Assert.True(midR.RotationDeg > 20.0f, $"{bf109Id} starboard leg must swing outward (+Z)");
+
+            var stowedL = FleetExteriorKinematicsModel.ComputeMainGearPose(in spec, 0.0, false, true, isRight: false, hasStowedMesh: true);
+            Assert.False(stowedL.ExtendedVisible);
+            Assert.True(stowedL.StowedVisible);
+
+            // Battle-damage detachment hides both extended and stowed meshes.
+            var detachedL = FleetExteriorKinematicsModel.ComputeMainGearPose(in spec, 0.0, detached: true, true, isRight: false, hasStowedMesh: true);
+            Assert.False(detachedL.ExtendedVisible);
+            Assert.False(detachedL.StowedVisible);
+        }
+
+        // Bf 109 K-4, Me 262 A-1a, and Ho 229 V3 swing tail/nose gear aft and show GearStowedTail when stowed.
+        foreach (string aftTailId in new[] { "bf109-k4", "me262-a1a", "ho229-v3" })
+        {
+            var spec = FleetExteriorKinematicsModel.ResolveGearKinematics(aftTailId);
+            Assert.Equal(FleetExteriorKinematicsModel.TailGearRetractMode.SwingAft, spec.TailMode);
+            var midTail = FleetExteriorKinematicsModel.ComputeTailGearPose(in spec, 0.5, false, true, hasStowedMesh: true);
+            Assert.True(midTail.ExtendedVisible && !midTail.StowedVisible);
+            Assert.True(midTail.RotationDeg < -30.0f, $"{aftTailId} third gear must swing aft (-X)");
+
+            var stowedTail = FleetExteriorKinematicsModel.ComputeTailGearPose(in spec, 0.0, false, true, hasStowedMesh: true);
+            Assert.False(stowedTail.ExtendedVisible);
+            Assert.True(stowedTail.StowedVisible);
+        }
+
+        // Fw 190 A-8 & D-9: inward-up main gear + cable-linked semi-retractable tailwheel staying visible.
+        foreach ((string id, float expectedLiftM) in new[] { ("fw190-a8", 0.16f), ("fw190-d9", 0.50f) })
+        {
+            var spec = FleetExteriorKinematicsModel.ResolveGearKinematics(id);
+            Assert.Equal(FleetExteriorKinematicsModel.MainGearRetractMode.SwingInwardUp, spec.MainMode);
+            Assert.Equal(FleetExteriorKinematicsModel.TailGearRetractMode.SemiRetractUp, spec.TailMode);
+            var midL = FleetExteriorKinematicsModel.ComputeMainGearPose(in spec, 0.5, false, true, isRight: false, hasStowedMesh: true);
+            Assert.True(midL.RotationDeg > 30.0f, $"{id} port main gear must swing inward (+Z)");
+
+            var tailInFlight = FleetExteriorKinematicsModel.ComputeTailGearPose(in spec, 0.0, false, true, hasStowedMesh: false);
+            Assert.True(tailInFlight.ExtendedVisible, $"{id} semi-retractable tailwheel must stay visible in flight");
+            Assert.Equal(expectedLiftM, tailInFlight.OffsetY, precision: 4);
+
+            var tailOnGround = FleetExteriorKinematicsModel.ComputeTailGearPose(in spec, 1.0, false, true, hasStowedMesh: false);
+            Assert.True(tailOnGround.ExtendedVisible);
+            Assert.Equal(0.0f, tailOnGround.OffsetY, precision: 4);
+        }
+
+        // Bf 110 G-4 main gear swings aft (-X); Me 163 B-1a jettisons takeoff dolly cleanly.
+        var bf110Spec = FleetExteriorKinematicsModel.ResolveGearKinematics("bf110-g4");
+        Assert.Equal(FleetExteriorKinematicsModel.MainGearRetractMode.SwingAft, bf110Spec.MainMode);
+        var bf110Mid = FleetExteriorKinematicsModel.ComputeMainGearPose(in bf110Spec, 0.5, false, true, false, true);
+        Assert.True(bf110Mid.RotationDeg < -30.0f);
+
+        var kometSpec = FleetExteriorKinematicsModel.ResolveGearKinematics("me163-b1a");
+        Assert.Equal(FleetExteriorKinematicsModel.MainGearRetractMode.JettisonDolly, kometSpec.MainMode);
+        var kometAir = FleetExteriorKinematicsModel.ComputeMainGearPose(in kometSpec, 0.0, false, true, false, false);
+        Assert.False(kometAir.ExtendedVisible);
+        Assert.False(kometAir.StowedVisible);
+        var kometGround = FleetExteriorKinematicsModel.ComputeMainGearPose(in kometSpec, 1.0, false, true, false, false);
+        Assert.True(kometGround.ExtendedVisible);
+        Assert.Equal(0.0f, kometGround.RotationDeg);
+    }
+
+    [Fact]
+    public void GermanFightersCalibratedHingesHaveVerticalBf109G6RudderAndSweptFlaps()
+    {
+        // Bf 109 G-6 rudder post is vertical (local Z = 0), not tilted 7.5 deg forward by horn balance.
+        var g6 = FleetExteriorKinematicsModel.ResolveProfile("bf109-g6");
+        Assert.Equal(FleetExteriorKinematicsModel.Vec3F.UnitY, g6.RudderLeftOrSingle.Axis);
+        Assert.Equal(FleetExteriorKinematicsModel.Vec3F.Zero, g6.RudderLeftOrSingle.Pivot);
+
+        // Calibrated swept flap hinges across Bf 109 G-6/K-4, Fw 190 A-8/D-9, Bf 110 G-4, and Me 262 A-1a.
+        foreach (string id in new[] { "bf109-g6", "bf109-k4", "fw190-a8", "fw190-d9", "bf110-g4", "me262-a1a" })
+        {
+            var p = FleetExteriorKinematicsModel.ResolveProfile(id);
+            Assert.True(MathF.Abs(p.FlapLeft.Axis.Y) > 0.05f || MathF.Abs(p.FlapLeft.Axis.Z) > 0.05f,
+                $"{id} FlapLeft should use calibrated dihedral/sweep hinge axis, not bare +X");
+            Assert.Equal(p.FlapLeft.Axis.X, p.FlapRight.Axis.X, precision: 5);
+            Assert.Equal(-p.FlapLeft.Axis.Y, p.FlapRight.Axis.Y, precision: 5);
+            Assert.Equal(-p.FlapLeft.Axis.Z, p.FlapRight.Axis.Z, precision: 5);
+        }
+
+        // Bf 109 F-2, G-6, and K-4 all use zero-pivot rebuilt surfaces and dihedralled twin RadiatorFlapL/R.
+        foreach (string bf109Id in new[] { "bf109-f2", "bf109-g6", "bf109-k4" })
+        {
+            var p = FleetExteriorKinematicsModel.ResolveProfile(bf109Id);
+            Assert.Equal(FleetExteriorKinematicsModel.Vec3F.Zero, p.AileronLeft.Pivot);
+            Assert.Equal(FleetExteriorKinematicsModel.Vec3F.Zero, p.FlapLeft.Pivot);
+            Assert.Equal(FleetExteriorKinematicsModel.Vec3F.Zero, p.ElevatorLeft.Pivot);
+            Assert.Equal(FleetExteriorKinematicsModel.Vec3F.Zero, p.RudderLeftOrSingle.Pivot);
+            Assert.True(p.Radiator.HasRadiator && !p.Radiator.IsSingleCenter);
+            Assert.Equal(FleetExteriorKinematicsModel.Vec3F.Zero, p.Radiator.Hinge.Pivot);
+            Assert.Equal(p.Radiator.Hinge.Axis.X, p.Radiator.RightHinge.Axis.X, precision: 5);
+            Assert.Equal(-p.Radiator.Hinge.Axis.Y, p.Radiator.RightHinge.Axis.Y, precision: 5);
+        }
+
+        // Contract nodes in AircraftVisual.LoadingAndLods.cs must protect GearStowedL/R/Tail from static merge.
+        string loadingSrc = File.ReadAllText(
+            Path.Combine(RepoRoot(), "game", "scripts", "AircraftVisual.LoadingAndLods.cs"));
+        Assert.Contains("\"GearStowedL\"", loadingSrc);
+        Assert.Contains("\"GearStowedR\"", loadingSrc);
+        Assert.Contains("\"GearStowedTail\"", loadingSrc);
     }
 }

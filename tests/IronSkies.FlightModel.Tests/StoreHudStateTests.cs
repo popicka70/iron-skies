@@ -175,4 +175,34 @@ public sealed class StoreHudStateTests
 
         Assert.Equal(0, hud.TotalRemaining);
     }
+
+    [Fact]
+    public void SovietStores_FormatShortHudNames()
+    {
+        var loadout = new LoadoutDefinition
+        {
+            Name = "vvs-mixed",
+            ReleaseMode = ReleaseMode.Pairs,
+            Stations =
+            [
+                new StoreStation { StoreId = "fab-50sv", Count = 2, PositionBody = new Vec3(0.0, -1.5, 0.3) },
+                new StoreStation { StoreId = "fab-100", Count = 2, PositionBody = new Vec3(0.0, 1.5, 0.3) },
+                new StoreStation { StoreId = "fab-250sv", Count = 2, PositionBody = new Vec3(0.0, -1.8, 0.3) },
+                new StoreStation { StoreId = "fab-500sv", Count = 1, PositionBody = new Vec3(0.0, 0.0, 0.4) },
+                new StoreStation { StoreId = "rs-82", Count = 4, PositionBody = new Vec3(0.0, -2.5, 0.3) },
+                new StoreStation { StoreId = "rs-132", Count = 4, PositionBody = new Vec3(0.0, 2.5, 0.3) },
+            ],
+        };
+        var hud = new StoreHudState();
+        hud.Build(loadout);
+        var sb = new System.Text.StringBuilder();
+        hud.AppendTo(sb);
+        string text = sb.ToString();
+        Assert.Contains("2× FAB-50", text);
+        Assert.Contains("2× FAB-100", text);
+        Assert.Contains("2× FAB-250", text);
+        Assert.Contains("1× FAB-500", text);
+        Assert.Contains("4× RS-82", text);
+        Assert.Contains("4× RS-132", text);
+    }
 }

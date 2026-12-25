@@ -464,9 +464,9 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
     albedo = albedo * (1.0 - upper_w[:, :, None]) + upper_col * upper_w[:, :, None]
 
     # Yellow RLM 04 tactical lower-cowling band (under nose ahead of wing LE: Y in [1.45, 3.03], Z < +0.04)
-    # Summer 1941 Bf 109 F-2: full RLM 04 yellow nose cowling + yellow rudder!
+    # Summer 1941 Bf 109 F-2: full RLM 04 yellow nose cowling + yellow rudder (absX < 0.050 excludes ElevatorL/R!)
     yellow_cowl = (tag == 0) & (Y > 1.62) & (Y < 3.04)
-    yellow_rudder = (tag == 2) & (Y < -4.60) & (absX < 0.14)
+    yellow_rudder = (tag == 2) & (Y < -4.60) & (absX < 0.050)
     yc_w = np.maximum(
         np.where(yellow_cowl, smoothstep(1.62, 1.64, Y), 0.0),
         np.where(yellow_rudder, smoothstep(-4.60, -4.64, Y), 0.0),
@@ -582,10 +582,10 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
     marking_mask = np.maximum(marking_mask, n7_blk)
     del n7_blk_port, n7_yel_port, n7_blk_stbd, n7_yel_stbd, n7_blk, n7_yel
 
-    # Werknummer "8102" on vertical fin (Y = -4.43..-4.08, Z = +1.15, zero swastikas!)
+    # Werknummer "8102" centered cleanly on vertical fin chord (Y = -4.24..-4.51, Z = +1.15, zero swastikas!)
     fin_side = ((tag == 7) | ((tag == 0) & (Y < -4.00) & (Z > 0.70))) & (np.abs(Nx) > 0.45)
-    wn_ys_port = [-4.14, -4.22, -4.30, -4.38]
-    wn_ys_stbd = [-4.38, -4.30, -4.22, -4.14]
+    wn_ys_port = [-4.24, -4.33, -4.42, -4.51]
+    wn_ys_stbd = [-4.51, -4.42, -4.33, -4.24]
     wn_port_img = rasterize_lw_string("8102", wn_ys_port, 1.15, 0.082, 0.042, 0.011, side_u, side_v, ppm=280, mirror_u=True)
     wn_stbd_img = rasterize_lw_string("8102", wn_ys_stbd, 1.15, 0.082, 0.042, 0.011, side_u, side_v, ppm=280, mirror_u=False)
     wn_w = np.where(fin_side & (X < 0.0), sample_2d(wn_port_img, Y, Z, side_u, side_v),

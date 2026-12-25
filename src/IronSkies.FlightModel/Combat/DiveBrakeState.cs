@@ -28,6 +28,7 @@ public sealed class DiveBrakeState
     public double TransitSeconds { get; private set; }
     public double Cd0Increment { get; private set; }
     public bool HasAutoPullout { get; private set; }
+    public bool HasDiveSiren { get; private set; }
     public double PulloutG { get; private set; } = 4.2;
     public double DefaultReleaseAglM { get; private set; } = 600.0;
     public double ReleaseAglM { get; private set; } = 600.0;
@@ -47,6 +48,7 @@ public sealed class DiveBrakeState
             TransitSeconds = 0.0;
             Cd0Increment = 0.0;
             HasAutoPullout = false;
+            HasDiveSiren = false;
             PulloutG = 4.2;
             DefaultReleaseAglM = 600.0;
             ReleaseAglM = 600.0;
@@ -61,6 +63,7 @@ public sealed class DiveBrakeState
         TransitSeconds = DeterministicMath.Max(0.0, spec.TransitSeconds);
         Cd0Increment = DeterministicMath.Max(0.0, spec.Cd0Increment);
         HasAutoPullout = spec.HasAutoPullout;
+        HasDiveSiren = spec.HasDiveSiren;
         PulloutG = DeterministicMath.Clamp(spec.PulloutG, 1.5, 9.0);
         DefaultReleaseAglM = DeterministicMath.Max(0.0, spec.DefaultReleaseAglM);
         ReleaseAglM = DefaultReleaseAglM;

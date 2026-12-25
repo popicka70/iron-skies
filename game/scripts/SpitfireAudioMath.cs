@@ -11,7 +11,7 @@ namespace IronSkies.Game;
 /// Engine-free (no Godot dependency) and strictly allocation-free so every calculation
 /// can be unit-tested directly alongside the flight model.
 /// </summary>
-public static class SpitfireAudioMath
+public static partial class SpitfireAudioMath
 {
     public const int SampleRate = EngineSynth.Rate; // 44,100 Hz
 
@@ -99,7 +99,8 @@ public static class SpitfireAudioMath
         double JetCompressorBlades,
         double JetTurbineBlades,
         double JetRatedRpm,
-        bool IsRocket = false)
+        bool IsRocket = false,
+        bool HasDiveSiren = false)
     {
         public static readonly FleetSoundscapeProfile SpitfireShowcase = new(
             IsSpitfireShowcase: true,
@@ -146,7 +147,7 @@ public static class SpitfireAudioMath
         "a20g" or "ar234-b2" or "b17g" or "b24j" or "b25j" or "b26b"
             or "bf109-f2" or "bf109-g6" or "bf109-k4" or "bf110-g4" or "c47"
             or "fw190-a8" or "fw190-d9" or "halifax-b3" or "he111-h16" or "hurricane-mk2b"
-            or "ju52-3m" or "ju88-a4" or "lancaster-b1" or "me262-a1a"
+            or "ju52-3m" or "ju88-a4" or "la5fn" or "lancaster-b1" or "me262-a1a"
             or "mosquito-fb6" or "p38j" or "p39q" or "p47b" or "p47d-25" or "p51d-25"
             or "spitfire-mk14" or "spitfire-mk2a" or "spitfire-mk9" or "tempest-v" or "typhoon-1b" or "wellington-bx" or "ho229-v3" or "me163-b1a" => true,
         _ => false,
@@ -194,75 +195,6 @@ public static class SpitfireAudioMath
             return double.PositiveInfinity;
         }
         return 60.0 / rpm;
-    }
-
-    /// <summary>Classifies a weapon slot name/index into acoustic calibre.</summary>
-    public static GunCalibre ClassifyGunCalibre(int slotIndex, string? weaponName = null)
-    {
-        if (!string.IsNullOrEmpty(weaponName))
-        {
-            if (weaponName.Contains("108", StringComparison.OrdinalIgnoreCase)
-                || weaponName.Contains("103", StringComparison.OrdinalIgnoreCase)
-                || weaponName.Contains("30 mm", StringComparison.OrdinalIgnoreCase)
-                || weaponName.Contains("30mm", StringComparison.OrdinalIgnoreCase)
-                || weaponName.Contains("37 mm", StringComparison.OrdinalIgnoreCase)
-                || weaponName.Contains("37mm", StringComparison.OrdinalIgnoreCase)
-                || weaponName.Contains("M4", StringComparison.OrdinalIgnoreCase))
-            {
-                return GunCalibre.Cannon30mm;
-            }
-            if (weaponName.Contains("20", StringComparison.OrdinalIgnoreCase)
-                || weaponName.Contains("151", StringComparison.OrdinalIgnoreCase)
-                || weaponName.Contains("Hispano", StringComparison.OrdinalIgnoreCase)
-                || weaponName.Contains("15 mm", StringComparison.OrdinalIgnoreCase))
-            {
-                return GunCalibre.Hispano20mm;
-            }
-            if (weaponName.Contains("303", StringComparison.OrdinalIgnoreCase)
-                || weaponName.Contains(".303", StringComparison.OrdinalIgnoreCase)
-                || weaponName.Contains("7.7", StringComparison.OrdinalIgnoreCase)
-                || weaponName.Contains("7.92", StringComparison.OrdinalIgnoreCase)
-                || weaponName.Contains("MG 17", StringComparison.OrdinalIgnoreCase)
-                || weaponName.Contains("MG 81", StringComparison.OrdinalIgnoreCase))
-            {
-                return GunCalibre.Browning303;
-            }
-            if (weaponName.Contains("50", StringComparison.OrdinalIgnoreCase)
-                || weaponName.Contains("M2", StringComparison.OrdinalIgnoreCase)
-                || weaponName.Contains("131", StringComparison.OrdinalIgnoreCase)
-                || weaponName.Contains("12.7", StringComparison.OrdinalIgnoreCase)
-                || weaponName.Contains("13 mm", StringComparison.OrdinalIgnoreCase))
-            {
-                return GunCalibre.Browning50;
-            }
-        }
-        return slotIndex <= 1 ? GunCalibre.Hispano20mm : GunCalibre.Browning50;
-    }
-
-    /// <summary>
-    /// Classifies a weapon installation into acoustic calibre primarily from authoritative
-    /// projectile mass (kg) with weapon-name fallback.
-    /// </summary>
-    public static GunCalibre ClassifyGunCalibre(int slotIndex, string? weaponName, double projectileMassKg)
-    {
-        if (double.IsFinite(projectileMassKg) && projectileMassKg > 0.0)
-        {
-            if (projectileMassKg >= 0.220)
-            {
-                return GunCalibre.Cannon30mm;
-            }
-            if (projectileMassKg >= 0.075)
-            {
-                return GunCalibre.Hispano20mm;
-            }
-            if (projectileMassKg >= 0.025)
-            {
-                return GunCalibre.Browning50;
-            }
-            return GunCalibre.Browning303;
-        }
-
-        return ClassifyGunCalibre(slotIndex, weaponName);
     }
 
     /// <summary>Returns stereo pan [-1..+1] for Spitfire wing weapon stations.</summary>
@@ -459,7 +391,8 @@ public static class SpitfireAudioMath
             JetCompressorBlades: isJet ? compBlades : 0.0,
             JetTurbineBlades: isJet ? turbBlades : 0.0,
             JetRatedRpm: isJet ? ratedRpm : 0.0,
-            IsRocket: isRocket);
+            IsRocket: isRocket,
+            HasDiveSiren: aircraft.Id.StartsWith("ju87", StringComparison.OrdinalIgnoreCase));
     }
 
     private static bool DetectTricycleGear(GearLeg[] legs)

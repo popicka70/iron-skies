@@ -1285,12 +1285,29 @@ def build_cabin(c: Bf110ShowcaseCockpit, ext: dict) -> None:
             FWD_NOSE_Y - 0.015, .018, "rlm02", .003)
 
     # Aft tandem crew partition & pilot armour bulkhead at Y = 0.440
-    # Lower structural RLM 66/02 bulkhead strictly inside air_x(y_aft, z) + upper armour plate inside canopy
+    # Lower structural RLM 66/02 bulkhead strictly inside air_x(y_aft, z) + upper shoulder deck
+    # sealing cleanly up to z = 0.815 inside the aft canopy arch (0 deg2 aft shoulder see-through!)
     y_aft = AFT_BULKHEAD_Y
-    aft_zs = (FLOOR_Z - 0.02, 0.16, 0.34, 0.50, 0.62, 0.70, 0.74)
+    aft_zs = (FLOOR_Z - 0.02, 0.16, 0.34, 0.50, 0.62, 0.70, 0.735)
     aft_sb = [(max(0.18, fuselage_outer_x(y_aft, z, air_bvh) - 0.024), z) for z in aft_zs]
+    aft_sb.extend([(0.370, 0.775), (0.338, 0.815)])
     lip_aft = [(-x, z) for x, z in reversed(aft_sb)] + aft_sb
     c.plate("Aft tandem partition bulkhead", lip_aft, y_aft, .024, "paint", .004)
+    # Aft shoulder sill deck bridging Y = 0.440..0.545 cleanly between partition bulkhead and aft hood bow
+    for side in (-1, 1):
+        c.skin(
+            f"Aft shoulder sill deck {'R' if side > 0 else 'L'}",
+            [
+                [(side * 0.190, y_aft + 0.010, 0.790), (side * 0.348, y_aft + 0.010, 0.790), (side * 0.386, y_aft + 0.010, 0.736)],
+                [(side * 0.190, 0.545, 0.775), (side * 0.352, 0.545, 0.775), (side * 0.388, 0.545, 0.736)],
+            ] if side > 0 else [
+                [(side * 0.386, y_aft + 0.010, 0.736), (side * 0.348, y_aft + 0.010, 0.790), (side * 0.190, y_aft + 0.010, 0.790)],
+                [(side * 0.388, 0.545, 0.736), (side * 0.352, 0.545, 0.775), (side * 0.190, 0.545, 0.775)],
+            ],
+            "paint",
+            thickness=0.008,
+            smooth=False,
+        )
     # Recessed RLM 02 stiffener ribs on aft bulkhead
     for bx in (-0.24, -0.12, 0.12, 0.24):
         c.box("Aft bulkhead stiffener", (bx, y_aft + .026, 0.36), (.018, .016, .58), "rlm02", .002)

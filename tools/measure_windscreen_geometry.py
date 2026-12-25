@@ -90,6 +90,7 @@ EYES: dict[str, tuple[float, float, float]] = {
     "p39q": (0.0, 0.635, -0.160),
     "bf110-g4": (0.0, 0.905, -1.040),
     "mosquito-fb6": (-0.238, 0.850, -0.905),
+    "la5fn": (0.0, 0.785, 1.160),
 }
 
 # Remaining 12 non-armoured/bomber/transport flyable aircraft from
@@ -135,6 +136,7 @@ GLASS: dict[str, tuple[float, float, float, float]] = {
     "p39q": (1.5 * INCH, 1.52, 0.0, 1.0),
     "bf110-g4": (0.050, 1.52, 0.0, 1.0),
     "mosquito-fb6": (1.5 * INCH, 1.52, 0.0, 1.0),
+    "la5fn": (0.055, 1.52, 0.0, 1.0),
 }
 
 # ArmoredWindscreenOptics.DefaultEdgeBlendM and the runtime FrameEdgeBlendOutsetM

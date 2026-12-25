@@ -40,5 +40,6 @@ public sealed partial class Gallery
         new("mosquito-fb6", "Mosquito FB Mk VI", "de Havilland Mosquito FB Mk VI"),
         new("p38j", "P-38J-25", "Lockheed P-38J-25-LO Lightning"),
         new("p39q", "P-39Q-15 Airacobra", "Bell P-39Q-15 Airacobra"),
+        new("la5fn", "La-5FN", "Lavochkin La-5FN"),
     };
 }
