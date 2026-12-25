@@ -13,6 +13,9 @@ internal sealed class FighterCockpit
 
     private static readonly double[] SpeedMarks = [100, 150, 200, 300, 400, 500, 600, 700, 750];
     private static readonly float[] SpeedAngles = [-144, -132, -110, -60, -8, 44, 94, 132, 150];
+    // Soviet VVS US-800 metric airspeed indicator (50-800 km/h; Spec 0115 canonical).
+    private static readonly double[] VvsSpeedMarks = [50, 100, 150, 200, 300, 400, 500, 600, 700, 800];
+    private static readonly float[] VvsSpeedAngles = [-144, -132, -116, -96, -54, -12, 30, 72, 112, 150];
     // Ju 52/3m Betriebsanleitung p977: Fahrtmesser 50-350 km/h.
     private static readonly double[] Ju52SpeedMarks = [50, 100, 150, 200, 250, 300, 350];
     private static readonly float[] Ju52SpeedAngles = [-144, -95, -46, 3, 52, 101, 150];
@@ -493,6 +496,7 @@ internal sealed class FighterCockpit
             Fit.Bf109K4 => Interpolate(ias * 3.6, K4SpeedMarks, K4SpeedAngles),
             Fit.He111 => Interpolate(ias * 3.6, He111SpeedMarks, He111SpeedAngles),
             Fit.TanteJu => Interpolate(ias * 3.6, Ju52SpeedMarks, Ju52SpeedAngles),
+            Fit.VvsFighter => Interpolate(ias * 3.6, VvsSpeedMarks, VvsSpeedAngles),
             _ => Interpolate(ias * 3.6, SpeedMarks, SpeedAngles),
         });
         const double FeetPerMetre = 3.280839895;
@@ -642,12 +646,13 @@ internal sealed class FighterCockpit
         bool isRocket = sim.Definition.EngineUnits.Length > 0 && sim.Definition.EngineUnits[0].IsRocket;
         SetAngle("NeedleRpm", isRocket
             ? Linear(sim.EngineRpm, 0.0, Math.Max(1.0, sim.Definition.EngineUnits[0].MaxRpm))
-            : Linear(sim.EngineRpm, us || typhoon ? 0 : 500, _fit switch
+            : Linear(sim.EngineRpm, us || typhoon || _fit == Fit.VvsFighter ? 0 : 500, _fit switch
             {
                 Fit.Fw190 => 3000,
                 Fit.Fw190D9 => 3500,
                 Fit.Thunderbolt => 4500,
                 Fit.Typhoon => 4000,
+                Fit.VvsFighter => 3500,
                 _ => 3500,
             }));
         // ata is absolute technical atmospheres (1 kgf/cm²), not gauge pressure.
@@ -657,7 +662,7 @@ internal sealed class FighterCockpit
             Fit.Typhoon => Linear((sim.ManifoldPressureInHg - 29.92126) * 0.491154, -4, 20),
             Fit.Fw190D9 => Linear(sim.ManifoldPressureInHg * (3386.389 / 98066.5), 0.5, 2.5),
             Fit.Bf109K4 => Interpolate(sim.ManifoldPressureInHg * (3386.389 / 98066.5), K4BoostMarks, K4BoostAngles),
-            Fit.VvsFighter => Linear(sim.ManifoldPressureInHg * 25.4, 300, 1200),
+            Fit.VvsFighter => Linear(sim.ManifoldPressureInHg * 25.4, 300.0, 1600.0),
             _ => Linear(sim.ManifoldPressureInHg * (3386.389 / 98066.5), 0.6, 1.8),
         });
         SetAngle("NeedleOilTemp", Linear(sim.OilC, 0, fw190 ? 130 : 120));
@@ -695,9 +700,13 @@ internal sealed class FighterCockpit
             {
                 SetAngle("NeedleTurn", Linear(sim.State.AngularVelocityBody.Z, -0.10472, 0.10472, -45, 45));
             }
-            if (_fit is Fit.Bf109 or Fit.Bf109K4 or Fit.Mustang or Fit.VvsFighter)
+            if (_fit is Fit.Bf109 or Fit.Bf109K4 or Fit.Mustang)
             {
-                SetAngle("NeedleCoolant", Linear(sim.CoolantC, us || _fit == Fit.VvsFighter ? 0 : 40, 140));
+                SetAngle("NeedleCoolant", Linear(sim.CoolantC, us ? 0 : 40, 140));
+            }
+            else if (_fit == Fit.VvsFighter && _moving.ContainsKey("NeedleCoolant"))
+            {
+                SetAngle("NeedleCoolant", Linear(sim.CoolantC, 0.0, sim.Definition.CoolantMaxC > 140.0 ? 300.0 : 120.0));
             }
         }
     }

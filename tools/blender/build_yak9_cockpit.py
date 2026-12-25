@@ -102,11 +102,11 @@ EYE_BLENDER = (0.000, -0.400, 0.720)
 
 # (title, unit, marks, angles_cw_from_12, minor_divisions)
 YAK9_DIALS: dict[str, tuple] = {
-    # FighterCockpit.cs Fit.VvsFighter: SpeedMarks 100..750 km/h -> SpeedAngles -144..+150
+    # FighterCockpit.cs Fit.VvsFighter (Spec 0115 canonical): US-800 50..800 km/h
     "Airspeed": (
         "СКОРОСТЬ", "KM/H · US-800",
-        (100, 150, 200, 300, 400, 500, 600, 700, 750),
-        (-144, -132, -110, -60, -8, 44, 94, 132, 150),
+        (50, 100, 150, 200, 300, 400, 500, 600, 700, 800),
+        (-144, -132, -116, -96, -54, -12, 30, 72, 112, 150),
         5,
     ),
     "Horizon": ("", "", (), (), 1),
@@ -127,25 +127,25 @@ YAK9_DIALS: dict[str, tuple] = {
         tuple(range(0, 360, 30)),
         3,
     ),
-    # FighterCockpit.cs Fit.VvsFighter: Linear(rpm, 500, 3500, -135, 135) (M-105PF max 2700 RPM)
+    # FighterCockpit.cs Fit.VvsFighter (Spec 0115 canonical): Linear(rpm, 0, 3500, -135, 135)
     "Rpm": (
         "ОБОРОТЫ", "ОБ/МИН x100",
-        (5, 10, 15, 20, 25, 30, 35),
-        tuple(range(-135, 136, 45)),
+        (0, 5, 10, 15, 20, 25, 30, 35),
+        tuple(-135.0 + 270.0 * k / 7.0 for k in range(8)),
         5,
     ),
-    # FighterCockpit.cs Fit.VvsFighter: Linear(ata, 0.4, 1.6, -135, 135) (~300..1200 mmHg; 1050 mmHg = 1.38 ata!)
+    # FighterCockpit.cs Fit.VvsFighter (Spec 0115 canonical): Linear(mmHg, 300, 1600, -135, 135)
     "Boost": (
         "НАДДУВ", "ММ РТ СТ · x100",
-        (3, 5, 7, 9, 11, 12),
-        (-135.0, -75.0, -15.0, 45.0, 105.0, 135.0),
-        4,
+        (3, 5, 7, 9, 11, 13, 15, 16),
+        tuple(-135.0 + 270.0 * (m * 100.0 - 300.0) / 1300.0 for m in (3, 5, 7, 9, 11, 13, 15, 16)),
+        2,
     ),
-    # FighterCockpit.cs Fit.VvsFighter: Linear(coolantC, 0, 140, -135, 135) (M-105PF max 110 C)
+    # FighterCockpit.cs Fit.VvsFighter (Spec 0115 canonical): Linear(coolantC, 0, 120, -135, 135)
     "Coolant": (
-        "ВОДА", "°C · TTsT",
-        (0, 20, 40, 60, 80, 100, 120, 140),
-        tuple(-135.0 + 270.0 * k / 7.0 for k in range(8)),
+        "ВОДА", "°C · TVE-41",
+        (0, 20, 40, 60, 80, 100, 120),
+        tuple(range(-135, 136, 45)),
         2,
     ),
     # FighterCockpit.cs Fit.VvsFighter: Linear(oilC, 0, 120, -135, 135) (M-105PF max 115 C)
@@ -181,10 +181,10 @@ YAK9_DIALS: dict[str, tuple] = {
 }
 
 YAK9_ARCS: dict[str, list[tuple[float, float, tuple[int, int, int]]]] = {
-    "Airspeed": [(110, 154, (198, 46, 36))],  # Vne ~670 km/h IAS
-    "Rpm": [(-22, 54, (58, 152, 68)), (54, 72, (214, 166, 44)), (72, 135, (198, 46, 36))],
-    "Boost": [(-15, 75, (58, 152, 68)), (75, 96, (214, 166, 44)), (96, 135, (198, 46, 36))],
-    "Coolant": [(0, 68, (58, 152, 68)), (68, 86, (214, 166, 44)), (86, 135, (198, 46, 36))],
+    "Airspeed": [(100, 150, (198, 46, 36))],  # Vne ~670 km/h IAS on 50..800 US-800 scale
+    "Rpm": [(4, 62, (58, 152, 68)), (62, 73, (214, 166, 44)), (73, 135, (198, 46, 36))],
+    "Boost": [(-52, 10, (58, 152, 68)), (10, 31, (214, 166, 44)), (31, 135, (198, 46, 36))],
+    "Coolant": [(0, 90, (58, 152, 68)), (90, 124, (214, 166, 44)), (124, 135, (198, 46, 36))],
     "OilTemp": [(0, 68, (58, 152, 68)), (68, 102, (214, 166, 44)), (102, 135, (198, 46, 36))],
     "OilPressure": [(-27, 40, (58, 152, 68)), (-135, -65, (198, 46, 36))],
     "Fuel": [(-135, -96, (198, 46, 36))],
@@ -1140,18 +1140,18 @@ def build_tub_and_spaceframe(c: Yak9ShowcaseCockpit, ext: dict) -> None:
         for i in range(4):
             c.box("Tread serration", (side * .128 + (i - 1.5) * .024, -.035, .008), (.0045, .460, .004), "paint", .001)
 
-    # Forward Anti-Glare Coaming Deck sealing y in [+0.092, +0.232] strictly inside windscreen & cowl!
-    cowl_ys = [0.092 + i * (0.232 - 0.092) / 10.0 for i in range(11)]
+    # Forward Anti-Glare Coaming Deck sealing y in [PANEL_Y+0.012, +0.232] strictly FORWARD of panel & gauges!
+    cowl_ys = [0.117 + i * (0.232 - 0.117) / 10.0 for i in range(11)]
     cowl_rings = []
     for cy in cowl_ys:
-        z_s = canopy_sill_z(min(CANOPY_WS_FOOT_Y, cy)) - 0.016
+        z_s = canopy_sill_z(min(CANOPY_WS_FOOT_Y, cy)) - 0.008
         w_out = min(tub_wall_x(cy, 0.48, inset=0.040), quarter_sill_x(cy) - 0.026)
         row = []
         for k in range(17):
             u = -1.0 + 2.0 * k / 16.0
             cx = u * w_out
-            center_z = 0.562 - 0.030 * max(0.0, (cy - 0.092) / 0.140)
-            shoulder_drop = (abs(u) ** 1.6) * max(0.0, center_z - z_s)
+            center_z = 0.568 - 0.026 * max(0.0, (cy - 0.117) / 0.115)
+            shoulder_drop = (abs(u) ** 1.8) * max(0.0, center_z - z_s)
             cz = center_z - shoulder_drop
             h_can, _, _, _ = canopy_bvh.ray_cast(Vector((cx, cy, 0.35)), Vector((0.0, 0.0, 1.0)), 1.0)
             if h_can is not None:
@@ -1159,7 +1159,7 @@ def build_tub_and_spaceframe(c: Yak9ShowcaseCockpit, ext: dict) -> None:
             ft = fuselage_top_z(cx, cy, fuse_bvh)
             if ft is not None:
                 cz = min(cz, ft - 0.022)
-            cz = max(z_s - 0.010, cz)
+            cz = max(z_s - 0.004, cz)
             row.append((cx, cy, cz))
         cowl_rings.append(row)
     c.skin("Forward anti-glare cowl deck", cowl_rings, "frame", thickness=0.005, smooth=True)
@@ -1497,16 +1497,18 @@ def build_panel_and_sight(c: Yak9ShowcaseCockpit) -> None:
         ("Direction", 0.000, .432, .033, "card", "black"),
         ("Turn", .086, .432, .032, "needle", "black"),
         # Port Wing: Gear dial, AChS clock, KPA-3 oxygen, compressed air, 650 L fuel
-        ("Clock", -.236, .464, .024, None, "black"),
-        ("OxygenSupply", -.182, .414, .023, None, "black"),
-        ("AirPressure", -.246, .376, .022, None, "black"),
-        ("Fuel", -.180, .332, .026, "needle", "black"),
+        # Strictly inside |x| <= 0.241 m so every bezel clears Painted cockpit sidewall (|x| >= 0.258 m) cleanly!
+        ("Clock", -.214, .448, .021, None, "black"),
+        ("OxygenSupply", -.168, .402, .021, None, "black"),
+        ("AirPressure", -.218, .376, .020, None, "black"),
+        ("Fuel", -.158, .326, .024, "needle", "black"),
         # Starboard Wing: Klimov M-105PF RPM, Boost, Coolant, Oil Temp, Oil Pressure
-        ("Rpm", .184, .494, .029, "needle", "black"),
-        ("Boost", .184, .414, .028, "needle", "black"),
-        ("Coolant", .246, .444, .024, "needle", "black"),
-        ("OilTemp", .184, .338, .026, "needle", "black"),
-        ("OilPressure", .252, .362, .024, None, "black"),
+        # Strictly inside |x| <= 0.246 m so every bezel clears Painted cockpit sidewall cleanly!
+        ("Rpm", .172, .486, .026, "needle", "black"),
+        ("Boost", .170, .408, .026, "needle", "black"),
+        ("Coolant", .220, .438, .021, "needle", "black"),
+        ("OilTemp", .168, .330, .024, "needle", "black"),
+        ("OilPressure", .222, .364, .021, None, "black"),
     )
     for name, x, z, r, action, bmat in gauges:
         gy = (py - .020) if (-.132 < x < .132 and z >= .388) else (py - .004)
@@ -1520,19 +1522,19 @@ def build_panel_and_sight(c: Yak9ShowcaseCockpit) -> None:
     c.live.append(c.disk("SlipBall", (.086, py - .032, .418), .0034, .005, "ink", 16))
 
     # 4. Yak-9D Undercarriage Indicator Dial & Live Red/Green Lamps
-    ux, uy, uz = -.180, py - .004, .502
-    c.instrument("Undercarriage", ux, uy, uz, .022, None, bezel_mat="black")
+    ux, uy, uz = -.174, py - .004, .494
+    c.instrument("Undercarriage", ux, uy, uz, .021, None, bezel_mat="black")
     for lx, lz, name, mat_k in (
-        (ux - .009, uz - .006, "GearDownLeft", "green"),
-        (ux, uz + .008, "GearUp", "red"),
-        (ux + .009, uz - .006, "GearDownRight", "green"),
+        (ux - .0085, uz - .0055, "GearDownLeft", "green"),
+        (ux, uz + .0075, "GearUp", "red"),
+        (ux + .0085, uz - .0055, "GearDownRight", "green"),
     ):
-        c.live.append(c.disk(name, (lx, uy - .008, lz), .0038, .004, mat_k, 16))
-        c.disk("Gear lamp rim", (lx, uy - .006, lz), .0052, .003, "steel", 14)
+        c.live.append(c.disk(name, (lx, uy - .008, lz), .0036, .004, mat_k, 16))
+        c.disk("Gear lamp rim", (lx, uy - .006, lz), .0050, .003, "steel", 14)
 
     # 5. Yak-9D Limits Data Plate & Ignition Switches (lower center dash)
     c.placard_front("Limits", 0.000, py - .007, .354, .092, .022)
-    c.placard_front("Oxygen", -.246, py - .007, .322, .054, .019)
+    c.placard_front("Oxygen", -.214, py - .007, .324, .048, .017)
     for bx in (-.092, -.072, -.052):
         c.disk("Magneto switch boss", (bx, py - .005, .322), .0055, .008, "steel", 12)
         c.rod("Magneto toggle", (bx, py - .008, .322), (bx, py - .020, .328), .0022, "alloy", 10)
@@ -1556,10 +1558,10 @@ def build_panel_and_sight(c: Yak9ShowcaseCockpit) -> None:
     # 7. Authentic Soviet PBP-1A Reflector Gunsight (centered strictly on eye (0, -0.400, 0.720)!)
     #    Anchored on forward coaming arch, ReflectorPane strictly >= 64 mm aft of ArmourPane!
     sy, sz = -0.020, 0.720
-    # Dual tubular pedestal legs down into panel top & forward cowl deck
+    # Dual tubular pedestal legs anchored cleanly onto the instrument panel top brow & coaming
     for side in (-1, 1):
-        c.rod("PBP-1A mount leg", (side * .036, .035, .568), (side * .028, sy + .018, .646), .0075, "tubular", 12)
-        c.box("PBP-1A mount foot", (side * .036, .035, .565), (.024, .032, .014), "frame", .002)
+        c.rod("PBP-1A mount leg", (side * .036, py + .004, .568), (side * .028, sy + .018, .646), .0075, "tubular", 12)
+        c.box("PBP-1A mount foot", (side * .036, py + .004, .566), (.024, .032, .016), "frame", .002)
     c.box("PBP-1A lamp housing", (0.0, sy + .012, .636), (.054, .072, .042), "black", .005)
     c.disk("PBP-1A collimator barrel", (0.0, sy, .664), .024, .036, "black", 28, (0, 0, 1))
     c.box("PBP-1A head casting", (0.0, sy, .678), (.078, .054, .014), "black", .003)
