@@ -371,7 +371,8 @@ public static class WeatherPresetHelper
             preset.Month,
             preset.Scope,
             profile,
-            timeline);
+            timeline,
+            preset.Dynamics);
     }
 
     public static void AppendExternalDirectories(
