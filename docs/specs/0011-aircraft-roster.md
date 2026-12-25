@@ -118,7 +118,7 @@ Column 7 stays open for the owner's look.
 | W3-04 | `il2m3` | Ilyushin Il-2M3 Shturmovik | Allied (USSR) | attack | A | | | | | | | | | rear gunner (S2), S5 |
 | W3-05 | `p39q` | Bell P-39Q Airacobra | Allied (USSR) | fighter | A | | | | | | | | | mid-engine |
 | W3-06 | `pe2` | Petlyakov Pe-2 | Allied (USSR) | dive bomber | B | | | | | | | | | S1, S2 |
-| W3-07 | `ju87d` | Junkers Ju 87 D/G Stuka | Axis | dive bomber / anti-tank | A | | | | | | | | | dive brakes, siren; S2, S5 |
+| W3-07 | `ju87d` | Junkers Ju 87 D-5 Stuka | Axis | dive bomber | A | x | x | x | x | x | x | x | x | CC0 1.0 `mgg8` base mesh (all 3D decals/tail emblems/static bomb stripped) + Protected ADR-0015 4K PBR Eastern Front `2./SG 2` (`T6+CK`, W.Nr. `130946`, zero banned tail emblems), framed greenhouse hero cockpit (`ju87d_cockpit.glb`, Revi C/12D, `Bodenfenster`, `ArmourPane`, `Fit.Ju87`), and 3D rear B-Stand MG 81Z station (`ju87d_stations.glb`); Jumo 211J-1, fixed spatted gear (`retractable: false`), Jericho Trumpet dive siren (`hasDiveSiren: true`), underwing slatted dive brakes + auto-pullout, 2× MG 151/20, rear twin MG 81Z (`gunners.json`), SC 500/1000 loadouts. |
 | W3-08 | `mc205` | Macchi C.205 Veltro | Axis (Italy/ANR) | fighter | A | | | | | | | | | |
 | W3-09 | `hurricane-2c` | Hawker Hurricane Mk IIc | Allied | fighter-bomber | A | | | | | | | | | Mediterranean/Burma; earlier era |
 | W3-10 | `beaufighter-tfx` | Bristol Beaufighter TF.X | Allied | strike fighter | B | | | | | | | | | S1, S5 (torpedo/RP) |
