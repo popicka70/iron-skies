@@ -542,6 +542,32 @@ def classify_aerial_mast(islands: list[dict]) -> dict[str, list[dict]]:
     return groups
 
 
+def seat_fuel_cap(details: bpy.types.Object) -> None:
+    """Let the upper-tank filler cap follow the cowling, 1 mm proud.
+
+    In the source mesh it is a flat disc up to 13 mm above the curved cowling. From the pilot's eye,
+    2-3 cm higher, that was a black bar on the horizon behind the gunsight. Call it after the UV
+    unwrap and the bakes: moving vertices before them repacks the whole atlas.
+    """
+    from mathutils.bvhtree import BVHTree
+
+    hull = bpy.data.objects["FuselageFront"]
+    points = [hull.matrix_world @ v.co for v in hull.data.vertices]
+    tree = BVHTree.FromPolygons(points, [tuple(p.vertices) for p in hull.data.polygons])
+    to_local = details.matrix_world.inverted()
+    moved = 0
+    for vertex in details.data.vertices:
+        world = details.matrix_world @ vertex.co
+        if abs(world.x) < 0.05 and 1.10 < world.y < 1.22 and world.z > 0.68:
+            skin = tree.ray_cast(Vector((world.x, world.y, 1.5)), Vector((0.0, 0.0, -1.0)))[0]
+            world.z = skin.z + (0.001 if world.z > 0.703 else -0.008)
+            vertex.co = to_local @ world
+            moved += 1
+    if not moved:
+        raise RuntimeError("fuel filler cap not found on the cowling")
+    details.data.update()
+
+
 def classify_bfp(islands: list[dict]) -> dict[str, list[dict]]:
     """Classify every topological island of MH434's `blind_flying_panel` mesh."""
     groups: dict[str, list[dict]] = {
@@ -1874,6 +1900,8 @@ def main() -> None:
                 pass
             img.reload()
             img.pack()
+
+    seat_fuel_cap(bpy.data.objects["ExteriorStatic"])
 
     # 5. Scene metadata, save .blend, and export LOD0 GLB.
     scene = bpy.context.scene
