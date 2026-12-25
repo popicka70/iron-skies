@@ -1,0 +1,112 @@
+{
+  "notes": "Tupolev Tu-2S defensive gun mounts (1944-45 late-war production standard, 4-man crew: pilot, navigator/dorsal_fwd UBT gunner, radio-operator/dorsal_aft UBT gunner, ventral LU-68 UBT gunner). Body frame +X forward, +Y right, +Z down, origin at CoG. Mount pivots measured directly on tu2_lod0.glb with twin-endplate vertical fin occlusion cutouts.",
+  "mounts": [
+    {
+      "name": "dorsal_fwd",
+      "pivot": [0.50, 0.0, -0.99],
+      "gun": {
+        "name": "12.7 mm Berezin UBT",
+        "muzzleVelocity": 850,
+        "rpm": 1000,
+        "ammo": 250,
+        "damage": 4.2,
+        "dispersion": 0.0038,
+        "projectileMass": 0.048,
+        "beltId": "vvs-ub-127"
+      },
+      "count": 1,
+      "barrelLengthM": 0.84,
+      "azimuth": [110, 250],
+      "elevation": [0, 68],
+      "startAzimuthDeg": 180,
+      "startElevationDeg": 15,
+      "traverse": 55,
+      "elevationRate": 50,
+      "powered": false,
+      "computingSight": false,
+      "crew": [0.95, 0.0, -0.62],
+      "crewMemberId": "crew_navigator",
+      "feedKind": "belt",
+      "sightKind": "RingAndBead",
+      "isOpenSlipstream": false,
+      "planformNormPos": [0.50, 0.38],
+      "occlusion": [
+        { "direction": [0, 0, 1], "halfAngle": 62 },
+        { "direction": [-0.957, -0.289, 0.003], "halfAngle": 10 },
+        { "direction": [-0.957, 0.289, 0.003], "halfAngle": 10 }
+      ],
+      "source": "Tupolev Tu-2S navigator-gunner forward dorsal mount behind pilot greenhouse: 1x 12.7 mm Berezin UBT (250-rd belt), K-8T ring sight, manual traverse with twin endplate vertical fin cutouts at +-16.8 deg astern."
+    },
+    {
+      "name": "dorsal_aft",
+      "pivot": [-4.65, 0.0, -0.66],
+      "gun": {
+        "name": "12.7 mm Berezin UBT",
+        "muzzleVelocity": 850,
+        "rpm": 1000,
+        "ammo": 250,
+        "damage": 4.2,
+        "dispersion": 0.0038,
+        "projectileMass": 0.048,
+        "beltId": "vvs-ub-127"
+      },
+      "count": 1,
+      "barrelLengthM": 0.82,
+      "azimuth": [115, 245],
+      "elevation": [0, 65],
+      "startAzimuthDeg": 180,
+      "startElevationDeg": 16,
+      "traverse": 55,
+      "elevationRate": 50,
+      "powered": false,
+      "computingSight": false,
+      "crew": [-4.15, 0.0, -0.35],
+      "crewMemberId": "crew_radio_op",
+      "feedKind": "belt",
+      "sightKind": "RingAndBead",
+      "isOpenSlipstream": false,
+      "planformNormPos": [0.50, 0.66],
+      "occlusion": [
+        { "direction": [0, 0, 1], "halfAngle": 62 },
+        { "direction": [-0.797, -0.600, -0.069], "halfAngle": 14 },
+        { "direction": [-0.797, 0.600, -0.069], "halfAngle": 14 }
+      ],
+      "source": "Tupolev Tu-2S radio-operator upper aft VUB-2M dorsal hatch mount: 1x 12.7 mm Berezin UBT (250-rd belt), K-8T ring sight, manual traverse with twin endplate vertical fin cutouts at +-37.0 deg astern."
+    },
+    {
+      "name": "ventral",
+      "pivot": [-6.60, 0.0, 0.62],
+      "gun": {
+        "name": "12.7 mm Berezin UBT",
+        "muzzleVelocity": 850,
+        "rpm": 1000,
+        "ammo": 250,
+        "damage": 4.2,
+        "dispersion": 0.0040,
+        "projectileMass": 0.048,
+        "beltId": "vvs-ub-127"
+      },
+      "count": 1,
+      "barrelLengthM": 0.80,
+      "azimuth": [145, 215],
+      "elevation": [-55, -4],
+      "startAzimuthDeg": 180,
+      "startElevationDeg": -18,
+      "traverse": 50,
+      "elevationRate": 45,
+      "powered": false,
+      "computingSight": false,
+      "crew": [-6.15, 0.0, 0.22],
+      "crewMemberId": "crew_ventral_gunner",
+      "feedKind": "belt",
+      "sightKind": "RingAndBead",
+      "isOpenSlipstream": false,
+      "planformNormPos": [0.50, 0.78],
+      "occlusion": [
+        { "direction": [0, 0, -1], "halfAngle": 62 },
+        { "direction": [-0.999, 0.0, 0.025], "halfAngle": 8 }
+      ],
+      "source": "Tupolev Tu-2S LU-68 ventral belly hatch mount: 1x 12.7 mm Berezin UBT (250-rd belt) with OP-2L periscopic / K-8T ring sight and tailwheel cutout."
+    }
+  ]
+}

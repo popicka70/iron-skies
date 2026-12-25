@@ -30,18 +30,19 @@ because [Spec 0117](0117-expanded-weather-presets-and-semi-dynamic.md) merged on
 
 ## Current State
 
-- **Shipped fleet (41 / 47 flyable aircraft):** 33 Western Front aircraft + 7 Eastern Front
-  Phase 1 aircraft ([Spec 0115](0115-eastern-front-air-war.md)) + 1 Phase 2 aircraft (`yak1`),
-  leaving 6 Phase 2 aircraft (`tu2`, `la7`, `i16`, `po2`, `hs129`, `il4`) in verification/integration.
+- **Shipped fleet (42 / 47 flyable aircraft):** 33 Western Front aircraft + 7 Eastern Front
+  Phase 1 aircraft ([Spec 0115](0115-eastern-front-air-war.md)) + 2 Phase 2 aircraft (`yak1`,
+  `tu2`), leaving 5 Phase 2 aircraft (`la7`, `i16`, `po2`, `hs129`, `il4`) in verification/integration.
 - **Landed Phase 2 aircraft:**
-  - `yak1` (Yakovlev Yak-1, VVS early-war fighter) — fleet `40 -> 41`.
+  - `yak1` (Yakovlev Yak-1, VVS early-war fighter) — PR #47, fleet `40 -> 41`.
+  - `tu2` (Tupolev Tu-2S, VVS fast medium/dive bomber) — fleet `41 -> 42`.
 
 ## Phase 2 Eastern Front Roster
 
 | # | Id | Aircraft | Side | Role | Armament Belts | Ordnance Stores | Cockpit / Crew Stations | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | EF2-01 | `yak1` | Yakovlev Yak-1 | VVS | Fighter | `vvs-shvak`, `vvs-shkas` | `rs-82`, `fab-50sv`, `fab-100` | `Fit.VvsFighter` / `Vvs` | **done** |
-| EF2-02 | `tu2` | Tupolev Tu-2S | VVS | Fast medium / dive bomber | `vvs-shvak`, `vvs-ub-127` | `fab-250sv`, `fab-500sv` | `Fit.VvsTwin` / `Vvs` + `tu2_stations.glb` (3× UBT) | pending |
+| EF2-02 | `tu2` | Tupolev Tu-2S | VVS | Fast medium / dive bomber | `vvs-shvak`, `vvs-ub-127` | `fab-250sv`, `fab-500sv` | `Fit.VvsTwin` / `Vvs` + `tu2_stations.glb` (3× UBT) | **done** |
 | EF2-03 | `la7` | Lavochkin La-7 | VVS | Late-war fighter | `vvs-shvak` (2× 20 mm) | `fab-50sv`, `fab-100` | `Fit.VvsFighter` / `Vvs` | pending |
 | EF2-04 | `i16` | Polikarpov I-16 Type 24 | VVS | Early-war fighter | `vvs-shvak`, `vvs-shkas` | `rs-82`, `fab-50sv`, `fab-100` | `Fit.VvsFighter` / `Vvs` | pending |
 | EF2-05 | `po2` | Polikarpov Po-2 (U-2VS) | VVS | Light night bomber | `vvs-shkas` (rear) | `fab-50sv`, `fab-100` | Open cockpit / `Vvs` + `po2_stations.glb` (rear ShKAS) | pending |
@@ -71,7 +72,7 @@ because [Spec 0117](0117-expanded-weather-presets-and-semi-dynamic.md) merged on
    ADR-0015 4K BC7 VVS AMT-4/AMT-6/AMT-7 `"12"` skin, hero razorback cockpit (`Fit.VvsFighter`,
    64 mm enclosed armoured windscreen, PBP-1 sight, 0 defects), Klimov M-105PA FDM + ShVAK/ShKAS
    + `6x-rs82`/`2x-fab50sv`/`2x-fab100`, full 14/14 gates.
-2. [ ] **Tupolev Tu-2S (`tu2`, fleet `41 -> 42`):** CC0 1.0 `mgg8` base mesh, Protected ADR-0015
+2. [x] **Tupolev Tu-2S (`tu2`, fleet `41 -> 42`):** CC0 1.0 `mgg8` base mesh, Protected ADR-0015
    4K BC7 VVS `"White 08"` skin, hero twin-engine cockpit (`Fit.VvsTwin`), 3× 12.7 mm UBT defensive
    stations (`tu2_stations.glb`), 2× ASh-82FN FDM + wing-root ShVAK + FAB-250/500 loadouts.
 3. [ ] **Lavochkin La-7 (`la7`, fleet `42 -> 43`):** Late-war ASh-82FN fighter, 176th GIAP
@@ -92,7 +93,7 @@ because [Spec 0117](0117-expanded-weather-presets-and-semi-dynamic.md) merged on
 ## Acceptance and Verification
 
 ```bash
-flock /tmp/iron-skies-gate.lock bash -c 'set -o pipefail; tools/run_gates.sh --changed origin/main'
+flock -o /tmp/iron-skies-gate.lock bash -c 'set -o pipefail; tools/run_gates.sh --changed origin/main'
 python3 tools/check_crew_stations.py --require-all
 python3 tools/aircraft_texture_import.py --check
 ```
@@ -114,11 +115,13 @@ errors.
 
 ## Remaining Work
 
-- Land and merge `tu2`, `la7`, `i16`, `po2`, `hs129`, and `il4` sequentially (`41 -> 47`),
+- Land and merge `la7`, `i16`, `po2`, `hs129`, and `il4` sequentially (`42 -> 47`),
   ticking each step and marking this spec `done` on the 7th/final PR, followed by the 4-step
-  owner checkout rebuild in `/home/pavel/GitHub/iron-skies`.
+  owner checkout rebuild in the main checkout.
 
 ## Changelog
 
-- 2026-12-25 — `feature/0117-yak1` — Created Spec 0118 (Eastern Front Air War Phase 2) and landed
+- 2026-12-25 — `feature/0118-tu2` — Landed Step 2 **Tupolev Tu-2S (`tu2`)** with 3× 12.7 mm UBT
+  defensive stations (`tu2_stations.glb`), expanding the shipped fleet from `41` to **`42` aircraft**.
+- 2026-12-25 — `feature/0117-yak1` (PR #47) — Created Spec 0118 (Eastern Front Air War Phase 2) and landed
   Step 1 **Yakovlev Yak-1 (`yak1`)**, expanding the shipped fleet from `40` to **`41` aircraft**.

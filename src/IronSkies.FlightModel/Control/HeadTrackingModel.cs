@@ -82,7 +82,8 @@ public readonly record struct CockpitHeadBox(
             || EqualsId(aircraftId, "ju88-a4")
             || EqualsId(aircraftId, "lancaster-b1")
             || EqualsId(aircraftId, "wellington-bx")
-            || EqualsId(aircraftId, "pe2"))
+            || EqualsId(aircraftId, "pe2")
+            || EqualsId(aircraftId, "tu2"))
         {
             return TwinCockpit;
         }

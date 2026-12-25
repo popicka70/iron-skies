@@ -149,7 +149,7 @@ public static class FleetCockpitLifeModel
         "p38j" or "mosquito-fb6" or "bf110-g4" => TwinPistonFighterProfile,
         "b17g" or "b24j" or "lancaster-b1" or "halifax-b3" or "wellington-bx"
             or "he111-h16" or "ju88-a4" or "ju52-3m" or "c47"
-            or "b25j" or "b26b" or "a20g" or "pe2" => HeavyMultiEngineProfile,
+            or "b25j" or "b26b" or "a20g" or "pe2" or "tu2" => HeavyMultiEngineProfile,
         "me262-a1a" or "ar234-b2" or "ho229-v3" or "me163-b1a" => TurbojetProfile,
         _ => SingleInline4BladeProfile,
     };
