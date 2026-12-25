@@ -185,7 +185,7 @@ public static class FleetExteriorKinematicsModel
             or "fw190-a8" or "fw190-d9" or "halifax-b3" or "he111-h16"
             or "ju52-3m" or "ju88-a4" or "lancaster-b1" or "me262-a1a"
             or "mosquito-fb6" or "p38j" or "p47b" or "p47d-25" or "p51d-25"
-            or "hurricane-mk2b" or "spitfire-mk14" or "spitfire-mk2a" or "tempest-v" or "typhoon-1b" or "wellington-bx" or "ho229-v3" or "me163-b1a" => true,
+            or "hurricane-mk2b" or "spitfire-mk14" or "spitfire-mk2a" or "tempest-v" or "typhoon-1b" or "wellington-bx" or "ho229-v3" or "me163-b1a" or "yak3" => true,
         _ => false,
     };
 
@@ -794,6 +794,28 @@ public static class FleetExteriorKinematicsModel
             InnerMaxUpDeg: 12.0f,
             InnerMaxDownDeg: 12.0f));
 
+    // Yakovlev Yak-3 (verified rear-sliding bubble hood +0.52 m, reworked midspan hinge
+    // origins -> Pivot = Vec3F.Zero, 55 deg split flaps, forward-raked -11.9 deg rudder,
+    // single tucked ventral water RadiatorFlap).
+    private static readonly KinematicsProfile ProfileYak3 = BuildProfile(
+        aileronUpDeg: 22.0f, aileronDownDeg: 18.0f,
+        elevatorUpDeg: 28.0f, elevatorDownDeg: 20.0f,
+        rudderMaxDeg: 28.0f,
+        hasTwinRudder: false,
+        slidingCanopyTravelM: 0.52f,
+        aileronLeft: H(0.9834f, -0.0966f, 0.1536f),
+        elevatorLeft: H(0.9998f, 0.0f, -0.0216f),
+        rudderLeftOrSingle: H(0.0f, 0.9784f, -0.2065f),
+        radiator: new RadiatorSpec(
+            HasRadiator: true,
+            IsSingleCenter: true,
+            MaxDeg: 28.0f,
+            Hinge: H(1.0f, 0.0f, 0.0f)),
+        mainWheelLeft: W(0.301f),
+        thirdWheel: W(0.150f),
+        flapLeft: H(0.9858f, -0.0970f, 0.1372f),
+        flapMaxDeg: 55.0f);
+
     /// <summary>
     /// Resolves the calibrated kinematics profile for <paramref name="aircraftId"/>.
     /// Zero allocations.
@@ -832,6 +854,7 @@ public static class FleetExteriorKinematicsModel
         "wellington-bx" => ProfileWellingtonBx,
         "ho229-v3" => ProfileHo229v3,
         "me163-b1a" => ProfileMe163b1a,
+        "yak3" => ProfileYak3,
         _ => DefaultProfile,
     };
 

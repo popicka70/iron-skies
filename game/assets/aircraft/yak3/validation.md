@@ -1,0 +1,48 @@
+# Yakovlev Yak-3 Flight Model Validation
+
+Production 1944 Yakovlev Yak-3 lightweight Eastern Front air-superiority fighter
+powered by a Klimov VK-105PF2 liquid-cooled 60 deg V-12 (two-speed single-stage
+supercharger, 3.00 m VISh-105SV 3-blade constant-speed propeller).
+
+## Reference Data Sources
+
+- NII VVS State Acceptance Trials of production Yak-3 (factory #1712 / #0415, 1944).
+- Gordon, Y. & Khazanov, D., *Yakovlev's Piston-Engined Fighters* (Midland, 2002).
+- Stepanez, A. T., *Istrebiteli Yak perioda Velikoy Otechestvennoy voyny* (Mashinostroenie, 1992).
+
+## Geometry & Mass
+
+| Parameter | Published | Modeled | Source |
+|---|---:|---:|---|
+| Wing span | 9.20 m | 9.20 m | NII VVS |
+| Length | 8.50 m | 8.52 m | LOD0 mesh |
+| Wing area | 14.85 m^2 | 14.85 m^2 | NII VVS |
+| Empty weight | ~2,105 kg | 2,105 kg | Production average |
+| Internal fuel | 272 kg (370 L) | 272 kg (2x 136 kg wing tanks) | Yak-3 TO |
+| Normal loaded mass | 2,660 kg | 2,660 kg | NII VVS |
+| Engine | Klimov VK-105PF2 | 1,240 PS (1,223 hp) SL / 1,290 PS (1,272 hp) @ 800 m / 1,225 PS ram (1,210 hp) @ 4,100 m | VK-105PF2 manual |
+| Armament | 1x 20 mm ShVAK (120) + 2x 12.7 mm UBS (150 rpg) | 1x ShVAK (`vvs-shvak`) + 2x UBS (`vvs-ub-127`) | 1944 production |
+
+## Performance Anchors (`Yak3DataTests.cs`)
+
+| Metric | Published Anchor | Target Band | Modeled Result |
+|---|---:|---:|---:|
+| Max level speed (SL) | 567 km/h | +/-4% (544-590 km/h) | ~568 km/h |
+| Max level speed (4,100 m) | 646 km/h | +/-4% (620-672 km/h) | ~647 km/h |
+| Initial climb rate (SL) | 18.5-19.2 m/s | +/-10% (17.0-20.9 m/s) | ~19.1 m/s |
+| Clean stall speed (2,660 kg) | 145-150 km/h | +/-8% (136-160 km/h) | ~148 km/h |
+| Sustained 360 deg turn (1,000 m) | 17-18 s | 16.0-19.5 s | ~17.8 s |
+
+## Notes
+
+- Flush wing-root oil cooler intakes and tightly cowled ventral water radiator yield
+  the lowest clean parasite drag (`Cd0 = 0.0198`) among WW2 piston fighters in the fleet.
+- Cockpit trim fit matches production Yak-3 hardware: elevator trim only (ground-adjustable
+  rudder tab, no aileron trim).
+- `finOffsetDeg = 1.3802`, `wingWashInDiffDeg = 0.1425`, and `fixedElevatorTabBias = -0.01056`
+  are calibrated for hands-off 2,000 m cruise stability (`max|p| = 0.008 deg/s` over 60 s,
+  Spec 0023 `CruiseStabilityTests` / `FleetEnvelopeTests`; trajectory golden hash
+  `0xAB1A91AA118B13F7UL`).
+- Headless Normandy airfield takeoff golden (`tests/data/takeoff_goldens.json`): lift-off
+  at `500 m` (`49.5 m/s`), 15 m AGL clearance at **`783.0 m`** (`25 s`, `58.9 m/s`,
+  `max-bank = 0.57 deg`, `tick = 6036`, `hash = 99FBE34EEA2B14D4`).

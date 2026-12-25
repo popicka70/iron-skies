@@ -645,6 +645,108 @@
       "selfDestructS": 0.0,
       "damageScale": 0.90,
       "source": "Luftwaffe 20x80mmRB Pzsprgr. / Pzbrgr. AP-I (MG FF/M, 115 g, 600 m/s)."
+    },
+    {
+      "id": "127-ub-b32-api",
+      "caliberMm": 12.7,
+      "massKg": 0.0483,
+      "dragFactorM2PerKg": 0.00104,
+      "kind": "api",
+      "penetrationMmRha": 20.0,
+      "explosiveMassKg": 0.0,
+      "blastRadiusM": 0.0,
+      "incendiary": true,
+      "tracerColor": "none",
+      "tracerIgnitionDelayS": 0.0,
+      "tracerBurnS": 0.0,
+      "selfDestructS": 0.0,
+      "damageScale": 1.05,
+      "source": "Soviet 12.7x108mm Berezin UB B-32 AP-Incendiary (48.3 g, ~850 m/s)."
+    },
+    {
+      "id": "127-ub-mdz-hei",
+      "caliberMm": 12.7,
+      "massKg": 0.0430,
+      "dragFactorM2PerKg": 0.00112,
+      "kind": "hei",
+      "penetrationMmRha": 6.0,
+      "explosiveMassKg": 0.0032,
+      "blastRadiusM": 0.45,
+      "incendiary": true,
+      "tracerColor": "none",
+      "tracerIgnitionDelayS": 0.0,
+      "tracerBurnS": 0.0,
+      "selfDestructS": 0.0,
+      "damageScale": 1.20,
+      "source": "Soviet 12.7x108mm Berezin UB MDZ instant-action HE-Incendiary (43.0 g)."
+    },
+    {
+      "id": "127-ub-bzt-apit",
+      "caliberMm": 12.7,
+      "massKg": 0.0440,
+      "dragFactorM2PerKg": 0.00108,
+      "kind": "api",
+      "penetrationMmRha": 16.0,
+      "explosiveMassKg": 0.0,
+      "blastRadiusM": 0.0,
+      "incendiary": true,
+      "tracerColor": "red",
+      "tracerIgnitionDelayS": 0.025,
+      "tracerBurnS": 1.50,
+      "selfDestructS": 0.0,
+      "damageScale": 1.0,
+      "source": "Soviet 12.7x108mm Berezin UB BZT AP-Incendiary-Tracer (44.0 g, red tracer)."
+    },
+    {
+      "id": "20mm-shvak-oz-hei",
+      "caliberMm": 20.0,
+      "massKg": 0.0960,
+      "dragFactorM2PerKg": 0.00158,
+      "kind": "hei",
+      "penetrationMmRha": 8.0,
+      "explosiveMassKg": 0.0067,
+      "blastRadiusM": 0.85,
+      "incendiary": true,
+      "tracerColor": "none",
+      "tracerIgnitionDelayS": 0.0,
+      "tracerBurnS": 0.0,
+      "selfDestructS": 0.0,
+      "damageScale": 1.15,
+      "source": "Soviet 20x99mmR ShVAK OZ fragmentation-incendiary (96 g shell, 6.7 g RDX/Al filler)."
+    },
+    {
+      "id": "20mm-shvak-ozt-heit",
+      "caliberMm": 20.0,
+      "massKg": 0.0965,
+      "dragFactorM2PerKg": 0.00160,
+      "kind": "hei",
+      "penetrationMmRha": 7.0,
+      "explosiveMassKg": 0.0042,
+      "blastRadiusM": 0.72,
+      "incendiary": true,
+      "tracerColor": "red",
+      "tracerIgnitionDelayS": 0.025,
+      "tracerBurnS": 2.20,
+      "selfDestructS": 2.60,
+      "damageScale": 1.05,
+      "source": "Soviet 20x99mmR ShVAK OZT fragmentation-incendiary-tracer (96.5 g, red tracer, self-destruct)."
+    },
+    {
+      "id": "20mm-shvak-bz-api",
+      "caliberMm": 20.0,
+      "massKg": 0.0960,
+      "dragFactorM2PerKg": 0.00152,
+      "kind": "api",
+      "penetrationMmRha": 20.0,
+      "explosiveMassKg": 0.0,
+      "blastRadiusM": 0.0,
+      "incendiary": true,
+      "tracerColor": "none",
+      "tracerIgnitionDelayS": 0.0,
+      "tracerBurnS": 0.0,
+      "selfDestructS": 0.0,
+      "damageScale": 0.95,
+      "source": "Soviet 20x99mmR ShVAK BZ armour-piercing incendiary (96 g)."
     }
   ],
   "belts": [
@@ -722,6 +824,16 @@
       "id": "lw-mgff",
       "rounds": [ "20mm-mgff-minengeschoss", "20mm-mgff-minengeschoss", "20mm-mgff-heit-sd", "20mm-mgff-api" ],
       "source": "Luftwaffe 20x80mmRB MG FF/M 30-rd drum mix (2x M-Geschoss, HEI-T Zerleger, AP-I)."
+    },
+    {
+      "id": "vvs-ub-127",
+      "rounds": [ "127-ub-b32-api", "127-ub-mdz-hei", "127-ub-b32-api", "127-ub-bzt-apit" ],
+      "source": "1944 VVS 12.7x108mm Berezin UB fighter belt (2x B-32 AP-I, MDZ HEI, BZT AP-I-T)."
+    },
+    {
+      "id": "vvs-shvak",
+      "rounds": [ "20mm-shvak-oz-hei", "20mm-shvak-oz-hei", "20mm-shvak-ozt-heit", "20mm-shvak-bz-api" ],
+      "source": "1944 VVS 20x99mmR ShVAK fighter cannon belt (2x OZ HE-I, OZT HE-I-T, BZ AP-I)."
     }
   ]
 }

@@ -9,7 +9,7 @@ namespace IronSkies.Game;
 /// <summary>Render-only telemetry for individual fighter instrument fits.</summary>
 internal sealed class FighterCockpit
 {
-    private enum Fit { Bf109, Bf109K4, Komet, Fw190, Fw190D9, Mustang, Thunderbolt, Typhoon, Me262, Lightning, Mosquito, Wellington, Bf110, Ar234, Havoc, Ju88, Mitchell, Marauder, He111, Skytrain, Fortress, Liberator, Lancaster, Halifax, TanteJu }
+    private enum Fit { Bf109, Bf109K4, Komet, Fw190, Fw190D9, Mustang, Thunderbolt, Typhoon, Me262, Lightning, Mosquito, Wellington, Bf110, Ar234, Havoc, Ju88, Mitchell, Marauder, He111, Skytrain, Fortress, Liberator, Lancaster, Halifax, TanteJu, VvsFighter }
 
     private static readonly double[] SpeedMarks = [100, 150, 200, 300, 400, 500, 600, 700, 750];
     private static readonly float[] SpeedAngles = [-144, -132, -110, -60, -8, 44, 94, 132, 150];
@@ -186,6 +186,7 @@ internal sealed class FighterCockpit
             "lancaster-b1" => (Fit.Lancaster, "Lancaster B.I"),
             "halifax-b3" => (Fit.Halifax, "Halifax B.III"),
             "ju52-3m" => (Fit.TanteJu, "Ju 52/3m"),
+            "yak3" => (Fit.VvsFighter, "Yakovlev Yak-3"),
             _ => throw new ArgumentOutOfRangeException(nameof(aircraftId), aircraftId, "No fighter cockpit fit"),
         };
         string path = $"res://assets/aircraft/{aircraftId}/model/{aircraftId}_cockpit.glb";
@@ -199,7 +200,7 @@ internal sealed class FighterCockpit
         var moving = new Dictionary<string, Node3D>();
         string[] required = fit switch
         {
-            Fit.Bf109 or Fit.Bf109K4 or Fit.Komet => [.. CommonMovingNodes, .. Bf109K4MovingNodes],
+            Fit.Bf109 or Fit.Bf109K4 or Fit.Komet or Fit.VvsFighter => [.. CommonMovingNodes, .. Bf109K4MovingNodes],
             Fit.Mustang => [.. CommonMovingNodes, .. MustangMovingNodes],
             Fit.Thunderbolt => [.. CommonMovingNodes, .. ThunderboltMovingNodes],
             Fit.Typhoon => [.. CommonMovingNodes, .. TyphoonMovingNodes],
@@ -491,6 +492,7 @@ internal sealed class FighterCockpit
             Fit.Bf109K4 => Interpolate(ias * 3.6, K4SpeedMarks, K4SpeedAngles),
             Fit.He111 => Interpolate(ias * 3.6, He111SpeedMarks, He111SpeedAngles),
             Fit.TanteJu => Interpolate(ias * 3.6, Ju52SpeedMarks, Ju52SpeedAngles),
+            Fit.VvsFighter => Linear(ias * 3.6, 0, 800, -150, 150),
             _ => Interpolate(ias * 3.6, SpeedMarks, SpeedAngles),
         });
         const double FeetPerMetre = 3.280839895;
@@ -640,7 +642,7 @@ internal sealed class FighterCockpit
         bool isRocket = sim.Definition.EngineUnits.Length > 0 && sim.Definition.EngineUnits[0].IsRocket;
         SetAngle("NeedleRpm", isRocket
             ? Linear(sim.EngineRpm, 0.0, Math.Max(1.0, sim.Definition.EngineUnits[0].MaxRpm))
-            : Linear(sim.EngineRpm, us || typhoon ? 0 : 500, _fit switch
+            : Linear(sim.EngineRpm, us || typhoon || _fit == Fit.VvsFighter ? 0 : 500, _fit switch
             {
                 Fit.Fw190 => 3000,
                 Fit.Fw190D9 => 3500,
@@ -655,6 +657,7 @@ internal sealed class FighterCockpit
             Fit.Typhoon => Linear((sim.ManifoldPressureInHg - 29.92126) * 0.491154, -4, 20),
             Fit.Fw190D9 => Linear(sim.ManifoldPressureInHg * (3386.389 / 98066.5), 0.5, 2.5),
             Fit.Bf109K4 => Interpolate(sim.ManifoldPressureInHg * (3386.389 / 98066.5), K4BoostMarks, K4BoostAngles),
+            Fit.VvsFighter => Linear(sim.ManifoldPressureInHg * 25.4, 300, 1200),
             _ => Linear(sim.ManifoldPressureInHg * (3386.389 / 98066.5), 0.6, 1.8),
         });
         SetAngle("NeedleOilTemp", Linear(sim.OilC, 0, fw190 ? 130 : 120));
@@ -692,9 +695,9 @@ internal sealed class FighterCockpit
             {
                 SetAngle("NeedleTurn", Linear(sim.State.AngularVelocityBody.Z, -0.10472, 0.10472, -45, 45));
             }
-            if (_fit is Fit.Bf109 or Fit.Bf109K4 or Fit.Mustang)
+            if (_fit is Fit.Bf109 or Fit.Bf109K4 or Fit.Mustang or Fit.VvsFighter)
             {
-                SetAngle("NeedleCoolant", Linear(sim.CoolantC, us ? 0 : 40, 140));
+                SetAngle("NeedleCoolant", Linear(sim.CoolantC, us || _fit == Fit.VvsFighter ? 0 : 40, 140));
             }
         }
     }
