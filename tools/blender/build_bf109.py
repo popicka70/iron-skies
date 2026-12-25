@@ -119,11 +119,12 @@ FUSELAGE_CUT_REAR_Y = -0.660
 
 # Static runway wheel contacts matching aircraft.json & takeoff golden:
 #   main: (0.90 fwd, +-1.22, -1.468 bottom) with R=0.33 m -> center Z=-1.138 m
-#   tail: (-4.40 aft, 0.0, -0.450 bottom) with R=0.14 m -> center Z=-0.310 m
+#   tail: (-4.40 aft, 0.0, -0.450 bottom) with R=0.175 m (350x135 mm G-6 tyre) -> center Z=-0.275 m
 MAIN_WHEEL_POS = (1.22, 0.90, -1.138)
 MAIN_WHEEL_RADIUS = 0.330
-TAIL_WHEEL_POS = (0.0, -4.40, -0.310)
-TAIL_WHEEL_RADIUS = 0.140
+TAIL_WHEEL_POS = (0.0, -4.400, -0.275)
+TAIL_WHEEL_RADIUS = 0.175
+TAIL_WHEEL_HALF_WIDTH = 0.0675
 
 # ---------------------------------------------------------------------------
 # Compatibility exports for build_bf109_cockpit.py (preserved untouched)
@@ -1557,94 +1558,292 @@ def build_bf109_stowed_gear(
         repivot_and_parent(st_tail_doors, st_tail_empty.location, st_tail_empty)
 
 
+def build_bf109_trailing_fork_and_wheel(
+    p_yoke: Vector,
+    u_strut: Vector,
+    tw_ctr: Vector,
+    tail_wheel_radius: float,
+    tyre_half_width: float,
+    yoke_radius: float,
+    mats: dict[str, bpy.types.Material],
+    exterior: bpy.types.Collection,
+) -> tuple[list[bpy.types.Object], list[bpy.types.Object]]:
+    """Build sculpted cast-steel trailing caster fork (aligned to raked strut yoke and
+    sweeping aft-and-down to the axle) plus full-profile circular Bf 109 tail tyre and
+    detailed recessed hub. Shared across F-2, G-6, and K-4."""
+    u_s = u_strut.normalized()
+    v_fork = tw_ctr - p_yoke
+    u_fork = v_fork.normalized()
+    # In-plane normal pointing up-and-aft perpendicular to u_fork
+    n_fork = Vector((0.0, -u_fork.z, u_fork.y)).normalized()
+
+    fork_x = tyre_half_width + 0.013
+    fork_parts: list[bpy.types.Object] = [
+        # Machined caster knuckle / yoke aligned along the raked oleo strut axis
+        cylinder(
+            "GearTailYoke",
+            p_yoke,
+            yoke_radius,
+            0.044,
+            exterior,
+            mats["metal_strut"],
+            axis=u_s,
+            vertices=16,
+        ),
+        cylinder(
+            "GearTailYokeCollar",
+            p_yoke - 0.020 * u_s,
+            yoke_radius * 1.10,
+            0.014,
+            exterior,
+            mats["dark"],
+            axis=u_s,
+            vertices=16,
+        ),
+    ]
+
+    # Tapered cast trailing fork arms sweeping smoothly outward around tyre front and aft to axle
+    arm_stations = [
+        # (t_along_v_fork, x_frac, arch_offset_n, half_h_n, half_t_x)
+        (0.00, 0.15, 0.004, 0.023, 0.011),
+        (0.12, 0.68, 0.014, 0.022, 0.010),
+        (0.26, 1.00, 0.012, 0.021, 0.0095),
+        (0.50, 1.00, 0.007, 0.019, 0.0085),
+        (0.78, 1.00, 0.002, 0.0165, 0.008),
+        (1.00, 1.00, 0.000, 0.0145, 0.0075),
+    ]
+    n_sec = 10
+    for side, sfx in ((-1.0, "L"), (1.0, "R")):
+        arm_rings = []
+        for t_s, xf, arch_n, hh, ht in arm_stations:
+            ctr = p_yoke + t_s * v_fork + arch_n * n_fork + Vector((side * fork_x * xf, 0.0, 0.0))
+            ring = []
+            for k in range(n_sec):
+                ang = math.tau * k / n_sec
+                ca, sa = math.cos(ang), math.sin(ang)
+                # Slightly flattened oval / chamfered cast blade section
+                dx = ht * math.copysign(abs(ca) ** 0.80, ca)
+                dn = hh * math.copysign(abs(sa) ** 0.80, sa)
+                pt = ctr + Vector((dx, 0.0, 0.0)) + dn * n_fork
+                ring.append((pt.x, pt.y, pt.z))
+            arm_rings.append(ring)
+        fork_parts.append(
+            loft(
+                f"GearTailFork{sfx}",
+                arm_rings,
+                exterior,
+                mats["metal_strut"],
+                cap_start=True,
+                cap_end=True,
+                split_angle_deg=42.0,
+            )
+        )
+        # Cast axle boss & outer nut cap flanking the wheel hub
+        fork_parts.append(
+            cylinder(
+                f"GearTailAxleBoss{sfx}",
+                (side * fork_x, tw_ctr.y, tw_ctr.z),
+                0.019,
+                0.018,
+                exterior,
+                mats["metal_strut"],
+                axis=(1.0, 0.0, 0.0),
+                vertices=14,
+            )
+        )
+        fork_parts.append(
+            cylinder(
+                f"GearTailAxleNut{sfx}",
+                (side * (fork_x + 0.011), tw_ctr.y, tw_ctr.z),
+                0.010,
+                0.008,
+                exterior,
+                mats["dark"],
+                axis=(1.0, 0.0, 0.0),
+                vertices=8,
+            )
+        )
+
+    # Transverse fork crown bridge & through-axle shaft
+    fork_parts.append(
+        cylinder_between(
+            "GearTailForkBridge",
+            p_yoke + 0.12 * v_fork + 0.013 * n_fork + Vector((-fork_x * 0.68, 0.0, 0.0)),
+            p_yoke + 0.12 * v_fork + 0.013 * n_fork + Vector((fork_x * 0.68, 0.0, 0.0)),
+            0.015,
+            exterior,
+            mats["metal_strut"],
+            vertices=10,
+        )
+    )
+    fork_parts.append(
+        cylinder_between(
+            "GearTailAxle",
+            (-fork_x - 0.008, tw_ctr.y, tw_ctr.z),
+            (fork_x + 0.008, tw_ctr.y, tw_ctr.z),
+            0.012,
+            exterior,
+            mats["metal_strut"],
+            vertices=12,
+        )
+    )
+
+    # Full-profile circular balloon tailwheel tyre (bottom tangent EXACTLY at tw_ctr.z - tail_wheel_radius)
+    r_outer = tail_wheel_radius
+    r_rim = round(r_outer * 0.415, 4)
+    wall = r_outer - r_rim
+    hw = tyre_half_width
+    prof = [
+        (hw * 0.72, r_rim),
+        (hw * 0.94, r_rim + 0.22 * wall),
+        (hw * 1.00, r_rim + 0.48 * wall),
+        (hw * 0.92, r_rim + 0.76 * wall),
+        (hw * 0.62, r_outer - 0.005),
+        (0.000, r_outer),
+        (-hw * 0.62, r_outer - 0.005),
+        (-hw * 0.92, r_rim + 0.76 * wall),
+        (-hw * 1.00, r_rim + 0.48 * wall),
+        (-hw * 0.94, r_rim + 0.22 * wall),
+        (-hw * 0.72, r_rim),
+    ]
+    tw_verts: list[Vector] = []
+    tw_faces: list[tuple[int, ...]] = []
+    n_seg, n_p = 28, len(prof)
+    for si in range(n_seg):
+        ang = math.tau * si / n_seg
+        cy, cz = math.cos(ang), math.sin(ang)
+        for px, pr in prof:
+            tw_verts.append(Vector((tw_ctr.x + px, tw_ctr.y + pr * cy, tw_ctr.z + pr * cz)))
+    for si in range(n_seg):
+        sn = (si + 1) % n_seg
+        for pi in range(n_p - 1):
+            tw_faces.append((
+                si * n_p + pi,
+                sn * n_p + pi,
+                sn * n_p + pi + 1,
+                si * n_p + pi + 1,
+            ))
+
+    wheel_parts = [
+        mesh_object("TailTyre", tw_verts, tw_faces, exterior, mats["tyre"], smooth=True, split_angle_deg=55.0),
+        cylinder("TailHubDrum", tw_ctr, r_rim + 0.004, hw * 1.46, exterior, mats["metal_hub"], axis=(1.0, 0.0, 0.0), vertices=24),
+        cylinder("TailHubFlangeL", (tw_ctr.x - hw * 0.70, tw_ctr.y, tw_ctr.z), r_rim + 0.006, 0.009, exterior, mats["metal_hub"], axis=(1.0, 0.0, 0.0), vertices=24),
+        cylinder("TailHubFlangeR", (tw_ctr.x + hw * 0.70, tw_ctr.y, tw_ctr.z), r_rim + 0.006, 0.009, exterior, mats["metal_hub"], axis=(1.0, 0.0, 0.0), vertices=24),
+        cylinder("TailHubCap", tw_ctr, r_rim * 0.44, hw * 1.56, exterior, mats["metal_strut"], axis=(1.0, 0.0, 0.0), vertices=18),
+    ]
+    return fork_parts, wheel_parts
+
+
 def build_bf109_fixed_tail_gear(
     tail_wheel_pos: tuple[float, float, float],
     tail_wheel_radius: float,
     mats: dict[str, bpy.types.Material],
     exterior: bpy.types.Collection,
+    tyre_half_width: float = 0.0675,
 ) -> None:
-    """Build authentic Bf 109 F-2 / G-6 fixed tailwheel (`GearTail` -> `GearAssemblyTail`
-    + `GearWheelTail`) with sleek ventral socket fairing, smooth tapered leather/canvas dust
-    boot, exposed chrome oleo, angled castoring fork, and clean rubber tail tyre at exact
-    aircraft.json contact."""
-    tail_pivot = Vector((0.0, -4.34, 0.17))
-    tail_empty = empty("GearTail", tail_pivot, exterior)
+    """Build authentic Bf 109 F-2 / G-6 fixed trailing tailwheel (`GearTail` -> `GearAssemblyTail`
+    + `GearWheelTail`): forward ventral socket collar beneath the horizontal tailplane LE
+    (Y=-4.025), ~37 deg aft-raked pleated leather/canvas dust boot + exposed chrome oleo,
+    ~54-55 deg aft-swept cast trailing caster fork, and plump circular tail tyre seated
+    strictly on aircraft.json contact Z=-0.450 m."""
     tw_ctr = Vector(tail_wheel_pos)
-    fork_top = Vector((0.0, -4.375, -0.175))
+    is_large = tail_wheel_radius >= 0.160  # G-6 350x135 mm vs F-2 290x110 mm
 
-    # Smooth tapered leather/canvas dust sleeve with subtle soft creases (never blobby beads!)
+    # Place caster yoke ahead-and-above the tyre at ~54-55 deg trailing fork angle with ~3.5 cm tyre clearance
+    fork_angle_rad = math.radians(55.0 if is_large else 54.0)
+    yoke_dist = tail_wheel_radius + (0.068 if is_large else 0.065)
+    p_yoke = Vector((
+        0.0,
+        tw_ctr.y + yoke_dist * math.sin(fork_angle_rad),
+        tw_ctr.z + yoke_dist * math.cos(fork_angle_rad),
+    ))
+
+    # Forward fuselage belly exit directly beneath horizontal stab LE (keel Z(-4.025) = +0.094 m)
+    p_exit = Vector((0.0, -4.025, 0.094))
+    strut_vec = p_yoke - p_exit
+    strut_len = strut_vec.length
+    u_strut = strut_vec / strut_len  # ~37 deg aft from vertical
+    # Local orthogonal frame around u_strut: X=(1,0,0), N_strut in YZ plane
+    n_strut = Vector((0.0, -u_strut.z, u_strut.y)).normalized()
+
+    # Attachment pivot embedded cleanly inside tailcone keel above p_exit
+    tail_pivot = p_exit - 0.060 * u_strut
+    tail_empty = empty("GearTail", tail_pivot, exterior)
+
+    # Streamlined ventral mounting collar hugging the sloped tailcone keel (half_w_bot = 0.075 m -> 0 overhang)
+    r_boot_top = 0.054 if is_large else 0.049
+    r_boot_bot = 0.037 if is_large else 0.033
+    n_rad = 16
+    collar_top = []
+    collar_mid = []
+    collar_bot = []
+    for j in range(n_rad):
+        ang = math.tau * j / n_rad
+        ca, sa = math.cos(ang), math.sin(ang)
+        # Upper collar sits cleanly embedded inside the sloped ventral keel (slope ~12.5 deg)
+        y_off_top = 0.088 * sa
+        z_keel_local = 0.094 + (-y_off_top) * 0.22
+        collar_top.append((0.052 * ca, p_exit.y + y_off_top, z_keel_local + 0.042))
+        collar_mid.append((0.052 * ca, p_exit.y + 0.074 * sa, z_keel_local - 0.004))
+        p_cb = p_exit + 0.032 * u_strut + Vector((r_boot_top * 0.98 * ca, 0.0, 0.0)) + (r_boot_top * 1.12 * sa) * n_strut
+        collar_bot.append((p_cb.x, p_cb.y, p_cb.z))
+    collar_mesh = loft(
+        "GearTailBellyCollar",
+        [collar_top, collar_mid, collar_bot],
+        exterior,
+        mats["dark"],
+        cap_start=True,
+        cap_end=True,
+        split_angle_deg=42.0,
+    )
+
+    # Stout aft-raked pleated leather/canvas dust gaiter lofted strictly perpendicular to u_strut
+    s_boot_end = strut_len * 0.67
     boot_rings = []
-    n_b_rings = 13
-    n_b_rad = 14
+    n_b_rings = 15
     for i in range(n_b_rings):
         t = i / (n_b_rings - 1)
-        zb = 0.175 - t * 0.285  # Z = +0.175 down to -0.110
-        yb = -4.340 - t * 0.025
-        base_r = 0.044 * (1.0 - t) + 0.026 * t
-        pleat = 0.0022 * math.sin(t * math.pi * 5.0) * math.sin(t * math.pi)
+        s = -0.015 + t * (s_boot_end + 0.015)
+        ctr = p_exit + s * u_strut
+        base_r = r_boot_top * (1.0 - t) + r_boot_bot * t
+        pleat = 0.0032 * math.sin(t * math.pi * 5.0) * math.sin(t * math.pi)
         rr = base_r + pleat
-        boot_rings.append([
-            (rr * math.cos(math.tau * j / n_b_rad), yb + rr * 1.12 * math.sin(math.tau * j / n_b_rad), zb)
-            for j in range(n_b_rad)
-        ])
-    boot_mesh = loft("GearTailLeatherBoot", boot_rings, exterior, mats["leather"], cap_start=True, cap_end=True, split_angle_deg=50.0)
+        ring = []
+        for j in range(n_rad):
+            ang = math.tau * j / n_rad
+            ca, sa = math.cos(ang), math.sin(ang)
+            pt = ctr + Vector((rr * ca, 0.0, 0.0)) + (rr * 1.10 * sa) * n_strut
+            ring.append((pt.x, pt.y, pt.z))
+        boot_rings.append(ring)
+    boot_mesh = loft(
+        "GearTailLeatherBoot",
+        boot_rings,
+        exterior,
+        mats["leather"],
+        cap_start=True,
+        cap_end=True,
+        split_angle_deg=50.0,
+    )
 
-    # Sleek ventral collar fairing hugging the tailcone keel cleanly (Z_keel(-4.34) ~ +0.155)
-    collar_ring_top = [(0.052 * math.cos(math.tau * j / 14), -4.34 + 0.078 * math.sin(math.tau * j / 14), 0.185) for j in range(14)]
-    collar_ring_bot = [(0.044 * math.cos(math.tau * j / 14), -4.345 + 0.056 * math.sin(math.tau * j / 14), 0.125) for j in range(14)]
-    collar_mesh = loft("GearTailBellyCollar", [collar_ring_top, collar_ring_bot], exterior, mats["dark"], cap_start=True, cap_end=True, split_angle_deg=42.0)
+    p_boot_end = p_exit + s_boot_end * u_strut
+    yoke_r = 0.032 if is_large else 0.029
+    oleo_r = 0.023 if is_large else 0.021
+
+    fork_parts, tw_parts = build_bf109_trailing_fork_and_wheel(
+        p_yoke, u_strut, tw_ctr, tail_wheel_radius, tyre_half_width, yoke_r, mats, exterior
+    )
 
     tail_upper_parts = [
         collar_mesh,
         boot_mesh,
-        cylinder_between("GearTailOleo", (0.0, -4.365, -0.105), fork_top, 0.024, exterior, mats["chrome"], vertices=14),
-        cylinder("GearTailYoke", (0.0, -4.375, -0.178), 0.034, 0.036, exterior, mats["metal_strut"], axis=(0.0, 0.0, 1.0), vertices=14),
-        cylinder_between("GearTailForkCrownL", (0.0, -4.375, -0.178), (-0.054, -4.382, -0.205), 0.015, exterior, mats["metal_strut"], vertices=10),
-        cylinder_between("GearTailForkCrownR", (0.0, -4.375, -0.178), (0.054, -4.382, -0.205), 0.015, exterior, mats["metal_strut"], vertices=10),
-        cylinder_between("GearTailForkL", (-0.054, -4.382, -0.205), (-0.054, tw_ctr.y, tw_ctr.z), 0.013, exterior, mats["metal_strut"], vertices=10),
-        cylinder_between("GearTailForkR", (0.054, -4.382, -0.205), (0.054, tw_ctr.y, tw_ctr.z), 0.013, exterior, mats["metal_strut"], vertices=10),
-        cylinder_between("GearTailAxle", (-0.060, tw_ctr.y, tw_ctr.z), (0.060, tw_ctr.y, tw_ctr.z), 0.014, exterior, mats["metal_strut"], vertices=10),
-    ]
+        cylinder("GearTailBootClamp", p_boot_end, r_boot_bot * 1.08, 0.014, exterior, mats["dark"], axis=u_strut, vertices=16),
+        cylinder_between("GearTailOleo", p_boot_end - 0.008 * u_strut, p_yoke, oleo_r, exterior, mats["chrome"], vertices=16),
+    ] + fork_parts
     tail_assembly = join_meshes("GearAssemblyTail", tail_upper_parts, exterior)
     repivot_and_parent(tail_assembly, tail_pivot, tail_empty)
 
     tail_wheel_empty = empty("GearWheelTail", tw_ctr, exterior)
     parent_keep(tail_wheel_empty, tail_empty)
-    _tw_verts: list[Vector] = []
-    _tw_faces: list[tuple[int, ...]] = []
-    _r_inner, _r_outer = 0.066, tail_wheel_radius
-    _r_mid = 0.5 * (_r_inner + _r_outer)
-    _r_tube = 0.5 * (_r_outer - _r_inner)
-    _prof = [
-        (0.042, _r_inner),
-        (0.046, _r_mid - 0.5 * _r_tube),
-        (0.038, _r_mid + 0.45 * _r_tube),
-        (0.020, _r_outer - 0.004),
-        (0.000, _r_outer),
-        (-0.020, _r_outer - 0.004),
-        (-0.038, _r_mid + 0.45 * _r_tube),
-        (-0.046, _r_mid - 0.5 * _r_tube),
-        (-0.042, _r_inner),
-    ]
-    _n_seg, _n_p = 24, len(_prof)
-    for _si in range(_n_seg):
-        _ang = math.tau * _si / _n_seg
-        _cy, _cz = math.cos(_ang), math.sin(_ang)
-        for _px, _pr in _prof:
-            _tw_verts.append(Vector((tw_ctr.x + _px, tw_ctr.y + _pr * _cy, tw_ctr.z + _pr * _cz)))
-    for _si in range(_n_seg):
-        _sn = (_si + 1) % _n_seg
-        for _pi in range(_n_p - 1):
-            _tw_faces.append((
-                _si * _n_p + _pi,
-                _sn * _n_p + _pi,
-                _sn * _n_p + _pi + 1,
-                _si * _n_p + _pi + 1,
-            ))
-    tw_parts = [
-        mesh_object("TailTyre", _tw_verts, _tw_faces, exterior, mats["tyre"], smooth=True, split_angle_deg=55.0),
-        cylinder("TailHub", tw_ctr, 0.068, 0.088, exterior, mats["metal_hub"], axis=(1.0, 0.0, 0.0), vertices=24),
-    ]
     tail_wheel_mesh = join_meshes("GearTyreHubTail", tw_parts, exterior)
     repivot_and_parent(tail_wheel_mesh, tw_ctr, tail_wheel_empty)
 
@@ -2315,8 +2514,8 @@ def build_landing_gear(
         wheel_mesh = join_meshes(f"GearTyreHub{suffix}", wheel_parts, exterior)
         repivot_and_parent(wheel_mesh, wheel_center, wheel_empty)
 
-    # Tail Landing Gear (`GearTail` -> `GearAssemblyTail` + `GearWheelTail`) with pleated leather dust boot
-    build_bf109_fixed_tail_gear(TAIL_WHEEL_POS, TAIL_WHEEL_RADIUS, mats, exterior)
+    # Tail Landing Gear (`GearTail` -> `GearAssemblyTail` + `GearWheelTail`) with aft-raked leather boot & trailing fork
+    build_bf109_fixed_tail_gear(TAIL_WHEEL_POS, TAIL_WHEEL_RADIUS, mats, exterior, tyre_half_width=TAIL_WHEEL_HALF_WIDTH)
 
 
 # ---------------------------------------------------------------------------

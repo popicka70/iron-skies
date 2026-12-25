@@ -127,11 +127,12 @@ FUSELAGE_CUT_REAR_Y = -0.660
 
 # Static runway wheel contacts matching aircraft.json & takeoff golden:
 #   main: (0.90 fwd, +-1.22, -1.468 bottom) with R=0.33 m -> center Z=-1.138 m
-#   tail: (-4.40 aft, 0.0, -0.450 bottom) with R=0.14 m -> center Z=-0.310 m
+#   tail: (-4.40 aft, 0.0, -0.450 bottom) with R=0.145 m (290x110 mm F-2 tyre) -> center Z=-0.305 m
 MAIN_WHEEL_POS = (1.22, 0.90, -1.138)
 MAIN_WHEEL_RADIUS = 0.330
-TAIL_WHEEL_POS = (0.0, -4.40, -0.310)
-TAIL_WHEEL_RADIUS = 0.140
+TAIL_WHEEL_POS = (0.0, -4.400, -0.305)
+TAIL_WHEEL_RADIUS = 0.145
+TAIL_WHEEL_HALF_WIDTH = 0.055
 
 # ---------------------------------------------------------------------------
 # Compatibility exports for build_bf109_cockpit.py (preserved untouched)
@@ -1190,8 +1191,8 @@ def build_landing_gear(
         wheel_mesh = join_meshes(f"GearTyreHub{suffix}", wheel_parts, exterior)
         repivot_and_parent(wheel_mesh, wheel_center, wheel_empty)
 
-    # Tail Landing Gear (`GearTail` -> `GearAssemblyTail` + `GearWheelTail`) with pleated leather dust boot
-    build_bf109_fixed_tail_gear(TAIL_WHEEL_POS, TAIL_WHEEL_RADIUS, mats, exterior)
+    # Tail Landing Gear (`GearTail` -> `GearAssemblyTail` + `GearWheelTail`) with aft-raked leather boot & trailing fork
+    build_bf109_fixed_tail_gear(TAIL_WHEEL_POS, TAIL_WHEEL_RADIUS, mats, exterior, tyre_half_width=TAIL_WHEEL_HALF_WIDTH)
 
 
 # ---------------------------------------------------------------------------
