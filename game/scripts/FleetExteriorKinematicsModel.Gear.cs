@@ -105,9 +105,9 @@ public static partial class FleetExteriorKinematicsModel
             TailTransitMaxDeg: 0.0f,
             TailSemiRetractLiftM: 0.50f),
 
-        // Bf 110 G-4: main gear swings aft into DB 605 nacelle wheel wells (GearStowedL/R holds
-        // closed nacelle doors + slightly protruding stowed tyre) and fixed tailwheel.
-        "bf110-g4" => new GearKinematicsSpec(
+        // Bf 110 G-4 & Hs 129 B-2: main gear swings aft into engine nacelle wheel wells (GearStowedL/R
+        // holds closed nacelle doors + slightly protruding stowed tyre) and fixed tailwheel.
+        "bf110-g4" or "hs129" => new GearKinematicsSpec(
             MainMode: MainGearRetractMode.SwingAft,
             MainTransitMaxDeg: 88.0f,
             TailMode: TailGearRetractMode.Fixed,
@@ -137,6 +137,14 @@ public static partial class FleetExteriorKinematicsModel
             MainTransitMaxDeg: 85.0f,
             TailMode: TailGearRetractMode.SwingAft,
             TailTransitMaxDeg: 85.0f,
+            TailSemiRetractLiftM: 0.0f),
+
+        // Polikarpov I-16 Type 24: manual cable inward-up main gear (GearStowedL/R) and fixed tailwheel.
+        "i16" => new GearKinematicsSpec(
+            MainMode: MainGearRetractMode.SwingInwardUp,
+            MainTransitMaxDeg: 85.0f,
+            TailMode: TailGearRetractMode.Fixed,
+            TailTransitMaxDeg: 0.0f,
             TailSemiRetractLiftM: 0.0f),
 
         _ => GearKinematicsSpec.Default,

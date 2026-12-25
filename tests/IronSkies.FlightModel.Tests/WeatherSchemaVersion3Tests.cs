@@ -65,7 +65,7 @@ public class WeatherSchemaVersion3Tests
             files++;
         }
 
-        Assert.Equal(44, files); // 43 preset files and the manifest.
+        Assert.Equal(104, files); // 103 preset files (7 curated + 96 monthly) and the manifest.
         Assert.True(layers > 500, $"Only {layers} layers compared.");
     }
 
@@ -82,11 +82,33 @@ public class WeatherSchemaVersion3Tests
         int i = 0;
         foreach (JsonElement layer in json.EnumerateArray())
         {
+            CloudType? explicitType = null;
+            if (layer.TryGetProperty("type", out JsonElement typeEl))
+            {
+                Assert.True(CloudTypes.TryParse(typeEl.GetString()!, out CloudType parsed));
+                explicitType = parsed;
+            }
+
+            double? density = layer.TryGetProperty("density", out JsonElement dEl) ? dEl.GetDouble() : null;
+            double? baseVar = layer.TryGetProperty("baseVariationM", out JsonElement bvEl) ? bvEl.GetDouble() : null;
+            double? topVar = layer.TryGetProperty("topVariationM", out JsonElement tvEl) ? tvEl.GetDouble() : null;
+            double? cellKm = layer.TryGetProperty("cellSizeKm", out JsonElement csEl) ? csEl.GetDouble() : null;
+            double? alignDeg = layer.TryGetProperty("alignmentDeg", out JsonElement alEl) ? alEl.GetDouble() : null;
+
+            CloudLayerDetail? detail = explicitType is not null || density is not null
+                || baseVar is not null || topVar is not null || cellKm is not null || alignDeg is not null
+                ? new CloudLayerDetail(explicitType, density, baseVar, topVar, cellKm, alignDeg)
+                : null;
+            bool isStorm = explicitType is { } t
+                ? CloudTypes.IsStorm(t)
+                : layer.TryGetProperty("isStormCell", out JsonElement storm) && storm.GetBoolean();
+
             var expected = new CloudLayerSpec(
                 layer.GetProperty("baseMslM").GetDouble(),
                 layer.GetProperty("topMslM").GetDouble(),
                 layer.GetProperty("coverage").GetDouble(),
-                layer.TryGetProperty("isStormCell", out JsonElement storm) && storm.GetBoolean());
+                isStorm,
+                detail);
             Assert.Equal(expected, loaded[i++]);
         }
 

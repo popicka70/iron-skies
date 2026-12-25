@@ -1,0 +1,36 @@
+aircraft = "la7"
+
+[exterior]
+canopy_objects = ["Canopy", "CanopyHoodGlass", "RearCanopyGlass"]
+hull_objects = ["FuselageFront", "FuselageCenter", "FuselageRear", "Fin", "Rudder", "Canopy", "CanopyHoodGlass", "RearCanopyGlass", "CanopyHoodFrame", "WindscreenFrame", "RearCanopyFrame"]
+
+[glazing]
+objects = ["HoodPane", "ArmourPane", "QuarterPanes"]
+internal_objects = ["ArmourPane"]
+mount_objects = ["Armour rebate*"]
+
+[frames]
+objects = ["Inner *", "Armour rebate*"]
+internal_mounts = { "Armour rebate*" = "ArmourPane" }
+materials = ["*Frame*"]
+excluded_objects = ["CabinShadow*"]
+
+[floating]
+detail_objects = ["*rivet*", "*screw*", "*bolt*", "*slot*", "*nut*", "*washer*", "*clamp*", "*placard*", "*dial*", "*toggle*", "*button*", "*guard*", "*cap*", "Needle*", "*glass*", "Type", "ThrottleQuad", "Trim", "Flap", "Gear", "Radiator", "Weapons", "Radio", "Electrical", "Ignition", "CanopyRelease", "OxygenValve"]
+whitelist = { "ArmourPane" = "planar 55 mm internal laminated K-4 armoured glass slab carried along all edges by the bolted Armour rebate", "ReflectorPane*" = "optical combiner carried by lower corner ear clips and twin machined fork arms", "GaugeGlazing*" = "gauge cover glass mounted to instrument bezels", "RearArmourPane" = "55 mm aft armoured headrest glass carried by Rear armour glass frame above the 10 mm steel seat back", "CabinShadow*" = "shadow-only cabin proxy, not a physical fitting" }
+
+[skin]
+intrusion_objects = ["FuselageFront", "FuselageRear", "ExteriorStatic"]
+intrusion_box = { min_m = [-0.42, -1.97, -0.20], max_m = [0.42, -0.29, 0.88] }
+penetration_exceptions = { "CabinShadow*" = "shadow-only cabin proxy, not a physical fitting", "* shadow" = "shadow-only canopy frame proxy, not a physical fitting" }
+
+[pilot]
+eye_m = [0.0, -1.080, 0.765]
+windscreen_bow_z_m = 0.902
+reflector_objects = ["ReflectorPane"]
+frame_materials = ["*Frame*"]
+panel_materials = ["*Crackle*", "*Blind*"]
+
+[controls]
+column_objects = ["ControlColumn"]
+require_control_column = true

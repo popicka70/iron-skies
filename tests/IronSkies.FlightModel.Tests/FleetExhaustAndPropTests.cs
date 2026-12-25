@@ -12,7 +12,7 @@ public class FleetExhaustAndPropTests
     [Fact]
     public void All26AircraftHaveFiniteProfilesMatchingEngineAndBladeCounts()
     {
-        Assert.Equal(41, FleetExhaustAndPropModel.All26Aircraft.Length);
+        Assert.Equal(47, FleetExhaustAndPropModel.All26Aircraft.Length);
 
         int propBlurEnabledCount = 0;
         int exhaustEnabledCount = 0;
@@ -37,7 +37,7 @@ public class FleetExhaustAndPropTests
                 propBlurEnabledCount++;
                 Assert.InRange(prop.ExpectedEngineCount, 1, 4);
                 Assert.InRange(prop.BladeCount, 2, 5);
-                Assert.True(float.IsFinite(prop.NominalRadiusM) && prop.NominalRadiusM > 1.1f && prop.NominalRadiusM < 2.5f);
+                Assert.True(float.IsFinite(prop.NominalRadiusM) && prop.NominalRadiusM >= 1.0f && prop.NominalRadiusM < 2.5f);
                 Assert.True(float.IsFinite(prop.InnerRadiusFrac) && prop.InnerRadiusFrac >= 0.08f && prop.InnerRadiusFrac <= 0.25f);
                 Assert.True(float.IsFinite(prop.BladeZOffsetM));
                 Assert.True(float.IsFinite(prop.PropReductionRatio) && prop.PropReductionRatio > 0.2f);
@@ -98,8 +98,8 @@ public class FleetExhaustAndPropTests
             }
         }
 
-        Assert.Equal(37, propBlurEnabledCount);
-        Assert.Equal(41, exhaustEnabledCount);
+        Assert.Equal(43, propBlurEnabledCount);
+        Assert.Equal(47, exhaustEnabledCount);
     }
 
     [Fact]

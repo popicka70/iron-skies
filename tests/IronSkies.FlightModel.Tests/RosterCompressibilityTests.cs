@@ -66,7 +66,7 @@ public sealed class RosterCompressibilityTests
     public void AllRosterAircraft_DefineBoundedCompressibilityAndBuffetParameters()
     {
         IReadOnlyList<(string Id, AircraftDefinition Def)> roster = LoadRoster();
-        Assert.Equal(41, roster.Count);
+        Assert.Equal(47, roster.Count);
 
         var expectedBounds = new Dictionary<string, (double MinMcr, double MaxMcr)>
         {
@@ -78,6 +78,7 @@ public sealed class RosterCompressibilityTests
             // Piston fighters
             ["spitfire-mk14"] = (0.70, 0.76),
             ["hurricane-mk2b"] = (0.65, 0.72),
+            ["yak1"] = (0.68, 0.75),
             ["yak9"] = (0.68, 0.75),
             ["il2m3"] = (0.60, 0.68),
             ["spitfire-mk2a"] = (0.68, 0.74),
@@ -92,19 +93,24 @@ public sealed class RosterCompressibilityTests
             ["p47b"] = (0.66, 0.72),
             ["p47d-25"] = (0.66, 0.72),
             ["la5fn"] = (0.68, 0.74),
+            ["la7"] = (0.70, 0.76),
             ["typhoon-1b"] = (0.65, 0.70),
             ["p38j"] = (0.65, 0.70),
             ["p39q"] = (0.65, 0.71),
             ["yak3"] = (0.69, 0.75),
+            ["i16"] = (0.62, 0.68),
             // Twin fighters / light attack
             ["mosquito-fb6"] = (0.68, 0.73),
             ["bf110-g4"] = (0.65, 0.70),
             ["a20g"] = (0.64, 0.69),
             // Medium & heavy bombers / dive bombers / transports
             ["ju87d"] = (0.61, 0.67),
+            ["hs129"] = (0.61, 0.67),
             ["po2"] = (0.55, 0.62),
             ["ju88-a4"] = (0.65, 0.70),
             ["pe2"] = (0.66, 0.72),
+            ["il4"] = (0.62, 0.68),
+            ["tu2"] = (0.66, 0.72),
             ["b26b"] = (0.64, 0.69),
             ["b25j"] = (0.63, 0.68),
             ["b17g"] = (0.62, 0.68),
@@ -313,7 +319,7 @@ public sealed class RosterCompressibilityTests
         {
             "bf109-f2", "bf109-g6", "bf109-k4", "bf110-g4", "fw190-a8", "fw190-d9",
             "mosquito-fb6", "p38j", "p39q", "p47b", "p47d-25", "p51d-25",
-            "hurricane-mk2b", "yak9", "yak3", "spitfire-mk2a", "spitfire-mk9", "spitfire-mk14", "tempest-v", "typhoon-1b",
+            "hurricane-mk2b", "la7", "yak1", "yak9", "yak3", "i16", "spitfire-mk2a", "spitfire-mk9", "spitfire-mk14", "tempest-v", "typhoon-1b",
         };
 
         foreach (string fighterId in propFighters)

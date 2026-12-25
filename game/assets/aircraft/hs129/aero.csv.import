@@ -1,0 +1,10 @@
+[remap]
+
+importer="keep"
+type="Resource"
+
+[deps]
+
+source_file="res://assets/aircraft/hs129/aero.csv"
+
+[params]

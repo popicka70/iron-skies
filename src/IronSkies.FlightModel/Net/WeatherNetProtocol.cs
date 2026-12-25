@@ -37,7 +37,7 @@ public static class WeatherNetProtocol
     /// Raise this when the layout changes, and also when the same message would produce another sky or
     /// wind: a server and a client that disagree must not fly together.
     /// </summary>
-    public const byte Version = 8;
+    public const byte Version = 9;
 
     public const int MaxMessageBytes = 24 * 1024;
     public const int MaxCloudLayersPerScope = 64;
@@ -100,6 +100,19 @@ public static class WeatherNetProtocol
                 w.Write(key.TimeSec);
                 WriteState(w, key.State);
             }
+        }
+
+        bool hasDynamics = preset.Dynamics.IsActive;
+        w.Write((byte)(hasDynamics ? 1 : 0));
+        if (hasDynamics)
+        {
+            RegionalWeatherDynamics d = preset.Dynamics;
+            WriteDoubles(w,
+            [
+                d.DriftEastKmh, d.DriftNorthKmh, d.RefLatDeg, d.StartUtcHours,
+                d.CyclePeriodHours, d.CyclePhaseRad, d.IntensityAmplitude,
+                d.DiurnalStrength, d.WindVeerAmplitudeDeg,
+            ]);
         }
 
         w.Flush();
@@ -169,7 +182,7 @@ public static class WeatherNetProtocol
             ulong seed = r.ReadUInt64();
             double serverTime = packed ? r.ReadDouble() : 0.0;
             WeatherEffects effects = data[1] >= 5 ? (WeatherEffects)r.ReadByte() & WeatherEffects.All : WeatherEffects.None;
-            WeatherPreset preset = ReadPreset(r, packed, hasTimeline: data[1] >= 4);
+            WeatherPreset preset = ReadPreset(r, packed, hasTimeline: data[1] >= 4, hasDynamics: data[1] >= 9);
             if (stream.Position != stream.Length || !double.IsFinite(serverTime))
             {
                 return false;
@@ -184,7 +197,7 @@ public static class WeatherNetProtocol
         }
     }
 
-    private static WeatherPreset ReadPreset(BinaryReader r, bool packed, bool hasTimeline)
+    private static WeatherPreset ReadPreset(BinaryReader r, bool packed, bool hasTimeline, bool hasDynamics)
     {
         StateFields state = ReadState(r, packed);
         int count = r.ReadByte();
@@ -207,7 +220,28 @@ public static class WeatherNetProtocol
                 regionLayers, regionKind, f[16], f[17], f[4], regionProfile);
         }
 
-        return state.Create(regions, hasTimeline ? ReadTimeline(r) : null);
+        WeatherTimeline? timeline = hasTimeline ? ReadTimeline(r) : null;
+        RegionalWeatherDynamics dynamics = hasDynamics ? ReadDynamics(r) : RegionalWeatherDynamics.None;
+        return state.Create(regions, timeline, dynamics);
+    }
+
+    private static RegionalWeatherDynamics ReadDynamics(BinaryReader r)
+    {
+        byte flag = r.ReadByte();
+        if (flag == 0)
+        {
+            return RegionalWeatherDynamics.None;
+        }
+
+        if (flag != 1)
+        {
+            throw new InvalidDataException("Invalid regional dynamics flag.");
+        }
+
+        double[] d = ReadDoubles(r, 9);
+        var dynamics = new RegionalWeatherDynamics(d[0], d[1], d[2], d[3], d[4], d[5], d[6], d[7], d[8]);
+        dynamics.Validate();
+        return dynamics;
     }
 
     private static WeatherTimeline? ReadTimeline(BinaryReader r)
@@ -238,10 +272,11 @@ public static class WeatherNetProtocol
         string Name, string? DisplayName, string? Summary, string? Season, int Month, WeatherPresetScope Scope,
         double[] V, PrecipitationKind? Kind, CloudLayerSpec[] Layers, WeatherProfile? Profile)
     {
-        public WeatherPreset Create(WeatherRegion[]? regions, WeatherTimeline? timeline) => new(
+        public WeatherPreset Create(
+            WeatherRegion[]? regions, WeatherTimeline? timeline, RegionalWeatherDynamics dynamics = default) => new(
             Name, V[0], V[1], V[2], V[3], V[4], V[5], V[6], Nullable(V[7]), Nullable(V[8]),
             Season, DisplayName, Summary, V[9], Nullable(V[10]), Layers, Kind, V[11], V[12], regions,
-            Month == 0 ? null : Month, Scope, Profile, timeline);
+            Month == 0 ? null : Month, Scope, Profile, timeline, dynamics);
     }
 
     private static StateFields ReadState(BinaryReader r, bool packed)

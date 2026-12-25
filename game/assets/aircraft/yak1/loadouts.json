@@ -1,0 +1,115 @@
+{
+  "loadouts": [
+    {
+      "name": "6x-rs82",
+      "releaseMode": "pairs",
+      "source": "Early-war Yakovlev Yak-1 (1941-42 Moscow/Stalingrad) ground-attack fit: 6x 82 mm RS-82 unguided rockets on underwing RO-82 rails (3 per wing outboard of main gear bays).",
+      "stations": [
+        {
+          "store": "rs-82",
+          "count": 1,
+          "position": [0.15, -2.05, 0.60],
+          "internal": false,
+          "rackStyle": "ro82-rail",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "rs-82",
+          "count": 1,
+          "position": [0.15, 2.05, 0.60],
+          "internal": false,
+          "rackStyle": "ro82-rail",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "rs-82",
+          "count": 1,
+          "position": [0.15, -2.50, 0.54],
+          "internal": false,
+          "rackStyle": "ro82-rail",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "rs-82",
+          "count": 1,
+          "position": [0.15, 2.50, 0.54],
+          "internal": false,
+          "rackStyle": "ro82-rail",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "rs-82",
+          "count": 1,
+          "position": [0.15, -2.95, 0.48],
+          "internal": false,
+          "rackStyle": "ro82-rail",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "rs-82",
+          "count": 1,
+          "position": [0.15, 2.95, 0.48],
+          "internal": false,
+          "rackStyle": "ro82-rail",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        }
+      ]
+    },
+    {
+      "name": "2x-fab50sv",
+      "releaseMode": "pairs",
+      "source": "Yakovlev Yak-1 fighter-bomber fit: 2x 50 kg FAB-50sv HE bombs on underwing DZ-40 bomb racks (100 kg).",
+      "stations": [
+        {
+          "store": "fab-50sv",
+          "count": 1,
+          "position": [0.15, -1.95, 0.64],
+          "internal": false,
+          "rackStyle": "vvs-der",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "fab-50sv",
+          "count": 1,
+          "position": [0.15, 1.95, 0.64],
+          "internal": false,
+          "rackStyle": "vvs-der",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        }
+      ]
+    },
+    {
+      "name": "2x-fab100",
+      "releaseMode": "pairs",
+      "source": "Yakovlev Yak-1 heavy strike fit: 2x 100 kg FAB-100 HE bombs on underwing DZ-40 bomb racks (200 kg).",
+      "stations": [
+        {
+          "store": "fab-100",
+          "count": 1,
+          "position": [0.15, -1.95, 0.68],
+          "internal": false,
+          "rackStyle": "vvs-der",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "fab-100",
+          "count": 1,
+          "position": [0.15, 1.95, 0.68],
+          "internal": false,
+          "rackStyle": "vvs-der",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        }
+      ]
+    }
+  ]
+}

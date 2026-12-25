@@ -413,11 +413,11 @@ public static class SpitfireCockpitMotionModel
         "mosquito-fb6", "lancaster-b1", "halifax-b3", "wellington-bx",
         // USAAF (11)
         "p51d-25", "p47b", "p47d-25", "p38j", "p39q", "a20g", "b25j", "b26b", "b17g", "b24j", "c47",
-        // Luftwaffe (14)
+        // Luftwaffe (15)
         "bf109-f2", "bf109-g6", "bf109-k4", "fw190-a8", "fw190-d9", "bf110-g4",
-        "ju87d", "ju88-a4", "he111-h16", "ju52-3m", "me262-a1a", "ar234-b2", "ho229-v3", "me163-b1a",
-        // VVS (6 — il2m3 listed above)
-        "la5fn", "yak9", "yak3", "pe2", "po2",
+        "hs129", "ju87d", "ju88-a4", "he111-h16", "ju52-3m", "me262-a1a", "ar234-b2", "ho229-v3", "me163-b1a",
+        // VVS (11 — il2m3 listed above)
+        "la5fn", "la7", "yak1", "yak9", "yak3", "i16", "pe2", "po2", "tu2", "il4",
     ];
 
     public enum CockpitLightingNation
@@ -557,9 +557,9 @@ public static class SpitfireCockpitMotionModel
                 or "b17g" or "b24j" or "c47"
                 => CockpitLightingNation.UsaAf,
             "bf109-f2" or "bf109-g6" or "bf109-k4" or "fw190-a8" or "fw190-d9" or "bf110-g4"
-                or "ju87d" or "ju88-a4" or "he111-h16" or "ju52-3m" or "me262-a1a" or "ar234-b2" or "ho229-v3" or "me163-b1a"
+                or "hs129" or "ju87d" or "ju88-a4" or "he111-h16" or "ju52-3m" or "me262-a1a" or "ar234-b2" or "ho229-v3" or "me163-b1a"
                 => CockpitLightingNation.Luftwaffe,
-            "la5fn" or "yak9" or "yak3" or "il2m3" or "pe2" or "po2"
+            "la5fn" or "la7" or "yak1" or "yak9" or "yak3" or "i16" or "il2m3" or "pe2" or "po2" or "tu2" or "il4"
                 => CockpitLightingNation.Vvs,
             _ => CockpitLightingNation.Raf,
         };
@@ -616,6 +616,7 @@ public static class SpitfireCockpitMotionModel
             // Spitfire IX: on the reflector centre (was 0.720), so the reticle ring clears the
             // windscreen deck fairing; Spitfire XIV: shifted forward (+0.255 m) & lowered to match lowered sill.
             "hurricane-mk2b" => (0.0f, 0.920f, 0.02f),
+            "yak1" => (0.0f, 0.720f, 0.520f),
             "yak9" => (0.0f, 0.720f, 0.400f),
             "il2m3" => (0.0f, 0.900f, 0.740f),
             "spitfire-mk2a" => (0.0f, 0.731f, 0.05f),
@@ -635,6 +636,7 @@ public static class SpitfireCockpitMotionModel
             // Mosquito: centered cleanly on seat datum (-0.238); widened flat windscreen clears port mullion by >=110 mm.
             "mosquito-fb6" => (-0.238f, 0.850f, -0.905f),
             "bf110-g4" => (0.0f, 0.905f, -1.040f),
+            "hs129" => (0.0f, 0.735f, -0.850f),
             "ju87d" => (0.0f, 0.935f, 0.450f),
             "po2" => (0.0f, 0.720f, 0.140f),
             "ar234-b2" => (0.0f, 0.220f, -3.500f),
@@ -651,8 +653,12 @@ public static class SpitfireCockpitMotionModel
             "wellington-bx" => (-0.310f, 0.450f, -5.920f),
             "ju52-3m" => (-0.310f, 1.290f, -2.160f),
             "la5fn" => (0.0f, 0.785f, 1.160f),
+            "la7" => (0.0f, 0.765f, 1.080f),
             "yak3" => (0.0f, 0.680f, 0.820f),
+            "i16" => (0.0f, 0.765f, 1.340f),
             "pe2" => (0.000f, 1.045f, -2.080f),
+            "il4" => (0.000f, 1.380f, -0.920f),
+            "tu2" => (0.000f, 1.005f, -2.240f),
             _ => (0.0f, 0.720f, 0.05f),
         };
 
@@ -681,6 +687,7 @@ public static class SpitfireCockpitMotionModel
             "p39q" => (0.0f, 0.635f, -0.160f),
             "p47b" => (0.0f, 1.015f, 1.020f),
             "la5fn" => (0.0f, 0.785f, 1.160f),
+            "la7" => (0.0f, 0.765f, 1.080f),
             _ => (0.0f, 0.72f, -0.05f),
         };
 
@@ -722,8 +729,11 @@ public static class SpitfireCockpitMotionModel
             case "spitfire-mk14":
             case "p47b":
             case "la5fn":
+            case "la7":
+            case "yak1":
             case "yak9":
             case "yak3":
+            case "i16":
             case "il2m3":
                 return new CockpitLightPlacement(
                     BounceX: 0.0f, BounceY: ey + 0.075f, BounceZ: ez + 0.12f, BounceRange: 1.55f,
@@ -765,11 +775,14 @@ public static class SpitfireCockpitMotionModel
             case "p38j":
             case "p39q":
             case "bf110-g4":
+            case "hs129":
             case "ju87d":
             case "ar234-b2":
             case "a20g":
             case "pe2":
             case "po2":
+            case "il4":
+            case "tu2":
                 return new CockpitLightPlacement(
                     BounceX: ex, BounceY: ey + 0.11f, BounceZ: ez + 0.12f, BounceRange: 2.00f,
                     FloodX: ex, FloodY: ey - 0.16f, FloodZ: ez - 0.20f, FloodRange: 2.05f,

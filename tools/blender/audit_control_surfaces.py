@@ -73,6 +73,9 @@ def runtime_hinges(surface: str = "Aileron") -> dict[str, tuple[Vector, Vector]]
     fleet_param, spit_const, default_x = param_map[surface]
     out: dict[str, tuple[Vector, Vector]] = {}
     fleet = open(os.path.join(ROOT, "game/scripts/FleetExteriorKinematicsModel.cs")).read()
+    wave3_path = os.path.join(ROOT, "game/scripts/FleetExteriorKinematicsModel.Wave3.cs")
+    if os.path.exists(wave3_path):
+        fleet += "\n" + open(wave3_path).read()
     profiles: dict[str, tuple[Vector, Vector]] = {}
     for m in re.finditer(r"KinematicsProfile (Profile\w+) = BuildProfile\((.*?)\);", fleet, re.S):
         h = re.search(rf"{fleet_param}:\s*H\(([^)]*)\)", m.group(2))

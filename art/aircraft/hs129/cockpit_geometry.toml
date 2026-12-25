@@ -1,0 +1,37 @@
+aircraft = "hs129"
+
+[exterior]
+canopy_objects = ["Canopy", "CanopyHoodGlass"]
+hull_objects = ["FuselageFront", "FuselageCenter", "FuselageRear", "Canopy", "CanopyHoodGlass", "CanopyHoodFrame"]
+
+[glazing]
+objects = ["HoodPane*", "QuarterPanes*", "ArmourPane*"]
+mount_pairs = [["HoodPane*", "ArmourPane*"], ["QuarterPanes*", "ArmourPane*"], ["HoodPane*", "QuarterPanes*"]]
+
+[frames]
+objects = ["Greenhouse *"]
+materials = ["*Frame*"]
+excluded_objects = ["CabinShadow*", "ArmourEdge*"]
+
+[floating]
+detail_objects = ["*rivet*", "*screw*", "Needle*", "*glass*", "Placard *", "ArmourEdge*"]
+whitelist = { "ReflectorPane*" = "reflector glass is carried by the Revi C/12D posts", "GaugeGlazing*" = "gauge cover glass is mounted to instrument bezels", "ArmourEdge*" = "laminated 75 mm armoured windscreen edge slab enclosed in steel rebate", "CabinShadow*" = "non-visible shadow proxy, not a physical fitting" }
+
+[skin]
+intrusion_objects = ["ExteriorStatic"]
+intrusion_box = { min_m = [-0.30, 0.48, 0.02], max_m = [0.30, 1.66, 0.90] }
+penetration_exceptions = { "CabinShadow*" = "non-visible shadow proxy", "ArmourEdge*" = "laminated armoured glass rebate edge" }
+
+[see_through]
+deck_objects = ["Hauptgeraetetafel glare coaming"]
+
+[pilot]
+eye_m = [0.0, 0.850, 0.735]
+windscreen_bow_z_m = 0.905
+reflector_objects = ["ReflectorPane"]
+frame_materials = ["*Frame*"]
+panel_materials = ["*Crackle*", "*Blind*"]
+
+[controls]
+column_objects = ["ControlColumn"]
+require_control_column = true
