@@ -69,4 +69,26 @@ public static partial class FleetExteriorKinematicsModel
         thirdWheel: W(0.150f),
         flapLeft: H(0.9795f, -0.0942f, 0.1778f),
         flapMaxDeg: 55.0f);
+
+    // Yakovlev Yak-3 (verified rear-sliding bubble hood +0.52 m, reworked midspan hinge
+    // origins -> Pivot = Vec3F.Zero, 55 deg split flaps, forward-raked -11.9 deg rudder,
+    // single tucked ventral water RadiatorFlap).
+    private static readonly KinematicsProfile ProfileYak3 = BuildProfile(
+        aileronUpDeg: 22.0f, aileronDownDeg: 18.0f,
+        elevatorUpDeg: 28.0f, elevatorDownDeg: 20.0f,
+        rudderMaxDeg: 28.0f,
+        hasTwinRudder: false,
+        slidingCanopyTravelM: 0.52f,
+        aileronLeft: H(0.9834f, -0.0966f, 0.1536f),
+        elevatorLeft: H(0.9998f, 0.0f, -0.0216f),
+        rudderLeftOrSingle: H(0.0f, 0.9784f, -0.2065f),
+        radiator: new RadiatorSpec(
+            HasRadiator: true,
+            IsSingleCenter: true,
+            MaxDeg: 28.0f,
+            Hinge: H(1.0f, 0.0f, 0.0f)),
+        mainWheelLeft: W(0.301f),
+        thirdWheel: W(0.150f),
+        flapLeft: H(0.9858f, -0.0970f, 0.1372f),
+        flapMaxDeg: 55.0f);
 }

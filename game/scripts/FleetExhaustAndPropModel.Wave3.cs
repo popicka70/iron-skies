@@ -32,6 +32,9 @@ public static partial class FleetExhaustAndPropModel
             case "p39q":
                 profile = new(true, 1, 3, 1.771f, 0.125f, 0.0f, 0.448f, 3000.0f, SpitfireBladeColor, UsaafTipColor, 1.0f, false);
                 return true;
+            case "yak3":
+                profile = new(true, 1, 3, 1.500f, 0.120f, 0.0f, 0.590f, 2700.0f, SpitfireBladeColor, SpitfireTipColor, 0.55f, false);
+                return true;
             default:
                 profile = default;
                 return false;
@@ -76,6 +79,10 @@ public static partial class FleetExhaustAndPropModel
                     MerlinBlueOrangeCore, MerlinBlueOrangeTip, 1.15f, 1.05f, false, 1.0f,
                     PistonSmokeDark, PistonSmokeLight, 3.5f);
                 return true;
+            case "yak3":
+                profile = new(true, ExhaustTopology.InlineEjectorBanks, 1, 180.0f, 450.0f, 2700.0f,
+                    SpitfireFlameCore, SpitfireFlameTip, 0.95f, 0.95f, false, 0.95f, PistonSmokeDark, PistonSmokeLight, 3.4f);
+                return true;
             default:
                 profile = default;
                 return false;
@@ -118,6 +125,10 @@ public static partial class FleetExhaustAndPropModel
                 return true;
             case "p39q":
                 hubs[0] = new(0.0f, 0.0f, -3.065f);
+                count = 1;
+                return true;
+            case "yak3":
+                hubs[0] = new(0.0f, 0.095f, -2.934f);
                 count = 1;
                 return true;
             default:
@@ -201,6 +212,14 @@ public static partial class FleetExhaustAndPropModel
                     lengthM: 0.56f, startHalfW: 0.032f, endHalfW: 0.088f, smokeScale: 1.0f,
                     ref emitterCounter, dst, count);
                 return true;
+            case "yak3":
+                count = AppendSymmetricBank(hub, engineIndex, stubsPerSide: 6,
+                    xFront: 0.415f, xAft: 0.445f, yFront: 0.070f, yAft: 0.070f,
+                    zFront: 0.554f, zAft: 1.514f,
+                    outwardDirX: 0.17f, dirY: -0.02f,
+                    lengthM: 0.50f, startHalfW: 0.028f, endHalfW: 0.080f, smokeScale: 0.95f,
+                    ref emitterCounter, dst, count);
+                return true;
             default:
                 return false;
         }
@@ -241,6 +260,10 @@ public static partial class FleetExhaustAndPropModel
             case "p39q":
                 anchors = new(new(-5.120f, -0.170f, 0.220f), new(5.120f, -0.170f, 0.220f), new(0.0f, 0.295f, 5.835f),
                     new(-2.100f, -0.520f, -0.820f), 0.032f, 0.52f, -11.0f, 172.0f, 32.0f);
+                return true;
+            case "yak3":
+                anchors = new(new(-4.585f, -0.005f, -0.220f), new(4.585f, -0.005f, -0.220f), new(0.0f, 0.650f, 5.050f),
+                    new(-1.600f, -0.270f, -1.020f), 0.030f, 0.50f, -10.5f, 168.0f, 31.0f);
                 return true;
             default:
                 anchors = default;
