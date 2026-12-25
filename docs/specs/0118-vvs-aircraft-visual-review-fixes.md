@@ -1,0 +1,100 @@
+# Spec 0118 — VVS aircraft visual review and shape fixes
+
+- **Status:** active
+- **Area:** aircraft art, aircraft data, tools, docs
+- **Date:** 2026-12-25
+
+> **Related:** [Spec 0115](0115-eastern-front-air-war.md),
+> [Spec 0006](0006-blueprint-driven-aircraft.md),
+> [ADR-0010](../adr/0010-blueprint-driven-aircraft.md),
+> [ADR-0015](../adr/0015-open-code-protected-assets.md),
+> [Aircraft pipeline](../wiki/aircraft-pipeline.md).
+
+## Goal
+
+The six VVS aircraft of spec 0115 (`la5fn`, `yak3`, `yak9`, `il2m3`, `pe2`, `p39q`) shipped without a
+visual review. A review on 2026-12-25 against period photographs and scaled drawings confirmed 40
+flaws. Correct them all, and make the two kinds that a machine can see (holes, inside-out skin) fail
+a check.
+
+## Requirements and constraints
+
+- Four donor meshes are no longer on disk. `art/aircraft/<id>/<id>_base.blend` is the shipped scene,
+  frozen; `tools/blender/refine_<id>.py` corrects it and re-bakes (`vvs_refine.py`). `la5fn` keeps its
+  own builder, because its donor is in the repository.
+- Reference drawings from airwar.ru and airpages.ru have no open licence: they are looked at and
+  measured, never traced, stored or published.
+- No other aircraft changes. No contract node is renamed. LOD0 stays at or below 60,000 triangles.
+- The Yak-3 undercarriage changes flight data; its take-off golden is measured again.
+
+## Findings
+
+P0 looks broken at chase distance, P1 is recognisably the wrong shape, P2 is detail.
+
+### Il-2M3
+- [ ] **IL1** (P0) port wingtip has a see-through gap. The tip cap outboard of 6.9 m is inside out, and the game culls back faces of the airframe skin (AircraftVisual.LoadingAndLods.cs:674). The starboard tip is correct.
+- [ ] **IL2** (P0) hole through the rear fuselage below the tailplane, about 800 cm2, light visible through it (z 6.25 to 6.98 m).
+- [ ] **IL3** (P0) open wedge in front of both elevators, about 1,200 cm2 per side.
+- [ ] **IL4** (P1) canopy is a round-hooped greenhouse. The real one has a flat-paned armoured windscreen, a framed sliding hood and a separate gunner section (Il-2m3_MWP_01, _02).
+- [ ] **IL5** (P1) no pilot and no gunner.
+- [ ] **IL6** (P1) the air intake on top of the cowling is closed over. The drawing shows a wide open mouth.
+- [ ] **IL7** (P2) round intake pipe at both wing roots. The drawing and photo il2-6 show one, on the starboard side.
+- [ ] **IL8** (P2) undercarriage pods hang below the wing as separate balls instead of blending into the leading edge. The round front itself is right (il2-7, il2-10).
+- [ ] **IL9** (P2) camouflage changes colour exactly at the rudder hinge, through the star.
+
+### Yak-3
+- [ ] **Y3-1** (P0) main legs about 0.45 m too short. In level attitude the propeller reaches 0.11 m below the ground; drawings give 0.33 to 0.37 m clearance. The gear contact height in aircraft.json (1.292 m) has the same error.
+- [ ] **Y3-2** (P1) canopy about 0.5 m too far aft.
+- [ ] **Y3-3** (P1) belly radiator about 0.65 m too far forward and about 0.1 m too deep.
+- [ ] **Y3-4** (P1) main wheels about 0.5 m too far aft.
+- [ ] **Y3-5** (P1) fin 0.17 to 0.19 m too low with a flat, cut-off top; the real one is rounded.
+- [ ] **Y3-6** (P1) rudder stops above the tail and the fuselage ends in a square block. The real rudder runs to the bottom (yak3-6).
+- [ ] **Y3-7** (P1) tailwheel mostly buried in the fuselage.
+- [ ] **Y3-8** (P2) pitot tube on the starboard wing; both drawings show port.
+- [ ] **Y3-9** (P2) no aerial wire from fin to canopy; canopy cross-section too round; ragged propeller blade edges; oil-cooler inlets stand proud of the wing root.
+
+### La-5FN
+- [ ] **LA1** (P0) torn, jagged geometry at the exhaust opening on both sides. Photos la5fn-4 and la5fn-6 show a clean rectangular flap and a flat plate.
+- [ ] **LA2** (P1) fuselage spine behind the canopy 0.18 to 0.23 m too low (two drawings).
+- [ ] **LA3** (P1) the front of the fin ends in a loose point standing off the fuselage instead of a small smooth fillet.
+- [ ] **LA4** (P1) cowling side panels are ribbed like corrugated sheet; the real panels are smooth.
+- [ ] **LA5** (P2) rudder and lower tail are bluish against a dark fin; canopy cross-section too round.
+
+### Pe-2FT
+- [ ] **PE1** (P1) engine nacelles about 55% too wide (1.36 m against 0.85 to 0.88 m); spinners about 20% too large.
+- [ ] **PE2** (P1) fins almost circular (height/width 1.05 against 1.17) with a 0.12 m step at the bottom of the rudder hinge and a small one at the top.
+- [ ] **PE3** (P1) no radiator inlets in the wing leading edge beside the nacelles.
+- [ ] **PE4** (P1) main gear too short, 0.2 to 0.3 m estimated from photos (no drawing with gear down). Level propeller clearance is only 0.035 m.
+- [ ] **PE5** (P1) no crew.
+- [ ] **PE6** (P2) nacelle tail cones about 0.6 m too long; white dashes along the leading edge; ragged propeller blade edges.
+
+### P-39Q-15
+- [ ] **P39-1** (P1) the wing-root fillet splits behind the wing into two loose fins on each side. Photo p39q-8 shows one smooth fillet.
+- [ ] **P39-2** (P1) radiator inlets are two dark plates hanging under the leading edge. The real ones are openings in it, two per side (p39q-1).
+- [ ] **P39-3** (P2) aerial mast 0.44 m too far aft and too short; wing gun pods about 0.57 m too far inboard.
+- [ ] **P39-4** (P2) square bump on top of the fin; stretched texture at the base of the rudder.
+- [ ] **P39-5** (P2) nose leg about 0.14 m too short and main legs 0.16 m too long, so it sits level instead of slightly nose-up (one drawing, medium confidence).
+
+### Yak-9D
+- [ ] **Y9-1** (P1) aerial mast 1.28 m too far aft and leaning back about 45 degrees. The real one is upright, right behind the canopy, with a wire to the fin (yak9d-4).
+- [ ] **Y9-2** (P1) rear canopy is a cage of many frames; the real one is mostly clear.
+- [ ] **Y9-3** (P2) exhausts are six equal stubs; the drawing and photo yak9d-4 show four grouped outlets.
+- [ ] **Y9-4** (P2) bulbous wingtip lamps (23 x 15 cm) where the drawing has thin flush ones.
+- [ ] **Y9-5** (P2) jagged white edges on propeller tips and below the canopy frame; hard rectangular patches in the paint; fabric ribbing too strong.
+- [ ] **Y9-6** (P2) main legs about 0.3 m longer and tailwheel about 0.35 m further forward than the drawing (one drawing, low confidence).
+
+
+## Verification
+
+- `python3 tools/check_airframe_skin.py`: no hole or inside-out patch over 150 cm² on the six.
+- Every finding is looked at again in the game from the angle that showed it.
+- Full `tools/run_gates.sh`.
+
+## Remaining work
+
+- Red stars on the upper wings of the Il-2, Pe-2 and P-39Q: sources disagree for 1943 onwards.
+- Not reviewed: retracted gear, damage states, cockpits against references.
+
+## Changelog
+
+- 2026-12-25: Created from the review.
