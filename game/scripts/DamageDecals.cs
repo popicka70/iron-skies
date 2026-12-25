@@ -43,6 +43,7 @@ public sealed partial class DamageDecals : Node3D
         {
             "hurricane-mk2b" => SpitfireMk14Anchors(),
             "la5fn" => Fw190Anchors(),
+            "yak1" => Bf109Anchors(),
             "yak9" => Bf109Anchors(),
             "il2m3" => SpitfireMk14Anchors(),
             "spitfire-mk2a" => SpitfireMk14Anchors(),
