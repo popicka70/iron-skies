@@ -1275,8 +1275,8 @@ def build(atlas: str, output: Path, exterior: Path):
             (xx, .459, .668), (xx, .522, .668), (xx, .523, .694), (xx, .521, .712), (xx, .513, .726),
             (xx, .503, .7315), (xx, .492, .729), (xx, .480, .718), (xx, .4665, .705), (xx, .459, .694),
         ]
-        # Extrude each clip 5 mm thick in X
-        hw = .0025
+        # Extrude each clip 4 mm thick in X
+        hw = .0020
         ev = [(p[0] - hw, p[1], p[2]) for p in ear_pts] + [(p[0] + hw, p[1], p[2]) for p in ear_pts]
         ne = len(ear_pts)
         ef = [tuple(range(ne)), tuple(range(2 * ne - 1, ne - 1, -1))] + [
