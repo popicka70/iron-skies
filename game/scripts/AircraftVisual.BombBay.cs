@@ -344,15 +344,16 @@ public sealed partial class AircraftVisual : Node3D
             return;
         }
 
-        // Ground panels directly against the Ju 88 A-4 lower wing skin outboard of nacelles (|X| = 3.9..5.65).
-        float xIn = 3.95f;
-        float xOut = 5.60f;
-        float zHinge = -0.32f;
-        float yIn = SampleWingLowerY(xIn, zHinge, fallbackY: 1.11f);
-        float yOut = SampleWingLowerY(xOut, zHinge, fallbackY: 1.24f);
+        // Ground panels directly against the lower wing skin outboard of nacelles (Ju 88) or gear/cannons (Ju 87).
+        bool isJu87 = string.Equals(_aircraftId, "ju87d", StringComparison.Ordinal);
+        float xIn = isJu87 ? 2.25f : 3.95f;
+        float xOut = isJu87 ? 3.85f : 5.60f;
+        float zHinge = isJu87 ? -0.35f : -0.32f;
+        float yIn = SampleWingLowerY(xIn, zHinge, fallbackY: isJu87 ? -0.47f : 1.11f);
+        float yOut = SampleWingLowerY(xOut, zHinge, fallbackY: isJu87 ? -0.24f : 1.24f);
         float span = MathF.Sqrt((xOut - xIn) * (xOut - xIn) + (yOut - yIn) * (yOut - yIn));
         float dihedral = MathF.Atan2(yOut - yIn, xOut - xIn);
-        const float chord = 0.42f;
+        float chord = isJu87 ? 0.34f : 0.42f;
         float xMid = 0.5f * (xIn + xOut);
         float yMid = 0.5f * (yIn + yOut) - 0.022f;
 
@@ -422,7 +423,9 @@ public sealed partial class AircraftVisual : Node3D
 
     private float SampleWingLowerY(float absX, float targetZ, float fallbackY)
     {
-        if (_model?.FindChild("ExteriorSkin", true, false) is not MeshInstance3D skin || skin.Mesh is not Mesh mesh)
+        MeshInstance3D? skin = _model?.FindChild("ExteriorSkin", true, false) as MeshInstance3D
+            ?? _model?.FindChild("ExteriorStatic", true, false) as MeshInstance3D;
+        if (skin is null || skin.Mesh is not Mesh mesh)
         {
             return fallbackY;
         }

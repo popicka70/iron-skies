@@ -1,0 +1,43 @@
+{
+  "aircraftId": "ju87d",
+  "sight": "ReflectorDive",
+  "secondarySight": "None",
+  "sightVariantId": "revi-c12d",
+  "secondarySightVariantId": null,
+  "autopilot": "None",
+  "defaultApproach": "dive",
+  "defaultFuze": "Instant",
+  "rackProfile": "etc-500-abwurfgabel+4x-etc-50",
+  "optics": {
+    "magnification": 1.0,
+    "fovDeg": 14.0,
+    "maxForwardDeg": 18.0,
+    "trailMaxMrad": 180.0
+  },
+  "station": {
+    "eyeBody": [
+      -0.45,
+      0.0,
+      -0.935
+    ],
+    "lookDirBody": [
+      0.985,
+      0.0,
+      0.174
+    ],
+    "freeLookFovDeg": 60.0,
+    "opticalFlatBody": null,
+    "isGlazedNose": false,
+    "hasExteriorCutout": false,
+    "posture": "pilot"
+  },
+  "bombBay": null,
+  "diveBrakes": {
+    "cd0Increment": 0.088,
+    "transitSeconds": 1.5,
+    "hasAutoPullout": true,
+    "pulloutG": 4.5,
+    "defaultReleaseAglM": 450.0,
+    "hasDiveSiren": true
+  }
+}

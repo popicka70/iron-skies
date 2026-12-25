@@ -23,6 +23,9 @@ public static partial class FleetExhaustAndPropModel
             case "me163-b1a":
                 profile = new(false, 1, 0, 0.0f, 0.0f, 0.0f, 0.0f, 100.0f, SpitfireBladeColor, SpitfireTipColor, 0.0f, false);
                 return true;
+            case "ju87d":
+                profile = new(true, 1, 3, 1.703f, 0.178f, 0.0f, 0.645f, 2600.0f, LuftwaffeRlm70BladeColor, LuftwaffeWornTipColor, 0.18f, false);
+                return true;
             default:
                 profile = default;
                 return false;
@@ -53,6 +56,10 @@ public static partial class FleetExhaustAndPropModel
                 profile = new(true, ExhaustTopology.RocketPlume, 1, 10.0f, 100.0f, 100.0f,
                     new(1.0f, 0.94f, 0.72f), new(1.0f, 0.48f, 0.14f), 2.40f, 2.10f, true, 0.85f,
                     new(0.88f, 0.90f, 0.94f), new(0.96f, 0.97f, 1.0f), 2.5f);
+                return true;
+            case "ju87d":
+                profile = new(true, ExhaustTopology.InlineEjectorBanks, 1, 180.0f, 500.0f, 2600.0f,
+                    InlineAmberCore, InlineAmberTip, 1.05f, 1.05f, false, 1.0f, PistonSmokeDark, PistonSmokeLight, 3.6f);
                 return true;
             default:
                 profile = default;
@@ -86,6 +93,10 @@ public static partial class FleetExhaustAndPropModel
                 hubs[0] = new(0.0f, 0.088f, -2.965f);
                 count = 1;
                 return true;
+            case "ju87d":
+                hubs[0] = new(0.0f, 0.105f, -3.428f);
+                count = 1;
+                return true;
             default:
                 count = 0;
                 return false;
@@ -116,6 +127,15 @@ public static partial class FleetExhaustAndPropModel
                     zFront: 0.76f, zAft: 1.72f,
                     outwardDirX: 0.17f, dirY: -0.02f,
                     lengthM: 0.54f, startHalfW: 0.030f, endHalfW: 0.086f, smokeScale: 1.0f,
+                    ref emitterCounter, dst, count);
+                return true;
+            case "ju87d":
+                // Measured Jumo 211J 6+6 ejector stubs along cowling flanks (Blender Y=+3.037..+1.762, Z=-0.072).
+                count = AppendSymmetricBank(hub, engineIndex, stubsPerSide: 6,
+                    xFront: 0.425f, xAft: 0.505f, yFront: -0.177f, yAft: -0.180f,
+                    zFront: 0.39f, zAft: 1.67f,
+                    outwardDirX: 0.18f, dirY: -0.04f,
+                    lengthM: 0.56f, startHalfW: 0.032f, endHalfW: 0.088f, smokeScale: 1.05f,
                     ref emitterCounter, dst, count);
                 return true;
             case "wellington-bx":
@@ -170,6 +190,10 @@ public static partial class FleetExhaustAndPropModel
             case "me163-b1a":
                 anchors = new(new(-4.620f, 0.050f, 1.350f), new(4.620f, 0.050f, 1.350f), new(0.0f, 0.420f, 2.950f),
                     new(-2.050f, -0.100f, -0.350f), 0.030f, 0.48f, -11.0f, 165.0f, 31.0f);
+                return true;
+            case "ju87d":
+                anchors = new(new(-7.480f, 0.280f, 0.350f), new(7.480f, 0.280f, 0.350f), new(0.0f, 0.620f, 7.600f),
+                    new(-3.200f, -0.180f, -0.480f), 0.034f, 0.56f, -11.0f, 175.0f, 32.0f);
                 return true;
             default:
                 anchors = default;

@@ -90,6 +90,23 @@ public sealed class CrewManifestTests
     }
 
     [Fact]
+    public void Ju87d_ReflectorDive_HasPilotAndRearGunnerWithoutBombardier()
+    {
+        BombingSpec? bombing = BombingSpecLoader.LoadFromDirectory(AircraftDir("ju87d"));
+        Assert.NotNull(bombing);
+        Assert.Equal(BombsightKind.ReflectorDive, bombing!.Sight);
+        Assert.False(CrewManifest.HasDedicatedBombardierStation(bombing));
+
+        CrewManifest manifest = LoadAircraftManifest("ju87d");
+        Assert.False(manifest.HasNonPilotBombardier);
+        Assert.Equal(2, manifest.StationCount);
+        Assert.Equal(1, manifest.GunnerStationCount);
+        Assert.False(manifest[0].RequiresLeavingPilotSeat);
+        Assert.True(manifest[1].RequiresLeavingPilotSeat);
+        Assert.Equal(0, manifest[1].LinkedMountIndex);
+    }
+
+    [Fact]
     public void A20G_SolidNose_HasPilotAndTwoGunnersWithoutBombardier()
     {
         CrewManifest manifest = LoadAircraftManifest("a20g");

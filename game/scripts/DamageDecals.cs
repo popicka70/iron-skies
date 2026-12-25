@@ -46,6 +46,7 @@ public sealed partial class DamageDecals : Node3D
             "bf109-f2" => Bf109Anchors(),
             "bf109-g6" => Bf109Anchors(),
             "bf109-k4" => Bf109K4Anchors(),
+            "ju87d" => Bf109Anchors(),
             "ju88-a4" => Ju88Anchors(),
             "c47" => C47Anchors(),
             "b26b" => B26bAnchors(),

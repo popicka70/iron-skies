@@ -297,6 +297,7 @@ public sealed class DiveBrakeSpec
     public bool HasAutoPullout { get; init; }
     public double PulloutG { get; init; } = 4.2;
     public double DefaultReleaseAglM { get; init; } = 600.0;
+    public bool HasDiveSiren { get; init; }
 
     public void Validate()
     {

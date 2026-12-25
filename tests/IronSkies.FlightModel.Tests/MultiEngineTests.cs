@@ -33,6 +33,7 @@ public sealed class MultiEngineTests
     [InlineData("tempest-v", 0x599A7180BDD47776UL)]
     [InlineData("spitfire-mk14", 0xDE4EEDC5BBAA0176UL)]
     [InlineData("fw190-d9", 0xCF41CEF663681BE4UL)]
+    [InlineData("ju87d", 0x9901B723F2516714UL)]
     public void ShippedSingleEngineAircraft_KeepTheRecordedTrajectory(
         string id, ulong expectedHash)
     {

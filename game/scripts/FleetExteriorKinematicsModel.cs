@@ -183,7 +183,7 @@ public static class FleetExteriorKinematicsModel
         "a20g" or "ar234-b2" or "b17g" or "b24j" or "b25j" or "b26b"
             or "bf109-f2" or "bf109-g6" or "bf109-k4" or "bf110-g4" or "c47"
             or "fw190-a8" or "fw190-d9" or "halifax-b3" or "he111-h16"
-            or "ju52-3m" or "ju88-a4" or "lancaster-b1" or "me262-a1a"
+            or "ju52-3m" or "ju87d" or "ju88-a4" or "lancaster-b1" or "me262-a1a"
             or "mosquito-fb6" or "p38j" or "p47b" or "p47d-25" or "p51d-25"
             or "hurricane-mk2b" or "spitfire-mk14" or "spitfire-mk2a" or "tempest-v" or "typhoon-1b" or "wellington-bx" or "ho229-v3" or "me163-b1a" => true,
         _ => false,
@@ -794,6 +794,23 @@ public static class FleetExteriorKinematicsModel
             InnerMaxUpDeg: 12.0f,
             InnerMaxDownDeg: 12.0f));
 
+    // Junkers Ju 87 D-5 Stuka (inverted gull wing, Junkers double-wing flaps & ailerons,
+    // fixed spatted main gear 0.395 m + fixed tailwheel 0.180 m, sliding pilot hood 0.62 m).
+    private static readonly KinematicsProfile ProfileJu87d = BuildProfile(
+        aileronUpDeg: 22.0f, aileronDownDeg: 14.0f,
+        elevatorUpDeg: 25.0f, elevatorDownDeg: 18.0f,
+        rudderMaxDeg: 28.0f,
+        hasTwinRudder: false,
+        slidingCanopyTravelM: 0.62f,
+        aileronLeft: H(0.9277f, -0.1189f, 0.3539f),
+        elevatorLeft: H(1.0f, 0.0f, 0.0f),
+        rudderLeftOrSingle: H(0.0f, 1.0f, 0.0f),
+        radiator: RadiatorSpec.None,
+        mainWheelLeft: W(0.395f),
+        thirdWheel: W(0.180f),
+        flapLeft: H(0.9775f, -0.0663f, 0.2000f),
+        flapMaxDeg: 40.0f);
+
     /// <summary>
     /// Resolves the calibrated kinematics profile for <paramref name="aircraftId"/>.
     /// Zero allocations.
@@ -816,6 +833,7 @@ public static class FleetExteriorKinematicsModel
         "halifax-b3" => ProfileHalifax,
         "he111-h16" => ProfileHe111,
         "ju52-3m" => ProfileJu52,
+        "ju87d" => ProfileJu87d,
         "ju88-a4" => ProfileJu88,
         "lancaster-b1" => ProfileLancaster,
         "me262-a1a" => ProfileMe262,

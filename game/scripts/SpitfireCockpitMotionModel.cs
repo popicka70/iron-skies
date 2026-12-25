@@ -415,7 +415,7 @@ public static class SpitfireCockpitMotionModel
         "p51d-25", "p47b", "p47d-25", "p38j", "a20g", "b25j", "b26b", "b17g", "b24j", "c47",
         // Luftwaffe (10)
         "bf109-f2", "bf109-g6", "bf109-k4", "fw190-a8", "fw190-d9", "bf110-g4",
-        "ju88-a4", "he111-h16", "ju52-3m", "me262-a1a", "ar234-b2", "ho229-v3", "me163-b1a",
+        "ju87d", "ju88-a4", "he111-h16", "ju52-3m", "me262-a1a", "ar234-b2", "ho229-v3", "me163-b1a",
     ];
 
     public enum CockpitLightingNation
@@ -539,7 +539,7 @@ public static class SpitfireCockpitMotionModel
                 or "b17g" or "b24j" or "c47"
                 => CockpitLightingNation.UsaAf,
             "bf109-f2" or "bf109-g6" or "bf109-k4" or "fw190-a8" or "fw190-d9" or "bf110-g4"
-                or "ju88-a4" or "he111-h16" or "ju52-3m" or "me262-a1a" or "ar234-b2" or "ho229-v3" or "me163-b1a"
+                or "ju87d" or "ju88-a4" or "he111-h16" or "ju52-3m" or "me262-a1a" or "ar234-b2" or "ho229-v3" or "me163-b1a"
                 => CockpitLightingNation.Luftwaffe,
             _ => CockpitLightingNation.Raf,
         };
@@ -607,6 +607,7 @@ public static class SpitfireCockpitMotionModel
             // Mosquito: centered cleanly on seat datum (-0.238); widened flat windscreen clears port mullion by >=110 mm.
             "mosquito-fb6" => (-0.238f, 0.850f, -0.905f),
             "bf110-g4" => (0.0f, 0.905f, -1.040f),
+            "ju87d" => (0.0f, 0.935f, 0.450f),
             "ar234-b2" => (0.0f, 0.220f, -3.500f),
             "a20g" => (0.0f, 1.120f, -1.520f),
             "ju88-a4" => (-0.220f, 1.955f, -2.080f),
@@ -717,6 +718,7 @@ public static class SpitfireCockpitMotionModel
             case "me163-b1a":
             case "p38j":
             case "bf110-g4":
+            case "ju87d":
             case "ar234-b2":
             case "a20g":
                 return new CockpitLightPlacement(

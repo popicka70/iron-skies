@@ -124,6 +124,7 @@ public static class BombingSpecLoader
                 HasAutoPullout = dto.DiveBrakes.HasAutoPullout,
                 PulloutG = dto.DiveBrakes.PulloutG,
                 DefaultReleaseAglM = dto.DiveBrakes.DefaultReleaseAglM,
+                HasDiveSiren = dto.DiveBrakes.HasDiveSiren,
             };
 
         var spec = new BombingSpec
@@ -317,6 +318,7 @@ internal sealed class DiveBrakeDto
     public bool HasAutoPullout { get; init; }
     public double PulloutG { get; init; } = 4.2;
     public double DefaultReleaseAglM { get; init; } = 600.0;
+    public bool HasDiveSiren { get; init; }
 }
 
 [JsonSourceGenerationOptions(PropertyNameCaseInsensitive = true)]

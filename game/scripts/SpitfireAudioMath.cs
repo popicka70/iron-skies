@@ -99,7 +99,8 @@ public static class SpitfireAudioMath
         double JetCompressorBlades,
         double JetTurbineBlades,
         double JetRatedRpm,
-        bool IsRocket = false)
+        bool IsRocket = false,
+        bool HasDiveSiren = false)
     {
         public static readonly FleetSoundscapeProfile SpitfireShowcase = new(
             IsSpitfireShowcase: true,
@@ -146,7 +147,7 @@ public static class SpitfireAudioMath
         "a20g" or "ar234-b2" or "b17g" or "b24j" or "b25j" or "b26b"
             or "bf109-f2" or "bf109-g6" or "bf109-k4" or "bf110-g4" or "c47"
             or "fw190-a8" or "fw190-d9" or "halifax-b3" or "he111-h16" or "hurricane-mk2b"
-            or "ju52-3m" or "ju88-a4" or "lancaster-b1" or "me262-a1a"
+            or "ju52-3m" or "ju87d" or "ju88-a4" or "lancaster-b1" or "me262-a1a"
             or "mosquito-fb6" or "p38j" or "p47b" or "p47d-25" or "p51d-25"
             or "spitfire-mk14" or "spitfire-mk2a" or "spitfire-mk9" or "tempest-v" or "typhoon-1b" or "wellington-bx" or "ho229-v3" or "me163-b1a" => true,
         _ => false,
@@ -367,8 +368,9 @@ public static class SpitfireAudioMath
             airframeClass = FleetAcousticClass.SinglePistonFighter;
         }
 
-        double diveMin = Math.Clamp(refSpeedMs * 0.84, 78.0, 205.0);
-        double diveFull = diveMin + 95.0;
+        bool hasDiveSiren = string.Equals(aircraft.Id, "ju87d", StringComparison.Ordinal);
+        double diveMin = hasDiveSiren ? 95.0 : Math.Clamp(refSpeedMs * 0.84, 78.0, 205.0);
+        double diveFull = hasDiveSiren ? 165.0 : diveMin + 95.0;
 
         double highG = airframeClass == FleetAcousticClass.HeavyMultiEngine ? 2.2 : 3.2;
         double gFreqScale = airframeClass switch
@@ -456,7 +458,8 @@ public static class SpitfireAudioMath
             JetCompressorBlades: isJet ? compBlades : 0.0,
             JetTurbineBlades: isJet ? turbBlades : 0.0,
             JetRatedRpm: isJet ? ratedRpm : 0.0,
-            IsRocket: isRocket);
+            IsRocket: isRocket,
+            HasDiveSiren: hasDiveSiren);
     }
 
     private static bool DetectTricycleGear(GearLeg[] legs)
@@ -1008,6 +1011,10 @@ public static class SpitfireAudioMath
         double m = double.IsFinite(mach) ? mach : 0.0;
         double mCrit = double.IsFinite(criticalMach) && criticalMach > 0.3 ? criticalMach : 0.70;
         double machBoost = Math.Clamp((m - (mCrit - 0.14)) / 0.18, 0.0, 1.0);
+        if (profile.HasDiveSiren)
+            return new DiveWhistleParams(
+                Math.Clamp(sNorm * (0.45 + 0.55 * sNorm) * 1.85, 0.0, 2.20),
+                460.0 + 960.0 * sNorm);
         double gain = Math.Clamp(sNorm * sNorm * 0.75 + machBoost * 0.35, 0.0, 1.0);
         double baseFreq = profile.AirframeClass == FleetAcousticClass.HeavyMultiEngine ? 540.0 : 680.0;
         double freqHz = baseFreq + 1150.0 * sNorm + 420.0 * machBoost;

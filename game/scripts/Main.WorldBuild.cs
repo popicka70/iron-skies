@@ -749,7 +749,7 @@ public partial class Main : Node3D
     private static bool IsAxisAircraft(string id) => id switch
     {
         "bf109-f2" or "bf109-g6" or "bf109-k4" or "fw190-a8" or "fw190-d9" or "bf110-g4"
-            or "ar234-b2" or "me262-a1a" or "ho229-v3" or "me163-b1a" => true,
+            or "ju87d" or "ar234-b2" or "me262-a1a" or "ho229-v3" or "me163-b1a" => true,
         _ => false,
     };
 
@@ -757,6 +757,7 @@ public partial class Main : Node3D
     {
         "bf109-f2" or "bf109-g6" or "bf109-k4" or "fw190-a8" or "fw190-d9" or "bf110-g4"
             or "ar234-b2" or "me262-a1a" or "ho229-v3" or "me163-b1a" => "spitfire-mk9",
+        "ju87d" => "hurricane-mk2b",
         "p51d-25" => "fw190-a8",
         "p47b" or "p47d-25" => "bf109-g6",
         "typhoon-1b" => "fw190-a8",
