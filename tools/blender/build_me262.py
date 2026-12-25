@@ -1241,16 +1241,27 @@ def build_jumo004_internals(
     comp_mesh.matrix_world = Matrix.Translation(intake_center)
     parent_keep(comp_mesh, prop_empty)
 
-    # Full-diameter watertight dark intake throat sleeve & backing bulkhead sealing 100% of the
-    # nacelle mouth around the compressor (zero sky shining past the blades!) while staying
-    # strictly inside the outer nacelle cowling skin (r_nac >= 0.331 @ y=1.66, >= 0.414 @ y=1.38).
+    # Full-length watertight dark intake duct sleeve & backing bulkhead running from the
+    # front nacelle lip throat (y = cy + 0.300 ~= 1.864, matching inner lip r_min ~= 0.212)
+    # continuously back past the 32-blade compressor (cy) to the solid bulkhead (cy - 0.180).
+    # Closed-section wall ensures outward-facing outer wall (strictly inside outer nacelle
+    # cowling at every station) and INWARD-facing inner duct wall -> 0 oblique sky leaks!
     cx, cy, cz = intake_center.x, intake_center.y, intake_center.z
     liner_prof = [
-        (cy + 0.10, 0.312),
-        (cy - 0.02, 0.352),
-        (cy - 0.18, 0.382),
-        (cy - 0.18, 0.288),
-        (cy + 0.10, 0.288),
+        # Outer backing wall (front lip throat -> aft bulkhead, strictly inside nacelle r_min)
+        (cy + 0.300, 0.235),
+        (cy + 0.245, 0.270),
+        (cy + 0.180, 0.295),
+        (cy + 0.100, 0.318),
+        (cy - 0.020, 0.352),
+        (cy - 0.180, 0.382),
+        # Inner intake duct wall (aft bulkhead -> front lip throat; normals face inward toward axis)
+        (cy - 0.180, 0.282),
+        (cy - 0.020, 0.282),
+        (cy + 0.100, 0.268),
+        (cy + 0.180, 0.246),
+        (cy + 0.245, 0.224),
+        (cy + 0.300, 0.214),
     ]
     n_seg = 32
     n_lp = len(liner_prof)
