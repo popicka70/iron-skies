@@ -251,6 +251,8 @@ public sealed partial class AircraftVisual : Node3D
     private SpitfireCombatFx? _spitfireCombatFx;
     private readonly List<SpitfireExteriorRig> _spitfireExteriorRigs = new();
     private FleetExteriorKinematicsModel.KinematicsProfile _fleetKinematics;
+    private FleetExteriorKinematicsModel.GearKinematicsSpec _gearKinematics =
+        FleetExteriorKinematicsModel.GearKinematicsSpec.Default;
     private FleetExteriorKinematicsModel.GearRetractableMask _gearRetractable =
         FleetExteriorKinematicsModel.GearRetractableMask.AllRetractable;
     private readonly List<FleetControlRig> _fleetControlRigs = new();
@@ -271,8 +273,7 @@ public sealed partial class AircraftVisual : Node3D
     private readonly List<Node3D> _lods = new();
     private readonly List<LiberatorMechanisms> _liberatorMechanisms = new();
     private readonly List<AftFoldingGear> _aftFoldingGear = new();
-    private readonly List<(Node3D? Left, Node3D? Right, Node3D? Nose)> _me262Gear = new();
-    private readonly List<(Node3D? Left, Node3D? Right, Node3D? Tail)> _genericGearLods = new();
+    private readonly List<FleetGearRig> _fleetGearRigs = new();
     private readonly Dictionary<string, Material> _lodMaterials = new();
     private Material? _airframeMaterial;
     // Shared across instances (rework defect 2): the decimated-LOD material copies
@@ -367,12 +368,13 @@ public sealed partial class AircraftVisual : Node3D
         _fleetKinematics = _useFleetLivingExterior
             ? FleetExteriorKinematicsModel.ResolveProfile(aircraftId)
             : default;
+        _gearKinematics = FleetExteriorKinematicsModel.ResolveGearKinematics(aircraftId);
         _gearRetractable = ResolveOrCacheGearRetractableMask(aircraftId);
         _useShowcaseCombatFx = UsesShowcaseCombatFx(aircraftId);
         _propBlurProfile = FleetExhaustAndPropModel.ResolvePropBlurProfile(aircraftId);
         _exhaustProfile = FleetExhaustAndPropModel.ResolveExhaustProfile(aircraftId);
         _exhaustState.Reset();
-        _genericGearLods.Clear();
+        _fleetGearRigs.Clear();
         string path = $"res://assets/aircraft/{aircraftId}/model/{aircraftId}_lod0.glb";
         if (!ResourceLoader.Exists(path) || ResourceLoader.Load<PackedScene>(path) is not PackedScene scene)
         {
@@ -437,10 +439,6 @@ public sealed partial class AircraftVisual : Node3D
         else if (_aircraftId is "halifax-b3" or "mosquito-fb6")
         {
             BindAftFoldingGear(model);
-        }
-        else if (_aircraftId == "me262-a1a")
-        {
-            BindMe262Gear(model);
         }
         else if (_useShowcaseExterior)
         {
@@ -747,7 +745,7 @@ public sealed partial class AircraftVisual : Node3D
         }
 
         FleetExteriorKinematicsModel.GearRetractableMask mask =
-            string.Equals(aircraftId, "c47", StringComparison.OrdinalIgnoreCase)
+            GalleryShowcaseModel.HasFixedTailwheel(aircraftId)
                 ? new FleetExteriorKinematicsModel.GearRetractableMask(true, true, false)
                 : FleetExteriorKinematicsModel.GearRetractableMask.AllRetractable;
 
