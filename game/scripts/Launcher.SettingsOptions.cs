@@ -511,7 +511,7 @@ public sealed partial class Launcher : Control
             }
         }
 
-        // Pick a non-typical generated situation if present, else the first fixed preset.
+        // Pick a predefined fixed preset (for October) and exercise semi-dynamic generation + seed reroll.
         int weatherPick = 0;
         for (int i = 1; i < _singleWeatherOption.ItemCount; i++)
         {
@@ -521,7 +521,7 @@ public sealed partial class Launcher : Control
             }
 
             string meta = _singleWeatherOption.GetItemMetadata(i).AsString();
-            if (WeatherCode.IsCode(meta))
+            if (!WeatherCode.IsCode(meta))
             {
                 weatherPick = i;
                 break;
@@ -530,6 +530,7 @@ public sealed partial class Launcher : Control
 
         _singleWeatherOption.Select(weatherPick);
         _singleWeatherOption.EmitSignal(OptionButton.SignalName.ItemSelected, weatherPick);
+        _semiDynamicCheck.ButtonPressed = true;
         _newWeatherButton.EmitSignal(BaseButton.SignalName.Pressed);
         _changingWeatherCheck.ButtonPressed = false;
         _singleWeatherMapPreview.SetLayer(WeatherMapLayer.Clouds, notify: true);
@@ -556,6 +557,7 @@ public sealed partial class Launcher : Control
         string expWeather = _selectedWeather;
         ulong expSeed = _weatherSeed;
         bool expChanging = !_weatherConstant;
+        bool expSemiDynamic = _presetSemiDynamic;
         WeatherMapLayer expLayer = _singleWeatherMapPreview.ActiveLayer;
         double expTime = _selectedTimeOfDayHours;
         string expScenario = _selectedScenarioId;
@@ -567,6 +569,7 @@ public sealed partial class Launcher : Control
 
         GameSettings.Load();
         bool ok = scenarioDefaultsApplied
+            && PresetWeatherCode.IsCode(expWeather)
             && GameSettings.PlayerAircraft == expAircraft
             && GameSettings.PlayerLoadout == expLoadout
             && GameSettings.Theatre == expTheatre
@@ -574,6 +577,7 @@ public sealed partial class Launcher : Control
             && GameSettings.SingleWeather == expWeather
             && GameSettings.SingleWeatherSeed == expSeed
             && GameSettings.SingleWeatherChanging == expChanging
+            && GameSettings.SingleWeatherSemiDynamic == expSemiDynamic
             && GameSettings.SingleWeatherMapLayer == expLayer
             && Math.Abs(GameSettings.SingleTimeOfDayHours - expTime) < 0.01
             && GameSettings.SingleScenario == expScenario
@@ -584,7 +588,7 @@ public sealed partial class Launcher : Control
             && GameSettings.StartLocation == expStart;
 
         GD.Print(FormattableString.Invariant(
-            $"[single-settings-selftest] {(ok ? "PASS" : "FAIL")} aircraft={GameSettings.PlayerAircraft} loadout={GameSettings.PlayerLoadout} theatre={GameSettings.Theatre} month={GameSettings.WeatherMonth} weather={GameSettings.SingleWeather} seed={GameSettings.SingleWeatherSeed} changing={GameSettings.SingleWeatherChanging} layer={GameSettings.SingleWeatherMapLayer} time={GameSettings.SingleTimeOfDayHours:F1} scenario={GameSettings.SingleScenario} bandits={GameSettings.SingleBandits} allies={GameSettings.SingleAllies} alt={GameSettings.SingleStartAltitudeMeters:F0} date={GameSettings.SingleMissionDate} start={GameSettings.StartLocation}"));
+            $"[single-settings-selftest] {(ok ? "PASS" : "FAIL")} aircraft={GameSettings.PlayerAircraft} loadout={GameSettings.PlayerLoadout} theatre={GameSettings.Theatre} month={GameSettings.WeatherMonth} weather={GameSettings.SingleWeather} seed={GameSettings.SingleWeatherSeed} changing={GameSettings.SingleWeatherChanging} semi_dyn={GameSettings.SingleWeatherSemiDynamic} layer={GameSettings.SingleWeatherMapLayer} time={GameSettings.SingleTimeOfDayHours:F1} scenario={GameSettings.SingleScenario} bandits={GameSettings.SingleBandits} allies={GameSettings.SingleAllies} alt={GameSettings.SingleStartAltitudeMeters:F0} date={GameSettings.SingleMissionDate} start={GameSettings.StartLocation}"));
         GetTree().Quit(ok ? 0 : 1);
     }
 
@@ -600,8 +604,11 @@ public sealed partial class Launcher : Control
         string uiWeatherMeta = _singleWeatherOption.GetItemMetadata(_singleWeatherOption.Selected).AsString();
         string expectedWeatherMeta = WeatherCode.TryParse(GameSettings.SingleWeather, out WeatherCode savedCode)
             ? WeatherCode.Prefix + savedCode.Situation
-            : GameSettings.SingleWeather;
+            : PresetWeatherCode.TryParse(GameSettings.SingleWeather, out PresetWeatherCode savedPresetCode)
+                ? savedPresetCode.PresetId
+                : GameSettings.SingleWeather;
         bool uiChanging = _changingWeatherCheck.ButtonPressed;
+        bool uiSemiDynamic = _semiDynamicCheck.ButtonPressed;
         WeatherMapLayer uiLayer = _singleWeatherMapPreview.ActiveLayer;
         double uiTime = _singleTimeSpin.Value;
         string uiScenario = _singleScenarioOption.GetItemMetadata(_singleScenarioOption.Selected).AsString();
@@ -618,6 +625,7 @@ public sealed partial class Launcher : Control
             && _selectedWeather == GameSettings.SingleWeather
             && (GameSettings.SingleWeatherSeed == 0UL || _weatherSeed == GameSettings.SingleWeatherSeed)
             && uiChanging == GameSettings.SingleWeatherChanging
+            && uiSemiDynamic == (WeatherCode.IsCode(GameSettings.SingleWeather) || GameSettings.SingleWeatherSemiDynamic)
             && uiLayer == GameSettings.SingleWeatherMapLayer
             && Math.Abs(uiTime - GameSettings.SingleTimeOfDayHours) < 0.01
             && uiScenario == GameSettings.SingleScenario
@@ -628,7 +636,7 @@ public sealed partial class Launcher : Control
             && _selectedStartId == GameSettings.StartLocation;
 
         GD.Print(FormattableString.Invariant(
-            $"[single-settings-verify] {(ok ? "PASS" : "FAIL")} aircraft={uiAircraft} loadout={uiLoadout} theatre={uiTheatre} month={uiMonth} weather={_selectedWeather} seed={_weatherSeed} changing={uiChanging} layer={uiLayer} time={uiTime:F1} scenario={uiScenario} bandits={uiBandits} allies={uiAllies} alt={uiAlt:F0} date={uiDate} start={_selectedStartId}"));
+            $"[single-settings-verify] {(ok ? "PASS" : "FAIL")} aircraft={uiAircraft} loadout={uiLoadout} theatre={uiTheatre} month={uiMonth} weather={_selectedWeather} seed={_weatherSeed} changing={uiChanging} semi_dyn={uiSemiDynamic} layer={uiLayer} time={uiTime:F1} scenario={uiScenario} bandits={uiBandits} allies={uiAllies} alt={uiAlt:F0} date={uiDate} start={_selectedStartId}"));
         GetTree().Quit(ok ? 0 : 1);
     }
 

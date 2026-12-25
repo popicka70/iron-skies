@@ -825,7 +825,7 @@ public partial class Main : Node3D
                 _weatherLibrary, ReadUserOption, WeatherSituations.StartPlace(ReadUserOption), out _weatherPreset, out _weatherSessionSeed);
         }
         else if (WeatherSituations.TryMake(
-            ReadUserOption, WeatherSituations.StartPlace(ReadUserOption), out WeatherPreset made, out ulong cloudSeed))
+            ReadUserOption, WeatherSituations.StartPlace(ReadUserOption), out WeatherPreset made, out ulong cloudSeed, _weatherLibrary))
         {
             _weatherPreset = WeatherPresetDiscovery.ApplyCliOverrides(made, ReadUserOption);
             _weatherSessionSeed = cloudSeed;

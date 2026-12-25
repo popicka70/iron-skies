@@ -37,13 +37,17 @@ public static class WeatherMapForecastGeometry
     /// Traces occluded, cold, and warm front arcs for each rotating <see cref="SynopticSystemKind.Low"/>
     /// using the exact same logarithmic-spiral relation used by <see cref="SynopticFieldModel"/>.
     /// </summary>
-    public static SynopticFrontCurve[] BuildFrontCurves(IReadOnlyList<SynopticSystem> systems)
+    public static SynopticFrontCurve[] BuildFrontCurves(
+        IReadOnlyList<SynopticSystem> systems,
+        RegionalWeatherDynamics dynamics = default,
+        double simTimeSec = 0.0)
     {
         if (systems.Count == 0)
         {
             return Array.Empty<SynopticFrontCurve>();
         }
 
+        double rotOffset = simTimeSec * SynopticFieldModel.AngularDriftRadPerSec;
         var curves = new List<SynopticFrontCurve>(systems.Count * 3);
         for (int i = 0; i < systems.Count; i++)
         {
@@ -53,9 +57,10 @@ public static class WeatherMapForecastGeometry
                 continue;
             }
 
-            double cosLat = DeterministicMath.Max(0.2, DeterministicMath.Cos(sys.CenterLatDeg * DeterministicMath.DegToRad));
-            double phiCold = (90.0 - sys.ColdFrontHeadingDeg) * DeterministicMath.DegToRad;
-            double phiWarm = (90.0 - sys.WarmFrontHeadingDeg) * DeterministicMath.DegToRad;
+            dynamics.AdvectFeature(sys.CenterLatDeg, sys.CenterLonDeg, simTimeSec, out double centerLat, out double centerLon);
+            double cosLat = DeterministicMath.Max(0.2, DeterministicMath.Cos(centerLat * DeterministicMath.DegToRad));
+            double phiCold = (90.0 - sys.ColdFrontHeadingDeg) * DeterministicMath.DegToRad - rotOffset;
+            double phiWarm = (90.0 - sys.WarmFrontHeadingDeg) * DeterministicMath.DegToRad - rotOffset;
 
             // Triple point sits slightly outside the core along the spiral arm so fronts meet seamlessly.
             double rTripleKm = sys.CoreRadiusKm * 0.82;
@@ -72,7 +77,7 @@ public static class WeatherMapForecastGeometry
                 // Curve smoothly inward-CCW from the triple-point spiral angle.
                 double theta = phiCold + (1.0 - t) * sys.OccludedSpanRad * 0.85
                     - sys.SpiralTightness * DeterministicMath.Log(u);
-                WriteLatLonUv(sys, rKm, theta, cosLat, occUv, k * 2);
+                WriteLatLonUv(centerLat, centerLon, rKm, theta, cosLat, occUv, k * 2);
             }
             curves.Add(new SynopticFrontCurve(SynopticFrontKind.Occluded, occUv));
 
@@ -86,7 +91,7 @@ public static class WeatherMapForecastGeometry
                 double rKm = DeterministicMath.Lerp(rTripleKm, rColdMaxKm, t);
                 double u = DeterministicMath.Max(rKm / sys.CoreRadiusKm, 0.14);
                 double theta = phiCold - sys.SpiralTightness * DeterministicMath.Log(u);
-                WriteLatLonUv(sys, rKm, theta, cosLat, coldUv, k * 2);
+                WriteLatLonUv(centerLat, centerLon, rKm, theta, cosLat, coldUv, k * 2);
             }
             curves.Add(new SynopticFrontCurve(SynopticFrontKind.Cold, coldUv));
 
@@ -103,7 +108,7 @@ public static class WeatherMapForecastGeometry
                 double u = DeterministicMath.Max(rKm / sys.CoreRadiusKm, 0.14);
                 double spiralWarm = phiWarm - sys.SpiralTightness * 0.55 * DeterministicMath.Log(u);
                 double theta = LerpAngle(thetaTriple, spiralWarm, SmoothStep(0.0, 0.45, t));
-                WriteLatLonUv(sys, rKm, theta, cosLat, warmUv, k * 2);
+                WriteLatLonUv(centerLat, centerLon, rKm, theta, cosLat, warmUv, k * 2);
             }
             curves.Add(new SynopticFrontCurve(SynopticFrontKind.Warm, warmUv));
         }
@@ -339,15 +344,16 @@ public static class WeatherMapForecastGeometry
     }
 
     private static void WriteLatLonUv(
-        in SynopticSystem sys,
+        double centerLatDeg,
+        double centerLonDeg,
         double rKm,
         double thetaRad,
         double cosLat,
         double[] dst,
         int index)
     {
-        double lat = sys.CenterLatDeg + rKm * DeterministicMath.Sin(thetaRad) / SynopticFieldModel.KmPerDegreeLat;
-        double lon = sys.CenterLonDeg + rKm * DeterministicMath.Cos(thetaRad) / (SynopticFieldModel.KmPerDegreeLat * cosLat);
+        double lat = centerLatDeg + rKm * DeterministicMath.Sin(thetaRad) / SynopticFieldModel.KmPerDegreeLat;
+        double lon = centerLonDeg + rKm * DeterministicMath.Cos(thetaRad) / (SynopticFieldModel.KmPerDegreeLat * cosLat);
         (double u, double v) = WeatherMapPreviewModel.ProjectUnclamped(lat, lon);
         dst[index] = u;
         dst[index + 1] = v;
