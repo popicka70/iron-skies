@@ -662,7 +662,7 @@ def build_fuselage_and_kanzel(exterior, mats):
     base_i = (len(ag_rings) - 1) * per
     ag_faces += [(rear, base_i + j, base_i + j + 1) for j in range(facets)]
     mesh_object("AftKanzelGlass", ag_verts, ag_faces, exterior, mats["glass"], smooth=True, split_angle_deg=50.0)
-    for st in (3.25, 3.75):
+    for st in (3.02, 3.75):
         y, width, top, base = greenhouse_profile(st)
         tube_from_points(f"AftKanzelFrame{st:.2f}", arch_points(y, width + 0.008, max(top, base + 0.04) + 0.008, base, 14),
                          0.018, exterior, mats["dark"], resolution=0)
@@ -677,39 +677,49 @@ def build_fuselage_and_kanzel(exterior, mats):
                          [(side * greenhouse_profile(st)[1], greenhouse_profile(st)[0], greenhouse_profile(st)[3]) for st in aft_sts_g],
                          0.018, exterior, mats["dark"], resolution=0)
 
-    # 3. Forward Beetle-Eye Nose MG 81 Ball Gimbal & Protruding Barrel (compact within 14.36 m length!)
-    # Positioned on the starboard-upper nose glazing socket (s = 0.24..0.00 -> Y = 3.76..4.01)
-    mg_base = (0.16, _y(0.28), 0.90)
-    mg_tip = (0.18, _y(-0.01), 0.92)
-    cylinder(
-        "NoseMgSocket", (0.16, _y(0.22), 0.90), 0.068, 0.046,
-        exterior, mats["metal_strut"], axis=(0, 1, 0), vertices=16,
+    # 3. Forward Beetle-Eye Nose MG 81J Ball Gimbal & Articulated Barrel (Spec 0105)
+    nose_cap = empty("ExteriorHideCap_nose", (0.16, _y(0.22), 0.90), exterior)
+    parent_keep(
+        cylinder("NoseMgSocket", (0.16, _y(0.22), 0.90), 0.068, 0.046,
+                 exterior, mats["metal_strut"], axis=(0, 1, 0), vertices=16),
+        nose_cap,
     )
-    cylinder_between("NoseMgJacket", mg_base, (0.17, _y(0.10), 0.910), 0.022,
-                     exterior, mats["gun_metal"], vertices=12)
-    cylinder_between("NoseMgBarrel", (0.17, _y(0.10), 0.910), mg_tip, 0.013,
-                     exterior, mats["gun_metal"], vertices=10)
-    cylinder_between("NoseMgFlash", (0.178, _y(0.02), 0.917), (0.182, _y(-0.02), 0.921), 0.019,
-                     exterior, mats["gun_metal"], vertices=10)
+    yaw_nose = empty("ExteriorTurretYaw_nose", (0.16, _y(0.22), 0.90), exterior)
+    pitch_nose = empty("ExteriorTurretPitch_nose", (0.0, 0.0, 0.0), exterior)
+    pitch_nose.parent = yaw_nose
+    for obj_ng in (
+        cylinder_between("NoseMgJacket", (0.0, -0.06, 0.0), (0.0, 0.12, 0.0), 0.022,
+                         exterior, mats["gun_metal"], vertices=12),
+        cylinder_between("NoseMgBarrel", (0.0, 0.12, 0.0), (0.0, 0.23, 0.0), 0.013,
+                         exterior, mats["gun_metal"], vertices=10),
+        cylinder_between("NoseMgFlash", (0.0, 0.20, 0.0), (0.0, 0.24, 0.0), 0.019,
+                         exterior, mats["gun_metal"], vertices=10),
+    ):
+        obj_ng.parent = pitch_nose
 
-    # 4. Rear Dorsal Kanzel Twin MG 81Z Defensive Mount (protruding aft at s = 3.60..4.35, Y = -0.35..0.40)
-    # Safely aft of AircraftVisual.cs hero cutaway (Y < 1.16)!
-    y_dg, _, top_dg, _ = greenhouse_profile(3.55)
-    z_dg = top_dg - 0.06
-    for gx in (-0.055, 0.055):
-        p_b = (gx, y_dg + 0.06, z_dg)
-        p_j = (gx, y_dg - 0.36, z_dg + 0.07)
-        p_t = (gx, y_dg - 0.68, z_dg + 0.13)
-        cylinder_between(f"DorsalMgJacket{gx:+.2f}", p_b, p_j, 0.021, exterior, mats["gun_metal"], vertices=10)
-        cylinder_between(f"DorsalMgBarrel{gx:+.2f}", p_j, p_t, 0.012, exterior, mats["gun_metal"], vertices=8)
-        cylinder_between(
-            f"DorsalMgFlash{gx:+.2f}",
-            (gx, y_dg - 0.64, z_dg + 0.122),
-            (gx, y_dg - 0.72, z_dg + 0.138),
-            0.018, exterior, mats["gun_metal"], vertices=8,
+    # 4. Rear Dorsal Doppellinsendach Side-by-Side B1 (dorsal_l) & B2 (dorsal_r) Linsenlafetten (Spec 0105)
+    # Replaces single centered twin with two independent side-by-side single 7.92 mm MG 81J mounts at x = +-0.24 m!
+    for sid, gx, az0 in (("dorsal_l", -0.24, 215.0), ("dorsal_r", 0.24, 145.0)):
+        d_cap = empty(f"ExteriorHideCap_{sid}", (gx, 0.51, 1.68), exterior)
+        parent_keep(
+            cylinder(f"DorsalLinsenCollar_{sid}", (gx, 0.51, 1.68), 0.088, 0.062,
+                     exterior, mats["metal_strut"], axis=(0, 1, 0), vertices=14),
+            d_cap,
         )
-    cylinder("DorsalMgGimbal", (0.0, y_dg - 0.06, z_dg + 0.02), 0.072, 0.16,
-             exterior, mats["metal_strut"], axis=(1, 0, 0), vertices=12)
+        yaw_d = empty(f"ExteriorTurretYaw_{sid}", (gx, 0.51, 1.68), exterior)
+        yaw_d.rotation_euler = (0.0, 0.0, -math.radians(az0))
+        pitch_d = empty(f"ExteriorTurretPitch_{sid}", (0.0, 0.0, 0.0), exterior)
+        pitch_d.parent = yaw_d
+        pitch_d.rotation_euler = (math.radians(10.0), 0.0, 0.0)
+        for obj_dg in (
+            cylinder_between(f"DorsalMgJacket_{sid}", (0.0, -0.06, 0.0), (0.0, 0.36, 0.0),
+                             0.021, exterior, mats["gun_metal"], vertices=10),
+            cylinder_between(f"DorsalMgBarrel_{sid}", (0.0, 0.36, 0.0), (0.0, 0.72, 0.0),
+                             0.012, exterior, mats["gun_metal"], vertices=8),
+            cylinder_between(f"DorsalMgFlash_{sid}", (0.0, 0.68, 0.0), (0.0, 0.78, 0.0),
+                             0.018, exterior, mats["gun_metal"], vertices=8),
+        ):
+            obj_dg.parent = pitch_d
 
     # 5. Ventral Bola Gondola (sculpted fuselage-blended fairing, multi-pane front glazing,
     #    Lotfe flat optical pane, side windows & rear twin MG 81Z defensive station)
@@ -732,30 +742,39 @@ def build_gondola(exterior, mats):
         return y, width, top, low
 
     # 1. Opaque painted Bola gondola hull starts AFT of the forward glazed nose (s = 1.18)
-    #    with cap_start=False so no solid opaque semicircle cap buries BolaGlassFwd!
+    #    and stops cleanly at the aft BolaGlassAft gunner aperture (s = 5.02, cap_end=False)
+    #    so neither BolaGlassFwd nor the rear ventral Bola gunner sightline is buried!
     s_glass_end = GONDOLA_S[0] + 0.38  # s = 1.18
     g_rings = []
-    for st in stations(s_glass_end, GONDOLA_S[1], 0.22):
+    for st in stations(s_glass_end, GONDOLA_S[1] - 0.28, 0.22):
         y, width, top, low = _bola_section(st)
         g_rings.append(superellipse(y, width, top, low, count=24, exponent=2.4))
-    bola = loft("BolaGondola", g_rings, exterior, mats["airframe"], cap_start=False, cap_end=True,
+    bola = loft("BolaGondola", g_rings, exterior, mats["airframe"], cap_start=False, cap_end=False,
                 split_angle_deg=36.0)
     set_part_tag(bola, 0)
 
     # 2. Recessed dark interior bulkhead & floor behind forward Bola glazing (solid closed
     #    boxes so front-facing +Y bulkhead and floor are 100% visible through BolaGlassFwd
-    #    under CullMode.Back with zero hollow see-through and zero inward shells!)
+    #    under CullMode.Back; parented under ExteriorHideCap_nose so A-Stand nose view is 100% clear!)
     y_bulk, w_bulk, top_bulk, low_bulk = _bola_section(s_glass_end + 0.24)
     y_rim, w_rim, top_rim, low_rim = _bola_section(s_glass_end)
     bh_h = max(0.20, (top_bulk - low_bulk) * 0.90)
-    box("BolaFwdBulkhead", (0.0, y_bulk, low_bulk + bh_h * 0.5 + 0.02),
-        (w_bulk * 1.72, 0.045, bh_h), exterior, mats["exhaust_bore"])
-    box("BolaFwdFloor", (0.0, 0.5 * (y_rim + y_bulk) + 0.06, low_rim + 0.055),
-        (w_rim * 1.48, 0.44, 0.032), exterior, mats["dark_ext"])
+    nose_cap_ref = bpy.data.objects.get("ExteriorHideCap_nose")
+    bola_fwd_inner = [
+        box("BolaFwdBulkhead", (0.0, y_bulk, low_bulk + bh_h * 0.5 + 0.02),
+            (w_bulk * 1.72, 0.045, bh_h), exterior, mats["exhaust_bore"]),
+        box("BolaFwdFloor", (0.0, 0.5 * (y_rim + y_bulk) + 0.06, low_rim + 0.055),
+            (w_rim * 1.48, 0.44, 0.032), exterior, mats["dark_ext"]),
+    ]
     for side_b in (-1.0, 1.0):
-        box(f"BolaFwdInnerWall{side_b:+.0f}",
-            (side_b * (w_rim * 0.86), 0.5 * (y_rim + y_bulk), low_rim + bh_h * 0.5 + 0.02),
-            (0.025, 0.34, bh_h * 0.88), exterior, mats["exhaust_bore"])
+        bola_fwd_inner.append(
+            box(f"BolaFwdInnerWall{side_b:+.0f}",
+                (side_b * (w_rim * 0.86), 0.5 * (y_rim + y_bulk), low_rim + bh_h * 0.5 + 0.02),
+                (0.025, 0.34, bh_h * 0.88), exterior, mats["exhaust_bore"])
+        )
+    if nose_cap_ref is not None:
+        for obj_bi in bola_fwd_inner:
+            parent_keep(obj_bi, nose_cap_ref)
 
     # 3. Flush contoured multi-pane forward Bola glazing cone (s = 0.80..1.18, mats["glass"] -> ExteriorAftGlass)
     glass_sts = [GONDOLA_S[0], GONDOLA_S[0] + 0.08, GONDOLA_S[0] + 0.20, s_glass_end]
@@ -776,24 +795,21 @@ def build_gondola(exterior, mats):
          split_angle_deg=26.0)
 
     # Crisp framing collar at opaque-to-glass junction, nose bevel ring & 5 radial mullions
-    clean_tube("BolaFwdRimFrame", fg_rings[-1] + fg_rings[-1][:1], 0.014, exterior, mats["metal_strut"], sides=8)
-    clean_tube("BolaFwdNoseFrame", fg_rings[1] + fg_rings[1][:1], 0.011, exterior, mats["metal_strut"], sides=8)
-    clean_tube("BolaFwdTipFrame", fg_rings[0] + fg_rings[0][:1], 0.010, exterior, mats["metal_strut"], sides=8)
+    # Parent forward Bola ribs under ExteriorHideCap_nose so they hide cleanly when occupying A-Stand nose
+    nose_cap_ref = bpy.data.objects.get("ExteriorHideCap_nose")
+    fwd_bola_frames = [
+        clean_tube("BolaFwdRimFrame", fg_rings[-1] + fg_rings[-1][:1], 0.014, exterior, mats["metal_strut"], sides=8),
+        clean_tube("BolaFwdNoseFrame", fg_rings[1] + fg_rings[1][:1], 0.011, exterior, mats["metal_strut"], sides=8),
+        clean_tube("BolaFwdTipFrame", fg_rings[0] + fg_rings[0][:1], 0.010, exterior, mats["metal_strut"], sides=8),
+    ]
     for k_rib in (0, 3, 6, 9, 12, 15, 18, 21):
         rib_pts = [ring[k_rib] for ring in fg_rings]
-        clean_tube(f"BolaFwdRib_{k_rib}", rib_pts, 0.010, exterior, mats["metal_strut"], sides=6)
+        fwd_bola_frames.append(clean_tube(f"BolaFwdRib_{k_rib}", rib_pts, 0.010, exterior, mats["metal_strut"], sides=6))
+    if nose_cap_ref is not None:
+        for obj_bf in fwd_bola_frames:
+            parent_keep(obj_bf, nose_cap_ref)
 
-    # Forward lower-nose MG FF / MG 81 fixed fairing tube along starboard Bola front
-    gy = _y(GONDOLA_S[0] + 0.30)
-    gz = float(bottom(gy)) + 0.16
-    cylinder_between(
-        "BolaFwdGunJacket", (0.16, gy - 0.12, gz - 0.04), (0.16, gy + 0.24, gz - 0.03),
-        0.020, exterior, mats["gun_metal"], vertices=10,
-    )
-    cylinder_between(
-        "BolaFwdGunBarrel", (0.16, gy + 0.24, gz - 0.03), (0.16, gy + 0.42, gz - 0.03),
-        0.012, exterior, mats["gun_metal"], vertices=8,
-    )
+    # Clean standard bomber Bola glazing (unmapped anti-shipping BolaFwdGun removed per ADR-0056 / Spec 0105)
 
     # 4. Flush lateral Bola observation side windows contoured cleanly to actual Bola width
     st_side = 2.55
@@ -813,28 +829,36 @@ def build_gondola(exterior, mats):
             box(f"BolaSidePost{side:+.0f}_{oy:+.2f}", (side * (w_side + 0.004), wy_b + oy, wz_b),
                 (0.010, 0.014, 0.152), exterior, mats["metal_strut"])
 
-    # 5. Rear ventral Bola glazed gunner station & twin MG 81Z defensive barrels
+    # 5. Rear ventral Bola glazed gunner station & articulated twin MG 81Z defensive barrels (Spec 0105)
     ry = _y(GONDOLA_S[1] - 0.26)
     rz = float(bottom(ry)) + 0.09
-    box("BolaGunTrough", (0.0, ry + 0.24, rz - 0.02), (0.28, 0.56, 0.12), exterior, mats["exhaust_bore"])
+    vent_cap = empty("ExteriorHideCap_ventral", (0.0, -0.99, 0.16), exterior)
     glass_aft = box("BolaGlassAft", (0.0, ry - 0.02, rz + 0.06), (0.34, 0.022, 0.22),
                     exterior, mats["glass"])
     glass_aft.rotation_euler = (math.radians(-26.0), 0.0, 0.0)
-    cylinder("BolaGunCradle", (0.0, ry - 0.05, rz - 0.02), 0.048, 0.16,
-             exterior, mats["metal_strut"], axis=(1, 0, 0), vertices=10)
+    for obj_vc in (
+        box("BolaGunTrough", (0.0, ry + 0.24, rz - 0.02), (0.28, 0.56, 0.12), exterior, mats["exhaust_bore"]),
+        glass_aft,
+        cylinder("BolaGunCradle", (0.0, ry - 0.05, rz - 0.02), 0.048, 0.16,
+                 exterior, mats["metal_strut"], axis=(1, 0, 0), vertices=10),
+    ):
+        parent_keep(obj_vc, vent_cap)
+
+    yaw_vent = empty("ExteriorTurretYaw_ventral", (0.0, -0.99, 0.16), exterior)
+    yaw_vent.rotation_euler = (0.0, 0.0, -math.pi)
+    pitch_vent = empty("ExteriorTurretPitch_ventral", (0.0, 0.0, 0.0), exterior)
+    pitch_vent.parent = yaw_vent
+    pitch_vent.rotation_euler = (math.radians(-8.0), 0.0, 0.0)
     for gx in (-0.045, 0.045):
-        cylinder_between(
-            f"BolaMgJacket{gx:+.2f}", (gx, ry + 0.05, rz - 0.02), (gx, ry - 0.28, rz - 0.06),
-            0.019, exterior, mats["gun_metal"], vertices=10,
-        )
-        cylinder_between(
-            f"BolaMgBarrel{gx:+.2f}", (gx, ry - 0.28, rz - 0.06), (gx, ry - 0.64, rz - 0.11),
-            0.011, exterior, mats["gun_metal"], vertices=8,
-        )
-        cylinder_between(
-            f"BolaMgFlash{gx:+.2f}", (gx, ry - 0.60, rz - 0.105), (gx, ry - 0.68, rz - 0.118),
-            0.016, exterior, mats["gun_metal"], vertices=8,
-        )
+        for obj_vg in (
+            cylinder_between(f"BolaMgJacket{gx:+.2f}", (gx, -0.05, 0.0), (gx, 0.28, 0.0),
+                             0.019, exterior, mats["gun_metal"], vertices=10),
+            cylinder_between(f"BolaMgBarrel{gx:+.2f}", (gx, 0.28, 0.0), (gx, 0.65, 0.0),
+                             0.011, exterior, mats["gun_metal"], vertices=8),
+            cylinder_between(f"BolaMgFlash{gx:+.2f}", (gx, 0.61, 0.0), (gx, 0.73, 0.0),
+                             0.016, exterior, mats["gun_metal"], vertices=8),
+        ):
+            obj_vg.parent = pitch_vent
 
 
 def build_exterior_crew_cockpit(exterior, mats):
@@ -881,20 +905,19 @@ def build_exterior_crew_cockpit(exterior, mats):
              cap_start=True, cap_end=True, split_angle_deg=45.0)
     )
 
-    # 2. Nose beetle-eye bombardier floor, cushion & Lotfe 7D optical bombsight (s = 0.25..0.78)
-    parts_by_mat["ExtCockpitRlm66"].append(
-        box("ExtNoseDeck", (0.0, _y(0.48), 0.72), (0.64, 0.46, 0.05), exterior, mats["interior"])
-    )
-    parts_by_mat["ExtCockpitLeather"].append(
-        box("ExtNoseCushion", (0.0, _y(0.55), 0.78), (0.44, 0.34, 0.07), exterior, mats["leather"])
-    )
-    parts_by_mat["ExtCockpitDark"].append(
-        box("ExtLotfeBody", (0.02, _y(0.36), 0.94), (0.14, 0.18, 0.22), exterior, mats["cockpit_dark"])
-    )
-    parts_by_mat["ExtCockpitMetal"].append(
+    # 2. Nose beetle-eye bombardier floor, cushion & Lotfe 7C optical bombsight (s = 0.25..0.78)
+    # Nested under ExteriorHideCap_bombardier inside CanopyFrameLegacy so it hides cleanly in BOTH
+    # Pilot hero cockpit view AND Bombardier view (eliminating the 60% black slab)!
+    bomb_cap = empty("ExteriorHideCap_bombardier", (0.02, _y(0.45), 0.90), exterior)
+    parent_keep(bomb_cap, legacy)
+    for obj_nb in (
+        box("ExtNoseDeck", (0.0, _y(0.48), 0.72), (0.64, 0.46, 0.05), exterior, mats["interior"]),
+        box("ExtNoseCushion", (0.0, _y(0.55), 0.78), (0.44, 0.34, 0.07), exterior, mats["leather"]),
+        box("ExtLotfeBody", (0.02, _y(0.36), 0.94), (0.14, 0.18, 0.22), exterior, mats["cockpit_dark"]),
         cylinder("ExtLotfeTube", (0.02, _y(0.34), 1.07), 0.036, 0.14,
-                 exterior, mats["metal_hub"], axis=(0, 0, 1), vertices=10)
-    )
+                 exterior, mats["metal_hub"], axis=(0, 0, 1), vertices=10),
+    ):
+        parent_keep(obj_nb, bomb_cap)
 
     # 3. Asymmetric Ju 88 Pilot Instrument Coaming, Gerätebrett, Stuvi 5B Sight & Control Yoke
     # Pilot station sits port (X = -0.215, panel at Y = 2.60 -> s = 1.40)
@@ -949,11 +972,11 @@ def build_exterior_crew_cockpit(exterior, mats):
     parts_by_mat["ExtCockpitDark"].append(
         box("ExtFuG10Rack", (0.28, _y(2.45), 1.64), (0.26, 0.38, 0.26), exterior, mats["cockpit_dark"])
     )
-    # Rear dorsal twin MG 81Z saddle ammo drums inside aft Kanzel bay
-    for dx in (-0.11, 0.11):
-        parts_by_mat["ExtCockpitMetal"].append(
-            cylinder(f"ExtDorsalAmmoDrum{dx:+.2f}", (dx, _y(3.48), 1.62), 0.066, 0.060,
-                     exterior, mats["metal_strut"], axis=(1, 0, 0), vertices=14)
+    # Rear dorsal B1/B2 belt-fed MG 81J rectangular ammo boxes inside aft Kanzel bay
+    for dx in (-0.20, 0.20):
+        parts_by_mat["ExtCockpitRlm66"].append(
+            box(f"ExtDorsalAmmoBox{dx:+.2f}", (dx, _y(3.48), 1.60), (0.09, 0.22, 0.14),
+                exterior, mats["interior"])
         )
 
     # 4. Seated Luftwaffe Bomber Crew Figures (strictly below CANOPY_TOP(y) - 0.065!)
@@ -2190,7 +2213,7 @@ def consolidate(exterior, mats):
         for obj in objects
         if obj.name.startswith((
             "Propeller", "Gear", "FlapL", "FlapR", "Aileron", "Rudder", "Elevator",
-            "CanopyFrameLegacy",
+            "CanopyFrameLegacy", "ExteriorTurretYaw", "ExteriorTurretPitch", "ExteriorHideCap",
         ))
         for part in descendants(obj)
     }
