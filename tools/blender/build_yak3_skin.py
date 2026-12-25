@@ -158,16 +158,17 @@ def main() -> None:
     t_under_fuse = np.clip((fuse_demarc_z - z) * 14.0 + 0.5, 0.0, 1.0)
     t_under_wing = np.clip((-0.14 - nz) * 8.0 + 0.5, 0.0, 1.0)
     t_under = np.where(is_fuse, np.maximum(t_under_fuse, np.clip((-0.45 - nz) * 6.0, 0.0, 1.0)), t_under_wing)
-    # Vertical fin & rudder (tag == 7, or rudder in tag == 2 near x=0, y < -4.2) are upper-camo all the way down
-    is_rudder = (tag == 2) & (np.abs(x) < 0.20) & (y < -4.0)
-    t_under = np.where((tag == 7) | is_rudder, 0.0, t_under)
+    # Fin and rudder wear the upper camouflage; below the fuselage line the rudder (which runs down to the
+    # keel) takes the underside blue like the skin in front of it. Elevator roots start at |x| = 0.15.
+    is_rudder = (tag == 2) & (np.abs(x) < 0.12) & (y < -4.0)
+    t_under = np.where((tag == 7) | is_rudder, np.where(z < 0.05, t_under_fuse, 0.0), t_under)
     base = upper * (1.0 - t_under[..., None]) + COL_AMT7 * t_under[..., None]
 
     # Landing gear doors, ventral radiator bath & exit flap (tag == 6): clean AMT-7 underside blue
     base = np.where((tag == 6)[..., None], COL_AMT7, base)
 
-    # Flush wing-root oil cooler intake lips (y > 0.72, 0.40 < |x| < 0.88, z < -0.25): AMT-7 lower / AMT-11-12 top
-    oil_lip_bot = (tag == 1) & (np.abs(x) > 0.40) & (np.abs(x) < 0.88) & (y > 0.72) & (nz < -0.05)
+    # Flush wing-root oil cooler intake lips (y > 1.35, 0.36 < |x| < 0.72): AMT-7 lower / AMT-11-12 top
+    oil_lip_bot = (tag == 1) & (np.abs(x) > 0.36) & (np.abs(x) < 0.72) & (y > 1.35) & (nz < -0.05)
     base = np.where(oil_lip_bot[..., None], COL_AMT7, base)
 
     # 2. Subtle surface-material micro-modulation
@@ -200,7 +201,7 @@ def main() -> None:
     base = np.where(ctrl_fab[..., None], base * (0.975 + 0.040 * ctrl_rib[..., None]), base)
 
     # Wing-root port anti-slip walkway strip (near cockpit boarding area)
-    walkway = (tag == 1) & (nz > 0.65) & (x < -0.42) & (x > -0.92) & (y > -1.05) & (y < -0.15)
+    walkway = (tag == 1) & (nz > 0.65) & (x < -0.42) & (x > -0.92) & (y > -0.91) & (y < -0.01)
     base = np.where(walkway[..., None], COL_WALKWAY, base)
 
     # 3. Spinner (tag == 3): classic late-1944 VVS red spinner tip + crisp white band + AMT-12 base
@@ -216,17 +217,17 @@ def main() -> None:
     base = np.where((tag == 4)[..., None], COL_FRAME, base)
 
     # 5. VVS Red Stars (1943-45 NKAP standard: red + white border + outer red outline)
-    # 5a. Underwing stars (centered at |x| = 2.48 m, y = +0.16 m, apex pointing forward +Y)
+    # 5a. Underwing stars (centered at |x| = 2.48 m, y = +0.30 m, apex pointing forward +Y)
     on_wing_bot = ((tag == 1) | (tag == 8)) & (nz < -0.45) & (np.abs(x) > 1.70) & (np.abs(x) < 3.40)
-    base = paint_vvs_star(base, on_wing_bot, np.abs(x) - 2.48, y - 0.16, outer_r=0.47)
+    base = paint_vvs_star(base, on_wing_bot, np.abs(x) - 2.48, y - 0.30, outer_r=0.47)
 
     # 5b. Rear fuselage side stars (port & starboard, centered at y = -2.92 m, z = +0.15 m, apex +Z)
     on_fside = is_fuse & (np.abs(nx) > 0.52)
     base = paint_vvs_star(base, on_fside, y - (-2.92), z - 0.15, outer_r=0.29)
 
-    # 5c. Vertical tail / rudder stars (centered inside tail silhouette at y=-4.68, z=0.80, r=0.20)
-    on_tail_v = ((tag == 7) | is_rudder) & (np.abs(nx) > 0.45) & (z > 0.48) & (z < 1.25)
-    base = paint_vvs_star(base, on_tail_v, y - (-4.68), z - 0.80, outer_r=0.20)
+    # 5c. Vertical tail / rudder stars (centred on the tail silhouette at y=-4.50, z=0.90, r=0.235)
+    on_tail_v = ((tag == 7) | is_rudder) & (np.abs(nx) > 0.45) & (z > 0.48) & (z < 1.35)
+    base = paint_vvs_star(base, on_tail_v, y - (-4.50), z - 0.90, outer_r=0.235)
 
     # 6. White Tactical Number "27" with thin dark outline, reading left-to-right on BOTH sides!
     m_num_fill = draw_text_mask("27", 320, 220, stroke=24)
@@ -250,11 +251,11 @@ def main() -> None:
     base = np.where(s_out[..., None], COL_OUTLINE, base)
     base = np.where(s_fill[..., None], COL_STAR_WHITE, base)
 
-    # 7. Authentic panel seams: crisp metal cowling panels forward of cockpit (y > +0.06),
+    # 7. Authentic panel seams: crisp metal cowling panels forward of the windscreen (y > +0.60),
     #    minimal aerodynamic plywood wing-root / inspection seams (Yak-3 wings were smooth waxed plywood!)
-    cowl_zone = is_fuse & (y > 0.06) & (y < 2.80)
+    cowl_zone = is_fuse & (y > 0.60) & (y < 2.80)
     cowl_y_seam = np.zeros_like(cowl_zone)
-    for ys in (0.10, 0.72, 1.35, 1.98, 2.52):
+    for ys in (0.72, 1.35, 1.98, 2.52):
         cowl_y_seam |= np.abs(y - ys) < 0.0065
     cowl_z_seam = (np.abs(z - 0.17) < 0.006) | (np.abs(z - (-0.18)) < 0.006)
     cowl_seam = cowl_zone & (cowl_y_seam | cowl_z_seam)
@@ -265,7 +266,7 @@ def main() -> None:
             (np.abs(np.abs(x) - 0.48) < 0.007)
             | (np.abs(np.abs(x) - 1.48) < 0.006)
             | (np.abs(np.abs(x) - 2.96) < 0.006)
-            | ((np.abs(x) < 1.55) & (np.abs(y - 0.62) < 0.006))
+            | ((np.abs(x) < 1.55) & (np.abs(y - 0.76) < 0.006))
         )
     )
     all_seam = cowl_seam | wing_seam
@@ -285,9 +286,9 @@ def main() -> None:
     base = base * (1.0 - soot_a[..., None]) + COL_SOOT * soot_a[..., None]
 
     # Subtle oil/grime streak aft of ventral radiator exit flap on lower belly
-    belly_oil = is_fuse & (nz < -0.50) & (np.abs(x) < 0.24) & (y < -1.30) & (y > -3.50)
+    belly_oil = is_fuse & (nz < -0.50) & (np.abs(x) < 0.24) & (y < -1.90) & (y > -4.10)
     oil_a = (
-        np.clip((y - (-3.50)) / 2.20, 0.0, 1.0)
+        np.clip((y - (-4.10)) / 2.20, 0.0, 1.0)
         * 0.18
         * np.exp(-(x / 0.11) ** 2)
     )

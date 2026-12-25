@@ -325,8 +325,8 @@ public static partial class FleetExhaustAndPropModel
                     new(-2.100f, -0.520f, -0.820f), 0.032f, 0.52f, -11.0f, 172.0f, 32.0f);
                 return true;
             case "yak3":
-                anchors = new(new(-4.585f, -0.005f, -0.220f), new(4.585f, -0.005f, -0.220f), new(0.0f, 0.650f, 5.050f),
-                    new(-1.600f, -0.270f, -1.020f), 0.030f, 0.50f, -10.5f, 168.0f, 31.0f);
+                anchors = new(new(-4.585f, -0.005f, -0.360f), new(4.585f, -0.005f, -0.360f), new(0.0f, 0.300f, 5.140f),
+                    new(-1.600f, -0.270f, -1.160f), 0.030f, 0.50f, -10.5f, 168.0f, 31.0f);
                 return true;
             case "pe2":
                 anchors = new(new(-8.568f, 0.550f, 0.400f), new(8.568f, 0.550f, 0.400f), new(0.0f, 0.500f, 8.285f),

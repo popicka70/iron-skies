@@ -650,7 +650,7 @@ public static class SpitfireCockpitMotionModel
             "wellington-bx" => (-0.310f, 0.450f, -5.920f),
             "ju52-3m" => (-0.310f, 1.290f, -2.160f),
             "la5fn" => (0.0f, 0.785f, 1.160f),
-            "yak3" => (0.0f, 0.680f, 0.820f),
+            "yak3" => (0.0f, 0.680f, 0.295f),
             "pe2" => (0.000f, 1.045f, -2.080f),
             _ => (0.0f, 0.720f, 0.05f),
         };
