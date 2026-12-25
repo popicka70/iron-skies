@@ -50,6 +50,13 @@ class RunGatesTests(unittest.TestCase):
         )
         self.assertEqual(proc.returncode, 2)
 
+    def test_every_script_has_a_committed_uid(self) -> None:
+        body = RUN_GATES.read_text(encoding="utf-8")
+        start = body.index("missing_uids() {")
+        function = body[start:body.index("\n}\n", start) + 3]
+        out = subprocess.run(["bash", "-c", function + "missing_uids"], cwd=ROOT, capture_output=True, text=True)
+        self.assertEqual((out.returncode, out.stdout), (0, ""))
+
     def test_classify_docs_only(self) -> None:
         self.assertEqual(_classify([]), ["docs"])
         self.assertEqual(_classify(["README.md", "docs/wiki/INDEX.md"]), ["docs"])
