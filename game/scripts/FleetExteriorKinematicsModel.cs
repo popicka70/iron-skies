@@ -185,7 +185,7 @@ public static class FleetExteriorKinematicsModel
             or "fw190-a8" or "fw190-d9" or "halifax-b3" or "he111-h16"
             or "ju52-3m" or "ju88-a4" or "lancaster-b1" or "me262-a1a"
             or "mosquito-fb6" or "p38j" or "p47b" or "p47d-25" or "p51d-25"
-            or "hurricane-mk2b" or "spitfire-mk14" or "spitfire-mk2a" or "tempest-v" or "typhoon-1b" or "wellington-bx" or "ho229-v3" or "me163-b1a" => true,
+            or "hurricane-mk2b" or "yak9" or "spitfire-mk14" or "spitfire-mk2a" or "tempest-v" or "typhoon-1b" or "wellington-bx" or "ho229-v3" or "me163-b1a" => true,
         _ => false,
     };
 
@@ -649,6 +649,23 @@ public static class FleetExteriorKinematicsModel
         flapLeft: H(0.9875f, -0.0577f, 0.1465f),
         flapMaxDeg: 80.0f);
 
+    // Yakovlev Yak-9D (exact plane-bisected Frise ailerons & 55 deg split flaps -> Pivot = Vec3F.Zero,
+    // slanted sternpost rudder hinge, sliding glasshouse hood +0.56 m, ventral RadiatorFlap).
+    private static readonly KinematicsProfile ProfileYak9 = BuildProfile(
+        aileronUpDeg: 22.0f, aileronDownDeg: 18.0f,
+        elevatorUpDeg: 26.0f, elevatorDownDeg: 22.0f,
+        rudderMaxDeg: 26.0f,
+        hasTwinRudder: false,
+        slidingCanopyTravelM: 0.56f,
+        aileronLeft: H(0.9745f, -0.0992f, 0.2013f),
+        elevatorLeft: H(1.0f, 0.0f, 0.0f),
+        rudderLeftOrSingle: H(0.0f, 0.9917f, -0.1284f),
+        radiator: new RadiatorSpec(true, true, 28.0f, H(1.0f, 0.0f, 0.0f)),
+        mainWheelLeft: W(0.325f),
+        thirdWheel: W(0.150f),
+        flapLeft: H(0.9795f, -0.0942f, 0.1778f),
+        flapMaxDeg: 55.0f);
+
     // Supermarine Spitfire Mk IIa (verified rear-sliding hood +0.52 m, reworked midspan
     // hinge origins -> Pivot = Vec3F.Zero, 85 deg pneumatic split flaps, Frise +26/-18 deg).
     private static readonly KinematicsProfile ProfileSpitfireMk2a = BuildProfile(
@@ -825,6 +842,7 @@ public static class FleetExteriorKinematicsModel
         "p47d-25" => ProfileP47d,
         "p51d-25" => ProfileP51d,
         "hurricane-mk2b" => ProfileHurricaneMk2b,
+        "yak9" => ProfileYak9,
         "spitfire-mk2a" => ProfileSpitfireMk2a,
         "spitfire-mk14" => ProfileSpitfireMk14,
         "tempest-v" => ProfileTempest,

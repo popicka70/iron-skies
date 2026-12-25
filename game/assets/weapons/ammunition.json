@@ -645,6 +645,108 @@
       "selfDestructS": 0.0,
       "damageScale": 0.90,
       "source": "Luftwaffe 20x80mmRB Pzsprgr. / Pzbrgr. AP-I (MG FF/M, 115 g, 600 m/s)."
+    },
+    {
+      "id": "20mm-shvak-oz-hei",
+      "caliberMm": 20.0,
+      "massKg": 0.0960,
+      "dragFactorM2PerKg": 0.00175,
+      "kind": "hei",
+      "penetrationMmRha": 7.0,
+      "explosiveMassKg": 0.0037,
+      "blastRadiusM": 0.65,
+      "incendiary": true,
+      "tracerColor": "none",
+      "tracerIgnitionDelayS": 0.0,
+      "tracerBurnS": 0.0,
+      "selfDestructS": 0.0,
+      "damageScale": 1.15,
+      "source": "Soviet 20x99mmR ShVAK OZ (Oskolochno-Zazhigatel'nyy) HEI (96 g shell, 2.8 g HE + 0.9 g incendiary, 815 m/s)."
+    },
+    {
+      "id": "20mm-shvak-ozt-heit",
+      "caliberMm": 20.0,
+      "massKg": 0.0965,
+      "dragFactorM2PerKg": 0.00175,
+      "kind": "hei",
+      "penetrationMmRha": 7.0,
+      "explosiveMassKg": 0.0028,
+      "blastRadiusM": 0.55,
+      "incendiary": true,
+      "tracerColor": "red",
+      "tracerIgnitionDelayS": 0.025,
+      "tracerBurnS": 2.00,
+      "selfDestructS": 0.0,
+      "damageScale": 1.05,
+      "source": "Soviet 20x99mmR ShVAK OZT HEI-T (96.5 g shell, ~2.8 g HE-I + red tracer, 815 m/s)."
+    },
+    {
+      "id": "20mm-shvak-bz-api",
+      "caliberMm": 20.0,
+      "massKg": 0.0960,
+      "dragFactorM2PerKg": 0.00168,
+      "kind": "api",
+      "penetrationMmRha": 20.0,
+      "explosiveMassKg": 0.0,
+      "blastRadiusM": 0.0,
+      "incendiary": true,
+      "tracerColor": "none",
+      "tracerIgnitionDelayS": 0.0,
+      "tracerBurnS": 0.0,
+      "selfDestructS": 0.0,
+      "damageScale": 1.00,
+      "source": "Soviet 20x99mmR ShVAK BZ (Broneboyno-Zazhigatel'nyy) AP-I (96 g, 20 mm RHA at 100 m, 815 m/s)."
+    },
+    {
+      "id": "127-ub-b32-api",
+      "caliberMm": 12.7,
+      "massKg": 0.0483,
+      "dragFactorM2PerKg": 0.00142,
+      "kind": "api",
+      "penetrationMmRha": 20.0,
+      "explosiveMassKg": 0.0,
+      "blastRadiusM": 0.0,
+      "incendiary": true,
+      "tracerColor": "none",
+      "tracerIgnitionDelayS": 0.0,
+      "tracerBurnS": 0.0,
+      "selfDestructS": 0.0,
+      "damageScale": 1.05,
+      "source": "Soviet 12.7x108mm Berezin UB B-32 AP-I (48.3 g, ~20 mm RHA at 100 m, 850 m/s)."
+    },
+    {
+      "id": "127-ub-mdz-hei",
+      "caliberMm": 12.7,
+      "massKg": 0.0410,
+      "dragFactorM2PerKg": 0.00158,
+      "kind": "hei",
+      "penetrationMmRha": 6.0,
+      "explosiveMassKg": 0.0020,
+      "blastRadiusM": 0.45,
+      "incendiary": true,
+      "tracerColor": "none",
+      "tracerIgnitionDelayS": 0.0,
+      "tracerBurnS": 0.0,
+      "selfDestructS": 0.0,
+      "damageScale": 1.25,
+      "source": "Soviet 12.7x108mm Berezin UB MDZ instant-action HEI (41 g, ~2 g PETN/incendiary, 850 m/s)."
+    },
+    {
+      "id": "127-ub-bzt-apit",
+      "caliberMm": 12.7,
+      "massKg": 0.0440,
+      "dragFactorM2PerKg": 0.00148,
+      "kind": "api",
+      "penetrationMmRha": 16.0,
+      "explosiveMassKg": 0.0,
+      "blastRadiusM": 0.0,
+      "incendiary": true,
+      "tracerColor": "red",
+      "tracerIgnitionDelayS": 0.020,
+      "tracerBurnS": 2.00,
+      "selfDestructS": 0.0,
+      "damageScale": 1.00,
+      "source": "Soviet 12.7x108mm Berezin UB BZT-44 API-T (44 g, red tracer, 850 m/s)."
     }
   ],
   "belts": [
@@ -722,6 +824,16 @@
       "id": "lw-mgff",
       "rounds": [ "20mm-mgff-minengeschoss", "20mm-mgff-minengeschoss", "20mm-mgff-heit-sd", "20mm-mgff-api" ],
       "source": "Luftwaffe 20x80mmRB MG FF/M 30-rd drum mix (2x M-Geschoss, HEI-T Zerleger, AP-I)."
+    },
+    {
+      "id": "vvs-shvak",
+      "rounds": [ "20mm-shvak-oz-hei", "20mm-shvak-bz-api", "20mm-shvak-ozt-heit" ],
+      "source": "1944 VVS 20 mm ShVAK fighter cannon belt (OZ HEI, BZ AP-I, OZT HEI-T red tracer)."
+    },
+    {
+      "id": "vvs-ub-127",
+      "rounds": [ "127-ub-b32-api", "127-ub-mdz-hei", "127-ub-b32-api", "127-ub-bzt-apit" ],
+      "source": "1944 VVS 12.7 mm Berezin UB heavy MG belt (B-32 AP-I, MDZ HEI, B-32 AP-I, BZT-44 API-T)."
     }
   ]
 }

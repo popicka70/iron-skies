@@ -9,7 +9,7 @@ namespace IronSkies.Game;
 /// <summary>Render-only telemetry for individual fighter instrument fits.</summary>
 internal sealed class FighterCockpit
 {
-    private enum Fit { Bf109, Bf109K4, Komet, Fw190, Fw190D9, Mustang, Thunderbolt, Typhoon, Me262, Lightning, Mosquito, Wellington, Bf110, Ar234, Havoc, Ju88, Mitchell, Marauder, He111, Skytrain, Fortress, Liberator, Lancaster, Halifax, TanteJu }
+    private enum Fit { Bf109, Bf109K4, Komet, Fw190, Fw190D9, Mustang, Thunderbolt, Typhoon, Me262, Lightning, Mosquito, Wellington, Bf110, Ar234, Havoc, Ju88, Mitchell, Marauder, He111, Skytrain, Fortress, Liberator, Lancaster, Halifax, TanteJu, VvsFighter }
 
     private static readonly double[] SpeedMarks = [100, 150, 200, 300, 400, 500, 600, 700, 750];
     private static readonly float[] SpeedAngles = [-144, -132, -110, -60, -8, 44, 94, 132, 150];
@@ -159,6 +159,7 @@ internal sealed class FighterCockpit
         {
             "bf109-f2" => (Fit.Bf109, "Bf 109 F-2"),
             "hurricane-mk2b" => (Fit.Typhoon, "Hurricane Mk IIb"),
+            "yak9" => (Fit.VvsFighter, "Yak-9D"),
             "bf109-g6" => (Fit.Bf109, "Bf 109 G-6"),
             "bf109-k4" => (Fit.Bf109K4, "Bf 109 K-4"),
             "fw190-a8" => (Fit.Fw190, "Fw 190 A-8"),
@@ -200,6 +201,7 @@ internal sealed class FighterCockpit
         string[] required = fit switch
         {
             Fit.Bf109 or Fit.Bf109K4 or Fit.Komet => [.. CommonMovingNodes, .. Bf109K4MovingNodes],
+            Fit.VvsFighter => [.. CommonMovingNodes, .. Bf109MovingNodes],
             Fit.Mustang => [.. CommonMovingNodes, .. MustangMovingNodes],
             Fit.Thunderbolt => [.. CommonMovingNodes, .. ThunderboltMovingNodes],
             Fit.Typhoon => [.. CommonMovingNodes, .. TyphoonMovingNodes],
@@ -655,6 +657,7 @@ internal sealed class FighterCockpit
             Fit.Typhoon => Linear((sim.ManifoldPressureInHg - 29.92126) * 0.491154, -4, 20),
             Fit.Fw190D9 => Linear(sim.ManifoldPressureInHg * (3386.389 / 98066.5), 0.5, 2.5),
             Fit.Bf109K4 => Interpolate(sim.ManifoldPressureInHg * (3386.389 / 98066.5), K4BoostMarks, K4BoostAngles),
+            Fit.VvsFighter => Linear(sim.ManifoldPressureInHg * 25.4, 300, 1200),
             _ => Linear(sim.ManifoldPressureInHg * (3386.389 / 98066.5), 0.6, 1.8),
         });
         SetAngle("NeedleOilTemp", Linear(sim.OilC, 0, fw190 ? 130 : 120));
@@ -692,9 +695,9 @@ internal sealed class FighterCockpit
             {
                 SetAngle("NeedleTurn", Linear(sim.State.AngularVelocityBody.Z, -0.10472, 0.10472, -45, 45));
             }
-            if (_fit is Fit.Bf109 or Fit.Bf109K4 or Fit.Mustang)
+            if (_fit is Fit.Bf109 or Fit.Bf109K4 or Fit.Mustang or Fit.VvsFighter)
             {
-                SetAngle("NeedleCoolant", Linear(sim.CoolantC, us ? 0 : 40, 140));
+                SetAngle("NeedleCoolant", Linear(sim.CoolantC, us || _fit == Fit.VvsFighter ? 0 : 40, 140));
             }
         }
     }

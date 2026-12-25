@@ -42,6 +42,7 @@ public sealed partial class DamageDecals : Node3D
         _anchors.AddRange(aircraftId switch
         {
             "hurricane-mk2b" => SpitfireMk14Anchors(),
+            "yak9" => Bf109Anchors(),
             "spitfire-mk2a" => SpitfireMk14Anchors(),
             "bf109-f2" => Bf109Anchors(),
             "bf109-g6" => Bf109Anchors(),

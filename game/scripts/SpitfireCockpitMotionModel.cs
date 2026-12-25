@@ -413,9 +413,11 @@ public static class SpitfireCockpitMotionModel
         "mosquito-fb6", "lancaster-b1", "halifax-b3", "wellington-bx",
         // USAAF (10)
         "p51d-25", "p47b", "p47d-25", "p38j", "a20g", "b25j", "b26b", "b17g", "b24j", "c47",
-        // Luftwaffe (10)
+        // Luftwaffe (13)
         "bf109-f2", "bf109-g6", "bf109-k4", "fw190-a8", "fw190-d9", "bf110-g4",
         "ju88-a4", "he111-h16", "ju52-3m", "me262-a1a", "ar234-b2", "ho229-v3", "me163-b1a",
+        // VVS (1)
+        "yak9",
     ];
 
     public enum CockpitLightingNation
@@ -423,6 +425,7 @@ public static class SpitfireCockpitMotionModel
         Raf = 0,
         UsaAf = 1,
         Luftwaffe = 2,
+        Vvs = 3,
     }
 
     public readonly record struct NightRgb(float R, float G, float B)
@@ -528,7 +531,22 @@ public static class SpitfireCockpitMotionModel
         NightBounceTint: new NightRgb(0.22f, 0.26f, 0.40f),
         ReflectorNightDimMax: 0.48f);
 
-    /// <summary>Maps any of the 26 fleet aircraft IDs to its historical cockpit lighting nation.</summary>
+    // VVS: Soviet UV/blue-violet rheostat flood (UFO-4A) + radium-green luminescent dial markings
+    // and pointers on matte black metric instruments.
+    private static readonly CockpitNightLightingProfile VvsNightProfile = new(
+        Nation: CockpitLightingNation.Vvs,
+        FloodColor: new NightRgb(0.42f, 0.56f, 0.88f),
+        FloodMaxEnergy: 0.44f,
+        DialLumeColor: new NightRgb(0.66f, 0.96f, 0.68f),
+        DialLumeMaxEnergy: 0.94f,
+        NeedleLumeColor: new NightRgb(0.74f, 1.00f, 0.72f),
+        NeedleLumeMaxEnergy: 0.60f,
+        HorizonLumeColor: new NightRgb(0.66f, 0.94f, 0.66f),
+        HorizonLumeMaxEnergy: 0.72f,
+        NightBounceTint: new NightRgb(0.20f, 0.25f, 0.36f),
+        ReflectorNightDimMax: 0.48f);
+
+    /// <summary>Maps any of the fleet aircraft IDs to its historical cockpit lighting nation.</summary>
     public static CockpitLightingNation GetNightLightingNation(string? aircraftId) =>
         aircraftId switch
         {
@@ -541,6 +559,8 @@ public static class SpitfireCockpitMotionModel
             "bf109-f2" or "bf109-g6" or "bf109-k4" or "fw190-a8" or "fw190-d9" or "bf110-g4"
                 or "ju88-a4" or "he111-h16" or "ju52-3m" or "me262-a1a" or "ar234-b2" or "ho229-v3" or "me163-b1a"
                 => CockpitLightingNation.Luftwaffe,
+            "yak9"
+                => CockpitLightingNation.Vvs,
             _ => CockpitLightingNation.Raf,
         };
 
@@ -550,6 +570,7 @@ public static class SpitfireCockpitMotionModel
         {
             CockpitLightingNation.UsaAf => UsaAfNightProfile,
             CockpitLightingNation.Luftwaffe => LuftwaffeNightProfile,
+            CockpitLightingNation.Vvs => VvsNightProfile,
             _ => RafNightProfile,
         };
 
@@ -591,6 +612,7 @@ public static class SpitfireCockpitMotionModel
             // Spitfire IX: on the reflector centre (was 0.720), so the reticle ring clears the
             // windscreen deck fairing; Spitfire XIV: shifted forward (+0.255 m) & lowered to match lowered sill.
             "hurricane-mk2b" => (0.0f, 0.920f, 0.02f),
+            "yak9" => (0.0f, 0.720f, 0.400f),
             "spitfire-mk2a" => (0.0f, 0.731f, 0.05f),
             "spitfire-mk9" => (0.0f, 0.731f, 0.05f),
             "spitfire-mk14" => (0.0f, 0.680f, -0.205f),
@@ -678,6 +700,7 @@ public static class SpitfireCockpitMotionModel
 
             case "spitfire-mk14":
             case "p47b":
+            case "yak9":
                 return new CockpitLightPlacement(
                     BounceX: 0.0f, BounceY: ey + 0.075f, BounceZ: ez + 0.12f, BounceRange: 1.55f,
                     FloodX: ex, FloodY: ey - 0.17f, FloodZ: ez - 0.18f, FloodRange: 1.55f,

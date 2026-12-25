@@ -16,8 +16,8 @@ public sealed class BallisticsAndBeltsTests
     public void AmmunitionCatalogue_LoadsAllCartridgesAndBelts()
     {
         AmmunitionCatalogue catalogue = LoadCatalogue();
-        Assert.Equal(38, catalogue.AmmunitionCount);
-        Assert.Equal(15, catalogue.BeltCount);
+        Assert.Equal(44, catalogue.AmmunitionCount);
+        Assert.Equal(17, catalogue.BeltCount);
 
         Assert.True(catalogue.TryGetBelt("raf-hispano-1944", out BeltDefinition hispano));
         Assert.Equal(4, hispano.Rounds.Length);
@@ -70,6 +70,13 @@ public sealed class BallisticsAndBeltsTests
         Assert.Equal(7.62, shkasBall.CaliberMm);
         Assert.True(catalogue.TryGetAmmunition("762-shkas-api", out AmmunitionDefinition shkasApi));
         Assert.True(shkasApi.Incendiary);
+
+        Assert.True(catalogue.TryGetBelt("vvs-shvak", out BeltDefinition shvak));
+        Assert.Equal(3, shvak.Rounds.Length);
+        Assert.Equal(20.0, shvak.Rounds[0].CaliberMm);
+        Assert.True(catalogue.TryGetBelt("vvs-ub-127", out BeltDefinition ub127));
+        Assert.Equal(4, ub127.Rounds.Length);
+        Assert.Equal(12.7, ub127.Rounds[0].CaliberMm);
     }
 
     [Fact]
