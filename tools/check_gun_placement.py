@@ -71,6 +71,8 @@ _AFT_ONLY_MOUNTS = {
     ("a20g", "ventral"),
     ("pe2", "dorsal"),
     ("pe2", "ventral"),
+    ("il4", "dorsal"),
+    ("il4", "ventral"),
 }
 
 
