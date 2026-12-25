@@ -21,6 +21,7 @@ public sealed class MultiEngineTests
     [Theory]
     [InlineData("hurricane-mk2b", 0x3C46004E7C49CC57UL)]
     [InlineData("yak9", 0xC97E47E8553E00B6UL)]
+    [InlineData("yak1", 0x33AE01459D839CA2UL)]
     [InlineData("spitfire-mk2a", 0x780DAC28F2AE9EEBUL)]
     [InlineData("spitfire-mk9", 0x4D021F625C6EFEABUL)]
     [InlineData("bf109-f2", 0x80D872C982F2525AUL)]

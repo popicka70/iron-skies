@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-24
+updated: 2026-12-25
 covers:
   - "src/IronSkies.FlightModel/Atmosphere/**"
   - "game/scripts/World/VolumetricCloud*.cs"
@@ -26,6 +26,7 @@ related_specs:
   - "0085"
   - "0086"
   - "0087"
+  - "0117"
 ---
 
 # Weather, Monthly Continental Maps & Volumetric Clouds
@@ -35,7 +36,7 @@ Schema, runtime architecture, and visual invariants for drop-in European weather
 ## Non-Negotiable Invariants
 
 - **External drop-in presets without rebuild:** Weather JSON files under `game/assets/weather/presets/` (standard + `monthly/`) load dynamically; content creators can add presets without recompiling. Absent optional keys (`visibilityKm`, `hazeTopM`, regions) keep the baseline output bit-identical.
-- **Authoritative multiplayer weather sync:** In online sorties, the server sends preset, seed and its weather time with `WeatherNetProtocol` (type 25, version 8, at most 24 KiB), and clients use it rather than their local launcher preset. Raise `WeatherNetProtocol.Version` when the layout changes **or** when the same message gives another sky or wind; the client refuses other versions. Online code uses `WeatherTimeSec`, never its own tick count.
+- **Authoritative multiplayer weather sync:** In online sorties, the server sends preset, seed and its weather time with `WeatherNetProtocol` (type 25, version 9, at most 24 KiB; decodes legacy v1–v8 replays/sessions), and clients use it rather than their local launcher preset. Raise `WeatherNetProtocol.Version` when the layout changes **or** when the same message gives another sky or wind; the client refuses other versions. Online code uses `WeatherTimeSec`, never its own tick count.
 - **Cloud light is calculated, never tinted (spec 0084):** extinction from the catalogue, light of sun, sky and ground from `AtmosphereFrame`, scattering fitted to `tools/cloud_light_reference`. No storm colour, powder or exposure constant in `volumetric_clouds_*.glsl*`; a wrong picture is a wrong depth or a wrong shape.
 - **A storm tower is not a cylinder (spec 0086):** outline, turrets and taper come from `InsideTower` in `CloudFieldModel.Storms.cs`; the shader reads the same `TowerRim` / `TowerReach` / `TowerUnitM` (`vc_tower_inset`), and a test compares them. `InsideTower` must stay a **true distance** from the rim: where it rises faster, slope and heads shrink and a plain wall is left. In `CloudMapCache` a tower also keeps the texels up to `RimReach` outside of its rim; otherwise small clouds beside it cut its heads off along the texel edges. A dome made for small cumulus leans in by only 200 m and looks like a wall on an 8 km storm. Where the cloud map changes from one layer to another, heights must go on smoothly (the anvil continues over the tower), or the interpolation hangs a curtain there.
 - **Cloud shadows know the height (spec 0084):** two maps (`VolumetricCloudModel.ShadowWindow`: 24.6 km, 164 km) store what a ray to the sun meets, by its foot at sea level. World shaders read them only through `cloud_shadow_map.gdshaderinc` / `direct_sun.gdshaderinc`. Clouds block only the direct sun.
@@ -44,7 +45,8 @@ Schema, runtime architecture, and visual invariants for drop-in European weather
 
 ## Owner Feedback & Lessons Learned
 
-- **Regional continental weather vs tiny maps (spec 0024):** Simplified theatre-wide presets come first on small theatres (e.g. `normandy-1944`); every theatre also offers the rich, semi-fictional continental weather systems modeled after Windy (fronts, thunderstorms, wind gradients, rain/snowstorm cells, visibility) including **36 monthly ERA5-grounded presets** (`01`–`12`, 3 synoptic regimes per month).
+- **Regional continental weather vs tiny maps (specs 0024, 0117):** Simplified theatre-wide presets come first on small theatres (e.g. `normandy-1944`); every theatre also offers the rich continental weather systems modeled after Windy (fronts, thunderstorms, wind gradients, rain/snowstorm cells, visibility) including **96 monthly ERA5-grounded presets** (`01`–`12`, 8 synoptic regimes per month — 36 legacy v2 + 60 expanded v3 presets covering all 18 cloud types).
+- **Semi-dynamic predefined presets (spec 0117):** `preset:<id>:seed=N[:constant]` (`PresetWeatherCode`, `PresetWeatherGenerator`, `RegionalWeatherDynamics`) generates deterministic seeded synoptic variations and continuous flight-time evolution (advection, intensity breathing, wind veer, solar diurnal heating & fog burn-off for regional presets; 5-key 12h `WeatherTimeline` for uniform presets) anchored to any predefined or drop-in preset. Plain `<id>` presets keep `Dynamics.IsActive == false` and stay bit-identical. Launcher Single Player & Host & Play expose `Semi-dynamic`, `Other weather`, `Weather changes`, and `Forecast: Now / +2h / +4h` (`WeatherMapPreview.TimeControls.cs`).
 - **Forecast-grade continental weather maps (spec 0058):** `WeatherMapPreview` renders a `104×72` grid over Public Domain Natural Earth 110 m land polygons (`EuropeanCoastlinesData`, 8 polygons / 454 vertices, skipping clip-frame boundary segments), continuous MSLP 4 hPa isobars with pill labels, WMO cold/warm/occluded front curves matching `SynopticFieldModel` spiral math, RK2 wind streamlines, WMO wind barbs, and Meteosat/MODIS-style satellite cloud shading.
 - **Real 3D translucent clouds instead of flat grey fog (spec 0028, 0058):** Owner rejected uniform grey haze and shimmering/poorly-occluded clouds. Clouds must be true semi-transparent 3D objects with distinct genus shapes (St/Ns, Sc, Cu, welded Cb + downwind-sheared anvil, As/Ac, flow-aligned Ci/Cc/Cs), move with wind, cast shadows on terrain below, fully occlude ground/rivers, and yield unobstructed blue-sky views once climbing above tops.
 - **Visibility & aerial perspective:** Weather presets drive atmospheric fog (`sigma = 3.912 / V`) and the polar `FarTerrainLod` outer band (30 km in storms up to 200 km in clear high-altitude air).
@@ -77,13 +79,13 @@ Schema, runtime architecture, and visual invariants for drop-in European weather
 
 ## Key Entry Points
 
-- Weather data, synoptic model & sampler: `src/IronSkies.FlightModel/Atmosphere/RegionalWeatherMap.cs`, `SynopticFieldModel.cs`, `game/assets/weather/presets/`, `data/weather/` (`era5_synoptic_patterns.json`, `europe_coastlines_ne110m.json`)
+- Weather data, synoptic model & sampler: `src/IronSkies.FlightModel/Atmosphere/RegionalWeatherMap.cs`, `SynopticFieldModel.cs`, `RegionalWeatherDynamics.cs`, `PresetWeatherGenerator.cs`, `game/assets/weather/presets/`, `tools/weather_presets/`, `data/weather/` (`era5_synoptic_patterns.json`, `europe_coastlines_ne110m.json`)
 - Cloud types: `game/assets/weather/catalog/cloud-types.json`, `CloudTypes.cs` (ids, mapping of old layers), `CloudTypeCatalog.cs`, `CloudLayerDetail.cs`, `WeatherProfile.cs`, `WeatherPresetLoader.Layers.cs`, [`cloud-type-properties.md`](../research/cloud-type-properties.md)
 - Situations: `Atmosphere/WeatherSituation.cs`, `WeatherGenerator.cs`, `WeatherTimeline.cs`, `WeatherClimate.cs`, `WeatherOutlook.cs`; `game/scripts/World/WeatherSituations.cs`, `game/assets/weather/situations/`, `climate/stations.json` (`tools/build_weather_climate.py`)
 - AI cloud sight: `src/IronSkies.FlightModel/Ai/WeatherCloudLineOfSight.cs`; shared cloud model: `Atmosphere/CloudFieldModel.cs` (`.Storms.cs`, `.Rain.cs`, `.Lightning.cs`, `.Ground.cs`), `ValleyFloorMap.cs` (`tools/build_valley_floors.py`), `LightningWatch.cs`, `CloudPattern.cs`
 - Effects on aircraft: `Atmosphere/CloudFieldModel.LocalAir.cs`, `LocalAirSampler.cs`, `Dynamics/IcingModel.cs`, `AircraftSimulator.Weather.cs`, `Aircraft/RunwayCondition.cs`; `game/scripts/World/AircraftWeather.cs`, `Main.AircraftWeather.cs`, `Net/NetworkServer.Weather.cs`
 - Volumetric clouds & shadows: `src/IronSkies.FlightModel/Atmosphere/VolumetricCloudModel.cs`, `game/scripts/World/CloudFields.cs`, `CloudMapCache.cs`, `CloudMapTextures.cs`, `VolumetricCloudsCompositorEffect.cs` (`.Uniforms.cs`, `.Shadows.cs`), `game/assets/shaders/volumetric_cloud_overlay.gdshaderinc`, `volumetric_clouds_*.glsl*`
-- Weather forecast map UI: `src/IronSkies.FlightModel/Atmosphere/WeatherMapPreviewModel.cs`, `WeatherMapForecastGeometry.cs`, `EuropeanCoastlinesData.cs`, `game/scripts/UI/WeatherMapPreview.cs` (`.ForecastOverlays.cs`), [`docs/weather-presets.md`](../weather-presets.md)
+- Weather forecast map UI: `src/IronSkies.FlightModel/Atmosphere/WeatherMapPreviewModel.cs`, `WeatherMapForecastGeometry.cs`, `EuropeanCoastlinesData.cs`, `game/scripts/UI/WeatherMapPreview.cs` (`.ForecastOverlays.cs`, `.TimeControls.cs`), [`docs/weather-presets.md`](../weather-presets.md)
 - Reference pattern fetcher: `tools/fetch_weather_patterns.py` (`reference-photos/weather/` git-ignored)
 
 ## Verification

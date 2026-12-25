@@ -70,6 +70,7 @@ case "$aircraft" in
   wellington-bx) hero="Wellington B Mk X" ;;
   pe2) hero="Petlyakov Pe-2FT" ;;
   hurricane-mk2b) hero="Hurricane Mk IIb" ;;
+  yak1) hero="Yakovlev Yak-1" ;;
   yak9) hero="Yak-9D" ;;
   il2m3) hero="Ilyushin Il-2M3" ;;
   spitfire-mk2a) hero="Spitfire Mk IIa" ;;
@@ -104,6 +105,7 @@ case "$aircraft" in
   la5fn) hero="Lavochkin La-5FN" ;;
   la7) hero="Lavochkin La-7" ;;
   yak3) hero="Yakovlev Yak-3" ;;
+  tu2) hero="Tupolev Tu-2S" ;;
 esac
 if [ -n "$hero" ]; then
   if ! grep -Fq "[cockpit] $hero 3D panel active" "$log" \

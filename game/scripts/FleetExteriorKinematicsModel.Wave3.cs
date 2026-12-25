@@ -70,6 +70,24 @@ public static partial class FleetExteriorKinematicsModel
         flapLeft: H(0.9858f, -0.1097f, 0.1275f),
         flapMaxDeg: 43.0f);
 
+    // Yakovlev Yak-1 (1941-42 early-war razorback; exact plane-bisected ailerons, flaps &
+    // elevators -> Pivot = Vec3F.Zero, slanted sternpost rudder, sliding framed greenhouse +0.56 m,
+    // ventral RadiatorFlap, 600x180 mm main wheels & 300x125 mm tailwheel).
+    private static readonly KinematicsProfile ProfileYak1 = BuildProfile(
+        aileronUpDeg: 22.0f, aileronDownDeg: 18.0f,
+        elevatorUpDeg: 26.0f, elevatorDownDeg: 22.0f,
+        rudderMaxDeg: 26.0f,
+        hasTwinRudder: false,
+        slidingCanopyTravelM: 0.56f,
+        aileronLeft: H(0.9644f, -0.1091f, 0.2407f),
+        elevatorLeft: H(0.9996f, 0.0f, 0.0279f),
+        rudderLeftOrSingle: H(0.0f, 0.9866f, -0.1629f),
+        radiator: new RadiatorSpec(true, true, 28.0f, H(1.0f, 0.0f, 0.0f)),
+        mainWheelLeft: W(0.300f),
+        thirdWheel: W(0.150f),
+        flapLeft: H(0.9772f, -0.0704f, 0.2005f),
+        flapMaxDeg: 55.0f);
+
     // Yakovlev Yak-9D (exact plane-bisected Frise ailerons & 55 deg split flaps -> Pivot = Vec3F.Zero,
     // slanted sternpost rudder hinge, sliding glasshouse hood +0.56 m, ventral RadiatorFlap).
     private static readonly KinematicsProfile ProfileYak9 = BuildProfile(
@@ -159,4 +177,22 @@ public static partial class FleetExteriorKinematicsModel
         thirdWheel: W(0.180f),
         flapLeft: H(0.9775f, -0.0663f, 0.2000f),
         flapMaxDeg: 40.0f);
+
+    // Tupolev Tu-2S (twin Shvetsov ASh-82FN fast medium/dive bomber; twin endplate vertical
+    // fins/rudders with vertical hinge at X=+-2.600 m, plane-bisected zero-pivot ailerons/flaps/
+    // elevators, concentric wheels at origin, fixed multi-pane greenhouse canopy).
+    private static readonly KinematicsProfile ProfileTu2 = BuildProfile(
+        aileronUpDeg: 22.0f, aileronDownDeg: 18.0f,
+        elevatorUpDeg: 25.0f, elevatorDownDeg: 20.0f,
+        rudderMaxDeg: 25.0f,
+        hasTwinRudder: true,
+        slidingCanopyTravelM: 0.0f,
+        aileronLeft: H(0.9896f, -0.0624f, 0.1299f),
+        elevatorLeft: H(1.0f, 0.0f, 0.0078f),
+        rudderLeftOrSingle: H(0.0f, 1.0f, 0.0f),
+        radiator: RadiatorSpec.None,
+        mainWheelLeft: W(0.500f),
+        thirdWheel: W(0.210f),
+        flapLeft: H(0.9881f, -0.0572f, 0.1424f),
+        flapMaxDeg: 45.0f);
 }
