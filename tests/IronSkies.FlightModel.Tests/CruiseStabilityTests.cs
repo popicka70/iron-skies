@@ -276,7 +276,7 @@ public sealed class CruiseStabilityTests
 
     private static double FindVmaxAtAltitude(AircraftDefinition d, double altM)
     {
-        double lo = 45.0, hi = 260.0;
+        double lo = 25.0, hi = 260.0;
         for (int iter = 0; iter < 50; iter++)
         {
             double v = 0.5 * (lo + hi);

@@ -49,7 +49,7 @@ public sealed class FleetEnvelopeTests
     public void Roster_ContainsAll26FlyableAircraft()
     {
         IReadOnlyList<string> ids = AllAircraftIds();
-        Assert.Equal(40, ids.Count);
+        Assert.Equal(41, ids.Count);
         foreach (string id in ids)
         {
             AircraftDefinition d = Load(id);
@@ -162,7 +162,7 @@ public sealed class FleetEnvelopeTests
         double nMaxSafe = qbar * d.WingAreaM2 * clMaxSafe / (d.MassKg * Isa.Gravity);
 
         bool isTransportOrBomber = id is "a20g" or "b17g" or "b24j" or "b25j" or "b26b"
-            or "c47" or "halifax-b3" or "he111-h16" or "ju52-3m" or "lancaster-b1";
+            or "c47" or "halifax-b3" or "he111-h16" or "ju52-3m" or "lancaster-b1" or "po2";
         double g3 = isTransportOrBomber
             ? System.Math.Min(2.2, System.Math.Max(1.6, 0.62 * nMaxSafe))
             : 3.0;
@@ -392,7 +392,7 @@ public sealed class FleetEnvelopeTests
         double clMaxFlaps = MaxCl(d, flaps: 1.0);
         double vStallFlaps = System.Math.Sqrt(
             2.0 * d.MassKg * Isa.Gravity / (Isa.SeaLevelDensityKgM3 * d.WingAreaM2 * clMaxFlaps));
-        double vTouchdown = System.Math.Max(vStallFlaps * 1.03, 22.0);
+        double vTouchdown = System.Math.Max(vStallFlaps * 1.03, 18.0);
         double vy = System.Math.Sqrt(vTouchdown * vTouchdown - 9.0);
 
         var settled = new AircraftSimulator(d, AircraftState.CreateOnGround(d, 0.0), FlatGround.Instance);
@@ -1146,7 +1146,7 @@ public sealed class FleetEnvelopeTests
 
     private static double FindVmaxAtAltitude(AircraftDefinition d, double altM)
     {
-        double lo = 45.0, hi = 260.0;
+        double lo = 25.0, hi = 260.0;
         for (int iter = 0; iter < 50; iter++)
         {
             double v = 0.5 * (lo + hi);

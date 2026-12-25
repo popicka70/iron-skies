@@ -88,6 +88,7 @@ public static class SingleMissionScenarioModel
     public const double ApproachThrottle = 0.45;
     public const double ApproachSpeedFactor = 1.35;
     public const double MinApproachSpeedMs = 50.0;
+    public const double MinLightAircraftApproachSpeedMs = 24.0;
     public const double MaxApproachSpeedMs = 76.0;
 
     /// <summary>Default stabilized final-approach flight-path angle in radians (~ −3.8°).</summary>
@@ -507,9 +508,12 @@ public static class SingleMissionScenarioModel
         double trimFloorMs = ComputeTrimmableApproachFloorMs(
             definition, ApproachFlaps, ApproachGearDown);
         double targetMs = DeterministicMath.Max(stallMs * ApproachSpeedFactor, trimFloorMs);
+        double minApproach = definition.VneIasMs < 80.0
+            ? MinLightAircraftApproachSpeedMs
+            : MinApproachSpeedMs;
         return DeterministicMath.Clamp(
             targetMs,
-            MinApproachSpeedMs,
+            minApproach,
             MaxApproachSpeedMs);
     }
 
@@ -662,7 +666,7 @@ public static class SingleMissionScenarioModel
         double east = thresholdEastMeters - distanceMeters * fwdE;
         double north = thresholdNorthMeters - distanceMeters * fwdN;
         double altitude = groundHeightMeters + aglMeters;
-        double clampedSpeed = DeterministicMath.Clamp(approachSpeedMs, MinApproachSpeedMs, MaxApproachSpeedMs);
+        double clampedSpeed = DeterministicMath.Clamp(approachSpeedMs, MinLightAircraftApproachSpeedMs, MaxApproachSpeedMs);
 
         return new FinalApproachSpawn(
             EastMeters: east,

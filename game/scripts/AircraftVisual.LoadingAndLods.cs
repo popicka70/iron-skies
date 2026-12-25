@@ -19,7 +19,7 @@ public sealed partial class AircraftVisual : Node3D
         {
             "Propeller", "PropellerL", "PropellerR", "PropellerL1", "PropellerR1",
             "PropellerL2", "PropellerR2", "PropBlade0", "PropBlade1", "PropBlade2", "PropBlade3",
-            "FlapL", "FlapR", "AileronL", "AileronR",
+            "FlapL", "FlapR", "AileronL", "AileronR", "AileronLowerL", "AileronLowerR",
             "ElevatorL", "ElevatorR", "Rudder", "RudderL", "RudderR",
             "DragRudderUpperL", "DragRudderUpperR", "DragRudderLowerL", "DragRudderLowerR",
             "GearMainL",

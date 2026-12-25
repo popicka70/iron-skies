@@ -74,7 +74,7 @@ internal sealed class EngineSoundData
     {
         int expected = Layout switch
         {
-            "v12" => 12, "h24" => 24, "radial9" => 9, "radial14" => 14, "radial18" => 18,
+            "v12" => 12, "h24" => 24, "radial5" => 5, "radial9" => 9, "radial14" => 14, "radial18" => 18,
             "inline" => Cylinders, "jet" or "rocket" => 0, _ => -1,
         };
         if (IsJet)

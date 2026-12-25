@@ -258,7 +258,8 @@ public sealed class SinglePlayerMissionSettingsTests
                 double rho = DeterministicMath.Max(Isa.Sample(altM).DensityKgM3, 0.22);
                 double stallTas = cleanStallSl * DeterministicMath.Sqrt(SingleMissionScenarioModel.SeaLevelAirDensityKgM3 / rho);
 
-                Assert.True(double.IsFinite(tas) && tas > 40.0,
+                double minTas = def.VneIasMs < 80.0 ? 28.0 : 40.0;
+                Assert.True(double.IsFinite(tas) && tas > minTas,
                     $"{def.Id} @ {altM:0}m: invalid TAS {tas}");
                 Assert.True(tas > stallTas * 1.10,
                     $"{def.Id} @ {altM:0}m: TAS {tas:F1} m/s lacks margin above stall TAS {stallTas:F1} m/s");

@@ -207,6 +207,7 @@ internal sealed class FighterCockpit
             "yak9" => (Fit.VvsFighter, "Yakovlev Yak-9D"),
             "yak3" => (Fit.VvsFighter, "Yakovlev Yak-3"),
             "il2m3" => (Fit.VvsFighter, "Ilyushin Il-2M3"),
+            "po2" => (Fit.VvsFighter, "Polikarpov Po-2"),
             "pe2" => (Fit.VvsTwin, "Petlyakov Pe-2FT"),
             _ => throw new ArgumentOutOfRangeException(nameof(aircraftId), aircraftId, "No fighter cockpit fit"),
         };
@@ -270,7 +271,7 @@ internal sealed class FighterCockpit
 
         MeshInstance3D? Mesh(string name) => root.FindChild(name, true, false) as MeshInstance3D;
         var rearArmour = Mesh("RearArmourPane");
-        bool fixedGear = fit is Fit.TanteJu or Fit.Ju87;
+        bool fixedGear = fit is Fit.TanteJu or Fit.Ju87 || aircraftId == "po2";
         var gearUpMesh = Mesh("GearUp");
         var gearDownLeft = Mesh("GearDownLeft");
         var gearDownRight = Mesh("GearDownRight");
@@ -304,7 +305,8 @@ internal sealed class FighterCockpit
             SetPassiveGlazing(rearArmour, passiveGlass, 0.038f, 1);
         }
         SetPassiveGlazing(gauges, passiveGlass, 0.013f, 1);
-        if (fit is Fit.Ar234 or Fit.He111 or Fit.Skytrain or Fit.Fortress or Fit.Liberator or Fit.Lancaster or Fit.Halifax or Fit.Wellington or Fit.TanteJu)
+        if (fit is Fit.Ar234 or Fit.He111 or Fit.Skytrain or Fit.Fortress or Fit.Liberator or Fit.Lancaster or Fit.Halifax or Fit.Wellington or Fit.TanteJu
+            || aircraftId == "po2")
         {
             // Unarmed transport / heavy or glazed-nose bomber without forward fixed guns: keep eye-line reference quad hidden at runtime.
             reflector.Visible = false;

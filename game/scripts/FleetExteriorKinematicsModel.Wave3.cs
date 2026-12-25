@@ -142,4 +142,22 @@ public static partial class FleetExteriorKinematicsModel
         thirdWheel: W(0.180f),
         flapLeft: H(0.9775f, -0.0663f, 0.2000f),
         flapMaxDeg: 40.0f);
+
+    // Polikarpov Po-2 (U-2VS "Night Witches"): open-cockpit biplane with linked upper/lower
+    // wing ailerons (zero-pivot measured axes), horn-balanced rudder, fixed 700x150 main wheels
+    // (0.345 m), wooden tail skid (WheelSpec.Disabled), and no wing flaps (flapMaxDeg = 0).
+    private static readonly KinematicsProfile ProfilePo2 = BuildProfile(
+        aileronUpDeg: 24.0f, aileronDownDeg: 18.0f,
+        elevatorUpDeg: 28.0f, elevatorDownDeg: 24.0f,
+        rudderMaxDeg: 30.0f,
+        hasTwinRudder: false,
+        slidingCanopyTravelM: 0.0f,
+        aileronLeft: H(0.9998f, -0.0202f, -0.0084f),
+        elevatorLeft: H(1.0f, 0.0f, 0.0f),
+        rudderLeftOrSingle: H(0.0f, 1.0f, 0.0f),
+        radiator: RadiatorSpec.None,
+        mainWheelLeft: W(0.345f),
+        thirdWheel: WheelSpec.Disabled,
+        flapLeft: H(1.0f, 0.0f, 0.0f),
+        flapMaxDeg: 0.0f);
 }

@@ -340,7 +340,7 @@ public sealed class LandingAndGroundTests
         double clMaxFlaps = MaxCl(d, flaps: 1.0);
         double vStallFlaps = System.Math.Sqrt(
             2.0 * d.MassKg * Isa.Gravity / (Isa.SeaLevelDensityKgM3 * d.WingAreaM2 * clMaxFlaps));
-        double vTouchdown = System.Math.Max(vStallFlaps * 1.03, 22.0);
+        double vTouchdown = System.Math.Max(vStallFlaps * 1.03, 15.0);
         double vy = System.Math.Sqrt(vTouchdown * vTouchdown - 9.0);
 
         // Compute settled 3-point pitch from ground contact.

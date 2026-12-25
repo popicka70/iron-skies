@@ -129,7 +129,7 @@ public sealed class SingleMissionScenarioTests
         string[] aircraftFiles = Directory.GetFiles(AircraftRootDir, "aircraft.json", SearchOption.AllDirectories)
             .OrderBy(p => p, StringComparer.Ordinal)
             .ToArray();
-        Assert.Equal(40, aircraftFiles.Length);
+        Assert.Equal(41, aircraftFiles.Length);
 
         foreach (string file in aircraftFiles)
         {
@@ -137,11 +137,14 @@ public sealed class SingleMissionScenarioTests
             double stallMs = SingleMissionScenarioModel.ComputeFlappedStallSpeedMs(def);
             double approachMs = SingleMissionScenarioModel.ComputeApproachSpeedMs(def);
 
-            Assert.True(double.IsFinite(stallMs) && stallMs > 20.0,
+            Assert.True(double.IsFinite(stallMs) && stallMs > 14.0,
                 $"{def.Id}: invalid stall speed {stallMs}");
             Assert.True(double.IsFinite(approachMs),
                 $"{def.Id}: non-finite approach speed");
-            Assert.InRange(approachMs, 50.0, 76.0);
+            double minApproach = def.VneIasMs < 80.0
+                ? SingleMissionScenarioModel.MinLightAircraftApproachSpeedMs
+                : SingleMissionScenarioModel.MinApproachSpeedMs;
+            Assert.InRange(approachMs, minApproach, 76.0);
             Assert.True(approachMs > stallMs,
                 $"{def.Id}: approach speed {approachMs:F2} must exceed flapped stall speed {stallMs:F2}");
             Assert.True(approachMs >= stallMs * 1.15,
