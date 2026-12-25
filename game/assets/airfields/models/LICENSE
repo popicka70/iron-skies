@@ -1,0 +1,29 @@
+Iron Skies WW2 airfield structure 3D models (ADR-0015 + CC BY 4.0 adapted meshes)
+=================================================================================
+
+Copyright © 2026 Pavel Opička (GitHub: popicka70). All rights reserved for
+original project assets and colour-only PBR airfield material palettes.
+
+1. 100% original procedural ADR-0015 airfield structures (Protected — LICENSE-ASSETS.md):
+   Built by `tools/blender/airfields/build_alg_assets.py`, `build_base_assets.py`,
+   and `build_regional_assets.py` (36 models including `raf-t2-hangar.glb`,
+   `raf-blister-hangar.glb`, `raf-watch-office-12779.glb`, `lw-hangar.glb`,
+   `lw-flak-position.glb`, and all regional theatre airfield structures).
+   Zero third-party meshes, ripped game assets, or external textures are used.
+
+2. Adapted CC BY 4.0 base meshes + Protected ADR-0015 colour-only PBR palettes
+   (adapted via `tools/blender/vehicles/adapt_ccby_airfield_aaa.py`; all
+   embedded third-party textures, UVs, color attributes, and empty nodes
+   stripped; normalized to -Z forward / +Y up / +X right / Y=0 ground contact
+   in glTF; cleanly trimmed/decimated):
+   - `raf-j-hangar.glb`: mesh adapted from "J Type Hanger" by ElectricL
+     (@ElectricLeo, Sketchfab d86713d61b4941378a6ad21569e0cbac) under Creative
+     Commons Attribution 4.0 (CC BY 4.0).
+   - `casemate-bunker.glb`: mesh adapted from "Bunker O323A-160 Z" by
+     matousekfoto (Sketchfab 11ae7599f3b640569f7ed4692acabf38) under Creative
+     Commons Attribution 4.0 (CC BY 4.0).
+   - `french-house-ww2.glb`: mesh adapted from "French House WW2" by Thomas
+     Visona (@TakeAndPlay, Sketchfab b79fc74625354c2c8b693ae3b5645cf0) under
+     Creative Commons Attribution 4.0 (CC BY 4.0).
+   Original WW2 European airfield & rural colour-only PBR palettes assigned
+   during adaptation are **Protected** (ADR-0015).

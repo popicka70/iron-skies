@@ -1,0 +1,16 @@
+Iron Skies WW2 combat / AAA 3D models (ADR-0015 + CC BY 4.0 adapted mesh)
+===========================================================================
+
+Copyright © 2026 Pavel Opička (GitHub: popicka70). All rights reserved for
+original project assets and colour-only PBR combat material palettes.
+
+1. Adapted CC BY 4.0 base mesh + Protected ADR-0015 colour-only PBR palette
+   (adapted via `tools/blender/vehicles/adapt_ccby_airfield_aaa.py`; all
+   embedded third-party textures, UVs, color attributes, and empty nodes
+   stripped; normalized to -Z forward / +Y up / +X right / Y=0 ground contact
+   in glTF):
+   - `flak-88-18.glb`: mesh adapted from "Anti-Aircraft Gun 8.8 cm Flak 18" by
+     Liminal Bifrost (@vitik, Sketchfab f7bcf845f5b24104ae403c794660e0e5) under
+     Creative Commons Attribution 4.0 (CC BY 4.0).
+   Original WW2 Wehrmacht Dunkelgelb / Panzergrau / Gunmetal colour-only PBR
+   palettes assigned during adaptation are **Protected** (ADR-0015).
