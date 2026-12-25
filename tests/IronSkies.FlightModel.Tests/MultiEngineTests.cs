@@ -37,6 +37,7 @@ public sealed class MultiEngineTests
     [InlineData("la5fn", 0xF0D373F3B246CFC3UL)]
     [InlineData("p39q", 0x7799EE5C276247BAUL)]
     [InlineData("yak3", 0xAB1A91AA118B13F7UL)]
+    [InlineData("i16", 0xD454C0ABED233032UL)]
     [InlineData("il2m3", 0x753C55C04D87F520UL)]
     [InlineData("ju87d", 0x9901B723F2516714UL)]
     public void ShippedSingleEngineAircraft_KeepTheRecordedTrajectory(

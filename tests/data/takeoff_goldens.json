@@ -201,6 +201,11 @@
       "distance_m": 846.0,
       "tick": 6879,
       "hash": "3C1E1190EC2E6109"
+    },
+    "i16": {
+      "distance_m": 658.0,
+      "tick": 5765,
+      "hash": "7A6E1BA0B78982E8"
     }
   },
   "default": {

@@ -206,6 +206,7 @@ internal sealed class FighterCockpit
             "la5fn" => (Fit.VvsFighter, "Lavochkin La-5FN"),
             "yak9" => (Fit.VvsFighter, "Yakovlev Yak-9D"),
             "yak3" => (Fit.VvsFighter, "Yakovlev Yak-3"),
+            "i16" => (Fit.VvsFighter, "Polikarpov I-16 Type 24"),
             "il2m3" => (Fit.VvsFighter, "Ilyushin Il-2M3"),
             "pe2" => (Fit.VvsTwin, "Petlyakov Pe-2FT"),
             _ => throw new ArgumentOutOfRangeException(nameof(aircraftId), aircraftId, "No fighter cockpit fit"),

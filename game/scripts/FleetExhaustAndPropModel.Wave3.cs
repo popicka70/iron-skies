@@ -41,6 +41,9 @@ public static partial class FleetExhaustAndPropModel
             case "yak3":
                 profile = new(true, 1, 3, 1.500f, 0.120f, 0.0f, 0.590f, 2700.0f, SpitfireBladeColor, SpitfireTipColor, 0.55f, false);
                 return true;
+            case "i16":
+                profile = new(true, 1, 2, 1.150f, 0.115f, 0.0f, 1.000f, 2300.0f, SpitfireBladeColor, SpitfireTipColor, 0.55f, false);
+                return true;
             case "ju87d":
                 profile = new(true, 1, 3, 1.703f, 0.178f, 0.0f, 0.645f, 2600.0f, LuftwaffeRlm70BladeColor, LuftwaffeWornTipColor, 0.18f, false);
                 return true;
@@ -99,6 +102,10 @@ public static partial class FleetExhaustAndPropModel
             case "yak3":
                 profile = new(true, ExhaustTopology.InlineEjectorBanks, 1, 180.0f, 450.0f, 2700.0f,
                     SpitfireFlameCore, SpitfireFlameTip, 0.95f, 0.95f, false, 0.95f, PistonSmokeDark, PistonSmokeLight, 3.4f);
+                return true;
+            case "i16":
+                profile = new(true, ExhaustTopology.InlineEjectorBanks, 1, 180.0f, 450.0f, 2300.0f,
+                    RadialFlameCore, RadialFlameTip, 0.90f, 0.95f, false, 0.95f, PistonSmokeDark, PistonSmokeLight, 3.4f);
                 return true;
             case "ju87d":
                 profile = new(true, ExhaustTopology.InlineEjectorBanks, 1, 180.0f, 500.0f, 2600.0f,
@@ -159,6 +166,10 @@ public static partial class FleetExhaustAndPropModel
                 return true;
             case "yak3":
                 hubs[0] = new(0.0f, 0.095f, -2.934f);
+                count = 1;
+                return true;
+            case "i16":
+                hubs[0] = new(0.0f, 0.000f, -1.505f);
                 count = 1;
                 return true;
             case "ju87d":
@@ -271,6 +282,15 @@ public static partial class FleetExhaustAndPropModel
                     lengthM: 0.50f, startHalfW: 0.028f, endHalfW: 0.080f, smokeScale: 0.95f,
                     ref emitterCounter, dst, count);
                 return true;
+            case "i16":
+                // Shvetsov M-63 9-cyl barrel radial cowling with symmetric side/lower individual stub ports.
+                count = AppendSymmetricBank(hub, engineIndex, stubsPerSide: 4,
+                    xFront: 0.625f, xAft: 0.600f, yFront: 0.260f, yAft: -0.260f,
+                    zFront: 0.620f, zAft: 0.660f,
+                    outwardDirX: 0.22f, dirY: -0.03f,
+                    lengthM: 0.48f, startHalfW: 0.028f, endHalfW: 0.080f, smokeScale: 0.95f,
+                    ref emitterCounter, dst, count);
+                return true;
             case "pe2":
                 count = AppendSymmetricBank(hub, engineIndex, stubsPerSide: 6,
                     xFront: 0.490f, xAft: 0.490f, yFront: 0.425f, yAft: 0.425f,
@@ -327,6 +347,10 @@ public static partial class FleetExhaustAndPropModel
             case "yak3":
                 anchors = new(new(-4.585f, -0.005f, -0.220f), new(4.585f, -0.005f, -0.220f), new(0.0f, 0.650f, 5.050f),
                     new(-1.600f, -0.270f, -1.020f), 0.030f, 0.50f, -10.5f, 168.0f, 31.0f);
+                return true;
+            case "i16":
+                anchors = new(new(-4.480f, -0.045f, 0.140f), new(4.480f, -0.045f, 0.140f), new(0.0f, 0.220f, 4.280f),
+                    new(-1.650f, -0.440f, -0.350f), 0.028f, 0.48f, -11.0f, 160.0f, 31.0f);
                 return true;
             case "pe2":
                 anchors = new(new(-8.568f, 0.550f, 0.400f), new(8.568f, 0.550f, 0.400f), new(0.0f, 0.500f, 8.285f),

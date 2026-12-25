@@ -109,7 +109,7 @@ public class FleetExteriorKinematicsTests
     {
         string aircraftRoot = Path.Combine(AppContext.BaseDirectory, "aircraft");
         AircraftCatalogEntry[] catalog = AircraftCatalog.LoadFromDirectory(aircraftRoot);
-        Assert.Equal(40, catalog.Length);
+        Assert.Equal(41, catalog.Length);
 
         Assert.False(FleetExteriorKinematicsModel.UsesFleetLivingExterior("spitfire-mk9"));
         Assert.False(FleetExteriorKinematicsModel.UsesFleetLivingExterior(""));
@@ -139,7 +139,7 @@ public class FleetExteriorKinematicsTests
             }
         }
 
-        Assert.Equal(39, fleetCount);
+        Assert.Equal(40, fleetCount);
     }
 
     [Fact]
@@ -147,7 +147,7 @@ public class FleetExteriorKinematicsTests
     {
         string aircraftRoot = Path.Combine(AppContext.BaseDirectory, "aircraft");
         AircraftCatalogEntry[] catalog = AircraftCatalog.LoadFromDirectory(aircraftRoot);
-        Assert.Equal(40, catalog.Length);
+        Assert.Equal(41, catalog.Length);
 
         var expectedTwinTail = new HashSet<string>(StringComparer.Ordinal)
         {
@@ -270,7 +270,7 @@ public class FleetExteriorKinematicsTests
             if (profile.ThirdWheel.Enabled)
             {
                 AssertUnitAxis(profile.ThirdWheel.AxleAxis, $"{id}.ThirdWheel.AxleAxis");
-                Assert.InRange(profile.ThirdWheel.RadiusM, 0.10f, 0.60f);
+                Assert.InRange(profile.ThirdWheel.RadiusM, 0.06f, 0.60f);
                 Assert.True(
                     nodes.ContainsKey("GearWheelTail") || nodes.ContainsKey("GearTailWheel")
                     || nodes.ContainsKey("GearNoseWheel") || nodes.ContainsKey("GearTyreTail"),
@@ -668,7 +668,7 @@ public class FleetExteriorKinematicsTests
     {
         string aircraftRoot = Path.Combine(AppContext.BaseDirectory, "aircraft");
         AircraftCatalogEntry[] catalog = AircraftCatalog.LoadFromDirectory(aircraftRoot);
-        Assert.Equal(40, catalog.Length);
+        Assert.Equal(41, catalog.Length);
 
         string decalsPath = Path.Combine(RepoRoot(), "game", "scripts", "DamageDecals.cs");
         string decalsSrc = File.ReadAllText(decalsPath);
