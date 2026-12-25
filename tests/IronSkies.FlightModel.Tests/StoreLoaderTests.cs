@@ -1,3 +1,5 @@
+using IronSkies.FlightModel.Aircraft;
+using IronSkies.FlightModel.Atmosphere;
 using IronSkies.FlightModel.Combat;
 using IronSkies.FlightModel.Math;
 
@@ -26,7 +28,8 @@ public sealed class StoreLoaderTests
             "an-m64-500", "an-m65-1000",
             "uk-mc-500", "uk-mc-1000", "uk-hc-4000",
             "sc-50", "sc-250", "sc-500",
-            "rp3-60", "hvar-5in", "wgr-21",
+            "fab-50sv", "fab-100", "fab-250sv", "fab-500sv",
+            "rp3-60", "hvar-5in", "wgr-21", "rs-82", "rs-132",
             "an-m57-250", "an-m66-2000", "uk-mc-250", "sc-1000",
             "tank-75us", "tank-108us", "tank-150us", "tank-45imp", "tank-90imp",
             "tank-300l-lw", "tank-30imp-slipper", "tank-90imp-slipper",
@@ -57,6 +60,7 @@ public sealed class StoreLoaderTests
             "an-m57-250", "an-m64-500", "an-m65-1000", "an-m66-2000",
             "uk-mc-250", "uk-mc-500", "uk-mc-1000", "uk-hc-4000",
             "sc-50", "sc-250", "sc-500", "sc-1000",
+            "fab-50sv", "fab-100", "fab-250sv", "fab-500sv",
         })
         {
             StoreDefinition s = Get(stores, id);
@@ -71,7 +75,7 @@ public sealed class StoreLoaderTests
     public void Rockets_HaveAMotorAndNoFuelCapacity()
     {
         StoreDefinition[] stores = Load();
-        foreach (string id in new[] { "rp3-60", "hvar-5in", "r4m-orkan", "wgr-21" })
+        foreach (string id in new[] { "rp3-60", "hvar-5in", "r4m-orkan", "wgr-21", "rs-82", "rs-132" })
         {
             StoreDefinition s = Get(stores, id);
             Assert.Equal(StoreKind.Rocket, s.Kind);
@@ -131,5 +135,77 @@ public sealed class StoreLoaderTests
             "{\"stores\":[{\"id\":\"x\",\"kind\":\"nuke\",\"massKg\":1,\"referenceAreaM2\":0.1,\"lengthM\":1,\"diameterM\":0.1}]}"));
         Assert.Throws<InvalidDataException>(() => StoreLoader.Parse(
             "{\"stores\":[{\"id\":\"x\",\"kind\":\"bomb\",\"massKg\":1,\"referenceAreaM2\":0.1,\"lengthM\":1,\"diameterM\":0.1,\"explosiveMassKg\":1,\"damageRadiusM\":1},{\"id\":\"x\",\"kind\":\"bomb\",\"massKg\":1,\"referenceAreaM2\":0.1,\"lengthM\":1,\"diameterM\":0.1,\"explosiveMassKg\":1,\"damageRadiusM\":1}]}"));
+    }
+
+    [Fact]
+    public void SovietOrdnance_VisualFieldsAndRocketDeltaV_MatchHistoricalSpecs()
+    {
+        StoreDefinition[] stores = Load();
+        Assert.Equal(45, stores.Length);
+
+        foreach (string id in new[] { "fab-50sv", "fab-100", "fab-250sv", "fab-500sv" })
+        {
+            StoreDefinition bomb = Get(stores, id);
+            Assert.Equal("vvs-fab-ring", bomb.VisualProfile);
+            Assert.Equal("vvs-grey-fab", bomb.VisualPaintScheme);
+            Assert.True(bomb.EffectiveSkipCapable);
+        }
+
+        StoreDefinition rs82 = Get(stores, "rs-82");
+        Assert.Equal(6.8, rs82.MassKg, 2);
+        Assert.Equal("rocket-rs82", rs82.VisualProfile);
+        Assert.Equal("vvs-rocket-grey-green", rs82.VisualPaintScheme);
+
+        StoreDefinition rs132 = Get(stores, "rs-132");
+        Assert.Equal(23.1, rs132.MassKg, 2);
+        Assert.Equal("rocket-rs132", rs132.VisualProfile);
+        Assert.Equal("vvs-rocket-grey-green", rs132.VisualPaintScheme);
+
+        // Verify simulated RS-82 (~340 m/s) and RS-132 (~350 m/s) motor burnout delta-v within ±10%.
+        AssertRocketDeltaV(stores, "rs-82", 310.0, 375.0);
+        AssertRocketDeltaV(stores, "rs-132", 315.0, 385.0);
+    }
+
+    private static void AssertRocketDeltaV(StoreDefinition[] stores, string storeId, double minDeltaV, double maxDeltaV)
+    {
+        var catalogue = stores.ToDictionary(s => s.Id, StringComparer.Ordinal);
+        var loadout = new LoadoutDefinition
+        {
+            Name = $"probe-{storeId}",
+            ReleaseMode = ReleaseMode.Single,
+            Stations =
+            [
+                new StoreStation
+                {
+                    StoreId = storeId,
+                    Count = 1,
+                    PositionBody = new Vec3(0.0, -2.0, 0.35),
+                },
+            ],
+        };
+        var system = new StoreSystem(loadout, catalogue);
+        const double launchSpeed = 110.0;
+        const double dt = 1.0 / 240.0;
+        Quat level = Quat.FromHeading(0.0);
+        Vec3 pos = new(0.0, 0.0, 1000.0);
+        Vec3 vel = level.Rotate(new Vec3(launchSpeed, 0.0, 0.0));
+
+        system.Step(release: true, jettison: false, level, pos, vel, FlatGround.Instance, dt);
+        Assert.Equal(1, system.FallingCount);
+
+        double burnS = catalogue[storeId].MotorBurnSeconds;
+        int steps = (int)System.Math.Ceiling(burnS / dt) + 2;
+        double peakSpeed = launchSpeed;
+        for (int i = 0; i < steps; i++)
+        {
+            system.Step(release: false, jettison: false, level, pos, vel, FlatGround.Instance, dt);
+            if (system.FallingCount > 0)
+            {
+                peakSpeed = System.Math.Max(peakSpeed, system.FallingVelocityAt(0).Length);
+            }
+        }
+
+        double deltaV = peakSpeed - launchSpeed;
+        Assert.InRange(deltaV, minDeltaV, maxDeltaV);
     }
 }
