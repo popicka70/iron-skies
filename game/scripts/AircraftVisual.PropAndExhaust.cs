@@ -22,6 +22,7 @@ public sealed partial class AircraftVisual : Node3D
         "spitfire-mk2a" => 1.64f,
         "bf109-f2" => 1.50f,
         "yak3" => 1.50f,
+        "i16" => 1.15f,
         "bf109-g6" => 1.54f,
         "bf109-k4" => 1.52f,
         "ju87d" => 1.703f,

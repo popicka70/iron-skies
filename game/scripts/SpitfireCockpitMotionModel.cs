@@ -416,8 +416,8 @@ public static class SpitfireCockpitMotionModel
         // Luftwaffe (14)
         "bf109-f2", "bf109-g6", "bf109-k4", "fw190-a8", "fw190-d9", "bf110-g4",
         "ju87d", "ju88-a4", "he111-h16", "ju52-3m", "me262-a1a", "ar234-b2", "ho229-v3", "me163-b1a",
-        // VVS (9 — il2m3 listed above)
-        "la5fn", "la7", "yak1", "yak9", "yak3", "pe2", "tu2", "il4",
+        // VVS (10 — il2m3 listed above)
+        "la5fn", "la7", "yak1", "yak9", "yak3", "i16", "pe2", "tu2", "il4",
     ];
 
     public enum CockpitLightingNation
@@ -559,7 +559,7 @@ public static class SpitfireCockpitMotionModel
             "bf109-f2" or "bf109-g6" or "bf109-k4" or "fw190-a8" or "fw190-d9" or "bf110-g4"
                 or "ju87d" or "ju88-a4" or "he111-h16" or "ju52-3m" or "me262-a1a" or "ar234-b2" or "ho229-v3" or "me163-b1a"
                 => CockpitLightingNation.Luftwaffe,
-            "la5fn" or "la7" or "yak1" or "yak9" or "yak3" or "il2m3" or "pe2" or "tu2" or "il4"
+            "la5fn" or "la7" or "yak1" or "yak9" or "yak3" or "i16" or "il2m3" or "pe2" or "tu2" or "il4"
                 => CockpitLightingNation.Vvs,
             _ => CockpitLightingNation.Raf,
         };
@@ -653,6 +653,7 @@ public static class SpitfireCockpitMotionModel
             "la5fn" => (0.0f, 0.785f, 1.160f),
             "la7" => (0.0f, 0.765f, 1.080f),
             "yak3" => (0.0f, 0.680f, 0.820f),
+            "i16" => (0.0f, 0.765f, 1.340f),
             "pe2" => (0.000f, 1.045f, -2.080f),
             "il4" => (0.000f, 1.380f, -0.920f),
             "tu2" => (0.000f, 1.005f, -2.240f),
@@ -730,6 +731,7 @@ public static class SpitfireCockpitMotionModel
             case "yak1":
             case "yak9":
             case "yak3":
+            case "i16":
             case "il2m3":
                 return new CockpitLightPlacement(
                     BounceX: 0.0f, BounceY: ey + 0.075f, BounceZ: ez + 0.12f, BounceRange: 1.55f,

@@ -27,7 +27,7 @@ public sealed class AirborneSpawnTrimmerTests
         string[] files = Directory.GetFiles(AircraftRootDir, "aircraft.json", SearchOption.AllDirectories)
             .OrderBy(p => p, StringComparer.Ordinal)
             .ToArray();
-        Assert.Equal(44, files.Length);
+        Assert.Equal(45, files.Length);
 
         var defs = new AircraftDefinition[files.Length];
         for (int i = 0; i < files.Length; i++)

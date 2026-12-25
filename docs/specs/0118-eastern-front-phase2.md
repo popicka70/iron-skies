@@ -30,14 +30,15 @@ because [Spec 0117](0117-expanded-weather-presets-and-semi-dynamic.md) merged on
 
 ## Current State
 
-- **Shipped fleet (44 / 47 flyable aircraft):** 33 Western Front aircraft + 7 Eastern Front
-  Phase 1 aircraft ([Spec 0115](0115-eastern-front-air-war.md)) + 4 Phase 2 aircraft (`yak1`,
-  `tu2`, `la7`, `il4`), leaving 3 Phase 2 aircraft (`i16`, `hs129`, `po2`) in integration.
+- **Shipped fleet (45 / 47 flyable aircraft):** 33 Western Front aircraft + 7 Eastern Front
+  Phase 1 aircraft ([Spec 0115](0115-eastern-front-air-war.md)) + 5 Phase 2 aircraft (`yak1`,
+  `tu2`, `la7`, `il4`, `i16`), leaving 2 Phase 2 aircraft (`hs129`, `po2`) in integration.
 - **Landed Phase 2 aircraft:**
   - `yak1` (Yakovlev Yak-1, VVS early-war fighter) — PR #47, fleet `40 -> 41`.
   - `tu2` (Tupolev Tu-2S, VVS fast medium/dive bomber) — PR #49, fleet `41 -> 42`.
   - `la7` (Lavochkin La-7, VVS late-war fighter) — PR #50, fleet `42 -> 43`.
-  - `il4` (Ilyushin Il-4 / DB-3F, VVS long-range medium bomber) — fleet `43 -> 44`.
+  - `il4` (Ilyushin Il-4 / DB-3F, VVS long-range medium bomber) — PR #51, fleet `43 -> 44`.
+  - `i16` (Polikarpov I-16 Type 24, VVS early-war radial fighter) — fleet `44 -> 45`.
 
 ## Phase 2 Eastern Front Roster
 
@@ -46,7 +47,7 @@ because [Spec 0117](0117-expanded-weather-presets-and-semi-dynamic.md) merged on
 | EF2-01 | `yak1` | Yakovlev Yak-1 | VVS | Fighter | `vvs-shvak`, `vvs-shkas` | `rs-82`, `fab-50sv`, `fab-100` | `Fit.VvsFighter` / `Vvs` | **done** |
 | EF2-02 | `tu2` | Tupolev Tu-2S | VVS | Fast medium / dive bomber | `vvs-shvak`, `vvs-ub-127` | `fab-250sv`, `fab-500sv` | `Fit.VvsTwin` / `Vvs` + `tu2_stations.glb` (3× UBT) | **done** |
 | EF2-03 | `la7` | Lavochkin La-7 | VVS | Late-war fighter | `vvs-shvak` (2× 20 mm) | `fab-50sv`, `fab-100` | `Fit.VvsFighter` / `Vvs` | **done** |
-| EF2-04 | `i16` | Polikarpov I-16 Type 24 | VVS | Early-war fighter | `vvs-shvak`, `vvs-shkas` | `rs-82`, `fab-50sv`, `fab-100` | `Fit.VvsFighter` / `Vvs` | pending |
+| EF2-04 | `i16` | Polikarpov I-16 Type 24 | VVS | Early-war fighter | `vvs-shvak`, `vvs-shkas` | `rs-82`, `fab-50sv`, `fab-100` | `Fit.VvsFighter` / `Vvs` | **done** |
 | EF2-05 | `po2` | Polikarpov Po-2 (U-2VS) | VVS | Light night bomber | `vvs-shkas` (rear) | `fab-50sv`, `fab-100` | Open cockpit / `Vvs` + `po2_stations.glb` (rear ShKAS) | pending |
 | EF2-06 | `hs129` | Henschel Hs 129 B-2 | Axis | Anti-tank attack | `lw-mk103-heavy`, `lw-mg151-mgeschoss`, `lw-mg17-fighter` | `sc-50`, `sd-50`, `ab-250` | `Fit.Bf110` / Luftwaffe | pending |
 | EF2-07 | `il4` | Ilyushin Il-4 (DB-3F) | VVS | Long-range medium bomber | `vvs-shkas`, `vvs-ub-127` | `fab-100`, `fab-250sv`, `fab-500sv` | `Fit.VvsTwin` / `Vvs` + `il4_stations.glb` (OPB-1R + 3 gunners) | **done** |
@@ -79,7 +80,7 @@ because [Spec 0117](0117-expanded-weather-presets-and-semi-dynamic.md) merged on
    stations (`tu2_stations.glb`), 2× ASh-82FN FDM + wing-root ShVAK + FAB-250/500 loadouts.
 3. [x] **Lavochkin La-7 (`la7`, fleet `42 -> 43`):** Late-war ASh-82FN fighter, 176th GIAP
    `"White 27"` 4K BC7 skin, hero cockpit (55 mm K-4 armoured glass, PBP-1A sight), 2× ShVAK + FAB.
-4. [ ] **Polikarpov I-16 Type 24 (`i16`, fleet `43 -> 44`):** Early-war M-63 radial fighter,
+4. [x] **Polikarpov I-16 Type 24 (`i16`, fleet `44 -> 45`):** Early-war M-63 radial fighter,
    retractable gear, hero cockpit, ShVAK/ShKAS + RS-82/FAB loadouts.
 5. [ ] **Polikarpov Po-2 (`po2`, fleet `44 -> 45`):** Open-cockpit U-2VS "Night Witches" biplane,
    fixed gear + tail skid, rear ShKAS 3D gunner station (`po2_stations.glb`), low-Vne airborne
@@ -117,13 +118,16 @@ errors.
 
 ## Remaining Work
 
-- Land and merge `i16`, `hs129`, and `po2` sequentially (`44 -> 47`),
+- Land and merge `hs129` and `po2` sequentially (`45 -> 47`),
   ticking each step and marking this spec `done` on the 7th/final PR, followed by the 4-step
   owner checkout rebuild in the main checkout.
 
 ## Changelog
 
-- 2026-12-25 — `feature/0118-il4` — Landed **Ilyushin Il-4 (DB-3F) (`il4`)** with 4K BC7 VVS ADD
+- 2026-12-25 — `feature/0118-i16` — Landed **Polikarpov I-16 Type 24 (`i16`)** with 4K BC7 VVS
+  `"White 11"` skin, 0-defect open hero cockpit (`Fit.VvsFighter` 0–300 °C CHT), and Shvetsov M-63
+  FDM + ShVAK/ShKAS/RS-82/FAB loadouts, expanding the shipped fleet from `44` to **`45` aircraft**.
+- 2026-12-25 — `feature/0118-il4` (PR #51) — Landed **Ilyushin Il-4 (DB-3F) (`il4`)** with 4K BC7 VVS ADD
   `"White 15"` skin, 0-defect hero cockpit (`Fit.VvsTwin` 0–300 °C CHT scaling), and 4 non-pilot
   crew stations (`il4_stations.glb`: OPB-1R bombardier + nose/dorsal/ventral gunners), expanding
   the shipped fleet from `43` to **`44` aircraft**.

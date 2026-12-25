@@ -54,6 +54,7 @@ AIRCRAFT = (
     "la7",
     "yak3",
     "tu2",
+    "i16",
 )
 
 

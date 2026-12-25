@@ -208,6 +208,7 @@ internal sealed class FighterCockpit
             "yak1" => (Fit.VvsFighter, "Yakovlev Yak-1"),
             "yak9" => (Fit.VvsFighter, "Yakovlev Yak-9D"),
             "yak3" => (Fit.VvsFighter, "Yakovlev Yak-3"),
+            "i16" => (Fit.VvsFighter, "Polikarpov I-16 Type 24"),
             "il2m3" => (Fit.VvsFighter, "Ilyushin Il-2M3"),
             "pe2" => (Fit.VvsTwin, "Petlyakov Pe-2FT"),
             "il4" => (Fit.VvsTwin, "Ilyushin Il-4 (DB-3F)"),

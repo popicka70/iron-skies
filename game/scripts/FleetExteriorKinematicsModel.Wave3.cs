@@ -127,6 +127,24 @@ public static partial class FleetExteriorKinematicsModel
         flapLeft: H(0.9858f, -0.0970f, 0.1372f),
         flapMaxDeg: 55.0f);
 
+    // Polikarpov I-16 Type 24 "Ishak" (open cockpit with fixed wrap-around windscreen ->
+    // SlidingCanopyTravelM = 0; reworked midspan plane-bisected hinge origins -> Pivot = Vec3F.Zero;
+    // narrow-track inward-retracting main wheels 0.335 m + fixed tailwheel 0.075 m).
+    private static readonly KinematicsProfile ProfileI16 = BuildProfile(
+        aileronUpDeg: 24.0f, aileronDownDeg: 18.0f,
+        elevatorUpDeg: 28.0f, elevatorDownDeg: 22.0f,
+        rudderMaxDeg: 28.0f,
+        hasTwinRudder: false,
+        slidingCanopyTravelM: 0.0f,
+        aileronLeft: H(0.9900f, -0.0260f, 0.1385f),
+        elevatorLeft: H(0.9997f, 0.0006f, -0.0234f),
+        rudderLeftOrSingle: H(0.0f, 1.0f, 0.0f),
+        radiator: RadiatorSpec.None,
+        mainWheelLeft: W(0.335f),
+        thirdWheel: W(0.075f),
+        flapLeft: H(0.9895f, -0.0287f, 0.1418f),
+        flapMaxDeg: 55.0f);
+
     // Ilyushin Il-2M3 Shturmovik (1944 swept-wing; calibrated directly from il2m3_lod0.glb).
     private static readonly KinematicsProfile ProfileIl2m3 = BuildProfile(
         aileronUpDeg: 20.0f, aileronDownDeg: 18.0f,

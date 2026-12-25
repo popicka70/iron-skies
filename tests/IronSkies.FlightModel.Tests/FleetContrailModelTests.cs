@@ -58,7 +58,7 @@ public sealed class FleetContrailModelTests
             Assert.InRange(widthScale, 0.85, 1.45);
         }
 
-        Assert.Equal(44, loaded);
+        Assert.Equal(45, loaded);
     }
 
     [Theory]

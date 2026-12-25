@@ -83,6 +83,7 @@ public sealed class CrewManifestTests
     [InlineData("p51d-25")]
     [InlineData("yak3")]
     [InlineData("la7")]
+    [InlineData("i16")]
     public void SingleSeatFighters_ArePilotOnlyWithNoPilotLeaveFlag(string aircraftId)
     {
         CrewManifest manifest = LoadAircraftManifest(aircraftId);
