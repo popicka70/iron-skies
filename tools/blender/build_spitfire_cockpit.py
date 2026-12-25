@@ -1255,16 +1255,17 @@ def build(atlas: str, output: Path, exterior: Path):
     cylinder("Sight lamp housing", (0, .506, .544), .031, .034, collection, black, vertices=28)
     cylinder("Sight lamp base cap", (0, .506, .526), .024, .008, collection, steel, vertices=24)
 
-    # Twin-loop organic braided cloth power lead on starboard side of sight body (FOF photo)
+    # Braided power lead: one slack loop to starboard, from the socket round to the lamp housing (FOF photo)
     coil_pts = []
-    for k in range(37):
-        a = k * math.tau * 1.5 / 36
-        rad_c = .034 + .003 * math.sin(a * 1.7)
-        coil_pts.append((.086 + rad_c * math.cos(a), .546 + .004 * (k / 36.0) + .002 * math.sin(a * 2),
+    for k in range(61):
+        t = k / 60
+        a, near = 2.06 + t * (3 * math.pi - 2.06), max(0.0, 1 - t * 4) ** 2
+        rad_c = .034 + .003 * math.sin(a * 1.7) - .009 * near
+        coil_pts.append((.086 + rad_c * math.cos(a), .546 + .002 * math.sin(a * 2) * (1 - t) + .022 * near,
                          .554 + rad_c * 1.08 * math.sin(a)))
-    smooth_pipe("Sight power coil", coil_pts, .0022, pad, resolution=2)
+    smooth_pipe("Sight power coil", coil_pts, .0022, bakelite_brown, resolution=2)
     disk("Sight power socket", .074, .572, .576, .012, .014, black, 16)
-    rod("Sight power lead feed", (.034, .528, .554), (.050, .546, .556), .0024, pad, 10)
+    rod("Sight power lead feed", (.034, .528, .554), (.050, .546, .556), .0024, bakelite_brown, 10)
 
     # Upper optical head casting, recessed condenser lens, & iconic pebbled leather forehead crash pad
     block("Reflector casting", (0, .504, .668), (.106, .092, .036), black, .008)

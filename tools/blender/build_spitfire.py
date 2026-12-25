@@ -543,7 +543,7 @@ def classify_aerial_mast(islands: list[dict]) -> dict[str, list[dict]]:
 
 
 def seat_fuel_cap(details: bpy.types.Object) -> None:
-    """Let the upper-tank filler cap follow the cowling, 1 mm proud.
+    """Let the upper-tank filler cap follow the cowling, 0.5 mm proud.
 
     In the source mesh it is a flat disc up to 13 mm above the curved cowling. From the pilot's eye,
     2-3 cm higher, that was a black bar on the horizon behind the gunsight. Call it after the UV
@@ -555,12 +555,23 @@ def seat_fuel_cap(details: bpy.types.Object) -> None:
     points = [hull.matrix_world @ v.co for v in hull.data.vertices]
     tree = BVHTree.FromPolygons(points, [tuple(p.vertices) for p in hull.data.polygons])
     to_local = details.matrix_world.inverted()
+
+    def on_cap(point: Vector) -> bool:
+        return abs(point.x) < 0.05 and 1.10 < point.y < 1.22 and point.z > 0.68
+
+    # One extra cut: the long centre-to-rim triangles would sag 1.3 mm below the curved cowling.
+    bm = bmesh.new()
+    bm.from_mesh(details.data)
+    edges = [e for e in bm.edges if all(on_cap(details.matrix_world @ v.co) for v in e.verts)]
+    bmesh.ops.subdivide_edges(bm, edges=edges, cuts=1, use_grid_fill=True)
+    bm.to_mesh(details.data)
+    bm.free()
     moved = 0
     for vertex in details.data.vertices:
         world = details.matrix_world @ vertex.co
-        if abs(world.x) < 0.05 and 1.10 < world.y < 1.22 and world.z > 0.68:
+        if on_cap(world):
             skin = tree.ray_cast(Vector((world.x, world.y, 1.5)), Vector((0.0, 0.0, -1.0)))[0]
-            world.z = skin.z + (0.001 if world.z > 0.703 else -0.008)
+            world.z = skin.z + (0.0005 if world.z > 0.703 else -0.008)
             vertex.co = to_local @ world
             moved += 1
     if not moved:
