@@ -1,6 +1,6 @@
 # Spec 0118 — VVS aircraft visual review and shape fixes
 
-- **Status:** active
+- **Status:** done
 - **Area:** aircraft art, aircraft data, tools, docs
 - **Date:** 2026-12-25
 
@@ -43,15 +43,15 @@ P0 looks broken at chase distance, P1 is recognisably the wrong shape, P2 is det
 - [x] **IL9** (P2) camouflage changes colour exactly at the rudder hinge, through the star.
 
 ### Yak-3
-- [ ] **Y3-1** (P0) main legs about 0.45 m too short. In level attitude the propeller reaches 0.11 m below the ground; drawings give 0.33 to 0.37 m clearance. The gear contact height in aircraft.json (1.292 m) has the same error.
-- [ ] **Y3-2** (P1) canopy about 0.5 m too far aft.
-- [ ] **Y3-3** (P1) belly radiator about 0.65 m too far forward and about 0.1 m too deep.
-- [ ] **Y3-4** (P1) main wheels about 0.5 m too far aft.
-- [ ] **Y3-5** (P1) fin 0.17 to 0.19 m too low with a flat, cut-off top; the real one is rounded.
-- [ ] **Y3-6** (P1) rudder stops above the tail and the fuselage ends in a square block. The real rudder runs to the bottom (yak3-6).
-- [ ] **Y3-7** (P1) tailwheel mostly buried in the fuselage.
-- [ ] **Y3-8** (P2) pitot tube on the starboard wing; both drawings show port.
-- [ ] **Y3-9** (P2) no aerial wire from fin to canopy; canopy cross-section too round; ragged propeller blade edges; oil-cooler inlets stand proud of the wing root.
+- [x] **Y3-1** (P0) main legs about 0.45 m too short. In level attitude the propeller reaches 0.11 m below the ground; drawings give 0.33 to 0.37 m clearance. The gear contact height in aircraft.json (1.292 m) has the same error.
+- [x] **Y3-2** (P1) canopy about 0.5 m too far aft.
+- [x] **Y3-3** (P1) belly radiator about 0.65 m too far forward and about 0.1 m too deep.
+- [x] **Y3-4** (P1) main wheels about 0.5 m too far aft.
+- [x] **Y3-5** (P1) fin 0.17 to 0.19 m too low with a flat, cut-off top; the real one is rounded.
+- [x] **Y3-6** (P1) rudder stops above the tail and the fuselage ends in a square block. The real rudder runs to the bottom (yak3-6).
+- [x] **Y3-7** (P1) tailwheel mostly buried in the fuselage.
+- [x] **Y3-8** (P2) pitot tube on the starboard wing; both drawings show port.
+- [x] **Y3-9** (P2) no aerial wire from fin to canopy; canopy cross-section too round; ragged propeller blade edges; oil-cooler inlets stand proud of the wing root.
 
 ### La-5FN
 - [x] **LA1** (P0) torn, jagged geometry at the exhaust opening on both sides. Photos la5fn-4 and la5fn-6 show a clean rectangular flap and a flat plate.
@@ -94,10 +94,19 @@ P0 looks broken at chase distance, P1 is recognisably the wrong shape, P2 is det
 ## Remaining work
 
 - Red stars on the upper wings of the Il-2, Pe-2 and P-39Q: sources disagree for 1943 onwards.
-- Not reviewed: retracted gear, damage states, cockpits against references.
+- Not reviewed: damage states, cockpits against references. Retracted gear was only looked at on the
+  aircraft whose gear changed.
+- The Pe-2 main gear length is an estimate from photographs (+0.30 m, within 0.10 m).
+- The Pe-2 ventral gunner sees almost only the dark inside of the hull; the first model had this too.
+- Small parts still missing: P-39Q belly shutters, inner wheel doors and aerial wire; Yak-3 cowl and
+  belly blisters and wing-root trailing fillet. The Yak-3 wing sits 0.07 to 0.13 m high.
+- Yak-3: the open inner wheel doors hang under `GearTail` and vanish with it if it is shot off.
+- The same skin check reports holes on aircraft outside this spec (`--all`), worst `lancaster-b1`,
+  `ju87d` and `hurricane-mk2b`. Not checked by eye.
 
 ## Changelog
 
 - 2026-12-25: Created from the review.
 - 2026-12-25: IL1 to IL9 fixed. Added PE7 from the review document, which this list had missed.
 - 2026-12-25: PE1 to PE6, P39-1 to P39-5, LA1 to LA5 and Y9-1 to Y9-6 fixed. Y9-6 and P39-5 were low and medium confidence; photographs supported both. The P-39's nose-up stance exposed a wrong sign in `TakeoffPilot` and `AirTrafficPilot`, fixed with a test.
+- 2026-12-25: Y3-1 to Y3-9 fixed; all six aircraft merged, gallery pictures and distant silhouettes renewed.
