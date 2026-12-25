@@ -809,6 +809,20 @@ public class FleetExteriorKinematicsTests
             Assert.Equal(-p.FlapLeft.Axis.Z, p.FlapRight.Axis.Z, precision: 5);
         }
 
+        // Bf 109 F-2, G-6, and K-4 all use zero-pivot rebuilt surfaces and dihedralled twin RadiatorFlapL/R.
+        foreach (string bf109Id in new[] { "bf109-f2", "bf109-g6", "bf109-k4" })
+        {
+            var p = FleetExteriorKinematicsModel.ResolveProfile(bf109Id);
+            Assert.Equal(FleetExteriorKinematicsModel.Vec3F.Zero, p.AileronLeft.Pivot);
+            Assert.Equal(FleetExteriorKinematicsModel.Vec3F.Zero, p.FlapLeft.Pivot);
+            Assert.Equal(FleetExteriorKinematicsModel.Vec3F.Zero, p.ElevatorLeft.Pivot);
+            Assert.Equal(FleetExteriorKinematicsModel.Vec3F.Zero, p.RudderLeftOrSingle.Pivot);
+            Assert.True(p.Radiator.HasRadiator && !p.Radiator.IsSingleCenter);
+            Assert.Equal(FleetExteriorKinematicsModel.Vec3F.Zero, p.Radiator.Hinge.Pivot);
+            Assert.Equal(p.Radiator.Hinge.Axis.X, p.Radiator.RightHinge.Axis.X, precision: 5);
+            Assert.Equal(-p.Radiator.Hinge.Axis.Y, p.Radiator.RightHinge.Axis.Y, precision: 5);
+        }
+
         // Contract nodes in AircraftVisual.LoadingAndLods.cs must protect GearStowedL/R/Tail from static merge.
         string loadingSrc = File.ReadAllText(
             Path.Combine(RepoRoot(), "game", "scripts", "AircraftVisual.LoadingAndLods.cs"));
