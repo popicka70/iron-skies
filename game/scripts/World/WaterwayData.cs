@@ -1,5 +1,6 @@
 using System;
 using System.Buffers;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
@@ -161,7 +162,7 @@ internal sealed class WaterwayData
 
     private readonly Dictionary<Vector2I, string> _paths = new();
     private readonly HashSet<Vector2I> _inland = new();
-    private readonly Dictionary<Vector2I, Tile?> _cache = new();
+    private readonly ConcurrentDictionary<Vector2I, Tile?> _cache = new(); // read without a lock on every ground query
     private readonly Queue<Vector2I> _order = new();
     private readonly object _gate = new();
 
@@ -464,11 +465,8 @@ internal sealed class WaterwayData
     {
         if (!_paths.TryGetValue(key, out string? path))
             return null;
-        lock (_gate)
-        {
-            if (_cache.TryGetValue(key, out Tile? tile))
-                return tile;
-        }
+        if (_cache.TryGetValue(key, out Tile? cached))
+            return cached;
         var geometry = ReadGeometryFile(path);
         Tile? decoded = geometry is { } mesh ? new Tile(mesh.Vertices, mesh.Indices) : null;
         lock (_gate)
@@ -476,9 +474,9 @@ internal sealed class WaterwayData
             if (_cache.TryGetValue(key, out Tile? tile))
                 return tile;
             if (_order.Count == CacheSize)
-                _cache.Remove(_order.Dequeue());
+                _cache.TryRemove(_order.Dequeue(), out _);
             _order.Enqueue(key);
-            _cache.Add(key, decoded);
+            _cache[key] = decoded;
             return decoded;
         }
     }

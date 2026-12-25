@@ -117,6 +117,15 @@ public sealed class FrameProjectedObstacleField : IProjectedObstacleField
         return _inner.SegmentHits(fromObs, toObs, out t);
     }
 
+    public bool MayHitWithin(Vec3 centre, double radius)
+    {
+        // One conversion instead of two per segment. The margins cover the change of map scale, geoid and
+        // earth curvature across an airframe, which are far smaller.
+        return !_mapper.TryToObstacleSpace(centre, out Vec3 centreObs, out double scale)
+            || !double.IsFinite(scale)
+            || _inner.MayHitWithin(centreObs, radius * DeterministicMath.Max(scale, 1.0) * 1.01 + 1.0);
+    }
+
     public bool SegmentHitsBox(Vec3 from, Vec3 to, out double t, out ObstacleBox hitBox)
     {
         if (!_mapper.TryToObstacleSpace(from, out Vec3 fromObs, out _)

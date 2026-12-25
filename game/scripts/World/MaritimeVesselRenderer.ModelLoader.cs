@@ -18,6 +18,33 @@ public sealed partial class MaritimeVesselRenderer
     private ShaderMaterial? _modelMaterial;
     private Aabb _sharedBounds;
 
+    private static readonly VertexColorModelLoader.Style ModelStyle = new(
+        "maritime", new Color(0.36f, 0.39f, 0.42f), 0.72f, 0.25f,
+        UseVertexColors: false, SurfaceInUv2: true);
+
+    /// <summary>
+    /// Loads the authored models before the flight (before <c>Main.CompactHeapForFlight()</c>), because the
+    /// first vessel of a type otherwise stalls the frame in which it comes into range.
+    /// </summary>
+    public void PrewarmModelBatches(IEnumerable<string> modelPaths)
+    {
+        if (!_initialized)
+        {
+            return;
+        }
+
+        var missing = new List<string>();
+        foreach (string path in modelPaths)
+        {
+            if (!string.IsNullOrEmpty(path) && !_modelBatches.ContainsKey(path) && !missing.Contains(path))
+            {
+                missing.Add(path);
+            }
+        }
+
+        VertexColorModelLoader.Load(missing, ModelStyle, AddModelBatch);
+    }
+
     private ModelBatch? GetOrCreateModelBatch(string modelPath)
     {
         if (_modelBatches.TryGetValue(modelPath, out ModelBatch? existing))
@@ -25,38 +52,16 @@ public sealed partial class MaritimeVesselRenderer
             return existing;
         }
 
-        ModelBatch? created = TryLoadModelBatch(modelPath);
-        _modelBatches[modelPath] = created;
-        if (created is not null)
-        {
-            _activeModelBatches.Add(created);
-        }
-
-        return created;
+        VertexColorModelLoader.Load(new[] { modelPath }, ModelStyle, AddModelBatch);
+        return _modelBatches[modelPath];
     }
 
-    private ModelBatch? TryLoadModelBatch(string modelPath)
+    private void AddModelBatch(string modelPath, VertexColorModelLoader.Model? loaded)
     {
-        if (!ResourceLoader.Exists(modelPath))
+        if (loaded is not { } model)
         {
-            GD.PrintErr($"[maritime] authored vessel model not found: {modelPath}");
-            return null;
-        }
-
-        PackedScene? packed = ResourceLoader.Load<PackedScene>(modelPath);
-        if (packed is null)
-        {
-            GD.PrintErr($"[maritime] failed to load vessel PackedScene: {modelPath}");
-            return null;
-        }
-
-        Node instance = packed.Instantiate();
-        ArrayMesh? flattened = FlattenSceneToVertexColorMesh(instance);
-        instance.QueueFree();
-        if (flattened is null)
-        {
-            GD.PrintErr($"[maritime] vessel model contains no renderable mesh: {modelPath}");
-            return null;
+            _modelBatches[modelPath] = null;
+            return;
         }
 
         _modelMaterial ??= CreateModelVesselMaterial();
@@ -64,7 +69,7 @@ public sealed partial class MaritimeVesselRenderer
         {
             TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
             UseCustomData = true,
-            Mesh = flattened,
+            Mesh = model.Mesh,
             InstanceCount = MaxActiveVessels,
             VisibleInstanceCount = 0,
         };
@@ -78,80 +83,9 @@ public sealed partial class MaritimeVesselRenderer
             CastShadow = GeometryInstance3D.ShadowCastingSetting.On,
         };
         AddChild(node);
-        return new ModelBatch { Node = node, MeshBatch = mm };
-    }
-
-    private static ArrayMesh? FlattenSceneToVertexColorMesh(Node root)
-    {
-        var st = new SurfaceTool();
-        st.Begin(Mesh.PrimitiveType.Triangles);
-        int emittedVerts = 0;
-
-        AppendNodeMeshes(root, Transform3D.Identity, st, ref emittedVerts);
-        if (emittedVerts == 0)
-        {
-            return null;
-        }
-
-        return st.Commit();
-    }
-
-    private static void AppendNodeMeshes(Node node, Transform3D parentTransform, SurfaceTool st, ref int emittedVerts)
-    {
-        Transform3D local = node is Node3D n3 ? parentTransform * n3.Transform : parentTransform;
-        if (node is MeshInstance3D mi && mi.Mesh is not null)
-        {
-            Mesh mesh = mi.Mesh;
-            Basis normalBasis = MathF.Abs(local.Basis.Determinant()) > 1e-6f
-                ? local.Basis.Inverse().Transposed()
-                : Basis.Identity;
-            int surfCount = mesh.GetSurfaceCount();
-            for (int s = 0; s < surfCount; s++)
-            {
-                Color albedo = new(0.36f, 0.39f, 0.42f, 1.0f);
-                float roughness = 0.72f;
-                float metallic = 0.25f;
-
-                Material? mat = mi.GetActiveMaterial(s) ?? mesh.SurfaceGetMaterial(s);
-                if (mat is BaseMaterial3D bm)
-                {
-                    albedo = bm.AlbedoColor.SrgbToLinear();
-                    roughness = bm.Roughness;
-                    metallic = bm.Metallic;
-                }
-
-                Godot.Collections.Array arrays = mesh.SurfaceGetArrays(s);
-                Vector3[]? verts = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array();
-                if (verts is null || verts.Length == 0)
-                {
-                    continue;
-                }
-
-                Vector3[]? norms = arrays[(int)Mesh.ArrayType.Normal].AsVector3Array();
-                int[]? indices = arrays[(int)Mesh.ArrayType.Index].AsInt32Array();
-                int count = indices is { Length: > 0 } ? indices.Length : verts.Length;
-
-                for (int i = 0; i < count; i++)
-                {
-                    int idx = indices is { Length: > 0 } ? indices[i] : i;
-                    Vector3 v = local * verts[idx];
-                    Vector3 n = norms is not null && idx < norms.Length
-                        ? (normalBasis * norms[idx]).Normalized()
-                        : Vector3.Up;
-                    st.SetColor(albedo);
-                    st.SetNormal(n);
-                    st.SetUV2(new Vector2(roughness, metallic));
-                    st.AddVertex(v);
-                    emittedVerts++;
-                }
-            }
-        }
-
-        int childCount = node.GetChildCount();
-        for (int i = 0; i < childCount; i++)
-        {
-            AppendNodeMeshes(node.GetChild(i), local, st, ref emittedVerts);
-        }
+        var batch = new ModelBatch { Node = node, MeshBatch = mm };
+        _modelBatches[modelPath] = batch;
+        _activeModelBatches.Add(batch);
     }
 
     private static ShaderMaterial CreateModelVesselMaterial() => new()

@@ -256,7 +256,7 @@ public sealed partial class MultiplayerMain : Node3D
             ReadOption("--airfield-profile"),
             ReadOption("--airfield-surface"));
         var airfield = new Airfield();
-        airfield.Build(_geographicCollision ?? _map, airfieldProfile, _terrain.GetAirfieldOrtho(), () => _weatherPreset);
+        airfield.Build(_geographicCollision ?? _map, airfieldProfile, _terrain.GetAirfieldOrtho(), () => _weatherPreset, globe: _renderOrigin.Globe);
         _worldRoot.AddChild(airfield);
         if (_renderOrigin.Globe is { } globe)
             airfield.ProjectRunway(globe);

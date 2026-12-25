@@ -198,6 +198,34 @@ public sealed class GlobeStructureObstacleTests
 
     // ------------------------------------------------------------------ 1. Geodetic / Convergence / Curvature / Geoid
 
+    /// <summary>
+    /// <see cref="IObstacleField.MayHitWithin"/> lets the simulator skip the airframe's segments: it must
+    /// say "maybe" for every sphere that holds a segment with a hit, and "no" well above the roofs.
+    /// </summary>
+    private static void AssertEarlyOutNeverHidesAHit(IObstacleField field, Func<double, double, double, Vec3> at)
+    {
+        var random = new Random(109);
+        int hits = 0;
+        for (int i = 0; i < 4000; i++)
+        {
+            (double east, double north) = i % 2 == 0 ? (100.0, 200.0) : (500.0, 500.0);
+            east += (random.NextDouble() - 0.5) * 60.0;
+            north += (random.NextDouble() - 0.5) * 60.0;
+            double height = random.NextDouble() * 90.0;
+            Vec3 centre = at(east, north, height);
+            double radius = 2.0 + random.NextDouble() * 20.0;
+            Vec3 direction = new Vec3(
+                random.NextDouble() - 0.5, random.NextDouble() - 0.5, random.NextDouble() - 0.5).NormalizedOrZero();
+            bool hit = field.SegmentHits(centre - direction * radius, centre + direction * radius, out _);
+            Assert.False(hit && !field.MayHitWithin(centre, radius), $"hidden hit at {east}, {north}, {height}");
+            hits += hit ? 1 : 0;
+        }
+
+        Assert.True(hits > 100, $"only {hits} hits");
+        Assert.False(field.MayHitWithin(at(300.0, 300.0, 400.0), 15.0));
+        Assert.True(field.MayHitWithin(at(100.0, 200.0, 5.0), 15.0));
+    }
+
     [Theory]
     [InlineData("Normandy", 49.18, -0.37)]
     [InlineData("Milan", 45.46, 9.19)]
@@ -245,6 +273,11 @@ public sealed class GlobeStructureObstacleTests
             // would wrongly miss/fail: verify that H + 8 + N hits while H + 8 (ellipsoidal = H, so MSL = H - N) misses!
             Geodetic rawNoGeoid = Unproject(OriginEasting + buildingEast, OriginNorthing + buildingNorth, groundMsl + 8.0);
             Assert.False(ecefField.Intersects(ToEcef(rawNoGeoid)));
+
+            AssertEarlyOutNeverHidesAHit(
+                ecefField,
+                (east, north, height) => EcefFromTheatreLocal(
+                    cellX * 2000.0 + east, cellY * 2000.0 + north, groundMsl + height));
 
             // 2) Landmark hit & miss at 55 m AGL vs 63 m AGL.
             Vec3 lmInsideEcef = EcefFromTheatreLocal(landmarkEast, landmarkNorth, groundMsl + 55.0);

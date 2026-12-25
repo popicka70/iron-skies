@@ -381,6 +381,12 @@ public interface IObstacleField
     /// is the entry parameter in [0, 1] of the earliest hit.
     /// </summary>
     bool SegmentHits(Vec3 from, Vec3 to, out double t);
+
+    /// <summary>
+    /// False only when no segment inside the sphere can hit anything, so that a caller with many segments may
+    /// skip them all. True says nothing.
+    /// </summary>
+    bool MayHitWithin(Vec3 centre, double radius) => true;
 }
 
 /// <summary>
