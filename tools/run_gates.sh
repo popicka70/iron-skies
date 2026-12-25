@@ -455,8 +455,21 @@ run_check() {  # <name> — one check: slots, timeout (inside gate_*), log, reco
 # ---------------------------------------------------------------------------
 # The checks (each writes its full log to build/gates/<ts>/<name>.log)
 # ---------------------------------------------------------------------------
+missing_uids() {  # scripts and shaders whose .uid is not in Git; Godot would write a new one in every checkout
+  comm -23 \
+    <(git ls-files -- 'game/*.cs' 'game/*.gd' 'game/*.gdshader' 'game/*.gdshaderinc' | sort) \
+    <(git ls-files -- 'game/*.uid' | sed 's/\.uid$//' | sort)
+}
+
 gate_build() {
-  local log="$1" rc=0 key import_note="import skipped (no asset changes)"
+  local log="$1" rc=0 key missing import_note="import skipped (no asset changes)"
+  missing="$(missing_uids)"
+  if [ -n "$missing" ]; then
+    printf 'No .uid in Git for:\n%s\nRun godot --headless --path game --import and commit the .uid files.\n' \
+      "$missing" | tee -a "$log" >&2
+    finish FAIL "$(printf '%s\n' "$missing" | wc -l) file(s) without a committed .uid (see log)"
+    return
+  fi
   echo "== dotnet build game/IronSkies.Game.csproj ==" >>"$log"
   run_timed "$log" 900 dotnet build game/IronSkies.Game.csproj --nologo || rc=$?
   if [ "$rc" -ne 0 ]; then

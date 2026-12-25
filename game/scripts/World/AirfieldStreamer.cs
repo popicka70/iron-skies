@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Threading.Tasks;
 using Godot;
 using IronSkies.FlightModel.Atmosphere;
 using IronSkies.FlightModel.Math;
@@ -188,7 +189,7 @@ public sealed partial class AirfieldStreamer : Node3D
             };
             if (buildSync)
             {
-                airfield.Build(_terrain, spec, profile, OrthoFor(in spec), _weatherProvider, _enableProps);
+                airfield.Build(_terrain, spec, profile, OrthoFor(in spec), _weatherProvider, _enableProps, _globe);
                 Activate(idx, airfield);
                 continue;
             }
@@ -201,7 +202,7 @@ public sealed partial class AirfieldStreamer : Node3D
                 Index = idx,
                 Node = airfield,
                 Steps = airfield.BuildSteps(
-                    _terrain, spec, profile, OrthoFor(in spec), _weatherProvider, _enableProps),
+                    _terrain, spec, profile, OrthoFor(in spec), _weatherProvider, _enableProps, _globe),
                 WeatherProvider = _weatherProvider,
             });
             SetProcess(true);
@@ -224,6 +225,12 @@ public sealed partial class AirfieldStreamer : Node3D
         long start = Stopwatch.GetTimestamp();
         double slice = Math.Min(BuildSliceMilliseconds, StreamBudget.RemainingMilliseconds);
         PendingBuild build = _building[0];
+        if (build.Steps.Current is Task { IsCompleted: false })
+        {
+            return;
+        }
+
+        (build.Steps.Current as Task)?.GetAwaiter().GetResult();
         do
         {
             if (!build.Steps.MoveNext())
@@ -239,7 +246,8 @@ public sealed partial class AirfieldStreamer : Node3D
                 break;
             }
         }
-        while (Stopwatch.GetElapsedTime(start).TotalMilliseconds < slice);
+        while (build.Steps.Current is not Task
+            && Stopwatch.GetElapsedTime(start).TotalMilliseconds < slice);
 
         StreamBudget.Consume(Stopwatch.GetElapsedTime(start).TotalMilliseconds);
     }

@@ -54,10 +54,10 @@ SKIP_ATTRIBUTION = {"frame", "t_ms", "frame_ms", "origin_epoch", "view_yaw_deg",
 STREAM_COLUMNS = ("st_terrain_ms", "st_far_ms", "st_struct_ms", "st_osm_ms", "st_forest_ms",
                   "st_water_ms", "st_aircraft_ms")
 KEY_ATTRIBUTION = ("subviewports", "draw_calls", "ticks", "physics_ms", "phys_sim_ms", "phys_ai_ms",
-                   "phys_vis_ms", "process_ms", "other_ms", "cpu_wait_ms", "gpu_ms", "render_cpu_ms",
+                   "phys_vis_ms", "process_ms", "other_ms", "cpu_wait_ms", "cpu_queue_ms", "gpu_ms", "render_cpu_ms",
                    "render_setup_ms", "stream_ms", "obs_loads", "obs_load_ms", "gc0", "gc1",
                    "gc_pause_ms", "jit_ms", "jit_methods", "alloc_kb", "alloc_total_kb", "ht_packets")
-HITCH_CAUSES = ("gc", "jit", "obstacle", "streaming", "physics", "gpu", "unattributed")
+HITCH_CAUSES = ("gc", "jit", "obstacle", "streaming", "physics", "gpu", "cpu_queue", "unattributed")
 
 
 class Trace:
@@ -285,6 +285,7 @@ def hitch_analysis(trace: Trace) -> dict:
     physics = np.maximum(0.0, np.nan_to_num(col("physics_ms"), nan=0.0))
     gpu = np.maximum(0.0, np.nan_to_num(col("gpu_ms"), nan=0.0))
     cpu_wait = np.nan_to_num(col("cpu_wait_ms"), nan=0.0)
+    queue = np.maximum(0.0, np.nan_to_num(col("cpu_queue_ms"), nan=0.0))
     felt = np.maximum(0.0, np.nan_to_num(col("felt_marker"), nan=0.0))
 
     med_1s = rolling_median_1s(t_ms, frame)
@@ -316,9 +317,10 @@ def hitch_analysis(trace: Trace) -> dict:
                 ("gc", float(gc_pause[i])),
                 ("jit", float(jit[i])),
                 ("obstacle", float(obs[i])),
-                ("streaming", max(0.0, float(stream[i] - stream_med[i]))),
-                ("physics", max(0.0, float(phys_clean[i] - phys_med[i]))),
+                ("streaming", max(0.0, float(stream[i] - stream_med[i] - queue[i]))),
+                ("physics", max(0.0, float(phys_clean[i] - phys_med[i] - queue[i]))),
                 ("gpu", max(0.0, float(gpu[i] - gpu_med[i]))),
+                ("cpu_queue", float(queue[i])),  # other programs held every core; also inside other timers
             )
             best_name = "unattributed"
             best_val = -1.0

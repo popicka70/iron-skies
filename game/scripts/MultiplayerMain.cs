@@ -153,12 +153,6 @@ public sealed partial class MultiplayerMain : Node3D
     private readonly Dictionary<byte, RemotePlayer> _remotes = new();
     private readonly Dictionary<byte, DamageTarget> _remoteTargets = new();
     private double _localServerHealth = 1.0;
-    // Remote aircraft types whose GLB/LOD/merge has not been warmed yet (one per frame,
-    // inside the shared StreamBudget). A type is warmed when the first peer of that type
-    // is seen; the visual is built on a later frame, so the first-appearance frame is a
-    // cache hit, not the warm.
-    private readonly List<string> _pendingWarmTypes = new();
-
     private double _accumulator;
     private double _hudTimer;
     private long _snapshotCount;
@@ -1054,6 +1048,7 @@ public sealed partial class MultiplayerMain : Node3D
 
     public override void _ExitTree()
     {
+        AircraftVisual.CancelAsyncPreloads();
         _headTrackingReceiver.Dispose();
         _terrain?.SetVolumetricCloudBuffer(null, false);
         _damHydrologyRenderer?.SetVolumetricCloudBuffer(null, false);

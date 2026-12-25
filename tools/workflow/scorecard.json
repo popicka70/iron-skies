@@ -1,0 +1,133 @@
+{
+ "reviews": [
+  {
+   "date": "2026-12-25",
+   "days": 28,
+   "sessions": 33,
+   "commands": 11476,
+   "errors": 200,
+   "owner_messages": 219,
+   "lessons": {
+    "wait-by-process-name": {
+     "stage": "guard",
+     "before_per_1000": 10.11,
+     "after_per_1000": 0.0,
+     "stopped": 0,
+     "verdict": "too early"
+    },
+    "unanchored-process-match": {
+     "stage": "guard",
+     "before_per_1000": 32.68,
+     "after_per_1000": 0.0,
+     "stopped": 1,
+     "verdict": "too early"
+    },
+    "broad-git-add": {
+     "stage": "guard",
+     "before_per_1000": 3.92,
+     "after_per_1000": 0.0,
+     "stopped": 2,
+     "verdict": "too early"
+    },
+    "commit-all": {
+     "stage": "guard",
+     "before_per_1000": 26.49,
+     "after_per_1000": 0.0,
+     "stopped": 0,
+     "verdict": "too early"
+    },
+    "push-to-main": {
+     "stage": "guard",
+     "before_per_1000": 40.17,
+     "after_per_1000": 0.0,
+     "stopped": 0,
+     "verdict": "too early"
+    },
+    "force-push": {
+     "stage": "guard",
+     "before_per_1000": 0.09,
+     "after_per_1000": 0.0,
+     "stopped": 0,
+     "verdict": "too early"
+    },
+    "commit-on-main": {
+     "stage": "guard",
+     "before_per_1000": 0.0,
+     "after_per_1000": 0.0,
+     "stopped": 0,
+     "verdict": "too early"
+    },
+    "gate-exit-code-lost": {
+     "stage": "guard",
+     "before_per_1000": 10.02,
+     "after_per_1000": 0.0,
+     "stopped": 0,
+     "verdict": "too early"
+    },
+    "installed-terrain-delete": {
+     "stage": "guard",
+     "before_per_1000": 2.18,
+     "after_per_1000": 0.0,
+     "stopped": 0,
+     "verdict": "too early"
+    },
+    "godot-owner-profile": {
+     "stage": "guard",
+     "before_per_1000": 21.17,
+     "after_per_1000": 0.0,
+     "stopped": 0,
+     "verdict": "too early"
+    },
+    "sudo-needs-owner": {
+     "stage": "guard",
+     "before_per_1000": 0.0,
+     "after_per_1000": 0.0,
+     "stopped": 0,
+     "verdict": "too early"
+    },
+    "owner-asks-for-status": {
+     "stage": "tool",
+     "before_per_1000": 1.48,
+     "after_per_1000": 0.0,
+     "stopped": 0,
+     "verdict": "too early"
+    },
+    "owner-finds-defect": {
+     "stage": "tool",
+     "before_per_1000": 0.78,
+     "after_per_1000": 0.0,
+     "stopped": 0,
+     "verdict": "too early"
+    },
+    "stale-artifact": {
+     "stage": "tool",
+     "before_per_1000": 0.17,
+     "after_per_1000": 0.0,
+     "stopped": 0,
+     "verdict": "too early"
+    },
+    "system-python-missing-module": {
+     "stage": "doc",
+     "before_per_1000": 0.52,
+     "after_per_1000": 0.0,
+     "stopped": 0,
+     "verdict": "too early"
+    },
+    "nvidia-tools-on-amd": {
+     "stage": "doc",
+     "before_per_1000": 0.35,
+     "after_per_1000": 0.0,
+     "stopped": 0,
+     "verdict": "too early"
+    },
+    "permission-stall": {
+     "stage": "doc",
+     "before_per_1000": 0.44,
+     "after_per_1000": 0.0,
+     "stopped": 0,
+     "verdict": "too early"
+    }
+   }
+  }
+ ]
+}

@@ -31,6 +31,20 @@ public sealed partial class MergeTest : Node3D
     public override void _Ready()
     {
         bool ok = true;
+
+        // With a window (without --headless) the merged meshes come from the in-flight preload instead of
+        // from the build, so both ways to make them can be checked.
+        foreach (string type in Types)
+        {
+            AircraftVisual.RequestAsyncPreload(type);
+        }
+
+        AircraftVisual.FinishAsyncPreloads((type, built) =>
+        {
+            GD.Print($"[merge-test] {type} preloaded");
+            built?.Free();
+        });
+
         foreach (string type in Types)
         {
             ok &= CheckType(type);
@@ -48,8 +62,8 @@ public sealed partial class MergeTest : Node3D
         AircraftVisual.MergeEnabled = false;
         var offVisual = new AircraftVisual();
         offVisual.Build(type);
-        var offSurfaces = new Dictionary<long, int>();
-        var offTriangles = new Dictionary<long, long>();
+        var offSurfaces = new Dictionary<string, int>();
+        var offTriangles = new Dictionary<string, long>();
         CountSurfaces(offVisual, offSurfaces, offTriangles);
         offVisual.QueueFree();
 
@@ -57,8 +71,8 @@ public sealed partial class MergeTest : Node3D
         var onVisual = new AircraftVisual();
         onVisual.Build(type);
         double firstMergeMs = AircraftVisual.LastMergeMilliseconds;
-        var onSurfaces = new Dictionary<long, int>();
-        var onTriangles = new Dictionary<long, long>();
+        var onSurfaces = new Dictionary<string, int>();
+        var onTriangles = new Dictionary<string, long>();
         CountSurfaces(onVisual, onSurfaces, onTriangles);
 
         int offTotal = 0;
@@ -73,7 +87,7 @@ public sealed partial class MergeTest : Node3D
         bool materialsMatch = offTriangles.Count == onTriangles.Count;
         if (materialsMatch)
         {
-            foreach (KeyValuePair<long, long> pair in offTriangles)
+            foreach (KeyValuePair<string, long> pair in offTriangles)
             {
                 if (!onTriangles.TryGetValue(pair.Key, out long onTri2)
                     || onTri2 != pair.Value)
@@ -131,14 +145,20 @@ public sealed partial class MergeTest : Node3D
             }
         }
 
-        // Flaps: the rotation must follow the flap handle (0.7 rad at full).
+        // Flaps: full travel about the type's own hinge line.
         Node3D? flap = visual.FindChild("FlapL", true, false) as Node3D;
         if (flap is not null)
         {
+            float travel = type == "spitfire-mk9"
+                ? Mathf.DegToRad((float)SpitfireExteriorMotionModel.SplitFlapMaxDeg)
+                : 0.7f;
+            visual.UpdateExternal(0.0, 0.0, 1.0, 0.0);
+            Quaternion up = flap.Quaternion;
             visual.UpdateExternal(0.0, 1.0, 1.0, 0.0);
-            if (Math.Abs(flap.Rotation.X - 0.7f) > 1e-4f)
+            float turned = up.AngleTo(flap.Quaternion);
+            if (Math.Abs(turned - travel) > 1e-3f)
             {
-                GD.Print($"[merge-test] {type} flap rotation {flap.Rotation.X:F4} != 0.7");
+                GD.Print($"[merge-test] {type} flap turned {turned:F4} rad, expected {travel:F4}");
                 ok = false;
             }
         }
@@ -167,7 +187,7 @@ public sealed partial class MergeTest : Node3D
     /// match between the two builds.
     /// </summary>
     private static void CountSurfaces(
-        Node node, Dictionary<long, int> surfaces, Dictionary<long, long> triangles)
+        Node node, Dictionary<string, int> surfaces, Dictionary<string, long> triangles)
     {
         if (node is MeshInstance3D mesh
             && mesh.Mesh is Mesh m
@@ -177,7 +197,7 @@ public sealed partial class MergeTest : Node3D
             {
                 Material? material = mesh.GetActiveMaterial(s) as Material
                     ?? mesh.MaterialOverride;
-                long key = (long)(material?.GetInstanceId() ?? 0);
+                string key = MaterialKey(material);
                 surfaces[key] = surfaces.TryGetValue(key, out int c) ? c + 1 : 1;
                 long tri = TriangleCount(m, s);
                 triangles[key] = triangles.TryGetValue(key, out long t) ? t + tri : tri;
@@ -189,6 +209,16 @@ public sealed partial class MergeTest : Node3D
             CountSurfaces(child, surfaces, triangles);
         }
     }
+
+    /// <summary>What a material looks like: every aircraft has its own copies, so instance ids never match.</summary>
+    private static string MaterialKey(Material? material) => material switch
+    {
+        null => "none",
+        BaseMaterial3D b => $"{b.ResourceName}|{b.AlbedoColor}|{b.Roughness}|{b.Metallic}|{b.Transparency}|"
+            + $"{b.AlbedoTexture?.GetRid().Id}|{b.NormalTexture?.GetRid().Id}",
+        ShaderMaterial m => $"{m.ResourceName}|{m.Shader?.GetRid().Id}",
+        _ => $"{material.GetClass()}|{material.ResourceName}",
+    };
 
     private static long TriangleCount(Mesh m, int surface)
     {

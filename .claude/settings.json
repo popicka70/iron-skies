@@ -1,0 +1,39 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "timeout": 10,
+            "command": "f=\"$CLAUDE_PROJECT_DIR/tools/workflow/hook.py\"; [ -f \"$f\" ] || exit 0; exec python3 \"$f\" pretool"
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "matcher": "^(startup|resume|clear)$",
+        "hooks": [
+          {
+            "type": "command",
+            "timeout": 20,
+            "command": "f=\"$CLAUDE_PROJECT_DIR/tools/workflow/hook.py\"; [ -f \"$f\" ] || exit 0; exec python3 \"$f\" session-start"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "timeout": 60,
+            "command": "f=\"$CLAUDE_PROJECT_DIR/tools/workflow/hook.py\"; [ -f \"$f\" ] || exit 0; exec python3 \"$f\" stop"
+          }
+        ]
+      }
+    ]
+  }
+}

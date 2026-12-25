@@ -328,7 +328,7 @@ class PacingReportTests(unittest.TestCase):
         slow[200]["frame_ms"] = 18.2
         self.assertEqual(analyse(write_trace(self.dir / "vrr_slow.csv", slow))["hitches"]["hitches"], 1)
 
-    def test_hitches_bursts_seven_causes_and_felt_markers(self) -> None:
+    def test_hitches_bursts_eight_causes_and_felt_markers(self) -> None:
         frames = [{"frame_ms": 6.25, "ticks": 2, "physics_ms": 0.4, "gpu_ms": 4.0,
                    "st_struct_ms": 0.1, "phys_sim_ms": 0.1, "phys_ai_ms": 0.1,
                    "phys_vis_ms": 0.2, "cpu_wait_ms": 1.0} for _ in range(1000)]
@@ -342,6 +342,7 @@ class PacingReportTests(unittest.TestCase):
         # Single GPU hitch + single unattributed hitch.
         frames[500].update({"frame_ms": 25.0, "gpu_ms": 22.0})  # gpu
         frames[700].update({"frame_ms": 20.0, "cpu_wait_ms": 14.0})  # unattributed (wait outside measured causes)
+        frames[720].update({"frame_ms": 21.0, "cpu_queue_ms": 13.0, "physics_ms": 14.0})  # queue inside physics!
         # Owner pressed F7 ~500 ms after the GPU hitch and >1.5 s after the last hitch.
         frames[580]["felt_marker"] = 1
         frames[980]["felt_marker"] = 1
@@ -349,11 +350,11 @@ class PacingReportTests(unittest.TestCase):
         path = write_trace(self.dir / "causes.csv", frames)
         r = analyse(path)
         h = r["hitches"]
-        self.assertEqual(h["hitches"], 7)
+        self.assertEqual(h["hitches"], 8)
         self.assertEqual(h["bursts"], 1)
         self.assertEqual(h["max_burst_hitches"], 3)
         self.assertEqual(h["burst_hitches"], 3)
-        for cause in ("gc", "jit", "obstacle", "streaming", "physics", "gpu", "unattributed"):
+        for cause in ("gc", "jit", "obstacle", "streaming", "physics", "gpu", "cpu_queue", "unattributed"):
             self.assertEqual(h["causes"][cause]["count"], 1, cause)
         self.assertEqual(h["totals"]["jit_methods"], 4)
         self.assertEqual(h["totals"]["obs_loads"], 2)
@@ -374,7 +375,7 @@ class PacingReportTests(unittest.TestCase):
     def test_hitches_backward_compatible_with_legacy_csv(self) -> None:
         old_cols = [c for c in COLUMNS if c not in (
             "jit_ms", "jit_methods", "obs_loads", "obs_load_ms",
-            "phys_sim_ms", "phys_ai_ms", "phys_vis_ms", "cpu_wait_ms", "felt_marker")]
+            "phys_sim_ms", "phys_ai_ms", "phys_vis_ms", "cpu_wait_ms", "felt_marker", "cpu_queue_ms")]
         lines = ["# " + json.dumps({"vsync": "Disabled", "quality": "medium"}), ",".join(old_cols)]
         t = 0.0
         for i in range(100):

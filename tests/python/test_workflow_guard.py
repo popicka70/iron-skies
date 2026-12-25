@@ -1,0 +1,303 @@
+"""Tests of the workflow guard, the lessons ledger, the hooks and the retro (tools/workflow)."""
+
+from __future__ import annotations
+
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+
+ROOT = Path(__file__).resolve().parents[2]
+WORKFLOW = ROOT / "tools" / "workflow"
+sys.path.insert(0, str(WORKFLOW))
+
+import lessons as ledger  # noqa: E402
+import retro  # noqa: E402
+import transcripts  # noqa: E402
+from shellscan import scan  # noqa: E402
+
+
+def _row(kind: str, content: object, **extra: object) -> str:
+    return json.dumps({"type": kind, "timestamp": "2026-12-25T10:00:00Z",
+                       "message": {"role": kind, "content": content}, **extra}) + "\n"
+
+
+def _bash(command: str) -> str:
+    return _row("assistant", [{"type": "tool_use", "id": "t", "name": "Bash", "input": {"command": command}}])
+
+
+def _error(text: str) -> str:
+    return _row("user", [{"type": "tool_result", "tool_use_id": "t", "is_error": True, "content": text}])
+
+
+def _agy_planner(*calls: tuple[str, dict[str, object]]) -> str:
+    encoded = [{"name": name, "args": {k: json.dumps(v) if isinstance(v, str) else v for k, v in args.items()}}
+               for name, args in calls]
+    return json.dumps({"type": "PLANNER_RESPONSE", "created_at": "2026-12-25T10:00:00Z",
+                       "tool_calls": encoded}) + "\n"
+
+
+def _agy_user(text: str, source: str = "USER_EXPLICIT") -> str:
+    return json.dumps({"type": "USER_INPUT", "source": source, "created_at": "2026-12-25T10:00:00Z",
+                       "content": f"<USER_REQUEST>\n{text}\n</USER_REQUEST>\n<ADDITIONAL_METADATA>\nnow\n</ADDITIONAL_METADATA>"}) + "\n"
+
+
+def _agy_generic(content: str = "", status: str = "DONE", **extra: object) -> str:
+    return json.dumps({"type": "GENERIC", "status": status, "created_at": "2026-12-25T10:00:00Z",
+                       "content": content, **extra}) + "\n"
+
+
+class ScanTests(unittest.TestCase):
+    def test_quoted_text_heredocs_and_comments_are_not_commands(self) -> None:
+        cmds = scan("cat > a.md <<'EOF'\ngit add -A\nEOF\ngit commit -m 'pgrep -f x' # git push origin main\n")
+        self.assertEqual([c.argv[0] for c in cmds], ["cat", "git"])
+
+    def test_wrappers_environment_and_directory(self) -> None:
+        cmds = scan('cd /a/b && A=1 timeout -k 5 60 flock /tmp/l godot --path game 2>&1 | tail -1', "/x")
+        godot = next(c for c in cmds if c.argv[0] == "godot")
+        self.assertEqual((godot.cwd, godot.env, godot.piped), ("/a/b", {"A": "1"}, True))
+
+    def test_nested_shells_keep_the_loop_context(self) -> None:
+        cmds = scan("ssh host 'while pgrep -f x; do sleep 1; done; echo ok'")
+        self.assertEqual([(c.argv[0], c.in_wait_loop) for c in cmds if c.remote],
+                         [("pgrep", True), ("sleep", True), ("echo", False)])
+
+    def test_unbalanced_input_does_not_raise(self) -> None:
+        for text in ("echo 'a", 'echo "$(ls', "cat <<EOF\nx", "done; done", "`", "a &&", "$(" * 40):
+            scan(text)
+
+
+class LedgerTests(unittest.TestCase):
+    def test_shipped_ledger_is_valid(self) -> None:
+        self.assertEqual(retro.check_ledger(), [])
+
+    def test_failing_example_is_reported(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "l.toml"
+            path.write_text('[[lesson]]\nid="a"\ntitle="t"\nstage="guard"\nsince=2026-01-01\nfix="f"\n'
+                            '[lesson.guard]\nmatch="^rm "\nmessage="m"\nblock=["ls"]\nallow=["rm x"]\n')
+            problems = retro.check_ledger(path, base_ref="no-such-ref")
+        self.assertEqual(len(problems), 2)
+
+    def test_commit_is_stopped_on_main_only(self) -> None:
+        known, _ = ledger.load()
+        for branch, count in (("main", 1), ("feature/x", 0), (None, 0)):
+            found = ledger.violations("git commit -m x", known, "/r", lambda _cwd, b=branch: b)
+            self.assertEqual(len(found), count, branch)
+
+    def test_verdicts(self) -> None:
+        lesson = ledger.load()[0][0]
+        self.assertEqual(retro.verdict(lesson, 10.0, 0.0, 10), "too early")
+        self.assertEqual(retro.verdict(lesson, 10.0, 1.0, 5000), "working")
+        self.assertEqual(retro.verdict(lesson, 10.0, 8.0, 5000), "not working")
+        self.assertEqual(retro.verdict(lesson, 0.0, 0.0, 5000), "quiet")
+
+    def test_committed_scorecard_holds_only_known_fields(self) -> None:
+        if not retro.SCORECARD.is_file():
+            self.skipTest("no retro yet")
+        allowed = {"date", "days", "sessions", "commands", "errors", "owner_messages", "lessons"}
+        for review in json.loads(retro.SCORECARD.read_text())["reviews"]:
+            self.assertEqual(set(review), allowed)
+
+
+class HookTests(unittest.TestCase):
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.tmp = Path(tmp.name)
+        self.env = {**os.environ, "IRON_SKIES_WORKFLOW_STATE": str(self.tmp / "state"),
+                    "IRON_SKIES_JOBS": str(self.tmp / "jobs"), "CLAUDE_CONFIG_DIR": str(self.tmp / "claude"),
+                    "ANTIGRAVITY_CONFIG_DIR": str(self.tmp / "gemini")}
+        self.env.pop("IRON_SKIES_NO_REFLECT", None)
+
+    def hook(self, mode: str, data: object, client: str | None = None) -> subprocess.CompletedProcess[str]:
+        text = data if isinstance(data, str) else json.dumps(data)
+        cmd = [sys.executable, str(WORKFLOW / "hook.py")]
+        if client:
+            cmd += ["--client", client]
+        cmd.append(mode)
+        return subprocess.run(cmd, input=text, capture_output=True, text=True, env=self.env)
+
+    def stop(self, *rows: str, **extra: object) -> dict:
+        path = self.tmp / "s.jsonl"
+        path.write_text("".join(rows))
+        p = self.hook("stop", {"session_id": "s", "transcript_path": str(path), **extra})
+        self.assertEqual(p.returncode, 0, p.stderr)
+        return json.loads(p.stdout) if p.stdout else {}
+
+    def test_pretool_denies_and_allows(self) -> None:
+        p = self.hook("pretool", {"cwd": "/", "tool_input": {"command": "git add -A"}})
+        out = json.loads(p.stdout)["hookSpecificOutput"]
+        self.assertEqual(out["permissionDecision"], "deny")
+        self.assertIn("[workflow-guard:broad-git-add]", out["permissionDecisionReason"])
+        self.assertEqual(self.hook("pretool", {"tool_input": {"command": "git status"}}).stdout, "")
+
+    def test_a_broken_hook_never_blocks(self) -> None:
+        for mode in ("pretool", "stop", "session-start", "unknown"):
+            p = self.hook(mode, "not json")
+            self.assertEqual((p.returncode, p.stdout), (1, ""), mode)  # 2 would block
+
+    def test_settings_skip_a_missing_hook_script(self) -> None:
+        settings = json.loads((ROOT / ".claude" / "settings.json").read_text())
+        for groups in settings["hooks"].values():
+            command = groups[0]["hooks"][0]["command"]
+            p = subprocess.run(["bash", "-c", command], input="{}", capture_output=True, text=True,
+                               env={**self.env, "CLAUDE_PROJECT_DIR": str(self.tmp)})
+            self.assertEqual((p.returncode, p.stdout), (0, ""))
+
+    def test_reflection_after_friction_in_a_session_that_changed_the_repository(self) -> None:
+        friction = [_error("Exit code 1\nboom")] * 3
+        commit = _bash("git commit -m x")
+        self.assertEqual(self.stop(*friction), {})
+        self.assertEqual(self.stop(commit, *friction, stop_hook_active=True), {})
+        self.assertEqual(self.stop(commit, *friction, background_tasks=[{"id": "1"}]), {})
+        self.assertIn("Automatic reflection", self.stop(commit, *friction)["reason"])
+        self.assertEqual(self.stop(commit, *friction), {}, "asked twice for the same friction")
+
+    def test_one_owner_correction_is_enough(self) -> None:
+        out = self.stop(_bash("git commit -m x"), _row("user", "Is the game rebuilt so i can run it?"))
+        self.assertIn("owner-asks-for-status", out["reason"])
+
+    def test_agy_pretool_denies_and_allows(self) -> None:
+        p = self.hook("pretool", {"cwd": "/", "toolCall": {"name": "run_command", "args": {"CommandLine": "git add -A"}}},
+                      client="agy")
+        self.assertEqual(p.returncode, 0, p.stderr)
+        out = json.loads(p.stdout)
+        self.assertEqual(out["decision"], "deny")
+        self.assertIn("[workflow-guard:broad-git-add]", out["reason"])
+        allow = self.hook("pretool", {"cwd": "/", "toolCall": {"name": "run_command", "args": {"CommandLine": "git status"}}})
+        self.assertEqual(json.loads(allow.stdout), {"decision": "allow"})
+
+    def test_agy_broken_hook_never_blocks(self) -> None:
+        for mode, expected in (("pretool", {"decision": "allow"}), ("session-start", {}), ("stop", {})):
+            p = self.hook(mode, "not json", client="agy")
+            self.assertEqual((p.returncode, json.loads(p.stdout)), (0, expected), mode)
+
+    def test_agy_hooks_json_schema_and_missing_script_fallback(self) -> None:
+        cfg = json.loads((ROOT / ".agents" / "hooks.json").read_text())
+        wf = cfg["iron-skies-workflow"]
+        self.assertEqual(wf["PreToolUse"][0]["matcher"], "run_command")
+        commands = [
+            (wf["PreToolUse"][0]["hooks"][0]["command"], {"decision": "allow"}),
+            (wf["SessionStart"][0]["command"], {}),
+            (wf["Stop"][0]["command"], {}),
+        ]
+        subdir = self.tmp / "fake" / ".agents"
+        subdir.mkdir(parents=True)
+        for command, expected in commands:
+            p = subprocess.run(["sh", "-c", command], input="{}", cwd=subdir,
+                               capture_output=True, text=True, env=self.env)
+            self.assertEqual((p.returncode, json.loads(p.stdout)), (0, expected), command)
+
+    def test_agy_session_start_and_stop_reflection(self) -> None:
+        path = self.tmp / "agy.jsonl"
+        path.write_text("")
+        start = self.hook("session-start", {"conversationId": "c1", "transcriptPath": str(path)}, client="agy")
+        self.assertEqual(start.returncode, 0, start.stderr)
+        start_out = json.loads(start.stdout)
+        if start_out:
+            self.assertIn("systemMessage", start_out["injectSteps"][0])
+        rows = [
+            _agy_planner(("edit_file", {"Path": "/home/pavel/GitHub/iron-skies/tools/a.py"})),
+            _agy_generic("Created At: 2026-12-25T10:00:00Z\nCommand exited with code 1.\nboom", exit_code=1),
+            _agy_generic(status="ERROR", error="bad edit"),
+            _agy_generic(content="[workflow-guard:broad-git-add] blocked"),
+        ]
+        path.write_text("".join(rows))
+        base = {"conversationId": "c1", "transcriptPath": str(path), "fullyIdle": True,
+                "continuationActive": False, "terminationReason": "NO_TOOL_CALL"}
+        for blocked_case in ({"continuationActive": True}, {"fullyIdle": False}, {"terminationReason": "USER_CANCELED"}):
+            p = self.hook("stop", {**base, **blocked_case}, client="agy")
+            self.assertEqual(json.loads(p.stdout), {}, str(blocked_case))
+        p = self.hook("stop", base, client="agy")
+        out = json.loads(p.stdout)
+        self.assertEqual(out["decision"], "continue")
+        self.assertIn("Automatic reflection", out["reason"])
+        self.assertIn("guard broad-git-add", out["reason"])
+        p2 = self.hook("stop", base, client="agy")
+        self.assertEqual(json.loads(p2.stdout), {}, "asked twice for the same friction")
+
+
+class TranscriptTests(unittest.TestCase):
+    def test_owner_text_leaves_out_generated_messages(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "a.jsonl"
+            path.write_text(
+                _row("user", "<system-reminder>x</system-reminder>real words")
+                + _row("user", "This session is being continued from")
+                + _row("user", "meta", isMeta=True)
+                + _row("user", '<pasted_content id="1">is it stale?</pasted_content>')
+                + "broken line\n")
+            self.assertEqual([e.text for e in transcripts.events(path)], ["real words"])
+
+    def test_antigravity_transcript_events_and_project_filter(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            project = Path("/home/pavel/GitHub/iron-skies")
+            brain = root / "antigravity" / "brain"
+
+            def make_conv(cid: str, *rows: str) -> Path:
+                p = brain / cid / ".system_generated" / "logs" / "transcript.jsonl"
+                p.parent.mkdir(parents=True)
+                p.write_text("".join(rows))
+                return p
+
+            main_p = make_conv(
+                "conv-main",
+                _agy_user("Is the game rebuilt so I can run it?"),
+                _agy_planner(("run_command", {"CommandLine": "git status"}),
+                             ("edit_file", {"Path": f"{project}/tools/a.py"}),
+                             ("read_file", {"Path": f"{project}/README.md"})),
+                _agy_generic("Created At: t\nCompleted At: t\nCommand exited with code 2.\nfail line", exit_code=2),
+            )
+            wt_p = make_conv(
+                "conv-wt",
+                _agy_user("You are a worker on branch feature/x.\nIs it rebuilt?"),
+                _agy_planner(("run_command", {"CommandLine": f"cd {project}-wt/lane && git status"})),
+            )
+            sub_p = make_conv(
+                "conv-sub",
+                json.dumps({"type": "SYSTEM_MESSAGE", "source": "SYSTEM", "content": f"Working in {project}/tools"}) + "\n",
+                _agy_planner(("run_command", {"CommandLine": "git status"})),
+            )
+            make_conv(
+                "conv-site",
+                _agy_user("Update website"),
+                _agy_planner(("read_file", {"Path": f"{project}-website/index.html"})),
+            )
+
+            evs = list(transcripts.events(main_p))
+            self.assertEqual([(e.kind, e.text, e.session) for e in evs], [
+                ("owner", "Is the game rebuilt so I can run it?", "conv-main"),
+                ("command", "git status", "conv-main"),
+                ("edit", f"{project}/tools/a.py", "conv-main"),
+                ("tool", "read_file", "conv-main"),
+                ("error", "Command exited with code 2.\nfail line", "conv-main"),
+            ])
+            self.assertEqual([e.kind for e in transcripts.events(wt_p)], ["command"], "worker briefs are not owner messages")
+            self.assertFalse(transcripts.is_subagent(main_p))
+            self.assertTrue(transcripts.is_subagent(sub_p))
+
+            old_claude = os.environ.get("CLAUDE_CONFIG_DIR")
+            old_agy = os.environ.get("ANTIGRAVITY_CONFIG_DIR")
+            os.environ["CLAUDE_CONFIG_DIR"] = str(root / "empty-claude")
+            os.environ["ANTIGRAVITY_CONFIG_DIR"] = str(root)
+            try:
+                found = transcripts.all_transcripts(project)
+            finally:
+                if old_claude is None:
+                    os.environ.pop("CLAUDE_CONFIG_DIR", None)
+                else:
+                    os.environ["CLAUDE_CONFIG_DIR"] = old_claude
+                if old_agy is None:
+                    os.environ.pop("ANTIGRAVITY_CONFIG_DIR", None)
+                else:
+                    os.environ["ANTIGRAVITY_CONFIG_DIR"] = old_agy
+            self.assertEqual(set(found), {main_p, wt_p, sub_p})
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -73,8 +73,9 @@ None planned. Left alone on purpose:
 - Godot's marshalling in `VolumetricCloudsCompositorEffect` (about 30 KB/s).
 - Real events: a new traffic aircraft, a road route, a water tile (each under 25 KB/s).
 
-Seen on the way, not an allocation problem: in the first 5 s of flight every preloaded aircraft type is
-built on the main thread (`AircraftVisual.Warm`), one frame of 40-150 ms each.
+Seen on the way, not an allocation problem: frames of 40-150 ms while aircraft types are prepared in the
+first 5 s of flight. Fixed in [spec 0109](0109-aircraft-preload-stutter.md), which also moved the collection
+to 0.5 s after the hand-off.
 
 ## Changelog
 

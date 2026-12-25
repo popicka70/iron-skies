@@ -614,8 +614,8 @@ public sealed partial class MultiplayerMain : Node3D
     {
         if (!_remotes.TryGetValue(state.PlayerId, out RemotePlayer? remote))
         {
-            // Defer the visual: queue the type for the warm-up (ProcessWarmQueue builds it
-            // on a later frame), so the first-appearance frame is not the warm.
+            // The visual comes later: ProcessWarmQueue builds the type over the next frames,
+            // so the first-appearance frame is not the warm.
             AircraftDefinition remoteDef = _definitions[
                 System.Math.Clamp((int)state.AircraftType, 0, _definitions.Length - 1)];
             remote = new RemotePlayer
@@ -626,9 +626,13 @@ public sealed partial class MultiplayerMain : Node3D
             };
             _remotes[state.PlayerId] = remote;
             string typeName = RemoteTypeName(state.AircraftType);
-            if (!AircraftVisual.IsWarmed(typeName) && !_pendingWarmTypes.Contains(typeName))
+            if (DisplayServer.GetName() == "headless")
             {
-                _pendingWarmTypes.Add(typeName);
+                AircraftVisual.Warm(typeName); // no frames to protect, and no renderer to stream to
+            }
+            else
+            {
+                AircraftVisual.RequestAsyncPreload(typeName);
             }
 
             GD.Print($"[mp] remote player {state.PlayerId} appeared " +
@@ -672,9 +676,8 @@ public sealed partial class MultiplayerMain : Node3D
 
     /// <summary>
     /// Builds the visual for any remote whose type is already warmed (from an earlier
-    /// frame), then warms one still-pending type inside the shared stream budget. The
-    /// warm and the visual build are on different frames, so the first-appearance frame
-    /// is a cache hit, not the warm.
+    /// frame), then moves the preload of the other types on by one small step, inside the
+    /// shared stream budget.
     /// </summary>
     private void ProcessWarmQueue()
     {
@@ -688,12 +691,10 @@ public sealed partial class MultiplayerMain : Node3D
             }
         }
 
-        if (_pendingWarmTypes.Count > 0 && StreamBudget.RemainingMilliseconds > 0.0)
+        if (AircraftVisual.StepAsyncPreload(out string type, out AircraftVisual? built))
         {
-            string type = _pendingWarmTypes[0];
-            _pendingWarmTypes.RemoveAt(0);
-            AircraftVisual.Warm(type);
             GD.Print($"[warmup] mp warmed type={type}");
+            built?.Free();
         }
     }
 

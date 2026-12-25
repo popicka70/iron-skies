@@ -70,6 +70,9 @@ frame pacing (`--only alloc`), ADR-0026 visual continuity, and zero `.pck` rebui
      `28 km` Tier-0 promotion radius (`< 65 km` approach trigger, at most 1 type warmed per sync tick
      using `ResourceLoader.LoadThreadedRequest` so GLB decoding stays off the main thread), preserving
      zero mid-flight promotion hitches while cutting startup by `2.5–4.0 s`.
+   - *2026-12-25 ([spec 0109](../specs/0109-aircraft-preload-stutter.md)):* decoding the GLB was the smaller
+     part; mesh readback and merging still stalled the main thread for `40–157 ms`. Types near the spawn now
+     finish in parallel behind the loading screen, later ones are spread over frames.
    - `AirTrafficPlan.SeedAroundSpawn` samples `ground.HeightAt` lazily only for airfields actually
      selected for a plan (or via a coarse ground callback for non-Tier-0 macro plans), avoiding ~150
      unneeded continental collision height queries on `--globe`.

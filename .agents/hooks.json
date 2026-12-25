@@ -1,0 +1,30 @@
+{
+  "iron-skies-workflow": {
+    "PreToolUse": [
+      {
+        "matcher": "run_command",
+        "hooks": [
+          {
+            "type": "command",
+            "timeout": 10,
+            "command": "f='../tools/workflow/hook.py'; [ -f \"$f\" ] || { printf '{\"decision\":\"allow\"}\\n'; exit 0; }; exec python3 \"$f\" --client agy pretool"
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "type": "command",
+        "timeout": 20,
+        "command": "f='../tools/workflow/hook.py'; [ -f \"$f\" ] || { printf '{}\\n'; exit 0; }; exec python3 \"$f\" --client agy session-start"
+      }
+    ],
+    "Stop": [
+      {
+        "type": "command",
+        "timeout": 60,
+        "command": "f='../tools/workflow/hook.py'; [ -f \"$f\" ] || { printf '{}\\n'; exit 0; }; exec python3 \"$f\" --client agy stop"
+      }
+    ]
+  }
+}

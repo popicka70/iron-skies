@@ -35,6 +35,8 @@ Before closing any task, **reflect** on owner corrections, stated preferences, r
 
 Every final task report and feature merge must include an explicit **Persistence / Wiki delta** (updated rule, doc, L2 wiki page, or skill — or confirmed none needed).
 
+**This is measured and partly automatic** ([`docs/wiki/agent-workflow-loop.md`](docs/wiki/agent-workflow-loop.md), ADR-0060): `tools/workflow/lessons.toml` lists the known workflow mistakes with the rule that stops each one, hooks enforce them in Claude Code and Antigravity, and the `workflow-retro` skill checks which lessons work and changes those that do not.
+
 ## Mandatory workflow
 
 1. **Sync:** inspect `git status` first (never overwrite dirty work), `git fetch origin`, `git switch main`, `git pull --ff-only`.
@@ -43,6 +45,23 @@ Every final task report and feature merge must include an explicit **Persistence
 4. **Implement & test:** one logical change per commit. Run only targeted subsystem checks per intermediate commit (never full `run_gates.sh` on every commit). Never weaken tests, physics, or determinism to make a check pass.
 5. **Update docs/specs/wiki:** update the spec checkboxes/changelog, impacted architecture/ADRs, and L2 wiki page(s).
 6. **Always open a pull request** (owner rule 2026-12-24; GitHub rejects direct pushes to `main`): merge `origin/main` into the branch, run `tools/run_gates.sh --changed origin/main` (or full `tools/run_gates.sh` for flight-model, aircraft data, `Main.cs`, multiplayer, or releases) on that merged tree, push the branch, and open the PR with `gh pr create` (what, why, gate result, wiki delta). **Merge when green** with `gh pr merge <n> --merge --match-head-commit <sha>`; if `main` moved since the gate, merge it in and run the gate again. Never bypass the rule. Report PR, branch, commit(s), test numbers, changed files, and wiki delta.
+
+## Autonomy (owner, 2026-12-25)
+
+Decide and carry on; the owner does not review each step. Standing authority: implement, commit on a branch, open the pull request, **merge it when the gate is green**, rebuild the owner's checkout, and improve this workflow within the limits in the [workflow page](docs/wiki/agent-workflow-loop.md). Ask first only for the list "What needs the owner" in [`docs/agent-orchestration.md`](docs/agent-orchestration.md).
+
+## Working rules that prevent known mistakes
+
+- **Long jobs:** `python3 tools/workflow/jobs.py start <name> -- <cmd>`, then `jobs.py wait <name>`. Never wait with `pgrep` or `ps` in a loop; anchor any other `pgrep -f` pattern (`'^godot '`).
+- **Git:** stage explicit paths, then read `git diff --cached --stat`. No `git add -A` without a path, no `git commit -a`, no force push, no commit on `main`.
+- **Gates:** never pipe a gate and continue with `&&` without `set -o pipefail`; look for `GATE PASSED`.
+- **Build, then prove it is new:** before you judge a picture or number, confirm that the output changed (hash or time) and the script exited 0. A build that fails early leaves the old output.
+- **Fleet:** check a shared fix on every aircraft, not only the reported one. No metric may get worse to improve another. No swastikas, also not in briefs.
+- **Measurable goals:** use the `closed-loop` skill; `tools/workflow/loop.py` decides keep or revert, not the author.
+- **Final report and handover:** run `python3 tools/workflow/status.py --remote` and say per branch what is merged (commit), what is rebuilt, and what still runs. Never write state from memory.
+- **Spec and ADR numbers:** take them from `python3 tools/workflow/status.py --next-number`, right before you create the file.
+- **Installed data** (`game/assets/terrain/*`, `reference-photos/`) is not in Git: move it to `~/.cache/iron-skies/backup/<timestamp>/`, never delete it.
+- **Agent environment:** Fedora, Wayland, AMD GPU (no `nvidia-smi`). System Python has numpy, PIL, rasterio, shapely and osmium, but not pyproj, scipy or cv2 (use `rasterio.warp` for projections). `sudo` cannot prompt: give the owner the command for a separate terminal.
 
 ## Required checks
 
@@ -53,6 +72,7 @@ python3 tools/check_licenses.py
 python3 tools/check_docs.py            # docs links, indexes, line caps
 python3 tools/check_file_sizes.py      # <= 1200-line file-size ratchet
 python3 tools/check_takeoffs.py        # all-aircraft take-off goldens
+python3 tools/workflow/retro.py check  # lessons ledger and guard rules
 ./tools/net_smoke_test.sh 7801         # server + 2 clients
 ```
 

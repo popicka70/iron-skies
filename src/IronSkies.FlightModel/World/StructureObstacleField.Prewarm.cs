@@ -5,6 +5,28 @@ namespace IronSkies.FlightModel.World;
 // The background worker that decodes cells ahead of the aircraft.
 public sealed partial class StructureObstacleField
 {
+    /// <summary>
+    /// True when a query at or above <paramref name="lowestZ"/> in this square reads no file: every cell that
+    /// it could touch is loaded. Ask <see cref="QueuePrewarm"/> for the cells first.
+    /// </summary>
+    public bool IsPrewarmed(double east, double north, double radius, double lowestZ = double.MinValue)
+    {
+        DrainPrewarmed();
+        for (int y = CellY(north - radius); y <= CellY(north + radius); y++)
+        {
+            for (int x = CellX(east - radius); x <= CellX(east + radius); x++)
+            {
+                long key = Key(x, y);
+                if (CanReachRoofs(key, lowestZ) && !_loaded.ContainsKey(key))
+                {
+                    return false;
+                }
+            }
+        }
+
+        return true;
+    }
+
     private void EnsurePrewarmWorker()
     {
         if (_prewarmQueue is not null || _disposed)

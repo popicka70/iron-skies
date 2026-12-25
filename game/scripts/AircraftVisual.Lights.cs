@@ -126,12 +126,7 @@ public sealed partial class AircraftVisual : Node3D
             void AccumulateSurface(Mesh mesh, int surfIdx, Transform3D xform, ref Vector3 sum, ref int count,
                 bool filterTailAft = false, bool filterLandingFwd = false)
             {
-                Godot.Collections.Array arrays = mesh.SurfaceGetArrays(surfIdx);
-                if (arrays.Count <= (int)Mesh.ArrayType.Vertex)
-                {
-                    return;
-                }
-                Vector3[] verts = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array();
+                Vector3[] verts = MeshReadback.ReadVertices(mesh, surfIdx);
                 for (int v = 0; v < verts.Length; v++)
                 {
                     Vector3 w = xform * verts[v];
