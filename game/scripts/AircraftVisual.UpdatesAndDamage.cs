@@ -459,7 +459,8 @@ public sealed partial class AircraftVisual : Node3D
             }
             else if (_fighterCockpit is not null)
             {
-                _fighterCockpit.UpdateShowcaseIndicators(gearPosition, flapPosition);
+                _fighterCockpit.UpdateShowcaseIndicators(
+                    elevator, aileron, rudder, throttle, rpm, flapPosition, gearPosition);
             }
         }
     }
