@@ -212,9 +212,9 @@ def main() -> None:
     base = np.where(ctrl_fab[..., None], base * (0.965 + 0.045 * ctrl_rib[..., None]), base)
 
     # 3. 1943-pattern VVS Red Stars (6x total: fuselage L/R, underwings L/R, fin L/R)
-    #    a) Fuselage rear sides (port & starboard, y = -2.72 m, z = +0.08 m, radius = 0.30 m)
+    #    a) Fuselage rear sides (port & starboard, y = -2.78 m, z = +0.10 m, radius = 0.28 m)
     on_fside = (tag == 5) & (np.abs(nx) > 0.52)
-    base = paint_vvs_star(base, on_fside, y - (-2.72), z - 0.08, radius=0.30)
+    base = paint_vvs_star(base, on_fside, y - (-2.78), z - 0.10, radius=0.28)
 
     #    b) Vertical tail fin (tag == 7, port & starboard, y = -4.45 m, z = +0.96 m, radius = 0.23 m)
     on_fin = (tag == 7) & (np.abs(nx) > 0.45) & (z > 0.55)

@@ -749,6 +749,9 @@ def main() -> None:
     mats["harness"] = material("harness", (0.24, 0.21, 0.13), roughness=0.88, metallic=0.0)
     mats["pilot_suit"] = material("pilot_suit", (0.125, 0.115, 0.068), roughness=0.86, metallic=0.0)  # VVS khaki tunic
     mats["pilot_skin"] = material("pilot_skin", (0.42, 0.27, 0.20), roughness=0.62, metallic=0.0)
+    # Realistic dark glossy ruby/emerald glass wingtip nav lenses (not bright neon matte blobs)
+    mats["port_lens"] = material("port_lens", (0.34, 0.025, 0.020), roughness=0.14, metallic=0.05)
+    mats["starboard_lens"] = material("starboard_lens", (0.020, 0.24, 0.065), roughness=0.14, metallic=0.05)
 
     # Separate wingtip nav lenses from discarded raw canopy glass
     nav_lens_l: list[bpy.types.Object] = []
@@ -917,15 +920,15 @@ def main() -> None:
         [((+WING_ROOT_X, 0.0, 0.0), (+1.0, 0.0, 0.0)), ((0.0, -2.50, 0.0), (0.0, 1.0, 0.0))],
         col_ext, keep_normals_from=airframe_aft,
     )
-    # Center fuselage + tailplane + fin (everything outside wings, plus tailplane past y < -2.50)
+    # Horizontal tailplane stabilizers strictly aft of y = -3.40 (matching fuse_all trim so ZERO overlap on FuselageRear!)
     stab_l = bisect_plane_keep(
         airframe_aft, "StabL",
-        [((-0.14, 0.0, 0.0), (-1.0, 0.0, 0.0)), ((0.0, -2.50, 0.0), (0.0, -1.0, 0.0))],
+        [((-0.14, 0.0, 0.0), (-1.0, 0.0, 0.0)), ((0.0, -3.40, 0.0), (0.0, -1.0, 0.0))],
         col_ext, keep_normals_from=airframe_aft,
     )
     stab_r = bisect_plane_keep(
         airframe_aft, "StabR",
-        [((+0.14, 0.0, 0.0), (+1.0, 0.0, 0.0)), ((0.0, -2.50, 0.0), (0.0, -1.0, 0.0))],
+        [((+0.14, 0.0, 0.0), (+1.0, 0.0, 0.0)), ((0.0, -3.40, 0.0), (0.0, -1.0, 0.0))],
         col_ext, keep_normals_from=airframe_aft,
     )
     fuse_all = bisect_plane_keep(

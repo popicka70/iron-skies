@@ -20,7 +20,7 @@
   },
   "expected_span_m": 9.74,
   "expected_length_m": 8.55,
-  "triangles": 47020,
+  "triangles": 46790,
   "objects": 62,
   "meshes": 41,
   "materials": [
@@ -41,9 +41,9 @@
     "needle",
     "pilot_skin",
     "pilot_suit",
-    "port_lens",
+    "port_lens.001",
     "prop_blade",
-    "starboard_lens",
+    "starboard_lens.001",
     "tail_lens",
     "tip_white",
     "tyre"

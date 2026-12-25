@@ -50,7 +50,7 @@ Solved via Gauss-Newton trim equilibrium at 2,000 m cruise:
 
 ## 3D Model, Hero Cockpit & Licensing
 - **Exterior GLB (`tools/blender/build_yak9.py`, Protected ADR-0015):**
-  - `yak9_lod0.glb`: **47,020 tris** (5.3 MB), bounds `[-4.87, -5.35, -1.86]` to `[4.87, 3.227, 1.5517]` (`9.740 × 8.577 × 3.412 m`), **0 missing contract nodes, 0 warnings, 0 failures** (`validate_aircraft.py`).
+  - `yak9_lod0.glb`: **46,790 tris** (5.3 MB), bounds `[-4.87, -5.35, -1.86]` to `[4.87, 3.227, 1.5517]` (`9.740 × 8.577 × 3.412 m`), **0 missing contract nodes, 0 warnings, 0 failures** (`validate_aircraft.py`).
   - `yak9_lod1.glb` (775 KB), `yak9_lod2.glb` (356 KB), `imposter.png` (951×951 RGBA, 22 KB) via `build_lods.py`.
   - Exact plane-bisected control surfaces (`hinged_surface.py:rebuild_trailing_surface`, `Pivot = Vec3F.Zero`), ventral `RadiatorFlap`, sliding `CanopyHood`, carved wheel wells + articulated `GearMainL/R`/`GearOleoL/R`/`GearWheelL/R`/`GearDoorsL/R` & `GearTail`, 12× M-105PF exhaust stubs, VISh-105SV 3-blade prop + pointed spinner, stationary ShVAK hub barrel & port UBS trough.
 - **Paint scheme (`tools/blender/build_yak9_skin.py`, Protected ADR-0015):**

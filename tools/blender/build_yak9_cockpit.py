@@ -1199,13 +1199,14 @@ def build_tub_and_spaceframe(c: Yak9ShowcaseCockpit, ext: dict) -> None:
     c.box("Rear battery box", (0.0, -1.16, z_bat_deck + 0.030), (.16, .12, .060), "black", .004)
 
     # Welded KhMA Tubular-Steel Warren Truss along both sidewalls (signature Yak-9 structure!)
-    truss_ys = [-0.88, -0.60, -0.32, -0.04, 0.21]
+    # Terminates cleanly at instrument-panel bulkhead (y = 0.100) and hugs the outer wall so Clock/Coolant gauges stay 100% clear!
+    truss_ys = [-0.88, -0.60, -0.32, -0.04, 0.100]
 
     def truss_x(y: float, z: float) -> float:
-        return min(0.345, tub_wall_x(y, z, inset=0.040))
+        return min(0.312, tub_wall_x(y, z, inset=0.032))
 
     for side in (-1, 1):
-        for z_lon, rad in ((0.445, 0.0115), (0.025, 0.0125)):
+        for z_lon, rad in ((0.415, 0.0110), (0.025, 0.0125)):
             pts = [(side * truss_x(y, z_lon), y, z_lon) for y in truss_ys]
             c.tube("Yak tubular longeron", pts, rad, "tubular", 3)
             for px, py, pz in pts:
@@ -1213,12 +1214,12 @@ def build_tub_and_spaceframe(c: Yak9ShowcaseCockpit, ext: dict) -> None:
                 c.rod("Longeron wall bracket", (px, py, pz), (ox, py, pz), .0075, "paint", 10)
 
         for i, y_st in enumerate(truss_ys):
-            x_hi = side * truss_x(y_st, 0.445)
+            x_hi = side * truss_x(y_st, 0.415)
             x_lo = side * truss_x(y_st, 0.025)
-            c.rod("Yak vertical truss strut", (x_lo, y_st, 0.025), (x_hi, y_st, 0.445), .0095, "tubular", 12)
+            c.rod("Yak vertical truss strut", (x_lo, y_st, 0.025), (x_hi, y_st, 0.415), .0095, "tubular", 12)
             if i < len(truss_ys) - 1:
                 y_nx = truss_ys[i + 1]
-                (z0, z1) = (0.025, 0.445) if i % 2 == 0 else (0.445, 0.025)
+                (z0, z1) = (0.025, 0.415) if i % 2 == 0 else (0.415, 0.025)
                 c.rod("Yak diagonal truss", (side * truss_x(y_st, z0), y_st, z0),
                       (side * truss_x(y_nx, z1), y_nx, z1), .0085, "tubular", 12)
 
@@ -1255,10 +1256,10 @@ def build_tub_and_spaceframe(c: Yak9ShowcaseCockpit, ext: dict) -> None:
         ]
         c.animated_specs.append(("RudderPedalLeft" if side < 0 else "RudderPedalRight", ped_parts, (px, .180, .240), None))
 
-    # Overhead rudder crossbar bolted into port/stbd longerons
+    # Overhead rudder crossbar bolted into port/stbd sidewalls
     join_meshes("Rudder crossbar assembly", [
-        c.rod("Rudder overhead crossbar", (-truss_x(0.180, 0.240), .180, .240),
-              (truss_x(0.180, 0.240), .180, .240), .013, "tubular", 16),
+        c.rod("Rudder overhead crossbar", (-tub_wall_x(0.180, 0.240, inset=0.032), .180, .240),
+              (tub_wall_x(0.180, 0.240, inset=0.032), .180, .240), .013, "tubular", 16),
         c.rod("Rudder adjuster spindle", (0.0, .180, -.018), (0.0, .180, .244), .011, "steel", 14),
     ], c.group)
 
@@ -1446,11 +1447,11 @@ def build_canopy(c: Yak9ShowcaseCockpit) -> None:
         c.mitred_bar(f"Windscreen quarter sill {sfx}", q_sill, sill_sec,
                      lambda _d, s=sign: Vector((-s, 0.0, 0.0)), "canopy")
 
-    # Closed mitred frame around the 64 mm flat armoured windscreen
+    # Closed mitred frame around the 64 mm flat armoured windscreen (inward-biased so top sits flush inside Hood bow front!)
     centre = sum(arm_corners, Vector()) / 4.0
     screen_sec = [
-        (-0.012, 0.0005), (0.012, 0.0005), (0.012, 0.016), (0.010, 0.018),
-        (-0.006, 0.018), (-0.008, 0.016), (-0.008, 0.006), (-0.012, 0.0045),
+        (-0.016, 0.0005), (0.002, 0.0005), (0.002, 0.016), (0.000, 0.018),
+        (-0.012, 0.018), (-0.014, 0.016), (-0.014, 0.006), (-0.016, 0.0045),
     ]
     c.mitred_bar("Windscreen frame", arm_corners, screen_sec, lambda _d: pane_n, "canopy",
                  closed=True, outward_from=centre)
@@ -1496,16 +1497,16 @@ def build_panel_and_sight(c: Yak9ShowcaseCockpit) -> None:
         ("Direction", 0.000, .432, .033, "card", "black"),
         ("Turn", .086, .432, .032, "needle", "black"),
         # Port Wing: Gear dial, AChS clock, KPA-3 oxygen, compressed air, 650 L fuel
-        ("Clock", -.244, .460, .024, None, "black"),
+        ("Clock", -.236, .464, .024, None, "black"),
         ("OxygenSupply", -.182, .414, .023, None, "black"),
-        ("AirPressure", -.248, .376, .022, None, "black"),
+        ("AirPressure", -.246, .376, .022, None, "black"),
         ("Fuel", -.180, .332, .026, "needle", "black"),
         # Starboard Wing: Klimov M-105PF RPM, Boost, Coolant, Oil Temp, Oil Pressure
         ("Rpm", .184, .494, .029, "needle", "black"),
         ("Boost", .184, .414, .028, "needle", "black"),
-        ("Coolant", .254, .440, .024, "needle", "black"),
+        ("Coolant", .246, .444, .024, "needle", "black"),
         ("OilTemp", .184, .338, .026, "needle", "black"),
-        ("OilPressure", .254, .362, .024, None, "black"),
+        ("OilPressure", .252, .362, .024, None, "black"),
     )
     for name, x, z, r, action, bmat in gauges:
         gy = (py - .020) if (-.132 < x < .132 and z >= .388) else (py - .004)
