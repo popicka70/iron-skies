@@ -1272,7 +1272,7 @@ def build(atlas: str, output: Path, exterior: Path):
     for s in (-1, 1):
         xx = s * .0545
         ear_pts = [
-            (xx, .459, .668), (xx, .536, .668), (xx, .538, .694), (xx, .530, .712), (xx, .516, .726),
+            (xx, .459, .668), (xx, .522, .668), (xx, .523, .694), (xx, .521, .712), (xx, .513, .726),
             (xx, .503, .7315), (xx, .492, .729), (xx, .480, .718), (xx, .4665, .705), (xx, .459, .694),
         ]
         # Extrude each clip 5 mm thick in X
