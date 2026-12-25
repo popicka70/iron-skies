@@ -1,7 +1,7 @@
 """Build the Henschel Hs 129 B-2 ("Panzerknacker") exterior from the CC0 mgg8 base mesh.
 
 Adapts the forensically vetted CC0 1.0 `mgg8` ("airmuseums") base mesh
-(`/home/pavel/.cache/iron-skies/sketchfab-eastern-front-20261225/henschel_hs_129_b-1__fe-4600.glb`,
+(`~/.cache/iron-skies/sketchfab-eastern-front-20261225/henschel_hs_129_b-1__fe-4600.glb`,
 Sketchfab `e1dcef28c654466ca4a66de4ac7ed092`, SHA-256 `16db111295786ed9`) into the
 Iron Skies Blender datum (+Y nose, +X starboard, +Z up, origin at CoG,
 14.184 m span x 9.750 m length):
@@ -80,7 +80,9 @@ from wave3_builder_lib import (  # noqa: E402
 )
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-DEFAULT_SRC_GLB = "/home/pavel/.cache/iron-skies/sketchfab-eastern-front-20261225/henschel_hs_129_b-1__fe-4600.glb"
+DEFAULT_SRC_GLB = os.path.expanduser(
+    "~/.cache/iron-skies/sketchfab-eastern-front-20261225/henschel_hs_129_b-1__fe-4600.glb"
+)
 OUT_GLB = os.path.join(ROOT, "game/assets/aircraft/hs129/model/hs129_lod0.glb")
 OUT_BLEND = os.path.join(ROOT, "art/aircraft/hs129/hs129.blend")
 TEX_DIR = os.path.join(ROOT, "game/assets/aircraft/hs129/model/textures")

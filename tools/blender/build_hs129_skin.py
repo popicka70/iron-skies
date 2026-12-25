@@ -19,7 +19,7 @@ Airframe identity:
     - RLM 70 Schwarzgruen / RLM 71 Dunkelgruen crisp geometric splinter upper
       camouflage over RLM 65 Hellblau undersides, lower flanks & ventral MK 103 pod
     - Eastern Front theatre identification (RLM 04 Gelb): armoured nose tip,
-      rear fuselage theatre band (Y = -4.75..-4.20 m), lower outer wingtips
+      rear fuselage theatre band (Y = -5.25..-4.70 m), lower outer wingtips
       (|X| >= 5.65 m), and spinner tip bands
     - Crisp analytical Balkenkreuz on upper/lower wings and fuselage flanks
     - Non-mirrored pure-vector 'S9+HK' Verbandskennzeichen readable left-to-right on
@@ -564,10 +564,10 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
     # --- Eastern Front Theatre Identification (RLM 04 Gelb — Kursk 1943 4.(Pz)/Sch.G 1) ---
     # 1. Armoured nose tip yellow ID (Y >= +2.10 m)
     ef_nose = np.where(is_fuse, smoothstep(2.08, 2.12, Y), 0.0)
-    # 2. Rear fuselage full-wrap Ostfront yellow theatre band (Y = -4.75 .. -4.20 m)
+    # 2. Rear fuselage full-wrap Ostfront yellow theatre band (Y = -5.25 .. -4.70 m, clear of tailplane LE at -5.60)
     ef_band = np.where(
         is_fuse,
-        smoothstep(-4.77, -4.73, Y) * (1.0 - smoothstep(-4.22, -4.18, Y)),
+        smoothstep(-5.27, -5.23, Y) * (1.0 - smoothstep(-4.72, -4.68, Y)),
         0.0,
     )
     # 3. Lower outer wingtips Ostfront yellow ID (|X| >= 5.65 m, underside)
@@ -607,38 +607,39 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
     bk_w_wing = np.where(in_wing_bk, bk_w_wing, 0.0)
     bk_b_wing = np.where(in_wing_bk, bk_b_wing, 0.0)
 
-    # --- B. Fuselage Balkenkreuz (Port & Starboard Flanks at Y = -3.00 m, Z = +0.26 m) ---
-    fuse_flank_bk = is_fuse & (absX > 0.12) & (np.abs(Nx) > 0.45) & (Y > -3.45) & (Y < -2.55) & (Z > -0.10) & (Z < 0.65)
+    # --- B. Fuselage Balkenkreuz (Port & Starboard Flanks at Y = -3.60 m, Z = +0.27 m) ---
+    fuse_flank_bk = is_fuse & (absX > 0.12) & (np.abs(Nx) > 0.45) & (Y > -4.00) & (Y < -3.20) & (Z > -0.10) & (Z < 0.65)
     bk_w_fuse, bk_b_fuse = balkenkreuz_masks(
-        Y - (-3.00), Z - 0.26,
-        outer_half=0.285, white_arm_half=0.080,
-        inner_half=0.220, black_arm_half=0.048,
+        Y - (-3.60), Z - 0.27,
+        outer_half=0.275, white_arm_half=0.076,
+        inner_half=0.212, black_arm_half=0.046,
         aa=0.0038,
     )
     bk_w_fuse = np.where(fuse_flank_bk, bk_w_fuse, 0.0)
     bk_b_fuse = np.where(fuse_flank_bk, bk_b_fuse, 0.0)
 
     # --- C. Non-Mirrored 'S9+HK' Verbandskennzeichen on BOTH Fuselage Flanks ---
+    # All 4 characters sit cleanly aft of the wing-root flank fairing (Y = -2.307) and ahead of ef_band (-4.70):
     # Port (-X, Nx < 0): nose (+Y) is LEFT, tail (-Y) is RIGHT -> mirror_u = True!
-    #   L->R reads: 'S9' (forward: S=-2.18, 9=-2.46) + [cross -3.00] + 'HK' (aft: H=-3.54, K=-3.82)
+    #   L->R reads: 'S9' (forward: S=-2.76, 9=-3.04) + [cross -3.60] + 'HK' (aft: H=-4.16, K=-4.44)
     # Starboard (+X, Nx > 0): tail (-Y) is LEFT, nose (+Y) is RIGHT -> mirror_u = False!
-    #   L->R reads: 'S9' (aft: S=-3.82, 9=-3.54) + [cross -3.00] + 'HK' (forward: H=-2.46, K=-2.18)
-    fuse_stbd_code = is_fuse & (X > 0.12) & (Nx > 0.45) & (Y > -4.15) & (Y < -1.85) & (Z > -0.08) & (Z < 0.64)
-    fuse_port_code = is_fuse & (X < -0.12) & (Nx < -0.45) & (Y > -4.15) & (Y < -1.85) & (Z > -0.08) & (Z < 0.64)
-    code_u_rng = (-4.18, -1.82)
-    code_v_rng = (-0.08, 0.65)
-    code_z = 0.26
-    code_h = 0.34
-    code_w = 0.21
-    code_s = 0.054
+    #   L->R reads: 'S9' (aft: S=-4.44, 9=-4.16) + [cross -3.60] + 'HK' (forward: H=-3.04, K=-2.76)
+    fuse_stbd_code = is_fuse & (X > 0.12) & (Nx > 0.45) & (Y > -4.64) & (Y < -2.56) & (Z > -0.06) & (Z < 0.62)
+    fuse_port_code = is_fuse & (X < -0.12) & (Nx < -0.45) & (Y > -4.64) & (Y < -2.56) & (Z > -0.06) & (Z < 0.62)
+    code_u_rng = (-4.66, -2.54)
+    code_v_rng = (-0.06, 0.63)
+    code_z = 0.27
+    code_h = 0.31
+    code_w = 0.195
+    code_s = 0.050
 
-    c_s9_s, o_s9_s = rasterize_lw_string("S9", [-3.82, -3.54], code_z, code_h, code_w, code_s, code_u_rng, code_v_rng, ppm=280, mirror_u=False, outline_m=0.010)
-    c_h_s, o_h_s = rasterize_lw_string("H", [-2.46], code_z, code_h, code_w, code_s, code_u_rng, code_v_rng, ppm=280, mirror_u=False, outline_m=0.014)
-    c_k_s, o_k_s = rasterize_lw_string("K", [-2.18], code_z, code_h, code_w, code_s, code_u_rng, code_v_rng, ppm=280, mirror_u=False, outline_m=0.010)
+    c_s9_s, o_s9_s = rasterize_lw_string("S9", [-4.44, -4.16], code_z, code_h, code_w, code_s, code_u_rng, code_v_rng, ppm=280, mirror_u=False, outline_m=0.010)
+    c_h_s, o_h_s = rasterize_lw_string("H", [-3.04], code_z, code_h, code_w, code_s, code_u_rng, code_v_rng, ppm=280, mirror_u=False, outline_m=0.014)
+    c_k_s, o_k_s = rasterize_lw_string("K", [-2.76], code_z, code_h, code_w, code_s, code_u_rng, code_v_rng, ppm=280, mirror_u=False, outline_m=0.010)
 
-    c_s9_p, o_s9_p = rasterize_lw_string("S9", [-2.18, -2.46], code_z, code_h, code_w, code_s, code_u_rng, code_v_rng, ppm=280, mirror_u=True, outline_m=0.010)
-    c_h_p, o_h_p = rasterize_lw_string("H", [-3.54], code_z, code_h, code_w, code_s, code_u_rng, code_v_rng, ppm=280, mirror_u=True, outline_m=0.014)
-    c_k_p, o_k_p = rasterize_lw_string("K", [-3.82], code_z, code_h, code_w, code_s, code_u_rng, code_v_rng, ppm=280, mirror_u=True, outline_m=0.010)
+    c_s9_p, o_s9_p = rasterize_lw_string("S9", [-2.76, -3.04], code_z, code_h, code_w, code_s, code_u_rng, code_v_rng, ppm=280, mirror_u=True, outline_m=0.010)
+    c_h_p, o_h_p = rasterize_lw_string("H", [-4.16], code_z, code_h, code_w, code_s, code_u_rng, code_v_rng, ppm=280, mirror_u=True, outline_m=0.014)
+    c_k_p, o_k_p = rasterize_lw_string("K", [-4.44], code_z, code_h, code_w, code_s, code_u_rng, code_v_rng, ppm=280, mirror_u=True, outline_m=0.010)
 
     codes_black_core = np.maximum.reduce([
         np.where(fuse_stbd_code, sample_2d(c_s9_s, Y, Z, code_u_rng, code_v_rng), 0.0),
