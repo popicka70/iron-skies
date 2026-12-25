@@ -64,6 +64,7 @@ public sealed partial class DamageDecals : Node3D
             "halifax-b3" => HalifaxB3Anchors(),
             "wellington-bx" => B25jAnchors(),
             "pe2" => Pe2Anchors(),
+            "il4" => Il4Anchors(),
             "tu2" => Tu2Anchors(),
             "mosquito-fb6" => MosquitoFb6Anchors(),
             "ar234-b2" => Ar234Anchors(),
@@ -438,6 +439,21 @@ public sealed partial class DamageDecals : Node3D
         new Anchor(new Vector3(2.78f, -0.10f, -1.60f), Vector3.Right, 0.18f),
         new Anchor(new Vector3(-4.20f, 0.36f, -0.10f), Vector3.Up, 0.21f),
         new Anchor(new Vector3(4.20f, 0.36f, -0.10f), Vector3.Up, 0.21f),
+    };
+
+    private static Anchor[] Il4Anchors() => new[]
+    {
+        // Measured in Godot local coords (+X right, +Y up, -Z forward) on il4_lod0.glb.
+        new Anchor(new Vector3(-0.75f, 0.32f, -2.40f), Vector3.Left, 0.18f),
+        new Anchor(new Vector3(0.75f, 0.32f, -2.40f), Vector3.Right, 0.18f),
+        new Anchor(new Vector3(-0.74f, 0.34f, 1.80f), Vector3.Left, 0.20f),
+        new Anchor(new Vector3(0.74f, 0.34f, 1.80f), Vector3.Right, 0.20f),
+        new Anchor(new Vector3(-0.68f, 0.36f, 5.40f), Vector3.Left, 0.18f),
+        new Anchor(new Vector3(0.68f, 0.36f, 5.40f), Vector3.Right, 0.18f),
+        new Anchor(new Vector3(-3.30f, -0.32f, -1.40f), Vector3.Left, 0.20f),
+        new Anchor(new Vector3(3.30f, -0.32f, -1.40f), Vector3.Right, 0.20f),
+        new Anchor(new Vector3(-5.80f, 0.15f, 0.40f), Vector3.Up, 0.23f),
+        new Anchor(new Vector3(5.80f, 0.15f, 0.40f), Vector3.Up, 0.23f),
     };
 
     private static Anchor[] Tu2Anchors() => new[]

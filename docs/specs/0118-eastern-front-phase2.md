@@ -30,13 +30,14 @@ because [Spec 0117](0117-expanded-weather-presets-and-semi-dynamic.md) merged on
 
 ## Current State
 
-- **Shipped fleet (43 / 47 flyable aircraft):** 33 Western Front aircraft + 7 Eastern Front
-  Phase 1 aircraft ([Spec 0115](0115-eastern-front-air-war.md)) + 3 Phase 2 aircraft (`yak1`,
-  `tu2`, `la7`), leaving 4 Phase 2 aircraft (`i16`, `po2`, `hs129`, `il4`) in integration.
+- **Shipped fleet (44 / 47 flyable aircraft):** 33 Western Front aircraft + 7 Eastern Front
+  Phase 1 aircraft ([Spec 0115](0115-eastern-front-air-war.md)) + 4 Phase 2 aircraft (`yak1`,
+  `tu2`, `la7`, `il4`), leaving 3 Phase 2 aircraft (`i16`, `hs129`, `po2`) in integration.
 - **Landed Phase 2 aircraft:**
   - `yak1` (Yakovlev Yak-1, VVS early-war fighter) — PR #47, fleet `40 -> 41`.
   - `tu2` (Tupolev Tu-2S, VVS fast medium/dive bomber) — PR #49, fleet `41 -> 42`.
-  - `la7` (Lavochkin La-7, VVS late-war fighter) — fleet `42 -> 43`.
+  - `la7` (Lavochkin La-7, VVS late-war fighter) — PR #50, fleet `42 -> 43`.
+  - `il4` (Ilyushin Il-4 / DB-3F, VVS long-range medium bomber) — fleet `43 -> 44`.
 
 ## Phase 2 Eastern Front Roster
 
@@ -48,7 +49,7 @@ because [Spec 0117](0117-expanded-weather-presets-and-semi-dynamic.md) merged on
 | EF2-04 | `i16` | Polikarpov I-16 Type 24 | VVS | Early-war fighter | `vvs-shvak`, `vvs-shkas` | `rs-82`, `fab-50sv`, `fab-100` | `Fit.VvsFighter` / `Vvs` | pending |
 | EF2-05 | `po2` | Polikarpov Po-2 (U-2VS) | VVS | Light night bomber | `vvs-shkas` (rear) | `fab-50sv`, `fab-100` | Open cockpit / `Vvs` + `po2_stations.glb` (rear ShKAS) | pending |
 | EF2-06 | `hs129` | Henschel Hs 129 B-2 | Axis | Anti-tank attack | `lw-mk103-heavy`, `lw-mg151-mgeschoss`, `lw-mg17-fighter` | `sc-50`, `sd-50`, `ab-250` | `Fit.Bf110` / Luftwaffe | pending |
-| EF2-07 | `il4` | Ilyushin Il-4 (DB-3F) | VVS | Long-range medium bomber | `vvs-shkas`, `vvs-ub-127` | `fab-100`, `fab-250sv`, `fab-500sv` | `Fit.VvsTwin` / `Vvs` + `il4_stations.glb` (OPB-1R + 3 gunners) | pending |
+| EF2-07 | `il4` | Ilyushin Il-4 (DB-3F) | VVS | Long-range medium bomber | `vvs-shkas`, `vvs-ub-127` | `fab-100`, `fab-250sv`, `fab-500sv` | `Fit.VvsTwin` / `Vvs` + `il4_stations.glb` (OPB-1R + 3 gunners) | **done** |
 
 ## Requirements and Constraints
 
@@ -86,7 +87,7 @@ because [Spec 0117](0117-expanded-weather-presets-and-semi-dynamic.md) merged on
 6. [ ] **Henschel Hs 129 B-2 (`hs129`, fleet `45 -> 46`):** CC0 1.0 `mgg8` base mesh (clean fin,
    zero banned emblems), 4.(Pz)/Sch.G 1 `S9+HK` 4K BC7 skin, 75 mm Panzerglas armoured tub cockpit
    (`Fit.Bf110`, Revi C/12D), 2× Gnome-Rhône 14M-4/5 FDM + conformal 30 mm MK 103 + MG 151/20 + MG 17.
-7. [ ] **Ilyushin Il-4 (`il4`, fleet `46 -> 47`):** CC BY 4.0 base mesh, VVS ADD `"White 15"` 4K
+7. [x] **Ilyushin Il-4 (`il4`, fleet `43 -> 44`):** CC BY 4.0 base mesh, VVS ADD `"White 15"` 4K
    BC7 skin, hero twin-engine cockpit (`Fit.VvsTwin`), 4 non-pilot stations (`il4_stations.glb`:
    prone OPB-1R bombardier + nose/dorsal/ventral gunners), 2× M-88B FDM + FAB loadouts, plus full
    owner checkout rebuild.
@@ -116,13 +117,17 @@ errors.
 
 ## Remaining Work
 
-- Land and merge `il4`, `i16`, `hs129`, and `po2` sequentially (`43 -> 47`),
+- Land and merge `i16`, `hs129`, and `po2` sequentially (`44 -> 47`),
   ticking each step and marking this spec `done` on the 7th/final PR, followed by the 4-step
   owner checkout rebuild in the main checkout.
 
 ## Changelog
 
-- 2026-12-25 — `feature/0118-la7` — Landed Step 3 **Lavochkin La-7 (`la7`)** with 4K BC7 VVS
+- 2026-12-25 — `feature/0118-il4` — Landed **Ilyushin Il-4 (DB-3F) (`il4`)** with 4K BC7 VVS ADD
+  `"White 15"` skin, 0-defect hero cockpit (`Fit.VvsTwin` 0–300 °C CHT scaling), and 4 non-pilot
+  crew stations (`il4_stations.glb`: OPB-1R bombardier + nose/dorsal/ventral gunners), expanding
+  the shipped fleet from `43` to **`44` aircraft**.
+- 2026-12-25 — `feature/0118-la7` (PR #50) — Landed Step 3 **Lavochkin La-7 (`la7`)** with 4K BC7 VVS
   176th GIAP `"White 27"` skin and 0-defect hero cockpit, expanding the shipped fleet from `42`
   to **`43` aircraft**.
 - 2026-12-25 — `feature/0118-tu2` (PR #49) — Landed Step 2 **Tupolev Tu-2S (`tu2`)** with 3× 12.7 mm UBT

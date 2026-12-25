@@ -31,6 +31,7 @@ public partial class Main : Node3D
         "lancaster-b1",
         "halifax-b3",
         "wellington-bx",
+        "il4",
         "he111-h16",
         "ju87d",
         "ju88-a4",

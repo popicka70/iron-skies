@@ -176,7 +176,7 @@ public static class ArmoredWindscreenOptics
     private static readonly string[] Ids =
     [
         "fw190-a8", "fw190-d9", "bf109-f2", "bf109-g6", "bf109-k4", "hurricane-mk2b", "il2m3", "yak1", "yak9", "yak3", "spitfire-mk2a", "spitfire-mk9", "spitfire-mk14", "p51d-25",
-        "p47b", "p47d-25", "typhoon-1b", "tempest-v", "me262-a1a", "ho229-v3", "me163-b1a", "p38j", "p39q", "bf110-g4", "ju87d", "mosquito-fb6", "la5fn", "la7", "pe2", "tu2",
+        "p47b", "p47d-25", "typhoon-1b", "tempest-v", "me262-a1a", "ho229-v3", "me163-b1a", "p38j", "p39q", "bf110-g4", "ju87d", "mosquito-fb6", "la5fn", "la7", "pe2", "tu2", "il4",
     ];
 
     /// <summary>All aircraft with a modelled armoured windscreen, in database order.</summary>
@@ -237,6 +237,7 @@ public static class ArmoredWindscreenOptics
             // Yak-3: 64 mm separate internal flat laminated armoured windscreen behind blown Plexiglas nose glazing.
             "yak3" => new("yak3", 0.064, Glass, 0.0, 1.0, 51.0, SeparateInternal, High),
             "pe2" => new("pe2", 0.055, Glass, 0.0, 1.0, 50.4, Integral, Low),
+            "il4" => new("il4", 0.055, Glass, 0.0, 1.0, 44.2, Integral, Low),
             "tu2" => new("tu2", 0.055, Glass, 0.0, 1.0, 53.1, Integral, Low),
             _ => default,
         };

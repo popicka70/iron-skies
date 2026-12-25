@@ -136,6 +136,7 @@ public sealed class CrewManifestTests
     [InlineData("ju88-a4", 4)]
     [InlineData("lancaster-b1", 3)]
     [InlineData("wellington-bx", 2)]
+    [InlineData("il4", 3)]
     public void DedicatedBombardierBombers_IncludeBombardierAndAllGunMounts(string aircraftId, int expectedGunMounts)
     {
         CrewManifest manifest = LoadAircraftManifest(aircraftId);

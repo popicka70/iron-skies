@@ -239,6 +239,7 @@ public static class FleetCanopyGlassModel
             || id.Equals("b25j", StringComparison.OrdinalIgnoreCase)
             || id.Equals("b26b", StringComparison.OrdinalIgnoreCase)
             || id.Equals("pe2", StringComparison.OrdinalIgnoreCase)
+            || id.Equals("il4", StringComparison.OrdinalIgnoreCase)
             || id.Equals("tu2", StringComparison.OrdinalIgnoreCase))
         {
             return GlazedTwinProfile;

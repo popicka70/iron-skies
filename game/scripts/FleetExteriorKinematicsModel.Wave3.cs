@@ -178,6 +178,24 @@ public static partial class FleetExteriorKinematicsModel
         flapLeft: H(0.9775f, -0.0663f, 0.2000f),
         flapMaxDeg: 40.0f);
 
+    // Ilyushin Il-4 (DB-3F, twin Tumansky M-88B 14-cyl radial medium bomber; tall single
+    // dorsal fin/rudder with vertical sternpost hinge at Y=-8.450 m, tapered wing ailerons/flaps,
+    // split elevators, 1000x350 mm main wheels & 480x200 mm tailwheel at origin, fixed greenhouse).
+    private static readonly KinematicsProfile ProfileIl4 = BuildProfile(
+        aileronUpDeg: 22.0f, aileronDownDeg: 18.0f,
+        elevatorUpDeg: 25.0f, elevatorDownDeg: 20.0f,
+        rudderMaxDeg: 25.0f,
+        hasTwinRudder: false,
+        slidingCanopyTravelM: 0.0f,
+        aileronLeft: H(0.9957f, -0.0422f, 0.0824f),
+        elevatorLeft: H(0.9894f, -0.0240f, 0.1434f),
+        rudderLeftOrSingle: H(0.0f, 1.0f, 0.0f),
+        radiator: RadiatorSpec.None,
+        mainWheelLeft: W(0.500f),
+        thirdWheel: W(0.240f),
+        flapLeft: H(0.9986f, -0.0499f, 0.0180f),
+        flapMaxDeg: 45.0f);
+
     // Tupolev Tu-2S (twin Shvetsov ASh-82FN fast medium/dive bomber; twin endplate vertical
     // fins/rudders with vertical hinge at X=+-2.600 m, plane-bisected zero-pivot ailerons/flaps/
     // elevators, concentric wheels at origin, fixed multi-pane greenhouse canopy).
