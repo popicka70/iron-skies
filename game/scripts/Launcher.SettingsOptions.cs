@@ -298,6 +298,7 @@ public sealed partial class Launcher : Control
 
         RefreshTheatreStatus();
         RefreshWeatherPresets();
+        SaveSinglePlayerSettings();
         UpdateLocationDetail(TheatreCatalog.FindStartLocation(_selectedStartId));
         RefreshSinglePlayerSummary();
     }
@@ -306,8 +307,8 @@ public sealed partial class Launcher : Control
     {
         _selectedWeatherMonth = WeatherPresetHelper.ClampMonthSetting(month);
         GameSettings.WeatherMonth = _selectedWeatherMonth;
-        GameSettings.Save();
         RefreshWeatherPresets();
+        SaveSinglePlayerSettings();
         RefreshSinglePlayerSummary();
     }
 
@@ -471,6 +472,166 @@ public sealed partial class Launcher : Control
         GetTree().Quit(ok ? 0 : 1);
     }
 
+    private void RunSinglePlayerSettingsSelfTest()
+    {
+        ShowSinglePlayer();
+
+        void PickByMeta(OptionButton opt, string meta)
+        {
+            for (int i = 0; i < opt.ItemCount; i++)
+            {
+                if (!opt.IsItemSeparator(i) && string.Equals(opt.GetItemMetadata(i).AsString(), meta, StringComparison.Ordinal))
+                {
+                    opt.Select(i);
+                    opt.EmitSignal(OptionButton.SignalName.ItemSelected, i);
+                    return;
+                }
+            }
+        }
+
+        PickByMeta(_singleAircraftOption, "p51d-25");
+        if (_singleLoadoutOption.ItemCount > 1)
+        {
+            _singleLoadoutOption.Select(1);
+            _singleLoadoutOption.EmitSignal(OptionButton.SignalName.ItemSelected, 1);
+        }
+
+        string targetTheatre = TheatreCatalog.IsInstalled(TheatreCatalog.EuropeId)
+            ? TheatreCatalog.EuropeId
+            : TheatreCatalog.DefaultId;
+        PickByMeta(_singleTheatreOption, targetTheatre);
+
+        for (int i = 0; i < _singleMonthOption.ItemCount; i++)
+        {
+            if (_singleMonthOption.GetItemMetadata(i).AsInt32() == 10)
+            {
+                _singleMonthOption.Select(i);
+                _singleMonthOption.EmitSignal(OptionButton.SignalName.ItemSelected, i);
+                break;
+            }
+        }
+
+        // Pick a non-typical generated situation if present, else the first fixed preset.
+        int weatherPick = 0;
+        for (int i = 1; i < _singleWeatherOption.ItemCount; i++)
+        {
+            if (_singleWeatherOption.IsItemSeparator(i))
+            {
+                continue;
+            }
+
+            string meta = _singleWeatherOption.GetItemMetadata(i).AsString();
+            if (WeatherCode.IsCode(meta))
+            {
+                weatherPick = i;
+                break;
+            }
+        }
+
+        _singleWeatherOption.Select(weatherPick);
+        _singleWeatherOption.EmitSignal(OptionButton.SignalName.ItemSelected, weatherPick);
+        _newWeatherButton.EmitSignal(BaseButton.SignalName.Pressed);
+        _changingWeatherCheck.ButtonPressed = false;
+        _singleWeatherMapPreview.SetLayer(WeatherMapLayer.Clouds, notify: true);
+        _singleTimeSpin.Value = 17.5;
+
+        PickByMeta(_singleScenarioOption, "fighter-sweep");
+        bool scenarioDefaultsApplied = _selectedBandits == 2 && _selectedAllies == 1
+            && Math.Abs(_selectedStartAltitudeM - 1500.0) < 0.5;
+
+        _singleBanditsSpin.Value = 5;
+        _singleAlliesSpin.Value = 3;
+        _singleAltitudeSpin.Value = 3500;
+        PickByMeta(_singleDateOption, "1944-06-20");
+
+        if (TheatreCatalog.IsInstalled(TheatreCatalog.EuropeId))
+        {
+            SelectStartLocationInLists("raf-biggin-hill");
+        }
+
+        string expAircraft = GameSettings.PlayerAircraft;
+        string expLoadout = GameSettings.PlayerLoadout;
+        string expTheatre = GameSettings.Theatre;
+        int expMonth = _selectedWeatherMonth;
+        string expWeather = _selectedWeather;
+        ulong expSeed = _weatherSeed;
+        bool expChanging = !_weatherConstant;
+        WeatherMapLayer expLayer = _singleWeatherMapPreview.ActiveLayer;
+        double expTime = _selectedTimeOfDayHours;
+        string expScenario = _selectedScenarioId;
+        int expBandits = _selectedBandits;
+        int expAllies = _selectedAllies;
+        double expAlt = _selectedStartAltitudeM;
+        string expDate = _selectedMissionDate?.ToIsoString() ?? "";
+        string expStart = _selectedStartId;
+
+        GameSettings.Load();
+        bool ok = scenarioDefaultsApplied
+            && GameSettings.PlayerAircraft == expAircraft
+            && GameSettings.PlayerLoadout == expLoadout
+            && GameSettings.Theatre == expTheatre
+            && GameSettings.WeatherMonth == expMonth
+            && GameSettings.SingleWeather == expWeather
+            && GameSettings.SingleWeatherSeed == expSeed
+            && GameSettings.SingleWeatherChanging == expChanging
+            && GameSettings.SingleWeatherMapLayer == expLayer
+            && Math.Abs(GameSettings.SingleTimeOfDayHours - expTime) < 0.01
+            && GameSettings.SingleScenario == expScenario
+            && GameSettings.SingleBandits == expBandits
+            && GameSettings.SingleAllies == expAllies
+            && Math.Abs(GameSettings.SingleStartAltitudeMeters - expAlt) < 0.5
+            && GameSettings.SingleMissionDate == expDate
+            && GameSettings.StartLocation == expStart;
+
+        GD.Print(FormattableString.Invariant(
+            $"[single-settings-selftest] {(ok ? "PASS" : "FAIL")} aircraft={GameSettings.PlayerAircraft} loadout={GameSettings.PlayerLoadout} theatre={GameSettings.Theatre} month={GameSettings.WeatherMonth} weather={GameSettings.SingleWeather} seed={GameSettings.SingleWeatherSeed} changing={GameSettings.SingleWeatherChanging} layer={GameSettings.SingleWeatherMapLayer} time={GameSettings.SingleTimeOfDayHours:F1} scenario={GameSettings.SingleScenario} bandits={GameSettings.SingleBandits} allies={GameSettings.SingleAllies} alt={GameSettings.SingleStartAltitudeMeters:F0} date={GameSettings.SingleMissionDate} start={GameSettings.StartLocation}"));
+        GetTree().Quit(ok ? 0 : 1);
+    }
+
+    private void RunSinglePlayerSettingsVerify()
+    {
+        ShowSinglePlayer();
+        string uiAircraft = _singleAircraftOption.GetItemMetadata(_singleAircraftOption.Selected).AsString();
+        string uiLoadout = _singleLoadoutOption.Selected == 0
+            ? ""
+            : _singleLoadoutOption.GetItemMetadata(_singleLoadoutOption.Selected).AsString();
+        string uiTheatre = _singleTheatreOption.GetItemMetadata(_singleTheatreOption.Selected).AsString();
+        int uiMonth = _singleMonthOption.GetItemMetadata(_singleMonthOption.Selected).AsInt32();
+        string uiWeatherMeta = _singleWeatherOption.GetItemMetadata(_singleWeatherOption.Selected).AsString();
+        string expectedWeatherMeta = WeatherCode.TryParse(GameSettings.SingleWeather, out WeatherCode savedCode)
+            ? WeatherCode.Prefix + savedCode.Situation
+            : GameSettings.SingleWeather;
+        bool uiChanging = _changingWeatherCheck.ButtonPressed;
+        WeatherMapLayer uiLayer = _singleWeatherMapPreview.ActiveLayer;
+        double uiTime = _singleTimeSpin.Value;
+        string uiScenario = _singleScenarioOption.GetItemMetadata(_singleScenarioOption.Selected).AsString();
+        int uiBandits = (int)Math.Round(_singleBanditsSpin.Value);
+        int uiAllies = (int)Math.Round(_singleAlliesSpin.Value);
+        double uiAlt = _singleAltitudeSpin.Value;
+        string uiDate = _singleDateOption.GetItemMetadata(_singleDateOption.Selected).AsString();
+
+        bool ok = uiAircraft == GameSettings.PlayerAircraft
+            && uiLoadout == GameSettings.PlayerLoadout
+            && uiTheatre == GameSettings.Theatre
+            && uiMonth == GameSettings.WeatherMonth
+            && uiWeatherMeta == expectedWeatherMeta
+            && _selectedWeather == GameSettings.SingleWeather
+            && (GameSettings.SingleWeatherSeed == 0UL || _weatherSeed == GameSettings.SingleWeatherSeed)
+            && uiChanging == GameSettings.SingleWeatherChanging
+            && uiLayer == GameSettings.SingleWeatherMapLayer
+            && Math.Abs(uiTime - GameSettings.SingleTimeOfDayHours) < 0.01
+            && uiScenario == GameSettings.SingleScenario
+            && uiBandits == GameSettings.SingleBandits
+            && uiAllies == GameSettings.SingleAllies
+            && Math.Abs(uiAlt - GameSettings.SingleStartAltitudeMeters) < 0.5
+            && uiDate == GameSettings.SingleMissionDate
+            && _selectedStartId == GameSettings.StartLocation;
+
+        GD.Print(FormattableString.Invariant(
+            $"[single-settings-verify] {(ok ? "PASS" : "FAIL")} aircraft={uiAircraft} loadout={uiLoadout} theatre={uiTheatre} month={uiMonth} weather={_selectedWeather} seed={_weatherSeed} changing={uiChanging} layer={uiLayer} time={uiTime:F1} scenario={uiScenario} bandits={uiBandits} allies={uiAllies} alt={uiAlt:F0} date={uiDate} start={_selectedStartId}"));
+        GetTree().Quit(ok ? 0 : 1);
+    }
+
     private void OnLanguageChanged()
     {
         ApplyLocalizedTexts();
@@ -524,6 +685,14 @@ public sealed partial class Launcher : Control
             if (_singleScenarioOption is not null) PopulateSingleScenarioOptions();
             if (_singleAlternativeLabel is not null) _singleAlternativeLabel.Text = LocalizationService.Tr("single.alternative");
             if (_singleAlternativeOption is not null) SyncSingleScenarioPickers();
+            if (_singleBanditsLabel is not null) _singleBanditsLabel.Text = LocalizationService.Tr("single.bandits");
+            if (_singleAlliesLabel is not null) _singleAlliesLabel.Text = LocalizationService.Tr("single.allies");
+            if (_singleAltitudeLabel is not null) _singleAltitudeLabel.Text = LocalizationService.Tr("single.start_altitude");
+            if (_singleAltitudeOption is not null)
+            {
+                PopulateSingleAltitudeOptions();
+                SyncSingleAltitudePicker();
+            }
             if (_singleSearch is not null) _singleSearch.PlaceholderText = LocalizationService.Tr("single.search_placeholder");
             if (_singleSearchClear is not null) _singleSearchClear.Text = LocalizationService.Tr("single.search_clear");
             if (_singleCountryHeader is not null) _singleCountryHeader.Text = LocalizationService.Tr("single.countries");

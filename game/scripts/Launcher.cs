@@ -51,6 +51,13 @@ public sealed partial class Launcher : Control
     private Label _singleAlternativeLabel = null!;
     private OptionButton _singleAlternativeOption = null!;
     private Label _singleScenarioSummary = null!;
+    private Label _singleBanditsLabel = null!;
+    private SpinBox _singleBanditsSpin = null!;
+    private Label _singleAlliesLabel = null!;
+    private SpinBox _singleAlliesSpin = null!;
+    private Label _singleAltitudeLabel = null!;
+    private OptionButton _singleAltitudeOption = null!;
+    private SpinBox _singleAltitudeSpin = null!;
     private OptionButton _hostMonthOption = null!;
     private OptionButton _hostWeatherOption = null!;
     private Button _hostWeatherMapButton = null!;
@@ -64,10 +71,15 @@ public sealed partial class Launcher : Control
     private double _selectedTimeOfDayHours = TimeOfDayModel.DefaultUtcHours;
     private string _selectedScenarioId = SingleMissionScenarioModel.DefaultKey;
     private MissionDate? _selectedMissionDate;
+    private int _selectedBandits = SingleMissionScenarioModel.Default.DefaultBandits;
+    private int _selectedAllies = SingleMissionScenarioModel.Default.DefaultWingmen;
+    private double _selectedStartAltitudeM = SinglePlayerMissionSettingsModel.DefaultStartAltitudeMeters;
     private OptionButton _singleDateOption = null!;
     private bool _syncingWeatherPickers;
     private bool _syncingTimePicker;
     private bool _syncingScenarioPickers;
+    private bool _syncingAltitudePicker;
+    private bool _syncingSinglePlayer;
     private LineEdit _singleSearch = null!;
     private Button _singleSearchClear = null!;
     private Control _singleCountryPane = null!;
@@ -341,6 +353,7 @@ public sealed partial class Launcher : Control
         }
 
         if (!HasFlag("--host")
+            && !HasFlag("--single-fly-selftest")
             && LauncherCommandLine.StartsMainScene(OS.GetCmdlineUserArgs()))
         {
             LoadingScreen.Go("res://scenes/Main.tscn", LocalizationService.Tr("menu.title"), SinglePlayerDetail());
@@ -354,22 +367,7 @@ public sealed partial class Launcher : Control
             return;
         }
 
-        _selectedWeatherMonth = WeatherPresetHelper.ClampMonthSetting(GameSettings.WeatherMonth);
-        string initialWeather = ReadOption("--weather")
-            ?? (LaunchConfig.WeatherChosen ? LaunchConfig.Weather : WithSeed(WeatherCode.Prefix + WeatherCode.Typical));
-        if (!string.IsNullOrWhiteSpace(initialWeather))
-        {
-            _selectedWeather = initialWeather;
-            _selectedHostWeather = initialWeather;
-        }
-        if (TimeOfDayModel.TryParseUtcHours(ReadOption("--time-of-day"), out double cliHours))
-        {
-            _selectedTimeOfDayHours = cliHours;
-        }
-        else if (LaunchConfig.TimeOfDayUtcHours is double launchHours)
-        {
-            _selectedTimeOfDayHours = TimeOfDayModel.ClampUtcHours(launchHours);
-        }
+        RestoreSinglePlayerSettingsFromGameSettings();
 
         BuildUi();
         StartScan();
@@ -386,6 +384,25 @@ public sealed partial class Launcher : Control
         if (ReadOption("--lang-selftest") is { } langSelfTest)
         {
             RunLanguageSelfTest(langSelfTest);
+            return;
+        }
+
+        if (HasFlag("--single-settings-selftest"))
+        {
+            RunSinglePlayerSettingsSelfTest();
+            return;
+        }
+
+        if (HasFlag("--single-settings-verify"))
+        {
+            RunSinglePlayerSettingsVerify();
+            return;
+        }
+
+        if (HasFlag("--single-fly-selftest"))
+        {
+            ShowSinglePlayer();
+            StartSinglePlayer(_selectedStartId);
             return;
         }
 
@@ -419,24 +436,32 @@ public sealed partial class Launcher : Control
         else if (HasFlag("--open-singleplayer"))
         {
             ShowSinglePlayer();
-            if (ReadOption("--single-scenario") is { } reviewScenario
-                && SingleMissionScenarioModel.TryParse(reviewScenario, out SingleMissionScenarioSpec reviewSpec))
+            _syncingSinglePlayer = true;
+            try
             {
-                SelectSingleScenario(reviewSpec.Key);
-            }
+                if (ReadOption("--single-scenario") is { } reviewScenario
+                    && SingleMissionScenarioModel.TryParse(reviewScenario, out SingleMissionScenarioSpec reviewSpec))
+                {
+                    SelectSingleScenario(reviewSpec.Key);
+                }
 
-            if (ReadOption("--single-country") is { } reviewCountry)
+                if (ReadOption("--single-country") is { } reviewCountry)
+                {
+                    SelectCountryByName(reviewCountry);
+                }
+
+                if (ReadOption("--single-search") is { } reviewSearch)
+                {
+                    _singleSearch.Text = reviewSearch;
+                    OnSingleSearchChanged(reviewSearch);
+                }
+
+                ApplyWeatherMapCliReviewOptions();
+            }
+            finally
             {
-                SelectCountryByName(reviewCountry);
+                _syncingSinglePlayer = false;
             }
-
-            if (ReadOption("--single-search") is { } reviewSearch)
-            {
-                _singleSearch.Text = reviewSearch;
-                OnSingleSearchChanged(reviewSearch);
-            }
-
-            ApplyWeatherMapCliReviewOptions();
         }
 
         // --loading-shot <png>: capture the loading screen as a region load shows it (review).
