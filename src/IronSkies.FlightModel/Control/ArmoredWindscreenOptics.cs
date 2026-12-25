@@ -176,7 +176,7 @@ public static class ArmoredWindscreenOptics
     private static readonly string[] Ids =
     [
         "fw190-a8", "fw190-d9", "bf109-f2", "bf109-g6", "bf109-k4", "hurricane-mk2b", "spitfire-mk2a", "spitfire-mk9", "spitfire-mk14", "p51d-25",
-        "p47b", "p47d-25", "typhoon-1b", "tempest-v", "me262-a1a", "ho229-v3", "me163-b1a", "p38j", "bf110-g4", "mosquito-fb6",
+        "p47b", "p47d-25", "typhoon-1b", "tempest-v", "me262-a1a", "ho229-v3", "me163-b1a", "p38j", "p39q", "bf110-g4", "mosquito-fb6",
     ];
 
     /// <summary>All aircraft with a modelled armoured windscreen, in database order.</summary>
@@ -218,6 +218,8 @@ public static class ArmoredWindscreenOptics
             // 90 mm separate internal Panzerglas slab behind the outer Plexiglas teardrop (Me 163 B-1a Handbuch).
             "me163-b1a" => new("me163-b1a", 0.090, Glass, 0.0, 1.0, 53.2, SeparateInternal, High),
             "p38j" => new("p38j", 1.5 * Inch, Glass, 0.0, 1.0, 62.8, Integral, Low),
+            // Bell P-39Q-15 (AN 01-110FP-1): 1½ in flat bullet-resistant glass behind curved outer windscreen.
+            "p39q" => new("p39q", 1.5 * Inch, Glass, 0.0, 1.0, 56.1, SeparateInternal, High),
             "bf110-g4" => new("bf110-g4", 0.050, Glass, 0.0, 1.0, 56.9, Integral, Low),
             "mosquito-fb6" => new("mosquito-fb6", 1.5 * Inch, Glass, 0.0, 1.0, 57.3, Integral, Low),
             _ => default,

@@ -1042,6 +1042,33 @@
       "skipCapable": true,
       "armingVaneMinSeconds": 2.0,
       "source": "Luftwaffe SC 1800 'Satan' thin-wall HE bomb: ~1,800 kg total, 0.660 m (26.0 in) dia, 3.50-3.76 m (nom. 3.63 m) overall, ~1,000-1,100 kg (nom. 1,050 kg) Amatol/Trialen 105 fill. TM 9-1985-2 / L.Dv. 4000; frontal area = pi/4*d^2."
+    },
+    {
+      "id": "fab-250sv",
+      "displayName": "Soviet FAB-250sv (250 kg) high-explosive bomb",
+      "kind": "bomb",
+      "massKg": 250.0,
+      "referenceAreaM2": 0.083,
+      "cdAttached": 0.3,
+      "cdFreeFall": 0.68,
+      "lengthM": 1.5,
+      "diameterM": 0.325,
+      "explosiveMassKg": 100.0,
+      "warheadType": "general-purpose",
+      "explosiveType": "tnt",
+      "damageRadiusM": 17.2,
+      "fuze": "impact",
+      "visualLengthM": 1.5,
+      "visualBodyLengthM": 1.06,
+      "visualDiameterM": 0.325,
+      "visualFinSpanM": 0.34,
+      "visualProfile": "us-gp-boxfin",
+      "visualKopfringM": 0.0,
+      "visualPaintScheme": "raf-dbg-he",
+      "visualLugSpacingM": 0.356,
+      "skipCapable": true,
+      "armingVaneMinSeconds": 0.0,
+      "source": "Soviet FAB-250sv (welded thin-wall HE bomb): ~250 kg total, 0.325 m dia, 1.50 m overall, ~100 kg TNT/Amatol filler; frontal area = pi/4*d^2. Damage radius = 3.7*cbrt(explosive kg) game parameter."
     }
   ]
 }

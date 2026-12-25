@@ -645,6 +645,40 @@
       "selfDestructS": 0.0,
       "damageScale": 0.90,
       "source": "Luftwaffe 20x80mmRB Pzsprgr. / Pzbrgr. AP-I (MG FF/M, 115 g, 600 m/s)."
+    },
+    {
+      "id": "37mm-m4-he-t",
+      "caliberMm": 37.0,
+      "massKg": 0.6080,
+      "dragFactorM2PerKg": 0.00145,
+      "kind": "hei",
+      "penetrationMmRha": 12.0,
+      "explosiveMassKg": 0.0450,
+      "blastRadiusM": 2.40,
+      "incendiary": false,
+      "tracerColor": "red",
+      "tracerIgnitionDelayS": 0.030,
+      "tracerBurnS": 2.50,
+      "selfDestructS": 0.0,
+      "damageScale": 1.60,
+      "source": "USAAF 37x145mmR M54 High-Explosive Tracer (37 mm Automatic Gun M4, 608 g projectile, 45 g TNT/tetryl filler, ~610 m/s; TM 9-240)."
+    },
+    {
+      "id": "37mm-m4-ap-t",
+      "caliberMm": 37.0,
+      "massKg": 0.7530,
+      "dragFactorM2PerKg": 0.00110,
+      "kind": "ap",
+      "penetrationMmRha": 32.0,
+      "explosiveMassKg": 0.0,
+      "blastRadiusM": 0.0,
+      "incendiary": false,
+      "tracerColor": "red",
+      "tracerIgnitionDelayS": 0.030,
+      "tracerBurnS": 2.50,
+      "selfDestructS": 0.0,
+      "damageScale": 1.20,
+      "source": "USAAF 37x145mmR M80 Armor-Piercing Tracer (37 mm Automatic Gun M4, 753 g projectile, ~32 mm RHA at 500 yd; TM 9-240)."
     }
   ],
   "belts": [
@@ -722,6 +756,11 @@
       "id": "lw-mgff",
       "rounds": [ "20mm-mgff-minengeschoss", "20mm-mgff-minengeschoss", "20mm-mgff-heit-sd", "20mm-mgff-api" ],
       "source": "Luftwaffe 20x80mmRB MG FF/M 30-rd drum mix (2x M-Geschoss, HEI-T Zerleger, AP-I)."
+    },
+    {
+      "id": "usaaf-37mm-m4",
+      "rounds": [ "37mm-m4-he-t", "37mm-m4-he-t", "37mm-m4-he-t", "37mm-m4-ap-t" ],
+      "source": "USAAF / VVS Lend-Lease 37 mm M4 hub-cannon belt (3x M54 HE-T, 1x M80 AP-T; P-39Q Airacobra TM 9-240)."
     }
   ]
 }

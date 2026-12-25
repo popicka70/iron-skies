@@ -147,7 +147,7 @@ public static class SpitfireAudioMath
             or "bf109-f2" or "bf109-g6" or "bf109-k4" or "bf110-g4" or "c47"
             or "fw190-a8" or "fw190-d9" or "halifax-b3" or "he111-h16" or "hurricane-mk2b"
             or "ju52-3m" or "ju88-a4" or "lancaster-b1" or "me262-a1a"
-            or "mosquito-fb6" or "p38j" or "p47b" or "p47d-25" or "p51d-25"
+            or "mosquito-fb6" or "p38j" or "p39q" or "p47b" or "p47d-25" or "p51d-25"
             or "spitfire-mk14" or "spitfire-mk2a" or "spitfire-mk9" or "tempest-v" or "typhoon-1b" or "wellington-bx" or "ho229-v3" or "me163-b1a" => true,
         _ => false,
     };
@@ -204,7 +204,10 @@ public static class SpitfireAudioMath
             if (weaponName.Contains("108", StringComparison.OrdinalIgnoreCase)
                 || weaponName.Contains("103", StringComparison.OrdinalIgnoreCase)
                 || weaponName.Contains("30 mm", StringComparison.OrdinalIgnoreCase)
-                || weaponName.Contains("30mm", StringComparison.OrdinalIgnoreCase))
+                || weaponName.Contains("30mm", StringComparison.OrdinalIgnoreCase)
+                || weaponName.Contains("37 mm", StringComparison.OrdinalIgnoreCase)
+                || weaponName.Contains("37mm", StringComparison.OrdinalIgnoreCase)
+                || weaponName.Contains("M4", StringComparison.OrdinalIgnoreCase))
             {
                 return GunCalibre.Cannon30mm;
             }

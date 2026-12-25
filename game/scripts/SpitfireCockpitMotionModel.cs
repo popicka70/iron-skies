@@ -412,7 +412,7 @@ public static class SpitfireCockpitMotionModel
         "hurricane-mk2b", "spitfire-mk2a", "spitfire-mk9", "spitfire-mk14", "typhoon-1b", "tempest-v",
         "mosquito-fb6", "lancaster-b1", "halifax-b3", "wellington-bx",
         // USAAF (10)
-        "p51d-25", "p47b", "p47d-25", "p38j", "a20g", "b25j", "b26b", "b17g", "b24j", "c47",
+        "p51d-25", "p47b", "p47d-25", "p38j", "p39q", "a20g", "b25j", "b26b", "b17g", "b24j", "c47",
         // Luftwaffe (10)
         "bf109-f2", "bf109-g6", "bf109-k4", "fw190-a8", "fw190-d9", "bf110-g4",
         "ju88-a4", "he111-h16", "ju52-3m", "me262-a1a", "ar234-b2", "ho229-v3", "me163-b1a",
@@ -535,7 +535,7 @@ public static class SpitfireCockpitMotionModel
             "hurricane-mk2b" or "spitfire-mk2a" or "spitfire-mk9" or "spitfire-mk14" or "typhoon-1b" or "tempest-v"
                 or "mosquito-fb6" or "lancaster-b1" or "halifax-b3" or "wellington-bx"
                 => CockpitLightingNation.Raf,
-            "p51d-25" or "p47b" or "p47d-25" or "p38j" or "a20g" or "b25j" or "b26b"
+            "p51d-25" or "p47b" or "p47d-25" or "p38j" or "p39q" or "a20g" or "b25j" or "b26b"
                 or "b17g" or "b24j" or "c47"
                 => CockpitLightingNation.UsaAf,
             "bf109-f2" or "bf109-g6" or "bf109-k4" or "fw190-a8" or "fw190-d9" or "bf110-g4"
@@ -604,6 +604,7 @@ public static class SpitfireCockpitMotionModel
             "ho229-v3" => (0.0f, 0.90f, -2.50f),
             "me163-b1a" => (0.0f, 0.82f, -0.88f),
             "p38j" => (0.0f, 0.740f, -0.08f),
+            "p39q" => (0.0f, 0.635f, -0.160f),
             // Mosquito: centered cleanly on seat datum (-0.238); widened flat windscreen clears port mullion by >=110 mm.
             "mosquito-fb6" => (-0.238f, 0.850f, -0.905f),
             "bf110-g4" => (0.0f, 0.905f, -1.040f),
@@ -645,6 +646,7 @@ public static class SpitfireCockpitMotionModel
             "me262-a1a" => (0.0f, 0.76f, 0.55f),
             // Retain the original P-38 eye for fallback and A/B runs.
             "p38j" => (0.0f, 0.70f, -0.25f),
+            "p39q" => (0.0f, 0.635f, -0.160f),
             "p47b" => (0.0f, 1.015f, 1.020f),
             _ => (0.0f, 0.72f, -0.05f),
         };
@@ -716,6 +718,7 @@ public static class SpitfireCockpitMotionModel
             case "ho229-v3":
             case "me163-b1a":
             case "p38j":
+            case "p39q":
             case "bf110-g4":
             case "ar234-b2":
             case "a20g":

@@ -184,7 +184,7 @@ public static class FleetExteriorKinematicsModel
             or "bf109-f2" or "bf109-g6" or "bf109-k4" or "bf110-g4" or "c47"
             or "fw190-a8" or "fw190-d9" or "halifax-b3" or "he111-h16"
             or "ju52-3m" or "ju88-a4" or "lancaster-b1" or "me262-a1a"
-            or "mosquito-fb6" or "p38j" or "p47b" or "p47d-25" or "p51d-25"
+            or "mosquito-fb6" or "p38j" or "p39q" or "p47b" or "p47d-25" or "p51d-25"
             or "hurricane-mk2b" or "spitfire-mk14" or "spitfire-mk2a" or "tempest-v" or "typhoon-1b" or "wellington-bx" or "ho229-v3" or "me163-b1a" => true,
         _ => false,
     };
@@ -794,6 +794,23 @@ public static class FleetExteriorKinematicsModel
             InnerMaxUpDeg: 12.0f,
             InnerMaxDownDeg: 12.0f));
 
+    // Bell P-39Q-15 Airacobra (car-door framed cabin -> SlidingCanopyTravelM = 0;
+    // midspan bisected hinge origins -> Pivot = Vec3F.Zero; level tricycle gear).
+    private static readonly KinematicsProfile ProfileP39q = BuildProfile(
+        aileronUpDeg: 24.0f, aileronDownDeg: 18.0f,
+        elevatorUpDeg: 28.0f, elevatorDownDeg: 22.0f,
+        rudderMaxDeg: 30.0f,
+        hasTwinRudder: false,
+        slidingCanopyTravelM: 0.0f,
+        aileronLeft: H(0.9765f, -0.1037f, 0.1891f),
+        elevatorLeft: H(0.9980f, 0.0f, -0.0638f),
+        rudderLeftOrSingle: H(0.0f, 0.9986f, 0.0525f),
+        radiator: RadiatorSpec.None,
+        mainWheelLeft: W(0.304f),
+        thirdWheel: W(0.214f),
+        flapLeft: H(0.9858f, -0.1097f, 0.1275f),
+        flapMaxDeg: 43.0f);
+
     /// <summary>
     /// Resolves the calibrated kinematics profile for <paramref name="aircraftId"/>.
     /// Zero allocations.
@@ -821,6 +838,7 @@ public static class FleetExteriorKinematicsModel
         "me262-a1a" => ProfileMe262,
         "mosquito-fb6" => ProfileMosquito,
         "p38j" => ProfileP38j,
+        "p39q" => ProfileP39q,
         "p47b" => ProfileP47b,
         "p47d-25" => ProfileP47d,
         "p51d-25" => ProfileP51d,
