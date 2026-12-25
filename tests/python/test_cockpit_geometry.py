@@ -23,6 +23,7 @@ from cockpit_geometry.checks import (  # noqa: E402
 from cockpit_geometry.crops import crop_box  # noqa: E402
 from cockpit_geometry.mesh import Mesh, TriangleBVH, authored_parts, connected_islands  # noqa: E402
 from cockpit_geometry.see_through import measure  # noqa: E402
+from cockpit_geometry.sight_view import measure as measure_sight  # noqa: E402
 
 
 def box(name, centre=(0, 0, 0), size=(1, 1, 1), material="Frame"):
@@ -78,6 +79,33 @@ class SeeThroughTests(unittest.TestCase):
         self.assertNotIn("area_deg2", self.area(panes=False))
         wrong = {**self.CONFIG, "see_through": {"deck_objects": ["Renamed deck"]}}
         self.assertNotIn("area_deg2", self.area(config=wrong))
+
+
+class SightViewTests(unittest.TestCase):
+    CONFIG = {"pilot": {"eye_m": [0, 0, 0]}, "sight_view": {
+        "body_objects": ["Pad"], "exterior_objects": ["Nose"], "view_limits": ["Nose", "Windscreen *"],
+        "reference_ratio": 0.1, "reference_height": 0.5}}
+
+    def view(self, *extra, exterior=()):
+        parts = [quad("ReflectorPane", [(-.1, 1, 0), (.1, 1, 0), (.1, 1, .2), (-.1, 1, .2)], "Glass"),
+                 quad("Pad", [(-.1, .9, -.1), (.1, .9, -.1), (.1, .9, 0), (-.1, .9, 0)]), *extra]
+        return measure_sight(parts, list(exterior), self.CONFIG, TriangleBVH, step_deg=0.5)
+
+    def test_clips_within_the_reference_are_accepted_and_tall_ones_are_not(self):
+        clip = lambda top: quad("Clip", [(.08, .95, 0), (.1, .95, 0), (.1, .95, top), (.08, .95, top)])
+        low, tall = self.view(clip(.08)), self.view(clip(.19))
+        self.assertEqual((low["excess"], low["high"]), (0, 0))
+        self.assertGreater(tall["high"], 0)
+        self.assertGreater(tall["ratio"], low["ratio"])
+
+    def test_view_limits_do_not_count_but_a_cap_on_the_cowling_does(self):
+        nose = quad("Nose", [(-.5, 3, 0), (.5, 3, 0), (.5, 3, .2), (-.5, 3, .2)])
+        cap = quad("Cap", [(-.1, 2, 0), (.1, 2, 0), (.1, 2, .2), (-.1, 2, .2)])
+        self.assertEqual(self.view(exterior=[nose])["ratio"], 0)
+        self.assertGreater(self.view(cap)["excess"], 0)
+
+    def test_no_number_without_the_sight(self):
+        self.assertNotIn("excess", measure_sight([], [], self.CONFIG, TriangleBVH))
 
 
 class GlazingFitTests(unittest.TestCase):

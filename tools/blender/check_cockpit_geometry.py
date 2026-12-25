@@ -25,7 +25,7 @@ from check_cockpit_parts import geometry_hash  # noqa: E402
 from cockpit_geometry.checks import check_geometry  # noqa: E402
 from cockpit_geometry.config import load_config  # noqa: E402
 from cockpit_geometry.mesh import Mesh, authored_parts  # noqa: E402
-from cockpit_geometry import see_through  # noqa: E402
+from cockpit_geometry import see_through, sight_view  # noqa: E402
 from cockpit_geometry.report import print_table, ranked_defects, write_json  # noqa: E402
 
 
@@ -371,6 +371,9 @@ def main() -> None:
         report["see_through"] = see_through.measure(
             cockpit, exterior, authored_parts(cockpit, registry), config, BlenderBVH)
         print(f"see-through: {report['see_through'].get('area_deg2', report['see_through'].get('reason'))} deg2")
+    if "sight_view" in config:  # for the loop cockpit-sight-view
+        report["sight_view"] = sight_view.measure(authored_parts(cockpit, registry), exterior, config, BlenderBVH)
+        print(f"sight view: {report['sight_view']}")
     report["files"] = {
         "exterior": str(exterior_path.relative_to(ROOT)) if exterior_path.is_relative_to(ROOT)
         else str(exterior_path),
