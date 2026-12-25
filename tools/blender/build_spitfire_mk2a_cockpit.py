@@ -28,6 +28,7 @@ from aircraft_common import (
 )
 from spitfire_mk2a_dial_atlas import (CELL, CHASSIS_LAMP_WINDOWS, COLS, FACE_ASPECTS, PLACARD_ASPECTS, SIZE,
                                       SLOTS)
+import mk2_sight
 from cockpit_card_audit import audit_cards, create_card, pilot_eye_blender, placard_band
 
 
@@ -1246,28 +1247,31 @@ def build(atlas: str, output: Path, exterior: Path):
     # -----------------------------------------------------------------------
     block("Sight deck", (0, .592, .622), (.172, .095, .024), rail, .005)
     # Connecting trunnion bridge tying sight body solidly to horizontal crossbar & sight deck
-    block("Sight mounting yoke", (0, .534, .614), (.112, .078, .028), black, .005)
-    for sx in (-.046, .046):
+    block("Sight mounting yoke", (0, .534, .614), (.126, .078, .028), black, .005)
+    for sx in (-.0525, .0525):  # clear of the clamp ring
         disk("Sight yoke hex bolt", sx, .493, .614, .0075, .009, alloy, 6)
-        disk("Sight yoke washer", sx, .497, .614, .0105, .003, steel, 14)
+        disk("Sight yoke washer", sx, .497, .614, .0095, .003, steel, 14)
 
     # Lower cylindrical optical column + twin scalloped range/wingspan drums (FOF photo)
-    cylinder("Sight optical upper collar", (0, .504, .640), .042, .028, collection, black, vertices=32)
-    # The data is engraved around the black neck (FOF photo), not on a flat plate: wrap the card.
-    wrap = [.062 / .0424 * (i / 12 - .5) for i in range(13)]
-    create_card(collection, "Sight engraving",
-                [(.0424 * math.sin(a), .504 - .0424 * math.cos(a), z) for z in (.629, .651) for a in wrap],
-                [(i, i + 1, i + 14, i + 13) for i in range(12)], dial,
-                lambda vi: band_uv("Sight", (vi % 13) / 12, vi // 13))
-    # Upper Range drum (z = 0.588) & Lower Wingspan drum (z = 0.568) with scalloped finger teeth
-    for dz, rad, n_teeth, mat_d in ((.588, .042, 20, black), (.568, .045, 22, black)):
-        cylinder("Sight adjustment drum", (0, .506, dz), rad, .014, collection, mat_d, vertices=36)
+    cylinder("Sight optical upper collar", (0, .506, .640), .042, .028, collection, black, vertices=32)
+    # Engraved neck, clamp ring, range cone and base band; lettering and leather come from mk2_sight.py
+    cylinder("Sight clamp ring", (0, .506, .6165), .0445, .019, collection, black, vertices=36)
+    mesh("Sight range cone", *mk2_sight.cone(mk2_sight.RANGE_CONE), black)
+    mesh("Sight base band", *mk2_sight.cone(mk2_sight.BASE_BAND), black)
+    scale, share = mk2_sight.SCALE_HALF_ANGLE, 1 - mk2_sight.RANGE_SHARE
+    for name, key, (cv, cf, cuv) in (
+            ("Sight engraving", "Sight", mk2_sight.arc_card(mk2_sight.NECK, mk2_sight.NECK_HALF_ANGLE)),
+            ("Sight range scale", "SightScales", mk2_sight.arc_card(mk2_sight.RANGE_CONE, scale, (share, 1))),
+            ("Sight base scale", "SightScales", mk2_sight.arc_card(mk2_sight.BASE_BAND, scale, (0, share))),
+            ("Sight pad leather", "SightPad", mk2_sight.pad_card())):
+        smooth_shade(create_card(collection, name, cv, cf, dial, lambda vi, k=key, uv=cuv: band_uv(k, *uv[vi])))
+    # Range drum (z = .588) and base drum (z = .568): fine scalloped finger grip between plain rims
+    for dz, rad, n_teeth in ((.588, .042, 30), (.568, .044, 32)):
+        cylinder("Sight adjustment drum", (0, .506, dz), rad, .014, collection, black, vertices=48)
         for k in range(n_teeth):
             a = k * math.tau / n_teeth
-            tx, ty = (rad + .0015) * math.cos(a), .506 + (rad + .0015) * math.sin(a)
-            rod("Sight drum tooth", (tx, ty, dz - .0065), (tx, ty, dz + .0065), .0026, mat_d, 6)
-    # Red range index marker & bottom lamp housing cap sitting just above blind-flying arch
-    block("Sight range index", (0, .461, .596), (.0035, .003, .010), red, .0006)
+            tx, ty = (rad + .0008) * math.cos(a), .506 + (rad + .0008) * math.sin(a)
+            rod("Sight drum tooth", (tx, ty, dz - .005), (tx, ty, dz + .005), .0024, black, 6)
     cylinder("Sight lamp housing", (0, .506, .544), .031, .034, collection, black, vertices=28)
     cylinder("Sight lamp base cap", (0, .506, .526), .024, .008, collection, steel, vertices=24)
 
@@ -1698,5 +1702,6 @@ if __name__ == "__main__":
     args = parser.parse_args(sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else [])
     if not args.atlas:  # Pillow lives in the system Python, not in Blender's
         args.atlas = str(Path("build/spitfire_mk2a_atlas.png").resolve())
+        Path(args.atlas).parent.mkdir(exist_ok=True)
         subprocess.run(["python3", str(Path(__file__).with_name("spitfire_mk2a_dial_atlas.py")), args.atlas], check=True)
     build(args.atlas, args.output, args.exterior)

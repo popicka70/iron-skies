@@ -11,6 +11,7 @@ import argparse
 import math
 import random
 
+import mk2_sight
 from cockpit_card_audit import letterbox_square, strip_size
 
 # Labels clockwise from the start mark. Angles are measured clockwise from 12.
@@ -80,13 +81,13 @@ SLOTS = {key: i for i, key in enumerate(DIALS)}
 # 18 placards + 18 dials = 36 exact slots in the 6x6 2048x2048 atlas.
 PLACARDS = {
     "Ignition": ("MAGNETO  No.1 / No.2", "ON       /       OFF"),
-    "Gear": ("UNDERCARRIAGE", "UP     /     DOWN"),
+    "SightScales": ("RANGE", "BASE"),  # painted by mk2_sight.py, like "Sight" and "SightPad"
     "Flaps": ("WARNING: FLAPS", "MAX 160 M.P.H. IAS"),
     "FuelLamp": ("FUEL PRESSURE", "WARNING"),
     "Cooling": ("SPITFIRE Mk.IIa · MERLIN XII", "8x .303 BROWNING · 350 RPG"),
     "Starting": ("COFFMAN INDEX     STARTER", "CARTRIDGE BREECH & FIRE"),
-    "Sight": ("STORES REF 8B/2361", "G.M.2 REFLECTOR SIGHT"),
-    "Trim": ("TAIL TRIM", "NOSE DOWN  /  UP"),
+    "Sight": ("STORES REF No. 8B/2361", "G.M.2 REFLECTOR GUN SIGHT", "BARR & STROUD LTD.", "BRITISH PATENTS"),
+    "SightPad": ("LEATHER", ""),
     "ThrottleStencil": ("THROTTLE", "OPEN   <---   SHUT"),
     "PropPitch": ("AIRSCREW CONT.", "INC. RPM  /  DEC."),
     "ElevTrim": ("ELEVATOR TRIM", "NOSE DOWN  /  UP"),
@@ -105,12 +106,11 @@ assert len(SLOTS) <= COLS * COLS, f"Atlas overflow: {len(SLOTS)} > {COLS * COLS}
 # mounts. Each is painted at this aspect, centred in its square tile (`letterbox_square`),
 # and the builder samples only that band (`placard_band`), so the lettering keeps 1:1
 # texels; cockpit_card_audit fails the build if a plate drifts more than 10 % from it.
-# "Gear" and "Trim" have no plate in the cockpit and stay square.
 PLACARD_ASPECTS = {
     "Ignition": 42 / 15, "Flaps": 54 / 17, "FuelLamp": 48 / 16, "Cooling": 46 / 36,
-    "Starting": 96 / 14, "Sight": 62 / 22, "ThrottleStencil": 90 / 25, "PropPitch": 90 / 23,
+    "Starting": 96 / 14, "ThrottleStencil": 90 / 25, "PropPitch": 90 / 23,
     "ElevTrim": 94 / 26, "RudderTrim": 78 / 24, "GearGate": 84 / 24, "OxygenValve": 82 / 32,
-    "RadioTR": 92 / 26, "Jettison": 84 / 24, "FuelCock": 24 / 54, "FootRest": 90 / 34,
+    "RadioTR": 92 / 26, "Jettison": 84 / 24, "FuelCock": 24 / 54, "FootRest": 90 / 34, **mk2_sight.ASPECTS,
 }
 # Rectangular instrument faces: the edgewise oil-pressure strip (21 x 51 mm) and the
 # undercarriage indicator (40 x 62 mm).
@@ -401,6 +401,9 @@ def placard(image, slot, key, lines):
     rng = random.Random(slot * 31 + 7)
     aspect = PLACARD_ASPECTS.get(key, 1.0)
     w, h = strip_size(aspect, STRIP_LONG_PX)
+    if key in mk2_sight.ASPECTS:
+        paste(image, slot, letterbox_square(mk2_sight.paint(key, w, h, lines), mk2_sight.BLACK))
+        return
     short = min(w, h)
     # Brushed pale aluminium plate for the Supercharger switch sub-panel (AP 1565J #13/#15 & FOF photo);
     # every other plate is brushed charcoal-black anodised / etched Air Ministry stock.
