@@ -503,6 +503,368 @@ def build_two_segment_flap(
     return surf.obj, [surf.cove], surf.axis, surf.pivot
 
 
+def _ensure_box_uvs(obj: bpy.types.Object) -> None:
+    if obj is None or obj.type != "MESH" or not obj.data.polygons:
+        return
+    if not obj.data.uv_layers:
+        obj.data.uv_layers.new(name="UVMap")
+    uv_layer = obj.data.uv_layers.active.data
+    verts = obj.data.vertices
+    loops = obj.data.loops
+    for poly in obj.data.polygons:
+        n = poly.normal
+        ax, ay, az = abs(n.x), abs(n.y), abs(n.z)
+        for li in poly.loop_indices:
+            v = verts[loops[li].vertex_index].co
+            if az >= ax and az >= ay:
+                uv_layer[li].uv = (v.x * 0.5 + 0.5, v.y * 0.5 + 0.5)
+            elif ax >= ay:
+                uv_layer[li].uv = (v.y * 0.5 + 0.5, v.z * 0.5 + 0.5)
+            else:
+                uv_layer[li].uv = (v.x * 0.5 + 0.5, v.z * 0.5 + 0.5)
+
+
+def _extract_islands_by_bbox(
+    src: bpy.types.Object | None,
+    pred,
+    new_name: str,
+    col: bpy.types.Collection,
+) -> bpy.types.Object | None:
+    """Move connected face islands matching `pred(mn, mx)` out of `src` into a new mesh object."""
+    if src is None or src.type != "MESH" or not src.data.polygons:
+        return None
+    bm = bmesh.new()
+    bm.from_mesh(src.data)
+    mw = src.matrix_world
+    mwi = mw.inverted()
+    bm.transform(mw)
+    seen: set[bmesh.types.BMFace] = set()
+    keep_idx: set[int] = set()
+    bm.faces.ensure_lookup_table()
+    for f in bm.faces:
+        if f in seen:
+            continue
+        st = [f]
+        seen.add(f)
+        comp = []
+        while st:
+            cur = st.pop()
+            comp.append(cur)
+            for e in cur.edges:
+                for lf in e.link_faces:
+                    if lf not in seen:
+                        seen.add(lf)
+                        st.append(lf)
+        vs = [v.co for fc in comp for v in fc.verts]
+        mn = Vector((min(v.x for v in vs), min(v.y for v in vs), min(v.z for v in vs)))
+        mx = Vector((max(v.x for v in vs), max(v.y for v in vs), max(v.z for v in vs)))
+        if pred(mn, mx):
+            keep_idx.update(fc.index for fc in comp)
+    if not keep_idx:
+        bm.free()
+        return None
+
+    bm_ext = bmesh.new()
+    bm_ext.from_mesh(src.data)
+    bm_ext.transform(mw)
+    bm_ext.faces.ensure_lookup_table()
+    drop_ext = [f for f in bm_ext.faces if f.index not in keep_idx]
+    if drop_ext:
+        bmesh.ops.delete(bm_ext, geom=drop_ext, context="FACES")
+    orph_ext = [v for v in bm_ext.verts if not v.link_faces]
+    if orph_ext:
+        bmesh.ops.delete(bm_ext, geom=orph_ext, context="VERTS")
+    me_ext = bpy.data.meshes.new(new_name)
+    bm_ext.to_mesh(me_ext)
+    bm_ext.free()
+    me_ext.update()
+    obj_ext = bpy.data.objects.new(new_name, me_ext)
+    col.objects.link(obj_ext)
+    for m in src.data.materials:
+        obj_ext.data.materials.append(m)
+    _ensure_box_uvs(obj_ext)
+    set_smooth_shading(obj_ext)
+
+    drop_src = [f for f in bm.faces if f.index in keep_idx]
+    bmesh.ops.delete(bm, geom=drop_src, context="FACES")
+    orph_src = [v for v in bm.verts if not v.link_faces]
+    if orph_src:
+        bmesh.ops.delete(bm, geom=orph_src, context="VERTS")
+    bm.transform(mwi)
+    bm.to_mesh(src.data)
+    bm.free()
+    src.data.update()
+    return obj_ext
+
+
+def _tube_bm(bm: bmesh.types.BMesh, pts: list[tuple[float, float, float]], r: float, segs: int = 6, closed: bool = False) -> None:
+    vecs = [Vector(p) for p in pts]
+    if len(vecs) < 2:
+        return
+    rings = []
+    for i, p in enumerate(vecs):
+        d = (vecs[1] - vecs[0]) if i == 0 else ((vecs[-1] - vecs[-2]) if i == len(vecs) - 1 else (vecs[i + 1] - vecs[i - 1]))
+        n = d.normalized() if d.length > 1e-6 else Vector((0.0, 1.0, 0.0))
+        u = n.cross(Vector((0.0, 0.0, 1.0)) if abs(n.z) < 0.9 else Vector((1.0, 0.0, 0.0))).normalized()
+        v = n.cross(u).normalized()
+        rings.append([bm.verts.new(p + (u * math.cos(math.tau * k / segs) + v * math.sin(math.tau * k / segs)) * r) for k in range(segs)])
+    count = len(vecs) if closed else len(vecs) - 1
+    for i in range(count):
+        ni = (i + 1) % len(vecs)
+        for k in range(segs):
+            kn = (k + 1) % segs
+            bm.faces.new((rings[i][k], rings[i][kn], rings[ni][kn], rings[ni][k]))
+    if not closed:
+        bm.faces.new(list(reversed(rings[0])))
+        bm.faces.new(rings[-1])
+
+
+def _cyl_bm(bm: bmesh.types.BMesh, p0: tuple[float, float, float], p1: tuple[float, float, float], r0: float, r1: float, segs: int = 12) -> None:
+    a, b = Vector(p0), Vector(p1)
+    d = b - a
+    if d.length < 1e-6:
+        return
+    n = d.normalized()
+    u = n.cross(Vector((0.0, 0.0, 1.0)) if abs(n.z) < 0.9 else Vector((1.0, 0.0, 0.0))).normalized()
+    v = n.cross(u).normalized()
+    ra = [bm.verts.new(a + (u * math.cos(math.tau * k / segs) + v * math.sin(math.tau * k / segs)) * r0) for k in range(segs)]
+    rb = [bm.verts.new(b + (u * math.cos(math.tau * k / segs) + v * math.sin(math.tau * k / segs)) * r1) for k in range(segs)]
+    for k in range(segs):
+        kn = (k + 1) % segs
+        bm.faces.new((ra[k], ra[kn], rb[kn], rb[k]))
+    bm.faces.new(list(reversed(ra)))
+    bm.faces.new(rb)
+
+
+def _child_empty(
+    name: str,
+    parent: bpy.types.Object,
+    col: bpy.types.Collection,
+    rot: tuple[float, float, float] = (0.0, 0.0, 0.0),
+) -> bpy.types.Object:
+    obj = bpy.data.objects.new(name, None)
+    obj.empty_display_type = "PLAIN_AXES"
+    obj.empty_display_size = 0.25
+    obj.location = (0.0, 0.0, 0.0)
+    obj.rotation_euler = rot
+    col.objects.link(obj)
+    obj.parent = parent
+    obj.matrix_parent_inverse = Matrix.Identity(4)
+    bpy.context.view_layer.update()
+    return obj
+
+
+def _attach_to_parent_local(obj: bpy.types.Object, parent: bpy.types.Object) -> None:
+    """Bake `obj`'s current world geometry into `parent`'s local frame with identity transform."""
+    bpy.context.view_layer.update()
+    local_xf = parent.matrix_world.inverted() @ obj.matrix_world
+    obj.data.transform(local_xf)
+    obj.data.update()
+    obj.parent = parent
+    obj.matrix_parent_inverse = Matrix.Identity(4)
+    obj.location = (0.0, 0.0, 0.0)
+    obj.rotation_euler = (0.0, 0.0, 0.0)
+    obj.scale = (1.0, 1.0, 1.0)
+    bpy.context.view_layer.update()
+
+
+def _build_wellington_exterior_fn20_tail(
+    col_ext: bpy.types.Collection,
+    mats: dict[str, bpy.types.Material],
+    tail_bulkhead: bpy.types.Object | None,
+) -> None:
+    """Build the exterior Frazer-Nash FN.20 quad-.303 tail turret (Spec 0103 / ADR-0054).
+
+    Mounted at exact `gunners.json` pivot Body [-8.65, 0.0, -0.15] -> Blender (0.0, -8.65, +0.15)
+    aft of the elliptical Wellington sternpost (`Y = -8.54`), clearing the rudder base (`Z = +0.85`).
+    `ExteriorTurretYaw_tail` starts rotated `-180 deg` around `+Z` so local `+Y` points aft (`-Y`).
+    """
+    pivot = Vector((0.0, -8.65, 0.15))
+    hide_cap = empty_node("ExteriorHideCap_tail", pivot, col_ext)
+    if tail_bulkhead is not None:
+        _attach_to_parent_local(tail_bulkhead, hide_cap)
+
+    yaw_node = _child_empty("ExteriorTurretYaw_tail", hide_cap, col_ext, rot=(0.0, 0.0, -math.pi))
+    pitch_node = _child_empty("ExteriorTurretPitch_tail", yaw_node, col_ext, rot=(0.0, 0.0, 0.0))
+
+    # 1. Curved Frazer-Nash FN.20 Perspex cupola (local +Y = aft, y = -0.11..+0.54 -> world Y = -8.54..-9.19)
+    n_seg = 24
+    cupola_stations = (
+        (-0.11, -0.07, 0.48, 0.65),
+        (0.05,  -0.06, 0.47, 0.66),
+        (0.20,  -0.06, 0.44, 0.63),
+        (0.33,  -0.08, 0.37, 0.53),
+        (0.44,  -0.12, 0.25, 0.37),
+        (0.51,  -0.16, 0.11, 0.17),
+        (0.54,  -0.18, 0.02, 0.04),
+    )
+    rings = [
+        [(rx * math.cos(math.tau * k / n_seg), ly, zc + rz * math.sin(math.tau * k / n_seg)) for k in range(n_seg)]
+        for ly, zc, rx, rz in cupola_stations
+    ]
+    glass_obj = loft(
+        "TailTurretGlass", rings, col_ext, mats["glass"],
+        cap_start=False, cap_end=True, smooth=True, split_angle_deg=50.0,
+    )
+    bm_g = bmesh.new()
+    bm_g.from_mesh(glass_obj.data)
+    bm_g.normal_update()
+    for f in bm_g.faces:
+        c = f.calc_center_median()
+        if f.normal.dot(Vector((c.x, c.y + 0.14, c.z + 0.08))) < 0.0:
+            f.normal_flip()
+    bm_g.to_mesh(glass_obj.data)
+    bm_g.free()
+    _ensure_box_uvs(glass_obj)
+    glass_obj.parent = yaw_node
+    glass_obj.matrix_parent_inverse = Matrix.Identity(4)
+
+    # 2. Structural Perspex mullions, gun-slot fairings, armoured shadow cradle & rear gunner silhouette
+    bm_f = bmesh.new()
+    _tube_bm(bm_f, rings[0], 0.022, segs=6, closed=True)
+    _tube_bm(bm_f, rings[2], 0.015, segs=6, closed=True)
+    _tube_bm(bm_f, rings[4], 0.012, segs=6, closed=True)
+    for idx in (0, 3, 6, 9, 12, 15, 18, 21):
+        _tube_bm(bm_f, [ring[idx] for ring in rings], 0.014, segs=6, closed=False)
+    for sx in (-0.24, 0.24):
+        bmesh.ops.create_cube(
+            bm_f, size=1.0,
+            matrix=Matrix.Translation((sx, 0.14, 0.0)) @ Matrix.Diagonal((0.18, 0.34, 0.10, 1.0)),
+        )
+    bmesh.ops.create_cube(
+        bm_f, size=1.0,
+        matrix=Matrix.Translation((0.0, 0.06, -0.18)) @ Matrix.Diagonal((0.40, 0.32, 0.50, 1.0)),
+    )
+    _cyl_bm(bm_f, (0.0, 0.02, 0.16), (0.0, 0.02, 0.34), 0.088, 0.082, segs=12)
+    bmesh.ops.recalc_face_normals(bm_f, faces=bm_f.faces)
+    me_f = bpy.data.meshes.new("TailTurretFrame")
+    bm_f.to_mesh(me_f)
+    bm_f.free()
+    frame_obj = bpy.data.objects.new("TailTurretFrame", me_f)
+    col_ext.objects.link(frame_obj)
+    apply_material(frame_obj, mats["cockpit_dark"])
+    _ensure_box_uvs(frame_obj)
+    set_smooth_shading(frame_obj)
+    frame_obj.parent = yaw_node
+    frame_obj.matrix_parent_inverse = Matrix.Identity(4)
+
+    # 3. Cast metallic mounting collar ring mating flush into sternpost (ly = -0.10 -> world Y = -8.55)
+    bm_c = bmesh.new()
+    collar_ring = [(0.51 * math.cos(math.tau * k / n_seg), -0.10, -0.07 + 0.67 * math.sin(math.tau * k / n_seg)) for k in range(n_seg)]
+    _tube_bm(bm_c, collar_ring, 0.032, segs=8, closed=True)
+    bmesh.ops.recalc_face_normals(bm_c, faces=bm_c.faces)
+    me_c = bpy.data.meshes.new("TailTurretCollar")
+    bm_c.to_mesh(me_c)
+    bm_c.free()
+    collar_obj = bpy.data.objects.new("TailTurretCollar", me_c)
+    col_ext.objects.link(collar_obj)
+    apply_material(collar_obj, mats["metal_strut"])
+    _ensure_box_uvs(collar_obj)
+    set_smooth_shading(collar_obj)
+    collar_obj.parent = yaw_node
+    collar_obj.matrix_parent_inverse = Matrix.Identity(4)
+
+    # 4. 4x .303 Browning Mk II guns under ExteriorTurretPitch_tail (exact gunners.json offsets & 0.66 m len!)
+    bm_g4 = bmesh.new()
+    for gx in (-0.30, -0.18, 0.18, 0.30):
+        _cyl_bm(bm_g4, (gx, -0.08, 0.0), (gx, 0.14, 0.0), 0.028, 0.026, segs=8)
+        _cyl_bm(bm_g4, (gx, 0.14, 0.0), (gx, 0.44, 0.0), 0.021, 0.019, segs=8)
+        _cyl_bm(bm_g4, (gx, 0.44, 0.0), (gx, 0.61, 0.0), 0.012, 0.011, segs=8)
+        _cyl_bm(bm_g4, (gx, 0.61, 0.0), (gx, 0.66, 0.0), 0.011, 0.018, segs=8)
+    bmesh.ops.recalc_face_normals(bm_g4, faces=bm_g4.faces)
+    me_g4 = bpy.data.meshes.new("TailTurretGuns")
+    bm_g4.to_mesh(me_g4)
+    bm_g4.free()
+    guns_obj = bpy.data.objects.new("TailTurretGuns", me_g4)
+    col_ext.objects.link(guns_obj)
+    apply_material(guns_obj, mats["gun_metal"])
+    _ensure_box_uvs(guns_obj)
+    set_smooth_shading(guns_obj)
+    guns_obj.parent = pitch_node
+    guns_obj.matrix_parent_inverse = Matrix.Identity(4)
+
+
+def articulate_exterior_turrets(col_ext: bpy.types.Collection, mats: dict[str, bpy.types.Material]) -> None:
+    """Split Wellington exterior FN.5 nose turret & chin blocker into Spec 0095 contract nodes
+    and build the complete exterior Frazer-Nash FN.20 quad-.303 tail turret (Spec 0103).
+    """
+    t_glass = bpy.data.objects.get("TurretGlass")
+    hw_mesh = bpy.data.objects.get("ExteriorHardware")
+    tb_obj = bpy.data.objects.get("TurretBulkheads")
+
+    # 1. Articulated FN.5 nose turret (pivot Body [8.50, 0.0, 0.22] -> Blender (0.0, 8.50, -0.22))
+    nose_piv = Vector((0.0, 8.50, -0.22))
+    hide_nose = empty_node("ExteriorHideCap_nose", nose_piv, col_ext)
+    yaw_nose = _child_empty("ExteriorTurretYaw_nose", hide_nose, col_ext)
+    pitch_nose = _child_empty("ExteriorTurretPitch_nose", yaw_nose, col_ext)
+
+    nose_glass = _extract_islands_by_bbox(
+        t_glass, lambda mn, mx: mx.y > 7.90 and mn.z > -0.60, "NoseTurretGlass", col_ext,
+    )
+    if nose_glass is not None:
+        _attach_to_parent_local(nose_glass, yaw_nose)
+
+    nose_guns = _extract_islands_by_bbox(
+        hw_mesh, lambda mn, mx: mx.y > 8.95, "NoseTurretGuns", col_ext,
+    )
+    if nose_guns is not None:
+        _attach_to_parent_local(nose_guns, pitch_nose)
+
+    nose_frame = _extract_islands_by_bbox(
+        hw_mesh, lambda mn, mx: mx.y > 7.90 and mn.z >= -0.60, "NoseTurretFrame", col_ext,
+    )
+    if nose_frame is not None:
+        _attach_to_parent_local(nose_frame, yaw_nose)
+
+    # 2. ExteriorHideCap_bombardier (lower chin exterior frame grid + nose aft bulkhead)
+    bomb_piv = Vector((0.0, 7.72, -0.66))
+    hide_bomb = empty_node("ExteriorHideCap_bombardier", bomb_piv, col_ext)
+    chin_frame = _extract_islands_by_bbox(
+        hw_mesh, lambda mn, mx: mx.y > 7.90 and mn.z < -0.60, "NoseChinFrame", col_ext,
+    )
+    if chin_frame is not None:
+        _attach_to_parent_local(chin_frame, hide_bomb)
+    nose_bulk = _extract_islands_by_bbox(
+        tb_obj, lambda mn, mx: mx.y > 6.50, "NoseTurretBulkhead", col_ext,
+    )
+    if nose_bulk is not None:
+        _attach_to_parent_local(nose_bulk, hide_bomb)
+
+    # 3. CRITICAL Spec 0103 fix: build complete exterior FN.20 quad-.303 tail turret!
+    tail_bulk = _extract_islands_by_bbox(
+        tb_obj, lambda mn, mx: mn.y < -7.50, "TailTurretBulkhead", col_ext,
+    )
+    _build_wellington_exterior_fn20_tail(col_ext, mats, tail_bulk)
+
+
+def update_turrets_from_blend() -> None:
+    """Update saved `wellington-bx.blend` with articulated FN.5 nose & new FN.20 tail turret,
+    preserving the shipped airframe UVs & baked textures, and export `wellington-bx_lod0.glb`.
+    """
+    bpy.ops.wm.open_mainfile(filepath=OUT_BLEND)
+    # Ensure external skin textures resolve to this workspace's TEX_DIR before export
+    for img in bpy.data.images:
+        if img.name.startswith("wellington_bx_"):
+            cand = os.path.join(TEX_DIR, img.name)
+            if os.path.exists(cand):
+                img.filepath = cand
+                img.reload()
+    col_ext = bpy.data.collections.get("Exterior") or bpy.context.scene.collection
+    fallback_mats = create_common_materials(TEX_DIR, "wellington_bx", load_airframe=False)
+    mats = {
+        "glass": bpy.data.materials.get("glass") or fallback_mats["glass"],
+        "cockpit_dark": bpy.data.materials.get("cockpit_dark") or fallback_mats["cockpit_dark"],
+        "metal_strut": bpy.data.materials.get("metal_strut") or fallback_mats["metal_strut"],
+        "gun_metal": bpy.data.materials.get("gun_metal") or fallback_mats["gun_metal"],
+    }
+    if bpy.data.objects.get("ExteriorHideCap_tail") is None:
+        articulate_exterior_turrets(col_ext, mats)
+    bpy.ops.wm.save_as_mainfile(filepath=OUT_BLEND)
+    export_aircraft_glb(OUT_GLB)
+    tris = sum(len(o.data.polygons) for o in bpy.data.objects if o.type == "MESH")
+    print(f"[wellington-bx] updated turrets from blend -> {OUT_GLB} ({tris} polys)")
+
+
 def main() -> None:
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.ops.import_scene.gltf(filepath=SRC_GLB)
@@ -1075,6 +1437,9 @@ def main() -> None:
     col_ext.objects.link(tb_obj)
     apply_material(tb_obj, tb_mat)
 
+    # 10b. Articulated exterior FN.5 nose turret, chin bombardier hide cap, and FN.20 quad tail turret
+    articulate_exterior_turrets(col_ext, mats)
+
     # 11. Cockpit & contract stubs (placed cleanly inside cockpit well)
     empty_node("CockpitInterior", (0.0, 5.92, 0.45), col_cock)
     empty_node("CockpitStatic", (0.0, 5.92, 0.45), col_cock)
@@ -1115,4 +1480,8 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    cli_args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+    if "--update-turrets-from-blend" in cli_args:
+        update_turrets_from_blend()
+    else:
+        main()

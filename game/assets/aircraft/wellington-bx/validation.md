@@ -4,7 +4,9 @@
 - **Role:** RAF Bomber Command twin-engine medium/heavy night bomber (geodetic airframe, `HE239 / NA-Y` Night Scheme).
 - **Powerplant:** 2x Bristol Hercules VI/XVI 14-cylinder sleeve-valve radials (1,675 hp TO / 1,500 hp @ 4,000 m), 3-blade De Havilland Hydromatic 3.56 m propellers (`propellerGearRatio: 0.444`).
 - **Dimensions & Mass:** Span `26.26 m`, wing area `78.04 m²`, mean chord `2.97 m`, empty `8,417 kg`, fuel `2,450 kg`, fixed payload `3,433 kg` (loaded `14,300 kg`).
-- **Defensive Armament (`gunners.json`):** Nash & Thompson FN.5 twin `.303` nose turret, FN.20 quad `.303` tail turret, port & starboard waist beam `.303` Browning positions.
+- **Defensive Armament (`gunners.json` / `crew.json`, Spec 0103 / ADR-0054):** 5-man Bomber Command crew (4 playable stations: `pilot`, `bombardier`, `nose`, `tail`; dual-role `air_bomber` links `bombardier` + `nose`). Two powered hydraulic Frazer-Nash turrets (6× `.303 Browning Mk II` total; phantom waist beam mounts removed per AP 2099 / AP 1578):
+  - `nose`: FN.5/FN.5A twin `.303`, `1,150 rpm`, `600 rpg` (`1,200` total), `[-95, 95]` az, `[-45, 60]` el, `45/40°/s`, `computingSight = false` Mk II/III reflector, propeller disc aft-beam cutouts.
+  - `tail`: FN.20/FN.20A quad `.303`, `1,150 rpm`, `2,500 rpg` (`10,000` total), `[90, 270]` az, `[-45, 60]` el, `35/35°/s`, `computingSight = false` Mk III reflector, tall single fin & tailplane cutouts.
 - **Ordnance (`loadouts.json` / `bombing.json`):** RAF Mk XIV bombsight with internal clamshell bomb bay: `4000lb-cookie` (`uk-hc-4000`), `9x500lb` (`uk-mc-500`), `18x250lb` (`uk-mc-250`).
 - **Sources:** Public historical RAF Pilot's Notes & Air Publication specifications for Vickers Wellington B Mk X / Hercules VI/XVI.
 
@@ -19,7 +21,8 @@
 - Recorded trajectory hash: `0xD4BBCC99E48B45ADUL`.
 
 ## 3D Exterior & Cockpit Validation
-- Exterior LOD0 (`wellington-bx_lod0.glb`): `46,346` tris, `size = [26.29, 18.31, 6.85] m`, `validate_aircraft.py --tolerance 0.12` **0 missing, 0 warnings, 0 failures**.
+- Exterior LOD0 (`wellington-bx_lod0.glb`): `47,262` tris, `size = [26.29, 18.86, 6.83] m` (repaired missing exterior Frazer-Nash FN.20 quad-`.303` tail turret cupola, framing, cast collar, and 4× `.303` barrels across `lod0/1/2.glb` with articulated `ExteriorTurretYaw/Pitch_{nose,tail}` & `ExteriorHideCap_{nose,tail,bombardier}`), `validate_aircraft.py` **0 missing, 0 warnings, 0 failures**.
+- Non-pilot crew stations (`wellington-bx_stations.glb`, `tools/blender/build_wellington_bx_stations.py`, Protected ADR-0015): `18,608` tris, `970.0 KB` (`<= 3.8 MB`), 3 hero interior stations showcasing Barnes Wallis diagonal crisscross geodetic alloy-lattice interior walls/tail tunnel (FN.5 nose, FN.20 quad tail w/ night-ops cut-out slot & long geodetic tail tunnel, unobstructed prone Mk XIV chin blister); `check_crew_stations.py` **0 missing nodes, 0 raycast obstructions**.
 - Symmetric `PropellerL/R` pivots (Godot frame): `(±2.930, -0.378, -5.751) m` (static Hercules cylinders separated from spinning blades; baked-in open bomb bay doors stripped so `BombBayVisual` handles animated doors cleanly).
 - Gear contacts aligned to GLB tyres: main `[3.05, ±2.93, 2.97]`, steerable tail `[-6.98, 0.0, 1.54]` (tail spring `220,000 N/m`, damping `42,000 N·s/m` leaving healthy static compression travel).
 - Cockpit (`wellington-bx_cockpit.glb`, `Fit.Mosquito`, `eye_m = [0.0, 0.45, -5.92]`): `check_cockpit_geometry.py --aircraft wellington-bx --strict-controls` **0 authored-part defects** across all 8 checks (133 parts; `glazing_fit 2.00 mm`, `frames_hug_glass 7.65 mm`).
