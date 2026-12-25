@@ -1,0 +1,35 @@
+aircraft = "la5fn"
+
+[exterior]
+canopy_objects = ["Canopy", "CanopyHoodGlass", "RearCanopyGlass"]
+hull_objects = ["FuselageFront", "FuselageCenter", "FuselageRear", "Canopy", "CanopyHoodGlass", "RearCanopyGlass", "WindscreenFrame", "CanopyHoodFrame", "RearCanopyFrame"]
+
+[glazing]
+objects = ["HoodPane", "QuarterPanes", "ArmourPane"]
+# Sliding hood and fixed windscreen are separate assemblies; rear armoured glass is an internal headrest slab.
+mount_pairs = [["QuarterPanes", "ArmourPane"]]
+
+[frames]
+objects = ["Hood bow*", "Hood side rail*", "Quarter panel rail*", "Sliding rail web*", "Windscreen frame*", "Windscreen quarter sill*", "Rear canopy bow*", "Rear armour frame*"]
+materials = ["*Frame*"]
+excluded_objects = ["CabinShadow*"]
+
+[floating]
+detail_objects = ["*rivet*", "*screw*", "*stitch*", "*ferrule*", "Tread serration*", "Needle*", "*glass*", "* label*", "Limits", "Power", "Supercharger", "Cooling", "Trim", "FuelCock", "Radio", "Chassis", "Electrical", "Oxygen", "Jettison", "Armament"]
+whitelist = { "ReflectorPane*" = "PBP-1A reflector glass is carried by the sight twin side brackets", "RearArmourPane*" = "55 mm rear armoured glass is carried by the headrest armour frame", "GaugeGlazing*" = "gauge cover glass is mounted to instrument bezels", "CabinShadow*" = "non-visible shadow proxy, not a physical fitting" }
+
+[skin]
+intrusion_objects = ["ExteriorStatic"]
+intrusion_box = { min_m = [-0.42, -1.65, -0.18], max_m = [0.42, -0.38, 0.96] }
+penetration_exceptions = { "CabinShadow*" = "non-visible shadow proxy" }
+
+[pilot]
+eye_m = [0.0, -1.160, 0.785]
+windscreen_bow_z_m = 0.950
+reflector_objects = ["ReflectorPane"]
+frame_materials = ["*Frame*"]
+panel_materials = ["*CockpitPanelFace*"]
+
+[controls]
+column_objects = ["ControlColumn"]
+require_control_column = true

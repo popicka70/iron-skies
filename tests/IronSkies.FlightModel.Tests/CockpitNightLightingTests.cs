@@ -44,13 +44,15 @@ public class CockpitNightLightingTests
         ("ar234-b2", SpitfireCockpitMotionModel.CockpitLightingNation.Luftwaffe),
         ("ho229-v3", SpitfireCockpitMotionModel.CockpitLightingNation.Luftwaffe),
         ("me163-b1a", SpitfireCockpitMotionModel.CockpitLightingNation.Luftwaffe),
+        // VVS (1)
+        ("la5fn", SpitfireCockpitMotionModel.CockpitLightingNation.Vvs),
     ];
 
     [Fact]
     public void All26Aircraft_MapToExpectedHistoricalNationProfiles()
     {
-        Assert.Equal(33, ExpectedFleetNations.Length);
-        Assert.Equal(33, SpitfireCockpitMotionModel.AllFleetAircraftIds.Length);
+        Assert.Equal(34, ExpectedFleetNations.Length);
+        Assert.Equal(34, SpitfireCockpitMotionModel.AllFleetAircraftIds.Length);
 
         var seen = new HashSet<string>(StringComparer.Ordinal);
         foreach ((string id, SpitfireCockpitMotionModel.CockpitLightingNation expectedNation) in ExpectedFleetNations)
@@ -323,6 +325,43 @@ public class CockpitNightLightingTests
 
         Assert.True(float.IsFinite(sink));
         Assert.Equal(0, allocated);
+    }
+
+    [Fact]
+    public void VvsNightLightingProfile_IsDistinctBlueWhiteAndCyanGreen_WithZeroAlloc()
+    {
+        foreach (string id in new[] { "la5fn", "yak9", "yak3", "il2m3", "pe2" })
+        {
+            Assert.Equal(SpitfireCockpitMotionModel.CockpitLightingNation.Vvs,
+                SpitfireCockpitMotionModel.GetNightLightingNation(id));
+            var byId = SpitfireCockpitMotionModel.GetNightLightingProfile(id);
+            Assert.Equal(SpitfireCockpitMotionModel.CockpitLightingNation.Vvs, byId.Nation);
+        }
+
+        var vvs = SpitfireCockpitMotionModel.GetNightLightingProfile(SpitfireCockpitMotionModel.CockpitLightingNation.Vvs);
+        var lw = SpitfireCockpitMotionModel.GetNightLightingProfile(SpitfireCockpitMotionModel.CockpitLightingNation.Luftwaffe);
+        AssertValidRgb(vvs.FloodColor);
+        AssertValidRgb(vvs.DialLumeColor);
+        AssertValidRgb(vvs.NeedleLumeColor);
+        AssertValidRgb(vvs.HorizonLumeColor);
+        AssertValidRgb(vvs.NightBounceTint);
+
+        // VVS authentic blue-white flood (B > G > R, greener than Luftwaffe UV-violet) + UV cyan-green phosphor dials.
+        Assert.True(vvs.FloodColor.B > vvs.FloodColor.G && vvs.FloodColor.G > vvs.FloodColor.R);
+        Assert.True(vvs.FloodColor.G > lw.FloodColor.G + 0.20f);
+        Assert.True(vvs.DialLumeColor.G > vvs.DialLumeColor.R && vvs.DialLumeColor.B > 0.75f);
+
+        // Midday invariance & full-night glow.
+        var dayBounce = new SpitfireCockpitMotionModel.NightRgb(0.85f, 0.88f, 0.92f);
+        var midday = SpitfireCockpitMotionModel.EvaluateNightLighting(in vvs, 25.0f, dayBounce, 0.22f);
+        Assert.False(midday.FloodVisible);
+        Assert.False(midday.LumeEnabled);
+        Assert.Equal(0.0f, midday.DialLumeEnergy);
+
+        var night = SpitfireCockpitMotionModel.EvaluateNightLighting(in vvs, -10.0f, dayBounce, 0.22f);
+        Assert.True(night.FloodVisible && night.LumeEnabled);
+        Assert.Equal(vvs.FloodColor, night.FloodColor);
+        Assert.Equal(vvs.DialLumeMaxEnergy, night.DialLumeEnergy, 5);
     }
 
     private static float Distance3D(float x1, float y1, float z1, float x2, float y2, float z2)
