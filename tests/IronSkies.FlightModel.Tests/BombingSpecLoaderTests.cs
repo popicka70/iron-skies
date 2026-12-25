@@ -72,6 +72,36 @@ public sealed class BombingSpecLoaderTests
         Assert.Equal(4.2, spec.DiveBrakes!.PulloutG, 6);
         Assert.True(spec.Station!.IsGlazedNose);
         Assert.Equal("prone", spec.Station.Posture);
+        Assert.False(spec.HasDiveSiren);
+    }
+
+    [Fact]
+    public void Parse_DiveSirenFlag_DefaultsFalseAndConfiguresDiveBrakeState()
+    {
+        const string json = """
+        {
+          "sight": "ReflectorDive",
+          "diveBrakes": {
+            "cd0Increment": 0.075,
+            "transitSeconds": 1.2,
+            "hasAutoPullout": true,
+            "hasDiveSiren": true,
+            "pulloutG": 4.5,
+            "defaultReleaseAglM": 450.0
+          }
+        }
+        """;
+        BombingSpec spec = BombingSpecLoader.Parse(json);
+        Assert.True(spec.HasDiveBrakes);
+        Assert.True(spec.HasDiveSiren);
+        Assert.True(spec.DiveBrakes!.HasDiveSiren);
+
+        var state = new DiveBrakeState();
+        state.Configure(spec.DiveBrakes);
+        Assert.True(state.HasDiveSiren);
+
+        state.Configure(null);
+        Assert.False(state.HasDiveSiren);
     }
 
     [Fact]
