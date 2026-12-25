@@ -76,6 +76,9 @@ public struct PacingFrame
     public double PhysVisMs;
     /// <summary>Unaccounted idle/present wait: <c>other_ms - render_cpu_ms - render_setup_ms</c> (ms; spec 0042).</summary>
     public double CpuWaitMs;
+    /// <summary>Time the main thread was ready to run but had to wait for a CPU core: other programs on
+    /// this computer (ms, Linux only, otherwise NaN).</summary>
+    public double CpuQueueMs;
     /// <summary>Count of owner "felt it" hotkey presses captured during this frame (spec 0042).</summary>
     public int FeltMarker;
 }
@@ -99,7 +102,7 @@ public sealed class PacingTraceBuffer
         "st_aircraft_ms", "pend_chunks", "pend_struct", "pend_forest", "pend_water",
         "draw_calls", "origin_epoch", "speed_mps", "engine_ms", "smoothing", "cap_fps",
         "jit_ms", "jit_methods", "obs_loads", "obs_load_ms",
-        "phys_sim_ms", "phys_ai_ms", "phys_vis_ms", "cpu_wait_ms", "felt_marker",
+        "phys_sim_ms", "phys_ai_ms", "phys_vis_ms", "cpu_wait_ms", "felt_marker", "cpu_queue_ms",
     ];
 
     private readonly PacingFrame[] _frames;
@@ -182,7 +185,7 @@ public sealed class PacingTraceBuffer
         Num(b, f.EngineMs, "F4"); Int(b, f.Smoothing); Int(b, f.CapFps);
         Num(b, f.JitMs, "F4"); Int(b, f.JitMethods); Int(b, f.ObsLoads); Num(b, f.ObsLoadMs, "F4");
         Num(b, f.PhysSimMs, "F4"); Num(b, f.PhysAiMs, "F4"); Num(b, f.PhysVisMs, "F4");
-        Num(b, f.CpuWaitMs, "F4"); Int(b, f.FeltMarker);
+        Num(b, f.CpuWaitMs, "F4"); Int(b, f.FeltMarker); Num(b, f.CpuQueueMs, "F4");
 
         static void Num(StringBuilder sb, double v, string format)
         {

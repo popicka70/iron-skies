@@ -46,6 +46,20 @@ public class PacingTraceModelTests
     }
 
     [Fact]
+    public void SchedulerWait_ReadsTheSecondNumberAndAllocatesNothing()
+    {
+        Assert.Equal(12.5, SchedulerWait.Parse("987654321 12500000 4711\n"u8));
+        Assert.True(double.IsNaN(SchedulerWait.Parse(""u8)));
+        Assert.True(double.IsNaN(SchedulerWait.Parse("12 x"u8)));
+
+        using var wait = new SchedulerWait();
+        double first = wait.TotalMs();
+        double second = 0.0;
+        Assert.Equal(0, AllocationProbe.MinAllocatedBytes(() => second = wait.TotalMs()));
+        Assert.True(!OperatingSystem.IsLinux() || double.IsNaN(first) || second >= first);
+    }
+
+    [Fact]
     public void Csv_HasMetaHeaderAndOneValuePerColumn()
     {
         var buffer = new PacingTraceBuffer(16);

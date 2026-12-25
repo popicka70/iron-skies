@@ -114,6 +114,8 @@ public sealed class PacingTrace
     private int _prevSubViewports;
     private long _prevHtPackets;
     private int _pendingMarkers;
+    private readonly SchedulerWait _schedulerWait = new();
+    private double _prevQueueMs = double.NaN;
 
     private PacingTrace(
         Node host, string csvPath, string? screenshotPath, double warmupSeconds, double windowSeconds,
@@ -357,6 +359,7 @@ public sealed class PacingTrace
         TimeSpan jitTime = JitInfo.GetCompilationTime(currentThread: true);
         long jitMethods = JitInfo.GetCompiledMethodCount(currentThread: true);
         int subViewports = s_subViewportRequests;
+        double queueMs = _schedulerWait.TotalMs();
 
         bool finish = false;
         if (_phase == Phase.Recording && _havePrev)
@@ -407,6 +410,7 @@ public sealed class PacingTrace
             f.PhysAiMs = _physAiAccum * _msPerTimestamp;
             f.PhysVisMs = _physVisAccum * _msPerTimestamp;
             f.CpuWaitMs = f.OtherMs - f.RenderCpuMs - f.RenderSetupMs;
+            f.CpuQueueMs = queueMs - _prevQueueMs;
             f.FeltMarker = _pendingMarkers;
             _pendingMarkers = 0;
             if (!_buffer.TryAppend(in f))
@@ -445,6 +449,7 @@ public sealed class PacingTrace
         _prevObsLoadMs = _sample.ObsLoadTotalMs;
         _prevSubViewports = subViewports;
         _prevHtPackets = _sample.HtPacketsTotal;
+        _prevQueueMs = queueMs;
         _havePrev = true;
         EndFrame(now);
         if (finish)
@@ -466,6 +471,7 @@ public sealed class PacingTrace
     private void Finish()
     {
         _phase = Phase.Done;
+        _schedulerWait.Dispose();
         WriteCsvAndSummary(captureImage: !_interactive);
         if (!_interactive)
         {
