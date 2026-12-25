@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-24
+updated: 2026-12-25
 covers:
   - "game/assets/shaders/**"
   - "game/scripts/World/Structure*.cs"
@@ -56,6 +56,7 @@ related_specs:
   - "0088"
   - "0089"
   - "0093"
+  - "0111"
 ---
 
 # Rendering, Frame Pacing & London High Budgets
@@ -83,6 +84,9 @@ Streaming, GPU Early-Z, shader material consolidation, and GC-elimination rules 
 - **Reserve what a job holds:** block network lists are 44 B per vertex and a city block has over a thousand bridges; use `StructureNetwork.BridgeVertexCapacity`, not a flat reserve. Rent block buffers in `StructureStreamer.Decode`, never on the main thread.
 - **One background Gen2 0.5 s after the hand-off (`Main.PostLoadCollection.cs`):** the first frame lets go of about 1,300 native resources of the loading. Releasing them costs one frame of about 24 ms whenever the next Gen2 comes, so it is made to come at once.
 - **Aircraft types and new traffic never stall a frame (spec 0109):** at loading use `AircraftVisual.FinishAsyncPreloads`, in flight `RequestAsyncPreload` + `StepAsyncPreload`; `AircraftVisual.Warm` in flight costs 40-150 ms. Read meshes only through `MeshReadback` and wheels through `TyreContactProbe`, which keep the result. Trim new aircraft on a worker with `ObstacleCheckSuspended`, and attach them only when `StructureObstacleField.IsPrewarmed` says so.
+- **Vehicles, trains, ships and runways (spec 0111):** load vertex-coloured models only through `VertexColorModelLoader`, for all types behind the loading screen; the first vehicle of a type otherwise costs a frame of 20-60 ms. Bend draped meshes onto the globe on a worker before the first upload (`Airfield.Drape.cs`), never by reading them back.
+- **Per-aircraft work multiplies by traffic and 240 Hz (spec 0111):** 10 us per aircraft and tick is about 0.5 ms of a 60 Hz frame with 14 aircraft. A globe-to-map conversion costs about 1 us, so test the cheap bound first (`IObstacleField.MayHitWithin`), and take no lock on the ground-height path.
+- **A long frame without a cause:** look at `cpu_queue_ms` in the pacing trace first. It is the time the main thread waited for a CPU core because other programs (builds, `opentrack`) held them. Never measure frame times while another session builds.
 - **Ground photorealism Milestone A (ADR-0025 / spec 0043):** `AtmosphericFogModel` (double-only core) starts clear aerial perspective at `<= 1.5 km` (`Curve = 1.55`, `SkyAffect = 0.12`, `AerialPerspective = 0.84`), `SkyAtmosphereModel.ComputeAmbientLight{Color,Energy}` lifts outdoor shadow fill when GI/SSIL is off, `Medium`/`High`/`Ultra` standardize on `AgX`, `terrain_common.gdshaderinc` runs 3-octave (`6.4/32/136.5 m` out to `5.5 km`, normals `3.2 km`) + `682.7 m` rotated midground macro breakup (`1.4–14 km`) + damp water banks, and `river.gdshader` removes the hard `0.10` shore alpha floor (`3608×2030` London `High` sideways `gpu50 = 6.67 ms`, `143.5 fps`, `0` Gen1/Gen2).
 - **Ground photorealism Milestone B1 (ADR-0025 / spec 0044):** `tree.gdshader`/`tree_impostor.gdshader` upgrade to `diffuse_burley` + foliage normal/thickness atlases (`leaf_normal_atlas.png`, `impostor_normal_atlas.png`) + backlit SSS (`BACKLIGHT`); `RoadsideAvenuePlanner` & `ForestStreamer.Bocage.cs` add continuous *bocage* hedgerows + mixed broadleaf trees; `WorldSurfaceWeatherModel` (double-only) drives wet puddles/snow across terrain, `network_common.gdshaderinc` (keeping `0` `discard` on `NETWORK_NO_DITHER`), `structure_common.gdshaderinc` (`hash12` snow mottle on `STRUCTURE_MERGED_BLOCK_INTACT`), and trees; `GroundClutterRing` scatters zero-alloc 3D grass/scrub/rocks strictly below `270 m AGL` (`SetProcess(false)` above `270 m`).
 - **Ground photorealism Milestone B2 (ADR-0025 / spec 0045):** `TerrainGroundMaskCache` maintains a zero-alloc `7×7` sliding `Texture2DArray` of `512×512` mipmapped `RGBA8` masks (`TerrainWorld` + `StructureStreamer` worker rasterization); `terrain_common.gdshaderinc` expands to 10 detail slices (`8_urban_residential`, `9_urban_industrial`), suppresses Sentinel-2 modern white-roof ghosts while guarding `local_weight` runways, grounds buildings with `gm.r` contact-AO cradles, softens road verges (`gm.b` + slice 7), applies permeability-aware rain wetness/puddles (matte open meadows with sparse flat-hollow storm puddles vs wet paved yards/roads), and applies `10,240 m` periodic `64×160 m` Voronoi parcel rational-rotated (`0°`, `90°`, `±36.87°`) arable furrows (`3608×2030` London `High` sideways `gpu50 = 6.69 ms`, `p99 = 7.88 ms`, `143.0 fps`, `gc0/1/2 = 1/0/0`).

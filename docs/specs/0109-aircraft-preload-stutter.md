@@ -60,13 +60,8 @@ from 0.5 to 6 s. Second: frames over 30 ms in that time.
 
 ## Remaining work
 
-None planned. Known:
-
-- At 4K Ultra a type first met in flight still costs about 14 frames of about 30 ms, because every frame with
-  a readback waits for the GPU. Only mesh data stored with the aircraft would avoid it.
-- Frames of 25-44 ms at about 6.7 and 12.9 s are not from aircraft; they were there before.
-- `MergeTest` reports `MISMATCH` for all six types and `FAIL` for the Spitfire's moving parts. The same on
-  `main` before this work. It is not part of the gate.
+None here. [Spec 0111](0111-late-frame-spikes.md) covers the later spikes, the traffic cost, `MergeTest`, and the
+types first met in flight at 4K Ultra.
 
 ## Changelog
 
