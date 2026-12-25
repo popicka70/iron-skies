@@ -1769,7 +1769,7 @@ def build_canopy(c: Me262ShowcaseCockpit, ext: dict) -> None:
                 for x, y, z in s_pts:
                     k = min(len(edge) - 2, max(0, int((y - y_rear) / (y_wind - y_rear) * (len(edge) - 1))))
                     top = Vector(edge[k]).lerp(Vector(edge[k + 1]), (y - edge[k][1]) / (edge[k + 1][1] - edge[k][1]))
-                    top = _clamp_inside_hull(top.x, y, top.z + .002, ext["hull_bvh"], margin=.003)
+                    top = _clamp_inside_hull(top.x, y, top.z + .005, ext["hull_bvh"], margin=.003)
                     strip.append([(x, y, z), top])
                 c.skin(f"Glazing seal strip {sfx}", strip, "rubber", thickness=.002, smooth=False)
 
