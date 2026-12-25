@@ -10,8 +10,9 @@ namespace IronSkies.Game;
 // Preloading an aircraft type in flight (ADR-0044, spec 0109).
 //
 // Building a type for the first time costs 30-85 ms on the main thread, so in flight it is spread out. Godot
-// loads the files on its own threads. Then, a few milliseconds a frame: every mesh surface is read back once,
-// a worker converts the arrays, the hidden aircraft is built one stage a frame, a worker computes the merged
+// loads the files on its own threads. The mesh surfaces come from the local cache (AircraftMeshCache), read by a worker.
+// Only when they are not cached, every surface is read back once, a few milliseconds a frame, a worker converts
+// the arrays, and they are cached for the next time. Then the hidden aircraft is built one stage a frame, a worker computes the merged
 // meshes, and they are uploaded one by one. The finished aircraft goes to the caller, who can fly it.
 public sealed partial class AircraftVisual
 {
@@ -127,11 +128,13 @@ public sealed partial class AircraftVisual
         s_preloads.Clear();
     }
 
-    private sealed class PreloadJob
+    internal sealed class PreloadJob
     {
-        private enum Phase { Load, Read, Convert, Build, Merge, Upload, Finish }
+        private enum Phase { Load, Cache, Read, Convert, Build, Merge, Upload, Finish }
 
         private readonly List<string> _paths = new();
+        private readonly List<string> _models; // the files whose surfaces are read
+        private readonly bool _cacheOnly;
         private readonly List<Resource> _files = new(); // keeps ResourceLoader.Load in the build a cache hit
         private readonly List<(Mesh Mesh, int Surface)> _surfaces = new();
         private readonly List<Godot.Collections.Array> _arrays = new();
@@ -139,24 +142,32 @@ public sealed partial class AircraftVisual
         private MeshSurfaceData[] _converted = Array.Empty<MeshSurfaceData>();
         private AircraftVisual? _aircraft;
         private Task? _worker;
+        private Task<MeshSurfaceData[]?>? _cached;
         private Phase _phase = Phase.Load;
         private bool _keeping;
         private int _next;
 
-        public PreloadJob(string aircraftId)
+        /// <param name="cacheOnly">Reads the surfaces, stores them in the cache, and builds nothing.</param>
+        public PreloadJob(string aircraftId, bool cacheOnly = false)
         {
             AircraftId = aircraftId;
-            string model = $"res://assets/aircraft/{aircraftId}/model/";
-            foreach (string file in new[]
-                     {
-                         $"{aircraftId}_lod0.glb", $"{aircraftId}_lod1.glb", $"{aircraftId}_lod2.glb",
-                         $"{aircraftId}_pilot.glb", $"{aircraftId}_pilot_lod1.glb", "imposter.png",
-                     })
+            _cacheOnly = cacheOnly;
+            _models = AircraftMeshCache.ModelsOf(aircraftId);
+            Request(_models);
+            if (!cacheOnly)
             {
-                if (ResourceLoader.Exists(model + file)
-                    && ResourceLoader.LoadThreadedRequest(model + file) == Error.Ok)
+                string model = $"res://assets/aircraft/{aircraftId}/model/";
+                Request([model + $"{aircraftId}_pilot.glb", model + $"{aircraftId}_pilot_lod1.glb", model + "imposter.png"]);
+            }
+        }
+
+        private void Request(IReadOnlyList<string> paths)
+        {
+            foreach (string path in paths)
+            {
+                if (ResourceLoader.Exists(path) && ResourceLoader.LoadThreadedRequest(path) == Error.Ok)
                 {
-                    _paths.Add(model + file);
+                    _paths.Add(path);
                 }
             }
         }
@@ -203,11 +214,33 @@ public sealed partial class AircraftVisual
             {
                 case Phase.Load:
                     CollectFiles();
+                    if (_cacheOnly)
+                    {
+                        _phase = Phase.Read;
+                        return false;
+                    }
+
+                    _cached = AircraftMeshCache.ReadAsync(AircraftId, _models);
+                    _worker = _cached;
+                    _phase = Phase.Cache;
+                    return false;
+                case Phase.Cache:
                     _phase = Phase.Read;
+                    if (_cached!.Result is { } cached && FitsSurfaces(cached))
+                    {
+                        _converted = cached;
+                        _phase = Phase.Convert;
+                    }
+
+                    _cached = null;
                     return false;
                 case Phase.Read:
                     ReadSurfaces(budgetMilliseconds);
                     return false;
+                case Phase.Convert when _cacheOnly:
+                    ReleaseFiles();
+                    Release();
+                    return true;
                 case Phase.Convert:
                     KeepConvertedSurfaces();
                     _phase = Phase.Build;
@@ -282,6 +315,27 @@ public sealed partial class AircraftVisual
             root.Free();
         }
 
+        /// <summary>A cheap last check that the cached surfaces are those of the loaded meshes.</summary>
+        private bool FitsSurfaces(MeshSurfaceData[] cached)
+        {
+            if (cached.Length != _surfaces.Count)
+            {
+                return false;
+            }
+
+            for (int i = 0; i < cached.Length; i++)
+            {
+                if (_surfaces[i].Mesh is not ArrayMesh mesh
+                    || mesh.SurfaceGetArrayLen(_surfaces[i].Surface) != cached[i].Vertices.Length
+                    || mesh.SurfaceGetArrayIndexLen(_surfaces[i].Surface) != cached[i].Indices.Length)
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
         private void ReadSurfaces(double budgetMilliseconds)
         {
             // The first read of a frame waits until the GPU is idle (3-8 ms), the next ones take 0.2 ms. So the
@@ -318,6 +372,8 @@ public sealed partial class AircraftVisual
             }
 
             _arrays.Clear();
+            MeshSurfaceData[] surfaces = _converted;
+            _ = Task.Run(() => AircraftMeshCache.Write(AircraftId, _models, surfaces)); // nobody waits for it
         }
 
         private void KeepConvertedSurfaces()
@@ -400,6 +456,23 @@ public sealed partial class AircraftVisual
             WaitForWorker();
             Release();
             TakeAircraft()?.Free();
+        }
+
+        /// <summary>
+        /// Gives the model back at once. Only for the menu, where nobody else uses it: the collector would keep
+        /// the textures of every type in video memory for minutes.
+        /// </summary>
+        private void ReleaseFiles()
+        {
+            foreach ((Mesh mesh, _) in _surfaces)
+            {
+                mesh.Dispose();
+            }
+
+            foreach (Resource file in _files)
+            {
+                file.Dispose();
+            }
         }
 
         private void Release()

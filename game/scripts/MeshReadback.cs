@@ -7,13 +7,13 @@ namespace IronSkies.Game;
 /// <summary>Managed copy of one mesh surface.</summary>
 internal sealed class MeshSurfaceData
 {
-    public Vector3[] Vertices { get; private init; } = Array.Empty<Vector3>();
-    public Vector3[] Normals { get; private init; } = Array.Empty<Vector3>();
-    public Vector4[] Tangents { get; private init; } = Array.Empty<Vector4>();
-    public Color[] Colors { get; private init; } = Array.Empty<Color>();
-    public Vector2[] Uv { get; private init; } = Array.Empty<Vector2>();
-    public Vector2[] Uv2 { get; private init; } = Array.Empty<Vector2>();
-    public int[] Indices { get; private init; } = Array.Empty<int>();
+    public Vector3[] Vertices { get; init; } = Array.Empty<Vector3>();
+    public Vector3[] Normals { get; init; } = Array.Empty<Vector3>();
+    public Vector4[] Tangents { get; init; } = Array.Empty<Vector4>();
+    public Color[] Colors { get; init; } = Array.Empty<Color>();
+    public Vector2[] Uv { get; init; } = Array.Empty<Vector2>();
+    public Vector2[] Uv2 { get; init; } = Array.Empty<Vector2>();
+    public int[] Indices { get; init; } = Array.Empty<int>();
 
     /// <summary>Copies the arrays. Touches no node or server, so a worker may call it.</summary>
     public static MeshSurfaceData From(Godot.Collections.Array arrays) =>

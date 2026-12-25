@@ -48,7 +48,7 @@ alternating between `main` and this branch. Frames from 0.5 s.
 Not reproduced in 10 runs made for it, so the cause is not proven. What was measured: with 16 other busy
 processes, frames of 60-190 ms appear and most of that time is spent waiting for a CPU core. One 48 ms frame
 of an ordinary run had 14 ms of it. The long frames of spec 0109 were seen while another session was building
-on the same computer. `cpu_queue_ms` now answers the question for the next one.
+on the same computer. `cpu_queue_ms` now answers the question for the next one. It did: see [spec 0112](0112-local-aircraft-mesh-cache.md).
 
 ### `MergeTest`
 
@@ -58,9 +58,7 @@ which open 85 degrees. It passes again.
 
 ## Remaining work
 
-- At 4K Ultra a type first met in flight still costs about 14 frames of about 30 ms, because every frame with
-  a readback waits for the GPU. Mesh data stored next to the aircraft would avoid it, but makes the package
-  larger. That needs an ADR and the owner's decision.
+- Types first met in flight at 4K Ultra: solved by the local cache of [spec 0112](0112-local-aircraft-mesh-cache.md).
 - `CheckForestCanopy` still looks up the ground height for every aircraft and tick.
 
 ## Changelog

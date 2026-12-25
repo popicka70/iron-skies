@@ -455,6 +455,11 @@ public sealed partial class Launcher : Control
             return;
         }
 
+        if (AircraftMeshCache.Enabled)
+        {
+            AddChild(new AircraftMeshCacheBuilder());
+        }
+
         if (HasFlag("--host"))
         {
             OnHostPressed();
