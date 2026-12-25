@@ -114,6 +114,48 @@ public sealed class GunMountDefinition
     /// <summary>Own-airframe exclusion cones (blocked aim directions), body frame.</summary>
     public OcclusionCone[] Occlusion { get; init; } = Array.Empty<OcclusionCone>();
 
+    /// <summary>Optional crewman identifier linking dual-role stations (Spec 0095).</summary>
+    public string? CrewMemberId { get; init; }
+
+    /// <summary>Belt vs. drum/pan ammunition feed type (Spec 0095; defaults to <see cref="GunFeedKind.Belt"/>).</summary>
+    public GunFeedKind FeedKind { get; init; } = GunFeedKind.Belt;
+
+    /// <summary>Rounds per trigger-pull cycle inside one magazine/drum when <see cref="FeedKind"/> is <see cref="GunFeedKind.Drum"/>.</summary>
+    public int MagazineCapacity { get; init; }
+
+    /// <summary>Number of spare full magazines/drums beyond the initially loaded one (Spec 0095).</summary>
+    public int ReserveMagazines { get; init; }
+
+    /// <summary>Duration (s) to swap an empty or partial drum/pan magazine (Spec 0095).</summary>
+    public double ReloadDurationSec { get; init; } = 4.0;
+
+    /// <summary>Installed physical or collimated optical gun sight family (Spec 0095).</summary>
+    public GunSightKind SightKind { get; init; } = GunSightKind.RingAndBead;
+
+    /// <summary>Optional shared powered-turret enclosure kit identifier (e.g. <c>SperryA1A</c>, <c>SperryBall</c>).</summary>
+    public string? TurretKit { get; init; }
+
+    /// <summary>True for open waist windows, dorsal hatches, and unenclosed positions exposed directly to slipstream.</summary>
+    public bool IsOpenSlipstream { get; init; }
+
+    /// <summary>Optional initial body-frame azimuth (deg) overriding the default arc midpoint.</summary>
+    public double? StartAzimuthDeg { get; init; }
+
+    /// <summary>Optional initial body-frame elevation (deg) overriding the default level clamp.</summary>
+    public double? StartElevationDeg { get; init; }
+
+    /// <summary>
+    /// Optional 36-element elevation profile lift cam table (degrees, one sample every 10° from 0° to 350°
+    /// body azimuth) preventing dorsal barrels from clipping vertical tail fins (Spec 0095).
+    /// </summary>
+    public double[]? ProfileCamMinElDeg { get; init; }
+
+    /// <summary>Optional normalized top-down planform coordinate for the Crew Station Schematic UI.</summary>
+    public PlanformNormPos? PlanformNormPos { get; init; }
+
+    /// <summary>Optional angular acceleration/deceleration limit (deg/s²) for turret slew inertia (Spec 0095).</summary>
+    public double? SlewAccelDegPerSec2 { get; init; }
+
     /// <summary>Citation for the mount position, arc and gun (a manual, or an explicit estimate).</summary>
     public string Source { get; init; } = "";
 
@@ -188,6 +230,69 @@ public sealed class GunMountDefinition
                 throw new InvalidOperationException(
                     $"{aircraftId}: mount '{Name}' occlusion {i} needs a non-zero direction and 0<halfAngle<=180.");
             }
+        }
+
+        if (MagazineCapacity < 0)
+        {
+            throw new InvalidOperationException(
+                $"{aircraftId}: mount '{Name}' magazineCapacity must be >= 0.");
+        }
+
+        if (ReserveMagazines < 0)
+        {
+            throw new InvalidOperationException(
+                $"{aircraftId}: mount '{Name}' reserveMagazines must be >= 0.");
+        }
+
+        if (!double.IsFinite(ReloadDurationSec) || ReloadDurationSec < 0.0 || ReloadDurationSec > 60.0)
+        {
+            throw new InvalidOperationException(
+                $"{aircraftId}: mount '{Name}' reloadDurationSec must be finite in [0, 60].");
+        }
+
+        if (StartAzimuthDeg.HasValue && (!double.IsFinite(StartAzimuthDeg.Value)
+            || StartAzimuthDeg.Value < -360.0 || StartAzimuthDeg.Value > 360.0))
+        {
+            throw new InvalidOperationException(
+                $"{aircraftId}: mount '{Name}' startAzimuthDeg must be finite in [-360, 360].");
+        }
+
+        if (StartElevationDeg.HasValue && (!double.IsFinite(StartElevationDeg.Value)
+            || StartElevationDeg.Value < ElevationMinDeg || StartElevationDeg.Value > ElevationMaxDeg))
+        {
+            throw new InvalidOperationException(
+                $"{aircraftId}: mount '{Name}' startElevationDeg must lie within [elevationMin, elevationMax].");
+        }
+
+        if (ProfileCamMinElDeg is { } cam)
+        {
+            if (cam.Length != 36)
+            {
+                throw new InvalidOperationException(
+                    $"{aircraftId}: mount '{Name}' profileCamMinElDeg must have exactly 36 entries (every 10 deg).");
+            }
+
+            for (int i = 0; i < cam.Length; i++)
+            {
+                if (!double.IsFinite(cam[i]) || cam[i] < -90.0 || cam[i] > 90.0)
+                {
+                    throw new InvalidOperationException(
+                        $"{aircraftId}: mount '{Name}' profileCamMinElDeg[{i}] must be finite in [-90, 90].");
+                }
+            }
+        }
+
+        if (PlanformNormPos.HasValue && !PlanformNormPos.Value.IsInUnitSquare)
+        {
+            throw new InvalidOperationException(
+                $"{aircraftId}: mount '{Name}' planformNormPos must be finite in [0, 1].");
+        }
+
+        if (SlewAccelDegPerSec2.HasValue
+            && (!double.IsFinite(SlewAccelDegPerSec2.Value) || SlewAccelDegPerSec2.Value <= 0.0))
+        {
+            throw new InvalidOperationException(
+                $"{aircraftId}: mount '{Name}' slewAccelDegPerSec2 must be finite and > 0.");
         }
     }
 }
