@@ -1,5 +1,5 @@
 {
-  "notes": "B-17G defensive gun mounts (spec 0011 S2 goal 1). Body frame +X forward, +Y right, +Z down, origin at the CoG (sim origin at s 6.20 m from the nose, 25 % MAC). Mount stations use the T.O. 01-20EF-2 general-arrangement stations recorded in aircraft.json/validation.md (top turret s 7.1, ball s 10.4, waist windows s 14.5, tail s 21.0); the cheek, chin and radio stations are estimated from the same sheet and the 1949 USAF SAC page (chin turret outline). The arcs and the own-airframe occlusion cones are engineering estimates (no gunner's manual was available to the worker): the chin/cheek cannot fire up through the nose, the top turret cannot fire down through the wing/fuselage, the ball turret cannot fire up through the wing, and the tail is the only mount with a clear rear hemisphere. The tail arc/elevation are the published B-17G late-production Cheyenne/Stinger limits (80 deg each beam, 70 deg elevation / 40 deg depression; Axis History Forum) and the chin arc is the Bendix Model D field of fire (86 deg each beam, 26 deg elevation / 46 deg depression); the other arcs are estimates. computingSight=true marks the two turrets that had the K-series gyroscopic computing sight (chin and top); the ball, waist, tail and radio used the N-6A reflector or ring-and-bead sight and get the larger ring-sight lead error (GunSystem.SkillParams). Gun data: .50 M2 (870 m/s, 800 rpm, 0.046 kg, 4 dmg) is the standard US heavy machine gun (same data as the B-26B/B-25J package guns). All 13 .50 are flexible/turret mounts; there are no pilot-fired guns.",
+  "notes": "Boeing B-17G-30-BO Flying Fortress (42-31909 'Nine-O-Nine', 1944 ETO Cheyenne tail & staggered K-6 waist fit) defensive gun mounts (ADR-0047 / Spec 0096). Body frame: +X forward, +Y right, +Z down, origin at CoG (s = 6.20 m, 25% MAC). All 9 defensive stations (13 x .50 AN/M2 Browning, 870 m/s, 800 rpm, 0.046 kg, beltId usaaf-50-bomber-m21, continuous disintegrating-link belt feed) follow T.O. 01-20EF-1/-2, USAF SAC (27 Apr 1949), T.O. 11-45C-1 (Sperry A-1A upper turret + K-3 gyro sight), AN 11-45G-1 (Sperry A-2 ball turret + K-4 gyro sight), and Bendix Model D Chin Turret manual (remote N-6A reflector sight). Dual-role CrewMemberId binds bombardier across bombardier + chin + cheek_r, and navigator to cheek_l.",
   "mounts": [
     {
       "name": "chin",
@@ -12,7 +12,7 @@
         "name": ".50 M2",
         "muzzleVelocity": 870,
         "rpm": 800,
-        "ammo": 200,
+        "ammo": 365,
         "damage": 4,
         "dispersion": 0.003,
         "projectileMass": 0.046,
@@ -25,17 +25,28 @@
         0.14
       ],
       "azimuth": [
-        -70,
-        70
+        -86,
+        86
       ],
       "elevation": [
         -46,
         26
       ],
-      "traverse": 60,
-      "elevationRate": 60,
+      "startAzimuthDeg": 0.0,
+      "startElevationDeg": 0.0,
+      "traverse": 33,
+      "elevationRate": 33,
       "powered": true,
-      "computingSight": true,
+      "computingSight": false,
+      "crewMemberId": "bombardier",
+      "feedKind": "belt",
+      "sightKind": "ReflectorFixed",
+      "turretKit": "BendixChin",
+      "isOpenSlipstream": false,
+      "planformNormPos": [
+        0.50,
+        0.13
+      ],
       "crew": [
         4.57,
         0.0,
@@ -44,14 +55,22 @@
       "occlusion": [
         {
           "direction": [
-            -1,
-            0,
-            0
+            0.35,
+            0.0,
+            -0.94
+          ],
+          "halfAngle": 22
+        },
+        {
+          "direction": [
+            -1.0,
+            0.0,
+            0.0
           ],
           "halfAngle": 25
         }
       ],
-      "source": "Bendix chin turret (2 x .50), 1949 USAF SAC B-17G page + T.O. 01-20EF-2 chin outline; field of fire 86 deg each beam, 26 deg elevation / 46 deg depression (Axis History Forum, Bendix Model D data); K-series computing sight (computingSight) fitted to the chin turret; pivot estimated (no manual)."
+      "source": "Bendix Model D remote electric amplidyne chin turret (2 x .50 AN/M2, 365 rpg SAC): +/-86 deg az, -46/+26 deg el, 33 deg/s high-speed slew (12 deg/s slow track), remote N-6A non-computing reflector sight (ADR-0047)."
     },
     {
       "name": "cheek_l",
@@ -64,7 +83,7 @@
         "name": ".50 M2",
         "muzzleVelocity": 870,
         "rpm": 800,
-        "ammo": 200,
+        "ammo": 305,
         "damage": 4,
         "dispersion": 0.003,
         "projectileMass": 0.046,
@@ -73,23 +92,44 @@
       "count": 1,
       "barrelLengthM": 0.47,
       "azimuth": [
-        -35,
-        35
+        -75,
+        -10
       ],
       "elevation": [
         -25,
         25
       ],
+      "startAzimuthDeg": -42.5,
+      "startElevationDeg": 0.0,
       "traverse": 45,
       "elevationRate": 45,
       "powered": false,
+      "computingSight": false,
+      "crewMemberId": "navigator",
+      "feedKind": "belt",
+      "sightKind": "RingAndBead",
+      "turretKit": "K5Flexible",
+      "isOpenSlipstream": false,
+      "planformNormPos": [
+        0.38,
+        0.16
+      ],
       "crew": [
         4.1,
         -0.7,
         0.99
       ],
-      "occlusion": [],
-      "source": "port cheek gun (1 x .50, hand-held, fixed forward); pivot/arc estimated from the cockpit station."
+      "occlusion": [
+        {
+          "direction": [
+            -0.55,
+            -0.83,
+            0.0
+          ],
+          "halfAngle": 16
+        }
+      ],
+      "source": "Port K-5 ball-socket cheek mount (1 x .50 AN/M2, 305 rpg SAC, manned by navigator): outboard port arc [-75, -10] deg az, [-25, 25] deg el, ring-and-bead sight, port inner nacelle/prop occlusion (ADR-0047)."
     },
     {
       "name": "cheek_r",
@@ -102,7 +142,7 @@
         "name": ".50 M2",
         "muzzleVelocity": 870,
         "rpm": 800,
-        "ammo": 200,
+        "ammo": 305,
         "damage": 4,
         "dispersion": 0.003,
         "projectileMass": 0.046,
@@ -111,23 +151,44 @@
       "count": 1,
       "barrelLengthM": 0.47,
       "azimuth": [
-        -35,
-        35
+        10,
+        75
       ],
       "elevation": [
         -25,
         25
       ],
+      "startAzimuthDeg": 42.5,
+      "startElevationDeg": 0.0,
       "traverse": 45,
       "elevationRate": 45,
       "powered": false,
+      "computingSight": false,
+      "crewMemberId": "bombardier",
+      "feedKind": "belt",
+      "sightKind": "RingAndBead",
+      "turretKit": "K5Flexible",
+      "isOpenSlipstream": false,
+      "planformNormPos": [
+        0.62,
+        0.16
+      ],
       "crew": [
         4.1,
         0.7,
         0.99
       ],
-      "occlusion": [],
-      "source": "starboard cheek gun (1 x .50, hand-held, fixed forward); pivot/arc estimated."
+      "occlusion": [
+        {
+          "direction": [
+            -0.55,
+            0.83,
+            0.0
+          ],
+          "halfAngle": 16
+        }
+      ],
+      "source": "Starboard K-5 ball-socket cheek mount (1 x .50 AN/M2, 305 rpg SAC, dual-role bombardier): outboard starboard arc [10, 75] deg az, [-25, 25] deg el, ring-and-bead sight, starboard inner nacelle/prop occlusion (ADR-0047)."
     },
     {
       "name": "top",
@@ -140,7 +201,7 @@
         "name": ".50 M2",
         "muzzleVelocity": 870,
         "rpm": 800,
-        "ammo": 400,
+        "ammo": 500,
         "damage": 4,
         "dispersion": 0.003,
         "projectileMass": 0.046,
@@ -158,12 +219,23 @@
       ],
       "elevation": [
         0,
-        89
+        85
       ],
-      "traverse": 90,
-      "elevationRate": 90,
+      "startAzimuthDeg": 0.0,
+      "startElevationDeg": 5.0,
+      "traverse": 34,
+      "elevationRate": 28,
       "powered": true,
       "computingSight": true,
+      "crewMemberId": "flight_engineer",
+      "feedKind": "belt",
+      "sightKind": "ComputingGyro",
+      "turretKit": "SperryTop",
+      "isOpenSlipstream": false,
+      "planformNormPos": [
+        0.50,
+        0.30
+      ],
       "crew": [
         0.61,
         0.0,
@@ -172,22 +244,38 @@
       "occlusion": [
         {
           "direction": [
-            0,
-            0,
-            1
+            0.0,
+            0.0,
+            1.0
           ],
           "halfAngle": 55
         },
         {
           "direction": [
-            -1,
-            0,
-            0
+            -1.0,
+            0.0,
+            -0.12
           ],
-          "halfAngle": 15
+          "halfAngle": 12
+        },
+        {
+          "direction": [
+            0.92,
+            -0.35,
+            0.18
+          ],
+          "halfAngle": 14
+        },
+        {
+          "direction": [
+            0.92,
+            0.35,
+            0.18
+          ],
+          "halfAngle": 14
         }
       ],
-      "source": "top turret (2 x .50, powered) at s 7.1 (T.O. 01-20EF-2); 360 deg azimuth, cannot fire down through the wing/fuselage (down cone) or back through the fin (rear cone); arc estimated."
+      "source": "Sperry Type A-1A electro-hydraulic upper turret (2 x .50 AN/M2, 500 rpg std / 650 max SAC): T.O. 11-45C-1 slew 34/28 deg/s (600/500 mils/s), Sperry K-3 gyro computing sight, A-1A cam interrupter for wing/fuselage, vertical fin, and cockpit/props (ADR-0047)."
     },
     {
       "name": "ball",
@@ -200,7 +288,7 @@
         "name": ".50 M2",
         "muzzleVelocity": 870,
         "rpm": 800,
-        "ammo": 200,
+        "ammo": 500,
         "damage": 4,
         "dispersion": 0.003,
         "projectileMass": 0.046,
@@ -220,9 +308,21 @@
         -89,
         0
       ],
-      "traverse": 60,
-      "elevationRate": 60,
+      "startAzimuthDeg": 180.0,
+      "startElevationDeg": -25.0,
+      "traverse": 45,
+      "elevationRate": 30,
       "powered": true,
+      "computingSight": true,
+      "crewMemberId": "ball_gunner",
+      "feedKind": "belt",
+      "sightKind": "ComputingGyro",
+      "turretKit": "SperryBall",
+      "isOpenSlipstream": false,
+      "planformNormPos": [
+        0.50,
+        0.49
+      ],
       "crew": [
         -4.13,
         0.0,
@@ -231,14 +331,38 @@
       "occlusion": [
         {
           "direction": [
-            0,
-            0,
-            -1
+            0.0,
+            0.0,
+            -1.0
           ],
           "halfAngle": 55
+        },
+        {
+          "direction": [
+            -0.99,
+            0.0,
+            0.10
+          ],
+          "halfAngle": 10
+        },
+        {
+          "direction": [
+            0.85,
+            -0.50,
+            -0.10
+          ],
+          "halfAngle": 12
+        },
+        {
+          "direction": [
+            0.85,
+            0.50,
+            -0.10
+          ],
+          "halfAngle": 12
         }
       ],
-      "source": "ball turret (2 x .50, powered) at s 10.4 (T.O. 01-20EF-2); 360 deg azimuth, cannot fire up through the wing (up cone); arc estimated."
+      "source": "Sperry Type A-2 / A-2A electro-hydraulic lower ball turret (2 x .50 AN/M2, 500 rpg SAC): AN 11-45G-1 slew 45/30 deg/s (800/500 mils/s), Sperry K-4 automatic gyro computing sight, belly/wing, tailwheel, and forward prop interrupters (ADR-0047)."
     },
     {
       "name": "waist_l",
@@ -251,7 +375,7 @@
         "name": ".50 M2",
         "muzzleVelocity": 870,
         "rpm": 800,
-        "ammo": 200,
+        "ammo": 600,
         "damage": 4,
         "dispersion": 0.003,
         "projectileMass": 0.046,
@@ -260,23 +384,52 @@
       "count": 1,
       "barrelLengthM": 0.64,
       "azimuth": [
-        -120,
-        -60
+        -135,
+        -45
       ],
       "elevation": [
         -30,
-        30
+        40
       ],
+      "startAzimuthDeg": -90.0,
+      "startElevationDeg": 0.0,
       "traverse": 45,
       "elevationRate": 45,
       "powered": false,
+      "computingSight": false,
+      "crewMemberId": "waist_gunner_l",
+      "feedKind": "belt",
+      "sightKind": "RingAndBead",
+      "turretKit": "K6Waist",
+      "isOpenSlipstream": true,
+      "planformNormPos": [
+        0.35,
+        0.65
+      ],
       "crew": [
         -7.53,
         -0.75,
         0.89
       ],
-      "occlusion": [],
-      "source": "port waist window (1 x .50, hand-held) at s 14.5 (T.O. 01-20EF-2); left hemisphere arc estimated."
+      "occlusion": [
+        {
+          "direction": [
+            -0.86,
+            -0.50,
+            0.0
+          ],
+          "halfAngle": 14
+        },
+        {
+          "direction": [
+            0.78,
+            -0.62,
+            0.0
+          ],
+          "halfAngle": 14
+        }
+      ],
+      "source": "Staggered forward port K-6 waist window mount (1 x .50 AN/M2, 600 rpg SAC, open slipstream): [-135, -45] deg az, [-30, 40] deg el, ring-and-bead sight, port tailplane & wing TE occlusion (ADR-0047)."
     },
     {
       "name": "waist_r",
@@ -289,7 +442,7 @@
         "name": ".50 M2",
         "muzzleVelocity": 870,
         "rpm": 800,
-        "ammo": 200,
+        "ammo": 600,
         "damage": 4,
         "dispersion": 0.003,
         "projectileMass": 0.046,
@@ -298,23 +451,52 @@
       "count": 1,
       "barrelLengthM": 0.64,
       "azimuth": [
-        60,
-        120
+        45,
+        135
       ],
       "elevation": [
         -30,
-        30
+        40
       ],
+      "startAzimuthDeg": 90.0,
+      "startElevationDeg": 0.0,
       "traverse": 45,
       "elevationRate": 45,
       "powered": false,
+      "computingSight": false,
+      "crewMemberId": "waist_gunner_r",
+      "feedKind": "belt",
+      "sightKind": "RingAndBead",
+      "turretKit": "K6Waist",
+      "isOpenSlipstream": true,
+      "planformNormPos": [
+        0.65,
+        0.69
+      ],
       "crew": [
         -7.98,
         0.75,
         0.88
       ],
-      "occlusion": [],
-      "source": "starboard waist window (1 x .50, hand-held) at s 14.5; right hemisphere arc estimated."
+      "occlusion": [
+        {
+          "direction": [
+            -0.86,
+            0.50,
+            0.0
+          ],
+          "halfAngle": 14
+        },
+        {
+          "direction": [
+            0.78,
+            0.62,
+            0.0
+          ],
+          "halfAngle": 14
+        }
+      ],
+      "source": "Staggered aft starboard K-6 waist window mount (1 x .50 AN/M2, 600 rpg SAC, open slipstream): [45, 135] deg az, [-30, 40] deg el, ring-and-bead sight, starboard tailplane & wing TE occlusion (ADR-0047)."
     },
     {
       "name": "tail",
@@ -327,7 +509,7 @@
         "name": ".50 M2",
         "muzzleVelocity": 870,
         "rpm": 800,
-        "ammo": 400,
+        "ammo": 565,
         "damage": 4,
         "dispersion": 0.003,
         "projectileMass": 0.046,
@@ -340,23 +522,52 @@
         0.11
       ],
       "azimuth": [
-        100,
-        260
+        120,
+        240
       ],
       "elevation": [
-        -40,
-        70
+        -45,
+        45
       ],
-      "traverse": 60,
-      "elevationRate": 60,
+      "startAzimuthDeg": 180.0,
+      "startElevationDeg": 0.0,
+      "traverse": 55,
+      "elevationRate": 50,
       "powered": false,
+      "computingSight": false,
+      "crewMemberId": "tail_gunner",
+      "feedKind": "belt",
+      "sightKind": "ReflectorFixed",
+      "turretKit": "CheyenneTail",
+      "isOpenSlipstream": false,
+      "planformNormPos": [
+        0.50,
+        0.94
+      ],
       "crew": [
         -15.2,
         0.0,
         0.73
       ],
-      "occlusion": [],
-      "source": "B-17G late-production Cheyenne/Stinger tail turret (2 x .50, hand-operated, N-6A reflector sight); field of fire 80 deg each beam, 70 deg elevation / 40 deg depression (Axis History Forum, B-17 tail defence turret data); rear hemisphere arc (100..260 wraps through 180) and the 70 deg elevation are the published Stinger limits, not an estimate."
+      "occlusion": [
+        {
+          "direction": [
+            0.45,
+            -0.89,
+            0.0
+          ],
+          "halfAngle": 14
+        },
+        {
+          "direction": [
+            0.45,
+            0.89,
+            0.0
+          ],
+          "halfAngle": 14
+        }
+      ],
+      "source": "Cheyenne Modification Center manual counterbalanced tail turret (2 x .50 AN/M2, 565 rpg SAC): [120, 240] deg az, [-45, 45] deg el, 55/50 deg/s slew, N-8 illuminated reflector sight, horizontal tailplane tip occlusion (ADR-0047)."
     },
     {
       "name": "radio",
@@ -369,7 +580,7 @@
         "name": ".50 M2",
         "muzzleVelocity": 870,
         "rpm": 800,
-        "ammo": 200,
+        "ammo": 300,
         "damage": 4,
         "dispersion": 0.003,
         "projectileMass": 0.046,
@@ -378,23 +589,44 @@
       "count": 1,
       "barrelLengthM": 0.8,
       "azimuth": [
-        120,
-        240
+        135,
+        225
       ],
       "elevation": [
-        0,
-        60
+        5,
+        65
       ],
+      "startAzimuthDeg": 180.0,
+      "startElevationDeg": 35.0,
       "traverse": 45,
       "elevationRate": 45,
       "powered": false,
+      "computingSight": false,
+      "crewMemberId": "radio_operator",
+      "feedKind": "belt",
+      "sightKind": "RingAndBead",
+      "turretKit": "K5Radio",
+      "isOpenSlipstream": true,
+      "planformNormPos": [
+        0.50,
+        0.56
+      ],
       "crew": [
         -4.33,
         0.0,
         0.1
       ],
-      "occlusion": [],
-      "source": "radio-room gun (1 x .50, hand-held, flexible) at the radio room (s 8.5, estimated); forward arc estimated."
+      "occlusion": [
+        {
+          "direction": [
+            -0.97,
+            0.0,
+            -0.24
+          ],
+          "halfAngle": 14
+        }
+      ],
+      "source": "Radio room K-5 dorsal hatch flexible mount (1 x .50 AN/M2, 300 rpg SAC, open overhead slipstream hatch): aft-only [135, 225] deg az, [5, 65] deg el, non-occluded start pose (180 deg, +35 deg) clearing vertical tail fin cone [-0.97, 0, -0.24] 14 deg (ADR-0047)."
     }
   ]
 }
