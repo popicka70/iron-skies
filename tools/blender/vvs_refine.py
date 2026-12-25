@@ -427,10 +427,8 @@ def finish(aircraft: str, args: argparse.Namespace, size: int = 4096, ao_size: i
     bpy.ops.wm.save_mainfile()
     glb = os.path.join(model, f"{aircraft}_lod0.glb")
     export_aircraft_glb(glb)
-    # Godot re-extracts these from the GLB; a stale copy would scramble the markings in game.
-    for fn in os.listdir(model):
-        if fn.startswith(f"{aircraft}_lod0_") and fn.endswith(".png"):
-            os.remove(os.path.join(model, fn))
+    # Leave the extracted <id>_lod0_*.png alone: Godot rewrites one when its checksum in the .import
+    # file differs, and never restores a deleted one whose checksum still matches.
     print(f"[vvs] WROTE {glb}")
     if args.shots:
         render_shots(aircraft, args.shots)
