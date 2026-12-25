@@ -26,8 +26,8 @@
   - 60 s hands-off cruise @ `2,000 m` (`V80 = 386.0 km/h`, `alpha = 1.12°`, `thr = 0.577`): `max|p| = 0.0017°/s`, `max|phi| = 0.05°`, `max|beta| = 0.001°`, `dAlt = 1.4 m`.
 
 ## 3D Exterior & Hero Cockpit Validation
-- **Exterior LOD0 (`pe2_lod0.glb`, `tools/blender/build_pe2.py` + `tools/blender/build_pe2_skin.py`, Protected ADR-0015):**
-  - `56,092` triangles (budget `<= 60,000`), dimensions `17.135 × 12.678 × 3.840 m` (expected `17.16 × 12.66 m`, within `0.14%`), `validate_aircraft.py` **0 missing contract nodes, 0 warnings, 0 failures**.
+- **Exterior LOD0 (`pe2_lod0.glb`, `tools/blender/refine_pe2.py` on the frozen `pe2_base.blend` + `tools/blender/build_pe2_skin.py`, Protected ADR-0015):**
+  - `59,250` triangles (budget `<= 60,000`), dimensions `17.135 × 12.678 × 4.140 m` (expected `17.16 × 12.66 m`, within `0.14%`), `validate_aircraft.py` **0 missing contract nodes, 0 warnings, 0 failures**.
   - LOD1 (`pe2_lod1.glb`), LOD2 (`pe2_lod2.glb`), and `951×951` `imposter.png` generated; Spec 0114 BC7 GPU texture compression verified (`test_aircraft_model_integrity.py` PASS).
   - Exact bisected control surfaces (`AileronL/R`, `FlapL/R`, `ElevatorL/R`, twin endplate `RudderL/R` under `Rudder` with `Pivot = Vec3F.Zero`), symmetric 3-blade `PropellerL/R`, carved nacelle wheel wells + articulated `GearMainL/R`/`GearOleoL/R`/`GearWheelL/R`/`GearDoorsL/R`/`GearTail`, framed glazed nose, dorsal FT blister, and radio mast flush above canopy roof.
   - 4K procedural PBR VVS skin (`pe2_paint_albedo.png`, `pe2_camo_normal.png`, `pe2_camo_orm.png`, `pe2_camo_ao.png`): AMT-4/AMT-12/AMT-6 over AMT-7, upright NKAP stars with white/red borders, white `"24"` readable left-to-right on both flanks, red spinners, twin VK-105PF exhaust soot.
@@ -41,6 +41,19 @@
   - `688.0 KB` (`<= 2.5 MB` budget), `13,430` triangles, `44` nodes across all 4 defensive mounts (`dorsal` FT semi-turret 12.7 mm UBT, `ventral` MV-2/LU hatch bay 12.7 mm UBT, `beam_left` & `beam_right` oval waist window 7.62 mm ShKAS bays, K-8T ring sights, RPK-10/RSB-bis radio bays).
   - `check_crew_stations.py --require-all` & `--glb`: **0 missing nodes, 0 raycast obstructions** across all 8 `EyeTrack`/`EyeAds` sightlines.
 
+### Shape corrections (spec 0118, series 350 drawing and photographs)
+| Item | Before | After | Reference |
+| --- | --- | --- | --- |
+| Nacelle width | 1.36 m | 0.87 m | 0.85 to 0.88 m, two drawings |
+| Spinner diameter | 0.72 m | 0.55 m | 0.56 to 0.58 m, drawing |
+| Nacelle tail end | y -2.74 m | y -2.17 m | y -2.17 m, drawing |
+| Inner wing height | z -0.20 to +0.35 m | z -0.37 to +0.18 m | z -0.33 to +0.15 m, two drawings; tips unchanged |
+| Endplate height / width | 1.77 / 1.70 m (1.04) | 1.81 / 1.54 m (1.18) | 1.80 to 1.83 / 1.51 to 1.52 m, two drawings |
+| Tailplane | 46 % up the endplate | 34 % up the endplate | about 33 %, fitting on the side drawing |
+| Main axle | z -1.395 m | z -1.695 m | estimate, see below |
+
+- **Main gear length is an estimate (+0.30 m, uncertainty 0.10 m):** no drawing shows the gear down. With the 0.90 m tyre as the scale, the distance from the bay edge to the axle is 0.83 (Warsaw museum), 0.95 and 1.05 (one period photograph, both wheels) and 0.97 tyre diameters (a second one); the model has 0.97. The open doors end level with the top of the tyre, as photographed. Contacts moved with the wheels (`z 1.8451` to `2.1451`).
+
 ## Takeoff Golden & Snapshots
-- **Takeoff Golden (`tests/data/takeoff_goldens.json`, `check_takeoffs.py --only pe2`):** lift-off `576 m` (`55.0 m/s`), 15 m screen **`distance_m = 932.0`**, **`tick = 6219`**, **`hash = 79C30F3C27482E51`** (`25 s`, `64.1 m/s`, `max-bank = 0.16°`, `max-heading-error = 0.16°`).
+- **Takeoff Golden (`tests/data/takeoff_goldens.json`, `check_takeoffs.py --only pe2`):** 15 m screen **`distance_m = 909.0`**, **`tick = 6202`**, **`hash = F11F9425C6BB1D2C`** (`25 s`, `63.1 m/s`). Before the longer main gear of spec 0118: `932.0 m`, tick `6219`, hash `79C30F3C27482E51`, `64.1 m/s`.
 - **Inspected Snapshots:** 9 Gallery views in `docs/media/aircraft/snapshots/pe2/` plus `cockpit_smoke_test.sh pe2` (0 frustum/shader errors).

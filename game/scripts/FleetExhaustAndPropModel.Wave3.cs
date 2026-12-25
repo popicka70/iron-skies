@@ -273,8 +273,8 @@ public static partial class FleetExhaustAndPropModel
                 return true;
             case "pe2":
                 count = AppendSymmetricBank(hub, engineIndex, stubsPerSide: 6,
-                    xFront: 0.490f, xAft: 0.490f, yFront: 0.425f, yAft: 0.425f,
-                    zFront: 0.50f, zAft: 1.42f,
+                    xFront: 0.450f, xAft: 0.500f, yFront: 0.170f, yAft: 0.170f,
+                    zFront: 1.06f, zAft: 2.01f,
                     outwardDirX: 0.18f, dirY: -0.02f,
                     lengthM: 0.50f, startHalfW: 0.028f, endHalfW: 0.080f, smokeScale: 0.95f,
                     ref emitterCounter, dst, count);
@@ -330,7 +330,7 @@ public static partial class FleetExhaustAndPropModel
                 return true;
             case "pe2":
                 anchors = new(new(-8.568f, 0.550f, 0.400f), new(8.568f, 0.550f, 0.400f), new(0.0f, 0.500f, 8.285f),
-                    new(-3.800f, -0.050f, -0.950f), 0.038f, 0.64f, -11.0f, 190.0f, 32.0f);
+                    new(-3.800f, -0.193f, -0.950f), 0.038f, 0.64f, -11.0f, 190.0f, 32.0f);
                 return true;
             case "ju87d":
                 anchors = new(new(-7.480f, 0.280f, 0.350f), new(7.480f, 0.280f, 0.350f), new(0.0f, 0.620f, 7.600f),
