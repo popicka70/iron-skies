@@ -204,7 +204,7 @@ def build_minimal_include() -> str:
 
 
 # The painted masters the Blender builders write next to each model. The game uses the copies that Godot
-# extracts from the GLB; without this every package carries about 300 MB nobody reads (spec 0113). The two
+# extracts from the GLB; without this every package carries about 300 MB nobody reads (spec 0114). The two
 # canopy reflection textures in the same folders are used, so do not exclude the whole folder.
 AIRCRAFT_MASTERS = (
     "assets/aircraft/*/model/textures/*_paint_albedo.png",

@@ -3,7 +3,7 @@
 
 Godot extracts the textures of a new GLB with its default settings, which is lossless: a 4096 x 4096 texture
 then takes 89 MB of video memory instead of 22, half a second to decode, and its upload makes a frame of the
-flight 6-8 ms longer (spec 0113). Run this after the first import of a new aircraft, then import again.
+flight 6-8 ms longer (spec 0114). Run this after the first import of a new aircraft, then import again.
 
     python3 tools/aircraft_texture_import.py          # change the files
     python3 tools/aircraft_texture_import.py --check  # only report, exit 1 when a file is wrong

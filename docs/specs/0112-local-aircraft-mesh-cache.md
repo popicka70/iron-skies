@@ -53,9 +53,8 @@ without the other program and had none.
 
 ## Remaining work
 
-- Two or three frames of 26-42 ms per type remain. They come about 0.7-0.9 s after the request, before the
-  preload does its own work, with and without the cache: Godot's loading of the files, probably the upload of
-  the large textures. Not investigated.
+None. The frames of 26-42 ms that remained came from the textures: solved in
+[spec 0114](0114-aircraft-texture-compression.md).
 
 ## Changelog
 
