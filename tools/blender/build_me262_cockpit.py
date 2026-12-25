@@ -1340,11 +1340,13 @@ def build_tub(c: Me262ShowcaseCockpit, ext: dict) -> None:
     cowl_rings = [cowl_row(cy) for cy in cowl_ys]
     c.skin("Forward cowl deck closure", cowl_rings, "paint", thickness=0.005, smooth=True)
     # The panel steps down to starboard, so above the engine gauges the pilot looks under the deck.
-    # This shroud closes the nose bay right behind the panel, up to the deck.
-    shroud_top = cowl_row(0.170)[1:-1]
+    # This shroud closes the nose bay up to the deck. The panel leans forward by 8 degrees: any
+    # closer than this and the shroud cuts through the top of the blind-flying bay.
+    shroud_y = 0.215
+    shroud_top = cowl_row(shroud_y)[1:-1]
     c.plate("Nose bay shroud behind panel",
             [(shroud_top[0][0], 0.300), (shroud_top[-1][0], 0.300)] + [(p[0], p[2] - 0.001) for p in reversed(shroud_top)],
-            0.170, .006, "paint", .001)
+            shroud_y, .006, "paint", .001)
 
     # Sloped inner cheek liner walls narrowing the trapezoidal bay away from outer wing-root fairing pockets
     for side in (-1, 1):
@@ -1771,7 +1773,7 @@ def build_canopy(c: Me262ShowcaseCockpit, ext: dict) -> None:
                     top = Vector(edge[k]).lerp(Vector(edge[k + 1]), (y - edge[k][1]) / (edge[k + 1][1] - edge[k][1]))
                     top = _clamp_inside_hull(top.x, y, top.z + .005, ext["hull_bvh"], margin=.003)
                     strip.append([(x, y, z), top])
-                c.skin(f"Glazing seal strip {sfx}", strip, "rubber", thickness=.002, smooth=False)
+                c.skin(f"Glazing seal strip {sfx}", strip, "frame", thickness=.002, smooth=False)
 
     # Starboard hinged canopy bearings (Me 262 hood opens sideways to starboard!) + port lock handle
     for hy in (-0.82, -0.26):
