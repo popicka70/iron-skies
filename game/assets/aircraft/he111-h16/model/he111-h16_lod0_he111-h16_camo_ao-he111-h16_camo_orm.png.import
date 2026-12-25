@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://mly6x7awkfg5"
-path="res://.godot/imported/he111-h16_lod0_he111-h16_camo_ao-he111-h16_camo_orm.png-b1cf103869c625bad30bb27e79162134.ctex"
+path.bptc="res://.godot/imported/he111-h16_lod0_he111-h16_camo_ao-he111-h16_camo_orm.png-b1cf103869c625bad30bb27e79162134.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "c0fd11c0788f79b5e535aaca29adf0f4"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/aircraft/he111-h16/model/he111-h16_lod0_he111-h16_camo_ao-he111-h16_camo_orm.png"
-dest_files=["res://.godot/imported/he111-h16_lod0_he111-h16_camo_ao-he111-h16_camo_orm.png-b1cf103869c625bad30bb27e79162134.ctex"]
+dest_files=["res://.godot/imported/he111-h16_lod0_he111-h16_camo_ao-he111-h16_camo_orm.png-b1cf103869c625bad30bb27e79162134.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

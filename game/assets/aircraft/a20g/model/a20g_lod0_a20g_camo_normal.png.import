@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bluyeiok2xxhy"
-path="res://.godot/imported/a20g_lod0_a20g_camo_normal.png-2b79b1c13bdb95ebe946656d6dd57363.ctex"
+path.bptc="res://.godot/imported/a20g_lod0_a20g_camo_normal.png-2b79b1c13bdb95ebe946656d6dd57363.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "1c40b9ecebd28afed21b3f5aefe4c811"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/aircraft/a20g/model/a20g_lod0_a20g_camo_normal.png"
-dest_files=["res://.godot/imported/a20g_lod0_a20g_camo_normal.png-2b79b1c13bdb95ebe946656d6dd57363.ctex"]
+dest_files=["res://.godot/imported/a20g_lod0_a20g_camo_normal.png-2b79b1c13bdb95ebe946656d6dd57363.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

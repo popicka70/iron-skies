@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cxhwes7tm4mv7"
-path="res://.godot/imported/me262-a1a_lod0_me262_camo_ao-me262_camo_orm.png-713811e84a171e3a6032de77417fefae.ctex"
+path.bptc="res://.godot/imported/me262-a1a_lod0_me262_camo_ao-me262_camo_orm.png-713811e84a171e3a6032de77417fefae.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "c5e0af9a67e3c8a0e348cd261e797da9"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/aircraft/me262-a1a/model/me262-a1a_lod0_me262_camo_ao-me262_camo_orm.png"
-dest_files=["res://.godot/imported/me262-a1a_lod0_me262_camo_ao-me262_camo_orm.png-713811e84a171e3a6032de77417fefae.ctex"]
+dest_files=["res://.godot/imported/me262-a1a_lod0_me262_camo_ao-me262_camo_orm.png-713811e84a171e3a6032de77417fefae.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

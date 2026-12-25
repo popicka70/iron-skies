@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bir6u2w5ntc6f"
-path="res://.godot/imported/mosquito-fb6_lod0_mosquito_paint_albedo.png-72f65ba2751b2000b65ff9a161041e5b.ctex"
+path.bptc="res://.godot/imported/mosquito-fb6_lod0_mosquito_paint_albedo.png-72f65ba2751b2000b65ff9a161041e5b.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "7c627d47c4a6530fb0bb639678ae915e"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/aircraft/mosquito-fb6/model/mosquito-fb6_lod0_mosquito_paint_albedo.png"
-dest_files=["res://.godot/imported/mosquito-fb6_lod0_mosquito_paint_albedo.png-72f65ba2751b2000b65ff9a161041e5b.ctex"]
+dest_files=["res://.godot/imported/mosquito-fb6_lod0_mosquito_paint_albedo.png-72f65ba2751b2000b65ff9a161041e5b.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

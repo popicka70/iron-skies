@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b0j53dmolgr0"
-path="res://.godot/imported/b17g_lod0_b17g_camo_normal.png-52f5a8e460bc28cb385ad648069f3811.ctex"
+path.bptc="res://.godot/imported/b17g_lod0_b17g_camo_normal.png-52f5a8e460bc28cb385ad648069f3811.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "eacb6db959908c3c8f2c248c767c1da6"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/aircraft/b17g/model/b17g_lod0_b17g_camo_normal.png"
-dest_files=["res://.godot/imported/b17g_lod0_b17g_camo_normal.png-52f5a8e460bc28cb385ad648069f3811.ctex"]
+dest_files=["res://.godot/imported/b17g_lod0_b17g_camo_normal.png-52f5a8e460bc28cb385ad648069f3811.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

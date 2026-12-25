@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dxko3ch3bqfkv"
-path="res://.godot/imported/p47b_lod0_p47b_camo_ao-p47b_camo_orm.png-58ca0811bd91921d471dc2fdbe6efb68.ctex"
+path.bptc="res://.godot/imported/p47b_lod0_p47b_camo_ao-p47b_camo_orm.png-58ca0811bd91921d471dc2fdbe6efb68.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "3966fe417ea813df909e10b08036f6b7"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/aircraft/p47b/model/p47b_lod0_p47b_camo_ao-p47b_camo_orm.png"
-dest_files=["res://.godot/imported/p47b_lod0_p47b_camo_ao-p47b_camo_orm.png-58ca0811bd91921d471dc2fdbe6efb68.ctex"]
+dest_files=["res://.godot/imported/p47b_lod0_p47b_camo_ao-p47b_camo_orm.png-58ca0811bd91921d471dc2fdbe6efb68.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

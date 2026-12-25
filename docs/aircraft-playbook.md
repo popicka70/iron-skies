@@ -648,7 +648,8 @@ godot --headless --path game scenes/Main.tscn -- --takeoff-test --aircraft <id>
 **Godot reimport is mandatory** before any in-engine check: a plain
 `godot --path game` serves cached GLBs from `game/.godot/imported/`. The
 import also generates the packed texture PNGs and `.import` files for the new
-GLB.
+GLB. For a new aircraft run `python3 tools/aircraft_texture_import.py` and import
+again: Godot's default is lossless and uses four times the video memory (spec 0114).
 
 Snapshots (GPU lock required):
 

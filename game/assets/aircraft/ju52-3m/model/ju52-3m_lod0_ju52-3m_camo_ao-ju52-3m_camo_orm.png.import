@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://0wyyn8titt03"
-path="res://.godot/imported/ju52-3m_lod0_ju52-3m_camo_ao-ju52-3m_camo_orm.png-d03d080d7ff686239901dc9be66a0736.ctex"
+path.bptc="res://.godot/imported/ju52-3m_lod0_ju52-3m_camo_ao-ju52-3m_camo_orm.png-d03d080d7ff686239901dc9be66a0736.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "299d3affb317be72586cd1068d8849db"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/aircraft/ju52-3m/model/ju52-3m_lod0_ju52-3m_camo_ao-ju52-3m_camo_orm.png"
-dest_files=["res://.godot/imported/ju52-3m_lod0_ju52-3m_camo_ao-ju52-3m_camo_orm.png-d03d080d7ff686239901dc9be66a0736.ctex"]
+dest_files=["res://.godot/imported/ju52-3m_lod0_ju52-3m_camo_ao-ju52-3m_camo_orm.png-d03d080d7ff686239901dc9be66a0736.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

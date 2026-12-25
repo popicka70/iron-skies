@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dwgvpbjvnb7g0"
-path="res://.godot/imported/p47b_lod0_p47b_paint_albedo.png-986609c9ff17f62f3f82979013b54fa1.ctex"
+path.bptc="res://.godot/imported/p47b_lod0_p47b_paint_albedo.png-986609c9ff17f62f3f82979013b54fa1.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "b2ccc86b1c049b5a06cb9ed3f8d5de49"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/aircraft/p47b/model/p47b_lod0_p47b_paint_albedo.png"
-dest_files=["res://.godot/imported/p47b_lod0_p47b_paint_albedo.png-986609c9ff17f62f3f82979013b54fa1.ctex"]
+dest_files=["res://.godot/imported/p47b_lod0_p47b_paint_albedo.png-986609c9ff17f62f3f82979013b54fa1.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

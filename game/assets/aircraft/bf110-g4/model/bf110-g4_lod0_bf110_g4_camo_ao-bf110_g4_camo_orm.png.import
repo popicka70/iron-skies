@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c7ovjv6ktjqir"
-path="res://.godot/imported/bf110-g4_lod0_bf110_g4_camo_ao-bf110_g4_camo_orm.png-0c1caa8b0218a3114c2a3833729f4f8a.ctex"
+path.bptc="res://.godot/imported/bf110-g4_lod0_bf110_g4_camo_ao-bf110_g4_camo_orm.png-0c1caa8b0218a3114c2a3833729f4f8a.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "ebc118127fab9c8987849bc9c4ded0de"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/aircraft/bf110-g4/model/bf110-g4_lod0_bf110_g4_camo_ao-bf110_g4_camo_orm.png"
-dest_files=["res://.godot/imported/bf110-g4_lod0_bf110_g4_camo_ao-bf110_g4_camo_orm.png-0c1caa8b0218a3114c2a3833729f4f8a.ctex"]
+dest_files=["res://.godot/imported/bf110-g4_lod0_bf110_g4_camo_ao-bf110_g4_camo_orm.png-0c1caa8b0218a3114c2a3833729f4f8a.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

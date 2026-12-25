@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cgiq223f0ib41"
-path="res://.godot/imported/b24j_lod0_b24j_camo_ao-b24j_camo_orm.png-2803c241cedd15358ce6f9738058c163.ctex"
+path.bptc="res://.godot/imported/b24j_lod0_b24j_camo_ao-b24j_camo_orm.png-2803c241cedd15358ce6f9738058c163.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "ec14bebb2f7d199d12af7c0a95231599"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/aircraft/b24j/model/b24j_lod0_b24j_camo_ao-b24j_camo_orm.png"
-dest_files=["res://.godot/imported/b24j_lod0_b24j_camo_ao-b24j_camo_orm.png-2803c241cedd15358ce6f9738058c163.ctex"]
+dest_files=["res://.godot/imported/b24j_lod0_b24j_camo_ao-b24j_camo_orm.png-2803c241cedd15358ce6f9738058c163.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

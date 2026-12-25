@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bolk7ymiea4h"
-path="res://.godot/imported/he111-h16_lod0_he111-h16_paint_albedo.png-b3d81950a70383526dbb90e471fecb7a.ctex"
+path.bptc="res://.godot/imported/he111-h16_lod0_he111-h16_paint_albedo.png-b3d81950a70383526dbb90e471fecb7a.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "5547a92a880fe52a99481c2c8b2d256c"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/aircraft/he111-h16/model/he111-h16_lod0_he111-h16_paint_albedo.png"
-dest_files=["res://.godot/imported/he111-h16_lod0_he111-h16_paint_albedo.png-b3d81950a70383526dbb90e471fecb7a.ctex"]
+dest_files=["res://.godot/imported/he111-h16_lod0_he111-h16_paint_albedo.png-b3d81950a70383526dbb90e471fecb7a.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

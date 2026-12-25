@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://jm53ijru5d3c"
-path="res://.godot/imported/p38j_lod0_p38j_paint_albedo.png-1b01716d6fc223a7986c32d460d5a39d.ctex"
+path.bptc="res://.godot/imported/p38j_lod0_p38j_paint_albedo.png-1b01716d6fc223a7986c32d460d5a39d.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "fce5c8025347ae708bec8a018ed53e64"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/aircraft/p38j/model/p38j_lod0_p38j_paint_albedo.png"
-dest_files=["res://.godot/imported/p38j_lod0_p38j_paint_albedo.png-1b01716d6fc223a7986c32d460d5a39d.ctex"]
+dest_files=["res://.godot/imported/p38j_lod0_p38j_paint_albedo.png-1b01716d6fc223a7986c32d460d5a39d.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

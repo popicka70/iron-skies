@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cossxr33ngbtp"
-path="res://.godot/imported/p38j_lod0_p38j_camo_normal.png-0d6285e09d2993f926a85ae2687fdf2f.ctex"
+path.bptc="res://.godot/imported/p38j_lod0_p38j_camo_normal.png-0d6285e09d2993f926a85ae2687fdf2f.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "745cd3c2e85d7f73bae8e4362fa21059"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/aircraft/p38j/model/p38j_lod0_p38j_camo_normal.png"
-dest_files=["res://.godot/imported/p38j_lod0_p38j_camo_normal.png-0d6285e09d2993f926a85ae2687fdf2f.ctex"]
+dest_files=["res://.godot/imported/p38j_lod0_p38j_camo_normal.png-0d6285e09d2993f926a85ae2687fdf2f.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

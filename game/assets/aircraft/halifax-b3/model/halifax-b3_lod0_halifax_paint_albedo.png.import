@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://crykvfs3colc8"
-path="res://.godot/imported/halifax-b3_lod0_halifax_paint_albedo.png-0dc665b06099af324dc677d7e0eecef8.ctex"
+path.bptc="res://.godot/imported/halifax-b3_lod0_halifax_paint_albedo.png-0dc665b06099af324dc677d7e0eecef8.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "34de977b44feee999ecb04efd4ab1001"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/aircraft/halifax-b3/model/halifax-b3_lod0_halifax_paint_albedo.png"
-dest_files=["res://.godot/imported/halifax-b3_lod0_halifax_paint_albedo.png-0dc665b06099af324dc677d7e0eecef8.ctex"]
+dest_files=["res://.godot/imported/halifax-b3_lod0_halifax_paint_albedo.png-0dc665b06099af324dc677d7e0eecef8.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

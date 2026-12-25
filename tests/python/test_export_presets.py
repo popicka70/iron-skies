@@ -169,6 +169,20 @@ class ExportPresetTests(unittest.TestCase):
                     self.assertTrue(_matches_any(rel, includes))
                     self.assertFalse(_matches_any(rel, excludes))
 
+    def test_aircraft_masters_stay_out_and_used_textures_stay_in(self) -> None:
+        textures = [
+            path.relative_to(ROOT / "game").as_posix()
+            for path in _tracked_files("game/assets/aircraft/*.png")
+        ]
+        masters = [rel for rel in textures if "/model/textures/" in rel and "_canopy_refl_" not in rel]
+        used = [rel for rel in textures if rel not in set(masters)]
+        self.assertGreater(len(masters), 100)
+        self.assertTrue(any("_canopy_refl_" in rel for rel in used))
+        for preset_name in ("Linux", "Windows", "Linux Minimal", "Windows Minimal"):
+            excludes = _split_patterns(self.presets[preset_name]["exclude_filter"])
+            self.assertEqual([r for r in masters if not _matches_any(r, excludes)], [], preset_name)
+            self.assertEqual([r for r in used if _matches_any(r, excludes)], [], preset_name)
+
     def test_full_presets_cover_structures_forests_water_and_geodetic_bundles(self) -> None:
         sample_bundle_files = (
             "assets/terrain/paris-1944/structures/manifest.json",

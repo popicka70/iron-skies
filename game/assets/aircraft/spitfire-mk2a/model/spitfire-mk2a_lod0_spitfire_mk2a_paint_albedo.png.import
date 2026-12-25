@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dhvrfp2upraj3"
-path="res://.godot/imported/spitfire-mk2a_lod0_spitfire_mk2a_paint_albedo.png-0cee941ddcb71296a30ff6bf39ae8906.ctex"
+path.bptc="res://.godot/imported/spitfire-mk2a_lod0_spitfire_mk2a_paint_albedo.png-0cee941ddcb71296a30ff6bf39ae8906.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "18e7cd2ee9f86f6420aae9ff3a2f2641"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/aircraft/spitfire-mk2a/model/spitfire-mk2a_lod0_spitfire_mk2a_paint_albedo.png"
-dest_files=["res://.godot/imported/spitfire-mk2a_lod0_spitfire_mk2a_paint_albedo.png-0cee941ddcb71296a30ff6bf39ae8906.ctex"]
+dest_files=["res://.godot/imported/spitfire-mk2a_lod0_spitfire_mk2a_paint_albedo.png-0cee941ddcb71296a30ff6bf39ae8906.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
