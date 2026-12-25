@@ -1001,6 +1001,30 @@ def build_propeller(
         "PropellerBlades", scaled_v, pr_f, exterior, mats["prop_blade"],
         decimate_ratio=0.42, split_angle_deg=44.0, weld_dist=0.001,
     )
+
+    # Plane-bisect both blades cleanly perpendicular to the blade axis so the tip band edge is razor-straight
+    bm_cut = bmesh.new()
+    bm_cut.from_mesh(b_obj.data)
+    farthest = max(
+        bm_cut.verts,
+        key=lambda v: math.hypot(v.co.x - prop_pivot.x, v.co.z - prop_pivot.z),
+    )
+    axis_dx = farthest.co.x - prop_pivot.x
+    axis_dz = farthest.co.z - prop_pivot.z
+    axis_len = max(1e-6, math.hypot(axis_dx, axis_dz))
+    ux, uz = axis_dx / axis_len, axis_dz / axis_len
+    tip_r = PROP_RADIUS - 0.075
+    for sgn in (-1.0, 1.0):
+        bmesh.ops.bisect_plane(
+            bm_cut,
+            geom=bm_cut.verts[:] + bm_cut.edges[:] + bm_cut.faces[:],
+            plane_co=(prop_pivot.x + sgn * tip_r * ux, prop_pivot.y, prop_pivot.z + sgn * tip_r * uz),
+            plane_no=(ux, 0.0, uz),
+        )
+    bm_cut.to_mesh(b_obj.data)
+    bm_cut.free()
+    b_obj.data.update()
+
     t_obj = b_obj.copy()
     t_obj.data = b_obj.data.copy()
     t_obj.name = "PropellerBladesTips"
@@ -1014,8 +1038,8 @@ def build_propeller(
         drop = []
         for f in bm_b.faces:
             c = f.calc_center_median()
-            rad = math.hypot(c.x - prop_pivot.x, c.z - prop_pivot.z)
-            if (rad >= PROP_RADIUS - 0.075) != keep_tip:
+            proj = abs((c.x - prop_pivot.x) * ux + (c.z - prop_pivot.z) * uz)
+            if (proj >= tip_r) != keep_tip:
                 drop.append(f)
         if drop:
             bmesh.ops.delete(bm_b, geom=drop, context="FACES")
