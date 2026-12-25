@@ -1,5 +1,5 @@
 {
-  "notes": "AI-only defensive mounts. Fit and ammunition: Halifax III Aircraft Data Sheet card 6 (wwiiaircraftperformance.org/Halifax/Halifax_III_ADS.jpg) and historyofwar.org/articles/weapons_halifax_mkIII.html. Layout: Air Ministry AP 1480A, Section D, A.L. 111. The sectors below are coarse game arcs derived from the illustrated nose, roof and tail stations, not historical traverse stops. No ventral station is fitted.",
+  "notes": "Handley Page Halifax B Mk III LV907 (NP-F, 1944, H2S belly radome) defensive mounts (ADR-0053 / Spec 0102). Flexible Series IA Perspex nose .303 Vickers K (97-rd circular top pan drum, 3 reserve pans = 388 total, 4.5 s manual swap), Boulton Paul Type A Mk VIII quad .303 dorsal (600 rpg / 2400 total), Boulton Paul Type E Mk II/III quad .303 tail (2500 rpg / 10000 total). No ventral turret (mutually exclusive with H2S belly radome). Sources: Air Ministry AP 1480A Section D A.L. 111 & Halifax III Data Sheet Card 6 (15 Jan 1945).",
   "mounts": [
     {
       "name": "nose",
@@ -12,7 +12,7 @@
         "name": ".303 Vickers K",
         "muzzleVelocity": 744,
         "rpm": 950,
-        "ammo": 300,
+        "ammo": 388,
         "damage": 2,
         "dispersion": 0.008,
         "projectileMass": 0.0113,
@@ -21,23 +21,38 @@
       "count": 1,
       "barrelLengthM": 0.55,
       "azimuth": [
-        -33,
-        33
+        -35,
+        35
       ],
       "elevation": [
-        -28,
-        22
+        -30,
+        25
       ],
-      "traverse": 60,
-      "elevationRate": 55,
+      "traverse": 50,
+      "elevationRate": 45,
       "powered": false,
+      "computingSight": false,
+      "feedKind": "drum",
+      "magazineCapacity": 97,
+      "reserveMagazines": 3,
+      "reloadDurationSec": 4.5,
+      "sightKind": "RingAndBead",
+      "turretKit": "VickersKBallMount",
+      "isOpenSlipstream": false,
+      "startAzimuthDeg": 0,
+      "startElevationDeg": 0,
+      "crewMemberId": "bomb_aimer",
+      "planformNormPos": [
+        0.5,
+        0.03
+      ],
       "crew": [
         7.24,
         0,
         0.48
       ],
       "occlusion": [],
-      "source": "AP 1480A side/front Perspex aperture, no nose turret; short forward game sector for the flexible Vickers K."
+      "source": "AP 1480A Series IA blown Perspex nose ball-socket flexible .303 Vickers K (GO) with 97-rd circular top pan drum + 3 reserve pans (388 total) and ring-and-bead/Norman vane sight."
     },
     {
       "name": "dorsal",
@@ -50,7 +65,7 @@
         "name": ".303 Browning",
         "muzzleVelocity": 744,
         "rpm": 1150,
-        "ammo": 290,
+        "ammo": 600,
         "damage": 2,
         "dispersion": 0.0045,
         "projectileMass": 0.0113,
@@ -69,12 +84,30 @@
         180
       ],
       "elevation": [
-        7,
-        75
+        0,
+        84
       ],
-      "traverse": 48,
-      "elevationRate": 40,
+      "traverse": 35,
+      "elevationRate": 35,
+      "slewAccelDegPerSec2": 145,
       "powered": true,
+      "computingSight": false,
+      "feedKind": "belt",
+      "sightKind": "ReflectorFixed",
+      "turretKit": "BPTypeA",
+      "isOpenSlipstream": false,
+      "startAzimuthDeg": 180,
+      "startElevationDeg": 10,
+      "profileCamMinElDeg": [
+        14, 10, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 11, 18, 10, 0, 0, 0, 10, 18, 11, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 10
+      ],
+      "crewMemberId": "mid_upper_gunner",
+      "planformNormPos": [
+        0.5,
+        0.54
+      ],
       "crew": [
         -3.37,
         0,
@@ -96,9 +129,25 @@
             -0.15
           ],
           "halfAngle": 9
+        },
+        {
+          "direction": [
+            1.0,
+            0.0,
+            -0.009
+          ],
+          "halfAngle": 12
+        },
+        {
+          "direction": [
+            0,
+            0,
+            1
+          ],
+          "halfAngle": 55
         }
       ],
-      "source": "AP 1480A side/front A-type low dorsal turret; upper game hemisphere with twin-fin keep-out cones."
+      "source": "AP 1480A & Halifax III Card 6 Boulton Paul Type A Mk VIII electro-hydraulic quad .303 dorsal turret (600 rpg / 2400 total, Mk II/III reflector sight, twin D-fin, forward cockpit, and fuselage down-cone cutouts)."
     },
     {
       "name": "tail",
@@ -111,7 +160,7 @@
         "name": ".303 Browning",
         "muzzleVelocity": 744,
         "rpm": 1150,
-        "ammo": 425,
+        "ammo": 2500,
         "damage": 2,
         "dispersion": 0.0045,
         "projectileMass": 0.0113,
@@ -126,23 +175,53 @@
         0.37
       ],
       "azimuth": [
-        116,
-        244
+        90,
+        270
       ],
       "elevation": [
-        -38,
-        48
+        -45,
+        60
       ],
-      "traverse": 48,
-      "elevationRate": 43,
+      "traverse": 35,
+      "elevationRate": 35,
+      "slewAccelDegPerSec2": 140,
       "powered": true,
+      "computingSight": false,
+      "feedKind": "belt",
+      "sightKind": "ReflectorFixed",
+      "turretKit": "BPTypeE",
+      "isOpenSlipstream": false,
+      "startAzimuthDeg": 180,
+      "startElevationDeg": 0,
+      "crewMemberId": "rear_gunner",
+      "planformNormPos": [
+        0.5,
+        0.97
+      ],
       "crew": [
         -12.71,
         0,
         -0.31
       ],
-      "occlusion": [],
-      "source": "AP 1480A side view and Halifax III data card 6; Boulton Paul Type E four-gun position aft of the fins, with an aft-only game sector."
+      "occlusion": [
+        {
+          "direction": [
+            0.18,
+            -0.98,
+            0.04
+          ],
+          "halfAngle": 12
+        },
+        {
+          "direction": [
+            0.18,
+            0.98,
+            0.04
+          ],
+          "halfAngle": 12
+        }
+      ],
+      "source": "AP 1480A & Halifax III Card 6 Boulton Paul Type E Mk II/III electro-hydraulic quad .303 tail turret (2500 rpg / 10000 total via forward port-fuselage boxes & feed assisters, +/-90 deg rear sweep, Mk III reflector sight)."
     }
   ]
 }

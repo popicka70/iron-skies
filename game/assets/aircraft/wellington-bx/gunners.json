@@ -1,5 +1,5 @@
 {
-  "notes": "AI-only defensive mounts for Vickers Wellington B Mk X: Nash & Thompson FN.5 twin .303 nose turret, FN.20 quad .303 tail turret, and port/starboard waist beam .303 Browning positions.",
+  "notes": "Vickers Wellington B Mk X HE239 (NA-Y, 428 Sqn RCAF, 1943-44) defensive turrets (ADR-0054 / Spec 0103). 5-man Bomber Command crew with two powered hydraulic Frazer-Nash turrets (6 x .303 Browning Mk II total): FN.5/FN.5A twin .303 nose (600 rpg / 1200 total) and FN.20/FN.20A quad .303 tail (2500 rpg / 10000 total via mid-fuselage boxes & servo steel tracks). Non-historical waist beam guns removed per AP 2099 / AP 1578.",
   "mounts": [
     {
       "name": "nose",
@@ -25,23 +25,53 @@
         0.13
       ],
       "azimuth": [
-        -75,
-        75
+        -95,
+        95
       ],
       "elevation": [
-        -40,
-        45
+        -45,
+        60
       ],
-      "traverse": 48,
-      "elevationRate": 45,
+      "traverse": 45,
+      "elevationRate": 40,
+      "slewAccelDegPerSec2": 160,
       "powered": true,
+      "computingSight": false,
+      "feedKind": "belt",
+      "sightKind": "ReflectorFixed",
+      "turretKit": "FN5",
+      "isOpenSlipstream": false,
+      "startAzimuthDeg": 0,
+      "startElevationDeg": 0,
+      "crewMemberId": "air_bomber",
+      "planformNormPos": [
+        0.5,
+        0.03
+      ],
       "crew": [
         8.2,
         0.0,
         0.22
       ],
-      "occlusion": [],
-      "source": "Nash & Thompson FN.5 twin .303 powered nose turret."
+      "occlusion": [
+        {
+          "direction": [
+            -0.35,
+            -0.93,
+            0.05
+          ],
+          "halfAngle": 14
+        },
+        {
+          "direction": [
+            -0.35,
+            0.93,
+            0.05
+          ],
+          "halfAngle": 14
+        }
+      ],
+      "source": "AP 2099 / AP 1578 & Frazer-Nash FN.5/FN.5A hydraulic twin .303 nose turret handbook (600 rpg internal armrest boxes, Mk II/III reflector sight, Hercules propeller disc aft-beam cutouts)."
     },
     {
       "name": "tail",
@@ -54,7 +84,7 @@
         "name": ".303 Browning",
         "muzzleVelocity": 744,
         "rpm": 1150,
-        "ammo": 1000,
+        "ammo": 2500,
         "damage": 2,
         "dispersion": 0.0045,
         "projectileMass": 0.0113,
@@ -69,99 +99,61 @@
         0.3
       ],
       "azimuth": [
-        105,
-        255
+        90,
+        270
       ],
       "elevation": [
-        -40,
-        50
+        -45,
+        60
       ],
-      "traverse": 48,
-      "elevationRate": 43,
+      "traverse": 35,
+      "elevationRate": 35,
+      "slewAccelDegPerSec2": 140,
       "powered": true,
+      "computingSight": false,
+      "feedKind": "belt",
+      "sightKind": "ReflectorFixed",
+      "turretKit": "FN20",
+      "isOpenSlipstream": false,
+      "startAzimuthDeg": 180,
+      "startElevationDeg": 0,
+      "crewMemberId": "rear_gunner",
+      "planformNormPos": [
+        0.5,
+        0.97
+      ],
       "crew": [
         -8.3,
         0.0,
         -0.1
       ],
-      "occlusion": [],
-      "source": "Nash & Thompson FN.20 quad .303 powered tail turret."
-    },
-    {
-      "name": "beam_left",
-      "pivot": [
-        -2.1,
-        -0.82,
-        -0.45
+      "occlusion": [
+        {
+          "direction": [
+            0.18,
+            -0.98,
+            0.04
+          ],
+          "halfAngle": 12
+        },
+        {
+          "direction": [
+            0.18,
+            0.98,
+            0.04
+          ],
+          "halfAngle": 12
+        },
+        {
+          "direction": [
+            1.0,
+            0.0,
+            -0.25
+          ],
+          "halfAngle": 16
+        }
       ],
-      "gun": {
-        "name": ".303 Browning",
-        "muzzleVelocity": 744,
-        "rpm": 1150,
-        "ammo": 500,
-        "damage": 2,
-        "dispersion": 0.007,
-        "projectileMass": 0.0113,
-        "beltId": "raf-303-4to1"
-      },
-      "count": 1,
-      "barrelLengthM": 0.55,
-      "azimuth": [
-        -135,
-        -45
-      ],
-      "elevation": [
-        -25,
-        35
-      ],
-      "traverse": 60,
-      "elevationRate": 55,
-      "powered": false,
-      "crew": [
-        -2.1,
-        -0.55,
-        -0.35
-      ],
-      "occlusion": [],
-      "source": "Port waist beam flexible .303 Browning."
-    },
-    {
-      "name": "beam_right",
-      "pivot": [
-        -2.1,
-        0.82,
-        -0.45
-      ],
-      "gun": {
-        "name": ".303 Browning",
-        "muzzleVelocity": 744,
-        "rpm": 1150,
-        "ammo": 500,
-        "damage": 2,
-        "dispersion": 0.007,
-        "projectileMass": 0.0113,
-        "beltId": "raf-303-4to1"
-      },
-      "count": 1,
-      "barrelLengthM": 0.55,
-      "azimuth": [
-        45,
-        135
-      ],
-      "elevation": [
-        -25,
-        35
-      ],
-      "traverse": 60,
-      "elevationRate": 55,
-      "powered": false,
-      "crew": [
-        -2.1,
-        0.55,
-        -0.35
-      ],
-      "occlusion": [],
-      "source": "Starboard waist beam flexible .303 Browning."
+      "source": "AP 2099 / AP 1578 & Frazer-Nash FN.20/FN.20A hydraulic quad .303 tail turret handbook (2500 rpg / 10000 total via mid-fuselage boxes & servo steel tracks, +/-90 deg overhang sweep, Mk III reflector sight, tall single fin & tailplane cutouts)."
     }
   ]
 }

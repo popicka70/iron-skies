@@ -1773,6 +1773,203 @@ def print_bounds(exterior):
         ))
 
 
+def _extract_islands_by_bbox(src, pred, new_name, exterior):
+    """Move connected face islands matching `pred(mn, mx)` out of `src` into a new single-material mesh."""
+    if src is None or src.type != "MESH" or not src.data.polygons:
+        return None
+    bm = bmesh.new()
+    bm.from_mesh(src.data)
+    mw = src.matrix_world
+    mwi = mw.inverted()
+    bm.transform(mw)
+    seen = set()
+    keep_idx = set()
+    bm.faces.ensure_lookup_table()
+    for f in bm.faces:
+        if f in seen:
+            continue
+        st = [f]
+        seen.add(f)
+        comp = []
+        while st:
+            cur = st.pop()
+            comp.append(cur)
+            for e in cur.edges:
+                for lf in e.link_faces:
+                    if lf not in seen:
+                        seen.add(lf)
+                        st.append(lf)
+        vs = [v.co for fc in comp for v in fc.verts]
+        mn = Vector((min(v.x for v in vs), min(v.y for v in vs), min(v.z for v in vs)))
+        mx = Vector((max(v.x for v in vs), max(v.y for v in vs), max(v.z for v in vs)))
+        if pred(mn, mx):
+            keep_idx.update(fc.index for fc in comp)
+    if not keep_idx:
+        bm.free()
+        return None
+
+    bm_ext = bmesh.new()
+    bm_ext.from_mesh(src.data)
+    bm_ext.transform(mw)
+    bm_ext.faces.ensure_lookup_table()
+    drop_ext = [f for f in bm_ext.faces if f.index not in keep_idx]
+    if drop_ext:
+        bmesh.ops.delete(bm_ext, geom=drop_ext, context="FACES")
+    orph_ext = [v for v in bm_ext.verts if not v.link_faces]
+    if orph_ext:
+        bmesh.ops.delete(bm_ext, geom=orph_ext, context="VERTS")
+    me_ext = bpy.data.meshes.new(new_name)
+    bm_ext.to_mesh(me_ext)
+    bm_ext.free()
+    me_ext.update()
+    obj_ext = bpy.data.objects.new(new_name, me_ext)
+    exterior.objects.link(obj_ext)
+    for m in src.data.materials:
+        obj_ext.data.materials.append(m)
+    for poly in me_ext.polygons:
+        poly.use_smooth = True
+    assign_fast_uvs([obj_ext])
+
+    drop_src = [f for f in bm.faces if f.index in keep_idx]
+    bmesh.ops.delete(bm, geom=drop_src, context="FACES")
+    orph_src = [v for v in bm.verts if not v.link_faces]
+    if orph_src:
+        bmesh.ops.delete(bm, geom=orph_src, context="VERTS")
+    bm.transform(mwi)
+    bm.to_mesh(src.data)
+    bm.free()
+    src.data.update()
+    return obj_ext
+
+
+def _turret_empty(name, location, exterior, parent=None, rot=(0.0, 0.0, 0.0)):
+    from mathutils import Matrix
+    obj = bpy.data.objects.new(name, None)
+    obj.empty_display_type = "PLAIN_AXES"
+    obj.empty_display_size = 0.25
+    obj.location = location
+    obj.rotation_euler = rot
+    exterior.objects.link(obj)
+    if parent is not None:
+        obj.parent = parent
+        obj.matrix_parent_inverse = Matrix.Identity(4)
+    bpy.context.view_layer.update()
+    return obj
+
+
+def _attach_local(obj, parent):
+    from mathutils import Matrix
+    if obj is None:
+        return
+    bpy.context.view_layer.update()
+    local_xf = parent.matrix_world.inverted() @ obj.matrix_world
+    obj.data.transform(local_xf)
+    obj.data.update()
+    obj.parent = parent
+    obj.matrix_parent_inverse = Matrix.Identity(4)
+    obj.location = (0.0, 0.0, 0.0)
+    obj.rotation_euler = (0.0, 0.0, 0.0)
+    obj.scale = (1.0, 1.0, 1.0)
+    bpy.context.view_layer.update()
+
+
+def articulate_exterior_turrets(exterior):
+    """Split Halifax Series IA Perspex nose Vickers K, Boulton Paul Type A dorsal,
+    Boulton Paul Type E tail & bomb-aimer blister into Spec 0095/0102 contract nodes,
+    preserving flight-deck cockpit cutaways & 4K airframe UVs.
+    """
+    if bpy.data.objects.get("ExteriorHideCap_nose") is not None:
+        return
+    g_glass = bpy.data.objects.get("ExteriorGlass")
+    g_opt = bpy.data.objects.get("ExteriorOpticalGlass")
+    g_frame = bpy.data.objects.get("ExteriorFrame")
+    g_gun = bpy.data.objects.get("ExteriorGunMetal")
+    g_dark = bpy.data.objects.get("ExteriorCockpitDark")
+    g_leath = bpy.data.objects.get("ExteriorLeather")
+    g_strut = bpy.data.objects.get("ExteriorMetalStrut")
+    g_hub = bpy.data.objects.get("ExteriorMetalHub")
+    g_int = bpy.data.objects.get("ExteriorInterior")
+
+    # 1. Series IA Nose Flexible Vickers K (pivot Body [7.64, 0.0, 0.25] -> Blender (0.0, 7.64, -0.25))
+    hide_nose = _turret_empty("ExteriorHideCap_nose", (0.0, 7.64, -0.25), exterior)
+    yaw_nose = _turret_empty("ExteriorTurretYaw_nose", (0.0, 0.0, 0.0), exterior, parent=hide_nose, rot=(0.0, 0.0, 0.0))
+    pitch_nose = _turret_empty("ExteriorTurretPitch_nose", (0.0, 0.0, 0.0), exterior, parent=yaw_nose)
+    _attach_local(
+        _extract_islands_by_bbox(g_frame, lambda mn, mx: mn.y > 8.00 and mn.z > -0.45 and mx.z < -0.05, "NoseGunBallSocket", exterior),
+        hide_nose,
+    )
+    _attach_local(_extract_islands_by_bbox(g_gun, lambda mn, mx: mn.y > 7.00, "NoseVickersGuns", exterior), pitch_nose)
+    _attach_local(_extract_islands_by_bbox(g_hub, lambda mn, mx: mn.y > 7.00, "NoseVickersPanHub", exterior), pitch_nose)
+
+    # 2. Series IA Blown Perspex Nose Blister & Prone Bomb-Aimer Interior (ExteriorHideCap_bombardier)
+    hide_bomb = _turret_empty("ExteriorHideCap_bombardier", (0.0, 7.56, -0.48), exterior)
+    for src, pred, nm in (
+        (g_glass, lambda mn, mx: mn.y > 7.00, "PerspexNoseBlister"),
+        (g_opt,   lambda mn, mx: mn.y > 7.00, "BombAimerOpticalPane"),
+        (g_frame, lambda mn, mx: mn.y > 7.00, "PerspexNoseFrame"),
+        (g_dark,  lambda mn, mx: mn.y > 7.00, "BombAimerDark"),
+        (g_int,   lambda mn, mx: mn.y > 7.00, "BombAimerFloor"),
+        (g_leath, lambda mn, mx: mn.y > 7.00, "BombAimerCushion"),
+        (g_strut, lambda mn, mx: mn.y > 7.00, "BombsightPost"),
+    ):
+        _attach_local(_extract_islands_by_bbox(src, pred, nm, exterior), hide_bomb)
+
+    # 3. Boulton Paul Type A Dorsal Turret (pivot Body [-3.25, 0.0, -1.48] -> Blender (0.0, -3.25, +1.48), rest guns +Y)
+    hide_dor = _turret_empty("ExteriorHideCap_dorsal", (0.0, -3.25, 1.48), exterior)
+    yaw_dor = _turret_empty("ExteriorTurretYaw_dorsal", (0.0, 0.0, 0.0), exterior, parent=hide_dor, rot=(0.0, 0.0, 0.0))
+    pitch_dor = _turret_empty("ExteriorTurretPitch_dorsal", (0.0, 0.0, 0.0), exterior, parent=yaw_dor)
+    dor_pred = lambda mn, mx: -4.15 < mn.y and mx.y < -2.30 and mn.z > 1.15
+    for src, nm, dst in (
+        (g_glass, "DorsalTurretGlass", yaw_dor),
+        (g_frame, "DorsalTurretFrame", yaw_dor),
+        (g_strut, "DorsalTurretBase", yaw_dor),
+        (g_dark,  "DorsalTurretCradle", yaw_dor),
+        (g_leath, "DorsalGunnerHead", yaw_dor),
+        (g_gun,   "DorsalTurretGuns", pitch_dor),
+    ):
+        _attach_local(_extract_islands_by_bbox(src, dor_pred, nm, exterior), dst)
+
+    # 4. Boulton Paul Type E Tail Turret (pivot Body [-12.92, 0.0, -0.45] -> Blender (0.0, -12.92, +0.45), az0 = 180 deg)
+    hide_tail = _turret_empty("ExteriorHideCap_tail", (0.0, -12.92, 0.45), exterior)
+    yaw_tail = _turret_empty("ExteriorTurretYaw_tail", (0.0, 0.0, 0.0), exterior, parent=hide_tail, rot=(0.0, 0.0, -math.pi))
+    pitch_tail = _turret_empty("ExteriorTurretPitch_tail", (0.0, 0.0, 0.0), exterior, parent=yaw_tail)
+    _attach_local(_extract_islands_by_bbox(g_dark, lambda mn, mx: -12.40 < mn.y and mx.y < -12.20, "TailTurretBulkhead", exterior), hide_tail)
+    for src, pred, nm, dst in (
+        (g_glass, lambda mn, mx: mx.y < -12.30, "TailTurretGlass", yaw_tail),
+        (g_frame, lambda mn, mx: mx.y < -12.30, "TailTurretFrame", yaw_tail),
+        (g_dark,  lambda mn, mx: mx.y < -12.40, "TailTurretCradle", yaw_tail),
+        (g_leath, lambda mn, mx: mx.y < -12.30, "TailGunnerHead", yaw_tail),
+        (g_gun,   lambda mn, mx: mx.y < -12.30, "TailTurretGuns", pitch_tail),
+    ):
+        _attach_local(_extract_islands_by_bbox(src, pred, nm, exterior), dst)
+
+    for obj in (g_opt, g_gun):
+        if obj is not None and len(obj.data.polygons) == 0:
+            bpy.data.objects.remove(obj, do_unlink=True)
+
+
+def update_turrets_from_blend():
+    """Update saved `halifax-b3.blend` with Spec 0102 articulated exterior turrets,
+    preserving shipped 4K packed airframe textures & UVs, and export `halifax-b3_lod0.glb`.
+    """
+    root = Path(__file__).resolve().parents[2]
+    blend_path = str(root / "art/aircraft" / ID / f"{ID}.blend")
+    glb_path = str(root / "game/assets/aircraft" / ID / "model" / f"{ID}_lod0.glb")
+    bpy.ops.wm.open_mainfile(filepath=blend_path)
+    exterior = bpy.data.collections.get("EXTERIOR") or bpy.context.scene.collection
+    articulate_exterior_turrets(exterior)
+    bpy.context.preferences.filepaths.save_version = 0
+    bpy.ops.wm.save_as_mainfile(filepath=blend_path)
+    objects = collection_objects(exterior)
+    export_glb(glb_path, objects)
+    total_tris = 0
+    for obj in objects:
+        if obj.type == "MESH":
+            obj.data.calc_loop_triangles()
+            total_tris += len(obj.data.loop_triangles)
+    print(f"[halifax-b3] updated turrets from blend -> {glb_path} ({total_tris:,} tris)")
+
+
 def main():
     root = Path(__file__).resolve().parents[2]
     model = root / "game/assets/aircraft" / ID / "model"
@@ -1795,6 +1992,7 @@ def main():
         print_bounds(exterior)
 
     consolidate(exterior, mats)
+    articulate_exterior_turrets(exterior)
     objects = collection_objects(exterior)
     painted = textured_objects(objects, "airframe")
 
@@ -1859,4 +2057,8 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    cli_args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+    if "--update-turrets-from-blend" in cli_args:
+        update_turrets_from_blend()
+    else:
+        main()

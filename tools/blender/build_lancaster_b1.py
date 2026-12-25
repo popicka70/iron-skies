@@ -2057,6 +2057,206 @@ def print_bounds(exterior):
         ))
 
 
+def _extract_islands_by_bbox(src, pred, new_name, exterior):
+    """Move connected face islands matching `pred(mn, mx)` out of `src` into a new single-material mesh."""
+    if src is None or src.type != "MESH" or not src.data.polygons:
+        return None
+    bm = bmesh.new()
+    bm.from_mesh(src.data)
+    mw = src.matrix_world
+    mwi = mw.inverted()
+    bm.transform(mw)
+    seen = set()
+    keep_idx = set()
+    bm.faces.ensure_lookup_table()
+    for f in bm.faces:
+        if f in seen:
+            continue
+        st = [f]
+        seen.add(f)
+        comp = []
+        while st:
+            cur = st.pop()
+            comp.append(cur)
+            for e in cur.edges:
+                for lf in e.link_faces:
+                    if lf not in seen:
+                        seen.add(lf)
+                        st.append(lf)
+        vs = [v.co for fc in comp for v in fc.verts]
+        mn = Vector((min(v.x for v in vs), min(v.y for v in vs), min(v.z for v in vs)))
+        mx = Vector((max(v.x for v in vs), max(v.y for v in vs), max(v.z for v in vs)))
+        if pred(mn, mx):
+            keep_idx.update(fc.index for fc in comp)
+    if not keep_idx:
+        bm.free()
+        return None
+
+    bm_ext = bmesh.new()
+    bm_ext.from_mesh(src.data)
+    bm_ext.transform(mw)
+    bm_ext.faces.ensure_lookup_table()
+    drop_ext = [f for f in bm_ext.faces if f.index not in keep_idx]
+    if drop_ext:
+        bmesh.ops.delete(bm_ext, geom=drop_ext, context="FACES")
+    orph_ext = [v for v in bm_ext.verts if not v.link_faces]
+    if orph_ext:
+        bmesh.ops.delete(bm_ext, geom=orph_ext, context="VERTS")
+    me_ext = bpy.data.meshes.new(new_name)
+    bm_ext.to_mesh(me_ext)
+    bm_ext.free()
+    me_ext.update()
+    obj_ext = bpy.data.objects.new(new_name, me_ext)
+    exterior.objects.link(obj_ext)
+    for m in src.data.materials:
+        obj_ext.data.materials.append(m)
+    for poly in me_ext.polygons:
+        poly.use_smooth = True
+    assign_fast_uvs([obj_ext])
+
+    drop_src = [f for f in bm.faces if f.index in keep_idx]
+    bmesh.ops.delete(bm, geom=drop_src, context="FACES")
+    orph_src = [v for v in bm.verts if not v.link_faces]
+    if orph_src:
+        bmesh.ops.delete(bm, geom=orph_src, context="VERTS")
+    bm.transform(mwi)
+    bm.to_mesh(src.data)
+    bm.free()
+    src.data.update()
+    return obj_ext
+
+
+def _turret_empty(name, location, exterior, parent=None, rot=(0.0, 0.0, 0.0)):
+    from mathutils import Matrix
+    obj = bpy.data.objects.new(name, None)
+    obj.empty_display_type = "PLAIN_AXES"
+    obj.empty_display_size = 0.25
+    obj.location = location
+    obj.rotation_euler = rot
+    exterior.objects.link(obj)
+    if parent is not None:
+        obj.parent = parent
+        obj.matrix_parent_inverse = Matrix.Identity(4)
+    bpy.context.view_layer.update()
+    return obj
+
+
+def _attach_local(obj, parent):
+    from mathutils import Matrix
+    if obj is None:
+        return
+    bpy.context.view_layer.update()
+    local_xf = parent.matrix_world.inverted() @ obj.matrix_world
+    obj.data.transform(local_xf)
+    obj.data.update()
+    obj.parent = parent
+    obj.matrix_parent_inverse = Matrix.Identity(4)
+    obj.location = (0.0, 0.0, 0.0)
+    obj.rotation_euler = (0.0, 0.0, 0.0)
+    obj.scale = (1.0, 1.0, 1.0)
+    bpy.context.view_layer.update()
+
+
+def articulate_exterior_turrets(exterior):
+    """Split Lancaster FN.5 nose, FN.50 mid-upper, FN.20 tail & lower bomb-aimer blister
+    into Spec 0095/0101 animated contract nodes (`ExteriorHideCap_*` / `ExteriorTurretYaw_*`
+    / `ExteriorTurretPitch_*`), preserving flight-deck cockpit cutaways & airframe UVs.
+    """
+    if bpy.data.objects.get("ExteriorHideCap_nose") is not None:
+        return
+    g_glass = bpy.data.objects.get("ExteriorGlass")
+    g_opt = bpy.data.objects.get("ExteriorOpticalGlass")
+    g_frame = bpy.data.objects.get("ExteriorFrame")
+    g_gun = bpy.data.objects.get("ExteriorGunMetal")
+    g_dark = bpy.data.objects.get("ExteriorCockpitDark")
+    g_leath = bpy.data.objects.get("ExteriorLeather")
+    g_strut = bpy.data.objects.get("ExteriorMetalStrut")
+    g_int = bpy.data.objects.get("ExteriorInterior")
+
+    # 1. FN.5 Nose Turret (pivot Body [6.37, 0.0, -0.35] -> Blender (0.0, 6.37, +0.35), az0 = 0 deg)
+    hide_nose = _turret_empty("ExteriorHideCap_nose", (0.0, 6.37, 0.35), exterior)
+    yaw_nose = _turret_empty("ExteriorTurretYaw_nose", (0.0, 0.0, 0.0), exterior, parent=hide_nose, rot=(0.0, 0.0, 0.0))
+    pitch_nose = _turret_empty("ExteriorTurretPitch_nose", (0.0, 0.0, 0.0), exterior, parent=yaw_nose)
+    for src, pred, nm, dst in (
+        (g_glass, lambda mn, mx: mn.y > 5.50 and mn.z > -0.15, "NoseTurretGlass", yaw_nose),
+        (g_frame, lambda mn, mx: mn.y > 5.50 and mx.z > 0.05, "NoseTurretFrame", yaw_nose),
+        (g_strut, lambda mn, mx: mn.y > 5.50 and mn.z > -0.20, "NoseTurretBase", yaw_nose),
+        (g_dark,  lambda mn, mx: mn.y > 5.80 and mn.z > 0.0,   "NoseTurretCradle", yaw_nose),
+        (g_leath, lambda mn, mx: mn.y > 5.80 and mn.z > 0.0,   "NoseGunnerHead", yaw_nose),
+        (g_gun,   lambda mn, mx: mn.y > 5.50,                  "NoseTurretGuns", pitch_nose),
+    ):
+        _attach_local(_extract_islands_by_bbox(src, pred, nm, exterior), dst)
+
+    # 2. FN.50 Mid-Upper Turret (pivot Body [-6.57, 0.0, -1.95] -> Blender (0.0, -6.57, +1.95), az0 = 180 deg)
+    hide_mid = _turret_empty("ExteriorHideCap_mid_upper", (0.0, -6.57, 1.95), exterior)
+    yaw_mid = _turret_empty("ExteriorTurretYaw_mid_upper", (0.0, 0.0, 0.0), exterior, parent=hide_mid, rot=(0.0, 0.0, -math.pi))
+    pitch_mid = _turret_empty("ExteriorTurretPitch_mid_upper", (0.0, 0.0, 0.0), exterior, parent=yaw_mid)
+    mid_pred = lambda mn, mx: -7.85 < mn.y and mx.y < -5.80 and mn.z > 1.40
+    for src, nm, dst in (
+        (g_glass, "MidUpperTurretGlass", yaw_mid),
+        (g_frame, "MidUpperTurretFrame", yaw_mid),
+        (g_strut, "MidUpperTurretBase", yaw_mid),
+        (g_dark,  "MidUpperTurretCradle", yaw_mid),
+        (g_leath, "MidUpperGunnerHead", yaw_mid),
+        (g_gun,   "MidUpperTurretGuns", pitch_mid),
+    ):
+        _attach_local(_extract_islands_by_bbox(src, mid_pred, nm, exterior), dst)
+
+    # 3. FN.20 Tail Turret (pivot Body [-13.33, 0.0, 0.18] -> Blender (0.0, -13.33, -0.18), az0 = 180 deg)
+    hide_tail = _turret_empty("ExteriorHideCap_tail", (0.0, -13.33, -0.18), exterior)
+    yaw_tail = _turret_empty("ExteriorTurretYaw_tail", (0.0, 0.0, 0.0), exterior, parent=hide_tail, rot=(0.0, 0.0, -math.pi))
+    pitch_tail = _turret_empty("ExteriorTurretPitch_tail", (0.0, 0.0, 0.0), exterior, parent=yaw_tail)
+    _attach_local(_extract_islands_by_bbox(g_dark, lambda mn, mx: -12.80 < mn.y and mx.y < -12.60, "TailTurretBulkhead", exterior), hide_tail)
+    for src, pred, nm, dst in (
+        (g_glass, lambda mn, mx: mx.y < -12.60, "TailTurretGlass", yaw_tail),
+        (g_frame, lambda mn, mx: mx.y < -12.60, "TailTurretFrame", yaw_tail),
+        (g_dark,  lambda mn, mx: mx.y < -12.80, "TailTurretCradle", yaw_tail),
+        (g_leath, lambda mn, mx: mx.y < -12.60, "TailGunnerHead", yaw_tail),
+        (g_gun,   lambda mn, mx: mx.y < -12.60, "TailTurretGuns", pitch_tail),
+    ):
+        _attach_local(_extract_islands_by_bbox(src, pred, nm, exterior), dst)
+
+    # 4. Lower Bomb-Aimer Nose Blister & NoseTurretDeck (ExteriorHideCap_bombardier)
+    hide_bomb = _turret_empty("ExteriorHideCap_bombardier", (0.0, 6.21, -0.74), exterior)
+    for src, pred, nm in (
+        (g_glass, lambda mn, mx: mn.y > 5.50 and mx.z < 0.0,   "BombAimerBlister"),
+        (g_opt,   lambda mn, mx: mn.y > 5.50,                  "BombAimerOpticalPane"),
+        (g_frame, lambda mn, mx: mn.y > 5.50 and mx.z <= 0.05, "BombAimerNoseFrame"),
+        (g_dark,  lambda mn, mx: mn.y > 5.50 and mn.z < 0.0,   "BombAimerDark"),
+        (g_int,   lambda mn, mx: mn.y > 5.50,                  "BombAimerFloor"),
+        (g_leath, lambda mn, mx: mn.y > 5.50 and mx.z < 0.0,   "BombAimerCushion"),
+        (g_strut, lambda mn, mx: mn.y > 5.50 and mx.z < -0.50, "BombsightPost"),
+    ):
+        _attach_local(_extract_islands_by_bbox(src, pred, nm, exterior), hide_bomb)
+
+    # Clean up any source Exterior* meshes emptied by extraction
+    for obj in (g_opt, g_gun):
+        if obj is not None and len(obj.data.polygons) == 0:
+            bpy.data.objects.remove(obj, do_unlink=True)
+
+
+def update_turrets_from_blend():
+    """Update saved `lancaster-b1.blend` with Spec 0101 articulated exterior turrets,
+    preserving shipped 4K packed airframe textures & UVs, and export `lancaster-b1_lod0.glb`.
+    """
+    root = Path(__file__).resolve().parents[2]
+    blend_path = str(root / "art/aircraft" / ID / f"{ID}.blend")
+    glb_path = str(root / "game/assets/aircraft" / ID / "model" / f"{ID}_lod0.glb")
+    bpy.ops.wm.open_mainfile(filepath=blend_path)
+    exterior = bpy.data.collections.get("EXTERIOR") or bpy.context.scene.collection
+    articulate_exterior_turrets(exterior)
+    bpy.context.preferences.filepaths.save_version = 0
+    bpy.ops.wm.save_as_mainfile(filepath=blend_path)
+    objects = collection_objects(exterior)
+    export_glb(glb_path, objects)
+    total_tris = 0
+    for obj in objects:
+        if obj.type == "MESH":
+            obj.data.calc_loop_triangles()
+            total_tris += len(obj.data.loop_triangles)
+    print(f"[lancaster-b1] updated turrets from blend -> {glb_path} ({total_tris:,} tris)")
+
+
 def main():
     root = Path(__file__).resolve().parents[2]
     model = root / "game/assets/aircraft" / ID / "model"
@@ -2082,6 +2282,7 @@ def main():
         print_bounds(exterior)
 
     consolidate(exterior, mats)
+    articulate_exterior_turrets(exterior)
     objects = collection_objects(exterior)
     painted = textured_objects(objects, "airframe")
 
@@ -2147,4 +2348,8 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    cli_args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+    if "--update-turrets-from-blend" in cli_args:
+        update_turrets_from_blend()
+    else:
+        main()
