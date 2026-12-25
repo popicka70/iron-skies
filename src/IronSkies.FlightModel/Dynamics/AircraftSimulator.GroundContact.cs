@@ -5,12 +5,6 @@ namespace IronSkies.FlightModel.Aircraft;
 
 public sealed partial class AircraftSimulator
 {
-    /// <summary>
-    /// Turns the structure collision test off. For trimming a new aircraft on a worker thread, where the
-    /// shared obstacle field must not be queried. Never set while the aircraft is flown.
-    /// </summary>
-    public bool ObstacleCheckSuspended { get; set; }
-
     private const double BumpStopTravelFraction = 0.25;
 
     // Ground-contact impact and gear overload constants (ADR-0017 §1, spec 0027 phases 2-4).
