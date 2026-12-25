@@ -6,8 +6,9 @@ canopy_objects = ["Canopy", "CanopyHoodGlass"]
 hull_objects = ["FuselageFront", "FuselageCenter", "FuselageRear", "Canopy", "CanopyHoodGlass", "CanopyHoodFrame"]
 
 [glazing]
-objects = ["HoodPane", "QuarterPanes", "ArmourPane"]
-mount_pairs = [["HoodPane", "ArmourPane"], ["QuarterPanes", "ArmourPane"], ["HoodPane", "QuarterPanes"]]
+# Joined panes are measured per authored part (e.g. "QuarterPanes.001"), so the names need the wildcard.
+objects = ["HoodPane*", "QuarterPanes*", "ArmourPane*"]
+mount_pairs = [["HoodPane*", "ArmourPane*"], ["QuarterPanes*", "ArmourPane*"], ["HoodPane*", "QuarterPanes*"]]
 
 [frames]
 objects = ["Straight Erla bow*", "Erla sill rail*", "Windscreen armour channel*", "Windscreen quarter base*", "Roof seam*", "Bow seal*", "Starboard hinge bearing*"]
@@ -22,6 +23,9 @@ whitelist = { "ReflectorPane*" = "reflector glass is carried by the Revi posts",
 intrusion_objects = ["ExteriorStatic"]
 intrusion_box = { min_m = [-0.34, -0.64, 0.00], max_m = [0.34, 0.68, 0.80] }
 penetration_exceptions = { "CabinShadow*" = "non-visible shadow proxy" }
+
+[see_through]
+deck_objects = ["Forward cowl deck bridge"]
 
 [pilot]
 eye_m = [0.0, -0.05, 0.72]
