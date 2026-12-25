@@ -1,6 +1,6 @@
 # 0104 — Heinkel He 111 H-16 Non-Pilot Crew & Gunner Stations
 
-**Status:** proposed
+**Status:** done
 **Updated:** 2026-12-25
 **Area:** aircraft data, combat, cameras, rendering, art, audio
 
@@ -103,11 +103,11 @@ and `crew.json` links `bombardier` to `crew_observer` (`RequiresLeavingPilotSeat
 
 ## Plan
 
-1. [ ] Add `20mm-mgff-*` cartridges and `lw-mgff` belt to `game/assets/weapons/ammunition.json` with unit tests verifying ballistics/drag/self-destruct.
-2. [ ] Update `game/assets/aircraft/he111-h16/gunners.json` (and crew metadata) to authentic H-16 armament (`MG FF/M` `30-rd` drum, `MG 131` `1,000`, `MG 81Z` `850` rpg, waist `MG 81` `500`), arcs, slew rates, sights, and dorsal tail-fin / ventral belly occlusion cones.
-3. [ ] Update `tools/blender/build_he111.py` to carve waist windows, export articulated `Turret_*`/`Gun_*`/`Muzzle_*` nodes, and separate hideable exterior dummy heads/caps; rebuild `he111-h16_lod0.glb` under `flock /tmp/iron-skies-blender.lock` and reimport.
-4. [ ] Author `tools/blender/build_he111_stations.py` and generate `he111-h16_stations.glb` covering all 5 *Stände* + unobstructed prone starboard `Lotfe 7C` bombardier compartment; wire into `AircraftVisual.SetActiveCrewStation` and `BombardierCameraRig`.
-5. [ ] Run live GPU visual verification across all 6 non-pilot stations (tracking + RMB ADS + `30-rd` drum reload + dorsal fin cutout + bombardier + chase turret articulation) and pass full gates.
+1. [x] Add `20mm-mgff-*` cartridges and `lw-mgff` belt to `game/assets/weapons/ammunition.json` with unit tests verifying ballistics/drag/self-destruct.
+2. [x] Update `game/assets/aircraft/he111-h16/gunners.json` (and crew metadata) to authentic H-16 armament (`MG FF/M` `30-rd` drum, `MG 131` `1,000`, `MG 81Z` `850` rpg, waist `MG 81` `500`), arcs, slew rates, sights, and dorsal tail-fin / ventral belly occlusion cones.
+3. [x] Update `tools/blender/build_he111.py` to carve waist windows, export articulated `Turret_*`/`Gun_*`/`Muzzle_*` nodes, and separate hideable exterior dummy heads/caps; rebuild `he111-h16_lod0.glb` under `flock /tmp/iron-skies-blender.lock` and reimport.
+4. [x] Author `tools/blender/build_he111_h16_stations.py` and generate `he111-h16_stations.glb` covering all 5 *Stände* + unobstructed prone starboard `Lotfe 7C` bombardier compartment; wire into `AircraftVisual.SetActiveCrewStation` and `BombardierCameraRig`.
+5. [x] Run live GPU visual verification across all 6 non-pilot stations (tracking + RMB ADS + `30-rd` drum reload + dorsal fin cutout + bombardier + chase turret articulation) and pass full gates.
 
 ## Acceptance and verification
 
@@ -153,10 +153,9 @@ Expected results:
 
 ## Remaining work
 
-1. Wait for [Spec 0095](0095-non-pilot-crew-stations-core.md) core schema, drum reload, and
-   `gunner_station_kit.py` to land.
-2. Execute Plan steps 1–5 on `feature/0104-he111-h16-non-pilot-stations`.
+- None (all 6 non-pilot stations delivered, `he111-h16_stations.glb` = `881.1 KB` / `17,052` tris, authentic `MG FF/M` / `MG 131` / `MG 81Z` / `MG 81` suite, carved waist windows, unobstructed single-ring `Lotfe 7C` bombardier view, Round 2 live GPU QA PASS).
 
 ## Changelog
 
 - 2026-12-25 — draft — Initial specification created from ADR-0046 and ADR-0055.
+- 2026-12-25 — `feature/0096-0108-fleet-stations` — Completed Steps 1–5 (`20mm-mgff`/`lw-mgff` ammo, ADR-0055 armament/crew manifest, carved waist windows + exterior `BombSightOptical*` hide cap, `he111-h16_stations.glb`, Round 2 live GPU QA PASS); marked **done**.

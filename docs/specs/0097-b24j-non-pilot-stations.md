@@ -1,6 +1,6 @@
 # 0097 — Consolidated B-24J Liberator Non-Pilot Crew and Gunner Stations
 
-**Status:** proposed
+**Status:** done
 **Updated:** 2026-12-25
 **Area:** aircraft data, combat, rendering, art, camera, tools
 
@@ -104,23 +104,23 @@ All `6` mounts use `.50 M2` (`870 m/s`, `800 rpm`, `0.046 kg`, `beltId: "usaaf-5
 
 ## Plan
 
-1. [ ] **Update `b24j/gunners.json`, optional `b24j/crew.json`, and `b24j/bombing.json`:**
+1. [x] **Update `b24j/gunners.json`, optional `b24j/crew.json`, and `b24j/bombing.json`:**
    - Apply exact 10-man `CrewMemberId` map, `ball` `computingSight: true` (`sperry-k4`), corrected
      A-6B/Martin/Sperry arcs, slew rates, AN 01-5E ammo capacities, and twin-fin occlusion cones.
    - Set `b24j/bombing.json` `hasExteriorCutout: true` once the exterior nose cutout lands.
-2. [ ] **Upgrade exterior `tools/blender/build_b24j.py` (`b24j_lod0.glb`) & `BallTurretLift` sync:**
+2. [x] **Upgrade exterior `tools/blender/build_b24j.py` (`b24j_lod0.glb`) & `BallTurretLift` sync:**
    - Separate articulated `ExteriorTurretYaw_<id>` / `ExteriorTurretPitch_<id>` nodes and
      `ExteriorHideCap_<id>` tags for all 6 mounts, carve bombardier nose and waist openings, make
      `BallTurret` double-sided, rebuild under `flock`, reimport, and wire `BallTurretLift` offset +
      stowed-gear firing lockout into `GunnerCameraRig` & `GunnerSystem`.
-3. [ ] **Build hero first-person stations (`tools/blender/build_b24j_stations.py` → `b24j_stations.glb`):**
+3. [x] **Build hero first-person stations (`tools/blender/build_b24j_stations.py` → `b24j_stations.glb`):**
    - Author all 7 non-pilot station interiors via `gunner_station_kit.py` (fixing empty-air bombardier
      and culled ball views), bake PBR textures, and reimport.
-4. [ ] **Wire `b24j` station rendering, K-4 ball sight & autopilot handoff:**
+4. [x] **Wire `b24j` station rendering, K-4 ball sight & autopilot handoff:**
    - Connect `b24j_stations.glb` to `GunnerVisual`, `BombardierCameraRig`, and
      `AircraftVisual.SetActiveCrewStation`; verify gear-retracted vs gear-extended ball turret state
      and Spec 0069 auto-level handoff.
-5. [ ] **Live GPU visual verification across all 7 stations + gear stowage check & gate sweep:**
+5. [x] **Live GPU visual verification across all 7 stations + gear stowage check & gate sweep:**
    - Capture every station (compartment + ADS), bombardier nose, ball turret deployed vs retracted,
      and exterior chase with slewing turrets; verify all gates pass.
 
@@ -161,9 +161,9 @@ Expected:
 
 ## Remaining Work
 
-1. Complete [Spec 0095](0095-non-pilot-crew-stations-core.md) core runtime, kit, and autopilot handoff.
-2. Execute Plan steps 1–5 for `b24j` on a feature branch and visually sign off all 7 stations.
+- None (all 7 non-pilot stations delivered, `b24j_stations.glb` = `1.23 MiB` / `25,230` tris, `b24j_lod0.glb` = `49,727` tris, carved belly/chin/waist apertures, live `BallTurretLift` sync, Round 2 live GPU QA PASS across `ball`, carved `bombardier` chin bay, `waist_l`, `nose`, `top`, `tail`). Low-priority cosmetic polish: widen rectangular interior waist-wall flanges slightly to seal thin extreme-edge peripheral sky slivers.
 
 ## Changelog
 
 - 2026-12-25 — proposed — Initial per-aircraft non-pilot crew & gunner stations spec for `b24j` implementing ADR-0046 and ADR-0048.
+- 2026-12-25 — `feature/0096-0108-fleet-stations` — Completed all 7 stations (`b24j_stations.glb`, carved exterior apertures, articulated turrets + `BallTurretLift`, ADR-0048 data/crew manifest, Round 2 live GPU QA PASS); marked **done**.

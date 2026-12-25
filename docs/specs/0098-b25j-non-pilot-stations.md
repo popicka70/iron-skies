@@ -1,6 +1,6 @@
 # 0098 — North American B-25J Mitchell Non-Pilot Crew and Gunner Stations
 
-**Status:** proposed
+**Status:** done
 **Updated:** 2026-12-25
 **Area:** aircraft data, combat, rendering, art, camera, tools
 
@@ -106,25 +106,25 @@ stations set `RequiresLeavingPilotSeat = true`.
 
 ## Plan
 
-1. [ ] **Update `b25j/gunners.json` (and optional `b25j/crew.json`):**
+1. [x] **Update `b25j/gunners.json` (and optional `b25j/crew.json`):**
    - Apply 6-man `CrewMemberId` linkage (`bombardier` -> `bombardier` + `nose`; `radio_operator` ->
      `waist_l` + `waist_r`), flip `top` `computingSight: false`, set Bendix `33/33°/s` slew, widen
      Bell M-7 `tail` to `[133, 227]` / `[-45, 45]` and `600 rpg`, raise `nose` to `300 rpg`, and add
      twin-fin/cockpit/tailplane occlusion cones.
-2. [ ] **Upgrade exterior `tools/blender/build_b25j.py` (`b25j_lod0.glb`) & `AircraftVisual`:**
+2. [x] **Upgrade exterior `tools/blender/build_b25j.py` (`b25j_lod0.glb`) & `AircraftVisual`:**
    - Separate articulated `ExteriorTurretYaw_<id>` / `ExteriorTurretPitch_<id>` nodes and
      `ExteriorHideCap_<id>` tags for all 5 mounts, carve staggered waist apertures while preserving
      `b25j_cockpit.glb` compatibility, rebuild under `flock`, reimport, and verify
      `check_cockpit_geometry.py --aircraft b25j`, `check_gun_placement.py`, and
      `check_crew_stations.py`.
-3. [ ] **Build hero first-person stations (`tools/blender/build_b25j_stations.py` → `b25j_stations.glb`):**
+3. [x] **Build hero first-person stations (`tools/blender/build_b25j_stations.py` → `b25j_stations.glb`):**
    - Author all 4 compartment assemblies covering all 6 non-pilot stations via `gunner_station_kit.py`,
      bake PBR textures, and reimport.
-4. [ ] **Wire `b25j` station views, dual-role linkage & autopilot handoff:**
+4. [x] **Wire `b25j` station views, dual-role linkage & autopilot handoff:**
    - Connect `b25j_stations.glb` to `GunnerVisual`, `BombardierCameraRig`, and
      `AircraftVisual.SetActiveCrewStation`; confirm pilot `N-3B` stays in pilot seat while all 6
      non-pilot stations auto-engage Spec 0069 level autopilot.
-5. [ ] **Live GPU visual verification across all 6 stations + pilot cockpit non-regression & gates:**
+5. [x] **Live GPU visual verification across all 6 stations + pilot cockpit non-regression & gates:**
    - Capture every station (compartment + ADS), bombardier nose, pilot cockpit non-regression shot,
      and exterior chase with slewing turrets; verify all gates pass.
 
@@ -165,9 +165,9 @@ Expected:
 
 ## Remaining Work
 
-1. Complete [Spec 0095](0095-non-pilot-crew-stations-core.md) core runtime, kit, and autopilot handoff.
-2. Execute Plan steps 1–5 for `b25j` on a feature branch and visually sign off all 6 stations.
+- None (all 6 non-pilot stations delivered, `b25j_stations.glb` = `1.03 MiB` / `20,770` tris, `b25j_lod0.glb` = `43,352` tris, carved waist apertures, Round 2 live GPU QA PASS across `top` Track/ADS, `waist_l`, `tail`, `bombardier`, `nose`). Low-priority cosmetic polish: widen rectangular interior waist-wall flanges slightly to seal thin extreme-edge peripheral sky slivers.
 
 ## Changelog
 
 - 2026-12-25 — proposed — Initial per-aircraft non-pilot crew & gunner stations spec for `b25j` implementing ADR-0046 and ADR-0049.
+- 2026-12-25 — `feature/0096-0108-fleet-stations` — Completed all 6 stations (`b25j_stations.glb`, carved waist apertures, articulated turrets, ADR-0049 data/crew manifest, Round 2 live GPU QA PASS); marked **done**.

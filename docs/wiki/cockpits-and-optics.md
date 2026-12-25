@@ -1,12 +1,16 @@
 ---
-updated: 2026-12-23
+updated: 2026-12-25
 covers:
   - "tools/blender/build_*cockpit*.py"
+  - "tools/blender/build_*_stations.py"
+  - "tools/blender/gunner_station_kit.py"
   - "tools/blender/gunsight_geometry.py"
   - "tools/blender/check_cockpit_geometry.py"
   - "tools/blender/cockpit_card_audit.py"
+  - "tools/check_crew_stations.py"
   - "tools/measure_windscreen_geometry.py"
   - "game/scripts/*Cockpit*.cs"
+  - "game/scripts/AircraftVisual.CrewStations.cs"
   - "game/scripts/AircraftVisual.HullLiner.cs"
   - "game/assets/shaders/cockpit_hull_liner.gdshader"
   - "game/scripts/ArmoredWindscreen*.cs"
@@ -20,6 +24,7 @@ related_adrs:
   - "0010"
   - "0015"
   - "0030"
+  - "0046"
 related_specs:
   - "0006"
   - "0016"
@@ -27,6 +32,7 @@ related_specs:
   - "0055"
   - "0056"
   - "0061"
+  - "0095"
 ---
 
 # Cockpits, Gunsights & Armoured Windscreen Optics
@@ -42,7 +48,8 @@ Distilled spatial conventions, optical periscope rules, and owner review standar
 - **No false-green axial offsets or gate bypasses (Spec 0056 — 26/26 verified):** Keep windscreen bows, panel coamings, and sights aligned to authentic reference eye-to-windscreen ranges (`~0.50–0.75 m` on fighters; avoid ad-hoc axial shifts like `PILOT_DY`/`BASE_DY` or `PANEL_DZ` glare-tunnel drops). Hardened Wave 0 gates enforce `sight_armour_clearance` (no `ReflectorPane`/sight penetration through `ArmourPane`), multi-corner bridging-anchor connectivity (`<= 15 mm`), `[skin].penetration_exceptions <= 8`, mandatory `QuarterPanes` inclusion in `[glazing].objects`, coplanar `bezel_overlaps <= 1.5 mm`, `ControlColumn` export warning (`--strict-controls` failure), and `measure_windscreen_geometry.py --all` checks (`0°` interior+exterior glass hits, dual-pilot centerline `89..91°` glazing, and runtime `ExteriorStatic`/`intrusion_box` alignment); all 26 flyable aircraft pass `--strict-controls` (`0` defects/`0` warnings, `control_column_exported: true`), `--all` optics (`W 0°/-2° = 1.000`), and `cockpit_smoke_test.sh`.
 - **Animated controls, fixed-gear option & glazing/panel contracts:** Export movable control columns/yokes directly on named Mesh nodes (via join-and-pivot-shift before joining `CockpitStructure`, never Empty parents; when joining transformed primitives like `c.rod`/`c.strip` into `animated_specs`, bake `o.data.transform(o.matrix_world); o.matrix_world = Matrix.Identity(4)` before `join_cockpit_meshes` so offsets/rotations never double on pivot translation, and split thin quadrant rods at slot cheeks while keeping `(knob_r - rod_r) <= 3.5 mm` for `check_floating`) under `ControlColumn` rather than baking static meshes inside `CockpitStructure` (`FighterCockpit.cs` binds optional `ControlColumn`/pedal/lever/trim nodes across all fits via `UpdateMovableControls`, and treats `GearUp`/`GearDownLeft`/`GearDownRight` as optional on fixed-gear `Fit.TanteJu`), and include `QuarterPanes` / `Perspex quarter*` in `[glazing].objects` whenever authored (snapping `ArmourPane` top corners onto `sample_hood_ring(bow_y, ...)` vertices seals `HoodPane` `< 1 mm`). In exterior fuselage cutouts (`build_*.py`), use open-grid helpers rather than closed `loft()` on partial canopy arcs (avoiding horizontal closing chords across the cockpit), extend watertight `CanopySillDeck` low enough (`<= -0.30`) to close below coarse fuselage quad edges (`FUSELAGE_SEGMENTS = 34`), cap stepped aft canopy steps down to the fuselage belly (`AftCabinSealBulkhead` matching `canopy_grid[-1]`), keep `CanopySillDeck` aft roof boundary tucked forward (`+Y`) beneath `CockpitRoofCap`, and keep interior forward firewall bulkheads strictly aft of `PANEL_Y + panel_depth` (`2.884` on `b17g`) and hidden `ReflectorPane` quads `>= 18 mm` aft of `ExteriorGlass` (`12+ mm` aft of inset `ArmourPane`). Avoid `"bow"` substrings (e.g. `"compass bowl"`) in single-post non-bridging housings — `checks.py` matches `bridging_objects = ["*bow*", ...]` and demands two end anchors `<= 15 mm`; name housings `"compass housing"` instead. On vertical sidewall placards (`placard_side`), orient right-hand winding as `(BL->BR) x (BR->TR)` = outward normal (`(-Y) x (+Z) = -X` for starboard `-X` Flight Engineer boards, `(+Y) x (+Z) = +X` for port `+X` sidewalls). Keep exterior canopy glass single-surface outward shells (`disable_solidify=True` or `strip_solidified_inner_shell`) so `canopy_tree.inside(eye)` has odd ray parity instead of even double-wall cancellation, and keep `BlenderBVH.inside` self-hit advance (`1e-5 m`) comfortably above float32 ULP so oblique single-surface parity rays never double-count at grazing/meter-scale coordinates. Keep `panel_materials` (`*Crackle*`, `*Blind*`) strictly on 1-sided front instrument-panel faces (and never on horizontal floors or live rotating discs), because closed slab backs cancel `-Y` normals in `check_pilot` (`CockpitFloorPlywood` serves dark matte plywood floors cleanly).
 
-- **Bombardier stations & period optical bombsights (Spec 0061, ADR-0030):** `BombsightOverlay.cs`/`.Reticles.cs` render **7** period reticles (`NordenM9`, `RafMk14`/`RafSabs`, `Lotfe7`, `Lotfe7K`, `Stuvi5B`, `GoerzGv219`, `ReflectorDive`) inside a solid optical hood (`alpha 1.0f`) exclusively in bombardier/sight views — **zero** 3D floating CCIP diamonds in external views or hero fighter cockpits. `BombardierCameraRig.cs` renders a tucked wrinkle-enamel pedestal and honours airframe geometry (`a20g`/`mosquito-fb6` solid-nose pilot-aimed; `b24j`/`ju52-3m` `hasExteriorCutout: false`; `ar234-b2` `Lotfe 7K` nadir lean + `BZA 1`, never rearward `RF 2C`; `b17g` `station.eyeBody = [5.86, 0.0, 0.86]` cleared forward of `ExteriorCockpitDark`).
+- **Bombardier stations & period optical bombsights (Spec 0061, ADR-0030, Specs 0095–0108):** `BombsightOverlay.cs`/`.Reticles.cs` render **7** period reticles (`NordenM9`, `RafMk14`/`RafSabs`, `Lotfe7`, `Lotfe7K`, `Stuvi5B`, `GoerzGv219`, `ReflectorDive`) inside a solid optical hood (`alpha 1.0f`) exclusively in bombardier/sight views — **zero** 3D floating CCIP diamonds in external views or hero fighter cockpits. Dedicated bombardier stations on all 10 glazed/hatch bombers now render full hero 3D compartments in `<id>_stations.glb` (`BombardierCameraRig.TryComputeStationPose` + `CockpitRigidView`), while `a20g`/`mosquito-fb6` remain solid-nose pilot-aimed and `ar234-b2` (`posture: "single-seat-lean"`) remains strictly single-seat pilot-operated (`Lotfe 7K` + `PatinPds` + `PV 1B` periscope / `BZA 1`).
+- **Modular 3D non-pilot crew stations & exterior aperture carving (Specs 0095–0108, ADR-0046–0059):** All 13 dedicated multi-crew station packs (`game/assets/aircraft/<id>/model/<id>_stations.glb`, built by `tools/blender/build_<id>_stations.py` via Protected ADR-0015 kit `tools/blender/gunner_station_kit.py`; `mosquito-fb6` `navigator` and `c47` `copilot` reuse `*_cockpit.glb`) follow one canonical node contract validated by `python3 tools/check_crew_stations.py --require-all`: interior `Station_<id>_Root`, `TurretYaw_<id>` -> `TurretPitch_<id>`, `BarrelRecoil_<id>_<n>`, `MagazineDrum_<id>`/`ChargingHandle_<id>`, `EyeTrack_<id>`/`EyeAds_<id>`, `SightCombiner_<id>`, plus exterior `ExteriorHideCap_<id>` and `ExteriorTurretYaw_<id>`/`ExteriorTurretPitch_<id>` on `*_lod0.glb`. `AircraftVisual.CrewStations.cs` (`SetActiveCrewStation`) hides ONLY the occupied station's `ExteriorHideCap_<id>` + `ExteriorTurretYaw/Pitch_<id>` (keeping other unmanned turrets visible and slewing) and sets `SetHullLiner(false)` inside independent hero stations so the pilot-sill hull liner never blacks out waist/ventral/ball/aft openings (retaining `SetHullLiner(true)` strictly for pilot and shared-cockpit observer views). When carving exterior waist, ball, ventral, chin, or canopy apertures in `build_<id>.py`, run post-unwrap `bmesh` bisect cuts with `REUSE_EXISTING_SKIN=1` so existing 4K skin UVs and sidecar PNGs remain bit-identical (`test_aircraft_model_integrity.py`).
 - **No see-through hull from the seat (owner report 2026-12-23, "empty space under engine cowling"):** The exterior skin is back-face culled, so its inside is invisible. In cockpit view `AircraftVisual.HullLiner.cs` draws the back faces of `FuselageFront/Center/Rear`, `ExteriorSkin` and `ExteriorStatic` as dark primer and keeps `FuselageCenter` visible; `SetCentreSectionTrim` removes exterior faces that point at the pilot (Bf 109 F/G tub, Spitfire IIa bulkhead, P-51D welded windscreen frames, Me 163 well deck). The liner is clipped per pixel at the lower edge of the cockpit glass (`HoodPane`/`QuarterPanes`/`ArmourPane`), or hull edges proud of the sill show as dark teeth in the window; a cockpit without those nodes logs a warning. A new hull node name must be added to `IsHullSkin`. After any cockpit or exterior change run `--cockpit-audit <dir>` on `scenes/Main.tscn` and look at the **rearward and leaning** views, not only forward; `--no-hull-liner` gives the A/B. The magenta share is where the liner shows, not a defect count.
 - **Exterior sill follows the glazing bottom edge:** an exterior `SillSkirt` above it hides the lower canopy from outside and stands as a wall inside (D-9 was 21 cm too high). Outside the glass the skin must drop **straight to the fuselage shoulder**: a level ledge (D-9: 12 cm wide) stands beside the panel as a painted plate (owner report 2026-12-23). Join the slope at the cutout rim and curve it to the convex cowl, or the open rim shows as a dark sliver.
 
@@ -88,10 +95,12 @@ Distilled spatial conventions, optical periscope rules, and owner review standar
 - Armoured windscreen optics: `src/IronSkies.FlightModel/Control/ArmoredWindscreenOptics.cs`, `game/scripts/ArmoredWindscreenView.cs`
 - Builders & geometry checks: `tools/blender/gunsight_geometry.py`, `tools/blender/check_cockpit_geometry.py`, `tools/measure_windscreen_geometry.py`
 - Bombing sights & nose rig: `game/scripts/BombsightOverlay.cs`, `game/scripts/BombsightOverlay.Reticles.cs`, `game/scripts/BombardierCameraRig.cs`, `game/assets/aircraft/*/bombing.json`
+- Non-pilot crew stations kit & driver: `tools/blender/gunner_station_kit.py`, `tools/blender/build_*_stations.py`, `tools/check_crew_stations.py`, `game/scripts/AircraftVisual.CrewStations.cs`
 - Fleet assessment dossiers: [26-Aircraft Cockpit Geometry Assessment](../research/cockpit-geometry-assessment/README.md) (Spec [0056](../specs/0056-cockpit-geometry-and-visual-accuracy.md))
 
 ## Verification
 
 - `python3 tools/measure_windscreen_geometry.py [--all]` (`nose' <= -1.0°` on all 14 armoured fighters; `--all` checks all 26 aircraft for `0°` interior/exterior glazing hits, centerline gaps, and skin cutaways)
 - `flock /tmp/iron-skies-blender.lock blender --background --threads 6 --python-exit-code 1 --python tools/blender/check_cockpit_geometry.py -- --aircraft <id>`
+- `python3 tools/check_crew_stations.py --require-all` and `python3 -m unittest tests/python/test_crew_stations.py tests/python/test_aircraft_model_integrity.py`
 - Reimport (`godot --headless --path game --import`), run `./tools/cockpit_smoke_test.sh <id>`, and inspect zoomed A/B refraction captures in `docs/media/cockpits/windscreen-refraction/`.
