@@ -28,7 +28,7 @@ import tomllib
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from lessons import GUARD_TAG, LEDGER, STAGES, Lesson, load, violations  # noqa: E402
-from transcripts import STATE_DIR, all_transcripts, events  # noqa: E402
+from transcripts import STATE_DIR, all_transcripts, events, is_subagent  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 SCORECARD = Path(__file__).with_name("scorecard.json")
@@ -80,7 +80,8 @@ def lesson_hits(event_kind: str, text: str, lessons: list[Lesson]) -> list[str]:
 
 def signature(error: str) -> str:
     """Short form of an error without numbers and paths, so equal failures group together."""
-    lines = [x.strip() for x in error.splitlines() if x.strip() and not x.startswith("Exit code")]
+    skip = ("Exit code", "Command exited with code", "Created At:", "Completed At:", "Command output:")
+    lines = [x.strip() for x in error.splitlines() if x.strip() and not x.startswith(skip)]
     if not lines:
         return ""
     line = next((x for x in reversed(lines) if re.search(r"error|fatal|denied|not found|cannot|No such", x, re.I)),
@@ -231,8 +232,8 @@ def due_reason() -> str:
     notes = len(read_notes())
     if notes >= DUE_NOTES:
         return f"{notes} open notes"
-    root = all_transcripts(main_checkout())
-    fresh = [p for p in root if p.parent.name != "subagents" and p.stat().st_mtime > last]
+    root = all_transcripts(main_checkout(), since_mtime=last)
+    fresh = [p for p in root if not is_subagent(p)]
     days = (now - last) / 86400
     if len(fresh) >= DUE_SESSIONS:
         return f"{len(fresh)} sessions since the last one"

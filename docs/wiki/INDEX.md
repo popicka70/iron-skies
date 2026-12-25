@@ -22,7 +22,7 @@ python3 tools/wiki_for_paths.py --git-diff origin/main
 | --- | --- | --- |
 | [`owner-preferences.md`](owner-preferences.md) | Owner taste, UX defaults, model routing, and quality standards | Always included (`*`) |
 | [`pitfalls-and-gotchas.md`](pitfalls-and-gotchas.md) | Verified operational traps, command flags, and workflow hazards | `tools/**`, `game/scripts/**` |
-| [`agent-workflow-loop.md`](agent-workflow-loop.md) | How the workflow measures and improves itself: lessons, guards, retro, closed loops, jobs, status | `tools/workflow/**`, `.claude/**`, skills |
+| [`agent-workflow-loop.md`](agent-workflow-loop.md) | How the workflow measures and improves itself: lessons, guards, retro, closed loops, jobs, status | `tools/workflow/**`, `.claude/**`, `.agents/hooks.json`, skills |
 
 ## Subsystem Topic Pages (L2)
 
