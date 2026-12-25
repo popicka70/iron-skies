@@ -2,14 +2,14 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://tof206qphkir"
+uid="uid://cfkidjkqwioid"
 path.bptc="res://.godot/imported/bf109-f2_lod0_bf109_f2_paint_albedo.png-5352c48df01f8b8f7ae1a0cc0fdea27d.bptc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 generator_parameters={
-"md5": "a336a68cc481925da0cf597512d8a382"
+"md5": "6866eed3b537f19e06db211d20ef0f54"
 }
 
 [deps]

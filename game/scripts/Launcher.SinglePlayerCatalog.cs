@@ -25,7 +25,7 @@ public sealed partial class Launcher : Control
             return;
         }
 
-        int previousSelected = _singleDateOption.Selected >= 0 ? _singleDateOption.Selected : 0;
+        string targetDate = _selectedMissionDate?.ToIsoString() ?? "";
         _singleDateOption.Clear();
         (string Key, string DateText)[] presets =
         {
@@ -37,18 +37,23 @@ public sealed partial class Launcher : Control
             ("single.date.normandy", "1944-06-20"),
             ("single.date.endgame", "1945-04-15"),
         };
+        int selectedIndex = 0;
         for (int i = 0; i < presets.Length; i++)
         {
             _singleDateOption.AddItem(LocalizationService.Tr(presets[i].Key));
             _singleDateOption.SetItemMetadata(i, presets[i].DateText);
+            if (string.Equals(presets[i].DateText, targetDate, StringComparison.Ordinal))
+            {
+                selectedIndex = i;
+            }
         }
 
-        _singleDateOption.Select(Math.Clamp(previousSelected, 0, presets.Length - 1));
+        _singleDateOption.Select(selectedIndex);
     }
 
     private void OnSingleMissionDateSelected(long index)
     {
-        if (_singleDateOption is null || index < 0 || index >= _singleDateOption.ItemCount)
+        if (_syncingSinglePlayer || _singleDateOption is null || index < 0 || index >= _singleDateOption.ItemCount)
         {
             return;
         }
@@ -57,6 +62,7 @@ public sealed partial class Launcher : Control
         _selectedMissionDate = !string.IsNullOrEmpty(raw) && MissionDate.TryParse(raw, out MissionDate parsed)
             ? parsed
             : null;
+        SaveSinglePlayerSettings();
         PopulateCountryList();
         if (!string.IsNullOrWhiteSpace(_singleSearch.Text))
         {
@@ -162,7 +168,7 @@ public sealed partial class Launcher : Control
         StartLocationKind? currentKind = null;
         int rememberIdx = -1;
         int firstSelectableIdx = -1;
-        string rememberedId = LaunchConfig.CurrentStartLocation;
+        string rememberedId = _selectedStartId;
 
         foreach (StartLocationEntry entry in entries)
         {
@@ -267,7 +273,7 @@ public sealed partial class Launcher : Control
 
         int rememberIdx = -1;
         int firstSelectableIdx = -1;
-        string rememberedId = LaunchConfig.CurrentStartLocation;
+        string rememberedId = _selectedStartId;
         foreach (StartLocationEntry entry in matches)
         {
             int idx = AddLocationListItem(entry, includeCountry: true, rememberedId);
@@ -376,10 +382,12 @@ public sealed partial class Launcher : Control
         if (entry is not null)
         {
             _selectedStartId = entry.Id;
+            SaveSinglePlayerSettings();
         }
 
         SyncSingleAlternativeSelection();
         UpdateLocationDetail(entry);
+        RefreshSingleWeatherSummary();
     }
 
     private void UpdateLocationDetail(StartLocationEntry? entry)
@@ -396,10 +404,14 @@ public sealed partial class Launcher : Control
         StartLocationAvailability availability = TheatreCatalog.CheckStartAvailability(entry);
         string latDir = entry.Latitude >= 0 ? "N" : "S";
         string lonDir = entry.Longitude >= 0 ? "E" : "W";
-        string altText = entry.Airborne
+        bool effectiveAirborne = SinglePlayerMissionSettingsModel.IsEffectivelyAirborne(
+            entry, _selectedStartAltitudeM);
+        double effectiveAltM = SinglePlayerMissionSettingsModel.ResolveDisplayAltitudeAglMeters(
+            entry, _selectedStartAltitudeM);
+        string altText = effectiveAirborne
             ? LocalizationService.Tr(
                 "single.detail_airborne",
-                entry.AltitudeMeters.ToString("0", CultureInfo.InvariantCulture),
+                effectiveAltM.ToString("0", CultureInfo.InvariantCulture),
                 entry.HeadingDegrees.ToString("000", CultureInfo.InvariantCulture))
             : LocalizationService.Tr("single.detail_runway_start");
         string modeText = entry.GlobeOnly
@@ -591,6 +603,13 @@ public sealed partial class Launcher : Control
         _selectedScenarioId = spec.Key;
         LaunchConfig.Scenario = spec.Key;
 
+        (int defBandits, int defAllies, double defAltM) =
+            SinglePlayerMissionSettingsModel.DefaultForcesAndAltitude(spec);
+        _selectedBandits = defBandits;
+        _selectedAllies = defAllies;
+        _selectedStartAltitudeM = defAltM;
+        SyncSingleForcesAndAltitudeControls();
+
         // If switching to an airfield-specific scenario (Take-off or Approach) while a non-airfield
         // location is selected, jump automatically to the scenario's default airfield preset.
         if (spec.UseApproachGeometry || spec.ForceOnGround)
@@ -603,6 +622,7 @@ public sealed partial class Launcher : Control
         }
 
         SyncSingleScenarioPickers();
+        SaveSinglePlayerSettings();
         UpdateLocationDetail(TheatreCatalog.FindStartLocation(_selectedStartId));
         RefreshSinglePlayerSummary();
     }

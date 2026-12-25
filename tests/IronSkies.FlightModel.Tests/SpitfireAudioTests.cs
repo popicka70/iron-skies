@@ -32,6 +32,26 @@ public sealed class SpitfireAudioTests
         Assert.Equal(SpitfireAudioMath.GunCalibre.Browning303,
             SpitfireAudioMath.ClassifyGunCalibre(2, ".303 Browning Mk II"));
 
+        // Eastern Front & 37 mm gun-calibre classification (Spec 0115).
+        Assert.Equal(SpitfireAudioMath.GunCalibre.Browning303,
+            SpitfireAudioMath.ClassifyGunCalibre(0, "7.62 mm ShKAS"));
+        Assert.Equal(SpitfireAudioMath.GunCalibre.Browning50,
+            SpitfireAudioMath.ClassifyGunCalibre(0, "12.7 mm Berezin UBS"));
+        Assert.Equal(SpitfireAudioMath.GunCalibre.Browning50,
+            SpitfireAudioMath.ClassifyGunCalibre(0, "UBT Dorsal"));
+        Assert.Equal(SpitfireAudioMath.GunCalibre.Hispano20mm,
+            SpitfireAudioMath.ClassifyGunCalibre(0, "20 mm ShVAK"));
+        Assert.Equal(SpitfireAudioMath.GunCalibre.Hispano20mm,
+            SpitfireAudioMath.ClassifyGunCalibre(0, "23 mm VYa-23"));
+        Assert.Equal(SpitfireAudioMath.GunCalibre.Hispano20mm,
+            SpitfireAudioMath.ClassifyGunCalibre(0, "VYa Wing Cannon"));
+        Assert.Equal(SpitfireAudioMath.GunCalibre.Cannon30mm,
+            SpitfireAudioMath.ClassifyGunCalibre(0, "37 mm NS-37"));
+        Assert.Equal(SpitfireAudioMath.GunCalibre.Cannon30mm,
+            SpitfireAudioMath.ClassifyGunCalibre(0, "BK 3.7 Cannon"));
+        Assert.Equal(SpitfireAudioMath.GunCalibre.Cannon30mm,
+            SpitfireAudioMath.ClassifyGunCalibre(0, "M4 37 mm Cannon"));
+
         // Wing station stereo panning is mirror symmetric (port negative, starboard positive).
         Assert.Equal(-SpitfireAudioMath.GunPanForSlot(1), SpitfireAudioMath.GunPanForSlot(0), precision: 6);
         Assert.Equal(-SpitfireAudioMath.GunPanForSlot(3), SpitfireAudioMath.GunPanForSlot(2), precision: 6);

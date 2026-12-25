@@ -1,0 +1,71 @@
+{
+  "notes": "Ilyushin Il-2M3 Shturmovik defensive rear gunner station (1944 VVS production VUB-3 semi-turret mount). Body frame +X forward, +Y right, +Z down, origin at CoG. One flexible 12.7 mm Berezin UBT heavy machine gun (150-round belt, vvs-ub-127) covering the aft upper hemisphere with vertical tail-fin occlusion cutout.",
+  "mounts": [
+    {
+      "name": "rear",
+      "pivot": [
+        -2.075,
+        0.0,
+        -0.745
+      ],
+      "gun": {
+        "name": "12.7mm Berezin UBT",
+        "muzzleVelocity": 850,
+        "rpm": 1000,
+        "ammo": 150,
+        "damage": 8.5,
+        "dispersion": 0.0038,
+        "projectileMass": 0.048,
+        "beltId": "vvs-ub-127"
+      },
+      "count": 1,
+      "barrelLengthM": 0.88,
+      "azimuth": [
+        130,
+        230
+      ],
+      "elevation": [
+        -10,
+        50
+      ],
+      "startAzimuthDeg": 180,
+      "startElevationDeg": 22,
+      "traverse": 65,
+      "elevationRate": 58,
+      "powered": false,
+      "computingSight": false,
+      "crew": [
+        -1.85,
+        0.0,
+        -0.55
+      ],
+      "crewMemberId": "rear_gunner",
+      "feedKind": "belt",
+      "sightKind": "RingAndBead",
+      "isOpenSlipstream": true,
+      "planformNormPos": [
+        0.34,
+        0.5
+      ],
+      "occlusion": [
+        {
+          "direction": [
+            0,
+            0,
+            1
+          ],
+          "halfAngle": 52
+        },
+        {
+          "direction": [
+            -1,
+            0,
+            -0.14
+          ],
+          "halfAngle": 10
+        }
+      ],
+      "source": "Ilyushin Il-2M3 Technical Description (1944): VUB-3 rear gunner semi-turret with 1x 12.7 mm Berezin UBT, 150-round belt, aft upper hemisphere arc with vertical fin cutout."
+    }
+  ]
+}

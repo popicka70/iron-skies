@@ -34,3 +34,7 @@ windscreen_bow_z_m = 0.810
 reflector_objects = ["ReflectorPane"]
 frame_materials = ["*Frame*"]
 panel_materials = ["*Crackle*", "*Blind*"]
+
+[controls]
+column_objects = ["ControlColumn"]
+require_control_column = true

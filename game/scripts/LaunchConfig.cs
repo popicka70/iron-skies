@@ -39,6 +39,9 @@ public static class LaunchConfig
     public static bool OpenSinglePlayerSetup { get; set; }
     public static double? TimeOfDayUtcHours { get; set; }
     public static MissionDate? MissionDate { get; set; }
+    public static int? Bandits { get; set; }
+    public static int? Allies { get; set; }
+    public static double? StartAltitudeAglMeters { get; set; }
 
     public static void Reset()
     {
@@ -51,6 +54,7 @@ public static class LaunchConfig
         Aircraft = GameSettings.PlayerAircraft;
         Loadout = GameSettings.PlayerLoadout ?? "";
         Weather = "calm";
+        WeatherChosen = false;
         Theatre = GameSettings.Theatre;
         StartLocation = GameSettings.StartLocation;
         Globe = false;
@@ -58,5 +62,8 @@ public static class LaunchConfig
         OpenSinglePlayerSetup = false;
         TimeOfDayUtcHours = null;
         MissionDate = null;
+        Bandits = null;
+        Allies = null;
+        StartAltitudeAglMeters = null;
     }
 }

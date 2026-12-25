@@ -175,8 +175,8 @@ public static class ArmoredWindscreenOptics
 
     private static readonly string[] Ids =
     [
-        "fw190-a8", "fw190-d9", "bf109-f2", "bf109-g6", "bf109-k4", "hurricane-mk2b", "spitfire-mk2a", "spitfire-mk9", "spitfire-mk14", "p51d-25",
-        "p47b", "p47d-25", "typhoon-1b", "tempest-v", "me262-a1a", "ho229-v3", "me163-b1a", "p38j", "bf110-g4", "mosquito-fb6", "pe2",
+        "fw190-a8", "fw190-d9", "bf109-f2", "bf109-g6", "bf109-k4", "hurricane-mk2b", "il2m3", "yak9", "yak3", "spitfire-mk2a", "spitfire-mk9", "spitfire-mk14", "p51d-25",
+        "p47b", "p47d-25", "typhoon-1b", "tempest-v", "me262-a1a", "ho229-v3", "me163-b1a", "p38j", "p39q", "bf110-g4", "mosquito-fb6", "la5fn", "pe2",
     ];
 
     /// <summary>All aircraft with a modelled armoured windscreen, in database order.</summary>
@@ -198,10 +198,14 @@ public static class ArmoredWindscreenOptics
             "fw190-d9" => new("fw190-d9", 0.050, Glass, 0.0, 1.0, 56.1, Integral, Low),
             // 2½ in armour glass behind a ¼ in Plexiglas plate (Tactical & Technical Trends No. 23, 1943).
             "bf109-f2" => new("bf109-f2", 2.5 * Inch, Glass, 0.25 * Inch, AcrylicIndex, 46.4, Integral, Medium),
-            "bf109-g6" => new("bf109-g6", 2.5 * Inch, Glass, 0.25 * Inch, AcrylicIndex, 50.7, Integral, Medium),
+            "bf109-g6" => new("bf109-g6", 2.5 * Inch, Glass, 0.25 * Inch, AcrylicIndex, 46.4, Integral, Medium),
             "bf109-k4" => new("bf109-k4", 2.5 * Inch, Glass, 0.25 * Inch, AcrylicIndex, 39.9, Integral, Low),
             // 1½ in is the RAF/USAAF fighter standard; Spitfire figure unsourced (internal panel from Mk Vc).
             "hurricane-mk2b" => new("hurricane-mk2b", 1.5 * Inch, Glass, 0.0, 1.0, 43.6, Integral, Low),
+            // Yakovlev Yak-9D: 64 mm flat bullet-resistant front windscreen (VVS 1943/44 armoured glass).
+            "yak9" => new("yak9", 0.064, Glass, 0.0, 1.0, 44.8, Integral, High),
+            // 64 mm flat laminated K-4 bullet-resistant front windscreen (Il-2M3 Technical Description, 1944).
+            "il2m3" => new("il2m3", 0.064, Glass, 0.0, 1.0, 38.1, Integral, High),
             "spitfire-mk2a" => new("spitfire-mk2a", 1.5 * Inch, Glass, 0.0, 1.0, 61.2, Integral, Low),
             "spitfire-mk9" => new("spitfire-mk9", 1.5 * Inch, Glass, 0.0, 1.0, 60.3, Integral, Low),
             "spitfire-mk14" => new("spitfire-mk14", 1.5 * Inch, Glass, 0.0, 1.0, 56.8, Integral, Low),
@@ -214,12 +218,18 @@ public static class ArmoredWindscreenOptics
             // 1.5 in + 0.25 in glass, 1.75 in total (Ovčáčík & Susa, Hawker Tempest).
             "tempest-v" => new("tempest-v", 1.75 * Inch, Glass, 0.0, 1.0, 52.0, Integral, Medium),
             "me262-a1a" => new("me262-a1a", 0.090, Glass, 0.0, 1.0, 64.9, Integral, Low),
-            "ho229-v3" => new("ho229-v3", 0.050, Glass, 0.0, 1.0, 64.9, Integral, Low),
+            "ho229-v3" => new("ho229-v3", 0.050, Glass, 0.0, 1.0, 62.1, Integral, Low),
             // 90 mm separate internal Panzerglas slab behind the outer Plexiglas teardrop (Me 163 B-1a Handbuch).
             "me163-b1a" => new("me163-b1a", 0.090, Glass, 0.0, 1.0, 53.2, SeparateInternal, High),
             "p38j" => new("p38j", 1.5 * Inch, Glass, 0.0, 1.0, 62.8, Integral, Low),
-            "bf110-g4" => new("bf110-g4", 0.050, Glass, 0.0, 1.0, 56.9, Integral, Low),
+            // Bell P-39Q-15 (AN 01-110FP-1): 1½ in flat bullet-resistant glass behind curved outer windscreen.
+            "p39q" => new("p39q", 1.5 * Inch, Glass, 0.0, 1.0, 56.1, SeparateInternal, High),
+            "bf110-g4" => new("bf110-g4", 0.050, Glass, 0.0, 1.0, 54.0, Integral, Low),
             "mosquito-fb6" => new("mosquito-fb6", 1.5 * Inch, Glass, 0.0, 1.0, 57.3, Integral, Low),
+            // La-5FN: 55 mm laminated K-4 armoured front windscreen (NII VVS / Lavochkin manuals).
+            "la5fn" => new("la5fn", 0.055, Glass, 0.0, 1.0, 48.0, Integral, High),
+            // Yak-3: 64 mm separate internal flat laminated armoured windscreen behind blown Plexiglas nose glazing.
+            "yak3" => new("yak3", 0.064, Glass, 0.0, 1.0, 51.0, SeparateInternal, High),
             "pe2" => new("pe2", 0.055, Glass, 0.0, 1.0, 50.4, Integral, Low),
             _ => default,
         };

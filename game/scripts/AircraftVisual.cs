@@ -45,9 +45,9 @@ public sealed partial class AircraftVisual : Node3D
     {
         "a20g", "b17g", "b24j", "b25j", "b26b",
         "bf109-f2", "bf109-g6", "bf109-k4", "bf110-g4", "c47", "fw190-a8", "fw190-d9",
-        "halifax-b3", "he111-h16", "hurricane-mk2b", "ju52-3m", "ju88-a4", "lancaster-b1",
-        "mosquito-fb6", "p38j", "p47b", "p47d-25", "p51d-25", "spitfire-mk14", "spitfire-mk2a", "spitfire-mk9",
-        "tempest-v", "typhoon-1b", "wellington-bx", "pe2",
+        "halifax-b3", "he111-h16", "hurricane-mk2b", "il2m3", "ju52-3m", "ju88-a4", "la5fn", "lancaster-b1",
+        "mosquito-fb6", "p38j", "p39q", "p47b", "p47d-25", "p51d-25", "pe2", "spitfire-mk14", "spitfire-mk2a", "spitfire-mk9",
+        "tempest-v", "typhoon-1b", "wellington-bx", "yak3", "yak9",
     };
 
     public static bool UsesShowcasePropBlur(string aircraftId) =>
@@ -70,9 +70,9 @@ public sealed partial class AircraftVisual : Node3D
     {
         "a20g", "ar234-b2", "b17g", "b24j", "b25j", "b26b",
         "bf109-f2", "bf109-g6", "bf109-k4", "bf110-g4", "c47", "fw190-a8", "fw190-d9",
-        "halifax-b3", "he111-h16", "hurricane-mk2b", "ju52-3m", "ju88-a4", "lancaster-b1", "me262-a1a",
-        "mosquito-fb6", "p38j", "p47b", "p47d-25", "p51d-25", "spitfire-mk14", "spitfire-mk2a", "spitfire-mk9",
-        "tempest-v", "typhoon-1b", "wellington-bx", "ho229-v3", "me163-b1a", "pe2",
+        "halifax-b3", "he111-h16", "hurricane-mk2b", "il2m3", "ju52-3m", "ju88-a4", "la5fn", "lancaster-b1", "me262-a1a",
+        "mosquito-fb6", "p38j", "p39q", "p47b", "p47d-25", "p51d-25", "pe2", "spitfire-mk14", "spitfire-mk2a", "spitfire-mk9",
+        "tempest-v", "typhoon-1b", "wellington-bx", "ho229-v3", "me163-b1a", "yak3", "yak9",
     };
 
     // Fleet-wide pilot-eye and panel life (engine-RPM vibration calibrated per airframe
@@ -81,9 +81,9 @@ public sealed partial class AircraftVisual : Node3D
     {
         "a20g", "ar234-b2", "b17g", "b24j", "b25j", "b26b",
         "bf109-f2", "bf109-g6", "bf109-k4", "bf110-g4", "c47", "fw190-a8", "fw190-d9",
-        "halifax-b3", "he111-h16", "hurricane-mk2b", "ju52-3m", "ju88-a4", "lancaster-b1", "me262-a1a",
-        "mosquito-fb6", "p38j", "p47b", "p47d-25", "p51d-25", "spitfire-mk14", "spitfire-mk2a", "spitfire-mk9",
-        "tempest-v", "typhoon-1b", "wellington-bx", "ho229-v3", "me163-b1a", "pe2",
+        "halifax-b3", "he111-h16", "hurricane-mk2b", "il2m3", "ju52-3m", "ju88-a4", "la5fn", "lancaster-b1", "me262-a1a",
+        "mosquito-fb6", "p38j", "p39q", "p47b", "p47d-25", "p51d-25", "pe2", "spitfire-mk14", "spitfire-mk2a", "spitfire-mk9",
+        "tempest-v", "typhoon-1b", "wellington-bx", "ho229-v3", "me163-b1a", "yak3", "yak9",
     };
 
     public static bool UsesShowcaseCockpitLife(string aircraftId) =>
@@ -115,9 +115,9 @@ public sealed partial class AircraftVisual : Node3D
     {
         "a20g", "ar234-b2", "b17g", "b24j", "b25j", "b26b",
         "bf109-f2", "bf109-g6", "bf109-k4", "bf110-g4", "c47", "fw190-a8", "fw190-d9",
-        "halifax-b3", "he111-h16", "hurricane-mk2b", "ju52-3m", "ju88-a4", "lancaster-b1", "me262-a1a",
-        "mosquito-fb6", "p38j", "p47b", "p47d-25", "p51d-25", "spitfire-mk14", "spitfire-mk2a", "spitfire-mk9",
-        "tempest-v", "typhoon-1b", "wellington-bx", "ho229-v3", "me163-b1a", "pe2",
+        "halifax-b3", "he111-h16", "hurricane-mk2b", "il2m3", "ju52-3m", "ju88-a4", "la5fn", "lancaster-b1", "me262-a1a",
+        "mosquito-fb6", "p38j", "p39q", "p47b", "p47d-25", "p51d-25", "pe2", "spitfire-mk14", "spitfire-mk2a", "spitfire-mk9",
+        "tempest-v", "typhoon-1b", "wellington-bx", "ho229-v3", "me163-b1a", "yak3", "yak9",
     };
 
     public static bool UsesShowcaseCombatFx(string aircraftId) =>
@@ -251,6 +251,8 @@ public sealed partial class AircraftVisual : Node3D
     private SpitfireCombatFx? _spitfireCombatFx;
     private readonly List<SpitfireExteriorRig> _spitfireExteriorRigs = new();
     private FleetExteriorKinematicsModel.KinematicsProfile _fleetKinematics;
+    private FleetExteriorKinematicsModel.GearKinematicsSpec _gearKinematics =
+        FleetExteriorKinematicsModel.GearKinematicsSpec.Default;
     private FleetExteriorKinematicsModel.GearRetractableMask _gearRetractable =
         FleetExteriorKinematicsModel.GearRetractableMask.AllRetractable;
     private readonly List<FleetControlRig> _fleetControlRigs = new();
@@ -271,8 +273,7 @@ public sealed partial class AircraftVisual : Node3D
     private readonly List<Node3D> _lods = new();
     private readonly List<LiberatorMechanisms> _liberatorMechanisms = new();
     private readonly List<AftFoldingGear> _aftFoldingGear = new();
-    private readonly List<(Node3D? Left, Node3D? Right, Node3D? Nose)> _me262Gear = new();
-    private readonly List<(Node3D? Left, Node3D? Right, Node3D? Tail)> _genericGearLods = new();
+    private readonly List<FleetGearRig> _fleetGearRigs = new();
     private readonly Dictionary<string, Material> _lodMaterials = new();
     private Material? _airframeMaterial;
     // Shared across instances (rework defect 2): the decimated-LOD material copies
@@ -367,12 +368,13 @@ public sealed partial class AircraftVisual : Node3D
         _fleetKinematics = _useFleetLivingExterior
             ? FleetExteriorKinematicsModel.ResolveProfile(aircraftId)
             : default;
+        _gearKinematics = FleetExteriorKinematicsModel.ResolveGearKinematics(aircraftId);
         _gearRetractable = ResolveOrCacheGearRetractableMask(aircraftId);
         _useShowcaseCombatFx = UsesShowcaseCombatFx(aircraftId);
         _propBlurProfile = FleetExhaustAndPropModel.ResolvePropBlurProfile(aircraftId);
         _exhaustProfile = FleetExhaustAndPropModel.ResolveExhaustProfile(aircraftId);
         _exhaustState.Reset();
-        _genericGearLods.Clear();
+        _fleetGearRigs.Clear();
         string path = $"res://assets/aircraft/{aircraftId}/model/{aircraftId}_lod0.glb";
         if (!ResourceLoader.Exists(path) || ResourceLoader.Load<PackedScene>(path) is not PackedScene scene)
         {
@@ -434,13 +436,9 @@ public sealed partial class AircraftVisual : Node3D
         {
             BindLiberatorMechanisms(model);
         }
-        else if (_aircraftId is "halifax-b3" or "mosquito-fb6")
+        else if (_aircraftId is "halifax-b3" or "mosquito-fb6" or "il2m3")
         {
             BindAftFoldingGear(model);
-        }
-        else if (_aircraftId == "me262-a1a")
-        {
-            BindMe262Gear(model);
         }
         else if (_useShowcaseExterior)
         {
@@ -534,8 +532,12 @@ public sealed partial class AircraftVisual : Node3D
         float length = _aircraftId switch
         {
             "hurricane-mk2b" => 9.82f,
+            "la5fn" => 8.67f,
+            "yak9" => 8.55f,
+            "il2m3" => 11.65f,
             "spitfire-mk2a" => 9.12f,
             "bf109-f2" => 8.94f,
+            "yak3" => 8.52f,
             "bf109-g6" => 9.07f,
             "bf109-k4" => 9.02f,
             "ju88-a4" => 14.36f,
@@ -566,6 +568,7 @@ public sealed partial class AircraftVisual : Node3D
             "ho229-v3" => 7.15f,
             "me163-b1a" => 6.03f,
             "p38j" => 11.53f,
+            "p39q" => 9.335f,
             _ => 9.55f,
         };
         _imposter = new Sprite3D
@@ -748,7 +751,7 @@ public sealed partial class AircraftVisual : Node3D
         }
 
         FleetExteriorKinematicsModel.GearRetractableMask mask =
-            string.Equals(aircraftId, "c47", StringComparison.OrdinalIgnoreCase)
+            GalleryShowcaseModel.HasFixedTailwheel(aircraftId)
                 ? new FleetExteriorKinematicsModel.GearRetractableMask(true, true, false)
                 : FleetExteriorKinematicsModel.GearRetractableMask.AllRetractable;
 

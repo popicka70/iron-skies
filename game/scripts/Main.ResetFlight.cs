@@ -144,6 +144,7 @@ public partial class Main : Node3D
         public double StartAltitudeAgl;
         public bool StartAirborne;
         public bool StructuresStart;
+        public ResolvedStartAltitude? LauncherStartAltitude;
         public FinalApproachSpawn? ScenarioApproach;
         public bool Airborne;
         public double InitFlapTarget;
@@ -373,8 +374,26 @@ public partial class Main : Node3D
         _resolvedStartNorth = north;
         _resolvedStartHeadingRad = _geodeticSpawn is null && !dataStartApplied ? 0.0 : startHeadingRad;
 
+        bool isAutomatedOrScriptedRun = _takeoffTest || _missionTest || _strikeTest
+            || _formationTest || _gunnerTest || _warmupTest || _benchmarkMode
+            || _replaying || _perfBox || _structuresTest || _forestsTest
+            || _traversalTest || _destructionTest || _bridgeDamTest || _bridgeDamVisualProof
+            || _damageTest || _milanRoute || _scriptedMission is not null || _mapEditorMode;
+        bool hasCliAltOrAirStart = _airStart || _spawnAltitude > 0.0 || _spawnAltitudeAgl > 0.0;
+        ResolvedStartAltitude? launcherStartAlt = SinglePlayerMissionSettingsModel.ResolveLauncherStartAltitude(
+            LaunchConfig.StartAltitudeAglMeters,
+            hasCliAltOrAirStart,
+            isAutomatedOrScriptedRun,
+            dataStartApplied,
+            startAirborne,
+            startAltitudeAgl,
+            _hasScenarioOverride,
+            _scenario);
+
+        bool useApproachGeometry = launcherStartAlt?.UseApproachGeometry
+            ?? (_hasScenarioOverride && _scenario.UseApproachGeometry);
         FinalApproachSpawn? scenarioApproach = null;
-        if (_hasScenarioOverride && _scenario.UseApproachGeometry && !_spawnSet && _geodeticSpawn is null)
+        if (useApproachGeometry && !_spawnSet && _geodeticSpawn is null)
         {
             SingleMissionScenarioModel.TryResolveApproachAirfield(
                 Airfield.RegisteredAirfields,
@@ -399,11 +418,14 @@ public partial class Main : Node3D
             double thresholdGround = _ground.HeightAt(threshE, threshN);
             double approachGround = _ground.HeightAt(prelimE, prelimN);
             double refGround = System.Math.Max(thresholdGround, approachGround);
+            double approachAglMeters = launcherStartAlt?.AltitudeAglMeters
+                ?? SingleMissionScenarioModel.ApproachAltitudeAglMeters;
 
             FinalApproachSpawn approach = SingleMissionScenarioModel.ComputeFinalApproachSpawn(
                 in approachAirfield,
                 refGround,
-                _definition);
+                _definition,
+                aglMeters: approachAglMeters);
             scenarioApproach = approach;
             east = approach.EastMeters;
             north = approach.NorthMeters;
@@ -457,6 +479,7 @@ public partial class Main : Node3D
         ctx.StartAltitudeAgl = startAltitudeAgl;
         ctx.StartAirborne = startAirborne;
         ctx.StructuresStart = structuresStart;
+        ctx.LauncherStartAltitude = launcherStartAlt;
         ctx.ScenarioApproach = scenarioApproach;
         ctx.East = east;
         ctx.North = north;
@@ -478,12 +501,14 @@ public partial class Main : Node3D
 
         double ground = _ground.HeightAt(east, north);
         bool scenarioForcesGround = _hasScenarioOverride && _scenario.ForceOnGround && !_airStart;
-        bool airborne = !scenarioForcesGround && (
-            _airStart || scenarioApproach.HasValue
-            || (_hasScenarioOverride && _scenario.AirborneOverride)
-            || (dataStartApplied && startAirborne) || structuresStart
-            || _strikeStart || _huntStart || _bomberStart || _duel || _destructionTest
-            || (_scriptedMission is { AltitudeM: > 0.5 }));
+        bool airborne = ctx.LauncherStartAltitude is { } resolvedLauncherAlt
+            ? resolvedLauncherAlt.Airborne
+            : !scenarioForcesGround && (
+                _airStart || scenarioApproach.HasValue
+                || (_hasScenarioOverride && _scenario.AirborneOverride)
+                || (dataStartApplied && startAirborne) || structuresStart
+                || _strikeStart || _huntStart || _bomberStart || _duel || _destructionTest
+                || (_scriptedMission is { AltitudeM: > 0.5 }));
         double structuresHeading = structuresStart
             ? _structuresPaths[0].Sample(0.0).HeadingRad : 0.0;
         double spawnAltitude = _spawnAltitude > 0.0
@@ -491,6 +516,8 @@ public partial class Main : Node3D
             : _spawnAltitudeAgl > 0.0
                 ? ground + Math.Max(20.0, _spawnAltitudeAgl)
                 : scenarioApproach is { } appAlt ? appAlt.AltitudeMeters
+            : ctx.LauncherStartAltitude is { Airborne: true } launcherAlt
+                ? ground + launcherAlt.AltitudeAglMeters
             : _milanRoute ? GlobeNavigation.Milan.Height - 500
             : ground + (structuresStart ? _structuresAgl
                 : _scriptedMission is not null ? _scriptedMission.AltitudeM
@@ -503,13 +530,15 @@ public partial class Main : Node3D
                 : 2000.0);
         double spawnSpeed = structuresStart ? _structuresSpeed
             : scenarioApproach is { } appSpd ? appSpd.ApproachSpeedMs
+            : ctx.LauncherStartAltitude is { Airborne: true }
+                ? SingleMissionScenarioModel.ComputeAirborneSpawnSpeedMs(_scenario, _definition, spawnAltitude)
             : _hasScenarioOverride && _scenario.AirborneOverride
-                ? SingleMissionScenarioModel.ComputeAirborneSpawnSpeedMs(_scenario, _definition)
+                ? SingleMissionScenarioModel.ComputeAirborneSpawnSpeedMs(_scenario, _definition, spawnAltitude)
             : _strikeStart ? 90.0
             : _destructionTest ? DestructionTestSpeed
             : (_definition.EngineUnits.Length > 0 && _definition.EngineUnits[0].IsDirectThrust
                 && !_takeoffTest && !_missionTest && !_strikeTest && !_formationTest && !_gunnerTest && !_warmupTest)
-                ? SingleMissionScenarioModel.ComputeAirborneSpawnSpeedMs(_scenario, _definition)
+                ? SingleMissionScenarioModel.ComputeAirborneSpawnSpeedMs(_scenario, _definition, spawnAltitude)
             : 120.0;
         double spawnHeading = structuresStart ? structuresHeading
             : scenarioApproach is { } appHdg ? appHdg.HeadingRad
@@ -596,7 +625,9 @@ public partial class Main : Node3D
         if (autoTrimEligible)
         {
             double glideslopeRad = scenarioApproach.HasValue
-                ? SingleMissionScenarioModel.ApproachGlideslopeRad
+                ? SingleMissionScenarioModel.ComputeApproachGlideslopeRad(
+                    ctx.LauncherStartAltitude?.AltitudeAglMeters
+                    ?? SingleMissionScenarioModel.ApproachAltitudeAglMeters)
                 : 0.0;
             Vec3 savedGlobeGridPos = _sim.State.Position;
             if (_globeFlight is not null)
@@ -778,16 +809,18 @@ public partial class Main : Node3D
             } : _missionKind switch
             {
                 MissionKind.Strike => CreateStrikeMission(),
-                MissionKind.Hunt => CreateHuntMission(),
+                MissionKind.Hunt => _banditCount > 0 ? CreateHuntMission() : null,
                 MissionKind.Bomber => CreateBomberMission(
                     _formationId is null ? 3 : _formationSize),
                 _ => null,
             };
         }
         AddTargets(_sim);
-        CreateEnemies(east, north, _sim.State.Position.Z);
-        CreateBombers(east, north, _sim.State.Position.Z);
+        CreateEnemies(east, north, _sim.State.Position.Z, airborne);
+        CreateBombers(east, north, _sim.State.Position.Z, airborne);
         CreateWingmen();
+        GD.Print(FormattableString.Invariant(
+            $"[forces] bandits={_enemies.Count} allies={_wingmen.Count} bombers={_bombers.Count} altAgl={_sim.State.Position.Z - _ground.HeightAt(east, north):F1}m airborne={airborne}"));
         if (_perfBox)
         {
             CreatePerfEscorts();

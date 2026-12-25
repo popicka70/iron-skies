@@ -6,7 +6,7 @@ using IronSkies.FlightModel.Combat;
 namespace IronSkies.Game;
 
 /// <summary>
-/// Builds cached multi-surface procedural <see cref="ArrayMesh"/> silhouettes for all 39 WW2
+/// Builds cached multi-surface procedural <see cref="ArrayMesh"/> silhouettes for all 45 WW2
 /// bombs, rockets, and drop tanks from <see cref="StoreDefinition"/> visual fields (ADR-0015 / ADR-0030).
 /// Every projectile mesh is clean: NO rocket launch rails, stubs, mortar tubes, or drop-tank pylons
 /// are baked into the released store geometry (those live in <see cref="OrdnanceRackBuilder"/>).
@@ -337,8 +337,10 @@ public static class OrdnanceMeshBuilder
             case "lw-sd-ring":
             case "lw-pc-ring":
             case "lw-ab-cluster":
-            case "vvs-fab-ring":
                 BuildLuftwaffeBomb(body, steel, gun, len, bodyLen, dia, finSpan, kopfring, profile);
+                break;
+            case "vvs-fab-ring":
+                BuildVvsFabRingBomb(body, steel, gun, len, bodyLen, dia, finSpan, lugSpacing);
                 break;
             case "rocket-rp3":
                 BuildRp3Rocket(body, steel, gun, len, bodyLen, dia, warheadDia, finSpan);
@@ -351,6 +353,10 @@ public static class OrdnanceMeshBuilder
                 break;
             case "rocket-wgr21":
                 BuildWgr21Rocket(body, gun, len, dia);
+                break;
+            case "rocket-rs82":
+            case "rocket-rs132":
+                BuildVvsRsRocket(body, steel, gun, len, bodyLen, dia, finSpan);
                 break;
             case "tank-teardrop":
                 BuildTeardropTank(body, alloy, steel, len, dia);
@@ -384,6 +390,8 @@ public static class OrdnanceMeshBuilder
         StoreKind.Rocket => store.Id.StartsWith("rp3", StringComparison.Ordinal) ? "rocket-rp3"
             : store.Id.StartsWith("hvar", StringComparison.Ordinal) ? "rocket-hvar"
             : store.Id.StartsWith("wgr", StringComparison.Ordinal) ? "rocket-wgr21"
+            : store.Id.StartsWith("rs-82", StringComparison.Ordinal) ? "rocket-rs82"
+            : store.Id.StartsWith("rs-132", StringComparison.Ordinal) ? "rocket-rs132"
             : "rocket-r4m",
         StoreKind.DropTank => store.Id.Contains("slipper", StringComparison.Ordinal) ? "tank-slipper"
             : store.Id.Contains("lw", StringComparison.Ordinal) ? "tank-lw-flanged"
@@ -819,6 +827,93 @@ public static class OrdnanceMeshBuilder
         };
         body.AddLathe(prof, 18);
         gun.AddTubeRing(zTail - 0.02f, r * 0.72f, 0.014f, 0.055f, 18, doubleSided: false);
+    }
+
+    private static void BuildVvsFabRingBomb(
+        SurfaceBuf body, SurfaceBuf steel, SurfaceBuf gun,
+        float len, float bodyLen, float dia, float finSpan, float lugSpacing)
+    {
+        float r = dia * 0.5f;
+        float zNose = -len * 0.5f;
+        float zBodyEnd = zNose + bodyLen;
+        float zTail = len * 0.5f;
+        float tailLen = MathF.Max(dia * 0.90f, zTail - zBodyEnd);
+        float zOgiveEnd = MathF.Min(zNose + dia * 0.95f, zNose + bodyLen * 0.48f);
+
+        // Soviet FAB-50sv/100/250sv/500sv: blunt welded-steel ogive + cylindrical casing + tapered tail cone.
+        Span<Vector2> prof = stackalloc Vector2[11]
+        {
+            new(zNose, r * 0.14f),
+            new(Mathf.Lerp(zNose, zOgiveEnd, 0.22f), r * 0.56f),
+            new(Mathf.Lerp(zNose, zOgiveEnd, 0.55f), r * 0.86f),
+            new(Mathf.Lerp(zNose, zOgiveEnd, 0.84f), r * 0.98f),
+            new(zOgiveEnd, r),
+            new(Mathf.Lerp(zOgiveEnd, zBodyEnd, 0.65f), r),
+            new(zBodyEnd - 0.03f, r * 0.97f),
+            new(zBodyEnd + tailLen * 0.22f, r * 0.66f),
+            new(zBodyEnd + tailLen * 0.54f, r * 0.36f),
+            new(zTail - 0.04f, r * 0.22f),
+            new(zTail, r * 0.15f),
+        };
+        body.AddLathe(prof, BombRadialSegs);
+
+        // Exposed AM-A nose fuze boss + circumferential weld seam ring behind casing.
+        Span<Vector2> fuzeBoss = stackalloc Vector2[2] { new(zNose - 0.022f, r * 0.14f), new(zNose + 0.016f, r * 0.20f) };
+        gun.AddLathe(fuzeBoss, 12);
+        steel.AddTubeRing(zBodyEnd, r * 0.97f, 0.014f, 0.028f, BombRadialSegs, doubleSided: false);
+
+        // Cruciform flat-sheet tail fins enclosed by Soviet cylindrical outer stabilizing ring (stabilizator).
+        float zFin = zTail - tailLen * 0.44f;
+        float ringDia = MathF.Max(finSpan, dia * 1.08f);
+        float ringBandLen = MathF.Max(0.055f, tailLen * 0.34f);
+        body.AddFinCross(zFin, ringDia * 0.98f, tailLen * 0.84f, 0.011f);
+        body.AddTubeRing(zTail - ringBandLen * 0.54f, ringDia * 0.49f, 0.013f, ringBandLen, BombRadialSegs);
+
+        // Single dorsal suspension lug for 50-100 kg FAB, dual 250 mm lugs for 250-500 kg FAB.
+        float zLug = zNose + bodyLen * 0.50f;
+        if (lugSpacing > 0.01f)
+        {
+            AddDualSuspensionLugs(steel, r, zLug, lugSpacing);
+        }
+        else
+        {
+            steel.AddBox(new Vector3(0.0f, r + 0.018f, zLug), new Vector3(0.028f, 0.040f, 0.095f));
+        }
+    }
+
+    private static void BuildVvsRsRocket(
+        SurfaceBuf body, SurfaceBuf steel, SurfaceBuf gun,
+        float len, float bodyLen, float dia, float finSpan)
+    {
+        float r = dia * 0.5f;
+        float zNose = -len * 0.5f;
+        float zTail = len * 0.5f;
+        float zOgiveEnd = zNose + MathF.Min(dia * 1.35f, bodyLen * 0.42f);
+
+        // Soviet RS-82 / RS-132: ogive warhead, constant-diameter motor casing, slight rear nozzle flare (NO rail!).
+        Span<Vector2> prof = stackalloc Vector2[10]
+        {
+            new(zNose, r * 0.14f),
+            new(Mathf.Lerp(zNose, zOgiveEnd, 0.28f), r * 0.58f),
+            new(Mathf.Lerp(zNose, zOgiveEnd, 0.65f), r * 0.89f),
+            new(zOgiveEnd, r),
+            new(zNose + bodyLen, r),
+            new(zTail - 0.08f, r * 0.96f),
+            new(zTail - 0.035f, r * 0.72f),
+            new(zTail - 0.015f, r * 0.86f),
+            new(zTail, r * 0.92f),
+            new(zTail + 0.008f, r * 0.58f),
+        };
+        body.AddLathe(prof, RocketRadialSegs);
+        Span<Vector2> noseFuze = stackalloc Vector2[2] { new(zNose - 0.020f, r * 0.14f), new(zNose + 0.008f, r * 0.22f) };
+        gun.AddLathe(noseFuze, 12);
+        gun.AddTubeRing(zTail - 0.012f, r * 0.88f, 0.009f, 0.030f, RocketRadialSegs, doubleSided: false);
+
+        // Four fixed stamped-steel cruciform stabilizing fins + dorsal T-guide buttons riding RO-82/RO-132 rail.
+        float finLen = MathF.Max(0.12f, len * 0.24f);
+        steel.AddFinCross(zTail - finLen * 0.58f, finSpan, finLen, 0.007f);
+        steel.AddBox(new Vector3(0.0f, r + 0.009f, zNose + bodyLen * 0.35f), new Vector3(0.018f, 0.016f, 0.028f));
+        steel.AddBox(new Vector3(0.0f, r + 0.009f, zNose + bodyLen * 0.78f), new Vector3(0.018f, 0.016f, 0.028f));
     }
 
     private static void BuildTeardropTank(SurfaceBuf body, SurfaceBuf alloy, SurfaceBuf steel, float len, float dia)

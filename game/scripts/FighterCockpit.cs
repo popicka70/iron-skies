@@ -9,10 +9,13 @@ namespace IronSkies.Game;
 /// <summary>Render-only telemetry for individual fighter instrument fits.</summary>
 internal sealed class FighterCockpit
 {
-    private enum Fit { Bf109, Bf109K4, Komet, Fw190, Fw190D9, Mustang, Thunderbolt, Typhoon, Me262, Lightning, Mosquito, Wellington, Bf110, Ar234, Havoc, Ju88, Mitchell, Marauder, He111, Skytrain, Fortress, Liberator, Lancaster, Halifax, TanteJu, VvsFighter, VvsTwin }
+    internal enum Fit { Bf109, Bf109K4, Komet, Fw190, Fw190D9, Mustang, Thunderbolt, Typhoon, Me262, Lightning, Airacobra, Mosquito, Wellington, Bf110, Ar234, Havoc, Ju88, Mitchell, Marauder, He111, Skytrain, Fortress, Liberator, Lancaster, Halifax, TanteJu, VvsFighter, VvsTwin }
 
     private static readonly double[] SpeedMarks = [100, 150, 200, 300, 400, 500, 600, 700, 750];
     private static readonly float[] SpeedAngles = [-144, -132, -110, -60, -8, 44, 94, 132, 150];
+    // Soviet VVS US-800 metric airspeed indicator (50-800 km/h; Spec 0115).
+    private static readonly double[] VvsSpeedMarks = [50, 100, 150, 200, 300, 400, 500, 600, 700, 800];
+    private static readonly float[] VvsSpeedAngles = [-144, -132, -116, -96, -54, -12, 30, 72, 112, 150];
     // Ju 52/3m Betriebsanleitung p977: Fahrtmesser 50-350 km/h.
     private static readonly double[] Ju52SpeedMarks = [50, 100, 150, 200, 250, 300, 350];
     private static readonly float[] Ju52SpeedAngles = [-144, -95, -46, 3, 52, 101, 150];
@@ -40,6 +43,7 @@ internal sealed class FighterCockpit
     private static readonly string[] MustangMovingNodes = [.. Bf109MovingNodes, "NeedleFuelRight"];
     private static readonly string[] ThunderboltMovingNodes = ["NeedleTurn", "CompassCard"];
     private static readonly string[] TyphoonMovingNodes = [.. Bf109MovingNodes, "NeedleFlap"];
+    private static readonly string[] VvsOptionalMovingNodes = ["NeedleCoolant", "NeedleTurn", "CompassCard"];
     private static readonly string[] Me262MovingNodes =
     [
         "NeedleAirspeed", "NeedleAltitude", "NeedleAltitudeThousands", "NeedleClimb", "SlipBall",
@@ -75,6 +79,7 @@ internal sealed class FighterCockpit
     private static readonly string[] Fw190FlapNodes = ["FlapRetracted", "FlapTakeoff", "FlapLanding"];
     private static readonly string[] ShadowNodes = ["CabinShadowTub", "CabinShadowPanel", "CabinShadowHeadPlate"];
 
+    private readonly string _aircraftId;
     private readonly Fit _fit;
     private readonly Dictionary<string, Node3D> _moving;
     // Rest orientation of dials authored on a tilted panel (P-51D: 8 deg panel, 42 deg
@@ -104,7 +109,7 @@ internal sealed class FighterCockpit
     private readonly Node3D? _gearLever;
     private double _untilNextSample;
 
-    private FighterCockpit(Node3D root, Fit fit, Dictionary<string, Node3D> moving, ShaderMaterial horizon,
+    private FighterCockpit(string aircraftId, Node3D root, Fit fit, Dictionary<string, Node3D> moving, ShaderMaterial horizon,
         StandardMaterial3D? gearUp, StandardMaterial3D? gearDown, StandardMaterial3D[] flapLamps,
         SpitfireCockpit.CockpitLightingRig lightingRig,
         SpitfireCockpit.CanopyWeatherRig weatherRig,
@@ -113,14 +118,24 @@ internal sealed class FighterCockpit
         Node3D? elevatorTrimWheel = null, Node3D? rudderTrimWheel = null,
         Node3D? flapLever = null, Node3D? gearLever = null)
     {
+        _aircraftId = aircraftId;
         Root = root;
         _fit = fit;
         _moving = moving;
+        Basis panelTiltFallback = moving.TryGetValue("NeedleOilTemp", out Node3D? refDial)
+            ? refDial.Basis
+            : Basis.Identity;
         foreach ((string name, Node3D node) in moving)
         {
-            if (!node.Basis.IsEqualApprox(Basis.Identity))
+            // Auxiliary Bf 109 pressure / MW-50 needles are exported with static Z park angles
+            // baked into their node rotation; take the clean panel-tilt basis from NeedleOilTemp
+            // so 0 deg points straight up (12 o'clock) on the tilted panel.
+            Basis rest = name is "NeedlePressureOil" or "NeedlePressureFuel" or "NeedleMW50"
+                ? panelTiltFallback
+                : node.Basis;
+            if (!rest.IsEqualApprox(Basis.Identity))
             {
-                _tiltedRest[name] = node.Basis;
+                _tiltedRest[name] = rest;
             }
         }
         _horizon = horizon;
@@ -171,6 +186,7 @@ internal sealed class FighterCockpit
             "ho229-v3" => (Fit.Me262, "Horten Ho 229 V3"),
             "me163-b1a" => (Fit.Komet, "Me 163 B-1a Komet"),
             "p38j" => (Fit.Lightning, "P-38J-25"),
+            "p39q" => (Fit.Airacobra, "P-39Q-15"),
             "mosquito-fb6" => (Fit.Mosquito, "Mosquito FB VI"),
             "wellington-bx" => (Fit.Wellington, "Wellington B Mk X"),
             "bf110-g4" => (Fit.Bf110, "Bf 110 G-4"),
@@ -186,6 +202,10 @@ internal sealed class FighterCockpit
             "lancaster-b1" => (Fit.Lancaster, "Lancaster B.I"),
             "halifax-b3" => (Fit.Halifax, "Halifax B.III"),
             "ju52-3m" => (Fit.TanteJu, "Ju 52/3m"),
+            "la5fn" => (Fit.VvsFighter, "Lavochkin La-5FN"),
+            "yak9" => (Fit.VvsFighter, "Yakovlev Yak-9D"),
+            "yak3" => (Fit.VvsFighter, "Yakovlev Yak-3"),
+            "il2m3" => (Fit.VvsFighter, "Ilyushin Il-2M3"),
             "pe2" => (Fit.VvsTwin, "Petlyakov Pe-2FT"),
             _ => throw new ArgumentOutOfRangeException(nameof(aircraftId), aircraftId, "No fighter cockpit fit"),
         };
@@ -202,6 +222,7 @@ internal sealed class FighterCockpit
         {
             Fit.Bf109 or Fit.Bf109K4 or Fit.Komet => [.. CommonMovingNodes, .. Bf109K4MovingNodes],
             Fit.Mustang => [.. CommonMovingNodes, .. MustangMovingNodes],
+            Fit.Airacobra => [.. CommonMovingNodes, .. Bf109MovingNodes],
             Fit.Thunderbolt => [.. CommonMovingNodes, .. ThunderboltMovingNodes],
             Fit.Typhoon => [.. CommonMovingNodes, .. TyphoonMovingNodes],
             Fit.Me262 or Fit.Ar234 => Me262MovingNodes,
@@ -222,6 +243,28 @@ internal sealed class FighterCockpit
             }
             node.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
             moving.Add(name, node);
+        }
+        if (fit == Fit.VvsFighter)
+        {
+            foreach (string name in VvsOptionalMovingNodes)
+            {
+                if (!moving.ContainsKey(name) && root.FindChild(name, true, false) is MeshInstance3D optNode)
+                {
+                    optNode.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+                    moving.Add(name, optNode);
+                }
+            }
+        }
+        if (fit is Fit.Bf109 or Fit.Bf109K4)
+        {
+            foreach (string auxName in new[] { "NeedlePressureOil", "NeedlePressureFuel", "NeedleMW50" })
+            {
+                if (root.FindChild(auxName, true, false) is MeshInstance3D auxNode)
+                {
+                    auxNode.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+                    moving[auxName] = auxNode;
+                }
+            }
         }
 
         MeshInstance3D? Mesh(string name) => root.FindChild(name, true, false) as MeshInstance3D;
@@ -267,7 +310,9 @@ internal sealed class FighterCockpit
         }
         else
         {
-            SpitfireCockpit.SetGlass(reflector, 0.045f, true, 2, gyroPattern: fit is Fit.Mustang or Fit.Thunderbolt);
+            SpitfireCockpit.SetGlass(
+                reflector, 0.045f, true, 2,
+                gyroPattern: FighterCockpitMotionModel.HasGyroGunsight(aircraftId));
         }
         if (Mesh("QuarterPanes") is { } quarter)
         {
@@ -357,7 +402,7 @@ internal sealed class FighterCockpit
             return node;
         }
         return new FighterCockpit(
-            root, fit, moving, horizon, gearUp, gearDown, flapLamps, lightingRig, weatherRig,
+            aircraftId, root, fit, moving, horizon, gearUp, gearDown, flapLamps, lightingRig, weatherRig,
             BindOptionalControl("ControlColumn"),
             BindOptionalControl("RudderPedalLeft"),
             BindOptionalControl("RudderPedalRight"),
@@ -455,10 +500,37 @@ internal sealed class FighterCockpit
         }
         if (_fit is Fit.Fw190 or Fit.Fw190D9 && _flapLamps.Length >= 3)
         {
-            _flapLamps[0].EmissionEnabled = flapPosition <= 0.005;
-            _flapLamps[1].EmissionEnabled = Math.Abs(flapPosition - 0.20) <= 0.02;
-            _flapLamps[2].EmissionEnabled = flapPosition >= 0.995;
+            FighterCockpitMotionModel.Fw190FlapLampState lamps =
+                FighterCockpitMotionModel.ComputeFw190FlapLamps(flapPosition);
+            _flapLamps[0].EmissionEnabled = lamps.RetractedLit;
+            _flapLamps[1].EmissionEnabled = lamps.TakeoffLit;
+            _flapLamps[2].EmissionEnabled = lamps.LandingLit;
         }
+    }
+
+    public void UpdateShowcaseIndicators(
+        double elevator,
+        double aileron,
+        double rudder,
+        double throttle,
+        double rpm,
+        double flapPosition,
+        double gearPosition)
+    {
+        UpdateShowcaseIndicators(gearPosition, flapPosition);
+        ApplyMovableControls(
+            elevator: elevator,
+            aileron: aileron,
+            rudder: rudder,
+            throttle: throttle,
+            engineRpm: rpm,
+            idleRpm: 600.0,
+            maxRpm: 3000.0,
+            mixture: 1.0,
+            trimElevator: 0.0,
+            trimRudder: 0.0,
+            flapPosition: flapPosition,
+            gearPosition: gearPosition);
     }
 
     public void UpdateFrom(AircraftSimulator sim, double delta, Controls controls, double? trueHeadingDegrees)
@@ -473,13 +545,13 @@ internal sealed class FighterCockpit
         _lightingRig.Update(World.SkyAtmosphereModel.Current.SunElevationDegrees);
         _weatherRig.Update(sim);
 
-        bool us = _fit is Fit.Mustang or Fit.Thunderbolt or Fit.Lightning or Fit.Havoc or Fit.Mitchell or Fit.Marauder or Fit.Skytrain or Fit.Fortress or Fit.Liberator;
+        bool us = _fit is Fit.Mustang or Fit.Thunderbolt or Fit.Lightning or Fit.Airacobra or Fit.Havoc or Fit.Mitchell or Fit.Marauder or Fit.Skytrain or Fit.Fortress or Fit.Liberator;
         bool typhoon = _fit == Fit.Typhoon;
         bool fw190 = _fit is Fit.Fw190 or Fit.Fw190D9;
         double ias = Math.Sqrt(2.0 * sim.Telemetry.DynamicPressurePa / Isa.SeaLevelDensityKgM3);
         SetAngle("NeedleAirspeed", _fit switch
         {
-            Fit.Mustang or Fit.Thunderbolt or Fit.Lightning => Linear(ias * 2.23693629, 0, 600, -144, 144),
+            Fit.Mustang or Fit.Thunderbolt or Fit.Lightning or Fit.Airacobra => Linear(ias * 2.23693629, 0, 600, -144, 144),
             Fit.Havoc => Linear(ias * 2.23693629, 0, 450, -144, 144),
             Fit.Mitchell or Fit.Marauder => Linear(ias * 2.23693629, 0, 400, -144, 144),
             Fit.Skytrain => Linear(ias * 2.23693629, 0, 300, -144, 144),
@@ -492,6 +564,9 @@ internal sealed class FighterCockpit
             Fit.Bf109K4 => Interpolate(ias * 3.6, K4SpeedMarks, K4SpeedAngles),
             Fit.He111 => Interpolate(ias * 3.6, He111SpeedMarks, He111SpeedAngles),
             Fit.TanteJu => Interpolate(ias * 3.6, Ju52SpeedMarks, Ju52SpeedAngles),
+            Fit.VvsFighter => _aircraftId == "la5fn"
+                ? Interpolate(ias * 3.6, SpeedMarks, SpeedAngles)
+                : Interpolate(ias * 3.6, VvsSpeedMarks, VvsSpeedAngles),
             _ => Interpolate(ias * 3.6, SpeedMarks, SpeedAngles),
         });
         const double FeetPerMetre = 3.280839895;
@@ -502,7 +577,7 @@ internal sealed class FighterCockpit
         double fpm = sim.State.VelocityEnu.Z * FeetPerMetre * 60;
         SetAngle("NeedleClimb", _fit switch
         {
-            Fit.Mustang or Fit.Thunderbolt or Fit.Lightning or Fit.Mosquito or Fit.Wellington or Fit.Havoc or Fit.Mitchell or Fit.Marauder or Fit.Skytrain or Fit.Fortress or Fit.Liberator or Fit.Lancaster or Fit.Halifax => Interpolate(fpm, UsClimbMarks, ClimbAngles),
+            Fit.Mustang or Fit.Thunderbolt or Fit.Lightning or Fit.Airacobra or Fit.Mosquito or Fit.Wellington or Fit.Havoc or Fit.Mitchell or Fit.Marauder or Fit.Skytrain or Fit.Fortress or Fit.Liberator or Fit.Lancaster or Fit.Halifax => Interpolate(fpm, UsClimbMarks, ClimbAngles),
             Fit.Typhoon => Linear(fpm, -3000, 3000),
             Fit.Komet => Interpolate(sim.State.VelocityEnu.Z, KometClimbMarks, ClimbAngles),
             Fit.Ju88 or Fit.He111 => Interpolate(sim.State.VelocityEnu.Z, Ju88ClimbMarks, ClimbAngles),
@@ -641,21 +716,23 @@ internal sealed class FighterCockpit
         bool isRocket = sim.Definition.EngineUnits.Length > 0 && sim.Definition.EngineUnits[0].IsRocket;
         SetAngle("NeedleRpm", isRocket
             ? Linear(sim.EngineRpm, 0.0, Math.Max(1.0, sim.Definition.EngineUnits[0].MaxRpm))
-            : Linear(sim.EngineRpm, us || typhoon ? 0 : 500, _fit switch
+            : Linear(sim.EngineRpm, us || typhoon || _fit == Fit.VvsFighter ? 0 : 500, _fit switch
             {
                 Fit.Fw190 => 3000,
                 Fit.Fw190D9 => 3500,
                 Fit.Thunderbolt => 4500,
                 Fit.Typhoon => 4000,
+                Fit.VvsFighter => _aircraftId == "la5fn" ? 3000 : 3500,
                 _ => 3500,
             }));
-        // ata is absolute technical atmospheres (1 kgf/cm²), not gauge pressure.
+        // ata is absolute technical atmospheres (1 kgf/cm²); VVS MV-12/16 gauges read mmHg (1 inHg = 25.4 mmHg).
         SetAngle("NeedleBoost", _fit switch
         {
-            Fit.Mustang or Fit.Thunderbolt => Linear(sim.ManifoldPressureInHg, 10, 80),
+            Fit.Mustang or Fit.Thunderbolt or Fit.Airacobra => Linear(sim.ManifoldPressureInHg, 10, 80),
             Fit.Typhoon => Linear((sim.ManifoldPressureInHg - 29.92126) * 0.491154, -4, 20),
             Fit.Fw190D9 => Linear(sim.ManifoldPressureInHg * (3386.389 / 98066.5), 0.5, 2.5),
             Fit.Bf109K4 => Interpolate(sim.ManifoldPressureInHg * (3386.389 / 98066.5), K4BoostMarks, K4BoostAngles),
+            Fit.VvsFighter => Linear(sim.ManifoldPressureInHg * 25.4, 300.0, _aircraftId == "la5fn" ? 1200.0 : 1600.0),
             _ => Linear(sim.ManifoldPressureInHg * (3386.389 / 98066.5), 0.6, 1.8),
         });
         SetAngle("NeedleOilTemp", Linear(sim.OilC, 0, fw190 ? 130 : 120));
@@ -679,9 +756,11 @@ internal sealed class FighterCockpit
         }
         if (fw190)
         {
-            _flapLamps[0].EmissionEnabled = sim.FlapPosition <= 0.005;
-            _flapLamps[1].EmissionEnabled = Math.Abs(sim.FlapPosition - 0.20) <= 0.02;
-            _flapLamps[2].EmissionEnabled = sim.FlapPosition >= 0.995;
+            FighterCockpitMotionModel.Fw190FlapLampState lamps =
+                FighterCockpitMotionModel.ComputeFw190FlapLamps(sim.FlapPosition);
+            _flapLamps[0].EmissionEnabled = lamps.RetractedLit;
+            _flapLamps[1].EmissionEnabled = lamps.TakeoffLit;
+            _flapLamps[2].EmissionEnabled = lamps.LandingLit;
         }
         else
         {
@@ -693,25 +772,76 @@ internal sealed class FighterCockpit
             {
                 SetAngle("NeedleTurn", Linear(sim.State.AngularVelocityBody.Z, -0.10472, 0.10472, -45, 45));
             }
-            if (_fit is Fit.Bf109 or Fit.Bf109K4 or Fit.Mustang)
+            if (_fit is Fit.Bf109 or Fit.Bf109K4 or Fit.Mustang or Fit.Airacobra)
             {
                 SetAngle("NeedleCoolant", Linear(sim.CoolantC, us ? 0 : 40, 140));
+            }
+            else if (_fit == Fit.VvsFighter && _moving.ContainsKey("NeedleCoolant"))
+            {
+                // Air-cooled radial (ASh-82FN) reads 0..300 °C CHT (TCT-9); liquid-cooled (VK-105/AM-38) reads 0..120 °C (TVE-41).
+                SetAngle("NeedleCoolant", Linear(sim.CoolantC, 0.0, sim.Definition.CoolantMaxC > 140.0 ? 300.0 : 120.0));
+            }
+            if (_fit is Fit.Bf109 or Fit.Bf109K4)
+            {
+                FighterCockpitMotionModel.Bf109PressureReadings press =
+                    FighterCockpitMotionModel.ComputeBf109Pressures(
+                        sim.EngineRpm, sim.Definition.IdleRpm, sim.Definition.MaxRpm,
+                        sim.OilC, sim.ManifoldPressureInHg, sim.State.FuelKg);
+                if (_moving.ContainsKey("NeedlePressureOil"))
+                {
+                    SetAngle("NeedlePressureOil", Linear(press.OilPressureKgCm2, 0.0, 12.0));
+                }
+                if (_moving.ContainsKey("NeedlePressureFuel"))
+                {
+                    SetAngle("NeedlePressureFuel", Linear(press.FuelPressureKgCm2, 0.0, 12.0));
+                }
+                if (_moving.ContainsKey("NeedleMW50"))
+                {
+                    SetAngle("NeedleMW50", Linear(press.Mw50PressureKgCm2, 0.0, 1.5));
+                }
             }
         }
     }
 
-    private void UpdateMovableControls(AircraftSimulator sim, Controls controls)
+    private void UpdateMovableControls(AircraftSimulator sim, Controls controls) =>
+        ApplyMovableControls(
+            elevator: controls.Elevator,
+            aileron: controls.Aileron,
+            rudder: controls.Rudder,
+            throttle: controls.Throttle,
+            engineRpm: sim.EngineRpm,
+            idleRpm: sim.Definition.IdleRpm,
+            maxRpm: sim.Definition.MaxRpm,
+            mixture: controls.Mixture,
+            trimElevator: controls.TrimElevator,
+            trimRudder: controls.TrimRudder,
+            flapPosition: sim.FlapPosition,
+            gearPosition: sim.GearPosition);
+
+    private void ApplyMovableControls(
+        double elevator,
+        double aileron,
+        double rudder,
+        double throttle,
+        double engineRpm,
+        double idleRpm,
+        double maxRpm,
+        double mixture,
+        double trimElevator,
+        double trimRudder,
+        double flapPosition,
+        double gearPosition)
     {
         if (_controlColumn is not null)
         {
             SpitfireCockpitMotionModel.StickAngles stick =
-                SpitfireCockpitMotionModel.ComputeStickAnglesDeg(controls.Elevator, controls.Aileron);
+                SpitfireCockpitMotionModel.ComputeStickAnglesDeg(elevator, aileron);
             _controlColumn.RotationDegrees = new Vector3(stick.ColumnPitchDeg, 0.0f, stick.SpadeRollDeg * 0.6f);
         }
         if (_pedalLeft is not null || _pedalRight is not null)
         {
             SpitfireCockpitMotionModel.RudderPedalOffsets pedals =
-                SpitfireCockpitMotionModel.ComputeRudderPedalOffsetsM(controls.Rudder);
+                SpitfireCockpitMotionModel.ComputeRudderPedalOffsetsM(rudder);
             if (_pedalLeft is not null)
             {
                 _pedalLeft.Position = _pedalLeftRest + new Vector3(0.0f, 0.0f, pedals.LeftDeltaZ);
@@ -725,9 +855,7 @@ internal sealed class FighterCockpit
         {
             SpitfireCockpitMotionModel.EngineLeverAngles levers =
                 SpitfireCockpitMotionModel.ComputeEngineLeversDeg(
-                    controls.Throttle, sim.EngineRpm,
-                    sim.Definition.IdleRpm, sim.Definition.MaxRpm,
-                    controls.Mixture);
+                    throttle, engineRpm, idleRpm, maxRpm, mixture);
             if (_throttleLever is not null)
             {
                 _throttleLever.RotationDegrees = new Vector3(levers.ThrottlePitchDeg, 0.0f, 0.0f);
@@ -744,7 +872,7 @@ internal sealed class FighterCockpit
         if (_elevatorTrimWheel is not null || _rudderTrimWheel is not null)
         {
             SpitfireCockpitMotionModel.TrimAngles trim =
-                SpitfireCockpitMotionModel.ComputeTrimAnglesDeg(controls.TrimElevator, controls.TrimRudder);
+                SpitfireCockpitMotionModel.ComputeTrimAnglesDeg(trimElevator, trimRudder);
             if (_elevatorTrimWheel is not null)
             {
                 _elevatorTrimWheel.RotationDegrees = new Vector3(trim.ElevatorWheelDeg, 0.0f, 0.0f);
@@ -757,11 +885,12 @@ internal sealed class FighterCockpit
         if (_flapLever is not null)
         {
             _flapLever.RotationDegrees = new Vector3(
-                SpitfireCockpitMotionModel.ComputeFlapLeverDeg(sim.FlapPosition), 0.0f, 0.0f);
+                FighterCockpitMotionModel.ComputeFlapLeverDeg(_aircraftId, flapPosition), 0.0f, 0.0f);
         }
         if (_gearLever is not null)
         {
-            _gearLever.RotationDegrees = new Vector3((float)(sim.GearPosition * 50.0 - 25.0), 0.0f, 0.0f);
+            _gearLever.RotationDegrees = new Vector3(
+                FighterCockpitMotionModel.ComputeGearLeverDeg(_aircraftId, gearPosition), 0.0f, 0.0f);
         }
     }
 

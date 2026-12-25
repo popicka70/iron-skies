@@ -41,6 +41,7 @@ public static class OrdnanceTextureFactory
     private static StandardMaterial3D? s_usPylon;
     private static StandardMaterial3D? s_rafPylon;
     private static StandardMaterial3D? s_lwPylon;
+    private static StandardMaterial3D? s_vvsPylon;
     private static StandardMaterial3D? s_diveBrakeMat;
     private static StandardMaterial3D? s_corrugatedDoorMat;
     private static StandardMaterial3D? s_corrugatedInteriorMat;
@@ -68,6 +69,12 @@ public static class OrdnanceTextureFactory
     private static readonly Color LwRed = ColorFromHex(0xb02e26);
     private static readonly Color LwBlue = ColorFromHex(0x305692);
     private static readonly Color LwDarkSteel = ColorFromHex(0x3a3f42);
+
+    private static readonly Color VvsFabGrey = ColorFromHex(0x6c726c);
+    private static readonly Color VvsOliveGreen = ColorFromHex(0x4c583c);
+    private static readonly Color VvsDarkGrey = ColorFromHex(0x484d4b);
+    private static readonly Color VvsRedBand = ColorFromHex(0xa8322a);
+    private static readonly Color VvsYellowBand = ColorFromHex(0xd4ae2a);
 
     /// <summary>Gets (or generates and caches) the PBR material for a store paint scheme.</summary>
     public static StandardMaterial3D GetStoreMaterial(StoreDefinition store)
@@ -170,10 +177,21 @@ public static class OrdnanceTextureFactory
                 });
         }
 
-        if (rackStyle.StartsWith("der-", StringComparison.OrdinalIgnoreCase)
-            || rackStyle.StartsWith("bd-", StringComparison.OrdinalIgnoreCase))
+        if (rackStyle.Equals("ro82-rail", StringComparison.OrdinalIgnoreCase)
+            || rackStyle.Equals("ro132-rail", StringComparison.OrdinalIgnoreCase))
         {
             return DarkSteel;
+        }
+
+        if (rackStyle.StartsWith("vvs-", StringComparison.OrdinalIgnoreCase))
+        {
+            return s_vvsPylon ??= new StandardMaterial3D
+            {
+                ResourceName = "rack_vvs_grey_olive",
+                AlbedoColor = VvsFabGrey.Darkened(0.10f),
+                Roughness = 0.70f,
+                Metallic = 0.24f,
+            };
         }
 
         return rackStyle.Equals("hvar-stub", StringComparison.OrdinalIgnoreCase)
@@ -215,7 +233,9 @@ public static class OrdnanceTextureFactory
                 ? "us-grey-he-yellow"
                 : store.Id.StartsWith("wgr", StringComparison.Ordinal)
                     ? "lw-rlm02-wgr21"
-                    : "lw-r4m-dark-steel",
+                    : store.Id.StartsWith("rs-", StringComparison.Ordinal)
+                        ? "vvs-rocket-grey-green"
+                        : "lw-r4m-dark-steel",
         StoreKind.DropTank => store.Id.Contains("lw", StringComparison.Ordinal)
             ? "lw-rlm76"
             : store.Id.Contains("imp", StringComparison.Ordinal)
@@ -334,10 +354,16 @@ public static class OrdnanceTextureFactory
             new BandSpec(0.18f, 0.016f, RafWhiteBand),
         }),
         ["lw-rlm76"] = new(LwRlm76, LwRlm76.Darkened(0.04f), 0.50f, 0.62f, 0.24f, 0.20f, 0.09f, false, false, Array.Empty<BandSpec>()),
-        ["vvs-grey-fab"] = new(ColorFromHex(0x5b625c), ColorFromHex(0x525852), 0.72f, 0.74f, 0.18f, 0.20f, 0.12f, false, false, new[]
+
+        ["vvs-grey-fab"] = new(VvsFabGrey, VvsDarkGrey, 0.68f, 0.76f, 0.18f, 0.20f, 0.12f, false, false, new[]
         {
-            new BandSpec(0.22f, 0.022f, LwYellow),
-            new BandSpec(0.32f, 0.012f, LwRed),
+            new BandSpec(0.22f, 0.016f, VvsYellowBand),
+            new BandSpec(0.64f, 0.012f, DarkStrap()),
+        }),
+        ["vvs-rocket-grey-green"] = new(VvsOliveGreen, VvsDarkGrey, 0.42f, 0.70f, 0.24f, 0.16f, 0.11f, false, false, new[]
+        {
+            new BandSpec(0.20f, 0.018f, VvsRedBand),
+            new BandSpec(0.41f, 0.012f, DarkStrap()),
         }),
     };
 

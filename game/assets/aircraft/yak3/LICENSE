@@ -1,0 +1,45 @@
+Iron Skies Yakovlev Yak-3 model and textures
+============================================
+
+Combined provenance notice (CC0 1.0 adapted mesh + Protected ADR-0015 textures & hero cockpit):
+-----------------------------------------------------------------------------------------------
+
+1. Exterior base mesh & adapted 3D geometry (CC0 1.0):
+   The 3D exterior mesh geometry in `yak3_lod0.glb`, `yak3_lod1.glb`,
+   `yak3_lod2.glb`, and `art/aircraft/yak3/yak3.blend` is adapted from:
+
+     "Yakovlev Yak-3" (`yakovlev-yak-3.glb`) by mgg8 ("airmuseums")
+     Source: Sketchfab `d24c3e15b97945f2abb8781051e11a8f`
+     Raw zip SHA-256 prefix: `7c52f558dee626fd`
+     Licence: Creative Commons Zero v1.0 Universal (CC0 1.0, https://creativecommons.org/publicdomain/zero/1.0/)
+
+   Modifications made by Iron Skies (`tools/blender/build_yak3.py`):
+   stripped all 7 third-party materials, 8 bundled textures, source UVs, floating
+   3D decal polygons, and source interior junk; rotated 180 deg around Z into
+   the Iron Skies frame (+Y nose, +X starboard, +Z up) and levelled -9.96 deg
+   from ground stance to cruise datum; scaled to exact 9.20 m span x 8.52 m
+   length; preserved flush wing-root oil cooler intakes, tucked ventral water
+   radiator and articulated exit flap, and 6x recessed exhaust stubs per bank;
+   sliced `FuselageFront`/`FuselageCenter`/`FuselageRear`, bisected `AileronL/R`,
+   `FlapL/R`, `ElevatorL/R`, forward-raked `Rudder`, `Propeller`, carved wheel
+   wells and symmetric landing gear (`GearMainL/R`, `GearOleoL/R`, `GearWheelL/R`,
+   `GearDoorsL/R`, `GearTail`, `GearWheelTail`), clear sliding bubble canopy
+   (`Canopy`, `CanopyHood`, `RearCanopyGlass`), static ShVAK hub barrel and
+   symmetric twin Berezin UBS cowl barrels/troughs, and repacked into a single
+   unified 4K UV atlas.
+
+2. Original procedural PBR textures and skin builder (Protected — ADR-0015):
+   `yak3_paint_albedo.png`, `yak3_camo_normal.png`, `yak3_camo_orm.png`,
+   `yak3_camo_ao.png`, `imposter.png`, and `tools/blender/build_yak3_skin.py`
+   are 100% original Iron Skies assets and are **Protected** (all rights
+   reserved; see `LICENSE-ASSETS.md` per ADR-0015). Skin depicts a late-1944
+   VVS Eastern Front fighter scheme (AMT-11 Blue-Grey / AMT-12 Dark Grey upper
+   over AMT-7 Light Blue undersides, satin-gloss aerodynamic plywood/fabric
+   finish, VVS red stars with white/red borders, white tactical "27" readable
+   left-to-right on both fuselage flanks).
+
+3. Hero Cockpit (`yak3_cockpit.glb`, Protected — ADR-0015):
+   `yak3_cockpit.glb`, `yak3_cockpit_parts.json`,
+   `art/aircraft/yak3/cockpit_geometry.toml`, and
+   `tools/blender/build_yak3_cockpit.py` are **Protected** (all rights
+   reserved; see `LICENSE-ASSETS.md` per ADR-0015).

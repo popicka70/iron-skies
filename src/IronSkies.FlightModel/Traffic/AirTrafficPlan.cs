@@ -147,7 +147,12 @@ public sealed partial class AirTrafficPlanner
         new(302u, "b25j", TrafficFaction.Soviet, 94.0, 56.0, 5.0, 1100.0, 950.0, 2100.0, false, true, 20.6, 16.1),
         new(303u, "hurricane-mk2b", TrafficFaction.Soviet, 90.0, 48.0, 6.5, 900.0, 650.0, 1500.0, true, true, 12.2, 9.8),
         new(304u, "spitfire-mk9", TrafficFaction.Soviet, 102.0, 52.0, 7.5, 900.0, 700.0, 1700.0, true, false, 11.2, 9.5),
-        new(305u, "pe2", TrafficFaction.Soviet, 108.0, 56.0, 6.5, 1100.0, 900.0, 2200.0, false, true, 17.16, 12.66),
+        new(305u, "la5fn", TrafficFaction.Soviet, 108.0, 52.0, 8.0, 900.0, 680.0, 1700.0, true, false, 9.8, 8.7),
+        new(306u, "p39q", TrafficFaction.Soviet, 102.0, 52.0, 7.5, 950.0, 700.0, 1700.0, true, true, 10.36, 9.19),
+        new(307u, "yak9", TrafficFaction.Soviet, 102.0, 50.0, 8.0, 850.0, 650.0, 1750.0, true, true, 9.74, 8.55),
+        new(308u, "yak3", TrafficFaction.Soviet, 108.0, 48.0, 8.0, 850.0, 650.0, 1700.0, true, true, 9.2, 8.5),
+        new(309u, "il2m3", TrafficFaction.Soviet, 86.0, 48.0, 5.5, 800.0, 450.0, 1400.0, true, true, 14.6, 11.65),
+        new(310u, "pe2", TrafficFaction.Soviet, 108.0, 56.0, 6.5, 1100.0, 900.0, 2200.0, false, true, 17.16, 12.66),
 
         // Neutral — Swedish, Swiss, Spanish, and Portuguese transport & training types
         new(400u, "c47", TrafficFaction.Neutral, 72.0, 44.0, 4.0, 900.0, 750.0, 1700.0, true, true, 29.1, 19.6),

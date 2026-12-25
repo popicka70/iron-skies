@@ -1,6 +1,7 @@
 using System;
 using System.Globalization;
 using Godot;
+using IronSkies.FlightModel.Atmosphere;
 using IronSkies.FlightModel.Control;
 using IronSkies.FlightModel.Traffic;
 using IronSkies.Game.World;
@@ -26,6 +27,27 @@ public static class GameSettings
     public static string Theatre { get; set; } = "normandy-1944";
     public static string StartLocation { get; set; } = "airfield";
     public static int WeatherMonth { get; set; } = WeatherPresetHelper.DefaultContinentalMonth;
+    /// <summary>Persisted Single Player weather preset name or generated <c>situation:...</c> code (spec 0116).</summary>
+    public static string SingleWeather { get; set; } = "";
+    /// <summary>Persisted seed for generated Single Player weather situations (0 = fresh seed on first launch).</summary>
+    public static ulong SingleWeatherSeed { get; set; }
+    /// <summary>Persisted changing-weather toggle for generated Single Player weather situations.</summary>
+    public static bool SingleWeatherChanging { get; set; } = true;
+    /// <summary>Persisted active layer on the Single Player continental weather map preview.</summary>
+    public static WeatherMapLayer SingleWeatherMapLayer { get; set; } = WeatherMapLayer.Radar;
+    /// <summary>Persisted Single Player time of day in UTC hours [0, 24].</summary>
+    public static double SingleTimeOfDayHours { get; set; } = TimeOfDayModel.DefaultUtcHours;
+    /// <summary>Persisted Single Player scenario key (<see cref="SingleMissionScenarioModel"/>).</summary>
+    public static string SingleScenario { get; set; } = SingleMissionScenarioModel.DefaultKey;
+    /// <summary>Persisted Single Player historical mission date (ISO YYYY-MM-DD, or empty for All 1940–45).</summary>
+    public static string SingleMissionDate { get; set; } = "";
+    /// <summary>Persisted Single Player bandit count [0, 12].</summary>
+    public static int SingleBandits { get; set; } = SingleMissionScenarioModel.Default.DefaultBandits;
+    /// <summary>Persisted Single Player ally/wingman count [0, 12].</summary>
+    public static int SingleAllies { get; set; } = SingleMissionScenarioModel.Default.DefaultWingmen;
+    /// <summary>Persisted Single Player starting altitude in metres AGL (0 = Runway / location default).</summary>
+    public static double SingleStartAltitudeMeters { get; set; } =
+        SinglePlayerMissionSettingsModel.DefaultStartAltitudeMeters;
     public static float HudScale { get; set; } = 1.0f;
     public static bool InvertPitch { get; set; }
     public static float HotasDeadzone { get; set; } = 0.08f;
@@ -96,6 +118,33 @@ public static class GameSettings
         StartLocation = (string)config.GetValue("game", "start_location", "airfield");
         WeatherMonth = WeatherPresetHelper.ClampMonthSetting(
             (int)config.GetValue("game", "weather_month", WeatherPresetHelper.DefaultContinentalMonth));
+        SingleWeather = SinglePlayerMissionSettingsModel.NormalizeWeatherSetting(
+            config.GetValue("single_player", "weather", "").AsString());
+        SingleWeatherSeed = SinglePlayerMissionSettingsModel.ParseWeatherSeedSetting(
+            config.GetValue("single_player", "weather_seed", "").AsString());
+        SingleWeatherChanging = config.GetValue("single_player", "weather_changing", true).AsBool();
+        SingleWeatherMapLayer = SinglePlayerMissionSettingsModel.ParseWeatherMapLayer(
+            config.GetValue(
+                "single_player",
+                "weather_map_layer",
+                SinglePlayerMissionSettingsModel.ToConfigString(WeatherMapLayer.Radar)).AsString());
+        SingleTimeOfDayHours = TimeOfDayModel.ClampUtcHours(
+            config.GetValue("single_player", "time_of_day_hours", TimeOfDayModel.DefaultUtcHours).AsDouble());
+        SingleScenario = SingleMissionScenarioModel.Resolve(
+            config.GetValue("single_player", "scenario", SingleMissionScenarioModel.DefaultKey).AsString()).Key;
+        SingleMissionDate = SinglePlayerMissionSettingsModel.NormalizeMissionDateSetting(
+            config.GetValue("single_player", "mission_date", "").AsString());
+        SingleBandits = SinglePlayerMissionSettingsModel.ClampBandits(
+            config.GetValue(
+                "single_player", "bandits", SingleMissionScenarioModel.Default.DefaultBandits).AsInt32());
+        SingleAllies = SinglePlayerMissionSettingsModel.ClampAllies(
+            config.GetValue(
+                "single_player", "allies", SingleMissionScenarioModel.Default.DefaultWingmen).AsInt32());
+        SingleStartAltitudeMeters = SinglePlayerMissionSettingsModel.ClampStartAltitudeMeters(
+            config.GetValue(
+                "single_player",
+                "start_altitude_m",
+                SinglePlayerMissionSettingsModel.DefaultStartAltitudeMeters).AsDouble());
         Theatre = string.IsNullOrEmpty(savedTheatre)
             ? (TheatreCatalog.IsInstalled(TheatreCatalog.EuropeId)
                 ? TheatreCatalog.EuropeId
@@ -171,6 +220,43 @@ public static class GameSettings
         config.SetValue("game", "theatre", Theatre);
         config.SetValue("game", "start_location", StartLocation);
         config.SetValue("game", "weather_month", WeatherPresetHelper.ClampMonthSetting(WeatherMonth));
+        config.SetValue(
+            "single_player",
+            "weather",
+            SinglePlayerMissionSettingsModel.NormalizeWeatherSetting(SingleWeather));
+        config.SetValue(
+            "single_player",
+            "weather_seed",
+            SinglePlayerMissionSettingsModel.FormatWeatherSeedSetting(SingleWeatherSeed));
+        config.SetValue("single_player", "weather_changing", SingleWeatherChanging);
+        config.SetValue(
+            "single_player",
+            "weather_map_layer",
+            SinglePlayerMissionSettingsModel.ToConfigString(SingleWeatherMapLayer));
+        config.SetValue(
+            "single_player",
+            "time_of_day_hours",
+            TimeOfDayModel.ClampUtcHours(SingleTimeOfDayHours));
+        config.SetValue(
+            "single_player",
+            "scenario",
+            SingleMissionScenarioModel.Resolve(SingleScenario).Key);
+        config.SetValue(
+            "single_player",
+            "mission_date",
+            SinglePlayerMissionSettingsModel.NormalizeMissionDateSetting(SingleMissionDate));
+        config.SetValue(
+            "single_player",
+            "bandits",
+            SinglePlayerMissionSettingsModel.ClampBandits(SingleBandits));
+        config.SetValue(
+            "single_player",
+            "allies",
+            SinglePlayerMissionSettingsModel.ClampAllies(SingleAllies));
+        config.SetValue(
+            "single_player",
+            "start_altitude_m",
+            SinglePlayerMissionSettingsModel.ClampStartAltitudeMeters(SingleStartAltitudeMeters));
         config.SetValue("game", "hud_scale", HudScale);
         config.SetValue("game", "invert_pitch", InvertPitch);
         config.SetValue("game", "hotas_deadzone", HotasDeadzone);

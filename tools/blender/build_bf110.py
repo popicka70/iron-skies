@@ -848,11 +848,37 @@ def build_wing_and_controls(exterior, mats):
     #   [±0.10, ±0.54]: flap zone (fixed wing 0..0.775, FlapL/R 0.78..1.0)
     #   [±0.55, ±0.94]: aileron zone (fixed wing 0..0.775, AileronL/R 0.78..1.0)
     #   [±0.94, ±1.00]: wingtip (full chord 0..1.0)
-    def build_wing_span_seg(name: str, ts: list[float], c0: float, c1: float, tag_id: int):
-        rings = [wing_airfoil_section(t, c0, c1, n_chord=12) for t in ts]
+    def build_wing_span_seg(name: str, ts: list[float], c0_fn, c1_fn, tag_id: int):
+        rings = [
+            wing_airfoil_section(
+                t,
+                c0_fn(t) if callable(c0_fn) else c0_fn,
+                c1_fn(t) if callable(c1_fn) else c1_fn,
+                n_chord=12,
+            )
+            for t in ts
+        ]
         obj = loft(name, rings, exterior, mat, cap_start=True, cap_end=True, split_angle_deg=34.0)
         set_part_tag(obj, tag_id)
         return obj
+
+    # Straight rear-spar hinge lines for Flap (|t| in [0.101, 0.544]) and Aileron ([0.546, 0.939])
+    # connecting the clean root/tip spar endpoints so the DB 605 nacelle nose in the 3-view planform
+    # does not bow FlapL/R leading edges by 414 mm (drops hinge_bow_mm -> ~0 mm, keeping silhouette & axes intact!).
+    def _straight_hinge_c(t: float, ta: float, tb: float, c_ref: float = 0.780) -> float:
+        at = abs(t)
+        f = max(0.0, min(1.0, (at - ta) / max(tb - ta, 1e-6)))
+        y0 = wing_point(ta, c_ref, True)[1]
+        y1 = wing_point(tb, c_ref, True)[1]
+        y_h = y0 + (y1 - y0) * f
+        _, chord, le_y, _ = wing_planform(t)
+        return max(0.18, min(0.92, (le_y - y_h) / max(chord, 0.02)))
+
+    def _wing_box_c1(t: float) -> float:
+        at = abs(t)
+        if at <= 0.545:
+            return _straight_hinge_c(t, 0.101, 0.544, 0.780) - 0.003
+        return _straight_hinge_c(t, 0.546, 0.939, 0.780) - 0.003
 
     # Center carry-through (exact seams at |x| = 0.480 m so hero wingCut never leaks inside consoles!)
     t_edge = 0.480 / SPAN_HALF
@@ -860,11 +886,11 @@ def build_wing_and_controls(exterior, mats):
     build_wing_span_seg("WingCenter", t_center, 0.0, 1.0, 1)
 
     for sign, side in ((-1.0, "L"), (1.0, "R")):
-        # Main wing box forward of control surfaces (t = 0.099 .. 0.941)
-        t_box = [sign * (0.099 + (0.941 - 0.099) * i / 22.0) for i in range(23)]
+        # Main wing box forward of straight control-surface hinge lines (t = 0.099 .. 0.941)
+        t_box = [sign * (0.099 + (0.941 - 0.099) * i / 28.0) for i in range(29)]
         if sign < 0:
             t_box = list(reversed(t_box))
-        build_wing_span_seg(f"WingBox{side}", t_box, 0.0, 0.778, 1)
+        build_wing_span_seg(f"WingBox{side}", t_box, 0.0, _wing_box_c1, 1)
 
         # Smooth rounded wingtip beyond aileron (t = 0.940 .. 1.000)
         t_tip = [sign * (0.940 + (1.000 - 0.940) * (i / 6.0) ** 0.85) for i in range(7)]
@@ -872,17 +898,19 @@ def build_wing_and_controls(exterior, mats):
             t_tip = list(reversed(t_tip))
         build_wing_span_seg(f"WingTip{side}", t_tip, 0.0, 1.0, 1)
 
-        # Cleanly separated Flap & Aileron with tight 1.6 cm realistic clearance (zero ugly notch!)
+        # Cleanly separated Flap & Aileron along razor-straight hinge lines (zero hinge bow!)
         for ctrl_name, ta, tb in ((f"Flap{side}", 0.101, 0.544), (f"Aileron{side}", 0.546, 0.939)):
             t0, t1 = (sign * tb, sign * ta) if sign < 0 else (sign * ta, sign * tb)
             t_mid = 0.5 * (t0 + t1)
-            h_up = wing_point(t_mid, 0.780, True)
-            h_lo = wing_point(t_mid, 0.780, False)
+            c_mid = _straight_hinge_c(t_mid, ta, tb, 0.780)
+            h_up = wing_point(t_mid, c_mid, True)
+            h_lo = wing_point(t_mid, c_mid, False)
             hinge = (h_up[0], h_up[1], 0.5 * (h_up[2] + h_lo[2]))
             ts_c = [t0 + (t1 - t0) * i / 12.0 for i in range(13)]
             rings = []
             for t in ts_c:
-                sec = wing_airfoil_section(t, 0.780, 1.0, n_chord=7)
+                c_h = _straight_hinge_c(t, ta, tb, 0.780)
+                sec = wing_airfoil_section(t, c_h, 1.0, n_chord=7)
                 rings.append([(p[0] - hinge[0], p[1] - hinge[1], p[2] - hinge[2]) for p in sec])
             obj = loft(ctrl_name, rings, exterior, mat, cap_start=True, cap_end=True, split_angle_deg=34.0)
             obj.location = hinge
@@ -987,29 +1015,44 @@ def fin_station(outline, z: float):
 
 def build_tail(exterior, mats):
     mat = mats["airframe"]
-    # Fixed tailplane (forward of elevator hinge at 0.695 chord, full chord in fuselage center)
+    # Straight elevator hinge line between root (|x|=0.16) and tip (|x|=0.96*TAIL_SPAN_HALF)
+    # so horizontal tailplane LE curvature does not bow ElevatorL/R by 90 mm (drops hinge_bow_mm -> ~0 mm).
+    ex_a, ex_b = 0.16, 0.96 * TAIL_SPAN_HALF
+    le_ea, te_ea = tail_edges(ex_a)
+    le_eb, te_eb = tail_edges(ex_b)
+    y_eh_a = le_ea - 0.702 * (le_ea - te_ea)
+    y_eh_b = le_eb - 0.702 * (le_eb - te_eb)
+
+    def _elev_hinge_c(x: float) -> float:
+        ax = abs(x)
+        f = max(0.0, min(1.0, (ax - ex_a) / max(ex_b - ex_a, 1e-6)))
+        y_h = y_eh_a + (y_eh_b - y_eh_a) * f
+        le, te = tail_edges(x)
+        return max(0.25, min(0.90, (le - y_h) / max(le - te, 0.02)))
+
+    # Fixed tailplane (forward of straight elevator hinge line)
     half = span_stations(TAIL_SPAN_HALF, 18)
     xs = [-x for x in reversed(half[1:])] + half
-    tp_rings = [tail_section(x, 0.0, 0.695, n_chord=10) for x in xs]
+    tp_rings = [tail_section(x, 0.0, max(0.20, _elev_hinge_c(x) - 0.007), n_chord=10) for x in xs]
     tp = loft("Tailplane", tp_rings, exterior, mat, cap_start=True, cap_end=True, split_angle_deg=34.0)
     set_part_tag(tp, 3)
 
     # Center fuselage tailplane fairing behind elevator split
     xs_c = [-0.15 + 0.30 * i / 4.0 for i in range(5)]
-    tp_c = loft("TailplaneCenter", [tail_section(x, 0.69, 1.0, n_chord=6) for x in xs_c],
+    tp_c = loft("TailplaneCenter", [tail_section(x, max(0.20, _elev_hinge_c(x) - 0.012), 1.0, n_chord=6) for x in xs_c],
                 exterior, mat, cap_start=True, cap_end=True, split_angle_deg=34.0)
     set_part_tag(tp_c, 3)
 
-    # Cleanly separated Elevators (contract names `ElevatorL`, `ElevatorR`)
+    # Cleanly separated Elevators along straight hinge axis (contract names `ElevatorL`, `ElevatorR`)
     for side, suffix in ((-1.0, "L"), (1.0, "R")):
-        x0, x1 = (side * 0.96 * TAIL_SPAN_HALF, side * 0.16) if side < 0 else (side * 0.16, side * 0.96 * TAIL_SPAN_HALF)
+        x0, x1 = (side * ex_b, side * ex_a) if side < 0 else (side * ex_a, side * ex_b)
         x_mid = 0.5 * (x0 + x1)
         le_mid, te_mid = tail_edges(x_mid)
-        hinge = (x_mid, le_mid - 0.702 * (le_mid - te_mid), TAIL_Z0)
+        hinge = (x_mid, le_mid - _elev_hinge_c(x_mid) * (le_mid - te_mid), TAIL_Z0)
         e_rings = []
         for i in range(11):
             x = x0 + (x1 - x0) * i / 10.0
-            sec = tail_section(x, 0.702, 1.0, n_chord=7)
+            sec = tail_section(x, _elev_hinge_c(x), 1.0, n_chord=7)
             e_rings.append([(p[0] - hinge[0], p[1] - hinge[1], p[2] - hinge[2]) for p in sec])
         obj = loft(f"Elevator{suffix}", e_rings, exterior, mat, cap_start=True, cap_end=True, split_angle_deg=34.0)
         obj.location = hinge
@@ -1154,6 +1197,71 @@ def build_nacelles_and_props(exterior, mats):
         y_bay_aft = wy_bay - 0.96   # -0.31 m (st = 4.31, cleanly ahead of aft taper)
         bay_hw = 0.255
         bay_r = 0.055
+
+        # Sample flush closed clamshell nacelle doors + authentic slightly protruding stowed main tyre
+        # (`GearStowedL/R`) directly onto the unbroken nacelle belly BVH BEFORE boolean cutting!
+        st_xs = [x - 0.275, x - 0.210, x - 0.120, x - 0.004, x, x + 0.004, x + 0.120, x + 0.210, x + 0.275]
+        st_ys = [y_bay_aft - 0.015 + (y_bay_fwd + 0.015 - (y_bay_aft - 0.015)) * r / 8.0 for r in range(9)]
+        n_sx, n_sy = len(st_xs), len(st_ys)
+        st_outer, st_inner = [], []
+        for py in st_ys:
+            for ci, px in enumerate(st_xs):
+                zb = _nac_belly_z(px, py)
+                groove = 0.0025 if ci == 4 else 0.0
+                st_outer.append((px, py, zb - 0.003 + groove))
+                st_inner.append((px, py, zb + 0.015))
+        st_off = n_sx * n_sy
+        st_faces = []
+        for r in range(n_sy - 1):
+            for ci in range(n_sx - 1):
+                a = r * n_sx + ci
+                b = a + 1
+                d = (r + 1) * n_sx + ci
+                e = d + 1
+                st_faces.append((a, d, e, b))
+                st_faces.append((st_off + a, st_off + b, st_off + e, st_off + d))
+        for ci in range(n_sx - 1):
+            st_faces.append((ci, ci + 1, st_off + ci + 1, st_off + ci))
+            r0 = (n_sy - 1) * n_sx
+            st_faces.append((r0 + ci + 1, r0 + ci, st_off + r0 + ci, st_off + r0 + ci + 1))
+        for r in range(n_sy - 1):
+            a = r * n_sx
+            b = (r + 1) * n_sx
+            st_faces.append((b, a, st_off + a, st_off + b))
+            a2 = r * n_sx + (n_sx - 1)
+            b2 = (r + 1) * n_sx + (n_sx - 1)
+            st_faces.append((a2, b2, st_off + b2, st_off + a2))
+        stowed_cov = mesh_object(
+            f"GearStowedCover{suffix}", st_outer + st_inner, st_faces, exterior, mats["airframe"], smooth=True,
+        )
+        bm_sc = bmesh.new()
+        bm_sc.from_mesh(stowed_cov.data)
+        bmesh.ops.recalc_face_normals(bm_sc, faces=bm_sc.faces)
+        if bm_sc.calc_volume(signed=True) < 0.0:
+            bmesh.ops.reverse_faces(bm_sc, faces=bm_sc.faces)
+        bm_sc.to_mesh(stowed_cov.data)
+        bm_sc.free()
+        stowed_cov.data.update()
+        es_sc = stowed_cov.modifiers.new("EdgeSplit", "EDGE_SPLIT")
+        es_sc.use_edge_angle = True
+        es_sc.split_angle = math.radians(36.0)
+        es_sc.use_edge_sharp = False
+        bpy.ops.object.select_all(action="DESELECT")
+        stowed_cov.select_set(True)
+        bpy.context.view_layer.objects.active = stowed_cov
+        bpy.ops.object.modifier_apply(modifier=es_sc.name)
+        set_part_tag(stowed_cov, 2)
+
+        # Historically authentic Bf 110 semi-exposed stowed main tyre protruding ~8 cm below aft bay doors
+        tyre_y = wy_bay - 0.46
+        z_belly_tyre = _nac_belly_z(x, tyre_y)
+        stowed_tyre = contoured_tyre(
+            f"GearStowedTyre{suffix}", (x, tyre_y, z_belly_tyre + 0.240), 0.320, 0.205,
+            exterior, mats["tyre"], radial_seg=28, diamond_tread=False,
+        )
+        stowed_piv = empty(f"GearStowed{suffix}", (x, wy_bay, -0.58), exterior)
+        parent_keep(stowed_cov, stowed_piv)
+        parent_keep(stowed_tyre, stowed_piv)
         # Smooth rounded-rectangle 2D perimeter (CCW) for crisp ventral bay opening
         bay_loop: list[tuple[float, float]] = []
         corners_bay = [
