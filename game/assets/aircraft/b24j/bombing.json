@@ -32,7 +32,7 @@
       1.08
     ],
     "isGlazedNose": true,
-    "hasExteriorCutout": false,
+    "hasExteriorCutout": true,
     "posture": "kneeling"
   },
   "bombBay": {
