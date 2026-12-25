@@ -1,7 +1,7 @@
 """Build the Tupolev Tu-2S (`tu2`) exterior from CC0 tupolev_tu-2.glb.
 
 Adapts the vetted CC0 1.0 `mgg8` ("airmuseums") base mesh
-(`/home/pavel/.cache/iron-skies/sketchfab-eastern-front-20261225/tupolev_tu-2.glb`)
+(`~/.cache/iron-skies/sketchfab-eastern-front-20261225/tupolev_tu-2.glb`)
 into the Iron Skies Blender datum (+Y nose, +X starboard, +Z up, origin at CoG,
 18.820 m span x 13.802 m length):
   - Strips ALL bundled third-party materials, textures, UVs, floating 3D fin
@@ -72,7 +72,7 @@ from wave3_builder_lib import (  # noqa: E402
 )
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-DEFAULT_SRC_GLB = "/home/pavel/.cache/iron-skies/sketchfab-eastern-front-20261225/tupolev_tu-2.glb"
+DEFAULT_SRC_GLB = os.path.expanduser("~/.cache/iron-skies/sketchfab-eastern-front-20261225/tupolev_tu-2.glb")
 OUT_GLB = os.path.join(ROOT, "game/assets/aircraft/tu2/model/tu2_lod0.glb")
 OUT_BLEND = os.path.join(ROOT, "art/aircraft/tu2/tu2.blend")
 TEX_DIR = os.path.join(ROOT, "game/assets/aircraft/tu2/model/textures")
