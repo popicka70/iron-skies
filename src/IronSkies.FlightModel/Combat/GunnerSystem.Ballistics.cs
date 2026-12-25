@@ -91,6 +91,19 @@ public sealed partial class GunnerSystem
     }
 
     /// <summary>
+    /// Steps defensive gunners and in-flight projectiles with deterministic ISA quadratic drag,
+    /// wind, and aerodynamic/G-load environment (Spec 0095). Allocates zero bytes.
+    /// </summary>
+    public void Step(
+        Quat orientation, Vec3 position, Vec3 velocity,
+        IGroundSurface ground, double dt, ICombatFrame? frame, Vec3 windVelocityEnu,
+        double dynamicPressurePa, double indicatedAirspeedMs, double loadFactorG)
+    {
+        SetFlightEnvironment(dynamicPressurePa, indicatedAirspeedMs, loadFactorG);
+        Step(orientation, position, velocity, ground, dt, frame, windVelocityEnu);
+    }
+
+    /// <summary>
     /// Steps defensive gunners and in-flight projectiles with deterministic ISA quadratic drag
     /// and wind (Spec 0092 Step 3). Allocates zero bytes.
     /// </summary>
