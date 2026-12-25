@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://7wprwits74q5"
-path="res://.godot/imported/typhoon-1b_lod0_typhoon_camo_ao-typhoon_camo_orm.png-cae4a066bddf868602c6b271ea69a031.ctex"
+path.bptc="res://.godot/imported/typhoon-1b_lod0_typhoon_camo_ao-typhoon_camo_orm.png-cae4a066bddf868602c6b271ea69a031.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "73a589d7ca9819e57982eba339847ddc"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/aircraft/typhoon-1b/model/typhoon-1b_lod0_typhoon_camo_ao-typhoon_camo_orm.png"
-dest_files=["res://.godot/imported/typhoon-1b_lod0_typhoon_camo_ao-typhoon_camo_orm.png-cae4a066bddf868602c6b271ea69a031.ctex"]
+dest_files=["res://.godot/imported/typhoon-1b_lod0_typhoon_camo_ao-typhoon_camo_orm.png-cae4a066bddf868602c6b271ea69a031.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

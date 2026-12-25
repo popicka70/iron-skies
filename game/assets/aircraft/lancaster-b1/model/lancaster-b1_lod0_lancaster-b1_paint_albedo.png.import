@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://qg4mil2ffk6"
-path="res://.godot/imported/lancaster-b1_lod0_lancaster-b1_paint_albedo.png-901c93f0a0c9299f9abe2681e8da3a5d.ctex"
+path.bptc="res://.godot/imported/lancaster-b1_lod0_lancaster-b1_paint_albedo.png-901c93f0a0c9299f9abe2681e8da3a5d.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "a5ca92031c57f01f9ae9382308fdb96c"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/aircraft/lancaster-b1/model/lancaster-b1_lod0_lancaster-b1_paint_albedo.png"
-dest_files=["res://.godot/imported/lancaster-b1_lod0_lancaster-b1_paint_albedo.png-901c93f0a0c9299f9abe2681e8da3a5d.ctex"]
+dest_files=["res://.godot/imported/lancaster-b1_lod0_lancaster-b1_paint_albedo.png-901c93f0a0c9299f9abe2681e8da3a5d.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

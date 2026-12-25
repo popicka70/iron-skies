@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b4rl0jkpq5ibu"
-path="res://.godot/imported/ar234-b2_lod0_ar234_paint_albedo.png-df0290cf2abf6f7caf1ff9f8dc9e673e.ctex"
+path.bptc="res://.godot/imported/ar234-b2_lod0_ar234_paint_albedo.png-df0290cf2abf6f7caf1ff9f8dc9e673e.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "bde11eaf04d33240abb9cd598e2e9363"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/aircraft/ar234-b2/model/ar234-b2_lod0_ar234_paint_albedo.png"
-dest_files=["res://.godot/imported/ar234-b2_lod0_ar234_paint_albedo.png-df0290cf2abf6f7caf1ff9f8dc9e673e.ctex"]
+dest_files=["res://.godot/imported/ar234-b2_lod0_ar234_paint_albedo.png-df0290cf2abf6f7caf1ff9f8dc9e673e.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

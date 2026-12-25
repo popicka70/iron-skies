@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://crey066dn0elx"
-path="res://.godot/imported/fw190-a8_lod0_fw190_paint_albedo.png-08a99ddb0b4f231dae4dbd090aec6e12.ctex"
+path.bptc="res://.godot/imported/fw190-a8_lod0_fw190_paint_albedo.png-08a99ddb0b4f231dae4dbd090aec6e12.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "6686f2b896f42c80bca07476c0ae52e2"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/aircraft/fw190-a8/model/fw190-a8_lod0_fw190_paint_albedo.png"
-dest_files=["res://.godot/imported/fw190-a8_lod0_fw190_paint_albedo.png-08a99ddb0b4f231dae4dbd090aec6e12.ctex"]
+dest_files=["res://.godot/imported/fw190-a8_lod0_fw190_paint_albedo.png-08a99ddb0b4f231dae4dbd090aec6e12.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

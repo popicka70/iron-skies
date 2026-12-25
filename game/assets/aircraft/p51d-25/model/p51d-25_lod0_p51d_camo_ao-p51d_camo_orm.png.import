@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://3k8okwgduq2d"
-path="res://.godot/imported/p51d-25_lod0_p51d_camo_ao-p51d_camo_orm.png-7e8d86d9e0e443120d4a1a0287f9193a.ctex"
+path.bptc="res://.godot/imported/p51d-25_lod0_p51d_camo_ao-p51d_camo_orm.png-7e8d86d9e0e443120d4a1a0287f9193a.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "ac1b23e0b65206ee9f6f4023e8981974"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/aircraft/p51d-25/model/p51d-25_lod0_p51d_camo_ao-p51d_camo_orm.png"
-dest_files=["res://.godot/imported/p51d-25_lod0_p51d_camo_ao-p51d_camo_orm.png-7e8d86d9e0e443120d4a1a0287f9193a.ctex"]
+dest_files=["res://.godot/imported/p51d-25_lod0_p51d_camo_ao-p51d_camo_orm.png-7e8d86d9e0e443120d4a1a0287f9193a.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

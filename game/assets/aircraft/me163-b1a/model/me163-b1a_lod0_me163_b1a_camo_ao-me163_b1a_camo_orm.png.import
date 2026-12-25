@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://d0g6yqxpeo37a"
-path="res://.godot/imported/me163-b1a_lod0_me163_b1a_camo_ao-me163_b1a_camo_orm.png-e773142f9cfa4df5bcdcccab59eb5227.ctex"
+path.bptc="res://.godot/imported/me163-b1a_lod0_me163_b1a_camo_ao-me163_b1a_camo_orm.png-e773142f9cfa4df5bcdcccab59eb5227.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "70c66928d5737bf3e6cbd68e235d45d2"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/aircraft/me163-b1a/model/me163-b1a_lod0_me163_b1a_camo_ao-me163_b1a_camo_orm.png"
-dest_files=["res://.godot/imported/me163-b1a_lod0_me163_b1a_camo_ao-me163_b1a_camo_orm.png-e773142f9cfa4df5bcdcccab59eb5227.ctex"]
+dest_files=["res://.godot/imported/me163-b1a_lod0_me163_b1a_camo_ao-me163_b1a_camo_orm.png-e773142f9cfa4df5bcdcccab59eb5227.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

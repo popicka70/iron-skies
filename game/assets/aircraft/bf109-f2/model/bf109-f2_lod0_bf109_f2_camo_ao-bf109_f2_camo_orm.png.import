@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bpnf7x66dkbdc"
-path="res://.godot/imported/bf109-f2_lod0_bf109_f2_camo_ao-bf109_f2_camo_orm.png-5386d86ea221f4a4a8d68c0753011bff.ctex"
+path.bptc="res://.godot/imported/bf109-f2_lod0_bf109_f2_camo_ao-bf109_f2_camo_orm.png-5386d86ea221f4a4a8d68c0753011bff.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "c653aaca47544d4beb3a756697c54791"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/aircraft/bf109-f2/model/bf109-f2_lod0_bf109_f2_camo_ao-bf109_f2_camo_orm.png"
-dest_files=["res://.godot/imported/bf109-f2_lod0_bf109_f2_camo_ao-bf109_f2_camo_orm.png-5386d86ea221f4a4a8d68c0753011bff.ctex"]
+dest_files=["res://.godot/imported/bf109-f2_lod0_bf109_f2_camo_ao-bf109_f2_camo_orm.png-5386d86ea221f4a4a8d68c0753011bff.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

@@ -16,6 +16,7 @@ import ast
 import io
 import json
 import struct
+import sys
 import unittest
 from pathlib import Path
 
@@ -23,6 +24,10 @@ import numpy as np
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "tools"))
+
+import aircraft_texture_import  # noqa: E402
+
 AIRCRAFT_ROOT = ROOT / "game" / "assets" / "aircraft"
 VALIDATE_SCRIPT = ROOT / "tools" / "blender" / "validate_aircraft.py"
 
@@ -176,6 +181,13 @@ class AircraftModelIntegrityTests(unittest.TestCase):
             [],
             "Stale Godot extracted sidecar PNG(s) detected (delete model/<id>_lod0_*.png{,.import} "
             "and run `godot --headless --path game --import`):\n  " + "\n  ".join(stale_reports),
+        )
+
+    def test_exterior_textures_are_gpu_compressed(self) -> None:
+        self.assertEqual(
+            [path.name for path in aircraft_texture_import.wrong_files()],
+            [],
+            "run python3 tools/aircraft_texture_import.py, then import again",
         )
 
 

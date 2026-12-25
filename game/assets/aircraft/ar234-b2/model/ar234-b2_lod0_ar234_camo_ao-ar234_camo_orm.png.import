@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://m8nmj5d3o05j"
-path="res://.godot/imported/ar234-b2_lod0_ar234_camo_ao-ar234_camo_orm.png-737d93b1d12a1070d5877d3d0a23d58b.ctex"
+path.bptc="res://.godot/imported/ar234-b2_lod0_ar234_camo_ao-ar234_camo_orm.png-737d93b1d12a1070d5877d3d0a23d58b.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "cdfe0b6ddbf50ff49439a3cef42c15f1"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/aircraft/ar234-b2/model/ar234-b2_lod0_ar234_camo_ao-ar234_camo_orm.png"
-dest_files=["res://.godot/imported/ar234-b2_lod0_ar234_camo_ao-ar234_camo_orm.png-737d93b1d12a1070d5877d3d0a23d58b.ctex"]
+dest_files=["res://.godot/imported/ar234-b2_lod0_ar234_camo_ao-ar234_camo_orm.png-737d93b1d12a1070d5877d3d0a23d58b.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

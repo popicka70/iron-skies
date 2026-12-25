@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bunmwj6b7n4y4"
-path="res://.godot/imported/ho229-v3_lod0_ho229_v3_camo_ao-ho229_v3_camo_orm.png-a69014408853ca12ba8906db0b8e4179.ctex"
+path.bptc="res://.godot/imported/ho229-v3_lod0_ho229_v3_camo_ao-ho229_v3_camo_orm.png-a69014408853ca12ba8906db0b8e4179.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "d3faaf82ca065b2ef5ccde9a8cea7060"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/aircraft/ho229-v3/model/ho229-v3_lod0_ho229_v3_camo_ao-ho229_v3_camo_orm.png"
-dest_files=["res://.godot/imported/ho229-v3_lod0_ho229_v3_camo_ao-ho229_v3_camo_orm.png-a69014408853ca12ba8906db0b8e4179.ctex"]
+dest_files=["res://.godot/imported/ho229-v3_lod0_ho229_v3_camo_ao-ho229_v3_camo_orm.png-a69014408853ca12ba8906db0b8e4179.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

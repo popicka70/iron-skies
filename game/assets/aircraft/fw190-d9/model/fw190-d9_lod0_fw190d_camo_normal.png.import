@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://4rbpvq1jv4c0"
-path="res://.godot/imported/fw190-d9_lod0_fw190d_camo_normal.png-5809015d824ad71e97b6376ec3c065e9.ctex"
+path.bptc="res://.godot/imported/fw190-d9_lod0_fw190d_camo_normal.png-5809015d824ad71e97b6376ec3c065e9.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "e4879c83157a99ffb1ee99a2f914e9f6"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/aircraft/fw190-d9/model/fw190-d9_lod0_fw190d_camo_normal.png"
-dest_files=["res://.godot/imported/fw190-d9_lod0_fw190d_camo_normal.png-5809015d824ad71e97b6376ec3c065e9.ctex"]
+dest_files=["res://.godot/imported/fw190-d9_lod0_fw190d_camo_normal.png-5809015d824ad71e97b6376ec3c065e9.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

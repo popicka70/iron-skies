@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://du428vikrpgdm"
-path="res://.godot/imported/wellington-bx_lod0_wellington_bx_camo_normal.png-a0aa4b46ec3a2d94351d55ac30a01dde.ctex"
+path.bptc="res://.godot/imported/wellington-bx_lod0_wellington_bx_camo_normal.png-a0aa4b46ec3a2d94351d55ac30a01dde.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "52852d9c2e9dcb81fe3aa76b87da6bde"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/aircraft/wellington-bx/model/wellington-bx_lod0_wellington_bx_camo_normal.png"
-dest_files=["res://.godot/imported/wellington-bx_lod0_wellington_bx_camo_normal.png-a0aa4b46ec3a2d94351d55ac30a01dde.ctex"]
+dest_files=["res://.godot/imported/wellington-bx_lod0_wellington_bx_camo_normal.png-a0aa4b46ec3a2d94351d55ac30a01dde.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

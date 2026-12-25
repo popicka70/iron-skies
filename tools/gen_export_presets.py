@@ -203,6 +203,15 @@ def build_minimal_include() -> str:
     return ",".join(COMMON_DATA_INCLUDE + NORMANDY_INCLUDE)
 
 
+# The painted masters the Blender builders write next to each model. The game uses the copies that Godot
+# extracts from the GLB; without this every package carries about 300 MB nobody reads (spec 0113). The two
+# canopy reflection textures in the same folders are used, so do not exclude the whole folder.
+AIRCRAFT_MASTERS = (
+    "assets/aircraft/*/model/textures/*_paint_albedo.png",
+    "assets/aircraft/*/model/textures/*_camo_*.png",
+)
+
+
 def build_minimal_exclude(theatres_dir: Path = THEATRES) -> str:
     """Exclude every optional terrain/region bundle except normandy-1944 and rock.
 
@@ -212,6 +221,7 @@ def build_minimal_exclude(theatres_dir: Path = THEATRES) -> str:
     """
     patterns = [
         "tests/*",
+        *AIRCRAFT_MASTERS,
         "assets/terrain/airfield-ortho-1944/*",
         "assets/terrain/baked-lod-1944/*",
         "assets/terrain/europe-*/*",
@@ -234,6 +244,7 @@ def build_minimal_exclude(theatres_dir: Path = THEATRES) -> str:
 # excluding the raw .jpg/.png siblings drops ~6.3 GiB of unused Godot .ctex duplicates.
 FULL_EXCLUDE = ",".join((
     "tests/*",
+    *AIRCRAFT_MASTERS,
     "assets/terrain/europe-30m-tiles-1944/ortho/*.jpg",
     "assets/terrain/*/ortho.jpg",
     "assets/terrain/*/landcover.png",
