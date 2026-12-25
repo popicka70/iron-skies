@@ -717,13 +717,7 @@ internal sealed class SpitfireCockpit : IShowcaseHeroCockpit, IMirrorHostCockpit
         Node3D root, MeshInstance3D hood, MeshInstance3D armour, MeshInstance3D reflector,
         MeshInstance3D? mirrorPane = null)
     {
-        foreach (Node node in root.FindChildren("*", "MeshInstance3D", true, false))
-        {
-            if (node is MeshInstance3D mesh && mesh != hood && mesh != armour && mesh != reflector && mesh != mirrorPane)
-            {
-                mesh.Layers |= CockpitBounceLayer;
-            }
-        }
+        AddToCockpitLampLayer(root, hood, armour, reflector, mirrorPane);
 
         World.SkyAtmosphereState atm = World.SkyAtmosphereModel.Current;
         float lowSun = atm.LowSunFactor;
@@ -797,18 +791,24 @@ internal sealed class SpitfireCockpit : IShowcaseHeroCockpit, IMirrorHostCockpit
         };
     }
 
+    private static void AddToCockpitLampLayer(Node3D root, params MeshInstance3D?[] optics)
+    {
+        foreach (Node node in root.FindChildren("*", "MeshInstance3D", true, false))
+        {
+            if (node is MeshInstance3D mesh && Array.IndexOf(optics, mesh) < 0
+                && SpitfireCockpitMotionModel.IsLitByCockpitLamps(mesh.Name))
+            {
+                mesh.Layers |= CockpitBounceLayer;
+            }
+        }
+    }
+
     internal static CockpitLightingRig AddSkyBounce(
         Node3D root, MeshInstance3D hood, MeshInstance3D armour, MeshInstance3D reflector,
         Vector3? floodPosition = null, string? aircraftId = null,
         Vector3? eyePosition = null, MeshInstance3D? mirrorPane = null)
     {
-        foreach (Node node in root.FindChildren("*", "MeshInstance3D", true, false))
-        {
-            if (node is MeshInstance3D mesh && mesh != hood && mesh != armour && mesh != reflector && mesh != mirrorPane)
-            {
-                mesh.Layers |= CockpitBounceLayer;
-            }
-        }
+        AddToCockpitLampLayer(root, hood, armour, reflector, mirrorPane);
 
         (float defaultEyeX, float defaultEyeY, float defaultEyeZ) =
             SpitfireCockpitMotionModel.GetHeroPilotEyeDatum(aircraftId);

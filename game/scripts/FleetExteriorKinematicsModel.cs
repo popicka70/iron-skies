@@ -18,7 +18,7 @@ namespace IronSkies.Game;
 /// (<c>+X</c> right, <c>+Y</c> up, <c>-Z</c> forward, <c>+Z</c> aft).
 /// </para>
 /// </summary>
-public static class FleetExteriorKinematicsModel
+public static partial class FleetExteriorKinematicsModel
 {
     public const double RadiatorThermostatStartC = 90.0;
     public const double RadiatorThermostatFullC = 115.0;
@@ -92,6 +92,9 @@ public static class FleetExteriorKinematicsModel
     {
         public static readonly RadiatorSpec None =
             new(false, false, 0.0f, new HingeSpec(Vec3F.UnitX, Vec3F.Zero));
+
+        /// <summary>Starboard radiator hinge mirrored across aircraft YZ plane for dihedralled twin radiators.</summary>
+        public HingeSpec RightHinge => IsSingleCenter ? Hinge : Hinge.MirrorLeftToRightX();
     }
 
     /// <summary>
@@ -184,8 +187,8 @@ public static class FleetExteriorKinematicsModel
             or "bf109-f2" or "bf109-g6" or "bf109-k4" or "bf110-g4" or "c47"
             or "fw190-a8" or "fw190-d9" or "halifax-b3" or "he111-h16"
             or "ju52-3m" or "ju88-a4" or "lancaster-b1" or "me262-a1a"
-            or "mosquito-fb6" or "p38j" or "p47b" or "p47d-25" or "p51d-25"
-            or "hurricane-mk2b" or "yak9" or "spitfire-mk14" or "spitfire-mk2a" or "tempest-v" or "typhoon-1b" or "wellington-bx" or "ho229-v3" or "me163-b1a" => true,
+            or "mosquito-fb6" or "p38j" or "p39q" or "p47b" or "p47d-25" or "p51d-25"
+            or "hurricane-mk2b" or "la5fn" or "yak9" or "spitfire-mk14" or "spitfire-mk2a" or "tempest-v" or "typhoon-1b" or "wellington-bx" or "ho229-v3" or "me163-b1a" => true,
         _ => false,
     };
 
@@ -362,7 +365,8 @@ public static class FleetExteriorKinematicsModel
         thirdWheel: W(0.458f, 0.0f, -2.380f, -4.850f));
 
     // Messerschmitt Bf 109 F-2 (1941 framed birdcage side-hinged canopy -> travel = 0;
-    // reworked midspan hinge origins -> Pivot = Vec3F.Zero; F-series differential +22.7/-11.3 deg).
+    // reworked midspan hinge origins -> Pivot = Vec3F.Zero; F-series differential +22.7/-11.3 deg;
+    // dihedralled underwing RadiatorFlapL/R with leading-edge zero pivot).
     private static readonly KinematicsProfile ProfileBf109f2 = BuildProfile(
         aileronUpDeg: 22.7f, aileronDownDeg: 11.3f,
         elevatorUpDeg: 28.0f, elevatorDownDeg: 24.0f,
@@ -372,7 +376,11 @@ public static class FleetExteriorKinematicsModel
         aileronLeft: H(0.9815f, -0.1082f, 0.1578f),
         elevatorLeft: H(1.0f, 0.0f, 0.0f),
         rudderLeftOrSingle: H(0.0f, 1.0f, 0.0f),
-        radiator: RadiatorSpec.None,
+        radiator: new RadiatorSpec(
+            HasRadiator: true,
+            IsSingleCenter: false,
+            MaxDeg: 26.0f,
+            Hinge: H(0.9970f, -0.0778f, 0.0f)),
         mainWheelLeft: W(0.340f),
         thirdWheel: W(0.140f),
         flapLeft: H(0.9849f, -0.1323f, 0.1115f),
@@ -380,40 +388,49 @@ public static class FleetExteriorKinematicsModel
 
     // Messerschmitt Bf 109 G-6 (side-hinged Erla/framed canopy -> SlidingCanopyTravelM = 0;
     // cambered splayed main wheels -> calibrated axle axis prevents lateral wobble;
-    // horn-balanced elevators -> pivot at z = +0.323 m keeps hinge flush on stabilizer).
+    // rebuilt zero-pivot Aileron/Flap/Elevator/Rudder/RadiatorFlapL/R matching PR #31 GLB).
     private static readonly KinematicsProfile ProfileBf109g6 = BuildProfile(
         aileronUpDeg: 24.0f, aileronDownDeg: 16.0f,
         elevatorUpDeg: 28.0f, elevatorDownDeg: 24.0f,
         rudderMaxDeg: 28.0f,
         hasTwinRudder: false,
         slidingCanopyTravelM: 0.0f,
-        aileronLeft: H(0.9818f, -0.1080f, 0.1565f, 0.0f, -0.090f, 0.099f),
-        elevatorLeft: H(1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.323f),
-        rudderLeftOrSingle: H(0.0f, 0.9914f, -0.1306f),
-        radiator: RadiatorSpec.None,
+        aileronLeft: H(0.9813f, -0.1080f, 0.1593f),
+        elevatorLeft: H(1.0f, 0.0f, 0.0f),
+        rudderLeftOrSingle: H(0.0f, 1.0f, 0.0f),
+        radiator: new RadiatorSpec(
+            HasRadiator: true,
+            IsSingleCenter: false,
+            MaxDeg: 26.0f,
+            Hinge: H(0.9970f, -0.0778f, 0.0f)),
         mainWheelLeft: W(0.342f, 0.0f, 0.0f, 0.0f, 0.963f, -0.268f, 0.0f),
-        thirdWheel: W(0.140f));
+        thirdWheel: W(0.140f),
+        flapLeft: H(0.9849f, -0.1325f, 0.1110f),
+        flapMaxDeg: 40.0f);
 
     // Messerschmitt Bf 109 K-4 (side-hinged Erla Haube -> SlidingCanopyTravelM = 0;
-    // underwing RadiatorFlapL/R with non-identity rest pitch & leading-edge pivot at z = -0.070 m).
+    // rebuilt zero-pivot Aileron/Flap/Elevator/Rudder/RadiatorFlapL/R matching PR #31 GLB).
     private static readonly KinematicsProfile ProfileBf109k4 = BuildProfile(
         aileronUpDeg: 24.0f, aileronDownDeg: 16.0f,
         elevatorUpDeg: 28.0f, elevatorDownDeg: 24.0f,
         rudderMaxDeg: 28.0f,
         hasTwinRudder: false,
         slidingCanopyTravelM: 0.0f,
-        aileronLeft: H(0.9818f, -0.1080f, 0.1565f, 0.0f, -0.090f, 0.099f),
-        elevatorLeft: H(1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.323f),
+        aileronLeft: H(0.9813f, -0.1080f, 0.1593f),
+        elevatorLeft: H(1.0f, 0.0f, 0.0f),
         rudderLeftOrSingle: H(0.0f, 1.0f, 0.0f),
         radiator: new RadiatorSpec(
             HasRadiator: true,
             IsSingleCenter: false,
             MaxDeg: 26.0f,
-            Hinge: H(1.0f, 0.0f, 0.0f, 0.0f, 0.0f, -0.070f)),
+            Hinge: H(0.9970f, -0.0778f, 0.0f)),
         mainWheelLeft: W(0.346f, 0.0f, 0.0f, 0.0f, 0.950f, -0.311f, 0.0f),
-        thirdWheel: W(0.130f));
+        thirdWheel: W(0.130f),
+        flapLeft: H(0.9849f, -0.1325f, 0.1110f),
+        flapMaxDeg: 40.0f);
 
-    // Messerschmitt Bf 110 G-4 (twin-engine night fighter, twin endplate rudders at x = ±2.280 m)
+    // Messerschmitt Bf 110 G-4 (twin-engine night fighter, twin endplate rudders at x = ±2.280 m;
+    // straight-tapered FlapL/R hinge line fitted across outboard+inboard non-nacelle stations).
     private static readonly KinematicsProfile ProfileBf110g4 = BuildProfile(
         aileronUpDeg: 23.0f, aileronDownDeg: 17.0f,
         elevatorUpDeg: 26.0f, elevatorDownDeg: 20.0f,
@@ -421,11 +438,13 @@ public static class FleetExteriorKinematicsModel
         hasTwinRudder: true,
         slidingCanopyTravelM: 0.0f,
         aileronLeft: H(0.9921f, -0.0417f, 0.1185f, 0.0f, -0.002f, 0.025f),
-        elevatorLeft: H(0.9999f, 0.0038f, -0.0101f),
+        elevatorLeft: H(0.9986f, 0.0f, 0.0537f, 0.0f, 0.0f, 0.036f),
         rudderLeftOrSingle: H(0.0f, 0.9983f, -0.0583f, -2.280f, 0.0f, -0.055f),
         radiator: RadiatorSpec.None,
         mainWheelLeft: W(0.328f, -2.420f, -1.420f, -0.650f),
-        thirdWheel: W(0.170f, 0.0f, -0.330f, 7.200f));
+        thirdWheel: W(0.170f, 0.0f, -0.330f, 7.200f),
+        flapLeft: H(0.9916f, -0.0448f, 0.1212f, 0.0f, 0.010f, 0.078f),
+        flapMaxDeg: 50.0f);
 
     // Douglas C-47 Skytrain (twin-engine transport; fixed castoring GearTailWheel at local origin)
     private static readonly KinematicsProfile ProfileC47 = BuildProfile(
@@ -443,21 +462,25 @@ public static class FleetExteriorKinematicsModel
 
     // Focke-Wulf Fw 190 A-8 (fast-rolling fighter; CanopyHoodFrame includes the fixed
     // windscreen arch z=[-0.84,-0.42] in the authored GLB, so SlidingCanopyTravelM = 0
-    // to prevent detaching the windscreen framing from the fixed windscreen glass).
+    // to prevent detaching the windscreen framing from the fixed windscreen glass;
+    // calibrated Aileron/Elevator/58 deg electric split-flap hinges from fw190-a8_lod0.glb).
     private static readonly KinematicsProfile ProfileFw190a8 = BuildProfile(
         aileronUpDeg: 25.0f, aileronDownDeg: 18.0f,
         elevatorUpDeg: 28.0f, elevatorDownDeg: 22.0f,
         rudderMaxDeg: 28.0f,
         hasTwinRudder: false,
         slidingCanopyTravelM: 0.0f,
-        aileronLeft: H(0.9933f, -0.1023f, 0.0540f),
-        elevatorLeft: H(0.9994f, -0.0042f, -0.0355f),
+        aileronLeft: H(0.9919f, -0.1083f, 0.0669f, 0.003f, -0.002f, 0.040f),
+        elevatorLeft: H(0.9997f, 0.0f, -0.0227f, 0.006f, 0.0f, 0.032f),
         rudderLeftOrSingle: H(0.0f, 1.0f, 0.0f),
         radiator: RadiatorSpec.None,
         mainWheelLeft: W(0.342f),
-        thirdWheel: W(0.175f));
+        thirdWheel: W(0.175f),
+        flapLeft: H(0.9914f, -0.1109f, 0.0689f, 0.005f, -0.003f, 0.061f),
+        flapMaxDeg: 58.0f);
 
-    // Focke-Wulf Fw 190 D-9 (CanopyHoodFrame also carries windscreen framing -> travel = 0)
+    // Focke-Wulf Fw 190 D-9 (CanopyHoodFrame also carries windscreen framing -> travel = 0;
+    // calibrated Elevator & 58 deg split-flap hinges matching fw190-d9_lod0.glb).
     private static readonly KinematicsProfile ProfileFw190d9 = BuildProfile(
         aileronUpDeg: 25.0f, aileronDownDeg: 18.0f,
         elevatorUpDeg: 28.0f, elevatorDownDeg: 22.0f,
@@ -465,11 +488,13 @@ public static class FleetExteriorKinematicsModel
         hasTwinRudder: false,
         slidingCanopyTravelM: 0.0f,
         aileronLeft: H(0.9919f, -0.1083f, 0.067f, 0.003f, -0.002f, 0.04f),
-        elevatorLeft: H(0.9993f, -0.0104f, -0.0354f),
+        elevatorLeft: H(0.9997f, 0.0f, -0.0227f, 0.006f, 0.0f, 0.032f),
         rudderLeftOrSingle: H(0.0f, 1.0f, 0.0f),
         radiator: RadiatorSpec.None,
         mainWheelLeft: W(0.339f),
-        thirdWheel: W(0.149f));
+        thirdWheel: W(0.149f),
+        flapLeft: H(0.9914f, -0.1109f, 0.0689f, 0.005f, -0.003f, 0.061f),
+        flapMaxDeg: 58.0f);
 
     // Handley Page Halifax B Mk III (4-engine heavy bomber, twin endplate rudders)
     private static readonly KinematicsProfile ProfileHalifax = BuildProfile(
@@ -541,19 +566,22 @@ public static class FleetExteriorKinematicsModel
         mainWheelLeft: W(0.720f, -3.500f, -1.823f, -0.439f),
         thirdWheel: W(0.260f, 0.0f, -1.440f, 10.561f));
 
-    // Messerschmitt Me 262 A-1a (swept-wing twin jet; side-hinged canopy -> travel = 0)
+    // Messerschmitt Me 262 A-1a (swept-wing twin jet; side-hinged canopy -> travel = 0;
+    // calibrated Aileron/Elevator/55 deg Flap hinges matching me262-a1a_lod0.glb).
     private static readonly KinematicsProfile ProfileMe262 = BuildProfile(
         aileronUpDeg: 22.0f, aileronDownDeg: 16.0f,
         elevatorUpDeg: 24.0f, elevatorDownDeg: 18.0f,
         rudderMaxDeg: 26.0f,
         hasTwinRudder: false,
         slidingCanopyTravelM: 0.0f,
-        aileronLeft: H(0.9852f, -0.0747f, -0.1542f),
-        elevatorLeft: H(0.9985f, 0.0499f, 0.0221f),
+        aileronLeft: H(0.9832f, -0.0808f, -0.1638f, -0.017f, 0.013f, 0.030f),
+        elevatorLeft: H(1.0f, 0.0002f, -0.0067f, 0.0f, -0.001f, 0.027f),
         rudderLeftOrSingle: H(0.0f, 0.9979f, 0.0636f),
         radiator: RadiatorSpec.None,
         mainWheelLeft: W(0.413f),
-        thirdWheel: W(0.326f));
+        thirdWheel: W(0.326f),
+        flapLeft: H(0.9960f, -0.0877f, 0.0192f, -0.002f, 0.0f, 0.011f),
+        flapMaxDeg: 55.0f);
 
     // de Havilland Mosquito FB Mk VI (multi-crew framed canopy -> travel = 0;
     // horn-balanced elevators pivot cleanly at z = +0.173 m).
@@ -634,6 +662,23 @@ public static class FleetExteriorKinematicsModel
 
     // Hawker Hurricane Mk IIb (verified rear-sliding greenhouse hood +0.48 m,
     // reworked midspan hinge origins -> Pivot = Vec3F.Zero, 80 deg hydraulic split flaps).
+    // Lavochkin La-5FN (verified rear-sliding teardrop canopy +0.55 m, zero-pivot plane-bisected
+    // control surfaces, 60 deg pneumatic split landing flaps, differential ailerons +24/-18 deg).
+    private static readonly KinematicsProfile ProfileLa5fn = BuildProfile(
+        aileronUpDeg: 24.0f, aileronDownDeg: 18.0f,
+        elevatorUpDeg: 28.0f, elevatorDownDeg: 20.0f,
+        rudderMaxDeg: 28.0f,
+        hasTwinRudder: false,
+        slidingCanopyTravelM: 0.55f,
+        aileronLeft: H(0.9709f, -0.0983f, 0.2184f),
+        elevatorLeft: H(0.9998f, 0.0f, 0.0204f),
+        rudderLeftOrSingle: H(0.0f, 1.0f, 0.0f),
+        radiator: RadiatorSpec.None,
+        mainWheelLeft: W(0.321f),
+        thirdWheel: W(0.152f),
+        flapLeft: H(0.9847f, -0.0899f, 0.1493f),
+        flapMaxDeg: 60.0f);
+
     private static readonly KinematicsProfile ProfileHurricaneMk2b = BuildProfile(
         aileronUpDeg: 24.0f, aileronDownDeg: 16.0f,
         elevatorUpDeg: 28.0f, elevatorDownDeg: 20.0f,
@@ -811,6 +856,23 @@ public static class FleetExteriorKinematicsModel
             InnerMaxUpDeg: 12.0f,
             InnerMaxDownDeg: 12.0f));
 
+    // Bell P-39Q-15 Airacobra (car-door framed cabin -> SlidingCanopyTravelM = 0;
+    // midspan bisected hinge origins -> Pivot = Vec3F.Zero; level tricycle gear).
+    private static readonly KinematicsProfile ProfileP39q = BuildProfile(
+        aileronUpDeg: 24.0f, aileronDownDeg: 18.0f,
+        elevatorUpDeg: 28.0f, elevatorDownDeg: 22.0f,
+        rudderMaxDeg: 30.0f,
+        hasTwinRudder: false,
+        slidingCanopyTravelM: 0.0f,
+        aileronLeft: H(0.9765f, -0.1037f, 0.1891f),
+        elevatorLeft: H(0.9980f, 0.0f, -0.0638f),
+        rudderLeftOrSingle: H(0.0f, 0.9986f, 0.0525f),
+        radiator: RadiatorSpec.None,
+        mainWheelLeft: W(0.304f),
+        thirdWheel: W(0.214f),
+        flapLeft: H(0.9858f, -0.1097f, 0.1275f),
+        flapMaxDeg: 43.0f);
+
     /// <summary>
     /// Resolves the calibrated kinematics profile for <paramref name="aircraftId"/>.
     /// Zero allocations.
@@ -838,6 +900,7 @@ public static class FleetExteriorKinematicsModel
         "me262-a1a" => ProfileMe262,
         "mosquito-fb6" => ProfileMosquito,
         "p38j" => ProfileP38j,
+        "p39q" => ProfileP39q,
         "p47b" => ProfileP47b,
         "p47d-25" => ProfileP47d,
         "p51d-25" => ProfileP51d,
@@ -850,6 +913,7 @@ public static class FleetExteriorKinematicsModel
         "wellington-bx" => ProfileWellingtonBx,
         "ho229-v3" => ProfileHo229v3,
         "me163-b1a" => ProfileMe163b1a,
+        "la5fn" => ProfileLa5fn,
         _ => DefaultProfile,
     };
 

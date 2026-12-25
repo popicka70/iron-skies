@@ -763,6 +763,8 @@ public partial class Main : Node3D
         "tempest-v" => "fw190-a8",
         "spitfire-mk14" => "fw190-a8",
         "p38j" => "fw190-a8",
+        "p39q" => "bf109-g6",
+        "la5fn" => "fw190-a8",
         _ => "bf109-g6",
     };
 

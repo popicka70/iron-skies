@@ -26,6 +26,12 @@ public static partial class FleetExhaustAndPropModel
             case "me163-b1a":
                 profile = new(false, 1, 0, 0.0f, 0.0f, 0.0f, 0.0f, 100.0f, SpitfireBladeColor, SpitfireTipColor, 0.0f, false);
                 return true;
+            case "la5fn":
+                profile = new(true, 1, 3, 1.550f, 0.118f, 0.0f, 0.6875f, 2500.0f, SpitfireBladeColor, SpitfireTipColor, 1.0f, false);
+                return true;
+            case "p39q":
+                profile = new(true, 1, 3, 1.771f, 0.125f, 0.0f, 0.448f, 3000.0f, SpitfireBladeColor, UsaafTipColor, 1.0f, false);
+                return true;
             default:
                 profile = default;
                 return false;
@@ -61,6 +67,15 @@ public static partial class FleetExhaustAndPropModel
                     new(1.0f, 0.94f, 0.72f), new(1.0f, 0.48f, 0.14f), 2.40f, 2.10f, true, 0.85f,
                     new(0.88f, 0.90f, 0.94f), new(0.96f, 0.97f, 1.0f), 2.5f);
                 return true;
+            case "la5fn":
+                profile = new(true, ExhaustTopology.InlineEjectorBanks, 1, 180.0f, 450.0f, 2500.0f,
+                    RadialFlameCore, RadialFlameTip, 0.95f, 1.05f, false, 0.95f, PistonSmokeDark, PistonSmokeLight, 3.6f);
+                return true;
+            case "p39q":
+                profile = new(true, ExhaustTopology.InlineEjectorBanks, 1, 180.0f, 450.0f, 3000.0f,
+                    MerlinBlueOrangeCore, MerlinBlueOrangeTip, 1.15f, 1.05f, false, 1.0f,
+                    PistonSmokeDark, PistonSmokeLight, 3.5f);
+                return true;
             default:
                 profile = default;
                 return false;
@@ -95,6 +110,14 @@ public static partial class FleetExhaustAndPropModel
                 return true;
             case "me163-b1a":
                 hubs[0] = new(0.0f, 0.088f, -2.965f);
+                count = 1;
+                return true;
+            case "la5fn":
+                hubs[0] = new(0.0f, 0.000f, -2.440f);
+                count = 1;
+                return true;
+            case "p39q":
+                hubs[0] = new(0.0f, 0.0f, -3.065f);
                 count = 1;
                 return true;
             default:
@@ -161,6 +184,23 @@ public static partial class FleetExhaustAndPropModel
                     lengthM: 3.10f, startHalfW: 0.18f, endHalfW: 0.48f, smokeScale: 1.25f,
                     sideSign: 0.0f, engineIndex: engineIndex, ref emitterCounter, dst, count);
                 return true;
+            case "la5fn":
+                count = AppendSymmetricBank(hub, engineIndex, stubsPerSide: 4,
+                    xFront: 0.615f, xAft: 0.615f, yFront: 0.120f, yAft: -0.080f,
+                    zFront: 1.54f, zAft: 1.72f,
+                    outwardDirX: 0.18f, dirY: -0.03f,
+                    lengthM: 0.56f, startHalfW: 0.032f, endHalfW: 0.088f, smokeScale: 1.0f,
+                    ref emitterCounter, dst, count);
+                return true;
+            case "p39q":
+                // Mid-engine Allison V-1710-85: 12 exhaust stacks aft of the car-door cabin.
+                count = AppendSymmetricBank(hub, engineIndex, stubsPerSide: 6,
+                    xFront: 0.445f, xAft: 0.425f, yFront: 0.010f, yAft: 0.010f,
+                    zFront: 3.445f, zAft: 4.335f,
+                    outwardDirX: 0.18f, dirY: -0.02f,
+                    lengthM: 0.56f, startHalfW: 0.032f, endHalfW: 0.088f, smokeScale: 1.0f,
+                    ref emitterCounter, dst, count);
+                return true;
             default:
                 return false;
         }
@@ -193,6 +233,14 @@ public static partial class FleetExhaustAndPropModel
             case "me163-b1a":
                 anchors = new(new(-4.620f, 0.050f, 1.350f), new(4.620f, 0.050f, 1.350f), new(0.0f, 0.420f, 2.950f),
                     new(-2.050f, -0.100f, -0.350f), 0.030f, 0.48f, -11.0f, 165.0f, 31.0f);
+                return true;
+            case "la5fn":
+                anchors = new(new(-4.880f, 0.045f, 0.250f), new(4.880f, 0.045f, 0.250f), new(0.0f, 0.680f, 5.880f),
+                    new(-1.820f, -0.360f, -0.580f), 0.031f, 0.50f, -11.5f, 170.0f, 32.0f);
+                return true;
+            case "p39q":
+                anchors = new(new(-5.120f, -0.170f, 0.220f), new(5.120f, -0.170f, 0.220f), new(0.0f, 0.295f, 5.835f),
+                    new(-2.100f, -0.520f, -0.820f), 0.032f, 0.52f, -11.0f, 172.0f, 32.0f);
                 return true;
             default:
                 anchors = default;

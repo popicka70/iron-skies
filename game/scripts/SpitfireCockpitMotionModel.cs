@@ -411,13 +411,13 @@ public static class SpitfireCockpitMotionModel
         // RAF (7)
         "hurricane-mk2b", "spitfire-mk2a", "spitfire-mk9", "spitfire-mk14", "typhoon-1b", "tempest-v",
         "mosquito-fb6", "lancaster-b1", "halifax-b3", "wellington-bx",
-        // USAAF (10)
-        "p51d-25", "p47b", "p47d-25", "p38j", "a20g", "b25j", "b26b", "b17g", "b24j", "c47",
+        // USAAF (11)
+        "p51d-25", "p47b", "p47d-25", "p38j", "p39q", "a20g", "b25j", "b26b", "b17g", "b24j", "c47",
         // Luftwaffe (13)
         "bf109-f2", "bf109-g6", "bf109-k4", "fw190-a8", "fw190-d9", "bf110-g4",
         "ju88-a4", "he111-h16", "ju52-3m", "me262-a1a", "ar234-b2", "ho229-v3", "me163-b1a",
-        // VVS (1)
-        "yak9",
+        // VVS (2)
+        "la5fn", "yak9",
     ];
 
     public enum CockpitLightingNation
@@ -531,48 +531,52 @@ public static class SpitfireCockpitMotionModel
         NightBounceTint: new NightRgb(0.22f, 0.26f, 0.40f),
         ReflectorNightDimMax: 0.48f);
 
-    // VVS: Soviet UV/blue-violet rheostat flood (UFO-4A) + radium-green luminescent dial markings
-    // and pointers on matte black metric instruments.
+    // VVS (Soviet Air Forces): cool blue-white / ultraviolet-excited cyan-green phosphor
+    // instrument flood & dial luminescence (UL-2 / UF cockpit lamps; Spec 0115).
     private static readonly CockpitNightLightingProfile VvsNightProfile = new(
         Nation: CockpitLightingNation.Vvs,
-        FloodColor: new NightRgb(0.42f, 0.56f, 0.88f),
+        FloodColor: new NightRgb(0.42f, 0.72f, 0.94f),
         FloodMaxEnergy: 0.44f,
-        DialLumeColor: new NightRgb(0.66f, 0.96f, 0.68f),
+        DialLumeColor: new NightRgb(0.48f, 0.96f, 0.86f),
         DialLumeMaxEnergy: 0.94f,
-        NeedleLumeColor: new NightRgb(0.74f, 1.00f, 0.72f),
+        NeedleLumeColor: new NightRgb(0.56f, 1.00f, 0.90f),
         NeedleLumeMaxEnergy: 0.60f,
-        HorizonLumeColor: new NightRgb(0.66f, 0.94f, 0.66f),
+        HorizonLumeColor: new NightRgb(0.50f, 0.95f, 0.84f),
         HorizonLumeMaxEnergy: 0.72f,
-        NightBounceTint: new NightRgb(0.20f, 0.25f, 0.36f),
+        NightBounceTint: new NightRgb(0.18f, 0.30f, 0.38f),
         ReflectorNightDimMax: 0.48f);
 
-    /// <summary>Maps any of the fleet aircraft IDs to its historical cockpit lighting nation.</summary>
+    /// <summary>Maps a fleet aircraft ID to its historical cockpit lighting nation.</summary>
     public static CockpitLightingNation GetNightLightingNation(string? aircraftId) =>
         aircraftId switch
         {
             "hurricane-mk2b" or "spitfire-mk2a" or "spitfire-mk9" or "spitfire-mk14" or "typhoon-1b" or "tempest-v"
                 or "mosquito-fb6" or "lancaster-b1" or "halifax-b3" or "wellington-bx"
                 => CockpitLightingNation.Raf,
-            "p51d-25" or "p47b" or "p47d-25" or "p38j" or "a20g" or "b25j" or "b26b"
+            "p51d-25" or "p47b" or "p47d-25" or "p38j" or "p39q" or "a20g" or "b25j" or "b26b"
                 or "b17g" or "b24j" or "c47"
                 => CockpitLightingNation.UsaAf,
             "bf109-f2" or "bf109-g6" or "bf109-k4" or "fw190-a8" or "fw190-d9" or "bf110-g4"
                 or "ju88-a4" or "he111-h16" or "ju52-3m" or "me262-a1a" or "ar234-b2" or "ho229-v3" or "me163-b1a"
                 => CockpitLightingNation.Luftwaffe,
-            "yak9"
+            "la5fn" or "yak9" or "yak3" or "il2m3" or "pe2"
                 => CockpitLightingNation.Vvs,
             _ => CockpitLightingNation.Raf,
         };
 
-    /// <summary>Returns the historically calibrated night cockpit lighting profile for an aircraft.</summary>
-    public static CockpitNightLightingProfile GetNightLightingProfile(string? aircraftId) =>
-        GetNightLightingNation(aircraftId) switch
+    /// <summary>Returns the historically calibrated night cockpit lighting profile for a nation.</summary>
+    public static CockpitNightLightingProfile GetNightLightingProfile(CockpitLightingNation nation) =>
+        nation switch
         {
             CockpitLightingNation.UsaAf => UsaAfNightProfile,
             CockpitLightingNation.Luftwaffe => LuftwaffeNightProfile,
             CockpitLightingNation.Vvs => VvsNightProfile,
             _ => RafNightProfile,
         };
+
+    /// <summary>Returns the historically calibrated night cockpit lighting profile for an aircraft.</summary>
+    public static CockpitNightLightingProfile GetNightLightingProfile(string? aircraftId) =>
+        GetNightLightingProfile(GetNightLightingNation(aircraftId));
 
     /// <summary>
     /// Smooth C1 monotonic twilight-to-night ramp: strictly 0.0 for sun elevation &gt;= +5 deg
@@ -626,6 +630,7 @@ public static class SpitfireCockpitMotionModel
             "ho229-v3" => (0.0f, 0.90f, -2.50f),
             "me163-b1a" => (0.0f, 0.82f, -0.88f),
             "p38j" => (0.0f, 0.740f, -0.08f),
+            "p39q" => (0.0f, 0.635f, -0.160f),
             // Mosquito: centered cleanly on seat datum (-0.238); widened flat windscreen clears port mullion by >=110 mm.
             "mosquito-fb6" => (-0.238f, 0.850f, -0.905f),
             "bf110-g4" => (0.0f, 0.905f, -1.040f),
@@ -642,6 +647,7 @@ public static class SpitfireCockpitMotionModel
             "halifax-b3" => (-0.300f, 1.120f, -4.300f),
             "wellington-bx" => (-0.310f, 0.450f, -5.920f),
             "ju52-3m" => (-0.310f, 1.290f, -2.160f),
+            "la5fn" => (0.0f, 0.785f, 1.160f),
             _ => (0.0f, 0.720f, 0.05f),
         };
 
@@ -667,9 +673,19 @@ public static class SpitfireCockpitMotionModel
             "me262-a1a" => (0.0f, 0.76f, 0.55f),
             // Retain the original P-38 eye for fallback and A/B runs.
             "p38j" => (0.0f, 0.70f, -0.25f),
+            "p39q" => (0.0f, 0.635f, -0.160f),
             "p47b" => (0.0f, 1.015f, 1.020f),
+            "la5fn" => (0.0f, 0.785f, 1.160f),
             _ => (0.0f, 0.72f, -0.05f),
         };
+
+    /// <summary>
+    /// The cockpit lamps are stand-ins for indirect light and must not shine on canopy glass
+    /// (<c>HoodPane</c>, <c>QuarterPanes</c>, <c>RearArmourPane</c>, ...): its clear coat mirrors
+    /// the lamp itself as a white spot in the pilot's view.
+    /// </summary>
+    public static bool IsLitByCockpitLamps(string meshName) =>
+        !meshName.EndsWith("Pane", StringComparison.Ordinal) && !meshName.EndsWith("Panes", StringComparison.Ordinal);
 
     /// <summary>
     /// Computes sky-bounce and night-flood light positions and radii anchored to the actual
@@ -700,6 +716,7 @@ public static class SpitfireCockpitMotionModel
 
             case "spitfire-mk14":
             case "p47b":
+            case "la5fn":
             case "yak9":
                 return new CockpitLightPlacement(
                     BounceX: 0.0f, BounceY: ey + 0.075f, BounceZ: ez + 0.12f, BounceRange: 1.55f,
@@ -739,6 +756,7 @@ public static class SpitfireCockpitMotionModel
             case "ho229-v3":
             case "me163-b1a":
             case "p38j":
+            case "p39q":
             case "bf110-g4":
             case "ar234-b2":
             case "a20g":

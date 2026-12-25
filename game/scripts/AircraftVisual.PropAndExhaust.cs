@@ -14,6 +14,7 @@ public sealed partial class AircraftVisual : Node3D
     private static float GetPropellerRadius(string aircraftId) => aircraftId switch
     {
         "hurricane-mk2b" => 1.64f,
+        "la5fn" => 1.55f,
         "yak9" => 1.50f,
         "spitfire-mk2a" => 1.64f,
         "bf109-f2" => 1.50f,
@@ -47,6 +48,7 @@ public sealed partial class AircraftVisual : Node3D
         "me163-b1a" => 0.0f,
         "me262-a1a" => 0.0f,
         "p38j" => 1.755f,
+        "p39q" => 1.771f,
         _ => 1.65f,
     };
 

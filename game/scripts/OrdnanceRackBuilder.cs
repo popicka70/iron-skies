@@ -137,12 +137,22 @@ public static class OrdnanceRackBuilder
                 "hvar-5in" => "hvar-stub",
                 "wgr-21" => "wgr21-tube",
                 "r4m-orkan" => "r4m-comb",
+                "rs-82" => "ro82-rail",
+                "rs-132" => "ro132-rail",
                 _ => "rp3-rail",
             };
         }
         if (store.Id.Contains("slipper", StringComparison.OrdinalIgnoreCase))
         {
             return "raf-slipper-flush";
+        }
+        if (store.Id.StartsWith("fab-", StringComparison.OrdinalIgnoreCase)
+            || aircraftId.StartsWith("la5", StringComparison.Ordinal)
+            || aircraftId.StartsWith("yak", StringComparison.Ordinal)
+            || aircraftId.StartsWith("il2", StringComparison.Ordinal)
+            || aircraftId.StartsWith("pe2", StringComparison.Ordinal))
+        {
+            return "vvs-der";
         }
         if (aircraftId.StartsWith("ju88", StringComparison.Ordinal) || aircraftId.StartsWith("he111", StringComparison.Ordinal))
         {
@@ -192,6 +202,16 @@ public static class OrdnanceRackBuilder
                 break;
             case "wgr21-tube":
                 BuildWgr21Tube(parent, storeCenter, bodyMat, steel, gun);
+                break;
+            case "ro82-rail":
+                BuildRoRail(parent, storeCenter, r, railLen: 0.82f, railWidth: 0.044f, bodyMat, steel);
+                break;
+            case "ro132-rail":
+                BuildRoRail(parent, storeCenter, r, railLen: 1.08f, railWidth: 0.058f, bodyMat, steel);
+                break;
+            case "vvs-der":
+            case "vvs-pylon":
+                BuildStreamlinedPylon(parent, new Vector3(storeCenter.X, topY, storeCenter.Z), 0.68f, 0.14f, 0.14f, r, bodyMat, steel, isLuftwaffe: false);
                 break;
             case "raf-slipper-flush":
                 BuildSlipperFlushPlate(parent, storeCenter, r, steel, gun);
@@ -294,6 +314,21 @@ public static class OrdnanceRackBuilder
         AddBox(g, new Vector3(0.036f, 0.11f, 0.14f), new Vector3(0f, 0.075f, 0.36f), steel);
         // Small firing pigtail lead bracket at aft edge.
         AddBox(g, new Vector3(0.014f, 0.055f, 0.014f), new Vector3(0.022f, -0.045f, 0.42f), steel);
+        parent.AddChild(g);
+    }
+
+    private static void BuildRoRail(
+        Node3D parent, Vector3 storeCenter, float r, float railLen, float railWidth, Material railMat, Material steel)
+    {
+        // Soviet RO-82 / RO-132 slotted underwing steel flute-beam launch rail + twin faired struts.
+        var g = new Node3D { Position = new Vector3(storeCenter.X, storeCenter.Y + r + 0.032f, storeCenter.Z) };
+        AddBox(g, new Vector3(railWidth, 0.014f, railLen), new Vector3(0f, 0.016f, 0.02f), railMat);
+        AddBox(g, new Vector3(railWidth * 0.42f, 0.032f, railLen), new Vector3(0f, 0.0f, 0.02f), railMat);
+        AddBox(g, new Vector3(railWidth * 1.06f, 0.010f, railLen), new Vector3(0f, -0.016f, 0.02f), railMat);
+        float strutOffset = railLen * 0.30f;
+        AddBox(g, new Vector3(0.028f, 0.095f, 0.11f), new Vector3(0f, 0.064f, -strutOffset), steel);
+        AddBox(g, new Vector3(0.028f, 0.095f, 0.11f), new Vector3(0f, 0.064f, strutOffset), steel);
+        AddBox(g, new Vector3(0.012f, 0.038f, 0.016f), new Vector3(railWidth * 0.4f, -0.028f, railLen * 0.38f), steel);
         parent.AddChild(g);
     }
 

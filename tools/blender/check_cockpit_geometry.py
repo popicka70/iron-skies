@@ -34,6 +34,7 @@ AIRCRAFT = (
     "fw190-a8", "fw190-d9", "p51d-25", "p47b", "p47d-25", "typhoon-1b",
     "me262-a1a",
     "p38j",
+    "p39q",
     "mosquito-fb6",
     "bf110-g4",
     "ar234-b2",
@@ -48,6 +49,7 @@ AIRCRAFT = (
     "lancaster-b1",
     "halifax-b3",
     "ju52-3m",
+    "la5fn",
 )
 
 

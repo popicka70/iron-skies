@@ -83,6 +83,7 @@ case "$aircraft" in
   tempest-v) hero="Tempest V" ;;
   me262-a1a) hero="Me 262 A-1a" ;;
   p38j) hero="P-38J-25" ;;
+  p39q) hero="P-39Q-15" ;;
   mosquito-fb6) hero="Mosquito FB VI" ;;
   bf110-g4) hero="Bf 110 G-4" ;;
   ar234-b2) hero="Ar 234 B-2" ;;
@@ -97,6 +98,7 @@ case "$aircraft" in
   lancaster-b1) hero="Lancaster B.I" ;;
   halifax-b3) hero="Halifax B.III" ;;
   ju52-3m) hero="Ju 52/3m" ;;
+  la5fn) hero="Lavochkin La-5FN" ;;
 esac
 if [ -n "$hero" ]; then
   if ! grep -Fq "[cockpit] $hero 3D panel active" "$log" \

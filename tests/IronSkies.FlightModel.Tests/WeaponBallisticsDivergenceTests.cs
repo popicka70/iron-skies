@@ -676,6 +676,6 @@ public sealed class WeaponBallisticsDivergenceTests(ITestOutputHelper output)
             }
         }
 
-        Assert.Equal(24, armedCount);
+        Assert.Equal(26, armedCount);
     }
 }

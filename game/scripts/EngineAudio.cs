@@ -674,7 +674,9 @@ public sealed partial class EngineAudio : AudioStreamPlayer
             ListenerVel: listenerVelEnu,
             ListenerRight: listenerRightEnu,
             BrakeFraction: brakeFraction,
-            TailwheelLoadFraction: tailwheelLoad);
+            TailwheelLoadFraction: tailwheelLoad,
+            DiveSirenEnabled: sim.DiveBrakes.HasDiveSiren,
+            DiveBrakeFraction: sim.DiveBrakes.HasDiveSiren ? sim.DiveBrakes.DeployFraction : 0.0);
         _haveSoundscapeEngines = _inputs is not null;
         _haveSoundscapeState = true;
     }

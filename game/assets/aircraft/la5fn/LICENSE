@@ -1,0 +1,48 @@
+Iron Skies Lavochkin La-5FN model and textures
+==============================================
+
+Combined provenance notice (CC BY 4.0 adapted mesh + Protected ADR-0015 textures & hero cockpit):
+-------------------------------------------------------------------------------------------------
+
+1. Exterior base mesh & adapted 3D geometry (CC BY 4.0):
+   The 3D exterior mesh geometry in `la5fn_lod0.glb`, `la5fn_lod1.glb`,
+   `la5fn_lod2.glb`, and `art/aircraft/la5fn/la5fn.blend` is adapted from:
+
+     "Lavochkin La-5" (`la5.glb`) by manilov.ap
+     Source: Sketchfab `c57d2bcc90bc4184aaebf8d009122a87`
+     Local reference: `art/reference-models/la5-manilov/la5.glb`
+     Licence: Creative Commons Attribution 4.0 (https://creativecommons.org/licenses/by/4.0/)
+
+   Attribution: "Exterior mesh adapted from 'Lavochkin La-5' by manilov.ap
+   (Sketchfab c57d2bcc90bc4184aaebf8d009122a87) under Creative Commons Attribution
+   4.0 (CC BY 4.0)."
+
+   Summary of modifications made by Iron Skies (`tools/blender/build_la5fn.py`):
+   stripped all third-party materials, textures, UVs, Poser pilot placeholder, and
+   double-walled inner canopy; scaled to authentic 9.80 m span x 8.67 m length in
+   the Iron Skies Blender frame (+Y nose, +X starboard, +Z up, CoG origin); converted
+   the early razorback rear fuselage spine into the authentic La-5FN cut-down rear
+   deck and extended the dorsal supercharger intake scoop forward to the cowling
+   lip; built a single-surface teardrop bubble canopy (`Canopy`, `CanopyHood`,
+   `RearCanopyGlass`, `CanopyFrameLegacy`), side cowl cooling gills, procedural
+   14-cylinder Shvetsov ASh-82FN radial engine, carved A-14 wheel wells, articulated
+   retracting landing gear (`GearMainL/R`, `GearOleoL/R`, `GearWheelL/R`,
+   `GearDoorsL/R`, `GearTail`, `GearWheelTail`), watertight sliced fuselage
+   (`FuselageFront`/`FuselageCenter`/`FuselageRear`), plane-bisected zero-pivot
+   control surfaces (`FlapL/R`, `AileronL/R`, `ElevatorL/R`, `Rudder`), 3-blade
+   VISh-105V 3.10 m propeller, and repacked into an original 4K UV atlas.
+
+2. Original 4K procedural PBR textures and skin builder (Protected — ADR-0015):
+   The 4K/2K procedural PBR textures (`la5fn_paint_albedo.png`,
+   `la5fn_camo_normal.png`, `la5fn_camo_orm.png`, `la5fn_camo_ao.png` and their
+   extracted GLB images) and `tools/blender/build_la5fn_skin.py` are 100% original
+   Iron Skies assets and are **Protected** (all rights reserved; see
+   `LICENSE-ASSETS.md` per ADR-0015). Skin artwork depicts a 1944 VVS Eastern Front
+   fighter scheme (NKAP 1943 AMT-11 Blue-Grey / AMT-12 Dark Grey over AMT-7 Light
+   Blue, white tactical "14" and fin band, 6-position Red Stars).
+
+3. Hero Cockpit (`la5fn_cockpit.glb`, Protected — ADR-0015):
+   `la5fn_cockpit.glb`, `la5fn_cockpit_parts.json`,
+   `art/aircraft/la5fn/cockpit_geometry.toml`, and
+   `tools/blender/build_la5fn_cockpit.py` are **Protected** (all rights reserved;
+   see `LICENSE-ASSETS.md` per ADR-0015).

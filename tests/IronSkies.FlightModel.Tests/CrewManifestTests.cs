@@ -76,6 +76,7 @@ public sealed class CrewManifestTests
     [InlineData("typhoon-1b")]
     [InlineData("tempest-v")]
     [InlineData("p38j")]
+    [InlineData("p39q")]
     [InlineData("p47b")]
     [InlineData("p47d-25")]
     [InlineData("p51d-25")]
