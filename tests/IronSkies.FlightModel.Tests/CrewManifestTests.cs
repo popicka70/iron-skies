@@ -111,9 +111,9 @@ public sealed class CrewManifestTests
     [InlineData("halifax-b3", 3)]
     [InlineData("he111-h16", 5)]
     [InlineData("ju52-3m", 1)]
-    [InlineData("ju88-a4", 3)]
+    [InlineData("ju88-a4", 4)]
     [InlineData("lancaster-b1", 3)]
-    [InlineData("wellington-bx", 4)]
+    [InlineData("wellington-bx", 2)]
     public void DedicatedBombardierBombers_IncludeBombardierAndAllGunMounts(string aircraftId, int expectedGunMounts)
     {
         CrewManifest manifest = LoadAircraftManifest(aircraftId);
@@ -194,6 +194,88 @@ public sealed class CrewManifestTests
         Assert.Equal("rear", bf110[1].Id);
         Assert.Equal("radar_op", bf110[2].Id);
         Assert.Equal(CrewStationKind.Observer, bf110[2].Kind);
+    }
+
+    [Fact]
+    public void OnDiskCrewJson_LoadsObserverStationsForMosquitoC47AndBf110()
+    {
+        CrewManifest LoadFromDisk(string id)
+        {
+            string dir = AircraftDir(id);
+            BombingSpec? bombing = BombingSpecLoader.LoadFromDirectory(dir);
+            GunMountDefinition[] gunners = GunnerLoader.LoadFromDirectory(dir);
+            return CrewManifest.LoadFromDirectory(dir, id, bombing, gunners);
+        }
+
+        // Spec 0108 / ADR-0059: Mosquito FB Mk VI shared-cockpit navigator observer.
+        CrewManifest mosquito = LoadFromDisk("mosquito-fb6");
+        Assert.Equal(2, mosquito.StationCount);
+        Assert.Equal(0, mosquito.GunnerStationCount);
+        Assert.Equal(1, mosquito.ObserverStationCount);
+        Assert.False(mosquito.HasNonPilotBombardier);
+        Assert.Equal("navigator", mosquito[1].Id);
+        Assert.Equal(CrewStationKind.Observer, mosquito[1].Kind);
+        Assert.True(mosquito[1].RequiresLeavingPilotSeat);
+        Assert.True(mosquito[1].UsesSharedCockpit);
+        Assert.NotNull(mosquito[1].EyeBody);
+
+        // Spec 0108 / ADR-0059: C-47A shared-cockpit co-pilot + dedicated astrodome navigator.
+        CrewManifest c47 = LoadFromDisk("c47");
+        Assert.Equal(3, c47.StationCount);
+        Assert.Equal(0, c47.GunnerStationCount);
+        Assert.Equal(2, c47.ObserverStationCount);
+        Assert.False(c47.HasNonPilotBombardier);
+        Assert.Equal("copilot", c47[1].Id);
+        Assert.Equal(CrewStationKind.Observer, c47[1].Kind);
+        Assert.True(c47[1].RequiresLeavingPilotSeat);
+        Assert.True(c47[1].UsesSharedCockpit);
+        Assert.Equal("navigator_astrodome", c47[2].Id);
+        Assert.Equal(CrewStationKind.Observer, c47[2].Kind);
+        Assert.True(c47[2].RequiresLeavingPilotSeat);
+        Assert.False(c47[2].UsesSharedCockpit);
+        Assert.NotNull(c47[2].EyeBody);
+
+        // Spec 0106 / ADR-0057: Bf 110 G-4/R6 rear MG 81Z gunner + FuG 220b radar_op observer.
+        CrewManifest bf110 = LoadFromDisk("bf110-g4");
+        Assert.Equal(3, bf110.StationCount);
+        Assert.Equal(1, bf110.GunnerStationCount);
+        Assert.Equal(1, bf110.ObserverStationCount);
+        Assert.False(bf110.HasNonPilotBombardier);
+        Assert.Equal("rear", bf110[1].Id);
+        Assert.Equal(CrewStationKind.Gunner, bf110[1].Kind);
+        Assert.Equal("radar_op", bf110[2].Id);
+        Assert.Equal(CrewStationKind.Observer, bf110[2].Kind);
+        Assert.True(bf110[2].RequiresLeavingPilotSeat);
+        Assert.False(bf110[2].UsesSharedCockpit);
+        Assert.NotNull(bf110[2].EyeBody);
+
+        // Spec 0108 / ADR-0059: Ar 234 B-2 remains strictly pilot-only on disk.
+        CrewManifest ar234 = LoadFromDisk("ar234-b2");
+        Assert.Equal(1, ar234.StationCount);
+        Assert.False(ar234.HasNonPilotStations);
+        Assert.False(ar234.HasNonPilotBombardier);
+
+        // Every one of the 14 multi-crew aircraft ships a valid on-disk crew.json manifest.
+        string[] allFourteen =
+        {
+            "b17g", "b24j", "b25j", "b26b", "a20g",
+            "lancaster-b1", "halifax-b3", "wellington-bx",
+            "he111-h16", "ju88-a4", "bf110-g4", "ju52-3m",
+            "mosquito-fb6", "c47",
+        };
+        foreach (string id in allFourteen)
+        {
+            Assert.True(File.Exists(Path.Combine(AircraftDir(id), "crew.json")), $"{id}: missing on-disk crew.json");
+            CrewManifest m = LoadFromDisk(id);
+            Assert.True(m.StationCount >= 2, $"{id}: expected >=2 stations, got {m.StationCount}");
+            Assert.Equal("pilot", m[0].Id);
+            Assert.False(m[0].RequiresLeavingPilotSeat);
+            for (int i = 1; i < m.StationCount; i++)
+            {
+                Assert.True(m[i].RequiresLeavingPilotSeat, $"{id}/{m[i].Id}: must require leaving pilot seat");
+                Assert.True(m[i].PlanformNormPos.IsInUnitSquare, $"{id}/{m[i].Id}: planformNormPos out of unit square");
+            }
+        }
     }
 
     [Fact]

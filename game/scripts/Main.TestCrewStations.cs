@@ -24,21 +24,20 @@ public partial class Main : Node3D
     private static readonly string[] MultiCrewTestAircraft =
     [
         "b17g",
+        "b24j",
+        "b25j",
+        "b26b",
+        "a20g",
         "lancaster-b1",
+        "halifax-b3",
+        "wellington-bx",
         "he111-h16",
         "ju88-a4",
         "bf110-g4",
         "ju52-3m",
-        "a20g",
         "mosquito-fb6",
         "c47",
     ];
-
-    private const string SyntheticMosquitoCrewJson =
-        """{"observers":[{"id":"navigator","crewMemberId":"navigator","planformNormPos":[0.60,0.32],"eyeBody":[1.30,0.34,-0.45],"usesSharedCockpit":true}]}""";
-
-    private const string SyntheticC47CrewJson =
-        """{"observers":[{"id":"copilot","crewMemberId":"copilot","planformNormPos":[0.62,0.22],"eyeBody":[4.10,0.42,-0.55],"usesSharedCockpit":true},{"id":"navigator_astrodome","crewMemberId":"navigator","planformNormPos":[0.50,0.34],"eyeBody":[2.35,0.0,-0.92],"usesSharedCockpit":false}]}""";
 
     private bool RunCrewAutopilotTestSuite()
     {
@@ -342,8 +341,11 @@ public partial class Main : Node3D
                 GD.Print($"CREW STATION TEST {(ok ? "PASS" : "FAIL")} [{a + 1}/{MultiCrewTestAircraft.Length} {id}] {detail}");
             }
 
-            bool allPass = passedAircraft == MultiCrewTestAircraft.Length;
-            GD.Print($"[crew-station-test] {(allPass ? "PASS" : "FAIL")} aircraft={passedAircraft}/{MultiCrewTestAircraft.Length} stations={totalStationsChecked} shots={totalGunnerShotsFired}");
+            bool ar234Ok = VerifyAr234PilotOnly(out string ar234Detail);
+            GD.Print($"CREW STATION TEST {(ar234Ok ? "PASS" : "FAIL")} [pilot-only ar234-b2] {ar234Detail}");
+
+            bool allPass = passedAircraft == MultiCrewTestAircraft.Length && ar234Ok;
+            GD.Print($"[crew-station-test] {(allPass ? "PASS" : "FAIL")} aircraft={passedAircraft}/{MultiCrewTestAircraft.Length} ar234PilotOnly={ar234Ok} stations={totalStationsChecked} shots={totalGunnerShotsFired}");
             return allPass;
         }
         finally
@@ -377,22 +379,12 @@ public partial class Main : Node3D
         _awayFromPilotSeat = false;
         _cameraMode = CameraMode.Cockpit;
 
-        // Load real on-disk crew.json if present; for unarmed multi-crew types awaiting Wave 4 crew.json,
-        // also validate synthetic observer definitions so Observer rig & handoff paths stay E2E covered.
+        // Require real on-disk crew.json for every one of the 14 multi-crew aircraft (Specs 0096-0108).
         string? crewJson = LoadCrewJsonForAircraft(aircraftId);
-        bool usedSyntheticCrew = false;
         if (string.IsNullOrWhiteSpace(crewJson))
         {
-            if (aircraftId == "mosquito-fb6")
-            {
-                crewJson = SyntheticMosquitoCrewJson;
-                usedSyntheticCrew = true;
-            }
-            else if (aircraftId == "c47")
-            {
-                crewJson = SyntheticC47CrewJson;
-                usedSyntheticCrew = true;
-            }
+            detail = "missing on-disk crew.json";
+            return false;
         }
 
         GunMountDefinition[]? mounts = null;
@@ -572,17 +564,40 @@ public partial class Main : Node3D
 
         detail = string.Format(
             CultureInfo.InvariantCulture,
-            "stations={0} (gun={1} bomb={2} obs={3}{4}) shots={5} roe={6} reload={7} rigs={8} returnPilot={9}",
+            "stations={0} (gun={1} bomb={2} obs={3}) shots={4} roe={5} reload={6} rigs={7} returnPilot={8}",
             stationsVisited,
             _crewManifest.GunnerStationCount,
             _crewManifest.HasNonPilotBombardier ? 1 : 0,
             _crewManifest.ObserverStationCount,
-            usedSyntheticCrew ? " synth" : "",
             shotsFired,
             roeOk,
             reloadOk,
             rigPosesOk,
             returnedToPilot);
+        return pass;
+    }
+
+    private bool VerifyAr234PilotOnly(out string detail)
+    {
+        _definition = LoadAircraft("ar234-b2");
+        _bombingSpec = StoreCatalog.LoadBombingSpec("ar234-b2");
+        _playerGunner = CreateGunner(_definition, 0x7095_2340UL);
+        string? crewJson = LoadCrewJsonForAircraft("ar234-b2");
+
+        _crewManifest = CrewManifest.Build("ar234-b2", _bombingSpec, null, crewJson);
+        bool noCrewJson = string.IsNullOrWhiteSpace(crewJson);
+        bool noGunners = _playerGunner is null || _playerGunner.MountCount == 0;
+        bool postureLean = string.Equals(_bombingSpec?.Station?.Posture, "single-seat-lean", StringComparison.OrdinalIgnoreCase);
+        bool dedicatedFalse = !CrewManifest.HasDedicatedBombardierStation(_bombingSpec)
+            && !HasDedicatedBombardierStation(_bombingSpec);
+        bool pilotOnly = _crewManifest.StationCount == 1
+            && !_crewManifest.HasNonPilotStations
+            && !_crewManifest.HasNonPilotBombardier
+            && _crewManifest[0].Kind == CrewStationKind.Pilot
+            && !_crewManifest[0].RequiresLeavingPilotSeat;
+
+        bool pass = noCrewJson && noGunners && postureLean && dedicatedFalse && pilotOnly;
+        detail = $"stations={_crewManifest.StationCount} posture={_bombingSpec?.Station?.Posture ?? "null"} dedicated={(!dedicatedFalse)} noCrewJson={noCrewJson} noGunners={noGunners}";
         return pass;
     }
 

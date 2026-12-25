@@ -57,8 +57,10 @@ public sealed class Bf110DataTests
         Assert.Equal("rear", rear.Name);
         Assert.Equal(2, rear.GunCount);
         Assert.Equal("MG 81Z", rear.Gun.Name);
-        Assert.Equal(1700, rear.Gun.Ammo);
-        Assert.Equal(130.0, rear.AzimuthMinDeg, 0.1);
+        // ADR-0057 / Spec 0106: 850 rounds per barrel (1,700 total across 2 barrels), GSL-K 81Z +-70 deg [110, 250].
+        Assert.Equal(850, rear.Gun.Ammo);
+        Assert.Equal(110.0, rear.AzimuthMinDeg, 0.1);
+        Assert.Equal(250.0, rear.AzimuthMaxDeg, 0.1);
     }
 
     [Fact]

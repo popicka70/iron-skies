@@ -38,11 +38,11 @@ public sealed class WellingtonBxDataTests
     {
         string dir = Dir();
         GunMountDefinition[] mounts = GunnerLoader.LoadFromDirectory(dir);
-        Assert.Equal(4, mounts.Length);
+        // ADR-0054 / Spec 0103: historical B Mk X carried FN.5 twin nose + FN.20 quad tail (no waist guns).
+        Assert.Equal(2, mounts.Length);
         Assert.Contains(mounts, m => m.Name == "nose" && m.GunCount == 2);
         Assert.Contains(mounts, m => m.Name == "tail" && m.GunCount == 4);
-        Assert.Contains(mounts, m => m.Name == "beam_left" && m.GunCount == 1);
-        Assert.Contains(mounts, m => m.Name == "beam_right" && m.GunCount == 1);
+        Assert.DoesNotContain(mounts, m => m.Name is "beam_left" or "beam_right");
 
         LoadoutDefinition[] loadouts = LoadoutLoader.LoadFromDirectory(dir);
         Assert.Contains(loadouts, l => l.Name == "4000lb-cookie");
