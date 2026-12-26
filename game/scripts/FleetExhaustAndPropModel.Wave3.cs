@@ -286,12 +286,21 @@ public static partial class FleetExhaustAndPropModel
                     ref emitterCounter, dst, count);
                 return true;
             case "yak9":
-                count = AppendSymmetricBank(hub, engineIndex, stubsPerSide: 6,
-                    xFront: 0.420f, xAft: 0.435f, yFront: 0.030f, yAft: 0.030f,
-                    zFront: 0.89f, zAft: 1.82f,
-                    outwardDirX: 0.18f, dirY: -0.02f,
-                    lengthM: 0.52f, startHalfW: 0.028f, endHalfW: 0.082f, smokeScale: 1.0f,
-                    ref emitterCounter, dst, count);
+                // Four grouped M-105PF outlets per side in one slot: narrow, wide, wide, narrow (a wide one takes two cylinders).
+                for (float side = -1.0f; side < 2.0f; side += 2.0f)
+                {
+                    for (int outlet = 0; outlet < 4; outlet++)
+                    {
+                        bool wide = outlet is 1 or 2;
+                        float x = outlet switch { 0 => 0.420f, 1 => 0.468f, _ => 0.482f };
+                        float aft = outlet switch { 0 => 0.783f, 1 => 1.132f, 2 => 1.480f, _ => 1.731f };
+                        count = AppendSingleEmitter(
+                            new(hub.X + side * x, hub.Y + 0.0855f, hub.Z + aft),
+                            Normalize(new(side * 0.18f, -0.02f, 1.0f)),
+                            lengthM: 0.52f, startHalfW: wide ? 0.036f : 0.028f, endHalfW: wide ? 0.104f : 0.082f, smokeScale: wide ? 1.4f : 1.0f,
+                            sideSign: side, engineIndex: engineIndex, ref emitterCounter, dst, count);
+                    }
+                }
                 return true;
             case "il2m3":
                 count = AppendSymmetricBank(hub, engineIndex, stubsPerSide: 6,
@@ -335,9 +344,10 @@ public static partial class FleetExhaustAndPropModel
                     sideSign: 0.0f, engineIndex: engineIndex, ref emitterCounter, dst, count);
                 return true;
             case "la5fn":
+                // Eight pipes per side under the exhaust flap (la5fn_refine.py), one plume per pair of pipe ends.
                 count = AppendSymmetricBank(hub, engineIndex, stubsPerSide: 4,
-                    xFront: 0.615f, xAft: 0.615f, yFront: 0.120f, yAft: -0.080f,
-                    zFront: 1.54f, zAft: 1.72f,
+                    xFront: 0.572f, xAft: 0.582f, yFront: 0.235f, yAft: -0.121f,
+                    zFront: 1.690f, zAft: 1.690f,
                     outwardDirX: 0.18f, dirY: -0.03f,
                     lengthM: 0.56f, startHalfW: 0.032f, endHalfW: 0.088f, smokeScale: 1.0f,
                     ref emitterCounter, dst, count);
@@ -378,8 +388,8 @@ public static partial class FleetExhaustAndPropModel
                 return true;
             case "pe2":
                 count = AppendSymmetricBank(hub, engineIndex, stubsPerSide: 6,
-                    xFront: 0.490f, xAft: 0.490f, yFront: 0.425f, yAft: 0.425f,
-                    zFront: 0.50f, zAft: 1.42f,
+                    xFront: 0.450f, xAft: 0.500f, yFront: 0.170f, yAft: 0.170f,
+                    zFront: 1.06f, zAft: 2.01f,
                     outwardDirX: 0.18f, dirY: -0.02f,
                     lengthM: 0.50f, startHalfW: 0.028f, endHalfW: 0.080f, smokeScale: 0.95f,
                     ref emitterCounter, dst, count);
@@ -442,7 +452,7 @@ public static partial class FleetExhaustAndPropModel
                     new(-2.250f, -0.240f, -0.920f), 0.030f, 0.50f, -11.5f, 170.0f, 32.0f);
                 return true;
             case "yak9":
-                anchors = new(new(-4.870f, 0.050f, -0.380f), new(4.870f, 0.050f, -0.380f), new(0.0f, 0.250f, 5.330f),
+                anchors = new(new(-4.830f, -0.115f, -0.460f), new(4.830f, -0.115f, -0.460f), new(0.0f, 0.265f, 5.330f),
                     new(-2.250f, -0.220f, -0.920f), 0.030f, 0.50f, -11.5f, 170.0f, 32.0f);
                 return true;
             case "il2m3":
@@ -474,8 +484,8 @@ public static partial class FleetExhaustAndPropModel
                     new(-2.100f, -0.520f, -0.820f), 0.032f, 0.52f, -11.0f, 172.0f, 32.0f);
                 return true;
             case "yak3":
-                anchors = new(new(-4.585f, -0.005f, -0.220f), new(4.585f, -0.005f, -0.220f), new(0.0f, 0.650f, 5.050f),
-                    new(-1.600f, -0.270f, -1.020f), 0.030f, 0.50f, -10.5f, 168.0f, 31.0f);
+                anchors = new(new(-4.585f, -0.005f, -0.360f), new(4.585f, -0.005f, -0.360f), new(0.0f, 0.300f, 5.140f),
+                    new(-1.600f, -0.270f, -1.160f), 0.030f, 0.50f, -10.5f, 168.0f, 31.0f);
                 return true;
             case "i16":
                 anchors = new(new(-4.480f, -0.045f, 0.140f), new(4.480f, -0.045f, 0.140f), new(0.0f, 0.220f, 4.280f),
@@ -483,7 +493,7 @@ public static partial class FleetExhaustAndPropModel
                 return true;
             case "pe2":
                 anchors = new(new(-8.568f, 0.550f, 0.400f), new(8.568f, 0.550f, 0.400f), new(0.0f, 0.500f, 8.285f),
-                    new(-3.800f, -0.050f, -0.950f), 0.038f, 0.64f, -11.0f, 190.0f, 32.0f);
+                    new(-3.800f, -0.193f, -0.950f), 0.038f, 0.64f, -11.0f, 190.0f, 32.0f);
                 return true;
             case "il4":
                 anchors = new(new(-10.680f, 0.160f, 0.580f), new(10.680f, 0.160f, 0.580f), new(0.0f, 0.360f, 9.670f),

@@ -126,7 +126,7 @@
       "contact": [
         -0.551,
         -1.666,
-        1.93
+        1.77
       ],
       "spring": 115000,
       "damping": 26000,
@@ -140,7 +140,7 @@
       "contact": [
         -0.551,
         1.666,
-        1.93
+        1.77
       ],
       "spring": 115000,
       "damping": 26000,
@@ -152,9 +152,9 @@
     },
     {
       "contact": [
-        2.387,
+        2.417,
         0.0,
-        1.93
+        2.07
       ],
       "spring": 53000,
       "damping": 12000,
@@ -269,9 +269,9 @@
       "projectileMassKg": 0.043,
       "recoilGasFactor": 1.16,
       "muzzle": [
-        0.88,
-        -2.45,
-        0.735
+        0.985,
+        -3.052,
+        0.724
       ],
       "beltId": "usaaf-50-late",
       "group": "primary"
@@ -286,9 +286,9 @@
       "projectileMassKg": 0.043,
       "recoilGasFactor": 1.16,
       "muzzle": [
-        0.88,
-        2.45,
-        0.735
+        0.985,
+        3.052,
+        0.724
       ],
       "beltId": "usaaf-50-late",
       "group": "primary"
@@ -297,7 +297,8 @@
   "structuralHealth": 1050.0,
   "convergenceDistanceM": 300.0,
   "takeoff": {
-    "rotateSpeedMs": 47.0
+    "rotateSpeedMs": 47.0,
+    "takeoffPitchDeg": 8.0
   },
   "propellerGearRatio": 0.448,
   "pFactorStrength": 0.45,

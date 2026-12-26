@@ -54,7 +54,7 @@ public static partial class FleetExteriorKinematicsModel
         flapMaxDeg: 60.0f);
 
     // Bell P-39Q-15 Airacobra (car-door framed cabin -> SlidingCanopyTravelM = 0;
-    // midspan bisected hinge origins -> Pivot = Vec3F.Zero; level tricycle gear).
+    // midspan bisected hinge origins -> Pivot = Vec3F.Zero; nose-up tricycle gear).
     private static readonly KinematicsProfile ProfileP39q = BuildProfile(
         aileronUpDeg: 24.0f, aileronDownDeg: 18.0f,
         elevatorUpDeg: 28.0f, elevatorDownDeg: 22.0f,
@@ -106,7 +106,7 @@ public static partial class FleetExteriorKinematicsModel
         flapMaxDeg: 55.0f);
 
     // Yakovlev Yak-3 (verified rear-sliding bubble hood +0.52 m, reworked midspan hinge
-    // origins -> Pivot = Vec3F.Zero, 55 deg split flaps, forward-raked -11.9 deg rudder,
+    // origins -> Pivot = Vec3F.Zero, 55 deg split flaps, forward-raked -6.8 deg rudder (spec 0119),
     // single tucked ventral water RadiatorFlap).
     private static readonly KinematicsProfile ProfileYak3 = BuildProfile(
         aileronUpDeg: 22.0f, aileronDownDeg: 18.0f,
@@ -116,7 +116,7 @@ public static partial class FleetExteriorKinematicsModel
         slidingCanopyTravelM: 0.52f,
         aileronLeft: H(0.9834f, -0.0966f, 0.1536f),
         elevatorLeft: H(0.9998f, 0.0f, -0.0216f),
-        rudderLeftOrSingle: H(0.0f, 0.9784f, -0.2065f),
+        rudderLeftOrSingle: H(0.0f, 0.9930f, -0.1182f),
         radiator: new RadiatorSpec(
             HasRadiator: true,
             IsSingleCenter: true,
@@ -170,13 +170,13 @@ public static partial class FleetExteriorKinematicsModel
         rudderMaxDeg: 25.0f,
         hasTwinRudder: true,
         slidingCanopyTravelM: 0.0f,
-        aileronLeft: H(0.9882f, -0.0905f, 0.1239f),
+        aileronLeft: H(0.9851f, -0.1201f, 0.1235f),
         elevatorLeft: H(0.9958f, -0.0896f, 0.0174f),
         rudderLeftOrSingle: H(0.0f, 1.0f, 0.0f),
         radiator: RadiatorSpec.None,
         mainWheelLeft: W(0.450f),
         thirdWheel: W(0.230f),
-        flapLeft: H(0.9868f, -0.0916f, 0.1339f),
+        flapLeft: H(0.9836f, -0.1212f, 0.1335f),
         flapMaxDeg: 45.0f);
 
     // Junkers Ju 87 D-5 Stuka (inverted gull wing, Junkers double-wing flaps & ailerons,

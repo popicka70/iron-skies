@@ -31,7 +31,7 @@ public sealed class TakeoffPilot
             definition, out GearLeg nose, out double mainX, out double mainZ);
         _groundPitchTargetRad = _tricycle
             ? DeterministicMath.Atan2(
-                mainZ - nose.ContactBody.Z, nose.ContactBody.X - mainX)
+                nose.ContactBody.Z - mainZ, nose.ContactBody.X - mainX)
             : 0.0;
     }
 

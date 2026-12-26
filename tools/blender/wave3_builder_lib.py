@@ -277,6 +277,13 @@ def bake_buffers_and_ao(objs: list[bpy.types.Object], cache_dir: str, tex_dir: s
     proxy.matrix_world = Matrix.Identity(4)
     proxy.data.update()
 
+    # The proxy lies exactly on its sources: left visible, they stop AO rays at random and draw a
+    # marbled pattern. Glass must not darken the frames under it either.
+    hidden = [o for o in scene.objects if o is not proxy and not o.hide_render and (
+        o in objs or (o.type == "MESH" and any(m and "glass" in m.name.lower() for m in o.data.materials)))]
+    for o in hidden:
+        o.hide_render = True
+
     # 1. AO bake
     scene.cycles.samples = ao_samples
     ao_img = bpy.data.images.new("BakeAO", width=ao_size, height=ao_size, alpha=False, float_buffer=False)
@@ -361,6 +368,8 @@ def bake_buffers_and_ao(objs: list[bpy.types.Object], cache_dir: str, tex_dir: s
     emit_bake(setup_tag, os.path.join(cache_dir, "tag.npy"), 1)
     print(f"[wave3] baked {cache_dir} pos/nrm/tag ({size}x{size}) + AO ({ao_size}x{ao_size})")
 
+    for o in hidden:
+        o.hide_render = False
     bpy.data.objects.remove(proxy, do_unlink=True)
     bpy.data.materials.remove(mat, do_unlink=True)
     bpy.data.collections.remove(tmp_col)

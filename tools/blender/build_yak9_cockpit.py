@@ -2,7 +2,7 @@
 
 Fitted directly to `yak9_lod0.glb` exterior BVHs (`Canopy`, `CanopyHoodGlass`,
 `RearCanopyGlass`, `FuselageFront`, `FuselageCenter`, `FuselageRear`) and sharing the exact
-Yak-9D canopy geometry contract from `build_yak9.py`:
+Yak-9D canopy geometry contract from `build_yak9.py` (rear glazing: `yak9_canopy_shape.py`):
 - Iconic Yak-9D 64 mm flat raked front armoured windscreen (`ArmourPane`, 44.8 deg) +
   curved side `QuarterPanes` + sliding glasshouse `HoodPane` + 64 mm rear armoured
   headrest glass (`RearArmourPane`) + 8 mm steel seat backplate.
@@ -83,6 +83,7 @@ if not _GEN_MAPS_MODE:
         set_card_uvs,
         unregistered_atlas_objects,
     )
+    from yak9_canopy_shape import rear_armour_corners, rear_foot_curve, rear_rings  # noqa: E402
 
 
 # ---------------------------------------------------------------------------
@@ -1180,23 +1181,32 @@ def build_tub_and_spaceframe(c: Yak9ShowcaseCockpit, ext: dict) -> None:
         ]
         c.mesh("Forward panel side cheek", cverts, cfaces, "paint", smooth=False)
 
-    # Rear radio / equipment shelf behind seat (y in [-1.265, -0.680]) closing aft bay cleanly!
-    aft_ys = [-1.265 + i * (-0.680 - (-1.265)) / 20.0 for i in range(21)]
+    # Rear radio / equipment shelf behind the seat, inside the foot of the one-piece rear glazing (spec 0119 Y9-2)
+    foot = [p for p in rear_foot_curve() if p.x >= 0.0][::-1]  # front corner to the end of the U
+
+    def foot_at(y: float) -> tuple[float, float]:
+        for a, b in zip(foot, foot[1:]):
+            if a.y >= y >= b.y:
+                t = (a.y - y) / max(a.y - b.y, 1e-6)
+                return a.x + (b.x - a.x) * t, a.z + (b.z - a.z) * t
+        return (foot[0].x, foot[0].z) if y > foot[0].y else (foot[-1].x, foot[-1].z)
+
+    aft_ys = [-1.300 + i * (-0.680 - (-1.300)) / 22.0 for i in range(23)]
     aft_rings = []
     for ay in aft_ys:
-        z_s = canopy_sill_z(ay) - 0.006
-        hw = min(tub_wall_x(ay, 0.48, inset=0.022), canopy_half_width(ay) - 0.008)
+        fx, fz = foot_at(ay)
+        hw = min(tub_wall_x(max(ay, -1.265), 0.48, inset=0.022), fx - 0.008) if ay > -1.20 else fx - 0.008
         row = []
         for k in range(9):
             u = -1.0 + 2.0 * k / 8.0
-            row.append((u * hw, ay, z_s + 0.012 * (1.0 - u * u)))
+            row.append((u * hw, ay, fz - 0.010 + 0.006 * (1.0 - u * u)))
         aft_rings.append(row)
     c.skin("Aft radio equipment deck", aft_rings, "paint", thickness=0.006, smooth=True)
-    # RSI-4 transceiver unit & antenna mast base seated flush on the aft equipment deck
-    z_rsi_deck = canopy_sill_z(-0.96) + 0.006
-    z_bat_deck = canopy_sill_z(-1.16) + 0.006
-    c.box("RSI-4 radio chassis", (0.0, -0.96, z_rsi_deck + 0.044), (.22, .20, .088), "frame", .006)
-    c.box("Rear battery box", (0.0, -1.16, z_bat_deck + 0.030), (.16, .12, .060), "black", .004)
+    # RSI-4 transceiver and battery stand on the deck behind the armoured glass
+    z_rsi_deck = foot_at(-1.075)[1] - 0.006
+    z_bat_deck = foot_at(-1.225)[1] - 0.006
+    c.box("RSI-4 radio chassis", (0.0, -1.075, z_rsi_deck + 0.042), (.22, .17, .084), "frame", .006)
+    c.box("Rear battery box", (0.0, -1.225, z_bat_deck + 0.022), (.16, .090, .044), "black", .004)
 
     # Welded KhMA Tubular-Steel Warren Truss along both sidewalls (signature Yak-9 structure!)
     # Terminates cleanly at instrument-panel bulkhead (y = 0.100) and hugs the outer wall so Clock/Coolant gauges stay 100% clear!
@@ -1272,23 +1282,26 @@ def build_tub_and_spaceframe(c: Yak9ShowcaseCockpit, ext: dict) -> None:
                 (side * tub_wall_x(y_arm + .006, .340, inset=0.020), y_arm + .006, .340), .020, .018, "paint")
         c.rod("Seat guide rail", (side * .175, y_arm + .028, -.018), (side * .175, y_arm + .028, .510), .010, "steel", 14)
 
-    # Authentic Yak-9D 64 mm Rear Bulletproof Glass Block (`RearArmourPane`) in HOLLOW perimeter frame!
-    rear_arm_outline = [
-        (-.132, y_arm + .018, .528), (.132, y_arm + .018, .528),
-        (.116, y_arm - .022, .752), (-.116, y_arm - .022, .752),
-    ]
-    c.pane("RearArmourPane", rear_arm_outline)
-    # Tinted laminated 64 mm rear bulletproof glass edge surround (open center for clear check-6 view!)
-    r_front = [Vector(p) for p in rear_arm_outline]
-    r_back = [p + Vector((0.0, -0.024, 0.0)) for p in r_front]
+    # 64 mm rear armoured glass in a hollow steel frame: it leans forward from the radio deck to the rear
+    # bow of the hood, as in yak9d-6 and the drawing (shared with the exterior in yak9_canopy_shape.py).
+    r_front = rear_armour_corners()
+    c.pane("RearArmourPane", [tuple(p) for p in r_front])
+    aft_n = (r_front[1] - r_front[0]).cross(r_front[3] - r_front[0]).normalized()
+    if aft_n.y > 0:
+        aft_n = -aft_n
+    r_back = [p + aft_n * 0.024 for p in r_front]
     c.mesh("RearArmourEdge", [*[tuple(p) for p in r_front], *[tuple(p) for p in r_back]],
            [(0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)], "armour_edge", smooth=False)
-    # Bolted hollow 4-bar steel perimeter frame holding the 64 mm rear glass (unobstructed 6-o'clock window!)
+    (bl, br, tr, tl) = r_front
+    lean = (tl - bl).normalized()
+    c_off = aft_n * 0.010
     join_meshes("Rear armour steel frame", [
-        c.box("Rear armour bottom sill", (0.0, y_arm + .006, .518), (.296, .046, .022), "frame", .003),
-        c.box("Rear armour top header", (0.0, y_arm - .030, .758), (.262, .042, .018), "frame", .003),
-        c.strip("Rear armour stile L", (-.140, y_arm + .008, .518), (-.123, y_arm - .030, .758), .018, .042, "frame"),
-        c.strip("Rear armour stile R", (.140, y_arm + .008, .518), (.123, y_arm - .030, .758), .018, .042, "frame"),
+        c.strip("Rear armour bottom sill", tuple(bl + c_off - Vector((.015, 0, 0)) - lean * .006),
+                tuple(br + c_off + Vector((.015, 0, 0)) - lean * .006), .042, .018, "frame"),
+        c.strip("Rear armour top header", tuple(tl + c_off - Vector((.015, 0, 0)) + lean * .005),
+                tuple(tr + c_off + Vector((.015, 0, 0)) + lean * .005), .042, .016, "frame"),
+        c.strip("Rear armour stile L", tuple(bl + c_off - Vector((.007, 0, 0)) - lean * .006), tuple(tl + c_off - Vector((.007, 0, 0)) + lean * .008), .016, .042, "frame"),
+        c.strip("Rear armour stile R", tuple(br + c_off + Vector((.007, 0, 0)) - lean * .006), tuple(tr + c_off + Vector((.007, 0, 0)) + lean * .008), .016, .042, "frame"),
     ], c.group)
     c.box("Rear armour headrest pad", (0.0, y_arm + .006, .540), (.220, .056, .058), "leather", .010, smooth=True)
 
@@ -1385,12 +1398,14 @@ def build_canopy(c: Yak9ShowcaseCockpit) -> None:
 
     # 3. Sliding Hood & Rear Glazing (`HoodPane`) following exact build_yak9.py canopy_arch_points!
     hood_ys = [CANOPY_WS_BOW_Y + (CANOPY_HOOD_REAR_Y - CANOPY_WS_BOW_Y) * k / 10.0 for k in range(11)]
-    rear_ys = [CANOPY_HOOD_REAR_Y + (CANOPY_REAR_END_Y - CANOPY_HOOD_REAR_Y) * k / 10.0 for k in range(11)]
     hood_rings = [[tuple(p) for p in canopy_arch_points(y, 19)] for y in hood_ys]
-    rear_rings = [[tuple(p) for p in canopy_arch_points(y, 19)] for y in rear_ys]
+    # The rear pane starts under the hood's rear bow and ends in a U on the deck (closed to its last point).
+    tail_tip = rear_foot_curve()[len(rear_foot_curve()) // 2]
+    glazing_rings = [*rear_rings(19), [tail_tip + Vector(((i - 9) * 1e-4, 0.0, 0.0)) for i in range(19)]]
+    rear_rings_t = [[tuple(p) for p in ring] for ring in glazing_rings]
     c.live.append(join_meshes("HoodPane", [
         c.skin("Sliding hood glazing", hood_rings, "glass", smooth=True),
-        c.skin("Rear canopy glazing", rear_rings, "glass", smooth=True),
+        c.skin("Rear canopy glazing", rear_rings_t, "glass", smooth=True),
     ], c.group))
 
     # 4. Crisp Mitred Interior Canopy Frames hugging the glass (< 10 mm fit!)
@@ -1404,36 +1419,28 @@ def build_canopy(c: Yak9ShowcaseCockpit) -> None:
 
     main_sec = tee(0.030, 0.013, 0.015)
     mid_sec = tee(0.022, 0.009, 0.011)
-    rail_sec = tee(0.018, 0.008, 0.010)
     sill_sec = tee(0.026, 0.014, 0.013)
 
     shadows = []
-    # Main windscreen arch (y = CANOPY_WS_BOW_Y), hood rear bow (y = CANOPY_HOOD_REAR_Y),
-    # rear mid bow (y = -1.010), rear end collar (y = CANOPY_REAR_END_Y)
+    # Only the two bows of the sliding hood: the real rear glazing has no frame inside its foot collar
     for b_y, b_sec, b_name in (
         (CANOPY_WS_BOW_Y, main_sec, "Hood bow front"),
         (CANOPY_HOOD_REAR_Y, main_sec, "Hood bow rear"),
-        (-1.010, mid_sec, "Hood bow aft"),
-        (CANOPY_REAR_END_Y, mid_sec, "Hood bow tail"),
     ):
         pts = list(reversed(canopy_arch_points(b_y, 19)))  # starboard to port so glass_inward points inward!
         c.mitred_bar(b_name, pts, b_sec, glass_inward, "canopy")
         shadows.append(c.tube("Canopy bow shadow", [tuple(p) for p in pts], .005, "canopy", 2))
 
-    # Upper longitudinal hood side stringers & sill slide rails (split at rear bow so zero mitre kink)
+    # Sill slide rails of the hood and the foot collar of the rear pane; no stringers above them
     hood_arch = [canopy_arch_points(y, 19) for y in hood_ys]
-    rear_arch = [canopy_arch_points(y, 19) for y in rear_ys]
-    for side_idx, s_sign, name_pfx in ((0, -1.0, "Sliding rail web L"), (18, +1.0, "Sliding rail web R"),
-                                       (5, -1.0, "Hood side rail L"), (13, +1.0, "Hood side rail R")):
-        is_sill = "Sliding" in name_pfx
-        inw = Vector((-s_sign * 0.90, 0.0, -0.44)).normalized() if not is_sill else Vector((-s_sign, 0.0, 0.0))
-        sec = sill_sec if is_sill else rail_sec
-        pts_h = [r[side_idx] for r in hood_arch]
-        pts_r = [r[side_idx] for r in rear_arch]
-        c.mitred_bar(name_pfx, pts_h, sec, lambda _d, n=inw: n, "canopy")
-        c.mitred_bar(name_pfx + " aft", pts_r, sec, lambda _d, n=inw: n, "canopy")
-        if not is_sill:
-            shadows.append(c.tube("Hood rail shadow", [tuple(p) for p in pts_h + pts_r[1:]], .004, "canopy", 2))
+    for side_idx, s_sign, name_pfx in ((0, -1.0, "Sliding rail web L"), (18, +1.0, "Sliding rail web R")):
+        inw = Vector((-s_sign, 0.0, 0.0))
+        c.mitred_bar(name_pfx, [r[side_idx] for r in hood_arch], sill_sec, lambda _d, n=inw: n, "canopy")
+    collar = [p + Vector((0.0, 0.0, 0.002)) for p in rear_foot_curve()]
+
+    def collar_inward(d: Vector) -> Vector:
+        return Vector((-d.y, d.x, 0.0)).normalized()
+    c.mitred_bar("Sliding rail web aft", collar, mid_sec, collar_inward, "canopy")
 
     # Windscreen quarter sill rails
     for sign, sfx in ((-1.0, "L"), (+1.0, "R")):

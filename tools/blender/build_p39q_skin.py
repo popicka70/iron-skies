@@ -164,9 +164,13 @@ def main() -> None:
     # 1. Base USAAF Lend-Lease Olive Drab 41 over Neutral Gray 43 demarcation
     # Soft wavy airbrushed demarcation along lower fuselage flanks & wing/tail leading edges
     demarc_wave = 0.035 * np.sin(y * 2.4 + x * 1.7) + 0.020 * np.cos(y * 5.1)
-    fuse_demarc_z = -0.34 + 0.06 * np.clip((y + 4.5) / 7.0, 0.0, 1.0) + demarc_wave
+    # At the wing the olive runs unbroken over the root fairing and leaves only the belly grey (p39q-3, -8, -9)
+    fuse_demarc_z = np.interp(
+        y, [-4.50, -3.60, -2.90, -2.40, -1.80, 0.76, 1.25, 2.00, 2.50],
+        [-0.34, -0.44, -0.56, -0.63, -0.70, -0.70, -0.44, -0.30, -0.28]) + 0.6 * demarc_wave
     is_fuse_upper = ((tag == 0) | (tag == 5)) & ((z > fuse_demarc_z) | (nz > 0.10))
-    is_wing_upper = (tag == 1) & (nz > -0.16)
+    fairing_tail = (np.abs(x) < 0.60) & (y < -1.95)
+    is_wing_upper = (tag == 1) & np.where(fairing_tail, z > fuse_demarc_z, nz > -0.16)
     is_tail_upper = (tag == 2) & (nz > -0.12)
     is_upper = is_fuse_upper | is_wing_upper | is_tail_upper | (tag == 7) | (tag == 4)
 
@@ -256,13 +260,9 @@ def main() -> None:
     base = np.where((stbd_f & (sample_mask(m_num_fill, u_num_stbd, v_num) > 0.45))[..., None], COL_WHITE, base)
 
     # 6. Wing-root anti-slip black walkways (authentic P-39 boarding walkways adjacent to car doors)
-    walkway = (
-        on_wtop
-        & (np.abs(x) > 0.48)
-        & (np.abs(x) < 0.80)
-        & (y > -0.96)
-        & (y < 0.16)
-    )
+    # The inner edge follows the outer edge of the root fairing; 0.35 m wide, leading edge to trailing edge.
+    walk_in = np.interp(y, [-1.72, -1.50, -1.10, -0.80, -0.30, 0.30, 0.78], [0.80, 0.76, 0.69, 0.63, 0.58, 0.55, 0.50])
+    walkway = on_wtop & (np.abs(x) > walk_in) & (np.abs(x) < walk_in + 0.35) & (y > -1.72) & (y < 0.44)
     walk_grain = 0.92 + 0.16 * (
         0.5 + 0.5 * np.sin(x * 137.3 + y * 91.7) * np.cos(x * 67.1 - y * 153.9)
     )
@@ -334,9 +334,9 @@ def main() -> None:
     )
     walk_border = (
         on_wtop
-        & (y > -0.98)
-        & (y < 0.18)
-        & ((np.abs(np.abs(x) - 0.80) < 0.028) | (np.abs(y - (-0.96)) < 0.025))
+        & (y > -1.74)
+        & (y < 0.46)
+        & ((np.abs(np.abs(x) - walk_in - 0.35) < 0.028) | (np.abs(y - (-1.72)) < 0.025))
     )
     door_sill = on_fside & (y > -0.18) & (y < 0.54) & (np.abs(z - 0.17) < 0.028)
     chip_mask = (walk_border | door_sill) & (chip_h > 1.05)

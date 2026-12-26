@@ -139,6 +139,16 @@ public static partial class FleetExteriorKinematicsModel
             TailTransitMaxDeg: 85.0f,
             TailSemiRetractLiftM: 0.0f),
 
+        // Yak-3: wide-track legs fold inward into the wing roots; GearStowed* holds the closed doors. The
+        // angle is STOW_DEG in refine_yak3.py, which cuts the doors from the wing skin with it. The open
+        // inner wheel doors and the side braces hang under GearTail, so they fold away with the tail wheel.
+        "yak3" => new GearKinematicsSpec(
+            MainMode: MainGearRetractMode.SwingInwardUp,
+            MainTransitMaxDeg: 77.0f,
+            TailMode: TailGearRetractMode.ScaleAndHide,
+            TailTransitMaxDeg: 0.0f,
+            TailSemiRetractLiftM: 0.0f),
+
         // Polikarpov I-16 Type 24: manual cable inward-up main gear (GearStowedL/R) and fixed tailwheel.
         "i16" => new GearKinematicsSpec(
             MainMode: MainGearRetractMode.SwingInwardUp,

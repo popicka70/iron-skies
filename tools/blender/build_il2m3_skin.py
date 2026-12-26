@@ -187,8 +187,10 @@ def main() -> None:
     # 1. Authentic 1944 VVS 3-tone attack camouflage (AMT-4 Green / AMT-1 Brown / AMT-12 Dark Grey)
     # Asymmetric diagonal sweeping bands across wings and fuselage matching NKAP 1943-44 standard template
     warp = 0.42 * fbm_value(x * 0.55, y * 0.55, z * 0.70)
-    band_a = np.sin(0.46 * x + 0.62 * y + 0.35 * z + warp * 2.4 + 0.30)
-    band_b = np.cos(-0.38 * x + 0.54 * y - 0.48 * z + warp * 2.1 - 0.75)
+    # Fin and rudder: the patch border climbs aft, so it does not fall on the hinge line.
+    yc = y + np.where(is_vtail, 1.15 * smoothstep(0.30, 1.25, z), 0.0)
+    band_a = np.sin(0.46 * x + 0.62 * yc + 0.35 * z + warp * 2.4 + 0.30)
+    band_b = np.cos(-0.38 * x + 0.54 * yc - 0.48 * z + warp * 2.1 - 0.75)
 
     # Soft airbrush spray blends (~4-6 cm feathered edge)
     w_brown = smoothstep(0.22, 0.36, band_a)
@@ -218,6 +220,9 @@ def main() -> None:
     htail_upper_w = smoothstep(-0.08, 0.08, nz)
     # Nacelle upper saddle near wing root takes camo; lower streamlined fairing & ventral radiator are AMT-7
     nac_upper_w = smoothstep(-0.18, -0.08, z) * smoothstep(-0.05, 0.25, nz)
+    # The pod noses are filleted into the leading edge: the camouflage runs over their top.
+    nac_upper_w = np.maximum(nac_upper_w, smoothstep(0.90, 0.98, y) * smoothstep(1.35, 1.45, ax)
+                             * smoothstep(-0.34, -0.25, z) * smoothstep(-0.10, 0.25, nz))
 
     upper_w = np.where(
         is_vtail, 1.0,

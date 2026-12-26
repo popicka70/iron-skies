@@ -21,12 +21,12 @@ whitelist = { "ArmourPane" = "planar 64 mm internal armoured glass slab carried 
 
 [skin]
 intrusion_objects = ["FuselageFront", "FuselageRear", "ExteriorStatic"]
-intrusion_box = { min_m = [-0.36, -1.58, -0.32], max_m = [0.36, 0.04, 0.78] }
+intrusion_box = { min_m = [-0.36, -1.055, -0.32], max_m = [0.36, 0.565, 0.78] }
 penetration_exceptions = { "CabinShadow*" = "shadow-only cabin proxy, not a physical fitting", "* shadow" = "shadow-only canopy frame proxy, not a physical fitting" }
 
 [pilot]
-eye_m = [0.0, -0.820, 0.680]
-windscreen_bow_z_m = 0.817
+eye_m = [0.0, -0.295, 0.680]
+windscreen_bow_z_m = 0.857
 reflector_objects = ["ReflectorPane"]
 frame_materials = ["*Frame*"]
 panel_materials = ["*Crackle*", "*Blind*"]
