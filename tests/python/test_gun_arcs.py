@@ -6,6 +6,7 @@ import json
 import re
 import sys
 import unittest
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 import numpy as np
@@ -15,6 +16,28 @@ sys.path.insert(0, str(REPO_ROOT / "tools"))
 
 import check_crew_stations as crew  # noqa: E402
 import check_gun_arcs as guns  # noqa: E402
+
+# Least number of free aims per mount, 2 % below the values of 2026-12-26: a cone must not close more.
+FREE_AIMS = {
+    "a20g": {"dorsal": 1180, "ventral": 97},
+    "b17g": {"chin": 494, "cheek_l": 150, "cheek_r": 150, "top": 1223, "ball": 1313, "waist_l": 260, "waist_r": 263, "tail": 465, "radio": 219},
+    "b24j": {"nose": 563, "top": 1205, "ball": 1320, "waist_l": 222, "waist_r": 223, "tail": 608},
+    "b25j": {"top": 1238, "tail": 372, "waist_l": 155, "waist_r": 185, "nose": 216},
+    "b26b": {"top": 1251, "tail": 353, "waist_l": 241, "waist_r": 242, "nose": 216},
+    "bf110-g4": {"rear": 489},
+    "halifax-b3": {"nose": 176, "dorsal": 1235, "tail": 793},
+    "he111-h16": {"nose": 86, "dorsal": 414, "ventral": 257, "waist_l": 145, "waist_r": 145},
+    "il2m3": {"rear": 238},
+    "il4": {"nose": 316, "dorsal": 564, "ventral": 172},
+    "ju52-3m": {"dorsal": 1225},
+    "ju87d": {"rear": 390},
+    "ju88-a4": {"nose": 176, "dorsal_l": 196, "dorsal_r": 196, "ventral": 147},
+    "lancaster-b1": {"nose": 823, "mid_upper": 1239, "tail": 793},
+    "pe2": {"dorsal": 505, "ventral": 154, "beam_left": 255, "beam_right": 256},
+    "po2": {"rear": 521},
+    "tu2": {"dorsal_fwd": 410, "dorsal_aft": 329, "ventral": 157},
+    "wellington-bx": {"nose": 840, "tail": 754},
+}
 
 
 def mount(aircraft: str, name: str) -> dict:
@@ -53,33 +76,43 @@ class GunArcTests(unittest.TestCase):
         self.assertIsNone(guns.Airframe(scene, gun).hit(0.0, 0.0))
         self.assertEqual("Post", guns.Airframe(scene, gun | {"barrelLateralOffsetsM": [-0.3, 0.3]}).hit(0.0, 0.0))
 
-    def test_he111_waist_guns_spare_the_wing_and_keep_the_rest_of_the_arc(self) -> None:
-        tested = {sid: (n, hits) for _, sid, n, hits in guns.check("he111-h16")}
-        for sid, start in (("waist_l", -90.0), ("waist_r", 90.0)):
-            with self.subTest(station=sid):
-                free, hits = tested[sid]
-                self.assertEqual({}, dict(hits))
-                self.assertGreaterEqual(free, 145)  # of 225; 150 do not meet the airframe
-                self.assertTrue(guns.is_free(mount("he111-h16", sid), start, 0.0))
+    def test_a_wire_is_ignored_and_a_mast_is_not(self) -> None:
+        for width, hit in ((0.01, None), (0.05, "Mast")):
+            w = width / 2.0
+            mast = np.array([[[-w, -5.0, -5.0], [w, -5.0, -5.0], [w, 5.0, -5.0]],
+                             [[-w, -5.0, -5.0], [w, 5.0, -5.0], [-w, 5.0, -5.0]]])
+            scene = crew.GlbScene(Path("synthetic.glb"), [{}], {0: np.eye(4)}, {}, {},
+                                  [crew.OpaqueMeshChunk(0, "Mast", "metal", mast)])
+            with self.subTest(width=width):
+                self.assertEqual(hit, guns.Airframe(scene, {"name": "a", "pivot": [0, 0, 0], "barrelLengthM": 0.5}).hit(0, 0))
 
-    def test_limited_mounts_spare_their_own_aircraft(self) -> None:
-        # Least number of free aims: what does not meet the airframe, less the edge of the cones.
-        for aircraft, floors in (("b25j", {"waist_l": 155, "waist_r": 185}), ("b24j", {"ball": 1340, "top": 1215, "waist_l": 220, "waist_r": 220}),
-                                 ("a20g", {"dorsal": 1190}), ("bf110-g4", {"rear": 490}), ("il2m3", {"rear": 240}),
-                                 ("wellington-bx", {"tail": 760}), ("b17g", {"chin": 495})):
-            tested = {sid: (n, hits) for _, sid, n, hits in guns.check(aircraft)}
-            for sid, floor in floors.items():
-                with self.subTest(aircraft=aircraft, station=sid):
-                    self.assertEqual({}, dict(tested[sid][1]))
-                    self.assertGreaterEqual(tested[sid][0], floor)
-                    gun = mount(aircraft, sid)
-                    self.assertTrue(guns.is_free(gun, gun["startAzimuthDeg"], gun["startElevationDeg"]))
+    def test_only_a_fixed_gear_can_be_hit(self) -> None:
+        wheel = np.array([[[-1.0, -1.0, -5.0], [1.0, -1.0, -5.0], [0.0, 1.0, -5.0]]])
+        scene = crew.GlbScene(Path("synthetic.glb"), [{}], {0: np.eye(4)}, {}, {},
+                              [crew.OpaqueMeshChunk(0, "GearWheelL", "rubber", wheel)])
+        gun = {"name": "a", "pivot": [0, 0, 0], "barrelLengthM": 0.5}
+        self.assertIsNone(guns.Airframe(scene, gun).hit(0.0, 0.0))
+        self.assertEqual("GearWheelL", guns.Airframe(scene, gun, fixed_gear=True).hit(0.0, 0.0))
+
+    def test_no_gun_of_the_fleet_hits_its_own_aircraft(self) -> None:
+        with ProcessPoolExecutor(max_workers=6) as pool:
+            rows = [r for rs in pool.map(guns.check, sorted(p.parent.name for p in guns.AIRCRAFT.glob("*/gunners.json")))
+                    for r in rs]
+        for aircraft, sid, free, hits in rows:
+            with self.subTest(aircraft=aircraft, station=sid):
+                self.assertEqual({}, dict(hits))
+                self.assertGreaterEqual(free, FREE_AIMS[aircraft][sid])
+                gun = mount(aircraft, sid)
+                self.assertTrue(guns.is_free(gun, gun["startAzimuthDeg"], gun["startElevationDeg"]))
 
     def test_cones_leave_the_clear_aims_ahead_and_astern(self) -> None:
         # Where most attacks come from: a cone fitted only for area once closed these.
         for aircraft, sid, clear in (("b17g", "chin", [(0, 24), (0, 25.5), (10, 24)]), ("b24j", "top", [(180, 2), (175, 2)]),
                                      ("a20g", "dorsal", [(163, 5), (160, 6)]), ("bf110-g4", "rear", [(170, 3), (180, 9)]),
-                                     ("wellington-bx", "tail", [(180, 0), (180, -30)])):
+                                     ("wellington-bx", "tail", [(180, 0), (180, -30)]),
+                                     ("b17g", "top", [(0, 5), (160, 5), (12, 3)]), ("b25j", "top", [(0, 5), (180, 5)]),
+                                     ("b26b", "top", [(160, 3), (165, 30), (10, 6)]), ("ju87d", "rear", [(180, 18), (165, 0)]),
+                                     ("halifax-b3", "dorsal", [(180, 5), (0, 40)]), ("lancaster-b1", "nose", [(0, 0), (0, -20)])):
             gun = mount(aircraft, sid)
             for az, el in clear:
                 with self.subTest(aircraft=aircraft, station=sid, aim=(az, el)):

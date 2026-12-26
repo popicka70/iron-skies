@@ -3,7 +3,7 @@
 
 ``check_station_arcs.py`` asks what the gunner sees; this asks where the rounds go. A mount may point at
 its own wing, but then an ``occlusion`` cone in ``gunners.json`` must stop the trigger there. Judged with
-flaps, control surfaces and gear as modelled (flaps up). Mounts in ``LIMITS`` fail above their limit.
+flaps and control surfaces as modelled (flaps up) and a retractable gear up. Any hit fails.
 
     python3 tools/check_gun_arcs.py [--aircraft he111-h16 ...] [--verbose]
 """
@@ -23,26 +23,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import check_crew_stations as crew  # noqa: E402
 from check_station_arcs import AIRCRAFT, aim_rotation  # noqa: E402
 
-# Greatest share of the free aims that may end in the own airframe.
-LIMITS = {
-    ("he111-h16", "waist_l"): 0.0,
-    ("he111-h16", "waist_r"): 0.0,
-    ("b25j", "waist_l"): 0.0,
-    ("b25j", "waist_r"): 0.0,
-    ("b24j", "ball"): 0.0,
-    ("b24j", "top"): 0.0,
-    ("a20g", "dorsal"): 0.0,
-    ("bf110-g4", "rear"): 0.0,
-    ("il2m3", "rear"): 0.0,
-    ("wellington-bx", "tail"): 0.0,
-    ("b17g", "chin"): 0.0,
-    ("b24j", "waist_l"): 0.0,
-    ("b24j", "waist_r"): 0.0,
-}
 STEP_DEG = 5.0
 RANGE_M = 40.0
-# Aerial wires, and rods up to 6 cm on the Ju 52 and Ju 88: not worth a stopped trigger.
-WIRES = ("ExteriorDark", "RadioMast")
+# Aerial wires, window bars and other parts thinner than this are not worth a stopped trigger.
+MIN_WIDTH_M = 0.025
+GEAR = re.compile(r"^Gear|TailWheel")
 BLADE = re.compile(r"Prop\w*Blade")
 HUB = re.compile(r"Prop\w*Hub|Spinner")
 OWN_NODES = ("ExteriorHideCap_", "ExteriorTurretYaw_", "ExteriorTurretPitch_", "GunnerHead_")
@@ -64,13 +49,14 @@ def is_free(mount: dict, az: float, el: float) -> bool:
 class Airframe:
     """What a round from one mount can meet: the own exterior, with each propeller as the disc it sweeps."""
 
-    def __init__(self, exterior: crew.GlbScene, mount: dict) -> None:
+    def __init__(self, exterior: crew.GlbScene, mount: dict, fixed_gear: bool = False) -> None:
         self.mount = mount
         hidden: set[int] = set()
         for prefix in OWN_NODES:
             for n in exterior.name_to_indices.get(prefix + mount["name"], []):
                 hidden |= exterior.subtree_nodes(n)
-        chunks = [c for c in exterior.opaque_chunks if c.node_idx not in hidden and c.node_name not in WIRES]
+        chunks = [c for c in exterior.opaque_chunks if c.node_idx not in hidden
+                  and (fixed_gear or not GEAR.search(c.node_name))]
         blades = [c for c in chunks if BLADE.search(c.node_name)]
         hubs = [_middle(c.tris) for c in chunks if HUB.search(c.node_name)]
         # (name, triangles, middle, radius) and (name, middle, radius)
@@ -98,7 +84,7 @@ class Airframe:
                 if along < -reach or np.linalg.norm(mid - origin - along * direction) > reach:
                     continue
                 t = crew.raycast_triangles_closest(origin, direction, tris, 0.02, best)
-                if t is not None:
+                if t is not None and not self._is_thin(origin, direction, turn, tris):
                     best, name = t, part
             for part, mid, reach in self.discs:
                 if abs(direction[2]) < 1e-9:
@@ -107,6 +93,17 @@ class Airframe:
                 if 0.02 <= t < best and np.linalg.norm((origin + t * direction - mid)[:2]) <= reach:
                     best, name = t, part
         return name
+
+
+    @staticmethod
+    def _is_thin(origin: np.ndarray, direction: np.ndarray, turn: np.ndarray, tris: np.ndarray) -> bool:
+        """True when lines half the least width to both sides, or above and below, miss the part."""
+        for axis in (0, 1):
+            step = turn[:, axis] * MIN_WIDTH_M / 2.0
+            if all(crew.raycast_triangles_closest(origin + s * step, direction, tris, 0.0, RANGE_M) is None
+                   for s in (-1.0, 1.0)):
+                return True
+        return False
 
 
 def _middle(tris: np.ndarray) -> np.ndarray:
@@ -121,9 +118,10 @@ def _reach(offsets: np.ndarray) -> float:
 def check(aircraft: str) -> list[tuple[str, str, int, Counter]]:
     folder = AIRCRAFT / aircraft
     exterior = crew.load_glb_scene(folder / "model" / f"{aircraft}_lod0.glb")
+    fixed_gear = '"retractable": false' in (folder / "aircraft.json").read_text(encoding="utf-8")
     rows = []
     for mount in json.loads((folder / "gunners.json").read_text(encoding="utf-8"))["mounts"]:
-        airframe = Airframe(exterior, mount)
+        airframe = Airframe(exterior, mount, fixed_gear)
         free = [a for a in aims(mount) if is_free(mount, *a)]
         rows.append((aircraft, mount["name"], len(free), Counter(n for a in free if (n := airframe.hit(*a)))))
     return rows
@@ -132,20 +130,21 @@ def check(aircraft: str) -> list[tuple[str, str, int, Counter]]:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--aircraft", nargs="*", help="default: every aircraft with gunners.json")
-    ap.add_argument("--verbose", action="store_true", help="also name the parts that are hit")
+    ap.add_argument("--verbose", action="store_true", help="also list the guns that pass")
     args = ap.parse_args()
     ids = args.aircraft or sorted(p.parent.name for p in AIRCRAFT.glob("*/gunners.json"))
     failed = False
     with ProcessPoolExecutor(max_workers=6) as pool:
         for rows in pool.map(check, ids):
             for aircraft, sid, tested, hits in rows:
-                limit = LIMITS.get((aircraft, sid))
-                share = sum(hits.values()) / tested if tested else 1.0
-                bad = limit is not None and share > limit
+                bad = bool(hits) or not tested
                 failed |= bad
-                why = "  " + ", ".join(f"{n} {k}" for n, k in hits.most_common(4)) if args.verbose or bad else ""
-                print(f"{'FAIL' if bad else 'ok  ' if limit is not None else 'info'} {aircraft} {sid}: "
-                      f"{sum(hits.values())} of {tested} free aims hit the own airframe ({share:.0%}){why}")
+                why = "  " + ", ".join(f"{n} {k}" for n, k in hits.most_common(4)) if bad else ""
+                if bad or args.verbose:
+                    print(f"{'FAIL' if bad else 'ok  '} {aircraft} {sid}: "
+                          f"{sum(hits.values())} of {tested} free aims hit the own airframe{why}")
+    if not failed:
+        print("GUN ARCS OK: no gun hits its own airframe")
     return 1 if failed else 0
 
 

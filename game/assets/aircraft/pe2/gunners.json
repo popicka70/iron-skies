@@ -103,7 +103,9 @@
       "planformNormPos": [0.36, 0.66],
       "occlusion": [
         { "direction": [0, 1, 0], "halfAngle": 55 },
-        { "direction": [-0.90, -0.42, -0.15], "halfAngle": 12 }
+        { "direction": [-0.90, -0.42, -0.15], "halfAngle": 12 },
+        { "direction": [0.515, -0.854, 0.069], "halfAngle": 8.5 },
+        { "direction": [0.389, -0.921, -0.027], "halfAngle": 3.8 }
       ],
       "source": "Pe-2FT port oval fuselage waist window socket (shared with starboard waist socket, manned by crew_radio_op): 1x 7.62 mm ShKAS (250-rd belt), port twin endplate fin cutout."
     },
@@ -138,7 +140,9 @@
       "planformNormPos": [0.64, 0.66],
       "occlusion": [
         { "direction": [0, -1, 0], "halfAngle": 55 },
-        { "direction": [-0.90, 0.42, -0.15], "halfAngle": 12 }
+        { "direction": [-0.90, 0.42, -0.15], "halfAngle": 12 },
+        { "direction": [0.547, 0.835, 0.062], "halfAngle": 8.2 },
+        { "direction": [0.406, 0.913, -0.044], "halfAngle": 4.5 }
       ],
       "source": "Pe-2FT starboard oval fuselage waist window socket (shared with port waist socket, manned by crew_radio_op): 1x 7.62 mm ShKAS (250-rd belt), starboard twin endplate fin cutout."
     }
