@@ -40,6 +40,7 @@ from aircraft_common import (  # noqa: E402
     tube_from_points,
     uv_unwrap_all,
 )
+from skin_closure import close_skin  # noqa: E402
 from hinged_surface import godot_axis, rebuild_trailing_surface  # noqa: E402
 from wave3_builder_lib import (  # noqa: E402
     add_fallback_floor,
@@ -1040,6 +1041,7 @@ def main() -> None:
             parent_keep(o, cock_root)
 
     os.makedirs(os.path.dirname(OUT_BLEND), exist_ok=True)
+    close_skin()  # spec 0119: nothing see-through where the game culls back faces
     bpy.ops.wm.save_as_mainfile(filepath=OUT_BLEND)
     export_aircraft_glb(OUT_GLB)
     mn_all = Vector((1e9, 1e9, 1e9))

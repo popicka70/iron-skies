@@ -78,6 +78,7 @@ from aircraft_common import (  # noqa: E402
     tube_from_points,
     uv_unwrap_all,
 )
+from skin_closure import close_skin  # noqa: E402
 from hinged_surface import rebuild_trailing_surface, section_leading_edges  # noqa: E402
 from aircraft_paint import (  # noqa: E402
     atlas_unwrap,
@@ -1621,6 +1622,7 @@ def main() -> None:
 
     bpy.context.preferences.filepaths.save_version = 0
     blend_path = os.path.join(source_dir, f"{ID}.blend")
+    close_skin()  # spec 0119: nothing see-through where the game culls back faces
     bpy.ops.wm.save_as_mainfile(filepath=blend_path)
 
     glb_path = os.path.join(model_dir, f"{ID}_lod0.glb")
@@ -1854,6 +1856,7 @@ def _update_saved_blend(fn) -> None:
     bpy.ops.wm.open_mainfile(filepath=blend_path)
     fn()
     bpy.context.preferences.filepaths.save_version = 0
+    close_skin()  # spec 0119: nothing see-through where the game culls back faces
     bpy.ops.wm.save_as_mainfile(filepath=blend_path)
     objects = (collection_objects(bpy.data.collections["EXTERIOR"])
                + collection_objects(bpy.data.collections["COCKPIT"]))

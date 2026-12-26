@@ -80,6 +80,7 @@ from aircraft_common import (  # noqa: E402
     tube_from_points,
     uv_unwrap_all,
 )
+from skin_closure import close_skin  # noqa: E402
 from aircraft_paint import (  # noqa: E402
     atlas_unwrap,
     bake_atlas_ao,
@@ -175,6 +176,12 @@ def interp_windscreen(y: float) -> tuple[float, float, float]:
             u = (y - y0) / max(1e-6, y1 - y0)
             return w0 + (w1 - w0) * u, s0 + (s1 - s0) * u, t0 + (t1 - t0) * u
     return WS_STATIONS[-1][1], WS_STATIONS[-1][2], WS_STATIONS[-1][3]
+
+
+def skirt_foot(deck: BVHTree, side: float, y: float, half_width: float, sill_z: float) -> tuple[float, float]:
+    """(x, z) of the deck rim under the windscreen sill where no deck lies straight below it."""
+    rim = deck.find_nearest(Vector((side * (half_width + 0.02), y, sill_z - 0.05)))[0]
+    return rim.x, rim.z - 0.002
 
 
 def windscreen_ring(
@@ -674,8 +681,8 @@ def build_and_slice_fuselage(
             )
             if hit is not None and hit.z > 0.30:
                 xo, zo = hit.x, hit.z
-            else:
-                xo, zo = side * (wk + 0.05), sk - 0.03
+            else:  # over the cockpit cut-out: stand on its rim, not in mid-air (spec 0119)
+                xo, zo = skirt_foot(bvh_fus, side, yk, wk, sk)
             pts_in.append((side * max(0.02, wk - 0.008), yk, sk - 0.006))
             pts_out.append((xo - side * 0.004, yk, min(zo, sk - 0.012)))
         sv = pts_in + pts_out
@@ -1676,9 +1683,9 @@ def main() -> None:
     else:
         extra_hw.append(cylinder_between("PitotTube", (2.65, 0.59, -0.35), (2.65, 1.04, -0.35), 0.010, exterior, mats["chrome"], vertices=10))
 
-    # Wingtip navigation lights
-    extra_hw.append(cylinder("NavLightL", (-4.48, -0.02, -0.32), 0.018, 0.036, exterior, mats["port_lens"], axis=(0.0, 1.0, 0.0), vertices=10))
-    extra_hw.append(cylinder("NavLightR", (+4.48, -0.02, -0.32), 0.018, 0.036, exterior, mats["starboard_lens"], axis=(0.0, 1.0, 0.0), vertices=10))
+    # Wingtip navigation lights: half out of the tip cap, which is solid from outside
+    extra_hw.append(cylinder("NavLightL", (-4.494, -0.02, -0.32), 0.018, 0.036, exterior, mats["port_lens"], axis=(0.0, 1.0, 0.0), vertices=10))
+    extra_hw.append(cylinder("NavLightR", (+4.494, -0.02, -0.32), 0.018, 0.036, exterior, mats["starboard_lens"], axis=(0.0, 1.0, 0.0), vertices=10))
 
     # --- Open-Cockpit Wrap Windscreen, Leather Coaming/Headrest, Legacy Pilot & Fallback Cockpit ---
     coam_hw = build_open_cockpit_windscreen_and_legacy(mats, exterior)
@@ -1759,6 +1766,7 @@ def main() -> None:
 
     bpy.context.preferences.filepaths.save_version = 0
     blend_path = str(source_dir / f"{ID}.blend")
+    close_skin()  # spec 0119: nothing see-through where the game culls back faces
     bpy.ops.wm.save_as_mainfile(filepath=blend_path)
 
     glb_path = str(model_dir / f"{ID}_lod0.glb")
