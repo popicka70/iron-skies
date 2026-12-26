@@ -266,7 +266,7 @@ def build_top(col: bpy.types.Collection) -> dict:
     """5. Sperry Type A-1A upper turret w/ twin .50 AN/M2 & Sperry K-3 gyro computing sight."""
     pivot_bl = kit.body_to_blender((0.61, 0.0, -0.74))
     h = kit.create_station_hierarchy("top", pivot_bl, col, start_az_deg=0.0, start_el_deg=5.0)
-    enc = kit.build_turret_sperry_top("top", h["yaw"], col, paint="ana611_interior_green")
+    enc = kit.build_turret_sperry_top("top", h["yaw"], col, seat_parent=h["pitch"], paint="ana611_interior_green")
 
     # Extra Sperry A-1A details: curved 375-rd saddle ammo cans, hydraulic motor & step platform
     dm = kit.MeshBuilder()
@@ -344,7 +344,7 @@ def build_tail(col: bpy.types.Collection) -> dict:
     """9. Cheyenne manual counterbalanced tail turret w/ twin .50 M2 & N-8 reflector sight."""
     pivot_bl = kit.body_to_blender((-15.81, 0.0, 0.73))
     h = kit.create_station_hierarchy("tail", pivot_bl, col, start_az_deg=180.0, start_el_deg=0.0)
-    enc = kit.build_turret_cheyenne_tail("tail", h["yaw"], col, paint="ana611_interior_green")
+    enc = kit.build_turret_cheyenne_tail("tail", h["yaw"], col, seat_parent=h["pitch"], paint="ana611_interior_green")
 
     # Cheyenne armored lower chest plate, knee pads, and twin side feed tracks
     dm = kit.MeshBuilder()
