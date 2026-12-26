@@ -804,8 +804,10 @@ def _build_powered_cupola(
     name: str, parent: bpy.types.Object, collection: bpy.types.Collection, *,
     paint: str, r_base: float, z_floor: float, z_ring: float, dome_h: float,
     rib_angles_deg: Sequence[float], eye_ref: Vec3, open_front_half_deg: float = 0.0,
-    with_seat: bool = True, armor_back: bool = False,
+    with_seat: bool = True, armor_back: bool = False, seat_parent: bpy.types.Object | None = None,
 ) -> bpy.types.Object:
+    """``seat_parent``: pass the station's TurretPitch node. The eye swings with the gun, so a seat that
+    only turns with the turret stands in front of the eye once the gun rises over 20 deg."""
     mb = MeshBuilder(default_double_sided=True)
     skirt = [[(r_base * math.sin(2.0 * math.pi * k / 20), r_base * math.cos(2.0 * math.pi * k / 20), z) for k in range(20)]
              for z in (z_floor, z_ring)]
@@ -825,8 +827,11 @@ def _build_powered_cupola(
     for sx in (-1.0, 1.0):
         mb.box((sx * (r_base * 0.62), -0.04, z_ring - 0.14), (0.14, 0.28, 0.20), "aluminum_bare", bevel=0.005)
     if with_seat:
-        mb.box((0.0, -r_base * 0.48, z_floor + 0.14), (0.34, 0.26, 0.035), "leather_brown", bevel=0.006)
-        mb.box((0.0, -r_base * 0.64, z_floor + 0.34), (0.32, 0.035, 0.34), paint if armor_back else "canvas_olive", bevel=0.005)
+        seat = MeshBuilder(default_double_sided=True) if seat_parent else mb
+        seat.box((0.0, -r_base * 0.48, z_floor + 0.14), (0.34, 0.26, 0.035), "leather_brown", bevel=0.006)
+        seat.box((0.0, -r_base * 0.64, z_floor + 0.34), (0.32, 0.035, 0.34), paint if armor_back else "canvas_olive", bevel=0.005)
+        if seat_parent:
+            seat.finish(name.replace("TurretInterior_", "TurretSeat_", 1), seat_parent, collection)
     mb.cyl((r_base * 0.74, -0.18, z_floor + 0.16), (r_base * 0.74, -0.18, z_floor + 0.32), 0.055, 0.055, "gunmetal_parkerized", segs=14)
     mb.box((-r_base * 0.72, -0.14, z_ring - 0.10), (0.06, 0.12, 0.12), "rlm66_dark_grey", bevel=0.003)
     return mb.finish(name, parent, collection, eye_ref=eye_ref)
@@ -850,8 +855,8 @@ def build_turret_sperry_top(station_id: str, parent_yaw: bpy.types.Object, colle
 def build_turret_bendix_chin(station_id: str, parent_yaw: bpy.types.Object, collection: bpy.types.Collection, *, paint: str = "ana611_interior_green") -> bpy.types.Object:
     return _build_powered_cupola(f"TurretInterior_{station_id}_BendixChin", parent_yaw, collection, paint=paint, **_CUPOLA_PRESETS["BendixChin"])
 
-def build_turret_martin_250ce(station_id: str, parent_yaw: bpy.types.Object, collection: bpy.types.Collection, *, paint: str = "ana611_interior_green") -> bpy.types.Object:
-    return _build_powered_cupola(f"TurretInterior_{station_id}_Martin250CE", parent_yaw, collection, paint=paint, **_CUPOLA_PRESETS["Martin250CE"])
+def build_turret_martin_250ce(station_id: str, parent_yaw: bpy.types.Object, collection: bpy.types.Collection, *, paint: str = "ana611_interior_green", seat_parent: bpy.types.Object | None = None) -> bpy.types.Object:
+    return _build_powered_cupola(f"TurretInterior_{station_id}_Martin250CE", parent_yaw, collection, paint=paint, seat_parent=seat_parent, **_CUPOLA_PRESETS["Martin250CE"])
 
 def build_turret_cheyenne_tail(station_id: str, parent_yaw: bpy.types.Object, collection: bpy.types.Collection, *, paint: str = "ana611_interior_green") -> bpy.types.Object:
     return _build_powered_cupola(f"TurretInterior_{station_id}_CheyenneTail", parent_yaw, collection, paint=paint, **_CUPOLA_PRESETS["CheyenneTail"])

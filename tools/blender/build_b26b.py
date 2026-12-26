@@ -65,6 +65,7 @@ from aircraft_common import (  # noqa: E402
     tube_from_points,
 )
 from aircraft_paint import atlas_unwrap, bake_atlas_ao, textured_objects  # noqa: E402
+from exterior_hide_cap import hang_parts  # noqa: E402
 
 # ---------------------------------------------------------------------------
 # Dimensions (metres, Blender frame: +Y nose, +Z up, origin at the sim CoG)
@@ -2525,6 +2526,7 @@ def main():
         assign_fast_uvs([obj for obj in objects if obj.type == "MESH"])
 
     carve_station_cutouts(exterior)
+    hang_parts(ID)
     objects = collection_objects(exterior)
 
     for obj in objects:

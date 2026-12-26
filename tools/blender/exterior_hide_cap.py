@@ -1,94 +1,173 @@
-"""Hang exterior parts that stand in a gunner's view under ``ExteriorHideCap_<station>``.
+"""Hang exterior parts that stand in a gunner's view under a node the game hides for that gunner.
 
-The game hides that node while the player sits in the station, so the outside view keeps the parts.
-Skin is never moved: the game culls ``airframe`` back faces, so it does not block the view.
+``ExteriorHideCap_<station>`` serves one station. A part in the way of several stations hangs under
+nested ``GunnerHead_<station>`` nodes: the game hides each of them for its own station, and the chain
+stays under the old parent, so ``CanopyFrameLegacy`` still hides it in the pilot's view. The outside
+view keeps every part. The game culls ``airframe`` back faces, so move skin only where a gunner sees
+its outer side (the Ju 88 cabin belly above the nose gunner, who sits in the gondola).
 
-    blender -b --python-exit-code 1 --python tools/blender/exterior_hide_cap.py -- tu2 il4
+    blender -b --python-exit-code 1 --python tools/blender/exterior_hide_cap.py -- a20g ju88-a4
 
-opens the finished scene, moves the parts named in ``VENTRAL_PARTS`` and exports LOD0. Nothing is
-baked, so skin, UVs and textures stay as they are. ``build_tu2.py`` and ``build_il4.py`` call
-``hang_ventral_parts`` themselves.
+opens the finished scene, moves the parts named in ``PARTS`` and exports LOD0. Nothing is baked, so
+skin, UVs and textures stay as they are. The aircraft builders call ``hang_parts`` themselves.
 """
 
 from __future__ import annotations
 
+import math
 import os
 import sys
-from typing import Callable
+from typing import Callable, NamedTuple
 
 import bmesh
 import bpy
 from mathutils import Matrix, Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from aircraft_common import export_glb  # noqa: E402
 from wave3_builder_lib import export_aircraft_glb  # noqa: E402
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 
-# (source mesh, name of the moved part, which face centres to move; Blender frame, metres)
-Part = tuple[str, str, Callable[[Vector], bool]]
-VENTRAL_PARTS: dict[str, tuple[Part, ...]] = {
+Pick = Callable[[Vector, Vector], bool]
+
+
+class Part(NamedTuple):
+    source: str                # mesh to take the faces from
+    name: str                  # mesh that receives them
+    stations: tuple[str, ...]  # gunners whose view it blocks
+    pick: Pick                 # (face centre, normal) in the finished scene: Blender frame, metres
+
+
+def _collar_lids(y: float, radius: float, z0: float, z1: float) -> Pick:
+    """The flat top and bottom of a turret collar; its rim stays."""
+    return lambda c, n: math.hypot(c.x, c.y - y) < radius and z0 < c.z < z1 and abs(n.z) > .9
+
+
+PARTS: dict[str, tuple[Part, ...]] = {
     "tu2": (
-        ("ArmamentDetails", "VentralGunStatic", lambda c: abs(c.x) < .16 and -7.40 < c.y < -6.30 and c.z < -.45),
+        Part("ArmamentDetails", "VentralGunStatic", ("ventral",),
+             lambda c, n: abs(c.x) < .16 and -7.40 < c.y < -6.30 and c.z < -.45),
         # Both plugs behind the oval waist windows: the eye is at y -6.1, the hatch between them.
-        ("CabinBulkheads", "VentralBayBulkheads", lambda c: -6.90 < c.y < -6.20),
+        Part("CabinBulkheads", "VentralBayBulkheads", ("ventral",), lambda c, n: -6.90 < c.y < -6.20),
     ),
     "il4": (
-        ("ArmamentDetails", "VentralGunStatic", lambda c: abs(c.x) < .17 and -5.10 < c.y < -4.10 and c.z < -.45),
-        ("CabinBulkheads", "VentralBayBulkhead", lambda c: -4.40 < c.y < -4.30),
+        Part("ArmamentDetails", "VentralGunStatic", ("ventral",),
+             lambda c, n: abs(c.x) < .17 and -5.10 < c.y < -4.10 and c.z < -.45),
+        Part("CabinBulkheads", "VentralBayBulkhead", ("ventral",), lambda c, n: -4.40 < c.y < -4.30),
+    ),
+    # The eye drops below the collar when the guns rise over 40 deg, and the collar is a solid disc.
+    "a20g": (Part("ExteriorMetalStrut", "DorsalCollarLids", ("dorsal",), _collar_lids(-2.29, .52, 1.05, 1.15)),),
+    "b25j": (Part("ExteriorMetalStrut", "TopCollarLids", ("top",), _collar_lids(.96, .58, 1.36, 1.46)),),
+    "b26b": (Part("ExteriorMetalStrut", "TopCollarLids", ("top",), _collar_lids(-5.35, .59, .90, 1.00)),),
+    "ju88-a4": (
+        Part("ExtCockpitDark", "CabinLiner", ("nose", "dorsal_l", "dorsal_r"), lambda c, n: True),
+        Part("ExteriorSkin", "NoseCabinBelly", ("nose",),
+             lambda c, n: abs(c.x) < .47 and c.y > 1.95 and .20 < c.z < .47 and n.z < -.6),
     ),
 }
+# Existing caps that also hide for a station that has a ``GunnerHead_`` node: (cap, station).
+ALSO_HIDDEN_FOR = {"ju88-a4": (("ExteriorHideCap_bombardier", "nose"),)}
 
 
-def _keep_faces(o: bpy.types.Object, keep: Callable[[Vector], bool]) -> int:
-    """Delete the faces whose world centre fails ``keep``; returns how many remain."""
+def _keep_faces(o: bpy.types.Object, keep: Pick) -> int:
+    """Delete the faces that fail ``keep``; returns how many remain.
+
+    The remaining faces keep the normals they had, modifiers included; without that, those next to the
+    cut shade differently (7 deg on the Ju 88 belly).
+    """
+    mesh = o.data
+    shaded = o.evaluated_get(bpy.context.evaluated_depsgraph_get()).data
+    if len(shaded.loops) != len(mesh.loops):
+        raise RuntimeError(f"{o.name}: a modifier changes the topology")
+    normals = [x for corner in shaded.corner_normals for x in corner.vector]
+    mesh.attributes.new("hang_normal", "FLOAT_VECTOR", "CORNER").data.foreach_set("vector", normals)
     bm = bmesh.new()
-    bm.from_mesh(o.data)
+    bm.from_mesh(mesh)
     mw = o.matrix_world
-    bmesh.ops.delete(bm, geom=[f for f in bm.faces if not keep(mw @ f.calc_center_median())], context="FACES")
-    bm.to_mesh(o.data)
+    turn = mw.to_3x3().inverted().transposed()
+    bmesh.ops.delete(bm, geom=[f for f in bm.faces if not keep(mw @ f.calc_center_median(), (turn @ f.normal).normalized())],
+                     context="FACES")
+    bm.to_mesh(mesh)
     count = len(bm.faces)
     bm.free()
-    o.data.update()
+    stored = mesh.attributes["hang_normal"]
+    normals = [0.0] * (3 * len(mesh.loops))
+    stored.data.foreach_get("vector", normals)
+    mesh.attributes.remove(stored)
+    mesh.normals_split_custom_set([normals[i:i + 3] for i in range(0, len(normals), 3)])
+    mesh.update()
     return count
 
 
-def hang_ventral_parts(aircraft: str) -> None:
-    cap_name = "ExteriorHideCap_ventral"
-    if cap_name in bpy.data.objects:
-        raise RuntimeError(f"{aircraft}: {cap_name} exists already")
+def _parent_keep(o: bpy.types.Object, parent: bpy.types.Object | None) -> None:
+    world = o.matrix_world.copy()
+    o.parent = parent
+    o.matrix_parent_inverse = Matrix.Identity(4)
+    o.matrix_world = world
     bpy.context.view_layer.update()
-    cap = bpy.data.objects.new(cap_name, None)
-    bpy.data.objects["CabinBulkheads"].users_collection[0].objects.link(cap)
-    for source, name, pred in VENTRAL_PARTS[aircraft]:
+
+
+def _empty(name: str, like: bpy.types.Object, parent: bpy.types.Object | None) -> bpy.types.Object:
+    if name in bpy.data.objects:
+        raise RuntimeError(f"{name} exists already")
+    node = bpy.data.objects.new(name, None)
+    like.users_collection[0].objects.link(node)
+    bpy.context.view_layer.update()
+    _parent_keep(node, parent)
+    return node
+
+
+def _hidden_for(stations: tuple[str, ...], src: bpy.types.Object) -> bpy.types.Object:
+    """The node to hang a part under so that it vanishes for each of ``stations``."""
+    if len(stations) == 1:
+        name = f"ExteriorHideCap_{stations[0]}"
+        return bpy.data.objects.get(name) or _empty(name, src, None)
+    node = src.parent
+    for sid in stations:
+        node = _empty(f"GunnerHead_{sid}", src, node)
+    return node
+
+
+def hang_parts(aircraft: str) -> None:
+    bpy.context.view_layer.update()
+    for source, name, stations, pick in PARTS[aircraft]:
+        if name in bpy.data.objects:
+            raise RuntimeError(f"{aircraft}: {name} exists already")
         src = bpy.data.objects[source]
         world, before = src.matrix_world.copy(), len(src.data.polygons)
         part = src.copy()
         part.data = src.data.copy()
         part.name = part.data.name = name
         src.users_collection[0].objects.link(part)
-        part.parent = cap
-        part.matrix_parent_inverse = Matrix.Identity(4)
         part.matrix_world = world
-        bpy.context.view_layer.update()
-        moved = _keep_faces(part, pred)
-        left = _keep_faces(src, lambda c: not pred(c))
+        _parent_keep(part, _hidden_for(stations, src))
+        moved = _keep_faces(part, pick)
+        left = _keep_faces(src, lambda c, n: not pick(c, n))
         if not moved or moved + left != before:
             raise RuntimeError(f"{aircraft} {source}: {before} faces became {moved} + {left}")
-        print(f"[{aircraft}] {moved} of {before} faces {source} -> {name}")
-    bpy.context.view_layer.update()
+        if not left:
+            bpy.data.objects.remove(src, do_unlink=True)
+        print(f"[{aircraft}] {moved} of {before} faces {source} -> {name}, hidden for {', '.join(stations)}")
+    for cap_name, sid in ALSO_HIDDEN_FOR.get(aircraft, ()):
+        _parent_keep(bpy.data.objects[cap_name], bpy.data.objects[f"GunnerHead_{sid}"])
 
 
 def main() -> None:
     ids = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
-    if not ids or any(a not in VENTRAL_PARTS for a in ids):
-        raise SystemExit(f"usage: -- <aircraft ...>, one or more of {', '.join(VENTRAL_PARTS)}")
+    if not ids or any(a not in PARTS for a in ids):
+        raise SystemExit(f"usage: -- <aircraft ...>, one or more of {', '.join(PARTS)}")
     for aircraft in ids:
         bpy.ops.wm.open_mainfile(filepath=os.path.join(ROOT, f"art/aircraft/{aircraft}/{aircraft}.blend"))
-        hang_ventral_parts(aircraft)
+        hang_parts(aircraft)
         bpy.context.preferences.filepaths.save_version = 0
         bpy.ops.wm.save_mainfile()
-        export_aircraft_glb(os.path.join(ROOT, f"game/assets/aircraft/{aircraft}/model/{aircraft}_lod0.glb"))
+        glb = os.path.join(ROOT, f"game/assets/aircraft/{aircraft}/model/{aircraft}_lod0.glb")
+        # The exporter that the aircraft's own builder uses.
+        if aircraft in ("tu2", "il4"):
+            export_aircraft_glb(glb)
+        else:
+            export_glb(glb, list(bpy.data.collections["EXTERIOR"].all_objects))
 
 
 if __name__ == "__main__":

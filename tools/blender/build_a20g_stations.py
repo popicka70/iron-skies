@@ -129,7 +129,8 @@ def main() -> int:
         start_az_deg=float(m_dorsal.get("startAzimuthDeg", 0.0)),
         start_el_deg=float(m_dorsal.get("startElevationDeg", 12.0)),
     )
-    kit.build_turret_martin_250ce("dorsal", h_dorsal["yaw"], col, paint="ana611_interior_green")
+    kit.build_turret_martin_250ce("dorsal", h_dorsal["yaw"], col, paint="ana611_interior_green",
+                                  seat_parent=h_dorsal["pitch"])
     _build_a20g_isolated_aft_well(h_dorsal["root"], h_dorsal["yaw"], col)
     lat_d = m_dorsal["barrelLateralOffsetsM"]
     w_dorsal = kit.build_weapon_m2_50_twin(
