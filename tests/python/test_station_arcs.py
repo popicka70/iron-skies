@@ -1,0 +1,85 @@
+"""Unit tests for tools/check_station_arcs.py (spec 0119)."""
+
+from __future__ import annotations
+
+import sys
+import unittest
+from pathlib import Path
+
+import numpy as np
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(REPO_ROOT / "tools"))
+
+import check_crew_stations as crew  # noqa: E402
+import check_station_arcs as arcs  # noqa: E402
+
+MOUNT = {"name": "ventral", "azimuth": [170, 190], "elevation": [-20, -2]}
+
+
+def scene(nodes: list[tuple[str, list[int], tuple[float, float, float]]],
+          chunks: list[tuple[int, str, np.ndarray]]) -> crew.GlbScene:
+    mats, parents = {}, {}
+    for i, (_, children, pos) in enumerate(nodes):
+        mats[i] = np.eye(4)
+        mats[i][:3, 3] = pos
+        parents.update({c: i for c in children})
+    return crew.GlbScene(
+        Path("synthetic.glb"), [{"name": n, "children": c} for n, c, _ in nodes], mats, parents,
+        {n: [i] for i, (n, _, _) in enumerate(nodes)},
+        [crew.OpaqueMeshChunk(i, nodes[i][0], mat, tris) for i, mat, tris in chunks])
+
+
+def station() -> crew.GlbScene:
+    return scene([("Station_ventral_Root", [1], (0, 0, 0)), ("TurretYaw_ventral", [2], (0, 0, 0)),
+                  ("TurretPitch_ventral", [3], (0, 0, 0)), ("EyeTrack_ventral", [], (0, 0.1, 0.5))], [])
+
+
+def wall(facing_eye: bool) -> np.ndarray:
+    """A 10 m wall one metre behind the pivot; the gunner looks aft, along glTF +Z."""
+    a, b, c = (-10.0, -10.0, 1.0), (10.0, -10.0, 1.0), (0.0, 20.0, 1.0)
+    return np.array([[a, c, b] if facing_eye else [a, b, c]])
+
+
+class StationArcTests(unittest.TestCase):
+    def blocked(self, wall_node: int, material: str, facing_eye: bool = True, tail_leg_up: bool = False) -> int:
+        exterior = scene([("Hull", [], (0, 0, 0)), ("ExteriorHideCap_ventral", [2], (0, 0, 0)),
+                          ("Plug", [], (0, 0, 0)), ("GearTail", [], (0, 0, 0))], [(wall_node, material, wall(facing_eye))])
+        tested, hits = arcs.blocked_aims(station(), exterior, MOUNT, tail_leg_up)
+        self.assertEqual(tested, arcs.AZ_STEPS * arcs.EL_STEPS)
+        return sum(hits.values())
+
+    def test_exterior_bulkhead_blocks_the_whole_arc(self) -> None:
+        self.assertEqual(self.blocked(0, "cabin_dark"), arcs.AZ_STEPS * arcs.EL_STEPS)
+
+    def test_parts_under_the_hide_cap_do_not_block(self) -> None:
+        self.assertEqual(self.blocked(2, "cabin_dark"), 0)
+
+    def test_only_front_faces_of_the_skin_block(self) -> None:
+        self.assertEqual(self.blocked(0, "airframe", facing_eye=False), 0)
+        self.assertGreater(self.blocked(0, "airframe", facing_eye=True), 0)
+
+    def test_aims_in_an_occlusion_cone_are_skipped(self) -> None:
+        cone = {"direction": [-1, 0, 0], "halfAngle": 90}
+        self.assertEqual(arcs.arc_aims({**MOUNT, "occlusion": [cone]}), [])
+
+    def test_a_retracted_tail_leg_does_not_block(self) -> None:
+        self.assertGreater(self.blocked(3, "tyre"), 0)
+        self.assertEqual(self.blocked(3, "tyre", tail_leg_up=True), 0)
+
+    def test_only_a_retractable_tail_leg_vanishes(self) -> None:
+        self.assertTrue(arcs.tail_leg_vanishes("tu2"))
+        self.assertFalse(arcs.tail_leg_vanishes("ju87d"))
+        self.assertFalse(arcs.tail_leg_vanishes("bf110-g4"))
+
+    def test_vvs_ventral_gunners_see_out(self) -> None:
+        for aircraft in ("pe2", "tu2", "il4"):
+            with self.subTest(aircraft=aircraft):
+                rows = {sid: (tested, hits) for _, sid, tested, hits in arcs.check(aircraft)}
+                tested, hits = rows["ventral"]
+                self.assertGreater(tested, 50)
+                self.assertEqual(sum(hits.values()), 0, hits)
+
+
+if __name__ == "__main__":
+    unittest.main()

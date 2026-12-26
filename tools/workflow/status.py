@@ -26,6 +26,8 @@ from jobs import table  # noqa: E402
 ROOT = Path(__file__).resolve().parents[2]
 DLL = "game/.godot/mono/temp/bin/Debug/IronSkies.Game.dll"
 IMPORTED = "game/.godot/imported"
+TERRAIN = "game/assets/terrain"
+LFS_POINTER = b"version https://git-lfs"
 IMPORT_CMD = 'XDG_DATA_HOME="$PWD/build/gates/xdg" godot --headless --path game --import'
 _DEST_FILES_RE = re.compile(r"^dest_files=\[(.*?)\]", re.M | re.S)
 _RES_PATH_RE = re.compile(r'"(res://[^"]+)"')
@@ -172,10 +174,33 @@ def next_number(folder: str) -> str:
     return f"{max(used) + 1:04d}"
 
 
+def worktree_gaps(checkout: Path, main: Path) -> list[str]:
+    """What a worktree still lacks before a build, a capture or a gate; empty when it is ready."""
+    out = []
+    pointers = 0
+    for rel in git("ls-files", "--", "game/assets/aircraft/*.glb", cwd=checkout).splitlines():
+        try:
+            with (checkout / rel).open("rb") as fh:
+                pointers += fh.read(len(LFS_POINTER)) == LFS_POINTER
+        except OSError:
+            continue
+    if pointers:
+        out.append(f"{pointers} models are Git LFS pointers")
+    if not (checkout / IMPORTED).is_dir():
+        out.append("no import cache")
+    here, there = (sum(1 for d in (c / TERRAIN).glob("*") if d.is_dir()) for c in (checkout, main))
+    if here < there:
+        out.append(f"{there - here} terrain sets missing")
+    return out
+
+
 def attention() -> list[str]:
     """Short list for the start of a session: only what needs attention."""
     main = main_checkout()
     out = table(False)
+    if ROOT != main and (gaps := worktree_gaps(ROOT, main)):
+        out.append(f"this worktree is not ready ({', '.join(gaps)}): before a build, capture or gate "
+                   "run `tools/new_worktree.sh --here`")
     out += [f"owner's checkout: {x}" for x in build_state(main)]
     behind = git("rev-list", "--count", "HEAD..origin/main", cwd=main)
     if behind not in ("", "0"):

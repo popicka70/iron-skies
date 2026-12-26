@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-25
+updated: 2026-12-26
 covers:
   - "tools/workflow/**"
   - ".claude/**"
@@ -64,16 +64,37 @@ way is impossible). Text that did not help is not rewritten, it moves up.
 - **Multi-host transcripts and secondary-host gate mismatches.** The primary Fedora host holds Claude Code transcripts,
   while a secondary Debian 13 build host holds Antigravity transcripts; `retro.py finish` preserves distinct `(date, days)`
   entries in `scorecard.json`, and `due_reason()` falls back to the latest scorecard date when local cache has no
-  `finished` timestamp. On Debian 13, `python` gate runs fail on 4 pre-existing host-environment tests
-  (`test_structures_fixture.py` GEOS/Shapely 2.1.0 digest vs Fedora reference, and `test_youtube_kit.py` missing
-  `rsvg-convert`/`cairosvg` despite `gi.repository.Rsvg` being installed); never alter goldens to mask host drift.
+  `finished` timestamp.
+- **Tests must give one answer on both hosts.** Four Python tests failed on Debian 13 only, so every gate there was red
+  and hid other failures; fixed 2026-12-26. The branding tool now also renders through the librsvg library. The byte
+  lock of the structures fixture stays strict, except for the GEOS versions listed in `OTHER_BYTES`
+  (`tests/python/structures_fixture_content.py`): 3.13 starts merged rings at another corner, so there the decoded
+  content is compared with `fixture_content.json` (1 mm). Never re-pin the digests on such a host, and prove host drift
+  before you list a version: the code of the pin date must give the same bytes there as today's code.
+- **The merge guard asks the server** (`merge-behind-main`). `gh pr merge` passes only as its own command, with the full
+  commit id written out, and when that commit contains `main` as it is on GitHub at that moment. A printed "behind 9" in
+  the same line as the merge stopped nobody (2026-12-26). It does not check that the gate ran on that commit.
+- **A red gate is red.** The authority to merge covers `GATE PASSED` only: open the pull request, name the failed tests
+  in it, report, and leave the merge to the owner. Do not try the merge "to see"; it is denied.
 - **Inline Python scripts:** use `python3 - <<'PY' ... PY` heredocs instead of `python3 -c '...'` with `\"` inside
   f-string `{...}` (guarded by `inline-python-quote-escape`).
+
+## Open Proposals
+
+The loop may not do these alone. Remove an entry when it is decided or done.
+
+- **`godot-owner-profile` stops a correct command:** `source tools/lib/godot_profile.sh && isolate_godot_profile <name>
+  && godot ...` sets an absolute profile, but the guard cannot see it. Letting it pass loosens a guard.
+- **Allocation tests that fail in a busy gate and pass in the next:** `TrainConsistSim_LoopShuttleReversesInPlaceZeroAlloc`
+  (2 gates, one measurement after one warm-up step) and `Buffet_DoesNotAllocate` (1 gate, although `AllocationProbe`
+  repeats it). To try: run them alone, as the `timing` check does for tests with a time limit. Never raise the 0 bytes.
 
 ## Key Entry Points
 
 - Jobs: `tools/workflow/jobs.py` (`start`, `adopt`, `wait`, `status`, `stop`), by PID, survives the session.
 - State: `tools/workflow/status.py [--remote]`: running, merged, rebuilt. Use it for reports and handovers.
+- Worktree of the desktop app (`.claude/worktrees/`): the session start names what it lacks, `tools/new_worktree.sh --here`
+  adds it (LFS files, terrain links, import cache).
 - Closed loop: `tools/workflow/loop.py`, definitions in `tools/workflow/loops/`, skill `closed-loop`.
 - Local state: `~/.cache/iron-skies/workflow/` (notes, loop runs) and `~/.cache/iron-skies/jobs/`.
 - Hooks: `.claude/settings.json` (Claude Code) and `.agents/hooks.json` (Antigravity) -> `tools/workflow/hook.py`.

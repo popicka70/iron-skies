@@ -8,11 +8,8 @@ using Xunit.Abstractions;
 
 namespace IronSkies.FlightModel.Tests;
 
-/// <summary>Wall-clock budgets need the CPU to themselves: runs after the parallel tests.</summary>
-[CollectionDefinition("WallClock", DisableParallelization = true)]
-public sealed class WallClockCollection;
-
-[Collection("WallClock")]
+[Collection(WallClockCollection.Name)]
+[Trait("Category", WallClockCollection.Name)]
 public sealed class LearnedPilotTests
 {
     private readonly ITestOutputHelper _output;

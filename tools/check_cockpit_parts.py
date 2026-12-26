@@ -23,6 +23,9 @@ TYPE_WIDTHS = {5121: 1, 5123: 2, 5125: 4, 5126: 4}
 
 def geometry_hash(path: Path) -> tuple[str, set[str]]:
     data = path.read_bytes()
+    if data[:4] != b"glTF":
+        raise ValueError(f"{path} is not a GLB; if it is a Git LFS pointer, run `git lfs pull` "
+                         "or pipe `git show <rev>:<file>` through `git lfs smudge`")
     json_length = struct.unpack_from("<I", data, 12)[0]
     document = json.loads(data[20:20 + json_length])
     binary_offset = 20 + json_length + 8

@@ -52,7 +52,7 @@ Decide and carry on; the owner does not review each step. Standing authority: im
 
 ## Working rules that prevent known mistakes
 
-- **Long jobs:** `python3 tools/workflow/jobs.py start <name> -- <cmd>`, then `jobs.py wait <name>`. Never wait with `pgrep` or `ps` in a loop; anchor any other `pgrep -f` pattern (`'^godot '`).
+- **Long jobs:** `python3 tools/workflow/jobs.py start <name> -- <cmd>`, then `jobs.py wait <name>`; also a `git push` with new LFS files, and create the pull request only after it exited 0. Never wait with `pgrep` or `ps` in a loop; anchor any other `pgrep -f` pattern (`'^godot '`).
 - **Git:** stage explicit paths, then read `git diff --cached --stat`. No `git add -A` without a path, no `git commit -a`, no force push, no commit on `main`.
 - **Gates:** never pipe a gate and continue with `&&` without `set -o pipefail`; look for `GATE PASSED`.
 - **Build, then prove it is new:** before you judge a picture or number, confirm that the output changed (hash or time) and the script exited 0. A build that fails early leaves the old output.
@@ -79,8 +79,8 @@ python3 tools/workflow/retro.py check  # lessons ledger and guard rules
 
 **Gate tiers (`tools/run_gates.sh`):**
 - **Per-commit:** run only targeted unit/doc/tool checks for the touched files.
-- **Per-merge (`tools/run_gates.sh --changed main`):** docs-only -> `docs` (+`licenses`); tools/Python/theatres -> `python,licenses,docs,sizes`; non-FM game/UI/art -> `build,unittest,licenses,docs,sizes`; flight model, aircraft data, `Main*.cs`, multiplayer, obstacles/destruction, or build tooling -> full 13-check gate.
-- **Release / integration sweep:** full `tools/run_gates.sh` (`--quick` runs `build,unittest,python,licenses,docs,sizes`; `--force-import` forces `godot --import`). Runs headless under isolated absolute `XDG_DATA_HOME=$PWD/build/gates/xdg`, logs under `build/gates/<timestamp>/`, aborts on build failure or conflicts (exit 2). See [`docs/agent-orchestration.md`](docs/agent-orchestration.md) §Evaluation.
+- **Per-merge (`tools/run_gates.sh --changed main`):** docs-only -> `docs` (+`licenses`); tools/Python/theatres -> `python,licenses,docs,sizes`; non-FM game/UI/art -> `build,unittest,licenses,docs,sizes,timing`; flight model, aircraft data, `Main*.cs`, multiplayer, obstacles/destruction, or build tooling -> full 15-check gate.
+- **Release / integration sweep:** full `tools/run_gates.sh` (`--quick` runs `build,unittest,python,licenses,docs,sizes,timing`; `--force-import` forces `godot --import`). Runs headless under isolated absolute `XDG_DATA_HOME=$PWD/build/gates/xdg`, logs under `build/gates/<timestamp>/`, aborts on build failure or conflicts (exit 2). See [`docs/agent-orchestration.md`](docs/agent-orchestration.md) §Evaluation.
 
 Visual/art changes require a reimport first (`XDG_DATA_HOME="$PWD/build/gates/xdg" godot --headless --path game --import`, then revert stray `game/default_bus_layout.tres` / `game/assets/terrain/*.import`) before `--gallery` or `./tools/capture_aircraft_snapshots.sh`. Wrap windowed GPU captures in `flock /tmp/iron-skies-gpu.lock` and Blender runs in `flock /tmp/iron-skies-blender.lock`. For Cycles OptiX bakes, generative 3D/PBR/TTS, and heavy background RL runs, offload to Google AI Ultra Colab GPUs via `tools/colab/` (`.opencode/skills/colab-gpu-offload/SKILL.md`) with isolated `--config`, ADR-0015 open-weights checks, and mandatory VM teardown. Terrain generators: `tools/build_height_tiles.py`, `tools/check_height_tiles.py`, `tools/build_ortho_tiles.py`, `tools/mapgen/mapgen.py`. Packaging: `./tools/export_builds.sh` (keep Windows sidecar `.pck`).
 

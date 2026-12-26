@@ -27,7 +27,7 @@ import tomllib
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from lessons import LEDGER, STAGES, Lesson, load, violations  # noqa: E402
+from lessons import CONDITIONS, LEDGER, STAGES, Lesson, load, violations  # noqa: E402
 from transcripts import GUARD_ID_RE, STATE_DIR, all_transcripts, events, is_subagent  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -37,6 +37,8 @@ MIN_COMMANDS = 400  # fewer Bash calls after the fix say nothing yet
 DUE_DAYS, DUE_SESSIONS, DUE_NOTES = 7, 8, 8
 CLAIM_HOURS = 6
 KEEP_REVIEWS = 26
+DOTNET_FAILED = r"^\s+Failed ([\w.]+)"
+FAILED_TEST = {"unittest": DOTNET_FAILED, "timing": DOTNET_FAILED, "python": r"^(?:FAIL|ERROR): \w+ \(([\w.]+)\)"}
 
 
 def main_checkout() -> Path:
@@ -73,7 +75,8 @@ def lesson_hits(event_kind: str, text: str, lessons: list[Lesson]) -> list[str]:
         ids = [lesson.id for lesson, _ in violations(text, lessons)]
         return ids + [x.id for x in lessons if "command" in x.detect and x.detect["command"].search(text)]
     key = {"error": "error", "owner": "user"}.get(event_kind)
-    if key is None or GUARD_ID_RE.search(text):
+    # A failed command that printed the ledger shows every detect pattern: that is not an occurrence.
+    if key is None or GUARD_ID_RE.search(text) or "[lesson.detect]" in text:
         return []
     return [x.id for x in lessons if key in x.detect and x.detect[key].search(text)]
 
@@ -158,12 +161,13 @@ def measure(days: int) -> dict:
 
 
 def gate_health(days: int) -> tuple[list[tuple[str, int, int, float]], list[tuple[int, str, str]]]:
-    """Per check (runs, failures, median seconds), and failing unit tests with count and last day."""
+    """Per check (runs, failures, median seconds), and failing tests with count and last day."""
     cutoff = datetime.now().timestamp() - days * 86400
     runs: dict[str, list[tuple[bool, float]]] = defaultdict(list)
     failed: dict[str, list[str]] = defaultdict(list)
     main = main_checkout()
     for tsv in [*main.glob("build/gates/*/summary.tsv"),
+                *main.glob(".claude/worktrees/*/build/gates/*/summary.tsv"),
                 *(main.parent / (main.name + "-wt")).glob("*/build/gates/*/summary.tsv")]:
         stamp = tsv.stat().st_mtime
         if stamp < cutoff:
@@ -173,9 +177,9 @@ def gate_health(days: int) -> tuple[list[tuple[str, int, int, float]], list[tupl
             if len(cols) < 4 or not cols[3].strip().isdigit():
                 continue
             runs[cols[0]].append((cols[1] == "FAIL", float(cols[3])))
-            log = tsv.with_name("unittest.log")
-            if cols[0] == "unittest" and cols[1] == "FAIL" and log.is_file():
-                names = re.findall(r"^\s+Failed ([\w.]+)", log.read_text(encoding="utf-8", errors="replace"), re.M)
+            log = tsv.with_name(f"{cols[0]}.log")
+            if cols[0] in FAILED_TEST and cols[1] == "FAIL" and log.is_file():
+                names = re.findall(FAILED_TEST[cols[0]], log.read_text(encoding="utf-8", errors="replace"), re.M)
                 for name in set(names):
                     failed[".".join(name.split(".")[-2:])].append(date.fromtimestamp(stamp).isoformat())
     checks = sorted(((name, len(r), sum(f for f, _ in r), statistics.median(s for _, s in r))
@@ -199,7 +203,7 @@ def cmd_report(args: argparse.Namespace) -> int:
     checks, tests = gate_health(args.days)
     for name, runs, fails, secs in checks:
         print(f"  {name:12s} {runs:4d} {fails:4d} {secs:8.0f}")
-    print("\nUnit tests that failed in a gate (count, last seen):")
+    print("\nTests that failed in a gate (count, last seen):")
     for n, last, name in tests[:12]:
         print(f"  {n:4d}  {last}  {name}")
     notes = read_notes()
@@ -310,13 +314,13 @@ def check_ledger(path: Path = LEDGER, base_ref: str = "origin/main") -> list[str
         if not x.guard and not x.detect:
             problems.append(f"{x.id}: needs a guard or a detect rule, or nobody can tell whether it works")
         if x.guard:
-            if x.guard.when not in ("", "wait-loop", "pipe-then-chain", "on-main"):
+            if x.guard.when not in ("", *CONDITIONS):
                 problems.append(f"{x.id}: unknown guard condition {x.guard.when}")
             if not x.guard.block or not x.guard.allow:
                 problems.append(f"{x.id}: a guard needs block and allow examples")
             for want, examples in ((True, x.guard.block), (False, x.guard.allow)):
                 for cmd in examples:
-                    if bool(violations(cmd, [x], "/tmp", lambda _: "main")) != want:
+                    if bool(violations(cmd, [x], "/tmp", lambda _: "main", lambda _, sha: sha[0] == "0")) != want:
                         problems.append(f"{x.id}: should {'block' if want else 'allow'}: {cmd}")
     for r in retired:
         if not r.get("id") or not r.get("reason"):

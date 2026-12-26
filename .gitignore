@@ -43,71 +43,13 @@ Thumbs.db
 # Local config
 *.local.toml
 
-# Large generated regional theatre (built locally, not committed)
-game/assets/terrain/france-northwest-1944/
-
-# Generated Alpine high-resolution layer (built locally, not committed)
-game/assets/terrain/alps-1944/
-
-# Generated Pyrenees high-resolution layer (built locally, not committed)
-game/assets/terrain/pyrenees-1944/
-
-# Generated mountain layer (built locally, not committed)
-game/assets/terrain/scandes-south-1944/
-
-# Generated mountain layer (built locally, not committed)
-game/assets/terrain/scandes-north-1944/
-
-# Generated mountain layer (built locally, not committed)
-game/assets/terrain/carpathians-west-1944/
-
-# Generated mountain layer (built locally, not committed)
-game/assets/terrain/carpathians-east-1944/
-
-# Generated mountain layer (built locally, not committed)
-game/assets/terrain/apennines-north-1944/
-
-# Generated mountain layer (built locally, not committed)
-game/assets/terrain/apennines-south-1944/
-
-# Generated mountain layer (built locally, not committed)
-game/assets/terrain/dinarides-1944/
-
-# Generated mountain layer (built locally, not committed)
-game/assets/terrain/pindus-1944/
-
-# Generated mountain layer (built locally, not committed)
-game/assets/terrain/iberia-central-1944/
-
-# Generated mountain layer (built locally, not committed)
-game/assets/terrain/cantabrian-1944/
-
-# Generated mountain layer (built locally, not committed)
-game/assets/terrain/sierra-nevada-1944/
-
-# Generated mountain layer (built locally, not committed)
-game/assets/terrain/massif-central-1944/
-
-# Generated mountain layer (built locally, not committed)
-game/assets/terrain/uk-highlands-1944/
-
-# Generated mountain layer (built locally, not committed)
-game/assets/terrain/wales-lake-district-1944/
-
-# Generated mountain layer (built locally, not committed)
-game/assets/terrain/iceland-1944/
-
-# Generated Europe-wide detail layers (built locally, not committed)
-game/assets/terrain/europe-500m-1944/
-game/assets/terrain/europe-250m-1944/
-
-# Generated streamed 90 m height tiles (built locally, not committed)
-game/assets/terrain/europe-90m-tiles-1944/
-
-# Generated 30 m height tiles (built locally, not committed)
-game/assets/terrain/europe-30m-tiles-1944/
-game/assets/terrain/europe-geodetic-1944
-game/assets/terrain/europe-geodetic-detail-1944
+# Generated terrain sets: regions, height tiles, water, ortho and LOD packs (built locally, not committed).
+# Only the two sample regions are tracked; another tracked region needs its own `!` line.
+# No trailing slash: tools/new_worktree.sh links the sets, and a directory-only pattern does not match a
+# symlink. Every worktree then showed 113 untracked files and `run_gates.sh --changed` chose the game checks.
+game/assets/terrain/*-1944
+!game/assets/terrain/europe-1944
+!game/assets/terrain/normandy-1944
 
 # Blender backup files
 *.blend1
@@ -119,19 +61,13 @@ game/assets/terrain/europe-geodetic-detail-1944
 reference-photos
 
 # Generated world-structures bundles (ODbL derivative, built locally, spec 0009)
-game/assets/terrain/*/structures/
+game/assets/terrain/*/structures
+
+# Downloaded OSM tiles of the tracked regions (ODbL, input of the structures build)
+game/assets/terrain/*/osm
 
 # Generated regional road/rail traffic sidecars (built locally from structures, spec 0072)
-game/assets/terrain/*/traffic/
-
-# Optional generated hydrography packs (spec 0014)
-game/assets/terrain/water-*/
-
-# Optional generated 2-4 m/px airfield ortho packs (spec 0047)
-game/assets/terrain/airfield-ortho-1944/
+game/assets/terrain/*/traffic
 
 # Generated satellite-fused forest canopy packs (built locally, specs 0049-0051)
 game/assets/terrain/*/forests
-
-# Generated world-baked Tier 2 urban LOD ortho packs (built locally, specs 0050-0053)
-game/assets/terrain/baked-lod-1944

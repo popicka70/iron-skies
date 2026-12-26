@@ -6,6 +6,8 @@ using Xunit.Abstractions;
 namespace IronSkies.FlightModel.Tests;
 
 /// <summary>Spec 0087: what clouds do to the air. Limits from docs/research/weather-flight-effects.md.</summary>
+[Collection(WallClockCollection.Name)]
+[Trait("Category", WallClockCollection.Name)]
 public sealed class LocalAirTests(ITestOutputHelper output)
 {
     private const double East0 = 700_000.0, North0 = 5_450_000.0;

@@ -34,10 +34,11 @@ def _is_agy(data: dict, client: str | None) -> bool:
 
 
 def deny_reason(command: str, cwd: str | None) -> str:
-    from lessons import GUARD_TAG, current_branch, load, violations
+    from lessons import GUARD_TAG, current_branch, lacks_main, load, violations
 
     lessons, _ = load()
-    found = violations(command, lessons, cwd, lambda where: current_branch(where, ROOT))
+    found = violations(command, lessons, cwd, lambda where: current_branch(where, ROOT),
+                       lambda where, commit: lacks_main(where, commit, ROOT))
     return "\n".join(f"{GUARD_TAG}{lesson.id}] {lesson.guard.message}\n  in: {part}" for lesson, part in found)
 
 

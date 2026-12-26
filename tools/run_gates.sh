@@ -16,7 +16,8 @@
 #      semaphore (never takes /tmp/iron-skies-gpu.lock), longest checks first:
 #      takeoffs, net, formation, gunner, unittest (Release), python (parallel),
 #      mission, strike, destruction, alloc, licenses, docs, sizes.
-#   4. prints a summary table (check, result, key number, seconds) and exits
+#   4. timing: the unit tests with a time limit, alone, after everything else.
+#   5. prints a summary table (check, result, key number, seconds) and exits
 #      non-zero if anything failed. Logs stay under build/gates/<timestamp>/.
 #
 # All Godot invocations run with an isolated absolute user-data dir
@@ -24,9 +25,9 @@
 # touch — the developer's settings.cfg.
 #
 # Usage:
-#   tools/run_gates.sh                      # the full 13-check gate
+#   tools/run_gates.sh                      # the full 15-check gate
 #   tools/run_gates.sh --changed [base-ref] # path-scoped checks vs base-ref (default origin/main or main)
-#   tools/run_gates.sh --quick              # build + unittest + python + licenses + docs + sizes
+#   tools/run_gates.sh --quick              # build + unittest + python + licenses + docs + sizes + timing
 #   tools/run_gates.sh --only mission,net
 #   tools/run_gates.sh --skip takeoffs,net
 #   tools/run_gates.sh --jobs 6             # at most 6 concurrent Godot processes
@@ -34,7 +35,7 @@
 #   tools/run_gates.sh --print-plan         # print selected checks and exit 0
 #
 # Checks: build unittest python licenses docs sizes takeoffs mission formation strike
-# gunner destruction net alloc. `--only` runs exactly the named checks (no implicit build — the
+# gunner destruction net alloc timing. `--only` runs exactly the named checks (no implicit build — the
 # Godot checks use the compiled assembly in game/.godot/mono, so rebuild or
 # include `build` after code changes). `--skip` removes checks from whatever
 # set is selected. Exit codes: 0 all selected checks passed, 1 any failed,
@@ -45,8 +46,8 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 cd "$ROOT" || exit 2
 
-ALL_CHECKS=(build unittest python licenses docs sizes takeoffs mission formation strike gunner destruction net alloc)
-QUICK_CHECKS=(build unittest python licenses docs sizes)
+ALL_CHECKS=(build unittest python licenses docs sizes takeoffs mission formation strike gunner destruction net alloc timing)
+QUICK_CHECKS=(build unittest python licenses docs sizes timing)
 PRIORITY_ORDER=(takeoffs net formation gunner unittest python mission strike destruction alloc licenses docs sizes)
 
 _nproc="$(nproc 2>/dev/null || echo 8)"
@@ -68,7 +69,7 @@ FORCE_IMPORT=0
 PRINT_PLAN=0
 
 usage() {
-  sed -n '2,47p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+  sed -n '2,42p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
 }
 
 in_list() {  # <csv> <name> -> 0 when <name> is one of the comma-separated items
@@ -238,7 +239,7 @@ classify_changed_checks() {  # reads newline-separated paths on stdin; prints ch
 
   local wanted=()
   if [ "$need_game" -eq 1 ]; then
-    wanted+=(build unittest)
+    wanted+=(build unittest timing)
     [ "$need_python" -eq 1 ] && wanted+=(python)
     wanted+=(licenses docs sizes)
   elif [ "$need_python" -eq 1 ]; then
@@ -509,9 +510,11 @@ gate_build() {
   finish PASS "${key:-$import_note}"
 }
 
-gate_unittest() {  # dotnet test (C# unit tests, Release)
+gate_unittest() {  # dotnet test (C# unit tests, Release); the timed ones too, unless "timing" runs them alone
   local log="$1" rc=0 key
-  run_timed "$log" 1200 dotnet test tests/IronSkies.FlightModel.Tests -c Release --nologo || rc=$?
+  local -a filter=()
+  in_list "$(IFS=,; echo "${SELECTED[*]}")" timing && filter=(--filter 'Category!=WallClock')
+  run_timed "$log" 1200 dotnet test tests/IronSkies.FlightModel.Tests -c Release --nologo "${filter[@]}" || rc=$?
   key="$(last_match "$log" 'Failed: +[0-9]+, Passed: +[0-9]+')"
   if [ "$rc" -eq 0 ]; then
     finish PASS "${key:-passed}"
@@ -520,14 +523,33 @@ gate_unittest() {  # dotnet test (C# unit tests, Release)
   fi
 }
 
+gate_timing() {  # unit tests with a time limit (WallClockCollection), with nothing else of this gate running
+  local log="$1" rc=0 key load
+  read -r load _ < /proc/loadavg
+  run_timed "$log" 600 dotnet test tests/IronSkies.FlightModel.Tests -c Release --nologo --filter 'Category=WallClock' || rc=$?
+  key="$(last_match "$log" 'Failed: +[0-9]+, Passed: +[0-9]+')"
+  if [ "$rc" -eq 0 ] && [ -n "$key" ]; then  # a filter that matches nothing also exits 0
+    finish PASS "$key"
+  else
+    finish FAIL "exit=$rc ${key:-no summary} load=$load"
+  fi
+}
+
 gate_python() {  # parallel python unit tests + fleet gun placement & crew station gates (Specs 0091, 0095-0108)
   local log="$1" rc=0 key
-  run_timed "$log" 600 bash -c 'python3 tools/run_python_tests.py && python3 tools/check_gun_placement.py && python3 tools/check_crew_stations.py --require-all' || rc=$?
+  # Every step runs, also after a failed one: a host with failing unit tests must still check the fleet.
+  run_timed "$log" 600 bash -c '
+    failed=""
+    python3 tools/run_python_tests.py || failed="$failed unit-tests"
+    python3 tools/check_gun_placement.py || failed="$failed gun-placement"
+    python3 tools/check_crew_stations.py --require-all || failed="$failed crew-stations"
+    python3 tools/check_station_arcs.py || failed="$failed station-arcs"
+    [ -z "$failed" ] || { echo "FAILED STEPS:$failed"; exit 1; }' || rc=$?
   key="$(last_match "$log" 'Ran [0-9]+ tests')"
   if [ "$rc" -eq 0 ]; then
     finish PASS "${key:-ok}"
   else
-    finish FAIL "exit=$rc ${key:-no summary}"
+    finish FAIL "exit=$rc ${key:-no summary} $(last_match "$log" 'FAILED STEPS:.*')"
   fi
 }
 
@@ -745,6 +767,13 @@ for name in "${rest[@]}"; do
   CHILD_PIDS+=($!)
 done
 if [ "${#CHILD_PIDS[@]}" -gt 0 ]; then
+  wait
+  CHILD_PIDS=()
+fi
+
+if in_list "$(IFS=,; echo "${SELECTED[*]}")" timing; then  # last and alone: its limits are wall-clock time
+  run_check timing &
+  CHILD_PIDS=($!)
   wait
 fi
 

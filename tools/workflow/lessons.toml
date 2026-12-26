@@ -8,7 +8,8 @@
 # detect: error = tool error text, user = owner message, command = Bash text (all regex).
 #         A lesson with a guard is measured by its guard rule and needs no detect.
 # guard:  match/unless = regex on one simple command (heredocs and quoted text are already removed).
-#         when = "wait-loop" | "pipe-then-chain" | "on-main". block/allow are the rule's tests.
+#         when = "wait-loop" | "pipe-then-chain" | "on-main" | "timeout-before-lock" | "main-moved".
+#         block/allow are the rule's tests; there, a commit that starts with 0 does not contain main.
 
 [[lesson]]
 id = "wait-by-process-name"
@@ -93,6 +94,34 @@ block = ['git push origin main', 'git push -q origin HEAD:main', 'cd x && git pu
 allow = ['git push -u origin feature/x', 'git push -q user@buildhost:github/iron-skies main:refs/heads/orch-main', 'git push origin feature/main-menu']
 
 [[lesson]]
+id = "merge-behind-main"
+title = "A pull request is merged although main moved after its gate"
+stage = "guard"
+since = 2026-12-27
+fix = "the guard asks the server for main and compares it with the commit to merge"
+[lesson.guard]
+match = '^gh pr merge\b'
+unless = ' (--help|-h|--disable-auto)( |$)| (-R|--repo)[ =](?!\S*iron-skies\b)'
+when = "main-moved"
+message = """The commit to merge must contain main as it is on the server now, or its gate did not test the result.
+`git fetch origin`; if `git rev-list --count HEAD..origin/main` is not 0, merge origin/main into the branch, run the gate
+again and push. Then run the merge as its own command, not after a gate or a wait, with the full commit id written out:
+`gh pr merge <n> --merge --match-head-commit <40 characters>`."""
+block = [
+  'gh pr merge 59 --merge',
+  'gh pr merge feature/x --merge --match-head-commit $H',
+  'gh pr merge 59 --merge --match-head-commit 0123456789012345678901234567890123456789',
+  'tools/run_gates.sh && gh pr merge 59 --merge --match-head-commit 1123456789012345678901234567890123456789',
+  'gh pr create --fill; sleep 5; gh pr merge 59 --merge --match-head-commit=1123456789012345678901234567890123456789',
+]
+allow = [
+  'gh pr merge 59 --merge --match-head-commit 1123456789012345678901234567890123456789',
+  'cd x && git fetch -q && gh pr merge 59 --merge --match-head-commit 1123456789012345678901234567890123456789 2>&1 | tail -2',
+  'gh pr merge 7 -R other/project --squash',
+  'gh pr view 59 && git commit -m "docs: gh pr merge needs the commit"',
+]
+
+[[lesson]]
 id = "force-push"
 title = "Published history is never rewritten"
 stage = "guard"
@@ -173,6 +202,31 @@ local_only = true
 message = "sudo cannot prompt here, and neither can the `!` prefix. Give the owner the exact command for a separate terminal."
 block = ['sudo dnf install x']
 allow = ['sudo -n true', "ssh user@buildhost 'sudo dnf install x'"]
+
+[[lesson]]
+id = "timeout-before-lock"
+title = "A time limit outside the lock also counts the wait for another session's lock"
+stage = "guard"
+since = 2026-12-27
+fix = "flock -w <longest wait> <lock> timeout <run time> <cmd>"
+[lesson.guard]
+match = '.'
+unless = '^(true|:)$'
+when = "timeout-before-lock"
+message = """`timeout` before `flock` counts the wait for the lock, so a queued run can be killed before it starts.
+Put the limit on the work: `flock -w 1800 /tmp/iron-skies-gpu.lock timeout 300 <cmd>`."""
+block = [
+  'timeout 90 flock /tmp/iron-skies-gpu.lock godot --path game',
+  'XDG_DATA_HOME="$PWD/x" timeout -k 5 590 flock -o /tmp/iron-skies-blender.lock bash all.sh',
+]
+allow = [
+  'flock /tmp/iron-skies-gpu.lock timeout 90 godot --path game',
+  'flock -w 1800 /tmp/iron-skies-gpu.lock timeout 90 godot --path game',
+  'timeout 90 flock -n /tmp/iron-skies-gpu.lock godot --path game',
+  'timeout 900 flock -w 300 /tmp/iron-skies-gpu.lock godot --path game',
+  'timeout 5 flock /tmp/iron-skies-gpu.lock true',
+  'timeout 90 godot --version',
+]
 
 [[lesson]]
 id = "inline-python-quote-escape"
