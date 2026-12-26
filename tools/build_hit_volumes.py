@@ -21,6 +21,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import aerial_wires  # noqa: E402
 import check_airframe_skin as glb  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -67,7 +68,8 @@ class Skin:
     def __init__(self, aircraft: str) -> None:
         t, _, n = glb.load(AIRCRAFT / aircraft / "model" / f"{aircraft}_lod0.glb", (), MOVING)
         t = np.stack([-t[..., 2], t[..., 0], -t[..., 1]], -1)
-        t, n = subdivide(t, n.astype(str))
+        self.t, self.names = t, n.astype(str)
+        t, n = subdivide(t, self.names)
         cross = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0])
         size = np.linalg.norm(cross, axis=1)
         ok = size > 1e-10
@@ -555,13 +557,26 @@ def sheet(f: Airframe, boxes: dict[str, list[Box]], path: Path, wide: int = 1500
     img.save(path)
 
 
-def work(job: tuple[str, bool, str]) -> str:
+def write_wires(path: Path, s: Skin, parts: dict[str, list[Box]]) -> None:
+    """Replaces the aerial wires in a written file and leaves its volumes alone."""
+    text = re.sub(r',\n  "wires": \[.*?\n  \]', "", path.read_text(), flags=re.S)
+    numbers = lambda v: [round(float(x), 3) + 0.0 for x in v]  # noqa: E731
+    rows = [json.dumps({"end": numbers(w["end"]), "path": [numbers(p) for p in w["path"]]})
+            for w in aerial_wires.find(s.t, s.names, max(hi[0] for _, hi in parts["FuselageRear"]))]
+    if rows:
+        text = text.rstrip().removesuffix("}").rstrip() + ',\n  "wires": [\n    ' + ",\n    ".join(rows) + "\n  ]\n}\n"
+    path.write_text(text)
+
+
+def work(job: tuple[str, str, str]) -> str:
     aircraft, write, pictures = job
     d = json.loads((AIRCRAFT / aircraft / "aircraft.json").read_text())
     f, path = Airframe(aircraft, d, Skin(aircraft)), AIRCRAFT / aircraft / "damage.json"
-    if write:
+    if write == "all":
         write_boxes(path, measure(f))
     boxes = generic(d) | read_boxes(path)
+    if write:
+        write_wires(path, f.s, boxes)
     if pictures:
         sheet(f, boxes, Path(pictures) / f"{aircraft}.png")
     cover = coverage(f, boxes)
@@ -574,7 +589,7 @@ def work(job: tuple[str, bool, str]) -> str:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--aircraft", default="", help="comma-separated; default: all (for --write without " + ", ".join(KEEP) + ")")
+    ap.add_argument("--aircraft", default="", help="comma-separated; default: all (--write then only renews the wires of " + ", ".join(KEEP) + ")")
     ap.add_argument("--write", action="store_true")
     ap.add_argument("--report", action="store_true", help="only print the coverage (also printed after --write)")
     ap.add_argument("--sheet", default="", metavar="DIR")
@@ -582,11 +597,10 @@ def main() -> None:
     ids = [i for i in args.aircraft.split(",") if i]
     if not ids:
         ids = sorted(p.parent.name for p in AIRCRAFT.glob("*/aircraft.json"))
-        ids = [i for i in ids if not (args.write and i in KEEP)]
     if args.sheet:
         Path(args.sheet).mkdir(parents=True, exist_ok=True)
     with ProcessPoolExecutor(6) as pool:
-        for line in pool.map(work, [(i, args.write, args.sheet) for i in ids]):
+        for line in pool.map(work, [(i, ("wires" if i in KEEP and not args.aircraft else "all") if args.write else "", args.sheet) for i in ids]):
             print(line)
 
 

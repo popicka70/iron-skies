@@ -63,6 +63,23 @@ public sealed class SkinAnchorModelTests
         Assert.Equal(stub, AirframeDamageVisualModel.FitStubToSkin(in stub, []));
     }
 
+    [Fact]
+    public void FitStubToSkin_IgnoresAWireAboveTheBody()
+    {
+        // The wire is inside the reach of the stub and doubles the height of the section.
+        var triangles = new List<float>(BoxAircraft());
+        AddBox(triangles, -0.005f, 1.0f, -3.0f, 0.005f, 1.01f, 5.0f);
+        var stub = new AirframeDamageVisualModel.BreakStubSpec(
+            AirframePartId.FuselageRear, new(0.0f, 0.0f, 3.0f), new(1.4f, 1.6f, 0.18f), true,
+            AirframeDamageVisualModel.StubNormalAxis.PosZ);
+
+        AirframeDamageVisualModel.BreakStubSpec fitted = AirframeDamageVisualModel.FitStubToSkin(in stub, triangles.ToArray());
+
+        Assert.InRange(fitted.SizeGodot.X, 0.8f, 1.0f);
+        Assert.InRange(fitted.SizeGodot.Y, 0.7f, 1.0f);
+        Assert.InRange(fitted.CenterGodot.Y + 0.5f * fitted.SizeGodot.Y, 0.3f, 0.5f);
+    }
+
     /// <summary>A box fuselage 1 x 1 x 8 m and a box wing 10 x 0.2 x 1.6 m; -Z is forward.</summary>
     private static float[] BoxAircraft()
     {
