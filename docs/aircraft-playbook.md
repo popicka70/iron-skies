@@ -389,10 +389,8 @@ This writes `_lod1.glb` (45 %) and `_lod2.glb` (16 %), material-less; the runtim
 reuses the LOD0 materials. LOD1/LOD2 drop the cockpit.
 
 **Impostor:** a side silhouette with transparent background, 951×951, grey
-RGB (110,110,110). Render the side silhouette with the propeller
-(`render_silhouette.py --blend ... --views side --ppm 200`, no `--hide-blades`,
-gear hidden by default), crop to the alpha bounding box, scale to 880 px wide,
-pad to 951 square and write the RGB under the alpha mask. `AircraftVisual` uses
+RGB (110,110,110), with the propeller and without the undercarriage. Write it with
+`python3 tools/make_imposter.py --aircraft <id>` after every change of shape. `AircraftVisual` uses
 the texture width and the aircraft length (`length / (width * 0.88)`) for the
 billboard size.
 

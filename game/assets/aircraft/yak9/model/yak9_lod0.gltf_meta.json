@@ -3,29 +3,28 @@
   "source": "yak9_lod0.glb",
   "bounds": {
     "min": [
-      -4.87,
-      -5.35,
-      -1.86
+      -4.869,
+      -5.3388,
+      -1.56
     ],
     "max": [
-      4.87,
+      4.869,
       3.227,
-      1.5517
+      1.5837
     ],
     "size": [
-      9.74,
-      8.577,
-      3.4117
+      9.738,
+      8.5658,
+      3.1437
     ]
   },
   "expected_span_m": 9.74,
   "expected_length_m": 8.55,
-  "triangles": 46790,
-  "objects": 62,
-  "meshes": 41,
+  "triangles": 48758,
+  "objects": 63,
+  "meshes": 42,
   "materials": [
     "airframe",
-    "chrome",
     "cockpit_dark",
     "dark",
     "exhaust_bore",
@@ -115,6 +114,7 @@
     "RearCanopyFrame",
     "RearCanopyGlass",
     "Rudder",
+    "RudderTailLamp",
     "WindscreenFrame"
   ],
   "missing_contract_nodes": [],

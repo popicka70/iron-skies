@@ -69,6 +69,7 @@ if not _GEN_MAPS_MODE:
         ARMOUR_Z_TOP,
         CANOPY_BOW_Y,
         CANOPY_FOOT_Y,
+        CANOPY_MID_ARCH_Y,
         CANOPY_REAR_Y,
         CANOPY_SLIDE_REAR_Y,
         _interp_canopy,
@@ -1076,7 +1077,7 @@ def build_tub_and_interior(c: La5fnShowcaseCockpit, ext: dict) -> None:
     c.skin("Cut-down rear deck shelf", deck_rings, "paint", thickness=0.008, smooth=True)
     # Close rear tip cap of deck shelf under rear glass
     w_tip, s_tip, t_tip = _interp_canopy(CANOPY_REAR_Y + 0.025)
-    c.box("Rear deck bulkhead cap", (0.0, CANOPY_REAR_Y + 0.032, s_tip + 0.010), (w_tip * 1.6, 0.014, 0.040), "paint", .002)
+    c.box("Rear deck bulkhead cap", (0.0, CANOPY_REAR_Y + 0.032, s_tip - 0.002), (w_tip * 1.1, 0.014, 0.030), "paint", .002)
 
     # Anti-slip cockpit floorboard & heel troughs
     c.box("Cockpit floor deck", (0.0, -1.005, FLOOR_Z + 0.008), (.520, 1.180, .016), "floor", .003)
@@ -1092,12 +1093,12 @@ def build_tub_and_interior(c: La5fnShowcaseCockpit, ext: dict) -> None:
             r_pts = [(side * (tub_wall_x(y_rib, z, inset=0.036) - 0.004), y_rib, z) for z in (-0.08, 0.08, 0.24, 0.40, 0.50)]
             c.tube("Fuselage bulkhead frame", r_pts, .0110, "paint", 2)
 
-    # Glare shield / coaming deck from main panel (Y=-0.625) forward to windscreen foot (Y=-0.382)
+    # Glare shield / coaming deck from main panel (Y=-0.625) forward to the windscreen foot
     coam_rings = []
     for k in range(9):
-        yk = -0.630 + (-0.382 - (-0.630)) * k / 8.0
+        yk = -0.630 + (CANOPY_FOOT_Y - 0.045 - (-0.630)) * k / 8.0
         wk, sk, _ = _interp_canopy(yk)
-        z_mid = 0.666 + (0.674 - 0.666) * k / 8.0
+        z_mid = 0.666 - 0.006 * k / 8.0
         w_in = max(0.11, wk - 0.012)
         coam_rings.append([
             (-w_in, yk, sk - 0.006),
@@ -1235,8 +1236,8 @@ def build_canopy(c: La5fnShowcaseCockpit, ext: dict) -> None:
             p0 = armour_pts[1] if side > 0 else armour_pts[0]
             p1 = armour_pts[2] if side > 0 else armour_pts[3]
             p_front = p0.lerp(p1, t)
-            # Aft edge meets bow_fwd symmetrically on both sides (starboard 0->11, port 32->21!)
-            idx_b = int(round(t * 0.68 * 16))
+            # Aft edge meets bow_fwd symmetrically on both sides (starboard 0->14, port 32->18)
+            idx_b = int(round(t * 0.875 * 16))
             p_aft = bow_fwd[idx_b] if side > 0 else bow_fwd[32 - idx_b]
             # Mid curve snapped cleanly onto exterior Canopy BVH inset 4 mm inward
             p_guess = p_front.lerp(p_aft, 0.50)
@@ -1253,8 +1254,8 @@ def build_canopy(c: La5fnShowcaseCockpit, ext: dict) -> None:
 
     # 3. Blown Teardrop Sliding Hood & Fixed Rear Glazing (`HoodPane`)
     hood_ys = [
-        CANOPY_BOW_Y, -0.900, -1.160, -1.360, CANOPY_SLIDE_REAR_Y,
-        -1.720, -1.960, -2.180, CANOPY_REAR_Y + 0.015,
+        CANOPY_BOW_Y, -0.760, -0.980, -1.160, -1.300, CANOPY_SLIDE_REAR_Y,
+        -1.630, CANOPY_MID_ARCH_Y, -1.950, -2.000, -2.050, -2.100, -2.150, -2.200, CANOPY_REAR_Y + 0.015,
     ]
     hood_rings = [[tuple(p) for p in arch_ring(y, n=33, inset=0.005)] for y in hood_ys]
     c.live.append(c.skin("HoodPane", hood_rings, "glass", smooth=True))
@@ -1263,8 +1264,8 @@ def build_canopy(c: La5fnShowcaseCockpit, ext: dict) -> None:
     rear_armour_pts = [
         Vector((-0.155, -1.460, 0.655)),
         Vector((0.155, -1.460, 0.655)),
-        Vector((0.112, -1.495, 0.895)),
-        Vector((-0.112, -1.495, 0.895)),
+        Vector((0.112, -1.491, 0.866)),
+        Vector((-0.112, -1.491, 0.866)),
     ]
     c.pane("RearArmourPane", [tuple(p) for p in reversed(rear_armour_pts)])
 
@@ -1294,7 +1295,7 @@ def build_canopy(c: La5fnShowcaseCockpit, ext: dict) -> None:
     for bname, y_bow, sec in (
         ("Hood bow main", CANOPY_BOW_Y, main_sec),
         ("Hood bow rear", CANOPY_SLIDE_REAR_Y, main_sec),
-        ("Rear canopy bow", -1.960, rear_sec),
+        ("Rear canopy bow", CANOPY_MID_ARCH_Y, rear_sec),
     ):
         pts = arch_ring(y_bow, n=33, inset=0.005)
         c.mitred_bar(bname, pts, sec, glass_inward, "canopy")
@@ -1316,18 +1317,16 @@ def build_canopy(c: La5fnShowcaseCockpit, ext: dict) -> None:
     for side in (-1.0, 1.0):
         n_in = Vector((-side * 0.92, 0.0, 0.39)).normalized()
         sill_pts = []
-        for yk in (-0.700, -1.000, -1.300, -1.520, -1.850, -2.180, CANOPY_REAR_Y + 0.025):
+        for yk in (CANOPY_BOW_Y, -0.760, -1.000, -1.300, -1.520, CANOPY_MID_ARCH_Y, -1.950, -2.000, -2.100, -2.200, CANOPY_REAR_Y + 0.025):
             wk, sk, _ = _interp_canopy(yk)
             sill_pts.append(Vector((side * (wk - 0.006), yk, sk)))
         c.mitred_bar("Sliding rail web", sill_pts, rail_sec, lambda _d, n=n_in: n, "canopy")
         add_shadow("Sliding rail shadow", sill_pts, 0.0045)
 
-        q_sill = [
-            Vector((side * (ARMOUR_HW_BOT + 0.005), ARMOUR_Y_BOT, ARMOUR_Z_BOT)),
-            Vector((side * 0.250, -0.460, 0.606)),
-            Vector((side * 0.304, -0.580, 0.560)),
-            Vector((side * 0.336, CANOPY_BOW_Y, 0.528)),
-        ]
+        q_sill = [Vector((side * (ARMOUR_HW_BOT + 0.005), ARMOUR_Y_BOT, ARMOUR_Z_BOT))]
+        for yk in (-0.360, -0.450, -0.575, -0.650, CANOPY_BOW_Y):
+            wk, sk, _ = _interp_canopy(yk)
+            q_sill.append(Vector((side * (wk - 0.006), yk, sk)))
         c.mitred_bar("Windscreen quarter sill", q_sill, rail_sec, lambda _d, n=n_in: n, "canopy")
         add_shadow("Quarter sill shadow", q_sill, 0.0045)
 

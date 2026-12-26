@@ -89,6 +89,10 @@ ATLAS_SIZE = 2048
 ATLAS_CELL = 292
 ATLAS_COLS = 7
 CARD_AUDIT_ID = "yak3"
+# Spec 0119 (Y3-2): the cockpit sits 0.525 m further forward than it was built. Everything below keeps
+# the fitted stations of the *cockpit frame*; the exterior is sampled moved back by this amount, and
+# export() moves the finished cockpit forward again. Same number as CANOPY_DY in refine_yak3.py.
+COCKPIT_DY = 0.525
 ART_PX = 512
 
 YAK3_BEZEL_CODE: dict[str, str] = {
@@ -485,6 +489,11 @@ def generate_surface_maps(tmp_dir: Path) -> dict[str, tuple[str, str, str]]:
 # ---------------------------------------------------------------------------
 
 
+def cockpit_eye() -> Vector:
+    """Pilot eye in the cockpit frame."""
+    return pilot_eye_blender(CARD_AUDIT_ID) - Vector((0.0, COCKPIT_DY, 0.0))
+
+
 def extract_exterior_geometry(exterior_path: Path) -> dict:
     """Import yak3_lod0.glb once to extract exterior fuselage & canopy BVHs."""
     reset_scene()
@@ -500,7 +509,7 @@ def extract_exterior_geometry(exterior_path: Path) -> dict:
                 continue
             obj.data.calc_loop_triangles()
             mw = obj.matrix_world
-            verts.extend(mw @ v.co for v in obj.data.vertices)
+            verts.extend(mw @ v.co - Vector((0.0, COCKPIT_DY, 0.0)) for v in obj.data.vertices)
             tris.extend(
                 (t.vertices[0] + off, t.vertices[1] + off, t.vertices[2] + off)
                 for t in obj.data.loop_triangles
@@ -718,7 +727,7 @@ class Yak3ShowcaseCockpit:
         stray = unregistered_atlas_objects(self.group, self.cards, [self.mat["dial"]])
         if stray:
             raise RuntimeError("atlas cards built outside card(): " + ", ".join(o.name for o in stray))
-        audit_cards(self.cards, pilot_eye_blender(CARD_AUDIT_ID), CARD_AUDIT_ID)
+        audit_cards(self.cards, cockpit_eye(), CARD_AUDIT_ID)
 
     @staticmethod
     def bevel(obj, width: float, segments: int = 2):
@@ -1061,6 +1070,12 @@ class Yak3ShowcaseCockpit:
             triangles += len(obj.data.loop_triangles)
             surfaces += len(obj.data.materials)
         print(f"Yak-3 cockpit geometry: {triangles:,} triangles, {surfaces} surfaces before export")
+        for obj in self.group.objects:  # cockpit frame -> airframe; pivots move, fixed parts keep a zero origin
+            if obj.type != "MESH" or obj.location.length > 1e-6:
+                obj.location.y += COCKPIT_DY
+            else:
+                obj.data.transform(Matrix.Translation((0.0, COCKPIT_DY, 0.0)))
+                obj.data.update()
         output.parent.mkdir(parents=True, exist_ok=True)
         export_glb(str(output), list(self.group.objects))
 
@@ -1322,9 +1337,9 @@ def build_canopy_and_armour(c: Yak3ShowcaseCockpit, ext: dict) -> dict:
     hull_bvh = ext["hull_bvh"]
 
     y_tail = -1.580
-    y_rear_hoop = -1.089
-    y_bow = -0.376
-    y_foot = 0.032
+    y_rear_hoop = -1.005   # sliding hood ends at y -0.50 on the airframe
+    y_bow = -0.360
+    y_foot = 0.012
 
     def ring_at(y: float, bvh: BVHTree, count: int = 45, inset: float = 0.004):
         sx, sz = canopy_sill_point(y, canopy_bvh, fuse_bvh)
@@ -1340,7 +1355,9 @@ def build_canopy_and_armour(c: Yak3ShowcaseCockpit, ext: dict) -> dict:
     hood_obj = c.skin("HoodPane", hood_rings, "glass", smooth=True)
     c.live.append(hood_obj)
 
-    ws_ys = [y_bow + i * (y_foot - y_bow) / 9.0 for i in range(10)]
+    # Start 5 mm inside the glass: a ray on its exact rear edge misses and snaps 12 mm low.
+    y_glass = y_bow + 0.005
+    ws_ys = [y_glass + i * (y_foot - y_glass) / 9.0 for i in range(10)]
     ws_rings = [ring_at(yy, wind_bvh, count=45) for yy in ws_ys]
     q_obj = c.skin("QuarterPanes", ws_rings, "glass", smooth=True)
     c.live.append(q_obj)
@@ -1349,8 +1366,9 @@ def build_canopy_and_armour(c: Yak3ShowcaseCockpit, ext: dict) -> dict:
     # Mounted cleanly INSIDE the curved blown Plexiglas windscreen ahead of PBP-1A (~51.0 deg rake!)
     c_bl = Vector((-0.135, -0.055, 0.578))
     c_br = Vector((+0.135, -0.055, 0.578))
-    c_tr = Vector((+0.120, -0.270, 0.752))
-    c_tl = Vector((-0.120, -0.270, 0.752))
+    # Top edge under the narrow crown of the real section, on the same 51 deg plane.
+    c_tr = Vector((+0.095, -0.249, 0.735))
+    c_tl = Vector((-0.095, -0.249, 0.735))
     inner_ws = [c_bl, c_br, c_tr, c_tl]
 
     pane_n = (c_br - c_bl).cross(c_tl - c_bl).normalized()
@@ -1590,7 +1608,7 @@ def build_panel_and_sight(c: Yak3ShowcaseCockpit, ext: dict) -> None:
     # =========================================================================
     # PBP-1A VVS REFLECTOR GUNSIGHT (Centered 0.00 mm on Pilot Eye Boreline!)
     # =========================================================================
-    eye = pilot_eye_blender(CARD_AUDIT_ID)
+    eye = cockpit_eye()
     ez = eye.z  # 0.680 m
     sy = -0.340  # 480 mm ahead of pilot eye (-0.820), 173 mm aft of ArmourPane!
 

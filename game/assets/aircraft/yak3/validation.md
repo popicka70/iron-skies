@@ -15,7 +15,7 @@ supercharger, 3.00 m VISh-105SV 3-blade constant-speed propeller).
 | Parameter | Published | Modeled | Source |
 |---|---:|---:|---|
 | Wing span | 9.20 m | 9.20 m | NII VVS |
-| Length | 8.50 m | 8.52 m | LOD0 mesh |
+| Length | 8.50 m | 8.55 m | LOD0 mesh |
 | Wing area | 14.85 m^2 | 14.85 m^2 | NII VVS |
 | Empty weight | ~2,105 kg | 2,105 kg | Production average |
 | Internal fuel | 272 kg (370 L) | 272 kg (2x 136 kg wing tanks) | Yak-3 TO |
@@ -44,5 +44,18 @@ supercharger, 3.00 m VISh-105SV 3-blade constant-speed propeller).
   Spec 0023 `CruiseStabilityTests` / `FleetEnvelopeTests`; trajectory golden hash
   `0xAB1A91AA118B13F7UL`).
 - Headless Normandy airfield takeoff golden (`tests/data/takeoff_goldens.json`): lift-off
-  at `500 m` (`49.5 m/s`), 15 m AGL clearance at **`783.0 m`** (`25 s`, `58.9 m/s`,
-  `max-bank = 0.57 deg`, `tick = 6036`, `hash = 99FBE34EEA2B14D4`).
+  at `520 m` (`49.2 m/s`), 15 m AGL clearance at **`800 m`** (`25 s`, `58.6 m/s`,
+  `max-bank = 0.39 deg`, `max-heading-error = 1.77 deg`, `tick = 6224`, `hash = 41675A6DB7D51001`).
+- Undercarriage geometry (spec 0119, 2026-12-25). The legs were 0.46 m too short: with the fuselage level
+  the 3.00 m propeller reached 0.11 m below the ground, while two independent three-view drawings give
+  0.33-0.37 m of clearance. Contacts are the lowest point of the extended wheels, as on the other types:
+
+  | Contact (x fwd, y stbd, z down) | Before | After |
+  |---|---|---|
+  | Main wheels | `0.588, +/-1.355, 1.292` | `1.07, +/-1.60, 1.756` |
+  | Tail wheel | `-4.149, 0, 0.462` | `-4.10, 0, 0.625` |
+
+  Level propeller clearance is now 0.35 m. The ground attitude rises from 9.9 to 12.3 deg and the main wheels stand
+  0.48 m further ahead of the centre of gravity, so the tail lifts a little later: lift-off `500 -> 520 m`,
+  15 m AGL `783 -> 800 m`, max bank `0.57 -> 0.39 deg`, max heading error `1.55 -> 1.77 deg`. Springs, damping,
+  mass and aerodynamics are unchanged, and the airborne trajectory golden did not move.

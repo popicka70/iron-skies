@@ -144,4 +144,16 @@ public class RecoilTests
         double expected = 0.1 * 880.0; // mass · muzzle velocity, no gas
         Assert.Equal(expected, -sim.Weapons.Recoil.LinearBody.X, 1e-6);
     }
+
+    [Fact]
+    public void EveryShippedFixedGun_DeclaresItsProjectileMass()
+    {
+        // The loader ignores an unknown key, so a mistyped one left the Pe-2 firing massless rounds.
+        string[] massless = Directory.GetDirectories(Path.Combine(AppContext.BaseDirectory, "aircraft"))
+            .Where(dir => File.Exists(Path.Combine(dir, "aircraft.json")))
+            .Select(AircraftLoader.LoadFromDirectory)
+            .SelectMany(d => d.Weapons.Where(w => w.ProjectileMassKg <= 0.0).Select(w => $"{d.Id}: {w.Name}"))
+            .ToArray();
+        Assert.Empty(massless);
+    }
 }
