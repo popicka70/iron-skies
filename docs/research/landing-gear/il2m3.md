@@ -67,6 +67,10 @@ The surviving Il-2M3s (Flying Heritage Collection, airworthy RA-2783G) were phot
 - Il-10 gear (rearward retraction, crescent door, retractable tail wheel) is a different design [S6].
 - Skis were fitted to the Il-2 in winter with longer pods [S9]; not for this variant.
 
+## Corrections while building
+- **Phase 3 correction:** track 3.51 m +/-0.08 and wheelbase 8.55 m from a camera fitted to "Ready to fly view 3"; there is no door on the leg, the
+  photo shows the far side door.
+
 ## Sources
 - [S1] ru.wikipedia, "Ил-2" (Shassi), https://ru.wikipedia.org/wiki/Ил-2
 - [S2] Tessitori, Il-2M3 camouflage page, https://massimotessitori.altervista.org/sovietwarplanes/pages/il-2/il2-camo/il-2m3/il2m3-camo.htm

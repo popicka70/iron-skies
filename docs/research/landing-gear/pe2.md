@@ -47,6 +47,9 @@ Photos used: Pe-2FT, Polish Army Museum Warsaw (ex-Soviet, outdoor, gear down) [
 - Pe-2 = twin fins, so no ventral fin; the tail wheel hangs below the fuselage tip, not under a fin.
 - Pe-2I and Pe-2K have different (changed) gear [S1]; this file is for the standard Pe-2/Pe-2FT.
 
+## Corrections while building
+- **Phase 3 correction:** tail tyre 0.43 x 0.19 m and an **aft** retraction, from a camera fitted to photo 11055340114.
+
 ## Sources
 - [S1] ru.wikipedia, "Пе-2" (construction, nacelle rear = main gear bay, track 4.72 m, base 6.63 m), https://ru.wikipedia.org/wiki/Пе-2
 - [S2] de.wikipedia, Petljakow Pe-2 ("einziehbares Heckspornfahrwerk"), https://de.wikipedia.org/wiki/Petljakow_Pe-2

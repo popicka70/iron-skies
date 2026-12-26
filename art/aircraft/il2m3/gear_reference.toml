@@ -9,11 +9,11 @@ wheels_per_side = 1
 swing_deg = 90.0             # estimate
 wheel_twist_deg = 0.0        # the wheel sits between two leg tubes, so it cannot turn; it stays upright and the tyre shows below the pod
 stowed = "partly-exposed"    # wheels do not retract completely (veteran account)
-track_m = 3.6                # photo-scaled from a front view, +/-0.2 m
+track_m = 3.51                # camera fitted to the photo "Ready to fly view 3" (span, spinner, propeller, tailplane): 3.51 +/-0.08
 tyre_diameter_m = 0.80       # photo-scaled
 actuator = "pneumatic"       # 35 atm reduced pressure, emergency cable
 brace = "side-folding"       # folding brace (podkosy); knee direction not found
-doors_on_leg = true          # crescent wheel door carried by the legs
+doors_on_leg = false         # what looks like a crescent door on the leg is the far side door (photo check in phase 3)
 doors_on_airframe = true     # large door hangs from the rear of the pod behind the leg
 airframe_doors_closed_when_down = false
 
@@ -22,7 +22,7 @@ kind = "tail"
 retracts = false             # fixed on all Il-2; only the Il-10 retracts
 tyre_diameter_m = 0.40       # 400 x 150; Zavod 30 two-seaters up to ~series 52 had 300 mm
 tyre_width_m = 0.15
-wheelbase_m = 8.5            # photo-scaled, main axle to tail axle
+wheelbase_m = 8.55            # same camera fit
 doors = false
 
 [confidence]

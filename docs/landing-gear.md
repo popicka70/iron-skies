@@ -133,6 +133,16 @@ two halves on the centre line (draw the starboard one). Outlines of doors that m
 | `contact_mm` | 20 | Wheels against the ground line through the contact points of `aircraft.json`, and the track |
 | `track`, `wheelbase`, tyres | 4 %, 4 %, 6–8 % | Against `gear_reference.toml` |
 
+### Traps
+- `range` on a `[[heal]]`, `well` or `door`: the automatic range takes the first surface up to the first jump. A large old hole or an inner shell of a
+  nacelle misleads it, and then a strip of old skin or a step stays.
+- `ring` of a `[[heal]]` (default 0.12 m): how far the surroundings shape the patch. On a round nacelle with steep edges the default makes a bulge of
+  several centimetres; 0.014 follows the old floor. `donor` must clear the old hole and the whole nacelle, or the patch takes the wrong paint.
+- A `fold` link flips its knee when the line of the brace turns past its airframe end during the swing. It shows as `clash_door`. Put `a` beyond the
+  stowed `b`.
+- Scenes without a `chrome` or `dark` material need them in `[materials]`.
+- `gear_probe.py` knows the usual names of old wheels only; without a match it centres on the contact point.
+
 ### A wheel that lies flat in a wing (learned on the P-51D)
 1. Put strut, fork and wheel where a photo shows them. A strut beside the wheel needs twice the depth of a strut above it.
 2. `audit_gear.py --fit` prints the stowed place with the most room between upper skin and doors. Follow it in steps of 2-3 cm: the numbers change

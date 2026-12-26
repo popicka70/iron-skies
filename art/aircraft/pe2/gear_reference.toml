@@ -20,8 +20,9 @@ airframe_doors_closed_when_down = false  # estimate, not confirmed
 
 [third]
 kind = "tail"
-retracts = true              # retractable tail wheel; direction not found
-tyre_diameter_m = 0.32       # photo-scaled estimate, size not in any source
+retracts = true
+motion = "aft"               # the doors run aft from the strut (same photo)
+tyre_diameter_m = 0.43       # camera fitted to photo 11055340114; the same fit gives the 0.90 m main tyre as 0.87
 wheelbase_m = 6.63
 doors = true                 # estimate
 

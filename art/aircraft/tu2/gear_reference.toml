@@ -15,7 +15,7 @@ actuator = "hydraulic"
 [third]
 kind = "tail"
 retracts = true
-motion = "forward"
+motion = "aft"               # both ground photos show the strut ahead of the wheel and the door aft of it
 stowed = "flush"
 tyre_diameter_m = 0.47
 tyre_width_m = 0.21

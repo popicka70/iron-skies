@@ -1,0 +1,51 @@
+# Tu-2S: one heavy leg per nacelle with a full fork, straight aft; two long side doors. Tail wheel on a trailing fork, aft, two doors.
+base = "a815af4fb8c1d33a73efbbb88f88bbb392bccef64f9e14c0f18fd469040564c8"
+base_size = 5696857
+remove = ["NacelleWheelWells"]
+
+[materials]
+chrome = [0.80, 0.82, 0.84]
+
+# Photos (Tu-2_45937840, Polish_Tupolev_Tu-2): the hub stands a little ahead of the top of the leg, the doors begin at the leg and are about
+# 2.4 m long, so the wheel goes aft.
+[main]
+pivot = [2.615, 0.80, -0.42]
+wheel = [2.615, 0.904, -2.131]
+stowed = [2.615, -0.898, -0.185]
+window = [0.0, 0.80]
+node = [{ name = "GearOleo", pivot = [2.615, 0.86, -1.40], dir = [0, -0.061, 0.998], oleo = 0.24 }]
+tyre = { dia = 1.10, width = 0.41, rim = 0.52, style = "disc", tread = "ribs" }
+part = [
+  { kind = "oleo", low_on = "GearOleo", a = [2.615, 0.80, -0.42], b = [2.615, 0.864, -1.47], r = 0.075, stroke = 0.20, split = 0.66 },
+  { kind = "tube", a = [2.365, 0.80, -0.42], b = [2.865, 0.80, -0.42], r = 0.050 },
+  { kind = "tube", a = [2.385, 0.80, -0.43], b = [2.615, 0.827, -0.86], r = 0.028 },
+  { kind = "tube", a = [2.845, 0.80, -0.43], b = [2.615, 0.827, -0.86], r = 0.028 },
+  { kind = "fork", on = "GearOleo", a = [2.615, 0.864, -1.47], b = [2.615, 0.904, -2.131], gap = 0.45, r = 0.034 },
+]
+link = [
+  { name = "GearScissor", kind = "fold", from = "GearMain", on = "GearOleo", a = [2.615, 0.765, -1.08], b = [2.615, 0.785, -1.46], knee = [2.615, 0.62, -1.27], bend = [0, -1, 0], width = 0.10, r = 0.014 },
+  { name = "GearBrace", kind = "fold", a = [2.615, -0.02, -0.40], b = [2.615, 0.765, -1.00], bend = [0, 0, 1], r = 0.034 },
+  { name = "GearJack", kind = "slide", a = [2.485, 0.20, -0.10], b = [2.485, 0.80, -0.60], r = 0.036 },
+]
+well = [
+  { outline = [[2.255, 0.96], [2.255, -0.85], [2.385, -1.46], [2.845, -1.46], [2.975, -0.85], [2.975, 0.96]], depth = 1.12, ribs = 0.5 },
+]
+door = [
+  { name = "GearDoorIn", outline = [[2.255, 0.96], [2.255, -0.85], [2.385, -1.46], [2.615, -1.46], [2.615, 0.96]], hinge = [[2.262, 0.88], [2.262, -0.80]], open = 82 },
+  { name = "GearDoorOut", outline = [[2.975, 0.96], [2.975, -0.85], [2.845, -1.46], [2.615, -1.46], [2.615, 0.96]], hinge = [[2.968, 0.88], [2.968, -0.80]], open = 82 },
+]
+
+[third]
+pivot = [0, -7.46, -0.24]
+wheel = [0, -7.78, -0.62]
+stowed = [0, -7.94, -0.12]
+window = [0.0, 0.80]
+tyre = { dia = 0.47, width = 0.21, rim = 0.22, seg = 16 }
+part = [
+  { kind = "tube", a = [0, -7.46, -0.24], b = [0, -7.47, -0.50], r = 0.042 },
+  { kind = "tube", a = [-0.09, -7.46, -0.24], b = [0.09, -7.46, -0.24], r = 0.030 },
+  { kind = "fork", a = [0, -7.47, -0.50], b = [0, -7.78, -0.62], gap = 0.23, r = 0.018 },
+]
+link = [ { name = "GearTailJack", kind = "slide", a = [0, -7.62, 0.06], b = [0, -7.465, -0.36], r = 0.024 } ]
+well = [ { outline = [[-0.19, -8.22], [0.19, -8.22], [0.19, -7.39], [-0.19, -7.39]], depth = 0.62, ribs = 0.3 } ]
+door = [ { name = "GearTailDoor", pair = true, outline = [[0.0, -8.22], [0.19, -8.22], [0.19, -7.39], [0.0, -7.39]], hinge = [[0.19, -8.12], [0.19, -7.45]], open = 80 } ]

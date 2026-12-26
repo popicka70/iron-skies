@@ -56,6 +56,9 @@ twist were NOT found in a source; see Gaps.
 - Main leg swing direction (probable aft), wheel twist, door hinges, door sequence, tail wheel retraction direction,
   timing, axle position, photos of an open nacelle bay.
 
+## Corrections while building
+- **Phase 3 correction:** the tail wheel goes **aft**: in both ground photos the strut stands ahead of the wheel and the door runs aft of it.
+
 ## Sources
 - [S1] Russian Wikipedia, Ту-2 (Посадочные приспособления) — https://ru.wikipedia.org/wiki/Ту-2
 - [S2] Tu-2 at the Polish Aviation Museum, Kraków (photo) —
