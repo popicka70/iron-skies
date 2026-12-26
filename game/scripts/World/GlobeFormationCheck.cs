@@ -26,7 +26,7 @@ internal static class GlobeFormationCheck
         double cruiseSpeed = replay ? 85 : GlobeNavigation.MilanCruiseMs;
         string folder = $"res://assets/aircraft/{aircraft}";
         AircraftDefinition definition = AircraftLoader.Parse(FileAccess.GetFileAsString($"{folder}/aircraft.json"),
-            FileAccess.GetFileAsString($"{folder}/aero.csv"));
+            FileAccess.GetFileAsString($"{folder}/aero.csv"), AircraftVisual.ReadDamageJson(folder));
         var origin = new TerrainOrigin { Easting = 691506.364, Northing = 5455241.9 };
         var navigation = new GlobeNavigation(origin);
         const double rangeHeight = 5750;

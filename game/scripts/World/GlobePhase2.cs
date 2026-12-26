@@ -322,7 +322,7 @@ internal static class GlobePhase2
     {
         string root = $"res://assets/aircraft/{id}";
         return AircraftLoader.Parse(FileAccess.GetFileAsString($"{root}/aircraft.json"),
-            FileAccess.GetFileAsString($"{root}/aero.csv"));
+            FileAccess.GetFileAsString($"{root}/aero.csv"), AircraftVisual.ReadDamageJson(root));
     }
 
     private static (GlobeFlight Flight, AircraftSimulator Sim, int Tick, ulong Rolling, bool Success, bool CrossedOnGround)

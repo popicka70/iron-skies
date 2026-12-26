@@ -19,7 +19,8 @@ public readonly record struct DamagePartVolume(
 
 /// <summary>
 /// Multi-layer structural &amp; internal-system hitbox layout for an aircraft (ADR-0017 §2, ADR-0020).
-/// Built once from <see cref="AircraftDefinition"/> geometry (or loaded from optional <c>damage.json</c>).
+/// Built once from <see cref="AircraftDefinition"/> geometry; the aircraft's optional <c>damage.json</c>
+/// (<see cref="AircraftDefinition.DamageVolumes"/>) replaces the generic position, size or strength of a part.
 /// </summary>
 public sealed class AirframeHitboxLayout
 {
@@ -143,6 +144,8 @@ public sealed class AirframeHitboxLayout
             new Vec3(0.15, innerMidY, 0.05), new Vec3(0.45, innerHalfY * 0.65, wingThick * 0.8),
             1.2, 40.0 * hpScale, IsSpar: false, SelfSealing: selfSealing, MassFraction: 0.0, LiftShare: 0.0, StabilityShare: 0.0));
 
+        ApplyOverrides(list, d.DamageVolumes);
+
         double maxRadiusSq = 0.0;
         for (int i = 0; i < list.Count; i++)
         {
@@ -159,39 +162,89 @@ public sealed class AirframeHitboxLayout
         return new AirframeHitboxLayout(list.ToArray(), DeterministicMath.Sqrt(maxRadiusSq) + 0.5);
     }
 
-    public static AirframeHitboxLayout? TryLoadFromDirectory(string directory, AircraftDefinition d)
+    /// <summary>Reads the text of a <c>damage.json</c>. Fails on an unknown part or a volume without size.</summary>
+    public static DamageVolumeOverride[] ParseOverrides(string json)
     {
-        string path = Path.Combine(directory, "damage.json");
-        if (!File.Exists(path))
+        DamageOverrideDto dto = JsonSerializer.Deserialize(json, DamageJsonContext.Default.DamageOverrideDto)
+            ?? throw new InvalidDataException("damage.json: empty document");
+        if (dto.Volumes is not { Length: > 0 })
+        {
+            return [];
+        }
+
+        var result = new DamageVolumeOverride[dto.Volumes.Length];
+        for (int i = 0; i < result.Length; i++)
+        {
+            DamageVolumeOverrideDto v = dto.Volumes[i];
+            if (!Enum.TryParse(v.PartId, ignoreCase: true, out AirframePartId part) || !Enum.IsDefined(part))
+            {
+                throw new InvalidDataException($"damage.json: unknown partId '{v.PartId}'");
+            }
+
+            Vec3? half = ReadVector(v.HalfExtents, part, "halfExtents");
+            if (half is { } h && !(h.X > 0.0 && h.Y > 0.0 && h.Z > 0.0))
+            {
+                throw new InvalidDataException($"damage.json: {part} halfExtents must be positive");
+            }
+
+            result[i] = new DamageVolumeOverride(
+                part, ReadVector(v.Center, part, "center"), half, v.ArmorMmRha, v.StructuralHp, v.SelfSealing);
+        }
+
+        return result;
+    }
+
+    private static Vec3? ReadVector(double[]? values, AirframePartId part, string field)
+    {
+        if (values is null)
         {
             return null;
         }
 
-        DamageOverrideDto? dto = JsonSerializer.Deserialize(File.ReadAllText(path), DamageJsonContext.Default.DamageOverrideDto);
-        AirframeHitboxLayout generated = FromDefinition(d);
-        if (dto?.Volumes is not { Length: > 0 })
+        if (values.Length != 3 || !values.All(double.IsFinite))
         {
-            return generated;
+            throw new InvalidDataException($"damage.json: {part} {field} must be [x, y, z] in metres, body axes");
         }
 
-        var map = generated.Volumes.ToDictionary(v => v.PartId);
-        foreach (DamageVolumeOverrideDto ov in dto.Volumes)
+        return new Vec3(values[0], values[1], values[2]);
+    }
+
+    private static void ApplyOverrides(List<DamagePartVolume> volumes, DamageVolumeOverride[]? overrides)
+    {
+        if (overrides is null)
         {
-            if (Enum.TryParse<AirframePartId>(ov.PartId, ignoreCase: true, out AirframePartId part) &&
-                map.TryGetValue(part, out DamagePartVolume existing))
+            return;
+        }
+
+        foreach (DamageVolumeOverride ov in overrides)
+        {
+            int index = volumes.FindIndex(v => v.PartId == ov.PartId);
+            if (index < 0)
             {
-                map[part] = existing with
-                {
-                    ArmorMmRha = ov.ArmorMmRha ?? existing.ArmorMmRha,
-                    StructuralHp = ov.StructuralHp ?? existing.StructuralHp,
-                    SelfSealing = ov.SelfSealing ?? existing.SelfSealing,
-                };
+                throw new InvalidDataException($"damage.json: this aircraft has no {ov.PartId}");
             }
-        }
 
-        return new AirframeHitboxLayout(map.Values.ToArray(), generated.BoundingRadiusM);
+            DamagePartVolume existing = volumes[index];
+            volumes[index] = existing with
+            {
+                CenterBody = ov.CenterBody ?? existing.CenterBody,
+                HalfExtentsBody = ov.HalfExtentsBody ?? existing.HalfExtentsBody,
+                ArmorMmRha = ov.ArmorMmRha ?? existing.ArmorMmRha,
+                StructuralHp = ov.StructuralHp ?? existing.StructuralHp,
+                SelfSealing = ov.SelfSealing ?? existing.SelfSealing,
+            };
+        }
     }
 }
+
+/// <summary>One part of <c>damage.json</c>: only the given values replace the generic ones.</summary>
+public readonly record struct DamageVolumeOverride(
+    AirframePartId PartId,
+    Vec3? CenterBody,
+    Vec3? HalfExtentsBody,
+    double? ArmorMmRha,
+    double? StructuralHp,
+    bool? SelfSealing);
 
 internal sealed class DamageOverrideDto
 {
@@ -201,6 +254,8 @@ internal sealed class DamageOverrideDto
 internal sealed class DamageVolumeOverrideDto
 {
     public string? PartId { get; init; }
+    public double[]? Center { get; init; }
+    public double[]? HalfExtents { get; init; }
     public double? ArmorMmRha { get; init; }
     public double? StructuralHp { get; init; }
     public bool? SelfSealing { get; init; }

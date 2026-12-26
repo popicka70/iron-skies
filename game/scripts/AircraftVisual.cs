@@ -402,7 +402,8 @@ public sealed partial class AircraftVisual : Node3D
                 BuildNavAndLandingLights(_buildFxBounds);
                 BuildCombatFx(_buildFxBounds);
                 _damageDecals = new DamageDecals();
-                _damageDecals.Build(_aircraftId);
+                EnsureFractureBounds(null);
+                _damageDecals.Build(_aircraftId, _model!, _fractureBounds, _cachedHitboxLayout);
                 AddChild(_damageDecals);
                 break;
             case 2:
