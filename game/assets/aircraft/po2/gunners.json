@@ -71,6 +71,46 @@
             -0.09
           ],
           "halfAngle": 10
+        },
+        {
+          "direction": [
+            -0.93,
+            0.0,
+            0.369
+          ],
+          "halfAngle": 18.2
+        },
+        {
+          "direction": [
+            -0.586,
+            -0.167,
+            0.793
+          ],
+          "halfAngle": 48.4
+        },
+        {
+          "direction": [
+            -0.783,
+            -0.431,
+            0.448
+          ],
+          "halfAngle": 22.4
+        },
+        {
+          "direction": [
+            -0.586,
+            0.167,
+            0.793
+          ],
+          "halfAngle": 48.4
+        },
+        {
+          "direction": [
+            -0.783,
+            0.431,
+            0.448
+          ],
+          "halfAngle": 22.4
         }
       ],
       "source": "Polikarpov U-2VS / Po-2 Technical Manual (1943): rear observer/navigator open cockpit Tur-8/scarf ring with 1x 7.62 mm ShKAS, 500-round belt box, K-8T ring-and-bead AA sight, aft upper arc with vertical fin cutout."

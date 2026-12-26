@@ -42,7 +42,12 @@
         { "direction": [0, 0, 1], "halfAngle": 55 },
         { "direction": [-0.93, -0.35, -0.05], "halfAngle": 12 },
         { "direction": [-0.93, 0.35, -0.05], "halfAngle": 12 },
-        { "direction": [0.95, 0, 0.3], "halfAngle": 16 }
+        { "direction": [0.95, 0, 0.3], "halfAngle": 16 },
+        { "direction": [-0.555, 0.0, 0.832], "halfAngle": 45.6 },
+        { "direction": [-0.998, 0.035, 0.054], "halfAngle": 3.7 },
+        { "direction": [0.331, 0.939, 0.094], "halfAngle": 15.3 },
+        { "direction": [-0.998, -0.035, 0.054], "halfAngle": 3.7 },
+        { "direction": [0.331, -0.939, 0.094], "halfAngle": 15.3 }
       ],
       "source": "Bendix Model R (Type A-9) electric amplidyne forward dorsal turret (2x .50 M2, 400 rpg, N-6/N-6A non-computing reflector sight, 12/33 deg/s track/slew, twin-fin & cockpit greenhouse fire interrupters; AN 01-60GE-1 & Bendix Model R service data, ADR-0049)."
     },

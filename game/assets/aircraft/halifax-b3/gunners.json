@@ -145,6 +145,62 @@
             1
           ],
           "halfAngle": 55
+        },
+        {
+          "direction": [
+            0.681,
+            0.0,
+            0.733
+          ],
+          "halfAngle": 0.8
+        },
+        {
+          "direction": [
+            0.877,
+            -0.453,
+            0.161
+          ],
+          "halfAngle": 11.1
+        },
+        {
+          "direction": [
+            0.393,
+            0.426,
+            0.815
+          ],
+          "halfAngle": 56.4
+        },
+        {
+          "direction": [
+            -0.845,
+            0.468,
+            0.259
+          ],
+          "halfAngle": 16.9
+        },
+        {
+          "direction": [
+            0.877,
+            0.453,
+            0.161
+          ],
+          "halfAngle": 11.1
+        },
+        {
+          "direction": [
+            0.393,
+            -0.426,
+            0.815
+          ],
+          "halfAngle": 56.4
+        },
+        {
+          "direction": [
+            -0.845,
+            -0.468,
+            0.259
+          ],
+          "halfAngle": 16.9
         }
       ],
       "source": "AP 1480A & Halifax III Card 6 Boulton Paul Type A Mk VIII electro-hydraulic quad .303 dorsal turret (600 rpg / 2400 total, Mk II/III reflector sight, twin D-fin, forward cockpit, and fuselage down-cone cutouts)."

@@ -74,6 +74,14 @@
             -0.18
           ],
           "halfAngle": 10
+        },
+        {
+          "direction": [
+            -1.0,
+            0.0,
+            -0.002
+          ],
+          "halfAngle": 0.8
         }
       ],
       "source": "D.(Luft) T. 2052 Teil 12A g4e open dorsal B-Stand Drehkranz D 30: 1x 7.92 mm MG 15, 15 x 75-rd Doppeltrommel 15 drums (1,125 rds, 4.5 s swap), Kreiskorn + Windfahnenkorn sight, aft 180 deg un-occluded spawn, dead-6 vertical tail-fin cutout."

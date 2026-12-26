@@ -61,6 +61,22 @@
             -0.39
           ],
           "halfAngle": 24
+        },
+        {
+          "direction": [
+            -0.259,
+            0.765,
+            0.589
+          ],
+          "halfAngle": 18.7
+        },
+        {
+          "direction": [
+            -0.259,
+            -0.765,
+            0.589
+          ],
+          "halfAngle": 18.7
         }
       ],
       "source": "AP 2062A & Frazer-Nash FN.5 hydraulic nose turret handbook (2 x .303 Browning Mk II, 1000 rpg armrest boxes, Mk II/IIIA reflector sight; aft-high nose fairing cutout)."
@@ -154,6 +170,22 @@
             -0.011
           ],
           "halfAngle": 12
+        },
+        {
+          "direction": [
+            0.775,
+            0.621,
+            0.119
+          ],
+          "halfAngle": 7.8
+        },
+        {
+          "direction": [
+            0.775,
+            -0.621,
+            0.119
+          ],
+          "halfAngle": 7.8
         }
       ],
       "source": "AP 2062A & Frazer-Nash FN.50 hydraulic mid-upper turret handbook (2 x .303 Browning Mk II, 1000 rpg, Mk II/III reflector sight, mechanical cam fire interrupter & elevation lift cam clearing twin oval fins and cockpit)."

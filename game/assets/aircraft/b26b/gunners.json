@@ -42,7 +42,17 @@
         { "direction": [0, 0, 1], "halfAngle": 55 },
         { "direction": [-0.98, 0, -0.18], "halfAngle": 13 },
         { "direction": [0.95, -0.28, 0.14], "halfAngle": 13 },
-        { "direction": [0.95, 0.28, 0.14], "halfAngle": 13 }
+        { "direction": [0.95, 0.28, 0.14], "halfAngle": 13 },
+        { "direction": [-0.998, 0.0, 0.065], "halfAngle": 5.7 },
+        { "direction": [0.995, 0.036, 0.088], "halfAngle": 7.8 },
+        { "direction": [-0.028, 0.131, 0.991], "halfAngle": 79.5 },
+        { "direction": [0.915, 0.344, 0.21], "halfAngle": 17.1 },
+        { "direction": [0.995, -0.036, 0.088], "halfAngle": 7.8 },
+        { "direction": [-0.028, -0.131, 0.991], "halfAngle": 79.5 },
+        { "direction": [0.915, -0.344, 0.21], "halfAngle": 17.1 },
+        { "direction": [-0.899, 0.0, -0.438], "halfAngle": 5.0 },
+        { "direction": [-0.843, 0.0, -0.537], "halfAngle": 5.0 },
+        { "direction": [-0.777, 0.0, -0.629], "halfAngle": 5.0 }
       ],
       "source": "Martin Model 250CE electric amplidyne dorsal turret (2x .50 M2, 400 rpg, N-6 non-computing reflector sight, 40/38 deg/s, [-5..85] el, tall single vertical fin & forward canopy/prop fire interrupters; AN 01-35E-1/-2 & 320th BG archive, ADR-0050)."
     },
@@ -115,7 +125,9 @@
       "planformNormPos": [0.33, 0.72],
       "occlusion": [
         { "direction": [-0.86, -0.5, 0], "halfAngle": 14 },
-        { "direction": [0.75, -0.64, -0.18], "halfAngle": 14 }
+        { "direction": [0.75, -0.64, -0.18], "halfAngle": 14 },
+        { "direction": [0.5, -0.865, 0.034], "halfAngle": 4.9 },
+        { "direction": [0.598, -0.799, 0.072], "halfAngle": 5.0 }
       ],
       "source": "Port recessed waist hatch (1x .50 M2, 240 rpg overhead gravity track, ring-and-bead sight, open slipstream; ventral tunnel deleted at B-26B-10-MA; AN 01-35E-1/-2, ADR-0050)."
     },
@@ -150,7 +162,9 @@
       "planformNormPos": [0.67, 0.72],
       "occlusion": [
         { "direction": [-0.86, 0.5, 0], "halfAngle": 14 },
-        { "direction": [0.75, 0.64, -0.18], "halfAngle": 14 }
+        { "direction": [0.75, 0.64, -0.18], "halfAngle": 14 },
+        { "direction": [0.583, 0.809, 0.07], "halfAngle": 5.7 },
+        { "direction": [0.485, 0.874, 0.022], "halfAngle": 3.8 }
       ],
       "source": "Starboard recessed waist hatch (1x .50 M2, 240 rpg overhead gravity track, ring-and-bead sight, open slipstream; AN 01-35E-1/-2, ADR-0050)."
     },

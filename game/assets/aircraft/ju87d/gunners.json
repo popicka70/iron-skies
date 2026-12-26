@@ -67,6 +67,54 @@
             -0.09
           ],
           "halfAngle": 9
+        },
+        {
+          "direction": [
+            -0.797,
+            0.0,
+            0.604
+          ],
+          "halfAngle": 18.7
+        },
+        {
+          "direction": [
+            -0.996,
+            0.0,
+            0.091
+          ],
+          "halfAngle": 3.0
+        },
+        {
+          "direction": [
+            -0.791,
+            -0.451,
+            0.414
+          ],
+          "halfAngle": 21.2
+        },
+        {
+          "direction": [
+            -0.625,
+            -0.17,
+            0.762
+          ],
+          "halfAngle": 45.6
+        },
+        {
+          "direction": [
+            -0.791,
+            0.451,
+            0.414
+          ],
+          "halfAngle": 21.2
+        },
+        {
+          "direction": [
+            -0.625,
+            0.17,
+            0.762
+          ],
+          "halfAngle": 45.6
         }
       ],
       "source": "D.(Luft) T. 2087 D-5 rear B-Stand GSL-K 81Z: twin 7.92 mm MG 81Z, 1,000 rpg (2,000 total) belt boxes, az +-60 deg ([120, 240]), el [-8, +70], Kreiskorn ring-and-bead sight, single vertical fin cutout."

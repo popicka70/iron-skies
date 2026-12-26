@@ -66,7 +66,8 @@
       "planformNormPos": [0.50, 0.62],
       "occlusion": [
         { "direction": [0, 0, 1], "halfAngle": 62 },
-        { "direction": [-0.990, 0.0, -0.140], "halfAngle": 12 }
+        { "direction": [-0.990, 0.0, -0.140], "halfAngle": 12 },
+        { "direction": [-0.933, 0.0, -0.36], "halfAngle": 1.5 }
       ],
       "source": "Ilyushin Il-4 UTK-1 dorsal turret blister: 1x 12.7 mm Berezin UBT (250-rd belt), K-8T ring sight, manual traverse with tall single vertical fin occlusion cutout at +8 deg astern (+-12 deg half-angle); start elevation +26 deg clears fin tip cleanly."
     },

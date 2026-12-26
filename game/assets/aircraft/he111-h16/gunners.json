@@ -123,6 +123,14 @@
             0.25
           ],
           "halfAngle": 12
+        },
+        {
+          "direction": [
+            -1.0,
+            0.0,
+            -0.002
+          ],
+          "halfAngle": 0.8
         }
       ],
       "source": "L.Dv.T. 2111 H-16/Wa B-Stand sliding-hood dorsal cupola: 1x 13 mm MG 131, 1,000-rd belt, flexible Revi reflector sight, electrical tail-fin and DF-loop Feuerunterbrecher cutouts."
