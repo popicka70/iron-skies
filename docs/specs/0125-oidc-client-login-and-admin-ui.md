@@ -27,7 +27,7 @@ library and server protocol in [Spec 0124](0124-oidc-core-server-and-deploy.md).
   multiplayer Continue, Settings, Leave server, Main menu, Exit game, and the top-right
   Language bar; has no Server Admin panel.
 - `game/scripts/GameSettings.cs` (`539` lines) and `game/scripts/LaunchConfig.cs` (`75` lines):
-  persist last server address/port (`[online]`), UI language, and single-player settings; do
+  persist last server address/port (`[network]`), UI language, and single-player settings; do
   not yet persist player callsign or custom OIDC provider settings, nor parse headless OIDC
   test token CLI flags.
 - `game/assets/locale/*.json`: `29` European locale files validated by `tools/check_locales.py`
