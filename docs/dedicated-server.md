@@ -40,25 +40,75 @@ Clients connect with the launcher's *Join Server* screen or:
 godot --path game scenes/Multiplayer.tscn -- --connect <server-ip> --port 7777
 ```
 
-## Docker
+## Deploy on a VPS
+
+`deploy/server/` sets up one server on an Ubuntu 24.04 or 26.04 x86-64 VPS. In the Ubuntu
+installer turn **LVM off** (it leaves half of the disk unused), install the OpenSSH server
+and do not select the Docker snap. From a checkout on your computer (`<user>` may be `root`):
 
 ```bash
-docker build -t iron-skies-server .
-docker run -d --name iron-skies -p 7777:7777/udp iron-skies-server
-docker logs -f iron-skies
+ssh-copy-id <user>@<ip>
+ssh -t <user>@<ip> 'sudo install -d -o "$USER" /opt/iron-skies'
+tar -cz --exclude=.env Dockerfile .dockerignore deploy/server \
+  | ssh <user>@<ip> 'tar -xz -C /opt/iron-skies'
+ssh -t <user>@<ip> sudo /opt/iron-skies/deploy/server/setup.sh --harden-ssh
 ```
 
-The image is based on `mcr.microsoft.com/dotnet/runtime:10.0`, includes the server
-package, exports `DOTNET_GCgen0size=0x400000`, and runs the launcher in `--server` mode. Only UDP 7777 is exposed, so LAN
-discovery does not reach the host; use `--network host` and publish both UDP ports if
-you want the server to appear in the browser:
+`setup.sh` installs Docker, a firewall that admits only SSH and the game port, and
+automatic security updates. It downloads the latest server release (SHA-256 checked) and
+the world packs (18 GB, resumed after an interruption), then builds the image and starts
+the server. `--harden-ssh` turns password login off; it is refused when your user has no key.
+
+The settings are in `/opt/iron-skies/deploy/server/.env` (mode 600), with a random join
+password after the first run. In `/opt/iron-skies/deploy/server`:
 
 ```bash
-docker run -d --name iron-skies --network host iron-skies-server
+sudo grep PASSWORD .env                  # the join password
+sudo nano .env; sudo docker compose up -d   # change a setting
+sudo docker compose logs -f
+sudo ./setup.sh --version 1.4.0          # update; clients need the same version
+sudo docker compose down                 # stop
 ```
 
-`docker logs` can lag because Godot's stdout is block-buffered when not attached to a
-TTY; the server itself is unaffected.
+**Joining a globe server:** the launcher's *Join Server* screen connects in flat mode, and
+the server refuses it. Until that is fixed, players need the world packs and start with:
+
+```bash
+./iron-skies.sh -- --connect <ip> --port 7777 --globe --password <password>
+```
+
+(`iron-skies.cmd` on Windows.) Game traffic, except the password check, is not encrypted.
+
+### Size of the host
+
+Measured 2026-12-26 for the server alone, on a Ryzen 7 5800X3D core; the container ran in
+an Ubuntu 26.04 VM with 2 vCPU and 4 GB:
+
+| Mode | Players | CPU (one core = 100%) | RAM | Outbound |
+| --- | --- | --- | --- | --- |
+| flat | 16 | 8% (20% while joining) | 233 MB | 190 KB/s |
+| flat | 64 | 52% (82% while joining) | 276 MB | 1.5 MB/s |
+| `--globe`, container with all packs | 0 | under 1% | 1.4 GB | – |
+| `--globe`, container with all packs | 16 | 12% (joining costs up to a full core) | 1.5 GB | 100–145 KB/s |
+
+Take 2 vCPU, 4 GB RAM and 40 GB disk for 16 players on `--globe`. The simulation runs on
+one thread, so a fast core counts more than many. Each player can hold up to 46 MB of
+height pages when players are far apart: about 2.2 GB for 16 players, 4.4 GB for 64 (raise
+`IRON_SKIES_MEMORY` then; the default limit is 3 GB). Do not
+set a CPU limit, because throttling shows as lag. Heavy combat, long sessions and 64
+players on `--globe` are not measured yet.
+
+### Container by hand
+
+```bash
+docker build -t iron-skies-server .     # needs build/server/ from an export or a release
+docker run -d --init --network host -v /path/to/packs:/packs:ro iron-skies-server
+```
+
+The image runs as an unprivileged user and does not contain the world packs. It reads
+`IRON_SKIES_MODE` (`globe` or `flat`), `_PORT`, `_NAME`, `_PASSWORD` and `_WEATHER`; other
+server flags go after the image name. Use the host network: Docker's published ports
+bypass `ufw`. LAN discovery is off in the container.
 
 ## Host & Play
 
@@ -75,4 +125,5 @@ quits.
 - Discovery: `--discovery-port <n>` (default 7778, `0` disables).
 - Player cap: 64.
 - Spawns: four named positions plus a circle for additional players.
-- Persistence, server browser, accounts and moderation are not implemented yet.
+- Sessions, bans, whitelist, admin console and the Internet registry: see
+  [multiplayer.md](multiplayer.md). There is no flag for a lower player cap.
