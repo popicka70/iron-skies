@@ -653,6 +653,15 @@ public sealed partial class AircraftVisual : Node3D
                 ApplyGearPose(rig.Left, rig.StowedLeft, in poseL);
                 ApplyGearPose(rig.Right, rig.StowedRight, in poseR);
                 ApplyGearPose(rig.Tail, rig.StowedTail, in poseT);
+                if (_gearKinematics.Doors is { } doors)
+                {
+                    var doorsL = FleetExteriorKinematicsModel.ComputeFoldingDoorPose(
+                        in doors, gearPosition, gearLDet, _gearRetractable.MainLeft, isRight: false);
+                    var doorsR = FleetExteriorKinematicsModel.ComputeFoldingDoorPose(
+                        in doors, gearPosition, gearRDet, _gearRetractable.MainRight, isRight: true);
+                    ApplyFoldingDoorPose(rig.Left, rig.DoorsLeft, IsDamagePartDetached(AirframePartId.WingInnerL), in doorsL);
+                    ApplyFoldingDoorPose(rig.Right, rig.DoorsRight, IsDamagePartDetached(AirframePartId.WingInnerR), in doorsR);
+                }
             }
         }
         else

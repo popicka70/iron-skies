@@ -611,7 +611,32 @@ public sealed partial class AircraftVisual : Node3D
         BoundSurface Tail,
         Node3D? StowedLeft,
         Node3D? StowedRight,
-        Node3D? StowedTail);
+        Node3D? StowedTail,
+        FoldingDoorRig DoorsLeft,
+        FoldingDoorRig DoorsRight);
+
+    /// <summary>Parts around a main leg that carries its own door; empty on most aircraft.</summary>
+    private readonly record struct FoldingDoorRig(BoundSurface InnerDoor, BoundSurface Brace, BoundSurface Pin, Node3D[] LegParts)
+    {
+        public static FoldingDoorRig Bind(Node3D model, Node3D? leg, string side)
+        {
+            var parts = new List<Node3D>();
+            int count = leg?.GetChildCount() ?? 0;
+            for (int i = 0; i < count; i++)
+            {
+                if (leg!.GetChild(i) is Node3D part && !part.Name.ToString().StartsWith("GearDoors", StringComparison.Ordinal))
+                {
+                    parts.Add(part);
+                }
+            }
+
+            return new FoldingDoorRig(
+                BoundSurface.Bind(model.FindChild("GearInnerDoor" + side, true, false) as Node3D),
+                BoundSurface.Bind(model.FindChild("GearBrace" + side, true, false) as Node3D),
+                BoundSurface.Bind(model.FindChild("GearPin" + side, true, false) as Node3D),
+                parts.ToArray());
+        }
+    }
 
     private void BindFleetGear(Node3D model)
     {
@@ -633,7 +658,9 @@ public sealed partial class AircraftVisual : Node3D
                 BoundSurface.Bind(tail),
                 stowedL,
                 stowedR,
-                stowedTail));
+                stowedTail,
+                FoldingDoorRig.Bind(model, left, "L"),
+                FoldingDoorRig.Bind(model, right, "R")));
         }
     }
 
@@ -663,6 +690,40 @@ public sealed partial class AircraftVisual : Node3D
         if (stowed is not null)
         {
             stowed.Visible = pose.StowedVisible;
+        }
+    }
+
+    private static void ApplyFoldingDoorPose(
+        in BoundSurface leg, in FoldingDoorRig rig, bool wingLost,
+        in FleetExteriorKinematicsModel.FoldingDoorPose pose)
+    {
+        if (leg.Node is not null)
+        {
+            leg.Node.Position = leg.RestPosition + new Vector3(pose.LegOffsetX, pose.LegOffsetY, 0.0f);
+        }
+
+        foreach (Node3D part in rig.LegParts)
+        {
+            part.Visible = pose.LegVisible;
+        }
+
+        if (rig.Brace.Node is not null)
+        {
+            rig.Brace.Node.Visible = pose.LegVisible && !wingLost;
+            rig.Brace.Node.Position = rig.Brace.RestPosition + new Vector3(0.0f, pose.BraceOffsetY, 0.0f);
+            rig.Brace.Node.Basis = rig.Brace.RestBasis * new Basis(Vector3.Back, Mathf.DegToRad(pose.BraceDeg));
+        }
+
+        if (rig.InnerDoor.Node is not null)
+        {
+            rig.InnerDoor.Node.Visible = !wingLost;
+            rig.InnerDoor.Node.Basis = rig.InnerDoor.RestBasis * new Basis(Vector3.Back, Mathf.DegToRad(pose.InnerDoorDeg));
+        }
+
+        if (rig.Pin.Node is not null)
+        {
+            rig.Pin.Node.Visible = !wingLost;
+            rig.Pin.Node.Position = rig.Pin.RestPosition + new Vector3(0.0f, pose.PinOffsetY, 0.0f);
         }
     }
 

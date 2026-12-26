@@ -689,13 +689,45 @@ public class FleetExteriorKinematicsTests
     }
 
     [Fact]
+    public void Yak1LegCarriesItsDoorIntoTheWellAndNeverLeavesAnOpenHole()
+    {
+        var spec = FleetExteriorKinematicsModel.ResolveGearKinematics("yak1");
+        var doors = Assert.NotNull(spec.Doors);
+
+        var down = FleetExteriorKinematicsModel.ComputeFoldingDoorPose(in doors, 1.0, false, true, isRight: true);
+        Assert.Equal(new FleetExteriorKinematicsModel.FoldingDoorPose(true, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f), down);
+
+        foreach (bool right in new[] { false, true })
+        {
+            float side = right ? 1.0f : -1.0f;
+            var leg = FleetExteriorKinematicsModel.ComputeMainGearPose(in spec, 0.0, false, true, right, false);
+            var pose = FleetExteriorKinematicsModel.ComputeFoldingDoorPose(in doors, 0.0, false, true, right);
+            Assert.True(leg.ExtendedVisible); // the leg node holds the outer door
+            Assert.Equal(-side * 84.0f, leg.RotationDeg, 3);
+            Assert.False(pose.LegVisible);
+            Assert.Equal(side * 80.0f, pose.InnerDoorDeg, 3);
+            Assert.Equal(-0.105f, pose.PinOffsetY, 3);
+        }
+
+        // The leg may vanish only behind a shut inner door, and a lost leg takes its brace with it.
+        for (double g = 1.0; g >= 0.0; g -= 0.01)
+        {
+            var pose = FleetExteriorKinematicsModel.ComputeFoldingDoorPose(in doors, g, false, true, true);
+            Assert.True(pose.LegVisible || pose.InnerDoorDeg > 79.0f, $"open hole at gear {g:0.00}");
+        }
+
+        Assert.False(FleetExteriorKinematicsModel.ComputeFoldingDoorPose(in doors, 1.0, true, true, true).LegVisible);
+        Assert.False(FleetExteriorKinematicsModel.ComputeMainGearPose(in spec, 1.0, true, true, true, false).ExtendedVisible);
+    }
+
+    [Fact]
     public void GermanFightersGearKinematicsPreserveFixedTailwheelsSemiRetractFw190AndBindGearStowed()
     {
         string aircraftRoot = Path.Combine(AppContext.BaseDirectory, "aircraft");
 
         // Bf 109 F-2, Bf 109 G-6, and Bf 110 G-4 have non-retractable tailwheels that must remain
         // extended & visible in flight (gearPosition = 0.0).
-        foreach (string fixedTailId in new[] { "bf109-f2", "bf109-g6", "bf110-g4" })
+        foreach (string fixedTailId in new[] { "bf109-f2", "bf109-g6", "bf110-g4", "yak1" })
         {
             AircraftDefinition def = AircraftLoader.LoadFromDirectory(Path.Combine(aircraftRoot, fixedTailId));
             var mask = GalleryShowcaseModel.ResolveGearRetractableMask(def);
