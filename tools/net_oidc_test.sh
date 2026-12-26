@@ -39,6 +39,8 @@ owner_log="$tmpdir/owner.log"
 banned_log="$tmpdir/banned.log"
 unlisted_log="$tmpdir/unlisted.log"
 allowlisted_log="$tmpdir/allowlisted.log"
+kick_target_log="$tmpdir/kick-target.log"
+owner_kick_log="$tmpdir/owner-kick.log"
 admin_log="$tmpdir/admin.log"
 restart_unlisted_log="$tmpdir/restart-unlisted.log"
 restart_allowlisted_log="$tmpdir/restart-allowlisted.log"
@@ -46,8 +48,14 @@ restart_admin_log="$tmpdir/restart-admin.log"
 restart_owner_log="$tmpdir/restart-owner.log"
 
 server_pid=""
+kick_target_pid=""
 
 cleanup() {
+  if [ -n "$kick_target_pid" ]; then
+    kill "$kick_target_pid" 2>/dev/null || true
+    wait "$kick_target_pid" 2>/dev/null || true
+    kick_target_pid=""
+  fi
   if [ -n "$server_pid" ]; then
     kill "$server_pid" 2>/dev/null || true
     wait "$server_pid" 2>/dev/null || true
@@ -327,12 +335,14 @@ if ! grep -q "\[oidc\] peer=.* authenticated id=$issuer|player1-sub role=player 
   fail=1
 fi
 
-# 2a. Missing token -> rejected cleanly (never receives welcome).
+# 2a. Missing token -> challenged & rejected cleanly (fail-closed: must prove challenge/reject happened).
 timeout 60 stdbuf -oL godot --headless --path game scenes/Multiplayer.tscn -- \
   --connect 127.0.0.1 --port "$port" \
   --net-test 12 --headless-client >"$missing_tok_log" 2>&1 || true
-if grep -q "welcome=True" "$missing_tok_log"; then
-  echo "client without OIDC token was unexpectedly accepted:" >&2
+if grep -q "welcome=True" "$missing_tok_log" \
+  || ! grep -Eq "\[oidc-client\] challenge" "$missing_tok_log" \
+  || ! grep -Eq "\[mp\]|Authentication failed|OIDC" "$missing_tok_log"; then
+  echo "client without OIDC token was not challenged/rejected cleanly:" >&2
   cat "$missing_tok_log" >&2
   fail=1
 fi
@@ -430,6 +440,40 @@ if ! grep -q "welcome=True" "$allowlisted_log"; then
   echo "allowlisted identity was rejected:" >&2
   cat "$allowlisted_log" >&2
   fail=1
+fi
+
+# 3b-kick. Live Kick RPC: allowlisted target joins, Owner kicks live with reason.
+stdbuf -oL godot --headless --path game scenes/Multiplayer.tscn -- \
+  --connect 127.0.0.1 --port "$port" \
+  --oidc-token-file "$player2_jwt" --callsign KickTarget \
+  --net-test 10 --headless-client >"$kick_target_log" 2>&1 &
+kick_target_pid=$!
+
+if ! wait_for_log "$server1_log" "Player .* joined.*callsign='KickTarget'" 40; then
+  echo "KickTarget did not join for live kick test:" >&2
+  cat "$kick_target_log" >&2
+  cat "$server1_log" >&2
+  kill "$kick_target_pid" 2>/dev/null || true
+  wait "$kick_target_pid" 2>/dev/null || true
+  kick_target_pid=""
+  fail=1
+else
+  timeout 60 stdbuf -oL godot --headless --path game scenes/Multiplayer.tscn -- \
+    --connect 127.0.0.1 --port "$port" \
+    --oidc-token-file "$owner_jwt" --callsign OwnerLead \
+    --oidc-admin-cmd "Kick|$player2_id|maintenance" \
+    --net-test 5 --headless-client >"$owner_kick_log" 2>&1 || true
+  wait "$kick_target_pid" || true
+  kick_target_pid=""
+  if ! grep -q "welcome=True" "$kick_target_log" \
+    || ! grep -q "Kicked from 127.0.0.1:$port" "$kick_target_log" \
+    || ! grep -q "\[oidc-admin\] actor=$owner_id op=Kick target=$player2_id ok=True" "$server1_log"; then
+    echo "live admin Kick RPC failed:" >&2
+    cat "$kick_target_log" >&2
+    cat "$owner_kick_log" >&2
+    cat "$server1_log" >&2
+    fail=1
+  fi
 fi
 
 timeout 60 stdbuf -oL godot --headless --path game scenes/Multiplayer.tscn -- \

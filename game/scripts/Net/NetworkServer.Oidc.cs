@@ -128,6 +128,14 @@ public sealed partial class NetworkServer
             }
         }
 
+        if (string.IsNullOrEmpty(_accessControl.WhitelistPath))
+        {
+            // Keep whitelist enforcement solely in _oidcAccessStore when --require-whitelist is
+            // used without a legacy --whitelist file; otherwise legacy TryCompletePendingJoin
+            // would reject every OIDC user (including Owner) against an empty callsign list.
+            _accessControl.WhitelistEnabled = false;
+        }
+
         if (!loadedExisting || cfg.AuthMode == OidcAuthMode.OidcWhitelist || cfg.RequireWhitelist)
         {
             store.WhitelistEnabled = cfg.AuthMode == OidcAuthMode.OidcWhitelist || cfg.RequireWhitelist;
@@ -746,14 +754,67 @@ public sealed partial class NetworkServer
 
     private OidcMutationResult ExecuteOidcBanIp(OidcPeerSession actor, string ipOrCidr, string reason)
     {
-        OidcMutationResult result = _oidcAccessStore!.BanIp(actor.CanonicalId, ipOrCidr, reason);
+        OidcRole actorRole = _oidcAccessStore!.GetRole(actor.CanonicalId);
+        if (actorRole < OidcRole.Admin)
+        {
+            return new OidcMutationResult(false, "Permission denied: admin role required.");
+        }
+
+        string trimmedRule = (ipOrCidr ?? string.Empty).Trim();
+        int slash = trimmedRule.IndexOf('/');
+        if (slash >= 0
+            && int.TryParse(
+                trimmedRule[(slash + 1)..],
+                System.Globalization.NumberStyles.None,
+                System.Globalization.CultureInfo.InvariantCulture,
+                out int prefixLen)
+            && prefixLen == 0)
+        {
+            return new OidcMutationResult(false, "Wildcard /0 IP bans are not allowed.");
+        }
+
+        // Probe the candidate rule via a throwaway store so CIDR parsing matches OidcAccessStore
+        // identically before persisting anything that would lock out the actor, Owner, or >= role.
+        var probeStore = new OidcAccessStore();
+        const string probeActor = "probe://local|owner";
+        probeStore.BootstrapOwner(probeActor);
+        OidcMutationResult probeResult = probeStore.BanIp(probeActor, trimmedRule, "probe");
+        if (!probeResult.Ok)
+        {
+            return new OidcMutationResult(false, probeResult.Message);
+        }
+
+        if (probeStore.IsIpBanned(actor.RemoteIp))
+        {
+            return new OidcMutationResult(false, "Cannot IP-ban an address range covering your own connection.");
+        }
+
+        foreach ((long pid, OidcPeerSession sess) in _oidcSessions)
+        {
+            if (!_players.ContainsKey(pid) && !_pending.ContainsKey(pid))
+            {
+                continue;
+            }
+
+            OidcRole targetRole = _oidcAccessStore.GetRole(sess.CanonicalId);
+            if ((targetRole == OidcRole.Owner || targetRole >= actorRole)
+                && probeStore.IsIpBanned(sess.RemoteIp))
+            {
+                return new OidcMutationResult(
+                    false,
+                    targetRole == OidcRole.Owner
+                        ? "Cannot IP-ban an address range covering the server owner."
+                        : "Cannot IP-ban an address range covering an equal or higher role.");
+            }
+        }
+
+        OidcMutationResult result = _oidcAccessStore.BanIp(actor.CanonicalId, trimmedRule, reason);
         if (!result.Ok)
         {
             return result;
         }
 
         string cleanReason = string.IsNullOrWhiteSpace(reason) ? "Banned by administrator" : reason.Trim();
-        OidcRole actorRole = _oidcAccessStore.GetRole(actor.CanonicalId);
         var toKick = new List<long>();
         foreach ((long pid, ServerPlayer player) in _players)
         {
