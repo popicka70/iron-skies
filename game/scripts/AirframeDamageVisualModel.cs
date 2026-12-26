@@ -22,7 +22,11 @@ public static class AirframeDamageVisualModel
     /// <summary>Godot-local fracture cut coordinates (+X right, +Y up, -Z forward, m) for <c>airframe_damaged.gdshader</c>.</summary>
     public readonly record struct FractureBounds(
         Vec4F WingCutX, Vec4F TailCutZY, float InnerWingSpanM, float OuterWingSpanM,
-        float TailplaneHalfSpanM, float FinHeightM, float FuselageRadiusM);
+        float TailplaneHalfSpanM, float FinHeightM, float FuselageRadiusM)
+    {
+        /// <summary>Tail-root cut half width, |x| of the fin, half width of its cut and where it begins (z); zero without a measured tail.</summary>
+        public Vec4F TailShape { get; init; }
+    }
 
     public enum StubNormalAxis : byte { NegX = 0, PosX = 1, PosY = 2, PosZ = 3 }
 
@@ -33,7 +37,7 @@ public static class AirframeDamageVisualModel
     public readonly record struct AnchorSpec(AirframePartId PartId, int Index, Vec3F PositionGodot);
 
     public readonly record struct DamageShaderUniforms(
-        uint DetachedMask, Vec4F WingCutX, Vec4F TailCutZY, Vec4F DamageScorch, Vec4F PanelDamage);
+        uint DetachedMask, Vec4F WingCutX, Vec4F TailCutZY, Vec4F DamageScorch, Vec4F PanelDamage, Vec4F TailShape);
 
     private static readonly AirframePartId[] StubParts =
     {
@@ -45,9 +49,10 @@ public static class AirframeDamageVisualModel
     /// <summary>Sim body (+X fwd, +Y right, +Z down) to Godot local (+X right, +Y up, -Z fwd).</summary>
     public static Vec3F BodyToGodot(Vec3 body) => new((float)body.Y, (float)-body.Z, (float)-body.X);
 
-    /// <summary>Matches <c>airframe_damaged.gdshader</c> horizontal tail-root fracture half-width.</summary>
+    /// <summary>Horizontal tail-root fracture half-width, <c>tail_shape.x</c> of <c>airframe_damaged.gdshader</c>.</summary>
     public static float ComputeTailRootX(in FractureBounds bounds)
     {
+        if (bounds.TailShape.X > 0.0f) return bounds.TailShape.X;
         float innerAbs = MathF.Max(0.25f, MathF.Max(MathF.Abs(bounds.WingCutX.X), MathF.Abs(bounds.WingCutX.Z)));
         return Math.Clamp(innerAbs * 0.55f, 0.22f, 0.85f);
     }
@@ -66,11 +71,14 @@ public static class AirframeDamageVisualModel
         }
 
         if (z >= bounds.TailCutZY.X && IsPartBitSet(detachedMask, AirframePartId.FuselageRear)) return true;
-        return z > bounds.TailCutZY.Y
-            && ((MathF.Abs(x) > ComputeTailRootX(in bounds)
+        float finZ = bounds.TailShape.Z > 0.0f ? bounds.TailShape.W : bounds.TailCutZY.Y;
+        return (z > bounds.TailCutZY.Y && MathF.Abs(x) > ComputeTailRootX(in bounds)
                     && IsPartBitSet(detachedMask, left ? AirframePartId.TailplaneL : AirframePartId.TailplaneR))
-                || (y > bounds.TailCutZY.Z && IsPartBitSet(detachedMask, AirframePartId.Fin)));
+                || (z > finZ && y > bounds.TailCutZY.Z && IsAtFin(x, in bounds) && IsPartBitSet(detachedMask, AirframePartId.Fin));
     }
+
+    private static bool IsAtFin(float x, in FractureBounds bounds) =>
+        bounds.TailShape.Z <= 0.0f || MathF.Abs(MathF.Abs(x) - bounds.TailShape.Y) < bounds.TailShape.Z;
 
     public static FractureBounds ComputeFractureBounds(AircraftDefinition definition) =>
         ComputeFractureBounds(AirframeHitboxLayout.FromDefinition(definition));
@@ -107,6 +115,10 @@ public static class AirframeDamageVisualModel
             outerMaxAbs = (float)(DeterministicMath.Abs(w.CenterBody.Y) + w.HalfExtentsBody.Y);
         }
         float outerCutAbs = MathF.Max(innerCutAbs + 0.30f, 0.5f * (innerMaxAbs + outerMinAbs));
+        // The shader tears the edge by half of these to each side: keep that off the fuselage skin, too.
+        float wingTear = Math.Clamp(outerCutAbs * 0.065f, 0.14f, 0.55f);
+        innerCutAbs = MathF.Max(innerCutAbs, MathF.Min(fuseRadius - 0.07f + 0.5f * wingTear, outerCutAbs - 0.30f));
+        float tailTear = Math.Clamp(innerCutAbs * 0.14f, 0.08f, 0.28f);
 
         float wingZMin = -1.6f, wingZMax = 1.2f;
         bool initializedZ = false;
@@ -159,12 +171,26 @@ public static class AirframeDamageVisualModel
             finHeight = MathF.Max(0.30f, finTopY - finBottomY);
         }
 
+        // The tailplane begins at its first volume, or at the narrowing fuselage when it runs through.
+        float tailRoot = Math.Clamp(innerCutAbs * 0.55f, 0.22f, 0.85f);
+        if (hasTpR || hasTpL)
+        {
+            DamagePartVolume tp = hasTpR ? tpR : tpL;
+            tailRoot = MathF.Max(tailRoot, (float)(DeterministicMath.Abs(tp.CenterBody.Y) - tp.HalfExtentsBody.Y));
+        }
+        tailRoot = MathF.Min(tailRoot + 0.5f * tailTear, MathF.Max(0.22f, tpHalfSpan * 0.6f));
+        float finX = hasFin && DeterministicMath.Abs(fin.CenterBody.Y) > 0.8 ? MathF.Abs((float)fin.CenterBody.Y) : 0.0f;
+        float finBand = MathF.Max(0.30f, hasFin ? (float)fin.HalfExtentsBody.Y + 0.15f : 0.0f);
+
+        float finZ = hasFin ? MathF.Max(rearFuseZ, (float)(-fin.CenterBody.X - fin.HalfExtentsBody.X) - 0.15f) : tailplaneZ;
+
         return new FractureBounds(
             new Vec4F(-innerCutAbs, -outerCutAbs, innerCutAbs, outerCutAbs),
             new Vec4F(rearFuseZ, tailplaneZ, finY, wingZMin),
             MathF.Max(0.30f, outerCutAbs - innerCutAbs),
             MathF.Max(0.30f, outerMaxAbs - outerCutAbs),
-            MathF.Max(0.30f, tpHalfSpan), finHeight, fuseRadius);
+            MathF.Max(0.30f, tpHalfSpan), finHeight, fuseRadius)
+        { TailShape = new Vec4F(tailRoot, finX, finBand, finZ) };
     }
 
     /// <summary>
@@ -232,7 +258,8 @@ public static class AirframeDamageVisualModel
         // Axis across the cut, long axis and thin axis of the section.
         (int cut, int wide, int thin) = stub.NormalAxis switch
         {
-            StubNormalAxis.PosZ => (2, 1, 0),
+            // The tail of a flying wing is flat.
+            StubNormalAxis.PosZ => stub.SizeGodot.X > 1.5f * stub.SizeGodot.Y ? (2, 0, 1) : (2, 1, 0),
             StubNormalAxis.PosY => (1, 2, 0),
             _ => (0, 2, 1),
         };
@@ -407,7 +434,9 @@ public static class AirframeDamageVisualModel
         return new DamageShaderUniforms(
             detachedMask, bounds.WingCutX, bounds.TailCutZY,
             new Vec4F(f0, f1, f2, overallScorch),
-            new Vec4F(wingLDmg, wingRDmg, tailDmg, fuseDmg));
+            new Vec4F(wingLDmg, wingRDmg, tailDmg, fuseDmg),
+            new Vec4F(ComputeTailRootX(in bounds), bounds.TailShape.Y, bounds.TailShape.Z > 0.0f ? bounds.TailShape.Z : 100.0f,
+                bounds.TailShape.Z > 0.0f ? bounds.TailShape.W : bounds.TailCutZY.Y));
     }
 
     public static DamageShaderUniforms ComputeShaderUniforms(AirframeDamageState state, in FractureBounds bounds)

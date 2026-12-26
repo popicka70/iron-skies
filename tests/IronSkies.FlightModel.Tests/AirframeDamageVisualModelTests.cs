@@ -137,6 +137,26 @@ public sealed class AirframeDamageVisualModelTests
         }
     }
 
+    /// <summary>The torn edge swings to both sides of its cut; a lost wing or fin must not open its neighbour.</summary>
+    [Theory]
+    [InlineData("b17g")]
+    [InlineData("b24j")]
+    [InlineData("yak9")]
+    public void Cuts_StayOffTheFuselageAndTheTailplane(string id)
+    {
+        AirframeHitboxLayout layout = AirframeHitboxLayout.FromDefinition(Load(id));
+        AirframeDamageVisualModel.FractureBounds b = AirframeDamageVisualModel.ComputeFractureBounds(layout);
+        float tear = 0.5f * System.Math.Clamp(b.WingCutX.W * 0.065f, 0.14f, 0.55f);
+        float fuselage = b.FuselageRadiusM - 0.09f; // the volume reaches 90 mm further, to the wing
+        Assert.True(b.WingCutX.Z - tear >= fuselage);
+
+        uint fin = AirframePartHierarchy.Mask(AirframePartId.Fin);
+        float z = b.TailShape.W + 0.1f, above = b.TailCutZY.Z + 0.4f;
+        float finX = b.TailShape.Y;
+        Assert.True(AirframeDamageVisualModel.IsPointDetached(finX, above, z, fin, in b));
+        Assert.False(AirframeDamageVisualModel.IsPointDetached(0.5f * (finX + (finX > 0.0f ? 0.0f : 2.0f)), above, z, fin, in b));
+    }
+
     [Fact]
     public void SurfaceState_HandlesIntact_Jammed_FreeFloating_AndDetached()
     {

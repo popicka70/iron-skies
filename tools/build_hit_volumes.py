@@ -178,6 +178,15 @@ class Airframe:
             last = front
         return .10
 
+    def tail_body_half(self, tail: np.ndarray) -> float:
+        """Half width of the fuselage beside the tailplane, 0 where there is none: the tailplane starts there."""
+        if self.id in TWIN_BOOM:
+            return 0.0
+        (x0, x1), (z0, z1) = limits(self.x[tail]), limits(self.z[tail])
+        side = self.s.skin & (self.x > x0) & (self.x < x1) & (self.y < .5 * self.y[tail].max()) & ~self.fins & ~self.tail
+        side &= (self.s.normal[:, 1] > .7) & (self.z > z0 - .5) & (self.z < z1 + .5)
+        return float(np.quantile(self.y[side], .98)) if side.sum() > 20 else 0.0
+
     def _fins(self, own: np.ndarray) -> np.ndarray:
         rudder = self.s.surface["Rudder"]
         self.back = -99.
@@ -189,7 +198,7 @@ class Airframe:
         upright = self.s.normal[:, 1] > .80
         near = own & (np.abs(self.y - self.fin_at) < .30) & (self.x > x0)
         if self.fin_at:
-            fin = near & upright & (self.z > z0 - .3) & (self.z < z1 + .3) & (self.x < x1 + 5 * (x1 - x0))
+            fin = near & upright & (self.z > z0 - .3) & (self.z < z1 + .3) & (self.x < x1 + max(5 * (x1 - x0), 1.8))
             top = fin & (self.z < z0 + .3 * (z1 - z0))
             return fin & (self.x < self.x[top].max() + .35)
         # Above the back of the fuselage, as far forward as the fin reaches at half its height: not the long fillet.
@@ -323,7 +332,7 @@ def measure(f: Airframe) -> dict[str, list[Box]]:
             parts["Fin"] = [(spot + (0, -.01, .03), spot + (.02, .01, .05))]
     else:
         m = panels["TailplaneR"] | panels["TailplaneL"]
-        parts["TailplaneR"] = panel_boxes(s, m, float(np.quantile(f.y[m], .002)), float(f.y[m].max()))
+        parts["TailplaneR"] = panel_boxes(s, m, max(float(np.quantile(f.y[m], .002)), f.tail_body_half(m)), float(f.y[m].max()))
     if f.fins.any():
         parts["Fin"] = [s.box(f.fins & right)] if np.median(f.y[f.fins]) > .8 else [s.box(f.fins)]
     for n, m in s.surface.items():

@@ -37,6 +37,7 @@ uniform bool has_metallic_tex = false;
 uniform uint detached_mask = 0u;
 uniform vec4 wing_cut_x = vec4(-0.6, -2.5, 0.6, 2.5);   // (innerL, outerL, innerR, outerR)
 uniform vec4 tail_cut_zy = vec4(2.2, 3.6, 0.85, -2.4);  // (rearFuseZ, tailplaneZ, finY, wingZMin)
+uniform vec4 tail_shape = vec4(0.33, 0.0, 100.0, 3.6);    // (tail root half width, |x| of the fin, half width of the fin cut, finZ)
 uniform vec4 damage_scorch = vec4(0.0, 0.0, 0.0, 0.0);  // (centerFire, wingLFire, wingRFire, overallScorch)
 uniform vec4 panel_damage = vec4(0.0, 0.0, 0.0, 0.0);   // (wingL, wingR, tail, fuselage) 0..1
 
@@ -94,7 +95,7 @@ void fragment() {
 	float inner_abs = max(0.25, max(abs(inner_l), abs(inner_r)));
 	float outer_abs = max(inner_abs + 0.30, max(abs(outer_l), abs(outer_r)));
 	float scale_ref = clamp(outer_abs / 2.75, 0.75, 2.60);
-	float tail_root_x = clamp(inner_abs * 0.55, 0.22, 0.85);
+	float tail_root_x = tail_shape.x;
 
 	// Distance (m) from the nearest active fracture seam on the surviving side.
 	float edge_dist = 100.0;
@@ -150,9 +151,9 @@ void fragment() {
 				discard;
 			}
 			edge_dist = min(edge_dist, cut_z - pz);
-		} else if (pz > tailplane_z) {
+		} else if (pz > min(tailplane_z, tail_shape.w)) {
 			// TailplaneL (bit 12), TailplaneR (bit 13), and Fin (bit 16) when rear fuselage survives.
-			if ((detached_mask & (1u << 12u)) != 0u && px < 0.0) {
+			if ((detached_mask & (1u << 12u)) != 0u && px < 0.0 && pz > tailplane_z) {
 				float n = tear_noise(vec3(py * 3.4, pz * 3.0 + 23.3, 4.9));
 				float cut_x = -tail_root_x + n * tail_amp;
 				if (px < cut_x) {
@@ -160,7 +161,7 @@ void fragment() {
 				}
 				edge_dist = min(edge_dist, px - cut_x);
 			}
-			if ((detached_mask & (1u << 13u)) != 0u && px > 0.0) {
+			if ((detached_mask & (1u << 13u)) != 0u && px > 0.0 && pz > tailplane_z) {
 				float n = tear_noise(vec3(py * 3.5, pz * 3.1 - 17.9, 9.2));
 				float cut_x = tail_root_x - n * tail_amp;
 				if (px > cut_x) {
@@ -168,7 +169,8 @@ void fragment() {
 				}
 				edge_dist = min(edge_dist, cut_x - px);
 			}
-			if ((detached_mask & (1u << 16u)) != 0u && py > fin_y - tail_amp) {
+			if ((detached_mask & (1u << 16u)) != 0u && pz > tail_shape.w && py > fin_y - tail_amp
+					&& abs(abs(px) - tail_shape.y) < tail_shape.z) {  // not a tailplane with dihedral
 				float n = tear_noise(vec3(px * 3.8 + 14.3, pz * 2.8, 2.7));
 				float cut_y = fin_y + n * tail_amp;
 				if (py > cut_y) {

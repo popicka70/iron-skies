@@ -14,7 +14,7 @@ public sealed partial class AircraftVisual : Node3D
     private static readonly StringName DmgHasAlbedoTex = "has_albedo_tex", DmgHasNormalTex = "has_normal_tex";
     private static readonly StringName DmgHasRoughnessTex = "has_roughness_tex", DmgHasMetallicTex = "has_metallic_tex";
     private static readonly StringName DmgDetachedMask = "detached_mask", DmgWingCutX = "wing_cut_x";
-    private static readonly StringName DmgTailCutZY = "tail_cut_zy", DmgDamageScorch = "damage_scorch", DmgPanelDamage = "panel_damage";
+    private static readonly StringName DmgTailCutZY = "tail_cut_zy", DmgDamageScorch = "damage_scorch", DmgPanelDamage = "panel_damage", DmgTailShape = "tail_shape";
     private static readonly StringName ReflectorParam = "reflector";
 
     private static readonly Dictionary<string, AirframeHitboxLayout> s_remoteHitboxCache = new(StringComparer.Ordinal);
@@ -359,6 +359,7 @@ public sealed partial class AircraftVisual : Node3D
             AirframeDamageVisualModel.ComputeShaderUniforms(damage, in _fractureBounds);
         Vector4 wingCut = new(u.WingCutX.X, u.WingCutX.Y, u.WingCutX.Z, u.WingCutX.W);
         Vector4 tailCut = new(u.TailCutZY.X, u.TailCutZY.Y, u.TailCutZY.Z, u.TailCutZY.W);
+        Vector4 tailShape = new(u.TailShape.X, u.TailShape.Y, u.TailShape.Z, u.TailShape.W);
         Vector4 scorch = new(u.DamageScorch.X, u.DamageScorch.Y, u.DamageScorch.Z, u.DamageScorch.W);
         Vector4 panel = new(u.PanelDamage.X, u.PanelDamage.Y, u.PanelDamage.Z, u.PanelDamage.W);
         for (int i = 0; i < _damageMaterials.Count; i++)
@@ -366,6 +367,7 @@ public sealed partial class AircraftVisual : Node3D
             ShaderMaterial mat = _damageMaterials[i];
             mat.SetShaderParameter(DmgDetachedMask, u.DetachedMask); mat.SetShaderParameter(DmgWingCutX, wingCut);
             mat.SetShaderParameter(DmgTailCutZY, tailCut); mat.SetShaderParameter(DmgDamageScorch, scorch); mat.SetShaderParameter(DmgPanelDamage, panel);
+            mat.SetShaderParameter(DmgTailShape, tailShape);
         }
     }
 
