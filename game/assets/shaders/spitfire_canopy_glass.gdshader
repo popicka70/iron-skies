@@ -163,12 +163,23 @@ void fragment() {
 		? (1.0 - smoothstep(0.002, 0.016, uv_border)) * edge_strength
 		: 0.0;
 
-	// Barely-there continuous Perspex micro-haze near grazing angles (no sine-grid dots!)
+	// Barely-there continuous Perspex micro-haze & sun-facing wipe micro-scratches (Spec 0080).
 	float micro_haze = 0.0;
+	float sun_scratch = 0.0;
 	if (!reflector && grime_strength > 0.001) {
 		float n1 = vnoise(vertex_local * 24.0);
 		float n2 = vnoise(vertex_local * 88.0);
 		micro_haze = smoothstep(0.60, 0.92, n1 * 0.65 + n2 * 0.35) * grime_strength;
+		if (!exterior_mode && env_night < 0.85) {
+			vec3 view_world = normalize((INV_VIEW_MATRIX * vec4(-v, 0.0)).xyz);
+			float toward_sun = pow(max(dot(view_world, normalize(env_sun_dir)), 0.0), 4.5) * (1.0 - env_night);
+			if (toward_sun > 0.01) {
+				vec3 p_a = vec3(vertex_local.x * 190.0 + vertex_local.y * 55.0, vertex_local.y * 16.0, vertex_local.z * 140.0);
+				vec3 p_b = vec3(vertex_local.x * 42.0 - vertex_local.z * 175.0, vertex_local.y * 165.0, vertex_local.z * 18.0);
+				float sc = max(smoothstep(0.84, 0.97, vnoise(p_a)), smoothstep(0.86, 0.98, vnoise(p_b)));
+				sun_scratch = clamp((sc * 0.85 + smoothstep(0.76, 0.95, n2) * 0.30) * toward_sun * 0.13, 0.0, 0.28);
+			}
+		}
 	}
 
 	float mark = 0.0;
@@ -232,11 +243,11 @@ void fragment() {
 	} else {
 		// Local airframe/panel hits add subtle physical grazing reflectivity on curved Perspex
 		float refl_amount = fresnel + local_hit * (exterior_mode ? 0.16 : 0.12) * (0.45 + 0.55 * fresnel);
-		float alpha_glass = base_opacity + fresnel_gain * refl_amount + edge * 0.28 + micro_haze * 0.45;
+		float alpha_glass = base_opacity + fresnel_gain * refl_amount + edge * 0.28 + micro_haze * 0.45 + sun_scratch * 0.40;
 		float final_alpha = clamp(alpha_glass, 0.0, exterior_mode ? 0.68 : 0.42);
 		// Weight EMISSION so screen-space reflection equals ~env_refl_strength * R(theta) * env_col
 		float refl_gain = env_refl_strength * mix(0.65, 1.15, clamp(fresnel * 1.4 + local_hit * 0.45, 0.0, 1.0));
-		vec3 final_emission = env_col * refl_gain;
+		vec3 final_emission = env_col * refl_gain + env_sun_color * (sun_scratch * 1.10);
 
 		if (!exterior_mode && (weather_rain > 0.001 || weather_frost > 0.001 || weather_cloud_mist > 0.001)) {
 			// Scene-coupled optical illumination for water glints and frost crystals

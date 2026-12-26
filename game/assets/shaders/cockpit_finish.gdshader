@@ -52,10 +52,12 @@ void vertex() {
 }
 
 void fragment() {
-	float ao = mix(0.34, 1.0, smoothstep(0.22, 0.98, UV2.x));
-	float grime = 1.0 - smoothstep(0.42, 0.90, UV2.x);
+	float ao_uv = mix(0.24, 1.0, smoothstep(0.16, 0.96, UV2.x));
+	float cabin_height = mix(0.70, 1.0, smoothstep(0.06, 0.76, local_pos.y));
+	float ao = clamp(ao_uv * cabin_height, 0.20, 1.0);
+	float grime = 1.0 - smoothstep(0.36, 0.88, UV2.x);
 	AO = ao;
-	AO_LIGHT_AFFECT = 0.35;
+	AO_LIGHT_AFFECT = 0.55;
 
 	// Smooth multi-scale organic patina & oil mottle (reusing 3 continuous octaves for low ALU).
 	float macro = vnoise(local_pos * 18.0);
@@ -128,7 +130,14 @@ void fragment() {
 	SPECULAR = mix(0.50, 0.62, max(painted_metal, brushed * 0.5));
 
 	if (micro_normal) {
-		float relief = (0.00018 * wrinkle * pebble + 0.00014 * cloth + 0.00009 * brush_g) * cov;
+		// Add mid-scale leather/rubber pebble & crease relief so close-up crash pads and
+		// grips retain tactile grain even when ultra-fine grain_scale anti-aliases out.
+		float is_soft = (1.0 - smoothstep(0.01, 0.05, metalness)) * smoothstep(0.28, 0.42, wrinkle);
+		float leather_grain = is_soft > 0.01
+			? (vnoise(local_pos * 185.0) * 0.60 + vnoise(local_pos * 64.0) * 0.40 - 0.5) * is_soft
+			: 0.0;
+		float relief = (0.00022 * wrinkle * pebble + 0.00016 * cloth + 0.00010 * brush_g) * cov
+			+ 0.00048 * leather_grain;
 		vec3 a = dFdx(VERTEX);
 		vec3 b = dFdy(VERTEX);
 		vec3 n = normalize(NORMAL);

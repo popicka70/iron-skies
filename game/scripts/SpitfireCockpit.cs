@@ -828,7 +828,7 @@ internal sealed class SpitfireCockpit : IShowcaseHeroCockpit, IMirrorHostCockpit
             Position = new Vector3(placement.BounceX, placement.BounceY, placement.BounceZ),
             LightColor = dayColor,
             LightEnergy = dayEnergy,
-            LightSpecular = 0.0f,
+            LightSpecular = 0.24f,
             LightCullMask = CockpitBounceLayer,
             OmniRange = placement.BounceRange,
         };

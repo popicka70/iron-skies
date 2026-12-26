@@ -45,6 +45,8 @@ internal sealed class SpitfireMk14Cockpit : IShowcaseHeroCockpit, IMirrorHostCoc
     private readonly Camera3D? _mirrorCamera;
     private readonly SpitfireCockpit.CockpitLightingRig _lightingRig;
     private readonly SpitfireCockpit.CanopyWeatherRig _weatherRig;
+    private readonly ShaderMaterial[] _canopyGlassMaterials;
+    private int _lastCanopyAtmosphereRevision;
     private readonly StandardMaterial3D? _fuelPressureLamp;
     private int _lastGearLampState = -1;
     private bool _cockpitActive = true;
@@ -78,7 +80,8 @@ internal sealed class SpitfireMk14Cockpit : IShowcaseHeroCockpit, IMirrorHostCoc
         SubViewport? mirrorViewport,
         Camera3D? mirrorCamera,
         SpitfireCockpit.CockpitLightingRig lightingRig,
-        SpitfireCockpit.CanopyWeatherRig weatherRig)
+        SpitfireCockpit.CanopyWeatherRig weatherRig,
+        ShaderMaterial[] canopyGlassMaterials)
     {
         Root = root;
         _moving = moving;
@@ -108,6 +111,8 @@ internal sealed class SpitfireMk14Cockpit : IShowcaseHeroCockpit, IMirrorHostCoc
         _mirrorCamera = mirrorCamera;
         _lightingRig = lightingRig;
         _weatherRig = weatherRig;
+        _canopyGlassMaterials = canopyGlassMaterials;
+        _lastCanopyAtmosphereRevision = World.SkyAtmosphereModel.CurrentRevision;
         if (root.FindChild("FuelPressureWarningLamp", true, false) is MeshInstance3D fuelLamp)
         {
             _fuelPressureLamp = new StandardMaterial3D
@@ -170,19 +175,24 @@ internal sealed class SpitfireMk14Cockpit : IShowcaseHeroCockpit, IMirrorHostCoc
         horizonMesh.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
         Shader passiveGlass = GD.Load<Shader>("res://assets/shaders/cockpit_passive_glass.gdshader");
         // Exterior-facing canopy panes only (ReflectorPane and GaugeGlazing stay strictly dry).
-        var weatherGlassList = new List<ShaderMaterial>(3)
-        {
-            FighterCockpit.SetPassiveGlazing(hood, passiveGlass, 0.016f, 0),
-            FighterCockpit.SetPassiveGlazing(armour, passiveGlass, 0.045f, 1),
-        };
+        ShaderMaterial hoodMat = FighterCockpit.SetPassiveGlazing(hood, passiveGlass, 0.012f, 0, glassMode: 0);
+        ShaderMaterial armourMat = FighterCockpit.SetPassiveGlazing(armour, passiveGlass, 0.024f, 1, glassMode: 1);
+        var weatherGlassList = new List<ShaderMaterial>(3) { hoodMat, armourMat };
+        var canopyGlassList = new List<ShaderMaterial>(5) { hoodMat, armourMat };
         SetGlass(reflector, 0.06f, true, 2);
+        if (reflector.MaterialOverride is ShaderMaterial reflMat)
+        {
+            canopyGlassList.Add(reflMat);
+        }
         if (root.FindChild("QuarterPanes", true, false) is MeshInstance3D quarter)
         {
-            weatherGlassList.Add(FighterCockpit.SetPassiveGlazing(quarter, passiveGlass, 0.019f, 0));
+            ShaderMaterial quarterMat = FighterCockpit.SetPassiveGlazing(quarter, passiveGlass, 0.014f, 0, glassMode: 0);
+            weatherGlassList.Add(quarterMat);
+            canopyGlassList.Add(quarterMat);
         }
         if (root.FindChild("GaugeGlazing", true, false) is MeshInstance3D gauges)
         {
-            FighterCockpit.SetPassiveGlazing(gauges, passiveGlass, 0.016f, 1);
+            canopyGlassList.Add(FighterCockpit.SetPassiveGlazing(gauges, passiveGlass, 0.010f, 1, glassMode: 2));
         }
         SetFinishes(structure);
         Node3D? hoodFrame = SpitfireCockpit.BindAnimatedControl(root, "CockpitHoodFrame", applyShowcaseFinishes: false);
@@ -230,7 +240,8 @@ internal sealed class SpitfireMk14Cockpit : IShowcaseHeroCockpit, IMirrorHostCoc
             new SpitfireCockpit.CanopyWeatherRig(
                 weatherGlassList.ToArray(),
                 new Vector3(eyeX, eyeY, eyeZ),
-                updatePassiveLightColor: true));
+                updatePassiveLightColor: true),
+            canopyGlassList.ToArray());
         if (mirrorPane is not null && mirrorViewport is not null)
         {
             SpitfireCockpit.MirrorGlassCorners(root, mirrorPane, cockpit._mirrorGlassCorners);
@@ -316,9 +327,23 @@ internal sealed class SpitfireMk14Cockpit : IShowcaseHeroCockpit, IMirrorHostCoc
         }
     }
 
+    private void SyncCanopyGlassAtmosphere()
+    {
+        int atmoRev = World.SkyAtmosphereModel.CurrentRevision;
+        if (_lastCanopyAtmosphereRevision != atmoRev)
+        {
+            _lastCanopyAtmosphereRevision = atmoRev;
+            for (int i = 0; i < _canopyGlassMaterials.Length; i++)
+            {
+                World.SkyAtmosphereApplier.ApplyToCanopyMaterial(_canopyGlassMaterials[i]);
+            }
+        }
+    }
+
     public void SyncAtmosphere()
     {
         _lightingRig.Update(World.SkyAtmosphereModel.Current.SunElevationDegrees);
+        SyncCanopyGlassAtmosphere();
         if (_mirrorViewport is not null && _mirrorCamera is not null && _cockpitActive && Root.Visible
             && !SpitfireCockpit.MirrorDisabledForDiagnostics)
         {
@@ -387,6 +412,7 @@ internal sealed class SpitfireMk14Cockpit : IShowcaseHeroCockpit, IMirrorHostCoc
     public void UpdateFrom(AircraftSimulator sim, double delta, Controls controls, double? trueHeadingDegrees)
     {
         _lightingRig.Update(World.SkyAtmosphereModel.Current.SunElevationDegrees);
+        SyncCanopyGlassAtmosphere();
         _weatherRig.Update(sim);
         // Use dynamic pressure rather than true airspeed; no pitot compressibility or instrument error.
         SetAngle("NeedleAirspeed", AirspeedAngle(

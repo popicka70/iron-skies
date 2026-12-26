@@ -52,11 +52,14 @@ void vertex() {
 }
 
 void fragment() {
-	// Balanced contact AO: recesses fall off naturally into shadow without crushing dawn panels.
-	float ao = mix(0.32, 1.0, smoothstep(0.22, 0.98, UV2.x));
-	float grime = 1.0 - smoothstep(0.42, 0.90, UV2.x);
+	// Grounded contact AO + cabin-enclosure height falloff: deep panel recesses and
+	// footwells drop into physical shadow without crushing dawn instrument legibility.
+	float ao_uv = mix(0.20, 1.0, smoothstep(0.16, 0.96, UV2.x));
+	float cabin_height = mix(0.68, 1.0, smoothstep(0.06, 0.76, local_pos.y));
+	float ao = clamp(ao_uv * cabin_height, 0.16, 1.0);
+	float grime = 1.0 - smoothstep(0.36, 0.88, UV2.x);
 	AO = ao;
-	AO_LIGHT_AFFECT = 0.36;
+	AO_LIGHT_AFFECT = 0.62;
 
 	// Godot cockpit local frame: X = starboard (+right), Y = up, Z = aft (-Z forward).
 	// Spatially authentic operational wear zones:
