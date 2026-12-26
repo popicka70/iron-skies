@@ -300,9 +300,11 @@ if ! wait_for_log "$srv1_log" "\[online-playlist-test\] phase=complete" 120; the
   exit 1
 fi
 
-# Wait briefly for both clients to receive the final defense-of-the-reich-1945 briefing, then let them finish.
+# Wait briefly for both clients to receive the final defense-of-the-reich-1945 briefing & logbook snapshot, then let them finish.
 wait_for_log "$owner1_log" "\[online-client\] briefing op=defense-of-the-reich-1945" 30 || true
+wait_for_log "$owner1_log" "\[online-logbook-client\] callsign=OwnerLead tag=RAF303 .* activeOp=defense-of-the-reich-1945" 30 || true
 wait_for_log "$player1_log" "\[online-client\] briefing op=defense-of-the-reich-1945" 30 || true
+wait_for_log "$player1_log" "\[online-logbook-client\] callsign=WingPlayer .* activeOp=defense-of-the-reich-1945" 30 || true
 wait "$owner1_pid" || true
 wait "$player1_pid" || true
 
@@ -445,7 +447,7 @@ must(
     "Run 1 missing [online-playlist] switched line for defense-of-the-reich-1945", srv1,
 )
 
-# 4. BOTH live connected clients received all 3 theatre briefings & dates over ENet!
+# 4. BOTH live connected clients received all 3 theatre briefings & dates AND decoded Packet 54 logbook snapshots over ENet!
 for label, clog in (("owner1", owner1), ("player1", player1)):
     for expected in (
         "[online-client] briefing op=battle-of-britain-1940",
@@ -456,6 +458,18 @@ for label, clog in (("owner1", owner1), ("player1", player1)):
         "date=19450315",
     ):
         must(expected in clog, f"{label} missing '{expected}' after live playlist rotation", clog)
+
+must(
+    "[online-logbook-client] callsign=OwnerLead tag=RAF303 sorties=1 score=50 leaderboard=2 playlistOps=6 activeOp=defense-of-the-reich-1945"
+    in owner1,
+    "Run 1 owner1 missing decoded [online-logbook-client] packet 54 snapshot with RAF303 tag, sorties=1, score=50, activeOp=defense-of-the-reich-1945",
+    owner1,
+)
+must(
+    re.search(r"\[online-logbook-client\] callsign=WingPlayer .* playlistOps=6 activeOp=defense-of-the-reich-1945", player1),
+    "Run 1 player1 missing decoded [online-logbook-client] packet 54 snapshot with playlistOps=6",
+    player1,
+)
 
 # 5. Clean SIGTERM flush + Server Run 2 lossless restart restore
 must(
@@ -477,6 +491,12 @@ must(
 must(
     "[online-client] briefing op=battle-of-britain-1940" in owner2,
     "Run 2 reconnected OwnerLead did not receive battle-of-britain-1940 briefing", owner2,
+)
+must(
+    "[online-logbook-client] callsign=OwnerLead tag=RAF303 sorties=1 score=50 leaderboard=2 playlistOps=6 activeOp=battle-of-britain-1940"
+    in owner2,
+    "Run 2 reconnected owner2 missing decoded [online-logbook-client] packet 54 snapshot with restored RAF303 tag & sorties=1",
+    owner2,
 )
 
 # 6. Privacy / zero raw email leak checks across ALL logs and persisted logbook binary

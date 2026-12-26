@@ -1,6 +1,6 @@
 # 0130 — Six-Theatre Operation Playlist (1940–1945) & OIDC Pilot Logbook
 
-**Status:** proposed
+**Status:** done
 **Updated:** 2026-12-26
 **Area:** multiplayer, mission, world, data, ui, tools, localization, docs
 
@@ -25,17 +25,23 @@ controls so players build lasting cross-session career records across all theatr
 
 ## Current state
 
-- All 47 flyable aircraft spanning 1940–1945 (RAF, USAAF, Luftwaffe, VVS), 49 structure regions
-  across Europe and North Africa (`Spec 0025`, `Spec 0051`–`0053`), 96 monthly ERA5 weather
-  presets + `WeatherSituations` (`Spec 0117`), and OIDC immutable player identity (`"{iss}|{sub}"`,
-  `ADR-0062` / `Spec 0125`) are already shipped.
-- Audit of existing catalog coverage across the 6 planned theatres:
-  - *Normandy Breakout (1944-06-20)*: 32 airfields, facilities `2001`/`2002`, AAA/radars `1004`/`1005`/`1012` (shipped in `Spec 0127`).
-  - *Battle of Britain (1940-08-15)*: 39 airfields (`raf-biggin-hill`, `raf-croydon`, `raf-hornchurch`, `raf-kenley`, `raf-manston`, `abbeville-drucat`, `be-koksijde-air-base`), facility `2006` (`london-battersea-power`), AAA/radars `1001`/`1002`/`1003`.
-  - *El Alamein (1942-10-23)*: 7 airfields (`airfield-el-alamein-lg104`, `el-daba`, `fuka`, `eg-gebel-el-basur-air-base`, `eg-inshas-air-base`, `eg-jiyanklis-air-base`); needs Western Desert strategic depots & AAA/radar sites.
-  - *Kursk / Belgorod Corridor (1943-07-10)*: only 5 Tier-3 airfields today in `airfields.json`; needs Tier-1/2 VVS & Luftwaffe operational airfields plus Eastern Front strategic depots & AAA/radar sites.
-  - *Ardennes Winter Offensive (1944-12-20)*: 17 airfields (`brussels-melsbroek`, `florennes`, `venlo-herongen`, `cologne-butzweilerhof`, `be-beauvechain-air-base`, `de-buchel-air-base`, `de-geilenkirchen-air-base`); needs Ardennes fuel/rail depots & flak sites.
-  - *Defense of the Reich — Ruhr & Rhine (1945-03-15)*: 9+ airfields (`cologne-butzweilerhof`, `venlo-herongen`, `volkel`, `nl-deelen-air-base`, `de-gutersloh-air-base`, plus Allied rear bases/air-spawn ingress gates), facilities `2003`/`2004`, AAA/radars `1007`–`1010`.
+- **Shipped (ADR-0063 Phase 4 complete):** All 6 historically dated WW2 theatre operations
+  (`battle-of-britain-1940`, `el-alamein-1942`, `kursk-belgorod-1943`, `normandy-breakout-1944`,
+  `ardennes-winter-1944`, `defense-of-the-reich-1945`) and `default-playlist.json` are authored,
+  validated in CI (`tools/check_online_operations.py` + `tests/python/test_online_operations.py`),
+  and playable on the standard Europe + North Africa world packs without new `.pck` releases.
+- Catalog fill shipped across all 6 theatres (`1,036` airfields verified by `check_airfields.py`
+  with 6 Kursk–Belgorod Tier-1/2 operational fields in `tools/airfields/regions/ukraine-russia.json`;
+  strategic facilities `2008`–`2014` in `strategic_facilities.json`; integrated AAA/EWR sites
+  `1013`–`1019` in `aaa_sites.json`).
+- Engine-free pure-.NET-10 `OnlinePilotLogbook` (zero NuGet dependencies; schema-versioned atomic
+  snapshot `ISLB` + IEEE CRC-32 WAL `LWAL`, coalescing background writer flushed on
+  `TreeExiting`/`SIGTERM`/`ProcessExit`), `OperationPlaylist`, additive wire packets
+  `TypeLogbookSnapshot = 54` & `TypeLogbookAction = 55` (`OnlineNetProtocol.Logbook.cs`),
+  `OidcAdminOp.NextOperation = 9` / `SwitchOperation = 10` (`OidcNetProtocol.cs`), Ready Room
+  **Logbook** tab (`ReadyRoomPanel.LogbookTab.cs`, `docs/media/ui/ready-room-logbook.png`),
+  Admin **Operation Rotation** controls (`InGameMenu.AdminPanel.cs`), and 29-locale translations
+  (`1,209` keys, `0` missing glyphs) are integrated and verified end-to-end.
 
 ## Requirements and constraints
 
@@ -62,67 +68,77 @@ controls so players build lasting cross-session career records across all theatr
 
 ## Plan
 
-1. [ ] **Theatre catalog gap-fill (`airfields.json`, `strategic_facilities.json`, `aaa_sites.json`):**
-       - Add historically dated Tier-1/2 Kursk/Belgorod operational airfields (re-running
-         `python3 tools/check_airfields.py` to verify DEM/water/OSM clearance and zero collisions).
-       - Add historically dated strategic depots/railyards and EWR/flak sites for El Alamein
-         (1942), Kursk/Belgorod (1943), and Ardennes (1944) to `strategic_facilities.json` and
-         `aaa_sites.json` (passing existing `check_licenses.py` and facility/AAA unit tests).
-2. [ ] **Author remaining 5 operations + default playlist (`game/assets/online_operations/`):**
-       - `battle-of-britain-1940.json` (`1940-08-15`, `spitfire-mk2a`/`hurricane-mk2b`/`wellington-bx`
-         vs `bf109-f2`/`bf110-g4`/`he111-h16`/`ju88-a4`/`ju87d`, Dover Chain Home vs Calais Freya).
-       - `el-alamein-1942.json` (`1942-10-23`, `hurricane-mk2b`/`spitfire-mk9`/`p47b`/`b25j`/`wellington-bx`/`c47`
-         vs `bf109-g6`/`ju87d`/`ju88-a4`/`he111-h16`/`ju52-3m`, `desert-clear` / `khamsin-dust` weather).
-       - `kursk-belgorod-1943.json` (`1943-07-10`, Soviet `yak1`/`yak9`/`la5fn`/`il2m3`/`pe2`/`p39q`/`po2`/`il4`
-         vs Axis `bf109-g6`/`fw190-a8`/`ju87d`/`hs129`/`he111-h16`/`ju88-a4`/`ju52-3m`).
-       - `ardennes-winter-1944.json` (`1944-12-20`, Allies `spitfire-mk9`/`tempest-v`/`p51d-25`/`p47d-25`/`typhoon-1b`/`p38j`/`a20g`/`b26b`/`c47`
-         vs Axis `bf109-g6`/`bf109-k4`/`fw190-a8`/`fw190-d9`/`me262-a1a`/`ar234-b2`/`ju88-a4`/`ju52-3m`, winter snow/low-ceiling weather).
-       - `defense-of-the-reich-1945.json` (`1945-03-15`, Allies `spitfire-mk14`/`tempest-v`/`p51d-25`/`p47d-25`/`mosquito-fb6`/`b17g`/`b24j`/`lancaster-b1`/`halifax-b3`
-         with high-altitude heavy-bomber ingress gates vs Axis `me262-a1a`/`me163-b1a`/`ar234-b2`/`bf109-k4`/`fw190-d9`/`bf110-g4`, Ruhr flak/refinery/factory belt).
-       - `default-playlist.json` ordering all 6 operations cleanly.
-3. [ ] **Automated operation validator (`tools/check_online_operations.py` + `tests/python/test_online_operations.py`):**
-       - Validate JSON schema, AO bounds, `MissionDate` airfield/facility/AAA activity, aircraft &
-         loadout existence, weather preset validity, supply-link referential integrity, and balanced
-         coalition spawn slots across all shipped operations.
-4. [ ] **OIDC Pilot & Squadron Logbook (`src/IronSkies.FlightModel/Online/OnlinePilotLogbook.cs`):**
-       - Persist per-pilot career and per-operation stats in `/data/campaign.sqlite` keyed by
-         OIDC `"{iss}|{sub}"`: display callsign, optional squadron tag (`1..6` chars), sorties,
-         RTB count & rate, flight seconds, air/ground/maritime/strategic kills, supply kg delivered,
-         sectors captured, and per-aircraft breakdown.
-       - Add additive logbook query/summary payload inside `OnlineNetProtocol` (`TypeRosterUpdate`
-         extension or `TypeLogbookSnapshot = 53` if > 4 KB) with strict DoS length caps and zero
-         email exposure.
-       - Add unit tests for OIDC logbook persistence, anonymous-mode session-only isolation,
-         squadron tag sanitization, and leaderboard ranking.
-5. [ ] **Ready Room Logbook Tab, Admin Operation Rotation & 29 Locales:**
-       - Add a **Pilot Logbook & Leaderboard** tab to `ReadyRoomPanel` (career summary, per-aircraft
-         table, theatre leaderboard, editable squadron tag).
-       - Extend `InGameMenu.AdminPanel` / `OidcAdminOp` with Owner/Admin **Next Operation** and
-         **Switch Operation** controls so operators rotate theatres in-game with zero SSH.
-       - Translate all 6 operation titles/briefings and Logbook/Admin rotation keys across all
-         29 locales (`tools/check_locales.py`), capture 1280×720 UI screenshots, and update
-         `docs/multiplayer.md`, `docs/dedicated-server.md`, `docs/ui.md`, `docs/ROADMAP.md`, and
-         `docs/wiki/multiplayer-and-globe.md`.
-6. [ ] **End-to-end playlist & logbook verification (`tools/net_online_playlist_test.sh`):**
-       - Boot server with `--operation-playlist default-playlist.json` + OIDC auth, fly/complete
-         sorties, trigger Owner admin operation rotation across theatres, restart server, and
-         verify OIDC-keyed logbook persistence and clean theatre switching.
+1. [x] **Theatre catalog gap-fill (`airfields.json`, `strategic_facilities.json`, `aaa_sites.json`):**
+       - Added 6 historically dated Tier-1/2 Kursk–Belgorod operational airfields
+         (`kursk-vostochny`, `oboyan-steppe`, `shchigry-field`, `korocha-steppe`,
+         `belgorod-mikoyanovka`, `kharkiv-rogan`) in `tools/airfields/regions/ukraine-russia.json`
+         -> `game/assets/airfields/airfields.json` (`1,036` airfields, `check_airfields.py --landmarks --water`
+         and `build_airfield_catalog.py --check` PASS with `0` errors).
+       - Added historically dated strategic depots/railyards (`2008`–`2014`) and EWR/flak sites
+         (`1013`–`1019`) for El Alamein (1942), Kursk/Belgorod (1943), and Ardennes (1944) to
+         `strategic_facilities.json` and `aaa_sites.json`, registered in `docs/assets-and-licensing.md`.
+2. [x] **Author remaining 5 operations + default playlist (`game/assets/online_operations/`):**
+       - `battle-of-britain-1940.json` (`1940-08-15`, `08-postfront-convective-streets`, 10 airfields, 11 targets).
+       - `el-alamein-1942.json` (`1942-10-23`, `desert-clear`, 8 airfields, 10 targets).
+       - `kursk-belgorod-1943.json` (`1943-07-10`, `07-fair-cumulus-cloud-streets`, 10 airfields, 10 targets).
+       - `ardennes-winter-1944.json` (`1944-12-20`, `12-continental-freezing-fog`, 10 airfields, 10 targets).
+       - `defense-of-the-reich-1945.json` (`1945-03-15`, `03-continental-spring-high`, 10 airfields, 14 targets).
+       - `default-playlist.json` ordering all 6 operations cleanly (`loop: true`).
+3. [x] **Automated operation validator (`tools/check_online_operations.py` + `tests/python/test_online_operations.py`):**
+       - Validates JSON schema, AO bounds, `MissionDate` airfield/facility/AAA activity, aircraft &
+         loadout existence, weather preset validity, supply-link referential integrity, playlist
+         ordering, and balanced coalition spawn slots (`19/19` Python unit tests PASS).
+4. [x] **OIDC Pilot & Squadron Logbook (`src/IronSkies.FlightModel/Online/OnlinePilotLogbook.cs`, `OperationPlaylist.cs`, `OnlineNetProtocol.Logbook.cs`):**
+       - Implemented zero-NuGet pure-.NET-10 `OnlinePilotLogbook` persisting per-pilot career and
+         per-operation stats in `<campaign-db>.logbook` (or `--logbook-db`) via schema-versioned
+         atomic snapshot (`ISLB`) + IEEE CRC-32 WAL (`LWAL`) keyed strictly by OIDC `"{iss}|{sub}"`
+         (matching `Spec 0129` `OnlineCampaignStore` architecture with zero external SQLite NuGet
+         dependency): display callsign, optional squadron tag (`1..6` `[A-Z0-9]`), sorties, RTB
+         count & rate, flight seconds, air/ground/maritime/strategic kills, supply kg delivered,
+         sectors captured, ADR-0038 friendly-fire anti-padding (`-250` score, zero kill inflation),
+         and per-aircraft breakdown.
+       - Added standalone additive Channel 0 packets `TypeLogbookSnapshot = 54` and
+         `TypeLogbookAction = 55` (`OnlineNetProtocol.Logbook.cs`) with strict DoS length caps and
+         zero email/raw-`sub` exposure, plus `OidcAdminOp.NextOperation = 9` / `SwitchOperation = 10`
+         (`OidcNetProtocol.cs`) and `OnlineLogbookAndPlaylistTests.cs` unit suite.
+5. [x] **Ready Room Logbook Tab, Admin Operation Rotation & 29 Locales:**
+       - Added **Logbook** tab (`ReadyRoomPanel.LogbookTab.cs`, dynamic rows excluded from
+         `_scaledControls`) displaying OIDC Career vs Session-Only badge, `All Operations` /
+         `Current Operation` filter, editable OIDC `[TAG]`, 10 career stat cards, Per-Aircraft
+         Breakdown, and Theatre Leaderboard; captured & verified `1280×720`
+         `docs/media/ui/ready-room-logbook.png`.
+       - Extended `InGameMenu.AdminPanel.cs` & `NetworkServer.OnlineLogbook.cs` with Owner/Admin
+         **Operation Rotation** (**Next Operation** and **Switch Operation**) for zero-SSH live
+         theatre switching without dropping ENet/OIDC sessions.
+       - Translated all 6 operation titles/briefings and Logbook/Admin rotation keys across all
+         29 locales (`1,209` keys, `0` missing glyphs) and updated `docs/multiplayer.md`,
+         `docs/dedicated-server.md`, `docs/ui.md`, `docs/ROADMAP.md`, `docs/specs/README.md`,
+         `docs/assets-and-licensing.md`, and `docs/wiki/multiplayer-and-globe.md`.
+6. [x] **End-to-end playlist & logbook verification (`tools/net_online_playlist_test.sh`):**
+       - Boots server with `--operation-playlist default-playlist.json` + OIDC auth, verifies
+         fail-closed invalid playlist and `--operation kursk-belgorod-1943` start override, flies
+         & completes a real `spitfire-mk2a` RTB sortie, tests `RAF303` tag update + invalid-tag
+         rejection + FF anti-padding (`airKills=0`, `score=-250`), enforces RBAC `AccessDenied`
+         vs Owner live theatre rotation (`BoB 1940 -> El Alamein 1942 -> Defense of the Reich 1945`)
+         broadcast to 2 live clients, verifies client Packet `54` decode (`[online-logbook-client]`),
+         clean `SIGTERM` flush -> Run 2 lossless restart restore, and zero email/raw-`sub` leaks.
 
 ## Acceptance and verification
 
-- [ ] `python3 tools/check_online_operations.py` passes with 0 errors across all 6 operations and
+- [x] `python3 tools/check_online_operations.py` passes with 0 errors across all 6 operations and
       `default-playlist.json`.
-- [ ] `python3 tools/check_airfields.py` passes after any Kursk/Belgorod airfield additions.
-- [ ] `./tools/net_online_playlist_test.sh` passes end-to-end (OIDC logbook persistence across
-      restart + admin theatre rotation across operations).
-- [ ] `python3 tools/check_locales.py` reports 29 locales, 0 missing glyphs;
+- [x] `python3 tools/check_airfields.py --landmarks --water` passes after Kursk–Belgorod airfield
+      additions (`1,036` airfields, `440` landmarks, `0` errors).
+- [x] `./tools/net_online_playlist_test.sh 7865` passes end-to-end (OIDC logbook persistence across
+      restart + client Packet `54` decode + admin theatre rotation across operations).
+- [x] `python3 tools/check_locales.py` reports 29 locales (`1,209` keys), `0` missing glyphs;
       `./tools/run_gates.sh --changed origin/main --jobs 4` reports `GATE PASSED`.
 
 ```bash
 python3 tools/check_online_operations.py
-python3 tools/check_airfields.py
+python3 tools/check_airfields.py --landmarks --water
 python3 -m unittest tests/python/test_online_operations.py -v
-dotnet test tests/IronSkies.FlightModel.Tests -c Release --filter "FullyQualifiedName~Online"
+dotnet test tests/IronSkies.FlightModel.Tests -c Release --filter "FullyQualifiedName~Online|FullyQualifiedName~Oidc"
 python3 tools/check_locales.py
 ./tools/net_online_playlist_test.sh 7865
 ./tools/run_gates.sh --changed origin/main --jobs 4
@@ -130,22 +146,31 @@ python3 tools/check_locales.py
 
 ## Risks and decisions
 
-- **Eastern Front Kursk airfield density:** Adding Tier-1/2 Kursk/Belgorod fields must follow
-  `ADR-0022` sourcing (open historical coordinates, zero proprietary data, attribution recorded in
-  `docs/assets-and-licensing.md`) and pass `tools/check_airfields.py` DEM/water checks.
-- **Heavy-bomber pack compatibility on `--globe`:** Every operation in the 6-theatre playlist MUST
-  work on the standard server pack profile (`deploy/server/setup.sh`, 23.49 GiB Europe + North
-  Africa packs) without requiring new `.pck` releases (`ADR-0028`).
-- **Leaderboard stat-padding / friendly fire:** Friendly kills MUST NOT increment pilot kills or
-  coalition score (deducting team-kill penalty instead), consistent with always-on physical
-  friendly fire (`ADR-0038` / `Spec 0071`).
+- **Zero-NuGet pure-.NET-10 logbook persistence (`ISLB` + `LWAL`):** Following `Spec 0129`
+  `OnlineCampaignStore`, `OnlinePilotLogbook` uses a self-contained schema-versioned atomic
+  snapshot (`ISLB`) + IEEE CRC-32 WAL (`LWAL`) file (`--logbook-db` or default
+  `<campaign-db>.logbook`, e.g. `/data/campaign.db.logbook`) instead of pulling a native SQLite
+  NuGet dependency into the engine-free core. Coalesced background checkpoints keep main-thread
+  enqueue sub-millisecond and flush cleanly on `TreeExiting`/`SIGTERM`/`ProcessExit`.
+- **Single-field scoreboard baseline advancement:** `NetworkServer.OnlineLogbook.cs` uses
+  `AdvanceSyncedScoreboardCounter` to advance only the single recorded kill counter (clamped to
+  scoreboard totals) rather than overwriting all scoreboard fields on direct kills or non-FF
+  strategic hits, preventing same-tick sibling kills from ever being clobbered.
+- **Eastern Front Kursk airfield density:** The 6 Kursk–Belgorod fields follow `ADR-0022` sourcing
+  (Wikidata CC0 / OurAirports PD / OSM ODbL coordinates, attributed in `docs/assets-and-licensing.md`)
+  and pass `tools/check_airfields.py --landmarks --water` with `0` errors.
+- **Heavy-bomber pack compatibility on `--globe`:** All 6 operations run on the standard server
+  pack profile (`deploy/server/setup.sh`, Europe + North Africa packs) without requiring new `.pck`
+  releases (`ADR-0028`).
+- **Leaderboard stat-padding / friendly fire:** Friendly kills and friendly strategic hits never
+  increment pilot kills or coalition score (`FriendlyFireKills++`, `-250` score penalty, negative
+  totals allowed), consistent with always-on physical friendly fire (`ADR-0038` / `Spec 0071`).
 
 ## Remaining work
 
-Depends on [Spec 0127](0127-online-theatre-operations-and-ready-room.md),
-[Spec 0128](0128-online-living-ai-tasks-and-gci.md), and
-[Spec 0129](0129-online-logistics-and-dynamic-front.md).
+None — shipped.
 
 ## Changelog
 
 - 2026-12-26 — initial spec drafted from accepted [ADR-0063](../adr/0063-online-server-gameplay-content.md) (Phase 4).
+- 2026-12-26 — integrated Phase 4 on `feature/0130-playlist-oidc-logbook`: 6-theatre WW2 playlist (`default-playlist.json`), Kursk/desert/Ardennes catalog fill (`1,036` airfields, facilities `2008`–`2014`, AAA/EWR `1013`–`1019`), zero-NuGet pure-.NET-10 `OnlinePilotLogbook` (`ISLB`/`LWAL`, `"{iss}|{sub}"`), `TypeLogbookSnapshot = 54`/`TypeLogbookAction = 55`, `OidcAdminOp` `9`/`10`, Ready Room **Logbook** tab (`1280×720` `ready-room-logbook.png`), Admin **Operation Rotation**, `29` locales (`1,209` keys, `0` missing glyphs), and full static/E2E/merge-gate verification.

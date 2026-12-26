@@ -320,7 +320,7 @@ public sealed partial class NetworkServer
         string acId = ResolveOnlineLogbookAircraftId(peerId);
 
         _onlineLogbook.RecordKill(key, callsign, opId, acId, kind, isFriendlyFire);
-        MarkScoreboardBaselineSynced(peerId);
+        AdvanceSyncedScoreboardCounter(peerId, kind, isFriendlyFire);
         EnqueueOnlineLogbookCheckpointIfPersistent(key);
     }
 
@@ -332,7 +332,8 @@ public sealed partial class NetworkServer
         string opId = _onlineDirector.Operation.Id;
 
         _onlineLogbook.RecordStrategicHit(key, callsign, opId, destroyed, isFriendlyFire);
-        MarkScoreboardBaselineSynced(peerId);
+        if (isFriendlyFire)
+            AdvanceSyncedScoreboardCounter(peerId, killKind: null, isFriendlyFire: true);
         EnqueueOnlineLogbookCheckpointIfPersistent(key);
     }
 
@@ -359,18 +360,35 @@ public sealed partial class NetworkServer
             EnqueueOnlineLogbookCheckpointIfPersistent(key);
     }
 
-    private void MarkScoreboardBaselineSynced(long peerId)
+    /// <summary>
+    /// Advances only the single scoreboard baseline counter corresponding to a kill already
+    /// recorded directly in <see cref="_onlineLogbook"/>, clamped to the current scoreboard total,
+    /// so same-tick pending deltas in sibling (or same) categories are never clobbered.
+    /// </summary>
+    private void AdvanceSyncedScoreboardCounter(long peerId, PilotKillKind? killKind, bool isFriendlyFire)
     {
         if (_onlineDirector is null) return;
-        if (_onlineDirector.Scoreboard.TryGetPeerStats(peerId, out OnlinePeerStats stats))
+        if (!_onlineDirector.Scoreboard.TryGetPeerStats(peerId, out OnlinePeerStats stats)) return;
+
+        _logbookSyncedStats.TryGetValue(peerId, out SyncedPeerScoreboard prev);
+        if (isFriendlyFire)
         {
-            _logbookSyncedStats[peerId] = new SyncedPeerScoreboard
-            {
-                AirKills = stats.AirKills,
-                GroundKills = stats.GroundKills,
-                FriendlyFireKills = stats.FriendlyFireKills,
-            };
+            prev.FriendlyFireKills = Math.Min(prev.FriendlyFireKills + 1, stats.FriendlyFireKills);
         }
+        else if (killKind == PilotKillKind.Air)
+        {
+            prev.AirKills = Math.Min(prev.AirKills + 1, stats.AirKills);
+        }
+        else if (killKind == PilotKillKind.Ground)
+        {
+            prev.GroundKills = Math.Min(prev.GroundKills + 1, stats.GroundKills);
+        }
+        else
+        {
+            return;
+        }
+
+        _logbookSyncedStats[peerId] = prev;
     }
 
     private void SyncAllOnlineScoreboardDeltasToLogbook()
