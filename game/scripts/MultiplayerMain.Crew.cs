@@ -592,6 +592,7 @@ public sealed partial class MultiplayerMain : Node3D
 
         FlightTelemetry tel = _localSim.Telemetry;
         _mpPlayerGunner.SetFlightEnvironment(tel.DynamicPressurePa, tel.SpeedMs, tel.LoadFactorG);
+        _mpPlayerGunner.GearPosition = _localSim.GearPosition;
         _mpPlayerGunner.Step(
             _localSim.State.Orientation, _localSim.State.Position, _localSim.State.VelocityEnu, _ground, PhysicsDt);
         SyncMpPredictedGunnerAudioCues();

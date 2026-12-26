@@ -210,6 +210,42 @@ public sealed class GunPlacementAndMuzzleTests
         Assert.Equal(radio.Gun.Ammo, gunner.MountAmmo(0));
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void B24jBall_FiresOnlyWithTheGearUp(bool manual)
+    {
+        GunMountDefinition[] mounts = GunnerLoader.LoadFromDirectory(AircraftDir("b24j"));
+        // The top turret is fixed: the gear does not matter to it.
+        foreach ((string name, double gear, bool fires) in new[]
+        {
+            ("ball", 0.0, true), ("ball", 0.5, false), ("ball", 1.0, false), ("top", 1.0, true),
+        })
+        {
+            GunMountDefinition mount = mounts.Single(m => m.Name == name);
+            double side = name == "ball" ? -1.0 : 1.0;
+            var gunner = new GunnerSystem(new[] { mount }, randomSeed: 777) { GearPosition = gear };
+            if (manual)
+            {
+                gunner.TakeManualControl(0);
+                gunner.SetManualAim(0, 90.0, 45.0 * side, trigger: true);
+            }
+            else
+            {
+                gunner.AddTarget(new DamageTarget { Position = new Vec3(0.0, -250.0, 1000.0 + 250.0 * side), Radius = 5.0 });
+            }
+
+            Quat level = Quat.FromAxisAngle(Vec3.UnitX, DeterministicMath.Pi);
+            for (int i = 0; i < 240 * 10; i++)
+            {
+                gunner.Step(level, new Vec3(0.0, 0.0, 1000.0), Vec3.Zero, FlatGround.Instance, 1.0 / 240.0);
+            }
+
+            Assert.Equal(fires, gunner.MountFiredCount(0) > 0);
+            Assert.Equal(!fires, gunner.GetMountTelemetry(0).IsCutout);
+        }
+    }
+
     [Fact]
     public void B24jBallTurretAndA20gTurrets_LoadRetractNodeAndModeledMounts()
     {

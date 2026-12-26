@@ -584,6 +584,7 @@ public partial class Main : Node3D
         // Pre-settle turret kinematics cleanly so live GPU screenshots at tick N show the exact requested pose.
         if (_sim is not null && _ground is not null)
         {
+            _playerGunner.GearPosition = _sim.GearPosition;
             for (int step = 0; step < 240 * 8; step++)
             {
                 _playerGunner.Step(_sim.State.Orientation, _sim.State.Position, _sim.State.VelocityEnu, _ground, PhysicsDt);
