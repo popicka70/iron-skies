@@ -20,6 +20,7 @@ namespace IronSkies.Game.Net;
 public sealed record OnlineOpsServerConfig
 {
     public required IReadOnlyList<OperationDefinition> Operations { get; init; }
+    public OperationPlaylist? Playlist { get; init; }
     public bool LoopPlaylist { get; init; } = true;
     public int MaxCoalitionImbalance { get; init; } = CoalitionPlaneset.DefaultMaxImbalance;
     public double SideSwitchCooldownSeconds { get; init; } = CoalitionPlaneset.DefaultSideSwitchCooldownSeconds;
@@ -29,9 +30,14 @@ public sealed record OnlineOpsServerConfig
     public int TestSeadSiteId { get; init; }
     public OnlineCampaignMode CampaignMode { get; init; } = OnlineCampaignMode.Rotating;
     public string? CampaignDbPath { get; init; }
+    public string? LogbookDbPath { get; init; }
     public bool TestCampaignScenario { get; init; }
+    public bool TestPlaylistScenario { get; init; }
     public MissionDate? RestoredMissionDate { get; init; }
     public ulong? RestoredWeatherSeed { get; init; }
+
+    public OperationDefinition InitialOperation =>
+        Operations[Playlist is { CurrentIndex: >= 0 } p && p.CurrentIndex < Operations.Count ? p.CurrentIndex : 0];
 }
 
 public sealed partial class NetworkServer
@@ -121,12 +127,8 @@ public sealed partial class NetworkServer
         try
         {
             AirfieldCatalog catalog = OnlineOpsConfig.AirfieldCatalog ?? Airfield.LoadCatalog();
-            _onlineDirector = new OnlineMissionDirector(
-                OnlineOpsConfig.Operations,
-                OnlineOpsConfig.LoopPlaylist,
-                catalog,
-                OnlineOpsConfig.MaxCoalitionImbalance,
-                OnlineOpsConfig.SideSwitchCooldownSeconds);
+            _onlineDirector = InitOnlinePlaylistDirector(catalog);
+            InitOnlineLogbook();
             return true;
         }
         catch (Exception ex)
@@ -141,6 +143,7 @@ public sealed partial class NetworkServer
     {
         if (_onlineDirector is null) return;
         InitOnlineLogistics();
+        StartOnlineLogbookSession();
         LogOnlineOpsActive(_onlineDirector);
         InitOnlineAiSystems();
         _onlineDirector.ClearBroadcastDirtyFlags();
@@ -172,6 +175,7 @@ public sealed partial class NetworkServer
 
         TickOnlineAiDirector(delta);
         TickOnlineLogistics(delta);
+        if (TickOnlineLogbook(delta)) return;
         _onlineBriefingRefreshAccum += delta;
         double interval = _onlineDirector.InDebrief ? DebriefRefreshIntervalSeconds : BriefingRefreshIntervalSeconds;
         bool forceBriefing = _onlineLobbyPeers.Count > 0 && _onlineBriefingRefreshAccum >= interval;
@@ -196,6 +200,7 @@ public sealed partial class NetworkServer
             RemoteIp = pending.RemoteIp,
         };
         _onlineDirector.RegisterPeer(peerId, callsign, identityKey);
+        OnOnlineLogbookPeerJoined(peerId, callsign);
 
         SendSessionWeatherAndTime(peerId);
         SendDestructionCompatToPeer(peerId);
@@ -212,7 +217,11 @@ public sealed partial class NetworkServer
 
     private bool TryHandleOnlineOpsPacket(long peerId, byte[] packet)
     {
-        if (_onlineDirector is null || packet.Length == 0 || !OnlineNetProtocol.IsOnlineOpsPacket(packet[0]))
+        if (_onlineDirector is null || packet.Length == 0)
+            return false;
+        if (OnlineLogbookNetProtocol.IsLogbookPacket(packet[0]))
+            return TryHandleOnlineLogbookPacket(peerId, packet);
+        if (!OnlineNetProtocol.IsOnlineOpsPacket(packet[0]))
             return false;
         if (packet[0] != OnlineNetProtocol.TypeSortieRequest || !_onlineLobbyPeers.ContainsKey(peerId))
             return true;
@@ -469,10 +478,15 @@ public sealed partial class NetworkServer
 
         TryCompleteOnlineAirfieldResupply(peerId, player, landingAfId, verifiedFriendlyRtb);
 
+        string activeAircraftId = _onlineLobbyPeers.TryGetValue(peerId, out OnlineLobbyPeer? finishLobby)
+            ? finishLobby.ActiveAircraftId
+            : player.Definition.Id;
         director.RequestSortie(
             peerId, request, out OnlineSortieResultPacket debrief, out _,
             verifiedFriendlyRtb: verifiedFriendlyRtb,
             verifiedLandingAirfieldId: verifiedFriendlyRtb ? landingAfId : null);
+        RecordOnlineLogbookSortie(
+            peerId, activeAircraftId, debrief.OutcomeKind == SortieOutcomeKind.Rtb, debrief.DurationSeconds);
         NotifyOnlineTaskPeerSortieEnded(
             peerId, verifiedFriendlyRtb ? SortieOutcomeKind.Rtb : SortieOutcomeKind.Aborted, verifiedFriendlyRtb);
 
@@ -482,7 +496,11 @@ public sealed partial class NetworkServer
     private void HandleOnlineReturnToReadyRoom(long peerId, OnlineSortieRequestPacket request)
     {
         if (!_players.ContainsKey(peerId)) return;
+        string activeAircraftId = _onlineLobbyPeers.TryGetValue(peerId, out OnlineLobbyPeer? retLobby)
+            ? retLobby.ActiveAircraftId
+            : string.Empty;
         _onlineDirector!.RequestSortie(peerId, request, out OnlineSortieResultPacket debrief, out _);
+        RecordOnlineLogbookSortie(peerId, activeAircraftId, rtb: false, debrief.DurationSeconds);
         NotifyOnlineTaskPeerSortieEnded(peerId, SortieOutcomeKind.Aborted, verifiedFriendlyLanding: false);
         CompleteFlightToReadyRoom(peerId, debrief);
     }
@@ -494,6 +512,7 @@ public sealed partial class NetworkServer
         GD.Print(FormattableString.Invariant(
             $"[online-ops] peer={peerId} debrief outcome={debrief.OutcomeKind} rtb_refund={debrief.RtbAirframeReturned} score={debrief.ScoreDelta}"));
         FlushOnlineOpsBroadcasts(forceBriefing: false);
+        BroadcastOnlineLogbookSnapshots();
     }
 
     private bool RemoveFlightPlayerKeepSession(long peerId, out ServerPlayer? removed)
@@ -537,10 +556,14 @@ public sealed partial class NetworkServer
     {
         if (_players.TryGetValue(peerId, out ServerPlayer? activePlayer))
             CleanupHumanFromOnlineAiTargets(activePlayer.Id);
-        if (_onlineDirector is null || !_onlineLobbyPeers.Remove(peerId)) return;
+        if (_onlineDirector is null || !_onlineLobbyPeers.Remove(peerId, out OnlineLobbyPeer? removedLobby)) return;
 
         if (_onlineDirector.Scoreboard.IsPeerInFlight(peerId))
-            _onlineDirector.FinishSortie(peerId, SortieOutcomeKind.Aborted, landingAirfieldId: null, out _);
+        {
+            _onlineDirector.FinishSortie(peerId, SortieOutcomeKind.Aborted, landingAirfieldId: null, out OnlineSortieResultPacket dcDebrief);
+            RecordOnlineLogbookSortie(peerId, removedLobby.ActiveAircraftId, rtb: false, dcDebrief.DurationSeconds);
+        }
+        OnOnlineLogbookPeerDisconnected(peerId);
         NotifyOnlineTaskPeerSortieEnded(peerId, SortieOutcomeKind.Aborted, verifiedFriendlyLanding: false);
 
         _onlineDirector.UnregisterPeer(peerId);
@@ -576,8 +599,19 @@ public sealed partial class NetworkServer
         for (int i = 0; i < _onlineLostScratch.Count; i++)
         {
             var (peerId, outcome, killerPeerId) = _onlineLostScratch[i];
-            if (killerPeerId != 0) _onlineDirector.RecordAirKill(killerPeerId, peerId);
+            if (killerPeerId != 0)
+            {
+                int killerCol = _onlineDirector.Planeset.GetPeerCoalitionIndex(killerPeerId);
+                int victimCol = _onlineDirector.Planeset.GetPeerCoalitionIndex(peerId);
+                bool friendlyFire = killerPeerId == peerId || (killerCol >= 0 && killerCol == victimCol);
+                _onlineDirector.RecordAirKill(killerPeerId, peerId);
+                RecordOnlineLogbookKill(killerPeerId, PilotKillKind.Air, friendlyFire);
+            }
+            string activeAc = _onlineLobbyPeers.TryGetValue(peerId, out OnlineLobbyPeer? lostLobby)
+                ? lostLobby.ActiveAircraftId
+                : string.Empty;
             _onlineDirector.FinishSortie(peerId, outcome, landingAirfieldId: null, out OnlineSortieResultPacket debrief);
+            RecordOnlineLogbookSortie(peerId, activeAc, rtb: false, debrief.DurationSeconds);
             NotifyOnlineTaskPeerSortieEnded(peerId, outcome, verifiedFriendlyLanding: false);
             CompleteFlightToReadyRoom(peerId, debrief);
         }
@@ -597,40 +631,7 @@ public sealed partial class NetworkServer
         }
     }
 
-    private void RotateOnlineOperation()
-    {
-        OnlineMissionDirector director = _onlineDirector!;
-
-        // Return any airborne pilots cleanly to Ready Room without dropping ENet or OIDC sessions.
-        _onlineRotatePeersScratch.Clear();
-        foreach (long peerId in _players.Keys) _onlineRotatePeersScratch.Add(peerId);
-
-        for (int i = 0; i < _onlineRotatePeersScratch.Count; i++)
-        {
-            long peerId = _onlineRotatePeersScratch[i];
-            director.FinishSortie(peerId, SortieOutcomeKind.Aborted, landingAirfieldId: null, out OnlineSortieResultPacket debrief);
-            RemoveFlightPlayerKeepSession(peerId, out _);
-            SendOnlineSortieResult(peerId, debrief);
-            GD.Print(FormattableString.Invariant(
-                $"[online-ops] peer={peerId} debrief outcome={debrief.OutcomeKind} rtb_refund={debrief.RtbAirframeReturned} score={debrief.ScoreDelta}"));
-        }
-
-        OperationDefinition nextOp = director.RotateToNextOperation();
-        _weather = ResolveOperationWeather(nextOp, out _weatherSeed);
-        _timeOfDayUtcHours = nextOp.UtcStartHour;
-        _dayOfYear = nextOp.MissionDate.DayOfYear;
-        _missionDatePacked = nextOp.MissionDate.Packed;
-        _onlineBriefingRefreshAccum = 0.0;
-        ResetLivingWorldForOperationRotation();
-        ResetOnlineLogisticsForRotation();
-        ResetOnlineAiSystemsForRotation();
-
-        foreach (long peerId in _onlineLobbyPeers.Keys) SendSessionWeatherAndTime(peerId);
-
-        GD.Print($"[online-ops] rotated op={nextOp.Id}");
-        LogOnlineOpsActive(director);
-        FlushOnlineOpsBroadcasts(forceBriefing: true);
-    }
+    private void RotateOnlineOperation() => RotateOnlineOperationFromPlaylist();
 
     private AaaFaction GetOnlineOpsAaaFaction(long peerId)
     {
@@ -644,15 +645,52 @@ public sealed partial class NetworkServer
         int facilityId, double health01, long attackerPeerId, ulong componentMask = 0UL)
     {
         if (_onlineDirector is null) return;
+        bool wasDestroyed = false;
+        int ownerCol = -1;
+        if (attackerPeerId != 0 && facilityId > 0)
+        {
+            ReadOnlySpan<StaticTargetState> before = _onlineDirector.StaticTargets;
+            for (int i = 0; i < before.Length; i++)
+                if (before[i].FacilityId == facilityId) { wasDestroyed = before[i].Destroyed; ownerCol = before[i].OwnerCoalitionIndex; break; }
+        }
         bool dirChanged = _onlineDirector.ApplyFacilityHealth(facilityId, health01, attackerPeerId);
+        if (dirChanged && attackerPeerId != 0 && facilityId > 0)
+        {
+            bool nowDestroyed = false;
+            ReadOnlySpan<StaticTargetState> after = _onlineDirector.StaticTargets;
+            for (int i = 0; i < after.Length; i++)
+                if (after[i].FacilityId == facilityId) { nowDestroyed = after[i].Destroyed; break; }
+            int atkCol = _onlineDirector.Planeset.GetPeerCoalitionIndex(attackerPeerId);
+            RecordOnlineLogbookStrategicHit(attackerPeerId, !wasDestroyed && nowDestroyed, atkCol >= 0 && atkCol == ownerCol);
+        }
         bool logChanged = OnOnlineLogisticsFacilityHealthChanged(facilityId, health01, componentMask);
         if (dirChanged || logChanged) FlushOnlineOpsBroadcasts(forceBriefing: false);
     }
 
     private void OnLivingWorldAaaSiteHealthChanged(int aaaSiteId, double health01, long attackerPeerId)
     {
-        if (_onlineDirector is not null && _onlineDirector.ApplyAaaSiteHealth(aaaSiteId, health01, attackerPeerId))
+        if (_onlineDirector is null) return;
+        bool wasDestroyed = false;
+        int ownerCol = -1;
+        if (attackerPeerId != 0 && aaaSiteId > 0)
         {
+            ReadOnlySpan<StaticTargetState> before = _onlineDirector.StaticTargets;
+            for (int i = 0; i < before.Length; i++)
+                if (before[i].Kind == StaticTargetKind.AaaRadar && before[i].AaaSiteId == aaaSiteId)
+                { wasDestroyed = before[i].Destroyed; ownerCol = before[i].OwnerCoalitionIndex; break; }
+        }
+        if (_onlineDirector.ApplyAaaSiteHealth(aaaSiteId, health01, attackerPeerId))
+        {
+            if (attackerPeerId != 0 && aaaSiteId > 0)
+            {
+                bool nowDestroyed = false;
+                ReadOnlySpan<StaticTargetState> after = _onlineDirector.StaticTargets;
+                for (int i = 0; i < after.Length; i++)
+                    if (after[i].Kind == StaticTargetKind.AaaRadar && after[i].AaaSiteId == aaaSiteId)
+                    { nowDestroyed = after[i].Destroyed; break; }
+                int atkCol = _onlineDirector.Planeset.GetPeerCoalitionIndex(attackerPeerId);
+                RecordOnlineLogbookStrategicHit(attackerPeerId, !wasDestroyed && nowDestroyed, atkCol >= 0 && atkCol == ownerCol);
+            }
             SyncOnlineLogisticsFromDirectorImmediate();
             FlushOnlineOpsBroadcasts(forceBriefing: false);
         }
@@ -702,8 +740,16 @@ public sealed partial class NetworkServer
             hitTargetKind = hit.Kind;
             if (hit.FacilityId <= 0 && hit.Kind != StaticTargetKind.AaaRadar)
             {
+                bool wasDestroyed = hit.Destroyed;
+                int ownerCol = hit.OwnerCoalitionIndex;
                 double damageDelta01 = DeterministicMath.Clamp(det.ExplosiveKg / 400.0, 0.02, 1.0);
                 areaApplied = _onlineDirector.ApplyAreaTargetDamage(latDeg, lonDeg, damageDelta01, attackerPeerId);
+                if (areaApplied && attackerPeerId != 0)
+                {
+                    bool nowDestroyed = _onlineDirector.StaticTargets[nearestIdx].Destroyed;
+                    int atkCol = _onlineDirector.Planeset.GetPeerCoalitionIndex(attackerPeerId);
+                    RecordOnlineLogbookStrategicHit(attackerPeerId, !wasDestroyed && nowDestroyed, atkCol >= 0 && atkCol == ownerCol);
+                }
             }
         }
 
@@ -766,6 +812,7 @@ public sealed partial class NetworkServer
         _multiplayer.SendBytes(OnlineNetProtocol.EncodeRoster(_onlineDirector.BuildRosterPacket()),
             (int)peerId, MultiplayerPeer.TransferModeEnum.Reliable, 0);
         SendOnlineLogisticsToPeer(peerId);
+        SendOnlineLogbookSnapshotToPeer(peerId);
     }
 
     private void SendCoalitionObjectivesToPeer(long peerId)

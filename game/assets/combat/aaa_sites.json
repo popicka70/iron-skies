@@ -251,6 +251,162 @@
         { "equipmentId": "m45-quadmount", "offsetEastM": 85.0, "offsetNorthM": -35.0, "headingDeg": 180.0, "revetment": true },
         { "equipmentId": "barrage-balloon", "offsetEastM": 140.0, "offsetNorthM": 110.0, "headingDeg": 180.0, "revetment": false }
       ]
+    },
+    {
+      "id": 1013,
+      "slug": "el-alamein-allied-ewr",
+      "name": "El Imayid Desert AMES EWR & Heavy AA",
+      "theatre": "north-africa-1942",
+      "faction": "allied",
+      "latitude": 30.8320,
+      "longitude": 29.2050,
+      "activeFrom": "1941-04-01",
+      "activeTo": "1943-09-01",
+      "sectorId": "el-alamein-east",
+      "pairedFacilityId": 2009,
+      "units": [
+        { "equipmentId": "chain-home-low", "offsetEastM": -160.0, "offsetNorthM": 50.0, "headingDeg": 270.0, "revetment": false },
+        { "equipmentId": "gl-mk2", "offsetEastM": -55.0, "offsetNorthM": 35.0, "headingDeg": 270.0, "revetment": true },
+        { "equipmentId": "kerrison-predictor", "offsetEastM": 0.0, "offsetNorthM": 0.0, "headingDeg": 270.0, "revetment": true },
+        { "equipmentId": "qf-3-7in", "offsetEastM": 60.0, "offsetNorthM": 40.0, "headingDeg": 270.0, "revetment": true },
+        { "equipmentId": "qf-3-7in", "offsetEastM": 60.0, "offsetNorthM": -40.0, "headingDeg": 270.0, "revetment": true },
+        { "equipmentId": "bofors-40mm", "offsetEastM": 115.0, "offsetNorthM": 15.0, "headingDeg": 270.0, "revetment": true },
+        { "equipmentId": "bofors-40mm", "offsetEastM": -95.0, "offsetNorthM": -55.0, "headingDeg": 270.0, "revetment": true },
+        { "equipmentId": "oerlikon-20mm", "offsetEastM": 20.0, "offsetNorthM": -85.0, "headingDeg": 270.0, "revetment": true }
+      ]
+    },
+    {
+      "id": 1014,
+      "slug": "el-daba-axis-flak-ewr",
+      "name": "El Daba–Fuka Freya EWR & 8.8 cm Flak Belt",
+      "theatre": "north-africa-1942",
+      "faction": "axis",
+      "latitude": 31.0280,
+      "longitude": 28.4720,
+      "activeFrom": "1942-06-25",
+      "activeTo": "1943-06-01",
+      "sectorId": "el-daba-west",
+      "pairedFacilityId": 2010,
+      "units": [
+        { "equipmentId": "freya", "offsetEastM": -210.0, "offsetNorthM": 95.0, "headingDeg": 90.0, "revetment": false },
+        { "equipmentId": "wurzburg", "offsetEastM": -95.0, "offsetNorthM": 45.0, "headingDeg": 90.0, "revetment": true },
+        { "equipmentId": "kommandogeraet-40", "offsetEastM": 0.0, "offsetNorthM": 0.0, "headingDeg": 90.0, "revetment": true },
+        { "equipmentId": "flak-88-36", "offsetEastM": 65.0, "offsetNorthM": 45.0, "headingDeg": 90.0, "revetment": true },
+        { "equipmentId": "flak-88-36", "offsetEastM": 65.0, "offsetNorthM": -45.0, "headingDeg": 90.0, "revetment": true },
+        { "equipmentId": "flak-37mm", "offsetEastM": 120.0, "offsetNorthM": 0.0, "headingDeg": 90.0, "revetment": true },
+        { "equipmentId": "flakvierling-20mm", "offsetEastM": -70.0, "offsetNorthM": -65.0, "headingDeg": 90.0, "revetment": true }
+      ]
+    },
+    {
+      "id": 1015,
+      "slug": "kursk-vvs-pvo-ewr",
+      "name": "Kursk PVO Early-Warning Radar & Heavy AA",
+      "theatre": "kursk-1943",
+      "faction": "allied",
+      "latitude": 51.7410,
+      "longitude": 36.2450,
+      "activeFrom": "1941-06-01",
+      "activeTo": "1945-05-08",
+      "sectorId": "kursk-north",
+      "pairedFacilityId": 2011,
+      "units": [
+        { "equipmentId": "chain-home-low", "offsetEastM": -175.0, "offsetNorthM": 65.0, "headingDeg": 180.0, "revetment": false },
+        { "equipmentId": "gl-mk2", "offsetEastM": -65.0, "offsetNorthM": 40.0, "headingDeg": 180.0, "revetment": true },
+        { "equipmentId": "kerrison-predictor", "offsetEastM": 0.0, "offsetNorthM": 0.0, "headingDeg": 180.0, "revetment": true },
+        { "equipmentId": "qf-3-7in", "offsetEastM": 65.0, "offsetNorthM": 35.0, "headingDeg": 180.0, "revetment": true },
+        { "equipmentId": "qf-3-7in", "offsetEastM": -55.0, "offsetNorthM": -45.0, "headingDeg": 180.0, "revetment": true },
+        { "equipmentId": "bofors-40mm", "offsetEastM": 110.0, "offsetNorthM": -25.0, "headingDeg": 180.0, "revetment": true },
+        { "equipmentId": "bofors-40mm", "offsetEastM": -115.0, "offsetNorthM": -20.0, "headingDeg": 180.0, "revetment": true },
+        { "equipmentId": "oerlikon-20mm", "offsetEastM": 25.0, "offsetNorthM": -80.0, "headingDeg": 180.0, "revetment": true }
+      ]
+    },
+    {
+      "id": 1016,
+      "slug": "belgorod-axis-flak-ewr",
+      "name": "Belgorod–Mikoyanovka Freya EWR & Flak Group",
+      "theatre": "kursk-1943",
+      "faction": "axis",
+      "latitude": 50.5980,
+      "longitude": 36.5820,
+      "activeFrom": "1941-10-24",
+      "activeTo": "1943-08-23",
+      "sectorId": "belgorod-south",
+      "pairedFacilityId": 2012,
+      "units": [
+        { "equipmentId": "freya", "offsetEastM": -220.0, "offsetNorthM": 110.0, "headingDeg": 0.0, "revetment": false },
+        { "equipmentId": "wurzburg-riese", "offsetEastM": -110.0, "offsetNorthM": 55.0, "headingDeg": 0.0, "revetment": true },
+        { "equipmentId": "kommandogeraet-40", "offsetEastM": 0.0, "offsetNorthM": 0.0, "headingDeg": 0.0, "revetment": true },
+        { "equipmentId": "flak-88-36", "offsetEastM": 65.0, "offsetNorthM": 50.0, "headingDeg": 0.0, "revetment": true },
+        { "equipmentId": "flak-88-36", "offsetEastM": -65.0, "offsetNorthM": -50.0, "headingDeg": 0.0, "revetment": true },
+        { "equipmentId": "flak-37mm", "offsetEastM": 115.0, "offsetNorthM": -20.0, "headingDeg": 0.0, "revetment": true },
+        { "equipmentId": "flakvierling-20mm", "offsetEastM": -95.0, "offsetNorthM": -60.0, "headingDeg": 0.0, "revetment": true }
+      ]
+    },
+    {
+      "id": 1017,
+      "slug": "ardennes-liege-allied-ewr",
+      "name": "Liège–Spa Allied SCR-584 / EWR & 90 mm AAA",
+      "theatre": "ardennes-1944",
+      "faction": "allied",
+      "latitude": 50.5260,
+      "longitude": 5.7720,
+      "activeFrom": "1944-09-10",
+      "activeTo": "1945-05-08",
+      "sectorId": "liege-meuse",
+      "pairedFacilityId": 2013,
+      "units": [
+        { "equipmentId": "chain-home-low", "offsetEastM": -165.0, "offsetNorthM": 75.0, "headingDeg": 110.0, "revetment": false },
+        { "equipmentId": "scr-584", "offsetEastM": -70.0, "offsetNorthM": 30.0, "headingDeg": 110.0, "revetment": true },
+        { "equipmentId": "kerrison-predictor", "offsetEastM": 0.0, "offsetNorthM": 0.0, "headingDeg": 110.0, "revetment": true },
+        { "equipmentId": "90mm-m1", "offsetEastM": 60.0, "offsetNorthM": 40.0, "headingDeg": 110.0, "revetment": true },
+        { "equipmentId": "90mm-m1", "offsetEastM": 60.0, "offsetNorthM": -40.0, "headingDeg": 110.0, "revetment": true },
+        { "equipmentId": "bofors-40mm", "offsetEastM": 110.0, "offsetNorthM": 0.0, "headingDeg": 110.0, "revetment": true },
+        { "equipmentId": "m45-quadmount", "offsetEastM": -85.0, "offsetNorthM": -55.0, "headingDeg": 110.0, "revetment": true }
+      ]
+    },
+    {
+      "id": 1018,
+      "slug": "eifel-gerolstein-axis-flak-ewr",
+      "name": "Eifel–Gerolstein Freya EWR & Westwall Flak",
+      "theatre": "ardennes-1944",
+      "faction": "axis",
+      "latitude": 50.2280,
+      "longitude": 6.6520,
+      "activeFrom": "1941-10-01",
+      "activeTo": "1945-03-25",
+      "sectorId": "eifel-westwall",
+      "pairedFacilityId": 2014,
+      "units": [
+        { "equipmentId": "freya", "offsetEastM": -230.0, "offsetNorthM": 115.0, "headingDeg": 270.0, "revetment": false },
+        { "equipmentId": "wurzburg-riese", "offsetEastM": -115.0, "offsetNorthM": 60.0, "headingDeg": 270.0, "revetment": true },
+        { "equipmentId": "kommandogeraet-40", "offsetEastM": 0.0, "offsetNorthM": 0.0, "headingDeg": 270.0, "revetment": true },
+        { "equipmentId": "flak-105-39", "offsetEastM": 65.0, "offsetNorthM": 45.0, "headingDeg": 270.0, "revetment": true },
+        { "equipmentId": "flak-88-36", "offsetEastM": -65.0, "offsetNorthM": -45.0, "headingDeg": 270.0, "revetment": true },
+        { "equipmentId": "flak-37mm", "offsetEastM": 120.0, "offsetNorthM": -25.0, "headingDeg": 270.0, "revetment": true },
+        { "equipmentId": "flakvierling-20mm", "offsetEastM": -90.0, "offsetNorthM": -65.0, "headingDeg": 270.0, "revetment": true }
+      ]
+    },
+    {
+      "id": 1019,
+      "slug": "brabant-allied-ewr-aaa",
+      "name": "Brabant–Eindhoven 2nd TAF EWR & Heavy AAA",
+      "theatre": "rhine-ruhr-1944",
+      "faction": "allied",
+      "latitude": 51.4580,
+      "longitude": 5.3620,
+      "activeFrom": "1944-09-20",
+      "activeTo": "1945-05-08",
+      "sectorId": "brabant-allied",
+      "pairedFacilityId": 0,
+      "units": [
+        { "equipmentId": "chain-home-low", "offsetEastM": -160.0, "offsetNorthM": 70.0, "headingDeg": 90.0, "revetment": false },
+        { "equipmentId": "scr-584", "offsetEastM": -65.0, "offsetNorthM": 30.0, "headingDeg": 90.0, "revetment": true },
+        { "equipmentId": "kerrison-predictor", "offsetEastM": 0.0, "offsetNorthM": 0.0, "headingDeg": 90.0, "revetment": true },
+        { "equipmentId": "90mm-m1", "offsetEastM": 60.0, "offsetNorthM": 40.0, "headingDeg": 90.0, "revetment": true },
+        { "equipmentId": "90mm-m1", "offsetEastM": 60.0, "offsetNorthM": -40.0, "headingDeg": 90.0, "revetment": true },
+        { "equipmentId": "bofors-40mm", "offsetEastM": 115.0, "offsetNorthM": 0.0, "headingDeg": 90.0, "revetment": true },
+        { "equipmentId": "m45-quadmount", "offsetEastM": -85.0, "offsetNorthM": -50.0, "headingDeg": 90.0, "revetment": true }
+      ]
     }
   ]
 }

@@ -260,6 +260,173 @@ class OnlineOperationsValidatorTests(unittest.TestCase):
             errors_empty_links,
         )
 
+    def test_all_six_shipped_operations_and_default_playlist_validate_cleanly(self) -> None:
+        errors, op_count, playlist_count = checker.validate_operations_and_playlists_dir(
+            checker.DEFAULT_OPERATIONS_DIR,
+            self.catalogs,
+        )
+        self.assertEqual(errors, [])
+        self.assertEqual(op_count, 6)
+        self.assertEqual(playlist_count, 1)
+
+        playlist_path = checker.DEFAULT_OPERATIONS_DIR / "default-playlist.json"
+        playlist = json.loads(playlist_path.read_text(encoding="utf-8"))
+        self.assertEqual(playlist["version"], 1)
+        self.assertEqual(playlist["id"], "default-playlist")
+        self.assertTrue(playlist["title"].strip())
+        self.assertIs(playlist["loop"], True)
+        expected_order = [
+            "battle-of-britain-1940",
+            "el-alamein-1942",
+            "kursk-belgorod-1943",
+            "normandy-breakout-1944",
+            "ardennes-winter-1944",
+            "defense-of-the-reich-1945",
+        ]
+        self.assertEqual(playlist["operations"], expected_order)
+
+        expected_catalogue_refs = {
+            "battle-of-britain-1940": ({2006, 2008}, {1001, 1002, 1003}, "1940-08-15"),
+            "el-alamein-1942": ({2009, 2010}, {1013, 1014}, "1942-10-23"),
+            "kursk-belgorod-1943": ({2011, 2012}, {1015, 1016}, "1943-07-10"),
+            "normandy-breakout-1944": ({2001, 2002}, {1004, 1005, 1012}, "1944-06-20"),
+            "ardennes-winter-1944": ({2013, 2014}, {1017, 1018}, "1944-12-20"),
+            "defense-of-the-reich-1945": ({2003, 2004, 2005}, {1007, 1008, 1009, 1010, 1011, 1019}, "1945-03-15"),
+        }
+
+        for op_slug in expected_order:
+            op_path = checker.DEFAULT_OPERATIONS_DIR / f"{op_slug}.json"
+            self.assertTrue(op_path.is_file(), f"Missing operation file {op_path}")
+            op = json.loads(op_path.read_text(encoding="utf-8"))
+            self.assertEqual(op["id"], op_slug)
+            self.assertEqual(op["theatre"], "europe-1944")
+            self.assertTrue(op["titleKey"].strip())
+            self.assertTrue(op["briefingKey"].strip())
+            self.assertEqual({c["id"] for c in op["coalitions"]}, {"allies", "axis"})
+
+            # Both coalitions have >= 4 airfields and at least one strategic rear base.
+            for cid in ("allies", "axis"):
+                c_afs = [af for af in op["airfields"] if af["coalition"] == cid]
+                self.assertGreaterEqual(len(c_afs), 4, f"{op_slug} coalition {cid} airfields")
+                self.assertTrue(any(af["tier"] == "strategic" for af in c_afs), f"{op_slug} {cid} strategic")
+
+            # Every operation airfield is fed by logisticsLinks.
+            all_af_ids = {af["airfieldId"] for af in op["airfields"]}
+            fed_af_ids = {af_id for link in op["logisticsLinks"] for af_id in link["targetAirfieldIds"]}
+            self.assertEqual(fed_af_ids, all_af_ids, f"{op_slug} logistics coverage")
+
+            exp_facs, exp_aaa, exp_date = expected_catalogue_refs[op_slug]
+            self.assertEqual(op["missionDate"], exp_date)
+            facs = {t["facilityId"] for t in op["staticTargets"] if t.get("facilityId", 0) > 0}
+            aaas = {t["aaaSiteId"] for t in op["staticTargets"] if t.get("aaaSiteId", 0) > 0}
+            self.assertTrue(exp_facs.issubset(facs), f"{op_slug} facilities {facs} missing {exp_facs}")
+            self.assertTrue(exp_aaa.issubset(aaas), f"{op_slug} aaa {aaas} missing {exp_aaa}")
+
+        # Verify Kursk uses the newly added Tier-1/2 VVS & Luftwaffe operational airfields.
+        kursk = json.loads((checker.DEFAULT_OPERATIONS_DIR / "kursk-belgorod-1943.json").read_text(encoding="utf-8"))
+        kursk_afs = {af["airfieldId"] for af in kursk["airfields"]}
+        self.assertTrue(
+            {"kursk-vostochny", "oboyan-steppe", "shchigry-field", "korocha-steppe", "belgorod-mikoyanovka", "kharkiv-rogan"}.issubset(kursk_afs)
+        )
+
+    def test_rejects_playlist_missing_duplicate_empty_and_invalid_fields(self) -> None:
+        known = {"normandy-breakout-1944", "battle-of-britain-1940"}
+
+        missing = {
+            "version": 1,
+            "id": "bad-missing",
+            "title": "Missing Operation",
+            "loop": True,
+            "operations": ["normandy-breakout-1944", "stalingrad-1942"],
+        }
+        errs_missing = checker.validate_playlist(missing, "bad-missing-playlist.json", known)
+        self.assertTrue(any("unknown operation id 'stalingrad-1942'" in e for e in errs_missing), errs_missing)
+
+        dup = {
+            "version": 1,
+            "id": "bad-dup",
+            "title": "Duplicate Operation",
+            "loop": True,
+            "operations": ["normandy-breakout-1944", "normandy-breakout-1944"],
+        }
+        errs_dup = checker.validate_playlist(dup, "bad-dup-playlist.json", known)
+        self.assertTrue(any("duplicate operation id 'normandy-breakout-1944'" in e for e in errs_dup), errs_dup)
+
+        empty = {
+            "version": 1,
+            "id": "bad-empty",
+            "title": "Empty Playlist",
+            "loop": False,
+            "operations": [],
+        }
+        errs_empty = checker.validate_playlist(empty, "bad-empty-playlist.json", known)
+        self.assertTrue(any("non-empty list" in e for e in errs_empty), errs_empty)
+
+        bad_meta = {
+            "version": 2,
+            "id": "bad meta",
+            "title": "",
+            "loop": "yes",
+            "operations": ["normandy-breakout-1944"],
+        }
+        errs_meta = checker.validate_playlist(bad_meta, "bad-meta-playlist.json", known)
+        self.assertTrue(any("playlist version must be 1" in e for e in errs_meta), errs_meta)
+        self.assertTrue(any("playlist id must be a non-empty slug" in e for e in errs_meta), errs_meta)
+        self.assertTrue(any("playlist title must be a non-empty string" in e for e in errs_meta), errs_meta)
+        self.assertTrue(any("playlist loop must be a boolean" in e for e in errs_meta), errs_meta)
+
+        # Directory-level check catches broken playlist alongside valid operation file.
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_dir = Path(tmp)
+            (tmp_dir / "normandy-breakout-1944.json").write_text(
+                json.dumps(self._clone_normandy()), encoding="utf-8"
+            )
+            (tmp_dir / "custom-playlist.json").write_text(json.dumps(missing), encoding="utf-8")
+            dir_errors, op_count, pl_count = checker.validate_operations_and_playlists_dir(tmp_dir, self.catalogs)
+            self.assertEqual(op_count, 1)
+            self.assertEqual(pl_count, 1)
+            self.assertTrue(any("stalingrad-1942" in e for e in dir_errors), dir_errors)
+
+    def test_rejects_short_strategic_runway_oob_targets_missing_keys_and_no_loadouts_aircraft(self) -> None:
+        op = self._clone_normandy()
+        op["titleKey"] = ""
+        op["briefingKey"] = "   "
+        # gb-redhill-aerodrome has 900 m runway -> invalid for strategic tier (>= 1400 m).
+        op["airfields"][5]["airfieldId"] = "gb-redhill-aerodrome"
+        op["sectors"][0]["airfieldIds"][2] = "gb-redhill-aerodrome"
+        op["logisticsLinks"][3]["targetAirfieldIds"][2] = "gb-redhill-aerodrome"
+        # Static target far outside AO bounds.
+        op["staticTargets"][0]["lat"] = 35.0
+        op["staticTargets"][0]["lon"] = 18.0
+        # Aircraft without loadouts.json (spitfire-mk2a) rejects non-empty loadout names.
+        op["airfields"][0]["planeset"][0] = {
+            "aircraftId": "spitfire-mk2a",
+            "allowedLoadouts": ["1x500lb"],
+            "maxStock": -1,
+            "replenishSeconds": 0,
+        }
+        errors = checker.validate_operation(op, "phase4-neg.json", self.catalogs)
+        self.assertTrue(any("titleKey must be a non-empty string" in e for e in errors), errors)
+        self.assertTrue(any("briefingKey must be a non-empty string" in e for e in errors), errors)
+        self.assertTrue(any("below minimum 1400 m for tier 'strategic'" in e for e in errors), errors)
+        self.assertTrue(any("lies outside aoBounds" in e for e in errors), errors)
+        self.assertTrue(any("spitfire-mk2a" in e and "1x500lb" in e for e in errors), errors)
+
+        # Coalition with air_gate-only spawns (zero ground-spawnable airfields) must fail.
+        op_air_only = self._clone_normandy()
+        for af in op_air_only["airfields"]:
+            if af["coalition"] == "axis":
+                af["spawnModes"] = ["air_gate"]
+                af["airSpawnGate"] = {
+                    "lat": 49.05,
+                    "lon": 1.45,
+                    "altitudeM": 4500.0,
+                    "headingDeg": 285.0,
+                    "speedMs": 105.0,
+                }
+        errs_air_only = checker.validate_operation(op_air_only, "air-only.json", self.catalogs)
+        self.assertTrue(any("ground-spawnable airfield" in e for e in errs_air_only), errs_air_only)
+
 
 if __name__ == "__main__":
     unittest.main()

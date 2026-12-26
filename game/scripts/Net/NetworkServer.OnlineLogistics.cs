@@ -231,6 +231,7 @@ public sealed partial class NetworkServer
         {
             _campaignSigTermRequested = false;
             FlushAndDisposeOnlineCampaignStore(captureFinalSnapshot: true);
+            FlushAndDisposeOnlineLogbook(captureFinalSnapshot: true);
             GetTree()?.Quit(0);
             return;
         }
@@ -249,6 +250,7 @@ public sealed partial class NetworkServer
             {
                 GD.Print(FormattableString.Invariant(
                     $"[online-logistics] paratroop-capture sector={evt.SectorId} newOwner={evt.CoalitionId} capturedAirfields={evt.FlippedAirfieldCount} progress={evt.NewCaptureProgress:F1}"));
+                if (evt.PeerId != 0) RecordOnlineLogbookSectorCapture(evt.PeerId);
                 _onlineLogisticsForceBriefing = true;
                 RequestCampaignCheckpoint("paratroop-capture");
                 if (_onlineTestCampaignActive && string.Equals(evt.SectorId, "caen-sector", StringComparison.OrdinalIgnoreCase))
@@ -332,6 +334,7 @@ public sealed partial class NetworkServer
                 out AirfieldResupplyResult res, peerId: peerId))
         {
             _onlineLogisticsForceBriefing = true;
+            RecordOnlineLogbookSupplyDelivery(peerId, lobby.ActiveAircraftId, TransportResupplySupplyKg);
             GD.Print(FormattableString.Invariant(
                 $"[online-logistics] resupply peer={peerId} coalition={coalition} airfield={res.AirfieldId} aircraft={lobby.ActiveAircraftId} readiness={res.ReadinessAfter:F1} padsReopened={res.PadsReopened} stockReplenished={res.ScarcePlanesReplenished}"));
             RequestCampaignCheckpoint("resupply");
@@ -392,7 +395,11 @@ public sealed partial class NetworkServer
         for (int i = 0; i < _onlineRotatePeersScratch.Count; i++)
         {
             long peerId = _onlineRotatePeersScratch[i];
+            string activeAc = _onlineLobbyPeers.TryGetValue(peerId, out OnlineLobbyPeer? lp)
+                ? lp.ActiveAircraftId
+                : string.Empty;
             _onlineDirector.FinishSortie(peerId, SortieOutcomeKind.Aborted, landingAirfieldId: null, out OnlineSortieResultPacket debrief);
+            RecordOnlineLogbookSortie(peerId, activeAc, rtb: false, debrief.DurationSeconds);
             RemoveFlightPlayerKeepSession(peerId, out _);
             SendOnlineSortieResult(peerId, debrief);
             GD.Print(FormattableString.Invariant(
