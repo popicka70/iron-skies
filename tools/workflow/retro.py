@@ -37,7 +37,8 @@ MIN_COMMANDS = 400  # fewer Bash calls after the fix say nothing yet
 DUE_DAYS, DUE_SESSIONS, DUE_NOTES = 7, 8, 8
 CLAIM_HOURS = 6
 KEEP_REVIEWS = 26
-FAILED_TEST = {"unittest": r"^\s+Failed ([\w.]+)", "python": r"^(?:FAIL|ERROR): \w+ \(([\w.]+)\)"}
+DOTNET_FAILED = r"^\s+Failed ([\w.]+)"
+FAILED_TEST = {"unittest": DOTNET_FAILED, "timing": DOTNET_FAILED, "python": r"^(?:FAIL|ERROR): \w+ \(([\w.]+)\)"}
 
 
 def main_checkout() -> Path:
