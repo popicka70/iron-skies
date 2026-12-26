@@ -68,6 +68,7 @@ public enum FlightAction
     GunnerStation,
     GunnerNextMount,
     CrewStationSchematic,
+    CrewControlMode,
     GunnerPrevMount,
     GunnerReload,
     GunnerRoeCycle,
@@ -153,8 +154,9 @@ public static class FlightInput
         // Spec 0090 mouse-controlled defensive gunners: F7 / Shift+F7 (free function key).
         [FlightAction.GunnerStation] = Key.F7,
         [FlightAction.GunnerNextMount] = Key.F7,
-        // Spec 0095 non-pilot crew stations & AI gunner controls (verified conflict-free).
+        // Spec 0095 / 0131 non-pilot crew stations, mode toggle & AI gunner controls (verified conflict-free).
         [FlightAction.CrewStationSchematic] = Key.C,
+        [FlightAction.CrewControlMode] = Key.Quoteleft,
         [FlightAction.GunnerPrevMount] = Key.F7,
         [FlightAction.GunnerReload] = Key.R,
         [FlightAction.GunnerRoeCycle] = Key.G,
@@ -351,7 +353,7 @@ public static class FlightInput
             return LocalizationService.Tr("input.not_bound");
         }
 
-        string text = OS.GetKeycodeString(key);
+        string text = key == Key.Quoteleft ? "~" : OS.GetKeycodeString(key);
         if (string.IsNullOrEmpty(text))
         {
             text = key.ToString();
@@ -449,6 +451,7 @@ public static class FlightInput
         FlightAction.GunnerStation => "input.action.gunner_station",
         FlightAction.GunnerNextMount => "input.action.gunner_next_mount",
         FlightAction.CrewStationSchematic => "input.action.crew_station_schematic",
+        FlightAction.CrewControlMode => "input.action.crew_control_mode",
         FlightAction.GunnerPrevMount => "input.action.gunner_prev_mount",
         FlightAction.GunnerReload => "input.action.gunner_reload",
         FlightAction.GunnerRoeCycle => "input.action.gunner_roe_cycle",
@@ -527,6 +530,7 @@ public static class FlightInput
             FlightAction.GunnerStation => "Gunner station / cycle",
             FlightAction.GunnerNextMount => "Next gunner turret",
             FlightAction.CrewStationSchematic => "Crew stations",
+            FlightAction.CrewControlMode => "Crew mode: Weapon / Select",
             FlightAction.GunnerPrevMount => "Previous gunner station",
             FlightAction.GunnerReload => "Gunner reload",
             FlightAction.GunnerRoeCycle => "AI gunners: fire / hold",
