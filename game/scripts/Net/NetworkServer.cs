@@ -1096,7 +1096,6 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
             _simStep++;
         }
 
-        PreStepOnlineAi(dt);
         foreach (ServerPlayer victim in _players.Values)
         {
             double damage = 0.0;

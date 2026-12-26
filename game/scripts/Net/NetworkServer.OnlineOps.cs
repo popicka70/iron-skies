@@ -469,6 +469,7 @@ public sealed partial class NetworkServer
     {
         if (!RemovePeer(peerId, out removed, preserveOidcSession: true) || removed is null) return false;
         _bombingStates.Remove(removed.Id);
+        CleanupHumanFromOnlineAiTargets(removed.Id);
         OnPeerDisconnectedLivingWorld(peerId);
         SetPeerSilenceLimit(peerId, JoinSilenceLimitMs);
         if (_onlineLobbyPeers.TryGetValue(peerId, out OnlineLobbyPeer? lobby)) lobby.ActiveAirfieldId = string.Empty;
@@ -495,6 +496,8 @@ public sealed partial class NetworkServer
 
     private void OnOnlineOpsPeerDisconnected(long peerId)
     {
+        if (_players.TryGetValue(peerId, out ServerPlayer? activePlayer))
+            CleanupHumanFromOnlineAiTargets(activePlayer.Id);
         if (_onlineDirector is null || !_onlineLobbyPeers.Remove(peerId)) return;
 
         if (_onlineDirector.Scoreboard.IsPeerInFlight(peerId))

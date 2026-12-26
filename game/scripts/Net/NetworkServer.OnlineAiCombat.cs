@@ -613,7 +613,17 @@ public sealed partial class NetworkServer
         foreach ((long peerId, ServerPlayer human) in _players)
         {
             int humanCol = _onlineDirector.Planeset.GetPeerCoalitionIndex(peerId);
-            if (humanCol >= 0 && humanCol == ai.CoalitionIndex) continue;
+            if (humanCol >= 0 && humanCol == ai.CoalitionIndex)
+            {
+                if (ai.Targets.Remove(human.Id, out DamageTarget? staleAiTarget)) staleAiTarget.Health = 0.0;
+                if (human.Targets.Remove(ai.Id, out DamageTarget? staleHumanTarget)) staleHumanTarget.Health = 0.0;
+                if (ai.ActiveEnemyIsHuman && ai.ActiveEnemyId == human.Id)
+                {
+                    ai.ActiveEnemyId = 0;
+                    ai.ActiveEnemyIsHuman = false;
+                }
+                continue;
+            }
 
             if (!human.Targets.ContainsKey(ai.Id))
             {
@@ -665,6 +675,20 @@ public sealed partial class NetworkServer
             if (human.Targets.Remove(aiId, out DamageTarget? t)) t.Health = 0.0;
         for (int i = 0; i < _onlineAiAircraft.Count; i++)
             if (_onlineAiAircraft[i].Targets.Remove(aiId, out DamageTarget? t)) t.Health = 0.0;
+    }
+
+    private void CleanupHumanFromOnlineAiTargets(byte humanId)
+    {
+        for (int i = 0; i < _onlineAiAircraft.Count; i++)
+        {
+            OnlineAiAircraft ai = _onlineAiAircraft[i];
+            if (ai.Targets.Remove(humanId, out DamageTarget? t)) t.Health = 0.0;
+            if (ai.ActiveEnemyIsHuman && ai.ActiveEnemyId == humanId)
+            {
+                ai.ActiveEnemyId = 0;
+                ai.ActiveEnemyIsHuman = false;
+            }
+        }
     }
 
     private void RemoveOnlineAiAt(int index)
@@ -901,6 +925,10 @@ public sealed partial class NetworkServer
                 other.Globe?.PublishTarget(target);
                 target.Position = AiPosition(other);
                 if (other.Globe is null) target.Orientation = other.Sim.State.Orientation;
+            }
+            else
+            {
+                target.Health = 0.0;
             }
         }
     }
