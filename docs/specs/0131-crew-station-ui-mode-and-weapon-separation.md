@@ -62,8 +62,8 @@ python3 tools/check_locales.py
 python3 tools/check_docs.py
 python3 tools/check_file_sizes.py
 python3 tools/check_licenses.py
-XDG_DATA_HOME=$PWD/build/gates/xdg godot --headless --path game -- --crew-autopilot-test
-XDG_DATA_HOME=$PWD/build/gates/xdg godot --headless --path game -- --crew-station-test
+XDG_DATA_HOME="$PWD/build/gates/xdg" godot --headless --path game scenes/Main.tscn -- --crew-autopilot-test
+XDG_DATA_HOME="$PWD/build/gates/xdg" godot --headless --path game scenes/Main.tscn -- --crew-station-test
 ./tools/net_smoke_test.sh 7801
 ./tools/run_gates.sh
 ```

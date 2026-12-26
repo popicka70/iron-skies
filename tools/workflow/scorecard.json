@@ -275,86 +275,93 @@
   {
    "date": "2026-12-26",
    "days": 14,
-   "sessions": 221,
-   "commands": 16501,
-   "errors": 1010,
-   "owner_messages": 286,
+   "sessions": 61,
+   "commands": 4562,
+   "errors": 288,
+   "owner_messages": 79,
    "lessons": {
     "wait-by-process-name": {
      "stage": "guard",
-     "before_per_1000": 3.06,
+     "before_per_1000": 0.0,
      "after_per_1000": 0.0,
-     "stopped": 1,
-     "verdict": "too early"
+     "stopped": 0,
+     "verdict": "quiet"
     },
     "unanchored-process-match": {
      "stage": "guard",
-     "before_per_1000": 12.07,
+     "before_per_1000": 3.32,
      "after_per_1000": 0.0,
      "stopped": 2,
-     "verdict": "too early"
+     "verdict": "working"
     },
     "broad-git-add": {
      "stage": "guard",
-     "before_per_1000": 2.43,
+     "before_per_1000": 0.0,
      "after_per_1000": 0.0,
-     "stopped": 2,
-     "verdict": "too early"
+     "stopped": 0,
+     "verdict": "quiet"
     },
     "commit-all": {
      "stage": "guard",
-     "before_per_1000": 8.12,
+     "before_per_1000": 0.0,
      "after_per_1000": 0.0,
      "stopped": 0,
-     "verdict": "too early"
+     "verdict": "quiet"
     },
     "push-to-main": {
      "stage": "guard",
-     "before_per_1000": 21.65,
+     "before_per_1000": 3.65,
      "after_per_1000": 0.0,
      "stopped": 0,
-     "verdict": "too early"
+     "verdict": "working"
     },
     "merge-behind-main": {
      "stage": "guard",
-     "before_per_1000": 0.53,
+     "before_per_1000": 3.06,
      "after_per_1000": 0.0,
-     "stopped": 1,
+     "stopped": 5,
      "verdict": "too early"
     },
     "force-push": {
      "stage": "guard",
-     "before_per_1000": 0.05,
+     "before_per_1000": 0.0,
      "after_per_1000": 0.0,
      "stopped": 0,
-     "verdict": "too early"
+     "verdict": "quiet"
     },
     "commit-on-main": {
      "stage": "guard",
      "before_per_1000": 0.0,
      "after_per_1000": 0.0,
      "stopped": 0,
-     "verdict": "too early"
+     "verdict": "quiet"
     },
     "gate-exit-code-lost": {
      "stage": "guard",
-     "before_per_1000": 4.05,
+     "before_per_1000": 0.66,
      "after_per_1000": 0.0,
-     "stopped": 1,
-     "verdict": "too early"
+     "stopped": 0,
+     "verdict": "working"
     },
     "installed-terrain-delete": {
      "stage": "guard",
-     "before_per_1000": 2.17,
+     "before_per_1000": 0.0,
      "after_per_1000": 0.0,
      "stopped": 0,
-     "verdict": "too early"
+     "verdict": "quiet"
     },
     "godot-owner-profile": {
      "stage": "guard",
-     "before_per_1000": 10.34,
+     "before_per_1000": 1.66,
      "after_per_1000": 0.0,
-     "stopped": 1,
+     "stopped": 2,
+     "verdict": "working"
+    },
+    "headless-test-missing-scene": {
+     "stage": "guard",
+     "before_per_1000": 1.09,
+     "after_per_1000": 0.0,
+     "stopped": 0,
      "verdict": "too early"
     },
     "sudo-needs-owner": {
@@ -362,70 +369,70 @@
      "before_per_1000": 0.0,
      "after_per_1000": 0.0,
      "stopped": 0,
-     "verdict": "too early"
+     "verdict": "quiet"
     },
     "timeout-before-lock": {
      "stage": "guard",
-     "before_per_1000": 0.82,
+     "before_per_1000": 1.97,
      "after_per_1000": 0.0,
-     "stopped": 0,
+     "stopped": 1,
      "verdict": "too early"
     },
     "inline-python-quote-escape": {
      "stage": "guard",
-     "before_per_1000": 5.93,
+     "before_per_1000": 2.99,
      "after_per_1000": 0.0,
      "stopped": 0,
-     "verdict": "too early"
+     "verdict": "working"
     },
     "owner-asks-for-status": {
      "stage": "tool",
-     "before_per_1000": 0.65,
+     "before_per_1000": 1.0,
      "after_per_1000": 0.0,
      "stopped": 0,
-     "verdict": "too early"
+     "verdict": "working"
     },
     "owner-finds-defect": {
      "stage": "tool",
-     "before_per_1000": 0.39,
+     "before_per_1000": 0.0,
      "after_per_1000": 0.0,
      "stopped": 0,
-     "verdict": "too early"
+     "verdict": "quiet"
     },
     "stale-artifact": {
      "stage": "gate",
-     "before_per_1000": 0.05,
+     "before_per_1000": 0.33,
      "after_per_1000": 0.0,
      "stopped": 0,
-     "verdict": "too early"
+     "verdict": "working"
     },
     "system-python-missing-module": {
      "stage": "doc",
-     "before_per_1000": 0.29,
+     "before_per_1000": 0.0,
      "after_per_1000": 0.0,
      "stopped": 0,
-     "verdict": "too early"
+     "verdict": "quiet"
     },
     "nvidia-tools-on-amd": {
      "stage": "doc",
-     "before_per_1000": 0.1,
+     "before_per_1000": 0.0,
      "after_per_1000": 0.0,
      "stopped": 0,
-     "verdict": "too early"
+     "verdict": "quiet"
     },
     "permission-stall": {
      "stage": "doc",
-     "before_per_1000": 0.13,
-     "after_per_1000": 0.0,
+     "before_per_1000": 0.66,
+     "after_per_1000": 1.28,
      "stopped": 0,
-     "verdict": "too early"
+     "verdict": "not working"
     },
     "number-collision": {
      "stage": "gate",
      "before_per_1000": 0.0,
      "after_per_1000": 0.0,
      "stopped": 0,
-     "verdict": "too early"
+     "verdict": "quiet"
     }
    }
   }

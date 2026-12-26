@@ -337,6 +337,24 @@ if [ "$PRINT_PLAN" -eq 1 ]; then
   exit 0
 fi
 
+# ---------------------------------------------------------------------------
+# Worktree readiness guard: fail fast in unprepared worktrees (missing terrain
+# sets, LFS pointers, or import cache) instead of failing minutes into a gate.
+# ---------------------------------------------------------------------------
+need_worktree_assets=0
+for name in "${SELECTED[@]}"; do
+  case "$name" in
+    docs|licenses|sizes) ;;
+    *) need_worktree_assets=1; break ;;
+  esac
+done
+if [ "$need_worktree_assets" -eq 1 ]; then
+  wt_msg="$(python3 "$ROOT/tools/workflow/status.py" --check-worktree 2>&1)" || {
+    echo "run_gates.sh: refusing to run the gate — $wt_msg" >&2
+    exit 2
+  }
+fi
+
 TS="$(date +%Y%m%d-%H%M%S)"
 LOGDIR="$ROOT/build/gates/$TS"
 mkdir -p "$LOGDIR" "$ROOT/build/gates/xdg"

@@ -94,8 +94,11 @@ show no rule edits you did not ask for.
    `~/.cache/iron-skies/backup/<timestamp>/`, then `cp -a --reflink=auto` the new one.
 5. One registry cross-check (`check_structures.py <manifest> --registry theatres/structures-regions.toml`):
    0 duplicate object ids, else rebuild the later side with the earlier owner installed.
-6. Push the branch, open a pull request (`gh pr create`); nobody pushes to `main` directly. Merge with
-   `gh pr merge <n> --merge --match-head-commit <sha>`.
+6. Push the branch, open a pull request (`gh pr create`); nobody pushes to `main` directly. Check
+   `git fetch origin` and `git rev-list --count HEAD..origin/main` is `0`, then merge in a **standalone
+   command** with the literal 40-character commit SHA written out:
+   `gh pr merge <n> --merge --match-head-commit <40-hex-sha>` (never `$SHA`, `$(git rev-parse HEAD)`, or
+   chained after `git push` / `gh pr create` / `run_gates.sh`).
 
 ### After every push
 `ci.yml` is `workflow_dispatch`-only while conserving GitHub Actions minutes; the local
@@ -223,9 +226,12 @@ The orchestrator never merges on the report alone. Per branch:
    physical plausibility, licensing (ADR-0015), security (no secrets, safe extraction).
 5. **Verdict**:
    - **accept** → tick the spec row, changelog line, apply any **Wiki delta**, push the branch, open
-     and merge its PR (`gh pr merge <n> --merge --match-head-commit <sha> --delete-branch`), then in
-     the main checkout run `git pull --ff-only && git lfs pull`, `dotnet build game/IronSkies.Game.csproj`,
-     and `XDG_DATA_HOME="$PWD/build/gates/xdg" godot --headless --path game --import` whenever
+     the PR, check `behind=0`, and merge it in a **standalone command** with the literal 40-hex SHA
+     (`gh pr merge <n> --merge --match-head-commit <40-hex-sha> --delete-branch`). Then in the main
+     checkout run `git fetch origin`, `git pull --ff-only`, and `git lfs pull` as separate checked steps
+     (never overlapping a `git fetch` in another worktree) and verify `HEAD == origin/main` before
+     `dotnet build game/IronSkies.Game.csproj` and
+     `XDG_DATA_HOME="$PWD/build/gates/xdg" godot --headless --path game --import` whenever
      `python3 tools/workflow/status.py --check-imports` fails or any assets/`.import`/shaders changed
      (reverting stray `game/assets/terrain` and `game/default_bus_layout.tres`; clear
      `game/.godot/imported/volumetric_clouds_*.{res,md5}` first when a `.glslinc` changed), confirm

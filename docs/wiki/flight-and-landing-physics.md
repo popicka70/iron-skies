@@ -96,5 +96,5 @@ Deterministic 6-DOF flight model invariants, stability/trim tuning, and ADR-0018
 ## Verification
 
 - `dotnet test` (all flight, envelope, landing, rocket, bombing, Wave 3B thermal/audio/spawn, Spec 0071 caliber/friendly-fire/delayed-engine/finite-leak/envelope, and 0-byte `Step` allocation tests; `3,532 / 3,532 PASS` on `feature/0071-advanced-damage-and-friendly-fire` Stage 1 `891c8a35`)
-- `python3 tools/check_takeoffs.py`, `godot --headless --path game -- --bombing-test` (`4/4 PASS`: `level-b17g`, `dive-ju88`, `skip-a20g`, `interlock`), and full `./tools/run_gates.sh` (runs on merged `main` after Spec 0061 closure)
+- `python3 tools/check_takeoffs.py`, `XDG_DATA_HOME="$PWD/build/gates/xdg" godot --headless --path game scenes/Main.tscn -- --bombing-test` (`4/4 PASS`: `level-b17g`, `dive-ju88`, `skip-a20g`, `interlock`), and full `./tools/run_gates.sh` (runs on merged `main` after Spec 0061 closure)
 - Spec 0012 / 0023 / 0061 data changes always re-verify `--strike-test` (`hits=3/3`) and `--gunner-test`, not just takeoffs.

@@ -193,7 +193,7 @@ python3 tools/check_locales.py
 python3 tools/check_takeoffs.py
 ./tools/net_smoke_test.sh 7801
 # Headless bombing verification (added in Wave 3B):
-godot --headless --path game -- --bombing-test
+XDG_DATA_HOME="$PWD/build/gates/xdg" godot --headless --path game scenes/Main.tscn -- --bombing-test
 # Final merged-tree sweep:
 ./tools/run_gates.sh
 ```
@@ -214,8 +214,8 @@ Visual QA, `--bombing-test`, `--strike-test`, `dotnet test` (3,120), `check_loca
 
 - `dotnet test tests/IronSkies.FlightModel.Tests -c Release`: **3,120 / 3,120 PASS** (`6,000 m` + `15 m/s` crosswind solver error **`0.250 m`** `< 5 m`; `0 B/step`).
 - `python3 tools/check_locales.py`: **29 locales × `765` keys** (`+58`), **`0` missing glyphs**.
-- `godot --headless --path game -- --bombing-test`: **4 / 4 PASS** (`level-b17g` `solverErr=1.29m impactErr=2.72m`, `dive-ju88` `minAgl=878.3m maxSpd=155.9m/s`, `skip-a20g` `skipBounces=2`, `interlock` `halifax` 6 wing cells & `he111` 8 vertical cells).
-- `godot --headless --path game -- --strike-test`: **3 / 3 PASS**.
+- `godot --headless --path game scenes/Main.tscn -- --bombing-test`: **4 / 4 PASS** (`level-b17g` `solverErr=1.29m impactErr=2.72m`, `dive-ju88` `minAgl=878.3m maxSpd=155.9m/s`, `skip-a20g` `skipBounces=2`, `interlock` `halifax` 6 wing cells & `he111` 8 vertical cells).
+- `godot --headless --path game scenes/Main.tscn -- --strike-test`: **3 / 3 PASS**.
 - Visual QA (Round 3): **33 / 33 GPU shots + 6 zoom crops PASS** (zero floating CCIP markers, colour-matched `b17g`/`b24j` doors, Halifax 6 wing cells & rounded caps, GLB-seated racks/rails, `b17g` nose eye cleared of `ExteriorCockpitDark`, solid hood alpha `1.0f`, bay-less HUD strip omitting `BAY`).
 - `python3 tools/check_file_sizes.py` & `python3 tools/check_licenses.py`: PASS (`AircraftSimulator.cs` `1,689/1,695`, `NetProtocol.cs` `2,397/2,397`, `NetworkServer.cs` `1,712/1,714`).
 
