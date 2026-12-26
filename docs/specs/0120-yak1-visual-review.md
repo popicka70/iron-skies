@@ -1,6 +1,6 @@
-# Spec 0120 — Yak-1 visual review
+# Spec 0120 — Yak-1 visual review and fixes
 
-- **Status:** proposed
+- **Status:** done
 - **Area:** aircraft art, aircraft data
 - **Date:** 2026-12-26
 
@@ -13,8 +13,8 @@
 ## Goal
 
 The `yak1` merged on 2026-12-25, after the review of spec 0119, so nobody had compared it with
-photographs. This spec lists what is wrong. **Nothing on the aircraft changes until the owner has seen
-the list.**
+photographs. This spec lists what was wrong. The owner saw the list and asked for all of it to be fixed
+in the proposed order. The findings below describe the aircraft **before** the fixes; see "Fixes".
 
 ## Result
 
@@ -42,58 +42,58 @@ P0 looks broken at chase distance, P1 is recognisably the wrong shape or an inve
 
 ### P1
 
-- [ ] **Y1-1** Oil cooler intake is a flat dark plate with three bright slats, standing in front of the
+- [x] **Y1-1** Oil cooler intake is a flat dark plate with three bright slats, standing in front of the
   chin (z -2.28, 0.28 m wide). The real one is an open, crescent-shaped mouth with the core deep inside
   (ph15, ph19, `yak1_1941_02`). Confidence: high.
-- [ ] **Y1-2** Belly radiator has the same slatted plate (z 0.67 to 0.76) where the real one is an open
+- [x] **Y1-2** Belly radiator has the same slatted plate (z 0.67 to 0.76) where the real one is an open
   duct (ph19; A and C front views). The bath is also 0.06 to 0.12 m too deep (bottom at y -0.91; drawings
   -0.79 to -0.86) and ends about 0.3 m too far aft (z 2.04; D 1.72 with the flap). Its front is right.
   Confidence: high for the plate, medium for the size.
-- [ ] **Y1-3** Canopy is a cage: extra hoops at mid-hood and mid-rear glazing plus lengthwise bars. The
+- [x] **Y1-3** Canopy is a cage: extra hoops at mid-hood and mid-rear glazing plus lengthwise bars. The
   real one has a framed windscreen, a sliding hood with a frame only at each end, and a plain rear part
   (ph13, ph8). The rear part also ends in a full-height flat hoop; A, B, C and ph8 show one D-shaped window
   per side under a solid roof. Confidence: high.
-- [ ] **Y1-4** Fuselage about 0.12 m too wide: 0.98 m from the cowling to the cockpit, against 0.85 to
+- [x] **Y1-4** Fuselage about 0.12 m too wide: 0.98 m from the cowling to the cockpit, against 0.85 to
   0.87 m in the front views of A, B and C. Confidence: high.
-- [ ] **Y1-5** Wing chord about 9% too long. The leading edge is right; the trailing edge is 0.13 to
+- [x] **Y1-5** Wing chord about 9% too long. The leading edge is right; the trailing edge is 0.13 to
   0.24 m too far aft over the whole span. Cross-check: the model's planform is 18.8 m², the
   published area (and `aircraft.json`) is 17.15 m², and B and C measure 17.0 and 17.5 m².
   Confidence: high.
-- [ ] **Y1-6** Tailplane 0.1 to 0.25 m too far aft. At x 1.0 the model runs from z 4.15 to 5.08; B and C
+- [x] **Y1-6** Tailplane 0.1 to 0.25 m too far aft. At x 1.0 the model runs from z 4.15 to 5.08; B and C
   give 3.93 to 4.01 and 4.80 to 4.89. The span is right. Confidence: high.
-- [ ] **Y1-7** Tailwheel doors are two slabs, 0.55 m long and up to 0.23 m deep, that hang from the tail
+- [x] **Y1-7** Tailwheel doors are two slabs, 0.55 m long and up to 0.23 m deep, that hang from the tail
   and hide most of the leg. ph6, ph8, ph11 and ph13 show a bare leg, and no drawing has such doors.
   Confidence: high.
-- [ ] **Y1-8** Wing-root air intakes are ragged tears in the leading edge with a dark box behind them,
+- [x] **Y1-8** Wing-root air intakes are ragged tears in the leading edge with a dark box behind them,
   and one loose sliver of skin floats beside the starboard one (6 triangles near x 0.3, y -0.6, z -1.2).
   The real ones are clean oval openings (ph15, ph19). Confidence: high.
 
 ### P2
 
-- [ ] **Y1-9** Six thin exhaust stubs on a rail per side. Every photograph and drawing shows four
+- [x] **Y1-9** Six thin exhaust stubs on a rail per side. Every photograph and drawing shows four
   separate flattened outlets, the middle two longer (ph3, ph5, ph13). Confidence: high.
-- [ ] **Y1-10** Two small see-through gaps in the skin beside the rear lower corner of the canopy (seen
+- [x] **Y1-10** Two small see-through gaps in the skin beside the rear lower corner of the canopy (seen
   on the port side, a few cm² each, below the limit of the skin check). Confidence: high.
-- [ ] **Y1-11** The two inside-out patches of 170 cm² at x ±0.57 to ±0.80, z 1.00 to 1.11, in front of the
+- [x] **Y1-11** The two inside-out patches of 170 cm² at x ±0.57 to ±0.80, z 1.00 to 1.11, in front of the
   inner flap corner. In the game they show only as a slightly darker rectangle, not as a hole.
   Confidence: high.
-- [ ] **Y1-12** Camouflage boundary is baked as a black zigzag across the inside of both wheel wells.
+- [x] **Y1-12** Camouflage boundary is baked as a black zigzag across the inside of both wheel wells.
   Confidence: high.
-- [ ] **Y1-13** Rudder is grey-blue against a green fin, with a hard change at the hinge; the photographs
+- [x] **Y1-13** Rudder is grey-blue against a green fin, with a hard change at the hinge; the photographs
   show one scheme across both. The fin star sits on the fixed fin only; ph6 and ph14 show it across the
   hinge. Confidence: high.
-- [ ] **Y1-14** Propeller blade tips have a jagged white edge (ph5 and ph15 show clean blades).
+- [x] **Y1-14** Propeller blade tips have a jagged white edge (ph5 and ph15 show clean blades).
   Confidence: high.
-- [ ] **Y1-15** Tail lamp is a loose white cube behind the rudder, and the wingtip lamps are boxes that
+- [x] **Y1-15** Tail lamp is a loose white cube behind the rudder, and the wingtip lamps are boxes that
   stick out; A and B show flush lamps. Confidence: high.
-- [ ] **Y1-16** Nose gun troughs about 0.3 m too short of the spinner (z -2.16 to -1.74; A -2.50 to
+- [x] **Y1-16** Nose gun troughs about 0.3 m too short of the spinner (z -2.16 to -1.74; A -2.50 to
   -1.93), and shorter than drawn. Moving them also moves the muzzles in `aircraft.json`.
   Confidence: medium.
-- [ ] **Y1-17** Pitot tube tip 0.25 m too far forward and the tube 0.17 m too far inboard (B and C agree).
+- [x] **Y1-17** Pitot tube tip 0.25 m too far forward and the tube 0.17 m too far inboard (B and C agree).
   The side, port, is right. Aerial mast about 0.15 m too far aft (C, ph13). Confidence: medium.
-- [ ] **Y1-18** Main legs have a ribbed rubber bellows; ph5 and ph12 show a plain leg.
+- [x] **Y1-18** Main legs have a ribbed rubber bellows; ph5 and ph12 show a plain leg.
   Confidence: medium.
-- [ ] **Y1-19** Paint details: pale hard-edged rectangle on the cowling side; red outline around the white
+- [x] **Y1-19** Paint details: pale hard-edged rectangle on the cowling side; red outline around the white
   "12" (ph11 and ph18 show plain white numbers); bright bare-metal spinner (ph5, ph13 and ph15 show it painted,
   ph12 and ph18 a light one); fabric ribbing drawn as soft wide bands. Confidence: medium.
 
@@ -137,6 +137,30 @@ undercarriage stays. Only Y1-16 touches data (gun muzzles).
 - Every finding is looked at again in the game from the angle that showed it.
 - Full `tools/run_gates.sh`; the `yak1` take-off golden stays unchanged.
 
+## Fixes
+
+`tools/blender/refine_yak1.py` changes the frozen `yak1_base.blend`; `yak1_canopy_shape.py` is the canopy
+shape that the exterior and the cockpit share.
+
+| Item | Before | After | Drawings |
+| --- | --- | --- | --- |
+| Fuselage width | 0.98 m | 0.86 m | 0.85 to 0.87 m |
+| Wing planform | 18.8 m² | 16.93 m² (-1.3%) | 17.15 m² published |
+| Tailplane at x 1.0 | z 4.15 to 5.08 | z 3.96 to 4.86 | 3.93-4.01 to 4.80-4.89 |
+| Radiator bath bottom, end | y -0.91, z 2.04 | y -0.85, z 1.72 | -0.79 to -0.86, 1.72 |
+| Canopy crown | y 0.86 | y 0.82 | 0.76 to 0.82 |
+| Exhaust outlets per side | 6 | 4 | 4 |
+| Inside-out skin | 2 patches, 170 cm² each | none over 80 cm² | - |
+| LOD0 | 50,927 triangles | 59,445 triangles (limit 60,000) | - |
+
+- The donor's port wing root was torn, so the port wing is the mirrored starboard one (Y1-8).
+- The narrower wing moved the hinges: new axes for flaps and ailerons in `ProfileYak1`.
+- The ShKAS muzzles moved to `[2.2150, ±0.2475, -0.4180]` (Y1-16); exhaust flames, soot, the outlet count of the
+  engine sound and the lamp glow follow the new parts.
+- The cockpit has the same canopy: no hoops at mid-hood or aft, and a solid rear roof with two D windows.
+- Y1-7: the tailwheel bay stays open, because the tailwheel retracts and the photographs show no doors.
+- Y1-13: the star sits across the hinge at z 4.62.
+
 ## Not reviewed
 
 Damage states, cockpit against references, retracted undercarriage, stores on the racks.
@@ -144,3 +168,4 @@ Damage states, cockpit against references, retracted undercarriage, stores on th
 ## Changelog
 
 - 2026-12-26: Created from the review. No change to the aircraft.
+- 2026-12-26: Owner approved the list and the order. All 19 findings fixed; status done.
