@@ -67,14 +67,65 @@ class EntrypointTests(unittest.TestCase):
         result = self.run_entrypoint(
             IRON_SKIES_MODE="flat", IRON_SKIES_AUTH="", IRON_SKIES_PASSWORD="",
             IRON_SKIES_WEATHER="", IRON_SKIES_ACCESS_FILE="/data/oidc-access.json",
-            IRON_SKIES_OPERATION="", IRON_SKIES_OPERATION_PLAYLIST="", IRON_SKIES_OPERATIONS_DIR="")
+            IRON_SKIES_OPERATION="", IRON_SKIES_OPERATION_PLAYLIST="", IRON_SKIES_OPERATIONS_DIR="",
+            IRON_SKIES_CAMPAIGN_MODE="", IRON_SKIES_CAMPAIGN_DB="/data/campaign.db")
         self.assertEqual(result.returncode, 0, result.stderr)
         argv = json.loads(result.stdout)["argv"]
         for flag in (
             "--globe", "--password", "--weather", "--auth", "--access-file", "--oidc-client-id",
             "--operation", "--operation-playlist", "--operations-dir",
+            "--campaign-mode", "--campaign-db",
         ):
             self.assertNotIn(flag, argv)
+
+    def test_campaign_mode_rotating_dynamic_db_and_invalid_rejection(self) -> None:
+        rotating = self.run_entrypoint(
+            "--no-aaa",
+            IRON_SKIES_MODE="flat",
+            IRON_SKIES_OPERATION="normandy-breakout-1944",
+            IRON_SKIES_CAMPAIGN_MODE="rotating",
+            IRON_SKIES_CAMPAIGN_DB="/data/campaign.db",
+        )
+        self.assertEqual(rotating.returncode, 0, rotating.stderr)
+        rotating_argv = json.loads(rotating.stdout)["argv"]
+        self.assertEqual(_flag_value(rotating_argv, "--campaign-mode"), "rotating")
+        self.assertNotIn("--campaign-db", rotating_argv)
+        self.assertEqual(rotating_argv[-1], "--no-aaa")
+
+        dynamic_default = self.run_entrypoint(
+            IRON_SKIES_MODE="flat",
+            IRON_SKIES_OPERATION="normandy-breakout-1944",
+            IRON_SKIES_CAMPAIGN_MODE="dynamic",
+        )
+        self.assertEqual(dynamic_default.returncode, 0, dynamic_default.stderr)
+        dynamic_default_argv = json.loads(dynamic_default.stdout)["argv"]
+        self.assertEqual(_flag_value(dynamic_default_argv, "--campaign-mode"), "dynamic")
+        self.assertEqual(_flag_value(dynamic_default_argv, "--campaign-db"), "/data/campaign.db")
+
+        dynamic_custom = self.run_entrypoint(
+            "--no-aaa",
+            IRON_SKIES_MODE="flat",
+            IRON_SKIES_OPERATION="normandy-breakout-1944",
+            IRON_SKIES_CAMPAIGN_MODE="dynamic",
+            IRON_SKIES_CAMPAIGN_DB="/data/normandy-campaign.db",
+        )
+        self.assertEqual(dynamic_custom.returncode, 0, dynamic_custom.stderr)
+        dynamic_custom_argv = json.loads(dynamic_custom.stdout)["argv"]
+        self.assertEqual(_flag_value(dynamic_custom_argv, "--campaign-mode"), "dynamic")
+        self.assertEqual(_flag_value(dynamic_custom_argv, "--campaign-db"), "/data/normandy-campaign.db")
+        self.assertEqual(dynamic_custom_argv[-1], "--no-aaa")
+
+        bad_mode = self.run_entrypoint(IRON_SKIES_MODE="flat", IRON_SKIES_CAMPAIGN_MODE="endless")
+        self.assertEqual(bad_mode.returncode, 2)
+        self.assertIn("IRON_SKIES_CAMPAIGN_MODE", bad_mode.stderr)
+
+        blank_db = self.run_entrypoint(
+            IRON_SKIES_MODE="flat",
+            IRON_SKIES_CAMPAIGN_MODE="dynamic",
+            IRON_SKIES_CAMPAIGN_DB="   ",
+        )
+        self.assertEqual(blank_db.returncode, 2)
+        self.assertIn("IRON_SKIES_CAMPAIGN_DB", blank_db.stderr)
 
     def test_online_operation_settings_pass_cli_flags(self) -> None:
         result = self.run_entrypoint(
@@ -247,6 +298,8 @@ class DeployFileTests(unittest.TestCase):
             "IRON_SKIES_OPERATION=\n",
             "IRON_SKIES_OPERATION_PLAYLIST=\n",
             "IRON_SKIES_OPERATIONS_DIR=\n",
+            "IRON_SKIES_CAMPAIGN_MODE=rotating\n",
+            "IRON_SKIES_CAMPAIGN_DB=/data/campaign.db\n",
             "https://accounts.google.com",
         ):
             self.assertIn(expected, env_example)
@@ -270,6 +323,8 @@ class DeployFileTests(unittest.TestCase):
             "IRON_SKIES_OPERATION: ${IRON_SKIES_OPERATION:-}",
             "IRON_SKIES_OPERATION_PLAYLIST: ${IRON_SKIES_OPERATION_PLAYLIST:-}",
             "IRON_SKIES_OPERATIONS_DIR: ${IRON_SKIES_OPERATIONS_DIR:-}",
+            "IRON_SKIES_CAMPAIGN_MODE: ${IRON_SKIES_CAMPAIGN_MODE:-rotating}",
+            "IRON_SKIES_CAMPAIGN_DB: ${IRON_SKIES_CAMPAIGN_DB:-/data/campaign.db}",
         ):
             self.assertIn(line, compose)
         self.assertNotIn("${IRON_SKIES_DATA_DIR:-./data}:/data:ro", compose)
