@@ -505,7 +505,7 @@ public static class GunnerCameraRig
             return Vector3.Back * 1.95f + Vector3.Up * 0.25f + aimLocal * 0.35f;
         }
 
-        // Nose and chin turrets (threshold > 2.2 m covers ju88-a4 nose at X = 2.78 m as well as heavy noses).
+        // Nose and chin turrets (threshold > 2.2 m covers every nose mount in the fleet).
         if (def.PivotBody.X > 2.2 && absCenter <= 45.0)
         {
             return Vector3.Forward * 1.55f + eyeUp * 0.15f + aimLocal * 0.30f;
