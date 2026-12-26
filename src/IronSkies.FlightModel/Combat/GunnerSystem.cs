@@ -515,7 +515,7 @@ public sealed partial class GunnerSystem
         Vec3 curDir = FromAzEl(m.AzimuthDeg, m.ElevationDeg);
         double aimErrorRad = AngleBetween(curDir, bodyDir);
         m.LastAimErrorDeg = RadiansToDeg(aimErrorRad);
-        m.IsCutout = IsOccluded(m, curDir);
+        m.IsCutout = IsStowed(m) || IsOccluded(m, curDir);
 
         if (m.ReactionTimer > 0.0)
         {

@@ -494,6 +494,7 @@ public partial class Main : Node3D
                 GunMountDefinition def = _playerGunner.MountDefinition(m);
                 _playerGunner.SetFlightEnvironment(
                     _sim.Telemetry.DynamicPressurePa, _sim.Telemetry.SpeedMs, _sim.Telemetry.LoadFactorG);
+                _playerGunner.GearPosition = _sim.GearPosition;
 
                 _playerGunner.ApplyManualAimDelta(m, 4.0, 2.0, trigger: false);
                 if (_playerGunner.MountIsOccluded(m))

@@ -622,7 +622,7 @@ public sealed partial class AircraftVisual : Node3D
                 {
                     // Stow for landing; there is no separate player-operated turret lift.
                     ball.Position = new Vector3(ball.Position.X,
-                        ballRestY + Mathf.Lerp(-0.33f, 0.55f, (float)gearPosition), ball.Position.Z);
+                        ballRestY + Mathf.Lerp(-BallTurretDropM, 0.55f, (float)gearPosition), ball.Position.Z);
                 }
             }
             SyncCrewStationBallTurretLift();
