@@ -159,5 +159,6 @@ tailplane, fin and rear fuselage lost, on all 47 aircraft; five types also with 
 - **An aerial wire stayed after the loss of the fin or tail it ends on** (33 types). The wires are baked into
   hardware meshes, so `tools/aerial_wires.py` finds them and `damage.json` holds their path and tail end
   (`wires`). The damage shader cuts a wire, with its lead-in, once that end is on a lost part.
+  The mast at its front (`la7`: foot behind the cut, tip in front of it) goes the same way once its foot is lost.
 
 The rounds-to-down table was measured again after the first five: no cell changed (leaks and fire are not in it).

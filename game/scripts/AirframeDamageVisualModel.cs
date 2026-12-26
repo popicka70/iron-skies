@@ -62,7 +62,7 @@ public static class AirframeDamageVisualModel
         return Math.Clamp(innerAbs * 0.55f, 0.22f, 0.85f);
     }
 
-    /// <summary>An aerial wire in Godot model space: it is lost with the part its <paramref name="End"/> is fixed to.</summary>
+    /// <summary>An aerial wire in Godot model space, lost with the part its <paramref name="End"/> is fixed to; for a mast that is its foot, the first point.</summary>
     public readonly record struct AerialWire(Vec3F End, Vec3F[] Path);
 
     public const int MaxWireSegments = 8;

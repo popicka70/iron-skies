@@ -1,7 +1,8 @@
-"""Finds the aerial wires of an aircraft model: thin loose pieces that hang free and end on the tail.
+"""Finds the aerial wires of an aircraft model, thin loose pieces that hang free and end on the tail, and their masts.
 
 They are baked into meshes with other hardware, so the game cannot hide them by name. ``build_hit_volumes.py``
-writes their path into ``damage.json``; the damage shader drops a wire once the part it ends on has broken off.
+writes their path into ``damage.json``; the damage shader drops a wire once the part it ends on has broken off,
+and a mast once its foot is lost.
 """
 
 from __future__ import annotations
@@ -13,6 +14,7 @@ MIN_LEAD_IN = 0.3    # m, of a drop from that wire into the body
 THICK = 0.013        # m, more than this at an end is a strut, mast or frame
 SAG = 0.06           # of the length
 TOUCH = 0.12         # m between a lead-in and its wire
+MAST = 0.024         # m, radius of the thickest mast the shader can take away (it cuts 0.0245 m round the path)
 STRAIGHT = 0.008     # m the written path may miss the wire by
 MOST_POINTS = 5      # a wire sags; a line with more corners is something else
 
@@ -58,7 +60,7 @@ def strands(p: np.ndarray, g: np.ndarray, f: np.ndarray) -> list[np.ndarray]:
     return [p[np.concatenate([hub[np.linalg.norm(p[hub] - n, axis=1) < .03], q])] for n, q in zip(near, parts)]
 
 
-def path_of(q: np.ndarray, length: float) -> np.ndarray | None:
+def path_of(q: np.ndarray, length: float, thick: float = THICK) -> np.ndarray | None:
     """Centre line of a wire from front to back, or None when the piece is not a wire."""
     if len(q) < 4 or np.linalg.norm(np.ptp(q, 0)) < length:
         return None
@@ -71,7 +73,7 @@ def path_of(q: np.ndarray, length: float) -> np.ndarray | None:
         return None
     order = np.argsort(s)
     rings = np.split(q[order], np.flatnonzero(np.diff(s[order]) > .02) + 1)
-    if max(np.linalg.norm(r - r.mean(0), axis=1).max() for r in (rings[0], rings[-1])) > THICK:
+    if max(np.linalg.norm(r - r.mean(0), axis=1).max() for r in (rings[0], rings[-1])) > thick:
         return None
     line = simplify(np.array([r.mean(0) for r in rings]))
     return line if len(line) <= MOST_POINTS else None
@@ -95,11 +97,16 @@ def distance(p: np.ndarray, line: np.ndarray) -> float:
 
 def find(t: np.ndarray, names: np.ndarray, rear_x: float) -> list[dict]:
     """Wires in body axes; ``rear_x`` is the front end of the rear fuselage."""
-    main, short = [], []
+    main, short, masts = [], [], []
     tail_x = 0.5 * (rear_x + t[..., 0].min())
     for name in np.unique(names):
         for q in loose_pieces(t[names == name]):
-            if len(q) > 400 or (line := path_of(q, MIN_LEAD_IN)) is None:
+            if len(q) > 400 or (line := path_of(q, MIN_LEAD_IN, MAST)) is None:
+                continue
+            line = line if line[0][2] > line[-1][2] else line[::-1]  # from the foot up
+            if np.ptp(line[:, 2]) > np.ptp(line[:, 0]):
+                masts.append(line)
+            if (line := path_of(q, MIN_LEAD_IN)) is None:
                 continue
             a, b = line[0], line[-1]
             # It runs high above the body to the fin, unlike a rail or frame along it.
@@ -115,4 +122,5 @@ def find(t: np.ndarray, names: np.ndarray, rear_x: float) -> list[dict]:
             if min(on_it) < TOUCH and inside:
                 rows.append({"path": s, "end": m[-1]})
                 break
-    return rows
+    # A mast goes with its foot: a cut between the foot and the top would leave the top in the air.
+    return rows + [{"path": p, "end": p[0]} for p in masts if any(np.linalg.norm(p[-1] - m[0]) < TOUCH for m in main)]
