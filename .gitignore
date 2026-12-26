@@ -76,3 +76,6 @@ game/assets/terrain/*/forests
 deploy/server/.env
 deploy/server/data/
 /packs/
+
+# Optional local OIDC Desktop OAuth client config (ADR-0062; never commit client secrets)
+game/oidc-client.local.json

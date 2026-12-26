@@ -770,3 +770,64 @@ public static class OidcTokenStore
     private static string? GetStr(JsonElement obj, string name) =>
         obj.TryGetProperty(name, out JsonElement el) && el.ValueKind == JsonValueKind.String ? el.GetString() : null;
 }
+
+/// <summary>
+/// Optional local non-committed OAuth 2.0 native client configuration (e.g. Google Desktop
+/// client JSON) loaded from <c>oidc-client.json</c>. Supports both flat
+/// <c>{"client_id","client_secret"}</c> and Google Cloud Console's downloaded
+/// <c>{"installed":{"client_id","client_secret"}}</c> format. Never logs secret values.
+/// </summary>
+public sealed record OidcLocalClientConfig(string ClientId, string ClientSecret)
+{
+    public override string ToString() =>
+        $"OidcLocalClientConfig(ClientId={ClientId}, ClientSecret=[REDACTED])";
+
+    public static bool TryLoad(string? path, out OidcLocalClientConfig? config)
+    {
+        config = null;
+        if (string.IsNullOrWhiteSpace(path) || !File.Exists(path)) return false;
+        try
+        {
+            using JsonDocument doc = JsonDocument.Parse(File.ReadAllText(path, Encoding.UTF8));
+            JsonElement root = doc.RootElement;
+            if (root.ValueKind != JsonValueKind.Object) return false;
+            JsonElement source = root.TryGetProperty("installed", out JsonElement installed)
+                && installed.ValueKind == JsonValueKind.Object
+                ? installed
+                : root;
+
+            string clientId = (GetStr(source, "client_id") ?? GetStr(source, "clientId") ?? string.Empty).Trim();
+            string clientSecret = (GetStr(source, "client_secret") ?? GetStr(source, "clientSecret") ?? string.Empty).Trim();
+            if (string.IsNullOrEmpty(clientId) && string.IsNullOrEmpty(clientSecret)) return false;
+
+            config = new OidcLocalClientConfig(clientId, clientSecret);
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+        {
+            return false;
+        }
+    }
+
+    public static string ResolveClientSecretForId(
+        string? targetClientId, string? envClientSecret, OidcLocalClientConfig? localConfig)
+    {
+        string fromEnv = (envClientSecret ?? string.Empty).Trim();
+        if (!string.IsNullOrEmpty(fromEnv)) return fromEnv;
+
+        if (localConfig is null || string.IsNullOrEmpty(localConfig.ClientSecret))
+            return string.Empty;
+
+        string target = (targetClientId ?? string.Empty).Trim();
+        if (string.IsNullOrEmpty(localConfig.ClientId)
+            || string.Equals(localConfig.ClientId, target, StringComparison.Ordinal))
+        {
+            return localConfig.ClientSecret;
+        }
+
+        return string.Empty;
+    }
+
+    private static string? GetStr(JsonElement obj, string name) =>
+        obj.TryGetProperty(name, out JsonElement el) && el.ValueKind == JsonValueKind.String ? el.GetString() : null;
+}

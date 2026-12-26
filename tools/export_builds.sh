@@ -75,6 +75,15 @@ ship_icons() {
   esac
 }
 
+# Optional local Google/OIDC desktop client config (never committed; ADR-0062).
+ship_oidc_client_config() {
+  local src="$root/game/oidc-client.local.json"
+  [ -f "$src" ] || return 0
+  for d in "$@"; do
+    install -m 0600 "$src" "$d/oidc-client.json"
+  done
+}
+
 # Modular world-pack installer + manifest (ADR-0028).
 ship_pack_installer() {
   local platform="$1" dir="$2"
@@ -122,6 +131,7 @@ case "$mode" in
     ship_launcher server "$build_dir/minimal/server"
     ship_icons linux "$build_dir/minimal/linux"
     ship_icons windows "$build_dir/minimal/windows"
+    ship_oidc_client_config "$build_dir/minimal/linux" "$build_dir/minimal/windows"
     ship_pack_installer linux "$build_dir/minimal/linux"
     ship_pack_installer windows "$build_dir/minimal/windows"
     ship_pack_installer server "$build_dir/minimal/server"
@@ -141,6 +151,7 @@ case "$mode" in
     ship_licences "$build_dir/minimal/linux"
     ship_launcher linux "$build_dir/minimal/linux"
     ship_icons linux "$build_dir/minimal/linux"
+    ship_oidc_client_config "$build_dir/minimal/linux"
     ship_pack_installer linux "$build_dir/minimal/linux"
     echo
     ls -lh "$build_dir/minimal/linux"
@@ -156,6 +167,7 @@ case "$mode" in
     ship_licences "$build_dir/minimal/windows"
     ship_launcher windows "$build_dir/minimal/windows"
     ship_icons windows "$build_dir/minimal/windows"
+    ship_oidc_client_config "$build_dir/minimal/windows"
     ship_pack_installer windows "$build_dir/minimal/windows"
     echo
     ls -lh "$build_dir/minimal/windows"
@@ -200,5 +212,6 @@ ship_launcher windows "$build_dir/windows"
 ship_launcher server "$build_dir/server"
 ship_icons linux "$build_dir/linux"
 ship_icons windows "$build_dir/windows"
+ship_oidc_client_config "$build_dir/linux" "$build_dir/windows"
 echo
 ls -lh "$build_dir/linux" "$build_dir/windows" "$build_dir/server"

@@ -542,4 +542,43 @@ public sealed class OidcClientAuthTests
         Assert.Equal("malformed_callback", cbEx.ErrorCode);
         Assert.Contains("400", rawStatusLine);
     }
+
+    [Fact]
+    public void LocalClientConfig_LoadsFlatAndGoogleInstalledJson_AndGatesSecretByClientId()
+    {
+        string tempDir = Path.Combine(Path.GetTempPath(), $"ironskies-oidc-cfg-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(tempDir);
+        try
+        {
+            string flatPath = Path.Combine(tempDir, "flat.json");
+            File.WriteAllText(flatPath, "{\"client_id\":\"cid-1\",\"client_secret\":\"sec-1\"}");
+            Assert.True(OidcLocalClientConfig.TryLoad(flatPath, out OidcLocalClientConfig? flat));
+            Assert.NotNull(flat);
+            Assert.Equal("cid-1", flat!.ClientId);
+            Assert.Equal("sec-1", flat.ClientSecret);
+            Assert.DoesNotContain("sec-1", flat.ToString(), StringComparison.Ordinal);
+
+            Assert.Equal("sec-1", OidcLocalClientConfig.ResolveClientSecretForId("cid-1", null, flat));
+            Assert.Equal(string.Empty, OidcLocalClientConfig.ResolveClientSecretForId("other-cid", null, flat));
+            Assert.Equal("env-sec", OidcLocalClientConfig.ResolveClientSecretForId("other-cid", "env-sec", flat));
+
+            string googlePath = Path.Combine(tempDir, "google.json");
+            File.WriteAllText(
+                googlePath,
+                "{\"installed\":{\"client_id\":\"123.apps.googleusercontent.com\",\"client_secret\":\"test-secret-val\"}}");
+            Assert.True(OidcLocalClientConfig.TryLoad(googlePath, out OidcLocalClientConfig? google));
+            Assert.NotNull(google);
+            Assert.Equal("123.apps.googleusercontent.com", google!.ClientId);
+            Assert.Equal("test-secret-val", google.ClientSecret);
+
+            string badPath = Path.Combine(tempDir, "bad.json");
+            File.WriteAllText(badPath, "{invalid");
+            Assert.False(OidcLocalClientConfig.TryLoad(badPath, out _));
+            Assert.False(OidcLocalClientConfig.TryLoad(Path.Combine(tempDir, "missing.json"), out _));
+        }
+        finally
+        {
+            try { Directory.Delete(tempDir, recursive: true); } catch { }
+        }
+    }
 }

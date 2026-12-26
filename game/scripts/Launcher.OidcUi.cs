@@ -394,10 +394,22 @@ public sealed partial class Launcher : Control
         if (!isCustom)
         {
             _oidcIssuerInput.Text = OidcProviderConfig.GoogleIssuer;
+            if (_oidcClientIdInput is not null)
+            {
+                _oidcClientIdInput.PlaceholderText = OidcSessionService.OfficialGoogleClientId;
+            }
         }
-        else if (string.Equals(_oidcIssuerInput.Text, OidcProviderConfig.GoogleIssuer, StringComparison.Ordinal))
+        else
         {
-            _oidcIssuerInput.Text = GameSettings.OidcIssuer;
+            if (string.Equals(_oidcIssuerInput.Text, OidcProviderConfig.GoogleIssuer, StringComparison.Ordinal))
+            {
+                _oidcIssuerInput.Text = GameSettings.OidcIssuer;
+            }
+
+            if (_oidcClientIdInput is not null)
+            {
+                _oidcClientIdInput.PlaceholderText = LocalizationService.Tr("oidc.client_id_placeholder");
+            }
         }
     }
 

@@ -22,21 +22,33 @@ public sealed record OidcManualLoginSession(
 public static class OidcSessionService
 {
     public const string TokenStoreResPath = "user://auth/oidc.json";
+    public const string ClientConfigUserResPath = "user://auth/oidc-client.json";
+    public const string LocalDevClientConfigResPath = "res://oidc-client.local.json";
+    public const string OfficialGoogleClientId =
+        "1057245101389-3p8tj5u0jcvjr6f38qir0li69452qmot.apps.googleusercontent.com";
     public const string EnvClientIdVar = "IRON_SKIES_OIDC_CLIENT_ID";
+    public const string EnvClientSecretVar = "IRON_SKIES_OIDC_CLIENT_SECRET";
     public const string ManualRedirectUri = "http://127.0.0.1/callback";
 
     private static readonly object Sync = new();
     private static string? _resolvedTokenStorePath;
+    private static string[] _resolvedClientConfigPaths = Array.Empty<string>();
     private static OidcStoredTokens? _cachedTokens;
     private static bool _loaded;
 
     /// <summary>
-    /// Resolves <c>user://auth/oidc.json</c> on Godot's main thread so background refresh/login
-    /// tasks never touch <see cref="ProjectSettings"/> off-thread.
+    /// Resolves <c>user://auth/oidc.json</c> and local client config paths on Godot's main thread
+    /// so background refresh/login tasks never touch <see cref="ProjectSettings"/> off-thread.
     /// </summary>
     public static string EnsureInitializedOnMainThread()
     {
         string path = ProjectSettings.GlobalizePath(TokenStoreResPath);
+        string userClientCfg = ProjectSettings.GlobalizePath(ClientConfigUserResPath);
+        string exeDir = System.IO.Path.GetDirectoryName(OS.GetExecutablePath()) ?? string.Empty;
+        string exeClientCfg = string.IsNullOrEmpty(exeDir)
+            ? string.Empty
+            : System.IO.Path.Combine(exeDir, "oidc-client.json");
+        string devClientCfg = ProjectSettings.GlobalizePath(LocalDevClientConfigResPath);
         lock (Sync)
         {
             if (!string.Equals(_resolvedTokenStorePath, path, StringComparison.Ordinal))
@@ -45,6 +57,8 @@ public static class OidcSessionService
                 _loaded = false;
                 _cachedTokens = null;
             }
+
+            _resolvedClientConfigPaths = new[] { userClientCfg, exeClientCfg, devClientCfg };
         }
 
         return path;
@@ -155,6 +169,8 @@ public static class OidcSessionService
     {
         string providerMode = GameSettings.NormalizeOidcProvider(GameSettings.OidcProvider);
         string envClientId = (System.Environment.GetEnvironmentVariable(EnvClientIdVar) ?? string.Empty).Trim();
+        string envClientSecret = (System.Environment.GetEnvironmentVariable(EnvClientSecretVar) ?? string.Empty).Trim();
+        OidcLocalClientConfig? localConfig = LoadLocalClientConfig();
 
         if (string.Equals(providerMode, "custom", StringComparison.Ordinal))
         {
@@ -165,10 +181,12 @@ public static class OidcSessionService
                 clientId = FindMatchingChallengeClientId(challenge, issuer) ?? envClientId;
             }
 
+            string customSecret = OidcLocalClientConfig.ResolveClientSecretForId(clientId, envClientSecret, localConfig);
             return OidcClientProviderConfig.Custom(
                 issuer,
                 clientId,
-                BuildCustomProviderDisplayName(issuer));
+                BuildCustomProviderDisplayName(issuer),
+                customSecret);
         }
 
         string googleClientId = (GameSettings.OidcClientId ?? string.Empty).Trim();
@@ -177,12 +195,24 @@ public static class OidcSessionService
             googleClientId = envClientId;
         }
 
+        if (string.IsNullOrEmpty(googleClientId) && localConfig is not null && !string.IsNullOrEmpty(localConfig.ClientId))
+        {
+            googleClientId = localConfig.ClientId;
+        }
+
         if (string.IsNullOrEmpty(googleClientId))
         {
             googleClientId = FindMatchingChallengeClientId(challenge, OidcProviderConfig.GoogleIssuer) ?? string.Empty;
         }
 
-        return OidcClientProviderConfig.GoogleDefault(googleClientId);
+        if (string.IsNullOrEmpty(googleClientId))
+        {
+            googleClientId = OfficialGoogleClientId;
+        }
+
+        string googleSecret = OidcLocalClientConfig.ResolveClientSecretForId(
+            googleClientId, envClientSecret, localConfig);
+        return OidcClientProviderConfig.GoogleDefault(googleClientId, googleSecret);
     }
 
     public static Task<OidcStoredTokens> LoginInteractiveAsync(
@@ -385,18 +415,45 @@ public static class OidcSessionService
     private static OidcClientProviderConfig ResolveConfigForStoredTokens(
         OidcStoredTokens existing, OidcChallengePacket? challenge)
     {
+        string envClientSecret = (System.Environment.GetEnvironmentVariable(EnvClientSecretVar) ?? string.Empty).Trim();
+        OidcLocalClientConfig? localConfig = LoadLocalClientConfig();
+
         if (IsGoogleIssuer(existing.Issuer))
         {
             string clientId = !string.IsNullOrWhiteSpace(existing.ClientId)
                 ? existing.ClientId
                 : ResolveActiveProviderConfig(challenge).ClientId;
-            return OidcClientProviderConfig.GoogleDefault(clientId);
+            string clientSecret = OidcLocalClientConfig.ResolveClientSecretForId(
+                clientId, envClientSecret, localConfig);
+            return OidcClientProviderConfig.GoogleDefault(clientId, clientSecret);
         }
 
+        string customSecret = OidcLocalClientConfig.ResolveClientSecretForId(
+            existing.ClientId, envClientSecret, localConfig);
         return OidcClientProviderConfig.Custom(
             existing.Issuer,
             existing.ClientId,
-            BuildCustomProviderDisplayName(existing.Issuer));
+            BuildCustomProviderDisplayName(existing.Issuer),
+            customSecret);
+    }
+
+    private static OidcLocalClientConfig? LoadLocalClientConfig()
+    {
+        string[] paths;
+        lock (Sync)
+        {
+            paths = _resolvedClientConfigPaths;
+        }
+
+        for (int i = 0; i < paths.Length; i++)
+        {
+            if (OidcLocalClientConfig.TryLoad(paths[i], out OidcLocalClientConfig? loaded) && loaded is not null)
+            {
+                return loaded;
+            }
+        }
+
+        return null;
     }
 
     private static string? FindMatchingChallengeClientId(OidcChallengePacket? challenge, string targetIssuer)
