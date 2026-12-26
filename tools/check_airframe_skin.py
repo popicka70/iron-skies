@@ -59,6 +59,8 @@ def _local(node: dict) -> np.ndarray:
 def load(path: Path, skip: tuple[str, ...] = SKIP, skip_tree: tuple[str, ...] = ()) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """World triangles, culled flag, node name per triangle; ``skip_tree`` also drops the children."""
     raw = path.read_bytes()
+    if raw[:4] != b"glTF":
+        raise ValueError(f"{path} is not a GLB; if it is a Git LFS pointer, run `git lfs pull`")
     size = struct.unpack_from("<I", raw, 12)[0]
     gltf = json.loads(raw[20:20 + size])
     blob = raw[28 + size:]

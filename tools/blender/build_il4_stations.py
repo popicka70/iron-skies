@@ -182,34 +182,40 @@ def _build_il4_ventral_lu_bay(root: bpy.types.Object, col: bpy.types.Collection)
     eye_ref = (0.0, 0.44, 0.28)
     mb = MeshBuilder(default_double_sided=True)
 
-    # Ribbed A-14 rear fuselage upper arch & sidewalls cleanly enclosing the ventral gunner bay
-    arch_ys = (0.84, 0.48, 0.12, -0.26)
+    # Ribbed cabin arch around the gunner. Aft of y = +0.14 only the roof goes on, to a frame at
+    # y = -1.20: the game culls the hull skin from inside, so without them the sky would show above
+    # the hatch. The rim stays above the sightline, which leaves the sides open.
+    arches = (  # y, half width, rim z, crown z, start angle (deg)
+        (0.84, 0.48, 0.28, 0.64, -20.0),
+        (0.48, 0.48, 0.28, 0.64, -20.0),
+        (0.14, 0.48, 0.28, 0.66, -20.0),
+        (0.12, 0.50, 0.34, 0.70, 0.0),
+        (-0.40, 0.52, 0.32, 0.98, 0.0),
+        (-0.90, 0.53, 0.30, 1.20, 0.0),
+        (-1.20, 0.53, 0.28, 1.30, 0.0),
+    )
     u_rings = []
-    for y_s in arch_ys:
-        hw = 0.48 if y_s > 0.0 else 0.44
+    for y_s, hw, z_rim, z_top, a0 in arches:
         ring = []
         for i in range(13):
-            ang = math.radians(-20.0 + 220.0 * i / 12.0)
-            ring.append((hw * math.cos(ang), y_s, 0.28 + 0.36 * math.sin(ang)))
+            ang = math.radians(a0 + (180.0 - 2.0 * a0) * i / 12.0)
+            ring.append((hw * math.cos(ang), y_s, z_rim + (z_top - z_rim) * math.sin(ang)))
         u_rings.append(ring)
     mb.inward_shell(u_rings, "rlm66_dark_grey", eye_ref, closed_ring=False)
     for ring in u_rings:
         mb.tube(ring, 0.013, "aluminum_bare", segs=6)
 
-    # Lower fuselage floor catwalk & leather kneeling pad strictly FORWARD of ventral hatch (y >= +0.18)
+    # Lower fuselage floor catwalk & leather kneeling pad strictly FORWARD of ventral hatch (y >= +0.23)
     mb.box((0.0, 0.56, -0.14), (0.84, 0.66, 0.028), "rlm02_grau", bevel=0.004)
     mb.box((0.0, 0.52, -0.10), (0.46, 0.54, 0.048), "leather_brown", bevel=0.010)
 
-    # Side coaming rails bordering the open ventral LU firing hatch (|x| = 0.38, clearing +-0.32 center)
-    for sx in (-0.38, 0.38):
-        mb.box((sx, -0.06, -0.08), (0.09, 0.64, 0.032), "rlm66_dark_grey", bevel=0.003)
-        mb.box((sx, 0.26, 0.06), (0.028, 0.98, 0.30), "rlm66_dark_grey")
+    # Aft fuselage frame closing the hollow tail above the sightline
+    mb.inward_shell([u_rings[-1], [(0.53 * math.cos(math.radians(15.0 * i)), -1.20, 0.28 - 0.08 * math.sin(math.radians(15.0 * i)))
+                                   for i in range(13)]], "rlm66_dark_grey", eye_ref, closed_ring=False)
 
-    # Clear Perspex ventral observation pane sealing the lower-aft hatch frame
-    mb.quad_face(
-        [(-0.34, -0.34, -0.19), (0.34, -0.34, -0.19), (0.34, 0.16, -0.14), (-0.34, 0.16, -0.14)],
-        "perspex_clear", double_sided=True,
-    )
+    # Side walls beside the gunner only. The hatch is open for firing, so nothing closes it aft of the floor.
+    for sx in (-0.46, 0.46):
+        mb.box((sx, 0.48, 0.04), (0.028, 0.66, 0.32), "rlm66_dark_grey")
 
     # Forward bulkhead (+Y = 0.82), oxygen bottles, 500-rd ShKAS belt box & spent-brass bag
     mb.box((0.0, 0.82, 0.18), (0.86, 0.04, 0.68), "rlm66_dark_grey", bevel=0.004)
@@ -217,8 +223,8 @@ def _build_il4_ventral_lu_bay(root: bpy.types.Object, col: bpy.types.Collection)
         mb.box((rx, 0.76, 0.24), (0.18, 0.06, 0.20), "gunmetal_parkerized", bevel=0.003)
         mb.cyl((rx, 0.72, 0.26), (rx, 0.73, 0.26), 0.022, 0.022, "brass_casings", segs=12)
     mb.cyl((0.12, 0.72, 0.34), (0.12, 0.73, 0.34), 0.009, 0.009, "warning_lamp_red", segs=10)
-    mb.box((-0.28, 0.22, 0.02), (0.14, 0.30, 0.20), "rlm02_grau", bevel=0.004)
-    mb.box((0.28, 0.18, 0.00), (0.10, 0.20, 0.14), "canvas_olive", bevel=0.008)
+    mb.box((-0.36, 0.56, -0.02), (0.14, 0.30, 0.20), "rlm02_grau", bevel=0.004)
+    mb.box((0.36, 0.56, -0.05), (0.10, 0.20, 0.14), "canvas_olive", bevel=0.008)
 
     obj = mb.finish("BayInterior_ventral_LU", root, col, eye_ref=eye_ref)
     ensure_inward_normals(obj, eye_ref)

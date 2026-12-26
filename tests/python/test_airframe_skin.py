@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -11,7 +12,9 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
-from check_airframe_skin import find_patches  # noqa: E402
+
+import check_airframe_skin  # noqa: E402
+import check_cockpit_parts  # noqa: E402
 
 
 def sheet(y: float, up: bool) -> np.ndarray:
@@ -29,7 +32,7 @@ class AirframeSkinTests(unittest.TestCase):
 
     def seen_from_above(self, *sheets: np.ndarray) -> list[str]:
         tri = np.concatenate(sheets)
-        found = find_patches(tri, np.ones(len(tri), bool), np.full(len(tri), "Skin", dtype=object), "above")
+        found = check_airframe_skin.find_patches(tri, np.ones(len(tri), bool), np.full(len(tri), "Skin", dtype=object), "above")
         return [kind for kind, *_ in found]
 
     def test_skin_that_faces_away_is_a_patch(self) -> None:
@@ -43,6 +46,14 @@ class AirframeSkinTests(unittest.TestCase):
 
     def test_skin_below_does_not_excuse_a_patch(self) -> None:
         self.assertEqual(self.seen_from_above(sheet(0.0, True), sheet(0.01, False)), ["inside-out"])
+
+    def test_a_file_that_is_not_a_glb_is_named(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            glb = Path(tmp) / "a.glb"
+            glb.write_text("version https://git-lfs.github.com/spec/v1\noid sha256:0\nsize 9\n")
+            for read in (check_airframe_skin.load, check_cockpit_parts.geometry_hash):
+                with self.assertRaisesRegex(ValueError, "git lfs pull"):
+                    read(glb)
 
 
 if __name__ == "__main__":

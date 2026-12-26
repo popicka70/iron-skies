@@ -38,6 +38,7 @@ import check_structures as cs  # noqa: E402
 import landmarks as lm  # noqa: E402
 import make_mini_osm as mini  # noqa: E402
 import structures_common as sc  # noqa: E402
+from structures_fixture_content import assert_reference_bytes  # noqa: E402
 
 MINI_OSM = ROOT / "tests" / "data" / "structures" / "mini.osm"
 MINI_A = ROOT / "tests" / "data" / "structures" / "mini_a.osm"
@@ -592,14 +593,13 @@ class FixtureBuildTests(unittest.TestCase):
         # L2 palette fix (merged prisms take their members' dominant archetype and
         # variant instead of house/0): only block files and their manifest sizes moved.
         digest = hashlib.sha256(self.manifest_path.read_bytes()).hexdigest()
-        self.assertEqual(
-            digest,
-            "77b278c8d7155b3c8b432731475bcd887401b8f56b6bfdcdcf845de9af753515")
+        assert_reference_bytes(self, self.manifest_path, digest,
+                               "77b278c8d7155b3c8b432731475bcd887401b8f56b6bfdcdcf845de9af753515")
 
     def test_bundle_bytes_are_identical_without_fill(self):
         # Re-pinned for the L2 palette fix (block files only; cells unchanged).
-        self.assertEqual(cs.digest(self.manifest_path)[0],
-                         "611907fb85238cb2c641f6413d336087d279c86874a1e8dd9496e4a5655f7d2e")
+        assert_reference_bytes(self, self.manifest_path, cs.digest(self.manifest_path)[0],
+                               "611907fb85238cb2c641f6413d336087d279c86874a1e8dd9496e4a5655f7d2e")
 
     def test_counts(self):
         counts = self.manifest["counts"]

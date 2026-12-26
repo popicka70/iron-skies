@@ -147,12 +147,16 @@ def _build_dorsal_bstand_cupola(root: bpy.types.Object, yaw: bpy.types.Object, c
 
 
 def _build_ventral_bodenwanne(root: bpy.types.Object, col: bpy.types.Collection) -> bpy.types.Object:
-    """Aft-facing He 111 H-16 C-Stand Bodenwanne prone bathtub (open glazed aft toward -Y)."""
+    """Aft-facing He 111 H-16 C-Stand Bodenwanne prone bathtub (open glazed aft toward -Y).
+
+    The eye rides on the gun: it climbs from z +0.12 at 0 deg to +0.43 at -65 deg, into the fuselage
+    above the gondola. The ceiling is above that, and the sheet metal ends where the glazing begins.
+    """
     eye_ref = (0.0, 0.30, 0.10)
     mb = MeshBuilder(default_double_sided=True)
     # Sheet-metal ventral trough running forward (+Y) from the aft gun aperture (-Y)
     trough = []
-    for y_s, hw, z_bot in ((1.05, 0.42, -0.22), (0.45, 0.44, -0.24), (-0.10, 0.40, -0.22), (-0.42, 0.32, -0.18)):
+    for y_s, hw, z_bot in ((1.05, 0.42, -0.22), (0.45, 0.44, -0.24), (-0.10, 0.40, -0.22)):
         ring = []
         for j in range(11):
             ang = math.radians(-105.0 + 210.0 * j / 10.0)
@@ -160,8 +164,13 @@ def _build_ventral_bodenwanne(root: bpy.types.Object, col: bpy.types.Collection)
         trough.append(ring)
     mb.inward_shell(trough, "rlm02_grau", eye_ref, closed_ring=False)
 
-    # Overhead ceiling plate above prone gunner (+Y only, stops cleanly ahead of gun)
-    mb.box((0.0, 0.56, 0.34), (0.78, 0.96, 0.03), "rlm66_dark_grey")
+    # Fuselage floor well above the gunner. Its aft lintel ends at the belly line (z = +0.20): it hides
+    # the hollow fuselage, whose skin the game culls from inside, and stays above every sightline.
+    mb.box((0.0, 0.50, 0.56), (0.90, 1.12, 0.03), "rlm66_dark_grey")
+    mb.box((0.0, -0.06, 0.38), (0.90, 0.02, 0.36), "rlm66_dark_grey")
+    mb.box((0.0, 1.05, 0.17), (0.90, 0.02, 0.80), "rlm66_dark_grey")
+    for sx in (-0.44, 0.44):
+        mb.box((sx, 0.50, 0.37), (0.02, 1.12, 0.38), "rlm66_dark_grey")
     # Forward padded leather prone chest mattress (+Y)
     mb.box((0.0, 0.58, -0.17), (0.50, 0.84, 0.065), "leather_brown", bevel=0.012)
     # Side observation windows & aft multi-pane Perspex gunner canopy (clear of -10 deg aft sightline!)
@@ -175,12 +184,11 @@ def _build_ventral_bodenwanne(root: bpy.types.Object, col: bpy.types.Collection)
          for k in range(11)],
     ]
     mb.inward_shell(aft_rings, "perspex_clear", eye_ref, closed_ring=False)
-    mb.tube(aft_rings[0], 0.013, "rlm66_dark_grey", segs=6)
 
-    # Dual 850-rd MG 81Z belt boxes & canvas brass bags flanking the aft opening
+    # Dual 850-rd MG 81Z belt boxes & canvas brass bags beside the gunner, clear of the side aims
     for sx in (-0.30, 0.30):
         mb.box((sx, 0.08, -0.08), (0.12, 0.32, 0.18), "rlm66_dark_grey", bevel=0.004)
-        mb.box((sx * 0.82, -0.14, -0.14), (0.09, 0.18, 0.14), "canvas_olive", bevel=0.008)
+        mb.box((sx, 0.36, -0.10), (0.09, 0.18, 0.14), "canvas_olive", bevel=0.008)
 
     obj = mb.finish("BayInterior_ventral_Bodenwanne", root, col, eye_ref=eye_ref)
     ensure_inward_normals(obj, eye_ref)

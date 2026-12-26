@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+import os
 from pathlib import Path
 import re
 import subprocess
@@ -13,6 +14,8 @@ from shellscan import Command, scan
 
 LEDGER = Path(__file__).with_name("lessons.toml")
 STAGES = ("doc", "tool", "guard", "gate")
+CONDITIONS = ("wait-loop", "pipe-then-chain", "on-main", "timeout-before-lock", "main-moved")
+SLOW_RE = re.compile(r"\brun_gates\b|\bjobs\.py\b.* wait\b|^sleep\b|^gh (run watch|event)\b")
 GUARD_TAG = "[workflow-guard:"
 
 
@@ -21,7 +24,7 @@ class Guard:
     match: re.Pattern[str]
     message: str
     unless: re.Pattern[str] | None = None
-    when: str = ""  # "", "wait-loop", "pipe-then-chain", "on-main"
+    when: str = ""  # "" or one of CONDITIONS
     unless_env_abs: str = ""  # passes when this variable holds an absolute path
     local_only: bool = False
     block: list[str] = field(default_factory=list)
@@ -60,22 +63,45 @@ def load(path: Path = LEDGER) -> tuple[list[Lesson], list[dict]]:
     return lessons, data.get("retired", [])
 
 
+def _git(where: str, *args: str) -> str | None:
+    try:
+        p = subprocess.run(["git", "-C", where, *args], capture_output=True, text=True, timeout=5,
+                           env={**os.environ, "GIT_TERMINAL_PROMPT": "0"})
+    except subprocess.TimeoutExpired:
+        return None
+    return p.stdout.strip() if p.returncode == 0 else None
+
+
+def _same_repository(cwd: str | None, project: Path) -> bool:
+    if not cwd or not Path(cwd).is_dir():
+        return False
+    common = ("rev-parse", "--path-format=absolute", "--git-common-dir")
+    mine = _git(cwd, *common)
+    return mine is not None and mine == _git(str(project), *common)
+
+
 def current_branch(cwd: str | None, project: Path) -> str | None:
     """Branch of cwd when it belongs to the same repository as project, else None."""
-    def git(where: str, *args: str) -> str | None:
-        p = subprocess.run(["git", "-C", where, *args], capture_output=True, text=True, timeout=5)
-        return p.stdout.strip() if p.returncode == 0 else None
-
-    if not cwd or not Path(cwd).is_dir():
-        return None
-    common = ("rev-parse", "--path-format=absolute", "--git-common-dir")
-    mine = git(cwd, *common)
-    if mine is None or mine != git(str(project), *common):
-        return None
-    return git(cwd, "branch", "--show-current")
+    return _git(cwd, "branch", "--show-current") if _same_repository(cwd, project) else None
 
 
-def _hits(guard: Guard, cmd: Command, branch_of: Callable[[str | None], str | None] | None) -> bool:
+def lacks_main(cwd: str | None, commit: str, project: Path) -> bool:
+    """True unless `commit` contains the main branch as it is on the server now.
+
+    Asks the server, because origin/main is only as new as the last fetch. A directory that cannot be
+    followed (None) counts as this repository. Without an answer the command passes: `gh` needs the network too.
+    """
+    if cwd is not None and not _same_repository(cwd, project):
+        return False
+    answer = _git(str(project), "ls-remote", "origin", "refs/heads/main")
+    if not answer:
+        return False
+    # Fails as well when main or the commit is not fetched yet: then nobody has tested them together.
+    return _git(str(project), "merge-base", "--is-ancestor", answer.split()[0], commit) is None
+
+
+def _hits(guard: Guard, cmd: Command, branch_of: Callable[[str | None], str | None] | None,
+          stale: Callable[[str | None, str], bool] | None = None, before: list[Command] | None = None) -> bool:
     text = cmd.text
     if not guard.match.search(text) or (guard.unless and guard.unless.search(text)):
         return False
@@ -89,21 +115,31 @@ def _hits(guard: Guard, cmd: Command, branch_of: Callable[[str | None], str | No
         return cmd.in_wait_loop
     if guard.when == "pipe-then-chain":
         return cmd.pipe_then_chain
+    if guard.when == "timeout-before-lock":  # flock -n and -w limit the wait on their own
+        return bool(re.search(r"\btimeout\b.*\bflock\b(?!.* -(?:n|w|-nonblock|-wait|-timeout)\b)", cmd.limits))
     if guard.when == "on-main":
         where = cmd.cwd
         m = re.match(r"git -C (\S+)", text)
         if m:
             where = m.group(1)
         return branch_of is not None and not cmd.remote and branch_of(where) == "main"
+    if guard.when == "main-moved":
+        m = re.search(r" --match-head-commit[ =]([0-9a-f]{40})\b", text)
+        if not m or any(SLOW_RE.search(c.text) for c in before or []):
+            return True  # nothing to compare, or main can move while the earlier part runs
+        return stale is not None and not cmd.remote and stale(cmd.cwd, m.group(1))
     return True
 
 
 def violations(command: str, lessons: list[Lesson], cwd: str | None = None,
-               branch_of: Callable[[str | None], str | None] | None = None) -> list[tuple[Lesson, str]]:
+               branch_of: Callable[[str | None], str | None] | None = None,
+               stale: Callable[[str | None, str], bool] | None = None) -> list[tuple[Lesson, str]]:
     """Lessons whose guard rule the command breaks, each once, with the offending part."""
     found: dict[str, tuple[Lesson, str]] = {}
-    for cmd in scan(command, cwd):
+    commands = scan(command, cwd)
+    for i, cmd in enumerate(commands):
         for lesson in lessons:
-            if lesson.guard and lesson.id not in found and _hits(lesson.guard, cmd, branch_of):
+            if (lesson.guard and lesson.id not in found
+                    and _hits(lesson.guard, cmd, branch_of, stale, commands[:i])):
                 found[lesson.id] = (lesson, cmd.text[:160])
     return list(found.values())

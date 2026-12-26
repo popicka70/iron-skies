@@ -78,6 +78,25 @@ def _load_title_font(size: int) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
     return _load_sans_font(True, size)
 
 
+def _rasterize_with_librsvg(svg_path: Path, png_path: Path, size_px: int) -> bool:
+    """Render through the librsvg library, the engine of ``rsvg-convert``; False when it is not installed."""
+    try:
+        import cairo
+        import gi
+
+        gi.require_version("Rsvg", "2.0")
+        from gi.repository import Rsvg
+    except (ImportError, ValueError):
+        return False
+    surface = cairo.ImageSurface(cairo.FORMAT_ARGB32, size_px, size_px)
+    viewport = Rsvg.Rectangle()
+    viewport.x = viewport.y = 0.0
+    viewport.width = viewport.height = float(size_px)
+    Rsvg.Handle.new_from_file(str(svg_path)).render_document(cairo.Context(surface), viewport)
+    surface.write_to_png(str(png_path))
+    return True
+
+
 def rasterize_svg(svg_path: Path, master_px: int) -> Image.Image:
     """Rasterize an SVG file to an 8-bit RGBA Pillow Image at ``master_px``."""
     svg_text = svg_path.read_text(encoding="utf-8")
@@ -107,6 +126,9 @@ def rasterize_svg(svg_path: Path, master_px: int) -> Image.Image:
                 ],
                 check=True,
             )
+            return Image.open(tmp_png).convert("RGBA")
+
+        if _rasterize_with_librsvg(tmp_svg, tmp_png, master_px):
             return Image.open(tmp_png).convert("RGBA")
 
         import cairosvg  # type: ignore

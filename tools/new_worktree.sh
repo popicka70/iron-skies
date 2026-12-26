@@ -26,7 +26,11 @@
 #
 # Usage:
 #   tools/new_worktree.sh <lane> <branch> [--local-region <id>]... [--no-photos]
+#   tools/new_worktree.sh --here [--local-region <id>]... [--no-photos]
 #   tools/new_worktree.sh --help
+#
+# --here prepares the worktree this script is in, on any branch: one that the
+# desktop app made has Git LFS pointers, no terrain sets and no import cache.
 #
 # Environment overrides:
 #   IRON_SKIES_MAIN      main checkout (default: derived from this repo)
@@ -39,12 +43,13 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 die() { echo "new_worktree.sh: $*" >&2; exit 1; }
 
 usage() {
-  sed -n '2,34p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+  sed -n '2,38p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
 }
 
 LANE=""
 BRANCH=""
 NO_PHOTOS=0
+HERE=0
 LOCAL_REGIONS=()
 
 while [ $# -gt 0 ]; do
@@ -53,6 +58,7 @@ while [ $# -gt 0 ]; do
       [ $# -ge 2 ] && [ -n "${2:-}" ] || die "--local-region needs a region id"
       LOCAL_REGIONS+=("$2"); shift 2 ;;
     --no-photos) NO_PHOTOS=1; shift ;;
+    --here) HERE=1; shift ;;
     -h|--help) usage; exit 0 ;;
     -*) die "unknown option '$1' (see --help)" ;;
     *)
@@ -64,12 +70,19 @@ while [ $# -gt 0 ]; do
   esac
 done
 
+if [ "$HERE" = 1 ]; then
+  [ -z "$LANE" ] || die "--here takes no lane and no branch"
+  WT="$(cd "$SCRIPT_DIR/.." && pwd)"
+  LANE="$(basename "$WT")"
+  BRANCH="$(git -C "$WT" branch --show-current)"
+  [ -n "$BRANCH" ] || die "'$WT' is not on a branch (git switch -c feature/<topic>)"
+fi
 [ -n "$LANE" ] || { usage >&2; exit 2; }
 [ -n "$BRANCH" ] || { usage >&2; echo "new_worktree.sh: missing <branch>" >&2; exit 2; }
 case "$LANE" in
   *[!A-Za-z0-9._-]* | '' | . | ..) die "invalid lane name '$LANE' (letters, digits, . _ - only)" ;;
 esac
-[ "$BRANCH" != main ] || die "refusing to create a worktree on 'main'"
+[ "$BRANCH" != main ] || die "refusing to set up a worktree on 'main'"
 case "$BRANCH" in
   -* | *[!A-Za-z0-9/._-]*) die "invalid branch name '$BRANCH'" ;;
 esac
@@ -85,8 +98,13 @@ fi
 git -C "$MAIN" rev-parse --verify --quiet main >/dev/null \
   || die "branch 'main' does not exist in $MAIN"
 
-WT_ROOT="${IRON_SKIES_WT_ROOT:-$(dirname "$MAIN")/iron-skies-wt}"
-WT="$WT_ROOT/$LANE"
+if [ "$HERE" = 1 ]; then
+  WT_ROOT="$(dirname "$WT")"
+  [ "$WT" != "$(cd "$MAIN" && pwd)" ] || die "this is the main checkout, not a worktree"
+else
+  WT_ROOT="${IRON_SKIES_WT_ROOT:-$(dirname "$MAIN")/iron-skies-wt}"
+  WT="$WT_ROOT/$LANE"
+fi
 TERRAIN_REL="game/assets/terrain"
 
 echo "lane:       $LANE"
@@ -113,6 +131,11 @@ else
     git -C "$MAIN" worktree add -q -b "$BRANCH" "$WT" main
     echo "worktree created (new branch '$BRANCH' from main)"
   fi
+fi
+
+if [ "$HERE" = 1 ]; then
+  git -C "$WT" lfs pull
+  echo "lfs:        files are present"
 fi
 
 # --- 2. terrain sets: symlink every set of the main checkout ------------------

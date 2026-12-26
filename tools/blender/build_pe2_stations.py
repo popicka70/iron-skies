@@ -110,36 +110,43 @@ def _build_pe2_ventral_lu_bay(root: bpy.types.Object, col: bpy.types.Collection)
 
     At start aim (az=180 deg, el=-16 deg), EyeTrack sits at local (0, +0.44, +0.28) looking
     aft-downward along (0, -0.961, -0.276) out through the open lower hatch at Y <= 0.12.
+
+    The real gunner opened the hatch doors and aimed through the OP-2L periscope, which saw only some
+    15 to 20 degrees. The station shows the open hatch instead, so that a player can search and aim.
     """
     eye_ref = (0.0, 0.44, 0.28)
     mb = MeshBuilder(default_double_sided=True)
 
-    # Ribbed rear fuselage upper arch & sidewalls cleanly enclosing the radio-op cabin above/beside eye
-    arch_ys = (0.82, 0.46, 0.10, -0.26)
+    # Ribbed cabin arch around and ahead of the eye. Aft of y = +0.10 only the roof goes on, to the
+    # exterior bulkhead at y = -0.90: the game culls the hull skin from inside, so without a roof the
+    # sky would show above the hatch. Its rim stays above the sightline, which leaves the sides open.
+    arches = (  # y, half width, rim z, crown z, start angle (deg)
+        (0.82, 0.44, 0.26, 0.60, -20.0),
+        (0.46, 0.44, 0.26, 0.60, -20.0),
+        (0.14, 0.44, 0.26, 0.62, -20.0),
+        (0.12, 0.46, 0.34, 0.66, 0.0),
+        (-0.40, 0.49, 0.30, 0.90, 0.0),
+        (-0.90, 0.50, 0.24, 1.10, 0.0),
+    )
     u_rings = []
-    for y_s in arch_ys:
-        hw = 0.44 if y_s > 0.0 else 0.40
+    for y_s, hw, z_rim, z_top, a0 in arches:
         ring = []
         for i in range(13):
-            ang = math.radians(-20.0 + 220.0 * i / 12.0)
-            ring.append((hw * math.cos(ang), y_s, 0.26 + 0.34 * math.sin(ang)))
+            ang = math.radians(a0 + (180.0 - 2.0 * a0) * i / 12.0)
+            ring.append((hw * math.cos(ang), y_s, z_rim + (z_top - z_rim) * math.sin(ang)))
         u_rings.append(ring)
     mb.inward_shell(u_rings, "rlm66_dark_grey", eye_ref, closed_ring=False)
     for ring in u_rings:
         mb.tube(ring, 0.013, "aluminum_bare", segs=6)
 
-    # Lower fuselage floor catwalk & leather kneeling pad strictly FORWARD of the ventral hatch (y >= +0.18)
+    # Lower fuselage floor catwalk & leather kneeling pad strictly FORWARD of the ventral hatch (y >= +0.22)
     mb.box((0.0, 0.54, -0.14), (0.78, 0.64, 0.028), "rlm02_grau", bevel=0.004)
     mb.box((0.0, 0.50, -0.10), (0.44, 0.52, 0.048), "leather_brown", bevel=0.010)
 
-    # Side coaming rails bordering the open ventral LU firing hatch (|x| = 0.36, clearing +-0.30 center)
-    for sx in (-0.36, 0.36):
-        mb.box((sx, -0.06, -0.08), (0.09, 0.62, 0.032), "rlm66_dark_grey", bevel=0.003)
-        mb.box((sx, 0.26, 0.06), (0.028, 0.96, 0.28), "rlm66_dark_grey")
-
-    # Clear Perspex ventral observation pane sealing the lower-aft hatch frame
-    mb.quad_face([(-0.32, -0.32, -0.18), (0.32, -0.32, -0.18), (0.32, 0.16, -0.14), (-0.32, 0.16, -0.14)],
-                 "perspex_clear", double_sided=True)
+    # Side walls beside the gunner only. The hatch doors are open, as they were for firing, so nothing
+    # closes the opening aft of the floor.
+    for sx in (-0.42, 0.42):
+        mb.box((sx, 0.46, 0.04), (0.028, 0.64, 0.32), "rlm66_dark_grey")
 
     # Forward RSB-bis / RSI-3M radio rack bulkhead (+Y = 0.80), tuning dials & 12.7 mm belt box
     mb.box((0.0, 0.80, 0.18), (0.80, 0.04, 0.66), "rlm66_dark_grey", bevel=0.004)
@@ -147,8 +154,8 @@ def _build_pe2_ventral_lu_bay(root: bpy.types.Object, col: bpy.types.Collection)
         mb.box((rx, 0.74, 0.24), (0.18, 0.06, 0.20), "gunmetal_parkerized", bevel=0.003)
         mb.cyl((rx, 0.70, 0.26), (rx, 0.71, 0.26), 0.022, 0.022, "brass_casings", segs=12)
     mb.cyl((0.12, 0.70, 0.34), (0.12, 0.71, 0.34), 0.009, 0.009, "warning_lamp_red", segs=10)
-    mb.box((-0.26, 0.22, 0.02), (0.12, 0.28, 0.18), "rlm02_grau", bevel=0.004)
-    mb.box((0.26, 0.18, 0.00), (0.10, 0.20, 0.14), "canvas_olive", bevel=0.008)
+    mb.box((-0.33, 0.56, -0.03), (0.12, 0.28, 0.18), "rlm02_grau", bevel=0.004)
+    mb.box((0.33, 0.56, -0.05), (0.10, 0.20, 0.14), "canvas_olive", bevel=0.008)
 
     obj = mb.finish("BayInterior_ventral_LU", root, col, eye_ref=eye_ref)
     ensure_inward_normals(obj, eye_ref)

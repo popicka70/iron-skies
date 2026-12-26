@@ -11,6 +11,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOW = ROOT / "tools" / "workflow"
@@ -89,6 +90,48 @@ class LedgerTests(unittest.TestCase):
         for branch, count in (("main", 1), ("feature/x", 0), (None, 0)):
             found = ledger.violations("git commit -m x", known, "/r", lambda _cwd, b=branch: b)
             self.assertEqual(len(found), count, branch)
+
+    def test_merge_is_stopped_when_main_moved_on_the_server(self) -> None:
+        def git(where: Path, *args: str) -> str:
+            identity = ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false"]
+            return subprocess.run(["git", "-C", str(where), *identity, *args], check=True, text=True,
+                                  capture_output=True).stdout.strip()
+
+        def commit(where: Path, name: str) -> str:
+            git(where, "commit", "-q", "--allow-empty", "-m", name)
+            return git(where, "rev-parse", "HEAD")
+
+        def merge_is_stopped(sha: str, cwd: str) -> bool:
+            return bool(ledger.violations(f"gh pr merge 1 --merge --match-head-commit {sha}", known, cwd, None,
+                                          lambda where, head: ledger.lacks_main(where, head, mine)))
+
+        known = [x for x in ledger.load()[0] if x.id == "merge-behind-main"]
+        with tempfile.TemporaryDirectory() as tmp:
+            server, mine, other = (Path(tmp) / name for name in ("server.git", "mine", "other"))
+            git(Path(tmp), "init", "-q", "--bare", "-b", "main", str(server))
+            for clone in (mine, other):
+                git(Path(tmp), "clone", "-q", str(server), str(clone))
+            git(mine, "switch", "-q", "-C", "main")
+            commit(mine, "start")
+            git(mine, "push", "-q", "origin", "main")
+            git(mine, "switch", "-q", "-c", "feature/x")
+            tested = commit(mine, "work")
+            self.assertFalse(merge_is_stopped(tested, str(mine)))
+
+            git(other, "pull", "-q", "origin", "main")
+            commit(other, "somebody else")
+            git(other, "push", "-q", "origin", "HEAD:main")
+            self.assertEqual(git(mine, "rev-list", "--count", "HEAD..origin/main"), "0")  # not fetched: looks fine
+            self.assertTrue(merge_is_stopped(tested, str(mine)))
+            self.assertFalse(merge_is_stopped(tested, tmp), "another directory is not our business")
+
+            git(mine, "fetch", "-q")
+            self.assertTrue(merge_is_stopped(tested, str(mine)))
+            git(mine, "merge", "-q", "--no-edit", "origin/main")
+            self.assertFalse(merge_is_stopped(git(mine, "rev-parse", "HEAD"), str(mine)))
+
+            git(mine, "remote", "set-url", "origin", str(Path(tmp) / "gone"))
+            self.assertFalse(merge_is_stopped(tested, str(mine)), "no answer: the command passes")
 
     def test_verdicts(self) -> None:
         lesson = ledger.load()[0][0]
@@ -299,6 +342,34 @@ class TranscriptTests(unittest.TestCase):
                 else:
                     os.environ["ANTIGRAVITY_CONFIG_DIR"] = old_agy
             self.assertEqual(set(found), {main_p, wt_p, sub_p})
+
+    def test_printing_the_ledger_is_not_an_occurrence(self) -> None:
+        lessons, _ = ledger.load()
+        self.assertEqual(retro.lesson_hits("error", "bash: nvidia-smi: command not found", lessons),
+                         ["nvidia-tools-on-amd"])
+        self.assertEqual(retro.lesson_hits("error", ledger.LEDGER.read_text(encoding="utf-8"), lessons), [])
+
+    def test_sessions_and_gates_of_every_worktree_are_read(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            project = root / "iron-skies"
+            places = [project, root / "iron-skies-wt" / "lane", project / ".claude" / "worktrees" / "app-1"]
+            other = root / "iron-skies-website"
+            projects = root / "claude" / "projects"
+            for place in [*places, other]:
+                folder = projects / transcripts.transcript_dir(place).name
+                folder.mkdir(parents=True)
+                (folder / "s.jsonl").write_text(_bash("git status"))
+                run = place / "build" / "gates" / "20261226-000000"
+                run.mkdir(parents=True)
+                (run / "summary.tsv").write_text("python\tFAIL\texit=1 Ran 9 tests\t20\n")
+                (run / "python.log").write_text("FAIL: test_a (test_x.SomeTests.test_a)\nRan 9 tests\n")
+            env = {"CLAUDE_CONFIG_DIR": str(root / "claude"), "ANTIGRAVITY_CONFIG_DIR": str(root / "none")}
+            with mock.patch.dict(os.environ, env), mock.patch.object(retro, "main_checkout", lambda: project):
+                self.assertEqual(len(transcripts.all_transcripts(project)), len(places))
+                checks, tests = retro.gate_health(14)
+            self.assertEqual(checks, [("python", len(places), len(places), 20.0)])
+            self.assertEqual([(n, name) for n, _, name in tests], [(len(places), "SomeTests.test_a")])
 
     def test_agy_truncated_command_decoding_and_guard_read_file_filter(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

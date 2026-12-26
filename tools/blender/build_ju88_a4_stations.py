@@ -133,15 +133,16 @@ def _build_doppellinsendach_bay(sid: str, root: bpy.types.Object, col: bpy.types
 def _build_ventral_bola_bay(root: bpy.types.Object, col: bpy.types.Collection) -> bpy.types.Object:
     """Narrow aft-facing Ju 88 A-4 C-Stand armored Bola 81Z ventral gondola bathtub.
 
-    Built strictly below the sealed exterior Ju 88 fuselage belly (`Bl z = +0.185` -> `local z = +0.025`)
-    so the gunner has an authentic enclosed prone Bola ceiling meeting the aft belly seamlessly with
-    zero hollow-fuselage leak, and a crisp open aft glazing looking out over the twin MG 81Z barrels!
+    The eye rides on the gun: it climbs from local z -0.09 at 0 deg to +0.15 at -40 deg, through the
+    belly line (`Bl z = +0.185` -> `local z = +0.025`) into the cabin above, to which the real Bola was
+    open. So the ceiling is high over the gunner and drops to the belly line at y = +0.08. The trough
+    ends at y = -0.10, where the aft glazing begins.
     """
     eye_ref = (0.0, 0.34, 0.00)
     mb = MeshBuilder(default_double_sided=True)
     # Narrow armored RLM 66 trough running forward (+Y) from the aft twin-gun cutout (-Y)
     trough = []
-    for y_s, hw, z_bot in ((0.96, 0.36, -0.34), (0.40, 0.38, -0.36), (-0.08, 0.34, -0.32), (-0.36, 0.30, -0.28)):
+    for y_s, hw, z_bot in ((0.96, 0.36, -0.34), (0.40, 0.38, -0.36), (-0.10, 0.34, -0.32)):
         ring = []
         for j in range(11):
             ang = math.radians(-105.0 + 210.0 * j / 10.0)
@@ -149,8 +150,14 @@ def _build_ventral_bola_bay(root: bpy.types.Object, col: bpy.types.Collection) -
         trough.append(ring)
     mb.inward_shell(trough, "rlm66_dark_grey", eye_ref, closed_ring=False)
 
-    # Watertight overhead RLM 66 Bola ceiling plate tucked flush just below exterior fuselage belly (local z = +0.022 -> Bl z = +0.182)
-    mb.box((0.0, 0.30, 0.022), (0.72, 1.32, 0.016), "rlm66_dark_grey")
+    # Aft ceiling plate flush just below the exterior belly (local z = +0.022 -> Bl z = +0.182)
+    mb.box((0.0, -0.14, 0.022), (0.72, 0.44, 0.016), "rlm66_dark_grey")
+    # Closed well above the gunner's head: lintel, roof, front and sides, so no hollow fuselage shows
+    mb.box((0.0, 0.08, 0.15), (0.80, 0.016, 0.27), "rlm66_dark_grey")
+    mb.box((0.0, 0.52, 0.28), (0.80, 0.90, 0.016), "rlm66_dark_grey")
+    mb.box((0.0, 0.96, -0.03), (0.80, 0.016, 0.64), "rlm66_dark_grey")
+    for sx in (-0.39, 0.39):
+        mb.box((sx, 0.52, 0.12), (0.016, 0.90, 0.34), "rlm66_dark_grey")
     # Forward padded leather prone chest mattress (+Y)
     mb.box((0.0, 0.52, -0.29), (0.44, 0.78, 0.058), "leather_brown", bevel=0.012)
     # Flush Bola side observation panes + aft Perspex gunner glazing (top flush with ceiling lintel z=+0.016)
@@ -159,12 +166,11 @@ def _build_ventral_bola_bay(root: bpy.types.Object, col: bpy.types.Collection) -
                      "perspex_clear", double_sided=True)
     mb.quad_face([(-0.30, -0.36, -0.28), (0.30, -0.36, -0.28), (0.30, -0.36, 0.016), (-0.30, -0.36, 0.016)],
                  "perspex_clear", double_sided=True)
-    mb.tube([(-0.30, -0.36, -0.28), (0.30, -0.36, -0.28), (0.30, -0.36, 0.016), (-0.30, -0.36, 0.016)],
-            0.011, "rlm66_dark_grey", segs=6, closed=True)
-    # Paired 750-rd belt boxes & canvas spent-brass catch bags flanking the twin MG 81Z mount
+    mb.tube([(-0.30, -0.36, 0.016), (0.30, -0.36, 0.016)], 0.011, "rlm66_dark_grey", segs=6)  # lintel only
+    # Paired 750-rd belt boxes & canvas spent-brass catch bags beside the gunner, clear of the side aims
     for sx in (-0.26, 0.26):
         mb.box((sx, 0.10, -0.22), (0.10, 0.28, 0.14), "rlm02_grau", bevel=0.004)
-        mb.box((sx * 0.80, -0.12, -0.26), (0.08, 0.16, 0.12), "canvas_olive", bevel=0.008)
+        mb.box((sx, 0.36, -0.23), (0.08, 0.16, 0.12), "canvas_olive", bevel=0.008)
 
     obj = mb.finish("BayInterior_ventral_Bola81Z", root, col, eye_ref=eye_ref)
     ensure_inward_normals(obj, eye_ref)

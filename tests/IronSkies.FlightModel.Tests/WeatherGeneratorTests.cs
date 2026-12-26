@@ -10,7 +10,7 @@ public sealed class WeatherGeneratorTests
     private static readonly string Root = ShippedWeather.Root;
     private static readonly CloudTypeCatalog Catalog = CloudTypeCatalog.LoadFromFile(Path.Combine(Root, "catalog", "cloud-types.json"));
     internal static readonly WeatherGenerator Generator = Load();
-    private static readonly WeatherRequest Normandy = new(49.27, -0.36, WeatherRequest.MiddleOf(6), 9.0);
+    internal static readonly WeatherRequest Normandy = new(49.27, -0.36, WeatherRequest.MiddleOf(6), 9.0);
 
     private static WeatherGenerator Load() => new(
         Directory.GetFiles(Path.Combine(Root, "situations"), "*.json").Select(f => WeatherSituation.Parse(File.ReadAllText(f), f)),
@@ -244,19 +244,6 @@ public sealed class WeatherGeneratorTests
     }
 
     [Fact]
-    public void MakingAWeatherIsFast()
-    {
-        Generator.Generate(new WeatherCode(WeatherCode.Typical, 1, false), Normandy);
-        var clock = System.Diagnostics.Stopwatch.StartNew();
-        for (ulong seed = 0; seed < 100; seed++)
-        {
-            Generator.Generate(new WeatherCode(WeatherCode.Typical, seed, false), Normandy);
-        }
-
-        Assert.True(clock.Elapsed.TotalMilliseconds / 100.0 < 50.0, $"{clock.Elapsed.TotalMilliseconds / 100.0:F1} ms");
-    }
-
-    [Fact]
     public void ImpossibleWeatherIsRefusedWithAReason()
     {
         ArgumentException snow = Assert.Throws<ArgumentException>(() =>
@@ -429,5 +416,24 @@ public sealed class WeatherGeneratorTests
                 Assert.True(open < 45, $"{id} seed {seed} constant {constant}: {open} of 900 places open");
             }
         }
+    }
+}
+
+/// <summary>The time limit of the generator, apart from its slow tests so that those stay parallel.</summary>
+[Collection(WallClockCollection.Name)]
+[Trait("Category", WallClockCollection.Name)]
+public sealed class WeatherGeneratorTimingTests
+{
+    [Fact]
+    public void MakingAWeatherIsFast()
+    {
+        WeatherGeneratorTests.Generator.Generate(new WeatherCode(WeatherCode.Typical, 1, false), WeatherGeneratorTests.Normandy);
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        for (ulong seed = 0; seed < 100; seed++)
+        {
+            WeatherGeneratorTests.Generator.Generate(new WeatherCode(WeatherCode.Typical, seed, false), WeatherGeneratorTests.Normandy);
+        }
+
+        Assert.True(clock.Elapsed.TotalMilliseconds / 100.0 < 50.0, $"{clock.Elapsed.TotalMilliseconds / 100.0:F1} ms");
     }
 }
