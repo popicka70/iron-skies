@@ -40,7 +40,8 @@ def _load_json(path: Path) -> dict:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def _build_bendix_dorsal_cupola(parent_yaw: bpy.types.Object, col: bpy.types.Collection) -> bpy.types.Object:
+def _build_bendix_dorsal_cupola(parent_yaw: bpy.types.Object, parent_pitch: bpy.types.Object,
+                                col: bpy.types.Collection) -> bpy.types.Object:
     """Bendix Model R (Type A-9) forward standing dorsal turret cupola (ANA 611 / Zinc Chromate)."""
     eye_ref = (0.0, -0.22, 0.16)
     r_base, z_floor, z_ring, dome_h = 0.50, -0.58, -0.02, 0.42
@@ -84,8 +85,10 @@ def _build_bendix_dorsal_cupola(parent_yaw: bpy.types.Object, col: bpy.types.Col
     mb.cyl((0.36, -0.22, -0.44), (0.36, -0.22, -0.22), 0.068, 0.068, "gunmetal_parkerized", segs=14)
     mb.box((-0.34, -0.20, -0.20), (0.08, 0.14, 0.14), "rlm66_dark_grey", bevel=0.003)
     mb.cyl((-0.31, -0.22, -0.15), (-0.28, -0.22, -0.15), 0.010, 0.010, "warning_lamp_red", segs=10)
-    # Standing backrest sling behind gunner
-    mb.box((0.0, -0.34, -0.28), (0.36, 0.04, 0.22), "canvas_olive", bevel=0.006)
+    # Backrest sling: it swings with the guns, as the eye does, or it would close the view above 55 deg
+    sling = kit.MeshBuilder(default_double_sided=True)
+    sling.box((0.0, -0.34, -0.28), (0.36, 0.04, 0.22), "canvas_olive", bevel=0.006)
+    sling.finish("TurretSeat_top_BendixModelR", parent_pitch, col)
     for gx in (-0.18, -0.06, 0.06, 0.18):
         mb.box((gx, -0.04, z_floor + 0.02), (0.07, 0.56, 0.016), "aluminum_bare")
     return mb.finish("TurretInterior_top_BendixModelR", parent_yaw, col, eye_ref=eye_ref)
@@ -188,7 +191,7 @@ def main() -> int:
         start_az_deg=float(m_top.get("startAzimuthDeg", 180.0)),
         start_el_deg=float(m_top.get("startElevationDeg", 10.0)),
     )
-    _build_bendix_dorsal_cupola(h_top["yaw"], col)
+    _build_bendix_dorsal_cupola(h_top["yaw"], h_top["pitch"], col)
     lat_top = m_top["barrelLateralOffsetsM"]
     w_top = kit.build_weapon_m2_50_twin(
         "top", h_top["pitch"], col,
