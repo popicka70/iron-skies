@@ -48,6 +48,7 @@ from mathutils.bvhtree import BVHTree
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from aircraft_common import loft  # noqa: E402
+from exterior_hide_cap import hang_parts  # noqa: E402
 from hinged_surface import (  # noqa: E402
     chord_fraction_hinge,
     godot_axis,
@@ -1377,6 +1378,7 @@ def main() -> None:
             bpy.context.view_layer.objects.active = o
             bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
 
+    hang_parts("pe2")
     os.makedirs(os.path.dirname(OUT_BLEND), exist_ok=True)
     bpy.ops.wm.save_as_mainfile(filepath=OUT_BLEND)
     export_aircraft_glb(OUT_GLB)

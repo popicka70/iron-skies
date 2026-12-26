@@ -127,6 +127,13 @@ class StationArcTests(unittest.TestCase):
                 self.assertLessEqual(sum(hits.values()) / tested, arcs.LIMITS[(aircraft, station)], hits)
                 self.assertFalse({"RearGunStatic", "NoseTurretDeck"} & set(hits), hits)
 
+    def test_vvs_dorsal_stations_see_past_the_outside_gun_and_the_rail(self) -> None:
+        for aircraft, station in (("tu2", "dorsal_fwd"), ("tu2", "dorsal_aft"), ("pe2", "dorsal"), ("il4", "dorsal")):
+            with self.subTest(aircraft=aircraft, station=station):
+                tested, hits = {sid: (n, h) for _, sid, n, h in arcs.check(aircraft)}[station]
+                self.assertLessEqual(sum(hits.values()) / tested, arcs.LIMITS[(aircraft, station)], hits)
+                self.assertNotIn("ArmamentDetails", hits)
+
 
 if __name__ == "__main__":
     unittest.main()
