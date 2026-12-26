@@ -70,16 +70,19 @@ sudo ./setup.sh --version 1.4.0          # update; clients need the same version
 sudo docker compose down                 # stop
 ```
 
-**Joining:** open **Online** in the launcher, enter the address and password, and press
-**Join Server**. The launcher asks the server whether it runs the flat map or `--globe`; for a
-globe server the player needs the world packs. Server and players need the same game version.
-Release 1.3.1 and older cannot join a globe server from the launcher; start those with:
+**Joining:** open **Online** in the launcher, sign in (for OIDC servers) or enter the
+password (for password servers), enter the address, and press **Join Server**. The launcher
+asks the server whether it runs the flat map or `--globe`; for a globe server the player needs
+the world packs. Server and players need the same game version. Release 1.3.1 and older cannot
+join a globe server from the launcher; start those with:
 
 ```bash
 ./iron-skies.sh -- --connect <ip> --port 7777 --globe --password <password>
 ```
 
-(`iron-skies.cmd` on Windows.) Game traffic, except the password check, is not encrypted.
+(`iron-skies.cmd` on Windows.) OIDC login tokens are encrypted in transit with ephemeral ECDH
+P-256 + HKDF-SHA256 + AES-256-GCM (and password checks use salted SHA-256), while regular ENet
+gameplay traffic is not encrypted.
 
 ### Size of the host
 
@@ -107,21 +110,100 @@ players on `--globe` are not measured yet.
 
 ```bash
 docker build -t iron-skies-server .     # needs build/server/ from an export or a release
-docker run -d --init --network host -v /path/to/packs:/packs:ro iron-skies-server
+docker run -d --init --network host \
+  -v /path/to/packs:/packs:ro \
+  -v /path/to/data:/data \
+  iron-skies-server
 ```
 
-The image runs as an unprivileged user and does not contain the world packs. It reads
-`IRON_SKIES_MODE` (`globe` or `flat`), `_PORT`, `_NAME`, `_PASSWORD` and `_WEATHER`; other
-server flags go after the image name. Use the host network: Docker's published ports
-bypass `ufw`. LAN discovery is off in the container.
+The image runs as an unprivileged user (UID/GID `1654`) with a read-only root filesystem in
+`deploy/server/compose.yaml` (`read_only: true`, `cap_drop: [ALL]`,
+`no-new-privileges:true`), and does not contain the world packs. `compose.yaml` mounts a
+writable data directory (`${IRON_SKIES_DATA_DIR:-./data}:/data`, created `0700` by `setup.sh`)
+for persistent OIDC roles, allowlists, bans, and audit logs (`/data/oidc-access.json`). It
+reads `IRON_SKIES_MODE` (`globe` or `flat`), `_PORT`, `_NAME`, `_PASSWORD`, `_WEATHER`,
+`_AUTH`, `_OIDC_ISSUER`, `_OIDC_CLIENT_ID`, `_OWNER`, `_ACCESS_FILE`, and `_DATA_DIR`; other
+server flags go after the image name. Use the host network: Docker's published ports bypass
+`ufw`. LAN discovery is off in the container.
+
+## OIDC authentication ([ADR-0062](adr/0062-oidc-online-authentication.md))
+
+Dedicated servers support standard OpenID Connect (OIDC) authentication so public and squadron
+servers gain stable cross-device player identities (`"{iss}|{sub}"`) and in-game moderation
+with zero central Iron Skies account backend.
+
+### Auth modes and CLI flags
+
+- `--auth <open|password|oidc|oidc-whitelist>`: selects the access policy. Omitting `--auth`
+  preserves backward compatibility (`password` if `--password` is set, else `open`, with zero
+  outbound HTTP requests).
+- `--oidc-issuer <url>`: allowed OIDC issuer URL (repeatable or comma-separated; defaults to
+  `https://accounts.google.com` in OIDC modes).
+- `--oidc-client-id <id>`: expected OIDC client ID / JWT `aud` (required for `oidc` and
+  `oidc-whitelist`).
+- `--oidc-jwks-file <path>`: optional offline static JWKS JSON file for hermetic testing
+  (disables outbound JWKS HTTP fetches).
+- `--oidc-owner <email-or-iss|sub>`: one-time owner bootstrap. Accepts either a verified email
+  address (matched only when JWT `email_verified == true`) or a canonical `"{iss}|{sub}"` ID.
+  When that player first joins, the server promotes them to `Owner` and persists their
+  `iss|sub`.
+- `--access-file <path>`: atomic mode-`0600` JSON file storing roles, allowlist, bans, and
+  bounded audit log (defaults to `/data/oidc-access.json` in `deploy/server/compose.yaml`).
+
+Example `deploy/server/.env` for a public Google OIDC server:
+
+```env
+IRON_SKIES_AUTH=oidc
+IRON_SKIES_OIDC_CLIENT_ID=<your-google-desktop-client-id>.apps.googleusercontent.com
+IRON_SKIES_OIDC_ISSUER=https://accounts.google.com
+IRON_SKIES_OWNER=owner@example.com
+IRON_SKIES_DATA_DIR=./data
+```
+
+### Registering a free Google Cloud OAuth 2.0 *Desktop app* client
+
+Google Desktop OAuth clients with `openid email profile` scopes are free, need no billing
+account, and work with RFC 8252 loopback PKCE (no backend secret secrecy required):
+
+1. Open Google Cloud Console and select or create a project.
+2. Under **APIs & Services -> OAuth consent screen**, configure the app name and add the
+   standard non-sensitive scopes `openid`, `email`, and `profile`.
+3. Under **APIs & Services -> Credentials -> Create Credentials -> OAuth client ID**, choose
+   application type **Desktop app** (automatically permits `http://127.0.0.1:<port>/callback/`).
+4. Copy the generated **Client ID** into `IRON_SKIES_OIDC_CLIENT_ID` in `deploy/server/.env`
+   and configure the matching Client ID in the game's Online dialog (**Provider Settings**) or
+   via `IRON_SKIES_OIDC_CLIENT_ID`.
+
+### Custom OIDC issuers
+
+Any standards-compliant OpenID Connect 1.0 provider (e.g., Authentik, Keycloak, Authelia,
+Microsoft Entra ID) works without code changes: set `IRON_SKIES_OIDC_ISSUER` / `--oidc-issuer`
+to the issuer base URL (serving `/.well-known/openid-configuration` and `RS256` or `ES256`
+JWKS) and set `IRON_SKIES_OIDC_CLIENT_ID` / `--oidc-client-id` to your registered public PKCE
+client ID. Players enter the same issuer and client ID under **Provider Settings** in the
+Online dialog.
+
+### In-game Server Admin moderation without SSH
+
+After setting `IRON_SKIES_OWNER` once in `.env` and restarting the container, daily moderation
+needs no SSH access:
+
+1. Sign in via the Launcher's **Online** dialog and join your server.
+2. Press `Esc` in flight to open the multiplayer menu and click **Server Admin** (visible only
+   to authenticated `Owner` and `Admin` accounts).
+3. From **Server Admin**, kick players, ban or unban by immutable `iss|sub` or IP/CIDR, toggle
+   `oidc-whitelist` mode, add/remove allowlist entries (`email` or `iss|sub`), and (Owner only)
+   promote or demote `Admin` moderators. Every change persists atomically to `/data` across
+   container restarts.
 
 ## Configuration
 
 - Port: `--port <n>` (default 7777).
 - Name: `--name <text>` (shown in the LAN browser).
+- Auth mode: `--auth <open|password|oidc|oidc-whitelist>` (and `--oidc-*` / `--access-file`).
 - Password: `--password <text>` (challenge/response; the browser marks it `[PW]`).
 - Discovery: `--discovery-port <n>` (default 7778, `0` disables).
 - Player cap: 64.
 - Spawns: four named positions plus a circle for additional players.
-- Sessions, bans, whitelist, admin console and the Internet registry: see
-  [multiplayer.md](multiplayer.md). There is no flag for a lower player cap.
+- Sessions, OIDC protocol details, bans, whitelist, admin console and the Internet registry:
+  see [multiplayer.md](multiplayer.md). There is no flag for a lower player cap.
