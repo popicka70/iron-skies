@@ -95,6 +95,8 @@ internal sealed class FighterCockpit
     private readonly StandardMaterial3D? _lowFuelLamp;
     private readonly SpitfireCockpit.CockpitLightingRig _lightingRig;
     private readonly SpitfireCockpit.CanopyWeatherRig _weatherRig;
+    private readonly ShaderMaterial[] _canopyGlassMaterials;
+    private int _lastCanopyAtmosphereRevision;
     private readonly Node3D? _controlColumn;
     private readonly Node3D? _pedalLeft;
     private readonly Node3D? _pedalRight;
@@ -113,6 +115,7 @@ internal sealed class FighterCockpit
         StandardMaterial3D? gearUp, StandardMaterial3D? gearDown, StandardMaterial3D[] flapLamps,
         SpitfireCockpit.CockpitLightingRig lightingRig,
         SpitfireCockpit.CanopyWeatherRig weatherRig,
+        ShaderMaterial[] canopyGlassMaterials,
         Node3D? controlColumn = null, Node3D? pedalLeft = null, Node3D? pedalRight = null,
         Node3D? throttleLever = null, Node3D? propLever = null, Node3D? mixtureLever = null,
         Node3D? elevatorTrimWheel = null, Node3D? rudderTrimWheel = null,
@@ -152,6 +155,8 @@ internal sealed class FighterCockpit
         }
         _lightingRig = lightingRig;
         _weatherRig = weatherRig;
+        _canopyGlassMaterials = canopyGlassMaterials;
+        _lastCanopyAtmosphereRevision = World.SkyAtmosphereModel.CurrentRevision;
         _controlColumn = controlColumn;
         _pedalLeft = pedalLeft;
         _pedalRight = pedalRight;
@@ -297,20 +302,19 @@ internal sealed class FighterCockpit
         horizonMesh.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
         Shader passiveGlass = GD.Load<Shader>("res://assets/shaders/cockpit_passive_glass.gdshader");
         // Exterior-facing canopy glazing only (GaugeGlazing, ReflectorPane, RearArmourPane stay strictly dry).
-        var weatherGlassList = new List<ShaderMaterial>(3)
-        {
-            SetPassiveGlazing(hood, passiveGlass, 0.014f, 0),
-            SetPassiveGlazing(armour, passiveGlass, 0.038f, 1),
-        };
+        ShaderMaterial hoodMat = SetPassiveGlazing(hood, passiveGlass, 0.012f, 0, glassMode: 0);
+        ShaderMaterial armourMat = SetPassiveGlazing(armour, passiveGlass, 0.022f, 1, glassMode: 1);
+        var weatherGlassList = new List<ShaderMaterial>(3) { hoodMat, armourMat };
+        var canopyGlassList = new List<ShaderMaterial>(6) { hoodMat, armourMat };
         if (Mesh("ArmourEdge") is { } armourEdge)
         {
-            SetPassiveGlazing(armourEdge, passiveGlass, 0.11f, 1);
+            canopyGlassList.Add(SetPassiveGlazing(armourEdge, passiveGlass, 0.11f, 1, glassMode: 1));
         }
         if (rearArmour is not null)
         {
-            SetPassiveGlazing(rearArmour, passiveGlass, 0.038f, 1);
+            canopyGlassList.Add(SetPassiveGlazing(rearArmour, passiveGlass, 0.024f, 1, glassMode: 1));
         }
-        SetPassiveGlazing(gauges, passiveGlass, 0.013f, 1);
+        canopyGlassList.Add(SetPassiveGlazing(gauges, passiveGlass, 0.009f, 1, glassMode: 2));
         if (fit is Fit.Ar234 or Fit.He111 or Fit.Skytrain or Fit.Fortress or Fit.Liberator or Fit.Lancaster or Fit.Halifax or Fit.Wellington or Fit.TanteJu
             || aircraftId == "il4"
             || aircraftId == "po2")
@@ -323,10 +327,16 @@ internal sealed class FighterCockpit
             SpitfireCockpit.SetGlass(
                 reflector, 0.045f, true, 2,
                 gyroPattern: FighterCockpitMotionModel.HasGyroGunsight(aircraftId));
+            if (reflector.MaterialOverride is ShaderMaterial reflMat)
+            {
+                canopyGlassList.Add(reflMat);
+            }
         }
         if (Mesh("QuarterPanes") is { } quarter)
         {
-            weatherGlassList.Add(SetPassiveGlazing(quarter, passiveGlass, 0.014f, 0));
+            ShaderMaterial quarterMat = SetPassiveGlazing(quarter, passiveGlass, 0.012f, 0, glassMode: 0);
+            weatherGlassList.Add(quarterMat);
+            canopyGlassList.Add(quarterMat);
         }
         if (fit == Fit.Mustang)
         {
@@ -350,7 +360,7 @@ internal sealed class FighterCockpit
         {
             canopyShadow.CastShadow = GeometryInstance3D.ShadowCastingSetting.ShadowsOnly;
         }
-        structure.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+        structure.CastShadow = GeometryInstance3D.ShadowCastingSetting.On;
         (float eyeX, float eyeY, float eyeZ) = SpitfireCockpitMotionModel.GetHeroPilotEyeDatum(aircraftId);
         Vector3 eyePos = new(eyeX, eyeY, eyeZ);
         SpitfireCockpit.CockpitLightingRig lightingRig =
@@ -413,6 +423,7 @@ internal sealed class FighterCockpit
         }
         return new FighterCockpit(
             aircraftId, root, fit, moving, horizon, gearUp, gearDown, flapLamps, lightingRig, weatherRig,
+            canopyGlassList.ToArray(),
             BindOptionalControl("ControlColumn"),
             BindOptionalControl("RudderPedalLeft"),
             BindOptionalControl("RudderPedalRight"),
@@ -486,17 +497,63 @@ internal sealed class FighterCockpit
         EmissionEnergyMultiplier = 0.62f,
     };
 
-    internal static ShaderMaterial SetPassiveGlazing(MeshInstance3D mesh, Shader shader, float opacity, int priority)
+    internal static ShaderMaterial SetPassiveGlazing(
+        MeshInstance3D mesh, Shader shader, float opacity, int priority, int glassMode = 0)
     {
         var material = new ShaderMaterial { Shader = shader, RenderPriority = priority };
+        material.SetShaderParameter("glass_mode", glassMode);
         material.SetShaderParameter("opacity", opacity);
+        if (glassMode == 1)
+        {
+            material.SetShaderParameter("fresnel_gain", 0.32f);
+            material.SetShaderParameter("env_refl_strength", 0.38f);
+            material.SetShaderParameter("glass_roughness", 0.026f);
+            material.SetShaderParameter("edge_strength", 0.28f);
+            material.SetShaderParameter("grime_strength", 0.010f);
+            material.SetShaderParameter("scratch_strength", 0.04f);
+        }
+        else if (glassMode == 2)
+        {
+            material.SetShaderParameter("fresnel_gain", 0.20f);
+            material.SetShaderParameter("env_refl_strength", 0.26f);
+            material.SetShaderParameter("glass_roughness", 0.022f);
+            material.SetShaderParameter("edge_strength", 0.0f);
+            material.SetShaderParameter("grime_strength", 0.0f);
+            material.SetShaderParameter("scratch_strength", 0.0f);
+        }
+        else
+        {
+            material.SetShaderParameter("fresnel_gain", 0.28f);
+            material.SetShaderParameter("env_refl_strength", 0.36f);
+            material.SetShaderParameter("glass_roughness", 0.036f);
+            material.SetShaderParameter("edge_strength", 0.0f);
+            material.SetShaderParameter("grime_strength", 0.014f);
+            material.SetShaderParameter("scratch_strength", 0.14f);
+        }
+        World.SkyAtmosphereApplier.ApplyToCanopyMaterial(material);
         mesh.MaterialOverride = material;
         mesh.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
         return material;
     }
 
-    public void SyncAtmosphere() =>
+    private void SyncCanopyGlassAtmosphere()
+    {
+        int atmoRev = World.SkyAtmosphereModel.CurrentRevision;
+        if (_lastCanopyAtmosphereRevision != atmoRev)
+        {
+            _lastCanopyAtmosphereRevision = atmoRev;
+            for (int i = 0; i < _canopyGlassMaterials.Length; i++)
+            {
+                World.SkyAtmosphereApplier.ApplyToCanopyMaterial(_canopyGlassMaterials[i]);
+            }
+        }
+    }
+
+    public void SyncAtmosphere()
+    {
         _lightingRig.Update(World.SkyAtmosphereModel.Current.SunElevationDegrees);
+        SyncCanopyGlassAtmosphere();
+    }
 
     public void UpdateShowcaseIndicators(double gearPosition, double flapPosition)
     {
@@ -553,6 +610,7 @@ internal sealed class FighterCockpit
         }
         _untilNextSample = Math.Max(0, _untilNextSample + 1.0 / 120.0);
         _lightingRig.Update(World.SkyAtmosphereModel.Current.SunElevationDegrees);
+        SyncCanopyGlassAtmosphere();
         _weatherRig.Update(sim);
 
         bool us = _fit is Fit.Mustang or Fit.Thunderbolt or Fit.Lightning or Fit.Airacobra or Fit.Havoc or Fit.Mitchell or Fit.Marauder or Fit.Skytrain or Fit.Fortress or Fit.Liberator;

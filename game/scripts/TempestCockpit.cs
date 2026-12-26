@@ -32,6 +32,8 @@ internal sealed class TempestCockpit : IShowcaseHeroCockpit
     private readonly Node3D? _gearLever;
     private readonly SpitfireCockpit.CockpitLightingRig _lightingRig;
     private readonly SpitfireCockpit.CanopyWeatherRig _weatherRig;
+    private readonly ShaderMaterial[] _canopyGlassMaterials;
+    private int _lastCanopyAtmosphereRevision;
     private readonly StandardMaterial3D? _fuelPressureLamp;
     private readonly StandardMaterial3D? _powerFailureLamp;
 
@@ -41,7 +43,8 @@ internal sealed class TempestCockpit : IShowcaseHeroCockpit
         ShaderMaterial horizon,
         Node3D? hoodPane,
         SpitfireCockpit.CockpitLightingRig lightingRig,
-        SpitfireCockpit.CanopyWeatherRig weatherRig)
+        SpitfireCockpit.CanopyWeatherRig weatherRig,
+        ShaderMaterial[] canopyGlassMaterials)
     {
         Root = root;
         _moving = moving;
@@ -56,6 +59,8 @@ internal sealed class TempestCockpit : IShowcaseHeroCockpit
         _hoodRest = hoodPane?.Position ?? Vector3.Zero;
         _lightingRig = lightingRig;
         _weatherRig = weatherRig;
+        _canopyGlassMaterials = canopyGlassMaterials;
+        _lastCanopyAtmosphereRevision = World.SkyAtmosphereModel.CurrentRevision;
         _controlColumn = root.FindChild("ControlColumn", true, false) as Node3D;
         _pedalLeft = root.FindChild("RudderPedalLeft", true, false) as Node3D;
         _pedalRight = root.FindChild("RudderPedalRight", true, false) as Node3D;
@@ -145,22 +150,27 @@ internal sealed class TempestCockpit : IShowcaseHeroCockpit
         horizonMesh.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
         Shader passiveGlass = GD.Load<Shader>("res://assets/shaders/cockpit_passive_glass.gdshader");
         // Exterior-facing canopy panes only (ReflectorPane and GaugeGlazing stay strictly dry).
-        var weatherGlassList = new List<ShaderMaterial>(3)
-        {
-            FighterCockpit.SetPassiveGlazing(hood, passiveGlass, 0.016f, 0),
-            FighterCockpit.SetPassiveGlazing(armour, passiveGlass, 0.045f, 1),
-        };
+        ShaderMaterial hoodMat = FighterCockpit.SetPassiveGlazing(hood, passiveGlass, 0.012f, 0, glassMode: 0);
+        ShaderMaterial armourMat = FighterCockpit.SetPassiveGlazing(armour, passiveGlass, 0.024f, 1, glassMode: 1);
+        var weatherGlassList = new List<ShaderMaterial>(3) { hoodMat, armourMat };
+        var canopyGlassList = new List<ShaderMaterial>(5) { hoodMat, armourMat };
         SpitfireCockpit.SetGlass(reflector, 0.045f, true, 2, gyroPattern: true);
+        if (reflector.MaterialOverride is ShaderMaterial reflMat)
+        {
+            canopyGlassList.Add(reflMat);
+        }
         if (root.FindChild("QuarterPanes", true, false) is MeshInstance3D quarter)
         {
-            weatherGlassList.Add(FighterCockpit.SetPassiveGlazing(quarter, passiveGlass, 0.019f, 0));
+            ShaderMaterial quarterMat = FighterCockpit.SetPassiveGlazing(quarter, passiveGlass, 0.014f, 0, glassMode: 0);
+            weatherGlassList.Add(quarterMat);
+            canopyGlassList.Add(quarterMat);
         }
         if (root.FindChild("GaugeGlazing", true, false) is MeshInstance3D gauges)
         {
-            FighterCockpit.SetPassiveGlazing(gauges, passiveGlass, 0.016f, 1);
+            canopyGlassList.Add(FighterCockpit.SetPassiveGlazing(gauges, passiveGlass, 0.010f, 1, glassMode: 2));
         }
         cabinShadow.CastShadow = GeometryInstance3D.ShadowCastingSetting.ShadowsOnly;
-        structure.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+        structure.CastShadow = GeometryInstance3D.ShadowCastingSetting.On;
         SpitfireCockpit.SetFinishes(structure);
         (float eyeX, float eyeY, float eyeZ) = SpitfireCockpitMotionModel.GetHeroPilotEyeDatum("tempest-v");
         Vector3 eyePos = new(eyeX, eyeY, eyeZ);
@@ -174,7 +184,8 @@ internal sealed class TempestCockpit : IShowcaseHeroCockpit
             new SpitfireCockpit.CanopyWeatherRig(
                 weatherGlassList.ToArray(),
                 eyePos,
-                updatePassiveLightColor: true));
+                updatePassiveLightColor: true),
+            canopyGlassList.ToArray());
     }
 
     public void SetActive(bool active)
@@ -196,8 +207,24 @@ internal sealed class TempestCockpit : IShowcaseHeroCockpit
         }
     }
 
-    public void SyncAtmosphere() =>
+    private void SyncCanopyGlassAtmosphere()
+    {
+        int atmoRev = World.SkyAtmosphereModel.CurrentRevision;
+        if (_lastCanopyAtmosphereRevision != atmoRev)
+        {
+            _lastCanopyAtmosphereRevision = atmoRev;
+            for (int i = 0; i < _canopyGlassMaterials.Length; i++)
+            {
+                World.SkyAtmosphereApplier.ApplyToCanopyMaterial(_canopyGlassMaterials[i]);
+            }
+        }
+    }
+
+    public void SyncAtmosphere()
+    {
         _lightingRig.Update(World.SkyAtmosphereModel.Current.SunElevationDegrees);
+        SyncCanopyGlassAtmosphere();
+    }
 
     public void UpdateFrom(AircraftSimulator sim, double? trueHeadingDegrees) =>
         UpdateFrom(sim, 0.0, Controls.Neutral, trueHeadingDegrees);
@@ -205,6 +232,7 @@ internal sealed class TempestCockpit : IShowcaseHeroCockpit
     public void UpdateFrom(AircraftSimulator sim, double delta, Controls controls, double? trueHeadingDegrees)
     {
         _lightingRig.Update(World.SkyAtmosphereModel.Current.SunElevationDegrees);
+        SyncCanopyGlassAtmosphere();
         _weatherRig.Update(sim);
         // Use dynamic pressure rather than true airspeed; no pitot compressibility or instrument error.
         SetAngle("NeedleAirspeed", AirspeedAngle(

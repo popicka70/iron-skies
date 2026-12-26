@@ -172,19 +172,57 @@ internal sealed class CockpitRigidView
         && m.BlendMode == BaseMaterial3D.BlendModeEnum.Mix
         && m.CullMode != BaseMaterial3D.CullModeEnum.Front
         && m.NextPass is null
-        && !m.AOEnabled && !m.ClearcoatEnabled && !m.RimEnabled && !m.AnisotropyEnabled
+        && !m.ClearcoatEnabled && !m.RimEnabled && !m.AnisotropyEnabled
         && !m.HeightmapEnabled && !m.DetailEnabled && !m.SubsurfScatterEnabled && !m.BacklightEnabled
         && !m.RefractionEnabled && !m.Uv1Triplanar
         && m.BillboardMode == BaseMaterial3D.BillboardModeEnum.Disabled;
 
+    private static bool IsDialOrDecal(StandardMaterial3D m)
+    {
+        if (m.Transparency != BaseMaterial3D.TransparencyEnum.Disabled || m.EmissionEnabled)
+        {
+            return true;
+        }
+        string name = m.ResourceName ?? string.Empty;
+        if (string.IsNullOrEmpty(name))
+        {
+            return false;
+        }
+        return name.Contains("Dial", System.StringComparison.OrdinalIgnoreCase)
+            || name.Contains("Atlas", System.StringComparison.OrdinalIgnoreCase)
+            || name.Contains("Placard", System.StringComparison.OrdinalIgnoreCase)
+            || name.Contains("Decal", System.StringComparison.OrdinalIgnoreCase)
+            || name.Contains("Label", System.StringComparison.OrdinalIgnoreCase)
+            || name.Contains("Card", System.StringComparison.OrdinalIgnoreCase)
+            || name.Contains("MapSheet", System.StringComparison.OrdinalIgnoreCase)
+            || name.Contains("Needle", System.StringComparison.OrdinalIgnoreCase)
+            || name.Contains("SlipBall", System.StringComparison.OrdinalIgnoreCase)
+            || name.Contains("Lamp", System.StringComparison.OrdinalIgnoreCase)
+            || name.Contains("Mirror", System.StringComparison.OrdinalIgnoreCase)
+            || name.Contains("Optic", System.StringComparison.OrdinalIgnoreCase)
+            || name.Contains("Fluid", System.StringComparison.OrdinalIgnoreCase)
+            || name.Contains("Glass", System.StringComparison.OrdinalIgnoreCase)
+            || name.Contains("Edge", System.StringComparison.OrdinalIgnoreCase);
+    }
+
     private static ShaderMaterial CreateMirror(StandardMaterial3D source)
     {
         bool normalMapped = source.NormalEnabled && source.NormalTexture is not null;
+        bool hasAoTex = source.AOEnabled && source.AOTexture is not null;
+        bool hasOrmAo = !hasAoTex
+            && source.RoughnessTexture is not null
+            && source.RoughnessTextureChannel == BaseMaterial3D.TextureChannel.Green;
+        bool cockpitSurface = !IsDialOrDecal(source);
         var material = new ShaderMaterial
         {
             Shader = ShaderFor(
-                source.CullMode == BaseMaterial3D.CullModeEnum.Disabled, normalMapped, source.VertexColorUseAsAlbedo,
-                source.Transparency),
+                source.CullMode == BaseMaterial3D.CullModeEnum.Disabled,
+                normalMapped,
+                source.VertexColorUseAsAlbedo,
+                source.Transparency,
+                hasAoTex,
+                hasOrmAo,
+                cockpitSurface),
             RenderPriority = source.RenderPriority,
             ResourceName = source.ResourceName,
         };
@@ -217,11 +255,17 @@ internal sealed class CockpitRigidView
             SetTexture("texture_normal", source.NormalTexture);
             material.SetShaderParameter("normal_scale", source.NormalScale);
         }
+        if (hasAoTex)
+        {
+            SetTexture("texture_ao", source.AOTexture);
+            material.SetShaderParameter("ao_channel", ChannelMask(source.AOTextureChannel));
+            material.SetShaderParameter("ao_light_affect", source.AOLightAffect);
+        }
         return material;
     }
 
     private static Shader ShaderFor(bool doubleSided, bool normalMapped, bool vertexTint,
-        BaseMaterial3D.TransparencyEnum transparency)
+        BaseMaterial3D.TransparencyEnum transparency, bool hasAoTex, bool hasOrmAo, bool cockpitSurface)
     {
         // GLB blend materials import as AlphaDepthPrePass; scissor cutouts use ALPHA_SCISSOR.
         string prepass = transparency == BaseMaterial3D.TransparencyEnum.AlphaDepthPrePass ? "depth_prepass_alpha, " : string.Empty;
@@ -231,6 +275,9 @@ internal sealed class CockpitRigidView
             + (vertexTint ? "#define VERTEX_TINT\n" : string.Empty)
             + (transparency != BaseMaterial3D.TransparencyEnum.Disabled ? "#define TRANSPARENT\n" : string.Empty)
             + (transparency == BaseMaterial3D.TransparencyEnum.AlphaScissor ? "#define ALPHA_SCISSOR\n" : string.Empty)
+            + (hasAoTex ? "#define HAS_AO_TEX\n" : string.Empty)
+            + (hasOrmAo ? "#define HAS_ORM_AO\n" : string.Empty)
+            + (cockpitSurface ? "#define COCKPIT_SURFACE\n" : string.Empty)
             + "#include \"res://assets/shaders/cockpit_rigid_pbr.gdshaderinc\"\n";
         if (!s_shaders.TryGetValue(code, out Shader? shader))
         {
