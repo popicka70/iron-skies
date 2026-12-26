@@ -131,7 +131,9 @@ case, so UV atlas and textures stay; every builder calls the same function befor
   - The noses of `b17g`, `b25j`, `b26b`, `he111-h16`, `il4` and `halifax-b3` show thin frames only. Waist guns
     are judged from the numbers: mostly the aircraft's own flaps and wing.
 - Mounts that may still fire into their own aircraft (`tools/check_gun_arcs.py --verbose`, share of the free
-  aims): `b25j` waist 30 % left and 18 % right (flaps), `b24j` ball 21 % (belly), a few aims on others.
+  aims): `a20g` dorsal, `bf110-g4` and `il2m3` rear 5 %, `b24j` top 4 %, a few aims on others.
+- The `b24j` ball still fires with the gear down, when it is stowed: spec 0097 describes a lockout that the
+  simulation does not have.
 - No reference gives the real firing arc of the He 111 and Ju 88 ventral mounts,
   so the arcs in `gunners.json` stay as they were.
 - Small parts still missing: P-39Q belly shutters, inner wheel doors and aerial wire; Yak-3 cowl and
@@ -156,3 +158,4 @@ case, so UV atlas and textures stay; every builder calls the same function befor
 - 2026-12-26: `ju87d` rear and `b24j` nose and tail opened ([captures](../media/aircraft/turret-seats/ju87d-b24j.jpg)). Ju 87: the static outside MG 81Z and mount hide for the gunner, 60 to 10 of 62 blocked aims; the aerial wire, tailplane and one canopy bow stay. B-24: turret front glazed below the ring, seat and column swing with the guns, the bombardier's deck hides for the nose gunner; 27 to 9 of 63 in the nose, 18 to 9 in the tail, all nine the turret ring at one elevation.
 - 2026-12-26: `tu2`, `pe2` and `il4` dorsal stations opened ([captures](../media/aircraft/turret-seats/vvs-dorsal.jpg)). The static outside UBT with its ring, the Tu-2 aft hood bars and the Pe-2 pilot's bulkhead hide for that gunner; the station's traverse rail is open on the gunner's side (`traverse_rail.py`), as the eye sinks below it above about 40 deg. Blocked aims: `tu2` fwd 8 to 3 of 61, aft 19 to 0 of 55, `pe2` 14 to 2 of 61, `il4` 10 to 6 of 61 (aerial wire).
 - 2026-12-26: guns of `he111-h16` and `ju88-a4` ([captures](../media/aircraft/turret-seats/he111-ju88-guns.jpg)). New `tools/check_gun_arcs.py` casts the bore line over each arc. He 111 waist: 75 of 225 aims per side went into the own wing or flap; two occlusion cones per side (27 and 16.5 deg) leave none, 148 aims stay free. Ju 88 nose: the mount pivoted in the gondola, 0.77 m below and 1.00 m behind the outside gun; pivot and station moved to the gun, `[3.78, 0.16, -0.90]`, and the outside nose frame hides for this gunner.
+- 2026-12-26: guns of `b25j` and `b24j` ([captures](../media/aircraft/turret-seats/b25j-b24j-guns.jpg)). B-25 waist: 70 (left) and 42 (right) of 233 free aims went into the own flap or wing; two more cones per side leave none, 159 and 189 aims stay free. B-24 ball: the mount fired from the modeled rest height, inside the belly, while the game lowers the ball 0.33 m with the gear up; the pivot is now the lowered ball (z 1.75), which left only level shots forward, closed by three cones: 293 of 1373 aims before, 0 of 1351 after.

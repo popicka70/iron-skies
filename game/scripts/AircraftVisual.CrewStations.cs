@@ -593,15 +593,21 @@ public sealed partial class AircraftVisual : Node3D
     }
 
     /// <summary>
+    /// How far the <c>b24j</c> ball hangs below its modeled rest position with the gear up. The mount
+    /// pivot in <c>gunners.json</c> is the lowered ball: the simulation fires from there.
+    /// </summary>
+    private const float BallTurretDropM = 0.33f;
+
+    /// <summary>
     /// Returns the live vertical translation delta (m, Godot local +Y) of a retractable turret
-    /// node such as <c>b24j</c>'s <c>BallTurretLift</c> relative to its modeled rest position.
+    /// node such as <c>b24j</c>'s <c>BallTurretLift</c> relative to its mount pivot (zero when lowered).
     /// Zero allocations.
     /// </summary>
     public float GetRetractOffsetY(string? retractNodeName)
     {
         if (string.Equals(retractNodeName, "BallTurretLift", StringComparison.Ordinal))
         {
-            return GetBallTurretLiftDeltaY();
+            return _liberatorMechanisms.Count == 0 ? 0.0f : GetBallTurretLiftDeltaY() + BallTurretDropM;
         }
 
         return 0.0f;

@@ -164,7 +164,7 @@
       "pivot": [
         -4.5,
         0.0,
-        1.42
+        1.75
       ],
       "gun": {
         "name": ".50 M2",
@@ -209,7 +209,7 @@
       "crew": [
         -4.5,
         0.0,
-        1.42
+        1.75
       ],
       "occlusion": [
         {
@@ -235,6 +235,30 @@
             -0.10
           ],
           "halfAngle": 12
+        },
+        {
+          "direction": [
+            0.646,
+            0.0,
+            -0.763
+          ],
+          "halfAngle": 55.4
+        },
+        {
+          "direction": [
+            0.697,
+            -0.715,
+            0.052
+          ],
+          "halfAngle": 6.3
+        },
+        {
+          "direction": [
+            0.697,
+            0.715,
+            0.052
+          ],
+          "halfAngle": 6.3
         }
       ],
       "source": "Sperry Type A-13 retractable electro-hydraulic ventral ball turret (2 x .50 AN/M2, 500 rpg AN 01-5E, BallTurretLift): AN 11-45G-1 slew 45/30 deg/s, Sperry K-4 automatic gyro computing sight, belly/wing and forward prop interrupters (ADR-0048)."

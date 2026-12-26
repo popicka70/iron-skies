@@ -77,8 +77,8 @@ stations set `RequiresLeavingPilotSeat = true`.
 | `bombardier` | `bombardier` | `[4.75, 0.0, -0.08]` | — | — | Norden M-9 / C-1 | — | — | — | `norden-m9` | Shared glass nose flat optical panel |
 | `top` | `flight_engineer` | `[1.06, 0.0, -1.58]` | 2 | `400` | `[-180, 180]` / `[0, 85]` | `33 / 33` | `true` | **`false`** | **`n-6a`** | **Twin fins `[-0.93,±0.35,-0.05]` 12°**; down `[0,0,1]` 55°; cockpit fwd `[0.95,0,0.30]` 16° |
 | `tail` | `tail_gunner` | `[-9.87, 0.0, -0.49]` | 2 | `600` | **`[133, 227]`** / **`[-45, 45]`** | `55 / 50` | `false` | `false` | **`n-8`** | Twin fins/elevators `[0.42,±0.90,0]` 14° |
-| `waist_l` | `radio_operator` | `[-2.31, -0.80, -0.39]` | 1 | `200` | `[-130, -50]` / `[-30, 35]` | `45 / 45` | `false` | `false` | `ring-bead` | Port fin/tailplane `[-0.86,-0.50,0]` 14°; gull-wing TE `[0.76,-0.65,0]` 14° |
-| `waist_r` | `radio_operator` | `[-2.71, 0.80, -0.39]` | 1 | `200` | `[50, 130]` / `[-30, 35]` | `45 / 45` | `false` | `false` | `ring-bead` | Stbd fin/tailplane `[-0.86,0.50,0]` 14°; gull-wing TE `[0.76,0.65,0]` 14° |
+| `waist_l` | `radio_operator` | `[-2.31, -0.80, -0.39]` | 1 | `200` | `[-130, -50]` / `[-30, 35]` | `45 / 45` | `false` | `false` | `ring-bead` | Port fin/tailplane `[-0.86,-0.50,0]` 14°; gull-wing TE `[0.76,-0.65,0]` 14°; own flap and wing `[0.346,-0.928,0.138]` 17.9°, `[0.547,-0.416,0.727]` 58.5° (spec 0119) |
+| `waist_r` | `radio_operator` | `[-2.71, 0.80, -0.39]` | 1 | `200` | `[50, 130]` / `[-30, 35]` | `45 / 45` | `false` | `false` | `ring-bead` | Stbd fin/tailplane `[-0.86,0.50,0]` 14°; gull-wing TE `[0.76,0.65,0]` 14°; own flap and wing `[0.533,0.818,0.217]` 22.3°, `[0.284,0.959,0.009]` 7.8° (spec 0119) |
 | `nose` | `bombardier` | `[4.71, 0.0, -0.11]` | 1 | `300` | `[-40, 40]` / `[-30, 30]` | `45 / 45` | `false` | `false` | `ring-bead` | Nose glazing frame rim |
 
 ### 3D Assets & Runtime Hookup

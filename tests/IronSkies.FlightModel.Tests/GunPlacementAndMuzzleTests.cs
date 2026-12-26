@@ -217,7 +217,8 @@ public sealed class GunPlacementAndMuzzleTests
         GunMountDefinition ball = b24.Single(m => m.Name == "ball");
         Assert.Equal("BallTurretLift", ball.RetractNode);
         Assert.Equal(-4.50, ball.PivotBody.X, precision: 2);
-        Assert.Equal(1.42, ball.PivotBody.Z, precision: 2);
+        // Where the ball hangs in flight: modeled at 1.42, lowered 0.33 m with the gear up (spec 0119).
+        Assert.Equal(1.75, ball.PivotBody.Z, precision: 2);
 
         GunMountDefinition[] a20 = GunnerLoader.LoadFromDirectory(AircraftDir("a20g"));
         Assert.Equal(2, a20.Length);
