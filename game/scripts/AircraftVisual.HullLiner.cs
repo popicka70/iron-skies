@@ -14,6 +14,9 @@ public sealed partial class AircraftVisual : Node3D
     /// <summary>Must match the array size in the shader.</summary>
     private const int GlazingSillSamples = 48;
 
+    /// <summary>Outer radius of the Sperry ball (build_turret_sperry_ball in gunner_station_kit.py).</summary>
+    private const float BallRadiusM = 0.53f;
+
     private static Shader? s_hullLinerShader;
     private (float Start, float End, float[] Sill)? _glazingSill;
     private List<(MeshInstance3D Hull, MeshInstance3D Liner)>? _hullLiners;
@@ -23,8 +26,10 @@ public sealed partial class AircraftVisual : Node3D
     /// slit between cockpit and skin shows the sky or the ground through the aircraft. In cockpit
     /// view every hull mesh therefore gets a dark primer inner face: the same mesh drawn again with
     /// only its back faces. Built on first use for the player's aircraft; hidden otherwise.
+    /// It is left out above the lower edge of the pilot's glazing, or, for a gunner in the turret
+    /// <paramref name="ballStation"/>, inside that ball.
     /// </summary>
-    private void SetHullLiner(bool active)
+    private void SetHullLiner(bool active, Node3D? ballStation = null)
     {
         active &= !HullLinerDisabledForDiagnostics;
         if (active && _hullLiners is null)
@@ -57,6 +62,10 @@ public sealed partial class AircraftVisual : Node3D
             liner.Visible = active;
             // The hull mesh is swapped for a cutaway in cockpit view on some types.
             liner.Mesh = active ? hull.Mesh : null;
+            if (active)
+            {
+                SetLinerClip((ShaderMaterial)liner.MaterialOverride, ballStation);
+            }
         }
     }
 
@@ -173,16 +182,38 @@ public sealed partial class AircraftVisual : Node3D
             && (name is "FuselageFront" or "FuselageCenter" or "FuselageRear" or "ExteriorSkin" or "ExteriorStatic");
     }
 
-    private ShaderMaterial HullLinerMaterial(Transform3D hullToAircraft)
+    /// <summary>
+    /// A ball gunner hangs level with the belly and looks out only below it, so the whole hull above
+    /// is closed. Every other gun station looks through a window or a hatch, some of them through
+    /// skin that is not cut open, and a liner would close it.
+    /// </summary>
+    private static bool StationNeedsHullLiner(string stationId) =>
+        string.Equals(stationId, "ball", StringComparison.OrdinalIgnoreCase);
+
+    private static ShaderMaterial HullLinerMaterial(Transform3D hullToAircraft)
     {
-        (float start, float end, float[] sill) = _glazingSill ??= MeasureGlazingSill();
         s_hullLinerShader ??= GD.Load<Shader>(HullLinerShaderPath);
         var material = new ShaderMaterial { Shader = s_hullLinerShader };
         material.SetShaderParameter("hull_to_aircraft", hullToAircraft);
+        return material;
+    }
+
+    /// <summary>The glazing is measured only for a clipped liner: the pilot's cockpit must be loaded.</summary>
+    private void SetLinerClip(ShaderMaterial material, Node3D? ballStation)
+    {
+        if (ballStation is not null)
+        {
+            Vector3 centre = TransformBelow(ballStation, this).Origin;
+            material.SetShaderParameter("ball", new Vector4(centre.X, centre.Y, centre.Z, BallRadiusM));
+            material.SetShaderParameter("sill_start_z", 0.0f);
+            material.SetShaderParameter("sill_end_z", 0.0f);
+            return;
+        }
+        (float start, float end, float[] sill) = _glazingSill ??= MeasureGlazingSill();
+        material.SetShaderParameter("ball", Vector4.Zero);
         material.SetShaderParameter("sill_start_z", start);
         material.SetShaderParameter("sill_end_z", end);
         material.SetShaderParameter("sill_y", sill);
-        return material;
     }
 
     /// <summary>

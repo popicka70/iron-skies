@@ -12,6 +12,9 @@ uniform float sill_start_z = 0.0;
 uniform float sill_end_z = 0.0;
 uniform float sill_y[48];
 
+// Ball turret: no belly skin inside the ball itself (centre in the aircraft frame, radius; 0 = none).
+uniform vec4 ball = vec4(0.0);
+
 varying vec3 aircraft_position;
 
 void vertex() {
@@ -20,6 +23,9 @@ void vertex() {
 }
 
 void fragment() {
+	if (distance(aircraft_position.xz, ball.xz) < ball.w && abs(aircraft_position.y - ball.y) < 2.0 * ball.w) {
+		discard;
+	}
 	// Above the glazing's lower edge the pilot looks out of the window: no liner there.
 	if (sill_end_z > sill_start_z && aircraft_position.z > sill_start_z && aircraft_position.z < sill_end_z) {
 		float s = (aircraft_position.z - sill_start_z) / (sill_end_z - sill_start_z) * 47.0;
