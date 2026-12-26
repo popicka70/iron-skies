@@ -640,11 +640,10 @@ public sealed partial class CrewStationSchematicOverlay : Control
             DrawLine(new Vector2(2.0f, 1.5f), new Vector2(BaseWidth - 2.0f, 1.5f), _safeAccent, 2.0f);
         }
 
-        // Header bar: localized title + single-key mode toggle hint.
+        // Header bar: localized title + direct-jump digit hint.
         DrawLine(new Vector2(6.0f, HeaderHeight), new Vector2(BaseWidth - 6.0f, HeaderHeight), _borderColor, 0.9f);
         DrawString(_font, new Vector2(10.0f, 16.5f), _txtTitle, HorizontalAlignment.Left, BaseWidth - 54.0f, 11, _textPrimary);
-        DrawString(_font, new Vector2(10.0f, 16.5f), _modeKeyLabel, HorizontalAlignment.Right, BaseWidth - 20.0f, 10,
-            isSafeSelectInteractive ? _safeAccent : _textMuted);
+        DrawString(_font, new Vector2(10.0f, 16.5f), "1-0", HorizontalAlignment.Right, BaseWidth - 20.0f, 9, _textMuted);
 
         // Mode status / clickable toggle bar directly beneath header.
         DrawModeBar(isLiveWeapon, isSafeSelectInteractive);
@@ -823,14 +822,20 @@ public sealed partial class CrewStationSchematicOverlay : Control
 
         if (_inGunnerStation || _isPinned)
         {
+            float keyTextW = _font.GetStringSize(_modeKeyLabel, HorizontalAlignment.Left, -1.0f, 10).X;
+            float capW = Mathf.Clamp(Mathf.Ceil(keyTextW + 10.0f), 20.0f, 64.0f);
+            float capH = 15.0f;
+            var capRect = new Rect2(r.End.X - capW - 4.0f, r.Position.Y + (r.Size.Y - capH) * 0.5f, capW, capH);
+            DrawRect(capRect, _bgColor, filled: true);
+            DrawRect(capRect, fg, filled: false, width: 1.0f);
             DrawString(
                 _font,
-                new Vector2(r.Position.X, r.Position.Y + 14.5f),
+                new Vector2(capRect.Position.X, capRect.Position.Y + 11.5f),
                 _modeKeyLabel,
-                HorizontalAlignment.Right,
-                r.Size.X - 7.0f,
-                9,
-                _textMuted);
+                HorizontalAlignment.Center,
+                capW,
+                10,
+                _textPrimary);
         }
     }
 
@@ -971,8 +976,8 @@ public sealed partial class CrewStationSchematicOverlay : Control
         _tailPoly[4] = new Vector2(cx - tailSpan, tailTrailY);
         _tailPoly[5] = new Vector2(cx - tailSpan, tailLeadY + 5.0f);
 
-        // Single/tri-engine nose nacelle + twin/quad wing engine nacelles.
-        _noseNacelleRect = new Rect2(cx - 4.0f, topY - 4.0f, 8.0f, 12.0f);
+        // Single/tri-engine nose cowling + twin/quad wing engine nacelles.
+        _noseNacelleRect = new Rect2(cx - 3.5f, topY + 2.0f, 7.0f, 10.0f);
         float nacY = wingLeadY - 7.0f;
         _nacelleRects[0] = new Rect2(cx - 33.0f, nacY, 8.0f, 18.0f);
         _nacelleRects[1] = new Rect2(cx + 25.0f, nacY, 8.0f, 18.0f);

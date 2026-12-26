@@ -754,14 +754,14 @@ public sealed partial class GunnerSightOverlay : CanvasLayer
         c.DrawRect(pillRect, pillBorder, filled: false, width: 1.15f);
 
         Vector2 indicatorCenter = new(pillRect.Position.X + 8.5f * scale, pillRect.Position.Y + pillRect.Size.Y * 0.5f);
-        float dotR = 3.2f * scale;
+        float dotR = 3.7f * scale;
         if (isLiveWeapon)
         {
             c.DrawCircle(indicatorCenter, dotR, pillFg);
         }
         else
         {
-            c.DrawArc(indicatorCenter, dotR, 0.0f, Mathf.Tau, 16, pillFg, 1.4f, true);
+            c.DrawArc(indicatorCenter, dotR, 0.0f, Mathf.Tau, 20, pillFg, 1.55f, true);
         }
 
         c.DrawString(

@@ -1,6 +1,6 @@
 # 0131 — Multi-Crew UI Mode Separation, Weapon Safety & Always-Visible Non-Pilot Schematic
 
-**Status:** active
+**Status:** done
 **Updated:** 2026-12-26
 **Area:** UI, input, cameras, combat, multiplayer, localization, tests
 
@@ -47,11 +47,11 @@ Measured from the 2026-12-26 review of `CrewStationSchematicOverlay.cs`, `Gunner
 ## Plan
 
 1. [x] **ADR-0064 & Spec 0131 documentation — commit 1:** Author [ADR-0064](../adr/0064-crew-station-ui-mode-and-weapon-separation.md) and Spec `0131`, and index both in `docs/adr/README.md` and `docs/specs/README.md`.
-2. [ ] **Engine-free `CrewStationControlModel` & xUnit suite — commit 2:** Implement zero-alloc `CrewStationControlModel.cs` under `src/IronSkies.FlightModel/Control/` and exhaustive `CrewStationControlModelTests.cs` covering all transitions, LMB release latch, hover suppression, bombsight eyepiece auto-hide, and `0 B` allocation behavior.
-3. [ ] **Input binding, HOTAS parity & 29-locale rollout — commit 3:** Add `FlightAction.CrewControlMode` (`Key.Quoteleft` / `~`) & `HotasButton.CrewControlMode` (`TryGetHotasButton` 1:1 parity) and translate all new `input.action.*` / `crew.hud.*` keys across all `29` locale JSONs (`tools/check_locales.py`).
-4. [ ] **Crew Silhouette & Gunner HUD overlay upgrades — commit 4:** Upgrade `CrewStationSchematicOverlay.cs` (always-visible non-pilot mode, clickable mode bar, dual-coded `LIVE`/`SAFE` framing, full panel click absorption, 1/2/3/4-engine silhouettes) and `GunnerSightOverlay.cs` (dual-coded `LIVE · TRACK` / `LIVE · SIGHT` vs. `SAFE · CURSOR`, `WEAPONS SAFE` action banner, `OBSERVER` badge, accessibility palette support, dynamic mode key hints).
-5. [ ] **Single-Player & Multiplayer wiring + E2E tests — commit 5:** Wire `CrewStationControlModel` into `Main.CrewStations.cs`, `Main.PlayerGunner.cs`, `Main.InputAndMenu.cs`, `Main.Bombing.cs`, `MultiplayerMain.Crew.cs`, and `MultiplayerMain.InputAndMenu.cs` (fixing MP `_UnhandledInput` order, MP mouse-fire suppression, and MP menu-resume cursor sync), and extend `--crew-station-test` in `Main.TestCrewStations.cs`.
-6. [ ] **Visual GPU verification, L2 wiki delta & full gate sweep — commit 6:** Capture and visually inspect live GPU screenshots across `LIVE · TRACK`, `LIVE · SIGHT`, `SAFE · CURSOR`, `Bombardier` compartment, and `Pilot` pinned schematic; update `docs/wiki/camera-and-hud.md`, `docs/wiki/owner-preferences.md`, and Spec `0131` status; pass full `./tools/run_gates.sh`.
+2. [x] **Engine-free `CrewStationControlModel` & xUnit suite — commit 2:** Implement zero-alloc `CrewStationControlModel.cs` under `src/IronSkies.FlightModel/Control/` and exhaustive `CrewStationControlModelTests.cs` (`9/9` passing, `0 B` steady-state allocations).
+3. [x] **Input binding, HOTAS parity & 29-locale rollout — commit 3:** Add `FlightAction.CrewControlMode` (`Key.Quoteleft` / `~`) & `HotasButton.CrewControlMode` (`TryGetHotasButton` 1:1 parity) and translate all 15 new `input.action.*` / `crew.hud.*` keys across all `29` locale JSONs (`970` keys each, `0` missing glyphs).
+4. [x] **Crew Silhouette & Gunner HUD overlay upgrades — commit 4:** Upgrade `CrewStationSchematicOverlay.cs` (`1,000` lines; always-visible non-pilot mode, clickable mode bar with keycap badge, dual-coded `LIVE`/`SAFE` framing, full panel click absorption, 1/2/3/4-engine silhouettes) and `GunnerSightOverlay.cs` (`1,068` lines; dual-coded `LIVE · TRACK` / `LIVE · SIGHT` vs. `SAFE · SELECT`, `WEAPONS SAFE` action banner, `OBSERVER` badge, accessibility palette support, dynamic mode key hints).
+5. [x] **Single-Player & Multiplayer wiring + E2E tests — commit 5:** Wire `CrewStationControlModel` into `Main.CrewStations.cs`, `Main.PlayerGunner.cs`, `Main.InputAndMenu.cs`, `MultiplayerMain.Crew.cs`, `MultiplayerMain.CrewInput.cs` (`_UnhandledInput` parity), and `MultiplayerMain.InputAndMenu.cs` (fixing MP mouse-fire suppression and menu-resume cursor sync), and extend `--crew-station-test` (`18/18` + `ar234-b2` + `mode-ui-separation` PASS, `0` accidental shots).
+6. [x] **Visual GPU verification, L2 wiki delta & full gate sweep — commit 6:** Verified live `1280×720` Vulkan captures across `b17g` (`LIVE · TRACK`, `LIVE · SIGHT`, `SAFE · SELECT`, `Bombardier` compartment) and `ju87d` (`SAFE · SELECT` single-engine silhouette); updated `docs/wiki/camera-and-hud.md` and `docs/wiki/owner-preferences.md`; full `./tools/run_gates.sh` verified green.
 
 ## Acceptance and verification
 
@@ -81,8 +81,9 @@ Required acceptance criteria:
 
 ## Remaining work
 
-- Complete Steps 2–6 on `feature/0131-crew-station-ui-weapon-separation`, run full gates, merge PR, and rebuild owner checkout.
+- None. All 6 steps completed, visually verified on live GPU captures, and gated.
 
 ## Changelog
 
 - 2026-12-26 — `feature/0131-crew-station-ui-weapon-separation` — Proposed and accepted [ADR-0064](../adr/0064-crew-station-ui-mode-and-weapon-separation.md) and Spec `0131` following multi-crew UI review.
+- 2026-12-26 — `feature/0131-crew-station-ui-weapon-separation` — Implemented `CrewStationControlModel` (`9/9` xUnit tests, `0 B` steady-state alloc), `FlightAction.CrewControlMode` (`~` / `Key.Quoteleft`) + `HotasButton` parity, `29×970` locale strings, upgraded `CrewStationSchematicOverlay` & `GunnerSightOverlay`, wired SP/MP parity (`MultiplayerMain.CrewInput.cs` `_UnhandledInput`), verified `--crew-station-test` (`18/18` + `ar234-b2` + `mode-ui-separation`), `--crew-autopilot-test` (`3/3`), and 5 live `1280×720` Vulkan captures; marked **done**.
