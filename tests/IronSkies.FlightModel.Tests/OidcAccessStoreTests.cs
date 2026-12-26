@@ -1,0 +1,205 @@
+using System;
+using System.IO;
+using IronSkies.FlightModel.Net;
+
+namespace IronSkies.FlightModel.Tests;
+
+public sealed class OidcAccessStoreTests
+{
+    private const string Issuer = "https://accounts.google.com";
+    private static readonly DateTimeOffset BaseNow = new(2026, 12, 26, 12, 0, 0, TimeSpan.Zero);
+
+    private static OidcValidatedIdentity Id(
+        string sub, string? email = null, bool emailVerified = true, string callsign = "Pilot") =>
+        new(Issuer, sub, $"{Issuer}|{sub}", email, emailVerified, callsign, BaseNow + TimeSpan.FromHours(1));
+
+    [Fact]
+    public void BootstrapOwner_EmailRequiresVerified_AndResolvesOnceOnly()
+    {
+        var store = new OidcAccessStore(() => BaseNow);
+        Assert.True(store.BootstrapOwner("Owner@Example.com"));
+        Assert.Equal("owner@example.com", store.PendingBootstrapOwnerEmail);
+        Assert.False(store.HasOwner);
+
+        // Unverified email matching owner MUST NOT become Owner.
+        OidcAccessDecision unverified = store.EvaluateAccess(
+            Id("spoof-1", "owner@example.com", emailVerified: false), "198.51.100.10", OidcAuthMode.OidcWhitelist);
+        Assert.Equal(AccessDecisionKind.NotWhitelisted, unverified.Kind);
+        Assert.Equal(OidcRole.Player, unverified.Role);
+        Assert.False(unverified.BootstrappedOwner);
+        Assert.False(store.HasOwner);
+
+        // Verified email (case-insensitive) promotes to Owner and passes whitelist.
+        OidcAccessDecision verified = store.EvaluateAccess(
+            Id("owner-sub", "OWNER@example.com", emailVerified: true), "198.51.100.11", OidcAuthMode.OidcWhitelist);
+        Assert.Equal(AccessDecisionKind.Allowed, verified.Kind);
+        Assert.Equal(OidcRole.Owner, verified.Role);
+        Assert.True(verified.BootstrappedOwner);
+        Assert.True(store.HasOwner);
+        Assert.Null(store.PendingBootstrapOwnerEmail);
+
+        // One-time: subsequent BootstrapOwner is a no-op and another sub with same email stays Player.
+        Assert.False(store.BootstrapOwner("other@example.com"));
+        OidcAccessDecision secondSub = store.EvaluateAccess(
+            Id("other-sub", "owner@example.com", emailVerified: true), "198.51.100.12", OidcAuthMode.Oidc);
+        Assert.Equal(OidcRole.Player, secondSub.Role);
+        Assert.False(secondSub.BootstrappedOwner);
+    }
+
+    [Fact]
+    public void WhitelistAndBans_CheckBansFirst_AndEnforceEmailVerified()
+    {
+        var store = new OidcAccessStore(() => BaseNow);
+        string ownerId = $"{Issuer}|owner-1";
+        string adminId = $"{Issuer}|admin-1";
+        string playerA = $"{Issuer}|player-a";
+        string playerB = $"{Issuer}|player-b";
+
+        Assert.True(store.BootstrapOwner(ownerId));
+        Assert.True(store.SetRole(ownerId, adminId, OidcRole.Admin).Ok);
+        Assert.True(store.AddAllowlist(adminId, playerA).Ok);
+        Assert.True(store.AddAllowlist(adminId, "SquadronMate@Example.com").Ok);
+
+        // Owner, Admin, canonical allowlist, and verified email allowlist pass OidcWhitelist.
+        Assert.Equal(AccessDecisionKind.Allowed, store.EvaluateAccess(Id("owner-1"), "1.1.1.1", OidcAuthMode.OidcWhitelist).Kind);
+        Assert.Equal(AccessDecisionKind.Allowed, store.EvaluateAccess(Id("admin-1"), "1.1.1.2", OidcAuthMode.OidcWhitelist).Kind);
+        Assert.Equal(AccessDecisionKind.Allowed, store.EvaluateAccess(Id("player-a"), "1.1.1.3", OidcAuthMode.OidcWhitelist).Kind);
+        Assert.Equal(AccessDecisionKind.Allowed,
+            store.EvaluateAccess(Id("player-b", "squadronmate@example.com", emailVerified: true), "1.1.1.4", OidcAuthMode.OidcWhitelist).Kind);
+
+        // Unverified email matching allowlist is DENIED.
+        Assert.Equal(AccessDecisionKind.NotWhitelisted,
+            store.EvaluateAccess(Id("player-b", "squadronmate@example.com", emailVerified: false), "1.1.1.4", OidcAuthMode.OidcWhitelist).Kind);
+
+        // Identity ban overrides allowlist.
+        Assert.True(store.BanIdentity(adminId, playerA, "Teamkilling").Ok);
+        OidcAccessDecision bannedId = store.EvaluateAccess(Id("player-a"), "1.1.1.3", OidcAuthMode.OidcWhitelist);
+        Assert.Equal(AccessDecisionKind.Banned, bannedId.Kind);
+        Assert.Equal("Teamkilling", bannedId.Reason);
+
+        // IP/CIDR ban (including IPv4-mapped IPv6) overrides allowlist and Oidc mode.
+        Assert.True(store.BanIp(adminId, "203.0.113.0/24", "Subnet abuse").Ok);
+        OidcAccessDecision bannedIp = store.EvaluateAccess(
+            Id("player-b", "squadronmate@example.com", emailVerified: true), "::ffff:203.0.113.42", OidcAuthMode.Oidc);
+        Assert.Equal(AccessDecisionKind.Banned, bannedIp.Kind);
+        Assert.Equal("Subnet abuse", bannedIp.Reason);
+        Assert.True(store.IsIpBanned("203.0.113.99"));
+
+        // Unban by ID and by identity restores access.
+        IReadOnlyList<OidcAdminBanEntry> bans = store.GetBanEntries();
+        Assert.Equal(2, bans.Count);
+        string ipBanId = bans[1].Target == "203.0.113.0/24" ? bans[1].Id : bans[0].Id;
+        Assert.True(store.Unban(adminId, ipBanId).Ok);
+        Assert.True(store.Unban(adminId, playerA).Ok);
+        Assert.Equal(0, store.BanCount);
+        Assert.Equal(AccessDecisionKind.Allowed, store.EvaluateAccess(Id("player-a"), "203.0.113.42", OidcAuthMode.OidcWhitelist).Kind);
+    }
+
+    [Fact]
+    public void RoleHierarchy_EnforcesOwnerAndAdminBoundaries()
+    {
+        var store = new OidcAccessStore(() => BaseNow);
+        string ownerId = $"{Issuer}|owner";
+        string admin1 = $"{Issuer}|admin1";
+        string admin2 = $"{Issuer}|admin2";
+        string player = $"{Issuer}|player";
+
+        store.BootstrapOwner(ownerId);
+        Assert.True(store.SetRole(ownerId, admin1, OidcRole.Admin).Ok);
+        Assert.True(store.SetRole(ownerId, admin2, OidcRole.Admin).Ok);
+
+        // Player cannot execute any admin operation.
+        Assert.False(store.AuthorizeKick(player, admin1).Ok);
+        Assert.False(store.BanIdentity(player, admin1).Ok);
+        Assert.False(store.BanIp(player, "198.51.100.5").Ok);
+        Assert.False(store.SetWhitelistMode(player, true).Ok);
+        Assert.False(store.AddAllowlist(player, player).Ok);
+        Assert.False(store.SetRole(player, admin1, OidcRole.Player).Ok);
+
+        // Admin cannot kick/ban Owner or another Admin, nor change roles.
+        Assert.False(store.AuthorizeKick(admin1, ownerId).Ok);
+        Assert.False(store.BanIdentity(admin1, ownerId).Ok);
+        Assert.False(store.AuthorizeKick(admin1, admin2).Ok);
+        Assert.False(store.BanIdentity(admin1, admin2).Ok);
+        Assert.False(store.SetRole(admin1, player, OidcRole.Admin).Ok);
+
+        // Admin CAN kick/ban a Player.
+        Assert.True(store.AuthorizeKick(admin1, player, "AFK").Ok);
+        Assert.True(store.BanIdentity(admin1, player, "Griefing").Ok);
+
+        // Owner CAN kick/ban Admin, promote/demote Admin, but cannot kick/ban/demote Owner or grant Owner.
+        Assert.True(store.AuthorizeKick(ownerId, admin2).Ok);
+        Assert.True(store.BanIdentity(ownerId, admin2, "Abuse").Ok);
+        Assert.True(store.SetRole(ownerId, admin2, OidcRole.Player).Ok);
+        Assert.Equal(OidcRole.Player, store.GetRole(admin2));
+        Assert.False(store.SetRole(ownerId, admin1, OidcRole.Owner).Ok);
+        Assert.False(store.SetRole(ownerId, ownerId, OidcRole.Player).Ok);
+        Assert.False(store.BanIdentity(ownerId, ownerId).Ok);
+
+        // BuildAdminStatePacket hides roster/allowlist/bans from Player callers.
+        var peers = new[] { new OidcAdminPeerEntry(1, "Boss", ownerId, OidcRole.Owner) };
+        OidcAdminStatePacket playerView = store.BuildAdminStatePacket(OidcRole.Player, "ok", peers);
+        Assert.Empty(playerView.Peers);
+        Assert.Empty(playerView.Allowlist);
+        Assert.Empty(playerView.Bans);
+
+        OidcAdminStatePacket adminView = store.BuildAdminStatePacket(OidcRole.Admin, "ok", peers);
+        Assert.Single(adminView.Peers);
+        Assert.NotEmpty(adminView.Bans);
+    }
+
+    [Fact]
+    public void AtomicPersistenceAndBoundedAuditLog_RoundTripAndSetUnix0600()
+    {
+        string tempDir = Path.Combine(Path.GetTempPath(), $"ironskies_oidc_store_{Guid.NewGuid():N}");
+        string filePath = Path.Combine(tempDir, "oidc-access.json");
+        try
+        {
+            var store = new OidcAccessStore(() => BaseNow);
+            Assert.False(store.Load(filePath)); // tolerant of missing file
+
+            string ownerId = $"{Issuer}|owner";
+            string adminId = $"{Issuer}|admin";
+            store.BootstrapOwner(ownerId);
+            store.SetRole(ownerId, adminId, OidcRole.Admin);
+            store.SetWhitelistMode(ownerId, true);
+            store.AddAllowlist(ownerId, "wingman@example.com");
+            store.AddAllowlist(ownerId, $"{Issuer}|friend-1");
+            store.BanIdentity(ownerId, $"{Issuer}|griefer", "Ramming");
+            store.BanIp(ownerId, "198.51.100.77", "Flood");
+
+            // Push audit log well past 500 entries and verify bounded cap.
+            for (int i = 0; i < 550; i++)
+            {
+                store.AuthorizeKick(ownerId, $"{Issuer}|p-{i}", "test");
+            }
+
+            Assert.Equal(OidcAccessStore.MaxAuditEntries, store.GetAuditLog().Count);
+
+            store.Save(filePath);
+            Assert.True(File.Exists(filePath));
+            Assert.Empty(Directory.GetFiles(tempDir, "*.tmp.*"));
+
+            if (!OperatingSystem.IsWindows())
+            {
+                UnixFileMode mode = File.GetUnixFileMode(filePath);
+                Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, mode);
+            }
+
+            var reloaded = new OidcAccessStore(() => BaseNow);
+            Assert.True(reloaded.Load(filePath));
+            Assert.True(reloaded.WhitelistEnabled);
+            Assert.Equal(OidcRole.Owner, reloaded.GetRole(ownerId));
+            Assert.Equal(OidcRole.Admin, reloaded.GetRole(adminId));
+            Assert.Equal(2, reloaded.AllowlistCount);
+            Assert.Equal(2, reloaded.BanCount);
+            Assert.Equal(OidcAccessStore.MaxAuditEntries, reloaded.GetAuditLog().Count);
+            Assert.Equal(AccessDecisionKind.Banned, reloaded.EvaluateAccess(Id("griefer"), "10.0.0.1", OidcAuthMode.Oidc).Kind);
+            Assert.True(reloaded.IsIpBanned("198.51.100.77"));
+        }
+        finally
+        {
+            if (Directory.Exists(tempDir)) Directory.Delete(tempDir, recursive: true);
+        }
+    }
+}
