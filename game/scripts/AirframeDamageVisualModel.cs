@@ -26,6 +26,9 @@ public static class AirframeDamageVisualModel
     {
         /// <summary>Tail-root cut half width, |x| of the fin, half width of its cut and where it begins (z); zero without a measured tail.</summary>
         public Vec4F TailShape { get; init; }
+
+        /// <summary>|x| where the tail booms begin; zero without booms. A lost inner wing takes its boom along.</summary>
+        public float BoomX { get; init; }
     }
 
     public enum StubNormalAxis : byte { NegX = 0, PosX = 1, PosY = 2, PosZ = 3 }
@@ -37,7 +40,7 @@ public static class AirframeDamageVisualModel
     public readonly record struct AnchorSpec(AirframePartId PartId, int Index, Vec3F PositionGodot);
 
     public readonly record struct DamageShaderUniforms(
-        uint DetachedMask, Vec4F WingCutX, Vec4F TailCutZY, Vec4F DamageScorch, Vec4F PanelDamage, Vec4F TailShape);
+        uint DetachedMask, Vec4F WingCutX, Vec4F TailCutZY, Vec4F DamageScorch, Vec4F PanelDamage, Vec4F TailShape, float BoomX);
 
     private static readonly AirframePartId[] StubParts =
     {
@@ -71,11 +74,30 @@ public static class AirframeDamageVisualModel
         }
 
         if (z >= bounds.TailCutZY.X && IsPartBitSet(detachedMask, AirframePartId.FuselageRear)) return true;
+        if (z >= bounds.TailCutZY.X && MathF.Abs(x) > bounds.BoomX && IsBoomLost(left, detachedMask, in bounds)) return true;
         float finZ = bounds.TailShape.Z > 0.0f ? bounds.TailShape.W : bounds.TailCutZY.Y;
         return (z > bounds.TailCutZY.Y && MathF.Abs(x) > ComputeTailRootX(in bounds)
                     && IsPartBitSet(detachedMask, left ? AirframePartId.TailplaneL : AirframePartId.TailplaneR))
                 || (z > finZ && y > bounds.TailCutZY.Z && IsAtFin(x, in bounds) && IsPartBitSet(detachedMask, AirframePartId.Fin));
     }
+
+    /// <summary>True when all of the box is on panels that have broken off, for parts that the shader does not cut.</summary>
+    public static bool IsBoxDetached(Vec3F min, Vec3F max, uint detachedMask, in FractureBounds bounds)
+    {
+        if (detachedMask == 0u) return false;
+        // A propeller or spinner ahead of the wing hangs on it.
+        float ahead = bounds.TailCutZY.W + 0.01f;
+        if (max.Z < ahead) (min, max) = (min with { Z = ahead }, max with { Z = ahead });
+        for (int i = 0; i < 8; i++)
+        {
+            if (!IsPointDetached((i & 1) == 0 ? min.X : max.X, (i & 2) == 0 ? min.Y : max.Y, (i & 4) == 0 ? min.Z : max.Z,
+                    detachedMask, in bounds)) return false;
+        }
+        return true;
+    }
+
+    private static bool IsBoomLost(bool left, uint detachedMask, in FractureBounds bounds) =>
+        bounds.BoomX > 0.0f && IsPartBitSet(detachedMask, left ? AirframePartId.WingInnerL : AirframePartId.WingInnerR);
 
     private static bool IsAtFin(float x, in FractureBounds bounds) =>
         bounds.TailShape.Z <= 0.0f || MathF.Abs(MathF.Abs(x) - bounds.TailShape.Y) < bounds.TailShape.Z;
@@ -184,13 +206,17 @@ public static class AirframeDamageVisualModel
 
         float finZ = hasFin ? MathF.Max(rearFuseZ, (float)(-fin.CenterBody.X - fin.HalfExtentsBody.X) - 0.15f) : tailplaneZ;
 
+        // The whole boom goes, also where the edge is torn.
+        float boomX = hasFuseRear && TryFindSecondBody(vols, AirframePartId.FuselageRear, out _)
+            ? MathF.Max(0.0f, (float)(DeterministicMath.Abs(fuseRear.CenterBody.Y) - fuseRear.HalfExtentsBody.Y) - 0.5f * tailTear) : 0.0f;
+
         return new FractureBounds(
             new Vec4F(-innerCutAbs, -outerCutAbs, innerCutAbs, outerCutAbs),
             new Vec4F(rearFuseZ, tailplaneZ, finY, wingZMin),
             MathF.Max(0.30f, outerCutAbs - innerCutAbs),
             MathF.Max(0.30f, outerMaxAbs - outerCutAbs),
             MathF.Max(0.30f, tpHalfSpan), finHeight, fuseRadius)
-        { TailShape = new Vec4F(tailRoot, finX, finBand, finZ) };
+        { TailShape = new Vec4F(tailRoot, finX, finBand, finZ), BoomX = boomX };
     }
 
     /// <summary>
@@ -224,6 +250,10 @@ public static class AirframeDamageVisualModel
                 && vol.HalfExtentsBody.X > 0.05; // a part the type does not have is a grain inside the body
             Vec3F c = BodyToGodot(vol.CenterBody);
             float side = MathF.Abs(c.X) > 0.8f ? c.X : 0.0f; // twin fins and tail booms
+            if (side != 0.0f && part is (AirframePartId.FuselageRear or AirframePartId.Fin))
+            {
+                exposed &= !IsBoomLost(side < 0.0f, detachedMask, in bounds);
+            }
             if (part == AirframePartId.Fin && side != 0.0f)
             {
                 // A fin on the end of a tailplane goes with it.
@@ -436,7 +466,8 @@ public static class AirframeDamageVisualModel
             new Vec4F(f0, f1, f2, overallScorch),
             new Vec4F(wingLDmg, wingRDmg, tailDmg, fuseDmg),
             new Vec4F(ComputeTailRootX(in bounds), bounds.TailShape.Y, bounds.TailShape.Z > 0.0f ? bounds.TailShape.Z : 100.0f,
-                bounds.TailShape.Z > 0.0f ? bounds.TailShape.W : bounds.TailCutZY.Y));
+                bounds.TailShape.Z > 0.0f ? bounds.TailShape.W : bounds.TailCutZY.Y),
+            bounds.BoomX);
     }
 
     public static DamageShaderUniforms ComputeShaderUniforms(AirframeDamageState state, in FractureBounds bounds)

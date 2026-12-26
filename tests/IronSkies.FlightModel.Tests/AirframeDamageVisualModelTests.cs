@@ -158,6 +158,61 @@ public sealed class AirframeDamageVisualModelTests
     }
 
     [Fact]
+    public void LostInnerWing_TakesItsTailBoomAndFin_AndLeavesTheOtherSide()
+    {
+        AirframeHitboxLayout layout = AirframeHitboxLayout.FromDefinition(Load("p38j"));
+        AirframeDamageVisualModel.FractureBounds b = AirframeDamageVisualModel.ComputeFractureBounds(layout);
+        uint wing = AirframePartHierarchy.Mask(AirframePartId.WingInnerL);
+
+        Assert.True(AirframeDamageVisualModel.IsPointDetached(-2.4f, 0.0f, 4.5f, wing, in b)); // boom
+        Assert.True(AirframeDamageVisualModel.IsPointDetached(-2.4f, 1.3f, 7.0f, wing, in b)); // fin
+        Assert.False(AirframeDamageVisualModel.IsPointDetached(2.4f, 0.0f, 4.5f, wing, in b));
+        Assert.False(AirframeDamageVisualModel.IsPointDetached(-1.0f, 0.5f, 7.2f, wing, in b)); // tailplane between the booms
+
+        // No stub of the lost boom hangs in the air when the rear fuselage and the fin go, too.
+        uint all = wing | AirframePartHierarchy.Mask(AirframePartId.FuselageRear);
+        Span<AirframeDamageVisualModel.BreakStubSpec> stubs = stackalloc AirframeDamageVisualModel.BreakStubSpec[AirframeDamageVisualModel.MaxBreakStubs];
+        int count = AirframeDamageVisualModel.FillBreakStubs(stubs, all, in b, layout);
+        int left = 0, right = 0;
+        for (int i = 0; i < count; i++)
+        {
+            if (!stubs[i].IsExposed || stubs[i].PartId != AirframePartId.FuselageRear) continue;
+            if (stubs[i].CenterGodot.X < 0.0f) left++; else right++;
+        }
+        Assert.Equal((0, 1), (left, right));
+    }
+
+    [Theory]
+    [InlineData("b17g")]
+    [InlineData("p51d-25")]
+    public void LostInnerWing_WithoutBooms_LeavesTheTail(string id)
+    {
+        AirframeDamageVisualModel.FractureBounds b = AirframeDamageVisualModel.ComputeFractureBounds(Load(id));
+        Assert.Equal(0.0f, b.BoomX);
+        Assert.False(AirframeDamageVisualModel.IsPointDetached(
+            -1.5f, 0.5f, b.TailCutZY.Y + 0.5f, AirframePartHierarchy.Mask(AirframePartId.WingInnerL), in b));
+    }
+
+    [Fact]
+    public void PartsTheShaderDoesNotCut_AreLostWithWhatCarriesThem()
+    {
+        // Glass of the B-17 tail turret, measured on LOD0.
+        AirframeDamageVisualModel.FractureBounds b = AirframeDamageVisualModel.ComputeFractureBounds(Load("b17g"));
+        AirframeDamageVisualModel.Vec3F min = new(-0.33f, -1.22f, 15.64f), max = new(0.33f, -0.01f, 16.46f);
+        Assert.True(AirframeDamageVisualModel.IsBoxDetached(min, max, AirframePartHierarchy.Mask(AirframePartId.FuselageRear), in b));
+        Assert.False(AirframeDamageVisualModel.IsBoxDetached(min, max, 0u, in b));
+        Assert.False(AirframeDamageVisualModel.IsBoxDetached(
+            min, max, AirframePartHierarchy.Mask(AirframePartId.WingInnerL) | AirframePartHierarchy.Mask(AirframePartId.Fin), in b));
+        // The hub of the inner port propeller, ahead of the wing, goes with the port wing only.
+        AirframeDamageVisualModel.Vec3F hub = new(-3.22f, -0.52f, -4.6f);
+        Assert.True(AirframeDamageVisualModel.IsBoxDetached(hub, hub, AirframePartHierarchy.Mask(AirframePartId.WingInnerL), in b));
+        Assert.False(AirframeDamageVisualModel.IsBoxDetached(hub, hub, AirframePartHierarchy.Mask(AirframePartId.WingInnerR), in b));
+        // A mesh that also reaches the front stays: the shader cuts it.
+        Assert.False(AirframeDamageVisualModel.IsBoxDetached(
+            new(-0.33f, -1.22f, -2.0f), max, AirframePartHierarchy.Mask(AirframePartId.FuselageRear), in b));
+    }
+
+    [Fact]
     public void SurfaceState_HandlesIntact_Jammed_FreeFloating_AndDetached()
     {
         uint aileronBit = AirframePartHierarchy.Mask(AirframePartId.AileronL);
