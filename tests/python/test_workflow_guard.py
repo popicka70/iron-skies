@@ -11,6 +11,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOW = ROOT / "tools" / "workflow"
@@ -299,6 +300,28 @@ class TranscriptTests(unittest.TestCase):
                 else:
                     os.environ["ANTIGRAVITY_CONFIG_DIR"] = old_agy
             self.assertEqual(set(found), {main_p, wt_p, sub_p})
+
+    def test_sessions_and_gates_of_every_worktree_are_read(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            project = root / "iron-skies"
+            places = [project, root / "iron-skies-wt" / "lane", project / ".claude" / "worktrees" / "app-1"]
+            other = root / "iron-skies-website"
+            projects = root / "claude" / "projects"
+            for place in [*places, other]:
+                folder = projects / transcripts.transcript_dir(place).name
+                folder.mkdir(parents=True)
+                (folder / "s.jsonl").write_text(_bash("git status"))
+                run = place / "build" / "gates" / "20261226-000000"
+                run.mkdir(parents=True)
+                (run / "summary.tsv").write_text("python\tFAIL\texit=1 Ran 9 tests\t20\n")
+                (run / "python.log").write_text("FAIL: test_a (test_x.SomeTests.test_a)\nRan 9 tests\n")
+            env = {"CLAUDE_CONFIG_DIR": str(root / "claude"), "ANTIGRAVITY_CONFIG_DIR": str(root / "none")}
+            with mock.patch.dict(os.environ, env), mock.patch.object(retro, "main_checkout", lambda: project):
+                self.assertEqual(len(transcripts.all_transcripts(project)), len(places))
+                checks, tests = retro.gate_health(14)
+            self.assertEqual(checks, [("python", len(places), len(places), 20.0)])
+            self.assertEqual([(n, name) for n, _, name in tests], [(len(places), "SomeTests.test_a")])
 
     def test_agy_truncated_command_decoding_and_guard_read_file_filter(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

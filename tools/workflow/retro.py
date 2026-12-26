@@ -37,6 +37,7 @@ MIN_COMMANDS = 400  # fewer Bash calls after the fix say nothing yet
 DUE_DAYS, DUE_SESSIONS, DUE_NOTES = 7, 8, 8
 CLAIM_HOURS = 6
 KEEP_REVIEWS = 26
+FAILED_TEST = {"unittest": r"^\s+Failed ([\w.]+)", "python": r"^(?:FAIL|ERROR): \w+ \(([\w.]+)\)"}
 
 
 def main_checkout() -> Path:
@@ -158,12 +159,13 @@ def measure(days: int) -> dict:
 
 
 def gate_health(days: int) -> tuple[list[tuple[str, int, int, float]], list[tuple[int, str, str]]]:
-    """Per check (runs, failures, median seconds), and failing unit tests with count and last day."""
+    """Per check (runs, failures, median seconds), and failing tests with count and last day."""
     cutoff = datetime.now().timestamp() - days * 86400
     runs: dict[str, list[tuple[bool, float]]] = defaultdict(list)
     failed: dict[str, list[str]] = defaultdict(list)
     main = main_checkout()
     for tsv in [*main.glob("build/gates/*/summary.tsv"),
+                *main.glob(".claude/worktrees/*/build/gates/*/summary.tsv"),
                 *(main.parent / (main.name + "-wt")).glob("*/build/gates/*/summary.tsv")]:
         stamp = tsv.stat().st_mtime
         if stamp < cutoff:
@@ -173,9 +175,9 @@ def gate_health(days: int) -> tuple[list[tuple[str, int, int, float]], list[tupl
             if len(cols) < 4 or not cols[3].strip().isdigit():
                 continue
             runs[cols[0]].append((cols[1] == "FAIL", float(cols[3])))
-            log = tsv.with_name("unittest.log")
-            if cols[0] == "unittest" and cols[1] == "FAIL" and log.is_file():
-                names = re.findall(r"^\s+Failed ([\w.]+)", log.read_text(encoding="utf-8", errors="replace"), re.M)
+            log = tsv.with_name(f"{cols[0]}.log")
+            if cols[0] in FAILED_TEST and cols[1] == "FAIL" and log.is_file():
+                names = re.findall(FAILED_TEST[cols[0]], log.read_text(encoding="utf-8", errors="replace"), re.M)
                 for name in set(names):
                     failed[".".join(name.split(".")[-2:])].append(date.fromtimestamp(stamp).isoformat())
     checks = sorted(((name, len(r), sum(f for f, _ in r), statistics.median(s for _, s in r))
@@ -199,7 +201,7 @@ def cmd_report(args: argparse.Namespace) -> int:
     checks, tests = gate_health(args.days)
     for name, runs, fails, secs in checks:
         print(f"  {name:12s} {runs:4d} {fails:4d} {secs:8.0f}")
-    print("\nUnit tests that failed in a gate (count, last seen):")
+    print("\nTests that failed in a gate (count, last seen):")
     for n, last, name in tests[:12]:
         print(f"  {n:4d}  {last}  {name}")
     notes = read_notes()
