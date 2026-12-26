@@ -26,6 +26,7 @@ import bmesh
 import bpy
 import numpy as np
 from mathutils import Matrix, Quaternion, Vector
+from mathutils.bvhtree import BVHTree
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / "tools"), str(ROOT / "tools" / "blender")]
@@ -330,8 +331,7 @@ class Leg:
         bmesh.ops.remove_doubles(lower, verts=lower.verts, dist=1e-4)
         for f in lower.faces:
             f.normal_update()
-        bmesh.ops.dissolve_limit(lower, angle_limit=math.radians(9), verts=lower.verts, edges=lower.edges)
-        bmesh.ops.triangulate(lower, faces=lower.faces)
+        lower = simplify(lower, bm, g.get("thickness", .010))
         name = g["name"] + ({1: "R", -1: "L"}[half] if half else "")
         if g.get("on"):
             node = self.node(g["on"])
@@ -510,6 +510,45 @@ def swing(d: dict) -> tuple[Vector, float]:
 
 # --- output ----------------------------------------------------------------------------------------
 
+def simplify(lower: bmesh.types.BMesh, outer: bmesh.types.BMesh, thickness: float) -> bmesh.types.BMesh:
+    """Fewer triangles on the inner side of a door, as far as it stays inside: a flat piece must not cut through a curved outer skin."""
+    skin = BVHTree.FromBMesh(outer)
+    for angle in (9.0, 5.0, 3.0, 1.5, .5):
+        bm = lower.copy()
+        bmesh.ops.dissolve_limit(bm, angle_limit=math.radians(angle), verts=bm.verts, edges=bm.edges)
+        bmesh.ops.triangulate(bm, faces=bm.faces)
+        worst = thickness
+        for f in bm.faces:
+            a, b, c = (v.co for v in f.verts)
+            for p in ((a + b + c) / 3, (a + b) / 2, (b + c) / 2, (c + a) / 2):
+                q, n, _, _ = skin.find_nearest(p)
+                if abs(n.dot(f.normal)) > .8:  # not the edge of the door
+                    worst = min(worst, (q - p).dot(n))
+        if worst > thickness * .3 or angle == .5:
+            lower.free()
+            return bm
+        bm.free()
+    return lower
+
+
+def face_outwards(bm: bmesh.types.BMesh) -> None:
+    """Blender finds the outside of closed bodies. For an open shell (a hub face, a tyre) it only guesses, so those keep the winding of the kit."""
+    left = set(bm.faces)
+    while left:
+        body, todo = set(), [left.pop()]
+        while todo:
+            f = todo.pop()
+            body.add(f)
+            for e in f.edges:
+                for g in e.link_faces:
+                    if g in left:
+                        left.remove(g)
+                        todo.append(g)
+        if all(len(e.link_faces) == 2 for f in body for e in f.edges):
+            bmesh.ops.recalc_face_normals(bm, faces=list(body))
+    bm.normal_update()
+
+
 def make_object(name: str, bm: bmesh.types.BMesh, mats: list[bpy.types.Material], parent: bpy.types.Object | None,
                 pivot: Vector, weld: bool = True) -> bpy.types.Object | None:
     if not bm.faces:
@@ -518,7 +557,8 @@ def make_object(name: str, bm: bmesh.types.BMesh, mats: list[bpy.types.Material]
     lay = bm.loops.layers.float_vector.get(NORMAL)
     if weld:
         bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
-        bmesh.ops.recalc_face_normals(bm, faces=bm.faces) if lay is None else None
+        if lay is None:
+            face_outwards(bm)
     bm.transform(Matrix.Translation(-pivot))
     uv = bm.loops.layers.uv.active or bm.loops.layers.uv.new("UVMap")
     if lay is None:

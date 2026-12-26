@@ -54,6 +54,10 @@ Tags: [S#] source, (estimate), (from memory). Photos viewed (downscaled <=1100 p
 4. Door sets: curved door carried by the leg + flat door on the nacelle hanging open while parked.
 5. A later strengthened "Lincoln-type" undercarriage (Mod 1195, stronger mainwheels) exists for the heavy-bomb Lancasters; do not use it for a standard 1944 B.I. [S1][S3]
 
+## Corrections while building
+- **Phase 3:** main doors hang on the nacelle, not on the leg; tail tyre 0.70 m (FM213, 38 px at 1135 px = 21.2 m). **The inner nacelle of our
+  model is 0.5-0.7 m too shallow** for the real wheel: the deep belly is made of gear parts.
+
 ## Sources
 - S1 Wikipedia, Avro Lancaster https://en.wikipedia.org/wiki/Avro_Lancaster ("retractable main undercarriage and fixed tailwheel", mains "raised rearwards into recesses within the inner engine nacelles")
 - S2 A.P.2062A/C/F Pilot's & Flight Engineer's Notes, Lancaster I/II/III/X (reproduction) https://stephentaylorhistorian.com/wp-content/uploads/2020/04/lancaster-iiiiii-and-x.pdf

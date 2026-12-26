@@ -53,6 +53,10 @@ Tags: [S#] source, (estimate), (from memory). Photos viewed (<=1100 px): IWM CM3
 4. Track 7.77 m is wider than a Lancaster's 7.24 m.
 5. Tail wheel retractable per notebooks; silhouette shows it down; photographic proof outstanding.
 
+## Corrections while building
+- **Phase 3:** main tyre **1.50 m** (camera fitted to both starboard propellers in IWM CH11622, CH21145 agrees); two side doors on the nacelle, none on the
+  leg. **The nacelle of our model is about 0.35 m too shallow**: the belly is made of gear parts. The aft swing of the tail wheel is assumed.
+
 ## Sources
 - S1 airvectors.net, The Handley-Page Halifax https://airvectors.net/avhalfax.html (via search summary; page not opened)
 - S2 IBCC Digital Archive, Peter Webb's engineering notes https://ibccdigitalarchive.lincoln.ac.uk/collections/document/18217

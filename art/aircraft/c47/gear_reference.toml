@@ -17,6 +17,7 @@ doors_on_leg = false
 doors_on_airframe = false
 [third]
 kind = "tail"
+wheelbase_m = 11.16          # NASA EG-0016-01 at 25.8 px/m
 retracts = false
 tyre_diameter_m = 0.56
 tyre_width_m = 0.23

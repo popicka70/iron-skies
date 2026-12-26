@@ -127,6 +127,8 @@ two halves on the centre line (draw the starboard one). Outlines of doors that m
 | `poke`, `side` | 0 | Points of the gear that come out of the top of the wing or nacelle, or out of the side of the fuselage |
 | `clash_wheel`, `clash_leg` | 0, 6 | Wheel or leg cuts the skin away from the trunnion |
 | `clash_door` | 10 | Wheel or leg goes through a door |
+| `bay_out` | 10 | Points of a well that hang below the closed skin and doors: give the well a `range` |
+| `hollow_cm2` | 150 | Area you can look through, because the game does not draw the back of a face |
 | `exposed` | reference | Share of the wheel that is seen from below with the gear up |
 | `open_cm2` | 150 | Open well with the gear up, when the reference says flush |
 | `link_mm` | 1 | A brace that cannot reach |

@@ -1,0 +1,57 @@
+base = "8bf79fecd6276e4eaba41bb50cfe24128946a072d4cc611f7f19a519c0471274"
+base_size = 16311729
+
+# The old well boxes.
+[[clean]]
+object = "ExteriorExhaustBore"
+box = [2.38, 3.22, -0.60, 1.30, -1.16, -0.86]
+
+# Two struts with an X brace, the wheel between them, two drag struts that fold; the whole frame swings aft (research S1, S2).
+# With the gear down only the small front doors stay open (photo of the H-20: nothing hangs under the rear nacelle).
+[main]
+# The nacelle of the model stands at x = 2.84 m.
+retracts = true
+pivot = [2.840, 1.05, -0.62]
+wheel = [2.840, 0.90, -2.10]
+stowed = [2.840, -0.419, -0.856]
+window = [0.12, 0.86]
+node = [{ name = "GearOleo", pivot = [2.840, 0.96, -1.50], dir = [0, 0.10, 0.995], oleo = 0.30 }]
+tyre = { dia = 1.10, width = 0.34, rim = 0.48, style = "holes:8", tread = "ribs", seg = 32 }
+part = [
+  { kind = "tube", a = [2.530, 1.05, -0.62], b = [3.150, 1.05, -0.62], r = 0.040 },
+  { kind = "oleo", low_on = "GearOleo", a = [2.595, 1.05, -0.62], b = [2.595, 0.90, -2.11], r = 0.052, stroke = 0.30, split = 0.60 },
+  { kind = "oleo", low_on = "GearOleo", a = [3.085, 1.05, -0.62], b = [3.085, 0.90, -2.11], r = 0.052, stroke = 0.30, split = 0.60 },
+  { kind = "tube", a = [2.595, 1.02, -0.88], b = [3.085, 0.98, -1.34], r = 0.020 },
+  { kind = "tube", a = [3.085, 1.02, -0.88], b = [2.595, 0.98, -1.34], r = 0.020 },
+  { kind = "tube", on = "GearOleo", a = [2.595, 0.91, -2.02], b = [2.595, 0.892, -2.16], r = 0.054 },
+  { kind = "tube", on = "GearOleo", a = [3.085, 0.91, -2.02], b = [3.085, 0.892, -2.16], r = 0.054 },
+  { kind = "tube", on = "GearOleo", a = [2.560, 0.90, -2.10], b = [3.120, 0.90, -2.10], r = 0.034 },
+]
+link = [
+  { name = "GearDragIn", kind = "fold", a = [2.660, -0.30, -0.95], b = [2.640, 0.92, -1.90], knee = [2.650, 0.25, -1.55], bend = [0, -0.6, -0.8], r = 0.022 },
+  { name = "GearDragOut", kind = "fold", a = [3.020, -0.30, -0.95], b = [3.040, 0.92, -1.90], knee = [3.030, 0.25, -1.55], bend = [0, -0.6, -0.8], r = 0.022 },
+]
+well = [{ outline = [[3.040, -0.98], [3.050, -0.553], [3.150, -0.55], [3.175, -0.35], [3.180, 0.00], [3.180, 1.14], [2.500, 1.14], [2.500, 0.00], [2.505, -0.35], [2.530, -0.55], [2.630, -0.553], [2.640, -0.98]], range = [-1.30, -0.89], depth = 0.80, ribs = 0.3 }]
+door = [
+  { name = "GearDoorOut", thickness = 0.006, outline = [[2.840, 0.15], [3.180, 0.15], [3.180, 0.80], [2.840, 0.80]], hinge = [[3.180, 0.18], [3.180, 0.77]], open = 95, shut_when_down = true },
+  { name = "GearDoorIn", thickness = 0.006, outline = [[2.500, 0.15], [2.840, 0.15], [2.840, 0.80], [2.500, 0.80]], hinge = [[2.500, 0.18], [2.500, 0.77]], open = 95, shut_when_down = true },
+  # These two end at a panel joint of the nacelle; "range" keeps the lower wing skin, 1 to 5 cm above, out of them.
+  { name = "GearRearOut", thickness = 0.006, range = [-1.30, -0.935], outline = [[3.050, -0.34], [3.175, -0.34], [3.180, 0.00], [3.180, 0.15], [3.050, 0.15]], hinge = [[3.190, 0.12], [3.186, -0.31]], open = 95, shut_when_down = true },
+  { name = "GearRearIn", thickness = 0.006, range = [-1.30, -0.975], outline = [[2.630, 0.15], [2.500, 0.15], [2.500, 0.00], [2.505, -0.34], [2.630, -0.34]], hinge = [[2.490, 0.12], [2.494, -0.31]], open = 95, shut_when_down = true },
+  { name = "GearFrontOut", thickness = 0.006, outline = [[2.840, 0.80], [3.180, 0.80], [3.180, 1.14], [2.840, 1.14]], hinge = [[3.180, 0.83], [3.180, 1.10]], open = 100 },
+  { name = "GearFrontIn", thickness = 0.006, outline = [[2.500, 0.80], [2.840, 0.80], [2.840, 1.14], [2.500, 1.14]], hinge = [[2.500, 0.83], [2.500, 1.10]], open = 100 },
+]
+
+# The leg stands behind the small fairing of the model; the tyre goes only a third into the fuselage, no doors.
+[third]
+pivot = [0, -9.905, -0.46]
+wheel = [0, -9.94, -1.00]
+stowed = [0, -10.443, -0.52]
+window = [0.12, 0.86]
+node = [{ name = "GearTailOleo", pivot = [0, -9.914, -0.60], dir = [0, 0.065, 0.998], oleo = 0.10 }]
+tyre = { dia = 0.37, width = 0.14 }
+part = [
+  { kind = "oleo", low_on = "GearTailOleo", a = [0, -9.905, -0.46], b = [0, -9.924, -0.755], r = 0.032, stroke = 0.08, split = 0.6 },
+  { kind = "fork", on = "GearTailOleo", a = [0, -9.924, -0.755], b = [0, -9.94, -1.00], gap = 0.16, r = 0.016 },
+]
+well = [{ outline = [[-0.115, -10.66], [0.115, -10.66], [0.115, -9.875], [-0.115, -9.875]], depth = 0.32, ribs = 0 }]

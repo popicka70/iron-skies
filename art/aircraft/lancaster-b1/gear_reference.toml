@@ -13,14 +13,14 @@ tyre_diameter_m = 1.65       # photo-scaled against the 3.96 m propeller (PA474 
 tyre_width_m = 0.50          # photo proportion, low confidence
 actuator = "hydraulic"
 brace = "drag-folding"
-doors_on_leg = true
+doors_on_leg = false         # two side doors on the nacelle (photo check in phase 3)
 doors_on_airframe = true
 airframe_doors_closed_when_down = false
 [third]
 kind = "tail"
 retracts = false
-tyre_diameter_m = 0.55
-tyre_width_m = 0.18
+tyre_diameter_m = 0.70       # photo FM213 (Flickr 203440843): 38 px at 1135 px = 21.2 m
+tyre_width_m = 0.23          # the old 0.18 belonged to a 0.55 m tyre: same proportion
 doors = false
 [confidence]
 motion = "high"

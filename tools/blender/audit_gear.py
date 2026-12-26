@@ -38,7 +38,7 @@ import gear_kinematics as gk  # noqa: E402
 STEPS = 25
 UP, DOWN = Vector((0, 0, 1)), Vector((0, 0, -1))
 SWAP = np.array(((1, 0, 0, 0), (0, 0, 1, 0), (0, -1, 0, 0), (0, 0, 0, 1)), float)
-LIMITS = {"poke": 0, "side": 0, "clash_wheel": 0, "clash_leg": 6, "clash_door": 10, "link_mm": 1.0, "contact_mm": 20.0,
+LIMITS = {"poke": 0, "side": 0, "clash_wheel": 0, "clash_leg": 6, "clash_door": 10, "bay_out": 10, "hollow_cm2": 150, "link_mm": 1.0, "contact_mm": 20.0,
           "track_pct": 4.0, "wheelbase_pct": 4.0, "tyre_pct": 6.0, "third_tyre_pct": 8.0}
 EXPOSED = {"flush": (0.0, 0.02), "partly-exposed": (0.03, 0.85), "exposed": (0.05, 1.0)}
 
@@ -226,10 +226,33 @@ class Aircraft:
                     carried = kind != "wheel" and any("_skin" in n and n.split("_")[0] in name for n in parts)
                     if hits and not carried:
                         note("clash_door", len(hits), t, f"{name} through a door", hits[len(hits) // 2])
+        r["hollow_cm2"] = self._hollow(r)
         self._stowed(r)
         self._reference(r)
         r["fail"] = self._verdict(r)
         return r
+
+    def _hollow(self, r: dict) -> int:
+        """Area whose back can be seen with the gear down: the game does not draw backs, so there you look through the part."""
+        parts, _ = self.posed(0.0)
+        solid = tree(np.concatenate([t for t, _, _ in parts.values()] + [world_tris(o) for o in (*self.skin_objects, *self.bays, *self.rest)]))
+        total, worst = 0.0, (0.0, "", None)
+        for name, (tris, kind, _) in parts.items():
+            seen, at = 0.0, None
+            for tri in tris:
+                n = np.cross(tri[1] - tri[0], tri[2] - tri[0])
+                size = np.linalg.norm(n)
+                if size < 2e-7:
+                    continue
+                p, back = Vector(tri.mean(0)), Vector(-n / size)
+                if solid.ray_cast(p + back * .001, back, 6.0)[0] is None:
+                    seen, at = seen + size / 2, p
+            total += seen
+            if seen > worst[0]:
+                worst = seen, name, at
+        if worst[1]:
+            r["where"]["hollow"] = f"{worst[0] * 1e4:.0f} cm2 of {worst[1]}, for example at ({worst[2].x:.2f}, {worst[2].y:.2f}, {worst[2].z:.2f})"
+        return round(total * 1e4)
 
     def _stowed(self, r: dict) -> None:
         parts, _ = self.posed(1.0)
@@ -257,6 +280,16 @@ class Aircraft:
             pts, area = samples(tris)
             r["open_cm2"] += 1e4 * sum(a for p, a in zip(pts, area) if fall(cover, Vector(p) + DOWN * .002) is None)
         r["open_cm2"] = round(r["open_cm2"])
+        # Walls and roofs of a well that hang below the closed skin.
+        shut = tree(np.concatenate([t for t, kind, _ in parts.values() if kind == "door"] + [world_tris(o) for o in self.skin_objects]))
+        r["bay_out"] = 0
+        for o in self.bays:
+            for p in samples(world_tris(o))[0]:
+                q = Vector(p)
+                up = shut.ray_cast(q, UP)
+                if up[0] is not None and up[1].z < -.3 and up[3] > .004 and shut.ray_cast(q, DOWN)[0] is None:
+                    r["bay_out"] += 1
+                    r["where"]["bay_out"] = f"{o.name} below the closed skin at ({p[0]:.2f}, {p[1]:.2f}, {p[2]:.2f})"
         # Room of the stowed parts to the closed skin below and above: what to change when something sticks out.
         r["room"] = {}
         shell = tree(np.concatenate([t for t, kind, _ in parts.values() if kind == "door"] + [world_tris(o) for o in self.skin_objects]))
@@ -495,7 +528,7 @@ def main() -> None:
         r = a.measure()
         results.append(r)
         print(f"[audit] {aircraft}: {'PASS' if not r['fail'] else 'FAIL'} " + ", ".join(
-            f"{k}={r[k]}" for k in ("poke", "side", "clash_wheel", "clash_leg", "clash_door", "open_cm2", "contact_mm", "track_pct",
+            f"{k}={r[k]}" for k in ("poke", "side", "clash_wheel", "clash_leg", "clash_door", "bay_out", "hollow_cm2", "open_cm2", "contact_mm", "track_pct",
                                     "wheelbase_pct", "tyre_pct", "third_tyre_pct")) + f", exposed={r['exposed']}")
         for f in r["fail"]:
             print(f"[audit]   FAIL {f}")

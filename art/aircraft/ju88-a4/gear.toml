@@ -1,0 +1,69 @@
+base = "24f8ab9704603eb3714b2a96b86883146d869ca2b7848f06d970f0bacf900569"
+base_size = 16337845
+
+# The old well box.
+[[clean]]
+object = "ExteriorExhaustBore"
+box = [2.30, 3.10, -0.90, 0.90, 0.20, 0.52]
+
+# One leg per side. The frame (GearMain: hinge tube, collars, side strut) swings aft about a slightly canted hinge at the bottom of
+# the firewall; the leg (GearTurn) turns in its collars about its own axis, so the wheel, outboard of the leg with the gear down, lies
+# flat above it with the gear up. Photos: Ju 88 R-1 W.Nr. 360043 without engines, Ju 88 D-1 (research S3, S4).
+[main]
+retracts = true
+pivot = [2.46, 1.24, 0.37]
+wheel = [2.80, 1.23, -0.95]
+swing_axis = [-0.9856, -0.1693, 0.0]
+swing_deg = 99.25
+window = [0.12, 0.86]
+node = [
+  { name = "GearTurn", pivot = [2.46, 1.24, 0.37], axis = [0.0303, -0.0076, -0.9995], deg = 80.5, window = [0.12, 0.70] },
+  { name = "GearOleo", on = "GearTurn", pivot = [2.485, 1.234, -0.42], dir = [-0.0303, 0.0076, 0.9995], oleo = 0.35 },
+]
+# 1140 x 410 mm; 4 % narrower, because the nacelle of the model leaves 3 mm beside the flat wheel.
+tyre = { dia = 1.14, width = 0.395, rim = 0.52, style = "holes:10", tread = "ribs", seg = 30 }
+part = [
+  { kind = "tube", a = [2.40, 1.23, 0.37], b = [3.00, 1.333, 0.37], r = 0.045 },
+  { kind = "tube", a = [2.459, 1.24, 0.42], b = [2.470, 1.237, 0.06], r = 0.092 },
+  { kind = "tube", a = [2.472, 1.237, -0.02], b = [2.474, 1.236, -0.08], r = 0.092 },
+  { kind = "tube", a = [2.476, 1.236, -0.16], b = [2.480, 1.235, -0.30], r = 0.095 },
+  { kind = "tube", a = [2.954, 1.325, 0.40], b = [2.500, 1.237, -0.23], r = 0.042 },
+  { kind = "oleo", on = "GearTurn", low_on = "GearOleo", a = [2.46, 1.24, 0.37], b = [2.50, 1.23, -0.96], r = 0.076, stroke = 0.35, split = 0.60 },
+  { kind = "tube", on = "GearOleo", a = [2.498, 1.23, -0.83], b = [2.50, 1.23, -1.02], r = 0.078 },
+  { kind = "tube", on = "GearOleo", a = [2.47, 1.23, -0.95], b = [2.80, 1.23, -0.95], r = 0.05 },
+]
+link = [
+  { name = "GearScissor", kind = "fold", from = "GearTurn", on = "GearOleo", a = [2.49, 1.32, -0.39], b = [2.50, 1.32, -0.89], knee = [2.47, 1.49, -0.64], bend = [0, 1, 0], width = 0.10, r = 0.014 },
+  { name = "GearJack", kind = "slide", a = [2.62, 1.25, 0.98], b = [2.56, 1.24, 0.05], r = 0.035 },
+  { name = "GearBrace", kind = "fold", a = [2.98, 0.65, 0.50], b = [2.52, 1.17, -0.20], bend = [0, 0.5, 1], r = 0.026 },
+]
+well = [
+  { outline = [[2.24, 0.27], [3.20, 0.27], [3.22, 1.36], [2.22, 1.36]], depth = 0.80, ribs = 0.35 },
+  { outline = [[2.24, -0.70], [3.20, -0.70], [3.22, -0.60], [3.25, -0.40], [3.28, -0.20], [3.305, 0.0], [3.33, 0.27], [2.11, 0.27], [2.135, 0.0], [2.16, -0.20], [2.19, -0.40], [2.22, -0.60]], depth = 0.95, liner = false },
+  # The walls stand 2 cm further in, so that they do not show in the corner between nacelle and wing.
+  { outline = [[3.170, -0.70], [3.205, -0.60], [3.225, -0.40], [3.245, -0.20], [3.265, 0.00], [3.295, 0.27], [2.145, 0.27], [2.175, 0.00], [2.195, -0.20], [2.215, -0.40], [2.235, -0.60], [2.270, -0.70]], depth = 0.95, ribs = 0.32 },
+  # Only the lower wing skin inside the nacelle, over the front third of the stowed wheel.
+  { outline = [[2.09, 0.265], [3.35, 0.265], [3.36, 0.62], [2.08, 0.62]], range = [0.98, 1.14], depth = 0.20, liner = false },
+]
+door = [
+  { name = "GearDoorOut", thickness = 0.010, range = [0.1, 0.62], outline = [[2.72, 0.27], [3.20, 0.27], [3.22, 1.36], [2.72, 1.36]], hinge = [[3.20, 0.32], [3.218, 1.27]], open = 90 },
+  { name = "GearDoorIn", thickness = 0.010, range = [0.1, 0.62], outline = [[2.24, 0.27], [2.72, 0.27], [2.72, 1.36], [2.22, 1.36]], hinge = [[2.24, 0.32], [2.222, 1.27]], open = 90 },
+  { name = "GearRearOut", thickness = 0.008, outline = [[2.72, -0.70], [3.20, -0.70], [3.22, -0.60], [3.25, -0.40], [3.28, -0.20], [3.305, 0.0], [3.33, 0.27], [2.72, 0.27]], hinge = [[3.242, -0.70, 0.80], [3.363, 0.27, 0.72]], open = 105, shut_when_down = true },
+  { name = "GearRearIn", thickness = 0.008, outline = [[2.72, -0.70], [2.72, 0.27], [2.11, 0.27], [2.135, 0.0], [2.16, -0.20], [2.19, -0.40], [2.22, -0.60], [2.24, -0.70]], hinge = [[2.198, -0.70, 0.80], [2.077, 0.27, 0.72]], open = 105, shut_when_down = true },
+]
+
+[third]
+pivot = [0, -7.98, 0.50]
+wheel = [0, -8.05, -0.065]
+stowed = [0, -7.42, 0.62]
+window = [0.12, 0.86]
+node = [{ name = "GearTailOleo", pivot = [0, -8.0, 0.30], dir = [0, 0.12, 1.0], oleo = 0.12 }]
+tyre = { dia = 0.47, width = 0.17, tread = "smooth" }
+part = [
+  { kind = "tube", a = [-0.08, -7.98, 0.50], b = [0.08, -7.98, 0.50], r = 0.035 },
+  { kind = "oleo", low_on = "GearTailOleo", a = [0, -7.98, 0.50], b = [0, -8.0, 0.22], r = 0.042, stroke = 0.08, split = 0.6 },
+  { kind = "fork", on = "GearTailOleo", a = [0, -8.0, 0.24], b = [0, -8.05, -0.065], gap = 0.20, r = 0.020 },
+]
+link = [{ name = "GearTailJack", kind = "slide", a = [0, -7.45, 0.95], b = [0, -7.95, 0.36], r = 0.022 }]
+well = [{ outline = [[-0.17, -8.10], [0.17, -8.10], [0.17, -7.12], [-0.17, -7.12]], depth = 0.60, ribs = 0.3 }]
+door = [{ name = "GearTailDoor", pair = true, thickness = 0.014, outline = [[0.0, -8.10], [0.17, -8.10], [0.17, -7.12], [0.0, -7.12]], hinge = [[0.17, -8.05], [0.17, -7.17]], open = 85 }]

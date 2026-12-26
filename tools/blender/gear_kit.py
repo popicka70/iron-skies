@@ -49,7 +49,11 @@ class Kit:
 
     def lathe(self, node: str, mat: str, centre: Point, axis: Point, profile: Sequence[tuple[float, float]], seg: int = 24,
               closed: bool = False) -> None:
-        """Turn (radius, offset along the axis) round the axis. ``closed`` joins the last point to the first."""
+        """Turn (radius, offset along the axis) round the axis. ``closed`` joins the last point to the first.
+
+        The outside of an open profile lies to the right when you walk along it with the axis pointing up and the radius to the right:
+        go along the axis on an outer surface, and towards the centre on a face that looks along the axis.
+        """
         c = Vector(centre)
         u, v, w = basis(Vector(axis))
         verts, faces, rings = [], [], []
@@ -100,7 +104,8 @@ class Kit:
             crown = [(ro - .008 * wall, .40 * h), (ro - groove, .36 * h), (ro, .32 * h), (ro, .07 * h), (ro - groove, 0.0)]
         right = half + crown
         left = [(r, -x) for r, x in reversed(right) if x > 0]
-        self.lathe(node, "tyre", centre, axis, [*right, *left], seg)
+        # Against the axis: that turns the faces outwards. An open shell keeps this winding (build_gear.face_outwards).
+        self.lathe(node, "tyre", centre, axis, [(r, x) for r, x in reversed([*right, *left])], seg)
         if tread == "block":
             self._blocks(node, centre, axis, ro, h, seg // 2)
 

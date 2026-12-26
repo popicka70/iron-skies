@@ -9,10 +9,10 @@ swing_deg = 85.0
 wheel_twist_deg = 0.0
 stowed = "partly-exposed"
 track_m = 7.77
-tyre_diameter_m = 1.2
-tyre_width_m = 0.4
+tyre_diameter_m = 1.50       # camera fitted to both starboard propellers (3.96 m) in IWM CH11622: 1.49-1.52; CH21145 agrees
+tyre_width_m = 0.50          # the old 0.40 belonged to a 1.2 m tyre: same proportion
 actuator = "hydraulic"
-doors_on_leg = true
+doors_on_leg = false         # two scalloped side doors on the nacelle (photo check in phase 3)
 doors_on_airframe = true
 airframe_doors_closed_when_down = false
 [third]
