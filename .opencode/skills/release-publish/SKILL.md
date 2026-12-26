@@ -102,6 +102,11 @@ Always use an isolated absolute `XDG_DATA_HOME` when running exported binaries s
   rm -rf "$tmp_xdg"
   ```
 - Verify `build/minimal/windows/` contains `iron-skies.exe`, sidecar `iron-skies.pck`, `iron-skies.cmd`, `world-packs.json`, `install-world-packs.{ps1,cmd}`, `data_IronSkies.Game_windows_x86_64/`, `icons/iron-skies.ico`, `LICENSE`, and `LICENSE-ASSETS.md`.
+- Join the packaged globe server with the packaged Linux client before you publish (`IRON_SKIES_PACKS_DIR` points to the full
+  packs): `iron-skies.sh -- --join 127.0.0.1 --port <p> --password <pw> --screenshot <png> --screenshot-delay 15`. Expect
+  `mode=Globe`, a `[mp] welcome` line and a correct picture.
+- Compare `WeatherNetProtocol.Version` and `GlobeNetProtocol` with the previous tag. When a version changed, say at the top of the
+  notes that server and players must update together.
 - Build and sanity-check both installers:
   ```bash
   ./tools/build_installers.sh
@@ -136,3 +141,5 @@ Always use an isolated absolute `XDG_DATA_HOME` when running exported binaries s
    ./tools/publish_pck_release.sh --app-tag v<VER> --app-dir build/release-<VER> --notes docs/RELEASE-NOTES-<X.Y>.md
    ```
 4. Verify via `gh release view v<VER> --json tagName,name,url,isDraft,assets` that `isDraft` is `false` and all 7 remote asset byte sizes match `build/release-<VER>/` exactly. Confirm any unchanged `world-pck-*` release was untouched.
+5. Update the public server when nobody is online, then join it: `setup.sh --version <VER>` on the host
+   ([dedicated-server.md](../../../docs/dedicated-server.md)); it downloads only the server package when the world packs are unchanged.

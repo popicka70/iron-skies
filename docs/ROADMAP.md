@@ -150,6 +150,9 @@ popping in normal flight; an external art review calls it "convincing".
 - [x] Launcher (Single Player / Host & Play / Join) and executable CLI dispatch
 - [x] Docker image and dedicated-server deployment workflow
 - [x] VPS setup script, unprivileged container with external world packs, measured host size (`deploy/server/`)
+- [ ] Leave client textures out of the server package (about 23 MB of 141 MB: splash, forest atlases, terrain detail)
+- [ ] Rare C# exception `Handle is not initialized` in `WheelContactShadows.ComputeSubtreeAabb` (`MeshInstance3D.Mesh`) while a
+      remote aircraft is built: seen once in 16 headless clients of 1.3.2 with the primitive fallback model; the client went on
 - [x] Join a `--globe` server from the launcher: it asks the server for its mode first
 - [x] Joining no longer freezes the client (6.6 s on `--globe`, 2.8 s flat) or gets it dropped: structures
       stream in after the welcome, and the server allows 30 s of silence until the first control input.
