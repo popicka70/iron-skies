@@ -852,71 +852,6 @@ public sealed record OperationDefinition(
     }
 }
 
-/// <summary>Ordered rotation playlist of operation IDs (loaded from JSON or CLI list).</summary>
-public sealed record OperationPlaylist(int Version, string Id, bool Loop, string[] Operations)
-{
-    public const int MaxPlaylistEntries = 64;
-
-    public static OperationPlaylist FromIds(IEnumerable<string> operationIds, bool loop = true, string id = "inline")
-    {
-        ArgumentNullException.ThrowIfNull(operationIds);
-        var list = new List<string>();
-        foreach (string raw in operationIds)
-        {
-            string trimmed = (raw ?? string.Empty).Trim();
-            if (trimmed.Length == 0) continue;
-            if (list.Count >= MaxPlaylistEntries) throw new ArgumentException($"Playlist exceeds {MaxPlaylistEntries} operations.", nameof(operationIds));
-            list.Add(trimmed);
-        }
-
-        if (list.Count == 0) throw new ArgumentException("Playlist must contain at least one operation id.", nameof(operationIds));
-        return new OperationPlaylist(1, string.IsNullOrWhiteSpace(id) ? "inline" : id.Trim(), loop, list.ToArray());
-    }
-
-    public static bool TryParse(string json, out OperationPlaylist? playlist, out string error)
-    {
-        try { playlist = Parse(json); error = string.Empty; return true; }
-        catch (Exception ex) when (ex is JsonException or ArgumentException) { playlist = null; error = ex.Message; return false; }
-    }
-
-    public static OperationPlaylist Parse(string json)
-    {
-        if (string.IsNullOrWhiteSpace(json)) throw new JsonException("Playlist JSON is empty.");
-        using JsonDocument doc = JsonDocument.Parse(json);
-        JsonElement root = doc.RootElement;
-        if (root.ValueKind == JsonValueKind.Array) return FromIds(ReadIds(root), loop: true, id: "default");
-        if (root.ValueKind != JsonValueKind.Object) throw new JsonException("Playlist JSON must be an object or array.");
-
-        int version = root.TryGetProperty("version", out JsonElement vEl) && vEl.ValueKind != JsonValueKind.Null ? vEl.GetInt32() : 1;
-        if (version != 1) throw new JsonException($"Unsupported playlist version {version}.");
-        string id = root.TryGetProperty("id", out JsonElement idEl) && idEl.ValueKind == JsonValueKind.String
-            ? (idEl.GetString() ?? "default").Trim() : "default";
-        bool loop = !root.TryGetProperty("loop", out JsonElement lEl) || lEl.GetBoolean();
-        if (!root.TryGetProperty("operations", out JsonElement opsEl) || opsEl.ValueKind != JsonValueKind.Array)
-            throw new JsonException("Playlist missing 'operations' array.");
-        string[] ops = ReadIds(opsEl);
-        if (ops.Length == 0) throw new JsonException("Playlist 'operations' array must not be empty.");
-        return new OperationPlaylist(version, id.Length > 0 ? id : "default", loop, ops);
-    }
-
-    private static string[] ReadIds(JsonElement arr)
-    {
-        int len = arr.GetArrayLength();
-        if (len > MaxPlaylistEntries) throw new JsonException($"Playlist exceeds {MaxPlaylistEntries} operations.");
-        var ops = new string[len];
-        int i = 0;
-        foreach (JsonElement el in arr.EnumerateArray())
-        {
-            if (el.ValueKind != JsonValueKind.String) throw new JsonException($"Playlist entry [{i}] must be a string.");
-            string val = (el.GetString() ?? string.Empty).Trim();
-            if (val.Length == 0) throw new JsonException($"Playlist entry [{i}] must not be empty.");
-            ops[i++] = val;
-        }
-
-        return ops;
-    }
-}
-
 /// <summary>
 /// Loads Theatre Operations from <c>game/assets/online_operations/*.json</c> and optional
 /// operator drop-in directories (<c>--operations-dir</c>), plus resolves playlists.
@@ -981,6 +916,7 @@ public sealed class OperationCatalog
         Array.Sort(files, StringComparer.OrdinalIgnoreCase);
         for (int i = 0; i < files.Length; i++)
         {
+            if (OperationPlaylist.IsPlaylistFileName(files[i])) continue;
             try { destination.Add(OperationDefinition.Parse(File.ReadAllText(files[i], Encoding.UTF8))); }
             catch (JsonException ex)
             {
