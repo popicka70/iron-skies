@@ -17,31 +17,31 @@ public sealed class MultiEngineTests
 
     // --- absent engines = today -------------------------------------------------
 
-    // Hashes re-recorded for ADR-0018 (inertial translational integration).
+    // Hashes re-recorded for Spec 0133 (flapped induced-drag & Oswald fix; flapless po2 unchanged).
     [Theory]
-    [InlineData("hurricane-mk2b", 0x3C46004E7C49CC57UL)]
-    [InlineData("yak9", 0xC97E47E8553E00B6UL)]
-    [InlineData("yak1", 0x33AE01459D839CA2UL)]
-    [InlineData("spitfire-mk2a", 0x780DAC28F2AE9EEBUL)]
-    [InlineData("spitfire-mk9", 0x4D021F625C6EFEABUL)]
-    [InlineData("bf109-f2", 0x80D872C982F2525AUL)]
-    [InlineData("bf109-g6", 0x1308475E8AAC9CBCUL)]
-    [InlineData("bf109-k4", 0x8013A9641A66E9A4UL)]
-    [InlineData("p51d-25", 0x1B525323608A730AUL)]
-    [InlineData("fw190-a8", 0xC5D9F72B2C644509UL)]
-    [InlineData("p47b", 0xEA0EAC288DE1D84BUL)]
-    [InlineData("p47d-25", 0xD1239EBAA7E517D1UL)]
-    [InlineData("typhoon-1b", 0x6AB219BFF0A93CCFUL)]
-    [InlineData("tempest-v", 0x599A7180BDD47776UL)]
-    [InlineData("spitfire-mk14", 0xDE4EEDC5BBAA0176UL)]
-    [InlineData("fw190-d9", 0xCF41CEF663681BE4UL)]
-    [InlineData("la5fn", 0xF0D373F3B246CFC3UL)]
-    [InlineData("la7", 0x4A10B308999665C7UL)]
-    [InlineData("p39q", 0x7799EE5C276247BAUL)]
-    [InlineData("yak3", 0xAB1A91AA118B13F7UL)]
-    [InlineData("i16", 0xD454C0ABED233032UL)]
-    [InlineData("il2m3", 0x753C55C04D87F520UL)]
-    [InlineData("ju87d", 0x9901B723F2516714UL)]
+    [InlineData("hurricane-mk2b", 0x4B28F0BE7EA802E5UL)]
+    [InlineData("yak9", 0x2FA4BC229F1D62B2UL)]
+    [InlineData("yak1", 0xD2298A233BEC2AA6UL)]
+    [InlineData("spitfire-mk2a", 0x33DF2D83A42F6483UL)]
+    [InlineData("spitfire-mk9", 0x41F1F3AAA5E61F42UL)]
+    [InlineData("bf109-f2", 0xBCAD2D7E36A1E8EDUL)]
+    [InlineData("bf109-g6", 0x69ABE4C921C3F60BUL)]
+    [InlineData("bf109-k4", 0x2C26FFF4B7BC7EC3UL)]
+    [InlineData("p51d-25", 0x5F940B827156346BUL)]
+    [InlineData("fw190-a8", 0xA781763BC00AA69CUL)]
+    [InlineData("p47b", 0x01A529C5243F7208UL)]
+    [InlineData("p47d-25", 0x451EE7AD3AC34C82UL)]
+    [InlineData("typhoon-1b", 0xBA13BBA988DB92D5UL)]
+    [InlineData("tempest-v", 0x157EA8A0AFBA7CE3UL)]
+    [InlineData("spitfire-mk14", 0x961731D0C9634C9AUL)]
+    [InlineData("fw190-d9", 0x2960D22870F2A648UL)]
+    [InlineData("la5fn", 0x1E454F8E3DC1B790UL)]
+    [InlineData("la7", 0x7275105A9C24E063UL)]
+    [InlineData("p39q", 0xAC093820C5410DBBUL)]
+    [InlineData("yak3", 0xE1C03A60590E25CDUL)]
+    [InlineData("i16", 0x2424B94F5CB204B9UL)]
+    [InlineData("il2m3", 0x4875EE5BBEBEF335UL)]
+    [InlineData("ju87d", 0x5B2EB852FC6C74FAUL)]
     [InlineData("po2", 0xAD3FC88742E96ADDUL)]
     public void ShippedSingleEngineAircraft_KeepTheRecordedTrajectory(
         string id, ulong expectedHash)
@@ -61,7 +61,7 @@ public sealed class MultiEngineTests
             Path.Combine(AppContext.BaseDirectory, "aircraft-legacy", "ju88-legacy"));
 
         Assert.Empty(legacy.Engines);
-        Assert.Equal(0x6D54D5917A11679CUL, RunGoldenTrajectory(legacy));
+        Assert.Equal(0x82E25384A79F0D83UL, RunGoldenTrajectory(legacy));
     }
 
     private static ulong RunGoldenTrajectory(AircraftDefinition d)

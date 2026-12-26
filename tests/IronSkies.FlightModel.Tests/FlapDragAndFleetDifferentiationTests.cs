@@ -119,14 +119,14 @@ public sealed class FlapDragAndFleetDifferentiationTests
     }
 
     [Fact]
-    public void FleetHandlingDifferentiation_CoversStickTaus_WheelModes_Track_AndPFactor()
+    public void FleetHandlingDifferentiation_CoversStickTaus_Track_Oleo_AndPFactor()
     {
         AircraftDefinition i16 = Load("i16");
         AircraftDefinition spit9 = Load("spitfire-mk9");
         AircraftDefinition spit14 = Load("spitfire-mk14");
-        AircraftDefinition bf109g6 = Load("bf109-g6");
+        AircraftDefinition bf109f2 = Load("bf109-f2");
+        AircraftDefinition bf109k4 = Load("bf109-k4");
         AircraftDefinition hurricane = Load("hurricane-mk2b");
-        AircraftDefinition p38 = Load("p38j");
         AircraftDefinition lancaster = Load("lancaster-b1");
 
         // Inertia-scaled stick response: agile fighter << heavy 4-engine bomber.
@@ -137,16 +137,16 @@ public sealed class FlapDragAndFleetDifferentiationTests
         Assert.True(spitTau.AileronTauSeconds * 2.0 < lancTau.AileronTauSeconds);
         Assert.True(spitTau.ElevatorTauSeconds * 1.8 < lancTau.ElevatorTauSeconds);
 
-        // Historical Bf 109 narrow splayed track vs Hurricane wide track.
-        double bf109Track = DeterministicMath.Abs(bf109g6.GearLegs[0].ContactBody.Y) * 2.0;
+        // Historical Bf 109 F-2/K-4 narrow splayed track (~1.97 m) vs Hurricane wide track (2.44 m).
+        double bf109f2Track = DeterministicMath.Abs(bf109f2.GearLegs[0].ContactBody.Y) * 2.0;
+        double bf109k4Track = DeterministicMath.Abs(bf109k4.GearLegs[0].ContactBody.Y) * 2.0;
         double hurricaneTrack = DeterministicMath.Abs(hurricane.GearLegs[0].ContactBody.Y) * 2.0;
-        Assert.InRange(bf109Track, 1.90, 2.05);
-        Assert.True(hurricaneTrack > bf109Track + 0.40);
+        Assert.InRange(bf109f2Track, 1.90, 2.05);
+        Assert.InRange(bf109k4Track, 1.90, 2.05);
+        Assert.True(hurricaneTrack > bf109f2Track + 0.40);
 
-        // Historical wheel modes assigned across tricycle, lockable, and castering airframes.
-        Assert.Equal(WheelMode.Steered, p38.GearLegs[2].WheelMode);
-        Assert.Equal(WheelMode.Lockable, bf109g6.GearLegs[2].WheelMode);
-        Assert.Equal(WheelMode.Castering, hurricane.GearLegs[2].WheelMode);
+        // Class-differentiated oleo rebound damping (grass-friendly Hurricane vs crisp Bf 109 F-2).
+        Assert.True(hurricane.GearLegs[0].ReboundDampingMultiplier > bf109f2.GearLegs[0].ReboundDampingMultiplier + 0.8);
 
         // Spitfire Mk IX / XIV P-factor outlier resolved.
         Assert.True(spit9.PFactorStrength >= 0.40);

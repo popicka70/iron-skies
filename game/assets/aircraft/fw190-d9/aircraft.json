@@ -142,10 +142,7 @@
       "lateralFriction": 0.5,
       "braked": false,
       "steerable": true,
-      "reboundDampingMultiplier": 3.2,
-      "wheelMode": "lockable",
-      "maxSteerDeg": 12.0,
-      "casterSwivelFriction": 0.46
+      "reboundDampingMultiplier": 3.2
     }
   ],
   "enginePowerHp": [
@@ -194,11 +191,7 @@
       "dispersion": 0.004,
       "projectileMassKg": 0.036,
       "recoilGasFactor": 1.37,
-      "muzzle": [
-        3.972,
-        -0.17,
-        -0.22
-      ],
+      "muzzle": [3.972, -0.17, -0.22],
       "synchronized": true,
       "beltId": "lw-mg131-mix"
     },
@@ -211,11 +204,7 @@
       "dispersion": 0.004,
       "projectileMassKg": 0.036,
       "recoilGasFactor": 1.37,
-      "muzzle": [
-        3.972,
-        0.17,
-        -0.22
-      ],
+      "muzzle": [3.972, 0.17, -0.22],
       "synchronized": true,
       "beltId": "lw-mg131-mix"
     },
@@ -228,11 +217,7 @@
       "dispersion": 0.0035,
       "projectileMassKg": 0.092,
       "recoilGasFactor": 1.41,
-      "muzzle": [
-        1.962,
-        -1.08,
-        0.261
-      ],
+      "muzzle": [1.962, -1.08, 0.261],
       "synchronized": true,
       "beltId": "lw-mg151-mgeschoss"
     },
@@ -245,11 +230,7 @@
       "dispersion": 0.0035,
       "projectileMassKg": 0.092,
       "recoilGasFactor": 1.41,
-      "muzzle": [
-        1.962,
-        1.08,
-        0.261
-      ],
+      "muzzle": [1.962, 1.08, 0.261],
       "synchronized": true,
       "beltId": "lw-mg151-mgeschoss"
     }

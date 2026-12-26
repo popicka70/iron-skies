@@ -3,9 +3,9 @@
   "displayName": "North American B-25J Mitchell",
   "notes": "Twin R-2600-92 medium bomber. Published geometry and weights (33,510 lb at the 272 mph / 13,000 ft anchor); aero coefficients, inertia and the power curve are engineering estimates shaped to the published anchors. See validation.md.",
   "takeoff": {
-    "rotateSpeedMs": 49.9,
-    "takeoffPitchDeg": 8.0,
-    "takeoffFlaps": 1.0
+    "rotateSpeedMs": 48.0,
+    "takeoffPitchDeg": 13.0,
+    "takeoffFlaps": 0.35
   },
   "aeroTable": "aero.csv",
   "emptyMassKg": 8836.0,
@@ -23,7 +23,7 @@
   "groundEffectStrength": 0.25,
   "oswaldEfficiency": 0.82,
   "cdGear": 0.024,
-  "cdFlapsPerUnit": 0.072,
+  "cdFlapsPerUnit": 0.068,
   "cdRadiator": 0.004,
   "cyBetaPerRad": 0.35,
   "cm0": 0.02,
@@ -238,9 +238,7 @@
       "lateralFriction": 0.7,
       "braked": false,
       "steerable": true,
-      "reboundDampingMultiplier": 2.6,
-      "wheelMode": "steered",
-      "maxSteerDeg": 18.0
+      "reboundDampingMultiplier": 2.6
     }
   ],
   "weapons": [
@@ -253,11 +251,7 @@
       "ammo": 300,
       "damage": 4,
       "dispersion": 0.0035,
-      "muzzle": [
-        2.191,
-        -0.874,
-        -0.607
-      ],
+      "muzzle": [2.191, -0.874, -0.607],
       "beltId": "usaaf-50-late"
     },
     {
@@ -269,11 +263,7 @@
       "ammo": 300,
       "damage": 4,
       "dispersion": 0.0035,
-      "muzzle": [
-        2.191,
-        -0.889,
-        -0.227
-      ],
+      "muzzle": [2.191, -0.889, -0.227],
       "beltId": "usaaf-50-late"
     },
     {
@@ -285,11 +275,7 @@
       "ammo": 300,
       "damage": 4,
       "dispersion": 0.0035,
-      "muzzle": [
-        2.191,
-        0.874,
-        -0.607
-      ],
+      "muzzle": [2.191, 0.874, -0.607],
       "beltId": "usaaf-50-late"
     },
     {
@@ -301,11 +287,7 @@
       "ammo": 300,
       "damage": 4,
       "dispersion": 0.0035,
-      "muzzle": [
-        2.191,
-        0.889,
-        -0.227
-      ],
+      "muzzle": [2.191, 0.889, -0.227],
       "beltId": "usaaf-50-late"
     },
     {
@@ -317,11 +299,7 @@
       "ammo": 300,
       "damage": 4,
       "dispersion": 0.0035,
-      "muzzle": [
-        5.68,
-        0,
-        -0.103
-      ],
+      "muzzle": [5.68, 0, -0.103],
       "beltId": "usaaf-50-late"
     }
   ],

@@ -124,7 +124,7 @@ public static class AeroModel
         // textbook behaviour) and is a no-op (inducedFactor 1) when the effect is off.
         double baseLift = LiftCoefficient(d, alpha, elevator, flaps);
         double parasite = d.Cd0 + d.CdFlapsPerUnit * flaps + configuration;
-        double effectiveOswald = flaps > 0.0
+        double effectiveOswald = flaps > 0.0 && d.ClFlapsPerUnit > 0.0
             ? EffectiveFlapOswald(DeterministicMath.Max(0.25, d.OswaldEfficiency), flaps)
             : d.OswaldEfficiency;
         double induced = baseLift * baseLift
@@ -412,13 +412,13 @@ public static class AeroModel
 
     /// <summary>
     /// Partial-span flap span-efficiency reduction (Roskam/Hoerner): deploying inboard flaps
-    /// distorts the lift distribution away from elliptical, lowering Oswald efficiency by ~18%
+    /// distorts the lift distribution away from elliptical, lowering Oswald efficiency by ~10%
     /// at full deflection (Spec 0133). Identical to <paramref name="oswaldClean"/> when flaps == 0.
     /// </summary>
     private static double EffectiveFlapOswald(double oswaldClean, double flaps)
     {
         double f = DeterministicMath.Clamp(flaps, 0.0, 1.0);
-        return DeterministicMath.Max(0.25, oswaldClean * (1.0 - 0.18 * f));
+        return DeterministicMath.Max(0.25, oswaldClean * (1.0 - 0.10 * f));
     }
 
     /// <summary>
@@ -437,7 +437,7 @@ public static class AeroModel
         // ground-effect lift increment) and reduced by the ground factor. Zero when the
         // factor is 1 (default), so the table-driven path is byte-identical when off.
         double cl = LiftCoefficient(d, alpha, elevator, flaps);
-        double oswald = flaps > 0.0
+        double oswald = flaps > 0.0 && d.ClFlapsPerUnit > 0.0
             ? EffectiveFlapOswald(DeterministicMath.Max(0.25, d.OswaldEfficiency), flaps)
             : d.OswaldEfficiency;
         double inducedFree = cl * cl

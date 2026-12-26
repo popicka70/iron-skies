@@ -144,8 +144,8 @@ public sealed class TakeoffRatingTests
         }
 
         // Pin the pre-opt-in trajectory independently of the current shipped hash
-        // (re-recorded for ADR-0018, inertial translational integration).
-        Assert.Equal(0x4AC4773282222EDAUL, sim.State.StateHash());
+        // (re-recorded for Spec 0133, flapped induced-drag & Oswald fix).
+        Assert.Equal(0x6144D91D561AE1C1UL, sim.State.StateHash());
     }
 
     [Fact]

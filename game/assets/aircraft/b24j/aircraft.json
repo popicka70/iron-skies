@@ -181,9 +181,7 @@
       "lateralFriction": 0.75,
       "braked": false,
       "steerable": true,
-      "reboundDampingMultiplier": 2.6,
-      "wheelMode": "steered",
-      "maxSteerDeg": 18.0
+      "reboundDampingMultiplier": 2.6
     }
   ],
   "weapons": [],

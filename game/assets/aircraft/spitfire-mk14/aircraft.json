@@ -17,7 +17,7 @@
   "cd0": 0.0215,
   "oswaldEfficiency": 0.8,
   "cdGear": 0.02,
-  "cdFlapsPerUnit": 0.105,
+  "cdFlapsPerUnit": 0.088,
   "cdRadiator": 0.004,
   "cyBetaPerRad": 0.3,
   "cm0": 0.0,
@@ -142,9 +142,7 @@
       "lateralFriction": 0.5,
       "braked": false,
       "steerable": true,
-      "reboundDampingMultiplier": 2.0,
-      "wheelMode": "castering",
-      "casterSwivelFriction": 0.44
+      "reboundDampingMultiplier": 2.0
     }
   ],
   "superchargerGears": [
@@ -199,11 +197,7 @@
       "dispersion": 0.0025,
       "projectileMassKg": 0.13,
       "recoilGasFactor": 1.37,
-      "muzzle": [
-        2.664,
-        -2.3,
-        0.148
-      ],
+      "muzzle": [2.664, -2.3, 0.148],
       "beltId": "raf-hispano-1944"
     },
     {
@@ -215,11 +209,7 @@
       "dispersion": 0.0025,
       "projectileMassKg": 0.13,
       "recoilGasFactor": 1.37,
-      "muzzle": [
-        2.664,
-        2.3,
-        0.148
-      ],
+      "muzzle": [2.664, 2.3, 0.148],
       "beltId": "raf-hispano-1944"
     },
     {
@@ -231,11 +221,7 @@
       "dispersion": 0.0035,
       "projectileMassKg": 0.046,
       "recoilGasFactor": 1.16,
-      "muzzle": [
-        2.399,
-        -1.83,
-        0.2
-      ],
+      "muzzle": [2.399, -1.83, 0.2],
       "beltId": "usaaf-50-late"
     },
     {
@@ -247,11 +233,7 @@
       "dispersion": 0.0035,
       "projectileMassKg": 0.046,
       "recoilGasFactor": 1.16,
-      "muzzle": [
-        2.399,
-        1.83,
-        0.2
-      ],
+      "muzzle": [2.399, 1.83, 0.2],
       "beltId": "usaaf-50-late"
     }
   ],

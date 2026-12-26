@@ -250,9 +250,7 @@
       "lateralFriction": 0.7,
       "braked": false,
       "steerable": true,
-      "reboundDampingMultiplier": 2.6,
-      "wheelMode": "steered",
-      "maxSteerDeg": 18.0
+      "reboundDampingMultiplier": 2.6
     }
   ],
   "weapons": [
@@ -265,11 +263,7 @@
       "ammo": 350,
       "damage": 4,
       "dispersion": 0.0035,
-      "muzzle": [
-        5.26,
-        -0.374,
-        0.172
-      ],
+      "muzzle": [5.26, -0.374, 0.172],
       "beltId": "usaaf-50-late"
     },
     {
@@ -281,11 +275,7 @@
       "ammo": 350,
       "damage": 4,
       "dispersion": 0.0035,
-      "muzzle": [
-        5.22,
-        -0.436,
-        -0.028
-      ],
+      "muzzle": [5.22, -0.436, -0.028],
       "beltId": "usaaf-50-late"
     },
     {
@@ -297,11 +287,7 @@
       "ammo": 350,
       "damage": 4,
       "dispersion": 0.0035,
-      "muzzle": [
-        5.08,
-        -0.452,
-        -0.228
-      ],
+      "muzzle": [5.08, -0.452, -0.228],
       "beltId": "usaaf-50-late"
     },
     {
@@ -313,11 +299,7 @@
       "ammo": 350,
       "damage": 4,
       "dispersion": 0.0035,
-      "muzzle": [
-        5.26,
-        0.374,
-        0.172
-      ],
+      "muzzle": [5.26, 0.374, 0.172],
       "beltId": "usaaf-50-late"
     },
     {
@@ -329,11 +311,7 @@
       "ammo": 350,
       "damage": 4,
       "dispersion": 0.0035,
-      "muzzle": [
-        5.22,
-        0.436,
-        -0.028
-      ],
+      "muzzle": [5.22, 0.436, -0.028],
       "beltId": "usaaf-50-late"
     },
     {
@@ -345,11 +323,7 @@
       "ammo": 350,
       "damage": 4,
       "dispersion": 0.0035,
-      "muzzle": [
-        5.08,
-        0.452,
-        -0.228
-      ],
+      "muzzle": [5.08, 0.452, -0.228],
       "beltId": "usaaf-50-late"
     }
   ],

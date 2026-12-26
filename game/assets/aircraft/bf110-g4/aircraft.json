@@ -286,10 +286,7 @@
       "lateralFriction": 0.5,
       "braked": false,
       "steerable": true,
-      "reboundDampingMultiplier": 2.6,
-      "wheelMode": "lockable",
-      "maxSteerDeg": 12.0,
-      "casterSwivelFriction": 0.46
+      "reboundDampingMultiplier": 2.6
     }
   ],
   "enginePowerHp": [

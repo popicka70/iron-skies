@@ -167,9 +167,7 @@
       "rollingFriction": 0.045,
       "lateralFriction": 0.55,
       "braked": false,
-      "reboundDampingMultiplier": 2.6,
-      "wheelMode": "castering",
-      "casterSwivelFriction": 0.44
+      "reboundDampingMultiplier": 2.6
     }
   ],
   "trim": {

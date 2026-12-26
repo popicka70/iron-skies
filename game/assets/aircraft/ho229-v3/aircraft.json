@@ -14,9 +14,9 @@
   "fixedPayloadKg": 612.0,
   "wingAreaM2": 50.2,
   "wingSpanM": 16.76,
-  "meanChordM": 3.0,
+  "meanChordM": 3.00,
   "cl0": 0.04,
-  "clAlphaPerRad": 4.3,
+  "clAlphaPerRad": 4.30,
   "clElevatorPerRad": 0.11,
   "clFlapsPerUnit": 0.65,
   "alphaStallDeg": 17.0,
@@ -51,7 +51,7 @@
   "criticalMach": 0.82,
   "machTuckFactor": 0.25,
   "buffetStrength": 0.045,
-  "wingDropStrength": 0.03,
+  "wingDropStrength": 0.030,
   "idleRpm": 3000,
   "maxRpm": 8700,
   "engineSound": {
@@ -70,16 +70,8 @@
     {
       "id": "left",
       "type": "jet",
-      "positionM": [
-        1.8,
-        -0.74,
-        -0.42
-      ],
-      "thrustAxis": [
-        1,
-        0,
-        0
-      ],
+      "positionM": [1.80, -0.74, -0.42],
+      "thrustAxis": [1, 0, 0],
       "rotation": "none",
       "propellerDiameterM": 0.0,
       "propellerInertiaKgM2": 0.0,
@@ -101,16 +93,8 @@
     {
       "id": "right",
       "type": "jet",
-      "positionM": [
-        1.8,
-        0.74,
-        -0.42
-      ],
-      "thrustAxis": [
-        1,
-        0,
-        0
-      ],
+      "positionM": [1.80, 0.74, -0.42],
+      "thrustAxis": [1, 0, 0],
       "rotation": "none",
       "propellerDiameterM": 0.0,
       "propellerInertiaKgM2": 0.0,
@@ -130,23 +114,15 @@
       "jetFlameoutThrottleRatePerSec": 0.5
     }
   ],
-  "trim": {
-    "elevator": true,
-    "aileron": false,
-    "rudder": true
-  },
-  "trimElevatorAuthority": 0.3,
-  "trimAileronAuthority": 0.1,
+  "trim": { "elevator": true, "aileron": false, "rudder": true },
+  "trimElevatorAuthority": 0.30,
+  "trimAileronAuthority": 0.10,
   "trimRudderAuthority": 0.22,
   "flapTravelSeconds": 10.0,
   "gearTravelSeconds": 9.0,
   "gear": [
     {
-      "contact": [
-        -0.75,
-        -1.63,
-        1.59
-      ],
+      "contact": [-0.75, -1.63, 1.59],
       "spring": 240000,
       "damping": 44000,
       "maxCompression": 0.45,
@@ -156,11 +132,7 @@
       "reboundDampingMultiplier": 2.3
     },
     {
-      "contact": [
-        -0.75,
-        1.63,
-        1.59
-      ],
+      "contact": [-0.75, 1.63, 1.59],
       "spring": 240000,
       "damping": 44000,
       "maxCompression": 0.45,
@@ -170,11 +142,7 @@
       "reboundDampingMultiplier": 2.3
     },
     {
-      "contact": [
-        2.54,
-        0.0,
-        1.6
-      ],
+      "contact": [2.54, 0.0, 1.60],
       "spring": 180000,
       "damping": 26000,
       "maxCompression": 0.45,
@@ -182,9 +150,7 @@
       "lateralFriction": 0.7,
       "braked": false,
       "steerable": true,
-      "reboundDampingMultiplier": 2.6,
-      "wheelMode": "steered",
-      "maxSteerDeg": 18.0
+      "reboundDampingMultiplier": 2.6
     }
   ],
   "weapons": [
@@ -197,11 +163,7 @@
       "dispersion": 0.0035,
       "projectileMassKg": 0.33,
       "recoilGasFactor": 1.35,
-      "muzzle": [
-        2.98,
-        -1.28,
-        -0.4
-      ],
+      "muzzle": [2.98, -1.28, -0.40],
       "beltId": "lw-mk103-heavy"
     },
     {
@@ -213,11 +175,7 @@
       "dispersion": 0.0035,
       "projectileMassKg": 0.33,
       "recoilGasFactor": 1.35,
-      "muzzle": [
-        2.98,
-        1.28,
-        -0.4
-      ],
+      "muzzle": [2.98, 1.28, -0.40],
       "beltId": "lw-mk103-heavy"
     }
   ],
@@ -228,7 +186,7 @@
   "fixedElevatorTabBias": 0.01068,
   "cyR": 0.24,
   "cyP": -0.02,
-  "cyRudderPerRad": 0.1,
+  "cyRudderPerRad": 0.10,
   "clR": 0.035,
   "clRPerCl": 0.22,
   "cnP": 0.012,
@@ -244,7 +202,7 @@
   "stallAileronWashout": 0.65,
   "stallElevatorWashout": 0.35,
   "cnAlphaSpin": 0.25,
-  "cmFlapsPerUnit": -0.1,
+  "cmFlapsPerUnit": -0.10,
   "cmGear": -0.015,
   "vneIasMs": 270.0,
   "criticalMachLimit": 0.87,

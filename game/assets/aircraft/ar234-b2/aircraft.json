@@ -177,9 +177,7 @@
       "lateralFriction": 0.7,
       "braked": false,
       "steerable": true,
-      "reboundDampingMultiplier": 2.6,
-      "wheelMode": "steered",
-      "maxSteerDeg": 18.0
+      "reboundDampingMultiplier": 2.6
     }
   ],
   "structuralHealth": 3000.0,

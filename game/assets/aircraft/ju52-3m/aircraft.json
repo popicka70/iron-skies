@@ -322,10 +322,7 @@
       "braked": false,
       "steerable": true,
       "retractable": false,
-      "reboundDampingMultiplier": 2.8,
-      "wheelMode": "lockable",
-      "maxSteerDeg": 12.0,
-      "casterSwivelFriction": 0.46
+      "reboundDampingMultiplier": 2.8
     }
   ],
   "weapons": [],

@@ -40,7 +40,7 @@
   "cd0": 0.0188,
   "oswaldEfficiency": 0.82,
   "cdGear": 0.02,
-  "cdFlapsPerUnit": 0.105,
+  "cdFlapsPerUnit": 0.088,
   "cdRadiator": 0.003,
   "cyBetaPerRad": 0.3,
   "cm0": 0.0,
@@ -163,9 +163,7 @@
       "lateralFriction": 0.5,
       "braked": false,
       "steerable": true,
-      "reboundDampingMultiplier": 2.6,
-      "wheelMode": "castering",
-      "casterSwivelFriction": 0.44
+      "reboundDampingMultiplier": 2.6
     }
   ],
   "enginePowerHp": [

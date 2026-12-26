@@ -50,7 +50,7 @@
   "cd0": 0.0226,
   "oswaldEfficiency": 0.76,
   "cdGear": 0.028,
-  "cdFlapsPerUnit": 0.115,
+  "cdFlapsPerUnit": 0.095,
   "cdRadiator": 0.004,
   "cyBetaPerRad": 0.34,
   "cm0": 0.0,
@@ -179,10 +179,7 @@
       "lateralFriction": 0.52,
       "braked": false,
       "steerable": true,
-      "reboundDampingMultiplier": 2.6,
-      "wheelMode": "lockable",
-      "maxSteerDeg": 12.0,
-      "casterSwivelFriction": 0.46
+      "reboundDampingMultiplier": 2.6
     }
   ],
   "superchargerGears": [

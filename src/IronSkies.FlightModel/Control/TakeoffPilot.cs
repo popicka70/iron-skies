@@ -194,8 +194,7 @@ public sealed class TakeoffPilot
             Flaps: _definition.Takeoff.Flaps,
             GearDown: 1.0,
             Radiator: 0.5,
-            Mixture: 0.9,
-            TailwheelLock: !_tricycle && telemetry.OnGround);
+            Mixture: 0.9);
     }
 
     private static bool TryGetTricycleGeometry(

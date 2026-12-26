@@ -34,12 +34,12 @@
   "cdRadiator": 0.0044,
   "cyBetaPerRad": 0.28,
   "cm0": 0.0,
-  "cmAlphaPerRad": -0.5,
+  "cmAlphaPerRad": -0.50,
   "cmElevatorPerRad": 0.36,
   "cmQ": -11.5,
   "clBetaPerRad": -0.064,
   "clAileronPerRad": 0.078,
-  "clP": -0.6,
+  "clP": -0.60,
   "cnBetaPerRad": 0.105,
   "cnRudderPerRad": 0.056,
   "cnR": -0.38,
@@ -49,11 +49,11 @@
   "maxStaticThrustN": 6250.0,
   "fuelBurnKgPerSecondAtFullThrottle": 0.084,
   "propellerEfficiency": 0.805,
-  "propellerDiameterM": 2.3,
+  "propellerDiameterM": 2.30,
   "propellerInertiaKgM2": 8.6,
   "rotation": "cw",
   "cnAileronPerRad": -0.012,
-  "clRudderPerRad": 0.01,
+  "clRudderPerRad": 0.010,
   "groundEffectStrength": 1.0,
   "propwashLiftFactor": 0.32,
   "propwashTailFactor": 0.28,
@@ -132,7 +132,7 @@
       "contact": [
         -3.782,
         0.0,
-        0.47
+        0.470
       ],
       "spring": 32000,
       "damping": 6200,
@@ -141,9 +141,7 @@
       "lateralFriction": 0.5,
       "braked": false,
       "steerable": true,
-      "reboundDampingMultiplier": 2.6,
-      "wheelMode": "castering",
-      "casterSwivelFriction": 0.44
+      "reboundDampingMultiplier": 2.6
     }
   ],
   "enginePowerHp": [
@@ -189,9 +187,9 @@
       "damage": 10,
       "dispersion": 0.0038,
       "projectileMassKg": 0.096,
-      "recoilGasFactor": 1.4,
+      "recoilGasFactor": 1.40,
       "muzzle": [
-        0.86,
+        0.860,
         -1.492,
         0.362
       ],
@@ -206,9 +204,9 @@
       "damage": 10,
       "dispersion": 0.0038,
       "projectileMassKg": 0.096,
-      "recoilGasFactor": 1.4,
+      "recoilGasFactor": 1.40,
       "muzzle": [
-        0.86,
+        0.860,
         1.492,
         0.362
       ],
@@ -221,12 +219,12 @@
       "rpm": 1600,
       "ammo": 650,
       "damage": 2.3,
-      "dispersion": 0.004,
+      "dispersion": 0.0040,
       "projectileMassKg": 0.0096,
-      "recoilGasFactor": 1.3,
+      "recoilGasFactor": 1.30,
       "muzzle": [
-        1.0,
-        -0.17,
+        1.000,
+        -0.170,
         -0.652
       ],
       "synchronized": true,
@@ -238,12 +236,12 @@
       "rpm": 1600,
       "ammo": 650,
       "damage": 2.3,
-      "dispersion": 0.004,
+      "dispersion": 0.0040,
       "projectileMassKg": 0.0096,
-      "recoilGasFactor": 1.3,
+      "recoilGasFactor": 1.30,
       "muzzle": [
-        1.0,
-        0.17,
+        1.000,
+        0.170,
         -0.652
       ],
       "synchronized": true,
@@ -263,7 +261,7 @@
   "engineSideCantDeg": 0.6,
   "engineDownThrustDeg": 0.4,
   "finOffsetDeg": 2.4995,
-  "wingWashInDiffDeg": 0.134,
+  "wingWashInDiffDeg": 0.1340,
   "fixedElevatorTabBias": 0.00856,
   "cyR": 0.28,
   "cyP": -0.02,
@@ -276,7 +274,7 @@
   "aileronStiffeningQPa": 15000.0,
   "elevatorStiffeningQPa": 24000.0,
   "rudderStiffeningQPa": 22000.0,
-  "machControlRolloff": 1.1,
+  "machControlRolloff": 1.10,
   "superchargerGears": [
     {
       "ratedPowerHp": 1100,
@@ -300,7 +298,7 @@
     ],
     [
       0.26,
-      0.7
+      0.70
     ],
     [
       0.36,
@@ -328,7 +326,7 @@
   "cmFlapsPerUnit": -0.048,
   "cmGear": -0.014,
   "vneIasMs": 175.0,
-  "criticalMachLimit": 0.7,
+  "criticalMachLimit": 0.70,
   "limitLoadPositiveG": 8.0,
   "limitLoadNegativeG": -3.8,
   "vfeFlapsMs": 61.1,

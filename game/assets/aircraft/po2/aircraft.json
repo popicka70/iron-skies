@@ -147,9 +147,7 @@
       "braked": false,
       "steerable": true,
       "retractable": false,
-      "reboundDampingMultiplier": 2.6,
-      "wheelMode": "castering",
-      "casterSwivelFriction": 0.44
+      "reboundDampingMultiplier": 2.6
     }
   ],
   "enginePowerHp": [

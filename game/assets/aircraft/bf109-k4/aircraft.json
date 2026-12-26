@@ -141,10 +141,7 @@
       "lateralFriction": 0.5,
       "braked": false,
       "steerable": true,
-      "reboundDampingMultiplier": 4.0,
-      "wheelMode": "lockable",
-      "maxSteerDeg": 12.0,
-      "casterSwivelFriction": 0.46
+      "reboundDampingMultiplier": 4.0
     }
   ],
   "enginePowerHp": [
@@ -183,11 +180,7 @@
       "dispersion": 0.0055,
       "projectileMassKg": 0.33,
       "recoilGasFactor": 1.35,
-      "muzzle": [
-        3.592,
-        0,
-        -0.06
-      ],
+      "muzzle": [3.592, 0, -0.06],
       "synchronized": true,
       "beltId": "lw-mk108-bomber"
     },
@@ -200,11 +193,7 @@
       "dispersion": 0.004,
       "projectileMassKg": 0.036,
       "recoilGasFactor": 1.37,
-      "muzzle": [
-        2.262,
-        -0.098,
-        -0.516
-      ],
+      "muzzle": [2.262, -0.098, -0.516],
       "synchronized": true,
       "beltId": "lw-mg131-mix"
     },
@@ -217,11 +206,7 @@
       "dispersion": 0.004,
       "projectileMassKg": 0.036,
       "recoilGasFactor": 1.37,
-      "muzzle": [
-        2.262,
-        0.098,
-        -0.516
-      ],
+      "muzzle": [2.262, 0.098, -0.516],
       "synchronized": true,
       "beltId": "lw-mg131-mix"
     }
