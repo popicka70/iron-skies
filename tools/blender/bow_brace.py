@@ -8,11 +8,12 @@ from __future__ import annotations
 
 from mathutils import Vector
 
-INSET = 0.25  # upper bolt from the centre line / half the bow width
+INSET = 0.205  # upper bolt from the centre line / half the bow width
 DROP = 0.29  # lower bolt below the bow top / bow height
-TUBE_R = 0.0062
+TUBE_R = 0.0070
 TAB = (0.030, 0.0030, 0.014)  # length along the bow, thickness, width
 BEND = 0.012  # length of the bend on each side of its corner
+FLAT = 0.35  # height of the flattened end / tube diameter
 
 
 def _crossing(bow: list[Vector], axis: int, value: float) -> tuple[Vector, Vector]:
@@ -46,7 +47,11 @@ def add_bow_braces(c, bow_points, half_width: float, depth: float) -> None:
         def place(p: Vector, aft: float) -> tuple[float, float, float]:
             return side * p.x, aft_face - aft, p.z
 
-        c.tube("Windscreen bow brace", [place(p, TUBE_R) for p in path], TUBE_R, "frame", 3)
+        tube = c.tube("Windscreen bow brace", [place(p, TUBE_R) for p in path], TUBE_R, "frame", 3)
+        ends = [Vector(place(p, TUBE_R)) for p in (path[0], path[-1])]
+        for v in tube.data.vertices:  # pressed flat onto the bow at both ends, round after the bend
+            round_part = min(1.0, min((v.co - end).length for end in ends) / (2.0 * BEND))
+            v.co.y = aft_face - (aft_face - v.co.y) * (FLAT + (1.0 - FLAT) * round_part)
         for bolt, along in zip(bolts, (along_top, along_side)):
             half_tab = along * TAB[0] / 2
             c.strip("Windscreen bow brace tab", place(bolt - half_tab, TAB[1] / 2), place(bolt + half_tab, TAB[1] / 2),
