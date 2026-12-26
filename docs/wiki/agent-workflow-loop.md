@@ -52,7 +52,10 @@ way is impossible). Text that did not help is not rewritten, it moves up.
 - **Check "last seen" first.** The first run showed the unit-test gate failing in 35 of 143 runs; almost all came
   from two wall-clock tests that had been fixed three days before.
 - **Match commands, not text.** Rules run on the parsed command (`shellscan.py`), so commit messages, heredocs and
-  comments do not trigger them. A plain regex over the whole command line does.
+  comments do not trigger them. A plain regex over the whole command line does. The scanner must also find the end of
+  such text: until 2026-12-26 one apostrophe in a heredoc inside `"$(cat <<'EOF' ...)"` hid the rest of the line from all
+  guards, and a pull request was merged 11 commits behind `main`. When a guard misses a command, test it with
+  `hook.py pretool --command` before you change the rule.
 - **Hooks see Claude Code and Antigravity.** Both wire `.claude/settings.json` and `.agents/hooks.json` to
   `tools/workflow/hook.py`, and `transcripts.py` parses both transcript formats (filtering Antigravity sessions to this
   repo and skipping worker briefs for owner-message detection). `opencode` and Copilot workers are not hooked; briefs

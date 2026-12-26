@@ -39,3 +39,5 @@ Known mistakes cannot repeat, new ones are noticed without the owner, and the wo
 - The first retro (about 2027-01-01) gives the first after-rates; until then every verdict is "too early".
 - The frame-time loop is not run yet: it opens game windows, so it needs a time when the owner is away.
 - If `opencode` workers repeat guarded mistakes, give them the same guard through their own hooks.
+- No cockpit metric finds a part that cuts through the instrument panel; a blind reviewer found one in a kept step
+  (2026-12-25). Until there is a metric, the review step of the `closed-loop` skill is the only check.

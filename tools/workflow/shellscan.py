@@ -16,6 +16,7 @@ ASSIGN_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*\+?=")
 KEYWORDS = {"do", "then", "else", "elif", "if", "!", "{", "}", "time", "while", "until", "done", "fi"}
 SHELLS = {"bash", "sh", "zsh", "dash"}
 MAX_DEPTH = 6
+HEREDOC_RE = re.compile(r"""<<(?P<tabs>-?)[ \t]*(?:'(?P<sq>[^'\n]+)'|"(?P<dq>[^"\n]+)"|\\?(?P<bare>[A-Za-z_][\w.-]*))""")
 
 
 @dataclass
@@ -40,8 +41,26 @@ class Command:
 def _close_paren(s: str, i: int) -> int:
     """Index of the `)` that closes a `$(` whose content starts at i."""
     depth = 1
+    heredocs: list[re.Match[str]] = []
     while i < len(s):
         c = s[i]
+        if s.startswith("<<<", i):
+            i += 3
+            continue
+        if c == "<" and (m := HEREDOC_RE.match(s, i)):
+            heredocs.append(m)
+            i = m.end()
+            continue
+        if c == "\n" and heredocs:
+            # Quotes and parentheses in a heredoc body are text: "Blender's" must not hide what follows.
+            for m in heredocs:
+                tabs = r"\t*" if m["tabs"] else ""
+                end = re.compile(rf"\n{tabs}{re.escape(m['sq'] or m['dq'] or m['bare'])}(?=\n|$)").search(s, i)
+                i = end.end() if end else i  # no end line: not a heredoc, for example `$((1<<n))`
+            heredocs.clear()
+            if s.startswith("\n", i):
+                i += 1
+            continue
         if c == "\\":
             i += 2
             continue

@@ -27,7 +27,8 @@ You change files; `tools/workflow/loop.py` measures and decides. Do not judge yo
    - `python3 tools/workflow/loop.py step -m "<what and why>"`. If a step takes minutes, run it with
      `python3 tools/workflow/jobs.py start <lane>-step -- python3 tools/workflow/loop.py step -m "..."`.
    - `KEEP`: it is committed. `REVERT`: it is undone and saved; try a different idea, not the same one
-     with another number. `PROBLEM` (exit 3): fix what it says; your work is still there.
+     with another number. A new `start` on the same branch moves the saved attempts and prints where they are.
+     `PROBLEM` (exit 3): fix what it says; your work is still there.
 4. **Look at the result.** A number can improve while the picture gets worse. For visual work capture before
    and after, and have an agent that did not write the change compare them with the reference without your
    conclusion (skills `aircraft-visual-review`, `photoreal-review`).

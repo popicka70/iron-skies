@@ -249,7 +249,8 @@ def cmd_start(args: argparse.Namespace) -> int:
         raise Problem(f"commit or remove these first: {', '.join(dirty[:5])}")
     folder = run_dir(repo)
     if (folder / "state.json").exists():
-        folder.rename(folder.with_name(f"{folder.name}.{int(time.time())}"))
+        earlier = folder.rename(folder.with_name(f"{folder.name}.{int(time.time())}"))
+        print(f"the earlier run on this branch, with its saved attempts, is now in {earlier}")
     folder.mkdir(parents=True)
     now, failed, artifacts = measure(d, repo.root, folder / "0.log", None)
     rebuilt = repo.changed()
