@@ -283,11 +283,27 @@ class Aircraft:
         # Walls and roofs of a well that hang below the closed skin.
         shut = tree(np.concatenate([t for t, kind, _ in parts.values() if kind == "door"] + [world_tris(o) for o in self.skin_objects]))
         r["bay_out"] = 0
+        walls = [world_tris(o) for o in self.bays if "wheel_well" in o.name]
+        roofs = None
+        if walls:
+            t = np.concatenate(walls)
+            n = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0])
+            t = t[np.abs(n[:, 2]) > .5 * np.maximum(np.linalg.norm(n, axis=1), 1e-12)]
+            roofs = tree(t) if len(t) else None
         for o in self.bays:
+            if "wheel_well" not in o.name:  # a turbocharger or a fairing belongs outside
+                continue
             for p in samples(world_tris(o))[0]:
                 q = Vector(p)
-                up = shut.ray_cast(q, UP)
-                if up[0] is not None and up[1].z < -.3 and up[3] > .004 and shut.ray_cast(q, DOWN)[0] is None:
+                up = shut.ray_cast(q, UP, .12)
+                # Close under a skin that looks down, and open below: rays beside it too, because walls stand in the seams of the doors.
+                roof = roofs.ray_cast(q + UP * .002, UP, .12)[3] if roofs else None
+                if up[0] is not None and up[1].z < -.3 and up[3] > .004 and (roof is None or roof > up[3]) and all(
+                        shut.ray_cast(q + Vector((dx, dy, 0)), DOWN)[0] is None for dx, dy in ((0, 0), (.015, 0), (-.015, 0), (0, .015), (0, -.015))):
+                    # Inside an open bay the walls of the nacelle or fuselage stand on both sides.
+                    sides = [(h, d) for d in (Vector((1, 0, 0)), Vector((-1, 0, 0))) if (h := shut.ray_cast(q, d, 1.5))[0] is not None]
+                    if len(sides) == 2 and all(h[1].dot(d) > 0 for h, d in sides):
+                        continue
                     r["bay_out"] += 1
                     r["where"]["bay_out"] = f"{o.name} below the closed skin at ({p[0]:.2f}, {p[1]:.2f}, {p[2]:.2f})"
         # Room of the stowed parts to the closed skin below and above: what to change when something sticks out.

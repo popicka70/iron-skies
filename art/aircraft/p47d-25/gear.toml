@@ -1,0 +1,92 @@
+base = "1f210a41812c97573309987316f1305e7c27a59f728904dd13c058427461a7a2"
+base_size = 15689009
+
+[materials]
+dark = [0.05, 0.05, 0.05]
+
+# The old wells and the bomb rack at x = 1.78 m, which stands in the way of the leg (the real racks are outboard of the guns).
+[[clean]]
+object = "ExteriorStatic"
+box = [0.66, 1.2, 0.52, 1.56, -1.27, -1.035]
+[[clean]]
+object = "ExteriorStatic"
+box = [1.2, 1.8, 0.52, 1.56, -1.21, -1.0]
+[[clean]]
+object = "ExteriorStatic"
+box = [1.1, 1.8, 0.8, 1.5, -1.1, -0.982]
+[[clean]]
+object = "ExteriorStatic"
+box = [1.8, 2.6, 1.0, 1.56, -1.10, -0.945]
+[[clean]]
+object = "ExteriorStatic"
+box = [1.735, 1.825, 0.45, 1.25, -1.45, -1.2365]
+[[clean]]
+object = "ExteriorHardware"
+box = [1.64, 1.92, 0.70, 1.05, -1.45, -1.30]
+[[clean]]
+object = "ExteriorHardware"
+box = [0.70, 2.60, 0.54, 1.61, -1.19, -0.92]
+[[clean]]
+object = "FuselageRear"
+box = [0.0, 0.16, -5.08, -4.12, -0.90, -0.70]
+
+[[heal]]
+name = "wing well"
+outline = [[0.63, 0.62], [0.95, 0.50], [1.63, 0.50], [1.95, 0.50], [1.95, 1.08], [2.57, 1.24], [2.57, 1.46], [2.45, 1.56], [1.85, 1.45], [1.62, 1.56], [0.63, 1.60]]
+donor = [0.0, -0.75]
+step = 0.10
+
+[[heal]]
+name = "tail wheel bay"
+mirror = false
+outline = [[-0.17, -5.30], [0.17, -5.30], [0.24, -4.08], [-0.24, -4.08]]
+donor = [0.0, 1.1]
+step = 0.09
+
+[main]
+# The leg of 1.52 m swings 84 degrees inboard and a little aft and gets 0.229 m shorter, so the wheel lies 1.17 m from the centre line.
+pivot = [2.44, 1.30, -1.015]
+wheel = [2.375, 1.633, -2.50]
+axle = [1, 0, -0.036]
+stowed = [1.167, 1.089, -1.124]
+swing_axis = [-0.19244, 0.9585, 0.21033]
+swing_deg = 84.263
+window = [0.0, 0.82]
+node = [{ name = "GearOleo", pivot = [2.464, 1.528, -2.03], dir = [-0.0233, -0.2187, 0.9755], move = 0.229, move_keys = [[0.03, 0], [0.56, 1]], oleo = 0.2 }]
+tyre = { dia = 0.864, width = 0.224, rim = 0.42, style = "holes:8", tread = "ribs", seg = 26 }
+# The strut ends above the tyre; one fork arm passes down the outboard side.
+part = [
+  { kind = "oleo", low_on = "GearOleo", a = [2.44, 1.30, -1.015], b = [2.465, 1.534, -2.055], r = 0.050, stroke = 0.24, split = 0.72 },
+  { kind = "tube", on = "GearOleo", a = [2.465, 1.532, -2.045], b = [2.518, 1.560, -2.17], r = 0.026 },
+  { kind = "tube", on = "GearOleo", a = [2.518, 1.560, -2.16], b = [2.512, 1.633, -2.515], r = 0.017 },
+  { kind = "tube", on = "GearOleo", a = [2.524, 1.633, -2.505], b = [2.40, 1.633, -2.50], r = 0.022 },
+  { kind = "tube", a = [2.44, 1.22, -1.015], b = [2.44, 1.38, -1.015], r = 0.045 },
+]
+link = [
+  { name = "GearScissor", kind = "fold", from = "GearMain", on = "GearOleo", a = [2.457, 1.505, -1.685], b = [2.464, 1.575, -2.03], knee = [2.460, 1.655, -1.84], bend = [0, 1, 0], width = 0.08, r = 0.010 },
+  { name = "GearJack", kind = "slide", a = [1.90, 1.31, -1.03], b = [2.444, 1.335, -1.17], r = 0.028 },
+]
+# The hole follows the circle of the stowed tyre (centre 1.167, 1.089) and then the strut.
+well = [
+  { outline = [[0.705, 1.36], [0.705, 0.82], ["arc", 1.167, 1.089, 0.455, 215, 318], [1.80, 1.07], [2.56, 1.19], [2.56, 1.42], [1.80, 1.385], [1.795, 1.485], ["arc", 1.185, 1.100, 0.490, 48, 147]], depth = 0.36, ribs = 0.30 },
+]
+door = [
+  { name = "GearLegDoor", on = "GearMain", thickness = 0.005, outline = [[1.80, 1.07], [2.56, 1.19], [2.56, 1.42], [1.80, 1.385]] },
+  { name = "GearWheelDoor", on = "GearOleo", thickness = 0.005, outline = [["arc", 1.167, 1.089, 0.455, 248.5, 318], [1.80, 1.07], [1.80, 1.385], [1.795, 1.485], ["arc", 1.185, 1.100, 0.490, 48, 75], [0.985, 1.089]] },
+  { name = "GearInnerDoor", thickness = 0.006, outline = [[0.705, 1.36], [0.705, 0.82], ["arc", 1.167, 1.089, 0.455, 215, 248.5], [0.985, 1.089], ["arc", 1.185, 1.100, 0.490, 75, 147]], hinge = [[0.72, 0.90], [0.72, 1.30]], open = 95 },
+]
+
+[third]
+pivot = [0, -4.50, -0.93]
+wheel = [0, -4.72, -1.42]
+stowed = [0, -5.008, -0.755]
+window = [0.0, 0.80]
+tyre = { dia = 0.340, width = 0.125, style = "disc" }
+part = [
+  { kind = "tube", a = [0, -4.50, -0.93], b = [0, -4.57, -1.19], r = 0.032 },
+  { kind = "tube", a = [-0.09, -4.50, -0.93], b = [0.09, -4.50, -0.93], r = 0.026 },
+  { kind = "fork", a = [0, -4.57, -1.18], b = [0, -4.72, -1.42], gap = 0.145, r = 0.016, sides = "out" },
+]
+link = [{ name = "GearTailJack", kind = "slide", a = [0, -4.95, -0.72], b = [0, -4.54, -1.06], r = 0.02 }]
+well = [{ outline = [[-0.13, -5.21], [0.13, -5.21], [0.13, -4.42], [-0.13, -4.42]], depth = 0.42 }]
+door = [{ name = "GearTailDoor", pair = true, outline = [[0.0, -5.21], [0.13, -5.21], [0.13, -4.42], [0.0, -4.42]], hinge = [[0.13, -5.17], [0.13, -4.46]], open = 85 }]

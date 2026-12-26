@@ -6,9 +6,9 @@ Shipped model and game data (main at 5fd96252e) against the research pages. Numb
 | Aircraft | What is wrong now | What it has to be | Sev. |
 |---|---|---|---|
 | [a20g](a20g.md) | No real well; doors are loose boxes; contact wheelbase 3.96 m | Mains and nose leg aft (direction from memory); wheelbase 4.16 m | A |
-| [b25j](b25j.md) | No real well; loose doors; track 5.70 m | Mains straight aft, wheel upright; track about 6.45 m measured on a drawing: check against the nacelles of the model first; doors close again when the gear is down | A |
+| [b25j](b25j.md) | No real well; loose doors; track 5.70 m | Mains straight aft, wheel upright; track 5.95 m, wheelbase 4.88 m; **the nacelle ends 1.4 m too early for the stowed wheel**; doors close again when the gear is down | A |
 | [b26b](b26b.md) | **No well at all**; loose doors; track 7.10 m, wheelbase 5.30 m | Track 6.68 m, wheelbase 6.19 m, tyres 1.27 m and 0.84 m; doors close again when the gear is down. Turning nose wheel: open | A |
-| [p38j](p38j.md) | Wells open in flight; contact wheelbase 2.70 m | Mains straight aft into the booms, nose leg aft with an offset fork; wheelbase about 3.2 m; doors open with the gear down | A |
+| [p38j](p38j.md) | Wells open in flight; contact wheelbase 2.70 m | Mains straight aft into the booms, nose leg aft with an offset fork; track 5.03 m and wheelbase 3.07 m (factory drawing); doors open with the gear down | A |
 | [p39q](p39q.md) | Squashed legs | Mains inward, nose leg aft into a long well. No dimensions found: open | A |
 | [p47b](p47b.md) | Wells open in flight | Mains inward, **leg shortens 0.23 m** while it swings; tail wheel behind two doors | A |
 | [p47d-25](p47d-25.md) | As p47b; contact track 5.50 m while the drawn one is 4.70 m | Track 4.75 m; otherwise as p47b | A |

@@ -6,7 +6,7 @@ well = "nacelle"
 legs_per_side = 1
 wheels_per_side = 1
 wheel_twist_deg = 0.0
-track_m = 6.45
+track_m = 5.95               # drawing measured again in phase 3 (span 20.6 m = 2353 px); 6.45 was an error
 tyre_diameter_m = 1.19
 tyre_width_m = 0.4
 actuator = "hydraulic"
@@ -17,9 +17,9 @@ kind = "nose"
 retracts = true
 motion = "aft"
 wheel_twist_deg = 0.0
-tyre_diameter_m = 0.67
+tyre_diameter_m = 0.76       # drawing 0.75, side photo of 44-31181 0.79
 tyre_width_m = 0.26
-wheelbase_m = 4.55
+wheelbase_m = 4.88           # same drawing
 doors = true
 doors_closed_when_down = true
 [confidence]

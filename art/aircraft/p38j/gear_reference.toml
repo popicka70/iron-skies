@@ -7,7 +7,7 @@ legs_per_side = 1
 wheels_per_side = 1
 wheel_twist_deg = 0.0
 stowed = "flush"
-track_m = 4.93
+track_m = 5.03               # factory drawing AN 01-75FF-2: 198 in
 tyre_diameter_m = 0.914
 actuator = "hydraulic"
 doors_on_airframe = true
@@ -18,7 +18,7 @@ retracts = true
 motion = "aft"
 stowed = "flush"
 tyre_diameter_m = 0.686
-wheelbase_m = 3.2
+wheelbase_m = 3.07           # same drawing
 doors = true
 doors_closed_when_down = false
 [confidence]
