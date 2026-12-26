@@ -320,7 +320,7 @@ def check_ledger(path: Path = LEDGER, base_ref: str = "origin/main") -> list[str
                 problems.append(f"{x.id}: a guard needs block and allow examples")
             for want, examples in ((True, x.guard.block), (False, x.guard.allow)):
                 for cmd in examples:
-                    if bool(violations(cmd, [x], "/tmp", lambda _: "main")) != want:
+                    if bool(violations(cmd, [x], "/tmp", lambda _: "main", lambda _, sha: sha[0] == "0")) != want:
                         problems.append(f"{x.id}: should {'block' if want else 'allow'}: {cmd}")
     for r in retired:
         if not r.get("id") or not r.get("reason"):

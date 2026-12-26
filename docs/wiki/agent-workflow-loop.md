@@ -71,6 +71,9 @@ way is impossible). Text that did not help is not rewritten, it moves up.
   (`tests/python/structures_fixture_content.py`): 3.13 starts merged rings at another corner, so there the decoded
   content is compared with `fixture_content.json` (1 mm). Never re-pin the digests on such a host, and prove host drift
   before you list a version: the code of the pin date must give the same bytes there as today's code.
+- **The merge guard asks the server** (`merge-behind-main`). `gh pr merge` passes only as its own command, with the full
+  commit id written out, and when that commit contains `main` as it is on GitHub at that moment. A printed "behind 9" in
+  the same line as the merge stopped nobody (2026-12-26). It does not check that the gate ran on that commit.
 - **A red gate is red.** The authority to merge covers `GATE PASSED` only: open the pull request, name the failed tests
   in it, report, and leave the merge to the owner. Do not try the merge "to see"; it is denied.
 - **Inline Python scripts:** use `python3 - <<'PY' ... PY` heredocs instead of `python3 -c '...'` with `\"` inside

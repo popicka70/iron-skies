@@ -91,6 +91,48 @@ class LedgerTests(unittest.TestCase):
             found = ledger.violations("git commit -m x", known, "/r", lambda _cwd, b=branch: b)
             self.assertEqual(len(found), count, branch)
 
+    def test_merge_is_stopped_when_main_moved_on_the_server(self) -> None:
+        def git(where: Path, *args: str) -> str:
+            identity = ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false"]
+            return subprocess.run(["git", "-C", str(where), *identity, *args], check=True, text=True,
+                                  capture_output=True).stdout.strip()
+
+        def commit(where: Path, name: str) -> str:
+            git(where, "commit", "-q", "--allow-empty", "-m", name)
+            return git(where, "rev-parse", "HEAD")
+
+        def merge_is_stopped(sha: str, cwd: str) -> bool:
+            return bool(ledger.violations(f"gh pr merge 1 --merge --match-head-commit {sha}", known, cwd, None,
+                                          lambda where, head: ledger.lacks_main(where, head, mine)))
+
+        known = [x for x in ledger.load()[0] if x.id == "merge-behind-main"]
+        with tempfile.TemporaryDirectory() as tmp:
+            server, mine, other = (Path(tmp) / name for name in ("server.git", "mine", "other"))
+            git(Path(tmp), "init", "-q", "--bare", "-b", "main", str(server))
+            for clone in (mine, other):
+                git(Path(tmp), "clone", "-q", str(server), str(clone))
+            git(mine, "switch", "-q", "-C", "main")
+            commit(mine, "start")
+            git(mine, "push", "-q", "origin", "main")
+            git(mine, "switch", "-q", "-c", "feature/x")
+            tested = commit(mine, "work")
+            self.assertFalse(merge_is_stopped(tested, str(mine)))
+
+            git(other, "pull", "-q", "origin", "main")
+            commit(other, "somebody else")
+            git(other, "push", "-q", "origin", "HEAD:main")
+            self.assertEqual(git(mine, "rev-list", "--count", "HEAD..origin/main"), "0")  # not fetched: looks fine
+            self.assertTrue(merge_is_stopped(tested, str(mine)))
+            self.assertFalse(merge_is_stopped(tested, tmp), "another directory is not our business")
+
+            git(mine, "fetch", "-q")
+            self.assertTrue(merge_is_stopped(tested, str(mine)))
+            git(mine, "merge", "-q", "--no-edit", "origin/main")
+            self.assertFalse(merge_is_stopped(git(mine, "rev-parse", "HEAD"), str(mine)))
+
+            git(mine, "remote", "set-url", "origin", str(Path(tmp) / "gone"))
+            self.assertFalse(merge_is_stopped(tested, str(mine)), "no answer: the command passes")
+
     def test_verdicts(self) -> None:
         lesson = ledger.load()[0][0]
         self.assertEqual(retro.verdict(lesson, 10.0, 0.0, 10), "too early")
