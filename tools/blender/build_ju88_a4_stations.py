@@ -167,10 +167,10 @@ def _build_ventral_bola_bay(root: bpy.types.Object, col: bpy.types.Collection) -
     mb.quad_face([(-0.30, -0.36, -0.28), (0.30, -0.36, -0.28), (0.30, -0.36, 0.016), (-0.30, -0.36, 0.016)],
                  "perspex_clear", double_sided=True)
     mb.tube([(-0.30, -0.36, 0.016), (0.30, -0.36, 0.016)], 0.011, "rlm66_dark_grey", segs=6)  # lintel only
-    # Paired 750-rd belt boxes & canvas spent-brass catch bags flanking the twin MG 81Z mount
+    # Paired 750-rd belt boxes & canvas spent-brass catch bags beside the gunner, clear of the side aims
     for sx in (-0.26, 0.26):
         mb.box((sx, 0.10, -0.22), (0.10, 0.28, 0.14), "rlm02_grau", bevel=0.004)
-        mb.box((sx * 0.80, -0.12, -0.26), (0.08, 0.16, 0.12), "canvas_olive", bevel=0.008)
+        mb.box((sx, 0.36, -0.23), (0.08, 0.16, 0.12), "canvas_olive", bevel=0.008)
 
     obj = mb.finish("BayInterior_ventral_Bola81Z", root, col, eye_ref=eye_ref)
     ensure_inward_normals(obj, eye_ref)
