@@ -4,7 +4,7 @@ Fitted directly to `yak1_lod0.glb` exterior BVHs (`Canopy`, `CanopyHoodGlass`,
 `RearCanopyGlass`, `FuselageFront`, `FuselageCenter`, `FuselageRear`) and sharing the
 exact early-war Yak-1 razorback canopy geometry contract from `build_yak1.py`:
 - Early Yak-1 framed windscreen with integral 64 mm flat raked armoured glass
-  (`ArmourPane`, 52.84 deg, fully enclosed in steel rebate) + curved side `QuarterPanes`
+  (`ArmourPane`, 57.1 deg, fully enclosed in steel rebate) + curved side `QuarterPanes`
   + early Yak-1 sliding framed greenhouse `HoodPane` (with mid-hood arch frame) + aft
   razorback glazing meeting the high rear turtledeck cleanly.
 - Soviet A-14 steel-grey interior enamel over welded KhMA tubular-steel Warren fuselage

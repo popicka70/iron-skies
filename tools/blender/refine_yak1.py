@@ -746,12 +746,12 @@ def canopy() -> None:
                 hit = hull.ray_cast(c + d * .9, -d, .85)[0]
                 q = hit + d * (.002 if w < 1 else .001)
                 r = p.lerp(Vector((q.x, y, q.z)), w)
-                if y < -1.27:  # never under the front edge of the rear fuselage
+                if y < -1.18:  # never under the front edge of the rear fuselage
                     e = Vector((0, min(y, -1.303), .40))
                     k = (Vector((r.x, e.y, r.z)) - e).normalized()
                     top = hull.ray_cast(e + k * .9, -k, .85)[0]
                     if top and (top - e).length + .002 > (Vector((r.x, e.y, r.z)) - e).length:
-                        r = Vector((top.x, y, top.z)) + k * .002
+                        r = r.lerp(Vector((top.x, y, top.z)) + k * .002, smooth(-1.18, -1.284, y))
                 out.append(r)
             sec = out
         return [*skirt(y, -1, sec[0]), *sec, *reversed(skirt(y, 1, sec[-1]))]
@@ -1002,7 +1002,7 @@ def wheel_wells() -> None:
     n = 0
     for poly in me.polygons:
         c, d = mw @ poly.center, (mw.to_3x3() @ poly.normal).normalized()
-        if round(values[poly.index]) != 1 or not (.44 < abs(c.x) < 2.1 and .1 < c.y < 1.2 and c.z < -.2):
+        if round(values[poly.index]) != 1 or not (.44 < abs(c.x) < 2.1 and .1 < c.y < 1.2 and c.z < -.2 and d.z < .2):
             continue
         hit = tree.ray_cast(c + d * .002, d, .8)[0]
         # A wall faces another wall; the roof faces down from above the lower skin.
