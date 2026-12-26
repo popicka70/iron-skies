@@ -39,6 +39,7 @@ OUT_GLB = REPO_ROOT / "game" / "assets" / "aircraft" / "b24j" / "model" / "b24j_
 def _build_consolidated_a6b_cupola(
     station_id: str,
     parent_yaw: bpy.types.Object,
+    parent_pitch: bpy.types.Object,
     col: bpy.types.Collection,
     *,
     paint: str = "ana611_interior_green",
@@ -58,6 +59,13 @@ def _build_consolidated_a6b_cupola(
         for z in (z_floor, z_ring)
     ]
     mb.inward_shell(skirt, paint, eye_ref, closed_ring=True, cap_lo=True)
+    # The guns go down to -40 deg: three panels to each side are glazed, or the drum closes the view.
+    for f in mb.bm.faces:
+        if abs(f.normal.z) < 0.5 and abs(math.degrees(math.atan2(*f.calc_center_median().xy))) < 50.0:
+            f.material_index = mb.mat_idx("perspex_clear", double_sided=True)
+    for k in (-3, -1, 1, 3):
+        a = 2.0 * math.pi * k / 22
+        mb.tube([(r_base * 0.985 * math.sin(a), r_base * 0.985 * math.cos(a), z) for z in (z_floor, z_ring)], 0.010, paint, segs=6)
     mb.ring((0.0, 0.0, z_ring), (0.0, 0.0, 1.0), r_base - 0.016, 0.022, "steel_machined", segs=24, tube_segs=8)
 
     # Rounded-slab Consolidated A-6B Perspex greenhouse dome (inward normals, crystal clear front!)
@@ -74,17 +82,21 @@ def _build_consolidated_a6b_cupola(
             for t in (0.0, 0.25, 0.50, 0.75, 1.0)
         ]
         mb.tube(pts, 0.014, paint, segs=8)
-    # Upper & lower horizontal armored viewing glass header/sill bars (clear of z=+0.15 eye!)
-    mb.cyl((-0.24, 0.47, -0.02), (0.24, 0.47, -0.02), 0.014, 0.014, "gunmetal_parkerized", segs=8)
+    # Upper & lower armored viewing glass header/sill bars; the sill stops short of the sightline
+    for sx in (-1.0, 1.0):
+        mb.cyl((sx * 0.12, 0.47, -0.02), (sx * 0.24, 0.47, -0.02), 0.014, 0.014, "gunmetal_parkerized", segs=8)
     mb.cyl((-0.22, 0.42, 0.34), (0.22, 0.42, 0.34), 0.014, 0.014, "gunmetal_parkerized", segs=8)
 
     # Bi-fold rear armored entry doors, padded seat, outboard ammo hoppers & hydraulic manifold
     for sx in (-0.18, 0.18):
         mb.box((sx, -r_base * 0.72, z_floor + 0.36), (0.26, 0.032, 0.56), "zinc_chromate_yellow", bevel=0.004)
-    mb.box((0.0, -r_base * 0.44, z_floor + 0.14), (0.34, 0.28, 0.040), "leather_brown", bevel=0.008)
+    # The eye swings with the guns: seat and control column on the centre line must swing too
+    swing = kit.MeshBuilder(default_double_sided=True)
+    swing.box((0.0, -r_base * 0.44, z_floor + 0.14), (0.34, 0.28, 0.040), "leather_brown", bevel=0.008)
+    swing.cyl((0.0, -0.10, z_floor + 0.04), (0.0, -0.14, z_ring - 0.08), 0.026, 0.022, "gunmetal_parkerized", segs=12)
+    swing.finish(f"TurretSeat_{station_id}_ConsolidatedA6B", parent_pitch, col)
     for sx in (-1.0, 1.0):
         mb.box((sx * 0.42, -0.04, z_ring - 0.16), (0.12, 0.34, 0.22), "aluminum_bare", bevel=0.005)
-    mb.cyl((0.0, -0.10, z_floor + 0.04), (0.0, -0.14, z_ring - 0.08), 0.026, 0.022, "gunmetal_parkerized", segs=12)
     mb.box((-0.34, -0.22, z_floor + 0.22), (0.10, 0.16, 0.16), "rlm66_dark_grey", bevel=0.004)
     enc = mb.finish(f"TurretInterior_{station_id}_ConsolidatedA6B", parent_yaw, col, eye_ref=eye_ref)
     return enc, eye_ref
@@ -172,7 +184,7 @@ def build_nose(col: bpy.types.Collection) -> dict:
     """2. Consolidated A-6B hydraulic nose turret w/ wide twin .50 M2 & N-6A reflector."""
     pivot_bl = kit.body_to_blender((7.18, 0.0, 0.14))
     h = kit.create_station_hierarchy("nose", pivot_bl, col, start_az_deg=0.0, start_el_deg=0.0)
-    enc, eye_ref = _build_consolidated_a6b_cupola("nose", h["yaw"], col, paint="ana611_interior_green")
+    enc, eye_ref = _build_consolidated_a6b_cupola("nose", h["yaw"], h["pitch"], col, paint="ana611_interior_green")
     w = kit.build_weapon_m2_50_twin("nose", h["pitch"], col, barrel_spacing=0.556, barrel_length=0.68)
     sight = kit.build_sight_reflector_fixed(
         "nose", h["pitch"], col, variant="n6a", sight_origin=w["recommended_sight_origin"], eye_offset_y=-0.24,
@@ -294,7 +306,7 @@ def build_tail(col: bpy.types.Collection) -> dict:
     """7. Consolidated A-6B hydraulic tail turret w/ wide twin .50 M2 & N-6A/N-8 reflector."""
     pivot_bl = kit.body_to_blender((-11.98, 0.0, 0.13))
     h = kit.create_station_hierarchy("tail", pivot_bl, col, start_az_deg=180.0, start_el_deg=0.0)
-    enc, eye_ref = _build_consolidated_a6b_cupola("tail", h["yaw"], col, paint="ana611_interior_green")
+    enc, eye_ref = _build_consolidated_a6b_cupola("tail", h["yaw"], h["pitch"], col, paint="ana611_interior_green")
     w = kit.build_weapon_m2_50_twin("tail", h["pitch"], col, barrel_spacing=0.636, barrel_length=0.65)
     sight = kit.build_sight_reflector_fixed(
         "tail", h["pitch"], col, variant="n8", sight_origin=w["recommended_sight_origin"], eye_offset_y=-0.24,

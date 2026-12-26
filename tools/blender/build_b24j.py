@@ -46,6 +46,7 @@ from aircraft_common import (
     tube_from_points,
     uv_unwrap_all,
 )
+from exterior_hide_cap import hang_parts  # noqa: E402
 from skin_closure import close_skin  # noqa: E402
 from aircraft_paint import atlas_unwrap, bake_atlas_ao, textured_objects
 
@@ -2270,6 +2271,8 @@ def main():
     for obj in objects:
         if obj.type == "MESH" and (attr := obj.data.color_attributes.get("part_tag")):
             obj.data.color_attributes.remove(attr)
+    hang_parts(ID)
+    objects = collection_objects(exterior)
 
     bpy.context.scene["aircraft_id"] = ID
     bpy.context.scene["display_name"] = "Consolidated B-24J-155-CO Liberator"
