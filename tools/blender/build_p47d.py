@@ -78,6 +78,7 @@ from aircraft_common import (  # noqa: E402
     reset_scene,
     tube_from_points,
 )
+from skin_closure import close_skin  # noqa: E402
 from aircraft_paint import atlas_unwrap, bake_atlas_ao, textured_objects  # noqa: E402
 from hinged_surface import chord_fraction_hinge, rebuild_trailing_surface, trim_tab_pose  # noqa: E402
 
@@ -2316,6 +2317,7 @@ def main() -> None:
 
     bpy.context.preferences.filepaths.save_version = 0
     blend_path = str(source_dir / f"{ID}.blend")
+    close_skin()  # spec 0119: nothing see-through where the game culls back faces
     bpy.ops.wm.save_as_mainfile(filepath=blend_path)
 
     glb_path = str(model_dir / f"{ID}_lod0.glb")

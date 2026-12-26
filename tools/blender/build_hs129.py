@@ -57,6 +57,7 @@ from mathutils.bvhtree import BVHTree
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from aircraft_common import loft  # noqa: E402
+from skin_closure import close_skin  # noqa: E402
 from hinged_surface import (  # noqa: E402
     chord_fraction_hinge,
     godot_axis,
@@ -1505,6 +1506,7 @@ def main() -> None:
             bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
 
     os.makedirs(os.path.dirname(OUT_BLEND), exist_ok=True)
+    close_skin()  # spec 0119: nothing see-through where the game culls back faces
     bpy.ops.wm.save_as_mainfile(filepath=OUT_BLEND)
     export_aircraft_glb(OUT_GLB)
 
