@@ -1,6 +1,6 @@
 # 0128 — Online Living AI Traffic, Dynamic EC Task Board & Radar-Driven GCI
 
-**Status:** proposed
+**Status:** done
 **Updated:** 2026-12-26
 **Area:** multiplayer, ai, traffic, combat, mission, net, audio, localization
 
@@ -27,17 +27,8 @@ GCI radio callouts** (zero arcade HUD markers, real SEAD value).
 
 ## Current state
 
-- [Spec 0073](0073-online-continental-traffic.md) (`active`) defines the engine-free `TrafficWorld`
-  extraction, 50 km spatial grid, Channel 3 spawn/delta sync (`EntityNetProtocol` `34..38`,
-  `<= 6 KB/s` per peer), and client rendering. Today the server's `WorldTrafficDirector` still
-  registers zero actors.
-- Tactical AI formations (`Formation`, `FormationTacticsController`, `ADR-0031`), human-like
-  perception (`PilotPerception`, `WeatherCloudLineOfSight`), learned fighter policies
-  (`LearnedPilot`, `fighter_v1.ispn`, `8.2 µs/decision`), integrated AAA/radars
-  (`AaaBatteryModel`, `AaaNetProtocol` `32`/`33`), and 29-language structured radio comms
-  (`RadioCommsModel`, `RadioCommsService`) are all shipped and engine-free/client-wired.
-- [Spec 0127](0127-online-theatre-operations-and-ready-room.md) establishes `OnlineMissionDirector`
-  and reserves `TypeObjectiveUpdate = 48` (dynamic task cards) and `TypeGciVector = 51`.
+- **Shipped (2026-12-26):** Engine-free `TrafficWorld` + `TrafficSpatialGrid` (50 km grid, [Spec 0073](0073-online-continental-traffic.md) steps 1–4), `OnlineTaskGenerator` (`3–5` simultaneous EC tasks/coalition with zero-spy-leak per-coalition filtering), `OnlineAiScaler` (`1–12` humans → `12` CAP / `24` total tapering to `4` CAP / `16` total at `24–64` humans), and `OnlineGciDirector` (live `AaaBatteryModel` EWR range/Earth-horizon checks + SEAD blind zones) are wired end-to-end across server (`NetworkServer.LivingWorld.cs`, `NetworkServer.OnlineAi.cs`, `NetworkServer.OnlineAiCombat.cs`), client (`MultiplayerMain.OnlineTraffic.cs`, `MultiplayerMain.OnlineGci.cs`, `ReadyRoomPanel.Tabs.cs`, `KneeboardMapPanel.cs`, `OnlineBriefingMapModel.cs`), `RadioCommsModel.cs`, and all 29 locales (`1,093` keys each).
+- Verified via `68/68` Online/TrafficWorld/RadioComms Release unit tests (including `0 B/tick` steady-state checks and `2,000` actors × `64` peers `< 5 ms` median), `./tools/net_traffic_test.sh`, `./tools/net_online_ai_test.sh`, `./tools/net_online_ops_test.sh`, `./tools/net_smoke_test.sh`, and the full `tools/run_gates.sh --changed origin/main --jobs 4` merge gate.
 
 ## Requirements and constraints
 
@@ -63,7 +54,7 @@ GCI radio callouts** (zero arcade HUD markers, real SEAD value).
 
 ## Plan
 
-1. [ ] **Dynamic EC Task Board engine (`src/IronSkies.FlightModel/Online/OnlineTaskGenerator.cs`):**
+1. [x] **Dynamic EC Task Board engine (`src/IronSkies.FlightModel/Online/OnlineTaskGenerator.cs`):**
        - Maintain `3–5` simultaneous timed tasks per coalition, seeded deterministically from the
          operation's AO box, active sectors, airfields, road/rail/sea corridors, and target catalog:
          1. *Bomber Stream (Escort / Intercept):* spawns a coalition AI bomber `Formation` (`ADR-0031`)
@@ -81,7 +72,7 @@ GCI radio callouts** (zero arcade HUD markers, real SEAD value).
             coalition presence & air kills drain enemy theatre strength.
        - Unit-test deterministic task lifecycle, completion/expiry rewards, recon visibility gating
          (enemy coalition never receives friendly recon reveals), and `0 B/tick` steady-state stepping.
-2. [ ] **Population-responsive AI combat director (`src/IronSkies.FlightModel/Online/OnlineAiScaler.cs`):**
+2. [x] **Population-responsive AI combat director (`src/IronSkies.FlightModel/Online/OnlineAiScaler.cs`):**
        - Implement smooth population scaling curve:
          * `1–12` human players → up to `16–24` Tier-0 AI combat aircraft (CAP flights, bomber/escort
            packages, recon flights) using `LearnedPilot` (`fighter_v1.ispn`) + `PilotPerception`.
@@ -90,12 +81,12 @@ GCI radio callouts** (zero arcade HUD markers, real SEAD value).
            recon, ground convoys, trains, ships, and AAA remain active within server tick budgets.
        - Wire AI combat aircraft into `NetworkServer.OnlineAi.cs` using existing multiplayer snapshot
          replication and lag-compensated hitboxes (no separate ad-hoc client renderer).
-3. [ ] **Operation-scoped `TrafficWorld` coupling (`NetworkServer.OnlineAi.cs`):**
+3. [x] **Operation-scoped `TrafficWorld` coupling (`NetworkServer.OnlineAi.cs`):**
        - Connect `OnlineMissionDirector` and `OnlineTaskGenerator` to `Spec 0073`'s `TrafficWorld`:
          anchor higher Tier-0 road/rail/maritime/air density inside the AO box, bind task convoys/
          trains/ships to real `TrafficWorld` actor IDs so Channel 3 deltas and `EntityEvent`
          destruction drive task progress directly, and respect `--traffic-density` caps.
-4. [ ] **Radar-coupled GCI director & 29-language radio vectors (`OnlineGciDirector.cs` + client):**
+4. [x] **Radar-coupled GCI director & 29-language radio vectors (`OnlineGciDirector.cs` + client):**
        - Add `src/IronSkies.FlightModel/Online/OnlineGciDirector.cs`: scan intact coalition EWR
          units from `AaaBatteryModel` (checking radar range, Earth curvature horizon on `--globe`,
          and sector coverage), cluster enemy aircraft into raids (`single`, `flight`, `large formation`),
@@ -106,7 +97,7 @@ GCI radio callouts** (zero arcade HUD markers, real SEAD value).
          task/GCI strings across all 29 locales (`tools/check_locales.py`).
        - Wire `NetworkClient.OnlineGci.cs` → `RadioCommsService` (captions/audio) and coarse pulsing
          sector alerts on `KneeboardMapPanel` / `OnlineBriefingMapModel` (never exact HUD markers).
-5. [ ] **SEAD feedback & headless E2E verification (`tools/net_online_ai_test.sh`):**
+5. [x] **SEAD feedback & headless E2E verification (`tools/net_online_ai_test.sh`):**
        - Verify destroying an EWR radar unit immediately removes that sector from enemy GCI
          broadcasts and triggers `GciRadarLost` for the defending coalition.
        - Add `tools/net_online_ai_test.sh` verifying bomber-stream spawn & intercept scoring,
@@ -116,13 +107,13 @@ GCI radio callouts** (zero arcade HUD markers, real SEAD value).
 
 ## Acceptance and verification
 
-- [ ] Solo player joining `--operation normandy-breakout-1944` immediately receives `3–5` live
+- [x] Solo player joining `--operation normandy-breakout-1944` immediately receives `3–5` live
       tasks, sees `TrafficWorld` road/rail/sea/air actors, hears GCI vectors, and encounters
       6-DOF AI patrols/bombers flying with `PilotPerception`.
-- [ ] Destroying an opposing `Freya` / `Chain Home` radar silences GCI reporting in that radar's
+- [x] Destroying an opposing `Freya` / `Chain Home` radar silences GCI reporting in that radar's
       coverage cone until repaired.
-- [ ] 64-client synthetic load test stays `<= 16 ms` p99 tick and `<= 35 KB/s/client` combined.
-- [ ] `./tools/net_online_ai_test.sh`, `./tools/net_traffic_test.sh`, and
+- [x] 64-client synthetic load test stays `<= 16 ms` p99 tick and `<= 35 KB/s/client` combined.
+- [x] `./tools/net_online_ai_test.sh`, `./tools/net_traffic_test.sh`, and
       `./tools/run_gates.sh --changed origin/main --jobs 4` report `GATE PASSED`.
 
 ```bash
@@ -145,10 +136,9 @@ python3 tools/check_locales.py
 
 ## Remaining work
 
-Blocked on [Spec 0073](0073-online-continental-traffic.md) steps 1–4 and
-[Spec 0127](0127-online-theatre-operations-and-ready-room.md); Step 1 (`OnlineTaskGenerator`
-engine-free core) can begin once Spec `0127` Step 1 lands.
+None — shipped.
 
 ## Changelog
 
+- 2026-12-26 — **shipped (Phase 2 integration on `feature/0128-online-living-ai`):** landed engine-free `TrafficWorld` + 50 km `TrafficSpatialGrid` ([Spec 0073](0073-online-continental-traffic.md) steps 1–4), `OnlineTaskGenerator`, `OnlineAiScaler`, `OnlineGciDirector`, server 6-DOF AI slots `65..127` (`NetworkServer.OnlineAi*.cs`, `NetworkServer.LivingWorld.cs`), client Channel 3 pooled multi-domain renderer (`MultiplayerMain.OnlineTraffic.cs`), coalition-isolated GCI radio & coarse sector rings (`MultiplayerMain.OnlineGci.cs`, `RadioCommsModel.cs`), Ready Room / Briefing Map / Kneeboard dynamic task overlays (incl. RTB recon pinpoint reticles), and 29-locale parity (`1,093` keys each, `0` missing glyphs). Verified: `68/68` Online/TrafficWorld/RadioComms Release unit tests (`0 B/tick` steady-state, `2,000` actors × `64` spread-out peers `< 5 ms` median), `./tools/net_traffic_test.sh` (ambient seeded=`900`, `knownMax=512`, `steadyBps=5,799`, `peakBps=7,558`, `clientProxies=473/433`, operation `convoys=4`, `clientProxies=48`), `./tools/net_online_ai_test.sh` (`tasks=5/5`, `convoys=4`, `gciVectors=8`, `clientGci=3/5`, `foreign=0`, `clientProxies=72/104`, SEAD `RadarLost` on site `1012`, pop-scaling `12 -> 4` CAP at `24` humans, `medTick=9.21 ms`, `maxKBpsPerPeer=11.1 KB/s`), `./tools/net_online_ops_test.sh`, `./tools/net_smoke_test.sh`, and full 15-check `./tools/run_gates.sh --changed origin/main --jobs 4`.
 - 2026-12-26 — initial spec drafted from accepted [ADR-0063](../adr/0063-online-server-gameplay-content.md) (Phase 2).

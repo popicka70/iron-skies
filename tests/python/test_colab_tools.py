@@ -164,9 +164,9 @@ class ColabRunnerTests(unittest.TestCase):
 class ColabTaskDryRunTests(unittest.TestCase):
     def test_radio_voice_parser_and_dry_run(self) -> None:
         entries = gen_radio_voices.parse_radio_message_keys()
-        self.assertEqual(len(entries), 31)
+        self.assertEqual(len(entries), 35)
         plan = gen_radio_voices.build_locale_plan("en")
-        self.assertEqual(len(plan["clips"]), 31)
+        self.assertEqual(len(plan["clips"]), 35)
         self.assertTrue(
             all(
                 c["rel_path"] == f"assets/audio/radio/en/{c['slug']}.ogg"
@@ -181,7 +181,7 @@ class ColabTaskDryRunTests(unittest.TestCase):
         with contextlib.redirect_stdout(buf):
             rc = gen_radio_voices.main(["--locales", "en", "--dry-run"])
         self.assertEqual(rc, 0)
-        self.assertIn("total_clips=31", buf.getvalue())
+        self.assertIn("total_clips=35", buf.getvalue())
 
         # Verify generated remote Python script is syntactically valid.
         compile(gen_radio_voices.build_remote_script([plan]), "remote_radio.py", "exec")

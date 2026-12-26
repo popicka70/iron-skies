@@ -183,12 +183,36 @@ public sealed partial class MultiplayerMain
             return false;
         }
 
+        int simHumanOverride = 0;
+        if (ReadOption("--sim-human-count") is { } rawSimHumans)
+        {
+            if (!int.TryParse(rawSimHumans, NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsedSim)
+                || parsedSim < 0 || parsedSim > NetworkServer.MaxPlayers)
+            {
+                GD.PushError($"[online-ops] Invalid --sim-human-count '{rawSimHumans}' (expected integer 0..{NetworkServer.MaxPlayers}).");
+                return false;
+            }
+
+            simHumanOverride = parsedSim;
+        }
+
+        int testSeadSiteId = 0;
+        if (ReadOption("--online-test-sead-site") is { } rawSeadSite
+            && int.TryParse(rawSeadSite, NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsedSead)
+            && parsedSead > 0)
+        {
+            testSeadSiteId = parsedSead;
+        }
+
         _pendingOnlineOpsConfig = new OnlineOpsServerConfig
         {
             Operations = operations,
             LoopPlaylist = loopPlaylist,
             MaxCoalitionImbalance = maxBalance,
             SideSwitchCooldownSeconds = cooldownSeconds,
+            SimulatedHumanCountOverride = simHumanOverride,
+            FastTestTimers = HasFlag("--online-test-fast-timers"),
+            TestSeadSiteId = testSeadSiteId,
         };
 
         if (missionDate is null)

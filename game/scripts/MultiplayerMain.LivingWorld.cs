@@ -17,7 +17,7 @@ public sealed partial class MultiplayerMain : Node3D
     private readonly AaaSiteNetEntry[] _mpAaaWireScratch = new AaaSiteNetEntry[32];
     private readonly StrategicComponentNetEntry[] _mpHazardWireScratch = new StrategicComponentNetEntry[32];
     private readonly EntitySpawnEntry[] _mpSpawnScratch = new EntitySpawnEntry[32];
-    private readonly uint[] _mpDespawnScratch = new uint[64];
+    private readonly uint[] _mpDespawnScratch = new uint[280];
     private readonly byte[] _mpAckScratch = new byte[12];
     private readonly Dictionary<ushort, AaaSiteNetEntry> _mpAaaSiteStates = new();
     private readonly Dictionary<(uint FacilityId, ushort CompIndex), StrategicComponentNetEntry> _mpHazardStates = new();
@@ -130,17 +130,26 @@ public sealed partial class MultiplayerMain : Node3D
                 ackable = EntityNetProtocol.TryDecodeSpawnBatch(packet, _mpSpawnScratch, out seq, out int spawnCount);
                 if (ackable && spawnCount > 0)
                 {
-                    OnClientEntitySpawnBatch(_mpSpawnScratch.AsSpan(0, spawnCount));
+                    ReadOnlySpan<EntitySpawnEntry> span = _mpSpawnScratch.AsSpan(0, spawnCount);
+                    OnClientEntitySpawnBatch(span);
+                    OnOnlineTrafficSpawnBatch(span);
                 }
                 break;
             case EntityNetProtocol.TypeEntityStateDelta:
-                ackable = EntityNetProtocol.TryReadBatchHeader(packet, EntityNetProtocol.TypeEntityStateDelta, out seq, out _);
+                ackable = EntityNetProtocol.TryReadBatchHeader(
+                    packet, EntityNetProtocol.TypeEntityStateDelta, out seq, out ushort deltaCount);
+                if (ackable && deltaCount > 0)
+                {
+                    OnOnlineTrafficDeltaPacket(packet, deltaCount);
+                }
                 break;
             case EntityNetProtocol.TypeEntityDespawnBatch:
                 ackable = EntityNetProtocol.TryDecodeDespawnBatch(packet, _mpDespawnScratch, out seq, out int despawnCount);
                 if (ackable && despawnCount > 0)
                 {
-                    OnClientEntityDespawnBatch(_mpDespawnScratch.AsSpan(0, despawnCount));
+                    ReadOnlySpan<uint> span = _mpDespawnScratch.AsSpan(0, despawnCount);
+                    OnOnlineTrafficDespawnBatch(span);
+                    OnClientEntityDespawnBatch(span);
                 }
                 break;
             case EntityNetProtocol.TypeEntityEvent:
@@ -149,6 +158,7 @@ public sealed partial class MultiplayerMain : Node3D
                 if (ackable)
                 {
                     HandleClientEntityEvent(in evt);
+                    OnOnlineTrafficEntityEvent(in evt);
                 }
                 break;
         }
