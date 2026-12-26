@@ -210,6 +210,8 @@ public sealed partial class MultiplayerMain : Node3D
             AirfieldPlacementSpec[] resolved = filtered.ResolveAll(
                 _map.Meta.Origin.Easting, _map.Meta.Origin.Northing);
             Airfield.RegisterCatalog(resolved, filtered);
+            RebuildGlobeAirfieldStreamerForDate(resolved);
+            RefreshOnlineKneeboardCatalog();
         }
 
         if (ReadOption("--time-of-day") is not null)
@@ -233,6 +235,7 @@ public sealed partial class MultiplayerMain : Node3D
         _weatherPreset = preset;
         _weatherSessionSeed = sessionSeed;
         _weatherReceived = true;
+        _readyRoomPanel?.SetWeatherPreset(_weatherPreset);
         _structureDamageFx?.SetWind(
             _weatherPreset.SurfaceWindSpeedMs, _weatherPreset.SurfaceWindDirectionDeg);
         _detonationFx?.SetWind(
@@ -286,9 +289,12 @@ public sealed partial class MultiplayerMain : Node3D
     {
         _localId = playerId;
         _hasWelcome = true;
+        EnsureFullAircraftDefinitionsRoster();
         byte type = (byte)System.Math.Clamp((int)state.AircraftType, 0, _definitions.Length - 1);
         _definition = _definitions[type];
-        string loadoutName = _globe ? _client!.GlobeLoadout : _loadoutName;
+        string loadoutName = _globe
+            ? _client!.GlobeLoadout
+            : (_client is { IsOnlineOpsSession: true } ? _client.ActiveSortieLoadout : _loadoutName);
         _loadout = StoreCatalog.Find(_definition.Id, loadoutName);
         if (_globe && loadoutName.Length > 0 && _loadout is null)
         {
@@ -321,6 +327,7 @@ public sealed partial class MultiplayerMain : Node3D
         }
         if (!_headlessClient)
         {
+            RebuildLocalVisualIfAircraftChanged(type);
             _audio.Configure(_definition, HasFlag("--legacy-engine-audio"), HasFlag("--engine-roar-off"));
             _enginePanel?.Bind(_definition);
             _telemetryGraphPanel?.Reset();
@@ -328,6 +335,11 @@ public sealed partial class MultiplayerMain : Node3D
             _graphLastFrameMs = 0.0;
             _graphPrevGcPause = GC.GetTotalPauseDuration();
             _playerVisual.Visible = true;
+            if (_storeVisual is not null)
+            {
+                _storeVisual.QueueFree();
+                _storeVisual = null!;
+            }
             _storeVisual = new StoreVisual();
             _storeVisual.Build(_loadout, StoreCatalog.Catalogue, _definition.Id);
             AddChild(_storeVisual);
@@ -343,6 +355,8 @@ public sealed partial class MultiplayerMain : Node3D
             _structures?.SetFocus(localState.Position.X, localState.Position.Y);
             _structureDamageFx?.SetFocus(
                 localState.Position.X, localState.Position.Y);
+            _airfields?.SetFocus(
+                localState.Position.X, localState.Position.Y, immediate: true, immediateRadius: 6000.0);
             _camera.GlobalPosition = _playerVisual.GlobalPosition
                 + new Vector3(0, 12, 40);
             _snapCamera = true;
@@ -366,6 +380,8 @@ public sealed partial class MultiplayerMain : Node3D
         }
 
         EnsureClientAdminEventsWired();
+        EnsureClientOnlineOpsEventsWired();
+        OnOnlineOpsWelcomeEnteredFlight();
     }
 
     /// <summary>
@@ -404,6 +420,9 @@ public sealed partial class MultiplayerMain : Node3D
             ? _localGlobe.HeightAboveGround
             : localState.Position.Z - _ground.HeightAt(localState.Position.X, localState.Position.Y);
         bool spawnOnGround = state.Velocity.LengthSquared < 25.0 && spawnAgl < 10.0;
+        _gearTarget = spawnOnGround ? 1.0 : 0.0;
+        _flapTarget = 0.0;
+        _brake = spawnOnGround ? 1.0 : 0.0;
         if (spawnOnGround)
         {
             _throttle = 0.0;
@@ -954,6 +973,7 @@ public sealed partial class MultiplayerMain : Node3D
 
     private void TickNetTest(double delta)
     {
+        TickOnlineOpsClient(delta);
         if (_netTestRemaining <= 0.0)
         {
             return;

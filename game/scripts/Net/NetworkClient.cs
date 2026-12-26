@@ -75,6 +75,11 @@ public sealed partial class NetworkClient : Node
             : string.Empty;
         _aircraftType = aircraftType;
         InitOidcForStart(callsign);
+        InitOnlineOpsForStart();
+        if (HasReadyRoomShotFlag())
+        {
+            return;
+        }
 
         if (!AttachFreshPeerConnection())
         {
@@ -126,6 +131,7 @@ public sealed partial class NetworkClient : Node
     public void Disconnect()
     {
         CancelOidcOperations();
+        ResetOnlineOpsState();
         Connected = false;
         Joined = false;
         _authFailed = true; // The caller shows the reason; do not report a wrong password over it.
@@ -149,6 +155,7 @@ public sealed partial class NetworkClient : Node
 
         _sendTimer = 0.0;
         LastAckTick = ackTick;
+        controls = ApplyOnlineOpsControlOverride(controls);
         var frame = new NetControlFrame(++_sequence, ackTick, controls);
         byte[] data = NetProtocol.EncodeInputBrakes(frame);
         _multiplayer.SendBytes(data, 1, MultiplayerPeer.TransferModeEnum.Unreliable, 1);
@@ -250,9 +257,10 @@ public sealed partial class NetworkClient : Node
             return;
         }
 
-        if (Joined)
+        if (Joined || InReadyRoom)
         {
             Joined = false;
+            InReadyRoom = false;
             GD.Print("Disconnected from server");
         }
         else if (!_authFailed)
@@ -380,7 +388,7 @@ public sealed partial class NetworkClient : Node
                 break;
 
             default:
-                if (!DispatchOidcPacket(packet))
+                if (!DispatchOnlineOpsPacket(packet) && !DispatchOidcPacket(packet))
                 {
                     DispatchLivingWorldPacket(packet);
                 }

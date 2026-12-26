@@ -17,6 +17,7 @@ public sealed partial class InGameMenu : CanvasLayer
     public event Action? Opened;
     public event Action? Continued;
     public event Action? SettingsChanged;
+    public event Action? FinishSortieRequested;
 
     private Control _root = null!;
     private PanelContainer _mainPanel = null!;
@@ -31,6 +32,7 @@ public sealed partial class InGameMenu : CanvasLayer
     private Button? _restartButton;
     private Button? _changeFlightButton;
     private Button? _mapEditorButton;
+    private Button? _finishSortieButton;
     private Button? _serverAdminButton;
     private Button? _leaveServerButton;
     private Button _settingsButton = null!;
@@ -95,6 +97,23 @@ public sealed partial class InGameMenu : CanvasLayer
     private MenuKind _kind;
 
     public bool IsOpen => _root is not null && _root.Visible;
+
+    /// <summary>Shows or hides the Multiplayer-only Finish Sortie button (hidden in legacy M0 MP).</summary>
+    public void SetFinishSortieVisible(bool visible)
+    {
+        if (_finishSortieButton is null || _kind != MenuKind.Multiplayer)
+        {
+            return;
+        }
+
+        if (_finishSortieButton.Visible == visible)
+        {
+            return;
+        }
+
+        _finishSortieButton.Visible = visible;
+        RewireMainMenuFocusChain();
+    }
 
     public void Configure(
         MenuKind kind,
@@ -194,6 +213,12 @@ public sealed partial class InGameMenu : CanvasLayer
         }
         else
         {
+            _finishSortieButton = AddButton(
+                LocalizationService.Tr("pause.finish_sortie"),
+                () => Confirm(
+                    LocalizationService.Tr("pause.confirm_finish_sortie"),
+                    () => FinishSortieRequested?.Invoke()));
+            _finishSortieButton.Visible = false;
             _serverAdminButton = AddButton(
                 LocalizationService.Tr("admin.menu_button"),
                 OpenAdminPanel);
