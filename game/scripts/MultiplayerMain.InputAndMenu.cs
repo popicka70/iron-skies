@@ -205,7 +205,8 @@ public sealed partial class MultiplayerMain : Node3D
 
     private void OnInGameMenuContinued()
     {
-        Input.MouseMode = Input.MouseModeEnum.Captured;
+        _mpCrewControl.OnMenuClosed(Input.IsMouseButtonPressed(MouseButton.Left));
+        SyncMpMouseModeForCrewStation();
         GD.Print($"[menu] multiplayer closed ticksAdvanced={_tick - _menuOpenedTick}");
     }
 
@@ -327,9 +328,15 @@ public sealed partial class MultiplayerMain : Node3D
         _brake = brake;
         _brakeLeft = brakeLeft;
         _brakeRight = brakeRight;
-        _fire = FlightInput.Pressed(FlightAction.Fire)
-            || HotasInput.Pressed(HotasButton.Fire)
-            || Input.IsMouseButtonPressed(MouseButton.Left);
+        bool lmbDown = Input.IsMouseButtonPressed(MouseButton.Left);
+        _mpCrewControl.UpdatePointerButtonState(lmbDown);
+        CrewStationRole mpRole = CurrentMpCrewStationRole();
+        bool allowMpPilotKeyFire = _mpCrewControl.CanFirePilotKeyboardWeapons(mpRole);
+        bool allowMpPilotMouseFire = _mpCrewControl.CanFirePilotMouseWeapons(
+            mpRole, bombsightInteractive: _cameraMode == CameraMode.Bombardier && _mpBombardierEyepiece,
+            IsMpPointerOverCrewSchematic());
+        _fire = (allowMpPilotKeyFire && (FlightInput.Pressed(FlightAction.Fire) || HotasInput.Pressed(HotasButton.Fire)))
+            || (allowMpPilotMouseFire && lmbDown);
 
         // Store release/jettison (spec 0011 S5b). The server owns the release; the
         // client only sends the held state and renders the server's result.
