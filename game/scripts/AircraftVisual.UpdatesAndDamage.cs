@@ -108,7 +108,11 @@ public sealed partial class AircraftVisual : Node3D
         {
             UpdateNeedles(sim);
         }
-        _damageDecals?.Update(sim.Damage, damageTarget);
+        if (_damageDecals is not null)
+        {
+            _damageDecals.Update(sim.Damage, damageTarget);
+            _damageDecals.SyncDetached(_syncedDetachedMask, in _fractureBounds);
+        }
     }
 
     /// <summary>

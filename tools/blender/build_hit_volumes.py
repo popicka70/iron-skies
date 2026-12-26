@@ -112,11 +112,15 @@ def measure(skin: Skin, d: dict) -> dict[str, Box]:
     seg = segments(skin, half)
     fixed = ~np.isin(skin.node, SURFACES)
     boxes = {n: skin.box(m & fixed) for n, m in seg.items()}
+    in_wing = np.char.startswith(skin.node.astype(str), "Fuselage") & (skin.p[:, 0] > boxes["WingInnerR"][0][0])
+    body = float(np.abs(skin.p[in_wing, 1]).max())
     for s in "LR":  # the spanwise cut stays at the joint of the generic layout: it is also the fracture line
         sign = -1 if s == "L" else 1
-        for n, a, b in (("WingInner", .09, .49), ("WingOuter", .49, .995)):
+        for n, a, b in (("WingInner", None, .49), ("WingOuter", .49, .995)):
             lo, hi = boxes[n + s]
-            lo[1], hi[1] = sorted((sign * half * a, sign * half * b))
+            # Inboard, the ragged edge of a lost wing (+-0.08 m) must stay clear of the fuselage side.
+            root = body + .09 if a is None else half * a
+            lo[1], hi[1] = sorted((sign * root, sign * half * b))
     for n in SURFACES:
         if (m := skin.node == n).any():
             boxes[n] = skin.box(m, .002)

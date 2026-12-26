@@ -141,10 +141,14 @@ public sealed partial class AircraftVisual : Node3D
             for (int i = 0; i < _boundContractParts.Count; i++)
             {
                 string nm = _boundContractParts[i].Node.Name.ToString();
-                if (!nm.StartsWith("PropDisc_", StringComparison.Ordinal) && !nm.StartsWith("Gear", StringComparison.Ordinal) && !nm.StartsWith("Propeller", StringComparison.Ordinal))
+                if (!nm.StartsWith("PropDisc_", StringComparison.Ordinal) && !IsGearPoseNode(nm) && !nm.StartsWith("Propeller", StringComparison.Ordinal))
                     _boundContractParts[i].Node.Visible = true;
             }
     }
+
+    /// <summary>Nodes whose visibility the retraction pose sets every frame; wheels, tyres and oleos are not among them.</summary>
+    private static bool IsGearPoseNode(string name) =>
+        name is "GearMainL" or "GearMainR" or "GearTail" || name.StartsWith("GearStowed", StringComparison.Ordinal);
 
     private void SyncDamageVisuals(
         AirframeDamageState damage, double delta, double speedMs, AirframeHitboxLayout? hitboxLayout, bool maskChanged)
@@ -379,6 +383,8 @@ public sealed partial class AircraftVisual : Node3D
             ref readonly AirframeDamageVisualModel.BreakStubSpec spec = ref _stubSpecs[i];
             if (!spec.IsExposed) { if (_breakStubMeshes[i] is { } existing) existing.Visible = false; continue; }
             anyVisible = true;
+            AirframeDamageVisualModel.BreakStubSpec fitted =
+                _damageDecals is { FittedStubs: { } fits } && i < fits.Length ? fits[i] : spec;
             if (_breakStubRoot is null)
             {
                 _breakStubRoot = new Node3D { Name = "BreakStubPool" };
@@ -391,8 +397,8 @@ public sealed partial class AircraftVisual : Node3D
                 var stubNode = new MeshInstance3D
                 {
                     Name = $"BreakStub_{spec.PartId}",
-                    Mesh = BuildBreakStubMesh(in spec, _stubChromateMat!, _stubMetalMat!),
-                    Position = new Vector3(spec.CenterGodot.X, spec.CenterGodot.Y, spec.CenterGodot.Z),
+                    Mesh = BuildBreakStubMesh(in fitted, _stubChromateMat!, _stubMetalMat!),
+                    Position = new Vector3(fitted.CenterGodot.X, fitted.CenterGodot.Y, fitted.CenterGodot.Z),
                 };
                 _breakStubRoot.AddChild(stubNode);
                 _breakStubMeshes[i] = stubNode;

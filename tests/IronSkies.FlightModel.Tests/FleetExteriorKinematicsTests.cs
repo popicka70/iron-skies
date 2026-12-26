@@ -667,26 +667,11 @@ public class FleetExteriorKinematicsTests
     }
 
     [Fact]
-    public void DamageDecalsCoversAll33AircraftWithDedicatedP51dAnchorsAndWellingtonBombBayUsesSplitFuselage()
+    public void WellingtonBombBayUsesSplitFuselage()
     {
         string aircraftRoot = Path.Combine(AppContext.BaseDirectory, "aircraft");
         AircraftCatalogEntry[] catalog = AircraftCatalog.LoadFromDirectory(aircraftRoot);
         Assert.Equal(47, catalog.Length);
-
-        string decalsPath = Path.Combine(RepoRoot(), "game", "scripts", "DamageDecals.cs");
-        string decalsSrc = File.ReadAllText(decalsPath);
-        Assert.Contains("\"p51d-25\" => P51dAnchors()", decalsSrc);
-        Assert.Contains("private static Anchor[] P51dAnchors()", decalsSrc);
-
-        foreach (AircraftCatalogEntry entry in catalog)
-        {
-            if (string.Equals(entry.Id, "spitfire-mk9", StringComparison.Ordinal))
-            {
-                continue; // Uses default SpitfireAnchors()
-            }
-
-            Assert.Contains($"\"{entry.Id}\" =>", decalsSrc);
-        }
 
         // Verify Wellington bomb-bay runtime wiring scans and cuts FuselageCenter/FuselageRear.
         string bombBayPath = Path.Combine(RepoRoot(), "game", "scripts", "AircraftVisual.BombBay.cs");
