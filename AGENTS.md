@@ -52,7 +52,7 @@ Decide and carry on; the owner does not review each step. Standing authority: im
 
 ## Working rules that prevent known mistakes
 
-- **Long jobs:** `python3 tools/workflow/jobs.py start <name> -- <cmd>`, then `jobs.py wait <name>`. Never wait with `pgrep` or `ps` in a loop; anchor any other `pgrep -f` pattern (`'^godot '`).
+- **Long jobs:** `python3 tools/workflow/jobs.py start <name> -- <cmd>`, then `jobs.py wait <name>`; also a `git push` with new LFS files, and create the pull request only after it exited 0. Never wait with `pgrep` or `ps` in a loop; anchor any other `pgrep -f` pattern (`'^godot '`).
 - **Git:** stage explicit paths, then read `git diff --cached --stat`. No `git add -A` without a path, no `git commit -a`, no force push, no commit on `main`.
 - **Gates:** never pipe a gate and continue with `&&` without `set -o pipefail`; look for `GATE PASSED`.
 - **Build, then prove it is new:** before you judge a picture or number, confirm that the output changed (hash or time) and the script exited 0. A build that fails early leaves the old output.
