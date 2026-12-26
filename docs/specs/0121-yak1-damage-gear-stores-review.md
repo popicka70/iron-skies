@@ -135,7 +135,7 @@ Share of the drawn skin inside a hit volume, other 46 aircraft, `build_hit_volum
 
 So S0-1 is a fault of the whole fleet. `--write` works for single-engined fighters; other types need a
 segmentation with nacelles and two fins. This changes who gets hit, so it needs its own spec and gate.
-Open too: stowed gear of `yak9`, `la5fn` and `la7` (same default as the `yak1` had).
+The stowed gear of `yak9`, `la5fn` and `la7` followed in [spec 0124](0124-vvs-stowed-gear.md).
 
 ## Method
 

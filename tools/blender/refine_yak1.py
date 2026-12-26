@@ -1015,32 +1015,37 @@ def fold(s: int) -> Matrix:
             @ Matrix.Rotation(math.radians(s * FOLD_DEG), 4, "Y") @ Matrix.Translation(-pivot))
 
 
-def empty_at(name: str, at: Vector, parent: str) -> bpy.types.Object:
+def exterior() -> bpy.types.Collection:
+    return next(c for c in bpy.data.collections if c.name.upper() == "EXTERIOR")
+
+
+def empty_at(name: str, at: Vector, parent: str | None) -> bpy.types.Object:
     node = bpy.data.objects.new(name, None)
-    bpy.data.collections["Exterior"].objects.link(node)
-    node.parent = obj(parent)
-    bpy.context.view_layer.update()
-    node.matrix_parent_inverse = node.parent.matrix_world.inverted()
+    exterior().objects.link(node)
+    if parent:
+        node.parent = obj(parent)
+        bpy.context.view_layer.update()
+        node.matrix_parent_inverse = node.parent.matrix_world.inverted()
     node.matrix_world = Matrix.Translation(at)
     bpy.context.view_layer.update()
     return node
 
 
-def split_off(source: str, name: str, node: str, at: Vector, parent: str, pred) -> None:
+def split_off(source: str, name: str, node: str, at: Vector, parent: str | None, pred) -> None:
     """Move islands of ``source`` to a new mesh under a new empty, so the game can move them alone."""
     o = obj(source)
     empty_o = empty_at(node, at, parent)
     copy = o.copy()
     copy.data = o.data.copy()
     copy.name = copy.data.name = name
-    bpy.data.collections["Exterior"].objects.link(copy)
+    exterior().objects.link(copy)
     world = o.matrix_world.copy()
     kept = drop_islands(source, pred)
     drop_islands(name, lambda lo, hi, m, n: not pred(lo, hi, m, n))
     copy.parent = empty_o
     copy.matrix_parent_inverse = empty_o.matrix_world.inverted()
     copy.matrix_world = world
-    print(f"[yak1] {node}: {kept} faces from {source}")
+    print(f"[vvs] {node}: {kept} faces from {source}")
 
 
 def inner_door(side: str, s: int) -> None:

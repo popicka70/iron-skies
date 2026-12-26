@@ -112,13 +112,14 @@ from la5fn_refine import (  # noqa: E402,F401  (canopy names are re-exported to 
     build_glazing,
     canopy_ring,
     exhaust_group,
+    folding_gear,
     interp_canopy,
     preview,
     rudder_nose,
     seat_fin,
     smooth_skin,
 )
-from vvs_refine import SCRATCH, parse_args  # noqa: E402
+from vvs_refine import SCRATCH, doors_apart, parse_args  # noqa: E402
 
 # ---------------------------------------------------------------------------
 # Authoritative Lavochkin La-5FN Dimensions & Frame Constants
@@ -588,105 +589,6 @@ def build_fin_and_rudder(
         repivot_and_parent(tl, rud_pivot, rud_empty)
 
     return fin_obj, rud_empty
-
-
-# ---------------------------------------------------------------------------
-# Carved A-14 Steel-Grey Main Wheel Wells
-# ---------------------------------------------------------------------------
-
-
-def build_wheel_wells(
-    wings: list[bpy.types.Object],
-    mats: dict[str, bpy.types.Material],
-    exterior: bpy.types.Collection,
-) -> list[bpy.types.Object]:
-    """Build recessed Soviet A-14 steel-grey main wheel bays + strut troughs under inner wings."""
-    well_hw: list[bpy.types.Object] = []
-    bvh_w = make_bvh(wings)
-
-    for sign, sfx in ((-1.0, "L"), (1.0, "R")):
-        # La-5FN inward-retracting main wheels nest at |X|=0.78, Y=0.45, R=0.33 m
-        cx, cy, rad = sign * 0.78, 0.45, 0.33
-        zlo_c, zhi_c = _surface_z(bvh_w, cx, cy, -0.58, -0.23)
-        bay_roof_z = min(zhi_c - 0.028, zlo_c + 0.14)
-
-        n_seg = 22
-        liner_verts, liner_faces, roof_verts = [], [], []
-        for i in range(n_seg):
-            ang = math.tau * i / n_seg
-            px = cx + rad * math.cos(ang)
-            py = cy + rad * math.sin(ang)
-            zlo, zhi = _surface_z(bvh_w, px, py, -0.58, -0.23)
-            z_bot = zlo + 0.004
-            z_top = min(zhi - 0.028, max(z_bot + 0.022, zlo + 0.13))
-            liner_verts.append((px, py, z_bot))
-            liner_verts.append((px, py, z_top))
-            roof_verts.append((px, py, z_top))
-
-        for i in range(n_seg):
-            ni = (i + 1) % n_seg
-            ang_mid = math.tau * (i + 0.5) / n_seg
-            px_m = cx + rad * math.cos(ang_mid)
-            py_m = cy + rad * math.sin(ang_mid)
-            in_gap = (
-                (sign > 0 and px_m > cx + 0.18 and 0.30 < py_m < 0.60)
-                or (sign < 0 and px_m < cx - 0.18 and 0.30 < py_m < 0.60)
-            )
-            a0, a1 = 2 * i, 2 * i + 1
-            b0, b1 = 2 * ni, 2 * ni + 1
-            if not in_gap:
-                liner_faces.append((a0, a1, b1, b0))
-
-        roof_idx = len(liner_verts)
-        liner_verts.append((cx, cy, bay_roof_z))
-        liner_verts.extend(roof_verts)
-        for i in range(n_seg):
-            ni = (i + 1) % n_seg
-            liner_faces.append((roof_idx, roof_idx + 1 + ni, roof_idx + 1 + i))
-
-        well_hw.append(mesh_object(f"WheelWellLiner_{sfx}", liner_verts, liner_faces, exterior, mats["wheel_well"], smooth=True))
-
-        # Outboard strut trough from |X|=1.02 to strut pivot |X|=1.54
-        tx0, tx1 = sign * 1.02, sign * 1.54
-        ty0, ty1 = 0.32, 0.56
-        corners = [(tx0, ty0), (tx1, ty0), (tx1, ty1), (tx0, ty1)]
-        if sign < 0:
-            corners = list(reversed(corners))
-        tb_v, tt_v = [], []
-        for px, py in corners:
-            zlo, zhi = _surface_z(bvh_w, px, py, -0.52, -0.21)
-            tb_v.append((px, py, zlo + 0.005))
-            tt_v.append((px, py, min(zhi - 0.026, max(zlo + 0.022, zlo + 0.12))))
-        t_verts = tb_v + tt_v
-        t_faces = [(7, 6, 5, 4), (0, 4, 5, 1), (2, 6, 7, 3)]
-        t_faces.append((1, 5, 6, 2) if sign > 0 else (3, 7, 4, 0))
-        well_hw.append(mesh_object(f"WheelWellTrough_{sfx}", t_verts, t_faces, exterior, mats["wheel_well"], smooth=False))
-
-        # Structural ribs, hydraulic retract actuator & brass hydraulic lines
-        for rx_off in (-0.12, 0.0, 0.12):
-            rx = cx + sign * rx_off
-            half_rib = math.sqrt(max(0.01, (rad - 0.06) ** 2 - rx_off * rx_off))
-            _, zhi_r = _surface_z(bvh_w, rx, cy, -0.58, -0.23)
-            well_hw.append(box(
-                f"WellRib_{sfx}_{rx_off:+.2f}",
-                (rx, cy, zhi_r - 0.055),
-                (0.012, half_rib * 1.20, 0.020),
-                exterior, mats["wheel_well_rib"],
-            ))
-
-        j_a = (sign * 1.48, 0.48, _surface_z(bvh_w, sign * 1.48, 0.48, -0.50, -0.21)[0] + 0.07)
-        j_m = (sign * 1.20, 0.46, _surface_z(bvh_w, sign * 1.20, 0.46, -0.53, -0.22)[0] + 0.08)
-        j_b = (sign * 0.94, 0.44, _surface_z(bvh_w, sign * 0.94, 0.44, -0.56, -0.23)[0] + 0.08)
-        well_hw.append(cylinder_between(f"RetractJackBody_{sfx}", j_a, j_m, 0.018, exterior, mats["wheel_well_rib"], vertices=10))
-        well_hw.append(cylinder_between(f"RetractJackRod_{sfx}", j_m, j_b, 0.010, exterior, mats["chrome"], vertices=10))
-        hyd_pts = [
-            (sign * 1.46, 0.37, _surface_z(bvh_w, sign * 1.46, 0.37, -0.50, -0.21)[0] + 0.07),
-            (sign * 1.12, 0.36, _surface_z(bvh_w, sign * 1.12, 0.36, -0.54, -0.22)[0] + 0.08),
-            (sign * 0.78, 0.35, _surface_z(bvh_w, sign * 0.78, 0.35, -0.58, -0.23)[0] + 0.08),
-        ]
-        well_hw.append(clean_tube(f"WellHydLine_{sfx}", hyd_pts, 0.005, exterior, mats["hydraulic_brass"], resolution=1))
-
-    return well_hw
 
 
 # ---------------------------------------------------------------------------
@@ -1331,8 +1233,6 @@ def main() -> None:
         bpy.ops.object.modifier_apply(modifier=es.name)
         set_part_tag(w, 1)
 
-    well_hw = build_wheel_wells([wing_l, wing_r], mats, exterior)
-
     # --- Horizontal Tailplanes (`Circle12`/`Circle15`) + Exact Plane-Bisected Elevators ---
     tp_l = build_mesh_obj(
         "TailplaneL", extracted["Circle12-FACES.001"]["verts"], extracted["Circle12-FACES.001"]["faces"],
@@ -1429,7 +1329,7 @@ def main() -> None:
 
     # --- Consolidate Static Airframe & Hardware (applying identity transforms cleanly) ---
     ext_static = join_meshes("ExteriorStatic", [wing_l, wing_r, tp_l, tp_r, fin_obj, flap] + cove_objs, exterior)
-    ext_hw = join_meshes("ExteriorHardware", well_hw + cowl_hw + pipes + extra_hw, exterior)
+    ext_hw = join_meshes("ExteriorHardware", cowl_hw + pipes + extra_hw, exterior)
     for o in (ext_static, ext_hw):
         bpy.ops.object.select_all(action="DESELECT")
         o.select_set(True)
@@ -1442,6 +1342,7 @@ def main() -> None:
 
     # --- Articulated Main & Tail Undercarriage ---
     build_landing_gear(extracted, mats, exterior)
+    folding_gear(set_part_tag)
 
     # --- Contract Empties ---
     empty("DamageSmokeAnchor", (0.0, 1.85, 0.02), exterior)
@@ -1483,7 +1384,8 @@ def main() -> None:
              and any(m and "glass" in m.name for m in o.data.materials)]
     for o in glass:  # glass is opaque to occlusion rays and would blacken the deck under it
         o.hide_render = True
-    bake_atlas_ao(painted, ao_path, size=2048)
+    with doors_apart(painted):
+        bake_atlas_ao(painted, ao_path, size=2048)
     for o in glass:
         o.hide_render = False
     shutil.copyfile(ao_path, os.path.join(cache_dir, "ao_raw.png"))

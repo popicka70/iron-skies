@@ -25,6 +25,8 @@ import bpy
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 
+from gear_doors import Fold, circle, fit_error, main_doors, near, rim_lid, skin_over, skin_tree, well_rows
+from refine_yak1 import empty_at, split_off
 from vvs_refine import add_loft, new_object, render_shots
 
 # --- LA2: spine -----------------------------------------------------------------------------------
@@ -492,6 +494,44 @@ def rudder_nose(rudder: bpy.types.Object, hinge_y: float, mat) -> bpy.types.Obje
 
 
 # --- fast loop ------------------------------------------------------------------------------------
+
+# The same numbers are in FleetExteriorKinematicsModel.ResolveGearKinematics("la5fn").
+FOLD = Fold(pivot=(1.545, .455, -.340), deg=83.0, yaw_aft=-2.0, out=.030, up=-.030, inner_deg=80.0)
+BRACE_PIVOT = Vector((1.100, .423, -.390))
+DOOR_SPLIT = .330
+
+
+# Rim of the tail wheel bay on the starboard side: y, x, z. The bay takes the whole round of the belly.
+TAIL_RIM = ((-4.332, .121, -.088), (-4.350, .135, -.045), (-4.375, .141, -.012), (-4.42, .136, .002), (-4.50, .126, .016),
+            (-4.60, .112, .034), (-4.70, .099, .058), (-4.80, .083, .074), (-4.860, .066, .066), (-4.895, .045, .020))
+
+
+def folding_gear(set_part_tag: Callable) -> None:
+    """Doors that close the wells flush, and separate nodes for inner door and side brace."""
+    skin = skin_tree([bpy.data.objects[n] for n in ("ExteriorStatic", "FuselageFront", "FuselageCenter")])
+    middle = lambda x: .637 if x < .80 else .54 if x < 1.01 else .43 - .07 * (x - 1.01)
+
+    def painted(name: str, bm: bmesh.types.BMesh, parent: bpy.types.Object) -> None:
+        set_part_tag(new_object(name, bm, "airframe", parent, collection="EXTERIOR"), 7)
+
+    for side, s in (("L", -1), ("R", 1)):
+        flip = lambda v: Vector((s * v[0], v[1], v[2]))
+        wheel = near(circle(s * .48, .637, .365), .012)
+        leg = near([(s * x, y) for x, y in ((.78, .26), (1.64, .26), (1.64, .52), (.78, .68))], .012)
+        x0, x1 = sorted((s * .05, s * 1.85))
+        z_at = skin_over(skin, (x0, x1, .12, 1.16), lambda x, y: wheel(x, y) or leg(x, y), (-.66, -.42))
+        rows = well_rows(skin, z_at, s, (.08, 1.68), .83, (.1, 1.2), middle, steps=(1.002, 1.018))
+        door, inner, hinge = main_doors(s, FOLD, rows, z_at, DOOR_SPLIT)
+        print(f"[la5fn] {side}: door {rows[0][0]:.3f}..{rows[-1][0]:.3f}, step to the skin {fit_error(skin, rows, z_at, 0) * 1e3:.1f} mm")
+        split_off(f"GearAssembly{side}", f"GearBraceMesh{side}", f"GearBrace{side}", flip(BRACE_PIVOT), None,
+                  lambda lo, hi, m, n: min(abs(lo.x), abs(hi.x)) < 1.20)
+        bpy.data.objects.remove(bpy.data.objects[f"GearDoors{side}"])
+        painted(f"GearDoors{side}", door, bpy.data.objects[f"GearMain{side}"])
+        painted(f"GearInnerDoorMesh{side}", inner, empty_at(f"GearInnerDoor{side}", hinge, None))
+
+    lid = rim_lid(TAIL_RIM, lambda y: -.168 + (-4.332 - y) / .563 * .150, 3.0, 6)
+    painted("TailWheelDoorsClosed", lid, empty_at("GearStowedTail", bpy.data.objects["GearTail"].matrix_world.translation.copy(), None))
+
 
 def preview(shots: str) -> None:
     scene = bpy.context.scene

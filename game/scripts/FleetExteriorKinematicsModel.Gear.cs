@@ -51,8 +51,10 @@ public static partial class FleetExteriorKinematicsModel
 
     /// <summary>
     /// A main leg that swings into its own well and carries its door: no separate stowed mesh. The model has the nodes
-    /// <c>GearInnerDoorL/R</c>, <c>GearBraceL/R</c> and <c>GearPinL/R</c>. The builder presses the doors flat in the
-    /// stowed pose with the same numbers (<c>refine_yak1.py</c>, <c>FOLD_*</c>).
+    /// <c>GearInnerDoorL/R</c>, <c>GearBraceL/R</c> and, on the Yak-1, <c>GearPinL/R</c>. The builder presses the doors
+    /// flat in the stowed pose with the same numbers (<c>FOLD</c> in <c>refine_yak1.py</c>, <c>refine_yak9.py</c>,
+    /// <c>la5fn_refine.py</c> and <c>refine_la7.py</c>). <c>YawAftDeg</c> turns the folded wheel aft; the shift starts
+    /// at <c>ShiftFrom</c> of the swing, and the leg disappears at <c>HideFrom</c>, just after the inner door is shut.
     /// </summary>
     public readonly record struct FoldingDoorSpec(
         float ShiftOutM,
@@ -60,7 +62,10 @@ public static partial class FleetExteriorKinematicsModel
         float InnerDoorDeg,
         float BraceDeg,
         float BraceDropM,
-        float PinDropM);
+        float PinDropM,
+        float YawAftDeg = 0.0f,
+        float ShiftFrom = 0.90f,
+        float HideFrom = 0.96f);
 
     /// <summary>Pose of the parts around a main leg with a <see cref="FoldingDoorSpec"/>; angles as for the leg.</summary>
     public readonly record struct FoldingDoorPose(
@@ -70,7 +75,8 @@ public static partial class FleetExteriorKinematicsModel
         float InnerDoorDeg,
         float BraceDeg,
         float BraceOffsetY,
-        float PinOffsetY);
+        float PinOffsetY,
+        float LegYawDeg = 0.0f);
 
     /// <summary>Resolved per-frame visual pose for a single landing-gear leg and its optional stowed bay node.</summary>
     public readonly record struct GearPoseVisualState(
@@ -121,6 +127,37 @@ public static partial class FleetExteriorKinematicsModel
             Doors: new FoldingDoorSpec(
                 ShiftOutM: 0.090f, ShiftUpM: 0.130f, InnerDoorDeg: 80.0f, BraceDeg: 41.0f,
                 BraceDropM: 0.055f, PinDropM: 0.105f)),
+
+        // Yak-9, La-5FN, La-7: as the Yak-1, but the tailwheel goes in and GearStowedTail shuts its bay (spec 0124).
+        "yak9" => new GearKinematicsSpec(
+            MainMode: MainGearRetractMode.SwingInwardUp,
+            MainTransitMaxDeg: 77.0f,
+            TailMode: TailGearRetractMode.ScaleAndHide,
+            TailTransitMaxDeg: 0.0f,
+            TailSemiRetractLiftM: 0.0f,
+            Doors: new FoldingDoorSpec(
+                ShiftOutM: -0.150f, ShiftUpM: 0.0f, InnerDoorDeg: 80.0f, BraceDeg: 29.0f,
+                BraceDropM: 0.0f, PinDropM: 0.0f, YawAftDeg: 16.0f, ShiftFrom: 0.50f, HideFrom: 0.90f)),
+
+        "la5fn" => new GearKinematicsSpec(
+            MainMode: MainGearRetractMode.SwingInwardUp,
+            MainTransitMaxDeg: 83.0f,
+            TailMode: TailGearRetractMode.ScaleAndHide,
+            TailTransitMaxDeg: 0.0f,
+            TailSemiRetractLiftM: 0.0f,
+            Doors: new FoldingDoorSpec(
+                ShiftOutM: 0.030f, ShiftUpM: -0.030f, InnerDoorDeg: 80.0f, BraceDeg: 30.0f,
+                BraceDropM: 0.0f, PinDropM: 0.0f, YawAftDeg: -2.0f, ShiftFrom: 0.50f)),
+
+        "la7" => new GearKinematicsSpec(
+            MainMode: MainGearRetractMode.SwingInwardUp,
+            MainTransitMaxDeg: 83.4f,
+            TailMode: TailGearRetractMode.ScaleAndHide,
+            TailTransitMaxDeg: 0.0f,
+            TailSemiRetractLiftM: 0.0f,
+            Doors: new FoldingDoorSpec(
+                ShiftOutM: 0.040f, ShiftUpM: 0.040f, InnerDoorDeg: 80.0f, BraceDeg: 44.0f,
+                BraceDropM: 0.0f, PinDropM: 0.0f, YawAftDeg: 6.0f, ShiftFrom: 0.50f)),
 
         // Fw 190 A-8: inward-up wide-track main gear (GearStowedL/R closes keyhole bays) and
         // cable-linked semi-retractable tailwheel lifting partway into the fin base (~0.16 m)
@@ -348,15 +385,16 @@ public static partial class FleetExteriorKinematicsModel
     {
         float fold = retractable ? FoldWithDoors(SanitizeClamp(gearPosition, 0.0, 1.0)) : 0.0f;
         float side = isRight ? 1.0f : -1.0f;
-        float late = Math.Clamp((fold - 0.90f) / 0.10f, 0.0f, 1.0f);
-        float shut = Math.Clamp((fold - 0.85f) / 0.10f, 0.0f, 1.0f);
+        float late = Math.Clamp((fold - doors.ShiftFrom) / (1.0f - doors.ShiftFrom), 0.0f, 1.0f);
+        float shut = Math.Clamp((fold - doors.HideFrom + 0.11f) / 0.10f, 0.0f, 1.0f);
         return new FoldingDoorPose(
-            LegVisible: !detached && fold < 0.96f,
+            LegVisible: !detached && fold < doors.HideFrom,
             LegOffsetX: side * late * doors.ShiftOutM,
             LegOffsetY: late * doors.ShiftUpM,
             InnerDoorDeg: side * shut * doors.InnerDoorDeg,
             BraceDeg: side * fold * doors.BraceDeg,
             BraceOffsetY: -fold * doors.BraceDropM,
-            PinOffsetY: -fold * doors.PinDropM);
+            PinOffsetY: -fold * doors.PinDropM,
+            LegYawDeg: side * fold * doors.YawAftDeg);
     }
 }

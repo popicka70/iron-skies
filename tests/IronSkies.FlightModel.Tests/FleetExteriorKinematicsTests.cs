@@ -2,6 +2,7 @@ using System;
 using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text.Json;
 using IronSkies.FlightModel.Aircraft;
 using IronSkies.Game;
@@ -688,10 +689,14 @@ public class FleetExteriorKinematicsTests
         Assert.Contains("BottomY: -1.76f", bombBayVisualSrc);
     }
 
-    [Fact]
-    public void Yak1LegCarriesItsDoorIntoTheWellAndNeverLeavesAnOpenHole()
+    [Theory]
+    [InlineData("yak1", 84.0f, -0.105f, 0.0f)]
+    [InlineData("yak9", 77.0f, 0.0f, 16.0f)]
+    [InlineData("la5fn", 83.0f, 0.0f, -2.0f)]
+    [InlineData("la7", 83.4f, 0.0f, 6.0f)]
+    public void LegWithFoldingDoorsShutsItsWellAndNeverLeavesAnOpenHole(string id, float deg, float pin, float yaw)
     {
-        var spec = FleetExteriorKinematicsModel.ResolveGearKinematics("yak1");
+        var spec = FleetExteriorKinematicsModel.ResolveGearKinematics(id);
         var doors = Assert.NotNull(spec.Doors);
 
         var down = FleetExteriorKinematicsModel.ComputeFoldingDoorPose(in doors, 1.0, false, true, isRight: true);
@@ -703,10 +708,13 @@ public class FleetExteriorKinematicsTests
             var leg = FleetExteriorKinematicsModel.ComputeMainGearPose(in spec, 0.0, false, true, right, false);
             var pose = FleetExteriorKinematicsModel.ComputeFoldingDoorPose(in doors, 0.0, false, true, right);
             Assert.True(leg.ExtendedVisible); // the leg node holds the outer door
-            Assert.Equal(-side * 84.0f, leg.RotationDeg, 3);
+            Assert.Equal(-side * deg, leg.RotationDeg, 3);
             Assert.False(pose.LegVisible);
             Assert.Equal(side * 80.0f, pose.InnerDoorDeg, 3);
-            Assert.Equal(-0.105f, pose.PinOffsetY, 3);
+            Assert.Equal(pin, pose.PinOffsetY, 3);
+            Assert.Equal(side * yaw, pose.LegYawDeg, 3);
+            Assert.Equal(side * doors.ShiftOutM, pose.LegOffsetX, 3);
+            Assert.Equal(doors.ShiftUpM, pose.LegOffsetY, 3);
         }
 
         // The leg may vanish only behind a shut inner door, and a lost leg takes its brace with it.
@@ -718,6 +726,29 @@ public class FleetExteriorKinematicsTests
 
         Assert.False(FleetExteriorKinematicsModel.ComputeFoldingDoorPose(in doors, 1.0, true, true, true).LegVisible);
         Assert.False(FleetExteriorKinematicsModel.ComputeMainGearPose(in spec, 1.0, true, true, true, false).ExtendedVisible);
+    }
+
+    /// <summary>The builders press the doors flat with the same numbers; a change on one side opens a step.</summary>
+    [Theory]
+    [InlineData("yak9", "refine_yak9.py")]
+    [InlineData("la5fn", "la5fn_refine.py")]
+    [InlineData("la7", "refine_la7.py")]
+    public void FoldingDoorNumbersMatchTheBuilder(string id, string script)
+    {
+        var spec = FleetExteriorKinematicsModel.ResolveGearKinematics(id);
+        var doors = Assert.NotNull(spec.Doors);
+        string line = File.ReadLines(Path.Combine(RepoRoot(), "tools", "blender", script))
+            .Single(l => l.StartsWith("FOLD = Fold(", StringComparison.Ordinal));
+        float Number(string key) => float.Parse(
+            System.Text.RegularExpressions.Regex.Match(line, key + @"=(-?[\d.]+)").Groups[1].Value,
+            System.Globalization.CultureInfo.InvariantCulture);
+
+        Assert.Equal(Number("deg"), spec.MainTransitMaxDeg, 3);
+        Assert.Equal(Number("yaw_aft"), doors.YawAftDeg, 3);
+        Assert.Equal(Number("out"), doors.ShiftOutM, 3);
+        Assert.Equal(Number("up"), doors.ShiftUpM, 3);
+        Assert.Equal(Number("inner_deg"), doors.InnerDoorDeg, 3);
+        Assert.Equal(FleetExteriorKinematicsModel.TailGearRetractMode.ScaleAndHide, spec.TailMode);
     }
 
     [Fact]
