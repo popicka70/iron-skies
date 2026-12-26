@@ -68,6 +68,14 @@ class ScanTests(unittest.TestCase):
         self.assertEqual([(c.argv[0], c.in_wait_loop) for c in cmds if c.remote],
                          [("pgrep", True), ("sleep", True), ("echo", False)])
 
+    def test_a_heredoc_in_a_substitution_does_not_hide_the_next_command(self) -> None:
+        for start, end in (("<<'EOF'", "EOF"), ("<<EOF", "EOF"), ('<<-"EOF"', "\tEOF")):
+            for body in ("Blender's Python", 'a 5" gun', "1) one", ":-(", "it's (\n\nEOF2"):
+                line = f'gh pr create --body "$(cat {start}\n{body}\n{end}\n)" && git push origin main'
+                self.assertIn("git push origin main", [c.text for c in scan(line)], line)
+        for line in ('echo "$((1<<n))"\ngit push', "x=$(cat <<< 'a')\ngit push", "x=$(cat <<EOF\nno end)\ngit push"):
+            self.assertIn("git push", [c.text for c in scan(line)], line)
+
     def test_unbalanced_input_does_not_raise(self) -> None:
         for text in ("echo 'a", 'echo "$(ls', "cat <<EOF\nx", "done; done", "`", "a &&", "$(" * 40):
             scan(text)

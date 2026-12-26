@@ -113,6 +113,10 @@ block = [
   'gh pr merge 59 --merge --match-head-commit 0123456789012345678901234567890123456789',
   'tools/run_gates.sh && gh pr merge 59 --merge --match-head-commit 1123456789012345678901234567890123456789',
   'gh pr create --fill; sleep 5; gh pr merge 59 --merge --match-head-commit=1123456789012345678901234567890123456789',
+  """gh pr create --title x --body "$(cat <<'EOF'
+Blender's Python
+EOF
+)" && gh pr merge --merge --match-head-commit $SHA""",
 ]
 allow = [
   'gh pr merge 59 --merge --match-head-commit 1123456789012345678901234567890123456789',
