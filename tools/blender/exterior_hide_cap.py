@@ -56,6 +56,16 @@ PARTS: dict[str, tuple[Part, ...]] = {
              lambda c, n: abs(c.x) < .17 and -5.10 < c.y < -4.10 and c.z < -.45),
         Part("CabinBulkheads", "VentralBayBulkhead", ("ventral",), lambda c, n: -4.40 < c.y < -4.30),
     ),
+    # The gunner's own MG 81Z and its mount; the station model has them too, and those move.
+    "ju87d": (
+        Part("ExteriorHardware", "RearGunStatic", ("rear",),
+             lambda c, n: abs(c.x) < .25 and -3.30 < c.y < -2.35 and .45 < c.z < .95),
+    ),
+    # The bombardier's deck, just under the nose gunner's eye when the guns point up.
+    "b24j": (
+        Part("ExtCap_bombardier_cockpit_dark", "NoseTurretDeck", ("nose",),
+             lambda c, n: abs(c.x) < .37 and 6.65 < c.y < 7.37 and -.35 < c.z < -.29),
+    ),
     # The eye drops below the collar when the guns rise over 40 deg, and the collar is a solid disc.
     "a20g": (Part("ExteriorMetalStrut", "DorsalCollarLids", ("dorsal",), _collar_lids(-2.29, .52, 1.05, 1.15)),),
     "b25j": (Part("ExteriorMetalStrut", "TopCollarLids", ("top",), _collar_lids(.96, .58, 1.36, 1.46)),),
@@ -119,8 +129,11 @@ def _empty(name: str, like: bpy.types.Object, parent: bpy.types.Object | None) -
 
 
 def _hidden_for(stations: tuple[str, ...], src: bpy.types.Object) -> bpy.types.Object:
-    """The node to hang a part under so that it vanishes for each of ``stations``."""
-    if len(stations) == 1:
+    """The node to hang a part under so that it vanishes for each of ``stations``.
+
+    A part that hides for another station already stays under that cap.
+    """
+    if len(stations) == 1 and src.parent is None:
         name = f"ExteriorHideCap_{stations[0]}"
         return bpy.data.objects.get(name) or _empty(name, src, None)
     node = src.parent
@@ -167,7 +180,8 @@ def main() -> None:
         if aircraft in ("tu2", "il4"):
             export_aircraft_glb(glb)
         else:
-            export_glb(glb, list(bpy.data.collections["EXTERIOR"].all_objects))
+            names = ("Exterior", "Cockpit") if aircraft == "ju87d" else ("EXTERIOR",)
+            export_glb(glb, [o for n in names for o in bpy.data.collections[n].all_objects])
 
 
 if __name__ == "__main__":
