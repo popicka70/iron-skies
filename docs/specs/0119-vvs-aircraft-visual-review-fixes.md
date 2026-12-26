@@ -130,7 +130,7 @@ case, so UV atlas and textures stay; every builder calls the same function befor
 - Gunner stations whose view is still blocked (`tools/check_station_arcs.py --verbose`, judged 2026-12-26):
   - The noses of `b17g`, `b25j`, `b26b`, `he111-h16`, `il4` and `halifax-b3` show thin frames only. Waist guns
     are judged from the numbers: mostly the aircraft's own flaps and wing.
-- The `b17g` tail wheel stays down in flight (seen from the ball turret, aim 170 / -10); the main wheels retract.
+- The `b17g` ball gunner sees through the own fuselage in the upper part of an aft view (aim 170 / -10): the eye is level with the belly and the game does not draw the inside of the skin. The round part in that view is the bulkhead of the tail position, not the tail wheel, which retracts.
 - No reference gives the real firing arc of the He 111 and Ju 88 ventral mounts,
   so the arcs in `gunners.json` stay as they were.
 - Small parts still missing: P-39Q belly shutters, inner wheel doors and aerial wire; Yak-3 cowl and
