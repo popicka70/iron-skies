@@ -117,8 +117,9 @@ LOD2 have no hole or inside-out patch over 80 cm². A pilot is present.
 
 ## Proposed order
 
-The donor mesh of the `yak1` is still in the local cache, so `tools/blender/build_yak1.py` can be changed
-directly; no refine stage on a frozen scene is needed.
+The donor mesh that `tools/blender/build_yak1.py` reads is no longer on disk. Either download it again (its
+SHA-256 is in `validation.md`) and change the builder, or freeze `yak1.blend` as `yak1_base.blend` and add a
+`refine_yak1.py`, as spec 0119 did for the `yak3`. The refine stage is the proposal: it needs no download.
 
 1. Invented parts and tears: Y1-1, Y1-2, Y1-3, Y1-7, Y1-8, Y1-10, Y1-11.
 2. Shape: Y1-4, Y1-5, Y1-6. The fuselage width touches the cockpit fit, the canopy and the wing root;
