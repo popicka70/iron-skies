@@ -383,8 +383,11 @@ def main() -> None:
     if "sight_view" in config:  # for the loop cockpit-sight-view
         report["sight_view"] = sight_view.measure(authored_parts(cockpit, registry), exterior, config, BlenderBVH)
         print(f"sight view: {report['sight_view']}")
-    if "bar_ends" in config:  # for the loop cockpit-bar-ends
+    if "bar_ends" in config:  # pass/fail, and the metric of the loop cockpit-bar-ends
         report["bar_ends"] = bar_ends.measure(authored_parts(cockpit, registry), config, BlenderBVH)
+        problems = report["bar_ends"].get("problems", 1)  # a config that matches no part is a failure too
+        report["failure_count"] += problems
+        report["pass"] = report["pass"] and not problems
         print(f"bar ends: {report['bar_ends']}")
     report["files"] = {
         "exterior": str(exterior_path.relative_to(ROOT)) if exterior_path.is_relative_to(ROOT)
