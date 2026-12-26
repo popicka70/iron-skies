@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import sys
 import unittest
 from pathlib import Path
@@ -41,6 +42,22 @@ class GunArcTests(unittest.TestCase):
                 self.assertEqual({}, dict(hits))
                 self.assertGreaterEqual(free, 145)  # of 225; 150 do not meet the airframe
                 self.assertTrue(guns.is_free(mount("he111-h16", sid), start, 0.0))
+
+    def test_b25_waist_and_b24_ball_spare_their_own_aircraft(self) -> None:
+        # Least number of free aims: what does not meet the airframe, less the edge of the cones.
+        for aircraft, floors in (("b25j", {"waist_l": 155, "waist_r": 185}), ("b24j", {"ball": 1340})):
+            tested = {sid: (n, hits) for _, sid, n, hits in guns.check(aircraft)}
+            for sid, floor in floors.items():
+                with self.subTest(aircraft=aircraft, station=sid):
+                    self.assertEqual({}, dict(tested[sid][1]))
+                    self.assertGreaterEqual(tested[sid][0], floor)
+
+    def test_b24_ball_fires_from_the_lowered_ball(self) -> None:
+        exterior = crew.load_glb_scene(guns.AIRCRAFT / "b24j/model/b24j_lod0.glb")
+        x, y, z = exterior.world_mats[exterior.first_node("BallTurretLift")][:3, 3]
+        source = (REPO_ROOT / "game/scripts/AircraftVisual.CrewStations.cs").read_text(encoding="utf-8")
+        drop = float(re.search(r"BallTurretDropM = ([0-9.]+)f", source).group(1))
+        np.testing.assert_allclose([-z, x, -y + drop], mount("b24j", "ball")["pivot"], atol=0.01)
 
     def test_ju88_guns_fire_from_where_the_outside_model_shows_them(self) -> None:
         exterior = crew.load_glb_scene(guns.AIRCRAFT / "ju88-a4/model/ju88-a4_lod0.glb")

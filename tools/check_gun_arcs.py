@@ -23,7 +23,13 @@ import check_crew_stations as crew  # noqa: E402
 from check_station_arcs import AIRCRAFT, aim_rotation  # noqa: E402
 
 # Greatest share of the free aims that may end in the own airframe.
-LIMITS = {("he111-h16", "waist_l"): 0.0, ("he111-h16", "waist_r"): 0.0}
+LIMITS = {
+    ("he111-h16", "waist_l"): 0.0,
+    ("he111-h16", "waist_r"): 0.0,
+    ("b25j", "waist_l"): 0.0,
+    ("b25j", "waist_r"): 0.0,
+    ("b24j", "ball"): 0.0,
+}
 STEP_DEG = 5.0
 RANGE_M = 40.0
 OWN_NODES = ("ExteriorHideCap_", "ExteriorTurretYaw_", "ExteriorTurretPitch_", "GunnerHead_")
