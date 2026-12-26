@@ -167,6 +167,99 @@ class OnlineOperationsValidatorTests(unittest.TestCase):
         self.assertTrue(any("unknown airfieldId 'missing-airfield-ref'" in e for e in errors), errors)
         self.assertTrue(any("sectorGoal" in e for e in errors), errors)
 
+    def test_shipped_normandy_logistics_links_cover_all_airfields_and_corridors(self) -> None:
+        op = self.normandy_data
+        links = op.get("logisticsLinks")
+        self.assertIsInstance(links, list)
+        self.assertGreaterEqual(len(links), 4)
+
+        coalitions_present = {link["coalition"] for link in links}
+        self.assertEqual(coalitions_present, {"allies", "axis"})
+
+        corridors = {link["corridorKind"] for link in links}
+        self.assertEqual(corridors, {"road", "rail", "sea"})
+
+        expected_afs = {af["airfieldId"] for af in op["airfields"]}
+        covered_afs = {af_id for link in links for af_id in link["targetAirfieldIds"]}
+        self.assertEqual(covered_afs, expected_afs)
+
+    def test_logistics_links_optional_when_omitted_and_valid_when_populated(self) -> None:
+        op_no_links = self._clone_normandy()
+        del op_no_links["logisticsLinks"]
+        self.assertEqual(checker.validate_operation(op_no_links, "no-links.json", self.catalogs), [])
+
+        op_with_links = self._clone_normandy()
+        self.assertEqual(checker.validate_operation(op_with_links, "valid-links.json", self.catalogs), [])
+
+    def test_rejects_bad_logistics_corridor_and_unknown_targets(self) -> None:
+        op = self._clone_normandy()
+        op["logisticsLinks"][0]["corridorKind"] = "airdrop"
+        op["logisticsLinks"][0]["sourceTargetId"] = "nonexistent-depot"
+        op["logisticsLinks"][0]["bridgeTargetId"] = "nonexistent-bridge"
+        op["logisticsLinks"][1]["coalition"] = "neutral"
+        errors = checker.validate_operation(op, "bad-link-targets.json", self.catalogs)
+        self.assertTrue(any("invalid corridorKind 'airdrop'" in e for e in errors), errors)
+        self.assertTrue(any("unknown sourceTargetId 'nonexistent-depot'" in e for e in errors), errors)
+        self.assertTrue(any("unknown bridgeTargetId 'nonexistent-bridge'" in e for e in errors), errors)
+        self.assertTrue(any("unknown coalition 'neutral'" in e for e in errors), errors)
+
+    def test_rejects_unknown_and_wrong_coalition_logistics_airfields(self) -> None:
+        op = self._clone_normandy()
+        # Allies link referencing an unknown airfield and an Axis airfield.
+        allies_link = next(link for link in op["logisticsLinks"] if link["coalition"] == "allies")
+        allies_link["targetAirfieldIds"] = ["missing-strip", "caen-carpiquet", "caen-carpiquet"]
+        errors = checker.validate_operation(op, "bad-link-afs.json", self.catalogs)
+        self.assertTrue(any("unknown targetAirfieldId 'missing-strip'" in e for e in errors), errors)
+        self.assertTrue(
+            any("targetAirfieldId 'caen-carpiquet' belongs to coalition 'axis'" in e for e in errors),
+            errors,
+        )
+        self.assertTrue(any("duplicate targetAirfieldId 'caen-carpiquet'" in e for e in errors), errors)
+
+        op_empty_afs = self._clone_normandy()
+        op_empty_afs["logisticsLinks"][0]["targetAirfieldIds"] = []
+        errors_empty = checker.validate_operation(op_empty_afs, "empty-link-afs.json", self.catalogs)
+        self.assertTrue(any("targetAirfieldIds must contain" in e for e in errors_empty), errors_empty)
+
+    def test_rejects_non_positive_rate_short_repair_duplicate_id_and_missing_coalition(self) -> None:
+        op = self._clone_normandy()
+        op["logisticsLinks"][0]["nominalRatePerMinute"] = 0.0
+        op["logisticsLinks"][0]["repairSeconds"] = 30
+        op["logisticsLinks"][0]["railCuttable"] = "yes"
+        op["logisticsLinks"][1]["id"] = op["logisticsLinks"][0]["id"]
+        errors = checker.validate_operation(op, "bad-link-fields.json", self.catalogs)
+        self.assertTrue(any("nominalRatePerMinute must be > 0" in e for e in errors), errors)
+        self.assertTrue(any("repairSeconds must be >= 60" in e for e in errors), errors)
+        self.assertTrue(any("railCuttable must be a boolean" in e for e in errors), errors)
+        self.assertTrue(any("duplicate logistics link id" in e for e in errors), errors)
+
+        op_neg_rate = self._clone_normandy()
+        op_neg_rate["logisticsLinks"][0]["nominalRatePerMinute"] = -2.5
+        errors_neg = checker.validate_operation(op_neg_rate, "neg-rate.json", self.catalogs)
+        self.assertTrue(any("nominalRatePerMinute must be > 0" in e for e in errors_neg), errors_neg)
+
+        op_one_side = self._clone_normandy()
+        op_one_side["logisticsLinks"] = [
+            link for link in op_one_side["logisticsLinks"] if link["coalition"] == "allies"
+        ]
+        errors_one_side = checker.validate_operation(op_one_side, "missing-axis-links.json", self.catalogs)
+        self.assertTrue(
+            any("logisticsLinks must define at least 1 link for coalition 'axis'" in e for e in errors_one_side),
+            errors_one_side,
+        )
+
+        op_empty_links = self._clone_normandy()
+        op_empty_links["logisticsLinks"] = []
+        errors_empty_links = checker.validate_operation(op_empty_links, "empty-links.json", self.catalogs)
+        self.assertTrue(
+            any("at least 1 link for coalition 'allies'" in e for e in errors_empty_links),
+            errors_empty_links,
+        )
+        self.assertTrue(
+            any("at least 1 link for coalition 'axis'" in e for e in errors_empty_links),
+            errors_empty_links,
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -51,6 +51,7 @@ public static class StoreLoader
             StoreKind kind = ParseKind(row.Kind, id);
             WarheadClass warhead = ParseWarheadClass(row.WarheadType, kind, id);
             ExplosiveFillerKind filler = ParseExplosiveFiller(row.ExplosiveType, kind, id);
+            double cdAttached = row.CdAttached ?? (kind is StoreKind.Cargo or StoreKind.Paratroop ? 0.0 : 0.30);
             var store = new StoreDefinition
             {
                 Id = id,
@@ -58,7 +59,7 @@ public static class StoreLoader
                 Kind = kind,
                 MassKg = row.MassKg,
                 ReferenceAreaM2 = row.ReferenceAreaM2,
-                CdAttached = row.CdAttached,
+                CdAttached = cdAttached,
                 CdFreeFall = row.CdFreeFall,
                 LengthM = row.LengthM,
                 DiameterM = row.DiameterM,
@@ -104,6 +105,8 @@ public static class StoreLoader
             "bomb" => StoreKind.Bomb,
             "rocket" => StoreKind.Rocket,
             "droptank" or "drop-tank" or "drop_tank" => StoreKind.DropTank,
+            "cargo" => StoreKind.Cargo,
+            "paratroop" or "paratroops" => StoreKind.Paratroop,
             _ => throw new InvalidDataException($"store '{id}': unknown kind '{kind}'"),
         };
     }
@@ -174,7 +177,7 @@ internal sealed class StoreDto
     public string? Kind { get; init; }
     public double MassKg { get; init; }
     public double ReferenceAreaM2 { get; init; }
-    public double CdAttached { get; init; } = 0.30;
+    public double? CdAttached { get; init; }
     public double CdFreeFall { get; init; } = 0.70;
     public double LengthM { get; init; }
     public double DiameterM { get; init; }

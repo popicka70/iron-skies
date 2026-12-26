@@ -177,7 +177,7 @@ public sealed partial class StoreSystem
             return false;
         }
 
-        if (station.Internal && IsBayInterlockActive)
+        if (station.Internal && !station.Store.IsParatroop && IsBayInterlockActive)
         {
             return false;
         }

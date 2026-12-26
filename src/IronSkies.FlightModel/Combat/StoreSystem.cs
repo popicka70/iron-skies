@@ -31,6 +31,20 @@ public readonly record struct DetonationEvent(
     DetonationEventKind EventKind = DetonationEventKind.Explosive);
 
 /// <summary>
+/// Non-allocating per-tick release record emitted when <see cref="StoreSystem.Step"/>
+/// releases any store, including non-explosive <see cref="StoreKind.Cargo"/> and
+/// <see cref="StoreKind.Paratroop"/> transport loads (Spec 0129).
+/// </summary>
+public readonly record struct StoreReleaseEvent(
+    string StoreId,
+    StoreKind Kind,
+    Vec3 Position,
+    Vec3 Velocity,
+    int LoadoutOrdinal,
+    double MassKg,
+    bool IsJettison);
+
+/// <summary>
 /// Deterministic external-store simulation (spec 0011 S5 goals 3-4). It owns the stores
 /// still attached to the aircraft (mass and drag added to the airframe, CoG moment from
 /// each station's offset) and the stores already released (free projectiles: bombs fall
@@ -48,6 +62,7 @@ public sealed partial class StoreSystem
 {
     private const int MaxFallingStores = 96;
     private const int MaxEvents = 16;
+    private const int MaxReleaseEvents = 32;
 
     /// <summary>Blast damage at the centre per kg of explosive (game parameter).</summary>
     public const double DamagePerKgExplosive = 12.0;
@@ -98,6 +113,7 @@ public sealed partial class StoreSystem
     private readonly FallingStore[] _pool = new FallingStore[MaxFallingStores];
     private readonly DetonationEvent[] _events = new DetonationEvent[MaxEvents];
     private readonly DetonationEvent[] _impactFxEvents = new DetonationEvent[MaxEvents];
+    private readonly StoreReleaseEvent[] _releaseEvents = new StoreReleaseEvent[MaxReleaseEvents];
     private readonly List<DamageTarget> _targets = new();
     private ReleaseMode _mode;
     private double _releaseIntervalSeconds;
@@ -105,6 +121,10 @@ public sealed partial class StoreSystem
     private readonly double _podDragAreaM2;
     private int _eventCount;
     private int _impactFxCount;
+    private int _releaseEventCount;
+    private int _totalReleasedParatroops;
+    private int _totalReleasedCargo;
+    private bool _inJettison;
     private bool _lastRelease;
     private bool _lastJettison;
     private bool _lastFireRockets;
@@ -238,6 +258,51 @@ public sealed partial class StoreSystem
     public int ImpactFxCount => _impactFxCount;
 
     public DetonationEvent ImpactFxAt(int index) => _impactFxEvents[index];
+
+    /// <summary>Store release events emitted during the most recent <see cref="Step"/> (0 B/tick).</summary>
+    public int ReleaseEventCount => _releaseEventCount;
+
+    public StoreReleaseEvent ReleaseEventAt(int index) => _releaseEvents[index];
+
+    /// <summary>Cumulative count of <see cref="StoreKind.Paratroop"/> stores released since construction.</summary>
+    public int TotalReleasedParatroops => _totalReleasedParatroops;
+
+    /// <summary>Cumulative count of <see cref="StoreKind.Cargo"/> stores released since construction.</summary>
+    public int TotalReleasedCargo => _totalReleasedCargo;
+
+    /// <summary>True when at least one remaining station carries <see cref="StoreKind.Cargo"/>.</summary>
+    public bool HasCargoStores
+    {
+        get
+        {
+            for (int i = 0; i < _stations.Count; i++)
+            {
+                if (_stations[i].Remaining > 0 && _stations[i].Store.IsCargo)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+    }
+
+    /// <summary>True when at least one remaining station carries <see cref="StoreKind.Paratroop"/>.</summary>
+    public bool HasParatroopStores
+    {
+        get
+        {
+            for (int i = 0; i < _stations.Count; i++)
+            {
+                if (_stations[i].Remaining > 0 && _stations[i].Store.IsParatroop)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+    }
 
     /// <summary>Optional forest canopy query used to classify woodland impacts (spec 0057).</summary>
     public IForestCanopyQuery? ForestCanopyQuery { get; set; }
@@ -464,6 +529,7 @@ public sealed partial class StoreSystem
     {
         _eventCount = 0;
         _impactFxCount = 0;
+        _releaseEventCount = 0;
         Vec3 windWorld = frame?.ToWorldVector(wind) ?? wind;
 
         bool startedTrainThisTick = false;
@@ -505,7 +571,22 @@ public sealed partial class StoreSystem
         _lastRelease = release;
         _lastJettison = jettison;
         _lastFireRockets = fireRockets;
-        StepPendingInternalJettison(orientation, position, velocity, frame);
+        if (_pendingInternalJettison)
+        {
+            _inJettison = true;
+            try
+            {
+                StepPendingInternalJettison(orientation, position, velocity, frame);
+            }
+            finally
+            {
+                _inJettison = false;
+            }
+        }
+        else
+        {
+            StepPendingInternalJettison(orientation, position, velocity, frame);
+        }
 
         if (_trainActive && !startedTrainThisTick)
         {
@@ -852,16 +933,24 @@ public sealed partial class StoreSystem
                 continue;
             }
 
-            if (s.Internal && IsBayInterlockActive)
+            if (s.Internal && !s.Store.IsParatroop && IsBayInterlockActive)
             {
                 deferredInternal = true;
                 continue;
             }
 
-            while (s.Remaining > 0)
+            _inJettison = true;
+            try
             {
-                Spawn(s, orientation, position, velocity, frame);
-                s.Remaining--;
+                while (s.Remaining > 0)
+                {
+                    Spawn(s, orientation, position, velocity, frame);
+                    s.Remaining--;
+                }
+            }
+            finally
+            {
+                _inJettison = false;
             }
         }
 
@@ -889,11 +978,17 @@ public sealed partial class StoreSystem
         slot.ThrustDir = frame?.ToWorldVector(forward) ?? forward;
         slot.FuzeDelay = 0.0;
         slot.Armed = false;
-        slot.Inert = station.Store.IsDropTank;
+        slot.Inert = station.Store.IsNonExplosive;
         slot.ImpactVelocity = Vec3.Zero;
         slot.ImpactMedium = ImpactMediumKind.SoilGrass;
         slot.IsBuriedOrInterior = false;
         InitializeBombingSlot(slot, station.Store);
+        if (station.Store.IsCargo || station.Store.IsParatroop)
+        {
+            slot.Inert = true;
+            slot.EffectiveFuzeDelay = 0.0;
+            slot.IsSafeDud = false;
+        }
         if (station.Store.IsDropTank && station.Remaining > 0)
         {
             double perTankFuel = station.FuelRemainingKg / station.Remaining;
@@ -903,6 +998,27 @@ public sealed partial class StoreSystem
         else
         {
             slot.FuelMassKg = 0.0;
+        }
+
+        if (_releaseEventCount < MaxReleaseEvents)
+        {
+            _releaseEvents[_releaseEventCount++] = new StoreReleaseEvent(
+                station.Store.Id,
+                station.Store.Kind,
+                slot.Position,
+                slot.Velocity,
+                slot.LoadoutOrdinal,
+                station.Store.MassKg,
+                _inJettison);
+        }
+
+        if (station.Store.IsParatroop)
+        {
+            _totalReleasedParatroops++;
+        }
+        else if (station.Store.IsCargo)
+        {
+            _totalReleasedCargo++;
         }
     }
 
@@ -972,6 +1088,13 @@ public sealed partial class StoreSystem
 
         if (store.Inert)
         {
+            if (store.Store.IsCargo || store.Store.IsParatroop)
+            {
+                // Transport cargo/paratroop release is non-explosive and suppresses DetonationEvent.
+                store.Active = false;
+                return;
+            }
+
             bool fuelFire = store.Store.IsDropTank && store.FuelMassKg > DropTankFireMinFuelKg;
             EmitImpactFx(new DetonationEvent(
                 contact,
