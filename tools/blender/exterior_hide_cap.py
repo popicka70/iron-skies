@@ -50,11 +50,26 @@ PARTS: dict[str, tuple[Part, ...]] = {
              lambda c, n: abs(c.x) < .16 and -7.40 < c.y < -6.30 and c.z < -.45),
         # Both plugs behind the oval waist windows: the eye is at y -6.1, the hatch between them.
         Part("CabinBulkheads", "VentralBayBulkheads", ("ventral",), lambda c, n: -6.90 < c.y < -6.20),
+        Part("ArmamentDetails", "DorsalFwdGunStatic", ("dorsal_fwd",),
+             lambda c, n: abs(c.x) < .08 and -.32 < c.y < .60 and c.z > .86),
+        Part("ArmamentDetails", "DorsalAftGunStatic", ("dorsal_aft",),
+             lambda c, n: abs(c.x) < .08 and -5.45 < c.y < -4.55 and c.z > .54),
+        # The three hood bars run on over the open hatch; the station has its own hood.
+        Part("ExteriorHardware", "DorsalAftHoodBars", ("dorsal_aft",),
+             lambda c, n: abs(c.x) < .29 and -5.04 < c.y < -2.74 and .61 < c.z < .86),
     ),
     "il4": (
         Part("ArmamentDetails", "VentralGunStatic", ("ventral",),
              lambda c, n: abs(c.x) < .17 and -5.10 < c.y < -4.10 and c.z < -.45),
         Part("CabinBulkheads", "VentralBayBulkhead", ("ventral",), lambda c, n: -4.40 < c.y < -4.30),
+        Part("ArmamentDetails", "DorsalGunStatic", ("dorsal",),
+             lambda c, n: abs(c.x) < .46 and -4.45 < c.y < -3.20 and c.z > 1.12),
+    ),
+    # The static UBT with its ring, and the pilot's bulkhead against the back of the gunner's head.
+    "pe2": (
+        Part("ArmamentDetails", "DorsalGunStatic", ("dorsal",),
+             lambda c, n: abs(c.x) < .35 and -.05 < c.y < 1.08 and c.z > .96),
+        Part("CabinBulkheads", "DorsalBulkhead", ("dorsal",), lambda c, n: .92 < c.y < 1.00),
     ),
     # The gunner's own MG 81Z and its mount; the station model has them too, and those move.
     "ju87d": (
@@ -142,9 +157,12 @@ def _hidden_for(stations: tuple[str, ...], src: bpy.types.Object) -> bpy.types.O
     return node
 
 
-def hang_parts(aircraft: str) -> None:
+def hang_parts(aircraft: str, *, only_new: bool = False) -> None:
+    """``only_new``: skip what a saved ``.blend`` has already; a builder starts from none."""
     bpy.context.view_layer.update()
     for source, name, stations, pick in PARTS[aircraft]:
+        if only_new and name in bpy.data.objects:
+            continue
         if name in bpy.data.objects:
             raise RuntimeError(f"{aircraft}: {name} exists already")
         src = bpy.data.objects[source]
@@ -172,12 +190,12 @@ def main() -> None:
         raise SystemExit(f"usage: -- <aircraft ...>, one or more of {', '.join(PARTS)}")
     for aircraft in ids:
         bpy.ops.wm.open_mainfile(filepath=os.path.join(ROOT, f"art/aircraft/{aircraft}/{aircraft}.blend"))
-        hang_parts(aircraft)
+        hang_parts(aircraft, only_new=True)
         bpy.context.preferences.filepaths.save_version = 0
         bpy.ops.wm.save_mainfile()
         glb = os.path.join(ROOT, f"game/assets/aircraft/{aircraft}/model/{aircraft}_lod0.glb")
         # The exporter that the aircraft's own builder uses.
-        if aircraft in ("tu2", "il4"):
+        if aircraft in ("tu2", "il4", "pe2"):
             export_aircraft_glb(glb)
         else:
             names = ("Exterior", "Cockpit") if aircraft == "ju87d" else ("EXTERIOR",)

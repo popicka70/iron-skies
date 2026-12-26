@@ -37,6 +37,7 @@ from gunner_station_kit import (  # noqa: E402
     ensure_inward_normals,
     export_stations_glb,
 )
+from traverse_rail import traverse_rail  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 OUT_GLB = REPO_ROOT / "game/assets/aircraft/tu2/model/tu2_stations.glb"
@@ -73,9 +74,9 @@ def _build_tu2_dorsal_fwd_bay(root: bpy.types.Object, col: bpy.types.Collection)
         mb.tube([r[k] for r in a_rings], 0.013, "rlm66_dark_grey", segs=6)
 
     # Pintle arc rail & tubular vertical stanchions strictly below boreline (z = -0.17)
-    mb.ring((0.0, 0.0, -0.17), (0.0, 0.0, 1.0), 0.31, 0.014, "steel_machined", segs=28, tube_segs=8)
-    mb.ring((0.0, 0.0, -0.20), (0.0, 0.0, 1.0), 0.33, 0.011, "rlm66_dark_grey", segs=28, tube_segs=6)
-    for ang_d in (-125, -55, 55, 125):
+    traverse_rail(mb, -0.17, 0.31, 0.014, "steel_machined", segs=8)
+    traverse_rail(mb, -0.20, 0.33, 0.011, "rlm66_dark_grey", segs=6)
+    for ang_d in (-125, -55):
         a = math.radians(ang_d)
         px, py = 0.31 * math.cos(a), 0.31 * math.sin(a)
         mb.cyl((px, py, -0.46), (px, py, -0.17), 0.012, 0.012, "rlm66_dark_grey", segs=8)
@@ -130,8 +131,8 @@ def _build_tu2_dorsal_aft_bay(root: bpy.types.Object, col: bpy.types.Collection)
         mb.tube([r[k] for r in a_rings], 0.013, "rlm66_dark_grey", segs=6)
 
     # VUB-2M circular turret ring & struts below boreline
-    mb.ring((0.0, 0.0, -0.17), (0.0, 0.0, 1.0), 0.30, 0.014, "steel_machined", segs=28, tube_segs=8)
-    for ang_d in (-130, -50, 50, 130):
+    traverse_rail(mb, -0.17, 0.30, 0.014, "steel_machined", segs=8)
+    for ang_d in (-130, -50):
         a = math.radians(ang_d)
         px, py = 0.30 * math.cos(a), 0.30 * math.sin(a)
         mb.cyl((px, py, -0.46), (px, py, -0.17), 0.012, 0.012, "rlm66_dark_grey", segs=8)
