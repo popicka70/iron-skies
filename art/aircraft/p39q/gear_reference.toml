@@ -1,0 +1,31 @@
+aircraft = "p39q"
+[main]
+retracts = true
+motion = "inward"
+well = "wing"
+legs_per_side = 1
+wheels_per_side = 1
+actuator = "electric"
+doors_on_leg = true
+[third]
+kind = "nose"
+retracts = true
+motion = "aft"
+doors = true
+[confidence]
+motion = "low"
+actuator = "high"
+doors_on_leg = "low"
+"third.motion" = "low"
+[[source]]
+id = "S1"
+title = "Pilot's flight operating instructions P-39Q-1 (electric gear, hand crank)"
+url = "https://airpages.ru/eng/us/p39_09.shtml"
+[[source]]
+id = "S4"
+title = "Kit review, main gear door and wheel arrangement (secondary)"
+url = "https://modelingmadness.com/scott/allies/us/usaaf/fighter/p39.htm"
+[[source]]
+id = "S5"
+title = "ww2aircraft.net P-39 thread, direction of gear (secondary)"
+url = "https://ww2aircraft.net/forum/threads/why-a-rear-engine-for-the-p-39.48794/page-4"

@@ -1,0 +1,34 @@
+aircraft = "ju52-3m"
+
+[main]
+retracts = false
+legs_per_side = 1
+wheels_per_side = 1
+track_m = 4.15
+tyre_diameter_m = 1.15
+tyre_width_m = 0.38
+
+[third]
+kind = "tail"
+retracts = false
+tyre_diameter_m = 0.5
+wheelbase_m = 13.4
+
+[confidence]
+legs_per_side = "medium"
+track_m = "medium"
+tyre_diameter_m = "low"
+tyre_width_m = "low"
+"third.retracts" = "high"
+"third.tyre_diameter_m" = "low"
+"third.wheelbase_m" = "medium"
+
+[[source]]
+id = "S1"
+title = "US Navy ONI, Ju 52/3m three-view, 1943 (public domain)"
+url = "https://commons.wikimedia.org/wiki/File:Junkers_Ju_52_3-view_line_drawing.png"
+
+[[source]]
+id = "S2"
+title = "Luftwaffe Resource Center, Junkers Ju 52 design"
+url = "https://warbirdsresourcegroup.org/LRG/luftwaffe_junkers_ju52_design.html"

@@ -1,0 +1,83 @@
+aircraft = "fw190-d9"
+
+[main]
+retracts = true
+motion = "inward"
+well = "wing"                # forward of the front spar
+legs_per_side = 1
+wheels_per_side = 1
+wheel_twist_deg = 0.0        # flat from the inward swing about a fore-aft axis (geometry, medium)
+stowed = "flush"
+track_m = 3.47               # Huber drawing 3.47 m; handbook 3.5 m
+tyre_diameter_m = 0.74       # Dora 740 x 210 (medium/low)
+tyre_width_m = 0.21
+actuator = "electric"
+brace = "scissor"
+doors_on_leg = true
+doors_on_airframe = true
+airframe_doors_closed_when_down = false   # inner doors hang open under the wing root
+
+[third]
+kind = "tail"
+retracts = true
+motion = "semi"              # cable from the starboard leg, not locked up, lower half exposed
+stowed = "partly-exposed"
+tyre_diameter_m = 0.38       # Dora 380 x 150 (medium/low)
+tyre_width_m = 0.15
+wheelbase_m = 6.9            # Huber drawing
+doors = false
+
+[confidence]
+motion = "high"
+wheel_twist_deg = "medium"
+stowed = "medium"
+track_m = "high"
+tyre_diameter_m = "low"
+tyre_width_m = "low"
+actuator = "high"
+brace = "high"
+doors_on_leg = "medium"
+doors_on_airframe = "medium"
+airframe_doors_closed_when_down = "medium"
+"third.retracts" = "high"
+"third.motion" = "high"
+"third.stowed" = "high"
+"third.tyre_diameter_m" = "low"
+"third.tyre_width_m" = "low"
+"third.wheelbase_m" = "medium"
+"third.doors" = "medium"
+
+[[source]]
+id = "S1"
+title = "DCS Fw 190 D-9 Flight Manual (EN)"
+url = "https://Digitalcombatsimulator.com/upload/iblock/301/DCS%20Fw%20190%20D-9%20Flight%20Manual%20EN.pdf"
+
+[[source]]
+id = "S2"
+title = "ww2aircraft.net, Fw 190 tire size"
+url = "https://ww2aircraft.net/forum/threads/fw-190-tire-size.60402/"
+
+[[source]]
+id = "S3"
+title = "Fw 190 A Pilotenhandbuch (classics-hangar)"
+url = "https://classics-hangar.de/downloads/Pilotenhandbuch_fw190A.pdf"
+
+[[source]]
+id = "S4"
+title = "Wikimedia Commons, Focke-Wulf FW190 A-5 (Fighter Heritage Collection), gear-down photo"
+url = "https://commons.wikimedia.org/wiki/File:Focke-Wulf_FW190_(9337813377).jpg"
+
+[[source]]
+id = "S5"
+title = "Huber Fw 190 D-9 3-view (repo docs/art/reference/fw190-d9, CC BY-SA 2.0 de)"
+url = "https://commons.wikimedia.org/wiki/File:FW190_D9_3Seiten_Wiki.JPG"
+
+[[source]]
+id = "S6"
+title = "Warbirds Resource Group, Fw 190 design concepts"
+url = "https://warbirdsresourcegroup.org/LRG/luftwaffe_focke_wulf_fw190_design-concepts.html"
+
+[[source]]
+id = "S7"
+title = "ww2aircraft.net, Fw 190 partly exposed tailwheel and outer gear doors"
+url = "https://ww2aircraft.net/forum/threads/fw-190-partly-exposed-tailwheel-and-lack-of-mostly-outer-landing-gear-doors.20172/"

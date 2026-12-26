@@ -1,0 +1,37 @@
+aircraft = "ju87d"
+
+[main]
+retracts = false
+legs_per_side = 1
+wheels_per_side = 1
+tyre_diameter_m = 0.84
+tyre_width_m = 0.3
+
+[third]
+kind = "tail"
+retracts = false
+tyre_diameter_m = 0.35
+tyre_width_m = 0.135
+
+[confidence]
+legs_per_side = "medium"
+tyre_diameter_m = "low"
+tyre_width_m = "low"
+"third.retracts" = "high"
+"third.tyre_diameter_m" = "low"
+"third.tyre_width_m" = "low"
+
+[[source]]
+id = "S1"
+title = "Polish Wikipedia, Junkers Ju 87"
+url = "https://pl.wikipedia.org/wiki/Junkers_Ju_87"
+
+[[source]]
+id = "S3"
+title = "Russian Wikipedia, Ju 87"
+url = "https://ru.wikipedia.org/wiki/Ju_87"
+
+[[source]]
+id = "S4"
+title = "Ju 87 G-2 W.Nr. 494083 at RAF Museum Hendon, photo set"
+url = "https://commons.wikimedia.org/wiki/Category:Junkers_Ju_87G_(494083)_at_RAF_Museum_London"

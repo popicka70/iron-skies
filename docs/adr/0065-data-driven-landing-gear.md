@@ -4,7 +4,7 @@
 - **Date:** 2026-12-26
 - **Area:** aircraft art, rendering, tools
 - **Related:** [spec 0136](../specs/0136-landing-gear-from-real-geometry.md), [landing gear guide](../landing-gear.md),
-  [ADR-0010](0010-blueprint-driven-aircraft.md), [ADR-0015](0015-outbound-licensing.md)
+  [ADR-0010](0010-blueprint-driven-aircraft.md), [ADR-0015](0015-open-code-protected-assets.md)
 
 ## Context
 

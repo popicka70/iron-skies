@@ -1,0 +1,60 @@
+aircraft = "tu2"
+
+[main]
+retracts = true
+motion = "aft"
+well = "nacelle"
+legs_per_side = 1
+wheels_per_side = 1
+stowed = "flush"
+track_m = 5.4
+tyre_diameter_m = 1.1
+tyre_width_m = 0.425
+actuator = "hydraulic"
+
+[third]
+kind = "tail"
+retracts = true
+motion = "forward"
+stowed = "flush"
+tyre_diameter_m = 0.47
+tyre_width_m = 0.21
+wheelbase_m = 8.8
+doors = true
+
+[confidence]
+motion = "low"
+well = "high"
+legs_per_side = "high"
+stowed = "low"
+track_m = "medium"
+tyre_diameter_m = "high"
+tyre_width_m = "high"
+actuator = "high"
+"third.retracts" = "high"
+"third.motion" = "low"
+"third.stowed" = "medium"
+"third.tyre_diameter_m" = "high"
+"third.tyre_width_m" = "high"
+"third.wheelbase_m" = "low"
+"third.doors" = "high"
+
+[[source]]
+id = "S1"
+title = "Russian Wikipedia, Tu-2 (Landing gear section)"
+url = "https://ru.wikipedia.org/wiki/Ту-2"
+
+[[source]]
+id = "S2"
+title = "Tu-2 at the Polish Aviation Museum, photo"
+url = "https://commons.wikimedia.org/wiki/File:Tupolev_Tu-2_Polish_Air_Museum.jpg"
+
+[[source]]
+id = "S3"
+title = "Tupolev Tu-2 three-view silhouette (GVG, public domain)"
+url = "https://commons.wikimedia.org/wiki/File:Tupolev_Tu-2_three-view_silhouette.png"
+
+[[source]]
+id = "S5"
+title = "Tu-2 in flight, 1945, photo"
+url = "https://commons.wikimedia.org/wiki/File:Tupolev_Tu-2_23Jun1945.jpg"

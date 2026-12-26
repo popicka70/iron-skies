@@ -1,0 +1,58 @@
+aircraft = "il4"
+
+[main]
+retracts = true
+motion = "aft"
+well = "nacelle"
+legs_per_side = 2
+wheels_per_side = 1
+swing_deg = 88.0
+stowed = "partly-exposed"
+track_m = 5.35
+tyre_diameter_m = 1.0
+tyre_width_m = 0.35
+actuator = "pneumatic"
+doors_on_airframe = true
+
+[third]
+kind = "tail"
+retracts = false
+tyre_diameter_m = 0.4
+tyre_width_m = 0.15
+wheelbase_m = 9.5
+
+[confidence]
+motion = "high"
+well = "high"
+legs_per_side = "high"
+swing_deg = "low"
+stowed = "high"
+track_m = "medium"
+tyre_diameter_m = "high"
+tyre_width_m = "high"
+actuator = "high"
+doors_on_airframe = "medium"
+"third.retracts" = "high"
+"third.tyre_diameter_m" = "high"
+"third.tyre_width_m" = "high"
+"third.wheelbase_m" = "low"
+
+[[source]]
+id = "S1"
+title = "Russian Wikipedia, Il-4 (Shassi section)"
+url = "https://ru.wikipedia.org/wiki/Ил-4"
+
+[[source]]
+id = "S2"
+title = "Il-4 night photo, 1941"
+url = "https://commons.wikimedia.org/wiki/File:Ilyushin_Il-4_(14260323519).jpg"
+
+[[source]]
+id = "S3"
+title = "Il-4 at the museum in Safonovo, photo"
+url = "https://commons.wikimedia.org/wiki/File:Ил4Сафоново.jpg"
+
+[[source]]
+id = "S4"
+title = "Ilyushin Il-4 two-view silhouette (GVG, public domain)"
+url = "https://commons.wikimedia.org/wiki/File:Ilyushin_Il-4_two-view_silhouette.png"

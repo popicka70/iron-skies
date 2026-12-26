@@ -1,0 +1,66 @@
+aircraft = "yak3"
+
+[main]
+retracts = true
+motion = "inward"            # legs fold toward the fuselage into the wing roots
+well = "wing"
+legs_per_side = 1            # oleo with scissor link + folding side brace
+wheels_per_side = 1          # half fork, wheel inboard of the leg
+swing_deg = 85.0             # estimate (repo uses 77)
+wheel_twist_deg = 0.0
+stowed = "flush"             # estimate
+tyre_diameter_m = 0.60       # Yak-1 family 600 x 180; Yak-3 value not stated
+tyre_width_m = 0.18
+actuator = "pneumatic"
+brace = "side-folding"
+doors_on_leg = true          # two-piece outer cover: leg door + wheel door
+doors_on_airframe = true     # two inner doors per side hang open under the wing root with the gear down
+airframe_doors_closed_when_down = false
+
+[third]
+kind = "tail"
+retracts = true              # medium: lineage Yak-1B / Yak-1M / Yak-9 retract; Yak-3 text is ambiguous
+motion = "aft"
+tyre_diameter_m = 0.255      # 255 x 110, Yak-1B size, estimate for Yak-3
+tyre_width_m = 0.11
+doors = true
+
+[confidence]
+motion = "high"
+well = "high"
+legs_per_side = "high"
+swing_deg = "low"
+wheel_twist_deg = "low"
+stowed = "low"
+tyre_diameter_m = "medium"
+tyre_width_m = "medium"
+actuator = "high"
+brace = "medium"
+doors_on_leg = "high"
+doors_on_airframe = "high"
+airframe_doors_closed_when_down = "high"
+"third.retracts" = "medium"
+"third.motion" = "low"
+"third.tyre_diameter_m" = "low"
+"third.tyre_width_m" = "low"
+"third.doors" = "medium"
+
+[[source]]
+id = "S1"
+title = "ru.wikipedia, Yak-3 (legs retract toward the fuselage; pneumatic)"
+url = "https://ru.wikipedia.org/wiki/Як-3"
+
+[[source]]
+id = "S2"
+title = "airwar.ru, Yak-1 technical description (shared gear data)"
+url = "https://www.airwar.ru/enc/fww2/yak1.html"
+
+[[source]]
+id = "S3"
+title = "Wikimedia Commons, Yak-3 at the Zadorozhny Museum (gear-down photos: two-piece outer cover, inner doors open)"
+url = "https://commons.wikimedia.org/wiki/Category:Yakovlev_Yak-3_at_Technical_Museum_of_Vadim_Zadorogny"
+
+[[source]]
+id = "S4"
+title = "de.wikipedia, Jakowlew Jak-3 (komplett einziehbares Fahrwerk)"
+url = "https://de.wikipedia.org/wiki/Jakowlew_Jak-3"

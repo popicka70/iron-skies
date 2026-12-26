@@ -1,0 +1,81 @@
+aircraft = "bf109-g6"
+
+[main]
+retracts = true
+motion = "outward"
+well = "wing"
+legs_per_side = 1
+wheels_per_side = 1
+swing_deg = 85.0
+wheel_twist_deg = 0.0        # flat from the 85 deg swing about the fore-aft axis
+stowed = "partly-exposed"    # tyre top fills the upper-wing teardrop bulge; Restabdeckung often removed in the field
+track_m = 1.975              # museum measurement; published 2.06; same as F-2/K-4, NOT 2.4
+tyre_diameter_m = 0.66       # 660 x 160
+tyre_width_m = 0.16
+actuator = "hydraulic"
+brace = "bulkhead-strut"
+doors_on_leg = true
+doors_on_airframe = true     # Restabdeckung on the wing underside
+airframe_doors_closed_when_down = false   # spring-opens when the leg leaves
+
+[third]
+kind = "tail"
+retracts = false             # 350 x 135 wheel did not fit the recess; linkage disconnected, wheel fixed down
+tyre_diameter_m = 0.35
+tyre_width_m = 0.135
+wheelbase_m = 5.4            # estimate from the K-4 drawing, +/- 0.3
+doors = false
+
+[confidence]
+motion = "high"
+swing_deg = "high"
+wheel_twist_deg = "medium"
+stowed = "medium"
+track_m = "high"
+tyre_diameter_m = "high"
+tyre_width_m = "high"
+actuator = "high"
+brace = "medium"
+doors_on_leg = "high"
+doors_on_airframe = "high"
+airframe_doors_closed_when_down = "high"
+"third.retracts" = "high"
+"third.tyre_diameter_m" = "high"
+"third.tyre_width_m" = "high"
+"third.wheelbase_m" = "low"
+"third.doors" = "high"
+
+[[source]]
+id = "S1"
+title = "Bf 109 K-4 Flugzeug-Handbuch Teil 2 Fahrwerk"
+url = "https://stephentaylorhistorian.com/wp-content/uploads/2020/04/bf-109k-4.pdf"
+
+[[source]]
+id = "S2"
+title = "DCS Bf 109 K-4 Flight Manual (DE)"
+url = "https://Digitalcombatsimulator.com/upload/iblock/9ff/DCS-Bf_109_K-4_Flight_Manual_DE.pdf"
+
+[[source]]
+id = "S3"
+title = "Messerschmitt Ersatzteilliste Bf 109 G (1942)"
+url = "https://archive.org/download/BF109GErsatzteile/BF-109G-Ersatzteile_text.pdf"
+
+[[source]]
+id = "S4"
+title = "Wikipedia, Messerschmitt Bf 109 variants"
+url = "https://en.wikipedia.org/wiki/Messerschmitt_Bf_109_variants"
+
+[[source]]
+id = "S5"
+title = "Wikipedia, Messerschmitt Bf 109"
+url = "https://en.wikipedia.org/wiki/Messerschmitt_Bf_109"
+
+[[source]]
+id = "S6"
+title = "ww2aircraft.net, Bf 109 landing gear dimensions"
+url = "https://ww2aircraft.net/forum/threads/bf-109-landing-gear-dimensions.62571/"
+
+[[source]]
+id = "S7"
+title = "IL-2 museum, Bf 109 G-6"
+url = "https://il2sturmovik.com/museum/fighters/bf-109-g-6/"

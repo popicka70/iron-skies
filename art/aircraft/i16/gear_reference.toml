@@ -1,0 +1,55 @@
+aircraft = "i16"
+
+[main]
+retracts = true
+motion = "inward"            # inward and aft; retracted wheel lies further aft than when down
+well = "fuselage"            # lower fuselage / wing root bay
+legs_per_side = 1            # one oleo + two articulated rear rods (pyramid)
+wheels_per_side = 1
+swing_deg = 90.0             # estimate: wheel ends nearly horizontal in the bay
+wheel_twist_deg = 0.0        # no twist about the leg axis found
+stowed = "flush"             # with the half-disc covers fitted; tyre shows if covers were removed in the field
+tyre_diameter_m = 0.70       # 700 x 150
+tyre_width_m = 0.15
+actuator = "cable"           # hand winch in the cockpit, 44 turns
+brace = "pyramid-sliding-rods"  # rear rod base slides outboard in the wing, second rod pulls the leg aft
+doors_on_leg = true
+doors_on_airframe = false
+airframe_doors_closed_when_down = false
+
+[third]
+kind = "tail"
+retracts = false             # fixed, steerable wheel on Type 24 (skid on Type 5/10)
+doors = false
+
+[confidence]
+motion = "medium"
+swing_deg = "low"
+wheel_twist_deg = "low"
+stowed = "medium"
+tyre_diameter_m = "high"
+tyre_width_m = "high"
+actuator = "high"
+brace = "medium"
+doors_on_leg = "high"
+"third.retracts" = "high"
+
+[[source]]
+id = "S1"
+title = "Tessitori, The landing gear of the I-16"
+url = "https://massimotessitori.altervista.org/sovietwarplanes/pages/i16/details/landinggear/landinggear.htm"
+
+[[source]]
+id = "S2"
+title = "ru.wikipedia, I-16 (Shassi section: 700x150, winch 44 turns, tail wheel on lower fork)"
+url = "https://ru.wikipedia.org/wiki/И-16"
+
+[[source]]
+id = "S3"
+title = "en.wikipedia, Polikarpov I-16 (triple strut, sliding rear strut, main strut shortens)"
+url = "https://en.wikipedia.org/wiki/Polikarpov_I-16"
+
+[[source]]
+id = "S4"
+title = "T. Miyama, I-16 undercarriage diagrams"
+url = "http://www5a.biglobe.ne.jp/~t_miyama/po16leg.html"

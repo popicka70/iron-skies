@@ -1,0 +1,32 @@
+aircraft = "a20g"
+[main]
+retracts = true
+motion = "aft"
+well = "nacelle"
+legs_per_side = 1
+wheels_per_side = 1
+track_m = 5.17
+tyre_diameter_m = 1.118
+actuator = "hydraulic"
+[third]
+kind = "nose"
+retracts = true
+motion = "aft"
+tyre_diameter_m = 0.66
+wheelbase_m = 4.16
+[confidence]
+motion = "low"
+track_m = "high"
+tyre_diameter_m = "high"
+actuator = "low"
+"third.motion" = "low"
+"third.tyre_diameter_m" = "high"
+"third.wheelbase_m" = "high"
+[[source]]
+id = "S1"
+title = "AN 01-40AL-2 Erection and Maintenance Instructions, A-20G, leading particulars"
+url = "https://paulbudzik.com/models/amt-a20-Havoc/a-20-havoc-tech-manual-info/Douglas-a-20-G-Havoc-Erection--Maintenance-manual.pdf"
+[[source]]
+id = "S2"
+title = "AN 01-40AL-2 figures 8 and 9 (front and side view with tyre sizes)"
+url = "https://paulbudzik.com/models/amt-a20-Havoc/a-20-havoc-tech-manual-info/Douglas-a-20-G-Havoc-Erection--Maintenance-manual.pdf"

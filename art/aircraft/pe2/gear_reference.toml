@@ -1,0 +1,71 @@
+aircraft = "pe2"
+
+[main]
+retracts = true
+motion = "aft"               # legs fold aft into the rear part of the engine nacelle
+well = "nacelle"
+legs_per_side = 2            # oleo + second near-parallel member (folding drag/side brace); wheel on a stub axle
+wheels_per_side = 1
+swing_deg = 90.0             # estimate
+wheel_twist_deg = 0.0        # estimate: wheel stays upright in the deep nacelle tail
+stowed = "flush"             # estimate: no source shows an exposed tyre
+track_m = 4.72
+tyre_diameter_m = 0.90       # 900 x 300
+tyre_width_m = 0.30
+actuator = "hydraulic"       # electro-hydraulic (electric pump); one source says electric actuators
+brace = "drag-folding"       # estimate: rear member folds; knee direction not found
+doors_on_leg = true          # flat blade door on the outboard side of each leg, seen in a front photo
+doors_on_airframe = true     # estimate: nacelle bay doors
+airframe_doors_closed_when_down = false  # estimate, not confirmed
+
+[third]
+kind = "tail"
+retracts = true              # retractable tail wheel; direction not found
+tyre_diameter_m = 0.32       # photo-scaled estimate, size not in any source
+wheelbase_m = 6.63
+doors = true                 # estimate
+
+[confidence]
+motion = "high"
+well = "high"
+legs_per_side = "medium"
+swing_deg = "low"
+wheel_twist_deg = "low"
+stowed = "low"
+track_m = "medium"
+tyre_diameter_m = "high"
+tyre_width_m = "high"
+actuator = "medium"
+brace = "low"
+doors_on_leg = "medium"
+doors_on_airframe = "low"
+airframe_doors_closed_when_down = "low"
+"third.retracts" = "high"
+"third.tyre_diameter_m" = "low"
+"third.wheelbase_m" = "medium"
+"third.doors" = "low"
+
+[[source]]
+id = "S1"
+title = "ru.wikipedia, Pe-2 (rear nacelle = gear bay, track 4.72 m, base 6.63 m)"
+url = "https://ru.wikipedia.org/wiki/Пе-2"
+
+[[source]]
+id = "S2"
+title = "EcuRed, Petlyakov Pe-2 (900 x 300 tyres)"
+url = "https://www.ecured.cu/Petlyakov_Pe-2"
+
+[[source]]
+id = "S3"
+title = "IL-2 Great Battles museum, Pe-2 ser.35 (hydraulic gear, electric pump; free tail wheel, no lock)"
+url = "https://il2sturmovik.com/museum/bombers/pe-2-ser35/"
+
+[[source]]
+id = "S4"
+title = "Wikimedia Commons, Pe-2FT at Muzeum Wojska Polskiego (gear-down photos)"
+url = "https://commons.wikimedia.org/wiki/Category:Petlyakov_Pe-2_at_the_Polish_Army_Museum"
+
+[[source]]
+id = "S5"
+title = "de.wikipedia, Petljakow Pe-2 (einziehbares Heckspornfahrwerk)"
+url = "https://de.wikipedia.org/wiki/Petljakow_Pe-2"

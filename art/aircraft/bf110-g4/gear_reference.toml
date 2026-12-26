@@ -1,0 +1,70 @@
+aircraft = "bf110-g4"
+
+[main]
+retracts = true
+motion = "aft"
+well = "nacelle"
+legs_per_side = 1
+wheels_per_side = 1
+swing_deg = 90.0
+wheel_twist_deg = 0.0
+stowed = "flush"
+track_m = 4.7
+tyre_diameter_m = 0.935
+tyre_width_m = 0.345
+actuator = "hydraulic"
+doors_on_leg = true
+
+[third]
+kind = "tail"
+retracts = false
+tyre_diameter_m = 0.40
+tyre_width_m = 0.15
+wheelbase_m = 7.8
+
+[confidence]
+motion = "medium"
+well = "high"
+legs_per_side = "high"
+swing_deg = "low"
+wheel_twist_deg = "low"
+stowed = "medium"
+track_m = "medium"
+tyre_diameter_m = "low"
+tyre_width_m = "low"
+actuator = "low"
+doors_on_leg = "low"
+"third.retracts" = "high"
+"third.tyre_diameter_m" = "low"
+"third.tyre_width_m" = "low"
+"third.wheelbase_m" = "medium"
+
+[[source]]
+id = "S1"
+title = "RAF Museum Hendon Bf 110 G-4/R6 W.Nr. 730301, Wikimedia Commons photo set"
+url = "https://commons.wikimedia.org/wiki/Category:Messerschmitt_Bf_110G_at_RAF_Museum_London"
+
+[[source]]
+id = "S2"
+title = "Naval Aviation News 1943, Messerschmitt Me 110C drawings (public domain)"
+url = "https://commons.wikimedia.org/wiki/File:Messerschmitt_Me_110C_drawings_1943.PNG"
+
+[[source]]
+id = "S3"
+title = "Polish Wikipedia, Messerschmitt Bf 110"
+url = "https://pl.wikipedia.org/wiki/Messerschmitt_Bf_110"
+
+[[source]]
+id = "S4"
+title = "English Wikipedia, Messerschmitt Bf 110"
+url = "https://en.wikipedia.org/wiki/Messerschmitt_Bf_110"
+
+[[source]]
+id = "S5"
+title = "IPMS Stockholm, Bf 110 G in detail"
+url = "https://ipmsstockholm.se/home/messerschmitt-bf-110-g-in-detail"
+
+[[source]]
+id = "S6"
+title = "IL-2 Great Battles museum, Bf 110 G-2"
+url = "https://il2sturmovik.com/museum/fighters/bf-110-g-2/"

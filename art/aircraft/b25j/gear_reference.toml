@@ -1,0 +1,54 @@
+aircraft = "b25j"
+[main]
+retracts = true
+motion = "aft"
+well = "nacelle"
+legs_per_side = 1
+wheels_per_side = 1
+wheel_twist_deg = 0.0
+track_m = 6.45
+tyre_diameter_m = 1.19
+tyre_width_m = 0.4
+actuator = "hydraulic"
+doors_on_airframe = true
+airframe_doors_closed_when_down = true
+[third]
+kind = "nose"
+retracts = true
+motion = "aft"
+wheel_twist_deg = 0.0
+tyre_diameter_m = 0.67
+tyre_width_m = 0.26
+wheelbase_m = 4.55
+doors = true
+doors_closed_when_down = true
+[confidence]
+motion = "high"
+wheel_twist_deg = "medium"
+track_m = "medium"
+tyre_diameter_m = "medium"
+tyre_width_m = "low"
+actuator = "high"
+airframe_doors_closed_when_down = "high"
+"third.motion" = "high"
+"third.wheel_twist_deg" = "low"
+"third.tyre_diameter_m" = "low"
+"third.tyre_width_m" = "low"
+"third.wheelbase_m" = "medium"
+"third.doors_closed_when_down" = "medium"
+[[source]]
+id = "S1"
+title = "AAF Pilot Training Manual for the B-25 Mitchell"
+url = "https://archive.org/details/50-11_202105"
+[[source]]
+id = "S2"
+title = "ww2aircraft.net B-25 gear and doors discussion (secondary)"
+url = "https://ww2aircraft.net/forum/threads/b-25j-mitchell-landing-gear.48018/"
+[[source]]
+id = "S3"
+title = "B-25J three-view line drawing (CC0), measured"
+url = "https://commons.wikimedia.org/wiki/File:North_American_B-25J_Mitchell_3-view_line_drawing.svg"
+[[source]]
+id = "S4"
+title = "ww2aircraft.net B-26 dimensions and diagrams thread (Goodyear 53005, 47 in)"
+url = "https://ww2aircraft.net/forum/threads/b-26-dimensions-diagrams-outdated.53719/page-2"

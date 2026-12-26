@@ -1,0 +1,54 @@
+aircraft = "hs129"
+
+[main]
+retracts = true
+motion = "aft"
+well = "nacelle"
+legs_per_side = 1
+wheels_per_side = 1
+swing_deg = 88.0
+wheel_twist_deg = 0.0
+stowed = "partly-exposed"
+track_m = 4.12
+tyre_diameter_m = 0.77
+tyre_width_m = 0.27
+actuator = "hydraulic"
+doors_on_airframe = true
+
+[third]
+kind = "tail"
+retracts = false
+
+[confidence]
+motion = "high"
+well = "high"
+legs_per_side = "high"
+swing_deg = "low"
+wheel_twist_deg = "low"
+stowed = "high"
+track_m = "medium"
+tyre_diameter_m = "medium"
+tyre_width_m = "medium"
+actuator = "high"
+doors_on_airframe = "low"
+"third.retracts" = "high"
+
+[[source]]
+id = "S1"
+title = "Russian Wikipedia, Henschel Hs 129 (Shassi section)"
+url = "https://ru.wikipedia.org/wiki/Henschel_Hs_129"
+
+[[source]]
+id = "S2"
+title = "WorldWarPhotos, Hs 129 B-2"
+url = "https://www.worldwarphotos.info/gallery/germany/aircrafts-2/hs_129"
+
+[[source]]
+id = "S3"
+title = "Hs 129 on tow, c. 1939, photo (Wikimedia Commons)"
+url = "https://commons.wikimedia.org/wiki/Category:Henschel_Hs_129B-1"
+
+[[source]]
+id = "S4"
+title = "IL-2 Great Battles museum, Hs 129 B-2"
+url = "https://il2sturmovik.com/museum/sturmoviks/hs-129-b-2"

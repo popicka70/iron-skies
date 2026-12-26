@@ -1,0 +1,50 @@
+aircraft = "p38j"
+[main]
+retracts = true
+motion = "aft"
+well = "boom"
+legs_per_side = 1
+wheels_per_side = 1
+wheel_twist_deg = 0.0
+stowed = "flush"
+track_m = 4.93
+tyre_diameter_m = 0.914
+actuator = "hydraulic"
+doors_on_airframe = true
+airframe_doors_closed_when_down = false
+[third]
+kind = "nose"
+retracts = true
+motion = "aft"
+stowed = "flush"
+tyre_diameter_m = 0.686
+wheelbase_m = 3.2
+doors = true
+doors_closed_when_down = false
+[confidence]
+track_m = "medium"
+motion = "medium"
+wheel_twist_deg = "low"
+stowed = "low"
+tyre_diameter_m = "low"
+airframe_doors_closed_when_down = "high"
+"third.motion" = "medium"
+"third.tyre_diameter_m" = "low"
+"third.wheelbase_m" = "medium"
+"third.doors_closed_when_down" = "low"
+[[source]]
+id = "S1"
+title = "AAF Pilot Training Manual for the P-38"
+url = "https://archive.org/details/PilotTrainingManualP38"
+[[source]]
+id = "S2"
+title = "P-38F three-view line drawing (CC0), measured"
+url = "https://commons.wikimedia.org/wiki/File:Lockheed_P-38_Lightning_3-view.svg"
+[[source]]
+id = "S3"
+title = "Warbird Information Exchange: P-38 main gear retraction thread (secondary)"
+url = "https://warbirdinformationexchange.org/phpBB3/viewtopic.php?f=3&t=54820"
+[[source]]
+id = "S4"
+title = "Warbird Information Exchange: P-38 tyre sizes (secondary)"
+url = "https://warbirdinformationexchange.org/phpBB3/viewtopic.php?p=331667"

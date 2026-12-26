@@ -1,0 +1,62 @@
+aircraft = "yak1"
+
+[main]
+retracts = true
+motion = "inward"            # legs fold into the wing nose toward the fuselage
+well = "wing"
+legs_per_side = 1            # oleo + folding side brace
+wheels_per_side = 1          # half fork, cantilever axle
+swing_deg = 85.0             # estimate (repo spec 0121 uses 84)
+wheel_twist_deg = 0.0        # rigid swing, no extra twist found
+stowed = "flush"             # leg door + wheel door close the cut-out; tyre bulge not documented
+tyre_diameter_m = 0.60       # 600 x 180
+tyre_width_m = 0.18
+actuator = "pneumatic"       # air cylinders fold the braces
+brace = "side-folding"       # folding side brace (podkos); knee direction not found
+doors_on_leg = true          # leg door and wheel door ride with the leg
+doors_on_airframe = false    # third wing door only on plant 301 / first 292 aircraft
+airframe_doors_closed_when_down = false
+
+[third]
+kind = "tail"
+retracts = true              # real Yak-1B (and 301 / 292 early / series 87+); owner decision: stays down in the game
+motion = "aft"               # estimate for Yak-1; Yak-9 sources say "aft in flight direction"
+tyre_diameter_m = 0.255      # 255 x 110
+tyre_width_m = 0.11
+doors = true                 # front door closed by the shock absorber, side doors by the wheel
+doors_closed_when_down = false  # estimate
+
+[confidence]
+motion = "high"
+well = "high"
+swing_deg = "low"
+wheel_twist_deg = "low"
+stowed = "medium"
+tyre_diameter_m = "high"
+tyre_width_m = "high"
+actuator = "high"
+brace = "high"
+doors_on_leg = "high"
+doors_on_airframe = "medium"
+airframe_doors_closed_when_down = "low"
+"third.retracts" = "medium"
+"third.motion" = "low"
+"third.tyre_diameter_m" = "high"
+"third.tyre_width_m" = "high"
+"third.doors" = "medium"
+"third.doors_closed_when_down" = "low"
+
+[[source]]
+id = "S1"
+title = "airwar.ru, Yak-1 technical description (undercarriage, tail support)"
+url = "https://www.airwar.ru/enc/fww2/yak1.html"
+
+[[source]]
+id = "S2"
+title = "IL-2 Great Battles museum, Yak-1B ser.127 (retractable tail wheel)"
+url = "https://il2sturmovik.com/museum/fighters/yak-1b-ser127/"
+
+[[source]]
+id = "S3"
+title = "ru.wikipedia, Yak-9 (legs fold into the wing nose toward the axis; tail strut retracts aft)"
+url = "https://ru.wikipedia.org/wiki/Як-9"
