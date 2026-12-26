@@ -46,6 +46,7 @@ from aircraft_common import (
     tube_from_points,
     uv_unwrap_all,
 )
+from skin_closure import close_skin  # noqa: E402
 from aircraft_paint import atlas_unwrap, bake_atlas_ao, textured_objects
 
 ID = "b24j"
@@ -2277,6 +2278,7 @@ def main():
     )
     bpy.context.preferences.filepaths.save_version = 0
     if os.getenv("NO_SAVE_BLEND") != "1":
+        close_skin()  # spec 0119: nothing see-through where the game culls back faces
         bpy.ops.wm.save_as_mainfile(filepath=blend_path)
         print(f"Wrote {blend_path}")
     glb_path = str(model / f"{ID}_lod0.glb")

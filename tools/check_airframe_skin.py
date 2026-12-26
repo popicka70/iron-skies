@@ -31,6 +31,12 @@ AIRCRAFT = ROOT / "game/assets/aircraft"
 SCALE = 80  # pixels per metre
 MIN_PATCH_CM2 = 80.0
 LIMITS_CM2 = {a: 150.0 for a in ("la5fn", "yak3", "yak9", "il2m3", "pe2", "p39q")}
+# Closed by tools/blender/skin_closure.py: no patch at all.
+LIMITS_CM2 |= dict.fromkeys((
+    "b24j", "bf109-g6", "fw190-a8", "fw190-d9", "he111-h16", "hs129", "hurricane-mk2b", "i16", "il4", "ju52-3m",
+    "ju87d", "lancaster-b1", "mosquito-fb6", "p47b", "p47d-25", "p51d-25", "tempest-v", "typhoon-1b",
+    "wellington-bx",
+), MIN_PATCH_CM2)
 SKIP = ("Needle", "Cockpit", "Fallback", "Propeller", "Prop")
 DTYPE = {5121: np.uint8, 5123: np.uint16, 5125: np.uint32, 5126: np.float32}
 WIDTH = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4}
@@ -95,16 +101,14 @@ def _core(mask: np.ndarray) -> np.ndarray:
     return c
 
 
-def scan(job: tuple[str, str]) -> list[tuple[str, str, float, str]]:
-    """(view, kind, area cm2, where) for every patch over MIN_PATCH_CM2."""
-    path, view = job
-    tri, culled, names = load(Path(path))
+def draw(tri: np.ndarray, view: str, scale: float = SCALE) -> tuple[np.ndarray, np.ndarray]:
+    """Index of the nearest triangle per pixel (-1: none), and per triangle whether it faces the viewer."""
     ax, ay, az, sign = VIEWS[view]
-    normal = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])[:, az] * sign
+    front = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])[:, az] * sign >= 0
     lo = tri.min((0, 1))
     hi = tri.max((0, 1))
-    w, h = (int((hi[a] - lo[a]) * SCALE) + 12 for a in (ax, ay))
-    px = np.stack([(tri[:, :, ax] - lo[ax]) * SCALE + 5, (tri[:, :, ay] - lo[ay]) * SCALE + 5], -1)
+    w, h = (int((hi[a] - lo[a]) * scale) + 12 for a in (ax, ay))
+    px = np.stack([(tri[:, :, ax] - lo[ax]) * scale + 5, (tri[:, :, ay] - lo[ay]) * scale + 5], -1)
     depth = tri[:, :, az] * sign
     zbuf = np.full((h, w), -1e9)
     face = np.full((h, w), -1)
@@ -118,12 +122,24 @@ def scan(job: tuple[str, str]) -> list[tuple[str, str, float, str]]:
         u = ((b[1] - c[1]) * (gx - c[0]) + (c[0] - b[0]) * (gy - c[1])) / d
         v = ((c[1] - a[1]) * (gx - c[0]) + (a[0] - c[0]) * (gy - c[1])) / d
         z = u * depth[i, 0] + v * depth[i, 1] + (1 - u - v) * depth[i, 2]
-        ok = (u >= 0) & (v >= 0) & (u + v <= 1) & (z > zbuf[gy, gx] + 1e-4)
+        inside = (u >= 0) & (v >= 0) & (u + v <= 1)
+        old = zbuf[gy, gx]
+        ok = inside & (z > old + 1e-4)
+        if front[i]:  # of two coincident surfaces the game draws the one that faces the viewer
+            ok |= inside & (z > old - 1e-4) & ~front[face[gy, gx]]
         zbuf[gy[ok], gx[ok]] = z[ok]
         face[gy[ok], gx[ok]] = i
+    return face, front
 
+
+def find_patches(tri: np.ndarray, culled: np.ndarray, names: np.ndarray, view: str, min_cm2: float = MIN_PATCH_CM2,
+                 drawn: tuple[np.ndarray, np.ndarray] | None = None) -> list[tuple[str, float, str, np.ndarray, np.ndarray]]:
+    """(kind, area cm2, where, triangles seen, box) for every patch of at least ``min_cm2``."""
+    ax, ay, _, _ = VIEWS[view]
+    face, front = drawn or draw(tri, view)
+    lo = tri.min((0, 1))
     seen = face >= 0
-    found: list[tuple[str, str, float, str]] = []
+    found: list[tuple[str, float, str, np.ndarray, np.ndarray]] = []
 
     def patches(mask: np.ndarray, kind: str) -> None:
         img = Image.fromarray(np.where(mask, 255, 0).astype(np.uint8))
@@ -134,15 +150,17 @@ def scan(job: tuple[str, str]) -> list[tuple[str, str, float, str]]:
             blob = np.asarray(img) == 77
             img.paste(0, (0, 0), Image.fromarray(blob))
             area = blob.sum() / SCALE ** 2 * 1e4
-            if area < MIN_PATCH_CM2:
+            if area < min_cm2:
                 continue
             ys, xs = np.nonzero(blob)
-            owner = "" if kind == "hole" else " " + ",".join(sorted(set(names[face[ys, xs]])))
-            axes = "xyz"
-            found.append((view, kind, area, f"{axes[ax]}[{(xs.min() - 5) / SCALE + lo[ax]:.2f},{(xs.max() - 5) / SCALE + lo[ax]:.2f}] "
-                                            f"{axes[ay]}[{(ys.min() - 5) / SCALE + lo[ay]:.2f},{(ys.max() - 5) / SCALE + lo[ay]:.2f}]{owner}"))
+            faces = np.unique(face[ys, xs]) if kind != "hole" else np.empty(0, int)
+            owner = "" if kind == "hole" else " " + ",".join(sorted(set(names[faces])))
+            box = np.array([[xs.min(), xs.max()], [ys.min(), ys.max()]]) - 5.0
+            box = box / SCALE + [[lo[ax]], [lo[ay]]]
+            where = " ".join(f"{'xyz'[a]}[{p:.2f},{q:.2f}]" for a, (p, q) in zip((ax, ay), box))
+            found.append((kind, area, where + owner, faces, box))
 
-    patches(seen & culled[np.maximum(face, 0)] & (normal[np.maximum(face, 0)] < 0), "inside-out")
+    patches(seen & culled[np.maximum(face, 0)] & ~front[np.maximum(face, 0)], "inside-out")
     if view == "port":
         img = Image.fromarray(np.where(seen, 0, 255).astype(np.uint8)).copy()
         ImageDraw.floodfill(img, (0, 0), 0)
@@ -153,7 +171,14 @@ def scan(job: tuple[str, str]) -> list[tuple[str, str, float, str]]:
         above = np.maximum.accumulate(hull, axis=0)
         below = np.maximum.accumulate(hull[::-1], axis=0)[::-1]
         patches((np.array(img) == 255) & above & below, "hole")
-    return sorted(found, key=lambda f: -f[2])
+    return found
+
+
+def scan(job: tuple[str, str]) -> list[tuple[str, str, float, str]]:
+    """(view, kind, area cm2, where) for every patch over MIN_PATCH_CM2."""
+    path, view = job
+    found = find_patches(*load(Path(path)), view)
+    return sorted(((view, kind, area, where) for kind, area, where, *_ in found), key=lambda f: -f[2])
 
 
 def main() -> int:

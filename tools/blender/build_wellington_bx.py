@@ -29,6 +29,7 @@ from mathutils.bvhtree import BVHTree
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from aircraft_common import loft  # noqa: E402
+from skin_closure import close_skin  # noqa: E402
 from hinged_surface import (  # noqa: E402
     chord_fraction_hinge,
     fit_line,
@@ -859,6 +860,7 @@ def update_turrets_from_blend() -> None:
     }
     if bpy.data.objects.get("ExteriorHideCap_tail") is None:
         articulate_exterior_turrets(col_ext, mats)
+    close_skin()  # spec 0119: nothing see-through where the game culls back faces
     bpy.ops.wm.save_as_mainfile(filepath=OUT_BLEND)
     export_aircraft_glb(OUT_GLB)
     tris = sum(len(o.data.polygons) for o in bpy.data.objects if o.type == "MESH")
@@ -1448,6 +1450,7 @@ def main() -> None:
     add_needle_stubs(col_cock, mats, origin=(0.0, 6.40, 0.18))
 
     os.makedirs(os.path.dirname(OUT_BLEND), exist_ok=True)
+    close_skin()  # spec 0119: nothing see-through where the game culls back faces
     bpy.ops.wm.save_as_mainfile(filepath=OUT_BLEND)
     export_aircraft_glb(OUT_GLB)
 

@@ -46,6 +46,7 @@ from aircraft_common import (  # noqa: E402
     new_collection,
     reset_scene,
 )
+from skin_closure import close_skin  # noqa: E402
 from aircraft_paint import atlas_unwrap, bake_atlas_ao, textured_objects  # noqa: E402
 
 # ---------------------------------------------------------------------------
@@ -2253,6 +2254,7 @@ def update_turrets_from_blend():
     exterior = bpy.data.collections.get("EXTERIOR") or bpy.context.scene.collection
     articulate_exterior_turrets(exterior)
     bpy.context.preferences.filepaths.save_version = 0
+    close_skin()  # spec 0119: nothing see-through where the game culls back faces
     bpy.ops.wm.save_as_mainfile(filepath=blend_path)
     objects = collection_objects(exterior)
     export_glb(glb_path, objects)
@@ -2341,6 +2343,7 @@ def main():
     )
     bpy.context.preferences.filepaths.save_version = 0
     blend_path = str(source_dir / f"{ID}.blend")
+    close_skin()  # spec 0119: nothing see-through where the game culls back faces
     bpy.ops.wm.save_as_mainfile(filepath=blend_path)
     glb_path = str(model / f"{ID}_lod0.glb")
     export_glb(glb_path, objects)
