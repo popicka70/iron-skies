@@ -23,8 +23,7 @@ import sys
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
-import numpy as np
-from PIL import Image, ImageDraw
+import numpy as np  # no Pillow: skin_closure.py imports this file inside Blender, whose Python has none
 
 ROOT = Path(__file__).resolve().parents[1]
 AIRCRAFT = ROOT / "game/assets/aircraft"
@@ -134,6 +133,30 @@ def draw(tri: np.ndarray, view: str, scale: float = SCALE) -> tuple[np.ndarray, 
     return face, front
 
 
+def _regions(mask: np.ndarray) -> np.ndarray:
+    """Number (from 1) of the 4-connected region of every set pixel; 0 where the mask is not set."""
+    label = np.zeros(mask.shape, int)
+    parent = [0]
+
+    def root(i: int) -> int:
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+
+    for y, row in enumerate(mask):
+        edges = np.flatnonzero(np.diff(np.concatenate(([0], row.astype(np.int8), [0]))))
+        for x0, x1 in edges.reshape(-1, 2):
+            touching = {root(i) for i in np.unique(label[y - 1, x0:x1]) if i} if y else set()
+            own = min(touching, default=len(parent))
+            if own == len(parent):
+                parent.append(own)
+            for i in touching:
+                parent[i] = own
+            label[y, x0:x1] = own
+    return np.array([root(i) for i in range(len(parent))])[label]
+
+
 def find_patches(tri: np.ndarray, culled: np.ndarray, names: np.ndarray, view: str, min_cm2: float = MIN_PATCH_CM2,
                  drawn: tuple[np.ndarray, np.ndarray] | None = None) -> list[tuple[str, float, str, np.ndarray, np.ndarray]]:
     """(kind, area cm2, where, triangles seen, box) for every patch of at least ``min_cm2``."""
@@ -144,13 +167,9 @@ def find_patches(tri: np.ndarray, culled: np.ndarray, names: np.ndarray, view: s
     found: list[tuple[str, float, str, np.ndarray, np.ndarray]] = []
 
     def patches(mask: np.ndarray, kind: str) -> None:
-        img = Image.fromarray(np.where(mask, 255, 0).astype(np.uint8))
-        for y, x in np.argwhere(_core(mask)):
-            if img.getpixel((int(x), int(y))) != 255:
-                continue
-            ImageDraw.floodfill(img, (int(x), int(y)), 77)
-            blob = np.asarray(img) == 77
-            img.paste(0, (0, 0), Image.fromarray(blob))
+        region = _regions(mask)
+        for number in dict.fromkeys(region[_core(mask)].tolist()):
+            blob = region == number
             area = blob.sum() / SCALE ** 2 * 1e4
             if area < min_cm2:
                 continue
@@ -164,15 +183,14 @@ def find_patches(tri: np.ndarray, culled: np.ndarray, names: np.ndarray, view: s
 
     patches(seen & culled[np.maximum(face, 0)] & ~front[np.maximum(face, 0)], "inside-out")
     if view == "port":
-        img = Image.fromarray(np.where(seen, 0, 255).astype(np.uint8)).copy()
-        ImageDraw.floodfill(img, (0, 0), 0)
+        background = _regions(~seen)
         # Gear, mast wire and tailplane can enclose real background; only gaps inside the hull count.
         hull = np.zeros_like(seen)
         body = np.array(["Fuselage" in n for n in names])
         hull |= seen & body[np.maximum(face, 0)]
         above = np.maximum.accumulate(hull, axis=0)
         below = np.maximum.accumulate(hull[::-1], axis=0)[::-1]
-        patches((np.array(img) == 255) & above & below, "hole")
+        patches(~seen & (background != background[0, 0]) & above & below, "hole")
     return found
 
 
