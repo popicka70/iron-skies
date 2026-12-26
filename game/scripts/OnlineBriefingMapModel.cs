@@ -225,7 +225,7 @@ internal sealed partial class OnlineBriefingMapCanvas : Control
         for (int i = 0; i < _model.Objectives.DynamicTasks.Count; i++)
         {
             OnlineDynamicTaskSlot t = _model.Objectives.DynamicTasks[i];
-            if ((OnlineTaskStatus)t.Status != OnlineTaskStatus.Active) continue;
+            if ((OnlineTaskStatus)t.Status != OnlineTaskStatus.Active && !t.RevealedByRecon) continue;
             Vector2 p = _model.Project(t.Lat, t.Lon, Size);
             float r = Math.Clamp(_model.RadiusKmToPixels(Math.Max(0.5, t.RadiusM * 0.001), Size), 10.0f, 72.0f);
             bool recon = (OnlineTaskKind)t.Kind == OnlineTaskKind.AerialRecon;
@@ -635,7 +635,7 @@ public sealed class OnlineBriefingMapModel
         for (int i = 0; i < Objectives.DynamicTasks.Count; i++)
         {
             OnlineDynamicTaskSlot t = Objectives.DynamicTasks[i];
-            if ((OnlineTaskStatus)t.Status != OnlineTaskStatus.Active) continue;
+            if ((OnlineTaskStatus)t.Status != OnlineTaskStatus.Active && !t.RevealedByRecon) continue;
             float distSq = Project(t.Lat, t.Lon, canvasSize).DistanceSquaredTo(point);
             if (distSq <= bestDistSq) { bestDistSq = distSq; bestIndex = i; }
         }

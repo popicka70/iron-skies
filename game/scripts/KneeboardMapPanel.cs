@@ -688,7 +688,7 @@ public sealed partial class KneeboardMapPanel : Control
             for (int i = 0; i < _onlineDynamicTasks.Count; i++)
             {
                 OnlineDynamicTaskSlot t = _onlineDynamicTasks[i];
-                if ((OnlineTaskStatus)t.Status != OnlineTaskStatus.Active
+                if (((OnlineTaskStatus)t.Status != OnlineTaskStatus.Active && !t.RevealedByRecon)
                     || !TryProjectOnlineGeo(t.Lat, t.Lon, in player, halfExtentM, cosLat, out Vector2 p, 42.0f)) continue;
                 float r = Math.Clamp((float)(Math.Max(500.0, t.RadiusM) / (halfExtentM * 2.0) * ChartSize), 8.0f, ChartSize * 0.36f);
                 Color col = t.RevealedByRecon ? reconCol : ((OnlineTaskKind)t.Kind == OnlineTaskKind.AerialRecon ? bomberCol : friendlyCol);
