@@ -58,7 +58,7 @@ from hinged_surface import (  # noqa: E402
     godot_axis,
     rebuild_trailing_surface,
 )
-from exterior_hide_cap import hang_ventral_parts  # noqa: E402
+from exterior_hide_cap import hang_parts  # noqa: E402
 from wave3_builder_lib import (  # noqa: E402
     add_fallback_floor,
     add_needle_stubs,
@@ -1950,7 +1950,7 @@ def main() -> None:
         if obj is not None and obj.parent is not ci:
             obj.parent = ci
             obj.matrix_parent_inverse = ci_inv
-    hang_ventral_parts("il4")
+    hang_parts("il4")
 
     # Apply rotation/scale on non-empty root meshes so Gallery AABB stays exact
     bpy.context.view_layer.update()

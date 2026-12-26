@@ -97,8 +97,18 @@ P0 looks broken at chase distance, P1 is recognisably the wrong shape, P2 is det
 - Not reviewed: damage states, cockpits against references. Retracted gear was only looked at on the
   aircraft whose gear changed.
 - The Pe-2 main gear length is an estimate from photographs (+0.30 m, within 0.10 m).
-- Nose, dorsal and waist stations are not judged yet: `tools/check_station_arcs.py --verbose` lists what
-  hides the target there. No reference gives the real firing arc of the He 111 and Ju 88 ventral mounts,
+- Gunner stations whose view is still blocked (`tools/check_station_arcs.py --verbose`, judged 2026-12-26):
+  - The kit's seat back, once the guns rise: `lancaster-b1` nose, mid-upper and tail, `wellington-bx` nose
+    and tail, `halifax-b3` dorsal and tail, `b17g` top and tail. Pass `seat_parent` as `a20g` and `b26b` do.
+    The tail and nose turrets also have a sill in the way below about -25 deg, `b24j` nose and tail too.
+  - `ju87d` rear: the static outside gun and mount fill the view at 60 of 62 aims. `b24j` nose: a dark part
+    of the bombardier's nose at 70 deg. Both models are being changed by the fleet skin work.
+  - Smaller: a bar before the sight on `tu2` dorsal aft, the outside gun ring on `pe2` and `il4` dorsal.
+  - The noses of `b17g`, `b25j`, `b26b`, `he111-h16`, `il4` and `halifax-b3` show thin frames only. Waist guns
+    are judged from the numbers: mostly the aircraft's own flaps and wing. The `he111-h16` waist mounts
+    have no occlusion cones, so they may fire through their own flaps.
+- The Ju 88 nose mount pivots 0.77 m below the outside nose gun (`gunners.json` z 0.13, model 0.90).
+- No reference gives the real firing arc of the He 111 and Ju 88 ventral mounts,
   so the arcs in `gunners.json` stay as they were.
 - Small parts still missing: P-39Q belly shutters, inner wheel doors and aerial wire; Yak-3 cowl and
   belly blisters and wing-root trailing fillet. The Yak-3 wing sits 0.07 to 0.13 m high.
@@ -116,3 +126,4 @@ P0 looks broken at chase distance, P1 is recognisably the wrong shape, P2 is det
 - 2026-12-26: Pe-2 ventral station fixed: the exterior bulkhead and static gun in front of the gunner hang under `ExteriorHideCap_ventral`, the bay is open at the hatch. Blocked aims 61 of 61 before, 0 after ([captures](../media/aircraft/pe2-ventral-view/before-after.jpg)). New check `tools/check_station_arcs.py`.
 - 2026-12-26: Ventral stations of `tu2`, `il4`, `he111-h16` and `ju88-a4` opened. Blocked aims before and after: 62 to 0, 47 to 0, 41 to 0 and 43 to 1 of 62; the last one is the Ju 88's real belly aerial mast. On `tu2` and `il4` the bulkheads and the static gun hang under `ExteriorHideCap_ventral` (`tools/blender/exterior_hide_cap.py`); on the two German aircraft the bay ceiling stood below the eye once the gun pointed down ([captures](../media/aircraft/ventral-arcs/before-after.jpg)). `check_station_arcs.py` now judges with the tail wheel up, as in flight.
 - 2026-12-26: Merged `main` with the phase 2 aircraft. The new projectile mass test found the PE7 fault on `tu2` too (`projectileMass` on both wing cannons, so weightless shells); corrected to `projectileMassKg`.
+- 2026-12-26: Dorsal turrets of `a20g`, `b25j` and `b26b` and the nose and both dorsal stations of `ju88-a4` opened ([captures](../media/aircraft/station-arcs/before-after.jpg)). Blocked aims before and after, the turret's own parts counted: `a20g` 50 to 7 of 59, `b25j` 36 to 2 of 63, `b26b` 48 to 7 of 61, Ju 88 nose 31 to 25 of 63 and each dorsal 24 to 6 of 61; what is left is the aircraft's tail, propeller and thin frames. The turret collar was a solid disc and the seat back stood before the eye once the guns rose; on the Ju 88 it was the cabin liner and the cabin belly. The outside models are unchanged triangle for triangle. `check_station_arcs.py` now also tests parts that turn with the turret, which showed the same seat fault on the Lancaster, Wellington, Halifax and B-17.

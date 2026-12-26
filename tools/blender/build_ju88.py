@@ -63,6 +63,7 @@ from aircraft_blueprint import (  # noqa: E402
     smooth,
     span_stations,
 )
+from exterior_hide_cap import hang_parts  # noqa: E402
 from aircraft_common import (  # noqa: E402
     airfoil_loop,
     attach_occlusion,
@@ -2425,6 +2426,7 @@ def main():
             bm_keep.free()
             bpy.data.objects.remove(dup, do_unlink=True)
 
+    hang_parts(ID)
     objects = collection_objects(exterior)
 
     scene = bpy.context.scene

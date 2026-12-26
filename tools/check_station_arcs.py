@@ -5,7 +5,7 @@
 passed the Pe-2 while a bulkhead of the *exterior* model closed the ventral hatch. This check moves
 the gun over its arc and casts the line of sight from ``EyeTrack_<id>`` against the station and
 against the LOD0 parts that the game still draws there. As in the game, back faces of ``airframe``
-are culled and ``ExteriorHideCap/TurretYaw/TurretPitch_<id>`` are hidden. The aircraft is judged in
+are culled and ``ExteriorHideCap/TurretYaw/TurretPitch_<id>`` and ``GunnerHead_<id>`` are hidden. The aircraft is judged in
 flight: a tail wheel that retracts is not there. Aims inside an occlusion cone are skipped, because the
 gun does not fire there.
 
@@ -37,6 +37,13 @@ LIMITS = {
     ("il4", "ventral"): 0.0,
     ("he111-h16", "ventral"): 0.0,
     ("ju88-a4", "ventral"): 0.02,  # one aim of 62 crosses the belly aerial mast, 28 mm wide, 2.1 m behind the eye
+    # What is left here is the aircraft's own tail, propeller and thin frames, seen in game (spec 0119).
+    ("a20g", "dorsal"): 0.12,
+    ("b25j", "top"): 0.04,
+    ("b26b", "top"): 0.12,
+    ("ju88-a4", "nose"): 0.40,  # the lens collar and glazing bars, each 24-30 mm wide
+    ("ju88-a4", "dorsal_l"): 0.10,
+    ("ju88-a4", "dorsal_r"): 0.10,
 }
 TAIL_LEG_STAYS_OUT = {"bf110-g4"}  # ResolveGearKinematics: the leg does not vanish when it is up
 AZ_STEPS, EL_STEPS = 9, 7
@@ -71,6 +78,15 @@ def tail_leg_vanishes(aircraft: str) -> bool:
     return len(legs) > 2 and legs[2].get("retractable", True) and aircraft not in TAIL_LEG_STAYS_OUT
 
 
+def nearest(parts: list[tuple[str, np.ndarray]], origin: np.ndarray, direction: np.ndarray) -> tuple[float, str | None]:
+    best, name = FAR_M, None
+    for part, tris in parts:
+        t = crew.raycast_triangles_closest(origin, direction, tris, NEAR_M, best)
+        if t is not None:
+            best, name = t, part
+    return best, name
+
+
 def blocked_aims(stations: crew.GlbScene, exterior: crew.GlbScene, mount: dict,
                  tail_leg_up: bool = False) -> tuple[int, Counter]:
     """Number of aims tested, and what blocks the blocked ones."""
@@ -79,10 +95,12 @@ def blocked_aims(stations: crew.GlbScene, exterior: crew.GlbScene, mount: dict,
                         (f"Station_{sid}_Root", f"TurretPitch_{sid}", f"EyeTrack_{sid}"))
     if root is None or pitch is None or eye is None:
         return 0, Counter()
-    moving = stations.subtree_nodes(stations.first_node(f"TurretYaw_{sid}") or pitch)
-    fixed = stations.subtree_nodes(root) - moving
+    with_gun = stations.subtree_nodes(pitch)
+    yaw = stations.first_node(f"TurretYaw_{sid}")
+    turning = stations.subtree_nodes(yaw) - with_gun if yaw is not None else set()
+    fixed = stations.subtree_nodes(root) - turning - with_gun
     hidden: set[int] = set()
-    for prefix in ("ExteriorHideCap_", "ExteriorTurretYaw_", "ExteriorTurretPitch_"):
+    for prefix in ("ExteriorHideCap_", "ExteriorTurretYaw_", "ExteriorTurretPitch_", "GunnerHead_"):
         for n in exterior.name_to_indices.get(prefix + sid, []):
             hidden |= exterior.subtree_nodes(n)
     if tail_leg_up:
@@ -95,11 +113,21 @@ def blocked_aims(stations: crew.GlbScene, exterior: crew.GlbScene, mount: dict,
     pivot = stations.world_mats[pitch][:3, 3]
     eye_local = (np.linalg.inv(stations.world_mats[pitch]) @ stations.world_mats[eye][:, 3])[:3]
     aims = arc_aims(mount)
+    # Seat, sill and ammunition boxes turn with the turret but do not rise with the gun: cast in its frame.
+    turret: dict[float, tuple[float, str | None]] = {}
+    if turning:
+        to_yaw = np.linalg.inv(stations.world_mats[yaw])
+        carried = [(c.node_name, c.tris @ to_yaw[:3, :3].T + to_yaw[:3, 3])
+                   for c in stations.opaque_chunks if c.node_idx in turning]
+        yaw_pivot = (to_yaw @ stations.world_mats[pitch])[:3, 3]
+        for el in {el for _, el in aims}:
+            rot = aim_rotation(0.0, el)
+            turret[el] = nearest(carried, yaw_pivot + rot @ eye_local, rot @ np.array([0.0, 0.0, -1.0]))
     hits: Counter = Counter()
     for az, el in aims:
         rot = aim_rotation(az, el)
         origin, direction = pivot + rot @ eye_local, rot @ np.array([0.0, 0.0, -1.0])
-        best, name = FAR_M, None
+        best, name = turret.get(el, (FAR_M, None))
         for part, tris, culled in parts:
             t = crew.raycast_triangles_closest(
                 origin, direction, front_facing(tris, direction) if culled else tris, NEAR_M, best)

@@ -44,7 +44,9 @@ def wall(facing_eye: bool) -> np.ndarray:
 class StationArcTests(unittest.TestCase):
     def blocked(self, wall_node: int, material: str, facing_eye: bool = True, tail_leg_up: bool = False) -> int:
         exterior = scene([("Hull", [], (0, 0, 0)), ("ExteriorHideCap_ventral", [2], (0, 0, 0)),
-                          ("Plug", [], (0, 0, 0)), ("GearTail", [], (0, 0, 0))], [(wall_node, material, wall(facing_eye))])
+                          ("Plug", [], (0, 0, 0)), ("GearTail", [], (0, 0, 0)),
+                          ("GunnerHead_ventral", [5], (0, 0, 0)), ("GunnerHead_nose", [6], (0, 0, 0)),
+                          ("SharedLiner", [], (0, 0, 0))], [(wall_node, material, wall(facing_eye))])
         tested, hits = arcs.blocked_aims(station(), exterior, MOUNT, tail_leg_up)
         self.assertEqual(tested, arcs.AZ_STEPS * arcs.EL_STEPS)
         return sum(hits.values())
@@ -54,6 +56,25 @@ class StationArcTests(unittest.TestCase):
 
     def test_parts_under_the_hide_cap_do_not_block(self) -> None:
         self.assertEqual(self.blocked(2, "cabin_dark"), 0)
+
+    def test_a_part_shared_by_two_gunners_does_not_block(self) -> None:
+        self.assertEqual(self.blocked(6, "cabin_dark"), 0)
+
+    def test_a_seat_that_turns_with_the_turret_blocks_the_raised_gun(self) -> None:
+        # A plate 0.3 m behind the pivot, top edge below the resting eye: in view only when the gun rises.
+        a, b, c = (-5.0, -5.0, 0.3), (5.0, -5.0, 0.3), (0.0, 0.0, 0.3)
+        plate = np.array([[a, b, c]])
+        nodes = [("Station_ventral_Root", [1], (0, 0, 0)), ("TurretYaw_ventral", [2, 4], (0, 0, 0)),
+                 ("TurretPitch_ventral", [3, 5], (0, 0, 0)), ("EyeTrack_ventral", [], (0, 0.1, 0.5)),
+                 ("Seat", [], (0, 0, 0)), ("SwingingSeat", [], (0, 0, 0))]
+        mount = {"name": "ventral", "azimuth": [-90, 90], "elevation": [0, 60]}
+        nothing = scene([("Hull", [], (0, 0, 0))], [])
+        _, hits = arcs.blocked_aims(scene(nodes, [(4, "canvas", plate)]), nothing, mount)
+        self.assertGreater(hits["Seat"], 0)
+        self.assertEqual(hits["Seat"] % arcs.AZ_STEPS, 0)
+        self.assertLess(hits["Seat"], arcs.AZ_STEPS * arcs.EL_STEPS)
+        _, hits = arcs.blocked_aims(scene(nodes, [(5, "canvas", plate)]), nothing, mount)
+        self.assertEqual(sum(hits.values()), 0)
 
     def test_only_front_faces_of_the_skin_block(self) -> None:
         self.assertEqual(self.blocked(0, "airframe", facing_eye=False), 0)
@@ -79,6 +100,16 @@ class StationArcTests(unittest.TestCase):
                 tested, hits = rows["ventral"]
                 self.assertGreater(tested, 50)
                 self.assertEqual(sum(hits.values()), 0, hits)
+
+    def test_turret_collar_and_cabin_liner_are_out_of_the_view(self) -> None:
+        for aircraft, stations in {"a20g": ("dorsal",), "b25j": ("top",), "b26b": ("top",),
+                                   "ju88-a4": ("nose", "dorsal_l", "dorsal_r")}.items():
+            rows = {sid: (tested, hits) for _, sid, tested, hits in arcs.check(aircraft)}
+            for station in stations:
+                with self.subTest(aircraft=aircraft, station=station):
+                    tested, hits = rows[station]
+                    self.assertLessEqual(sum(hits.values()) / tested, arcs.LIMITS[(aircraft, station)], hits)
+                    self.assertFalse({"ExteriorMetalStrut", "ExteriorSkin", "CabinLiner"} & set(hits), hits)
 
 
 if __name__ == "__main__":

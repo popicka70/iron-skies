@@ -54,7 +54,7 @@ from hinged_surface import (  # noqa: E402
     godot_axis,
     rebuild_trailing_surface,
 )
-from exterior_hide_cap import hang_ventral_parts  # noqa: E402
+from exterior_hide_cap import hang_parts  # noqa: E402
 from wave3_builder_lib import (  # noqa: E402
     add_fallback_floor,
     add_needle_stubs,
@@ -1442,7 +1442,7 @@ def main() -> None:
     add_fallback_floor(col_cock, mats, center=(0.0, 2.22, 0.18), size=(0.66, 1.44, 0.03))
     add_needle_stubs(col_cock, mats, origin=(0.0, 2.72, 0.68))
     fix_cockpit_visibility_and_mast()
-    hang_ventral_parts("tu2")
+    hang_parts("tu2")
 
     bpy.context.view_layer.update()
     for o in bpy.data.objects:
