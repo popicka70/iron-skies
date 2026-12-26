@@ -243,8 +243,25 @@
         0.22,
         0.56
       ],
-      "occlusion": [],
-      "source": "L.Dv.T. 2111 H-16/Wa D-Stand Links Fensterlafette: 1x 7.92 mm MG 81 (500-rd belt box), Kreiskorn + Windfahnenkorn, shared crew_waist."
+      "occlusion": [
+        {
+          "direction": [
+            0.353,
+            -0.851,
+            0.388
+          ],
+          "halfAngle": 27
+        },
+        {
+          "direction": [
+            0.152,
+            -0.958,
+            0.243
+          ],
+          "halfAngle": 16.5
+        }
+      ],
+      "source": "L.Dv.T. 2111 H-16/Wa D-Stand Links Fensterlafette: 1x 7.92 mm MG 81 (500-rd belt box), Kreiskorn + Windfahnenkorn, shared crew_waist; own wing and flap cutout (spec 0119)."
     },
     {
       "name": "waist_r",
@@ -292,8 +309,25 @@
         0.78,
         0.56
       ],
-      "occlusion": [],
-      "source": "L.Dv.T. 2111 H-16/Wa D-Stand Rechts Fensterlafette: 1x 7.92 mm MG 81 (500-rd belt box), Kreiskorn + Windfahnenkorn, shared crew_waist."
+      "occlusion": [
+        {
+          "direction": [
+            0.353,
+            0.851,
+            0.388
+          ],
+          "halfAngle": 27
+        },
+        {
+          "direction": [
+            0.152,
+            0.958,
+            0.243
+          ],
+          "halfAngle": 16.5
+        }
+      ],
+      "source": "L.Dv.T. 2111 H-16/Wa D-Stand Rechts Fensterlafette: 1x 7.92 mm MG 81 (500-rd belt box), Kreiskorn + Windfahnenkorn, shared crew_waist; own wing and flap cutout (spec 0119)."
     }
   ]
 }

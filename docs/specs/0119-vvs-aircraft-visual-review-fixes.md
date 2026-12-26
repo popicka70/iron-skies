@@ -129,9 +129,9 @@ case, so UV atlas and textures stay; every builder calls the same function befor
 - The Pe-2 main gear length is an estimate from photographs (+0.30 m, within 0.10 m).
 - Gunner stations whose view is still blocked (`tools/check_station_arcs.py --verbose`, judged 2026-12-26):
   - The noses of `b17g`, `b25j`, `b26b`, `he111-h16`, `il4` and `halifax-b3` show thin frames only. Waist guns
-    are judged from the numbers: mostly the aircraft's own flaps and wing. The `he111-h16` waist mounts
-    have no occlusion cones, so they may fire through their own flaps.
-- The Ju 88 nose mount pivots 0.77 m below the outside nose gun (`gunners.json` z 0.13, model 0.90).
+    are judged from the numbers: mostly the aircraft's own flaps and wing.
+- Mounts that may still fire into their own aircraft (`tools/check_gun_arcs.py --verbose`, share of the free
+  aims): `b25j` waist 30 % left and 18 % right (flaps), `b24j` ball 21 % (belly), a few aims on others.
 - No reference gives the real firing arc of the He 111 and Ju 88 ventral mounts,
   so the arcs in `gunners.json` stay as they were.
 - Small parts still missing: P-39Q belly shutters, inner wheel doors and aerial wire; Yak-3 cowl and
@@ -155,3 +155,4 @@ case, so UV atlas and textures stay; every builder calls the same function befor
 - 2026-12-26: Nine more turrets opened, `lancaster-b1` nose, mid-upper and tail, `wellington-bx` nose and tail, `halifax-b3` dorsal and tail, `b17g` top and tail ([captures](../media/aircraft/turret-seats/before-after.jpg)). Blocked aims before and after: 45, 45 and 36, 45 and 36, 45 and 45, 19 and 45 of about 60 each; now none, but for one propeller aim at the B-17 top turret. The seat and the control column on the centre line swing with the guns, and the nose and tail turrets are glazed below the ring.
 - 2026-12-26: `ju87d` rear and `b24j` nose and tail opened ([captures](../media/aircraft/turret-seats/ju87d-b24j.jpg)). Ju 87: the static outside MG 81Z and mount hide for the gunner, 60 to 10 of 62 blocked aims; the aerial wire, tailplane and one canopy bow stay. B-24: turret front glazed below the ring, seat and column swing with the guns, the bombardier's deck hides for the nose gunner; 27 to 9 of 63 in the nose, 18 to 9 in the tail, all nine the turret ring at one elevation.
 - 2026-12-26: `tu2`, `pe2` and `il4` dorsal stations opened ([captures](../media/aircraft/turret-seats/vvs-dorsal.jpg)). The static outside UBT with its ring, the Tu-2 aft hood bars and the Pe-2 pilot's bulkhead hide for that gunner; the station's traverse rail is open on the gunner's side (`traverse_rail.py`), as the eye sinks below it above about 40 deg. Blocked aims: `tu2` fwd 8 to 3 of 61, aft 19 to 0 of 55, `pe2` 14 to 2 of 61, `il4` 10 to 6 of 61 (aerial wire).
+- 2026-12-26: guns of `he111-h16` and `ju88-a4` ([captures](../media/aircraft/turret-seats/he111-ju88-guns.jpg)). New `tools/check_gun_arcs.py` casts the bore line over each arc. He 111 waist: 75 of 225 aims per side went into the own wing or flap; two occlusion cones per side (27 and 16.5 deg) leave none, 148 aims stay free. Ju 88 nose: the mount pivoted in the gondola, 0.77 m below and 1.00 m behind the outside gun; pivot and station moved to the gun, `[3.78, 0.16, -0.90]`, and the outside nose frame hides for this gunner.

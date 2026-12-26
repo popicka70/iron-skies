@@ -243,7 +243,7 @@ def main() -> None:
     bpy.context.scene.collection.children.link(col)
 
     # 1. A-Stand nose (1x 7.92 mm MG 81J, Kreiskorn + Windfahnenkorn)
-    h_nose = create_station_hierarchy("nose", body_to_blender((2.78, 0.16, -0.13)), col, start_az_deg=0.0, start_el_deg=0.0)
+    h_nose = create_station_hierarchy("nose", body_to_blender((3.78, 0.16, -0.90)), col, start_az_deg=0.0, start_el_deg=0.0)
     w_nose = build_weapon_mg81_single("nose", h_nose["pitch"], col, barrel_length=0.56)
     build_sight_weathervane("nose", h_nose["pitch"], col, sight_origin=w_nose["recommended_sight_origin"])
     create_empty("EyeTrack_nose", w_nose["recommended_eye_track"], h_nose["pitch"], col, display_size=0.09)

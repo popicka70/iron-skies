@@ -89,6 +89,8 @@ PARTS: dict[str, tuple[Part, ...]] = {
         Part("ExtCockpitDark", "CabinLiner", ("nose", "dorsal_l", "dorsal_r"), lambda c, n: True),
         Part("ExteriorSkin", "NoseCabinBelly", ("nose",),
              lambda c, n: abs(c.x) < .47 and c.y > 1.95 and .20 < c.z < .47 and n.z < -.6),
+        # The station brings its own nose frame; two sets of ribs clutter the sight.
+        Part("ExteriorFrame", "NoseGlazingFrame", ("nose",), lambda c, n: c.y > 2.80),
     ),
 }
 # Existing caps that also hide for a station that has a ``GunnerHead_`` node: (cap, station).

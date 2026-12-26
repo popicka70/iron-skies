@@ -4,9 +4,9 @@
     {
       "name": "nose",
       "pivot": [
-        2.78,
+        3.78,
         0.16,
-        -0.13
+        -0.9
       ],
       "gun": {
         "name": "MG 81J",
@@ -35,9 +35,9 @@
       "powered": false,
       "computingSight": false,
       "crew": [
-        2.5,
+        3.5,
         0.1,
-        -0.13
+        -0.9
       ],
       "crewMemberId": "crew_observer",
       "feedKind": "belt",

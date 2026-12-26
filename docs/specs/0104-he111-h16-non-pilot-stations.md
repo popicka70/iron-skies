@@ -70,8 +70,8 @@ Add three cartridges and one belt matching ADR-0045 ballistics:
 | `nose` | `crew_observer` | `MG FF/M` (`1`) | `600 / 540 / 0.0045` (`lw-mgff`) | `240` (`"drum"`, `magazineCapacity: 30`, `reserveMagazines: 7`, `4.5 s`) | `[4.04, -0.22, 0.36]` | `[-25, 25]` / `[-18, 15]` | `40/38` | `RingAndBead` (*V 41*) | `[]` |
 | `dorsal` | `crew_radio_op` | `MG 131` (`1`) | `750 / 900 / 0.0038` (`lw-mg131-mix`) | `1000` (`"belt"`, no reload) | `[-0.68, 0.0, -1.05]` | `[110, 250]` / `[0, 72]` | `50/48` | `ReflectorFixed` (*Revi*) | `[0,0,1]` `55°`, `[-1,0,-0.18]` `10°`, `[-0.95,0,0.25]` `12°` |
 | `ventral` | `crew_engineer` | `MG 81Z` (`2`, `±0.055`) | `760 / 1600 / 0.0045` (`lw-mg81-def`) | `850` (`"belt"`, `1700` total, no reload) | `[-3.99, 0.0, 1.19]` | `[135, 225]` / `[-65, 0]` | `60/55` | `RingAndBead` (*VE 42*) | `[0,0,-1]` `55°`, `[-0.99,0,-0.12]` `9°` |
-| `waist_l` | `crew_waist` | `MG 81` (`1`) | `760 / 1600 / 0.0045` (`lw-mg81-def`) | `500` (`"belt"`, `isOpenSlipstream: true`) | `[-3.02, -1.20, 0.03]` | `[-125, -55]` / `[-40, 30]` | `65/60` | `WeathervaneRing` (*Kreiskorn*) | `[]` |
-| `waist_r` | `crew_waist` | `MG 81` (`1`) | `760 / 1600 / 0.0045` (`lw-mg81-def`) | `500` (`"belt"`, `isOpenSlipstream: true`) | `[-3.02, 1.20, 0.03]` | `[55, 125]` / `[-40, 30]` | `65/60` | `WeathervaneRing` (*Kreiskorn*) | `[]` |
+| `waist_l` | `crew_waist` | `MG 81` (`1`) | `760 / 1600 / 0.0045` (`lw-mg81-def`) | `500` (`"belt"`, `isOpenSlipstream: true`) | `[-3.02, -1.20, 0.03]` | `[-125, -55]` / `[-40, 30]` | `65/60` | `WeathervaneRing` (*Kreiskorn*) | `[0.353,-0.851,0.388]` `27°`, `[0.152,-0.958,0.243]` `16.5°` (spec 0119) |
+| `waist_r` | `crew_waist` | `MG 81` (`1`) | `760 / 1600 / 0.0045` (`lw-mg81-def`) | `500` (`"belt"`, `isOpenSlipstream: true`) | `[-3.02, 1.20, 0.03]` | `[55, 125]` / `[-40, 30]` | `65/60` | `WeathervaneRing` (*Kreiskorn*) | `[0.353,0.851,0.388]` `27°`, `[0.152,0.958,0.243]` `16.5°` (spec 0119) |
 
 `bombing.json` retains `lotfe-7c`, `KurssteuerungK4u`, `prone-starboard`, `eyeBody: [3.72, 0.22, 0.12]`,
 and `crew.json` links `bombardier` to `crew_observer` (`RequiresLeavingPilotSeat: true`).

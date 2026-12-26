@@ -52,7 +52,7 @@ Measured defects from the codebase, historical, and live GPU visual audits (`ju8
 
 | Mount | `crewMemberId` | Weapon (`count`) | MV / RPM / Disp (`beltId`) | Ammo (rpg) & `feedKind` | Pivot Body (m) | Az / El (deg) | Slew | `sightKind` | Occlusion Cones |
 |---|---|---|---|---|---|---|---|---|---|
-| `nose` | `crew_observer` | `MG 81J` (`1`) | `760 / 1600 / 0.0040` (`lw-mg81-def`) | `750` (`"belt"`, no reload) | `[2.78, 0.16, -0.13]` | `[-35, 35]` / `[-25, 30]` | `60/55` | `WeathervaneRing` (*Kreiskorn*) | `[]` |
+| `nose` | `crew_observer` | `MG 81J` (`1`) | `760 / 1600 / 0.0040` (`lw-mg81-def`) | `750` (`"belt"`, no reload) | `[3.78, 0.16, -0.90]` (moved to the outside gun, spec 0119) | `[-35, 35]` / `[-25, 30]` | `60/55` | `WeathervaneRing` (*Kreiskorn*) | `[]` |
 | `dorsal_l` | `crew_radio_op` | `MG 81J` (`1`) | `760 / 1600 / 0.0040` (`lw-mg81-def`) | `750` (`"belt"`, no reload) | `[0.51, -0.24, -1.68]` | `[170, 260]` / `[0, 52]` | `65/60` | `RingAndBead` (*VE 42*) | `[0,0,1]` `55°`, `[-1,0,-0.14]` `9°` |
 | `dorsal_r` | `crew_radio_op` | `MG 81J` (`1`) | `760 / 1600 / 0.0040` (`lw-mg81-def`) | `750` (`"belt"`, no reload) | `[0.51, 0.24, -1.68]` | `[100, 190]` / `[0, 52]` | `65/60` | `RingAndBead` (*VE 42*) | `[0,0,1]` `55°`, `[-1,0,-0.14]` `9°` |
 | `ventral` | `crew_ventral` | `MG 81Z` (`2`, `±0.045`) | `760 / 1600 / 0.0045` (`lw-mg81-def`) | `750` (`"belt"`, `1500` total, no reload) | `[-0.99, 0.0, -0.16]` | `[140, 220]` / `[-40, 0]` | `55/50` | `RingAndBead` (*VE 42*) | `[0,0,-1]` `55°`, `[-0.99,0,-0.10]` `8°` |

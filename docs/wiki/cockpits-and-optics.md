@@ -10,6 +10,7 @@ covers:
   - "tools/blender/cockpit_card_audit.py"
   - "tools/check_crew_stations.py"
   - "tools/check_station_arcs.py"
+  - "tools/check_gun_arcs.py"
   - "tools/measure_windscreen_geometry.py"
   - "game/scripts/*Cockpit*.cs"
   - "game/scripts/AircraftVisual.CrewStations.cs"
@@ -114,5 +115,6 @@ Distilled spatial conventions, optical periscope rules, and owner review standar
 - `flock /tmp/iron-skies-blender.lock blender --background --threads 6 --python-exit-code 1 --python tools/blender/check_cockpit_geometry.py -- --aircraft <id>`
 - `python3 tools/audit_german_fighters_controls.py` and `python3 -m unittest tests/python/test_german_fighters_controls.py`
 - `python3 tools/check_station_arcs.py` (line of sight over the firing arc, station and exterior)
+- `python3 tools/check_gun_arcs.py --verbose` (where the rounds go: a mount that reaches its own wing needs an `occlusion` cone in `gunners.json`; the mount pivot must be at `ExteriorTurretYaw_<id>`)
 - `python3 tools/check_crew_stations.py --require-all` and `python3 -m unittest tests/python/test_crew_stations.py tests/python/test_aircraft_model_integrity.py`
 - Reimport (`godot --headless --path game --import`), run `./tools/cockpit_smoke_test.sh <id>`, and inspect zoomed A/B refraction captures in `docs/media/cockpits/windscreen-refraction/`.
