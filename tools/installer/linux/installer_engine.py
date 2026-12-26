@@ -663,7 +663,7 @@ def run_install_flow(
     packs_start = 0.04 + app_span
     packs_span = (0.93 - packs_start) if has_packs else 0.0
 
-    version = release.version if release else (existing.get("version") or "1.3.1")
+    version = release.version if release else (existing.get("version") or "1.3.2")
     resolved_tag = release.tag if release else (existing.get("receipt", {}) or {}).get("tag", DEFAULT_FALLBACK_TAG)
 
     if not skip_base and release is not None:
@@ -787,7 +787,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--cli", action="store_true", help="Force terminal wizard instead of GUI dialogs")
     parser.add_argument("--edition", choices=["full", "starter", "server"], default=None, help="Edition to install (default: full)")
     parser.add_argument("--dir", type=Path, default=None, help="Installation directory (default: ~/.local/share/iron-skies)")
-    parser.add_argument("--tag", default=None, help="Specific GitHub release tag (e.g. v1.3.1)")
+    parser.add_argument("--tag", default=None, help="Specific GitHub release tag (e.g. v1.3.2)")
     parser.add_argument("--repo", default=DEFAULT_REPO, help=f"GitHub repo (default: {DEFAULT_REPO})")
     parser.add_argument("--source-dir", type=Path, default=None, help="Offline app release archive directory")
     parser.add_argument("--world-source-dir", type=Path, default=None, help="Offline world .pck packs directory")

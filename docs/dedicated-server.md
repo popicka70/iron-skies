@@ -93,6 +93,9 @@ an Ubuntu 26.04 VM with 2 vCPU and 4 GB:
 | `--globe`, container with all packs | 0 | under 1% | 1.4 GB | – |
 | `--globe`, container with all packs | 16 | 12% (joining costs up to a full core) | 1.5 GB | 100–145 KB/s |
 
+A small VPS (2 shared vCPU at 2 GHz, 3.4 GB usable RAM) ran 16 `--globe` players over the
+Internet for three minutes at 16-18% of one core, 1.5 GB RAM and 5-6 ms per tick.
+
 Take 2 vCPU, 4 GB RAM and 40 GB disk for 16 players on `--globe`. The simulation runs on
 one thread, so a fast core counts more than many. Each player can hold up to 46 MB of
 height pages when players are far apart: about 2.2 GB for 16 players, 4.4 GB for 64 (raise

@@ -170,7 +170,7 @@ public sealed class InstallEngine
         double packsStart = 0.04 + appSpan;
         double packsSpan = hasPacks ? (0.93 - packsStart) : 0.0;
 
-        string version = release?.Version ?? existing.InstalledVersion ?? "1.3.1";
+        string version = release?.Version ?? existing.InstalledVersion ?? "1.3.2";
         string tag = release?.Tag ?? existing.InstalledTag ?? InstallerConstants.DefaultFallbackTag;
 
         if (!skipBaseApp && release is not null)
