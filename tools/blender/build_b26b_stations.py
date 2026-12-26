@@ -151,7 +151,7 @@ def main() -> int:
         start_az_deg=float(m_top.get("startAzimuthDeg", 0.0)),
         start_el_deg=float(m_top.get("startElevationDeg", 12.0)),
     )
-    kit.build_turret_martin_250ce("top", h_top["yaw"], col, paint="ana611_interior_green")
+    kit.build_turret_martin_250ce("top", h_top["yaw"], col, paint="ana611_interior_green", seat_parent=h_top["pitch"])
     _build_martin_250ce_extras(h_top["yaw"], col)
     lat_top = m_top["barrelLateralOffsetsM"]
     w_top = kit.build_weapon_m2_50_twin(
