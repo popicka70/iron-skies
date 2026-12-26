@@ -36,6 +36,23 @@ public static partial class FleetExteriorKinematicsModel
         flapLeft: H(0.9847f, -0.0899f, 0.1493f),
         flapMaxDeg: 60.0f);
 
+    // Lavochkin La-7 (verified rear-sliding teardrop canopy +0.55 m, zero-pivot plane-bisected
+    // control surfaces, 60 deg pneumatic split landing flaps, differential ailerons +24/-18 deg).
+    private static readonly KinematicsProfile ProfileLa7 = BuildProfile(
+        aileronUpDeg: 24.0f, aileronDownDeg: 18.0f,
+        elevatorUpDeg: 28.0f, elevatorDownDeg: 20.0f,
+        rudderMaxDeg: 28.0f,
+        hasTwinRudder: false,
+        slidingCanopyTravelM: 0.55f,
+        aileronLeft: H(0.9715f, -0.0753f, 0.2247f),
+        elevatorLeft: H(0.9977f, 0.0001f, -0.0677f),
+        rudderLeftOrSingle: H(0.0f, 1.0f, 0.0f),
+        radiator: RadiatorSpec.None,
+        mainWheelLeft: W(0.325f),
+        thirdWheel: W(0.155f),
+        flapLeft: H(0.9783f, -0.0769f, 0.1924f),
+        flapMaxDeg: 60.0f);
+
     // Bell P-39Q-15 Airacobra (car-door framed cabin -> SlidingCanopyTravelM = 0;
     // midspan bisected hinge origins -> Pivot = Vec3F.Zero; nose-up tricycle gear).
     private static readonly KinematicsProfile ProfileP39q = BuildProfile(
@@ -110,6 +127,24 @@ public static partial class FleetExteriorKinematicsModel
         flapLeft: H(0.9858f, -0.0970f, 0.1372f),
         flapMaxDeg: 55.0f);
 
+    // Polikarpov I-16 Type 24 "Ishak" (open cockpit with fixed wrap-around windscreen ->
+    // SlidingCanopyTravelM = 0; reworked midspan plane-bisected hinge origins -> Pivot = Vec3F.Zero;
+    // narrow-track inward-retracting main wheels 0.335 m + fixed tailwheel 0.075 m).
+    private static readonly KinematicsProfile ProfileI16 = BuildProfile(
+        aileronUpDeg: 24.0f, aileronDownDeg: 18.0f,
+        elevatorUpDeg: 28.0f, elevatorDownDeg: 22.0f,
+        rudderMaxDeg: 28.0f,
+        hasTwinRudder: false,
+        slidingCanopyTravelM: 0.0f,
+        aileronLeft: H(0.9900f, -0.0260f, 0.1385f),
+        elevatorLeft: H(0.9997f, 0.0006f, -0.0234f),
+        rudderLeftOrSingle: H(0.0f, 1.0f, 0.0f),
+        radiator: RadiatorSpec.None,
+        mainWheelLeft: W(0.335f),
+        thirdWheel: W(0.075f),
+        flapLeft: H(0.9895f, -0.0287f, 0.1418f),
+        flapMaxDeg: 55.0f);
+
     // Ilyushin Il-2M3 Shturmovik (1944 swept-wing; calibrated directly from il2m3_lod0.glb).
     private static readonly KinematicsProfile ProfileIl2m3 = BuildProfile(
         aileronUpDeg: 20.0f, aileronDownDeg: 18.0f,
@@ -160,4 +195,75 @@ public static partial class FleetExteriorKinematicsModel
         thirdWheel: W(0.180f),
         flapLeft: H(0.9775f, -0.0663f, 0.2000f),
         flapMaxDeg: 40.0f);
+
+    // Henschel Hs 129 B-2 ("Panzerknacker"): twin Gnome-Rhone 14M-4/5 counter-rotating radials,
+    // aft-retracting main gear (0.413 m) + fixed tailwheel (0.174 m), sliding canopy hood 0.55 m.
+    private static readonly KinematicsProfile ProfileHs129 = BuildProfile(
+        aileronUpDeg: 22.0f, aileronDownDeg: 15.0f,
+        elevatorUpDeg: 25.0f, elevatorDownDeg: 18.0f,
+        rudderMaxDeg: 28.0f,
+        hasTwinRudder: false,
+        slidingCanopyTravelM: 0.55f,
+        aileronLeft: H(0.9812f, -0.0530f, 0.1857f),
+        elevatorLeft: H(0.9994f, 0.0001f, -0.0338f),
+        rudderLeftOrSingle: H(0.0f, 1.0f, 0.0f),
+        radiator: RadiatorSpec.None,
+        mainWheelLeft: W(0.413f),
+        thirdWheel: W(0.174f),
+        flapLeft: H(0.9786f, -0.0551f, 0.1984f),
+        flapMaxDeg: 42.0f);
+
+    // Polikarpov Po-2 (U-2VS "Night Witches"): open-cockpit biplane with linked upper/lower
+    // wing ailerons (zero-pivot measured axes), horn-balanced rudder, fixed 700x150 main wheels
+    // (0.345 m), wooden tail skid (WheelSpec.Disabled), and no wing flaps (flapMaxDeg = 0).
+    private static readonly KinematicsProfile ProfilePo2 = BuildProfile(
+        aileronUpDeg: 24.0f, aileronDownDeg: 18.0f,
+        elevatorUpDeg: 28.0f, elevatorDownDeg: 24.0f,
+        rudderMaxDeg: 30.0f,
+        hasTwinRudder: false,
+        slidingCanopyTravelM: 0.0f,
+        aileronLeft: H(0.9998f, -0.0202f, -0.0084f),
+        elevatorLeft: H(1.0f, 0.0f, 0.0f),
+        rudderLeftOrSingle: H(0.0f, 1.0f, 0.0f),
+        radiator: RadiatorSpec.None,
+        mainWheelLeft: W(0.345f),
+        thirdWheel: WheelSpec.Disabled,
+        flapLeft: H(1.0f, 0.0f, 0.0f),
+        flapMaxDeg: 0.0f);
+
+    // Ilyushin Il-4 (DB-3F, twin Tumansky M-88B 14-cyl radial medium bomber; tall single
+    // dorsal fin/rudder with vertical sternpost hinge at Y=-8.450 m, tapered wing ailerons/flaps,
+    // split elevators, 1000x350 mm main wheels & 480x200 mm tailwheel at origin, fixed greenhouse).
+    private static readonly KinematicsProfile ProfileIl4 = BuildProfile(
+        aileronUpDeg: 22.0f, aileronDownDeg: 18.0f,
+        elevatorUpDeg: 25.0f, elevatorDownDeg: 20.0f,
+        rudderMaxDeg: 25.0f,
+        hasTwinRudder: false,
+        slidingCanopyTravelM: 0.0f,
+        aileronLeft: H(0.9957f, -0.0422f, 0.0824f),
+        elevatorLeft: H(0.9894f, -0.0240f, 0.1434f),
+        rudderLeftOrSingle: H(0.0f, 1.0f, 0.0f),
+        radiator: RadiatorSpec.None,
+        mainWheelLeft: W(0.500f),
+        thirdWheel: W(0.240f),
+        flapLeft: H(0.9986f, -0.0499f, 0.0180f),
+        flapMaxDeg: 45.0f);
+
+    // Tupolev Tu-2S (twin Shvetsov ASh-82FN fast medium/dive bomber; twin endplate vertical
+    // fins/rudders with vertical hinge at X=+-2.600 m, plane-bisected zero-pivot ailerons/flaps/
+    // elevators, concentric wheels at origin, fixed multi-pane greenhouse canopy).
+    private static readonly KinematicsProfile ProfileTu2 = BuildProfile(
+        aileronUpDeg: 22.0f, aileronDownDeg: 18.0f,
+        elevatorUpDeg: 25.0f, elevatorDownDeg: 20.0f,
+        rudderMaxDeg: 25.0f,
+        hasTwinRudder: true,
+        slidingCanopyTravelM: 0.0f,
+        aileronLeft: H(0.9896f, -0.0624f, 0.1299f),
+        elevatorLeft: H(1.0f, 0.0f, 0.0078f),
+        rudderLeftOrSingle: H(0.0f, 1.0f, 0.0f),
+        radiator: RadiatorSpec.None,
+        mainWheelLeft: W(0.500f),
+        thirdWheel: W(0.210f),
+        flapLeft: H(0.9881f, -0.0572f, 0.1424f),
+        flapMaxDeg: 45.0f);
 }

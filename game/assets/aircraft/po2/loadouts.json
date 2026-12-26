@@ -1,0 +1,133 @@
+{
+  "loadouts": [
+    {
+      "name": "4x-fab50sv",
+      "releaseMode": "pairs",
+      "source": "Standard 1943-44 46th Guards Night Bomber Regt ('Night Witches') Po-2 / U-2VS combat load: 4x 50 kg FAB-50sv HE bombs on underwing DER racks (200 kg).",
+      "stations": [
+        {
+          "store": "fab-50sv",
+          "count": 1,
+          "position": [-0.30, -1.35, 0.70],
+          "internal": false,
+          "rackStyle": "vvs-der",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "fab-50sv",
+          "count": 1,
+          "position": [-0.30, 1.35, 0.70],
+          "internal": false,
+          "rackStyle": "vvs-der",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "fab-50sv",
+          "count": 1,
+          "position": [-0.32, -1.95, 0.69],
+          "internal": false,
+          "rackStyle": "vvs-der",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "fab-50sv",
+          "count": 1,
+          "position": [-0.32, 1.95, 0.69],
+          "internal": false,
+          "rackStyle": "vvs-der",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        }
+      ]
+    },
+    {
+      "name": "6x-fab50sv",
+      "releaseMode": "pairs",
+      "source": "Maximum U-2VS night harassment load: 6x 50 kg FAB-50sv HE bombs on underwing DER racks (300 kg, bringing loaded weight near 1,330 kg MTOW).",
+      "stations": [
+        {
+          "store": "fab-50sv",
+          "count": 1,
+          "position": [-0.30, -1.35, 0.70],
+          "internal": false,
+          "rackStyle": "vvs-der",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "fab-50sv",
+          "count": 1,
+          "position": [-0.30, 1.35, 0.70],
+          "internal": false,
+          "rackStyle": "vvs-der",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "fab-50sv",
+          "count": 1,
+          "position": [-0.32, -1.95, 0.69],
+          "internal": false,
+          "rackStyle": "vvs-der",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "fab-50sv",
+          "count": 1,
+          "position": [-0.32, 1.95, 0.69],
+          "internal": false,
+          "rackStyle": "vvs-der",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "fab-50sv",
+          "count": 1,
+          "position": [-0.34, -2.55, 0.68],
+          "internal": false,
+          "rackStyle": "vvs-der",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "fab-50sv",
+          "count": 1,
+          "position": [-0.34, 2.55, 0.68],
+          "internal": false,
+          "rackStyle": "vvs-der",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        }
+      ]
+    },
+    {
+      "name": "2x-fab100",
+      "releaseMode": "pairs",
+      "source": "Heavy point-target U-2VS night strike load: 2x 100 kg FAB-100 HE bombs on inner lower-wing DER racks (200 kg).",
+      "stations": [
+        {
+          "store": "fab-100",
+          "count": 1,
+          "position": [-0.30, -1.35, 0.74],
+          "internal": false,
+          "rackStyle": "vvs-der",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "fab-100",
+          "count": 1,
+          "position": [-0.30, 1.35, 0.74],
+          "internal": false,
+          "rackStyle": "vvs-der",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        }
+      ]
+    }
+  ]
+}

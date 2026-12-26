@@ -1,0 +1,59 @@
+Iron Skies Ilyushin Il-4 (DB-3F) model and textures
+===================================================
+
+Combined provenance notice (CC BY 4.0 adapted mesh + Protected ADR-0015 textures, hero cockpit & crew stations):
+----------------------------------------------------------------------------------------------------------------
+
+1. Exterior base mesh & adapted 3D geometry (CC BY 4.0):
+   The 3D exterior base airframe geometry in `il4_lod0.glb`, `il4_lod1.glb`,
+   `il4_lod2.glb`, and `art/aircraft/il4/il4.blend` is adapted from:
+
+     "Il-4" (`il4.glb`) by manilov.ap
+     Source: Sketchfab `0a41d326f797462e87c35a434a2183f0`
+     SHA-256: `a749ef6db57a806e`
+     Licence: Creative Commons Attribution 4.0 (https://creativecommons.org/licenses/by/4.0/)
+
+   Attribution: "Exterior base airframe adapted from 'Il-4' by manilov.ap
+   (Sketchfab 0a41d326f797462e87c35a434a2183f0) under Creative Commons Attribution
+   4.0 (CC BY 4.0)."
+
+   Summary of modifications made by Iron Skies (`tools/blender/build_il4.py`):
+   reset the `Sketchfab_model` root transform, stripped all 59 bundled third-party
+   materials, 14 JPEGs, UVs, static hanging torpedo/shackles, under-nose brackets,
+   flat propeller blur discs, retracted nacelle tyres, and crude raw gun stubs;
+   scaled and aligned to 21.44 m span x ~14.85 m fuselage length in the Iron Skies
+   Blender frame (+Y nose, +X starboard, +Z up, CoG origin); symmetrized wings,
+   nacelles, and tailplane, welded open loft seams, smoothed airframe curvature,
+   bisected watertight `FuselageFront`/`FuselageCenter`/`FuselageRear` with open
+   cockpit aperture and framed glazed navigator nose (`NoseGlazing` + interior
+   bulkheads), authored stepped flat-faceted pilot greenhouse (`Canopy`,
+   `WindscreenFrame`, `CanopyHood`) + tapered dorsal spine, plane-bisected
+   zero-pivot hinged control surfaces (`AileronL/R`, `FlapL/R`, `ElevatorL/R`,
+   `Rudder`), twin 14-cylinder Tumansky M-88B radial cylinder banks, twin 3-blade
+   VISh-23 3.40 m propellers (`PropellerL/R`), carved recessed nacelle wheel wells,
+   clamshell `GearDoorsL/R`, articulated extended semi-retracting main gear &
+   tailwheel (`GearMainL/R`, `GearOleoL/R`, `GearOleoPistonL/R`, `GearWheelL/R`,
+   `GearTail`, `GearWheelTail`), UTK-1 dorsal turret blister + 12.7 mm UBT barrel,
+   nose & ventral 7.62 mm ShKAS mounts, dorsal radio mast, and repacked into an
+   original 4K UV atlas.
+
+2. Original 4K procedural PBR textures and skin builder (Protected — ADR-0015):
+   The 4K/2K procedural PBR textures (`il4_paint_albedo.png`,
+   `il4_camo_normal.png`, `il4_camo_orm.png`, `il4_camo_ao.png` and their
+   extracted GLB images), `imposter.png`, and `tools/blender/build_il4_skin.py`
+   are 100% original Iron Skies assets and are **Protected** (all rights reserved;
+   see `LICENSE-ASSETS.md` per ADR-0015). Skin artwork depicts a 1943-44 VVS ADD
+   (Long-Range Aviation) Ilyushin Il-4 in NKAP AMT-4 Green / AMT-6 Black upper
+   camo over AMT-7 Light Blue undersides with 1943-pattern outlined Red Stars and
+   white tactical "15".
+
+3. Hero Cockpit (`il4_cockpit.glb`, Protected — ADR-0015):
+   `il4_cockpit.glb`, `il4_cockpit_parts.json`,
+   `art/aircraft/il4/cockpit_geometry.toml`, and
+   `tools/blender/build_il4_cockpit.py` are 100% original Iron Skies assets and
+   are **Protected** (all rights reserved; see `LICENSE-ASSETS.md` per ADR-0015).
+
+4. 3D Defensive Gunner & Bombardier Crew Stations (`il4_stations.glb`, Protected — ADR-0015):
+   `il4_stations.glb` and `tools/blender/build_il4_stations.py` are 100% original
+   Iron Skies assets and are **Protected** (all rights reserved; see
+   `LICENSE-ASSETS.md` per ADR-0015).

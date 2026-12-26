@@ -75,6 +75,20 @@ REQUIRED_NODES = {
         "GearMainL", "GearMainR", "GearTail",
         "Canopy", "CockpitInterior", "DamageSmokeAnchor", "FuselageCenter",
     ],
+    "il4": [
+        "PropellerL", "PropellerR",
+        "AileronL", "AileronR", "FlapL", "FlapR",
+        "ElevatorL", "ElevatorR", "Rudder",
+        "GearMainL", "GearMainR", "GearTail",
+        "Canopy", "CockpitInterior", "DamageSmokeAnchor", "FuselageCenter",
+    ],
+    "tu2": [
+        "PropellerL", "PropellerR",
+        "AileronL", "AileronR", "FlapL", "FlapR",
+        "ElevatorL", "ElevatorR", "Rudder", "RudderL", "RudderR",
+        "GearMainL", "GearMainR", "GearTail",
+        "Canopy", "CockpitInterior", "DamageSmokeAnchor", "FuselageCenter",
+    ],
     "hurricane-mk2b": [
         "Propeller", "AileronL", "AileronR", "FlapL", "FlapR",
         "ElevatorL", "ElevatorR", "Rudder",
@@ -119,6 +133,13 @@ REQUIRED_NODES = {
     ],
     "ju87d": [
         "Propeller", "AileronL", "AileronR", "FlapL", "FlapR",
+        "ElevatorL", "ElevatorR", "Rudder",
+        "GearMainL", "GearMainR", "GearTail",
+        "Canopy", "CockpitInterior", "DamageSmokeAnchor", "FuselageCenter",
+    ],
+    "hs129": [
+        "PropellerL", "PropellerR",
+        "AileronL", "AileronR", "FlapL", "FlapR",
         "ElevatorL", "ElevatorR", "Rudder",
         "GearMainL", "GearMainR", "GearTail",
         "Canopy", "CockpitInterior", "DamageSmokeAnchor", "FuselageCenter",
@@ -292,6 +313,24 @@ REQUIRED_NODES = {
         "Canopy", "CockpitInterior", "DamageSmokeAnchor", "FuselageCenter",
     ],
     "yak3": [
+        "Propeller", "AileronL", "AileronR", "FlapL", "FlapR",
+        "ElevatorL", "ElevatorR", "Rudder",
+        "GearMainL", "GearMainR", "GearTail",
+        "Canopy", "CockpitInterior", "DamageSmokeAnchor", "FuselageCenter",
+    ],
+    "la7": [
+        "Propeller", "AileronL", "AileronR", "FlapL", "FlapR",
+        "ElevatorL", "ElevatorR", "Rudder",
+        "GearMainL", "GearMainR", "GearTail",
+        "Canopy", "CockpitInterior", "DamageSmokeAnchor", "FuselageCenter",
+    ],
+    "i16": [
+        "Propeller", "AileronL", "AileronR", "FlapL", "FlapR",
+        "ElevatorL", "ElevatorR", "Rudder",
+        "GearMainL", "GearMainR", "GearTail",
+        "Canopy", "CockpitInterior", "DamageSmokeAnchor", "FuselageCenter",
+    ],
+    "po2": [
         "Propeller", "AileronL", "AileronR", "FlapL", "FlapR",
         "ElevatorL", "ElevatorR", "Rudder",
         "GearMainL", "GearMainR", "GearTail",

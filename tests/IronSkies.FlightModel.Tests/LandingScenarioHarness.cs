@@ -164,7 +164,7 @@ public static class LandingScenarioHarness
         double nominal = style == LandingStyle.Wheel
             ? 1.15 * vStall
             : DeterministicMath.Clamp(vBalance, 0.95 * vStall, 1.25 * vStall);
-        double speed = DeterministicMath.Max(nominal * speedFactor, 22.0);
+        double speed = DeterministicMath.Max(nominal * speedFactor, 15.0);
         double vy = DeterministicMath.Sqrt(DeterministicMath.Max(1.0, speed * speed - sinkRateMs * sinkRateMs));
 
         (double tdEast, double tdNorth) = surfaceKind == LandingSurfaceKind.Flat ? (0.0, 0.0) : TouchdownPoint;

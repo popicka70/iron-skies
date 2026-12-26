@@ -114,3 +114,4 @@ P0 looks broken at chase distance, P1 is recognisably the wrong shape, P2 is det
 - 2026-12-25: Y3-1 to Y3-9 fixed; all six aircraft merged, gallery pictures and distant silhouettes renewed.
 - 2026-12-25: Renumbered from 0118, which [Eastern Front phase 2](0118-eastern-front-phase2.md) took on `main` first. Commit messages on this branch still say 0118.
 - 2026-12-26: Pe-2 ventral station fixed: the exterior bulkhead and static gun in front of the gunner hang under `ExteriorHideCap_ventral`, the bay is open at the hatch. Blocked aims 61 of 61 before, 0 after ([captures](../media/aircraft/pe2-ventral-view/before-after.jpg)). New check `tools/check_station_arcs.py`.
+- 2026-12-26: Merged `main` with the phase 2 aircraft. The new projectile mass test found the PE7 fault on `tu2` too (`projectileMass` on both wing cannons, so weightless shells); corrected to `projectileMassKg`.

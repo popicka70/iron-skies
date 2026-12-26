@@ -16,6 +16,7 @@ public sealed partial class Gallery
         new("bf109-g6", "Bf 109 G-6", "Messerschmitt Bf 109 G-6"),
         new("bf109-k4", "Bf 109 K-4", "Messerschmitt Bf 109 K-4"),
         new("ju87d", "Ju 87 D-5", "Junkers Ju 87 D-5 Stuka"),
+        new("hs129", "Hs 129 B-2", "Henschel Hs 129 B-2 Panzerknacker"),
         new("ju88-a4", "Ju 88 A-4", "Junkers Ju 88 A-4"),
         new("c47", "C-47A Skytrain", "Douglas C-47A Skytrain"),
         new("b26b", "B-26B Marauder", "Martin B-26B Marauder"),
@@ -27,6 +28,8 @@ public sealed partial class Gallery
         new("halifax-b3", "Halifax B.III", "Handley Page Halifax B.III"),
         new("wellington-bx", "Wellington B Mk X", "Vickers Wellington B Mk X"),
         new("pe2", "Pe-2FT", "Petlyakov Pe-2FT"),
+        new("il4", "Il-4 (DB-3F)", "Ilyushin Il-4 (DB-3F)"),
+        new("tu2", "Tu-2S", "Tupolev Tu-2S"),
         new("he111-h16", "He 111 H-16", "Heinkel He 111 H-16"),
         new("bf110-g4", "Bf 110 G-4", "Messerschmitt Bf 110 G-4/R6"),
         new("ju52-3m", "Ju 52/3m", "Junkers Ju 52/3m g4e/g7e"),
@@ -46,6 +49,9 @@ public sealed partial class Gallery
         new("p38j", "P-38J-25", "Lockheed P-38J-25-LO Lightning"),
         new("p39q", "P-39Q-15 Airacobra", "Bell P-39Q-15 Airacobra"),
         new("la5fn", "La-5FN", "Lavochkin La-5FN"),
+        new("la7", "La-7", "Lavochkin La-7"),
         new("yak3", "Yak-3", "Yakovlev Yak-3"),
+        new("i16", "I-16 Type 24", "Polikarpov I-16 Type 24 'Ishak'"),
+        new("po2", "Po-2 (U-2VS)", "Polikarpov Po-2 (U-2VS)"),
     };
 }

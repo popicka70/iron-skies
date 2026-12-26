@@ -69,6 +69,7 @@ case "$aircraft" in
   ho229-v3) hero="Horten Ho 229 V3" ;;
   wellington-bx) hero="Wellington B Mk X" ;;
   pe2) hero="Petlyakov Pe-2FT" ;;
+  il4) hero="Ilyushin Il-4 (DB-3F)" ;;
   hurricane-mk2b) hero="Hurricane Mk IIb" ;;
   yak1) hero="Yakovlev Yak-1" ;;
   yak9) hero="Yak-9D" ;;
@@ -92,6 +93,7 @@ case "$aircraft" in
   ar234-b2) hero="Ar 234 B-2" ;;
   a20g) hero="A-20G Havoc" ;;
   ju87d) hero="Ju 87 D-5 Stuka" ;;
+  po2) hero="Polikarpov Po-2" ;;
   ju88-a4) hero="Ju 88 A-4" ;;
   b25j) hero="B-25J Mitchell" ;;
   b26b) hero="B-26B Marauder" ;;
@@ -103,7 +105,11 @@ case "$aircraft" in
   halifax-b3) hero="Halifax B.III" ;;
   ju52-3m) hero="Ju 52/3m" ;;
   la5fn) hero="Lavochkin La-5FN" ;;
+  la7) hero="Lavochkin La-7" ;;
   yak3) hero="Yakovlev Yak-3" ;;
+  tu2) hero="Tupolev Tu-2S" ;;
+  i16) hero="Polikarpov I-16 Type 24" ;;
+  hs129) hero="Henschel Hs 129 B-2" ;;
 esac
 if [ -n "$hero" ]; then
   if ! grep -Fq "[cockpit] $hero 3D panel active" "$log" \

@@ -1,0 +1,79 @@
+{
+  "notes": "Polikarpov Po-2 (U-2VS 'Night Witches') rear observer/gunner open cockpit scarf-ring mount. Body frame +X forward, +Y right, +Z down, origin at CoG. One flexible 7.62 mm ShKAS machine gun (500-round belt, vvs-shkas) covering the aft upper hemisphere clear of the vertical tail fin.",
+  "mounts": [
+    {
+      "name": "rear",
+      "pivot": [
+        -1.06,
+        0.0,
+        -0.72
+      ],
+      "gun": {
+        "name": "7.62 mm ShKAS",
+        "muzzleVelocity": 825,
+        "rpm": 1800,
+        "ammo": 500,
+        "damage": 2.4,
+        "dispersion": 0.0045,
+        "projectileMass": 0.0096,
+        "beltId": "vvs-shkas"
+      },
+      "count": 1,
+      "barrelLengthM": 0.62,
+      "azimuth": [
+        100,
+        260
+      ],
+      "elevation": [
+        -8,
+        70
+      ],
+      "startAzimuthDeg": 180,
+      "startElevationDeg": 22,
+      "traverse": 75,
+      "elevationRate": 68,
+      "powered": false,
+      "computingSight": false,
+      "crew": [
+        -0.82,
+        0.0,
+        -0.48
+      ],
+      "crewMemberId": "crew_gunner",
+      "feedKind": "belt",
+      "sightKind": "RingAndBead",
+      "isOpenSlipstream": true,
+      "planformNormPos": [
+        0.5,
+        0.42
+      ],
+      "occlusion": [
+        {
+          "direction": [
+            1,
+            0,
+            0
+          ],
+          "halfAngle": 45
+        },
+        {
+          "direction": [
+            0,
+            0,
+            1
+          ],
+          "halfAngle": 52
+        },
+        {
+          "direction": [
+            -0.996,
+            0.0,
+            -0.09
+          ],
+          "halfAngle": 10
+        }
+      ],
+      "source": "Polikarpov U-2VS / Po-2 Technical Manual (1943): rear observer/navigator open cockpit Tur-8/scarf ring with 1x 7.62 mm ShKAS, 500-round belt box, K-8T ring-and-bead AA sight, aft upper arc with vertical fin cutout."
+    }
+  ]
+}

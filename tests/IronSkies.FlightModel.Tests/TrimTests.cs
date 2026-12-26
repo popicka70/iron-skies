@@ -62,6 +62,9 @@ public sealed class TrimTests
     [InlineData("halifax-b3", true, true)]
     [InlineData("wellington-bx", true, true)]
     [InlineData("pe2", true, true)]
+    [InlineData("hs129", true, true)]
+    [InlineData("il4", true, true)]
+    [InlineData("tu2", true, true)]
     [InlineData("ju88-a4", false, true)]
     [InlineData("he111-h16", true, true)]
     [InlineData("bf110-g4", false, true)]
@@ -75,6 +78,8 @@ public sealed class TrimTests
     [InlineData("ho229-v3", false, true)]
     [InlineData("me163-b1a", false, true)]
     [InlineData("yak3", false, false)]
+    [InlineData("la7", false, true)]
+    [InlineData("i16", false, false)]
     public void FlyableAircraft_HaveDocumentedTrimFit(
         string aircraftId, bool aileron, bool rudder)
     {

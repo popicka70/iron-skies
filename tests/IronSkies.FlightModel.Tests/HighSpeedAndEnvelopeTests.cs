@@ -240,8 +240,15 @@ public sealed class HighSpeedAndEnvelopeTests
 
         _output.WriteLine($"{id,-14} | Vmax(0/3/6/9k): {v0,5:F1} {v3,5:F1} {v6,5:F1} {v9,5:F1} km/h");
 
-        Assert.True(v0 >= 250.0, $"{id}: SL Vmax={v0:F1} km/h unexpectedly low");
-        Assert.True(v6 >= 220.0, $"{id}: 6km Vmax={v6:F1} km/h unexpectedly low");
+        if (d.VneIasMs < 80.0)
+        {
+            Assert.True(v0 >= 140.0, $"{id}: light-biplane SL Vmax={v0:F1} km/h unexpectedly low");
+        }
+        else
+        {
+            Assert.True(v0 >= 250.0, $"{id}: SL Vmax={v0:F1} km/h unexpectedly low");
+            Assert.True(v6 >= 220.0, $"{id}: 6km Vmax={v6:F1} km/h unexpectedly low");
+        }
 
         if (id is "spitfire-mk2a" or "spitfire-mk9" or "spitfire-mk14" or "bf109-f2" or "bf109-g6" or "bf109-k4"
             or "p51d-25" or "p47b" or "p47d-25" or "p38j" or "mosquito-fb6"
@@ -463,7 +470,7 @@ public sealed class HighSpeedAndEnvelopeTests
 
     private static double FindVmaxAtAltitude(AircraftDefinition d, double altM)
     {
-        double lo = 40.0, hi = 280.0;
+        double lo = 25.0, hi = 280.0;
         for (int iter = 0; iter < 50; iter++)
         {
             double v = 0.5 * (lo + hi);

@@ -88,6 +88,7 @@ public static class SingleMissionScenarioModel
     public const double ApproachThrottle = 0.45;
     public const double ApproachSpeedFactor = 1.35;
     public const double MinApproachSpeedMs = 50.0;
+    public const double MinLightAircraftApproachSpeedMs = 24.0;
     public const double MaxApproachSpeedMs = 76.0;
 
     /// <summary>Default stabilized final-approach flight-path angle in radians (~ −3.8°).</summary>
@@ -507,9 +508,12 @@ public static class SingleMissionScenarioModel
         double trimFloorMs = ComputeTrimmableApproachFloorMs(
             definition, ApproachFlaps, ApproachGearDown);
         double targetMs = DeterministicMath.Max(stallMs * ApproachSpeedFactor, trimFloorMs);
+        double minApproach = definition.VneIasMs < 80.0
+            ? MinLightAircraftApproachSpeedMs
+            : MinApproachSpeedMs;
         return DeterministicMath.Clamp(
             targetMs,
-            MinApproachSpeedMs,
+            minApproach,
             MaxApproachSpeedMs);
     }
 
@@ -563,6 +567,10 @@ public static class SingleMissionScenarioModel
         double vEstMax = System.Math.Cbrt(
             DeterministicMath.Max((0.78 * totalPowerW) / (0.5 * rho * area * cd0), 1.0));
         double safeCruiseCap = DeterministicMath.Max(ComputeApproachSpeedMs(definition) * 1.25, vEstMax * 0.82);
+        if (definition.VneIasMs > 0.0)
+        {
+            safeCruiseCap = DeterministicMath.Min(safeCruiseCap, definition.VneIasMs * 0.80);
+        }
         return DeterministicMath.Min(baseSpeed, safeCruiseCap);
     }
 
@@ -587,7 +595,8 @@ public static class SingleMissionScenarioModel
         double tasScale = DeterministicMath.Sqrt(SeaLevelAirDensityKgM3 / rho);
 
         double cleanStallSl = ComputeFlappedStallSpeedMs(definition, flaps: 0.0);
-        double minSafeTas = DeterministicMath.Max(cleanStallSl * 1.45 * tasScale, 60.0);
+        double minSafeFloor = definition.VneIasMs > 0.0 && definition.VneIasMs < 80.0 ? 28.0 : 60.0;
+        double minSafeTas = DeterministicMath.Max(cleanStallSl * 1.45 * tasScale, minSafeFloor);
         double maxSafeTas = definition.VneIasMs > 50.0
             ? definition.VneIasMs * 0.80 * tasScale
             : 250.0;
@@ -662,7 +671,7 @@ public static class SingleMissionScenarioModel
         double east = thresholdEastMeters - distanceMeters * fwdE;
         double north = thresholdNorthMeters - distanceMeters * fwdN;
         double altitude = groundHeightMeters + aglMeters;
-        double clampedSpeed = DeterministicMath.Clamp(approachSpeedMs, MinApproachSpeedMs, MaxApproachSpeedMs);
+        double clampedSpeed = DeterministicMath.Clamp(approachSpeedMs, MinLightAircraftApproachSpeedMs, MaxApproachSpeedMs);
 
         return new FinalApproachSpawn(
             EastMeters: east,

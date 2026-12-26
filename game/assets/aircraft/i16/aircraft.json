@@ -1,0 +1,339 @@
+{
+  "id": "i16",
+  "displayName": "Polikarpov I-16 Type 24",
+  "notes": "Polikarpov I-16 Type 24 'Ishak' (1941-42 Eastern Front early-war Soviet fighter): Shvetsov M-63 9-cylinder air-cooled radial (1,100 hp takeoff / 1,000 hp @ 1,800 m / 900 hp @ 4,500 m, two-speed supercharger), 2-blade AV-1 2.30 m propeller, 2x wing 20 mm ShVAK cannons + 2x upper-cowl synchronised 7.62 mm ShKAS machine guns, narrow-track inward-retracting manual cable undercarriage (12 s crank) with fixed tailwheel, optional 6x RS-82 rockets on RO-82 rails or 2x FAB-50sv / 2x FAB-100 bombs. See validation.md.",
+  "aeroTable": "aero.csv",
+  "emptyMassKg": 1490.0,
+  "fuelMassKg": 192.0,
+  "fixedPayloadKg": 230.0,
+  "fuelTanks": [
+    {
+      "name": "ForwardFuselage",
+      "arm": [
+        0.18,
+        0.0,
+        0.06
+      ],
+      "capacityKg": 192.0,
+      "drainGroup": 0
+    }
+  ],
+  "wingAreaM2": 14.54,
+  "wingSpanM": 9.0,
+  "meanChordM": 1.616,
+  "cl0": 0.21,
+  "clAlphaPerRad": 4.6,
+  "clElevatorPerRad": 0.17,
+  "clFlapsPerUnit": 0.44,
+  "alphaStallDeg": 17.0,
+  "stallBlendDeg": 2.6,
+  "cd0": 0.0324,
+  "oswaldEfficiency": 0.88,
+  "cdGear": 0.022,
+  "cdFlapsPerUnit": 0.085,
+  "cdRadiator": 0.0044,
+  "cyBetaPerRad": 0.28,
+  "cm0": 0.0,
+  "cmAlphaPerRad": -0.50,
+  "cmElevatorPerRad": 0.36,
+  "cmQ": -11.5,
+  "clBetaPerRad": -0.064,
+  "clAileronPerRad": 0.078,
+  "clP": -0.60,
+  "cnBetaPerRad": 0.105,
+  "cnRudderPerRad": 0.056,
+  "cnR": -0.38,
+  "ixxKgM2": 1850.0,
+  "iyyKgM2": 2950.0,
+  "izzKgM2": 4300.0,
+  "maxStaticThrustN": 6250.0,
+  "fuelBurnKgPerSecondAtFullThrottle": 0.084,
+  "propellerEfficiency": 0.805,
+  "propellerDiameterM": 2.30,
+  "propellerInertiaKgM2": 8.6,
+  "rotation": "cw",
+  "cnAileronPerRad": -0.012,
+  "clRudderPerRad": 0.010,
+  "groundEffectStrength": 1.0,
+  "propwashLiftFactor": 0.32,
+  "propwashTailFactor": 0.28,
+  "criticalMach": 0.65,
+  "machTuckFactor": 0.34,
+  "buffetStrength": 0.058,
+  "wingDropStrength": 0.075,
+  "idleRpm": 550,
+  "maxRpm": 2300,
+  "engineSound": {
+    "layout": "radial9",
+    "cylinders": 9,
+    "displacementL": 29.87,
+    "exhaust": "stubs",
+    "outletCount": 9,
+    "outletDiameterM": 0.038,
+    "outletNote": "Shvetsov M-63 single-row 9-cylinder radial with 9 individual side/lower cowl exhaust stubs.",
+    "propRatio": 1.0,
+    "blades": 2,
+    "boostDrive": "gear",
+    "boostStages": 1,
+    "boostRatios": [
+      7.14,
+      10.0
+    ],
+    "boostVanes": 12,
+    "shiftM": 2800
+  },
+  "rpmLagSeconds": 1.1,
+  "maxManifoldPressureInHg": 41.3,
+  "boostLimitSeconds": 300,
+  "coolantMaxC": 220,
+  "oilMaxC": 95,
+  "mixtureLeaningEnabled": true,
+  "autoMixtureControl": false,
+  "trim": {
+    "elevator": true,
+    "aileron": false,
+    "rudder": false
+  },
+  "trimElevatorAuthority": 0.25,
+  "trimAileronAuthority": 0.08,
+  "trimRudderAuthority": 0.16,
+  "flapTravelSeconds": 5.5,
+  "gearTravelSeconds": 12.0,
+  "gear": [
+    {
+      "contact": [
+        0.543,
+        -0.971,
+        1.669
+      ],
+      "spring": 76000,
+      "damping": 17500,
+      "maxCompression": 0.34,
+      "rollingFriction": 0.03,
+      "lateralFriction": 0.9,
+      "braked": true,
+      "reboundDampingMultiplier": 2.6
+    },
+    {
+      "contact": [
+        0.543,
+        0.971,
+        1.669
+      ],
+      "spring": 76000,
+      "damping": 17500,
+      "maxCompression": 0.34,
+      "rollingFriction": 0.03,
+      "lateralFriction": 0.9,
+      "braked": true,
+      "reboundDampingMultiplier": 2.6
+    },
+    {
+      "contact": [
+        -3.782,
+        0.0,
+        0.470
+      ],
+      "spring": 32000,
+      "damping": 6200,
+      "maxCompression": 0.32,
+      "rollingFriction": 0.05,
+      "lateralFriction": 0.5,
+      "braked": false,
+      "steerable": true,
+      "reboundDampingMultiplier": 2.6
+    }
+  ],
+  "enginePowerHp": [
+    [
+      0,
+      1100
+    ],
+    [
+      1800,
+      1000
+    ],
+    [
+      2800,
+      900
+    ],
+    [
+      4500,
+      900
+    ],
+    [
+      5800,
+      740
+    ],
+    [
+      7500,
+      540
+    ],
+    [
+      9000,
+      360
+    ],
+    [
+      10500,
+      200
+    ]
+  ],
+  "weapons": [
+    {
+      "name": "20 mm ShVAK (left wing)",
+      "muzzleVelocity": 800,
+      "rpm": 800,
+      "ammo": 120,
+      "damage": 10,
+      "dispersion": 0.0038,
+      "projectileMassKg": 0.096,
+      "recoilGasFactor": 1.40,
+      "muzzle": [
+        0.860,
+        -1.492,
+        0.362
+      ],
+      "synchronized": false,
+      "beltId": "vvs-shvak"
+    },
+    {
+      "name": "20 mm ShVAK (right wing)",
+      "muzzleVelocity": 800,
+      "rpm": 800,
+      "ammo": 120,
+      "damage": 10,
+      "dispersion": 0.0038,
+      "projectileMassKg": 0.096,
+      "recoilGasFactor": 1.40,
+      "muzzle": [
+        0.860,
+        1.492,
+        0.362
+      ],
+      "synchronized": false,
+      "beltId": "vvs-shvak"
+    },
+    {
+      "name": "7.62 mm ShKAS (left cowl, synchronised)",
+      "muzzleVelocity": 825,
+      "rpm": 1600,
+      "ammo": 650,
+      "damage": 2.3,
+      "dispersion": 0.0040,
+      "projectileMassKg": 0.0096,
+      "recoilGasFactor": 1.30,
+      "muzzle": [
+        1.000,
+        -0.170,
+        -0.652
+      ],
+      "synchronized": true,
+      "beltId": "vvs-shkas"
+    },
+    {
+      "name": "7.62 mm ShKAS (right cowl, synchronised)",
+      "muzzleVelocity": 825,
+      "rpm": 1600,
+      "ammo": 650,
+      "damage": 2.3,
+      "dispersion": 0.0040,
+      "projectileMassKg": 0.0096,
+      "recoilGasFactor": 1.30,
+      "muzzle": [
+        1.000,
+        0.170,
+        -0.652
+      ],
+      "synchronized": true,
+      "beltId": "vvs-shkas"
+    }
+  ],
+  "structuralHealth": 820.0,
+  "convergenceDistanceM": 250.0,
+  "takeoff": {
+    "rotateSpeedMs": 42.0,
+    "takeoffPitchDeg": 11.0
+  },
+  "propellerGearRatio": 1.0,
+  "pFactorStrength": 0.45,
+  "slipstreamSwirlFactor": 1.0,
+  "slipstreamTorqueRecovery": 0.62,
+  "engineSideCantDeg": 0.6,
+  "engineDownThrustDeg": 0.4,
+  "finOffsetDeg": 2.4995,
+  "wingWashInDiffDeg": 0.1340,
+  "fixedElevatorTabBias": 0.00856,
+  "cyR": 0.28,
+  "cyP": -0.02,
+  "cyRudderPerRad": 0.12,
+  "clR": 0.04,
+  "clRPerCl": 0.24,
+  "cnP": 0.014,
+  "cnPPerCl": -0.072,
+  "cmAlphaDot": -4.8,
+  "aileronStiffeningQPa": 15000.0,
+  "elevatorStiffeningQPa": 24000.0,
+  "rudderStiffeningQPa": 22000.0,
+  "machControlRolloff": 1.10,
+  "superchargerGears": [
+    {
+      "ratedPowerHp": 1100,
+      "fullThrottleHeightM": 0.0,
+      "decayExponent": 0.65
+    },
+    {
+      "ratedPowerHp": 900,
+      "fullThrottleHeightM": 4500.0,
+      "decayExponent": 1.12
+    }
+  ],
+  "propellerEfficiencySchedule": [
+    [
+      0.0,
+      0.01
+    ],
+    [
+      0.14,
+      0.54
+    ],
+    [
+      0.26,
+      0.70
+    ],
+    [
+      0.36,
+      0.76
+    ],
+    [
+      0.46,
+      0.79
+    ],
+    [
+      0.56,
+      0.805
+    ],
+    [
+      2.2,
+      0.805
+    ]
+  ],
+  "buffetOnsetMarginDeg": 2.6,
+  "wingDropBias": 0.15,
+  "wingDropBetaScaleDeg": 2.6,
+  "stallAileronWashout": 0.52,
+  "stallElevatorWashout": 0.24,
+  "cnAlphaSpin": 0.28,
+  "cmFlapsPerUnit": -0.048,
+  "cmGear": -0.014,
+  "vneIasMs": 175.0,
+  "criticalMachLimit": 0.70,
+  "limitLoadPositiveG": 8.0,
+  "limitLoadNegativeG": -3.8,
+  "vfeFlapsMs": 61.1,
+  "vleGearMs": 72.2,
+  "perception": {
+    "rearBlindHalfAngleDeg": 10,
+    "downwardLimitForwardDeg": 12,
+    "downwardLimitSideDeg": 34
+  }
+}

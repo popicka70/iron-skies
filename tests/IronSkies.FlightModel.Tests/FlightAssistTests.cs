@@ -23,9 +23,10 @@ public sealed class FlightAssistTests
     private static (AircraftSimulator Sim, Controls Trimmed) Cruise(string id, double bankDeg = 0.0)
     {
         AircraftDefinition definition = Load(id);
+        double cruiseSpeedMs = definition.VneIasMs < 130.0 ? definition.VneIasMs * 0.62 : 110.0;
         var sim = new AircraftSimulator(
-            definition, AircraftState.CreateAirborne(definition, 2_000.0, 110.0, 0.0), FlatGround.Instance);
-        AirborneTrimResult trim = AirborneSpawnTrimmer.SolveAndSettle(sim, 0.0, 110.0, 0.0, 0.0, 0.0);
+            definition, AircraftState.CreateAirborne(definition, 2_000.0, cruiseSpeedMs, 0.0), FlatGround.Instance);
+        AirborneTrimResult trim = AirborneSpawnTrimmer.SolveAndSettle(sim, 0.0, cruiseSpeedMs, 0.0, 0.0, 0.0);
         sim.State.Orientation = (sim.State.Orientation
             * Quat.FromAxisAngle(Vec3.UnitX, bankDeg * DeterministicMath.DegToRad)).Normalized();
         var controls = new Controls(

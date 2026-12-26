@@ -95,8 +95,12 @@ EYES: dict[str, tuple[float, float, float]] = {
     "ju87d": (0.0, 0.935, 0.450),
     "mosquito-fb6": (-0.238, 0.850, -0.905),
     "la5fn": (0.0, 0.785, 1.160),
+    "la7": (0.0, 0.765, 1.080),
     "yak3": (0.0, 0.680, 0.295),
     "pe2": (0.0, 1.045, -2.080),
+    "il4": (0.0, 1.380, -0.920),
+    "tu2": (0.0, 1.005, -2.240),
+    "hs129": (0.0, 0.735, -0.850),
 }
 
 # Remaining 12 non-armoured/bomber/transport flyable aircraft from
@@ -115,6 +119,8 @@ NON_ARMORED_EYES: dict[str, tuple[float, float, float]] = {
     "halifax-b3": (-0.300, 1.120, -4.300),
     "wellington-bx": (-0.310, 0.450, -5.920),
     "ju52-3m": (-0.310, 1.290, -2.160),
+    "i16": (0.0, 0.765, 1.340),
+    "po2": (0.0, 0.720, 0.140),
 }
 ALL_EYES: dict[str, tuple[float, float, float]] = {**EYES, **NON_ARMORED_EYES}
 
@@ -147,8 +153,12 @@ GLASS: dict[str, tuple[float, float, float, float]] = {
     "ju87d": (0.050, 1.52, 0.0, 1.0),
     "mosquito-fb6": (1.5 * INCH, 1.52, 0.0, 1.0),
     "la5fn": (0.055, 1.52, 0.0, 1.0),
+    "la7": (0.055, 1.52, 0.0, 1.0),
     "yak3": (0.064, 1.52, 0.0, 1.0),
     "pe2": (0.055, 1.52, 0.0, 1.0),
+    "il4": (0.055, 1.52, 0.0, 1.0),
+    "tu2": (0.055, 1.52, 0.0, 1.0),
+    "hs129": (0.075, 1.52, 0.0, 1.0),
 }
 
 # ArmoredWindscreenOptics.DefaultEdgeBlendM and the runtime FrameEdgeBlendOutsetM

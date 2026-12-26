@@ -1,0 +1,36 @@
+{
+  "aircraftId": "po2",
+  "sight": "ReflectorDive",
+  "secondarySight": "None",
+  "sightVariantId": "opb-1",
+  "secondarySightVariantId": null,
+  "autopilot": "None",
+  "defaultApproach": "glide",
+  "defaultFuze": "Instant",
+  "rackProfile": "vvs-underwing",
+  "optics": {
+    "magnification": 1.0,
+    "fovDeg": 16.0,
+    "maxForwardDeg": 15.0,
+    "trailMaxMrad": 140.0
+  },
+  "station": {
+    "eyeBody": [
+      -0.08,
+      0.0,
+      -0.72
+    ],
+    "lookDirBody": [
+      0.985,
+      0.0,
+      0.174
+    ],
+    "freeLookFovDeg": 60.0,
+    "opticalFlatBody": null,
+    "isGlazedNose": false,
+    "hasExteriorCutout": false,
+    "posture": "pilot"
+  },
+  "bombBay": null,
+  "diveBrakes": null
+}
