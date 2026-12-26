@@ -39,7 +39,7 @@ class RunGatesTests(unittest.TestCase):
             capture_output=True,
             check=True,
         )
-        self.assertIn("checks: build unittest python licenses sizes\n", proc.stdout)
+        self.assertIn("checks: build unittest python licenses sizes timing\n", proc.stdout)
 
     def test_mutually_exclusive_flags_exit_2(self) -> None:
         proc = subprocess.run(
@@ -56,6 +56,35 @@ class RunGatesTests(unittest.TestCase):
         function = body[start:body.index("\n}\n", start) + 3]
         out = subprocess.run(["bash", "-c", function + "missing_uids"], cwd=ROOT, capture_output=True, text=True)
         self.assertEqual((out.returncode, out.stdout), (0, ""))
+
+    def test_python_gate_runs_the_fleet_checks_after_a_failed_unit_test(self) -> None:
+        body = RUN_GATES.read_text(encoding="utf-8")
+        functions = ""
+        for name in ("run_timed() {", "last_match() {", "gate_python() {"):
+            start = body.index("\n" + name)
+            functions += body[start:body.index("\n}\n", start) + 3]
+        with tempfile.TemporaryDirectory() as tmp:
+            stub = Path(tmp) / "python3"
+            for failing, want in (("run_python_tests", "FAIL exit=1 Ran 3 tests FAILED STEPS: unit-tests"),
+                                  ("check_crew", "FAIL exit=1 Ran 3 tests FAILED STEPS: crew-stations"),
+                                  ("check_station_arcs", "FAIL exit=1 Ran 3 tests FAILED STEPS: station-arcs"),
+                                  ("nothing", "PASS Ran 3 tests")):
+                stub.write_text(f'#!/bin/sh\necho "$1"; echo "Ran 3 tests"\ncase "$1" in *{failing}*) exit 1;; esac\n')
+                stub.chmod(0o755)
+                log = Path(tmp) / f"{failing}.log"
+                script = f'PATH="{tmp}:$PATH"; finish() {{ echo "$@"; }}\n{functions}\ngate_python "{log}"'
+                out = subprocess.run(["bash", "-c", script], cwd=tmp, capture_output=True, text=True)
+                self.assertEqual(out.stdout.strip(), want, out.stderr)
+                self.assertEqual(log.read_text().count("tools/"), 4, "all four steps run")
+
+    def test_linked_terrain_sets_are_ignored_and_sample_regions_are_not(self) -> None:
+        # git reads a path that does not exist as a file, which is also how it sees the links of a worktree.
+        terrain = "game/assets/terrain/"
+        ignored = [terrain + x for x in ("lane-test-1944", "water-lane-test-1944", "normandy-1944/structures",
+                                         "europe-1944/forests", "europe-1944/traffic")]
+        visible = [terrain + x for x in ("europe-1944/new.json", "normandy-1944/new.json", "rock/new.png")]
+        out = subprocess.run(["git", "check-ignore", *ignored, *visible], cwd=ROOT, capture_output=True, text=True)
+        self.assertEqual(out.stdout.split(), ignored)
 
     def test_classify_docs_only(self) -> None:
         self.assertEqual(_classify([]), ["docs"])
@@ -74,17 +103,18 @@ class RunGatesTests(unittest.TestCase):
     def test_classify_game_non_fm(self) -> None:
         self.assertEqual(
             _classify(["game/scripts/CameraCinemaModel.cs", "game/assets/shaders/sky.gdshader"]),
-            ["build", "unittest", "licenses", "docs", "sizes"],
+            ["build", "unittest", "licenses", "docs", "sizes", "timing"],
         )
         self.assertEqual(
             _classify(["game/scripts/CameraCinemaModel.cs", "tools/capture_showcase_clip.sh"]),
-            ["build", "unittest", "python", "licenses", "docs", "sizes"],
+            ["build", "unittest", "python", "licenses", "docs", "sizes", "timing"],
         )
 
     def test_classify_full_gate_triggers(self) -> None:
         full = [
             "build", "unittest", "python", "licenses", "docs", "sizes",
             "takeoffs", "mission", "formation", "strike", "gunner", "destruction", "net", "alloc",
+            "timing",
         ]
         for trigger in (
             "src/IronSkies.FlightModel/AircraftSimulator.cs",

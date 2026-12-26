@@ -1,0 +1,1367 @@
+{
+ "manifest": {
+  "version": 2,
+  "generator": "tools/mapgen/build_structures.py 1",
+  "theatre": "fixture",
+  "tier": "A",
+  "registry": [
+   "fixture"
+  ],
+  "crs": "EPSG:32630",
+  "origin": {
+   "easting": 691506.364,
+   "northing": 5455241.9
+  },
+  "cellSizeMeters": 2000.0,
+  "blockSizeMeters": 8000.0,
+  "boundsMeters": [
+   -8000.0,
+   -8000.0,
+   8000.0,
+   8000.0
+  ],
+  "era": "normandy",
+  "year": 1944,
+  "palette": "normandy",
+  "archetypes": [
+   "house",
+   "townhouse",
+   "apartment",
+   "farmhouse",
+   "barn",
+   "shed",
+   "church",
+   "chapel",
+   "church_tower",
+   "cathedral",
+   "abbey",
+   "castle",
+   "chateau",
+   "manor",
+   "fort",
+   "industrial",
+   "hangar",
+   "station",
+   "lighthouse",
+   "water_tower",
+   "windmill",
+   "chimney"
+  ],
+  "roofs": [
+   "flat",
+   "gable",
+   "hip",
+   "half_hip",
+   "mansard",
+   "pyramid",
+   "spire",
+   "sawtooth",
+   "shed",
+   "barrel"
+  ],
+  "lineKinds": [
+   "primary",
+   "secondary",
+   "tertiary",
+   "rail",
+   "narrow_gauge",
+   "minor",
+   "lane",
+   "rail_service"
+  ],
+  "bridges": [
+   "none",
+   "stone_arch",
+   "viaduct",
+   "truss",
+   "girder",
+   "bascule"
+  ],
+  "counts": {
+   "footprints": 53,
+   "kept": 43,
+   "dropped": {
+    "ghsl": 1,
+    "modern:supermarket": 1,
+    "start_date": 1,
+    "tiny": 1,
+    "landuse": 1,
+    "slab": 1,
+    "halls": 1,
+    "density": 0,
+    "landmark": 3
+   },
+   "archetypes": {
+    "barn": 2,
+    "church": 1,
+    "church_tower": 1,
+    "farmhouse": 2,
+    "house": 38
+   },
+   "fits": {
+    "box": 41,
+    "2box": 2
+   },
+   "records": 46,
+   "meshes": 0,
+   "blockMeshes": 4,
+   "lines": 11,
+   "network": {
+    "ways": 18,
+    "kept": 11,
+    "kinds": {
+     "minor": 4,
+     "primary": 3,
+     "rail": 4
+    },
+    "bridges": {
+     "bascule": 1,
+     "stone_arch": 1,
+     "truss": 1
+    },
+    "landmark_bridges": [],
+    "dropped": {
+     "drop:motorway": 1,
+     "dual_carriageway": 1,
+     "highway:footway": 1,
+     "tunnel": 1,
+     "railway:tram": 1,
+     "start_date": 1,
+     "bridge:cable-stayed": 1
+    }
+   },
+   "landmarks": 2
+  },
+  "sources": {},
+  "attribution": [
+   "\u00a9 OpenStreetMap contributors (ODbL 1.0)",
+   "GHS-BUILT-S R2023A, European Commission JRC (Pesaresi & Politis 2023), doi:10.2905/9F06F36F-4B11-47EC-ABB0-4F8B7B1D72EA; modified: thresholded into an era mask (CC BY 4.0)"
+  ],
+  "cells": [
+   {
+    "x": -1,
+    "y": -1,
+    "file": "cells/c_-1_-1.bin",
+    "records": 1,
+    "meshes": 0,
+    "lines": 0
+   },
+   {
+    "x": -1,
+    "y": 0,
+    "file": "cells/c_-1_0.bin",
+    "records": 1,
+    "meshes": 0,
+    "lines": 0
+   },
+   {
+    "x": 0,
+    "y": -1,
+    "file": "cells/c_0_-1.bin",
+    "records": 1,
+    "meshes": 0,
+    "lines": 0
+   },
+   {
+    "x": 0,
+    "y": 0,
+    "file": "cells/c_0_0.bin",
+    "records": 43,
+    "meshes": 0,
+    "lines": 4
+   }
+  ],
+  "blocks": [
+   {
+    "x": -1,
+    "y": -1,
+    "file": "blocks/b_-1_-1.bin",
+    "records": 0,
+    "meshes": 0,
+    "lines": 0
+   },
+   {
+    "x": -1,
+    "y": 0,
+    "file": "blocks/b_-1_0.bin",
+    "records": 0,
+    "meshes": 0,
+    "lines": 0
+   },
+   {
+    "x": 0,
+    "y": -1,
+    "file": "blocks/b_0_-1.bin",
+    "records": 0,
+    "meshes": 0,
+    "lines": 0
+   },
+   {
+    "x": 0,
+    "y": 0,
+    "file": "blocks/b_0_0.bin",
+    "records": 1,
+    "meshes": 4,
+    "lines": 7
+   }
+  ]
+ },
+ "cells": {
+  "cells/c_-1_-1.bin": {
+   "records": [
+    {
+     "id": 264320,
+     "east": 1975.00048828125,
+     "north": 1799.9996337890625,
+     "elevation": 10.0,
+     "yaw": 3.140825651492327,
+     "length": 10.0,
+     "width": 8.0,
+     "eave": 5.0,
+     "roof": 1,
+     "pitch": 48,
+     "archetype": 0,
+     "variant": 6,
+     "flags": 4
+    }
+   ],
+   "meshes": [],
+   "lines": []
+  },
+  "cells/c_-1_0.bin": {
+   "records": [
+    {
+     "id": 264064,
+     "east": 1975.0015869140625,
+     "north": 200.00318908691406,
+     "elevation": 10.0,
+     "yaw": 0.0002876257865497636,
+     "length": 10.0,
+     "width": 8.0,
+     "eave": 5.0,
+     "roof": 1,
+     "pitch": 43,
+     "archetype": 0,
+     "variant": 1,
+     "flags": 4
+    }
+   ],
+   "meshes": [],
+   "lines": []
+  },
+  "cells/c_0_-1.bin": {
+   "records": [
+    {
+     "id": 264448,
+     "east": 24.998821258544922,
+     "north": 1799.99658203125,
+     "elevation": 10.0,
+     "yaw": 0.0002876257865497636,
+     "length": 10.0,
+     "width": 8.0,
+     "eave": 5.5,
+     "roof": 2,
+     "pitch": 47,
+     "archetype": 0,
+     "variant": 7,
+     "flags": 4
+    }
+   ],
+   "meshes": [],
+   "lines": []
+  },
+  "cells/c_0_0.bin": {
+   "records": [
+    {
+     "id": 256000,
+     "east": 50.0014533996582,
+     "north": 50.004302978515625,
+     "elevation": 10.0,
+     "yaw": 4.793763109162727e-05,
+     "length": 8.0,
+     "width": 8.0,
+     "eave": 5.5,
+     "roof": 2,
+     "pitch": 45,
+     "archetype": 0,
+     "variant": 2,
+     "flags": 4
+    },
+    {
+     "id": 256128,
+     "east": 104.99773406982422,
+     "north": 50.00271987915039,
+     "elevation": 10.0,
+     "yaw": 0.22712849611213,
+     "length": 15.0,
+     "width": 13.0,
+     "eave": 6.0,
+     "roof": 1,
+     "pitch": 55,
+     "archetype": 0,
+     "variant": 4,
+     "flags": 4
+    },
+    {
+     "id": 256256,
+     "east": 160.0025634765625,
+     "north": 49.998870849609375,
+     "elevation": 10.0,
+     "yaw": 0.4538255535444353,
+     "length": 14.0,
+     "width": 11.0,
+     "eave": 6.0,
+     "roof": 1,
+     "pitch": 45,
+     "archetype": 0,
+     "variant": 6,
+     "flags": 4
+    },
+    {
+     "id": 256384,
+     "east": 214.9991455078125,
+     "north": 49.99956512451172,
+     "elevation": 10.0,
+     "yaw": 0.6803308604523742,
+     "length": 13.0,
+     "width": 9.0,
+     "eave": 5.0,
+     "roof": 1,
+     "pitch": 53,
+     "archetype": 0,
+     "variant": 4,
+     "flags": 4
+    },
+    {
+     "id": 256512,
+     "east": 269.9993896484375,
+     "north": 50.00093460083008,
+     "elevation": 10.0,
+     "yaw": 2.478327589806038,
+     "length": 14.0,
+     "width": 12.0,
+     "eave": 5.5,
+     "roof": 1,
+     "pitch": 55,
+     "archetype": 0,
+     "variant": 6,
+     "flags": 4
+    },
+    {
+     "id": 256640,
+     "east": 50.00040817260742,
+     "north": 105.00072479248047,
+     "elevation": 10.0,
+     "yaw": 2.7051684601316186,
+     "length": 12.0,
+     "width": 11.0,
+     "eave": 6.0,
+     "roof": 1,
+     "pitch": 53,
+     "archetype": 0,
+     "variant": 7,
+     "flags": 4
+    },
+    {
+     "id": 256768,
+     "east": 104.9989013671875,
+     "north": 104.9999771118164,
+     "elevation": 10.0,
+     "yaw": 1.3614287230022144,
+     "length": 10.0,
+     "width": 10.0,
+     "eave": 5.0,
+     "roof": 2,
+     "pitch": 42,
+     "archetype": 0,
+     "variant": 7,
+     "flags": 4
+    },
+    {
+     "id": 256896,
+     "east": 159.997802734375,
+     "north": 104.99678039550781,
+     "elevation": 10.0,
+     "yaw": 0.017497235348443954,
+     "length": 9.0,
+     "width": 8.0,
+     "eave": 5.5,
+     "roof": 1,
+     "pitch": 43,
+     "archetype": 0,
+     "variant": 1,
+     "flags": 4
+    },
+    {
+     "id": 257024,
+     "east": 215.00167846679688,
+     "north": 105.00033569335938,
+     "elevation": 10.0,
+     "yaw": 1.8149187131290083,
+     "length": 13.0,
+     "width": 8.0,
+     "eave": 5.5,
+     "roof": 2,
+     "pitch": 54,
+     "archetype": 0,
+     "variant": 1,
+     "flags": 4
+    },
+    {
+     "id": 257152,
+     "east": 270.0008544921875,
+     "north": 104.99913024902344,
+     "elevation": 10.0,
+     "yaw": 0.4711789759996044,
+     "length": 15.0,
+     "width": 11.0,
+     "eave": 5.5,
+     "roof": 1,
+     "pitch": 49,
+     "archetype": 0,
+     "variant": 1,
+     "flags": 4
+    },
+    {
+     "id": 257280,
+     "east": 49.99829864501953,
+     "north": 160.00033569335938,
+     "elevation": 10.0,
+     "yaw": 0.6981157215873679,
+     "length": 14.0,
+     "width": 9.0,
+     "eave": 6.0,
+     "roof": 1,
+     "pitch": 47,
+     "archetype": 0,
+     "variant": 2,
+     "flags": 4
+    },
+    {
+     "id": 257408,
+     "east": 104.99979400634766,
+     "north": 159.9986114501953,
+     "elevation": 10.0,
+     "yaw": 2.4959207004166655,
+     "length": 14.0,
+     "width": 13.0,
+     "eave": 6.0,
+     "roof": 1,
+     "pitch": 48,
+     "archetype": 0,
+     "variant": 7,
+     "flags": 4
+    },
+    {
+     "id": 257536,
+     "east": 160.0010223388672,
+     "north": 159.99659729003906,
+     "elevation": 10.0,
+     "yaw": 1.1519412751318032,
+     "length": 12.0,
+     "width": 12.0,
+     "eave": 6.0,
+     "roof": 1,
+     "pitch": 54,
+     "archetype": 0,
+     "variant": 6,
+     "flags": 4
+    },
+    {
+     "id": 257664,
+     "east": 215.00198364257812,
+     "north": 160.00082397460938,
+     "elevation": 10.0,
+     "yaw": 1.3790697712439333,
+     "length": 11.0,
+     "width": 10.0,
+     "eave": 6.0,
+     "roof": 2,
+     "pitch": 55,
+     "archetype": 0,
+     "variant": 0,
+     "flags": 4
+    },
+    {
+     "id": 257792,
+     "east": 270.0022277832031,
+     "north": 159.99732971191406,
+     "elevation": 10.0,
+     "yaw": 0.0348027201725214,
+     "length": 10.0,
+     "width": 8.0,
+     "eave": 5.0,
+     "roof": 2,
+     "pitch": 52,
+     "archetype": 0,
+     "variant": 7,
+     "flags": 4
+    },
+    {
+     "id": 257920,
+     "east": 50.00037384033203,
+     "north": 215.00454711914062,
+     "elevation": 10.0,
+     "yaw": 1.832368010846361,
+     "length": 13.0,
+     "width": 9.0,
+     "eave": 5.0,
+     "roof": 1,
+     "pitch": 51,
+     "archetype": 0,
+     "variant": 1,
+     "flags": 4
+    },
+    {
+     "id": 258048,
+     "east": 105.0003433227539,
+     "north": 214.9982452392578,
+     "elevation": 10.0,
+     "yaw": 2.0594006316963074,
+     "length": 11.0,
+     "width": 8.0,
+     "eave": 4.5,
+     "roof": 1,
+     "pitch": 47,
+     "archetype": 0,
+     "variant": 5,
+     "flags": 4
+    },
+    {
+     "id": 258176,
+     "east": 159.99888610839844,
+     "north": 214.99855041503906,
+     "elevation": 10.0,
+     "yaw": 0.7156608945669035,
+     "length": 15.0,
+     "width": 9.0,
+     "eave": 5.5,
+     "roof": 1,
+     "pitch": 46,
+     "archetype": 0,
+     "variant": 6,
+     "flags": 4
+    },
+    {
+     "id": 258304,
+     "east": 215.0010986328125,
+     "north": 214.9995574951172,
+     "elevation": 10.0,
+     "yaw": 0.9425017648924837,
+     "length": 14.0,
+     "width": 14.0,
+     "eave": 5.5,
+     "roof": 1,
+     "pitch": 45,
+     "archetype": 0,
+     "variant": 4,
+     "flags": 4
+    },
+    {
+     "id": 258432,
+     "east": 270.0009460449219,
+     "north": 215.0004425048828,
+     "elevation": 10.0,
+     "yaw": 1.1692946975869725,
+     "length": 13.0,
+     "width": 12.0,
+     "eave": 5.5,
+     "roof": 2,
+     "pitch": 43,
+     "archetype": 0,
+     "variant": 0,
+     "flags": 4
+    },
+    {
+     "id": 258560,
+     "east": 50.00035858154297,
+     "north": 270.0014953613281,
+     "elevation": 10.0,
+     "yaw": 1.3961355679125524,
+     "length": 12.0,
+     "width": 10.0,
+     "eave": 5.5,
+     "roof": 2,
+     "pitch": 46,
+     "archetype": 0,
+     "variant": 2,
+     "flags": 4
+    },
+    {
+     "id": 258688,
+     "east": 104.99971771240234,
+     "north": 269.9963073730469,
+     "elevation": 10.0,
+     "yaw": 0.05297108235624813,
+     "length": 11.0,
+     "width": 8.0,
+     "eave": 5.5,
+     "roof": 2,
+     "pitch": 48,
+     "archetype": 0,
+     "variant": 7,
+     "flags": 4
+    },
+    {
+     "id": 258816,
+     "east": 159.9981689453125,
+     "north": 269.9996337890625,
+     "elevation": 10.0,
+     "yaw": 1.8499131838258964,
+     "length": 13.0,
+     "width": 10.0,
+     "eave": 5.0,
+     "roof": 1,
+     "pitch": 46,
+     "archetype": 0,
+     "variant": 2,
+     "flags": 4
+    },
+    {
+     "id": 258944,
+     "east": 214.99783325195312,
+     "north": 270.000244140625,
+     "elevation": 10.0,
+     "yaw": 2.076801991782568,
+     "length": 11.0,
+     "width": 9.0,
+     "eave": 5.5,
+     "roof": 1,
+     "pitch": 46,
+     "archetype": 0,
+     "variant": 0,
+     "flags": 4
+    },
+    {
+     "id": 259072,
+     "east": 270.0010070800781,
+     "north": 269.9991760253906,
+     "elevation": 10.0,
+     "yaw": 2.3035949244770566,
+     "length": 9.0,
+     "width": 8.0,
+     "eave": 6.0,
+     "roof": 1,
+     "pitch": 42,
+     "archetype": 0,
+     "variant": 5,
+     "flags": 4
+    },
+    {
+     "id": 259200,
+     "east": 329.99835205078125,
+     "north": 109.99951171875,
+     "elevation": 10.0,
+     "yaw": 0.9598551873476528,
+     "length": 15.0,
+     "width": 14.0,
+     "eave": 5.0,
+     "roof": 2,
+     "pitch": 54,
+     "archetype": 0,
+     "variant": 0,
+     "flags": 4
+    },
+    {
+     "id": 259328,
+     "east": 349.99798583984375,
+     "north": 215.00027465820312,
+     "elevation": 10.0,
+     "yaw": 1.1866481200421415,
+     "length": 14.0,
+     "width": 12.0,
+     "eave": 5.0,
+     "roof": 2,
+     "pitch": 48,
+     "archetype": 0,
+     "variant": 7,
+     "flags": 4
+    },
+    {
+     "id": 259456,
+     "east": 330.0023193359375,
+     "north": 320.00018310546875,
+     "elevation": 10.0,
+     "yaw": 1.4134889903677217,
+     "length": 13.0,
+     "width": 10.0,
+     "eave": 5.0,
+     "roof": 2,
+     "pitch": 48,
+     "archetype": 0,
+     "variant": 7,
+     "flags": 4
+    },
+    {
+     "id": 259584,
+     "east": 215.00054931640625,
+     "north": 344.9996643066406,
+     "elevation": 10.0,
+     "yaw": 0.07003687902486744,
+     "length": 12.0,
+     "width": 8.0,
+     "eave": 5.0,
+     "roof": 1,
+     "pitch": 46,
+     "archetype": 0,
+     "variant": 4,
+     "flags": 4
+    },
+    {
+     "id": 259712,
+     "east": 104.99974822998047,
+     "north": 349.9949951171875,
+     "elevation": 10.0,
+     "yaw": 1.867458356805432,
+     "length": 13.0,
+     "width": 11.0,
+     "eave": 6.0,
+     "roof": 2,
+     "pitch": 52,
+     "archetype": 0,
+     "variant": 2,
+     "flags": 4
+    },
+    {
+     "id": 259840,
+     "east": 430.00006103515625,
+     "north": 120.00067901611328,
+     "elevation": 10.0,
+     "yaw": 3.141592653589793,
+     "length": 30.0,
+     "width": 12.0,
+     "eave": 12.0,
+     "roof": 1,
+     "pitch": 56,
+     "archetype": 6,
+     "variant": 3,
+     "flags": 4
+    },
+    {
+     "id": 259847,
+     "east": 418.7481384277344,
+     "north": 120.00071716308594,
+     "elevation": 10.0,
+     "yaw": 3.141592653589793,
+     "length": 7.5,
+     "width": 7.5,
+     "eave": 19.5,
+     "roof": 6,
+     "pitch": 75,
+     "archetype": 8,
+     "variant": 3,
+     "flags": 20
+    },
+    {
+     "id": 260096,
+     "east": 1299.99755859375,
+     "north": 199.995361328125,
+     "elevation": 10.0,
+     "yaw": 3.1414009030654264,
+     "length": 30.0,
+     "width": 12.0,
+     "eave": 4.5,
+     "roof": 3,
+     "pitch": 49,
+     "archetype": 4,
+     "variant": 3,
+     "flags": 4
+    },
+    {
+     "id": 260224,
+     "east": 1329.99951171875,
+     "north": 232.0009002685547,
+     "elevation": 10.0,
+     "yaw": 3.1410174020166934,
+     "length": 10.0,
+     "width": 8.0,
+     "eave": 4.5,
+     "roof": 1,
+     "pitch": 56,
+     "archetype": 3,
+     "variant": 6,
+     "flags": 4
+    },
+    {
+     "id": 260352,
+     "east": 1268.0015869140625,
+     "north": 240.0013427734375,
+     "elevation": 10.0,
+     "yaw": 0.0003835010487330182,
+     "length": 9.0,
+     "width": 7.0,
+     "eave": 5.5,
+     "roof": 3,
+     "pitch": 54,
+     "archetype": 3,
+     "variant": 6,
+     "flags": 4
+    },
+    {
+     "id": 261248,
+     "east": 420.1979064941406,
+     "north": 200.99624633789062,
+     "elevation": 10.0,
+     "yaw": 1.570868233241534,
+     "length": 22.0,
+     "width": 10.4,
+     "eave": 6.0,
+     "roof": 1,
+     "pitch": 43,
+     "archetype": 0,
+     "variant": 0,
+     "flags": 20
+    },
+    {
+     "id": 261249,
+     "east": 433.1999206542969,
+     "north": 195.00094604492188,
+     "elevation": 10.0,
+     "yaw": 0.0001917505243665091,
+     "length": 15.6,
+     "width": 10.0,
+     "eave": 6.0,
+     "roof": 1,
+     "pitch": 43,
+     "archetype": 0,
+     "variant": 0,
+     "flags": 20
+    },
+    {
+     "id": 263552,
+     "east": 306.0001220703125,
+     "north": 269.99859619140625,
+     "elevation": 10.0,
+     "yaw": 1.570868233241534,
+     "length": 40.0,
+     "width": 12.0,
+     "eave": 4.5,
+     "roof": 3,
+     "pitch": 41,
+     "archetype": 4,
+     "variant": 7,
+     "flags": 20
+    },
+    {
+     "id": 263553,
+     "east": 326.0024719238281,
+     "north": 254.00238037109375,
+     "elevation": 10.0,
+     "yaw": 4.793763109162727e-05,
+     "length": 28.0,
+     "width": 8.0,
+     "eave": 4.5,
+     "roof": 3,
+     "pitch": 41,
+     "archetype": 4,
+     "variant": 7,
+     "flags": 20
+    },
+    {
+     "id": 264192,
+     "east": 24.999774932861328,
+     "north": 199.99578857421875,
+     "elevation": 10.0,
+     "yaw": 0.0001917505243665091,
+     "length": 10.0,
+     "width": 8.0,
+     "eave": 6.0,
+     "roof": 1,
+     "pitch": 43,
+     "archetype": 0,
+     "variant": 4,
+     "flags": 4
+    },
+    {
+     "id": 264576,
+     "east": 0.02344096265733242,
+     "north": 402.49981689453125,
+     "elevation": 10.0,
+     "yaw": 3.141448840696518,
+     "length": 10.0,
+     "width": 5.0,
+     "eave": 5.5,
+     "roof": 1,
+     "pitch": 47,
+     "archetype": 0,
+     "variant": 6,
+     "flags": 4
+    },
+    {
+     "id": 384064,
+     "east": 150.0009307861328,
+     "north": 419.9983215332031,
+     "elevation": 10.0,
+     "yaw": 3.141448840696518,
+     "length": 20.0,
+     "width": 10.0,
+     "eave": 5.5,
+     "roof": 1,
+     "pitch": 48,
+     "archetype": 0,
+     "variant": 4,
+     "flags": 4
+    },
+    {
+     "id": 384072,
+     "east": 149.9997100830078,
+     "north": 454.9980773925781,
+     "elevation": 10.0,
+     "yaw": 3.141448840696518,
+     "length": 20.0,
+     "width": 10.0,
+     "eave": 5.5,
+     "roof": 1,
+     "pitch": 50,
+     "archetype": 0,
+     "variant": 2,
+     "flags": 4
+    }
+   ],
+   "meshes": [],
+   "lines": [
+    {
+     "kind": 5,
+     "flags": 0,
+     "bridge": 0,
+     "width": 4.5,
+     "points": [
+      [
+       60.003173828125,
+       619.997314453125
+      ],
+      [
+       230.00177001953125,
+       619.998046875
+      ],
+      [
+       400.0003662109375,
+       619.9988403320312
+      ]
+     ]
+    },
+    {
+     "kind": 5,
+     "flags": 0,
+     "bridge": 0,
+     "width": 4.5,
+     "points": [
+      [
+       99.99666595458984,
+       700.00244140625
+      ],
+      [
+       379.9979553222656,
+       780.000732421875
+      ]
+     ]
+    },
+    {
+     "kind": 5,
+     "flags": 1,
+     "bridge": 1,
+     "width": 4.5,
+     "points": [
+      [
+       819.9971923828125,
+       499.9984130859375
+      ],
+      [
+       839.9985961914062,
+       499.9961242675781
+      ]
+     ]
+    },
+    {
+     "kind": 5,
+     "flags": 0,
+     "bridge": 0,
+     "width": 4.5,
+     "points": [
+      [
+       -250.0018310546875,
+       249.99549865722656
+      ],
+      [
+       0.0005558261182159185,
+       250.00042724609375
+      ],
+      [
+       250.00294494628906,
+       250.00537109375
+      ]
+     ]
+    }
+   ]
+  },
+  "blocks/b_-1_-1.bin": {
+   "records": [],
+   "meshes": [],
+   "lines": []
+  },
+  "blocks/b_-1_0.bin": {
+   "records": [],
+   "meshes": [],
+   "lines": []
+  },
+  "blocks/b_0_-1.bin": {
+   "records": [],
+   "meshes": [],
+   "lines": []
+  },
+  "blocks/b_0_0.bin": {
+   "records": [
+    {
+     "id": 259847,
+     "east": 418.7481384277344,
+     "north": 120.00071716308594,
+     "elevation": 10.0,
+     "yaw": 3.141592653589793,
+     "length": 7.5,
+     "width": 7.5,
+     "eave": 19.5,
+     "roof": 6,
+     "pitch": 75,
+     "archetype": 8,
+     "variant": 3,
+     "flags": 20
+    }
+   ],
+   "meshes": [
+    {
+     "id": 1,
+     "archetype": 4,
+     "variant": 3,
+     "flags": 8,
+     "roof": 0,
+     "eave": 4.636826038360596,
+     "elevation": 0.0,
+     "rings": [
+      [
+       [
+        1284.002197265625,
+        192.99452209472656
+       ],
+       [
+        1315.998046875,
+        192.99920654296875
+       ],
+       [
+        1316.0010986328125,
+        206.995849609375
+       ],
+       [
+        1283.996337890625,
+        207.00274658203125
+       ]
+      ]
+     ],
+     "triangles": 2,
+     "triangleArea": 448.08215251006186
+    },
+    {
+     "id": 3,
+     "archetype": 6,
+     "variant": 3,
+     "flags": 8,
+     "roof": 0,
+     "eave": 12.004768371582031,
+     "elevation": 0.0,
+     "rings": [
+      [
+       [
+        414.0014953613281,
+        112.99696350097656
+       ],
+       [
+        445.9975280761719,
+        112.99658203125
+       ],
+       [
+        446.0023498535156,
+        127.00465393066406
+       ],
+       [
+        413.9978942871094,
+        127.0047607421875
+       ]
+      ]
+     ],
+     "triangles": 2,
+     "triangleArea": 448.25732630491257
+    },
+    {
+     "id": 4,
+     "archetype": 0,
+     "variant": 0,
+     "flags": 8,
+     "roof": 0,
+     "eave": 6.18424654006958,
+     "elevation": 0.0,
+     "rings": [
+      [
+       [
+        413.9981384277344,
+        188.9948272705078
+       ],
+       [
+        441.99932861328125,
+        189.00025939941406
+       ],
+       [
+        442.0006408691406,
+        201.0050811767578
+       ],
+       [
+        424.0027770996094,
+        201.00083923339844
+       ],
+       [
+        424.0000305175781,
+        212.9973907470703
+       ],
+       [
+        413.99639892578125,
+        212.9963836669922
+       ]
+      ]
+     ],
+     "triangles": 4,
+     "triangleArea": 456.17314374353737
+    },
+    {
+     "id": 7,
+     "archetype": 4,
+     "variant": 7,
+     "flags": 8,
+     "roof": 0,
+     "eave": 4.505536079406738,
+     "elevation": 0.0,
+     "rings": [
+      [
+       [
+        299.0010070800781,
+        248.9998016357422
+       ],
+       [
+        340.9970397949219,
+        249.00245666503906
+       ],
+       [
+        341.00384521484375,
+        259.00421142578125
+       ],
+       [
+        309.0029296875,
+        259.0020446777344
+       ],
+       [
+        309.00341796875,
+        290.9971923828125
+       ],
+       [
+        298.9997253417969,
+        290.99639892578125
+       ]
+      ]
+     ],
+     "triangles": 4,
+     "triangleArea": 740.1112120149191
+    }
+   ],
+   "lines": [
+    {
+     "kind": 0,
+     "flags": 0,
+     "bridge": 0,
+     "width": 7.5,
+     "points": [
+      [
+       599.9976196289062,
+       499.99554443359375
+      ],
+      [
+       799.9998168945312,
+       499.9989929199219
+      ],
+      [
+       1000.0020751953125,
+       500.0024108886719
+      ]
+     ]
+    },
+    {
+     "kind": 0,
+     "flags": 0,
+     "bridge": 0,
+     "width": 7.5,
+     "points": [
+      [
+       1149.9989013671875,
+       400.00439453125
+      ],
+      [
+       1420.002197265625,
+       400.00048828125
+      ]
+     ]
+    },
+    {
+     "kind": 0,
+     "flags": 5,
+     "bridge": 5,
+     "width": 7.5,
+     "points": [
+      [
+       900.0022583007812,
+       699.9966430664062
+      ],
+      [
+       999.9981689453125,
+       699.9983520507812
+      ]
+     ]
+    },
+    {
+     "kind": 3,
+     "flags": 0,
+     "bridge": 0,
+     "width": 3.799999952316284,
+     "points": [
+      [
+       200.00314331054688,
+       1200.0040283203125
+      ],
+      [
+       450.0005798339844,
+       1200.0037841796875
+      ]
+     ]
+    },
+    {
+     "kind": 3,
+     "flags": 1,
+     "bridge": 3,
+     "width": 3.799999952316284,
+     "points": [
+      [
+       450.0005798339844,
+       1200.0037841796875
+      ],
+      [
+       509.9966125488281,
+       1200.0045166015625
+      ]
+     ]
+    },
+    {
+     "kind": 3,
+     "flags": 0,
+     "bridge": 0,
+     "width": 3.799999952316284,
+     "points": [
+      [
+       509.9966125488281,
+       1200.0045166015625
+      ],
+      [
+       760.0029296875,
+       1199.996337890625
+      ]
+     ]
+    },
+    {
+     "kind": 3,
+     "flags": 2,
+     "bridge": 0,
+     "width": 3.799999952316284,
+     "points": [
+      [
+       399.99688720703125,
+       1199.99609375
+      ],
+      [
+       400.00238037109375,
+       1380.0040283203125
+      ]
+     ]
+    }
+   ]
+  }
+ },
+ "landmarks": {
+  "version": 1,
+  "landmarks": [
+   {
+    "key": 17293822570887213667,
+    "id": "fixture-castle",
+    "name": "Fixture Castle",
+    "kind": "castle",
+    "style": "medieval",
+    "height_m": 12.0,
+    "replace_generic": true,
+    "ring": [
+     [
+      739.999,
+      285.0
+     ],
+     [
+      780.004,
+      284.995
+     ],
+     [
+      779.998,
+      314.998
+     ],
+     [
+      740.001,
+      315.004
+     ]
+    ],
+    "centre": [
+     760.001,
+     299.999
+    ],
+    "cell": [
+     0,
+     0
+    ]
+   },
+   {
+    "key": 17293822572315693838,
+    "id": "fixture-church",
+    "name": "Fixture Church",
+    "kind": "church",
+    "style": "",
+    "height_m": 9.0,
+    "replace_generic": true,
+    "ring": [
+     [
+      183.501,
+      394.998
+     ],
+     [
+      213.501,
+      394.998
+     ],
+     [
+      213.501,
+      406.998
+     ],
+     [
+      183.501,
+      406.998
+     ]
+    ],
+    "centre": [
+     198.501,
+     400.998
+    ],
+    "cell": [
+     0,
+     0
+    ]
+   }
+  ]
+ }
+}

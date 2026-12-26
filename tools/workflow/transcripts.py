@@ -230,7 +230,9 @@ def all_transcripts(project: Path, since_mtime: float = 0.0) -> list[Path]:
     """Transcripts of the main checkout and every worktree (Claude Code and Antigravity)."""
     found: list[Path] = []
     root = transcript_dir(project)
-    folders = [root] + sorted(root.parent.glob(root.name + "-wt-*")) if root.parent.is_dir() else []
+    # Lanes live in <main>-wt/, sessions started from the desktop app in <main>/.claude/worktrees/.
+    folders = [root, *(d for kind in ("-wt-*", "--claude-worktrees-*")
+                       for d in sorted(root.parent.glob(root.name + kind)))]
     for folder in folders:
         if not folder.is_dir():
             continue

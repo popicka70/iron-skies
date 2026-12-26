@@ -125,6 +125,24 @@ class StatusTests(unittest.TestCase):
                 (specs / "0007-c.md").write_text("c")
                 self.assertEqual(status.next_number("specs"), "0008")
 
+    def test_worktree_gaps_name_what_a_new_worktree_lacks(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            main, lane = Path(tmp) / "main", Path(tmp) / "lane"
+            for root in (main, lane):
+                (root / "game/assets/terrain/europe-1944").mkdir(parents=True)
+            (main / "game/assets/terrain/alps-1944").mkdir()
+            glb = lane / "game/assets/aircraft/a/a_lod0.glb"
+            glb.parent.mkdir(parents=True)
+            glb.write_bytes(b"version https://git-lfs.github.com/spec/v1\noid sha256:0\nsize 9\n")
+            subprocess.run(["git", "init", "-q", str(lane)], check=True, capture_output=True)
+            subprocess.run(["git", "-C", str(lane), "add", "game"], check=True, capture_output=True)
+            self.assertEqual(status.worktree_gaps(lane, main), [
+                "1 models are Git LFS pointers", "no import cache", "1 terrain sets missing"])
+            glb.write_bytes(b"glTF")
+            (lane / "game/.godot/imported").mkdir(parents=True)
+            (lane / "game/assets/terrain/alps-1944").symlink_to(main / "game/assets/terrain/alps-1944")
+            self.assertEqual(status.worktree_gaps(lane, main), [])
+
     def test_import_cache_issues_catches_missing_bptc_stale_md5_and_glslinc(self) -> None:
         import hashlib
 

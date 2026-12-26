@@ -29,6 +29,7 @@ class Command:
     pipe_then_chain: bool = False  # ... and `&&` follows that pipeline, without pipefail
     cwd: str | None = None  # None: not known
     remote: bool = False  # runs through ssh
+    limits: str = ""  # timeout and flock before the program, outermost first, with flags: "timeout -k flock"
 
     @property
     def text(self) -> str:
@@ -170,9 +171,10 @@ def tokenize(s: str) -> tuple[list[tuple[str, str]], list[str]]:
     return tokens, subs
 
 
-def _strip_wrappers(argv: list[str], env: dict[str, str]) -> list[str]:
+def _strip_wrappers(argv: list[str], env: dict[str, str]) -> tuple[list[str], str]:
     """Remove `VAR=x`, env, timeout, nohup, flock … so argv[0] is the program that matters."""
     argv = list(argv)
+    limits: list[str] = []
     while argv:
         head = os.path.basename(argv[0])
         if ASSIGN_RE.match(argv[0]):
@@ -186,8 +188,10 @@ def _strip_wrappers(argv: list[str], env: dict[str, str]) -> list[str]:
                     argv.pop(0)
         elif head in ("timeout", "flock"):
             argv.pop(0)
+            limits.append(head)
             while argv and argv[0].startswith("-"):
                 flag = argv.pop(0)
+                limits.append(flag)
                 if flag in ("-k", "-s", "-w", "-E") and argv:
                     argv.pop(0)
             if argv:
@@ -196,7 +200,7 @@ def _strip_wrappers(argv: list[str], env: dict[str, str]) -> list[str]:
                 argv = ["bash"] + argv
         else:
             break
-    return argv
+    return argv, " ".join(limits)
 
 
 def _resolve_dir(path: str, cwd: str | None) -> str | None:
@@ -238,13 +242,13 @@ def scan(command: str, cwd: str | None = None, _loop: bool = False, _remote: boo
                 loops.append(False)
         elif words:
             env = dict(exported)
-            args = _strip_wrappers(words, env)
+            args, limits = _strip_wrappers(words, env)
             in_loop = _loop or any(loops)
             if not args:
                 exported.update(env)
             else:
                 name = os.path.basename(args[0])
-                cmd = Command(args, env, in_loop, op == "|", False, cwd, _remote)
+                cmd = Command(args, env, in_loop, op == "|", False, cwd, _remote, limits)
                 if name == "export":
                     for a in args[1:]:
                         if ASSIGN_RE.match(a):
