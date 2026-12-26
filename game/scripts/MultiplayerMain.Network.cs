@@ -33,6 +33,7 @@ public sealed partial class MultiplayerMain : Node3D
         }
 
         await ToSignal(GetTree().CreateTimer(2.5), SceneTreeTimer.SignalName.Timeout);
+        LaunchConfig.OpenOnlineSetup = true;
         LoadingScreen.Go("res://scenes/Launcher.tscn", LocalizationService.Tr("loading.returning_menu"));
     }
 
@@ -1008,7 +1009,6 @@ public sealed partial class MultiplayerMain : Node3D
                 $"[destruction-net-test] compatReceived={_destructionCompatReceived} compatMatched={_destructionCompatMatched} compatWarning={_destructionCompatWarning} packets={_clientDestructionSync.PacketsReceived} bytes={_clientDestructionSync.BytesReceived} peakBps={_destructionPeakBytesPerSecond} avgBps={avgBps:F1} deltas={_clientDestructionSync.DeltasApplied} fullCells={_clientDestructionSync.FullCellsApplied} blocks={_clientDestructionSync.BlockSummariesApplied} detonations={_clientDestructionSync.DetonationsReceived} activeCells={_clientDestructionState.ActiveCellCount} targetCellRev={targetRev} targetTracked={targetTracked} targetRazed={targetRazed} targetCellHash={targetCellHash:X16} wireHash={wireHash:X16}"));
         }
 
-        ServerProcessManager.Instance?.Stop();
         GetTree().Quit();
     }
 

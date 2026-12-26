@@ -18,46 +18,6 @@ namespace IronSkies.Game;
 
 public sealed partial class Launcher : Control
 {
-    private void BuildHostWeatherMapPanel()
-    {
-        _hostWeatherMapPanel = new PanelContainer
-        {
-            AnchorLeft = 1.0f,
-            AnchorRight = 1.0f,
-            AnchorTop = 0.5f,
-            AnchorBottom = 0.5f,
-            OffsetLeft = -428.0f,
-            OffsetRight = -16.0f,
-            OffsetTop = -205.0f,
-            OffsetBottom = 205.0f,
-            Visible = false,
-        };
-        _overlayPanels.Add(_hostWeatherMapPanel);
-        AddChild(_hostWeatherMapPanel);
-
-        var vbox = new VBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
-        vbox.AddThemeConstantOverride("separation", 4);
-        _hostWeatherMapPanel.AddChild(vbox);
-
-        _hostWeatherMapHeader = new Label
-        {
-            Text = LocalizationService.Tr("weather.map.host_header"),
-            HorizontalAlignment = HorizontalAlignment.Center,
-        };
-        _hostWeatherMapHeader.AddThemeFontSizeOverride("font_size", 12);
-        _hostWeatherMapHeader.AddThemeColorOverride("font_color", new Color(0.68f, 0.84f, 0.90f));
-        vbox.AddChild(_hostWeatherMapHeader);
-
-        BuildHostSituationControls(vbox);
-
-        _hostWeatherMapPreview = new WeatherMapPreview
-        {
-            SizeFlagsHorizontal = SizeFlags.ExpandFill,
-            SizeFlagsVertical = SizeFlags.ExpandFill,
-        };
-        vbox.AddChild(_hostWeatherMapPreview);
-    }
-
     private void RefreshWeatherPresets()
     {
         _weatherLoadResult = WeatherPresetDiscovery.Load();
@@ -75,15 +35,11 @@ public sealed partial class Launcher : Control
         _selectedWeather = ResolveSelectedWeatherForTheatre(library, activeTheatre, activeMonth, _selectedWeather);
         LaunchConfig.Weather = _selectedWeather;
 
-        _selectedHostWeather = ResolveSelectedWeatherForTheatre(library, activeTheatre, activeMonth, _selectedHostWeather);
-
         _syncingWeatherPickers = true;
         try
         {
             PopulateMonthOption(_singleMonthOption, _selectedWeatherMonth);
-            PopulateMonthOption(_hostMonthOption, _selectedWeatherMonth);
             PopulateWeatherOption(_singleWeatherOption, visiblePresets, _weatherLoadResult, _selectedWeather);
-            PopulateWeatherOption(_hostWeatherOption, visiblePresets, _weatherLoadResult, _selectedHostWeather);
         }
         finally
         {
@@ -91,8 +47,6 @@ public sealed partial class Launcher : Control
         }
 
         RefreshSingleWeatherSummary();
-        UpdateWeatherOptionTooltip(_hostWeatherOption, _selectedHostWeather);
-        RefreshHostWeatherMapPreview();
     }
 
     private string ResolveSelectedWeatherForTheatre(
@@ -200,17 +154,6 @@ public sealed partial class Launcher : Control
         {
             _singleWeatherMapPreview.SetPreset(preset);
         }
-    }
-
-    private void RefreshHostWeatherMapPreview()
-    {
-        if (_hostWeatherMapPreview is null || _weatherLoadResult is null)
-        {
-            return;
-        }
-
-        _hostWeatherMapPreview.SetPreset(ResolveLauncherWeather(_selectedHostWeather));
-        SyncHostSituationControls();
     }
 
     private void ApplyWeatherMapCliReviewOptions()

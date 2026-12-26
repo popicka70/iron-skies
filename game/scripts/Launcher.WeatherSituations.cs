@@ -18,9 +18,6 @@ public sealed partial class Launcher
     private CheckButton _semiDynamicCheck = null!;
     private Button _newWeatherButton = null!;
     private CheckButton _changingWeatherCheck = null!;
-    private CheckButton? _hostSemiDynamicCheck;
-    private Button? _hostNewWeatherButton;
-    private CheckButton? _hostChangingWeatherCheck;
     private ulong _weatherSeed = WeatherSituations.NewSeed();
     private bool _weatherConstant;
     private bool _presetSemiDynamic = true;
@@ -75,51 +72,6 @@ public sealed partial class Launcher
         LocalizeSituationControls();
     }
 
-    private void BuildHostSituationControls(VBoxContainer box)
-    {
-        var row = new HBoxContainer();
-        row.AddThemeConstantOverride("separation", 6);
-        box.AddChild(row);
-
-        _hostSemiDynamicCheck = new CheckButton { ButtonPressed = _presetSemiDynamic };
-        _hostSemiDynamicCheck.AddThemeFontSizeOverride("font_size", 11);
-        _hostSemiDynamicCheck.Toggled += pressed =>
-        {
-            if (_syncingWeatherPickers || _syncingSinglePlayer)
-            {
-                return;
-            }
-
-            _presetSemiDynamic = pressed;
-            ApplySituationSettings(persist: true);
-        };
-        row.AddChild(_hostSemiDynamicCheck);
-
-        _hostNewWeatherButton = new Button { CustomMinimumSize = new Vector2(0.0f, 22.0f) };
-        _hostNewWeatherButton.AddThemeFontSizeOverride("font_size", 11);
-        _hostNewWeatherButton.Pressed += () =>
-        {
-            _weatherSeed = WeatherSituations.NewSeed();
-            ApplySituationSettings(persist: true);
-        };
-        row.AddChild(_hostNewWeatherButton);
-
-        _hostChangingWeatherCheck = new CheckButton { ButtonPressed = !_weatherConstant };
-        _hostChangingWeatherCheck.AddThemeFontSizeOverride("font_size", 11);
-        _hostChangingWeatherCheck.Toggled += pressed =>
-        {
-            if (_syncingWeatherPickers || _syncingSinglePlayer)
-            {
-                return;
-            }
-
-            _weatherConstant = !pressed;
-            ApplySituationSettings(persist: true);
-        };
-        row.AddChild(_hostChangingWeatherCheck);
-        LocalizeSituationControls();
-    }
-
     private void LocalizeSituationControls()
     {
         if (_semiDynamicCheck is not null)
@@ -133,20 +85,11 @@ public sealed partial class Launcher
             _changingWeatherCheck.Text = LocalizationService.Tr("weather.choice.changing");
             _weatherLayers?.QueueRedraw();
         }
-
-        if (_hostSemiDynamicCheck is not null)
-        {
-            _hostSemiDynamicCheck.Text = LocalizationService.Tr("weather.choice.semi_dynamic");
-            _hostNewWeatherButton!.Text = LocalizationService.Tr("weather.choice.reroll");
-            _hostChangingWeatherCheck!.Text = LocalizationService.Tr("weather.choice.changing");
-        }
     }
 
-    // The seed, semi-dynamic mode, month and changing toggle apply to both Single Player and Host & Play.
     private void ApplySituationSettings(bool persist = false)
     {
         _selectedWeather = WithSeed(_selectedWeather);
-        _selectedHostWeather = WithSeed(_selectedHostWeather);
         LaunchConfig.Weather = _selectedWeather;
         if (persist)
         {
@@ -155,8 +98,6 @@ public sealed partial class Launcher
 
         RefreshSingleWeatherSummary();
         RefreshSinglePlayerSummary();
-        UpdateWeatherOptionTooltip(_hostWeatherOption, _selectedHostWeather);
-        RefreshHostWeatherMapPreview();
     }
 
     private string WithSeed(string weather)
@@ -326,18 +267,6 @@ public sealed partial class Launcher
             _selectedWeather, _semiDynamicCheck, _newWeatherButton, _changingWeatherCheck);
         (double lat, double lon) = SituationPlace();
         _weatherLayers?.Show(preset, lat, lon);
-        SyncHostSituationControls();
-    }
-
-    private void SyncHostSituationControls()
-    {
-        if (_hostSemiDynamicCheck is null || _hostNewWeatherButton is null || _hostChangingWeatherCheck is null)
-        {
-            return;
-        }
-
-        SyncWeatherControlsRow(
-            _selectedHostWeather, _hostSemiDynamicCheck, _hostNewWeatherButton, _hostChangingWeatherCheck);
     }
 
     private void SyncWeatherControlsRow(

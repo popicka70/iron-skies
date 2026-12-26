@@ -1,7 +1,6 @@
 # ADR-0061: Server access with invite links and player keys
 
-- **Status:** Proposed, on hold (owner, 2026-12-26): too complicated as written. The shared password stays for now.
-  Find a simpler design with the owner before any implementation.
+- **Status:** Superseded by [ADR-0062](0062-oidc-online-authentication.md) (owner, 2026-12-26): too complicated as written; replaced by standard OpenID Connect (OIDC) authentication (e.g. Google accounts). The shared password stays until ADR-0062 is implemented.
 - **Date:** 2026-12-26
 - **Area:** multiplayer, launcher, deployment, security
 - **Related:** [ADR-0004](0004-networking.md), [ADR-0005](0005-licensing-and-costs.md),

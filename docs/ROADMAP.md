@@ -147,11 +147,13 @@ popping in normal flight; an external art review calls it "convincing".
 - [x] Finer relevance tiers to cut below ~17 KB/s/client
 - [x] Input validation (finite controls, sequence, rate limit) and divergence recovery
 - [x] Admin commands, kick/ban and whitelist
-- [x] Launcher (Single Player / Host & Play / Join) and executable CLI dispatch
+- [x] Launcher (Single Player / Online split, always-available Language bar, dedicated-only MP) and executable CLI dispatch ([spec 0123](specs/0123-launcher-online-split-and-language-bar.md))
 - [x] Docker image and dedicated-server deployment workflow
 - [x] VPS setup script, unprivileged container with external world packs, measured host size (`deploy/server/`)
-- [ ] Invite links, player keys and server management in the game instead of one shared password
-      ([ADR-0061](adr/0061-server-access-with-invites-and-player-keys.md), on hold: the owner wants a simpler design first; the password stays)
+- [ ] OIDC online authentication (e.g. Google accounts) with JWKS verification and in-game owner/admin moderation
+      ([ADR-0062](adr/0062-oidc-online-authentication.md), proposed; supersedes [ADR-0061](adr/0061-server-access-with-invites-and-player-keys.md))
+- [ ] Online server gameplay content: Theatre Operations, Ready Room & Briefing Map, planesets, airfields/spawnpoints, targets, dynamic sub-missions, weather and living AI
+      ([ADR-0063](adr/0063-online-server-gameplay-content.md), proposed)
 - [ ] Leave client textures out of the server package (about 23 MB of 141 MB: splash, forest atlases, terrain detail)
 - [ ] Rare C# exception `Handle is not initialized` in `WheelContactShadows.ComputeSubtreeAabb` (`MeshInstance3D.Mesh`) while a
       remote aircraft is built: seen once in 16 headless clients of 1.3.2 with the primitive fallback model; the client went on

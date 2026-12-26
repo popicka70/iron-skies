@@ -25,6 +25,7 @@ public sealed partial class InGameMenu : CanvasLayer
     private PanelContainer _confirmPanel = null!;
     private Control _settingsOverlay = null!;
     private PanelContainer _settingsPanel = null!;
+    private PanelContainer _languageBarPanel = null!;
     private Button _continueButton = null!;
     private Button? _sortieDebriefButton;
     private Button? _restartButton;
@@ -209,6 +210,7 @@ public sealed partial class InGameMenu : CanvasLayer
 
         BuildConfirmation();
         BuildSettingsPanel();
+        BuildLanguageBar();
         LocalizationService.LanguageChanged += OnLanguageChanged;
         LocalizationService.LanguageChanged += OnCrewAssistLabelLanguageChanged;
         ApplyAccessibilityTheme();
@@ -715,24 +717,6 @@ public sealed partial class InGameMenu : CanvasLayer
         body.AddChild(_uiTextScaleSlider);
         _settingsFocusControls.Add(_uiTextScaleSlider);
 
-        _languageLabel = new Label { Text = LocalizationService.Tr("settings.language") };
-        RegisterFontScale(_languageLabel, 14);
-        body.AddChild(_languageLabel);
-        _languageOption = new OptionButton { CustomMinimumSize = new Vector2(0.0f, 32.0f) };
-        RegisterFontScale(_languageOption, 14);
-        PopulateLanguageOptions();
-        _languageOption.ItemSelected += index =>
-        {
-            if (_syncingSettings) return;
-            string code = _languageOption.GetItemMetadata((int)index).AsString();
-            GameSettings.Language = LocalizationCatalog.NormalizeOrDefault(code);
-            GameSettings.Save();
-            LocalizationService.SetLanguage(GameSettings.Language);
-            SettingsChanged?.Invoke();
-        };
-        body.AddChild(_languageOption);
-        _settingsFocusControls.Add(_languageOption);
-
         _radioLanguageLabel = new Label { Text = LocalizationService.Tr("settings.radio_language") };
         RegisterFontScale(_radioLanguageLabel, 14);
         body.AddChild(_radioLanguageLabel);
@@ -810,6 +794,53 @@ public sealed partial class InGameMenu : CanvasLayer
         UiAccessibility.WireVerticalChain(_settingsFocusControls, wrap: true);
     }
 
+    private void BuildLanguageBar()
+    {
+        _languageBarPanel = new PanelContainer
+        {
+            AnchorLeft = 1.0f,
+            AnchorTop = 0.0f,
+            AnchorRight = 1.0f,
+            AnchorBottom = 0.0f,
+            GrowHorizontal = Control.GrowDirection.Begin,
+            OffsetLeft = -270.0f,
+            OffsetTop = 10.0f,
+            OffsetRight = -16.0f,
+            OffsetBottom = 44.0f,
+        };
+        _root.AddChild(_languageBarPanel);
+
+        var row = new HBoxContainer();
+        row.AddThemeConstantOverride("separation", 8);
+        _languageBarPanel.AddChild(row);
+
+        _languageLabel = new Label
+        {
+            Text = LocalizationService.Tr("settings.language"),
+            SizeFlagsVertical = Control.SizeFlags.ShrinkCenter,
+        };
+        RegisterFontScale(_languageLabel, 13);
+        row.AddChild(_languageLabel);
+
+        _languageOption = new OptionButton
+        {
+            CustomMinimumSize = new Vector2(168.0f, 26.0f),
+            FocusMode = Control.FocusModeEnum.All,
+        };
+        RegisterFontScale(_languageOption, 13);
+        PopulateLanguageOptions();
+        _languageOption.ItemSelected += index =>
+        {
+            if (_syncingSettings) return;
+            string code = _languageOption.GetItemMetadata((int)index).AsString();
+            GameSettings.Language = LocalizationCatalog.NormalizeOrDefault(code);
+            GameSettings.Save();
+            LocalizationService.SetLanguage(GameSettings.Language);
+            SettingsChanged?.Invoke();
+        };
+        row.AddChild(_languageOption);
+    }
+
     private void RegisterFontScale(Control control, int baseFontSize)
     {
         _scaledFontControls.Add((control, baseFontSize));
@@ -831,6 +862,9 @@ public sealed partial class InGameMenu : CanvasLayer
         _confirmPanel.AddThemeStyleboxOverride("panel",
             UiAccessibility.CreatePanelStyle(palette, GameSettings.HudHighContrast, 20.0f, 18.0f));
         _settingsPanel.AddThemeStyleboxOverride("panel", panelStyle);
+        _languageBarPanel.AddThemeStyleboxOverride(
+            "panel",
+            UiAccessibility.CreatePanelStyle(palette, GameSettings.HudHighContrast, 12.0f, 5.0f));
 
         Color textPrimary = GameSettings.HudHighContrast
             ? new Color(0.98f, 0.99f, 0.98f)
@@ -840,6 +874,7 @@ public sealed partial class InGameMenu : CanvasLayer
         _titleLabel.AddThemeColorOverride("font_color", textPrimary);
         _subtitleLabel.AddThemeColorOverride("font_color", textMuted);
         _settingsTitleLabel.AddThemeColorOverride("font_color", textPrimary);
+        _languageLabel.AddThemeColorOverride("font_color", textMuted);
         _confirmHeading.AddThemeColorOverride("font_color", textPrimary);
         _confirmationText.AddThemeColorOverride("font_color", textPrimary);
 
@@ -858,6 +893,15 @@ public sealed partial class InGameMenu : CanvasLayer
         }
 
         ApplyAccessibilityTheme();
+        _syncingSettings = true;
+        try
+        {
+            SelectLanguageOption(LocalizationService.CurrentLanguage);
+        }
+        finally
+        {
+            _syncingSettings = false;
+        }
         _pendingAction = null;
         _confirmation.Visible = false;
         _settingsOverlay.Visible = false;

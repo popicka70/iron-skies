@@ -287,7 +287,6 @@ public sealed partial class MultiplayerMain : Node3D
             ? dp
             : DiscoveryProtocol.DefaultPort;
         string? password = ReadOption("--password") ?? LaunchConfig.Password;
-        bool hosted = HasFlag("--hosted");
         if (double.TryParse(ReadOption("--net-test"), out double seconds))
         {
             _netTestRemaining = seconds;
@@ -507,7 +506,7 @@ public sealed partial class MultiplayerMain : Node3D
             ServerRegistryConfig? registryConfig = LoadServerRegistryConfig(
                 serverName, theatreId, weather, password, accessControl);
             _server.Start(
-                _port, _ground, _definitions, hosted, serverName, discoveryPort, password,
+                _port, _ground, _definitions, serverName, discoveryPort, password,
                 _obstacles, weather, weatherSeed: weatherSeed, loadoutName: _loadoutName,
                 structureObstacles: _structureObstacles,
                 destructionConfig: destructionConfig,
@@ -1055,7 +1054,6 @@ public sealed partial class MultiplayerMain : Node3D
         _aircraftVisibility?.SetVolumetricCloudBuffer(null, false);
         DisposeExplosionsAndDestructionOnExit();
         _volumetricClouds?.DisposeGpuResources();
-        ServerProcessManager.Instance?.Stop();
     }
 
     private static Vec3 Lerp(Vec3 a, Vec3 b, double t) => a + (b - a) * t;

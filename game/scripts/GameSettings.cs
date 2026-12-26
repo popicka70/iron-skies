@@ -92,6 +92,8 @@ public static class GameSettings
     public static AircraftVisibilityMode AircraftVisibility { get; set; } =
         AircraftVisibilityModel.DefaultMode;
     public static string RegistryUrl { get; set; } = "";
+    public static string LastServerAddress { get; set; } = "127.0.0.1";
+    public static int LastServerPort { get; set; } = LaunchConfig.DefaultPort;
     public static bool CrashReportingEnabled { get; set; }
     public static bool AutoUpdateCheckEnabled { get; set; }
 
@@ -204,6 +206,10 @@ public static class GameSettings
             "graphics", "aircraft_visibility",
             AircraftVisibilityModel.ToConfigString(AircraftVisibilityModel.DefaultMode)));
         RegistryUrl = ((string)config.GetValue("network", "registry_url", "")).Trim();
+        string savedServerAddress = ((string)config.GetValue("network", "server_address", "127.0.0.1")).Trim();
+        LastServerAddress = string.IsNullOrEmpty(savedServerAddress) ? "127.0.0.1" : savedServerAddress;
+        int savedServerPort = (int)config.GetValue("network", "server_port", LaunchConfig.DefaultPort);
+        LastServerPort = savedServerPort is > 0 and < 65536 ? savedServerPort : LaunchConfig.DefaultPort;
         CrashReportingEnabled = (bool)config.GetValue("diagnostics", "crash_reporting_enabled", false);
         AutoUpdateCheckEnabled = (bool)config.GetValue("diagnostics", "auto_update_check_enabled", false);
 
@@ -293,6 +299,14 @@ public static class GameSettings
         config.SetValue("graphics", "aircraft_visibility",
             AircraftVisibilityModel.ToConfigString(AircraftVisibility));
         config.SetValue("network", "registry_url", (RegistryUrl ?? "").Trim());
+        config.SetValue(
+            "network",
+            "server_address",
+            string.IsNullOrWhiteSpace(LastServerAddress) ? "127.0.0.1" : LastServerAddress.Trim());
+        config.SetValue(
+            "network",
+            "server_port",
+            LastServerPort is > 0 and < 65536 ? LastServerPort : LaunchConfig.DefaultPort);
         config.SetValue("diagnostics", "crash_reporting_enabled", CrashReportingEnabled);
         config.SetValue("diagnostics", "auto_update_check_enabled", AutoUpdateCheckEnabled);
 
