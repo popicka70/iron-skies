@@ -242,6 +242,10 @@ public sealed partial class InGameMenu : CanvasLayer
             {
                 _mapEditorButton.Text = LocalizationService.Tr("pause.map_editor");
             }
+            if (_serverAdminButton is not null)
+            {
+                _serverAdminButton.Text = LocalizationService.Tr("admin.menu_button");
+            }
             if (_leaveServerButton is not null)
             {
                 _leaveServerButton.Text = LocalizationService.Tr("pause.leave_server");
@@ -289,6 +293,7 @@ public sealed partial class InGameMenu : CanvasLayer
             _autoUpdateCheck.Text = LocalizationService.Tr("settings.auto_update_check");
             _exportDiagnosticButton.Text = LocalizationService.Tr("settings.export_diagnostic_bundle");
             _settingsBackButton.Text = LocalizationService.Tr("menu.back");
+            ApplyAdminPanelLocalizedTexts();
         }
         finally
         {

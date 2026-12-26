@@ -3,6 +3,7 @@ using System.Globalization;
 using Godot;
 using IronSkies.FlightModel.Atmosphere;
 using IronSkies.FlightModel.Control;
+using IronSkies.FlightModel.Net;
 using IronSkies.FlightModel.Traffic;
 using IronSkies.Game.World;
 
@@ -94,6 +95,16 @@ public static class GameSettings
     public static string RegistryUrl { get; set; } = "";
     public static string LastServerAddress { get; set; } = "127.0.0.1";
     public static int LastServerPort { get; set; } = LaunchConfig.DefaultPort;
+    /// <summary>Preferred Online player callsign (sanitized 1..32 chars; empty uses OIDC display name or Pilot).</summary>
+    public static string PlayerCallsign { get; set; } = "";
+    /// <summary>Selected OIDC provider (<c>"google"</c> default or <c>"custom"</c>); never stores tokens.</summary>
+    public static string OidcProvider { get; set; } = "google";
+    /// <summary>Custom OIDC issuer URL (<c>https://...</c>) when <see cref="OidcProvider"/> is <c>"custom"</c>.</summary>
+    public static string OidcIssuer { get; set; } = "";
+    /// <summary>Public OAuth 2.0 native desktop client ID (never stores ID or refresh tokens).</summary>
+    public static string OidcClientId { get; set; } = "";
+    /// <summary>Cached non-secret display name for the active OIDC session.</summary>
+    public static string OidcDisplayName { get; set; } = "";
     public static bool CrashReportingEnabled { get; set; }
     public static bool AutoUpdateCheckEnabled { get; set; }
 
@@ -210,6 +221,14 @@ public static class GameSettings
         LastServerAddress = string.IsNullOrEmpty(savedServerAddress) ? "127.0.0.1" : savedServerAddress;
         int savedServerPort = (int)config.GetValue("network", "server_port", LaunchConfig.DefaultPort);
         LastServerPort = savedServerPort is > 0 and < 65536 ? savedServerPort : LaunchConfig.DefaultPort;
+        PlayerCallsign = SanitizeOptionalCallsign(
+            (string)config.GetValue("network", "player_callsign", ""));
+        OidcProvider = NormalizeOidcProvider(
+            (string)config.GetValue("network", "oidc_provider", "google"));
+        OidcIssuer = ((string)config.GetValue("network", "oidc_issuer", "")).Trim();
+        OidcClientId = ((string)config.GetValue("network", "oidc_client_id", "")).Trim();
+        OidcDisplayName = SanitizeOptionalCallsign(
+            (string)config.GetValue("network", "oidc_display_name", ""));
         CrashReportingEnabled = (bool)config.GetValue("diagnostics", "crash_reporting_enabled", false);
         AutoUpdateCheckEnabled = (bool)config.GetValue("diagnostics", "auto_update_check_enabled", false);
 
@@ -307,6 +326,11 @@ public static class GameSettings
             "network",
             "server_port",
             LastServerPort is > 0 and < 65536 ? LastServerPort : LaunchConfig.DefaultPort);
+        config.SetValue("network", "player_callsign", SanitizeOptionalCallsign(PlayerCallsign));
+        config.SetValue("network", "oidc_provider", NormalizeOidcProvider(OidcProvider));
+        config.SetValue("network", "oidc_issuer", (OidcIssuer ?? "").Trim());
+        config.SetValue("network", "oidc_client_id", (OidcClientId ?? "").Trim());
+        config.SetValue("network", "oidc_display_name", SanitizeOptionalCallsign(OidcDisplayName));
         config.SetValue("diagnostics", "crash_reporting_enabled", CrashReportingEnabled);
         config.SetValue("diagnostics", "auto_update_check_enabled", AutoUpdateCheckEnabled);
 
@@ -485,6 +509,31 @@ public static class GameSettings
                 WeatherMonth = WeatherPresetHelper.ClampMonthSetting(wm);
             }
         }
+    }
+
+    public static string NormalizeOidcProvider(string? raw) =>
+        string.Equals((raw ?? "").Trim(), "custom", StringComparison.OrdinalIgnoreCase)
+            ? "custom"
+            : "google";
+
+    public static string SanitizeOptionalCallsign(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            return "";
+        }
+
+        bool hasPrintable = false;
+        foreach (char ch in raw)
+        {
+            if (!char.IsControl(ch) && !char.IsSurrogate(ch) && !char.IsWhiteSpace(ch))
+            {
+                hasPrintable = true;
+                break;
+            }
+        }
+
+        return hasPrintable ? OidcTokenValidator.SanitizeCallsign(raw) : "";
     }
 
     public static string ToConfigString(TrafficDensityPreset preset) => preset switch

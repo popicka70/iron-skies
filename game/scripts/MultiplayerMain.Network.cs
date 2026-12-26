@@ -365,6 +365,7 @@ public sealed partial class MultiplayerMain : Node3D
             OnSnapshotPacket(pending);
         }
 
+        EnsureClientAdminEventsWired();
     }
 
     /// <summary>
