@@ -916,7 +916,7 @@ public sealed partial class MultiplayerMain : Node3D
             && catalogue.TryGetBelt(w.BeltId, out BeltDefinition belt)
             && belt.Rounds.Length > 0)
         {
-            AmmunitionDefinition round = belt.Rounds[roundIndex % belt.Rounds.Length];
+            AmmunitionDefinition round = belt.Rounds[(roundIndex + slotIndex) % belt.Rounds.Length];
             color = round.TracerColor;
             caliberMm = round.CaliberMm;
             ignitionDelay = round.TracerIgnitionDelaySeconds;

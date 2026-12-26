@@ -412,6 +412,8 @@
     "settings.keys.press_key_or_button": "Ýttu á lykil eða hnapp...",
     "settings.keys.press_key_or_button_for": "Ýttu á lykil eða hnapp fyrir {0} (Del/Backspace hreinsar, Esc hættir við)",
     "settings.keys.conflict": "{0} er þegar í notkun hjá {1}",
+    "settings.keys.conflict_confirm": "{0} er þegar notað af {1} — ýttu aftur til að færa hingað (Esc hættir við)",
+    "settings.keys.reassigned": "Úthlutað {0} (hreinsað frá {1})",
     "settings.keys.saved": "Vistað",
     "settings.keys.clear_binding": "Hreinsa úthlutun",
     "settings.keys.cleared": "Hreinsaði úthlutun fyrir {0}",

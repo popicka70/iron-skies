@@ -412,6 +412,8 @@
     "settings.keys.press_key_or_button": "Nyomj billentyűt vagy gombot...",
     "settings.keys.press_key_or_button_for": "Nyomj billentyűt vagy gombot ehhez: {0} (Del/Backspace: törlés, Esc: mégse)",
     "settings.keys.conflict": "A(z) {0} már hozzá van rendelve ehhez: {1}",
+    "settings.keys.conflict_confirm": "A(z) {0} már a(z) {1} művelethez van rendelve — nyomja meg újra az áthelyezéshez (Esc mégse)",
+    "settings.keys.reassigned": "Hozzárendelve: {0} (törölve innen: {1})",
     "settings.keys.saved": "Mentve",
     "settings.keys.clear_binding": "Kiosztás törlése",
     "settings.keys.cleared": "{0} kiosztásai törölve",

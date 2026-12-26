@@ -412,6 +412,8 @@
     "settings.keys.press_key_or_button": "Press key or button...",
     "settings.keys.press_key_or_button_for": "Press key or button for {0} (Del/Backspace clears, Esc cancels)",
     "settings.keys.conflict": "{0} is already used by {1}",
+    "settings.keys.conflict_confirm": "{0} is already used by {1} — press again to reassign here (Esc cancels)",
+    "settings.keys.reassigned": "Assigned {0} (cleared from {1})",
     "settings.keys.saved": "Saved",
     "settings.keys.clear_binding": "Clear binding",
     "settings.keys.cleared": "Cleared bindings for {0}",

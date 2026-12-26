@@ -412,6 +412,8 @@
     "settings.keys.press_key_or_button": "Натиснете клавиш или бутон...",
     "settings.keys.press_key_or_button_for": "Натиснете клавиш или бутон за {0} (Del/Backspace изчиства, Esc отказва)",
     "settings.keys.conflict": "{0} вече се използва от {1}",
+    "settings.keys.conflict_confirm": "{0} вече се използва от {1} — натиснете отново за преназначаване (Esc отменя)",
+    "settings.keys.reassigned": "Назначено {0} (премахнато от {1})",
     "settings.keys.saved": "Запазено",
     "settings.keys.clear_binding": "Изчисти връзката",
     "settings.keys.cleared": "Изчистени връзки за {0}",

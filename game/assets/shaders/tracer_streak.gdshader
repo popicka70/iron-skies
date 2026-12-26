@@ -77,22 +77,22 @@ void fragment() {
 	float along_env = smoothstep(0.0, mix(0.045, 0.18, end_on), along)
 		* smoothstep(1.0, mix(0.08, 0.20, end_on), along);
 
-	// Tight Gaussian incandescent core + soft feathered chromatic halo (no solid polygon edges).
-	float core = exp(-dist_norm * dist_norm * 7.8) * smoothstep(0.84, 0.06, along) * along_env;
-	float halo = pow(1.0 - dist_norm, 2.25) * along_env;
+	// Crisp incandescent core + feathered chromatic halo readable against bright daylight sky.
+	float core = exp(-dist_norm * dist_norm * 5.2) * smoothstep(0.86, 0.05, along) * along_env;
+	float halo = pow(1.0 - dist_norm, 2.0) * along_env;
 
 	float spark = 0.93 + 0.07 * sin(along * 26.0 + phase * 6.2831853);
-	float alpha = clamp((core * 0.96 + halo * 0.46) * spark * v_color.a, 0.0, 0.95);
+	float alpha = clamp((core * 0.98 + halo * 0.60) * spark * v_color.a, 0.0, 0.97);
 	if (alpha <= 0.004) {
 		discard;
 	}
 
 	// Single-applied HDR scaling preserving national chromaticity under AgX tonemapping
-	// (avoids clipping 30 mm amber-orange streaks into flat white blobs at 600-1200 m).
-	float white_hot_allow = smoothstep(0.55, 1.25, hdr_mult);
-	vec3 halo_col = v_color.rgb * (0.74 * hdr_mult);
-	vec3 core_tint = mix(v_color.rgb * 1.12, v_color.rgb * 0.74 + vec3(0.30, 0.26, 0.18), white_hot_allow);
-	vec3 core_col = core_tint * (1.06 * hdr_mult);
+	// while keeping small-caliber .303 red tracers vividly colored against midday sky.
+	float white_hot_allow = smoothstep(0.65, 1.85, hdr_mult);
+	vec3 halo_col = v_color.rgb * (0.96 * hdr_mult);
+	vec3 core_tint = mix(v_color.rgb * 1.15, v_color.rgb * 0.84 + vec3(0.22, 0.18, 0.11), white_hot_allow);
+	vec3 core_col = core_tint * (1.26 * hdr_mult);
 
 	float core_weight = clamp(core / max(0.02, core + halo * 0.55), 0.0, 1.0);
 	ALBEDO = mix(halo_col, core_col, core_weight);

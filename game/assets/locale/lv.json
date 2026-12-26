@@ -412,6 +412,8 @@
     "settings.keys.press_key_or_button": "Nospiediet taustiņu vai pogu...",
     "settings.keys.press_key_or_button_for": "Nospiediet taustiņu vai pogu darbībai «{0}» (Del/Backspace notīra, Esc atceļ)",
     "settings.keys.conflict": "{0} jau tiek izmantots darbībai «{1}»",
+    "settings.keys.conflict_confirm": "{0} jau izmanto {1} — nospiediet vēlreiz, lai pārceltu šeit (Esc atceļ)",
+    "settings.keys.reassigned": "Piešķirts {0} (noņemts no {1})",
     "settings.keys.saved": "Saglabāts",
     "settings.keys.clear_binding": "Notīrīt piesaisti",
     "settings.keys.cleared": "Piesaistes darbībai «{0}» notīrītas",

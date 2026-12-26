@@ -412,6 +412,8 @@
     "settings.keys.press_key_or_button": "Klawisz lub przycisk...",
     "settings.keys.press_key_or_button_for": "Klawisz lub przycisk dla: {0} (Del/Backspace czyści, Esc anuluje)",
     "settings.keys.conflict": "{0} jest już używany przez: {1}",
+    "settings.keys.conflict_confirm": "{0} jest już używane przez {1} — naciśnij ponownie, aby przypisać tutaj (Esc anuluje)",
+    "settings.keys.reassigned": "Przypisano {0} (usunięto z {1})",
     "settings.keys.saved": "Zapisano",
     "settings.keys.clear_binding": "Wyczyść przypisanie",
     "settings.keys.cleared": "Wyczyszczono przypisania dla: {0}",

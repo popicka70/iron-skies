@@ -412,6 +412,8 @@
     "settings.keys.press_key_or_button": "Paspauskite klavišą arba mygtuką...",
     "settings.keys.press_key_or_button_for": "Paspauskite klavišą arba mygtuką veiksmui „{0}“ (Del/Backspace išvalo, Esc atšaukia)",
     "settings.keys.conflict": "{0} jau naudojamas veiksmui „{1}“",
+    "settings.keys.conflict_confirm": "{0} jau priskirta veiksmui {1} — paspauskite dar kartą, kad perkeltumėte (Esc atšaukia)",
+    "settings.keys.reassigned": "Priskirta {0} (nuimta nuo {1})",
     "settings.keys.saved": "Išsaugota",
     "settings.keys.clear_binding": "Išvalyti priskyrimą",
     "settings.keys.cleared": "Priskyrimai veiksmui „{0}“ išvalyti",

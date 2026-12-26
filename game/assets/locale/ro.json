@@ -412,6 +412,8 @@
     "settings.keys.press_key_or_button": "Apasă o tastă sau un buton...",
     "settings.keys.press_key_or_button_for": "Apasă o tastă sau un buton pentru {0} (Del/Backspace șterge, Esc anulează)",
     "settings.keys.conflict": "{0} este deja folosit de {1}",
+    "settings.keys.conflict_confirm": "{0} este deja folosit de {1} — apasă din nou pentru a reatribui aici (Esc anulează)",
+    "settings.keys.reassigned": "Atribuit {0} (șters de la {1})",
     "settings.keys.saved": "Salvat",
     "settings.keys.clear_binding": "Șterge alocarea",
     "settings.keys.cleared": "Alocările pentru {0} au fost șterse",

@@ -471,8 +471,10 @@ public sealed class WeaponSystem
 
         Vec3 launchVelocity = velocity + worldDirection * weapon.MuzzleVelocityMs;
 
+        // Stagger belt phase across multi-gun batteries (slotIndex offset) so wing batteries
+        // emit continuous, overlapping tracer streams instead of synchronized 180 m-gapped clumps (Spec 0132).
         AmmunitionDefinition? round = slot.Belt is { Rounds.Length: > 0 } belt
-            ? belt.Rounds[roundIndex % belt.Rounds.Length]
+            ? belt.Rounds[(roundIndex + slotIndex) % belt.Rounds.Length]
             : null;
 
         Projectile proj = _projectilePool.Count > 0 ? _projectilePool.Pop() : new Projectile();

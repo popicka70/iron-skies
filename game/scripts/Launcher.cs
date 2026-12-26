@@ -7,6 +7,7 @@ using Godot;
 using IronSkies.FlightModel.Atmosphere;
 using IronSkies.FlightModel.Combat;
 using IronSkies.FlightModel.Control;
+using IronSkies.FlightModel.Input;
 using IronSkies.FlightModel.Mission;
 using IronSkies.FlightModel.Traffic;
 using IronSkies.FlightModel.Net;
@@ -252,6 +253,9 @@ public sealed partial class Launcher : Control
     private Button? _rebindButton;
     private FlightAction? _rebindJoyAction;
     private Button? _rebindJoyButton;
+    private readonly KeyRebindConflictTracker _rebindConflicts = new();
+    private readonly Dictionary<(int Device, int Axis), double> _axisCaptureBaselines = new();
+    private (int Device, JoyButton Button)? _suppressJoyRelease;
 
     private Control _hotasOverlay = null!;
     private Label _hotasDevices = null!;

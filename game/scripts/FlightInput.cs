@@ -251,6 +251,31 @@ public static class FlightInput
             or FlightAction.LookDown
             or FlightAction.LookCenter;
 
+    /// <summary>
+    /// True when <paramref name="key"/> is a pure modifier/lock key that must not finish
+    /// a keyboard chord capture on its own (Spec 0132).
+    /// </summary>
+    public static bool IsStandaloneModifierKey(Key key) =>
+        key is Key.Shift or Key.Ctrl or Key.Alt or Key.Meta
+            or Key.Capslock or Key.Numlock or Key.Scrolllock;
+
+    /// <summary>
+    /// True when <paramref name="action"/> is a cockpit/chase look action still on its factory
+    /// default binding so interactive rebinding can safely yield it without blocking the user.
+    /// </summary>
+    public static bool IsUncustomizedLookDefault(FlightAction action)
+    {
+        if (!IsLookAction(action) || !Defaults.TryGetValue(action, out Key defKey))
+        {
+            return false;
+        }
+
+        FlightModifiers defMods = DefaultModifiers.TryGetValue(action, out FlightModifiers m)
+            ? m
+            : FlightModifiers.None;
+        return Get(action) == defKey && GetModifiers(action) == defMods;
+    }
+
     public static bool ConflictsWithFlightAction(FlightAction lookAction)
     {
         if (!IsLookAction(lookAction))
@@ -345,9 +370,11 @@ public static class FlightInput
             && CurrentModifiers() == GetModifiers(action);
     }
 
-    public static string KeyName(FlightAction action)
+    public static string KeyName(FlightAction action) =>
+        FormatChord(Get(action), GetModifiers(action));
+
+    public static string FormatChord(Key key, FlightModifiers modifiers)
     {
-        Key key = Get(action);
         if (key == Key.None)
         {
             return LocalizationService.Tr("input.not_bound");
@@ -359,13 +386,17 @@ public static class FlightInput
             text = key.ToString();
         }
 
-        FlightModifiers modifiers = GetModifiers(action);
+        return FormatModifierPrefix(modifiers) + text;
+    }
+
+    public static string FormatModifierPrefix(FlightModifiers modifiers)
+    {
         string prefix = "";
         if (modifiers.HasFlag(FlightModifiers.Ctrl)) prefix += "Ctrl+";
         if (modifiers.HasFlag(FlightModifiers.Shift)) prefix += "Shift+";
         if (modifiers.HasFlag(FlightModifiers.Alt)) prefix += "Alt+";
         if (modifiers.HasFlag(FlightModifiers.Meta)) prefix += "Meta+";
-        return prefix + text;
+        return prefix;
     }
 
     public static FlightModifiers ModifiersFor(InputEventKey key)
@@ -381,10 +412,10 @@ public static class FlightInput
     private static FlightModifiers CurrentModifiers()
     {
         FlightModifiers modifiers = FlightModifiers.None;
-        if (Input.IsPhysicalKeyPressed(Key.Shift)) modifiers |= FlightModifiers.Shift;
-        if (Input.IsPhysicalKeyPressed(Key.Ctrl)) modifiers |= FlightModifiers.Ctrl;
-        if (Input.IsPhysicalKeyPressed(Key.Alt)) modifiers |= FlightModifiers.Alt;
-        if (Input.IsPhysicalKeyPressed(Key.Meta)) modifiers |= FlightModifiers.Meta;
+        if (Input.IsPhysicalKeyPressed(Key.Shift) || Input.IsKeyPressed(Key.Shift)) modifiers |= FlightModifiers.Shift;
+        if (Input.IsPhysicalKeyPressed(Key.Ctrl) || Input.IsKeyPressed(Key.Ctrl)) modifiers |= FlightModifiers.Ctrl;
+        if (Input.IsPhysicalKeyPressed(Key.Alt) || Input.IsKeyPressed(Key.Alt)) modifiers |= FlightModifiers.Alt;
+        if (Input.IsPhysicalKeyPressed(Key.Meta) || Input.IsKeyPressed(Key.Meta)) modifiers |= FlightModifiers.Meta;
         return modifiers;
     }
 

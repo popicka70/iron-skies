@@ -412,6 +412,8 @@
     "settings.keys.press_key_or_button": "Tryck på tangent eller knapp...",
     "settings.keys.press_key_or_button_for": "Tryck på tangent eller knapp för {0} (Del/Backspace rensar, Esc avbryter)",
     "settings.keys.conflict": "{0} används redan av {1}",
+    "settings.keys.conflict_confirm": "{0} används redan av {1} — tryck igen för att flytta hit (Esc avbryter)",
+    "settings.keys.reassigned": "Tilldelad {0} (rensad från {1})",
     "settings.keys.saved": "Sparat",
     "settings.keys.clear_binding": "Rensa bindning",
     "settings.keys.cleared": "Rensade bindningar för {0}",

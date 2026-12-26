@@ -81,6 +81,30 @@ public sealed class JoystickButtonBindingModelTests
     }
 
     [Fact]
+    public void FormatAxisHalfLabelsHandleRockerAxesCompactAndFull()
+    {
+        Assert.Equal("Axis 5+", JoystickButtonBindingModel.FormatAxisHalfToken(4, +1, compact: true));
+        Assert.Equal("Axis 5-", JoystickButtonBindingModel.FormatAxisHalfToken(4, -1, compact: true));
+        Assert.Equal("axis 5 (+)", JoystickButtonBindingModel.FormatAxisHalfToken(4, +1, compact: false));
+        Assert.Equal("axis 5 (-)", JoystickButtonBindingModel.FormatAxisHalfToken(4, -1, compact: false));
+        Assert.Equal("", JoystickButtonBindingModel.FormatAxisHalfToken(-1, +1, compact: true));
+        Assert.Equal("", JoystickButtonBindingModel.FormatAxisHalfToken(4, 0, compact: true));
+
+        Assert.Equal(
+            "Axis 5+",
+            JoystickButtonBindingModel.FormatCompactLabel(
+                "T.Flight Hotas X", 0, -1, axisIndex: 4, axisDirection: +1, connected: true, multiDevice: false));
+        Assert.Equal(
+            "J2 · Axis 5- (off)",
+            JoystickButtonBindingModel.FormatCompactLabel(
+                "T.Flight Hotas X", 1, -1, axisIndex: 4, axisDirection: -1, connected: false, multiDevice: true));
+        Assert.Equal(
+            "T.Flight Hotas X · axis 5 (+)",
+            JoystickButtonBindingModel.FormatFullLabel(
+                "T.Flight Hotas X", 0, -1, axisIndex: 4, axisDirection: +1, connected: true));
+    }
+
+    [Fact]
     public void IsSameDevicePrefersGuidThenNameThenIndex()
     {
         Assert.True(JoystickButtonBindingModel.IsSameDevice(

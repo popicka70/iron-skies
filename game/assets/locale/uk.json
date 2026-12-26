@@ -412,6 +412,8 @@
     "settings.keys.press_key_or_button": "Натисніть клавішу або кнопку...",
     "settings.keys.press_key_or_button_for": "Натисніть клавішу або кнопку для «{0}» (Del/Backspace — очистити, Esc — скасувати)",
     "settings.keys.conflict": "{0} уже використовується для «{1}»",
+    "settings.keys.conflict_confirm": "{0} уже використовується для «{1}» — натисніть ще раз для перепризначення (Esc — скасувати)",
+    "settings.keys.reassigned": "Призначено {0} (знято з «{1}»)",
     "settings.keys.saved": "Збережено",
     "settings.keys.clear_binding": "Очистити призначення",
     "settings.keys.cleared": "Призначення для «{0}» очищено",

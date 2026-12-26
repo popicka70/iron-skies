@@ -412,6 +412,8 @@
     "settings.keys.press_key_or_button": "Touche ou bouton...",
     "settings.keys.press_key_or_button_for": "Touche ou bouton pour {0} (Suppr/Retour efface, Échap annule)",
     "settings.keys.conflict": "{0} est déjà utilisé par {1}",
+    "settings.keys.conflict_confirm": "{0} est déjà utilisé par {1} — appuyez à nouveau pour réaffecter ici (Échap annule)",
+    "settings.keys.reassigned": "Affecté {0} (retiré de {1})",
     "settings.keys.saved": "Enregistré",
     "settings.keys.clear_binding": "Effacer l'assignation",
     "settings.keys.cleared": "Assignations effacées pour {0}",

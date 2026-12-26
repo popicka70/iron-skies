@@ -412,6 +412,8 @@
     "settings.keys.press_key_or_button": "Πατήστε πλήκτρο ή κουμπί...",
     "settings.keys.press_key_or_button_for": "Πατήστε πλήκτρο ή κουμπί για {0} (Del/Backspace διαγραφή, Esc ακύρωση)",
     "settings.keys.conflict": "Το {0} χρησιμοποιείται ήδη από {1}",
+    "settings.keys.conflict_confirm": "Το {0} χρησιμοποιείται ήδη από {1} — πατήστε ξανά για εκχώρηση εδώ (Esc ακυρώνει)",
+    "settings.keys.reassigned": "Εκχωρήθηκε {0} (αφαιρέθηκε από {1})",
     "settings.keys.saved": "Αποθηκεύτηκε",
     "settings.keys.clear_binding": "Εκκαθάριση",
     "settings.keys.cleared": "Εκκαθαρίστηκαν οι αντιστοιχίσεις για {0}",

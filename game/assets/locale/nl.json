@@ -412,6 +412,8 @@
     "settings.keys.press_key_or_button": "Druk op toets of knop...",
     "settings.keys.press_key_or_button_for": "Druk op toets of knop voor {0} (Del/Backspace wist, Esc annuleert)",
     "settings.keys.conflict": "{0} wordt al gebruikt door {1}",
+    "settings.keys.conflict_confirm": "{0} wordt al gebruikt door {1} — druk nogmaals om hier toe te wijzen (Esc annuleert)",
+    "settings.keys.reassigned": "Toegewezen: {0} (gewist bij {1})",
     "settings.keys.saved": "Opgeslagen",
     "settings.keys.clear_binding": "Binding wissen",
     "settings.keys.cleared": "Bindingen gewist voor {0}",

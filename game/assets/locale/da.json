@@ -412,6 +412,8 @@
     "settings.keys.press_key_or_button": "Tryk på tast eller knap...",
     "settings.keys.press_key_or_button_for": "Tryk på tast eller knap for {0} (Del/Backspace rydder, Esc annullerer)",
     "settings.keys.conflict": "{0} bruges allerede af {1}",
+    "settings.keys.conflict_confirm": "{0} bruges allerede af {1} — tryk igen for at flytte hertil (Esc annullerer)",
+    "settings.keys.reassigned": "Tildelt {0} (fjernet fra {1})",
     "settings.keys.saved": "Gemt",
     "settings.keys.clear_binding": "Ryd binding",
     "settings.keys.cleared": "Ryddede bindinger for {0}",

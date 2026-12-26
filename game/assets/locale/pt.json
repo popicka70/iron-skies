@@ -412,6 +412,8 @@
     "settings.keys.press_key_or_button": "Prima tecla ou botão...",
     "settings.keys.press_key_or_button_for": "Prima tecla ou botão para {0} (Del/Backspace limpa, Esc cancela)",
     "settings.keys.conflict": "{0} já está atribuído a {1}",
+    "settings.keys.conflict_confirm": "{0} já está em uso por {1} — prima novamente para reatribuir aqui (Esc cancela)",
+    "settings.keys.reassigned": "Atribuído {0} (removido de {1})",
     "settings.keys.saved": "Guardado",
     "settings.keys.clear_binding": "Limpar atribuição",
     "settings.keys.cleared": "Atribuições limpas para {0}",

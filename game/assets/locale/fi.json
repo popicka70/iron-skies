@@ -412,6 +412,8 @@
     "settings.keys.press_key_or_button": "Paina näppäintä tai painiketta...",
     "settings.keys.press_key_or_button_for": "Paina näppäintä tai painiketta toiminnolle {0} (Del/Backspace tyhjentää, Esc peruuttaa)",
     "settings.keys.conflict": "{0} on jo käytössä toiminnolla {1}",
+    "settings.keys.conflict_confirm": "{0} on jo toiminnolla {1} — paina uudelleen siirtääksesi tänne (Esc peruuttaa)",
+    "settings.keys.reassigned": "Määritetty {0} (poistettu toiminnolta {1})",
     "settings.keys.saved": "Tallennettu",
     "settings.keys.clear_binding": "Tyhjennä asetus",
     "settings.keys.cleared": "Toiminnon {0} asetukset tyhjennetty",

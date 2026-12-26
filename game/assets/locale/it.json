@@ -412,6 +412,8 @@
     "settings.keys.press_key_or_button": "Premi tasto o pulsante...",
     "settings.keys.press_key_or_button_for": "Premi tasto o pulsante per {0} (Canc/Backspace cancella, Esc annulla)",
     "settings.keys.conflict": "{0} è già usato da {1}",
+    "settings.keys.conflict_confirm": "{0} è già usato da {1} — premi di nuovo per riassegnare qui (Esc annulla)",
+    "settings.keys.reassigned": "Assegnato {0} (rimosso da {1})",
     "settings.keys.saved": "Salvato",
     "settings.keys.clear_binding": "Cancella assegnazione",
     "settings.keys.cleared": "Assegnazioni cancellate per {0}",

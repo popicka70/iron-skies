@@ -412,6 +412,8 @@
     "settings.keys.press_key_or_button": "Shtypni tast ose buton...",
     "settings.keys.press_key_or_button_for": "Shtypni tast ose buton për {0} (Del/Backspace pastron, Esc anulon)",
     "settings.keys.conflict": "{0} përdoret tashmë nga {1}",
+    "settings.keys.conflict_confirm": "{0} përdoret tashmë nga {1} — shtypni sërish për ta ricaktuar këtu (Esc anulon)",
+    "settings.keys.reassigned": "Caktuar {0} (hequr nga {1})",
     "settings.keys.saved": "U ruajt",
     "settings.keys.clear_binding": "Pastro caktimin",
     "settings.keys.cleared": "U pastruan caktimet për {0}",

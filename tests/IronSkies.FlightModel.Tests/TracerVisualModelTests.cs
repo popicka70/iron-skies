@@ -1,4 +1,6 @@
+using IronSkies.FlightModel.Aircraft;
 using IronSkies.FlightModel.Combat;
+using IronSkies.FlightModel.Math;
 using IronSkies.Game;
 
 namespace IronSkies.FlightModel.Tests;
@@ -44,18 +46,19 @@ public sealed class TracerVisualModelTests
             }
         }
 
-        // Spec 0093 measurable criteria: 30 mm vs 7.7 mm separation in daylight.
+        // Spec 0093 / 0132 measurable criteria: 7.7 mm reads clearly in daylight while 30 mm stays much thicker & brighter.
         TracerVisualSample s77 = TracerVisualModel.Evaluate(
             TracerColorKind.Red, 0.25, 0.025, 0.90, speedMs: 745.0, nightBoost: 1.0f, caliberMm: 7.7);
         TracerVisualSample s30 = TracerVisualModel.Evaluate(
             TracerColorKind.Orange, 0.25, 0.025, 2.00, speedMs: 540.0, nightBoost: 1.0f, caliberMm: 30.0);
 
-        Assert.Equal(0.028f, s77.ThicknessMeters, precision: 3);
-        Assert.Equal(0.135f, s30.ThicknessMeters, precision: 3);
-        Assert.True(s30.MinPixels >= s77.MinPixels * 2.5f, $"30mm px_min {s30.MinPixels} < 2.5x 7.7mm {s77.MinPixels}");
-        Assert.Equal(3.20f, s30.HdrMultiplier, precision: 2);
-        Assert.Equal(1.00f, s77.HdrMultiplier, precision: 2);
-        Assert.True(s30.SmokeWidthMeters > s77.SmokeWidthMeters * 4.0f);
+        Assert.Equal(0.044f, s77.ThicknessMeters, precision: 3);
+        Assert.Equal(0.155f, s30.ThicknessMeters, precision: 3);
+        Assert.True(s77.MinPixels >= 1.40f, $"7.7mm daylight px_min {s77.MinPixels} too thin for MSAA daylight sky");
+        Assert.True(s30.MinPixels >= s77.MinPixels * 2.1f, $"30mm px_min {s30.MinPixels} < 2.1x 7.7mm {s77.MinPixels}");
+        Assert.Equal(4.35f, s30.HdrMultiplier, precision: 2);
+        Assert.Equal(2.15f, s77.HdrMultiplier, precision: 2);
+        Assert.True(s30.SmokeWidthMeters > s77.SmokeWidthMeters * 3.5f);
         // Shutter tau = 0.015 s: slow 30 mm MK 108 reads shorter and fatter than fast 7.7 mm / 12.7 mm.
         Assert.True(s30.TailLengthMeters < s77.TailLengthMeters);
         Assert.Equal(540.0f * 0.015f, s30.TailLengthMeters, precision: 2);
@@ -64,12 +67,12 @@ public sealed class TracerVisualModelTests
     [Fact]
     public void SpecialTracerChemistries_RedHeadlight_DimGlimmspur_AndNationalPalettes()
     {
-        // USAAF .50 M21 Headlight: 2.40x HDR, 1.55 px day floor, bright crimson.
+        // USAAF .50 M21 Headlight: 3.45x HDR, 2.25 px day floor, bright crimson.
         TracerVisualSample m20 = TracerVisualModel.Evaluate(
             TracerColorKind.Red, 0.25, 0.060, 2.15, 880.0, nightBoost: 1.0f, caliberMm: 12.7);
         TracerVisualSample m21 = TracerVisualModel.Evaluate(
             TracerColorKind.RedHeadlight, 0.25, 0.020, 1.50, 880.0, nightBoost: 1.0f, caliberMm: 12.7);
-        Assert.Equal(2.40f, m21.HdrMultiplier, precision: 2);
+        Assert.Equal(3.45f, m21.HdrMultiplier, precision: 2);
         Assert.True(m21.HdrMultiplier > m20.HdrMultiplier);
         Assert.True(m21.MinPixels > m20.MinPixels);
         Assert.True(m21.R > m21.G && m21.G > m21.B);
@@ -121,5 +124,24 @@ public sealed class TracerVisualModelTests
         long allocated = AllocationProbe.MinAllocatedBytes(Run);
         Assert.Equal(0L, allocated);
         Assert.True(float.IsFinite(sink));
+    }
+
+    [Fact]
+    public void MultiGunWingBattery_StaggersTracerBeltPhaseAcrossSlots()
+    {
+        var ammo = AmmunitionLoader.LoadFromDirectory(
+            Path.Combine(AppContext.BaseDirectory, "weapons"));
+        var hurricane = AircraftLoader.LoadFromDirectory(
+            Path.Combine(AppContext.BaseDirectory, "aircraft", "hurricane-mk2b"));
+        var ws = new WeaponSystem(hurricane, randomSeed: 12345UL, ammoCatalogue: ammo);
+        var ground = FlatGround.Instance;
+
+        // Single first-shot tick: staggered 12-gun Hurricane battery emits tracers immediately
+        // from both wings instead of waiting 5 shots and clumping all 12 into one pulse.
+        ws.Step(fire: true, Quat.Identity, new Vec3(0, 0, 500), new Vec3(0, 120, 0), ground, 1.0 / 240.0);
+        int firstShotTracers = ws.Projectiles.Count(p => p.TracerColor != TracerColorKind.None);
+        Assert.True(firstShotTracers >= 2, $"Expected immediate staggered tracers on first shot, got {firstShotTracers}");
+        Assert.Contains(ws.Projectiles, p => p.TracerColor == TracerColorKind.Red && p.SlotIndex < 6);
+        Assert.Contains(ws.Projectiles, p => p.TracerColor == TracerColorKind.Red && p.SlotIndex >= 6);
     }
 }

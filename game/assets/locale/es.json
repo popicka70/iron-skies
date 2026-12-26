@@ -412,6 +412,8 @@
     "settings.keys.press_key_or_button": "Pulse tecla o botón...",
     "settings.keys.press_key_or_button_for": "Pulse tecla o botón para {0} (Supr/Retroceso borra, Esc cancela)",
     "settings.keys.conflict": "{0} ya está asignada a {1}",
+    "settings.keys.conflict_confirm": "{0} ya lo usa {1} — pulsa de nuevo para reasignarlo aquí (Esc cancela)",
+    "settings.keys.reassigned": "Asignado {0} (quitado de {1})",
     "settings.keys.saved": "Guardado",
     "settings.keys.clear_binding": "Borrar asignación",
     "settings.keys.cleared": "Asignaciones borradas para {0}",

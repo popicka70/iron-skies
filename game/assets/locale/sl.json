@@ -412,6 +412,8 @@
     "settings.keys.press_key_or_button": "Pritisnite tipko ali gumb...",
     "settings.keys.press_key_or_button_for": "Pritisnite tipko ali gumb za {0} (Del/Backspace počisti, Esc prekliče)",
     "settings.keys.conflict": "{0} že uporablja {1}",
+    "settings.keys.conflict_confirm": "{0} že uporablja {1} — pritisnite znova za premik sem (Esc prekliče)",
+    "settings.keys.reassigned": "Dodeljeno {0} (odstranjeno iz {1})",
     "settings.keys.saved": "Shranjeno",
     "settings.keys.clear_binding": "Počisti dodelitev",
     "settings.keys.cleared": "Počiščene dodelitve za {0}",

@@ -37,18 +37,48 @@ public static class JoystickButtonBindingModel
     }
 
     /// <summary>
+    /// Formats a digital axis-half token (<c>Axis N +</c> / <c>Axis N -</c>) when a spring-centered
+    /// axis such as a throttle rocker paddle is bound to a digital button action.
+    /// </summary>
+    public static string FormatAxisHalfToken(int axisIndex, int axisDirection, bool compact)
+    {
+        if (axisIndex < 0 || axisDirection == 0)
+        {
+            return "";
+        }
+
+        string sign = axisDirection > 0 ? "+" : "-";
+        return compact
+            ? string.Create(CultureInfo.InvariantCulture, $"Axis {axisIndex + 1}{sign}")
+            : string.Create(CultureInfo.InvariantCulture, $"axis {axisIndex + 1} ({sign})");
+    }
+
+    /// <summary>
     /// Compact label for table cells so single-stick players see <c>Btn 1</c> / <c>HAT Up</c>
     /// without truncating long vendor device strings.
     /// </summary>
     public static string FormatCompactLabel(
-        string? deviceName, int deviceIndex, int buttonIndex, bool connected, bool multiDevice)
+        string? deviceName, int deviceIndex, int buttonIndex, bool connected, bool multiDevice) =>
+        FormatCompactLabel(deviceName, deviceIndex, buttonIndex, -1, 0, connected, multiDevice);
+
+    /// <summary>Compact label supporting both standard joypad buttons and digital axis halves.</summary>
+    public static string FormatCompactLabel(
+        string? deviceName,
+        int deviceIndex,
+        int buttonIndex,
+        int axisIndex,
+        int axisDirection,
+        bool connected,
+        bool multiDevice)
     {
-        if (buttonIndex < 0)
+        string token = axisIndex >= 0 && axisDirection != 0
+            ? FormatAxisHalfToken(axisIndex, axisDirection, compact: true)
+            : FormatButtonToken(buttonIndex, compact: true);
+        if (token.Length == 0)
         {
             return "Not bound";
         }
 
-        string token = FormatButtonToken(buttonIndex, compact: true);
         string prefix = multiDevice && deviceIndex >= 0
             ? string.Create(CultureInfo.InvariantCulture, $"J{deviceIndex + 1} · ")
             : "";
@@ -58,9 +88,22 @@ public static class JoystickButtonBindingModel
 
     /// <summary>Full label used in tooltips, confirmation banners, and the HOTAS overlay.</summary>
     public static string FormatFullLabel(
-        string? deviceName, int deviceIndex, int buttonIndex, bool connected)
+        string? deviceName, int deviceIndex, int buttonIndex, bool connected) =>
+        FormatFullLabel(deviceName, deviceIndex, buttonIndex, -1, 0, connected);
+
+    /// <summary>Full label supporting both standard joypad buttons and digital axis halves.</summary>
+    public static string FormatFullLabel(
+        string? deviceName,
+        int deviceIndex,
+        int buttonIndex,
+        int axisIndex,
+        int axisDirection,
+        bool connected)
     {
-        if (buttonIndex < 0)
+        string token = axisIndex >= 0 && axisDirection != 0
+            ? FormatAxisHalfToken(axisIndex, axisDirection, compact: false)
+            : FormatButtonToken(buttonIndex, compact: false);
+        if (token.Length == 0)
         {
             return "Not bound";
         }
@@ -68,7 +111,6 @@ public static class JoystickButtonBindingModel
         string name = string.IsNullOrEmpty(deviceName)
             ? string.Create(CultureInfo.InvariantCulture, $"Device {deviceIndex}")
             : deviceName;
-        string token = FormatButtonToken(buttonIndex, compact: false);
         string suffix = connected ? "" : " (disconnected)";
         return $"{name} · {token}{suffix}";
     }

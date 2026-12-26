@@ -412,6 +412,8 @@
     "settings.keys.press_key_or_button": "Taste / Knopf...",
     "settings.keys.press_key_or_button_for": "Taste oder Knopf für {0} (Entf/Backspace löscht, Esc bricht ab)",
     "settings.keys.conflict": "{0} wird bereits von {1} verwendet",
+    "settings.keys.conflict_confirm": "{0} wird bereits für {1} verwendet — erneut drücken zum Umbelegen (Esc bricht ab)",
+    "settings.keys.reassigned": "{0} zugewiesen (von {1} entfernt)",
     "settings.keys.saved": "Gespeichert",
     "settings.keys.clear_binding": "Belegung löschen",
     "settings.keys.cleared": "Belegungen für {0} gelöscht",

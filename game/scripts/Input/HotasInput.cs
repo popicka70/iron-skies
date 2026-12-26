@@ -114,6 +114,10 @@ public sealed class HotasButtonBinding
     public string DeviceName = "";
     public int DeviceIndex = -1;
     public int ButtonIndex;
+    /// <summary>When >= 0 with <see cref="AxisDirection"/> != 0, binds a spring-centered axis half as a digital button.</summary>
+    public int AxisIndex = -1;
+    public int AxisDirection;
+    public bool IsAxisDigital => AxisIndex >= 0 && AxisDirection != 0;
 }
 
 public readonly record struct HotasDevice(int Index, string Name, string Guid);
@@ -510,6 +514,8 @@ public static class HotasInput
             binding.DeviceName = RepairUtf8Mojibake((string)config.GetValue(section, "name", ""));
             binding.DeviceIndex = (int)config.GetValue(section, "device", -1);
             binding.ButtonIndex = (int)config.GetValue(section, "button", 0);
+            binding.AxisIndex = (int)config.GetValue(section, "axis", -1);
+            binding.AxisDirection = (int)config.GetValue(section, "axis_dir", 0);
         }
     }
 
@@ -547,6 +553,8 @@ public static class HotasInput
             config.SetValue(section, "name", binding.DeviceName);
             config.SetValue(section, "device", binding.DeviceIndex);
             config.SetValue(section, "button", binding.ButtonIndex);
+            config.SetValue(section, "axis", binding.AxisIndex);
+            config.SetValue(section, "axis_dir", binding.AxisDirection);
         }
     }
 
@@ -589,10 +597,13 @@ public static class HotasInput
                 if (device >= 0)
                 {
                     binding.DeviceIndex = device;
+                    pressed = binding.IsAxisDigital
+                        ? AxisDigitalTriggerModel.IsPressed(
+                            Input.GetJoyAxis(device, (JoyAxis)binding.AxisIndex),
+                            binding.AxisDirection,
+                            PreviousStates[action])
+                        : Input.IsJoyButtonPressed(device, (JoyButton)binding.ButtonIndex);
                 }
-
-                pressed = device >= 0
-                    && Input.IsJoyButtonPressed(device, (JoyButton)binding.ButtonIndex);
             }
             else if (_padCount > 0 && TryGetDefaultHatButton(action, out JoyButton dpadButton))
             {
@@ -702,6 +713,21 @@ public static class HotasInput
         binding.DeviceGuid = Input.GetJoyGuid(device);
         binding.DeviceName = JoyName(device);
         binding.ButtonIndex = (int)button;
+        binding.AxisIndex = -1;
+        binding.AxisDirection = 0;
+    }
+
+    public static void BindButtonAxis(HotasButton action, int device, JoyAxis axis, int direction)
+    {
+        _summary = null;
+        HotasButtonBinding binding = Buttons[action];
+        binding.Bound = true;
+        binding.DeviceIndex = device;
+        binding.DeviceGuid = Input.GetJoyGuid(device);
+        binding.DeviceName = JoyName(device);
+        binding.ButtonIndex = -1;
+        binding.AxisIndex = (int)axis;
+        binding.AxisDirection = direction >= 0 ? 1 : -1;
     }
 
     public static void ClearAxis(HotasAxis action)
@@ -723,6 +749,9 @@ public static class HotasInput
         binding.DeviceGuid = "";
         binding.DeviceName = "";
         binding.DeviceIndex = -1;
+        binding.ButtonIndex = -1;
+        binding.AxisIndex = -1;
+        binding.AxisDirection = 0;
         PressedStates[action] = false;
         PreviousStates[action] = false;
         JustPressedStates[action] = false;
@@ -736,7 +765,7 @@ public static class HotasInput
         int targetIndex = (int)button;
         foreach ((HotasButton action, HotasButtonBinding binding) in Buttons)
         {
-            if (action == except || !binding.Bound || binding.ButtonIndex != targetIndex)
+            if (action == except || !binding.Bound || binding.IsAxisDigital || binding.ButtonIndex != targetIndex)
             {
                 continue;
             }
@@ -750,6 +779,44 @@ public static class HotasInput
         }
 
         return null;
+    }
+
+    public static HotasButton? FindAxisDigitalConflict(
+        HotasButton except, int device, JoyAxis axis, int direction)
+    {
+        string guid = Input.GetJoyGuid(device);
+        string name = JoyName(device);
+        int targetAxis = (int)axis;
+        int targetDir = direction >= 0 ? 1 : -1;
+        foreach ((HotasButton action, HotasButtonBinding binding) in Buttons)
+        {
+            if (action == except || !binding.Bound || !binding.IsAxisDigital
+                || binding.AxisIndex != targetAxis || binding.AxisDirection != targetDir)
+            {
+                continue;
+            }
+
+            if (JoystickButtonBindingModel.IsSameDevice(
+                    binding.DeviceGuid, binding.DeviceName, binding.DeviceIndex,
+                    guid, name, device))
+            {
+                return action;
+            }
+        }
+
+        return null;
+    }
+
+    public static void SnapshotAllAxisValues(Dictionary<(int Device, int Axis), double> target)
+    {
+        target.Clear();
+        foreach (int device in Input.GetConnectedJoypads())
+        {
+            for (int axis = 0; axis < (int)JoyAxis.Max; axis++)
+            {
+                target[(device, axis)] = Input.GetJoyAxis(device, (JoyAxis)axis);
+            }
+        }
     }
 
     public static string AxisBindingLabel(HotasAxis action)
@@ -778,7 +845,8 @@ public static class HotasInput
         bool connected = Resolve(
             binding.DeviceGuid, binding.DeviceName, binding.DeviceIndex) >= 0;
         return JoystickButtonBindingModel.FormatFullLabel(
-            binding.DeviceName, binding.DeviceIndex, binding.ButtonIndex, connected);
+            binding.DeviceName, binding.DeviceIndex, binding.ButtonIndex,
+            binding.AxisIndex, binding.AxisDirection, connected);
     }
 
     public static string CompactButtonBindingLabel(HotasButton action)
@@ -795,6 +863,7 @@ public static class HotasInput
         int displayIndex = resolved >= 0 ? resolved : binding.DeviceIndex;
         return JoystickButtonBindingModel.FormatCompactLabel(
             binding.DeviceName, displayIndex, binding.ButtonIndex,
+            binding.AxisIndex, binding.AxisDirection,
             connected, multiDevice: _padCount > 1);
     }
 
@@ -945,7 +1014,7 @@ public static class HotasInput
         int targetIndex = (int)dpadButton;
         foreach (HotasButtonBinding other in Buttons.Values)
         {
-            if (!other.Bound || other.ButtonIndex != targetIndex)
+            if (!other.Bound || other.IsAxisDigital || other.ButtonIndex != targetIndex)
             {
                 continue;
             }
