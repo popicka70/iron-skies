@@ -568,9 +568,11 @@ def _bisect_split_mesh(
     aft_name: str,
     collection: bpy.types.Collection,
     mat: bpy.types.Material,
+    y_min: float = -math.inf,
 ) -> bpy.types.Object:
     """Bisect *src_obj* inside [x_min, x_max] along plane (plane_co, plane_no),
-    keeping the forward portion on *src_obj* and spawning the aft control surface."""
+    keeping the forward portion on *src_obj* and spawning the aft control surface.
+    Nothing behind *y_min* is touched: the hull also holds the tailplane."""
     # Pre-split the full mesh at x_min and x_max along the wing span, or use a clean
     # face-mask bisect so only the spanwise bay [x_min, x_max] is cut.
     bm_fwd = bmesh.new()
@@ -581,7 +583,7 @@ def _bisect_split_mesh(
     cut_geom_fwd = []
     for f in bm_fwd.faces:
         xs = [v.co.x for v in f.verts]
-        if max(xs) >= x_min - 0.02 and min(xs) <= x_max + 0.02:
+        if max(xs) >= x_min - 0.02 and min(xs) <= x_max + 0.02 and f.calc_center_median().y > y_min:
             # Check if near or aft of plane
             if any((v.co - plane_co).dot(plane_no) < 0.35 for v in f.verts):
                 cut_geom_fwd.append(f)
@@ -601,6 +603,7 @@ def _bisect_split_mesh(
             aft_faces = [
                 f for f in bm_fwd.faces
                 if (f.calc_center_median() - plane_co).dot(plane_no) < 0.02
+                and f.calc_center_median().y > y_min
                 and min(v.co.x for v in f.verts) <= xb <= max(v.co.x for v in f.verts)
             ]
             if aft_faces:
@@ -622,7 +625,7 @@ def _bisect_split_mesh(
     remove_from_fwd = []
     for f in bm_fwd.faces:
         c = f.calc_center_median()
-        if x_min + 0.002 <= c.x <= x_max - 0.002 and (c - plane_co).dot(plane_no) < -0.001:
+        if x_min + 0.002 <= c.x <= x_max - 0.002 and c.y > y_min and (c - plane_co).dot(plane_no) < -0.001:
             new_verts = []
             for v in f.verts:
                 if v.index not in vmap:
@@ -645,6 +648,7 @@ def _bisect_split_mesh(
             if e.is_boundary
             and x_min - 0.05 <= 0.5 * (e.verts[0].co.x + e.verts[1].co.x) <= x_max + 0.05
             and (0.5 * (e.verts[0].co + e.verts[1].co) - plane_co).dot(plane_no) < 0.08
+            and 0.5 * (e.verts[0].co.y + e.verts[1].co.y) > y_min
         ]
         if boundary:
             res = bmesh.ops.holes_fill(bm_part, edges=boundary, sides=64)
@@ -1791,14 +1795,14 @@ def main() -> None:
         Vector((-1.32, -1.78, 0.0)),
         Vector((-0.34, 1.0, 0.0)).normalized(),
         -1.91, -0.74,
-        "FlapInL", exterior, mats["airframe"],
+        "FlapInL", exterior, mats["airframe"], y_min=-4.0,
     )
     flap_in_r = _bisect_split_mesh(
         hull_obj,
         Vector((1.32, -1.78, 0.0)),
         Vector((0.34, 1.0, 0.0)).normalized(),
         0.74, 1.91,
-        "FlapInR", exterior, mats["airframe"],
+        "FlapInR", exterior, mats["airframe"], y_min=-4.0,
     )
 
     # Apply EdgeSplit to MainHull after inboard flap bisect

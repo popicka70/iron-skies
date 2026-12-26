@@ -138,6 +138,21 @@ public sealed class AirframeHitVolumeDataTests
                     {"partId":"Fin","center":[-4.0,-2.0,-0.9],"halfExtents":[0.5,0.1,0.6]}]}
         """;
 
+    // The arms of these types count from a centre of gravity up to 1.5 m behind the drawn wing.
+    [Theory]
+    [InlineData("p51d-25")]
+    [InlineData("hurricane-mk2b")]
+    [InlineData("yak3")]
+    public void WingTanks_LieBetweenTheSparsOfTheDrawnWing(string id)
+    {
+        DamagePartVolume[] all = AirframeHitboxLayout.FromDefinition(Load(id)).Volumes;
+        DamagePartVolume wing = all.First(v => v.PartId == AirframePartId.WingInnerR);
+        DamagePartVolume tank = all.First(v => v.PartId == AirframePartId.FuelTankWingR);
+
+        double fromTrailingEdge = (tank.CenterBody.X - (wing.CenterBody.X - wing.HalfExtentsBody.X)) / (2.0 * wing.HalfExtentsBody.X);
+        Assert.InRange(fromTrailingEdge, 0.50, 0.75);
+    }
+
     [Fact]
     public void RepeatedPart_IsOnePartWithTwoVolumes()
     {

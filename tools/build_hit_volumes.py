@@ -443,7 +443,11 @@ def body(f: Airframe, parts: dict[str, list[Box]]) -> None:
         y0, y1 = max(gy - reach, f.body_half + .1), min(gy + reach, f.half * JOINT)
         gy, reach = (y0 + y1) / 2, (y1 - y0) / 2
     lo, hi = next((b for b in panel if b[0][1] <= gy <= b[1][1]), panel[0])
-    gx = arm[0] if arm else lo[0] + .58 * (hi[0] - lo[0])
+    gx = lo[0] + .58 * (hi[0] - lo[0])  # between the spars
+    # The arm counts from the centre of gravity. Where the model is drawn with another origin (p51d-25,
+    # hurricane-mk2b, yak3: up to 1.5 m) it falls behind the spars, and the chord decides.
+    if arm and arm[0] > lo[0] + .40 * (hi[0] - lo[0]):
+        gx = arm[0]
     gx = float(np.clip(gx, lo[0] + .60, hi[0] - .55)) if hi[0] - lo[0] > 1.2 else (lo[0] + hi[0]) / 2  # not behind the wing
     near = f.wing & (f.z >= lo[2]) & (f.z <= hi[2]) & (np.abs(f.y - gy) < reach) & (np.abs(x - gx) < .45)
     z0, z1 = s.box(near, .05)[0][2], s.box(near, .05)[1][2]
