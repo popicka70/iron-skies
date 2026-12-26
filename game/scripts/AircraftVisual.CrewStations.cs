@@ -144,7 +144,7 @@ public sealed partial class AircraftVisual : Node3D
     /// <c>ExteriorHideCap_&lt;stationId&gt;</c>, <c>ExteriorTurretYaw_&lt;stationId&gt;</c>, and
     /// <c>ExteriorTurretPitch_&lt;stationId&gt;</c> (plus dummy gunner head nodes for that station),
     /// keeps OTHER unmanned turrets and exterior wings/engines/props/tailplane/fuselage visible,
-    /// and disables <c>HullLiner</c> (which is kept enabled ONLY for shared-pilot-cockpit observers).
+    /// and disables <c>HullLiner</c> (kept enabled ONLY for shared-pilot-cockpit observers and the ball turret).
     /// Passing <see langword="null"/> restores all exterior station nodes and hides <c>_crewStationsRoot</c>.
     /// </summary>
     public void SetActiveCrewStation(string? stationId, bool isFirstPersonStation) =>
@@ -260,10 +260,10 @@ public sealed partial class AircraftVisual : Node3D
                 _propBlurMaterials[i].SetShaderParameter(PropBlurCockpitView, 1.0f);
         }
         if (_fuselageCentre is not null) _fuselageCentre.Visible = true;
-        // Keep HullLiner OFF inside independent hero stations: HullLiner only clips at the pilot
-        // glazing sill and otherwise draws a pitch-black inward shell over ball turrets, waist
-        // windows, ventral tunnels, chin bombardier bays, and rear greenhouses.
-        SetHullLiner(false);
+        // Keep HullLiner OFF inside independent hero stations, except the ball: it draws a dark inward
+        // shell that would close waist windows, ventral tunnels, bombardier bays and rear greenhouses.
+        bool lined = hasHero && StationNeedsHullLiner(normalizedId!);
+        SetHullLiner(lined, lined ? activeRig!.StationRoot : null);
         SyncCrewStationBallTurretLift();
     }
 
