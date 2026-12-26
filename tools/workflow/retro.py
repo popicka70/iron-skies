@@ -173,8 +173,8 @@ def gate_health(days: int) -> tuple[list[tuple[str, int, int, float]], list[tupl
             if len(cols) < 4 or not cols[3].strip().isdigit():
                 continue
             runs[cols[0]].append((cols[1] == "FAIL", float(cols[3])))
-            log = tsv.with_name("unittest.log")
-            if cols[0] == "unittest" and cols[1] == "FAIL" and log.is_file():
+            log = tsv.with_name(f"{cols[0]}.log")
+            if cols[0] in ("unittest", "timing") and cols[1] == "FAIL" and log.is_file():
                 names = re.findall(r"^\s+Failed ([\w.]+)", log.read_text(encoding="utf-8", errors="replace"), re.M)
                 for name in set(names):
                     failed[".".join(name.split(".")[-2:])].append(date.fromtimestamp(stamp).isoformat())
