@@ -83,6 +83,21 @@ public sealed partial class NetworkClient
         }
     }
 
+    /// <summary>Requests the server to advance to the next operation in the active playlist.</summary>
+    public void SendAdminNextOperation(string reason = "") =>
+        SendAdminCommand(OidcAdminCommandPacket.CreateNextOperation(reason));
+
+    /// <summary>Requests the server to switch immediately to the given operation ID.</summary>
+    public void SendAdminSwitchOperation(string operationId, string reason = "")
+    {
+        if (string.IsNullOrWhiteSpace(operationId))
+        {
+            return;
+        }
+
+        SendAdminCommand(OidcAdminCommandPacket.CreateSwitchOperation(operationId.Trim(), reason));
+    }
+
     public override void _Process(double delta)
     {
         PollChallengeRefreshTask();
@@ -507,6 +522,22 @@ public sealed partial class NetworkClient
                 packet = new OidcAdminCommandPacket(OidcAdminOp.RequestState);
                 return true;
 
+            case OidcAdminOp.NextOperation:
+                packet = OidcAdminCommandPacket.CreateNextOperation(rest.Trim());
+                return true;
+
+            case OidcAdminOp.SwitchOperation:
+            {
+                SplitTargetAndReason(rest, out string targetOp, out string reason);
+                if (string.IsNullOrEmpty(targetOp))
+                {
+                    return false;
+                }
+
+                packet = OidcAdminCommandPacket.CreateSwitchOperation(targetOp, reason);
+                return true;
+            }
+
             case OidcAdminOp.SetWhitelistMode:
             {
                 string boolText = rest.Replace("|", string.Empty, StringComparison.Ordinal).Trim();
@@ -653,6 +684,18 @@ public sealed partial class NetworkClient
             case "setrole":
             case "role":
                 op = OidcAdminOp.SetRole;
+                return true;
+            case "next-operation":
+            case "nextoperation":
+            case "next-op":
+            case "nextop":
+                op = OidcAdminOp.NextOperation;
+                return true;
+            case "switch-operation":
+            case "switchoperation":
+            case "switch-op":
+            case "switchop":
+                op = OidcAdminOp.SwitchOperation;
                 return true;
             default:
                 return false;
