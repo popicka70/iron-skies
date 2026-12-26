@@ -194,6 +194,32 @@ block = ['godot --headless --path game --import', 'timeout 90 godot --path game'
 allow = ['XDG_DATA_HOME="$PWD/build/gates/xdg" godot --headless --path game --import', 'export XDG_DATA_HOME=/tmp/x; flock /tmp/l godot --path game', 'godot --version', 'tools/launch.sh', 'which godot']
 
 [[lesson]]
+id = "headless-test-missing-scene"
+title = "Headless Main test flags without scenes/Main.tscn open Launcher.tscn and hang until killed"
+stage = "guard"
+since = 2026-12-27
+fix = "pass scenes/Main.tscn explicitly before `--` for Main headless tests and probes"
+[lesson.guard]
+match = '^(\S*/)?godot\b.*--headless\b.* -- (?:.* )?--(alloc-probe|bombing-test|bridge-dam-test|crew-autopilot-test|crew-station-test|destruction-test|dive-strike-test|flight-assist-test|globe-probe|globe-strike-route-test|living-world-test|marshal-probe|precision-test|screenshot-key-test|traversal-test|visibility-test)(?:=|\s|$)'
+unless = 'Main\.tscn\b'
+message = """This Main headless test flag is not forwarded by Launcher.tscn and hangs silently until killed.
+Pass the scene explicitly: `XDG_DATA_HOME="$PWD/build/gates/xdg" godot --headless --path game scenes/Main.tscn -- <flags>`."""
+block = [
+  'XDG_DATA_HOME="$PWD/build/gates/xdg" godot --headless --path game -- --crew-station-test',
+  'XDG_DATA_HOME="$PWD/build/gates/xdg" timeout 30 godot --headless --path game -- --crew-autopilot-test',
+  'XDG_DATA_HOME="$PWD/build/gates/xdg" godot --headless --path game -- --bombing-test',
+  'XDG_DATA_HOME="$PWD/build/gates/xdg" godot --headless --path game -- --theatre normandy-1944 --destruction-test',
+  'XDG_DATA_HOME="$PWD/build/gates/xdg" godot --headless --path game -- --air-start --alloc-probe',
+]
+allow = [
+  'XDG_DATA_HOME="$PWD/build/gates/xdg" godot --headless --path game scenes/Main.tscn -- --crew-station-test',
+  'XDG_DATA_HOME="$PWD/build/gates/xdg" godot --headless --path game scenes/Main.tscn -- --bombing-test',
+  'XDG_DATA_HOME="$PWD/build/gates/xdg" godot --headless --path game scenes/Main.tscn -- --alloc-probe',
+  'XDG_DATA_HOME="$PWD/build/gates/xdg" godot --headless --path game --import',
+  'XDG_DATA_HOME="$PWD/build/gates/xdg" godot --headless --path game -- --join 127.0.0.1 --port 7801',
+]
+
+[[lesson]]
 id = "sudo-needs-owner"
 title = "sudo cannot ask for a password here"
 stage = "guard"

@@ -288,10 +288,10 @@ python3 tools/check_file_sizes.py
 python3 tools/check_takeoffs.py
 
 # Headless combat, destruction, living-world & multiplayer suites
-godot --headless --path game -- --destruction-test
-godot --headless --path game -- --strike-test
-godot --headless --path game -- --bombing-test
-godot --headless --path game -- --living-world-test
+XDG_DATA_HOME="$PWD/build/gates/xdg" godot --headless --path game scenes/Main.tscn -- --destruction-test
+XDG_DATA_HOME="$PWD/build/gates/xdg" godot --headless --path game scenes/Main.tscn -- --strike-test
+XDG_DATA_HOME="$PWD/build/gates/xdg" godot --headless --path game scenes/Main.tscn -- --bombing-test
+XDG_DATA_HOME="$PWD/build/gates/xdg" godot --headless --path game scenes/Main.tscn -- --living-world-test
 ./tools/net_smoke_test.sh 7801
 
 # Allocation & full 14-check release gate on merged main
