@@ -52,7 +52,7 @@ public sealed class InstallOptions
 public static class InstallerConstants
 {
     public const string DefaultRepo = "popicka70/iron-skies";
-    public const string DefaultFallbackTag = "v1.3.1";
+    public const string DefaultFallbackTag = "v1.3.2";
     public const string WindowsPlatform = "windows-x86_64";
     public const string LinuxPlatform = "linux-x86_64";
     public const string ServerPlatform = "server-linux-x86_64";

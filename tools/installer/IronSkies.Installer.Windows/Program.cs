@@ -261,7 +261,7 @@ internal static class Program
               --silent, --yes           Run non-interactively without opening the GUI
               --edition full|starter    Choose Full Europe & North Africa or Normandy Starter (default: full)
               --dir <path>              Target installation folder (default: %LOCALAPPDATA%\Iron Skies)
-              --tag <tag>               Install a specific GitHub release tag (e.g. v1.3.1)
+              --tag <tag>               Install a specific GitHub release tag (e.g. v1.3.2)
               --repo <owner/repo>       GitHub repository (default: popicka70/iron-skies)
               --source-dir <path>       Offline app release archive directory
               --world-source-dir <path> Offline world .pck packs directory
