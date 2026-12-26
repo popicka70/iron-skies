@@ -23,7 +23,7 @@ public static class OidcSessionService
 {
     public const string TokenStoreResPath = "user://auth/oidc.json";
     public const string ClientConfigUserResPath = "user://auth/oidc-client.json";
-    public const string LocalDevClientConfigResPath = "res://oidc-client.local.json";
+    public const string LocalDevClientConfigFileName = "oidc-client.local.json";
     public const string OfficialGoogleClientId =
         "1057245101389-3p8tj5u0jcvjr6f38qir0li69452qmot.apps.googleusercontent.com";
     public const string EnvClientIdVar = "IRON_SKIES_OIDC_CLIENT_ID";
@@ -48,7 +48,13 @@ public static class OidcSessionService
         string exeClientCfg = string.IsNullOrEmpty(exeDir)
             ? string.Empty
             : System.IO.Path.Combine(exeDir, "oidc-client.json");
-        string devClientCfg = ProjectSettings.GlobalizePath(LocalDevClientConfigResPath);
+        string resDir = ProjectSettings.GlobalizePath("res://").TrimEnd('/', '\\');
+        string repoRoot = string.IsNullOrEmpty(resDir)
+            ? string.Empty
+            : (System.IO.Path.GetDirectoryName(resDir) ?? string.Empty);
+        string devClientCfg = string.IsNullOrEmpty(repoRoot)
+            ? string.Empty
+            : System.IO.Path.Combine(repoRoot, LocalDevClientConfigFileName);
         lock (Sync)
         {
             if (!string.Equals(_resolvedTokenStorePath, path, StringComparison.Ordinal))

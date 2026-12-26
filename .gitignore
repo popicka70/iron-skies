@@ -77,5 +77,6 @@ deploy/server/.env
 deploy/server/data/
 /packs/
 
-# Optional local OIDC Desktop OAuth client config (ADR-0062; never commit client secrets)
+# Optional local OIDC Desktop OAuth client config (ADR-0062; kept outside game/ so Godot never packs it)
+oidc-client.local.json
 game/oidc-client.local.json
