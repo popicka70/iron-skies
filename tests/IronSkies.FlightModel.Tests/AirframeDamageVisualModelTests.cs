@@ -393,7 +393,8 @@ public sealed class AirframeDamageVisualModelTests
             string file = Path.Combine(dir, "damage.json");
             if (!File.Exists(file)) continue;
             string id = Path.GetFileName(dir);
-            AirframeDamageVisualModel.AerialWire[] wires = AirframeDamageVisualModel.ParseAerialWires(File.ReadAllText(file));
+            AirframeDamageVisualModel.AerialWire[] wires = AirframeDamageVisualModel.ParseAerialWires(File.ReadAllText(file))
+                .Where(w => w.End != w.Path[0]).ToArray();  // the rest are masts
             if (wires.Length == 0) continue;
             types++;
             AirframeDamageVisualModel.FractureBounds b =
@@ -409,5 +410,24 @@ public sealed class AirframeDamageVisualModelTests
             Assert.True(Lost(AirframePartId.WingOuterL) == 0, $"{id}: outer wing");
         }
         Assert.True(types >= 25, $"{types} types with wires");
+    }
+
+    [Theory]
+    [InlineData("la7", AirframePartId.FuselageRear, true)]   // foot behind the cut, tip in front of it
+    [InlineData("la7", AirframePartId.Fin, false)]
+    [InlineData("bf109-g6", AirframePartId.FuselageRear, false)] // stands on the cockpit section
+    public void AerialMast_GoesOnlyWhenItsFootIsLost(string id, AirframePartId lost, bool gone)
+    {
+        string dir = Path.Combine(AppContext.BaseDirectory, "aircraft", id);
+        AirframeDamageVisualModel.AerialWire mast = Assert.Single(
+            AirframeDamageVisualModel.ParseAerialWires(File.ReadAllText(Path.Combine(dir, "damage.json"))), w => w.End == w.Path[0]);
+        AirframeDamageVisualModel.FractureBounds b =
+            AirframeDamageVisualModel.ComputeFractureBounds(AircraftLoader.LoadFromDirectory(dir));
+        var from = new AirframeDamageVisualModel.Vec3F[2];
+        var to = new AirframeDamageVisualModel.Vec3F[2];
+
+        int count = AirframeDamageVisualModel.FillLostWires([mast], AirframePartHierarchy.Mask(lost), in b, from, to);
+
+        Assert.Equal(gone, count > 0);
     }
 }
