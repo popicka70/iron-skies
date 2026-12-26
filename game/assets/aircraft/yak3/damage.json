@@ -17,7 +17,7 @@
     {"partId": "FuselageRear", "center": [-2.613, 0.0, -0.005], "halfExtents": [1.888, 0.413, 0.642]},
     {"partId": "Cockpit", "center": [-0.02, 0.0, -0.295], "halfExtents": [0.625, 0.42, 0.515]},
     {"partId": "Engine0", "center": [1.715, 0.0, -0.013], "halfExtents": [0.837, 0.341, 0.373]},
-    {"partId": "FuelTankWingR", "center": [0.1, 1.05, 0.324], "halfExtents": [0.45, 0.45, 0.141]},
+    {"partId": "FuelTankWingR", "center": [0.596, 1.05, 0.324], "halfExtents": [0.45, 0.45, 0.152]},
     {"partId": "WingInnerL", "center": [0.417, -1.398, 0.31], "halfExtents": [1.122, 0.856, 0.206]},
     {"partId": "WingOuterL", "center": [0.391, -2.837, 0.161], "halfExtents": [0.675, 0.583, 0.136]},
     {"partId": "WingOuterL", "center": [0.409, -4.003, 0.056], "halfExtents": [0.448, 0.583, 0.094]},
@@ -27,6 +27,6 @@
     {"partId": "FlapL", "center": [-0.646, -1.175, 0.33], "halfExtents": [0.309, 0.585, 0.105]},
     {"partId": "FlapL", "center": [-0.44, -2.345, 0.216], "halfExtents": [0.251, 0.585, 0.089]},
     {"partId": "ElevatorL", "center": [-4.462, -0.76, -0.391], "halfExtents": [0.213, 0.612, 0.03]},
-    {"partId": "FuelTankWingL", "center": [0.1, -1.05, 0.324], "halfExtents": [0.45, 0.45, 0.141]}
+    {"partId": "FuelTankWingL", "center": [0.596, -1.05, 0.324], "halfExtents": [0.45, 0.45, 0.152]}
   ]
 }

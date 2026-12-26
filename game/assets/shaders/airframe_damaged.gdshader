@@ -38,8 +38,13 @@ uniform uint detached_mask = 0u;
 uniform vec4 wing_cut_x = vec4(-0.6, -2.5, 0.6, 2.5);   // (innerL, outerL, innerR, outerR)
 uniform vec4 tail_cut_zy = vec4(2.2, 3.6, 0.85, -2.4);  // (rearFuseZ, tailplaneZ, finY, wingZMin)
 uniform vec4 tail_shape = vec4(0.33, 0.0, 100.0, 3.6);    // (tail root half width, |x| of the fin, half width of the fin cut, finZ)
+uniform float boom_x = 0.0;                               // |x| where the tail booms begin, 0 = none
 uniform vec4 damage_scorch = vec4(0.0, 0.0, 0.0, 0.0);  // (centerFire, wingLFire, wingRFire, overallScorch)
 uniform vec4 panel_damage = vec4(0.0, 0.0, 0.0, 0.0);   // (wingL, wingR, tail, fuselage) 0..1
+
+// Place of the mesh in the model: merged hardware keeps the origin and rotation (quaternion) of its first piece.
+instance uniform vec3 mesh_origin = vec3(0.0);
+instance uniform vec4 mesh_rotation = vec4(0.0, 0.0, 0.0, 1.0);
 
 varying vec3 v_local_pos;
 
@@ -75,7 +80,7 @@ float tear_noise(vec3 p) {
 }
 
 void vertex() {
-	v_local_pos = VERTEX;
+	v_local_pos = VERTEX + 2.0 * cross(mesh_rotation.xyz, cross(mesh_rotation.xyz, VERTEX) + mesh_rotation.w * VERTEX) + mesh_origin;
 }
 
 void fragment() {
@@ -151,6 +156,13 @@ void fragment() {
 				discard;
 			}
 			edge_dist = min(edge_dist, cut_z - pz);
+		} else if (boom_x > 0.0 && pz >= rear_fuse_z && (detached_mask & (px < 0.0 ? (1u << 4u) : (1u << 6u))) != 0u
+				&& abs(px) > boom_x - tail_amp) {  // a lost inner wing takes its tail boom along
+			float cut_x = boom_x + tear_noise(vec3(py * 3.4, pz * 3.0 + 31.7, 6.1)) * tail_amp;
+			if (abs(px) > cut_x) {
+				discard;
+			}
+			edge_dist = min(edge_dist, cut_x - abs(px));
 		} else if (pz > min(tailplane_z, tail_shape.w)) {
 			// TailplaneL (bit 12), TailplaneR (bit 13), and Fin (bit 16) when rear fuselage survives.
 			if ((detached_mask & (1u << 12u)) != 0u && px < 0.0 && pz > tailplane_z) {
