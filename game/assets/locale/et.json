@@ -67,6 +67,7 @@
     "mp.joining_title": "Serveriga liitumine",
     "mp.starting_server": "Serveri käivitamine",
     "mp.connecting_to": "Ühendamine aadressiga {0}:{1}",
+    "mp.no_answer": "{0}:{1} ei vasta",
     "mp.waiting_for_spawn": "Ühendatud; ootan ilmumist...",
     "mp.password_prefix": "[PAROOL] ",
     "mp.server_list_entry": "{0}{1}   {2}/{3}   {4}:{5}",

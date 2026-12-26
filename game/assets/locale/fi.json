@@ -67,6 +67,7 @@
     "mp.joining_title": "Liitytään palvelimelle",
     "mp.starting_server": "Käynnistetään palvelin",
     "mp.connecting_to": "Yhdistetään osoitteeseen {0}:{1}",
+    "mp.no_answer": "Ei vastausta: {0}:{1}",
     "mp.waiting_for_spawn": "Yhdistetty; odotetaan aloitusta...",
     "mp.password_prefix": "[SS] ",
     "mp.server_list_entry": "{0}{1}   {2}/{3}   {4}:{5}",

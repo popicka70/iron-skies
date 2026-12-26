@@ -67,6 +67,7 @@
     "mp.joining_title": "Duke hyrë në server",
     "mp.starting_server": "Duke nisur serverin",
     "mp.connecting_to": "Duke u lidhur me {0}:{1}",
+    "mp.no_answer": "Nuk ka përgjigje nga {0}:{1}",
     "mp.waiting_for_spawn": "U lidh; në pritje të shfaqjes...",
     "mp.password_prefix": "[FJ] ",
     "mp.server_list_entry": "{0}{1}   {2}/{3}   {4}:{5}",

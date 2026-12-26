@@ -70,8 +70,10 @@ sudo ./setup.sh --version 1.4.0          # update; clients need the same version
 sudo docker compose down                 # stop
 ```
 
-**Joining a globe server:** the launcher's *Join Server* screen connects in flat mode, and
-the server refuses it. Until that is fixed, players need the world packs and start with:
+**Joining:** enter the address and password on the launcher's *Join Server* screen. The
+launcher asks the server whether it runs the flat map or `--globe`; for a globe server the
+player needs the world packs. Server and players need the same game version. Release 1.3.1
+and older cannot join a globe server from the launcher; start those with:
 
 ```bash
 ./iron-skies.sh -- --connect <ip> --port 7777 --globe --password <password>

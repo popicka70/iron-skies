@@ -67,6 +67,7 @@
     "mp.joining_title": "Uniéndose al servidor",
     "mp.starting_server": "Iniciando servidor",
     "mp.connecting_to": "Conectando a {0}:{1}",
+    "mp.no_answer": "Sin respuesta de {0}:{1}",
     "mp.waiting_for_spawn": "Conectado; esperando aparición...",
     "mp.password_prefix": "[CLAVE] ",
     "mp.server_list_entry": "{0}{1}   {2}/{3}   {4}:{5}",
