@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Do gunners shoot their own aircraft? Casts the bore line over each mount's arc (spec 0119).
+"""Do gunners shoot their own aircraft? Casts the line of every barrel over each mount's arc (spec 0119).
 
 ``check_station_arcs.py`` asks what the gunner sees; this asks where the rounds go. A mount may point at
 its own wing, but then an ``occlusion`` cone in ``gunners.json`` must stop the trigger there. Judged with
@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 from collections import Counter
 from concurrent.futures import ProcessPoolExecutor
@@ -29,9 +30,17 @@ LIMITS = {
     ("b25j", "waist_l"): 0.0,
     ("b25j", "waist_r"): 0.0,
     ("b24j", "ball"): 0.0,
+    ("b24j", "top"): 0.0,
+    ("a20g", "dorsal"): 0.0,
+    ("bf110-g4", "rear"): 0.0,
+    ("il2m3", "rear"): 0.0,
 }
 STEP_DEG = 5.0
 RANGE_M = 40.0
+# Aerial wires, and rods up to 6 cm on the Ju 52 and Ju 88: not worth a stopped trigger.
+WIRES = ("ExteriorDark", "RadioMast")
+BLADE = re.compile(r"Prop\w*Blade")
+HUB = re.compile(r"Prop\w*Hub|Spinner")
 OWN_NODES = ("ExteriorHideCap_", "ExteriorTurretYaw_", "ExteriorTurretPitch_", "GunnerHead_")
 
 
@@ -48,23 +57,61 @@ def is_free(mount: dict, az: float, el: float) -> bool:
     return crew.find_occluding_cone(crew.az_el_to_body_dir(az, el), mount.get("occlusion") or []) is None
 
 
-def own_part_hit(exterior: crew.GlbScene, mount: dict, az: float, el: float) -> str | None:
-    """The exterior part that a round fired at this aim meets, from the muzzle on."""
-    hidden: set[int] = set()
-    for prefix in OWN_NODES:
-        for n in exterior.name_to_indices.get(prefix + mount["name"], []):
-            hidden |= exterior.subtree_nodes(n)
-    x, y, z = mount["pivot"]
-    direction = aim_rotation(az, el) @ np.array([0.0, 0.0, -1.0])
-    origin = np.array([y, -z, -x]) + direction * mount["barrelLengthM"]
-    best, name = RANGE_M, None
-    for c in exterior.opaque_chunks:
-        if c.node_idx in hidden:
-            continue
-        t = crew.raycast_triangles_closest(origin, direction, c.tris, 0.02, best)
-        if t is not None:
-            best, name = t, c.node_name
-    return name
+class Airframe:
+    """What a round from one mount can meet: the own exterior, with each propeller as the disc it sweeps."""
+
+    def __init__(self, exterior: crew.GlbScene, mount: dict) -> None:
+        self.mount = mount
+        hidden: set[int] = set()
+        for prefix in OWN_NODES:
+            for n in exterior.name_to_indices.get(prefix + mount["name"], []):
+                hidden |= exterior.subtree_nodes(n)
+        chunks = [c for c in exterior.opaque_chunks if c.node_idx not in hidden and c.node_name not in WIRES]
+        blades = [c for c in chunks if BLADE.search(c.node_name)]
+        hubs = [_middle(c.tris) for c in chunks if HUB.search(c.node_name)]
+        # (name, triangles, middle, radius) and (name, middle, radius)
+        self.parts = []
+        for c in chunks:
+            if not (hubs and BLADE.search(c.node_name)):
+                mid = _middle(c.tris)
+                self.parts.append((c.node_name, c.tris, mid, _reach(c.tris - mid)))
+        self.discs = []
+        for c in blades if hubs else []:
+            hub = min(hubs, key=lambda h: float(np.linalg.norm(h[:2] - _middle(c.tris)[:2])))
+            mid = np.array([hub[0], hub[1], _middle(c.tris)[2]])
+            self.discs.append((c.node_name, mid, _reach((c.tris - mid) * [1.0, 1.0, 0.0])))
+
+    def hit(self, az: float, el: float) -> str | None:
+        """The part that a round of any barrel meets at this aim, from the muzzle on."""
+        x, y, z = self.mount["pivot"]
+        turn = aim_rotation(az, el)
+        direction = turn @ np.array([0.0, 0.0, -1.0])
+        best, name = RANGE_M, None
+        for lateral in self.mount.get("barrelLateralOffsetsM") or [0.0]:
+            origin = np.array([y, -z, -x]) + turn @ np.array([lateral, 0.0, -self.mount["barrelLengthM"]])
+            for part, tris, mid, reach in self.parts:
+                along = float((mid - origin) @ direction)
+                if along < -reach or np.linalg.norm(mid - origin - along * direction) > reach:
+                    continue
+                t = crew.raycast_triangles_closest(origin, direction, tris, 0.02, best)
+                if t is not None:
+                    best, name = t, part
+            for part, mid, reach in self.discs:
+                if abs(direction[2]) < 1e-9:
+                    continue
+                t = float((mid[2] - origin[2]) / direction[2])
+                if 0.02 <= t < best and np.linalg.norm((origin + t * direction - mid)[:2]) <= reach:
+                    best, name = t, part
+        return name
+
+
+def _middle(tris: np.ndarray) -> np.ndarray:
+    points = tris.reshape(-1, 3)
+    return (points.min(0) + points.max(0)) / 2.0
+
+
+def _reach(offsets: np.ndarray) -> float:
+    return float(np.linalg.norm(offsets.reshape(-1, 3), axis=1).max())
 
 
 def check(aircraft: str) -> list[tuple[str, str, int, Counter]]:
@@ -72,9 +119,9 @@ def check(aircraft: str) -> list[tuple[str, str, int, Counter]]:
     exterior = crew.load_glb_scene(folder / "model" / f"{aircraft}_lod0.glb")
     rows = []
     for mount in json.loads((folder / "gunners.json").read_text(encoding="utf-8"))["mounts"]:
+        airframe = Airframe(exterior, mount)
         free = [a for a in aims(mount) if is_free(mount, *a)]
-        rows.append((aircraft, mount["name"], len(free),
-                     Counter(n for a in free if (n := own_part_hit(exterior, mount, *a)))))
+        rows.append((aircraft, mount["name"], len(free), Counter(n for a in free if (n := airframe.hit(*a)))))
     return rows
 
 

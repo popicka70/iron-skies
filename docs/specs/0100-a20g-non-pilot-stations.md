@@ -79,7 +79,7 @@ bombing from the pilot seat (`RequiresLeavingPilotSeat = false`). Both aft gunne
 
 | Station | `CrewMemberId` | Pivot (Body m) | Count | Ammo (rpg) | Az / El (deg) | Slew (°/s) | Powered | Computing Sight | Sight Type | Key Occlusion Cones |
 | --- | --- | --- |---:|---:| --- | --- | --- | --- | --- | --- |
-| `dorsal` | `rear_gunner` | `[-2.29, 0.0, -1.25]` | 2 | `400` | `[-180, 180]` / **`[-5, 85]`** | **`40 / 38`** | `true` | `false` | **`n-6`** | Tall vertical fin `[-1,0,-0.15]` 14°; down `[0,0,1]` 55°; **canopy/props `[0.96,±0.25,0.08]` 14°** |
+| `dorsal` | `rear_gunner` | `[-2.29, 0.0, -1.25]` | 2 | `400` | `[-180, 180]` / **`[-5, 85]`** | **`40 / 38`** | `true` | `false` | **`n-6`** | Tall vertical fin `[-1,0,-0.15]` 14°; down `[0,0,1]` 55°; **canopy/props `[0.96,±0.25,0.08]` 14°**; own wing, fin and propellers: spec 0119, values in `gunners.json` |
 | `ventral` | `rear_gunner` | `[-0.95, 0.0, 0.77]` | 1 | **`400`** | **`[155, 205]`** / **`[-45, -5]`** | `40 / 40` | `false` | `false` | `ring-bead` | Belly up `[0,0,-1]` 55°; tunnel cheek walls |
 
 ### 3D Assets & Runtime Hookup

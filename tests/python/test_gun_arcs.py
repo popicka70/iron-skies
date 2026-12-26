@@ -28,11 +28,30 @@ class GunArcTests(unittest.TestCase):
         scene = crew.GlbScene(Path("synthetic.glb"), [{"name": "Wing"}], {0: np.eye(4)}, {}, {"Wing": [0]},
                               [crew.OpaqueMeshChunk(0, "Wing", "airframe", wall)])
         gun = {"name": "waist", "pivot": [0, 0, 0], "barrelLengthM": 0.5, "azimuth": [60, 120], "elevation": [0, 0]}
-        self.assertEqual("Wing", guns.own_part_hit(scene, gun, 90.0, 0.0))
-        self.assertIsNone(guns.own_part_hit(scene, gun, -90.0, 0.0))
+        self.assertEqual("Wing", guns.Airframe(scene, gun).hit(90.0, 0.0))
+        self.assertIsNone(guns.Airframe(scene, gun).hit(-90.0, 0.0))
         self.assertTrue(guns.is_free(gun, 90.0, 0.0))
         gun["occlusion"] = [{"direction": [0, 1, 0], "halfAngle": 10}]
         self.assertFalse(guns.is_free(gun, 90.0, 0.0))
+
+    def test_a_propeller_counts_as_its_whole_disc(self) -> None:
+        # One blade pointing up, 10 m ahead of the gun; the hub is on the bore line.
+        blade = np.array([[[-0.1, 0.0, -10.0], [0.1, 0.0, -10.0], [0.0, 2.0, -10.0]]])
+        hub = np.array([[[-0.1, -0.1, -10.0], [0.1, -0.1, -10.0], [0.0, 0.1, -10.0]]])
+        scene = crew.GlbScene(Path("synthetic.glb"), [{}, {}], {0: np.eye(4), 1: np.eye(4)}, {}, {},
+                              [crew.OpaqueMeshChunk(0, "PropellerBladesL", "metal", blade),
+                               crew.OpaqueMeshChunk(1, "PropellerHubL", "metal", hub)])
+        gun = {"name": "top", "pivot": [0, 0, 0], "barrelLengthM": 0.5}
+        self.assertEqual("PropellerBladesL", guns.Airframe(scene, gun).hit(0.0, -10.0))  # 1.8 m below the hub
+        self.assertIsNone(guns.Airframe(scene, gun).hit(0.0, -14.0))  # 2.5 m below
+
+    def test_each_barrel_of_a_twin_mount_counts(self) -> None:
+        post = np.array([[[0.25, -5.0, -5.0], [0.35, -5.0, -5.0], [0.3, 5.0, -5.0]]])
+        scene = crew.GlbScene(Path("synthetic.glb"), [{}], {0: np.eye(4)}, {}, {},
+                              [crew.OpaqueMeshChunk(0, "Post", "metal", post)])
+        gun = {"name": "top", "pivot": [0, 0, 0], "barrelLengthM": 0.5}
+        self.assertIsNone(guns.Airframe(scene, gun).hit(0.0, 0.0))
+        self.assertEqual("Post", guns.Airframe(scene, gun | {"barrelLateralOffsetsM": [-0.3, 0.3]}).hit(0.0, 0.0))
 
     def test_he111_waist_guns_spare_the_wing_and_keep_the_rest_of_the_arc(self) -> None:
         tested = {sid: (n, hits) for _, sid, n, hits in guns.check("he111-h16")}
@@ -43,14 +62,17 @@ class GunArcTests(unittest.TestCase):
                 self.assertGreaterEqual(free, 145)  # of 225; 150 do not meet the airframe
                 self.assertTrue(guns.is_free(mount("he111-h16", sid), start, 0.0))
 
-    def test_b25_waist_and_b24_ball_spare_their_own_aircraft(self) -> None:
+    def test_limited_mounts_spare_their_own_aircraft(self) -> None:
         # Least number of free aims: what does not meet the airframe, less the edge of the cones.
-        for aircraft, floors in (("b25j", {"waist_l": 155, "waist_r": 185}), ("b24j", {"ball": 1340})):
+        for aircraft, floors in (("b25j", {"waist_l": 155, "waist_r": 185}), ("b24j", {"ball": 1340, "top": 1215}),
+                                 ("a20g", {"dorsal": 1190}), ("bf110-g4", {"rear": 490}), ("il2m3", {"rear": 240})):
             tested = {sid: (n, hits) for _, sid, n, hits in guns.check(aircraft)}
             for sid, floor in floors.items():
                 with self.subTest(aircraft=aircraft, station=sid):
                     self.assertEqual({}, dict(tested[sid][1]))
                     self.assertGreaterEqual(tested[sid][0], floor)
+                    gun = mount(aircraft, sid)
+                    self.assertTrue(guns.is_free(gun, gun["startAzimuthDeg"], gun["startElevationDeg"]))
 
     def test_b24_ball_fires_from_the_lowered_ball(self) -> None:
         exterior = crew.load_glb_scene(guns.AIRCRAFT / "b24j/model/b24j_lod0.glb")

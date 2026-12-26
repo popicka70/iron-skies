@@ -155,6 +155,54 @@
             0.16
           ],
           "halfAngle": 13
+        },
+        {
+          "direction": [
+            -0.027,
+            0.0,
+            1.0
+          ],
+          "halfAngle": 88.2
+        },
+        {
+          "direction": [
+            -0.798,
+            0.0,
+            0.603
+          ],
+          "halfAngle": 42.0
+        },
+        {
+          "direction": [
+            0.216,
+            -0.976,
+            0.002
+          ],
+          "halfAngle": 17.4
+        },
+        {
+          "direction": [
+            0.216,
+            0.976,
+            0.002
+          ],
+          "halfAngle": 17.4
+        },
+        {
+          "direction": [
+            -0.228,
+            -0.567,
+            0.792
+          ],
+          "halfAngle": 13.6
+        },
+        {
+          "direction": [
+            -0.228,
+            0.567,
+            0.792
+          ],
+          "halfAngle": 13.6
         }
       ],
       "source": "Martin 250CE-13 (Type A-3D) electric amplidyne upper turret (2 x .50 AN/M2, 400 rpg AN 01-5E): 360 deg az, [-5, 85] deg el, 40/38 deg/s slew, N-6 reflector sight, twin vertical fin [-0.93, +/-0.34, -0.14] 11 deg, Davis wing/fuselage, and cockpit/prop interrupters (ADR-0048)."
@@ -246,19 +294,19 @@
         },
         {
           "direction": [
-            0.697,
-            -0.715,
-            0.052
+            0.702,
+            -0.712,
+            -0.015
           ],
-          "halfAngle": 6.3
+          "halfAngle": 11.0
         },
         {
           "direction": [
-            0.697,
-            0.715,
-            0.052
+            0.702,
+            0.712,
+            -0.015
           ],
-          "halfAngle": 6.3
+          "halfAngle": 11.0
         }
       ],
       "source": "Sperry Type A-13 retractable electro-hydraulic ventral ball turret (2 x .50 AN/M2, 500 rpg AN 01-5E, BallTurretLift): AN 11-45G-1 slew 45/30 deg/s, Sperry K-4 automatic gyro computing sight, belly/wing and forward prop interrupters (ADR-0048)."
