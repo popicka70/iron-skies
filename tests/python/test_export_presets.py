@@ -120,6 +120,7 @@ class ExportPresetTests(unittest.TestCase):
         common_runtime_files.extend(_tracked_files("game/assets/weather/presets/*.json"))
         common_runtime_files.extend(_tracked_files("game/assets/locale/*.json"))
         common_runtime_files.extend(_tracked_files("game/assets/missions/*.json"))
+        common_runtime_files.extend(_tracked_files("game/assets/online_operations/*.json"))
         common_runtime_files.extend(_tracked_files("game/assets/geodesy/*"))
         common_runtime_files.extend(_tracked_files("game/assets/water/*"))
         for pattern in (
@@ -166,6 +167,18 @@ class ExportPresetTests(unittest.TestCase):
             includes = _split_patterns(preset["include_filter"])
             excludes = _split_patterns(preset["exclude_filter"])
             for path in europe_files:
+                rel = path.relative_to(ROOT / "game").as_posix()
+                with self.subTest(preset=preset_name, file=rel):
+                    self.assertTrue(_matches_any(rel, includes))
+                    self.assertFalse(_matches_any(rel, excludes))
+
+        online_op_files = _tracked_files("game/assets/online_operations/*.json")
+        self.assertTrue(online_op_files)
+        for preset_name in ("Linux Server", "Linux Server Minimal"):
+            preset = self.presets[preset_name]
+            includes = _split_patterns(preset["include_filter"])
+            excludes = _split_patterns(preset["exclude_filter"])
+            for path in online_op_files:
                 rel = path.relative_to(ROOT / "game").as_posix()
                 with self.subTest(preset=preset_name, file=rel):
                     self.assertTrue(_matches_any(rel, includes))

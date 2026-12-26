@@ -1,0 +1,681 @@
+#!/usr/bin/env python3
+"""CI validator for Online Theatre Operation files (Spec 0127 / ADR-0063).
+
+Validates every JSON file under ``game/assets/online_operations/*.json`` (or a
+caller-supplied directory / list of files) against the shipped world catalogs:
+  - schema version, unique operation IDs, valid ISO ``missionDate``, ``aoBounds``
+  - ``>= 2`` coalitions, each with ``>= 1`` airfield and ``>= 1`` unlimited aircraft
+  - every ``airfieldId`` exists in ``game/assets/airfields/airfields.json`` and is
+    active on ``missionDate``
+  - every ``aircraftId`` exists under ``game/assets/aircraft/<id>/aircraft.json``
+    and every non-empty entry in ``allowedLoadouts`` exists in its ``loadouts.json``
+  - every positive ``facilityId`` exists in ``strategic_facilities.json`` and is
+    active on ``missionDate``
+  - every positive ``aaaSiteId`` exists in ``aaa_sites.json`` and is active on
+    ``missionDate``
+  - ``weather.preset`` exists in ``game/assets/weather/`` built-in presets
+
+Run from the repository root:
+    python3 tools/check_online_operations.py
+"""
+
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import json
+import math
+import re
+import sys
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+ROOT = Path(__file__).resolve().parents[1]
+DEFAULT_OPERATIONS_DIR = ROOT / "game" / "assets" / "online_operations"
+DEFAULT_AIRFIELDS_PATH = ROOT / "game" / "assets" / "airfields" / "airfields.json"
+DEFAULT_AIRCRAFT_DIR = ROOT / "game" / "assets" / "aircraft"
+DEFAULT_FACILITIES_PATH = ROOT / "game" / "assets" / "structures" / "strategic_facilities.json"
+DEFAULT_AAA_SITES_PATH = ROOT / "game" / "assets" / "combat" / "aaa_sites.json"
+DEFAULT_WEATHER_DIR = ROOT / "game" / "assets" / "weather"
+
+SCHEMA_VERSION = 1
+SLUG_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]*$")
+MAX_ID_BYTES = 64
+MAX_TITLE_BYTES = 128
+MAX_THEATRE_BYTES = 64
+MAX_PRESET_BYTES = 64
+MAX_DURATION_SECONDS = 604800.0
+MAX_COALITIONS = 4
+MAX_AIRFIELDS = 64
+MAX_PLANESET_PER_AIRFIELD = 48
+MAX_STOCK = 10000
+MAX_TICKETS = 1_000_000
+MAX_SECTORS = 64
+MAX_SECTOR_RADIUS_KM = 500.0
+MAX_STATIC_TARGETS = 128
+MAX_TARGET_TICKET_VALUE = 100_000
+VALID_TIERS = frozenset({"forward", "tactical", "strategic"})
+VALID_SPAWN_MODES = frozenset({"apron", "runway", "air_gate"})
+AIR_GATE_SPAWN_MODES = frozenset({"air_gate"})
+VALID_TARGET_KINDS = frozenset(
+    {
+        "strategic_facility",
+        "airfield_infra",
+        "bridge",
+        "dam",
+        "rail_yard",
+        "aaa_radar",
+    }
+)
+
+
+def _utf8_len(value: str) -> int:
+    return len(value.encode("utf-8"))
+
+
+def _is_int(value: Any) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
+def _is_number(value: Any) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+
+
+def _is_non_empty_str(value: Any) -> bool:
+    return isinstance(value, str) and bool(value.strip())
+
+
+def _parse_iso_date(value: Any) -> dt.date | None:
+    if not isinstance(value, str) or len(value) != 10:
+        return None
+    try:
+        return dt.date.fromisoformat(value)
+    except ValueError:
+        return None
+
+
+def _is_active_on_date(entry: dict[str, Any], mission_date: dt.date) -> bool:
+    active_from_raw = entry.get("activeFrom")
+    if isinstance(active_from_raw, str) and active_from_raw:
+        active_from = _parse_iso_date(active_from_raw)
+        if active_from is not None and mission_date < active_from:
+            return False
+    active_to_raw = entry.get("activeTo")
+    if isinstance(active_to_raw, str) and active_to_raw:
+        active_to = _parse_iso_date(active_to_raw)
+        if active_to is not None and mission_date > active_to:
+            return False
+    return True
+
+
+@dataclass(frozen=True)
+class AssetCatalogs:
+    """Reference game catalogs used to validate operation definitions."""
+
+    airfields: dict[str, dict[str, Any]]
+    aircraft_loadouts: dict[str, set[str]]
+    facilities: dict[int, dict[str, Any]]
+    aaa_sites: dict[int, dict[str, Any]]
+    weather_presets: set[str]
+
+
+def _load_weather_presets(weather_dir: Path) -> set[str]:
+    presets: set[str] = set()
+    manifest = weather_dir / "presets.json"
+    if manifest.is_file():
+        data = json.loads(manifest.read_text(encoding="utf-8"))
+        for entry in data.get("presets", []):
+            name = entry.get("name")
+            if isinstance(name, str) and name.strip():
+                presets.add(name.strip())
+
+    def _scan_dir(directory: Path, exclude: str | None = None) -> None:
+        if not directory.is_dir():
+            return
+        for path in sorted(directory.glob("*.json")):
+            if exclude is not None and path.name == exclude:
+                continue
+            data = json.loads(path.read_text(encoding="utf-8"))
+            if isinstance(data, dict):
+                if isinstance(data.get("name"), str) and data["name"].strip():
+                    presets.add(data["name"].strip())
+                elif isinstance(data.get("presets"), list):
+                    for entry in data["presets"]:
+                        if isinstance(entry, dict) and isinstance(entry.get("name"), str):
+                            presets.add(entry["name"].strip())
+
+    _scan_dir(weather_dir, exclude="presets.json")
+    _scan_dir(weather_dir / "presets")
+    _scan_dir(weather_dir / "presets" / "monthly")
+    return presets
+
+
+def load_asset_catalogs(
+    *,
+    airfields_path: Path = DEFAULT_AIRFIELDS_PATH,
+    aircraft_dir: Path = DEFAULT_AIRCRAFT_DIR,
+    facilities_path: Path = DEFAULT_FACILITIES_PATH,
+    aaa_sites_path: Path = DEFAULT_AAA_SITES_PATH,
+    weather_dir: Path = DEFAULT_WEATHER_DIR,
+) -> AssetCatalogs:
+    af_raw = json.loads(airfields_path.read_text(encoding="utf-8"))
+    airfields = {entry["id"]: entry for entry in af_raw.get("airfields", []) if "id" in entry}
+
+    aircraft_loadouts: dict[str, set[str]] = {}
+    if aircraft_dir.is_dir():
+        for entry in sorted(aircraft_dir.iterdir()):
+            if not entry.is_dir() or not (entry / "aircraft.json").is_file():
+                continue
+            names: set[str] = set()
+            loadouts_file = entry / "loadouts.json"
+            if loadouts_file.is_file():
+                ldata = json.loads(loadouts_file.read_text(encoding="utf-8"))
+                items = ldata.get("loadouts", []) if isinstance(ldata, dict) else ldata
+                if isinstance(items, list):
+                    for item in items:
+                        if isinstance(item, dict) and isinstance(item.get("name"), str):
+                            names.add(item["name"])
+            aircraft_loadouts[entry.name] = names
+
+    fac_raw = json.loads(facilities_path.read_text(encoding="utf-8"))
+    facilities = {
+        entry["id"]: entry for entry in fac_raw.get("facilities", []) if _is_int(entry.get("id"))
+    }
+
+    aaa_raw = json.loads(aaa_sites_path.read_text(encoding="utf-8"))
+    aaa_sites = {
+        entry["id"]: entry for entry in aaa_raw.get("sites", []) if _is_int(entry.get("id"))
+    }
+
+    weather_presets = _load_weather_presets(weather_dir)
+    return AssetCatalogs(
+        airfields=airfields,
+        aircraft_loadouts=aircraft_loadouts,
+        facilities=facilities,
+        aaa_sites=aaa_sites,
+        weather_presets=weather_presets,
+    )
+
+
+def _validate_ao_bounds(ao: Any, prefix: str, errors: list[str]) -> None:
+    if not isinstance(ao, dict):
+        errors.append(f"{prefix}: aoBounds must be an object")
+        return
+    for key in ("minLat", "maxLat", "minLon", "maxLon"):
+        if not _is_number(ao.get(key)):
+            errors.append(f"{prefix}: aoBounds.{key} must be a finite number")
+            return
+    min_lat, max_lat = float(ao["minLat"]), float(ao["maxLat"])
+    min_lon, max_lon = float(ao["minLon"]), float(ao["maxLon"])
+    if not (-90.0 <= min_lat < max_lat <= 90.0):
+        errors.append(f"{prefix}: aoBounds latitude invalid ({min_lat}..{max_lat})")
+    if not (-180.0 <= min_lon < max_lon <= 180.0):
+        errors.append(f"{prefix}: aoBounds longitude invalid ({min_lon}..{max_lon})")
+
+
+def _validate_weather(weather: Any, catalogs: AssetCatalogs, prefix: str, errors: list[str]) -> None:
+    if not isinstance(weather, dict):
+        errors.append(f"{prefix}: weather must be an object")
+        return
+    preset = weather.get("preset")
+    if not _is_non_empty_str(preset):
+        errors.append(f"{prefix}: weather.preset must be a non-empty string")
+    else:
+        if _utf8_len(preset) > MAX_PRESET_BYTES:
+            errors.append(f"{prefix}: weather.preset exceeds {MAX_PRESET_BYTES} UTF-8 bytes")
+        if preset not in catalogs.weather_presets:
+            errors.append(f"{prefix}: weather.preset '{preset}' not found in game/assets/weather/")
+    if "semiDynamicSeed" in weather and weather["semiDynamicSeed"] is not None:
+        seed = weather["semiDynamicSeed"]
+        if not _is_int(seed) or seed < 0 or seed > (1 << 64) - 1:
+            errors.append(f"{prefix}: weather.semiDynamicSeed must be an unsigned 64-bit integer")
+    if "evolving" in weather and weather["evolving"] is not None:
+        if not isinstance(weather["evolving"], bool):
+            errors.append(f"{prefix}: weather.evolving must be a boolean")
+
+
+def _validate_air_spawn_gate(gate: Any, af_prefix: str, errors: list[str]) -> None:
+    if not isinstance(gate, dict):
+        errors.append(f"{af_prefix}: airSpawnGate must be an object or null")
+        return
+    lat, lon = gate.get("lat"), gate.get("lon")
+    if not _is_number(lat) or not (-90.0 <= float(lat) <= 90.0):
+        errors.append(f"{af_prefix}: airSpawnGate.lat out of range")
+    if not _is_number(lon) or not (-180.0 <= float(lon) <= 180.0):
+        errors.append(f"{af_prefix}: airSpawnGate.lon out of range")
+    alt = gate.get("altitudeM")
+    if not _is_number(alt) or float(alt) <= 0.0:
+        errors.append(f"{af_prefix}: airSpawnGate.altitudeM must be > 0")
+    hdg = gate.get("headingDeg")
+    if not _is_number(hdg) or not (0.0 <= float(hdg) <= 360.0):
+        errors.append(f"{af_prefix}: airSpawnGate.headingDeg must be in [0, 360]")
+    spd = gate.get("speedMs")
+    if not _is_number(spd) or float(spd) <= 0.0:
+        errors.append(f"{af_prefix}: airSpawnGate.speedMs must be > 0")
+
+
+def _validate_planeset(
+    planeset: Any,
+    coalition: str,
+    catalogs: AssetCatalogs,
+    af_prefix: str,
+    unlimited_by_coalition: dict[str, int],
+    errors: list[str],
+) -> None:
+    if not isinstance(planeset, list) or not (1 <= len(planeset) <= MAX_PLANESET_PER_AIRFIELD):
+        errors.append(
+            f"{af_prefix}: planeset must contain 1..{MAX_PLANESET_PER_AIRFIELD} entries"
+        )
+        return
+    seen_aircraft: set[str] = set()
+    for idx, plane in enumerate(planeset):
+        p_prefix = f"{af_prefix}.planeset[{idx}]"
+        if not isinstance(plane, dict):
+            errors.append(f"{p_prefix}: entry must be an object")
+            continue
+        aircraft_id = plane.get("aircraftId")
+        if not _is_non_empty_str(aircraft_id):
+            errors.append(f"{p_prefix}: aircraftId must be a non-empty string")
+            continue
+        if aircraft_id in seen_aircraft:
+            errors.append(f"{p_prefix}: duplicate aircraftId '{aircraft_id}' on airfield")
+        seen_aircraft.add(aircraft_id)
+
+        known_loadouts = catalogs.aircraft_loadouts.get(aircraft_id)
+        if known_loadouts is None:
+            errors.append(f"{p_prefix}: unknown aircraftId '{aircraft_id}'")
+        elif "allowedLoadouts" in plane and plane["allowedLoadouts"] is not None:
+            allowed = plane["allowedLoadouts"]
+            if not isinstance(allowed, list):
+                errors.append(f"{p_prefix}: allowedLoadouts must be a list")
+            else:
+                seen_loadouts: set[str] = set()
+                for loadout in allowed:
+                    if not isinstance(loadout, str):
+                        errors.append(f"{p_prefix}: loadout name must be a string")
+                        continue
+                    if loadout in seen_loadouts:
+                        errors.append(f"{p_prefix}: duplicate loadout '{loadout}'")
+                    seen_loadouts.add(loadout)
+                    if loadout != "" and loadout not in known_loadouts:
+                        errors.append(
+                            f"{p_prefix}: loadout '{loadout}' not defined in "
+                            f"game/assets/aircraft/{aircraft_id}/loadouts.json"
+                        )
+
+        max_stock = plane.get("maxStock", -1)
+        if max_stock is None:
+            max_stock = -1
+        if not _is_int(max_stock) or (max_stock != -1 and not (1 <= max_stock <= MAX_STOCK)):
+            errors.append(
+                f"{p_prefix}: maxStock must be -1 (unlimited) or 1..{MAX_STOCK}, got {max_stock!r}"
+            )
+        elif max_stock == -1 and coalition in unlimited_by_coalition:
+            unlimited_by_coalition[coalition] += 1
+
+        replenish = plane.get("replenishSeconds", 0)
+        if replenish is not None and (not _is_number(replenish) or float(replenish) < 0.0):
+            errors.append(f"{p_prefix}: replenishSeconds must be >= 0")
+
+
+def validate_operation(
+    data: Any,
+    source_name: str,
+    catalogs: AssetCatalogs,
+) -> list[str]:
+    """Validate one parsed operation dictionary and return a list of error strings."""
+    errors: list[str] = []
+    prefix = source_name
+
+    if not isinstance(data, dict):
+        return [f"{prefix}: root JSON value must be an object"]
+
+    version = data.get("version")
+    if not _is_int(version) or version != SCHEMA_VERSION:
+        errors.append(f"{prefix}: version must be {SCHEMA_VERSION}, got {version!r}")
+
+    op_id = data.get("id")
+    if not _is_non_empty_str(op_id) or not SLUG_RE.match(op_id) or _utf8_len(op_id) > MAX_ID_BYTES:
+        errors.append(
+            f"{prefix}: id must be a non-empty slug (<= {MAX_ID_BYTES} bytes), got {op_id!r}"
+        )
+
+    title = data.get("title")
+    if not _is_non_empty_str(title) or _utf8_len(title) > MAX_TITLE_BYTES:
+        errors.append(f"{prefix}: title must be a non-empty string (<= {MAX_TITLE_BYTES} bytes)")
+
+    theatre = data.get("theatre")
+    if not _is_non_empty_str(theatre) or _utf8_len(theatre) > MAX_THEATRE_BYTES:
+        errors.append(f"{prefix}: theatre must be a non-empty string (<= {MAX_THEATRE_BYTES} bytes)")
+
+    for opt_str in ("titleKey", "briefingKey"):
+        if opt_str in data and data[opt_str] is not None and not isinstance(data[opt_str], str):
+            errors.append(f"{prefix}: {opt_str} must be a string when present")
+
+    mission_date_raw = data.get("missionDate")
+    mission_date = _parse_iso_date(mission_date_raw)
+    if mission_date is None:
+        errors.append(f"{prefix}: missionDate must be an ISO YYYY-MM-DD date, got {mission_date_raw!r}")
+
+    utc_hour = data.get("utcStartHour")
+    if not _is_number(utc_hour) or not (0.0 <= float(utc_hour) < 24.0):
+        errors.append(f"{prefix}: utcStartHour must be in [0, 24), got {utc_hour!r}")
+
+    duration_s = data.get("durationSeconds")
+    if not _is_number(duration_s) or not (0.0 < float(duration_s) <= MAX_DURATION_SECONDS):
+        errors.append(
+            f"{prefix}: durationSeconds must be in (0, {int(MAX_DURATION_SECONDS)}], got {duration_s!r}"
+        )
+
+    if "debriefSeconds" in data and data["debriefSeconds"] is not None:
+        debrief_s = data["debriefSeconds"]
+        if not _is_number(debrief_s) or float(debrief_s) < 0.0:
+            errors.append(f"{prefix}: debriefSeconds must be >= 0, got {debrief_s!r}")
+
+    _validate_ao_bounds(data.get("aoBounds"), prefix, errors)
+    _validate_weather(data.get("weather"), catalogs, prefix, errors)
+
+    sectors_raw = data.get("sectors", [])
+    sector_count = len(sectors_raw) if isinstance(sectors_raw, list) else 0
+
+    # Coalitions
+    coalitions_raw = data.get("coalitions")
+    coalition_ids: set[str] = set()
+    if not isinstance(coalitions_raw, list) or not (2 <= len(coalitions_raw) <= MAX_COALITIONS):
+        errors.append(f"{prefix}: coalitions must contain 2..{MAX_COALITIONS} coalitions")
+    else:
+        for idx, col in enumerate(coalitions_raw):
+            c_prefix = f"{prefix}.coalitions[{idx}]"
+            if not isinstance(col, dict):
+                errors.append(f"{c_prefix}: coalition must be an object")
+                continue
+            cid = col.get("id")
+            if not _is_non_empty_str(cid) or not SLUG_RE.match(cid):
+                errors.append(f"{c_prefix}: id must be a non-empty slug")
+                continue
+            if cid in coalition_ids:
+                errors.append(f"{c_prefix}: duplicate coalition id '{cid}'")
+            coalition_ids.add(cid)
+            if not _is_non_empty_str(col.get("displayName")):
+                errors.append(f"{c_prefix}: displayName must be a non-empty string")
+            tickets = col.get("initialTickets")
+            if not _is_int(tickets) or not (1 <= tickets <= MAX_TICKETS):
+                errors.append(f"{c_prefix}: initialTickets must be an integer in 1..{MAX_TICKETS}")
+            sector_goal = col.get("sectorGoal", 0)
+            if sector_goal is not None:
+                if not _is_int(sector_goal) or not (0 <= sector_goal <= MAX_SECTORS):
+                    errors.append(f"{c_prefix}: sectorGoal must be an integer in 0..{MAX_SECTORS}")
+                elif sector_goal > sector_count:
+                    errors.append(
+                        f"{c_prefix}: sectorGoal ({sector_goal}) exceeds sectors count ({sector_count})"
+                    )
+
+    # Airfields
+    airfields_raw = data.get("airfields")
+    op_airfield_ids: set[str] = set()
+    airfields_by_coalition = {cid: 0 for cid in coalition_ids}
+    unlimited_by_coalition = {cid: 0 for cid in coalition_ids}
+
+    if not isinstance(airfields_raw, list) or not (2 <= len(airfields_raw) <= MAX_AIRFIELDS):
+        errors.append(f"{prefix}: airfields must contain 2..{MAX_AIRFIELDS} entries")
+    else:
+        for idx, af in enumerate(airfields_raw):
+            af_prefix = f"{prefix}.airfields[{idx}]"
+            if not isinstance(af, dict):
+                errors.append(f"{af_prefix}: airfield entry must be an object")
+                continue
+            af_id = af.get("airfieldId")
+            if not _is_non_empty_str(af_id):
+                errors.append(f"{af_prefix}: airfieldId must be a non-empty string")
+                continue
+            if af_id in op_airfield_ids:
+                errors.append(f"{af_prefix}: duplicate airfieldId '{af_id}'")
+            op_airfield_ids.add(af_id)
+
+            cat_af = catalogs.airfields.get(af_id)
+            if cat_af is None:
+                errors.append(f"{af_prefix}: unknown airfieldId '{af_id}' (not in airfields.json)")
+            elif mission_date is not None and not _is_active_on_date(cat_af, mission_date):
+                errors.append(
+                    f"{af_prefix}: airfield '{af_id}' is not active on {mission_date.isoformat()} "
+                    f"(active {cat_af.get('activeFrom')}..{cat_af.get('activeTo')})"
+                )
+
+            coalition = af.get("coalition")
+            if not isinstance(coalition, str) or coalition not in coalition_ids:
+                errors.append(f"{af_prefix}: unknown coalition {coalition!r}")
+                coalition_key = ""
+            else:
+                coalition_key = coalition
+                airfields_by_coalition[coalition] += 1
+
+            tier = af.get("tier")
+            if tier not in VALID_TIERS:
+                errors.append(f"{af_prefix}: invalid tier {tier!r} (expected one of {sorted(VALID_TIERS)})")
+
+            spawn_modes = af.get("spawnModes")
+            has_air_gate_mode = False
+            if not isinstance(spawn_modes, list) or not spawn_modes:
+                errors.append(f"{af_prefix}: spawnModes must be a non-empty list")
+            else:
+                seen_modes: set[str] = set()
+                for mode in spawn_modes:
+                    if not isinstance(mode, str) or mode not in VALID_SPAWN_MODES:
+                        errors.append(
+                            f"{af_prefix}: invalid spawnMode {mode!r} "
+                            f"(expected one of {sorted(VALID_SPAWN_MODES)})"
+                        )
+                        continue
+                    if mode in seen_modes:
+                        errors.append(f"{af_prefix}: duplicate spawnMode '{mode}'")
+                    seen_modes.add(mode)
+                    if mode in AIR_GATE_SPAWN_MODES:
+                        has_air_gate_mode = True
+
+            gate = af.get("airSpawnGate")
+            if has_air_gate_mode and gate is None:
+                errors.append(f"{af_prefix}: spawnModes includes air_gate but airSpawnGate is null")
+            if gate is not None:
+                _validate_air_spawn_gate(gate, af_prefix, errors)
+
+            _validate_planeset(
+                af.get("planeset"),
+                coalition_key,
+                catalogs,
+                af_prefix,
+                unlimited_by_coalition,
+                errors,
+            )
+
+    for cid in sorted(coalition_ids):
+        if airfields_by_coalition[cid] < 1:
+            errors.append(f"{prefix}: coalition '{cid}' must have at least 1 airfield")
+        if unlimited_by_coalition[cid] < 1:
+            errors.append(f"{prefix}: coalition '{cid}' must have at least 1 unlimited aircraft (maxStock: -1)")
+
+    # Sectors (optional, <= MAX_SECTORS)
+    sector_ids: set[str] = set()
+    if sectors_raw is not None:
+        if not isinstance(sectors_raw, list) or len(sectors_raw) > MAX_SECTORS:
+            errors.append(f"{prefix}: sectors must be a list of at most {MAX_SECTORS} entries")
+        else:
+            for idx, sec in enumerate(sectors_raw):
+                s_prefix = f"{prefix}.sectors[{idx}]"
+                if not isinstance(sec, dict):
+                    errors.append(f"{s_prefix}: sector must be an object")
+                    continue
+                sid = sec.get("id")
+                if not _is_non_empty_str(sid) or not SLUG_RE.match(sid):
+                    errors.append(f"{s_prefix}: id must be a non-empty slug")
+                else:
+                    if sid in sector_ids:
+                        errors.append(f"{s_prefix}: duplicate sector id '{sid}'")
+                    sector_ids.add(sid)
+                if not _is_non_empty_str(sec.get("name")):
+                    errors.append(f"{s_prefix}: name must be a non-empty string")
+                owner = sec.get("owner")
+                if not isinstance(owner, str) or (owner != "" and owner not in coalition_ids):
+                    errors.append(f"{s_prefix}: unknown sector owner {owner!r}")
+                if "contested" in sec and sec["contested"] is not None and not isinstance(sec["contested"], bool):
+                    errors.append(f"{s_prefix}: contested must be a boolean")
+                if not _is_number(sec.get("lat")) or not (-90.0 <= float(sec["lat"]) <= 90.0):
+                    errors.append(f"{s_prefix}: lat out of range")
+                if not _is_number(sec.get("lon")) or not (-180.0 <= float(sec["lon"]) <= 180.0):
+                    errors.append(f"{s_prefix}: lon out of range")
+                if not _is_number(sec.get("radiusKm")) or not (0.0 < float(sec["radiusKm"]) <= MAX_SECTOR_RADIUS_KM):
+                    errors.append(f"{s_prefix}: radiusKm must be in (0, {MAX_SECTOR_RADIUS_KM}]")
+                sec_afs = sec.get("airfieldIds", [])
+                if sec_afs is not None:
+                    if not isinstance(sec_afs, list):
+                        errors.append(f"{s_prefix}: airfieldIds must be a list")
+                    else:
+                        for af_ref in sec_afs:
+                            if not isinstance(af_ref, str) or af_ref not in op_airfield_ids:
+                                errors.append(f"{s_prefix}: airfieldId '{af_ref}' not present in operation airfields")
+
+    # Static targets (optional, <= MAX_STATIC_TARGETS)
+    targets_raw = data.get("staticTargets", [])
+    target_ids: set[str] = set()
+    if targets_raw is not None:
+        if not isinstance(targets_raw, list) or len(targets_raw) > MAX_STATIC_TARGETS:
+            errors.append(f"{prefix}: staticTargets must be a list of at most {MAX_STATIC_TARGETS} entries")
+        else:
+            for idx, target in enumerate(targets_raw):
+                t_prefix = f"{prefix}.staticTargets[{idx}]"
+                if not isinstance(target, dict):
+                    errors.append(f"{t_prefix}: static target must be an object")
+                    continue
+                tid = target.get("id")
+                if not _is_non_empty_str(tid) or not SLUG_RE.match(tid):
+                    errors.append(f"{t_prefix}: id must be a non-empty slug")
+                else:
+                    if tid in target_ids:
+                        errors.append(f"{t_prefix}: duplicate static target id '{tid}'")
+                    target_ids.add(tid)
+                if not _is_non_empty_str(target.get("name")):
+                    errors.append(f"{t_prefix}: name must be a non-empty string")
+                kind = target.get("kind")
+                if kind not in VALID_TARGET_KINDS:
+                    errors.append(
+                        f"{t_prefix}: invalid kind {kind!r} (expected one of {sorted(VALID_TARGET_KINDS)})"
+                    )
+                coalition = target.get("coalition")
+                if not isinstance(coalition, str) or coalition not in coalition_ids:
+                    errors.append(f"{t_prefix}: unknown coalition {coalition!r}")
+                if not _is_number(target.get("lat")) or not (-90.0 <= float(target["lat"]) <= 90.0):
+                    errors.append(f"{t_prefix}: lat out of range")
+                if not _is_number(target.get("lon")) or not (-180.0 <= float(target["lon"]) <= 180.0):
+                    errors.append(f"{t_prefix}: lon out of range")
+                ticket_val = target.get("ticketValue")
+                if not _is_int(ticket_val) or not (0 <= ticket_val <= MAX_TARGET_TICKET_VALUE):
+                    errors.append(
+                        f"{t_prefix}: ticketValue must be an integer in 0..{MAX_TARGET_TICKET_VALUE}"
+                    )
+                sec_id = target.get("sectorId")
+                if sec_id is not None and sec_id != "":
+                    if not isinstance(sec_id, str) or sec_id not in sector_ids:
+                        errors.append(f"{t_prefix}: unknown sectorId {sec_id!r}")
+                target_af_id = target.get("airfieldId")
+                if target_af_id is not None and target_af_id != "":
+                    if not isinstance(target_af_id, str) or target_af_id not in op_airfield_ids:
+                        errors.append(f"{t_prefix}: unknown airfieldId {target_af_id!r}")
+                if "radiusMeters" in target and target["radiusMeters"] is not None:
+                    if not _is_number(target["radiusMeters"]) or float(target["radiusMeters"]) <= 0.0:
+                        errors.append(f"{t_prefix}: radiusMeters must be > 0")
+
+                fac_id = target.get("facilityId", 0)
+                if fac_id is not None:
+                    if not _is_int(fac_id) or fac_id < 0:
+                        errors.append(f"{t_prefix}: facilityId must be a non-negative integer")
+                    elif fac_id > 0:
+                        fac = catalogs.facilities.get(fac_id)
+                        if fac is None:
+                            errors.append(
+                                f"{t_prefix}: unknown facilityId {fac_id} (not in strategic_facilities.json)"
+                            )
+                        elif mission_date is not None and not _is_active_on_date(fac, mission_date):
+                            errors.append(
+                                f"{t_prefix}: facilityId {fac_id} ('{fac.get('slug')}') is not active on "
+                                f"{mission_date.isoformat()} (active {fac.get('activeFrom')}..{fac.get('activeTo')})"
+                            )
+
+                aaa_id = target.get("aaaSiteId", 0)
+                if aaa_id is not None:
+                    if not _is_int(aaa_id) or aaa_id < 0:
+                        errors.append(f"{t_prefix}: aaaSiteId must be a non-negative integer")
+                    elif aaa_id > 0:
+                        site = catalogs.aaa_sites.get(aaa_id)
+                        if site is None:
+                            errors.append(f"{t_prefix}: unknown aaaSiteId {aaa_id} (not in aaa_sites.json)")
+                        elif mission_date is not None and not _is_active_on_date(site, mission_date):
+                            errors.append(
+                                f"{t_prefix}: aaaSiteId {aaa_id} ('{site.get('slug')}') is not active on "
+                                f"{mission_date.isoformat()} (active {site.get('activeFrom')}..{site.get('activeTo')})"
+                            )
+
+    return errors
+
+
+def validate_operations_dir(
+    operations_dir: Path = DEFAULT_OPERATIONS_DIR,
+    catalogs: AssetCatalogs | None = None,
+) -> tuple[list[str], int]:
+    """Validate all ``*.json`` operation files in ``operations_dir``."""
+    if catalogs is None:
+        catalogs = load_asset_catalogs()
+
+    if not operations_dir.is_dir():
+        return [f"operations directory does not exist: {operations_dir}"], 0
+
+    files = sorted(operations_dir.glob("*.json"))
+    if not files:
+        return [f"no operation JSON files found in {operations_dir}"], 0
+
+    errors: list[str] = []
+    seen_op_ids: dict[str, Path] = {}
+    for path in files:
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except json.JSONDecodeError as exc:
+            errors.append(f"{path.name}: invalid JSON ({exc})")
+            continue
+        file_errors = validate_operation(data, path.name, catalogs)
+        errors.extend(file_errors)
+        if isinstance(data, dict) and _is_non_empty_str(data.get("id")):
+            op_id = data["id"]
+            if op_id in seen_op_ids:
+                errors.append(
+                    f"{path.name}: duplicate operation id '{op_id}' "
+                    f"(already defined in {seen_op_ids[op_id].name})"
+                )
+            else:
+                seen_op_ids[op_id] = path
+
+    return errors, len(files)
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Validate Iron Skies online theatre operation JSON files.")
+    parser.add_argument(
+        "--operations-dir",
+        type=Path,
+        default=DEFAULT_OPERATIONS_DIR,
+        help="Directory containing online operation JSON files (default: game/assets/online_operations).",
+    )
+    args = parser.parse_args(argv)
+
+    catalogs = load_asset_catalogs()
+    errors, count = validate_operations_dir(args.operations_dir, catalogs)
+    if errors:
+        print(f"ONLINE OPERATIONS CHECK FAILED ({len(errors)} error(s) across {count} file(s)):")
+        for err in errors:
+            print(f"  - {err}")
+        return 1
+
+    print(f"ONLINE OPERATIONS OK: {count} operation file(s) validated cleanly.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
