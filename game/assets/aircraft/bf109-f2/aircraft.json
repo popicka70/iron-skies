@@ -9,7 +9,11 @@
   "fuelTanks": [
     {
       "name": "Main",
-      "arm": [-0.45, 0.0, 0.3],
+      "arm": [
+        -0.45,
+        0.0,
+        0.3
+      ],
       "capacityKg": 296.0
     }
   ],
@@ -23,11 +27,11 @@
   "alphaStallDeg": 15.5,
   "stallBlendDeg": 3.0,
   "cd0": 0.0205,
-  "oswaldEfficiency": 0.80,
+  "oswaldEfficiency": 0.8,
   "cdGear": 0.022,
-  "cdFlapsPerUnit": 0.060,
+  "cdFlapsPerUnit": 0.082,
   "cdRadiator": 0.0035,
-  "cyBetaPerRad": 0.30,
+  "cyBetaPerRad": 0.3,
   "cm0": 0.03,
   "cmAlphaPerRad": -0.55,
   "cmElevatorPerRad": 0.36,
@@ -50,7 +54,7 @@
   "cnAileronPerRad": -0.011,
   "clRudderPerRad": 0.011,
   "groundEffectStrength": 1.0,
-  "propwashLiftFactor": 0.30,
+  "propwashLiftFactor": 0.3,
   "propwashTailFactor": 0.25,
   "criticalMach": 0.72,
   "machTuckFactor": 0.32,
@@ -62,7 +66,20 @@
     "layout": "v12",
     "cylinders": 12,
     "displacementL": 33.9,
-    "firingOrder": [1, 8, 5, 10, 3, 7, 6, 11, 2, 9, 4, 12],
+    "firingOrder": [
+      1,
+      8,
+      5,
+      10,
+      3,
+      7,
+      6,
+      11,
+      2,
+      9,
+      4,
+      12
+    ],
     "exhaust": "stubs",
     "outletCount": 12,
     "outletDiameterM": 0.037,
@@ -71,7 +88,10 @@
     "blades": 3,
     "boostDrive": "fluid",
     "boostStages": 1,
-    "boostRatios": [6.0, 9.8],
+    "boostRatios": [
+      6.0,
+      9.8
+    ],
     "boostVanes": 14
   },
   "rpmLagSeconds": 1.1,
@@ -93,27 +113,39 @@
   "gearTravelSeconds": 12.0,
   "gear": [
     {
-      "contact": [0.9, -1.2, 1.5],
+      "contact": [
+        0.9,
+        -0.985,
+        1.5
+      ],
       "spring": 95000,
       "damping": 21500,
       "maxCompression": 0.42,
       "rollingFriction": 0.03,
       "lateralFriction": 0.9,
       "braked": true,
-      "reboundDampingMultiplier": 2.6
+      "reboundDampingMultiplier": 2.3
     },
     {
-      "contact": [0.9, 1.2, 1.5],
+      "contact": [
+        0.9,
+        0.985,
+        1.5
+      ],
       "spring": 95000,
       "damping": 21500,
       "maxCompression": 0.42,
       "rollingFriction": 0.03,
       "lateralFriction": 0.9,
       "braked": true,
-      "reboundDampingMultiplier": 2.6
+      "reboundDampingMultiplier": 2.3
     },
     {
-      "contact": [-4.4, 0.0, 0.45],
+      "contact": [
+        -4.4,
+        0.0,
+        0.45
+      ],
       "spring": 52000,
       "damping": 7600,
       "maxCompression": 0.42,
@@ -121,17 +153,41 @@
       "lateralFriction": 0.5,
       "braked": false,
       "steerable": true,
-      "reboundDampingMultiplier": 2.6
+      "reboundDampingMultiplier": 2.6,
+      "wheelMode": "lockable",
+      "maxSteerDeg": 12.0,
+      "casterSwivelFriction": 0.46
     }
   ],
   "enginePowerHp": [
-    [0, 1159],
-    [2100, 1253],
-    [4900, 1154],
-    [6000, 960],
-    [7500, 770],
-    [9000, 580],
-    [11500, 340]
+    [
+      0,
+      1159
+    ],
+    [
+      2100,
+      1253
+    ],
+    [
+      4900,
+      1154
+    ],
+    [
+      6000,
+      960
+    ],
+    [
+      7500,
+      770
+    ],
+    [
+      9000,
+      580
+    ],
+    [
+      11500,
+      340
+    ]
   ],
   "weapons": [
     {
@@ -143,7 +199,11 @@
       "dispersion": 0.003,
       "projectileMassKg": 0.057,
       "recoilGasFactor": 1.38,
-      "muzzle": [3.586, 0, -0.06],
+      "muzzle": [
+        3.586,
+        0,
+        -0.06
+      ],
       "synchronized": true,
       "beltId": "lw-mg151-15"
     },
@@ -156,7 +216,11 @@
       "dispersion": 0.0035,
       "projectileMassKg": 0.0115,
       "recoilGasFactor": 1.35,
-      "muzzle": [2.22, -0.1, -0.52],
+      "muzzle": [
+        2.22,
+        -0.1,
+        -0.52
+      ],
       "synchronized": true,
       "beltId": "lw-mg17-fighter"
     },
@@ -169,7 +233,11 @@
       "dispersion": 0.0035,
       "projectileMassKg": 0.0115,
       "recoilGasFactor": 1.35,
-      "muzzle": [2.22, 0.1, -0.52],
+      "muzzle": [
+        2.22,
+        0.1,
+        -0.52
+      ],
       "synchronized": true,
       "beltId": "lw-mg17-fighter"
     }
@@ -214,20 +282,41 @@
     }
   ],
   "propellerEfficiencySchedule": [
-    [0.0, 0.01],
-    [0.14, 0.55],
-    [0.26, 0.74],
-    [0.36, 0.80],
-    [0.46, 0.835],
-    [0.56, 0.85],
-    [2.2, 0.85]
+    [
+      0.0,
+      0.01
+    ],
+    [
+      0.14,
+      0.55
+    ],
+    [
+      0.26,
+      0.74
+    ],
+    [
+      0.36,
+      0.8
+    ],
+    [
+      0.46,
+      0.835
+    ],
+    [
+      0.56,
+      0.85
+    ],
+    [
+      2.2,
+      0.85
+    ]
   ],
   "buffetOnsetMarginDeg": 2.2,
   "wingDropBias": 0.22,
   "wingDropBetaScaleDeg": 2.6,
   "stallAileronWashout": 0.65,
-  "stallElevatorWashout": 0.30,
-  "cnAlphaSpin": 0.30,
+  "stallElevatorWashout": 0.3,
+  "cnAlphaSpin": 0.3,
   "cmFlapsPerUnit": -0.055,
   "cmGear": -0.016,
   "vneIasMs": 208.3,

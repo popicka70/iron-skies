@@ -1109,6 +1109,11 @@
     "hud.canopy.opened": "KUPOLA PO HAPET",
     "hud.canopy.closed": "KUPOLA PO MBYLLET",
     "hud.canopy.too_fast": "KUPOLA E BLLOKUAR — SHPEJTËSIA SHUMË E LARTË",
-    "hud.canopy.fixed": "KUPOLË FIKSE NË KËTË AVION"
+    "hud.canopy.fixed": "KUPOLË FIKSE NË KËTË AVION",
+    "hud.flaps.up": "FLAPAT LART",
+    "hud.flaps.takeoff": "FLAPAT NGRITJE",
+    "hud.flaps.landing": "FLAPAT ULJE",
+    "hud.flaps.none": "PA FLAPA",
+    "hud.flaps.overspeed": "SHPEJTËSI E TEPRUAR E FLAPAVE — TËRHIQNI FLAPAT"
   }
 }

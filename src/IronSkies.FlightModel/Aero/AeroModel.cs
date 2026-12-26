@@ -96,11 +96,24 @@ public static class AeroModel
 
         if (d.Table is { } table && alpha >= table.MinAlphaRad && alpha <= table.MaxAlphaRad)
         {
-            // The table folds the induced drag into the total C_D, so the free-air induced
-            // part is reconstructed from C_L and removed/reduced by the ground factor. This
-            // is the least invasive split: it works whether C_D comes from a table or the
-            // linear model, and is a no-op (returns 0) when the factor is 1.
+            // The table folds clean-wing induced drag into total C_D(alpha). When flaps
+            // deploy (flaps > 0), 1g flight trims to a lower alpha which drops table.CdAt(alpha);
+            // add the missing flapped induced-drag increment plus partial-span Oswald efficiency
+            // loss so flaps always generate real aerodynamic braking (Spec 0133). When flaps == 0
+            // this term is skipped completely, keeping clean flight bit-identical.
             double cd = table.CdAt(alpha, mach) + configuration + tableFlap;
+            if (flaps > 0.0 && d.ClFlapsPerUnit > 0.0)
+            {
+                double clClean = table.ClAt(alpha, mach) + d.ClElevatorPerRad * elevator;
+                double clFlapped = clClean + d.ClFlapsPerUnit * flaps;
+                double piAr = DeterministicMath.Pi * d.AspectRatio;
+                double eClean = DeterministicMath.Max(0.25, d.OswaldEfficiency);
+                double eFlap = EffectiveFlapOswald(eClean, flaps);
+                double cdiClean = clClean * clClean / (piAr * eClean);
+                double cdiFlapped = clFlapped * clFlapped / (piAr * eFlap);
+                cd += DeterministicMath.Max(0.0, cdiFlapped - cdiClean);
+            }
+
             return cd - InducedDragReduction(d, alpha, elevator, flaps, inducedFactor) + waveDrag;
         }
 
@@ -111,8 +124,11 @@ public static class AeroModel
         // textbook behaviour) and is a no-op (inducedFactor 1) when the effect is off.
         double baseLift = LiftCoefficient(d, alpha, elevator, flaps);
         double parasite = d.Cd0 + d.CdFlapsPerUnit * flaps + configuration;
+        double effectiveOswald = flaps > 0.0
+            ? EffectiveFlapOswald(DeterministicMath.Max(0.25, d.OswaldEfficiency), flaps)
+            : d.OswaldEfficiency;
         double induced = baseLift * baseLift
-            / (DeterministicMath.Pi * d.OswaldEfficiency * d.AspectRatio);
+            / (DeterministicMath.Pi * effectiveOswald * d.AspectRatio);
         double attached = parasite + induced * inducedFactor;
 
         double absAlpha = DeterministicMath.Abs(alpha);
@@ -395,6 +411,17 @@ public static class AeroModel
     }
 
     /// <summary>
+    /// Partial-span flap span-efficiency reduction (Roskam/Hoerner): deploying inboard flaps
+    /// distorts the lift distribution away from elliptical, lowering Oswald efficiency by ~18%
+    /// at full deflection (Spec 0133). Identical to <paramref name="oswaldClean"/> when flaps == 0.
+    /// </summary>
+    private static double EffectiveFlapOswald(double oswaldClean, double flaps)
+    {
+        double f = DeterministicMath.Clamp(flaps, 0.0, 1.0);
+        return DeterministicMath.Max(0.25, oswaldClean * (1.0 - 0.18 * f));
+    }
+
+    /// <summary>
     /// Free-air induced drag removed by the ground factor, <c>C_Di·(1 − φ)</c>. Zero when
     /// the factor is 1 (default), so the table-driven path is byte-identical when off.
     /// </summary>
@@ -410,8 +437,11 @@ public static class AeroModel
         // ground-effect lift increment) and reduced by the ground factor. Zero when the
         // factor is 1 (default), so the table-driven path is byte-identical when off.
         double cl = LiftCoefficient(d, alpha, elevator, flaps);
+        double oswald = flaps > 0.0
+            ? EffectiveFlapOswald(DeterministicMath.Max(0.25, d.OswaldEfficiency), flaps)
+            : d.OswaldEfficiency;
         double inducedFree = cl * cl
-            / (DeterministicMath.Pi * d.OswaldEfficiency * d.AspectRatio);
+            / (DeterministicMath.Pi * oswald * d.AspectRatio);
         return inducedFree * (1.0 - inducedFactor);
     }
 

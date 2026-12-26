@@ -1109,6 +1109,11 @@
     "hud.canopy.opened": "COCKPITHETTE ÅPNER",
     "hud.canopy.closed": "COCKPITHETTE LUKKER",
     "hud.canopy.too_fast": "HETTE LÅST — FOR HØY FART",
-    "hud.canopy.fixed": "FAST COCKPITHETTE PÅ DETTE FLYET"
+    "hud.canopy.fixed": "FAST COCKPITHETTE PÅ DETTE FLYET",
+    "hud.flaps.up": "FLAPS OPPE",
+    "hud.flaps.takeoff": "FLAPS AVGANG",
+    "hud.flaps.landing": "FLAPS LANDING",
+    "hud.flaps.none": "INGEN FLAPS",
+    "hud.flaps.overspeed": "FLAPS OVERHASTIGHET — TREKK INN FLAPS"
   }
 }

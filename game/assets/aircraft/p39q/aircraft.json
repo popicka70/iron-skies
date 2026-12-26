@@ -116,7 +116,7 @@
     "aileron": true,
     "rudder": true
   },
-  "trimElevatorAuthority": 0.30,
+  "trimElevatorAuthority": 0.3,
   "trimAileronAuthority": 0.12,
   "trimRudderAuthority": 0.22,
   "flapTravelSeconds": 6.5,
@@ -163,7 +163,9 @@
       "lateralFriction": 0.75,
       "braked": false,
       "steerable": true,
-      "reboundDampingMultiplier": 2.6
+      "reboundDampingMultiplier": 2.6,
+      "wheelMode": "steered",
+      "maxSteerDeg": 18.0
     }
   ],
   "enginePowerHp": [
@@ -229,7 +231,7 @@
       "rpm": 650,
       "ammo": 200,
       "damage": 4,
-      "dispersion": 0.0030,
+      "dispersion": 0.003,
       "projectileMassKg": 0.043,
       "recoilGasFactor": 1.16,
       "muzzle": [
@@ -247,7 +249,7 @@
       "rpm": 650,
       "ammo": 200,
       "damage": 4,
-      "dispersion": 0.0030,
+      "dispersion": 0.003,
       "projectileMassKg": 0.043,
       "recoilGasFactor": 1.16,
       "muzzle": [
@@ -309,7 +311,7 @@
   "finOffsetDeg": 1.1865,
   "wingWashInDiffDeg": 0.1274,
   "fixedElevatorTabBias": -0.02787,
-  "cyR": 0.30,
+  "cyR": 0.3,
   "cyP": -0.02,
   "cyRudderPerRad": 0.125,
   "clR": 0.04,
@@ -342,7 +344,7 @@
       0.72
     ],
     [
-      0.40,
+      0.4,
       0.78
     ],
     [

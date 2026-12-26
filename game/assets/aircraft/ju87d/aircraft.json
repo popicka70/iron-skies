@@ -50,7 +50,7 @@
   "clP": -0.78,
   "cnBetaPerRad": 0.155,
   "cnRudderPerRad": 0.055,
-  "cnR": -0.50,
+  "cnR": -0.5,
   "ixxKgM2": 16500.0,
   "iyyKgM2": 24000.0,
   "izzKgM2": 35000.0,
@@ -60,7 +60,7 @@
   "propellerDiameterM": 3.4,
   "propellerInertiaKgM2": 14.5,
   "rotation": "cw",
-  "cnAileronPerRad": -0.010,
+  "cnAileronPerRad": -0.01,
   "clRudderPerRad": 0.008,
   "groundEffectStrength": 1.0,
   "propwashLiftFactor": 0.34,
@@ -166,7 +166,10 @@
       "braked": false,
       "steerable": true,
       "retractable": false,
-      "reboundDampingMultiplier": 2.6
+      "reboundDampingMultiplier": 2.6,
+      "wheelMode": "lockable",
+      "maxSteerDeg": 12.0,
+      "casterSwivelFriction": 0.46
     }
   ],
   "enginePowerHp": [

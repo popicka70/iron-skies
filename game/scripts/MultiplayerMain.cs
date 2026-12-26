@@ -186,6 +186,7 @@ public sealed partial class MultiplayerMain : Node3D
     private bool _prevEngineStartStop;
     private bool _prevCanopyToggle;
     private bool _manualCanopyOpen;
+    private double _flapOverspeedWarnCooldown;
     private bool _prevCamera;
     private bool _prevCamF1Key;
     private bool _prevCamF2Key;

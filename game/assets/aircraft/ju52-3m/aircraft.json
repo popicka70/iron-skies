@@ -21,7 +21,7 @@
   "cd0": 0.0416,
   "oswaldEfficiency": 0.75,
   "cdGear": 0.0,
-  "cdFlapsPerUnit": 0.045,
+  "cdFlapsPerUnit": 0.068,
   "cdRadiator": 0.006,
   "cyBetaPerRad": 0.35,
   "cm0": 0.02,
@@ -291,7 +291,7 @@
       "lateralFriction": 0.9,
       "braked": true,
       "retractable": false,
-      "reboundDampingMultiplier": 2.8
+      "reboundDampingMultiplier": 3.5
     },
     {
       "contact": [
@@ -306,7 +306,7 @@
       "lateralFriction": 0.9,
       "braked": true,
       "retractable": false,
-      "reboundDampingMultiplier": 2.8
+      "reboundDampingMultiplier": 3.5
     },
     {
       "contact": [
@@ -322,7 +322,10 @@
       "braked": false,
       "steerable": true,
       "retractable": false,
-      "reboundDampingMultiplier": 2.8
+      "reboundDampingMultiplier": 2.8,
+      "wheelMode": "lockable",
+      "maxSteerDeg": 12.0,
+      "casterSwivelFriction": 0.46
     }
   ],
   "weapons": [],

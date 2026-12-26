@@ -22,7 +22,7 @@
   "cd0": 0.0268,
   "oswaldEfficiency": 0.74,
   "cdGear": 0.03,
-  "cdFlapsPerUnit": 0.055,
+  "cdFlapsPerUnit": 0.078,
   "cdRadiator": 0.006,
   "cyBetaPerRad": 0.35,
   "cm0": 0.02,
@@ -299,7 +299,9 @@
       "lateralFriction": 0.7,
       "braked": false,
       "steerable": true,
-      "reboundDampingMultiplier": 2.6
+      "reboundDampingMultiplier": 2.6,
+      "wheelMode": "steered",
+      "maxSteerDeg": 18.0
     }
   ],
   "weapons": [

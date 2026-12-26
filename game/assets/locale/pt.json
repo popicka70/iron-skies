@@ -1109,6 +1109,11 @@
     "hud.canopy.opened": "A ABRIR CANOPI",
     "hud.canopy.closed": "A FECHAR CANOPI",
     "hud.canopy.too_fast": "CANOPI BLOQUEADO — VELOCIDADE DEMASIADO ALTA",
-    "hud.canopy.fixed": "CANOPI FIXO NESTA AERONAVE"
+    "hud.canopy.fixed": "CANOPI FIXO NESTA AERONAVE",
+    "hud.flaps.up": "FLAPS RECOLHIDOS",
+    "hud.flaps.takeoff": "FLAPS DESCOLAGEM",
+    "hud.flaps.landing": "FLAPS ATERRAGEM",
+    "hud.flaps.none": "SEM FLAPS",
+    "hud.flaps.overspeed": "EXCESSO DE VELOCIDADE DE FLAPS — RECOLHA OS FLAPS"
   }
 }

@@ -10,7 +10,7 @@
     {
       "name": "CenterWing",
       "arm": [
-        0.10,
+        0.1,
         0.0,
         0.24
       ],
@@ -44,7 +44,7 @@
   "cl0": 0.21,
   "clAlphaPerRad": 4.65,
   "clElevatorPerRad": 0.16,
-  "clFlapsPerUnit": 0.50,
+  "clFlapsPerUnit": 0.5,
   "alphaStallDeg": 16.0,
   "stallBlendDeg": 2.8,
   "cd0": 0.0182,
@@ -52,7 +52,7 @@
   "cdGear": 0.024,
   "cdFlapsPerUnit": 0.095,
   "cdRadiator": 0.0036,
-  "cyBetaPerRad": 0.30,
+  "cyBetaPerRad": 0.3,
   "cm0": 0.0,
   "cmAlphaPerRad": -0.56,
   "cmElevatorPerRad": 0.35,
@@ -67,7 +67,7 @@
   "iyyKgM2": 7850.0,
   "izzKgM2": 10550.0,
   "maxStaticThrustN": 10850.0,
-  "fuelBurnKgPerSecondAtFullThrottle": 0.140,
+  "fuelBurnKgPerSecondAtFullThrottle": 0.14,
   "propellerEfficiency": 0.85,
   "propellerDiameterM": 3.1,
   "propellerInertiaKgM2": 18.5,
@@ -80,7 +80,7 @@
   "criticalMach": 0.72,
   "machTuckFactor": 0.35,
   "buffetStrength": 0.055,
-  "wingDropStrength": 0.070,
+  "wingDropStrength": 0.07,
   "idleRpm": 600,
   "maxRpm": 2500,
   "engineSound": {
@@ -124,29 +124,29 @@
       "contact": [
         0.615,
         -1.402,
-        1.840
+        1.84
       ],
       "spring": 124000,
       "damping": 28500,
-      "maxCompression": 0.40,
+      "maxCompression": 0.4,
       "rollingFriction": 0.03,
       "lateralFriction": 0.9,
       "braked": true,
-      "reboundDampingMultiplier": 2.6
+      "reboundDampingMultiplier": 3.5
     },
     {
       "contact": [
         0.615,
         1.402,
-        1.840
+        1.84
       ],
       "spring": 124000,
       "damping": 28500,
-      "maxCompression": 0.40,
+      "maxCompression": 0.4,
       "rollingFriction": 0.03,
       "lateralFriction": 0.9,
       "braked": true,
-      "reboundDampingMultiplier": 2.6
+      "reboundDampingMultiplier": 3.5
     },
     {
       "contact": [
@@ -161,7 +161,9 @@
       "lateralFriction": 0.5,
       "braked": false,
       "steerable": true,
-      "reboundDampingMultiplier": 2.6
+      "reboundDampingMultiplier": 2.6,
+      "wheelMode": "castering",
+      "casterSwivelFriction": 0.44
     }
   ],
   "enginePowerHp": [
@@ -211,10 +213,10 @@
       "damage": 10,
       "dispersion": 0.0036,
       "projectileMassKg": 0.096,
-      "recoilGasFactor": 1.40,
+      "recoilGasFactor": 1.4,
       "muzzle": [
         2.305,
-        -0.130,
+        -0.13,
         -0.431
       ],
       "synchronized": true,
@@ -228,10 +230,10 @@
       "damage": 10,
       "dispersion": 0.0036,
       "projectileMassKg": 0.096,
-      "recoilGasFactor": 1.40,
+      "recoilGasFactor": 1.4,
       "muzzle": [
         2.305,
-        0.130,
+        0.13,
         -0.431
       ],
       "synchronized": true,
@@ -250,10 +252,10 @@
   "slipstreamTorqueRecovery": 0.62,
   "engineSideCantDeg": 0.8,
   "engineDownThrustDeg": 0.5,
-  "finOffsetDeg": 1.3400,
+  "finOffsetDeg": 1.34,
   "wingWashInDiffDeg": 0.1245,
   "fixedElevatorTabBias": -0.00755,
-  "cyR": 0.30,
+  "cyR": 0.3,
   "cyP": -0.02,
   "cyRudderPerRad": 0.12,
   "clR": 0.04,
@@ -269,7 +271,7 @@
     {
       "ratedPowerHp": 1850,
       "fullThrottleHeightM": 0.0,
-      "decayExponent": 0.70
+      "decayExponent": 0.7
     },
     {
       "ratedPowerHp": 1460,
@@ -292,7 +294,7 @@
     ],
     [
       0.36,
-      0.80
+      0.8
     ],
     [
       0.46,

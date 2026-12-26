@@ -1109,6 +1109,11 @@
     "hud.canopy.opened": "KALECHE ÅBNER",
     "hud.canopy.closed": "KALECHE LUKKER",
     "hud.canopy.too_fast": "KALECHE LÅST — FOR HØJ FART",
-    "hud.canopy.fixed": "FAST KALECHE PÅ DETTE FLY"
+    "hud.canopy.fixed": "FAST KALECHE PÅ DETTE FLY",
+    "hud.flaps.up": "FLAPS OPPE",
+    "hud.flaps.takeoff": "FLAPS START",
+    "hud.flaps.landing": "FLAPS LANDING",
+    "hud.flaps.none": "INGEN FLAPS",
+    "hud.flaps.overspeed": "FLAPS OVERHASTIGHED — TRÆK FLAPS IND"
   }
 }

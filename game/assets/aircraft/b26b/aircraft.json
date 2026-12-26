@@ -241,7 +241,9 @@
       "lateralFriction": 0.7,
       "braked": false,
       "steerable": true,
-      "reboundDampingMultiplier": 2.6
+      "reboundDampingMultiplier": 2.6,
+      "wheelMode": "steered",
+      "maxSteerDeg": 18.0
     }
   ],
   "weapons": [
@@ -254,7 +256,11 @@
       "dispersion": 0.0035,
       "projectileMassKg": 0.046,
       "recoilGasFactor": 1.16,
-      "muzzle": [2.08, -1.098, -0.509],
+      "muzzle": [
+        2.08,
+        -1.098,
+        -0.509
+      ],
       "beltId": "usaaf-50-late"
     },
     {
@@ -266,7 +272,11 @@
       "dispersion": 0.0035,
       "projectileMassKg": 0.046,
       "recoilGasFactor": 1.16,
-      "muzzle": [2.08, -1.175, -0.169],
+      "muzzle": [
+        2.08,
+        -1.175,
+        -0.169
+      ],
       "beltId": "usaaf-50-late"
     },
     {
@@ -278,7 +288,11 @@
       "dispersion": 0.0035,
       "projectileMassKg": 0.046,
       "recoilGasFactor": 1.16,
-      "muzzle": [2.08, 1.098, -0.509],
+      "muzzle": [
+        2.08,
+        1.098,
+        -0.509
+      ],
       "beltId": "usaaf-50-late"
     },
     {
@@ -290,7 +304,11 @@
       "dispersion": 0.0035,
       "projectileMassKg": 0.046,
       "recoilGasFactor": 1.16,
-      "muzzle": [2.08, 1.175, -0.169],
+      "muzzle": [
+        2.08,
+        1.175,
+        -0.169
+      ],
       "beltId": "usaaf-50-late"
     }
   ],

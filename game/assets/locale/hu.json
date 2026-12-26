@@ -1109,6 +1109,11 @@
     "hud.canopy.opened": "KABINTETŐ NYITÁSA",
     "hud.canopy.closed": "KABINTETŐ ZÁRÁSA",
     "hud.canopy.too_fast": "KABINTETŐ ZÁROLVA — TÚL NAGY SEBESSÉG",
-    "hud.canopy.fixed": "RÖGZÍTETT KABINTETŐ ENNÉL A GÉPNÉL"
+    "hud.canopy.fixed": "RÖGZÍTETT KABINTETŐ ENNÉL A GÉPNÉL",
+    "hud.flaps.up": "FÉKSZÁRNY BEHÚZVA",
+    "hud.flaps.takeoff": "FÉKSZÁRNY FELSZÁLLÁS",
+    "hud.flaps.landing": "FÉKSZÁRNY LESZÁLLÁS",
+    "hud.flaps.none": "NINCS FÉKSZÁRNY",
+    "hud.flaps.overspeed": "FÉKSZÁRNY TÚLGYORS — HÚZZA BE A FÉKSZÁRNYAT"
   }
 }

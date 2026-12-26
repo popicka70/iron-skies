@@ -1109,6 +1109,11 @@
     "hud.canopy.opened": "KABINOS GAUBTAS ATIDAROMAS",
     "hud.canopy.closed": "KABINOS GAUBTAS UŽDAROMAS",
     "hud.canopy.too_fast": "GAUBTAS UŽBLOKUOTAS — PER DIDELIS GREITIS",
-    "hud.canopy.fixed": "NEATIDAROMAS GAUBTAS ŠIAME LĖKTUVE"
+    "hud.canopy.fixed": "NEATIDAROMAS GAUBTAS ŠIAME LĖKTUVE",
+    "hud.flaps.up": "UŽSPARNIAI ĮTRAUKTI",
+    "hud.flaps.takeoff": "UŽSPARNIAI PAKILIMUI",
+    "hud.flaps.landing": "UŽSPARNIAI TŪPIMUI",
+    "hud.flaps.none": "UŽSPARNIŲ NĖRA",
+    "hud.flaps.overspeed": "VIRŠYTAS UŽSPARNIŲ GREITIS — ĮTRAUKITE UŽSPARNIUS"
   }
 }

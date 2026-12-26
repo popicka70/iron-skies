@@ -1109,6 +1109,11 @@
     "hud.canopy.opened": "KABIINIKUPPEL AVANEB",
     "hud.canopy.closed": "KABIINIKUPPEL SULGUB",
     "hud.canopy.too_fast": "KUPPEL LUKUS — KIIRUS LIIGA SUUR",
-    "hud.canopy.fixed": "SELLEL LENNUKIL ON FIKSEERITUD KUPPEL"
+    "hud.canopy.fixed": "SELLEL LENNUKIL ON FIKSEERITUD KUPPEL",
+    "hud.flaps.up": "KLAPID SEES",
+    "hud.flaps.takeoff": "KLAPID START",
+    "hud.flaps.landing": "KLAPID MAANDUMINE",
+    "hud.flaps.none": "KLAPID PUUDUVAD",
+    "hud.flaps.overspeed": "KLAPPIDE ÜLEKIIRUS — TÕMMA KLAPID SISSE"
   }
 }

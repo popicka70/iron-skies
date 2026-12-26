@@ -1109,6 +1109,11 @@
     "hud.canopy.opened": "KABĪNES PĀRSEGS ATVERAS",
     "hud.canopy.closed": "KABĪNES PĀRSEGS AIZVERAS",
     "hud.canopy.too_fast": "PĀRSEGS BLOĶĒTS — PĀRĀK LIELS ĀTRUMS",
-    "hud.canopy.fixed": "FIKSĒTS KABĪNES PĀRSEGS ŠAJĀ LIDMAŠĪNĀ"
+    "hud.canopy.fixed": "FIKSĒTS KABĪNES PĀRSEGS ŠAJĀ LIDMAŠĪNĀ",
+    "hud.flaps.up": "AIZSPĀRŅI IEVELKTI",
+    "hud.flaps.takeoff": "AIZSPĀRŅI PACELŠANĀS",
+    "hud.flaps.landing": "AIZSPĀRŅI NOSĒŠANĀS",
+    "hud.flaps.none": "NAV AIZSPĀRŅU",
+    "hud.flaps.overspeed": "AIZSPĀRŅU ĀTRUMA PĀRSNIEGUMS — IEVELCIET AIZSPĀRŅUS"
   }
 }

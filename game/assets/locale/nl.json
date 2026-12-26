@@ -1109,6 +1109,11 @@
     "hud.canopy.opened": "COCKPITKAP OPENT",
     "hud.canopy.closed": "COCKPITKAP SLUIT",
     "hud.canopy.too_fast": "KAP VERGRENDELD — SNELHEID TE HOOG",
-    "hud.canopy.fixed": "VASTE COCKPITKAP OP DIT VLIEGTUIG"
+    "hud.canopy.fixed": "VASTE COCKPITKAP OP DIT VLIEGTUIG",
+    "hud.flaps.up": "FLAPS IN",
+    "hud.flaps.takeoff": "FLAPS START",
+    "hud.flaps.landing": "FLAPS LANDING",
+    "hud.flaps.none": "GEEN FLAPS",
+    "hud.flaps.overspeed": "FLAPS TE SNEL — FLAPS INTREKKEN"
   }
 }

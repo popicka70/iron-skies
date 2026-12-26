@@ -173,7 +173,9 @@
       "lateralFriction": 0.5,
       "braked": false,
       "steerable": true,
-      "reboundDampingMultiplier": 2.6
+      "reboundDampingMultiplier": 2.6,
+      "wheelMode": "castering",
+      "casterSwivelFriction": 0.44
     }
   ],
   "enginePowerHp": [
@@ -248,7 +250,11 @@
       "name": "Hispano Mk V (inner left)",
       "projectileMassKg": 0.13,
       "recoilGasFactor": 1.37,
-      "muzzle": [2.59, -2.55, 0.695],
+      "muzzle": [
+        2.59,
+        -2.55,
+        0.695
+      ],
       "beltId": "raf-hispano-1944"
     },
     {
@@ -260,7 +266,11 @@
       "name": "Hispano Mk V (inner right)",
       "projectileMassKg": 0.13,
       "recoilGasFactor": 1.37,
-      "muzzle": [2.59, 2.55, 0.695],
+      "muzzle": [
+        2.59,
+        2.55,
+        0.695
+      ],
       "beltId": "raf-hispano-1944"
     },
     {
@@ -272,7 +282,11 @@
       "name": "Hispano Mk V (outer left)",
       "projectileMassKg": 0.13,
       "recoilGasFactor": 1.37,
-      "muzzle": [2.57, -2.78, 0.695],
+      "muzzle": [
+        2.57,
+        -2.78,
+        0.695
+      ],
       "beltId": "raf-hispano-1944"
     },
     {
@@ -284,7 +298,11 @@
       "name": "Hispano Mk V (outer right)",
       "projectileMassKg": 0.13,
       "recoilGasFactor": 1.37,
-      "muzzle": [2.57, 2.78, 0.695],
+      "muzzle": [
+        2.57,
+        2.78,
+        0.695
+      ],
       "beltId": "raf-hispano-1944"
     }
   ],

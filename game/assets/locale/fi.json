@@ -1109,6 +1109,11 @@
     "hud.canopy.opened": "KUOMU AVAUTUU",
     "hud.canopy.closed": "KUOMU SULKEUTUU",
     "hud.canopy.too_fast": "KUOMU LUKITTU — LIIAN SUURI NOPEUS",
-    "hud.canopy.fixed": "KIINTEÄ KUOMU TÄSSÄ KONEESSA"
+    "hud.canopy.fixed": "KIINTEÄ KUOMU TÄSSÄ KONEESSA",
+    "hud.flaps.up": "LAIPAT YLÖS",
+    "hud.flaps.takeoff": "LAIPAT LENTOONLÄHTÖ",
+    "hud.flaps.landing": "LAIPAT LASKU",
+    "hud.flaps.none": "EI LAIPPOJA",
+    "hud.flaps.overspeed": "LAIPPOJEN YLINOPEUS — NOSTA LAIPAT"
   }
 }

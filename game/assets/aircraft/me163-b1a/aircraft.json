@@ -12,19 +12,19 @@
   "emptyMassKg": 1905.0,
   "fuelMassKg": 2010.0,
   "fixedPayloadKg": 395.0,
-  "wingAreaM2": 19.60,
+  "wingAreaM2": 19.6,
   "wingSpanM": 9.33,
-  "meanChordM": 2.10,
+  "meanChordM": 2.1,
   "cl0": 0.04,
-  "clAlphaPerRad": 4.10,
+  "clAlphaPerRad": 4.1,
   "clElevatorPerRad": 0.12,
   "clFlapsPerUnit": 0.55,
   "alphaStallDeg": 17.0,
   "stallBlendDeg": 3.0,
   "cd0": 0.0225,
-  "oswaldEfficiency": 0.80,
+  "oswaldEfficiency": 0.8,
   "cdGear": 0.028,
-  "cdFlapsPerUnit": 0.055,
+  "cdFlapsPerUnit": 0.075,
   "cdRadiator": 0.0,
   "cyBetaPerRad": 0.36,
   "cm0": 0.015,
@@ -66,8 +66,16 @@
     {
       "id": "center",
       "type": "rocket",
-      "positionM": [-2.80, 0.0, 0.0],
-      "thrustAxis": [1, 0, 0],
+      "positionM": [
+        -2.8,
+        0.0,
+        0.0
+      ],
+      "thrustAxis": [
+        1,
+        0,
+        0
+      ],
       "rotation": "none",
       "propellerDiameterM": 0.0,
       "propellerInertiaKgM2": 0.0,
@@ -87,35 +95,51 @@
       "rocketLagSeconds": 0.5
     }
   ],
-  "trim": { "elevator": true, "aileron": false, "rudder": true },
-  "trimElevatorAuthority": 0.30,
-  "trimAileronAuthority": 0.10,
+  "trim": {
+    "elevator": true,
+    "aileron": false,
+    "rudder": true
+  },
+  "trimElevatorAuthority": 0.3,
+  "trimAileronAuthority": 0.1,
   "trimRudderAuthority": 0.22,
   "flapTravelSeconds": 8.0,
   "gearTravelSeconds": 6.0,
   "gear": [
     {
-      "contact": [0.45, -0.78, 1.22],
+      "contact": [
+        0.45,
+        -0.78,
+        1.22
+      ],
       "spring": 160000,
       "damping": 28000,
       "maxCompression": 0.35,
       "rollingFriction": 0.03,
       "lateralFriction": 0.9,
       "braked": true,
-      "reboundDampingMultiplier": 2.6
+      "reboundDampingMultiplier": 2.3
     },
     {
-      "contact": [0.45, 0.78, 1.22],
+      "contact": [
+        0.45,
+        0.78,
+        1.22
+      ],
       "spring": 160000,
       "damping": 28000,
       "maxCompression": 0.35,
       "rollingFriction": 0.03,
       "lateralFriction": 0.9,
       "braked": true,
-      "reboundDampingMultiplier": 2.6
+      "reboundDampingMultiplier": 2.3
     },
     {
-      "contact": [-2.50, 0.0, 0.90],
+      "contact": [
+        -2.5,
+        0.0,
+        0.9
+      ],
       "spring": 48000,
       "damping": 9000,
       "maxCompression": 0.35,
@@ -123,7 +147,9 @@
       "lateralFriction": 0.6,
       "braked": false,
       "steerable": true,
-      "reboundDampingMultiplier": 2.6
+      "reboundDampingMultiplier": 2.6,
+      "wheelMode": "castering",
+      "casterSwivelFriction": 0.44
     }
   ],
   "weapons": [
@@ -136,7 +162,11 @@
       "dispersion": 0.0055,
       "projectileMassKg": 0.33,
       "recoilGasFactor": 1.35,
-      "muzzle": [1.5, -0.64, -0.04],
+      "muzzle": [
+        1.5,
+        -0.64,
+        -0.04
+      ],
       "beltId": "lw-mk108-bomber"
     },
     {
@@ -148,7 +178,11 @@
       "dispersion": 0.0055,
       "projectileMassKg": 0.33,
       "recoilGasFactor": 1.35,
-      "muzzle": [1.5, 0.64, -0.04],
+      "muzzle": [
+        1.5,
+        0.64,
+        -0.04
+      ],
       "beltId": "lw-mk108-bomber"
     }
   ],

@@ -1109,6 +1109,11 @@
     "hud.canopy.opened": "OTVARANJE POKROVA KABINE",
     "hud.canopy.closed": "ZATVARANJE POKROVA KABINE",
     "hud.canopy.too_fast": "POKROV BLOKIRAN — PREVELIKA BRZINA",
-    "hud.canopy.fixed": "FIKSNI POKROV KABINE NA OVOM ZRAKOPLOVU"
+    "hud.canopy.fixed": "FIKSNI POKROV KABINE NA OVOM ZRAKOPLOVU",
+    "hud.flaps.up": "ZAKRILCA UVUČENA",
+    "hud.flaps.takeoff": "ZAKRILCA POLIJETANJE",
+    "hud.flaps.landing": "ZAKRILCA SLIJETANJE",
+    "hud.flaps.none": "BEZ ZAKRILACA",
+    "hud.flaps.overspeed": "PREVELIKA BRZINA ZA ZAKRILCA — UVUCITE ZAKRILCA"
   }
 }

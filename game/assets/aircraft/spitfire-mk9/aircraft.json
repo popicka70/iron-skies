@@ -212,8 +212,16 @@
       "dispersion": 0.0025,
       "projectileMassKg": 0.13,
       "recoilGasFactor": 1.37,
-      "muzzle": [2.718, -1.83, 0.12],
-      "chute": [1.55, -1.83, 0.22],
+      "muzzle": [
+        2.718,
+        -1.83,
+        0.12
+      ],
+      "chute": [
+        1.55,
+        -1.83,
+        0.22
+      ],
       "beltId": "raf-hispano-1944"
     },
     {
@@ -225,8 +233,16 @@
       "dispersion": 0.0025,
       "projectileMassKg": 0.13,
       "recoilGasFactor": 1.37,
-      "muzzle": [2.718, 1.83, 0.12],
-      "chute": [1.55, 1.83, 0.22],
+      "muzzle": [
+        2.718,
+        1.83,
+        0.12
+      ],
+      "chute": [
+        1.55,
+        1.83,
+        0.22
+      ],
       "beltId": "raf-hispano-1944"
     },
     {
@@ -238,9 +254,28 @@
       "dispersion": 0.0035,
       "projectileMassKg": 0.046,
       "recoilGasFactor": 1.16,
-      "muzzle": [2.099, -2.58, 0.047],
-      "visualMuzzles": [[2.099, -2.58, 0.047], [2.075, -2.9, 0.015]],
-      "chute": [1.35, -2.68, 0.145],
+      "muzzle": [
+        2.099,
+        -2.58,
+        0.047
+      ],
+      "visualMuzzles": [
+        [
+          2.099,
+          -2.58,
+          0.047
+        ],
+        [
+          2.075,
+          -2.9,
+          0.015
+        ]
+      ],
+      "chute": [
+        1.35,
+        -2.68,
+        0.145
+      ],
       "beltId": "usaaf-50-late"
     },
     {
@@ -252,16 +287,35 @@
       "dispersion": 0.0035,
       "projectileMassKg": 0.046,
       "recoilGasFactor": 1.16,
-      "muzzle": [2.099, 2.58, 0.047],
-      "visualMuzzles": [[2.099, 2.58, 0.047], [2.075, 2.9, 0.015]],
-      "chute": [1.35, 2.68, 0.145],
+      "muzzle": [
+        2.099,
+        2.58,
+        0.047
+      ],
+      "visualMuzzles": [
+        [
+          2.099,
+          2.58,
+          0.047
+        ],
+        [
+          2.075,
+          2.9,
+          0.015
+        ]
+      ],
+      "chute": [
+        1.35,
+        2.68,
+        0.145
+      ],
       "beltId": "usaaf-50-late"
     }
   ],
   "structuralHealth": 1000.0,
   "convergenceDistanceM": 275.0,
   "propellerGearRatio": 0.477,
-  "pFactorStrength": 0.15,
+  "pFactorStrength": 0.42,
   "slipstreamSwirlFactor": 1.0,
   "slipstreamTorqueRecovery": 0.62,
   "engineSideCantDeg": 0.8,

@@ -1109,6 +1109,11 @@
     "hud.canopy.opened": "ODPIRANJE POKROVA KABINE",
     "hud.canopy.closed": "ZAPIRANJE POKROVA KABINE",
     "hud.canopy.too_fast": "POKROV ZAKLENJEN — PREVISOKA HITROST",
-    "hud.canopy.fixed": "FIKSEN POKROV KABINE NA TEM LETALU"
+    "hud.canopy.fixed": "FIKSEN POKROV KABINE NA TEM LETALU",
+    "hud.flaps.up": "ZAKRILCA UVLEČENA",
+    "hud.flaps.takeoff": "ZAKRILCA VZLET",
+    "hud.flaps.landing": "ZAKRILCA PRISTANEK",
+    "hud.flaps.none": "BREZ ZAKRILC",
+    "hud.flaps.overspeed": "PREVISOKA HITROST ZAKRILC — UVLECITE ZAKRILCA"
   }
 }

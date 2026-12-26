@@ -29,7 +29,7 @@
   "cd0": 0.024,
   "oswaldEfficiency": 0.78,
   "cdGear": 0.022,
-  "cdFlapsPerUnit": 0.062,
+  "cdFlapsPerUnit": 0.082,
   "cdRadiator": 0.004,
   "cyBetaPerRad": 0.3,
   "cm0": 0.03,
@@ -115,7 +115,7 @@
     {
       "contact": [
         0.9,
-        -1.2,
+        -0.985,
         1.5
       ],
       "spring": 100000,
@@ -124,12 +124,12 @@
       "rollingFriction": 0.03,
       "lateralFriction": 0.9,
       "braked": true,
-      "reboundDampingMultiplier": 2.6
+      "reboundDampingMultiplier": 2.3
     },
     {
       "contact": [
         0.9,
-        1.2,
+        0.985,
         1.5
       ],
       "spring": 100000,
@@ -138,7 +138,7 @@
       "rollingFriction": 0.03,
       "lateralFriction": 0.9,
       "braked": true,
-      "reboundDampingMultiplier": 2.6
+      "reboundDampingMultiplier": 2.3
     },
     {
       "contact": [
@@ -153,7 +153,10 @@
       "lateralFriction": 0.5,
       "braked": false,
       "steerable": true,
-      "reboundDampingMultiplier": 2.6
+      "reboundDampingMultiplier": 2.6,
+      "wheelMode": "lockable",
+      "maxSteerDeg": 12.0,
+      "casterSwivelFriction": 0.46
     }
   ],
   "enginePowerHp": [
@@ -196,7 +199,11 @@
       "dispersion": 0.0035,
       "projectileMassKg": 0.092,
       "recoilGasFactor": 1.41,
-      "muzzle": [3.591, 0, -0.06],
+      "muzzle": [
+        3.591,
+        0,
+        -0.06
+      ],
       "synchronized": true,
       "beltId": "lw-mg151-mgeschoss"
     },
@@ -209,7 +216,11 @@
       "dispersion": 0.004,
       "projectileMassKg": 0.036,
       "recoilGasFactor": 1.37,
-      "muzzle": [2.222, -0.098, -0.52],
+      "muzzle": [
+        2.222,
+        -0.098,
+        -0.52
+      ],
       "synchronized": true,
       "beltId": "lw-mg131-mix"
     },
@@ -222,7 +233,11 @@
       "dispersion": 0.004,
       "projectileMassKg": 0.036,
       "recoilGasFactor": 1.37,
-      "muzzle": [2.222, 0.098, -0.52],
+      "muzzle": [
+        2.222,
+        0.098,
+        -0.52
+      ],
       "synchronized": true,
       "beltId": "lw-mg131-mix"
     }

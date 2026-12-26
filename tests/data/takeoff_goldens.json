@@ -5,242 +5,242 @@
     "a20g": {
       "distance_m": 1183.0,
       "tick": 8328,
-      "hash": "2CC5ED55DA0831A5"
+      "hash": "7A49E50CF20D3984"
     },
     "ar234-b2": {
       "distance_m": 1187.0,
       "tick": 10857,
-      "hash": "E3188D057AA47BF4"
+      "hash": "A96763B8B6767514"
     },
     "b17g": {
       "distance_m": 1174.0,
-      "tick": 9361,
-      "hash": "35313F74CB9A0E83"
+      "tick": 9362,
+      "hash": "B23E07634736CE0B"
     },
     "b24j": {
-      "distance_m": 1180.0,
-      "tick": 8665,
-      "hash": "9D3FCC0000409DBF"
+      "distance_m": 1178.0,
+      "tick": 8758,
+      "hash": "B94FAED1878A27DF"
     },
     "b25j": {
-      "distance_m": 1181.0,
-      "tick": 8323,
-      "hash": "F49D2202EA2D61AF"
+      "distance_m": 1184.0,
+      "tick": 8469,
+      "hash": "AD9F074854F732FB"
     },
     "b26b": {
       "distance_m": 1180.0,
-      "tick": 8944,
-      "hash": "F041C484E4A8C99B"
+      "tick": 8943,
+      "hash": "BAEE8E389D3EAF84"
     },
     "bf109-f2": {
-      "distance_m": 784.0,
-      "tick": 5983,
-      "hash": "820552A29D972E39"
+      "distance_m": 824.0,
+      "tick": 6414,
+      "hash": "F32761A222DCCF39"
     },
     "bf109-g6": {
-      "distance_m": 847.0,
-      "tick": 6355,
-      "hash": "4541E584A988AECD"
+      "distance_m": 851.0,
+      "tick": 6430,
+      "hash": "108EF6486BDE2264"
     },
     "bf109-k4": {
       "distance_m": 820.0,
-      "tick": 5819,
-      "hash": "F8823A69898F9793"
+      "tick": 5821,
+      "hash": "2020098C5215B291"
     },
     "bf110-g4": {
-      "distance_m": 801.0,
-      "tick": 5470,
-      "hash": "FDC88A69AF7C5BE4"
+      "distance_m": 802.0,
+      "tick": 5482,
+      "hash": "7BCFEF5DD948132F"
     },
     "c47": {
       "distance_m": 702.0,
       "tick": 7047,
-      "hash": "83063A7BE0CA6CC5"
+      "hash": "E562425FA735AB3C"
     },
     "fw190-a8": {
-      "distance_m": 909.0,
-      "tick": 6167,
-      "hash": "F2321D13C442DC5F"
+      "distance_m": 902.0,
+      "tick": 6211,
+      "hash": "BA8CEF36BB53671A"
     },
     "fw190-d9": {
-      "distance_m": 818.0,
+      "distance_m": 817.0,
       "tick": 5615,
-      "hash": "3ED2786F2A55F248"
+      "hash": "AD9785E36A58C048"
     },
     "halifax-b3": {
-      "distance_m": 817.0,
-      "tick": 5964,
-      "hash": "73D9E22CEE9A8123"
+      "distance_m": 872.0,
+      "tick": 6354,
+      "hash": "886134C26F9D4F56"
     },
     "he111-h16": {
       "distance_m": 1067.0,
-      "tick": 7433,
-      "hash": "7071F93E41436130"
+      "tick": 7434,
+      "hash": "F0A73DDD46E945DE"
     },
     "ho229-v3": {
-      "distance_m": 850.0,
-      "tick": 9381,
-      "hash": "C961F7C0EBB63B00"
+      "distance_m": 863.0,
+      "tick": 9469,
+      "hash": "502FC33713D0F678"
     },
     "hs129": {
       "distance_m": 847.0,
       "tick": 5856,
-      "hash": "74691487416EA424"
+      "hash": "07E88AB677EF7E6C"
     },
     "hurricane-mk2b": {
-      "distance_m": 756.0,
-      "tick": 6390,
-      "hash": "8E3C4673985B05B7"
+      "distance_m": 757.0,
+      "tick": 6407,
+      "hash": "AD43337B3A73D535"
     },
     "il2m3": {
-      "distance_m": 922.0,
-      "tick": 8093,
-      "hash": "196FE004E6BE7E46"
+      "distance_m": 920.0,
+      "tick": 8080,
+      "hash": "9D649A1BA7B9AD2A"
     },
     "il4": {
       "distance_m": 871.0,
       "tick": 6777,
-      "hash": "1EBC9B00E134C50E"
+      "hash": "BD82B808B2723203"
     },
     "ju52-3m": {
-      "distance_m": 403.0,
-      "tick": 4732,
-      "hash": "105E1D40ABE02CB2"
+      "distance_m": 438.0,
+      "tick": 5080,
+      "hash": "B960ED38F6D50DFD"
     },
     "ju87d": {
-      "distance_m": 872.0,
-      "tick": 7049,
-      "hash": "514DE8243E3BFE1E"
+      "distance_m": 871.0,
+      "tick": 7040,
+      "hash": "4F45F88C618C3B89"
     },
     "ju88-a4": {
-      "distance_m": 878.0,
-      "tick": 6645,
-      "hash": "4FE7C39BF9D14D6B"
+      "distance_m": 880.0,
+      "tick": 6667,
+      "hash": "492CA0593378EC6D"
     },
     "la5fn": {
-      "distance_m": 792.0,
-      "tick": 5789,
-      "hash": "571812B3AC3244DC"
+      "distance_m": 802.0,
+      "tick": 6099,
+      "hash": "44C71B7895F3FA4B"
     },
     "la7": {
-      "distance_m": 854.0,
-      "tick": 6554,
-      "hash": "97C7E6BC4DA91488"
+      "distance_m": 844.0,
+      "tick": 7020,
+      "hash": "B6DA2BE289CFEB7E"
     },
     "lancaster-b1": {
       "distance_m": 1180.0,
-      "tick": 7709,
-      "hash": "609A6068E6E149A9"
+      "tick": 7710,
+      "hash": "56D07AA877B0232F"
     },
     "me163-b1a": {
       "distance_m": 1159.0,
       "tick": 6852,
-      "hash": "7AA4CD9951806CEF"
+      "hash": "CFC6966FEE92210E"
     },
     "me262-a1a": {
-      "distance_m": 1041.0,
-      "tick": 9777,
-      "hash": "329110C8CB79F3B9"
+      "distance_m": 1144.0,
+      "tick": 10278,
+      "hash": "C9954B91005095C6"
     },
     "mosquito-fb6": {
       "distance_m": 826.0,
-      "tick": 5502,
-      "hash": "7E3C80611B6B8C6C"
+      "tick": 5503,
+      "hash": "476359E31262C012"
     },
     "p38j": {
-      "distance_m": 1148.0,
-      "tick": 7433,
-      "hash": "13859931510387BE"
+      "distance_m": 1160.0,
+      "tick": 7545,
+      "hash": "6ABF9934EEAF6415"
     },
     "p39q": {
-      "distance_m": 813.0,
-      "tick": 5517,
-      "hash": "E3345DC7E2FFC548"
+      "distance_m": 812.0,
+      "tick": 5512,
+      "hash": "E8F1B553A3029699"
     },
     "p47b": {
-      "distance_m": 940.0,
-      "tick": 7274,
-      "hash": "6B677CCD6400AFE7"
+      "distance_m": 939.0,
+      "tick": 7285,
+      "hash": "E9FCF047B66F2696"
     },
     "p47d-25": {
-      "distance_m": 1024.0,
-      "tick": 7670,
-      "hash": "CEDF1979AFC23D64"
+      "distance_m": 1032.0,
+      "tick": 7754,
+      "hash": "45857ECE868F8F28"
     },
     "p51d-25": {
       "distance_m": 584.0,
-      "tick": 4554,
-      "hash": "342B35F91275FA3B"
+      "tick": 4562,
+      "hash": "4EE7FE8BBFE864E2"
     },
     "pe2": {
-      "distance_m": 909.0,
-      "tick": 6202,
-      "hash": "F11F9425C6BB1D2C"
+      "distance_m": 910.0,
+      "tick": 6205,
+      "hash": "F2F0446C86484960"
     },
     "po2": {
-      "distance_m": 316.0,
-      "tick": 4679,
-      "hash": "E1BD16D053428929"
+      "distance_m": 315.0,
+      "tick": 4663,
+      "hash": "ED36FEB58FF527C9"
     },
     "spitfire-mk14": {
-      "distance_m": 610.0,
-      "tick": 4964,
-      "hash": "AF43E8A9D739238A"
+      "distance_m": 637.0,
+      "tick": 5258,
+      "hash": "EE37A6090E3C2A2A"
     },
     "spitfire-mk2a": {
-      "distance_m": 623.0,
-      "tick": 5395,
-      "hash": "F837A297927D6531"
+      "distance_m": 634.0,
+      "tick": 5518,
+      "hash": "4CAC99E41426DDC7"
     },
     "spitfire-mk9": {
-      "distance_m": 648.0,
-      "tick": 5483,
-      "hash": "61A9FB5739948190"
+      "distance_m": 649.0,
+      "tick": 5489,
+      "hash": "BFF8E89C7F11C237"
     },
     "tempest-v": {
-      "distance_m": 841.0,
-      "tick": 5890,
-      "hash": "7FB3D1C832CF9B0F"
+      "distance_m": 812.0,
+      "tick": 6228,
+      "hash": "67187995DF763869"
     },
     "tu2": {
       "distance_m": 809.0,
-      "tick": 5640,
-      "hash": "133D16DEB781AFDE"
+      "tick": 5643,
+      "hash": "00736FA61C0A7FE8"
     },
     "typhoon-1b": {
       "distance_m": 767.0,
-      "tick": 5588,
-      "hash": "9440A9D3457DA537"
+      "tick": 5584,
+      "hash": "D0E75BF3CF10AF44"
     },
     "wellington-bx": {
-      "distance_m": 956.0,
-      "tick": 7067,
-      "hash": "37C4C7AFF60B318F"
+      "distance_m": 955.0,
+      "tick": 7064,
+      "hash": "40EE342A63F5AFA8"
     },
     "yak1": {
       "distance_m": 811.0,
-      "tick": 6649,
-      "hash": "93894A8AC45C355B"
+      "tick": 6666,
+      "hash": "4C7FCA410EC6B7E7"
     },
     "yak3": {
-      "distance_m": 800.0,
-      "tick": 6224,
-      "hash": "41675A6DB7D51001"
+      "distance_m": 791.0,
+      "tick": 6411,
+      "hash": "C2DBD7A7219EDDDC"
     },
     "yak9": {
-      "distance_m": 856.0,
-      "tick": 6674,
-      "hash": "128E9FDA9E3AB5C5"
+      "distance_m": 857.0,
+      "tick": 6689,
+      "hash": "9154A0EF522B422F"
     },
     "i16": {
-      "distance_m": 658.0,
-      "tick": 5765,
-      "hash": "7A6E1BA0B78982E8"
+      "distance_m": 649.0,
+      "tick": 5994,
+      "hash": "D343CB2E3CF6ADD4"
     }
   },
   "default": {
-    "distance_m": 648.0,
-    "tick": 5483,
-    "hash": "61A9FB5739948190"
+    "distance_m": 649.0,
+    "tick": 5489,
+    "hash": "BFF8E89C7F11C237"
   }
 }
