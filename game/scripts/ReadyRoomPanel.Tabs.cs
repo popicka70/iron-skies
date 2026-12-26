@@ -26,8 +26,28 @@ public sealed partial class ReadyRoomPanel : CanvasLayer
     private Label _metarTitleLabel = null!, _metarBodyLabel = null!;
     private WeatherMapPreview _weatherPreview = null!;
 
-    private Label _objEnemyHeader = null!, _objFriendlyHeader = null!, _objDynamicHeader = null!, _rosterHeaderLabel = null!;
-    private VBoxContainer _objEnemyList = null!, _objFriendlyList = null!, _objDynamicList = null!, _rosterList = null!;
+    private Label _objEnemyHeader = null!, _objFriendlyHeader = null!, _objDynamicHeader = null!, _objLogisticsHeader = null!, _rosterHeaderLabel = null!;
+    private VBoxContainer _objEnemyList = null!, _objFriendlyList = null!, _objDynamicList = null!, _objLogisticsList = null!, _rosterList = null!;
+
+    private OnlineLogisticsStatePacket? _logistics;
+    private HBoxContainer? _campaignStrip;
+    private PanelContainer _campaignBadgePanel = null!, _afLogisticsCard = null!;
+    private Label _campaignBadgeLabel = null!, _campaignSummaryLabel = null!;
+    private Label _afLogisticsReadinessLabel = null!, _afLogisticsPadsLabel = null!, _afLogisticsHintLabel = null!, _transportHintLabel = null!;
+    private ProgressBar _afLogisticsReadinessBar = null!;
+
+    public void UpdateLogistics(OnlineLogisticsStatePacket? logistics)
+    {
+        _logistics = logistics;
+        _mapModel.UpdateLogistics(logistics);
+        if (!_built) return;
+        RefreshCampaignHeaderStrip();
+        RefreshSelectedAirfieldLogisticsCard();
+        RefreshObjectivesTab();
+        if (Visible) _mapCanvas.QueueRedraw();
+    }
+
+    public void RequestMapRedrawIfVisible() { if (_built && Visible) _mapCanvas.QueueRedraw(); }
 
     public void UpdateGciAlerts(IReadOnlyList<OnlineGciSectorAlert>? alerts)
     {
@@ -75,6 +95,7 @@ public sealed partial class ReadyRoomPanel : CanvasLayer
         var body = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
         body.AddThemeConstantOverride("separation", 7);
         scroll.AddChild(body);
+        BuildCampaignHeaderStrip();
 
         var afHeaderRow = new HBoxContainer();
         afHeaderRow.AddThemeConstantOverride("separation", 6);
@@ -99,6 +120,19 @@ public sealed partial class ReadyRoomPanel : CanvasLayer
             RefreshFlyButtonState();
         };
         body.AddChild(_airfieldOption);
+
+        _afLogisticsCard = new PanelContainer { Visible = false };
+        _afLogisticsCard.AddThemeStyleboxOverride("panel", MakeBox(SubCardBg, SubtleBorder, 1, 8.0f, 5.0f));
+        body.AddChild(_afLogisticsCard);
+        var afLogCol = MakeListContainer(_afLogisticsCard);
+        _afLogisticsReadinessLabel = MakeLabel(11, TextIvory); afLogCol.AddChild(_afLogisticsReadinessLabel);
+        _afLogisticsReadinessBar = new ProgressBar { MinValue = 0.0, MaxValue = 100.0, Value = 100.0, ShowPercentage = false, CustomMinimumSize = new Vector2(0.0f, 6.0f) };
+        _afLogisticsReadinessBar.AddThemeStyleboxOverride("background", MakeBox(new Color(0.05f, 0.07f, 0.09f, 0.95f), SubtleBorder, 1, 0, 0));
+        afLogCol.AddChild(_afLogisticsReadinessBar);
+        _afLogisticsPadsLabel = MakeLabel(11, TextMuted); afLogCol.AddChild(_afLogisticsPadsLabel);
+        _afLogisticsHintLabel = MakeLabel(10, ContestedColor);
+        _afLogisticsHintLabel.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _afLogisticsHintLabel.Visible = false; afLogCol.AddChild(_afLogisticsHintLabel);
 
         _spawnModeHeading = MakeLabel(12, TextMuted);
         body.AddChild(_spawnModeHeading);
@@ -139,8 +173,12 @@ public sealed partial class ReadyRoomPanel : CanvasLayer
         body.AddChild(_loadoutHeading);
         _loadoutOption = new OptionButton { CustomMinimumSize = new Vector2(0.0f, 30.0f) };
         RegisterScale(_loadoutOption, 13);
-        _loadoutOption.ItemSelected += idx => { if (!_syncingUi) _selectedLoadout = _loadoutOption.GetItemMetadata((int)idx).AsString(); };
+        _loadoutOption.ItemSelected += idx => { if (!_syncingUi) { _selectedLoadout = _loadoutOption.GetItemMetadata((int)idx).AsString(); RefreshTransportHint(); } };
         body.AddChild(_loadoutOption);
+        _transportHintLabel = MakeLabel(10, new Color(0.32f, 0.90f, 0.76f, 1.0f));
+        _transportHintLabel.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _transportHintLabel.Visible = false;
+        body.AddChild(_transportHintLabel);
 
         var fuelRow = new HBoxContainer();
         body.AddChild(fuelRow);
@@ -225,6 +263,10 @@ public sealed partial class ReadyRoomPanel : CanvasLayer
         _objDynamicHeader = MakeLabel(12, BrassAccent);
         body.AddChild(_objDynamicHeader);
         _objDynamicList = MakeListContainer(body);
+
+        _objLogisticsHeader = MakeLabel(12, new Color(0.32f, 0.90f, 0.76f, 1.0f));
+        body.AddChild(_objLogisticsHeader);
+        _objLogisticsList = MakeListContainer(body);
         return scroll;
     }
 
@@ -301,8 +343,10 @@ public sealed partial class ReadyRoomPanel : CanvasLayer
                 OnlineBriefingAirfield af = _briefing.Airfields[i];
                 if (!string.Equals(af.Coalition, _selectedCoalition, StringComparison.OrdinalIgnoreCase)) continue;
                 int idx = _airfieldOption.ItemCount;
+                byte liveReadiness = _mapModel.TryGetAirfieldLogistics(af.AirfieldId, out OnlineLogisticsAirfield laf)
+                    ? laf.ReadinessPercent : af.ReadinessPercent;
                 string suffix = af.Operational
-                    ? $"[{FormatTierLabel(af.Tier)} · {af.ReadinessPercent}%]"
+                    ? $"[{FormatTierLabel(af.Tier)} · {liveReadiness}%]"
                     : $"[{LocalizationService.Tr("online.ready.closed")}]";
                 _airfieldOption.AddItem($"{_mapModel.GetFullAirfieldName(af.AirfieldId)}  {suffix}");
                 _airfieldOption.SetItemMetadata(idx, af.AirfieldId);
@@ -328,6 +372,8 @@ public sealed partial class ReadyRoomPanel : CanvasLayer
                 PopulateAircraftForAirfield(selectedAf);
                 PopulateLoadoutsForSelectedAircraft();
             }
+
+            RefreshSelectedAirfieldLogisticsCard();
         }
         finally { _syncingUi = false; }
     }
@@ -420,13 +466,21 @@ public sealed partial class ReadyRoomPanel : CanvasLayer
         for (int i = 0; i < allowed.Count; i++)
         {
             string name = allowed[i];
-            _loadoutOption.AddItem(string.IsNullOrEmpty(name) ? LocalizationService.Tr("online.ready.loadout_clean") : name);
+            string display = string.IsNullOrEmpty(name)
+                ? LocalizationService.Tr("online.ready.loadout_clean")
+                : (string.Equals(name, OnlineTransportModel.CargoLoadoutId, StringComparison.OrdinalIgnoreCase)
+                    ? LocalizationService.Tr("online.transport.loadout.supply_cargo")
+                    : (string.Equals(name, OnlineTransportModel.ParatroopLoadoutId, StringComparison.OrdinalIgnoreCase)
+                        ? LocalizationService.Tr("online.transport.loadout.paratroop_stick")
+                        : name));
+            _loadoutOption.AddItem(display);
             _loadoutOption.SetItemMetadata(i, name);
             if (string.Equals(name, _selectedLoadout, StringComparison.OrdinalIgnoreCase)) selIdx = i;
         }
 
         if (_loadoutOption.ItemCount > 0) { _loadoutOption.Selected = selIdx; _selectedLoadout = _loadoutOption.GetItemMetadata(selIdx).AsString(); }
         else _selectedLoadout = string.Empty;
+        RefreshTransportHint();
     }
 
     private void RefreshWeatherTab()
@@ -454,6 +508,7 @@ public sealed partial class ReadyRoomPanel : CanvasLayer
         ClearChildren(_objEnemyList);
         ClearChildren(_objFriendlyList);
         ClearChildren(_objDynamicList);
+        RefreshLogisticsObjectivesSection();
         if (_objectives is null) return;
 
         int enemyCount = 0, friendlyCount = 0;
@@ -560,32 +615,29 @@ public sealed partial class ReadyRoomPanel : CanvasLayer
         parent.AddChild(lbl);
     }
 
-    private Control BuildTargetRow(OnlineStaticTargetStatus t, bool isFriendly)
+    private Control BuildTargetRow(OnlineStaticTargetStatus t, bool isFriendly) => BuildMeterCard(
+        $"{t.Name}  ({FormatTargetKindLabel(t.Kind)})", t.Destroyed ? TextMuted : TextIvory, 12,
+        t.Destroyed ? LocalizationService.Tr("online.obj.destroyed") : $"{t.HealthPercent}%",
+        t.Destroyed ? AxisColor : (isFriendly ? AlliesColor : BrassAccent), 11,
+        SubtleBorder, t.Destroyed ? 0.0 : t.HealthPercent, isFriendly ? AlliesColor : AxisColor, 6.0f);
+
+    private Control BuildMeterCard(
+        string lhsText, Color lhsCol, int lhsPx, string rhsText, Color rhsCol, int rhsPx,
+        Color border, double barValue, Color barCol, float barHeight)
     {
         var panel = new PanelContainer();
-        panel.AddThemeStyleboxOverride("panel", MakeBox(SubCardBg, SubtleBorder, 1, 8.0f, 5.0f));
-        var col = new VBoxContainer();
-        col.AddThemeConstantOverride("separation", 3);
-        panel.AddChild(col);
-
-        var top = new HBoxContainer();
-        top.AddThemeConstantOverride("separation", 6);
-        col.AddChild(top);
-
-        Label nameLbl = MakeLabel(12, t.Destroyed ? TextMuted : TextIvory, registerStaticScale: false);
-        nameLbl.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
-        nameLbl.Text = $"{t.Name}  ({FormatTargetKindLabel(t.Kind)})";
-        top.AddChild(nameLbl);
-
-        Label statusLbl = MakeLabel(11, t.Destroyed ? AxisColor : (isFriendly ? AlliesColor : BrassAccent), HorizontalAlignment.Right, registerStaticScale: false);
-        statusLbl.Text = t.Destroyed ? LocalizationService.Tr("online.obj.destroyed") : $"{t.HealthPercent}%";
-        top.AddChild(statusLbl);
-
-        var bar = new ProgressBar { MinValue = 0.0, MaxValue = 100.0, Value = t.Destroyed ? 0.0 : t.HealthPercent, ShowPercentage = false, CustomMinimumSize = new Vector2(0.0f, 6.0f) };
-        Color fill = isFriendly ? AlliesColor : AxisColor;
-        bar.AddThemeStyleboxOverride("background", MakeBox(new Color(0.05f, 0.07f, 0.09f, 0.95f), SubtleBorder, 1, 0, 0));
-        bar.AddThemeStyleboxOverride("fill", MakeBox(fill, fill, 0, 0, 0));
-        col.AddChild(bar);
+        panel.AddThemeStyleboxOverride("panel", MakeBox(SubCardBg, border, 1, 8.0f, 4.0f));
+        var box = MakeListContainer(panel);
+        var top = new HBoxContainer(); top.AddThemeConstantOverride("separation", 6); box.AddChild(top);
+        Label lhs = MakeLabel(lhsPx, lhsCol, registerStaticScale: false); lhs.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill; lhs.Text = lhsText; top.AddChild(lhs);
+        Label rhs = MakeLabel(rhsPx, rhsCol, HorizontalAlignment.Right, registerStaticScale: false); rhs.Text = rhsText; top.AddChild(rhs);
+        if (barValue >= 0.0)
+        {
+            var bar = new ProgressBar { MinValue = 0.0, MaxValue = 100.0, Value = barValue, ShowPercentage = false, CustomMinimumSize = new Vector2(0.0f, barHeight) };
+            bar.AddThemeStyleboxOverride("background", MakeBox(new Color(0.05f, 0.07f, 0.09f, 0.95f), SubtleBorder, 1, 0, 0));
+            bar.AddThemeStyleboxOverride("fill", MakeBox(barCol, barCol, 0, 0, 0));
+            box.AddChild(bar);
+        }
         return panel;
     }
 
@@ -650,7 +702,131 @@ public sealed partial class ReadyRoomPanel : CanvasLayer
         _objEnemyHeader.Text = LocalizationService.Tr("online.obj.enemy_targets");
         _objFriendlyHeader.Text = LocalizationService.Tr("online.obj.friendly_assets");
         _objDynamicHeader.Text = LocalizationService.Tr("online.obj.dynamic_tasks");
+        _objLogisticsHeader.Text = LocalizationService.Tr("online.logistics.section_title");
+        RefreshCampaignHeaderStrip();
+        RefreshSelectedAirfieldLogisticsCard();
+        RefreshTransportHint();
         _weatherPreview?.ApplyLocalizedTexts();
+    }
+
+    private void BuildCampaignHeaderStrip()
+    {
+        if (_campaignStrip is not null || _missionStateBadge?.GetParent()?.GetParent()?.GetParent() is not VBoxContainer outer) return;
+        _campaignStrip = new HBoxContainer { Visible = false }; _campaignStrip.AddThemeConstantOverride("separation", 10);
+        outer.AddChild(_campaignStrip); outer.MoveChild(_campaignStrip, 1);
+        _campaignBadgePanel = new PanelContainer(); _campaignBadgePanel.AddThemeStyleboxOverride("panel", MakeBox(SubCardBg, BrassAccent, 1, 8.0f, 2.0f));
+        _campaignStrip.AddChild(_campaignBadgePanel);
+        _campaignBadgeLabel = MakeLabel(11, BrassAccent); _campaignBadgePanel.AddChild(_campaignBadgeLabel);
+        _campaignSummaryLabel = MakeLabel(11, TextMuted); _campaignSummaryLabel.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill; _campaignSummaryLabel.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
+        _campaignStrip.AddChild(_campaignSummaryLabel);
+    }
+
+    private void RefreshCampaignHeaderStrip()
+    {
+        if (_campaignStrip is null) return;
+        if (_logistics is null) { _campaignStrip.Visible = false; return; }
+        _campaignStrip.Visible = true;
+        bool dyn = _logistics.CampaignMode == OnlineCampaignMode.Dynamic;
+        _campaignBadgePanel.AddThemeStyleboxOverride("panel", MakeBox(SubCardBg, dyn ? BrassAccent : SubtleBorder, 1, 8.0f, 2.0f));
+        _campaignBadgeLabel.AddThemeColorOverride("font_color", dyn ? BrassAccent : TextMuted);
+        _campaignBadgeLabel.Text = dyn ? LocalizationService.Tr("online.campaign.mode_dynamic", _logistics.CycleNumber, _logistics.MissionDate) : LocalizationService.Tr("online.campaign.mode_rotating");
+        int total = _logistics.Links.Count, intact = 0, cut = 0, drop = 0;
+        for (int i = 0; i < total; i++)
+        {
+            LogisticsLinkStatus st = _logistics.Links[i].Status;
+            if (st is LogisticsLinkStatus.Intact or LogisticsLinkStatus.ConvoyEnRoute) intact++;
+            else if (st is LogisticsLinkStatus.BridgeCut or LogisticsLinkStatus.RailCut) cut++;
+        }
+        for (int i = 0; i < _logistics.Sectors.Count; i++) if (_logistics.Sectors[i].ParatroopDroppable) drop++;
+        string s = total > 0 ? LocalizationService.Tr("online.campaign.summary_links", intact, total) : string.Empty;
+        if (cut > 0) s = string.IsNullOrEmpty(s) ? LocalizationService.Tr("online.campaign.summary_cut", cut) : $"{s}  ·  {LocalizationService.Tr("online.campaign.summary_cut", cut)}";
+        if (drop > 0) s = string.IsNullOrEmpty(s) ? LocalizationService.Tr("online.campaign.summary_drop_ready", drop) : $"{s}  ·  {LocalizationService.Tr("online.campaign.summary_drop_ready", drop)}";
+        _campaignSummaryLabel.Text = s;
+    }
+
+    private void RefreshSelectedAirfieldLogisticsCard()
+    {
+        if (_afLogisticsCard is null) return;
+        if (!TryGetSelectedAirfield(out OnlineBriefingAirfield af)) { _afLogisticsCard.Visible = false; return; }
+        _afLogisticsCard.Visible = true;
+        bool hasLog = _mapModel.TryGetAirfieldLogistics(af.AirfieldId, out OnlineLogisticsAirfield laf);
+        byte readiness = hasLog ? laf.ReadinessPercent : af.ReadinessPercent;
+        Color barCol = readiness >= 70 ? FlyGreenBorder : (readiness >= 30 ? ContestedColor : AxisColor);
+        _afLogisticsReadinessBar.Value = readiness;
+        _afLogisticsReadinessBar.AddThemeStyleboxOverride("fill", MakeBox(barCol, barCol, 0, 0, 0));
+        _afLogisticsReadinessLabel.Text = hasLog
+            ? LocalizationService.Tr("online.logistics.airfield_readiness_rate", laf.ReadinessPercent, laf.SupplyRatePerMin.ToString("0.#", CultureInfo.InvariantCulture))
+            : LocalizationService.Tr("online.ready.readiness", readiness);
+        _afLogisticsPadsLabel.Visible = hasLog;
+        _afLogisticsHintLabel.Visible = hasLog && (laf.NeedsResupply || laf.ClosedPadCount > 0);
+        if (!hasLog) return;
+        _afLogisticsPadsLabel.Text = laf.ClosedPadCount > 0
+            ? LocalizationService.Tr("online.logistics.pads_damaged", laf.ClosedPadCount, laf.TotalPadCount)
+            : LocalizationService.Tr("online.logistics.pads_open", Math.Max(0, laf.TotalPadCount - laf.ClosedPadCount), laf.TotalPadCount);
+        _afLogisticsPadsLabel.AddThemeColorOverride("font_color", laf.ClosedPadCount > 0 ? AxisColor : TextMuted);
+        _afLogisticsHintLabel.Text = LocalizationService.Tr("online.logistics.needs_resupply_hint");
+    }
+
+    private void RefreshTransportHint()
+    {
+        if (_transportHintLabel is null) return;
+        bool isCargo = string.Equals(_selectedLoadout, OnlineTransportModel.CargoLoadoutId, StringComparison.OrdinalIgnoreCase);
+        bool isPara = string.Equals(_selectedLoadout, OnlineTransportModel.ParatroopLoadoutId, StringComparison.OrdinalIgnoreCase);
+        _transportHintLabel.Visible = isCargo || isPara || OnlineTransportModel.IsTransportAircraft(_selectedAircraftId);
+        if (!_transportHintLabel.Visible) return;
+        _transportHintLabel.Text = LocalizationService.Tr(isPara ? "online.transport.hint_paratroop" : "online.transport.hint_cargo");
+        _transportHintLabel.AddThemeColorOverride("font_color", isPara ? new Color(0.32f, 0.90f, 0.76f, 1.0f) : (isCargo ? BrassAccent : TextMuted));
+    }
+
+    private void RefreshLogisticsObjectivesSection()
+    {
+        if (_objLogisticsList is null) return;
+        ClearChildren(_objLogisticsList);
+        if (_logistics is null || (_logistics.Links.Count == 0 && _logistics.Sectors.Count == 0)) { AddEmptyNote(_objLogisticsList, "online.logistics.links_none"); return; }
+
+        for (int pass = 0; pass < 2; pass++)
+            for (int i = 0; i < _logistics.Links.Count; i++)
+            {
+                OnlineLogisticsLinkState l = _logistics.Links[i];
+                bool friendly = string.Equals(l.Coalition, _selectedCoalition, StringComparison.OrdinalIgnoreCase);
+                if ((pass == 0 && !friendly) || (pass == 1 && friendly)) continue;
+                Color col = l.Status switch
+                {
+                    LogisticsLinkStatus.BridgeCut or LogisticsLinkStatus.RailCut => AxisColor,
+                    LogisticsLinkStatus.DepotDamaged => new Color(0.96f, 0.56f, 0.20f, 1.0f),
+                    LogisticsLinkStatus.ConvoyEnRoute => ContestedColor,
+                    _ => friendly ? FlyGreenBorder : TextMuted,
+                };
+                string lhs = $"{MultiplayerMain.FormatLogisticsLinkName(l.Id)}  [{LocalizeCoalitionName(l.Coalition, l.Coalition)} · {MultiplayerMain.FormatCorridorKind(l.CorridorKind)}]";
+                string rhs = l.RepairRemainingS > 1.0
+                    ? $"{MultiplayerMain.FormatLogisticsStatus(l.Status)} · {LocalizationService.Tr("online.logistics.repair_eta", FormatRemainingMmSs(l.RepairRemainingS))}"
+                    : $"{MultiplayerMain.FormatLogisticsStatus(l.Status)} · {l.ThroughputPercent}%";
+                _objLogisticsList.AddChild(BuildMeterCard(lhs, friendly ? TextIvory : TextMuted, 11, rhs, col, 10, SubtleBorder, l.ThroughputPercent, col, 4.0f));
+            }
+
+        Color dzCol = new(0.32f, 0.90f, 0.76f, 1.0f);
+        Label dzHdr = MakeLabel(11, dzCol, registerStaticScale: false); dzHdr.Text = LocalizationService.Tr("online.transport.drop_zones_header"); _objLogisticsList.AddChild(dzHdr);
+        int dzCount = 0;
+        for (int i = 0; i < _logistics.Sectors.Count; i++)
+        {
+            OnlineLogisticsSectorState sec = _logistics.Sectors[i];
+            if (!sec.ParatroopDroppable && sec.ActiveChuteCount == 0) continue;
+            dzCount++;
+            string rhs = sec.ActiveChuteCount > 0 ? LocalizationService.Tr("online.transport.sector_chutes", sec.ActiveChuteCount) : LocalizationService.Tr("online.transport.sector_droppable");
+            _objLogisticsList.AddChild(BuildMeterCard(
+                $"{ResolveFrontlineSectorName(sec.SectorId)}  ·  {LocalizationService.Tr("online.transport.sector_garrison", sec.GarrisonPercent)}",
+                TextIvory, 11, rhs, sec.ActiveChuteCount > 0 ? ContestedColor : dzCol, 10, dzCol, -1.0, dzCol, 0.0f));
+        }
+        if (dzCount == 0) AddEmptyNote(_objLogisticsList, "online.transport.drop_zones_none");
+    }
+
+    private string ResolveFrontlineSectorName(string sectorId)
+    {
+        if (_frontline is not null)
+            for (int i = 0; i < _frontline.Sectors.Count; i++)
+                if (string.Equals(_frontline.Sectors[i].Id, sectorId, StringComparison.OrdinalIgnoreCase))
+                    return string.IsNullOrWhiteSpace(_frontline.Sectors[i].Name) ? sectorId : _frontline.Sectors[i].Name;
+        return MultiplayerMain.FormatLogisticsLinkName(sectorId);
     }
 
     private static bool IsSpawnKindAllowed(SpawnModeFlags modes, SpawnKind kind) => kind switch
