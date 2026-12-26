@@ -252,4 +252,28 @@ public sealed class OidcNetProtocolTests
         BinaryPrimitives.WriteUInt16LittleEndian(spoofed.AsSpan(5, 2), 100);
         Assert.False(OidcNetProtocol.TryDecodeAdminState(spoofed, out _));
     }
+
+    [Fact]
+    public void MaxAdminTargetMatchesMaxCanonicalId_AndOffCurveP256PointReturnsFalse()
+    {
+        Assert.Equal(OidcNetProtocol.MaxCanonicalIdUtf8Bytes, OidcNetProtocol.MaxAdminTargetUtf8Bytes);
+        string maxCanonId = "https://accounts.google.com|" + new string('u', OidcNetProtocol.MaxCanonicalIdUtf8Bytes - 28);
+        Assert.Equal(OidcNetProtocol.MaxCanonicalIdUtf8Bytes, Encoding.UTF8.GetByteCount(maxCanonId));
+
+        var cmd = new OidcAdminCommandPacket(OidcAdminOp.BanIdentity, maxCanonId, "Max length target");
+        byte[] cmdWire = OidcNetProtocol.EncodeAdminCommand(cmd);
+        Assert.True(OidcNetProtocol.TryDecodeAdminCommand(cmdWire, out OidcAdminCommandPacket? decCmd));
+        Assert.Equal(maxCanonId, decCmd!.Target);
+
+        // Off-curve P-256 point (0x04 + all 0xFF) must return false cleanly, never throw.
+        using ECDiffieHellman serverKey = OidcTokenEnvelope.CreateServerEphemeralKey();
+        byte[] serverPub = OidcTokenEnvelope.ExportUncompressedPublicKey(serverKey);
+        byte[] nonce = OidcTokenEnvelope.CreateChallengeNonce();
+        byte[] validWire = OidcTokenEnvelope.EncryptTokenPacket(serverPub, new OidcTokenPayload("a.b.c", "Ace", nonce));
+        byte[] offCurveWire = validWire.ToArray();
+        int clientPubOffset = 2 + OidcNetProtocol.ChallengeNonceSize;
+        offCurveWire[clientPubOffset] = 0x04;
+        Array.Fill(offCurveWire, (byte)0xFF, clientPubOffset + 1, 64);
+        Assert.False(OidcTokenEnvelope.DecryptTokenPacket(serverKey, nonce, offCurveWire, out _));
+    }
 }

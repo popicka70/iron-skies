@@ -194,12 +194,56 @@ public sealed class OidcAccessStoreTests
             Assert.Equal(2, reloaded.AllowlistCount);
             Assert.Equal(2, reloaded.BanCount);
             Assert.Equal(OidcAccessStore.MaxAuditEntries, reloaded.GetAuditLog().Count);
-            Assert.Equal(AccessDecisionKind.Banned, reloaded.EvaluateAccess(Id("griefer"), "10.0.0.1", OidcAuthMode.Oidc).Kind);
+            Assert.Equal(AccessDecisionKind.Banned, reloaded.EvaluateAccess(Id("griefer"), "198.51.100.1", OidcAuthMode.Oidc).Kind);
             Assert.True(reloaded.IsIpBanned("198.51.100.77"));
         }
         finally
         {
             if (Directory.Exists(tempDir)) Directory.Delete(tempDir, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void EnforcesMaxAllowlistAndBanCaps_DefensiveStateCap_AndClearsStaleBootstrapOnLoad()
+    {
+        var store = new OidcAccessStore(() => BaseNow);
+        string ownerId = $"{Issuer}|owner";
+        store.BootstrapOwner(ownerId);
+
+        for (int i = 0; i < OidcNetProtocol.MaxAllowlistEntries; i++)
+            Assert.True(store.AddAllowlist(ownerId, $"p{i}@example.com").Ok);
+        Assert.False(store.AddAllowlist(ownerId, "overflow@example.com").Ok);
+        Assert.True(store.AddAllowlist(ownerId, "p0@example.com").Ok); // existing entry stays idempotent
+
+        for (int i = 0; i < OidcNetProtocol.MaxBanEntries; i++)
+            Assert.True(store.BanIdentity(ownerId, $"{Issuer}|bad-{i}", "r").Ok);
+        Assert.False(store.BanIdentity(ownerId, $"{Issuer}|overflow", "r").Ok);
+        Assert.False(store.BanIp(ownerId, "198.51.100.55", "r").Ok);
+        Assert.True(store.BanIdentity(ownerId, $"{Issuer}|bad-0", "updated reason").Ok);
+
+        // Oversized peer roster passed into BuildAdminStatePacket is defensively capped so wire encode never throws.
+        var tooManyPeers = new OidcAdminPeerEntry[OidcNetProtocol.MaxRosterEntries + 10];
+        for (int i = 0; i < tooManyPeers.Length; i++)
+            tooManyPeers[i] = new OidcAdminPeerEntry(i + 1, $"P{i}", $"{Issuer}|u-{i}", OidcRole.Player);
+        OidcAdminStatePacket state = store.BuildAdminStatePacket(OidcRole.Owner, new string('s', 800), tooManyPeers);
+        Assert.Equal(OidcNetProtocol.MaxRosterEntries, state.Peers.Count);
+        byte[] wire = OidcNetProtocol.EncodeAdminState(state);
+        Assert.True(OidcNetProtocol.TryDecodeAdminState(wire, out _));
+
+        // Hand-edited JSON containing both an owner role and stale bootstrapOwnerEmail clears bootstrapOwnerEmail on Load.
+        string tmpFile = Path.Combine(Path.GetTempPath(), $"ironskies_stale_boot_{Guid.NewGuid():N}.json");
+        try
+        {
+            File.WriteAllText(tmpFile,
+                $"{{\"version\":1,\"bootstrapOwnerEmail\":\"stale@example.com\",\"roles\":{{\"{ownerId}\":\"owner\"}}}}");
+            var loaded = new OidcAccessStore(() => BaseNow);
+            Assert.True(loaded.Load(tmpFile));
+            Assert.True(loaded.HasOwner);
+            Assert.Null(loaded.PendingBootstrapOwnerEmail);
+        }
+        finally
+        {
+            if (File.Exists(tmpFile)) File.Delete(tmpFile);
         }
     }
 }

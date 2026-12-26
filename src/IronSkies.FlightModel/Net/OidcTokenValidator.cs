@@ -508,7 +508,9 @@ public sealed class OidcTokenValidator : IDisposable
                 return OidcValidationResult.Fail(OidcValidationError.InvalidSignature, "JWT signature check failed.");
 
             string? sub = TryGetString(claims, "sub");
-            if (string.IsNullOrWhiteSpace(sub) || sub.Length > 255)
+            string canonicalIssuer = NormalizeIssuer(provider.Issuer);
+            if (!IsValidSubject(sub)
+                || Encoding.UTF8.GetByteCount($"{canonicalIssuer}|{sub}") > OidcNetProtocol.MaxCanonicalIdUtf8Bytes)
                 return OidcValidationResult.Fail(OidcValidationError.MissingSubject, "JWT missing valid sub claim.");
             if (!MatchesAudience(claims, provider.ClientId))
                 return OidcValidationResult.Fail(OidcValidationError.InvalidAudience, "JWT audience mismatch.");
@@ -541,9 +543,8 @@ public sealed class OidcTokenValidator : IDisposable
                 ?? TryGetString(claims, "name")
                 ?? TryGetString(claims, "preferred_username")
                 ?? string.Empty;
-            string canonicalIssuer = NormalizeIssuer(provider.Issuer);
             return OidcValidationResult.Success(new OidcValidatedIdentity(
-                canonicalIssuer, sub, $"{canonicalIssuer}|{sub}", email, emailVerified,
+                canonicalIssuer, sub!, $"{canonicalIssuer}|{sub}", email, emailVerified,
                 SanitizeCallsign(rawName, "Pilot"), expUtc));
         }
     }
@@ -639,12 +640,27 @@ public sealed class OidcTokenValidator : IDisposable
         return null;
     }
 
+    private static bool IsValidSubject(string? sub)
+    {
+        if (string.IsNullOrWhiteSpace(sub) || sub.Length > 255) return false;
+        foreach (char ch in sub)
+            if (ch == '|' || char.IsWhiteSpace(ch) || char.IsControl(ch)) return false;
+        return true;
+    }
+
     private static bool MatchesAudience(JsonElement claims, string expectedClientId)
     {
         if (string.IsNullOrEmpty(expectedClientId) || !claims.TryGetProperty("aud", out JsonElement audEl))
             return false;
         if (audEl.ValueKind == JsonValueKind.String)
-            return string.Equals(audEl.GetString(), expectedClientId, StringComparison.Ordinal);
+        {
+            if (!string.Equals(audEl.GetString(), expectedClientId, StringComparison.Ordinal)) return false;
+            if (claims.TryGetProperty("azp", out JsonElement singleAzpEl) && singleAzpEl.ValueKind != JsonValueKind.Null)
+                return singleAzpEl.ValueKind == JsonValueKind.String
+                    && string.Equals(singleAzpEl.GetString(), expectedClientId, StringComparison.Ordinal);
+            return true;
+        }
+
         if (audEl.ValueKind != JsonValueKind.Array) return false;
 
         bool matched = false;
@@ -657,7 +673,7 @@ public sealed class OidcTokenValidator : IDisposable
         }
 
         if (!matched) return false;
-        if (claims.TryGetProperty("azp", out JsonElement azpEl))
+        if (claims.TryGetProperty("azp", out JsonElement azpEl) && azpEl.ValueKind != JsonValueKind.Null)
             return azpEl.ValueKind == JsonValueKind.String
                 && string.Equals(azpEl.GetString(), expectedClientId, StringComparison.Ordinal);
         return count == 1;

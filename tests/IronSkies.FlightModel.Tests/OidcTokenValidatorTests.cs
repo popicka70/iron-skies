@@ -212,6 +212,35 @@ public sealed class OidcTokenValidatorTests
             TestIssuer, "   ", TestClientId, BaseNow));
         Assert.Equal(OidcValidationError.MissingSubject, (await validator.ValidateAsync(emptySub)).Error);
 
+        // Subject containing '|', whitespace, control chars, or canonicalId > 320 UTF-8 bytes -> MissingSubject
+        string pipeSub = helper.SignRs256(OidcTestHelper.CreateStandardClaims(
+            TestIssuer, "bad|sub", TestClientId, BaseNow));
+        Assert.Equal(OidcValidationError.MissingSubject, (await validator.ValidateAsync(pipeSub)).Error);
+
+        string spaceSub = helper.SignRs256(OidcTestHelper.CreateStandardClaims(
+            TestIssuer, "bad sub", TestClientId, BaseNow));
+        Assert.Equal(OidcValidationError.MissingSubject, (await validator.ValidateAsync(spaceSub)).Error);
+
+        string ctrlSub = helper.SignRs256(OidcTestHelper.CreateStandardClaims(
+            TestIssuer, "bad\nsub", TestClientId, BaseNow));
+        Assert.Equal(OidcValidationError.MissingSubject, (await validator.ValidateAsync(ctrlSub)).Error);
+
+        string longIssuer = "https://idp.example.test/" + new string('a', 120);
+        var longProvider = new OidcProviderConfig(longIssuer, TestClientId, "Long", StaticJwksJson: helper.BuildCombinedJwksJson());
+        using var longValidator = new OidcTokenValidator(new[] { longProvider }, utcNow: () => BaseNow);
+        string tooLongCanon = helper.SignRs256(OidcTestHelper.CreateStandardClaims(
+            longIssuer, new string('s', 200), TestClientId, BaseNow));
+        Assert.Equal(OidcValidationError.MissingSubject, (await longValidator.ValidateAsync(tooLongCanon)).Error);
+
+        // Single-string aud with mismatched azp -> InvalidAudience; matching azp -> valid (OIDC Core §3.1.3.7 Rule 5)
+        string singleAudBadAzp = helper.SignRs256(OidcTestHelper.CreateStandardClaims(
+            TestIssuer, "u1", TestClientId, BaseNow, azp: "other-client"));
+        Assert.Equal(OidcValidationError.InvalidAudience, (await validator.ValidateAsync(singleAudBadAzp)).Error);
+
+        string singleAudGoodAzp = helper.SignRs256(OidcTestHelper.CreateStandardClaims(
+            TestIssuer, "u1", TestClientId, BaseNow, azp: TestClientId));
+        Assert.True((await validator.ValidateAsync(singleAudGoodAzp)).IsValid);
+
         // Malformed tokens
         Assert.Equal(OidcValidationError.MalformedToken, (await validator.ValidateAsync("")).Error);
         Assert.Equal(OidcValidationError.MalformedToken, (await validator.ValidateAsync("a.b")).Error);

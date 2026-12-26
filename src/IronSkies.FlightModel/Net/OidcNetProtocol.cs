@@ -266,7 +266,7 @@ public static class OidcTokenEnvelope
             payload = new OidcTokenPayload(idToken, callsign, innerNonce.ToArray());
             return true;
         }
-        catch (Exception ex) when (ex is CryptographicException or DecoderFallbackException)
+        catch (Exception ex) when (ex is CryptographicException or DecoderFallbackException or ArgumentException)
         {
             return false;
         }
@@ -346,10 +346,10 @@ public static class OidcNetProtocol
     public const int MaxRosterEntries = 128;
     public const int MaxAllowlistEntries = 512;
     public const int MaxBanEntries = 512;
-    public const int MaxAdminTargetUtf8Bytes = 256;
+    public const int MaxCanonicalIdUtf8Bytes = 320;
+    public const int MaxAdminTargetUtf8Bytes = MaxCanonicalIdUtf8Bytes;
     public const int MaxAdminReasonUtf8Bytes = 256;
     public const int MaxStatusMessageUtf8Bytes = 512;
-    public const int MaxCanonicalIdUtf8Bytes = 320;
     public const int MaxBanIdUtf8Bytes = 64;
     public const int MaxAdminStatePacketBytes = 262_144;
 

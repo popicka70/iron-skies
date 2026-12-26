@@ -149,10 +149,8 @@ public static class OidcLoopbackLogin
             throw new OidcAuthException("discovery_failed", $"OIDC discovery failed (HTTP {(int)resp.StatusCode}).");
 
         string body = await OidcJwksCache.ReadBoundedUtf8Async(resp.Content, MaxHttpResponseBytes, ct).ConfigureAwait(false);
-        using JsonDocument doc = JsonDocument.Parse(body);
+        using JsonDocument doc = ParseJsonObject(body, "discovery_invalid", "OIDC discovery document must be a JSON object.");
         JsonElement root = doc.RootElement;
-        if (root.ValueKind != JsonValueKind.Object)
-            throw new OidcAuthException("discovery_invalid", "OIDC discovery document must be a JSON object.");
         if (root.TryGetProperty("issuer", out JsonElement issEl) && issEl.ValueKind == JsonValueKind.String
             && !OidcTokenValidator.IssuerMatches(config.Issuer, issEl.GetString()))
             throw new OidcAuthException("issuer_mismatch", "OIDC discovery issuer does not match configuration.");
@@ -172,6 +170,9 @@ public static class OidcLoopbackLogin
         ArgumentNullException.ThrowIfNull(pkce);
         if (string.IsNullOrWhiteSpace(config.AuthorizationEndpoint))
             throw new OidcAuthException("missing_endpoint", "AuthorizationEndpoint is not configured.");
+        if (!Uri.TryCreate(config.AuthorizationEndpoint, UriKind.Absolute, out Uri? authUri)
+            || !OidcTokenValidator.IsAllowedHttpUri(authUri))
+            throw new OidcAuthException("invalid_endpoint", "AuthorizationEndpoint must use HTTPS or loopback HTTP.");
 
         string scopes = NonEmptyOr(config.Scopes, OidcClientProviderConfig.DefaultScopes);
         var pairs = new List<(string K, string V)>
@@ -236,7 +237,12 @@ public static class OidcLoopbackLogin
                 continue;
             }
 
-            Dictionary<string, string> query = ParseQueryString(context.Request.Url?.Query);
+            string? rawQuery = ExtractRawQuery(context.Request.RawUrl) ?? context.Request.Url?.Query;
+            if (!TryParseQueryString(rawQuery, out Dictionary<string, string> query))
+            {
+                await WriteStaticHtmlAsync(context.Response, 400, ErrorHtml).ConfigureAwait(false);
+                throw new OidcAuthException("malformed_callback", "Malformed query string in OIDC callback.");
+            }
             if (query.TryGetValue("error", out string? oauthErr) && !string.IsNullOrEmpty(oauthErr))
             {
                 await WriteStaticHtmlAsync(context.Response, 400, ErrorHtml).ConfigureAwait(false);
@@ -280,7 +286,9 @@ public static class OidcLoopbackLogin
         string code = codeOrRedirectUrl.Trim();
         if (Uri.TryCreate(code, UriKind.Absolute, out Uri? parsedUri) && !string.IsNullOrEmpty(parsedUri.Query))
         {
-            Dictionary<string, string> query = ParseQueryString(parsedUri.Query);
+            string? rawQuery = ExtractRawQuery(code) ?? parsedUri.Query;
+            if (!TryParseQueryString(rawQuery, out Dictionary<string, string> query))
+                throw new OidcAuthException("malformed_redirect", "Malformed query string in redirect URL.");
             if (query.TryGetValue("error", out string? oauthErr) && !string.IsNullOrEmpty(oauthErr))
                 throw new OidcAuthException(oauthErr, $"OIDC redirect contained error '{oauthErr}'.");
             if (query.TryGetValue("state", out string? state) && !FixedTimeEqualsUtf8(state, pkce.State))
@@ -338,19 +346,27 @@ public static class OidcLoopbackLogin
         if ((int)status is < 200 or >= 300)
             throw new OidcAuthException("device_auth_failed", $"Device authorization failed (HTTP {(int)status}).");
 
-        using JsonDocument doc = JsonDocument.Parse(body);
+        using JsonDocument doc = ParseJsonObject(body, "device_auth_invalid", "Device authorization response must be a JSON object.");
         JsonElement root = doc.RootElement;
         string? deviceCode = GetStr(root, "device_code");
         string? userCode = GetStr(root, "user_code");
         string? verificationUri = GetStr(root, "verification_uri") ?? GetStr(root, "verification_url");
         if (string.IsNullOrWhiteSpace(deviceCode) || string.IsNullOrWhiteSpace(userCode)
-            || string.IsNullOrWhiteSpace(verificationUri))
-            throw new OidcAuthException("device_auth_invalid", "Incomplete device authorization response.");
+            || string.IsNullOrWhiteSpace(verificationUri)
+            || !Uri.TryCreate(verificationUri, UriKind.Absolute, out Uri? verifyUri)
+            || !OidcTokenValidator.IsAllowedHttpUri(verifyUri))
+            throw new OidcAuthException("device_auth_invalid", "Incomplete or invalid device authorization response.");
+
+        string? verificationComplete = GetStr(root, "verification_uri_complete");
+        if (!string.IsNullOrEmpty(verificationComplete)
+            && (!Uri.TryCreate(verificationComplete, UriKind.Absolute, out Uri? completeUri)
+                || !OidcTokenValidator.IsAllowedHttpUri(completeUri)))
+            throw new OidcAuthException("device_auth_invalid", "Invalid verification_uri_complete scheme.");
 
         int expiresIn = root.TryGetProperty("expires_in", out JsonElement eEl) && eEl.TryGetInt32(out int e) && e > 0 ? e : 600;
         int interval = root.TryGetProperty("interval", out JsonElement iEl) && iEl.TryGetInt32(out int iv) && iv > 0 ? iv : 5;
         return new OidcDeviceCodeResponse(
-            deviceCode, userCode, verificationUri, GetStr(root, "verification_uri_complete"), expiresIn, interval);
+            deviceCode, userCode, verificationUri, verificationComplete, expiresIn, interval);
     }
 
     public static async Task<OidcStoredTokens> PollDeviceTokenAsync(
@@ -459,7 +475,7 @@ public static class OidcLoopbackLogin
         OidcClientProviderConfig config, string json, string? expectedNonce,
         string? existingRefreshToken, DateTimeOffset now)
     {
-        using JsonDocument doc = JsonDocument.Parse(json);
+        using JsonDocument doc = ParseJsonObject(json, "invalid_token_response", "Token response must be a JSON object.");
         JsonElement root = doc.RootElement;
         string? idToken = GetStr(root, "id_token");
         if (string.IsNullOrWhiteSpace(idToken))
@@ -472,8 +488,7 @@ public static class OidcLoopbackLogin
 
         (string sub, string? email, string? displayName, DateTimeOffset? jwtExp, string? jwtNonce) =
             ExtractIdTokenMetadata(idToken);
-        if (!string.IsNullOrEmpty(expectedNonce) && !string.IsNullOrEmpty(jwtNonce)
-            && !FixedTimeEqualsUtf8(jwtNonce, expectedNonce))
+        if (!string.IsNullOrEmpty(expectedNonce) && !FixedTimeEqualsUtf8(jwtNonce, expectedNonce))
             throw new OidcAuthException("nonce_mismatch", "ID token nonce mismatch.");
 
         return new OidcStoredTokens(
@@ -486,11 +501,11 @@ public static class OidcLoopbackLogin
     {
         int dot1 = idToken.IndexOf('.');
         int dot2 = dot1 > 0 ? idToken.IndexOf('.', dot1 + 1) : -1;
-        if (dot1 <= 0 || dot2 <= dot1 + 1
+        if (dot1 <= 0 || dot2 <= dot1 + 1 || dot2 >= idToken.Length - 1 || idToken.IndexOf('.', dot2 + 1) >= 0
             || !OidcBase64Url.TryDecode(idToken[(dot1 + 1)..dot2], out byte[] payloadBytes))
             throw new OidcAuthException("malformed_id_token", "Provider returned a malformed ID token.");
 
-        using JsonDocument doc = JsonDocument.Parse(payloadBytes);
+        using JsonDocument doc = ParseJsonObject(payloadBytes, "malformed_id_token", "ID token payload must be a JSON object.");
         JsonElement claims = doc.RootElement;
         DateTimeOffset? exp = null;
         if (claims.TryGetProperty("exp", out JsonElement expEl) && expEl.TryGetInt64(out long expUnix))
@@ -547,20 +562,96 @@ public static class OidcLoopbackLogin
         response.Close();
     }
 
-    private static Dictionary<string, string> ParseQueryString(string? query)
+    private static string? ExtractRawQuery(string? rawUrl)
     {
-        var result = new Dictionary<string, string>(StringComparer.Ordinal);
-        if (string.IsNullOrEmpty(query)) return result;
+        if (string.IsNullOrEmpty(rawUrl)) return null;
+        int q = rawUrl.IndexOf('?');
+        if (q < 0) return null;
+        int hash = rawUrl.IndexOf('#', q + 1);
+        return hash >= 0 ? rawUrl[q..hash] : rawUrl[q..];
+    }
+
+    private static bool TryParseQueryString(string? query, out Dictionary<string, string> result)
+    {
+        result = new Dictionary<string, string>(StringComparer.Ordinal);
+        if (string.IsNullOrEmpty(query)) return true;
         string trimmed = query[0] == '?' ? query[1..] : query;
-        foreach (string part in trimmed.Split('&', StringSplitOptions.RemoveEmptyEntries))
+        try
         {
-            int eq = part.IndexOf('=');
-            if (eq < 0) result[Uri.UnescapeDataString(part.Replace('+', ' '))] = string.Empty;
-            else result[Uri.UnescapeDataString(part[..eq].Replace('+', ' '))] =
-                Uri.UnescapeDataString(part[(eq + 1)..].Replace('+', ' '));
+            foreach (string part in trimmed.Split('&', StringSplitOptions.RemoveEmptyEntries))
+            {
+                if (HasMalformedPercentEscape(part))
+                {
+                    result.Clear();
+                    return false;
+                }
+
+                int eq = part.IndexOf('=');
+                if (eq < 0) result[Uri.UnescapeDataString(part.Replace('+', ' '))] = string.Empty;
+                else result[Uri.UnescapeDataString(part[..eq].Replace('+', ' '))] =
+                    Uri.UnescapeDataString(part[(eq + 1)..].Replace('+', ' '));
+            }
+
+            return true;
+        }
+        catch (UriFormatException)
+        {
+            result.Clear();
+            return false;
+        }
+    }
+
+    private static bool HasMalformedPercentEscape(string s)
+    {
+        for (int i = 0; i < s.Length; i++)
+        {
+            if (s[i] == '%')
+            {
+                if (i + 2 >= s.Length || !Uri.IsHexDigit(s[i + 1]) || !Uri.IsHexDigit(s[i + 2]))
+                    return true;
+                i += 2;
+            }
         }
 
-        return result;
+        return false;
+    }
+
+    private static JsonDocument ParseJsonObject(string json, string errorCode, string message)
+    {
+        try
+        {
+            JsonDocument doc = JsonDocument.Parse(json);
+            if (doc.RootElement.ValueKind != JsonValueKind.Object)
+            {
+                doc.Dispose();
+                throw new OidcAuthException(errorCode, message);
+            }
+
+            return doc;
+        }
+        catch (JsonException)
+        {
+            throw new OidcAuthException(errorCode, message);
+        }
+    }
+
+    private static JsonDocument ParseJsonObject(byte[] utf8, string errorCode, string message)
+    {
+        try
+        {
+            JsonDocument doc = JsonDocument.Parse(utf8);
+            if (doc.RootElement.ValueKind != JsonValueKind.Object)
+            {
+                doc.Dispose();
+                throw new OidcAuthException(errorCode, message);
+            }
+
+            return doc;
+        }
+        catch (JsonException)
+        {
+            throw new OidcAuthException(errorCode, message);
+        }
     }
 
     private static void AddOptionalSecret(List<KeyValuePair<string, string>> form, OidcClientProviderConfig cfg)

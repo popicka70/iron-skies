@@ -214,9 +214,12 @@ public sealed class OidcAccessStore
             if (!CheckTargetHierarchyLocked(actorCanonicalId, target, "ban", out OidcMutationResult denied))
                 return denied;
 
+            bool exists = _identityBans.TryGetValue(target, out StoredBan? existing);
+            if (!exists && _identityBans.Count + _ipBans.Count >= OidcNetProtocol.MaxBanEntries)
+                return new OidcMutationResult(false, $"Ban list is full (max {OidcNetProtocol.MaxBanEntries}).");
+
             string cleanReason = SanitizeText(reason, OidcNetProtocol.MaxAdminReasonUtf8Bytes);
-            string id = _identityBans.TryGetValue(target, out StoredBan? existing)
-                ? existing.Id : AllocateBanIdLocked();
+            string id = exists ? existing!.Id : AllocateBanIdLocked();
             _identityBans[target] = new StoredBan
             {
                 Id = id, Target = target, IsIpRule = false,
@@ -236,9 +239,12 @@ public sealed class OidcAccessStore
             if (GetRoleLocked(actorCanonicalId) < OidcRole.Admin)
                 return new OidcMutationResult(false, "Permission denied: admin role required.");
 
+            bool exists = _ipBans.TryGetValue(rule.Canonical, out StoredBan? existing);
+            if (!exists && _identityBans.Count + _ipBans.Count >= OidcNetProtocol.MaxBanEntries)
+                return new OidcMutationResult(false, $"Ban list is full (max {OidcNetProtocol.MaxBanEntries}).");
+
             string cleanReason = SanitizeText(reason, OidcNetProtocol.MaxAdminReasonUtf8Bytes);
-            string id = _ipBans.TryGetValue(rule.Canonical, out StoredBan? existing)
-                ? existing.Id : AllocateBanIdLocked();
+            string id = exists ? existing!.Id : AllocateBanIdLocked();
             _ipBans[rule.Canonical] = new StoredBan
             {
                 Id = id, Target = rule.Canonical, IsIpRule = true, IpRule = rule,
@@ -306,6 +312,9 @@ public sealed class OidcAccessStore
                 return new OidcMutationResult(false, "Permission denied: admin role required.");
             if (IsValidCanonicalId(trimmed))
             {
+                if (!_allowlistIdentities.Contains(trimmed)
+                    && _allowlistIdentities.Count + _allowlistEmails.Count >= OidcNetProtocol.MaxAllowlistEntries)
+                    return new OidcMutationResult(false, $"Allowlist is full (max {OidcNetProtocol.MaxAllowlistEntries}).");
                 bool added = _allowlistIdentities.Add(trimmed);
                 if (added) AppendAuditLocked(actorCanonicalId, "allowlist_add", trimmed, "canonical id");
                 return new OidcMutationResult(true,
@@ -314,6 +323,9 @@ public sealed class OidcAccessStore
 
             if (TryNormalizeEmail(trimmed, out string email))
             {
+                if (!_allowlistEmails.Contains(email)
+                    && _allowlistIdentities.Count + _allowlistEmails.Count >= OidcNetProtocol.MaxAllowlistEntries)
+                    return new OidcMutationResult(false, $"Allowlist is full (max {OidcNetProtocol.MaxAllowlistEntries}).");
                 bool added = _allowlistEmails.Add(email);
                 if (added) AppendAuditLocked(actorCanonicalId, "allowlist_add", email, "email");
                 return new OidcMutationResult(true,
@@ -411,14 +423,25 @@ public sealed class OidcAccessStore
     public OidcAdminStatePacket BuildAdminStatePacket(
         OidcRole callerRole, string statusMessage, IReadOnlyList<OidcAdminPeerEntry>? connectedPeers)
     {
+        string safeStatus = SanitizeText(statusMessage, OidcNetProtocol.MaxStatusMessageUtf8Bytes);
         if (callerRole < OidcRole.Admin)
             return new OidcAdminStatePacket(
-                callerRole, WhitelistEnabled, statusMessage ?? string.Empty,
+                callerRole, WhitelistEnabled, safeStatus,
                 Array.Empty<OidcAdminPeerEntry>(), Array.Empty<string>(), Array.Empty<OidcAdminBanEntry>());
 
         return new OidcAdminStatePacket(
-            callerRole, WhitelistEnabled, statusMessage ?? string.Empty,
-            connectedPeers ?? Array.Empty<OidcAdminPeerEntry>(), GetAllowlistEntries(), GetBanEntries());
+            callerRole, WhitelistEnabled, safeStatus,
+            CapList(connectedPeers ?? Array.Empty<OidcAdminPeerEntry>(), OidcNetProtocol.MaxRosterEntries),
+            CapList(GetAllowlistEntries(), OidcNetProtocol.MaxAllowlistEntries),
+            CapList(GetBanEntries(), OidcNetProtocol.MaxBanEntries));
+    }
+
+    private static IReadOnlyList<T> CapList<T>(IReadOnlyList<T> items, int max)
+    {
+        if (items.Count <= max) return items;
+        var capped = new T[max];
+        for (int i = 0; i < max; i++) capped[i] = items[i];
+        return capped;
     }
 
     public bool Load(string path)
@@ -511,6 +534,7 @@ public sealed class OidcAccessStore
                 TrimAuditLocked();
             }
 
+            if (HasOwnerLocked()) _bootstrapOwnerEmail = null;
             return true;
         }
     }

@@ -420,4 +420,126 @@ public sealed class OidcClientAuthTests
             if (Directory.Exists(tempRoot)) Directory.Delete(tempRoot, recursive: true);
         }
     }
+
+    private sealed class StubHttpHandler : HttpMessageHandler
+    {
+        private readonly Func<HttpRequestMessage, HttpResponseMessage> _fn;
+        public StubHttpHandler(Func<HttpRequestMessage, HttpResponseMessage> fn) => _fn = fn;
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage req, CancellationToken ct) =>
+            Task.FromResult(_fn(req));
+    }
+
+    [Fact]
+    public async Task SecurityHardening_RejectsUnsafeSchemesMissingNonceMalformedJsonAndBadPercentEscapes()
+    {
+        OidcPkcePair pkce = OidcPkcePair.Generate();
+
+        // Unsafe authorization endpoint schemes rejected before OS.ShellOpen can ever be invoked.
+        foreach (string badAuth in new[] { "file:///etc/passwd", "javascript:alert(1)", "http://evil.example/auth" })
+        {
+            var badCfg = new OidcClientProviderConfig("custom", "Bad", "https://idp.example", ClientId,
+                AuthorizationEndpoint: badAuth, TokenEndpoint: "https://idp.example/token");
+            OidcAuthException ex = Assert.Throws<OidcAuthException>(() =>
+                OidcLoopbackLogin.BuildAuthorizationUrl(badCfg, "http://127.0.0.1:12345/callback", pkce));
+            Assert.Equal("invalid_endpoint", ex.ErrorCode);
+        }
+
+        // Unsafe verification_uri / verification_uri_complete rejected in StartDeviceAuthorizationAsync.
+        var devCfg = new OidcClientProviderConfig("custom", "Dev", "https://idp.example", ClientId,
+            AuthorizationEndpoint: "https://idp.example/auth",
+            TokenEndpoint: "https://idp.example/token",
+            DeviceAuthorizationEndpoint: "https://idp.example/device");
+        using (var badVerifyHttp = new HttpClient(new StubHttpHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent(
+                """{"device_code":"d1","user_code":"U1","verification_uri":"file:///tmp/evil"}""",
+                Encoding.UTF8, "application/json"),
+        })))
+        {
+            OidcAuthException ex = await Assert.ThrowsAsync<OidcAuthException>(() =>
+                OidcLoopbackLogin.StartDeviceAuthorizationAsync(devCfg, badVerifyHttp));
+            Assert.Equal("device_auth_invalid", ex.ErrorCode);
+        }
+
+        using (var badCompleteHttp = new HttpClient(new StubHttpHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent(
+                """{"device_code":"d1","user_code":"U1","verification_uri":"https://idp.example/v","verification_uri_complete":"cmd://evil"}""",
+                Encoding.UTF8, "application/json"),
+        })))
+        {
+            OidcAuthException ex = await Assert.ThrowsAsync<OidcAuthException>(() =>
+                OidcLoopbackLogin.StartDeviceAuthorizationAsync(devCfg, badCompleteHttp));
+            Assert.Equal("device_auth_invalid", ex.ErrorCode);
+        }
+
+        // Missing nonce in ID token during auth-code exchange must fail with nonce_mismatch (OIDC Core §3.1.3.7).
+        using var keys = new OidcTestHelper();
+        string jwtWithoutNonce = keys.SignRs256(OidcTestHelper.CreateStandardClaims(
+            "https://idp.example", "u-1", ClientId, new DateTimeOffset(2026, 12, 26, 12, 0, 0, TimeSpan.Zero)));
+        using (var noNonceHttp = new HttpClient(new StubHttpHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent(
+                JsonSerializer.Serialize(new { id_token = jwtWithoutNonce, expires_in = 3600 }),
+                Encoding.UTF8, "application/json"),
+        })))
+        {
+            OidcAuthException ex = await Assert.ThrowsAsync<OidcAuthException>(() =>
+                OidcLoopbackLogin.ExchangeManualRedirectCodeAsync(
+                    devCfg, "auth-code-1", pkce, "http://127.0.0.1:1/callback", noNonceHttp));
+            Assert.Equal("nonce_mismatch", ex.ErrorCode);
+        }
+
+        // Malformed JSON and non-object JSON in discovery/token responses wrap cleanly into OidcAuthException.
+        var discCfg = OidcClientProviderConfig.Custom("https://idp.example", ClientId);
+        using (var badJsonHttp = new HttpClient(new StubHttpHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent("not-json", Encoding.UTF8, "application/json"),
+        })))
+        {
+            OidcAuthException discEx = await Assert.ThrowsAsync<OidcAuthException>(() =>
+                OidcLoopbackLogin.ResolveEndpointsAsync(discCfg, badJsonHttp));
+            Assert.Equal("discovery_invalid", discEx.ErrorCode);
+
+            OidcAuthException tokEx = await Assert.ThrowsAsync<OidcAuthException>(() =>
+                OidcLoopbackLogin.ExchangeManualRedirectCodeAsync(
+                    devCfg, "auth-code-1", pkce, "http://127.0.0.1:1/callback", badJsonHttp));
+            Assert.Equal("invalid_token_response", tokEx.ErrorCode);
+        }
+
+        // Malformed % escape in manual redirect query string throws OidcAuthException (not UriFormatException).
+        OidcAuthException pctEx = await Assert.ThrowsAsync<OidcAuthException>(() =>
+            OidcLoopbackLogin.ExchangeManualRedirectCodeAsync(
+                devCfg, "http://127.0.0.1:1/callback?code=%ZZ&state=abc", pkce, "http://127.0.0.1:1/callback"));
+        Assert.Equal("malformed_redirect", pctEx.ErrorCode);
+
+        // Raw malformed % escape sent over TCP to loopback LoginAsync responds HTTP 400 cleanly and throws malformed_callback.
+        using var idp = new MockOidcServer(keys);
+        OidcClientProviderConfig loopCfg = OidcClientProviderConfig.Custom(idp.BaseUrl, ClientId, "Mock IdP");
+        using var browserHttp = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false });
+        string rawStatusLine = string.Empty;
+        OidcAuthException cbEx = await Assert.ThrowsAsync<OidcAuthException>(() =>
+            OidcLoopbackLogin.LoginAsync(
+                loopCfg,
+                openBrowser: authUrl =>
+                {
+                    _ = Task.Run(async () =>
+                    {
+                        using HttpResponseMessage authResp = await browserHttp.GetAsync(authUrl);
+                        Uri redirect = authResp.Headers.Location!;
+                        using var tcp = new TcpClient();
+                        await tcp.ConnectAsync(IPAddress.Loopback, redirect.Port);
+                        using NetworkStream ns = tcp.GetStream();
+                        byte[] rawReq = Encoding.ASCII.GetBytes(
+                            $"GET /callback?code=%ZZ&state=abc HTTP/1.1\r\nHost: 127.0.0.1:{redirect.Port}\r\nConnection: close\r\n\r\n");
+                        await ns.WriteAsync(rawReq);
+                        using var reader = new StreamReader(ns, Encoding.ASCII);
+                        rawStatusLine = await reader.ReadLineAsync() ?? string.Empty;
+                    });
+                },
+                timeout: TimeSpan.FromSeconds(10),
+                utcNow: () => idp.Clock));
+        Assert.Equal("malformed_callback", cbEx.ErrorCode);
+        Assert.Contains("400", rawStatusLine);
+    }
 }
