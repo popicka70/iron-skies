@@ -1,0 +1,98 @@
+base = "8afe669ef3fcaa664548f08ded61b07b638de106353fde9b9beb031dd3f4fe08"
+base_size = 18656665
+remove = ["ExteriorWell"]
+
+[materials]
+tyre = [0.05, 0.05, 0.05]
+fairing = [0.70, 0.72, 0.73]
+
+# The belly skin of the model lies double from y = 3.2 to 4.0, the inner one inside out. Under the cockpit opening the builder leaves such a
+# strip standing in the bay: take both skins away there, and one patch closes the belly for the doors.
+[[clean]]
+object = "ExteriorSkin"
+box = [0.0, 0.40, 3.90, 4.00, -1.66, -1.60]
+
+[[heal]]
+name = "nose bay"
+outline = [[-0.50, 3.34], [0.50, 3.34], [0.50, 4.24], [-0.50, 4.24]]
+donor = [0.0, 0.0]
+mirror = false
+range = [-1.80, -1.50]
+step = 0.10
+
+# Main legs swing outward by 91 degrees and lie flat in the wing, without doors; half of the tyre stays below the skin. Shapes from the
+# photo of 44-44175 at Pima (Commons, 8212322233): strut at the tail of the inner nacelle, arm of the wheel on the outboard side, straight side
+# brace from the strut out into the slot, rods from the trunnion tube to the collar. Stowed brace and jack: Pilot Training Manual, p. 128.
+# The wing of the model sits about 0.15 m higher over the belly than on AN 01-5E-3; the wheels stand between the two heights.
+[main]
+pivot = [4.0, -0.70, 0.98]
+wheel = [3.905, -0.70, -1.59]
+stowed = [6.571, -0.70, 0.93]
+window = [0.30, 0.98]                 # the nose wheel goes first (restrictor in the main line, manual p. 127)
+node = [{ name = "GearOleo", pivot = [4.0, -0.70, -0.50], dir = [0, 0, 1], oleo = 0.30 }]
+tyre = { dia = 1.42, width = 0.43, rim = 0.72, style = "holes:12", tread = "ribs", seg = 26 }
+part = [
+  { kind = "tube", a = [4.0, -0.97, 0.98], b = [4.0, -0.21, 0.98], r = 0.050 },
+  { kind = "oleo", low_on = "GearOleo", a = [4.0, -0.70, 0.98], b = [4.0, -0.70, -0.60], r = 0.082, stroke = 0.30, split = 0.86 },
+  { kind = "tube", a = [4.0, -0.24, 0.96], b = [4.0, -0.63, -0.40], r = 0.032 },
+  { kind = "tube", a = [4.0, -0.87, 0.96], b = [4.0, -0.77, -0.40], r = 0.024 },
+  { kind = "tube", a = [4.0, -0.93, 0.98], b = [4.01, -0.93, 1.14], r = 0.030 },
+  { kind = "tube", a = [4.06, -0.70, -0.40], b = [4.18, -0.70, -0.40], r = 0.034 },
+  { kind = "tube", on = "GearOleo", a = [4.0, -0.70, -0.52], b = [4.12, -0.70, -0.74], r = [0.080, 0.062] },
+  { kind = "tube", on = "GearOleo", a = [4.12, -0.70, -0.72], b = [4.17, -0.70, -1.02], r = [0.062, 0.042] },
+  { kind = "tube", on = "GearOleo", a = [4.17, -0.70, -1.00], b = [4.17, -0.70, -1.65], r = 0.042 },
+  { kind = "tube", on = "GearOleo", a = [4.19, -0.70, -1.59], b = [3.80, -0.70, -1.59], r = 0.045 },
+  # fairing behind the wheel (AN 01-5E-3, plan view)
+  { kind = "plate", on = "airframe", mat = "fairing", points = [[5.814, -0.700, 0.987], [5.835, -0.939, 0.987], [5.851, -0.934, 0.924]], thickness = 0.005 },
+  { kind = "plate", on = "airframe", mat = "fairing", points = [[5.835, -0.939, 0.987], [5.936, -1.161, 0.987], [5.959, -1.145, 0.890]], thickness = 0.005 },
+  { kind = "plate", on = "airframe", mat = "fairing", points = [[5.835, -0.939, 0.987], [5.959, -1.145, 0.890], [5.851, -0.934, 0.924]], thickness = 0.005 },
+  { kind = "plate", on = "airframe", mat = "fairing", points = [[5.936, -1.161, 0.987], [6.105, -1.342, 0.991], [6.126, -1.312, 0.869]], thickness = 0.005 },
+  { kind = "plate", on = "airframe", mat = "fairing", points = [[5.936, -1.161, 0.987], [6.126, -1.312, 0.869], [5.959, -1.145, 0.890]], thickness = 0.005 },
+  { kind = "plate", on = "airframe", mat = "fairing", points = [[6.105, -1.342, 0.991], [6.324, -1.459, 1.006], [6.337, -1.420, 0.869]], thickness = 0.005 },
+  { kind = "plate", on = "airframe", mat = "fairing", points = [[6.105, -1.342, 0.991], [6.337, -1.420, 0.869], [6.126, -1.312, 0.869]], thickness = 0.005 },
+  { kind = "plate", on = "airframe", mat = "fairing", points = [[6.324, -1.459, 1.006], [6.571, -1.500, 1.016], [6.571, -1.457, 0.874]], thickness = 0.005 },
+  { kind = "plate", on = "airframe", mat = "fairing", points = [[6.324, -1.459, 1.006], [6.571, -1.457, 0.874], [6.337, -1.420, 0.869]], thickness = 0.005 },
+  { kind = "plate", on = "airframe", mat = "fairing", points = [[6.571, -1.500, 1.016], [6.818, -1.459, 1.019], [6.805, -1.420, 0.882]], thickness = 0.005 },
+  { kind = "plate", on = "airframe", mat = "fairing", points = [[6.571, -1.500, 1.016], [6.805, -1.420, 0.882], [6.571, -1.457, 0.874]], thickness = 0.005 },
+  { kind = "plate", on = "airframe", mat = "fairing", points = [[6.818, -1.459, 1.019], [7.037, -1.342, 1.016], [7.016, -1.312, 0.894]], thickness = 0.005 },
+  { kind = "plate", on = "airframe", mat = "fairing", points = [[6.818, -1.459, 1.019], [7.016, -1.312, 0.894], [6.805, -1.420, 0.882]], thickness = 0.005 },
+  { kind = "plate", on = "airframe", mat = "fairing", points = [[7.037, -1.342, 1.016], [7.206, -1.161, 1.008], [7.183, -1.145, 0.911]], thickness = 0.005 },
+  { kind = "plate", on = "airframe", mat = "fairing", points = [[7.037, -1.342, 1.016], [7.183, -1.145, 0.911], [7.016, -1.312, 0.894]], thickness = 0.005 },
+  { kind = "plate", on = "airframe", mat = "fairing", points = [[7.206, -1.161, 1.008], [7.307, -0.939, 0.996], [7.291, -0.934, 0.933]], thickness = 0.005 },
+  { kind = "plate", on = "airframe", mat = "fairing", points = [[7.206, -1.161, 1.008], [7.291, -0.934, 0.933], [7.183, -1.145, 0.911]], thickness = 0.005 },
+  { kind = "plate", on = "airframe", mat = "fairing", points = [[7.307, -0.939, 0.996], [7.328, -0.700, 0.970], [7.291, -0.934, 0.933]], thickness = 0.005 },
+]
+link = [
+  { name = "GearBrace", kind = "fold", a = [5.377, -0.70, 1.225], b = [4.18, -0.70, -0.40], bend = [-1, 0, 0.6], r = 0.030 },
+  { name = "GearJack", kind = "slide", a = [4.95, -0.93, 1.12], b = [4.01, -0.93, 1.14], r = 0.032 },
+  { name = "GearScissor", kind = "fold", from = "GearMain", on = "GearOleo", a = [4.0, -0.60, -0.34], b = [4.0, -0.62, -0.62], knee = [4.0, -0.48, -0.49], bend = [0, 1, 0], width = 0.10, r = 0.016 },
+]
+well = [{ outline = [[3.900, -1.000], [3.900, -0.180], [4.120, -0.180], [5.200, -0.440], [5.836, -0.540], [5.926, -0.314], [6.083, -0.128], [6.292, -0.002], [6.529, 0.051], [6.771, 0.025], [6.993, -0.077], [7.169, -0.245], [7.284, -0.460], [7.323, -0.700], [7.284, -0.940], [7.169, -1.155], [6.993, -1.323], [6.771, -1.425], [6.529, -1.451], [6.292, -1.398], [6.083, -1.272], [5.926, -1.086], [5.836, -0.860], [5.100, -0.860], [5.100, -1.000]], depth = 0.50, range = [0.80, 1.06], ribs = 0.9 }]
+
+# The V frame of the strut turns about a tube close to the belly, 0.5 m ahead of the strut (manual p. 128): the wheel goes up and only a little aft.
+# Doors from the photos of 44-44052: from 0.67 m ahead to 0.67 m behind the axle, open and flared outward on the ground.
+[third]
+pivot = [0, 4.68, -1.465]
+wheel = [0, 4.18, -1.965]
+stowed = [0, 4.101, -1.059]
+window = [0.02, 0.42]
+node = [{ name = "GearNoseOleo", pivot = [0, 4.195, -1.10], dir = [0, 0, 1], oleo = 0.22 }]
+tyre = { dia = 0.91, width = 0.30, rim = 0.50, style = "spokes:6", tread = "smooth", seg = 24 }
+part = [
+  { kind = "tube", a = [-0.27, 4.68, -1.465], b = [0.27, 4.68, -1.465], r = 0.034 },
+  { kind = "oleo", low_on = "GearNoseOleo", a = [0, 4.20, -0.805], b = [0, 4.19, -1.44], r = 0.060, stroke = 0.20, split = 0.55 },
+  { kind = "tube", a = [-0.25, 4.68, -1.465], b = [-0.04, 4.22, -0.86], r = 0.022 },
+  { kind = "tube", a = [0.25, 4.68, -1.465], b = [0.04, 4.22, -0.86], r = 0.022 },
+  { kind = "tube", a = [-0.25, 4.68, -1.465], b = [-0.04, 4.22, -1.12], r = 0.022 },
+  { kind = "tube", a = [0.25, 4.68, -1.465], b = [0.04, 4.22, -1.12], r = 0.022 },
+  { kind = "tube", on = "GearNoseOleo", a = [0.05, 4.19, -1.43], b = [-0.215, 4.19, -1.45], r = 0.038 },
+  { kind = "tube", on = "GearNoseOleo", a = [-0.205, 4.19, -1.43], b = [-0.205, 4.18, -2.01], r = 0.036 },
+  { kind = "tube", on = "GearNoseOleo", a = [-0.215, 4.18, -1.965], b = [0.0, 4.18, -1.965], r = 0.036 },
+]
+link = [
+  { name = "GearNoseDrag", kind = "fold", a = [0, 4.95, -0.75], b = [0, 4.22, -0.84], bend = [0, 0, 1], r = 0.024 },
+  { name = "GearNoseJack", kind = "slide", a = [0.12, 4.95, -0.80], b = [0.12, 4.50, -1.40], r = 0.028 },
+  { name = "GearNoseScissor", kind = "fold", from = "GearMain", on = "GearNoseOleo", a = [0, 4.13, -1.08], b = [0, 4.13, -1.40], knee = [0, 3.93, -1.24], bend = [0, -1, 0], width = 0.10, r = 0.014 },
+]
+well = [{ outline = [[-0.36, 3.50], [0.36, 3.50], [0.36, 4.85], [-0.36, 4.85]], depth = 1.15, ribs = 0.9 }]
+door = [{ name = "GearNoseDoor", pair = true, outline = [[0.0, 3.50], [0.36, 3.50], [0.36, 4.85], [0.0, 4.85]], hinge = [[0.36, 3.56], [0.36, 4.79]], open = 122, keys = [[0, 1], [0.42, 1], [0.54, 0]] }]

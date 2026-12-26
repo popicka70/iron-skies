@@ -667,6 +667,64 @@ def clean(spec: dict) -> None:
         delete_faces(o, gone)
 
 
+def shift(spec: dict) -> None:
+    """Move a group to its real place: engines, nacelles or a wing. Runs before ``[[reshape]]``.
+
+    Named objects move with their children. Of every other mesh each loose part moves that lies completely in the box and reaches
+    ``reach`` metres from the centre line. Both sides; the first number of ``delta`` is outboard.
+    """
+    for r in spec.get("shift", ()):
+        dx, dy, dz = r["delta"]
+        whole = set()
+        for name in r.get("objects", ()):
+            o = bpy.data.objects.get(name)
+            if o is None:
+                fail(f"shift: no object {name}")
+            whole |= {o, *o.children_recursive}
+            s = 1 if sum((o.matrix_world @ Vector(c)).x for c in o.bound_box) > 0 else -1
+            if o.type == "EMPTY":
+                s = 1 if o.matrix_world.translation.x > 0 else -1
+            o.matrix_world = Matrix.Translation((s * dx, dy, dz)) @ o.matrix_world
+        bpy.context.view_layer.update()
+        x0, x1, y0, y1, z0, z1 = r.get("box", (1, 0, 0, 0, 0, 0))
+        reach, count = r.get("reach", 0.0), 0
+        for o in bpy.data.objects:
+            if x1 < x0 or o.type != "MESH" or o in whole or is_gear(o) or o.name in r.get("keep", ()) or any(c.name.upper() == "COCKPIT" for c in o.users_collection):
+                continue
+            m, back = o.matrix_world.copy(), o.matrix_world.inverted()
+            co = [m @ v.co for v in o.data.vertices]
+            # Vertices are split at seams: join them by place.
+            group, first = list(range(len(co))), {}
+
+            def root(i: int) -> int:
+                while group[i] != i:
+                    group[i] = group[group[i]]
+                    i = group[i]
+                return i
+
+            for i, p in enumerate(co):
+                k = tuple(round(c * 5000) for c in p)
+                group[root(i)] = root(first.setdefault(k, i))
+            for e in o.data.edges:
+                a, b = e.vertices
+                group[root(a)] = root(b)
+            parts: dict[int, list[int]] = {}
+            for i in range(len(co)):
+                parts.setdefault(root(i), []).append(i)
+            for idx in parts.values():
+                q = [co[i] for i in idx]
+                if max(abs(p.x) for p in q) < reach or not all(x0 <= abs(p.x) <= x1 and y0 <= p.y <= y1 and z0 <= p.z <= z1 for p in q):
+                    continue
+                s = 1 if sum(p.x for p in q) > 0 else -1
+                for i in idx:
+                    o.data.vertices[i].co = back @ (co[i] + Vector((s * dx, dy, dz)))
+                count += 1
+                if r.get("list"):
+                    print(f"[gear]   {o.name}: {len(idx)} vertices, y {min(p.y for p in q):.2f}..{max(p.y for p in q):.2f}")
+            o.data.update()
+        print(f"[gear] shift {r.get('name', '')}: {len(whole)} objects, {count} loose parts")
+
+
 def reshape(spec: dict) -> None:
     """Move the rings of a lofted body (a nacelle that is too short or too shallow for the real wheel) to their real places.
 
@@ -820,6 +878,7 @@ def main() -> None:
     work.mkdir(parents=True, exist_ok=True)
     open_base(aircraft, spec, work / f"{aircraft}.blend")
     bpy.context.view_layer.update()
+    shift(spec)
     reshape(spec)
     move(spec)
     slot(spec)

@@ -1,5 +1,7 @@
 aircraft = "p39q"
 [main]
+track_m = 3.35               # P-39D three-view
+tyre_diameter_m = 0.66       # Army-Navy index of aeronautical equipment
 retracts = true
 motion = "inward"
 well = "wing"
@@ -8,6 +10,8 @@ wheels_per_side = 1
 actuator = "electric"
 doors_on_leg = true
 [third]
+wheelbase_m = 2.96           # P-39D three-view
+tyre_diameter_m = 0.483      # same index
 kind = "nose"
 retracts = true
 motion = "aft"

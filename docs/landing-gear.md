@@ -68,6 +68,16 @@ object = "ExteriorDark"
 box = [x0, x1, y0, y1, z0, z1]
 materials = ["dark"]                  # optional
 
+[[shift]]                             # a group in the wrong place: engines with nacelles, or a wing; runs before reshape
+name = "nacelles"
+delta = [0, 0, -0.62]                 # outboard, nose, up
+objects = ["PropellerL", "PropellerR"]   # move as they are, with their children
+box = [x0, x1, y0, y1, z0, z1]        # |x|; loose parts that lie completely inside move, in every other mesh
+reach = 1.4                           # optional: only parts that reach this far from the centre line
+keep = ["ExteriorGlassClear"]         # optional: meshes that stay
+list = true                           # print what moves
+# The engines in aircraft.json, stores in loadouts.json and other places outside the model must follow by hand.
+
 [[reshape]]                           # an airframe without room for the real wheel: move the rings of a lofted nacelle
 name = "nacelle"
 x = 2.85                              # centre line of the nacelle, both sides
@@ -164,6 +174,9 @@ two halves on the centre line (draw the starboard one). Outlines of doors that m
   outline under `[third]`, 6 mm larger (Hurricane).
 - `[[clean]]` selects by the centre of a face: long faces of an old well need several boxes.
 - The audit does not see a wheel that cuts the wall of its well. Look at a view from above too.
+- A door cut across thin overlapping faces gets dark triangles: a `[[heal]]` over the sound skin with `donor = [0, 0]` first (P-39 wing joint).
+- A second inside-out skin under the belly gives false `poke`: `[[clean]]` the strip, then `[[heal]]` it (B-24).
+- A second `node` hangs on the leg unless it has `on = "<first node>"`; without it the wheel does not turn, and nothing warns.
 - An airframe can be wrong too (B-25 nacelle 1.4 m too short). Compare it with a drawing before you bend the gear to fit.
 
 ### A wheel that lies flat in a wing (learned on the P-51D)
