@@ -16,22 +16,62 @@ fi
 
 mode="${IRON_SKIES_MODE:-globe}"
 case "$mode" in
-  globe)
-    if ! ls "${IRON_SKIES_PACKS_DIR:-/packs}"/world-geodetic-heights.pck >/dev/null 2>&1; then
-      echo "error: globe mode needs the world packs in ${IRON_SKIES_PACKS_DIR:-/packs} (install-world-packs.sh --profile server)" >&2
-      exit 2
-    fi
-    set -- --globe "$@"
-    ;;
-  flat) ;;
+  globe|flat) ;;
   *) echo "error: IRON_SKIES_MODE must be 'globe' or 'flat', got '$mode'" >&2; exit 2 ;;
 esac
 
-[ -z "${IRON_SKIES_PASSWORD:-}" ] || set -- --password "$IRON_SKIES_PASSWORD" "$@"
+auth="${IRON_SKIES_AUTH:-}"
+case "$auth" in
+  ''|open|password) ;;
+  oidc|oidc-whitelist)
+    oidc_client_id="${IRON_SKIES_OIDC_CLIENT_ID:-}"
+    if [ -z "$(printf '%s' "$oidc_client_id" | tr -d ' \t\r\n')" ]; then
+      echo "error: IRON_SKIES_AUTH=$auth requires IRON_SKIES_OIDC_CLIENT_ID" >&2
+      exit 2
+    fi
+    ;;
+  *)
+    echo "error: IRON_SKIES_AUTH must be 'open', 'password', 'oidc', or 'oidc-whitelist', got '$auth'" >&2
+    exit 2
+    ;;
+esac
+
+if [ "$mode" = "globe" ]; then
+  if ! ls "${IRON_SKIES_PACKS_DIR:-/packs}"/world-geodetic-heights.pck >/dev/null 2>&1; then
+    echo "error: globe mode needs the world packs in ${IRON_SKIES_PACKS_DIR:-/packs} (install-world-packs.sh --profile server)" >&2
+    exit 2
+  fi
+  set -- --globe "$@"
+fi
+
+case "$auth" in
+  '')
+    [ -z "${IRON_SKIES_PASSWORD:-}" ] || set -- --password "$IRON_SKIES_PASSWORD" "$@"
+    ;;
+  open)
+    set -- --auth open "$@"
+    ;;
+  password)
+    [ -z "${IRON_SKIES_PASSWORD:-}" ] || set -- --password "$IRON_SKIES_PASSWORD" "$@"
+    set -- --auth password "$@"
+    ;;
+  oidc|oidc-whitelist)
+    access_file="${IRON_SKIES_ACCESS_FILE:-/data/oidc-access.json}"
+    set -- --access-file "$access_file" "$@"
+    [ -z "${IRON_SKIES_OWNER:-}" ] || set -- --oidc-owner "$IRON_SKIES_OWNER" "$@"
+    [ -z "${IRON_SKIES_OIDC_ISSUER:-}" ] || set -- --oidc-issuer "$IRON_SKIES_OIDC_ISSUER" "$@"
+    set -- --oidc-client-id "$oidc_client_id" "$@"
+    set -- --auth "$auth" "$@"
+    ;;
+esac
+
 [ -z "${IRON_SKIES_WEATHER:-}" ] || set -- --weather "$IRON_SKIES_WEATHER" "$@"
 unset IRON_SKIES_PASSWORD
 
+server_bin="${IRON_SKIES_SERVER_BIN:-}"
+[ -n "$server_bin" ] || server_bin="$(dirname -- "$0")/iron-skies-server.x86_64"
+
 # stdbuf: Godot block-buffers stdout without a terminal, so `docker logs` would lag.
-exec stdbuf -oL -eL "$(dirname -- "$0")/iron-skies-server.x86_64" --headless -- \
+exec stdbuf -oL -eL "$server_bin" --headless -- \
   --server --port "$port" --discovery-port 0 \
   --name "${IRON_SKIES_NAME:-Iron Skies}" "$@"

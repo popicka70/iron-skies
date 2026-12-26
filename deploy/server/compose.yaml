@@ -16,10 +16,16 @@ services:
       IRON_SKIES_MODE: ${IRON_SKIES_MODE:-globe}
       IRON_SKIES_PORT: ${IRON_SKIES_PORT:-7777}
       IRON_SKIES_NAME: ${IRON_SKIES_NAME:-Iron Skies}
+      IRON_SKIES_AUTH: ${IRON_SKIES_AUTH:-}
       IRON_SKIES_PASSWORD: ${IRON_SKIES_PASSWORD:-}
+      IRON_SKIES_OIDC_ISSUER: ${IRON_SKIES_OIDC_ISSUER:-}
+      IRON_SKIES_OIDC_CLIENT_ID: ${IRON_SKIES_OIDC_CLIENT_ID:-}
+      IRON_SKIES_OWNER: ${IRON_SKIES_OWNER:-}
+      IRON_SKIES_ACCESS_FILE: ${IRON_SKIES_ACCESS_FILE:-/data/oidc-access.json}
       IRON_SKIES_WEATHER: ${IRON_SKIES_WEATHER:-}
     volumes:
       - ../../packs:/packs:ro
+      - ${IRON_SKIES_DATA_DIR:-./data}:/data
     read_only: true
     tmpfs:
       - /tmp:size=128m,mode=1777
