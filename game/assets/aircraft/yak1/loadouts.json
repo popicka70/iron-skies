@@ -3,12 +3,12 @@
     {
       "name": "6x-rs82",
       "releaseMode": "pairs",
-      "source": "Early-war Yakovlev Yak-1 (1941-42 Moscow/Stalingrad) ground-attack fit: 6x 82 mm RS-82 unguided rockets on underwing RO-82 rails (3 per wing outboard of main gear bays).",
+      "source": "Early-war Yakovlev Yak-1 (1941-42 Moscow/Stalingrad) ground-attack fit: 6x 82 mm RS-82 unguided rockets on underwing RO-82 rails, three close together per wing with the rail front at the leading edge (measured on a wartime photograph; factory fit of series 43-65, October 1941 to May 1942).",
       "stations": [
         {
           "store": "rs-82",
           "count": 1,
-          "position": [0.15, -2.05, 0.60],
+          "position": [0.45, -2.45, 0.594],
           "internal": false,
           "rackStyle": "ro82-rail",
           "bayGroup": "external",
@@ -17,7 +17,7 @@
         {
           "store": "rs-82",
           "count": 1,
-          "position": [0.15, 2.05, 0.60],
+          "position": [0.45, 2.45, 0.594],
           "internal": false,
           "rackStyle": "ro82-rail",
           "bayGroup": "external",
@@ -26,7 +26,7 @@
         {
           "store": "rs-82",
           "count": 1,
-          "position": [0.15, -2.50, 0.54],
+          "position": [0.42, -2.65, 0.571],
           "internal": false,
           "rackStyle": "ro82-rail",
           "bayGroup": "external",
@@ -35,7 +35,7 @@
         {
           "store": "rs-82",
           "count": 1,
-          "position": [0.15, 2.50, 0.54],
+          "position": [0.42, 2.65, 0.571],
           "internal": false,
           "rackStyle": "ro82-rail",
           "bayGroup": "external",
@@ -44,7 +44,7 @@
         {
           "store": "rs-82",
           "count": 1,
-          "position": [0.15, -2.95, 0.48],
+          "position": [0.39, -2.85, 0.548],
           "internal": false,
           "rackStyle": "ro82-rail",
           "bayGroup": "external",
@@ -53,7 +53,7 @@
         {
           "store": "rs-82",
           "count": 1,
-          "position": [0.15, 2.95, 0.48],
+          "position": [0.39, 2.85, 0.548],
           "internal": false,
           "rackStyle": "ro82-rail",
           "bayGroup": "external",
@@ -64,12 +64,12 @@
     {
       "name": "2x-fab50sv",
       "releaseMode": "pairs",
-      "source": "Yakovlev Yak-1 fighter-bomber fit: 2x 50 kg FAB-50sv HE bombs on underwing DZ-40 bomb racks (100 kg).",
+      "source": "Yakovlev Yak-1 fighter-bomber fit: 2x 50 kg FAB-50sv HE bombs on underwing bomb holders (100 kg). Holders fitted on new Yak-1s from spring 1942, GKO resolution 1663 of 26 April 1942; rack type not known.",
       "stations": [
         {
           "store": "fab-50sv",
           "count": 1,
-          "position": [0.15, -1.95, 0.64],
+          "position": [0.15, -2.10, 0.65],
           "internal": false,
           "rackStyle": "vvs-der",
           "bayGroup": "external",
@@ -78,7 +78,7 @@
         {
           "store": "fab-50sv",
           "count": 1,
-          "position": [0.15, 1.95, 0.64],
+          "position": [0.15, 2.10, 0.65],
           "internal": false,
           "rackStyle": "vvs-der",
           "bayGroup": "external",
@@ -89,12 +89,12 @@
     {
       "name": "2x-fab100",
       "releaseMode": "pairs",
-      "source": "Yakovlev Yak-1 heavy strike fit: 2x 100 kg FAB-100 HE bombs on underwing DZ-40 bomb racks (200 kg).",
+      "source": "Yakovlev Yak-1 heavy strike fit: 2x 100 kg FAB-100 HE bombs on underwing bomb holders (200 kg). Holders fitted on new Yak-1s from spring 1942, GKO resolution 1663 of 26 April 1942; rack type not known.",
       "stations": [
         {
           "store": "fab-100",
           "count": 1,
-          "position": [0.15, -1.95, 0.68],
+          "position": [0.15, -2.10, 0.68],
           "internal": false,
           "rackStyle": "vvs-der",
           "bayGroup": "external",
@@ -103,7 +103,7 @@
         {
           "store": "fab-100",
           "count": 1,
-          "position": [0.15, 1.95, 0.68],
+          "position": [0.15, 2.10, 0.68],
           "internal": false,
           "rackStyle": "vvs-der",
           "bayGroup": "external",
