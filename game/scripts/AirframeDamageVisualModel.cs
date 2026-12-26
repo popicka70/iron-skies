@@ -1,4 +1,6 @@
 using System;
+using System.IO;
+using System.Text.Json;
 using IronSkies.FlightModel.Aircraft;
 using IronSkies.FlightModel.Math;
 
@@ -58,6 +60,47 @@ public static class AirframeDamageVisualModel
         if (bounds.TailShape.X > 0.0f) return bounds.TailShape.X;
         float innerAbs = MathF.Max(0.25f, MathF.Max(MathF.Abs(bounds.WingCutX.X), MathF.Abs(bounds.WingCutX.Z)));
         return Math.Clamp(innerAbs * 0.55f, 0.22f, 0.85f);
+    }
+
+    /// <summary>An aerial wire in Godot model space: it is lost with the part its <paramref name="End"/> is fixed to.</summary>
+    public readonly record struct AerialWire(Vec3F End, Vec3F[] Path);
+
+    public const int MaxWireSegments = 8;
+
+    /// <summary>Reads the <c>wires</c> of <c>damage.json</c> (body axes, written by <c>build_hit_volumes.py</c>).</summary>
+    public static AerialWire[] ParseAerialWires(string? damageJson)
+    {
+        if (string.IsNullOrWhiteSpace(damageJson)) return [];
+        using JsonDocument doc = JsonDocument.Parse(damageJson);
+        if (!doc.RootElement.TryGetProperty("wires", out JsonElement rows)) return [];
+        var wires = new AerialWire[rows.GetArrayLength()];
+        int next = 0, segments = 0;
+        foreach (JsonElement row in rows.EnumerateArray())
+        {
+            JsonElement points = row.GetProperty("path");
+            var path = new Vec3F[points.GetArrayLength()];
+            for (int i = 0; i < path.Length; i++) path[i] = ReadBodyPoint(points[i]);
+            segments += path.Length - 1;
+            wires[next++] = new AerialWire(ReadBodyPoint(row.GetProperty("end")), path);
+        }
+        if (segments > MaxWireSegments) throw new InvalidDataException($"damage.json: more than {MaxWireSegments} wire segments");
+        return wires;
+    }
+
+    private static Vec3F ReadBodyPoint(JsonElement p) =>
+        BodyToGodot(new Vec3(p[0].GetDouble(), p[1].GetDouble(), p[2].GetDouble()));
+
+    /// <summary>Writes both ends of each segment of the lost wires; returns the number of segments.</summary>
+    public static int FillLostWires(
+        ReadOnlySpan<AerialWire> wires, uint detachedMask, in FractureBounds bounds, Span<Vec3F> from, Span<Vec3F> to)
+    {
+        int count = 0;
+        foreach (AerialWire wire in wires)
+        {
+            if (!IsPointDetached(wire.End.X, wire.End.Y, wire.End.Z, detachedMask, in bounds)) continue;
+            for (int i = 1; i < wire.Path.Length && count < from.Length; i++) (from[count], to[count++]) = (wire.Path[i - 1], wire.Path[i]);
+        }
+        return count;
     }
 
     /// <summary>True when the point is on a panel that has broken off: the cuts of <c>airframe_damaged.gdshader</c>.</summary>
@@ -298,14 +341,14 @@ public static class AirframeDamageVisualModel
         // Only skin near the panel: an engine cowling or the other tail surface can cross the same plane.
         float reachWide = size[wide], reachThin = MathF.Max(size[thin] * 1.5f, 0.45f);
         float wideMin = float.MaxValue, wideMax = float.MinValue;
-        Span<float> at = stackalloc float[3], low = stackalloc float[3], high = stackalloc float[3];
+        const int Slices = 24;
+        Span<float> at = stackalloc float[Slices], low = stackalloc float[Slices], high = stackalloc float[Slices];
         for (int pass = 0; pass < 2; pass++)
         {
             if (pass == 1)
             {
                 if (wideMax - wideMin < 0.25f) return stub;
-                float mid = 0.5f * (wideMin + wideMax), reach = 0.32f * (wideMax - wideMin);
-                (at[0], at[1], at[2]) = (mid - reach, mid, mid + reach);
+                for (int k = 0; k < Slices; k++) at[k] = wideMin + (k + 0.5f) / Slices * (wideMax - wideMin);
                 low.Fill(float.MaxValue);
                 high.Fill(float.MinValue);
             }
@@ -338,7 +381,7 @@ public static class AirframeDamageVisualModel
                     continue;
                 }
 
-                for (int k = 0; k < 3; k++)
+                for (int k = 0; k < Slices; k++)
                 {
                     if (w0 < at[k] == w1 < at[k]) continue;
                     float h = h0 + (at[k] - w0) / (w1 - w0) * (h1 - h0);
@@ -348,13 +391,24 @@ public static class AirframeDamageVisualModel
             }
         }
 
-        // The box must stay inside at both ends and in the middle.
-        float bottom = MathF.Max(low[0], MathF.Max(low[1], low[2])), top = MathF.Min(high[0], MathF.Min(high[1], high[2]));
-        if (!(top - bottom > 0.02f)) return stub;
-        center[wide] = at[1];
-        size[wide] = at[2] - at[0];
-        center[thin] = 0.5f * (bottom + top);
-        size[thin] = 0.90f * (top - bottom);
+        // The largest rectangle inside the section. A wire or mast beside the body only adds slices without area.
+        float best = 0.0f;
+        for (int i = 0; i < Slices; i++)
+        {
+            float bottom = float.MinValue, top = float.MaxValue;
+            for (int j = i; j < Slices; j++)
+            {
+                bottom = MathF.Max(bottom, low[j]);
+                top = MathF.Min(top, high[j]);
+                if (!(top - bottom > 0.02f)) break;
+                if ((at[j] - at[i]) * (top - bottom) <= best) continue;
+                best = (at[j] - at[i]) * (top - bottom);
+                (center[wide], size[wide]) = (0.5f * (at[i] + at[j]), 0.94f * (at[j] - at[i]));
+                (center[thin], size[thin]) = (0.5f * (bottom + top), 0.94f * (top - bottom));
+            }
+        }
+
+        if (best <= 0.0f) return stub;
         return stub with
         {
             CenterGodot = new Vec3F(center[0], center[1], center[2]),

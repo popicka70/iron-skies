@@ -15,7 +15,8 @@ public sealed partial class AircraftVisual : Node3D
     private static readonly StringName DmgHasRoughnessTex = "has_roughness_tex", DmgHasMetallicTex = "has_metallic_tex";
     private static readonly StringName DmgDetachedMask = "detached_mask", DmgWingCutX = "wing_cut_x";
     private static readonly StringName DmgTailCutZY = "tail_cut_zy", DmgDamageScorch = "damage_scorch", DmgPanelDamage = "panel_damage", DmgTailShape = "tail_shape", DmgBoomX = "boom_x", DmgMeshOrigin = "mesh_origin", DmgMeshRotation = "mesh_rotation",
-        GlassLostBehindZ = "lost_behind_z";
+        GlassLostBehindZ = "lost_behind_z", DmgLostWireCount = "lost_wire_count", DmgLostWireFrom = "lost_wire_from",
+        DmgLostWireTo = "lost_wire_to";
     private static readonly StringName ReflectorParam = "reflector";
 
     private static readonly Dictionary<string, AirframeHitboxLayout> s_remoteHitboxCache = new(StringComparer.Ordinal);
@@ -445,13 +446,37 @@ public sealed partial class AircraftVisual : Node3D
         Vector4 tailShape = new(u.TailShape.X, u.TailShape.Y, u.TailShape.Z, u.TailShape.W);
         Vector4 scorch = new(u.DamageScorch.X, u.DamageScorch.Y, u.DamageScorch.Z, u.DamageScorch.W);
         Vector4 panel = new(u.PanelDamage.X, u.PanelDamage.Y, u.PanelDamage.Z, u.PanelDamage.W);
+        (Vector3[] wireFrom, Vector3[] wireTo, int wires) = LostWires(u.DetachedMask);
         for (int i = 0; i < _damageMaterials.Count; i++)
         {
             ShaderMaterial mat = _damageMaterials[i];
+            mat.SetShaderParameter(DmgLostWireCount, wires);
+            if (wires > 0) { mat.SetShaderParameter(DmgLostWireFrom, wireFrom); mat.SetShaderParameter(DmgLostWireTo, wireTo); }
             mat.SetShaderParameter(DmgDetachedMask, u.DetachedMask); mat.SetShaderParameter(DmgWingCutX, wingCut);
             mat.SetShaderParameter(DmgTailCutZY, tailCut); mat.SetShaderParameter(DmgDamageScorch, scorch); mat.SetShaderParameter(DmgPanelDamage, panel);
             mat.SetShaderParameter(DmgTailShape, tailShape); mat.SetShaderParameter(DmgBoomX, u.BoomX);
         }
+    }
+
+    private static readonly Dictionary<string, AirframeDamageVisualModel.AerialWire[]> s_aerialWires = new(StringComparer.Ordinal);
+
+    private (Vector3[] From, Vector3[] To, int Count) LostWires(uint detachedMask)
+    {
+        if (detachedMask == 0u) return ([], [], 0);
+        if (!s_aerialWires.TryGetValue(_aircraftId, out AirframeDamageVisualModel.AerialWire[]? wires))
+        {
+            try { wires = AirframeDamageVisualModel.ParseAerialWires(ReadDamageJson($"res://assets/aircraft/{_aircraftId}")); }
+            catch (Exception e) { GD.PushError($"Aerial wires of {_aircraftId} not read: {e.Message}"); wires = []; }
+            s_aerialWires[_aircraftId] = wires;
+        }
+        const int Max = AirframeDamageVisualModel.MaxWireSegments;
+        Span<AirframeDamageVisualModel.Vec3F> a = stackalloc AirframeDamageVisualModel.Vec3F[Max], b = stackalloc AirframeDamageVisualModel.Vec3F[Max];
+        int count = AirframeDamageVisualModel.FillLostWires(wires, detachedMask, in _fractureBounds, a, b);
+        if (count == 0) return ([], [], 0);
+        var from = new Vector3[Max];
+        var to = new Vector3[Max];
+        for (int i = 0; i < count; i++) (from[i], to[i]) = (new(a[i].X, a[i].Y, a[i].Z), new(b[i].X, b[i].Y, b[i].Z));
+        return (from, to, count);
     }
 
     private void SyncBreakStubs(uint detachedMask)
