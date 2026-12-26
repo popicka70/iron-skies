@@ -129,8 +129,6 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
     private double _bytesThisSecond;
     private long _fullSent;
     private long _deltaSent;
-    private bool _hosted;
-    private double _emptySeconds;
     private double _tickMsAccum;
     private int _tickSamples;
     private long _simStep;
@@ -167,7 +165,7 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
     int IServerAdminHost.MaxPlayers => MaxPlayers;
 
     public void Start(
-        int port, IGroundSurface map, AircraftDefinition[] definitions, bool hosted = false,
+        int port, IGroundSurface map, AircraftDefinition[] definitions,
         string name = "Iron Skies Server", int discoveryPort = DiscoveryProtocol.DefaultPort,
         string? password = null, IObstacleField? obstacles = null,
         WeatherPreset? weather = null, ulong weatherSeed = WeatherSeed.DefaultSessionSeed,
@@ -237,7 +235,6 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
             "At least one aircraft definition is required.", nameof(definitions));
         _weather = weather ?? CalmWeather;
         _weatherSeed = weatherSeed;
-        _hosted = hosted;
         _passwordHash = string.IsNullOrEmpty(password) ? null : NetAuth.HashPassword(password);
         _accessControl = accessControl ?? new NetAccessControl();
 
@@ -346,16 +343,6 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
 
         if (_players.Count == 0)
         {
-            if (_hosted && _pending.Count == 0 && _disconnectAt.Count == 0)
-            {
-                _emptySeconds += delta;
-                if (_emptySeconds > 8.0)
-                {
-                    GD.Print("Host server idle; exiting");
-                    GetTree().Quit();
-                }
-            }
-
             return;
         }
 
@@ -367,7 +354,6 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
                 if (player.LastSequence == 0)
                     return;
         }
-        _emptySeconds = 0.0;
         StepWreckNetTest(delta);
         _accumulator += delta;
         int guard = 0;

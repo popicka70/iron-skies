@@ -45,10 +45,10 @@ public sealed partial class Launcher : Control
             AnchorTop = 0.5f,
             AnchorRight = 0.5f,
             AnchorBottom = 0.5f,
-            OffsetLeft = -340.0f,
-            OffsetTop = -330.0f,
-            OffsetRight = 340.0f,
-            OffsetBottom = 330.0f,
+            OffsetLeft = -380.0f,
+            OffsetTop = -335.0f,
+            OffsetRight = 380.0f,
+            OffsetBottom = 345.0f,
         };
         _overlayPanels.Add(panel);
         panel.AddThemeStyleboxOverride("panel",
@@ -404,36 +404,6 @@ public sealed partial class Launcher : Control
         };
         headTrackOptionsRow.AddChild(_cockpitCameraShakeCheck);
 
-        _icingCheck = new CheckBox
-        {
-            Text = LocalizationService.Tr("settings.icing"),
-            ButtonPressed = GameSettings.IcingEnabled,
-            SizeFlagsHorizontal = SizeFlags.ExpandFill,
-        };
-        RegisterFontScale(_icingCheck, 14);
-        _icingCheck.Toggled += pressed =>
-        {
-            if (_syncingSettings) return;
-            GameSettings.IcingEnabled = pressed;
-            GameSettings.Save();
-        };
-        headTrackOptionsRow.AddChild(_icingCheck);
-
-        _reduceFlashesCheck = new CheckBox
-        {
-            Text = LocalizationService.Tr("settings.reduce_flashes"),
-            ButtonPressed = GameSettings.ReduceFlashes,
-            SizeFlagsHorizontal = SizeFlags.ExpandFill,
-        };
-        RegisterFontScale(_reduceFlashesCheck, 14);
-        _reduceFlashesCheck.Toggled += pressed =>
-        {
-            if (_syncingSettings) return;
-            GameSettings.ReduceFlashes = pressed;
-            GameSettings.Save();
-        };
-        headTrackOptionsRow.AddChild(_reduceFlashesCheck);
-
         _armoredGlassRefractionCheck = new CheckBox
         {
             Text = LocalizationService.Tr("settings.armored_glass_refraction"),
@@ -449,10 +419,40 @@ public sealed partial class Launcher : Control
         };
         headTrackOptionsRow.AddChild(_armoredGlassRefractionCheck);
 
-        // Row 2e: Crew-station auto-level autopilot handoff (ADR-0046 / spec 0095)
+        // Row 2e: Icing | Softer lightning flashes | Crew-station auto-level autopilot handoff (ADR-0046 / spec 0095)
         var crewAssistRow = new HBoxContainer();
         crewAssistRow.AddThemeConstantOverride("separation", 16);
         content.AddChild(crewAssistRow);
+
+        _icingCheck = new CheckBox
+        {
+            Text = LocalizationService.Tr("settings.icing"),
+            ButtonPressed = GameSettings.IcingEnabled,
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+        };
+        RegisterFontScale(_icingCheck, 14);
+        _icingCheck.Toggled += pressed =>
+        {
+            if (_syncingSettings) return;
+            GameSettings.IcingEnabled = pressed;
+            GameSettings.Save();
+        };
+        crewAssistRow.AddChild(_icingCheck);
+
+        _reduceFlashesCheck = new CheckBox
+        {
+            Text = LocalizationService.Tr("settings.reduce_flashes"),
+            ButtonPressed = GameSettings.ReduceFlashes,
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+        };
+        RegisterFontScale(_reduceFlashesCheck, 14);
+        _reduceFlashesCheck.Toggled += pressed =>
+        {
+            if (_syncingSettings) return;
+            GameSettings.ReduceFlashes = pressed;
+            GameSettings.Save();
+        };
+        crewAssistRow.AddChild(_reduceFlashesCheck);
 
         _autoLevelOnCrewStationCheck = new CheckBox
         {
@@ -637,38 +637,7 @@ public sealed partial class Launcher : Control
         };
         accessRow2.AddChild(_visualCaptionsCheck);
 
-        // Row 7: Language
-        var languageRow = new HBoxContainer();
-        languageRow.AddThemeConstantOverride("separation", 16);
-        content.AddChild(languageRow);
-
-        _settingsLanguageLabel = new Label
-        {
-            Text = LocalizationService.Tr("settings.language"),
-            SizeFlagsVertical = SizeFlags.ShrinkCenter,
-            CustomMinimumSize = new Vector2(120.0f, 0.0f),
-        };
-        RegisterFontScale(_settingsLanguageLabel, 13);
-        languageRow.AddChild(_settingsLanguageLabel);
-
-        _languageOption = new OptionButton
-        {
-            CustomMinimumSize = new Vector2(0.0f, 30.0f),
-            SizeFlagsHorizontal = SizeFlags.ExpandFill,
-        };
-        RegisterFontScale(_languageOption, 14);
-        PopulateLanguageOptions();
-        _languageOption.ItemSelected += index =>
-        {
-            if (_syncingSettings) return;
-            string code = _languageOption.GetItemMetadata((int)index).AsString();
-            GameSettings.Language = LocalizationCatalog.NormalizeOrDefault(code);
-            GameSettings.Save();
-            LocalizationService.SetLanguage(GameSettings.Language);
-        };
-        languageRow.AddChild(_languageOption);
-
-        // Row 7b: Radio / ATC language
+        // Row 7: Radio / ATC language (UI language lives in the always-available top-right bar)
         var radioLanguageRow = new HBoxContainer();
         radioLanguageRow.AddThemeConstantOverride("separation", 16);
         content.AddChild(radioLanguageRow);
@@ -827,6 +796,7 @@ public sealed partial class Launcher : Control
         UiAccessibility.WireHorizontalChain(new Control[] { _vsyncOption, _frameRateCapOption, _aircraftVisibilityOption });
         UiAccessibility.WireHorizontalChain(new Control[] { _headTrackingEnabledCheck, _headTrackingPortSpin });
         UiAccessibility.WireHorizontalChain(new Control[] { _headTracking6DofCheck, _cockpitCameraShakeCheck, _armoredGlassRefractionCheck });
+        UiAccessibility.WireHorizontalChain(new Control[] { _icingCheck, _reduceFlashesCheck, _autoLevelOnCrewStationCheck });
         UiAccessibility.WireHorizontalChain(new Control[] { _aircraftOption, _loadoutOption });
         UiAccessibility.WireHorizontalChain(new Control[] { _colorVisionOption, _uiTextScaleSlider });
         UiAccessibility.WireHorizontalChain(new Control[] { _highContrastCheck, _visualCaptionsCheck });
@@ -841,12 +811,11 @@ public sealed partial class Launcher : Control
             _vsyncOption,
             _headTrackingEnabledCheck,
             _headTracking6DofCheck,
-            _autoLevelOnCrewStationCheck,
+            _icingCheck,
             _aircraftOption,
             _theatreOption,
             _colorVisionOption,
             _highContrastCheck,
-            _languageOption,
             _radioLanguageOption,
             _trafficDensityOption,
             _crashReportingCheck,
@@ -881,14 +850,22 @@ public sealed partial class Launcher : Control
 
         _cockpitCameraShakeCheck.FocusMode = FocusModeEnum.All;
         _cockpitCameraShakeCheck.FocusNeighborTop = _headTrackingPortSpin.GetPath();
-        _cockpitCameraShakeCheck.FocusNeighborBottom = _autoLevelOnCrewStationCheck.GetPath();
+        _cockpitCameraShakeCheck.FocusNeighborBottom = _reduceFlashesCheck.GetPath();
 
         _armoredGlassRefractionCheck.FocusMode = FocusModeEnum.All;
         _armoredGlassRefractionCheck.FocusNeighborTop = _headTrackingPortSpin.GetPath();
         _armoredGlassRefractionCheck.FocusNeighborBottom = _autoLevelOnCrewStationCheck.GetPath();
 
+        _reduceFlashesCheck.FocusMode = FocusModeEnum.All;
+        _reduceFlashesCheck.FocusNeighborTop = _cockpitCameraShakeCheck.GetPath();
+        _reduceFlashesCheck.FocusNeighborBottom = _loadoutOption.GetPath();
+
+        _autoLevelOnCrewStationCheck.FocusMode = FocusModeEnum.All;
+        _autoLevelOnCrewStationCheck.FocusNeighborTop = _armoredGlassRefractionCheck.GetPath();
+        _autoLevelOnCrewStationCheck.FocusNeighborBottom = _loadoutOption.GetPath();
+
         _loadoutOption.FocusMode = FocusModeEnum.All;
-        _loadoutOption.FocusNeighborTop = _autoLevelOnCrewStationCheck.GetPath();
+        _loadoutOption.FocusNeighborTop = _reduceFlashesCheck.GetPath();
         _loadoutOption.FocusNeighborBottom = _theatreOption.GetPath();
 
         _uiTextScaleSlider.FocusMode = FocusModeEnum.All;
@@ -897,7 +874,7 @@ public sealed partial class Launcher : Control
 
         _visualCaptionsCheck.FocusMode = FocusModeEnum.All;
         _visualCaptionsCheck.FocusNeighborTop = _uiTextScaleSlider.GetPath();
-        _visualCaptionsCheck.FocusNeighborBottom = _languageOption.GetPath();
+        _visualCaptionsCheck.FocusNeighborBottom = _radioLanguageOption.GetPath();
 
         _settingsKeysButton.FocusMode = FocusModeEnum.All;
         _settingsKeysButton.FocusNeighborTop = _exportDiagnosticButton.GetPath();

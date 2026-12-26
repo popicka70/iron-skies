@@ -41,14 +41,16 @@ public sealed class LocalizationModelTests
         string[] requiredKeys =
         {
             // Main menu
-            "menu.title", "menu.subtitle", "menu.single_player", "menu.missions",
-            "menu.duel", "menu.aircraft_gallery", "menu.host_and_play", "menu.join_server",
-            "menu.settings", "menu.quit", "menu.back",
+            "menu.title", "menu.subtitle", "menu.section_single_player", "menu.section_online",
+            "menu.single_player", "menu.missions", "menu.duel", "menu.online",
+            "menu.aircraft_gallery", "menu.join_server", "menu.settings", "menu.quit", "menu.back",
+            // Online dialog
+            "online.title", "online.subtitle", "online.direct_connect",
             // Single mission & single player
             "single.title", "single.fly", "single.countries", "single.locations",
             "missions.title", "missions.strike_start", "missions.hunt_start", "missions.bombers_start",
             // Multiplayer dialogs
-            "mp.hosting_title", "mp.hosting_starting", "mp.joining_title", "mp.hosting_failed",
+            "mp.joining_title", "mp.starting_server", "mp.connecting_to", "mp.no_answer",
             // Settings & language
             "settings.title", "settings.pause_title", "settings.language", "settings.theatre",
             "settings.accessibility_section", "settings.color_vision_mode", "settings.ui_text_scale",

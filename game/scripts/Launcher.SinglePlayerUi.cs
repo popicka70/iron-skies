@@ -24,8 +24,8 @@ public sealed partial class Launcher : Control
         _singlePanel = (PanelContainer)_singleOverlay.GetChild(1);
         _singlePanel.OffsetLeft = -610.0f;
         _singlePanel.OffsetRight = 610.0f;
-        _singlePanel.OffsetTop = -345.0f;
-        _singlePanel.OffsetBottom = 345.0f;
+        _singlePanel.OffsetTop = -375.0f;
+        _singlePanel.OffsetBottom = 385.0f;
         var content = (VBoxContainer)_singlePanel.GetChild(0);
         content.AddThemeConstantOverride("separation", 5);
 
@@ -412,7 +412,7 @@ public sealed partial class Launcher : Control
         var split = new HBoxContainer
         {
             SizeFlagsVertical = SizeFlags.ExpandFill,
-            CustomMinimumSize = new Vector2(0.0f, 175.0f),
+            CustomMinimumSize = new Vector2(0.0f, 150.0f),
         };
         split.AddThemeConstantOverride("separation", 10);
         leftColumn.AddChild(split);
@@ -898,7 +898,6 @@ public sealed partial class Launcher : Control
         }
 
         _selectedWeather = initialWeather;
-        _selectedHostWeather = initialWeather;
 
         if (TimeOfDayModel.TryParseUtcHours(ReadOption("--time-of-day"), out double cliHours))
         {

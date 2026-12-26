@@ -34,7 +34,7 @@ multiplayer server scene and never shows the menu. The server listens on **UDP 7
 The server answers LAN discovery queries on **UDP 7778**, so the launcher's server
 browser lists it automatically. Pass `--discovery-port 0` to disable discovery.
 
-Clients connect with the launcher's *Join Server* screen or:
+Clients connect through the launcher's **Online** dialog or:
 
 ```bash
 godot --path game scenes/Multiplayer.tscn -- --connect <server-ip> --port 7777
@@ -70,10 +70,10 @@ sudo ./setup.sh --version 1.4.0          # update; clients need the same version
 sudo docker compose down                 # stop
 ```
 
-**Joining:** enter the address and password on the launcher's *Join Server* screen. The
-launcher asks the server whether it runs the flat map or `--globe`; for a globe server the
-player needs the world packs. Server and players need the same game version. Release 1.3.1
-and older cannot join a globe server from the launcher; start those with:
+**Joining:** open **Online** in the launcher, enter the address and password, and press
+**Join Server**. The launcher asks the server whether it runs the flat map or `--globe`; for a
+globe server the player needs the world packs. Server and players need the same game version.
+Release 1.3.1 and older cannot join a globe server from the launcher; start those with:
 
 ```bash
 ./iron-skies.sh -- --connect <ip> --port 7777 --globe --password <password>
@@ -114,13 +114,6 @@ The image runs as an unprivileged user and does not contain the world packs. It 
 `IRON_SKIES_MODE` (`globe` or `flat`), `_PORT`, `_NAME`, `_PASSWORD` and `_WEATHER`; other
 server flags go after the image name. Use the host network: Docker's published ports
 bypass `ufw`. LAN discovery is off in the container.
-
-## Host & Play
-
-The launcher's **Host & Play** starts `iron-skies-server.x86_64 --headless -- --server
---hosted --port <port>` as a subprocess and connects to it. The `--hosted` flag makes the
-server exit after 8 seconds without players. The manager kills the process when the game
-quits.
 
 ## Configuration
 

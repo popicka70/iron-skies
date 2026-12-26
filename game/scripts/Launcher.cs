@@ -58,15 +58,8 @@ public sealed partial class Launcher : Control
     private Label _singleAltitudeLabel = null!;
     private OptionButton _singleAltitudeOption = null!;
     private SpinBox _singleAltitudeSpin = null!;
-    private OptionButton _hostMonthOption = null!;
-    private OptionButton _hostWeatherOption = null!;
-    private Button _hostWeatherMapButton = null!;
-    private PanelContainer _hostWeatherMapPanel = null!;
-    private Label _hostWeatherMapHeader = null!;
-    private WeatherMapPreview _hostWeatherMapPreview = null!;
     private WeatherLoadResult? _weatherLoadResult;
     private string _selectedWeather = "calm";
-    private string _selectedHostWeather = "calm";
     private int _selectedWeatherMonth = WeatherPresetHelper.DefaultContinentalMonth;
     private double _selectedTimeOfDayHours = TimeOfDayModel.DefaultUtcHours;
     private string _selectedScenarioId = SingleMissionScenarioModel.DefaultKey;
@@ -92,11 +85,13 @@ public sealed partial class Launcher : Control
     private Button _singleMapEditorButton = null!;
     private Button _singleBackButton = null!;
     private Button _singleSettingsButton = null!;
+    private Label _mainSingleSectionLabel = null!;
+    private Label _mainOnlineSectionLabel = null!;
     private Button _mainSingleButton = null!;
     private Button _mainMissionsButton = null!;
     private Button _mainDuelButton = null!;
+    private Button _mainOnlineButton = null!;
     private Button _mainGalleryButton = null!;
-    private Button _mainHostButton = null!;
     private Button _mainScanButton = null!;
     private Button _mainJoinButton = null!;
     private Button _mainSettingsButton = null!;
@@ -142,7 +137,6 @@ public sealed partial class Launcher : Control
     private Button _mainQuitButton = null!;
     private Label _mainTitleLabel = null!;
     private Label _mainSubtitleLabel = null!;
-    private Label _mainHostWeatherLabel = null!;
     private Label _mainLanLabel = null!;
     private Label _mainHintLabel = null!;
     private Label _singleTitleLabel = null!;
@@ -278,7 +272,6 @@ public sealed partial class Launcher : Control
     private Button? _calibratingButton;
     private double _calibrationMin;
     private double _calibrationMax;
-    private ServerProcessManager? _serverProcess;
 
     private PacketPeerUdp? _browserSocket;
     private double _scanRemaining;
@@ -352,8 +345,7 @@ public sealed partial class Launcher : Control
             return;
         }
 
-        if (!HasFlag("--host")
-            && ReadOption("--join") is null
+        if (ReadOption("--join") is null
             && !HasFlag("--single-fly-selftest")
             && LauncherCommandLine.StartsMainScene(OS.GetCmdlineUserArgs()))
         {
@@ -371,7 +363,6 @@ public sealed partial class Launcher : Control
         RestoreSinglePlayerSettingsFromGameSettings();
 
         BuildUi();
-        StartScan();
 
         // --display-settings-selftest <vsync>:<cap> (e.g. adaptive:half_refresh): picks the entries in the
         // VSync and Frame-rate limit option buttons exactly as a click would, prints the applied engine
@@ -411,6 +402,15 @@ public sealed partial class Launcher : Control
         {
             LaunchConfig.OpenSinglePlayerSetup = false;
             ShowSinglePlayer();
+        }
+        else if (LaunchConfig.OpenOnlineSetup)
+        {
+            LaunchConfig.OpenOnlineSetup = false;
+            ShowOnline();
+        }
+        else if (HasFlag("--open-online"))
+        {
+            ShowOnline();
         }
         else if (HasFlag("--open-settings"))
         {
@@ -486,11 +486,7 @@ public sealed partial class Launcher : Control
             AddChild(new AircraftMeshCacheBuilder());
         }
 
-        if (HasFlag("--host"))
-        {
-            OnHostPressed();
-        }
-        else if (ReadOption("--join") is { } joinAddress)
+        if (ReadOption("--join") is { } joinAddress)
         {
             JoinFromCommandLine(joinAddress);
         }
@@ -527,6 +523,14 @@ public sealed partial class Launcher : Control
             _overlayPanels[i].AddThemeStyleboxOverride("panel", panelStyle);
         }
 
+        if (_languageBarPanel is not null)
+        {
+            _languageBarPanel.AddThemeStyleboxOverride(
+                "panel",
+                UiAccessibility.CreatePanelStyle(
+                    palette, GameSettings.HudHighContrast, 12.0f, 5.0f));
+        }
+
         for (int i = 0; i < _scaledFontControls.Count; i++)
         {
             (Control ctrl, int baseSize) = _scaledFontControls[i];
@@ -547,13 +551,13 @@ public sealed partial class Launcher : Control
             AnchorTop = 0.5f,
             AnchorRight = 0.5f,
             AnchorBottom = 0.5f,
-            OffsetLeft = -270.0f,
-            OffsetTop = -425.0f,
-            OffsetRight = 270.0f,
-            OffsetBottom = 425.0f,
+            OffsetLeft = -240.0f,
+            OffsetTop = -255.0f,
+            OffsetRight = 240.0f,
+            OffsetBottom = 255.0f,
             Alignment = BoxContainer.AlignmentMode.Center,
         };
-        box.AddThemeConstantOverride("separation", 5);
+        box.AddThemeConstantOverride("separation", 8);
         AddChild(box);
 
         _mainTitleLabel = new Label
@@ -574,273 +578,110 @@ public sealed partial class Launcher : Control
         _mainSubtitleLabel.AddThemeColorOverride("font_color", new Color(0.65f, 0.72f, 0.66f));
         box.AddChild(_mainSubtitleLabel);
 
-        box.AddChild(new Control { CustomMinimumSize = new Vector2(0.0f, 6.0f) });
+        box.AddChild(new Control { CustomMinimumSize = new Vector2(0.0f, 10.0f) });
 
-        Button MakeButton(string text)
+        Button MakeButton(string text, float height = 40.0f)
         {
             var button = new Button
             {
                 Text = text,
-                CustomMinimumSize = new Vector2(440.0f, 36.0f),
+                CustomMinimumSize = new Vector2(440.0f, height),
             };
             RegisterFontScale(button, 17);
             box.AddChild(button);
             return button;
         }
 
-        _mainSingleButton = MakeButton(LocalizationService.Tr("menu.single_player"));
+        Label MakeSectionHeader(string key)
+        {
+            var label = new Label
+            {
+                Text = LocalizationService.Tr(key),
+                HorizontalAlignment = HorizontalAlignment.Left,
+            };
+            RegisterFontScale(label, 12);
+            label.AddThemeColorOverride("font_color", new Color(0.60f, 0.72f, 0.65f));
+            box.AddChild(label);
+            return label;
+        }
+
+        // Single Player section
+        _mainSingleSectionLabel = MakeSectionHeader("menu.section_single_player");
+
+        _mainSingleButton = MakeButton(LocalizationService.Tr("menu.single_player"), 42.0f);
         _mainSingleButton.Pressed += ShowSinglePlayer;
 
-        _mainMissionsButton = MakeButton(LocalizationService.Tr("menu.missions"));
-        _mainMissionsButton.Pressed += ShowMissions;
+        var singleSubRow = new HBoxContainer();
+        singleSubRow.AddThemeConstantOverride("separation", 8);
+        box.AddChild(singleSubRow);
 
-        _mainDuelButton = MakeButton(LocalizationService.Tr("menu.duel"));
+        _mainMissionsButton = new Button
+        {
+            Text = LocalizationService.Tr("menu.missions"),
+            CustomMinimumSize = new Vector2(0.0f, 36.0f),
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+        };
+        RegisterFontScale(_mainMissionsButton, 15);
+        _mainMissionsButton.Pressed += ShowMissions;
+        singleSubRow.AddChild(_mainMissionsButton);
+
+        _mainDuelButton = new Button
+        {
+            Text = LocalizationService.Tr("menu.duel"),
+            CustomMinimumSize = new Vector2(0.0f, 36.0f),
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+        };
+        RegisterFontScale(_mainDuelButton, 15);
         _mainDuelButton.Pressed += () =>
         {
             LaunchConfig.Reset();
             LaunchConfig.Mission = "duel";
             LoadingScreen.Go("res://scenes/Main.tscn", MissionTitle("duel"), SinglePlayerDetail());
         };
+        singleSubRow.AddChild(_mainDuelButton);
 
-        _mainGalleryButton = MakeButton(LocalizationService.Tr("menu.aircraft_gallery"));
+        box.AddChild(new Control { CustomMinimumSize = new Vector2(0.0f, 8.0f) });
+
+        // Online section
+        _mainOnlineSectionLabel = MakeSectionHeader("menu.section_online");
+
+        _mainOnlineButton = MakeButton(LocalizationService.Tr("menu.online"), 42.0f);
+        _mainOnlineButton.Pressed += () => ShowOnline();
+
+        box.AddChild(new Control { CustomMinimumSize = new Vector2(0.0f, 12.0f) });
+
+        // Showcase & application controls
+        _mainGalleryButton = MakeButton(LocalizationService.Tr("menu.aircraft_gallery"), 38.0f);
         _mainGalleryButton.Pressed +=
             () => LoadingScreen.Go("res://scenes/Gallery.tscn", LocalizationService.Tr("menu.aircraft_gallery"));
 
-        _mainHostButton = MakeButton(LocalizationService.Tr("menu.host_and_play"));
-        _mainHostButton.Pressed += OnHostPressed;
-
-        var hostWeatherRow = new HBoxContainer();
-        hostWeatherRow.AddThemeConstantOverride("separation", 8);
-        box.AddChild(hostWeatherRow);
-
-        _mainHostWeatherLabel = new Label
-        {
-            Text = LocalizationService.Tr("menu.host_weather"),
-            CustomMinimumSize = new Vector2(104.0f, 0.0f),
-            SizeFlagsVertical = SizeFlags.ShrinkCenter,
-        };
-        RegisterFontScale(_mainHostWeatherLabel, 13);
-        _mainHostWeatherLabel.AddThemeColorOverride("font_color", new Color(0.72f, 0.78f, 0.72f));
-        hostWeatherRow.AddChild(_mainHostWeatherLabel);
-
-        _hostMonthOption = new OptionButton
-        {
-            CustomMinimumSize = new Vector2(108.0f, 28.0f),
-        };
-        RegisterFontScale(_hostMonthOption, 13);
-        _hostMonthOption.ItemSelected += index =>
-        {
-            if (_syncingWeatherPickers)
-            {
-                return;
-            }
-
-            SelectWeatherMonth(_hostMonthOption.GetItemMetadata((int)index).AsInt32());
-        };
-        hostWeatherRow.AddChild(_hostMonthOption);
-
-        _hostWeatherOption = new OptionButton
-        {
-            CustomMinimumSize = new Vector2(0.0f, 28.0f),
-            SizeFlagsHorizontal = SizeFlags.ExpandFill,
-        };
-        RegisterFontScale(_hostWeatherOption, 14);
-        _hostWeatherOption.ItemSelected += index =>
-        {
-            if (_syncingWeatherPickers)
-            {
-                return;
-            }
-
-            _selectedHostWeather = WithSeed(_hostWeatherOption.GetItemMetadata((int)index).AsString());
-            UpdateWeatherOptionTooltip(_hostWeatherOption, _selectedHostWeather);
-            RefreshHostWeatherMapPreview();
-        };
-        hostWeatherRow.AddChild(_hostWeatherOption);
-
-        _hostWeatherMapButton = new Button
-        {
-            Text = LocalizationService.Tr("weather.map.toggle_button"),
-            ToggleMode = true,
-            CustomMinimumSize = new Vector2(62.0f, 28.0f),
-        };
-        RegisterFontScale(_hostWeatherMapButton, 13);
-        _hostWeatherMapButton.Toggled += pressed =>
-        {
-            if (_hostWeatherMapPanel is not null)
-            {
-                _hostWeatherMapPanel.Visible = pressed;
-                if (_hostWeatherMapPanel.Visible)
-                {
-                    RefreshHostWeatherMapPreview();
-                }
-            }
-        };
-        hostWeatherRow.AddChild(_hostWeatherMapButton);
-
-        _mainLanLabel = new Label
-        {
-            Text = LocalizationService.Tr("menu.servers"),
-            HorizontalAlignment = HorizontalAlignment.Center,
-        };
-        RegisterFontScale(_mainLanLabel, 12);
-        _mainLanLabel.AddThemeColorOverride("font_color", new Color(0.55f, 0.62f, 0.58f));
-        box.AddChild(_mainLanLabel);
-
-        var registryRow = new HBoxContainer();
-        registryRow.AddThemeConstantOverride("separation", 8);
-        box.AddChild(registryRow);
-
-        _registryUrlInput = new LineEdit
-        {
-            Text = GameSettings.RegistryUrl,
-            PlaceholderText = LocalizationService.Tr("menu.registry_url_placeholder"),
-            CustomMinimumSize = new Vector2(0.0f, 32.0f),
-            SizeFlagsHorizontal = SizeFlags.ExpandFill,
-        };
-        RegisterFontScale(_registryUrlInput, 13);
-        _registryUrlInput.TextSubmitted += _ =>
-        {
-            CommitRegistryUrlSetting();
-            StartScan();
-        };
-        _registryUrlInput.FocusExited += CommitRegistryUrlSetting;
-        registryRow.AddChild(_registryUrlInput);
-
-        _serverSourceFilterOption = new OptionButton
-        {
-            CustomMinimumSize = new Vector2(108.0f, 32.0f),
-        };
-        RegisterFontScale(_serverSourceFilterOption, 13);
-        PopulateServerSourceFilterOptions();
-        _serverSourceFilterOption.ItemSelected += index =>
-        {
-            _serverSourceFilter = (ServerSourceFilter)_serverSourceFilterOption.GetItemMetadata((int)index).AsInt32();
-            RebuildServerList();
-            UpdateScanStatusLabel();
-        };
-        registryRow.AddChild(_serverSourceFilterOption);
-
-        _servers = new ItemList { CustomMinimumSize = new Vector2(520.0f, 76.0f) };
-        RegisterFontScale(_servers, 13);
-        _servers.ItemSelected += OnServerSelected;
-        box.AddChild(_servers);
-
-        var scanRow = new HBoxContainer();
-        scanRow.AddThemeConstantOverride("separation", 10);
-        box.AddChild(scanRow);
-
-        _mainScanButton = new Button
-        {
-            Text = LocalizationService.Tr("menu.refresh_servers"),
-            CustomMinimumSize = new Vector2(160.0f, 30.0f),
-        };
-        RegisterFontScale(_mainScanButton, 14);
-        _mainScanButton.Pressed += StartScan;
-        scanRow.AddChild(_mainScanButton);
-
-        _scanStatus = new Label
-        {
-            Text = LocalizationService.Tr("menu.scan_prompt"),
-            SizeFlagsVertical = SizeFlags.ShrinkCenter,
-        };
-        RegisterFontScale(_scanStatus, 13);
-        _scanStatus.AddThemeColorOverride("font_color", new Color(0.6f, 0.68f, 0.62f));
-        scanRow.AddChild(_scanStatus);
-
-        var row = new HBoxContainer();
-        row.AddThemeConstantOverride("separation", 8);
-        box.AddChild(row);
-
-        _address = new LineEdit
-        {
-            Text = "127.0.0.1",
-            PlaceholderText = LocalizationService.Tr("menu.address_placeholder"),
-            CustomMinimumSize = new Vector2(300.0f, 34.0f),
-            SizeFlagsHorizontal = SizeFlags.ExpandFill,
-        };
-        RegisterFontScale(_address, 14);
-        row.AddChild(_address);
-
-        _port = new LineEdit
-        {
-            Text = LaunchConfig.DefaultPort.ToString(),
-            PlaceholderText = LocalizationService.Tr("menu.port_placeholder"),
-            CustomMinimumSize = new Vector2(132.0f, 34.0f),
-        };
-        RegisterFontScale(_port, 14);
-        row.AddChild(_port);
-
-        _password = new LineEdit
-        {
-            Secret = true,
-            PlaceholderText = LocalizationService.Tr("menu.password_placeholder"),
-            CustomMinimumSize = new Vector2(440.0f, 34.0f),
-        };
-        RegisterFontScale(_password, 14);
-        box.AddChild(_password);
-
-        _mainJoinButton = MakeButton(LocalizationService.Tr("menu.join_server"));
-        _mainJoinButton.Pressed += OnJoinPressed;
-
-        _status = new Label
-        {
-            Text = "",
-            HorizontalAlignment = HorizontalAlignment.Center,
-        };
-        RegisterFontScale(_status, 14);
-        _status.AddThemeColorOverride("font_color", new Color(0.85f, 0.75f, 0.55f));
-        box.AddChild(_status);
-
-        box.AddChild(new Control { CustomMinimumSize = new Vector2(0.0f, 6.0f) });
-
-        _mainSettingsButton = MakeButton(LocalizationService.Tr("menu.settings"));
+        _mainSettingsButton = MakeButton(LocalizationService.Tr("menu.settings"), 38.0f);
         _mainSettingsButton.Pressed += ShowSettings;
 
-        _mainQuitButton = MakeButton(LocalizationService.Tr("menu.quit"));
+        _mainQuitButton = MakeButton(LocalizationService.Tr("menu.quit"), 38.0f);
         _mainQuitButton.Pressed += () => GetTree().Quit();
-
-        _mainHintLabel = new Label
-        {
-            Text = LocalizationService.Tr("menu.dedicated_hint"),
-            HorizontalAlignment = HorizontalAlignment.Center,
-        };
-        RegisterFontScale(_mainHintLabel, 12);
-        _mainHintLabel.AddThemeColorOverride("font_color", new Color(0.45f, 0.52f, 0.48f));
-        box.AddChild(_mainHintLabel);
 
         UiAccessibility.WireVerticalChain(new Control[]
         {
             _mainSingleButton,
             _mainMissionsButton,
-            _mainDuelButton,
+            _mainOnlineButton,
             _mainGalleryButton,
-            _mainHostButton,
-            _hostWeatherOption,
-            _registryUrlInput,
-            _servers,
-            _mainScanButton,
-            _address,
-            _password,
-            _mainJoinButton,
             _mainSettingsButton,
             _mainQuitButton,
         }, wrap: true);
-        UiAccessibility.WireHorizontalChain(new Control[] { _registryUrlInput, _serverSourceFilterOption }, wrap: false);
-        _serverSourceFilterOption.FocusMode = FocusModeEnum.All;
-        _serverSourceFilterOption.FocusNeighborTop = _hostWeatherOption.GetPath();
-        _serverSourceFilterOption.FocusNeighborBottom = _servers.GetPath();
-        UiAccessibility.WireHorizontalChain(new Control[] { _address, _port }, wrap: false);
-        _port.FocusMode = FocusModeEnum.All;
-        _port.FocusNeighborTop = _mainScanButton.GetPath();
-        _port.FocusNeighborBottom = _password.GetPath();
+        UiAccessibility.WireHorizontalChain(new Control[] { _mainMissionsButton, _mainDuelButton }, wrap: false);
+        _mainDuelButton.FocusMode = FocusModeEnum.All;
+        _mainDuelButton.FocusNeighborTop = _mainSingleButton.GetPath();
+        _mainDuelButton.FocusNeighborBottom = _mainOnlineButton.GetPath();
 
-        BuildHostWeatherMapPanel();
+        BuildOnlineOverlay();
         BuildSettingsOverlay();
         BuildMissionsOverlay();
         BuildSinglePlayerOverlay();
         BuildKeysOverlay();
         BuildHotasOverlay();
+        BuildLanguageBar();
         RefreshWeatherPresets();
         LocalizationService.LanguageChanged += OnLanguageChanged;
         ApplyAccessibilityTheme();

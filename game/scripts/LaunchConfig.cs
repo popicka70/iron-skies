@@ -2,7 +2,7 @@ using IronSkies.FlightModel.World;
 
 namespace IronSkies.Game;
 
-/// <summary>Carries the join/host target from the launcher into the multiplayer scene.</summary>
+/// <summary>Carries the online join or single-player launch target from the launcher into gameplay.</summary>
 public static class LaunchConfig
 {
     public const int DefaultPort = 7777;
@@ -40,6 +40,7 @@ public static class LaunchConfig
     public static bool Globe { get; set; }
     public static bool MapEditor { get; set; }
     public static bool OpenSinglePlayerSetup { get; set; }
+    public static bool OpenOnlineSetup { get; set; }
     public static double? TimeOfDayUtcHours { get; set; }
     public static MissionDate? MissionDate { get; set; }
     public static int? Bandits { get; set; }
@@ -64,6 +65,7 @@ public static class LaunchConfig
         Globe = false;
         MapEditor = false;
         OpenSinglePlayerSetup = false;
+        OpenOnlineSetup = false;
         TimeOfDayUtcHours = null;
         MissionDate = null;
         Bandits = null;

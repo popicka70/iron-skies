@@ -10,6 +10,7 @@ public sealed class LauncherNavigationTests
         foreach (LauncherScreen screen in new[]
                  {
                      LauncherScreen.SinglePlayer,
+                     LauncherScreen.Online,
                      LauncherScreen.Missions,
                      LauncherScreen.Settings,
                  })
@@ -49,5 +50,17 @@ public sealed class LauncherNavigationTests
         navigation.Navigate(LauncherScreen.Settings);
         Assert.True(navigation.Back());
         Assert.Equal(LauncherScreen.SinglePlayer, navigation.Current);
+    }
+
+    [Fact]
+    public void OnlineSettingsReturnToOnlineDialog()
+    {
+        var navigation = new LauncherNavigation();
+        navigation.Navigate(LauncherScreen.Online);
+        navigation.Navigate(LauncherScreen.Settings);
+        Assert.True(navigation.Back());
+        Assert.Equal(LauncherScreen.Online, navigation.Current);
+        Assert.True(navigation.Back());
+        Assert.Equal(LauncherScreen.MainMenu, navigation.Current);
     }
 }

@@ -24,8 +24,8 @@ public sealed partial class Launcher : Control
         var panel = (PanelContainer)_missionsOverlay.GetChild(1);
         panel.OffsetLeft = -540.0f;
         panel.OffsetRight = 540.0f;
-        panel.OffsetTop = -355.0f;
-        panel.OffsetBottom = 355.0f;
+        panel.OffsetTop = -306.0f;
+        panel.OffsetBottom = 350.0f;
         var content = (VBoxContainer)panel.GetChild(0);
         content.AddThemeConstantOverride("separation", 6);
 
