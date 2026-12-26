@@ -55,6 +55,14 @@ class HitVolumeTests(unittest.TestCase):
                     if full:
                         self.assertGreaterEqual(min(full.values()), FULL, full)
 
+    def test_an_upright_wire_runs_up_whatever_its_rounding_noise(self) -> None:
+        ring = np.array([[.004, 0, 0], [0, .004, 0], [-.004, 0, 0], [0, -.004, 0]])
+        for lean in (-1e-9, 0.0, 1e-9):
+            rod = np.concatenate([ring + (0, 0, -1.6), ring + (lean, 0, -2.5)])
+            path = aerial_wires.path_of(rod, aerial_wires.MIN_LEAD_IN)
+            self.assertAlmostEqual(path[0][2], -1.6, 3)
+            self.assertAlmostEqual(path[-1][2], -2.5, 3)
+
     def test_only_a_wire_to_the_fin_its_lead_in_and_its_mast_are_found(self) -> None:
         def rod(a: tuple, b: tuple, r: float) -> np.ndarray:
             a, b = np.array(a, float), np.array(b, float)

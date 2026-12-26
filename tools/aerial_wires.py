@@ -66,7 +66,8 @@ def path_of(q: np.ndarray, length: float, thick: float = THICK) -> np.ndarray | 
         return None
     c = q.mean(0)
     u = np.linalg.svd(q - c, full_matrices=False)[2][0]
-    u = u if u[0] < 0 else -u  # body x points forward
+    k = 0 if abs(u[0]) > .02 else 2  # an upright piece has no front: its x is rounding noise, so go up from the foot
+    u = u if u[k] < 0 else -u  # body x points forward, z down
     s = (q - c) @ u
     span = np.ptp(s)
     if span < length or np.linalg.norm(q - c - np.outer(s, u), axis=1).max() > SAG * span:
