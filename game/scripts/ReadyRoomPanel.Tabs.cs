@@ -470,7 +470,7 @@ public sealed partial class ReadyRoomPanel : CanvasLayer
                 OnlineDynamicTaskSlot task = _objectives.DynamicTasks[i];
                 var row = new PanelContainer();
                 row.AddThemeStyleboxOverride("panel", MakeBox(SubCardBg, SubtleBorder, 1, 8.0f, 5.0f));
-                Label lbl = MakeLabel(11, TextIvory);
+                Label lbl = MakeLabel(11, TextIvory, registerStaticScale: false);
                 lbl.Text = $"{LocalizationService.Tr(task.TitleKey)}  ·  {task.ProgressPercent}%";
                 row.AddChild(lbl);
                 _objDynamicList.AddChild(row);
@@ -480,7 +480,7 @@ public sealed partial class ReadyRoomPanel : CanvasLayer
 
     private void AddEmptyNote(VBoxContainer parent, string key)
     {
-        Label lbl = MakeLabel(11, TextMuted);
+        Label lbl = MakeLabel(11, TextMuted, registerStaticScale: false);
         lbl.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         lbl.Text = LocalizationService.Tr(key);
         parent.AddChild(lbl);
@@ -498,12 +498,12 @@ public sealed partial class ReadyRoomPanel : CanvasLayer
         top.AddThemeConstantOverride("separation", 6);
         col.AddChild(top);
 
-        Label nameLbl = MakeLabel(12, t.Destroyed ? TextMuted : TextIvory);
+        Label nameLbl = MakeLabel(12, t.Destroyed ? TextMuted : TextIvory, registerStaticScale: false);
         nameLbl.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         nameLbl.Text = $"{t.Name}  ({FormatTargetKindLabel(t.Kind)})";
         top.AddChild(nameLbl);
 
-        Label statusLbl = MakeLabel(11, t.Destroyed ? AxisColor : (isFriendly ? AlliesColor : BrassAccent), HorizontalAlignment.Right);
+        Label statusLbl = MakeLabel(11, t.Destroyed ? AxisColor : (isFriendly ? AlliesColor : BrassAccent), HorizontalAlignment.Right, registerStaticScale: false);
         statusLbl.Text = t.Destroyed ? LocalizationService.Tr("online.obj.destroyed") : $"{t.HealthPercent}%";
         top.AddChild(statusLbl);
 
@@ -537,7 +537,7 @@ public sealed partial class ReadyRoomPanel : CanvasLayer
                 && string.Equals(e.Coalition, _briefing.Coalitions[0].Id, StringComparison.OrdinalIgnoreCase)
                 ? AlliesColor : (string.IsNullOrEmpty(e.Coalition) ? TextMuted : AxisColor);
 
-            Label nameCol = MakeLabel(12, isSelf ? BrassAccent : colTint);
+            Label nameCol = MakeLabel(12, isSelf ? BrassAccent : colTint, registerStaticScale: false);
             nameCol.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             nameCol.AutowrapMode = TextServer.AutowrapMode.WordSmart;
             string acName = string.IsNullOrWhiteSpace(e.AircraftId) ? "—" : AircraftRegistry.DisplayNameFor(e.AircraftId);
@@ -548,7 +548,7 @@ public sealed partial class ReadyRoomPanel : CanvasLayer
                 : $"{e.Callsign}  ·  {acName}  @ {baseName}  ({status})";
             row.AddChild(nameCol);
 
-            Label statsCol = MakeLabel(11, TextIvory, HorizontalAlignment.Right);
+            Label statsCol = MakeLabel(11, TextIvory, HorizontalAlignment.Right, registerStaticScale: false);
             statsCol.Text = string.Format(CultureInfo.InvariantCulture, "{0}/{1}/{2}  ·  {3}", e.AirKills, e.GroundKills, e.RtbCount, e.Score);
             row.AddChild(statsCol);
             _rosterList.AddChild(card);

@@ -366,7 +366,7 @@ public sealed partial class ReadyRoomPanel : CanvasLayer
         {
             int idx = i;
             var btn = new Button { ToggleMode = true, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(0.0f, 28.0f) };
-            RegisterScale(btn, 12);
+            btn.AddThemeFontSizeOverride("font_size", UiAccessibility.ScaledFontSize(12, GameSettings.UiTextScale));
             btn.Pressed += () => SelectTab(idx);
             tabBar.AddChild(btn);
             _tabButtons[i] = btn;
@@ -453,7 +453,7 @@ public sealed partial class ReadyRoomPanel : CanvasLayer
                 ButtonPressed = selected,
                 CustomMinimumSize = new Vector2(106.0f, 28.0f),
             };
-            RegisterScale(btn, 12);
+            btn.AddThemeFontSizeOverride("font_size", UiAccessibility.ScaledFontSize(12, GameSettings.UiTextScale));
             StyleBoxFlat st = MakeBox(selected ? fill : CardBg, selected ? accent : SubtleBorder, selected ? 2 : 1, 10.0f, 3.0f);
             btn.AddThemeStyleboxOverride("normal", st);
             btn.AddThemeStyleboxOverride("pressed", st);
@@ -610,8 +610,20 @@ public sealed partial class ReadyRoomPanel : CanvasLayer
         _leaveButton.AddThemeColorOverride("font_color", new Color(0.99f, 0.84f, 0.82f));
 
         for (int i = 0; i < _scaledControls.Count; i++)
-            _scaledControls[i].Control.AddThemeFontSizeOverride("font_size", UiAccessibility.ScaledFontSize(_scaledControls[i].BaseFontSize, GameSettings.UiTextScale));
+        {
+            if (GodotObject.IsInstanceValid(_scaledControls[i].Control))
+            {
+                _scaledControls[i].Control.AddThemeFontSizeOverride("font_size", UiAccessibility.ScaledFontSize(_scaledControls[i].BaseFontSize, GameSettings.UiTextScale));
+            }
+        }
+
         for (int i = 0; i < _tabButtons.Length; i++) StyleTabButton(_tabButtons[i], i == _activeTab);
+        if (_briefing is not null)
+        {
+            RebuildCoalitionButtons();
+            RefreshObjectivesTab();
+            RefreshRosterTab();
+        }
     }
 
     private void PopulateLanguageOptions()
@@ -678,11 +690,14 @@ public sealed partial class ReadyRoomPanel : CanvasLayer
         return string.Equals(translated, key, StringComparison.Ordinal) ? fallback : translated;
     }
 
-    private Label MakeLabel(int fontSize, Color color, HorizontalAlignment align = HorizontalAlignment.Left)
+    private Label MakeLabel(int fontSize, Color color, HorizontalAlignment align = HorizontalAlignment.Left, bool registerStaticScale = true)
     {
         var label = new Label { HorizontalAlignment = align };
         label.AddThemeColorOverride("font_color", color);
-        RegisterScale(label, fontSize);
+        if (registerStaticScale)
+            RegisterScale(label, fontSize);
+        else
+            label.AddThemeFontSizeOverride("font_size", UiAccessibility.ScaledFontSize(fontSize, GameSettings.UiTextScale));
         return label;
     }
 

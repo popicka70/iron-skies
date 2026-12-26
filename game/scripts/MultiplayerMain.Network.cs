@@ -292,7 +292,9 @@ public sealed partial class MultiplayerMain : Node3D
         EnsureFullAircraftDefinitionsRoster();
         byte type = (byte)System.Math.Clamp((int)state.AircraftType, 0, _definitions.Length - 1);
         _definition = _definitions[type];
-        string loadoutName = _globe ? _client!.GlobeLoadout : _loadoutName;
+        string loadoutName = _globe
+            ? _client!.GlobeLoadout
+            : (_client is { IsOnlineOpsSession: true } ? _client.ActiveSortieLoadout : _loadoutName);
         _loadout = StoreCatalog.Find(_definition.Id, loadoutName);
         if (_globe && loadoutName.Length > 0 && _loadout is null)
         {

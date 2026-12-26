@@ -31,6 +31,7 @@ public sealed partial class NetworkClient
     public string ActiveSortieCoalition { get; private set; } = string.Empty;
     public string ActiveSortieAirfieldId { get; private set; } = string.Empty;
     public string ActiveSortieAircraftId { get; private set; } = string.Empty;
+    public string ActiveSortieLoadout { get; private set; } = string.Empty;
     public SpawnKind ActiveSortieSpawnKind { get; private set; } = SpawnKind.RunwayThreshold;
 
     public long LocalPeerId => _multiplayer is not null && Connected ? _multiplayer.GetUniqueId() : 0L;
@@ -39,6 +40,7 @@ public sealed partial class NetworkClient
     private string _pendingCoalition = string.Empty;
     private string _pendingAirfieldId = string.Empty;
     private string _pendingAircraftId = string.Empty;
+    private string _pendingLoadout = string.Empty;
     private SpawnKind _pendingSpawnKind = SpawnKind.RunwayThreshold;
     private bool _inActiveSortieFlight;
 
@@ -92,6 +94,7 @@ public sealed partial class NetworkClient
         _pendingCoalition = (coalition ?? string.Empty).Trim();
         _pendingAirfieldId = (airfieldId ?? string.Empty).Trim();
         _pendingAircraftId = (aircraftId ?? string.Empty).Trim();
+        _pendingLoadout = (loadoutName ?? string.Empty).Trim();
         _pendingSpawnKind = spawnKind;
 
         SendSortieRequest(new OnlineSortieRequestPacket(
@@ -100,7 +103,7 @@ public sealed partial class NetworkClient
             AirfieldId: _pendingAirfieldId,
             SpawnKind: spawnKind,
             AircraftId: _pendingAircraftId,
-            LoadoutName: (loadoutName ?? string.Empty).Trim(),
+            LoadoutName: _pendingLoadout,
             FuelFraction: fuelFraction,
             ConvergenceMeters: convergenceMeters));
     }
@@ -202,11 +205,13 @@ public sealed partial class NetworkClient
         ActiveSortieCoalition = string.Empty;
         ActiveSortieAirfieldId = string.Empty;
         ActiveSortieAircraftId = string.Empty;
+        ActiveSortieLoadout = string.Empty;
         ActiveSortieSpawnKind = SpawnKind.RunwayThreshold;
         _lastLoggedOperationId = string.Empty;
         _pendingCoalition = string.Empty;
         _pendingAirfieldId = string.Empty;
         _pendingAircraftId = string.Empty;
+        _pendingLoadout = string.Empty;
         _pendingSpawnKind = SpawnKind.RunwayThreshold;
         _inActiveSortieFlight = false;
         _cliSortieSent = false;
@@ -327,6 +332,7 @@ public sealed partial class NetworkClient
                     ActiveSortieCoalition = _pendingCoalition;
                     ActiveSortieAirfieldId = _pendingAirfieldId;
                     ActiveSortieAircraftId = _pendingAircraftId;
+                    ActiveSortieLoadout = _pendingLoadout;
                     ActiveSortieSpawnKind = _pendingSpawnKind;
                     _holdGroundIdleForHeadlessSortie = _isHeadlessClientArg
                         && _pendingSpawnKind is SpawnKind.ApronPad or SpawnKind.RunwayThreshold;
