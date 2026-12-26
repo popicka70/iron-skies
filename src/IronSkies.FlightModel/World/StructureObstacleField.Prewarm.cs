@@ -5,6 +5,25 @@ namespace IronSkies.FlightModel.World;
 // The background worker that decodes cells ahead of the aircraft.
 public sealed partial class StructureObstacleField
 {
+    private int _cacheGeneration;
+
+    /// <summary>
+    /// Drops all cached obstacle cells and invalidates any in-flight background prewarm work so
+    /// subsequent queries re-evaluate the airfield clear-zone predicate and ground elevation
+    /// (for example after an online operation rotation updates <see cref="AirfieldCatalog"/>).
+    /// Call from the simulation/main thread.
+    /// </summary>
+    public void InvalidateLoadedCells()
+    {
+        Interlocked.Increment(ref _cacheGeneration);
+        _loaded.Clear();
+        _lru.Clear();
+        _lruNodes.Clear();
+        _queuedOrInFlight.Clear();
+        while (_completedPrewarm.TryDequeue(out _))
+        {
+        }
+    }
     /// <summary>
     /// True when a query at or above <paramref name="lowestZ"/> in this square reads no file: every cell that
     /// it could touch is loaded. Ask <see cref="QueuePrewarm"/> for the cells first.
@@ -63,15 +82,16 @@ public sealed partial class StructureObstacleField
                     break;
                 }
 
+                int gen = Volatile.Read(ref _cacheGeneration);
                 DrainLandmarkPrewarmOnWorker();
                 try
                 {
                     ObstacleIndex built = BuildCell(key);
-                    _completedPrewarm.Enqueue((key, built));
+                    _completedPrewarm.Enqueue((key, built, gen));
                 }
                 catch
                 {
-                    _completedPrewarm.Enqueue((key, null));
+                    _completedPrewarm.Enqueue((key, null, gen));
                 }
             }
         }

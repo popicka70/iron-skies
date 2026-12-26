@@ -52,6 +52,9 @@
     <Content Include="../../game/assets/missions/**/*"
              Link="missions/%(RecursiveDir)%(Filename)%(Extension)"
              CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../../game/assets/online_operations/**/*"
+             Link="online_operations/%(RecursiveDir)%(Filename)%(Extension)"
+             CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

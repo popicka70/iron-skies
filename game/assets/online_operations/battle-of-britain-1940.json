@@ -16,7 +16,7 @@
     "maxLon": 3.4
   },
   "weather": {
-    "preset": "08-postfront-convective-streets",
+    "preset": "clear-summer",
     "semiDynamicSeed": 19400815,
     "evolving": true
   },

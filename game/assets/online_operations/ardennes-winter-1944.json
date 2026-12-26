@@ -16,7 +16,7 @@
     "maxLon": 7.5
   },
   "weather": {
-    "preset": "12-continental-freezing-fog",
+    "preset": "12-tyrrhenian-winter-cyclone",
     "semiDynamicSeed": 19441220,
     "evolving": true
   },

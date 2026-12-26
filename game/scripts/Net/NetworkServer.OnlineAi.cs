@@ -671,6 +671,7 @@ public sealed partial class NetworkServer
                         s.Id, attackingCoalitionId, out _,
                         captureProgress: DeterministicMath.Clamp(-rem + 25.0, 25.0, 100.0), contested: true);
                     OnOnlineLogisticsSectorFlipped();
+                    SyncOnlineAaaSiteFactions();
                 }
                 else
                 {
@@ -791,6 +792,8 @@ public sealed partial class NetworkServer
 
     private void PickCapPatrolTarget(OperationDefinition op, int coalitionIndex, out double lat, out double lon)
     {
+        lat = op.AoBounds.CenterLat;
+        lon = op.AoBounds.CenterLon;
         int contestedCount = 0;
         for (int i = 0; i < op.Sectors.Length; i++) if (op.Sectors[i].Contested) contestedCount++;
         if (contestedCount > 0)
@@ -800,12 +803,34 @@ public sealed partial class NetworkServer
             for (int i = 0; i < op.Sectors.Length; i++)
             {
                 if (!op.Sectors[i].Contested) continue;
-                if (seen++ == pick) { lat = op.Sectors[i].Lat; lon = op.Sectors[i].Lon; return; }
+                if (seen++ == pick) { lat = op.Sectors[i].Lat; lon = op.Sectors[i].Lon; break; }
             }
         }
 
-        lat = op.AoBounds.CenterLat;
-        lon = op.AoBounds.CenterLon;
+        if (_onlineDirector is not null)
+        {
+            OnlineSpawnProtection.AdjustCapPatrolPointAwayFromEnemyAirfields(
+                op, _onlineDirector.Planeset, OnlineOpsConfig?.AirfieldCatalog, coalitionIndex,
+                lat, lon, out lat, out lon);
+        }
+    }
+
+    private bool IsHumanProtectedOnFriendlyAirfield(ServerPlayer human, int humanCoalitionIndex)
+    {
+        if (_onlineDirector is null || humanCoalitionIndex < 0) return false;
+        GetPlayerGeodetic(human, out double latDeg, out double lonDeg);
+        double agl = ComputePlayerAglMeters(human);
+        double speedMs = human.Sim.State.VelocityEnu.Length;
+        return OnlineSpawnProtection.IsProtectedOnFriendlyAirfield(
+            _onlineDirector.Operation, _onlineDirector.Planeset, OnlineOpsConfig?.AirfieldCatalog,
+            humanCoalitionIndex, latDeg, lonDeg, agl, speedMs);
+    }
+
+    private double ComputePlayerAglMeters(ServerPlayer human)
+    {
+        if (human.Globe is { } globe) return globe.HeightAboveGround;
+        IGroundSurface ground = human.GlobeGround?.Surface ?? _map;
+        return human.Sim.State.Position.Z - ground.HeightAt(human.Sim.State.Position.X, human.Sim.State.Position.Y);
     }
 
     private PolicyNetwork? GetOrLoadFighterPolicy()

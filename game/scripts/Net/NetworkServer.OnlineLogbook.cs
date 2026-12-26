@@ -607,12 +607,8 @@ public sealed partial class NetworkServer
                 $"[online-ops] peer={peerId} debrief outcome={debrief.OutcomeKind} rtb_refund={debrief.RtbAirframeReturned} score={debrief.ScoreDelta}"));
         }
 
-        // Rebuild date-filtered airfield catalog and swap director for the newly selected operation.
-        TerrainOrigin origin = GlobeOrigin ?? DefaultWeatherOrigin;
-        AirfieldCatalog dateFilteredCatalog = Airfield.LoadCatalog().FilterForDate(nextOp.MissionDate);
-        AirfieldPlacementSpec[] resolvedAirfields = dateFilteredCatalog.ResolveAll(origin.Easting, origin.Northing);
-        Airfield.RegisterCatalog(resolvedAirfields, dateFilteredCatalog);
-        OnlineOpsConfig = OnlineOpsConfig with { AirfieldCatalog = dateFilteredCatalog };
+        // Rebuild date-filtered airfield catalog, graded surfaces, obstacle cache, and swap director for the newly selected operation.
+        AirfieldCatalog dateFilteredCatalog = RefreshAirfieldsForMissionDate(nextOp.MissionDate);
 
         OnlineMissionDirector newDirector = CreateDirectorForCurrentPlaylist(dateFilteredCatalog);
         newDirector.CampaignMode = OnlineOpsConfig.CampaignMode;
