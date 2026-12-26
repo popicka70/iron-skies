@@ -112,6 +112,7 @@
     <Compile Include="..\..\game\scripts\TracerVisualModel.cs" Link="TracerVisualModel.cs" />
     <Compile Include="..\..\game\scripts\AirframeDebrisModel.cs" Link="AirframeDebrisModel.cs" />
     <Compile Include="..\..\game\scripts\AirframeDamageVisualModel.cs" Link="AirframeDamageVisualModel.cs" />
+    <Compile Include="..\..\game\scripts\SkinAnchorModel.cs" Link="SkinAnchorModel.cs" />
     <Compile Include="..\..\game\scripts\CombatLightingModel.cs" Link="CombatLightingModel.cs" />
     <Compile Include="..\..\game\scripts\TurbulentFireFxModel.cs" Link="TurbulentFireFxModel.cs" />
     <Compile Include="..\..\game\scripts\FleetExhaustAndPropModel.cs" Link="FleetExhaustAndPropModel.cs" />

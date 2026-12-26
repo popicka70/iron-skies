@@ -100,6 +100,7 @@ COMMON_DATA_INCLUDE = (
     "assets/aircraft/*/aircraft.json",
     "assets/aircraft/*/aero.csv",
     "assets/aircraft/*/bombing.json",
+    "assets/aircraft/*/damage.json",
     "assets/aircraft/*/loadouts.json",
     "assets/aircraft/*/gunners.json",
 )

@@ -51,6 +51,26 @@ public static class AirframeDamageVisualModel
         return Math.Clamp(innerAbs * 0.55f, 0.22f, 0.85f);
     }
 
+    /// <summary>True when the point is on a panel that has broken off: the cuts of <c>airframe_damaged.gdshader</c>.</summary>
+    public static bool IsPointDetached(float x, float y, float z, uint detachedMask, in FractureBounds bounds)
+    {
+        if (detachedMask == 0u) return false;
+        bool left = x < 0.0f;
+        if (z > bounds.TailCutZY.W && z < bounds.TailCutZY.X)
+        {
+            float inner = MathF.Abs(left ? bounds.WingCutX.X : bounds.WingCutX.Z);
+            float outer = MathF.Abs(left ? bounds.WingCutX.Y : bounds.WingCutX.W), ax = MathF.Abs(x);
+            return (ax > inner && IsPartBitSet(detachedMask, left ? AirframePartId.WingInnerL : AirframePartId.WingInnerR))
+                || (ax > outer && IsPartBitSet(detachedMask, left ? AirframePartId.WingOuterL : AirframePartId.WingOuterR));
+        }
+
+        if (z >= bounds.TailCutZY.X && IsPartBitSet(detachedMask, AirframePartId.FuselageRear)) return true;
+        return z > bounds.TailCutZY.Y
+            && ((MathF.Abs(x) > ComputeTailRootX(in bounds)
+                    && IsPartBitSet(detachedMask, left ? AirframePartId.TailplaneL : AirframePartId.TailplaneR))
+                || (y > bounds.TailCutZY.Z && IsPartBitSet(detachedMask, AirframePartId.Fin)));
+    }
+
     public static FractureBounds ComputeFractureBounds(AircraftDefinition definition) =>
         ComputeFractureBounds(AirframeHitboxLayout.FromDefinition(definition));
 
@@ -180,6 +200,88 @@ public static class AirframeDamageVisualModel
             };
         }
         return count;
+    }
+
+    /// <summary>
+    /// Fits a stub into the skin at its cut, because a hit volume also holds dihedral, taper and fillets. Keeps the
+    /// stub when the cut meets too little skin. <paramref name="triangles"/>: nine numbers each, model space.
+    /// </summary>
+    public static BreakStubSpec FitStubToSkin(in BreakStubSpec stub, ReadOnlySpan<float> triangles)
+    {
+        // Axis across the cut, long axis and thin axis of the section.
+        (int cut, int wide, int thin) = stub.NormalAxis switch
+        {
+            StubNormalAxis.PosZ => (2, 1, 0),
+            StubNormalAxis.PosY => (1, 2, 0),
+            _ => (0, 2, 1),
+        };
+        Span<float> center = [stub.CenterGodot.X, stub.CenterGodot.Y, stub.CenterGodot.Z];
+        Span<float> size = [stub.SizeGodot.X, stub.SizeGodot.Y, stub.SizeGodot.Z];
+        // Only skin near the panel: an engine cowling or the other tail surface can cross the same plane.
+        float reachWide = size[wide], reachThin = MathF.Max(size[thin] * 1.5f, 0.45f);
+        float wideMin = float.MaxValue, wideMax = float.MinValue;
+        Span<float> at = stackalloc float[3], low = stackalloc float[3], high = stackalloc float[3];
+        for (int pass = 0; pass < 2; pass++)
+        {
+            if (pass == 1)
+            {
+                if (wideMax - wideMin < 0.25f) return stub;
+                float mid = 0.5f * (wideMin + wideMax), reach = 0.32f * (wideMax - wideMin);
+                (at[0], at[1], at[2]) = (mid - reach, mid, mid + reach);
+                low.Fill(float.MaxValue);
+                high.Fill(float.MinValue);
+            }
+
+            for (int t = 0; t + 8 < triangles.Length; t += 9)
+            {
+                float w0 = 0.0f, h0 = 0.0f, w1 = 0.0f, h1 = 0.0f;
+                int found = 0;
+                for (int e = 0; e < 3 && found < 2; e++)
+                {
+                    int a = t + 3 * e, b = t + 3 * ((e + 1) % 3);
+                    float da = triangles[a + cut] - center[cut], db = triangles[b + cut] - center[cut];
+                    if (da > 0.0f == db > 0.0f) continue;
+                    float f = da / (da - db);
+                    float w = triangles[a + wide] + f * (triangles[b + wide] - triangles[a + wide]);
+                    float h = triangles[a + thin] + f * (triangles[b + thin] - triangles[a + thin]);
+                    if (found++ == 0) (w0, h0) = (w, h); else (w1, h1) = (w, h);
+                }
+
+                if (found < 2 || MathF.Abs(w0 - center[wide]) > reachWide || MathF.Abs(h0 - center[thin]) > reachThin
+                    || MathF.Abs(w1 - center[wide]) > reachWide || MathF.Abs(h1 - center[thin]) > reachThin)
+                {
+                    continue;
+                }
+
+                if (pass == 0)
+                {
+                    wideMin = MathF.Min(wideMin, MathF.Min(w0, w1));
+                    wideMax = MathF.Max(wideMax, MathF.Max(w0, w1));
+                    continue;
+                }
+
+                for (int k = 0; k < 3; k++)
+                {
+                    if (w0 < at[k] == w1 < at[k]) continue;
+                    float h = h0 + (at[k] - w0) / (w1 - w0) * (h1 - h0);
+                    low[k] = MathF.Min(low[k], h);
+                    high[k] = MathF.Max(high[k], h);
+                }
+            }
+        }
+
+        // The box must stay inside at both ends and in the middle.
+        float bottom = MathF.Max(low[0], MathF.Max(low[1], low[2])), top = MathF.Min(high[0], MathF.Min(high[1], high[2]));
+        if (!(top - bottom > 0.02f)) return stub;
+        center[wide] = at[1];
+        size[wide] = at[2] - at[0];
+        center[thin] = 0.5f * (bottom + top);
+        size[thin] = 0.90f * (top - bottom);
+        return stub with
+        {
+            CenterGodot = new Vec3F(center[0], center[1], center[2]),
+            SizeGodot = new Vec3F(size[0], size[1], size[2]),
+        };
     }
 
     /// <summary>

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import math
 import os
+import os
 import sys
 from typing import Callable, Sequence
 
@@ -993,6 +994,139 @@ def gear_legs() -> None:
         merge_into(f"GearStrutMesh{side}", [new_object(f"Leg{side}", bm, "metal_strut", smooth_deg=40)])
 
 
+# --- spec 0121: undercarriage that folds into the wells -----------------------------------------------
+
+# The same numbers are in FleetExteriorKinematicsModel.ResolveGearKinematics("yak1").
+LEG_PIVOT = Vector((1.641, .680, -.450))
+FOLD_DEG, FOLD_OUT, FOLD_UP = 84.0, .090, .130
+BRACE_DEG, INNER_DOOR_DEG, PIN_DROP = 41.0, 80.0, .105  # the game also lowers the brace by .055
+BRACE_PIVOT = Vector((.975, .680, -.455))
+
+
+def lower_skin(p: Vector) -> float:
+    """Plane through the lower wing skin around the well: fitted to 6 mm on points outside the opening."""
+    return -.7942 + .13396 * abs(p.x) + .14163 * p.y
+
+
+def fold(s: int) -> Matrix:
+    """Leg down -> leg stowed, for side s."""
+    pivot = Vector((s * LEG_PIVOT.x, LEG_PIVOT.y, LEG_PIVOT.z))
+    return (Matrix.Translation(pivot + Vector((s * FOLD_OUT, 0, FOLD_UP)))
+            @ Matrix.Rotation(math.radians(s * FOLD_DEG), 4, "Y") @ Matrix.Translation(-pivot))
+
+
+def empty_at(name: str, at: Vector, parent: str) -> bpy.types.Object:
+    node = bpy.data.objects.new(name, None)
+    bpy.data.collections["Exterior"].objects.link(node)
+    node.parent = obj(parent)
+    bpy.context.view_layer.update()
+    node.matrix_parent_inverse = node.parent.matrix_world.inverted()
+    node.matrix_world = Matrix.Translation(at)
+    bpy.context.view_layer.update()
+    return node
+
+
+def split_off(source: str, name: str, node: str, at: Vector, parent: str, pred) -> None:
+    """Move islands of ``source`` to a new mesh under a new empty, so the game can move them alone."""
+    o = obj(source)
+    empty_o = empty_at(node, at, parent)
+    copy = o.copy()
+    copy.data = o.data.copy()
+    copy.name = copy.data.name = name
+    bpy.data.collections["Exterior"].objects.link(copy)
+    world = o.matrix_world.copy()
+    kept = drop_islands(source, pred)
+    drop_islands(name, lambda lo, hi, m, n: not pred(lo, hi, m, n))
+    copy.parent = empty_o
+    copy.matrix_parent_inverse = empty_o.matrix_world.inverted()
+    copy.matrix_world = world
+    print(f"[yak1] {node}: {kept} faces from {source}")
+
+
+def inner_door(side: str, s: int) -> None:
+    """Closes what the leg door leaves open. Outline from the rim of the well; built shut, stored open."""
+    wing = bvh_of("ExteriorStatic")
+
+    def is_open(x: float, y: float) -> bool:
+        p = Vector((s * x, y, -1.3))
+        hit = wing.ray_cast(p, Vector((0, 0, 1)))[0]
+        return hit is None or hit.z > lower_skin(p) + .03
+
+    rows = []
+    for i in range(15):
+        y = .412 + (1.092 - .412) * (.5 - .5 * math.cos(math.pi * i / 14))  # denser at the round ends
+        outer = .787 - .18 * (y - .42)  # inner edge of the shut leg door
+        x = outer - .02
+        while x > .30 and is_open(x - .004, y):
+            x -= .004
+        rows.append((min(x + .004, outer - .01), outer, y))
+    hinge = Vector((s * min(r[0] for r in rows), .740, 0))
+    hinge.z = lower_skin(hinge)
+    turn = (Matrix.Translation(hinge) @ Matrix.Rotation(math.radians(s * INNER_DOOR_DEG), 4, "Y")
+            @ Matrix.Translation(-hinge))
+    bm = bmesh.new()
+    rings = []
+    for a, b, y in rows:
+        ring = []
+        for x, up in ((a, 0), (b, 0), (b, .012), (a, .012)):
+            p = Vector((s * x, y, 0))
+            p.z = lower_skin(p) + up
+            ring.append(bm.verts.new(turn @ p))
+        rings.append(ring)
+    for r, q in zip(rings, rings[1:]):
+        for k in range(4):
+            bm.faces.new((r[k], r[(k + 1) % 4], q[(k + 1) % 4], q[k]))
+    bm.faces.new(rings[0])
+    bm.faces.new(rings[-1])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    node = empty_at(f"GearInnerDoor{side}", hinge, f"GearAssembly{side}")
+    o = new_object(f"GearInnerDoorMesh{side}", bm, "airframe", tag=6, smooth_deg=30)
+    o.parent, o.matrix_parent_inverse = node, node.matrix_world.inverted()
+
+
+def folding_gear() -> None:
+    """S1-4, S1-5, S2-1: doors that close flush, and separate nodes for inner door, side brace and pin."""
+    for side, s in (("L", -1), ("R", 1)):
+        asm = f"GearAssembly{side}"
+        flip = lambda v: Vector((s * v.x, v.y, v.z))
+        drop_islands(f"GearDoors{side}", lambda lo, hi, m, n: max(abs(lo.x), abs(hi.x)) < .60)
+        inner_door(side, s)
+        split_off(f"GearStrutMesh{side}", f"GearBraceMesh{side}", f"GearBrace{side}", flip(BRACE_PIVOT), asm,
+                  lambda lo, hi, m, n: min(abs(lo.x), abs(hi.x)) < 1.45)
+        split_off("ExteriorHardware", f"GearPinMesh{side}", f"GearPin{side}", Vector((s * 1.681, .669, -.334)), asm,
+                  lambda lo, hi, m, n: m == "indicator_red" and lo.x * s > 0)
+        # Press the open doors flat in the pose in which they are closed, outside face on the wing skin.
+        to, back = fold(s), fold(s).inverted()
+        with world_bmesh(obj(f"GearDoors{side}")) as bm:
+            bm.normal_update()
+            turn = to.to_3x3()
+            outside = {v: sum((turn @ f.normal).z * f.calc_area() for f in v.link_faces) < 0 for v in bm.verts}
+            for isl in islands(bm):
+                verts = {v for f in isl for v in f.verts}
+                # The wheel cover ends behind the leg door: in one plane they flicker.
+                behind = .013 if max(v.co.z for v in verts) < -1.0 else 0
+                for v in verts:
+                    p = to @ v.co
+                    p.z = lower_skin(p) + behind + (0 if outside[v] else .010)
+                    v.co = back @ p
+
+
+def stow_gear() -> None:
+    """Preview only: the pose the game shows with the gear up."""
+    for side, s in (("L", -1), ("R", 1)):
+        turn = lambda name, deg, move=(0, 0, 0): setattr(
+            obj(name), "matrix_world", Matrix.Translation(obj(name).matrix_world.translation + Vector(move))
+            @ Matrix.Rotation(math.radians(deg), 4, "Y"))
+        turn(f"GearMain{side}", s * FOLD_DEG, (s * FOLD_OUT, 0, FOLD_UP))
+        turn(f"GearBrace{side}", -s * BRACE_DEG)
+        turn(f"GearInnerDoor{side}", -s * INNER_DOOR_DEG)
+        turn(f"GearPin{side}", 0, (0, 0, -PIN_DROP))
+        for name in (f"GearStrutMesh{side}", f"GearBraceMesh{side}", f"GearOleo{side}"):  # hidden once the doors are shut
+            for o in (obj(name), *obj(name).children_recursive):
+                o.hide_render = True
+    bpy.context.view_layer.update()
+
+
 def wheel_wells() -> None:
     """Y1-12: tag the inside of the wells, so the paint script gives it one colour."""
     tree = bvh_of("ExteriorStatic")
@@ -1041,11 +1175,14 @@ def main() -> None:
     lamps()
     propeller_tips()
     gear_legs()
+    folding_gear()
     wheel_wells()
     for n in FUSELAGE:
         restore_shading(n, 32.0)
     restore_shading("ExteriorStatic", 35.0)
     clear_normals(("Rudder", "ElevatorL", "ElevatorR", "Fin", "AileronL", "AileronR", "FlapL", "FlapR"), 28.0)
+    if os.environ.get("YAK1_GEAR_UP"):  # preview with --shots, never for a bake
+        stow_gear()
     finish("yak1", args)
 
 

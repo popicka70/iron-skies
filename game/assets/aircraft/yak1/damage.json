@@ -1,0 +1,26 @@
+{
+  "source": "tools/blender/build_hit_volumes.py, measured on LOD0; body axes, metres",
+  "volumes": [
+    {"partId": "WingInnerL", "center": [0.122, -1.486, 0.441], "halfExtents": [0.975, 0.964, 0.218]},
+    {"partId": "WingOuterL", "center": [0.076, -3.712, 0.258], "halfExtents": [0.697, 1.262, 0.183]},
+    {"partId": "TailplaneL", "center": [-4.136, -0.966, -0.35], "halfExtents": [0.349, 0.659, 0.067]},
+    {"partId": "WingInnerR", "center": [0.122, 1.486, 0.441], "halfExtents": [0.975, 0.964, 0.218]},
+    {"partId": "WingOuterR", "center": [0.076, 3.712, 0.258], "halfExtents": [0.697, 1.262, 0.183]},
+    {"partId": "TailplaneR", "center": [-4.136, 0.966, -0.35], "halfExtents": [0.349, 0.659, 0.067]},
+    {"partId": "Fin", "center": [-4.265, -0.001, -0.938], "halfExtents": [0.463, 0.062, 0.504]},
+    {"partId": "AileronL", "center": [-0.493, -3.55, 0.273], "halfExtents": [0.34, 0.958, 0.142]},
+    {"partId": "AileronR", "center": [-0.493, 3.55, 0.273], "halfExtents": [0.34, 0.958, 0.142]},
+    {"partId": "FlapL", "center": [-0.986, -1.516, 0.476], "halfExtents": [0.413, 0.992, 0.131]},
+    {"partId": "FlapR", "center": [-0.986, 1.516, 0.476], "halfExtents": [0.413, 0.992, 0.131]},
+    {"partId": "ElevatorL", "center": [-4.7, -0.872, -0.35], "halfExtents": [0.249, 0.722, 0.06]},
+    {"partId": "ElevatorR", "center": [-4.7, 0.872, -0.35], "halfExtents": [0.249, 0.722, 0.06]},
+    {"partId": "Rudder", "center": [-4.957, -0.0, -0.623], "halfExtents": [0.37, 0.046, 0.822]},
+    {"partId": "FuselageFront", "center": [1.559, -0.0, 0.079], "halfExtents": [1.09, 0.431, 0.634]},
+    {"partId": "FuselageCenter", "center": [-0.252, -0.0, 0.097], "halfExtents": [0.598, 0.431, 0.624]},
+    {"partId": "FuselageRear", "center": [-2.842, -0.0, -0.023], "halfExtents": [1.936, 0.423, 0.715]},
+    {"partId": "Cockpit", "center": [-0.197, -0.0, -0.335], "halfExtents": [0.583, 0.387, 0.493]},
+    {"partId": "Engine0", "center": [1.559, -0.0, 0.015], "halfExtents": [0.829, 0.327, 0.38]},
+    {"partId": "FuelTankWingL", "center": [0.1, -1.1, 0.458], "halfExtents": [0.45, 0.45, 0.168]},
+    {"partId": "FuelTankWingR", "center": [0.1, 1.1, 0.458], "halfExtents": [0.45, 0.45, 0.168]}
+  ]
+}
