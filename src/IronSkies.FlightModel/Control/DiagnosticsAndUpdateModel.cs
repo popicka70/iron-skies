@@ -784,7 +784,7 @@ public sealed record UpdateCheckResult(
 /// </summary>
 public static class UpdateCheckModel
 {
-    public const string CurrentAppVersion = "1.3.2";
+    public const string CurrentAppVersion = "1.4.0";
     public const string UpdateCheckUserAgent = "IronSkies-UpdateCheck/1.0 (open-source flight sim; contact via repo)";
 
     public static int CompareVersions(SemanticVersion a, SemanticVersion b) => a.CompareTo(b);
