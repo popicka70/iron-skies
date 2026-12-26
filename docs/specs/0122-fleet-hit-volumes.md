@@ -134,9 +134,20 @@ tailplane, fin and rear fuselage lost, on all 47 aircraft; five types also with 
   partly inside a volume.
 - An explosion at the tail of a tailless type can also break its "tailplane" grain.
 
-## Follow-ups (seen, not changed)
+## Follow-ups (fixed 2026-12-26)
 
-- After the loss of the rear fuselage the glass of the tail turret stays in the air (`b17g`, `b24j`, `halifax-b3`).
-- After the loss of an inner wing the tail boom of the `p38j` on that side stays.
-- The flap node of `mosquito-fb6` also holds a piece of the tail.
-- The wing-tank arm of `p51d-25` and `hurricane-mk2b` lies behind the drawn wing.
+- **Turret glass stayed in the air after the loss of the rear fuselage** (all types with a tail turret). The
+  damage shader cuts only opaque skin. A mesh it does not cut is now hidden when its whole box lies on lost
+  parts (`IsBoxDetached`, `SyncLostMeshes`); a propeller goes with the wing that carries its hub.
+- **Engine faces, exhausts and wheel wells stayed after the loss of an inner wing** (found on the way, most
+  twins and heavies). They are one mesh for both wings, and their material names or an origin of their own kept
+  the shader off. Exterior hardware now takes it, with its place in the model as an instance uniform.
+- **The tail boom of the `p38j` stayed after the loss of its inner wing.** Boom and fin of that side now go
+  with it (`FractureBounds.BoomX`). Only the picture changes: the parts of the simulation stay as they are.
+- **The flap node of `mosquito-fb6` held a piece of the tail.** The builder cut the flap without a rear limit.
+  The faces are back in the skin, so its tailplane is measured as one box; coverage stays 100 %.
+- **The wing tank of `p51d-25` and `hurricane-mk2b` lay behind the drawn wing**, also on `yak3`. The arm in
+  `aircraft.json` is right and stays: it counts from the centre of gravity, but these models are drawn around
+  another origin. The tool now places the box in the wing chord when the arm does not fit.
+
+The rounds-to-down table was measured again after this: no cell changed (leaks and fire are not in it).
