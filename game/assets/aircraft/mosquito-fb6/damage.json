@@ -31,5 +31,8 @@
     {"partId": "ElevatorL", "center": [-8.216, -0.961, -0.292], "halfExtents": [0.317, 0.732, 0.054]},
     {"partId": "ElevatorL", "center": [-8.013, -2.425, -0.292], "halfExtents": [0.433, 0.732, 0.037]},
     {"partId": "FuelTankWingL", "center": [0.059, -1.722, -0.002], "halfExtents": [0.45, 1.009, 0.275]}
+  ],
+  "wires": [
+    {"end": [-6.82, 0.0, -2.08], "path": [[-0.75, 0.0, -1.23], [-6.82, 0.0, -2.08]]}
   ]
 }

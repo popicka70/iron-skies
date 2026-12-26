@@ -153,4 +153,11 @@ tailplane, fin and rear fuselage lost, on all 47 aircraft; five types also with 
   `aircraft.json` is right and stays: it counts from the centre of gravity, but these models are drawn around
   another origin. The tool now places the box in the wing chord when the arm does not fit.
 
-The rounds-to-down table was measured again after this: no cell changed (leaks and fire are not in it).
+- **The plate in a torn section was too large** (seen on `he111-h16` and `yak3`; in all, seven rear fuselages and ten
+  wing roots). `FitStubToSkin` gave up and kept the generic size when one of three sample lines missed the skin,
+  for example because of a wire above the body. It now takes the largest rectangle inside the section.
+- **An aerial wire stayed after the loss of the fin or tail it ends on** (33 types). The wires are baked into
+  hardware meshes, so `tools/aerial_wires.py` finds them and `damage.json` holds their path and tail end
+  (`wires`). The damage shader cuts a wire, with its lead-in, once that end is on a lost part.
+
+The rounds-to-down table was measured again after the first five: no cell changed (leaks and fire are not in it).

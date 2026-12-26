@@ -383,4 +383,31 @@ public sealed class AirframeDamageVisualModelTests
         }
         throw new InvalidOperationException($"Missing stub for {part}");
     }
+
+    [Fact]
+    public void AerialWires_GoWithTheTailTheyEndOn_AndOnlyWithIt()
+    {
+        int types = 0;
+        foreach (string dir in Directory.GetDirectories(Path.Combine(AppContext.BaseDirectory, "aircraft")))
+        {
+            string file = Path.Combine(dir, "damage.json");
+            if (!File.Exists(file)) continue;
+            string id = Path.GetFileName(dir);
+            AirframeDamageVisualModel.AerialWire[] wires = AirframeDamageVisualModel.ParseAerialWires(File.ReadAllText(file));
+            if (wires.Length == 0) continue;
+            types++;
+            AirframeDamageVisualModel.FractureBounds b =
+                AirframeDamageVisualModel.ComputeFractureBounds(AircraftLoader.LoadFromDirectory(dir));
+            var from = new AirframeDamageVisualModel.Vec3F[AirframeDamageVisualModel.MaxWireSegments];
+            var to = new AirframeDamageVisualModel.Vec3F[AirframeDamageVisualModel.MaxWireSegments];
+            int all = wires.Sum(w => w.Path.Length - 1);
+            int Lost(AirframePartId part) =>
+                AirframeDamageVisualModel.FillLostWires(wires, AirframePartHierarchy.Mask(part), in b, from, to);
+
+            Assert.True(Lost(AirframePartId.FuselageRear) == all, $"{id}: rear fuselage");
+            Assert.True(Lost(AirframePartId.Fin) == all, $"{id}: fin {Lost(AirframePartId.Fin)} of {all}");
+            Assert.True(Lost(AirframePartId.WingOuterL) == 0, $"{id}: outer wing");
+        }
+        Assert.True(types >= 25, $"{types} types with wires");
+    }
 }

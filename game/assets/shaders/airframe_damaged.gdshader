@@ -42,6 +42,11 @@ uniform float boom_x = 0.0;                               // |x| where the tail 
 uniform vec4 damage_scorch = vec4(0.0, 0.0, 0.0, 0.0);  // (centerFire, wingLFire, wingRFire, overallScorch)
 uniform vec4 panel_damage = vec4(0.0, 0.0, 0.0, 0.0);   // (wingL, wingR, tail, fuselage) 0..1
 
+// Aerial wires whose tail end is gone: they are baked into the hardware meshes, so they are cut out by their path.
+uniform int lost_wire_count = 0;
+uniform vec3 lost_wire_from[8];
+uniform vec3 lost_wire_to[8];
+
 // Place of the mesh in the model: merged hardware keeps the origin and rotation (quaternion) of its first piece.
 instance uniform vec3 mesh_origin = vec3(0.0);
 instance uniform vec4 mesh_rotation = vec4(0.0, 0.0, 0.0, 1.0);
@@ -87,6 +92,15 @@ void fragment() {
 	float px = v_local_pos.x;
 	float py = v_local_pos.y;
 	float pz = v_local_pos.z;
+
+	for (int i = 0; i < lost_wire_count; i++) {
+		vec3 along = lost_wire_to[i] - lost_wire_from[i];
+		vec3 to_point = v_local_pos - lost_wire_from[i];
+		vec3 off = to_point - along * clamp(dot(to_point, along) / dot(along, along), 0.0, 1.0);
+		if (dot(off, off) < 0.0006) {
+			discard;
+		}
+	}
 
 	float inner_l = wing_cut_x.x;
 	float outer_l = wing_cut_x.y;
