@@ -42,30 +42,32 @@ godot --path game scenes/Multiplayer.tscn -- --connect <server-ip> --port 7777
 
 ## Deploy on a VPS
 
-`deploy/server/` sets up one server on an Ubuntu 24.04 or 26.04 x86-64 VPS with root
-access. From a checkout on your computer:
+`deploy/server/` sets up one server on an Ubuntu 24.04 or 26.04 x86-64 VPS. In the Ubuntu
+installer turn **LVM off** (it leaves half of the disk unused), install the OpenSSH server
+and do not select the Docker snap. From a checkout on your computer (`<user>` may be `root`):
 
 ```bash
-ssh-copy-id root@<ip>
+ssh-copy-id <user>@<ip>
+ssh -t <user>@<ip> 'sudo install -d -o "$USER" /opt/iron-skies'
 tar -cz --exclude=.env Dockerfile .dockerignore deploy/server \
-  | ssh root@<ip> 'mkdir -p /opt/iron-skies && tar -xz -C /opt/iron-skies'
-ssh -t root@<ip> /opt/iron-skies/deploy/server/setup.sh --harden-ssh
+  | ssh <user>@<ip> 'tar -xz -C /opt/iron-skies'
+ssh -t <user>@<ip> sudo /opt/iron-skies/deploy/server/setup.sh --harden-ssh
 ```
 
 `setup.sh` installs Docker, a firewall that admits only SSH and the game port, and
 automatic security updates. It downloads the latest server release (SHA-256 checked) and
 the world packs (18 GB, resumed after an interruption), then builds the image and starts
-the server. `--harden-ssh` turns password login off; it is refused when root has no key.
+the server. `--harden-ssh` turns password login off; it is refused when your user has no key.
 
 The settings are in `/opt/iron-skies/deploy/server/.env` (mode 600), with a random join
 password after the first run. In `/opt/iron-skies/deploy/server`:
 
 ```bash
-grep PASSWORD .env               # the join password
-nano .env && docker compose up -d   # change a setting
-docker compose logs -f
-./setup.sh --version 1.4.0       # update; clients need the same version
-docker compose down              # stop
+sudo grep PASSWORD .env                  # the join password
+sudo nano .env; sudo docker compose up -d   # change a setting
+sudo docker compose logs -f
+sudo ./setup.sh --version 1.4.0          # update; clients need the same version
+sudo docker compose down                 # stop
 ```
 
 **Joining a globe server:** the launcher's *Join Server* screen connects in flat mode, and
@@ -79,18 +81,20 @@ the server refuses it. Until that is fixed, players need the world packs and sta
 
 ### Size of the host
 
-Measured 2026-12-26 for the server process alone, on a Ryzen 7 5800X3D core:
+Measured 2026-12-26 for the server alone, on a Ryzen 7 5800X3D core; the container ran in
+an Ubuntu 26.04 VM with 2 vCPU and 4 GB:
 
 | Mode | Players | CPU (one core = 100%) | RAM | Outbound |
 | --- | --- | --- | --- | --- |
 | flat | 16 | 8% (20% while joining) | 233 MB | 190 KB/s |
 | flat | 64 | 52% (82% while joining) | 276 MB | 1.5 MB/s |
-| `--globe` | 0 | 5–10% | 0.9–1.0 GB | – |
-| `--globe` | 16 | 16–20% (110% while joining) | 1.1 GB | 130 KB/s |
+| `--globe`, container with all packs | 0 | under 1% | 1.4 GB | – |
+| `--globe`, container with all packs | 16 | 12% (joining costs up to a full core) | 1.5 GB | 100–145 KB/s |
 
 Take 2 vCPU, 4 GB RAM and 40 GB disk for 16 players on `--globe`. The simulation runs on
 one thread, so a fast core counts more than many. Each player can hold up to 46 MB of
-height pages when players are far apart: about 1.8 GB for 16 players, 4 GB for 64. Do not
+height pages when players are far apart: about 2.2 GB for 16 players, 4.4 GB for 64 (raise
+`IRON_SKIES_MEMORY` then; the default limit is 3 GB). Do not
 set a CPU limit, because throttling shows as lag. Heavy combat, long sessions and 64
 players on `--globe` are not measured yet.
 

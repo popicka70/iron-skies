@@ -2,12 +2,13 @@
 # Set up or update the Iron Skies dedicated server on an Ubuntu 24.04/26.04 VPS.
 #
 # From a checkout on your computer (copies a few small files, no secrets):
-#   tar -cz --exclude=.env Dockerfile .dockerignore deploy/server | ssh root@<ip> 'mkdir -p /opt/iron-skies && tar -xz -C /opt/iron-skies'
-#   ssh -t root@<ip> /opt/iron-skies/deploy/server/setup.sh
+#   ssh -t <user>@<ip> 'sudo install -d -o "$USER" /opt/iron-skies'
+#   tar -cz --exclude=.env Dockerfile .dockerignore deploy/server | ssh <user>@<ip> 'tar -xz -C /opt/iron-skies'
+#   ssh -t <user>@<ip> sudo /opt/iron-skies/deploy/server/setup.sh
 #
 # Usage: setup.sh [--version X.Y.Z] [--harden-ssh]
 #   --version     release to install (default: the installed one, else the latest)
-#   --harden-ssh  turn SSH password login off; refused when root has no SSH key
+#   --harden-ssh  turn SSH password login off; refused when your user has no SSH key
 #
 # Safe to run again: it keeps .env and installed packs, and repairs what is missing.
 # It installs Docker, a firewall (SSH + the game port only) and security updates,
@@ -21,7 +22,10 @@ env_file="$here/.env"
 
 say() { printf '\n==> %s\n' "$*"; }
 die() { echo "error: $*" >&2; exit 1; }
-setting() { sed -n "s/^$1=//p" "$env_file" 2>/dev/null | tail -1 | tr -d '"'; }
+setting() {  # empty on the first run, when .env does not exist yet
+  [ -f "$env_file" ] || return 0
+  sed -n "s/^$1=//p" "$env_file" | tail -1 | tr -d '"'
+}
 
 version=""
 harden_ssh=0
@@ -37,8 +41,12 @@ done
 [ "$(id -u)" -eq 0 ] || die "run as root (sudo $0)"
 [ "$(uname -m)" = x86_64 ] || die "the server package is x86-64 only, this is $(uname -m)"
 command -v apt-get >/dev/null || die "this script supports Ubuntu (apt) only"
-if [ "$harden_ssh" -eq 1 ] && ! grep -qsE '^[^#]*(ssh-|ecdsa-|sk-)' /root/.ssh/authorized_keys; then
-  die "--harden-ssh: root has no SSH key; run ssh-copy-id from your computer first"
+if [ "$harden_ssh" -eq 1 ]; then
+  # The user who logs in, not root: sudo sets SUDO_USER.
+  login_user="${SUDO_USER:-root}"
+  keys="$(getent passwd "$login_user" | cut -d: -f6)/.ssh/authorized_keys"
+  grep -qsE '^[^#]*(ssh-|ecdsa-|sk-)' "$keys" \
+    || die "--harden-ssh: $login_user has no SSH key; run ssh-copy-id from your computer first"
 fi
 
 say "Packages: Docker, firewall, security updates"
@@ -103,7 +111,7 @@ if [ "$mode" = globe ]; then
   mkdir -p "$root/packs"
   need_mb=$(( 28000 - $(du -sm "$root/packs" | cut -f1) ))
   free_mb="$(df -Pm "$root/packs" | awk 'NR == 2 {print $4}')"
-  [ "$free_mb" -ge "$need_mb" ] || die "need $need_mb MB free on $root, have $free_mb MB"
+  [ "$free_mb" -ge "$need_mb" ] || die "need $need_mb MB free on $root, have $free_mb MB (an LVM install may have left disk space unused: see vgs)"
   "$package/install-world-packs.sh" --profile server --packs-dir "$root/packs"
   chmod -R a+rX "$root/packs"
 fi
@@ -140,5 +148,5 @@ done
 docker compose logs --tail 5
 echo
 echo "Iron Skies $version is running on UDP $port ($mode)."
-echo "Join password: grep PASSWORD $env_file"
-echo "Logs:          docker compose -f $here/compose.yaml logs -f"
+echo "Join password: sudo grep PASSWORD $env_file"
+echo "Logs:          sudo docker compose -f $here/compose.yaml logs -f"
