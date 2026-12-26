@@ -690,7 +690,8 @@ public partial class Main : Node3D
         _groundClutter.Build(
             _heightmap, waterMask, riverData.Waterways,
             _heightmap as CarvedTerrain, _structures, _forests, _renderOrigin.Globe,
-            enabled: !HasUserFlag("--no-clutter"));
+            enabled: !HasUserFlag("--no-clutter"),
+            gradedGround: _ground);
         _groundClutter.SetWindParams(_weatherPreset.SurfaceWindSpeedMs, _weatherPreset.SurfaceWindDirectionDeg);
         _groundClutter.SetLighting(_atmosphere.SunElevationDegrees);
         _worldRoot.AddChild(_groundClutter);

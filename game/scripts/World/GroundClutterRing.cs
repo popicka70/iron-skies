@@ -1,5 +1,6 @@
 using System;
 using Godot;
+using IronSkies.FlightModel.Aircraft;
 using IronSkies.FlightModel.World;
 using FileAccess = Godot.FileAccess;
 
@@ -13,7 +14,7 @@ namespace IronSkies.Game.World;
 /// </summary>
 public sealed partial class GroundClutterRing : Node3D
 {
-    private const int MaxGrass = 3600;
+    private const int MaxGrass = 14000;
     private const int MaxRocks = 600;
     private const int Stride = 16; // Transform3D (12) + CustomData (4)
 
@@ -25,6 +26,7 @@ public sealed partial class GroundClutterRing : Node3D
     private static readonly StringName ParamSunSss = "sun_sss_strength";
 
     private ITerrainSource _map = null!;
+    private IGroundSurface? _gradedGround;
     private GlobeRender? _globe;
     private WaterMask? _waterMask;
     private WaterwayData? _waterways;
@@ -62,9 +64,11 @@ public sealed partial class GroundClutterRing : Node3D
         StructureStreamer? structures,
         ForestStreamer? forests,
         GlobeRender? globe,
-        bool enabled)
+        bool enabled,
+        IGroundSurface? gradedGround = null)
     {
         _map = map;
+        _gradedGround = gradedGround;
         _waterMask = waterMask;
         _waterways = waterways;
         _carvedTerrain = carvedTerrain;
@@ -209,7 +213,7 @@ public sealed partial class GroundClutterRing : Node3D
         }
 
         _lastSss = sssScale;
-        _grassMaterial?.SetShaderParameter(ParamSunSss, 0.30f * sssScale);
+        _grassMaterial?.SetShaderParameter(ParamSunSss, 0.26f * sssScale);
     }
 
     public void UpdateFocus(double east, double north, double altitudeMslM)
@@ -286,26 +290,24 @@ public sealed partial class GroundClutterRing : Node3D
                 double cellCenterN = cellBaseN + grid * 0.5;
                 double deCenter = cellCenterE - focusE;
                 double dnCenter = cellCenterN - focusN;
-                if (deCenter * deCenter + dnCenter * dnCenter > (GroundClutterModel.RingRadiusMeters + 16.0) * (GroundClutterModel.RingRadiusMeters + 16.0))
+                double centerDistSq = deCenter * deCenter + dnCenter * dnCenter;
+                if (centerDistSq > (GroundClutterModel.RingRadiusMeters + 16.0) * (GroundClutterModel.RingRadiusMeters + 16.0))
                 {
                     continue;
                 }
 
-                // Quick center checks to skip whole water/airfield/urban cells fast.
-                if (Airfield.IsInClearZone(cellCenterE, cellCenterN, 14.0))
-                {
-                    continue;
-                }
-
+                bool cellInAirfieldClear = Airfield.IsInClearZone(cellCenterE, cellCenterN, 24.0);
                 double centerGround = _map.HeightAt(cellCenterE, cellCenterN);
                 if (IsWaterAt(cellCenterE, cellCenterN, centerGround))
                 {
                     continue;
                 }
 
-                bool inForest = _forests is { Enabled: true } && _forests.CanopyHeightAt(cellCenterE, cellCenterN) > 1.0;
+                bool inForest = !cellInAirfieldClear
+                    && _forests is { Enabled: true }
+                    && _forests.CanopyHeightAt(cellCenterE, cellCenterN) > 1.0;
                 uint cellHash = GroundClutterModel.HashCell(gx, gy, 0x1944u);
-                int items = inForest ? 2 : 4;
+                int items = GroundClutterModel.ItemsPerCellForDistance(centerDistSq, inForest, cellInAirfieldClear);
 
                 for (int k = 0; k < items; k++)
                 {
@@ -322,24 +324,34 @@ public sealed partial class GroundClutterRing : Node3D
                         continue;
                     }
 
-                    if (Airfield.IsInClearZone(east, north, 20.0)
-                        || (_structures is { IsEnabled: true } && _structures.IsRoadsideBlocked(east, north)))
+                    bool onAirfieldVerge = cellInAirfieldClear && Airfield.IsInClearZone(east, north, 16.0);
+                    if (onAirfieldVerge && IsOnAnyAirfieldHardSurface(east, north))
                     {
                         continue;
                     }
 
-                    double ground = _map.HeightAt(east, north);
-                    if (IsWaterAt(east, north, ground))
+                    if (_structures is { IsEnabled: true } && _structures.IsRoadsideBlocked(east, north))
                     {
                         continue;
                     }
 
-                    double gxSlope = (_map.HeightAt(east + 4.0, north) - ground) * 0.25;
-                    double gySlope = (_map.HeightAt(east, north + 4.0) - ground) * 0.25;
+                    double rawGround = _map.HeightAt(east, north);
+                    double ground = _gradedGround is not null && onAirfieldVerge
+                        ? Math.Max(rawGround, _gradedGround.HeightAt(east, north))
+                        : rawGround;
+                    if (IsWaterAt(east, north, rawGround))
+                    {
+                        continue;
+                    }
+
+                    double gxSlope = (_map.HeightAt(east + 4.0, north) - rawGround) * 0.25;
+                    double gySlope = (_map.HeightAt(east, north + 4.0) - rawGround) * 0.25;
                     double slopeSin = Math.Sqrt(gxSlope * gxSlope + gySlope * gySlope);
                     slopeSin /= Math.Sqrt(1.0 + slopeSin * slopeSin);
 
-                    ClutterCategory cat = GroundClutterModel.Classify(ground, slopeSin, itemHash);
+                    ClutterCategory cat = onAirfieldVerge
+                        ? ClutterCategory.MeadowGrass
+                        : GroundClutterModel.Classify(ground, slopeSin, itemHash);
                     float yaw = (float)((((itemHash >> 20) & 0xFFFu) / 4096.0) * (Math.PI * 2.0));
                     float phase = (((itemHash >> 8) & 0xFFu) / 255.0f);
                     float hueShift = ((((itemHash >> 16) & 0xFFu) / 255.0f) - 0.5f) * 2.0f;
@@ -365,11 +377,23 @@ public sealed partial class GroundClutterRing : Node3D
                             continue;
                         }
 
-                        float s = cat == ClutterCategory.ShrubBush
-                            ? (0.95f + 0.75f * phase)
-                            : (0.72f + 0.62f * phase);
-                        Basis basis = Basis.Identity.Rotated(Vector3.Up, yaw)
-                            .Scaled(new Vector3(s * 1.1f, s, s * 1.1f));
+                        Basis basis;
+                        if (onAirfieldVerge)
+                        {
+                            // Compact, finely scaled airfield verge grass tufts (no oversized '*' cards).
+                            float sw = 0.72f + 0.36f * phase;
+                            float sh = 0.36f + 0.26f * ((itemHash & 0xFFu) / 255.0f);
+                            basis = Basis.Identity.Rotated(Vector3.Up, yaw)
+                                .Scaled(new Vector3(sw, sh, sw));
+                        }
+                        else
+                        {
+                            float s = cat == ClutterCategory.ShrubBush
+                                ? (0.95f + 0.70f * phase)
+                                : (0.72f + 0.44f * phase);
+                            basis = Basis.Identity.Rotated(Vector3.Up, yaw)
+                                .Scaled(new Vector3(s * 1.02f, s * 0.88f, s * 1.02f));
+                        }
                         Transform3D tf = ToRenderTransform(anchor, east, north, (float)ground - 0.04f, basis);
                         WriteInstance(_grassBuffer, grassCount, tf, phase, (int)cat / 4.0f, hueShift);
                         grassCount++;
@@ -444,6 +468,26 @@ public sealed partial class GroundClutterRing : Node3D
         buf[i + 13] = cellNorm;
         buf[i + 14] = hueShift;
         buf[i + 15] = 0.0f;
+    }
+
+    private static bool IsOnAnyAirfieldHardSurface(double east, double north)
+    {
+        AirfieldPlacementSpec[] airfields = Airfield.RegisteredAirfields;
+        for (int i = 0; i < airfields.Length; i++)
+        {
+            double de = east - airfields[i].CenterEast;
+            double dn = north - airfields[i].CenterNorth;
+            if (Math.Abs(de) > airfields[i].ClearBoundingHalfEast + 24.0
+                || Math.Abs(dn) > airfields[i].ClearBoundingHalfNorth + 24.0)
+            {
+                continue;
+            }
+            if (GroundClutterModel.IsOnAirfieldHardSurface(in airfields[i], east, north))
+            {
+                return true;
+            }
+        }
+        return false;
     }
 
     private bool IsWaterAt(double east, double north, double ground)

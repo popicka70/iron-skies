@@ -288,7 +288,8 @@ public sealed partial class MultiplayerMain : Node3D
         _groundClutter.Build(
             _map, _waterMask, _riverData.Waterways,
             _map as CarvedTerrain, _structures, forests: null, _renderOrigin.Globe,
-            enabled: !HasFlag("--no-clutter"));
+            enabled: !HasFlag("--no-clutter"),
+            gradedGround: _ground);
         _groundClutter.SetWindParams(_weatherPreset?.SurfaceWindSpeedMs ?? 0.0, _weatherPreset?.SurfaceWindDirectionDeg ?? 0.0);
         _groundClutter.SetLighting(_sunElevationDeg);
         _worldRoot.AddChild(_groundClutter);
