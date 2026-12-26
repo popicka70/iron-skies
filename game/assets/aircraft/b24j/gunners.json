@@ -158,51 +158,67 @@
         },
         {
           "direction": [
-            -0.027,
+            -0.072,
             0.0,
-            1.0
+            0.997
           ],
-          "halfAngle": 88.2
+          "halfAngle": 18.6
         },
         {
           "direction": [
-            -0.798,
+            -0.035,
             0.0,
-            0.603
+            0.999
           ],
-          "halfAngle": 42.0
+          "halfAngle": 87.8
         },
         {
           "direction": [
-            0.216,
+            0.217,
             -0.976,
-            0.002
+            -0.023
           ],
-          "halfAngle": 17.4
+          "halfAngle": 16.0
         },
         {
           "direction": [
-            0.216,
+            0.217,
             0.976,
-            0.002
+            -0.023
           ],
-          "halfAngle": 17.4
+          "halfAngle": 16.0
         },
         {
           "direction": [
-            -0.228,
-            -0.567,
-            0.792
+            -0.955,
+            -0.295,
+            -0.035
           ],
-          "halfAngle": 13.6
+          "halfAngle": 8.1
         },
         {
           "direction": [
-            -0.228,
-            0.567,
-            0.792
+            -0.955,
+            0.295,
+            -0.035
           ],
-          "halfAngle": 13.6
+          "halfAngle": 8.1
+        },
+        {
+          "direction": [
+            -0.293,
+            -0.173,
+            0.94
+          ],
+          "halfAngle": 65.4
+        },
+        {
+          "direction": [
+            -0.293,
+            0.173,
+            0.94
+          ],
+          "halfAngle": 65.4
         }
       ],
       "source": "Martin 250CE-13 (Type A-3D) electric amplidyne upper turret (2 x .50 AN/M2, 400 rpg AN 01-5E): 360 deg az, [-5, 85] deg el, 40/38 deg/s slew, N-6 reflector sight, twin vertical fin [-0.93, +/-0.34, -0.14] 11 deg, Davis wing/fuselage, and cockpit/prop interrupters (ADR-0048)."
@@ -374,6 +390,22 @@
             -0.22
           ],
           "halfAngle": 14
+        },
+        {
+          "direction": [
+            0.554,
+            -0.827,
+            -0.092
+          ],
+          "halfAngle": 4.4
+        },
+        {
+          "direction": [
+            -0.976,
+            -0.105,
+            -0.19
+          ],
+          "halfAngle": 44.9
         }
       ],
       "source": "Staggered aft port K-6 waist window mount (1 x .50 AN/M2, 250 rpg ready box AN 01-5E): [-130, -50] deg az, [-30, 35] deg el, ring-and-bead sight, port twin fin/tailplane & high Davis wing TE occlusion (ADR-0048)."
@@ -441,6 +473,14 @@
             -0.22
           ],
           "halfAngle": 14
+        },
+        {
+          "direction": [
+            0.559,
+            0.824,
+            -0.093
+          ],
+          "halfAngle": 7.1
         }
       ],
       "source": "Staggered forward starboard K-6 waist window mount (1 x .50 AN/M2, 250 rpg ready box AN 01-5E, manned by radio_operator): [50, 130] deg az, [-30, 35] deg el, ring-and-bead sight, starboard twin fin/tailplane & high Davis wing TE occlusion (ADR-0048)."

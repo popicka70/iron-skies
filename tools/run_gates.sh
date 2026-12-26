@@ -643,7 +643,9 @@ gate_gunner() {
   # Golden updated for Spec 0095 core + Spec 0096 / ADR-0047 b17g/gunners.json (historical
   # Sperry A-1A 34/28 deg/s & Bendix chin 33 deg/s slew, outboard cheek arcs, aft-only radio
   # [135, 225]/[5, 65], plus Spec 0095 ROE 1000 m range band, turret inertia, and thermal model).
-  if [ "$rc" -eq 0 ] && grep -Eq 'rounds=682 hits=0([^0-9]|$)' "$log" \
+  # 682 -> 674 (spec 0119): the chin gun no longer fires 8 rounds into, or within half a degree
+  # of, its own nose frame; every other mount fires as before.
+  if [ "$rc" -eq 0 ] && grep -Eq 'rounds=674 hits=0([^0-9]|$)' "$log" \
     && grep -q 'deterministic' "$log"; then
     finish PASS "${key:-ok} deterministic"
   else

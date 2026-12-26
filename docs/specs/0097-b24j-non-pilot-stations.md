@@ -74,8 +74,8 @@ All `6` mounts use `.50 M2` (`870 m/s`, `800 rpm`, `0.046 kg`, `beltId: "usaaf-5
 | `nose` | `nose_gunner` | `[7.18, 0.0, 0.14]` | 2 | `400` | `[-61, 61]` / `[-40, 70]` | `45 / 50` | `true` | `false` | `n-6a` | Nose rim / gear doors `[0.20,0,0.98]` 18° |
 | `top` | `flight_engineer` | `[2.02, 0.0, -1.42]` | 2 | `400` | `[-180, 180]` / `[-5, 85]` | `40 / 38` | `true` | `false` | `n-6` | **Twin fins `[-0.93,±0.34,-0.14]` 11°**; down `[0,0,1]` 55°; cockpit/props `[0.92,±0.34,0.16]` 13°; own wing, fin and propellers: spec 0119, values in `gunners.json` |
 | `ball` | `ball_gunner` | `[-4.50, 0.0, 1.75]` (lowered ball, spec 0119) | 2 | `500` | `[-180, 180]` / `[-89, 0]` | `45 / 30` | `true` | **`true`** | **`sperry-k4`** | Up `[0,0,-1]` 55°; props `[0.85,±0.50,-0.10]` 12°; **`BallTurretLift` stowed-gear lockout** |
-| `waist_l` | `waist_gunner_l` | `[-6.66, -1.18, -0.29]` | 1 | `250` | `[-130, -50]` / `[-30, 35]` | `45 / 45` | `false` | `false` | `ring-bead` | Port fin/tailplane `[-0.86,-0.50,0]` 15°; wing TE `[0.75,-0.62,-0.22]` 14° |
-| `waist_r` | `radio_operator` | `[-6.26, 1.18, -0.29]` | 1 | `250` | `[50, 130]` / `[-30, 35]` | `45 / 45` | `false` | `false` | `ring-bead` | Stbd fin/tailplane `[-0.86,0.50,0]` 15°; wing TE `[0.75,0.62,-0.22]` 14° |
+| `waist_l` | `waist_gunner_l` | `[-6.66, -1.18, -0.29]` | 1 | `250` | `[-130, -50]` / `[-30, 35]` | `45 / 45` | `false` | `false` | `ring-bead` | Port fin/tailplane `[-0.86,-0.50,0]` 15°; wing TE `[0.75,-0.62,-0.22]` 14°; own skin and flap: spec 0119, values in `gunners.json` |
+| `waist_r` | `radio_operator` | `[-6.26, 1.18, -0.29]` | 1 | `250` | `[50, 130]` / `[-30, 35]` | `45 / 45` | `false` | `false` | `ring-bead` | Stbd fin/tailplane `[-0.86,0.50,0]` 15°; wing TE `[0.75,0.62,-0.22]` 14°; own skin and flap: spec 0119, values in `gunners.json` |
 | `tail` | `tail_gunner` | `[-11.98, 0.0, 0.13]` | 2 | `400` | `[115, 245]` / `[-40, 70]` | `45 / 50` | `true` | `false` | `n-6a` | Twin fins/tailplane `[0.42,±0.90,0]` 15° |
 
 ### 3D Assets & Runtime Hookup

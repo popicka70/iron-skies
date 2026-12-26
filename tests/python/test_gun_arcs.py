@@ -64,8 +64,9 @@ class GunArcTests(unittest.TestCase):
 
     def test_limited_mounts_spare_their_own_aircraft(self) -> None:
         # Least number of free aims: what does not meet the airframe, less the edge of the cones.
-        for aircraft, floors in (("b25j", {"waist_l": 155, "waist_r": 185}), ("b24j", {"ball": 1340, "top": 1215}),
-                                 ("a20g", {"dorsal": 1190}), ("bf110-g4", {"rear": 490}), ("il2m3", {"rear": 240})):
+        for aircraft, floors in (("b25j", {"waist_l": 155, "waist_r": 185}), ("b24j", {"ball": 1340, "top": 1215, "waist_l": 220, "waist_r": 220}),
+                                 ("a20g", {"dorsal": 1190}), ("bf110-g4", {"rear": 490}), ("il2m3", {"rear": 240}),
+                                 ("wellington-bx", {"tail": 760}), ("b17g", {"chin": 495})):
             tested = {sid: (n, hits) for _, sid, n, hits in guns.check(aircraft)}
             for sid, floor in floors.items():
                 with self.subTest(aircraft=aircraft, station=sid):
@@ -73,6 +74,16 @@ class GunArcTests(unittest.TestCase):
                     self.assertGreaterEqual(tested[sid][0], floor)
                     gun = mount(aircraft, sid)
                     self.assertTrue(guns.is_free(gun, gun["startAzimuthDeg"], gun["startElevationDeg"]))
+
+    def test_cones_leave_the_clear_aims_ahead_and_astern(self) -> None:
+        # Where most attacks come from: a cone fitted only for area once closed these.
+        for aircraft, sid, clear in (("b17g", "chin", [(0, 24), (0, 25.5), (10, 24)]), ("b24j", "top", [(180, 2), (175, 2)]),
+                                     ("a20g", "dorsal", [(163, 5), (160, 6)]), ("bf110-g4", "rear", [(170, 3), (180, 9)]),
+                                     ("wellington-bx", "tail", [(180, 0), (180, -30)])):
+            gun = mount(aircraft, sid)
+            for az, el in clear:
+                with self.subTest(aircraft=aircraft, station=sid, aim=(az, el)):
+                    self.assertTrue(guns.is_free(gun, az, el))
 
     def test_b24_ball_fires_from_the_lowered_ball(self) -> None:
         exterior = crew.load_glb_scene(guns.AIRCRAFT / "b24j/model/b24j_lod0.glb")

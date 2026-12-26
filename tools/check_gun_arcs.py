@@ -34,6 +34,10 @@ LIMITS = {
     ("a20g", "dorsal"): 0.0,
     ("bf110-g4", "rear"): 0.0,
     ("il2m3", "rear"): 0.0,
+    ("wellington-bx", "tail"): 0.0,
+    ("b17g", "chin"): 0.0,
+    ("b24j", "waist_l"): 0.0,
+    ("b24j", "waist_r"): 0.0,
 }
 STEP_DEG = 5.0
 RANGE_M = 40.0

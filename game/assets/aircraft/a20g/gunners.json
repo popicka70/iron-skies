@@ -43,11 +43,13 @@
         { "direction": [-1, 0, -0.15], "halfAngle": 14 },
         { "direction": [0.96, -0.25, 0.08], "halfAngle": 14 },
         { "direction": [0.96, 0.25, 0.08], "halfAngle": 14 },
-        { "direction": [-0.94, 0.0, 0.342], "halfAngle": 32.0 },
-        { "direction": [0.836, -0.51, 0.202], "halfAngle": 28.0 },
-        { "direction": [0.836, 0.51, 0.202], "halfAngle": 28.0 },
-        { "direction": [0.137, -0.162, 0.977], "halfAngle": 82.8 },
-        { "direction": [0.137, 0.162, 0.977], "halfAngle": 82.8 }
+        { "direction": [-0.959, 0.0, -0.284], "halfAngle": 3.2 },
+        { "direction": [0.86, -0.511, 0.001], "halfAngle": 17.1 },
+        { "direction": [0.86, 0.511, 0.001], "halfAngle": 17.1 },
+        { "direction": [0.127, -0.141, 0.982], "halfAngle": 84.0 },
+        { "direction": [0.127, 0.141, 0.982], "halfAngle": 84.0 },
+        { "direction": [-0.853, -0.323, 0.409], "halfAngle": 27.8 },
+        { "direction": [-0.853, 0.323, 0.409], "halfAngle": 27.8 }
       ],
       "source": "Martin Model 250CE-10 (Type A-11) electric dorsal turret (2x .50 M2, 400 rpg, N-6 non-computing reflector sight, 40/38 deg/s, [-5..85] el, tall-fin & forward canopy/prop fire interrupters, shared rear_gunner; AN 01-40AL-1/-2, ADR-0051)."
     },
