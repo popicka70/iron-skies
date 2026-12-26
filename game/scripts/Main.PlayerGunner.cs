@@ -208,12 +208,22 @@ public partial class Main : Node3D
 
     private void ReadGunnerStationControls()
     {
+        bool lmbDown = Input.IsMouseButtonPressed(MouseButton.Left);
+        _crewControl.UpdatePointerButtonState(lmbDown);
+
+        bool modeKey = FlightInput.Pressed(FlightAction.CrewControlMode)
+            || HotasInput.Pressed(HotasButton.CrewControlMode);
+        if (modeKey && !_prevCrewControlModeKey)
+        {
+            ToggleCrewControlMode(fromSchematicClick: false);
+        }
+        _prevCrewControlModeKey = modeKey;
+
         bool schematicKey = FlightInput.Pressed(FlightAction.CrewStationSchematic)
             || HotasInput.Pressed(HotasButton.CrewStationSchematic);
-        if (schematicKey && !_prevCrewSchematicKey && _crewManifest is { HasNonPilotStations: true })
+        if (schematicKey && !_prevCrewSchematicKey)
         {
-            _crewSchematicOverlay?.TogglePinned();
-            SyncMouseModeForActiveView();
+            ToggleCrewControlMode(fromSchematicClick: false);
         }
         _prevCrewSchematicKey = schematicKey;
 
@@ -304,12 +314,16 @@ public partial class Main : Node3D
             _prevGunnerReloadKey = reloadKey;
 
             bool pointerOverSchematic = IsPointerOverCrewSchematic();
-            bool trigger = (!pointerOverSchematic && Input.IsMouseButtonPressed(MouseButton.Left))
-                || FlightInput.Pressed(FlightAction.Fire)
-                || HotasInput.Pressed(HotasButton.Fire);
+            bool mouseCaptured = Input.MouseMode == Input.MouseModeEnum.Captured;
+            bool canMouseFire = _crewControl.CanFireGunnerMouseWeapons(
+                CrewStationRole.Gunner, pointerOverSchematic, mouseCaptured);
+            bool canKeyFire = _crewControl.CanFireGunnerKeyboardWeapons(CrewStationRole.Gunner);
+            bool trigger = (canMouseFire && lmbDown)
+                || (canKeyFire && (FlightInput.Pressed(FlightAction.Fire) || HotasInput.Pressed(HotasButton.Fire)));
+            bool canAds = _crewControl.CanAdsGunner(CrewStationRole.Gunner);
             _gunnerTriggerHeld = trigger;
-            _gunnerZoomed = _cliCaptureStationAds || Input.IsMouseButtonPressed(MouseButton.Right);
-            _gunnerFreeLookHeld = Input.IsMouseButtonPressed(MouseButton.Middle);
+            _gunnerZoomed = canAds && (_cliCaptureStationAds || Input.IsMouseButtonPressed(MouseButton.Right));
+            _gunnerFreeLookHeld = canAds && Input.IsMouseButtonPressed(MouseButton.Middle);
 
             double targetAz = _cliStationAzDeg ?? _playerGunner.MountTargetAzimuthDeg(_activeGunnerMountIndex);
             double targetEl = _cliStationElDeg ?? _playerGunner.MountTargetElevationDeg(_activeGunnerMountIndex);
@@ -336,7 +350,7 @@ public partial class Main : Node3D
         }
 
         return Input.MouseMode != Input.MouseModeEnum.Captured
-            && schematic.GetGlobalRect().HasPoint(GetViewport().GetMousePosition());
+            && (schematic.IsPointerInside || schematic.GetGlobalRect().HasPoint(GetViewport().GetMousePosition()));
     }
 
     private void HandleGunnerStationKey()
@@ -606,7 +620,7 @@ public partial class Main : Node3D
             return false;
         }
 
-        bool schematicPinned = _crewSchematicOverlay is { IsPinned: true };
+        bool mouseCaptured = Input.MouseMode == Input.MouseModeEnum.Captured;
         if (@event is InputEventMouseMotion motion)
         {
             if (IsAutomatedCameraLocked())
@@ -614,7 +628,7 @@ public partial class Main : Node3D
                 return true;
             }
 
-            if (schematicPinned && Input.MouseMode != Input.MouseModeEnum.Captured)
+            if (!_crewControl.CanAimGunnerWithMouse(CrewStationRole.Gunner, mouseCaptured))
             {
                 return false;
             }
@@ -633,36 +647,70 @@ public partial class Main : Node3D
 
         if (@event is InputEventMouseButton button)
         {
-            if (button.Pressed && !schematicPinned && Input.MouseMode != Input.MouseModeEnum.Captured
-                && !_isHeadlessDisplay && !IsAutomatedCameraLocked())
-            {
-                Input.MouseMode = Input.MouseModeEnum.Captured;
-            }
-
-            if (button.ButtonIndex == MouseButton.Middle)
-            {
-                _gunnerFreeLookHeld = button.Pressed;
-                return true;
-            }
-
             if (button.ButtonIndex == MouseButton.Left)
             {
-                if (schematicPinned && IsPointerOverCrewSchematic())
+                if (!button.Pressed)
+                {
+                    _crewControl.UpdatePointerButtonState(lmbCurrentlyDown: false);
+                    if (_gunnerTriggerHeld)
+                    {
+                        _gunnerTriggerHeld = false;
+                        _playerGunner!.SetManualAim(
+                            _activeGunnerMountIndex,
+                            _playerGunner.MountTargetAzimuthDeg(_activeGunnerMountIndex),
+                            _playerGunner.MountTargetElevationDeg(_activeGunnerMountIndex),
+                            trigger: false);
+                    }
+                    return _crewControl.IsOperatingGunnerWeapon(CrewStationRole.Gunner);
+                }
+
+                GunnerWorldClickResult clickResult = _crewControl.OnGunnerWorldLeftClick(
+                    IsPointerOverCrewSchematic(), mouseCaptured);
+                if (clickResult == GunnerWorldClickResult.IgnoredOverSchematic)
                 {
                     return false;
                 }
 
-                _gunnerTriggerHeld = button.Pressed;
+                if (clickResult == GunnerWorldClickResult.EnteredWeaponControlWithoutFiring)
+                {
+                    _crewSchematicOverlay?.SetPinned(false);
+                    _gunnerTriggerHeld = false;
+                    SyncMouseModeForActiveView();
+                    ShowCrewStationStatus("crew.hud.status_weapon_live", "WEAPON CONTROL: LIVE", 1.8);
+                    return true;
+                }
+
+                if (clickResult == GunnerWorldClickResult.SuppressedByLatch)
+                {
+                    _gunnerTriggerHeld = false;
+                    return true;
+                }
+
+                _gunnerTriggerHeld = true;
                 _playerGunner!.SetManualAim(
                     _activeGunnerMountIndex,
                     _playerGunner.MountTargetAzimuthDeg(_activeGunnerMountIndex),
                     _playerGunner.MountTargetElevationDeg(_activeGunnerMountIndex),
-                    _gunnerTriggerHeld);
+                    trigger: true);
+                return true;
+            }
+
+            if (button.ButtonIndex == MouseButton.Middle)
+            {
+                if (!_crewControl.CanAdsGunner(CrewStationRole.Gunner))
+                {
+                    return false;
+                }
+                _gunnerFreeLookHeld = button.Pressed;
                 return true;
             }
 
             if (button.ButtonIndex == MouseButton.Right)
             {
+                if (!_crewControl.CanAdsGunner(CrewStationRole.Gunner))
+                {
+                    return false;
+                }
                 if (!IsAutomatedCameraLocked() && _screenshotPath is null)
                 {
                     _cliCaptureStationAds = false;
@@ -671,13 +719,15 @@ public partial class Main : Node3D
                 return true;
             }
 
-            if (button.Pressed && button.ButtonIndex == MouseButton.WheelUp)
+            if (button.Pressed && button.ButtonIndex == MouseButton.WheelUp
+                && _crewControl.IsOperatingGunnerWeapon(CrewStationRole.Gunner))
             {
                 CycleGunnerMount(-1);
                 return true;
             }
 
-            if (button.Pressed && button.ButtonIndex == MouseButton.WheelDown)
+            if (button.Pressed && button.ButtonIndex == MouseButton.WheelDown
+                && _crewControl.IsOperatingGunnerWeapon(CrewStationRole.Gunner))
             {
                 CycleGunnerMount(+1);
                 return true;
@@ -804,7 +854,9 @@ public partial class Main : Node3D
             TriggerBlockedByCutout: mt.TriggerBlockedByCutout,
             AiRoe: gunner.Roe,
             AiRangeBand: gunner.RangeBand,
-            HudVisible: _hudVisible);
+            HudVisible: _hudVisible,
+            IsWeaponOperating: _crewControl.IsOperatingGunnerWeapon(CrewStationRole.Gunner),
+            ModeToggleKeyLabel: CurrentCrewModeKeyLabel());
         _gunnerSightOverlay.SetState(in state);
     }
 
@@ -903,33 +955,14 @@ public partial class Main : Node3D
             || (_inGameMenu is { IsOpen: true })
             || (_sortieDebriefPanel is { IsOpen: true })
             || (_mapEditor is { IsEditing: true });
-        if (uiModalOpen)
-        {
-            Input.MouseMode = Input.MouseModeEnum.Visible;
-            return;
-        }
-
-        if (_crewSchematicOverlay is { IsPinned: true })
-        {
-            Input.MouseMode = Input.MouseModeEnum.Visible;
-            return;
-        }
-
-        if (_cameraMode == CameraMode.Gunner)
-        {
-            Input.MouseMode = Input.MouseModeEnum.Captured;
-            return;
-        }
-
-        if (_bombsightOverlay is { IsInteractiveActive: true } overlay)
-        {
-            Input.MouseMode = overlay.IsRmbPanning
-                ? Input.MouseModeEnum.Captured
-                : Input.MouseModeEnum.Visible;
-            return;
-        }
-
-        Input.MouseMode = Input.IsMouseButtonPressed(MouseButton.Right)
+        bool capture = _crewControl.ShouldCaptureMouse(
+            CurrentCrewStationRole(),
+            uiModalOpen,
+            IsFullScreenBombsightActive(),
+            _bombsightOverlay is { IsRmbPanning: true },
+            Input.IsMouseButtonPressed(MouseButton.Right),
+            Input.IsMouseButtonPressed(MouseButton.Middle));
+        Input.MouseMode = capture
             ? Input.MouseModeEnum.Captured
             : Input.MouseModeEnum.Visible;
     }

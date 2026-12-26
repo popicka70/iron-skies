@@ -348,8 +348,11 @@ public partial class Main : Node3D
             bool ar234Ok = VerifyAr234PilotOnly(out string ar234Detail);
             GD.Print($"CREW STATION TEST {(ar234Ok ? "PASS" : "FAIL")} [pilot-only ar234-b2] {ar234Detail}");
 
-            bool allPass = passedAircraft == MultiCrewTestAircraft.Length && ar234Ok;
-            GD.Print($"[crew-station-test] {(allPass ? "PASS" : "FAIL")} aircraft={passedAircraft}/{MultiCrewTestAircraft.Length} ar234PilotOnly={ar234Ok} stations={totalStationsChecked} shots={totalGunnerShotsFired}");
+            bool modeUiOk = VerifyCrewModeAndWeaponSeparation(schematic, out string modeUiDetail);
+            GD.Print($"CREW STATION TEST {(modeUiOk ? "PASS" : "FAIL")} [mode-ui-separation] {modeUiDetail}");
+
+            bool allPass = passedAircraft == MultiCrewTestAircraft.Length && ar234Ok && modeUiOk;
+            GD.Print($"[crew-station-test] {(allPass ? "PASS" : "FAIL")} aircraft={passedAircraft}/{MultiCrewTestAircraft.Length} ar234PilotOnly={ar234Ok} modeUiSep={modeUiOk} stations={totalStationsChecked} shots={totalGunnerShotsFired}");
             return allPass;
         }
         finally
@@ -603,6 +606,97 @@ public partial class Main : Node3D
 
         bool pass = noCrewJson && noGunners && postureLean && dedicatedFalse && pilotOnly;
         detail = $"stations={_crewManifest.StationCount} posture={_bombingSpec?.Station?.Posture ?? "null"} dedicated={(!dedicatedFalse)} noCrewJson={noCrewJson} noGunners={noGunners}";
+        return pass;
+    }
+
+    private bool VerifyCrewModeAndWeaponSeparation(CrewStationSchematicOverlay schematic, out string detail)
+    {
+        _definition = LoadAircraft("b17g");
+        _bombingSpec = StoreCatalog.LoadBombingSpec("b17g");
+        _playerGunner = CreateGunner(_definition, 0x7095_5131UL);
+        if (_playerGunner is null)
+        {
+            detail = "missing b17g gunners";
+            return false;
+        }
+
+        AircraftState state = AircraftState.CreateAirborne(_definition, 2500.0, 95.0, 0.0, 0.0, 0.0);
+        _sim = new AircraftSimulator(_definition, state, _ground, 0x7095_5132UL, ammoCatalogue: AmmoCatalog.Catalogue);
+        _sim.ConfigureBombing(_bombingSpec);
+        _sim.SetGearAndFlaps(0.0, 0.0);
+        _flightAssist.Reset();
+        _crewControl.Reset();
+        _awayFromPilotSeat = false;
+        _cameraMode = CameraMode.Cockpit;
+        BuildCrewManifestForCurrentAircraft();
+        schematic.Configure(_crewManifest);
+
+        int topIdx = _crewManifest!.FindStationIndex("top");
+        int tailIdx = _crewManifest.FindStationIndex("tail");
+        int bombIdx = _crewManifest.BombardierStationIndex;
+        if (topIdx < 0 || tailIdx < 0 || bombIdx < 0)
+        {
+            detail = $"missing stations top={topIdx} tail={tailIdx} bomb={bombIdx}";
+            return false;
+        }
+
+        // 1. Clicking a gunner node from Pilot schematic must enter StationSelect (SAFE) & latch LMB.
+        _crewControl.OnSchematicPointerPressed();
+        EnterCrewStation(topIdx, flashSchematic: false, fromSchematicClick: true);
+        int topMount = _crewManifest[topIdx].LinkedMountIndex;
+        int shotsBefore = _playerGunner.MountFiredCount(topMount);
+        bool enteredSafe = _cameraMode == CameraMode.Gunner
+            && _crewControl.Mode == CrewControlMode.StationSelect
+            && _crewControl.IsMouseFireLatched
+            && !_crewControl.CanFireGunnerMouseWeapons(CrewStationRole.Gunner, pointerOverSchematic: false, mouseCaptured: true)
+            && !_crewControl.CanFireGunnerKeyboardWeapons(CrewStationRole.Gunner);
+
+        // Schematic must stay ALWAYS visible in non-pilot stations even without auto-flash or pin.
+        bool alwaysVisGunner = _crewControl.ShouldShowSchematic(
+            CrewStationRole.Gunner, true, hudVisible: true, uiModalOpen: false,
+            fullScreenBombsightActive: false, autoFlashActive: false);
+        schematic.SyncFrom(
+            _crewManifest, _playerGunner, topIdx, CurrentCrewAliveMask(),
+            hudVisible: true, paused: false, deltaSeconds: 1.0 / 60.0,
+            hudScale: 1.0f, viewportSize: new Vector2(1280.0f, 720.0f),
+            forceVisible: alwaysVisGunner, controlMode: _crewControl.EffectiveControlMode(CrewStationRole.Gunner),
+            inGunnerStation: true, modeKeyLabel: CurrentCrewModeKeyLabel(), mouseCaptured: false);
+        bool schematicVisibleInGunner = schematic.Visible;
+
+        // 2. Clicking another gunner dot stays in StationSelect with 0 shots fired.
+        _crewControl.OnSchematicPointerPressed();
+        EnterCrewStation(tailIdx, flashSchematic: false, fromSchematicClick: true);
+        bool stayedSafeOnSecondClick = _crewControl.Mode == CrewControlMode.StationSelect && _crewControl.IsMouseFireLatched;
+        _crewControl.UpdatePointerButtonState(false);
+
+        // 3. Clicking 3D view transitions StationSelect -> WeaponControl WITHOUT firing a shot.
+        GunnerWorldClickResult grab = _crewControl.OnGunnerWorldLeftClick(pointerOverSchematic: false, mouseCaptured: false);
+        bool grabSafe = grab == GunnerWorldClickResult.EnteredWeaponControlWithoutFiring
+            && _crewControl.IsOperatingGunnerWeapon(CrewStationRole.Gunner)
+            && _crewControl.IsMouseFireLatched
+            && !_crewControl.CanFireGunnerMouseWeapons(CrewStationRole.Gunner, pointerOverSchematic: false, mouseCaptured: true);
+        _crewControl.UpdatePointerButtonState(false);
+        bool freshFireAllowed = _crewControl.CanFireGunnerMouseWeapons(CrewStationRole.Gunner, pointerOverSchematic: false, mouseCaptured: true);
+
+        // 4. Bombardier compartment keeps schematic visible; clicking Pilot latches pilot mouse fire.
+        EnterCrewStation(bombIdx, flashSchematic: false, fromSchematicClick: true);
+        bool alwaysVisBomb = _crewControl.ShouldShowSchematic(
+            CrewStationRole.Bombardier, true, hudVisible: true, uiModalOpen: false,
+            fullScreenBombsightActive: false, autoFlashActive: false);
+        _crewControl.OnSchematicPointerPressed();
+        ReturnToPilotSeat(flashSchematic: false, fromSchematicClick: true);
+        bool pilotClickLatched = _cameraMode == CameraMode.Cockpit
+            && _crewControl.IsMouseFireLatched
+            && !_crewControl.CanFirePilotMouseWeapons(CrewStationRole.Pilot, bombsightInteractive: false, pointerOverSchematic: false);
+        _crewControl.UpdatePointerButtonState(false);
+
+        int shotsAfter = _playerGunner.MountFiredCount(topMount);
+        bool zeroAccidentalShots = shotsAfter == shotsBefore;
+
+        bool pass = enteredSafe && alwaysVisGunner && schematicVisibleInGunner
+            && stayedSafeOnSecondClick && grabSafe && freshFireAllowed
+            && alwaysVisBomb && pilotClickLatched && zeroAccidentalShots;
+        detail = $"enteredSafe={enteredSafe} alwaysVis={alwaysVisGunner}/{schematicVisibleInGunner}/{alwaysVisBomb} secondSafe={stayedSafeOnSecondClick} grabSafe={grabSafe} freshFire={freshFireAllowed} pilotLatch={pilotClickLatched} zeroShots={zeroAccidentalShots}";
         return pass;
     }
 

@@ -87,6 +87,7 @@ public enum HotasButton
     GunnerStation,
     GunnerNextMount,
     CrewStationSchematic,
+    CrewControlMode,
     GunnerPrevMount,
     GunnerReload,
     GunnerRoeCycle,
@@ -278,6 +279,7 @@ public static class HotasInput
         HotasButton.GunnerStation => "input.action.gunner_station",
         HotasButton.GunnerNextMount => "input.action.gunner_next_mount",
         HotasButton.CrewStationSchematic => "input.action.crew_station_schematic",
+        HotasButton.CrewControlMode => "input.action.crew_control_mode",
         HotasButton.GunnerPrevMount => "input.action.gunner_prev_mount",
         HotasButton.GunnerReload => "input.action.gunner_reload",
         HotasButton.GunnerRoeCycle => "input.action.gunner_roe_cycle",
@@ -356,6 +358,7 @@ public static class HotasInput
             HotasButton.GunnerStation => "Gunner station / cycle",
             HotasButton.GunnerNextMount => "Next gunner turret",
             HotasButton.CrewStationSchematic => "Crew stations",
+            HotasButton.CrewControlMode => "Crew mode: Weapon / Select",
             HotasButton.GunnerPrevMount => "Previous gunner station",
             HotasButton.GunnerReload => "Gunner reload",
             HotasButton.GunnerRoeCycle => "AI gunners: fire / hold",
@@ -433,6 +436,7 @@ public static class HotasInput
             case FlightAction.GunnerStation: button = HotasButton.GunnerStation; return true;
             case FlightAction.GunnerNextMount: button = HotasButton.GunnerNextMount; return true;
             case FlightAction.CrewStationSchematic: button = HotasButton.CrewStationSchematic; return true;
+            case FlightAction.CrewControlMode: button = HotasButton.CrewControlMode; return true;
             case FlightAction.GunnerPrevMount: button = HotasButton.GunnerPrevMount; return true;
             case FlightAction.GunnerReload: button = HotasButton.GunnerReload; return true;
             case FlightAction.GunnerRoeCycle: button = HotasButton.GunnerRoeCycle; return true;

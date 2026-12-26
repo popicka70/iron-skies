@@ -6,30 +6,37 @@ using IronSkies.FlightModel.Control;
 namespace IronSkies.Game;
 
 /// <summary>
-/// Bottom-right compact, zero-allocation tactical Crew Station Schematic (<c>Ctrl+C</c>,
-/// auto-flashes for <c>3.5 s</c> on station switch, stays open while pinned; Spec 0095 / ADR-0046).
-/// Renders a minimal vector top-down own-aircraft planform silhouette and clickable numbered
-/// station nodes (<c>1</c> Pilot, <c>2</c> Bombardier, <c>3..0</c> Gunners/Observers) showing
-/// active selection, AI crew health/cutout/reloading/overheat status, compact ammo bars, and
-/// subtle AI-firing pulses. Strictly own-crew status &amp; station selection only — ZERO enemy
-/// radar markers or arcade indicators.
+/// Bottom-right compact, zero-allocation tactical Crew Station Schematic (Spec 0095 / ADR-0046 /
+/// ADR-0064 / Spec 0131). Always visible in non-pilot stations (calm opacity in live weapon mode,
+/// full bright interactive clarity in safe station-select mode) and auto-flashes for <c>3.5 s</c>
+/// or pins on demand in Pilot seat. Renders a vector top-down own-aircraft planform silhouette,
+/// clickable mode status/toggle bar, and clickable numbered station nodes (<c>1</c> Pilot,
+/// <c>2</c> Bombardier, <c>3..0</c> Gunners/Observers) showing active selection, AI crew health /
+/// cutout / reloading / overheat status, compact ammo bars, and AI-firing pulses. Absorbs all
+/// pointer clicks inside its panel bounds so clicking any position never fires weapons.
+/// Strictly own-crew status &amp; station selection only — ZERO enemy radar markers.
 /// </summary>
 public sealed partial class CrewStationSchematicOverlay : Control
 {
     public const double AutoFlashDurationSeconds = 3.5;
 
-    private const float BaseWidth = 216.0f;
-    private const float BaseHeight = 236.0f;
+    private const float BaseWidth = 224.0f;
+    private const float BaseHeight = 264.0f;
     private const float MarginRightPx = 18.0f;
     private const float MarginBottomPx = 36.0f;
     private const float HeaderHeight = 24.0f;
+    private const float ModeBarTop = 27.0f;
+    private const float ModeBarHeight = 22.0f;
+    private const float PlotTopY = ModeBarTop + ModeBarHeight + 5.0f;
     private const float FooterHeight = 24.0f;
     private const float PlanformPadX = 18.0f;
-    private const float PlanformPadY = 10.0f;
+    private const float PlanformPadBottom = 6.0f;
     private const float NodeRadius = 10.0f;
-    private const float HitRadiusSq = 15.0f * 15.0f;
+    private const float HitRadiusSq = 16.0f * 16.0f;
     private const float FirePulseDurationSec = 0.45f;
     private const float FadeOutWindowSec = 0.40f;
+    private const float LiveIdleAlpha = 0.78f;
+    private const float NonGunnerIdleAlpha = 0.86f;
     private const int MaxStations = 16;
 
     private static readonly string[] StationKeyLabels =
@@ -59,8 +66,14 @@ public sealed partial class CrewStationSchematicOverlay : Control
         public bool HasFiredInit;
     }
 
+    /// <summary>Emitted on any LMB press inside the schematic bounds (before station/mode callbacks) to latch weapon fire.</summary>
+    public event Action? PointerInteractionStarted;
+
     /// <summary>Emitted when the player clicks a numbered station node (0-based <see cref="CrewManifest"/> index).</summary>
     public event Action<int>? StationClicked;
+
+    /// <summary>Emitted when the player clicks the mode status/toggle bar.</summary>
+    public event Action? ModeButtonClicked;
 
     private Font _font = null!;
     private CrewManifest? _manifest;
@@ -68,7 +81,13 @@ public sealed partial class CrewStationSchematicOverlay : Control
     private int _engineCount = 2;
     private int _activeStationIndex = -1;
     private int _hoveredStationIndex = -1;
+    private bool _hoveredModeButton;
+    private bool _pointerInside;
     private bool _isPinned;
+    private bool _alwaysVisibleInStation;
+    private bool _inGunnerStation;
+    private CrewControlMode _controlMode = CrewControlMode.StationSelect;
+    private string _modeKeyLabel = "~";
     private double _autoFlashRemaining;
 
     private readonly StationSlot[] _slots = new StationSlot[MaxStations];
@@ -77,6 +96,8 @@ public sealed partial class CrewStationSchematicOverlay : Control
     private readonly Vector2[] _wingPoly = new Vector2[8];
     private readonly Vector2[] _tailPoly = new Vector2[6];
     private readonly Rect2[] _nacelleRects = new Rect2[4];
+    private Rect2 _noseNacelleRect;
+    private Rect2 _modeButtonRect;
     private bool _silhouetteBuilt;
 
     private Color _bgColor = new(0.032f, 0.044f, 0.042f, 0.84f);
@@ -89,6 +110,10 @@ public sealed partial class CrewStationSchematicOverlay : Control
     private Color _aiGreen = new(0.28f, 0.78f, 0.44f, 0.94f);
     private Color _warnAmber = new(0.95f, 0.64f, 0.18f, 0.96f);
     private Color _kiaRed = new(0.88f, 0.24f, 0.19f, 0.96f);
+    private Color _safeAccent = new(0.36f, 0.80f, 0.98f, 0.96f);
+    private Color _safeFill = new(0.08f, 0.18f, 0.24f, 0.92f);
+    private Color _safeHoverFill = new(0.14f, 0.28f, 0.36f, 0.96f);
+    private Color _liveFill = new(0.22f, 0.17f, 0.05f, 0.92f);
     private Color _nodeDarkText = new(0.05f, 0.06f, 0.05f, 0.98f);
 
     private string _txtTitle = "CREW STATIONS";
@@ -96,6 +121,10 @@ public sealed partial class CrewStationSchematicOverlay : Control
     private string _txtCutout = "AIRFRAME CUTOUT";
     private string _txtOverheat = "BARREL OVERHEAT";
     private string _txtKia = "CREW INCAPACITATED";
+    private string _txtWeaponLive = "WEAPON LIVE";
+    private string _txtOperateWeapon = "SAFE · OPERATE";
+    private string _txtSelectSafe = "SELECT POSITION";
+    private string _txtClickHint = "CLICK";
 
     private ColorVisionMode _qColorVision;
     private bool _qHighContrast;
@@ -104,11 +133,17 @@ public sealed partial class CrewStationSchematicOverlay : Control
     private float _lastHudScale = -1.0f;
     private float _lastAlpha = -1.0f;
 
-    /// <summary>True when pinned open via <c>Ctrl+C</c>.</summary>
+    /// <summary>True when explicitly pinned open via <c>~</c> or <c>Ctrl+C</c>.</summary>
     public bool IsPinned => _isPinned;
 
-    /// <summary>True while either pinned or inside the <c>3.5 s</c> auto-flash window.</summary>
-    public bool IsShowing => _isPinned || _autoFlashRemaining > 0.0;
+    /// <summary>True while inside the <c>3.5 s</c> station-switch auto-flash window.</summary>
+    public bool IsAutoFlashActive => _autoFlashRemaining > 0.0;
+
+    /// <summary>True while either pinned, always-visible in non-pilot station, or auto-flashing.</summary>
+    public bool IsShowing => _isPinned || _alwaysVisibleInStation || _autoFlashRemaining > 0.0;
+
+    /// <summary>True while visible with an uncaptured pointer inside the schematic panel bounds.</summary>
+    public bool IsPointerInside => Visible && _pointerInside;
 
     public override void _Ready()
     {
@@ -120,6 +155,7 @@ public sealed partial class CrewStationSchematicOverlay : Control
         Visible = false;
         SetProcess(false);
 
+        _modeButtonRect = new Rect2(8.0f, ModeBarTop, BaseWidth - 16.0f, ModeBarHeight);
         BuildVectorSilhouette();
         LocalizationService.LanguageChanged += OnLanguageChanged;
         RefreshLocalizedText();
@@ -130,11 +166,25 @@ public sealed partial class CrewStationSchematicOverlay : Control
         LocalizationService.LanguageChanged -= OnLanguageChanged;
     }
 
+    public override void _Notification(int what)
+    {
+        if (what == NotificationMouseExit && (_pointerInside || _hoveredStationIndex >= 0 || _hoveredModeButton))
+        {
+            _pointerInside = false;
+            _hoveredStationIndex = -1;
+            _hoveredModeButton = false;
+            MouseDefaultCursorShape = CursorShape.Arrow;
+            QueueRedraw();
+        }
+    }
+
     /// <summary>Binds the schematic layout to an aircraft's <see cref="CrewManifest"/> (call on spawn).</summary>
     public void Configure(CrewManifest? manifest)
     {
         _manifest = manifest;
         _hoveredStationIndex = -1;
+        _hoveredModeButton = false;
+        _pointerInside = false;
         _activeStationIndex = 0;
 
         if (manifest is null || manifest.StationCount == 0)
@@ -148,9 +198,9 @@ public sealed partial class CrewStationSchematicOverlay : Control
         _stationCount = Math.Min(manifest.StationCount, MaxStations);
 
         float plotX = PlanformPadX;
-        float plotY = HeaderHeight + PlanformPadY;
+        float plotY = PlotTopY;
         float plotW = BaseWidth - PlanformPadX * 2.0f;
-        float plotH = BaseHeight - HeaderHeight - FooterHeight - PlanformPadY * 2.0f;
+        float plotH = BaseHeight - PlotTopY - FooterHeight - PlanformPadBottom;
 
         for (int i = 0; i < _stationCount; i++)
         {
@@ -211,15 +261,7 @@ public sealed partial class CrewStationSchematicOverlay : Control
     public bool TogglePinned()
     {
         _isPinned = !_isPinned;
-        if (_isPinned)
-        {
-            _autoFlashRemaining = 0.0;
-        }
-        else
-        {
-            _autoFlashRemaining = 0.0;
-        }
-
+        _autoFlashRemaining = 0.0;
         QueueRedraw();
         return _isPinned;
     }
@@ -257,18 +299,22 @@ public sealed partial class CrewStationSchematicOverlay : Control
         QueueRedraw();
     }
 
-    /// <summary>Immediately hides the schematic and clears any active auto-flash timer.</summary>
+    /// <summary>Immediately hides the schematic and clears any active auto-flash/hover state.</summary>
     public void HideImmediate()
     {
         _autoFlashRemaining = 0.0;
+        _alwaysVisibleInStation = false;
         _hoveredStationIndex = -1;
+        _hoveredModeButton = false;
+        _pointerInside = false;
+        MouseDefaultCursorShape = CursorShape.Arrow;
         Visible = false;
         MouseFilter = MouseFilterEnum.Ignore;
     }
 
     /// <summary>
     /// Zero-allocation per-frame state sync. Updates node states, AI firing pulses, compact ammo
-    /// bars, fade timing, bottom-right placement, and repaints only when visual state changes.
+    /// bars, live-vs-safe mode presentation, bottom-right placement, and repaints only on change.
     /// </summary>
     public void SyncFrom(
         CrewManifest? manifest,
@@ -281,12 +327,19 @@ public sealed partial class CrewStationSchematicOverlay : Control
         float hudScale,
         Vector2 viewportSize,
         ColorVisionMode colorVision = ColorVisionMode.Default,
-        bool highContrast = false)
+        bool highContrast = false,
+        bool forceVisible = false,
+        CrewControlMode controlMode = CrewControlMode.StationSelect,
+        bool inGunnerStation = false,
+        string? modeKeyLabel = null,
+        bool mouseCaptured = false)
     {
         if (!ReferenceEquals(_manifest, manifest))
         {
             Configure(manifest);
         }
+
+        _alwaysVisibleInStation = forceVisible;
 
         if (_stationCount <= 1 || !hudVisible || paused)
         {
@@ -295,17 +348,20 @@ public sealed partial class CrewStationSchematicOverlay : Control
                 Visible = false;
                 MouseFilter = MouseFilterEnum.Ignore;
                 _hoveredStationIndex = -1;
+                _hoveredModeButton = false;
+                _pointerInside = false;
+                MouseDefaultCursorShape = CursorShape.Arrow;
             }
             return;
         }
 
         float dt = (float)Math.Clamp(deltaSeconds, 0.0, 0.1);
-        if (!_isPinned && _autoFlashRemaining > 0.0)
+        if (!_isPinned && !forceVisible && _autoFlashRemaining > 0.0)
         {
             _autoFlashRemaining = Math.Max(0.0, _autoFlashRemaining - dt);
         }
 
-        bool showing = IsShowing;
+        bool showing = forceVisible || _isPinned || _autoFlashRemaining > 0.0;
         if (!showing)
         {
             if (Visible)
@@ -313,6 +369,9 @@ public sealed partial class CrewStationSchematicOverlay : Control
                 Visible = false;
                 MouseFilter = MouseFilterEnum.Ignore;
                 _hoveredStationIndex = -1;
+                _hoveredModeButton = false;
+                _pointerInside = false;
+                MouseDefaultCursorShape = CursorShape.Arrow;
             }
             return;
         }
@@ -321,7 +380,34 @@ public sealed partial class CrewStationSchematicOverlay : Control
         if (!Visible)
         {
             Visible = true;
-            MouseFilter = MouseFilterEnum.Stop;
+        }
+
+        MouseFilterEnum desiredFilter = mouseCaptured ? MouseFilterEnum.Ignore : MouseFilterEnum.Stop;
+        if (MouseFilter != desiredFilter)
+        {
+            MouseFilter = desiredFilter;
+            if (mouseCaptured && (_pointerInside || _hoveredStationIndex >= 0 || _hoveredModeButton))
+            {
+                _pointerInside = false;
+                _hoveredStationIndex = -1;
+                _hoveredModeButton = false;
+                MouseDefaultCursorShape = CursorShape.Arrow;
+                dirty = true;
+            }
+        }
+
+        if (_controlMode != controlMode || _inGunnerStation != inGunnerStation)
+        {
+            _controlMode = controlMode;
+            _inGunnerStation = inGunnerStation;
+            dirty = true;
+        }
+
+        string normalizedKey = string.IsNullOrEmpty(modeKeyLabel) ? "~" : modeKeyLabel;
+        if (!string.Equals(_modeKeyLabel, normalizedKey, StringComparison.Ordinal))
+        {
+            _modeKeyLabel = normalizedKey;
+            dirty = true;
         }
 
         if (ApplyAccessibility(colorVision, highContrast))
@@ -342,9 +428,7 @@ public sealed partial class CrewStationSchematicOverlay : Control
                 Mathf.Max(80.0f, viewportSize.Y - scaledH - MarginBottomPx));
         }
 
-        float targetAlpha = _isPinned || _autoFlashRemaining >= FadeOutWindowSec
-            ? 1.0f
-            : Mathf.Clamp((float)(_autoFlashRemaining / FadeOutWindowSec), 0.0f, 1.0f);
+        float targetAlpha = ResolveTargetAlpha(forceVisible);
         if (MathF.Abs(targetAlpha - _lastAlpha) > 0.01f)
         {
             _lastAlpha = targetAlpha;
@@ -449,36 +533,84 @@ public sealed partial class CrewStationSchematicOverlay : Control
         }
     }
 
+    private float ResolveTargetAlpha(bool forceVisible)
+    {
+        if (_inGunnerStation)
+        {
+            return _controlMode == CrewControlMode.StationSelect ? 1.0f : LiveIdleAlpha;
+        }
+
+        if (_pointerInside || _isPinned)
+        {
+            return 1.0f;
+        }
+
+        if (forceVisible)
+        {
+            return NonGunnerIdleAlpha;
+        }
+
+        return _autoFlashRemaining >= FadeOutWindowSec
+            ? 1.0f
+            : Mathf.Clamp((float)(_autoFlashRemaining / FadeOutWindowSec), 0.0f, 1.0f);
+    }
+
     public override void _GuiInput(InputEvent @event)
     {
-        if (!Visible || _stationCount <= 1)
+        if (!Visible || _stationCount <= 1 || MouseFilter == MouseFilterEnum.Ignore)
         {
             return;
         }
 
         if (@event is InputEventMouseMotion motion)
         {
+            bool changed = !_pointerInside;
+            _pointerInside = true;
+
             int hit = HitTestStation(motion.Position);
-            if (hit != _hoveredStationIndex)
+            bool modeHit = hit < 0 && CanClickModeBar() && _modeButtonRect.HasPoint(motion.Position);
+            if (hit != _hoveredStationIndex || modeHit != _hoveredModeButton)
             {
                 _hoveredStationIndex = hit;
+                _hoveredModeButton = modeHit;
+                changed = true;
+            }
+
+            MouseDefaultCursorShape = (hit >= 0 || modeHit) ? CursorShape.PointingHand : CursorShape.Arrow;
+            AcceptEvent();
+            if (changed)
+            {
                 QueueRedraw();
             }
             return;
         }
 
-        if (@event is InputEventMouseButton button
-            && button.Pressed
-            && button.ButtonIndex == MouseButton.Left)
+        if (@event is InputEventMouseButton button)
         {
-            int hit = HitTestStation(button.Position);
-            if (hit >= 0)
+            // Absorb EVERY mouse click inside the schematic panel so clicking near a dot,
+            // on the silhouette, or on the header/footer NEVER leaks through to fire weapons.
+            AcceptEvent();
+
+            if (button.ButtonIndex == MouseButton.Left && button.Pressed)
             {
-                AcceptEvent();
-                StationClicked?.Invoke(hit);
+                PointerInteractionStarted?.Invoke();
+
+                int hit = HitTestStation(button.Position);
+                if (hit >= 0)
+                {
+                    StationClicked?.Invoke(hit);
+                    return;
+                }
+
+                if (CanClickModeBar() && _modeButtonRect.HasPoint(button.Position))
+                {
+                    ModeButtonClicked?.Invoke();
+                }
             }
         }
     }
+
+    private bool CanClickModeBar() => _inGunnerStation || _isPinned;
 
     public override void _Draw()
     {
@@ -492,15 +624,29 @@ public sealed partial class CrewStationSchematicOverlay : Control
             BuildVectorSilhouette();
         }
 
-        // Backdrop panel + crisp tactical border.
+        bool isSafeSelectInteractive = (_inGunnerStation && _controlMode == CrewControlMode.StationSelect)
+            || (!_inGunnerStation && (_pointerInside || _isPinned));
+        bool isLiveWeapon = _inGunnerStation && _controlMode == CrewControlMode.WeaponControl;
+
+        // Backdrop panel + mode-coded tactical border (cyan highlight in safe-select / hover).
         var panelRect = new Rect2(Vector2.Zero, new Vector2(BaseWidth, BaseHeight));
         DrawRect(panelRect, _bgColor, filled: true);
-        DrawRect(panelRect, _borderColor, filled: false, width: 1.25f);
+        Color frameBorder = isSafeSelectInteractive
+            ? _safeAccent
+            : (isLiveWeapon ? _activeGold.Lerp(_borderColor, 0.45f) : _borderColor);
+        DrawRect(panelRect, frameBorder, filled: false, width: isSafeSelectInteractive ? 2.0f : 1.25f);
+        if (isSafeSelectInteractive)
+        {
+            DrawLine(new Vector2(2.0f, 1.5f), new Vector2(BaseWidth - 2.0f, 1.5f), _safeAccent, 2.0f);
+        }
 
-        // Header bar: localized title + Ctrl+C toggle hint.
+        // Header bar: localized title + direct-jump digit hint.
         DrawLine(new Vector2(6.0f, HeaderHeight), new Vector2(BaseWidth - 6.0f, HeaderHeight), _borderColor, 0.9f);
-        DrawString(_font, new Vector2(10.0f, 16.5f), _txtTitle, HorizontalAlignment.Left, BaseWidth - 64.0f, 11, _textPrimary);
-        DrawString(_font, new Vector2(10.0f, 16.5f), "Ctrl+C", HorizontalAlignment.Right, BaseWidth - 20.0f, 9, _textMuted);
+        DrawString(_font, new Vector2(10.0f, 16.5f), _txtTitle, HorizontalAlignment.Left, BaseWidth - 54.0f, 11, _textPrimary);
+        DrawString(_font, new Vector2(10.0f, 16.5f), "1-0", HorizontalAlignment.Right, BaseWidth - 20.0f, 9, _textMuted);
+
+        // Mode status / clickable toggle bar directly beneath header.
+        DrawModeBar(isLiveWeapon, isSafeSelectInteractive);
 
         // Minimal vector top-down own-aircraft planform silhouette (zero enemy radar markers!).
         DrawColoredPolygon(_wingPoly, _silhouetteFill);
@@ -512,8 +658,14 @@ public sealed partial class CrewStationSchematicOverlay : Control
         DrawColoredPolygon(_fuselagePoly, _silhouetteFill);
         DrawPolyline(_fuselagePoly, _silhouetteStroke, 1.2f, true);
 
-        int nacelles = _engineCount >= 4 ? 4 : (_engineCount >= 2 ? 2 : 0);
-        for (int n = 0; n < nacelles; n++)
+        if (_engineCount == 1 || _engineCount == 3)
+        {
+            DrawRect(_noseNacelleRect, _silhouetteFill, filled: true);
+            DrawRect(_noseNacelleRect, _silhouetteStroke, filled: false, width: 0.9f);
+        }
+
+        int wingNacelles = _engineCount >= 4 ? 4 : (_engineCount >= 2 ? 2 : 0);
+        for (int n = 0; n < wingNacelles; n++)
         {
             DrawRect(_nacelleRects[n], _silhouetteFill, filled: true);
             DrawRect(_nacelleRects[n], _silhouetteStroke, filled: false, width: 0.9f);
@@ -543,7 +695,7 @@ public sealed partial class CrewStationSchematicOverlay : Control
 
             if (i == _hoveredStationIndex)
             {
-                DrawArc(c, NodeRadius + 3.5f, 0.0f, Mathf.Tau, 24, _textPrimary, 1.4f, true);
+                DrawArc(c, NodeRadius + 3.8f, 0.0f, Mathf.Tau, 24, _safeAccent, 1.9f, true);
             }
             else if (slot.Status == NodeStatus.Active)
             {
@@ -590,7 +742,7 @@ public sealed partial class CrewStationSchematicOverlay : Control
             }
         }
 
-        // Footer bar: hovered (or active) localized station name + status badge.
+        // Footer bar: hovered (or active) localized station name + status or click badge.
         float footerTop = BaseHeight - FooterHeight;
         DrawLine(new Vector2(6.0f, footerTop), new Vector2(BaseWidth - 6.0f, footerTop), _borderColor, 0.9f);
         int focusIdx = _hoveredStationIndex >= 0 && _hoveredStationIndex < _stationCount
@@ -598,11 +750,92 @@ public sealed partial class CrewStationSchematicOverlay : Control
             : (_activeStationIndex >= 0 && _activeStationIndex < _stationCount ? _activeStationIndex : 0);
         string focusName = _stationNames[focusIdx] ?? string.Empty;
         string statusSuffix = ResolveFooterStatus(in _slots[focusIdx]);
+        bool showClickHint = string.IsNullOrEmpty(statusSuffix)
+            && _hoveredStationIndex >= 0
+            && _hoveredStationIndex != _activeStationIndex;
+        string rightText = showClickHint ? _txtClickHint : statusSuffix;
         DrawString(_font, new Vector2(10.0f, BaseHeight - 7.5f), focusName, HorizontalAlignment.Left, BaseWidth - 94.0f, 10, _textPrimary);
-        if (!string.IsNullOrEmpty(statusSuffix))
+        if (!string.IsNullOrEmpty(rightText))
         {
-            Color stCol = _slots[focusIdx].Status == NodeStatus.Incapacitated ? _kiaRed : _warnAmber;
-            DrawString(_font, new Vector2(10.0f, BaseHeight - 7.5f), statusSuffix, HorizontalAlignment.Right, BaseWidth - 20.0f, 9, stCol);
+            Color stCol = showClickHint
+                ? _safeAccent
+                : (_slots[focusIdx].Status == NodeStatus.Incapacitated ? _kiaRed : _warnAmber);
+            DrawString(_font, new Vector2(10.0f, BaseHeight - 7.5f), rightText, HorizontalAlignment.Right, BaseWidth - 20.0f, 9, stCol);
+        }
+    }
+
+    private void DrawModeBar(bool isLiveWeapon, bool isSafeSelectInteractive)
+    {
+        Rect2 r = _modeButtonRect;
+        Color fill;
+        Color border;
+        Color fg;
+        string label;
+        bool solidDot;
+
+        if (isLiveWeapon)
+        {
+            fill = _liveFill;
+            border = _activeGold;
+            fg = _activeGold;
+            label = _txtWeaponLive;
+            solidDot = true;
+        }
+        else if (_inGunnerStation)
+        {
+            fill = _hoveredModeButton ? _safeHoverFill : _safeFill;
+            border = _hoveredModeButton ? _textPrimary : _safeAccent;
+            fg = _hoveredModeButton ? _textPrimary : _safeAccent;
+            label = _txtOperateWeapon;
+            solidDot = false;
+        }
+        else
+        {
+            fill = _hoveredModeButton ? _safeHoverFill : _safeFill;
+            border = isSafeSelectInteractive ? _safeAccent : _borderColor;
+            fg = isSafeSelectInteractive ? _safeAccent : _textMuted;
+            label = _txtSelectSafe;
+            solidDot = false;
+        }
+
+        DrawRect(r, fill, filled: true);
+        DrawRect(r, border, filled: false, width: _hoveredModeButton ? 1.5f : 1.0f);
+
+        Vector2 dotCenter = new(r.Position.X + 11.0f, r.Position.Y + r.Size.Y * 0.5f);
+        if (solidDot)
+        {
+            DrawCircle(dotCenter, 3.6f, fg);
+        }
+        else
+        {
+            DrawArc(dotCenter, 3.6f, 0.0f, Mathf.Tau, 16, fg, 1.5f, true);
+        }
+
+        DrawString(
+            _font,
+            new Vector2(r.Position.X + 20.0f, r.Position.Y + 14.5f),
+            label,
+            HorizontalAlignment.Left,
+            r.Size.X - 44.0f,
+            10,
+            fg);
+
+        if (_inGunnerStation || _isPinned)
+        {
+            float keyTextW = _font.GetStringSize(_modeKeyLabel, HorizontalAlignment.Left, -1.0f, 10).X;
+            float capW = Mathf.Clamp(Mathf.Ceil(keyTextW + 10.0f), 20.0f, 64.0f);
+            float capH = 15.0f;
+            var capRect = new Rect2(r.End.X - capW - 4.0f, r.Position.Y + (r.Size.Y - capH) * 0.5f, capW, capH);
+            DrawRect(capRect, _bgColor, filled: true);
+            DrawRect(capRect, fg, filled: false, width: 1.0f);
+            DrawString(
+                _font,
+                new Vector2(capRect.Position.X, capRect.Position.Y + 11.5f),
+                _modeKeyLabel,
+                HorizontalAlignment.Center,
+                capW,
+                10,
+                _textPrimary);
         }
     }
 
@@ -645,6 +878,10 @@ public sealed partial class CrewStationSchematicOverlay : Control
         _txtCutout = TrOrDefault("crew.hud.cutout", "AIRFRAME CUTOUT");
         _txtOverheat = TrOrDefault("crew.hud.overheat", "BARREL OVERHEAT");
         _txtKia = TrOrDefault("crew.hud.kia", "CREW INCAPACITATED");
+        _txtWeaponLive = TrOrDefault("crew.hud.schematic_weapon_live", "WEAPON LIVE");
+        _txtOperateWeapon = TrOrDefault("crew.hud.schematic_operate_weapon", "SAFE · OPERATE");
+        _txtSelectSafe = TrOrDefault("crew.hud.schematic_select_safe", "SELECT POSITION");
+        _txtClickHint = TrOrDefault("crew.hud.schematic_click_hint", "CLICK");
 
         if (_manifest is null)
         {
@@ -676,7 +913,7 @@ public sealed partial class CrewStationSchematicOverlay : Control
         _qHighContrast = highContrast;
 
         AccessibilityPalette p = AccessibilityModel.PaletteFor(mode);
-        float bgAlpha = (float)AccessibilityModel.ComputeBackdropAlpha(0.82, highContrast);
+        float bgAlpha = (float)AccessibilityModel.ComputeBackdropAlpha(0.84, highContrast);
         float borderAlpha = (float)AccessibilityModel.ComputeBorderAlpha(0.88, highContrast);
         _bgColor = UiAccessibility.ToColor(p.PanelBackground, bgAlpha);
         _borderColor = UiAccessibility.ToColor(p.PanelBorder, borderAlpha);
@@ -686,6 +923,10 @@ public sealed partial class CrewStationSchematicOverlay : Control
         _aiGreen = UiAccessibility.ToColor(p.Friendly);
         _warnAmber = UiAccessibility.ToColor(p.Caution);
         _kiaRed = UiAccessibility.ToColor(p.Danger);
+        _safeAccent = UiAccessibility.ToColor(p.Accent);
+        _safeFill = new Color(_safeAccent.R * 0.20f, _safeAccent.G * 0.24f, _safeAccent.B * 0.28f, highContrast ? 0.96f : 0.90f);
+        _safeHoverFill = new Color(_safeAccent.R * 0.32f, _safeAccent.G * 0.36f, _safeAccent.B * 0.42f, 0.96f);
+        _liveFill = new Color(_activeGold.R * 0.22f, _activeGold.G * 0.19f, _activeGold.B * 0.12f, highContrast ? 0.96f : 0.90f);
         return true;
     }
 
@@ -693,8 +934,8 @@ public sealed partial class CrewStationSchematicOverlay : Control
     {
         _silhouetteBuilt = true;
         float cx = BaseWidth * 0.5f;
-        float topY = HeaderHeight + PlanformPadY + 4.0f;
-        float botY = BaseHeight - FooterHeight - PlanformPadY - 4.0f;
+        float topY = PlotTopY + 4.0f;
+        float botY = BaseHeight - FooterHeight - PlanformPadBottom - 4.0f;
         float len = botY - topY;
         float halfSpan = BaseWidth * 0.44f;
 
@@ -710,7 +951,7 @@ public sealed partial class CrewStationSchematicOverlay : Control
         _fuselagePoly[8] = new Vector2(cx - 12.0f, topY + len * 0.11f);
         _fuselagePoly[9] = _fuselagePoly[0];
 
-        // Tapered WW2 bomber main wing planform.
+        // Tapered WW2 bomber/multi-crew main wing planform.
         float wingLeadY = topY + len * 0.27f;
         float wingTrailY = topY + len * 0.48f;
         float tipLeadY = topY + len * 0.34f;
@@ -735,26 +976,22 @@ public sealed partial class CrewStationSchematicOverlay : Control
         _tailPoly[4] = new Vector2(cx - tailSpan, tailTrailY);
         _tailPoly[5] = new Vector2(cx - tailSpan, tailLeadY + 5.0f);
 
-        // Twin / quad engine nacelle ticks.
+        // Single/tri-engine nose cowling + twin/quad wing engine nacelles.
+        _noseNacelleRect = new Rect2(cx - 3.5f, topY + 2.0f, 7.0f, 10.0f);
         float nacY = wingLeadY - 7.0f;
-        _nacelleRects[0] = new Rect2(cx - 32.0f, nacY, 8.0f, 18.0f);
-        _nacelleRects[1] = new Rect2(cx + 24.0f, nacY, 8.0f, 18.0f);
-        _nacelleRects[2] = new Rect2(cx - 58.0f, nacY + 4.0f, 7.5f, 16.0f);
-        _nacelleRects[3] = new Rect2(cx + 50.5f, nacY + 4.0f, 7.5f, 16.0f);
+        _nacelleRects[0] = new Rect2(cx - 33.0f, nacY, 8.0f, 18.0f);
+        _nacelleRects[1] = new Rect2(cx + 25.0f, nacY, 8.0f, 18.0f);
+        _nacelleRects[2] = new Rect2(cx - 60.0f, nacY + 4.0f, 7.5f, 16.0f);
+        _nacelleRects[3] = new Rect2(cx + 52.5f, nacY + 4.0f, 7.5f, 16.0f);
     }
 
-    private static int InferEngineCount(string aircraftId)
+    private static int InferEngineCount(string aircraftId) => aircraftId switch
     {
-        if (aircraftId is "b17g" or "b24j" or "lancaster-b1" or "halifax-b3")
-        {
-            return 4;
-        }
-        if (aircraftId is "ju52-3m")
-        {
-            return 3;
-        }
-        return 2;
-    }
+        "b17g" or "b24j" or "lancaster-b1" or "halifax-b3" => 4,
+        "ju52-3m" => 3,
+        "ju87d" or "po2" => 1,
+        _ => 2,
+    };
 
     private static Vector2 ClampToPlot(Vector2 p, float x, float y, float w, float h) =>
         new(

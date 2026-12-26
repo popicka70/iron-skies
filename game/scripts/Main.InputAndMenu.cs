@@ -291,14 +291,15 @@ public partial class Main : Node3D
         _brake = brake;
         _brakeLeft = brakeLeft;
         _brakeRight = brakeRight;
-        bool suppressPilotWeapons = _cameraMode is CameraMode.Gunner or CameraMode.Observer;
-        bool suppressMouseFire = IsBombsightUiInteractive()
-            || suppressPilotWeapons
-            || _cameraMode == CameraMode.Bombardier
-            || (_crewSchematicOverlay is { IsPinned: true });
-        _fire = _autoFire || (!suppressPilotWeapons && (FlightInput.Pressed(FlightAction.Fire)
-            || HotasInput.Pressed(HotasButton.Fire)))
-            || (!suppressMouseFire && Input.IsMouseButtonPressed(MouseButton.Left));
+        bool lmbDown = Input.IsMouseButtonPressed(MouseButton.Left);
+        _crewControl.UpdatePointerButtonState(lmbDown);
+        CrewStationRole stationRole = CurrentCrewStationRole();
+        bool allowPilotKeyFire = _crewControl.CanFirePilotKeyboardWeapons(stationRole);
+        bool allowPilotMouseFire = _crewControl.CanFirePilotMouseWeapons(
+            stationRole, IsBombsightUiInteractive(), IsPointerOverCrewSchematic());
+        _fire = _autoFire
+            || (allowPilotKeyFire && (FlightInput.Pressed(FlightAction.Fire) || HotasInput.Pressed(HotasButton.Fire)))
+            || (allowPilotMouseFire && lmbDown);
 
         // Store release/jettison (spec 0011 S5b). Held state; StoreSystem edge-triggers
         // so holding the key does not empty the aircraft in one tick.
@@ -558,6 +559,7 @@ public partial class Main : Node3D
     {
         GetTree().Paused = false;
         _stepClock.SetPaused(false);
+        _crewControl.OnMenuClosed(Input.IsMouseButtonPressed(MouseButton.Left));
         if (_mapEditor is { IsEditing: true })
         {
             Input.MouseMode = Input.MouseModeEnum.Visible;

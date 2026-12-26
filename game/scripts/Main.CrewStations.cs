@@ -16,6 +16,7 @@ public partial class Main : Node3D
     private CrewManifest? _crewManifest;
     private CanvasLayer? _crewSchematicLayer;
     private CrewStationSchematicOverlay? _crewSchematicOverlay;
+    private readonly CrewStationControlModel _crewControl = new();
     private int _activeCrewStationIndex;
     private double _observerLookYawRad;
     private double _observerLookPitchRad;
@@ -29,10 +30,15 @@ public partial class Main : Node3D
     private bool _crewStationTest;
 
     private bool _prevCrewSchematicKey;
+    private bool _prevCrewControlModeKey;
     private bool _prevGunnerPrevMountKey;
     private bool _prevGunnerReloadKey;
     private bool _prevGunnerRoeKey;
     private bool _prevGunnerRangeKey;
+
+    private Key _cachedCrewModeKey = Key.None;
+    private FlightModifiers _cachedCrewModeMods = FlightModifiers.None;
+    private string _cachedCrewModeKeyLabel = "~";
 
     private readonly bool[] _gunnerAudioWasReloading = new bool[16];
     private readonly bool[] _gunnerAudioWasOverheated = new bool[16];
@@ -47,6 +53,33 @@ public partial class Main : Node3D
         mode is CameraMode.Bombardier
             or CameraMode.Gunner
             or CameraMode.Observer;
+
+    private CrewStationRole CurrentCrewStationRole() => _cameraMode switch
+    {
+        CameraMode.Gunner => CrewStationRole.Gunner,
+        CameraMode.Bombardier => CrewStationRole.Bombardier,
+        CameraMode.Observer => CrewStationRole.Observer,
+        _ => CrewStationRole.Pilot,
+    };
+
+    private bool IsFullScreenBombsightActive() =>
+        _bombsightOverlay is { IsFullScreenInteractive: true };
+
+    private string CurrentCrewModeKeyLabel()
+    {
+        Key key = FlightInput.Get(FlightAction.CrewControlMode);
+        FlightModifiers mods = FlightInput.GetModifiers(FlightAction.CrewControlMode);
+        if (key != _cachedCrewModeKey || mods != _cachedCrewModeMods)
+        {
+            _cachedCrewModeKey = key;
+            _cachedCrewModeMods = mods;
+            _cachedCrewModeKeyLabel = key == Key.None
+                ? FlightInput.KeyName(FlightAction.CrewStationSchematic)
+                : FlightInput.KeyName(FlightAction.CrewControlMode);
+        }
+
+        return _cachedCrewModeKeyLabel;
+    }
 
     private CrewStationDefinition? GetActiveCrewStation() =>
         _crewManifest is not null && (uint)_activeCrewStationIndex < (uint)_crewManifest.StationCount
@@ -144,21 +177,76 @@ public partial class Main : Node3D
             Name = "CrewStationSchematicOverlay",
         };
         _crewSchematicLayer.AddChild(_crewSchematicOverlay);
+        _crewSchematicOverlay.PointerInteractionStarted += OnCrewSchematicPointerPressed;
         _crewSchematicOverlay.StationClicked += OnCrewSchematicStationClicked;
+        _crewSchematicOverlay.ModeButtonClicked += OnCrewSchematicModeButtonClicked;
 
         if (_crewManifest is not null)
         {
             _crewSchematicOverlay.Configure(_crewManifest);
             if (_cliPinCrewSchematic)
             {
+                _crewControl.EnterStationSelect(CurrentCrewStationRole(), pinSchematic: true);
                 _crewSchematicOverlay.SetPinned(true);
             }
         }
     }
 
+    private void OnCrewSchematicPointerPressed()
+    {
+        _crewControl.OnSchematicPointerPressed();
+        _gunnerTriggerHeld = false;
+        _fire = false;
+    }
+
     private void OnCrewSchematicStationClicked(int stationIndex)
     {
-        EnterCrewStation(stationIndex, flashSchematic: true);
+        EnterCrewStation(stationIndex, flashSchematic: true, fromSchematicClick: true);
+    }
+
+    private void OnCrewSchematicModeButtonClicked()
+    {
+        ToggleCrewControlMode(fromSchematicClick: true);
+    }
+
+    private void ToggleCrewControlMode(bool fromSchematicClick)
+    {
+        CrewStationRole role = CurrentCrewStationRole();
+        if (!_crewControl.ToggleControlMode(
+                role,
+                _crewManifest is { HasNonPilotStations: true },
+                IsFullScreenBombsightActive(),
+                latchLmbRelease: fromSchematicClick))
+        {
+            return;
+        }
+
+        _crewSchematicOverlay?.SetPinned(_crewControl.IsSchematicPinned);
+        if (role == CrewStationRole.Gunner)
+        {
+            if (!_crewControl.IsOperatingGunnerWeapon(CrewStationRole.Gunner))
+            {
+                _gunnerTriggerHeld = false;
+                _gunnerZoomed = false;
+                _gunnerFreeLookHeld = false;
+                if (HasPlayerGunnerMounts())
+                {
+                    int idx = Math.Clamp(_activeGunnerMountIndex, 0, _playerGunner!.MountCount - 1);
+                    _playerGunner.SetManualAim(
+                        idx,
+                        _playerGunner.MountTargetAzimuthDeg(idx),
+                        _playerGunner.MountTargetElevationDeg(idx),
+                        trigger: false);
+                }
+                ShowCrewStationStatus("crew.hud.status_station_select", "CREW SELECT: WEAPONS SAFE", 1.8);
+            }
+            else
+            {
+                ShowCrewStationStatus("crew.hud.status_weapon_live", "WEAPON CONTROL: LIVE", 1.8);
+            }
+        }
+
+        SyncMouseModeForActiveView();
     }
 
     private void BuildCrewManifestForCurrentAircraft()
@@ -182,6 +270,7 @@ public partial class Main : Node3D
             _crewSchematicOverlay.Configure(_crewManifest);
             if (_cliPinCrewSchematic)
             {
+                _crewControl.EnterStationSelect(CurrentCrewStationRole(), pinSchematic: true);
                 _crewSchematicOverlay.SetPinned(true);
             }
         }
@@ -195,10 +284,12 @@ public partial class Main : Node3D
 
     private void ResetCrewStationState()
     {
+        _crewControl.Reset();
         _activeCrewStationIndex = 0;
         _observerLookYawRad = 0.0;
         _observerLookPitchRad = 0.0;
         _prevCrewSchematicKey = false;
+        _prevCrewControlModeKey = false;
         _prevGunnerPrevMountKey = false;
         _prevGunnerReloadKey = false;
         _prevGunnerRoeKey = false;
@@ -224,7 +315,7 @@ public partial class Main : Node3D
             seconds);
     }
 
-    private void EnterCrewStation(int stationIndex, bool flashSchematic = true)
+    private void EnterCrewStation(int stationIndex, bool flashSchematic = true, bool fromSchematicClick = false)
     {
         if (_crewManifest is null || (uint)stationIndex >= (uint)_crewManifest.StationCount)
         {
@@ -233,7 +324,7 @@ public partial class Main : Node3D
 
         if (stationIndex == _crewManifest.PilotStationIndex)
         {
-            ReturnToPilotSeat(flashSchematic);
+            ReturnToPilotSeat(flashSchematic, fromSchematicClick);
             return;
         }
 
@@ -260,7 +351,12 @@ public partial class Main : Node3D
                 _bombsightEyepieceActive = false;
                 _activeGunnerMountIndex = station.LinkedMountIndex;
                 _cameraMode = CameraMode.Gunner;
-                _gunnerZoomed = _cliCaptureStationAds;
+                _crewControl.OnStationEntered(CrewStationRole.Gunner, fromSchematicClick);
+                if (_cliPinCrewSchematic)
+                {
+                    _crewControl.EnterStationSelect(CrewStationRole.Gunner, pinSchematic: true);
+                }
+                _gunnerZoomed = _crewControl.CanAdsGunner(CrewStationRole.Gunner) && _cliCaptureStationAds;
                 _gunnerTriggerHeld = false;
                 _gunnerFreeLookHeld = false;
                 _gunnerFreeLookDeltaYawRad = 0.0f;
@@ -274,6 +370,7 @@ public partial class Main : Node3D
                 _playerGunner?.ReleaseManualControl();
                 HideGunnerSightOverlay();
                 _cameraMode = CameraMode.Bombardier;
+                _crewControl.OnStationEntered(CrewStationRole.Bombardier, fromSchematicClick);
                 _bombardierLookYawRad = 0.0;
                 _bombardierLookPitchRad = 0.0;
                 _aircraft?.SetActiveCrewStation("bombardier", isFirstPersonStation: true, usesSharedCockpit: station.UsesSharedCockpit);
@@ -284,16 +381,18 @@ public partial class Main : Node3D
                 _playerGunner?.ReleaseManualControl();
                 HideGunnerSightOverlay();
                 _cameraMode = CameraMode.Observer;
+                _crewControl.OnStationEntered(CrewStationRole.Observer, fromSchematicClick);
                 _observerLookYawRad = 0.0;
                 _observerLookPitchRad = 0.0;
                 _aircraft?.SetActiveCrewStation(station.Id, isFirstPersonStation: true, usesSharedCockpit: station.UsesSharedCockpit);
                 break;
 
             default:
-                ReturnToPilotSeat(flashSchematic);
+                ReturnToPilotSeat(flashSchematic, fromSchematicClick);
                 return;
         }
 
+        _crewSchematicOverlay?.SetPinned(_crewControl.IsSchematicPinned);
         SyncMouseModeForActiveView();
         if (flashSchematic)
         {
@@ -303,11 +402,13 @@ public partial class Main : Node3D
         ShowCrewStationStatus(station.DisplayNameKey, station.Id.ToUpperInvariant());
     }
 
-    private void ReturnToPilotSeat(bool flashSchematic = false)
+    private void ReturnToPilotSeat(bool flashSchematic = false, bool fromSchematicClick = false)
     {
         bool wasAway = _awayFromPilotSeat || IsNonPilotCrewStationMode(_cameraMode);
         _activeCrewStationIndex = _crewManifest?.PilotStationIndex ?? 0;
         _cameraMode = CameraMode.Cockpit;
+        _crewControl.OnStationEntered(CrewStationRole.Pilot, fromSchematicClick);
+        _crewSchematicOverlay?.SetPinned(_crewControl.IsSchematicPinned);
         _bombsightEyepieceActive = false;
         _gunnerZoomed = false;
         _gunnerTriggerHeld = false;
@@ -333,16 +434,28 @@ public partial class Main : Node3D
 
     private void UpdateCrewSchematicOverlay(double delta)
     {
-        if (_crewSchematicOverlay is null
-            || _crewManifest is null
-            || !_crewManifest.HasNonPilotStations
-            || (!_hudVisible && !_crewSchematicOverlay.Visible)
-            || (!_crewSchematicOverlay.IsShowing && !_crewSchematicOverlay.Visible))
+        if (_crewSchematicOverlay is null || _crewManifest is null || !_crewManifest.HasNonPilotStations)
         {
             return;
         }
 
         bool paused = GetTree().Paused || (_inGameMenu is { IsOpen: true });
+        CrewStationRole role = CurrentCrewStationRole();
+        bool fullScreenSight = IsFullScreenBombsightActive();
+        bool shouldShow = _crewControl.ShouldShowSchematic(
+            role,
+            hasNonPilotStations: true,
+            _hudVisible,
+            paused,
+            fullScreenSight,
+            _crewSchematicOverlay.IsAutoFlashActive);
+
+        if (!shouldShow && !_crewSchematicOverlay.Visible)
+        {
+            return;
+        }
+
+        bool alwaysVisible = shouldShow && role != CrewStationRole.Pilot && !fullScreenSight;
         Vector2 viewport = GetViewport().GetVisibleRect().Size;
         _crewSchematicOverlay.SyncFrom(
             _crewManifest,
@@ -355,7 +468,12 @@ public partial class Main : Node3D
             GameSettings.HudScale,
             viewport,
             GameSettings.ColorVision,
-            GameSettings.HudHighContrast);
+            GameSettings.HudHighContrast,
+            forceVisible: alwaysVisible,
+            controlMode: _crewControl.EffectiveControlMode(role),
+            inGunnerStation: role == CrewStationRole.Gunner,
+            modeKeyLabel: CurrentCrewModeKeyLabel(),
+            mouseCaptured: Input.MouseMode == Input.MouseModeEnum.Captured);
     }
 
     private void HideCrewSchematicOverlay()
@@ -497,7 +615,9 @@ public partial class Main : Node3D
             StationDisplayNameKey: station.DisplayNameKey,
             AiRoe: _playerGunner?.Roe ?? GunnerRoe.FireAtWill,
             AiRangeBand: _playerGunner?.RangeBand ?? GunnerRangeBand.Long,
-            HudVisible: _hudVisible);
+            HudVisible: _hudVisible,
+            IsWeaponOperating: false,
+            ModeToggleKeyLabel: CurrentCrewModeKeyLabel());
         _gunnerSightOverlay.SetState(in state);
     }
 
