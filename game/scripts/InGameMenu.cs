@@ -31,6 +31,7 @@ public sealed partial class InGameMenu : CanvasLayer
     private Button? _restartButton;
     private Button? _changeFlightButton;
     private Button? _mapEditorButton;
+    private Button? _serverAdminButton;
     private Button? _leaveServerButton;
     private Button _settingsButton = null!;
     private Button _mainMenuButton = null!;
@@ -193,6 +194,10 @@ public sealed partial class InGameMenu : CanvasLayer
         }
         else
         {
+            _serverAdminButton = AddButton(
+                LocalizationService.Tr("admin.menu_button"),
+                OpenAdminPanel);
+            _serverAdminButton.Visible = false;
             _leaveServerButton = AddButton(
                 LocalizationService.Tr("pause.leave_server"),
                 () => Confirm(LocalizationService.Tr("pause.confirm_leave_server"), leaveServer));
@@ -206,10 +211,14 @@ public sealed partial class InGameMenu : CanvasLayer
             LocalizationService.Tr("pause.exit_game"),
             () => Confirm(LocalizationService.Tr("pause.confirm_exit"), exitGame));
 
-        UiAccessibility.WireVerticalChain(_mainMenuFocusControls, wrap: true);
+        RewireMainMenuFocusChain();
 
         BuildConfirmation();
         BuildSettingsPanel();
+        if (kind == MenuKind.Multiplayer)
+        {
+            BuildAdminPanel();
+        }
         BuildLanguageBar();
         LocalizationService.LanguageChanged += OnLanguageChanged;
         LocalizationService.LanguageChanged += OnCrewAssistLabelLanguageChanged;
@@ -877,6 +886,7 @@ public sealed partial class InGameMenu : CanvasLayer
         _languageLabel.AddThemeColorOverride("font_color", textMuted);
         _confirmHeading.AddThemeColorOverride("font_color", textPrimary);
         _confirmationText.AddThemeColorOverride("font_color", textPrimary);
+        ApplyAdminPanelAccessibilityTheme(palette, panelStyle, textPrimary, textMuted);
 
         for (int i = 0; i < _scaledFontControls.Count; i++)
         {
@@ -905,6 +915,7 @@ public sealed partial class InGameMenu : CanvasLayer
         _pendingAction = null;
         _confirmation.Visible = false;
         _settingsOverlay.Visible = false;
+        HideAdminPanelOnMenuTransition();
         _mainPanel.Visible = true;
         _buttons.Visible = true;
         _root.Visible = true;
@@ -917,6 +928,7 @@ public sealed partial class InGameMenu : CanvasLayer
         _pendingAction = null;
         _confirmation.Visible = false;
         _settingsOverlay.Visible = false;
+        HideAdminPanelOnMenuTransition();
         _mainPanel.Visible = true;
         _buttons.Visible = true;
         _root.Visible = false;
@@ -995,7 +1007,7 @@ public sealed partial class InGameMenu : CanvasLayer
 
     public void Continue()
     {
-        if (IsOpen && !_confirmation.Visible && !_settingsOverlay.Visible)
+        if (IsOpen && !_confirmation.Visible && !_settingsOverlay.Visible && !IsAdminPanelVisible)
         {
             ContinueFlight();
         }
@@ -1078,6 +1090,10 @@ public sealed partial class InGameMenu : CanvasLayer
         else if (_settingsOverlay.Visible)
         {
             CloseSettings();
+        }
+        else if (IsAdminPanelVisible)
+        {
+            CloseAdminPanel();
         }
         else
         {

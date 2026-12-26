@@ -531,6 +531,8 @@ public sealed partial class Launcher : Control
                     palette, GameSettings.HudHighContrast, 12.0f, 5.0f));
         }
 
+        ApplyOidcUiTheme(palette);
+
         for (int i = 0; i < _scaledFontControls.Count; i++)
         {
             (Control ctrl, int baseSize) = _scaledFontControls[i];
@@ -722,6 +724,7 @@ public sealed partial class Launcher : Control
     public override void _ExitTree()
     {
         LocalizationService.LanguageChanged -= OnLanguageChanged;
+        CancelOidcUiFlow(showCancelledMessage: false);
         CloseBrowserSocket();
         CancelRegistryFetch();
     }
