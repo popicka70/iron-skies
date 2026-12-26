@@ -640,6 +640,12 @@ public sealed partial class NetworkServer
 
                     break;
 
+                case OidcAdminOp.NextOperation:
+                case OidcAdminOp.SwitchOperation:
+                    result = HandleAdminOperationRotation(peerId, actor, actorRole, cmd);
+                    broadcastAdmins = result.Ok;
+                    break;
+
                 default:
                     result = new OidcMutationResult(false, "Unknown admin command.");
                     break;
@@ -943,7 +949,7 @@ public sealed partial class NetworkServer
         foreach ((long pid, OidcPeerSession session) in _oidcSessions)
         {
             if (pid == excludePeerId
-                || !_players.ContainsKey(pid)
+                || (!_players.ContainsKey(pid) && !IsOnlineOpsLobbyPeer(pid))
                 || (skipCanonicalId is not null
                     && string.Equals(session.CanonicalId, skipCanonicalId, StringComparison.Ordinal)))
             {
