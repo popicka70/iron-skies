@@ -1,12 +1,16 @@
 #!/usr/bin/env python3
-"""CI validator for Online Theatre Operation files (Spec 0127 / ADR-0063).
+"""CI validator for Online Theatre Operation & Playlist files (Spec 0127 / 0130 / ADR-0063).
 
-Validates every JSON file under ``game/assets/online_operations/*.json`` (or a
-caller-supplied directory / list of files) against the shipped world catalogs:
-  - schema version, unique operation IDs, valid ISO ``missionDate``, ``aoBounds``
-  - ``>= 2`` coalitions, each with ``>= 1`` airfield and ``>= 1`` unlimited aircraft
-  - every ``airfieldId`` exists in ``game/assets/airfields/airfields.json`` and is
-    active on ``missionDate``
+Validates every operation and ``*-playlist.json`` file under
+``game/assets/online_operations/*.json`` (or a caller-supplied directory) against
+the shipped world catalogs:
+  - schema version, unique operation IDs, non-empty ``titleKey``/``briefingKey``,
+    valid ISO ``missionDate``, ``aoBounds``
+  - ``>= 2`` coalitions, each with ``>= 1`` ground-spawnable airfield and ``>= 1``
+    unlimited aircraft
+  - every ``airfieldId`` exists in ``game/assets/airfields/airfields.json``, is
+    active on ``missionDate`` (``activeFrom``/``activeTo``/``periods[]``), has a
+    runway length compatible with its tier, and lies inside/near ``aoBounds``
   - every ``aircraftId`` exists under ``game/assets/aircraft/<id>/aircraft.json``
     and every non-empty entry in ``allowedLoadouts`` exists in its ``loadouts.json``
   - every positive ``facilityId`` exists in ``strategic_facilities.json`` and is
@@ -16,6 +20,8 @@ caller-supplied directory / list of files) against the shipped world catalogs:
   - ``weather.preset`` exists in ``game/assets/weather/`` built-in presets
   - optional ``logisticsLinks`` define valid rear-to-front supply corridors
     referencing known ``staticTargets`` and matching-coalition ``airfields``
+  - every ``*-playlist.json`` has version 1, boolean ``loop``, unique non-empty
+    operation slugs, and references only existing validated operation files
 
 Run from the repository root:
     python3 tools/check_online_operations.py
@@ -59,8 +65,17 @@ MAX_STATIC_TARGETS = 128
 MAX_TARGET_TICKET_VALUE = 100_000
 MAX_LOGISTICS_LINKS = 128
 MIN_LINK_REPAIR_SECONDS = 60.0
+MAX_PLAYLIST_ENTRIES = 64
 VALID_TIERS = frozenset({"forward", "tactical", "strategic"})
+MIN_RUNWAY_LENGTH_BY_TIER: dict[str, float] = {
+    "forward": 800.0,
+    "tactical": 1050.0,
+    "strategic": 1400.0,
+}
+AIRFIELD_AO_MARGIN_LAT_DEG = 2.0
+AIRFIELD_AO_MARGIN_LON_DEG = 3.0
 VALID_SPAWN_MODES = frozenset({"apron", "runway", "air_gate"})
+GROUND_SPAWN_MODES = frozenset({"apron", "runway"})
 AIR_GATE_SPAWN_MODES = frozenset({"air_gate"})
 VALID_CORRIDOR_KINDS = frozenset({"road", "rail", "sea"})
 VALID_TARGET_KINDS = frozenset(
@@ -91,6 +106,11 @@ def _is_non_empty_str(value: Any) -> bool:
     return isinstance(value, str) and bool(value.strip())
 
 
+def is_playlist_filename(path: Path) -> bool:
+    """Return True when ``path`` follows the ``*-playlist.json`` naming convention."""
+    return path.name.lower().endswith("-playlist.json")
+
+
 def _parse_iso_date(value: Any) -> dt.date | None:
     if not isinstance(value, str) or len(value) != 10:
         return None
@@ -100,18 +120,68 @@ def _parse_iso_date(value: Any) -> dt.date | None:
         return None
 
 
+def _parse_date_bound(value: Any, *, end_of_span: bool) -> dt.date | None:
+    if not isinstance(value, str):
+        return None
+    text = value.strip()
+    if not text:
+        return None
+    parts = text.split("-")
+    try:
+        if len(parts) == 1 and len(parts[0]) == 4:
+            y = int(parts[0])
+            return dt.date(y, 12, 31) if end_of_span else dt.date(y, 1, 1)
+        if len(parts) == 2 and len(parts[0]) == 4 and len(parts[1]) == 2:
+            y, m = int(parts[0]), int(parts[1])
+            if not end_of_span:
+                return dt.date(y, m, 1)
+            nxt = dt.date(y + (1 if m == 12 else 0), 1 if m == 12 else m + 1, 1)
+            return nxt - dt.timedelta(days=1)
+        if len(parts) == 3 and len(text) == 10:
+            return dt.date.fromisoformat(text)
+    except ValueError:
+        return None
+    return None
+
+
 def _is_active_on_date(entry: dict[str, Any], mission_date: dt.date) -> bool:
-    active_from_raw = entry.get("activeFrom")
-    if isinstance(active_from_raw, str) and active_from_raw:
-        active_from = _parse_iso_date(active_from_raw)
-        if active_from is not None and mission_date < active_from:
-            return False
-    active_to_raw = entry.get("activeTo")
-    if isinstance(active_to_raw, str) and active_to_raw:
-        active_to = _parse_iso_date(active_to_raw)
-        if active_to is not None and mission_date > active_to:
+    active_from = _parse_date_bound(entry.get("activeFrom"), end_of_span=False)
+    if active_from is not None and mission_date < active_from:
+        return False
+    active_to = _parse_date_bound(entry.get("activeTo"), end_of_span=True)
+    if active_to is not None and mission_date > active_to:
+        return False
+    periods = entry.get("periods")
+    if isinstance(periods, list) and periods:
+        in_period = False
+        for period in periods:
+            if not isinstance(period, dict):
+                continue
+            p_from = _parse_date_bound(period.get("from"), end_of_span=False)
+            p_to = _parse_date_bound(period.get("to"), end_of_span=True)
+            if p_from is not None and mission_date < p_from:
+                continue
+            if p_to is not None and mission_date > p_to:
+                continue
+            in_period = True
+            break
+        if not in_period:
             return False
     return True
+
+
+def _max_runway_length_m(cat_af: dict[str, Any]) -> float:
+    runways = cat_af.get("runways")
+    default_len = float(cat_af.get("lengthMeters", 1200.0))
+    if isinstance(runways, list) and runways:
+        lengths = [
+            float(r.get("lengthMeters", default_len))
+            for r in runways
+            if isinstance(r, dict) and _is_number(r.get("lengthMeters", default_len))
+        ]
+        if lengths:
+            return max(lengths)
+    return default_len
 
 
 @dataclass(frozen=True)
@@ -203,20 +273,39 @@ def load_asset_catalogs(
     )
 
 
-def _validate_ao_bounds(ao: Any, prefix: str, errors: list[str]) -> None:
+def _validate_ao_bounds(
+    ao: Any, prefix: str, errors: list[str]
+) -> tuple[float, float, float, float] | None:
     if not isinstance(ao, dict):
         errors.append(f"{prefix}: aoBounds must be an object")
-        return
+        return None
     for key in ("minLat", "maxLat", "minLon", "maxLon"):
         if not _is_number(ao.get(key)):
             errors.append(f"{prefix}: aoBounds.{key} must be a finite number")
-            return
+            return None
     min_lat, max_lat = float(ao["minLat"]), float(ao["maxLat"])
     min_lon, max_lon = float(ao["minLon"]), float(ao["maxLon"])
+    valid = True
     if not (-90.0 <= min_lat < max_lat <= 90.0):
         errors.append(f"{prefix}: aoBounds latitude invalid ({min_lat}..{max_lat})")
+        valid = False
     if not (-180.0 <= min_lon < max_lon <= 180.0):
         errors.append(f"{prefix}: aoBounds longitude invalid ({min_lon}..{max_lon})")
+        valid = False
+    return (min_lat, max_lat, min_lon, max_lon) if valid else None
+
+
+def _in_bounds(
+    lat: float,
+    lon: float,
+    bounds: tuple[float, float, float, float],
+    margin_lat: float = 0.0,
+    margin_lon: float = 0.0,
+) -> bool:
+    min_lat, max_lat, min_lon, max_lon = bounds
+    return (min_lat - margin_lat <= lat <= max_lat + margin_lat) and (
+        min_lon - margin_lon <= lon <= max_lon + margin_lon
+    )
 
 
 def _validate_weather(weather: Any, catalogs: AssetCatalogs, prefix: str, errors: list[str]) -> None:
@@ -240,15 +329,24 @@ def _validate_weather(weather: Any, catalogs: AssetCatalogs, prefix: str, errors
             errors.append(f"{prefix}: weather.evolving must be a boolean")
 
 
-def _validate_air_spawn_gate(gate: Any, af_prefix: str, errors: list[str]) -> None:
+def _validate_air_spawn_gate(
+    gate: Any,
+    af_prefix: str,
+    ao_bounds: tuple[float, float, float, float] | None,
+    errors: list[str],
+) -> None:
     if not isinstance(gate, dict):
         errors.append(f"{af_prefix}: airSpawnGate must be an object or null")
         return
     lat, lon = gate.get("lat"), gate.get("lon")
-    if not _is_number(lat) or not (-90.0 <= float(lat) <= 90.0):
+    lat_ok = _is_number(lat) and (-90.0 <= float(lat) <= 90.0)
+    lon_ok = _is_number(lon) and (-180.0 <= float(lon) <= 180.0)
+    if not lat_ok:
         errors.append(f"{af_prefix}: airSpawnGate.lat out of range")
-    if not _is_number(lon) or not (-180.0 <= float(lon) <= 180.0):
+    if not lon_ok:
         errors.append(f"{af_prefix}: airSpawnGate.lon out of range")
+    if lat_ok and lon_ok and ao_bounds is not None and not _in_bounds(float(lat), float(lon), ao_bounds):
+        errors.append(f"{af_prefix}: airSpawnGate ({float(lat):.4f}, {float(lon):.4f}) lies outside aoBounds")
     alt = gate.get("altitudeM")
     if not _is_number(alt) or float(alt) <= 0.0:
         errors.append(f"{af_prefix}: airSpawnGate.altitudeM must be > 0")
@@ -453,9 +551,10 @@ def validate_operation(
     if not _is_non_empty_str(theatre) or _utf8_len(theatre) > MAX_THEATRE_BYTES:
         errors.append(f"{prefix}: theatre must be a non-empty string (<= {MAX_THEATRE_BYTES} bytes)")
 
-    for opt_str in ("titleKey", "briefingKey"):
-        if opt_str in data and data[opt_str] is not None and not isinstance(data[opt_str], str):
-            errors.append(f"{prefix}: {opt_str} must be a string when present")
+    for req_key in ("titleKey", "briefingKey"):
+        key_val = data.get(req_key)
+        if not _is_non_empty_str(key_val) or _utf8_len(key_val) > MAX_TITLE_BYTES:
+            errors.append(f"{prefix}: {req_key} must be a non-empty string (<= {MAX_TITLE_BYTES} bytes)")
 
     mission_date_raw = data.get("missionDate")
     mission_date = _parse_iso_date(mission_date_raw)
@@ -477,7 +576,7 @@ def validate_operation(
         if not _is_number(debrief_s) or float(debrief_s) < 0.0:
             errors.append(f"{prefix}: debriefSeconds must be >= 0, got {debrief_s!r}")
 
-    _validate_ao_bounds(data.get("aoBounds"), prefix, errors)
+    ao_bounds = _validate_ao_bounds(data.get("aoBounds"), prefix, errors)
     _validate_weather(data.get("weather"), catalogs, prefix, errors)
 
     sectors_raw = data.get("sectors", [])
@@ -520,6 +619,7 @@ def validate_operation(
     op_airfield_ids: set[str] = set()
     airfield_coalition: dict[str, str] = {}
     airfields_by_coalition = {cid: 0 for cid in coalition_ids}
+    ground_spawn_by_coalition = {cid: 0 for cid in coalition_ids}
     unlimited_by_coalition = {cid: 0 for cid in coalition_ids}
 
     if not isinstance(airfields_raw, list) or not (2 <= len(airfields_raw) <= MAX_AIRFIELDS):
@@ -541,11 +641,24 @@ def validate_operation(
             cat_af = catalogs.airfields.get(af_id)
             if cat_af is None:
                 errors.append(f"{af_prefix}: unknown airfieldId '{af_id}' (not in airfields.json)")
-            elif mission_date is not None and not _is_active_on_date(cat_af, mission_date):
-                errors.append(
-                    f"{af_prefix}: airfield '{af_id}' is not active on {mission_date.isoformat()} "
-                    f"(active {cat_af.get('activeFrom')}..{cat_af.get('activeTo')})"
-                )
+            else:
+                if mission_date is not None and not _is_active_on_date(cat_af, mission_date):
+                    errors.append(
+                        f"{af_prefix}: airfield '{af_id}' is not active on {mission_date.isoformat()} "
+                        f"(active {cat_af.get('activeFrom')}..{cat_af.get('activeTo')})"
+                    )
+                if ao_bounds is not None and _is_number(cat_af.get("lat")) and _is_number(cat_af.get("lon")):
+                    af_lat, af_lon = float(cat_af["lat"]), float(cat_af["lon"])
+                    if not _in_bounds(
+                        af_lat,
+                        af_lon,
+                        ao_bounds,
+                        margin_lat=AIRFIELD_AO_MARGIN_LAT_DEG,
+                        margin_lon=AIRFIELD_AO_MARGIN_LON_DEG,
+                    ):
+                        errors.append(
+                            f"{af_prefix}: airfield '{af_id}' ({af_lat:.4f}, {af_lon:.4f}) is far outside aoBounds"
+                        )
 
             coalition = af.get("coalition")
             if not isinstance(coalition, str) or coalition not in coalition_ids:
@@ -559,9 +672,18 @@ def validate_operation(
             tier = af.get("tier")
             if tier not in VALID_TIERS:
                 errors.append(f"{af_prefix}: invalid tier {tier!r} (expected one of {sorted(VALID_TIERS)})")
+            elif cat_af is not None:
+                min_len = MIN_RUNWAY_LENGTH_BY_TIER[tier]
+                max_len = _max_runway_length_m(cat_af)
+                if max_len < min_len:
+                    errors.append(
+                        f"{af_prefix}: airfield '{af_id}' runway length {max_len:.0f} m is below "
+                        f"minimum {min_len:.0f} m for tier '{tier}'"
+                    )
 
             spawn_modes = af.get("spawnModes")
             has_air_gate_mode = False
+            has_ground_mode = False
             if not isinstance(spawn_modes, list) or not spawn_modes:
                 errors.append(f"{af_prefix}: spawnModes must be a non-empty list")
             else:
@@ -578,12 +700,16 @@ def validate_operation(
                     seen_modes.add(mode)
                     if mode in AIR_GATE_SPAWN_MODES:
                         has_air_gate_mode = True
+                    if mode in GROUND_SPAWN_MODES:
+                        has_ground_mode = True
+            if has_ground_mode and coalition_key:
+                ground_spawn_by_coalition[coalition_key] += 1
 
             gate = af.get("airSpawnGate")
             if has_air_gate_mode and gate is None:
                 errors.append(f"{af_prefix}: spawnModes includes air_gate but airSpawnGate is null")
             if gate is not None:
-                _validate_air_spawn_gate(gate, af_prefix, errors)
+                _validate_air_spawn_gate(gate, af_prefix, ao_bounds, errors)
 
             _validate_planeset(
                 af.get("planeset"),
@@ -597,6 +723,8 @@ def validate_operation(
     for cid in sorted(coalition_ids):
         if airfields_by_coalition[cid] < 1:
             errors.append(f"{prefix}: coalition '{cid}' must have at least 1 airfield")
+        if ground_spawn_by_coalition[cid] < 1:
+            errors.append(f"{prefix}: coalition '{cid}' must have at least 1 ground-spawnable airfield (apron/runway)")
         if unlimited_by_coalition[cid] < 1:
             errors.append(f"{prefix}: coalition '{cid}' must have at least 1 unlimited aircraft (maxStock: -1)")
 
@@ -625,10 +753,21 @@ def validate_operation(
                     errors.append(f"{s_prefix}: unknown sector owner {owner!r}")
                 if "contested" in sec and sec["contested"] is not None and not isinstance(sec["contested"], bool):
                     errors.append(f"{s_prefix}: contested must be a boolean")
-                if not _is_number(sec.get("lat")) or not (-90.0 <= float(sec["lat"]) <= 90.0):
+                sec_lat_ok = _is_number(sec.get("lat")) and (-90.0 <= float(sec["lat"]) <= 90.0)
+                sec_lon_ok = _is_number(sec.get("lon")) and (-180.0 <= float(sec["lon"]) <= 180.0)
+                if not sec_lat_ok:
                     errors.append(f"{s_prefix}: lat out of range")
-                if not _is_number(sec.get("lon")) or not (-180.0 <= float(sec["lon"]) <= 180.0):
+                if not sec_lon_ok:
                     errors.append(f"{s_prefix}: lon out of range")
+                if (
+                    sec_lat_ok
+                    and sec_lon_ok
+                    and ao_bounds is not None
+                    and not _in_bounds(float(sec["lat"]), float(sec["lon"]), ao_bounds)
+                ):
+                    errors.append(
+                        f"{s_prefix}: sector ({float(sec['lat']):.4f}, {float(sec['lon']):.4f}) lies outside aoBounds"
+                    )
                 if not _is_number(sec.get("radiusKm")) or not (0.0 < float(sec["radiusKm"]) <= MAX_SECTOR_RADIUS_KM):
                     errors.append(f"{s_prefix}: radiusKm must be in (0, {MAX_SECTOR_RADIUS_KM}]")
                 sec_afs = sec.get("airfieldIds", [])
@@ -669,10 +808,21 @@ def validate_operation(
                 coalition = target.get("coalition")
                 if not isinstance(coalition, str) or coalition not in coalition_ids:
                     errors.append(f"{t_prefix}: unknown coalition {coalition!r}")
-                if not _is_number(target.get("lat")) or not (-90.0 <= float(target["lat"]) <= 90.0):
+                tgt_lat_ok = _is_number(target.get("lat")) and (-90.0 <= float(target["lat"]) <= 90.0)
+                tgt_lon_ok = _is_number(target.get("lon")) and (-180.0 <= float(target["lon"]) <= 180.0)
+                if not tgt_lat_ok:
                     errors.append(f"{t_prefix}: lat out of range")
-                if not _is_number(target.get("lon")) or not (-180.0 <= float(target["lon"]) <= 180.0):
+                if not tgt_lon_ok:
                     errors.append(f"{t_prefix}: lon out of range")
+                if (
+                    tgt_lat_ok
+                    and tgt_lon_ok
+                    and ao_bounds is not None
+                    and not _in_bounds(float(target["lat"]), float(target["lon"]), ao_bounds)
+                ):
+                    errors.append(
+                        f"{t_prefix}: static target ({float(target['lat']):.4f}, {float(target['lon']):.4f}) lies outside aoBounds"
+                    )
                 ticket_val = target.get("ticketValue")
                 if not _is_int(ticket_val) or not (0 <= ticket_val <= MAX_TARGET_TICKET_VALUE):
                     errors.append(
@@ -735,24 +885,87 @@ def validate_operation(
     return errors
 
 
-def validate_operations_dir(
+def validate_playlist(
+    data: Any,
+    source_name: str,
+    known_operation_ids: set[str] | None = None,
+) -> list[str]:
+    """Validate one parsed ``*-playlist.json`` dictionary and return error strings."""
+    errors: list[str] = []
+    prefix = source_name
+
+    if not isinstance(data, dict):
+        return [f"{prefix}: playlist root JSON value must be an object"]
+
+    version = data.get("version")
+    if not _is_int(version) or version != SCHEMA_VERSION:
+        errors.append(f"{prefix}: playlist version must be {SCHEMA_VERSION}, got {version!r}")
+
+    pid = data.get("id")
+    if not _is_non_empty_str(pid) or not SLUG_RE.match(pid) or _utf8_len(pid) > MAX_ID_BYTES:
+        errors.append(
+            f"{prefix}: playlist id must be a non-empty slug (<= {MAX_ID_BYTES} bytes), got {pid!r}"
+        )
+
+    if "title" in data and data["title"] is not None:
+        title = data["title"]
+        if not _is_non_empty_str(title) or _utf8_len(title) > MAX_TITLE_BYTES:
+            errors.append(
+                f"{prefix}: playlist title must be a non-empty string (<= {MAX_TITLE_BYTES} bytes)"
+            )
+
+    loop = data.get("loop")
+    if not isinstance(loop, bool):
+        errors.append(f"{prefix}: playlist loop must be a boolean, got {loop!r}")
+
+    ops_raw = data.get("operations")
+    if not isinstance(ops_raw, list) or not (1 <= len(ops_raw) <= MAX_PLAYLIST_ENTRIES):
+        errors.append(
+            f"{prefix}: playlist operations must be a non-empty list of 1..{MAX_PLAYLIST_ENTRIES} operation slugs"
+        )
+        return errors
+
+    seen_ops: set[str] = set()
+    for idx, op_slug in enumerate(ops_raw):
+        o_prefix = f"{prefix}.operations[{idx}]"
+        if not _is_non_empty_str(op_slug) or not SLUG_RE.match(op_slug) or _utf8_len(op_slug) > MAX_ID_BYTES:
+            errors.append(
+                f"{o_prefix}: operation slug must be a non-empty slug (<= {MAX_ID_BYTES} bytes), got {op_slug!r}"
+            )
+            continue
+        if op_slug in seen_ops:
+            errors.append(f"{o_prefix}: duplicate operation id '{op_slug}' in playlist")
+            continue
+        seen_ops.add(op_slug)
+        if known_operation_ids is not None and op_slug not in known_operation_ids:
+            errors.append(
+                f"{o_prefix}: unknown operation id '{op_slug}' (no matching operation JSON file)"
+            )
+
+    return errors
+
+
+def validate_operations_and_playlists_dir(
     operations_dir: Path = DEFAULT_OPERATIONS_DIR,
     catalogs: AssetCatalogs | None = None,
-) -> tuple[list[str], int]:
-    """Validate all ``*.json`` operation files in ``operations_dir``."""
+) -> tuple[list[str], int, int]:
+    """Validate all operation and ``*-playlist.json`` files in ``operations_dir``."""
     if catalogs is None:
         catalogs = load_asset_catalogs()
 
     if not operations_dir.is_dir():
-        return [f"operations directory does not exist: {operations_dir}"], 0
+        return [f"operations directory does not exist: {operations_dir}"], 0, 0
 
-    files = sorted(operations_dir.glob("*.json"))
-    if not files:
-        return [f"no operation JSON files found in {operations_dir}"], 0
+    all_files = sorted(operations_dir.glob("*.json"))
+    op_files = [p for p in all_files if not is_playlist_filename(p)]
+    playlist_files = [p for p in all_files if is_playlist_filename(p)]
+    if not op_files:
+        return [f"no operation JSON files found in {operations_dir}"], 0, len(playlist_files)
 
     errors: list[str] = []
     seen_op_ids: dict[str, Path] = {}
-    for path in files:
+    clean_op_ids: set[str] = set()
+    for path in op_files:
         try:
             data = json.loads(path.read_text(encoding="utf-8"))
         except json.JSONDecodeError as exc:
@@ -769,29 +982,76 @@ def validate_operations_dir(
                 )
             else:
                 seen_op_ids[op_id] = path
+                if not file_errors:
+                    clean_op_ids.add(op_id)
 
-    return errors, len(files)
+    seen_playlist_ids: dict[str, Path] = {}
+    known_op_ids = set(seen_op_ids.keys())
+    for path in playlist_files:
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except json.JSONDecodeError as exc:
+            errors.append(f"{path.name}: invalid JSON ({exc})")
+            continue
+        p_errors = validate_playlist(data, path.name, known_operation_ids=known_op_ids)
+        errors.extend(p_errors)
+        if isinstance(data, dict):
+            pid = data.get("id")
+            if _is_non_empty_str(pid):
+                if pid in seen_playlist_ids:
+                    errors.append(
+                        f"{path.name}: duplicate playlist id '{pid}' "
+                        f"(already defined in {seen_playlist_ids[pid].name})"
+                    )
+                else:
+                    seen_playlist_ids[pid] = path
+            ops = data.get("operations")
+            if isinstance(ops, list):
+                for op_slug in ops:
+                    if isinstance(op_slug, str) and op_slug in known_op_ids and op_slug not in clean_op_ids:
+                        errors.append(
+                            f"{path.name}: referenced operation '{op_slug}' failed validation"
+                        )
+
+    return errors, len(op_files), len(playlist_files)
+
+
+def validate_operations_dir(
+    operations_dir: Path = DEFAULT_OPERATIONS_DIR,
+    catalogs: AssetCatalogs | None = None,
+) -> tuple[list[str], int]:
+    """Validate all operation and playlist ``*.json`` files in ``operations_dir``."""
+    errors, op_count, _ = validate_operations_and_playlists_dir(operations_dir, catalogs)
+    return errors, op_count
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Validate Iron Skies online theatre operation JSON files.")
+    parser = argparse.ArgumentParser(
+        description="Validate Iron Skies online theatre operation and playlist JSON files."
+    )
     parser.add_argument(
         "--operations-dir",
         type=Path,
         default=DEFAULT_OPERATIONS_DIR,
-        help="Directory containing online operation JSON files (default: game/assets/online_operations).",
+        help="Directory containing online operation and playlist JSON files (default: game/assets/online_operations).",
     )
     args = parser.parse_args(argv)
 
     catalogs = load_asset_catalogs()
-    errors, count = validate_operations_dir(args.operations_dir, catalogs)
+    errors, op_count, playlist_count = validate_operations_and_playlists_dir(args.operations_dir, catalogs)
     if errors:
-        print(f"ONLINE OPERATIONS CHECK FAILED ({len(errors)} error(s) across {count} file(s)):")
+        print(
+            f"ONLINE OPERATIONS CHECK FAILED ({len(errors)} error(s) across "
+            f"{op_count} operation file(s) and {playlist_count} playlist file(s)):"
+        )
         for err in errors:
             print(f"  - {err}")
         return 1
 
-    print(f"ONLINE OPERATIONS OK: {count} operation file(s) validated cleanly.")
+    print(
+        f"ONLINE OPERATIONS OK: {op_count} operation file(s) and "
+        f"{playlist_count} playlist file(s) validated cleanly."
+    )
     return 0
 
 

@@ -1,0 +1,676 @@
+{
+  "version": 1,
+  "id": "ardennes-winter-1944",
+  "title": "Ardennes Winter Offensive",
+  "titleKey": "online.op.ardennes_winter.title",
+  "briefingKey": "online.op.ardennes_winter.briefing",
+  "theatre": "europe-1944",
+  "missionDate": "1944-12-20",
+  "utcStartHour": 9.5,
+  "durationSeconds": 10800,
+  "debriefSeconds": 60,
+  "aoBounds": {
+    "minLat": 49.2,
+    "maxLat": 51.5,
+    "minLon": 3.7,
+    "maxLon": 7.5
+  },
+  "weather": {
+    "preset": "12-continental-freezing-fog",
+    "semiDynamicSeed": 19441220,
+    "evolving": true
+  },
+  "coalitions": [
+    {
+      "id": "allies",
+      "displayName": "Allies — 9th AF & 2nd TAF",
+      "initialTickets": 1000,
+      "sectorGoal": 0
+    },
+    {
+      "id": "axis",
+      "displayName": "Luftwaffe",
+      "initialTickets": 1000,
+      "sectorGoal": 0
+    }
+  ],
+  "airfields": [
+    {
+      "airfieldId": "florennes",
+      "coalition": "allies",
+      "tier": "forward",
+      "spawnModes": ["apron", "runway"],
+      "airSpawnGate": null,
+      "planeset": [
+        {
+          "aircraftId": "p47d-25",
+          "allowedLoadouts": ["", "2x500lb+108gal", "10xHVAR", "2x1000lb+1x500lb", "1x108gal"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "typhoon-1b",
+          "allowedLoadouts": ["", "2x500lb", "2x1000lb", "8xRP3", "2x45gal"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "spitfire-mk9",
+          "allowedLoadouts": ["", "1x500lb", "1x500lb+2x250lb", "1x45gal-slipper", "1x90gal-slipper"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        }
+      ]
+    },
+    {
+      "airfieldId": "be-beauvechain-air-base",
+      "coalition": "allies",
+      "tier": "forward",
+      "spawnModes": ["apron", "runway"],
+      "airSpawnGate": null,
+      "planeset": [
+        {
+          "aircraftId": "spitfire-mk9",
+          "allowedLoadouts": ["", "1x500lb", "1x500lb+2x250lb", "1x45gal-slipper", "1x90gal-slipper"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "tempest-v",
+          "allowedLoadouts": ["", "2x45gal", "2x500lb", "2x1000lb", "8xRP3"],
+          "maxStock": 6,
+          "replenishSeconds": 600
+        },
+        {
+          "aircraftId": "typhoon-1b",
+          "allowedLoadouts": ["", "2x500lb", "2x1000lb", "8xRP3", "2x45gal"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "p47d-25",
+          "allowedLoadouts": ["", "2x500lb+108gal", "10xHVAR", "2x1000lb+1x500lb", "1x108gal"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        }
+      ]
+    },
+    {
+      "airfieldId": "be-kleine-brogel-air-base",
+      "coalition": "allies",
+      "tier": "tactical",
+      "spawnModes": ["apron", "runway"],
+      "airSpawnGate": null,
+      "planeset": [
+        {
+          "aircraftId": "spitfire-mk9",
+          "allowedLoadouts": ["", "1x500lb", "1x500lb+2x250lb", "1x45gal-slipper", "1x90gal-slipper"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "tempest-v",
+          "allowedLoadouts": ["", "2x45gal", "2x500lb", "2x1000lb", "8xRP3"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "p51d-25",
+          "allowedLoadouts": ["", "2x75gal", "2x108gal", "2x500lb", "2x1000lb", "6xHVAR"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "p38j",
+          "allowedLoadouts": ["", "2x150gal", "2x500lb", "2x1000lb", "10xHVAR"],
+          "maxStock": 6,
+          "replenishSeconds": 600
+        },
+        {
+          "aircraftId": "c47",
+          "allowedLoadouts": ["", "supply-cargo", "paratroop-stick"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        }
+      ]
+    },
+    {
+      "airfieldId": "brussels-melsbroek",
+      "coalition": "allies",
+      "tier": "tactical",
+      "spawnModes": ["apron", "runway"],
+      "airSpawnGate": null,
+      "planeset": [
+        {
+          "aircraftId": "p51d-25",
+          "allowedLoadouts": ["", "2x75gal", "2x108gal", "2x500lb", "2x1000lb", "6xHVAR"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "p47d-25",
+          "allowedLoadouts": ["", "2x500lb+108gal", "10xHVAR", "2x1000lb+1x500lb", "1x108gal"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "p38j",
+          "allowedLoadouts": ["", "2x150gal", "2x500lb", "2x1000lb", "10xHVAR"],
+          "maxStock": 6,
+          "replenishSeconds": 600
+        },
+        {
+          "aircraftId": "a20g",
+          "allowedLoadouts": ["", "4x500lb-bay", "4x500lb+4x250lb"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "c47",
+          "allowedLoadouts": ["", "supply-cargo", "paratroop-stick"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        }
+      ]
+    },
+    {
+      "airfieldId": "chievres",
+      "coalition": "allies",
+      "tier": "strategic",
+      "spawnModes": ["apron", "runway", "air_gate"],
+      "airSpawnGate": {
+        "lat": 50.45,
+        "lon": 4.65,
+        "altitudeM": 4200.0,
+        "headingDeg": 95.0,
+        "speedMs": 110.0
+      },
+      "planeset": [
+        {
+          "aircraftId": "b26b",
+          "allowedLoadouts": ["", "8x500lb-bay", "4x1000lb-bay", "2x2000lb-bay"],
+          "maxStock": 6,
+          "replenishSeconds": 600
+        },
+        {
+          "aircraftId": "a20g",
+          "allowedLoadouts": ["", "4x500lb-bay", "4x500lb+4x250lb"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "c47",
+          "allowedLoadouts": ["", "supply-cargo", "paratroop-stick"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "p51d-25",
+          "allowedLoadouts": ["", "2x75gal", "2x108gal", "2x500lb", "2x1000lb", "6xHVAR"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        }
+      ]
+    },
+    {
+      "airfieldId": "de-spangdahlem-air-base",
+      "coalition": "axis",
+      "tier": "forward",
+      "spawnModes": ["apron", "runway"],
+      "airSpawnGate": null,
+      "planeset": [
+        {
+          "aircraftId": "bf109-g6",
+          "allowedLoadouts": ["", "1x300l-tank", "1xsc250", "4xsc50", "2xwgr21", "4xsd50"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "fw190-a8",
+          "allowedLoadouts": ["", "1x300l-tank", "1xsc250", "1xsc500", "2xwgr21", "1xpc500"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "bf109-k4",
+          "allowedLoadouts": ["", "1x300l-tank", "1xsc250", "1xsc500"],
+          "maxStock": 6,
+          "replenishSeconds": 600
+        }
+      ]
+    },
+    {
+      "airfieldId": "de-buchel-air-base",
+      "coalition": "axis",
+      "tier": "forward",
+      "spawnModes": ["apron", "runway"],
+      "airSpawnGate": null,
+      "planeset": [
+        {
+          "aircraftId": "bf109-g6",
+          "allowedLoadouts": ["", "1x300l-tank", "1xsc250", "4xsc50", "2xwgr21", "4xsd50"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "fw190-a8",
+          "allowedLoadouts": ["", "1x300l-tank", "1xsc250", "1xsc500", "2xwgr21", "1xpc500"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "fw190-d9",
+          "allowedLoadouts": ["", "1x300l-tank", "1xsc250", "1xsc500"],
+          "maxStock": 6,
+          "replenishSeconds": 600
+        }
+      ]
+    },
+    {
+      "airfieldId": "cologne-butzweilerhof",
+      "coalition": "axis",
+      "tier": "tactical",
+      "spawnModes": ["apron", "runway"],
+      "airSpawnGate": null,
+      "planeset": [
+        {
+          "aircraftId": "bf109-g6",
+          "allowedLoadouts": ["", "1x300l-tank", "1xsc250", "4xsc50", "2xwgr21", "4xsd50"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "fw190-a8",
+          "allowedLoadouts": ["", "1x300l-tank", "1xsc250", "1xsc500", "2xwgr21", "1xpc500"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "fw190-d9",
+          "allowedLoadouts": ["", "1x300l-tank", "1xsc250", "1xsc500"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "ju88-a4",
+          "allowedLoadouts": ["", "internal-sc50+2xsc250", "2xsc500", "2xsc1000", "4xpc500", "4xsd250", "4xab250", "2xsc1800"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "ju52-3m",
+          "allowedLoadouts": ["", "10xsc50", "supply-cargo", "paratroop-stick"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        }
+      ]
+    },
+    {
+      "airfieldId": "venlo-herongen",
+      "coalition": "axis",
+      "tier": "tactical",
+      "spawnModes": ["apron", "runway"],
+      "airSpawnGate": null,
+      "planeset": [
+        {
+          "aircraftId": "bf109-k4",
+          "allowedLoadouts": ["", "1x300l-tank", "1xsc250", "1xsc500"],
+          "maxStock": 6,
+          "replenishSeconds": 600
+        },
+        {
+          "aircraftId": "fw190-d9",
+          "allowedLoadouts": ["", "1x300l-tank", "1xsc250", "1xsc500"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "me262-a1a",
+          "allowedLoadouts": ["", "24xr4m", "2xsc250"],
+          "maxStock": 4,
+          "replenishSeconds": 900
+        },
+        {
+          "aircraftId": "ju52-3m",
+          "allowedLoadouts": ["", "10xsc50", "supply-cargo", "paratroop-stick"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        }
+      ]
+    },
+    {
+      "airfieldId": "de-norvenich-air-base",
+      "coalition": "axis",
+      "tier": "strategic",
+      "spawnModes": ["apron", "runway", "air_gate"],
+      "airSpawnGate": {
+        "lat": 50.65,
+        "lon": 6.85,
+        "altitudeM": 4600.0,
+        "headingDeg": 245.0,
+        "speedMs": 120.0
+      },
+      "planeset": [
+        {
+          "aircraftId": "me262-a1a",
+          "allowedLoadouts": ["", "24xr4m", "2xsc250"],
+          "maxStock": 4,
+          "replenishSeconds": 900
+        },
+        {
+          "aircraftId": "ar234-b2",
+          "allowedLoadouts": ["", "3xsc500", "2xsc500", "1xsc1000"],
+          "maxStock": 4,
+          "replenishSeconds": 900
+        },
+        {
+          "aircraftId": "ju88-a4",
+          "allowedLoadouts": ["", "internal-sc50+2xsc250", "2xsc500", "2xsc1000", "4xpc500", "4xsd250", "4xab250", "2xsc1800"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "ju52-3m",
+          "allowedLoadouts": ["", "10xsc50", "supply-cargo", "paratroop-stick"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "fw190-d9",
+          "allowedLoadouts": ["", "1x300l-tank", "1xsc250", "1xsc500"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        }
+      ]
+    }
+  ],
+  "sectors": [
+    {
+      "id": "brussels-hainaut",
+      "name": "Brussels & Hainaut Rear Staging",
+      "owner": "allies",
+      "contested": false,
+      "lat": 50.72,
+      "lon": 4.25,
+      "radiusKm": 45.0,
+      "airfieldIds": [
+        "brussels-melsbroek",
+        "chievres"
+      ]
+    },
+    {
+      "id": "liege-meuse",
+      "name": "Liège, Spa & Meuse Shoulder",
+      "owner": "allies",
+      "contested": true,
+      "lat": 50.56,
+      "lon": 5.3,
+      "radiusKm": 42.0,
+      "airfieldIds": [
+        "be-beauvechain-air-base",
+        "be-kleine-brogel-air-base"
+      ]
+    },
+    {
+      "id": "bastogne-dinant",
+      "name": "Bastogne & Dinant Crossroads",
+      "owner": "allies",
+      "contested": true,
+      "lat": 50.1,
+      "lon": 5.25,
+      "radiusKm": 42.0,
+      "airfieldIds": [
+        "florennes"
+      ]
+    },
+    {
+      "id": "st-vith-eifel",
+      "name": "St. Vith & Eifel Westwall",
+      "owner": "axis",
+      "contested": true,
+      "lat": 50.15,
+      "lon": 6.5,
+      "radiusKm": 40.0,
+      "airfieldIds": [
+        "de-spangdahlem-air-base",
+        "de-buchel-air-base"
+      ]
+    },
+    {
+      "id": "cologne-rhine",
+      "name": "Cologne & Middle Rhine Airfields",
+      "owner": "axis",
+      "contested": false,
+      "lat": 50.9,
+      "lon": 6.78,
+      "radiusKm": 40.0,
+      "airfieldIds": [
+        "de-norvenich-air-base",
+        "cologne-butzweilerhof"
+      ]
+    },
+    {
+      "id": "lower-rhine-venlo",
+      "name": "Lower Rhine & Venlo Flank",
+      "owner": "axis",
+      "contested": false,
+      "lat": 51.32,
+      "lon": 6.2,
+      "radiusKm": 34.0,
+      "airfieldIds": [
+        "venlo-herongen"
+      ]
+    }
+  ],
+  "staticTargets": [
+    {
+      "id": "liege-spa-fuel-depot",
+      "name": "Liège–Spa First Army Fuel & Ordnance Depot",
+      "kind": "strategic_facility",
+      "coalition": "allies",
+      "facilityId": 2013,
+      "aaaSiteId": 1017,
+      "lat": 50.521,
+      "lon": 5.785,
+      "ticketValue": 140,
+      "sectorId": "liege-meuse"
+    },
+    {
+      "id": "liege-allied-ewr",
+      "name": "Liège–Spa Allied SCR-584 / EWR & 90 mm AAA",
+      "kind": "aaa_radar",
+      "coalition": "allies",
+      "facilityId": 0,
+      "aaaSiteId": 1017,
+      "lat": 50.526,
+      "lon": 5.772,
+      "ticketValue": 120,
+      "sectorId": "liege-meuse"
+    },
+    {
+      "id": "dinant-meuse-bridge",
+      "name": "Dinant Meuse River Bridge",
+      "kind": "bridge",
+      "coalition": "allies",
+      "facilityId": 0,
+      "aaaSiteId": 0,
+      "lat": 50.261,
+      "lon": 4.911,
+      "ticketValue": 90,
+      "sectorId": "bastogne-dinant"
+    },
+    {
+      "id": "florennes-dispersals",
+      "name": "Florennes ALG A-78 Dispersals",
+      "kind": "airfield_infra",
+      "coalition": "allies",
+      "facilityId": 0,
+      "aaaSiteId": 0,
+      "airfieldId": "florennes",
+      "lat": 50.2433,
+      "lon": 4.6458,
+      "ticketValue": 100,
+      "sectorId": "bastogne-dinant"
+    },
+    {
+      "id": "beauvechain-hangars",
+      "name": "Beauvechain Hangars & Revetments",
+      "kind": "airfield_infra",
+      "coalition": "allies",
+      "facilityId": 0,
+      "aaaSiteId": 0,
+      "airfieldId": "be-beauvechain-air-base",
+      "lat": 50.7586,
+      "lon": 4.7683,
+      "ticketValue": 100,
+      "sectorId": "liege-meuse"
+    },
+    {
+      "id": "gerolstein-rail-yard",
+      "name": "Gerolstein–Eifel Rail Marshalling Yard",
+      "kind": "strategic_facility",
+      "coalition": "axis",
+      "facilityId": 2014,
+      "aaaSiteId": 1018,
+      "lat": 50.223,
+      "lon": 6.662,
+      "ticketValue": 140,
+      "sectorId": "st-vith-eifel"
+    },
+    {
+      "id": "eifel-freya-ewr",
+      "name": "Eifel–Gerolstein Freya EWR & Westwall Flak",
+      "kind": "aaa_radar",
+      "coalition": "axis",
+      "facilityId": 0,
+      "aaaSiteId": 1018,
+      "lat": 50.228,
+      "lon": 6.652,
+      "ticketValue": 120,
+      "sectorId": "st-vith-eifel"
+    },
+    {
+      "id": "mosel-cochem-bridge",
+      "name": "Cochem Mosel Valley Rail Bridge",
+      "kind": "bridge",
+      "coalition": "axis",
+      "facilityId": 0,
+      "aaaSiteId": 0,
+      "lat": 50.145,
+      "lon": 7.167,
+      "ticketValue": 90,
+      "sectorId": "st-vith-eifel"
+    },
+    {
+      "id": "spangdahlem-dispersals",
+      "name": "Spangdahlem Forward Dispersals",
+      "kind": "airfield_infra",
+      "coalition": "axis",
+      "facilityId": 0,
+      "aaaSiteId": 0,
+      "airfieldId": "de-spangdahlem-air-base",
+      "lat": 49.9765,
+      "lon": 6.6984,
+      "ticketValue": 100,
+      "sectorId": "st-vith-eifel"
+    },
+    {
+      "id": "norvenich-revetments",
+      "name": "Nörvenich Jet Revetments & Fuel Park",
+      "kind": "airfield_infra",
+      "coalition": "axis",
+      "facilityId": 0,
+      "aaaSiteId": 0,
+      "airfieldId": "de-norvenich-air-base",
+      "lat": 50.8312,
+      "lon": 6.6582,
+      "ticketValue": 100,
+      "sectorId": "cologne-rhine"
+    }
+  ],
+  "logisticsLinks": [
+    {
+      "id": "allies-brussels-liege-rail",
+      "coalition": "allies",
+      "corridorKind": "rail",
+      "sourceTargetId": "liege-spa-fuel-depot",
+      "targetAirfieldIds": [
+        "chievres",
+        "brussels-melsbroek",
+        "be-beauvechain-air-base"
+      ],
+      "bridgeTargetId": "",
+      "railCuttable": true,
+      "nominalRatePerMinute": 5.5,
+      "repairSeconds": 900
+    },
+    {
+      "id": "allies-meuse-florennes-road",
+      "coalition": "allies",
+      "corridorKind": "road",
+      "sourceTargetId": "liege-spa-fuel-depot",
+      "targetAirfieldIds": [
+        "florennes"
+      ],
+      "bridgeTargetId": "dinant-meuse-bridge",
+      "railCuttable": false,
+      "nominalRatePerMinute": 4.5,
+      "repairSeconds": 900
+    },
+    {
+      "id": "allies-kempen-brogel-road",
+      "coalition": "allies",
+      "corridorKind": "road",
+      "sourceTargetId": "beauvechain-hangars",
+      "targetAirfieldIds": [
+        "be-kleine-brogel-air-base"
+      ],
+      "bridgeTargetId": "",
+      "railCuttable": false,
+      "nominalRatePerMinute": 4.0,
+      "repairSeconds": 600
+    },
+    {
+      "id": "axis-rhine-cologne-rail",
+      "coalition": "axis",
+      "corridorKind": "rail",
+      "sourceTargetId": "norvenich-revetments",
+      "targetAirfieldIds": [
+        "de-norvenich-air-base",
+        "cologne-butzweilerhof",
+        "venlo-herongen"
+      ],
+      "bridgeTargetId": "",
+      "railCuttable": true,
+      "nominalRatePerMinute": 5.5,
+      "repairSeconds": 900
+    },
+    {
+      "id": "axis-eifel-gerolstein-rail",
+      "coalition": "axis",
+      "corridorKind": "rail",
+      "sourceTargetId": "gerolstein-rail-yard",
+      "targetAirfieldIds": [
+        "de-spangdahlem-air-base",
+        "de-norvenich-air-base"
+      ],
+      "bridgeTargetId": "",
+      "railCuttable": true,
+      "nominalRatePerMinute": 4.5,
+      "repairSeconds": 900
+    },
+    {
+      "id": "axis-mosel-buchel-road",
+      "coalition": "axis",
+      "corridorKind": "road",
+      "sourceTargetId": "gerolstein-rail-yard",
+      "targetAirfieldIds": [
+        "de-buchel-air-base"
+      ],
+      "bridgeTargetId": "mosel-cochem-bridge",
+      "railCuttable": false,
+      "nominalRatePerMinute": 4.0,
+      "repairSeconds": 900
+    }
+  ]
+}

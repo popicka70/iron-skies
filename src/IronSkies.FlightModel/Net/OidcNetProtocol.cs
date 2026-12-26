@@ -41,6 +41,8 @@ public enum OidcAdminOp : byte
     AllowlistAdd = 6,
     AllowlistRemove = 7,
     SetRole = 8,
+    NextOperation = 9,
+    SwitchOperation = 10,
 }
 
 /// <summary>Client → server operator admin command (<see cref="OidcNetProtocol.TypeAdminCommand"/> = 44).</summary>
@@ -49,7 +51,17 @@ public sealed record OidcAdminCommandPacket(
     string Target = "",
     string Reason = "",
     bool BoolArg = false,
-    OidcRole RoleArg = OidcRole.Player);
+    OidcRole RoleArg = OidcRole.Player)
+{
+    /// <summary>Alias for <see cref="Target"/> when <see cref="Op"/> is <see cref="OidcAdminOp.SwitchOperation"/>.</summary>
+    public string TargetOperationId => Target;
+
+    public static OidcAdminCommandPacket CreateNextOperation(string reason = "") =>
+        new(OidcAdminOp.NextOperation, Target: string.Empty, Reason: reason ?? string.Empty);
+
+    public static OidcAdminCommandPacket CreateSwitchOperation(string targetOperationId, string reason = "") =>
+        new(OidcAdminOp.SwitchOperation, Target: targetOperationId ?? string.Empty, Reason: reason ?? string.Empty);
+}
 
 /// <summary>Connected peer entry in <see cref="OidcAdminStatePacket"/> (never carries player emails).</summary>
 public readonly record struct OidcAdminPeerEntry(
@@ -466,7 +478,7 @@ public static class OidcNetProtocol
     public static byte[] EncodeAdminCommand(OidcAdminCommandPacket command)
     {
         ArgumentNullException.ThrowIfNull(command);
-        if ((byte)command.Op > (byte)OidcAdminOp.SetRole)
+        if ((byte)command.Op > (byte)OidcAdminOp.SwitchOperation)
             throw new ArgumentOutOfRangeException(nameof(command), "Unknown OidcAdminOp.");
         if ((byte)command.RoleArg > (byte)OidcRole.Owner)
             throw new ArgumentOutOfRangeException(nameof(command), "Unknown OidcRole.");
@@ -486,7 +498,7 @@ public static class OidcNetProtocol
         if (data.Length < 8 || data[0] != TypeAdminCommand) return false;
 
         byte opByte = data[1], boolByte = data[2], roleByte = data[3];
-        if (opByte > (byte)OidcAdminOp.SetRole || boolByte > 1 || roleByte > (byte)OidcRole.Owner) return false;
+        if (opByte > (byte)OidcAdminOp.SwitchOperation || boolByte > 1 || roleByte > (byte)OidcRole.Owner) return false;
 
         int off = 4;
         if (!TryReadString(data, ref off, MaxAdminTargetUtf8Bytes, out string target)

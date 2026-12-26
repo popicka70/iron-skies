@@ -63,9 +63,12 @@ Options:
 | `--registry-token <secret>` | Optional shared bearer token / ownership secret for the server registry |
 | `--registry-interval-s <n>` | Server registry heartbeat interval in seconds (default `30`, clamped `5..300`) |
 | `--discovery-port <n>` | LAN discovery port (default 7778, `0` disables) |
-| `--operation <id-or-path>` | Activate Theatre Operations mode (e.g. `normandy-breakout-1944`); omitting keeps legacy free-flight |
-| `--operation-playlist <path>` | Optional JSON playlist for automatic operation rotation after mission end |
+| `--operation <id-or-path>` | Activate Theatre Operations mode (e.g. `normandy-breakout-1944`), or select the starting operation within `--operation-playlist`; omitting both keeps legacy free-flight |
+| `--operation-playlist <path>` | Load a Theatre Operations playlist JSON (e.g. `default-playlist.json` for all 6 WW2 theatres `1940–1945`, custom file, or comma-separated IDs) with automatic & Admin rotation |
 | `--operations-dir <dir>` | Optional directory of operator drop-in operation JSON files (e.g. `/data/operations`) |
+| `--campaign-mode <mode>` | Theatre campaign persistence mode: `rotating` (default) or `dynamic` (persists across `+1 day` cycles & restarts; fail-closed on invalid values) |
+| `--campaign-db <path>` | Persistent dynamic campaign snapshot/WAL path (default `user://campaign.db` / `/data/campaign.db` in Docker) |
+| `--logbook-db <path>` | Persistent OIDC Pilot & Squadron Logbook snapshot/WAL path (defaults to `<campaign-db>.logbook`, e.g. `/data/campaign.db.logbook`) |
 | `--coalition-balance <n>` | Maximum coalition imbalance cap (`0` disables; default `3`) |
 | `--side-switch-cooldown-s <n>` | Side-switch cooldown in seconds per OIDC `iss\|sub` or peer (default `900`) |
 | `--online-sortie <spec>` | Headless client sortie hook: `coalition\|airfield\|spawn\|aircraft\|loadout\|fuel[\|convergence]` |
@@ -81,7 +84,11 @@ Smoke tests:
 ./tools/net_smoke_test.sh        # 2 clients, runs in CI
 ./tools/net_auth_test.sh         # correct + wrong password, runs in CI
 ./tools/net_oidc_test.sh         # synthetic RSA JWKS, encrypted OIDC auth, refresh retry, admin RPCs & restart persistence
-./tools/net_online_ops_test.sh   # Theatre Operations: Ready Room, rejects, runway slots, RTB refund vs air-gate abort & legacy parity
+./tools/net_online_ops_test.sh       # Theatre Operations: Ready Room, rejects, runway slots, RTB refund vs air-gate abort & legacy parity
+./tools/net_traffic_test.sh          # TrafficWorld Channel 3 sync (<= 6/10 KB/s) and client proxy reception
+./tools/net_online_ai_test.sh        # Living AI pop-scaling (12 -> 4 CAP), zero-spy-leak EC tasks & radar-driven GCI blind zones
+./tools/net_online_campaign_test.sh  # Dynamic front supply logistics, C-47 cargo/paratroops, +1 day advance & SIGTERM restart persistence
+./tools/net_online_playlist_test.sh  # 6-theatre playlist, OIDC pilot logbook persistence across restart, FF anti-padding & Admin rotation
 ./tools/net_join_test.sh         # launcher Join: flat and globe server, no answer
 ./tools/net_admin_test.sh        # ban/whitelist reject + live kick/say/persistence
 ./tools/net_registry_test.sh     # HTTP/1.1 registry register, --scan-servers, DELETE & TTL
@@ -202,7 +209,8 @@ and zero central Iron Skies backend ([Spec 0125](specs/0125-oidc-core-server-and
     bound to the 16-byte challenge nonce) over the UTF-8 ID token JWT, requested callsign, and
     challenge nonce binding. Plaintext tokens are rejected.
   - `TypeAdminCommand` (**44**, client → server): `RequestState`, `Kick`, `BanIdentity`,
-    `BanIp`, `Unban`, `SetWhitelistMode`, `AllowlistAdd`, `AllowlistRemove`, `SetRole`.
+    `BanIp`, `Unban`, `SetWhitelistMode`, `AllowlistAdd`, `AllowlistRemove`, `SetRole`,
+    `NextOperation` (**9**), and `SwitchOperation` (**10**).
   - `TypeAdminState` (**45**, server → client): caller's `OidcRole` (`Player=0`, `Admin=1`,
     `Owner=2`), whitelist flag, status message, connected roster `(peerId, callsign,
     canonicalId, role)` for `Admin`/`Owner` only, allowlist, and bans. Raw player emails are
@@ -224,42 +232,74 @@ and zero central Iron Skies backend ([Spec 0125](specs/0125-oidc-core-server-and
   `Admin` moderators, persisted atomically via `OidcAccessStore` (`--access-file`). See
   [dedicated-server.md](dedicated-server.md) for Docker `/data` and Google/custom OIDC setup.
 
-## Online Theatre Operations & Ready Room ([ADR-0063](adr/0063-online-server-gameplay-content.md))
+## Online Theatre Operations, 6-Theatre Playlist & OIDC Logbook ([ADR-0063](adr/0063-online-server-gameplay-content.md))
 
-Starting a dedicated server with `--operation <id-or-path>` (or `IRON_SKIES_OPERATION` in Docker)
-switches from the M0 free-flight sandbox into data-driven **Theatre Operations**
-([Spec 0127](specs/0127-online-theatre-operations-and-ready-room.md)), beginning with the shipped
-*Normandy Breakout (1944-06-20)* vertical slice (`game/assets/online_operations/normandy-breakout-1944.json`):
+Starting a dedicated server with `--operation <id-or-path>` or `--operation-playlist <path>`
+(or `IRON_SKIES_OPERATION` / `IRON_SKIES_OPERATION_PLAYLIST` in Docker) switches from the M0
+free-flight sandbox into data-driven **Theatre Operations**
+([Spec 0127](specs/0127-online-theatre-operations-and-ready-room.md)–[Spec 0130](specs/0130-online-playlist-and-oidc-logbook.md)):
 
-- **Ready Room holding state & additive wire protocol (`OnlineNetProtocol.cs`):** Leaving
-  `NetProtocol.cs` (`1..29`) and `OidcNetProtocol.cs` (`42..45`) byte-identical, standalone
-  Channel 0 reliable packet IDs carry Theatre Operations state:
-  `TypeMissionBriefing` (**46**), `TypeFrontlineState` (**47**), `TypeObjectiveUpdate` (**48**),
-  `TypeSortieRequest` (**49**), `TypeSortieResult` (**50**), `TypeGciVector` (**51**, reserved
-  for [Spec 0128](specs/0128-online-living-ai-tasks-and-gci.md)), and `TypeRosterUpdate` (**52**,
-  never broadcasting raw player emails). Joining clients enter the Ready Room without spawning
-  mid-air and are exempted from the in-flight silence timeout while briefing.
+- **Six-Theatre WW2 Operation Playlist (`1940–1945`, `default-playlist.json`):** Ships six
+  historically dated theatre operations running on the standard Europe + North Africa world packs:
+  1. `battle-of-britain-1940` — *Battle of Britain — Eagle Day* (`1940-08-15`, `08-postfront-convective-streets`)
+  2. `el-alamein-1942` — *Second Battle of El Alamein* (`1942-10-23`, `desert-clear`)
+  3. `kursk-belgorod-1943` — *Operation Citadel — Kursk & Belgorod* (`1943-07-10`, `07-fair-cumulus-cloud-streets`)
+  4. `normandy-breakout-1944` — *Normandy Breakout* (`1944-06-20`, `06-normandy-overlord-front`)
+  5. `ardennes-winter-1944` — *Ardennes Winter Offensive* (`1944-12-20`, `12-continental-freezing-fog`)
+  6. `defense-of-the-reich-1945` — *Defense of the Reich — Ruhr & Rhine* (`1945-03-15`, `03-continental-spring-high`)
+
+  Passing both `--operation-playlist default-playlist.json` and `--operation <id>` starts on
+  `<id>` within the playlist. Invalid playlist or operation IDs fail closed before binding UDP.
+- **Ready Room holding state & additive wire protocol (`OnlineNetProtocol*.cs`):** Leaving
+  `NetProtocol.cs` (`1..29`) byte-identical, standalone Channel 0 reliable packet IDs carry
+  Theatre Operations state: `TypeMissionBriefing` (**46**), `TypeFrontlineState` (**47**),
+  `TypeObjectiveUpdate` (**48**), `TypeSortieRequest` (**49**), `TypeSortieResult` (**50**),
+  `TypeGciVector` (**51**, coalition-filtered radar GCI), `TypeRosterUpdate` (**52**),
+  `TypeLogisticsState` (**53**, supply corridors, readiness, pad status), `TypeLogbookSnapshot`
+  (**54**), and `TypeLogbookAction` (**55**, snapshot filter refresh & squadron tag update).
+  Joining clients enter the Ready Room without spawning mid-air and are exempted from the
+  in-flight silence timeout while briefing.
 - **Briefing Map, airfield-tiered planesets & sortie configuration:** Inside the **Ready Room**
   (`docs/media/ui/ready-room.png`), pilots pick a coalition (enforcing `--coalition-balance` and
-  `--side-switch-cooldown-s`), inspect the interactive AO Briefing Map, live Weather & Forecast
-  tab (`Now / +2h / +4h`), Objectives, and Roster, and configure an airfield (`Forward` / `Tactical`
-  / `Strategic`), spawnpoint (`Parking Apron`, `Runway`, or rear high-altitude `Air Gate` for
-  heavy bombers), stock-filtered aircraft & loadout, internal fuel (`30–100%`), and gun
-  convergence (`150–600 m`). Server-side `SpawnSlotManager` deconflicts pads and runway thresholds
-  on `RunwayGradeProfile`, and ground starts engage `GroundThrottleLatch` at idle.
-- **Static objectives, RTB `Finish Sortie` debrief & rotation:** Destroying strategic facilities,
-  airfields, bridges, and AAA drains coalition tickets in `OnlineMissionDirector` (`0 B/tick`),
-  with frontline/objective overlays shown on the in-flight Kneeboard (`M`, zero arcade HUD icons).
+  `--side-switch-cooldown-s`), inspect the interactive AO Briefing Map (sectors, supply lines,
+  `[F]/[T]/[S]` airfields, targets), live Weather & Forecast (`Now / +2h / +4h`), Objectives,
+  Roster, and **Logbook** tabs, and configure an airfield (`Forward` / `Tactical` / `Strategic`),
+  spawnpoint (`Parking Apron`, `Runway`, or rear high-altitude `Air Gate` for heavy bombers),
+  stock-filtered aircraft & loadout, internal fuel (`30–100%`), and gun convergence (`150–600 m`).
+  Server-side `SpawnSlotManager` deconflicts pads and runway thresholds on `RunwayGradeProfile`,
+  and ground starts engage `GroundThrottleLatch` at idle.
+- **Ready Room Pilot Logbook & Leaderboard (`docs/media/ui/ready-room-logbook.png`, [Spec 0130](specs/0130-online-playlist-and-oidc-logbook.md)):**
+  - **OIDC persistent career vs session-only isolation:** On `--auth oidc` / `oidc-whitelist`
+    servers, `OnlinePilotLogbook` persists career and per-operation statistics keyed strictly by
+    immutable `"{iss}|{sub}"` in a zero-NuGet pure-.NET-10 atomic snapshot (`ISLB`) + IEEE
+    CRC-32 WAL (`LWAL`) store (`--logbook-db` or `<campaign-db>.logbook`). On `open`/`password`
+    servers without OIDC, stats remain session-scoped in memory only and are cleared on disconnect.
+  - **Squadron `[TAG]` & privacy:** Authenticated OIDC pilots can set a `1..6` uppercase
+    alphanumeric `[TAG]` (e.g. `[RAF303]`) via `TypeLogbookAction` (**55**) shown across the
+    logbook header and theatre leaderboard. Raw player emails and OIDC `sub` identifiers are
+    **never** broadcast on the wire, shown in UI, or written to the persisted logbook file.
+  - **Friendly-fire anti-padding (`ADR-0038`):** Team kills and friendly strategic hits never
+    increment `AirKills`, `GroundKills`, or `StrategicHits`; they increment `FriendlyFireKills`
+    and deduct `-250` score (allowing negative totals) so leaderboard padding is impossible.
+- **Static objectives, RTB `Finish Sortie` debrief & in-game Admin operation rotation:**
+  Destroying strategic facilities, airfields, bridges, and AAA drains coalition tickets and
+  throttles supply readiness in `OnlineMissionDirector` + `OnlineLogisticsModel` (`0 B/tick`),
+  with frontline/supply/GCI overlays on the in-flight Kneeboard (`M`, zero arcade HUD icons).
   Choosing **Finish Sortie** in the multiplayer menu (`Esc`) — or crashing/bailing out — calls
   `RemoveFlightPlayerKeepSession` to clear flight state without dropping ENet, opens the sortie
   debrief overlay, and immediately restores scarce aircraft stock when stopped intact on a
   friendly airfield (`outcome=Rtb`, `rtb_refund=True`); mid-air aborts do not refund stock.
   Mission completion runs a 60 s debrief timer before rotating via `--operation-playlist` (or
-  resetting the current operation).
-- **Validation:** `python3 tools/check_online_operations.py` validates operation definitions
-  against shipped airfields, aircraft/loadouts, facilities, AAA sites, and weather presets;
-  `./tools/net_online_ops_test.sh 7861` verifies the full headless client↔server loop and legacy
-  free-flight parity.
+  resetting / advancing `+1 day` in `--campaign-mode dynamic`). Authenticated `Owner` and `Admin`
+  players can also rotate immediately from **Server Admin -> Operation Rotation**
+  (`OidcAdminOp.NextOperation = 9` or `SwitchOperation = 10`), cleanly returning airborne pilots
+  to the Ready Room and re-broadcasting the new theatre briefing, date, weather, and logbook
+  without dropping ENet or OIDC sessions.
+- **Validation:** `python3 tools/check_online_operations.py` validates all 6 operations and
+  `default-playlist.json` against shipped airfields (`1,036`), aircraft/loadouts, facilities, AAA
+  sites, logistics corridors, and weather presets; `./tools/net_online_ops_test.sh 7861`,
+  `./tools/net_online_ai_test.sh 7863`, `./tools/net_online_campaign_test.sh 7864`, and
+  `./tools/net_online_playlist_test.sh 7865` verify all four ADR-0063 phases end-to-end.
 
 ## Operator administration, banlist and whitelist
 

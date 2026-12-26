@@ -268,12 +268,13 @@ public sealed class OidcClientAuthTests
         string? callbackCsp = null;
         HttpStatusCode callbackStatus = default;
         using var browserHttp = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false });
+        Task browserTask = Task.CompletedTask;
 
         OidcStoredTokens tokens = await OidcLoopbackLogin.LoginAsync(
             config,
             openBrowser: authUrl =>
             {
-                _ = Task.Run(async () =>
+                browserTask = Task.Run(async () =>
                 {
                     using HttpResponseMessage authResp = await browserHttp.GetAsync(authUrl);
                     Uri redirect = authResp.Headers.Location!;
@@ -287,6 +288,7 @@ public sealed class OidcClientAuthTests
             timeout: TimeSpan.FromSeconds(15),
             utcNow: () => idp.Clock);
 
+        await browserTask;
         Assert.Equal(HttpStatusCode.OK, callbackStatus);
         Assert.Contains("Signed in to Iron Skies", callbackHtml);
         Assert.Equal("default-src 'none'", callbackCsp);
@@ -322,13 +324,14 @@ public sealed class OidcClientAuthTests
         using var idp = new MockOidcServer(keys);
         OidcClientProviderConfig config = OidcClientProviderConfig.Custom(idp.BaseUrl, ClientId, "Mock IdP");
         using var browserHttp = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false });
+        Task browserTask = Task.CompletedTask;
 
         OidcAuthException ex = await Assert.ThrowsAsync<OidcAuthException>(() =>
             OidcLoopbackLogin.LoginAsync(
                 config,
                 openBrowser: authUrl =>
                 {
-                    _ = Task.Run(async () =>
+                    browserTask = Task.Run(async () =>
                     {
                         using HttpResponseMessage authResp = await browserHttp.GetAsync(authUrl);
                         string tampered = authResp.Headers.Location!.ToString().Replace("state=", "state=tampered");
@@ -339,6 +342,7 @@ public sealed class OidcClientAuthTests
                 timeout: TimeSpan.FromSeconds(10),
                 utcNow: () => idp.Clock));
 
+        await browserTask;
         Assert.Equal("state_mismatch", ex.ErrorCode);
     }
 
@@ -517,13 +521,13 @@ public sealed class OidcClientAuthTests
         using var idp = new MockOidcServer(keys);
         OidcClientProviderConfig loopCfg = OidcClientProviderConfig.Custom(idp.BaseUrl, ClientId, "Mock IdP");
         using var browserHttp = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false });
-        string rawStatusLine = string.Empty;
+        Task<string> rawStatusTask = Task.FromResult(string.Empty);
         OidcAuthException cbEx = await Assert.ThrowsAsync<OidcAuthException>(() =>
             OidcLoopbackLogin.LoginAsync(
                 loopCfg,
                 openBrowser: authUrl =>
                 {
-                    _ = Task.Run(async () =>
+                    rawStatusTask = Task.Run(async () =>
                     {
                         using HttpResponseMessage authResp = await browserHttp.GetAsync(authUrl);
                         Uri redirect = authResp.Headers.Location!;
@@ -534,12 +538,13 @@ public sealed class OidcClientAuthTests
                             $"GET /callback?code=%ZZ&state=abc HTTP/1.1\r\nHost: 127.0.0.1:{redirect.Port}\r\nConnection: close\r\n\r\n");
                         await ns.WriteAsync(rawReq);
                         using var reader = new StreamReader(ns, Encoding.ASCII);
-                        rawStatusLine = await reader.ReadLineAsync() ?? string.Empty;
+                        return await reader.ReadLineAsync() ?? string.Empty;
                     });
                 },
                 timeout: TimeSpan.FromSeconds(10),
                 utcNow: () => idp.Clock));
         Assert.Equal("malformed_callback", cbEx.ErrorCode);
+        string rawStatusLine = await rawStatusTask;
         Assert.Contains("400", rawStatusLine);
     }
 

@@ -2,6 +2,26 @@
   "region": "ukraine-russia",
   "airfields": [
     {
+      "id": "belgorod-mikoyanovka",
+      "name": "Mikoyanovka (Belgorod South)",
+      "country": "Russia",
+      "profile": "luftwaffe-feldflugplatz",
+      "lat": 50.448,
+      "lon": 36.318,
+      "headingDeg": 45.0,
+      "lengthMeters": 1400.0,
+      "widthMeters": 44.0,
+      "tier": 1,
+      "region": "ukraine-russia",
+      "activeFrom": "1941-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "VVS"
+      ],
+      "source": "Wikidata CC0 / OSM factual WW2 Kursk–Belgorod operational airfield coordinates"
+    },
+    {
       "id": "gorelovo",
       "name": "Leningrad–Gorelovo",
       "country": "Russia",
@@ -19,6 +39,65 @@
         "VVS"
       ],
       "source": "OurAirports PD / Historical military airfield registry"
+    },
+    {
+      "id": "kharkiv-rogan",
+      "name": "Kharkiv–Rogan Air Base",
+      "country": "Ukraine",
+      "profile": "vvs-permanent",
+      "lat": 49.903,
+      "lon": 36.472,
+      "headingDeg": 110.0,
+      "lengthMeters": 1600.0,
+      "widthMeters": 45.0,
+      "tier": 2,
+      "region": "ukraine-russia",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "Wikidata CC0 / OSM factual WW2 Kharkiv–Rogan military air base coordinates"
+    },
+    {
+      "id": "korocha-steppe",
+      "name": "Korocha Forward Airfield",
+      "country": "Russia",
+      "profile": "vvs-forward-steppe",
+      "lat": 50.822,
+      "lon": 37.245,
+      "headingDeg": 60.0,
+      "lengthMeters": 1250.0,
+      "widthMeters": 40.0,
+      "tier": 2,
+      "region": "ukraine-russia",
+      "activeFrom": "1941-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS"
+      ],
+      "source": "Wikidata CC0 / OSM factual WW2 Kursk–Voronezh Front steppe airfield coordinates"
+    },
+    {
+      "id": "kursk-vostochny",
+      "name": "Kursk–Vostochny (Khalino)",
+      "country": "Russia",
+      "profile": "vvs-permanent",
+      "lat": 51.7506,
+      "lon": 36.2956,
+      "headingDeg": 120.0,
+      "lengthMeters": 1800.0,
+      "widthMeters": 46.0,
+      "tier": 1,
+      "region": "ukraine-russia",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (UUOK) / Wikidata CC0: Kursk Vostochny (Khalino) 51°45'02\"N 036°17'44\"E, RWY 12/30"
     },
     {
       "id": "kyiv-zhuliany",
@@ -139,6 +218,25 @@
         "Luftwaffe"
       ],
       "source": "OurAirports PD (LUTR)"
+    },
+    {
+      "id": "oboyan-steppe",
+      "name": "Oboyan Forward Airfield",
+      "country": "Russia",
+      "profile": "vvs-forward-steppe",
+      "lat": 51.219,
+      "lon": 36.295,
+      "headingDeg": 75.0,
+      "lengthMeters": 1250.0,
+      "widthMeters": 40.0,
+      "tier": 2,
+      "region": "ukraine-russia",
+      "activeFrom": "1941-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS"
+      ],
+      "source": "Wikidata CC0 / OSM factual WW2 Oboyan sector VVS forward airfield coordinates"
     },
     {
       "id": "poltava",
@@ -2267,6 +2365,25 @@
         "VVS"
       ],
       "source": "OurAirports PD / Historical military airfield registry"
+    },
+    {
+      "id": "shchigry-field",
+      "name": "Shchigry Tactical Airfield",
+      "country": "Russia",
+      "profile": "vvs-forward-steppe",
+      "lat": 51.868,
+      "lon": 36.938,
+      "headingDeg": 90.0,
+      "lengthMeters": 1350.0,
+      "widthMeters": 42.0,
+      "tier": 2,
+      "region": "ukraine-russia",
+      "activeFrom": "1941-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS"
+      ],
+      "source": "Wikidata CC0 / OSM factual WW2 Shchigry sector VVS tactical airfield coordinates"
     },
     {
       "id": "ua-berdyansk-airport",

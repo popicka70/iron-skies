@@ -120,11 +120,12 @@ The image runs as an unprivileged user (UID/GID `1654`) with a read-only root fi
 `deploy/server/compose.yaml` (`read_only: true`, `cap_drop: [ALL]`,
 `no-new-privileges:true`), and does not contain the world packs. `compose.yaml` mounts a
 writable data directory (`${IRON_SKIES_DATA_DIR:-./data}:/data`, created `0700` by `setup.sh`)
-for persistent OIDC roles, allowlists, bans, and audit logs (`/data/oidc-access.json`). It
-reads `IRON_SKIES_MODE` (`globe` or `flat`), `_PORT`, `_NAME`, `_PASSWORD`, `_WEATHER`,
+for persistent OIDC roles, allowlists, bans, audit logs (`/data/oidc-access.json`), dynamic
+campaigns (`/data/campaign.db` + `.wal`), and OIDC pilot logbooks (`/data/campaign.db.logbook` +
+`.wal`). It reads `IRON_SKIES_MODE` (`globe` or `flat`), `_PORT`, `_NAME`, `_PASSWORD`, `_WEATHER`,
 `_AUTH`, `_OIDC_ISSUER`, `_OIDC_CLIENT_ID`, `_OWNER`, `_ACCESS_FILE`, `_DATA_DIR`,
-`_OPERATION`, `_OPERATION_PLAYLIST`, and `_OPERATIONS_DIR`; other
-server flags go after the image name. Use the host network: Docker's published ports bypass
+`_OPERATION`, `_OPERATION_PLAYLIST`, `_OPERATIONS_DIR`, `_CAMPAIGN_MODE`, and `_CAMPAIGN_DB`;
+other server flags go after the image name. Use the host network: Docker's published ports bypass
 `ufw`. LAN discovery is off in the container.
 
 ## OIDC authentication ([ADR-0062](adr/0062-oidc-online-authentication.md))
@@ -199,38 +200,69 @@ needs no SSH access:
 2. Press `Esc` in flight to open the multiplayer menu and click **Server Admin** (visible only
    to authenticated `Owner` and `Admin` accounts).
 3. From **Server Admin**, kick players, ban or unban by immutable `iss|sub` or IP/CIDR, toggle
-   `oidc-whitelist` mode, add/remove allowlist entries (`email` or `iss|sub`), and (Owner only)
-   promote or demote `Admin` moderators. Every change persists atomically to `/data` across
+   `oidc-whitelist` mode, add/remove allowlist entries (`email` or `iss|sub`), (Owner only)
+   promote or demote `Admin` moderators, and use **Operation Rotation** (**Next Operation** or
+   **Switch Operation**) to rotate across active playlist theatres live with zero SSH and without
+   dropping connected clients. Every role/access change persists atomically to `/data` across
    container restarts.
 
-## Online Theatre Operations ([ADR-0063](adr/0063-online-server-gameplay-content.md))
+## Online Theatre Operations, Playlist, Dynamic Campaign & Logbook ([ADR-0063](adr/0063-online-server-gameplay-content.md))
 
-Leave `IRON_SKIES_OPERATION` empty (and omit `--operation`) to run the legacy M0 free-flight
-sandbox. Set `IRON_SKIES_OPERATION` or `--operation` to enable **Theatre Operations** mode with
-the in-server Ready Room, airfield-tiered planesets, reserved apron/runway/air-gate slots, static
-objectives, victory tickets, and RTB sortie debriefs
-([Spec 0127](specs/0127-online-theatre-operations-and-ready-room.md)):
+Leave `IRON_SKIES_OPERATION` and `IRON_SKIES_OPERATION_PLAYLIST` empty (and omit `--operation`
+and `--operation-playlist`) to run the legacy M0 free-flight sandbox. Set either flag to enable
+**Theatre Operations** mode with the in-server Ready Room, 6-theatre WW2 playlist (`1940–1945`),
+living AI/GCI, supply logistics, transport sorties, persistent dynamic campaigns, and OIDC pilot
+logbooks ([Spec 0127](specs/0127-online-theatre-operations-and-ready-room.md)–[Spec 0130](specs/0130-online-playlist-and-oidc-logbook.md)):
 
-- `--operation <id-or-path>` / `IRON_SKIES_OPERATION`: operation ID bundled in
-  `game/assets/online_operations/` (e.g. `normandy-breakout-1944`) or explicit JSON path.
-  Invalid operation IDs fail closed with non-zero exit status before binding the game port.
-- `--operation-playlist <path>` / `IRON_SKIES_OPERATION_PLAYLIST`: optional JSON playlist file
-  for automatic rotation after mission victory or clock expiry.
+- `--operation <id-or-path>` / `IRON_SKIES_OPERATION`: single operation ID bundled in
+  `game/assets/online_operations/` (e.g. `normandy-breakout-1944`), explicit JSON path, or the
+  starting operation inside `--operation-playlist` (e.g. `kursk-belgorod-1943`). Invalid operation
+  IDs fail closed with non-zero exit status before binding the game port.
+- `--operation-playlist <path>` / `IRON_SKIES_OPERATION_PLAYLIST`: JSON playlist file (built-in
+  `default-playlist.json` orders all 6 WW2 operations: `battle-of-britain-1940`,
+  `el-alamein-1942`, `kursk-belgorod-1943`, `normandy-breakout-1944`, `ardennes-winter-1944`,
+  `defense-of-the-reich-1945`), custom file path, or comma-separated IDs. Fails closed if unknown
+  or malformed.
 - `--operations-dir <dir>` / `IRON_SKIES_OPERATIONS_DIR`: optional operator drop-in directory
-  for custom operation JSON files (e.g. `/data/operations`).
+  for custom operation and playlist JSON files (e.g. `/data/operations`).
+- `--campaign-mode <rotating|dynamic>` / `IRON_SKIES_CAMPAIGN_MODE`: `rotating` (default) resets
+  and rotates operations after mission end; `dynamic` persists front/supply/facility damage across
+  `+1 day` campaign cycles and server restarts (`OnlineCampaignStore`, fail-closed on invalid values).
+- `--campaign-db <path>` / `IRON_SKIES_CAMPAIGN_DB`: persistent campaign snapshot + WAL store
+  path (defaults to `/data/campaign.db` in Docker when `IRON_SKIES_CAMPAIGN_MODE=dynamic`, or
+  `user://campaign.db` standalone).
+- `--logbook-db <path>`: persistent OIDC Pilot & Squadron Logbook store path (`OnlinePilotLogbook`,
+  pure-.NET-10 `ISLB` atomic snapshot + `LWAL` IEEE CRC-32 WAL, keyed strictly by OIDC
+  `"{iss}|{sub}"`, zero raw email storage). When omitted, defaults automatically to
+  `<campaign-db>.logbook` (e.g. `/data/campaign.db.logbook` in Docker) or
+  `user://campaign.db.logbook`. Flushes cleanly on `TreeExiting` / `SIGTERM` / `ProcessExit`.
 - `--coalition-balance <n>` (default `3`, `0` disables) and `--side-switch-cooldown-s <n>`
   (default `900`, keyed by OIDC `iss|sub` or peer).
+- **Zero-SSH Owner/Admin theatre rotation:** Authenticated `Owner` and `Admin` players open
+  **Esc -> Server Admin -> Operation Rotation** in-game to trigger **Next Operation** or
+  **Switch Operation** to any theatre in the active playlist. Airborne players are cleanly
+  debriefed back to the Ready Room and all connected clients receive the new theatre briefing,
+  date, weather, and logbook snapshot without disconnecting ENet or OIDC sessions.
 
-Example `deploy/server/.env` enabling *Normandy Breakout (1944-06-20)*:
+Example `deploy/server/.env` running the full 6-theatre WW2 playlist with OIDC persistent
+logbooks and dynamic campaign storage in `/data`:
 
 ```env
 IRON_SKIES_MODE=globe
+IRON_SKIES_AUTH=oidc
+IRON_SKIES_OIDC_CLIENT_ID=<your-google-desktop-client-id>.apps.googleusercontent.com
+IRON_SKIES_OWNER=owner@example.com
+IRON_SKIES_OPERATION_PLAYLIST=default-playlist.json
 IRON_SKIES_OPERATION=normandy-breakout-1944
 IRON_SKIES_OPERATIONS_DIR=/data/operations
+IRON_SKIES_CAMPAIGN_MODE=dynamic
+IRON_SKIES_CAMPAIGN_DB=/data/campaign.db
 ```
 
-Validate custom operation JSON files with `python3 tools/check_online_operations.py` and verify
-end-to-end server/client Ready Room and sortie flows with `./tools/net_online_ops_test.sh 7861`.
+Validate custom operation and playlist JSON files with `python3 tools/check_online_operations.py`
+and verify end-to-end playlist rotation and OIDC logbook restart persistence with
+`./tools/net_online_playlist_test.sh 7865` (plus `./tools/net_online_ops_test.sh 7861`,
+`./tools/net_online_ai_test.sh 7863`, and `./tools/net_online_campaign_test.sh 7864`).
 
 ## Configuration
 
@@ -238,8 +270,9 @@ end-to-end server/client Ready Room and sortie flows with `./tools/net_online_op
 - Name: `--name <text>` (shown in the LAN browser).
 - Auth mode: `--auth <open|password|oidc|oidc-whitelist>` (and `--oidc-*` / `--access-file`).
 - Password: `--password <text>` (challenge/response; the browser marks it `[PW]`).
-- Operation mode: `--operation <id-or-path>`, `--operation-playlist <path>`,
-  `--operations-dir <dir>`, `--coalition-balance <n>`, `--side-switch-cooldown-s <n>`.
+- Operation, campaign & logbook mode: `--operation <id-or-path>`, `--operation-playlist <path>`,
+  `--operations-dir <dir>`, `--campaign-mode <rotating|dynamic>`, `--campaign-db <path>`,
+  `--logbook-db <path>`, `--coalition-balance <n>`, `--side-switch-cooldown-s <n>`.
 - Discovery: `--discovery-port <n>` (default 7778, `0` disables).
 - Player cap: 64.
 - Spawns: four named positions plus a circle for additional players.

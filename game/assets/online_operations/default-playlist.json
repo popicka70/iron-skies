@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "id": "default-playlist",
+  "title": "WW2 Europe & North Africa Campaign Playlist (1940-1945)",
+  "loop": true,
+  "operations": [
+    "battle-of-britain-1940",
+    "el-alamein-1942",
+    "kursk-belgorod-1943",
+    "normandy-breakout-1944",
+    "ardennes-winter-1944",
+    "defense-of-the-reich-1945"
+  ]
+}

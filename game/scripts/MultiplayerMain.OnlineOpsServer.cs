@@ -117,6 +117,11 @@ public sealed partial class MultiplayerMain
             ? null
             : Path.GetFullPath(rawCampaignDb.Trim());
 
+        string? rawLogbookDb = ReadOption("--logbook-db");
+        string? logbookDbPath = string.IsNullOrWhiteSpace(rawLogbookDb)
+            ? null
+            : Path.GetFullPath(rawLogbookDb.Trim());
+
         string? rawOperation = ReadOption("--operation");
         string? rawPlaylist = ReadOption("--operation-playlist");
         if (string.IsNullOrWhiteSpace(rawOperation) && string.IsNullOrWhiteSpace(rawPlaylist))
@@ -170,36 +175,32 @@ public sealed partial class MultiplayerMain
         }
 
         IReadOnlyList<OperationDefinition> operations;
-        bool loopPlaylist = true;
+        OperationPlaylist playlist;
         try
         {
             if (!string.IsNullOrWhiteSpace(rawPlaylist))
             {
-                string trimmedPlaylist = rawPlaylist.Trim();
-                OperationPlaylist playlist;
-                if (File.Exists(trimmedPlaylist))
+                if (!TryLoadOperationPlaylist(rawPlaylist, overlayDir, out OperationPlaylist? loadedPlaylist, out string plErr)
+                    || loadedPlaylist is null)
                 {
-                    playlist = OperationPlaylist.Parse(File.ReadAllText(trimmedPlaylist, Encoding.UTF8));
-                }
-                else if (trimmedPlaylist.Contains(',', StringComparison.Ordinal))
-                {
-                    playlist = OperationPlaylist.FromIds(
-                        trimmedPlaylist.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries),
-                        loop: true);
-                }
-                else
-                {
-                    GD.PushError($"[online-ops] --operation-playlist '{trimmedPlaylist}' not found.");
+                    GD.PushError($"[online-ops] {plErr}");
                     return false;
                 }
 
-                loopPlaylist = playlist.Loop;
+                playlist = loadedPlaylist;
                 operations = catalog.ResolvePlaylist(playlist);
+                if (!string.IsNullOrWhiteSpace(rawOperation)
+                    && !playlist.TrySelectOperation(rawOperation.Trim()))
+                {
+                    GD.PushError($"[online-ops] --operation '{rawOperation.Trim()}' is not in playlist '{playlist.Id}'.");
+                    return false;
+                }
             }
             else
             {
                 OperationDefinition single = catalog.LoadByIdOrPath(rawOperation!.Trim());
                 operations = new[] { single };
+                playlist = OperationPlaylist.CreateSingleOperationFallback(single.Id);
             }
         }
         catch (Exception ex)
@@ -207,6 +208,8 @@ public sealed partial class MultiplayerMain
             GD.PushError($"[online-ops] Failed to resolve operation(s): {ex.Message}");
             return false;
         }
+
+        OperationDefinition initialOp = operations[playlist.CurrentIndex];
 
         int simHumanOverride = 0;
         if (ReadOption("--sim-human-count") is { } rawSimHumans)
@@ -245,7 +248,7 @@ public sealed partial class MultiplayerMain
                 using var probe = new OnlineCampaignStore(campaignDbPath, startBackgroundWriter: false);
                 if (probe.TryLoad(out OnlineCampaignSnapshot? snap, out _)
                     && snap is not null
-                    && string.Equals(snap.Meta.OperationId, operations[0].Id, StringComparison.OrdinalIgnoreCase))
+                    && string.Equals(snap.Meta.OperationId, initialOp.Id, StringComparison.OrdinalIgnoreCase))
                 {
                     restoredMissionDate = snap.Meta.MissionDate;
                     restoredWeatherSeed = snap.Meta.WeatherSeed;
@@ -260,7 +263,8 @@ public sealed partial class MultiplayerMain
         _pendingOnlineOpsConfig = new OnlineOpsServerConfig
         {
             Operations = operations,
-            LoopPlaylist = loopPlaylist,
+            Playlist = playlist,
+            LoopPlaylist = playlist.Loop,
             MaxCoalitionImbalance = maxBalance,
             SideSwitchCooldownSeconds = cooldownSeconds,
             SimulatedHumanCountOverride = simHumanOverride,
@@ -268,14 +272,16 @@ public sealed partial class MultiplayerMain
             TestSeadSiteId = testSeadSiteId,
             CampaignMode = campaignMode,
             CampaignDbPath = campaignDbPath,
+            LogbookDbPath = logbookDbPath,
             TestCampaignScenario = HasFlag("--online-test-campaign-scenario"),
+            TestPlaylistScenario = HasFlag("--online-test-playlist-scenario"),
             RestoredMissionDate = restoredMissionDate,
             RestoredWeatherSeed = restoredWeatherSeed,
         };
 
         if (missionDate is null)
         {
-            missionDate = restoredMissionDate ?? operations[0].MissionDate;
+            missionDate = restoredMissionDate ?? initialOp.MissionDate;
         }
 
         return true;
@@ -305,7 +311,7 @@ public sealed partial class MultiplayerMain
     {
         if (_pendingOnlineOpsConfig is { Operations.Count: > 0 } cfg)
         {
-            OperationDefinition op = cfg.Operations[0];
+            OperationDefinition op = cfg.InitialOperation;
             MissionDate effectiveDate = cfg.RestoredMissionDate ?? op.MissionDate;
             if (cliTimeOfDay is null)
             {
@@ -341,7 +347,8 @@ public sealed partial class MultiplayerMain
         Array.Sort(resFiles, StringComparer.OrdinalIgnoreCase);
         for (int i = 0; i < resFiles.Length; i++)
         {
-            if (!resFiles[i].EndsWith(".json", StringComparison.OrdinalIgnoreCase))
+            if (!resFiles[i].EndsWith(".json", StringComparison.OrdinalIgnoreCase)
+                || OperationPlaylist.IsPlaylistFileName(resFiles[i]))
             {
                 continue;
             }
@@ -365,5 +372,58 @@ public sealed partial class MultiplayerMain
         }
 
         return new OperationCatalog(loaded, allowOverride: true);
+    }
+
+    private static bool TryLoadOperationPlaylist(
+        string rawPlaylist, string? overlayDir, out OperationPlaylist? playlist, out string error)
+    {
+        playlist = null;
+        string trimmed = rawPlaylist.Trim();
+        if (File.Exists(trimmed))
+        {
+            return OperationPlaylist.TryLoadFromFile(trimmed, out playlist, out error);
+        }
+
+        bool hasDirSep = trimmed.Contains('/', StringComparison.Ordinal) || trimmed.Contains('\\', StringComparison.Ordinal);
+        if (!hasDirSep)
+        {
+            string withExt = trimmed.EndsWith(".json", StringComparison.OrdinalIgnoreCase) ? trimmed : trimmed + ".json";
+            if (!string.IsNullOrWhiteSpace(overlayDir))
+            {
+                string overlayCandidate = Path.Combine(overlayDir, withExt);
+                if (File.Exists(overlayCandidate))
+                {
+                    return OperationPlaylist.TryLoadFromFile(overlayCandidate, out playlist, out error);
+                }
+            }
+
+            string builtInDir = ProjectSettings.GlobalizePath(BuiltInOperationsResDir);
+            if (!string.IsNullOrWhiteSpace(builtInDir))
+            {
+                string builtInCandidate = Path.Combine(builtInDir, withExt);
+                if (File.Exists(builtInCandidate))
+                {
+                    return OperationPlaylist.TryLoadFromFile(builtInCandidate, out playlist, out error);
+                }
+            }
+
+            string resCandidate = $"{BuiltInOperationsResDir}/{withExt}";
+            if (Godot.FileAccess.FileExists(resCandidate))
+            {
+                return OperationPlaylist.TryParseJson(Godot.FileAccess.GetFileAsString(resCandidate), out playlist, out error);
+            }
+        }
+
+        if (trimmed.Contains(',', StringComparison.Ordinal))
+        {
+            playlist = OperationPlaylist.FromIds(
+                trimmed.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries),
+                loop: true);
+            error = string.Empty;
+            return true;
+        }
+
+        error = $"--operation-playlist '{trimmed}' not found.";
+        return false;
     }
 }
