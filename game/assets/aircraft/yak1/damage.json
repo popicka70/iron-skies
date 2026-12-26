@@ -1,5 +1,5 @@
 {
-  "source": "tools/blender/build_hit_volumes.py, measured on LOD0; body axes, metres",
+  "source": "tools/build_hit_volumes.py, measured on LOD0; body axes, metres",
   "volumes": [
     {"partId": "WingInnerL", "center": [0.122, -1.486, 0.441], "halfExtents": [0.975, 0.964, 0.218]},
     {"partId": "WingOuterL", "center": [0.076, -3.712, 0.258], "halfExtents": [0.697, 1.262, 0.183]},

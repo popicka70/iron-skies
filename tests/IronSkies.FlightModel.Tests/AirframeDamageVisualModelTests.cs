@@ -105,6 +105,38 @@ public sealed class AirframeDamageVisualModelTests
         Assert.Equal(AirframeDamageVisualModel.StubNormalAxis.PosY, finStub.NormalAxis);
     }
 
+    /// <summary>Both fins, booms and wings get a stub where they stand; a fin leaves with the tailplane it stands on.</summary>
+    [Theory]
+    [InlineData("b24j", AirframePartId.Fin, 2)]
+    [InlineData("p38j", AirframePartId.FuselageRear, 2)]
+    [InlineData("po2", AirframePartId.WingInnerL, 2)]
+    [InlineData("b17g", AirframePartId.Fin, 1)]
+    [InlineData("b17g", AirframePartId.WingOuterL, 1)] // several pieces along the span, one panel
+    [InlineData("ho229-v3", AirframePartId.Fin, 0)]    // has none
+    public void BreakStubs_OnePerStandingPiece(string id, AirframePartId part, int expected)
+    {
+        AirframeHitboxLayout layout = AirframeHitboxLayout.FromDefinition(Load(id));
+        AirframeDamageVisualModel.FractureBounds bounds = AirframeDamageVisualModel.ComputeFractureBounds(layout);
+        var stubs = new AirframeDamageVisualModel.BreakStubSpec[AirframeDamageVisualModel.MaxBreakStubs];
+
+        AirframeDamageVisualModel.FillBreakStubs(stubs, AirframePartHierarchy.Mask(part), in bounds, layout);
+        AirframeDamageVisualModel.BreakStubSpec[] shown = stubs.Where(s => s.IsExposed).ToArray();
+        Assert.Equal(expected, shown.Length);
+        Assert.All(shown, s => Assert.Equal(part, s.PartId));
+        if (expected == 2 && part != AirframePartId.WingInnerL)
+        {
+            Assert.Equal(-shown[0].CenterGodot.X, shown[1].CenterGodot.X, 1e-4f);
+            Assert.True(MathF.Abs(shown[0].CenterGodot.X) > 1.0f);
+        }
+
+        if (id == "b24j")
+        {
+            uint mask = AirframePartHierarchy.Mask(part) | AirframePartHierarchy.Mask(AirframePartId.TailplaneL);
+            AirframeDamageVisualModel.FillBreakStubs(stubs, mask, in bounds, layout);
+            Assert.True(Assert.Single(stubs, s => s.IsExposed && s.PartId == part).CenterGodot.X > 0.0f);
+        }
+    }
+
     [Fact]
     public void SurfaceState_HandlesIntact_Jammed_FreeFloating_AndDetached()
     {
