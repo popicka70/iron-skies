@@ -204,6 +204,7 @@ class DeployFileTests(unittest.TestCase):
     def test_settings_file_is_ignored_and_the_example_has_no_password(self) -> None:
         ignored = (ROOT / ".gitignore").read_text(encoding="utf-8").splitlines()
         self.assertIn("deploy/server/.env", ignored)
+        self.assertIn("deploy/server/data/", ignored)
         env_example = (DEPLOY / "env.example").read_text(encoding="utf-8")
         for expected in (
             "IRON_SKIES_AUTH=\n",
