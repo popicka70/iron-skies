@@ -1109,6 +1109,11 @@
     "hud.canopy.opened": "OTVÁRANIE PREKRYTU KABÍNY",
     "hud.canopy.closed": "ZATVÁRANIE PREKRYTU KABÍNY",
     "hud.canopy.too_fast": "PREKRYT ZABLOKOVANÝ — PRÍLIŠ VYSOKÁ RÝCHLOSŤ",
-    "hud.canopy.fixed": "PEVNÝ PREKRYT KABÍNY NA TOMTO LIETADLE"
+    "hud.canopy.fixed": "PEVNÝ PREKRYT KABÍNY NA TOMTO LIETADLE",
+    "hud.flaps.up": "KLAPKY ZATIAHNUTÉ",
+    "hud.flaps.takeoff": "KLAPKY VZLET",
+    "hud.flaps.landing": "KLAPKY PRISTÁTIE",
+    "hud.flaps.none": "BEZ KLAPIEK",
+    "hud.flaps.overspeed": "PREKROČENÁ RÝCHLOSŤ KLAPIEK — ZATIAHNITE KLAPKY"
   }
 }

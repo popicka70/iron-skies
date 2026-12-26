@@ -417,10 +417,32 @@ public partial class Main : Node3D
             || HotasInput.Pressed(HotasButton.Flaps);
         if (flapKey && !_prevFlapKey)
         {
-            _flapTarget = _flapTarget > 0.5 ? 0.0 : 1.0;
+            _flapTarget = FlapControlModel.NextFlapTarget(_definition, _flapTarget, out FlapDetentKind detent);
+            string detentKey = detent switch
+            {
+                FlapDetentKind.None => "hud.flaps.none",
+                FlapDetentKind.Takeoff => "hud.flaps.takeoff",
+                FlapDetentKind.Landing => "hud.flaps.landing",
+                _ => "hud.flaps.up",
+            };
+            ShowHeadTrackStatus(LocalizationService.Tr(detentKey), 2.0);
         }
 
         _prevFlapKey = flapKey;
+
+        if (_flapOverspeedWarnCooldown > 0.0)
+        {
+            _flapOverspeedWarnCooldown = System.Math.Max(0.0, _flapOverspeedWarnCooldown - PhysicsDt);
+        }
+        else if (!_sim.Telemetry.OnGround
+            && FlapControlModel.IsFlapOverspeed(
+                FlapControlModel.ComputeEasMs(_sim.Telemetry.SpeedMs, _sim.Telemetry.DensityKgM3),
+                _definition,
+                _sim.FlapPosition))
+        {
+            _flapOverspeedWarnCooldown = 3.5;
+            ShowHeadTrackStatus(LocalizationService.Tr("hud.flaps.overspeed"), 3.0);
+        }
 
         bool gearKey = FlightInput.Pressed(FlightAction.Gear)
             || HotasInput.Pressed(HotasButton.Gear);
@@ -472,17 +494,15 @@ public partial class Main : Node3D
             : Mathf.Clamp(
                 _trimRudder + trimRudderDelta * 0.6 * PhysicsDt, -1.0, 1.0);
 
-        // Axis-calibrated stick shaping (cubic expo for center precision) and 1-pole
-        // smoothing (spec 0023 phase 5); AI pilots bypass ReadControls completely.
+        // Axis-calibrated stick shaping (cubic expo for center precision) and airframe-inertia
+        // 1-pole smoothing (spec 0023 phase 5 / spec 0133); AI pilots bypass ReadControls completely.
         double targetPitch = StickResponse.ApplyExpo(pitch, GameSettings.StickExpo);
         double targetRoll = StickResponse.ApplyExpo(roll, GameSettings.StickExpo);
         double targetYaw = StickResponse.ApplyExpo(yaw, GameSettings.StickExpo);
-        _elevator = StickResponse.FilterAxis(
-            _elevator, targetPitch, PhysicsDt, StickResponse.DefaultElevatorTauSeconds);
-        _aileron = StickResponse.FilterAxis(
-            _aileron, targetRoll, PhysicsDt, StickResponse.DefaultAileronTauSeconds);
-        _rudder = StickResponse.FilterAxis(
-            _rudder, targetYaw, PhysicsDt, StickResponse.DefaultRudderTauSeconds);
+        StickAxisTaus stickTaus = StickResponse.ComputeAxisTaus(_definition);
+        _elevator = StickResponse.FilterAxis(_elevator, targetPitch, PhysicsDt, stickTaus.ElevatorTauSeconds);
+        _aileron = StickResponse.FilterAxis(_aileron, targetRoll, PhysicsDt, stickTaus.AileronTauSeconds);
+        _rudder = StickResponse.FilterAxis(_rudder, targetYaw, PhysicsDt, stickTaus.RudderTauSeconds);
         ReadFlightAssistControls();
         // Store HUD remaining is applied in the fixed step loop (below), not here, so a
         // scripted release (strike test) and a keyboard release both update the per-kind

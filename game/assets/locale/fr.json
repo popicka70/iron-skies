@@ -1109,6 +1109,11 @@
     "hud.canopy.opened": "OUVERTURE DE LA VERRIÈRE",
     "hud.canopy.closed": "FERMETURE DE LA VERRIÈRE",
     "hud.canopy.too_fast": "VERRIÈRE BLOQUÉE — VITESSE TROP ÉLEVÉE",
-    "hud.canopy.fixed": "VERRIÈRE FIXE SUR CET APPAREIL"
+    "hud.canopy.fixed": "VERRIÈRE FIXE SUR CET APPAREIL",
+    "hud.flaps.up": "VOLETS RENTRÉS",
+    "hud.flaps.takeoff": "VOLETS DÉCOLLAGE",
+    "hud.flaps.landing": "VOLETS ATTERRISSAGE",
+    "hud.flaps.none": "AUCUN VOLET INSTALLÉ",
+    "hud.flaps.overspeed": "SURVITESSE VOLETS — RENTREZ LES VOLETS"
   }
 }

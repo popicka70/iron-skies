@@ -1109,6 +1109,11 @@
     "hud.canopy.opened": "DESCHIDERE CUPOLĂ",
     "hud.canopy.closed": "ÎNCHIDERE CUPOLĂ",
     "hud.canopy.too_fast": "CUPOLĂ BLOCATĂ — VITEZĂ PREA MARE",
-    "hud.canopy.fixed": "CUPOLĂ FIXĂ PE ACEASTĂ AERONAVĂ"
+    "hud.canopy.fixed": "CUPOLĂ FIXĂ PE ACEASTĂ AERONAVĂ",
+    "hud.flaps.up": "FLAPSURI RETRASE",
+    "hud.flaps.takeoff": "FLAPSURI DECOLARE",
+    "hud.flaps.landing": "FLAPSURI ATERIZARE",
+    "hud.flaps.none": "FĂRĂ FLAPSURI",
+    "hud.flaps.overspeed": "SUPRAVITEZĂ FLAPSURI — RETRAGEȚI FLAPSURILE"
   }
 }

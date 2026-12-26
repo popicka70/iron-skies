@@ -1109,6 +1109,11 @@
     "hud.canopy.opened": "APERTURA TETTUCCIO",
     "hud.canopy.closed": "CHIUSURA TETTUCCIO",
     "hud.canopy.too_fast": "TETTUCCIO BLOCCATO — VELOCITÀ TROPPO ALTA",
-    "hud.canopy.fixed": "TETTUCCIO FISSO SU QUESTO AEREO"
+    "hud.canopy.fixed": "TETTUCCIO FISSO SU QUESTO AEREO",
+    "hud.flaps.up": "FLAP SU",
+    "hud.flaps.takeoff": "FLAP DECOLLO",
+    "hud.flaps.landing": "FLAP ATTERRAGGIO",
+    "hud.flaps.none": "NESSUN FLAP",
+    "hud.flaps.overspeed": "SOVRAVELOCITÀ FLAP — RITRARRE I FLAP"
   }
 }

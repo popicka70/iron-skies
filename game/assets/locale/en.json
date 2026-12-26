@@ -1109,6 +1109,11 @@
     "hud.canopy.opened": "CANOPY OPENING",
     "hud.canopy.closed": "CANOPY CLOSING",
     "hud.canopy.too_fast": "CANOPY LOCKED — AIRSPEED TOO HIGH",
-    "hud.canopy.fixed": "FIXED CANOPY ON THIS AIRCRAFT"
+    "hud.canopy.fixed": "FIXED CANOPY ON THIS AIRCRAFT",
+    "hud.flaps.up": "FLAPS UP",
+    "hud.flaps.takeoff": "FLAPS TAKEOFF",
+    "hud.flaps.landing": "FLAPS LANDING",
+    "hud.flaps.none": "NO FLAPS FITTED",
+    "hud.flaps.overspeed": "FLAPS OVERSPEED — RETRACT FLAPS"
   }
 }

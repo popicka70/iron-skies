@@ -1109,6 +1109,11 @@
     "hud.canopy.opened": "OTEVÍRÁNÍ PŘEKRYTU KABINY",
     "hud.canopy.closed": "ZAVÍRÁNÍ PŘEKRYTU KABINY",
     "hud.canopy.too_fast": "PŘEKRYT ZABLOKOVÁN — PŘÍLIŠ VYSOKÁ RYCHLOST",
-    "hud.canopy.fixed": "PEVNÝ PŘEKRYT KABINY U TOHOTO LETADLA"
+    "hud.canopy.fixed": "PEVNÝ PŘEKRYT KABINY U TOHOTO LETADLA",
+    "hud.flaps.up": "KLAPKY ZATAŽENY",
+    "hud.flaps.takeoff": "KLAPKY VZLET",
+    "hud.flaps.landing": "KLAPKY PŘISTÁNÍ",
+    "hud.flaps.none": "BEZ KLAPEK",
+    "hud.flaps.overspeed": "PŘEKROČENÁ RYCHLOST KLAPEK — ZATÁHNĚTE KLAPKY"
   }
 }

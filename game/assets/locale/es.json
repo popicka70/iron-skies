@@ -1109,6 +1109,11 @@
     "hud.canopy.opened": "ABRIENDO CABINA",
     "hud.canopy.closed": "CERRANDO CABINA",
     "hud.canopy.too_fast": "CABINA BLOQUEADA — VELOCIDAD DEMASIADO ALTA",
-    "hud.canopy.fixed": "CABINA FIJA EN ESTE AVIÓN"
+    "hud.canopy.fixed": "CABINA FIJA EN ESTE AVIÓN",
+    "hud.flaps.up": "FLAPS ARRIBA",
+    "hud.flaps.takeoff": "FLAPS DESPEGUE",
+    "hud.flaps.landing": "FLAPS ATERRIZAJE",
+    "hud.flaps.none": "SIN FLAPS",
+    "hud.flaps.overspeed": "EXCESO DE VELOCIDAD DE FLAPS — RETRAIGA FLAPS"
   }
 }

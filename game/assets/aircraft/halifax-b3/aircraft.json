@@ -139,7 +139,7 @@
       "rollingFriction": 0.027,
       "lateralFriction": 0.91,
       "braked": true,
-      "reboundDampingMultiplier": 2.6
+      "reboundDampingMultiplier": 3.8
     },
     {
       "contact": [
@@ -153,7 +153,7 @@
       "rollingFriction": 0.027,
       "lateralFriction": 0.91,
       "braked": true,
-      "reboundDampingMultiplier": 2.6
+      "reboundDampingMultiplier": 3.8
     },
     {
       "contact": [

@@ -30,7 +30,7 @@
   "cd0": 0.0216,
   "oswaldEfficiency": 0.80,
   "cdGear": 0.023,
-  "cdFlapsPerUnit": 0.062,
+  "cdFlapsPerUnit": 0.082,
   "cdRadiator": 0.0030,
   "cyBetaPerRad": 0.30,
   "cm0": 0.032,
@@ -106,7 +106,7 @@
       "rollingFriction": 0.03,
       "lateralFriction": 0.90,
       "braked": true,
-      "reboundDampingMultiplier": 2.6
+      "reboundDampingMultiplier": 3.5
     },
     {
       "contact": [0.7600, 1.6410, 1.7600],
@@ -116,7 +116,7 @@
       "rollingFriction": 0.03,
       "lateralFriction": 0.90,
       "braked": true,
-      "reboundDampingMultiplier": 2.6
+      "reboundDampingMultiplier": 3.5
     },
     {
       "contact": [-4.4320, 0.0, 0.7100],

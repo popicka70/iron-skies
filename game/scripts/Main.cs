@@ -326,6 +326,7 @@ public partial class Main : Node3D
     private bool _prevEngineStartStopKey;
     private bool _prevCanopyToggleKey;
     private bool _manualCanopyOpen;
+    private double _flapOverspeedWarnCooldown;
     private bool _airStart;
     private MissionKind _missionKind;
     private SingleMissionScenarioSpec _scenario = SingleMissionScenarioModel.Default;

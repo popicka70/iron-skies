@@ -1109,6 +1109,11 @@
     "hud.canopy.opened": "STJÓRNKLEFI OPNAST",
     "hud.canopy.closed": "STJÓRNKLEFI LOKAST",
     "hud.canopy.too_fast": "STJÓRNKLEFI LÆSTUR — OF MIKILL HRAÐI",
-    "hud.canopy.fixed": "FASTUR STJÓRNKLEFI Á ÞESSARI FLUGVÉL"
+    "hud.canopy.fixed": "FASTUR STJÓRNKLEFI Á ÞESSARI FLUGVÉL",
+    "hud.flaps.up": "VÆNGBARÐAR UPPI",
+    "hud.flaps.takeoff": "VÆNGBARÐAR FLUGTAK",
+    "hud.flaps.landing": "VÆNGBARÐAR LENDING",
+    "hud.flaps.none": "ENGIR VÆNGBARÐAR",
+    "hud.flaps.overspeed": "OFHRAÐI VÆNGBARÐA — DRAGIÐ INN VÆNGBARÐA"
   }
 }

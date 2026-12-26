@@ -1109,6 +1109,11 @@
     "hud.canopy.opened": "KABINENHAUBE ÖFFNET",
     "hud.canopy.closed": "KABINENHAUBE SCHLIESST",
     "hud.canopy.too_fast": "HAUBE BLOCKIERT — GESCHWINDIGKEIT ZU HOCH",
-    "hud.canopy.fixed": "FESTE KABINENHAUBE BEI DIESEM FLUGZEUG"
+    "hud.canopy.fixed": "FESTE KABINENHAUBE BEI DIESEM FLUGZEUG",
+    "hud.flaps.up": "KLAPPEN EIN",
+    "hud.flaps.takeoff": "KLAPPEN START",
+    "hud.flaps.landing": "KLAPPEN LANDUNG",
+    "hud.flaps.none": "KEINE LANDEKLAPPEN",
+    "hud.flaps.overspeed": "KLAPPEN-ÜBERGESCHWINDIGKEIT — KLAPPEN EINFAHREN"
   }
 }

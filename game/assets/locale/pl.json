@@ -1109,6 +1109,11 @@
     "hud.canopy.opened": "OTWIERANIE OWIEWKI",
     "hud.canopy.closed": "ZAMYKANIE OWIEWKI",
     "hud.canopy.too_fast": "OWIEWKA ZABLOKOWANA — ZA DUŻA PRĘDKOŚĆ",
-    "hud.canopy.fixed": "STAŁA OWIEWKA W TYM SAMOLOCIE"
+    "hud.canopy.fixed": "STAŁA OWIEWKA W TYM SAMOLOCIE",
+    "hud.flaps.up": "KLAPY SCHOWANE",
+    "hud.flaps.takeoff": "KLAPY START",
+    "hud.flaps.landing": "KLAPY LĄDOWANIE",
+    "hud.flaps.none": "BRAK KLAP",
+    "hud.flaps.overspeed": "PRZEKROCZONA PRĘDKOŚĆ KLAP — SCHOWAJ KLAPY"
   }
 }

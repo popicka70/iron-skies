@@ -272,12 +272,10 @@ public sealed partial class MultiplayerMain : Node3D
         double targetPitch = StickResponse.ApplyExpo(pitch, GameSettings.StickExpo);
         double targetRoll = StickResponse.ApplyExpo(roll, GameSettings.StickExpo);
         double targetYaw = StickResponse.ApplyExpo(yaw, GameSettings.StickExpo);
-        _elevator = StickResponse.FilterAxis(
-            _elevator, targetPitch, PhysicsDt, StickResponse.DefaultElevatorTauSeconds);
-        _aileron = StickResponse.FilterAxis(
-            _aileron, targetRoll, PhysicsDt, StickResponse.DefaultAileronTauSeconds);
-        _rudder = StickResponse.FilterAxis(
-            _rudder, targetYaw, PhysicsDt, StickResponse.DefaultRudderTauSeconds);
+        StickAxisTaus stickTaus = StickResponse.ComputeAxisTaus(_definition);
+        _elevator = StickResponse.FilterAxis(_elevator, targetPitch, PhysicsDt, stickTaus.ElevatorTauSeconds);
+        _aileron = StickResponse.FilterAxis(_aileron, targetRoll, PhysicsDt, stickTaus.AileronTauSeconds);
+        _rudder = StickResponse.FilterAxis(_rudder, targetYaw, PhysicsDt, stickTaus.RudderTauSeconds);
         ReadMpFlightAssistControls();
 
         double throttleDelta = (FlightInput.Pressed(FlightAction.ThrottleUp) ? 1.0 : 0.0)
@@ -391,10 +389,32 @@ public sealed partial class MultiplayerMain : Node3D
             || HotasInput.Pressed(HotasButton.Flaps);
         if (flapKey && !_prevFlap)
         {
-            _flapTarget = _flapTarget > 0.5 ? 0.0 : 1.0;
+            _flapTarget = FlapControlModel.NextFlapTarget(_definition, _flapTarget, out FlapDetentKind detent);
+            string detentKey = detent switch
+            {
+                FlapDetentKind.None => "hud.flaps.none",
+                FlapDetentKind.Takeoff => "hud.flaps.takeoff",
+                FlapDetentKind.Landing => "hud.flaps.landing",
+                _ => "hud.flaps.up",
+            };
+            ShowHeadTrackStatus(LocalizationService.Tr(detentKey), 2.0);
         }
 
         _prevFlap = flapKey;
+
+        if (_flapOverspeedWarnCooldown > 0.0)
+        {
+            _flapOverspeedWarnCooldown = System.Math.Max(0.0, _flapOverspeedWarnCooldown - PhysicsDt);
+        }
+        else if (_localSim is { Telemetry.OnGround: false }
+            && FlapControlModel.IsFlapOverspeed(
+                FlapControlModel.ComputeEasMs(_localSim.Telemetry.SpeedMs, _localSim.Telemetry.DensityKgM3),
+                _definition,
+                _localSim.FlapPosition))
+        {
+            _flapOverspeedWarnCooldown = 3.5;
+            ShowHeadTrackStatus(LocalizationService.Tr("hud.flaps.overspeed"), 3.0);
+        }
 
         bool gearKey = FlightInput.Pressed(FlightAction.Gear)
             || HotasInput.Pressed(HotasButton.Gear);

@@ -1,6 +1,13 @@
+using IronSkies.FlightModel.Aircraft;
 using IronSkies.FlightModel.Math;
 
 namespace IronSkies.FlightModel.Input;
+
+/// <summary>Per-axis control filter time constants (seconds) derived from airframe inertia (Spec 0133).</summary>
+public readonly record struct StickAxisTaus(
+    double ElevatorTauSeconds,
+    double AileronTauSeconds,
+    double RudderTauSeconds);
 
 /// <summary>
 /// Deterministic, engine-free manual stick shaping and axis-smoothing helpers used by the
@@ -12,6 +19,26 @@ public static class StickResponse
     public const double DefaultElevatorTauSeconds = 0.11;
     public const double DefaultAileronTauSeconds = 0.08;
     public const double DefaultRudderTauSeconds = 0.12;
+
+    /// <summary>
+    /// Derives class-appropriate control-stick / yoke lag time constants from airframe inertia
+    /// so nimble fighters feel crisp while heavy bombers feel weighty and deliberate (Spec 0133).
+    /// Zero heap allocations.
+    /// </summary>
+    public static StickAxisTaus ComputeAxisTaus(AircraftDefinition definition)
+    {
+        double aileronScale = DeterministicMath.Pow(
+            DeterministicMath.Max(definition.IxxKgM2, 800.0) / 4500.0, 0.24);
+        double elevatorScale = DeterministicMath.Pow(
+            DeterministicMath.Max(definition.IyyKgM2, 1200.0) / 5500.0, 0.22);
+        double rudderScale = DeterministicMath.Pow(
+            DeterministicMath.Max(definition.IzzKgM2, 2000.0) / 9000.0, 0.20);
+
+        return new StickAxisTaus(
+            ElevatorTauSeconds: DeterministicMath.Clamp(0.100 * elevatorScale, 0.072, 0.240),
+            AileronTauSeconds: DeterministicMath.Clamp(0.075 * aileronScale, 0.052, 0.240),
+            RudderTauSeconds: DeterministicMath.Clamp(0.110 * rudderScale, 0.080, 0.260));
+    }
 
     /// <summary>
     /// Applies a monotonic cubic/linear blend <c>(1 - expo) * x + expo * x^3</c> on [-1, 1],

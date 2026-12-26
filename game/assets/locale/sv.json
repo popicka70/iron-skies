@@ -1109,6 +1109,11 @@
     "hud.canopy.opened": "HUV ÖPPNAS",
     "hud.canopy.closed": "HUV STÄNGS",
     "hud.canopy.too_fast": "HUV LÅST — FÖR HÖG FART",
-    "hud.canopy.fixed": "FAST HUV PÅ DETTA FLYGPLAN"
+    "hud.canopy.fixed": "FAST HUV PÅ DETTA FLYGPLAN",
+    "hud.flaps.up": "KLAFFAR UPPE",
+    "hud.flaps.takeoff": "KLAFFAR START",
+    "hud.flaps.landing": "KLAFFAR LANDNING",
+    "hud.flaps.none": "INGA KLAFFAR",
+    "hud.flaps.overspeed": "ÖVERHASTIGHET KLAFFAR — FÄLL IN KLAFFAR"
   }
 }

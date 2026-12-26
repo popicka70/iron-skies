@@ -864,6 +864,7 @@ public partial class Main : Node3D
         _prevEngineStartStopKey = false;
         _prevCanopyToggleKey = false;
         _manualCanopyOpen = false;
+        _flapOverspeedWarnCooldown = 0.0;
         _aircraft?.SetCanopyOverride(_canopyOverrideMode, _canopyOverrideFraction);
         _flapTarget = initFlapTarget;
         _gearTarget = initGearTarget;
