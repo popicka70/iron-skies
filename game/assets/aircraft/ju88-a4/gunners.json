@@ -112,6 +112,14 @@
             -0.14
           ],
           "halfAngle": 9
+        },
+        {
+          "direction": [
+            0.066,
+            -0.991,
+            0.118
+          ],
+          "halfAngle": 15.8
         }
       ],
       "source": "D.(Luft) T. 2088 A-4 Teil 12A B1-Stand port rear Doppellinsendach Linsenlafette: 1x 7.92 mm MG 81J (750-rd belt), VE 42 / Kreiskorn sight, vertical tail-fin cutout; dual-role crew_radio_op."
@@ -178,6 +186,14 @@
             -0.14
           ],
           "halfAngle": 9
+        },
+        {
+          "direction": [
+            0.01,
+            0.986,
+            0.169
+          ],
+          "halfAngle": 14.7
         }
       ],
       "source": "D.(Luft) T. 2088 A-4 Teil 12A B2-Stand starboard rear Doppellinsendach Linsenlafette: 1x 7.92 mm MG 81J (750-rd belt), VE 42 / Kreiskorn sight, vertical tail-fin cutout; dual-role crew_radio_op."

@@ -305,6 +305,62 @@
             0.18
           ],
           "halfAngle": 14
+        },
+        {
+          "direction": [
+            0.492,
+            0.0,
+            0.871
+          ],
+          "halfAngle": 30.0
+        },
+        {
+          "direction": [
+            0.653,
+            0.737,
+            0.174
+          ],
+          "halfAngle": 17.8
+        },
+        {
+          "direction": [
+            -0.868,
+            0.247,
+            0.431
+          ],
+          "halfAngle": 27.5
+        },
+        {
+          "direction": [
+            0.294,
+            0.884,
+            0.365
+          ],
+          "halfAngle": 26.0
+        },
+        {
+          "direction": [
+            0.653,
+            -0.737,
+            0.174
+          ],
+          "halfAngle": 17.8
+        },
+        {
+          "direction": [
+            -0.868,
+            -0.247,
+            0.431
+          ],
+          "halfAngle": 27.5
+        },
+        {
+          "direction": [
+            0.294,
+            -0.884,
+            0.365
+          ],
+          "halfAngle": 26.0
         }
       ],
       "source": "Sperry Type A-1A electro-hydraulic upper turret (2 x .50 AN/M2, 500 rpg std / 650 max SAC): T.O. 11-45C-1 slew 34/28 deg/s (600/500 mils/s), Sperry K-3 gyro computing sight, A-1A cam interrupter for wing/fuselage, vertical fin, and cockpit/props (ADR-0047)."
@@ -392,6 +448,54 @@
             -0.10
           ],
           "halfAngle": 12
+        },
+        {
+          "direction": [
+            0.87,
+            0.0,
+            -0.493
+          ],
+          "halfAngle": 27.5
+        },
+        {
+          "direction": [
+            0.777,
+            0.0,
+            -0.629
+          ],
+          "halfAngle": 10.7
+        },
+        {
+          "direction": [
+            0.33,
+            0.045,
+            -0.943
+          ],
+          "halfAngle": 75.6
+        },
+        {
+          "direction": [
+            -0.967,
+            0.204,
+            -0.154
+          ],
+          "halfAngle": 11.1
+        },
+        {
+          "direction": [
+            0.33,
+            -0.045,
+            -0.943
+          ],
+          "halfAngle": 75.6
+        },
+        {
+          "direction": [
+            -0.967,
+            -0.204,
+            -0.154
+          ],
+          "halfAngle": 11.1
         }
       ],
       "source": "Sperry Type A-2 / A-2A electro-hydraulic lower ball turret (2 x .50 AN/M2, 500 rpg SAC): AN 11-45G-1 slew 45/30 deg/s (800/500 mils/s), Sperry K-4 automatic gyro computing sight, belly/wing, tailwheel, and forward prop interrupters (ADR-0047)."
@@ -459,6 +563,38 @@
             0.0
           ],
           "halfAngle": 14
+        },
+        {
+          "direction": [
+            0.505,
+            -0.857,
+            -0.099
+          ],
+          "halfAngle": 8.9
+        },
+        {
+          "direction": [
+            0.649,
+            -0.435,
+            0.625
+          ],
+          "halfAngle": 2.7
+        },
+        {
+          "direction": [
+            0.341,
+            -0.935,
+            -0.093
+          ],
+          "halfAngle": 1.5
+        },
+        {
+          "direction": [
+            -0.683,
+            -0.683,
+            -0.259
+          ],
+          "halfAngle": 1.5
         }
       ],
       "source": "Staggered forward port K-6 waist window mount (1 x .50 AN/M2, 600 rpg SAC, open slipstream): [-135, -45] deg az, [-30, 40] deg el, ring-and-bead sight, port tailplane & wing TE occlusion (ADR-0047)."
@@ -526,6 +662,30 @@
             0.0
           ],
           "halfAngle": 14
+        },
+        {
+          "direction": [
+            0.558,
+            0.83,
+            -0.029
+          ],
+          "halfAngle": 6.4
+        },
+        {
+          "direction": [
+            0.417,
+            0.905,
+            -0.087
+          ],
+          "halfAngle": 4.2
+        },
+        {
+          "direction": [
+            -0.774,
+            0.579,
+            -0.255
+          ],
+          "halfAngle": 10.9
         }
       ],
       "source": "Staggered aft starboard K-6 waist window mount (1 x .50 AN/M2, 600 rpg SAC, open slipstream): [45, 135] deg az, [-30, 40] deg el, ring-and-bead sight, starboard tailplane & wing TE occlusion (ADR-0047)."
