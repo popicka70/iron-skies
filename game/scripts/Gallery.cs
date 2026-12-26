@@ -25,6 +25,7 @@ namespace IronSkies.Game;
 ///   godot --path game -- --gallery --gallery-aircraft p51d-25 --gallery-target -4.4,0,0.3 \
 ///       --gallery-yaw 200 --gallery-pitch 25 --gallery-distance 4 --gallery-aileron 1 \
 ///       --gallery-shot aileron.png   (control-surface close-up, stick full right)
+///   godot --path game -- --gallery --gallery-aircraft p51d-25 --gallery-gear 0.4 --gallery-shot gear.png
 /// </summary>
 public sealed partial class Gallery : Node3D
 {
@@ -142,6 +143,14 @@ public sealed partial class Gallery : Node3D
             out double forcedAileron)
             ? Math.Clamp(forcedAileron, -1.0, 1.0)
             : null;
+
+        if (double.TryParse(ReadOption("--gallery-gear"), System.Globalization.NumberStyles.Float,
+                System.Globalization.CultureInfo.InvariantCulture, out double forcedGear))
+        {
+            // One still of the retraction: 1 is down, 0 is up.
+            _gearPosition = Math.Clamp(forcedGear, 0.0, 1.0);
+            _gearRetracted = _gearPosition < 0.5;
+        }
 
         BuildEnvironment();
         BuildGround();
