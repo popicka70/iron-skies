@@ -57,6 +57,25 @@ class RunGatesTests(unittest.TestCase):
         out = subprocess.run(["bash", "-c", function + "missing_uids"], cwd=ROOT, capture_output=True, text=True)
         self.assertEqual((out.returncode, out.stdout), (0, ""))
 
+    def test_python_gate_runs_the_fleet_checks_after_a_failed_unit_test(self) -> None:
+        body = RUN_GATES.read_text(encoding="utf-8")
+        functions = ""
+        for name in ("run_timed() {", "last_match() {", "gate_python() {"):
+            start = body.index("\n" + name)
+            functions += body[start:body.index("\n}\n", start) + 3]
+        with tempfile.TemporaryDirectory() as tmp:
+            stub = Path(tmp) / "python3"
+            for failing, want in (("run_python_tests", "FAIL exit=1 Ran 3 tests FAILED STEPS: unit-tests"),
+                                  ("check_crew", "FAIL exit=1 Ran 3 tests FAILED STEPS: crew-stations"),
+                                  ("nothing", "PASS Ran 3 tests")):
+                stub.write_text(f'#!/bin/sh\necho "$1"; echo "Ran 3 tests"\ncase "$1" in *{failing}*) exit 1;; esac\n')
+                stub.chmod(0o755)
+                log = Path(tmp) / f"{failing}.log"
+                script = f'PATH="{tmp}:$PATH"; finish() {{ echo "$@"; }}\n{functions}\ngate_python "{log}"'
+                out = subprocess.run(["bash", "-c", script], cwd=tmp, capture_output=True, text=True)
+                self.assertEqual(out.stdout.strip(), want, out.stderr)
+                self.assertEqual(log.read_text().count("tools/"), 3, "all three steps run")
+
     def test_linked_terrain_sets_are_ignored_and_sample_regions_are_not(self) -> None:
         # git reads a path that does not exist as a file, which is also how it sees the links of a worktree.
         terrain = "game/assets/terrain/"
