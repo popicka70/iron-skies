@@ -50,6 +50,8 @@ public static class BallisticHitResolver
         DamagePartVolume firstHitVol = default;
 
         // First pass: locate earliest skin entry and apply kinetic trace in array order.
+        // Several volumes of one part stand next to each other; a round spends armour on the part and damages it once.
+        int struckPart = -1;
         for (int i = 0; i < layout.Volumes.Length; i++)
         {
             DamagePartVolume vol = layout.Volumes[i];
@@ -71,6 +73,11 @@ public static class BallisticHitResolver
                 firstHitVol = vol;
             }
             anyHit = true;
+            if ((int)vol.PartId == struckPart)
+            {
+                continue;
+            }
+            struckPart = (int)vol.PartId;
 
             if (isExplosive && projectile.Kind != AmmunitionKind.SemiArmorPiercingIncendiary)
             {
@@ -135,6 +142,12 @@ public static class BallisticHitResolver
                 }
 
                 double dist = DistanceToAabb(bestLocalHit, vol.CenterBody, vol.HalfExtentsBody);
+                while (i + 1 < layout.Volumes.Length && layout.Volumes[i + 1].PartId == vol.PartId)
+                {
+                    i++;
+                    dist = DeterministicMath.Min(dist, DistanceToAabb(
+                        bestLocalHit, layout.Volumes[i].CenterBody, layout.Volumes[i].HalfExtentsBody));
+                }
                 if (dist > blastRadius)
                 {
                     continue;

@@ -1,6 +1,6 @@
 # Spec 0121 — Yak-1 damage states, retracted undercarriage and stores: review
 
-- **Status:** done (all 12 findings fixed; the hit volumes of the other 46 aircraft are a follow-up)
+- **Status:** done (all 12 findings fixed; the hit volumes of the other 46 aircraft followed in [spec 0122](0122-fleet-hit-volumes.md))
 - **Area:** aircraft art, aircraft data, combat hit volumes
 - **Date:** 2026-12-26
 
@@ -122,6 +122,8 @@ As on the Bf 109, the fixed tailwheel is visual only. With `"retractable": false
 landing no longer strikes the propeller, which is wrong.
 
 ## Hit volumes of the fleet (measured, not changed)
+
+Done since in [spec 0122](0122-fleet-hit-volumes.md); the tool is now `tools/build_hit_volumes.py`.
 
 Share of the drawn skin inside a hit volume, other 46 aircraft, `build_hit_volumes.py -- --report`:
 

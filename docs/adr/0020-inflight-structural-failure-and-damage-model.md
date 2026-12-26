@@ -64,3 +64,14 @@ This ADR specifies the deterministic, online-feasible engineering contract for A
 - **Real tactical & flying discipline:** Pilots must respect dive placards ($V_{\text{ne}} / M_{\text{crit}}$), flap/gear limits ($V_{\text{fe}} / V_{\text{le}}$), and G limits — especially when nursing a shot-up wing home.
 - **Limp-home survivability:** Losing an outer wing panel, one engine, or an elevator/aileron produces dramatic, readable asymmetry where skilled pilots can recover or ditch rather than exploding on an arbitrary HP threshold.
 - **Protocol & golden bump:** Enabling message `29` bumps the multiplayer protocol version when Phase 4 ships; per-aircraft migration updates `FleetEnvelopeTests` and combat goldens intentionally with sourced numbers.
+
+## Amendment 2026-12-26: several volumes per part (spec 0122)
+
+- **Decision:** `damage.json` may repeat a `partId`. The first row replaces the generic volume, each further
+  row (centre and half extents required) is one more volume of the same part, stored right behind it. A round
+  spends armour on the part and damages it once; a blast counts its nearest volume.
+- **Why:** one axis-aligned box around twin fins, two tail booms, two wings or a bent wing is mostly air.
+- **Rejected:** new part ids for each piece (changes the 32-bit masks and the wire format); rotated boxes (a new
+  intersection test, and they still do not hold two fins).
+- **Consequence:** the file only says where a round hits. The mass of a lost part keeps its generic station
+  (`MassParts`), so flight and its goldens do not depend on it.
