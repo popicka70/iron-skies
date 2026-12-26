@@ -136,6 +136,61 @@
           "orientation": "vertical-nose-up"
         }
       ]
+    },
+    {
+      "name": "supply-cargo",
+      "displayName": "Airfield Supply Crate",
+      "releaseMode": "single",
+      "source": "Junkers Ju 52/3m g4e/g7e tactical airfield resupply fit: four 500 kg palletized supply crates (2,000 kg total internal cabin cargo, bringing 8,500 kg operating weight to the published 10,500 kg MTOW). Symmetrically lashed around cabin CoG with zero external drag (Spec 0129).",
+      "stations": [
+        {
+          "store": "supply-crate-500kg",
+          "count": 1,
+          "position": [1.1, -0.42, 0.45],
+          "internal": true
+        },
+        {
+          "store": "supply-crate-500kg",
+          "count": 1,
+          "position": [1.1, 0.42, 0.45],
+          "internal": true
+        },
+        {
+          "store": "supply-crate-500kg",
+          "count": 1,
+          "position": [-1.1, -0.42, 0.45],
+          "internal": true
+        },
+        {
+          "store": "supply-crate-500kg",
+          "count": 1,
+          "position": [-1.1, 0.42, 0.45],
+          "internal": true
+        }
+      ]
+    },
+    {
+      "name": "paratroop-stick",
+      "displayName": "Paratroop Stick",
+      "releaseMode": "train",
+      "releaseIntervalSeconds": 0.35,
+      "source": "Junkers Ju 52/3m g4e/g7e Fallschirmjaeger assault fit: 14-trooper paratroop stick (14 x 120 kg = 1,680 kg internal cabin payload) with sequential 0.35 s static-line stick exit (~4.6 s total exit time, Spec 0129).",
+      "stations": [
+        { "store": "paratroop-stick", "count": 1, "position": [-1.65, -0.5, 0.4], "internal": true },
+        { "store": "paratroop-stick", "count": 1, "position": [-1.65,  0.5, 0.4], "internal": true },
+        { "store": "paratroop-stick", "count": 1, "position": [-1.10, -0.5, 0.4], "internal": true },
+        { "store": "paratroop-stick", "count": 1, "position": [-1.10,  0.5, 0.4], "internal": true },
+        { "store": "paratroop-stick", "count": 1, "position": [-0.55, -0.5, 0.4], "internal": true },
+        { "store": "paratroop-stick", "count": 1, "position": [-0.55,  0.5, 0.4], "internal": true },
+        { "store": "paratroop-stick", "count": 1, "position": [ 0.00, -0.5, 0.4], "internal": true },
+        { "store": "paratroop-stick", "count": 1, "position": [ 0.00,  0.5, 0.4], "internal": true },
+        { "store": "paratroop-stick", "count": 1, "position": [ 0.55, -0.5, 0.4], "internal": true },
+        { "store": "paratroop-stick", "count": 1, "position": [ 0.55,  0.5, 0.4], "internal": true },
+        { "store": "paratroop-stick", "count": 1, "position": [ 1.10, -0.5, 0.4], "internal": true },
+        { "store": "paratroop-stick", "count": 1, "position": [ 1.10,  0.5, 0.4], "internal": true },
+        { "store": "paratroop-stick", "count": 1, "position": [ 1.65, -0.5, 0.4], "internal": true },
+        { "store": "paratroop-stick", "count": 1, "position": [ 1.65,  0.5, 0.4], "internal": true }
+      ]
     }
   ]
 }

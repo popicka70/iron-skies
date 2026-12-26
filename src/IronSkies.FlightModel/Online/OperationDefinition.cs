@@ -21,6 +21,26 @@ public enum StaticTargetKind : byte
     StrategicFacility = 0, AirfieldInfra = 1, Bridge = 2, Dam = 3, RailYard = 4, AaaRadar = 5,
 }
 
+/// <summary>Physical corridor type feeding a rear-to-front online logistics link (Spec 0129).</summary>
+public enum LogisticsCorridorKind : byte
+{
+    Road = 0,
+    Rail = 1,
+    Sea = 2,
+}
+
+/// <summary>Directed rear-to-front supply link feeding one or more operation airfields (Spec 0129).</summary>
+public sealed record OperationLogisticsLink(
+    string Id,
+    string Coalition,
+    LogisticsCorridorKind CorridorKind,
+    string SourceTargetId,
+    string[] TargetAirfieldIds,
+    string BridgeTargetId = "",
+    bool RailCuttable = false,
+    double NominalRatePerMinute = 4.0,
+    double RepairSeconds = 900.0);
+
 /// <summary>WGS84 bounding box for an operation's Active Operations (AO) focus zone.</summary>
 public readonly record struct OperationAoBounds(double MinLat, double MaxLat, double MinLon, double MaxLon)
 {
@@ -92,7 +112,8 @@ public sealed record OperationDefinition(
     int Version, string Id, string Title, string TitleKey, string BriefingKey, string Theatre,
     MissionDate MissionDate, double UtcStartHour, double DurationSeconds, double DebriefSeconds,
     OperationAoBounds AoBounds, OperationWeatherConfig Weather, OperationCoalitionDef[] Coalitions,
-    OperationAirfieldDef[] Airfields, OperationSectorDef[] Sectors, OperationStaticTargetDef[] StaticTargets)
+    OperationAirfieldDef[] Airfields, OperationSectorDef[] Sectors, OperationStaticTargetDef[] StaticTargets,
+    IReadOnlyList<OperationLogisticsLink>? LogisticsLinks = null)
 {
     public const int CurrentSchemaVersion = 1;
     public const int MaxCoalitions = 4;
@@ -101,6 +122,10 @@ public sealed record OperationDefinition(
     public const int MaxLoadoutsPerPlane = 24;
     public const int MaxSectors = 64;
     public const int MaxStaticTargets = 128;
+    public const int MaxLogisticsLinks = 64;
+    public const double MinLogisticsRepairSeconds = 60.0;
+    public const double DefaultLogisticsNominalRatePerMinute = 4.0;
+    public const double DefaultLogisticsRepairSeconds = 900.0;
 
     public int FindCoalitionIndex(string? coalitionId)
     {
@@ -124,6 +149,55 @@ public sealed record OperationDefinition(
     {
         int idx = FindAirfieldIndex(airfieldId);
         return idx >= 0 ? Airfields[idx] : null;
+    }
+
+    public int FindSectorIndex(string? sectorId)
+    {
+        if (string.IsNullOrWhiteSpace(sectorId)) return -1;
+        string trimmed = sectorId.Trim();
+        for (int i = 0; i < Sectors.Length; i++)
+            if (string.Equals(Sectors[i].Id, trimmed, StringComparison.OrdinalIgnoreCase)) return i;
+        return -1;
+    }
+
+    public int FindStaticTargetIndex(string? targetId)
+    {
+        if (string.IsNullOrWhiteSpace(targetId)) return -1;
+        string trimmed = targetId.Trim();
+        for (int i = 0; i < StaticTargets.Length; i++)
+            if (string.Equals(StaticTargets[i].Id, trimmed, StringComparison.OrdinalIgnoreCase)) return i;
+        return -1;
+    }
+
+    public static bool TryParseCorridorKind(string? raw, out LogisticsCorridorKind kind)
+    {
+        kind = LogisticsCorridorKind.Road;
+        if (string.IsNullOrWhiteSpace(raw)) return false;
+        switch (raw.Trim().ToLowerInvariant())
+        {
+            case "road": kind = LogisticsCorridorKind.Road; return true;
+            case "rail": kind = LogisticsCorridorKind.Rail; return true;
+            case "sea": kind = LogisticsCorridorKind.Sea; return true;
+            default: return false;
+        }
+    }
+
+    public static string FormatCorridorKind(LogisticsCorridorKind kind) => kind switch
+    {
+        LogisticsCorridorKind.Rail => "rail",
+        LogisticsCorridorKind.Sea => "sea",
+        _ => "road",
+    };
+
+    /// <summary>
+    /// Returns explicit <see cref="LogisticsLinks"/> when configured, or deterministically synthesizes
+    /// rear-to-forward supply links per coalition for backward compatibility with legacy operation JSONs.
+    /// </summary>
+    public static IReadOnlyList<OperationLogisticsLink> ResolveLogisticsLinks(OperationDefinition op)
+    {
+        ArgumentNullException.ThrowIfNull(op);
+        if (op.LogisticsLinks is { Count: > 0 } explicitLinks) return explicitLinks;
+        return SynthesizeDefaultLogisticsLinks(op.Coalitions, op.Airfields, op.StaticTargets);
     }
 
     public static bool TryParseTier(string? raw, out AirfieldTier tier)
@@ -236,11 +310,12 @@ public sealed record OperationDefinition(
         OperationAirfieldDef[] airfields = ParseAirfields(id, root, coalitionIds, out HashSet<string> airfieldIds);
         OperationSectorDef[] sectors = ParseSectors(id, root, coalitionIds, airfieldIds, out HashSet<string> sectorIds);
         OperationStaticTargetDef[] staticTargets = ParseStaticTargets(id, root, coalitionIds, sectorIds, airfieldIds);
+        OperationLogisticsLink[] logisticsLinks = ParseLogisticsLinks(id, root, coalitions, coalitionIds, airfields, staticTargets);
 
         var op = new OperationDefinition(
             version, id, title, titleKey, briefingKey, theatre, missionDate,
             utcStartHour, durationSeconds, debriefSeconds, aoBounds, weather,
-            coalitions, airfields, sectors, staticTargets);
+            coalitions, airfields, sectors, staticTargets, logisticsLinks);
         Validate(op);
         return op;
     }
@@ -273,6 +348,40 @@ public sealed record OperationDefinition(
                 throw new JsonException($"Operation '{op.Id}' coalition '{col.Id}' must have at least one unlimited (maxStock = -1) aircraft.");
             if (col.SectorGoal > 0 && col.SectorGoal > op.Sectors.Length)
                 throw new JsonException($"Operation '{op.Id}' coalition '{col.Id}' sectorGoal ({col.SectorGoal}) exceeds sector count ({op.Sectors.Length}).");
+        }
+
+        if (op.LogisticsLinks is { Count: > 0 } links)
+        {
+            if (links.Count > MaxLogisticsLinks)
+                throw new JsonException($"Operation '{op.Id}' logisticsLinks exceeds {MaxLogisticsLinks}.");
+            var seenLinkIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            for (int i = 0; i < links.Count; i++)
+            {
+                OperationLogisticsLink link = links[i];
+                if (string.IsNullOrWhiteSpace(link.Id) || !seenLinkIds.Add(link.Id))
+                    throw new JsonException($"Operation '{op.Id}' invalid or duplicate logistics link id '{link.Id}'.");
+                int linkCol = op.FindCoalitionIndex(link.Coalition);
+                if (linkCol < 0)
+                    throw new JsonException($"Operation '{op.Id}' logistics link '{link.Id}' unknown coalition '{link.Coalition}'.");
+                if (link.SourceTargetId.Length > 0 && op.FindStaticTargetIndex(link.SourceTargetId) < 0)
+                    throw new JsonException($"Operation '{op.Id}' logistics link '{link.Id}' unknown sourceTargetId '{link.SourceTargetId}'.");
+                if (link.BridgeTargetId.Length > 0 && op.FindStaticTargetIndex(link.BridgeTargetId) < 0)
+                    throw new JsonException($"Operation '{op.Id}' logistics link '{link.Id}' unknown bridgeTargetId '{link.BridgeTargetId}'.");
+                if (link.TargetAirfieldIds is null || link.TargetAirfieldIds.Length == 0)
+                    throw new JsonException($"Operation '{op.Id}' logistics link '{link.Id}' must reference at least one target airfield.");
+                for (int a = 0; a < link.TargetAirfieldIds.Length; a++)
+                {
+                    OperationAirfieldDef? af = op.FindAirfield(link.TargetAirfieldIds[a]);
+                    if (af is null)
+                        throw new JsonException($"Operation '{op.Id}' logistics link '{link.Id}' unknown airfield '{link.TargetAirfieldIds[a]}'.");
+                    if (op.FindCoalitionIndex(af.Coalition) != linkCol)
+                        throw new JsonException($"Operation '{op.Id}' logistics link '{link.Id}' airfield '{af.AirfieldId}' belongs to '{af.Coalition}', not '{link.Coalition}'.");
+                }
+                if (!double.IsFinite(link.NominalRatePerMinute) || link.NominalRatePerMinute <= 0.0)
+                    throw new JsonException($"Operation '{op.Id}' logistics link '{link.Id}' nominalRatePerMinute must be > 0.");
+                if (!double.IsFinite(link.RepairSeconds) || link.RepairSeconds < MinLogisticsRepairSeconds)
+                    throw new JsonException($"Operation '{op.Id}' logistics link '{link.Id}' repairSeconds must be >= {MinLogisticsRepairSeconds}.");
+            }
         }
     }
 
@@ -514,6 +623,146 @@ public sealed record OperationDefinition(
         }
 
         return result;
+    }
+
+    private static OperationLogisticsLink[] ParseLogisticsLinks(
+        string opId, JsonElement root, OperationCoalitionDef[] coalitions, HashSet<string> coalitionIds,
+        OperationAirfieldDef[] airfields, OperationStaticTargetDef[] staticTargets)
+    {
+        if (!root.TryGetProperty("logisticsLinks", out JsonElement arr) || arr.ValueKind == JsonValueKind.Null)
+            return SynthesizeDefaultLogisticsLinks(coalitions, airfields, staticTargets);
+        if (arr.ValueKind != JsonValueKind.Array)
+            throw new JsonException($"Operation '{opId}' logisticsLinks must be an array.");
+        int count = arr.GetArrayLength();
+        if (count < 1 || count > MaxLogisticsLinks)
+            throw new JsonException($"Operation '{opId}' logisticsLinks count {count} must be in [1, {MaxLogisticsLinks}].");
+
+        var airfieldCoalition = new Dictionary<string, string>(airfields.Length, StringComparer.OrdinalIgnoreCase);
+        for (int a = 0; a < airfields.Length; a++) airfieldCoalition[airfields[a].AirfieldId] = airfields[a].Coalition;
+        var targetIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        for (int t = 0; t < staticTargets.Length; t++) targetIds.Add(staticTargets[t].Id);
+
+        var seenIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var linksPerCoalition = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        for (int c = 0; c < coalitions.Length; c++) linksPerCoalition[coalitions[c].Id] = 0;
+
+        var result = new OperationLogisticsLink[count];
+        int i = 0;
+        foreach (JsonElement item in arr.EnumerateArray())
+        {
+            if (item.ValueKind != JsonValueKind.Object)
+                throw new JsonException($"Operation '{opId}' logisticsLinks[{i}] must be an object.");
+            string lid = RequireSlug(item, "id", 64);
+            if (!seenIds.Add(lid))
+                throw new JsonException($"Operation '{opId}' duplicate logistics link id '{lid}'.");
+            string coalition = RequireSlug(item, "coalition", 32);
+            if (!coalitionIds.Contains(coalition))
+                throw new JsonException($"Operation '{opId}' logistics link '{lid}' unknown coalition '{coalition}'.");
+            string kindRaw = RequireString(item, "corridorKind", 16);
+            if (!TryParseCorridorKind(kindRaw, out LogisticsCorridorKind corridorKind))
+                throw new JsonException($"Operation '{opId}' logistics link '{lid}' invalid corridorKind '{kindRaw}'.");
+
+            string sourceTargetId = OptionalString(item, "sourceTargetId", 64);
+            if (sourceTargetId.Length > 0 && !targetIds.Contains(sourceTargetId))
+                throw new JsonException($"Operation '{opId}' logistics link '{lid}' unknown sourceTargetId '{sourceTargetId}'.");
+
+            string[] targetAirfields = ParseStringArray(item, "targetAirfieldIds", MaxAirfields, 64, allowEmptyItem: false);
+            if (targetAirfields.Length == 0)
+                throw new JsonException($"Operation '{opId}' logistics link '{lid}' targetAirfieldIds must not be empty.");
+            var seenLinkAfs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            for (int a = 0; a < targetAirfields.Length; a++)
+            {
+                if (!seenLinkAfs.Add(targetAirfields[a]))
+                    throw new JsonException($"Operation '{opId}' logistics link '{lid}' duplicate target airfield '{targetAirfields[a]}'.");
+                if (!airfieldCoalition.TryGetValue(targetAirfields[a], out string? afCol))
+                    throw new JsonException($"Operation '{opId}' logistics link '{lid}' unknown airfield '{targetAirfields[a]}'.");
+                if (!string.Equals(afCol, coalition, StringComparison.OrdinalIgnoreCase))
+                    throw new JsonException($"Operation '{opId}' logistics link '{lid}' airfield '{targetAirfields[a]}' belongs to '{afCol}', not '{coalition}'.");
+            }
+
+            string bridgeTargetId = OptionalString(item, "bridgeTargetId", 64);
+            if (bridgeTargetId.Length > 0 && !targetIds.Contains(bridgeTargetId))
+                throw new JsonException($"Operation '{opId}' logistics link '{lid}' unknown bridgeTargetId '{bridgeTargetId}'.");
+
+            bool railCuttable = false;
+            if (item.TryGetProperty("railCuttable", out JsonElement rcEl) && rcEl.ValueKind != JsonValueKind.Null)
+            {
+                if (rcEl.ValueKind != JsonValueKind.True && rcEl.ValueKind != JsonValueKind.False)
+                    throw new JsonException($"Operation '{opId}' logistics link '{lid}' railCuttable must be a boolean.");
+                railCuttable = rcEl.GetBoolean();
+            }
+
+            double nominalRate = RequireFiniteDouble(item, "nominalRatePerMinute");
+            if (nominalRate <= 0.0 || nominalRate > 1000.0)
+                throw new JsonException($"Operation '{opId}' logistics link '{lid}' nominalRatePerMinute {nominalRate} must be in (0, 1000].");
+
+            double repairSeconds = RequireFiniteDouble(item, "repairSeconds");
+            if (repairSeconds < MinLogisticsRepairSeconds || repairSeconds > 86_400.0)
+                throw new JsonException($"Operation '{opId}' logistics link '{lid}' repairSeconds {repairSeconds} must be in [{MinLogisticsRepairSeconds}, 86400].");
+
+            linksPerCoalition[coalition] = linksPerCoalition[coalition] + 1;
+            result[i++] = new OperationLogisticsLink(
+                lid, coalition, corridorKind, sourceTargetId, targetAirfields,
+                bridgeTargetId, railCuttable, nominalRate, repairSeconds);
+        }
+
+        for (int c = 0; c < coalitions.Length; c++)
+        {
+            if (linksPerCoalition[coalitions[c].Id] < 1)
+                throw new JsonException($"Operation '{opId}' logisticsLinks must define at least one link for coalition '{coalitions[c].Id}'.");
+        }
+
+        return result;
+    }
+
+    internal static OperationLogisticsLink[] SynthesizeDefaultLogisticsLinks(
+        OperationCoalitionDef[] coalitions, OperationAirfieldDef[] airfields, OperationStaticTargetDef[] staticTargets)
+    {
+        if (coalitions.Length == 0 || airfields.Length == 0) return Array.Empty<OperationLogisticsLink>();
+
+        var synthesized = new List<OperationLogisticsLink>(coalitions.Length);
+        for (int c = 0; c < coalitions.Length; c++)
+        {
+            string cid = coalitions[c].Id;
+            var afList = new List<string>();
+            for (int tierPass = 0; tierPass < 3; tierPass++)
+            {
+                AirfieldTier wanted = (AirfieldTier)tierPass;
+                for (int a = 0; a < airfields.Length; a++)
+                    if (airfields[a].Tier == wanted && string.Equals(airfields[a].Coalition, cid, StringComparison.OrdinalIgnoreCase))
+                        afList.Add(airfields[a].AirfieldId);
+            }
+
+            if (afList.Count == 0) continue;
+
+            string sourceId = string.Empty;
+            string bridgeId = string.Empty;
+            LogisticsCorridorKind corridor = LogisticsCorridorKind.Road;
+            for (int t = 0; t < staticTargets.Length; t++)
+            {
+                OperationStaticTargetDef st = staticTargets[t];
+                if (!string.Equals(st.Coalition, cid, StringComparison.OrdinalIgnoreCase)) continue;
+                if (sourceId.Length == 0 && (st.Kind == StaticTargetKind.StrategicFacility || st.Kind == StaticTargetKind.RailYard))
+                {
+                    sourceId = st.Id;
+                    if (st.Kind == StaticTargetKind.RailYard) corridor = LogisticsCorridorKind.Rail;
+                }
+                if (bridgeId.Length == 0 && st.Kind == StaticTargetKind.Bridge) bridgeId = st.Id;
+            }
+
+            synthesized.Add(new OperationLogisticsLink(
+                Id: $"auto-{cid}-supply",
+                Coalition: cid,
+                CorridorKind: corridor,
+                SourceTargetId: sourceId,
+                TargetAirfieldIds: afList.ToArray(),
+                BridgeTargetId: bridgeId,
+                RailCuttable: corridor == LogisticsCorridorKind.Rail,
+                NominalRatePerMinute: DefaultLogisticsNominalRatePerMinute,
+                RepairSeconds: DefaultLogisticsRepairSeconds));
+        }
+
+        return synthesized.ToArray();
     }
 
     internal static double NormalizeDegrees(double deg)

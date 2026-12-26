@@ -123,5 +123,27 @@ public sealed class StoreMetadataTests
             l => l.Name == "4x500lb-SAP");
         Assert.Contains(LoadoutLoader.LoadFromDirectory(Path.Combine(AircraftRoot, "b17g")),
             l => l.Name == "12x500lb-M76-inc");
+
+        // Spec 0129 transport cargo & paratroop stores and loadouts.
+        StoreDefinition crate = byId["supply-crate-500kg"];
+        Assert.Equal(StoreKind.Cargo, crate.Kind);
+        Assert.Equal(500.0, crate.MassKg);
+        Assert.Equal(0.0, crate.CdAttached);
+        Assert.Equal(0.0, crate.ExplosiveMassKg);
+        Assert.Equal(0.0, crate.DamageRadiusM);
+
+        StoreDefinition para = byId["paratroop-stick"];
+        Assert.Equal(StoreKind.Paratroop, para.Kind);
+        Assert.Equal(120.0, para.MassKg);
+        Assert.Equal(0.0, para.CdAttached);
+        Assert.Equal(0.0, para.ExplosiveMassKg);
+        Assert.Equal(0.0, para.DamageRadiusM);
+
+        foreach (string transportId in new[] { "c47", "ju52-3m" })
+        {
+            LoadoutDefinition[] transportLoadouts = LoadoutLoader.LoadFromDirectory(Path.Combine(AircraftRoot, transportId));
+            Assert.Contains(transportLoadouts, l => l.Name == "supply-cargo");
+            Assert.Contains(transportLoadouts, l => l.Name == "paratroop-stick");
+        }
     }
 }

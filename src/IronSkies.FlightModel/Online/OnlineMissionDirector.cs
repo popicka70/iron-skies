@@ -6,6 +6,19 @@ using IronSkies.FlightModel.World;
 
 namespace IronSkies.FlightModel.Online;
 
+/// <summary>Server campaign progression mode (Spec 0129).</summary>
+public enum OnlineCampaignMode : byte { Rotating = 0, Dynamic = 1 }
+
+/// <summary>Summary returned when <see cref="OnlineMissionDirector.AdvanceDynamicCycle"/> opens the next campaign day.</summary>
+public readonly record struct DynamicCycleAdvanceResult(
+    int CycleNumber,
+    MissionDate NewMissionDate,
+    string WinnerCoalitionId,
+    string[] ShiftedSectorIds,
+    int FlippedAirfieldCount,
+    string RetreatingCoalitionId,
+    double RetreatingSupplyElasticity);
+
 /// <summary>Condition that ended an online theatre operation.</summary>
 public enum VictoryReason : byte { None = 0, TicketsDepleted = 1, SectorGoal = 2, TimeExpired = 3 }
 
@@ -17,7 +30,7 @@ public struct SectorControlState
 {
     public string Id, Name, OwnerCoalitionId;
     public int OwnerCoalitionIndex;
-    public double CaptureProgress, Lat, Lon, RadiusKm;
+    public double CaptureProgress, GarrisonStrengthPercent, Lat, Lon, RadiusKm;
     public bool Contested;
 }
 
@@ -152,6 +165,25 @@ public sealed class OnlineScoreboard
         return awarded;
     }
 
+    /// <summary>Credits transport resupply or airborne sector-capture score to the pilot (if connected) and coalition.</summary>
+    public int RecordTransportCredit(long peerId, int coalitionIndex, int points)
+    {
+        if (points <= 0) return 0;
+        if (peerId != 0 && _peers.TryGetValue(peerId, out PeerRecord? rec))
+        {
+            AddScore(rec, points);
+            return points;
+        }
+
+        if (coalitionIndex >= 0 && coalitionIndex < _coalitionScores.Length)
+        {
+            _coalitionScores[coalitionIndex] += points;
+            return points;
+        }
+
+        return 0;
+    }
+
     public bool TryGetPeerStats(long peerId, out OnlinePeerStats stats)
     {
         if (!_peers.TryGetValue(peerId, out PeerRecord? rec)) { stats = default; return false; }
@@ -220,12 +252,15 @@ public sealed class OnlineMissionDirector
     private SectorControlState[] _sectors = Array.Empty<SectorControlState>();
     private StaticTargetState[] _targets = Array.Empty<StaticTargetState>();
     private double[] _coalitionTickets = Array.Empty<double>();
+    private double[] _coalitionSupplyElasticity = Array.Empty<double>();
 
-    private int _playlistIndex, _rotationCount, _winnerCoalitionIndex = -1;
+    private int _playlistIndex, _rotationCount, _cycleNumber = 1, _winnerCoalitionIndex = -1;
     private double _elapsedSeconds, _durationSeconds, _debriefRemainingSeconds;
     private bool _inDebrief, _rotationPending;
     private VictoryReason _victoryReason;
     private string _winnerCoalitionId = string.Empty;
+    private MissionDate _currentMissionDate;
+    private ulong _currentWeatherSeed;
 
     public OnlineMissionDirector(
         OperationDefinition operation, AirfieldCatalog? airfieldCatalog = null,
@@ -254,6 +289,10 @@ public sealed class OnlineMissionDirector
     public int PlaylistIndex => _playlistIndex;
     public bool LoopPlaylist { get; }
     public int RotationCount => _rotationCount;
+    public OnlineCampaignMode CampaignMode { get; set; } = OnlineCampaignMode.Rotating;
+    public int CycleNumber => _cycleNumber;
+    public MissionDate CurrentMissionDate => _currentMissionDate;
+    public ulong CurrentWeatherSeed => _currentWeatherSeed;
     public double ElapsedSeconds => _elapsedSeconds;
     public double DurationSeconds => _durationSeconds;
     public double RemainingSeconds => DeterministicMath.Max(0.0, _durationSeconds - _elapsedSeconds);
@@ -366,13 +405,320 @@ public sealed class OnlineMissionDirector
         double bestDist = maxDistanceMeters;
         for (int a = 0; a < _operation.Airfields.Length; a++)
         {
-            if (_operation.FindCoalitionIndex(_operation.Airfields[a].Coalition) != peerCol) continue;
+            if (_planeset.GetAirfieldCoalitionIndex(a) != peerCol) continue;
             var (afLat, afLon, _) = _spawnSlots.GetAirfieldCenter(a);
             double dist = SpawnSlotManager.HorizontalDistanceMeters(afLat, afLon, lat, lon);
             if (dist <= bestDist) { bestDist = dist; airfieldId = _operation.Airfields[a].AirfieldId; }
         }
 
         return airfieldId.Length > 0;
+    }
+
+    public bool TryGetAirfieldCenter(string airfieldId, out double lat, out double lon)
+    {
+        int idx = _operation.FindAirfieldIndex(airfieldId);
+        if (idx < 0) { lat = lon = 0.0; return false; }
+        (lat, lon, _) = _spawnSlots.GetAirfieldCenter(idx);
+        return true;
+    }
+
+    public double GetCoalitionSupplyElasticity(int coalitionIndex) =>
+        coalitionIndex >= 0 && coalitionIndex < _coalitionSupplyElasticity.Length ? _coalitionSupplyElasticity[coalitionIndex] : 1.0;
+
+    public double GetCoalitionSupplyElasticity(string coalitionId) =>
+        GetCoalitionSupplyElasticity(_operation.FindCoalitionIndex(coalitionId));
+
+    public int FindSectorIndex(string? sectorId)
+    {
+        if (string.IsNullOrWhiteSpace(sectorId)) return -1;
+        string trimmed = sectorId.Trim();
+        for (int i = 0; i < _sectors.Length; i++)
+            if (string.Equals(_sectors[i].Id, trimmed, StringComparison.OrdinalIgnoreCase)) return i;
+        return -1;
+    }
+
+    /// <summary>Finds the closest frontline sector containing (<paramref name="lat"/>, <paramref name="lon"/>) within its radius (0 allocations).</summary>
+    public int FindSectorAtPosition(double lat, double lon)
+    {
+        if (!double.IsFinite(lat) || !double.IsFinite(lon)) return -1;
+        int bestIdx = -1;
+        double bestDist = double.MaxValue;
+        for (int i = 0; i < _sectors.Length; i++)
+        {
+            ref readonly SectorControlState s = ref _sectors[i];
+            double distM = SpawnSlotManager.HorizontalDistanceMeters(s.Lat, s.Lon, lat, lon);
+            if (distM <= s.RadiusKm * 1000.0 && distM < bestDist) { bestDist = distM; bestIdx = i; }
+        }
+
+        return bestIdx;
+    }
+
+    public double GetSectorGarrisonStrength(int sectorIndex) =>
+        sectorIndex >= 0 && sectorIndex < _sectors.Length ? _sectors[sectorIndex].GarrisonStrengthPercent : 0.0;
+
+    public double GetSectorGarrisonStrength(string sectorId) =>
+        GetSectorGarrisonStrength(FindSectorIndex(sectorId));
+
+    public bool SetSectorGarrisonStrength(string sectorId, double garrisonPercent)
+    {
+        int idx = FindSectorIndex(sectorId);
+        if (idx < 0 || !double.IsFinite(garrisonPercent)) return false;
+        _sectors[idx].GarrisonStrengthPercent = DeterministicMath.Clamp(garrisonPercent, 0.0, 100.0);
+        FrontlineDirty = true;
+        return true;
+    }
+
+    public bool DamageSectorGarrison(string sectorId, double deltaPercent)
+    {
+        int idx = FindSectorIndex(sectorId);
+        if (idx < 0 || !double.IsFinite(deltaPercent) || deltaPercent <= 0.0) return false;
+        _sectors[idx].GarrisonStrengthPercent = DeterministicMath.Clamp(_sectors[idx].GarrisonStrengthPercent - deltaPercent, 0.0, 100.0);
+        FrontlineDirty = true;
+        return true;
+    }
+
+    /// <summary>Transfers a single airfield to <paramref name="newOwnerCoalitionId"/> and marks briefing dirty.</summary>
+    public bool CaptureAirfield(string airfieldId, string newOwnerCoalitionId)
+    {
+        if (!_planeset.SetAirfieldCoalition(airfieldId, newOwnerCoalitionId)) return false;
+        int newIdx = _operation.FindCoalitionIndex(newOwnerCoalitionId);
+        string canonical = _operation.Coalitions[newIdx].Id;
+        for (int t = 0; t < _targets.Length; t++)
+        {
+            if (string.Equals(_targets[t].AirfieldId, airfieldId, StringComparison.OrdinalIgnoreCase))
+            {
+                _targets[t].OwnerCoalitionIndex = newIdx;
+                _targets[t].OwnerCoalitionId = canonical;
+            }
+        }
+        BriefingDirty = ObjectivesDirty = true;
+        return true;
+    }
+
+    /// <summary>
+    /// Flips sector ownership to <paramref name="newOwnerCoalitionId"/> and transfers every airfield
+    /// located inside that sector to the capturing coalition (Spec 0129).
+    /// </summary>
+    public bool CaptureSector(
+        string sectorId, string newOwnerCoalitionId, out int flippedAirfieldCount,
+        double captureProgress = 100.0, double postCaptureGarrisonPercent = 60.0, bool contested = true)
+    {
+        flippedAirfieldCount = 0;
+        int sIdx = FindSectorIndex(sectorId);
+        int ownerIdx = _operation.FindCoalitionIndex(newOwnerCoalitionId);
+        if (sIdx < 0 || ownerIdx < 0) return false;
+
+        string canonicalOwner = _operation.Coalitions[ownerIdx].Id;
+        _sectors[sIdx].OwnerCoalitionIndex = ownerIdx;
+        _sectors[sIdx].OwnerCoalitionId = canonicalOwner;
+        _sectors[sIdx].CaptureProgress = DeterministicMath.Clamp(captureProgress, 0.0, 100.0);
+        _sectors[sIdx].GarrisonStrengthPercent = DeterministicMath.Clamp(postCaptureGarrisonPercent, 0.0, 100.0);
+        _sectors[sIdx].Contested = contested;
+
+        string[] sectorAirfields = _operation.Sectors[sIdx].AirfieldIds;
+        for (int a = 0; a < sectorAirfields.Length; a++)
+        {
+            if (CaptureAirfield(sectorAirfields[a], canonicalOwner)) flippedAirfieldCount++;
+        }
+
+        FrontlineDirty = BriefingDirty = ObjectivesDirty = true;
+        EvaluateVictoryConditions();
+        return true;
+    }
+
+    public int RecordTransportCredit(long peerId, string coalitionId, int points)
+    {
+        int colIdx = _operation.FindCoalitionIndex(coalitionId);
+        int awarded = _scoreboard.RecordTransportCredit(peerId, colIdx, points);
+        if (awarded > 0) RosterDirty = true;
+        return awarded;
+    }
+
+    /// <summary>Advances a calendar <see cref="MissionDate"/> by <paramref name="days"/> cleanly across month/year/leap boundaries.</summary>
+    public static MissionDate AddDays(MissionDate date, int days)
+    {
+        int year = date.Year, month = date.Month, day = date.Day;
+        if (!MissionDate.IsValid(year, month, day)) return date;
+        int rem = days;
+        while (rem > 0)
+        {
+            int dim = MissionDate.DaysInMonth(year, month);
+            if (day + rem <= dim) { day += rem; rem = 0; }
+            else
+            {
+                rem -= dim - day + 1;
+                day = 1;
+                if (++month > 12) { month = 1; year++; }
+            }
+        }
+        while (rem < 0)
+        {
+            if (day + rem >= 1) { day += rem; rem = 0; }
+            else
+            {
+                rem += day;
+                if (--month < 1) { month = 12; year = year > 1 ? year - 1 : 1; }
+                day = MissionDate.DaysInMonth(year, month);
+            }
+        }
+        return new MissionDate(year, month, day);
+    }
+
+    /// <summary>
+    /// Closes the completed dynamic campaign cycle, shifts at most <paramref name="maxSectorShiftsPerCycle"/>
+    /// adjacent contested frontline sector(s) toward the winning coalition, grants shortened rear supply
+    /// elasticity to the retreating coalition, advances <see cref="CurrentMissionDate"/> by +1 day, and opens
+    /// the next cycle while preserving persistent world/airfield ownership (Spec 0129).
+    /// </summary>
+    public DynamicCycleAdvanceResult AdvanceDynamicCycle(int maxSectorShiftsPerCycle = 1)
+    {
+        int shiftCap = maxSectorShiftsPerCycle < 0 ? 0 : maxSectorShiftsPerCycle;
+        int winnerIdx = _winnerCoalitionIndex >= 0 ? _winnerCoalitionIndex : ResolveTimeExpiredWinner();
+        string winnerId = winnerIdx >= 0 && winnerIdx < _operation.Coalitions.Length ? _operation.Coalitions[winnerIdx].Id : string.Empty;
+
+        var shifted = new List<string>();
+        int flippedAirfields = 0;
+
+        if (winnerIdx >= 0 && shiftCap > 0 && _sectors.Length > 0)
+        {
+            // Collect adjacent contested enemy sectors so a cycle never leaps past the frontline.
+            var candidates = new List<(int SectorIndex, double Score, double MinDistM)>();
+            for (int i = 0; i < _sectors.Length; i++)
+            {
+                ref readonly SectorControlState s = ref _sectors[i];
+                if (s.OwnerCoalitionIndex == winnerIdx || !s.Contested) continue;
+                if (!IsAdjacentToCoalition(i, winnerIdx, out double minDistM)) continue;
+
+                // Prevent total map wipe of a defender's sole remaining sector if no sector goal forces it.
+                if (s.OwnerCoalitionIndex >= 0 && CountCoalitionSectors(s.OwnerCoalitionIndex) <= 1) continue;
+
+                // Lower owner control + lower garrison = higher priority to fall first.
+                double priorityScore = (100.0 - s.CaptureProgress) + (100.0 - s.GarrisonStrengthPercent);
+                candidates.Add((i, priorityScore, minDistM));
+            }
+
+            candidates.Sort((a, b) =>
+            {
+                int sc = b.Score.CompareTo(a.Score);
+                if (sc != 0) return sc;
+                int dc = a.MinDistM.CompareTo(b.MinDistM);
+                return dc != 0 ? dc : a.SectorIndex.CompareTo(b.SectorIndex);
+            });
+
+            int toFlip = candidates.Count < shiftCap ? candidates.Count : shiftCap;
+            for (int k = 0; k < toFlip; k++)
+            {
+                int sIdx = candidates[k].SectorIndex;
+                if (CaptureSector(_sectors[sIdx].Id, winnerId, out int afFlipped, captureProgress: 75.0, postCaptureGarrisonPercent: 60.0, contested: true))
+                {
+                    shifted.Add(_sectors[sIdx].Id);
+                    flippedAirfields += afFlipped;
+                }
+            }
+        }
+
+        RecomputeContestedFrontlineFlags();
+
+        // Grant retreating/outnumbered coalition shortened rear supply elasticity (1.15..1.35x).
+        int maxSectorsOwned = 0;
+        for (int c = 0; c < _operation.Coalitions.Length; c++)
+        {
+            int owned = CountCoalitionSectors(c);
+            if (owned > maxSectorsOwned) maxSectorsOwned = owned;
+        }
+
+        string retreatingId = string.Empty;
+        double retreatingElasticity = 1.0;
+        for (int c = 0; c < _operation.Coalitions.Length; c++)
+        {
+            int deficit = maxSectorsOwned - CountCoalitionSectors(c);
+            bool isLoser = winnerIdx >= 0 && c != winnerIdx;
+            double elasticity = 1.0;
+            if (deficit > 0 || isLoser)
+            {
+                int effectiveSteps = deficit > 0 ? deficit : 1;
+                elasticity = DeterministicMath.Clamp(1.0 + 0.15 * effectiveSteps, 1.15, 1.35);
+            }
+
+            _coalitionSupplyElasticity[c] = elasticity;
+            if (elasticity > retreatingElasticity)
+            {
+                retreatingElasticity = elasticity;
+                retreatingId = _operation.Coalitions[c].Id;
+            }
+        }
+
+        _cycleNumber++;
+        _currentMissionDate = AddDays(_currentMissionDate, 1);
+        _currentWeatherSeed++;
+
+        // Start fresh cycle clock & tickets while keeping persistent sector/airfield/target/stock state.
+        for (int c = 0; c < _operation.Coalitions.Length; c++) _coalitionTickets[c] = _operation.Coalitions[c].InitialTickets;
+        for (int s = 0; s < _sectors.Length; s++)
+            _sectors[s].GarrisonStrengthPercent = DeterministicMath.Clamp(_sectors[s].GarrisonStrengthPercent + 25.0, 40.0, 100.0);
+
+        _elapsedSeconds = 0.0;
+        _durationSeconds = _operation.DurationSeconds;
+        _inDebrief = _rotationPending = false;
+        _debriefRemainingSeconds = 0.0;
+        _victoryReason = VictoryReason.None;
+        _winnerCoalitionIndex = -1;
+        _winnerCoalitionId = string.Empty;
+        BriefingDirty = FrontlineDirty = ObjectivesDirty = RosterDirty = true;
+
+        return new DynamicCycleAdvanceResult(
+            _cycleNumber, _currentMissionDate, winnerId, shifted.ToArray(),
+            flippedAirfields, retreatingId, retreatingElasticity);
+    }
+
+    public void RestoreCampaignMeta(
+        OnlineCampaignMode mode, int cycleNumber, MissionDate missionDate,
+        ReadOnlySpan<double> coalitionTickets, ulong weatherSeed, ReadOnlySpan<double> coalitionElasticities = default)
+    {
+        CampaignMode = mode;
+        _cycleNumber = cycleNumber < 1 ? 1 : cycleNumber;
+        if (MissionDate.IsValid(missionDate.Year, missionDate.Month, missionDate.Day)) _currentMissionDate = missionDate;
+        _currentWeatherSeed = weatherSeed;
+
+        int tCount = coalitionTickets.Length < _coalitionTickets.Length ? coalitionTickets.Length : _coalitionTickets.Length;
+        for (int c = 0; c < tCount; c++)
+            if (double.IsFinite(coalitionTickets[c]))
+                _coalitionTickets[c] = DeterministicMath.Clamp(coalitionTickets[c], 0.0, 1_000_000.0);
+
+        int eCount = coalitionElasticities.Length < _coalitionSupplyElasticity.Length ? coalitionElasticities.Length : _coalitionSupplyElasticity.Length;
+        for (int c = 0; c < eCount; c++)
+            if (double.IsFinite(coalitionElasticities[c]))
+                _coalitionSupplyElasticity[c] = DeterministicMath.Clamp(coalitionElasticities[c], 0.5, 2.0);
+
+        BriefingDirty = ObjectivesDirty = true;
+    }
+
+    public bool RestoreSectorState(
+        string sectorId, string ownerCoalitionId, double captureProgress, double garrisonStrengthPercent, bool contested)
+    {
+        int idx = FindSectorIndex(sectorId);
+        if (idx < 0) return false;
+        int ownerIdx = string.IsNullOrWhiteSpace(ownerCoalitionId) ? -1 : _operation.FindCoalitionIndex(ownerCoalitionId);
+        if (!string.IsNullOrWhiteSpace(ownerCoalitionId) && ownerIdx < 0) return false;
+        _sectors[idx].OwnerCoalitionIndex = ownerIdx;
+        _sectors[idx].OwnerCoalitionId = ownerIdx >= 0 ? _operation.Coalitions[ownerIdx].Id : string.Empty;
+        _sectors[idx].CaptureProgress = double.IsFinite(captureProgress) ? DeterministicMath.Clamp(captureProgress, 0.0, 100.0) : 0.0;
+        _sectors[idx].GarrisonStrengthPercent = double.IsFinite(garrisonStrengthPercent) ? DeterministicMath.Clamp(garrisonStrengthPercent, 0.0, 100.0) : 100.0;
+        _sectors[idx].Contested = contested;
+        FrontlineDirty = true;
+        return true;
+    }
+
+    public bool RestoreStaticTargetState(string targetId, double health01, bool destroyed)
+    {
+        int idx = FindStaticTargetIndex(targetId);
+        if (idx < 0 || !double.IsFinite(health01)) return false;
+        double clamped = DeterministicMath.Clamp(health01, 0.0, 1.0);
+        _targets[idx].Health = destroyed ? 0.0 : clamped;
+        _targets[idx].Destroyed = destroyed || clamped <= DestroyedHealthThreshold;
+        _targets[idx].TicketsDrained = _targets[idx].TicketValue * (1.0 - _targets[idx].Health);
+        ObjectivesDirty = true;
+        return true;
     }
 
     public double GetCoalitionTickets(int coalitionIndex) =>
@@ -532,17 +878,17 @@ public sealed class OnlineMissionDirector
 
             AirSpawnGateDef? g = af.AirSpawnGate;
             airfields[a] = new OnlineBriefingAirfield(
-                af.AirfieldId, af.Coalition, af.Tier, af.SpawnModes,
+                af.AirfieldId, _planeset.GetAirfieldCoalitionId(a), af.Tier, af.SpawnModes,
                 _planeset.IsAirfieldOperational(a), _planeset.GetAirfieldReadinessPercent(a), lat, lon,
                 g is not null, g?.Lat ?? 0.0, g?.Lon ?? 0.0, g?.AltitudeM ?? 0.0, g?.HeadingDeg ?? 0.0, g?.SpeedMs ?? 0.0, planes);
         }
 
         return new OnlineBriefingPacket(
             _operation.Id, _operation.Title, _operation.TitleKey, _operation.BriefingKey,
-            _operation.MissionDate.ToIsoString(), _operation.UtcStartHour,
+            _currentMissionDate.ToIsoString(), _operation.UtcStartHour,
             _elapsedSeconds, _durationSeconds, _inDebrief, _debriefRemainingSeconds,
             _winnerCoalitionId, _operation.AoBounds,
-            _operation.Weather.Preset, _operation.Weather.SemiDynamicSeed, _operation.Weather.Evolving,
+            _operation.Weather.Preset, _currentWeatherSeed, _operation.Weather.Evolving,
             coalitions, airfields);
     }
 
@@ -704,6 +1050,68 @@ public sealed class OnlineMissionDirector
         return -1;
     }
 
+    private int CountCoalitionSectors(int coalitionIndex)
+    {
+        int count = 0;
+        for (int i = 0; i < _sectors.Length; i++)
+            if (_sectors[i].OwnerCoalitionIndex == coalitionIndex) count++;
+        return count;
+    }
+
+    private bool IsAdjacentToCoalition(int sectorIndex, int coalitionIndex, out double minDistMeters)
+    {
+        minDistMeters = double.MaxValue;
+        ref readonly SectorControlState target = ref _sectors[sectorIndex];
+        bool anyFriendly = false;
+        for (int i = 0; i < _sectors.Length; i++)
+        {
+            if (i == sectorIndex || _sectors[i].OwnerCoalitionIndex != coalitionIndex) continue;
+            anyFriendly = true;
+            double distM = SpawnSlotManager.HorizontalDistanceMeters(target.Lat, target.Lon, _sectors[i].Lat, _sectors[i].Lon);
+            double adjacencyLimitM = (target.RadiusKm + _sectors[i].RadiusKm) * 1000.0 * 1.65;
+            if (distM <= adjacencyLimitM && distM < minDistMeters) minDistMeters = distM;
+        }
+
+        if (minDistMeters < double.MaxValue) return true;
+        if (!anyFriendly) return false;
+
+        // If radii are widely spaced on a sparse map, allow only the single closest contested sector to count as adjacent.
+        int closestOverall = -1;
+        double closestOverallDist = double.MaxValue;
+        for (int i = 0; i < _sectors.Length; i++)
+        {
+            if (_sectors[i].OwnerCoalitionIndex == coalitionIndex || !_sectors[i].Contested) continue;
+            for (int f = 0; f < _sectors.Length; f++)
+            {
+                if (_sectors[f].OwnerCoalitionIndex != coalitionIndex) continue;
+                double d = SpawnSlotManager.HorizontalDistanceMeters(_sectors[i].Lat, _sectors[i].Lon, _sectors[f].Lat, _sectors[f].Lon);
+                if (d < closestOverallDist) { closestOverallDist = d; closestOverall = i; }
+            }
+        }
+
+        if (closestOverall == sectorIndex) { minDistMeters = closestOverallDist; return true; }
+        return false;
+    }
+
+    private void RecomputeContestedFrontlineFlags()
+    {
+        for (int i = 0; i < _sectors.Length; i++)
+        {
+            int owner = _sectors[i].OwnerCoalitionIndex;
+            if (owner < 0) { _sectors[i].Contested = true; continue; }
+            bool bordersEnemy = false;
+            for (int j = 0; j < _sectors.Length; j++)
+            {
+                if (i == j || _sectors[j].OwnerCoalitionIndex == owner) continue;
+                double distM = SpawnSlotManager.HorizontalDistanceMeters(_sectors[i].Lat, _sectors[i].Lon, _sectors[j].Lat, _sectors[j].Lon);
+                double limitM = (_sectors[i].RadiusKm + _sectors[j].RadiusKm) * 1000.0 * 1.65;
+                if (distM <= limitM) { bordersEnemy = true; break; }
+            }
+
+            _sectors[i].Contested = bordersEnemy;
+        }
+    }
+
     private void LoadOperationAt(int index)
     {
         _playlistIndex = index; _operation = _playlist[index];
@@ -714,7 +1122,12 @@ public sealed class OnlineMissionDirector
         foreach (KeyValuePair<long, ConnectedPeerMeta> kv in _connectedPeers)
         { kv.Value.ActiveOriginAirfieldId = kv.Value.ActiveAircraftId = string.Empty; _scoreboard.RegisterPeer(kv.Key, kv.Value.Callsign); }
         _coalitionTickets = new double[_operation.Coalitions.Length];
-        for (int c = 0; c < _operation.Coalitions.Length; c++) _coalitionTickets[c] = _operation.Coalitions[c].InitialTickets;
+        _coalitionSupplyElasticity = new double[_operation.Coalitions.Length];
+        for (int c = 0; c < _operation.Coalitions.Length; c++)
+        {
+            _coalitionTickets[c] = _operation.Coalitions[c].InitialTickets;
+            _coalitionSupplyElasticity[c] = 1.0;
+        }
         _sectors = new SectorControlState[_operation.Sectors.Length];
         for (int s = 0; s < _operation.Sectors.Length; s++)
         {
@@ -724,7 +1137,8 @@ public sealed class OnlineMissionDirector
             {
                 Id = d.Id, Name = d.Name, OwnerCoalitionIndex = oIdx,
                 OwnerCoalitionId = oIdx >= 0 ? _operation.Coalitions[oIdx].Id : string.Empty,
-                CaptureProgress = oIdx >= 0 ? 100.0 : 0.0, Contested = d.Contested, Lat = d.Lat, Lon = d.Lon, RadiusKm = d.RadiusKm,
+                CaptureProgress = oIdx >= 0 ? 100.0 : 0.0, GarrisonStrengthPercent = 100.0,
+                Contested = d.Contested, Lat = d.Lat, Lon = d.Lon, RadiusKm = d.RadiusKm,
             };
         }
         _targets = new StaticTargetState[_operation.StaticTargets.Length];
@@ -741,6 +1155,9 @@ public sealed class OnlineMissionDirector
                 TicketValue = d.TicketValue, Health = 1.0, TicketsDrained = 0.0, Destroyed = false,
             };
         }
+        _cycleNumber = 1;
+        _currentMissionDate = _operation.MissionDate;
+        _currentWeatherSeed = _operation.Weather.SemiDynamicSeed;
         _dynamicTaskCount = 0; _elapsedSeconds = 0.0; _durationSeconds = _operation.DurationSeconds;
         _inDebrief = _rotationPending = false; _debriefRemainingSeconds = 0.0;
         _victoryReason = VictoryReason.None; _winnerCoalitionIndex = -1; _winnerCoalitionId = string.Empty;
