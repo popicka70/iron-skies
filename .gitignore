@@ -63,6 +63,9 @@ reference-photos
 # Generated world-structures bundles (ODbL derivative, built locally, spec 0009)
 game/assets/terrain/*/structures
 
+# Downloaded OSM tiles of the tracked regions (ODbL, input of the structures build)
+game/assets/terrain/*/osm
+
 # Generated regional road/rail traffic sidecars (built locally from structures, spec 0072)
 game/assets/terrain/*/traffic
 
