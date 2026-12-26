@@ -63,6 +63,14 @@
             -0.14
           ],
           "halfAngle": 10
+        },
+        {
+          "direction": [
+            -0.723,
+            0.0,
+            0.691
+          ],
+          "halfAngle": 41.7
         }
       ],
       "source": "Ilyushin Il-2M3 Technical Description (1944): VUB-3 rear gunner semi-turret with 1x 12.7 mm Berezin UBT, 150-round belt, aft upper hemisphere arc with vertical fin cutout."

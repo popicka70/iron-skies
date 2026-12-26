@@ -50,7 +50,7 @@ Measured defects from the codebase, historical, and live GPU visual audits (`bf1
 
 | Mount | `crewMemberId` | Weapon (`count`) | MV / RPM / Disp (`beltId`) | Ammo (rpg) & `feedKind` | Pivot Body (m) | Az / El (deg) | Slew | `sightKind` | Occlusion Cones |
 |---|---|---|---|---|---|---|---|---|---|
-| `rear` | `crew_gunner` | `MG 81Z` (`2`, `±0.055`) | `760 / 1600 / 0.0050` (`lw-mg81-def`) | `850` (`"belt"`, `1700` total, `isOpenSlipstream: true`) | `[-0.56, 0.0, -0.90]` | `[110, 250]` / `[-12, 80]` | `75/65` | `RingAndBead` (*VE 42*) | `[1,0,0]` `35°`, `[-0.948,-0.317,-0.02]` `8°`, `[-0.948,0.317,-0.02]` `8°` |
+| `rear` | `crew_gunner` | `MG 81Z` (`2`, `±0.055`) | `760 / 1600 / 0.0050` (`lw-mg81-def`) | `850` (`"belt"`, `1700` total, `isOpenSlipstream: true`) | `[-0.56, 0.0, -0.90]` | `[110, 250]` / `[-12, 80]` | `75/65` | `RingAndBead` (*VE 42*) | `[1,0,0]` `35°`, `[-0.948,-0.317,-0.02]` `8°`, `[-0.948,0.317,-0.02]` `8°`; own fuselage, flaps and direction-finding loop: spec 0119, values in `gunners.json` |
 
 Crew manifest (`game/assets/aircraft/bf110-g4/crew.json`, `3` stations / `3` crewmen):
 - `pilot` (`Pilot`, `crew_pilot`, `RequiresLeavingPilotSeat: false`) — retains `Revi 16B` dive sight (`bombing.json` unchanged).
