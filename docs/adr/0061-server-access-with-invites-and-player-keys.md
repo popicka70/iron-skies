@@ -1,6 +1,7 @@
 # ADR-0061: Server access with invite links and player keys
 
-- **Status:** Proposed
+- **Status:** Proposed, on hold (owner, 2026-12-26): too complicated as written. The shared password stays for now.
+  Find a simpler design with the owner before any implementation.
 - **Date:** 2026-12-26
 - **Area:** multiplayer, launcher, deployment, security
 - **Related:** [ADR-0004](0004-networking.md), [ADR-0005](0005-licensing-and-costs.md),
