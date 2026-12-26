@@ -753,7 +753,9 @@ public sealed partial class NetworkServer
         foreach ((long peerId, ServerPlayer human) in _players)
         {
             if (human.Sim.Destroyed || human.Sim.Health <= 0.0) continue;
-            if (_onlineDirector.Planeset.GetPeerCoalitionIndex(peerId) == ai.CoalitionIndex) continue;
+            int humanCol = _onlineDirector.Planeset.GetPeerCoalitionIndex(peerId);
+            if (humanCol == ai.CoalitionIndex) continue;
+            if (IsHumanProtectedOnFriendlyAirfield(human, humanCol)) continue;
             double dSq = (Position(human) - myPos).LengthSquared;
             if (dSq < bestDistSq) { bestDistSq = dSq; ai.ActiveEnemyId = human.Id; ai.ActiveEnemyIsHuman = true; }
         }

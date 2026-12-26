@@ -78,11 +78,11 @@ controls so players build lasting cross-session career records across all theatr
          (`1013`–`1019`) for El Alamein (1942), Kursk/Belgorod (1943), and Ardennes (1944) to
          `strategic_facilities.json` and `aaa_sites.json`, registered in `docs/assets-and-licensing.md`.
 2. [x] **Author remaining 5 operations + default playlist (`game/assets/online_operations/`):**
-       - `battle-of-britain-1940.json` (`1940-08-15`, `08-postfront-convective-streets`, 10 airfields, 11 targets).
+       - `battle-of-britain-1940.json` (`1940-08-15`, `clear-summer`, 10 airfields, 11 targets).
        - `el-alamein-1942.json` (`1942-10-23`, `desert-clear`, 8 airfields, 10 targets).
        - `kursk-belgorod-1943.json` (`1943-07-10`, `07-fair-cumulus-cloud-streets`, 10 airfields, 10 targets).
-       - `ardennes-winter-1944.json` (`1944-12-20`, `12-continental-freezing-fog`, 10 airfields, 10 targets).
-       - `defense-of-the-reich-1945.json` (`1945-03-15`, `03-continental-spring-high`, 10 airfields, 14 targets).
+       - `ardennes-winter-1944.json` (`1944-12-20`, `12-tyrrhenian-winter-cyclone`, 10 airfields, 10 targets).
+       - `defense-of-the-reich-1945.json` (`1945-03-15`, `03-alpine-pyrenees-wave-deck`, 10 airfields, 14 targets).
        - `default-playlist.json` ordering all 6 operations cleanly (`loop: true`).
 3. [x] **Automated operation validator (`tools/check_online_operations.py` + `tests/python/test_online_operations.py`):**
        - Validates JSON schema, AO bounds, `MissionDate` airfield/facility/AAA activity, aircraft &

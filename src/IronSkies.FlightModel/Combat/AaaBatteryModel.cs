@@ -230,10 +230,28 @@ public sealed class AaaBatteryModel
     }
 
     public ushort GetSiteId(int siteIndex) => _sites[siteIndex].SiteId;
+    public AaaFaction GetSiteFaction(int siteIndex) => _sites[siteIndex].Faction;
     public ushort GetSiteRevision(int siteIndex) => _sites[siteIndex].Revision;
     public bool IsSiteDirty(int siteIndex) => _sites[siteIndex].Dirty;
     public void ClearSiteDirty(int siteIndex) => _sites[siteIndex].Dirty = false;
     public bool IsSiteAlerted(int siteIndex) => _sites[siteIndex].SectorAlert;
+
+    /// <summary>
+    /// Updates a site's active faction (e.g. after a dynamic campaign sector capture).
+    /// Zero allocations; bumps revision and marks dirty only when the faction changes.
+    /// </summary>
+    public bool SetSiteFaction(int siteIndex, AaaFaction faction)
+    {
+        if ((uint)siteIndex >= (uint)_sites.Length || _sites[siteIndex].Faction == faction)
+        {
+            return false;
+        }
+
+        _sites[siteIndex].Faction = faction;
+        _sites[siteIndex].Revision++;
+        _sites[siteIndex].Dirty = true;
+        return true;
+    }
 
     public AaaUnitState GetUnitState(int siteIndex, int unitIndex)
     {

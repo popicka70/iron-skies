@@ -145,6 +145,7 @@ public sealed partial class NetworkServer
                     _lwAaaSiteElevations[i] = elev;
                 }
                 _lwAaa = new AaaBatteryModel(_lwAaaSites, _lwAaaOrigins, catalogs.Aaa);
+                SyncOnlineAaaSiteFactions();
             }
 
             var activeFacilities = new List<StrategicFacilitySpec>();
@@ -461,6 +462,7 @@ public sealed partial class NetworkServer
 
         _lwPlayersScratch.Clear();
         int playerCount = 0;
+        int aaaTargetCount = 0;
         foreach ((long peerId, ServerPlayer player) in _players)
         {
             Vec3 localPos = Position(player);
@@ -486,7 +488,12 @@ public sealed partial class NetworkServer
                 _lwPlayerPeerIdsScratch[playerCount] = peerId;
                 _lwTrafficPosScratch[playerCount] = (localPos.X, localPos.Y);
                 _lwFocusScratch[playerCount] = new TrafficPlayerFocus(localPos.X, localPos.Y, localPos.Z);
-                _lwAaaTargetScratch[playerCount] = new AaaAircraftTarget((uint)playerCount, localPos, player.Sim.State.VelocityEnu, GetOnlineOpsAaaFaction(peerId));
+                if (!OnlineSpawnProtection.IsGroundedForAaa(
+                        ComputePlayerAglMeters(player), player.Sim.State.VelocityEnu.Length))
+                {
+                    _lwAaaTargetScratch[aaaTargetCount++] = new AaaAircraftTarget(
+                        (uint)playerCount, localPos, player.Sim.State.VelocityEnu, GetOnlineOpsAaaFaction(peerId));
+                }
                 _lwHazardPosScratch[playerCount] = localPos;
                 playerCount++;
             }
@@ -554,7 +561,7 @@ public sealed partial class NetworkServer
         // Step authoritative AAA and replicate dirty Channel 2 states + Channel 3 fire events.
         if (_lwAaa is not null && playerCount > 0)
         {
-            _lwAaa.Step(dt, _lwAaaTargetScratch.AsSpan(0, playerCount), 35.0, AiCloudSight(), Vec3.Zero);
+            _lwAaa.Step(dt, _lwAaaTargetScratch.AsSpan(0, aaaTargetCount), 35.0, AiCloudSight(), Vec3.Zero);
 
             int dmgCount = _lwAaa.DrainDamageEvents(_lwAaaDmgScratch);
             for (int i = 0; i < dmgCount; i++)
@@ -752,6 +759,25 @@ public sealed partial class NetworkServer
         byte[] copy = packet.ToArray();
         _multiplayer.SendBytes(copy, (int)peerId, MultiplayerPeer.TransferModeEnum.Unreliable, LivingWorldChannel3);
         _bytesThisSecond += copy.Length;
+    }
+
+    private void SyncOnlineAaaSiteFactions()
+    {
+        if (_lwAaa is null || _onlineDirector is null || _lwAaaSites.Length == 0)
+        {
+            return;
+        }
+
+        OperationDefinition op = _onlineDirector.Operation;
+        ReadOnlySpan<SectorControlState> sectors = _onlineDirector.Sectors;
+        CoalitionPlaneset planeset = _onlineDirector.Planeset;
+        for (int i = 0; i < _lwAaaSites.Length; i++)
+        {
+            AaaSiteSpec spec = _lwAaaSites[i];
+            AaaFaction liveFaction = OnlineSpawnProtection.ResolveOnlineAaaSiteFaction(
+                op, sectors, planeset, spec.Id, spec.Latitude, spec.Longitude, spec.Faction);
+            _lwAaa.SetSiteFaction(i, liveFaction);
+        }
     }
 
     private void BroadcastLivingWorldBytes(

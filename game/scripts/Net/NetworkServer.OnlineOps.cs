@@ -204,8 +204,8 @@ public sealed partial class NetworkServer
 
         SendSessionWeatherAndTime(peerId);
         SendDestructionCompatToPeer(peerId);
-        OnOidcPlayerJoined(peerId);
         SendOnlineOpsSnapshotToPeer(peerId);
+        OnOidcPlayerJoined(peerId);
 
         _registryReporter?.UpdateState(TotalConnectedPlayerCount, EffectiveWhitelistEnabled);
         GD.Print($"[online-ops] peer={peerId} ready_room callsign={callsign}");
@@ -391,12 +391,15 @@ public sealed partial class NetworkServer
         };
 
         _relevanceScheduler.ResetPeer(playerId);
-        foreach (ServerPlayer other in _players.Values)
+        foreach ((long otherPeerId, ServerPlayer other) in _players)
         {
             AttachTarget(player, other);
             AttachTarget(other, player);
-            player.Gunner?.AddTarget(player.Targets[other.Id]);
-            other.Gunner?.AddTarget(other.Targets[player.Id]);
+            if (!IsSameOnlineCoalition(peerId, otherPeerId))
+            {
+                player.Gunner?.AddTarget(player.Targets[other.Id]);
+                other.Gunner?.AddTarget(other.Targets[player.Id]);
+            }
         }
 
         _players[peerId] = player;
@@ -632,6 +635,31 @@ public sealed partial class NetworkServer
     }
 
     private void RotateOnlineOperation() => RotateOnlineOperationFromPlaylist();
+
+    private AirfieldCatalog RefreshAirfieldsForMissionDate(MissionDate date)
+    {
+        TerrainOrigin origin = GlobeOrigin ?? DefaultWeatherOrigin;
+        AirfieldCatalog dateFilteredCatalog = Airfield.LoadCatalog().FilterForDate(date);
+        AirfieldPlacementSpec[] resolvedAirfields = dateFilteredCatalog.ResolveAll(origin.Easting, origin.Northing);
+        Airfield.RegisterCatalog(resolvedAirfields, dateFilteredCatalog);
+        (_map as AirfieldSurface)?.ReplaceAirfields(resolvedAirfields);
+        _aiSharedGlobeGround = null;
+        _structureObstacles?.InvalidateLoadedCells();
+        if (OnlineOpsConfig is not null)
+        {
+            OnlineOpsConfig = OnlineOpsConfig with { AirfieldCatalog = dateFilteredCatalog };
+        }
+
+        return dateFilteredCatalog;
+    }
+
+    private bool IsSameOnlineCoalition(long peerA, long peerB)
+    {
+        if (_onlineDirector is null) return false;
+        int colA = _onlineDirector.Planeset.GetPeerCoalitionIndex(peerA);
+        int colB = _onlineDirector.Planeset.GetPeerCoalitionIndex(peerB);
+        return colA >= 0 && colA == colB;
+    }
 
     private AaaFaction GetOnlineOpsAaaFaction(long peerId)
     {
