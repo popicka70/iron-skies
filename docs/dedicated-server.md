@@ -122,7 +122,8 @@ The image runs as an unprivileged user (UID/GID `1654`) with a read-only root fi
 writable data directory (`${IRON_SKIES_DATA_DIR:-./data}:/data`, created `0700` by `setup.sh`)
 for persistent OIDC roles, allowlists, bans, and audit logs (`/data/oidc-access.json`). It
 reads `IRON_SKIES_MODE` (`globe` or `flat`), `_PORT`, `_NAME`, `_PASSWORD`, `_WEATHER`,
-`_AUTH`, `_OIDC_ISSUER`, `_OIDC_CLIENT_ID`, `_OWNER`, `_ACCESS_FILE`, and `_DATA_DIR`; other
+`_AUTH`, `_OIDC_ISSUER`, `_OIDC_CLIENT_ID`, `_OWNER`, `_ACCESS_FILE`, `_DATA_DIR`,
+`_OPERATION`, `_OPERATION_PLAYLIST`, and `_OPERATIONS_DIR`; other
 server flags go after the image name. Use the host network: Docker's published ports bypass
 `ufw`. LAN discovery is off in the container.
 
@@ -202,12 +203,43 @@ needs no SSH access:
    promote or demote `Admin` moderators. Every change persists atomically to `/data` across
    container restarts.
 
+## Online Theatre Operations ([ADR-0063](adr/0063-online-server-gameplay-content.md))
+
+Leave `IRON_SKIES_OPERATION` empty (and omit `--operation`) to run the legacy M0 free-flight
+sandbox. Set `IRON_SKIES_OPERATION` or `--operation` to enable **Theatre Operations** mode with
+the in-server Ready Room, airfield-tiered planesets, reserved apron/runway/air-gate slots, static
+objectives, victory tickets, and RTB sortie debriefs
+([Spec 0127](specs/0127-online-theatre-operations-and-ready-room.md)):
+
+- `--operation <id-or-path>` / `IRON_SKIES_OPERATION`: operation ID bundled in
+  `game/assets/online_operations/` (e.g. `normandy-breakout-1944`) or explicit JSON path.
+  Invalid operation IDs fail closed with non-zero exit status before binding the game port.
+- `--operation-playlist <path>` / `IRON_SKIES_OPERATION_PLAYLIST`: optional JSON playlist file
+  for automatic rotation after mission victory or clock expiry.
+- `--operations-dir <dir>` / `IRON_SKIES_OPERATIONS_DIR`: optional operator drop-in directory
+  for custom operation JSON files (e.g. `/data/operations`).
+- `--coalition-balance <n>` (default `3`, `0` disables) and `--side-switch-cooldown-s <n>`
+  (default `900`, keyed by OIDC `iss|sub` or peer).
+
+Example `deploy/server/.env` enabling *Normandy Breakout (1944-06-20)*:
+
+```env
+IRON_SKIES_MODE=globe
+IRON_SKIES_OPERATION=normandy-breakout-1944
+IRON_SKIES_OPERATIONS_DIR=/data/operations
+```
+
+Validate custom operation JSON files with `python3 tools/check_online_operations.py` and verify
+end-to-end server/client Ready Room and sortie flows with `./tools/net_online_ops_test.sh 7861`.
+
 ## Configuration
 
 - Port: `--port <n>` (default 7777).
 - Name: `--name <text>` (shown in the LAN browser).
 - Auth mode: `--auth <open|password|oidc|oidc-whitelist>` (and `--oidc-*` / `--access-file`).
 - Password: `--password <text>` (challenge/response; the browser marks it `[PW]`).
+- Operation mode: `--operation <id-or-path>`, `--operation-playlist <path>`,
+  `--operations-dir <dir>`, `--coalition-balance <n>`, `--side-switch-cooldown-s <n>`.
 - Discovery: `--discovery-port <n>` (default 7778, `0` disables).
 - Player cap: 64.
 - Spawns: four named positions plus a circle for additional players.
