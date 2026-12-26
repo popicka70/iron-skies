@@ -42,6 +42,7 @@ Documentation is organized into four layers (`L0 -> L3`) by abstraction depth an
 | Document | Role |
 | --- | --- |
 | [`building.md`](building.md) | Build, export templates, packages, CI. |
+| [`RELEASE-NOTES-1.4.md`](RELEASE-NOTES-1.4.md) | Version 1.4 release notes and verification summary. |
 | [`RELEASE-NOTES-1.3.md`](RELEASE-NOTES-1.3.md) | Version 1.3 release notes and verification summary. |
 | [`RELEASE-NOTES-1.2.md`](RELEASE-NOTES-1.2.md) | Version 1.2 release notes and verification summary. |
 | [`RELEASE-NOTES-1.1.md`](RELEASE-NOTES-1.1.md) | Version 1.1 release notes and verification summary. |
