@@ -537,12 +537,18 @@ gate_timing() {  # unit tests with a time limit (WallClockCollection), with noth
 
 gate_python() {  # parallel python unit tests + fleet gun placement & crew station gates (Specs 0091, 0095-0108)
   local log="$1" rc=0 key
-  run_timed "$log" 600 bash -c 'python3 tools/run_python_tests.py && python3 tools/check_gun_placement.py && python3 tools/check_crew_stations.py --require-all' || rc=$?
+  # Every step runs, also after a failed one: a host with failing unit tests must still check the fleet.
+  run_timed "$log" 600 bash -c '
+    failed=""
+    python3 tools/run_python_tests.py || failed="$failed unit-tests"
+    python3 tools/check_gun_placement.py || failed="$failed gun-placement"
+    python3 tools/check_crew_stations.py --require-all || failed="$failed crew-stations"
+    [ -z "$failed" ] || { echo "FAILED STEPS:$failed"; exit 1; }' || rc=$?
   key="$(last_match "$log" 'Ran [0-9]+ tests')"
   if [ "$rc" -eq 0 ]; then
     finish PASS "${key:-ok}"
   else
-    finish FAIL "exit=$rc ${key:-no summary}"
+    finish FAIL "exit=$rc ${key:-no summary} $(last_match "$log" 'FAILED STEPS:.*')"
   fi
 }
 

@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-25
+updated: 2026-12-26
 covers:
   - "tools/workflow/**"
   - ".claude/**"
@@ -64,16 +64,36 @@ way is impossible). Text that did not help is not rewritten, it moves up.
 - **Multi-host transcripts and secondary-host gate mismatches.** The primary Fedora host holds Claude Code transcripts,
   while a secondary Debian 13 build host holds Antigravity transcripts; `retro.py finish` preserves distinct `(date, days)`
   entries in `scorecard.json`, and `due_reason()` falls back to the latest scorecard date when local cache has no
-  `finished` timestamp. On Debian 13, `python` gate runs fail on 4 pre-existing host-environment tests
-  (`test_structures_fixture.py` GEOS/Shapely 2.1.0 digest vs Fedora reference, and `test_youtube_kit.py` missing
-  `rsvg-convert`/`cairosvg` despite `gi.repository.Rsvg` being installed); never alter goldens to mask host drift.
+  `finished` timestamp. On Debian 13 the `python` check always fails on 4 host tests: `test_structures_fixture.py`
+  (`..._without_the_r04_tables`, `..._without_fill`: GEOS digest vs Fedora reference) and `test_youtube_kit.py`
+  (`..._with_synthetic_backdrop`, `..._deterministic_fallback`: no `rsvg-convert`/`cairosvg`). Never alter goldens to
+  mask host drift.
+- **A red gate is red, also when only those 4 tests fail.** The authority to merge covers `GATE PASSED` only: open the
+  pull request, name the failed tests in it, report, and leave the merge to the owner. Do not try the merge "to see";
+  it is denied. Compare the names each time, because a new failure hides behind the known ones.
 - **Inline Python scripts:** use `python3 - <<'PY' ... PY` heredocs instead of `python3 -c '...'` with `\"` inside
   f-string `{...}` (guarded by `inline-python-quote-escape`).
+
+## Open Proposals
+
+The loop may not do these alone. Remove an entry when it is decided or done.
+
+- **Host failures of the `python` check** (red in every one of the last 16 gates on Debian 13). Recommended: remove
+  the causes, so that green stays the only merge rule. (a) An `Rsvg` + `cairo` fallback in `gen_youtube_branding.py`:
+  tried, both tests pass unchanged. (b) For the GEOS digests: a reference per GEOS version, or a skip that prints its
+  reason on another version. Alternative: `AGENTS.md` names the 4 tests as accepted on this host.
+- **`godot-owner-profile` stops a correct command:** `source tools/lib/godot_profile.sh && isolate_godot_profile <name>
+  && godot ...` sets an absolute profile, but the guard cannot see it. Letting it pass loosens a guard.
+- **Allocation tests that fail in a busy gate and pass in the next:** `TrainConsistSim_LoopShuttleReversesInPlaceZeroAlloc`
+  (2 gates, one measurement after one warm-up step) and `Buffet_DoesNotAllocate` (1 gate, although `AllocationProbe`
+  repeats it). To try: run them alone, as the `timing` check does for tests with a time limit. Never raise the 0 bytes.
 
 ## Key Entry Points
 
 - Jobs: `tools/workflow/jobs.py` (`start`, `adopt`, `wait`, `status`, `stop`), by PID, survives the session.
 - State: `tools/workflow/status.py [--remote]`: running, merged, rebuilt. Use it for reports and handovers.
+- Worktree of the desktop app (`.claude/worktrees/`): the session start names what it lacks, `tools/new_worktree.sh --here`
+  adds it (LFS files, terrain links, import cache).
 - Closed loop: `tools/workflow/loop.py`, definitions in `tools/workflow/loops/`, skill `closed-loop`.
 - Local state: `~/.cache/iron-skies/workflow/` (notes, loop runs) and `~/.cache/iron-skies/jobs/`.
 - Hooks: `.claude/settings.json` (Claude Code) and `.agents/hooks.json` (Antigravity) -> `tools/workflow/hook.py`.
