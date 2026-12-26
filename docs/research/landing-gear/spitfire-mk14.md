@@ -52,6 +52,10 @@ difference to the Mk IX and IIa is the **retractable tail wheel**. Details share
 - The XIV and the IX look alike from the side; **only the tail wheel behaviour differs** (IX fixed, XIV retractable).
 - The XIV radiator housings under the wings (larger than the IX's, from memory) sit close to the leg: check clearance of the stowed wheel.
 
+## Corrections while building
+- **Phase 3:** stowed wheel partly exposed as on the Mk IX (assumed the same leg and door). The old tail wheel sat under the rudder, it is now at its place
+  and folds forward behind two doors.
+
 ## Sources
 - [S1] AAIB Bulletin 6/2019 Spitfire T IX (jacks, pins): https://assets.publishing.service.gov.uk/media/5f467defd3bf7f5d8cf6ae9f/Spitfire_Mk_T_IX__Modified__G-CTIX_06-19.pdf
 - [S3] Wikipedia Supermarine Spitfire (Griffon-powered variants) and the main page: https://en.wikipedia.org/wiki/Supermarine_Spitfire_(Griffon-powered_variants) , https://en.wikipedia.org/wiki/Supermarine_Spitfire

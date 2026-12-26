@@ -65,6 +65,10 @@ geometry in detail; that part is partly reasoning (marked).
 - Do not copy the three-view's big tyre. Repo 0.68 m is about 10 percent too big (low-medium confidence).
 - The V brace is attached **to the wing underside near the fuselage** [S5]: its fold must not cut through the wheel bay roof.
 
+## Corrections while building
+- **Phase 3:** the fairing plate is about 0.77 m wide at the bottom (side photo of LF738), not 0.25 m; it covers the outboard half of the wheel, the inboard half
+  stays open. The ends of the brace on the airframe and the exact shape of the belly opening are estimates.
+
 ## Sources
 - [S1] AAIB Hurricane IIB G-HHII 03/12: https://assets.publishing.service.gov.uk/media/5422fae9e5274a13140007a9/Hawker_Hurricane_IIB_G-HHII_03-12.pdf
 - [S3] Wikipedia Hawker Hurricane (undercarriage text): https://en.wikipedia.org/wiki/Hawker_Hurricane

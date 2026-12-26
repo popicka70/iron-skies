@@ -68,6 +68,21 @@ object = "ExteriorDark"
 box = [x0, x1, y0, y1, z0, z1]
 materials = ["dark"]                  # optional
 
+[[reshape]]                           # an airframe without room for the real wheel: move the rings of a lofted nacelle
+name = "nacelle"
+x = 2.85                              # centre line of the nacelle, both sides
+old = [[y, centre_z, half_width, half_height], ...]   # rings as the builder made them; only vertices on them move
+new = [[...], ...]                    # the same number of rings, from a drawing
+
+[[move]]                              # skin that was cut off with a panel it does not belong to
+object = "ExtCap_waist_l_skin"
+to = "ExteriorStatic"
+box = [x0, x1, y0, y1, z0, z1]        # |x|
+
+[[slot]]                              # gap in parts that run through the nacelle
+objects = ["FlapL", "FlapR"]
+x = [2.38, 3.32]                      # |x|
+
 [main]
 retracts = true
 pivot = [x, y, z]                     # trunnion
@@ -127,7 +142,7 @@ two halves on the centre line (draw the starboard one). Outlines of doors that m
 | `poke`, `side` | 0 | Points of the gear that come out of the top of the wing or nacelle, or out of the side of the fuselage |
 | `clash_wheel`, `clash_leg` | 0, 6 | Wheel or leg cuts the skin away from the trunnion |
 | `clash_door` | 10 | Wheel or leg goes through a door |
-| `bay_out` | 10 | Points of a well that hang below the closed skin and doors: give the well a `range` |
+| `bay_out` | 250 | Points of a well that hang below the closed skin and doors: give the well a `range`. Seams inside an open bay count too (C-47 91, Hs 129 206, both checked by eye), so look at the place with `--view below 1 --at X Y Z WIDTH` |
 | `hollow_cm2` | 150 | Area you can look through, because the game does not draw the back of a face |
 | `exposed` | reference | Share of the wheel that is seen from below with the gear up |
 | `open_cm2` | 150 | Open well with the gear up, when the reference says flush |
@@ -144,6 +159,12 @@ two halves on the centre line (draw the starboard one). Outlines of doors that m
   stowed `b`.
 - Scenes without a `chrome` or `dark` material need them in `[materials]`.
 - `gear_probe.py` knows the usual names of old wheels only; without a match it centres on the contact point.
+
+- A `well` under `[main]` that touches the centre line gets a wall in the middle. Give the main wells `liner = false` and draw the whole lining as one
+  outline under `[third]`, 6 mm larger (Hurricane).
+- `[[clean]]` selects by the centre of a face: long faces of an old well need several boxes.
+- The audit does not see a wheel that cuts the wall of its well. Look at a view from above too.
+- An airframe can be wrong too (B-25 nacelle 1.4 m too short). Compare it with a drawing before you bend the gear to fit.
 
 ### A wheel that lies flat in a wing (learned on the P-51D)
 1. Put strut, fork and wheel where a photo shows them. A strut beside the wheel needs twice the depth of a strut above it.

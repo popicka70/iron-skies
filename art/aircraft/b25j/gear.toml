@@ -1,0 +1,105 @@
+base = "87e622431c86e58b996b601e537f878358d9d05931abe50a9a5c46506de1525a"
+base_size = 14568745
+remove = ["ExteriorWheelWell"]
+
+# The nacelle of the model ended 4.45 m behind the propeller hub and its belly rose 0.5 m on the way. On the three-view (20.6 m span = 2353 px) it
+# ends 5.8-5.95 m behind the hub; on the side photo of 44-31181 it is as deep as the tyre (1.19 m) where the wheel is stowed. [[reshape]] corrects it.
+# Places: three-view and side photo of 44-31181 (scale: main tyre 1.19 m): main axle 2.95-3.07 m behind the propeller hub, track 5.95 m,
+# nose axle 1.6-1.8 m behind the tip of the nose.
+
+[[reshape]]
+name = "nacelle"
+x = 2.85
+old = [[0.46, 0.2043, 0.635, 0.6032], [-0.19, 0.2695, 0.57, 0.5415], [-0.84, 0.3348, 0.48, 0.456], [-1.44, 0.3847, 0.38, 0.361], [-1.94, 0.4118, 0.26, 0.247], [-2.21, 0.4188, 0.14, 0.133], [-2.37, 0.42, 0.03, 0.0285]]
+new = [[0.46, 0.095, 0.655, 0.695], [-0.19, 0.035, 0.645, 0.725], [-0.95, -0.02, 0.62, 0.73], [-1.85, -0.06, 0.575, 0.71], [-2.65, -0.09, 0.5, 0.65], [-3.3, -0.095, 0.35, 0.425], [-3.82, -0.08, 0.04, 0.04]]
+
+# The tails of the nacelles were cut off with the panels of the waist windows, so they vanished for a waist gunner.
+[[move]]
+object = "ExtCap_waist_l_skin"
+to = "ExteriorStatic"
+box = [2.0, 3.7, -4.2, 1.0, -1.0, 1.2]
+[[move]]
+object = "ExtCap_waist_r_skin"
+to = "ExteriorStatic"
+box = [2.0, 3.7, -4.2, 1.0, -1.0, 1.2]
+
+# The flaps are split by the nacelle.
+[[slot]]
+objects = ["FlapL", "FlapR"]
+x = [2.38, 3.32]
+
+[materials]
+dark = [0.05, 0.05, 0.05]
+
+# frames of the old wells
+[[clean]]
+object = "ExteriorExhaustBore"
+box = [2.60, 3.15, -0.62, 0.16, -0.21, -0.11]
+[[clean]]
+object = "ExteriorExhaustBore"
+box = [0.0, 0.18, 3.74, 4.40, -0.80, -0.68]
+# The loop aerial stood in the nose well; the photo has it behind the well (see [third] part "lathe").
+[[clean]]
+object = "ExteriorStatic"
+box = [0.0, 0.20, 2.20, 2.80, -1.20, -0.935]
+
+[[heal]]
+name = "belly under the loop aerial"
+mirror = false
+outline = [[-0.33, 1.90], [0.33, 1.90], [0.33, 3.00], [-0.33, 3.00]]
+donor = [0.0, -1.2]
+step = 0.09
+
+[main]
+# Straight aft. The leg stands on the inboard side of the wheel.
+pivot = [2.68, -0.78, -0.12]
+wheel = [2.96, -0.85, -1.70]
+stowed = [2.88, -2.36, -0.115]
+stowed_axle = [1, 0, 0]
+window = [0.12, 0.86]
+node = [{ name = "GearOleo", pivot = [2.68, -0.83, -1.20], dir = [0, 0.042, 0.999], oleo = 0.25 }]
+tyre = { dia = 1.19, width = 0.38, rim = 0.52, style = "spokes:10", tread = "ribs", seg = 28 }
+part = [
+  { kind = "oleo", low_on = "GearOleo", a = [2.68, -0.78, -0.12], b = [2.68, -0.85, -1.70], r = 0.075, stroke = 0.25, split = 0.60 },
+  { kind = "tube", on = "GearOleo", a = [2.63, -0.85, -1.70], b = [2.94, -0.85, -1.70], r = 0.050 },
+  { kind = "tube", a = [2.55, -0.78, -0.12], b = [2.81, -0.78, -0.12], r = 0.055 },
+]
+link = [
+  { name = "GearDrag", kind = "slide", a = [2.68, 0.25, -0.28], b = [2.68, -0.80, -0.62], r = 0.032 },
+  { name = "GearScissor", kind = "fold", from = "GearMain", on = "GearOleo", a = [2.68, -0.75, -1.02], b = [2.68, -0.78, -1.62], knee = [2.68, -0.52, -1.32], bend = [0, 1, 0], width = 0.10, r = 0.015 },
+]
+well = [
+  { outline = [[2.53, -1.70], [3.15, -1.70], [3.15, 0.40], [2.56, 0.40], [2.53, -1.00]], depth = 0.62, ribs = 0.35 },
+  { outline = [[2.53, -3.10], [3.15, -3.10], [3.15, -1.70], [2.53, -1.70]], depth = 1.23, ribs = 0.35 },
+]
+# Side photo of 44-31181: one long door hangs in front of the leg, the rear doors are shut again.
+door = [
+  { name = "GearDoorIn", outline = [[2.53, -3.10], [2.85, -3.10], [2.85, -1.00], [2.53, -1.00]], hinge = [[2.53, -3.00], [2.53, -1.05]], open = 90, thickness = 0.010, shut_when_down = true },
+  { name = "GearDoorOut", outline = [[2.85, -3.10], [3.15, -3.10], [3.15, -1.00], [2.85, -1.00]], hinge = [[3.15, -3.00], [3.15, -1.05]], open = 90, thickness = 0.010, shut_when_down = true },
+  { name = "GearLegDoor", outline = [[2.53, -1.00], [3.15, -1.00], [3.15, 0.40], [2.56, 0.40]], hinge = [[2.56, -0.95], [2.56, 0.35]], open = 95, thickness = 0.010 },
+]
+
+[third]
+# Straight aft under the flight deck; one fork arm on the starboard side.
+pivot = [0, 3.58, -0.74]
+wheel = [0, 3.95, -1.915]
+stowed = [0, 2.39, -0.42]
+window = [0.12, 0.86]
+tyre = { dia = 0.76, width = 0.26, rim = 0.36, style = "spokes:8", tread = "smooth", seg = 24 }
+node = [{ name = "GearNoseOleo", pivot = [0, 3.80, -1.439], dir = [0, -0.300, 0.954], oleo = 0.20 }]
+part = [
+  { kind = "oleo", low_on = "GearNoseOleo", a = [0, 3.58, -0.74], b = [0, 3.816, -1.49], r = 0.052, stroke = 0.20, split = 0.60 },
+  { kind = "fork", on = "GearNoseOleo", a = [0, 3.812, -1.478], b = [0, 3.95, -1.915], gap = 0.275, r = 0.030, sides = "out" },
+  { kind = "tube", a = [-0.15, 3.58, -0.74], b = [0.15, 3.58, -0.74], r = 0.042 },
+  { kind = "lathe", on = "airframe", mat = "dark", centre = [0, 1.62, -1.03], axis = [0, 1, 0], profile = [[0.0, -0.26], [0.05, -0.20], [0.09, -0.06], [0.10, 0.06], [0.08, 0.16], [0.0, 0.22]] },
+]
+link = [
+  { name = "GearNoseDrag", kind = "fold", a = [0, 2.80, -0.62], b = [0, 3.72, -1.185], bend = [0, 0, 1], width = 0.16, r = 0.020 },
+]
+# The well lies a little to starboard of the centre line, round the fork arm.
+well = [{ outline = [[-0.17, 1.96], [0.26, 1.96], [0.26, 3.68], [-0.17, 3.68]], depth = 0.95, ribs = 0.40 }]
+door = [
+  { name = "GearNoseDoorR", outline = [[0.045, 1.96], [0.26, 1.96], [0.26, 2.90], [0.045, 2.90]], hinge = [[0.26, 2.00], [0.26, 2.86]], open = 95, thickness = 0.008, shut_when_down = true },
+  { name = "GearNoseDoorL", outline = [[-0.17, 1.96], [0.045, 1.96], [0.045, 2.90], [-0.17, 2.90]], hinge = [[-0.17, 2.00], [-0.17, 2.86]], open = 95, thickness = 0.008, shut_when_down = true },
+  { name = "GearNoseLegDoor", outline = [[-0.17, 2.90], [0.26, 2.90], [0.26, 3.68], [-0.17, 3.68]], hinge = [[0.26, 2.94], [0.26, 3.64]], open = 95, thickness = 0.008 },
+]

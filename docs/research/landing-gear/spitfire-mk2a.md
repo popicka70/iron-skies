@@ -73,6 +73,9 @@ photos of the later (same-concept) legs [S6][S7]; the Mk IIa differences come fr
   leg under the wing [S6]. Check the swing path against the radiator fairing.
 - Early marks show the leg-position rods through the upper wing; later marks (C wing) do not [S3][S4].
 
+## Corrections while building
+- **Phase 3:** the fuselage of our model is 0.35-0.45 m short at the tail, so the wheelbase is 5.82 m.
+
 ## Sources
 - [S1] AAIB Bulletin 6/2019, Spitfire T IX G-CTIX (describes jacks on firewall, pins, emergency gas):
   https://assets.publishing.service.gov.uk/media/5f467defd3bf7f5d8cf6ae9f/Spitfire_Mk_T_IX__Modified__G-CTIX_06-19.pdf

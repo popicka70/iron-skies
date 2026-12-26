@@ -1,0 +1,58 @@
+# Hurricane Mk IIb: one leg per side, inward and aft into one large opening in the belly in front of the radiator. The wheel
+# is inboard of the leg, the fairing plate on its outboard side; the inboard half of each tyre stays open when stowed.
+# Plate, brace and tail wheel are measured on the side photo of LF738 (Cosford; scale: tyre 0.62 m).
+base = "059e1c165af5c8f7a701ff199829ac6248389c3ba647acbc26285b64f3044f8d"
+base_size = 2661221
+
+[materials]
+wheel_well = [0.45, 0.50, 0.40]
+wheel_well_rib = [0.50, 0.55, 0.45]
+door_inner = [0.55, 0.58, 0.56]
+chrome = [0.75, 0.76, 0.78]
+dark = [0.05, 0.05, 0.055]
+
+[main]
+pivot = [1.34, 1.18, -0.44]
+wheel = [1.195, 1.24, -1.496]
+stowed = [0.345, 0.8, -0.365]
+axle = [1, 0, 0]
+stowed_axle = [0.03, 0, 1]
+window = [0.05, 0.95]
+node = [{ name = "GearOleo", pivot = [1.333, 1.22, -1.139], dir = [0.009, -0.057, 0.998], oleo = 0.14 }]
+tyre = { dia = 0.62, width = 0.19, rim = 0.33, style = "spokes:5", tread = "block", out = -1 }
+part = [
+  # cylinder, pintle, collars, piston, axle block and stub axle to the wheel on the inboard side
+  { kind = "tube", a = [1.34, 1.18, -0.44], b = [1.333, 1.22, -1.139], r = 0.045 },
+  { kind = "tube", a = [1.356, 1.104, -0.458], b = [1.324, 1.256, -0.422], r = 0.034 },
+  { kind = "tube", a = [1.337, 1.196, -0.73], b = [1.337, 1.199, -0.769], r = 0.051 },
+  { kind = "tube", a = [1.334, 1.217, -1.099], b = [1.333, 1.22, -1.139], r = 0.050 },
+  { kind = "tube", on = "GearOleo", mat = "chrome", a = [1.335, 1.211, -0.989], b = [1.331, 1.235, -1.408], r = 0.031 },
+  { kind = "tube", on = "GearOleo", a = [1.331, 1.234, -1.388], b = [1.33, 1.242, -1.531], r = 0.036 },
+  { kind = "tube", on = "GearOleo", a = [1.35, 1.24, -1.496], b = [1.25, 1.24, -1.496], r = 0.028 },
+  # brackets of the fairing plate, brake hose
+  { kind = "tube", a = [1.338, 1.222, -0.658], b = [1.383, 1.282, -0.655], r = 0.010 },
+  { kind = "tube", a = [1.336, 1.236, -0.898], b = [1.386, 1.336, -0.892], r = 0.010 },
+  { kind = "tube", a = [1.334, 1.249, -1.117], b = [1.389, 1.388, -1.109], r = 0.010 },
+  { kind = "hose", points = [[1.339, 1.136, -0.543], [1.334, 1.163, -1.102], [1.332, 1.151, -1.243], [1.331, 1.196, -1.421]], r = 0.005 },
+]
+link = [
+  { name = "GearBrace", kind = "fold", a = [0.87, 0.86, -0.44], b = [1.337, 1.153, -0.752], bend = [0, 0.5, 1], r = 0.017 },
+  { name = "GearJack", kind = "slide", a = [1.12, 1.24, -0.24], b = [1.339, 1.238, -0.587], r = 0.022 },
+  { name = "GearScissor", kind = "fold", from = "GearMain", on = "GearOleo", a = [1.334, 1.268, -1.106], b = [1.331, 1.269, -1.396], knee = [1.332, 1.351, -1.247], bend = [-0, 0.998, 0.057], width = 0.05, r = 0.007 },
+]
+well = [{ outline = [[0, 0.467], [0.3, 0.467], [0.48, 0.49], [0.625, 0.585], [0.74, 0.66], [0.87, 0.76], [1, 0.895], [1.13, 1.004], [1.356, 1.092], [1.289, 1.256], [0.874, 1.301], [0.4, 1.309], [0.259, 1.291], [0.189, 1.24], [0.1, 1.235], [0, 1.235]], depth = 0.40, range = [-0.66, -0.46], liner = false }]   # the lining is under [third]
+door = [{ name = "GearDoor", on = "GearMain", thickness = 0.006, range = [-0.66, -0.46], outline = [[1.356, 1.092], [1.289, 1.256], [0.874, 1.301], [0.4, 1.309], [0.259, 1.291], [0.189, 1.228], [0.235, 1.087], [0.355, 0.858], [0.496, 0.688], [0.609, 0.602], [0.69, 0.697], [0.726, 0.827], [0.813, 0.894], [1.13, 1.004]] }]
+
+[third]                               # fixed; a short leg out of the keel fairing, a trailing fork
+retracts = false
+# The lining of the main bay: one piece over the centre line. As two halves under [main] it gets a wall in the middle. Its outline is
+# 6 mm wider than the hole, so that the edge finds skin.
+well = [{ outline = [[0.3, 0.461], [0.482, 0.484], [0.628, 0.58], [0.744, 0.655], [0.874, 0.755], [1.004, 0.891], [1.133, 0.999], [1.364, 1.089], [1.293, 1.262], [0.874, 1.307], [0.4, 1.315], [0.257, 1.297], [0.187, 1.246], [0.1, 1.241], [-0.1, 1.241], [-0.187, 1.246], [-0.257, 1.297], [-0.4, 1.315], [-0.874, 1.307], [-1.293, 1.262], [-1.364, 1.089], [-1.133, 0.999], [-1.004, 0.891], [-0.874, 0.755], [-0.744, 0.655], [-0.628, 0.58], [-0.482, 0.484], [-0.3, 0.461]], depth = 0.40, range = [-0.66, -0.46] }]
+pivot = [0, -4.44, -0.44]
+wheel = [0, -4.665, -0.615]
+tyre = { dia = 0.26, width = 0.070, rim = 0.12, style = "disc" }
+part = [
+  { kind = "tube", a = [0, -4.475, -0.40], b = [0, -4.44, -0.545], r = [0.036, 0.030] },
+  { kind = "tube", a = [-0.044, -4.44, -0.545], b = [0.044, -4.44, -0.545], r = 0.020 },
+  { kind = "fork", a = [0, -4.45, -0.545], b = [0, -4.665, -0.615], gap = 0.084, r = 0.012 },
+]

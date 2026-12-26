@@ -55,3 +55,7 @@ url = "https://commons.wikimedia.org/wiki/Category:Douglas_C-47_Skytrain_in_the_
 id = "S4"
 title = "NASA Dryden C-47/R4D three-view line drawings EG-0016-01"
 url = "https://www1.dfrc.nasa.gov/Gallery/Graphics/C-47/Large/EG-0016-01.gif"
+
+# Higher limits for this aircraft. The nacelles of the model sit too far aft; the main wheel keeps its place in the nacelle.
+[accept]
+wheelbase_pct = 7.5

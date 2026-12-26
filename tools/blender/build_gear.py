@@ -667,6 +667,113 @@ def clean(spec: dict) -> None:
         delete_faces(o, gone)
 
 
+def reshape(spec: dict) -> None:
+    """Move the rings of a lofted body (a nacelle that is too short or too shallow for the real wheel) to their real places.
+
+    Only vertices that lie on an old ring move, on every object, so the paint and the damage caps follow.
+    """
+    for r in spec.get("reshape", ()):
+        cx = r["x"]
+        old, new = np.array(r["old"], float), np.array(r["new"], float)
+        if old.shape != new.shape or old.shape[1] != 4:
+            fail("reshape: old and new need the same number of rings [y, centre z, half width, half height]")
+        order = np.argsort(new[:, 0])
+        # The body does not end at the last ring in front: the slope there is that of the next one.
+        slope = [np.gradient(new[order, k], new[order, 0]) for k in (1, 2, 3)]
+        moved = 0
+        for o in bpy.data.objects:
+            if o.type != "MESH" or is_gear(o):
+                continue
+            m, back = o.matrix_world.copy(), o.matrix_world.inverted()
+            place: dict[int, Vector] = {}
+            for v in o.data.vertices:
+                p = m @ v.co
+                s = 1 if p.x > 0 else -1
+                for i, (y, cz, rx, rz) in enumerate(old):
+                    if abs(p.y - y) < .003 and abs(math.hypot((s * p.x - cx) / rx, (p.z - cz) / rz) - 1) < max(.02, .003 / rx):
+                        a, b = (s * p.x - cx) / rx, (p.z - cz) / rz
+                        k = int(np.where(order == i)[0][0])
+                        ny, nz, nx, nh = new[i]
+                        place[v.index] = Vector((a / nx * s, -(slope[0][k] * b / nh + slope[1][k] * a * a / nx + slope[2][k] * b * b / nh), b / nh)).normalized()
+                        v.co = back @ Vector((s * (cx + a * nx), ny, nz + b * nh))
+                        break
+            if not place:
+                continue
+            n = np.empty(len(o.data.loops) * 3, np.float32)
+            o.data.corner_normals.foreach_get("vector", n)
+            normals = [Vector(x) for x in n.reshape(-1, 3)]
+            turn = m.to_3x3().transposed()
+            caps = o.name.startswith("ExtCap")
+            for lp in o.data.loops:
+                if lp.vertex_index in place and not caps:
+                    normals[lp.index] = (turn @ place[lp.vertex_index]).normalized()
+            o.data.normals_split_custom_set(normals)
+            o.data.update()
+            moved += len(place)
+        print(f"[gear] reshape {r.get('name', '')}: {moved} vertices")
+        if not moved:
+            fail("reshape: no vertex lies on an old ring")
+
+
+def move(spec: dict) -> None:
+    """Give faces in a box to another object: skin that was cut off with a panel it does not belong to."""
+    for c in spec.get("move", ()):
+        o, to = bpy.data.objects.get(c["object"]), bpy.data.objects.get(c["to"])
+        if o is None or to is None:
+            fail(f"move: no object {c['object']} or {c['to']}")
+        lo, hi = c["box"][::2], c["box"][1::2]
+        inner = set()
+        for f in o.data.polygons:
+            p = o.matrix_world @ f.center
+            if all(a <= v <= b for a, v, b in zip(lo, (abs(p.x), p.y, p.z), hi)):
+                inner.add(f.index)
+        if not inner:
+            fail(f"move: no face of {o.name} in the box")
+        part = o.copy()
+        part.data = o.data.copy()
+        bpy.context.scene.collection.objects.link(part)
+        part.parent, part.matrix_world = None, o.matrix_world.copy()
+        delete_faces(part, {f.index for f in o.data.polygons} - inner)
+        delete_faces(o, inner)
+        bpy.context.view_layer.update()
+        bpy.ops.object.select_all(action="DESELECT")
+        for x in (part, to):
+            x.select_set(True)
+        bpy.context.view_layer.objects.active = to
+        bpy.ops.object.join()
+        print(f"[gear] move {c['object']} to {c['to']}: {len(inner)} faces")
+
+
+def slot(spec: dict) -> None:
+    """Cut a gap |x| = x0..x1 into parts that run through a nacelle, for example flaps, and close the two new ends."""
+    for c in spec.get("slot", ()):
+        x0, x1 = c["x"]
+        for name in c["objects"]:
+            o = bpy.data.objects.get(name)
+            if o is None:
+                fail(f"slot: no object {name}")
+            m = o.matrix_world
+            bm = bmesh.new()
+            bm.from_mesh(o.data)
+            bm.transform(m)
+            s = 1 if sum(v.co.x for v in bm.verts) > 0 else -1
+            for x in (x0, x1):
+                bmesh.ops.bisect_plane(bm, geom=[*bm.verts, *bm.edges, *bm.faces], plane_co=(s * x, 0, 0), plane_no=(1, 0, 0), dist=1e-5)
+            bmesh.ops.delete(bm, geom=[f for f in bm.faces if x0 < s * f.calc_center_median().x < x1], context="FACES")
+            ends = [e for e in bm.edges if e.is_boundary and any(all(abs(s * v.co.x - x) < 1e-4 for v in e.verts) for x in (x0, x1))]
+            bmesh.ops.holes_fill(bm, edges=ends, sides=0)
+            bm.normal_update()
+            for e in bm.edges:
+                e.smooth = len(e.link_faces) == 2 and e.calc_face_angle(3.2) < math.radians(35)
+            bm.transform(m.inverted())
+            bm.to_mesh(o.data)
+            bm.free()
+            if "custom_normal" in o.data.attributes:
+                o.data.attributes.remove(o.data.attributes["custom_normal"])
+            o.data.update()
+            print(f"[gear] slot in {name}: |x| {x0}..{x1}")
+
+
 def empty_bays() -> None:
     """Old struts, wells and boxes inside a new well go: every loose part whose faces lie in the volume of a well."""
     for o in bpy.data.objects:
@@ -713,6 +820,9 @@ def main() -> None:
     work.mkdir(parents=True, exist_ok=True)
     open_base(aircraft, spec, work / f"{aircraft}.blend")
     bpy.context.view_layer.update()
+    reshape(spec)
+    move(spec)
+    slot(spec)
     clean(spec)
     OLD.update({o.name: o for o in bpy.data.objects if is_gear(o)})
     keep_old = set(spec.get("keep", ()))

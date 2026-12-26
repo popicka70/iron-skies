@@ -8,7 +8,7 @@ wheels_per_side = 1
 swing_deg = 87.5
 wheel_twist_deg = 0.0
 leg_shortens_m = 0.0
-stowed = "flush"
+stowed = "partly-exposed"   # photo of PL983 from straight below: the outer half of the tyre stays open
 track_m = 1.73
 tyre_diameter_m = 0.61
 tyre_width_m = 0.17
@@ -22,7 +22,7 @@ kind = "tail"
 retracts = false
 tyre_diameter_m = 0.24
 tyre_width_m = 0.06
-wheelbase_m = 6.0
+wheelbase_m = 6.17           # side photo of MK732, scaled with the fuselage
 doors = false
 [confidence]
 motion = "high"

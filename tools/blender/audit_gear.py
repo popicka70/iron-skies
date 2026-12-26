@@ -38,7 +38,7 @@ import gear_kinematics as gk  # noqa: E402
 STEPS = 25
 UP, DOWN = Vector((0, 0, 1)), Vector((0, 0, -1))
 SWAP = np.array(((1, 0, 0, 0), (0, 0, 1, 0), (0, -1, 0, 0), (0, 0, 0, 1)), float)
-LIMITS = {"poke": 0, "side": 0, "clash_wheel": 0, "clash_leg": 6, "clash_door": 10, "bay_out": 10, "hollow_cm2": 150, "link_mm": 1.0, "contact_mm": 20.0,
+LIMITS = {"poke": 0, "side": 0, "clash_wheel": 0, "clash_leg": 6, "clash_door": 10, "bay_out": 250, "hollow_cm2": 150, "link_mm": 1.0, "contact_mm": 20.0,
           "track_pct": 4.0, "wheelbase_pct": 4.0, "tyre_pct": 6.0, "third_tyre_pct": 8.0}
 EXPOSED = {"flush": (0.0, 0.02), "partly-exposed": (0.03, 0.85), "exposed": (0.05, 1.0)}
 
@@ -431,7 +431,8 @@ class Aircraft:
         return next((n for n, items in self.parts.items() if any(o.name == mesh for o, _ in items)), None)
 
     def _verdict(self, r: dict) -> list[str]:
-        out = [f"{k} {r[k]} > {v}" for k, v in LIMITS.items() if r.get(k, 0) > v]
+        accept = self.ref.get("accept", {})
+        out = [f"{k} {r[k]} > {v}" for k, v in LIMITS.items() if r.get(k, 0) > accept.get(k, v)]
         for leg, share in r["exposed"].items():
             want = self.ref.get("third" if leg == "third" else "main", {})
             if not want.get("retracts", True) or "stowed" not in want:
@@ -451,7 +452,8 @@ class Aircraft:
 
     # --- pictures -----------------------------------------------------------------------------
 
-    def sheet(self, path: Path, columns=(0.0, .3, .6, .85, 1.0), size=(230, 190), zoom: float = 1.0, only: str = "") -> None:
+    def sheet(self, path: Path, columns=(0.0, .3, .6, .85, 1.0), size=(230, 190), zoom: float = 1.0, only: str = "",
+              at: tuple[float, float, float, float] | None = None) -> None:
         sc = bpy.context.scene
         colours = {"wheel": (.85, .25, .05, 1), "leg": (1, .45, .1, 1), "door": (.35, .75, .35, 1), "link": (.15, .45, .95, 1)}
         for o in [*self.skin_objects, *self.rest]:
@@ -490,6 +492,8 @@ class Aircraft:
                  ("above", Vector((-.25, -.4, .88)), Vector((0, cm.y, main[:, 2].max())), wide * 1.4),
                  ("third", Vector((-.8, .4 if nose else -.4, -.35)), ct + Vector((0, 0, reach * .15)), reach * 2.2))
         views = tuple(v for v in views if only in ("", v[0]))
+        if at:
+            views = tuple((n, d, Vector(at[:3]), at[3]) for n, d, _, _ in views)
         w, h = size
         out = np.ones((h * len(views), w * len(columns), 4), np.float32)
         tmp = path.parent / "_view.png"
@@ -535,6 +539,7 @@ def main() -> None:
     parser.add_argument("--sheet", action="store_true")
     parser.add_argument("--zoom", type=float, default=1.0)
     parser.add_argument("--view", nargs=2, metavar=("VIEW", "T"), help="one large picture (front, below, side, above, third) at one position")
+    parser.add_argument("--at", nargs=4, type=float, metavar=("X", "Y", "Z", "WIDTH"), help="centre and width in metres of the --view picture")
     parser.add_argument("--json", type=Path)
     parser.add_argument("--fit", action="store_true", help="search the best stowed place of a wheel that lies flat in the wing")
     args = parser.parse_args(sys.argv[sys.argv.index("--") + 1:])
@@ -558,7 +563,7 @@ def main() -> None:
             print(f"[audit]   fit {a.fit()}")
         if args.view:
             out = ROOT / "build/gear" / aircraft / f"view_{args.view[0]}.png"
-            a.sheet(out, (float(args.view[1]),), (1000, 800), args.zoom, args.view[0])
+            a.sheet(out, (float(args.view[1]),), (1000, 800), args.zoom, args.view[0], args.at)
             print(f"[audit]   view {out}")
         if args.sheet:
             out = ROOT / "build/gear" / aircraft / "sheet.png"

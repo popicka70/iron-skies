@@ -68,6 +68,10 @@ the leg and door. The sister files `spitfire-mk2a.md` and `spitfire-mk14.md` car
 - Four-spoke vs five-spoke wheel (see above): LF IX is four-spoke.
 - A.P.1565J (the only public-domain manual found) says nothing of leg geometry or tyre sizes [S4]. Do not cite it for numbers.
 
+## Corrections while building
+- **Phase 3:** stowed wheel is **partly exposed**: photo of PL983 (G-PRXI) from straight below shows the outer half of the tyre and the hub open, the door ends on
+  a straight 45 degree cut 0.12 m from the hub. Wheelbase 6.17 m from a side photo of MK732 (6.0 m was low). The blister over the tail wheel of the old model is removed.
+
 ## Sources
 - [S1] AAIB Bulletin 6/2019, Spitfire T IX G-CTIX: https://assets.publishing.service.gov.uk/media/5f467defd3bf7f5d8cf6ae9f/Spitfire_Mk_T_IX__Modified__G-CTIX_06-19.pdf
 - [S2] AAIB Spitfire IXT G-LFIX 07/17: https://assets.publishing.service.gov.uk/media/593ff799ed915d20f8000221/Spitfire_IXT_G-LFIX_07-17.pdf
