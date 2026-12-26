@@ -44,6 +44,15 @@ LIMITS = {
     ("ju88-a4", "nose"): 0.40,  # the lens collar and glazing bars, each 24-30 mm wide
     ("ju88-a4", "dorsal_l"): 0.10,
     ("ju88-a4", "dorsal_r"): 0.10,
+    ("b17g", "top"): 0.02,  # one aim crosses a propeller
+    ("b17g", "tail"): 0.0,
+    ("halifax-b3", "dorsal"): 0.0,
+    ("halifax-b3", "tail"): 0.0,
+    ("lancaster-b1", "nose"): 0.0,
+    ("lancaster-b1", "mid_upper"): 0.0,
+    ("lancaster-b1", "tail"): 0.0,
+    ("wellington-bx", "nose"): 0.0,
+    ("wellington-bx", "tail"): 0.0,
 }
 TAIL_LEG_STAYS_OUT = {"bf110-g4"}  # ResolveGearKinematics: the leg does not vanish when it is up
 AZ_STEPS, EL_STEPS = 9, 7

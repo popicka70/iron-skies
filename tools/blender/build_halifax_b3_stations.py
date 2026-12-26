@@ -124,10 +124,13 @@ def _add_bp_type_a_dorsal_details(h: dict, col: bpy.types.Collection) -> None:
     ring_mb.finish("TurretRing_dorsal_BPTypeA", h["root"], col)
 
     # Rotating Boulton Paul single-column electro-hydraulic handle, electric pump & base ammo bins
+    # The eye swings with the guns: what stands on the centre line must swing too, or it closes the view.
+    swing = MeshBuilder(default_double_sided=True)
+    swing.cyl((0.0, -0.16, -0.46), (0.0, -0.19, -0.12), 0.028, 0.022, "gunmetal_parkerized", segs=12)
+    swing.box((0.0, -0.19, -0.10), (0.11, 0.05, 0.075), "rubber_grip", bevel=0.006)
+    swing.box((0.0, -0.16, -0.09), (0.032, 0.022, 0.024), "brass_casings", bevel=0.002)
+    swing.finish("TurretControls_dorsal_BPTypeA", h["pitch"], col)
     mb = MeshBuilder(default_double_sided=True)
-    mb.cyl((0.0, -0.16, -0.46), (0.0, -0.19, -0.12), 0.028, 0.022, "gunmetal_parkerized", segs=12)
-    mb.box((0.0, -0.19, -0.10), (0.11, 0.05, 0.075), "rubber_grip", bevel=0.006)
-    mb.box((0.0, -0.16, -0.09), (0.032, 0.022, 0.024), "brass_casings", bevel=0.002)
     # Self-contained Boulton Paul electric motor & hydraulic pump generator under gunner seat
     mb.cyl((0.28, -0.22, -0.42), (0.28, -0.22, -0.24), 0.085, 0.085, "gunmetal_blued", segs=16)
     mb.cyl((-0.28, -0.22, -0.42), (-0.28, -0.22, -0.28), 0.068, 0.068, "aluminum_bare", segs=14)
@@ -143,8 +146,11 @@ def _add_bp_type_e_tail_details(h: dict, col: bpy.types.Collection) -> None:
     mb = MeshBuilder(default_double_sided=True)
     # Frontal steel armour shield (strictly below sightline) & central BP control column
     mb.box((0.0, 0.14, -0.24), (0.40, 0.020, 0.28), "gunmetal_parkerized", bevel=0.004)
-    mb.cyl((0.0, -0.16, -0.46), (0.0, -0.19, -0.10), 0.026, 0.022, "gunmetal_parkerized", segs=12)
-    mb.box((0.0, -0.19, -0.085), (0.10, 0.048, 0.070), "rubber_grip", bevel=0.005)
+    # The eye swings with the guns: what stands on the centre line must swing too, or it closes the view.
+    swing = MeshBuilder(default_double_sided=True)
+    swing.cyl((0.0, -0.16, -0.46), (0.0, -0.19, -0.10), 0.026, 0.022, "gunmetal_parkerized", segs=12)
+    swing.box((0.0, -0.19, -0.085), (0.10, 0.048, 0.070), "rubber_grip", bevel=0.005)
+    swing.finish("TurretControls_tail_BPTypeE", h["pitch"], col)
     # Adjustable mounting arm cleanly bracing underside of Mk III reflector sight cradle (never poking out left!)
     mb.cyl((0.0, 0.13, -0.14), (0.0, 0.08, -0.04), 0.011, 0.011, "steel_machined", segs=8)
     # Forward port-fuselage 2,500-rpg feed-assisted ammo tracks entering turret ring
@@ -243,7 +249,7 @@ def build_all() -> None:
     w_dor = build_weapon_browning303_quad("dorsal", h_dor["pitch"], col, inner_spacing=0.62, outer_spacing=0.78, barrel_length=0.81)
     build_sight_reflector_fixed("dorsal", h_dor["pitch"], col, variant="mk2_raf", sight_origin=w_dor["recommended_sight_origin"])
     create_empty("EyeTrack_dorsal", w_dor["recommended_eye_track"], h_dor["pitch"], col, display_size=0.09)
-    enc_dor = build_turret_bp_quad("dorsal", h_dor["yaw"], col, paint="raf_grey_green")
+    enc_dor = build_turret_bp_quad("dorsal", h_dor["yaw"], col, seat_parent=h_dor["pitch"], paint="raf_grey_green")
     ensure_inward_normals(enc_dor, w_dor["recommended_eye_track"])
     _add_bp_type_a_dorsal_details(h_dor, col)
 
@@ -256,7 +262,7 @@ def build_all() -> None:
         "TurretInterior_tail_BPTypeE", h_tail["yaw"], col,
         paint="raf_grey_green", r_base=0.53, z_floor=-0.48, z_ring=-0.05, dome_h=0.49,
         rib_angles_deg=(-135, -78, -30, 30, 78, 135), eye_ref=w_tail["recommended_eye_track"],
-        open_front_half_deg=20.0, with_seat=True, armor_back=True,
+        open_front_half_deg=20.0, seat_parent=h_tail["pitch"], armor_back=True, glazed_sill_half_deg=60.0,
     )
     ensure_inward_normals(enc_tail, w_tail["recommended_eye_track"])
     _add_bp_type_e_tail_details(h_tail, col)
