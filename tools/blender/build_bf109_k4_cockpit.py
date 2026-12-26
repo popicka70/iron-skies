@@ -53,6 +53,7 @@ if not _GEN_MAPS_MODE:
         set_card_uvs,
         unregistered_atlas_objects,
     )
+    from bow_brace import add_bow_braces  # noqa: E402
     from build_spitfire_cockpit import bake_contact_ao  # noqa: E402
     from build_bf109_cockpit import (  # noqa: E402
         cable_loom,
@@ -1358,6 +1359,8 @@ def build_canopy(c: Bf109K4ShowcaseCockpit, ext: dict) -> None:
             p = Vector(bow[idx])
             in_n = (center - p).normalized()
             c.screw(tuple(p + in_n * .021), .0030, tuple(in_n))
+
+    add_bow_braces(c, fore_bow, 0.0096, 0.0210)
 
     # Sill rails hugging exact Erla hood lower edge
     sill_prof = [
