@@ -27,7 +27,7 @@ import tomllib
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from lessons import LEDGER, STAGES, Lesson, load, violations  # noqa: E402
+from lessons import CONDITIONS, LEDGER, STAGES, Lesson, load, violations  # noqa: E402
 from transcripts import GUARD_ID_RE, STATE_DIR, all_transcripts, events, is_subagent  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -313,7 +313,7 @@ def check_ledger(path: Path = LEDGER, base_ref: str = "origin/main") -> list[str
         if not x.guard and not x.detect:
             problems.append(f"{x.id}: needs a guard or a detect rule, or nobody can tell whether it works")
         if x.guard:
-            if x.guard.when not in ("", "wait-loop", "pipe-then-chain", "on-main"):
+            if x.guard.when not in ("", *CONDITIONS):
                 problems.append(f"{x.id}: unknown guard condition {x.guard.when}")
             if not x.guard.block or not x.guard.allow:
                 problems.append(f"{x.id}: a guard needs block and allow examples")

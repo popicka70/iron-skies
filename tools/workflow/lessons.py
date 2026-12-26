@@ -13,6 +13,7 @@ from shellscan import Command, scan
 
 LEDGER = Path(__file__).with_name("lessons.toml")
 STAGES = ("doc", "tool", "guard", "gate")
+CONDITIONS = ("wait-loop", "pipe-then-chain", "on-main", "timeout-before-lock")
 GUARD_TAG = "[workflow-guard:"
 
 
@@ -21,7 +22,7 @@ class Guard:
     match: re.Pattern[str]
     message: str
     unless: re.Pattern[str] | None = None
-    when: str = ""  # "", "wait-loop", "pipe-then-chain", "on-main"
+    when: str = ""  # "" or one of CONDITIONS
     unless_env_abs: str = ""  # passes when this variable holds an absolute path
     local_only: bool = False
     block: list[str] = field(default_factory=list)
@@ -89,6 +90,8 @@ def _hits(guard: Guard, cmd: Command, branch_of: Callable[[str | None], str | No
         return cmd.in_wait_loop
     if guard.when == "pipe-then-chain":
         return cmd.pipe_then_chain
+    if guard.when == "timeout-before-lock":  # flock -n and -w limit the wait on their own
+        return bool(re.search(r"\btimeout\b.*\bflock\b(?!.* -(?:n|w|-nonblock|-wait|-timeout)\b)", cmd.limits))
     if guard.when == "on-main":
         where = cmd.cwd
         m = re.match(r"git -C (\S+)", text)
