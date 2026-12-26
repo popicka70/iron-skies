@@ -57,6 +57,15 @@ class RunGatesTests(unittest.TestCase):
         out = subprocess.run(["bash", "-c", function + "missing_uids"], cwd=ROOT, capture_output=True, text=True)
         self.assertEqual((out.returncode, out.stdout), (0, ""))
 
+    def test_linked_terrain_sets_are_ignored_and_sample_regions_are_not(self) -> None:
+        # git reads a path that does not exist as a file, which is also how it sees the links of a worktree.
+        terrain = "game/assets/terrain/"
+        ignored = [terrain + x for x in ("lane-test-1944", "water-lane-test-1944", "normandy-1944/structures",
+                                         "europe-1944/forests", "europe-1944/traffic")]
+        visible = [terrain + x for x in ("europe-1944/new.json", "normandy-1944/new.json", "rock/new.png")]
+        out = subprocess.run(["git", "check-ignore", *ignored, *visible], cwd=ROOT, capture_output=True, text=True)
+        self.assertEqual(out.stdout.split(), ignored)
+
     def test_classify_docs_only(self) -> None:
         self.assertEqual(_classify([]), ["docs"])
         self.assertEqual(_classify(["README.md", "docs/wiki/INDEX.md"]), ["docs"])
