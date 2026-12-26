@@ -25,6 +25,19 @@ public static class GlobeNetProtocol
 
     public static byte[] EncodeJoin(byte aircraftType) => [TypeJoin, Version, aircraftType];
 
+    /// <summary>
+    /// A globe join with the never-used version 0. Every server since version 1 refuses it before it
+    /// checks a password or creates a player, and the reason tells which world frame it runs.
+    /// </summary>
+    public static byte[] EncodeModeQuery() => [TypeJoin, 0, 0];
+
+    /// <summary>Reads the refusal of <see cref="EncodeModeQuery"/>; false for unrelated reasons.</summary>
+    public static bool TryReadServerMode(byte authFailedReason, out bool globe)
+    {
+        globe = authFailedReason == WrongVersion;
+        return globe || authFailedReason == RequiresFlat;
+    }
+
     public static byte[] EncodeWelcome(byte playerId, NetPlayerState state, string loadout)
     {
         byte[] pose = NetProtocol.EncodeWelcome(playerId, state);

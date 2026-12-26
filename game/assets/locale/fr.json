@@ -67,6 +67,7 @@
     "mp.joining_title": "Connexion au serveur",
     "mp.starting_server": "Démarrage du serveur",
     "mp.connecting_to": "Connexion à {0}:{1}",
+    "mp.no_answer": "Aucune réponse de {0}:{1}",
     "mp.waiting_for_spawn": "Connecté ; en attente de déploiement...",
     "mp.password_prefix": "[MDP] ",
     "mp.server_list_entry": "{0}{1}   {2}/{3}   {4}:{5}",

@@ -67,6 +67,7 @@
     "mp.joining_title": "Kobler til server",
     "mp.starting_server": "Starter server",
     "mp.connecting_to": "Kobler til {0}:{1}",
+    "mp.no_answer": "Ingen svar fra {0}:{1}",
     "mp.waiting_for_spawn": "Tilkoblet; venter på startposisjon...",
     "mp.password_prefix": "[PO] ",
     "mp.server_list_entry": "{0}{1}   {2}/{3}   {4}:{5}",

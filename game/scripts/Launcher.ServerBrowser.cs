@@ -30,6 +30,8 @@ public sealed partial class Launcher : Control
         string WeatherPreset,
         string Version,
         ServerSource Source);
+    private ServerModeProbe? _joinProbe;
+
     private void OnServerSelected(long index)
     {
         string metadata = _servers.GetItemMetadata((int)index).AsString();
@@ -460,6 +462,7 @@ public sealed partial class Launcher : Control
 
     private async void OnHostPressed()
     {
+        CancelJoinProbe();
         CloseBrowserSocket();
         CancelRegistryFetch();
         int port = HostPort();
@@ -502,6 +505,7 @@ public sealed partial class Launcher : Control
 
         LaunchConfig.Address = "127.0.0.1";
         LaunchConfig.Port = port;
+        LaunchConfig.ServerGlobe = HasFlag("--globe");
         LaunchConfig.Weather = hostWeather;
         LoadingScreen.Go("res://scenes/Multiplayer.tscn",
             LocalizationService.Tr("mp.hosting_title"),
@@ -510,16 +514,80 @@ public sealed partial class Launcher : Control
 
     private void OnJoinPressed()
     {
+        if (_joinProbe is not null)
+        {
+            return;
+        }
+
         CloseBrowserSocket();
         CancelRegistryFetch();
-        LaunchConfig.Address = string.IsNullOrWhiteSpace(_address.Text)
-            ? "127.0.0.1"
-            : _address.Text.Trim();
-        LaunchConfig.Port = ParsePort();
-        LaunchConfig.Password = _password?.Text ?? "";
+        string address = string.IsNullOrWhiteSpace(_address.Text) ? "127.0.0.1" : _address.Text.Trim();
+        int port = ParsePort();
+        string password = _password?.Text ?? "";
+        ShowJoinStatus(LocalizationService.Tr("mp.connecting_to", address, port));
+
+        // A flat and a globe client load different worlds, so ask the server first.
+        _joinProbe = new ServerModeProbe(address, port, mode => OnServerModeKnown(address, port, password, mode));
+        AddChild(_joinProbe);
+    }
+
+    private void OnServerModeKnown(string address, int port, string password, ServerModeResult mode)
+    {
+        _joinProbe = null;
+        GD.Print($"[join] {address}:{port} mode={mode}");
+        if (_navigation.Current != LauncherScreen.MainMenu)
+        {
+            ShowJoinStatus(""); // The player went to another screen in the meantime.
+            return;
+        }
+
+        if (mode == ServerModeResult.NoAnswer)
+        {
+            ShowJoinStatus(LocalizationService.Tr("mp.no_answer", address, port));
+            return;
+        }
+
+        if (mode == ServerModeResult.Globe && !TheatreCatalog.IsGeodeticInstalled())
+        {
+            ShowJoinStatus(LocalizationService.Tr("single.disabled.globe_not_installed"));
+            return;
+        }
+
+        LaunchConfig.Address = address;
+        LaunchConfig.Port = port;
+        LaunchConfig.Password = password;
+        LaunchConfig.ServerGlobe = mode switch
+        {
+            ServerModeResult.Globe => true,
+            ServerModeResult.Flat => false,
+            _ => null,
+        };
         LoadingScreen.Go("res://scenes/Multiplayer.tscn",
             LocalizationService.Tr("mp.joining_title"),
-            $"{LaunchConfig.Address}:{LaunchConfig.Port}");
+            $"{address}:{port}");
+    }
+
+    private void ShowJoinStatus(string text)
+    {
+        if (_status is not null)
+        {
+            _status.Text = text;
+        }
+    }
+
+    private void CancelJoinProbe()
+    {
+        _joinProbe?.QueueFree();
+        _joinProbe = null;
+    }
+
+    // --join <address> [--port <n>] [--password <text>]: presses Join as a player would.
+    private void JoinFromCommandLine(string address)
+    {
+        _address.Text = address;
+        _port.Text = HostPort().ToString(CultureInfo.InvariantCulture);
+        _password.Text = ReadOption("--password") ?? "";
+        OnJoinPressed();
     }
 
     private int HostPort()

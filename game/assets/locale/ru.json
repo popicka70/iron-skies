@@ -67,6 +67,7 @@
     "mp.joining_title": "Подключение к серверу",
     "mp.starting_server": "Запуск сервера",
     "mp.connecting_to": "Подключение к {0}:{1}",
+    "mp.no_answer": "Нет ответа от {0}:{1}",
     "mp.waiting_for_spawn": "Подключено; ожидание появления...",
     "mp.password_prefix": "[ПАРОЛЬ] ",
     "mp.server_list_entry": "{0}{1}   {2}/{3}   {4}:{5}",

@@ -1,0 +1,32 @@
+{
+  "source": "tools/build_hit_volumes.py, measured on LOD0; body axes, metres",
+  "volumes": [
+    {"partId": "WingInnerR", "center": [0.296, 1.463, -0.06], "halfExtents": [1.123, 0.823, 0.204]},
+    {"partId": "WingOuterR", "center": [-0.158, 2.877, -0.107], "halfExtents": [0.729, 0.591, 0.117]},
+    {"partId": "WingOuterR", "center": [-0.724, 4.06, -0.138], "halfExtents": [0.707, 0.591, 0.076]},
+    {"partId": "TailplaneR", "center": [-2.666, 0.03, -0.129], "halfExtents": [0.01, 0.01, 0.01]},
+    {"partId": "Fin", "center": [-1.944, 0.0, -1.106], "halfExtents": [0.391, 0.094, 0.514]},
+    {"partId": "AileronR", "center": [-0.893, 2.518, -0.108], "halfExtents": [0.348, 0.606, 0.076]},
+    {"partId": "AileronR", "center": [-1.122, 3.731, -0.141], "halfExtents": [0.302, 0.606, 0.055]},
+    {"partId": "FlapR", "center": [-0.201, 1.03, 0.058], "halfExtents": [0.209, 0.35, 0.047]},
+    {"partId": "FlapR", "center": [-0.311, 1.73, 0.013], "halfExtents": [0.198, 0.35, 0.033]},
+    {"partId": "ElevatorR", "center": [-0.687, 1.275, -0.067], "halfExtents": [0.33, 0.613, 0.104]},
+    {"partId": "Rudder", "center": [-2.552, -0.001, -0.993], "halfExtents": [0.286, 0.09, 0.653]},
+    {"partId": "FuselageFront", "center": [2.321, 0.0, -0.026], "halfExtents": [0.598, 0.514, 0.652]},
+    {"partId": "FuselageCenter", "center": [0.443, 0.0, -0.141], "halfExtents": [1.26, 0.64, 0.901]},
+    {"partId": "FuselageRear", "center": [-1.903, 0.0, -0.01], "halfExtents": [1.068, 0.493, 0.641]},
+    {"partId": "Cockpit", "center": [1.155, 0.0, -0.435], "halfExtents": [0.625, 0.42, 0.515]},
+    {"partId": "Engine0", "center": [-2.01, 0.0, -0.01], "halfExtents": [0.962, 0.345, 0.449]},
+    {"partId": "FuelTankWingR", "center": [0.475, 1.312, -0.066], "halfExtents": [0.45, 0.662, 0.163]},
+    {"partId": "WingInnerL", "center": [0.296, -1.463, -0.06], "halfExtents": [1.123, 0.823, 0.204]},
+    {"partId": "WingOuterL", "center": [-0.158, -2.877, -0.107], "halfExtents": [0.729, 0.591, 0.117]},
+    {"partId": "WingOuterL", "center": [-0.724, -4.06, -0.138], "halfExtents": [0.707, 0.591, 0.076]},
+    {"partId": "TailplaneL", "center": [-2.666, -0.03, -0.129], "halfExtents": [0.01, 0.01, 0.01]},
+    {"partId": "AileronL", "center": [-0.893, -2.518, -0.108], "halfExtents": [0.348, 0.606, 0.076]},
+    {"partId": "AileronL", "center": [-1.122, -3.731, -0.141], "halfExtents": [0.302, 0.606, 0.055]},
+    {"partId": "FlapL", "center": [-0.201, -1.03, 0.058], "halfExtents": [0.209, 0.35, 0.047]},
+    {"partId": "FlapL", "center": [-0.311, -1.73, 0.013], "halfExtents": [0.198, 0.35, 0.033]},
+    {"partId": "ElevatorL", "center": [-0.687, -1.275, -0.067], "halfExtents": [0.33, 0.613, 0.104]},
+    {"partId": "FuelTankWingL", "center": [0.475, -1.312, -0.066], "halfExtents": [0.45, 0.662, 0.163]}
+  ]
+}
