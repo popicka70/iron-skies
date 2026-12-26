@@ -522,7 +522,7 @@ gate_unittest() {  # dotnet test (C# unit tests, Release)
 
 gate_python() {  # parallel python unit tests + fleet gun placement & crew station gates (Specs 0091, 0095-0108)
   local log="$1" rc=0 key
-  run_timed "$log" 600 bash -c 'python3 tools/run_python_tests.py && python3 tools/check_gun_placement.py && python3 tools/check_crew_stations.py --require-all' || rc=$?
+  run_timed "$log" 600 bash -c 'python3 tools/run_python_tests.py && python3 tools/check_gun_placement.py && python3 tools/check_crew_stations.py --require-all && python3 tools/check_station_arcs.py' || rc=$?
   key="$(last_match "$log" 'Ran [0-9]+ tests')"
   if [ "$rc" -eq 0 ]; then
     finish PASS "${key:-ok}"
