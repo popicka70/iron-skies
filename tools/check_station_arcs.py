@@ -53,6 +53,9 @@ LIMITS = {
     ("lancaster-b1", "tail"): 0.0,
     ("wellington-bx", "nose"): 0.0,
     ("wellington-bx", "tail"): 0.0,
+    ("ju87d", "rear"): 0.17,  # aerial wire, tailplane and one canopy bow
+    ("b24j", "nose"): 0.15,  # the turret ring, 44 mm thick, at one elevation
+    ("b24j", "tail"): 0.15,
 }
 TAIL_LEG_STAYS_OUT = {"bf110-g4"}  # ResolveGearKinematics: the leg does not vanish when it is up
 AZ_STEPS, EL_STEPS = 9, 7

@@ -128,9 +128,6 @@ case, so UV atlas and textures stay; every builder calls the same function befor
   aircraft whose gear changed.
 - The Pe-2 main gear length is an estimate from photographs (+0.30 m, within 0.10 m).
 - Gunner stations whose view is still blocked (`tools/check_station_arcs.py --verbose`, judged 2026-12-26):
-  - `b24j` nose and tail: the sill of the turret stands in the way below about -20 deg.
-  - `ju87d` rear: the static outside gun and mount fill the view at 60 of 62 aims. `b24j` nose: a dark part
-    of the bombardier's nose at 70 deg. 
   - Smaller: a bar before the sight on `tu2` dorsal aft, the outside gun ring on `pe2` and `il4` dorsal.
   - The noses of `b17g`, `b25j`, `b26b`, `he111-h16`, `il4` and `halifax-b3` show thin frames only. Waist guns
     are judged from the numbers: mostly the aircraft's own flaps and wing. The `he111-h16` waist mounts
@@ -157,3 +154,4 @@ case, so UV atlas and textures stay; every builder calls the same function befor
 - 2026-12-26: Merged `main` with the phase 2 aircraft. The new projectile mass test found the PE7 fault on `tu2` too (`projectileMass` on both wing cannons, so weightless shells); corrected to `projectileMassKg`.
 - 2026-12-26: Dorsal turrets of `a20g`, `b25j` and `b26b` and the nose and both dorsal stations of `ju88-a4` opened ([captures](../media/aircraft/station-arcs/before-after.jpg)). Blocked aims before and after, the turret's own parts counted: `a20g` 50 to 7 of 59, `b25j` 36 to 2 of 63, `b26b` 48 to 7 of 61, Ju 88 nose 31 to 25 of 63 and each dorsal 24 to 6 of 61; what is left is the aircraft's tail, propeller and thin frames. The turret collar was a solid disc and the seat back stood before the eye once the guns rose; on the Ju 88 it was the cabin liner and the cabin belly. The outside models are unchanged triangle for triangle. `check_station_arcs.py` now also tests parts that turn with the turret, which showed the same seat fault on the Lancaster, Wellington, Halifax and B-17.
 - 2026-12-26: Nine more turrets opened, `lancaster-b1` nose, mid-upper and tail, `wellington-bx` nose and tail, `halifax-b3` dorsal and tail, `b17g` top and tail ([captures](../media/aircraft/turret-seats/before-after.jpg)). Blocked aims before and after: 45, 45 and 36, 45 and 36, 45 and 45, 19 and 45 of about 60 each; now none, but for one propeller aim at the B-17 top turret. The seat and the control column on the centre line swing with the guns, and the nose and tail turrets are glazed below the ring.
+- 2026-12-26: `ju87d` rear and `b24j` nose and tail opened ([captures](../media/aircraft/turret-seats/ju87d-b24j.jpg)). Ju 87: the static outside MG 81Z and mount hide for the gunner, 60 to 10 of 62 blocked aims; the aerial wire, tailplane and one canopy bow stay. B-24: turret front glazed below the ring, seat and column swing with the guns, the bombardier's deck hides for the nose gunner; 27 to 9 of 63 in the nose, 18 to 9 in the tail, all nine the turret ring at one elevation.

@@ -120,6 +120,13 @@ class StationArcTests(unittest.TestCase):
                 with self.subTest(aircraft=aircraft, station=station):
                     self.assertFalse([part for part in rows[station] if part.startswith(("Turret", "Details_"))])
 
+    def test_ju87_static_gun_and_b24_deck_are_out_of_the_view(self) -> None:
+        for aircraft, station in (("ju87d", "rear"), ("b24j", "nose"), ("b24j", "tail")):
+            with self.subTest(aircraft=aircraft, station=station):
+                tested, hits = {sid: (n, h) for _, sid, n, h in arcs.check(aircraft)}[station]
+                self.assertLessEqual(sum(hits.values()) / tested, arcs.LIMITS[(aircraft, station)], hits)
+                self.assertFalse({"RearGunStatic", "NoseTurretDeck"} & set(hits), hits)
+
 
 if __name__ == "__main__":
     unittest.main()
