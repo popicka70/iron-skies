@@ -90,6 +90,13 @@ internal sealed partial class ServerModeProbe : Node
 
     private void OnPeerPacket(long peerId, byte[] packet)
     {
+        // OIDC servers send TypeAuthOidcChallenge (42) immediately on connect; ignore it
+        // because the server answers GlobeNetProtocol.EncodeModeQuery() prior to OIDC auth.
+        if (packet.Length > 0 && packet[0] == OidcNetProtocol.TypeAuthOidcChallenge)
+        {
+            return;
+        }
+
         // A password challenge can arrive first; the server answers the query without it.
         if (NetProtocol.TryDecodeAuthFailed(packet, out byte reason))
         {
