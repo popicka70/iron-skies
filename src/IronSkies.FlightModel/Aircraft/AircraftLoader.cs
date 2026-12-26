@@ -35,11 +35,12 @@ public static class AircraftLoader
             aeroCsv = File.ReadAllText(csvPath);
         }
 
-        return Parse(json, aeroCsv);
+        string damagePath = Path.Combine(directory, "damage.json");
+        return Parse(json, aeroCsv, File.Exists(damagePath) ? File.ReadAllText(damagePath) : null);
     }
 
-    /// <summary>Parses definition text; <paramref name="aeroCsv"/> is optional.</summary>
-    public static AircraftDefinition Parse(string json, string? aeroCsv = null)
+    /// <summary>Parses definition text; <paramref name="aeroCsv"/> and <paramref name="damageJson"/> are optional.</summary>
+    public static AircraftDefinition Parse(string json, string? aeroCsv = null, string? damageJson = null)
     {
         AircraftDto dto = JsonSerializer.Deserialize(json, AircraftJsonContext.Default.AircraftDto)
             ?? throw new InvalidDataException("Empty aircraft definition");
@@ -185,6 +186,7 @@ public static class AircraftLoader
             FuelMassKg = dto.FuelMassKg,
             FixedPayloadKg = dto.FixedPayloadKg,
             FuelTanks = ParseFuelTanks(dto.FuelTanks),
+            DamageVolumes = string.IsNullOrWhiteSpace(damageJson) ? null : AirframeHitboxLayout.ParseOverrides(damageJson),
             WingAreaM2 = dto.WingAreaM2,
             WingSpanM = dto.WingSpanM,
             MeanChordM = dto.MeanChordM,

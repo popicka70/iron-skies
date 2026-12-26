@@ -38,7 +38,8 @@ public static partial class FleetExteriorKinematicsModel
         float MainTransitMaxDeg,
         TailGearRetractMode TailMode,
         float TailTransitMaxDeg,
-        float TailSemiRetractLiftM)
+        float TailSemiRetractLiftM,
+        FoldingDoorSpec? Doors = null)
     {
         public static readonly GearKinematicsSpec Default = new(
             MainGearRetractMode.ScaleAndHide,
@@ -47,6 +48,29 @@ public static partial class FleetExteriorKinematicsModel
             0.0f,
             0.0f);
     }
+
+    /// <summary>
+    /// A main leg that swings into its own well and carries its door: no separate stowed mesh. The model has the nodes
+    /// <c>GearInnerDoorL/R</c>, <c>GearBraceL/R</c> and <c>GearPinL/R</c>. The builder presses the doors flat in the
+    /// stowed pose with the same numbers (<c>refine_yak1.py</c>, <c>FOLD_*</c>).
+    /// </summary>
+    public readonly record struct FoldingDoorSpec(
+        float ShiftOutM,
+        float ShiftUpM,
+        float InnerDoorDeg,
+        float BraceDeg,
+        float BraceDropM,
+        float PinDropM);
+
+    /// <summary>Pose of the parts around a main leg with a <see cref="FoldingDoorSpec"/>; angles as for the leg.</summary>
+    public readonly record struct FoldingDoorPose(
+        bool LegVisible,
+        float LegOffsetX,
+        float LegOffsetY,
+        float InnerDoorDeg,
+        float BraceDeg,
+        float BraceOffsetY,
+        float PinOffsetY);
 
     /// <summary>Resolved per-frame visual pose for a single landing-gear leg and its optional stowed bay node.</summary>
     public readonly record struct GearPoseVisualState(
@@ -85,6 +109,18 @@ public static partial class FleetExteriorKinematicsModel
             TailMode: TailGearRetractMode.SwingAft,
             TailTransitMaxDeg: 85.0f,
             TailSemiRetractLiftM: 0.0f),
+
+        // Yak-1: legs swing inward into open wells, doors on the leg plus one inner door per side; the
+        // tailwheel stays down (owner decision 2026-12-26, spec 0121).
+        "yak1" => new GearKinematicsSpec(
+            MainMode: MainGearRetractMode.SwingInwardUp,
+            MainTransitMaxDeg: 84.0f,
+            TailMode: TailGearRetractMode.Fixed,
+            TailTransitMaxDeg: 0.0f,
+            TailSemiRetractLiftM: 0.0f,
+            Doors: new FoldingDoorSpec(
+                ShiftOutM: 0.090f, ShiftUpM: 0.130f, InnerDoorDeg: 80.0f, BraceDeg: 41.0f,
+                BraceDropM: 0.055f, PinDropM: 0.105f)),
 
         // Fw 190 A-8: inward-up wide-track main gear (GearStowedL/R closes keyhole bays) and
         // cable-linked semi-retractable tailwheel lifting partway into the fin base (~0.16 m)
@@ -183,9 +219,16 @@ public static partial class FleetExteriorKinematicsModel
         }
 
         double g = SanitizeClamp(gearPosition, 0.0, 1.0);
+        float sideSign = isRight ? -1.0f : 1.0f;
+        if (spec.Doors is not null)
+        {
+            // The leg node carries the outer door, so it is never hidden: it ends flush with the skin.
+            return new GearPoseVisualState(
+                true, false, UnitZ, sideSign * FoldWithDoors(g) * spec.MainTransitMaxDeg, 1.0f, 0.0f);
+        }
+
         bool stowed = g <= GearStowedThreshold;
         float folding = 1.0f - (float)g;
-        float sideSign = isRight ? -1.0f : 1.0f;
 
         return spec.MainMode switch
         {
@@ -290,5 +333,30 @@ public static partial class FleetExteriorKinematicsModel
                 ScaleY: (float)Math.Max(0.05, g),
                 OffsetY: 0.0f),
         };
+    }
+
+    /// <summary>0 = leg down, 1 = doors flush. Done at <see cref="GearStowedThreshold"/>, like all other legs.</summary>
+    private static float FoldWithDoors(double g) =>
+        (float)Math.Clamp((1.0 - g) / (1.0 - GearStowedThreshold), 0.0, 1.0);
+
+    /// <summary>
+    /// Pose of door, brace and pin. The wheel is a little thicker than the wing, so the leg disappears in the last
+    /// degrees, when both doors hide it. Zero allocations.
+    /// </summary>
+    public static FoldingDoorPose ComputeFoldingDoorPose(
+        in FoldingDoorSpec doors, double gearPosition, bool detached, bool retractable, bool isRight)
+    {
+        float fold = retractable ? FoldWithDoors(SanitizeClamp(gearPosition, 0.0, 1.0)) : 0.0f;
+        float side = isRight ? 1.0f : -1.0f;
+        float late = Math.Clamp((fold - 0.90f) / 0.10f, 0.0f, 1.0f);
+        float shut = Math.Clamp((fold - 0.85f) / 0.10f, 0.0f, 1.0f);
+        return new FoldingDoorPose(
+            LegVisible: !detached && fold < 0.96f,
+            LegOffsetX: side * late * doors.ShiftOutM,
+            LegOffsetY: late * doors.ShiftUpM,
+            InnerDoorDeg: side * shut * doors.InnerDoorDeg,
+            BraceDeg: side * fold * doors.BraceDeg,
+            BraceOffsetY: -fold * doors.BraceDropM,
+            PinOffsetY: -fold * doors.PinDropM);
     }
 }

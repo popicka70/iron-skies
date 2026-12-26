@@ -145,7 +145,7 @@ public static class GalleryShowcaseModel
         bool third = !hasThird || retThird;
 
         // Aircraft with non-retractable castoring tailwheels whose main undercarriage still
-        // retracts cleanly: C-47A Skytrain, Bf 109 F-2 (fixed-strut fit), Bf 109 G-6, and Bf 110 G-4.
+        // retracts cleanly: C-47A Skytrain, Bf 109 F-2 (fixed-strut fit), Bf 109 G-6, Bf 110 G-4, and Yak-1.
         if (HasFixedTailwheel(definition.Id))
         {
             third = false;
@@ -161,7 +161,8 @@ public static class GalleryShowcaseModel
         || string.Equals(aircraftId, "bf109-g6", StringComparison.OrdinalIgnoreCase)
         || string.Equals(aircraftId, "bf110-g4", StringComparison.OrdinalIgnoreCase)
         || string.Equals(aircraftId, "hs129", StringComparison.OrdinalIgnoreCase)
-        || string.Equals(aircraftId, "i16", StringComparison.OrdinalIgnoreCase);
+        || string.Equals(aircraftId, "i16", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(aircraftId, "yak1", StringComparison.OrdinalIgnoreCase);
 
     public const float CockpitYawLimitDeg = 145.0f;
     public const float CockpitPitchMinDeg = -45.0f;

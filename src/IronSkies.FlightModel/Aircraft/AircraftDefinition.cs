@@ -19,6 +19,10 @@ public sealed class AircraftDefinition
     public double FuelMassKg { get; init; } = 400.0;
     public double FixedPayloadKg { get; init; }
     public FuelTank[]? FuelTanks { get; init; }
+
+    /// <summary>Measured hit volumes from the optional <c>damage.json</c>; null keeps the generic layout.</summary>
+    public DamageVolumeOverride[]? DamageVolumes { get; init; }
+
     public double WingAreaM2 { get; init; } = 22.5;
     public double WingSpanM { get; init; } = 11.2;
     public double MeanChordM { get; init; } = 2.0;

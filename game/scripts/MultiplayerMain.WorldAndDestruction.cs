@@ -465,7 +465,7 @@ public sealed partial class MultiplayerMain : Node3D
         {
             string json = FileAccess.GetFileAsString($"{directory}/aircraft.json");
             string csv = FileAccess.GetFileAsString($"{directory}/aero.csv");
-            return AircraftLoader.Parse(json, csv);
+            return AircraftLoader.Parse(json, csv, AircraftVisual.ReadDamageJson(directory));
         }
         catch (Exception error)
         {

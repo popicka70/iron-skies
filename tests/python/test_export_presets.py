@@ -126,6 +126,7 @@ class ExportPresetTests(unittest.TestCase):
             "game/assets/aircraft/*/aircraft.json",
             "game/assets/aircraft/*/aero.csv",
             "game/assets/aircraft/*/bombing.json",
+            "game/assets/aircraft/*/damage.json",
             "game/assets/aircraft/*/loadouts.json",
             "game/assets/aircraft/*/gunners.json",
         ):

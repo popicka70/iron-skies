@@ -28,6 +28,7 @@ public sealed partial class AircraftVisual : Node3D
             "GearWheelL", "GearWheelR", "GearWheelTail", "GearTailWheel", "GearNoseWheel",
             "GearTyreMainL", "GearTyreMainR", "GearTyreTail",
             "GearTyreHubL", "GearTyreHubR", "GearTyreHubTail",
+            "GearInnerDoorL", "GearInnerDoorR", "GearBraceL", "GearBraceR", "GearPinL", "GearPinR",
             "Canopy", "CanopyFrameLegacy", "CanopyHood",
             "CanopyHoodGlass", "CanopyHoodFrame",
             "WindscreenFrame", "WindscreenGlass", "RearCanopyFrame", "RearCanopyGlass",
@@ -167,6 +168,7 @@ public sealed partial class AircraftVisual : Node3D
                 || _halifaxHiddenFittings.Contains(mesh) || IsHalifaxCutaway(mesh)
                 || _ju52HiddenFittings.Contains(mesh) || IsJu52Cutaway(mesh)
                 || IsBombBayCutaway(mesh)
+                || (_gearKinematics.Doors is not null && mesh.Name.ToString().StartsWith("GearDoors", StringComparison.Ordinal))
                 || IsProtectedCrewStationExteriorNode(mesh)
                 || _propBladeNodeSet.Contains(mesh)
                 || mesh.Name.ToString().StartsWith("PropDisc_", StringComparison.Ordinal))
