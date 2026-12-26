@@ -301,6 +301,12 @@ class TranscriptTests(unittest.TestCase):
                     os.environ["ANTIGRAVITY_CONFIG_DIR"] = old_agy
             self.assertEqual(set(found), {main_p, wt_p, sub_p})
 
+    def test_printing_the_ledger_is_not_an_occurrence(self) -> None:
+        lessons, _ = ledger.load()
+        self.assertEqual(retro.lesson_hits("error", "bash: nvidia-smi: command not found", lessons),
+                         ["nvidia-tools-on-amd"])
+        self.assertEqual(retro.lesson_hits("error", ledger.LEDGER.read_text(encoding="utf-8"), lessons), [])
+
     def test_sessions_and_gates_of_every_worktree_are_read(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp).resolve()

@@ -74,7 +74,8 @@ def lesson_hits(event_kind: str, text: str, lessons: list[Lesson]) -> list[str]:
         ids = [lesson.id for lesson, _ in violations(text, lessons)]
         return ids + [x.id for x in lessons if "command" in x.detect and x.detect["command"].search(text)]
     key = {"error": "error", "owner": "user"}.get(event_kind)
-    if key is None or GUARD_ID_RE.search(text):
+    # A failed command that printed the ledger shows every detect pattern: that is not an occurrence.
+    if key is None or GUARD_ID_RE.search(text) or "[lesson.detect]" in text:
         return []
     return [x.id for x in lessons if key in x.detect and x.detect[key].search(text)]
 
