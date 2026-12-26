@@ -375,6 +375,8 @@ public sealed partial class AircraftVisual : Node3D
         _exhaustProfile = FleetExhaustAndPropModel.ResolveExhaustProfile(aircraftId);
         _exhaustState.Reset();
         _fleetGearRigs.Clear();
+        _gearRigs.Clear();
+        _gearRigModel = LoadGearRigModel(aircraftId);
         string path = $"res://assets/aircraft/{aircraftId}/model/{aircraftId}_lod0.glb";
         if (!ResourceLoader.Exists(path) || ResourceLoader.Load<PackedScene>(path) is not PackedScene scene)
         {
@@ -433,11 +435,12 @@ public sealed partial class AircraftVisual : Node3D
 
     private void BindModelRigs(Node3D model)
     {
+        bool rigged = TryBindGearRig(model);
         if (_aircraftId == "b24j")
         {
             BindLiberatorMechanisms(model);
         }
-        else if (_aircraftId is "halifax-b3" or "mosquito-fb6" or "il2m3")
+        else if (!rigged && _aircraftId is "halifax-b3" or "mosquito-fb6" or "il2m3")
         {
             BindAftFoldingGear(model);
         }
@@ -722,6 +725,7 @@ public sealed partial class AircraftVisual : Node3D
         }
 
         _contactShadows?.UpdateTerrainGround(GlobalTransform, ground, origin, gearPosition, aglMeters);
+        TakeGearSquatFromGround();
     }
 
     /// <summary>Updates per-wheel ground contact shadows against a flat plane (e.g. Gallery apron).</summary>

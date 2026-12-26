@@ -44,8 +44,10 @@ public sealed partial class AircraftVisual : Node3D
     private void BindSpitfireExterior(Node3D model)
     {
         var canopyHood = model.FindChild("CanopyHood", true, false) as Node3D;
-        var gearOleoL = model.FindChild("GearOleoL", true, false) as Node3D;
-        var gearOleoR = model.FindChild("GearOleoR", true, false) as Node3D;
+        // With a gear.json the rig moves these nodes, not the Spitfire's own code.
+        Node3D? Gear(string name) => _gearRigModel is null ? model.FindChild(name, true, false) as Node3D : null;
+        Node3D? gearOleoL = Gear("GearOleoL");
+        Node3D? gearOleoR = Gear("GearOleoR");
         _spitfireExteriorRigs.Add(new SpitfireExteriorRig(
             AileronL: model.FindChild("AileronL", true, false) as Node3D,
             AileronR: model.FindChild("AileronR", true, false) as Node3D,
@@ -54,16 +56,16 @@ public sealed partial class AircraftVisual : Node3D
             Rudder: model.FindChild("Rudder", true, false) as Node3D,
             FlapL: model.FindChild("FlapL", true, false) as Node3D,
             FlapR: model.FindChild("FlapR", true, false) as Node3D,
-            GearMainL: model.FindChild("GearMainL", true, false) as Node3D,
-            GearMainR: model.FindChild("GearMainR", true, false) as Node3D,
-            GearTail: model.FindChild("GearTail", true, false) as Node3D,
+            GearMainL: Gear("GearMainL"),
+            GearMainR: Gear("GearMainR"),
+            GearTail: Gear("GearTail"),
             GearOleoL: gearOleoL,
             GearOleoLRest: gearOleoL?.Position ?? Vector3.Zero,
             GearOleoR: gearOleoR,
             GearOleoRRest: gearOleoR?.Position ?? Vector3.Zero,
-            GearWheelL: model.FindChild("GearWheelL", true, false) as Node3D,
-            GearWheelR: model.FindChild("GearWheelR", true, false) as Node3D,
-            GearWheelTail: model.FindChild("GearWheelTail", true, false) as Node3D,
+            GearWheelL: Gear("GearWheelL"),
+            GearWheelR: Gear("GearWheelR"),
+            GearWheelTail: Gear("GearWheelTail"),
             PropBlade0: model.FindChild("PropBlade0", true, false) as Node3D,
             PropBlade1: model.FindChild("PropBlade1", true, false) as Node3D,
             PropBlade2: model.FindChild("PropBlade2", true, false) as Node3D,
@@ -119,6 +121,7 @@ public sealed partial class AircraftVisual : Node3D
         float spinTailRad = SpitfireExteriorMotionModel.StepWheelSpinRad(
             ref _wheelTailSpin, delta, forwardSpeedMs, gearTailLoadN > 50.0, 0.0, 1.0,
             SpitfireExteriorMotionModel.TailTyreRadiusM);
+        (_gearSpinRad[0], _gearSpinRad[1], _gearSpinRad[2]) = (spinLeftRad, spinRightRad, spinTailRad);
         float propPitchRad = Mathf.DegToRad(
             SpitfireExteriorMotionModel.ComputePropBladePitchDeltaDeg(speedMs, engineRpm, feathered));
 
@@ -318,15 +321,15 @@ public sealed partial class AircraftVisual : Node3D
             }
         }
 
-        Node3D? wheelL = _fleetKinematics.MainWheelLeft.Enabled
+        Node3D? wheelL = _gearRigModel is null && _fleetKinematics.MainWheelLeft.Enabled
             ? (model.FindChild("GearWheelL", true, false) as Node3D
                ?? model.FindChild("GearTyreMainL", true, false) as Node3D)
             : null;
-        Node3D? wheelR = _fleetKinematics.MainWheelRight.Enabled
+        Node3D? wheelR = _gearRigModel is null && _fleetKinematics.MainWheelRight.Enabled
             ? (model.FindChild("GearWheelR", true, false) as Node3D
                ?? model.FindChild("GearTyreMainR", true, false) as Node3D)
             : null;
-        Node3D? wheelThird = _fleetKinematics.ThirdWheel.Enabled
+        Node3D? wheelThird = _gearRigModel is null && _fleetKinematics.ThirdWheel.Enabled
             ? (model.FindChild("GearWheelTail", true, false) as Node3D
                ?? model.FindChild("GearTailWheel", true, false) as Node3D
                ?? model.FindChild("GearNoseWheel", true, false) as Node3D
@@ -414,14 +417,15 @@ public sealed partial class AircraftVisual : Node3D
         _lastCanopyOffsetM = canopyOffsetM;
 
         float spinLeftRad = FleetExteriorKinematicsModel.StepWheelSpinRad(
-            _fleetKinematics.MainWheelLeft, ref _wheelLeftSpin, delta, forwardSpeedMs,
+            GearWheelSpec(LandingGearRigModel.LegSlot.MainLeft, _fleetKinematics.MainWheelLeft), ref _wheelLeftSpin, delta, forwardSpeedMs,
             gearLeftLoadN > 100.0, brake, _gearRetractable.MainLeft ? gearPosition : 1.0);
         float spinRightRad = FleetExteriorKinematicsModel.StepWheelSpinRad(
-            _fleetKinematics.MainWheelRight, ref _wheelRightSpin, delta, forwardSpeedMs,
+            GearWheelSpec(LandingGearRigModel.LegSlot.MainRight, _fleetKinematics.MainWheelRight), ref _wheelRightSpin, delta, forwardSpeedMs,
             gearRightLoadN > 100.0, brake, _gearRetractable.MainRight ? gearPosition : 1.0);
         float spinThirdRad = FleetExteriorKinematicsModel.StepWheelSpinRad(
-            _fleetKinematics.ThirdWheel, ref _wheelTailSpin, delta, forwardSpeedMs,
+            GearWheelSpec(LandingGearRigModel.LegSlot.Third, _fleetKinematics.ThirdWheel), ref _wheelTailSpin, delta, forwardSpeedMs,
             gearThirdLoadN > 50.0, 0.0, _gearRetractable.Third ? gearPosition : 1.0);
+        (_gearSpinRad[0], _gearSpinRad[1], _gearSpinRad[2]) = (spinLeftRad, spinRightRad, spinThirdRad);
 
         Basis aileronLRot = new(ToGodotVec(_fleetKinematics.AileronLeft.Axis), Mathf.DegToRad(cs.AileronLeftDeg));
         Basis aileronRRot = new(ToGodotVec(_fleetKinematics.AileronRight.Axis), Mathf.DegToRad(cs.AileronRightDeg));

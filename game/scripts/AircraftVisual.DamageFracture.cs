@@ -149,6 +149,7 @@ public sealed partial class AircraftVisual : Node3D
         RestoreOriginalMaterials();
         if (_breakStubRoot is not null) _breakStubRoot.Visible = false;
         SyncLostMeshes(0u);
+        _gearRigShown.Up = float.NaN;
         if (_boundContractParts is not null)
             for (int i = 0; i < _boundContractParts.Count; i++)
             {

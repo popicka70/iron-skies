@@ -559,6 +559,7 @@ public sealed partial class AircraftVisual : Node3D
         }
         if (_model is not null
             && !_useShowcaseExterior
+            && _gearRigModel is null
             && _aircraftId is not ("b24j" or "halifax-b3" or "mosquito-fb6"))
         {
             BindFleetGear(_model);
@@ -752,11 +753,12 @@ public sealed partial class AircraftVisual : Node3D
             AddChild(lod);
             _lods.Add(lod);
             DiscoverCrewStationExteriorNodes(lod, clearExisting: false);
+            bool rigged = TryBindGearRig(lod);
             if (_aircraftId == "b24j")
             {
                 BindLiberatorMechanisms(lod);
             }
-            else if (_aircraftId is "halifax-b3" or "mosquito-fb6" or "il2m3")
+            else if (!rigged && _aircraftId is "halifax-b3" or "mosquito-fb6" or "il2m3")
             {
                 BindAftFoldingGear(lod);
             }
@@ -764,7 +766,7 @@ public sealed partial class AircraftVisual : Node3D
             {
                 BindSpitfireExterior(lod);
             }
-            else
+            else if (!rigged)
             {
                 BindFleetGear(lod);
             }

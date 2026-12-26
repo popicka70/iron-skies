@@ -1,0 +1,142 @@
+# Landing gear: how to build and check an undercarriage
+
+Spec [0136](specs/0136-landing-gear-from-real-geometry.md), ADR [0065](adr/0065-data-driven-landing-gear.md). Every aircraft with a
+retractable undercarriage has:
+
+| File | Content |
+|---|---|
+| `docs/research/landing-gear/<id>.md` | What the real gear looks like and how it moves, with sources |
+| `art/aircraft/<id>/gear_reference.toml` | The measurable facts (track, tyres, motion, doors, stowed state) |
+| `art/aircraft/<id>/gear.toml` | The build spec: trunnion, wheel up and down, struts, doors, wells, braces |
+| `game/assets/aircraft/<id>/gear.json` | Generated: the motion that the game plays |
+
+Three tools share one set of mathematics (`tools/gear_kinematics.py`, in the game `game/scripts/LandingGearRigModel.cs`):
+
+```bash
+python3 tools/gear_probe.py <id> [--third] [--bare] [--at X Y] [--x X] [--y Y ...] [--span M]   # drawing sheet with a grid
+flock /tmp/iron-skies-blender.lock blender -b --threads 6 --python-exit-code 1 --python tools/blender/build_gear.py -- <id> --draft
+flock /tmp/iron-skies-blender.lock blender -b --threads 6 --python-exit-code 1 --python tools/blender/audit_gear.py -- <id> --draft --sheet
+```
+
+`--draft` writes to `build/gear/<id>/`; without it the builder writes the shipped `.blend`, LOD0 and `gear.json`. Then run
+`blender -b --python tools/blender/build_lods.py -- --aircraft <id>`.
+
+## Frame
+
+Metres, builder coordinates: **+X starboard, +Y nose, +Z up**. Everything in `[main]` is the **starboard** leg with the **gear down**; the
+port side is mirrored. `[third]` is the tail or nose leg and is drawn in place. Outlines of doors and wells are seen
+**from below** as `[x, y]`; with `plane = "yz"` they are seen from the side as `[y, z]`.
+
+The game sets the ground from `gear[].contact` in `aircraft.json` (x forward, y starboard, z down): the wheel must stand there.
+
+## Order of work
+
+1. Read the research and the reference. Look at the photos that it names.
+2. `gear_probe.py` with and without `--bare`, main and `--third`: where is the skin, how thick is the wing or nacelle at the
+   well, where are old holes.
+3. Fix three points: the trunnion `pivot`, the wheel centre down `wheel`, the wheel centre up `stowed`. **The distance from the trunnion to both
+   wheel positions is the same**, unless the real leg shortens; the builder prints both. If they do not fit, the leg is too
+   short or the trunnion is in the wrong place: change that, never the scale of the leg.
+4. Close old openings with `[[heal]]`, then draw wells and doors, then struts, then braces and jacks.
+5. Build, audit, look at the sheet and at `--view <front|below|side|above|third> <t>` pictures; repeat until the audit passes and
+   the pictures match the photos.
+
+## `gear.toml`
+
+```toml
+base = "<sha256 of the .blend in Git LFS before the gear work>"   # `git show origin/main:art/aircraft/<id>/<id>.blend`
+base_size = 13307781
+remove = ["ExteriorWheelWell"]        # old objects that are no gear nodes (every Gear* node goes by itself)
+keep = []                             # old Gear* objects that stay as they are
+
+[materials]                           # colour as the eye sees it; only for materials that the scene lacks or that are wrong
+wheel_well = [0.16, 0.19, 0.15]
+door_inner = [0.24, 0.27, 0.22]
+
+[[heal]]                              # new skin over an old hole; the outline must lie on sound skin, 2-5 cm outside the hole
+name = "wing well"
+outline = [[x, y], ...]
+donor = [0.0, -0.9]                   # the paint is taken this far away (a place without markings)
+mirror = true                         # both sides; false for a hole on the centre line
+step = 0.05                           # grid of the patch
+
+[[clean]]                             # delete old loose geometry in a box (|x| when mirror = true)
+object = "ExteriorDark"
+box = [x0, x1, y0, y1, z0, z1]
+materials = ["dark"]                  # optional
+
+[main]
+retracts = true
+pivot = [x, y, z]                     # trunnion
+wheel = [x, y, z]                     # wheel centre, gear down, oleo extended
+stowed = [x, y, z]                    # wheel centre, gear up
+axle = [1, 0, 0]                      # axle direction, gear down (camber: [1, 0, -0.05])
+stowed_axle = [0, 0, 1]               # axle direction, gear up; leave it out when the wheel only follows the swing
+window = [0.12, 0.86]                 # part of the time in which the leg moves; the rest is for doors
+late = ["R", 0.15]                    # this side starts later
+hide = 0.999                          # optional: do not draw the leg after this time (only when nothing of it can be seen)
+tyre = { dia = 0.686, width = 0.216, rim = 0.32, style = "spokes:8", tread = "block", out = 1 }
+wheel_on = "GearOleo"                 # node that carries the wheel (default: the last [[main.node]])
+```
+
+`pivot`, `wheel`, `stowed` and both axle directions define **one** rotation about one canted axis, as in the real aircraft. A wheel that
+turns 90 degrees while the leg swings (P-40, F4U, Ju 88) is `stowed_axle`, too: a real bevel gear does the same. Use a separate `node`
+with `deg` only when the picture needs the turn late or early.
+
+**`node`** (list): a moving part between leg and wheel. `{ name = "GearOleo", pivot = [...], on = "GearMain", dir = [0, 0, 1], move = 0.12,
+oleo = 0.2 }`. `move`: metres by which the leg shortens during retraction; `oleo`: travel on the ground; `axis` + `deg`: an own turn;
+`keys = [[t, fraction], ...]`: an own timing; `on = "airframe"`: a node that does not hang on the leg.
+
+**`part`** (list): `kind`, `on` (node, default `GearMain`; `airframe` = fixed), `mat` (`metal_strut`, `chrome`, `metal_hub`, `dark`, ...).
+
+| kind | fields |
+|---|---|
+| `tube` | `a`, `b`, `r` (or `[r0, r1]`) |
+| `oleo` | `a`, `b`, `r`, `stroke`, `split`, `low_on` (node of the piston) |
+| `fork` | `a` crown, `b` axle, `gap` inner width, `r`, `sides` = both / in / out |
+| `bar` | `a`, `b`, `width`, `height`, `wide` direction of the width |
+| `plate` | `points`, `thickness` |
+| `mudguard` | `radius`, `width`, `start`, `end` degrees (0 up, positive to the tail) |
+| `hose` | `points`, `r` |
+| `lathe` | `centre`, `axis`, `profile` = [[radius, offset], ...] |
+| `wheel` | a second wheel: `centre`, `dia`, `width`, ... |
+| `existing` | `objects` of the old model (`{S}` = R/L), `shift`, `scale`, `about`, `materials` |
+
+**`link`** (list): parts whose length or angle follows from their two ends.
+
+- `kind = "slide"`: jack or telescopic strut, cylinder at `a` (airframe), rod at `b` (leg). The builder prints the shortest and the longest
+  length and warns when one rod cannot do it.
+- `kind = "fold"`: two bars with a knee. `bend` is the direction in which the knee goes; without `knee` the brace is straight with the
+  gear down. **It is longest with the gear down**: the audit reports `link_mm` when it cannot reach.
+- `from = "GearMain", on = "GearOleo", width = 0.09`: scissor links between leg and piston.
+
+**`well`** (list): `outline`, `depth`, `ribs` (spacing, 0 = none), `clearance` to the far skin, `range` = heights that count as outer skin, `pair` (both
+sides of the centre line), `plane`. Skin and old parts inside the well go away by themselves.
+
+**`door`** (list): `name`, `outline`, then either `on = "GearMain"` (carried by the leg) or `hinge = [p, q]` + `open` degrees (it always opens
+outwards). `shut_when_down = true`: opens for the leg and closes again. `keys = [[t, 0..1], ...]` for another sequence; `pair = true` for
+two halves on the centre line (draw the starboard one). Outlines of doors that meet must share their edge.
+
+## Audit
+
+| Value | Limit | Meaning |
+|---|---|---|
+| `poke`, `side` | 0 | Points of the gear that come out of the top of the wing or nacelle, or out of the side of the fuselage |
+| `clash_wheel`, `clash_leg` | 0, 6 | Wheel or leg cuts the skin away from the trunnion |
+| `clash_door` | 10 | Wheel or leg goes through a door |
+| `exposed` | reference | Share of the wheel that is seen from below with the gear up |
+| `open_cm2` | 150 | Open well with the gear up, when the reference says flush |
+| `link_mm` | 1 | A brace that cannot reach |
+| `contact_mm` | 20 | Wheel against `aircraft.json` |
+| `track`, `wheelbase`, tyres | 4 %, 4 %, 6–8 % | Against `gear_reference.toml` |
+
+`stowed <part>: below 12 mm, above 30 mm, OUT of the lower skin by 25 mm at (...)` says how to move `stowed`.
+
+## Lessons
+
+- The struts lie **below** the wheel in a stowed wing gear when the wheel sits inboard of the leg, and above it otherwise: take the side
+  from a photo first; it decides whether everything fits.
+- Heal first, then cut. A door that is cut from skin with an old hole has the hole; the builder warns.
+- Keep a heal outline off sharp corners (fuselage side, nacelle lip): the patch continues the slope that it finds at its edge.
+- A tail wheel hangs under the fuselage: with the aircraft level its bottom is far above the main wheels. Check the ground angle:
+  `atan((main z - tail z) / wheelbase)` is 10–14 degrees for most tail draggers.

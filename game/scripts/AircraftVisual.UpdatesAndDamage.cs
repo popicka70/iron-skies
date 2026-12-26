@@ -42,6 +42,7 @@ public sealed partial class AircraftVisual : Node3D
         {
             UpdateEquipmentFailureFlags(null);
         }
+        TakeGearSquat(sim);
         UpdateEngines(rpm0, rpm1, rpm2, rpm3, sim.FlapPosition, sim.GearPosition, delta);
         if (_useShowcaseExterior)
         {
@@ -555,6 +556,7 @@ public sealed partial class AircraftVisual : Node3D
 
         UpdateShowcaseExhaust(rpm0, rpm1, rpm2, rpm3, gearPosition, delta);
         UpdateNavAndLandingLights(gearPosition, delta);
+        bool gearRigged = UpdateGearRig(gearPosition);
 
         if (_useShowcaseExterior)
         {
@@ -607,17 +609,17 @@ public sealed partial class AircraftVisual : Node3D
         {
             foreach (var (left, right, nose, ball, ballRestY) in _liberatorMechanisms)
             {
-                if (left is not null)
+                if (left is not null && !gearRigged)
                 {
                     left.Visible = !gearLDet;
                     if (!gearLDet) SetLiberatorMainGear(left, legL.Extension, -1.0f);
                 }
-                if (right is not null)
+                if (right is not null && !gearRigged)
                 {
                     right.Visible = !gearRDet;
                     if (!gearRDet) SetLiberatorMainGear(right, legR.Extension, 1.0f);
                 }
-                SetGearLeg(nose, legT);
+                if (!gearRigged) SetGearLeg(nose, legT);
                 if (ball is not null)
                 {
                     // Stow for landing; there is no separate player-operated turret lift.
@@ -626,6 +628,10 @@ public sealed partial class AircraftVisual : Node3D
                 }
             }
             SyncCrewStationBallTurretLift();
+        }
+        else if (gearRigged)
+        {
+            // gear.json moves every leg and door of this type.
         }
         else if (_aftFoldingGear.Count > 0)
         {
