@@ -54,6 +54,7 @@ if not _GEN_MAPS_MODE:
     from gunsight_geometry import (  # noqa: E402
         corner_ear,
     )
+    from bow_brace import add_bow_braces  # noqa: E402
     from build_spitfire_cockpit import bake_contact_ao  # noqa: E402
 
 
@@ -1598,6 +1599,8 @@ def build_canopy(c: Bf109ShowcaseCockpit, ext: dict) -> None:
             p = Vector(bow[idx])
             in_n = (center - p).normalized()
             c.screw(tuple(p + in_n * .021), .0030, tuple(in_n))
+
+    add_bow_braces(c, fore_bow, 0.0096, 0.0210)
 
     sill_prof = [
         (-0.011, 0.000), (0.011, 0.000),
