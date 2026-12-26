@@ -2,6 +2,7 @@
 
     blender -b --python tools/blender/refine_pe2.py -- --fast --shots "side:270,0,14"
     blender -b --python tools/blender/refine_pe2.py
+    blender -b --python tools/blender/refine_pe2.py -- --ventral-cap-only   # finished scene, no bake
 
 One function per finding. Dimensions were measured on two general-arrangement drawings and checked
 on photographs. Nacelle numbers are relative to the thrust line (x 2.28, z -0.245); everything else
@@ -17,7 +18,7 @@ from typing import Callable, Sequence
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from vvs_refine import *  # noqa: E402,F403
-from vvs_refine import Matrix, Vector, bmesh, bpy  # noqa: E402
+from vvs_refine import ROOT, Matrix, Vector, bmesh, bpy, export_aircraft_glb  # noqa: E402
 
 XC, ZC = 2.28, -0.245          # nacelle axis
 WING_DROP = 0.17               # inner wing sits this much lower on both drawings
@@ -668,6 +669,58 @@ def crew() -> None:
     new_object("CockpitLining", bm, "cockpit_dark", parent=hood, smooth_deg=40)
 
 
+# --- ventral gunner -------------------------------------------------------------------------------
+
+def _is_ventral_gun(c: Vector) -> bool:
+    return abs(c.x) < .14 and -3.60 < c.y < -2.50 and c.z < -.45
+
+
+def _is_hatch_bulkhead(c: Vector) -> bool:
+    return -2.83 < c.y < -2.77
+
+
+def ventral_hide_cap() -> None:
+    """Hang what stands in the ventral gunner's view under ``ExteriorHideCap_ventral``.
+
+    The dark plug behind the waist windows (y -2.80) stands between the gunner's eye and the hatch, and
+    the static gun inside the station's own. The game hides the cap in this station only. The belly
+    skin needs no cut: the game culls its back faces.
+    """
+    if "ExteriorHideCap_ventral" in bpy.data.objects:
+        raise RuntimeError("ExteriorHideCap_ventral exists already")
+    col = bpy.data.collections["Exterior"]
+    cap = bpy.data.objects.new("ExteriorHideCap_ventral", None)
+    col.objects.link(cap)
+    for source, name, pred in (("ArmamentDetails", "VentralGunStatic", _is_ventral_gun),
+                               ("CabinBulkheads", "VentralHatchBulkhead", _is_hatch_bulkhead)):
+        src = obj(source)
+        part = src.copy()
+        part.data = src.data.copy()
+        part.name = part.data.name = name
+        col.objects.link(part)
+        bpy.context.view_layer.update()
+        world = part.matrix_world.copy()
+        part.parent = cap
+        part.matrix_parent_inverse = Matrix.Identity(4)
+        part.matrix_world = world
+        moved = delete_faces(src, lambda f: pred(f.calc_center_median()))
+        delete_faces(part, lambda f: not pred(f.calc_center_median()))
+        if not moved or len(part.data.polygons) != moved:
+            raise RuntimeError(f"{source}: moved {moved} faces, {name} has {len(part.data.polygons)}")
+        print(f"[pe2] {moved} faces {source} -> {name}")
+    bpy.context.view_layer.update()
+
+
+def add_ventral_cap_to_finished_scene() -> None:
+    """Apply only ``ventral_hide_cap`` to the baked scene, so the skin stays bit-identical."""
+    bpy.ops.wm.open_mainfile(filepath=os.path.join(ROOT, "art/aircraft/pe2/pe2.blend"))
+    bpy.context.view_layer.update()
+    ventral_hide_cap()
+    bpy.context.preferences.filepaths.save_version = 0
+    bpy.ops.wm.save_mainfile()
+    export_aircraft_glb(os.path.join(ROOT, "game/assets/aircraft/pe2/model/pe2_lod0.glb"))
+
+
 def control_surface_shading() -> None:
     """Hinge lines read as dents when a surface keeps soft normals across its nose."""
     for name in ("AileronL", "AileronR", "FlapL", "FlapR", "ElevatorL", "ElevatorR"):
@@ -678,6 +731,9 @@ def control_surface_shading() -> None:
 
 
 def main() -> None:
+    if "--ventral-cap-only" in sys.argv:
+        add_ventral_cap_to_finished_scene()
+        return
     args = parse_args()
     open_base("pe2")
     lower_wing()
@@ -688,6 +744,7 @@ def main() -> None:
     fins()
     main_gear()
     crew()
+    ventral_hide_cap()
     control_surface_shading()
     finish("pe2", args)
 
