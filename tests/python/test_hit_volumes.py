@@ -55,7 +55,7 @@ class HitVolumeTests(unittest.TestCase):
                     if full:
                         self.assertGreaterEqual(min(full.values()), FULL, full)
 
-    def test_only_a_wire_to_the_fin_and_its_lead_in_are_found(self) -> None:
+    def test_only_a_wire_to_the_fin_its_lead_in_and_its_mast_are_found(self) -> None:
         def rod(a: tuple, b: tuple, r: float) -> np.ndarray:
             a, b = np.array(a, float), np.array(b, float)
             u = np.cross(b - a, (0, 1, 0) if abs((b - a)[1]) < 1 else (1, 0, 0))
@@ -65,13 +65,15 @@ class HitVolumeTests(unittest.TestCase):
             return np.array([t for i in range(3) for j in [(i + 1) % 3]
                              for t in ((a + ring[i], a + ring[j], b + ring[i]), (b + ring[i], a + ring[j], b + ring[j]))])
 
+        mast = rod((-.2, 0, -.4), (0, 0, -1), .02)
         body = np.array([[(3, 0, 0), (-6, 0, 0), (-6, 0, -.1)]], float)
         pieces = {"wire": rod((0, 0, -1), (-5, 0, -2), .004), "lead": rod((-1, 0, -1.2), (-1.05, 0, -.4), .004),
-                  "strut": rod((0, .5, -1), (-5, .5, -2), .03), "rail": rod((0, 0, .8), (-5, 0, .8), .004), "body": body}
+                  "strut": rod((0, .5, -1), (-5, .5, -2), .03), "rail": rod((0, 0, .8), (-5, 0, .8), .004), "mast": mast, "body": body}
         names = np.concatenate([[n] * len(t) for n, t in pieces.items()])
         found = aerial_wires.find(np.concatenate(list(pieces.values())), names, -1.0)
-        self.assertEqual(len(found), 2)
-        for wire in found:
+        self.assertEqual(len(found), 3)
+        np.testing.assert_allclose(found[2]["end"], (-.2, 0, -.4), atol=.02)
+        for wire in found[:2]:
             np.testing.assert_allclose(wire["end"], (-5, 0, -2), atol=.01)
 
     @staticmethod
