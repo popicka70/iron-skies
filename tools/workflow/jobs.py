@@ -193,13 +193,43 @@ def cmd_clean(_: argparse.Namespace) -> int:
     return 0
 
 
+def _split_start_argv(tail: list[str]) -> tuple[list[str], list[str]]:
+    """Split `jobs.py start` args into (header, command) so `--cwd` works after `<name>` too."""
+    if "--" in tail:
+        idx = tail.index("--")
+        return tail[:idx], tail[idx + 1:]
+    head: list[str] = []
+    have_name = False
+    i = 0
+    while i < len(tail):
+        tok = tail[i]
+        if tok in ("-h", "--help"):
+            return [tok], []
+        if tok == "--cwd":
+            if i + 1 < len(tail):
+                head.extend(tail[i:i + 2])
+                i += 2
+            else:
+                head.append(tok)
+                i += 1
+        elif tok.startswith("--cwd="):
+            head.append(tok)
+            i += 1
+        elif not have_name and not tok.startswith("-"):
+            head.append(tok)
+            have_name = True
+            i += 1
+        else:
+            break
+    return head, tail[i:]
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="cmd", required=True)
-    p = sub.add_parser("start")
+    p = sub.add_parser("start", usage="%(prog)s <name> [--cwd DIR] -- <command> [args...]")
     p.add_argument("name")
     p.add_argument("--cwd", default=".")
-    p.add_argument("command", nargs=argparse.REMAINDER)
     p = sub.add_parser("_run")
     p.add_argument("name")
     p.add_argument("command", nargs=argparse.REMAINDER)
@@ -214,7 +244,14 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("status").add_argument("--all", action="store_true")
     sub.add_parser("stop").add_argument("name")
     sub.add_parser("clean")
-    args = parser.parse_args(argv)
+    raw = sys.argv[1:] if argv is None else list(argv)
+    start_cmd: list[str] | None = None
+    if raw and raw[0] == "start":
+        head, start_cmd = _split_start_argv(raw[1:])
+        raw = ["start", *head]
+    args = parser.parse_args(raw)
+    if start_cmd is not None:
+        args.command = start_cmd
     return {"start": cmd_start, "_run": cmd_run, "adopt": cmd_adopt, "wait": cmd_wait,
             "status": cmd_status, "stop": cmd_stop, "clean": cmd_clean}[args.cmd](args)
 
