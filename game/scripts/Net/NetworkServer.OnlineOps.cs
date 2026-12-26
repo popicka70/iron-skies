@@ -24,6 +24,9 @@ public sealed record OnlineOpsServerConfig
     public int MaxCoalitionImbalance { get; init; } = CoalitionPlaneset.DefaultMaxImbalance;
     public double SideSwitchCooldownSeconds { get; init; } = CoalitionPlaneset.DefaultSideSwitchCooldownSeconds;
     public AirfieldCatalog? AirfieldCatalog { get; init; }
+    public int SimulatedHumanCountOverride { get; init; }
+    public bool FastTestTimers { get; init; }
+    public int TestSeadSiteId { get; init; }
 }
 
 public sealed partial class NetworkServer
@@ -127,6 +130,7 @@ public sealed partial class NetworkServer
     {
         if (_onlineDirector is null) return;
         LogOnlineOpsActive(_onlineDirector);
+        InitOnlineAiSystems();
         _onlineDirector.ClearBroadcastDirtyFlags();
     }
 
@@ -150,6 +154,7 @@ public sealed partial class NetworkServer
             return;
         }
 
+        TickOnlineAiDirector(delta);
         _onlineBriefingRefreshAccum += delta;
         double interval = _onlineDirector.InDebrief ? DebriefRefreshIntervalSeconds : BriefingRefreshIntervalSeconds;
         bool forceBriefing = _onlineLobbyPeers.Count > 0 && _onlineBriefingRefreshAccum >= interval;
@@ -267,7 +272,8 @@ public sealed partial class NetworkServer
             return;
         }
 
-        // Coalition selection keeps the peer in Ready Room; broadcast fresh briefing + roster.
+        // Coalition selection keeps the peer in Ready Room; broadcast fresh briefing + roster + coalition tasks.
+        _onlineTasksDirty = true;
         FlushOnlineOpsBroadcasts(forceBriefing: false);
     }
 
@@ -375,6 +381,7 @@ public sealed partial class NetworkServer
             _multiplayer.SendBytes(NetProtocol.EncodeAirframeDamage(frame),
                 (int)peerId, MultiplayerPeer.TransferModeEnum.Reliable, 0);
         }
+        SendActiveOnlineAiAirframeDamageToPeer(peerId);
 
         if (_persistence is not null)
         {
@@ -395,6 +402,7 @@ public sealed partial class NetworkServer
 
         GD.Print(FormattableString.Invariant(
             $"[online-ops] peer={peerId} spawn_accepted af={assignment.AirfieldId} kind={assignment.Kind} slot={assignment.SlotId} ac={definition.Id}"));
+        _onlineTasksDirty = true;
         FlushOnlineOpsBroadcasts(forceBriefing: false);
         Broadcast();
     }
@@ -434,6 +442,8 @@ public sealed partial class NetworkServer
             peerId, request, out OnlineSortieResultPacket debrief, out _,
             verifiedFriendlyRtb: verifiedFriendlyRtb,
             verifiedLandingAirfieldId: verifiedFriendlyRtb ? landingAfId : null);
+        NotifyOnlineTaskPeerSortieEnded(
+            peerId, verifiedFriendlyRtb ? SortieOutcomeKind.Rtb : SortieOutcomeKind.Aborted, verifiedFriendlyRtb);
 
         CompleteFlightToReadyRoom(peerId, debrief);
     }
@@ -442,6 +452,7 @@ public sealed partial class NetworkServer
     {
         if (!_players.ContainsKey(peerId)) return;
         _onlineDirector!.RequestSortie(peerId, request, out OnlineSortieResultPacket debrief, out _);
+        NotifyOnlineTaskPeerSortieEnded(peerId, SortieOutcomeKind.Aborted, verifiedFriendlyLanding: false);
         CompleteFlightToReadyRoom(peerId, debrief);
     }
 
@@ -488,6 +499,7 @@ public sealed partial class NetworkServer
 
         if (_onlineDirector.Scoreboard.IsPeerInFlight(peerId))
             _onlineDirector.FinishSortie(peerId, SortieOutcomeKind.Aborted, landingAirfieldId: null, out _);
+        NotifyOnlineTaskPeerSortieEnded(peerId, SortieOutcomeKind.Aborted, verifiedFriendlyLanding: false);
 
         _onlineDirector.UnregisterPeer(peerId);
         if (!_players.ContainsKey(peerId)) OnOidcPeerRemoved(peerId);
@@ -504,7 +516,8 @@ public sealed partial class NetworkServer
             if (_onlineLostScratch[i].PeerId == victimPeerId) return;
 
         long killerPeerId = ResolveAirKillerPeerId(victim, victimPeerId);
-        if (killerPeerId != 0 && outcome == SortieOutcomeKind.Crashed) outcome = SortieOutcomeKind.ShotDown;
+        if ((killerPeerId != 0 || HasOnlineAiDamagedHuman(victim.Id)) && outcome == SortieOutcomeKind.Crashed)
+            outcome = SortieOutcomeKind.ShotDown;
         _onlineLostScratch.Add((victimPeerId, outcome, killerPeerId));
     }
 
@@ -523,6 +536,7 @@ public sealed partial class NetworkServer
             var (peerId, outcome, killerPeerId) = _onlineLostScratch[i];
             if (killerPeerId != 0) _onlineDirector.RecordAirKill(killerPeerId, peerId);
             _onlineDirector.FinishSortie(peerId, outcome, landingAirfieldId: null, out OnlineSortieResultPacket debrief);
+            NotifyOnlineTaskPeerSortieEnded(peerId, outcome, verifiedFriendlyLanding: false);
             CompleteFlightToReadyRoom(peerId, debrief);
         }
 
@@ -537,6 +551,7 @@ public sealed partial class NetworkServer
         {
             GetPlayerGeodetic(player, out double latDeg, out double lonDeg);
             _onlineDirector.UpdatePeerPosition(peerId, latDeg, lonDeg);
+            UpdateOnlineTaskTelemetryForPeer(peerId, player, latDeg, lonDeg);
         }
     }
 
@@ -565,6 +580,7 @@ public sealed partial class NetworkServer
         _missionDatePacked = nextOp.MissionDate.Packed;
         _onlineBriefingRefreshAccum = 0.0;
         ResetLivingWorldForOperationRotation();
+        ResetOnlineAiSystemsForRotation();
 
         foreach (long peerId in _onlineLobbyPeers.Keys) SendSessionWeatherAndTime(peerId);
 
@@ -687,10 +703,34 @@ public sealed partial class NetworkServer
             (int)peerId, MultiplayerPeer.TransferModeEnum.Reliable, 0);
         _multiplayer.SendBytes(OnlineNetProtocol.EncodeFrontline(_onlineDirector.BuildFrontlinePacket()),
             (int)peerId, MultiplayerPeer.TransferModeEnum.Reliable, 0);
-        _multiplayer.SendBytes(OnlineNetProtocol.EncodeObjectives(_onlineDirector.BuildObjectivePacket()),
-            (int)peerId, MultiplayerPeer.TransferModeEnum.Reliable, 0);
+        SendCoalitionObjectivesToPeer(peerId);
         _multiplayer.SendBytes(OnlineNetProtocol.EncodeRoster(_onlineDirector.BuildRosterPacket()),
             (int)peerId, MultiplayerPeer.TransferModeEnum.Reliable, 0);
+    }
+
+    private void SendCoalitionObjectivesToPeer(long peerId)
+    {
+        if (_onlineDirector is null) return;
+        OnlineObjectivePacket pkt = BuildCoalitionObjectivePacketForPeer(peerId, out string peerCoalition);
+        byte[] encoded = OnlineNetProtocol.EncodeObjectives(pkt);
+        _multiplayer.SendBytes(encoded, (int)peerId, MultiplayerPeer.TransferModeEnum.Reliable, 0);
+        _bytesThisSecond += encoded.Length;
+        LogCoalitionObjectivesSent(peerId, peerCoalition, pkt);
+    }
+
+    private static void LogCoalitionObjectivesSent(long peerId, string peerCoalition, OnlineObjectivePacket pkt)
+    {
+        int foreign = 0;
+        for (int i = 0; i < pkt.DynamicTasks.Count; i++)
+        {
+            if (!string.Equals(pkt.DynamicTasks[i].Coalition, peerCoalition, StringComparison.OrdinalIgnoreCase))
+            {
+                foreign++;
+            }
+        }
+
+        GD.Print(FormattableString.Invariant(
+            $"[online-ops] objectives_sent peer={peerId} coalition={(string.IsNullOrEmpty(peerCoalition) ? "none" : peerCoalition)} tasks={pkt.DynamicTasks.Count} foreign={foreign}"));
     }
 
     private void SendOnlineSortieResult(long peerId, OnlineSortieResultPacket result) =>
@@ -703,17 +743,22 @@ public sealed partial class NetworkServer
 
         bool sendBriefing = forceBriefing || _onlineDirector.BriefingDirty;
         bool sendFrontline = _onlineDirector.FrontlineDirty;
-        bool sendObjectives = _onlineDirector.ObjectivesDirty;
+        bool sendObjectives = _onlineDirector.ObjectivesDirty || _onlineTasksDirty;
         bool sendRoster = _onlineDirector.RosterDirty;
         if (!sendBriefing && !sendFrontline && !sendObjectives && !sendRoster) return;
 
         _onlineDirector.ClearBroadcastDirtyFlags();
+        _onlineTasksDirty = false;
         if (_onlineLobbyPeers.Count == 0) return;
 
         byte[]? briefingBytes = sendBriefing ? OnlineNetProtocol.EncodeBriefing(_onlineDirector.BuildBriefingPacket()) : null;
         byte[]? frontlineBytes = sendFrontline ? OnlineNetProtocol.EncodeFrontline(_onlineDirector.BuildFrontlinePacket()) : null;
-        byte[]? objectivesBytes = sendObjectives ? OnlineNetProtocol.EncodeObjectives(_onlineDirector.BuildObjectivePacket()) : null;
         byte[]? rosterBytes = sendRoster ? OnlineNetProtocol.EncodeRoster(_onlineDirector.BuildRosterPacket()) : null;
+
+        // Strictly filter TypeObjectiveUpdate (48) per recipient coalition to prevent any spy/recon leaks.
+        Dictionary<string, (OnlineObjectivePacket Packet, byte[] Bytes)>? coalitionObjectives = sendObjectives
+            ? new Dictionary<string, (OnlineObjectivePacket, byte[])>(StringComparer.OrdinalIgnoreCase)
+            : null;
 
         foreach (long peerId in _onlineLobbyPeers.Keys)
         {
@@ -722,8 +767,20 @@ public sealed partial class NetworkServer
                 _multiplayer.SendBytes(briefingBytes, (int)peerId, MultiplayerPeer.TransferModeEnum.Reliable, 0);
             if (frontlineBytes is not null)
                 _multiplayer.SendBytes(frontlineBytes, (int)peerId, MultiplayerPeer.TransferModeEnum.Reliable, 0);
-            if (objectivesBytes is not null)
-                _multiplayer.SendBytes(objectivesBytes, (int)peerId, MultiplayerPeer.TransferModeEnum.Reliable, 0);
+            if (coalitionObjectives is not null)
+            {
+                string peerCoalition = _onlineDirector.Planeset.GetPeerCoalitionId(peerId);
+                if (!coalitionObjectives.TryGetValue(peerCoalition, out var entry))
+                {
+                    OnlineObjectivePacket pkt = BuildCoalitionObjectivePacketForPeer(peerId, out _);
+                    entry = (pkt, OnlineNetProtocol.EncodeObjectives(pkt));
+                    coalitionObjectives[peerCoalition] = entry;
+                }
+
+                _multiplayer.SendBytes(entry.Bytes, (int)peerId, MultiplayerPeer.TransferModeEnum.Reliable, 0);
+                _bytesThisSecond += entry.Bytes.Length;
+                LogCoalitionObjectivesSent(peerId, peerCoalition, entry.Packet);
+            }
             if (rosterBytes is not null)
                 _multiplayer.SendBytes(rosterBytes, (int)peerId, MultiplayerPeer.TransferModeEnum.Reliable, 0);
         }

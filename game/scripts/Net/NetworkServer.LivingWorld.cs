@@ -7,6 +7,7 @@ using IronSkies.FlightModel.Atmosphere;
 using IronSkies.FlightModel.Combat;
 using IronSkies.FlightModel.Math;
 using IronSkies.FlightModel.Net;
+using IronSkies.FlightModel.Online;
 using IronSkies.FlightModel.Traffic;
 using IronSkies.FlightModel.Vehicles;
 using IronSkies.FlightModel.World;
@@ -26,6 +27,7 @@ public sealed partial class NetworkServer
     internal TrafficDensityPreset TrafficDensity { get; init; } = TrafficDensityPreset.Medium;
 
     private LivingWorldCatalogs? _lwCatalogs;
+    private TrafficWorld? _trafficWorld;
     private WorldTrafficDirector? _lwTraffic;
     private EntityInterestScheduler? _lwEntityScheduler;
     private RailNetworkGraph? _lwRailGraph;
@@ -35,6 +37,7 @@ public sealed partial class NetworkServer
     private StrategicHazardResolver? _lwHazards;
     private AaaSiteSpec[] _lwAaaSites = Array.Empty<AaaSiteSpec>();
     private Vec3[] _lwAaaOrigins = Array.Empty<Vec3>();
+    private double[] _lwAaaSiteElevations = Array.Empty<double>();
     private StrategicFacilitySpec[] _lwFacilities = Array.Empty<StrategicFacilitySpec>();
     private Vec3[] _lwFacilityOrigins = Array.Empty<Vec3>();
 
@@ -61,10 +64,18 @@ public sealed partial class NetworkServer
     private readonly StrategicComponentNetEntry[] _lwHazardWireScratch = new StrategicComponentNetEntry[32];
     private readonly StrategicCascadeRecord[] _lwCascadeScratch = new StrategicCascadeRecord[16];
     private readonly TrafficPlayerFocus[] _lwFocusScratch = new TrafficPlayerFocus[MaxLivingWorldNetPeers];
+    private readonly (double EastM, double NorthM)[] _lwTrafficPosScratch = new (double EastM, double NorthM)[MaxLivingWorldNetPeers];
+    private readonly long[] _lwPlayerPeerIdsScratch = new long[MaxLivingWorldNetPeers];
     private readonly List<ServerPlayer> _lwPlayersScratch = new(MaxLivingWorldNetPeers);
+    private readonly Dictionary<long, long> _twPeerLastBytes = new();
 
     private EntityPacketSink? _lwCachedEntitySink;
+    private EntityPacketSink? _twCachedEntitySink;
     private Func<ulong, byte>? _lwCachedTrainCarLookup;
+    private long _twActiveSinkPeerId;
+    private long _twAckCount;
+    private double _twStatsAccumSec;
+    private double _twPeakPeerBytesPerSec;
     private double _lwAccumSec;
     private uint _lwRailLastSentRev;
     private ushort _lwAaaBatchRev;
@@ -84,64 +95,140 @@ public sealed partial class NetworkServer
             return;
         }
 
-        if (!LivingWorldCatalogs.TryLoadAll(out LivingWorldCatalogs? catalogs, out string? error) || catalogs is null)
-        {
-            GD.PushWarning($"[living-world-server] catalog load skipped: {error}");
-            return;
-        }
-
-        _lwCatalogs = catalogs;
         MissionDate date = _missionDatePacked != 0 && MissionDate.TryFromPacked(_missionDatePacked, out MissionDate md)
             ? md
             : new MissionDate(1944, 6, 20);
-        TerrainOrigin origin = GlobeOrigin ?? new TerrainOrigin { Easting = 0.0, Northing = 0.0 };
+        TerrainOrigin origin = GlobeOrigin ?? DefaultWeatherOrigin;
         var nav = new GlobeNavigation(origin);
 
-        _lwRailGraph = LivingWorldCatalogs.CreateEmptyRailGraph();
-        _lwRailState = new RailNetworkState();
-        _lwTrains = new TrainConsistSim(catalogs.Vehicles, _lwRailGraph, maxConsists: 16);
-
-        _lwTraffic = new WorldTrafficDirector(
-            0x5E27_1944_0068UL ^ (ulong)(uint)date.Packed,
-            date,
-            TrafficDensity,
-            maxActors: 512,
-            tickRateHz: 240);
-        _lwEntityScheduler = new EntityInterestScheduler(
-            maxPeers: MaxLivingWorldNetPeers,
-            maxActors: 512);
-        _lwCachedTrainCarLookup = LookupTrainCarCount;
-        _lwEntityScheduler.SetTrainCarCountLookup(_lwCachedTrainCarLookup);
-        _lwCachedEntitySink = SendEntityPacketToSlot;
-
-        if (!DisableAaa)
+        LivingWorldCatalogs? catalogs = null;
+        if (!LivingWorldCatalogs.TryLoadAll(out catalogs, out string? error) || catalogs is null)
         {
-            var activeSites = new List<AaaSiteSpec>();
-            catalogs.Aaa.GetActiveSites(date, activeSites);
-            _lwAaaSites = activeSites.ToArray();
-            _lwAaaOrigins = new Vec3[_lwAaaSites.Length];
-            for (int i = 0; i < _lwAaaSites.Length; i++)
+            GD.PushWarning($"[living-world-server] catalog load skipped: {error}");
+        }
+
+        _lwCatalogs = catalogs;
+        if (catalogs is not null)
+        {
+            _lwRailGraph = LivingWorldCatalogs.CreateEmptyRailGraph();
+            _lwRailState = new RailNetworkState();
+            _lwTrains = new TrainConsistSim(catalogs.Vehicles, _lwRailGraph, maxConsists: 16);
+
+            _lwTraffic = new WorldTrafficDirector(
+                0x5E27_1944_0068UL ^ (ulong)(uint)date.Packed,
+                date,
+                TrafficDensity,
+                maxActors: 512,
+                tickRateHz: 240);
+            _lwEntityScheduler = new EntityInterestScheduler(
+                maxPeers: MaxLivingWorldNetPeers,
+                maxActors: 512);
+            _lwCachedTrainCarLookup = LookupTrainCarCount;
+            _lwEntityScheduler.SetTrainCarCountLookup(_lwCachedTrainCarLookup);
+            _lwCachedEntitySink = SendEntityPacketToSlot;
+
+            if (!DisableAaa)
             {
-                Vec3 pos = _lwAaaSites[i].ExactLocalEast is double e && _lwAaaSites[i].ExactLocalNorth is double n
-                    ? new Vec3(e, n, 0.0)
-                    : nav.ToGrid(GlobeGeodesy.Geodetic.FromDegrees(_lwAaaSites[i].Latitude, _lwAaaSites[i].Longitude));
-                _lwAaaOrigins[i] = new Vec3(pos.X, pos.Y, _map.HeightAt(pos.X, pos.Y));
+                var activeSites = new List<AaaSiteSpec>();
+                catalogs.Aaa.GetActiveSites(date, activeSites);
+                _lwAaaSites = activeSites.ToArray();
+                _lwAaaOrigins = new Vec3[_lwAaaSites.Length];
+                _lwAaaSiteElevations = new double[_lwAaaSites.Length];
+                for (int i = 0; i < _lwAaaSites.Length; i++)
+                {
+                    Vec3 pos = _lwAaaSites[i].ExactLocalEast is double e && _lwAaaSites[i].ExactLocalNorth is double n
+                        ? new Vec3(e, n, 0.0)
+                        : nav.ToGrid(GlobeGeodesy.Geodetic.FromDegrees(_lwAaaSites[i].Latitude, _lwAaaSites[i].Longitude));
+                    double elev = _map.HeightAt(pos.X, pos.Y);
+                    _lwAaaOrigins[i] = new Vec3(pos.X, pos.Y, elev);
+                    _lwAaaSiteElevations[i] = elev;
+                }
+                _lwAaa = new AaaBatteryModel(_lwAaaSites, _lwAaaOrigins, catalogs.Aaa);
             }
-            _lwAaa = new AaaBatteryModel(_lwAaaSites, _lwAaaOrigins, catalogs.Aaa);
+
+            var activeFacilities = new List<StrategicFacilitySpec>();
+            catalogs.StrategicFacilities.GetActiveFacilities(date, activeFacilities);
+            _lwFacilities = activeFacilities.ToArray();
+            _lwFacilityOrigins = new Vec3[_lwFacilities.Length];
+            for (int i = 0; i < _lwFacilities.Length; i++)
+            {
+                Vec3 pos = nav.ToGrid(GlobeGeodesy.Geodetic.FromDegrees(_lwFacilities[i].Latitude, _lwFacilities[i].Longitude));
+                _lwFacilityOrigins[i] = new Vec3(pos.X, pos.Y, _map.HeightAt(pos.X, pos.Y));
+            }
+            _lwHazards = new StrategicHazardResolver(_lwFacilities, _lwFacilityOrigins, catalogs.Hazards);
         }
 
-        var activeFacilities = new List<StrategicFacilitySpec>();
-        catalogs.StrategicFacilities.GetActiveFacilities(date, activeFacilities);
-        _lwFacilities = activeFacilities.ToArray();
-        _lwFacilityOrigins = new Vec3[_lwFacilities.Length];
-        for (int i = 0; i < _lwFacilities.Length; i++)
+        InitServerTrafficWorld(origin, date, catalogs);
+        GD.Print($"[living-world-server] ready channels={LivingWorldChannelCount} density={TrafficDensity} aaa={!DisableAaa} sites={_lwAaaSites.Length} facilities={_lwFacilities.Length} trafficActors={_trafficWorld?.ActorCount ?? 0}");
+    }
+
+    private void InitServerTrafficWorld(TerrainOrigin origin, MissionDate date, LivingWorldCatalogs? catalogs)
+    {
+        _trafficWorld = null;
+        _twPeerLastBytes.Clear();
+        _twAckCount = 0;
+        _twStatsAccumSec = 0.0;
+        _twPeakPeerBytesPerSec = 0.0;
+        if (TrafficDensity == TrafficDensityPreset.Off)
         {
-            Vec3 pos = nav.ToGrid(GlobeGeodesy.Geodetic.FromDegrees(_lwFacilities[i].Latitude, _lwFacilities[i].Longitude));
-            _lwFacilityOrigins[i] = new Vec3(pos.X, pos.Y, _map.HeightAt(pos.X, pos.Y));
+            return;
         }
-        _lwHazards = new StrategicHazardResolver(_lwFacilities, _lwFacilityOrigins, catalogs.Hazards);
 
-        GD.Print($"[living-world-server] ready channels={LivingWorldChannelCount} density={TrafficDensity} aaa={!DisableAaa} sites={_lwAaaSites.Length} facilities={_lwFacilities.Length}");
+        RoadNetworkGraph? roadGraph = null;
+        const string defaultRoadPath = "res://assets/terrain/normandy-1944/roads.isrd";
+        if (FileAccess.FileExists(defaultRoadPath))
+        {
+            roadGraph = StructureStreamer.TryLoadRoadGraphFile(defaultRoadPath);
+        }
+
+        _trafficWorld = new TrafficWorld(
+            maxActors: TrafficWorld.DefaultMaxActors,
+            maxPeers: MaxLivingWorldNetPeers,
+            originEasting: origin.Easting,
+            originNorthing: origin.Northing,
+            roadGraph: roadGraph,
+            maritimeLanes: catalogs?.MaritimeLanes,
+            nominalBytesPerSecond: 5800.0,
+            burstBytes: 4096.0);
+        _twCachedEntitySink = SendTrafficWorldPacketToActivePeer;
+
+        OperationDefinition seedOp = _onlineDirector?.Operation ?? BuildFallbackTrafficOperation(origin, date);
+        AirfieldCatalog? afCatalog = OnlineOpsConfig?.AirfieldCatalog ?? Airfield.RegisteredCatalog;
+        ulong seed = 0x5E27_1944_0073UL ^ _weatherSeed ^ (ulong)(uint)date.Packed;
+        int seeded = _trafficWorld.SeedOperationAo(seedOp, afCatalog, TrafficDensity, seed);
+        GD.Print(FormattableString.Invariant(
+            $"[online-traffic] seeded op={seedOp.Id} density={TrafficDensity} actors={seeded} roadGraph={(roadGraph is not null)} maritime={(catalogs?.MaritimeLanes is not null)}"));
+    }
+
+    private static OperationDefinition BuildFallbackTrafficOperation(TerrainOrigin origin, MissionDate date)
+    {
+        WeatherPresetDiscovery.LocalToGeodetic(origin, 0.0, 6000.0, out double cLat, out double cLon);
+        var bounds = new OperationAoBounds(cLat - 0.45, cLat + 0.45, cLon - 0.65, cLon + 0.65);
+        return new OperationDefinition(
+            OperationDefinition.CurrentSchemaVersion,
+            "theatre-ambient",
+            "Theatre Ambient",
+            "online.op.ambient.title",
+            "online.op.ambient.briefing",
+            "europe-1944",
+            date,
+            12.0,
+            10800.0,
+            60.0,
+            bounds,
+            new OperationWeatherConfig("calm", 1UL, false),
+            new[]
+            {
+                new OperationCoalitionDef("allies", "Allies", 1000, 0),
+                new OperationCoalitionDef("axis", "Axis", 1000, 0),
+            },
+            Array.Empty<OperationAirfieldDef>(),
+            new[]
+            {
+                new OperationSectorDef("ao-west", "West Sector", "allies", true, cLat, cLon - 0.15, 25.0, Array.Empty<string>()),
+                new OperationSectorDef("ao-east", "East Sector", "axis", true, cLat, cLon + 0.15, 25.0, Array.Empty<string>()),
+            },
+            Array.Empty<OperationStaticTargetDef>());
     }
 
     private void ResetLivingWorldForOperationRotation()
@@ -161,6 +248,9 @@ public sealed partial class NetworkServer
         _lwAckedHazardRev.Clear();
         _lwLastAaaAttacker.Clear();
         _lwLastFacilityAttacker.Clear();
+        _twPeerLastBytes.Clear();
+        _trafficWorld = null;
+        _lwAaaSiteElevations = Array.Empty<double>();
         _lwAccumSec = 0.0;
         _lwRailLastSentRev = 0;
         InitLivingWorld();
@@ -177,6 +267,8 @@ public sealed partial class NetworkServer
         _lwAckedRailRev.Remove(peerId);
         _lwAckedAaaRev.Remove(peerId);
         _lwAckedHazardRev.Remove(peerId);
+        _trafficWorld?.RemovePeer(peerId);
+        _twPeerLastBytes.Remove(peerId);
     }
 
     private int EnsureLivingWorldPeerSlot(long peerId)
@@ -240,6 +332,10 @@ public sealed partial class NetworkServer
                 return true;
 
             case EntityNetProtocol.TypeEntityAck:
+                if (_trafficWorld is not null && _trafficWorld.TryHandlePeerAckPacket(peerId, packet))
+                {
+                    _twAckCount++;
+                }
                 if (EntityNetProtocol.TryDecodeAck(packet, out EntityAckMessage ack)
                     && _lwPeerSlots.TryGetValue(peerId, out int slot))
                 {
@@ -273,6 +369,16 @@ public sealed partial class NetworkServer
         if (_lwRailGraph is not null && _lwRailState is not null)
         {
             _lwRailState.ApplyBlast(_lwRailGraph, localPos.X, localPos.Y, det.Radius, (uint)_simStep);
+        }
+
+        if (_trafficWorld is not null)
+        {
+            double radiusM = DeterministicMath.Max(det.Radius, 12.0);
+            double dmg01 = DeterministicMath.Clamp(det.ExplosiveKg / 12.0, 0.25, 1.0);
+            if (_trafficWorld.ApplyAreaDamageLocal(localPos.X, localPos.Y, radiusM, dmg01, attackerPeerId) > 0)
+            {
+                SyncTrafficConvoysToTaskGenerator(attackerPeerId);
+            }
         }
 
         if (_lwAaa is not null)
@@ -371,6 +477,8 @@ public sealed partial class NetworkServer
             if (playerCount < MaxLivingWorldNetPeers)
             {
                 _lwPlayersScratch.Add(player);
+                _lwPlayerPeerIdsScratch[playerCount] = peerId;
+                _lwTrafficPosScratch[playerCount] = (localPos.X, localPos.Y);
                 _lwFocusScratch[playerCount] = new TrafficPlayerFocus(localPos.X, localPos.Y, localPos.Z);
                 _lwAaaTargetScratch[playerCount] = new AaaAircraftTarget((uint)playerCount, localPos, player.Sim.State.VelocityEnu, GetOnlineOpsAaaFaction(peerId));
                 _lwHazardPosScratch[playerCount] = localPos;
@@ -389,7 +497,46 @@ public sealed partial class NetworkServer
             }
         }
 
-        if (_lwTraffic is not null)
+        if (_trafficWorld is not null && _twCachedEntitySink is not null)
+        {
+            _trafficWorld.Tick(dt, _lwTrafficPosScratch.AsSpan(0, playerCount));
+            for (int i = 0; i < playerCount; i++)
+            {
+                _twActiveSinkPeerId = _lwPlayerPeerIdsScratch[i];
+                _trafficWorld.EmitPeerChannel3Packets(
+                    _twActiveSinkPeerId,
+                    _lwTrafficPosScratch[i].EastM,
+                    _lwTrafficPosScratch[i].NorthM,
+                    maxBytesPerTick: 1024.0,
+                    _twCachedEntitySink);
+            }
+
+            _twStatsAccumSec += dt;
+            if (_twStatsAccumSec >= 2.0 && playerCount > 0)
+            {
+                double windowSec = _twStatsAccumSec;
+                _twStatsAccumSec = 0.0;
+                double sumPeerBps = 0.0;
+                int maxKnown = 0;
+                for (int i = 0; i < playerCount; i++)
+                {
+                    long pid = _lwPlayerPeerIdsScratch[i];
+                    long total = _trafficWorld.GetPeerBytesSent(pid);
+                    _twPeerLastBytes.TryGetValue(pid, out long prev);
+                    _twPeerLastBytes[pid] = total;
+                    double bps = (total - prev) / windowSec;
+                    sumPeerBps += bps;
+                    if (bps > _twPeakPeerBytesPerSec) _twPeakPeerBytesPerSec = bps;
+                    int known = _trafficWorld.GetPeerKnownActorCount(pid);
+                    if (known > maxKnown) maxKnown = known;
+                }
+
+                double avgPeerBps = sumPeerBps / playerCount;
+                GD.Print(FormattableString.Invariant(
+                    $"[online-traffic] actors={_trafficWorld.ActorCount} alive={_trafficWorld.AliveActorCount} tier0={_trafficWorld.TotalActiveTier0} road={_trafficWorld.ActiveTier0Road} rail={_trafficWorld.ActiveTier0Rail} sea={_trafficWorld.ActiveTier0Sea} air={_trafficWorld.ActiveTier0Air} convoys={_trafficWorld.TaskConvoyCount} peers={playerCount} knownMax={maxKnown} ch3Bps={avgPeerBps:F0} peakPeerBps={_twPeakPeerBytesPerSec:F0} acks={_twAckCount}"));
+            }
+        }
+        else if (_lwTraffic is not null)
         {
             _lwTraffic.Tick((uint)_simStep, dt, _lwFocusScratch.AsSpan(0, playerCount));
             if (_lwEntityScheduler is not null && _lwCachedEntitySink is not null)
@@ -559,6 +706,18 @@ public sealed partial class NetworkServer
         if (written == 0) return;
         int bytes = HazardNetProtocol.EncodeStrategicState((uint)_simStep, ++_lwHazardBatchRev, IsGlobe, _lwHazardWireScratch.AsSpan(0, written), _lwCh2Scratch, out _);
         BroadcastLivingWorldBytes(_lwCh2Scratch.AsSpan(0, bytes), LivingWorldChannel2, MultiplayerPeer.TransferModeEnum.Unreliable);
+    }
+
+    private void SendTrafficWorldPacketToActivePeer(int _, ReadOnlySpan<byte> packet)
+    {
+        if (_twActiveSinkPeerId == 0 || packet.IsEmpty)
+        {
+            return;
+        }
+
+        byte[] copy = packet.ToArray();
+        _multiplayer.SendBytes(copy, (int)_twActiveSinkPeerId, MultiplayerPeer.TransferModeEnum.Unreliable, LivingWorldChannel3);
+        _bytesThisSecond += copy.Length;
     }
 
     private void SendEntityPacketToSlot(int peerSlot, ReadOnlySpan<byte> packet)
