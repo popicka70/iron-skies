@@ -45,6 +45,8 @@ public sealed partial class NetworkServer
     private readonly Dictionary<long, uint> _lwAckedRailRev = new();
     private readonly Dictionary<long, ushort> _lwAckedAaaRev = new();
     private readonly Dictionary<long, ushort> _lwAckedHazardRev = new();
+    private readonly Dictionary<ushort, long> _lwLastAaaAttacker = new();
+    private readonly Dictionary<uint, long> _lwLastFacilityAttacker = new();
 
     private readonly byte[] _lwCh2Scratch = new byte[1100];
     private RailCutEntry[] _lwRailCutScratch = new RailCutEntry[RailNetProtocol.MaxEntriesPerPacket];
@@ -142,6 +144,28 @@ public sealed partial class NetworkServer
         GD.Print($"[living-world-server] ready channels={LivingWorldChannelCount} density={TrafficDensity} aaa={!DisableAaa} sites={_lwAaaSites.Length} facilities={_lwFacilities.Length}");
     }
 
+    private void ResetLivingWorldForOperationRotation()
+    {
+        if (!_lwInitialized)
+        {
+            return;
+        }
+
+        _lwInitialized = false;
+        _lwPeerSlots.Clear();
+        Array.Clear(_lwSlotInUse);
+        Array.Clear(_lwSlotPeerIds);
+        _lwTrainCarCounts.Clear();
+        _lwAckedRailRev.Clear();
+        _lwAckedAaaRev.Clear();
+        _lwAckedHazardRev.Clear();
+        _lwLastAaaAttacker.Clear();
+        _lwLastFacilityAttacker.Clear();
+        _lwAccumSec = 0.0;
+        _lwRailLastSentRev = 0;
+        InitLivingWorld();
+    }
+
     private void OnPeerDisconnectedLivingWorld(long peerId)
     {
         if (_lwPeerSlots.Remove(peerId, out int slot))
@@ -228,7 +252,7 @@ public sealed partial class NetworkServer
         }
     }
 
-    private void ForwardLivingWorldDetonation(in DetonationEvent det)
+    private void ForwardLivingWorldDetonation(in DetonationEvent det, long attackerPeerId = 0)
     {
         if (!_lwInitialized)
         {
@@ -251,7 +275,24 @@ public sealed partial class NetworkServer
             _lwRailState.ApplyBlast(_lwRailGraph, localPos.X, localPos.Y, det.Radius, (uint)_simStep);
         }
 
-        _lwAaa?.ApplyBlastDamage(localPos, det.Radius, det.ExplosiveKg);
+        if (_lwAaa is not null)
+        {
+            if (attackerPeerId != 0)
+            {
+                double reach = det.Radius + 250.0;
+                double reachSq = reach * reach;
+                for (int i = 0; i < _lwAaaSites.Length; i++)
+                {
+                    double dx = localPos.X - _lwAaaOrigins[i].X;
+                    double dy = localPos.Y - _lwAaaOrigins[i].Y;
+                    if (dx * dx + dy * dy <= reachSq)
+                    {
+                        _lwLastAaaAttacker[_lwAaaSites[i].Id] = attackerPeerId;
+                    }
+                }
+            }
+            _lwAaa.ApplyBlastDamage(localPos, det.Radius, det.ExplosiveKg);
+        }
 
         if (_lwHazards is not null)
         {
@@ -267,6 +308,10 @@ public sealed partial class NetworkServer
                     double reach = comp.RadiusM + det.Radius;
                     if (dx * dx + dy * dy <= reach * reach)
                     {
+                        if (attackerPeerId != 0)
+                        {
+                            _lwLastFacilityAttacker[fac.Id] = attackerPeerId;
+                        }
                         _lwHazards.ApplyOrdnanceHit(
                             fac.Id, c, det.ExplosiveKg * 12.0, det.ExplosiveKg * 0.5, det.ExplosiveKg);
                     }
@@ -327,7 +372,7 @@ public sealed partial class NetworkServer
             {
                 _lwPlayersScratch.Add(player);
                 _lwFocusScratch[playerCount] = new TrafficPlayerFocus(localPos.X, localPos.Y, localPos.Z);
-                _lwAaaTargetScratch[playerCount] = new AaaAircraftTarget((uint)playerCount, localPos, player.Sim.State.VelocityEnu, AaaFaction.Allied);
+                _lwAaaTargetScratch[playerCount] = new AaaAircraftTarget((uint)playerCount, localPos, player.Sim.State.VelocityEnu, GetOnlineOpsAaaFaction(peerId));
                 _lwHazardPosScratch[playerCount] = localPos;
                 playerCount++;
             }
@@ -452,8 +497,24 @@ public sealed partial class NetworkServer
         {
             if (!_lwAaa.IsSiteDirty(s)) continue;
             int uCount = _lwAaa.CopySiteUnitStates(s, _lwAaaStateScratch);
+            ushort siteId = _lwAaa.GetSiteId(s);
+            if (IsOnlineOpsActive && uCount > 0)
+            {
+                double sum = 0.0;
+                for (int u = 0; u < uCount; u++)
+                {
+                    sum += _lwAaaStateScratch[u] switch
+                    {
+                        AaaUnitState.Destroyed => 0.0,
+                        AaaUnitState.Damaged => 0.5,
+                        _ => 1.0,
+                    };
+                }
+                _lwLastAaaAttacker.TryGetValue(siteId, out long attackerPeerId);
+                OnLivingWorldAaaSiteHealthChanged(siteId, sum / uCount, attackerPeerId);
+            }
             AaaNetProtocol.PackUnitStates(_lwAaaStateScratch.AsSpan(0, uCount), out byte packedCount, out ulong lo, out ulong hi);
-            _lwAaaWireScratch[written++] = new AaaSiteNetEntry(_lwAaa.GetSiteId(s), _lwAaa.GetSiteRevision(s), packedCount, lo, hi);
+            _lwAaaWireScratch[written++] = new AaaSiteNetEntry(siteId, _lwAaa.GetSiteRevision(s), packedCount, lo, hi);
             _lwAaa.ClearSiteDirty(s);
         }
 
@@ -469,9 +530,11 @@ public sealed partial class NetworkServer
         for (int f = 0; f < _lwFacilities.Length && written < _lwHazardWireScratch.Length; f++)
         {
             StrategicFacilitySpec fac = _lwFacilities[f];
+            bool facDirty = false;
             for (int c = 0; c < fac.Components.Length && written < _lwHazardWireScratch.Length; c++)
             {
                 if (!_lwHazards.IsComponentDirty(f, c)) continue;
+                facDirty = true;
                 double fireSec = _lwHazards.GetComponentFireTimer(f, c);
                 byte flags = 0;
                 if (fireSec > 0.0) flags |= HazardNetProtocol.CompFlagOnFire;
@@ -485,6 +548,11 @@ public sealed partial class NetworkServer
                     flags,
                     (ushort)System.Math.Clamp(fireSec, 0.0, ushort.MaxValue));
                 _lwHazards.ClearComponentDirty(f, c);
+            }
+            if (facDirty && IsOnlineOpsActive)
+            {
+                _lwLastFacilityAttacker.TryGetValue(fac.Id, out long attackerPeerId);
+                OnLivingWorldFacilityHealthChanged((int)fac.Id, _lwHazards.GetFacilityOutputMultiplier(f), attackerPeerId);
             }
         }
 
