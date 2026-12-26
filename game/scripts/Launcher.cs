@@ -353,6 +353,7 @@ public sealed partial class Launcher : Control
         }
 
         if (!HasFlag("--host")
+            && ReadOption("--join") is null
             && !HasFlag("--single-fly-selftest")
             && LauncherCommandLine.StartsMainScene(OS.GetCmdlineUserArgs()))
         {
@@ -488,6 +489,10 @@ public sealed partial class Launcher : Control
         if (HasFlag("--host"))
         {
             OnHostPressed();
+        }
+        else if (ReadOption("--join") is { } joinAddress)
+        {
+            JoinFromCommandLine(joinAddress);
         }
         else if (_navigation.Current == LauncherScreen.MainMenu && _mainSingleButton is not null)
         {

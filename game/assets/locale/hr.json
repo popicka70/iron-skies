@@ -67,6 +67,7 @@
     "mp.joining_title": "Pridruživanje poslužitelju",
     "mp.starting_server": "Pokretanje poslužitelja",
     "mp.connecting_to": "Spajanje na {0}:{1}",
+    "mp.no_answer": "Nema odgovora od {0}:{1}",
     "mp.waiting_for_spawn": "Spojeno; čekanje na pojavljivanje...",
     "mp.password_prefix": "[LOZ] ",
     "mp.server_list_entry": "{0}{1}   {2}/{3}   {4}:{5}",

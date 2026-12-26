@@ -1,2 +1,4 @@
 *
 !build/server/**
+!deploy/server/entrypoint.sh
+build/server/packs/*.pck

@@ -67,6 +67,7 @@
     "mp.joining_title": "Csatlakozás szerverhez",
     "mp.starting_server": "Szerver indítása",
     "mp.connecting_to": "Csatlakozás ide: {0}:{1}",
+    "mp.no_answer": "Nincs válasz: {0}:{1}",
     "mp.waiting_for_spawn": "Csatlakozva; várakozás a megjelenésre...",
     "mp.password_prefix": "[JELSZÓ] ",
     "mp.server_list_entry": "{0}{1}   {2}/{3}   {4}:{5}",

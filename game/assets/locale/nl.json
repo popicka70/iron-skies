@@ -67,6 +67,7 @@
     "mp.joining_title": "Deelnemen aan server",
     "mp.starting_server": "Server starten",
     "mp.connecting_to": "Verbinden met {0}:{1}",
+    "mp.no_answer": "Geen antwoord van {0}:{1}",
     "mp.waiting_for_spawn": "Verbonden; wachten op startpositie...",
     "mp.password_prefix": "[WW] ",
     "mp.server_list_entry": "{0}{1}   {2}/{3}   {4}:{5}",

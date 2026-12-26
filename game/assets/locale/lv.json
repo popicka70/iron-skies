@@ -67,6 +67,7 @@
     "mp.joining_title": "Pievienojas serverim",
     "mp.starting_server": "Palaiž serveri",
     "mp.connecting_to": "Savienojas ar {0}:{1}",
+    "mp.no_answer": "Nav atbildes no {0}:{1}",
     "mp.waiting_for_spawn": "Savienots; gaida parādīšanos...",
     "mp.password_prefix": "[PAROLE] ",
     "mp.server_list_entry": "{0}{1}   {2}/{3}   {4}:{5}",

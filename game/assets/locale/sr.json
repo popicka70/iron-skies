@@ -67,6 +67,7 @@
     "mp.joining_title": "Повезивање на сервер",
     "mp.starting_server": "Покретање сервера",
     "mp.connecting_to": "Повезивање на {0}:{1}",
+    "mp.no_answer": "Нема одговора од {0}:{1}",
     "mp.waiting_for_spawn": "Повезано; чекање на појављивање...",
     "mp.password_prefix": "[ЛОЗ] ",
     "mp.server_list_entry": "{0}{1}   {2}/{3}   {4}:{5}",

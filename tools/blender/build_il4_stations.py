@@ -49,6 +49,7 @@ from gunner_station_kit import (  # noqa: E402
     ensure_inward_normals,
     export_stations_glb,
 )
+from traverse_rail import traverse_rail  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 OUT_GLB = REPO_ROOT / "game/assets/aircraft/il4/model/il4_stations.glb"
@@ -146,9 +147,9 @@ def _build_il4_utk1_dorsal_bay(root: bpy.types.Object, col: bpy.types.Collection
         mb.tube([r[k] for r in a_rings], 0.013, "rlm66_dark_grey", segs=6)
 
     # UTK-1 circular azimuth traverse ring & vertical support stanchions cleanly below boreline (z = -0.19)
-    mb.ring((0.0, 0.0, -0.19), (0.0, 0.0, 1.0), 0.36, 0.015, "steel_machined", segs=28, tube_segs=8)
-    mb.ring((0.0, 0.0, -0.22), (0.0, 0.0, 1.0), 0.38, 0.012, "rlm66_dark_grey", segs=28, tube_segs=6)
-    for ang_d in (-130, -50, 50, 130):
+    traverse_rail(mb, -0.19, 0.36, 0.015, "steel_machined", segs=8)
+    traverse_rail(mb, -0.22, 0.38, 0.012, "rlm66_dark_grey", segs=6)
+    for ang_d in (-130, -50):
         a = math.radians(ang_d)
         px, py = 0.36 * math.cos(a), 0.36 * math.sin(a)
         mb.cyl((px, py, -0.52), (px, py, -0.19), 0.013, 0.013, "rlm66_dark_grey", segs=8)

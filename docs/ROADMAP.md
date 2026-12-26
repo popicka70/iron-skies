@@ -149,6 +149,8 @@ popping in normal flight; an external art review calls it "convincing".
 - [x] Admin commands, kick/ban and whitelist
 - [x] Launcher (Single Player / Host & Play / Join) and executable CLI dispatch
 - [x] Docker image and dedicated-server deployment workflow
+- [x] VPS setup script, unprivileged container with external world packs, measured host size (`deploy/server/`)
+- [x] Join a `--globe` server from the launcher: it asks the server for its mode first
 - [x] Joining no longer freezes the client (6.6 s on `--globe`, 2.8 s flat) or gets it dropped: structures
       stream in after the welcome, and the server allows 30 s of silence until the first control input.
 - [x] Control inputs are no longer lost in the first seconds after a join (Godot `CreateServer` `maxChannels` bug).

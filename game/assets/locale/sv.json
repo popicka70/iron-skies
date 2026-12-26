@@ -67,6 +67,7 @@
     "mp.joining_title": "Ansluter till server",
     "mp.starting_server": "Startar server",
     "mp.connecting_to": "Ansluter till {0}:{1}",
+    "mp.no_answer": "Inget svar från {0}:{1}",
     "mp.waiting_for_spawn": "Ansluten; väntar på startposition...",
     "mp.password_prefix": "[LS] ",
     "mp.server_list_entry": "{0}{1}   {2}/{3}   {4}:{5}",

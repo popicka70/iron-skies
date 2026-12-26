@@ -67,6 +67,7 @@
     "mp.joining_title": "Łączenie z serwerem",
     "mp.starting_server": "Uruchamianie serwera",
     "mp.connecting_to": "Łączenie z {0}:{1}",
+    "mp.no_answer": "Brak odpowiedzi od {0}:{1}",
     "mp.waiting_for_spawn": "Połączono; oczekiwanie na pojawienie się...",
     "mp.password_prefix": "[HASŁO] ",
     "mp.server_list_entry": "{0}{1}   {2}/{3}   {4}:{5}",

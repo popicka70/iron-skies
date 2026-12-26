@@ -40,6 +40,7 @@ from gunner_station_kit import (  # noqa: E402
     ensure_inward_normals,
     export_stations_glb,
 )
+from traverse_rail import traverse_rail  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 OUT_GLB = REPO_ROOT / "game/assets/aircraft/pe2/model/pe2_stations.glb"
@@ -78,9 +79,9 @@ def _build_pe2_ft_dorsal_bay(root: bpy.types.Object, col: bpy.types.Collection) 
         mb.tube([r[k] for r in a_rings], 0.013, "rlm66_dark_grey", segs=6)
 
     # FT circular traverse ring & tubular vertical yoke posts cleanly below boreline (z = -0.17)
-    mb.ring((0.0, 0.0, -0.17), (0.0, 0.0, 1.0), 0.32, 0.014, "steel_machined", segs=28, tube_segs=8)
-    mb.ring((0.0, 0.0, -0.20), (0.0, 0.0, 1.0), 0.34, 0.011, "rlm66_dark_grey", segs=28, tube_segs=6)
-    for ang_d in (-125, -55, 55, 125):
+    traverse_rail(mb, -0.17, 0.32, 0.014, "steel_machined", segs=8)
+    traverse_rail(mb, -0.20, 0.34, 0.011, "rlm66_dark_grey", segs=6)
+    for ang_d in (-125, -55):
         a = math.radians(ang_d)
         px, py = 0.32 * math.cos(a), 0.32 * math.sin(a)
         mb.cyl((px, py, -0.46), (px, py, -0.17), 0.012, 0.012, "rlm66_dark_grey", segs=8)

@@ -67,6 +67,7 @@
     "mp.joining_title": "Deltager i server",
     "mp.starting_server": "Starter server",
     "mp.connecting_to": "Forbinder til {0}:{1}",
+    "mp.no_answer": "Intet svar fra {0}:{1}",
     "mp.waiting_for_spawn": "Forbundet; venter på startposition...",
     "mp.password_prefix": "[AK] ",
     "mp.server_list_entry": "{0}{1}   {2}/{3}   {4}:{5}",

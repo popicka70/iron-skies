@@ -1,0 +1,33 @@
+# Iron Skies dedicated server on one Linux host. Settings come from .env
+# (see env.example); deploy/server/setup.sh writes it on the first run.
+name: iron-skies
+
+services:
+  server:
+    image: iron-skies-server:${IRON_SKIES_VERSION:?set IRON_SKIES_VERSION in .env}
+    build:
+      context: ../..
+    restart: unless-stopped
+    init: true
+    # Host network: no NAT for the UDP stream, and ufw rules apply
+    # (Docker's published ports bypass ufw).
+    network_mode: host
+    environment:
+      IRON_SKIES_MODE: ${IRON_SKIES_MODE:-globe}
+      IRON_SKIES_PORT: ${IRON_SKIES_PORT:-7777}
+      IRON_SKIES_NAME: ${IRON_SKIES_NAME:-Iron Skies}
+      IRON_SKIES_PASSWORD: ${IRON_SKIES_PASSWORD:-}
+      IRON_SKIES_WEATHER: ${IRON_SKIES_WEATHER:-}
+    volumes:
+      - ../../packs:/packs:ro
+    read_only: true
+    tmpfs:
+      - /tmp:size=128m,mode=1777
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    # A leak must not take the host down. No CPU limit: throttling shows as lag.
+    mem_limit: ${IRON_SKIES_MEMORY:-3g}
+    pids_limit: 256
+    logging:
+      driver: json-file
+      options: {max-size: 10m, max-file: "5"}

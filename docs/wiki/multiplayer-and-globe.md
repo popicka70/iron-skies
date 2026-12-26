@@ -1,9 +1,12 @@
 ---
-updated: 2026-12-23
+updated: 2026-12-26
 covers:
   - "game/scripts/MultiplayerMain*.cs"
+  - "game/scripts/Net/**"
   - "game/scripts/World/Globe*.cs"
   - "game/scripts/SimBridge.cs"
+  - "Dockerfile"
+  - "deploy/server/**"
   - "src/IronSkies.FlightModel/Net/**"
   - "src/IronSkies.FlightModel/World/**"
 related_adrs:
@@ -58,6 +61,9 @@ Rules for authoritative client/server simulation, WGS84 ECEF tangent transforms,
 - **Never block the client's main thread after it connects:** the server already flies its aircraft and drops it when it stays silent. Stream spawn content (`_structures.SetFocus` without `immediate`); the server allows 30 s until the first control input (`NetworkServer.Peers.cs`), then ENet's 5 s minimum.
 - **No lazy world setup in the server tick:** the tick first runs when a player joins, so one-off work (such as dam hydrology) belongs in `NetworkServer.Start` before it listens.
 - **Never pass `maxChannels` to `ENetMultiplayerPeer.CreateServer`:** Godot 4.7.2 hands it to ENet as the incoming bandwidth, so clients throttle themselves to a few bytes per second and drop most inputs after a join. Without it all channels work.
+- **Deploy with `deploy/server/setup.sh` ([`dedicated-server.md`](../dedicated-server.md)):** one script for first setup and updates; try changes to it in a fresh Ubuntu VM. The container uses the host network, because ports published by Docker bypass `ufw`.
+- **Join asks the server for its world frame before it loads a world (`ServerModeProbe.cs`):** a globe join with version 0 is refused before the password check and without a player; the reason tells flat or globe, also on release 1.3.1. Keep that order in `NetworkServer.OnPeerPacket`, and never use globe version 0. `--connect` does not ask and still needs `--globe`.
+- **A custom `SceneMultiplayer` needs `RootPath`:** without it every received packet is dropped with an error.
 - **One snapshot per recipient and tick:** a second version of a tick breaks the acknowledged delta baseline (garbage poses until the next keyframe).
 - **Bombing input sync & `--globe` solver parity (`TypeInputBombing = 30`, [Spec 0061](../specs/0061-ww2-bombing-systems-sights-crew-and-ordnance.md), ADR-0030):** Standalone `src/IronSkies.FlightModel/Net/BombingNetProtocol.cs` carries bay open, dive brake, autopilot/auto-release flags, fuze, release mode, and station group without growing `NetProtocol.cs` (`2,397 / 2,397`); legacy `TypeInputBrakes` (`15`) still decodes cleanly. Client emission lives in `game/scripts/MultiplayerMain.Bombing.cs`, server authority in `game/scripts/Net/NetworkServer.Bombing.cs` (`NetworkServer.cs` `1,712 / 1,714`). `BombsightModel.Solve` and skip-bounce normals accept `ICombatFrame` for WGS84 `--globe` parity.
 - **Unified bomb detonation sync & acoustic delay ([Spec 0057](../specs/0057-realistic-bomb-explosions.md)):** `DestructionNetProtocol.DetonationV2.cs` keeps `TypeStructDetonation` compact (`35 B` legacy when fields default, `42 B` extended with warhead/filler/medium/buried/fuel/event-kind metadata), broadcasting both explosive `DetonationCount` and `ImpactFxCount` from `NetworkServer.cs`. One `DetonationFxSystem` serves local stores, AI formations, and remote events identically across flat and `--globe` tangent frames (`ICombatFrame.TryWorldToHorizontal`), paired with `d / 343 m/s` speed-of-sound delayed synthesis in `DetonationAudioSynth.cs` / `DetonationAudio.cs`.

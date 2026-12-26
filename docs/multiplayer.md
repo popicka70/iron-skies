@@ -42,6 +42,7 @@ Options:
 | --- | --- |
 | `--server` | Run the authoritative server |
 | `--connect <ip>` | Connect to a server |
+| `--join <ip>` | Open the launcher and press Join; finds out by itself whether the server is flat or `--globe` |
 | `--port <n>` | UDP port (default 7777) |
 | `--name <text>` | Server name shown in the LAN browser |
 | `--password <text>` | Require a password (server) / send it when joining (client) |
@@ -65,6 +66,7 @@ Smoke tests:
 ```bash
 ./tools/net_smoke_test.sh        # 2 clients, runs in CI
 ./tools/net_auth_test.sh         # correct + wrong password, runs in CI
+./tools/net_join_test.sh         # launcher Join: flat and globe server, no answer
 ./tools/net_admin_test.sh        # ban/whitelist reject + live kick/say/persistence
 ./tools/net_registry_test.sh     # HTTP/1.1 registry register, --scan-servers, DELETE & TTL
 ./tools/net_wreck_test.sh        # kill + respawn: the wreck falls, the player flies again

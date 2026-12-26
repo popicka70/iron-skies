@@ -67,6 +67,7 @@
     "mp.joining_title": "Pripájanie na server",
     "mp.starting_server": "Spúšťanie servera",
     "mp.connecting_to": "Pripájanie k {0}:{1}",
+    "mp.no_answer": "{0}:{1} neodpovedá",
     "mp.waiting_for_spawn": "Pripojené; čaká sa na nasadenie...",
     "mp.password_prefix": "[HESLO] ",
     "mp.server_list_entry": "{0}{1}   {2}/{3}   {4}:{5}",
