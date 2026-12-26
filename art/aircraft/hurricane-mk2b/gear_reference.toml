@@ -1,0 +1,66 @@
+aircraft = "hurricane-mk2b"
+[main]
+retracts = true
+motion = "inward"
+well = "wing"
+legs_per_side = 1
+wheels_per_side = 1
+swing_deg = 85.0
+wheel_twist_deg = 0.0
+stowed = "partly-exposed"
+track_m = 2.39
+tyre_diameter_m = 0.62       # 7.50-10 tyre; front photos scaled by the track give 0.52 and 0.63 m
+tyre_width_m = 0.19
+actuator = "hydraulic"
+brace = "side-folding"
+doors_on_leg = true
+doors_on_airframe = false
+airframe_doors_closed_when_down = false
+[third]
+kind = "tail"
+retracts = false
+tyre_diameter_m = 0.26
+tyre_width_m = 0.07
+wheelbase_m = 5.9
+doors = false
+[confidence]
+motion = "medium"
+well = "medium"
+legs_per_side = "high"
+wheels_per_side = "high"
+swing_deg = "low"
+wheel_twist_deg = "low"
+stowed = "low"
+track_m = "low"
+tyre_diameter_m = "low"
+tyre_width_m = "low"
+actuator = "high"
+brace = "medium"
+doors_on_leg = "medium"
+doors_on_airframe = "medium"
+airframe_doors_closed_when_down = "medium"
+"third.retracts" = "high"
+"third.tyre_diameter_m" = "low"
+"third.tyre_width_m" = "low"
+"third.wheelbase_m" = "low"
+"third.doors" = "medium"
+[[source]]
+id = "S1"
+title = "AAIB Hurricane IIB G-HHII 03/12 (fixed tail wheel, hydraulic gear, selector, emergency release)"
+url = "https://assets.publishing.service.gov.uk/media/5422fae9e5274a13140007a9/Hawker_Hurricane_IIB_G-HHII_03-12.pdf"
+[[source]]
+id = "S3"
+title = "Wikipedia Hawker Hurricane (undercarriage text: inward retraction, hinge on bottom boom of front spar, angled pivot)"
+url = "https://en.wikipedia.org/wiki/Hawker_Hurricane"
+[[source]]
+id = "S4"
+title = "A.P.1564B Pilot's Notes Hurricane IIA-IV (airpages.ru)"
+url = "https://airpages.ru/eng/uk/hur_03.shtml"
+[[source]]
+id = "S5"
+title = "Commons Hawker Hurricane 3-view.svg (CC0, MLWatts): wheel inboard of leg, V brace, outboard fairing plate, tail wheel position"
+url = "https://commons.wikimedia.org/wiki/File:Hawker_Hurricane_3-view.svg"
+[[source]]
+id = "S6"
+title = "Commons photos of Hurricane IIC LF738 at RAF Museum Cosford (gear down, front and side; used for tyre scale)"
+url = "https://commons.wikimedia.org/wiki/Category:Hawker_Hurricane_II_(LF738)_at_RAF_Museum_Cosford"

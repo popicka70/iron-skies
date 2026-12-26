@@ -1,0 +1,80 @@
+aircraft = "spitfire-mk9"
+[main]
+retracts = true
+motion = "outward"
+well = "wing"
+legs_per_side = 1
+wheels_per_side = 1
+swing_deg = 87.5
+wheel_twist_deg = 0.0
+leg_shortens_m = 0.0
+stowed = "flush"
+track_m = 1.73
+tyre_diameter_m = 0.61
+tyre_width_m = 0.17
+actuator = "hydraulic"
+brace = "none"
+doors_on_leg = true
+doors_on_airframe = false
+airframe_doors_closed_when_down = false
+[third]
+kind = "tail"
+retracts = false
+tyre_diameter_m = 0.24
+tyre_width_m = 0.06
+wheelbase_m = 6.0
+doors = false
+[confidence]
+motion = "high"
+well = "high"
+legs_per_side = "high"
+wheels_per_side = "high"
+swing_deg = "low"
+wheel_twist_deg = "medium"
+leg_shortens_m = "high"
+stowed = "medium"
+track_m = "low"
+tyre_diameter_m = "low"
+tyre_width_m = "low"
+actuator = "high"
+brace = "medium"
+doors_on_leg = "high"
+doors_on_airframe = "medium"
+airframe_doors_closed_when_down = "medium"
+"third.retracts" = "high"
+"third.tyre_diameter_m" = "low"
+"third.tyre_width_m" = "low"
+"third.wheelbase_m" = "low"
+"third.doors" = "high"
+[[source]]
+id = "S1"
+title = "AAIB Bulletin 6/2019 Spitfire T IX G-CTIX (jacks on firewall, locking pins, emergency gas)"
+url = "https://assets.publishing.service.gov.uk/media/5f467defd3bf7f5d8cf6ae9f/Spitfire_Mk_T_IX__Modified__G-CTIX_06-19.pdf"
+[[source]]
+id = "S2"
+title = "AAIB Spitfire IXT G-LFIX 07/17"
+url = "https://assets.publishing.service.gov.uk/media/593ff799ed915d20f8000221/Spitfire_IXT_G-LFIX_07-17.pdf"
+[[source]]
+id = "S3"
+title = "Wikipedia Supermarine Spitfire (late Merlin-powered variants): pintle on main spar, outward and backward retraction, C-wing bowed doors, scissor links"
+url = "https://en.wikipedia.org/wiki/Supermarine_Spitfire_(late_Merlin-powered_variants)"
+[[source]]
+id = "S4"
+title = "A.P.1565J Pilot's Notes Spitfire IX/XI/XVI (selector, indicators)"
+url = "https://stephentaylorhistorian.com/wp-content/uploads/2020/04/spitfire-ix-xi-xvi.pdf"
+[[source]]
+id = "S5"
+title = "Richard Seaman Duxford 2002 Spitfire sampler (fixed tail wheel on IX/XVI)"
+url = "https://richard-seaman.com/Aircraft/AirShows/Duxford2002/Spitfires/Sampler/index.html"
+[[source]]
+id = "S6"
+title = "Wikimedia Commons: Legs of a Spit (CC BY 2.0), leg, inboard door, outboard wheel"
+url = "https://commons.wikimedia.org/wiki/File:Legs_of_a_Spit_(6064894688).jpg"
+[[source]]
+id = "S7"
+title = "Commons PH-OUQ Spitfire Mk IX Antwerp walkaround, CC BY-SA 4.0 (file names in docs/art/aircraft-references.md; photo scale of wheelbase and tyres)"
+url = "https://commons.wikimedia.org/wiki/Category:Supermarine_Spitfire_Mk_IX"
+[[source]]
+id = "S8"
+title = "Warbird Information Exchange: Spitfire tyre listing 24x7.25x12"
+url = "https://warbirdinformationexchange.org/phpBB3/viewtopic.php?p=158174"

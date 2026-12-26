@@ -278,6 +278,54 @@ class Aircraft:
                 text += f", OUT of the lower skin by {out * 1000:.0f} mm at ({where[0]:.2f}, {where[1]:.2f}, {where[2]:.2f})"
             r["room"][name] = text
 
+    def fit(self, reach: float = .04, tries: int = 40000) -> str:
+        """Best place for a main wheel that lies flat: the most room between the skin above and the doors below."""
+        parts, _ = self.posed(1.0)
+        legs = [g["id"] for g in self.gear["legs"]]
+        wheel = [t for n, (t, kind, i) in parts.items() if kind == "wheel" and legs[i] == "mainR"]
+        if not wheel:
+            return "no stowed starboard wheel"
+        pts = np.unique(np.concatenate(wheel).reshape(-1, 3).round(4), axis=0)
+        hub = (pts.min(0) + pts.max(0)) / 2
+        flat = np.linalg.svd(pts - pts.mean(0), full_matrices=False)[2][2]
+        flat *= math.copysign(1, flat[2])
+        if flat[2] < .8:
+            return "the stowed wheel stands upright: nothing to fit between two skins"
+        shell = tree(np.concatenate([t for t, kind, _ in parts.values() if kind == "door"] + [world_tris(o) for o in self.skin_objects]))
+        size, cell = pts.max(0) - pts.min(0), .02
+        xs = np.arange(hub[0] - size[0] / 2 - 2 * reach, hub[0] + size[0] / 2 + 2 * reach, cell)
+        ys = np.arange(hub[1] - size[1] / 2 - 2 * reach, hub[1] + size[1] / 2 + 2 * reach, cell)
+        room = np.full((len(xs), len(ys), 2), np.nan)
+        for i, x in enumerate(xs):
+            for j, y in enumerate(ys):
+                q = Vector((x, y, hub[2] - ((x - hub[0]) * flat[0] + (y - hub[1]) * flat[1]) / flat[2]))
+                for k, way in enumerate((DOWN, UP)):
+                    if (h := shell.ray_cast(q, way)[0]) is not None:
+                        room[i, j, k] = h.z
+        rng, local = np.random.default_rng(1), pts - hub
+
+        def clearance(v: np.ndarray) -> float:
+            """v = shift x, y, z and tilt of the wheel."""
+            c, s1, s2 = np.eye(3), v[3], v[4]
+            c = np.array([[1, 0, s2], [0, 1, -s1], [-s2, s1, 1]]) / math.sqrt(1 + s1 * s1 + s2 * s2)
+            q = local @ c.T + hub + v[:3]
+            i = np.clip(((q[:, 0] - xs[0]) / cell).round().astype(int), 0, len(xs) - 1)
+            j = np.clip(((q[:, 1] - ys[0]) / cell).round().astype(int), 0, len(ys) - 1)
+            return float(min(np.nanmin(q[:, 2] - room[i, j, 0]), np.nanmin(room[i, j, 1] - q[:, 2])))
+
+        span = np.array([reach, reach, .05, .12, .12])
+        best, v = (now := clearance(np.zeros(5))), np.zeros(5)
+        for n in range(tries):
+            w = v + rng.normal(size=5) * span * (.5 * (1 - n / tries) + .02)
+            w[:2] = np.clip(w[:2], -reach, reach)
+            if (c := clearance(w)) > best:
+                best, v = c, w
+        axle = np.array([[1, 0, v[4]], [0, 1, -v[3]], [-v[4], v[3], 1]]) @ flat
+        axle /= axle[2]
+        p = hub + v[:3]
+        return (f"room {now * 1000:.0f} mm now, {best * 1000:.0f} mm with stowed = [{p[0]:.3f}, {p[1]:.3f}, {p[2]:.3f}], "
+                f"stowed_axle = [{axle[0]:.3f}, {axle[1]:.3f}, 1.0] (hub now at [{hub[0]:.3f}, {hub[1]:.3f}, {hub[2]:.3f}])")
+
     def _reference(self, r: dict) -> None:
         parts, _ = self.posed(0.0)
         wheels = {}
@@ -439,6 +487,7 @@ def main() -> None:
     parser.add_argument("--zoom", type=float, default=1.0)
     parser.add_argument("--view", nargs=2, metavar=("VIEW", "T"), help="one large picture (front, below, side, above, third) at one position")
     parser.add_argument("--json", type=Path)
+    parser.add_argument("--fit", action="store_true", help="search the best stowed place of a wheel that lies flat in the wing")
     args = parser.parse_args(sys.argv[sys.argv.index("--") + 1:])
     results = []
     for aircraft in args.aircraft:
@@ -456,6 +505,8 @@ def main() -> None:
             if "MainL" not in k and not k.split("_")[0].endswith("L"):
                 print(f"[audit]   stowed {k}: {v}")
         print(f"[audit]   sizes {r['size']} track {r.get('track')} wheelbase {r.get('wheelbase')} ground angle {r.get('ground_deg')}")
+        if args.fit:
+            print(f"[audit]   fit {a.fit()}")
         if args.view:
             out = ROOT / "build/gear" / aircraft / f"view_{args.view[0]}.png"
             a.sheet(out, (float(args.view[1]),), (1000, 800), args.zoom, args.view[0])

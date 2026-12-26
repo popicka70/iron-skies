@@ -1,0 +1,81 @@
+aircraft = "spitfire-mk14"
+[main]
+retracts = true
+motion = "outward"
+well = "wing"
+legs_per_side = 1
+wheels_per_side = 1
+swing_deg = 87.5
+wheel_twist_deg = 0.0
+leg_shortens_m = 0.0
+stowed = "flush"
+track_m = 1.73
+tyre_diameter_m = 0.61
+tyre_width_m = 0.17
+actuator = "hydraulic"
+brace = "none"
+doors_on_leg = true
+doors_on_airframe = false
+airframe_doors_closed_when_down = false
+[third]
+kind = "tail"
+retracts = true
+motion = "forward"
+wheel_twist_deg = 0.0
+stowed = "flush"
+tyre_diameter_m = 0.22
+tyre_width_m = 0.06
+wheelbase_m = 6.0
+doors = true
+[confidence]
+motion = "high"
+well = "high"
+legs_per_side = "high"
+wheels_per_side = "high"
+swing_deg = "low"
+wheel_twist_deg = "medium"
+leg_shortens_m = "high"
+stowed = "medium"
+track_m = "low"
+tyre_diameter_m = "low"
+tyre_width_m = "low"
+actuator = "high"
+brace = "medium"
+doors_on_leg = "high"
+doors_on_airframe = "medium"
+airframe_doors_closed_when_down = "medium"
+"third.retracts" = "medium"
+"third.motion" = "low"
+"third.stowed" = "low"
+"third.tyre_diameter_m" = "low"
+"third.tyre_width_m" = "low"
+"third.wheelbase_m" = "low"
+"third.doors" = "medium"
+[[source]]
+id = "S1"
+title = "AAIB Bulletin 6/2019 Spitfire T IX G-CTIX (jacks on firewall, locking pins)"
+url = "https://assets.publishing.service.gov.uk/media/5f467defd3bf7f5d8cf6ae9f/Spitfire_Mk_T_IX__Modified__G-CTIX_06-19.pdf"
+[[source]]
+id = "S3"
+title = "Wikipedia Supermarine Spitfire (Griffon-powered variants) and main page: Mk 21 widened track and shortening legs, outward retraction, tail wheel frame 22"
+url = "https://en.wikipedia.org/wiki/Supermarine_Spitfire_(Griffon-powered_variants)"
+[[source]]
+id = "S5"
+title = "Richard Seaman Duxford 2002 Spitfire sampler (fixed tail wheels on IX/XVI, door over retracted tail wheel on VIII)"
+url = "https://richard-seaman.com/Aircraft/AirShows/Duxford2002/Spitfires/Sampler/index.html"
+[[source]]
+id = "S6"
+title = "Wikimedia Commons: Legs of a Spit (CC BY 2.0), leg, inboard door, outboard wheel"
+url = "https://commons.wikimedia.org/wiki/File:Legs_of_a_Spit_(6064894688).jpg"
+[[source]]
+id = "S7"
+title = "Commons PH-OUQ Spitfire Mk IX Antwerp walkaround, CC BY-SA 4.0 (file names in docs/art/aircraft-references.md; photo scale of tail position)"
+url = "https://commons.wikimedia.org/wiki/Category:Supermarine_Spitfire_Mk_IX"
+[[source]]
+id = "S9"
+title = "airpages.ru Spitfire XIV page (retractable tail wheel)"
+url = "https://www.airpages.ru/eng/uk/spitf14.shtml"
+[[source]]
+id = "S10"
+title = "Warbirds Resource Group BARC Spitfire page (retractable tail wheel on XIV)"
+url = "https://warbirdsresourcegroup.org/BARC/spitfire.html"

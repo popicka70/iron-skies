@@ -1,0 +1,69 @@
+aircraft = "mosquito-fb6"
+[main]
+retracts = true
+motion = "aft"
+well = "nacelle"
+legs_per_side = 2
+wheels_per_side = 1
+swing_deg = 85.0
+wheel_twist_deg = 0.0
+leg_shortens_m = 0.0
+stowed = "flush"
+actuator = "hydraulic"
+brace = "drag-folding"
+doors_on_leg = false
+doors_on_airframe = true
+airframe_doors_closed_when_down = true
+[third]
+kind = "tail"
+retracts = true
+motion = "forward"
+wheel_twist_deg = 0.0
+stowed = "flush"
+tyre_diameter_m = 0.43
+tyre_width_m = 0.20
+doors = true
+[confidence]
+motion = "high"
+well = "high"
+legs_per_side = "medium"
+wheels_per_side = "high"
+swing_deg = "low"
+wheel_twist_deg = "medium"
+leg_shortens_m = "medium"
+stowed = "medium"
+actuator = "high"
+brace = "medium"
+doors_on_leg = "medium"
+doors_on_airframe = "high"
+airframe_doors_closed_when_down = "low"
+"third.retracts" = "high"
+"third.motion" = "low"
+"third.stowed" = "low"
+"third.tyre_diameter_m" = "low"
+"third.tyre_width_m" = "low"
+"third.doors" = "low"
+[[source]]
+id = "S1"
+title = "Wikipedia de Havilland Mosquito (rubber-in-compression gear, nacelle bays)"
+url = "https://en.wikipedia.org/wiki/De_Havilland_Mosquito"
+[[source]]
+id = "S2"
+title = "De Havilland Mosquito B.35 at the RAF Museum Hendon walkaround (legs pivot aft on cross-bar, rear struts, doors pushed open by fenders, spring closed)"
+url = "https://largescaleplanes.com/walkaround/wk.php?wid=123"
+[[source]]
+id = "S3"
+title = "Pilot's Notes Mosquito (airpages.ru): ground lock caps, hand pump, tail wheel jack"
+url = "https://airpages.ru/eng/uk/mos_01.shtml"
+[[source]]
+id = "S4"
+title = "Warbird Information Exchange thread quoting Dunlop manual B.O.51/6: tail wheel 8.00-5 TC"
+url = "https://warbirdinformationexchange.org/phpBB3/viewtopic.php?p=122153"
+[[source]]
+id = "S5"
+title = "Commons Mosquito photos (RAF Museum Cosford, Yorkshire Air Museum): twin legs, fender, brace"
+url = "https://commons.wikimedia.org/wiki/Category:De_Havilland_Mosquito"
+[[source]]
+id = "S6"
+title = "The People's Mosquito: tail wheel hub AH 10191, Dunlop-Marstrand 8.00x5 twin-track, 40 psi"
+url = "https://www.peoplesmosquito.org.uk/?p=4604"

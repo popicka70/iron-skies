@@ -133,6 +133,14 @@ two halves on the centre line (draw the starboard one). Outlines of doors that m
 | `contact_mm` | 20 | Wheels against the ground line through the contact points of `aircraft.json`, and the track |
 | `track`, `wheelbase`, tyres | 4 %, 4 %, 6–8 % | Against `gear_reference.toml` |
 
+### A wheel that lies flat in a wing (learned on the P-51D)
+1. Put strut, fork and wheel where a photo shows them. A strut beside the wheel needs twice the depth of a strut above it.
+2. `audit_gear.py --fit` prints the stowed place with the most room between upper skin and doors. Follow it in steps of 2-3 cm: the numbers change
+   when the well moves with it. Keep the distance trunnion-wheel equal by moving the trunnion a few centimetres.
+3. The well follows the **circle of the tyre**, then the strut. Door outlines equal the well outlines: the builder makes the gap itself.
+4. Still a few contacts: thinner fork arm, `thickness = 0.005` on the doors, tyre width up to 5 % less. In that order.
+5. A heal patch that crosses the corner of the fuselage gets dents: end it at the corner.
+
 `stowed <part>: below 12 mm, above 30 mm, OUT of the lower skin by 25 mm at (...)` says how to move `stowed`.
 
 ## Lessons
