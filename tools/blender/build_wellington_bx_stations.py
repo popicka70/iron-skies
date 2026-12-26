@@ -243,7 +243,7 @@ def build_all() -> None:
     w_nose = build_weapon_browning303_twin("nose", h_nose["pitch"], col, barrel_spacing=0.26, barrel_length=1.05)
     build_sight_reflector_fixed("nose", h_nose["pitch"], col, variant="mk2_raf", sight_origin=w_nose["recommended_sight_origin"])
     create_empty("EyeTrack_nose", w_nose["recommended_eye_track"], h_nose["pitch"], col, display_size=0.09)
-    enc_nose = build_turret_fn_twin("nose", h_nose["yaw"], col, paint="raf_grey_green")
+    enc_nose = build_turret_fn_twin("nose", h_nose["yaw"], col, seat_parent=h_nose["pitch"], glazed_sill_half_deg=60.0)
     ensure_inward_normals(enc_nose, w_nose["recommended_eye_track"])
     _add_wellington_fn5_details(h_nose, col, w_nose["recommended_eye_track"])
 
@@ -252,7 +252,7 @@ def build_all() -> None:
     w_tail = build_weapon_browning303_quad("tail", h_tail["pitch"], col, inner_spacing=0.36, outer_spacing=0.60, barrel_length=0.66)
     build_sight_reflector_fixed("tail", h_tail["pitch"], col, variant="mk3_raf", sight_origin=w_tail["recommended_sight_origin"])
     create_empty("EyeTrack_tail", w_tail["recommended_eye_track"], h_tail["pitch"], col, display_size=0.09)
-    enc_tail = build_turret_fn20_quad("tail", h_tail["yaw"], col, paint="raf_grey_green", night_ops_cutout=True)
+    enc_tail = build_turret_fn20_quad("tail", h_tail["yaw"], col, seat_parent=h_tail["pitch"], paint="raf_grey_green", night_ops_cutout=True)
     ensure_inward_normals(enc_tail, w_tail["recommended_eye_track"])
     _add_wellington_fn20_geodetic_tail(h_tail, col)
 

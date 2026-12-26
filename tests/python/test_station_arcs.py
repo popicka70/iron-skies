@@ -111,6 +111,15 @@ class StationArcTests(unittest.TestCase):
                     self.assertLessEqual(sum(hits.values()) / tested, arcs.LIMITS[(aircraft, station)], hits)
                     self.assertFalse({"ExteriorMetalStrut", "ExteriorSkin", "CabinLiner"} & set(hits), hits)
 
+    def test_kit_turrets_keep_seat_and_sill_out_of_the_view(self) -> None:
+        for aircraft, stations in {"b17g": ("top", "tail"), "halifax-b3": ("dorsal", "tail"),
+                                   "lancaster-b1": ("nose", "mid_upper", "tail"),
+                                   "wellington-bx": ("nose", "tail")}.items():
+            rows = {sid: hits for _, sid, _, hits in arcs.check(aircraft)}
+            for station in stations:
+                with self.subTest(aircraft=aircraft, station=station):
+                    self.assertFalse([part for part in rows[station] if part.startswith(("Turret", "Details_"))])
+
 
 if __name__ == "__main__":
     unittest.main()

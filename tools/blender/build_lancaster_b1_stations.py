@@ -105,9 +105,12 @@ def _add_fn50_mid_upper_details(h: dict, col: bpy.types.Collection) -> None:
     cam.finish("InterrupterCam_mid_upper_FN50", h["root"], col)
 
     # Rotating hydraulic control pedestal, ammo feed boxes & web sling seat
+    # The eye swings with the guns: what stands on the centre line must swing too, or it closes the view.
+    swing = MeshBuilder(default_double_sided=True)
+    swing.cyl((0.0, -0.12, -0.45), (0.0, -0.12, -0.18), 0.042, 0.036, "gunmetal_parkerized", segs=14)
+    swing.box((0.0, -0.26, -0.34), (0.36, 0.22, 0.028), "canvas_olive", bevel=0.005)
+    swing.finish("TurretControls_mid_upper_FN50", h["pitch"], col)
     mb = MeshBuilder(default_double_sided=True)
-    mb.cyl((0.0, -0.12, -0.45), (0.0, -0.12, -0.18), 0.042, 0.036, "gunmetal_parkerized", segs=14)
-    mb.box((0.0, -0.26, -0.34), (0.36, 0.22, 0.028), "canvas_olive", bevel=0.005)
     for sx in (-1.0, 1.0):
         mb.box((sx * 0.34, -0.06, -0.22), (0.13, 0.30, 0.20), "raf_grey_green", bevel=0.004)
         mb.cyl((sx * 0.22, -0.04, -0.42), (sx * 0.22, -0.04, -0.16), 0.032, 0.032, "canvas_olive", segs=10)
@@ -230,7 +233,7 @@ def build_all() -> None:
     w_nose = build_weapon_browning303_twin("nose", h_nose["pitch"], col, barrel_spacing=0.32, barrel_length=0.79)
     build_sight_reflector_fixed("nose", h_nose["pitch"], col, variant="mk2_raf", sight_origin=w_nose["recommended_sight_origin"])
     create_empty("EyeTrack_nose", w_nose["recommended_eye_track"], h_nose["pitch"], col, display_size=0.09)
-    enc_nose = build_turret_fn_twin("nose", h_nose["yaw"], col, paint="raf_grey_green")
+    enc_nose = build_turret_fn_twin("nose", h_nose["yaw"], col, seat_parent=h_nose["pitch"], glazed_sill_half_deg=60.0)
     ensure_inward_normals(enc_nose, w_nose["recommended_eye_track"])
     _add_fn5_nose_details(h_nose, col)
 
@@ -239,7 +242,7 @@ def build_all() -> None:
     w_mid = build_weapon_browning303_twin("mid_upper", h_mid["pitch"], col, barrel_spacing=0.34, barrel_length=1.09)
     build_sight_reflector_fixed("mid_upper", h_mid["pitch"], col, variant="mk3_raf", sight_origin=w_mid["recommended_sight_origin"])
     create_empty("EyeTrack_mid_upper", w_mid["recommended_eye_track"], h_mid["pitch"], col, display_size=0.09)
-    enc_mid = build_turret_fn_twin("mid_upper", h_mid["yaw"], col, paint="raf_grey_green")
+    enc_mid = build_turret_fn_twin("mid_upper", h_mid["yaw"], col, seat_parent=h_mid["pitch"])
     ensure_inward_normals(enc_mid, w_mid["recommended_eye_track"])
     _add_fn50_mid_upper_details(h_mid, col)
 
@@ -248,7 +251,7 @@ def build_all() -> None:
     w_tail = build_weapon_browning303_quad("tail", h_tail["pitch"], col, inner_spacing=0.36, outer_spacing=0.60, barrel_length=0.66)
     build_sight_reflector_fixed("tail", h_tail["pitch"], col, variant="mk3_raf", sight_origin=w_tail["recommended_sight_origin"])
     create_empty("EyeTrack_tail", w_tail["recommended_eye_track"], h_tail["pitch"], col, display_size=0.09)
-    enc_tail = build_turret_fn20_quad("tail", h_tail["yaw"], col, paint="raf_grey_green", night_ops_cutout=True)
+    enc_tail = build_turret_fn20_quad("tail", h_tail["yaw"], col, seat_parent=h_tail["pitch"], paint="raf_grey_green", night_ops_cutout=True)
     ensure_inward_normals(enc_tail, w_tail["recommended_eye_track"])
     _add_fn20_tail_details(h_tail, col)
 
