@@ -26,6 +26,8 @@ internal sealed partial class OnlineBriefingMapCanvas : Control
     private static readonly Color AlliesColor = new(0.28f, 0.62f, 0.96f, 1.0f);
     private static readonly Color AxisColor = new(0.90f, 0.34f, 0.28f, 1.0f);
     private static readonly Color ContestedColor = new(0.98f, 0.76f, 0.22f, 1.0f);
+    private static readonly Color ReconConfirmedColor = new(0.32f, 0.90f, 0.76f, 1.0f);
+    private static readonly Color GciAlertColor = new(1.00f, 0.46f, 0.24f, 1.0f);
 
     private readonly OnlineBriefingMapModel _model;
     private readonly List<Rect2> _placedLabels = new(24);
@@ -74,6 +76,22 @@ internal sealed partial class OnlineBriefingMapCanvas : Control
                     tgt.Name, ReadyRoomPanel.FormatTargetKindLabel(tgt.Kind),
                     tgt.Destroyed ? LocalizationService.Tr("online.obj.destroyed") : $"{tgt.HealthPercent}%"));
             }
+            else if (_model.TryPickDynamicTask(mm.Position, Size, out OnlineDynamicTaskSlot task))
+            {
+                if (_hoveredAirfieldId.Length > 0) { _hoveredAirfieldId = string.Empty; QueueRedraw(); }
+                string tag = task.RevealedByRecon
+                    ? LocalizationService.Tr("online.task.recon_revealed")
+                    : ((OnlineTaskKind)task.Kind == OnlineTaskKind.AerialRecon
+                        ? LocalizationService.Tr("online.task.recon_search")
+                        : ReadyRoomPanel.FormatDynamicTaskStatus((OnlineTaskStatus)task.Status));
+                HoverTextChanged?.Invoke(string.Format(
+                    CultureInfo.InvariantCulture,
+                    LocalizationService.Tr("online.task.hover_detail"),
+                    LocalizationService.Tr(task.TitleKey),
+                    task.ProgressPercent,
+                    ReadyRoomPanel.FormatRemainingMmSs(task.TimeRemainingS),
+                    tag));
+            }
             else
             {
                 if (_hoveredAirfieldId.Length > 0) { _hoveredAirfieldId = string.Empty; QueueRedraw(); }
@@ -96,6 +114,8 @@ internal sealed partial class OnlineBriefingMapCanvas : Control
         DrawLandAndCoastlines();
         DrawGraticuleAndAo();
         DrawFrontlineSectors();
+        DrawGciSectorAlerts();
+        DrawDynamicTasks();
         DrawStaticTargets();
         DrawAirfields();
         DrawRect(new Rect2(0.5f, 0.5f, Size.X - 1.0f, Size.Y - 1.0f), SubtleBorder, filled: false, width: 1.2f);
@@ -171,6 +191,54 @@ internal sealed partial class OnlineBriefingMapCanvas : Control
             if (s.Contested) DrawDashedCircle(p, r + 3.0f, ContestedColor, 1.6f, 24);
             DrawString(_font, new Vector2(p.X - 64.0f, p.Y + r + 11.0f), s.Name,
                 HorizontalAlignment.Center, 128.0f, 9, new Color(0.86f, 0.90f, 0.92f, 0.72f));
+        }
+    }
+
+    private void DrawGciSectorAlerts()
+    {
+        IReadOnlyList<OnlineGciSectorAlert> alerts = _model.ActiveGciAlerts;
+        if (alerts.Count == 0) return;
+        float pulse = 0.75f + 0.25f * MathF.Sin((float)(Time.GetTicksMsec() * 0.0045));
+        for (int i = 0; i < alerts.Count; i++)
+        {
+            OnlineGciSectorAlert a = alerts[i];
+            float alpha = (float)a.Intensity01;
+            if (alpha <= 0.02f) continue;
+            Vector2 p = _model.Project(a.SectorLat, a.SectorLon, Size);
+            float r = Math.Clamp(_model.RadiusKmToPixels(a.SectorRadiusKm, Size), 22.0f, 125.0f);
+            bool radarLost = a.Kind == OnlineGciCalloutKind.RadarLost;
+            Color col = radarLost ? AxisColor : (a.Kind == OnlineGciCalloutKind.TaskAssigned ? BrassAccent : GciAlertColor);
+            DrawCircle(p, r, new Color(col.R, col.G, col.B, (radarLost ? 0.16f : 0.09f) * alpha));
+            DrawDashedCircle(p, r + 4.0f, new Color(col.R, col.G, col.B, 0.85f * alpha * pulse), 2.0f, 20);
+            string tag = radarLost
+                ? LocalizationService.Tr("online.gci.radar_lost_badge")
+                : (a.Kind == OnlineGciCalloutKind.TaskAssigned
+                    ? LocalizationService.Tr("online.gci.legend_alert")
+                    : LocalizationService.Tr("online.gci.sector_alert", string.Create(CultureInfo.InvariantCulture, $"{a.BearingDeg:000}"), a.AltitudeAngels));
+            PlaceLabel(p + new Vector2(0.0f, -r - 4.0f), tag, new Color(col.R, col.G, col.B, MathF.Min(1.0f, alpha * 1.2f)), 9);
+        }
+    }
+
+    private void DrawDynamicTasks()
+    {
+        if (_model.Objectives is null || _model.Objectives.DynamicTasks.Count == 0) return;
+        for (int i = 0; i < _model.Objectives.DynamicTasks.Count; i++)
+        {
+            OnlineDynamicTaskSlot t = _model.Objectives.DynamicTasks[i];
+            if ((OnlineTaskStatus)t.Status != OnlineTaskStatus.Active && !t.RevealedByRecon) continue;
+            Vector2 p = _model.Project(t.Lat, t.Lon, Size);
+            float r = Math.Clamp(_model.RadiusKmToPixels(Math.Max(0.5, t.RadiusM * 0.001), Size), 10.0f, 72.0f);
+            bool recon = (OnlineTaskKind)t.Kind == OnlineTaskKind.AerialRecon;
+            Color col = t.RevealedByRecon ? ReconConfirmedColor : (recon ? ContestedColor : BrassAccent);
+            DrawCircle(p, r, new Color(col.R, col.G, col.B, t.RevealedByRecon ? 0.14f : 0.08f));
+            DrawDashedCircle(p, r, new Color(col.R, col.G, col.B, 0.85f), t.RevealedByRecon ? 1.8f : 1.3f, 18);
+            if (t.RevealedByRecon)
+            {
+                DrawArc(p, 5.5f, 0.0f, Mathf.Tau, 16, ReconConfirmedColor, 1.6f, antialiased: true);
+                DrawLine(p + new Vector2(-7, 0), p + new Vector2(7, 0), ReconConfirmedColor, 1.2f, antialiased: true);
+                DrawLine(p + new Vector2(0, -7), p + new Vector2(0, 7), ReconConfirmedColor, 1.2f, antialiased: true);
+                PlaceLabel(p, LocalizationService.Tr("online.task.recon_revealed"), ReconConfirmedColor, 9);
+            }
         }
     }
 
@@ -316,6 +384,15 @@ internal sealed partial class OnlineBriefingMapCanvas : Control
     }
 }
 
+/// <summary>Coarse fading radar GCI sector alert for kneeboard and briefing map (ADR-0063 / Spec 0128; zero GPS pins).</summary>
+public readonly record struct OnlineGciSectorAlert(
+    string SectorId, string SectorName, double SectorLat, double SectorLon, double SectorRadiusKm,
+    OnlineGciCalloutKind Kind, ushort BearingDeg, ushort RangeKm, byte AltitudeAngels, byte HeadingOctant,
+    byte ContactSize, double RemainingSeconds, double MaxDurationSeconds)
+{
+    public double Intensity01 => MaxDurationSeconds > 1e-3 ? Math.Clamp(RemainingSeconds / MaxDurationSeconds, 0.0, 1.0) : 0.0;
+}
+
 /// <summary>
 /// Pure view-bounds, aspect-preserving equirectangular projection, marker hit-testing,
 /// airfield naming, and METAR summary model for the Online Ready Room Briefing Map
@@ -331,6 +408,7 @@ public sealed class OnlineBriefingMapModel
     public OnlineFrontlinePacket? Frontline { get; private set; }
     public OnlineObjectivePacket? Objectives { get; private set; }
     public AirfieldCatalog? AirfieldCatalog { get; private set; }
+    public IReadOnlyList<OnlineGciSectorAlert> ActiveGciAlerts { get; private set; } = Array.Empty<OnlineGciSectorAlert>();
 
     public double ViewMinLat { get; private set; } = 48.0;
     public double ViewMaxLat { get; private set; } = 52.0;
@@ -368,6 +446,9 @@ public sealed class OnlineBriefingMapModel
         Objectives = objectives;
         RecomputeViewBounds();
     }
+
+    public void SetGciAlerts(IReadOnlyList<OnlineGciSectorAlert>? alerts) =>
+        ActiveGciAlerts = alerts ?? Array.Empty<OnlineGciSectorAlert>();
 
     public string GetShortAirfieldName(string airfieldId)
     {
@@ -542,6 +623,24 @@ public sealed class OnlineBriefingMapModel
         }
 
         picked = Objectives.StaticTargets[bestIndex];
+        return true;
+    }
+
+    public bool TryPickDynamicTask(Vector2 point, Vector2 canvasSize, out OnlineDynamicTaskSlot picked, float maxRadiusPx = 28.0f)
+    {
+        picked = default;
+        if (Objectives is null || Objectives.DynamicTasks.Count == 0) return false;
+        float bestDistSq = maxRadiusPx * maxRadiusPx;
+        int bestIndex = -1;
+        for (int i = 0; i < Objectives.DynamicTasks.Count; i++)
+        {
+            OnlineDynamicTaskSlot t = Objectives.DynamicTasks[i];
+            if ((OnlineTaskStatus)t.Status != OnlineTaskStatus.Active && !t.RevealedByRecon) continue;
+            float distSq = Project(t.Lat, t.Lon, canvasSize).DistanceSquaredTo(point);
+            if (distSq <= bestDistSq) { bestDistSq = distSq; bestIndex = i; }
+        }
+        if (bestIndex < 0) return false;
+        picked = Objectives.DynamicTasks[bestIndex];
         return true;
     }
 

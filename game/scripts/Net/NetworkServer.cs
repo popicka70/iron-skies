@@ -89,9 +89,9 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
     private readonly NetRelevanceScheduler _relevanceScheduler = new();
     private readonly List<ServerPlayer> _broadcastPlayers = new(MaxPlayers);
     private readonly List<long> _broadcastPeerIds = new(MaxPlayers);
-    private readonly NetPeerRelevanceInput[] _relevanceInputs = new NetPeerRelevanceInput[MaxPlayers];
-    private readonly NetPlayerState[] _playerStatesScratch = new NetPlayerState[MaxPlayers];
-    private readonly int[] _selectedIndicesScratch = new int[MaxPlayers];
+    private readonly NetPeerRelevanceInput[] _relevanceInputs = new NetPeerRelevanceInput[MaxBroadcastEntities];
+    private readonly NetPlayerState[] _playerStatesScratch = new NetPlayerState[MaxBroadcastEntities];
+    private readonly int[] _selectedIndicesScratch = new int[MaxBroadcastEntities];
     private readonly List<uint> _staleTicksScratch = new(32);
     private byte[]? _passwordHash;
     private IGroundSurface _map = null!;
@@ -970,6 +970,7 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
                 : 0;
         }
 
+        PreStepOnlineAi(dt);
         foreach (ServerPlayer victim in _players.Values)
         {
             double engine = 0.0;
@@ -996,6 +997,7 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
                     }
                 }
             }
+            AccumulateOnlineAiComponentDamage(victim.Id, ref engine, ref control, ref fuel, engineByEngine);
 
             if (victim.Sim.AirframeDamage.IsIntact)
             {
@@ -1041,6 +1043,7 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
                 {
                     if (!_playersById.TryGetValue(victimId, out ServerPlayer? victim))
                     {
+                        UpdateOnlineAiTargetPose(player, victimId, target, index);
                         continue;
                     }
 
@@ -1089,6 +1092,7 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
                 }
             }
 
+            StepOnlineAiSubstep(index);
             _simStep++;
         }
 
@@ -1107,6 +1111,7 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
                     damage += target.MaxHealth - target.Health;
                 }
             }
+            damage += SumOnlineAiDamageOnHuman(victim.Id);
 
             double ledgerHealth = victim.HealthLedger.ComposeHealth(
                 victim.Definition.StructuralHealth,
@@ -1157,6 +1162,7 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
             }
         }
 
+        PostStepOnlineAi(dt);
         FlushOnlineOpsLostPlayers();
         TickOnlineOpsFlightPositions();
 
@@ -1168,6 +1174,7 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
         }
 
         _tickTimer.Stop();
+        RecordOnlineAiTickDuration(_tickTimer.Elapsed.TotalMilliseconds);
         _tickMsAccum += _tickTimer.Elapsed.TotalMilliseconds;
         _tickSamples++;
     }
@@ -1349,6 +1356,7 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
             for (int i = 0; i < count; i++)
                 Add(player, NetGlobeEntityKind.Store, stores.FallingPositionAt(i), stores.FallingVelocityAt(i));
         }
+        AppendOnlineAiGlobeEntities(anchor, entities);
         return entities.ToArray();
     }
 
@@ -1448,13 +1456,14 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
             };
         }
 
-        int count = _broadcastPlayers.Count;
-        ReadOnlySpan<NetPeerRelevanceInput> candidateSpan = _relevanceInputs.AsSpan(0, count);
-        Span<int> selectedSpan = _selectedIndicesScratch.AsSpan(0, count);
+        int humanCount = _broadcastPlayers.Count;
+        int totalCount = AppendOnlineAiBroadcastCandidates(humanCount);
+        ReadOnlySpan<NetPeerRelevanceInput> candidateSpan = _relevanceInputs.AsSpan(0, totalCount);
+        Span<int> selectedSpan = _selectedIndicesScratch.AsSpan(0, totalCount);
 
         // Tiered interest management: each client receives itself at 30 Hz plus
         // peers scheduled across Tier 0 (30 Hz), Tier 1 (10 Hz), and Tier 2 (3 Hz).
-        for (int r = 0; r < count; r++)
+        for (int r = 0; r < humanCount; r++)
         {
             ServerPlayer recipient = _broadcastPlayers[r];
             // Joins and leaves re-broadcast a tick; a second version would corrupt the delta baseline.
@@ -1524,7 +1533,7 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
             }
         }
 
-        for (int i = 0; i < count; i++)
+        for (int i = 0; i < humanCount; i++)
         {
             ServerPlayer src = _broadcastPlayers[i];
             if (src.Sim.AirframeDamage.Revision != src.LastBroadcastDamageRev)
@@ -1533,7 +1542,7 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
                 var frame = NetProtocol.NetAirframeDamage.PopulateFrom(
                     src.Id, src.Sim.AirframeDamage);
                 byte[] pkt = NetProtocol.EncodeAirframeDamage(frame);
-                for (int r = 0; r < count; r++)
+                for (int r = 0; r < humanCount; r++)
                 {
                     _multiplayer.SendBytes(
                         pkt, (int)_broadcastPeerIds[r], MultiplayerPeer.TransferModeEnum.Reliable, 0);
@@ -1542,5 +1551,6 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
             }
             src.PendingPriorityEvent = false;
         }
+        BroadcastOnlineAiAirframeDamage(humanCount);
     }
 }

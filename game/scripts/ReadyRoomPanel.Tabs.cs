@@ -29,6 +29,15 @@ public sealed partial class ReadyRoomPanel : CanvasLayer
     private Label _objEnemyHeader = null!, _objFriendlyHeader = null!, _objDynamicHeader = null!, _rosterHeaderLabel = null!;
     private VBoxContainer _objEnemyList = null!, _objFriendlyList = null!, _objDynamicList = null!, _rosterList = null!;
 
+    public void UpdateGciAlerts(IReadOnlyList<OnlineGciSectorAlert>? alerts)
+    {
+        _mapModel.SetGciAlerts(alerts);
+        if (_built && Visible)
+        {
+            _mapCanvas.QueueRedraw();
+        }
+    }
+
     public void ShowRejectReason(SortieRejectReason reason)
     {
         if (reason == SortieRejectReason.None) { ClearStatusMessage(); return; }
@@ -467,15 +476,80 @@ public sealed partial class ReadyRoomPanel : CanvasLayer
         {
             for (int i = 0; i < _objectives.DynamicTasks.Count; i++)
             {
-                OnlineDynamicTaskSlot task = _objectives.DynamicTasks[i];
-                var row = new PanelContainer();
-                row.AddThemeStyleboxOverride("panel", MakeBox(SubCardBg, SubtleBorder, 1, 8.0f, 5.0f));
-                Label lbl = MakeLabel(11, TextIvory, registerStaticScale: false);
-                lbl.Text = $"{LocalizationService.Tr(task.TitleKey)}  ·  {task.ProgressPercent}%";
-                row.AddChild(lbl);
-                _objDynamicList.AddChild(row);
+                _objDynamicList.AddChild(BuildDynamicTaskRow(_objectives.DynamicTasks[i]));
             }
         }
+    }
+
+    private Control BuildDynamicTaskRow(OnlineDynamicTaskSlot task)
+    {
+        OnlineTaskKind kind = (OnlineTaskKind)task.Kind;
+        OnlineTaskStatus status = (OnlineTaskStatus)task.Status;
+        bool isActive = status == OnlineTaskStatus.Active;
+        Color reconCol = new(0.32f, 0.90f, 0.76f, 1.0f);
+        Color accent = task.RevealedByRecon
+            ? reconCol
+            : status switch
+            {
+                OnlineTaskStatus.Succeeded => FlyGreenBorder,
+                OnlineTaskStatus.Failed or OnlineTaskStatus.Expired => AxisColor,
+                _ => kind == OnlineTaskKind.AerialRecon ? ContestedColor : BrassAccent,
+            };
+
+        var panel = new PanelContainer();
+        panel.AddThemeStyleboxOverride("panel", MakeBox(SubCardBg, task.RevealedByRecon ? reconCol : SubtleBorder, 1, 8.0f, 5.0f));
+        var col = new VBoxContainer();
+        col.AddThemeConstantOverride("separation", 3);
+        panel.AddChild(col);
+
+        var top = new HBoxContainer();
+        top.AddThemeConstantOverride("separation", 6);
+        col.AddChild(top);
+
+        Label titleLbl = MakeLabel(12, isActive ? TextIvory : TextMuted, registerStaticScale: false);
+        titleLbl.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        titleLbl.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        titleLbl.Text = LocalizationService.Tr(task.TitleKey);
+        top.AddChild(titleLbl);
+
+        Label metaLbl = MakeLabel(11, accent, HorizontalAlignment.Right, registerStaticScale: false);
+        metaLbl.Text = isActive
+            ? $"{task.ProgressPercent}%  ·  {FormatRemainingMmSs(task.TimeRemainingS)}"
+            : FormatDynamicTaskStatus(status);
+        top.AddChild(metaLbl);
+
+        if (task.RevealedByRecon || (kind == OnlineTaskKind.AerialRecon && isActive))
+        {
+            Label badgeLbl = MakeLabel(10, task.RevealedByRecon ? reconCol : ContestedColor, registerStaticScale: false);
+            badgeLbl.Text = task.RevealedByRecon
+                ? $"[{LocalizationService.Tr("online.task.recon_revealed")}]"
+                : $"[{LocalizationService.Tr("online.task.recon_search")}]";
+            col.AddChild(badgeLbl);
+        }
+
+        var bar = new ProgressBar
+        {
+            MinValue = 0.0, MaxValue = 100.0, Value = task.ProgressPercent,
+            ShowPercentage = false, CustomMinimumSize = new Vector2(0.0f, 5.0f),
+        };
+        bar.AddThemeStyleboxOverride("background", MakeBox(new Color(0.05f, 0.07f, 0.09f, 0.95f), SubtleBorder, 1, 0, 0));
+        bar.AddThemeStyleboxOverride("fill", MakeBox(accent, accent, 0, 0, 0));
+        col.AddChild(bar);
+        return panel;
+    }
+
+    internal static string FormatDynamicTaskStatus(OnlineTaskStatus status) => status switch
+    {
+        OnlineTaskStatus.Succeeded => LocalizationService.Tr("online.task.status.succeeded"),
+        OnlineTaskStatus.Failed => LocalizationService.Tr("online.task.status.failed"),
+        OnlineTaskStatus.Expired => LocalizationService.Tr("online.task.status.expired"),
+        _ => LocalizationService.Tr("online.task.status.active"),
+    };
+
+    internal static string FormatRemainingMmSs(double seconds)
+    {
+        int total = Math.Max(0, (int)Math.Ceiling(double.IsFinite(seconds) ? seconds : 0.0));
+        return string.Create(CultureInfo.InvariantCulture, $"{total / 60:00}:{total % 60:00}");
     }
 
     private void AddEmptyNote(VBoxContainer parent, string key)
