@@ -42,10 +42,10 @@ def wall(facing_eye: bool) -> np.ndarray:
 
 
 class StationArcTests(unittest.TestCase):
-    def blocked(self, wall_node: int, material: str, facing_eye: bool = True) -> int:
+    def blocked(self, wall_node: int, material: str, facing_eye: bool = True, tail_leg_up: bool = False) -> int:
         exterior = scene([("Hull", [], (0, 0, 0)), ("ExteriorHideCap_ventral", [2], (0, 0, 0)),
-                          ("Plug", [], (0, 0, 0))], [(wall_node, material, wall(facing_eye))])
-        tested, hits = arcs.blocked_aims(station(), exterior, MOUNT)
+                          ("Plug", [], (0, 0, 0)), ("GearTail", [], (0, 0, 0))], [(wall_node, material, wall(facing_eye))])
+        tested, hits = arcs.blocked_aims(station(), exterior, MOUNT, tail_leg_up)
         self.assertEqual(tested, arcs.AZ_STEPS * arcs.EL_STEPS)
         return sum(hits.values())
 
@@ -63,11 +63,22 @@ class StationArcTests(unittest.TestCase):
         cone = {"direction": [-1, 0, 0], "halfAngle": 90}
         self.assertEqual(arcs.arc_aims({**MOUNT, "occlusion": [cone]}), [])
 
-    def test_pe2_ventral_gunner_sees_out(self) -> None:
-        rows = {sid: (tested, hits) for _, sid, tested, hits in arcs.check("pe2")}
-        tested, hits = rows["ventral"]
-        self.assertGreater(tested, 50)
-        self.assertEqual(sum(hits.values()), 0, hits)
+    def test_a_retracted_tail_leg_does_not_block(self) -> None:
+        self.assertGreater(self.blocked(3, "tyre"), 0)
+        self.assertEqual(self.blocked(3, "tyre", tail_leg_up=True), 0)
+
+    def test_only_a_retractable_tail_leg_vanishes(self) -> None:
+        self.assertTrue(arcs.tail_leg_vanishes("tu2"))
+        self.assertFalse(arcs.tail_leg_vanishes("ju87d"))
+        self.assertFalse(arcs.tail_leg_vanishes("bf110-g4"))
+
+    def test_vvs_ventral_gunners_see_out(self) -> None:
+        for aircraft in ("pe2", "tu2", "il4"):
+            with self.subTest(aircraft=aircraft):
+                rows = {sid: (tested, hits) for _, sid, tested, hits in arcs.check(aircraft)}
+                tested, hits = rows["ventral"]
+                self.assertGreater(tested, 50)
+                self.assertEqual(sum(hits.values()), 0, hits)
 
 
 if __name__ == "__main__":

@@ -5,8 +5,9 @@
 passed the Pe-2 while a bulkhead of the *exterior* model closed the ventral hatch. This check moves
 the gun over its arc and casts the line of sight from ``EyeTrack_<id>`` against the station and
 against the LOD0 parts that the game still draws there. As in the game, back faces of ``airframe``
-are culled and ``ExteriorHideCap/TurretYaw/TurretPitch_<id>`` are hidden. Aims inside an occlusion
-cone are skipped, because the gun does not fire there.
+are culled and ``ExteriorHideCap/TurretYaw/TurretPitch_<id>`` are hidden. The aircraft is judged in
+flight: a tail wheel that retracts is not there. Aims inside an occlusion cone are skipped, because the
+gun does not fire there.
 
     python3 tools/check_station_arcs.py [--aircraft pe2 ...] [--station ventral] [--verbose]
 
@@ -30,7 +31,14 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import check_crew_stations as crew  # noqa: E402
 
 AIRCRAFT = crew.REPO_ROOT / crew.AIRCRAFT_REL
-LIMITS = {("pe2", "ventral"): 0.0}
+LIMITS = {
+    ("pe2", "ventral"): 0.0,
+    ("tu2", "ventral"): 0.0,
+    ("il4", "ventral"): 0.0,
+    ("he111-h16", "ventral"): 0.0,
+    ("ju88-a4", "ventral"): 0.02,  # one aim of 62 crosses the belly aerial mast, 28 mm wide, 2.1 m behind the eye
+}
+TAIL_LEG_STAYS_OUT = {"bf110-g4"}  # ResolveGearKinematics: the leg does not vanish when it is up
 AZ_STEPS, EL_STEPS = 9, 7
 NEAR_M, FAR_M = 0.05, 12.0
 
@@ -58,7 +66,13 @@ def arc_aims(mount: dict) -> list[tuple[float, float]]:
             if crew.find_occluding_cone(crew.az_el_to_body_dir(az, el), cones) is None]
 
 
-def blocked_aims(stations: crew.GlbScene, exterior: crew.GlbScene, mount: dict) -> tuple[int, Counter]:
+def tail_leg_vanishes(aircraft: str) -> bool:
+    legs = json.loads((AIRCRAFT / aircraft / "aircraft.json").read_text(encoding="utf-8")).get("gear", [])
+    return len(legs) > 2 and legs[2].get("retractable", True) and aircraft not in TAIL_LEG_STAYS_OUT
+
+
+def blocked_aims(stations: crew.GlbScene, exterior: crew.GlbScene, mount: dict,
+                 tail_leg_up: bool = False) -> tuple[int, Counter]:
     """Number of aims tested, and what blocks the blocked ones."""
     sid = mount["name"]
     root, pitch, eye = (stations.first_node(n) for n in
@@ -70,6 +84,9 @@ def blocked_aims(stations: crew.GlbScene, exterior: crew.GlbScene, mount: dict) 
     hidden: set[int] = set()
     for prefix in ("ExteriorHideCap_", "ExteriorTurretYaw_", "ExteriorTurretPitch_"):
         for n in exterior.name_to_indices.get(prefix + sid, []):
+            hidden |= exterior.subtree_nodes(n)
+    if tail_leg_up:
+        for n in exterior.name_to_indices.get("GearTail", []):
             hidden |= exterior.subtree_nodes(n)
     parts = [(c.node_name, c.tris, False) for c in stations.opaque_chunks if c.node_idx in fixed]
     parts += [(c.node_name, c.tris, c.material_name.startswith("airframe"))
@@ -98,7 +115,8 @@ def check(aircraft: str) -> list[tuple[str, str, int, Counter]]:
     stations = crew.load_glb_scene(model / f"{aircraft}_stations.glb")
     exterior = crew.load_glb_scene(model / f"{aircraft}_lod0.glb")
     mounts = json.loads((AIRCRAFT / aircraft / "gunners.json").read_text(encoding="utf-8"))["mounts"]
-    return [(aircraft, m["name"], *blocked_aims(stations, exterior, m)) for m in mounts]
+    tail_up = tail_leg_vanishes(aircraft)
+    return [(aircraft, m["name"], *blocked_aims(stations, exterior, m, tail_up)) for m in mounts]
 
 
 def main() -> int:
