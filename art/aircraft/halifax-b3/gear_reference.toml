@@ -1,0 +1,58 @@
+aircraft = "halifax-b3"
+[main]
+retracts = true
+motion = "aft"
+well = "nacelle"
+legs_per_side = 2
+wheels_per_side = 1
+swing_deg = 85.0
+wheel_twist_deg = 0.0
+stowed = "partly-exposed"
+track_m = 7.77
+tyre_diameter_m = 1.2
+tyre_width_m = 0.4
+actuator = "hydraulic"
+doors_on_leg = true
+doors_on_airframe = true
+airframe_doors_closed_when_down = false
+[third]
+kind = "tail"
+retracts = true
+tyre_diameter_m = 0.55
+doors = true
+[confidence]
+motion = "medium"
+legs_per_side = "medium"
+swing_deg = "low"
+wheel_twist_deg = "medium"
+stowed = "low"
+track_m = "medium"
+tyre_diameter_m = "low"
+tyre_width_m = "low"
+actuator = "high"
+doors_on_leg = "medium"
+doors_on_airframe = "low"
+airframe_doors_closed_when_down = "low"
+"third.retracts" = "medium"
+"third.tyre_diameter_m" = "low"
+"third.doors" = "low"
+[[source]]
+id = "S1"
+title = "IBCC Digital Archive, Peter Webb's engineering notes (twin Messier oleos in a light alloy casting; retractable rear wheel)"
+url = "https://ibccdigitalarchive.lincoln.ac.uk/collections/document/18217"
+[[source]]
+id = "S2"
+title = "IBCC Digital Archive, Edward Mathews flight-engineer notebook (tailwheel unit hydraulically retracted, jack extends to raise)"
+url = "https://ibccdigitalarchive.lincoln.ac.uk/collections/document/32112"
+[[source]]
+id = "S3"
+title = "IWM photographs on Wikimedia Commons, Halifax undercarriage (CM3963, CH21145)"
+url = "https://commons.wikimedia.org/wiki/File:Handley_Page_Halifax_-_Royal_Air_Force-_Operations_in_North_Africa,_1939-1943._CM3963.jpg"
+[[source]]
+id = "S4"
+title = "Airfield Research Group forum, aircraft undercarriage widths (Halifax III 25 ft 6 in; source of that figure not stated)"
+url = "https://airfieldresearchgroup.org.uk/forum/aircraft/4967-aircraft-undercarriage-widths?start=0"
+[[source]]
+id = "S5"
+title = "A.P.1480A Section D, Halifax III recognition sheet, March 1944 (tail wheel drawn extended)"
+url = "https://reddoorposters.com/product/aircraft-recognition-halifax-ii-small/"

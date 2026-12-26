@@ -3,13 +3,14 @@
 Phase 1 (research) and phase 2 (evaluation) of [spec 0136](../../specs/0136-landing-gear-from-real-geometry.md). One research page per
 aircraft with sources; the machine-readable values are in `art/aircraft/<id>/gear_reference.toml`. How to build a gear: [`docs/landing-gear.md`](../../landing-gear.md).
 
-**Status 2026-12-26:** 33 of 46 aircraft. Open: b17g, b24j, c47, halifax-b3, hurricane-mk2b, lancaster-b1, mosquito-fb6, spitfire-mk2a,
-spitfire-mk9, spitfire-mk14, tempest-v, typhoon-1b, wellington-bx (research still running).
+**Status 2026-12-26:** 39 of 46 aircraft. Open: hurricane-mk2b, mosquito-fb6, spitfire-mk2a, spitfire-mk9, spitfire-mk14, tempest-v,
+typhoon-1b (research still running).
 
 ## Discrepancies by family
 - [German aircraft](discrepancies-german.md)
 - [Soviet aircraft](discrepancies-soviet.md)
 - [American fighters and medium bombers](discrepancies-american.md)
+- [Heavy bombers, Wellington and C-47](discrepancies-heavies.md)
 
 ## Faults of the whole fleet
 1. **The leg is squashed and hidden.** The default retraction scales the leg to nothing instead of turning it. Every aircraft without its own entry
@@ -28,14 +29,18 @@ or 8 % (third tyre). "–" = no source, or the old model has no separate tyre no
 |---|---|---|---|---|---|
 | [a20g](a20g.md) | 5.13 / 5.17 | 5.13 | **3.96 / 4.16** | 1.12 / 1.12 | 0.65 / 0.66 |
 | [ar234-b2](ar234-b2.md) | **1.50 / 2.05** | 1.50 | 4.10 / – | 0.64 / – | 0.48 / – |
+| [b17g](b17g.md) | 6.44 / 6.44 | 6.44 | **15.35 / 11.70** | 1.42 / 1.42 | 0.65 / 0.66 |
+| [b24j](b24j.md) | 7.81 / 7.81 | 7.81 | **4.60 / 4.88** | **1.10 / 1.42** | **0.64 / 0.91** |
 | [b25j](b25j.md) | **5.70 / 6.45** | 5.70 | **4.74 / 4.55** | 1.19 / 1.19 | 0.72 / 0.67 |
 | [b26b](b26b.md) | **7.10 / 6.68** | 7.10 | **5.30 / 6.19** | 1.31 / 1.27 | **0.92 / 0.84** |
 | [bf109-f2](bf109-f2.md) | 1.97 / 1.98 | 2.44 | 5.30 / 5.40 | 0.66 / 0.65 | 0.29 / 0.29 |
 | [bf109-g6](bf109-g6.md) | **2.40 / 1.98** | 2.44 | 5.30 / 5.40 | 0.66 / 0.66 | 0.35 / 0.35 |
 | [bf109-k4](bf109-k4.md) | 1.97 / 1.98 | 2.40 | **5.00 / 5.50** | 0.66 / 0.66 | **0.29 / 0.35** |
 | [bf110-g4](bf110-g4.md) | 4.84 / 4.70 | 4.84 | 7.85 / 7.80 | **0.66 / 0.94** | **0.34 / 0.40** |
+| [c47](c47.md) | 5.64 / 5.70 | 5.64 | 11.45 / – | **1.04 / 1.14** | 0.60 / 0.56 |
 | [fw190-a8](fw190-a8.md) | 3.50 / 3.50 | 3.50 | **5.10 / 6.20** | 0.69 / 0.70 | 0.35 / 0.35 |
 | [fw190-d9](fw190-d9.md) | **3.30 / 3.47** | 3.30 | **5.47 / 6.90** | **0.68 / 0.74** | **0.31 / 0.38** |
+| [halifax-b3](halifax-b3.md) | 7.56 / 7.77 | 7.56 | 12.46 / – | **1.46 / 1.20** | 0.52 / 0.55 |
 | [he111-h16](he111-h16.md) | 5.60 / 5.75 | 5.60 | 10.70 / 10.50 | 1.10 / 1.10 | **0.46 / 0.35** |
 | [ho229-v3](ho229-v3.md) | 3.26 / – | – | 3.29 / – | – / 0.66 | – / 1.01 |
 | [hs129](hs129.md) | **3.71 / 4.12** | – | 7.08 / – | – / 0.77 | – / – |
@@ -47,6 +52,7 @@ or 8 % (third tyre). "–" = no source, or the old model has no separate tyre no
 | [ju88-a4](ju88-a4.md) | **3.84 / 5.77** | 5.44 | **6.89 / 9.00** | 1.10 / 1.14 | 0.44 / 0.47 |
 | [la5fn](la5fn.md) | 2.76 / 2.80 | 2.76 | 5.26 / – | 0.64 / 0.65 | 0.30 / 0.30 |
 | [la7](la7.md) | 2.80 / – | – | 5.27 / – | – / 0.65 | – / 0.30 |
+| [lancaster-b1](lancaster-b1.md) | 7.00 / 7.24 | 7.00 | 11.00 / – | **1.44 / 1.65** | 0.52 / 0.55 |
 | [me163-b1a](me163-b1a.md) | **1.56 / 1.50** | – | **2.95 / 4.10** | – / 0.70 | – / 0.26 |
 | [me262-a1a](me262-a1a.md) | **2.32 / 2.60** | 2.50 | 3.93 / 3.97 | 0.83 / 0.84 | 0.65 / 0.66 |
 | [p38j](p38j.md) | 4.96 / 4.93 | 4.86 | **2.70 / 3.20** | 0.91 / 0.91 | 0.69 / 0.69 |
@@ -57,6 +63,7 @@ or 8 % (third tyre). "–" = no source, or the old model has no separate tyre no
 | [pe2](pe2.md) | 4.56 / 4.72 | – | 6.80 / 6.63 | – / 0.90 | – / 0.32 |
 | [po2](po2.md) | 1.67 / 1.67 | 1.67 | 5.01 / – | 0.69 / 0.70 | – / – |
 | [tu2](tu2.md) | 5.23 / 5.40 | – | 8.68 / 8.80 | – / 1.10 | – / 0.47 |
+| [wellington-bx](wellington-bx.md) | 5.86 / – | – | 10.03 / – | – / – | – / – |
 | [yak1](yak1.md) | 3.28 / – | – | 5.19 / – | – / 0.60 | – / 0.26 |
 | [yak3](yak3.md) | 3.20 / – | – | 5.17 / – | – / 0.60 | – / 0.26 |
 | [yak9](yak9.md) | 2.99 / – | – | 5.28 / – | – / 0.60 | – / 0.26 |

@@ -1,0 +1,78 @@
+aircraft = "b24j"
+[main]
+retracts = true
+motion = "outward"
+well = "wing"
+legs_per_side = 1
+wheels_per_side = 1
+swing_deg = 90.0
+wheel_twist_deg = 0.0
+leg_shortens_m = 0.0
+stowed = "exposed"
+track_m = 7.81
+tyre_diameter_m = 1.42
+tyre_width_m = 0.43
+actuator = "hydraulic"
+brace = "side-folding"
+doors_on_leg = false
+doors_on_airframe = false
+[third]
+kind = "nose"
+retracts = true
+motion = "aft"
+wheel_twist_deg = 0.0
+stowed = "flush"
+tyre_diameter_m = 0.91
+tyre_width_m = 0.3
+wheelbase_m = 4.88
+doors = true
+doors_closed_when_down = false
+[timing]
+up_s = 27.0
+[confidence]
+motion = "medium"
+legs_per_side = "high"
+swing_deg = "low"
+wheel_twist_deg = "low"
+leg_shortens_m = "low"
+stowed = "low"
+track_m = "high"
+tyre_diameter_m = "high"
+tyre_width_m = "low"
+actuator = "high"
+brace = "high"
+doors_on_leg = "low"
+doors_on_airframe = "low"
+"third.motion" = "medium"
+"third.wheel_twist_deg" = "low"
+"third.stowed" = "medium"
+"third.tyre_diameter_m" = "high"
+"third.tyre_width_m" = "low"
+"third.wheelbase_m" = "high"
+"third.doors" = "high"
+"third.doors_closed_when_down" = "low"
+"timing.up_s" = "high"
+[[source]]
+id = "S1"
+title = "AAF Pilot Training Manual for the B-24 Liberator, Part 4 p.127-128 (gear, latches, nose doors, tail bumper); Parts 2 and 5 (timing)"
+url = "https://emmasplanes.com/wp-content/uploads/information/library/Maintainance%20manuals/Pilots%20Training%20Manual%20for%20the%20B-24%20Liberator%20Part%204.pdf"
+[[source]]
+id = "S2"
+title = "AN 01-5E-3 Consolidated B-24J three-view line drawing (tread 25 ft 7.5 in, wheelbase 16 ft 0 in)"
+url = "https://commons.wikimedia.org/wiki/File:Consolidated_B-24J_Liberator_3-view_line_drawing.png"
+[[source]]
+id = "S3"
+title = "Army-Navy Index of Aeronautical Equipment Vol. 2 Landing Gear (56 S.C. mains, 36 S.C. nose wheel)"
+url = "https://cdn.shopify.com/s/files/1/1343/9895/files/Army-Navy_Index_of_Aeronautical_Equipment_-_Volume_2_-_Landing_Gear_Equipment_663845b4-77ae-47fb-9cb8-92eaf62f1a9c.pdf"
+[[source]]
+id = "S4"
+title = "worldwarphotos.info, testing B-24 landing gear (mains retract outward and upward into the wing, nose up and slightly aft)"
+url = "https://worldwarphotos.info/gallery/usa/aircrafts-2-3/b-24-bomber/testing-b-24-landing-gear"
+[[source]]
+id = "S5"
+title = "IBCC Digital Archive flight-engineer notes (main jacks extend to retract, nose retracts first, restrictor valve)"
+url = "https://ibccdigitalarchive.lincoln.ac.uk/collections/document/39554"
+[[source]]
+id = "S6"
+title = "Warbird Information Exchange thread on B-24 nose-wheel doors"
+url = "https://warbirdinformationexchange.org/phpBB3/viewtopic.php?p=342205"

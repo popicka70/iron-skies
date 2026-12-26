@@ -1,0 +1,61 @@
+aircraft = "lancaster-b1"
+[main]
+retracts = true
+motion = "aft"
+well = "nacelle"
+legs_per_side = 2
+wheels_per_side = 1
+swing_deg = 85.0
+wheel_twist_deg = 0.0
+stowed = "flush"
+track_m = 7.24
+tyre_diameter_m = 1.65       # photo-scaled against the 3.96 m propeller (PA474 at Fairford): 1.63 m, +/-0.08
+tyre_width_m = 0.50          # photo proportion, low confidence
+actuator = "hydraulic"
+brace = "drag-folding"
+doors_on_leg = true
+doors_on_airframe = true
+airframe_doors_closed_when_down = false
+[third]
+kind = "tail"
+retracts = false
+tyre_diameter_m = 0.55
+tyre_width_m = 0.18
+doors = false
+[confidence]
+motion = "high"
+legs_per_side = "high"
+swing_deg = "low"
+wheel_twist_deg = "medium"
+stowed = "medium"
+track_m = "medium"
+tyre_diameter_m = "low"
+tyre_width_m = "low"
+actuator = "high"
+brace = "low"
+doors_on_leg = "medium"
+doors_on_airframe = "low"
+airframe_doors_closed_when_down = "low"
+"third.retracts" = "high"
+"third.tyre_diameter_m" = "low"
+"third.tyre_width_m" = "low"
+[[source]]
+id = "S1"
+title = "Wikipedia, Avro Lancaster (retractable main undercarriage, fixed tailwheel, mains raised rearwards into inner nacelles)"
+url = "https://en.wikipedia.org/wiki/Avro_Lancaster"
+[[source]]
+id = "S2"
+title = "A.P.2062A/C/F Pilot's and Flight Engineer's Notes, Lancaster I/II/III/X (reproduction)"
+url = "https://stephentaylorhistorian.com/wp-content/uploads/2020/04/lancaster-iiiiii-and-x.pdf"
+[[source]]
+id = "S3"
+title = "Wikimedia Commons Lancaster undercarriage photos (FM213 CWHM, FM136 Calgary, Mynarski memorial, FM213 Oshkosh 2006 in flight)"
+url = "https://commons.wikimedia.org/wiki/File:Avro_Lancaster_FM213_undercarriage_CWHM_p13.jpg"
+[[source]]
+id = "S4"
+title = "Jane's All the World's Aircraft 1945 track figures via Airfield Research Group forum (Lancaster I 23 ft 9 in)"
+url = "https://airfieldresearchgroup.org.uk/forum/aircraft/4967-aircraft-undercarriage-widths?start=0"
+[[source]]
+id = "S5"
+title = "BBMF Lancaster PA474 major maintenance update (four undercarriage retraction jacks, tail leg oleo)"
+url = "https://www.raf.mod.uk/display-teams/battle-of-britain-memorial-flight/news/lancaster-pa474-major-maintenance-update-2/"

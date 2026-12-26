@@ -1,0 +1,40 @@
+aircraft = "wellington-bx"
+[main]
+retracts = true
+motion = "aft"
+well = "nacelle"
+legs_per_side = 1
+wheels_per_side = 1
+wheel_twist_deg = 0.0
+stowed = "partly-exposed"
+actuator = "hydraulic"
+doors_on_airframe = true
+[third]
+kind = "tail"
+retracts = true
+doors = true
+[confidence]
+motion = "high"
+legs_per_side = "medium"
+wheel_twist_deg = "low"
+stowed = "medium"
+actuator = "high"
+doors_on_airframe = "low"
+"third.retracts" = "high"
+"third.doors" = "low"
+[[source]]
+id = "S1"
+title = "AP.1578 Wellington III/X Pilot's Notes (reproduction), systems and hydraulics"
+url = "https://airpages.ru/eng/uk/wel_02.shtml"
+[[source]]
+id = "S2"
+title = "worldwarphotos.info, Vickers Wellington gallery (wheels retract backward into engine nacelles)"
+url = "https://www.worldwarphotos.info/gallery/uk/raf/wellington1"
+[[source]]
+id = "S3"
+title = "backtonormandy.org, Wellington (Mk I wheels enclosed; later larger wheels partly exposed), via search summary"
+url = "https://backtonormandy.org/stories/wellington.html"
+[[source]]
+id = "S4"
+title = "Wikipedia, Vickers Wellington (Mk IA gear moved forward 3 in, stronger u/c with larger wheels)"
+url = "https://en.wikipedia.org/wiki/Vickers_Wellington"

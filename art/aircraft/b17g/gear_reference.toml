@@ -1,0 +1,57 @@
+aircraft = "b17g"
+[main]
+retracts = true
+motion = "forward"
+well = "nacelle"
+legs_per_side = 1
+wheels_per_side = 1
+swing_deg = 82.0
+wheel_twist_deg = 0.0
+stowed = "partly-exposed"
+track_m = 6.44
+tyre_diameter_m = 1.42
+tyre_width_m = 0.43
+actuator = "electric-screw-jack"
+brace = "drag-folding"
+doors_on_leg = false
+doors_on_airframe = false
+[third]
+kind = "tail"
+retracts = true
+motion = "up"
+wheel_twist_deg = 0.0
+stowed = "partly-exposed"
+tyre_diameter_m = 0.66
+tyre_width_m = 0.2
+wheelbase_m = 11.7
+[confidence]
+motion = "medium"
+legs_per_side = "medium"
+swing_deg = "low"
+wheel_twist_deg = "medium"
+stowed = "medium"
+track_m = "high"
+tyre_diameter_m = "high"
+tyre_width_m = "low"
+actuator = "high"
+brace = "low"
+doors_on_leg = "medium"
+doors_on_airframe = "medium"
+"third.retracts" = "high"
+"third.motion" = "medium"
+"third.stowed" = "low"
+"third.tyre_diameter_m" = "high"
+"third.tyre_width_m" = "low"
+"third.wheelbase_m" = "medium"
+[[source]]
+id = "S1"
+title = "AAF Pilot Training Manual for the Flying Fortress B-17 (50-13): electric retraction units, retracting screw, retractable tailwheel"
+url = "https://archive.org/details/50-13"
+[[source]]
+id = "S2"
+title = "Army-Navy Index of Aeronautical Equipment Vol. 2 Landing Gear (56 S.C. mains, 26 S.C. tail)"
+url = "https://cdn.shopify.com/s/files/1/1343/9895/files/Army-Navy_Index_of_Aeronautical_Equipment_-_Volume_2_-_Landing_Gear_Equipment_663845b4-77ae-47fb-9cb8-92eaf62f1a9c.pdf"
+[[source]]
+id = "S3"
+title = "T.O. 01-20EF-2 B-17F three-view line drawing, Commons copy (track 21 ft 1.52 in; wheel positions measured by us)"
+url = "https://commons.wikimedia.org/wiki/File:Boeing_B-17F_Flying_Fortress_3-view_line_drawing.png"

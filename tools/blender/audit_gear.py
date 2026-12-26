@@ -62,6 +62,25 @@ def tree(tris: np.ndarray) -> BVHTree:
     return BVHTree.FromPolygons([tuple(p) for p in tris.reshape(-1, 3)], [(i, i + 1, i + 2) for i in range(0, 3 * len(tris), 3)])
 
 
+def crossing(a: np.ndarray, b: np.ndarray) -> np.ndarray:
+    """A point on the line where two triangles cut each other (centre of the smaller one if they only touch)."""
+    pts = []
+    for s, t in ((a, b), (b, a)):
+        n = np.cross(t[1] - t[0], t[2] - t[0])
+        d = (s - t[0]) @ n
+        for i in range(3):
+            j = (i + 1) % 3
+            if d[i] * d[j] < 0:
+                q = s[i] + (s[j] - s[i]) * d[i] / (d[i] - d[j])
+                side = [np.cross(t[(k + 1) % 3] - t[k], q - t[k]) @ n for k in range(3)]
+                if min(side) >= 0:
+                    pts.append(q)
+    if pts:
+        return np.mean(pts, axis=0)
+    size = [np.linalg.norm(np.cross(t[1] - t[0], t[2] - t[0])) for t in (a, b)]
+    return (a if size[0] <= size[1] else b).mean(0)
+
+
 def samples(tris: np.ndarray, step: float = .03) -> tuple[np.ndarray, np.ndarray]:
     """Points on the triangles and the area each one stands for."""
     pts, area = [], []
@@ -122,7 +141,8 @@ class Aircraft:
         missing = [n for n in self.names if n not in bpy.data.objects]
         if missing:
             raise SystemExit(f"[audit] {aircraft}: nodes of gear.json are missing in the GLB: {missing}")
-        self.skin = tree(np.concatenate([world_tris(o) for o in self.skin_objects]))
+        self.skin_tris = np.concatenate([world_tris(o) for o in self.skin_objects])
+        self.skin = tree(self.skin_tris)
         self.zero = {}
         poses = {}
         for leg in self.gear["legs"]:
@@ -169,7 +189,8 @@ class Aircraft:
             for name, (tris, kind, i) in parts.items():
                 if kind == "door":
                     doors.setdefault(i, []).append(tris)
-            door_trees = {i: tree(np.concatenate(v)) for i, v in doors.items()}
+            door_tris = {i: np.concatenate(v) for i, v in doors.items()}
+            door_trees = {i: tree(v) for i, v in door_tris.items()}
             for name, (tris, kind, i) in parts.items():
                 if not moving[i]:
                     continue
@@ -195,16 +216,16 @@ class Aircraft:
                     continue
                 own = tree(tris)
                 key = "clash_wheel" if kind == "wheel" else "clash_leg"
-                hits = [tris[a].mean(0) for a, _ in own.overlap(self.skin)]
+                hits = [crossing(tris[a], self.skin_tris[b]) for a, b in own.overlap(self.skin)]
                 hits = [h for h in hits if (Vector(h) - pivots[i]).length > .15]
                 if hits:
-                    note(key, len(hits), t, f"{name} through the skin", hits[0])
+                    note(key, len(hits), t, f"{name} through the skin", hits[len(hits) // 2])
                 if i in door_trees:
-                    hits = [tris[a].mean(0) for a, _ in own.overlap(door_trees[i])]
+                    hits = [crossing(tris[a], door_tris[i][b]) for a, b in own.overlap(door_trees[i])]
                     hits = [h for h in hits if (Vector(h) - pivots[i]).length > .15]
                     carried = kind != "wheel" and any("_skin" in n and n.split("_")[0] in name for n in parts)
                     if hits and not carried:
-                        note("clash_door", len(hits), t, f"{name} through a door", hits[0])
+                        note("clash_door", len(hits), t, f"{name} through a door", hits[len(hits) // 2])
         self._stowed(r)
         self._reference(r)
         r["fail"] = self._verdict(r)
