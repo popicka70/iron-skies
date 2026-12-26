@@ -121,10 +121,11 @@ The image runs as an unprivileged user (UID/GID `1654`) with a read-only root fi
 `no-new-privileges:true`), and does not contain the world packs. `compose.yaml` mounts a
 writable data directory (`${IRON_SKIES_DATA_DIR:-./data}:/data`, created `0700` by `setup.sh`)
 for persistent OIDC roles, allowlists, bans, audit logs (`/data/oidc-access.json`), dynamic
-campaigns (`/data/campaign.db` + `.wal`), and OIDC pilot logbooks (`/data/campaign.db.logbook` +
-`.wal`). It reads `IRON_SKIES_MODE` (`globe` or `flat`), `_PORT`, `_NAME`, `_PASSWORD`, `_WEATHER`,
-`_AUTH`, `_OIDC_ISSUER`, `_OIDC_CLIENT_ID`, `_OWNER`, `_ACCESS_FILE`, `_DATA_DIR`,
-`_OPERATION`, `_OPERATION_PLAYLIST`, `_OPERATIONS_DIR`, `_CAMPAIGN_MODE`, and `_CAMPAIGN_DB`;
+campaigns (`/data/campaign.db` + `.wal`), and OIDC pilot logbooks (`/data/pilot-logbook.db` +
+`.wal`, persisted in both `rotating` and `dynamic` operation modes). It reads `IRON_SKIES_MODE`
+(`globe` or `flat`), `_PORT`, `_NAME`, `_PASSWORD`, `_WEATHER`, `_TRAFFIC_DENSITY`, `_AUTH`,
+`_OIDC_ISSUER`, `_OIDC_CLIENT_ID`, `_OWNER`, `_ACCESS_FILE`, `_DATA_DIR`, `_OPERATION`,
+`_OPERATION_PLAYLIST`, `_OPERATIONS_DIR`, `_CAMPAIGN_MODE`, `_CAMPAIGN_DB`, and `_LOGBOOK_DB`;
 other server flags go after the image name. Use the host network: Docker's published ports bypass
 `ufw`. LAN discovery is off in the container.
 
@@ -231,11 +232,17 @@ logbooks ([Spec 0127](specs/0127-online-theatre-operations-and-ready-room.md)–
 - `--campaign-db <path>` / `IRON_SKIES_CAMPAIGN_DB`: persistent campaign snapshot + WAL store
   path (defaults to `/data/campaign.db` in Docker when `IRON_SKIES_CAMPAIGN_MODE=dynamic`, or
   `user://campaign.db` standalone).
-- `--logbook-db <path>`: persistent OIDC Pilot & Squadron Logbook store path (`OnlinePilotLogbook`,
-  pure-.NET-10 `ISLB` atomic snapshot + `LWAL` IEEE CRC-32 WAL, keyed strictly by OIDC
-  `"{iss}|{sub}"`, zero raw email storage). When omitted, defaults automatically to
-  `<campaign-db>.logbook` (e.g. `/data/campaign.db.logbook` in Docker) or
-  `user://campaign.db.logbook`. Flushes cleanly on `TreeExiting` / `SIGTERM` / `ProcessExit`.
+- `--logbook-db <path>` / `IRON_SKIES_LOGBOOK_DB`: persistent OIDC Pilot & Squadron Logbook store
+  path (`OnlinePilotLogbook`, pure-.NET-10 `ISLB` atomic snapshot + `LWAL` IEEE CRC-32 WAL, keyed
+  strictly by OIDC `"{iss}|{sub}"`, zero raw email storage). In Docker (`deploy/server/`),
+  defaults to `/data/pilot-logbook.db` and is forwarded whenever `IRON_SKIES_OPERATION` or
+  `IRON_SKIES_OPERATION_PLAYLIST` is set in both `rotating` and `dynamic` modes so pilot stats
+  survive container restarts on a read-only rootfs. When omitted standalone, defaults automatically
+  to `<campaign-db>.logbook` or `user://campaign.db.logbook`. Flushes cleanly on `TreeExiting` /
+  `SIGTERM` / `ProcessExit`.
+- `--traffic-density <off|low|medium|high>` / `IRON_SKIES_TRAFFIC_DENSITY`: optional ambient
+  road/rail/maritime/air traffic density (`medium` when omitted or empty; unknown env values fail
+  closed in `entrypoint.sh` with exit code `2`).
 - `--coalition-balance <n>` (default `3`, `0` disables) and `--side-switch-cooldown-s <n>`
   (default `900`, keyed by OIDC `iss|sub` or peer).
 - **Zero-SSH Owner/Admin theatre rotation:** Authenticated `Owner` and `Admin` players open
@@ -252,11 +259,13 @@ IRON_SKIES_MODE=globe
 IRON_SKIES_AUTH=oidc
 IRON_SKIES_OIDC_CLIENT_ID=<your-google-desktop-client-id>.apps.googleusercontent.com
 IRON_SKIES_OWNER=owner@example.com
+IRON_SKIES_TRAFFIC_DENSITY=medium
 IRON_SKIES_OPERATION_PLAYLIST=default-playlist.json
 IRON_SKIES_OPERATION=normandy-breakout-1944
 IRON_SKIES_OPERATIONS_DIR=/data/operations
 IRON_SKIES_CAMPAIGN_MODE=dynamic
 IRON_SKIES_CAMPAIGN_DB=/data/campaign.db
+IRON_SKIES_LOGBOOK_DB=/data/pilot-logbook.db
 ```
 
 Validate custom operation and playlist JSON files with `python3 tools/check_online_operations.py`
@@ -272,7 +281,8 @@ and verify end-to-end playlist rotation and OIDC logbook restart persistence wit
 - Password: `--password <text>` (challenge/response; the browser marks it `[PW]`).
 - Operation, campaign & logbook mode: `--operation <id-or-path>`, `--operation-playlist <path>`,
   `--operations-dir <dir>`, `--campaign-mode <rotating|dynamic>`, `--campaign-db <path>`,
-  `--logbook-db <path>`, `--coalition-balance <n>`, `--side-switch-cooldown-s <n>`.
+  `--logbook-db <path>`, `--traffic-density <off|low|medium|high>`, `--coalition-balance <n>`,
+  `--side-switch-cooldown-s <n>`.
 - Discovery: `--discovery-port <n>` (default 7778, `0` disables).
 - Player cap: 64.
 - Spawns: four named positions plus a circle for additional players.
