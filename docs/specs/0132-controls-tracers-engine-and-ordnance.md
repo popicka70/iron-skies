@@ -53,4 +53,5 @@ None — ready for gate verification and merge. Follow-on flight-model flap drag
 ## Changelog
 
 - 2026-12-26 — `54e2d09a0` — Fix modifier/HOTAS axis-half rebinding, conflict confirmation, and daylight staggered `.303` tracers.
-- 2026-12-26 — Phase A2 — Add engine start/stop (`Ctrl+E`), dedicated rocket fire (`Shift+Space`), MG/cannon split (`Ctrl+1`/`Ctrl+2`), manual canopy toggle (`Ctrl+O`), 29-locale parity, and unit tests.
+- 2026-12-26 — `1684626df` — Add engine start/stop (`Ctrl+E`), dedicated rocket fire (`Shift+Space`), MG/cannon split (`Ctrl+1`/`Ctrl+2`), manual canopy toggle (`Ctrl+O`), 29-locale parity, and unit tests.
+- 2026-12-26 — Follow-up visual pass — Verified live cockpit/chase GPU captures across `hurricane-mk2b`, `spitfire-mk9`, `bf109-g6`, and `bf109-k4` (day + night); normalized tracer `px_min` to 1080p angular scale (`max(1.0, VIEWPORT_SIZE.y / 1080.0)`) so 1440p/4K displays keep full readability, added `120–600 m` far-range perspective taper (`1.0 → 0.48`), raised eye-persistence shutter `0.015 → 0.024 s`, deepened linear RGB pyrotechnic saturation (`Red = (1.0, 0.05, 0.01)`) against AgX peach washout, and trimmed smoke alpha so fiery crimson/gold/green/amber darts dominate daylight sky.

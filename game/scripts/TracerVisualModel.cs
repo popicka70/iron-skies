@@ -34,22 +34,23 @@ public readonly record struct TracerVisualSample(
 /// </summary>
 public static class TracerVisualModel
 {
-    /// <summary>Virtual shutter exposure (s): 1/67 s so slow 30 mm MK 108 reads as short fat comets.</summary>
-    public const float ShutterExposureSeconds = 0.015f;
-    public const float MinStreakMeters = 1.6f;
-    public const float MaxStreakMeters = 18.0f;
+    /// <summary>Virtual shutter / eye-persistence exposure (s): ~1/42 s gives crisp fiery needles while keeping slow 30 mm MK 108 shorter and fatter.</summary>
+    public const float ShutterExposureSeconds = 0.024f;
+    public const float MinStreakMeters = 1.8f;
+    public const float MaxStreakMeters = 22.0f;
 
     // Monotonic caliber breakpoints grounded in tracer pellet cavity area (~ d_bore^2).
-    // Daylight floors keep rifle-caliber (.303 / 7.62 mm) red tracers crisp above bright sky
-    // under MSAA 4x + AgX while preserving strong monotonic separation up through 30/37 mm (Spec 0132).
+    // 1080p-normalized pixel floors + deep saturated linear RGB keep rifle-caliber (.303 / 7.62 mm)
+    // red tracers unmistakable against bright daylight sky at 1080p/1440p/4K under MSAA 4x + AgX
+    // while keeping distant convergence and 30/37 mm shells sleek rather than blobby (Spec 0093 / 0132 / 0136).
     private static readonly float[] CaliberAnchorsMm = [7.7f, 12.7f, 15.0f, 20.0f, 23.0f, 30.0f, 37.0f];
-    private static readonly float[] WorldWidthAnchorsM = [0.044f, 0.064f, 0.076f, 0.102f, 0.120f, 0.155f, 0.188f];
-    private static readonly float[] PxMinDayAnchors = [1.45f, 1.80f, 1.98f, 2.35f, 2.58f, 3.15f, 3.65f];
-    private static readonly float[] PxMinNightAnchors = [1.65f, 2.05f, 2.25f, 2.70f, 2.95f, 3.55f, 4.10f];
-    private static readonly float[] HdrMultAnchors = [2.15f, 2.65f, 2.90f, 3.45f, 3.75f, 4.35f, 4.80f];
-    private static readonly float[] HaloMultAnchors = [1.20f, 1.50f, 1.62f, 1.90f, 2.05f, 2.40f, 2.70f];
-    private static readonly float[] SmokeWidthAnchorsM = [0.068f, 0.100f, 0.118f, 0.158f, 0.185f, 0.245f, 0.290f];
-    private static readonly float[] SmokeDurationAnchorsS = [0.110f, 0.135f, 0.152f, 0.178f, 0.198f, 0.232f, 0.260f];
+    private static readonly float[] WorldWidthAnchorsM = [0.056f, 0.078f, 0.092f, 0.118f, 0.136f, 0.175f, 0.210f];
+    private static readonly float[] PxMinDayAnchors = [1.92f, 2.32f, 2.55f, 2.95f, 3.22f, 3.85f, 4.35f];
+    private static readonly float[] PxMinNightAnchors = [2.04f, 2.48f, 2.72f, 3.15f, 3.45f, 4.10f, 4.62f];
+    private static readonly float[] HdrMultAnchors = [2.80f, 3.30f, 3.55f, 4.00f, 4.30f, 4.75f, 5.15f];
+    private static readonly float[] HaloMultAnchors = [1.22f, 1.45f, 1.56f, 1.80f, 1.96f, 2.26f, 2.52f];
+    private static readonly float[] SmokeWidthAnchorsM = [0.056f, 0.086f, 0.104f, 0.140f, 0.168f, 0.224f, 0.268f];
+    private static readonly float[] SmokeDurationAnchorsS = [0.095f, 0.125f, 0.145f, 0.172f, 0.192f, 0.228f, 0.255f];
 
     public static TracerVisualSample Evaluate(
         TracerColorKind color,
@@ -104,12 +105,12 @@ public static class TracerVisualModel
         // Special pyrotechnic chemistry overrides (USAAF M21 Headlight, LW Glimmspur, RAF Dim-Red).
         if (color == TracerColorKind.RedHeadlight)
         {
-            worldWidth = MathF.Max(worldWidth, 0.082f);
-            pxMinDay = MathF.Max(pxMinDay, 2.25f);
-            pxMinNight = MathF.Max(pxMinNight, 2.60f);
-            hdrMult = MathF.Max(hdrMult, 3.45f);
-            haloMult = MathF.Max(haloMult, 1.90f);
-            smokeWidth = MathF.Max(smokeWidth, 0.130f);
+            worldWidth = MathF.Max(worldWidth, 0.098f);
+            pxMinDay = MathF.Max(pxMinDay, 2.82f);
+            pxMinNight = MathF.Max(pxMinNight, 3.05f);
+            hdrMult = MathF.Max(hdrMult, 4.00f);
+            haloMult = MathF.Max(haloMult, 1.88f);
+            smokeWidth = MathF.Max(smokeWidth, 0.118f);
         }
         else if (color == TracerColorKind.DimGlimmspur)
         {
@@ -134,26 +135,27 @@ public static class TracerVisualModel
         float minPixels = pxMinDay + (pxMinNight - pxMinDay) * nightFactor;
 
         // Authentic national pyrotechnic linear RGB palettes (ADR-0045 Pillar D / research §3.2).
-        // Ceilings keep 30 mm / RedHeadlight vivid and chromatic under AgX without clipping to white blobs.
+        // Ultra-pure primaries keep red vivid scarlet and orange vivid amber under AgX tonemapping
+        // instead of desaturating toward peach/cream, while ceilings keep night fire glare-free.
         (float r, float g, float b, float nightHdrGain, float hdrCeiling) = color switch
         {
             // Strontium crimson-red (USAAF .50 M20 / AN/M2, RAF .303, Soviet VVS).
-            TracerColorKind.Red => (1.00f, 0.24f, 0.09f, 1.28f, 6.40f),
+            TracerColorKind.Red => (1.00f, 0.05f, 0.010f, 1.16f, 6.20f),
             // USAAF M21 "Headlight" high-brilliance strontium-magnesium crimson.
-            TracerColorKind.RedHeadlight => (1.00f, 0.30f, 0.12f, 1.24f, 5.60f),
+            TracerColorKind.RedHeadlight => (1.00f, 0.12f, 0.025f, 1.16f, 6.00f),
             // RAF G Mk Vz muted dark-ignition night red.
-            TracerColorKind.DimRed => (0.82f, 0.15f, 0.07f, 1.16f, 2.20f),
-            // RAF Hispano / Luftwaffe MG 17/81 warm yellow-white.
-            TracerColorKind.YellowWhite => (1.00f, 0.86f, 0.40f, 1.26f, 6.40f),
+            TracerColorKind.DimRed => (0.85f, 0.07f, 0.02f, 1.14f, 2.40f),
+            // RAF Hispano / Luftwaffe MG 17/81 vivid golden yellow-white.
+            TracerColorKind.YellowWhite => (1.00f, 0.72f, 0.14f, 1.16f, 6.20f),
             // Magnesium-barium white.
-            TracerColorKind.White => (1.00f, 0.93f, 0.72f, 1.25f, 6.20f),
+            TracerColorKind.White => (1.00f, 0.90f, 0.64f, 1.16f, 6.00f),
             // Luftwaffe sodium amber-orange (MG 131, MG 151/15, MK 108, MK 103).
-            TracerColorKind.Orange => (1.00f, 0.46f, 0.08f, 1.28f, 6.40f),
-            // Luftwaffe barium green L'spur (MG 151/20).
-            TracerColorKind.Green => (0.36f, 1.00f, 0.22f, 1.26f, 6.40f),
+            TracerColorKind.Orange => (1.00f, 0.28f, 0.015f, 1.16f, 6.20f),
+            // Luftwaffe barium emerald-green L'spur (MG 151/20).
+            TracerColorKind.Green => (0.12f, 1.00f, 0.06f, 1.16f, 6.20f),
             // Luftwaffe Glimmspur subdued deep ember.
-            TracerColorKind.DimGlimmspur => (0.76f, 0.26f, 0.07f, 1.14f, 0.50f),
-            _ => (1.00f, 0.48f, 0.10f, 1.26f, 6.20f),
+            TracerColorKind.DimGlimmspur => (0.76f, 0.18f, 0.03f, 1.14f, 0.50f),
+            _ => (1.00f, 0.30f, 0.02f, 1.16f, 6.20f),
         };
 
         // Single-applied night boost: smooth ramp into night with AgX glare ceiling while preserving
@@ -169,13 +171,13 @@ public static class TracerVisualModel
             : color == TracerColorKind.DimRed ? 0.78f : 1.0f;
         float intensity = Math.Clamp(baseAlpha * igniteRamp * burnEnvelope, 0.0f, 1.0f);
 
-        // Daylight smoke wisps scale monotonically with caliber; dimmed cleanly at night.
-        float calSmokeNorm = Math.Clamp((smokeWidth - 0.068f) / (0.290f - 0.068f), 0.0f, 1.0f);
+        // Daylight smoke wisps scale monotonically with caliber without visually overpowering tracers.
+        float calSmokeNorm = Math.Clamp((smokeWidth - 0.056f) / (0.268f - 0.056f), 0.0f, 1.0f);
         float daySmokeBase = color == TracerColorKind.DimGlimmspur
-            ? 0.07f
-            : 0.28f + 0.28f * calSmokeNorm;
+            ? 0.06f
+            : 0.17f + 0.26f * calSmokeNorm;
         float smokeNightAtten = 1.0f - 0.84f * nightFactor;
-        float smokeOpacity = Math.Clamp(daySmokeBase * igniteRamp * burnEnvelope * smokeNightAtten, 0.0f, 0.54f);
+        float smokeOpacity = Math.Clamp(daySmokeBase * igniteRamp * burnEnvelope * smokeNightAtten, 0.0f, 0.48f);
 
         return new TracerVisualSample(
             Visible: intensity > 0.005f,

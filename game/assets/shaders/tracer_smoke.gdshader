@@ -31,16 +31,17 @@ void vertex() {
 	vec3 along_dir = foreshorten > 1e-4 ? (seg_screen / foreshorten) : vec3(0.0, 1.0, 0.0);
 	vec3 right_dir = normalize(cross(along_dir, view_dir));
 
-	// True viewport screen-space floor (replaces legacy caliber-blind 2.80 m expansion).
+	// 1080p-normalized screen-space floor matching tracer_streak.gdshader.
 	vec4 clip_pos = PROJECTION_MATRIX * vec4(end_view, 1.0);
 	float w_clip = max(0.05, clip_pos.w);
 	float proj_y = max(0.25, abs(PROJECTION_MATRIX[1][1]));
 	float meters_per_px = (2.0 * w_clip) / (proj_y * max(1.0, VIEWPORT_SIZE.y));
+	float ref_scale = max(1.0, VIEWPORT_SIZE.y / 1080.0);
 
 	float px_min = max(0.6, INSTANCE_CUSTOM.r);
 	// Ribbon expands gently as smoke disperses from head (UV.x = 0) to tail (UV.x = 1).
 	float disperse = mix(0.85, 1.55, UV.x);
-	float target_width = max(world_width * disperse, px_min * meters_per_px);
+	float target_width = max(world_width * disperse, px_min * ref_scale * meters_per_px);
 
 	float axial_pad = target_width * mix(0.75, 0.10, smoothstep(0.0, 0.35, foreshorten));
 	VERTEX = end_view
@@ -62,7 +63,7 @@ void fragment() {
 	float puff = 0.78 + 0.22 * sin(along * 20.0 + v_custom.b * 6.2831853);
 
 	float night = clamp(night_factor, 0.0, 1.0);
-	float alpha = clamp(edge * tail_dissolve * puff * v_custom.a, 0.0, mix(0.46, 0.12, night));
+	float alpha = clamp(edge * tail_dissolve * puff * v_custom.a, 0.0, mix(0.34, 0.10, night));
 	if (alpha <= 0.004) {
 		discard;
 	}

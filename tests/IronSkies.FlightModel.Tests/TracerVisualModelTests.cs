@@ -46,33 +46,35 @@ public sealed class TracerVisualModelTests
             }
         }
 
-        // Spec 0093 / 0132 measurable criteria: 7.7 mm reads clearly in daylight while 30 mm stays much thicker & brighter.
+        // Spec 0093 / 0132 / 0136 measurable criteria: 7.7 mm reads clearly in daylight while 30 mm stays much thicker & brighter.
         TracerVisualSample s77 = TracerVisualModel.Evaluate(
             TracerColorKind.Red, 0.25, 0.025, 0.90, speedMs: 745.0, nightBoost: 1.0f, caliberMm: 7.7);
         TracerVisualSample s30 = TracerVisualModel.Evaluate(
             TracerColorKind.Orange, 0.25, 0.025, 2.00, speedMs: 540.0, nightBoost: 1.0f, caliberMm: 30.0);
 
-        Assert.Equal(0.044f, s77.ThicknessMeters, precision: 3);
-        Assert.Equal(0.155f, s30.ThicknessMeters, precision: 3);
-        Assert.True(s77.MinPixels >= 1.40f, $"7.7mm daylight px_min {s77.MinPixels} too thin for MSAA daylight sky");
-        Assert.True(s30.MinPixels >= s77.MinPixels * 2.1f, $"30mm px_min {s30.MinPixels} < 2.1x 7.7mm {s77.MinPixels}");
-        Assert.Equal(4.35f, s30.HdrMultiplier, precision: 2);
-        Assert.Equal(2.15f, s77.HdrMultiplier, precision: 2);
+        Assert.Equal(0.056f, s77.ThicknessMeters, precision: 3);
+        Assert.Equal(0.175f, s30.ThicknessMeters, precision: 3);
+        Assert.True(s77.MinPixels >= 1.90f, $"7.7mm daylight px_min {s77.MinPixels} too thin for MSAA/HiDPI daylight sky");
+        Assert.True(s30.MinPixels >= s77.MinPixels * 2.0f, $"30mm px_min {s30.MinPixels} < 2.0x 7.7mm {s77.MinPixels}");
+        Assert.Equal(4.75f, s30.HdrMultiplier, precision: 2);
+        Assert.Equal(2.80f, s77.HdrMultiplier, precision: 2);
         Assert.True(s30.SmokeWidthMeters > s77.SmokeWidthMeters * 3.5f);
-        // Shutter tau = 0.015 s: slow 30 mm MK 108 reads shorter and fatter than fast 7.7 mm / 12.7 mm.
+        // Shutter tau = 0.024 s: slow 30 mm MK 108 still reads shorter and fatter than fast 7.7 mm / 12.7 mm.
         Assert.True(s30.TailLengthMeters < s77.TailLengthMeters);
-        Assert.Equal(540.0f * 0.015f, s30.TailLengthMeters, precision: 2);
+        Assert.Equal(540.0f * TracerVisualModel.ShutterExposureSeconds, s30.TailLengthMeters, precision: 2);
+        // Deep saturated strontium-red resists AgX / blue-sky washout.
+        Assert.True(s77.R >= 0.98f && s77.G <= 0.10f && s77.B <= 0.03f);
     }
 
     [Fact]
     public void SpecialTracerChemistries_RedHeadlight_DimGlimmspur_AndNationalPalettes()
     {
-        // USAAF .50 M21 Headlight: 3.45x HDR, 2.25 px day floor, bright crimson.
+        // USAAF .50 M21 Headlight: 4.00x HDR, 2.82 px day floor, bright crimson.
         TracerVisualSample m20 = TracerVisualModel.Evaluate(
             TracerColorKind.Red, 0.25, 0.060, 2.15, 880.0, nightBoost: 1.0f, caliberMm: 12.7);
         TracerVisualSample m21 = TracerVisualModel.Evaluate(
             TracerColorKind.RedHeadlight, 0.25, 0.020, 1.50, 880.0, nightBoost: 1.0f, caliberMm: 12.7);
-        Assert.Equal(3.45f, m21.HdrMultiplier, precision: 2);
+        Assert.Equal(4.00f, m21.HdrMultiplier, precision: 2);
         Assert.True(m21.HdrMultiplier > m20.HdrMultiplier);
         Assert.True(m21.MinPixels > m20.MinPixels);
         Assert.True(m21.R > m21.G && m21.G > m21.B);
@@ -93,7 +95,7 @@ public sealed class TracerVisualModelTests
         TracerVisualSample yw = TracerVisualModel.Evaluate(
             TracerColorKind.YellowWhite, 0.25, 0.025, 1.35, 860.0, nightBoost: 1.0f, caliberMm: 20.0);
         Assert.True(green.G > green.R && green.G > green.B);
-        Assert.True(yw.R > 0.9f && yw.G > 0.8f);
+        Assert.True(yw.R > 0.9f && yw.G > 0.7f);
 
         // Daylight smoke is prominent; night smoke attenuates sharply.
         TracerVisualSample day20 = TracerVisualModel.Evaluate(
