@@ -59,6 +59,7 @@ if not _GEN_MAPS_MODE:
     from gunsight_geometry import (  # noqa: E402
         corner_ear,
     )
+    from bow_brace import add_bow_braces  # noqa: E402
     from build_spitfire_cockpit import bake_contact_ao  # noqa: E402
 
 
@@ -1616,6 +1617,8 @@ def build_canopy(c: Bf109ShowcaseCockpit, ext: dict) -> None:
             in_n = (center - p).normalized()
             c.screw(tuple(p + in_n * .020), .0030, tuple(in_n))
 
+    add_bow_braces(c, fore_bow, 0.0108, 0.0225)
+
     # Twin longitudinal upper roof-shoulder steel birdcage mullions (port & starboard)
     half_n = 25
     corner_idx_r = min(range(half_n), key=lambda k: abs(fore_bow[k][0] - 0.56 * fore_bow[0][0]))
@@ -1722,14 +1725,9 @@ def build_canopy(c: Bf109ShowcaseCockpit, ext: dict) -> None:
                         lambda _p, d=in_dir: d, "frame", split_deg=28.0)
         c.swept_section("Windscreen quarter base", [tuple(sill_fwd), tuple(sill_aft)], q_prof,
                         lambda _p, d=in_dir: d, "frame", split_deg=28.0)
-        # Authentic Bf 109 F-2 triangular lower quarter-light divider bar & sliding vent frame bar
+        # Triangular lower quarter-light divider bar
         tri_sill = snap_to_bvh((side * 0.348, 0.555, 0.472), ws_bvh)
         c.swept_section("Windscreen quarter tri bar", [tuple(cb), tuple(tri_sill)], tri_prof,
-                        lambda _p, d=in_dir: d, "frame", split_deg=28.0)
-        vent_fwd = snap_to_bvh(cb.lerp(tri_sill, 0.48), ws_bvh)
-        vent_aft = snap_to_bvh((sill_aft.x * 0.94, sill_aft.y, sill_aft.z + 0.105), ws_bvh)
-        c.swept_section("Windscreen vent bar", [tuple(vent_fwd), tuple(vent_aft)],
-                        [(u * 0.72, v * 0.75) for u, v in tri_prof],
                         lambda _p, d=in_dir: d, "frame", split_deg=28.0)
 
         ox_f = fuselage_outer_x(0.645, 0.430, fuse_bvh) - 0.010
