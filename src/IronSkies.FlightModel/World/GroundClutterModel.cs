@@ -66,6 +66,95 @@ public static class GroundClutterModel
     public static double HashRange01(int gx, int gy, uint salt) =>
         (HashCell(gx, gy, salt) & 0xFFFFFFu) / 16777216.0;
 
+    /// <summary>
+    /// Distance-tiered tuft density per 16x16 m cell (Spec 0135): rich carpet near the aircraft
+    /// (&lt; 72 m) tapering smoothly into the mid/outer ring so total instances stay inside budget.
+    /// </summary>
+    public static int ItemsPerCellForDistance(double distSq, bool inForest, bool onAirfieldVerge)
+    {
+        int baseItems;
+        if (distSq <= 68.0 * 68.0)
+        {
+            baseItems = onAirfieldVerge ? 24 : 22;
+        }
+        else if (distSq <= 140.0 * 140.0)
+        {
+            baseItems = onAirfieldVerge ? 12 : 10;
+        }
+        else
+        {
+            baseItems = 5;
+        }
+
+        return inForest ? System.Math.Max(2, baseItems / 2) : baseItems;
+    }
+
+    /// <summary>
+    /// Zero-allocation check whether (<paramref name="east"/>, <paramref name="north"/>) lies on
+    /// an airfield's paved/graded runway deck, shoulder, west dispersal/hangar apron bay, or
+    /// perimeter track (keeping paved decks 100% clear while allowing short mown verge grass on
+    /// surrounding airfield lawns).
+    /// </summary>
+    public static bool IsOnAirfieldHardSurface(
+        in AirfieldPlacementSpec af,
+        double east,
+        double north,
+        double runwayShoulderMarginM = 13.0)
+    {
+        // Primary runway + shoulders + west apron bays + west perimeter dispersal track.
+        double de = east - af.CenterEast;
+        double dn = north - af.CenterNorth;
+        double alongCentered = de * af.FwdE + dn * af.FwdN;
+        double across = de * af.RightE + dn * af.RightN;
+        double halfL = af.LengthMeters * 0.5;
+        double halfW = af.HalfWidthMeters;
+
+        if (System.Math.Abs(alongCentered) <= halfL + 18.0
+            && System.Math.Abs(across) <= halfW + runwayShoulderMarginM)
+        {
+            return true;
+        }
+
+        double along = alongCentered + halfL;
+        // West run-up dispersal pad (Bay 0: along 60..170, across -74..-22).
+        if (along >= 48.0 && along <= 182.0 && across >= -84.0 && across <= -halfW + 4.0)
+        {
+            return true;
+        }
+
+        // Main west hangar hardstanding apron (Bay 1: up to Class-A -146 m, along 460..600).
+        if (along >= 448.0 && along <= 614.0 && across >= -156.0 && across <= -halfW + 4.0)
+        {
+            return true;
+        }
+
+        // West perimeter dispersal track (x = -54 +/- 10 m, plus margin to blast pens).
+        if (along >= 50.0 && along <= 995.0 && across >= -72.0 && across <= -36.0)
+        {
+            return true;
+        }
+
+        // Secondary runways + shoulders.
+        if (af.SecondaryRunways is { Length: > 0 } secondaries)
+        {
+            for (int i = 0; i < secondaries.Length; i++)
+            {
+                AirfieldRunwayPlacement sec = secondaries[i];
+                double sde = east - sec.CenterEast;
+                double sdn = north - sec.CenterNorth;
+                double sAlong = sde * sec.FwdE + sdn * sec.FwdN;
+                double sAcross = sde * sec.RightE + sdn * sec.RightN;
+                if (System.Math.Abs(sAlong) <= sec.LengthMeters * 0.5 + 16.0
+                    && System.Math.Abs(sAcross) <= sec.HalfWidthMeters + runwayShoulderMarginM)
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
     public static ClutterCategory Classify(double elevMeters, double slopeSin, uint hash)
     {
         double safeSlope = double.IsFinite(slopeSin) ? (slopeSin < 0.0 ? 0.0 : slopeSin) : 0.0;

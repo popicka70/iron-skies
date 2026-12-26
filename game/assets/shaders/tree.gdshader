@@ -42,16 +42,8 @@ varying float v_crown_height;
 varying float v_blast_defoliate;
 varying float v_blast_char;
 
-float bayer4(vec2 p) {
-    ivec2 c = ivec2(mod(floor(p), 4.0));
-    int idx = c.y * 4 + c.x;
-    const float m[16] = float[16](
-        0.5/16.0,  8.5/16.0,  2.5/16.0, 10.5/16.0,
-       12.5/16.0,  4.5/16.0, 14.5/16.0,  6.5/16.0,
-        3.5/16.0, 11.5/16.0,  1.5/16.0,  9.5/16.0,
-       15.5/16.0,  7.5/16.0, 13.5/16.0,  5.5/16.0
-    );
-    return m[idx];
+float ign(vec2 p) {
+    return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715))));
 }
 
 vec3 apply_autumn_foliage(vec3 base_rgb, vec3 raw_texel, float phase, float species_norm, float is_deciduous, float amount) {
@@ -136,7 +128,7 @@ void vertex() {
 void fragment() {
     if (cam_dist > fade_start) {
         float t = clamp((cam_dist - fade_start) / max(1.0, fade_end - fade_start), 0.0, 1.0);
-        if (t >= 1.0 || bayer4(FRAGCOORD.xy) < t) {
+        if (t >= 1.0 || ign(FRAGCOORD.xy) < t) {
             discard;
         }
     }
@@ -149,6 +141,8 @@ void fragment() {
         : alpha_scissor;
     vec3 lit_normal_ws = crown_normal_ws;
     float leaf_thickness = 0.55;
+    float bough_mod = sin(v_world_pos.x * 0.85 + v_phase * 17.0) * cos(v_world_pos.z * 0.85 - v_world_pos.y * 0.95);
+    float clump_mod = sin(v_world_pos.x * 2.15 + v_world_pos.y * 1.90) * cos(v_world_pos.z * 2.10 + v_phase * 31.0);
     if (normal_tex_enabled > 0.5 && cam_dist < 520.0) {
         vec3 nrm_s = texture(normal_tex, UV).rgb;
         leaf_thickness = nrm_s.b;
@@ -158,17 +152,45 @@ void fragment() {
             vec3 t_ws = normalize(cross(ref, crown_normal_ws));
             vec3 b_ws = normalize(cross(crown_normal_ws, t_ws));
             vec2 t_xy = nrm_s.rg * 2.0 - 1.0;
-            lit_normal_ws = normalize(crown_normal_ws + (t_ws * t_xy.x + b_ws * t_xy.y) * (0.36 * n_fade));
+            // Combine leaf-cluster normal map with organic multi-bough breakup so crowns
+            // light as layered irregular branches instead of smooth painted spheres (Spec 0079/0135).
+            vec3 bough_n = t_ws * (t_xy.x * 0.62 + bough_mod * 0.24)
+                + b_ws * (t_xy.y * 0.62 + clump_mod * 0.22);
+            lit_normal_ws = normalize(crown_normal_ws + bough_n * n_fade);
         }
+    } else {
+        vec3 ref = abs(crown_normal_ws.y) < 0.94 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);
+        vec3 t_ws = normalize(cross(ref, crown_normal_ws));
+        vec3 b_ws = normalize(cross(crown_normal_ws, t_ws));
+        lit_normal_ws = normalize(crown_normal_ws + (t_ws * bough_mod + b_ws * clump_mod) * 0.26);
     }
     // Volumetric crown normal: override back-face normal flip so foliage cards
     // light smoothly around the crown without dark back-face seams.
     NORMAL = normalize((VIEW_MATRIX * vec4(lit_normal_ws, 0.0)).xyz);
     vec3 col = texel.rgb * COLOR.rgb;
     float tree_hue = (fract(v_phase * 13.73) - 0.5) * 2.0;
-    float tree_val = (fract(v_phase * 5.17) - 0.5) * 0.10;
-    col *= vec3(1.0 + tree_hue * 0.045, 1.0 + tree_hue * 0.020, 1.0 - tree_hue * 0.045) * (1.0 + tree_val);
-    col *= mix(0.84, 1.05, smoothstep(0.04, 0.65, v_crown_height));
+    float tree_val = (fract(v_phase * 5.17) - 0.5) * 0.24;
+    col *= vec3(1.0 + tree_hue * 0.065, 1.0 + tree_hue * 0.025, 1.0 - tree_hue * 0.065) * (1.0 + tree_val);
+    float is_leaf = smoothstep(0.0, 0.03, texel.g - texel.r * 0.95);
+    // Natural European woodland foliage calibration: temper bright cartoon-lime deciduous
+    // tones into realistic deep olive/oak greens while keeping autumn/bark untouched.
+    if (season_mode == 0 && v_is_deciduous > 0.5 && is_leaf > 0.01) {
+        float leaf_lum = dot(col, vec3(0.24, 0.66, 0.10));
+        vec3 olive_nat = vec3(leaf_lum * 0.90, leaf_lum * 0.98, leaf_lum * 0.72);
+        col = mix(col, olive_nat, 0.22 * is_leaf) * mix(1.0, 0.88, is_leaf);
+    }
+    // Multi-bough self-shadowing & lower-crown core occlusion.
+    float height_grad = smoothstep(0.03, 0.74, v_crown_height);
+    float bough_shadow = clamp(0.50 + 0.30 * bough_mod + 0.22 * clump_mod, 0.0, 1.0);
+    float crown_ao = clamp(
+        mix(0.32, 1.0, height_grad)
+        * mix(0.68, 1.0, smoothstep(-0.25, 0.75, lit_normal_ws.y))
+        * mix(0.76, 1.04, bough_shadow)
+        * mix(1.0, 0.78, leaf_thickness * 0.65),
+        0.24, 1.0);
+    col *= mix(0.62, 1.06, height_grad) * mix(0.84, 1.08, bough_shadow);
+    AO = crown_ao;
+    AO_LIGHT_AFFECT = 0.58;
     if (season_mode == 1) {
         col = apply_autumn_foliage(col, texel.rgb, v_phase, v_species_norm, v_is_deciduous, autumn_amount);
     } else if (season_mode == 2 && v_is_deciduous > 0.5) {
@@ -179,9 +201,8 @@ void fragment() {
         float lum = dot(col, vec3(0.24, 0.66, 0.10));
         col = mix(col, vec3(lum), foliage_desaturate) * foliage_tint * night_gain;
     }
-    float is_leaf = smoothstep(0.0, 0.03, texel.g - texel.r * 0.95);
-    float thinness = normal_tex_enabled > 0.5 ? (1.0 - leaf_thickness * 0.58) : 0.65;
-    float leaf_sss = sun_sss_strength * is_leaf * thinness
+    float thinness = normal_tex_enabled > 0.5 ? (1.0 - leaf_thickness * 0.52) : 0.68;
+    float leaf_sss = (sun_sss_strength * 1.25) * is_leaf * thinness * mix(0.45, 1.0, height_grad)
         * (1.0 - winter_amount * v_is_deciduous * 0.85)
         * night_gain
         * (1.0 - foliage_desaturate * 0.65);
