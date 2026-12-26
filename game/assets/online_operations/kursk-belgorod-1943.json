@@ -1,0 +1,707 @@
+{
+  "version": 1,
+  "id": "kursk-belgorod-1943",
+  "title": "Operation Citadel — Kursk & Belgorod",
+  "titleKey": "online.op.kursk_belgorod.title",
+  "briefingKey": "online.op.kursk_belgorod.briefing",
+  "theatre": "europe-1944",
+  "missionDate": "1943-07-10",
+  "utcStartHour": 6.0,
+  "durationSeconds": 10800,
+  "debriefSeconds": 60,
+  "aoBounds": {
+    "minLat": 49.4,
+    "maxLat": 52.3,
+    "minLon": 34.2,
+    "maxLon": 39.4
+  },
+  "weather": {
+    "preset": "07-fair-cumulus-cloud-streets",
+    "semiDynamicSeed": 19430710,
+    "evolving": true
+  },
+  "coalitions": [
+    {
+      "id": "allies",
+      "displayName": "VVS / Red Air Force",
+      "initialTickets": 1000,
+      "sectorGoal": 0
+    },
+    {
+      "id": "axis",
+      "displayName": "Luftwaffe",
+      "initialTickets": 1000,
+      "sectorGoal": 0
+    }
+  ],
+  "airfields": [
+    {
+      "airfieldId": "oboyan-steppe",
+      "coalition": "allies",
+      "tier": "forward",
+      "spawnModes": ["apron", "runway"],
+      "airSpawnGate": null,
+      "planeset": [
+        {
+          "aircraftId": "yak1",
+          "allowedLoadouts": ["", "6x-rs82", "2x-fab50sv", "2x-fab100"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "yak9",
+          "allowedLoadouts": [],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "il2m3",
+          "allowedLoadouts": ["", "4x-fab100", "2x-fab250", "4x-rs82+4x-fab100", "4x-rs132"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "po2",
+          "allowedLoadouts": ["", "4x-fab50sv", "6x-fab50sv", "2x-fab100"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        }
+      ]
+    },
+    {
+      "airfieldId": "korocha-steppe",
+      "coalition": "allies",
+      "tier": "forward",
+      "spawnModes": ["apron", "runway"],
+      "airSpawnGate": null,
+      "planeset": [
+        {
+          "aircraftId": "yak1",
+          "allowedLoadouts": ["", "6x-rs82", "2x-fab50sv", "2x-fab100"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "la5fn",
+          "allowedLoadouts": ["", "2xFAB-50sv", "2xFAB-100"],
+          "maxStock": 6,
+          "replenishSeconds": 600
+        },
+        {
+          "aircraftId": "il2m3",
+          "allowedLoadouts": ["", "4x-fab100", "2x-fab250", "4x-rs82+4x-fab100", "4x-rs132"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "p39q",
+          "allowedLoadouts": ["", "1xFAB-250", "1x500lb", "1x75gal"],
+          "maxStock": 6,
+          "replenishSeconds": 600
+        },
+        {
+          "aircraftId": "po2",
+          "allowedLoadouts": ["", "4x-fab50sv", "6x-fab50sv", "2x-fab100"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        }
+      ]
+    },
+    {
+      "airfieldId": "kursk-vostochny",
+      "coalition": "allies",
+      "tier": "tactical",
+      "spawnModes": ["apron", "runway"],
+      "airSpawnGate": null,
+      "planeset": [
+        {
+          "aircraftId": "yak9",
+          "allowedLoadouts": [],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "la5fn",
+          "allowedLoadouts": ["", "2xFAB-50sv", "2xFAB-100"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "p39q",
+          "allowedLoadouts": ["", "1xFAB-250", "1x500lb", "1x75gal"],
+          "maxStock": 6,
+          "replenishSeconds": 600
+        },
+        {
+          "aircraftId": "il2m3",
+          "allowedLoadouts": ["", "4x-fab100", "2x-fab250", "4x-rs82+4x-fab100", "4x-rs132"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "pe2",
+          "allowedLoadouts": ["", "4x-fab100", "4x-fab250sv", "2x-fab500sv+2x-fab100"],
+          "maxStock": 6,
+          "replenishSeconds": 600
+        },
+        {
+          "aircraftId": "c47",
+          "allowedLoadouts": ["", "supply-cargo", "paratroop-stick"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        }
+      ]
+    },
+    {
+      "airfieldId": "shchigry-field",
+      "coalition": "allies",
+      "tier": "tactical",
+      "spawnModes": ["apron", "runway"],
+      "airSpawnGate": null,
+      "planeset": [
+        {
+          "aircraftId": "yak1",
+          "allowedLoadouts": ["", "6x-rs82", "2x-fab50sv", "2x-fab100"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "la5fn",
+          "allowedLoadouts": ["", "2xFAB-50sv", "2xFAB-100"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "pe2",
+          "allowedLoadouts": ["", "4x-fab100", "4x-fab250sv", "2x-fab500sv+2x-fab100"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "il2m3",
+          "allowedLoadouts": ["", "4x-fab100", "2x-fab250", "4x-rs82+4x-fab100", "4x-rs132"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "c47",
+          "allowedLoadouts": ["", "supply-cargo", "paratroop-stick"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        }
+      ]
+    },
+    {
+      "airfieldId": "ru-voronezh-baltimore-air-base",
+      "coalition": "allies",
+      "tier": "strategic",
+      "spawnModes": ["apron", "runway", "air_gate"],
+      "airSpawnGate": {
+        "lat": 51.55,
+        "lon": 37.8,
+        "altitudeM": 4200.0,
+        "headingDeg": 250.0,
+        "speedMs": 100.0
+      },
+      "planeset": [
+        {
+          "aircraftId": "il4",
+          "allowedLoadouts": ["", "10x-fab100", "4x-fab250sv", "2x-fab500sv+4x-fab100"],
+          "maxStock": 6,
+          "replenishSeconds": 900
+        },
+        {
+          "aircraftId": "pe2",
+          "allowedLoadouts": ["", "4x-fab100", "4x-fab250sv", "2x-fab500sv+2x-fab100"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "c47",
+          "allowedLoadouts": ["", "supply-cargo", "paratroop-stick"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "la5fn",
+          "allowedLoadouts": ["", "2xFAB-50sv", "2xFAB-100"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        }
+      ]
+    },
+    {
+      "airfieldId": "belgorod-mikoyanovka",
+      "coalition": "axis",
+      "tier": "forward",
+      "spawnModes": ["apron", "runway"],
+      "airSpawnGate": null,
+      "planeset": [
+        {
+          "aircraftId": "bf109-g6",
+          "allowedLoadouts": ["", "1x300l-tank", "1xsc250", "4xsc50", "2xwgr21", "4xsd50"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "fw190-a8",
+          "allowedLoadouts": ["", "1x300l-tank", "1xsc250", "1xsc500", "2xwgr21", "1xpc500"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "ju87d",
+          "allowedLoadouts": ["", "sc-500", "sc-1000", "sc-250+4x-sc50", "sc-500+4x-sc50"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "hs129",
+          "allowedLoadouts": ["", "4x-sc50", "4x-sd50", "2x-ab250"],
+          "maxStock": 6,
+          "replenishSeconds": 600
+        }
+      ]
+    },
+    {
+      "airfieldId": "ru-belgorod-international-airport",
+      "coalition": "axis",
+      "tier": "forward",
+      "spawnModes": ["apron", "runway"],
+      "airSpawnGate": null,
+      "planeset": [
+        {
+          "aircraftId": "bf109-g6",
+          "allowedLoadouts": ["", "1x300l-tank", "1xsc250", "4xsc50", "2xwgr21", "4xsd50"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "fw190-a8",
+          "allowedLoadouts": ["", "1x300l-tank", "1xsc250", "1xsc500", "2xwgr21", "1xpc500"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "ju87d",
+          "allowedLoadouts": ["", "sc-500", "sc-1000", "sc-250+4x-sc50", "sc-500+4x-sc50"],
+          "maxStock": 6,
+          "replenishSeconds": 600
+        },
+        {
+          "aircraftId": "hs129",
+          "allowedLoadouts": ["", "4x-sc50", "4x-sd50", "2x-ab250"],
+          "maxStock": 6,
+          "replenishSeconds": 600
+        }
+      ]
+    },
+    {
+      "airfieldId": "kharkiv-rogan",
+      "coalition": "axis",
+      "tier": "tactical",
+      "spawnModes": ["apron", "runway"],
+      "airSpawnGate": null,
+      "planeset": [
+        {
+          "aircraftId": "bf109-g6",
+          "allowedLoadouts": ["", "1x300l-tank", "1xsc250", "4xsc50", "2xwgr21", "4xsd50"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "fw190-a8",
+          "allowedLoadouts": ["", "1x300l-tank", "1xsc250", "1xsc500", "2xwgr21", "1xpc500"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "ju88-a4",
+          "allowedLoadouts": ["", "internal-sc50+2xsc250", "2xsc500", "2xsc1000", "4xpc500", "4xsd250", "4xab250", "2xsc1800"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "hs129",
+          "allowedLoadouts": ["", "4x-sc50", "4x-sd50", "2x-ab250"],
+          "maxStock": 6,
+          "replenishSeconds": 600
+        },
+        {
+          "aircraftId": "ju52-3m",
+          "allowedLoadouts": ["", "10xsc50", "supply-cargo", "paratroop-stick"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        }
+      ]
+    },
+    {
+      "airfieldId": "ua-kharkiv-international-airport",
+      "coalition": "axis",
+      "tier": "tactical",
+      "spawnModes": ["apron", "runway"],
+      "airSpawnGate": null,
+      "planeset": [
+        {
+          "aircraftId": "bf109-g6",
+          "allowedLoadouts": ["", "1x300l-tank", "1xsc250", "4xsc50", "2xwgr21", "4xsd50"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "fw190-a8",
+          "allowedLoadouts": ["", "1x300l-tank", "1xsc250", "1xsc500", "2xwgr21", "1xpc500"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "he111-h16",
+          "allowedLoadouts": ["", "8xsc250", "2xsc1000", "1xsc1000+1xsc500", "1xsc1800", "2xpc1000", "8xsd250"],
+          "maxStock": 6,
+          "replenishSeconds": 600
+        },
+        {
+          "aircraftId": "ju88-a4",
+          "allowedLoadouts": ["", "internal-sc50+2xsc250", "2xsc500", "2xsc1000", "4xpc500", "4xsd250", "4xab250", "2xsc1800"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "ju52-3m",
+          "allowedLoadouts": ["", "10xsc50", "supply-cargo", "paratroop-stick"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        }
+      ]
+    },
+    {
+      "airfieldId": "poltava",
+      "coalition": "axis",
+      "tier": "strategic",
+      "spawnModes": ["apron", "runway", "air_gate"],
+      "airSpawnGate": {
+        "lat": 50.15,
+        "lon": 35.6,
+        "altitudeM": 4400.0,
+        "headingDeg": 45.0,
+        "speedMs": 100.0
+      },
+      "planeset": [
+        {
+          "aircraftId": "he111-h16",
+          "allowedLoadouts": ["", "8xsc250", "2xsc1000", "1xsc1000+1xsc500", "1xsc1800", "2xpc1000", "8xsd250"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "ju88-a4",
+          "allowedLoadouts": ["", "internal-sc50+2xsc250", "2xsc500", "2xsc1000", "4xpc500", "4xsd250", "4xab250", "2xsc1800"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "ju52-3m",
+          "allowedLoadouts": ["", "10xsc50", "supply-cargo", "paratroop-stick"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "fw190-a8",
+          "allowedLoadouts": ["", "1x300l-tank", "1xsc250", "1xsc500", "2xwgr21", "1xpc500"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        }
+      ]
+    }
+  ],
+  "sectors": [
+    {
+      "id": "kursk-salient-hub",
+      "name": "Kursk & Shchigry Air Hub",
+      "owner": "allies",
+      "contested": false,
+      "lat": 51.78,
+      "lon": 36.6,
+      "radiusKm": 45.0,
+      "airfieldIds": [
+        "kursk-vostochny",
+        "shchigry-field"
+      ]
+    },
+    {
+      "id": "oboyan-psel-line",
+      "name": "Oboyan & Psel River Line",
+      "owner": "allies",
+      "contested": true,
+      "lat": 51.18,
+      "lon": 36.45,
+      "radiusKm": 34.0,
+      "airfieldIds": [
+        "oboyan-steppe"
+      ]
+    },
+    {
+      "id": "prokhorovka-korocha",
+      "name": "Prokhorovka & Korocha Shoulder",
+      "owner": "allies",
+      "contested": true,
+      "lat": 50.92,
+      "lon": 37.05,
+      "radiusKm": 34.0,
+      "airfieldIds": [
+        "korocha-steppe"
+      ]
+    },
+    {
+      "id": "voronezh-rear",
+      "name": "Voronezh Long-Range Bomber Rear",
+      "owner": "allies",
+      "contested": false,
+      "lat": 51.62,
+      "lon": 38.95,
+      "radiusKm": 50.0,
+      "airfieldIds": [
+        "ru-voronezh-baltimore-air-base"
+      ]
+    },
+    {
+      "id": "belgorod-salient",
+      "name": "Belgorod & Mikoyanovka Assault Belt",
+      "owner": "axis",
+      "contested": true,
+      "lat": 50.56,
+      "lon": 36.45,
+      "radiusKm": 35.0,
+      "airfieldIds": [
+        "belgorod-mikoyanovka",
+        "ru-belgorod-international-airport"
+      ]
+    },
+    {
+      "id": "kharkiv-poltava-rear",
+      "name": "Kharkiv & Poltava Luftflotte 4 Rear",
+      "owner": "axis",
+      "contested": false,
+      "lat": 49.85,
+      "lon": 35.8,
+      "radiusKm": 95.0,
+      "airfieldIds": [
+        "kharkiv-rogan",
+        "ua-kharkiv-international-airport",
+        "poltava"
+      ]
+    }
+  ],
+  "staticTargets": [
+    {
+      "id": "kursk-rail-yard",
+      "name": "Kursk Central Rail Marshalling Yard",
+      "kind": "strategic_facility",
+      "coalition": "allies",
+      "facilityId": 2011,
+      "aaaSiteId": 1015,
+      "lat": 51.7485,
+      "lon": 36.228,
+      "ticketValue": 140,
+      "sectorId": "kursk-salient-hub"
+    },
+    {
+      "id": "kursk-pvo-ewr",
+      "name": "Kursk PVO Early-Warning Radar & Heavy AA",
+      "kind": "aaa_radar",
+      "coalition": "allies",
+      "facilityId": 0,
+      "aaaSiteId": 1015,
+      "lat": 51.741,
+      "lon": 36.245,
+      "ticketValue": 120,
+      "sectorId": "kursk-salient-hub"
+    },
+    {
+      "id": "oboyan-psel-bridge",
+      "name": "Oboyan Psel River Crossing",
+      "kind": "bridge",
+      "coalition": "allies",
+      "facilityId": 0,
+      "aaaSiteId": 0,
+      "lat": 51.204,
+      "lon": 36.265,
+      "ticketValue": 90,
+      "sectorId": "oboyan-psel-line"
+    },
+    {
+      "id": "oboyan-dispersals",
+      "name": "Oboyan Forward Steppe Dispersals",
+      "kind": "airfield_infra",
+      "coalition": "allies",
+      "facilityId": 0,
+      "aaaSiteId": 0,
+      "airfieldId": "oboyan-steppe",
+      "lat": 51.219,
+      "lon": 36.295,
+      "ticketValue": 100,
+      "sectorId": "oboyan-psel-line"
+    },
+    {
+      "id": "kursk-vostochny-hangars",
+      "name": "Kursk–Vostochny Hangars & POL",
+      "kind": "airfield_infra",
+      "coalition": "allies",
+      "facilityId": 0,
+      "aaaSiteId": 1015,
+      "airfieldId": "kursk-vostochny",
+      "lat": 51.7506,
+      "lon": 36.2956,
+      "ticketValue": 100,
+      "sectorId": "kursk-salient-hub"
+    },
+    {
+      "id": "belgorod-rail-depot",
+      "name": "Belgorod–Kharkiv Axis Rail Supply Depot",
+      "kind": "strategic_facility",
+      "coalition": "axis",
+      "facilityId": 2012,
+      "aaaSiteId": 1016,
+      "lat": 50.592,
+      "lon": 36.598,
+      "ticketValue": 140,
+      "sectorId": "belgorod-salient"
+    },
+    {
+      "id": "belgorod-freya-ewr",
+      "name": "Belgorod–Mikoyanovka Freya EWR & Flak Group",
+      "kind": "aaa_radar",
+      "coalition": "axis",
+      "facilityId": 0,
+      "aaaSiteId": 1016,
+      "lat": 50.598,
+      "lon": 36.582,
+      "ticketValue": 120,
+      "sectorId": "belgorod-salient"
+    },
+    {
+      "id": "donets-belgorod-bridge",
+      "name": "Belgorod Seversky Donets Rail Bridge",
+      "kind": "bridge",
+      "coalition": "axis",
+      "facilityId": 0,
+      "aaaSiteId": 0,
+      "lat": 50.585,
+      "lon": 36.632,
+      "ticketValue": 90,
+      "sectorId": "belgorod-salient"
+    },
+    {
+      "id": "mikoyanovka-dispersals",
+      "name": "Mikoyanovka Forward Dispersals",
+      "kind": "airfield_infra",
+      "coalition": "axis",
+      "facilityId": 0,
+      "aaaSiteId": 0,
+      "airfieldId": "belgorod-mikoyanovka",
+      "lat": 50.448,
+      "lon": 36.318,
+      "ticketValue": 100,
+      "sectorId": "belgorod-salient"
+    },
+    {
+      "id": "kharkiv-rogan-hangars",
+      "name": "Kharkiv–Rogan Bomber Hangars",
+      "kind": "airfield_infra",
+      "coalition": "axis",
+      "facilityId": 0,
+      "aaaSiteId": 0,
+      "airfieldId": "kharkiv-rogan",
+      "lat": 49.903,
+      "lon": 36.472,
+      "ticketValue": 100,
+      "sectorId": "kharkiv-poltava-rear"
+    }
+  ],
+  "logisticsLinks": [
+    {
+      "id": "allies-voronezh-kursk-rail",
+      "coalition": "allies",
+      "corridorKind": "rail",
+      "sourceTargetId": "kursk-rail-yard",
+      "targetAirfieldIds": [
+        "ru-voronezh-baltimore-air-base",
+        "shchigry-field",
+        "kursk-vostochny"
+      ],
+      "bridgeTargetId": "",
+      "railCuttable": true,
+      "nominalRatePerMinute": 5.5,
+      "repairSeconds": 900
+    },
+    {
+      "id": "allies-kursk-oboyan-road",
+      "coalition": "allies",
+      "corridorKind": "road",
+      "sourceTargetId": "kursk-rail-yard",
+      "targetAirfieldIds": [
+        "oboyan-steppe"
+      ],
+      "bridgeTargetId": "oboyan-psel-bridge",
+      "railCuttable": false,
+      "nominalRatePerMinute": 4.5,
+      "repairSeconds": 900
+    },
+    {
+      "id": "allies-korocha-steppe-road",
+      "coalition": "allies",
+      "corridorKind": "road",
+      "sourceTargetId": "kursk-vostochny-hangars",
+      "targetAirfieldIds": [
+        "korocha-steppe",
+        "shchigry-field"
+      ],
+      "bridgeTargetId": "",
+      "railCuttable": false,
+      "nominalRatePerMinute": 4.0,
+      "repairSeconds": 600
+    },
+    {
+      "id": "axis-poltava-kharkiv-rail",
+      "coalition": "axis",
+      "corridorKind": "rail",
+      "sourceTargetId": "belgorod-rail-depot",
+      "targetAirfieldIds": [
+        "poltava",
+        "ua-kharkiv-international-airport",
+        "kharkiv-rogan"
+      ],
+      "bridgeTargetId": "",
+      "railCuttable": true,
+      "nominalRatePerMinute": 5.5,
+      "repairSeconds": 900
+    },
+    {
+      "id": "axis-kharkiv-belgorod-rail",
+      "coalition": "axis",
+      "corridorKind": "rail",
+      "sourceTargetId": "belgorod-rail-depot",
+      "targetAirfieldIds": [
+        "ru-belgorod-international-airport",
+        "belgorod-mikoyanovka"
+      ],
+      "bridgeTargetId": "donets-belgorod-bridge",
+      "railCuttable": true,
+      "nominalRatePerMinute": 4.5,
+      "repairSeconds": 900
+    },
+    {
+      "id": "axis-belgorod-forward-road",
+      "coalition": "axis",
+      "corridorKind": "road",
+      "sourceTargetId": "kharkiv-rogan-hangars",
+      "targetAirfieldIds": [
+        "belgorod-mikoyanovka"
+      ],
+      "bridgeTargetId": "",
+      "railCuttable": false,
+      "nominalRatePerMinute": 3.5,
+      "repairSeconds": 600
+    }
+  ]
+}

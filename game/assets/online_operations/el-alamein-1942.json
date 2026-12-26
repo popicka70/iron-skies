@@ -1,0 +1,583 @@
+{
+  "version": 1,
+  "id": "el-alamein-1942",
+  "title": "Second Battle of El Alamein",
+  "titleKey": "online.op.el_alamein.title",
+  "briefingKey": "online.op.el_alamein.briefing",
+  "theatre": "europe-1944",
+  "missionDate": "1942-10-23",
+  "utcStartHour": 6.5,
+  "durationSeconds": 10800,
+  "debriefSeconds": 60,
+  "aoBounds": {
+    "minLat": 29.4,
+    "maxLat": 31.6,
+    "minLon": 25.2,
+    "maxLon": 32.3
+  },
+  "weather": {
+    "preset": "desert-clear",
+    "semiDynamicSeed": 19421023,
+    "evolving": true
+  },
+  "coalitions": [
+    {
+      "id": "allies",
+      "displayName": "Desert Air Force / Allies",
+      "initialTickets": 1000,
+      "sectorGoal": 0
+    },
+    {
+      "id": "axis",
+      "displayName": "Luftwaffe — Fliegerführer Afrika",
+      "initialTickets": 1000,
+      "sectorGoal": 0
+    }
+  ],
+  "airfields": [
+    {
+      "airfieldId": "airfield-el-alamein-lg104",
+      "coalition": "allies",
+      "tier": "forward",
+      "spawnModes": ["apron", "runway"],
+      "airSpawnGate": null,
+      "planeset": [
+        {
+          "aircraftId": "hurricane-mk2b",
+          "allowedLoadouts": ["", "2x250lb", "2x500lb"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "spitfire-mk9",
+          "allowedLoadouts": ["", "1x500lb", "1x500lb+2x250lb", "1x45gal-slipper", "1x90gal-slipper"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "p47b",
+          "allowedLoadouts": [],
+          "maxStock": 6,
+          "replenishSeconds": 600
+        }
+      ]
+    },
+    {
+      "airfieldId": "eg-jiyanklis-air-base",
+      "coalition": "allies",
+      "tier": "tactical",
+      "spawnModes": ["apron", "runway"],
+      "airSpawnGate": null,
+      "planeset": [
+        {
+          "aircraftId": "hurricane-mk2b",
+          "allowedLoadouts": ["", "2x250lb", "2x500lb"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "spitfire-mk9",
+          "allowedLoadouts": ["", "1x500lb", "1x500lb+2x250lb", "1x45gal-slipper", "1x90gal-slipper"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "p47b",
+          "allowedLoadouts": [],
+          "maxStock": 6,
+          "replenishSeconds": 600
+        },
+        {
+          "aircraftId": "b25j",
+          "allowedLoadouts": ["", "6x500lb-bay", "3x1000lb-bay", "8x250lb-bay"],
+          "maxStock": 6,
+          "replenishSeconds": 600
+        },
+        {
+          "aircraftId": "c47",
+          "allowedLoadouts": ["", "supply-cargo", "paratroop-stick"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        }
+      ]
+    },
+    {
+      "airfieldId": "eg-gebel-el-basur-air-base",
+      "coalition": "allies",
+      "tier": "tactical",
+      "spawnModes": ["apron", "runway"],
+      "airSpawnGate": null,
+      "planeset": [
+        {
+          "aircraftId": "spitfire-mk9",
+          "allowedLoadouts": ["", "1x500lb", "1x500lb+2x250lb", "1x45gal-slipper", "1x90gal-slipper"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "hurricane-mk2b",
+          "allowedLoadouts": ["", "2x250lb", "2x500lb"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "b25j",
+          "allowedLoadouts": ["", "6x500lb-bay", "3x1000lb-bay", "8x250lb-bay"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "c47",
+          "allowedLoadouts": ["", "supply-cargo", "paratroop-stick"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        }
+      ]
+    },
+    {
+      "airfieldId": "airfield-cairo-west",
+      "coalition": "allies",
+      "tier": "strategic",
+      "spawnModes": ["apron", "runway", "air_gate"],
+      "airSpawnGate": {
+        "lat": 30.72,
+        "lon": 29.85,
+        "altitudeM": 4200.0,
+        "headingDeg": 275.0,
+        "speedMs": 100.0
+      },
+      "planeset": [
+        {
+          "aircraftId": "wellington-bx",
+          "allowedLoadouts": ["", "4000lb-cookie", "9x500lb", "18x250lb"],
+          "maxStock": 4,
+          "replenishSeconds": 900
+        },
+        {
+          "aircraftId": "b25j",
+          "allowedLoadouts": ["", "6x500lb-bay", "3x1000lb-bay", "8x250lb-bay"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "c47",
+          "allowedLoadouts": ["", "supply-cargo", "paratroop-stick"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "spitfire-mk9",
+          "allowedLoadouts": ["", "1x500lb", "1x500lb+2x250lb", "1x45gal-slipper", "1x90gal-slipper"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        }
+      ]
+    },
+    {
+      "airfieldId": "el-daba",
+      "coalition": "axis",
+      "tier": "forward",
+      "spawnModes": ["apron", "runway"],
+      "airSpawnGate": null,
+      "planeset": [
+        {
+          "aircraftId": "bf109-g6",
+          "allowedLoadouts": ["", "1x300l-tank", "1xsc250", "4xsc50", "2xwgr21", "4xsd50"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "ju87d",
+          "allowedLoadouts": ["", "sc-500", "sc-1000", "sc-250+4x-sc50", "sc-500+4x-sc50"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        }
+      ]
+    },
+    {
+      "airfieldId": "fuka",
+      "coalition": "axis",
+      "tier": "forward",
+      "spawnModes": ["apron", "runway"],
+      "airSpawnGate": null,
+      "planeset": [
+        {
+          "aircraftId": "bf109-g6",
+          "allowedLoadouts": ["", "1x300l-tank", "1xsc250", "4xsc50", "2xwgr21", "4xsd50"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "ju87d",
+          "allowedLoadouts": ["", "sc-500", "sc-1000", "sc-250+4x-sc50", "sc-500+4x-sc50"],
+          "maxStock": 6,
+          "replenishSeconds": 600
+        },
+        {
+          "aircraftId": "ju88-a4",
+          "allowedLoadouts": ["", "internal-sc50+2xsc250", "2xsc500", "2xsc1000", "4xpc500", "4xsd250", "4xab250", "2xsc1800"],
+          "maxStock": 6,
+          "replenishSeconds": 600
+        }
+      ]
+    },
+    {
+      "airfieldId": "eg-osman-air-base",
+      "coalition": "axis",
+      "tier": "tactical",
+      "spawnModes": ["apron", "runway"],
+      "airSpawnGate": null,
+      "planeset": [
+        {
+          "aircraftId": "bf109-g6",
+          "allowedLoadouts": ["", "1x300l-tank", "1xsc250", "4xsc50", "2xwgr21", "4xsd50"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "ju88-a4",
+          "allowedLoadouts": ["", "internal-sc50+2xsc250", "2xsc500", "2xsc1000", "4xpc500", "4xsd250", "4xab250", "2xsc1800"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "he111-h16",
+          "allowedLoadouts": ["", "8xsc250", "2xsc1000", "1xsc1000+1xsc500", "1xsc1800", "2xpc1000", "8xsd250"],
+          "maxStock": 6,
+          "replenishSeconds": 600
+        },
+        {
+          "aircraftId": "ju52-3m",
+          "allowedLoadouts": ["", "10xsc50", "supply-cargo", "paratroop-stick"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        }
+      ]
+    },
+    {
+      "airfieldId": "eg-habata-airport",
+      "coalition": "axis",
+      "tier": "strategic",
+      "spawnModes": ["apron", "runway", "air_gate"],
+      "airSpawnGate": {
+        "lat": 31.05,
+        "lon": 27.6,
+        "altitudeM": 4200.0,
+        "headingDeg": 95.0,
+        "speedMs": 100.0
+      },
+      "planeset": [
+        {
+          "aircraftId": "ju88-a4",
+          "allowedLoadouts": ["", "internal-sc50+2xsc250", "2xsc500", "2xsc1000", "4xpc500", "4xsd250", "4xab250", "2xsc1800"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "he111-h16",
+          "allowedLoadouts": ["", "8xsc250", "2xsc1000", "1xsc1000+1xsc500", "1xsc1800", "2xpc1000", "8xsd250"],
+          "maxStock": 6,
+          "replenishSeconds": 600
+        },
+        {
+          "aircraftId": "ju52-3m",
+          "allowedLoadouts": ["", "10xsc50", "supply-cargo", "paratroop-stick"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "bf109-g6",
+          "allowedLoadouts": ["", "1x300l-tank", "1xsc250", "4xsc50", "2xwgr21", "4xsd50"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        }
+      ]
+    }
+  ],
+  "sectors": [
+    {
+      "id": "el-alamein-line",
+      "name": "El Alamein Box & Miteirya Ridge",
+      "owner": "allies",
+      "contested": true,
+      "lat": 30.82,
+      "lon": 28.92,
+      "radiusKm": 30.0,
+      "airfieldIds": [
+        "airfield-el-alamein-lg104"
+      ]
+    },
+    {
+      "id": "el-imayid-alexandria",
+      "name": "El Imayid & Alexandria Railhead",
+      "owner": "allies",
+      "contested": false,
+      "lat": 30.82,
+      "lon": 29.85,
+      "radiusKm": 55.0,
+      "airfieldIds": [
+        "eg-jiyanklis-air-base"
+      ]
+    },
+    {
+      "id": "nile-delta-cairo",
+      "name": "Nile Delta & Cairo West Staging",
+      "owner": "allies",
+      "contested": false,
+      "lat": 30.32,
+      "lon": 30.75,
+      "radiusKm": 55.0,
+      "airfieldIds": [
+        "eg-gebel-el-basur-air-base",
+        "airfield-cairo-west"
+      ]
+    },
+    {
+      "id": "el-daba-fuka",
+      "name": "El Daba & Fuka Landing Grounds",
+      "owner": "axis",
+      "contested": true,
+      "lat": 31.02,
+      "lon": 28.48,
+      "radiusKm": 34.0,
+      "airfieldIds": [
+        "el-daba",
+        "fuka"
+      ]
+    },
+    {
+      "id": "matruh-coastal",
+      "name": "Mersa Matruh Coastal Corridor",
+      "owner": "axis",
+      "contested": true,
+      "lat": 31.1,
+      "lon": 27.65,
+      "radiusKm": 45.0,
+      "airfieldIds": []
+    },
+    {
+      "id": "western-frontier-rear",
+      "name": "Sollum & Western Frontier Bases",
+      "owner": "axis",
+      "contested": false,
+      "lat": 30.4,
+      "lon": 25.55,
+      "radiusKm": 95.0,
+      "airfieldIds": [
+        "eg-habata-airport",
+        "eg-osman-air-base"
+      ]
+    }
+  ],
+  "staticTargets": [
+    {
+      "id": "el-imayid-railhead",
+      "name": "El Imayid & Alexandria Coastal Supply Railhead",
+      "kind": "strategic_facility",
+      "coalition": "allies",
+      "facilityId": 2009,
+      "aaaSiteId": 1013,
+      "lat": 30.824,
+      "lon": 29.212,
+      "ticketValue": 140,
+      "sectorId": "el-imayid-alexandria"
+    },
+    {
+      "id": "el-alamein-allied-ewr",
+      "name": "El Imayid Desert AMES EWR & Heavy AA",
+      "kind": "aaa_radar",
+      "coalition": "allies",
+      "facilityId": 0,
+      "aaaSiteId": 1013,
+      "lat": 30.832,
+      "lon": 29.205,
+      "ticketValue": 120,
+      "sectorId": "el-imayid-alexandria"
+    },
+    {
+      "id": "lg104-dispersals",
+      "name": "LG-104 El Alamein Dispersal Strips",
+      "kind": "airfield_infra",
+      "coalition": "allies",
+      "facilityId": 0,
+      "aaaSiteId": 0,
+      "airfieldId": "airfield-el-alamein-lg104",
+      "lat": 30.805,
+      "lon": 28.885,
+      "ticketValue": 100,
+      "sectorId": "el-alamein-line"
+    },
+    {
+      "id": "jiyanklis-dispersals",
+      "name": "Jiyanklis Maintenance & POL Park",
+      "kind": "airfield_infra",
+      "coalition": "allies",
+      "facilityId": 0,
+      "aaaSiteId": 0,
+      "airfieldId": "eg-jiyanklis-air-base",
+      "lat": 30.8198,
+      "lon": 30.1912,
+      "ticketValue": 100,
+      "sectorId": "el-imayid-alexandria"
+    },
+    {
+      "id": "alexandria-canal-bridge",
+      "name": "Alexandria–Alamein Coastal Rail Viaduct",
+      "kind": "bridge",
+      "coalition": "allies",
+      "facilityId": 0,
+      "aaaSiteId": 0,
+      "lat": 30.975,
+      "lon": 29.93,
+      "ticketValue": 80,
+      "sectorId": "el-imayid-alexandria"
+    },
+    {
+      "id": "fuka-desert-fuel-depot",
+      "name": "Fuka & Matruh Desert Fuel Depot",
+      "kind": "strategic_facility",
+      "coalition": "axis",
+      "facilityId": 2010,
+      "aaaSiteId": 1014,
+      "lat": 31.074,
+      "lon": 27.865,
+      "ticketValue": 140,
+      "sectorId": "matruh-coastal"
+    },
+    {
+      "id": "el-daba-freya-ewr",
+      "name": "El Daba–Fuka Freya EWR & 8.8 cm Flak Belt",
+      "kind": "aaa_radar",
+      "coalition": "axis",
+      "facilityId": 0,
+      "aaaSiteId": 1014,
+      "lat": 31.028,
+      "lon": 28.472,
+      "ticketValue": 120,
+      "sectorId": "el-daba-fuka"
+    },
+    {
+      "id": "el-daba-dispersals",
+      "name": "El Daba Forward Revetments",
+      "kind": "airfield_infra",
+      "coalition": "axis",
+      "facilityId": 0,
+      "aaaSiteId": 1014,
+      "airfieldId": "el-daba",
+      "lat": 30.9997,
+      "lon": 28.4664,
+      "ticketValue": 100,
+      "sectorId": "el-daba-fuka"
+    },
+    {
+      "id": "fuka-dispersals",
+      "name": "Fuka Landing Ground Stores",
+      "kind": "airfield_infra",
+      "coalition": "axis",
+      "facilityId": 0,
+      "aaaSiteId": 0,
+      "airfieldId": "fuka",
+      "lat": 31.0667,
+      "lon": 28.5,
+      "ticketValue": 100,
+      "sectorId": "el-daba-fuka"
+    },
+    {
+      "id": "matruh-coastal-causeway",
+      "name": "Mersa Matruh Coastal Road Causeway",
+      "kind": "bridge",
+      "coalition": "axis",
+      "facilityId": 0,
+      "aaaSiteId": 0,
+      "lat": 31.215,
+      "lon": 27.32,
+      "ticketValue": 80,
+      "sectorId": "matruh-coastal"
+    }
+  ],
+  "logisticsLinks": [
+    {
+      "id": "allies-alexandria-alamein-rail",
+      "coalition": "allies",
+      "corridorKind": "rail",
+      "sourceTargetId": "el-imayid-railhead",
+      "targetAirfieldIds": [
+        "airfield-el-alamein-lg104",
+        "eg-jiyanklis-air-base"
+      ],
+      "bridgeTargetId": "alexandria-canal-bridge",
+      "railCuttable": true,
+      "nominalRatePerMinute": 5.0,
+      "repairSeconds": 900
+    },
+    {
+      "id": "allies-delta-cairo-rail",
+      "coalition": "allies",
+      "corridorKind": "rail",
+      "sourceTargetId": "jiyanklis-dispersals",
+      "targetAirfieldIds": [
+        "eg-gebel-el-basur-air-base",
+        "airfield-cairo-west"
+      ],
+      "bridgeTargetId": "",
+      "railCuttable": true,
+      "nominalRatePerMinute": 5.5,
+      "repairSeconds": 600
+    },
+    {
+      "id": "allies-med-coastal-sea",
+      "coalition": "allies",
+      "corridorKind": "sea",
+      "sourceTargetId": "el-imayid-railhead",
+      "targetAirfieldIds": [
+        "airfield-el-alamein-lg104"
+      ],
+      "bridgeTargetId": "",
+      "railCuttable": false,
+      "nominalRatePerMinute": 4.0,
+      "repairSeconds": 900
+    },
+    {
+      "id": "axis-matruh-fuka-coastal-road",
+      "coalition": "axis",
+      "corridorKind": "road",
+      "sourceTargetId": "fuka-desert-fuel-depot",
+      "targetAirfieldIds": [
+        "el-daba",
+        "fuka"
+      ],
+      "bridgeTargetId": "matruh-coastal-causeway",
+      "railCuttable": false,
+      "nominalRatePerMinute": 4.5,
+      "repairSeconds": 900
+    },
+    {
+      "id": "axis-coastal-barge-sea",
+      "coalition": "axis",
+      "corridorKind": "sea",
+      "sourceTargetId": "fuka-desert-fuel-depot",
+      "targetAirfieldIds": [
+        "el-daba",
+        "fuka"
+      ],
+      "bridgeTargetId": "",
+      "railCuttable": false,
+      "nominalRatePerMinute": 3.5,
+      "repairSeconds": 900
+    },
+    {
+      "id": "axis-frontier-desert-road",
+      "coalition": "axis",
+      "corridorKind": "road",
+      "sourceTargetId": "fuka-desert-fuel-depot",
+      "targetAirfieldIds": [
+        "eg-habata-airport",
+        "eg-osman-air-base"
+      ],
+      "bridgeTargetId": "",
+      "railCuttable": false,
+      "nominalRatePerMinute": 5.0,
+      "repairSeconds": 600
+    }
+  ]
+}
