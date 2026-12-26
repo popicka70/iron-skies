@@ -4,6 +4,7 @@ using System.Globalization;
 using Godot;
 using IronSkies.FlightModel.Math;
 using IronSkies.FlightModel.Net;
+using IronSkies.FlightModel.Online;
 
 namespace IronSkies.Game;
 
@@ -57,9 +58,13 @@ public sealed partial class KneeboardMapPanel : Control
     private string _lblBnd = "BND";
     private string _lblBmb = "BMB";
     private string _lblTgt = "TGT";
+    private string _lblGciRadarLost = "RADAR LOST";
+    private string _lblRecon = "RECON CONFIRMED";
 
     private IReadOnlyList<OnlineFrontlineSector>? _onlineSectors;
     private IReadOnlyList<OnlineStaticTargetStatus>? _onlineTargets;
+    private IReadOnlyList<OnlineDynamicTaskSlot>? _onlineDynamicTasks;
+    private IReadOnlyList<OnlineGciSectorAlert>? _onlineGciAlerts;
     private string _onlinePlayerCoalition = string.Empty;
 
     public KneeboardMapModel Model => _model;
@@ -80,6 +85,8 @@ public sealed partial class KneeboardMapPanel : Control
         _lblBnd = LocalizationService.Tr("kneeboard.legend.bnd");
         _lblBmb = LocalizationService.Tr("kneeboard.legend.bmb");
         _lblTgt = LocalizationService.Tr("kneeboard.legend.tgt");
+        _lblGciRadarLost = LocalizationService.Tr("online.gci.radar_lost_badge");
+        _lblRecon = LocalizationService.Tr("online.task.recon_revealed");
     }
 
     public override void _Ready()
@@ -151,10 +158,17 @@ public sealed partial class KneeboardMapPanel : Control
     public void SetOnlineOperationOverlay(
         OnlineFrontlinePacket? frontline,
         OnlineObjectivePacket? objectives,
-        string? playerCoalition)
+        string? playerCoalition,
+        IReadOnlyList<OnlineGciSectorAlert>? gciAlerts = null)
     {
         _onlineSectors = frontline?.Sectors;
         _onlineTargets = objectives?.StaticTargets;
+        _onlineDynamicTasks = objectives?.DynamicTasks;
+        if (gciAlerts is not null)
+        {
+            _onlineGciAlerts = gciAlerts;
+        }
+
         _onlinePlayerCoalition = playerCoalition ?? string.Empty;
         if (_hasSnapshot)
         {
@@ -341,8 +355,9 @@ public sealed partial class KneeboardMapPanel : Control
         // Cities (under airfields and contacts so runways and aircraft stay legible).
         DrawCities(in pal);
 
-        // Online Theatre Operations frontline sectors (under airfields/contacts).
+        // Online Theatre Operations frontline sectors, coarse GCI sector alerts, and dynamic task zones.
         DrawOnlineSectors(in pal);
+        DrawOnlineGciAndTasks(in pal);
 
         // Airfields with oriented runway bars.
         DrawAirfields(in pal);
@@ -631,6 +646,66 @@ public sealed partial class KneeboardMapPanel : Control
                 DrawArc(p, radiusPx + 2.5f, 0.0f, Mathf.Tau, 36, new Color(contestedCol.R, contestedCol.G, contestedCol.B, 0.78f), 1.4f, antialiased: true);
             }
         }
+    }
+
+    private void DrawOnlineGciAndTasks(in KneeboardPalette pal)
+    {
+        KneeboardPlayerSnapshot player = _model.Player;
+        if (!player.UseGlobeGeodetic) return;
+        double halfExtentM = _model.ActiveZoom.HalfExtentMeters;
+        double cosLat = Math.Clamp(Math.Cos(player.LatDeg * DeterministicMath.DegToRad), 0.25, 1.0);
+        Color enemyCol = ToColor(pal.EnemyColor);
+        Color bomberCol = ToColor(pal.BomberColor);
+        Color friendlyCol = ToColor(pal.FriendlyColor);
+        Color backdrop = ToColor(pal.ChartBackground);
+        backdrop.A = 0.80f;
+
+        if (_onlineGciAlerts is { Count: > 0 })
+        {
+            float pulse = 0.72f + 0.28f * MathF.Sin((float)(Time.GetTicksMsec() * 0.005));
+            for (int i = 0; i < _onlineGciAlerts.Count; i++)
+            {
+                OnlineGciSectorAlert a = _onlineGciAlerts[i];
+                float alpha = (float)a.Intensity01;
+                if (alpha <= 0.02f || !TryProjectOnlineGeo(a.SectorLat, a.SectorLon, in player, halfExtentM, cosLat, out Vector2 p, 56.0f)) continue;
+                float r = Math.Clamp((float)(a.SectorRadiusKm * 1000.0 / (halfExtentM * 2.0) * ChartSize), 14.0f, ChartSize * 0.44f);
+                bool radarLost = a.Kind == OnlineGciCalloutKind.RadarLost;
+                Color col = radarLost ? enemyCol : bomberCol;
+                DrawCircle(p, r, new Color(col.R, col.G, col.B, (radarLost ? 0.16f : 0.09f) * alpha));
+                DrawDashedKneeboardCircle(p, r + 2.0f, new Color(col.R, col.G, col.B, 0.88f * alpha * pulse), 1.8f, 18);
+                string lbl = radarLost
+                    ? _lblGciRadarLost
+                    : (a.Kind == OnlineGciCalloutKind.TaskAssigned
+                        ? LocalizationService.Tr("online.gci.legend_alert")
+                        : LocalizationService.Tr("online.gci.sector_alert", string.Create(CultureInfo.InvariantCulture, $"{a.BearingDeg:000}"), a.AltitudeAngels));
+                DrawAnchoredLabel(p, lbl, 1, -1, MathF.Min(r * 0.45f, 14.0f), 9, new Color(col.R, col.G, col.B, MathF.Min(1.0f, alpha * 1.25f)), backdrop);
+            }
+        }
+
+        if (_onlineDynamicTasks is { Count: > 0 })
+        {
+            Color reconCol = new(0.28f, 0.86f, 0.74f, 1.0f);
+            for (int i = 0; i < _onlineDynamicTasks.Count; i++)
+            {
+                OnlineDynamicTaskSlot t = _onlineDynamicTasks[i];
+                if ((OnlineTaskStatus)t.Status != OnlineTaskStatus.Active
+                    || !TryProjectOnlineGeo(t.Lat, t.Lon, in player, halfExtentM, cosLat, out Vector2 p, 42.0f)) continue;
+                float r = Math.Clamp((float)(Math.Max(500.0, t.RadiusM) / (halfExtentM * 2.0) * ChartSize), 8.0f, ChartSize * 0.36f);
+                Color col = t.RevealedByRecon ? reconCol : ((OnlineTaskKind)t.Kind == OnlineTaskKind.AerialRecon ? bomberCol : friendlyCol);
+                DrawDashedKneeboardCircle(p, r, new Color(col.R, col.G, col.B, 0.82f), t.RevealedByRecon ? 1.6f : 1.2f, 16);
+                if (t.RevealedByRecon)
+                {
+                    DrawArc(p, 4.5f, 0.0f, Mathf.Tau, 14, reconCol, 1.4f, antialiased: true);
+                    DrawAnchoredLabel(p, _lblRecon, 1, 1, 7.0f, 8, reconCol, backdrop);
+                }
+            }
+        }
+    }
+
+    private void DrawDashedKneeboardCircle(Vector2 c, float r, Color col, float w, int segs)
+    {
+        float step = Mathf.Tau / segs;
+        for (int i = 0; i < segs; i += 2) DrawArc(c, r, i * step, (i + 1) * step, 4, col, w, antialiased: true);
     }
 
     private void DrawOnlineTargets(in KneeboardPalette pal)

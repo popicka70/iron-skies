@@ -172,6 +172,62 @@ public sealed class RadioCommsModelTests
         Assert.Equal(5, feed.Sequence);
     }
 
+    [Fact]
+    public void OnlineGciRadioMessageIdsMapToGroundControlAndFormatAcrossAllLocales()
+    {
+        LocalizationCatalog catalog = LocalizationCatalog.LoadFromSources(
+            new[] { LocalizationSource.FromDirectory(BuiltInLocaleDir) });
+
+        RadioMessageId[] gciIds =
+        {
+            RadioMessageId.GciBanditVector,
+            RadioMessageId.GciBomberRaid,
+            RadioMessageId.GciRadarLost,
+            RadioMessageId.GciTaskAssigned,
+        };
+
+        foreach (RadioMessageId id in gciIds)
+        {
+            Assert.Equal(RadioChannel.GroundControl, RadioCommsCatalog.GetChannel(id));
+            Assert.Equal(RadioSpeakerRole.GroundController, RadioCommsCatalog.GetDefaultSpeaker(id));
+            Assert.StartsWith("radio.gci.", RadioCommsCatalog.GetLocaleKey(id), StringComparison.Ordinal);
+        }
+
+        Assert.Equal(6, RadioCommsCatalog.GetExpectedArgCount(RadioMessageId.GciBanditVector));
+        Assert.Equal(6, RadioCommsCatalog.GetExpectedArgCount(RadioMessageId.GciBomberRaid));
+        Assert.Equal(1, RadioCommsCatalog.GetExpectedArgCount(RadioMessageId.GciRadarLost));
+        Assert.Equal(1, RadioCommsCatalog.GetExpectedArgCount(RadioMessageId.GciTaskAssigned));
+
+        string enVector = RadioCommsCatalog.FormatMessage(
+            catalog, "en", RadioMessageId.GciBanditVector, "Flight (3)", "270", "45", "12", "east", "Caen");
+        Assert.Contains("270", enVector);
+        Assert.Contains("45", enVector);
+        Assert.Contains("12", enVector);
+        Assert.Contains("Caen", enVector);
+        Assert.DoesNotContain("{0}", enVector);
+
+        string[] sampleCodes = { "de", "fr", "pl", "cs", "ru", "el", "hu", "fi", "uk", "sr" };
+        foreach (string code in sampleCodes)
+        {
+            string vec = RadioCommsCatalog.FormatMessage(
+                catalog, code, RadioMessageId.GciBanditVector, "Flight (3)", "270", "45", "12", "east", "Caen");
+            string raid = RadioCommsCatalog.FormatMessage(
+                catalog, code, RadioMessageId.GciBomberRaid, "Large formation (6)", "090", "60", "18", "west", "Cherbourg");
+            string lost = RadioCommsCatalog.FormatMessage(
+                catalog, code, RadioMessageId.GciRadarLost, "Caen");
+            string task = RadioCommsCatalog.FormatMessage(
+                catalog, code, RadioMessageId.GciTaskAssigned, "Caen");
+
+            Assert.NotEqual(enVector, vec);
+            Assert.Contains("270", vec);
+            Assert.Contains("090", raid);
+            Assert.Contains("Caen", lost);
+            Assert.Contains("Caen", task);
+            Assert.DoesNotContain("{0}", vec);
+            Assert.DoesNotContain("{5}", raid);
+        }
+    }
+
     private static HashSet<int> ExtractPlaceholders(string template)
     {
         var indices = new HashSet<int>();

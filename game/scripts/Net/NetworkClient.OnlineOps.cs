@@ -27,6 +27,8 @@ public sealed partial class NetworkClient
     public OnlineObjectivePacket? LatestObjectives { get; private set; }
     public OnlineRosterPacket? LatestRoster { get; private set; }
     public OnlineSortieResultPacket? LatestSortieResult { get; private set; }
+    public OnlineGciVectorPacket? LatestGciVector { get; private set; }
+    public int GciVectorsReceivedCount { get; private set; }
 
     public string ActiveSortieCoalition { get; private set; } = string.Empty;
     public string ActiveSortieAirfieldId { get; private set; } = string.Empty;
@@ -202,6 +204,8 @@ public sealed partial class NetworkClient
         LatestObjectives = null;
         LatestRoster = null;
         LatestSortieResult = null;
+        LatestGciVector = null;
+        GciVectorsReceivedCount = 0;
         ActiveSortieCoalition = string.Empty;
         ActiveSortieAirfieldId = string.Empty;
         ActiveSortieAircraftId = string.Empty;
@@ -266,6 +270,8 @@ public sealed partial class NetworkClient
 
             case OnlineNetProtocol.TypeGciVector when OnlineNetProtocol.TryDecodeGciVector(
                 packet, out OnlineGciVectorPacket? gci) && gci is not null:
+                LatestGciVector = gci;
+                GciVectorsReceivedCount++;
                 GciVectorReceived?.Invoke(gci);
                 return true;
 

@@ -25,6 +25,7 @@ public sealed partial class MultiplayerMain : Node3D
 
     private bool _clientOnlineOpsEventsWired;
     private bool _fullRosterExpanded;
+    private string _activeOnlineOperationId = string.Empty;
     private string _playerVisualAircraftId = string.Empty;
     private string? _readyRoomShotPath;
     private bool _readyRoomShotInitialized;
@@ -194,6 +195,7 @@ public sealed partial class MultiplayerMain : Node3D
         _client.FrontlineStateReceived += OnClientFrontlineState;
         _client.ObjectiveUpdateReceived += OnClientObjectiveUpdate;
         _client.SortieResultReceived += OnClientSortieResult;
+        _client.GciVectorReceived += OnClientGciVector;
         _client.RosterUpdateReceived += OnClientRosterUpdate;
         EnsureClientAdminEventsWired();
 
@@ -201,12 +203,15 @@ public sealed partial class MultiplayerMain : Node3D
         if (_client.LatestFrontline is { } fl) OnClientFrontlineState(fl);
         if (_client.LatestObjectives is { } ob) OnClientObjectiveUpdate(ob);
         if (_client.LatestRoster is { } ro) OnClientRosterUpdate(ro);
+        if (_client.LatestGciVector is { } gci) OnClientGciVector(gci);
     }
 
     private void TickOnlineOpsClient(double delta)
     {
         EnsureClientOnlineOpsEventsWired();
         _client?.TickOnlineOps(delta);
+        TickOnlineTrafficClient(delta);
+        TickOnlineGciClient(delta);
 
         if (!_headlessClient)
         {
@@ -227,6 +232,14 @@ public sealed partial class MultiplayerMain : Node3D
     private void OnClientMissionBriefing(OnlineBriefingPacket briefing)
     {
         EnsureFullAircraftDefinitionsRoster();
+        if (!string.IsNullOrEmpty(_activeOnlineOperationId)
+            && !string.Equals(_activeOnlineOperationId, briefing.OperationId, StringComparison.Ordinal))
+        {
+            ResetOnlineTrafficState();
+            ClearOnlineGciAlerts();
+        }
+
+        _activeOnlineOperationId = briefing.OperationId;
         if (_headlessClient || _readyRoomPanel is null)
         {
             return;
@@ -250,13 +263,15 @@ public sealed partial class MultiplayerMain : Node3D
     private void OnClientFrontlineState(OnlineFrontlinePacket frontline)
     {
         _readyRoomPanel?.UpdateFrontline(frontline);
-        _mpKneeboardPanel?.SetOnlineOperationOverlay(frontline, _client?.LatestObjectives, _client?.ActiveSortieCoalition);
+        _mpKneeboardPanel?.SetOnlineOperationOverlay(
+            frontline, _client?.LatestObjectives, _client?.ActiveSortieCoalition, _onlineGciAlerts);
     }
 
     private void OnClientObjectiveUpdate(OnlineObjectivePacket objectives)
     {
         _readyRoomPanel?.UpdateObjectives(objectives);
-        _mpKneeboardPanel?.SetOnlineOperationOverlay(_client?.LatestFrontline, objectives, _client?.ActiveSortieCoalition);
+        _mpKneeboardPanel?.SetOnlineOperationOverlay(
+            _client?.LatestFrontline, objectives, _client?.ActiveSortieCoalition, _onlineGciAlerts);
     }
 
     private void OnClientRosterUpdate(OnlineRosterPacket roster)
@@ -302,7 +317,7 @@ public sealed partial class MultiplayerMain : Node3D
             _inGameMenu?.SetFinishSortieVisible(_client is { IsOnlineOpsSession: true });
             RefreshOnlineKneeboardCatalog();
             _mpKneeboardPanel?.SetOnlineOperationOverlay(
-                _client?.LatestFrontline, _client?.LatestObjectives, _client?.ActiveSortieCoalition);
+                _client?.LatestFrontline, _client?.LatestObjectives, _client?.ActiveSortieCoalition, _onlineGciAlerts);
         }
     }
 
