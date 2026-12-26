@@ -85,6 +85,35 @@ P0 looks broken at chase distance, P1 is recognisably the wrong shape, P2 is det
 - [x] **Y9-6** (P2) main legs about 0.3 m longer and tailwheel about 0.35 m further forward than the drawing (one drawing, low confidence).
 
 
+## The rest of the fleet (2026-12-26)
+
+`check_airframe_skin.py --all` reported patches on 21 aircraft outside the six. Each was looked at in the game
+from the reported side first.
+
+| Aircraft | Largest patch before (cm²) | What it was |
+|---|---|---|
+| `lancaster-b1` | 7084 | open nose, bomb-aimer and tail turret rings, radiator ducts |
+| `i16` | 2583 | both wingtip caps inside out; windscreen skirt in mid-air |
+| `hs129` | 1889 | both engine cowlings inside out |
+| `ju87d` | 750 | tailplane tip caps inside out |
+| `hurricane-mk2b` | 681 | aileron coves inside out |
+| `ju52-3m` | 483 | cockpit side fairings |
+| `fw190-d9`, `fw190-a8` | 470, 184 | stowed wheel door; cooling fan ring |
+| `p51d-25` | 466 | wing-root fillets, tailwheel bay |
+| `wellington-bx` | 359 | steps at the aileron and flap gaps, tail turret ring |
+| `tempest-v`, `typhoon-1b` | 348, 108 | radiator duct, cockpit sill |
+| `b24j` | 258 | nose ring, ball turret well, cowl rings |
+| `he111-h16`, `il4` | 230, 214 | trailing edge beside the fuselage; direction-finder loop fairing |
+| `bf109-g6`, `mosquito-fb6`, `p47d-25`, `p47b` | 94 to 111 | under the nose, aileron gap, hoods under the wing roots |
+
+All 19 now have no patch over 80 cm² and are held to that by `LIMITS_CM2`. Not repaired: `po2` (177 cm² on the
+rudder), harmless, because a second surface within 0.1 mm faces the viewer and the game draws that one; the
+check now knows this case. `yak1` has its own spec.
+
+The repair is `tools/blender/skin_closure.py`. It ran on the shipped `.blend`, which matched the GLB in every
+case, so UV atlas and textures stay; every builder calls the same function before it saves. No frozen
+`_base.blend` is needed, because the repair does nothing on a closed skin.
+
 ## Verification
 
 - `python3 tools/check_airframe_skin.py`: no hole or inside-out patch over 150 cm² on the six.
@@ -103,8 +132,10 @@ P0 looks broken at chase distance, P1 is recognisably the wrong shape, P2 is det
 - Small parts still missing: P-39Q belly shutters, inner wheel doors and aerial wire; Yak-3 cowl and
   belly blisters and wing-root trailing fillet. The Yak-3 wing sits 0.07 to 0.13 m high.
 - Yak-3: the open inner wheel doors hang under `GearTail` and vanish with it if it is shot off.
-- The same skin check reports holes on aircraft outside this spec (`--all`), worst `lancaster-b1`,
-  `ju87d` and `hurricane-mk2b`. Not checked by eye.
+- `yak1` still has three patches of 81 to 89 cm² (flap coves wound inside out). They belong to
+  [spec 0120](0120-yak1-visual-review.md); `skin_closure.py` can close them.
+- I-16 wingtip caps: the paint taken from the wing next to them is slightly patchy within a metre or two.
+  A new bake would cure it.
 
 ## Changelog
 
@@ -115,4 +146,5 @@ P0 looks broken at chase distance, P1 is recognisably the wrong shape, P2 is det
 - 2026-12-25: Renumbered from 0118, which [Eastern Front phase 2](0118-eastern-front-phase2.md) took on `main` first. Commit messages on this branch still say 0118.
 - 2026-12-26: Pe-2 ventral station fixed: the exterior bulkhead and static gun in front of the gunner hang under `ExteriorHideCap_ventral`, the bay is open at the hatch. Blocked aims 61 of 61 before, 0 after ([captures](../media/aircraft/pe2-ventral-view/before-after.jpg)). New check `tools/check_station_arcs.py`.
 - 2026-12-26: Ventral stations of `tu2`, `il4`, `he111-h16` and `ju88-a4` opened. Blocked aims before and after: 62 to 0, 47 to 0, 41 to 0 and 43 to 1 of 62; the last one is the Ju 88's real belly aerial mast. On `tu2` and `il4` the bulkheads and the static gun hang under `ExteriorHideCap_ventral` (`tools/blender/exterior_hide_cap.py`); on the two German aircraft the bay ceiling stood below the eye once the gun pointed down ([captures](../media/aircraft/ventral-arcs/before-after.jpg)). `check_station_arcs.py` now judges with the tail wheel up, as in flight.
+- 2026-12-26: Skin holes closed on 19 more aircraft, see "The rest of the fleet". The I-16 windscreen skirt now stands on the cockpit rim and its wingtip lamps moved 14 mm outboard, out of the closed cap.
 - 2026-12-26: Merged `main` with the phase 2 aircraft. The new projectile mass test found the PE7 fault on `tu2` too (`projectileMass` on both wing cannons, so weightless shells); corrected to `projectileMassKg`.
