@@ -171,8 +171,14 @@ account, and work with RFC 8252 loopback PKCE (no backend secret secrecy require
 3. Under **APIs & Services -> Credentials -> Create Credentials -> OAuth client ID**, choose
    application type **Desktop app** (automatically permits `http://127.0.0.1:<port>/callback/`).
 4. Copy the generated **Client ID** into `IRON_SKIES_OIDC_CLIENT_ID` in `deploy/server/.env`
-   and configure the matching Client ID in the game's Online dialog (**Provider Settings**) or
-   via `IRON_SKIES_OIDC_CLIENT_ID`.
+   (dedicated servers verify JWTs with Google's public JWKS and never need a client secret).
+5. **Game client default & Google Desktop `client_secret`:** Iron Skies defaults to the official
+   Google Desktop Client ID (`1057245101389-3p8tj5u0jcvjr6f38qir0li69452qmot.apps.googleusercontent.com`)
+   when **Provider Settings** leaves Client ID blank. Because Google's `/token` endpoint still
+   requires the Desktop app `client_secret` alongside PKCE `code_verifier`, supply it outside git
+   via `IRON_SKIES_OIDC_CLIENT_SECRET` or a local `0600` JSON file (`user://auth/oidc-client.json`,
+   `<exe-dir>/oidc-client.json`, or git-ignored `game/oidc-client.local.json`) accepting either
+   `{"client_id","client_secret"}` or Google Cloud Console's downloaded `installed` JSON file.
 
 ### Custom OIDC issuers
 
