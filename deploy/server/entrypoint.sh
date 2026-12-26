@@ -36,6 +36,15 @@ case "$auth" in
     ;;
 esac
 
+campaign_mode="${IRON_SKIES_CAMPAIGN_MODE:-}"
+case "$campaign_mode" in
+  ''|rotating|dynamic) ;;
+  *)
+    echo "error: IRON_SKIES_CAMPAIGN_MODE must be 'rotating' or 'dynamic', got '$campaign_mode'" >&2
+    exit 2
+    ;;
+esac
+
 if [ "$mode" = "globe" ]; then
   if ! ls "${IRON_SKIES_PACKS_DIR:-/packs}"/world-geodetic-heights.pck >/dev/null 2>&1; then
     echo "error: globe mode needs the world packs in ${IRON_SKIES_PACKS_DIR:-/packs} (install-world-packs.sh --profile server)" >&2
@@ -66,6 +75,22 @@ case "$auth" in
 esac
 
 [ -z "${IRON_SKIES_WEATHER:-}" ] || set -- --weather "$IRON_SKIES_WEATHER" "$@"
+case "$campaign_mode" in
+  '')
+    ;;
+  rotating)
+    set -- --campaign-mode rotating "$@"
+    ;;
+  dynamic)
+    campaign_db="${IRON_SKIES_CAMPAIGN_DB:-/data/campaign.db}"
+    if [ -z "$(printf '%s' "$campaign_db" | tr -d ' \t\r\n')" ]; then
+      echo "error: IRON_SKIES_CAMPAIGN_MODE=dynamic requires a non-empty IRON_SKIES_CAMPAIGN_DB" >&2
+      exit 2
+    fi
+    set -- --campaign-db "$campaign_db" "$@"
+    set -- --campaign-mode dynamic "$@"
+    ;;
+esac
 [ -z "${IRON_SKIES_OPERATIONS_DIR:-}" ] || set -- --operations-dir "$IRON_SKIES_OPERATIONS_DIR" "$@"
 [ -z "${IRON_SKIES_OPERATION_PLAYLIST:-}" ] || set -- --operation-playlist "$IRON_SKIES_OPERATION_PLAYLIST" "$@"
 [ -z "${IRON_SKIES_OPERATION:-}" ] || set -- --operation "$IRON_SKIES_OPERATION" "$@"

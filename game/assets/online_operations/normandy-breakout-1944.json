@@ -622,5 +622,118 @@
       "ticketValue": 100,
       "sectorId": "southern-england"
     }
+  ],
+  "logisticsLinks": [
+    {
+      "id": "allies-channel-mulberry-sea",
+      "coalition": "allies",
+      "corridorKind": "sea",
+      "sourceTargetId": "goodwood-infra",
+      "targetAirfieldIds": [
+        "alg-a1-saint-pierre-du-mont",
+        "alg-b3-sainte-croix"
+      ],
+      "bridgeTargetId": "",
+      "railCuttable": false,
+      "nominalRatePerMinute": 5.0,
+      "repairSeconds": 900
+    },
+    {
+      "id": "allies-carentan-cotentin-road",
+      "coalition": "allies",
+      "corridorKind": "road",
+      "sourceTargetId": "alg-a1-infra",
+      "targetAirfieldIds": [
+        "alg-a8-picauville"
+      ],
+      "bridgeTargetId": "vire-carentan-bridge",
+      "railCuttable": false,
+      "nominalRatePerMinute": 4.0,
+      "repairSeconds": 900
+    },
+    {
+      "id": "allies-orne-beachhead-road",
+      "coalition": "allies",
+      "corridorKind": "road",
+      "sourceTargetId": "",
+      "targetAirfieldIds": [
+        "alg-b3-sainte-croix",
+        "alg-a1-saint-pierre-du-mont"
+      ],
+      "bridgeTargetId": "pegasus-orne-bridge",
+      "railCuttable": false,
+      "nominalRatePerMinute": 3.5,
+      "repairSeconds": 900
+    },
+    {
+      "id": "allies-southern-england-rail",
+      "coalition": "allies",
+      "corridorKind": "rail",
+      "sourceTargetId": "",
+      "targetAirfieldIds": [
+        "gb-goodwood-aerodrome",
+        "gb-lasham-airfield",
+        "gb-raf-odiham"
+      ],
+      "bridgeTargetId": "",
+      "railCuttable": true,
+      "nominalRatePerMinute": 6.0,
+      "repairSeconds": 600
+    },
+    {
+      "id": "axis-seine-evreux-rail",
+      "coalition": "axis",
+      "corridorKind": "rail",
+      "sourceTargetId": "evreux-fauville-infra",
+      "targetAirfieldIds": [
+        "fr-les-mureaux-airfield",
+        "evreux-fauville",
+        "beaumont-le-roger"
+      ],
+      "bridgeTargetId": "",
+      "railCuttable": true,
+      "nominalRatePerMinute": 6.0,
+      "repairSeconds": 900
+    },
+    {
+      "id": "axis-evreux-caen-rail",
+      "coalition": "axis",
+      "corridorKind": "rail",
+      "sourceTargetId": "evreux-fauville-infra",
+      "targetAirfieldIds": [
+        "caen-carpiquet"
+      ],
+      "bridgeTargetId": "caen-orne-bridge",
+      "railCuttable": true,
+      "nominalRatePerMinute": 4.5,
+      "repairSeconds": 900
+    },
+    {
+      "id": "axis-caen-pol-road",
+      "coalition": "axis",
+      "corridorKind": "road",
+      "sourceTargetId": "caen-pol",
+      "targetAirfieldIds": [
+        "caen-carpiquet",
+        "beaumont-le-roger"
+      ],
+      "bridgeTargetId": "caen-orne-bridge",
+      "railCuttable": false,
+      "nominalRatePerMinute": 4.0,
+      "repairSeconds": 900
+    },
+    {
+      "id": "axis-cherbourg-saint-lo-road",
+      "coalition": "axis",
+      "corridorKind": "road",
+      "sourceTargetId": "cherbourg-ammo",
+      "targetAirfieldIds": [
+        "caen-carpiquet"
+      ],
+      "bridgeTargetId": "vire-saint-lo-bridge",
+      "railCuttable": false,
+      "nominalRatePerMinute": 3.5,
+      "repairSeconds": 900
+    }
   ]
 }

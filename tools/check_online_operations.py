@@ -14,6 +14,8 @@ caller-supplied directory / list of files) against the shipped world catalogs:
   - every positive ``aaaSiteId`` exists in ``aaa_sites.json`` and is active on
     ``missionDate``
   - ``weather.preset`` exists in ``game/assets/weather/`` built-in presets
+  - optional ``logisticsLinks`` define valid rear-to-front supply corridors
+    referencing known ``staticTargets`` and matching-coalition ``airfields``
 
 Run from the repository root:
     python3 tools/check_online_operations.py
@@ -55,9 +57,12 @@ MAX_SECTORS = 64
 MAX_SECTOR_RADIUS_KM = 500.0
 MAX_STATIC_TARGETS = 128
 MAX_TARGET_TICKET_VALUE = 100_000
+MAX_LOGISTICS_LINKS = 128
+MIN_LINK_REPAIR_SECONDS = 60.0
 VALID_TIERS = frozenset({"forward", "tactical", "strategic"})
 VALID_SPAWN_MODES = frozenset({"apron", "runway", "air_gate"})
 AIR_GATE_SPAWN_MODES = frozenset({"air_gate"})
+VALID_CORRIDOR_KINDS = frozenset({"road", "rail", "sea"})
 VALID_TARGET_KINDS = frozenset(
     {
         "strategic_facility",
@@ -319,6 +324,105 @@ def _validate_planeset(
             errors.append(f"{p_prefix}: replenishSeconds must be >= 0")
 
 
+def _validate_logistics_links(
+    links_raw: Any,
+    coalition_ids: set[str],
+    op_airfield_ids: set[str],
+    airfield_coalition: dict[str, str],
+    target_ids: set[str],
+    prefix: str,
+    errors: list[str],
+) -> None:
+    if not isinstance(links_raw, list) or len(links_raw) > MAX_LOGISTICS_LINKS:
+        errors.append(f"{prefix}: logisticsLinks must be a list of at most {MAX_LOGISTICS_LINKS} entries")
+        return
+
+    seen_link_ids: set[str] = set()
+    links_by_coalition = {cid: 0 for cid in coalition_ids}
+
+    for idx, link in enumerate(links_raw):
+        l_prefix = f"{prefix}.logisticsLinks[{idx}]"
+        if not isinstance(link, dict):
+            errors.append(f"{l_prefix}: logistics link must be an object")
+            continue
+
+        lid = link.get("id")
+        if not _is_non_empty_str(lid) or not SLUG_RE.match(lid) or _utf8_len(lid) > MAX_ID_BYTES:
+            errors.append(
+                f"{l_prefix}: id must be a non-empty slug (<= {MAX_ID_BYTES} bytes), got {lid!r}"
+            )
+        else:
+            if lid in seen_link_ids:
+                errors.append(f"{l_prefix}: duplicate logistics link id '{lid}'")
+            seen_link_ids.add(lid)
+
+        coalition = link.get("coalition")
+        valid_coalition = isinstance(coalition, str) and coalition in coalition_ids
+        if not valid_coalition:
+            errors.append(f"{l_prefix}: unknown coalition {coalition!r}")
+        else:
+            links_by_coalition[coalition] += 1
+
+        corridor_kind = link.get("corridorKind")
+        if corridor_kind not in VALID_CORRIDOR_KINDS:
+            errors.append(
+                f"{l_prefix}: invalid corridorKind {corridor_kind!r} "
+                f"(expected one of {sorted(VALID_CORRIDOR_KINDS)})"
+            )
+
+        for target_field in ("sourceTargetId", "bridgeTargetId"):
+            target_ref = link.get(target_field)
+            if target_ref is not None and target_ref != "":
+                if not isinstance(target_ref, str):
+                    errors.append(f"{l_prefix}: {target_field} must be a string")
+                elif target_ref not in target_ids:
+                    errors.append(
+                        f"{l_prefix}: unknown {target_field} '{target_ref}' (not in staticTargets)"
+                    )
+
+        target_afs = link.get("targetAirfieldIds")
+        if not isinstance(target_afs, list) or not (1 <= len(target_afs) <= MAX_AIRFIELDS):
+            errors.append(
+                f"{l_prefix}: targetAirfieldIds must contain 1..{MAX_AIRFIELDS} airfield IDs"
+            )
+        else:
+            seen_target_afs: set[str] = set()
+            for af_ref in target_afs:
+                if not _is_non_empty_str(af_ref):
+                    errors.append(f"{l_prefix}: targetAirfieldIds entry must be a non-empty string")
+                    continue
+                if af_ref in seen_target_afs:
+                    errors.append(f"{l_prefix}: duplicate targetAirfieldId '{af_ref}'")
+                seen_target_afs.add(af_ref)
+                if af_ref not in op_airfield_ids:
+                    errors.append(
+                        f"{l_prefix}: unknown targetAirfieldId '{af_ref}' (not in operation airfields)"
+                    )
+                elif valid_coalition and af_ref in airfield_coalition and airfield_coalition[af_ref] != coalition:
+                    errors.append(
+                        f"{l_prefix}: targetAirfieldId '{af_ref}' belongs to coalition "
+                        f"'{airfield_coalition[af_ref]}', expected '{coalition}'"
+                    )
+
+        if "railCuttable" in link and link["railCuttable"] is not None:
+            if not isinstance(link["railCuttable"], bool):
+                errors.append(f"{l_prefix}: railCuttable must be a boolean")
+
+        rate = link.get("nominalRatePerMinute")
+        if not _is_number(rate) or float(rate) <= 0.0:
+            errors.append(f"{l_prefix}: nominalRatePerMinute must be > 0, got {rate!r}")
+
+        repair_s = link.get("repairSeconds")
+        if not _is_number(repair_s) or float(repair_s) < MIN_LINK_REPAIR_SECONDS:
+            errors.append(
+                f"{l_prefix}: repairSeconds must be >= {int(MIN_LINK_REPAIR_SECONDS)}, got {repair_s!r}"
+            )
+
+    for cid in sorted(coalition_ids):
+        if links_by_coalition[cid] < 1:
+            errors.append(f"{prefix}: logisticsLinks must define at least 1 link for coalition '{cid}'")
+
+
 def validate_operation(
     data: Any,
     source_name: str,
@@ -414,6 +518,7 @@ def validate_operation(
     # Airfields
     airfields_raw = data.get("airfields")
     op_airfield_ids: set[str] = set()
+    airfield_coalition: dict[str, str] = {}
     airfields_by_coalition = {cid: 0 for cid in coalition_ids}
     unlimited_by_coalition = {cid: 0 for cid in coalition_ids}
 
@@ -448,6 +553,7 @@ def validate_operation(
                 coalition_key = ""
             else:
                 coalition_key = coalition
+                airfield_coalition[af_id] = coalition
                 airfields_by_coalition[coalition] += 1
 
             tier = af.get("tier")
@@ -613,6 +719,18 @@ def validate_operation(
                                 f"{t_prefix}: aaaSiteId {aaa_id} ('{site.get('slug')}') is not active on "
                                 f"{mission_date.isoformat()} (active {site.get('activeFrom')}..{site.get('activeTo')})"
                             )
+
+    # Logistics links (optional, Spec 0129)
+    if "logisticsLinks" in data and data["logisticsLinks"] is not None:
+        _validate_logistics_links(
+            data["logisticsLinks"],
+            coalition_ids,
+            op_airfield_ids,
+            airfield_coalition,
+            target_ids,
+            prefix,
+            errors,
+        )
 
     return errors
 
