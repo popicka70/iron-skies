@@ -772,5 +772,59 @@ public sealed class OnlineAiAndGciTests
         Assert.Equal(1, gci.Step(1.0, radars.AsSpan(0, rCount), contacts, outBuf));
         Assert.Equal(OnlineGciCalloutKind.RadarLost, outBuf[0].CalloutKind);
         Assert.Equal(0, gci.GetLastDetectedRaidCount("axis"));
+
+        // Unloaded battery site (absent from AaaBatteryModel) MUST fail closed with Alive == false!
+        var unloadedSite = new AaaSiteSpec
+        {
+            Id = 1099, Slug = "unloaded-freya", Name = "Unloaded Freya", Theatre = "europe-1944",
+            Faction = AaaFaction.Axis, Latitude = 49.40, Longitude = -0.45, SectorId = "caen-sector",
+            Units = new[] { new AaaSiteUnitPlacement { EquipmentId = "freya" } },
+        };
+        int unloadedCount = OnlineGciDirector.ExtractRadarStatesFromBattery(
+            catalog, battery, new[] { unloadedSite }, elevs, op, radars);
+        Assert.Equal(1, unloadedCount);
+        Assert.False(radars[0].Alive);
+        Assert.Equal(0, gci.Step(35.0, radars.AsSpan(0, unloadedCount), contacts, outBuf));
+        Assert.Equal(0, gci.GetLastDetectedRaidCount("axis"));
+    }
+
+    [Fact]
+    public void OnlineTaskGenerator_PartialDrainRetainsRemainingEvents_AndConvoySpawnTargetsDestination()
+    {
+        OperationDefinition op = ParseOp();
+        var gen = new OnlineTaskGenerator(op, seedOverride: 9090UL);
+
+        int initialPending = gen.PendingSpawnRequestCount;
+        Assert.True(initialPending >= 5, $"Expected >= 5 initial spawn requests, got {initialPending}");
+
+        // Drain in small 2-item chunks and verify zero events are dropped.
+        var collected = new System.Collections.Generic.List<OnlineTaskSpawnRequest>();
+        var chunk = new OnlineTaskSpawnRequest[2];
+        while (gen.PendingSpawnRequestCount > 0)
+        {
+            int expectedBefore = gen.PendingSpawnRequestCount;
+            int got = gen.DrainSpawnRequests(chunk);
+            Assert.Equal(System.Math.Min(2, expectedBefore), got);
+            Assert.Equal(expectedBefore - got, gen.PendingSpawnRequestCount);
+            for (int i = 0; i < got; i++) collected.Add(chunk[i]);
+        }
+
+        Assert.Equal(initialPending, collected.Count);
+
+        // Verify LogisticsConvoy spawn request preserves actual enemy target destination (distinct from origin & midpoint!).
+        OnlineTaskSpawnRequest convoyReq = Assert.Single(
+            collected, r => r.SpawnKind == OnlineTaskSpawnKind.LogisticsConvoy && r.TargetCoalitionId == "allies");
+        Assert.True(gen.TryGetTaskMetadata(convoyReq.TaskId, out OnlineTaskMetadata convoyMeta));
+        Assert.NotEmpty(convoyReq.TargetId);
+
+        OperationStaticTargetDef destTarget = Assert.Single(op.StaticTargets, t => t.Id == convoyReq.TargetId);
+        Assert.Equal(destTarget.Lat, convoyReq.TargetLat, precision: 6);
+        Assert.Equal(destTarget.Lon, convoyReq.TargetLon, precision: 6);
+
+        double routeDistM = SpawnSlotManager.HorizontalDistanceMeters(
+            convoyReq.OriginLat, convoyReq.OriginLon, convoyReq.TargetLat, convoyReq.TargetLon);
+        Assert.True(routeDistM > 500.0, $"Expected convoy origin != destination, got {routeDistM:F1} m");
+        Assert.Equal(0.5 * (convoyReq.OriginLat + convoyReq.TargetLat), convoyMeta.CoarseLat, precision: 6);
+        Assert.Equal(0.5 * (convoyReq.OriginLon + convoyReq.TargetLon), convoyMeta.CoarseLon, precision: 6);
     }
 }

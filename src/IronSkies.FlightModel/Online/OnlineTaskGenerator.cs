@@ -660,11 +660,11 @@ public sealed class OnlineTaskGenerator
                 EnqueueSpawn(new OnlineTaskSpawnRequest(id, 0u, OnlineTaskSpawnKind.FrontlineGroundBattle, colId, enemyId, string.Empty, string.Empty, sectorId, exactLat, exactLon, exactLat, exactLon, totalUnits));
                 break;
             case OnlineTaskKind.LogisticsInterdiction:
-                PickEnemyTarget(coalitionIndex, out targetId, out sectorId, out exactLat, out exactLon);
-                PickOriginAirfield(enemyCol, preferStrategic: false, out originAf, out double sLat, out double sLon);
-                exactLat = coarseLat = 0.5 * (sLat + exactLat); exactLon = coarseLon = 0.5 * (sLon + exactLon);
+                PickEnemyTarget(coalitionIndex, out targetId, out sectorId, out double destLat, out double destLon);
+                PickOriginAirfield(enemyCol, preferStrategic: true, out originAf, out double sLat, out double sLon);
+                exactLat = coarseLat = 0.5 * (sLat + destLat); exactLon = coarseLon = 0.5 * (sLon + destLon);
                 radiusM = 8000.0; reward = 70.0; totalUnits = DefaultConvoyUnitCount;
-                EnqueueSpawn(new OnlineTaskSpawnRequest(id, 0u, OnlineTaskSpawnKind.LogisticsConvoy, enemyId, colId, originAf, targetId, sectorId, sLat, sLon, exactLat, exactLon, totalUnits));
+                EnqueueSpawn(new OnlineTaskSpawnRequest(id, 0u, OnlineTaskSpawnKind.LogisticsConvoy, enemyId, colId, originAf, targetId, sectorId, sLat, sLon, destLat, destLon, totalUnits));
                 _pendingEvents |= OnlineTaskTickEvents.ConvoyRequested;
                 break;
             case OnlineTaskKind.AerialRecon:
@@ -861,8 +861,12 @@ public sealed class OnlineTaskGenerator
     private static int DrainArray<T>(T[] source, ref int count, Span<T> destination)
     {
         int n = count < destination.Length ? count : destination.Length;
+        if (n <= 0) return 0;
         for (int i = 0; i < n; i++) destination[i] = source[i];
-        count = 0;
+        int rem = count - n;
+        for (int i = 0; i < rem; i++) source[i] = source[n + i];
+        Array.Clear(source, rem, n);
+        count = rem;
         return n;
     }
 

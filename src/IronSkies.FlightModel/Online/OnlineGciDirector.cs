@@ -356,8 +356,8 @@ public sealed class OnlineGciDirector
                 double rangeKm = GetDefaultRadarRangeKm(eqId);
                 if (rangeKm > bestAnyRangeKm) bestAnyRangeKm = rangeKm;
 
-                bool unitAlive = batterySiteIdx < 0
-                    || battery.GetUnitState(batterySiteIdx, u) is AaaUnitState.Intact or AaaUnitState.Damaged;
+                bool unitAlive = batterySiteIdx >= 0
+                    && battery.GetUnitState(batterySiteIdx, u) is AaaUnitState.Intact or AaaUnitState.Damaged;
                 if (unitAlive)
                 {
                     anyEwrAlive = true;
