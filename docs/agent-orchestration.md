@@ -174,6 +174,7 @@ region data, `game/.godot`, `reference-photos`, and creates `~/.cache/iron-skies
 tools/new_worktree.sh <lane> feature/<spec>-<topic>
 # structures lanes rebuilding an existing region: add --local-region <region-id>
 # lanes that never look at reference photos: add --no-photos
+# a worktree that something else made (desktop app): run `tools/new_worktree.sh --here` in it
 ```
 
 Launch workers with `python3 tools/workflow/jobs.py start <lane> -- <cmd>` and wait via
