@@ -39,7 +39,7 @@ class RunGatesTests(unittest.TestCase):
             capture_output=True,
             check=True,
         )
-        self.assertIn("checks: build unittest python licenses sizes\n", proc.stdout)
+        self.assertIn("checks: build unittest python licenses sizes timing\n", proc.stdout)
 
     def test_mutually_exclusive_flags_exit_2(self) -> None:
         proc = subprocess.run(
@@ -74,17 +74,18 @@ class RunGatesTests(unittest.TestCase):
     def test_classify_game_non_fm(self) -> None:
         self.assertEqual(
             _classify(["game/scripts/CameraCinemaModel.cs", "game/assets/shaders/sky.gdshader"]),
-            ["build", "unittest", "licenses", "docs", "sizes"],
+            ["build", "unittest", "licenses", "docs", "sizes", "timing"],
         )
         self.assertEqual(
             _classify(["game/scripts/CameraCinemaModel.cs", "tools/capture_showcase_clip.sh"]),
-            ["build", "unittest", "python", "licenses", "docs", "sizes"],
+            ["build", "unittest", "python", "licenses", "docs", "sizes", "timing"],
         )
 
     def test_classify_full_gate_triggers(self) -> None:
         full = [
             "build", "unittest", "python", "licenses", "docs", "sizes",
             "takeoffs", "mission", "formation", "strike", "gunner", "destruction", "net", "alloc",
+            "timing",
         ]
         for trigger in (
             "src/IronSkies.FlightModel/AircraftSimulator.cs",
