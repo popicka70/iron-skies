@@ -67,6 +67,10 @@ public sealed class LandingGearRigModel
 
         public NodePose[] Poses { get; internal set; } = [];
         public float WheelRadiusM { get; internal set; }
+        public string? WheelNode { get; internal set; }
+
+        /// <summary>Wheel centre in the model with the gear down and the oleo extended.</summary>
+        public Vector3 WheelRest { get; internal set; }
         public bool Retracts { get; internal set; }
     }
 
@@ -187,6 +191,8 @@ public sealed class LandingGearRigModel
         if (e.TryGetProperty("wheel", out JsonElement wheel))
         {
             leg.WheelIndex = names.IndexOf(wheel.GetProperty("node").GetString()!);
+            leg.WheelNode = names[leg.WheelIndex];
+            leg.WheelRest = movers[leg.WheelIndex].Pivot;
             leg.WheelAxis = Vector3.Normalize(Vector(wheel, "axis"));
             leg.WheelRadiusM = Number(wheel, "radius", 0.0f);
         }

@@ -275,12 +275,22 @@ class Aircraft:
                 wheels[leg["id"]] = {"hub": hub, "dia": 2 * radius.max(), "width": np.ptp(along[tyre]), "low": p[:, 2].min()}
         contacts = [c["contact"] for c in self.spec["gear"]]
         worst = 0.0
-        for leg, c in (("mainL", contacts[0]), ("mainR", contacts[1]), ("third", contacts[2])):
-            if leg in wheels:
+        if "mainR" in wheels and "third" in wheels:
+            # The origin of the model is not always the centre of gravity, so a contact point may lie ahead of or behind the
+            # wheel that is drawn. What counts: the ground line through both contacts carries both wheels, and the track.
+            m, k = wheels["mainR"], wheels["third"]
+            slope = (k["low"] - m["low"]) / (k["hub"][1] - m["hub"][1])
+            want = []
+            for leg, c in (("mainL", contacts[0]), ("mainR", contacts[1]), ("third", contacts[2])):
                 w = wheels[leg]
-                worst = max(worst, 1000 * abs(w["low"] + c[2]), 1000 * abs(w["hub"][0] - c[1]), 1000 * abs(w["hub"][1] - c[0]))
-                r["where"][f"contact {leg}"] = (f"wheel [{w['hub'][1]:.3f}, {w['hub'][0]:.3f}, {-w['low']:.3f}] "
-                                                 f"contact [{c[0]:.3f}, {c[1]:.3f}, {c[2]:.3f}]")
+                x = w["hub"][1] if abs(w["hub"][1] - c[0]) < .15 else c[0]
+                z = -(m["low"] + slope * (x - m["hub"][1]))
+                want.append([round(float(v), 3) for v in (x, w["hub"][0], z)])
+                worst = max(worst, 1000 * abs(z - c[2]), 1000 * abs(w["hub"][0] - c[1]))
+                r["where"][f"contact {leg}"] = (f"wheel [{w['hub'][1]:.3f}, {w['hub'][0]:.3f}, {-w['low']:.3f}], aircraft.json "
+                                                 f"[{c[0]:.3f}, {c[1]:.3f}, {c[2]:.3f}], should be {want[-1]}")
+            r["contacts"] = want
+            r["ground_deg"] = round(math.degrees(math.atan(slope)), 1) * (-1 if k["hub"][1] < m["hub"][1] else 1)
         r["contact_mm"] = round(worst, 1)
         r["size"] = {k: {"dia": round(float(v["dia"]), 3), "width": round(float(v["width"]), 3)} for k, v in wheels.items()}
         if "mainL" in wheels and "mainR" in wheels:
@@ -424,7 +434,7 @@ def main() -> None:
         for k, v in r["room"].items():
             if "MainL" not in k and not k.split("_")[0].endswith("L"):
                 print(f"[audit]   stowed {k}: {v}")
-        print(f"[audit]   sizes {r['size']} track {r.get('track')} wheelbase {r.get('wheelbase')}")
+        print(f"[audit]   sizes {r['size']} track {r.get('track')} wheelbase {r.get('wheelbase')} ground angle {r.get('ground_deg')}")
         if args.view:
             out = ROOT / "build/gear" / aircraft / f"view_{args.view[0]}.png"
             a.sheet(out, (float(args.view[1]),), (1000, 800), args.zoom, args.view[0])

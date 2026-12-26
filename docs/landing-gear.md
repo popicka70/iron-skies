@@ -27,7 +27,10 @@ Metres, builder coordinates: **+X starboard, +Y nose, +Z up**. Everything in `[m
 port side is mirrored. `[third]` is the tail or nose leg and is drawn in place. Outlines of doors and wells are seen
 **from below** as `[x, y]`; with `plane = "yz"` they are seen from the side as `[y, z]`.
 
-The game sets the ground from `gear[].contact` in `aircraft.json` (x forward, y starboard, z down): the wheel must stand there.
+The physics stands on `gear[].contact` in `aircraft.json` (x forward, y starboard, z down). The origin of some models is up to 1.2 m behind the
+centre of gravity, so there the main contact is ahead of or behind the wheel that is drawn. The rule: **the straight ground line through the main and
+the third contact touches both drawn wheels**, and the track is the real one. The audit prints the contacts that fit (`should be`). In the game
+the ground pushes each drawn wheel into its oleo, whatever the attitude is.
 
 ## Order of work
 
@@ -127,7 +130,7 @@ two halves on the centre line (draw the starboard one). Outlines of doors that m
 | `exposed` | reference | Share of the wheel that is seen from below with the gear up |
 | `open_cm2` | 150 | Open well with the gear up, when the reference says flush |
 | `link_mm` | 1 | A brace that cannot reach |
-| `contact_mm` | 20 | Wheel against `aircraft.json` |
+| `contact_mm` | 20 | Wheels against the ground line through the contact points of `aircraft.json`, and the track |
 | `track`, `wheelbase`, tyres | 4 %, 4 %, 6–8 % | Against `gear_reference.toml` |
 
 `stowed <part>: below 12 mm, above 30 mm, OUT of the lower skin by 25 mm at (...)` says how to move `stowed`.

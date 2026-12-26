@@ -43,11 +43,6 @@ public sealed partial class WheelContactShadows : Node3D
     private float _fuselageLengthM = 9.0f;
     private bool _visibleAny;
 
-    /// <summary>Height of each wheel (left, right, third) above the ground with the oleo extended; negative: pushed in.</summary>
-    public readonly float[] RestClearanceM = new float[3];
-
-    public bool HasThreeWheels => _wheels.Count == 3;
-
     public void Build(
         Node3D owner,
         string aircraftId,
@@ -202,7 +197,6 @@ public sealed partial class WheelContactShadows : Node3D
             Vec3 wheelEnu = SimBridge.ToSim(wheelWorld, origin);
             double groundH = ground.HeightAt(wheelEnu.X, wheelEnu.Y);
             float clearance = (float)(wheelEnu.Z - groundH);
-            if (i < RestClearanceM.Length) RestClearanceM[i] = clearance;
             ContactShadowSample sample = WheelContactShadowModel.ComputeWheelShadow(
                 clearance, (float)gearPosition, slot.Footprint);
             if (!sample.Visible)

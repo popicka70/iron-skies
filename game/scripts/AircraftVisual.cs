@@ -409,7 +409,10 @@ public sealed partial class AircraftVisual : Node3D
                 AddChild(_damageDecals);
                 break;
             case 2:
-                BuildWheelFx(_buildFxBounds, _gearMainLeft, _gearMainRight, _gearTail);
+                BuildWheelFx(_buildFxBounds,
+                    WheelFxNode(LandingGearRigModel.LegSlot.MainLeft, _gearMainLeft),
+                    WheelFxNode(LandingGearRigModel.LegSlot.MainRight, _gearMainRight),
+                    WheelFxNode(LandingGearRigModel.LegSlot.Third, _gearTail));
                 break;
             case 3:
                 CacheLodMaterials();
@@ -717,6 +720,7 @@ public sealed partial class AircraftVisual : Node3D
         SetDebrisWorld(ground, origin);
         double aglMeters = positionEnu.Z - ground.HeightAt(positionEnu.X, positionEnu.Y);
         _wheelGroundFx?.UpdateGroundContext(ground, origin, positionEnu, aglMeters);
+        MeasureGearSquat(ground, origin, gearPosition, aglMeters);
 
         if (!Visible || gearPosition <= World.WheelContactShadowModel.MinGearForShadow)
         {
@@ -725,7 +729,6 @@ public sealed partial class AircraftVisual : Node3D
         }
 
         _contactShadows?.UpdateTerrainGround(GlobalTransform, ground, origin, gearPosition, aglMeters);
-        TakeGearSquatFromGround();
     }
 
     /// <summary>Updates per-wheel ground contact shadows against a flat plane (e.g. Gallery apron).</summary>

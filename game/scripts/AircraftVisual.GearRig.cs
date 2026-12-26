@@ -17,7 +17,6 @@ public sealed partial class AircraftVisual
     private readonly List<BoundGearRig> _gearRigs = new();
     private readonly float[] _gearSpinRad = new float[3];
     private readonly float[] _gearSquatM = new float[3];
-    private bool _gearSquatFromSim;
     private LandingGearRigModel? _gearRigModel;
     private (float Up, float S0, float S1, float S2, float W0, float W1, float W2, uint Lost) _gearRigShown =
         (float.NaN, 0, 0, 0, 0, 0, 0, 0u);
@@ -82,27 +81,33 @@ public sealed partial class AircraftVisual
                 FleetExteriorKinematicsModel.Vec3F.UnitX, FleetExteriorKinematicsModel.Vec3F.Zero, leg.WheelRadiusM, true)
             : legacy;
 
-    private void TakeGearSquat(AircraftSimulator sim)
+    /// <summary>
+    /// The ground pushes each wheel into its leg. Measured at the wheel that is drawn, not taken from the simulated spring:
+    /// it also works for remote aircraft, and the wheel stands on the ground whatever the attitude is.
+    /// </summary>
+    private void MeasureGearSquat(IGroundSurface ground, World.RenderOrigin origin, double gearPosition, double aglMeters)
     {
-        _gearSquatFromSim = true;
-        for (int i = 0; i < _gearSquatM.Length; i++)
-        {
-            _gearSquatM[i] = (float)sim.LastGearCompressionAt(i);
-        }
-    }
-
-    /// <summary>A remote aircraft has no simulated oleos: the depth of its wheels below the ground is the compression.</summary>
-    private void TakeGearSquatFromGround()
-    {
-        if (_gearSquatFromSim || _gearRigModel is null || _contactShadows is not { HasThreeWheels: true } wheels)
+        if (_gearRigModel is null)
         {
             return;
         }
-        for (int i = 0; i < _gearSquatM.Length; i++)
+
+        bool near = gearPosition > 0.97 && aglMeters < 8.0;
+        foreach (LandingGearRigModel.Leg leg in _gearRigModel.Legs)
         {
-            _gearSquatM[i] = Math.Clamp(-wheels.RestClearanceM[i], 0.0f, 0.6f);
+            float squat = 0.0f;
+            if (near && leg.WheelRadiusM > 0.0f)
+            {
+                FlightModel.Math.Vec3 hub = SimBridge.ToSim(GlobalTransform * ToGodot(leg.WheelRest), origin);
+                squat = Math.Clamp((float)(ground.HeightAt(hub.X, hub.Y) - hub.Z) + leg.WheelRadiusM, 0.0f, 0.6f);
+            }
+            _gearSquatM[(int)leg.Slot] = squat;
         }
     }
+
+    /// <summary>The wheel itself when there is a rig: the leg node also carries doors, which would move the contact spot.</summary>
+    private Node3D? WheelFxNode(LandingGearRigModel.LegSlot slot, Node3D? leg) =>
+        _gearRigModel?.Find(slot) is { WheelNode: { } name } && _model?.FindChild(name, true, false) is Node3D wheel ? wheel : leg;
 
     private bool UpdateGearRig(double gearPosition)
     {

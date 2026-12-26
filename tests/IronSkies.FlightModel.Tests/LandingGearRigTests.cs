@@ -95,6 +95,15 @@ public class LandingGearRigTests
         using JsonDocument doc = JsonDocument.Parse(json);
         using JsonDocument def = JsonDocument.Parse(File.ReadAllText(Path.Combine(dir, "aircraft.json")));
         JsonElement contacts = def.RootElement.GetProperty("gear");
+        Vector3 Contact(int i)
+        {
+            JsonElement c = contacts[i].GetProperty("contact");
+            return new Vector3(c[0].GetSingle(), c[1].GetSingle(), c[2].GetSingle());
+        }
+
+        // The origin of the model is not always the centre of gravity: the ground line through the contacts must carry the wheels.
+        Vector3 front = Contact(1), back = Contact(2);
+        float GroundDepth(float x) => front.Z + (back.Z - front.Z) * (x - front.X) / (back.X - front.X);
         for (int i = 0; i < rig.Legs.Length; i++)
         {
             LandingGearRigModel.Leg leg = rig.Legs[i];
@@ -103,10 +112,9 @@ public class LandingGearRigTests
             if (source.TryGetProperty("wheel", out JsonElement wheel))
             {
                 Vector3 hub = World(leg, source)[wheel.GetProperty("node").GetString()!].P;
-                JsonElement c = contacts[(int)leg.Slot].GetProperty("contact");
-                Assert.True(MathF.Abs(hub.X - c[1].GetSingle()) < 0.03f, $"{leg.Slot}: wheel x {hub.X}, contact {c[1]}");
-                Assert.True(MathF.Abs(-hub.Z - c[0].GetSingle()) < 0.03f, $"{leg.Slot}: wheel y {-hub.Z}, contact {c[0]}");
-                Assert.True(MathF.Abs(leg.WheelRadiusM - hub.Y - c[2].GetSingle()) < 0.03f, $"{leg.Slot}: wheel bottom {hub.Y - leg.WheelRadiusM}, contact {c[2]}");
+                float side = Contact((int)leg.Slot).Y, depth = GroundDepth(-hub.Z), bottom = leg.WheelRadiusM - hub.Y;
+                Assert.True(MathF.Abs(hub.X - side) < 0.03f, $"{leg.Slot}: wheel at x {hub.X}, contact {side}");
+                Assert.True(MathF.Abs(bottom - depth) < 0.03f, $"{leg.Slot}: wheel bottom {bottom}, ground {depth}");
             }
             if (!contacts[(int)leg.Slot].TryGetProperty("retractable", out JsonElement r) || r.GetBoolean())
             {

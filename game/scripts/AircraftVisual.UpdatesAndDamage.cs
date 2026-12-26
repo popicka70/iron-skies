@@ -42,7 +42,6 @@ public sealed partial class AircraftVisual : Node3D
         {
             UpdateEquipmentFailureFlags(null);
         }
-        TakeGearSquat(sim);
         UpdateEngines(rpm0, rpm1, rpm2, rpm3, sim.FlapPosition, sim.GearPosition, delta);
         if (_useShowcaseExterior)
         {
