@@ -830,7 +830,7 @@ public sealed partial class StoreSystem
                 continue;
             }
 
-            if (s.Internal && IsBayInterlockActive)
+            if (s.Internal && !s.Store.IsParatroop && IsBayInterlockActive)
             {
                 deferredInternal = true;
                 continue;

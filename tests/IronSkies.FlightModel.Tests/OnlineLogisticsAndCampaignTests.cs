@@ -156,6 +156,10 @@ public sealed class OnlineLogisticsAndCampaignTests
             Assert.True(cargoSys.HasCargoStores);
 
             var paraSys = new StoreSystem(para, catalogue);
+            // Verify Ju 52/3m vertical bomb-bay interlock does NOT block cabin-door paratroop release.
+            paraSys.ConfigureBombBay(hasBay: true);
+            paraSys.SetBayOpenFraction(0.0);
+            Assert.True(paraSys.IsBayInterlockActive);
             Assert.Equal(1680.0, paraSys.AttachedMassKg, 3);
             Assert.Equal(0.0, paraSys.AttachedDragArea, 6);
             Assert.Equal(Vec3.Zero, paraSys.AttachedGravityMomentBody());
@@ -540,6 +544,9 @@ public sealed class OnlineLogisticsAndCampaignTests
                 // Append valid WAL deltas (sector, target, airfield, link) then simulate power-loss crash garbage at the tail!
                 store.AppendWalSectorDeltaSync(new CampaignSectorRecord("saint-lo-sector", "allies", 88.0, 30.0, true));
                 store.AppendWalTargetDeltaSync(new CampaignTargetRecord("axis-railyard", 0.65, false, 0b1010UL, 0UL, true, 0.0));
+                store.AppendWalAirfieldDeltaSync(new CampaignAirfieldRecord(
+                    "caen-carpiquet", "allies", 45.0, 2, true,
+                    new[] { new CampaignPlaneStockRecord("bf109-g6", -1, 0.0), new CampaignPlaneStockRecord("ju87d", 2, 10.0) }));
                 store.AppendWalLinkDeltaSync(new CampaignLogisticsLinkRecord("axis-evreux-rail", LogisticsCutKind.BridgeCut, 240.0, 0.0, 0.65));
                 using (var corruptFs = new FileStream(store.WalPath, FileMode.Append, FileAccess.Write, FileShare.None))
                 {
@@ -556,13 +563,14 @@ public sealed class OnlineLogisticsAndCampaignTests
                 Assert.NotNull(restored);
                 Assert.True(report.LoadedSnapshot);
                 Assert.Equal(OnlineCampaignStore.CurrentSchemaVersion, report.SchemaVersionRead);
-                Assert.Equal(3, report.WalFramesApplied);
+                Assert.Equal(4, report.WalFramesApplied);
                 Assert.True(report.RecoveredFromCorruptWal);
                 Assert.Equal(13, report.TruncatedWalTailBytes);
 
                 var freshDirector = new OnlineMissionDirector(op);
                 var freshLogistics = new OnlineLogisticsModel(op, freshDirector.SpawnSlots);
                 Assert.True(OnlineCampaignStore.ApplySnapshot(restored!, freshDirector, freshLogistics));
+                freshLogistics.Tick(0.0, freshDirector.Planeset, freshDirector);
 
                 Assert.Equal(OnlineCampaignMode.Dynamic, freshDirector.CampaignMode);
                 Assert.Equal(2, freshDirector.CycleNumber);
@@ -574,6 +582,21 @@ public sealed class OnlineLogisticsAndCampaignTests
                 Assert.Equal(25.0, freshLogistics.Airfields[0].ReadinessPercent, 3);
                 Assert.True(freshLogistics.Airfields[0].ClosedPadCount >= 1);
                 Assert.True(freshLogistics.Airfields[0].EwrDamaged);
+                // Restored WAL AirfieldUpdate with readiness 45% + 2 damaged pads survives ApplySnapshot + Tick(0/1) until resupplied!
+                int carpIdx = op.FindAirfieldIndex("caen-carpiquet");
+                Assert.Equal(45.0, freshLogistics.Airfields[carpIdx].ReadinessPercent, 3);
+                Assert.Equal(2, freshLogistics.Airfields[carpIdx].ClosedPadCount);
+                Assert.Equal(2, freshDirector.Planeset.GetAirfieldClosedPadCount(carpIdx));
+                Assert.True(freshLogistics.Airfields[carpIdx].EwrDamaged);
+                freshLogistics.Tick(1.0, freshDirector.Planeset, freshDirector);
+                Assert.Equal(2, freshLogistics.Airfields[carpIdx].ClosedPadCount);
+                Assert.Equal(2, freshDirector.Planeset.GetAirfieldClosedPadCount(carpIdx));
+                var resupplyTransport = new OnlineTransportModel();
+                Assert.True(resupplyTransport.TryCompleteAirfieldResupply(
+                    "allies", "caen-carpiquet", "c47", "supply-cargo", true,
+                    freshLogistics, freshDirector.Planeset, freshDirector, out AirfieldResupplyResult carpResupply));
+                Assert.Equal(2, carpResupply.PadsReopened);
+                Assert.Equal(0, freshLogistics.Airfields[carpIdx].ClosedPadCount);
                 Assert.True(freshDirector.Planeset.TryGetAvailableStock("alg-a1-saint-pierre-du-mont", "p38j", out int restoredP38));
                 Assert.Equal(2, restoredP38);
                 Assert.Equal(0b1101UL, freshLogistics.Targets[op.FindStaticTargetIndex("allied-depot")].FacilityComponentMask);
@@ -582,7 +605,7 @@ public sealed class OnlineLogisticsAndCampaignTests
                 Assert.Equal(0b11UL, freshLogistics.Targets[op.FindStaticTargetIndex("axis-bridge")].BridgeSpanMask);
                 Assert.Equal(0.35, freshLogistics.Targets[op.FindStaticTargetIndex("allied-ewr")].EwrRadarHealth, 4);
                 Assert.Equal(LogisticsCutKind.BridgeCut, freshLogistics.Links[1].CutKind);
-                Assert.Equal(240.0, freshLogistics.Links[1].RepairRemainingSeconds, 3);
+                Assert.Equal(239.0, freshLogistics.Links[1].RepairRemainingSeconds, 3);
 
                 // Verify WAL was cleanly truncated on disk so a second reload sees zero corruption.
                 Assert.True(restartStore.TryLoad(out _, out OnlineCampaignLoadReport secondReport));

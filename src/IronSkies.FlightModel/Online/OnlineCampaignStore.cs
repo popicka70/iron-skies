@@ -99,6 +99,7 @@ public sealed class OnlineCampaignStore : IDisposable
     private readonly string _dbPath;
     private readonly string _walPath;
     private readonly object _ioLock = new();
+    private readonly object _queueLock = new();
     private readonly AutoResetEvent _wakeEvent = new(initialState: false);
     private readonly ManualResetEventSlim _idleEvent = new(initialState: true);
     private readonly Thread? _writerThread;
@@ -298,8 +299,12 @@ public sealed class OnlineCampaignStore : IDisposable
             return;
         }
 
-        _idleEvent.Reset();
-        Interlocked.Exchange(ref _pendingSnapshot, snapshot);
+        lock (_queueLock)
+        {
+            _pendingSnapshot = snapshot;
+            _idleEvent.Reset();
+        }
+
         _wakeEvent.Set();
     }
 
@@ -441,7 +446,12 @@ public sealed class OnlineCampaignStore : IDisposable
         _wakeEvent.Set();
         _writerThread?.Join();
 
-        OnlineCampaignSnapshot? remaining = Interlocked.Exchange(ref _pendingSnapshot, null);
+        OnlineCampaignSnapshot? remaining;
+        lock (_queueLock)
+        {
+            remaining = _pendingSnapshot;
+            _pendingSnapshot = null;
+        }
         if (remaining is not null) SaveSnapshotSync(remaining);
 
         _disposed = true;
@@ -456,7 +466,13 @@ public sealed class OnlineCampaignStore : IDisposable
     {
         while (true)
         {
-            OnlineCampaignSnapshot? snap = Interlocked.Exchange(ref _pendingSnapshot, null);
+            OnlineCampaignSnapshot? snap;
+            lock (_queueLock)
+            {
+                snap = _pendingSnapshot;
+                _pendingSnapshot = null;
+            }
+
             if (snap is not null)
             {
                 try
@@ -469,20 +485,32 @@ public sealed class OnlineCampaignStore : IDisposable
                     Volatile.Write(ref _lastBackgroundError, ex);
                 }
 
-                if (Volatile.Read(ref _pendingSnapshot) is not null) continue;
-                _idleEvent.Set();
+                bool hasMore;
+                lock (_queueLock)
+                {
+                    hasMore = _pendingSnapshot is not null;
+                    if (!hasMore) _idleEvent.Set();
+                }
+
+                if (hasMore) continue;
             }
 
             if (_stopRequested)
             {
-                OnlineCampaignSnapshot? finalSnap = Interlocked.Exchange(ref _pendingSnapshot, null);
+                OnlineCampaignSnapshot? finalSnap;
+                lock (_queueLock)
+                {
+                    finalSnap = _pendingSnapshot;
+                    _pendingSnapshot = null;
+                }
+
                 if (finalSnap is not null)
                 {
                     try { SaveSnapshotSync(finalSnap); Interlocked.Increment(ref _completedBackgroundWrites); }
                     catch (Exception ex) { Volatile.Write(ref _lastBackgroundError, ex); }
                 }
 
-                _idleEvent.Set();
+                lock (_queueLock) { _idleEvent.Set(); }
                 return;
             }
 

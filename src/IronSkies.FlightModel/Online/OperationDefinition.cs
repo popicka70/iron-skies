@@ -122,7 +122,7 @@ public sealed record OperationDefinition(
     public const int MaxLoadoutsPerPlane = 24;
     public const int MaxSectors = 64;
     public const int MaxStaticTargets = 128;
-    public const int MaxLogisticsLinks = 64;
+    public const int MaxLogisticsLinks = 128;
     public const double MinLogisticsRepairSeconds = 60.0;
     public const double DefaultLogisticsNominalRatePerMinute = 4.0;
     public const double DefaultLogisticsRepairSeconds = 900.0;

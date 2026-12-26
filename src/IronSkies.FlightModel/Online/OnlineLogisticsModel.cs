@@ -100,6 +100,7 @@ public sealed class OnlineLogisticsModel
     private readonly TargetPersistenceState[] _targets;
     private readonly double[] _lastSyncedTargetHealth;
     private readonly double[] _coalitionElasticity;
+    private readonly int[] _manualClosedPadFloor;
     private readonly int[] _lastAirfieldReadinessInt;
     private readonly int[] _lastAirfieldClosedPads;
     private readonly LogisticsLinkStatus[] _lastLinkStatuses;
@@ -135,6 +136,7 @@ public sealed class OnlineLogisticsModel
         }
 
         _airfields = new AirfieldLogisticsState[operation.Airfields.Length];
+        _manualClosedPadFloor = new int[operation.Airfields.Length];
         _lastAirfieldReadinessInt = new int[operation.Airfields.Length];
         _lastAirfieldClosedPads = new int[operation.Airfields.Length];
         for (int a = 0; a < operation.Airfields.Length; a++)
@@ -448,6 +450,7 @@ public sealed class OnlineLogisticsModel
         double gain = double.IsFinite(readinessGainPercent) ? DeterministicMath.Max(0.0, readinessGainPercent) : 0.0;
         af.ReadinessPercent = DeterministicMath.Clamp(af.ReadinessPercent + gain, af.MinReadinessFloorPercent, 100.0);
         readinessAfter = af.ReadinessPercent;
+        _manualClosedPadFloor[afIdx] = 0;
 
         if (repairEwr && af.EwrDamaged)
         {
@@ -493,11 +496,10 @@ public sealed class OnlineLogisticsModel
             : 100.0;
         af.ReadinessPercent = clamped;
         af.EwrDamaged = ewrDamaged;
+        int clampedDamaged = damagedPadCount < 0 ? 0 : (damagedPadCount > af.TotalPadCount ? af.TotalPadCount : damagedPadCount);
         int computedPads = ComputeClosedPads(af.ReadinessPercent, af.TotalPadCount);
-        af.ClosedPadCount = damagedPadCount > computedPads
-            ? (damagedPadCount > af.TotalPadCount ? af.TotalPadCount : damagedPadCount)
-            : computedPads;
-        UpdateAirfieldDerivedState(afIdx, planeset, preserveClosedPadOverride: damagedPadCount > computedPads);
+        _manualClosedPadFloor[afIdx] = clampedDamaged > computedPads ? clampedDamaged : 0;
+        UpdateAirfieldDerivedState(afIdx, planeset);
         LogisticsDirty = true;
         return true;
     }
@@ -715,6 +717,7 @@ public sealed class OnlineLogisticsModel
             {
                 double repairDelta = PassiveRepairPerSupplyUnitPerSecond * af.IncomingSupplyRatePerMin * dt;
                 af.ReadinessPercent = DeterministicMath.Clamp(af.ReadinessPercent + repairDelta, af.MinReadinessFloorPercent, 100.0);
+                if (af.ReadinessPercent >= 99.999) _manualClosedPadFloor[a] = 0;
             }
             else if (af.ReadinessPercent < af.MinReadinessFloorPercent)
             {
@@ -725,10 +728,13 @@ public sealed class OnlineLogisticsModel
         }
     }
 
-    private void UpdateAirfieldDerivedState(int afIdx, CoalitionPlaneset? planeset, bool preserveClosedPadOverride = false)
+    private void UpdateAirfieldDerivedState(int afIdx, CoalitionPlaneset? planeset)
     {
         ref AirfieldLogisticsState af = ref _airfields[afIdx];
-        if (!preserveClosedPadOverride) af.ClosedPadCount = ComputeClosedPads(af.ReadinessPercent, af.TotalPadCount);
+        int computed = ComputeClosedPads(af.ReadinessPercent, af.TotalPadCount);
+        int manualFloor = _manualClosedPadFloor[afIdx];
+        if (manualFloor > af.TotalPadCount) manualFloor = af.TotalPadCount;
+        af.ClosedPadCount = manualFloor > computed ? manualFloor : computed;
 
         double supplyRatio = af.NominalSupplyRatePerMin > 1e-6
             ? DeterministicMath.Clamp(af.IncomingSupplyRatePerMin / af.NominalSupplyRatePerMin, 0.0, 2.0)
