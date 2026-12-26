@@ -30,6 +30,7 @@ fi
 pids=()
 cleanup() {
   for pid in "${pids[@]:-}"; do
+    pkill -P "$pid" 2>/dev/null || true
     kill "$pid" 2>/dev/null || true
   done
   wait 2>/dev/null || true
@@ -110,7 +111,7 @@ if ! grep -q "Player 1 left" "$srv1_log" || ! grep -q "Player 2 left" "$srv1_log
   fail=1
 fi
 
-python3 - "$srv1_log" <<'PY' || fail=1
+python3 - "$srv1_log" "$cli1_log" "$cli2_log" <<'PY' || fail=1
 import re, sys
 
 text = open(sys.argv[1], encoding="utf-8", errors="replace").read()
@@ -147,7 +148,30 @@ avg_steady = (sum(steady_rates) / len(steady_rates)) if steady_rates else 0.0
 if avg_steady > 6144.0:
     print(f"FAIL: Part 1 steady Channel 3 rate exceeded 6 KB/s nominal ({avg_steady:.0f} B/s)", file=sys.stderr)
     sys.exit(1)
-print(f"Part 1 TrafficWorld OK: knownMax={max_known} acks={max_acks} steadyBps={avg_steady:.0f} peakBps={max_peak:.0f}")
+
+cli_actors = []
+cli_deltas = []
+for idx, path in enumerate(sys.argv[2:], start=1):
+    ctext = open(path, encoding="utf-8", errors="replace").read()
+    matches = re.findall(
+        r"\[online-traffic\] actors=(\d+) road=(\d+) rail=(\d+) sea=(\d+) air=(\d+) events=(\d+) deltas=(\d+)",
+        ctext,
+    )
+    if not matches:
+        print(f"FAIL: Part 1 client {idx} logged no [online-traffic] Channel 3 proxy summary ({path})", file=sys.stderr)
+        sys.exit(1)
+    max_c_actors = max(int(m[0]) for m in matches)
+    max_c_deltas = max(int(m[6]) for m in matches)
+    if max_c_actors <= 0:
+        print(f"FAIL: Part 1 client {idx} received 0 Channel 3 traffic proxies", file=sys.stderr)
+        sys.exit(1)
+    cli_actors.append(max_c_actors)
+    cli_deltas.append(max_c_deltas)
+
+print(
+    f"Part 1 TrafficWorld OK: knownMax={max_known} acks={max_acks} steadyBps={avg_steady:.0f} peakBps={max_peak:.0f} "
+    f"clientProxies={cli_actors[0]}/{cli_actors[1]} clientDeltas={cli_deltas[0]}/{cli_deltas[1]}"
+)
 PY
 
 kill "$srv1_pid" 2>/dev/null || true
@@ -190,7 +214,7 @@ if ! grep -q "welcome=True" "$cli3_log"; then
   fail=1
 fi
 
-python3 - "$srv2_log" <<'PY' || fail=1
+python3 - "$srv2_log" "$cli3_log" <<'PY' || fail=1
 import re, sys
 
 text = open(sys.argv[1], encoding="utf-8", errors="replace").read()
@@ -221,7 +245,25 @@ if max_known <= 0 or max_acks <= 0:
 if max_peak > 10240.0:
     print(f"FAIL: Part 2 peak Channel 3 rate exceeded 10 KB/s burst ({max_peak:.0f} B/s)", file=sys.stderr)
     sys.exit(1)
-print(f"Part 2 Operation TrafficWorld OK: convoys={max_convoys} knownMax={max_known} acks={max_acks} peakBps={max_peak:.0f}")
+
+ctext = open(sys.argv[2], encoding="utf-8", errors="replace").read()
+cmatches = re.findall(
+    r"\[online-traffic\] actors=(\d+) road=(\d+) rail=(\d+) sea=(\d+) air=(\d+) events=(\d+) deltas=(\d+)",
+    ctext,
+)
+if not cmatches:
+    print("FAIL: Part 2 operation client logged no [online-traffic] Channel 3 proxy summary", file=sys.stderr)
+    sys.exit(1)
+c_actors = max(int(m[0]) for m in cmatches)
+c_deltas = max(int(m[6]) for m in cmatches)
+if c_actors <= 0:
+    print("FAIL: Part 2 operation client received 0 Channel 3 traffic proxies", file=sys.stderr)
+    sys.exit(1)
+
+print(
+    f"Part 2 Operation TrafficWorld OK: convoys={max_convoys} knownMax={max_known} acks={max_acks} "
+    f"peakBps={max_peak:.0f} clientProxies={c_actors} clientDeltas={c_deltas}"
+)
 PY
 
 if [ "$fail" -ne 0 ]; then

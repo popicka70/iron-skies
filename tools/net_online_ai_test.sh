@@ -35,6 +35,7 @@ fi
 pids=()
 cleanup() {
   for pid in "${pids[@]:-}"; do
+    pkill -P "$pid" 2>/dev/null || true
     kill "$pid" 2>/dev/null || true
   done
   wait 2>/dev/null || true
@@ -114,10 +115,12 @@ for clog in "$allies_log" "$axis_log"; do
   fi
 done
 
-python3 - "$srv_log" <<'PY' || fail=1
+python3 - "$srv_log" "$allies_log" "$axis_log" <<'PY' || fail=1
 import re, statistics, sys
 
 text = open(sys.argv[1], encoding="utf-8", errors="replace").read()
+allies_text = open(sys.argv[2], encoding="utf-8", errors="replace").read()
+axis_text = open(sys.argv[3], encoding="utf-8", errors="replace").read()
 
 # 1. Dynamic EC Task Board: 3-5 active tasks per coalition.
 m_tasks = re.search(r"\[online-tasks\] phase=init allies=(\d+) axis=(\d+) convoys=(\d+)", text)
@@ -163,7 +166,7 @@ if not re.search(r"\[online-ai\] budget humans=[12] cap=12 bombers=6 escorts=4 r
     print("FAIL: low-pop AI budget did not match expected cap=12 total=24", file=sys.stderr)
     sys.exit(1)
 
-# 4. Radar-coupled GCI vectors + coalition isolation + SEAD RadarLost.
+# 4. Radar-coupled GCI vectors + coalition isolation + SEAD RadarLost (server + client logs).
 gci_vectors = re.findall(
     r"\[online-gci\] coalition=(\S+) kind=(BanditVector|BomberRaid) sector=(\S+) bearing=(\d+) rangeKm=(\d+) angels=(\d+) size=(\d+) site=(\d+) recipients=(\d+) foreignSkipped=(\d+)",
     text,
@@ -181,6 +184,65 @@ m_radar_lost = re.search(
 )
 if not m_radar_lost or int(m_radar_lost.group(1)) < 1 or int(m_radar_lost.group(2)) < 1:
     print("FAIL: SEAD EWR destruction did not trigger coalition-isolated RadarLost for site 1012", file=sys.stderr)
+    sys.exit(1)
+
+# 4b. Client-side [online-traffic] proxy reception and [online-gci] coalition isolation (foreign=0).
+def parse_client_traffic(ctext, label):
+    matches = re.findall(
+        r"\[online-traffic\] actors=(\d+) road=(\d+) rail=(\d+) sea=(\d+) air=(\d+) events=(\d+) deltas=(\d+)",
+        ctext,
+    )
+    if not matches:
+        print(f"FAIL: {label} client logged no [online-traffic] Channel 3 proxy summary", file=sys.stderr)
+        sys.exit(1)
+    max_actors = max(int(m[0]) for m in matches)
+    if max_actors <= 0:
+        print(f"FAIL: {label} client received 0 Channel 3 traffic proxies", file=sys.stderr)
+        sys.exit(1)
+    return max_actors
+
+allies_proxies = parse_client_traffic(allies_text, "allies")
+axis_proxies = parse_client_traffic(axis_text, "axis")
+
+srv_sent_by_coalition = {"allies": set(), "axis": set()}
+for col, kind, sector, brg, rng, ang, size, _site, rec, _fskip in gci_vectors:
+    if int(rec) >= 1 and col in srv_sent_by_coalition:
+        srv_sent_by_coalition[col].add((kind, sector.lower(), int(brg), int(rng), int(ang), int(size)))
+for col, sector, rec in re.findall(
+    r"\[online-gci\] radar-lost coalition=(\S+) site=\d+ sector=(\S+) recipients=(\d+) foreignSkipped=\d+",
+    text,
+):
+    if int(rec) >= 1 and col in srv_sent_by_coalition:
+        srv_sent_by_coalition[col].add(("RadarLost", sector.lower(), 0, 0, 0, 0))
+
+def parse_client_gci(ctext):
+    return [
+        (m[0], m[1].lower(), int(m[2]), int(m[3]), int(m[4]), int(m[5]))
+        for m in re.findall(
+            r"\[online-gci\] kind=(\S+) sector=(\S+) bearing=(\d+) rangeKm=(\d+) angels=(\d+) size=(\d+)",
+            ctext,
+        )
+    ]
+
+allies_gci = parse_client_gci(allies_text)
+axis_gci = parse_client_gci(axis_text)
+if not any(g[0] in ("BanditVector", "BomberRaid") for g in allies_gci + axis_gci):
+    print(f"FAIL: neither client logged received [online-gci] BanditVector/BomberRaid (allies={len(allies_gci)} axis={len(axis_gci)})", file=sys.stderr)
+    sys.exit(1)
+if ("RadarLost", "normandy-beachhead", 0, 0, 0, 0) not in allies_gci:
+    print(f"FAIL: allies client did not log [online-gci] kind=RadarLost sector=normandy-beachhead (got {allies_gci})", file=sys.stderr)
+    sys.exit(1)
+if any(g[0] == "RadarLost" and g[1] == "normandy-beachhead" for g in axis_gci):
+    print(f"FAIL: SPY LEAK — axis client received Allied RadarLost for normandy-beachhead (got {axis_gci})", file=sys.stderr)
+    sys.exit(1)
+
+allies_foreign = sum(1 for g in allies_gci if g not in srv_sent_by_coalition["allies"])
+axis_foreign = sum(1 for g in axis_gci if g not in srv_sent_by_coalition["axis"])
+if allies_foreign != 0 or axis_foreign != 0:
+    print(
+        f"FAIL: client [online-gci] coalition isolation breach (allies_foreign={allies_foreign}, axis_foreign={axis_foreign})",
+        file=sys.stderr,
+    )
     sys.exit(1)
 
 # 5. Server tick <= 12 ms median and downstream <= 35 KB/s per peer.
@@ -201,7 +263,9 @@ if max_kbps > 35.0:
 
 print(
     f"Part 1 Online AI & GCI OK: tasks={allies_t}/{axis_t} convoys={convoys} "
-    f"gciVectors={len(gci_vectors)} seadRadarLost=site1012 medTick={med_tick:.2f}ms maxKBpsPerPeer={max_kbps:.1f}"
+    f"gciVectors={len(gci_vectors)} clientGci={len(allies_gci)}/{len(axis_gci)} foreign=0 "
+    f"clientProxies={allies_proxies}/{axis_proxies} seadRadarLost=site1012 "
+    f"medTick={med_tick:.2f}ms maxKBpsPerPeer={max_kbps:.1f}"
 )
 PY
 
