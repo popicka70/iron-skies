@@ -1,15 +1,18 @@
 namespace IronSkies.FlightModel.Combat;
 
 /// <summary>
-/// The kind of an external store. <see cref="Bomb"/> and <see cref="Rocket"/> are
+/// The kind of an external or internal store. <see cref="Bomb"/> and <see cref="Rocket"/> are
 /// released and become free projectiles; <see cref="DropTank"/> stays attached, feeds
-/// the engines first and can be jettisoned full or empty (spec 0011 S5).
+/// the engines first and can be jettisoned full or empty (spec 0011 S5); <see cref="Cargo"/>
+/// and <see cref="Paratroop"/> are non-explosive transport loads (spec 0129).
 /// </summary>
 public enum StoreKind
 {
     Bomb = 0,
     Rocket = 1,
     DropTank = 2,
+    Cargo = 3,
+    Paratroop = 4,
 }
 
 /// <summary>
@@ -150,6 +153,9 @@ public sealed class StoreDefinition
 
     public bool IsDropTank => Kind == StoreKind.DropTank;
     public bool IsRocket => Kind == StoreKind.Rocket;
+    public bool IsCargo => Kind == StoreKind.Cargo;
+    public bool IsParatroop => Kind == StoreKind.Paratroop;
+    public bool IsNonExplosive => Kind is StoreKind.DropTank or StoreKind.Cargo or StoreKind.Paratroop;
 
     public double EffectiveVisualLengthM => VisualLengthM ?? LengthM;
     public double EffectiveVisualDiameterM => VisualDiameterM ?? DiameterM;
@@ -168,7 +174,17 @@ public sealed class StoreDefinition
             throw new InvalidOperationException($"{storeId}: mass must be positive.");
         }
 
-        if (ReferenceAreaM2 <= 0.0 || DiameterM <= 0.0 || LengthM <= 0.0)
+        bool isTransportPayload = Kind is StoreKind.Cargo or StoreKind.Paratroop;
+        if (isTransportPayload)
+        {
+            if (!double.IsFinite(ReferenceAreaM2) || ReferenceAreaM2 < 0.0
+                || !double.IsFinite(DiameterM) || DiameterM < 0.0
+                || !double.IsFinite(LengthM) || LengthM < 0.0)
+            {
+                throw new InvalidOperationException($"{storeId}: reference area and dimensions must be finite and >= 0.");
+            }
+        }
+        else if (ReferenceAreaM2 <= 0.0 || DiameterM <= 0.0 || LengthM <= 0.0)
         {
             throw new InvalidOperationException($"{storeId}: reference area and dimensions must be positive.");
         }
@@ -183,6 +199,15 @@ public sealed class StoreDefinition
             if (FuelCapacityKg <= 0.0)
             {
                 throw new InvalidOperationException($"{storeId}: a drop tank needs fuelCapacityKg > 0.");
+            }
+        }
+        else if (isTransportPayload)
+        {
+            if (!double.IsFinite(ExplosiveMassKg) || ExplosiveMassKg < 0.0
+                || !double.IsFinite(DamageRadiusM) || DamageRadiusM < 0.0)
+            {
+                throw new InvalidOperationException(
+                    $"{storeId}: cargo/paratroop explosiveMassKg and damageRadiusM must be finite and >= 0.");
             }
         }
         else

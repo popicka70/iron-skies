@@ -9,7 +9,7 @@ namespace IronSkies.Game.Net;
 
 /// <summary>
 /// Client-side Online Theatre Operations wire transport, state buffering, and headless CLI
-/// automation hooks for Channel 0 packets <c>46..52</c> (ADR-0063 / Spec 0127).
+/// automation hooks for Channel 0 packets <c>46..53</c> (ADR-0063 / Specs 0127, 0128, 0129).
 /// </summary>
 public sealed partial class NetworkClient
 {
@@ -19,6 +19,7 @@ public sealed partial class NetworkClient
     public event Action<OnlineSortieResultPacket>? SortieResultReceived;
     public event Action<OnlineGciVectorPacket>? GciVectorReceived;
     public event Action<OnlineRosterPacket>? RosterUpdateReceived;
+    public event Action<OnlineLogisticsStatePacket>? LogisticsStateReceived;
 
     public bool IsOnlineOpsSession { get; private set; }
     public bool InReadyRoom { get; private set; }
@@ -28,6 +29,7 @@ public sealed partial class NetworkClient
     public OnlineRosterPacket? LatestRoster { get; private set; }
     public OnlineSortieResultPacket? LatestSortieResult { get; private set; }
     public OnlineGciVectorPacket? LatestGciVector { get; private set; }
+    public OnlineLogisticsStatePacket? LatestLogistics { get; private set; }
     public int GciVectorsReceivedCount { get; private set; }
 
     public string ActiveSortieCoalition { get; private set; } = string.Empty;
@@ -205,6 +207,7 @@ public sealed partial class NetworkClient
         LatestRoster = null;
         LatestSortieResult = null;
         LatestGciVector = null;
+        LatestLogistics = null;
         GciVectorsReceivedCount = 0;
         ActiveSortieCoalition = string.Empty;
         ActiveSortieAirfieldId = string.Empty;
@@ -239,6 +242,22 @@ public sealed partial class NetworkClient
     private bool DispatchOnlineOpsPacket(byte[] packet)
     {
         byte type = packet[0];
+        if (OnlineLogisticsNetProtocol.IsLogisticsPacket(type))
+        {
+            if (OnlineLogisticsNetProtocol.TryDecodeLogisticsState(packet, out OnlineLogisticsStatePacket? logistics)
+                && logistics is not null)
+            {
+                LatestLogistics = logistics;
+                LogisticsStateReceived?.Invoke(logistics);
+            }
+            else
+            {
+                GD.PushWarning($"[online-client] dropped malformed online-logistics packet type={type} len={packet.Length}");
+            }
+
+            return true;
+        }
+
         if (!OnlineNetProtocol.IsOnlineOpsPacket(type))
         {
             return false;

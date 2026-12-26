@@ -1212,6 +1212,40 @@
       "skipCapable": false,
       "armingVaneMinSeconds": 0.0,
       "source": "Soviet RS-132 (ROFS-132) 132 mm aircraft rocket: 23.1 kg launch mass, 132 mm body, 845 mm overall length, 0.90 kg TNT filler, 3.80 kg nitroglycerin smokeless propellant, ~350 m/s velocity increment (9,200 N x 0.85 s = 7,820 N.s total impulse, Isp ~210 s). RNII / GAU 1941-1943 rocket tables; frontal area = pi/4*d^2. Damage radius = 3.7*cbrt(0.90) = 3.6 m game parameter."
+    },
+    {
+      "id": "supply-crate-500kg",
+      "displayName": "Airfield Supply Crate (500 kg)",
+      "kind": "cargo",
+      "massKg": 500.0,
+      "referenceAreaM2": 0.64,
+      "cdAttached": 0.0,
+      "cdFreeFall": 1.05,
+      "lengthM": 1.2,
+      "diameterM": 0.9,
+      "explosiveMassKg": 0.0,
+      "damageRadiusM": 0.0,
+      "fuze": "impact",
+      "skipCapable": false,
+      "armingVaneMinSeconds": 0.0,
+      "source": "WW2 air-transportable palletized airfield supply crate (aviation fuel drums, ammunition boxes, airframe spares): 500 kg gross internal cargo unit (~1.20 m x 0.90 m equivalent footprint). Stowed internally in C-47 / Ju 52/3m cabins with zero attached drag (cdAttached = 0, referenceAreaM2 >= pi/4*d^2); non-explosive (Spec 0129)."
+    },
+    {
+      "id": "paratroop-stick",
+      "displayName": "Airborne Paratrooper (120 kg combat load)",
+      "kind": "paratroop",
+      "massKg": 120.0,
+      "referenceAreaM2": 0.2,
+      "cdAttached": 0.0,
+      "cdFreeFall": 1.2,
+      "lengthM": 1.75,
+      "diameterM": 0.5,
+      "explosiveMassKg": 0.0,
+      "damageRadiusM": 0.0,
+      "fuze": "impact",
+      "skipCapable": false,
+      "armingVaneMinSeconds": 0.0,
+      "source": "WW2 fully equipped paratrooper (trooper ~78 kg + static-line T-5/RZ-20 parachute harness, reserve canopy, personal weapon, ammunition, and field pack ~42 kg = 120 kg per jumper; 14-trooper stick = 1,680 kg). Stowed internally with zero attached drag (cdAttached = 0, referenceAreaM2 >= pi/4*d^2); non-explosive (Spec 0129)."
     }
   ]
 }

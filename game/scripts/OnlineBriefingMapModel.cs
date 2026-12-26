@@ -28,6 +28,12 @@ internal sealed partial class OnlineBriefingMapCanvas : Control
     private static readonly Color ContestedColor = new(0.98f, 0.76f, 0.22f, 1.0f);
     private static readonly Color ReconConfirmedColor = new(0.32f, 0.90f, 0.76f, 1.0f);
     private static readonly Color GciAlertColor = new(1.00f, 0.46f, 0.24f, 1.0f);
+    private static readonly Color SupplyIntactColor = new(0.68f, 0.74f, 0.42f, 0.72f);
+    private static readonly Color SupplyConvoyColor = new(0.98f, 0.82f, 0.30f, 0.94f);
+    private static readonly Color SupplyDepotDmgColor = new(0.96f, 0.56f, 0.20f, 0.90f);
+    private static readonly Color SupplyCutColor = new(0.94f, 0.26f, 0.24f, 0.95f);
+    private static readonly Color ReadinessGoodColor = new(0.38f, 0.84f, 0.48f, 0.96f);
+    private static readonly Color ParatroopDzColor = new(0.28f, 0.90f, 0.72f, 0.94f);
 
     private readonly OnlineBriefingMapModel _model;
     private readonly List<Rect2> _placedLabels = new(24);
@@ -63,10 +69,24 @@ internal sealed partial class OnlineBriefingMapCanvas : Control
             if (_model.TryPickAirfield(mm.Position, Size, _selectedCoalition, out OnlineBriefingAirfield af))
             {
                 if (!string.Equals(_hoveredAirfieldId, af.AirfieldId, StringComparison.OrdinalIgnoreCase)) { _hoveredAirfieldId = af.AirfieldId; QueueRedraw(); }
-                HoverTextChanged?.Invoke(string.Format(
-                    CultureInfo.InvariantCulture, LocalizationService.Tr("online.ready.hover_airfield"),
-                    _model.GetFullAirfieldName(af.AirfieldId), ReadyRoomPanel.LocalizeCoalitionName(af.Coalition, af.Coalition),
-                    ReadyRoomPanel.FormatTierLabel(af.Tier), af.ReadinessPercent));
+                bool isFriendlyHover = string.IsNullOrEmpty(_selectedCoalition)
+                    || string.Equals(af.Coalition, _selectedCoalition, StringComparison.OrdinalIgnoreCase);
+                if (isFriendlyHover && _model.TryGetAirfieldLogistics(af.AirfieldId, out OnlineLogisticsAirfield laf))
+                {
+                    int openPads = Math.Max(0, laf.TotalPadCount - laf.ClosedPadCount);
+                    HoverTextChanged?.Invoke(string.Format(
+                        CultureInfo.InvariantCulture, LocalizationService.Tr("online.logistics.hover_airfield_ext"),
+                        _model.GetFullAirfieldName(af.AirfieldId), ReadyRoomPanel.LocalizeCoalitionName(af.Coalition, af.Coalition),
+                        ReadyRoomPanel.FormatTierLabel(af.Tier), laf.ReadinessPercent, openPads, laf.TotalPadCount,
+                        laf.SupplyRatePerMin.ToString("0.#", CultureInfo.InvariantCulture)));
+                }
+                else
+                {
+                    HoverTextChanged?.Invoke(string.Format(
+                        CultureInfo.InvariantCulture, LocalizationService.Tr("online.ready.hover_airfield"),
+                        _model.GetFullAirfieldName(af.AirfieldId), ReadyRoomPanel.LocalizeCoalitionName(af.Coalition, af.Coalition),
+                        ReadyRoomPanel.FormatTierLabel(af.Tier), af.ReadinessPercent));
+                }
             }
             else if (_model.TryPickStaticTarget(mm.Position, Size, out OnlineStaticTargetStatus tgt))
             {
@@ -92,6 +112,20 @@ internal sealed partial class OnlineBriefingMapCanvas : Control
                     ReadyRoomPanel.FormatRemainingMmSs(task.TimeRemainingS),
                     tag));
             }
+            else if (_model.TryPickLogisticsLink(mm.Position, Size, out OnlineLogisticsLinkState link))
+            {
+                if (_hoveredAirfieldId.Length > 0) { _hoveredAirfieldId = string.Empty; QueueRedraw(); }
+                string coal = ReadyRoomPanel.LocalizeCoalitionName(link.Coalition, link.Coalition);
+                string corr = MultiplayerMain.FormatCorridorKind(link.CorridorKind);
+                string stat = MultiplayerMain.FormatLogisticsStatus(link.Status);
+                string name = MultiplayerMain.FormatLogisticsLinkName(link.Id);
+                string linkText = link.RepairRemainingS > 1.0
+                    ? string.Format(CultureInfo.InvariantCulture, LocalizationService.Tr("online.logistics.hover_link_repair"),
+                        name, coal, corr, stat, ReadyRoomPanel.FormatRemainingMmSs(link.RepairRemainingS))
+                    : string.Format(CultureInfo.InvariantCulture, LocalizationService.Tr("online.logistics.hover_link"),
+                        name, coal, corr, stat, link.ThroughputPercent);
+                HoverTextChanged?.Invoke(linkText);
+            }
             else
             {
                 if (_hoveredAirfieldId.Length > 0) { _hoveredAirfieldId = string.Empty; QueueRedraw(); }
@@ -114,6 +148,7 @@ internal sealed partial class OnlineBriefingMapCanvas : Control
         DrawLandAndCoastlines();
         DrawGraticuleAndAo();
         DrawFrontlineSectors();
+        DrawLogisticsSupplyLinks();
         DrawGciSectorAlerts();
         DrawDynamicTasks();
         DrawStaticTargets();
@@ -191,7 +226,95 @@ internal sealed partial class OnlineBriefingMapCanvas : Control
             if (s.Contested) DrawDashedCircle(p, r + 3.0f, ContestedColor, 1.6f, 24);
             DrawString(_font, new Vector2(p.X - 64.0f, p.Y + r + 11.0f), s.Name,
                 HorizontalAlignment.Center, 128.0f, 9, new Color(0.86f, 0.90f, 0.92f, 0.72f));
+            if (_model.TryGetSectorLogistics(s.Id, out OnlineLogisticsSectorState ls))
+            {
+                DrawSectorParatroopOverlay(p, r, s, ls);
+            }
         }
+    }
+
+    private void DrawSectorParatroopOverlay(Vector2 p, float r, OnlineFrontlineSector s, OnlineLogisticsSectorState ls)
+    {
+        if (ls.ParatroopDroppable)
+        {
+            bool friendlyHeld = _selectedCoalition.Length > 0 && !s.Contested
+                && string.Equals(s.OwnerCoalition, _selectedCoalition, StringComparison.OrdinalIgnoreCase);
+            if (!friendlyHeld)
+            {
+                DrawDashedCircle(p, MathF.Max(11.0f, r * 0.64f), ParatroopDzColor, 1.6f, 18);
+                DrawParachuteBadge(p + new Vector2(0.0f, -4.0f), 6.0f, ParatroopDzColor);
+                PlaceLabel(p + new Vector2(0.0f, 4.0f), LocalizationService.Tr("online.transport.map_badge_drop"), ParatroopDzColor, 8);
+            }
+        }
+
+        if (ls.ActiveChuteCount > 0)
+        {
+            float pulse = 0.74f + 0.26f * MathF.Sin((float)(Time.GetTicksMsec() * 0.006));
+            Color chuteCol = new(0.42f, 0.98f, 0.80f, pulse);
+            Vector2 cp = p + new Vector2(0.0f, -MathF.Min(r * 0.45f, 18.0f));
+            DrawParachuteBadge(cp, 7.0f, chuteCol);
+            PlaceLabel(cp, LocalizationService.Tr("online.transport.map_badge_chutes", ls.ActiveChuteCount), chuteCol, 9);
+        }
+    }
+
+    private void DrawLogisticsSupplyLinks()
+    {
+        OnlineLogisticsStatePacket? log = _model.Logistics;
+        if (log is null || log.Links.Count == 0) return;
+        double nowMs = Time.GetTicksMsec();
+        for (int i = 0; i < log.Links.Count; i++)
+        {
+            OnlineLogisticsLinkState l = log.Links[i];
+            Vector2 a = _model.Project(l.FromLat, l.FromLon, Size), b = _model.Project(l.ToLat, l.ToLon, Size);
+            if (a.DistanceSquaredTo(b) < 4.0f) continue;
+            float alpha = _selectedCoalition.Length > 0 && !string.IsNullOrWhiteSpace(l.Coalition)
+                && !string.Equals(l.Coalition, _selectedCoalition, StringComparison.OrdinalIgnoreCase) ? 0.58f : 1.0f;
+
+            if (l.Status == LogisticsLinkStatus.ConvoyEnRoute)
+            {
+                Color c = new(SupplyConvoyColor.R, SupplyConvoyColor.G, SupplyConvoyColor.B, SupplyConvoyColor.A * alpha);
+                DrawLine(a, b, c, 2.2f, antialiased: true);
+                DrawSupplyChevron(a.Lerp(b, (float)((nowMs * 0.00022 + i * 0.23) % 1.0)), b - a, c);
+            }
+            else if (l.Status == LogisticsLinkStatus.DepotDamaged)
+            {
+                DrawDashedLine(a, b, new(SupplyDepotDmgColor.R, SupplyDepotDmgColor.G, SupplyDepotDmgColor.B, SupplyDepotDmgColor.A * alpha), 2.0f, 7.0f, 4.0f);
+            }
+            else if (l.Status is LogisticsLinkStatus.BridgeCut or LogisticsLinkStatus.RailCut)
+            {
+                Color c = new(SupplyCutColor.R, SupplyCutColor.G, SupplyCutColor.B, SupplyCutColor.A * alpha);
+                DrawDashedLine(a, b, c, 2.0f, 5.0f, 5.0f);
+                Vector2 mid = (a + b) * 0.5f;
+                DrawLine(mid + new Vector2(-4.5f, -4.5f), mid + new Vector2(4.5f, 4.5f), c, 2.0f, antialiased: true);
+                DrawLine(mid + new Vector2(-4.5f, 4.5f), mid + new Vector2(4.5f, -4.5f), c, 2.0f, antialiased: true);
+                if (l.RepairRemainingS > 1.0) PlaceLabel(mid, ReadyRoomPanel.FormatRemainingMmSs(l.RepairRemainingS), c, 8);
+            }
+            else
+            {
+                Color c = new(SupplyIntactColor.R, SupplyIntactColor.G, SupplyIntactColor.B, SupplyIntactColor.A * alpha);
+                if (l.CorridorKind == LogisticsCorridorKind.Sea) DrawDashedLine(a, b, c, 1.5f, 5.0f, 4.0f);
+                else DrawLine(a, b, c, 1.6f, antialiased: true);
+            }
+        }
+    }
+
+    private void DrawSupplyChevron(Vector2 p, Vector2 dirRaw, Color c)
+    {
+        float len = dirRaw.Length();
+        Vector2 fwd = len > 0.5f ? dirRaw / len : new Vector2(1.0f, 0.0f);
+        Vector2 right = new(-fwd.Y, fwd.X);
+        const float sz = 5.5f;
+        DrawColoredPolygon([p + fwd * sz, p - fwd * (sz * 0.6f) + right * (sz * 0.72f), p - fwd * (sz * 0.6f) - right * (sz * 0.72f)], c);
+    }
+
+    private void DrawParachuteBadge(Vector2 c, float r, Color col)
+    {
+        DrawArc(c, r, Mathf.Pi, Mathf.Tau, 12, col, 1.8f, antialiased: true);
+        Vector2 foot = c + new Vector2(0.0f, r * 1.15f);
+        DrawLine(c + new Vector2(-r * 0.85f, 0.0f), foot, col, 1.1f, antialiased: true);
+        DrawLine(c, foot, col, 1.1f, antialiased: true);
+        DrawLine(c + new Vector2(r * 0.85f, 0.0f), foot, col, 1.1f, antialiased: true);
+        DrawCircle(foot, 1.8f, col);
     }
 
     private void DrawGciSectorAlerts()
@@ -314,6 +437,34 @@ internal sealed partial class OnlineBriefingMapCanvas : Control
 
             string tierChar = af.Tier == AirfieldTier.Strategic ? "S" : af.Tier == AirfieldTier.Tactical ? "T" : "F";
             PlaceLabel(p, $"[{tierChar}] {_model.GetShortAirfieldName(af.AirfieldId)}", selected ? BrassAccent : (friendly ? TextIvory : TextMuted), selected ? 10 : 9);
+
+            if ((friendly || _selectedCoalition.Length == 0)
+                && _model.TryGetAirfieldLogistics(af.AirfieldId, out OnlineLogisticsAirfield laf))
+            {
+                const float barW = 24.0f;
+                const float barH = 3.5f;
+                float bx = p.X - barW * 0.5f;
+                float by = p.Y + radius + 3.0f;
+                Color rCol = laf.ReadinessPercent >= 70 ? ReadinessGoodColor : (laf.ReadinessPercent >= 30 ? ContestedColor : AxisColor);
+                DrawRect(new Rect2(bx - 1.0f, by - 1.0f, barW + 2.0f, barH + 2.0f), new Color(0.04f, 0.06f, 0.08f, 0.92f));
+                DrawRect(new Rect2(bx, by, barW * (laf.ReadinessPercent / 100.0f), barH), rCol);
+
+                if (laf.ClosedPadCount > 0)
+                {
+                    Vector2 wc = p + new Vector2(radius + 4.5f, -radius);
+                    DrawColoredPolygon([wc + new Vector2(0, -4.5f), wc + new Vector2(4.5f, 3.5f), wc + new Vector2(-4.5f, 3.5f)], AxisColor);
+                    DrawLine(wc + new Vector2(0, -2.0f), wc + new Vector2(0, 1.0f), Colors.White, 1.3f);
+                }
+
+                if (laf.NeedsResupply)
+                {
+                    Vector2 sc = p + new Vector2(-radius - 4.5f, -radius);
+                    DrawCircle(sc, 4.2f, new Color(0.05f, 0.07f, 0.09f, 0.92f));
+                    DrawArc(sc, 4.2f, 0.0f, Mathf.Tau, 12, BrassAccent, 1.3f, antialiased: true);
+                    DrawLine(sc + new Vector2(-2.2f, 0.0f), sc + new Vector2(2.2f, 0.0f), BrassAccent, 1.2f);
+                    DrawLine(sc + new Vector2(0.0f, -2.2f), sc + new Vector2(0.0f, 2.2f), BrassAccent, 1.2f);
+                }
+            }
         }
     }
 
@@ -407,6 +558,7 @@ public sealed class OnlineBriefingMapModel
     public OnlineBriefingPacket? Briefing { get; private set; }
     public OnlineFrontlinePacket? Frontline { get; private set; }
     public OnlineObjectivePacket? Objectives { get; private set; }
+    public OnlineLogisticsStatePacket? Logistics { get; private set; }
     public AirfieldCatalog? AirfieldCatalog { get; private set; }
     public IReadOnlyList<OnlineGciSectorAlert> ActiveGciAlerts { get; private set; } = Array.Empty<OnlineGciSectorAlert>();
 
@@ -420,6 +572,8 @@ public sealed class OnlineBriefingMapModel
     private readonly Dictionary<string, string> _shortNames = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, string> _fullNames = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, double> _runwayHeadings = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, OnlineLogisticsAirfield> _logisticsAirfields = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, OnlineLogisticsSectorState> _logisticsSectors = new(StringComparer.OrdinalIgnoreCase);
 
     public void UpdateState(
         OnlineBriefingPacket? briefing,
@@ -449,6 +603,26 @@ public sealed class OnlineBriefingMapModel
 
     public void SetGciAlerts(IReadOnlyList<OnlineGciSectorAlert>? alerts) =>
         ActiveGciAlerts = alerts ?? Array.Empty<OnlineGciSectorAlert>();
+
+    public void UpdateLogistics(OnlineLogisticsStatePacket? logistics)
+    {
+        Logistics = logistics;
+        _logisticsAirfields.Clear();
+        _logisticsSectors.Clear();
+        if (logistics is null) return;
+        for (int i = 0; i < logistics.Airfields.Count; i++)
+            if (!string.IsNullOrWhiteSpace(logistics.Airfields[i].AirfieldId)) _logisticsAirfields[logistics.Airfields[i].AirfieldId] = logistics.Airfields[i];
+        for (int i = 0; i < logistics.Sectors.Count; i++)
+            if (!string.IsNullOrWhiteSpace(logistics.Sectors[i].SectorId)) _logisticsSectors[logistics.Sectors[i].SectorId] = logistics.Sectors[i];
+    }
+
+    public bool TryGetAirfieldLogistics(string airfieldId, out OnlineLogisticsAirfield state) =>
+        !string.IsNullOrWhiteSpace(airfieldId) && _logisticsAirfields.TryGetValue(airfieldId, out state)
+            ? true : (state = default) == default && false;
+
+    public bool TryGetSectorLogistics(string sectorId, out OnlineLogisticsSectorState state) =>
+        !string.IsNullOrWhiteSpace(sectorId) && _logisticsSectors.TryGetValue(sectorId, out state)
+            ? true : (state = default) == default && false;
 
     public string GetShortAirfieldName(string airfieldId)
     {
@@ -641,6 +815,30 @@ public sealed class OnlineBriefingMapModel
         }
         if (bestIndex < 0) return false;
         picked = Objectives.DynamicTasks[bestIndex];
+        return true;
+    }
+
+    public bool TryPickLogisticsLink(Vector2 point, Vector2 canvasSize, out OnlineLogisticsLinkState picked, float maxDistPx = 10.0f)
+    {
+        picked = default;
+        if (Logistics is null || Logistics.Links.Count == 0) return false;
+        float bestDistSq = maxDistPx * maxDistPx;
+        int bestIndex = -1;
+        for (int i = 0; i < Logistics.Links.Count; i++)
+        {
+            OnlineLogisticsLinkState l = Logistics.Links[i];
+            Vector2 a = Project(l.FromLat, l.FromLon, canvasSize);
+            Vector2 b = Project(l.ToLat, l.ToLon, canvasSize);
+            Vector2 ab = b - a;
+            float lenSq = ab.LengthSquared();
+            if (lenSq < 1.0f) continue;
+            float t = Math.Clamp((point - a).Dot(ab) / lenSq, 0.0f, 1.0f);
+            float dSq = point.DistanceSquaredTo(a + ab * t);
+            if (dSq <= bestDistSq) { bestDistSq = dSq; bestIndex = i; }
+        }
+
+        if (bestIndex < 0) return false;
+        picked = Logistics.Links[bestIndex];
         return true;
     }
 

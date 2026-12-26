@@ -60,6 +60,7 @@ public sealed class CoalitionPlaneset
         public double DamageFraction;
         public bool Operational;
         public double ReplenishRateMultiplier;
+        public int ClosedPadCount;
     }
 
     private struct PlaneStockSlot
@@ -273,6 +274,185 @@ public sealed class CoalitionPlaneset
 
     public bool IsAirfieldOperational(int airfieldIndex) =>
         airfieldIndex >= 0 && airfieldIndex < _airfields.Length && _airfields[airfieldIndex].Operational;
+
+    public int GetAirfieldCoalitionIndex(int airfieldIndex) =>
+        airfieldIndex >= 0 && airfieldIndex < _airfields.Length ? _airfields[airfieldIndex].CoalitionIndex : -1;
+
+    public string GetAirfieldCoalitionId(int airfieldIndex)
+    {
+        int cIdx = GetAirfieldCoalitionIndex(airfieldIndex);
+        return cIdx >= 0 && cIdx < _operation.Coalitions.Length ? _operation.Coalitions[cIdx].Id : string.Empty;
+    }
+
+    public int GetAirfieldClosedPadCount(int airfieldIndex) =>
+        airfieldIndex >= 0 && airfieldIndex < _airfields.Length ? _airfields[airfieldIndex].ClosedPadCount : 0;
+
+    public double GetAirfieldReplenishRateMultiplier(int airfieldIndex) =>
+        airfieldIndex >= 0 && airfieldIndex < _airfields.Length ? _airfields[airfieldIndex].ReplenishRateMultiplier : 0.0;
+
+    public bool SetAirfieldCoalition(string airfieldId, string newCoalitionId)
+    {
+        int afIdx = _operation.FindAirfieldIndex(airfieldId);
+        int colIdx = _operation.FindCoalitionIndex(newCoalitionId);
+        return SetAirfieldCoalition(afIdx, colIdx);
+    }
+
+    public bool SetAirfieldCoalition(int airfieldIndex, int newCoalitionIndex)
+    {
+        if (airfieldIndex < 0 || airfieldIndex >= _airfields.Length
+            || newCoalitionIndex < 0 || newCoalitionIndex >= _operation.Coalitions.Length)
+        {
+            return false;
+        }
+
+        _airfields[airfieldIndex].CoalitionIndex = newCoalitionIndex;
+        return true;
+    }
+
+    /// <summary>
+    /// Updates an airfield's logistics-driven readiness, scarce-aircraft replenishment multiplier,
+    /// and damaged-pad closure count (Spec 0129; 0 B/tick). Unlimited workhorse types (<c>MaxStock &lt; 0</c>)
+    /// are never blocked by supply cuts.
+    /// </summary>
+    public void SetAirfieldSupplyState(
+        int airfieldIndex,
+        double readinessPercent,
+        double replenishRateMultiplier,
+        int closedPadCount = 0,
+        bool? operationalOverride = null)
+    {
+        if (airfieldIndex < 0 || airfieldIndex >= _airfields.Length)
+        {
+            return;
+        }
+
+        double clampedReadiness = double.IsFinite(readinessPercent)
+            ? DeterministicMath.Clamp(readinessPercent, 0.0, 100.0)
+            : 0.0;
+        double clampedMult = double.IsFinite(replenishRateMultiplier)
+            ? DeterministicMath.Clamp(replenishRateMultiplier, 0.0, 4.0)
+            : 0.0;
+        double damageFraction = DeterministicMath.Clamp(1.0 - clampedReadiness / 100.0, 0.0, 1.0);
+
+        ref AirfieldRuntimeState state = ref _airfields[airfieldIndex];
+        state.DamageFraction = damageFraction;
+        state.Operational = operationalOverride ?? (clampedReadiness > 5.0);
+        state.ReplenishRateMultiplier = state.Operational ? clampedMult : 0.0;
+        state.ClosedPadCount = closedPadCount < 0 ? 0 : closedPadCount;
+    }
+
+    public void SetAirfieldSupplyState(
+        string airfieldId,
+        double readinessPercent,
+        double replenishRateMultiplier,
+        int closedPadCount = 0,
+        bool? operationalOverride = null) =>
+        SetAirfieldSupplyState(
+            _operation.FindAirfieldIndex(airfieldId),
+            readinessPercent,
+            replenishRateMultiplier,
+            closedPadCount,
+            operationalOverride);
+
+    /// <summary>
+    /// Replenishes up to <paramref name="deltaPerLimitedType"/> airframes into every finite scarce-plane
+    /// pool (<c>MaxStock &gt; 0</c>) at the airfield. Unlimited workhorse planes (<c>MaxStock &lt; 0</c>)
+    /// remain unlimited. Returns total airframes added across all finite slots.
+    /// </summary>
+    public int ReplenishScarcePlanes(int airfieldIndex, int deltaPerLimitedType)
+    {
+        if (airfieldIndex < 0 || airfieldIndex >= _airfields.Length || deltaPerLimitedType <= 0)
+        {
+            return 0;
+        }
+
+        ref readonly AirfieldRuntimeState af = ref _airfields[airfieldIndex];
+        int added = 0;
+        for (int i = 0; i < af.StockCount; i++)
+        {
+            ref PlaneStockSlot slot = ref _stocks[af.StockStartIndex + i];
+            if (slot.MaxStock <= 0 || slot.AvailableStock >= slot.MaxStock)
+            {
+                continue;
+            }
+
+            int before = slot.AvailableStock;
+            int next = before + deltaPerLimitedType;
+            slot.AvailableStock = next > slot.MaxStock ? slot.MaxStock : next;
+            added += slot.AvailableStock - before;
+            if (slot.AvailableStock >= slot.MaxStock)
+            {
+                slot.ReplenishAccumulator = 0.0;
+            }
+        }
+
+        return added;
+    }
+
+    public int ReplenishScarcePlanes(string airfieldId, int deltaPerLimitedType) =>
+        ReplenishScarcePlanes(_operation.FindAirfieldIndex(airfieldId), deltaPerLimitedType);
+
+    public bool HasScarcePlaneDeficit(int airfieldIndex)
+    {
+        if (airfieldIndex < 0 || airfieldIndex >= _airfields.Length)
+        {
+            return false;
+        }
+
+        ref readonly AirfieldRuntimeState af = ref _airfields[airfieldIndex];
+        for (int i = 0; i < af.StockCount; i++)
+        {
+            ref readonly PlaneStockSlot slot = ref _stocks[af.StockStartIndex + i];
+            if (slot.MaxStock > 0 && slot.AvailableStock < slot.MaxStock)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    public bool HasScarcePlaneDeficit(string airfieldId) =>
+        HasScarcePlaneDeficit(_operation.FindAirfieldIndex(airfieldId));
+
+    public bool SetPlaneStock(int airfieldIndex, int localPlaneIndex, int availableStock, double replenishAccumulator = 0.0)
+    {
+        if (airfieldIndex < 0 || airfieldIndex >= _airfields.Length)
+        {
+            return false;
+        }
+
+        ref readonly AirfieldRuntimeState af = ref _airfields[airfieldIndex];
+        if (localPlaneIndex < 0 || localPlaneIndex >= af.StockCount)
+        {
+            return false;
+        }
+
+        ref PlaneStockSlot slot = ref _stocks[af.StockStartIndex + localPlaneIndex];
+        if (slot.MaxStock <= 0)
+        {
+            return true;
+        }
+
+        int clamped = availableStock < 0 ? 0 : (availableStock > slot.MaxStock ? slot.MaxStock : availableStock);
+        slot.AvailableStock = clamped;
+        slot.ReplenishAccumulator = clamped >= slot.MaxStock || !double.IsFinite(replenishAccumulator) || replenishAccumulator < 0.0
+            ? 0.0
+            : replenishAccumulator;
+        return true;
+    }
+
+    public bool SetPlaneStock(string airfieldId, string aircraftId, int availableStock, double replenishAccumulator = 0.0)
+    {
+        int afIdx = _operation.FindAirfieldIndex(airfieldId);
+        if (afIdx < 0)
+        {
+            return false;
+        }
+
+        int localIdx = FindLocalPlaneIndex(_operation.Airfields[afIdx], aircraftId);
+        return localIdx >= 0 && SetPlaneStock(afIdx, localIdx, availableStock, replenishAccumulator);
+    }
 
     public byte GetAirfieldReadinessPercent(int airfieldIndex)
     {

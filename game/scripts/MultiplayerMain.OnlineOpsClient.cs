@@ -197,6 +197,7 @@ public sealed partial class MultiplayerMain : Node3D
         _client.SortieResultReceived += OnClientSortieResult;
         _client.GciVectorReceived += OnClientGciVector;
         _client.RosterUpdateReceived += OnClientRosterUpdate;
+        _client.LogisticsStateReceived += OnClientLogisticsState;
         EnsureClientAdminEventsWired();
 
         if (_client.LatestBriefing is { } br) OnClientMissionBriefing(br);
@@ -204,6 +205,7 @@ public sealed partial class MultiplayerMain : Node3D
         if (_client.LatestObjectives is { } ob) OnClientObjectiveUpdate(ob);
         if (_client.LatestRoster is { } ro) OnClientRosterUpdate(ro);
         if (_client.LatestGciVector is { } gci) OnClientGciVector(gci);
+        if (_client.LatestLogistics is { } lg) OnClientLogisticsState(lg);
     }
 
     private void TickOnlineOpsClient(double delta)
@@ -212,6 +214,7 @@ public sealed partial class MultiplayerMain : Node3D
         _client?.TickOnlineOps(delta);
         TickOnlineTrafficClient(delta);
         TickOnlineGciClient(delta);
+        TickOnlineLogisticsClient(delta);
 
         if (!_headlessClient)
         {
@@ -237,6 +240,7 @@ public sealed partial class MultiplayerMain : Node3D
         {
             ResetOnlineTrafficState();
             ClearOnlineGciAlerts();
+            ResetOnlineLogisticsState();
         }
 
         _activeOnlineOperationId = briefing.OperationId;
@@ -247,6 +251,7 @@ public sealed partial class MultiplayerMain : Node3D
 
         AirfieldCatalog catalog = ResolveCatalogForDate(briefing.MissionDate);
         _readyRoomPanel.UpdateBriefing(briefing, catalog);
+        _mpKneeboardPanel?.SetOnlineLogisticsOverlay(_client?.LatestLogistics, briefing.Airfields);
         if (_weatherPreset is not null)
         {
             _readyRoomPanel.SetWeatherPreset(_weatherPreset);
@@ -265,6 +270,7 @@ public sealed partial class MultiplayerMain : Node3D
         _readyRoomPanel?.UpdateFrontline(frontline);
         _mpKneeboardPanel?.SetOnlineOperationOverlay(
             frontline, _client?.LatestObjectives, _client?.ActiveSortieCoalition, _onlineGciAlerts);
+        OnClientFrontlineStateForLogistics(frontline);
     }
 
     private void OnClientObjectiveUpdate(OnlineObjectivePacket objectives)
@@ -318,6 +324,8 @@ public sealed partial class MultiplayerMain : Node3D
             RefreshOnlineKneeboardCatalog();
             _mpKneeboardPanel?.SetOnlineOperationOverlay(
                 _client?.LatestFrontline, _client?.LatestObjectives, _client?.ActiveSortieCoalition, _onlineGciAlerts);
+            _mpKneeboardPanel?.SetOnlineLogisticsOverlay(
+                _client?.LatestLogistics, _client?.LatestBriefing?.Airfields);
         }
     }
 
@@ -625,6 +633,7 @@ public sealed partial class MultiplayerMain : Node3D
         _readyRoomPanel.UpdateFrontline(director.BuildFrontlinePacket());
         _readyRoomPanel.UpdateObjectives(director.BuildObjectivePacket());
         _readyRoomPanel.UpdateRoster(director.BuildRosterPacket(), localPeerId: 101);
+        PopulateStandaloneLogisticsForScreenshot(op, director);
         _readyRoomPanel.SetWeatherPreset(preset);
         if (int.TryParse(ReadOption("--ready-room-tab"), out int tabIdx))
         {
