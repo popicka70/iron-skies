@@ -700,6 +700,10 @@ public sealed partial class AircraftVisual : Node3D
         if (leg.Node is not null)
         {
             leg.Node.Position = leg.RestPosition + new Vector3(pose.LegOffsetX, pose.LegOffsetY, 0.0f);
+            if (pose.LegYawDeg != 0.0f && leg.Node.Visible)
+            {
+                leg.Node.Basis = new Basis(Vector3.Up, Mathf.DegToRad(pose.LegYawDeg)) * leg.Node.Basis;
+            }
         }
 
         foreach (Node3D part in rig.LegParts)

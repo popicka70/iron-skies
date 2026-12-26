@@ -13,6 +13,9 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from vvs_refine import *  # noqa: E402,F403
+from gear_doors import (  # noqa: E402
+    Fold, fit_error, main_doors, near, rim_lid, skin_over, skin_tree, well_rows)
+from refine_yak1 import drop_islands, empty_at, split_off  # noqa: E402
 from build_yak9 import (  # noqa: E402
     CANOPY_ARMOUR_BOT_X, CANOPY_ARMOUR_BOT_Z, CANOPY_ARMOUR_TOP_X, CANOPY_ARMOUR_TOP_Z, CANOPY_SILL_Z_MID,
     CANOPY_WS_BOW_Y, CANOPY_WS_FOOT_Y, canopy_arch_points,
@@ -699,6 +702,47 @@ def tail_gear() -> None:
     move_empties({n: TAIL_SHIFT for n in names})
 
 
+# --- undercarriage that folds into the wells ------------------------------------------------------
+
+# The same numbers are in FleetExteriorKinematicsModel.ResolveGearKinematics("yak9").
+FOLD = Fold(pivot=(1.700, .600, -.430), deg=77.0, yaw_aft=16.0, out=-.150, up=.000, inner_deg=80.0)
+# Rim of the tail wheel bay on the starboard side: y, x, z.
+TAIL_RIM = ((-3.828, .073, -.315), (-3.90, .070, -.302), (-4.00, .065, -.291), (-4.10, .059, -.276), (-4.20, .054, -.262),
+            (-4.30, .049, -.250), (-4.34, .046, -.244), (-4.36, .034, -.242), (-4.38, .014, -.240))
+BRACE_PIVOT = Vector((1.110, .680, -.480))
+DOOR_SPLIT = .640
+
+
+def folding_gear() -> None:
+    """Doors that close flush, and separate nodes for inner door and side brace. The wells stay as they are."""
+    skin = skin_tree([obj(n) for n in ("ExteriorStatic", "FuselageFront", "FuselageCenter")])
+    middle = lambda x: .72 if x < 1.0 else .60 - .136 * (x - 1.1)
+    for side, s in (("L", -1), ("R", 1)):
+        flip = lambda v: Vector((s * v[0], v[1], v[2]))
+        wheel, leg = near([(s * x, y) for x, y in ((.335, .46), (.75, .34), (1.09, .55), (1.09, .90), (.75, 1.09), (.335, .98))], .012), near([(s * x, y) for x, y in ((.95, .44), (1.78, .38), (1.78, .64), (.95, .78))], .012)
+        x0, x1 = sorted((s * .26, s * 1.95))
+        z_at = skin_over(skin, (x0, x1, .22, 1.16), lambda x, y: wheel(x, y) or leg(x, y), (-.72, -.40))
+        rows = well_rows(skin, z_at, s, (.30, 1.80), 1.06, (.2, 1.2), middle)
+        door, inner, hinge = main_doors(s, FOLD, rows, z_at, DOOR_SPLIT)
+        print(f"[yak9] {side}: door {rows[0][0]:.3f}..{rows[-1][0]:.3f}, step to the skin {fit_error(skin, rows, z_at, 0) * 1e3:.1f} mm")
+
+        shift = flip(FOLD.pivot) - obj(f"GearMain{side}").matrix_world.translation
+        move_empties({f"GearAssembly{side}": shift, f"GearMain{side}": shift})
+        strut = f"GearStrutMesh{side}"
+        drop_islands(strut, lambda lo, hi, m, n: max(abs(lo.x), abs(hi.x)) < .70 or min(abs(lo.x), abs(hi.x)) > 1.745)
+        split_off(strut, f"GearBraceMesh{side}", f"GearBrace{side}", flip(BRACE_PIVOT), f"GearAssembly{side}",
+                  lambda lo, hi, m, n: min(abs(lo.x), abs(hi.x)) < 1.47 and max(abs(lo.x), abs(hi.x)) < 1.60 and lo.z > -.72)
+        replace_mesh(f"GearDoors{side}", door, "airframe", 6)
+        node = empty_at(f"GearInnerDoor{side}", hinge, f"GearAssembly{side}")
+        new_object(f"GearInnerDoorMesh{side}", inner, "airframe", node, tag=6)
+
+    at = obj("GearTail").matrix_world.translation.copy()
+    split_off("ExteriorStatic", "TailWheelDoors", "GearTailDoors", at, "GearTail",
+              lambda lo, hi, m, n: lo.y > -4.80 and hi.y < -4.15 and max(abs(lo.x), abs(hi.x)) < .13 and hi.z < .05)
+    lid = rim_lid(TAIL_RIM, lambda y: -.316 + (-3.828 - y) * .1385, 3.0, 2)
+    new_object("TailWheelDoorsClosed", lid, "airframe", empty_at("GearStowedTail", at, None), tag=6)
+
+
 # --- rudder and shading ---------------------------------------------------------------------------
 
 def rudder_tab() -> None:
@@ -825,6 +869,7 @@ def main() -> None:
     propeller_tips()
     main_gear()
     tail_gear()
+    folding_gear()
     rudder_tab()
     tail_lamp()
     hinge_noses()

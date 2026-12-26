@@ -22,6 +22,7 @@ from __future__ import annotations
 import argparse
 import math
 import os
+import shutil
 import subprocess
 import sys
 from contextlib import contextmanager
@@ -385,6 +386,25 @@ def render_shots(aircraft: str, spec: str) -> None:
         print(f"[vvs] shot {sc.render.filepath}")
 
 
+@contextmanager
+def doors_apart(painted: Sequence[bpy.types.Object]) -> Iterator[bool]:
+    """Undercarriage doors away from the airframe, for the occlusion bake: they are seen open and shut, and the
+    texture must not keep the shadow of one pose. Yields False when there are no such doors."""
+    doors = [o for o in painted if o.name.startswith(("GearDoors", "GearInnerDoor", "TailWheelDoors"))]
+    if not any(o.name.startswith("GearInnerDoor") for o in doors):
+        doors = []
+    rest = [o.matrix_world.copy() for o in doors]
+    for k, (o, m) in enumerate(zip(doors, rest)):
+        o.matrix_world = Matrix.Translation((0, 0, -10.0 * (k + 1))) @ m
+    bpy.context.view_layer.update()
+    try:
+        yield bool(doors)
+    finally:
+        for o, m in zip(doors, rest):
+            o.matrix_world = m
+        bpy.context.view_layer.update()
+
+
 def finish(aircraft: str, args: argparse.Namespace, size: int = 4096, ao_size: int = 2048,
            ao_samples: int = 20, prefix: str | None = None, cache_dir: str | None = None) -> None:
     prefix = prefix or aircraft
@@ -416,6 +436,11 @@ def finish(aircraft: str, args: argparse.Namespace, size: int = 4096, ao_size: i
     cache = cache_dir or os.path.join(SCRATCH, aircraft, "skin_bake")
     pack_shared_uv_atlas(painted, margin=0.0022)
     bake_buffers_and_ao(painted, cache, tex, prefix, size=size, ao_size=ao_size, ao_samples=ao_samples)
+    with doors_apart(painted) as apart:
+        if apart:
+            alone = os.path.join(cache, "doors_apart")
+            bake_buffers_and_ao(painted, alone, tex, prefix, size=64, ao_size=ao_size, ao_samples=ao_samples)
+            shutil.copyfile(os.path.join(alone, "ao_raw.png"), os.path.join(cache, "ao_raw.png"))
     skin = os.path.join(ROOT, "tools/blender", f"build_{aircraft}_skin.py")
     subprocess.check_call(["python3", skin, cache, tex])
     for img in bpy.data.images:
