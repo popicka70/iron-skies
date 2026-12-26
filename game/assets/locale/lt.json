@@ -67,6 +67,7 @@
     "mp.joining_title": "Jungiamasi prie serverio",
     "mp.starting_server": "Paleidžiamas serveris",
     "mp.connecting_to": "Jungiamasi prie {0}:{1}",
+    "mp.no_answer": "Nėra atsakymo iš {0}:{1}",
     "mp.waiting_for_spawn": "Prisijungta; laukiama atsiradimo...",
     "mp.password_prefix": "[SLAPT.] ",
     "mp.server_list_entry": "{0}{1}   {2}/{3}   {4}:{5}",

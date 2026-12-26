@@ -67,6 +67,7 @@
     "mp.joining_title": "Připojování k serveru",
     "mp.starting_server": "Spouštění serveru",
     "mp.connecting_to": "Připojování k {0}:{1}",
+    "mp.no_answer": "{0}:{1} neodpovídá",
     "mp.waiting_for_spawn": "Připojeno; čekání na nasazení...",
     "mp.password_prefix": "[HESLO] ",
     "mp.server_list_entry": "{0}{1}   {2}/{3}   {4}:{5}",

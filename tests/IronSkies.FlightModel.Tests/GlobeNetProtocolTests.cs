@@ -6,6 +6,28 @@ namespace IronSkies.FlightModel.Tests;
 public sealed class GlobeNetProtocolTests
 {
     [Fact]
+    public void ModeQueryIsNeverAValidJoin()
+    {
+        byte[] query = GlobeNetProtocol.EncodeModeQuery();
+        Assert.Equal(GlobeNetProtocol.EncodeJoin(0).Length, query.Length);
+        Assert.Equal(GlobeNetProtocol.TypeJoin, query[0]);
+        Assert.NotEqual(GlobeNetProtocol.Version, query[1]);
+        Assert.False(NetProtocol.TryDecodeJoinRequest(query, out _));
+    }
+
+    [Theory]
+    [InlineData(GlobeNetProtocol.WrongVersion, true, true)]
+    [InlineData(GlobeNetProtocol.RequiresFlat, true, false)]
+    [InlineData(GlobeNetProtocol.RequiresGlobe, false, false)]
+    [InlineData(NetProtocol.AuthFailWrongPassword, false, false)]
+    [InlineData(NetProtocol.AuthFailBanned, false, false)]
+    public void RefusalOfTheModeQueryTellsTheWorldFrame(byte reason, bool known, bool globe)
+    {
+        Assert.Equal(known, GlobeNetProtocol.TryReadServerMode(reason, out bool isGlobe));
+        Assert.Equal(globe, isGlobe);
+    }
+
+    [Fact]
     public void ReanchoredDeltaKeepsInheritedEcefPositionsAndRebasesCombat()
     {
         Vec3 anchor = GlobeNetProtocol.QuantizePosition(new Vec3(4_182_804.38, 12_345.12, 4_796_815.77));

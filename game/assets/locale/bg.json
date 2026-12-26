@@ -67,6 +67,7 @@
     "mp.joining_title": "Свързване със сървър",
     "mp.starting_server": "Стартиране на сървър",
     "mp.connecting_to": "Свързване към {0}:{1}",
+    "mp.no_answer": "Няма отговор от {0}:{1}",
     "mp.waiting_for_spawn": "Свързан; изчакване на поява...",
     "mp.password_prefix": "[ПАР] ",
     "mp.server_list_entry": "{0}{1}   {2}/{3}   {4}:{5}",

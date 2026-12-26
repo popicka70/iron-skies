@@ -67,6 +67,7 @@
     "mp.joining_title": "Pridruževanje strežniku",
     "mp.starting_server": "Zagon strežnika",
     "mp.connecting_to": "Povezovanje na {0}:{1}",
+    "mp.no_answer": "Ni odgovora od {0}:{1}",
     "mp.waiting_for_spawn": "Povezano; čakanje na pojav...",
     "mp.password_prefix": "[GESLO] ",
     "mp.server_list_entry": "{0}{1}   {2}/{3}   {4}:{5}",

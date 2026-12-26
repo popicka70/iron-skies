@@ -67,6 +67,7 @@
     "mp.joining_title": "Σύνδεση σε διακομιστή",
     "mp.starting_server": "Εκκίνηση διακομιστή",
     "mp.connecting_to": "Σύνδεση σε {0}:{1}",
+    "mp.no_answer": "Καμία απάντηση από {0}:{1}",
     "mp.waiting_for_spawn": "Συνδέθηκε· αναμονή εμφάνισης...",
     "mp.password_prefix": "[ΚΩΔ] ",
     "mp.server_list_entry": "{0}{1}   {2}/{3}   {4}:{5}",

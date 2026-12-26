@@ -10,6 +10,9 @@ public static class LaunchConfig
     public static string Address { get; set; } = "127.0.0.1";
     public static int Port { get; set; } = DefaultPort;
     public static string Password { get; set; } = "";
+
+    /// <summary>World frame of the server that the launcher joins; null = the <c>--globe</c> flag decides.</summary>
+    public static bool? ServerGlobe { get; set; }
     public static string Mission { get; set; } = "";
     public static string MissionId { get; set; } = "";
     public static string Scenario { get; set; } = SingleMissionScenarioModel.DefaultKey;
@@ -48,6 +51,7 @@ public static class LaunchConfig
         Address = "127.0.0.1";
         Port = DefaultPort;
         Password = "";
+        ServerGlobe = null;
         Mission = "";
         MissionId = "";
         Scenario = SingleMissionScenarioModel.DefaultKey;

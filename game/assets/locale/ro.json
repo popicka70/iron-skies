@@ -67,6 +67,7 @@
     "mp.joining_title": "Conectare la server",
     "mp.starting_server": "Pornirea serverului",
     "mp.connecting_to": "Conectare la {0}:{1}",
+    "mp.no_answer": "Niciun răspuns de la {0}:{1}",
     "mp.waiting_for_spawn": "Conectat; se așteaptă apariția...",
     "mp.password_prefix": "[PAR] ",
     "mp.server_list_entry": "{0}{1}   {2}/{3}   {4}:{5}",
