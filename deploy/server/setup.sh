@@ -139,12 +139,19 @@ configure_env() {
         ;;
     esac
   else
-    # Preserve existing .env settings; append any new OIDC keys missing from older installs.
+    # Preserve existing .env settings; append any new OIDC/operation keys missing from older installs.
     ensure_setting_present IRON_SKIES_AUTH ""
     ensure_setting_present IRON_SKIES_OIDC_CLIENT_ID ""
     ensure_setting_present IRON_SKIES_OIDC_ISSUER ""
     ensure_setting_present IRON_SKIES_OWNER ""
     ensure_setting_present IRON_SKIES_DATA_DIR "./data"
+    ensure_setting_present IRON_SKIES_OPERATION ""
+    ensure_setting_present IRON_SKIES_OPERATION_PLAYLIST ""
+    ensure_setting_present IRON_SKIES_OPERATIONS_DIR ""
+    ensure_setting_present IRON_SKIES_CAMPAIGN_MODE "rotating"
+    ensure_setting_present IRON_SKIES_CAMPAIGN_DB "/data/campaign.db"
+    ensure_setting_present IRON_SKIES_LOGBOOK_DB "/data/pilot-logbook.db"
+    ensure_setting_present IRON_SKIES_TRAFFIC_DENSITY ""
   fi
 
   chmod 600 "$env_file"
