@@ -46,7 +46,7 @@ Documentation is organized into four layers (`L0 -> L3`) by abstraction depth an
 | [`RELEASE-NOTES-1.2.md`](RELEASE-NOTES-1.2.md) | Version 1.2 release notes and verification summary. |
 | [`RELEASE-NOTES-1.1.md`](RELEASE-NOTES-1.1.md) | Version 1.1 release notes and verification summary. |
 | [`RELEASE-NOTES-1.0.md`](RELEASE-NOTES-1.0.md) | Version 1.0 release notes and verification summary. |
-| [`dedicated-server.md`](dedicated-server.md) | Server package, ports, Docker. |
+| [`dedicated-server.md`](dedicated-server.md) | Server package, ports, VPS deployment, host size, Docker. |
 | [`multiplayer.md`](multiplayer.md) | Netcode, protocol, load tests. |
 | [`missions.md`](missions.md) | Mission content and scripting. |
 | [`weather-presets.md`](weather-presets.md) | Continental weather-map JSON schema, drop-in paths, launcher & multiplayer sync. |
