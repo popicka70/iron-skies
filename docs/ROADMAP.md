@@ -150,6 +150,8 @@ popping in normal flight; an external art review calls it "convincing".
 - [x] Launcher (Single Player / Host & Play / Join) and executable CLI dispatch
 - [x] Docker image and dedicated-server deployment workflow
 - [x] VPS setup script, unprivileged container with external world packs, measured host size (`deploy/server/`)
+- [ ] Invite links, player keys and server management in the game instead of one shared password
+      ([ADR-0061](adr/0061-server-access-with-invites-and-player-keys.md), on hold: the owner wants a simpler design first; the password stays)
 - [ ] Leave client textures out of the server package (about 23 MB of 141 MB: splash, forest atlases, terrain detail)
 - [ ] Rare C# exception `Handle is not initialized` in `WheelContactShadows.ComputeSubtreeAabb` (`MeshInstance3D.Mesh`) while a
       remote aircraft is built: seen once in 16 headless clients of 1.3.2 with the primitive fallback model; the client went on
