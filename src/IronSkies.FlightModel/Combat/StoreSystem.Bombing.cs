@@ -356,4 +356,82 @@ public sealed partial class StoreSystem
 
         return false;
     }
+
+    private void ReleaseRockets(ReleaseMode mode, Quat orientation, Vec3 position, Vec3 velocity, ICombatFrame? frame)
+    {
+        if (mode == ReleaseMode.Salvo)
+        {
+            for (int i = 0; i < _stations.Count; i++)
+            {
+                Station s = _stations[i];
+                if (!s.Store.IsRocket || !CanReleaseStation(s))
+                {
+                    continue;
+                }
+
+                while (s.Remaining > 0)
+                {
+                    Spawn(s, orientation, position, velocity, frame);
+                    s.Remaining--;
+                }
+            }
+
+            return;
+        }
+
+        if (mode == ReleaseMode.Pairs)
+        {
+            // Prefer one port + one starboard rocket so underwing rocket pairs launch symmetrically.
+            Station? left = null;
+            Station? right = null;
+            for (int i = 0; i < _stations.Count; i++)
+            {
+                Station s = _stations[i];
+                if (s.Remaining <= 0 || !s.Store.IsRocket || !CanReleaseStation(s))
+                {
+                    continue;
+                }
+
+                if (left is null && s.PositionBody.Y < -0.05)
+                {
+                    left = s;
+                }
+                else if (right is null && s.PositionBody.Y > 0.05)
+                {
+                    right = s;
+                }
+
+                if (left is not null && right is not null)
+                {
+                    break;
+                }
+            }
+
+            if (left is not null && right is not null)
+            {
+                Spawn(left, orientation, position, velocity, frame);
+                left.Remaining--;
+                Spawn(right, orientation, position, velocity, frame);
+                right.Remaining--;
+                return;
+            }
+        }
+
+        int toRelease = mode == ReleaseMode.Pairs ? 2 : 1;
+        for (int i = 0; i < _stations.Count && toRelease > 0; i++)
+        {
+            Station s = _stations[i];
+            if (!s.Store.IsRocket || !CanReleaseStation(s))
+            {
+                continue;
+            }
+
+            while (s.Remaining > 0 && toRelease > 0)
+            {
+                Spawn(s, orientation, position, velocity, frame);
+                s.Remaining--;
+                toRelease--;
+            }
+        }
+    }
 }

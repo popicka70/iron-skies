@@ -330,10 +330,17 @@ for expected_token in (
 ):
     must(expected_token in restored_state, f"Run 2 restored-state missing '{expected_token}'", restored_state)
 
-# Run 2 wire broadcast + captured airfield ownership verified by fresh clients!
+# Run 2 wire broadcast + client packet 53 decode + captured airfield ownership verified by fresh clients!
 must(
     re.search(r"\[online-logistics\] sent peer=\d+ mode=dynamic cycle=2 date=1944-06-21 airfields=10 links=8 sectors=6", srv2),
     "Run 2 did not broadcast TypeLogisticsState (53) with cycle=2 date=1944-06-21 to client", srv2,
+)
+must(
+    re.search(
+        r"\[online-logistics-client\] mode=dynamic cycle=2 date=1944-06-21 links=8 airfields=10 droppable=\d+ chutes=\d+",
+        cli2_allies,
+    ),
+    "Run 2 Allied client did not decode TypeLogisticsState (53) into [online-logistics-client]", cli2_allies,
 )
 must(
     "[online-client] briefing op=normandy-breakout-1944" in cli2_allies

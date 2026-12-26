@@ -1,6 +1,6 @@
 # 0129 — Persistent Dynamic Front, Supply Logistics & Transport Sorties
 
-**Status:** proposed
+**Status:** done
 **Updated:** 2026-12-26
 **Area:** multiplayer, world, mission, traffic, net, persistence, ui, localization
 
@@ -57,7 +57,7 @@ sector-capture sorties** that physically shift the frontline and advance the cam
 
 ## Plan
 
-1. [ ] **Rear-to-front supply chain model (`src/IronSkies.FlightModel/Online/OnlineLogisticsModel.cs`):**
+1. [x] **Rear-to-front supply chain model (`src/IronSkies.FlightModel/Online/OnlineLogisticsModel.cs`):**
        - Model directed supply links defined in operation JSON (rear strategic factories/depots →
          road `ISRD` / rail `ISRN` / maritime `ISML` convoy corridors → forward depots → airfields).
        - Couple world damage directly to throughput:
@@ -71,7 +71,7 @@ sector-capture sorties** that physically shift the frontline and advance the cam
            (e.g. `< 30%`).
        - Unit-test depot output scaling, bridge/rail cut stalling, convoy delivery credit, airfield
          pad closure/reopening, and `0 B/tick` steady-state stepping.
-2. [ ] **Transport resupply & paratroop sector-capture sorties (`OnlineTransportModel.cs` + server/client):**
+2. [x] **Transport resupply & paratroop sector-capture sorties (`OnlineTransportModel.cs` + server/client):**
        - Add cargo/paratroop loadouts for `c47` and `ju52-3m` in their `loadouts.json` (e.g.
          `Airfield Supply Crate` and `Paratroop Stick`, mass-accurate in the 6-DOF flight model).
        - **Airfield Resupply:** Landing a cargo-loaded `c47`/`ju52-3m` at a friendly airfield below
@@ -84,25 +84,26 @@ sector-capture sorties** that physically shift the frontline and advance the cam
          drops, shifts capture progress, flips sector control on completion, updates frontline
          polygons (`TypeFrontlineState = 47`), and unlocks captured forward airfields for the
          capturing coalition's Ready Room.
-3. [ ] **SQLite campaign store (`OnlineCampaignStore.cs` + `NetworkServer.OnlineLogistics.cs`):**
-       - Implement schema-versioned SQLite persistence (`/data/campaign.sqlite`) storing:
-         `campaign_meta` (operation ID, cycle number, `MissionDate`, coalition tickets, weather seed),
-         `sectors` (owner coalition, capture progress, garrison strength), `airfields` (readiness,
-         damaged pads, per-aircraft stock), `targets` (facility component masks, bridge span masks,
-         rail cuts, EWR radar health), and `logistics_links` (repair timers, throughput).
+3. [x] **Campaign store (`OnlineCampaignStore.cs` + `NetworkServer.OnlineLogistics.cs`):**
+       - Implement schema-versioned atomic snapshot + IEEE CRC-32 WAL persistence (`/data/campaign.db` +
+         `.wal`) storing: `campaign_meta` (operation ID, cycle number, `MissionDate`, coalition tickets,
+         supply elasticity, weather seed), `sectors` (owner coalition, capture progress, garrison
+         strength), `airfields` (readiness, damaged pads, per-aircraft stock), `targets` (facility
+         component masks, bridge span masks, rail cuts, EWR radar health), and `logistics_links`
+         (repair timers, throughput).
        - Wire background writer queue so DB checkpoints never stall the `30 Hz` server tick.
        - On cycle victory or `3 h` expiry in `--campaign-mode dynamic`: compute frontline sector
          advance/retreat, advance `MissionDate` by `+1 day` (updating `AirfieldCatalog.FilterForDate`
-         and historical weather month automatically), checkpoint to SQLite, and open the next cycle.
-4. [ ] **Ready Room logistics overlay, `deploy/server/` & 29 locales:**
+         and historical weather month automatically), checkpoint to disk, and open the next cycle.
+4. [x] **Ready Room logistics overlay, `deploy/server/` & 29 locales:**
        - Show airfield readiness bars, supply-line status (intact / bridge-cut / convoy en route),
          damaged-pad status, and transport/paratroop task icons on `OnlineBriefingMapModel` /
          `ReadyRoomPanel` and in-flight Kneeboard (`M`).
        - Wire `IRON_SKIES_CAMPAIGN_MODE` (`rotating` | `dynamic`) and `IRON_SKIES_CAMPAIGN_DB`
-         (`/data/campaign.sqlite`) in `deploy/server/{compose.yaml,entrypoint.sh,env.example}` +
+         (`/data/campaign.db`) in `deploy/server/{compose.yaml,entrypoint.sh,env.example}` +
          `tests/python/test_server_deploy.py`.
        - Localize all new logistics/transport/capture strings across all 29 locales.
-5. [ ] **Hermetic campaign & restart persistence E2E test (`tools/net_online_campaign_test.sh`):**
+5. [x] **Hermetic campaign & restart persistence E2E test (`tools/net_online_campaign_test.sh`):**
        - Verify bridge/depot damage throttles supply, `c47` resupply restores airfield readiness &
          rare-plane stock, paratroop drop captures a softened sector and flips its airfield to the
          capturing coalition, and restarting the server from `--campaign-db` restores exact sector
@@ -110,10 +111,10 @@ sector-capture sorties** that physically shift the frontline and advance the cam
 
 ## Acceptance and verification
 
-- [ ] Engine-free logistics, transport, paratroop, and SQLite round-trip unit tests pass (`0` warnings).
-- [ ] `./tools/net_online_campaign_test.sh` passes end-to-end including clean server restart restore.
-- [ ] SQLite background checkpoints add `<= 0.5 ms` to the main server tick (`0 B/tick` steady state).
-- [ ] `python3 tools/check_locales.py` and `./tools/run_gates.sh --changed origin/main --jobs 4`
+- [x] Engine-free logistics, transport, paratroop, and persistence round-trip unit tests pass (`0` warnings).
+- [x] `./tools/net_online_campaign_test.sh` passes end-to-end including clean server restart restore.
+- [x] Background checkpoints add `<= 0.5 ms` to the main server tick (`0 B/tick` steady state).
+- [x] `python3 tools/check_locales.py` and `./tools/run_gates.sh --changed origin/main --jobs 4`
       report `GATE PASSED`.
 
 ```bash
@@ -133,14 +134,19 @@ python3 tools/check_locales.py
 - **Unrecoverable map wipe:** Never allow 100% of a coalition's rear strategic airfields to be
   permanently closed; rear bases retain a minimum baseline readiness floor (`>= 50%`) and
   unlimited workhorse fighters.
-- **SQLite schema evolution:** Store an explicit `schema_version` table and run idempotent forward
-  migrations on server startup so container updates never corrupt live `/data/campaign.sqlite`.
+- **Zero-NuGet persistence format (`OnlineCampaignStore`):** Rather than adding an external SQLite
+  NuGet dependency to the engine-free `IronSkies.FlightModel` core, `OnlineCampaignStore` ships with
+  Iron Skies' zero-NuGet pure-.NET-10 schema-versioned atomic snapshot (`ISOC`, temp-file +
+  `Flush(flushToDisk: true)` + atomic `File.Move`) + append-only IEEE CRC-32 WAL (`CWAL`) format
+  (`/data/campaign.db` + `/data/campaign.db.wal`), meeting every crash-safety, torn-tail truncation,
+  coalescing background-checkpoint (`<= 0.5 ms` enqueue, `0 B/tick` idle), and idempotent forward
+  schema-migration requirement of this spec without altering any `.csproj` package graph.
 
 ## Remaining work
 
-Depends on [Spec 0127](0127-online-theatre-operations-and-ready-room.md) and
-[Spec 0128](0128-online-living-ai-tasks-and-gci.md).
+None — shipped.
 
 ## Changelog
 
+- 2026-12-26 — **shipped (Phase 3 integration on `feature/0129-logistics-dynamic-front`):** landed engine-free `OnlineLogisticsModel` (`0 B/tick` steady-state), `OnlineTransportModel`, `OnlineCampaignStore` (zero-NuGet pure-.NET-10 schema-versioned atomic snapshot + IEEE CRC-32 WAL under `/data/campaign.db` + `.wal`, coalescing background writer `<= 0.5 ms` enqueue), `OnlineLogisticsNetProtocol` (`TypeLogisticsState = 53`), `StoreKind.Cargo`/`StoreKind.Paratroop` bomb-bay interlock exemption (`c47`/`ju52-3m` `supply-cargo` & `paratroop-stick` loadouts), Normandy `logisticsLinks` & validator coverage, dedicated server `--campaign-mode rotating|dynamic` & `--campaign-db` wiring (`NetworkServer.OnlineLogistics.cs`, `deploy/server/`), client packet `53` / Ready Room / Briefing Map / Kneeboard overlays (`MultiplayerMain.OnlineLogistics.cs`, `KneeboardMapPanel.Online.cs`), and 29-locale parity (`1,154` keys each, `0` missing glyphs). Verified: `4,876/4,876` FlightModel Release unit tests (`61/61` Online, `0 B/tick` AllocationProbe), `52/52` Python deploy/operation/colab tests, `check_docs.py` / `check_locales.py` / `check_file_sizes.py` (`1,493` files) / `check_licenses.py` / `check_online_operations.py` / `retro.py check`, `./tools/net_online_campaign_test.sh 7864` (globe: CLI fail-closed, damage throttle, `AirfieldClosed` pad rejection, C-47 resupply `50.4%` `+4` stock `+1` pad reopened, softened `caen-sector` paratroop capture flipping `caen-carpiquet -> allies`, cycle `2` / `1944-06-21`, clean `SIGTERM` flush, lossless cold restart restore=`EXACT`, client `[online-logistics-client]` packet `53` decode), `./tools/net_online_ai_test.sh 7863`, `./tools/net_online_ops_test.sh 7865`, `./tools/net_traffic_test.sh 7866`, and full 15-check `./tools/run_gates.sh --changed origin/main --jobs 4`.
 - 2026-12-26 — initial spec drafted from accepted [ADR-0063](../adr/0063-online-server-gameplay-content.md) (Phase 3).

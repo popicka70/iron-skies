@@ -293,7 +293,7 @@ public sealed partial class NetworkServer
         if (peerCol < 0 || _onlineDirector.Planeset.GetAirfieldCoalitionIndex(afIdx) != peerCol) return false;
 
         ref readonly AirfieldLogisticsState af = ref _onlineLogistics.Airfields[afIdx];
-        if (af.ReadinessPercent >= OnlineLogisticsModel.PadClosureThresholdPercent) return false;
+        if (af.ClosedPadCount <= 0) return false;
 
         if (af.ClosedPadCount >= af.TotalPadCount && af.TotalPadCount > 0)
         {
