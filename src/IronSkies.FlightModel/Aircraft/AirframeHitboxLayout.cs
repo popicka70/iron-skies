@@ -20,17 +20,27 @@ public readonly record struct DamagePartVolume(
 /// <summary>
 /// Multi-layer structural &amp; internal-system hitbox layout for an aircraft (ADR-0017 §2, ADR-0020).
 /// Built once from <see cref="AircraftDefinition"/> geometry; the aircraft's optional <c>damage.json</c>
-/// (<see cref="AircraftDefinition.DamageVolumes"/>) replaces the generic position, size or strength of a part.
+/// (<see cref="AircraftDefinition.DamageVolumes"/>) replaces the generic position, size or strength of a part and can
+/// give a part several volumes, for example twin fins. The volumes of one part stand next to each other, and together
+/// they are one part: one strength, damaged once by a round (<c>BallisticHitResolver</c>).
 /// </summary>
 public sealed class AirframeHitboxLayout
 {
     public DamagePartVolume[] Volumes { get; }
+
+    /// <summary>
+    /// One entry per part at its generic station: where the mass of a lost part is taken from. <c>damage.json</c> only
+    /// says where a round hits, so it cannot change the flight of the aircraft.
+    /// </summary>
+    public DamagePartVolume[] MassParts { get; }
+
     public double BoundingRadiusM { get; }
 
-    public AirframeHitboxLayout(DamagePartVolume[] volumes, double boundingRadiusM)
+    public AirframeHitboxLayout(DamagePartVolume[] volumes, double boundingRadiusM, DamagePartVolume[]? massParts = null)
     {
         Volumes = volumes;
         BoundingRadiusM = boundingRadiusM;
+        MassParts = massParts ?? volumes;
     }
 
     public static AirframeHitboxLayout FromDefinition(AircraftDefinition d)
@@ -144,6 +154,7 @@ public sealed class AirframeHitboxLayout
             new Vec3(0.15, innerMidY, 0.05), new Vec3(0.45, innerHalfY * 0.65, wingThick * 0.8),
             1.2, 40.0 * hpScale, IsSpar: false, SelfSealing: selfSealing, MassFraction: 0.0, LiftShare: 0.0, StabilityShare: 0.0));
 
+        DamagePartVolume[] massParts = list.ToArray();
         ApplyOverrides(list, d.DamageVolumes);
 
         double maxRadiusSq = 0.0;
@@ -159,7 +170,7 @@ public sealed class AirframeHitboxLayout
             }
         }
 
-        return new AirframeHitboxLayout(list.ToArray(), DeterministicMath.Sqrt(maxRadiusSq) + 0.5);
+        return new AirframeHitboxLayout(list.ToArray(), DeterministicMath.Sqrt(maxRadiusSq) + 0.5, massParts);
     }
 
     /// <summary>Reads the text of a <c>damage.json</c>. Fails on an unknown part or a volume without size.</summary>
@@ -216,16 +227,25 @@ public sealed class AirframeHitboxLayout
             return;
         }
 
-        foreach (DamageVolumeOverride ov in overrides)
+        for (int k = 0; k < overrides.Length; k++)
         {
-            int index = volumes.FindIndex(v => v.PartId == ov.PartId);
+            DamageVolumeOverride ov = overrides[k];
+            int index = volumes.FindLastIndex(v => v.PartId == ov.PartId);
             if (index < 0)
             {
                 throw new InvalidDataException($"damage.json: this aircraft has no {ov.PartId}");
             }
 
+            // The first row replaces the generic box. Each further row is one more piece of the same part, right behind
+            // it, so the parts stay in their order.
+            bool first = Array.FindIndex(overrides, o => o.PartId == ov.PartId) == k;
+            if (!first && (ov.CenterBody is null || ov.HalfExtentsBody is null))
+            {
+                throw new InvalidDataException($"damage.json: a further {ov.PartId} volume needs center and halfExtents");
+            }
+
             DamagePartVolume existing = volumes[index];
-            volumes[index] = existing with
+            DamagePartVolume measured = existing with
             {
                 CenterBody = ov.CenterBody ?? existing.CenterBody,
                 HalfExtentsBody = ov.HalfExtentsBody ?? existing.HalfExtentsBody,
@@ -233,6 +253,14 @@ public sealed class AirframeHitboxLayout
                 StructuralHp = ov.StructuralHp ?? existing.StructuralHp,
                 SelfSealing = ov.SelfSealing ?? existing.SelfSealing,
             };
+            if (first)
+            {
+                volumes[index] = measured;
+            }
+            else
+            {
+                volumes.Insert(index + 1, measured);
+            }
         }
     }
 }

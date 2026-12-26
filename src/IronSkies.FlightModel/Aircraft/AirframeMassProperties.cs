@@ -22,7 +22,7 @@ internal sealed class AirframeMassProperties
     public AirframeMassProperties(AircraftDefinition definition, AirframeHitboxLayout layout)
     {
         _emptyMassKg = definition.EmptyMassKg;
-        _volumes = layout.Volumes;
+        _volumes = layout.MassParts;
         _baseDiagX = definition.IxxKgM2;
         _baseDiagY = definition.IyyKgM2;
         _baseDiagZ = definition.IzzKgM2;

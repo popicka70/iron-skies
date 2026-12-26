@@ -12,7 +12,8 @@ namespace IronSkies.Game;
 /// </summary>
 public static class AirframeDamageVisualModel
 {
-    public const int MaxBreakStubs = 8;
+    /// <summary>One per part of <see cref="StubParts"/>, then room for the second fin, tail boom or wing of a biplane.</summary>
+    public const int MaxBreakStubs = 12;
     public const float RemoteBurningFallbackIntensity = 0.65f;
 
     public readonly record struct Vec3F(float X, float Y, float Z);
@@ -79,12 +80,12 @@ public static class AirframeDamageVisualModel
         DamagePartVolume[] vols = layout.Volumes;
         bool hasFuseCenter = TryFindVolume(vols, AirframePartId.FuselageCenter, out DamagePartVolume fuseCenter);
         bool hasFuseRear = TryFindVolume(vols, AirframePartId.FuselageRear, out DamagePartVolume fuseRear);
-        bool hasInnerL = TryFindVolume(vols, AirframePartId.WingInnerL, out DamagePartVolume innerL);
-        bool hasInnerR = TryFindVolume(vols, AirframePartId.WingInnerR, out DamagePartVolume innerR);
-        bool hasOuterL = TryFindVolume(vols, AirframePartId.WingOuterL, out DamagePartVolume outerL);
-        bool hasOuterR = TryFindVolume(vols, AirframePartId.WingOuterR, out DamagePartVolume outerR);
-        bool hasTpL = TryFindVolume(vols, AirframePartId.TailplaneL, out DamagePartVolume tpL);
-        bool hasTpR = TryFindVolume(vols, AirframePartId.TailplaneR, out DamagePartVolume tpR);
+        bool hasInnerL = TryFindPanel(vols, AirframePartId.WingInnerL, out DamagePartVolume innerL);
+        bool hasInnerR = TryFindPanel(vols, AirframePartId.WingInnerR, out DamagePartVolume innerR);
+        bool hasOuterL = TryFindPanel(vols, AirframePartId.WingOuterL, out DamagePartVolume outerL);
+        bool hasOuterR = TryFindPanel(vols, AirframePartId.WingOuterR, out DamagePartVolume outerR);
+        bool hasTpL = TryFindPanel(vols, AirframePartId.TailplaneL, out DamagePartVolume tpL);
+        bool hasTpR = TryFindPanel(vols, AirframePartId.TailplaneR, out DamagePartVolume tpR);
         bool hasFin = TryFindVolume(vols, AirframePartId.Fin, out DamagePartVolume fin);
 
         float fuseRadius = hasFuseCenter ? MathF.Max(0.30f, (float)fuseCenter.HalfExtentsBody.Y) : 0.50f;
@@ -145,7 +146,8 @@ public static class AirframeDamageVisualModel
         if (hasTpR || hasTpL)
         {
             DamagePartVolume tp = hasTpR ? tpR : tpL;
-            tpTopY = (float)(-tp.CenterBody.Z + tp.HalfExtentsBody.Z);
+            TryFindVolume(vols, tp.PartId, out DamagePartVolume tpRoot); // dihedral lifts the outer pieces
+            tpTopY = (float)(-tpRoot.CenterBody.Z + tpRoot.HalfExtentsBody.Z);
             tpHalfSpan = (float)(DeterministicMath.Abs(tp.CenterBody.Y) + tp.HalfExtentsBody.Y);
         }
         float finY = tpTopY, finHeight = 1.2f;
@@ -173,21 +175,40 @@ public static class AirframeDamageVisualModel
         Span<BreakStubSpec> dest, uint detachedMask, in FractureBounds bounds, AirframeHitboxLayout layout)
     {
         DamagePartVolume[] vols = layout.Volumes;
-        int count = Math.Min(dest.Length, StubParts.Length);
+        int count = Math.Min(dest.Length, MaxBreakStubs);
         float tailRootX = ComputeTailRootX(in bounds);
+        int nextPart = 0;
 
         for (int i = 0; i < count; i++)
         {
-            AirframePartId part = StubParts[i];
-            bool exposed = IsPartBitSet(detachedMask, part) && !IsParentStructureDetached(detachedMask, part);
-            TryFindVolume(vols, part, out DamagePartVolume vol);
+            AirframePartId part;
+            DamagePartVolume vol = default;
+            if (i < StubParts.Length)
+            {
+                part = StubParts[i];
+                TryFindVolume(vols, part, out vol);
+            }
+            else
+            {
+                while (nextPart < StubParts.Length && !TryFindSecondBody(vols, StubParts[nextPart], out vol)) nextPart++;
+                part = nextPart < StubParts.Length ? StubParts[nextPart++] : AirframePartId.Fin;
+            }
+
+            bool exposed = IsPartBitSet(detachedMask, part) && !IsParentStructureDetached(detachedMask, part)
+                && vol.HalfExtentsBody.X > 0.05; // a part the type does not have is a grain inside the body
             Vec3F c = BodyToGodot(vol.CenterBody);
+            float side = MathF.Abs(c.X) > 0.8f ? c.X : 0.0f; // twin fins and tail booms
+            if (part == AirframePartId.Fin && side != 0.0f)
+            {
+                // A fin on the end of a tailplane goes with it.
+                exposed &= !IsPartBitSet(detachedMask, side < 0.0f ? AirframePartId.TailplaneL : AirframePartId.TailplaneR);
+            }
             float chord = MathF.Max(0.40f, (float)(vol.HalfExtentsBody.X * 1.30));
             float thick = MathF.Max(0.10f, (float)(vol.HalfExtentsBody.Z * 1.70));
 
             dest[i] = part switch
             {
-                AirframePartId.FuselageRear => new BreakStubSpec(part, new Vec3F(0.0f, c.Y, bounds.TailCutZY.X),
+                AirframePartId.FuselageRear => new BreakStubSpec(part, new Vec3F(side, c.Y, bounds.TailCutZY.X),
                     new Vec3F(MathF.Max(0.45f, (float)(vol.HalfExtentsBody.Y * 1.85)), MathF.Max(0.45f, (float)(vol.HalfExtentsBody.Z * 1.85)), 0.18f), exposed, StubNormalAxis.PosZ),
                 AirframePartId.WingInnerL => new BreakStubSpec(part, new Vec3F(bounds.WingCutX.X, c.Y, c.Z), new Vec3F(0.14f, thick, chord), exposed, StubNormalAxis.NegX),
                 AirframePartId.WingOuterL => new BreakStubSpec(part, new Vec3F(bounds.WingCutX.Y, c.Y, c.Z), new Vec3F(0.12f, thick, chord), exposed, StubNormalAxis.NegX),
@@ -195,7 +216,7 @@ public static class AirframeDamageVisualModel
                 AirframePartId.WingOuterR => new BreakStubSpec(part, new Vec3F(bounds.WingCutX.W, c.Y, c.Z), new Vec3F(0.12f, thick, chord), exposed, StubNormalAxis.PosX),
                 AirframePartId.TailplaneL => new BreakStubSpec(part, new Vec3F(-tailRootX, c.Y, c.Z), new Vec3F(0.10f, MathF.Max(0.08f, thick), MathF.Max(0.35f, chord)), exposed, StubNormalAxis.NegX),
                 AirframePartId.TailplaneR => new BreakStubSpec(part, new Vec3F(tailRootX, c.Y, c.Z), new Vec3F(0.10f, MathF.Max(0.08f, thick), MathF.Max(0.35f, chord)), exposed, StubNormalAxis.PosX),
-                _ => new BreakStubSpec(AirframePartId.Fin, new Vec3F(0.0f, bounds.TailCutZY.Z, c.Z),
+                _ => new BreakStubSpec(AirframePartId.Fin, new Vec3F(side, bounds.TailCutZY.Z, c.Z),
                     new Vec3F(MathF.Max(0.08f, (float)(vol.HalfExtentsBody.Y * 1.60)), 0.10f, MathF.Max(0.40f, chord)), exposed, StubNormalAxis.PosY),
             };
         }
@@ -422,6 +443,43 @@ public static class AirframeDamageVisualModel
         }
         found = default;
         return false;
+    }
+
+    /// <summary>The first volume of a part and all that touch it, as one box: a panel measured in pieces along the span.</summary>
+    private static bool TryFindPanel(DamagePartVolume[] volumes, AirframePartId part, out DamagePartVolume found)
+    {
+        if (!TryFindVolume(volumes, part, out found)) return false;
+        for (int i = 0; i < volumes.Length; i++)
+        {
+            ref readonly DamagePartVolume v = ref volumes[i];
+            if (v.PartId != part || !Touches(in found, in v)) continue;
+            Vec3 a = found.CenterBody - found.HalfExtentsBody, b = v.CenterBody - v.HalfExtentsBody;
+            Vec3 c = found.CenterBody + found.HalfExtentsBody, d = v.CenterBody + v.HalfExtentsBody;
+            Vec3 low = new(DeterministicMath.Min(a.X, b.X), DeterministicMath.Min(a.Y, b.Y), DeterministicMath.Min(a.Z, b.Z));
+            Vec3 high = new(DeterministicMath.Max(c.X, d.X), DeterministicMath.Max(c.Y, d.Y), DeterministicMath.Max(c.Z, d.Z));
+            found = found with { CenterBody = (low + high) * 0.5, HalfExtentsBody = (high - low) * 0.5 };
+        }
+        return true;
+    }
+
+    /// <summary>The first volume of a part that stands apart from the others: the second fin, boom or wing.</summary>
+    private static bool TryFindSecondBody(DamagePartVolume[] volumes, AirframePartId part, out DamagePartVolume found)
+    {
+        found = default;
+        if (!TryFindPanel(volumes, part, out DamagePartVolume panel)) return false;
+        for (int i = 0; i < volumes.Length; i++)
+        {
+            if (volumes[i].PartId == part && !Touches(in panel, in volumes[i])) { found = volumes[i]; return true; }
+        }
+        return false;
+    }
+
+    private static bool Touches(in DamagePartVolume a, in DamagePartVolume b)
+    {
+        const double Gap = 0.10;
+        Vec3 d = a.CenterBody - b.CenterBody, reach = a.HalfExtentsBody + b.HalfExtentsBody;
+        return DeterministicMath.Abs(d.X) <= reach.X + Gap && DeterministicMath.Abs(d.Y) <= reach.Y + Gap
+            && DeterministicMath.Abs(d.Z) <= reach.Z + Gap;
     }
 
     private static bool IsEnginePart(AirframePartId part) =>
