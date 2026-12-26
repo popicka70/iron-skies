@@ -20,13 +20,15 @@ You change files; `tools/workflow/loop.py` measures and decides. Do not judge yo
 
    DONE at the start means only that this metric is satisfied. Check that every object in the config was
    measured and look at the picture (step 4) before you report success; `cockpit-see-through` finds holes
-   that `cockpit-geometry` does not, and `cockpit-sight-view` compares the gunsight with a photo.
+   that `cockpit-geometry` does not, `cockpit-bar-ends` finds canopy bars that stop in the air, and
+   `cockpit-sight-view` compares the gunsight with a photo.
 3. Repeat until it prints DONE or STOP:
    - Take the largest cause from the last log. Make **one** small change for it.
    - `python3 tools/workflow/loop.py step -m "<what and why>"`. If a step takes minutes, run it with
      `python3 tools/workflow/jobs.py start <lane>-step -- python3 tools/workflow/loop.py step -m "..."`.
    - `KEEP`: it is committed. `REVERT`: it is undone and saved; try a different idea, not the same one
-     with another number. `PROBLEM` (exit 3): fix what it says; your work is still there.
+     with another number. A new `start` on the same branch moves the saved attempts and prints where they are.
+     `PROBLEM` (exit 3): fix what it says; your work is still there.
 4. **Look at the result.** A number can improve while the picture gets worse. For visual work capture before
    and after, and have an agent that did not write the change compare them with the reference without your
    conclusion (skills `aircraft-visual-review`, `photoreal-review`).

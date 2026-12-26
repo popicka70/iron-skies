@@ -35,6 +35,13 @@ class AirframeSkinTests(unittest.TestCase):
         found = check_airframe_skin.find_patches(tri, np.ones(len(tri), bool), np.full(len(tri), "Skin", dtype=object), "above")
         return [kind for kind, *_ in found]
 
+    def test_regions_join_by_sides_not_corners(self) -> None:
+        mask = np.array([[1, 0, 1, 0], [1, 1, 1, 0], [0, 0, 0, 1]], bool)
+        region = check_airframe_skin._regions(mask)
+        self.assertEqual(len(np.unique(region[:2][mask[:2]])), 1)  # a U joins in its lower row
+        self.assertNotIn(region[2, 3], region[:2])
+        self.assertTrue((region[~mask] == 0).all())
+
     def test_skin_that_faces_away_is_a_patch(self) -> None:
         self.assertEqual(self.seen_from_above(sheet(0.0, True)), [])
         self.assertEqual(self.seen_from_above(sheet(0.0, False)), ["inside-out"])

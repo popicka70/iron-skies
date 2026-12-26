@@ -8,6 +8,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
 
+from cockpit_geometry.bar_ends import measure as measure_bars  # noqa: E402
 from cockpit_geometry.checks import (  # noqa: E402
     check_bezel_overlaps,
     check_floating,
@@ -403,6 +404,55 @@ class HardenedWave0ChecksTests(unittest.TestCase):
         rep_ok = check_geometry([canopy[0]], [*cockpit, col], strict_cfg)
         self.assertTrue(rep_ok["control_column_exported"])
         self.assertTrue(rep_ok["pass"])
+
+
+class BarEndTests(unittest.TestCase):
+    """A bow 2 m wide and 1 m high (sides and top as one box frame), with a bar and two braces."""
+
+    CONFIG = {"bar_ends": {"bars": ["Bar*"], "bow_brace": {
+        "objects": ["Brace", "Brace.*"], "bow_objects": ["Bow"], "inset": [.2, .32], "drop": [.22, .36]}}}
+
+    def bow(self):
+        parts = [box("Bow", (-1, 0, .5), (.02, .02, 1)), box("Bow", (1, 0, .5), (.02, .02, 1)),
+                 box("Bow", (0, 0, 1), (2, .02, .02))]
+        offsets = np.cumsum([0] + [len(p.vertices) for p in parts[:-1]])
+        return Mesh("Bow", np.concatenate([p.vertices for p in parts]),
+                    np.concatenate([p.triangles + o for p, o in zip(parts, offsets)]), ("Frame",),
+                    np.zeros(sum(len(p.triangles) for p in parts), dtype=int))
+
+    @staticmethod
+    def rod(name, start, end, r=.004):
+        a, b = np.asarray(start, float), np.asarray(end, float)
+        side = np.cross(b - a, (0, 1, 0))
+        side *= r / np.linalg.norm(side)
+        up = np.array((0, r, 0))
+        mesh = box(name)
+        mesh.vertices[:] = [p + s * side + u * up for u in (-1, 1) for p, s in ((a, -1), (a, 1), (b, 1), (b, -1))]
+        return mesh
+
+    def braces(self, low=.7):
+        return [self.rod(n, (s * .25, 0, .995), (s * .995, 0, low)) for n, s in (("Brace", 1), ("Brace.001", -1))]
+
+    def problems(self, *parts):
+        return measure_bars([self.bow(), *parts], self.CONFIG, TriangleBVH)
+
+    def test_bar_between_two_parts_and_braces_as_on_the_photo_pass(self):
+        result = self.problems(self.rod("Bar", (-.995, 0, .3), (.995, 0, .3)), *self.braces())
+        self.assertEqual(result["problems"], 0, result)
+
+    def test_bar_that_stops_in_the_air_or_on_glass_has_a_free_end(self):
+        bar = self.rod("Bar", (-.995, 0, .3), (.4, 0, .3))
+        glass = quad("QuarterPanes", [(-1, .004, 0), (1, .004, 0), (1, .004, 1), (-1, .004, 1)], "Glass")
+        bolt = box("Bar bolt", (.4, 0, .3), (.01, .01, .01))
+        for extra in ((), (glass,), (bolt,)):
+            result = self.problems(bar, *extra, *self.braces())
+            self.assertEqual([round(f["end_m"][0], 1) for f in result["free_ends"]], [.4], result)
+
+    def test_braces_that_are_missing_or_too_low_are_problems(self):
+        bar = self.rod("Bar", (-.995, 0, .3), (.995, 0, .3))
+        self.assertEqual(self.problems(bar)["problems"], 2)
+        self.assertEqual(self.problems(bar, self.braces()[0])["problems"], 1)
+        self.assertEqual(self.problems(bar, *self.braces(low=.4))["problems"], 2)
 
 
 if __name__ == "__main__":

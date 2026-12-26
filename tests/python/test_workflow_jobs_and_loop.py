@@ -273,6 +273,11 @@ class LoopTests(unittest.TestCase):
         self.assertEqual((code, self.commits()), (loop.STOP, 1), "three steps without improvement end the loop")
         saved = list((loop.STATE_DIR / "loops").glob("*/1/src/a.txt"))
         self.assertEqual(saved[0].read_text(), "123456789\n")
+        # A new start on the branch moves the earlier run, and says where the attempts are now.
+        code, out = self.run_loop("start", "t", "--set", "name=a")
+        moved = next(p for p in (loop.STATE_DIR / "loops").glob("*/1/src/a.txt")).parents[2]
+        self.assertEqual(code, loop.KEEP)
+        self.assertIn(str(moved), out)
 
     def test_new_file_of_a_rejected_step_is_removed_but_saved(self) -> None:
         (self.root / "src" / "new.txt").write_text("x")
