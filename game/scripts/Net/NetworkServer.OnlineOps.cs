@@ -283,14 +283,14 @@ public sealed partial class NetworkServer
 
         if (!TryFindAircraftType(request.AircraftId, out byte aircraftType))
         {
-            RollbackRejectedSpawn(peerId, assignment.AirfieldId, SortieRejectReason.AircraftNotInPlaneset);
+            RollbackRejectedSpawn(peerId, assignment.AirfieldId, request.AircraftId, SortieRejectReason.AircraftNotInPlaneset);
             return;
         }
 
         byte playerId = AllocatePlayerSlotId();
         if (playerId == 0)
         {
-            RollbackRejectedSpawn(peerId, assignment.AirfieldId, SortieRejectReason.NoSpawnSlotAvailable);
+            RollbackRejectedSpawn(peerId, assignment.AirfieldId, request.AircraftId, SortieRejectReason.NoSpawnSlotAvailable);
             return;
         }
 
@@ -301,7 +301,7 @@ public sealed partial class NetworkServer
             : null;
         if (requestedLoadout.Length > 0 && loadout is null)
         {
-            RollbackRejectedSpawn(peerId, assignment.AirfieldId, SortieRejectReason.LoadoutNotAllowed);
+            RollbackRejectedSpawn(peerId, assignment.AirfieldId, definition.Id, SortieRejectReason.LoadoutNotAllowed);
             return;
         }
 
@@ -399,13 +399,14 @@ public sealed partial class NetworkServer
         Broadcast();
     }
 
-    private void RollbackRejectedSpawn(long peerId, string airfieldId, SortieRejectReason reason)
+    private void RollbackRejectedSpawn(long peerId, string airfieldId, string aircraftId, SortieRejectReason reason)
     {
-        _onlineDirector!.FinishSortie(peerId, SortieOutcomeKind.Rtb, airfieldId, out _);
+        _onlineDirector!.FinishSortie(peerId, SortieOutcomeKind.Aborted, landingAirfieldId: null, out _);
+        bool refunded = _onlineDirector.Planeset.CreditRtbAirframe(airfieldId, aircraftId);
         var reject = new OnlineSortieResultPacket(SortieResultKind.SpawnRejected, reason);
         GD.Print($"[online-ops] peer={peerId} spawn_rejected reason={reason}");
         SendOnlineSortieResult(peerId, reject);
-        FlushOnlineOpsBroadcasts(forceBriefing: false);
+        FlushOnlineOpsBroadcasts(forceBriefing: refunded);
     }
 
     private void HandleOnlineFinishSortie(long peerId, OnlineSortieRequestPacket request)
@@ -746,6 +747,7 @@ public sealed partial class NetworkServer
             double speedMs = DeterministicMath.Clamp(assignment.AirspeedMs, 50.0, 250.0);
             AircraftState airSpawn = AircraftState.CreateAirborne(definition, altM, speedMs, gridHeadingRad, east, north);
             airSpawn.FuelKg = definition.FuelMassKg * fuelFraction;
+            airSpawn.MassKg = definition.ZeroFuelMassKg + airSpawn.FuelKg;
             return airSpawn;
         }
 
@@ -775,6 +777,7 @@ public sealed partial class NetworkServer
         AircraftState groundSpawn = AircraftState.CreateOnGround(
             definition, ground.HeightAt(spawnEast, spawnNorth), spawnGridHeadingRad, spawnEast, spawnNorth, speedMs: 0.0);
         groundSpawn.FuelKg = definition.FuelMassKg * fuelFraction;
+        groundSpawn.MassKg = definition.ZeroFuelMassKg + groundSpawn.FuelKg;
         return groundSpawn;
     }
 
