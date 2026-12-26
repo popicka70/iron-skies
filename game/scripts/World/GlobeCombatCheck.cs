@@ -19,7 +19,7 @@ internal static class GlobeCombatCheck
         const string id = "p47d-25";
         const string folder = "res://assets/aircraft/" + id;
         var definition = AircraftLoader.Parse(FileAccess.GetFileAsString($"{folder}/aircraft.json"),
-            FileAccess.GetFileAsString($"{folder}/aero.csv"));
+            FileAccess.GetFileAsString($"{folder}/aero.csv"), AircraftVisual.ReadDamageJson(folder));
         var loadout = StoreCatalog.Find(id, "2x500lb+108gal")
             ?? throw new InvalidOperationException("Missing dive fixture loadout.");
         var origin = new TerrainOrigin { Easting = 691506.364, Northing = 5455241.9 };

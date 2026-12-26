@@ -240,6 +240,13 @@ public sealed partial class AircraftVisual : Node3D
         _fractureBoundsReady = true;
     }
 
+    /// <summary>Text of the aircraft's optional <c>damage.json</c> (measured hit volumes), or null.</summary>
+    internal static string? ReadDamageJson(string aircraftDir)
+    {
+        string path = $"{aircraftDir}/damage.json";
+        return FileAccess.FileExists(path) ? FileAccess.GetFileAsString(path) : null;
+    }
+
     private static AirframeHitboxLayout? TryLoadHitboxLayoutFromAssets(string aircraftId)
     {
         if (string.IsNullOrEmpty(aircraftId)) return null;
@@ -250,7 +257,8 @@ public sealed partial class AircraftVisual : Node3D
         {
             string csvPath = $"{dir}/aero.csv";
             string? csv = FileAccess.FileExists(csvPath) ? FileAccess.GetFileAsString(csvPath) : null;
-            return AirframeHitboxLayout.FromDefinition(AircraftLoader.Parse(FileAccess.GetFileAsString(jsonPath), csv));
+            return AirframeHitboxLayout.FromDefinition(AircraftLoader.Parse(
+                FileAccess.GetFileAsString(jsonPath), csv, ReadDamageJson(dir)));
         }
         catch (Exception) { return null; }
     }
