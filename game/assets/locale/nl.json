@@ -630,7 +630,7 @@
     "input.action.camera": "Camera",
     "input.action.extinguish": "Brand blussen",
     "input.action.feather": "Beschadigde motor in vaanstand",
-    "input.action.release": "Lading afwerpen",
+    "input.action.release": "Bom afwerpen / raket afvuren",
     "input.action.jettison": "Noodafworp lading",
     "input.action.reset": "Vlucht resetten",
     "input.action.cockpit_fov_wide": "Cockpit-FOV breed",
@@ -1065,6 +1065,18 @@
     "online.reject.out_of_stock": "Geen toestellen op voorraad — wacht op aanvulling of kies een ander type.",
     "online.reject.no_spawn_slot": "Alle startplekken bezet — wacht even of kies een ander startpunt.",
     "online.reject.already_in_flight": "Je bent al bezig met een actieve vlucht.",
-    "online.reject.invalid_fuel_conv": "Brandstof (30–100%) of convergentie buiten toegestane grenzen."
+    "online.reject.invalid_fuel_conv": "Brandstof (30–100%) of convergentie buiten toegestane grenzen.",
+    "input.action.engine_start_stop": "Motor starten / stoppen",
+    "input.action.fire_machine_guns": "Machinegeweren vuren",
+    "input.action.fire_cannons": "Kanonnen vuren",
+    "input.action.fire_rockets": "Raketten afvuren",
+    "input.action.canopy_toggle": "Cockpitkap openen / sluiten",
+    "hud.engine.shutdown": "MOTOR UITGESCHAKELD",
+    "hud.engine.starting": "MOTOR START...",
+    "hud.engine.running": "MOTORONTSTEKING AAN",
+    "hud.canopy.opened": "COCKPITKAP OPENT",
+    "hud.canopy.closed": "COCKPITKAP SLUIT",
+    "hud.canopy.too_fast": "KAP VERGRENDELD — SNELHEID TE HOOG",
+    "hud.canopy.fixed": "VASTE COCKPITKAP OP DIT VLIEGTUIG"
   }
 }

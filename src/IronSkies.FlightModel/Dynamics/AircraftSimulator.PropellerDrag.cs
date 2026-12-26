@@ -23,7 +23,7 @@ public sealed partial class AircraftSimulator
             return 0.0;
         }
 
-        if (!engine.Seized && !engine.Feathered)
+        if (engine.IgnitionEnabled && !engine.Seized && !engine.Feathered)
         {
             return engine.IdlingPropellerDragN(axialSpeed, atm);
         }

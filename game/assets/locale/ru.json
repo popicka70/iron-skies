@@ -630,7 +630,7 @@
     "input.action.camera": "Камера",
     "input.action.extinguish": "Потушить пожар",
     "input.action.feather": "Флюгировать винт",
-    "input.action.release": "Сбросить подвеску",
+    "input.action.release": "Сбросить бомбу / пуск ракеты",
     "input.action.jettison": "Аварийный сброс подвесок",
     "input.action.reset": "Сбросить полёт",
     "input.action.cockpit_fov_wide": "Широкий обзор кабины",
@@ -1065,6 +1065,18 @@
     "online.reject.out_of_stock": "Нет самолётов в запасе — дождитесь пополнения или выберите другой тип.",
     "online.reject.no_spawn_slot": "Все слоты старта заняты — подождите или выберите другую точку.",
     "online.reject.already_in_flight": "Вы уже выполняете активный вылет.",
-    "online.reject.invalid_fuel_conv": "Топливо (30–100%) или сведение оружия вне допустимых пределов."
+    "online.reject.invalid_fuel_conv": "Топливо (30–100%) или сведение оружия вне допустимых пределов.",
+    "input.action.engine_start_stop": "Запуск / остановка двигателя",
+    "input.action.fire_machine_guns": "Огонь из пулемётов",
+    "input.action.fire_cannons": "Огонь из пушек",
+    "input.action.fire_rockets": "Пуск ракет",
+    "input.action.canopy_toggle": "Открыть / закрыть фонарь кабины",
+    "hud.engine.shutdown": "ДВИГАТЕЛЬ ВЫКЛЮЧЕН",
+    "hud.engine.starting": "ЗАПУСК ДВИГАТЕЛЯ...",
+    "hud.engine.running": "ЗАЖИГАНИЕ ДВИГАТЕЛЯ ВКЛЮЧЕНО",
+    "hud.canopy.opened": "ОТКРЫТИЕ ФОНАРЯ КАБИНЫ",
+    "hud.canopy.closed": "ЗАКРЫТИЕ ФОНАРЯ КАБИНЫ",
+    "hud.canopy.too_fast": "ФОНАРЬ ЗАБЛОКИРОВАН — СЛИШКОМ ВЫСОКАЯ СКОРОСТЬ",
+    "hud.canopy.fixed": "НЕПОДВИЖНЫЙ ФОНАРЬ НА ЭТОМ САМОЛЁТЕ"
   }
 }

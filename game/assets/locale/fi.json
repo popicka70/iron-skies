@@ -630,7 +630,7 @@
     "input.action.camera": "Kamera",
     "input.action.extinguish": "Sammuta tulipalo",
     "input.action.feather": "Lepuuta vaurioitunut moottori",
-    "input.action.release": "Irrota ripustin",
+    "input.action.release": "Pudota pommi / laukaise raketti",
     "input.action.jettison": "Hätäirrota ripustimet",
     "input.action.reset": "Nollaa lento",
     "input.action.cockpit_fov_wide": "Laaja ohjaamon FOV",
@@ -1065,6 +1065,18 @@
     "online.reject.out_of_stock": "Koneet loppu varastosta — odota täydennystä tai valitse toinen malli.",
     "online.reject.no_spawn_slot": "Kaikki lähtöpaikat varattuja — odota tai valitse toinen lähtötapa.",
     "online.reject.already_in_flight": "Olet jo aktiivisella lennolla.",
-    "online.reject.invalid_fuel_conv": "Polttoaine (30–100%) tai aseiden kohdistus sallittujen rajojen ulkopuolella."
+    "online.reject.invalid_fuel_conv": "Polttoaine (30–100%) tai aseiden kohdistus sallittujen rajojen ulkopuolella.",
+    "input.action.engine_start_stop": "Käynnistä / sammuta moottori",
+    "input.action.fire_machine_guns": "Ammu konekivääreillä",
+    "input.action.fire_cannons": "Ammu tykeillä",
+    "input.action.fire_rockets": "Laukaise raketit",
+    "input.action.canopy_toggle": "Avaa / sulje kuomu",
+    "hud.engine.shutdown": "MOOTTORI SAMMUTETTU",
+    "hud.engine.starting": "MOOTTORI KÄYNNISTYY...",
+    "hud.engine.running": "MOOTTORIN SYTYTYS PÄÄLLÄ",
+    "hud.canopy.opened": "KUOMU AVAUTUU",
+    "hud.canopy.closed": "KUOMU SULKEUTUU",
+    "hud.canopy.too_fast": "KUOMU LUKITTU — LIIAN SUURI NOPEUS",
+    "hud.canopy.fixed": "KIINTEÄ KUOMU TÄSSÄ KONEESSA"
   }
 }

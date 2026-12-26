@@ -630,7 +630,7 @@
     "input.action.camera": "Kamera",
     "input.action.extinguish": "Sluk brand",
     "input.action.feather": "Kantstil beskadiget motor",
-    "input.action.release": "Slip last",
+    "input.action.release": "Kast bombe / affyr raket",
     "input.action.jettison": "Nødslip last",
     "input.action.reset": "Nulstil flyvning",
     "input.action.cockpit_fov_wide": "Cockpit-FOV bred",
@@ -1065,6 +1065,18 @@
     "online.reject.out_of_stock": "Ingen fly på lager — vent på forsyning eller vælg en anden type.",
     "online.reject.no_spawn_slot": "Alle startpladser optaget — vent eller vælg andet startpunkt.",
     "online.reject.already_in_flight": "Du er allerede i luften på et aktivt togt.",
-    "online.reject.invalid_fuel_conv": "Brændstof (30–100%) eller konvergens er uden for grænserne."
+    "online.reject.invalid_fuel_conv": "Brændstof (30–100%) eller konvergens er uden for grænserne.",
+    "input.action.engine_start_stop": "Start / stop motor",
+    "input.action.fire_machine_guns": "Skyd med maskingeværer",
+    "input.action.fire_cannons": "Skyd med kanoner",
+    "input.action.fire_rockets": "Affyr raketter",
+    "input.action.canopy_toggle": "Åbn / luk cockpitkaleche",
+    "hud.engine.shutdown": "MOTOR STOPPET",
+    "hud.engine.starting": "MOTOR STARTER...",
+    "hud.engine.running": "MOTORTÆNDING TIL",
+    "hud.canopy.opened": "KALECHE ÅBNER",
+    "hud.canopy.closed": "KALECHE LUKKER",
+    "hud.canopy.too_fast": "KALECHE LÅST — FOR HØJ FART",
+    "hud.canopy.fixed": "FAST KALECHE PÅ DETTE FLY"
   }
 }

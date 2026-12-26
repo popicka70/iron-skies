@@ -541,7 +541,8 @@ public sealed partial class EngineAudio : AudioStreamPlayer
             double load = maxMap > 12 && _soundData[0] is { IsDirectThrust: false }
                 ? Math.Clamp((manifold - 12) / (maxMap - 12), 0, 1)
                 : throttle;
-            bool burning = !sim.EngineFailedAt(0) && !sim.EngineFlamedOutAt(0)
+            bool burning = sim.EngineIgnitionEnabledAt(0) && !sim.EngineStartingAt(0)
+                && !sim.EngineFailedAt(0) && !sim.EngineFlamedOutAt(0)
                 && !sim.EngineWindmillingAt(0) && sim.State.FuelKg > 0;
 
             _soundscapeState = new SpitfireAudioFrameState(
@@ -596,7 +597,8 @@ public sealed partial class EngineAudio : AudioStreamPlayer
             double load = maxMap > 12 && _soundData[i] is { IsDirectThrust: false }
                 ? Math.Clamp((manifold - 12) / (maxMap - 12), 0, 1)
                 : throttle;
-            bool burning = !sim.EngineFailedAt(i) && !sim.EngineFlamedOutAt(i)
+            bool burning = sim.EngineIgnitionEnabledAt(i) && !sim.EngineStartingAt(i)
+                && !sim.EngineFailedAt(i) && !sim.EngineFlamedOutAt(i)
                 && !sim.EngineWindmillingAt(i) && sim.State.FuelKg > 0;
             bool feathered = sim.EngineFeatheredAt(i);
             double dmg = sim.Damage.EngineDamageAt(i);
@@ -717,7 +719,8 @@ public sealed partial class EngineAudio : AudioStreamPlayer
                 double load = maxMap > 12 && _soundData![i] is { IsDirectThrust: false }
                     ? Math.Clamp((manifold - 12) / (maxMap - 12), 0, 1)
                     : throttle;
-                bool burning = !sim.EngineFailedAt(i) && !sim.EngineFlamedOutAt(i)
+                bool burning = sim.EngineIgnitionEnabledAt(i) && !sim.EngineStartingAt(i)
+                    && !sim.EngineFailedAt(i) && !sim.EngineFlamedOutAt(i)
                     && !sim.EngineWindmillingAt(i) && sim.State.FuelKg > 0;
                 inputs[i] = new EngineSoundInput(sim.EngineRpmAt(i), load, sim.Damage.EngineDamageAt(i),
                     burning, sim.EngineFeatheredAt(i), _shiftAltitudes![i], manifold);

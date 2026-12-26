@@ -630,7 +630,7 @@
     "input.action.camera": "Камера",
     "input.action.extinguish": "Загасити пожежу",
     "input.action.feather": "Зафлюгувати пошкоджений двигун",
-    "input.action.release": "Скинути боєприпас",
+    "input.action.release": "Скинути бомбу / пуск ракети",
     "input.action.jettison": "Аварійне скидання підвісів",
     "input.action.reset": "Скинути політ",
     "input.action.cockpit_fov_wide": "Широкий огляд кабіни",
@@ -1065,6 +1065,18 @@
     "online.reject.out_of_stock": "Немає літаків у запасі — зачекайте поповнення або виберіть інший тип.",
     "online.reject.no_spawn_slot": "Усі слоти старту зайняті — зачекайте або виберіть іншу точку.",
     "online.reject.already_in_flight": "Ви вже виконуєте активний виліт.",
-    "online.reject.invalid_fuel_conv": "Паливо (30–100%) або зведення зброї поза межами."
+    "online.reject.invalid_fuel_conv": "Паливо (30–100%) або зведення зброї поза межами.",
+    "input.action.engine_start_stop": "Запуск / зупинка двигуна",
+    "input.action.fire_machine_guns": "Вогонь із кулеметів",
+    "input.action.fire_cannons": "Вогонь із гармат",
+    "input.action.fire_rockets": "Пуск ракет",
+    "input.action.canopy_toggle": "Відкрити / закрити ліхтар кабіни",
+    "hud.engine.shutdown": "ДВИГУН ВИМКНЕНО",
+    "hud.engine.starting": "ЗАПУСК ДВИГУНА...",
+    "hud.engine.running": "ЗАПАЛЮВАННЯ ДВИГУНА УВІМКНЕНО",
+    "hud.canopy.opened": "ВІДКРИТТЯ ЛІХТАРЯ КАБІНИ",
+    "hud.canopy.closed": "ЗАКРИТТЯ ЛІХТАРЯ КАБІНИ",
+    "hud.canopy.too_fast": "ЛІХТАР ЗАБЛОКОВАНО — ЗАНАДТО ВИСОКА ШВИДКІСТЬ",
+    "hud.canopy.fixed": "НЕПОДВИЖНИЙ ЛІХТАР НА ЦЬОМУ ЛІТАКУ"
   }
 }

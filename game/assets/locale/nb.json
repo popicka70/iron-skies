@@ -630,7 +630,7 @@
     "input.action.camera": "Kamera",
     "input.action.extinguish": "Slukk brann",
     "input.action.feather": "Kantstill skadet motor",
-    "input.action.release": "Slipp last",
+    "input.action.release": "Slipp bombe / avfyr rakett",
     "input.action.jettison": "Nødslipp last",
     "input.action.reset": "Tilbakestill flyging",
     "input.action.cockpit_fov_wide": "Cockpit-FOV vid",
@@ -1065,6 +1065,18 @@
     "online.reject.out_of_stock": "Tomt på lager — vent på etterforsyning eller velg en annen type.",
     "online.reject.no_spawn_slot": "Alle startplasser opptatt — vent litt eller velg annet startpunkt.",
     "online.reject.already_in_flight": "Du flyr allerede et aktivt tokt.",
-    "online.reject.invalid_fuel_conv": "Drivstoff (30–100%) eller konvergens er utenfor tillatte grenser."
+    "online.reject.invalid_fuel_conv": "Drivstoff (30–100%) eller konvergens er utenfor tillatte grenser.",
+    "input.action.engine_start_stop": "Start / stopp motor",
+    "input.action.fire_machine_guns": "Skyt med maskingevær",
+    "input.action.fire_cannons": "Skyt med kanoner",
+    "input.action.fire_rockets": "Avfyr raketter",
+    "input.action.canopy_toggle": "Åpne / lukk cockpithette",
+    "hud.engine.shutdown": "MOTOR STOPPET",
+    "hud.engine.starting": "MOTOR STARTER...",
+    "hud.engine.running": "MOTORTENNING PÅ",
+    "hud.canopy.opened": "COCKPITHETTE ÅPNER",
+    "hud.canopy.closed": "COCKPITHETTE LUKKER",
+    "hud.canopy.too_fast": "HETTE LÅST — FOR HØY FART",
+    "hud.canopy.fixed": "FAST COCKPITHETTE PÅ DETTE FLYET"
   }
 }

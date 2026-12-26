@@ -423,6 +423,11 @@ public sealed partial class MultiplayerMain : Node3D
         _gearTarget = spawnOnGround ? 1.0 : 0.0;
         _flapTarget = 0.0;
         _brake = spawnOnGround ? 1.0 : 0.0;
+        _mpEngineIgnitionEnabled = true;
+        _manualCanopyOpen = false;
+        _fireMask = WeaponFireMask.All;
+        _fireRockets = false;
+        _playerVisual?.SetCanopyOverride(SpitfireExteriorMotionModel.CanopyOverrideMode.Auto, 0.0f);
         if (spawnOnGround)
         {
             _throttle = 0.0;

@@ -630,7 +630,7 @@
     "input.action.camera": "Kamera",
     "input.action.extinguish": "Užgesinti gaisrą",
     "input.action.feather": "Fliugeriuoti pažeistą variklį",
-    "input.action.release": "Paleisti pakabą",
+    "input.action.release": "Numesti bombą / paleisti raketą",
     "input.action.jettison": "Avarinis pakabų numetimas",
     "input.action.reset": "Atstatyti skrydį",
     "input.action.cockpit_fov_wide": "Platus kabinos FOV",
@@ -1065,6 +1065,18 @@
     "online.reject.out_of_stock": "Nebeliko lėktuvų atsargoje — palaukite papildymo arba rinkitės kitą tipą.",
     "online.reject.no_spawn_slot": "Visos pakilimo vietos užimtos — palaukite arba rinkitės kitą vietą.",
     "online.reject.already_in_flight": "Jau atliekate aktyvų kovinį skrydį.",
-    "online.reject.invalid_fuel_conv": "Kuras (30–100%) arba ginklų suvedimas už leistinų ribų."
+    "online.reject.invalid_fuel_conv": "Kuras (30–100%) arba ginklų suvedimas už leistinų ribų.",
+    "input.action.engine_start_stop": "Užvesti / išjungti variklį",
+    "input.action.fire_machine_guns": "Šaudyti kulkosvaidžiais",
+    "input.action.fire_cannons": "Šaudyti pabūklais",
+    "input.action.fire_rockets": "Paleisti raketas",
+    "input.action.canopy_toggle": "Atidaryti / uždaryti kabinos gaubtą",
+    "hud.engine.shutdown": "VARIKLIS IŠJUNGTAS",
+    "hud.engine.starting": "VARIKLIS UŽVEDAMAS...",
+    "hud.engine.running": "VARIKLIO DEGIMAS ĮJUNGTAS",
+    "hud.canopy.opened": "KABINOS GAUBTAS ATIDAROMAS",
+    "hud.canopy.closed": "KABINOS GAUBTAS UŽDAROMAS",
+    "hud.canopy.too_fast": "GAUBTAS UŽBLOKUOTAS — PER DIDELIS GREITIS",
+    "hud.canopy.fixed": "NEATIDAROMAS GAUBTAS ŠIAME LĖKTUVE"
   }
 }

@@ -630,7 +630,7 @@
     "input.action.camera": "Caméra",
     "input.action.extinguish": "Éteindre l'incendie",
     "input.action.feather": "Mettre l'hélice en drapeau",
-    "input.action.release": "Larguer l'emport",
+    "input.action.release": "Larguer bombe / tirer roquette",
     "input.action.jettison": "Larguer tous les emports",
     "input.action.reset": "Réinitialiser le vol",
     "input.action.cockpit_fov_wide": "FOV cockpit large",
@@ -1065,6 +1065,18 @@
     "online.reject.out_of_stock": "Stock épuisé — attendez le réapprovisionnement ou changez d'appareil.",
     "online.reject.no_spawn_slot": "Tous les emplacements sont occupés — patientez ou changez de point.",
     "online.reject.already_in_flight": "Vous êtes déjà engagé dans une sortie active.",
-    "online.reject.invalid_fuel_conv": "Carburant (30–100%) ou convergence hors limites autorisées."
+    "online.reject.invalid_fuel_conv": "Carburant (30–100%) ou convergence hors limites autorisées.",
+    "input.action.engine_start_stop": "Démarrer / couper le moteur",
+    "input.action.fire_machine_guns": "Tirer aux mitrailleuses",
+    "input.action.fire_cannons": "Tirer aux canons",
+    "input.action.fire_rockets": "Tirer les roquettes",
+    "input.action.canopy_toggle": "Ouvrir / fermer la verrière",
+    "hud.engine.shutdown": "MOTEUR COUPÉ",
+    "hud.engine.starting": "DÉMARRAGE MOTEUR...",
+    "hud.engine.running": "ALLUMAGE MOTEUR ACTIVÉ",
+    "hud.canopy.opened": "OUVERTURE DE LA VERRIÈRE",
+    "hud.canopy.closed": "FERMETURE DE LA VERRIÈRE",
+    "hud.canopy.too_fast": "VERRIÈRE BLOQUÉE — VITESSE TROP ÉLEVÉE",
+    "hud.canopy.fixed": "VERRIÈRE FIXE SUR CET APPAREIL"
   }
 }

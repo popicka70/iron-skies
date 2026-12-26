@@ -630,7 +630,7 @@
     "input.action.camera": "Kamera",
     "input.action.extinguish": "Feuer löschen",
     "input.action.feather": "Beschädigten Motor in Segelstellung",
-    "input.action.release": "Außenlast abwerfen",
+    "input.action.release": "Bombe abwerfen / Rakete starten",
     "input.action.jettison": "Außenlasten notabwerfen",
     "input.action.reset": "Flug zurücksetzen",
     "input.action.cockpit_fov_wide": "Cockpit-FOV weit",
@@ -1065,6 +1065,18 @@
     "online.reject.out_of_stock": "Keine Flugzeuge mehr im Bestand — Nachschub abwarten oder Typ wechseln.",
     "online.reject.no_spawn_slot": "Alle Startplätze belegt — kurz warten oder andere Startposition wählen.",
     "online.reject.already_in_flight": "Sie befinden sich bereits in einem laufenden Einsatz.",
-    "online.reject.invalid_fuel_conv": "Kraftstoff (30–100%) oder Waffenkonvergenz außerhalb der Grenzen."
+    "online.reject.invalid_fuel_conv": "Kraftstoff (30–100%) oder Waffenkonvergenz außerhalb der Grenzen.",
+    "input.action.engine_start_stop": "Motor starten / abstellen",
+    "input.action.fire_machine_guns": "Maschinengewehre feuern",
+    "input.action.fire_cannons": "Kanonen feuern",
+    "input.action.fire_rockets": "Raketen abfeuern",
+    "input.action.canopy_toggle": "Kabinenhaube öffnen / schließen",
+    "hud.engine.shutdown": "MOTOR ABGESTELLT",
+    "hud.engine.starting": "MOTOR STARTET...",
+    "hud.engine.running": "MOTORZÜNDUNG EIN",
+    "hud.canopy.opened": "KABINENHAUBE ÖFFNET",
+    "hud.canopy.closed": "KABINENHAUBE SCHLIESST",
+    "hud.canopy.too_fast": "HAUBE BLOCKIERT — GESCHWINDIGKEIT ZU HOCH",
+    "hud.canopy.fixed": "FESTE KABINENHAUBE BEI DIESEM FLUGZEUG"
   }
 }

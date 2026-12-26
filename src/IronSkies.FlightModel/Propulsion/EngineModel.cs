@@ -25,11 +25,18 @@ public sealed class EngineModel : IEngineModel
     private bool _externalSeized;
     private bool _selfSeized;
     private bool _fuelStarved;
+    private bool _ignitionEnabled = true;
+    private double _startupRemainingSec;
     private double _overheatSeconds;
     private double _thermalWear;
     private double _sputterPhase;
     private readonly double _frictionPowerW;
     private readonly double _discAreaM2;
+
+    /// <summary>Electric starter + combustion catch sequence duration (s, Spec 0132).</summary>
+    public const double StartupDurationSeconds = 4.2;
+    private const double StartupCrankPhaseSeconds = 2.0;
+    private const double StarterCrankRpm = 115.0;
 
     public EngineModel(EngineDefinition config, double ambientC = 15.0)
     {
@@ -109,6 +116,35 @@ public sealed class EngineModel : IEngineModel
 
     /// <summary>True when fuel available to the engine is exhausted (fuelKg &lt;= 0).</summary>
     public bool FuelStarved => _fuelStarved;
+
+    /// <summary>Pilot ignition / fuel cut-off switch (default true; Spec 0132).</summary>
+    public bool IgnitionEnabled
+    {
+        get => _ignitionEnabled;
+        set
+        {
+            if (value == _ignitionEnabled)
+            {
+                return;
+            }
+
+            _ignitionEnabled = value;
+            if (value)
+            {
+                if (!Seized && !Feathered && _rpm < _config.IdleRpm * 0.45)
+                {
+                    _startupRemainingSec = StartupDurationSeconds;
+                }
+            }
+            else
+            {
+                _startupRemainingSec = 0.0;
+            }
+        }
+    }
+
+    /// <summary>True while the starter motor is cranking and catching up to idle RPM.</summary>
+    public bool IsStarting => _ignitionEnabled && _startupRemainingSec > 0.0 && !Seized && !Feathered && !_fuelStarved;
 
     /// <summary>Numeric supercharger stage (0 = NA/jet, 1 = MS/low, 2 = FS/high).</summary>
     public int SuperchargerStageIndex => (int)ActiveSuperchargerStage;
@@ -256,9 +292,82 @@ public sealed class EngineModel : IEngineModel
         double rpmBlend = _config.RpmLagSeconds > 0.0
             ? DeterministicMath.Clamp(dt / _config.RpmLagSeconds, 0.0, 1.0)
             : 1.0;
-        if (Seized || Feathered || fuelStarved)
+        if (Seized || Feathered || fuelStarved || !_ignitionEnabled)
+        {
+            _startupRemainingSec = 0.0;
+            _rpm += (0.0 - _rpm) * rpmBlend;
+            if (_rpm < 1.0)
+            {
+                _rpm = 0.0;
+            }
+            ManifoldPressureInHg = 0.0;
+            PowerWatts = 0.0;
+            FuelBurnKgPerSecond = 0.0;
+            MixturePowerFactor = 0.0;
+            MixtureFuelScale = 0.0;
+            _coolantC += (0.0 - 0.020 * (_coolantC - ambientC)) * dt;
+            _oilC += (0.0 - 0.010 * (_oilC - ambientC)) * dt;
+            _coolantC = DeterministicMath.Clamp(_coolantC, ambientC, 250.0);
+            _oilC = DeterministicMath.Clamp(_oilC, ambientC, 200.0);
+            return;
+        }
+
+        if (_startupRemainingSec > 0.0)
+        {
+            double elapsed = StartupDurationSeconds - _startupRemainingSec;
+            _startupRemainingSec = DeterministicMath.Max(0.0, _startupRemainingSec - dt);
+            bool hasCombustibleMix = !_config.MixtureLeaningEnabled
+                ? mixtureInput > 0.1
+                : EvaluateMixture(mixtureInput, atmosphere.DensityRatio, _config).PowerFactor > 0.0;
+            if (elapsed < StartupCrankPhaseSeconds || !hasCombustibleMix)
+            {
+                double crankBlend = DeterministicMath.Clamp(dt / 0.45, 0.0, 1.0);
+                _rpm += (StarterCrankRpm - _rpm) * crankBlend;
+                ManifoldPressureInHg = 2.0;
+                PowerWatts = 0.0;
+                FuelBurnKgPerSecond = 0.0;
+                MixturePowerFactor = 0.0;
+                MixtureFuelScale = 0.0;
+                _coolantC += (0.0 - 0.015 * (_coolantC - ambientC)) * dt;
+                _oilC += (0.0 - 0.008 * (_oilC - ambientC)) * dt;
+                _coolantC = DeterministicMath.Clamp(_coolantC, ambientC, 250.0);
+                _oilC = DeterministicMath.Clamp(_oilC, ambientC, 200.0);
+                if (!hasCombustibleMix && _startupRemainingSec <= 0.0)
+                {
+                    _ignitionEnabled = false;
+                }
+                return;
+            }
+
+            double catchFrac = DeterministicMath.Clamp(
+                (elapsed - StartupCrankPhaseSeconds) / (StartupDurationSeconds - StartupCrankPhaseSeconds),
+                0.0, 1.0);
+            double catchTargetRpm = StarterCrankRpm + (_config.IdleRpm - StarterCrankRpm) * catchFrac;
+            double catchBlend = DeterministicMath.Clamp(dt / 0.35, 0.0, 1.0);
+            _rpm += (catchTargetRpm - _rpm) * catchBlend;
+            ManifoldPressureInHg = 4.0 + 4.0 * catchFrac;
+            PowerWatts = 0.0;
+            FuelBurnKgPerSecond = _config.FuelBurnKgPerSecondAtFullThrottle * 0.04 * catchFrac;
+            MixturePowerFactor = catchFrac;
+            MixtureFuelScale = 1.0;
+            _coolantC += (0.8 * catchFrac - 0.015 * (_coolantC - ambientC)) * dt;
+            _oilC += (0.4 * catchFrac - 0.008 * (_oilC - ambientC)) * dt;
+            _coolantC = DeterministicMath.Clamp(_coolantC, ambientC, 250.0);
+            _oilC = DeterministicMath.Clamp(_oilC, ambientC, 200.0);
+            return;
+        }
+
+        // Mixture at/below idle cut-off starves combustion and coasts RPM down cleanly
+        // (all 43 fleet piston aircraft enable MixtureLeaningEnabled; legacy disabled mode stays bit-identical).
+        bool mixtureCutOff = _config.MixtureLeaningEnabled
+            && EvaluateMixture(mixtureInput, atmosphere.DensityRatio, _config).PowerFactor <= 0.0;
+        if (mixtureCutOff)
         {
             _rpm += (0.0 - _rpm) * rpmBlend;
+            if (_rpm < 1.0)
+            {
+                _rpm = 0.0;
+            }
             ManifoldPressureInHg = 0.0;
             PowerWatts = 0.0;
             FuelBurnKgPerSecond = 0.0;

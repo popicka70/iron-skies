@@ -630,7 +630,7 @@
     "input.action.camera": "Kaamera",
     "input.action.extinguish": "Kustuta tuli",
     "input.action.feather": "Flüügerda kahjustatud mootor",
-    "input.action.release": "Heida laeng",
+    "input.action.release": "Heida pomm / lase rakett",
     "input.action.jettison": "Hädavabastus",
     "input.action.reset": "Lähtesta lend",
     "input.action.cockpit_fov_wide": "Lai kabiini FOV",
@@ -1065,6 +1065,18 @@
     "online.reject.out_of_stock": "Lennukid laost otsas — oota täiendust või vali teine tüüp.",
     "online.reject.no_spawn_slot": "Kõik stardikohad on hõivatud — oota või vali teine koht.",
     "online.reject.already_in_flight": "Oled juba aktiivsel väljalennul.",
-    "online.reject.invalid_fuel_conv": "Kütus (30–100%) või relvade koondumine on lubatud piiridest väljas."
+    "online.reject.invalid_fuel_conv": "Kütus (30–100%) või relvade koondumine on lubatud piiridest väljas.",
+    "input.action.engine_start_stop": "Käivita / seiska mootor",
+    "input.action.fire_machine_guns": "Tulista kuulipildujatest",
+    "input.action.fire_cannons": "Tulista kahuritest",
+    "input.action.fire_rockets": "Lase rakette",
+    "input.action.canopy_toggle": "Ava / sulge kabiinikuppel",
+    "hud.engine.shutdown": "MOOTOR SEISATUD",
+    "hud.engine.starting": "MOOTOR KÄIVITUB...",
+    "hud.engine.running": "MOOTORI SÜÜDE SEES",
+    "hud.canopy.opened": "KABIINIKUPPEL AVANEB",
+    "hud.canopy.closed": "KABIINIKUPPEL SULGUB",
+    "hud.canopy.too_fast": "KUPPEL LUKUS — KIIRUS LIIGA SUUR",
+    "hud.canopy.fixed": "SELLEL LENNUKIL ON FIKSEERITUD KUPPEL"
   }
 }

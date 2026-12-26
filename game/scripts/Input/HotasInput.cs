@@ -32,12 +32,17 @@ public enum HotasButton
     RollRight,
     RudderLeft,
     RudderRight,
+    EngineStartStop,
     Fire,
+    FireMachineGuns,
+    FireCannons,
+    FireRockets,
     Brake,
     BrakeLeft,
     BrakeRight,
     Flaps,
     Gear,
+    CanopyToggle,
     Camera,
     CameraLeft,
     CameraRight,
@@ -228,12 +233,17 @@ public static class HotasInput
         HotasButton.RollRight => "input.action.roll_right",
         HotasButton.RudderLeft => "input.action.rudder_left",
         HotasButton.RudderRight => "input.action.rudder_right",
+        HotasButton.EngineStartStop => "input.action.engine_start_stop",
         HotasButton.Fire => "input.action.fire",
+        HotasButton.FireMachineGuns => "input.action.fire_machine_guns",
+        HotasButton.FireCannons => "input.action.fire_cannons",
+        HotasButton.FireRockets => "input.action.fire_rockets",
         HotasButton.Brake => "input.action.brake",
         HotasButton.BrakeLeft => "input.action.brake_left",
         HotasButton.BrakeRight => "input.action.brake_right",
         HotasButton.Flaps => "input.action.flaps",
         HotasButton.Gear => "input.action.gear",
+        HotasButton.CanopyToggle => "input.action.canopy_toggle",
         HotasButton.Camera => "input.action.camera",
         HotasButton.CameraLeft => "input.action.look_left",
         HotasButton.CameraRight => "input.action.look_right",
@@ -307,12 +317,17 @@ public static class HotasInput
             HotasButton.RollRight => "Roll right",
             HotasButton.RudderLeft => "Rudder left",
             HotasButton.RudderRight => "Rudder right",
+            HotasButton.EngineStartStop => "Engine start / stop",
             HotasButton.Fire => "Fire guns",
+            HotasButton.FireMachineGuns => "Fire machine guns",
+            HotasButton.FireCannons => "Fire cannons",
+            HotasButton.FireRockets => "Fire rockets",
             HotasButton.Brake => "Wheel brakes",
             HotasButton.BrakeLeft => "Left wheel brake",
             HotasButton.BrakeRight => "Right wheel brake",
             HotasButton.Flaps => "Flaps",
             HotasButton.Gear => "Landing gear",
+            HotasButton.CanopyToggle => "Open / close canopy",
             HotasButton.Camera => "Switch view",
             HotasButton.CameraLeft => "Camera look left",
             HotasButton.CameraRight => "Camera look right",
@@ -335,7 +350,7 @@ public static class HotasInput
             HotasButton.TrimReset => "Reset all trim",
             HotasButton.Extinguish => "Extinguish fire",
             HotasButton.Feather => "Feather damaged engine",
-            HotasButton.Release => "Release store",
+            HotasButton.Release => "Release bomb / rocket",
             HotasButton.Jettison => "Jettison stores",
             HotasButton.Reset => "Reset flight",
             HotasButton.CockpitFovWide => "Cockpit FOV wide",
@@ -387,12 +402,17 @@ public static class HotasInput
             case FlightAction.RudderRight: button = HotasButton.RudderRight; return true;
             case FlightAction.ThrottleUp: button = HotasButton.ThrottleUp; return true;
             case FlightAction.ThrottleDown: button = HotasButton.ThrottleDown; return true;
+            case FlightAction.EngineStartStop: button = HotasButton.EngineStartStop; return true;
             case FlightAction.Fire: button = HotasButton.Fire; return true;
+            case FlightAction.FireMachineGuns: button = HotasButton.FireMachineGuns; return true;
+            case FlightAction.FireCannons: button = HotasButton.FireCannons; return true;
+            case FlightAction.FireRockets: button = HotasButton.FireRockets; return true;
             case FlightAction.Brake: button = HotasButton.Brake; return true;
             case FlightAction.BrakeLeft: button = HotasButton.BrakeLeft; return true;
             case FlightAction.BrakeRight: button = HotasButton.BrakeRight; return true;
             case FlightAction.Flaps: button = HotasButton.Flaps; return true;
             case FlightAction.Gear: button = HotasButton.Gear; return true;
+            case FlightAction.CanopyToggle: button = HotasButton.CanopyToggle; return true;
             case FlightAction.RadiatorUp: button = HotasButton.RadiatorUp; return true;
             case FlightAction.RadiatorDown: button = HotasButton.RadiatorDown; return true;
             case FlightAction.MixtureRich: button = HotasButton.MixtureRich; return true;

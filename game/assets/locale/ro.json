@@ -630,7 +630,7 @@
     "input.action.camera": "Cameră",
     "input.action.extinguish": "Stinge incendiul",
     "input.action.feather": "Pune în drapel motorul avariat",
-    "input.action.release": "Lansează încărcătura",
+    "input.action.release": "Lansează bombă / rachetă",
     "input.action.jettison": "Larghează încărcăturile",
     "input.action.reset": "Resetează zborul",
     "input.action.cockpit_fov_wide": "FOV cabină larg",
@@ -1065,6 +1065,18 @@
     "online.reject.out_of_stock": "Nu mai sunt aeronave în stoc — așteaptă reaprovizionarea sau alege alt tip.",
     "online.reject.no_spawn_slot": "Toate locurile de pornire sunt ocupate — așteaptă sau alege alt punct.",
     "online.reject.already_in_flight": "Ești deja într-o ieșire activă.",
-    "online.reject.invalid_fuel_conv": "Combustibilul (30–100%) sau convergența depășește limitele."
+    "online.reject.invalid_fuel_conv": "Combustibilul (30–100%) sau convergența depășește limitele.",
+    "input.action.engine_start_stop": "Pornește / oprește motorul",
+    "input.action.fire_machine_guns": "Trage cu mitralierele",
+    "input.action.fire_cannons": "Trage cu tunurile",
+    "input.action.fire_rockets": "Lansează rachete",
+    "input.action.canopy_toggle": "Deschide / închide cupola cabinei",
+    "hud.engine.shutdown": "MOTOR OPRIT",
+    "hud.engine.starting": "PORNIRE MOTOR...",
+    "hud.engine.running": "APRINDERE MOTOR ACTIVATĂ",
+    "hud.canopy.opened": "DESCHIDERE CUPOLĂ",
+    "hud.canopy.closed": "ÎNCHIDERE CUPOLĂ",
+    "hud.canopy.too_fast": "CUPOLĂ BLOCATĂ — VITEZĂ PREA MARE",
+    "hud.canopy.fixed": "CUPOLĂ FIXĂ PE ACEASTĂ AERONAVĂ"
   }
 }

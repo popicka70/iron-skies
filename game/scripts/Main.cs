@@ -315,12 +315,17 @@ public partial class Main : Node3D
     private double _trimAileron;
     private double _trimRudder;
     private bool _fire;
+    private WeaponFireMask _fireMask = WeaponFireMask.All;
+    private bool _fireRockets;
     private bool _release;
     private bool _jettison;
     private bool _prevFlapKey;
     private bool _prevGearKey;
     private bool _prevFeatherKey;
     private bool _prevSuperchargerKey;
+    private bool _prevEngineStartStopKey;
+    private bool _prevCanopyToggleKey;
+    private bool _manualCanopyOpen;
     private bool _airStart;
     private MissionKind _missionKind;
     private SingleMissionScenarioSpec _scenario = SingleMissionScenarioModel.Default;

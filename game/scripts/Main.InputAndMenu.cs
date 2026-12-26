@@ -297,14 +297,35 @@ public partial class Main : Node3D
         bool allowPilotKeyFire = _crewControl.CanFirePilotKeyboardWeapons(stationRole);
         bool allowPilotMouseFire = _crewControl.CanFirePilotMouseWeapons(
             stationRole, IsBombsightUiInteractive(), IsPointerOverCrewSchematic());
-        _fire = _autoFire
-            || (allowPilotKeyFire && (FlightInput.Pressed(FlightAction.Fire) || HotasInput.Pressed(HotasButton.Fire)))
-            || (allowPilotMouseFire && lmbDown);
+        bool keyAllGuns = allowPilotKeyFire
+            && (FlightInput.Pressed(FlightAction.Fire) || HotasInput.Pressed(HotasButton.Fire));
+        bool keyMg = allowPilotKeyFire
+            && (FlightInput.Pressed(FlightAction.FireMachineGuns) || HotasInput.Pressed(HotasButton.FireMachineGuns));
+        bool keyCannon = allowPilotKeyFire
+            && (FlightInput.Pressed(FlightAction.FireCannons) || HotasInput.Pressed(HotasButton.FireCannons));
+        bool mouseFire = allowPilotMouseFire && lmbDown;
+        if (_autoFire || keyAllGuns || mouseFire)
+        {
+            _fire = true;
+            _fireMask = WeaponFireMask.All;
+        }
+        else if (keyMg || keyCannon)
+        {
+            _fire = true;
+            _fireMask = (keyMg ? WeaponFireMask.Primary : WeaponFireMask.None)
+                | (keyCannon ? WeaponFireMask.Secondary : WeaponFireMask.None);
+        }
+        else
+        {
+            _fire = false;
+            _fireMask = WeaponFireMask.All;
+        }
 
-        // Store release/jettison (spec 0011 S5b). Held state; StoreSystem edge-triggers
-        // so holding the key does not empty the aircraft in one tick.
+        // Store release/jettison & dedicated rocket fire (spec 0011 S5b / spec 0132).
         _release = FlightInput.Pressed(FlightAction.Release)
             || HotasInput.Pressed(HotasButton.Release);
+        _fireRockets = FlightInput.Pressed(FlightAction.FireRockets)
+            || HotasInput.Pressed(HotasButton.FireRockets);
         _jettison = FlightInput.Pressed(FlightAction.Jettison)
             || HotasInput.Pressed(HotasButton.Jettison);
         ReadBombingControls();
@@ -334,6 +355,63 @@ public partial class Main : Node3D
         }
 
         _prevSuperchargerKey = superchargerKey;
+
+        bool engineStartStopKey = FlightInput.Pressed(FlightAction.EngineStartStop)
+            || HotasInput.Pressed(HotasButton.EngineStartStop);
+        if (engineStartStopKey && !_prevEngineStartStopKey)
+        {
+            bool enabled = _sim.ToggleEngineIgnition();
+            if (enabled)
+            {
+                if (_sim.AnyEngineStarting)
+                {
+                    _audio.BeginStartupSequence();
+                    ShowHeadTrackStatus(LocalizationService.Tr("hud.engine.starting"), 3.0);
+                }
+                else
+                {
+                    ShowHeadTrackStatus(LocalizationService.Tr("hud.engine.running"), 2.0);
+                }
+            }
+            else
+            {
+                _audio.BeginShutdownSequence(_sim.EngineRpm);
+                ShowHeadTrackStatus(LocalizationService.Tr("hud.engine.shutdown"), 3.0);
+            }
+        }
+
+        _prevEngineStartStopKey = engineStartStopKey;
+
+        bool canopyKey = FlightInput.Pressed(FlightAction.CanopyToggle)
+            || HotasInput.Pressed(HotasButton.CanopyToggle);
+        if (canopyKey && !_prevCanopyToggleKey)
+        {
+            if (!_aircraft.HasMovableCanopy)
+            {
+                ShowHeadTrackStatus(LocalizationService.Tr("hud.canopy.fixed"), 2.5);
+            }
+            else
+            {
+                bool currentlyOpen = _manualCanopyOpen || _aircraft.CanopyOpenFraction > 0.5f;
+                double iasMs = _sim.Telemetry.SpeedMs
+                    * System.Math.Sqrt(System.Math.Max(0.0, _sim.Telemetry.DensityKgM3) / 1.225);
+                if (!currentlyOpen && iasMs > 70.0)
+                {
+                    ShowHeadTrackStatus(LocalizationService.Tr("hud.canopy.too_fast"), 2.5);
+                }
+                else
+                {
+                    _manualCanopyOpen = !currentlyOpen;
+                    _aircraft.SetCanopyOverride(
+                        SpitfireExteriorMotionModel.CanopyOverrideMode.SmoothTarget,
+                        _manualCanopyOpen ? 1.0f : 0.0f);
+                    ShowHeadTrackStatus(LocalizationService.Tr(
+                        _manualCanopyOpen ? "hud.canopy.opened" : "hud.canopy.closed"), 2.0);
+                }
+            }
+        }
+
+        _prevCanopyToggleKey = canopyKey;
 
         bool flapKey = FlightInput.Pressed(FlightAction.Flaps)
             || HotasInput.Pressed(HotasButton.Flaps);

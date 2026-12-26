@@ -630,7 +630,7 @@
     "input.action.camera": "Kamera",
     "input.action.extinguish": "Tűz oltása",
     "input.action.feather": "Sérült hajtómű vitorlaállítása",
-    "input.action.release": "Függesztmény kioldása",
+    "input.action.release": "Bomba kioldása / rakéta indítása",
     "input.action.jettison": "Függesztmények ledobása",
     "input.action.reset": "Repülés visszaállítása",
     "input.action.cockpit_fov_wide": "Széles fülke látószög",
@@ -1065,6 +1065,18 @@
     "online.reject.out_of_stock": "Nincs készleten gép — várj utánpótlásra vagy válassz másik típust.",
     "online.reject.no_spawn_slot": "Minden indulóhely foglalt — várj egy pillanatot vagy válassz másik pontot.",
     "online.reject.already_in_flight": "Már aktív bevetésen repülsz.",
-    "online.reject.invalid_fuel_conv": "Az üzemanyag (30–100%) vagy a konvergencia a határokon kívül esik."
+    "online.reject.invalid_fuel_conv": "Az üzemanyag (30–100%) vagy a konvergencia a határokon kívül esik.",
+    "input.action.engine_start_stop": "Motor indítása / leállítása",
+    "input.action.fire_machine_guns": "Géppuskák tüzelése",
+    "input.action.fire_cannons": "Gépágyúk tüzelése",
+    "input.action.fire_rockets": "Rakéták indítása",
+    "input.action.canopy_toggle": "Kabinnyitás / zárás",
+    "hud.engine.shutdown": "MOTOR LEÁLLÍTVA",
+    "hud.engine.starting": "MOTOR INDÍTÁSA...",
+    "hud.engine.running": "MOTORGYÚJTÁS BEKAPCSOLVA",
+    "hud.canopy.opened": "KABINTETŐ NYITÁSA",
+    "hud.canopy.closed": "KABINTETŐ ZÁRÁSA",
+    "hud.canopy.too_fast": "KABINTETŐ ZÁROLVA — TÚL NAGY SEBESSÉG",
+    "hud.canopy.fixed": "RÖGZÍTETT KABINTETŐ ENNÉL A GÉPNÉL"
   }
 }

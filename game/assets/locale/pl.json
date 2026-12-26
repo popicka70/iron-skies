@@ -630,7 +630,7 @@
     "input.action.camera": "Kamera",
     "input.action.extinguish": "Ugaś pożar",
     "input.action.feather": "Ustaw śmigło w chorągiewkę",
-    "input.action.release": "Zrzuć podwieszenie",
+    "input.action.release": "Zrzuć bombę / odpal rakietę",
     "input.action.jettison": "Awaryjny zrzut podwieszeń",
     "input.action.reset": "Resetuj lot",
     "input.action.cockpit_fov_wide": "Szerokie FOV kokpitu",
@@ -1065,6 +1065,18 @@
     "online.reject.out_of_stock": "Brak samolotów na stanie — poczekaj na uzupełnienie lub wybierz inny typ.",
     "online.reject.no_spawn_slot": "Wszystkie stanowiska startowe zajęte — poczekaj lub wybierz inny punkt.",
     "online.reject.already_in_flight": "Już wykonujesz aktywny lot bojowy.",
-    "online.reject.invalid_fuel_conv": "Paliwo (30–100%) lub zbieżność działek poza dozwolonym zakresem."
+    "online.reject.invalid_fuel_conv": "Paliwo (30–100%) lub zbieżność działek poza dozwolonym zakresem.",
+    "input.action.engine_start_stop": "Uruchom / wyłącz silnik",
+    "input.action.fire_machine_guns": "Ogień z karabinów maszynowych",
+    "input.action.fire_cannons": "Ogień z działek",
+    "input.action.fire_rockets": "Odpal rakiety",
+    "input.action.canopy_toggle": "Otwórz / zamknij owiewkę",
+    "hud.engine.shutdown": "SILNIK WYŁĄCZONY",
+    "hud.engine.starting": "URUCHAMIANIE SILNIKA...",
+    "hud.engine.running": "ZAPŁON SILNIKA WŁĄCZONY",
+    "hud.canopy.opened": "OTWIERANIE OWIEWKI",
+    "hud.canopy.closed": "ZAMYKANIE OWIEWKI",
+    "hud.canopy.too_fast": "OWIEWKA ZABLOKOWANA — ZA DUŻA PRĘDKOŚĆ",
+    "hud.canopy.fixed": "STAŁA OWIEWKA W TYM SAMOLOCIE"
   }
 }

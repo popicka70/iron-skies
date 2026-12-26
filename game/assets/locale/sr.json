@@ -630,7 +630,7 @@
     "input.action.camera": "Камера",
     "input.action.extinguish": "Угаси пожар",
     "input.action.feather": "Стави оштећени мотор у перје",
-    "input.action.release": "Одбаци терет",
+    "input.action.release": "Одбаци бомбу / испали ракету",
     "input.action.jettison": "Одбаци све терете",
     "input.action.reset": "Ресетуј лет",
     "input.action.cockpit_fov_wide": "Широк FOV кабине",
@@ -1065,6 +1065,18 @@
     "online.reject.out_of_stock": "Нема авиона на залихи — сачекајте попуну или изаберите други тип.",
     "online.reject.no_spawn_slot": "Сва места за полазак су заузета — сачекајте или изаберите другу тачку.",
     "online.reject.already_in_flight": "Већ сте у активном лету.",
-    "online.reject.invalid_fuel_conv": "Гориво (30–100%) или конвергенција ван дозвољених граница."
+    "online.reject.invalid_fuel_conv": "Гориво (30–100%) или конвергенција ван дозвољених граница.",
+    "input.action.engine_start_stop": "Покрени / угаси мотор",
+    "input.action.fire_machine_guns": "Пуцај из митраљеза",
+    "input.action.fire_cannons": "Пуцај из топова",
+    "input.action.fire_rockets": "Испали ракете",
+    "input.action.canopy_toggle": "Отвори / затвори поклопац кабине",
+    "hud.engine.shutdown": "МОТОР УГАШЕН",
+    "hud.engine.starting": "ПОКРЕТАЊЕ МОТОРА...",
+    "hud.engine.running": "ПАЉЕЊЕ МОТОРА УКЉУЧЕНО",
+    "hud.canopy.opened": "ОТВАРАЊЕ ПОКЛОПЦА КАБИНЕ",
+    "hud.canopy.closed": "ЗАТВАРАЊЕ ПОКЛОПЦА КАБИНЕ",
+    "hud.canopy.too_fast": "ПОКЛОПАЦ БЛОКИРАН — ПРЕВЕЛИКА БРЗИНА",
+    "hud.canopy.fixed": "ФИКСНИ ПОКЛОПАЦ КАБИНЕ НА ОВОМ АВИОНУ"
   }
 }

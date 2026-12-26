@@ -630,7 +630,7 @@
     "input.action.camera": "Kamera",
     "input.action.extinguish": "Pogasi požar",
     "input.action.feather": "Postavi propeler na nož",
-    "input.action.release": "Odvrzi tovor",
+    "input.action.release": "Odvrzi bombo / izstreli raketo",
     "input.action.jettison": "Zasilno odvrzi tovor",
     "input.action.reset": "Ponastavi let",
     "input.action.cockpit_fov_wide": "Široki FOV kabine",
@@ -1065,6 +1065,18 @@
     "online.reject.out_of_stock": "Ni letal na zalogi — počakajte na dopolnitev ali izberite drug tip.",
     "online.reject.no_spawn_slot": "Vsa izhodišča so zasedena — počakajte ali izberite drugo točko.",
     "online.reject.already_in_flight": "Ste že v aktivnem poletu.",
-    "online.reject.invalid_fuel_conv": "Gorivo (30–100%) ali konvergenca izven dovoljenih meja."
+    "online.reject.invalid_fuel_conv": "Gorivo (30–100%) ali konvergenca izven dovoljenih meja.",
+    "input.action.engine_start_stop": "Zaženi / ugasni motor",
+    "input.action.fire_machine_guns": "Streljaj z mitraljezi",
+    "input.action.fire_cannons": "Streljaj s topovi",
+    "input.action.fire_rockets": "Izstreli rakete",
+    "input.action.canopy_toggle": "Odpri / zapri pokrov kabine",
+    "hud.engine.shutdown": "MOTOR UGASNJEN",
+    "hud.engine.starting": "ZAGON MOTORJA...",
+    "hud.engine.running": "VŽIG MOTORJA VKLOPLJEN",
+    "hud.canopy.opened": "ODPIRANJE POKROVA KABINE",
+    "hud.canopy.closed": "ZAPIRANJE POKROVA KABINE",
+    "hud.canopy.too_fast": "POKROV ZAKLENJEN — PREVISOKA HITROST",
+    "hud.canopy.fixed": "FIKSEN POKROV KABINE NA TEM LETALU"
   }
 }

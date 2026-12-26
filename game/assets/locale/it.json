@@ -630,7 +630,7 @@
     "input.action.camera": "Telecamera",
     "input.action.extinguish": "Estingui incendio",
     "input.action.feather": "Metti in bandiera motore guasto",
-    "input.action.release": "Sgancia carico",
+    "input.action.release": "Sgancia bomba / lancia razzo",
     "input.action.jettison": "Sgancia tutti i carichi",
     "input.action.reset": "Ripristina volo",
     "input.action.cockpit_fov_wide": "FOV abitacolo ampio",
@@ -1065,6 +1065,18 @@
     "online.reject.out_of_stock": "Scorta esaurita — attendi il rifornimento o scegli un altro tipo.",
     "online.reject.no_spawn_slot": "Tutti gli slot di partenza sono occupati — attendi o cambia punto.",
     "online.reject.already_in_flight": "Sei già in volo in una sortita attiva.",
-    "online.reject.invalid_fuel_conv": "Carburante (30–100%) o convergenza fuori dai limiti."
+    "online.reject.invalid_fuel_conv": "Carburante (30–100%) o convergenza fuori dai limiti.",
+    "input.action.engine_start_stop": "Avvia / spegni motore",
+    "input.action.fire_machine_guns": "Spara mitragliatrici",
+    "input.action.fire_cannons": "Spara cannoni",
+    "input.action.fire_rockets": "Lancia razzi",
+    "input.action.canopy_toggle": "Apri / chiudi tettuccio",
+    "hud.engine.shutdown": "MOTORE SPENTO",
+    "hud.engine.starting": "AVVIAMENTO MOTORE...",
+    "hud.engine.running": "ACCENSIONE MOTORE ATTIVA",
+    "hud.canopy.opened": "APERTURA TETTUCCIO",
+    "hud.canopy.closed": "CHIUSURA TETTUCCIO",
+    "hud.canopy.too_fast": "TETTUCCIO BLOCCATO — VELOCITÀ TROPPO ALTA",
+    "hud.canopy.fixed": "TETTUCCIO FISSO SU QUESTO AEREO"
   }
 }

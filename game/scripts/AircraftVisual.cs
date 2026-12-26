@@ -674,6 +674,11 @@ public sealed partial class AircraftVisual : Node3D
 
     public float CanopyOpenFraction => _canopyState.OpenFraction;
 
+    /// <summary>True when this airframe has an articulated sliding canopy hood (Spec 0132).</summary>
+    public bool HasMovableCanopy =>
+        (_useShowcaseExterior && _spitfireExteriorRigs.Count > 0 && _spitfireExteriorRigs[0].CanopyHood is not null)
+        || (_useFleetLivingExterior && _fleetKinematics.SlidingCanopyTravelM > 0.0f);
+
     /// <summary>Marks this visual as the local player aircraft (enables gear-down night landing light).</summary>
     public void SetIsPlayerAircraft(bool isPlayer) => _isPlayerAircraft = isPlayer;
 

@@ -630,7 +630,7 @@
     "input.action.camera": "Κάμερα",
     "input.action.extinguish": "Κατάσβεση πυρκαγιάς",
     "input.action.feather": "Πτέρωση κατεστραμμένου κινητήρα",
-    "input.action.release": "Άφεση φορτίου",
+    "input.action.release": "Ρίψη βόμβας / εκτόξευση ρουκέτας",
     "input.action.jettison": "Απόρριψη φορτίων",
     "input.action.reset": "Επαναφορά πτήσης",
     "input.action.cockpit_fov_wide": "Ευρύ FOV πιλοτηρίου",
@@ -1065,6 +1065,18 @@
     "online.reject.out_of_stock": "Δεν απομένουν αεροσκάφη στο απόθεμα — περιμένετε ανεφοδιασμό ή αλλάξτε τύπο.",
     "online.reject.no_spawn_slot": "Όλες οι θέσεις εκκίνησης είναι κατειλημμένες — περιμένετε ή αλλάξτε σημείο.",
     "online.reject.already_in_flight": "Βρίσκεστε ήδη σε ενεργή έξοδο.",
-    "online.reject.invalid_fuel_conv": "Το καύσιμο (30–100%) ή η σύγκλιση όπλων είναι εκτός ορίων."
+    "online.reject.invalid_fuel_conv": "Το καύσιμο (30–100%) ή η σύγκλιση όπλων είναι εκτός ορίων.",
+    "input.action.engine_start_stop": "Εκκίνηση / σβήσιμο κινητήρα",
+    "input.action.fire_machine_guns": "Πυρ πολυβόλων",
+    "input.action.fire_cannons": "Πυρ πυροβόλων",
+    "input.action.fire_rockets": "Εκτόξευση ρουκετών",
+    "input.action.canopy_toggle": "Άνοιγμα / κλείσιμο καλύπτρας",
+    "hud.engine.shutdown": "ΚΙΝΗΤΗΡΑΣ ΣΒΗΣΤΟΣ",
+    "hud.engine.starting": "ΕΚΚΙΝΗΣΗ ΚΙΝΗΤΗΡΑ...",
+    "hud.engine.running": "ΑΝΑΦΛΕΞΗ ΚΙΝΗΤΗΡΑ ΕΝΕΡΓΗ",
+    "hud.canopy.opened": "ΑΝΟΙΓΜΑ ΚΑΛΥΠΤΡΑΣ",
+    "hud.canopy.closed": "ΚΛΕΙΣΙΜΟ ΚΑΛΥΠΤΡΑΣ",
+    "hud.canopy.too_fast": "ΚΑΛΥΠΤΡΑ ΚΛΕΙΔΩΜΕΝΗ — ΥΨΗΛΗ ΤΑΧΥΤΗΤΑ",
+    "hud.canopy.fixed": "ΣΤΑΘΕΡΗ ΚΑΛΥΠΤΡΑ ΣΕ ΑΥΤΟ ΤΟ ΑΕΡΟΣΚΑΦΟΣ"
   }
 }

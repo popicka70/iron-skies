@@ -630,7 +630,7 @@
     "input.action.camera": "Camera",
     "input.action.extinguish": "Extinguish fire",
     "input.action.feather": "Feather damaged engine",
-    "input.action.release": "Release store",
+    "input.action.release": "Release bomb / rocket",
     "input.action.jettison": "Jettison stores",
     "input.action.reset": "Reset flight",
     "input.action.cockpit_fov_wide": "Cockpit FOV wide",
@@ -1065,6 +1065,18 @@
     "online.reject.out_of_stock": "No airframes remaining in stock — wait for replenishment or choose another type.",
     "online.reject.no_spawn_slot": "All spawn slots are occupied — wait a moment or pick another spawnpoint.",
     "online.reject.already_in_flight": "You are already flying an active sortie.",
-    "online.reject.invalid_fuel_conv": "Fuel (30–100%) or gun convergence is outside allowed limits."
+    "online.reject.invalid_fuel_conv": "Fuel (30–100%) or gun convergence is outside allowed limits.",
+    "input.action.engine_start_stop": "Engine start / stop",
+    "input.action.fire_machine_guns": "Fire machine guns",
+    "input.action.fire_cannons": "Fire cannons",
+    "input.action.fire_rockets": "Fire rockets",
+    "input.action.canopy_toggle": "Open / close canopy",
+    "hud.engine.shutdown": "ENGINE SHUT DOWN",
+    "hud.engine.starting": "ENGINE STARTING...",
+    "hud.engine.running": "ENGINE IGNITION ON",
+    "hud.canopy.opened": "CANOPY OPENING",
+    "hud.canopy.closed": "CANOPY CLOSING",
+    "hud.canopy.too_fast": "CANOPY LOCKED — AIRSPEED TOO HIGH",
+    "hud.canopy.fixed": "FIXED CANOPY ON THIS AIRCRAFT"
   }
 }

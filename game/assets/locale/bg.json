@@ -630,7 +630,7 @@
     "input.action.camera": "Камера",
     "input.action.extinguish": "Загаси пожар",
     "input.action.feather": "Флюгирай повреден двигател",
-    "input.action.release": "Пусни товар",
+    "input.action.release": "Хвърли бомба / изстреляй ракета",
     "input.action.jettison": "Хвърли външни товари",
     "input.action.reset": "Нулирай полета",
     "input.action.cockpit_fov_wide": "Широк FOV на кабината",
@@ -1065,6 +1065,18 @@
     "online.reject.out_of_stock": "Няма самолети в запас — изчакайте попълване или изберете друг тип.",
     "online.reject.no_spawn_slot": "Всички стартови места са заети — изчакайте или изберете друга точка.",
     "online.reject.already_in_flight": "Вече изпълнявате активен полет.",
-    "online.reject.invalid_fuel_conv": "Горивото (30–100%) или сходимостта е извън границите."
+    "online.reject.invalid_fuel_conv": "Горивото (30–100%) или сходимостта е извън границите.",
+    "input.action.engine_start_stop": "Стартиране / спиране на двигателя",
+    "input.action.fire_machine_guns": "Стрелба с картечници",
+    "input.action.fire_cannons": "Стрелба с оръдия",
+    "input.action.fire_rockets": "Изстрелване на ракети",
+    "input.action.canopy_toggle": "Отвори / затвори фанера на кабината",
+    "hud.engine.shutdown": "ДВИГАТЕЛЯТ Е ИЗКЛЮЧЕН",
+    "hud.engine.starting": "СТАРТИРАНЕ НА ДВИГАТЕЛЯ...",
+    "hud.engine.running": "ЗАПАЛВАНЕТО НА ДВИГАТЕЛЯ Е ВКЛЮЧЕНО",
+    "hud.canopy.opened": "ОТВАРЯНЕ НА КАБИНАТА",
+    "hud.canopy.closed": "ЗАТВАРЯНЕ НА КАБИНАТА",
+    "hud.canopy.too_fast": "КАБИНАТА Е БЛОКИРАНА — ТВЪРДЕ ВИСОКА СКОРОСТ",
+    "hud.canopy.fixed": "ФИКСИРАН ФАНЕР НА ТОЗИ САМОЛЕТ"
   }
 }

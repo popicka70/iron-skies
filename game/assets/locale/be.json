@@ -630,7 +630,7 @@
     "input.action.camera": "Камера",
     "input.action.extinguish": "Патушыць пажар",
     "input.action.feather": "Зафлюгіраваць пашкоджаны рухавік",
-    "input.action.release": "Скінуць боепрыпас",
+    "input.action.release": "Скінуць бомбу / пуск ракеты",
     "input.action.jettison": "Аварыйны скід падвесаў",
     "input.action.reset": "Скінуць палёт",
     "input.action.cockpit_fov_wide": "Шырокі агляд кабіны",
@@ -1065,6 +1065,18 @@
     "online.reject.out_of_stock": "Няма самалётаў у запасе — пачакайце папаўнення або выберыце іншы тып.",
     "online.reject.no_spawn_slot": "Усе месцы старту заняты — пачакайце або выберыце іншую кропку.",
     "online.reject.already_in_flight": "Вы ўжо выконваеце актыўны вылет.",
-    "online.reject.invalid_fuel_conv": "Паліва (30–100%) або звядзенне зброі па-за межамі."
+    "online.reject.invalid_fuel_conv": "Паліва (30–100%) або звядзенне зброі па-за межамі.",
+    "input.action.engine_start_stop": "Запуск / прыпынак рухавіка",
+    "input.action.fire_machine_guns": "Агонь з кулямётаў",
+    "input.action.fire_cannons": "Агонь з гармат",
+    "input.action.fire_rockets": "Пуск ракет",
+    "input.action.canopy_toggle": "Адкрыць / закрыць ліхтар кабіны",
+    "hud.engine.shutdown": "РУХАВІК ВЫКЛЮЧАНЫ",
+    "hud.engine.starting": "ЗАПУСК РУХАВІКА...",
+    "hud.engine.running": "ЗАПАЛЬВАННЕ РУХАВІКА ЎКЛЮЧАНА",
+    "hud.canopy.opened": "АДКРЫЦЦЁ ЛІХТАРА КАБІНЫ",
+    "hud.canopy.closed": "ЗАКРЫЦЦЁ ЛІХТАРА КАБІНЫ",
+    "hud.canopy.too_fast": "ЛІХТАР ЗАБЛАКАВАНЫ — ЗАНАДТА ВЫСОКАЯ ХУТКАСЦЬ",
+    "hud.canopy.fixed": "НЕПАРУШНЫ ЛІХТАР НА ГЭТЫМ САМАЛЁЦЕ"
   }
 }

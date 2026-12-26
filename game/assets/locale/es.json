@@ -630,7 +630,7 @@
     "input.action.camera": "Cámara",
     "input.action.extinguish": "Extinguir incendio",
     "input.action.feather": "Poner hélice en bandera",
-    "input.action.release": "Lanzar carga",
+    "input.action.release": "Soltar bomba / lanzar cohete",
     "input.action.jettison": "Desechar cargas",
     "input.action.reset": "Reiniciar vuelo",
     "input.action.cockpit_fov_wide": "FOV amplio de cabina",
@@ -1065,6 +1065,18 @@
     "online.reject.out_of_stock": "Sin aparatos en reserva — espera reposición o elige otro modelo.",
     "online.reject.no_spawn_slot": "Todos los puestos están ocupados — espera o elige otro punto.",
     "online.reject.already_in_flight": "Ya estás volando una salida activa.",
-    "online.reject.invalid_fuel_conv": "Combustible (30–100%) o convergencia fuera de los límites."
+    "online.reject.invalid_fuel_conv": "Combustible (30–100%) o convergencia fuera de los límites.",
+    "input.action.engine_start_stop": "Arrancar / apagar motor",
+    "input.action.fire_machine_guns": "Disparar ametralladoras",
+    "input.action.fire_cannons": "Disparar cañones",
+    "input.action.fire_rockets": "Lanzar cohetes",
+    "input.action.canopy_toggle": "Abrir / cerrar cabina",
+    "hud.engine.shutdown": "MOTOR APAGADO",
+    "hud.engine.starting": "ARRANCANDO MOTOR...",
+    "hud.engine.running": "ENCENDIDO DEL MOTOR ACTIVO",
+    "hud.canopy.opened": "ABRIENDO CABINA",
+    "hud.canopy.closed": "CERRANDO CABINA",
+    "hud.canopy.too_fast": "CABINA BLOQUEADA — VELOCIDAD DEMASIADO ALTA",
+    "hud.canopy.fixed": "CABINA FIJA EN ESTE AVIÓN"
   }
 }

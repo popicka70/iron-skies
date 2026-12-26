@@ -227,7 +227,9 @@ public partial class Main : Node3D
             Extinguish: FlightInput.Pressed(FlightAction.Extinguish)
                 || HotasInput.Pressed(HotasButton.Extinguish),
             Release: _release,
-            Jettison: _jettison);
+            Jettison: _jettison,
+            FireRockets: _fireRockets,
+            FireMask: _fireMask);
 
         if (_structuresTest)
         {
