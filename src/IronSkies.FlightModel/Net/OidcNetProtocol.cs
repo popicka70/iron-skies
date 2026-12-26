@@ -6,7 +6,7 @@ using System.Text;
 
 namespace IronSkies.FlightModel.Net;
 
-/// <summary>Dedicated server authentication policy mode (ADR-0062 / Spec 0124).</summary>
+/// <summary>Dedicated server authentication policy mode (ADR-0062 / Spec 0125).</summary>
 public enum OidcAuthMode : byte { Open = 0, Password = 1, Oidc = 2, OidcWhitelist = 3 }
 
 /// <summary>Verified player authorization role on an OIDC-authenticated server.</summary>
@@ -321,7 +321,7 @@ public static class OidcTokenEnvelope
 
 /// <summary>
 /// Standalone Channel 0 reliable binary codec for OIDC authentication and in-game admin RPCs
-/// (ADR-0062 / Spec 0124). Leaves <c>NetProtocol.cs</c> byte-identical.
+/// (ADR-0062 / Spec 0125). Leaves <c>NetProtocol.cs</c> byte-identical.
 /// </summary>
 public static class OidcNetProtocol
 {

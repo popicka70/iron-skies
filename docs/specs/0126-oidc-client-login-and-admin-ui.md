@@ -1,6 +1,6 @@
-# 0125 — OIDC Client Login, Online UI, In-Game Admin Panel & 29-Locale Rollout
+# 0126 — OIDC Client Login, Online UI, In-Game Admin Panel & 29-Locale Rollout
 
-**Status:** active
+**Status:** done
 **Updated:** 2026-12-26
 **Area:** UI, net, localization, docs
 
@@ -10,7 +10,7 @@ Deliver the player-facing OpenID Connect (OIDC) login experience, Online dialog 
 callsign controls, in-game Server Admin moderation panel, 29-language localization, refreshed
 `1280×720` UI captures, and updated documentation for
 [ADR-0062](../adr/0062-oidc-online-authentication.md), building directly on the locked core
-library and server protocol in [Spec 0124](0124-oidc-core-server-and-deploy.md).
+library and server protocol in [Spec 0125](0125-oidc-core-server-and-deploy.md).
 
 ## Current state
 
@@ -35,13 +35,13 @@ library and server protocol in [Spec 0124](0124-oidc-core-server-and-deploy.md).
 
 ## Requirements and constraints
 
-- **Locked wire & core parity ([Spec 0124](0124-oidc-core-server-and-deploy.md)):** Reuse
+- **Locked wire & core parity ([Spec 0125](0125-oidc-core-server-and-deploy.md)):** Reuse
   `OidcNetProtocol` (`TypeAuthOidcChallenge = 42`, `TypeAuthOidcToken = 43`,
   `TypeAdminCommand = 44`, `TypeAdminState = 45`; `AuthFailOidcRequired = 9`,
   `AuthFailOidcInvalid = 10`, `AuthFailOidcExpired = 11`) and `OidcClientAuth` /
   `OidcTokenStore` from `src/IronSkies.FlightModel/Net/` with zero duplicated crypto or HTTP
   code.
-- **Client OIDC session & network adapter (`game/scripts/Net/OidcSessionService.cs`,
+- **Client OIDC session & network adapter (`game/scripts/OidcSessionService.cs`,
   `game/scripts/Net/NetworkClient.Oidc.cs`):**
   - Launch RFC 7636 PKCE (`S256`) + RFC 8252 loopback (`http://127.0.0.1:<port>/callback/`)
     sign-in via the user's default system browser (`OS.ShellOpen`) asynchronously without
@@ -106,21 +106,23 @@ library and server protocol in [Spec 0124](0124-oidc-core-server-and-deploy.md).
 
 ## Plan
 
-1. [ ] Add `game/scripts/Net/OidcSessionService.cs`, `game/scripts/Net/NetworkClient.Oidc.cs`,
-   and headless `--oidc-token` / `--oidc-token-file` flags in `LaunchConfig.cs` (encrypted
-   handshake, silent refresh + 1 retry on `AuthFailOidcExpired`, admin RPC client) — one
-   commit.
-2. [ ] Extend `GameSettings.cs` and `Launcher.OnlineUi.cs` with Sign in with Google / Sign out,
-   signed-in account badge, editable persisted Callsign, collapsible custom OIDC provider
-   settings, and device-code / manual redirect-code fallback — one commit.
-3. [ ] Add `game/scripts/InGameMenu.AdminPanel.cs` and wire it in `InGameMenu.cs` and
+1. [x] Add `game/scripts/OidcSessionService.cs` and `game/scripts/Net/NetworkClient.Oidc.cs`
+   (encrypted handshake, silent refresh + 1 retry on `AuthFailOidcExpired`, admin RPC client,
+   and headless `--oidc-token` / `--oidc-token-file` / `--oidc-token-refresh-file` /
+   `--oidc-admin-cmd` CLI hooks) — one commit.
+2. [x] Extend `GameSettings.cs`, `Launcher.OnlineUi.cs`, and `Launcher.OidcUi.cs` with Sign in
+   with Google / Sign out, signed-in account badge, editable persisted Callsign, collapsible
+   custom OIDC provider settings, and device-code / manual redirect-code fallback — one commit.
+3. [x] Add `game/scripts/InGameMenu.AdminPanel.cs` and wire it in `InGameMenu.cs`,
+   `InGameMenu.Localization.cs`, `MultiplayerMain.InputAndMenu.cs`, and
    `MultiplayerMain.Network.cs` (Owner/Admin-only live roster Kick/Ban/Promote-Demote,
    Whitelist toggle, Allowlist add/remove, Ban list unban) — one commit.
-4. [ ] Translate all new UI keys across all 29 `game/assets/locale/*.json` files and verify
+4. [x] Translate all 60 new UI keys across all 29 `game/assets/locale/*.json` files and verify
    with `python3 tools/check_locales.py` — one commit.
-5. [ ] Capture and inspect refreshed `1280×720` isolated-`XDG_DATA_HOME` UI screenshots under
-   `docs/media/ui/`, update `docs/dedicated-server.md`, `docs/multiplayer.md`, `docs/ui.md`,
-   `docs/ROADMAP.md`, and L2 wiki pages, and pass full verification gates — one commit.
+5. [x] Capture and inspect refreshed `1280×720` isolated-`XDG_DATA_HOME` UI screenshots under
+   `docs/media/ui/online.png`, update `docs/dedicated-server.md`, `docs/multiplayer.md`,
+   `docs/ui.md`, `docs/ROADMAP.md`, and L2 wiki pages, and pass full verification gates — one
+   commit.
 
 ## Acceptance and verification
 
@@ -157,16 +159,21 @@ clipping against the top-right Language bar, and zero missing font glyphs.
 
 ## Remaining work
 
-1. Wait for [Spec 0124](0124-oidc-core-server-and-deploy.md) Wave 1 core APIs
-   (`OidcNetProtocol`, `OidcClientAuth`, `OidcTokenStore`) to land on integration branch.
-2. Implement `OidcSessionService.cs`, `NetworkClient.Oidc.cs`, `Launcher.OnlineUi.cs` account
-   controls, and `InGameMenu.AdminPanel.cs`.
-3. Update all 29 locale files, capture and review `1280×720` UI screenshots, update docs/wiki,
-   and pass full `tools/run_gates.sh`.
+None — all acceptance criteria verified.
 
 ## Changelog
 
-- 2026-12-26 — initial — authored Spec 0125 covering `OidcSessionService`,
+- 2026-12-26 — initial — authored spec covering `OidcSessionService`,
   `NetworkClient.Oidc`, `Launcher.OnlineUi` sign-in/callsign/custom-provider/fallback UI,
   `InGameMenu.AdminPanel`, 29-locale rollout, and `1280×720` UI verification for
   [ADR-0062](../adr/0062-oidc-online-authentication.md).
+- 2026-12-26 — done — renumbered from `0125` to `0126` alongside
+  [Spec 0125](0125-oidc-core-server-and-deploy.md) after PR #91 took
+  [`0124-vvs-stowed-gear.md`](0124-vvs-stowed-gear.md); verified `OidcSessionService.cs`
+  (`user://auth/oidc.json` mode `0600`), `NetworkClient.Oidc.cs` (encrypted handshake + max-1
+  silent refresh retry + admin RPCs), `Launcher.OidcUi.cs` / `Launcher.OnlineUi.cs` (verified
+  `1280×720` `docs/media/ui/online.png`), `InGameMenu.AdminPanel.cs` (`InGameMenu.cs`
+  `1,105/1,200`), `check_locales.py` (`29` locales × `955` keys, `0` missing glyphs),
+  `dotnet build` (`0` warnings/`0` errors), `./tools/net_oidc_test.sh 7851`,
+  `net_auth_test.sh`, `net_admin_test.sh`, `net_join_test.sh`, `4,777/4,777` unit tests, and
+  full `run_gates.sh`.

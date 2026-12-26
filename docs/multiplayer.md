@@ -174,8 +174,8 @@ sensitive.
 
 Public and private online servers can authenticate players with standard **OpenID Connect
 (OIDC)** ID tokens (Google default, provider-agnostic via JWKS) using .NET 10 built-ins only
-and zero central Iron Skies backend ([Spec 0124](specs/0124-oidc-core-server-and-deploy.md),
-[Spec 0125](specs/0125-oidc-client-login-and-admin-ui.md)):
+and zero central Iron Skies backend ([Spec 0125](specs/0125-oidc-core-server-and-deploy.md),
+[Spec 0126](specs/0126-oidc-client-login-and-admin-ui.md)):
 
 - **Client sign-in flow:** In the Launcher's **Online** dialog, players sign in with their
   default system browser via RFC 7636 PKCE (`S256`) and an ephemeral RFC 8252 loopback

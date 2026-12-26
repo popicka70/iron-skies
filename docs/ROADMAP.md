@@ -150,8 +150,8 @@ popping in normal flight; an external art review calls it "convincing".
 - [x] Launcher (Single Player / Online split, always-available Language bar, dedicated-only MP) and executable CLI dispatch ([spec 0123](specs/0123-launcher-online-split-and-language-bar.md))
 - [x] Docker image and dedicated-server deployment workflow
 - [x] VPS setup script, unprivileged container with external world packs, measured host size (`deploy/server/`)
-- [ ] OIDC online authentication (Google default + custom OIDC issuers) with encrypted ECDH/AES-GCM token envelope, direct JWKS verification, and in-game owner/admin moderation
-      ([ADR-0062](adr/0062-oidc-online-authentication.md), accepted; [spec 0124](specs/0124-oidc-core-server-and-deploy.md) & [spec 0125](specs/0125-oidc-client-login-and-admin-ui.md) active; supersedes [ADR-0061](adr/0061-server-access-with-invites-and-player-keys.md))
+- [x] OIDC online authentication (Google default + custom OIDC issuers) with encrypted ECDH/AES-GCM token envelope, direct JWKS verification, and in-game owner/admin moderation
+      ([ADR-0062](adr/0062-oidc-online-authentication.md), accepted; [spec 0125](specs/0125-oidc-core-server-and-deploy.md) & [spec 0126](specs/0126-oidc-client-login-and-admin-ui.md) done; supersedes [ADR-0061](adr/0061-server-access-with-invites-and-player-keys.md))
 - [ ] Online server gameplay content: Theatre Operations, Ready Room & Briefing Map, planesets, airfields/spawnpoints, targets, dynamic sub-missions, weather and living AI
       ([ADR-0063](adr/0063-online-server-gameplay-content.md), proposed)
 - [ ] Leave client textures out of the server package (about 23 MB of 141 MB: splash, forest atlases, terrain detail)

@@ -110,7 +110,7 @@ public sealed class OidcAuthException : Exception
 
 /// <summary>
 /// Engine-free RFC 8252 loopback PKCE login, token refresh, RFC 8628 device-code flow,
-/// and manual redirect-code fallback (ADR-0062 / Spec 0125).
+/// and manual redirect-code fallback (ADR-0062 / Spec 0126).
 /// </summary>
 public static class OidcLoopbackLogin
 {

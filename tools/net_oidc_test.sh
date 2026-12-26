@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Hermetic headless end-to-end OIDC authentication & admin RPC test (ADR-0062 / Spec 0124).
+# Hermetic headless end-to-end OIDC authentication & admin RPC test (ADR-0062 / Spec 0125).
 # Uses only system openssl + Python stdlib to mint synthetic RSA-2048 JWKS and signed RS256
 # JWTs (zero outbound HTTP, zero pip installs).
 #

@@ -26,7 +26,7 @@ public sealed record OidcAuditEntry(
 /// <summary>
 /// Thread-safe, engine-free OIDC identity access control store: roles (Owner/Admin/Player),
 /// one-time owner bootstrap, verified-email &amp; <c>iss|sub</c> allowlist, identity &amp; IP/CIDR bans,
-/// bounded audit log, and atomic mode-0600 JSON persistence (ADR-0062 / Spec 0124).
+/// bounded audit log, and atomic mode-0600 JSON persistence (ADR-0062 / Spec 0125).
 /// </summary>
 public sealed class OidcAccessStore
 {

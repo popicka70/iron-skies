@@ -11,7 +11,7 @@ namespace IronSkies.Game.Net;
 
 /// <summary>
 /// Client-side OIDC challenge/encrypted-token authentication, max-1 silent refresh retry,
-/// in-game admin RPC transport, and headless CLI test hooks (ADR-0062 / Spec 0125).
+/// in-game admin RPC transport, and headless CLI test hooks (ADR-0062 / Spec 0126).
 /// </summary>
 public sealed partial class NetworkClient
 {

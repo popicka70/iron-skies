@@ -6,8 +6,8 @@
 - **Related:** [ADR-0004](0004-networking.md), [ADR-0005](0005-licensing-and-costs.md),
   [ADR-0061](0061-server-access-with-invites-and-player-keys.md),
   [ADR-0063](0063-online-server-gameplay-content.md),
-  [Spec 0124](../specs/0124-oidc-core-server-and-deploy.md),
-  [Spec 0125](../specs/0125-oidc-client-login-and-admin-ui.md),
+  [Spec 0125](../specs/0125-oidc-core-server-and-deploy.md),
+  [Spec 0126](../specs/0126-oidc-client-login-and-admin-ui.md),
   [dedicated-server.md](../dedicated-server.md), [networking.md](../architecture/networking.md)
 
 ## Context
@@ -154,9 +154,9 @@ reliable Channel 0:
 
 ## Order of work
 
-Delivered across [Spec 0124](../specs/0124-oidc-core-server-and-deploy.md) (core library,
+Delivered across [Spec 0125](../specs/0125-oidc-core-server-and-deploy.md) (core library,
 dedicated server, Docker/VPS `/data` deploy, headless gate) and
-[Spec 0125](../specs/0125-oidc-client-login-and-admin-ui.md) (client loopback PKCE login,
+[Spec 0126](../specs/0126-oidc-client-login-and-admin-ui.md) (client loopback PKCE login,
 Online UI, in-game Admin Panel, 29 locales, screenshots, docs):
 
 | Step | Content | Value delivered |

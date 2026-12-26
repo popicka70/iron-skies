@@ -17,7 +17,7 @@ public sealed record OidcManualLoginSession(
 /// <summary>
 /// Manages local client OIDC authentication sessions backed by <see cref="OidcTokenStore"/> at
 /// <c>user://auth/oidc.json</c> (Unix 0600, atomic write). Never writes tokens to
-/// <c>settings.cfg</c> and never logs raw ID/refresh tokens or PKCE secrets (ADR-0062 / Spec 0125).
+/// <c>settings.cfg</c> and never logs raw ID/refresh tokens or PKCE secrets (ADR-0062 / Spec 0126).
 /// </summary>
 public static class OidcSessionService
 {

@@ -1,6 +1,6 @@
-# 0124 — OIDC Authentication Core, Dedicated Server & Deployment
+# 0125 — OIDC Authentication Core, Dedicated Server & Deployment
 
-**Status:** active
+**Status:** done
 **Updated:** 2026-12-26
 **Area:** net, security, server, deploy, docs
 
@@ -12,7 +12,7 @@ end-to-end headless verification script for [ADR-0062](../adr/0062-oidc-online-a
 This gives public and private online servers stable cross-device player identity (`iss|sub`),
 encrypted token transport, and SSH-free daily moderation while keeping `open` and `password`
 modes backward compatible. Client login UI, the in-game Admin Panel, and 29-locale coverage are
-specified in companion [Spec 0125](0125-oidc-client-login-and-admin-ui.md).
+specified in companion [Spec 0126](0126-oidc-client-login-and-admin-ui.md).
 
 ## Current state
 
@@ -73,7 +73,7 @@ specified in companion [Spec 0125](0125-oidc-client-login-and-admin-ui.md).
   - `AuthFail` reason constants (defined in `OidcNetProtocol.cs`, carried by
     `NetProtocol.EncodeAuthFailed(byte)`): `AuthFailOidcRequired = 9`,
     `AuthFailOidcInvalid = 10`, and `AuthFailOidcExpired = 11` (triggers silent refresh + 1
-    automatic client retry in [Spec 0125](0125-oidc-client-login-and-admin-ui.md)).
+    automatic client retry in [Spec 0126](0126-oidc-client-login-and-admin-ui.md)).
   - Strict DoS decode bounds on all variable fields (JWT `<= 8,192 B`, callsign `<= 64 B`,
     providers `<= 8`, roster `<= 128`, allowlist/bans `<= 512`), plus existing per-IP
     unauthenticated connection cap and `10 s` handshake timeout before world state allocation.
@@ -130,23 +130,23 @@ specified in companion [Spec 0125](0125-oidc-client-login-and-admin-ui.md).
 
 ## Plan
 
-1. [ ] Implement engine-free OIDC library (`OidcNetProtocol.cs`, `OidcTokenValidator.cs`,
+1. [x] Implement engine-free OIDC library (`OidcNetProtocol.cs`, `OidcTokenValidator.cs`,
    `OidcAccessStore.cs`, `OidcClientAuth.cs`) and unit tests (`OidcTestHelper.cs`,
    `OidcNetProtocolTests.cs`, `OidcTokenValidatorTests.cs`, `OidcAccessStoreTests.cs`,
    `OidcClientAuthTests.cs`) — one commit.
-2. [ ] Update `deploy/server/` (`compose.yaml`, `entrypoint.sh`, `env.example`, `setup.sh`)
+2. [x] Update `deploy/server/` (`compose.yaml`, `entrypoint.sh`, `env.example`, `setup.sh`)
    with writable `/data` volume, OIDC env vars, and `tests/python/test_server_deploy.py` — one
    commit.
-3. [ ] Wire dedicated server OIDC handshake, CLI flags, `ServerModeProbe` compatibility, and
-   in-game admin RPC authority in `game/scripts/Net/NetworkServer.Oidc.cs` (minimal hook in
-   `NetworkServer.cs` / `MultiplayerMain.Network.cs`) — one commit.
-4. [ ] Add hermetic end-to-end headless gate `tools/net_oidc_test.sh` (synthetic RSA JWKS,
+3. [x] Wire dedicated server OIDC handshake, CLI flags, `ServerModeProbe` compatibility, and
+   in-game admin RPC authority in `game/scripts/Net/NetworkServer.Oidc.cs` and
+   `game/scripts/MultiplayerMain.OidcServer.cs` (minimal hooks in `NetworkServer.cs` /
+   `MultiplayerMain.cs`) — one commit.
+4. [x] Add hermetic end-to-end headless gate `tools/net_oidc_test.sh` (synthetic RSA JWKS,
    valid/expired/invalid/banned/unlisted/owner/admin tokens, admin kick/ban/allowlist/whitelist
    toggle, and restart persistence) — one commit.
-5. [ ] Update operator/architecture docs ([dedicated-server.md](../dedicated-server.md),
-   [multiplayer.md](../multiplayer.md), [networking.md](../architecture/networking.md),
-   [multiplayer-and-globe.md](../wiki/multiplayer-and-globe.md)) and pass full gates — one
-   commit.
+5. [x] Update operator/architecture docs ([dedicated-server.md](../dedicated-server.md),
+   [multiplayer.md](../multiplayer.md), [multiplayer-and-globe.md](../wiki/multiplayer-and-globe.md),
+   [owner-preferences.md](../wiki/owner-preferences.md)) and pass full gates — one commit.
 
 ## Acceptance and verification
 
@@ -186,14 +186,20 @@ and persistence across restart; `tools/run_gates.sh` reports `GATE PASSED`.
 
 ## Remaining work
 
-1. Land engine-free core OIDC library and unit test suite (`feature/0124-oidc-core`).
-2. Land Docker/VPS `/data` + OIDC deploy configuration and tests (`feature/0124-oidc-deploy`).
-3. Wire dedicated server OIDC handshake, admin RPCs, and `tools/net_oidc_test.sh`.
-4. Pair with [Spec 0125](0125-oidc-client-login-and-admin-ui.md) client login/admin UI and run
-   full `tools/run_gates.sh`.
+None — all acceptance criteria verified. Optional full-socket ENet DTLS hardening and release-time
+Google Cloud Desktop OAuth client registration remain deferred per
+[ADR-0062](../adr/0062-oidc-online-authentication.md).
 
 ## Changelog
 
-- 2026-12-26 — initial — authored Spec 0124 locking the OIDC wire protocol (`42..45`,
+- 2026-12-26 — initial — authored spec locking the OIDC wire protocol (`42..45`,
   `AuthFail` `9..11`), engine-free library API, dedicated server CLI, `/data` deployment
   contract, and headless verification gates for [ADR-0062](../adr/0062-oidc-online-authentication.md).
+- 2026-12-26 — done — renumbered from `0124` to `0125` after PR #91 took
+  [`0124-vvs-stowed-gear.md`](0124-vvs-stowed-gear.md); integrated engine-free OIDC core
+  (`37/37` OIDC unit tests, `4,777/4,777` total Release unit tests), Docker/VPS `/data` deploy
+  (`tests/python/test_server_deploy.py` `20/20` OK, `sh -n`/`bash -n` OK), dedicated server
+  `NetworkServer.Oidc.cs` (`NetworkServer.cs` `1,623/1,626`, `NetProtocol.cs` &
+  `NetAccessControl.cs` byte-identical), and hermetic E2E `./tools/net_oidc_test.sh 7851` plus
+  `net_auth_test.sh`, `net_admin_test.sh`, `net_join_test.sh`, `check_file_sizes.py` (`1,448`
+  files OK), `check_licenses.py`, `check_docs.py` (`0` issues), and full `run_gates.sh`.
