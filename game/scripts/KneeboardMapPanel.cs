@@ -1,7 +1,9 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using Godot;
 using IronSkies.FlightModel.Math;
+using IronSkies.FlightModel.Net;
 
 namespace IronSkies.Game;
 
@@ -55,6 +57,10 @@ public sealed partial class KneeboardMapPanel : Control
     private string _lblBnd = "BND";
     private string _lblBmb = "BMB";
     private string _lblTgt = "TGT";
+
+    private IReadOnlyList<OnlineFrontlineSector>? _onlineSectors;
+    private IReadOnlyList<OnlineStaticTargetStatus>? _onlineTargets;
+    private string _onlinePlayerCoalition = string.Empty;
 
     public KneeboardMapModel Model => _model;
 
@@ -137,6 +143,24 @@ public sealed partial class KneeboardMapPanel : Control
     public void BeginEntities() => _model.BeginEntities();
 
     public void AddEntity(in KneeboardEntityInput entity) => _model.AddEntity(in entity);
+
+    /// <summary>
+    /// Supplies active Online Theatre Operations frontline sectors and static objectives
+    /// drawn directly on the in-flight kneeboard chart (ADR-0063 / Spec 0127; zero HUD markers).
+    /// </summary>
+    public void SetOnlineOperationOverlay(
+        OnlineFrontlinePacket? frontline,
+        OnlineObjectivePacket? objectives,
+        string? playerCoalition)
+    {
+        _onlineSectors = frontline?.Sectors;
+        _onlineTargets = objectives?.StaticTargets;
+        _onlinePlayerCoalition = playerCoalition ?? string.Empty;
+        if (_hasSnapshot)
+        {
+            QueueRedraw();
+        }
+    }
 
     public void SyncFrom(
         in KneeboardPlayerSnapshot player,
@@ -317,11 +341,17 @@ public sealed partial class KneeboardMapPanel : Control
         // Cities (under airfields and contacts so runways and aircraft stay legible).
         DrawCities(in pal);
 
+        // Online Theatre Operations frontline sectors (under airfields/contacts).
+        DrawOnlineSectors(in pal);
+
         // Airfields with oriented runway bars.
         DrawAirfields(in pal);
 
         // Live tactical entities (strike targets, bombers, friendlies, bandits).
         DrawEntities(in pal);
+
+        // Online Theatre Operations static objective markers.
+        DrawOnlineTargets(in pal);
 
         // Player heading vector and ownship silhouette on top.
         DrawPlayer(center, outerR, player.HeadingDeg, in pal);
@@ -559,6 +589,114 @@ public sealed partial class KneeboardMapPanel : Control
         AircraftWingPts[3] = wingL;
         DrawColoredPolygon(AircraftWingPts, symCol);
         DrawLine(tailL, tailR, symCol, 1.8f, antialiased: true);
+    }
+
+    private void DrawOnlineSectors(in KneeboardPalette pal)
+    {
+        if (_onlineSectors is null || _onlineSectors.Count == 0)
+        {
+            return;
+        }
+
+        KneeboardPlayerSnapshot player = _model.Player;
+        if (!player.UseGlobeGeodetic)
+        {
+            return;
+        }
+
+        double halfExtentM = _model.ActiveZoom.HalfExtentMeters;
+        double cosLat = Math.Clamp(Math.Cos(player.LatDeg * DeterministicMath.DegToRad), 0.25, 1.0);
+        Color friendlyCol = ToColor(pal.FriendlyColor);
+        Color enemyCol = ToColor(pal.EnemyColor);
+        Color contestedCol = ToColor(pal.BomberColor);
+
+        for (int i = 0; i < _onlineSectors.Count; i++)
+        {
+            OnlineFrontlineSector s = _onlineSectors[i];
+            if (!TryProjectOnlineGeo(s.Lat, s.Lon, in player, halfExtentM, cosLat, out Vector2 p, marginPx: 48.0f))
+            {
+                continue;
+            }
+
+            bool isFriendly = _onlinePlayerCoalition.Length > 0
+                && string.Equals(s.OwnerCoalition, _onlinePlayerCoalition, StringComparison.OrdinalIgnoreCase);
+            Color baseCol = string.IsNullOrEmpty(s.OwnerCoalition)
+                ? contestedCol
+                : (isFriendly ? friendlyCol : enemyCol);
+            float radiusPx = Math.Clamp((float)(s.RadiusKm * 1000.0 / (halfExtentM * 2.0) * ChartSize), 8.0f, ChartSize * 0.48f);
+            DrawCircle(p, radiusPx, new Color(baseCol.R, baseCol.G, baseCol.B, 0.11f));
+            DrawArc(p, radiusPx, 0.0f, Mathf.Tau, 36, new Color(baseCol.R, baseCol.G, baseCol.B, 0.52f), 1.3f, antialiased: true);
+            if (s.Contested)
+            {
+                DrawArc(p, radiusPx + 2.5f, 0.0f, Mathf.Tau, 36, new Color(contestedCol.R, contestedCol.G, contestedCol.B, 0.78f), 1.4f, antialiased: true);
+            }
+        }
+    }
+
+    private void DrawOnlineTargets(in KneeboardPalette pal)
+    {
+        if (_onlineTargets is null || _onlineTargets.Count == 0)
+        {
+            return;
+        }
+
+        KneeboardPlayerSnapshot player = _model.Player;
+        if (!player.UseGlobeGeodetic)
+        {
+            return;
+        }
+
+        double halfExtentM = _model.ActiveZoom.HalfExtentMeters;
+        double cosLat = Math.Clamp(Math.Cos(player.LatDeg * DeterministicMath.DegToRad), 0.25, 1.0);
+        Color friendlyCol = ToColor(pal.FriendlyColor);
+        Color enemyCol = ToColor(pal.StrikeTargetColor);
+        Color outlineCol = ToColor(pal.PlayerOutline);
+        Color dimCol = ToColor(pal.CityDot);
+
+        for (int i = 0; i < _onlineTargets.Count; i++)
+        {
+            OnlineStaticTargetStatus t = _onlineTargets[i];
+            if (!TryProjectOnlineGeo(t.Lat, t.Lon, in player, halfExtentM, cosLat, out Vector2 p, marginPx: -4.0f))
+            {
+                continue;
+            }
+
+            if (t.Destroyed)
+            {
+                DrawLine(p + new Vector2(-3.5f, -3.5f), p + new Vector2(3.5f, 3.5f), dimCol, 1.4f, antialiased: true);
+                DrawLine(p + new Vector2(-3.5f, 3.5f), p + new Vector2(3.5f, -3.5f), dimCol, 1.4f, antialiased: true);
+                continue;
+            }
+
+            bool isFriendly = _onlinePlayerCoalition.Length > 0
+                && string.Equals(t.OwnerCoalition, _onlinePlayerCoalition, StringComparison.OrdinalIgnoreCase);
+            Color col = isFriendly ? friendlyCol : enemyCol;
+            DrawStrikeTargetMarker(p, col, outlineCol);
+            float frac = t.HealthPercent / 100.0f;
+            DrawRect(new Rect2(p.X - 6.0f, p.Y + 6.5f, 12.0f, 2.5f), outlineCol);
+            DrawRect(new Rect2(p.X - 6.0f, p.Y + 6.5f, 12.0f * frac, 2.5f), col);
+        }
+    }
+
+    private static bool TryProjectOnlineGeo(
+        double latDeg,
+        double lonDeg,
+        in KneeboardPlayerSnapshot player,
+        double halfExtentM,
+        double cosLat,
+        out Vector2 screenPos,
+        float marginPx)
+    {
+        const double metersPerDegLat = 111_132.92;
+        double dNorthM = (latDeg - player.LatDeg) * metersPerDegLat;
+        double dEastM = (lonDeg - player.LonDeg) * metersPerDegLat * cosLat;
+        double u = 0.5 + dEastM / (2.0 * halfExtentM);
+        double v = 0.5 - dNorthM / (2.0 * halfExtentM);
+        float px = ChartMarginX + (float)u * ChartSize;
+        float py = ChartTop + (float)v * ChartSize;
+        screenPos = new Vector2(px, py);
+        return px >= ChartMarginX - marginPx && px <= ChartMarginX + ChartSize + marginPx
+            && py >= ChartTop - marginPx && py <= ChartTop + ChartSize + marginPx;
     }
 
     private void DrawWindBarbWidget(in KneeboardWindBarb wind, in KneeboardPalette pal)

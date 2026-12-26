@@ -251,15 +251,21 @@ public sealed partial class MultiplayerMain : Node3D
         LoadingScreen.Step(LocalizationService.Tr("loading.step.roads"));
         _osm.Build(_map, _terrainOsmPath);
         _worldRoot.AddChild(_osm);
-        AirfieldSurfaceProfile airfieldProfile = Airfield.LoadProfileLibrary().Resolve(
-            _map.Meta.Id,
-            ReadOption("--airfield-profile"),
-            ReadOption("--airfield-surface"));
-        var airfield = new Airfield();
-        airfield.Build(_geographicCollision ?? _map, airfieldProfile, _terrain.GetAirfieldOrtho(), () => _weatherPreset, globe: _renderOrigin.Globe);
-        _worldRoot.AddChild(airfield);
-        if (_renderOrigin.Globe is { } globe)
-            airfield.ProjectRunway(globe);
+        AirfieldProfileLibrary airfieldProfileLibrary = Airfield.LoadProfileLibrary();
+        if (_globe)
+        {
+            BuildGlobeAirfieldStreamer(airfieldProfileLibrary, Airfield.RegisteredAirfields);
+        }
+        else
+        {
+            AirfieldSurfaceProfile airfieldProfile = airfieldProfileLibrary.Resolve(
+                _map.Meta.Id,
+                ReadOption("--airfield-profile"),
+                ReadOption("--airfield-surface"));
+            var airfield = new Airfield();
+            airfield.Build(_geographicCollision ?? _map, airfieldProfile, _terrain.GetAirfieldOrtho(), () => _weatherPreset, globe: _renderOrigin.Globe);
+            _worldRoot.AddChild(airfield);
+        }
         if (!HasFlag("--no-clouds") && _volumetricClouds is null)
         {
             _clouds = new Cloudscape();
@@ -455,6 +461,7 @@ public sealed partial class MultiplayerMain : Node3D
         _flightAssist.BuildIndicator(layer);
 
         BuildInGameMenu();
+        InitOnlineOpsVisuals(layer);
         SyncHeadTrackingConfig();
     }
 
