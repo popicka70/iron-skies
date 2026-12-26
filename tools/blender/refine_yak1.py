@@ -20,7 +20,7 @@ from mathutils.interpolate import poly_3d_calc
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from vvs_refine import (  # noqa: E402
-    add_ball, add_box, add_loft, add_tube, boundary_loops, finish, islands, new_object, obj, open_base, parse_args,
+    add_ball, add_box, add_loft, add_tube, boundary_loops, finish, islands, new_object, obj, open_base, painted_objects, parse_args,
     set_tag_attribute, world_bmesh,
 )
 from yak1_canopy_shape import (  # noqa: E402
@@ -196,13 +196,13 @@ def mirror_wing() -> None:
         wings = [isl for isl in islands(bm) if len(isl) > 2500]
         port = min(wings, key=lambda isl: min(v.co.x for f in isl for v in f.verts))
         stbd = next(isl for isl in wings if isl is not port)
-        tag = bm.faces.layers.int.get("part_tag")
+        tag = bm.verts.layers.float["part_tag"]
         vm = {v: bm.verts.new((-v.co.x, v.co.y, v.co.z)) for v in {v for f in stbd for v in f.verts}}
         for f in list(stbd):
             new = bm.faces.new([vm[v] for v in reversed(f.verts)])
             new.smooth, new.material_index = f.smooth, f.material_index
-            if tag:
-                new[tag] = f[tag]
+        for v, twin in vm.items():
+            twin[tag] = v[tag]
         for e in {e for f in stbd for e in f.edges}:
             twin = bm.edges.get([vm[v] for v in e.verts])
             twin.smooth = e.smooth
@@ -717,7 +717,7 @@ def canopy() -> None:
     # Rear part: the roof is skin. The window is cut out of it and gets a raised rim.
     for name in FUSELAGE[1:]:  # loose collars of the old cage
         drop_islands(name, lambda lo, hi, m, n: hi.y - lo.y < .06 and hi.z > .75 and lo.z > .45)
-    drop_islands("FuselageFront", lambda lo, hi, m, n: n == 32 and lo.y > .3 and hi.z < .57)
+    drop_islands("FuselageFront", lambda lo, hi, m, n: n in (6, 32) and lo.z > .44 and hi.z < .57)
     with world_bmesh(obj("FuselageCenter")) as bm:  # sill plates that stood out of the skin beside the rear part
         plates = [f for isl in islands(bm) if len(isl) == 19 for f in isl if f.calc_center_median().y < CANOPY_HOOD_REAR_Y - .02]
         bmesh.ops.delete(bm, geom=plates, context="FACES")
@@ -727,7 +727,7 @@ def canopy() -> None:
     def skirt(y: float, s: int, sill: Vector) -> list[Vector]:
         """From the hull up to the sill, never inside the hull: this closes the open corners of Y1-10."""
         hits = [hull.ray_cast(Vector((s, y, z)), Vector((-s, 0, 0)), 1)[0] for z in SKIRT_Z]
-        x0, x1, off = abs(hits[0].x), abs(sill.x), -.004 if y < end_y + 1e-3 else .002
+        x0, x1, off = abs(hits[0].x), abs(sill.x), .001 if y < end_y + 1e-3 else .002
         out = []
         for z, hit in zip(SKIRT_Z, hits):
             x = x1 + (x0 - x1) * math.sin(math.pi / 2 * (sill.z - z) / (sill.z - SKIRT_Z[0]))
@@ -744,11 +744,18 @@ def canopy() -> None:
             for p in sec:
                 d = (Vector((p.x, end_y, p.z)) - c).normalized()
                 hit = hull.ray_cast(c + d * .9, -d, .85)[0]
-                q = hit + d * (.002 if w < 1 else -.004)
-                out.append(p.lerp(Vector((q.x, y, q.z)), w))
+                q = hit + d * (.002 if w < 1 else .001)
+                r = p.lerp(Vector((q.x, y, q.z)), w)
+                if y < -1.27:  # never under the front edge of the rear fuselage
+                    e = Vector((0, min(y, -1.303), .40))
+                    k = (Vector((r.x, e.y, r.z)) - e).normalized()
+                    top = hull.ray_cast(e + k * .9, -k, .85)[0]
+                    if top and (top - e).length + .002 > (Vector((r.x, e.y, r.z)) - e).length:
+                        r = Vector((top.x, y, top.z)) + k * .002
+                out.append(r)
             sec = out
         return [*skirt(y, -1, sec[0]), *sec, *reversed(skirt(y, 1, sec[-1]))]
-    ys = [-.782, -.80, -.86, -.93, -1.0, -1.07, -1.13, -1.18, -1.22, -1.26, -1.30, -1.34, end_y]
+    ys = [-.782, -.80, -.86, -.93, -1.0, -1.07, -1.13, -1.18, -1.22, -1.26, -1.285, -1.302, -1.34, end_y]
     rings = [ring(y, 23) for y in ys]
     roof = grid(rings, AXIS)
     cuts = 0
@@ -986,6 +993,36 @@ def gear_legs() -> None:
         merge_into(f"GearStrutMesh{side}", [new_object(f"Leg{side}", bm, "metal_strut", smooth_deg=40)])
 
 
+def wheel_wells() -> None:
+    """Y1-12: tag the inside of the wells, so the paint script gives it one colour."""
+    tree = bvh_of("ExteriorStatic")
+    o = obj("ExteriorStatic")
+    me, mw = o.data, o.matrix_world
+    values = [me.attributes["part_tag"].data[p.vertices[0]].value for p in me.polygons]
+    n = 0
+    for poly in me.polygons:
+        c, d = mw @ poly.center, (mw.to_3x3() @ poly.normal).normalized()
+        if round(values[poly.index]) != 1 or not (.44 < abs(c.x) < 2.1 and .1 < c.y < 1.2 and c.z < -.2):
+            continue
+        hit = tree.ray_cast(c + d * .002, d, .8)[0]
+        # A wall faces another wall; the roof faces down from above the lower skin.
+        if hit is not None and abs(hit.x) > .44:
+            values[poly.index] = 8.0
+            n += 1
+    # Per face corner, or the well rim would blend into the skin. The bake joins all painted objects and
+    # drops the tag of any object that stores it in another domain, so convert every one.
+    for q in painted_objects():
+        m = q.data
+        if q is not o:
+            old = m.attributes["part_tag"].data
+            values_q = [old[v].value for p in m.polygons for v in p.vertices]
+        else:
+            values_q = [v for v, p in zip(values, m.polygons) for _ in p.vertices]
+        m.attributes.remove(m.attributes["part_tag"])
+        m.attributes.new("part_tag", "FLOAT", "CORNER").data.foreach_set("value", values_q)
+    print(f"[yak1] Y1-12 {n} well faces")
+
+
 def main() -> None:
     args = parse_args()
     open_base("yak1")
@@ -1004,6 +1041,7 @@ def main() -> None:
     lamps()
     propeller_tips()
     gear_legs()
+    wheel_wells()
     for n in FUSELAGE:
         restore_shading(n, 32.0)
     restore_shading("ExteriorStatic", 35.0)

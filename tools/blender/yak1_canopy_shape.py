@@ -25,7 +25,7 @@ CANOPY_ARMOUR_BOT_X = 0.165
 CANOPY_ARMOUR_TOP_X = 0.132
 CANOPY_ARMOUR_BOT_Z = 0.562
 CANOPY_ARMOUR_TOP_Z = 0.808
-CANOPY_CROWN_Z = 0.818        # drawings 0.76-0.82 over the datum; the tubes of the old cage stood at 0.862
+CANOPY_CROWN_Z = 0.822        # drawings 0.76-0.82 over the datum (+-0.03); the pilot eye needs 100 mm below it
 CANOPY_REAR_CROWN_Z = 0.785   # the lowered rear deck starts here
 
 # Side window in the solid rear roof, side view: y (nose +), z. Convex, straight front edge.
