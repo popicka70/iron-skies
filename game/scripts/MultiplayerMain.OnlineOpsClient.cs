@@ -30,6 +30,9 @@ public sealed partial class MultiplayerMain : Node3D
     private string? _readyRoomShotPath;
     private bool _readyRoomShotInitialized;
     private int _readyRoomShotWaitFrames;
+    private const double LogbookLogThrottleSeconds = 5.0;
+    private string _lastLogbookLogSig = string.Empty;
+    private double _logbookLogCooldownS;
 
     private bool IsOnlineOpsUiOpen() =>
         (_readyRoomPanel is { IsOpen: true }) || (_onlineDebriefOverlay is { IsOpen: true });
@@ -47,8 +50,16 @@ public sealed partial class MultiplayerMain : Node3D
         _readyRoomPanel.Build();
         _readyRoomPanel.CoalitionSelected += OnReadyRoomCoalitionSelected;
         _readyRoomPanel.SortieRequested += OnReadyRoomSortieRequested;
+        _readyRoomPanel.LogbookRefreshRequested += OnReadyRoomLogbookRefreshRequested;
+        _readyRoomPanel.SquadronTagChangeRequested += OnReadyRoomSquadronTagChangeRequested;
         _readyRoomPanel.LeaveServerRequested += LeaveServer;
         _readyRoomPanel.SettingsChanged += OnInGameSettingsChanged;
+
+        if (_inGameMenu is not null)
+        {
+            _inGameMenu.AdminNextOperationRequested += OnInGameAdminNextOperationRequested;
+            _inGameMenu.AdminSwitchOperationRequested += OnInGameAdminSwitchOperationRequested;
+        }
 
         _onlineDebriefOverlay = new OnlineDebriefOverlay();
         AddChild(_onlineDebriefOverlay);
@@ -198,6 +209,7 @@ public sealed partial class MultiplayerMain : Node3D
         _client.GciVectorReceived += OnClientGciVector;
         _client.RosterUpdateReceived += OnClientRosterUpdate;
         _client.LogisticsStateReceived += OnClientLogisticsState;
+        _client.LogbookSnapshotReceived += OnClientLogbookSnapshot;
         EnsureClientAdminEventsWired();
 
         if (_client.LatestBriefing is { } br) OnClientMissionBriefing(br);
@@ -206,11 +218,17 @@ public sealed partial class MultiplayerMain : Node3D
         if (_client.LatestRoster is { } ro) OnClientRosterUpdate(ro);
         if (_client.LatestGciVector is { } gci) OnClientGciVector(gci);
         if (_client.LatestLogistics is { } lg) OnClientLogisticsState(lg);
+        if (_client.LatestLogbook is { } lb) OnClientLogbookSnapshot(lb);
     }
 
     private void TickOnlineOpsClient(double delta)
     {
         EnsureClientOnlineOpsEventsWired();
+        if (delta > 0.0 && _logbookLogCooldownS > 0.0)
+        {
+            _logbookLogCooldownS = Math.Max(0.0, _logbookLogCooldownS - delta);
+        }
+
         _client?.TickOnlineOps(delta);
         TickOnlineTrafficClient(delta);
         TickOnlineGciClient(delta);
@@ -235,15 +253,22 @@ public sealed partial class MultiplayerMain : Node3D
     private void OnClientMissionBriefing(OnlineBriefingPacket briefing)
     {
         EnsureFullAircraftDefinitionsRoster();
-        if (!string.IsNullOrEmpty(_activeOnlineOperationId)
-            && !string.Equals(_activeOnlineOperationId, briefing.OperationId, StringComparison.Ordinal))
+        bool opChanged = !string.IsNullOrEmpty(_activeOnlineOperationId)
+            && !string.Equals(_activeOnlineOperationId, briefing.OperationId, StringComparison.Ordinal);
+        if (opChanged)
         {
             ResetOnlineTrafficState();
             ClearOnlineGciAlerts();
             ResetOnlineLogisticsState();
+            ClearLocalFlightForOperationSwitch();
         }
 
         _activeOnlineOperationId = briefing.OperationId;
+        _inGameMenu?.UpdateAdminPlaylist(
+            _client?.LatestLogbook?.PlaylistOperationIds,
+            _client?.LatestLogbook?.ActiveOperationIndex ?? -1,
+            briefing.OperationId,
+            briefing.Title);
         if (_headlessClient || _readyRoomPanel is null)
         {
             return;
@@ -283,6 +308,52 @@ public sealed partial class MultiplayerMain : Node3D
     private void OnClientRosterUpdate(OnlineRosterPacket roster)
     {
         _readyRoomPanel?.UpdateRoster(roster, _client?.LocalPeerId ?? 0L);
+    }
+
+    private void OnClientLogbookSnapshot(OnlineLogbookSnapshotPacket snapshot)
+    {
+        if (snapshot is null) return;
+        if (!_headlessClient)
+        {
+            _readyRoomPanel?.UpdateLogbook(snapshot);
+            _inGameMenu?.UpdateAdminPlaylist(
+                snapshot.PlaylistOperationIds,
+                snapshot.ActiveOperationIndex,
+                _client?.LatestBriefing?.OperationId ?? _activeOnlineOperationId,
+                _client?.LatestBriefing?.Title);
+        }
+
+        string activeOp = snapshot.ActiveOperationIndex >= 0 && snapshot.ActiveOperationIndex < snapshot.PlaylistOperationIds.Count
+            ? snapshot.PlaylistOperationIds[snapshot.ActiveOperationIndex]
+            : (!string.IsNullOrEmpty(_activeOnlineOperationId) ? _activeOnlineOperationId : "none");
+        string sig = $"callsign={snapshot.DisplayCallsign} tag={snapshot.SquadronTag} sorties={snapshot.Sorties} " +
+                     $"score={snapshot.Score} leaderboard={snapshot.LeaderboardRows.Count} " +
+                     $"playlistOps={snapshot.PlaylistOperationIds.Count} activeOp={activeOp}";
+        if (!string.Equals(sig, _lastLogbookLogSig, StringComparison.Ordinal) || _logbookLogCooldownS <= 0.0)
+        {
+            _lastLogbookLogSig = sig;
+            _logbookLogCooldownS = LogbookLogThrottleSeconds;
+            GD.Print($"[online-logbook-client] {sig}");
+        }
+    }
+
+    private void ClearLocalFlightForOperationSwitch()
+    {
+        if (_localSim is null) return;
+        _localSim = null;
+        _localGlobe = null;
+        _hasWelcome = false;
+        _snapshotHistory.Clear();
+        _lastSnapshotTick = 0;
+        _pendingSnapshotPacket = null;
+        _mpCrewConfiguredSim = null;
+        _mpBombingConfiguredSim = null;
+        _mpKneeboardOpen = false;
+        if (_headlessClient) return;
+        if (_playerVisual is not null) _playerVisual.Visible = false;
+        if (_audio is not null) _audio.StreamPaused = true;
+        _inGameMenu?.SetFinishSortieVisible(false);
+        _onlineDebriefOverlay?.HideOverlay();
     }
 
     private void OnClientSortieResult(OnlineSortieResultPacket result)
@@ -405,6 +476,18 @@ public sealed partial class MultiplayerMain : Node3D
             req.FuelFraction,
             req.ConvergenceMeters);
     }
+
+    private void OnReadyRoomLogbookRefreshRequested(string operationFilter) =>
+        _client?.SendLogbookRequest(operationFilter);
+
+    private void OnReadyRoomSquadronTagChangeRequested(string tag) =>
+        _client?.SendSetSquadronTag(tag);
+
+    private void OnInGameAdminNextOperationRequested() =>
+        _client?.SendAdminNextOperation();
+
+    private void OnInGameAdminSwitchOperationRequested(string operationId) =>
+        _client?.SendAdminSwitchOperation(operationId);
 
     private void OnInGameFinishSortieRequested()
     {
@@ -633,12 +716,10 @@ public sealed partial class MultiplayerMain : Node3D
         _readyRoomPanel.UpdateFrontline(director.BuildFrontlinePacket());
         _readyRoomPanel.UpdateObjectives(director.BuildObjectivePacket());
         _readyRoomPanel.UpdateRoster(director.BuildRosterPacket(), localPeerId: 101);
+        _readyRoomPanel.UpdateLogbook(ReadyRoomPanel.BuildSampleLogbookSnapshot(op.Id));
         PopulateStandaloneLogisticsForScreenshot(op, director);
         _readyRoomPanel.SetWeatherPreset(preset);
-        if (int.TryParse(ReadOption("--ready-room-tab"), out int tabIdx))
-        {
-            _readyRoomPanel.SelectTab(tabIdx);
-        }
+        _readyRoomPanel.SelectTabByName(ReadOption("--ready-room-tab"));
 
         _readyRoomPanel.Open();
         Input.MouseMode = Input.MouseModeEnum.Visible;

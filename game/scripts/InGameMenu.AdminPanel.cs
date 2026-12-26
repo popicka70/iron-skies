@@ -9,6 +9,8 @@ namespace IronSkies.Game;
 public sealed partial class InGameMenu : CanvasLayer
 {
     public event Action<OidcAdminCommandPacket>? AdminCommandRequested;
+    public event Action? AdminNextOperationRequested;
+    public event Action<string>? AdminSwitchOperationRequested;
 
     private Control? _adminOverlay;
     private PanelContainer? _adminPanel;
@@ -17,6 +19,10 @@ public sealed partial class InGameMenu : CanvasLayer
     private CheckButton? _adminWhitelistCheck;
     private Button? _adminRefreshButton;
     private Label? _adminStatusLabel;
+    private PanelContainer? _adminOpsCard;
+    private Label? _adminOpsHeader, _adminOpsCurrentLabel;
+    private Button? _adminOpsNextButton, _adminOpsSwitchButton;
+    private OptionButton? _adminOpsSelector;
     private Label? _adminPlayersHeader;
     private VBoxContainer? _adminPlayersList;
     private Label? _adminAllowlistHeader;
@@ -29,8 +35,33 @@ public sealed partial class InGameMenu : CanvasLayer
 
     private OidcAdminStatePacket? _latestAdminState;
     private bool _adminSyncing;
+    private string[] _adminPlaylistOperationIds = Array.Empty<string>();
+    private int _adminActiveOperationIndex = -1;
+    private string _adminActiveOperationId = string.Empty;
+    private string _adminActiveOperationTitle = string.Empty;
 
     private bool IsAdminPanelVisible => _adminOverlay is not null && _adminOverlay.Visible;
+    private bool CanManageOperations => _kind == MenuKind.Multiplayer && _latestAdminState is { CallerRole: >= OidcRole.Admin };
+
+    public void UpdateAdminPlaylist(
+        IReadOnlyList<string>? playlistOperationIds, int activeOperationIndex,
+        string? activeOperationId = null, string? activeOperationTitle = null)
+    {
+        if (playlistOperationIds is not null)
+        {
+            _adminPlaylistOperationIds = new string[playlistOperationIds.Count];
+            for (int i = 0; i < playlistOperationIds.Count; i++) _adminPlaylistOperationIds[i] = playlistOperationIds[i];
+            _adminActiveOperationIndex = activeOperationIndex >= 0 && activeOperationIndex < _adminPlaylistOperationIds.Length ? activeOperationIndex : -1;
+        }
+        if (!string.IsNullOrWhiteSpace(activeOperationId))
+        {
+            _adminActiveOperationId = activeOperationId.Trim();
+            int matched = Array.FindIndex(_adminPlaylistOperationIds, id => string.Equals(id, _adminActiveOperationId, StringComparison.OrdinalIgnoreCase));
+            if (matched >= 0) _adminActiveOperationIndex = matched;
+        }
+        if (!string.IsNullOrWhiteSpace(activeOperationTitle)) _adminActiveOperationTitle = activeOperationTitle.Trim();
+        RefreshAdminOperationsSection();
+    }
 
     /// <summary>
     /// Applies the latest authoritative <see cref="OidcAdminStatePacket"/> from the server.
@@ -178,6 +209,9 @@ public sealed partial class InGameMenu : CanvasLayer
         body.AddThemeConstantOverride("separation", 10);
         scroll.AddChild(body);
 
+        // Operation Rotation card (Owner / Admin only)
+        BuildAdminOperationsSection(body);
+
         // Connected players roster
         _adminPlayersHeader = MakeAdminSectionHeader(body, "admin.section_players");
         _adminPlayersList = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
@@ -289,6 +323,9 @@ public sealed partial class InGameMenu : CanvasLayer
         _adminPanel.AddThemeStyleboxOverride("panel", panelStyle);
         _adminTitleLabel?.AddThemeColorOverride("font_color", textPrimary);
         _adminRoleBadgeLabel?.AddThemeColorOverride("font_color", UiAccessibility.ToColor(palette.Accent));
+        _adminOpsHeader?.AddThemeColorOverride("font_color", textMuted);
+        _adminOpsCurrentLabel?.AddThemeColorOverride("font_color", textPrimary);
+        _adminOpsCard?.AddThemeStyleboxOverride("panel", UiAccessibility.CreatePanelStyle(palette, GameSettings.HudHighContrast, 10.0f, 8.0f));
         _adminPlayersHeader?.AddThemeColorOverride("font_color", textMuted);
         _adminAllowlistHeader?.AddThemeColorOverride("font_color", textMuted);
         _adminBansHeader?.AddThemeColorOverride("font_color", textMuted);
@@ -304,6 +341,9 @@ public sealed partial class InGameMenu : CanvasLayer
         if (_adminTitleLabel is not null) _adminTitleLabel.Text = LocalizationService.Tr("admin.title");
         if (_adminWhitelistCheck is not null) _adminWhitelistCheck.Text = LocalizationService.Tr("admin.whitelist_mode");
         if (_adminRefreshButton is not null) _adminRefreshButton.Text = LocalizationService.Tr("admin.refresh");
+        if (_adminOpsHeader is not null) _adminOpsHeader.Text = LocalizationService.Tr("admin.section_operations");
+        if (_adminOpsNextButton is not null) _adminOpsNextButton.Text = LocalizationService.Tr("admin.ops.next_button");
+        if (_adminOpsSwitchButton is not null) _adminOpsSwitchButton.Text = LocalizationService.Tr("admin.ops.switch_button");
         if (_adminPlayersHeader is not null) _adminPlayersHeader.Text = LocalizationService.Tr("admin.section_players");
         if (_adminAllowlistHeader is not null) _adminAllowlistHeader.Text = LocalizationService.Tr("admin.section_allowlist");
         if (_adminAllowlistInput is not null) _adminAllowlistInput.PlaceholderText = LocalizationService.Tr("admin.allowlist_placeholder");
@@ -345,9 +385,88 @@ public sealed partial class InGameMenu : CanvasLayer
             _adminSyncing = false;
         }
 
+        RefreshAdminOperationsSection();
         RebuildAdminPlayersList(state);
         RebuildAdminAllowlist(state);
         RebuildAdminBansList(state);
+    }
+
+    private void BuildAdminOperationsSection(VBoxContainer parent)
+    {
+        _adminOpsHeader = MakeAdminSectionHeader(parent, "admin.section_operations");
+        _adminOpsHeader.Visible = false;
+        _adminOpsCard = new PanelContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, Visible = false };
+        parent.AddChild(_adminOpsCard);
+
+        var col = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+        col.AddThemeConstantOverride("separation", 6);
+        _adminOpsCard.AddChild(col);
+
+        var topRow = new HBoxContainer(); topRow.AddThemeConstantOverride("separation", 8); col.AddChild(topRow);
+        _adminOpsCurrentLabel = new Label { Text = LocalizationService.Tr("admin.ops.none"), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, SizeFlagsVertical = Control.SizeFlags.ShrinkCenter, ClipText = true };
+        RegisterFontScale(_adminOpsCurrentLabel, 13); topRow.AddChild(_adminOpsCurrentLabel);
+
+        _adminOpsNextButton = new Button { Text = LocalizationService.Tr("admin.ops.next_button"), CustomMinimumSize = new Vector2(144.0f, 30.0f), Disabled = true };
+        RegisterFontScale(_adminOpsNextButton, 13);
+        _adminOpsNextButton.Pressed += () => { if (CanManageOperations) AdminNextOperationRequested?.Invoke(); };
+        topRow.AddChild(_adminOpsNextButton);
+
+        var switchRow = new HBoxContainer(); switchRow.AddThemeConstantOverride("separation", 8); col.AddChild(switchRow);
+        _adminOpsSelector = new OptionButton { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(0.0f, 30.0f), Disabled = true };
+        RegisterFontScale(_adminOpsSelector, 13); switchRow.AddChild(_adminOpsSelector);
+
+        _adminOpsSwitchButton = new Button { Text = LocalizationService.Tr("admin.ops.switch_button"), CustomMinimumSize = new Vector2(144.0f, 30.0f), Disabled = true };
+        RegisterFontScale(_adminOpsSwitchButton, 13);
+        _adminOpsSwitchButton.Pressed += OnAdminSwitchOperationPressed;
+        switchRow.AddChild(_adminOpsSwitchButton);
+    }
+
+    private void RefreshAdminOperationsSection()
+    {
+        if (_adminOpsHeader is null || _adminOpsCard is null || _adminOpsCurrentLabel is null
+            || _adminOpsNextButton is null || _adminOpsSelector is null || _adminOpsSwitchButton is null) return;
+
+        bool canAdmin = CanManageOperations;
+        bool show = canAdmin && (_adminPlaylistOperationIds.Length > 0 || !string.IsNullOrEmpty(_adminActiveOperationId));
+        _adminOpsHeader.Visible = show;
+        _adminOpsCard.Visible = show;
+        if (!show) { _adminOpsNextButton.Disabled = _adminOpsSelector.Disabled = _adminOpsSwitchButton.Disabled = true; return; }
+
+        string activeId = _adminActiveOperationIndex >= 0 && _adminActiveOperationIndex < _adminPlaylistOperationIds.Length
+            ? _adminPlaylistOperationIds[_adminActiveOperationIndex] : _adminActiveOperationId;
+        string activeTitle = ReadyRoomPanel.LocalizeOperationId(activeId, _adminActiveOperationTitle);
+        _adminOpsCurrentLabel.Text = _adminPlaylistOperationIds.Length > 0 && _adminActiveOperationIndex >= 0
+            ? LocalizationService.Tr("admin.ops.current_pos", activeTitle, $"{_adminActiveOperationIndex + 1}/{_adminPlaylistOperationIds.Length}")
+            : (!string.IsNullOrEmpty(activeId) ? LocalizationService.Tr("admin.ops.current", activeTitle) : LocalizationService.Tr("admin.ops.none"));
+        _adminOpsCurrentLabel.TooltipText = activeId;
+
+        string prevSelectedId = _adminOpsSelector.Selected >= 0 && _adminOpsSelector.Selected < _adminOpsSelector.ItemCount
+            ? _adminOpsSelector.GetItemMetadata(_adminOpsSelector.Selected).AsString() : string.Empty;
+        _adminOpsSelector.Clear();
+        int selectIdx = -1;
+        for (int i = 0; i < _adminPlaylistOperationIds.Length; i++)
+        {
+            string opId = _adminPlaylistOperationIds[i];
+            _adminOpsSelector.AddItem(ReadyRoomPanel.LocalizeOperationId(opId));
+            _adminOpsSelector.SetItemMetadata(i, opId);
+            if (string.Equals(opId, prevSelectedId, StringComparison.OrdinalIgnoreCase)) selectIdx = i;
+        }
+        if (_adminPlaylistOperationIds.Length == 0 && !string.IsNullOrEmpty(activeId))
+        { _adminOpsSelector.AddItem(activeTitle); _adminOpsSelector.SetItemMetadata(0, activeId); }
+
+        if (selectIdx < 0 && _adminOpsSelector.ItemCount > 0)
+            selectIdx = _adminActiveOperationIndex >= 0 && _adminActiveOperationIndex < _adminOpsSelector.ItemCount ? _adminActiveOperationIndex : 0;
+        if (selectIdx >= 0) _adminOpsSelector.Selected = selectIdx;
+
+        _adminOpsNextButton.Disabled = !canAdmin;
+        _adminOpsSelector.Disabled = _adminOpsSwitchButton.Disabled = !canAdmin || _adminOpsSelector.ItemCount == 0;
+    }
+
+    private void OnAdminSwitchOperationPressed()
+    {
+        if (!CanManageOperations || _adminOpsSelector is null || _adminOpsSelector.Selected < 0 || _adminOpsSelector.Selected >= _adminOpsSelector.ItemCount) return;
+        string targetOpId = _adminOpsSelector.GetItemMetadata(_adminOpsSelector.Selected).AsString();
+        if (!string.IsNullOrWhiteSpace(targetOpId)) AdminSwitchOperationRequested?.Invoke(targetOpId);
     }
 
     private void RebuildAdminPlayersList(OidcAdminStatePacket state)

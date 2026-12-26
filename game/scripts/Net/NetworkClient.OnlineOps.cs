@@ -9,7 +9,7 @@ namespace IronSkies.Game.Net;
 
 /// <summary>
 /// Client-side Online Theatre Operations wire transport, state buffering, and headless CLI
-/// automation hooks for Channel 0 packets <c>46..53</c> (ADR-0063 / Specs 0127, 0128, 0129).
+/// automation hooks for Channel 0 packets <c>46..55</c> (ADR-0063 / Specs 0127–0130).
 /// </summary>
 public sealed partial class NetworkClient
 {
@@ -20,6 +20,7 @@ public sealed partial class NetworkClient
     public event Action<OnlineGciVectorPacket>? GciVectorReceived;
     public event Action<OnlineRosterPacket>? RosterUpdateReceived;
     public event Action<OnlineLogisticsStatePacket>? LogisticsStateReceived;
+    public event Action<OnlineLogbookSnapshotPacket>? LogbookSnapshotReceived;
 
     public bool IsOnlineOpsSession { get; private set; }
     public bool InReadyRoom { get; private set; }
@@ -30,6 +31,7 @@ public sealed partial class NetworkClient
     public OnlineSortieResultPacket? LatestSortieResult { get; private set; }
     public OnlineGciVectorPacket? LatestGciVector { get; private set; }
     public OnlineLogisticsStatePacket? LatestLogistics { get; private set; }
+    public OnlineLogbookSnapshotPacket? LatestLogbook { get; private set; }
     public int GciVectorsReceivedCount { get; private set; }
 
     public string ActiveSortieCoalition { get; private set; } = string.Empty;
@@ -141,6 +143,44 @@ public sealed partial class NetworkClient
         }
     }
 
+    public void SendLogbookRequest(string operationFilter = "")
+    {
+        string trimmed = (operationFilter ?? string.Empty).Trim();
+        string safeFilter = OperationPlaylist.IsValidSlug(trimmed) ? trimmed : string.Empty;
+        SendLogbookAction(new OnlineLogbookActionPacket(
+            LogbookActionKind.RequestSnapshot,
+            SquadronTag: string.Empty,
+            OperationFilter: safeFilter));
+    }
+
+    public void SendSetSquadronTag(string tag)
+    {
+        string cleanTag = OnlinePilotLogbook.SanitizeSquadronTag(tag);
+        string activeFilter = LatestLogbook?.OperationFilter ?? string.Empty;
+        SendLogbookAction(new OnlineLogbookActionPacket(
+            LogbookActionKind.SetSquadronTag,
+            SquadronTag: cleanTag,
+            OperationFilter: activeFilter));
+    }
+
+    private void SendLogbookAction(OnlineLogbookActionPacket action)
+    {
+        if (!Connected || _multiplayer is null)
+        {
+            return;
+        }
+
+        try
+        {
+            byte[] encoded = OnlineLogbookNetProtocol.EncodeLogbookAction(action);
+            _multiplayer.SendBytes(encoded, 1, MultiplayerPeer.TransferModeEnum.Reliable, 0);
+        }
+        catch (Exception ex)
+        {
+            GD.PushError($"[online-client] failed to encode logbook action {action.Action}: {ex.Message}");
+        }
+    }
+
     internal void TickOnlineOps(double delta)
     {
         if (!_cliFinishSortieArmed || _cliFinishSortieSent || !Connected || !_inActiveSortieFlight)
@@ -208,6 +248,7 @@ public sealed partial class NetworkClient
         LatestSortieResult = null;
         LatestGciVector = null;
         LatestLogistics = null;
+        LatestLogbook = null;
         GciVectorsReceivedCount = 0;
         ActiveSortieCoalition = string.Empty;
         ActiveSortieAirfieldId = string.Empty;
@@ -242,6 +283,23 @@ public sealed partial class NetworkClient
     private bool DispatchOnlineOpsPacket(byte[] packet)
     {
         byte type = packet[0];
+        if (OnlineLogbookNetProtocol.IsLogbookPacket(type))
+        {
+            if (type == OnlineLogbookNetProtocol.TypeLogbookSnapshot
+                && OnlineLogbookNetProtocol.TryDecodeLogbookSnapshot(packet, out OnlineLogbookSnapshotPacket? logbook)
+                && logbook is not null)
+            {
+                LatestLogbook = logbook;
+                LogbookSnapshotReceived?.Invoke(logbook);
+            }
+            else
+            {
+                GD.PushWarning($"[online-client] dropped malformed online-logbook packet type={type} len={packet.Length}");
+            }
+
+            return true;
+        }
+
         if (OnlineLogisticsNetProtocol.IsLogisticsPacket(type))
         {
             if (OnlineLogisticsNetProtocol.TryDecodeLogisticsState(packet, out OnlineLogisticsStatePacket? logistics)
@@ -308,9 +366,18 @@ public sealed partial class NetworkClient
 
     private void HandleMissionBriefing(OnlineBriefingPacket briefing)
     {
+        bool operationChanged = !string.IsNullOrEmpty(_lastLoggedOperationId)
+            && !string.Equals(_lastLoggedOperationId, briefing.OperationId, StringComparison.Ordinal);
         IsOnlineOpsSession = true;
         Joined = true;
-        if (!_inActiveSortieFlight)
+        if (operationChanged)
+        {
+            _inActiveSortieFlight = false;
+            _cliFinishSortieArmed = false;
+            _holdGroundIdleForHeadlessSortie = false;
+            InReadyRoom = true;
+        }
+        else if (!_inActiveSortieFlight)
         {
             InReadyRoom = true;
         }

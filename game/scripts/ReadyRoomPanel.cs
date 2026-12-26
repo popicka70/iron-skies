@@ -13,8 +13,8 @@ namespace IronSkies.Game;
 
 /// <summary>
 /// In-server Online Theatre Operations Ready Room &amp; Interactive Briefing Map
-/// (ADR-0063 / Spec 0127). Framed cleanly at 1280x720 below the top-right Language bar.
-/// Tab contents live in <c>ReadyRoomPanel.Tabs.cs</c>.
+/// (ADR-0063 / Specs 0127–0130). Framed cleanly at 1280x720 below the top-right Language bar.
+/// Tab contents live in <c>ReadyRoomPanel.Tabs.cs</c> and <c>ReadyRoomPanel.LogbookTab.cs</c>.
 /// </summary>
 public sealed partial class ReadyRoomPanel : CanvasLayer
 {
@@ -41,6 +41,8 @@ public sealed partial class ReadyRoomPanel : CanvasLayer
 
     public event Action<string>? CoalitionSelected;
     public event Action<OnlineSortieRequestPacket>? SortieRequested;
+    public event Action<string>? LogbookRefreshRequested;
+    public event Action<string>? SquadronTagChangeRequested;
     public event Action? LeaveServerRequested;
     public event Action? SettingsChanged;
 
@@ -70,8 +72,8 @@ public sealed partial class ReadyRoomPanel : CanvasLayer
     private Label _mapBriefingFooter = null!;
 
     private PanelContainer _rightCard = null!;
-    private readonly Button[] _tabButtons = new Button[4];
-    private readonly Control[] _tabPages = new Control[4];
+    private readonly Button[] _tabButtons = new Button[5];
+    private readonly Control[] _tabPages = new Control[5];
     private int _activeTab;
     private Button _flyButton = null!;
     private Button _leaveButton = null!;
@@ -159,6 +161,7 @@ public sealed partial class ReadyRoomPanel : CanvasLayer
         RefreshWeatherTab();
         RefreshObjectivesTab();
         RefreshRosterTab();
+        RefreshLogbookTab();
         RefreshMapSelection();
         RefreshFlyButtonState();
     }
@@ -189,6 +192,13 @@ public sealed partial class ReadyRoomPanel : CanvasLayer
         RefreshRosterTab();
     }
 
+    public void UpdateLogbook(OnlineLogbookSnapshotPacket? snapshot)
+    {
+        Build();
+        _logbook = snapshot;
+        RefreshLogbookTab();
+    }
+
     public void SetWeatherPreset(WeatherPreset? preset)
     {
         Build();
@@ -207,6 +217,32 @@ public sealed partial class ReadyRoomPanel : CanvasLayer
         }
 
         if (index == 1) RefreshWeatherTab();
+        else if (index == 4) RefreshLogbookTab();
+    }
+
+    public bool SelectTabByName(string? nameOrIndex)
+    {
+        if (string.IsNullOrWhiteSpace(nameOrIndex)) return false;
+        string trimmed = nameOrIndex.Trim().ToLowerInvariant();
+        if (int.TryParse(trimmed, NumberStyles.Integer, CultureInfo.InvariantCulture, out int idx)
+            && idx >= 0 && idx < _tabPages.Length)
+        {
+            SelectTab(idx);
+            return true;
+        }
+
+        int mapped = trimmed switch
+        {
+            "sortie" => 0,
+            "weather" => 1,
+            "objectives" or "obj" => 2,
+            "roster" => 3,
+            "logbook" or "leaderboard" or "career" => 4,
+            _ => -1,
+        };
+        if (mapped < 0) return false;
+        SelectTab(mapped);
+        return true;
     }
 
     private void BuildLanguageBar()
@@ -351,7 +387,7 @@ public sealed partial class ReadyRoomPanel : CanvasLayer
 
     private void BuildRightPane(HBoxContainer parent)
     {
-        _rightCard = new PanelContainer { CustomMinimumSize = new Vector2(468.0f, 0.0f), SizeFlagsVertical = Control.SizeFlags.ExpandFill };
+        _rightCard = new PanelContainer { CustomMinimumSize = new Vector2(484.0f, 0.0f), SizeFlagsVertical = Control.SizeFlags.ExpandFill };
         parent.AddChild(_rightCard);
 
         var col = new VBoxContainer();
@@ -362,12 +398,23 @@ public sealed partial class ReadyRoomPanel : CanvasLayer
         tabBar.AddThemeConstantOverride("separation", 4);
         col.AddChild(tabBar);
 
-        for (int i = 0; i < 4; i++)
+        for (int i = 0; i < _tabButtons.Length; i++)
         {
             int idx = i;
-            var btn = new Button { ToggleMode = true, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(0.0f, 28.0f) };
-            btn.AddThemeFontSizeOverride("font_size", UiAccessibility.ScaledFontSize(12, GameSettings.UiTextScale));
-            btn.Pressed += () => SelectTab(idx);
+            var btn = new Button
+            {
+                ToggleMode = true,
+                SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+                CustomMinimumSize = new Vector2(0.0f, 28.0f),
+                ClipText = true,
+                TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
+            };
+            RegisterScale(btn, 11);
+            btn.Pressed += () =>
+            {
+                SelectTab(idx);
+                if (idx == 4) RequestLogbookRefresh();
+            };
             tabBar.AddChild(btn);
             _tabButtons[i] = btn;
         }
@@ -376,6 +423,7 @@ public sealed partial class ReadyRoomPanel : CanvasLayer
         _tabPages[1] = BuildWeatherTab();
         _tabPages[2] = BuildObjectivesTab();
         _tabPages[3] = BuildRosterTab();
+        _tabPages[4] = BuildLogbookTab();
         for (int i = 0; i < _tabPages.Length; i++)
         {
             _tabPages[i].SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
@@ -572,6 +620,7 @@ public sealed partial class ReadyRoomPanel : CanvasLayer
         RefreshWeatherTab();
         RefreshObjectivesTab();
         RefreshRosterTab();
+        RefreshLogbookTab();
     }
 
     private void ApplyLocalizedTexts()
@@ -583,9 +632,11 @@ public sealed partial class ReadyRoomPanel : CanvasLayer
         _tabButtons[1].Text = LocalizationService.Tr("online.ready.tab.weather");
         _tabButtons[2].Text = LocalizationService.Tr("online.ready.tab.objectives");
         _tabButtons[3].Text = LocalizationService.Tr("online.ready.tab.roster");
+        _tabButtons[4].Text = LocalizationService.Tr("online.ready.tab.logbook");
         _flyButton.Text = LocalizationService.Tr("online.ready.fly_button");
         _leaveButton.Text = LocalizationService.Tr("pause.leave_server");
         ApplyTabsLocalization();
+        ApplyLogbookTabLocalization();
     }
 
     private void ApplyTheme()
@@ -624,6 +675,8 @@ public sealed partial class ReadyRoomPanel : CanvasLayer
             RefreshObjectivesTab();
             RefreshRosterTab();
         }
+
+        RefreshLogbookTab();
     }
 
     private void PopulateLanguageOptions()
@@ -683,6 +736,25 @@ public sealed partial class ReadyRoomPanel : CanvasLayer
     internal static string LocalizeCoalitionName(string coalitionId, string fallback) =>
         TrOrFallback("online.coalition." + coalitionId.Trim().ToLowerInvariant(), fallback);
 
+    internal static string LocalizeOperationId(string? operationId, string? fallbackTitle = null)
+    {
+        string id = (operationId ?? string.Empty).Trim();
+        string? titleKey = id.ToLowerInvariant() switch
+        {
+            "battle-of-britain-1940" => "online.op.battle_of_britain.title",
+            "el-alamein-1942" => "online.op.el_alamein.title",
+            "kursk-belgorod-1943" => "online.op.kursk_belgorod.title",
+            "normandy-breakout-1944" => "online.op.normandy_breakout.title",
+            "ardennes-winter-1944" => "online.op.ardennes_winter.title",
+            "defense-of-the-reich-1945" => "online.op.defense_of_reich.title",
+            _ => null,
+        };
+        string fallback = !string.IsNullOrWhiteSpace(fallbackTitle)
+            ? fallbackTitle!
+            : (string.IsNullOrEmpty(id) ? "—" : MultiplayerMain.FormatLogisticsLinkName(id));
+        return TrOrFallback(titleKey, fallback);
+    }
+
     private static string TrOrFallback(string? key, string fallback)
     {
         if (string.IsNullOrWhiteSpace(key)) return fallback;
@@ -719,10 +791,10 @@ public sealed partial class ReadyRoomPanel : CanvasLayer
     private static void StyleTabButton(Button btn, bool active)
     {
         btn.SetPressedNoSignal(active);
-        StyleBoxFlat st = MakeBox(active ? new Color(0.14f, 0.21f, 0.28f, 0.98f) : SubCardBg, active ? BrassAccent : SubtleBorder, active ? 2 : 1, 8.0f, 3.0f);
+        StyleBoxFlat st = MakeBox(active ? new Color(0.14f, 0.21f, 0.28f, 0.98f) : SubCardBg, active ? BrassAccent : SubtleBorder, active ? 2 : 1, 5.0f, 3.0f);
         btn.AddThemeStyleboxOverride("normal", st);
         btn.AddThemeStyleboxOverride("pressed", st);
-        btn.AddThemeStyleboxOverride("hover", MakeBox(new Color(0.17f, 0.25f, 0.33f, 0.98f), BrassAccent, 2, 8.0f, 3.0f));
+        btn.AddThemeStyleboxOverride("hover", MakeBox(new Color(0.17f, 0.25f, 0.33f, 0.98f), BrassAccent, 2, 5.0f, 3.0f));
         btn.AddThemeColorOverride("font_color", active ? BrassAccent : TextMuted);
         btn.AddThemeColorOverride("font_pressed_color", BrassAccent);
     }
