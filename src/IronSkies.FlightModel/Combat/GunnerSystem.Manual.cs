@@ -213,7 +213,7 @@ public sealed partial class GunnerSystem
         StepMountKinematics(m, m.ManualTargetAzimuthDeg, m.ManualTargetElevationDeg, dt, clampToArc: true);
 
         Vec3 curDir = FromAzEl(m.AzimuthDeg, m.ElevationDeg);
-        bool occluded = IsOccluded(m, curDir);
+        bool occluded = IsStowed(m) || IsOccluded(m, curDir);
         m.ManualBlockedByOcclusion = occluded;
         m.IsCutout = occluded;
         m.TriggerBlockedByCutout = m.ManualTrigger && occluded;

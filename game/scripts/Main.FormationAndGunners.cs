@@ -610,6 +610,7 @@ public partial class Main : Node3D
             }
 
             gunner.SetCloudSight(cloudSight, bomber.Sim.State.Position);
+            gunner.GearPosition = bomber.Sim.GearPosition;
             if (bomber.Globe is { } flight)
                 flight.StepGunner(gunner, bomber.Sim.State, dt);
             else
@@ -630,6 +631,7 @@ public partial class Main : Node3D
         if (_playerGunner is { } playerGunner && !_sim.Destroyed)
         {
             playerGunner.SetCloudSight(cloudSight, _sim.State.Position);
+            playerGunner.GearPosition = _sim.GearPosition;
             if (_globeFlight is { } flight)
                 flight.StepGunner(playerGunner, _sim.State, dt);
             else

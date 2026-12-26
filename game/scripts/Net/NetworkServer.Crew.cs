@@ -57,6 +57,7 @@ public sealed partial class NetworkServer
         FlightTelemetry tel = player.Sim.Telemetry;
         gunner.SetFlightEnvironment(tel.DynamicPressurePa, tel.SpeedMs, tel.LoadFactorG);
         gunner.SetCloudSight(AiCloudSight(), player.Sim.State.Position);
+        gunner.GearPosition = player.Sim.GearPosition;
         if (player.Globe is { } globe)
         {
             globe.StepGunner(gunner, player.Sim.State, 1.0 / 240.0);

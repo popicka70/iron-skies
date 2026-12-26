@@ -82,4 +82,15 @@ public sealed partial class GunnerSystem
 
     /// <summary>Optional Godot node name for retractable turret vertical offset tracking.</summary>
     public string? MountRetractNode(int mountIndex) => _mounts[mountIndex].Def.RetractNode;
+
+    /// <summary>
+    /// Landing gear of the aircraft (0 = up, 1 = down); the owner sets it before each step. A retractable
+    /// turret is drawn into the fuselage with the gear, so it fires only with the gear up (spec 0097).
+    /// </summary>
+    public double GearPosition { get; set; }
+
+    /// <summary>Gear positions up to this one count as up, as on the HUD.</summary>
+    private const double GearUpPosition = 0.05;
+
+    private bool IsStowed(MountState m) => m.Def.RetractNode is not null && GearPosition > GearUpPosition;
 }
