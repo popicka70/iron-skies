@@ -25,8 +25,8 @@ public sealed partial class Launcher : Control
         var panel = (PanelContainer)_hotasOverlay.GetChild(1);
         panel.OffsetLeft = -350.0f;
         panel.OffsetRight = 350.0f;
-        panel.OffsetTop = -340.0f;
-        panel.OffsetBottom = 340.0f;
+        panel.OffsetTop = -305.0f;
+        panel.OffsetBottom = 345.0f;
         var content = (VBoxContainer)panel.GetChild(0);
         content.AddThemeConstantOverride("separation", 6);
 
@@ -431,8 +431,8 @@ public sealed partial class Launcher : Control
         var keysPanel = (PanelContainer)_keysOverlay.GetChild(1);
         keysPanel.OffsetLeft = -370.0f;
         keysPanel.OffsetRight = 370.0f;
-        keysPanel.OffsetTop = -330.0f;
-        keysPanel.OffsetBottom = 330.0f;
+        keysPanel.OffsetTop = -305.0f;
+        keysPanel.OffsetBottom = 345.0f;
         var content = (VBoxContainer)keysPanel.GetChild(0);
         _keysTitleLabel = new Label
         {

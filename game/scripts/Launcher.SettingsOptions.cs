@@ -72,6 +72,11 @@ public sealed partial class Launcher : Control
                 _singleAircraftOption.Selected = aircraftIdx;
             }
 
+            if (_onlineAircraftOption is not null && aircraftIdx >= 0)
+            {
+                _onlineAircraftOption.Selected = aircraftIdx;
+            }
+
             LoadoutDefinition[] loadouts = StoreCatalog.LoadFor(GameSettings.PlayerAircraft);
             int selectedLoadout = 0;
             for (int i = 0; i < loadouts.Length; i++)
@@ -90,6 +95,7 @@ public sealed partial class Launcher : Control
 
             PopulateLoadoutOption(_loadoutOption, loadouts, selectedLoadout);
             PopulateLoadoutOption(_singleLoadoutOption, loadouts, selectedLoadout);
+            PopulateLoadoutOption(_onlineLoadoutOption, loadouts, selectedLoadout);
         }
         finally
         {
@@ -652,23 +658,16 @@ public sealed partial class Launcher : Control
         {
             if (_mainTitleLabel is not null) _mainTitleLabel.Text = LocalizationService.Tr("menu.title");
             if (_mainSubtitleLabel is not null) _mainSubtitleLabel.Text = LocalizationService.Tr("menu.subtitle");
+            if (_mainSingleSectionLabel is not null) _mainSingleSectionLabel.Text = LocalizationService.Tr("menu.section_single_player");
+            if (_mainOnlineSectionLabel is not null) _mainOnlineSectionLabel.Text = LocalizationService.Tr("menu.section_online");
             if (_mainSingleButton is not null) _mainSingleButton.Text = LocalizationService.Tr("menu.single_player");
             if (_mainMissionsButton is not null) _mainMissionsButton.Text = LocalizationService.Tr("menu.missions");
             if (_mainDuelButton is not null) _mainDuelButton.Text = LocalizationService.Tr("menu.duel");
+            if (_mainOnlineButton is not null) _mainOnlineButton.Text = LocalizationService.Tr("menu.online");
             if (_mainGalleryButton is not null) _mainGalleryButton.Text = LocalizationService.Tr("menu.aircraft_gallery");
-            if (_mainHostButton is not null) _mainHostButton.Text = LocalizationService.Tr("menu.host_and_play");
-            if (_mainHostWeatherLabel is not null) _mainHostWeatherLabel.Text = LocalizationService.Tr("menu.host_weather");
-            if (_mainLanLabel is not null) _mainLanLabel.Text = LocalizationService.Tr("menu.servers");
-            if (_mainScanButton is not null) _mainScanButton.Text = LocalizationService.Tr("menu.refresh_servers");
-            if (_registryUrlInput is not null) _registryUrlInput.PlaceholderText = LocalizationService.Tr("menu.registry_url_placeholder");
-            PopulateServerSourceFilterOptions();
-            if (_address is not null) _address.PlaceholderText = LocalizationService.Tr("menu.address_placeholder");
-            if (_port is not null) _port.PlaceholderText = LocalizationService.Tr("menu.port_placeholder");
-            if (_password is not null) _password.PlaceholderText = LocalizationService.Tr("menu.password_placeholder");
-            if (_mainJoinButton is not null) _mainJoinButton.Text = LocalizationService.Tr("menu.join_server");
             if (_mainSettingsButton is not null) _mainSettingsButton.Text = LocalizationService.Tr("menu.settings");
             if (_mainQuitButton is not null) _mainQuitButton.Text = LocalizationService.Tr("menu.quit");
-            if (_mainHintLabel is not null) _mainHintLabel.Text = LocalizationService.Tr("menu.dedicated_hint");
+            ApplyOnlineLocalizedTexts();
 
             if (_singleTitleLabel is not null) _singleTitleLabel.Text = LocalizationService.Tr("single.title");
             if (_singleAircraftLabel is not null) _singleAircraftLabel.Text = LocalizationService.Tr("single.aircraft");
@@ -678,10 +677,7 @@ public sealed partial class Launcher : Control
             if (_singleWeatherLabel is not null) _singleWeatherLabel.Text = LocalizationService.Tr("single.weather");
             LocalizeSituationControls();
             if (_singleWeatherMapHeader is not null) _singleWeatherMapHeader.Text = LocalizationService.Tr("weather.map.header");
-            if (_hostWeatherMapHeader is not null) _hostWeatherMapHeader.Text = LocalizationService.Tr("weather.map.host_header");
-            if (_hostWeatherMapButton is not null) _hostWeatherMapButton.Text = LocalizationService.Tr("weather.map.toggle_button");
             _singleWeatherMapPreview?.ApplyLocalizedTexts();
-            _hostWeatherMapPreview?.ApplyLocalizedTexts();
             if (_singleTimeLabel is not null) _singleTimeLabel.Text = LocalizationService.Tr("single.time_of_day");
             if (_singleTimeOption is not null)
             {
@@ -878,6 +874,7 @@ public sealed partial class Launcher : Control
     private void ApplyScreen(LauncherScreen previous, bool returning)
     {
         HideSinglePlayer();
+        HideOnline();
         HideMissions();
         HideSettings();
         HideKeys();
@@ -886,10 +883,11 @@ public sealed partial class Launcher : Control
         switch (_navigation.Current)
         {
             case LauncherScreen.MainMenu:
-                        RefreshWeatherPresets();
+                RefreshWeatherPresets();
                 Control mainTarget = previous switch
                 {
                     LauncherScreen.SinglePlayer => _mainSingleButton,
+                    LauncherScreen.Online => _mainOnlineButton,
                     LauncherScreen.Missions => _mainMissionsButton,
                     LauncherScreen.Settings => _mainSettingsButton,
                     _ => _mainSingleButton,
@@ -897,7 +895,7 @@ public sealed partial class Launcher : Control
                 mainTarget.CallDeferred(Control.MethodName.GrabFocus);
                 break;
             case LauncherScreen.SinglePlayer:
-                        RefreshWeatherPresets();
+                RefreshWeatherPresets();
                 RefreshSinglePlayerSummary();
                 _singleOverlay.Visible = true;
                 Control spTarget = returning && previous == LauncherScreen.Settings
@@ -906,6 +904,17 @@ public sealed partial class Launcher : Control
                 if (ReadOption("--launcher-shot") is null)
                 {
                     spTarget.CallDeferred(Control.MethodName.GrabFocus);
+                }
+                break;
+            case LauncherScreen.Online:
+                SyncAircraftPickers();
+                _onlineOverlay.Visible = true;
+                Control onlineTarget = returning && previous == LauncherScreen.Settings
+                    ? _onlineSettingsButton
+                    : _address;
+                if (ReadOption("--launcher-shot") is null)
+                {
+                    onlineTarget.CallDeferred(Control.MethodName.GrabFocus);
                 }
                 break;
             case LauncherScreen.Missions:

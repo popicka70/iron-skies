@@ -460,58 +460,6 @@ public sealed partial class Launcher : Control
         _registryFetchTask = null;
     }
 
-    private async void OnHostPressed()
-    {
-        CancelJoinProbe();
-        CloseBrowserSocket();
-        CancelRegistryFetch();
-        int port = HostPort();
-        string hostWeather = ReadOption("--weather") ?? _selectedHostWeather;
-        if (string.IsNullOrWhiteSpace(hostWeather))
-        {
-            hostWeather = "calm";
-        }
-
-        _serverProcess = new ServerProcessManager();
-        GetTree().Root.AddChild(_serverProcess);
-        ServerProcessManager.Instance = _serverProcess;
-
-        LoadingScreen.Hold(
-            LocalizationService.Tr("mp.hosting_title"),
-            LocalizationService.Tr("mp.hosting_starting", port));
-        if (!_serverProcess.Start(
-                port,
-                HasFlag("--globe"),
-                hostWeather,
-                ReadOption("--registry-url"),
-                ReadOption("--public-host"),
-                ReadOption("--registry-token")))
-        {
-            LoadingScreen.Dismiss();
-            if (_status is not null)
-            {
-                _status.Text = LocalizationService.Tr("mp.hosting_failed");
-            }
-
-            return;
-        }
-
-        if (_status is not null)
-        {
-            _status.Text = LocalizationService.Tr("mp.hosting_status_starting", port);
-        }
-
-        await ToSignal(GetTree().CreateTimer(3.0), SceneTreeTimer.SignalName.Timeout);
-
-        LaunchConfig.Address = "127.0.0.1";
-        LaunchConfig.Port = port;
-        LaunchConfig.ServerGlobe = HasFlag("--globe");
-        LaunchConfig.Weather = hostWeather;
-        LoadingScreen.Go("res://scenes/Multiplayer.tscn",
-            LocalizationService.Tr("mp.hosting_title"),
-            LocalizationService.Tr("mp.hosting_joining", port));
-    }
-
     private void OnJoinPressed()
     {
         if (_joinProbe is not null)
@@ -524,6 +472,13 @@ public sealed partial class Launcher : Control
         string address = string.IsNullOrWhiteSpace(_address.Text) ? "127.0.0.1" : _address.Text.Trim();
         int port = ParsePort();
         string password = _password?.Text ?? "";
+        if (ReadOption("--join") is null)
+        {
+            GameSettings.LastServerAddress = address;
+            GameSettings.LastServerPort = port;
+            GameSettings.Save();
+        }
+
         ShowJoinStatus(LocalizationService.Tr("mp.connecting_to", address, port));
 
         // A flat and a globe client load different worlds, so ask the server first.
@@ -535,7 +490,7 @@ public sealed partial class Launcher : Control
     {
         _joinProbe = null;
         GD.Print($"[join] {address}:{port} mode={mode}");
-        if (_navigation.Current != LauncherScreen.MainMenu)
+        if (_navigation.Current != LauncherScreen.Online)
         {
             ShowJoinStatus(""); // The player went to another screen in the meantime.
             return;
@@ -581,16 +536,17 @@ public sealed partial class Launcher : Control
         _joinProbe = null;
     }
 
-    // --join <address> [--port <n>] [--password <text>]: presses Join as a player would.
+    // --join <address> [--port <n>] [--password <text>]: opens Online and presses Join as a player would.
     private void JoinFromCommandLine(string address)
     {
+        ShowOnline(startScan: false);
         _address.Text = address;
-        _port.Text = HostPort().ToString(CultureInfo.InvariantCulture);
+        _port.Text = ResolveJoinPort().ToString(CultureInfo.InvariantCulture);
         _password.Text = ReadOption("--password") ?? "";
         OnJoinPressed();
     }
 
-    private int HostPort()
+    private int ResolveJoinPort()
     {
         if (int.TryParse(ReadOption("--port"), out int cliPort) && cliPort is > 0 and < 65536)
         {

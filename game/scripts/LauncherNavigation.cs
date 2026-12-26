@@ -6,6 +6,7 @@ public enum LauncherScreen
 {
     MainMenu,
     SinglePlayer,
+    Online,
     Missions,
     Settings,
     Keys,
