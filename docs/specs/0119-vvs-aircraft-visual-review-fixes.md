@@ -97,6 +97,9 @@ P0 looks broken at chase distance, P1 is recognisably the wrong shape, P2 is det
 - Not reviewed: damage states, cockpits against references. Retracted gear was only looked at on the
   aircraft whose gear changed.
 - The Pe-2 main gear length is an estimate from photographs (+0.30 m, within 0.10 m).
+- The ventral gunners of `tu2` and `il4` have the fault the Pe-2 had: `CabinBulkheads` and the static
+  gun in `ArmamentDetails` hide the target over 100 % and 76 % of the arc. Same cure
+  (`ventral_hide_cap` in `refine_pe2.py`).
 - The ventral stations of `he111-h16` and `ju88-a4` are clear at the start aim, but their own bay floor
   and walls hide the target over 66 % and 69 % of the arc (`tools/check_station_arcs.py --station
   ventral --verbose`). `a20g` is clear. Other stations are listed by the same tool, not yet judged by eye.
