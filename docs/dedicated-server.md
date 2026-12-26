@@ -177,7 +177,7 @@ account, and work with RFC 8252 loopback PKCE (no backend secret secrecy require
    when **Provider Settings** leaves Client ID blank. Because Google's `/token` endpoint still
    requires the Desktop app `client_secret` alongside PKCE `code_verifier`, supply it outside git
    via `IRON_SKIES_OIDC_CLIENT_SECRET` or a local `0600` JSON file (`user://auth/oidc-client.json`,
-   `<exe-dir>/oidc-client.json`, or git-ignored `game/oidc-client.local.json`) accepting either
+   `<exe-dir>/oidc-client.json`, or git-ignored repo-root `oidc-client.local.json`) accepting either
    `{"client_id","client_secret"}` or Google Cloud Console's downloaded `installed` JSON file.
 
 ### Custom OIDC issuers

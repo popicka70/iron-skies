@@ -75,9 +75,9 @@ ship_icons() {
   esac
 }
 
-# Optional local Google/OIDC desktop client config (never committed; ADR-0062).
+# Optional local Google/OIDC desktop client config (never committed; kept outside game/ so Godot never packs it into server PCKs; ADR-0062).
 ship_oidc_client_config() {
-  local src="$root/game/oidc-client.local.json"
+  local src="$root/oidc-client.local.json"
   [ -f "$src" ] || return 0
   for d in "$@"; do
     install -m 0600 "$src" "$d/oidc-client.json"
