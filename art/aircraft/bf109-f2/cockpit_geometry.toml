@@ -3,7 +3,7 @@ aircraft = "bf109-f2"
 [exterior]
 # Rebuilt LOD0 splits the windscreen (Canopy) from the Erla sliding hood glass/frame.
 canopy_objects = ["Canopy", "CanopyHoodGlass"]
-hull_objects = ["FuselageFront", "FuselageCenter", "FuselageRear", "Canopy", "CanopyHoodGlass", "CanopyHoodFrame"]
+hull_objects = ["FuselageFront", "FuselageCenter", "FuselageRear", "Canopy", "CanopyHoodGlass", "CanopyHoodFrame", "WindscreenFrame"]
 
 [glazing]
 # Joined panes are measured per authored part (e.g. "QuarterPanes.001"), so the names need the wildcard.
