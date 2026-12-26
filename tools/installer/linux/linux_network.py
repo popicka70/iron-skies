@@ -26,7 +26,7 @@ except ImportError:
 
 USER_AGENT = "IronSkies-Setup/1.0 (open-source flight sim; contact via repo)"
 DEFAULT_REPO = "popicka70/iron-skies"
-DEFAULT_FALLBACK_TAG = "v1.3.1"
+DEFAULT_FALLBACK_TAG = "v1.3.2"
 RECEIPT_FILENAME = ".iron-skies-install.json"
 CHUNK_SIZE = 1024 * 1024  # 1 MiB
 APP_TAG_RE = re.compile(r"^v\d+\.\d+(\.\d+)?([-+][0-9A-Za-z.-]+)?$")

@@ -258,7 +258,7 @@ public sealed class WindowsIntegration : IInstallPlatformIntegration
 
         using var key = Registry.CurrentUser.CreateSubKey(UninstallSubKeyPath);
         key.SetValue("DisplayName", "Iron Skies", RegistryValueKind.String);
-        key.SetValue("DisplayVersion", string.IsNullOrWhiteSpace(version) ? "1.3.1" : version, RegistryValueKind.String);
+        key.SetValue("DisplayVersion", string.IsNullOrWhiteSpace(version) ? "1.3.2" : version, RegistryValueKind.String);
         key.SetValue("Publisher", "Iron Skies Project", RegistryValueKind.String);
         key.SetValue("URLInfoAbout", "https://github.com/popicka70/iron-skies", RegistryValueKind.String);
         key.SetValue("DisplayIcon", iconPath, RegistryValueKind.String);
