@@ -64,13 +64,15 @@ way is impossible). Text that did not help is not rewritten, it moves up.
 - **Multi-host transcripts and secondary-host gate mismatches.** The primary Fedora host holds Claude Code transcripts,
   while a secondary Debian 13 build host holds Antigravity transcripts; `retro.py finish` preserves distinct `(date, days)`
   entries in `scorecard.json`, and `due_reason()` falls back to the latest scorecard date when local cache has no
-  `finished` timestamp. On Debian 13 the `python` check always fails on 4 host tests: `test_structures_fixture.py`
-  (`..._without_the_r04_tables`, `..._without_fill`: GEOS digest vs Fedora reference) and `test_youtube_kit.py`
-  (`..._with_synthetic_backdrop`, `..._deterministic_fallback`: no `rsvg-convert`/`cairosvg`). Never alter goldens to
-  mask host drift.
-- **A red gate is red, also when only those 4 tests fail.** The authority to merge covers `GATE PASSED` only: open the
-  pull request, name the failed tests in it, report, and leave the merge to the owner. Do not try the merge "to see";
-  it is denied. Compare the names each time, because a new failure hides behind the known ones.
+  `finished` timestamp.
+- **Tests must give one answer on both hosts.** Four Python tests failed on Debian 13 only, so every gate there was red
+  and hid other failures; fixed 2026-12-26. The branding tool now also renders through the librsvg library. The byte
+  lock of the structures fixture stays strict, except for the GEOS versions listed in `OTHER_BYTES`
+  (`tests/python/structures_fixture_content.py`): 3.13 starts merged rings at another corner, so there the decoded
+  content is compared with `fixture_content.json` (1 mm). Never re-pin the digests on such a host, and prove host drift
+  before you list a version: the code of the pin date must give the same bytes there as today's code.
+- **A red gate is red.** The authority to merge covers `GATE PASSED` only: open the pull request, name the failed tests
+  in it, report, and leave the merge to the owner. Do not try the merge "to see"; it is denied.
 - **Inline Python scripts:** use `python3 - <<'PY' ... PY` heredocs instead of `python3 -c '...'` with `\"` inside
   f-string `{...}` (guarded by `inline-python-quote-escape`).
 
@@ -78,10 +80,6 @@ way is impossible). Text that did not help is not rewritten, it moves up.
 
 The loop may not do these alone. Remove an entry when it is decided or done.
 
-- **Host failures of the `python` check** (red in every one of the last 16 gates on Debian 13). Recommended: remove
-  the causes, so that green stays the only merge rule. (a) An `Rsvg` + `cairo` fallback in `gen_youtube_branding.py`:
-  tried, both tests pass unchanged. (b) For the GEOS digests: a reference per GEOS version, or a skip that prints its
-  reason on another version. Alternative: `AGENTS.md` names the 4 tests as accepted on this host.
 - **`godot-owner-profile` stops a correct command:** `source tools/lib/godot_profile.sh && isolate_godot_profile <name>
   && godot ...` sets an absolute profile, but the guard cannot see it. Letting it pass loosens a guard.
 - **Allocation tests that fail in a busy gate and pass in the next:** `TrainConsistSim_LoopShuttleReversesInPlaceZeroAlloc`
