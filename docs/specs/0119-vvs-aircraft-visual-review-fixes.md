@@ -97,7 +97,12 @@ P0 looks broken at chase distance, P1 is recognisably the wrong shape, P2 is det
 - Not reviewed: damage states, cockpits against references. Retracted gear was only looked at on the
   aircraft whose gear changed.
 - The Pe-2 main gear length is an estimate from photographs (+0.30 m, within 0.10 m).
-- The Pe-2 ventral gunner sees almost only the dark inside of the hull; the first model had this too.
+- The ventral gunners of `tu2` and `il4` have the fault the Pe-2 had: `CabinBulkheads` and the static
+  gun in `ArmamentDetails` hide the target over 100 % and 76 % of the arc. Same cure
+  (`ventral_hide_cap` in `refine_pe2.py`).
+- The ventral stations of `he111-h16` and `ju88-a4` are clear at the start aim, but their own bay floor
+  and walls hide the target over 66 % and 69 % of the arc (`tools/check_station_arcs.py --station
+  ventral --verbose`). `a20g` is clear. Other stations are listed by the same tool, not yet judged by eye.
 - Small parts still missing: P-39Q belly shutters, inner wheel doors and aerial wire; Yak-3 cowl and
   belly blisters and wing-root trailing fillet. The Yak-3 wing sits 0.07 to 0.13 m high.
 - Yak-3: the open inner wheel doors hang under `GearTail` and vanish with it if it is shot off.
@@ -111,4 +116,5 @@ P0 looks broken at chase distance, P1 is recognisably the wrong shape, P2 is det
 - 2026-12-25: PE1 to PE6, P39-1 to P39-5, LA1 to LA5 and Y9-1 to Y9-6 fixed. Y9-6 and P39-5 were low and medium confidence; photographs supported both. The P-39's nose-up stance exposed a wrong sign in `TakeoffPilot` and `AirTrafficPilot`, fixed with a test.
 - 2026-12-25: Y3-1 to Y3-9 fixed; all six aircraft merged, gallery pictures and distant silhouettes renewed.
 - 2026-12-25: Renumbered from 0118, which [Eastern Front phase 2](0118-eastern-front-phase2.md) took on `main` first. Commit messages on this branch still say 0118.
+- 2026-12-26: Pe-2 ventral station fixed: the exterior bulkhead and static gun in front of the gunner hang under `ExteriorHideCap_ventral`, the bay is open at the hatch. Blocked aims 61 of 61 before, 0 after ([captures](../media/aircraft/pe2-ventral-view/before-after.jpg)). New check `tools/check_station_arcs.py`.
 - 2026-12-26: Merged `main` with the phase 2 aircraft. The new projectile mass test found the PE7 fault on `tu2` too (`projectileMass` on both wing cannons, so weightless shells); corrected to `projectileMassKg`.

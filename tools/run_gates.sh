@@ -543,6 +543,7 @@ gate_python() {  # parallel python unit tests + fleet gun placement & crew stati
     python3 tools/run_python_tests.py || failed="$failed unit-tests"
     python3 tools/check_gun_placement.py || failed="$failed gun-placement"
     python3 tools/check_crew_stations.py --require-all || failed="$failed crew-stations"
+    python3 tools/check_station_arcs.py || failed="$failed station-arcs"
     [ -z "$failed" ] || { echo "FAILED STEPS:$failed"; exit 1; }' || rc=$?
   key="$(last_match "$log" 'Ran [0-9]+ tests')"
   if [ "$rc" -eq 0 ]; then
