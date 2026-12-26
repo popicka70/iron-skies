@@ -1,4 +1,8 @@
+using System;
+using System.Collections.Generic;
+using System.Threading;
 using Godot;
+using IronSkies.FlightModel.Net;
 
 namespace IronSkies.Game.Net;
 
@@ -30,5 +34,94 @@ public sealed partial class NetworkServer
         {
             return string.Empty;
         }
+    }
+
+    public IReadOnlyList<ConnectedPeerInfo> GetConnectedPeers()
+    {
+        var list = new List<ConnectedPeerInfo>(TotalConnectedPlayerCount);
+        foreach ((long peerId, ServerPlayer player) in _players)
+        {
+            list.Add(new ConnectedPeerInfo(
+                peerId,
+                player.Id,
+                player.Callsign,
+                player.RemoteIp,
+                player.Definition.Id));
+        }
+
+        AppendOnlineOpsLobbyConnectedPeers(list);
+        return list;
+    }
+
+    public void BroadcastNotice(string message)
+    {
+        if (string.IsNullOrWhiteSpace(message))
+        {
+            return;
+        }
+
+        byte[] packet = NetProtocol.EncodeServerNotice(message);
+        foreach (long peerId in _players.Keys)
+        {
+            _multiplayer.SendBytes(
+                packet, (int)peerId, MultiplayerPeer.TransferModeEnum.Reliable, 0);
+        }
+
+        SendNoticeToOnlineOpsLobbyOnlyPeers(packet);
+        GD.Print($"[server-say] {message.Trim()}");
+    }
+
+    private void StartAdminConsoleReader()
+    {
+        if (_adminConsoleThread is not null)
+        {
+            return;
+        }
+
+        _adminConsoleCts = new CancellationTokenSource();
+        CancellationToken ct = _adminConsoleCts.Token;
+        _adminConsoleThread = new Thread(() =>
+        {
+            while (!ct.IsCancellationRequested)
+            {
+                string? line;
+                try
+                {
+                    line = Console.In.ReadLine();
+                }
+                catch
+                {
+                    break;
+                }
+
+                if (line is null)
+                {
+                    // Stdin reached EOF (e.g. closed pipe / headless runner); exit cleanly.
+                    break;
+                }
+
+                if (!string.IsNullOrWhiteSpace(line))
+                {
+                    _adminCommandQueue.Enqueue(line);
+                }
+            }
+        })
+        {
+            IsBackground = true,
+            Name = "IronSkies-AdminConsole",
+        };
+        _adminConsoleThread.Start();
+        GD.Print("[admin] Admin console enabled (reading non-blocking commands from stdin)");
+    }
+
+    private void DrainAdminCommands()
+    {
+        while (_adminCommandQueue.TryDequeue(out string? commandLine))
+        {
+            AdminCommandResult result = ServerAdminCommands.Execute(commandLine, this);
+            GD.Print($"[admin] {result.Output}");
+        }
+
+        _registryReporter?.UpdateState(TotalConnectedPlayerCount, EffectiveWhitelistEnabled);
     }
 }

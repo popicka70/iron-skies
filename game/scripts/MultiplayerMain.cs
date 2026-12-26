@@ -365,6 +365,12 @@ public sealed partial class MultiplayerMain : Node3D
             missionDate = launchDate;
         }
 
+        if (_serverMode && !TryPrepareServerOnlineOps(ref missionDate))
+        {
+            GetTree().Quit(2);
+            return;
+        }
+
         AirfieldCatalog airfieldCatalog = Airfield.LoadCatalog().FilterForDate(missionDate);
         AirfieldPlacementSpec[] resolvedAirfields = airfieldCatalog.ResolveAll(
             _map.Meta.Origin.Easting, _map.Meta.Origin.Northing);
@@ -382,15 +388,9 @@ public sealed partial class MultiplayerMain : Node3D
         LoadingScreen.Step(LocalizationService.Tr("loading.step.indexing_structures"));
         _obstacles = StructureObstacleBootstrap.Build(_map, !HasFlag("--no-structures"), terrainSource: _map);
         _structureObstacles = _obstacles as StructureObstacleField;
-        bool extendedRoster = _globe || _destructionNetTest;
-        _definitions = extendedRoster
-            ? [LoadAircraft("spitfire-mk9"), LoadAircraft("bf109-g6"), LoadAircraft("spitfire-mk14"),
-                LoadAircraft("b17g")]
-            : [LoadAircraft("spitfire-mk9"), LoadAircraft("bf109-g6")];
+        _definitions = BuildMultiplayerRoster();
         string requestedAircraft = ReadOption("--aircraft") ?? GameSettings.PlayerAircraft;
-        _localType = requestedAircraft is "bf109" or "bf109-g6" ? (byte)1
-            : extendedRoster && requestedAircraft == "spitfire-mk14" ? (byte)2
-            : extendedRoster && requestedAircraft == "b17g" ? (byte)3 : (byte)0;
+        _localType = ResolveLocalAircraftType(_definitions, requestedAircraft);
         _definition = _definitions[_localType];
         // The server owns the loadout (spec 0011 S5b goal 1): it is a per-aircraft
         // data file both sides have, so the client reads the same --loadout for
@@ -463,13 +463,22 @@ public sealed partial class MultiplayerMain : Node3D
 
                 persistence.ResolveWeather(library, ReadOption, ServerPlace(), out weather, out weatherSeed);
                 persistence.ResolveTimeOfDay(cliTimeOfDay, cliDayOfYear, out serverTimeOfDay, out serverDayOfYear);
+                if (_pendingOnlineOpsConfig is { Operations.Count: > 0 } opCfg)
+                {
+                    serverTimeOfDay ??= opCfg.Operations[0].UtcStartHour;
+                    if (cliDayOfYear is null) serverDayOfYear = opCfg.Operations[0].MissionDate.DayOfYear;
+                }
             }
             else
             {
-                weather = LoadWeatherPreset(out weatherSeed);
+                weather = ResolveServerWeatherForStartup(
+                    out weatherSeed, cliTimeOfDay, cliDayOfYear, ref serverTimeOfDay, ref serverDayOfYear);
             }
 
-            serverDayOfYear = cliDayOfYear ?? WeatherSituations.DayFor(weather) ?? serverDayOfYear;
+            if (_pendingOnlineOpsConfig is null || cliDayOfYear.HasValue)
+            {
+                serverDayOfYear = cliDayOfYear ?? WeatherSituations.DayFor(weather) ?? serverDayOfYear;
+            }
             _server = new NetworkServer
             {
                 GlobeGroundFactory = groundFactory,
@@ -496,7 +505,7 @@ public sealed partial class MultiplayerMain : Node3D
             AddChild(_server);
             GD.Print(CloudFields.Describe(weather, weatherSeed, _map.Meta.Origin, 0.0));
             NetAccessControl? accessControl = LoadServerAccessControl();
-            if (accessControl is null || !ConfigureServerOidc(_server, password))
+            if (accessControl is null || !ConfigureServerOidc(_server, password) || !ConfigureServerOnlineOps(_server))
             {
                 persistence?.Dispose();
                 GetTree().Quit(2);
@@ -752,7 +761,9 @@ public sealed partial class MultiplayerMain : Node3D
 
         if (_headlessClient)
         {
-            var aiControls = new Controls(Throttle: 0.6, GearDown: 0.0, Mixture: 0.9);
+            Controls aiControls = _groundThrottleLatch.IsActive
+                ? new Controls(Throttle: 0.0, GearDown: 1.0, Brake: 1.0, Mixture: 0.9)
+                : new Controls(Throttle: 0.6, GearDown: 0.0, Mixture: 0.9);
             _accumulator += delta;
             int headlessSteps = 0;
             while (_accumulator >= PhysicsDt && headlessSteps < 8)

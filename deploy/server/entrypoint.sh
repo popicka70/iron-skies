@@ -66,6 +66,9 @@ case "$auth" in
 esac
 
 [ -z "${IRON_SKIES_WEATHER:-}" ] || set -- --weather "$IRON_SKIES_WEATHER" "$@"
+[ -z "${IRON_SKIES_OPERATIONS_DIR:-}" ] || set -- --operations-dir "$IRON_SKIES_OPERATIONS_DIR" "$@"
+[ -z "${IRON_SKIES_OPERATION_PLAYLIST:-}" ] || set -- --operation-playlist "$IRON_SKIES_OPERATION_PLAYLIST" "$@"
+[ -z "${IRON_SKIES_OPERATION:-}" ] || set -- --operation "$IRON_SKIES_OPERATION" "$@"
 unset IRON_SKIES_PASSWORD
 
 server_bin="${IRON_SKIES_SERVER_BIN:-}"

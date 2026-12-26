@@ -26,7 +26,7 @@ public sealed class WeaponSystem
         public required WeaponDefinition Definition { get; init; }
         public required double CaliberMm { get; init; }
         public required bool Explosive { get; init; }
-        public required Vec3 AimDirectionBody { get; init; }
+        public required Vec3 AimDirectionBody { get; set; }
         public BeltDefinition? Belt { get; init; }
         public int Ammo;
         public double Cooldown;
@@ -105,17 +105,7 @@ public sealed class WeaponSystem
         }
 
         double convM = weapon.ConvergenceDistanceM > 0.0 ? weapon.ConvergenceDistanceM : defaultConvergenceM;
-        Vec3 aimBody = Vec3.UnitX;
-        if (convM > 1.0)
-        {
-            double aimY = DeterministicMath.Abs(weapon.MuzzleOffsetBody.Y) > 0.45
-                ? -weapon.MuzzleOffsetBody.Y
-                : 0.0;
-            double dragFactor = weapon.DragFactorM2PerKg > 0.0
-                ? weapon.DragFactorM2PerKg
-                : ComputeBeltMeanDrag(belt);
-            aimBody = SolveHarmonizedAimBody(convM, aimY, weapon.MuzzleVelocityMs, dragFactor);
-        }
+        Vec3 aimBody = ComputeSlotAimDirectionBody(weapon, belt, convM);
 
         _slots.Add(new Slot
         {
@@ -126,6 +116,42 @@ public sealed class WeaponSystem
             Belt = belt,
             Ammo = weapon.Ammo,
         });
+    }
+
+    /// <summary>
+    /// Re-harmonizes all fixed-gun slots to <paramref name="meters"/> (clamped to [50, 1000] m).
+    /// Call at sortie spawn before simulation steps; allocates zero heap memory.
+    /// </summary>
+    public void SetConvergence(double meters)
+    {
+        if (!double.IsFinite(meters) || meters <= 0.0)
+        {
+            return;
+        }
+
+        double clamped = DeterministicMath.Clamp(meters, 50.0, 1000.0);
+        for (int i = 0; i < _slots.Count; i++)
+        {
+            Slot slot = _slots[i];
+            slot.AimDirectionBody = ComputeSlotAimDirectionBody(slot.Definition, slot.Belt, clamped);
+        }
+    }
+
+    private static Vec3 ComputeSlotAimDirectionBody(
+        WeaponDefinition weapon, BeltDefinition? belt, double convergenceM)
+    {
+        if (convergenceM <= 1.0 || !double.IsFinite(convergenceM))
+        {
+            return Vec3.UnitX;
+        }
+
+        double aimY = DeterministicMath.Abs(weapon.MuzzleOffsetBody.Y) > 0.45
+            ? -weapon.MuzzleOffsetBody.Y
+            : 0.0;
+        double dragFactor = weapon.DragFactorM2PerKg > 0.0
+            ? weapon.DragFactorM2PerKg
+            : ComputeBeltMeanDrag(belt);
+        return SolveHarmonizedAimBody(convergenceM, aimY, weapon.MuzzleVelocityMs, dragFactor);
     }
 
     public IReadOnlyList<Projectile> Projectiles => _projectiles;

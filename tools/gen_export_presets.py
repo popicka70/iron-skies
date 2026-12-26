@@ -63,6 +63,7 @@ COMMON_DATA_INCLUDE = (
     "assets/geodesy/egm2008-europe.gz",
     "assets/locale/*.json",
     "assets/missions/*.json",
+    "assets/online_operations/*.json",
     "assets/starts/start_locations.json",
     "assets/starts/start_locations_landmarks.json",
     "assets/stores/stores.json",

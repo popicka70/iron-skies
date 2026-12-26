@@ -66,11 +66,42 @@ class EntrypointTests(unittest.TestCase):
     def test_flat_needs_no_packs_and_empty_settings_add_no_arguments(self) -> None:
         result = self.run_entrypoint(
             IRON_SKIES_MODE="flat", IRON_SKIES_AUTH="", IRON_SKIES_PASSWORD="",
-            IRON_SKIES_WEATHER="", IRON_SKIES_ACCESS_FILE="/data/oidc-access.json")
+            IRON_SKIES_WEATHER="", IRON_SKIES_ACCESS_FILE="/data/oidc-access.json",
+            IRON_SKIES_OPERATION="", IRON_SKIES_OPERATION_PLAYLIST="", IRON_SKIES_OPERATIONS_DIR="")
         self.assertEqual(result.returncode, 0, result.stderr)
         argv = json.loads(result.stdout)["argv"]
-        for flag in ("--globe", "--password", "--weather", "--auth", "--access-file", "--oidc-client-id"):
+        for flag in (
+            "--globe", "--password", "--weather", "--auth", "--access-file", "--oidc-client-id",
+            "--operation", "--operation-playlist", "--operations-dir",
+        ):
             self.assertNotIn(flag, argv)
+
+    def test_online_operation_settings_pass_cli_flags(self) -> None:
+        result = self.run_entrypoint(
+            "--no-aaa",
+            IRON_SKIES_MODE="flat",
+            IRON_SKIES_AUTH="open",
+            IRON_SKIES_OPERATION="normandy-breakout-1944",
+            IRON_SKIES_OPERATION_PLAYLIST="/data/playlist.json",
+            IRON_SKIES_OPERATIONS_DIR="/data/operations",
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        argv = json.loads(result.stdout)["argv"]
+        self.assertEqual(_flag_value(argv, "--auth"), "open")
+        self.assertEqual(_flag_value(argv, "--operation"), "normandy-breakout-1944")
+        self.assertEqual(_flag_value(argv, "--operation-playlist"), "/data/playlist.json")
+        self.assertEqual(_flag_value(argv, "--operations-dir"), "/data/operations")
+        self.assertEqual(argv[-1], "--no-aaa")
+
+        single = self.run_entrypoint(
+            IRON_SKIES_MODE="flat",
+            IRON_SKIES_OPERATION="normandy-breakout-1944",
+        )
+        self.assertEqual(single.returncode, 0, single.stderr)
+        single_argv = json.loads(single.stdout)["argv"]
+        self.assertEqual(_flag_value(single_argv, "--operation"), "normandy-breakout-1944")
+        self.assertNotIn("--operation-playlist", single_argv)
+        self.assertNotIn("--operations-dir", single_argv)
 
     def test_legacy_password_mode_without_auth_env(self) -> None:
         result = self.run_entrypoint(
@@ -213,6 +244,9 @@ class DeployFileTests(unittest.TestCase):
             "IRON_SKIES_OIDC_ISSUER=\n",
             "IRON_SKIES_OWNER=\n",
             "IRON_SKIES_DATA_DIR=./data\n",
+            "IRON_SKIES_OPERATION=\n",
+            "IRON_SKIES_OPERATION_PLAYLIST=\n",
+            "IRON_SKIES_OPERATIONS_DIR=\n",
             "https://accounts.google.com",
         ):
             self.assertIn(expected, env_example)
@@ -233,6 +267,9 @@ class DeployFileTests(unittest.TestCase):
             "IRON_SKIES_OIDC_CLIENT_ID: ${IRON_SKIES_OIDC_CLIENT_ID:-}",
             "IRON_SKIES_OWNER: ${IRON_SKIES_OWNER:-}",
             "IRON_SKIES_ACCESS_FILE: ${IRON_SKIES_ACCESS_FILE:-/data/oidc-access.json}",
+            "IRON_SKIES_OPERATION: ${IRON_SKIES_OPERATION:-}",
+            "IRON_SKIES_OPERATION_PLAYLIST: ${IRON_SKIES_OPERATION_PLAYLIST:-}",
+            "IRON_SKIES_OPERATIONS_DIR: ${IRON_SKIES_OPERATIONS_DIR:-}",
         ):
             self.assertIn(line, compose)
         self.assertNotIn("${IRON_SKIES_DATA_DIR:-./data}:/data:ro", compose)
