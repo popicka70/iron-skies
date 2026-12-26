@@ -141,6 +141,7 @@ public sealed partial class AirTrafficPlanner
         new(203u, "bf109-f2", TrafficFaction.Axis, 98.0, 52.0, 7.0, 900.0, 700.0, 1600.0, true, true, 9.9, 8.9),
         new(204u, "bf110-g4", TrafficFaction.Axis, 92.0, 56.0, 5.2, 1100.0, 850.0, 1900.0, true, true, 16.3, 13.1),
         new(205u, "ju87d", TrafficFaction.Axis, 84.0, 44.0, 5.0, 850.0, 700.0, 1600.0, true, true, 15.0, 11.5),
+        new(206u, "hs129", TrafficFaction.Axis, 82.0, 46.0, 5.5, 900.0, 720.0, 1650.0, true, true, 14.2, 9.75),
 
         // Soviet — Lend-Lease transport/utility/training types operated historically by VVS
         new(300u, "c47", TrafficFaction.Soviet, 72.0, 44.0, 4.0, 900.0, 750.0, 1750.0, true, true, 29.1, 19.6),
@@ -155,6 +156,11 @@ public sealed partial class AirTrafficPlanner
         new(309u, "il2m3", TrafficFaction.Soviet, 86.0, 48.0, 5.5, 800.0, 450.0, 1400.0, true, true, 14.6, 11.65),
         new(310u, "pe2", TrafficFaction.Soviet, 108.0, 56.0, 6.5, 1100.0, 900.0, 2200.0, false, true, 17.16, 12.66),
         new(311u, "yak1", TrafficFaction.Soviet, 98.0, 48.0, 7.5, 850.0, 650.0, 1700.0, true, true, 10.00, 8.48),
+        new(312u, "tu2", TrafficFaction.Soviet, 114.0, 58.0, 7.0, 1150.0, 950.0, 2300.0, false, true, 18.86, 13.80),
+        new(313u, "la7", TrafficFaction.Soviet, 112.0, 52.0, 8.2, 900.0, 680.0, 1700.0, true, false, 9.8, 8.7),
+        new(314u, "il4", TrafficFaction.Soviet, 92.0, 48.0, 4.5, 1200.0, 1000.0, 2400.0, false, true, 21.44, 14.85),
+        new(315u, "i16", TrafficFaction.Soviet, 84.0, 40.0, 6.5, 750.0, 550.0, 1500.0, true, true, 9.0, 6.13),
+        new(316u, "po2", TrafficFaction.Soviet, 36.0, 23.0, 2.8, 350.0, 260.0, 650.0, true, true, 11.4, 8.17),
 
         // Neutral — Swedish, Swiss, Spanish, and Portuguese transport & training types
         new(400u, "c47", TrafficFaction.Neutral, 72.0, 44.0, 4.0, 900.0, 750.0, 1700.0, true, true, 29.1, 19.6),

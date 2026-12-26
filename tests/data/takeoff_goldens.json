@@ -82,6 +82,11 @@
       "tick": 9381,
       "hash": "C961F7C0EBB63B00"
     },
+    "hs129": {
+      "distance_m": 847.0,
+      "tick": 5856,
+      "hash": "74691487416EA424"
+    },
     "hurricane-mk2b": {
       "distance_m": 756.0,
       "tick": 6390,
@@ -91,6 +96,11 @@
       "distance_m": 922.0,
       "tick": 8093,
       "hash": "196FE004E6BE7E46"
+    },
+    "il4": {
+      "distance_m": 871.0,
+      "tick": 6777,
+      "hash": "1EBC9B00E134C50E"
     },
     "ju52-3m": {
       "distance_m": 403.0,
@@ -111,6 +121,11 @@
       "distance_m": 792.0,
       "tick": 5789,
       "hash": "571812B3AC3244DC"
+    },
+    "la7": {
+      "distance_m": 854.0,
+      "tick": 6554,
+      "hash": "97C7E6BC4DA91488"
     },
     "lancaster-b1": {
       "distance_m": 1180.0,
@@ -162,6 +177,11 @@
       "tick": 6202,
       "hash": "F11F9425C6BB1D2C"
     },
+    "po2": {
+      "distance_m": 316.0,
+      "tick": 4679,
+      "hash": "E1BD16D053428929"
+    },
     "spitfire-mk14": {
       "distance_m": 610.0,
       "tick": 4964,
@@ -181,6 +201,11 @@
       "distance_m": 841.0,
       "tick": 5890,
       "hash": "7FB3D1C832CF9B0F"
+    },
+    "tu2": {
+      "distance_m": 809.0,
+      "tick": 5640,
+      "hash": "133D16DEB781AFDE"
     },
     "typhoon-1b": {
       "distance_m": 767.0,
@@ -206,6 +231,11 @@
       "distance_m": 856.0,
       "tick": 6674,
       "hash": "128E9FDA9E3AB5C5"
+    },
+    "i16": {
+      "distance_m": 658.0,
+      "tick": 5765,
+      "hash": "7A6E1BA0B78982E8"
     }
   },
   "default": {

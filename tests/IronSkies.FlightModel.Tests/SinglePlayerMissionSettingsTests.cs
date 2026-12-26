@@ -256,12 +256,20 @@ public sealed class SinglePlayerMissionSettingsTests
             {
                 double tas = SingleMissionScenarioModel.ComputeAirborneSpawnSpeedMs(scenario, def, altM);
                 double rho = DeterministicMath.Max(Isa.Sample(altM).DensityKgM3, 0.22);
-                double stallTas = cleanStallSl * DeterministicMath.Sqrt(SingleMissionScenarioModel.SeaLevelAirDensityKgM3 / rho);
+                double tasScale = DeterministicMath.Sqrt(SingleMissionScenarioModel.SeaLevelAirDensityKgM3 / rho);
+                double stallTas = cleanStallSl * tasScale;
 
-                Assert.True(double.IsFinite(tas) && tas > 40.0,
+                double minTas = def.VneIasMs < 80.0 ? 28.0 : 40.0;
+                Assert.True(double.IsFinite(tas) && tas > minTas,
                     $"{def.Id} @ {altM:0}m: invalid TAS {tas}");
                 Assert.True(tas > stallTas * 1.10,
                     $"{def.Id} @ {altM:0}m: TAS {tas:F1} m/s lacks margin above stall TAS {stallTas:F1} m/s");
+                if (def.VneIasMs > 50.0)
+                {
+                    double maxSafeTas = def.VneIasMs * tasScale * 0.90;
+                    Assert.True(tas < maxSafeTas,
+                        $"{def.Id} @ {altM:0}m: TAS {tas:F1} m/s exceeds 90% Vne TAS {maxSafeTas:F1} m/s");
+                }
             }
         }
 

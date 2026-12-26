@@ -31,13 +31,16 @@ public partial class Main : Node3D
         "lancaster-b1",
         "halifax-b3",
         "wellington-bx",
+        "il4",
         "he111-h16",
         "ju87d",
+        "po2",
         "ju88-a4",
         "bf110-g4",
         "ju52-3m",
         "mosquito-fb6",
         "c47",
+        "tu2",
     ];
 
     private bool RunCrewAutopilotTestSuite()

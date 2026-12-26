@@ -218,7 +218,7 @@ public sealed class DynamicStabilityTests
         double nMaxSafe = qbar * d.WingAreaM2 * clMaxSafe / (d.MassKg * Isa.Gravity);
 
         bool isTransportOrBomber = id is "a20g" or "b17g" or "b24j" or "b25j" or "b26b"
-            or "c47" or "halifax-b3" or "he111-h16" or "ju52-3m" or "lancaster-b1";
+            or "c47" or "halifax-b3" or "he111-h16" or "ju52-3m" or "lancaster-b1" or "po2";
         double g3 = isTransportOrBomber
             ? System.Math.Min(2.2, System.Math.Max(1.6, 0.62 * nMaxSafe))
             : 3.0;
@@ -676,7 +676,7 @@ public sealed class DynamicStabilityTests
 
     private static double FindVmaxAtAltitude(AircraftDefinition d, double altM)
     {
-        double lo = 45.0, hi = 260.0;
+        double lo = 25.0, hi = 260.0;
         for (int iter = 0; iter < 50; iter++)
         {
             double v = 0.5 * (lo + hi);

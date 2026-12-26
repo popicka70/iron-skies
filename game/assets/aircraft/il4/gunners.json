@@ -1,0 +1,109 @@
+{
+  "notes": "Ilyushin Il-4 (DB-3F) defensive gun mounts (1943-44 VVS ADD 4-man crew: pilot, navigator/bombardier/nose gunner, radio-op/dorsal UTK-1 turret gunner, ventral LU gunner). Body frame +X forward, +Y right, +Z down, origin at CoG. Mount pivots measured directly on il4_lod0.glb with tall single vertical fin occlusion cutout.",
+  "mounts": [
+    {
+      "name": "nose",
+      "pivot": [5.14, 0.0, -0.40],
+      "gun": {
+        "name": "7.62 mm ShKAS",
+        "muzzleVelocity": 825,
+        "rpm": 1800,
+        "ammo": 500,
+        "damage": 2.4,
+        "dispersion": 0.0040,
+        "projectileMass": 0.0096,
+        "beltId": "vvs-shkas"
+      },
+      "count": 1,
+      "barrelLengthM": 0.60,
+      "azimuth": [-45, 45],
+      "elevation": [-40, 40],
+      "startAzimuthDeg": 0,
+      "startElevationDeg": 0,
+      "traverse": 65,
+      "elevationRate": 60,
+      "powered": false,
+      "computingSight": false,
+      "crew": [4.65, 0.0, -0.34],
+      "crewMemberId": "navigator",
+      "feedKind": "belt",
+      "sightKind": "RingAndBead",
+      "isOpenSlipstream": false,
+      "planformNormPos": [0.50, 0.04],
+      "occlusion": [
+        { "direction": [-1, 0, 0], "halfAngle": 72 }
+      ],
+      "source": "Ilyushin Il-4 glazed navigator nose ball-mount NU-DB-3F: 1x 7.62 mm ShKAS (500-rd belt), K-8T ring-and-bead sight, operated by the navigator/bombardier."
+    },
+    {
+      "name": "dorsal",
+      "pivot": [-3.70, 0.0, -1.28],
+      "gun": {
+        "name": "12.7 mm Berezin UBT",
+        "muzzleVelocity": 850,
+        "rpm": 1000,
+        "ammo": 250,
+        "damage": 4.2,
+        "dispersion": 0.0038,
+        "projectileMass": 0.048,
+        "beltId": "vvs-ub-127"
+      },
+      "count": 1,
+      "barrelLengthM": 0.80,
+      "azimuth": [95, 265],
+      "elevation": [0, 78],
+      "startAzimuthDeg": 180,
+      "startElevationDeg": 26,
+      "traverse": 52,
+      "elevationRate": 48,
+      "powered": false,
+      "computingSight": false,
+      "crew": [-3.52, 0.0, -0.92],
+      "crewMemberId": "radio_operator",
+      "feedKind": "belt",
+      "sightKind": "RingAndBead",
+      "isOpenSlipstream": false,
+      "planformNormPos": [0.50, 0.62],
+      "occlusion": [
+        { "direction": [0, 0, 1], "halfAngle": 62 },
+        { "direction": [-0.990, 0.0, -0.140], "halfAngle": 12 }
+      ],
+      "source": "Ilyushin Il-4 UTK-1 dorsal turret blister: 1x 12.7 mm Berezin UBT (250-rd belt), K-8T ring sight, manual traverse with tall single vertical fin occlusion cutout at +8 deg astern (+-12 deg half-angle); start elevation +26 deg clears fin tip cleanly."
+    },
+    {
+      "name": "ventral",
+      "pivot": [-4.45, 0.0, 0.58],
+      "gun": {
+        "name": "7.62 mm ShKAS",
+        "muzzleVelocity": 825,
+        "rpm": 1800,
+        "ammo": 500,
+        "damage": 2.4,
+        "dispersion": 0.0044,
+        "projectileMass": 0.0096,
+        "beltId": "vvs-shkas"
+      },
+      "count": 1,
+      "barrelLengthM": 0.66,
+      "azimuth": [145, 215],
+      "elevation": [-55, -2],
+      "startAzimuthDeg": 180,
+      "startElevationDeg": -18,
+      "traverse": 58,
+      "elevationRate": 54,
+      "powered": false,
+      "computingSight": false,
+      "crew": [-4.22, 0.0, 0.16],
+      "crewMemberId": "ventral_gunner",
+      "feedKind": "belt",
+      "sightKind": "RingAndBead",
+      "isOpenSlipstream": false,
+      "planformNormPos": [0.50, 0.68],
+      "occlusion": [
+        { "direction": [0, 0, -1], "halfAngle": 65 },
+        { "direction": [-0.999, 0.0, 0.023], "halfAngle": 7 }
+      ],
+      "source": "Ilyushin Il-4 LU belly hatch mount: 1x 7.62 mm ShKAS (500-rd belt) with OP-2L/K-8T sight and tailwheel cutout."
+    }
+  ]
+}

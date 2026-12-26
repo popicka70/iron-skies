@@ -1,0 +1,329 @@
+{
+  "id": "la7",
+  "displayName": "Lavochkin La-7",
+  "notes": "Lavochkin La-7 (1944-1945 Eastern Front late-war Soviet air-superiority fighter): Shvetsov ASh-82FN 14-cylinder direct-injection twin-row radial (1,850 hp forsazh takeoff / 1,650 hp @ 1,650 m / 1,460 hp @ 4,650 m), 3-blade VISh-105V 3.10 m propeller, aerodynamic cleanup (wing-root carburettor intake, aft belly oil cooler, sealed wheel bays), 2x 20 mm ShVAK synchronised upper-nose cannons (200 rpg), optional 2x FAB-50sv or 2x FAB-100 bombs on underwing DZ-40 racks. See validation.md.",
+  "aeroTable": "aero.csv",
+  "emptyMassKg": 2638.0,
+  "fuelMassKg": 340.0,
+  "fixedPayloadKg": 287.0,
+  "fuelTanks": [
+    {
+      "name": "CenterWing",
+      "arm": [
+        0.10,
+        0.0,
+        0.24
+      ],
+      "capacityKg": 120.0,
+      "drainGroup": 1
+    },
+    {
+      "name": "PortWing",
+      "arm": [
+        0.05,
+        -1.15,
+        0.22
+      ],
+      "capacityKg": 110.0,
+      "drainGroup": 0
+    },
+    {
+      "name": "StarboardWing",
+      "arm": [
+        0.05,
+        1.15,
+        0.22
+      ],
+      "capacityKg": 110.0,
+      "drainGroup": 0
+    }
+  ],
+  "wingAreaM2": 17.59,
+  "wingSpanM": 9.8,
+  "meanChordM": 1.795,
+  "cl0": 0.21,
+  "clAlphaPerRad": 4.65,
+  "clElevatorPerRad": 0.16,
+  "clFlapsPerUnit": 0.50,
+  "alphaStallDeg": 16.0,
+  "stallBlendDeg": 2.8,
+  "cd0": 0.0182,
+  "oswaldEfficiency": 0.58,
+  "cdGear": 0.024,
+  "cdFlapsPerUnit": 0.095,
+  "cdRadiator": 0.0036,
+  "cyBetaPerRad": 0.30,
+  "cm0": 0.0,
+  "cmAlphaPerRad": -0.56,
+  "cmElevatorPerRad": 0.35,
+  "cmQ": -13.5,
+  "clBetaPerRad": -0.072,
+  "clAileronPerRad": 0.076,
+  "clP": -0.88,
+  "cnBetaPerRad": 0.125,
+  "cnRudderPerRad": 0.056,
+  "cnR": -0.45,
+  "ixxKgM2": 3620.0,
+  "iyyKgM2": 7850.0,
+  "izzKgM2": 10550.0,
+  "maxStaticThrustN": 10850.0,
+  "fuelBurnKgPerSecondAtFullThrottle": 0.140,
+  "propellerEfficiency": 0.85,
+  "propellerDiameterM": 3.1,
+  "propellerInertiaKgM2": 18.5,
+  "rotation": "cw",
+  "cnAileronPerRad": -0.014,
+  "clRudderPerRad": 0.011,
+  "groundEffectStrength": 1.0,
+  "propwashLiftFactor": 0.31,
+  "propwashTailFactor": 0.25,
+  "criticalMach": 0.72,
+  "machTuckFactor": 0.35,
+  "buffetStrength": 0.055,
+  "wingDropStrength": 0.070,
+  "idleRpm": 600,
+  "maxRpm": 2500,
+  "engineSound": {
+    "layout": "radial14",
+    "cylinders": 14,
+    "displacementL": 41.2,
+    "exhaust": "stubs",
+    "outletCount": 14,
+    "outletDiameterM": 0.036,
+    "outletNote": "Shvetsov ASh-82FN twin-row 14-cylinder radial with lower rear cowl side exhaust outlets.",
+    "propRatio": 0.6875,
+    "blades": 3,
+    "boostDrive": "gear",
+    "boostStages": 1,
+    "boostRatios": [
+      7.14,
+      10.0
+    ],
+    "boostVanes": 14,
+    "shiftM": 3500
+  },
+  "rpmLagSeconds": 1.3,
+  "maxManifoldPressureInHg": 46.5,
+  "boostLimitSeconds": 600,
+  "coolantMaxC": 215,
+  "oilMaxC": 95,
+  "mixtureLeaningEnabled": true,
+  "autoMixtureControl": true,
+  "trim": {
+    "elevator": true,
+    "aileron": false,
+    "rudder": true
+  },
+  "trimElevatorAuthority": 0.3,
+  "trimAileronAuthority": 0.1,
+  "trimRudderAuthority": 0.2,
+  "flapTravelSeconds": 6.5,
+  "gearTravelSeconds": 9.5,
+  "gear": [
+    {
+      "contact": [
+        0.615,
+        -1.402,
+        1.840
+      ],
+      "spring": 124000,
+      "damping": 28500,
+      "maxCompression": 0.40,
+      "rollingFriction": 0.03,
+      "lateralFriction": 0.9,
+      "braked": true,
+      "reboundDampingMultiplier": 2.6
+    },
+    {
+      "contact": [
+        0.615,
+        1.402,
+        1.840
+      ],
+      "spring": 124000,
+      "damping": 28500,
+      "maxCompression": 0.40,
+      "rollingFriction": 0.03,
+      "lateralFriction": 0.9,
+      "braked": true,
+      "reboundDampingMultiplier": 2.6
+    },
+    {
+      "contact": [
+        -4.658,
+        0.0,
+        0.542
+      ],
+      "spring": 48000,
+      "damping": 8500,
+      "maxCompression": 0.42,
+      "rollingFriction": 0.05,
+      "lateralFriction": 0.5,
+      "braked": false,
+      "steerable": true,
+      "reboundDampingMultiplier": 2.6
+    }
+  ],
+  "enginePowerHp": [
+    [
+      0,
+      1850
+    ],
+    [
+      1650,
+      1650
+    ],
+    [
+      3500,
+      1460
+    ],
+    [
+      4650,
+      1460
+    ],
+    [
+      5700,
+      1460
+    ],
+    [
+      6000,
+      1405
+    ],
+    [
+      7500,
+      1155
+    ],
+    [
+      9000,
+      940
+    ],
+    [
+      10500,
+      620
+    ]
+  ],
+  "weapons": [
+    {
+      "name": "20 mm ShVAK (left cowl, synchronised)",
+      "muzzleVelocity": 800,
+      "rpm": 700,
+      "ammo": 200,
+      "damage": 10,
+      "dispersion": 0.0036,
+      "projectileMassKg": 0.096,
+      "recoilGasFactor": 1.40,
+      "muzzle": [
+        2.305,
+        -0.130,
+        -0.431
+      ],
+      "synchronized": true,
+      "beltId": "vvs-shvak"
+    },
+    {
+      "name": "20 mm ShVAK (right cowl, synchronised)",
+      "muzzleVelocity": 800,
+      "rpm": 700,
+      "ammo": 200,
+      "damage": 10,
+      "dispersion": 0.0036,
+      "projectileMassKg": 0.096,
+      "recoilGasFactor": 1.40,
+      "muzzle": [
+        2.305,
+        0.130,
+        -0.431
+      ],
+      "synchronized": true,
+      "beltId": "vvs-shvak"
+    }
+  ],
+  "structuralHealth": 1220.0,
+  "convergenceDistanceM": 300.0,
+  "takeoff": {
+    "rotateSpeedMs": 48.0,
+    "takeoffPitchDeg": 10.0
+  },
+  "propellerGearRatio": 0.6875,
+  "pFactorStrength": 0.48,
+  "slipstreamSwirlFactor": 1.0,
+  "slipstreamTorqueRecovery": 0.62,
+  "engineSideCantDeg": 0.8,
+  "engineDownThrustDeg": 0.5,
+  "finOffsetDeg": 1.3400,
+  "wingWashInDiffDeg": 0.1245,
+  "fixedElevatorTabBias": -0.00755,
+  "cyR": 0.30,
+  "cyP": -0.02,
+  "cyRudderPerRad": 0.12,
+  "clR": 0.04,
+  "clRPerCl": 0.24,
+  "cnP": 0.015,
+  "cnPPerCl": -0.075,
+  "cmAlphaDot": -5.6,
+  "aileronStiffeningQPa": 18000.0,
+  "elevatorStiffeningQPa": 30000.0,
+  "rudderStiffeningQPa": 26000.0,
+  "machControlRolloff": 1.15,
+  "superchargerGears": [
+    {
+      "ratedPowerHp": 1850,
+      "fullThrottleHeightM": 0.0,
+      "decayExponent": 0.70
+    },
+    {
+      "ratedPowerHp": 1460,
+      "fullThrottleHeightM": 5700.0,
+      "decayExponent": 1.15
+    }
+  ],
+  "propellerEfficiencySchedule": [
+    [
+      0.0,
+      0.01
+    ],
+    [
+      0.14,
+      0.56
+    ],
+    [
+      0.26,
+      0.74
+    ],
+    [
+      0.36,
+      0.80
+    ],
+    [
+      0.46,
+      0.835
+    ],
+    [
+      0.56,
+      0.85
+    ],
+    [
+      2.2,
+      0.85
+    ]
+  ],
+  "buffetOnsetMarginDeg": 2.8,
+  "wingDropBias": 0.15,
+  "wingDropBetaScaleDeg": 2.8,
+  "stallAileronWashout": 0.54,
+  "stallElevatorWashout": 0.24,
+  "cnAlphaSpin": 0.26,
+  "cmFlapsPerUnit": -0.055,
+  "cmGear": -0.016,
+  "vneIasMs": 205.0,
+  "criticalMachLimit": 0.77,
+  "limitLoadPositiveG": 7.5,
+  "limitLoadNegativeG": -3.6,
+  "vfeFlapsMs": 75.0,
+  "vleGearMs": 83.0,
+  "perception": {
+    "rearBlindHalfAngleDeg": 12,
+    "downwardLimitForwardDeg": 13,
+    "downwardLimitSideDeg": 32
+  }
+}

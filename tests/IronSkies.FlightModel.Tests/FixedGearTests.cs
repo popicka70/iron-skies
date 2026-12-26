@@ -50,6 +50,17 @@ public sealed class FixedGearTests
     }
 
     [Fact]
+    public void Po2_Definition_HasAllFixedLegsAndNoRetractableGear()
+    {
+        AircraftDefinition po2 = Load("po2");
+        Assert.Equal(3, po2.GearLegs.Length);
+        Assert.All(po2.GearLegs, leg => Assert.False(leg.Retractable));
+        Assert.False(po2.HasRetractableGear);
+        Assert.Equal(0.0, po2.GearTravelSeconds, 9);
+        Assert.Equal(0.0, po2.CdGear, 9);
+    }
+
+    [Fact]
     public void Ju52_HoldingGearUpFor60Seconds_KeepsCoGHeightWithinOneMillimetre()
     {
         AircraftDefinition ju52 = Load("ju52-3m");

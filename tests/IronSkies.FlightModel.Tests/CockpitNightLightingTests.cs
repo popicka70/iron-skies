@@ -38,6 +38,7 @@ public class CockpitNightLightingTests
         ("fw190-a8", SpitfireCockpitMotionModel.CockpitLightingNation.Luftwaffe),
         ("fw190-d9", SpitfireCockpitMotionModel.CockpitLightingNation.Luftwaffe),
         ("bf110-g4", SpitfireCockpitMotionModel.CockpitLightingNation.Luftwaffe),
+        ("hs129", SpitfireCockpitMotionModel.CockpitLightingNation.Luftwaffe),
         ("ju87d", SpitfireCockpitMotionModel.CockpitLightingNation.Luftwaffe),
         ("ju88-a4", SpitfireCockpitMotionModel.CockpitLightingNation.Luftwaffe),
         ("he111-h16", SpitfireCockpitMotionModel.CockpitLightingNation.Luftwaffe),
@@ -46,20 +47,25 @@ public class CockpitNightLightingTests
         ("ar234-b2", SpitfireCockpitMotionModel.CockpitLightingNation.Luftwaffe),
         ("ho229-v3", SpitfireCockpitMotionModel.CockpitLightingNation.Luftwaffe),
         ("me163-b1a", SpitfireCockpitMotionModel.CockpitLightingNation.Luftwaffe),
-        // VVS (5)
+        // VVS (10)
         ("la5fn", SpitfireCockpitMotionModel.CockpitLightingNation.Vvs),
+        ("la7", SpitfireCockpitMotionModel.CockpitLightingNation.Vvs),
         ("yak1", SpitfireCockpitMotionModel.CockpitLightingNation.Vvs),
         ("yak9", SpitfireCockpitMotionModel.CockpitLightingNation.Vvs),
         ("yak3", SpitfireCockpitMotionModel.CockpitLightingNation.Vvs),
+        ("i16", SpitfireCockpitMotionModel.CockpitLightingNation.Vvs),
         ("il2m3", SpitfireCockpitMotionModel.CockpitLightingNation.Vvs),
         ("pe2", SpitfireCockpitMotionModel.CockpitLightingNation.Vvs),
+        ("po2", SpitfireCockpitMotionModel.CockpitLightingNation.Vvs),
+        ("tu2", SpitfireCockpitMotionModel.CockpitLightingNation.Vvs),
+        ("il4", SpitfireCockpitMotionModel.CockpitLightingNation.Vvs),
     ];
 
     [Fact]
     public void All26Aircraft_MapToExpectedHistoricalNationProfiles()
     {
-        Assert.Equal(41, ExpectedFleetNations.Length);
-        Assert.Equal(41, SpitfireCockpitMotionModel.AllFleetAircraftIds.Length);
+        Assert.Equal(47, ExpectedFleetNations.Length);
+        Assert.Equal(47, SpitfireCockpitMotionModel.AllFleetAircraftIds.Length);
 
         var seen = new HashSet<string>(StringComparer.Ordinal);
         foreach ((string id, SpitfireCockpitMotionModel.CockpitLightingNation expectedNation) in ExpectedFleetNations)
@@ -337,7 +343,7 @@ public class CockpitNightLightingTests
     [Fact]
     public void VvsNightLightingProfile_IsDistinctBlueWhiteAndCyanGreen_WithZeroAlloc()
     {
-        foreach (string id in new[] { "la5fn", "yak1", "yak9", "yak3", "il2m3", "pe2" })
+        foreach (string id in new[] { "la5fn", "la7", "yak1", "yak9", "yak3", "i16", "il2m3", "pe2", "tu2", "il4" })
         {
             Assert.Equal(SpitfireCockpitMotionModel.CockpitLightingNation.Vvs,
                 SpitfireCockpitMotionModel.GetNightLightingNation(id));

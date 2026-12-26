@@ -245,6 +245,24 @@ class PilotTests(unittest.TestCase):
         changed = {**config, "pilot": {**config["pilot"], "eye_m": [0, -.45, .05]}}
         self.assertFalse(check_pilot(cockpit, islands, canopy, changed)["pass"])
 
+    def test_open_cockpit_skips_hood_enclosure_but_keeps_clearances(self):
+        # Open-cockpit windscreen ahead of pilot (no enclosing hood volume around eye).
+        windscreen = [quad("Canopy", [(-.25, .25, .15), (.25, .25, .15),
+                                      (.25, .15, .45), (-.25, .15, .45)], "Glass")]
+        _, cockpit, config = pilot_fixture()
+        frame = box("Windscreen rail", centre=(0, .15, .45), size=(.5, .02, .02))
+        islands = [*connected_islands(cockpit[0]), *connected_islands(cockpit[1]), *connected_islands(frame)]
+        # Closed-cockpit default fails because eye is not enclosed by a hood.
+        self.assertFalse(check_pilot(cockpit, islands, windscreen, config)["pass"])
+        # Open-cockpit flag passes when head & eye clearances and panel/reflector geometry are healthy.
+        open_cfg = {**config, "pilot": {**config["pilot"], "open_cockpit": True}}
+        report = check_pilot(cockpit, islands, windscreen, open_cfg)
+        self.assertTrue(report["pass"], report["failures"])
+        self.assertTrue(report["details"]["open_cockpit"])
+        # Head clearance (< 80 mm to windscreen/frame) still fails even for open cockpits.
+        too_close = {**config, "pilot": {**config["pilot"], "open_cockpit": True, "eye_m": [0, .16, .31]}}
+        self.assertFalse(check_pilot(cockpit, islands, windscreen, too_close)["pass"])
+
     def test_main_eye_offset_converts_without_guessing_game_scale(self):
         np.testing.assert_allclose(game_eye_to_blender(.10, .748), (0, -.10, .748))
         canopy, cockpit, config = pilot_fixture()

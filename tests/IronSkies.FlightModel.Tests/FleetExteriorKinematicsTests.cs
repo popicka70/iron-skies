@@ -109,7 +109,7 @@ public class FleetExteriorKinematicsTests
     {
         string aircraftRoot = Path.Combine(AppContext.BaseDirectory, "aircraft");
         AircraftCatalogEntry[] catalog = AircraftCatalog.LoadFromDirectory(aircraftRoot);
-        Assert.Equal(41, catalog.Length);
+        Assert.Equal(47, catalog.Length);
 
         Assert.False(FleetExteriorKinematicsModel.UsesFleetLivingExterior("spitfire-mk9"));
         Assert.False(FleetExteriorKinematicsModel.UsesFleetLivingExterior(""));
@@ -139,7 +139,7 @@ public class FleetExteriorKinematicsTests
             }
         }
 
-        Assert.Equal(40, fleetCount);
+        Assert.Equal(46, fleetCount);
     }
 
     [Fact]
@@ -147,11 +147,11 @@ public class FleetExteriorKinematicsTests
     {
         string aircraftRoot = Path.Combine(AppContext.BaseDirectory, "aircraft");
         AircraftCatalogEntry[] catalog = AircraftCatalog.LoadFromDirectory(aircraftRoot);
-        Assert.Equal(41, catalog.Length);
+        Assert.Equal(47, catalog.Length);
 
         var expectedTwinTail = new HashSet<string>(StringComparer.Ordinal)
         {
-            "b24j", "b25j", "bf110-g4", "halifax-b3", "lancaster-b1", "p38j", "pe2",
+            "b24j", "b25j", "bf110-g4", "halifax-b3", "lancaster-b1", "p38j", "pe2", "tu2",
         };
 
         foreach (AircraftCatalogEntry entry in catalog)
@@ -213,7 +213,8 @@ public class FleetExteriorKinematicsTests
             {
                 Assert.InRange(profile.RudderMaxDeg, 20.0f, 32.0f);
             }
-            Assert.InRange(profile.FlapMaxDeg, 30.0f, 90.0f);
+            Assert.True(profile.FlapMaxDeg == 0.0f || (profile.FlapMaxDeg >= 30.0f && profile.FlapMaxDeg <= 90.0f),
+                $"{id}: unexpected FlapMaxDeg {profile.FlapMaxDeg}");
 
             AssertUnitAxis(profile.AileronLeft.Axis, $"{id}.AileronLeft.Axis");
             AssertUnitAxis(profile.AileronRight.Axis, $"{id}.AileronRight.Axis");
@@ -270,7 +271,7 @@ public class FleetExteriorKinematicsTests
             if (profile.ThirdWheel.Enabled)
             {
                 AssertUnitAxis(profile.ThirdWheel.AxleAxis, $"{id}.ThirdWheel.AxleAxis");
-                Assert.InRange(profile.ThirdWheel.RadiusM, 0.10f, 0.60f);
+                Assert.InRange(profile.ThirdWheel.RadiusM, 0.06f, 0.60f);
                 Assert.True(
                     nodes.ContainsKey("GearWheelTail") || nodes.ContainsKey("GearTailWheel")
                     || nodes.ContainsKey("GearNoseWheel") || nodes.ContainsKey("GearTyreTail"),
@@ -294,7 +295,7 @@ public class FleetExteriorKinematicsTests
             "bf109-f2", "bf109-g6", "bf109-k4", "me262-a1a", "fw190-a8", "fw190-d9", "mosquito-fb6",
             "b17g", "b24j", "b25j", "b26b", "a20g", "ar234-b2", "bf110-g4",
             "c47", "halifax-b3", "he111-h16", "ju52-3m", "ju88-a4", "lancaster-b1",
-            "p38j", "p39q", "p47b", "wellington-bx", "ho229-v3", "me163-b1a", "pe2",
+            "p38j", "p39q", "p47b", "wellington-bx", "ho229-v3", "me163-b1a", "pe2", "il4", "tu2",
         ];
 
         foreach (string id in neverSlide)
@@ -310,7 +311,7 @@ public class FleetExteriorKinematicsTests
             Assert.Equal(0.0f, state.OpenFraction);
         }
 
-        string[] verifiedSliding = ["hurricane-mk2b", "il2m3", "yak1", "yak9", "yak3", "p47d-25", "p51d-25", "spitfire-mk2a", "spitfire-mk14", "tempest-v", "typhoon-1b"];
+        string[] verifiedSliding = ["hurricane-mk2b", "il2m3", "la5fn", "la7", "yak1", "yak9", "yak3", "p47d-25", "p51d-25", "spitfire-mk2a", "spitfire-mk14", "tempest-v", "typhoon-1b"];
         foreach (string id in verifiedSliding)
         {
             var profile = FleetExteriorKinematicsModel.ResolveProfile(id);
@@ -449,6 +450,8 @@ public class FleetExteriorKinematicsTests
             ("bf109-f2", 40.0f, 0.340f, 0.140f),
             ("wellington-bx", 70.0f, 0.650f, 0.260f),
             ("pe2", 45.0f, 0.450f, 0.230f),
+            ("il4", 45.0f, 0.500f, 0.240f),
+            ("tu2", 45.0f, 0.500f, 0.210f),
             ("me163-b1a", 55.0f, 0.280f, 0.140f),
             ("ho229-v3", 50.0f, 0.377f, 0.488f),
         ];
@@ -668,7 +671,7 @@ public class FleetExteriorKinematicsTests
     {
         string aircraftRoot = Path.Combine(AppContext.BaseDirectory, "aircraft");
         AircraftCatalogEntry[] catalog = AircraftCatalog.LoadFromDirectory(aircraftRoot);
-        Assert.Equal(41, catalog.Length);
+        Assert.Equal(47, catalog.Length);
 
         string decalsPath = Path.Combine(RepoRoot(), "game", "scripts", "DamageDecals.cs");
         string decalsSrc = File.ReadAllText(decalsPath);
@@ -695,6 +698,8 @@ public class FleetExteriorKinematicsTests
         string bombBayVisualSrc = File.ReadAllText(bombBayVisualPath);
         Assert.Contains("[\"wellington-bx\"] = new(", bombBayVisualSrc);
         Assert.Contains("[\"pe2\"] = new(", bombBayVisualSrc);
+        Assert.Contains("[\"il4\"] = new(", bombBayVisualSrc);
+        Assert.Contains("[\"tu2\"] = new(", bombBayVisualSrc);
         Assert.Contains("BottomY: -1.76f", bombBayVisualSrc);
     }
 

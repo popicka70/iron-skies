@@ -1,0 +1,155 @@
+{
+  "loadouts": [
+    {
+      "name": "4x-sc50",
+      "releaseMode": "pairs",
+      "source": "Henschel Hs 129 B-2/R2 Eastern Front close-support fit (Kursk 1943, 4.(Pz)/Sch.G 1): 4x SC 50 (50 kg) GP bombs on paired underwing ETC 50 racks outboard of the twin Gnome-Rhone 14M nacelles (|y| = 3.35, 3.85 m), complementing the ventral 30 mm MK 103 cannon. Stations measured against hs129_lod0.glb lower wing skin.",
+      "stations": [
+        {
+          "store": "sc-50",
+          "count": 1,
+          "position": [
+            0.05,
+            -3.35,
+            0.18
+          ],
+          "internal": false,
+          "rackStyle": "etc-50",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "sc-50",
+          "count": 1,
+          "position": [
+            0.05,
+            3.35,
+            0.18
+          ],
+          "internal": false,
+          "rackStyle": "etc-50",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "sc-50",
+          "count": 1,
+          "position": [
+            0.0,
+            -3.85,
+            0.14
+          ],
+          "internal": false,
+          "rackStyle": "etc-50",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "sc-50",
+          "count": 1,
+          "position": [
+            0.0,
+            3.85,
+            0.14
+          ],
+          "internal": false,
+          "rackStyle": "etc-50",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        }
+      ]
+    },
+    {
+      "name": "4x-sd50",
+      "releaseMode": "pairs",
+      "source": "Henschel Hs 129 B-2/R2 anti-personnel / soft-skin column interdiction fit: 4x SD 50 (50 kg) fragmentation bombs on paired underwing ETC 50 racks outboard of the nacelles (|y| = 3.35, 3.85 m). Stations measured against hs129_lod0.glb lower wing skin.",
+      "stations": [
+        {
+          "store": "sd-50",
+          "count": 1,
+          "position": [
+            0.05,
+            -3.35,
+            0.18
+          ],
+          "internal": false,
+          "rackStyle": "etc-50",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "sd-50",
+          "count": 1,
+          "position": [
+            0.05,
+            3.35,
+            0.18
+          ],
+          "internal": false,
+          "rackStyle": "etc-50",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "sd-50",
+          "count": 1,
+          "position": [
+            0.0,
+            -3.85,
+            0.14
+          ],
+          "internal": false,
+          "rackStyle": "etc-50",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "sd-50",
+          "count": 1,
+          "position": [
+            0.0,
+            3.85,
+            0.14
+          ],
+          "internal": false,
+          "rackStyle": "etc-50",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        }
+      ]
+    },
+    {
+      "name": "2x-ab250",
+      "releaseMode": "pairs",
+      "source": "Henschel Hs 129 B-2 Eastern Front SD 4 HL / SD 2 cluster strike fit (Kursk 1943): 2x AB 250-2 (250 kg) hinged submunition cluster containers on inboard underwing ETC 250 racks outboard of the twin prop arcs (|y| = 3.35 m). Stations measured against hs129_lod0.glb lower wing skin.",
+      "stations": [
+        {
+          "store": "ab-250",
+          "count": 1,
+          "position": [
+            0.05,
+            -3.35,
+            0.29
+          ],
+          "internal": false,
+          "rackStyle": "etc-500",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "ab-250",
+          "count": 1,
+          "position": [
+            0.05,
+            3.35,
+            0.29
+          ],
+          "internal": false,
+          "rackStyle": "etc-500",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        }
+      ]
+    }
+  ]
+}
