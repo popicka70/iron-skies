@@ -28,6 +28,17 @@ penetration_exceptions = { "CabinShadow*" = "non-visible shadow proxy" }
 [see_through]
 deck_objects = ["Forward cowl deck bridge"]
 
+[bar_ends]
+bars = ["Straight Erla bow*", "Erla sill rail*", "Windscreen armour channel*", "Windscreen quarter base*", "Windscreen roof rail*", "Erla roof rail*"]
+not_a_support = ["Bow seal*", "Armour polished edges*"]
+
+# Struts across the upper corners of the bow. Photos: G-6R3 (inset 0.23, drop 0.33), NMUSAF G-10 (0.28, 0.29).
+[bar_ends.bow_brace]
+objects = ["Windscreen bow brace", "Windscreen bow brace.*"]
+bow_objects = ["Straight Erla bow*"]
+inset = [0.20, 0.32]
+drop = [0.22, 0.36]
+
 [pilot]
 eye_m = [0.0, -0.05, 0.72]
 windscreen_bow_z_m = 0.835
