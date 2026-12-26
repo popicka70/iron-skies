@@ -108,7 +108,8 @@ from the reported side first.
 
 All 19 now have no patch over 80 cm² and are held to that by `LIMITS_CM2`. Not repaired: `po2` (177 cm² on the
 rudder), harmless, because a second surface within 0.1 mm faces the viewer and the game draws that one; the
-check now knows this case. `yak1` has its own spec.
+check now knows this case. `yak1` was closed
+in [spec 0120](0120-yak1-visual-review.md).
 
 The repair is `tools/blender/skin_closure.py`. It ran on the shipped `.blend`, which matched the GLB in every
 case, so UV atlas and textures stay; every builder calls the same function before it saves. No frozen
@@ -132,8 +133,6 @@ case, so UV atlas and textures stay; every builder calls the same function befor
 - Small parts still missing: P-39Q belly shutters, inner wheel doors and aerial wire; Yak-3 cowl and
   belly blisters and wing-root trailing fillet. The Yak-3 wing sits 0.07 to 0.13 m high.
 - Yak-3: the open inner wheel doors hang under `GearTail` and vanish with it if it is shot off.
-- `yak1` still has three patches of 81 to 89 cm² (flap coves wound inside out). They belong to
-  [spec 0120](0120-yak1-visual-review.md); `skin_closure.py` can close them.
 - I-16 wingtip caps: the paint taken from the wing next to them is slightly patchy within a metre or two.
   A new bake would cure it.
 

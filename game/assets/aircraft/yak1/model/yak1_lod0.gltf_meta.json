@@ -4,7 +4,7 @@
   "bounds": {
     "min": [
       -4.9993,
-      -5.3675,
+      -5.369,
       -1.76
     ],
     "max": [
@@ -14,15 +14,15 @@
     ],
     "size": [
       9.9986,
-      8.5345,
+      8.536,
       3.3406
     ]
   },
   "expected_span_m": 10.0,
   "expected_length_m": 8.48,
-  "triangles": 50927,
-  "objects": 64,
-  "meshes": 43,
+  "triangles": 59453,
+  "objects": 66,
+  "meshes": 45,
   "materials": [
     "airframe",
     "chrome",
@@ -120,7 +120,9 @@
     "RadiatorFlap",
     "RearCanopyFrame",
     "RearCanopyGlass",
+    "RearRoofInside",
     "Rudder",
+    "RudderTailLamp",
     "WindscreenFrame"
   ],
   "missing_contract_nodes": [],

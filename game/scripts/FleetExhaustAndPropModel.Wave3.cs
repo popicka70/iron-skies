@@ -278,12 +278,21 @@ public static partial class FleetExhaustAndPropModel
                     ref emitterCounter, dst, count);
                 return true;
             case "yak1":
-                count = AppendSymmetricBank(hub, engineIndex, stubsPerSide: 6,
-                    xFront: 0.440f, xAft: 0.480f, yFront: 0.025f, yAft: 0.025f,
-                    zFront: 0.613f, zAft: 1.613f,
-                    outwardDirX: 0.18f, dirY: -0.02f,
-                    lengthM: 0.52f, startHalfW: 0.028f, endHalfW: 0.082f, smokeScale: 1.0f,
-                    ref emitterCounter, dst, count);
+                // Four separate M-105PA outlets per side: narrow, wide, wide, narrow (a wide one takes two cylinders).
+                for (float side = -1.0f; side < 2.0f; side += 2.0f)
+                {
+                    for (int outlet = 0; outlet < 4; outlet++)
+                    {
+                        bool wide = outlet is 1 or 2;
+                        float x = outlet switch { 0 => 0.440f, 1 => 0.467f, 2 => 0.474f, _ => 0.468f };
+                        float aft = outlet switch { 0 => 0.721f, 1 => 1.099f, 2 => 1.442f, _ => 1.659f };
+                        count = AppendSingleEmitter(
+                            new(hub.X + side * x, hub.Y + 0.045f, hub.Z + aft),
+                            Normalize(new(side * 0.18f, -0.02f, 1.0f)),
+                            lengthM: 0.52f, startHalfW: wide ? 0.036f : 0.028f, endHalfW: wide ? 0.104f : 0.082f, smokeScale: wide ? 1.4f : 1.0f,
+                            sideSign: side, engineIndex: engineIndex, ref emitterCounter, dst, count);
+                    }
+                }
                 return true;
             case "yak9":
                 // Four grouped M-105PF outlets per side in one slot: narrow, wide, wide, narrow (a wide one takes two cylinders).
@@ -448,7 +457,7 @@ public static partial class FleetExhaustAndPropModel
                     new(-2.750f, -0.120f, -1.250f), 0.033f, 0.54f, -11.5f, 172.0f, 32.0f);
                 return true;
             case "yak1":
-                anchors = new(new(-4.999f, 0.080f, -0.260f), new(4.999f, 0.080f, -0.260f), new(0.0f, 0.420f, 5.360f),
+                anchors = new(new(-4.985f, 0.080f, -0.150f), new(4.985f, 0.080f, -0.150f), new(0.0f, 0.340f, 5.375f),
                     new(-2.250f, -0.240f, -0.920f), 0.030f, 0.50f, -11.5f, 170.0f, 32.0f);
                 return true;
             case "yak9":

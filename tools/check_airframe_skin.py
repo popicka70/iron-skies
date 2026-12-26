@@ -30,7 +30,7 @@ ROOT = Path(__file__).resolve().parents[1]
 AIRCRAFT = ROOT / "game/assets/aircraft"
 SCALE = 80  # pixels per metre
 MIN_PATCH_CM2 = 80.0
-LIMITS_CM2 = {a: 150.0 for a in ("la5fn", "yak3", "yak9", "il2m3", "pe2", "p39q")}
+LIMITS_CM2 = {a: 150.0 for a in ("la5fn", "yak3", "yak9", "il2m3", "pe2", "p39q", "yak1")}
 # Closed by tools/blender/skin_closure.py: no patch at all.
 LIMITS_CM2 |= dict.fromkeys((
     "b24j", "bf109-g6", "fw190-a8", "fw190-d9", "he111-h16", "hs129", "hurricane-mk2b", "i16", "il4", "ju52-3m",
