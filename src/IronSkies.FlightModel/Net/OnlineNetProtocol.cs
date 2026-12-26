@@ -226,7 +226,7 @@ public static class OnlineNetProtocol
             || !TryReadString(data, ref off, MaxNameUtf8Bytes, out string titleKey)
             || !TryReadString(data, ref off, MaxNameUtf8Bytes, out string briefingKey)
             || !TryReadString(data, ref off, MaxDateUtf8Bytes, out string missionDate)
-            || !TryReadDouble(data, ref off, 0.0, 24.0, out double utcStartHour)
+            || !TryReadDouble(data, ref off, 0.0, 24.0, out double utcStartHour) || utcStartHour >= 24.0
             || !TryReadDouble(data, ref off, 0.0, 1e9, out double elapsedS)
             || !TryReadDouble(data, ref off, 1e-6, 1e9, out double durationS)
             || !TryReadBool(data, ref off, out bool inDebrief)
@@ -613,6 +613,8 @@ public static class OnlineNetProtocol
         for (int i = 0; i < entries.Count; i++)
         {
             OnlineRosterEntry e = entries[i];
+            if (e.AirKills < 0 || e.GroundKills < 0 || e.RtbCount < 0)
+                throw new ArgumentOutOfRangeException(nameof(packet), "Roster kill and RTB counts must be >= 0.");
             WriteInt64(buf, e.PeerId);
             WriteString(buf, e.Callsign, MaxCallsignUtf8Bytes, nameof(packet));
             WriteString(buf, e.Coalition, MaxCoalitionIdUtf8Bytes, nameof(packet));

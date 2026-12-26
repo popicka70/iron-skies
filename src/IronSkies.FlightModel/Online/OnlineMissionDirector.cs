@@ -305,7 +305,9 @@ public sealed class OnlineMissionDirector
         return true;
     }
 
-    public bool RequestSortie(long peerId, OnlineSortieRequestPacket request, out OnlineSortieResultPacket result, out SpawnSlotAssignment assignment)
+    public bool RequestSortie(
+        long peerId, OnlineSortieRequestPacket request, out OnlineSortieResultPacket result, out SpawnSlotAssignment assignment,
+        bool verifiedFriendlyRtb = false, string? verifiedLandingAirfieldId = null)
     {
         ArgumentNullException.ThrowIfNull(request); assignment = default;
         if (!_connectedPeers.TryGetValue(peerId, out ConnectedPeerMeta? meta)) { RegisterPeer(peerId, $"Pilot-{peerId}"); meta = _connectedPeers[peerId]; }
@@ -314,7 +316,10 @@ public sealed class OnlineMissionDirector
             case SortieRequestAction.SelectCoalition:
                 if (SelectCoalition(peerId, request.Coalition, out SortieRejectReason colReject, out _)) { result = new(SortieResultKind.SpawnAccepted); return true; }
                 result = new(SortieResultKind.SpawnRejected, colReject); return false;
-            case SortieRequestAction.FinishSortie: FinishSortie(peerId, SortieOutcomeKind.Rtb, request.AirfieldId, out result); return true;
+            case SortieRequestAction.FinishSortie:
+                FinishSortie(peerId, verifiedFriendlyRtb ? SortieOutcomeKind.Rtb : SortieOutcomeKind.Aborted,
+                    verifiedFriendlyRtb ? verifiedLandingAirfieldId : null, out result);
+                return true;
             case SortieRequestAction.ReturnToReadyRoom: FinishSortie(peerId, SortieOutcomeKind.Aborted, landingAirfieldId: null, out result); return true;
             case SortieRequestAction.Spawn: return HandleSpawnRequest(peerId, meta, request, out result, out assignment);
             default: result = new(SortieResultKind.SpawnRejected, SortieRejectReason.InvalidRequest); return false;
@@ -401,7 +406,9 @@ public sealed class OnlineMissionDirector
     {
         if (aaaSiteId <= 0) return false;
         bool any = false;
-        for (int i = 0; i < _targets.Length; i++) if (_targets[i].AaaSiteId == aaaSiteId) any |= ApplyStaticTargetHealthByIndex(i, newHealth01, attackerPeerId);
+        for (int i = 0; i < _targets.Length; i++)
+            if (_targets[i].Kind == StaticTargetKind.AaaRadar && _targets[i].AaaSiteId == aaaSiteId)
+                any |= ApplyStaticTargetHealthByIndex(i, newHealth01, attackerPeerId);
         return any;
     }
 

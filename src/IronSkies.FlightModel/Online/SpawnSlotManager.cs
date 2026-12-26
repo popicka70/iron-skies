@@ -38,6 +38,8 @@ public sealed class SpawnSlotManager
     private const double Wgs84SemiMajorMeters = 6378137.0;
     private const double Wgs84EccentricitySq = 0.0066943799901413165;
 
+    private static readonly double[] WestBayApronAlongs = { 78.0, 114.0, 150.0, 492.0, 530.0, 568.0 };
+
     private static readonly (double AlongM, double LateralM, double AltOffsetM)[] AirGateStaggerOffsets =
     {
         (   0.0,    0.0,    0.0),
@@ -111,16 +113,17 @@ public sealed class SpawnSlotManager
 
             if ((afDef.SpawnModes & SpawnModeFlags.Apron) != 0)
             {
-                double lateral = widthM * 0.5 + 16.0;
-                double firstAlong = DeterministicMath.Min(180.0, lengthM * 0.20);
-                double usableSpan = DeterministicMath.Max(140.0, lengthM - firstAlong - 120.0);
-                double spacing = ApronPadsPerAirfield > 1
-                    ? DeterministicMath.Min(60.0, usableSpan / (ApronPadsPerAirfield - 1))
-                    : 0.0;
+                // Graded dispersal aprons lie on the west/left side of the strip (-22..-54 m);
+                // -36 m on a 44 m strip stays clear of both the runway (-22 m) and buildings (-44..-94 m).
+                double lateral = -(widthM * 0.5 + 14.0);
+                bool useDualWestBays = lengthM >= 650.0 && ApronPadsPerAirfield <= WestBayApronAlongs.Length;
+                double firstAlong = DeterministicMath.Min(78.0, lengthM * 0.12);
+                double usableSpan = DeterministicMath.Max(35.0 * DeterministicMath.Max(1, ApronPadsPerAirfield - 1), lengthM - firstAlong - 80.0);
+                double spacing = ApronPadsPerAirfield > 1 ? usableSpan / (ApronPadsPerAirfield - 1) : 0.0;
 
                 for (int p = 0; p < ApronPadsPerAirfield; p++)
                 {
-                    double along = firstAlong + p * spacing;
+                    double along = useDualWestBays ? WestBayApronAlongs[p] : firstAlong + p * spacing;
                     double alongCentered = along - lengthM * 0.5;
                     OffsetGeodetic(centerLat, centerLon, headingDeg, alongCentered, lateral, out double lat, out double lon);
                     builtSlots.Add(new SpawnSlotRecord

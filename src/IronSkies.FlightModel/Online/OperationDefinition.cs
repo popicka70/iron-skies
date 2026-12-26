@@ -502,7 +502,7 @@ public sealed record OperationDefinition(
             int ticketValue = RequireInt(item, "ticketValue");
             if (ticketValue < 0 || ticketValue > 100_000) throw new JsonException($"Operation '{opId}' target '{tid}' ticketValue out of range.");
             string sectorId = OptionalString(item, "sectorId", 64);
-            if (sectorId.Length > 0 && sectorIds.Count > 0 && !sectorIds.Contains(sectorId))
+            if (sectorId.Length > 0 && !sectorIds.Contains(sectorId))
                 throw new JsonException($"Operation '{opId}' target '{tid}' unknown sectorId '{sectorId}'.");
             string airfieldId = OptionalString(item, "airfieldId", 64);
             if (airfieldId.Length > 0 && !airfieldIds.Contains(airfieldId))

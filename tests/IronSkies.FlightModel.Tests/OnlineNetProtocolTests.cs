@@ -86,12 +86,19 @@ public sealed class OnlineNetProtocolTests
         Assert.Equal(3, decoded.Airfields[1].Planeset[0].AvailableStock);
         Assert.Equal(new[] { "", "1x500lb" }, decoded.Airfields[0].Planeset[0].AllowedLoadouts);
 
-        // Truncated, trailing byte, wrong type, and oversized buffers rejected.
+        // Truncated, trailing byte, wrong type, utcStartHour==24.0, and oversized buffers rejected.
         Assert.False(OnlineNetProtocol.TryDecodeBriefing(wire.AsSpan(0, wire.Length - 1), out _));
         Assert.False(OnlineNetProtocol.TryDecodeBriefing(wire.Concat(new byte[] { 0 }).ToArray(), out _));
         byte[] wrongType = wire.ToArray(); wrongType[0] = 47;
         Assert.False(OnlineNetProtocol.TryDecodeBriefing(wrongType, out _));
         Assert.False(OnlineNetProtocol.TryDecodeBriefing(new byte[OnlineNetProtocol.MaxBriefingPacketBytes + 1], out _));
+
+        // Patch UtcStartHour to exactly 24.0 (invalid; valid range is [0, 24)).
+        byte[] badUtc = wire.ToArray();
+        int utcOff = 1;
+        for (int s = 0; s < 5; s++) utcOff += 2 + BinaryPrimitives.ReadUInt16LittleEndian(badUtc.AsSpan(utcOff, 2));
+        BinaryPrimitives.WriteDoubleLittleEndian(badUtc.AsSpan(utcOff, 8), 24.0);
+        Assert.False(OnlineNetProtocol.TryDecodeBriefing(badUtc, out _));
     }
 
     [Fact]
@@ -266,6 +273,14 @@ public sealed class OnlineNetProtocolTests
         forgedShort[0] = OnlineNetProtocol.TypeRosterUpdate;
         BinaryPrimitives.WriteUInt16LittleEndian(forgedShort.AsSpan(1, 2), 10);
         Assert.False(OnlineNetProtocol.TryDecodeRoster(forgedShort, out _));
+
+        // Encoder rejects negative kill/RTB counts (matching TryDecodeRoster).
+        Assert.Throws<ArgumentOutOfRangeException>(() => OnlineNetProtocol.EncodeRoster(new OnlineRosterPacket(
+            new[] { new OnlineRosterEntry(1L, "Bad", "allies", "", "", false, 0, -1, 0, 0) })));
+        Assert.Throws<ArgumentOutOfRangeException>(() => OnlineNetProtocol.EncodeRoster(new OnlineRosterPacket(
+            new[] { new OnlineRosterEntry(1L, "Bad", "allies", "", "", false, 0, 0, -1, 0) })));
+        Assert.Throws<ArgumentOutOfRangeException>(() => OnlineNetProtocol.EncodeRoster(new OnlineRosterPacket(
+            new[] { new OnlineRosterEntry(1L, "Bad", "allies", "", "", false, 0, 0, 0, -1) })));
     }
 
     [Fact]

@@ -344,14 +344,17 @@ public sealed class OnlineOperationsTests
         Assert.False(director.SpawnSlots.IsSlotReserved(r2.AssignedSlotId));
         Assert.False(director.SpawnSlots.IsSlotReserved(r3Ok.AssignedSlotId));
 
-        // 6 distinct apron pads all reserve cleanly and are spaced apart beside the runway.
+        // 6 distinct apron pads sit on the west graded dispersal bays (-36 m lateral, Bay 0 & Bay 1) spaced >= 35 m apart.
         var apronReq = rwyReq with { SpawnKind = SpawnKind.ApronPad };
         var apronSlots = new SpawnSlotAssignment[6];
         for (int i = 0; i < 6; i++)
         {
             Assert.True(director.RequestSortie(4 + i, apronReq, out _, out apronSlots[i]));
+            Assert.True(apronSlots[i].LocalLateralMeters < -30.0, $"Expected west apron pad, got lateral {apronSlots[i].LocalLateralMeters:F1} m");
         }
 
+        Assert.InRange(apronSlots[0].LocalAlongMeters, 76.0, 154.0);
+        Assert.InRange(apronSlots[3].LocalAlongMeters, 490.0, 570.0);
         double padDist = SpawnSlotManager.HorizontalDistanceMeters(apronSlots[0].Lat, apronSlots[0].Lon, apronSlots[1].Lat, apronSlots[1].Lon);
         Assert.True(padDist >= 35.0, $"Expected apron pads >= 35 m apart, got {padDist:F1} m");
     }
@@ -504,5 +507,76 @@ public sealed class OnlineOperationsTests
             }
         });
         Assert.Equal(0L, debriefAllocated);
+    }
+
+    [Fact]
+    public void ApplyAaaSiteHealth_OnlyDamagesAaaRadarTargets_NotDefendedFacilities()
+    {
+        string withRadarJson = SampleOperationJson.Replace(
+            "\"radiusMeters\": 300.0 }",
+            "\"radiusMeters\": 300.0 },\n    { \"id\": \"beachhead-radar\", \"name\": \"Beachhead AAA\", \"kind\": \"aaa_radar\", \"coalition\": \"allies\", \"facilityId\": 0, \"aaaSiteId\": 1012, \"lat\": 49.35, \"lon\": -0.70, \"ticketValue\": 90, \"sectorId\": \"normandy-beachhead\" }");
+        var director = new OnlineMissionDirector(OperationDefinition.Parse(withRadarJson));
+
+        // caen-pol (StrategicFacility) lists defending aaaSiteId=1004; destroying AAA 1004 must NOT destroy caen-pol!
+        Assert.False(director.ApplyAaaSiteHealth(1004, 0.0));
+        Assert.Equal(1000.0, director.GetCoalitionTickets("axis"), precision: 6);
+        Assert.Equal(1.0, director.StaticTargets[0].Health, precision: 6);
+        Assert.False(director.StaticTargets[0].Destroyed);
+
+        // Dedicated AaaRadar target (aaaSiteId=1012) IS damaged and drains coalition tickets.
+        Assert.True(director.ApplyAaaSiteHealth(1012, 0.0));
+        Assert.Equal(910.0, director.GetCoalitionTickets("allies"), precision: 6);
+        Assert.True(director.StaticTargets[2].Destroyed);
+    }
+
+    [Fact]
+    public void RequestSortie_FinishSortie_RequiresServerVerifiedRtbForRefundAndBonus()
+    {
+        OperationDefinition op = OperationDefinition.Parse(SampleOperationJson);
+        var director = new OnlineMissionDirector(op);
+        director.RegisterPeer(1, "Bomber1", "id-b1");
+        Assert.True(director.SelectCoalition(1, "allies", out _, out _));
+
+        var spawnReq = new OnlineSortieRequestPacket(
+            SortieRequestAction.Spawn, "allies", "gb-raf-odiham", SpawnKind.AirSpawnGate, "b17g", "", 0.8, 300);
+
+        // Sortie 1: untrusted client sends FinishSortie claiming gb-raf-odiham without server verification -> Aborted, no refund/bonus!
+        Assert.True(director.RequestSortie(1, spawnReq, out _, out _));
+        Assert.True(director.Planeset.TryGetAvailableStock("gb-raf-odiham", "b17g", out int stockAfterSpawn1));
+        Assert.Equal(1, stockAfterSpawn1);
+
+        var finishReq = new OnlineSortieRequestPacket(SortieRequestAction.FinishSortie, AirfieldId: "gb-raf-odiham");
+        Assert.True(director.RequestSortie(1, finishReq, out OnlineSortieResultPacket spoofDebrief, out _));
+        Assert.Equal(SortieOutcomeKind.Aborted, spoofDebrief.OutcomeKind);
+        Assert.False(spoofDebrief.RtbAirframeReturned);
+        Assert.Equal(0, spoofDebrief.ScoreDelta);
+        Assert.True(director.Planeset.TryGetAvailableStock("gb-raf-odiham", "b17g", out int stockAfterSpoof));
+        Assert.Equal(1, stockAfterSpoof);
+
+        // Sortie 2: server verifies friendly landing -> Rtb, +1 stock refund, +50 RTB bonus!
+        Assert.True(director.RequestSortie(1, spawnReq, out _, out _));
+        Assert.True(director.RequestSortie(1, finishReq, out OnlineSortieResultPacket verifiedDebrief, out _,
+            verifiedFriendlyRtb: true, verifiedLandingAirfieldId: "gb-raf-odiham"));
+        Assert.Equal(SortieOutcomeKind.Rtb, verifiedDebrief.OutcomeKind);
+        Assert.True(verifiedDebrief.RtbAirframeReturned);
+        Assert.Equal(OnlineScoreboard.RtbBonusPoints, verifiedDebrief.ScoreDelta);
+        Assert.True(director.Planeset.TryGetAvailableStock("gb-raf-odiham", "b17g", out int stockAfterVerified));
+        Assert.Equal(1, stockAfterVerified);
+    }
+
+    [Fact]
+    public void OperationDefinition_RejectsDanglingTargetSectorIdWhenSectorsEmpty()
+    {
+        string noSectorsJson = SampleOperationJson.Replace(
+            """
+            "sectors": [
+                { "id": "normandy-beachhead", "name": "Normandy Beachhead", "owner": "allies", "contested": true, "lat": 49.33, "lon": -0.68, "radiusKm": 32.0, "airfieldIds": ["alg-a1-saint-pierre-du-mont"] },
+                { "id": "caen-sector", "name": "Caen Sector", "owner": "axis", "contested": true, "lat": 49.18, "lon": -0.37, "radiusKm": 28.0, "airfieldIds": ["caen-carpiquet"] }
+              ],
+            """,
+            "\"sectors\": [],");
+        Assert.NotEqual(SampleOperationJson, noSectorsJson);
+        Assert.False(OperationDefinition.TryParse(noSectorsJson, out _, out string err));
+        Assert.Contains("sectorId", err, StringComparison.Ordinal);
     }
 }
