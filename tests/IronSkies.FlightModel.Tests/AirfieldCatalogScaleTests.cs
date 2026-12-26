@@ -7,6 +7,8 @@ using IronSkies.FlightModel.World;
 
 namespace IronSkies.FlightModel.Tests;
 
+[Collection(WallClockCollection.Name)]
+[Trait("Category", WallClockCollection.Name)]
 public sealed class AirfieldCatalogScaleTests
 {
     private sealed class SlopedTestTerrain : IGroundSurface

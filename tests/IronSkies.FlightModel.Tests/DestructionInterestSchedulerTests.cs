@@ -9,6 +9,8 @@ using Xunit.Abstractions;
 
 namespace IronSkies.FlightModel.Tests;
 
+[Collection(WallClockCollection.Name)]
+[Trait("Category", WallClockCollection.Name)]
 public class DestructionInterestSchedulerTests
 {
     private readonly ITestOutputHelper _output;
