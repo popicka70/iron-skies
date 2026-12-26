@@ -87,6 +87,7 @@ public sealed partial class KneeboardMapPanel : Control
         _lblTgt = LocalizationService.Tr("kneeboard.legend.tgt");
         _lblGciRadarLost = LocalizationService.Tr("online.gci.radar_lost_badge");
         _lblRecon = LocalizationService.Tr("online.task.recon_revealed");
+        RefreshOnlineLogisticsLabels();
     }
 
     public override void _Ready()
@@ -358,9 +359,11 @@ public sealed partial class KneeboardMapPanel : Control
         // Online Theatre Operations frontline sectors, coarse GCI sector alerts, and dynamic task zones.
         DrawOnlineSectors(in pal);
         DrawOnlineGciAndTasks(in pal);
+        DrawOnlineLogisticsOverlay(in pal, beforeAirfields: true);
 
         // Airfields with oriented runway bars.
         DrawAirfields(in pal);
+        DrawOnlineLogisticsOverlay(in pal, beforeAirfields: false);
 
         // Live tactical entities (strike targets, bombers, friendlies, bandits).
         DrawEntities(in pal);

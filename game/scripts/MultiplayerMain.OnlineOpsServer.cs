@@ -92,6 +92,31 @@ public sealed partial class MultiplayerMain
     private bool TryPrepareServerOnlineOps(ref MissionDate? missionDate)
     {
         _pendingOnlineOpsConfig = null;
+
+        OnlineCampaignMode campaignMode = OnlineCampaignMode.Rotating;
+        if (ReadOption("--campaign-mode") is { } rawCampaignMode)
+        {
+            string normalizedMode = rawCampaignMode.Trim();
+            if (string.Equals(normalizedMode, "rotating", StringComparison.OrdinalIgnoreCase))
+            {
+                campaignMode = OnlineCampaignMode.Rotating;
+            }
+            else if (string.Equals(normalizedMode, "dynamic", StringComparison.OrdinalIgnoreCase))
+            {
+                campaignMode = OnlineCampaignMode.Dynamic;
+            }
+            else
+            {
+                GD.PushError($"[online-campaign] Invalid --campaign-mode '{rawCampaignMode}' (expected 'rotating' or 'dynamic').");
+                return false;
+            }
+        }
+
+        string? rawCampaignDb = ReadOption("--campaign-db");
+        string? campaignDbPath = string.IsNullOrWhiteSpace(rawCampaignDb)
+            ? null
+            : Path.GetFullPath(rawCampaignDb.Trim());
+
         string? rawOperation = ReadOption("--operation");
         string? rawPlaylist = ReadOption("--operation-playlist");
         if (string.IsNullOrWhiteSpace(rawOperation) && string.IsNullOrWhiteSpace(rawPlaylist))
@@ -204,6 +229,34 @@ public sealed partial class MultiplayerMain
             testSeadSiteId = parsedSead;
         }
 
+        if (campaignMode == OnlineCampaignMode.Dynamic && string.IsNullOrWhiteSpace(campaignDbPath))
+        {
+            campaignDbPath = Path.GetFullPath(ProjectSettings.GlobalizePath("user://campaign.db"));
+        }
+
+        MissionDate? restoredMissionDate = null;
+        ulong? restoredWeatherSeed = null;
+        if (campaignMode == OnlineCampaignMode.Dynamic
+            && !string.IsNullOrWhiteSpace(campaignDbPath)
+            && File.Exists(campaignDbPath))
+        {
+            try
+            {
+                using var probe = new OnlineCampaignStore(campaignDbPath, startBackgroundWriter: false);
+                if (probe.TryLoad(out OnlineCampaignSnapshot? snap, out _)
+                    && snap is not null
+                    && string.Equals(snap.Meta.OperationId, operations[0].Id, StringComparison.OrdinalIgnoreCase))
+                {
+                    restoredMissionDate = snap.Meta.MissionDate;
+                    restoredWeatherSeed = snap.Meta.WeatherSeed;
+                }
+            }
+            catch (Exception ex)
+            {
+                GD.PushWarning($"[online-campaign] Could not pre-read campaign DB '{campaignDbPath}': {ex.Message}");
+            }
+        }
+
         _pendingOnlineOpsConfig = new OnlineOpsServerConfig
         {
             Operations = operations,
@@ -213,11 +266,16 @@ public sealed partial class MultiplayerMain
             SimulatedHumanCountOverride = simHumanOverride,
             FastTestTimers = HasFlag("--online-test-fast-timers"),
             TestSeadSiteId = testSeadSiteId,
+            CampaignMode = campaignMode,
+            CampaignDbPath = campaignDbPath,
+            TestCampaignScenario = HasFlag("--online-test-campaign-scenario"),
+            RestoredMissionDate = restoredMissionDate,
+            RestoredWeatherSeed = restoredWeatherSeed,
         };
 
         if (missionDate is null)
         {
-            missionDate = operations[0].MissionDate;
+            missionDate = restoredMissionDate ?? operations[0].MissionDate;
         }
 
         return true;
@@ -248,6 +306,7 @@ public sealed partial class MultiplayerMain
         if (_pendingOnlineOpsConfig is { Operations.Count: > 0 } cfg)
         {
             OperationDefinition op = cfg.Operations[0];
+            MissionDate effectiveDate = cfg.RestoredMissionDate ?? op.MissionDate;
             if (cliTimeOfDay is null)
             {
                 serverTimeOfDay = op.UtcStartHour;
@@ -255,12 +314,12 @@ public sealed partial class MultiplayerMain
 
             if (cliDayOfYear is null)
             {
-                serverDayOfYear = op.MissionDate.DayOfYear;
+                serverDayOfYear = effectiveDate.DayOfYear;
             }
 
             if (ReadOption("--weather") is null && ReadOption("--weather-situation") is null)
             {
-                WeatherPreset opWeather = NetworkServer.ResolveOperationWeather(op, out weatherSeed);
+                WeatherPreset opWeather = NetworkServer.ResolveOperationWeather(op, out weatherSeed, cfg.RestoredWeatherSeed);
                 return WeatherPresetDiscovery.ApplyCliOverrides(opWeather, ReadOption);
             }
         }

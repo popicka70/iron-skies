@@ -67,6 +67,7 @@ public sealed partial class NetworkServer
     private readonly (double EastM, double NorthM)[] _lwTrafficPosScratch = new (double EastM, double NorthM)[MaxLivingWorldNetPeers];
     private readonly long[] _lwPlayerPeerIdsScratch = new long[MaxLivingWorldNetPeers];
     private readonly List<ServerPlayer> _lwPlayersScratch = new(MaxLivingWorldNetPeers);
+    private readonly SegmentedStructureSnapshot[] _lwSegmentedScratch = new SegmentedStructureSnapshot[16];
     private readonly Dictionary<long, long> _twPeerLastBytes = new();
 
     private EntityPacketSink? _lwCachedEntitySink;
@@ -368,7 +369,12 @@ public sealed partial class NetworkServer
 
         if (_lwRailGraph is not null && _lwRailState is not null)
         {
+            uint railRevBefore = _lwRailState.Revision;
             _lwRailState.ApplyBlast(_lwRailGraph, localPos.X, localPos.Y, det.Radius, (uint)_simStep);
+            if (IsOnlineOpsActive && _lwRailState.Revision != railRevBefore)
+            {
+                OnLivingWorldRailBlastCut(localPos.X, localPos.Y);
+            }
         }
 
         if (_trafficWorld is not null)
@@ -634,6 +640,11 @@ public sealed partial class NetworkServer
             }
             _lwRailLastSentRev = _lwRailState.Revision;
         }
+
+        if (IsOnlineOpsActive && _destructionState.SegmentedEntryCount > 0)
+        {
+            SyncLivingWorldBridgeCollapsesToLogistics();
+        }
     }
 
     private void BroadcastDirtyAaaSites()
@@ -698,8 +709,18 @@ public sealed partial class NetworkServer
             }
             if (facDirty && IsOnlineOpsActive)
             {
+                ulong componentMask = 0UL;
+                int maskLimit = System.Math.Min(fac.Components.Length, 64);
+                for (int c = 0; c < maskLimit; c++)
+                {
+                    if (_lwHazards.GetComponentStage(f, c) != StrategicComponentStage.Intact)
+                    {
+                        componentMask |= 1UL << c;
+                    }
+                }
                 _lwLastFacilityAttacker.TryGetValue(fac.Id, out long attackerPeerId);
-                OnLivingWorldFacilityHealthChanged((int)fac.Id, _lwHazards.GetFacilityOutputMultiplier(f), attackerPeerId);
+                OnLivingWorldFacilityHealthChanged(
+                    (int)fac.Id, _lwHazards.GetFacilityOutputMultiplier(f), attackerPeerId, componentMask);
             }
         }
 

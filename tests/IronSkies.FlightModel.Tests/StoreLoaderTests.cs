@@ -141,7 +141,7 @@ public sealed class StoreLoaderTests
     public void SovietOrdnance_VisualFieldsAndRocketDeltaV_MatchHistoricalSpecs()
     {
         StoreDefinition[] stores = Load();
-        Assert.Equal(45, stores.Length);
+        Assert.Equal(47, stores.Length);
 
         foreach (string id in new[] { "fab-50sv", "fab-100", "fab-250sv", "fab-500sv" })
         {

@@ -36,8 +36,8 @@ public sealed class LoadoutLoaderTests
     [Fact]
     public void AbsentFile_MeansNoLoadouts()
     {
-        // c47 is an unarmed tactical transport with no loadouts.json.
-        Assert.Empty(Load("c47"));
+        // spitfire-mk2a is an early fighter with no external store loadouts.json.
+        Assert.Empty(Load("spitfire-mk2a"));
     }
 
     [Fact]
@@ -57,7 +57,7 @@ public sealed class LoadoutLoaderTests
         {
             string id = Path.GetFileName(dir);
             LoadoutDefinition[] loadouts = Load(id);
-            if (id is "c47" or "me163-b1a" or "p47b" or "spitfire-mk2a" or "yak9" or "yak3")
+            if (id is "me163-b1a" or "p47b" or "spitfire-mk2a" or "yak9" or "yak3")
             {
                 Assert.Empty(loadouts);
                 continue;
@@ -90,7 +90,7 @@ public sealed class LoadoutLoaderTests
             }
         }
 
-        Assert.Equal(41, armedCount);
+        Assert.Equal(42, armedCount);
     }
 
     [Fact]
