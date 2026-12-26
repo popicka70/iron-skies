@@ -17,12 +17,12 @@ Two or more clients can fly together on a dedicated authoritative server:
 
 ## Commands
 
-From the launcher, **Host & Play** starts a local server subprocess and joins it; **Join**
-connects to the address/port in the form. The launcher scans the local network (and an
-optional configured Internet server registry) on start and on **Refresh Servers**, and
-selecting a result fills the address row. Closing the game kills the host server; if the
-process cannot be killed, the server exits after 8 s with no players. The same executable
-supports command-line dispatch, so exported builds can run a dedicated server.
+From the launcher, open **Online** to pick your aircraft/loadout, browse LAN and optional
+Internet registry servers, or connect directly by address/port and press **Join Server**.
+Opening **Online** (or pressing **Refresh Servers**) scans the local network and any configured
+Internet server registry; selecting a server fills the address row and double-clicking joins.
+In-session *Host & Play* has been removed; use a dedicated `--server` process for online play.
+The same executable supports command-line dispatch, so exported builds can run a dedicated server.
 
 Dedicated server (no window, no terrain rendering):
 
@@ -156,9 +156,10 @@ salt (reliable `AuthRequest`). The client replies with
 on a mismatch after sending an `AuthFailed` reason. The password never crosses the wire in
 clear text and a captured response cannot be replayed against another connection.
 
-The LAN browser marks protected servers with `[PW]`. Host & Play starts an open server; use
-a dedicated server with `--password` when protection is needed. ENet traffic itself is not
-encrypted, so use a VPN if the content of the session is sensitive.
+The LAN browser marks protected servers with `[PW]`. Run a dedicated server with `--password`
+when password protection is needed (see [ADR-0062](adr/0062-oidc-online-authentication.md) for
+proposed OIDC authentication). ENet traffic itself is not encrypted, so use a VPN if the
+content of the session is sensitive.
 
 ## Operator administration, banlist and whitelist
 
@@ -412,7 +413,5 @@ the gunner is stepped locally and its projectiles are drawn from the pool (no wi
 - Keyboard and multi-device HOTAS input in both scenes; bindings are configured in Settings.
 - C cycles chase/cockpit/top; right mouse looks or orbits, the wheel zooms and Home resets.
 - Server and clients must have the same theatre installed and selected; terrain is not streamed over the wire.
-- The host-and-play server exits if it has no players for 8 seconds; the host's process
-  manager also attempts an immediate shutdown.
 - The launcher is the exported main scene; `--server`, `--connect` and the single-player
   flags dispatch before the menu is built.
