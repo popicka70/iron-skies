@@ -79,13 +79,13 @@ public static partial class FleetExteriorKinematicsModel
         rudderMaxDeg: 26.0f,
         hasTwinRudder: false,
         slidingCanopyTravelM: 0.56f,
-        aileronLeft: H(0.9644f, -0.1091f, 0.2407f),
+        aileronLeft: H(0.9721f, -0.1100f, 0.2071f),
         elevatorLeft: H(0.9996f, 0.0f, 0.0279f),
         rudderLeftOrSingle: H(0.0f, 0.9866f, -0.1629f),
         radiator: new RadiatorSpec(true, true, 28.0f, H(1.0f, 0.0f, 0.0f)),
         mainWheelLeft: W(0.300f),
         thirdWheel: W(0.150f),
-        flapLeft: H(0.9772f, -0.0704f, 0.2005f),
+        flapLeft: H(0.9812f, -0.0707f, 0.1796f),
         flapMaxDeg: 55.0f);
 
     // Yakovlev Yak-9D (exact plane-bisected Frise ailerons & 55 deg split flaps -> Pivot = Vec3F.Zero,

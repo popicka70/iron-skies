@@ -2,7 +2,7 @@
 """Procedural 4K PBR surface & paint synthesizer for the Yakovlev Yak-1 (`yak1`).
 
 Consumes UV-space world geometry buffers (`pos.npy`, `nrm.npy`, `tag.npy`) and
-ambient occlusion (`ao_raw.png`) baked by `build_yak1.py` and writes:
+ambient occlusion (`ao_raw.png`) baked by `refine_yak1.py` and writes:
 
     <texture_dir>/yak1_paint_albedo.png   (4096x4096 sRGB)
     <texture_dir>/yak1_camo_normal.png    (4096x4096 tangent-space normal)
@@ -14,14 +14,13 @@ early-war NKAP July 1941 directive scheme:
 - Upper surfaces: weathered AMT-4 Camouflage Green & AMT-6 Matte Black asymmetric
   splinter-wave disruptive camouflage across wings, cowling, razorback spine & fin
 - Undersides, gear doors & ventral radiator flap: weathered AMT-7 Light Blue
-- Spinner: AMT-6 Black base with crisp weathered white forward nose cone
+- Spinner: one coat of AMT-4 green, as most photographs of 1942 aircraft show a painted one
 - National markings: 6x 1941-42 VVS outlined Red Stars (crimson star + thin black/white
-  outline border) on fuselage rear sides, underwings, and vertical tail fin
-- Tactical fuselage number: crisp white "12" with thin dark-crimson trim outline forward
-  of the fuselage star, reading left-to-right cleanly on BOTH port and starboard flanks
+  outline border) on fuselage rear sides, underwings, and across fin and rudder
+- Tactical fuselage number: plain white "12" forward of the fuselage star, reading left-to-right cleanly on BOTH port and starboard flanks
 - Surface realism: Duralumin cowling panel seams & Dzus fastener rivets, Klimov M-105PA
-  6-stack exhaust soot & twin ShKAS cordite streaking, birch-plywood wing panels, port
-  wing-root walkway scuffs, high razorback doped-linen stringer scalloping, and stitched
+  exhaust soot from four outlets per side & twin ShKAS cordite streaking, birch-plywood wing panels, port
+  wing-root walkway scuffs, linen over six narrow stringers per side, and stitched
   rib-tape relief on fabric control surfaces.
 
 100% original Iron Skies artwork (Protected, ADR-0015).
@@ -44,7 +43,14 @@ COL_STAR_RED = np.array([174, 34, 30], dtype=np.float32) / 255.0     # VVS Red S
 COL_STAR_WHITE = np.array([224, 222, 212], dtype=np.float32) / 255.0 # Weathered tactical white / outline
 COL_STAR_BLACK = np.array([26, 27, 26], dtype=np.float32) / 255.0    # Crisp thin dark star trim
 COL_SOOT = np.array([24, 22, 20], dtype=np.float32) / 255.0          # Klimov M-105PA exhaust soot
+COL_WELL = np.array([105, 113, 118], dtype=np.float32) / 255.0       # A-14 steel grey wheel wells
 COL_WALK_WEAR = np.array([96, 100, 94], dtype=np.float32) / 255.0    # Wing-root scuff / bare primer wear
+
+# Exhaust outlets (exit y, width) and stringer heights at y -0.78 and y -4.47, measured on the drawings
+OUTLETS = ((2.052, 0.8), (1.674, 1.0), (1.331, 1.0), (1.114, 0.8))
+OUTLET_Z = 0.157
+STRINGERS = ((0.14, 0.148), (0.05, 0.075), (-0.04, -0.004), (-0.13, -0.077), (-0.22, -0.167), (-0.30, -0.24))
+GUN_X = 0.2475
 
 # Bold Soviet VVS tactical stencil/block numeral strokes for "12"
 GLYPHS: dict[str, list[tuple[tuple[float, float], tuple[float, float]]]] = {
@@ -163,6 +169,12 @@ def main() -> None:
     is_side_fuse = (tag == 0) | (tag == 5)
     upper_w_fuse = np.clip((z - demarc_z) / 0.12 + 0.5, 0.0, 1.0)
     upper_w_wing = np.clip((nz + 0.18) / 0.26, 0.0, 1.0)
+    # The wing-root fillet stands almost upright but belongs to the upper colours.
+    fillet = (tag == 1) & (np.abs(x) < 0.75) & (nz > -0.45) & (z > -0.50)
+    upper_w_wing = np.where(fillet, np.maximum(upper_w_wing, np.clip((z + 0.50) / 0.05, 0.0, 1.0)), upper_w_wing)
+    # Rudder: one scheme with the fin.
+    is_rudder = (tag == 2) & (np.abs(x) < 0.22) & (y < -4.45) & ((z > 0.45) | (z < 0.25) | (np.abs(x) < 0.07))
+    upper_w_wing = np.where(is_rudder, 1.0, upper_w_wing)
     upper_w = np.where(is_side_fuse, upper_w_fuse, upper_w_wing)[..., None]
     base = (COL_AMT7 * (0.97 + 0.06 * (mottle - 0.96)[..., None])) * (1.0 - upper_w) + upper * upper_w
 
@@ -180,31 +192,32 @@ def main() -> None:
     # Gear doors & ventral radiator exit flap (tag == 6): AMT-7 Light Blue
     base = np.where((tag == 6)[..., None], COL_AMT7, base)
 
-    # Spinner (tag == 3): AMT-6 Black rear with crisp weathered white front tactical tip (y > 2.89 m)
+    # Spinner (tag == 3): one painted colour
     is_spin = tag == 3
-    spin_col = np.where((y > 2.89)[..., None], COL_STAR_WHITE, COL_AMT6)
-    base = np.where(is_spin[..., None], spin_col, base)
+    base = np.where(is_spin[..., None], COL_AMT4 * 0.94, base)
 
-    # Canopy frames (tag == 4): AMT-4/AMT-6 dark framing matching nose upper deck
-    base = np.where((tag == 4)[..., None], COL_AMT4 * 0.85, base)
+    # Wheel-well walls and roof (tag == 8): one plain colour, no camouflage boundary
+    is_well = tag == 8
+    base = np.where(is_well[..., None], COL_WELL, base)
+
+    # Canopy frames and the solid rear roof (tag == 4) carry the camouflage of the spine
+    base = np.where((tag == 4)[..., None], upper, base)
 
     # 2. Authentic Yak-1 mixed-construction micro-detail:
-    #    - High razorback rear fuselage (tag == 5): doped linen fabric over wooden longitudinal stringers
+    #    - Rear fuselage flanks (tag == 5): linen over six narrow longitudinal stringers; plywood spine above
     rear_fab = tag == 5
-    theta = np.arctan2(z - 0.08, np.abs(x) + 1e-4)
-    stringer = 0.5 + 0.5 * np.cos(theta * 22.0)
-    rib_fade = np.clip((-1.32 - y) / 0.50, 0.0, 1.0)
-    base = np.where(
-        (rear_fab & (rib_fade > 0.08))[..., None],
-        base * (0.970 + 0.048 * stringer[..., None]),
-        base,
-    )
+    run = np.clip((-0.78 - y) / 3.69, 0.0, 1.0)
+    stringer = np.zeros((h, w), dtype=np.float32)
+    for front, aft in STRINGERS:
+        stringer = np.maximum(stringer, np.exp(-(((z - (front + (aft - front) * run)) / 0.011) ** 2)))
+    rib_fade = np.clip((-1.32 - y) / 0.20, 0.0, 1.0) * np.clip((y + 4.55) / 0.20, 0.0, 1.0) * np.clip((np.abs(nx) - 0.3) / 0.2, 0.0, 1.0)
+    stringer = stringer * rib_fade
+    base = np.where(rear_fab[..., None], base * (0.990 + 0.035 * stringer[..., None]), base)
 
     #    - Fabric-covered control surfaces (tag == 2: ailerons, elevators, rudder): stitched rib tapes
     ctrl_fab = tag == 2
-    is_rudder_ctrl = ctrl_fab & (np.abs(x) < 0.22) & (y < -4.50)
     ctrl_rib = np.where(
-        is_rudder_ctrl,
+        is_rudder,
         0.5 + 0.5 * np.cos(z * math.tau / 0.135),
         0.5 + 0.5 * np.cos(x * math.tau / 0.140),
     )
@@ -215,31 +228,28 @@ def main() -> None:
     on_fside = (tag == 5) & (np.abs(nx) > 0.52)
     base = paint_vvs_star(base, on_fside, y - (-2.92), z - 0.08, radius=0.28)
 
-    #    b) Vertical tail fin (tag == 7, y = -4.25 m, z = +0.94 m, radius = 0.22 m)
-    on_fin = (tag == 7) & (np.abs(nx) > 0.45) & (z > 0.55)
-    base = paint_vvs_star(base, on_fin, y - (-4.25), z - 0.94, radius=0.22)
+    #    b) Vertical tail, across the rudder hinge (y = -4.62 m, z = +0.94 m, radius = 0.22 m)
+    on_fin = ((tag == 7) | is_rudder) & (np.abs(nx) > 0.45) & (z > 0.55)
+    base = paint_vvs_star(base, on_fin, y - (-4.62), z - 0.94, radius=0.22)
 
-    #    c) Underwings (|x| = 3.45 m, y = +0.08 m, radius = 0.48 m, apex pointing forward +Y)
+    #    c) Underwings (|x| = 3.45 m, y = -0.04 m, radius = 0.48 m, apex pointing forward +Y)
     on_wing_bot = ((tag == 1) | ((tag == 2) & (y > -1.3))) & (nz < -0.45) & (np.abs(x) > 1.8)
-    base = paint_vvs_star(base, on_wing_bot, np.abs(x) - 3.45, y - 0.08, radius=0.48)
+    base = paint_vvs_star(base, on_wing_bot, np.abs(x) - 3.45, y + 0.04, radius=0.48)
 
-    # 4. Tactical white "12" with thin dark-crimson trim forward of fuselage star (y in [-2.22, -1.52], z in [-0.14, +0.34])
+    # 4. Tactical plain white "12" forward of fuselage star (y in [-2.22, -1.52], z in [-0.14, +0.34])
     #    Reads left-to-right cleanly on BOTH port (nx < 0) and starboard (nx > 0) flanks!
-    m_12_out = draw_text_mask("12", 360, 220, stroke=34)
-    m_12_in = draw_text_mask("12", 360, 220, stroke=22)
+    m_12 = draw_text_mask("12", 360, 220, stroke=28)
     v_num = (0.34 - z) / 0.48
 
     # Port (-X): looking at port flank, nose (+Y) is LEFT, tail (-Y) is RIGHT -> u increases with -Y
     port_m = on_fside & (nx < -0.52)
     u_12_p = (-1.52 - y) / 0.70
-    base = np.where((port_m & (sample_mask(m_12_out, u_12_p, v_num) > 0.4))[..., None], COL_STAR_RED, base)
-    base = np.where((port_m & (sample_mask(m_12_in, u_12_p, v_num) > 0.4))[..., None], COL_STAR_WHITE, base)
+    base = np.where((port_m & (sample_mask(m_12, u_12_p, v_num) > 0.4))[..., None], COL_STAR_WHITE, base)
 
     # Starboard (+X): looking at starboard flank, tail (-Y) is LEFT, nose (+Y) is RIGHT -> u increases with +Y
     stbd_m = on_fside & (nx > 0.52)
     u_12_s = (y - (-2.22)) / 0.70
-    base = np.where((stbd_m & (sample_mask(m_12_out, u_12_s, v_num) > 0.4))[..., None], COL_STAR_RED, base)
-    base = np.where((stbd_m & (sample_mask(m_12_in, u_12_s, v_num) > 0.4))[..., None], COL_STAR_WHITE, base)
+    base = np.where((stbd_m & (sample_mask(m_12, u_12_s, v_num) > 0.4))[..., None], COL_STAR_WHITE, base)
 
     # 5. Duralumin cowling panel lines + Dzus rivets, plywood wing seams, walkway scuffs, M-105PA soot & ShKAS cordite
     gx_p = np.abs(np.sin(x * math.pi / 0.64))
@@ -270,27 +280,23 @@ def main() -> None:
     )
     base = np.where(walk[..., None], base * 0.84 + COL_WALK_WEAR * 0.16, base)
 
-    # Klimov M-105PA 6-stack exhaust soot streaking aft along both cowling flanks (stubs at z ~ +0.125 m)
-    soot = (
-        (tag == 0)
-        & (np.abs(nx) > 0.50)
-        & (y < 2.20)
-        & (y > -0.30)
-        & (np.abs(z - 0.125) < 0.18)
-    )
-    soot_a = np.clip((y - (-0.30)) / 2.50, 0.0, 1.0) * 0.48 * np.exp(-((z - 0.125) / 0.088) ** 2)
-    base = np.where(soot[..., None], base * (1.0 - soot_a[..., None]) + COL_SOOT * soot_a[..., None], base)
+    # Klimov M-105PA soot: one plume aft of each outlet, wider and thinner with distance, no hard edge anywhere
+    side_f = np.clip((np.abs(nx) - 0.35) / 0.25, 0.0, 1.0) * ((tag == 0) | (tag == 5))
+    soot_a = np.zeros((h, w), dtype=np.float32)
+    for y_exit, size in OUTLETS:
+        run = y_exit + 0.03 - y
+        width = 0.030 * size + 0.030 * np.clip(run, 0.0, 4.0)
+        plume = np.clip(run / 0.06, 0.0, 1.0) * np.exp(-np.clip(run, 0.0, 9.0) / 0.95) * np.exp(-(((z - OUTLET_Z + 0.015 * run) / width) ** 2))
+        soot_a = 1.0 - (1.0 - soot_a) * (1.0 - 0.42 * size * plume)
+    soot_a *= side_f
+    base = base * (1.0 - soot_a[..., None]) + COL_SOOT * soot_a[..., None]
 
-    # Twin upper-nose 7.62 mm ShKAS subtle cordite streaks ahead/around muzzle troughs (|x| ~ 0.27, y ~ 1.96..2.35)
-    cordite = (
-        (tag == 0)
-        & (nz > 0.35)
-        & (y > 1.85)
-        & (y < 2.48)
-        & (np.abs(np.abs(x) - 0.273) < 0.055)
+    # Twin 7.62 mm ShKAS cordite in the troughs ahead of the muzzles (y 2.215)
+    cord_a = (
+        ((tag == 0) & (nz > 0.2)) * 0.30 * np.clip((y - 2.10) / 0.12, 0.0, 1.0) * np.clip((2.62 - y) / 0.25, 0.0, 1.0)
+        * np.exp(-(((np.abs(x) - GUN_X) / 0.030) ** 2))
     )
-    cord_a = np.clip((2.48 - y) / 0.63, 0.0, 1.0) * 0.28 * np.exp(-((np.abs(x) - 0.273) / 0.028) ** 2)
-    base = np.where(cordite[..., None], base * (1.0 - cord_a[..., None]) + COL_SOOT * cord_a[..., None], base)
+    base = base * (1.0 - cord_a[..., None]) + COL_SOOT * cord_a[..., None]
 
     # 6. Ambient Occlusion & Height-Derived Tangent-Space Normal Map + ORM
     ao_path = cache / "ao_raw.png"
@@ -306,7 +312,7 @@ def main() -> None:
     height = np.where(seam_cowl, -0.40, height)
     height = np.where(seam_wing, -0.22, height)
     height = np.where(rivets, -0.14, height)
-    height = np.where(rear_fab, 0.28 * stringer * rib_fade, height)
+    height = np.where(rear_fab, 0.30 * stringer, height)
     height = np.where(ctrl_fab, 0.26 * ctrl_rib, height)
     dx_h = np.roll(height, -1, axis=1) - np.roll(height, 1, axis=1)
     dy_h = np.roll(height, -1, axis=0) - np.roll(height, 1, axis=0)
@@ -323,9 +329,10 @@ def main() -> None:
     rough = np.where(metal_cowl | is_spin, 0.48, rough)
     rough = np.where(ply_wing, 0.60, rough)
     rough = np.where(rear_fab | ctrl_fab, 0.78, rough)
-    rough = np.where(soot | cordite, 0.88, rough)
+    rough = np.where(is_well, 0.66, rough)
+    rough = rough + (0.88 - rough) * np.clip((soot_a + cord_a) * 1.6, 0.0, 1.0)
     rough = np.where(tag == 4, 0.46, rough)
-    metal = np.where(metal_cowl | is_spin, 0.11, 0.03).astype(np.float32)
+    metal = np.where(metal_cowl, 0.11, 0.03).astype(np.float32)
     orm = np.stack([ao, rough, metal], axis=-1)
 
     albedo_u8 = np.clip(base * 255.0, 0, 255).astype(np.uint8)

@@ -4,7 +4,7 @@ Fitted directly to `yak1_lod0.glb` exterior BVHs (`Canopy`, `CanopyHoodGlass`,
 `RearCanopyGlass`, `FuselageFront`, `FuselageCenter`, `FuselageRear`) and sharing the
 exact early-war Yak-1 razorback canopy geometry contract from `build_yak1.py`:
 - Early Yak-1 framed windscreen with integral 64 mm flat raked armoured glass
-  (`ArmourPane`, 52.84 deg, fully enclosed in steel rebate) + curved side `QuarterPanes`
+  (`ArmourPane`, 57.1 deg, fully enclosed in steel rebate) + curved side `QuarterPanes`
   + early Yak-1 sliding framed greenhouse `HoodPane` (with mid-hood arch frame) + aft
   razorback glazing meeting the high rear turtledeck cleanly.
 - Soviet A-14 steel-grey interior enamel over welded KhMA tubular-steel Warren fuselage
@@ -65,20 +65,23 @@ if not _GEN_MAPS_MODE:
         tube_from_points,
     )
     from build_spitfire_cockpit import bake_contact_ao  # noqa: E402
-    from build_yak1 import (  # noqa: E402
+    from yak1_canopy_shape import (  # noqa: E402
         CANOPY_ARMOUR_BOT_X,
         CANOPY_ARMOUR_BOT_Z,
         CANOPY_ARMOUR_TOP_X,
         CANOPY_ARMOUR_TOP_Z,
-        CANOPY_HOOD_MID_Y,
         CANOPY_HOOD_REAR_Y,
         CANOPY_REAR_END_Y,
         CANOPY_SILL_Z_MID,
         CANOPY_WS_BOW_Y,
         CANOPY_WS_FOOT_Y,
+        REAR_WINDOW,
         canopy_arch_points,
+        canopy_crown_z,
         canopy_half_width,
         canopy_sill_z,
+        quarter_pane,
+        rear_surface,
     )
     from cockpit_card_audit import (  # noqa: E402
         CardRegistry,
@@ -1076,7 +1079,7 @@ def build_tub_and_spaceframe(c: Yak1ShowcaseCockpit, ext: dict) -> None:
         y_c = max(CANOPY_REAR_END_Y, min(CANOPY_WS_FOOT_Y, y))
         if y_c >= CANOPY_WS_BOW_Y:
             th = max(0.0, min(1.0, (CANOPY_WS_FOOT_Y - y_c) / (CANOPY_WS_FOOT_Y - CANOPY_WS_BOW_Y)))
-            return CANOPY_ARMOUR_BOT_X + (0.348 - CANOPY_ARMOUR_BOT_X) * (th ** 0.70)
+            return CANOPY_ARMOUR_BOT_X + (0.348 - CANOPY_ARMOUR_BOT_X) * (th ** 0.72)
         return canopy_half_width(y_c)
 
     def tub_wall_x(y: float, z: float, inset: float = 0.036) -> float:
@@ -1320,7 +1323,7 @@ def build_canopy(c: Yak1ShowcaseCockpit) -> None:
     def glass_inward(d: Vector) -> Vector:
         return Vector((-d.z, 0.0, d.x)).normalized()
 
-    # 1. Flat 64 mm Armoured Windscreen (`ArmourPane`), exact match to build_yak1.py
+    # 1. Flat 64 mm Armoured Windscreen (`ArmourPane`), same contract as the exterior (yak1_canopy_shape.py)
     arm_bl = Vector((-CANOPY_ARMOUR_BOT_X, CANOPY_WS_FOOT_Y, CANOPY_ARMOUR_BOT_Z))
     arm_br = Vector((+CANOPY_ARMOUR_BOT_X, CANOPY_WS_FOOT_Y, CANOPY_ARMOUR_BOT_Z))
     arm_tr = Vector((+CANOPY_ARMOUR_TOP_X, CANOPY_WS_BOW_Y, CANOPY_ARMOUR_TOP_Z))
@@ -1339,35 +1342,75 @@ def build_canopy(c: Yak1ShowcaseCockpit) -> None:
     # 2. Curved Side Quarter Panes (`QuarterPanes`) connecting armour posts to front bow
     q_objs = []
     for sign, sfx in ((-1.0, "L"), (+1.0, "R")):
-        n_v, n_h = 7, 5
-        grid = []
-        for ih in range(n_h):
-            th = ih / (n_h - 1)
-            sill_x = sign * (CANOPY_ARMOUR_BOT_X + (0.348 - CANOPY_ARMOUR_BOT_X) * (th ** 0.70))
-            sill_y = CANOPY_WS_FOOT_Y + (CANOPY_WS_BOW_Y - CANOPY_WS_FOOT_Y) * th
-            sill_z = CANOPY_ARMOUR_BOT_Z + (CANOPY_SILL_Z_MID - CANOPY_ARMOUR_BOT_Z) * (th ** 0.85)
-            top_x, top_y, top_z = sign * CANOPY_ARMOUR_TOP_X, CANOPY_WS_BOW_Y, CANOPY_ARMOUR_TOP_Z
-            col = []
-            for iv in range(n_v):
-                tv = iv / (n_v - 1)
-                bulge = math.sin(math.pi * tv) * 0.022 * th
-                px = sill_x + (top_x - sill_x) * (tv ** 1.25) + sign * bulge
-                py = sill_y + (top_y - sill_y) * tv
-                pz = sill_z + (top_z - sill_z) * tv
-                col.append((px, py, pz))
-            grid.append(col)
+        grid = [[tuple(quarter_pane(sign, h / 6, v / 8)) for v in range(9)] for h in range(7)]
         q_objs.append(c.skin(f"Windscreen quarter {sfx}", grid, "glass", smooth=True))
     c.live.append(join_meshes("QuarterPanes", q_objs, c.group))
 
-    # 3. Sliding Hood & Aft Razorback Glazing (`HoodPane`) following exact build_yak1.py canopy_arch_points
+    # 3. Sliding hood in one piece, and a D window per side in the solid rear roof
     hood_ys = [CANOPY_WS_BOW_Y + (CANOPY_HOOD_REAR_Y - CANOPY_WS_BOW_Y) * k / 10.0 for k in range(11)]
-    rear_ys = [CANOPY_HOOD_REAR_Y + (CANOPY_REAR_END_Y - CANOPY_HOOD_REAR_Y) * k / 10.0 for k in range(11)]
     hood_rings = [[tuple(p) for p in canopy_arch_points(y, 19)] for y in hood_ys]
-    rear_rings = [[tuple(p) for p in canopy_arch_points(y, 19)] for y in rear_ys]
-    c.live.append(join_meshes("HoodPane", [
-        c.skin("Sliding hood glazing", hood_rings, "glass", smooth=True),
-        c.skin("Rear canopy glazing", rear_rings, "glass", smooth=True),
-    ], c.group))
+    win_y, win_z = (sum(p[i] for p in REAR_WINDOW) / len(REAR_WINDOW) for i in (0, 1))
+    outline = [*REAR_WINDOW, REAR_WINDOW[0]]
+    live = [c.skin("Sliding hood glazing", hood_rings, "glass", smooth=True)]
+    for sign, sfx in ((-1.0, "L"), (+1.0, "R")):
+        live.append(c.skin(f"Rear window glazing {sfx}", [
+            [tuple(rear_surface(win_y + (y - win_y) * k, win_z + (z - win_z) * k, sign)) for y, z in outline]
+            for k in (0.02, 0.5, 1.0)], "glass", smooth=True))
+    c.live.append(join_meshes("HoodPane", live, c.group))
+
+    # Inside of the solid rear roof: a panel round each window, up to the crown strip.
+    def roof_top(y: float) -> float:
+        return canopy_crown_z(y) - 0.032
+
+    def roof_edge(y: float, z: float) -> tuple[float, float]:
+        """From the window centre through (y, z) to the edge of the side panel."""
+        lo, hi = 1.0, 6.0
+        for _ in range(24):
+            k = (lo + hi) * 0.5
+            yy, zz = win_y + (y - win_y) * k, win_z + (z - win_z) * k
+            inside = CANOPY_REAR_END_Y < yy < CANOPY_HOOD_REAR_Y and canopy_sill_z(yy) < zz < roof_top(yy)
+            lo, hi = (k, hi) if inside else (lo, k)
+        return win_y + (y - win_y) * lo, win_z + (z - win_z) * lo
+
+    dense = [(a[0] + (b[0] - a[0]) * t / 3, a[1] + (b[1] - a[1]) * t / 3)
+             for a, b in zip(outline, outline[1:]) for t in range(3)]
+    # The corners of the panel, so that the roof is closed there.
+    for cy, cz in ((CANOPY_HOOD_REAR_Y, canopy_sill_z(CANOPY_HOOD_REAR_Y)), (CANOPY_HOOD_REAR_Y, roof_top(CANOPY_HOOD_REAR_Y)),
+                   (CANOPY_REAR_END_Y, canopy_sill_z(CANOPY_REAR_END_Y)), (CANOPY_REAR_END_Y, roof_top(CANOPY_REAR_END_Y))):
+        want = math.atan2(cz - win_z, cy - win_y)
+        i = min(range(len(dense)), key=lambda k: abs(math.remainder(math.atan2(dense[k][1] - win_z, dense[k][0] - win_y) - want, math.tau)))
+        r = math.hypot(dense[i][0] - win_y, dense[i][1] - win_z)
+        dense[i] = (win_y + r * math.cos(want), win_z + r * math.sin(want))
+    dense.append(dense[0])
+    for sign, sfx in ((-1.0, "L"), (+1.0, "R")):
+        rings = []
+        for t in (0.0, 0.33, 0.66, 1.0):
+            row = []
+            for y, z in dense:
+                ey, ez = roof_edge(y, z)
+                q = rear_surface(y + (ey - y) * t, z + (ez - z) * t, sign)
+                row.append((q.x - sign * 0.004, q.y, q.z))
+            rings.append(row)
+        c.skin(f"Rear roof side {sfx}", rings, "canopy", thickness=0.003, smooth=True)
+        c.mitred_bar(f"Rear window rim {sfx}", [rear_surface(y, z, sign) for y, z in REAR_WINDOW],
+                     [(-0.004, 0.003), (0.010, 0.003), (0.010, 0.007), (0.008, 0.009), (-0.002, 0.009), (-0.004, 0.007)],
+                     lambda _d, n=sign: Vector((-n, 0.0, -0.35)).normalized(), "canopy",
+                     closed=True, outward_from=rear_surface(win_y, win_z, sign))
+    crown = []
+    for k in range(9):
+        y = CANOPY_HOOD_REAR_Y + (CANOPY_REAR_END_Y - CANOPY_HOOD_REAR_Y) * k / 8.0
+        a, b = rear_surface(y, roof_top(y) - 0.012, -1.0), rear_surface(y, roof_top(y) - 0.012, 1.0)
+        mid = [p for p in canopy_arch_points(y, 41) if a.x < p.x < b.x and p.z > a.z]
+        n = 13
+        pts = [a, *mid, b]
+        row = []
+        for j in range(n):
+            u = j / (n - 1) * (len(pts) - 1)
+            i = min(int(u), len(pts) - 2)
+            q = pts[i].lerp(pts[i + 1], u - i)
+            row.append((q.x, q.y, q.z - 0.005))
+        crown.append(row)
+    c.skin("Rear roof crown", crown, "canopy", thickness=0.003, smooth=True)
 
     # 4. Crisp Mitred Interior Canopy Frames hugging the glass (< 10 mm fit)
     def tee(flange: float, web: float, depth: float) -> list[tuple[float, float]]:
@@ -1379,45 +1422,25 @@ def build_canopy(c: Yak1ShowcaseCockpit) -> None:
         ]
 
     main_sec = tee(0.030, 0.013, 0.015)
-    mid_sec = tee(0.020, 0.009, 0.011)
-    rail_sec = tee(0.018, 0.008, 0.010)
     sill_sec = tee(0.026, 0.014, 0.013)
 
     shadows = []
     for b_y, b_sec, b_name in (
         (CANOPY_WS_BOW_Y, main_sec, "Hood bow front"),
-        (CANOPY_HOOD_MID_Y, mid_sec, "Hood bow mid"),
         (CANOPY_HOOD_REAR_Y, main_sec, "Hood bow rear"),
-        (-1.030, mid_sec, "Hood bow aft"),
-        (CANOPY_REAR_END_Y, mid_sec, "Hood bow tail"),
     ):
         pts = list(reversed(canopy_arch_points(b_y, 19)))
         c.mitred_bar(b_name, pts, b_sec, glass_inward, "canopy")
         shadows.append(c.tube("Canopy bow shadow", [tuple(p) for p in pts], .005, "canopy", 2))
 
     hood_arch = [canopy_arch_points(y, 19) for y in hood_ys]
-    rear_arch = [canopy_arch_points(y, 19) for y in rear_ys]
-    for side_idx, s_sign, name_pfx in ((0, -1.0, "Sliding rail web L"), (18, +1.0, "Sliding rail web R"),
-                                       (5, -1.0, "Hood side rail L"), (13, +1.0, "Hood side rail R")):
-        is_sill = "Sliding" in name_pfx
-        inw = Vector((-s_sign * 0.90, 0.0, -0.44)).normalized() if not is_sill else Vector((-s_sign, 0.0, 0.0))
-        sec = sill_sec if is_sill else rail_sec
-        pts_h = [r[side_idx] for r in hood_arch]
-        pts_r = [r[side_idx] for r in rear_arch]
-        c.mitred_bar(name_pfx, pts_h, sec, lambda _d, n=inw: n, "canopy")
-        c.mitred_bar(name_pfx + " aft", pts_r, sec, lambda _d, n=inw: n, "canopy")
-        if not is_sill:
-            shadows.append(c.tube("Hood rail shadow", [tuple(p) for p in pts_h + pts_r[1:]], .004, "canopy", 2))
+    for side_idx, s_sign, name in ((0, -1.0, "Sliding rail web L"), (18, +1.0, "Sliding rail web R")):
+        inw = Vector((-s_sign, 0.0, 0.0))
+        c.mitred_bar(name, [r[side_idx] for r in hood_arch], sill_sec, lambda _d, n=inw: n, "canopy")
 
     # Windscreen quarter sill rails
     for sign, sfx in ((-1.0, "L"), (+1.0, "R")):
-        q_sill = []
-        for k in range(7):
-            th = k / 6.0
-            sx = sign * (CANOPY_ARMOUR_BOT_X + (0.348 - CANOPY_ARMOUR_BOT_X) * (th ** 0.70))
-            sy = CANOPY_WS_FOOT_Y + (CANOPY_WS_BOW_Y - CANOPY_WS_FOOT_Y) * th
-            sz = CANOPY_ARMOUR_BOT_Z + (CANOPY_SILL_Z_MID - CANOPY_ARMOUR_BOT_Z) * (th ** 0.85)
-            q_sill.append(Vector((sx, sy, sz)))
+        q_sill = [quarter_pane(sign, k / 6.0, 0.0) for k in range(7)]
         c.mitred_bar(f"Windscreen quarter sill {sfx}", q_sill, sill_sec,
                      lambda _d, s=sign: Vector((-s, 0.0, 0.0)), "canopy")
 
