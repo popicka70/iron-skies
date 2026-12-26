@@ -151,6 +151,38 @@
             -0.25
           ],
           "halfAngle": 16
+        },
+        {
+          "direction": [
+            0.236,
+            -0.913,
+            0.332
+          ],
+          "halfAngle": 17.4
+        },
+        {
+          "direction": [
+            0.236,
+            0.913,
+            0.332
+          ],
+          "halfAngle": 17.4
+        },
+        {
+          "direction": [
+            0.003,
+            -0.622,
+            0.783
+          ],
+          "halfAngle": 20.4
+        },
+        {
+          "direction": [
+            0.003,
+            0.622,
+            0.783
+          ],
+          "halfAngle": 20.4
         }
       ],
       "source": "AP 2099 / AP 1578 & Frazer-Nash FN.20/FN.20A hydraulic quad .303 tail turret handbook (2500 rpg / 10000 total via mid-fuselage boxes & servo steel tracks, +/-90 deg overhang sweep, Mk III reflector sight, tall single fin & tailplane cutouts)."

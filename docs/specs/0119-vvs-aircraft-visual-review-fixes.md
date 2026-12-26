@@ -130,8 +130,8 @@ case, so UV atlas and textures stay; every builder calls the same function befor
 - Gunner stations whose view is still blocked (`tools/check_station_arcs.py --verbose`, judged 2026-12-26):
   - The noses of `b17g`, `b25j`, `b26b`, `he111-h16`, `il4` and `halifax-b3` show thin frames only. Waist guns
     are judged from the numbers: mostly the aircraft's own flaps and wing.
-- Mounts that may still fire into their own aircraft (`tools/check_gun_arcs.py --verbose`, share of the free
-  aims): `wellington-bx` tail 5 %, `b17g` chin and `b24j` waist left 3 %, 2 % or less on others.
+- Mounts that may still fire into their own aircraft (`tools/check_gun_arcs.py --verbose`): 2 % or less of the
+  free aims, most of them on `b17g`, `b25j` and `b26b` top, `b17g` ball, `lancaster-b1` nose and `il4` dorsal.
 - No reference gives the real firing arc of the He 111 and Ju 88 ventral mounts,
   so the arcs in `gunners.json` stay as they were.
 - Small parts still missing: P-39Q belly shutters, inner wheel doors and aerial wire; Yak-3 cowl and
@@ -159,3 +159,4 @@ case, so UV atlas and textures stay; every builder calls the same function befor
 - 2026-12-26: guns of `b25j` and `b24j` ([captures](../media/aircraft/turret-seats/b25j-b24j-guns.jpg)). B-25 waist: 70 (left) and 42 (right) of 233 free aims went into the own flap or wing; two more cones per side leave none, 159 and 189 aims stay free. B-24 ball: the mount fired from the modeled rest height, inside the belly, while the game lowers the ball 0.33 m with the gear up; the pivot is now the lowered ball (z 1.75), which left only level shots forward, closed by three cones: 293 of 1373 aims before, 0 of 1351 after.
 - 2026-12-26: the `b24j` ball fires only with the gear up, for the player, AI gunners and the server (`GunnerSystem.GearPosition`; any mount with a `retractNode`). Spec 0097 claimed this lockout, but the code was missing. The HUD shows the cutout warning while the ball is stowed.
 - 2026-12-26: guns of `a20g`, `bf110-g4`, `il2m3` and the `b24j` top turret ([captures](../media/aircraft/turret-seats/remaining-gun-arcs.jpg)). `tools/check_gun_arcs.py` now casts every barrel, takes a propeller as its whole disc and ignores aerial wires. Free aims into the own aircraft, before and after more cones: `a20g` dorsal 98 of 1329, 0 of 1201; `bf110-g4` rear 30 of 537, 0 of 495; `il2m3` rear 6 of 261, 0 of 243; `b24j` top 83 of 1339, 0 of 1226; `b24j` ball 2 of 1351, 0 of 1347. The Bf 110 gun starts at 12 deg instead of 5, clear of the direction-finding loop behind it.
+- 2026-12-26: guns of `wellington-bx` tail, `b17g` chin and `b24j` waist ([captures](../media/aircraft/turret-seats/last-gun-arcs.jpg)). Free aims into the own aircraft, before and after more cones: Wellington tail 38 of 810, 0 of 770; B-17 chin 14 of 525, 0 of 502; B-24 waist left 7 of 234, 0 of 227, right 2 of 234, 0 of 228.

@@ -374,6 +374,22 @@
             -0.22
           ],
           "halfAngle": 14
+        },
+        {
+          "direction": [
+            0.554,
+            -0.827,
+            -0.092
+          ],
+          "halfAngle": 4.4
+        },
+        {
+          "direction": [
+            -0.976,
+            -0.105,
+            -0.19
+          ],
+          "halfAngle": 44.9
         }
       ],
       "source": "Staggered aft port K-6 waist window mount (1 x .50 AN/M2, 250 rpg ready box AN 01-5E): [-130, -50] deg az, [-30, 35] deg el, ring-and-bead sight, port twin fin/tailplane & high Davis wing TE occlusion (ADR-0048)."
@@ -441,6 +457,14 @@
             -0.22
           ],
           "halfAngle": 14
+        },
+        {
+          "direction": [
+            0.559,
+            0.824,
+            -0.093
+          ],
+          "halfAngle": 7.1
         }
       ],
       "source": "Staggered forward starboard K-6 waist window mount (1 x .50 AN/M2, 250 rpg ready box AN 01-5E, manned by radio_operator): [50, 130] deg az, [-30, 35] deg el, ring-and-bead sight, starboard twin fin/tailplane & high Davis wing TE occlusion (ADR-0048)."

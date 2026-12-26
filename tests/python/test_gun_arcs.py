@@ -64,8 +64,9 @@ class GunArcTests(unittest.TestCase):
 
     def test_limited_mounts_spare_their_own_aircraft(self) -> None:
         # Least number of free aims: what does not meet the airframe, less the edge of the cones.
-        for aircraft, floors in (("b25j", {"waist_l": 155, "waist_r": 185}), ("b24j", {"ball": 1340, "top": 1215}),
-                                 ("a20g", {"dorsal": 1190}), ("bf110-g4", {"rear": 490}), ("il2m3", {"rear": 240})):
+        for aircraft, floors in (("b25j", {"waist_l": 155, "waist_r": 185}), ("b24j", {"ball": 1340, "top": 1215, "waist_l": 220, "waist_r": 220}),
+                                 ("a20g", {"dorsal": 1190}), ("bf110-g4", {"rear": 490}), ("il2m3", {"rear": 240}),
+                                 ("wellington-bx", {"tail": 760}), ("b17g", {"chin": 495})):
             tested = {sid: (n, hits) for _, sid, n, hits in guns.check(aircraft)}
             for sid, floor in floors.items():
                 with self.subTest(aircraft=aircraft, station=sid):

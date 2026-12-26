@@ -91,7 +91,7 @@ All `9` mounts use `.50 M2` (`870 m/s`, `800 rpm`, `0.046 kg`, `beltId: "usaaf-5
 | Station | `CrewMemberId` | Pivot (Body m) | Count | Ammo (rpg) | Az / El (deg) | Slew (°/s) | Powered | Computing Sight | Sight Type | Key Occlusion Cones |
 | --- | --- | --- |---:|---:| --- | --- | --- | --- | --- | --- |
 | `bombardier` | `bombardier` | `[5.86, 0.0, 0.86]` | — | — | Norden M-9 / C-1 | — | — | — | `norden-m9` | Glazed nose flat optical panel |
-| `chin` | `bombardier` | `[4.57, 0.0, 2.06]` | 2 | `365` | `[-86, 86]` / `[-46, 26]` | `33 / 33` | `true` | `false` | `n-6a` (remote) | Aft belly `[-1,0,0]` 25°; nose overhead `[0.35,0,-0.94]` 22° |
+| `chin` | `bombardier` | `[4.57, 0.0, 2.06]` | 2 | `365` | `[-86, 86]` / `[-46, 26]` | `33 / 33` | `true` | `false` | `n-6a` (remote) | Aft belly `[-1,0,0]` 25°; nose overhead `[0.35,0,-0.94]` 22°; own nose at full elevation: spec 0119, values in `gunners.json` |
 | `cheek_l` | `navigator` | `[4.41, -1.13, 0.99]` | 1 | `305` | `[-75, -10]` / `[-25, 25]` | `45 / 45` | `false` | `false` | `ring-bead` | Port inner nacelle `[-0.55,-0.83,0]` 16° |
 | `cheek_r` | `bombardier` | `[4.41, 1.13, 0.99]` | 1 | `305` | `[10, 75]` / `[-25, 25]` | `45 / 45` | `false` | `false` | `ring-bead` | Stbd inner nacelle `[-0.55,0.83,0]` 16° |
 | `top` | `flight_engineer` | `[0.61, 0.0, -0.74]` | 2 | `500` | `[-180, 180]` / `[0, 85]` | `34 / 28` | `true` | **`true`** | **`sperry-k3`** | Down `[0,0,1]` 55°; fin `[-1,0,-0.12]` 12°; cockpit/props `[0.92,±0.35,0.18]` 14° |

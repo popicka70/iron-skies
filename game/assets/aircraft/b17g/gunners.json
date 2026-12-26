@@ -68,6 +68,38 @@
             0.0
           ],
           "halfAngle": 25
+        },
+        {
+          "direction": [
+            -0.038,
+            -0.14,
+            -0.989
+          ],
+          "halfAngle": 60.9
+        },
+        {
+          "direction": [
+            -0.038,
+            0.14,
+            -0.989
+          ],
+          "halfAngle": 60.9
+        },
+        {
+          "direction": [
+            0.792,
+            -0.029,
+            -0.61
+          ],
+          "halfAngle": 12.7
+        },
+        {
+          "direction": [
+            0.792,
+            0.029,
+            -0.61
+          ],
+          "halfAngle": 12.7
         }
       ],
       "source": "Bendix Model D remote electric amplidyne chin turret (2 x .50 AN/M2, 365 rpg SAC): +/-86 deg az, -46/+26 deg el, 33 deg/s high-speed slew (12 deg/s slow track), remote N-6A non-computing reflector sight (ADR-0047)."

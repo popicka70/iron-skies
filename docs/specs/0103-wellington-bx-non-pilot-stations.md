@@ -53,7 +53,7 @@ Repair the missing exterior tail turret, remove non-historical waist mounts, and
 | Mount | Pivot (Body m) | Weapon / Barrels / Len / Lat (m) | RPM | Ammo (`rpg`) / Feed | Azimuth / Elev (deg) | Slew Az/El (°/s) | `computingSight` | Occlusion / Interrupter Cones |
 |---|---|---|---|---|---|---|---|---|
 | `nose` | `[8.50, 0.0, 0.22]` | 2× `.303 Browning Mk II`, `1.05`, `[-0.13, 0.13]` | `1150` | **`600`** (`1,200` total, belt, FN.5 armrest boxes) | `[-95, 95]` / `[-45, 60]` | `45` / `40` | `false` (Mk II/III reflector) | Forward nose rim & propeller disc aft-beam cutouts (`dir=[-0.35, ±0.93, 0.05]`, `halfAngle=14°`) |
-| `tail` | `[-8.65, 0.0, -0.15]` | 4× `.303 Browning Mk II`, `0.66`, `[-0.30, -0.18, 0.18, 0.30]` | `1150` | **`2500`** (`10,000` total, belt, mid-fuselage boxes + servo steel tracks) | `[90, 270]` / `[-45, 60]` | `35` / `35` (creep `0.25`) | `false` (Mk III reflector) | Tall single fin & tailplane edge cutouts (`dir=[0.18, ±0.98, 0.04]`, `halfAngle=12°`; forward fin `[1.0, 0.0, -0.25]` `16°`) |
+| `tail` | `[-8.65, 0.0, -0.15]` | 4× `.303 Browning Mk II`, `0.66`, `[-0.30, -0.18, 0.18, 0.30]` | `1150` | **`2500`** (`10,000` total, belt, mid-fuselage boxes + servo steel tracks) | `[90, 270]` / `[-45, 60]` | `35` / `35` (creep `0.25`) | `false` (Mk III reflector) | Tall single fin & tailplane edge cutouts (`dir=[0.18, ±0.98, 0.04]`, `halfAngle=12°`; forward fin `[1.0, 0.0, -0.25]` `16°`); own elevators and rear fuselage: spec 0119, values in `gunners.json` |
 
 ### 3. 3D Asset & Contract Node Deliverables
 
