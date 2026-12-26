@@ -14,7 +14,8 @@ public sealed partial class AircraftVisual : Node3D
     private static readonly StringName DmgHasAlbedoTex = "has_albedo_tex", DmgHasNormalTex = "has_normal_tex";
     private static readonly StringName DmgHasRoughnessTex = "has_roughness_tex", DmgHasMetallicTex = "has_metallic_tex";
     private static readonly StringName DmgDetachedMask = "detached_mask", DmgWingCutX = "wing_cut_x";
-    private static readonly StringName DmgTailCutZY = "tail_cut_zy", DmgDamageScorch = "damage_scorch", DmgPanelDamage = "panel_damage", DmgTailShape = "tail_shape", DmgBoomX = "boom_x", DmgMeshOrigin = "mesh_origin", DmgMeshRotation = "mesh_rotation";
+    private static readonly StringName DmgTailCutZY = "tail_cut_zy", DmgDamageScorch = "damage_scorch", DmgPanelDamage = "panel_damage", DmgTailShape = "tail_shape", DmgBoomX = "boom_x", DmgMeshOrigin = "mesh_origin", DmgMeshRotation = "mesh_rotation",
+        GlassLostBehindZ = "lost_behind_z";
     private static readonly StringName ReflectorParam = "reflector";
 
     private static readonly Dictionary<string, AirframeHitboxLayout> s_remoteHitboxCache = new(StringComparer.Ordinal);
@@ -43,7 +44,7 @@ public sealed partial class AircraftVisual : Node3D
     /// <summary>A mesh of the exterior with its box in model space, and what to give back after a repair.</summary>
     private readonly record struct LosableMesh(
         MeshInstance3D Mesh, AirframeDamageVisualModel.Vec3F Min, AirframeDamageVisualModel.Vec3F Max,
-        uint Layers, GeometryInstance3D.ShadowCastingSetting Shadow);
+        uint Layers, GeometryInstance3D.ShadowCastingSetting Shadow, bool LongGlass);
 
     private List<LosableMesh>? _losableMeshes;
     private bool _contractPartNodesBound;
@@ -215,8 +216,10 @@ public sealed partial class AircraftVisual : Node3D
             _losableMeshes = new List<LosableMesh>(64);
             if (_model is not null) CollectLosableMeshes(_model, Transform3D.Identity, _losableMeshes);
             for (int i = 0; i < _lods.Count; i++) CollectLosableMeshes(_lods[i], Transform3D.Identity, _losableMeshes);
+            if (_diveBrakeRoot is not null) CollectLosableMeshes(_diveBrakeRoot, _diveBrakeRoot.Transform, _losableMeshes);
         }
 
+        bool rearLost = (detachedMask & AirframePartHierarchy.Mask(AirframePartId.FuselageRear)) != 0u;
         for (int i = 0; i < _losableMeshes.Count; i++)
         {
             LosableMesh m = _losableMeshes[i];
@@ -224,6 +227,7 @@ public sealed partial class AircraftVisual : Node3D
             bool lost = AirframeDamageVisualModel.IsBoxDetached(m.Min, m.Max, detachedMask, in _fractureBounds);
             m.Mesh.Layers = lost ? 0u : m.Layers;
             m.Mesh.CastShadow = lost ? GeometryInstance3D.ShadowCastingSetting.Off : m.Shadow;
+            if (m.LongGlass) m.Mesh.SetInstanceShaderParameter(GlassLostBehindZ, rearLost ? _fractureBounds.TailCutZY.X : 1000.0f);
         }
         if (detachedMask == 0u) _losableMeshes = null;
     }
@@ -238,7 +242,7 @@ public sealed partial class AircraftVisual : Node3D
             if (propeller) box = new Aabb(box.GetCenter(), Vector3.Zero);
             Vector3 end = box.End;
             dest.Add(new LosableMesh(mi, new(box.Position.X, box.Position.Y, box.Position.Z), new(end.X, end.Y, end.Z),
-                mi.Layers, mi.CastShadow));
+                mi.Layers, mi.CastShadow, IsLongGlass(mi, toModel)));
         }
         int count = node.GetChildCount();
         for (int i = 0; i < count; i++)
@@ -246,6 +250,16 @@ public sealed partial class AircraftVisual : Node3D
             Node child = node.GetChild(i);
             CollectLosableMeshes(child, child is Node3D n3d ? toModel * n3d.Transform : toModel, dest, propeller);
         }
+    }
+
+    /// <summary>One mesh for the glass of nose and tail (tu2, pe2, he111). A canopy belongs to the cockpit and stays.</summary>
+    private static bool IsLongGlass(MeshInstance3D mi, Transform3D toModel)
+    {
+        if (s_canopyGlassShader is null || !toModel.IsEqualApprox(Transform3D.Identity)
+            || mi.Name.ToString().Contains("Canopy", StringComparison.Ordinal)) return false;
+        for (int s = 0; s < mi.Mesh.GetSurfaceCount(); s++)
+            if (mi.GetActiveMaterial(s) is ShaderMaterial mat && mat.Shader == s_canopyGlassShader) return true;
+        return false;
     }
 
     private void ApplyRemoteDetachedAndSurfaceOverrides(double flapPosition, double gearPosition)
@@ -567,6 +581,7 @@ public sealed partial class AircraftVisual : Node3D
 
     private static bool IsExteriorDamageableMaterial(StandardMaterial3D mat, bool hardware)
     {
+        if (hardware && mat.ResourceName == "window") return true; // near-black panes: opaque looks the same
         if (mat.Transparency != BaseMaterial3D.TransparencyEnum.Disabled
             || mat.ShadingMode == BaseMaterial3D.ShadingModeEnum.Unshaded
             || mat.BlendMode != BaseMaterial3D.BlendModeEnum.Mix) return false;

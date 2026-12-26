@@ -45,6 +45,8 @@ uniform float weather_time = 0.0;
 // Where the air meets the glass, turned by sideslip (x, right) and angle of attack (y, down), radians.
 uniform vec2 weather_flow = vec2(0.0);
 uniform vec3 weather_eye_ref = vec3(0.0, 0.72, 0.05);
+// Glass behind this z (m, mesh space) went with the rear fuselage; only set on glass that also reaches the front.
+instance uniform float lost_behind_z = 1000.0;
 
 varying vec3 vertex_local;
 varying vec3 eye_local;
@@ -81,6 +83,9 @@ void vertex() {
 }
 
 void fragment() {
+	if (vertex_local.z > lost_behind_z) {
+		discard;
+	}
 	vec3 n = normalize(NORMAL);
 	vec3 v = normalize(VIEW);
 	// Handle double-sided panes cleanly so reflection vector always points outward

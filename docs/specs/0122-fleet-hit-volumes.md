@@ -138,10 +138,13 @@ tailplane, fin and rear fuselage lost, on all 47 aircraft; five types also with 
 
 - **Turret glass stayed in the air after the loss of the rear fuselage** (all types with a tail turret). The
   damage shader cuts only opaque skin. A mesh it does not cut is now hidden when its whole box lies on lost
-  parts (`IsBoxDetached`, `SyncLostMeshes`); a propeller goes with the wing that carries its hub.
+  parts (`IsBoxDetached`, `SyncLostMeshes`); a propeller goes with the wing that carries its hub. Glass of nose
+  and tail in one mesh (`tu2`, `pe2`, `he111-h16`) is cut in the canopy shader, dark panes (`halifax-b3`, `c47`)
+  by the damage shader.
 - **Engine faces, exhausts and wheel wells stayed after the loss of an inner wing** (found on the way, most
   twins and heavies). They are one mesh for both wings, and their material names or an origin of their own kept
-  the shader off. Exterior hardware now takes it, with its place in the model as an instance uniform.
+  the shader off. Exterior hardware now takes it, with its place in the model as an instance uniform. The dive
+  brakes of `ju87d`, `ju88-a4` and `pe2` stayed too, because they do not hang below the model node.
 - **The tail boom of the `p38j` stayed after the loss of its inner wing.** Boom and fin of that side now go
   with it (`FractureBounds.BoomX`). Only the picture changes: the parts of the simulation stay as they are.
 - **The flap node of `mosquito-fb6` held a piece of the tail.** The builder cut the flap without a rear limit.
