@@ -125,8 +125,8 @@ def main() -> None:
     contacts = [c["contact"] for c in json.loads((ROOT / "game/assets/aircraft" / args.aircraft / "aircraft.json").read_text())["gear"]]
     c = contacts[2] if args.third else contacts[1]
     cx, cy, low = c[1], c[0], -c[2]
-    wheel = np.array([any(k in str(n) for k in (("GearWheelTail", "GearTailWheel", "GearNoseWheel", "HubTail", "TyreTail") if args.third
-                                                else ("GearWheelR", "GearTyreMainR", "GearTyreHubR"))) for n in names])
+    wheel = np.array([any(k in str(n) for k in (("GearWheelTail", "GearTailWheel", "GearNoseWheel", "HubTail", "TyreTail", "TailWheelMesh") if args.third
+                                                else ("GearWheelR", "GearTyreMainR", "GearTyreHubR", "TyreMeshR", "TyreMesh+1"))) for n in names])
     if wheel.any():
         p = tri[wheel].reshape(-1, 3)
         have = (p.min(0) + p.max(0)) / 2
