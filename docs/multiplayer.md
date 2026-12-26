@@ -63,6 +63,13 @@ Options:
 | `--registry-token <secret>` | Optional shared bearer token / ownership secret for the server registry |
 | `--registry-interval-s <n>` | Server registry heartbeat interval in seconds (default `30`, clamped `5..300`) |
 | `--discovery-port <n>` | LAN discovery port (default 7778, `0` disables) |
+| `--operation <id-or-path>` | Activate Theatre Operations mode (e.g. `normandy-breakout-1944`); omitting keeps legacy free-flight |
+| `--operation-playlist <path>` | Optional JSON playlist for automatic operation rotation after mission end |
+| `--operations-dir <dir>` | Optional directory of operator drop-in operation JSON files (e.g. `/data/operations`) |
+| `--coalition-balance <n>` | Maximum coalition imbalance cap (`0` disables; default `3`) |
+| `--side-switch-cooldown-s <n>` | Side-switch cooldown in seconds per OIDC `iss\|sub` or peer (default `900`) |
+| `--online-sortie <spec>` | Headless client sortie hook: `coalition\|airfield\|spawn\|aircraft\|loadout\|fuel[\|convergence]` |
+| `--online-finish-sortie [s]` | Headless client hook triggering `FinishSortie` after `s` seconds in flight |
 | `--scan-servers` | Print LAN (and configured `--registry-url`) servers and exit |
 | `--net-test <seconds>` | Headless client exits after N seconds and prints a summary |
 | `--headless-client` | No terrain/visuals; used by the load test |
@@ -74,6 +81,7 @@ Smoke tests:
 ./tools/net_smoke_test.sh        # 2 clients, runs in CI
 ./tools/net_auth_test.sh         # correct + wrong password, runs in CI
 ./tools/net_oidc_test.sh         # synthetic RSA JWKS, encrypted OIDC auth, refresh retry, admin RPCs & restart persistence
+./tools/net_online_ops_test.sh   # Theatre Operations: Ready Room, rejects, runway slots, RTB refund vs air-gate abort & legacy parity
 ./tools/net_join_test.sh         # launcher Join: flat and globe server, no answer
 ./tools/net_admin_test.sh        # ban/whitelist reject + live kick/say/persistence
 ./tools/net_registry_test.sh     # HTTP/1.1 registry register, --scan-servers, DELETE & TTL
@@ -215,6 +223,43 @@ and zero central Iron Skies backend ([Spec 0125](specs/0125-oidc-core-server-and
   IP/CIDR, toggle `oidc-whitelist`, manage the allowlist, and (Owner only) promote/demote
   `Admin` moderators, persisted atomically via `OidcAccessStore` (`--access-file`). See
   [dedicated-server.md](dedicated-server.md) for Docker `/data` and Google/custom OIDC setup.
+
+## Online Theatre Operations & Ready Room ([ADR-0063](adr/0063-online-server-gameplay-content.md))
+
+Starting a dedicated server with `--operation <id-or-path>` (or `IRON_SKIES_OPERATION` in Docker)
+switches from the M0 free-flight sandbox into data-driven **Theatre Operations**
+([Spec 0127](specs/0127-online-theatre-operations-and-ready-room.md)), beginning with the shipped
+*Normandy Breakout (1944-06-20)* vertical slice (`game/assets/online_operations/normandy-breakout-1944.json`):
+
+- **Ready Room holding state & additive wire protocol (`OnlineNetProtocol.cs`):** Leaving
+  `NetProtocol.cs` (`1..29`) and `OidcNetProtocol.cs` (`42..45`) byte-identical, standalone
+  Channel 0 reliable packet IDs carry Theatre Operations state:
+  `TypeMissionBriefing` (**46**), `TypeFrontlineState` (**47**), `TypeObjectiveUpdate` (**48**),
+  `TypeSortieRequest` (**49**), `TypeSortieResult` (**50**), `TypeGciVector` (**51**, reserved
+  for [Spec 0128](specs/0128-online-living-ai-tasks-and-gci.md)), and `TypeRosterUpdate` (**52**,
+  never broadcasting raw player emails). Joining clients enter the Ready Room without spawning
+  mid-air and are exempted from the in-flight silence timeout while briefing.
+- **Briefing Map, airfield-tiered planesets & sortie configuration:** Inside the **Ready Room**
+  (`docs/media/ui/ready-room.png`), pilots pick a coalition (enforcing `--coalition-balance` and
+  `--side-switch-cooldown-s`), inspect the interactive AO Briefing Map, live Weather & Forecast
+  tab (`Now / +2h / +4h`), Objectives, and Roster, and configure an airfield (`Forward` / `Tactical`
+  / `Strategic`), spawnpoint (`Parking Apron`, `Runway`, or rear high-altitude `Air Gate` for
+  heavy bombers), stock-filtered aircraft & loadout, internal fuel (`30–100%`), and gun
+  convergence (`150–600 m`). Server-side `SpawnSlotManager` deconflicts pads and runway thresholds
+  on `RunwayGradeProfile`, and ground starts engage `GroundThrottleLatch` at idle.
+- **Static objectives, RTB `Finish Sortie` debrief & rotation:** Destroying strategic facilities,
+  airfields, bridges, and AAA drains coalition tickets in `OnlineMissionDirector` (`0 B/tick`),
+  with frontline/objective overlays shown on the in-flight Kneeboard (`M`, zero arcade HUD icons).
+  Choosing **Finish Sortie** in the multiplayer menu (`Esc`) — or crashing/bailing out — calls
+  `RemoveFlightPlayerKeepSession` to clear flight state without dropping ENet, opens the sortie
+  debrief overlay, and immediately restores scarce aircraft stock when stopped intact on a
+  friendly airfield (`outcome=Rtb`, `rtb_refund=True`); mid-air aborts do not refund stock.
+  Mission completion runs a 60 s debrief timer before rotating via `--operation-playlist` (or
+  resetting the current operation).
+- **Validation:** `python3 tools/check_online_operations.py` validates operation definitions
+  against shipped airfields, aircraft/loadouts, facilities, AAA sites, and weather presets;
+  `./tools/net_online_ops_test.sh 7861` verifies the full headless client↔server loop and legacy
+  free-flight parity.
 
 ## Operator administration, banlist and whitelist
 

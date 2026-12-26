@@ -1,0 +1,626 @@
+{
+  "version": 1,
+  "id": "normandy-breakout-1944",
+  "title": "Normandy Breakout",
+  "titleKey": "online.op.normandy_breakout.title",
+  "briefingKey": "online.op.normandy_breakout.briefing",
+  "theatre": "europe-1944",
+  "missionDate": "1944-06-20",
+  "utcStartHour": 9.5,
+  "durationSeconds": 10800,
+  "debriefSeconds": 60,
+  "aoBounds": {
+    "minLat": 48.6,
+    "maxLat": 51.4,
+    "minLon": -2.2,
+    "maxLon": 1.6
+  },
+  "weather": {
+    "preset": "06-normandy-overlord-front",
+    "semiDynamicSeed": 19440620,
+    "evolving": true
+  },
+  "coalitions": [
+    {
+      "id": "allies",
+      "displayName": "Allies",
+      "initialTickets": 1000,
+      "sectorGoal": 0
+    },
+    {
+      "id": "axis",
+      "displayName": "Axis",
+      "initialTickets": 1000,
+      "sectorGoal": 0
+    }
+  ],
+  "airfields": [
+    {
+      "airfieldId": "alg-a1-saint-pierre-du-mont",
+      "coalition": "allies",
+      "tier": "forward",
+      "spawnModes": ["apron", "runway"],
+      "airSpawnGate": null,
+      "planeset": [
+        {
+          "aircraftId": "p47d-25",
+          "allowedLoadouts": ["", "2x500lb+108gal", "10xHVAR", "2x1000lb+1x500lb", "1x108gal"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "spitfire-mk9",
+          "allowedLoadouts": ["", "1x500lb", "1x500lb+2x250lb", "1x45gal-slipper", "1x90gal-slipper"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "typhoon-1b",
+          "allowedLoadouts": ["", "2x500lb", "2x1000lb", "8xRP3", "2x45gal"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        }
+      ]
+    },
+    {
+      "airfieldId": "alg-a8-picauville",
+      "coalition": "allies",
+      "tier": "forward",
+      "spawnModes": ["apron", "runway"],
+      "airSpawnGate": null,
+      "planeset": [
+        {
+          "aircraftId": "p47d-25",
+          "allowedLoadouts": ["", "2x500lb+108gal", "10xHVAR", "2x1000lb+1x500lb", "1x108gal"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "spitfire-mk9",
+          "allowedLoadouts": ["", "1x500lb", "1x500lb+2x250lb", "1x45gal-slipper", "1x90gal-slipper"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "typhoon-1b",
+          "allowedLoadouts": ["", "2x500lb", "2x1000lb", "8xRP3", "2x45gal"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        }
+      ]
+    },
+    {
+      "airfieldId": "alg-b3-sainte-croix",
+      "coalition": "allies",
+      "tier": "forward",
+      "spawnModes": ["apron", "runway"],
+      "airSpawnGate": null,
+      "planeset": [
+        {
+          "aircraftId": "spitfire-mk9",
+          "allowedLoadouts": ["", "1x500lb", "1x500lb+2x250lb", "1x45gal-slipper", "1x90gal-slipper"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "typhoon-1b",
+          "allowedLoadouts": ["", "2x500lb", "2x1000lb", "8xRP3", "2x45gal"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "p47d-25",
+          "allowedLoadouts": ["", "2x500lb+108gal", "10xHVAR", "2x1000lb+1x500lb", "1x108gal"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        }
+      ]
+    },
+    {
+      "airfieldId": "gb-goodwood-aerodrome",
+      "coalition": "allies",
+      "tier": "tactical",
+      "spawnModes": ["apron", "runway"],
+      "airSpawnGate": null,
+      "planeset": [
+        {
+          "aircraftId": "p51d-25",
+          "allowedLoadouts": ["", "2x75gal", "2x108gal", "2x500lb", "2x1000lb", "6xHVAR"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "spitfire-mk9",
+          "allowedLoadouts": ["", "1x500lb", "1x500lb+2x250lb", "1x45gal-slipper", "1x90gal-slipper"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "typhoon-1b",
+          "allowedLoadouts": ["", "2x500lb", "2x1000lb", "8xRP3", "2x45gal"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "p38j",
+          "allowedLoadouts": ["", "2x150gal", "2x500lb", "2x1000lb", "10xHVAR"],
+          "maxStock": 6,
+          "replenishSeconds": 600
+        },
+        {
+          "aircraftId": "mosquito-fb6",
+          "allowedLoadouts": ["", "4x500lb-bay-and-wings", "8xRP3", "2x500lb-bay+2x45gal", "4x500lb-SAP"],
+          "maxStock": 6,
+          "replenishSeconds": 600
+        },
+        {
+          "aircraftId": "c47",
+          "allowedLoadouts": [],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        }
+      ]
+    },
+    {
+      "airfieldId": "gb-lasham-airfield",
+      "coalition": "allies",
+      "tier": "tactical",
+      "spawnModes": ["apron", "runway"],
+      "airSpawnGate": null,
+      "planeset": [
+        {
+          "aircraftId": "p51d-25",
+          "allowedLoadouts": ["", "2x75gal", "2x108gal", "2x500lb", "2x1000lb", "6xHVAR"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "p38j",
+          "allowedLoadouts": ["", "2x150gal", "2x500lb", "2x1000lb", "10xHVAR"],
+          "maxStock": 6,
+          "replenishSeconds": 600
+        },
+        {
+          "aircraftId": "mosquito-fb6",
+          "allowedLoadouts": ["", "4x500lb-bay-and-wings", "8xRP3", "2x500lb-bay+2x45gal", "4x500lb-SAP"],
+          "maxStock": 6,
+          "replenishSeconds": 600
+        },
+        {
+          "aircraftId": "a20g",
+          "allowedLoadouts": ["", "4x500lb-bay", "4x500lb+4x250lb"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "b25j",
+          "allowedLoadouts": ["", "6x500lb-bay", "3x1000lb-bay", "8x250lb-bay"],
+          "maxStock": 6,
+          "replenishSeconds": 600
+        },
+        {
+          "aircraftId": "b26b",
+          "allowedLoadouts": ["", "8x500lb-bay", "4x1000lb-bay", "2x2000lb-bay"],
+          "maxStock": 6,
+          "replenishSeconds": 600
+        },
+        {
+          "aircraftId": "c47",
+          "allowedLoadouts": [],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        }
+      ]
+    },
+    {
+      "airfieldId": "gb-raf-odiham",
+      "coalition": "allies",
+      "tier": "strategic",
+      "spawnModes": ["apron", "runway", "air_gate"],
+      "airSpawnGate": {
+        "lat": 50.25,
+        "lon": -0.75,
+        "altitudeM": 5000.0,
+        "headingDeg": 170.0,
+        "speedMs": 105.0
+      },
+      "planeset": [
+        {
+          "aircraftId": "b17g",
+          "allowedLoadouts": ["", "12x500lb", "20x250lb", "6x1000lb", "4x2000lb", "12x500lb-M76-inc", "6x1000lb-sap"],
+          "maxStock": 4,
+          "replenishSeconds": 900
+        },
+        {
+          "aircraftId": "b24j",
+          "allowedLoadouts": ["", "12x500lb", "20x250lb", "8x1000lb", "4x2000lb", "6x1000lb-sap"],
+          "maxStock": 4,
+          "replenishSeconds": 900
+        },
+        {
+          "aircraftId": "lancaster-b1",
+          "allowedLoadouts": ["", "cookie+12x500lb", "14x1000lb", "14x500lb", "24x250lb", "cookie+12xSBC-inc"],
+          "maxStock": 4,
+          "replenishSeconds": 900
+        },
+        {
+          "aircraftId": "halifax-b3",
+          "allowedLoadouts": ["", "12x500lb", "8x1000lb+4x500lb", "1x4000lb+6x500lb", "2x2000lb-hc+6x500lb"],
+          "maxStock": 4,
+          "replenishSeconds": 900
+        }
+      ]
+    },
+    {
+      "airfieldId": "caen-carpiquet",
+      "coalition": "axis",
+      "tier": "forward",
+      "spawnModes": ["apron", "runway"],
+      "airSpawnGate": null,
+      "planeset": [
+        {
+          "aircraftId": "bf109-g6",
+          "allowedLoadouts": ["", "1x300l-tank", "1xsc250", "4xsc50", "2xwgr21", "4xsd50"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "fw190-a8",
+          "allowedLoadouts": ["", "1x300l-tank", "1xsc250", "1xsc500", "2xwgr21", "1xpc500"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "ju87d",
+          "allowedLoadouts": ["", "sc-500", "sc-1000", "sc-250+4x-sc50", "sc-500+4x-sc50"],
+          "maxStock": 6,
+          "replenishSeconds": 600
+        }
+      ]
+    },
+    {
+      "airfieldId": "beaumont-le-roger",
+      "coalition": "axis",
+      "tier": "forward",
+      "spawnModes": ["apron", "runway"],
+      "airSpawnGate": null,
+      "planeset": [
+        {
+          "aircraftId": "bf109-g6",
+          "allowedLoadouts": ["", "1x300l-tank", "1xsc250", "4xsc50", "2xwgr21", "4xsd50"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "fw190-a8",
+          "allowedLoadouts": ["", "1x300l-tank", "1xsc250", "1xsc500", "2xwgr21", "1xpc500"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "ju87d",
+          "allowedLoadouts": ["", "sc-500", "sc-1000", "sc-250+4x-sc50", "sc-500+4x-sc50"],
+          "maxStock": 6,
+          "replenishSeconds": 600
+        }
+      ]
+    },
+    {
+      "airfieldId": "evreux-fauville",
+      "coalition": "axis",
+      "tier": "tactical",
+      "spawnModes": ["apron", "runway"],
+      "airSpawnGate": null,
+      "planeset": [
+        {
+          "aircraftId": "bf109-g6",
+          "allowedLoadouts": ["", "1x300l-tank", "1xsc250", "4xsc50", "2xwgr21", "4xsd50"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "fw190-a8",
+          "allowedLoadouts": ["", "1x300l-tank", "1xsc250", "1xsc500", "2xwgr21", "1xpc500"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "bf110-g4",
+          "allowedLoadouts": ["", "2x300l-tank", "2xsc250", "2xsc500", "4xwgr21"],
+          "maxStock": 6,
+          "replenishSeconds": 600
+        },
+        {
+          "aircraftId": "ju88-a4",
+          "allowedLoadouts": ["", "internal-sc50+2xsc250", "2xsc500", "2xsc1000", "4xpc500", "4xsd250", "4xab250", "2xsc1800"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "he111-h16",
+          "allowedLoadouts": ["", "8xsc250", "2xsc1000", "1xsc1000+1xsc500", "1xsc1800", "2xpc1000", "8xsd250"],
+          "maxStock": 6,
+          "replenishSeconds": 600
+        },
+        {
+          "aircraftId": "ju52-3m",
+          "allowedLoadouts": ["", "10xsc50"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        }
+      ]
+    },
+    {
+      "airfieldId": "fr-les-mureaux-airfield",
+      "coalition": "axis",
+      "tier": "strategic",
+      "spawnModes": ["apron", "runway", "air_gate"],
+      "airSpawnGate": {
+        "lat": 49.05,
+        "lon": 1.45,
+        "altitudeM": 4500.0,
+        "headingDeg": 285.0,
+        "speedMs": 105.0
+      },
+      "planeset": [
+        {
+          "aircraftId": "ju88-a4",
+          "allowedLoadouts": ["", "internal-sc50+2xsc250", "2xsc500", "2xsc1000", "4xpc500", "4xsd250", "4xab250", "2xsc1800"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "he111-h16",
+          "allowedLoadouts": ["", "8xsc250", "2xsc1000", "1xsc1000+1xsc500", "1xsc1800", "2xpc1000", "8xsd250"],
+          "maxStock": 6,
+          "replenishSeconds": 900
+        },
+        {
+          "aircraftId": "bf110-g4",
+          "allowedLoadouts": ["", "2x300l-tank", "2xsc250", "2xsc500", "4xwgr21"],
+          "maxStock": 6,
+          "replenishSeconds": 600
+        },
+        {
+          "aircraftId": "fw190-a8",
+          "allowedLoadouts": ["", "1x300l-tank", "1xsc250", "1xsc500", "2xwgr21", "1xpc500"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "ju52-3m",
+          "allowedLoadouts": ["", "10xsc50"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        }
+      ]
+    }
+  ],
+  "sectors": [
+    {
+      "id": "southern-england",
+      "name": "Southern England Staging",
+      "owner": "allies",
+      "contested": false,
+      "lat": 51.05,
+      "lon": -0.9,
+      "radiusKm": 45.0,
+      "airfieldIds": [
+        "gb-goodwood-aerodrome",
+        "gb-lasham-airfield",
+        "gb-raf-odiham"
+      ]
+    },
+    {
+      "id": "normandy-beachhead",
+      "name": "Normandy Beachhead",
+      "owner": "allies",
+      "contested": true,
+      "lat": 49.36,
+      "lon": -0.82,
+      "radiusKm": 32.0,
+      "airfieldIds": [
+        "alg-a1-saint-pierre-du-mont",
+        "alg-a8-picauville",
+        "alg-b3-sainte-croix"
+      ]
+    },
+    {
+      "id": "cotentin-cherbourg",
+      "name": "Cotentin & Cherbourg Fortress",
+      "owner": "axis",
+      "contested": true,
+      "lat": 49.62,
+      "lon": -1.6,
+      "radiusKm": 24.0,
+      "airfieldIds": []
+    },
+    {
+      "id": "caen-sector",
+      "name": "Caen & Orne Line",
+      "owner": "axis",
+      "contested": true,
+      "lat": 49.17,
+      "lon": -0.4,
+      "radiusKm": 26.0,
+      "airfieldIds": [
+        "caen-carpiquet"
+      ]
+    },
+    {
+      "id": "saint-lo-vire",
+      "name": "Saint-Lô & Vire Bocage",
+      "owner": "axis",
+      "contested": true,
+      "lat": 49.11,
+      "lon": -1.09,
+      "radiusKm": 28.0,
+      "airfieldIds": []
+    },
+    {
+      "id": "eure-seine-rear",
+      "name": "Eure & Seine Airfield Belt",
+      "owner": "axis",
+      "contested": false,
+      "lat": 49.06,
+      "lon": 1.05,
+      "radiusKm": 48.0,
+      "airfieldIds": [
+        "beaumont-le-roger",
+        "evreux-fauville",
+        "fr-les-mureaux-airfield"
+      ]
+    }
+  ],
+  "staticTargets": [
+    {
+      "id": "caen-pol",
+      "name": "Caen-Carpiquet POL Dump",
+      "kind": "strategic_facility",
+      "coalition": "axis",
+      "facilityId": 2001,
+      "aaaSiteId": 1004,
+      "lat": 49.1765,
+      "lon": -0.442,
+      "ticketValue": 120,
+      "sectorId": "caen-sector"
+    },
+    {
+      "id": "cherbourg-ammo",
+      "name": "Cherbourg Naval Ammunition Depot",
+      "kind": "strategic_facility",
+      "coalition": "axis",
+      "facilityId": 2002,
+      "aaaSiteId": 1005,
+      "lat": 49.649,
+      "lon": -1.611,
+      "ticketValue": 120,
+      "sectorId": "cotentin-cherbourg"
+    },
+    {
+      "id": "caen-orne-bridge",
+      "name": "Caen Orne River Crossing",
+      "kind": "bridge",
+      "coalition": "axis",
+      "facilityId": 0,
+      "aaaSiteId": 0,
+      "lat": 49.1778,
+      "lon": -0.3545,
+      "ticketValue": 90,
+      "sectorId": "caen-sector"
+    },
+    {
+      "id": "vire-saint-lo-bridge",
+      "name": "Saint-Lô Vire River Bridge",
+      "kind": "bridge",
+      "coalition": "axis",
+      "facilityId": 0,
+      "aaaSiteId": 0,
+      "lat": 49.1152,
+      "lon": -1.0978,
+      "ticketValue": 80,
+      "sectorId": "saint-lo-vire"
+    },
+    {
+      "id": "caen-carpiquet-hangars",
+      "name": "Caen-Carpiquet Airfield Hangars",
+      "kind": "airfield_infra",
+      "coalition": "axis",
+      "facilityId": 0,
+      "aaaSiteId": 1004,
+      "airfieldId": "caen-carpiquet",
+      "lat": 49.1733,
+      "lon": -0.45,
+      "ticketValue": 100,
+      "sectorId": "caen-sector"
+    },
+    {
+      "id": "evreux-fauville-infra",
+      "name": "Évreux-Fauville Airfield Revetments",
+      "kind": "airfield_infra",
+      "coalition": "axis",
+      "facilityId": 0,
+      "aaaSiteId": 0,
+      "airfieldId": "evreux-fauville",
+      "lat": 49.0286,
+      "lon": 1.2197,
+      "ticketValue": 100,
+      "sectorId": "eure-seine-rear"
+    },
+    {
+      "id": "omaha-gold-aaa",
+      "name": "Omaha/Gold Beachhead Mobile AAA",
+      "kind": "aaa_radar",
+      "coalition": "allies",
+      "facilityId": 0,
+      "aaaSiteId": 1012,
+      "lat": 49.369,
+      "lon": -0.871,
+      "ticketValue": 120,
+      "sectorId": "normandy-beachhead"
+    },
+    {
+      "id": "pegasus-orne-bridge",
+      "name": "Bénouville / Orne Canal Bridges",
+      "kind": "bridge",
+      "coalition": "allies",
+      "facilityId": 0,
+      "aaaSiteId": 0,
+      "lat": 49.2199,
+      "lon": -0.2742,
+      "ticketValue": 100,
+      "sectorId": "normandy-beachhead"
+    },
+    {
+      "id": "vire-carentan-bridge",
+      "name": "Carentan / Vire Canal Crossing",
+      "kind": "bridge",
+      "coalition": "allies",
+      "facilityId": 0,
+      "aaaSiteId": 0,
+      "lat": 49.3105,
+      "lon": -1.236,
+      "ticketValue": 90,
+      "sectorId": "normandy-beachhead"
+    },
+    {
+      "id": "alg-a1-infra",
+      "name": "ALG A-1 Saint-Pierre-du-Mont Dispersals",
+      "kind": "airfield_infra",
+      "coalition": "allies",
+      "facilityId": 0,
+      "aaaSiteId": 1012,
+      "airfieldId": "alg-a1-saint-pierre-du-mont",
+      "lat": 49.3911,
+      "lon": -0.9472,
+      "ticketValue": 100,
+      "sectorId": "normandy-beachhead"
+    },
+    {
+      "id": "alg-b3-infra",
+      "name": "ALG B.3 Sainte-Croix-sur-Mer Dispersals",
+      "kind": "airfield_infra",
+      "coalition": "allies",
+      "facilityId": 0,
+      "aaaSiteId": 0,
+      "airfieldId": "alg-b3-sainte-croix",
+      "lat": 49.3189,
+      "lon": -0.5183,
+      "ticketValue": 100,
+      "sectorId": "normandy-beachhead"
+    },
+    {
+      "id": "goodwood-infra",
+      "name": "Goodwood Aerodrome Dispersals",
+      "kind": "airfield_infra",
+      "coalition": "allies",
+      "facilityId": 0,
+      "aaaSiteId": 0,
+      "airfieldId": "gb-goodwood-aerodrome",
+      "lat": 50.8598,
+      "lon": -0.7601,
+      "ticketValue": 100,
+      "sectorId": "southern-england"
+    }
+  ]
+}

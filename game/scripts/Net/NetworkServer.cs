@@ -8,6 +8,7 @@ using IronSkies.FlightModel.Atmosphere;
 using IronSkies.FlightModel.Combat;
 using IronSkies.FlightModel.Math;
 using IronSkies.FlightModel.Net;
+using IronSkies.FlightModel.Online;
 using IronSkies.FlightModel.World;
 using IronSkies.Game.World;
 
@@ -237,7 +238,7 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
         _weatherSeed = weatherSeed;
         _passwordHash = string.IsNullOrEmpty(password) ? null : NetAuth.HashPassword(password);
         _accessControl = accessControl ?? new NetAccessControl();
-        if (!InitOidc()) { return; }
+        if (!InitOidc() || !InitOnlineOps()) { return; }
 
         var peer = new ENetMultiplayerPeer();
         // Never pass maxChannels: Godot 4.7.2 hands it to ENet as the incoming bandwidth (bytes/s), and
@@ -267,7 +268,7 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
                  + (IsGlobe ? $"; WGS84 globe v{GlobeNetProtocol.Version}" : ""));
 
         var beacon = new ServerBeacon(
-            name, port, () => _players.Count, discoveryPort, _passwordHash is not null);
+            name, port, () => TotalConnectedPlayerCount, discoveryPort, _passwordHash is not null);
         AddChild(beacon);
         beacon.Start();
 
@@ -279,7 +280,7 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
         if (registryConfig is not null)
         {
             _registryReporter = new ServerRegistryReporter(registryConfig);
-            _registryReporter.Start(); } InitLivingWorld();
+            _registryReporter.Start(); } InitLivingWorld(); StartOnlineOpsSession();
     }
 
     public override void _ExitTree()
@@ -311,6 +312,7 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
 
         DrainAdminCommands();
         TickOidc(delta);
+        TickOnlineOps(delta);
 
         double now = Time.GetTicksMsec() / 1000.0;
         var rejected = new List<long>();
@@ -431,7 +433,7 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
             return;
         }
 
-        if (_players.Count + _pending.Count >= MaxPlayers)
+        if (TotalConnectedPlayerCount + _pending.Count >= MaxPlayers)
         {
             GD.Print($"Rejecting peer {peerId}: server full");
             _multiplayer.DisconnectPeer((int)peerId);
@@ -471,22 +473,6 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
         _disconnectAt[peerId] = Time.GetTicksMsec() / 1000.0 + 0.3;
     }
 
-    public IReadOnlyList<ConnectedPeerInfo> GetConnectedPeers()
-    {
-        var list = new List<ConnectedPeerInfo>(_players.Count);
-        foreach ((long peerId, ServerPlayer player) in _players)
-        {
-            list.Add(new ConnectedPeerInfo(
-                peerId,
-                player.Id,
-                player.Callsign,
-                player.RemoteIp,
-                player.Definition.Id));
-        }
-
-        return list;
-    }
-
     public bool KickPeer(long peerId, string reason)
     {
         string cleanReason = string.IsNullOrWhiteSpace(reason) ? "Kicked by administrator" : reason.Trim();
@@ -501,6 +487,7 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
             GD.Print($"[admin] {verb} peer {peerId} (player={player.Id}, callsign='{callsignLabel}', ip={ipLabel}): {cleanReason}");
             SendRejectNoticeAndScheduleDisconnect(peerId, failCode, $"{verb}: {cleanReason}");
             RemovePeer(peerId);
+            OnOnlineOpsPeerDisconnected(peerId);
             if (_players.Count > 0)
             {
                 Broadcast();
@@ -521,78 +508,8 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
             return true;
         }
 
+        if (TryKickOnlineOpsLobbyPeer(peerId, cleanReason)) return true;
         return false;
-    }
-
-    public void BroadcastNotice(string message)
-    {
-        if (string.IsNullOrWhiteSpace(message))
-        {
-            return;
-        }
-
-        byte[] packet = NetProtocol.EncodeServerNotice(message);
-        foreach (long peerId in _players.Keys)
-        {
-            _multiplayer.SendBytes(
-                packet, (int)peerId, MultiplayerPeer.TransferModeEnum.Reliable, 0);
-        }
-
-        GD.Print($"[server-say] {message.Trim()}");
-    }
-
-    private void StartAdminConsoleReader()
-    {
-        if (_adminConsoleThread is not null)
-        {
-            return;
-        }
-
-        _adminConsoleCts = new CancellationTokenSource();
-        CancellationToken ct = _adminConsoleCts.Token;
-        _adminConsoleThread = new Thread(() =>
-        {
-            while (!ct.IsCancellationRequested)
-            {
-                string? line;
-                try
-                {
-                    line = Console.In.ReadLine();
-                }
-                catch
-                {
-                    break;
-                }
-
-                if (line is null)
-                {
-                    // Stdin reached EOF (e.g. closed pipe / headless runner); exit cleanly.
-                    break;
-                }
-
-                if (!string.IsNullOrWhiteSpace(line))
-                {
-                    _adminCommandQueue.Enqueue(line);
-                }
-            }
-        })
-        {
-            IsBackground = true,
-            Name = "IronSkies-AdminConsole",
-        };
-        _adminConsoleThread.Start();
-        GD.Print("[admin] Admin console enabled (reading non-blocking commands from stdin)");
-    }
-
-    private void DrainAdminCommands()
-    {
-        while (_adminCommandQueue.TryDequeue(out string? commandLine))
-        {
-            AdminCommandResult result = ServerAdminCommands.Execute(commandLine, this);
-            GD.Print($"[admin] {result.Output}");
-        }
-
-        _registryReporter?.UpdateState(_players.Count, EffectiveWhitelistEnabled);
     }
 
     /// <summary>
@@ -788,12 +705,12 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
         string callsignTag = string.IsNullOrEmpty(callsign) ? "" : $", callsign='{callsign}'";
         GD.Print($"Player {playerId} joined (peer {peerId}, {definition.DisplayName}{callsignTag}); " +
                  $"{_players.Count} online");
-        _registryReporter?.UpdateState(_players.Count, EffectiveWhitelistEnabled);
+        _registryReporter?.UpdateState(TotalConnectedPlayerCount, EffectiveWhitelistEnabled);
         OnOidcPlayerJoined(peerId);
         Broadcast();
     }
 
-    private bool RemovePeer(long peerId, out ServerPlayer? removed)
+    private bool RemovePeer(long peerId, out ServerPlayer? removed, bool preserveOidcSession = false)
     {
         if (!_players.Remove(peerId, out removed))
         {
@@ -804,8 +721,8 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
         OnServerPlayerCrewRemoved(removed.Id);
         _relevanceScheduler.ResetPeer(removed.Id);
         _destructionScheduler.RemovePeer(peerId);
-        OnOidcPeerRemoved(peerId);
-        _registryReporter?.UpdateState(_players.Count, EffectiveWhitelistEnabled);
+        if (!preserveOidcSession) OnOidcPeerRemoved(peerId);
+        _registryReporter?.UpdateState(TotalConnectedPlayerCount, EffectiveWhitelistEnabled);
         if (_persistence is not null && _playerSorties.Remove(peerId, out ulong sortieId))
         {
             _persistence.RecordSortie(new SortieRecord
@@ -842,7 +759,7 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
         _disconnectAt.Remove(peerId);
         CleanupOidcPending(peerId);
 
-        OnPeerDisconnectedLivingWorld(peerId); if (!RemovePeer(peerId, out ServerPlayer? player) || player is null)
+        OnPeerDisconnectedLivingWorld(peerId); OnOnlineOpsPeerDisconnected(peerId); if (!RemovePeer(peerId, out ServerPlayer? player) || player is null)
         {
             CleanupOidcPeer(peerId);
             return;
@@ -870,6 +787,7 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
         }
 
         _pending.Remove(peerId);
+        if (TryEnterOnlineOpsReadyRoom(peerId, pending)) return;
         AddPlayer(peerId, pending.AircraftType, pending.Callsign, pending.RemoteIp);
     }
 
@@ -948,8 +866,10 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
             return;
         }
 
+        if (TryHandleOnlineOpsPacket(peerId, packet)) return;
         if (!_players.TryGetValue(peerId, out ServerPlayer? player))
         {
+            if (IsOnlineOpsLobbyPeer(peerId)) HandleOnlineOpsLobbyAuxPacket(peerId, packet);
             return;
         }
 
@@ -1211,6 +1131,7 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
 
             if (!victim.Sim.State.IsFinite)
             {
+                if (IsOnlineOpsActive) { GD.PushWarning($"Player {victim.Id} state diverged; returning to Ready Room"); QueueOnlineOpsPlayerLost(victim, SortieOutcomeKind.Crashed); continue; }
                 GD.PushWarning($"Player {victim.Id} state diverged; respawning");
                 Respawn(victim);
             }
@@ -1231,12 +1152,13 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
             if (victim.Sim.Destroyed)
             {
                 victim.DeadSeconds += dt;
-                if (victim.DeadSeconds > 5.0)
-                {
-                    Respawn(victim);
-                }
+                if (IsOnlineOpsActive) OnOnlineOpsPlayerDestroyedTick(victim);
+                else if (victim.DeadSeconds > 5.0) Respawn(victim);
             }
         }
+
+        FlushOnlineOpsLostPlayers();
+        TickOnlineOpsFlightPositions();
 
         _tick++;
         Broadcast();
@@ -1462,7 +1384,8 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
         }
 
         var wire = NetStructureDetonation.FromEvent(in det, IsGlobe);
-        _destructionScheduler.BroadcastDetonation(in wire, localE, localN, SendDestructionPacket); ForwardLivingWorldDetonation(in det);
+        long ownerPeerId = FindPeerIdForPlayer(owner.Id);
+        _destructionScheduler.BroadcastDetonation(in wire, localE, localN, SendDestructionPacket); ForwardLivingWorldDetonation(in det, ownerPeerId); OnOnlineOpsDetonation(ownerPeerId, in det, localE, localN);
 
         if (DestructionNetTest)
         {

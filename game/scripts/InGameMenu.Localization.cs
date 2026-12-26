@@ -242,6 +242,10 @@ public sealed partial class InGameMenu : CanvasLayer
             {
                 _mapEditorButton.Text = LocalizationService.Tr("pause.map_editor");
             }
+            if (_finishSortieButton is not null)
+            {
+                _finishSortieButton.Text = LocalizationService.Tr("pause.finish_sortie");
+            }
             if (_serverAdminButton is not null)
             {
                 _serverAdminButton.Text = LocalizationService.Tr("admin.menu_button");

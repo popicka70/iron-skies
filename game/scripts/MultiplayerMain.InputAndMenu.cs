@@ -35,6 +35,7 @@ public sealed partial class MultiplayerMain : Node3D
         _inGameMenu.Continued += OnInGameMenuContinued;
         _inGameMenu.SettingsChanged += OnInGameSettingsChanged;
         _inGameMenu.AdminCommandRequested += OnInGameAdminCommandRequested;
+        _inGameMenu.FinishSortieRequested += OnInGameFinishSortieRequested;
     }
 
     private void EnsureClientAdminEventsWired()
@@ -508,6 +509,7 @@ public sealed partial class MultiplayerMain : Node3D
         }
 
         _prevDebugHudTextKey = debugHudTextKey;
+        ReadMpKneeboardControls();
 
         double cameraYaw = HotasInput.IsAxisAvailable(HotasAxis.CameraYaw)
             ? HotasInput.GetAxis(HotasAxis.CameraYaw) : 0.0;
@@ -565,6 +567,11 @@ public sealed partial class MultiplayerMain : Node3D
             }
 
             GetViewport().SetInputAsHandled();
+            return;
+        }
+
+        if (IsOnlineOpsUiOpen())
+        {
             return;
         }
 

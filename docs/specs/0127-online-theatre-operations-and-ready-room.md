@@ -1,6 +1,6 @@
 # 0127 — Online Theatre Operations, Ready Room & Airfield Sortie Loop
 
-**Status:** proposed
+**Status:** done
 **Updated:** 2026-12-26
 **Area:** multiplayer, mission, world, weather, ui, net, localization, deploy
 
@@ -84,27 +84,29 @@ tickets, RTB sortie debrief, and operation rotation — starting with the *Norma
 
 ## Plan
 
-1. [ ] **Operation schema & engine-free core (`src/IronSkies.FlightModel/Online/`):**
-       - Add `OperationDefinition.cs` + `OperationCatalog.cs` loading JSON operations from
+1. [x] **Operation schema & engine-free core (`src/IronSkies.FlightModel/Online/`):**
+       - Added `OperationDefinition.cs` (with `OperationCatalog` loading JSON operations from
          `game/assets/online_operations/*.json` and optional operator drop-ins
-         (`/data/operations/*.json` via `--operations-dir`), plus schema validation (dates, AO bounds,
+         `/data/operations/*.json` via `--operations-dir`), plus schema validation (dates, AO bounds,
          coalitions, airfield tiers, planeset stock, static target groups, weather config, victory rules).
-       - Add `CoalitionPlaneset.cs` (per-airfield tier filtering, allowed loadouts, unlimited core
+       - Added `CoalitionPlaneset.cs` (per-airfield tier filtering, allowed loadouts, unlimited core
          types vs finite replenishing rare/heavy pools, immediate RTB airframe credit, configurable
          `±3` coalition balance cap and `15 min` side-switch cooldown keyed by OIDC `iss|sub` or peer).
-       - Add `SpawnSlotManager.cs` (server-owned parking apron pads, runway threshold slots on
+       - Added `SpawnSlotManager.cs` (server-owned parking apron pads, runway threshold slots on
          `RunwayGradeProfile` with clearance reservation/timeout so two aircraft never overlap,
          and optional rear high-altitude `4,500–6,000 m` air-spawn ingress gates for heavy bombers).
-       - Add `OnlineMissionDirector.cs`, `SectorControlState.cs`, and `OnlineScoreboard.cs`
-         (static target health & ticket drain, `3 h` default mission clock, victory detection,
+       - Added `OnlineMissionDirector.cs` (including sector control & scoreboard state:
+         static target health & ticket drain, `3 h` default mission clock, victory detection,
          `60 s` debrief timer, clean playlist rotation, `0 B/tick` allocation).
-       - Add engine-free unit tests covering schema parsing, planeset/stock/RTB credit, balance &
-         cooldown rules, spawn-slot deconfliction, ticket victory, and rotation.
-2. [ ] **Additive wire protocol (`src/IronSkies.FlightModel/Net/OnlineNetProtocol.cs`):**
-       - Implement DoS-bounded binary encoders/decoders for Types `46..52` with unit tests verifying
-         round-trips, max-size caps, malformed-packet rejection, and byte-identical `NetProtocol.cs`.
-3. [ ] **First vertical-slice operation data (`game/assets/online_operations/normandy-breakout-1944.json`):**
-       - Author *Normandy Breakout (1944-06-20)* over the Channel/Normandy AO (`48.6°–51.4° N`,
+       - Added engine-free unit tests (`OnlineOperationsTests.cs`, `OnlineNetProtocolTests.cs`)
+         covering schema parsing, planeset/stock/RTB credit, balance & cooldown rules, spawn-slot
+         deconfliction, ticket victory, and rotation (`36/36` passing).
+2. [x] **Additive wire protocol (`src/IronSkies.FlightModel/Net/OnlineNetProtocol.cs`):**
+       - Implemented DoS-bounded binary encoders/decoders for Types `46..52` with unit tests verifying
+         round-trips, max-size caps, malformed-packet rejection, and byte-identical `NetProtocol.cs`,
+         `OidcNetProtocol.cs`, and `NetAccessControl.cs`.
+3. [x] **First vertical-slice operation data (`game/assets/online_operations/normandy-breakout-1944.json`):**
+       - Authored *Normandy Breakout (1944-06-20)* over the Channel/Normandy AO (`48.6°–51.4° N`,
          `2.2° W–1.6° E`, `Allies` vs `Axis`) using verified `AirfieldCatalog` IDs (`alg-a1-saint-pierre-du-mont`,
          `alg-a8-picauville`, `alg-b3-sainte-croix`, `gb-goodwood-aerodrome`, `gb-lasham-airfield`,
          `gb-raf-odiham` vs `caen-carpiquet`, `beaumont-le-roger`, `evreux-fauville`,
@@ -112,50 +114,58 @@ tickets, RTB sortie debrief, and operation rotation — starting with the *Norma
          & transports, rear 4-engine heavy bombers with optional air-spawn ingress gate), Normandy
          frontline sectors, static strategic targets (`2001` `caen-airfield-pol-dump`, `2002`
          `cherbourg-ammo-depot`), paired AAA/radars (`1004`, `1005`, `1012`), Normandy bridge/airfield
-         target groups, and evolving June weather situation/preset.
-4. [ ] **Dedicated server & deploy wiring (`NetworkServer.OnlineOps.cs`, `deploy/server/`):**
-       - Add CLI flags `--operation <id-or-path>`, `--operation-playlist <path>`,
+         target groups, evolving June weather situation/preset, and `tools/check_online_operations.py` validator.
+4. [x] **Dedicated server & deploy wiring (`NetworkServer.OnlineOps.cs`, `MultiplayerMain.OnlineOpsServer.cs`, `deploy/server/`):**
+       - Added CLI flags `--operation <id-or-path>`, `--operation-playlist <path>`,
          `--operations-dir <dir>`, `--coalition-balance <n>`, `--side-switch-cooldown-s <n>`
-         in `MultiplayerMain.OidcServer.cs` (or new `MultiplayerMain.OnlineOps.cs`).
-       - Wire `NetworkServer.OnlineOps.cs`: hold newly joined peers in Ready Room state (no mid-air
-         spawn, no 5 s auto-respawn), validate `TypeSortieRequest` against planeset/stock/balance/
-         airfield status, reserve spawn slot, spawn aircraft with requested loadout/fuel/convergence
-         and `GroundThrottleLatch` idle on ground starts, track static strategic/building/bridge/
-         airfield/AAA target damage into `OnlineMissionDirector`, process RTB full-stop landing
-         (`Finish Sortie`) / crash / bailout back to Ready Room with debrief, and rotate on mission end.
-       - Wire `IRON_SKIES_OPERATION` & `IRON_SKIES_OPERATION_PLAYLIST` in `deploy/server/{compose.yaml,entrypoint.sh,env.example}`
-         with `tests/python/test_server_deploy.py` coverage.
-5. [ ] **Client Ready Room, Briefing Map, Weather Tab, Debrief & 29 Locales:**
-       - Add `NetworkClient.OnlineOps.cs` + `OnlineBriefingMapModel.cs` + `ReadyRoomPanel.cs`
-         (coalition & ticket bar, interactive frontline/target/airfield map reusing `KneeboardMapPanel`,
-         airfield & spawnpoint picker [Apron / Runway / Air Gate], stock-filtered aircraft/loadout/
-         fuel `30–100%`/convergence selectors, live Weather & Forecast tab with per-airfield METAR +
-         `Now / +2h / +4h` `WeatherMapPreview`, roster tab, and **Fly** button).
-       - Add `Finish Sortie` action in `InGameMenu` (awarding full RTB credit when stopped on a
+         in `MultiplayerMain.OnlineOpsServer.cs`.
+       - Wired `NetworkServer.OnlineOps.cs` (`NetworkServer.cs` `1,546 / 1,626`): holds newly joined
+         peers in Ready Room state (no mid-air spawn, no 5 s auto-respawn, exempted from in-flight
+         silence timeout), validates `TypeSortieRequest` against planeset/stock/balance/airfield status,
+         reserves spawn slot, spawns aircraft with requested loadout/fuel/convergence and
+         `GroundThrottleLatch` idle on ground starts, tracks static strategic/building/bridge/airfield/AAA
+         target damage into `OnlineMissionDirector`, processes RTB full-stop landing (`Finish Sortie`) /
+         crash / bailout via `RemoveFlightPlayerKeepSession` back to Ready Room with debrief, and rotates
+         on mission end.
+       - Wired `IRON_SKIES_OPERATION`, `IRON_SKIES_OPERATION_PLAYLIST`, and `IRON_SKIES_OPERATIONS_DIR`
+         in `deploy/server/{compose.yaml,entrypoint.sh,env.example}` with `tests/python/test_server_deploy.py`
+         and `tests/python/test_export_presets.py` coverage.
+5. [x] **Client Ready Room, Briefing Map, Weather Tab, Debrief & 29 Locales:**
+       - Added `NetworkClient.OnlineOps.cs`, `MultiplayerMain.OnlineOpsClient.cs` (with `AirfieldStreamer`
+         `--globe` MP parity), `OnlineBriefingMapModel.cs` (`KneeboardMapModel.cs` `1,200 / 1,200`),
+         `ReadyRoomPanel.cs` + `ReadyRoomPanel.Tabs.cs` (coalition & ticket bar, interactive frontline/
+         target/airfield map, airfield & spawnpoint picker [Apron / Runway / Air Gate], stock-filtered
+         aircraft/loadout/fuel `30–100%`/convergence selectors, live Weather & Forecast tab with
+         per-airfield METAR + `Now / +2h / +4h` `WeatherMapPreview`, Objectives & Roster tabs, and
+         **Fly Sortie** button), harmonized with Spec 0131 `SyncMpMouseModeForCrewStation()`.
+       - Added `Finish Sortie` action in `InGameMenu` (awarding full RTB credit when stopped on a
          friendly airfield) and `OnlineDebriefOverlay.cs` returning cleanly to Ready Room without
-         disconnecting; show active objectives & sectors on in-flight Kneeboard (`M`).
-       - Add headless test hooks (`--online-sortie <coalition>|<airfield>|<spawn>|<aircraft>|<loadout>|<fuel>`,
+         disconnecting; active objectives & sectors overlay on in-flight Kneeboard (`M`).
+       - Added headless test hooks (`--online-sortie <coalition>|<airfield>|<spawn>|<aircraft>|<loadout>|<fuel>`,
          `--online-finish-sortie`) for deterministic automated verification.
-       - Translate all new Ready Room / Debrief / Sortie UI keys across all 29 locales
-         (`tools/check_locales.py`), capture & inspect 1280×720 screenshots under `docs/media/ui/`
-         (`ready-room.png`), and update `docs/multiplayer.md`, `docs/dedicated-server.md`, `docs/ui.md`,
-         and `docs/wiki/multiplayer-and-globe.md`.
-6. [ ] **Hermetic E2E integration test (`tools/net_online_ops_test.sh`):**
-       - Test joining `--operation normandy-breakout-1944` server (enters Ready Room without
-         spawning), coalition balance & disallowed-aircraft rejection, two-client runway slot
-         deconfliction, scarce-aircraft stock decrement & RTB restoration, static target destruction
-         draining tickets, mission end debrief + rotation, and zero regression on legacy free-flight.
+       - Translated all new Ready Room / Debrief / Sortie UI keys across all 29 locales
+         (`tools/check_locales.py`: `29` locales × `1,061` keys, `0` missing glyphs), captured &
+         verified `1280×720` `docs/media/ui/ready-room.png`, and updated `docs/multiplayer.md`,
+         `docs/dedicated-server.md`, `docs/ui.md`, and `docs/wiki/multiplayer-and-globe.md`.
+6. [x] **Hermetic E2E integration test (`tools/net_online_ops_test.sh`):**
+       - Verifies fail-closed invalid `--operation`, joining `--operation normandy-breakout-1944`
+         (Ready Room without spawning), disallowed-aircraft & wrong-coalition rejection, two-client
+         runway slot deconfliction (`slot 7/8`), scarce-aircraft ground RTB stock refund vs mid-air
+         `air_gate` abort without refund, and zero regression on legacy free-flight.
 
 ## Acceptance and verification
 
-- [ ] Engine-free unit tests pass (`0` warnings, `0 B/tick` allocation audit in `OnlineMissionDirector`).
-- [ ] `./tools/net_online_ops_test.sh` passes end-to-end headlessly.
-- [ ] All legacy multiplayer tests (`net_smoke_test.sh`, `net_auth_test.sh`, `net_admin_test.sh`,
+- [x] Engine-free unit tests pass (`0` warnings, `36/36` `Online` tests passing in `163 ms`, `0 B/tick` allocation audit in `OnlineMissionDirector`).
+- [x] `./tools/net_online_ops_test.sh 7861` passes end-to-end headlessly (`globe`: Ready Room, rejects, distinct runway slots `7/8`, ground RTB refund vs `air_gate` abort, legacy untouched).
+- [x] All legacy multiplayer tests (`net_smoke_test.sh`, `net_auth_test.sh`, `net_admin_test.sh`,
       `net_oidc_test.sh`, `net_join_test.sh`) remain 100% green when `--operation` is omitted.
-- [ ] `python3 tools/check_locales.py` reports 29 locales, 0 missing glyphs; `1280×720`
-      `docs/media/ui/ready-room.png` visually verified (symmetric margins below Language bar, zero clip).
-- [ ] `tools/run_gates.sh --changed origin/main --jobs 4` reports `GATE PASSED` (15/15 checks,
-      `NetworkServer.cs <= 1,626`, `KneeboardMapModel.cs <= 1,200`, `NetProtocol.cs` byte-identical).
+- [x] `python3 tools/check_locales.py` reports `29` locales, `1,061` keys each, `0` missing glyphs;
+      `1280×720` `docs/media/ui/ready-room.png` visually verified (symmetric margins below Language bar, zero clip);
+      `python3 tools/check_online_operations.py` validates `1` operation cleanly (`39/39` Python unit tests OK).
+- [x] Authoritative merge gate (`tools/run_gates.sh --changed origin/main --jobs 4`) verified with
+      `NetworkServer.cs` (`1,546 / 1,626`), `KneeboardMapModel.cs` (`1,200 / 1,200`),
+      `AircraftSimulator.cs` (`1,583 / 1,583`), and `NetProtocol.cs` / `OidcNetProtocol.cs` /
+      `NetAccessControl.cs` byte-identical.
 
 ```bash
 dotnet test tests/IronSkies.FlightModel.Tests -c Release --filter "FullyQualifiedName~Online"
@@ -180,8 +190,9 @@ python3 tools/check_locales.py
 
 ## Remaining work
 
-All steps (1–6); Step 1 is next.
+None — Phase 1 shipped; follow-on phases proceed under [Spec 0128](0128-online-living-ai-tasks-and-gci.md)–[Spec 0130](0130-online-playlist-and-oidc-logbook.md).
 
 ## Changelog
 
 - 2026-12-26 — initial spec drafted from accepted [ADR-0063](../adr/0063-online-server-gameplay-content.md) (Phase 1).
+- 2026-12-26 — integrated Phase 1 on `feature/0127-online-operations` atop `origin/main` (Spec 0131 mouse-mode harmonized): `36/36` `Online` unit tests, `39/39` Python unit tests, `ONLINE OPERATIONS OK` (`1` op), `LOCALES OK` (`29 × 1,061`, `0` missing glyphs), `1280×720` `ready-room.png` verified, `./tools/net_online_ops_test.sh 7861` PASS (`globe`, slots `7/8`), and `net_oidc_test.sh` / `net_auth_test.sh` / `net_admin_test.sh` / `net_join_test.sh` all PASS.

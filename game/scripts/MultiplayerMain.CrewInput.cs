@@ -205,6 +205,7 @@ public sealed partial class MultiplayerMain : Node3D
     {
         if (_serverMode || _headlessClient || _scriptedNetInput
             || _inGameMenu is { IsOpen: true }
+            || IsOnlineOpsUiOpen()
             || _mpCrewManifest is null)
         {
             return false;
@@ -317,7 +318,7 @@ public sealed partial class MultiplayerMain : Node3D
             return;
         }
 
-        bool uiModalOpen = GetTree().Paused || (_inGameMenu is { IsOpen: true });
+        bool uiModalOpen = GetTree().Paused || (_inGameMenu is { IsOpen: true }) || IsOnlineOpsUiOpen();
         bool capture = _mpCrewControl.ShouldCaptureMouse(
             CurrentMpCrewStationRole(),
             uiModalOpen,
