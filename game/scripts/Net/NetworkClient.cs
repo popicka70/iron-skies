@@ -69,18 +69,31 @@ public sealed partial class NetworkClient : Node
         Address = address;
         Port = port;
         _password = password ?? string.Empty;
-        _callsign = NetAccessControl.TryNormalizeCallsign(callsign, out string normalizedCallsign)
+        string? effectiveCallsign = !string.IsNullOrWhiteSpace(callsign) ? callsign : GameSettings.PlayerCallsign;
+        _callsign = NetAccessControl.TryNormalizeCallsign(effectiveCallsign, out string normalizedCallsign)
             ? normalizedCallsign
             : string.Empty;
         _aircraftType = aircraftType;
+        InitOidcForStart(callsign);
 
+        if (!AttachFreshPeerConnection())
+        {
+            return;
+        }
+
+        GD.Print($"Connecting to {address}:{port} ...");
+    }
+
+    private bool AttachFreshPeerConnection()
+    {
+        DetachMultiplayerSignals();
         var peer = new ENetMultiplayerPeer();
-        Error error = peer.CreateClient(address, port, LivingWorldChannelCount);
+        Error error = peer.CreateClient(Address, Port, LivingWorldChannelCount);
         if (error != Error.Ok)
         {
             Failed = true;
-            GD.PushError($"Could not connect to {address}:{port}: {error}");
-            return;
+            GD.PushError($"Could not connect to {Address}:{Port}: {error}");
+            return false;
         }
 
         Multiplayer.MultiplayerPeer = peer;
@@ -89,8 +102,20 @@ public sealed partial class NetworkClient : Node
         _multiplayer.ConnectionFailed += OnConnectionFailed;
         _multiplayer.ServerDisconnected += OnServerDisconnected;
         _multiplayer.PeerPacket += OnPeerPacket;
+        return true;
+    }
 
-        GD.Print($"Connecting to {address}:{port} ...");
+    private void DetachMultiplayerSignals()
+    {
+        if (_multiplayer is null)
+        {
+            return;
+        }
+
+        _multiplayer.ConnectedToServer -= OnConnected;
+        _multiplayer.ConnectionFailed -= OnConnectionFailed;
+        _multiplayer.ServerDisconnected -= OnServerDisconnected;
+        _multiplayer.PeerPacket -= OnPeerPacket;
     }
 
     public override void _ExitTree()
@@ -100,9 +125,11 @@ public sealed partial class NetworkClient : Node
 
     public void Disconnect()
     {
+        CancelOidcOperations();
         Connected = false;
         Joined = false;
         _authFailed = true; // The caller shows the reason; do not report a wrong password over it.
+        DetachMultiplayerSignals();
         Multiplayer.MultiplayerPeer?.Close();
     }
 
@@ -218,6 +245,11 @@ public sealed partial class NetworkClient : Node
     private void OnServerDisconnected()
     {
         Connected = false;
+        if (_oidcSuppressDisconnectError || _oidcRefreshInFlight)
+        {
+            return;
+        }
+
         if (Joined)
         {
             Joined = false;
@@ -254,6 +286,11 @@ public sealed partial class NetworkClient : Node
 
             case NetProtocol.TypeAuthFailed when NetProtocol.TryDecodeAuthFailed(
                 packet, out byte reason):
+                if (TryHandleOidcAuthFailed(reason))
+                {
+                    break;
+                }
+
                 Failed = true;
                 _authFailed = true;
                 string message = reason switch
@@ -343,7 +380,10 @@ public sealed partial class NetworkClient : Node
                 break;
 
             default:
-                DispatchLivingWorldPacket(packet);
+                if (!DispatchOidcPacket(packet))
+                {
+                    DispatchLivingWorldPacket(packet);
+                }
                 break;
         }
     }

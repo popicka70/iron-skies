@@ -22,20 +22,20 @@ public sealed partial class Launcher : Control
     {
         _onlineOverlay = BuildOverlay();
         var panel = (PanelContainer)_onlineOverlay.GetChild(1);
-        panel.OffsetLeft = -380.0f;
-        panel.OffsetRight = 380.0f;
-        panel.OffsetTop = -280.0f;
-        panel.OffsetBottom = 315.0f;
+        panel.OffsetLeft = -400.0f;
+        panel.OffsetRight = 400.0f;
+        panel.OffsetTop = -300.0f;
+        panel.OffsetBottom = 300.0f;
 
         var content = (VBoxContainer)panel.GetChild(0);
-        content.AddThemeConstantOverride("separation", 7);
+        content.AddThemeConstantOverride("separation", 5);
 
         _onlineTitleLabel = new Label
         {
             Text = LocalizationService.Tr("online.title"),
             HorizontalAlignment = HorizontalAlignment.Center,
         };
-        RegisterFontScale(_onlineTitleLabel, 24);
+        RegisterFontScale(_onlineTitleLabel, 22);
         content.AddChild(_onlineTitleLabel);
 
         _onlineSubtitleLabel = new Label
@@ -43,22 +43,40 @@ public sealed partial class Launcher : Control
             Text = LocalizationService.Tr("online.subtitle"),
             HorizontalAlignment = HorizontalAlignment.Center,
         };
-        RegisterFontScale(_onlineSubtitleLabel, 13);
+        RegisterFontScale(_onlineSubtitleLabel, 12);
         _onlineSubtitleLabel.AddThemeColorOverride("font_color", new Color(0.65f, 0.72f, 0.66f));
         content.AddChild(_onlineSubtitleLabel);
 
-        BuildOnlineAircraftRow(content);
-        BuildOnlineServerBrowserSection(content);
-        BuildOnlineDirectConnectSection(content);
+        var scroll = new ScrollContainer
+        {
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            SizeFlagsVertical = SizeFlags.ExpandFill,
+            FollowFocus = true,
+            HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
+        };
+        content.AddChild(scroll);
+
+        var body = new VBoxContainer
+        {
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            SizeFlagsVertical = SizeFlags.ExpandFill,
+        };
+        body.AddThemeConstantOverride("separation", 5);
+        scroll.AddChild(body);
+
+        BuildOnlineOidcSection(body);
+        BuildOnlineAircraftRow(body);
+        BuildOnlineServerBrowserSection(body);
+        BuildOnlineDirectConnectSection(body);
 
         _status = new Label
         {
             Text = "",
             HorizontalAlignment = HorizontalAlignment.Center,
-            CustomMinimumSize = new Vector2(0.0f, 18.0f),
+            CustomMinimumSize = new Vector2(0.0f, 16.0f),
             AutowrapMode = TextServer.AutowrapMode.WordSmart,
         };
-        RegisterFontScale(_status, 13);
+        RegisterFontScale(_status, 12);
         _status.AddThemeColorOverride("font_color", new Color(0.85f, 0.75f, 0.55f));
         content.AddChild(_status);
 
@@ -94,7 +112,7 @@ public sealed partial class Launcher : Control
 
         _onlineAircraftOption = new OptionButton
         {
-            CustomMinimumSize = new Vector2(0.0f, 30.0f),
+            CustomMinimumSize = new Vector2(0.0f, 28.0f),
             SizeFlagsHorizontal = SizeFlags.ExpandFill,
         };
         RegisterFontScale(_onlineAircraftOption, 14);
@@ -121,7 +139,7 @@ public sealed partial class Launcher : Control
 
         _onlineLoadoutOption = new OptionButton
         {
-            CustomMinimumSize = new Vector2(0.0f, 30.0f),
+            CustomMinimumSize = new Vector2(0.0f, 28.0f),
             SizeFlagsHorizontal = SizeFlags.ExpandFill,
         };
         RegisterFontScale(_onlineLoadoutOption, 14);
@@ -158,7 +176,7 @@ public sealed partial class Launcher : Control
         {
             Text = GameSettings.RegistryUrl,
             PlaceholderText = LocalizationService.Tr("menu.registry_url_placeholder"),
-            CustomMinimumSize = new Vector2(0.0f, 32.0f),
+            CustomMinimumSize = new Vector2(0.0f, 28.0f),
             SizeFlagsHorizontal = SizeFlags.ExpandFill,
         };
         RegisterFontScale(_registryUrlInput, 13);
@@ -172,7 +190,7 @@ public sealed partial class Launcher : Control
 
         _serverSourceFilterOption = new OptionButton
         {
-            CustomMinimumSize = new Vector2(118.0f, 32.0f),
+            CustomMinimumSize = new Vector2(118.0f, 28.0f),
         };
         RegisterFontScale(_serverSourceFilterOption, 13);
         PopulateServerSourceFilterOptions();
@@ -186,7 +204,7 @@ public sealed partial class Launcher : Control
 
         _servers = new ItemList
         {
-            CustomMinimumSize = new Vector2(0.0f, 140.0f),
+            CustomMinimumSize = new Vector2(0.0f, 84.0f),
             SizeFlagsHorizontal = SizeFlags.ExpandFill,
             SizeFlagsVertical = SizeFlags.ExpandFill,
             AllowRmbSelect = false,
@@ -207,7 +225,7 @@ public sealed partial class Launcher : Control
         _mainScanButton = new Button
         {
             Text = LocalizationService.Tr("menu.refresh_servers"),
-            CustomMinimumSize = new Vector2(168.0f, 30.0f),
+            CustomMinimumSize = new Vector2(168.0f, 28.0f),
         };
         RegisterFontScale(_mainScanButton, 14);
         _mainScanButton.Pressed += StartScan;
@@ -242,7 +260,7 @@ public sealed partial class Launcher : Control
         {
             Text = GameSettings.LastServerAddress,
             PlaceholderText = LocalizationService.Tr("menu.address_placeholder"),
-            CustomMinimumSize = new Vector2(300.0f, 34.0f),
+            CustomMinimumSize = new Vector2(300.0f, 30.0f),
             SizeFlagsHorizontal = SizeFlags.ExpandFill,
         };
         RegisterFontScale(_address, 14);
@@ -253,7 +271,7 @@ public sealed partial class Launcher : Control
         {
             Text = GameSettings.LastServerPort.ToString(CultureInfo.InvariantCulture),
             PlaceholderText = LocalizationService.Tr("menu.port_placeholder"),
-            CustomMinimumSize = new Vector2(132.0f, 34.0f),
+            CustomMinimumSize = new Vector2(132.0f, 30.0f),
         };
         RegisterFontScale(_port, 14);
         _port.TextSubmitted += _ => OnJoinPressed();
@@ -263,7 +281,7 @@ public sealed partial class Launcher : Control
         {
             Secret = true,
             PlaceholderText = LocalizationService.Tr("menu.password_placeholder"),
-            CustomMinimumSize = new Vector2(0.0f, 34.0f),
+            CustomMinimumSize = new Vector2(0.0f, 30.0f),
             SizeFlagsHorizontal = SizeFlags.ExpandFill,
         };
         RegisterFontScale(_password, 14);
@@ -280,7 +298,7 @@ public sealed partial class Launcher : Control
         _onlineBackButton = new Button
         {
             Text = LocalizationService.Tr("menu.back"),
-            CustomMinimumSize = new Vector2(124.0f, 38.0f),
+            CustomMinimumSize = new Vector2(124.0f, 34.0f),
         };
         RegisterFontScale(_onlineBackButton, 15);
         _onlineBackButton.Pressed += Back;
@@ -289,7 +307,7 @@ public sealed partial class Launcher : Control
         _onlineSettingsButton = new Button
         {
             Text = LocalizationService.Tr("menu.settings"),
-            CustomMinimumSize = new Vector2(140.0f, 38.0f),
+            CustomMinimumSize = new Vector2(140.0f, 34.0f),
         };
         RegisterFontScale(_onlineSettingsButton, 15);
         _onlineSettingsButton.Pressed += ShowSettings;
@@ -298,7 +316,7 @@ public sealed partial class Launcher : Control
         _mainJoinButton = new Button
         {
             Text = LocalizationService.Tr("menu.join_server"),
-            CustomMinimumSize = new Vector2(0.0f, 38.0f),
+            CustomMinimumSize = new Vector2(0.0f, 34.0f),
             SizeFlagsHorizontal = SizeFlags.ExpandFill,
         };
         RegisterFontScale(_mainJoinButton, 16);
@@ -308,6 +326,8 @@ public sealed partial class Launcher : Control
 
     private void WireOnlineFocusChain()
     {
+        UiAccessibility.WireHorizontalChain(
+            new Control[] { _oidcPrimaryButton, _oidcManualToggleButton, _oidcProviderToggleButton });
         UiAccessibility.WireHorizontalChain(new Control[] { _onlineAircraftOption, _onlineLoadoutOption });
         UiAccessibility.WireHorizontalChain(new Control[] { _registryUrlInput, _serverSourceFilterOption });
         UiAccessibility.WireHorizontalChain(new Control[] { _address, _port });
@@ -316,6 +336,8 @@ public sealed partial class Launcher : Control
 
         UiAccessibility.WireVerticalChain(new Control[]
         {
+            _oidcPrimaryButton,
+            _oidcCallsignInput,
             _onlineAircraftOption,
             _registryUrlInput,
             _servers,
@@ -325,8 +347,16 @@ public sealed partial class Launcher : Control
             _mainJoinButton,
         }, wrap: true);
 
+        _oidcManualToggleButton.FocusMode = FocusModeEnum.All;
+        _oidcManualToggleButton.FocusNeighborTop = _mainJoinButton.GetPath();
+        _oidcManualToggleButton.FocusNeighborBottom = _oidcCallsignInput.GetPath();
+
+        _oidcProviderToggleButton.FocusMode = FocusModeEnum.All;
+        _oidcProviderToggleButton.FocusNeighborTop = _mainJoinButton.GetPath();
+        _oidcProviderToggleButton.FocusNeighborBottom = _oidcCallsignInput.GetPath();
+
         _onlineLoadoutOption.FocusMode = FocusModeEnum.All;
-        _onlineLoadoutOption.FocusNeighborTop = _mainJoinButton.GetPath();
+        _onlineLoadoutOption.FocusNeighborTop = _oidcCallsignInput.GetPath();
         _onlineLoadoutOption.FocusNeighborBottom = _serverSourceFilterOption.GetPath();
 
         _serverSourceFilterOption.FocusMode = FocusModeEnum.All;
@@ -338,15 +368,16 @@ public sealed partial class Launcher : Control
         _port.FocusNeighborBottom = _password.GetPath();
 
         _onlineBackButton.FocusNeighborTop = _password.GetPath();
-        _onlineBackButton.FocusNeighborBottom = _onlineAircraftOption.GetPath();
+        _onlineBackButton.FocusNeighborBottom = _oidcPrimaryButton.GetPath();
         _onlineSettingsButton.FocusNeighborTop = _password.GetPath();
-        _onlineSettingsButton.FocusNeighborBottom = _onlineLoadoutOption.GetPath();
+        _onlineSettingsButton.FocusNeighborBottom = _oidcProviderToggleButton.GetPath();
     }
 
     private void ApplyOnlineLocalizedTexts()
     {
         if (_onlineTitleLabel is not null) _onlineTitleLabel.Text = LocalizationService.Tr("online.title");
         if (_onlineSubtitleLabel is not null) _onlineSubtitleLabel.Text = LocalizationService.Tr("online.subtitle");
+        ApplyOidcLocalizedTexts();
         if (_onlineAircraftLabel is not null) _onlineAircraftLabel.Text = LocalizationService.Tr("single.aircraft");
         if (_onlineLoadoutLabel is not null) _onlineLoadoutLabel.Text = LocalizationService.Tr("single.loadout");
         if (_mainLanLabel is not null) _mainLanLabel.Text = LocalizationService.Tr("menu.servers");
@@ -380,6 +411,7 @@ public sealed partial class Launcher : Control
         }
 
         ShowJoinStatus("");
+        RefreshOidcAccountUi();
         NavigateTo(LauncherScreen.Online);
         if (startScan)
         {
@@ -390,6 +422,7 @@ public sealed partial class Launcher : Control
     private void HideOnline()
     {
         CancelJoinProbe();
+        CancelOidcUiFlow(showCancelledMessage: false);
         CloseBrowserSocket();
         CancelRegistryFetch();
         if (_onlineOverlay is not null)

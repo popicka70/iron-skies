@@ -4,8 +4,11 @@ from __future__ import annotations
 
 import json
 import os
+import pty
+import select
 import shutil
 import socket
+import stat
 import subprocess
 import tempfile
 import unittest
@@ -20,6 +23,11 @@ print(json.dumps({"argv": sys.argv[1:], "password_env": "IRON_SKIES_PASSWORD" in
 """
 
 
+def _flag_value(argv: list[str], flag: str) -> str:
+    idx = argv.index(flag)
+    return argv[idx + 1]
+
+
 class EntrypointTests(unittest.TestCase):
     def setUp(self) -> None:
         self._tmp = tempfile.TemporaryDirectory()
@@ -29,9 +37,9 @@ class EntrypointTests(unittest.TestCase):
         self.app.mkdir()
         self.packs.mkdir()
         shutil.copy(DEPLOY / "entrypoint.sh", self.app)
-        stub = self.app / "iron-skies-server.x86_64"
-        stub.write_text(STUB_SERVER, encoding="utf-8")
-        stub.chmod(0o755)
+        self.stub = self.app / "iron-skies-server.x86_64"
+        self.stub.write_text(STUB_SERVER, encoding="utf-8")
+        self.stub.chmod(0o755)
 
     def run_entrypoint(self, *args: str, **settings: str) -> subprocess.CompletedProcess[str]:
         env = {k: v for k, v in os.environ.items() if not k.startswith("IRON_SKIES_")}
@@ -56,11 +64,123 @@ class EntrypointTests(unittest.TestCase):
         self.assertIn("world packs", result.stderr)
 
     def test_flat_needs_no_packs_and_empty_settings_add_no_arguments(self) -> None:
-        result = self.run_entrypoint(IRON_SKIES_MODE="flat", IRON_SKIES_PASSWORD="", IRON_SKIES_WEATHER="")
+        result = self.run_entrypoint(
+            IRON_SKIES_MODE="flat", IRON_SKIES_AUTH="", IRON_SKIES_PASSWORD="",
+            IRON_SKIES_WEATHER="", IRON_SKIES_ACCESS_FILE="/data/oidc-access.json")
         self.assertEqual(result.returncode, 0, result.stderr)
         argv = json.loads(result.stdout)["argv"]
-        for flag in ("--globe", "--password", "--weather"):
+        for flag in ("--globe", "--password", "--weather", "--auth", "--access-file", "--oidc-client-id"):
             self.assertNotIn(flag, argv)
+
+    def test_legacy_password_mode_without_auth_env(self) -> None:
+        result = self.run_entrypoint(
+            IRON_SKIES_MODE="flat", IRON_SKIES_PASSWORD="secret",
+            IRON_SKIES_ACCESS_FILE="/data/oidc-access.json")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        got = json.loads(result.stdout)
+        argv = got["argv"]
+        self.assertEqual(_flag_value(argv, "--password"), "secret")
+        self.assertNotIn("--auth", argv)
+        self.assertNotIn("--access-file", argv)
+        self.assertFalse(got["password_env"])
+
+    def test_explicit_auth_open_and_password(self) -> None:
+        open_res = self.run_entrypoint(
+            IRON_SKIES_MODE="flat", IRON_SKIES_AUTH="open", IRON_SKIES_PASSWORD="stale")
+        self.assertEqual(open_res.returncode, 0, open_res.stderr)
+        open_got = json.loads(open_res.stdout)
+        self.assertEqual(_flag_value(open_got["argv"], "--auth"), "open")
+        self.assertNotIn("--password", open_got["argv"])
+        self.assertNotIn("--access-file", open_got["argv"])
+        self.assertFalse(open_got["password_env"])
+
+        pw_res = self.run_entrypoint(
+            IRON_SKIES_MODE="flat", IRON_SKIES_AUTH="password", IRON_SKIES_PASSWORD="secret")
+        self.assertEqual(pw_res.returncode, 0, pw_res.stderr)
+        pw_got = json.loads(pw_res.stdout)
+        self.assertEqual(_flag_value(pw_got["argv"], "--auth"), "password")
+        self.assertEqual(_flag_value(pw_got["argv"], "--password"), "secret")
+        self.assertNotIn("--access-file", pw_got["argv"])
+        self.assertFalse(pw_got["password_env"])
+
+    def test_oidc_mode_with_default_issuer_and_access_file(self) -> None:
+        result = self.run_entrypoint(
+            IRON_SKIES_MODE="flat",
+            IRON_SKIES_AUTH="oidc",
+            IRON_SKIES_OIDC_CLIENT_ID="12345.apps.googleusercontent.com",
+            IRON_SKIES_PASSWORD="leftover")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        got = json.loads(result.stdout)
+        argv = got["argv"]
+        self.assertEqual(_flag_value(argv, "--auth"), "oidc")
+        self.assertEqual(_flag_value(argv, "--oidc-client-id"), "12345.apps.googleusercontent.com")
+        self.assertEqual(_flag_value(argv, "--access-file"), "/data/oidc-access.json")
+        for flag in ("--oidc-issuer", "--oidc-owner", "--password"):
+            self.assertNotIn(flag, argv)
+        self.assertFalse(got["password_env"])
+
+    def test_oidc_mode_with_custom_issuer_owner_and_access_file(self) -> None:
+        result = self.run_entrypoint(
+            "--no-aaa",
+            IRON_SKIES_MODE="flat",
+            IRON_SKIES_AUTH="oidc",
+            IRON_SKIES_OIDC_CLIENT_ID="custom-client-id",
+            IRON_SKIES_OIDC_ISSUER="https://idp.example.com",
+            IRON_SKIES_OWNER="https://idp.example.com|user-42",
+            IRON_SKIES_ACCESS_FILE="/data/custom-access.json",
+            IRON_SKIES_WEATHER="clear")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        argv = json.loads(result.stdout)["argv"]
+        self.assertEqual(_flag_value(argv, "--auth"), "oidc")
+        self.assertEqual(_flag_value(argv, "--oidc-client-id"), "custom-client-id")
+        self.assertEqual(_flag_value(argv, "--oidc-issuer"), "https://idp.example.com")
+        self.assertEqual(_flag_value(argv, "--oidc-owner"), "https://idp.example.com|user-42")
+        self.assertEqual(_flag_value(argv, "--access-file"), "/data/custom-access.json")
+        self.assertEqual(_flag_value(argv, "--weather"), "clear")
+        self.assertEqual(argv[-1], "--no-aaa")
+
+    def test_oidc_whitelist_mode(self) -> None:
+        result = self.run_entrypoint(
+            IRON_SKIES_MODE="flat",
+            IRON_SKIES_AUTH="oidc-whitelist",
+            IRON_SKIES_OIDC_CLIENT_ID="squad-client",
+            IRON_SKIES_OWNER="owner@example.com")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        argv = json.loads(result.stdout)["argv"]
+        self.assertEqual(_flag_value(argv, "--auth"), "oidc-whitelist")
+        self.assertEqual(_flag_value(argv, "--oidc-client-id"), "squad-client")
+        self.assertEqual(_flag_value(argv, "--oidc-owner"), "owner@example.com")
+        self.assertEqual(_flag_value(argv, "--access-file"), "/data/oidc-access.json")
+        self.assertNotIn("--oidc-issuer", argv)
+
+    def test_invalid_auth_and_missing_oidc_client_id_exit_2(self) -> None:
+        bad_auth = self.run_entrypoint(IRON_SKIES_MODE="flat", IRON_SKIES_AUTH="kerberos")
+        self.assertEqual(bad_auth.returncode, 2)
+        self.assertIn("IRON_SKIES_AUTH", bad_auth.stderr)
+
+        missing_cid = self.run_entrypoint(IRON_SKIES_MODE="flat", IRON_SKIES_AUTH="oidc")
+        self.assertEqual(missing_cid.returncode, 2)
+        self.assertIn("IRON_SKIES_OIDC_CLIENT_ID", missing_cid.stderr)
+
+        blank_cid = self.run_entrypoint(
+            IRON_SKIES_MODE="flat", IRON_SKIES_AUTH="oidc-whitelist", IRON_SKIES_OIDC_CLIENT_ID="   ")
+        self.assertEqual(blank_cid.returncode, 2)
+        self.assertIn("IRON_SKIES_OIDC_CLIENT_ID", blank_cid.stderr)
+
+    def test_server_bin_override_runs_entrypoint_directly(self) -> None:
+        env = {k: v for k, v in os.environ.items() if not k.startswith("IRON_SKIES_")}
+        env.update(
+            IRON_SKIES_MODE="flat",
+            IRON_SKIES_AUTH="oidc",
+            IRON_SKIES_OIDC_CLIENT_ID="override-client",
+            IRON_SKIES_SERVER_BIN=str(self.stub),
+        )
+        result = subprocess.run(
+            [str(DEPLOY / "entrypoint.sh")], env=env, capture_output=True, text=True, check=False)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        argv = json.loads(result.stdout)["argv"]
+        self.assertEqual(_flag_value(argv, "--auth"), "oidc")
+        self.assertEqual(_flag_value(argv, "--oidc-client-id"), "override-client")
 
     def test_wrong_mode_and_port_are_rejected(self) -> None:
         self.assertEqual(self.run_entrypoint(IRON_SKIES_MODE="moon").returncode, 2)
@@ -84,13 +204,172 @@ class DeployFileTests(unittest.TestCase):
     def test_settings_file_is_ignored_and_the_example_has_no_password(self) -> None:
         ignored = (ROOT / ".gitignore").read_text(encoding="utf-8").splitlines()
         self.assertIn("deploy/server/.env", ignored)
-        self.assertIn("IRON_SKIES_PASSWORD=\n", (DEPLOY / "env.example").read_text(encoding="utf-8"))
+        self.assertIn("deploy/server/data/", ignored)
+        env_example = (DEPLOY / "env.example").read_text(encoding="utf-8")
+        for expected in (
+            "IRON_SKIES_AUTH=\n",
+            "IRON_SKIES_PASSWORD=\n",
+            "IRON_SKIES_OIDC_CLIENT_ID=\n",
+            "IRON_SKIES_OIDC_ISSUER=\n",
+            "IRON_SKIES_OWNER=\n",
+            "IRON_SKIES_DATA_DIR=./data\n",
+            "https://accounts.google.com",
+        ):
+            self.assertIn(expected, env_example)
 
     def test_container_runs_without_privileges(self) -> None:
         self.assertIn("\nUSER app\n", (ROOT / "Dockerfile").read_text(encoding="utf-8"))
         compose = (DEPLOY / "compose.yaml").read_text(encoding="utf-8")
-        for line in ("read_only: true", "cap_drop: [ALL]", "no-new-privileges:true"):
+        for line in (
+            "read_only: true",
+            "cap_drop: [ALL]",
+            "no-new-privileges:true",
+            "network_mode: host",
+            "/tmp:size=128m,mode=1777",
+            "- ../../packs:/packs:ro",
+            "- ${IRON_SKIES_DATA_DIR:-./data}:/data",
+            "IRON_SKIES_AUTH: ${IRON_SKIES_AUTH:-}",
+            "IRON_SKIES_OIDC_ISSUER: ${IRON_SKIES_OIDC_ISSUER:-}",
+            "IRON_SKIES_OIDC_CLIENT_ID: ${IRON_SKIES_OIDC_CLIENT_ID:-}",
+            "IRON_SKIES_OWNER: ${IRON_SKIES_OWNER:-}",
+            "IRON_SKIES_ACCESS_FILE: ${IRON_SKIES_ACCESS_FILE:-/data/oidc-access.json}",
+        ):
             self.assertIn(line, compose)
+        self.assertNotIn("${IRON_SKIES_DATA_DIR:-./data}:/data:ro", compose)
+
+
+class SetupScriptTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.work = Path(self._tmp.name)
+        shutil.copy(DEPLOY / "env.example", self.work / "env.example")
+
+    def _run_setup_fn(self, script_snippet: str, **extra_env: str) -> subprocess.CompletedProcess[str]:
+        env = {k: v for k, v in os.environ.items() if not k.startswith("IRON_SKIES_")}
+        env.update(extra_env)
+        cmd = (
+            f'source "{DEPLOY / "setup.sh"}"\n'
+            f'here="{self.work}"\n'
+            f'env_file="{self.work / ".env"}"\n'
+            f'{script_snippet}\n'
+        )
+        return subprocess.run(
+            ["bash", "-c", cmd], env=env, stdin=subprocess.DEVNULL,
+            capture_output=True, text=True, check=False)
+
+    def test_noninteractive_default_creates_password_env_and_data_dir(self) -> None:
+        res = self._run_setup_fn('configure_env\ndir="$(resolve_data_dir)"\nensure_data_dir "$dir"')
+        self.assertEqual(res.returncode, 0, res.stderr)
+        env_path = self.work / ".env"
+        self.assertEqual(stat.S_IMODE(env_path.stat().st_mode), 0o600)
+        text = env_path.read_text(encoding="utf-8")
+        self.assertIn("IRON_SKIES_AUTH=\n", text)
+        pw_line = next(line for line in text.splitlines() if line.startswith("IRON_SKIES_PASSWORD="))
+        self.assertEqual(len(pw_line.split("=", 1)[1]), 16)
+        data_dir = self.work / "data"
+        self.assertTrue(data_dir.is_dir())
+        self.assertEqual(stat.S_IMODE(data_dir.stat().st_mode), 0o700)
+        self.assertIn("chown 1654:1654", (DEPLOY / "setup.sh").read_text(encoding="utf-8"))
+
+    def test_noninteractive_oidc_and_existing_env_preservation(self) -> None:
+        res = self._run_setup_fn(
+            "configure_env",
+            IRON_SKIES_AUTH="oidc",
+            IRON_SKIES_OIDC_CLIENT_ID="cid-123.apps.googleusercontent.com",
+            IRON_SKIES_OWNER="https://accounts.google.com|sub-99",
+        )
+        self.assertEqual(res.returncode, 0, res.stderr)
+        env_path = self.work / ".env"
+        text = env_path.read_text(encoding="utf-8")
+        self.assertIn("IRON_SKIES_AUTH=oidc\n", text)
+        self.assertIn("IRON_SKIES_OIDC_CLIENT_ID=cid-123.apps.googleusercontent.com\n", text)
+        self.assertIn("IRON_SKIES_OWNER=https://accounts.google.com|sub-99\n", text)
+        self.assertIn("IRON_SKIES_PASSWORD=\n", text)
+
+        # Second run preserves existing .env settings even with different environment variables.
+        res2 = self._run_setup_fn(
+            "configure_env",
+            IRON_SKIES_AUTH="open",
+            IRON_SKIES_OIDC_CLIENT_ID="other",
+            IRON_SKIES_OWNER="other@example.com",
+        )
+        self.assertEqual(res2.returncode, 0, res2.stderr)
+        text2 = env_path.read_text(encoding="utf-8")
+        self.assertIn("IRON_SKIES_AUTH=oidc\n", text2)
+        self.assertIn("IRON_SKIES_OIDC_CLIENT_ID=cid-123.apps.googleusercontent.com\n", text2)
+        self.assertIn("IRON_SKIES_OWNER=https://accounts.google.com|sub-99\n", text2)
+
+    def test_upgrade_of_legacy_env_preserves_password_and_adds_oidc_keys(self) -> None:
+        env_path = self.work / ".env"
+        env_path.write_text("IRON_SKIES_VERSION=1.3.2\nIRON_SKIES_PASSWORD=oldpass123\n", encoding="utf-8")
+        res = self._run_setup_fn("configure_env")
+        self.assertEqual(res.returncode, 0, res.stderr)
+        text = env_path.read_text(encoding="utf-8")
+        self.assertIn("IRON_SKIES_PASSWORD=oldpass123\n", text)
+        self.assertIn("IRON_SKIES_AUTH=\n", text)
+        self.assertIn("IRON_SKIES_OIDC_CLIENT_ID=\n", text)
+        self.assertIn("IRON_SKIES_OWNER=\n", text)
+        self.assertIn("IRON_SKIES_DATA_DIR=./data\n", text)
+
+    def test_oidc_without_client_id_fails_in_setup(self) -> None:
+        res = self._run_setup_fn("configure_env", IRON_SKIES_AUTH="oidc")
+        self.assertNotEqual(res.returncode, 0)
+        self.assertIn("IRON_SKIES_OIDC_CLIENT_ID", res.stderr)
+        self.assertFalse((self.work / ".env").exists())
+
+    def test_interactive_prompt_writes_oidc_settings(self) -> None:
+        master_fd, slave_fd = pty.openpty()
+        self.addCleanup(lambda: os.close(master_fd))
+        env = {k: v for k, v in os.environ.items() if not k.startswith("IRON_SKIES_")}
+        cmd = (
+            f'source "{DEPLOY / "setup.sh"}"\n'
+            f'here="{self.work}"\n'
+            f'env_file="{self.work / ".env"}"\n'
+            "configure_env\n"
+        )
+        proc = subprocess.Popen(
+            ["bash", "-c", cmd], env=env, stdin=slave_fd, stdout=slave_fd, stderr=slave_fd, close_fds=True)
+        os.close(slave_fd)
+        prompts_and_answers = [
+            (b"Access mode", b"oidc-whitelist\n"),
+            (b"OIDC client ID", b"interactive-cid\n"),
+            (b"OIDC issuer URL", b"\n"),
+            (b"Server owner", b"leader@example.com\n"),
+        ]
+        output = bytearray()
+        for expected_prompt, answer in prompts_and_answers:
+            while expected_prompt not in output:
+                ready, _, _ = select.select([master_fd], [], [], 5.0)
+                if not ready:
+                    break
+                try:
+                    chunk = os.read(master_fd, 4096)
+                    if not chunk:
+                        break
+                    output.extend(chunk)
+                except OSError:
+                    break
+            os.write(master_fd, answer)
+        while True:
+            ready, _, _ = select.select([master_fd], [], [], 5.0)
+            if not ready:
+                break
+            try:
+                chunk = os.read(master_fd, 4096)
+                if not chunk:
+                    break
+                output.extend(chunk)
+            except OSError:
+                break
+        rc = proc.wait(timeout=10)
+        self.assertEqual(rc, 0, output.decode("utf-8", errors="replace"))
+        text = (self.work / ".env").read_text(encoding="utf-8")
+        self.assertIn("IRON_SKIES_AUTH=oidc-whitelist\n", text)
+        self.assertIn("IRON_SKIES_OIDC_CLIENT_ID=interactive-cid\n", text)
+        self.assertIn("IRON_SKIES_OIDC_ISSUER=\n", text)
+        self.assertIn("IRON_SKIES_OWNER=leader@example.com\n", text)
+        self.assertIn("IRON_SKIES_PASSWORD=\n", text)
 
 
 if __name__ == "__main__":

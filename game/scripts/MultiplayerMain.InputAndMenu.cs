@@ -18,6 +18,8 @@ namespace IronSkies.Game;
 
 public sealed partial class MultiplayerMain : Node3D
 {
+    private bool _clientAdminEventsWired;
+
     private void BuildInGameMenu()
     {
         _inGameMenu = new InGameMenu();
@@ -32,6 +34,36 @@ public sealed partial class MultiplayerMain : Node3D
         _inGameMenu.Opened += OnInGameMenuOpened;
         _inGameMenu.Continued += OnInGameMenuContinued;
         _inGameMenu.SettingsChanged += OnInGameSettingsChanged;
+        _inGameMenu.AdminCommandRequested += OnInGameAdminCommandRequested;
+    }
+
+    private void EnsureClientAdminEventsWired()
+    {
+        if (_client is null)
+        {
+            return;
+        }
+
+        if (!_clientAdminEventsWired)
+        {
+            _client.AdminStateReceived += OnClientAdminStateReceived;
+            _clientAdminEventsWired = true;
+        }
+
+        if (_client.LatestAdminState is { } latest)
+        {
+            _inGameMenu?.UpdateAdminState(latest);
+        }
+    }
+
+    private void OnClientAdminStateReceived(OidcAdminStatePacket state)
+    {
+        _inGameMenu?.UpdateAdminState(state);
+    }
+
+    private void OnInGameAdminCommandRequested(OidcAdminCommandPacket command)
+    {
+        _client?.SendAdminCommand(command);
     }
 
     private void ApplyHudAccessibilityStyle()
@@ -147,6 +179,7 @@ public sealed partial class MultiplayerMain : Node3D
 
     private void OnInGameMenuOpened()
     {
+        EnsureClientAdminEventsWired();
         _heldControls = _lastControls;
         _menuOpenedTick = _tick;
         if (_compassPanel is not null)

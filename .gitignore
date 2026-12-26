@@ -72,6 +72,7 @@ game/assets/terrain/*/traffic
 # Generated satellite-fused forest canopy packs (built locally, specs 0049-0051)
 game/assets/terrain/*/forests
 
-# Dedicated server: settings with the join password, installed world packs
+# Dedicated server: settings with the join password, persistent /data state, installed world packs
 deploy/server/.env
+deploy/server/data/
 /packs/

@@ -1,11 +1,13 @@
 # ADR-0062: Online authentication with OpenID Connect (OIDC)
 
-- **Status:** Proposed (supersedes [ADR-0061](0061-server-access-with-invites-and-player-keys.md))
+- **Status:** Accepted (supersedes [ADR-0061](0061-server-access-with-invites-and-player-keys.md))
 - **Date:** 2026-12-26
 - **Area:** multiplayer, launcher, security, deployment
 - **Related:** [ADR-0004](0004-networking.md), [ADR-0005](0005-licensing-and-costs.md),
   [ADR-0061](0061-server-access-with-invites-and-player-keys.md),
   [ADR-0063](0063-online-server-gameplay-content.md),
+  [Spec 0125](../specs/0125-oidc-core-server-and-deploy.md),
+  [Spec 0126](../specs/0126-oidc-client-login-and-admin-ui.md),
   [dedicated-server.md](../dedicated-server.md), [networking.md](../architecture/networking.md)
 
 ## Context
@@ -104,21 +106,33 @@ Dedicated servers select access policy via `--auth <mode>` (or `IRON_SKIES_AUTH`
   ban/unban (by stable `iss|sub` or IP/CIDR), toggle `oidc-whitelist`, and add/remove allowlist
   entries directly from an in-game Server Admin panel or chat command without restarting the
   server.
-- **Minimal persistent state:** Roles, allowlist, bans, and an audit log are stored atomically
-  in one JSON file on a writable `/data` volume (extending `NetAccessControl`).
+- **Minimal persistent state:** Roles, allowlist, bans, and a bounded audit log are stored
+  atomically in one JSON file (`/data/oidc-access.json` via `--access-file`) on a writable
+  `/data` volume (`OidcAccessStore.cs`, leaving `NetAccessControl.cs` byte-identical).
 
 ### 5. Additive wire protocol (Channel 0 reliable)
 
 Leave `NetProtocol.cs` (`1..27`) byte-identical. Add standalone `OidcNetProtocol.cs` on
 reliable Channel 0:
 
-- `TypeAuthOidcChallenge` (server → client): server auth mode (`oidc` / `oidc-whitelist`),
-  accepted issuer(s), and expected `client_id` / audience.
-- `TypeAuthOidcToken` (client → server): UTF-8 OIDC ID token JWT (`~900–1,400 B`, transparently
-  fragmented by ENet reliable Channel 0 if above MTU) plus requested callsign.
-- Existing `AuthFailed` reason codes gain `AuthFailOidcRequired`, `AuthFailOidcInvalid`, and
-  `AuthFailOidcExpired` (allowing the client to trigger a silent refresh and one automatic
-  retry before prompting the user).
+- `TypeAuthOidcChallenge = 42` (server → client): server auth mode (`oidc` / `oidc-whitelist`),
+  accepted providers list `(issuer, clientId, displayName)`, 16-byte server challenge nonce,
+  and 65-byte uncompressed server ephemeral ECDH P-256 public key.
+- `TypeAuthOidcToken = 43` (client → server): ephemeral ECDH P-256 + HKDF-SHA256 + AES-256-GCM
+  encrypted envelope (65-byte client ephemeral public key, 12-byte nonce, 16-byte tag) over
+  UTF-8 OIDC ID token JWT + requested callsign + 16-byte server challenge nonce binding
+  (fragmented transparently by ENet reliable Channel 0; .NET 10 built-ins only, plaintext
+  rejected).
+- `TypeAdminCommand = 44` (client → server): in-game admin RPC (`RequestState`, `Kick`,
+  `BanIdentity`, `BanIp`, `Unban`, `SetWhitelistMode`, `AllowlistAdd`, `AllowlistRemove`,
+  `SetRole`).
+- `TypeAdminState = 45` (server → client): caller's `OidcRole` (`Player=0, Admin=1, Owner=2`),
+  status message, whitelist flag, connected roster `(peerId, callsign, canonicalId, role)` for
+  `Admin`/`Owner` only, allowlist entries, and ban entries (raw player emails are never
+  broadcast).
+- Existing `NetProtocol.EncodeAuthFailed(byte)` gains constants in `OidcNetProtocol.cs`:
+  `AuthFailOidcRequired = 9`, `AuthFailOidcInvalid = 10`, and `AuthFailOidcExpired = 11`
+  (triggering a silent refresh and one automatic client retry before prompting the user).
 - Unauthenticated connections remain strictly capped in count per IP and handshake timeout
   (`10 s`) before any world state is allocated.
 
@@ -128,24 +142,29 @@ reliable Channel 0:
   and self-hosted servers without `--auth oidc` require **no account and make zero outbound
   identity requests**. Public online servers choose OIDC to gain reliable identity and
   moderation.
-- **Transport confidentiality:** ENet game traffic is currently unencrypted UDP
-  ([ADR-0004](0004-networking.md)). Until ENet DTLS is adopted in a separate change, an on-path
-  eavesdropper observing a login packet could capture the short-lived ID token (~1 h) and replay
-  it against the same server, though refresh tokens never cross the wire and cannot be stolen.
-  An optional hardening step can wrap `TypeAuthOidcToken` with ephemeral ECDH P-256 + AES-GCM
-  or enable DTLS on the ENet socket.
+- **Transport confidentiality:** `TypeAuthOidcToken` is encrypted in transit with ephemeral
+  ECDH P-256 + HKDF-SHA256 + AES-256-GCM bound to the per-connection 16-byte server challenge
+  nonce, preventing passive capture or replay of ID tokens on unencrypted UDP, while refresh
+  tokens never leave the client device. Regular ENet gameplay traffic remains unencrypted UDP
+  ([ADR-0004](0004-networking.md)) until optional DTLS on the ENet socket is adopted in a
+  separate change.
 - **Provider availability:** If the configured OIDC provider's token endpoint is unreachable,
   clients with an expired ID token cannot refresh until connectivity returns; servers with
   cached JWKS continue verifying unexpired tokens normally.
 
 ## Order of work
 
+Delivered across [Spec 0125](../specs/0125-oidc-core-server-and-deploy.md) (core library,
+dedicated server, Docker/VPS `/data` deploy, headless gate) and
+[Spec 0126](../specs/0126-oidc-client-login-and-admin-ui.md) (client loopback PKCE login,
+Online UI, in-game Admin Panel, 29 locales, screenshots, docs):
+
 | Step | Content | Value delivered |
 | --- | --- | --- |
-| 1 | `OidcNetProtocol`, server JWKS fetcher + JWT validator, `--auth oidc\|oidc-whitelist`, `IRON_SKIES_OWNER`, unit tests with synthetic RSA keys | Server verifies standard OIDC tokens with zero external dependencies |
-| 2 | Client loopback PKCE login (`Sign in with Google`), local refresh-token storage, Online dialog sign-in badge & callsign field | One-click cross-device login on public servers |
-| 3 | In-game admin panel for owner/admins (kick, ban by `iss\|sub`, allowlist) + `/data` volume in `deploy/server/compose.yaml` | Zero SSH in daily server administration |
-| 4 | Optional multi-provider UI (Microsoft / custom OIDC issuer) and DTLS / encrypted auth-envelope hardening | Broader provider choice and transport confidentiality |
+| 1 | `OidcNetProtocol` (`42..45`, ECDH/AES-GCM envelope), `OidcTokenValidator` JWKS verifier, `OidcAccessStore`, `OidcClientAuth`, `--auth oidc\|oidc-whitelist`, `IRON_SKIES_OWNER`, unit tests | Server verifies standard OIDC tokens with encrypted transport and zero external dependencies |
+| 2 | Client loopback PKCE login (`Sign in with Google` + custom OIDC + device/manual fallback), mode-`0600` local refresh-token storage, Online dialog sign-in badge & persisted callsign | One-click cross-device login on public and self-hosted OIDC servers |
+| 3 | Owner/Admin-only in-game Admin Panel (kick, ban by `iss\|sub`/IP, allowlist, whitelist toggle, roles), `/data` volume in `deploy/server/compose.yaml`, and 29-locale rollout | Zero SSH in daily server administration |
+| 4 | Optional full-socket ENet DTLS hardening (deferred to a separate change) | End-to-end encryption for gameplay snapshots beyond the auth envelope |
 
 ## Alternatives considered
 

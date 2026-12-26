@@ -1,0 +1,616 @@
+using System;
+using System.Collections.Generic;
+using Godot;
+using IronSkies.FlightModel.Control;
+using IronSkies.FlightModel.Net;
+
+namespace IronSkies.Game;
+
+public sealed partial class InGameMenu : CanvasLayer
+{
+    public event Action<OidcAdminCommandPacket>? AdminCommandRequested;
+
+    private Control? _adminOverlay;
+    private PanelContainer? _adminPanel;
+    private Label? _adminTitleLabel;
+    private Label? _adminRoleBadgeLabel;
+    private CheckButton? _adminWhitelistCheck;
+    private Button? _adminRefreshButton;
+    private Label? _adminStatusLabel;
+    private Label? _adminPlayersHeader;
+    private VBoxContainer? _adminPlayersList;
+    private Label? _adminAllowlistHeader;
+    private LineEdit? _adminAllowlistInput;
+    private Button? _adminAllowlistAddButton;
+    private VBoxContainer? _adminAllowlistList;
+    private Label? _adminBansHeader;
+    private VBoxContainer? _adminBansList;
+    private Button? _adminBackButton;
+
+    private OidcAdminStatePacket? _latestAdminState;
+    private bool _adminSyncing;
+
+    private bool IsAdminPanelVisible => _adminOverlay is not null && _adminOverlay.Visible;
+
+    /// <summary>
+    /// Applies the latest authoritative <see cref="OidcAdminStatePacket"/> from the server.
+    /// Keeps the Server Admin button hidden unless <c>CallerRole &gt;= Admin</c> in Multiplayer mode.
+    /// </summary>
+    public void UpdateAdminState(OidcAdminStatePacket state)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        _latestAdminState = state;
+        bool canAdmin = _kind == MenuKind.Multiplayer && state.CallerRole >= OidcRole.Admin;
+        if (_serverAdminButton is not null)
+        {
+            bool visibilityChanged = _serverAdminButton.Visible != canAdmin;
+            _serverAdminButton.Visible = canAdmin;
+            if (visibilityChanged)
+            {
+                RewireMainMenuFocusChain();
+            }
+        }
+
+        if (!canAdmin && IsAdminPanelVisible)
+        {
+            CloseAdminPanel();
+            return;
+        }
+
+        RefreshAdminPanelUi();
+    }
+
+    private void RewireMainMenuFocusChain()
+    {
+        var visible = new List<Control>(_mainMenuFocusControls.Count);
+        for (int i = 0; i < _mainMenuFocusControls.Count; i++)
+        {
+            Control ctrl = _mainMenuFocusControls[i];
+            if (ctrl.Visible)
+            {
+                visible.Add(ctrl);
+            }
+        }
+
+        if (visible.Count > 0)
+        {
+            UiAccessibility.WireVerticalChain(visible, wrap: true);
+        }
+    }
+
+    private void BuildAdminPanel()
+    {
+        _adminOverlay = new Control { Visible = false };
+        _adminOverlay.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+        _root.AddChild(_adminOverlay);
+
+        var dim = new ColorRect { Color = new Color(0.0f, 0.0f, 0.0f, 0.72f) };
+        dim.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+        _adminOverlay.AddChild(dim);
+
+        _adminPanel = new PanelContainer
+        {
+            AnchorLeft = 0.5f,
+            AnchorTop = 0.5f,
+            AnchorRight = 0.5f,
+            AnchorBottom = 0.5f,
+            OffsetLeft = -380.0f,
+            OffsetTop = -285.0f,
+            OffsetRight = 380.0f,
+            OffsetBottom = 285.0f,
+        };
+        _adminOverlay.AddChild(_adminPanel);
+
+        var outer = new VBoxContainer();
+        outer.AddThemeConstantOverride("separation", 8);
+        _adminPanel.AddChild(outer);
+
+        var headerRow = new HBoxContainer();
+        headerRow.AddThemeConstantOverride("separation", 10);
+        outer.AddChild(headerRow);
+
+        _adminTitleLabel = new Label
+        {
+            Text = LocalizationService.Tr("admin.title"),
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+        };
+        RegisterFontScale(_adminTitleLabel, 22);
+        headerRow.AddChild(_adminTitleLabel);
+
+        _adminRoleBadgeLabel = new Label
+        {
+            HorizontalAlignment = HorizontalAlignment.Right,
+            SizeFlagsVertical = Control.SizeFlags.ShrinkCenter,
+        };
+        RegisterFontScale(_adminRoleBadgeLabel, 13);
+        headerRow.AddChild(_adminRoleBadgeLabel);
+
+        var toolbar = new HBoxContainer();
+        toolbar.AddThemeConstantOverride("separation", 10);
+        outer.AddChild(toolbar);
+
+        _adminWhitelistCheck = new CheckButton
+        {
+            Text = LocalizationService.Tr("admin.whitelist_mode"),
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+        };
+        RegisterFontScale(_adminWhitelistCheck, 14);
+        _adminWhitelistCheck.Toggled += pressed =>
+        {
+            if (_adminSyncing)
+            {
+                return;
+            }
+
+            EmitAdminCommand(new OidcAdminCommandPacket(OidcAdminOp.SetWhitelistMode, BoolArg: pressed));
+        };
+        toolbar.AddChild(_adminWhitelistCheck);
+
+        _adminRefreshButton = new Button
+        {
+            Text = LocalizationService.Tr("admin.refresh"),
+            CustomMinimumSize = new Vector2(110.0f, 32.0f),
+        };
+        RegisterFontScale(_adminRefreshButton, 14);
+        _adminRefreshButton.Pressed += () => EmitAdminCommand(new OidcAdminCommandPacket(OidcAdminOp.RequestState));
+        toolbar.AddChild(_adminRefreshButton);
+
+        _adminStatusLabel = new Label
+        {
+            Text = string.Empty,
+            AutowrapMode = TextServer.AutowrapMode.WordSmart,
+            CustomMinimumSize = new Vector2(0.0f, 18.0f),
+        };
+        RegisterFontScale(_adminStatusLabel, 12);
+        _adminStatusLabel.AddThemeColorOverride("font_color", new Color(0.85f, 0.78f, 0.56f));
+        outer.AddChild(_adminStatusLabel);
+
+        var scroll = new ScrollContainer
+        {
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+            SizeFlagsVertical = Control.SizeFlags.ExpandFill,
+            FollowFocus = true,
+            HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
+        };
+        outer.AddChild(scroll);
+
+        var body = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+        body.AddThemeConstantOverride("separation", 10);
+        scroll.AddChild(body);
+
+        // Connected players roster
+        _adminPlayersHeader = MakeAdminSectionHeader(body, "admin.section_players");
+        _adminPlayersList = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+        _adminPlayersList.AddThemeConstantOverride("separation", 4);
+        body.AddChild(_adminPlayersList);
+
+        // Allowlist section
+        _adminAllowlistHeader = MakeAdminSectionHeader(body, "admin.section_allowlist");
+        var allowAddRow = new HBoxContainer();
+        allowAddRow.AddThemeConstantOverride("separation", 8);
+        body.AddChild(allowAddRow);
+
+        _adminAllowlistInput = new LineEdit
+        {
+            PlaceholderText = LocalizationService.Tr("admin.allowlist_placeholder"),
+            CustomMinimumSize = new Vector2(0.0f, 30.0f),
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+        };
+        RegisterFontScale(_adminAllowlistInput, 13);
+        _adminAllowlistInput.TextSubmitted += _ => SubmitAllowlistAdd();
+        allowAddRow.AddChild(_adminAllowlistInput);
+
+        _adminAllowlistAddButton = new Button
+        {
+            Text = LocalizationService.Tr("admin.add"),
+            CustomMinimumSize = new Vector2(88.0f, 30.0f),
+        };
+        RegisterFontScale(_adminAllowlistAddButton, 13);
+        _adminAllowlistAddButton.Pressed += SubmitAllowlistAdd;
+        allowAddRow.AddChild(_adminAllowlistAddButton);
+
+        _adminAllowlistList = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+        _adminAllowlistList.AddThemeConstantOverride("separation", 4);
+        body.AddChild(_adminAllowlistList);
+
+        // Active bans section
+        _adminBansHeader = MakeAdminSectionHeader(body, "admin.section_bans");
+        _adminBansList = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+        _adminBansList.AddThemeConstantOverride("separation", 4);
+        body.AddChild(_adminBansList);
+
+        _adminBackButton = new Button
+        {
+            Text = LocalizationService.Tr("menu.back"),
+            CustomMinimumSize = new Vector2(0.0f, 36.0f),
+        };
+        RegisterFontScale(_adminBackButton, 16);
+        _adminBackButton.Pressed += CloseAdminPanel;
+        outer.AddChild(_adminBackButton);
+    }
+
+    private Label MakeAdminSectionHeader(VBoxContainer parent, string localeKey)
+    {
+        var label = new Label { Text = LocalizationService.Tr(localeKey) };
+        RegisterFontScale(label, 12);
+        label.AddThemeColorOverride("font_color", new Color(0.65f, 0.78f, 0.72f));
+        parent.AddChild(label);
+        return label;
+    }
+
+    private void OpenAdminPanel()
+    {
+        if (_adminOverlay is null)
+        {
+            return;
+        }
+
+        RefreshAdminPanelUi();
+        _mainPanel.Visible = false;
+        _adminOverlay.Visible = true;
+        EmitAdminCommand(new OidcAdminCommandPacket(OidcAdminOp.RequestState));
+        _adminBackButton?.CallDeferred(Control.MethodName.GrabFocus);
+    }
+
+    private void CloseAdminPanel()
+    {
+        if (_adminOverlay is not null)
+        {
+            _adminOverlay.Visible = false;
+        }
+
+        _mainPanel.Visible = true;
+        if (_serverAdminButton is { Visible: true })
+        {
+            _serverAdminButton.CallDeferred(Control.MethodName.GrabFocus);
+        }
+        else
+        {
+            _continueButton.CallDeferred(Control.MethodName.GrabFocus);
+        }
+    }
+
+    private void HideAdminPanelOnMenuTransition()
+    {
+        if (_adminOverlay is not null)
+        {
+            _adminOverlay.Visible = false;
+        }
+    }
+
+    private void ApplyAdminPanelAccessibilityTheme(
+        AccessibilityPalette palette, StyleBoxFlat panelStyle, Color textPrimary, Color textMuted)
+    {
+        if (_adminPanel is null)
+        {
+            return;
+        }
+
+        _adminPanel.AddThemeStyleboxOverride("panel", panelStyle);
+        _adminTitleLabel?.AddThemeColorOverride("font_color", textPrimary);
+        _adminRoleBadgeLabel?.AddThemeColorOverride("font_color", UiAccessibility.ToColor(palette.Accent));
+        _adminPlayersHeader?.AddThemeColorOverride("font_color", textMuted);
+        _adminAllowlistHeader?.AddThemeColorOverride("font_color", textMuted);
+        _adminBansHeader?.AddThemeColorOverride("font_color", textMuted);
+    }
+
+    private void ApplyAdminPanelLocalizedTexts()
+    {
+        if (_adminPanel is null)
+        {
+            return;
+        }
+
+        if (_adminTitleLabel is not null) _adminTitleLabel.Text = LocalizationService.Tr("admin.title");
+        if (_adminWhitelistCheck is not null) _adminWhitelistCheck.Text = LocalizationService.Tr("admin.whitelist_mode");
+        if (_adminRefreshButton is not null) _adminRefreshButton.Text = LocalizationService.Tr("admin.refresh");
+        if (_adminPlayersHeader is not null) _adminPlayersHeader.Text = LocalizationService.Tr("admin.section_players");
+        if (_adminAllowlistHeader is not null) _adminAllowlistHeader.Text = LocalizationService.Tr("admin.section_allowlist");
+        if (_adminAllowlistInput is not null) _adminAllowlistInput.PlaceholderText = LocalizationService.Tr("admin.allowlist_placeholder");
+        if (_adminAllowlistAddButton is not null) _adminAllowlistAddButton.Text = LocalizationService.Tr("admin.add");
+        if (_adminBansHeader is not null) _adminBansHeader.Text = LocalizationService.Tr("admin.section_bans");
+        if (_adminBackButton is not null) _adminBackButton.Text = LocalizationService.Tr("menu.back");
+        RefreshAdminPanelUi();
+    }
+
+    private void RefreshAdminPanelUi()
+    {
+        if (_adminPanel is null || _latestAdminState is null)
+        {
+            return;
+        }
+
+        OidcAdminStatePacket state = _latestAdminState;
+        _adminSyncing = true;
+        try
+        {
+            if (_adminRoleBadgeLabel is not null)
+            {
+                _adminRoleBadgeLabel.Text = LocalizationService.Tr(
+                    "admin.role_badge", LocalizedRoleName(state.CallerRole));
+            }
+
+            if (_adminWhitelistCheck is not null)
+            {
+                _adminWhitelistCheck.ButtonPressed = state.WhitelistEnabled;
+            }
+
+            if (_adminStatusLabel is not null)
+            {
+                _adminStatusLabel.Text = state.StatusMessage ?? string.Empty;
+            }
+        }
+        finally
+        {
+            _adminSyncing = false;
+        }
+
+        RebuildAdminPlayersList(state);
+        RebuildAdminAllowlist(state);
+        RebuildAdminBansList(state);
+    }
+
+    private void RebuildAdminPlayersList(OidcAdminStatePacket state)
+    {
+        if (_adminPlayersList is null)
+        {
+            return;
+        }
+
+        ClearChildren(_adminPlayersList);
+        if (state.Peers.Count == 0)
+        {
+            AddEmptyAdminRow(_adminPlayersList, "admin.no_players");
+            return;
+        }
+
+        int rowFontSize = UiAccessibility.ScaledFontSize(13, GameSettings.UiTextScale);
+        int btnFontSize = UiAccessibility.ScaledFontSize(12, GameSettings.UiTextScale);
+
+        for (int i = 0; i < state.Peers.Count; i++)
+        {
+            OidcAdminPeerEntry peer = state.Peers[i];
+            var row = new HBoxContainer();
+            row.AddThemeConstantOverride("separation", 6);
+            _adminPlayersList.AddChild(row);
+
+            string shortId = FormatShortCanonicalId(peer.CanonicalId);
+            var info = new Label
+            {
+                Text = $"{peer.Callsign}  [{LocalizedRoleName(peer.Role)}]  ({shortId})",
+                SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+                SizeFlagsVertical = Control.SizeFlags.ShrinkCenter,
+                ClipText = true,
+            };
+            info.AddThemeFontSizeOverride("font_size", rowFontSize);
+            row.AddChild(info);
+
+            bool canModerate = CanModeratePeer(state.CallerRole, peer.Role);
+
+            var kickBtn = new Button
+            {
+                Text = LocalizationService.Tr("admin.kick"),
+                CustomMinimumSize = new Vector2(64.0f, 26.0f),
+                Disabled = !canModerate,
+            };
+            kickBtn.AddThemeFontSizeOverride("font_size", btnFontSize);
+            string targetId = peer.CanonicalId;
+            kickBtn.Pressed += () => EmitAdminCommand(
+                new OidcAdminCommandPacket(OidcAdminOp.Kick, Target: targetId, Reason: "Kicked by admin"));
+            row.AddChild(kickBtn);
+
+            var banBtn = new Button
+            {
+                Text = LocalizationService.Tr("admin.ban"),
+                CustomMinimumSize = new Vector2(64.0f, 26.0f),
+                Disabled = !canModerate,
+            };
+            banBtn.AddThemeFontSizeOverride("font_size", btnFontSize);
+            banBtn.Pressed += () => EmitAdminCommand(
+                new OidcAdminCommandPacket(OidcAdminOp.BanIdentity, Target: targetId, Reason: "Banned by admin"));
+            row.AddChild(banBtn);
+
+            if (state.CallerRole == OidcRole.Owner && peer.Role != OidcRole.Owner)
+            {
+                bool isAdminPeer = peer.Role == OidcRole.Admin;
+                OidcRole nextRole = isAdminPeer ? OidcRole.Player : OidcRole.Admin;
+                var roleBtn = new Button
+                {
+                    Text = LocalizationService.Tr(isAdminPeer ? "admin.demote_player" : "admin.promote_admin"),
+                    CustomMinimumSize = new Vector2(108.0f, 26.0f),
+                };
+                roleBtn.AddThemeFontSizeOverride("font_size", btnFontSize);
+                roleBtn.Pressed += () => EmitAdminCommand(
+                    new OidcAdminCommandPacket(OidcAdminOp.SetRole, Target: targetId, RoleArg: nextRole));
+                row.AddChild(roleBtn);
+            }
+        }
+    }
+
+    private void RebuildAdminAllowlist(OidcAdminStatePacket state)
+    {
+        if (_adminAllowlistList is null)
+        {
+            return;
+        }
+
+        ClearChildren(_adminAllowlistList);
+        if (state.Allowlist.Count == 0)
+        {
+            AddEmptyAdminRow(_adminAllowlistList, "admin.no_allowlist");
+            return;
+        }
+
+        int rowFontSize = UiAccessibility.ScaledFontSize(13, GameSettings.UiTextScale);
+        int btnFontSize = UiAccessibility.ScaledFontSize(12, GameSettings.UiTextScale);
+
+        for (int i = 0; i < state.Allowlist.Count; i++)
+        {
+            string entry = state.Allowlist[i];
+            var row = new HBoxContainer();
+            row.AddThemeConstantOverride("separation", 6);
+            _adminAllowlistList.AddChild(row);
+
+            var label = new Label
+            {
+                Text = entry.Contains('|', StringComparison.Ordinal) ? FormatShortCanonicalId(entry) : entry,
+                SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+                SizeFlagsVertical = Control.SizeFlags.ShrinkCenter,
+                ClipText = true,
+            };
+            label.AddThemeFontSizeOverride("font_size", rowFontSize);
+            row.AddChild(label);
+
+            var removeBtn = new Button
+            {
+                Text = LocalizationService.Tr("admin.remove"),
+                CustomMinimumSize = new Vector2(80.0f, 26.0f),
+            };
+            removeBtn.AddThemeFontSizeOverride("font_size", btnFontSize);
+            string captured = entry;
+            removeBtn.Pressed += () => EmitAdminCommand(
+                new OidcAdminCommandPacket(OidcAdminOp.AllowlistRemove, Target: captured));
+            row.AddChild(removeBtn);
+        }
+    }
+
+    private void RebuildAdminBansList(OidcAdminStatePacket state)
+    {
+        if (_adminBansList is null)
+        {
+            return;
+        }
+
+        ClearChildren(_adminBansList);
+        if (state.Bans.Count == 0)
+        {
+            AddEmptyAdminRow(_adminBansList, "admin.no_bans");
+            return;
+        }
+
+        int rowFontSize = UiAccessibility.ScaledFontSize(13, GameSettings.UiTextScale);
+        int btnFontSize = UiAccessibility.ScaledFontSize(12, GameSettings.UiTextScale);
+
+        for (int i = 0; i < state.Bans.Count; i++)
+        {
+            OidcAdminBanEntry ban = state.Bans[i];
+            var row = new HBoxContainer();
+            row.AddThemeConstantOverride("separation", 6);
+            _adminBansList.AddChild(row);
+
+            string targetLabel = ban.Target.Contains('|', StringComparison.Ordinal)
+                ? FormatShortCanonicalId(ban.Target)
+                : ban.Target;
+            string display = string.IsNullOrWhiteSpace(ban.Reason)
+                ? targetLabel
+                : $"{targetLabel} — {ban.Reason}";
+
+            var label = new Label
+            {
+                Text = display,
+                SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+                SizeFlagsVertical = Control.SizeFlags.ShrinkCenter,
+                ClipText = true,
+            };
+            label.AddThemeFontSizeOverride("font_size", rowFontSize);
+            row.AddChild(label);
+
+            var unbanBtn = new Button
+            {
+                Text = LocalizationService.Tr("admin.unban"),
+                CustomMinimumSize = new Vector2(80.0f, 26.0f),
+            };
+            unbanBtn.AddThemeFontSizeOverride("font_size", btnFontSize);
+            string banKey = !string.IsNullOrWhiteSpace(ban.Id) ? ban.Id : ban.Target;
+            unbanBtn.Pressed += () => EmitAdminCommand(
+                new OidcAdminCommandPacket(OidcAdminOp.Unban, Target: banKey));
+            row.AddChild(unbanBtn);
+        }
+    }
+
+    private void SubmitAllowlistAdd()
+    {
+        if (_adminAllowlistInput is null)
+        {
+            return;
+        }
+
+        string entry = _adminAllowlistInput.Text.Trim();
+        if (string.IsNullOrEmpty(entry))
+        {
+            return;
+        }
+
+        _adminAllowlistInput.Text = string.Empty;
+        EmitAdminCommand(new OidcAdminCommandPacket(OidcAdminOp.AllowlistAdd, Target: entry));
+    }
+
+    private void EmitAdminCommand(OidcAdminCommandPacket command)
+    {
+        AdminCommandRequested?.Invoke(command);
+    }
+
+    private void AddEmptyAdminRow(VBoxContainer parent, string localeKey)
+    {
+        var label = new Label { Text = LocalizationService.Tr(localeKey) };
+        label.AddThemeFontSizeOverride("font_size", UiAccessibility.ScaledFontSize(12, GameSettings.UiTextScale));
+        label.AddThemeColorOverride("font_color", UiAccessibility.ToColor(GameSettings.CurrentPalette.TextMuted));
+        parent.AddChild(label);
+    }
+
+    private static void ClearChildren(Node container)
+    {
+        for (int i = container.GetChildCount() - 1; i >= 0; i--)
+        {
+            Node child = container.GetChild(i);
+            container.RemoveChild(child);
+            child.QueueFree();
+        }
+    }
+
+    private static bool CanModeratePeer(OidcRole callerRole, OidcRole targetRole) =>
+        callerRole >= OidcRole.Admin && callerRole > targetRole;
+
+    private static string LocalizedRoleName(OidcRole role) => role switch
+    {
+        OidcRole.Owner => LocalizationService.Tr("admin.role.owner"),
+        OidcRole.Admin => LocalizationService.Tr("admin.role.admin"),
+        _ => LocalizationService.Tr("admin.role.player"),
+    };
+
+    private static string FormatShortCanonicalId(string canonicalId)
+    {
+        if (string.IsNullOrWhiteSpace(canonicalId))
+        {
+            return "?";
+        }
+
+        int pipe = canonicalId.IndexOf('|');
+        if (pipe < 0)
+        {
+            return TruncateMiddle(canonicalId.Trim(), 16);
+        }
+
+        string issuer = canonicalId[..pipe].Trim();
+        string sub = canonicalId[(pipe + 1)..].Trim();
+        string host = issuer;
+        if (Uri.TryCreate(issuer, UriKind.Absolute, out Uri? uri) && !string.IsNullOrWhiteSpace(uri.Host))
+        {
+            host = uri.Host;
+        }
+
+        return $"{host}|{TruncateMiddle(sub, 12)}";
+    }
+
+    private static string TruncateMiddle(string value, int maxLen)
+    {
+        if (value.Length <= maxLen || maxLen < 6)
+        {
+            return value;
+        }
+
+        int head = (maxLen - 2) / 2;
+        int tail = maxLen - 2 - head;
+        return $"{value[..head]}..{value[^tail..]}";
+    }
+}

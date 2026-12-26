@@ -237,6 +237,7 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
         _weatherSeed = weatherSeed;
         _passwordHash = string.IsNullOrEmpty(password) ? null : NetAuth.HashPassword(password);
         _accessControl = accessControl ?? new NetAccessControl();
+        if (!InitOidc()) { return; }
 
         var peer = new ENetMultiplayerPeer();
         // Never pass maxChannels: Godot 4.7.2 hands it to ENet as the incoming bandwidth (bytes/s), and
@@ -262,7 +263,7 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
             ? $", bans={_accessControl.BanCount}"
             : "";
         GD.Print($"Iron Skies server listening on UDP {port} (max {MaxPlayers} players, " +
-                 $"{(_passwordHash is null ? "open" : "password-protected")}{accessSummary}{banSummary})"
+                 $"{AuthModeLogLabel()}{accessSummary}{banSummary})"
                  + (IsGlobe ? $"; WGS84 globe v{GlobeNetProtocol.Version}" : ""));
 
         var beacon = new ServerBeacon(
@@ -287,6 +288,7 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
         _registryReporter?.Dispose();
         _registryReporter = null;
         _adminConsoleCts?.Cancel();
+        ShutdownOidc();
         Multiplayer.MultiplayerPeer?.Close();
     }
 
@@ -308,6 +310,7 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
         }
 
         DrainAdminCommands();
+        TickOidc(delta);
 
         double now = Time.GetTicksMsec() / 1000.0;
         var rejected = new List<long>();
@@ -338,7 +341,7 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
         foreach (long peerId in expired)
         {
             _pending.Remove(peerId);
-            _multiplayer.DisconnectPeer((int)peerId);
+            if (!OnOidcPendingTimeout(peerId)) _multiplayer.DisconnectPeer((int)peerId);
         }
 
         if (_players.Count == 0)
@@ -435,6 +438,7 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
             return;
         }
 
+        if (TryStartOidcHandshake(peerId, remoteIp)) return;
         if (_passwordHash is not null)
         {
             byte[] salt = NetAuth.CreateSalt();
@@ -489,7 +493,7 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
         if (_players.TryGetValue(peerId, out ServerPlayer? player))
         {
             bool isBan = _accessControl.Evaluate(player.Callsign, player.RemoteIp).Kind
-                == AccessDecisionKind.Banned;
+                == AccessDecisionKind.Banned || IsOidcPeerBanned(peerId, player.RemoteIp);
             byte failCode = isBan ? NetProtocol.AuthFailBanned : NetProtocol.AuthFailKicked;
             string verb = isBan ? "Banned" : "Kicked";
             string callsignLabel = string.IsNullOrEmpty(player.Callsign) ? "-" : player.Callsign;
@@ -508,7 +512,8 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
         if (_pending.Remove(peerId, out PendingPeer? pending))
         {
             bool isBan = _accessControl.Evaluate(pending.Callsign, pending.RemoteIp).Kind
-                == AccessDecisionKind.Banned;
+                == AccessDecisionKind.Banned || IsOidcPeerBanned(peerId, pending.RemoteIp);
+            CleanupOidcPeer(peerId);
             byte failCode = isBan ? NetProtocol.AuthFailBanned : NetProtocol.AuthFailKicked;
             string verb = isBan ? "Banned" : "Kicked";
             GD.Print($"[admin] {verb} pending peer {peerId} (callsign='{pending.Callsign}', ip={pending.RemoteIp}): {cleanReason}");
@@ -587,7 +592,7 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
             GD.Print($"[admin] {result.Output}");
         }
 
-        _registryReporter?.UpdateState(_players.Count, _accessControl.WhitelistEnabled);
+        _registryReporter?.UpdateState(_players.Count, EffectiveWhitelistEnabled);
     }
 
     /// <summary>
@@ -783,7 +788,8 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
         string callsignTag = string.IsNullOrEmpty(callsign) ? "" : $", callsign='{callsign}'";
         GD.Print($"Player {playerId} joined (peer {peerId}, {definition.DisplayName}{callsignTag}); " +
                  $"{_players.Count} online");
-        _registryReporter?.UpdateState(_players.Count, _accessControl.WhitelistEnabled);
+        _registryReporter?.UpdateState(_players.Count, EffectiveWhitelistEnabled);
+        OnOidcPlayerJoined(peerId);
         Broadcast();
     }
 
@@ -798,7 +804,8 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
         OnServerPlayerCrewRemoved(removed.Id);
         _relevanceScheduler.ResetPeer(removed.Id);
         _destructionScheduler.RemovePeer(peerId);
-        _registryReporter?.UpdateState(_players.Count, _accessControl.WhitelistEnabled);
+        OnOidcPeerRemoved(peerId);
+        _registryReporter?.UpdateState(_players.Count, EffectiveWhitelistEnabled);
         if (_persistence is not null && _playerSorties.Remove(peerId, out ulong sortieId))
         {
             _persistence.RecordSortie(new SortieRecord
@@ -833,9 +840,11 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
     {
         _pending.Remove(peerId);
         _disconnectAt.Remove(peerId);
+        CleanupOidcPending(peerId);
 
         OnPeerDisconnectedLivingWorld(peerId); if (!RemovePeer(peerId, out ServerPlayer? player) || player is null)
         {
+            CleanupOidcPeer(peerId);
             return;
         }
 
@@ -870,7 +879,7 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
         {
             if (NetProtocol.TryDecodeCallsign(packet, out string callsign))
             {
-                pending.Callsign = callsign;
+                if (!IsOidcMode) pending.Callsign = callsign;
                 return;
             }
 
@@ -885,6 +894,7 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
                 if (rejection != 0)
                 {
                     _pending.Remove(peerId);
+                    CleanupOidcPending(peerId);
                     GD.Print($"Peer {peerId} rejected: incompatible world frame/protocol ({rejection})");
                     _multiplayer.SendBytes(NetProtocol.EncodeAuthFailed(rejection), (int)peerId,
                         MultiplayerPeer.TransferModeEnum.Reliable, 0);
@@ -903,6 +913,7 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
                 return;
             }
 
+            if (TryHandleOidcPendingPacket(peerId, pending, packet)) return;
             if (pending.Salt is not null
                 && !pending.Authenticated
                 && packet.Length > 0
@@ -987,7 +998,7 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
             return;
         }
 
-        if (TryHandleBombingPacket(player, packet) || TryHandleCrewPacket(player, packet) || TryHandleLivingWorldPacket(peerId, packet)) return;
+        if (TryHandleBombingPacket(player, packet) || TryHandleCrewPacket(player, packet) || TryHandleLivingWorldPacket(peerId, packet) || TryHandleOidcAdminPacket(peerId, packet)) return;
         if (!NetProtocol.TryDecodeInputBrakes(packet, out NetControlFrame frame))
         {
             return;

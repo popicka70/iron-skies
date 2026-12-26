@@ -46,7 +46,14 @@ Options:
 | `--port <n>` | UDP port (default 7777) |
 | `--name <text>` | Server name shown in the LAN browser |
 | `--password <text>` | Require a password (server) / send it when joining (client) |
-| `--callsign <name>` | Optional client callsign identity (sent during handshake when set) |
+| `--auth <mode>` | Server access mode: `open`, `password`, `oidc`, or `oidc-whitelist` |
+| `--oidc-issuer <url>` | Allowed OIDC issuer URL (server; repeatable/comma-separated, defaults to Google) |
+| `--oidc-client-id <id>` | Expected OIDC client ID / `aud` (server, required in OIDC modes) |
+| `--oidc-jwks-file <path>` | Offline static JWKS JSON file (server; hermetic testing override) |
+| `--oidc-owner <id>` | One-time owner bootstrap: verified email or canonical `iss\|sub` (server) |
+| `--access-file <path>` | Atomic JSON file for OIDC roles, allowlist, bans, and audit log (server) |
+| `--oidc-token <jwt>` / `--oidc-token-file <path>` | Headless client ID token override for automated OIDC tests (in-memory only) |
+| `--callsign <name>` | Client callsign (sent in OIDC token payload or legacy `TypeCallsign`) |
 | `--whitelist <path>` | Load/persist server JSON whitelist and enable whitelist enforcement |
 | `--banlist <path>` | Load/persist server JSON banlist |
 | `--require-whitelist` | Require whitelist membership even without a `--whitelist` file or when `"enabled": false` |
@@ -66,6 +73,7 @@ Smoke tests:
 ```bash
 ./tools/net_smoke_test.sh        # 2 clients, runs in CI
 ./tools/net_auth_test.sh         # correct + wrong password, runs in CI
+./tools/net_oidc_test.sh         # synthetic RSA JWKS, encrypted OIDC auth, refresh retry, admin RPCs & restart persistence
 ./tools/net_join_test.sh         # launcher Join: flat and globe server, no answer
 ./tools/net_admin_test.sh        # ban/whitelist reject + live kick/say/persistence
 ./tools/net_registry_test.sh     # HTTP/1.1 registry register, --scan-servers, DELETE & TTL
@@ -157,9 +165,56 @@ on a mismatch after sending an `AuthFailed` reason. The password never crosses t
 clear text and a captured response cannot be replayed against another connection.
 
 The LAN browser marks protected servers with `[PW]`. Run a dedicated server with `--password`
-when password protection is needed (see [ADR-0062](adr/0062-oidc-online-authentication.md) for
-proposed OIDC authentication). ENet traffic itself is not encrypted, so use a VPN if the
-content of the session is sensitive.
+for simple shared-secret protection, or `--auth oidc` / `--auth oidc-whitelist` for standard
+OpenID Connect authentication ([ADR-0062](adr/0062-oidc-online-authentication.md)). Regular
+ENet gameplay traffic itself is not encrypted, so use a VPN if session gameplay telemetry is
+sensitive.
+
+## OIDC authentication & in-game Server Admin ([ADR-0062](adr/0062-oidc-online-authentication.md))
+
+Public and private online servers can authenticate players with standard **OpenID Connect
+(OIDC)** ID tokens (Google default, provider-agnostic via JWKS) using .NET 10 built-ins only
+and zero central Iron Skies backend ([Spec 0125](specs/0125-oidc-core-server-and-deploy.md),
+[Spec 0126](specs/0126-oidc-client-login-and-admin-ui.md)):
+
+- **Client sign-in flow:** In the Launcher's **Online** dialog, players sign in with their
+  default system browser via RFC 7636 PKCE (`S256`) and an ephemeral RFC 8252 loopback
+  callback (`http://127.0.0.1:<port>/callback/`), or use RFC 8628 device-code / manual
+  redirect-code fallback on headless systems. Refresh tokens stay strictly local in
+  `user://auth/oidc.json` (mode `0600`, never in `settings.cfg`, never transmitted to any game
+  server) and are wiped immediately on **Sign out**.
+- **Encrypted token envelope & Channel 0 wire protocol (`OidcNetProtocol.cs`):** Leaving
+  `NetProtocol.cs` byte-identical, standalone reliable Channel 0 packet types carry the
+  handshake and moderation RPCs:
+  - `TypeAuthOidcChallenge` (**42**, server → client): auth mode (`oidc` | `oidc-whitelist`),
+    allowed provider hints `(issuer, clientId, displayName)`, 16-byte server challenge nonce,
+    and 65-byte uncompressed server ephemeral ECDH P-256 public key.
+  - `TypeAuthOidcToken` (**43**, client → server): 65-byte client ephemeral ECDH P-256 public
+    key, 12-byte nonce, 16-byte tag, and AES-256-GCM ciphertext (key derived via HKDF-SHA256
+    bound to the 16-byte challenge nonce) over the UTF-8 ID token JWT, requested callsign, and
+    challenge nonce binding. Plaintext tokens are rejected.
+  - `TypeAdminCommand` (**44**, client → server): `RequestState`, `Kick`, `BanIdentity`,
+    `BanIp`, `Unban`, `SetWhitelistMode`, `AllowlistAdd`, `AllowlistRemove`, `SetRole`.
+  - `TypeAdminState` (**45**, server → client): caller's `OidcRole` (`Player=0`, `Admin=1`,
+    `Owner=2`), whitelist flag, status message, connected roster `(peerId, callsign,
+    canonicalId, role)` for `Admin`/`Owner` only, allowlist, and bans. Raw player emails are
+    **never** broadcast on the wire.
+  - `AuthFailed` reason constants: `AuthFailOidcRequired` (**9**), `AuthFailOidcInvalid`
+    (**10**), and `AuthFailOidcExpired` (**11**).
+- **Server verification & callsign binding:** Servers verify `RS256`/`ES256` signatures
+  against cached JWKS (`/.well-known/openid-configuration`), `iss`, `aud`/`azp`, `exp`/`iat`/
+  `nbf` (`±60 s`), and `sub`, forming canonical identity `"{iss}|{sub}"`. The player's chosen
+  callsign (`1..32` printable characters, persisted in `[network] player_callsign`, defaulting to
+  sanitized OIDC `given_name`/`name`) is carried inside the encrypted token payload and bound
+  to `"{iss}|{sub}"` for the session (unauthenticated `TypeCallsign` is ignored in OIDC modes).
+- **Silent refresh + 1 automatic retry:** On `AuthFailOidcExpired` (**11**), interactive
+  clients refresh their short-lived ID token off-thread and automatically reconnect once with
+  a fresh ENet peer and server challenge before prompting the user in the Online dialog.
+- **In-game Server Admin panel:** Authenticated `Owner` and `Admin` players see a **Server
+  Admin** button in the multiplayer in-game menu (`Esc`) to kick, ban/unban by `iss|sub` or
+  IP/CIDR, toggle `oidc-whitelist`, manage the allowlist, and (Owner only) promote/demote
+  `Admin` moderators, persisted atomically via `OidcAccessStore` (`--access-file`). See
+  [dedicated-server.md](dedicated-server.md) for Docker `/data` and Google/custom OIDC setup.
 
 ## Operator administration, banlist and whitelist
 
@@ -400,10 +455,12 @@ the gunner is stepped locally and its projectiles are drawn from the pool (no wi
 - Up to 64 players per server, verified with the headless load test.
 - Players choose Spitfire or Bf 109; the server gives each player its own definition,
   targets and structural health. Remote aircraft are rendered with their type.
-- No accounts or matchmaking; dedicated servers support optional JSON banlist/whitelist
-  access control and `--admin-console` operator commands. Inputs are checked for
-  finite values, monotonic sequence numbers and a 180/s rate limit; divergent server
-  states respawn instead of poisoning snapshots.
+- No central Iron Skies account server or matchmaking; public dedicated servers can enable
+  standard OIDC sign-in ([ADR-0062](adr/0062-oidc-online-authentication.md)) with direct JWKS
+  verification and in-game Owner/Admin moderation, while `open`/`password` servers stay
+  account-free with optional JSON banlist/whitelist access control and `--admin-console`
+  operator commands. Inputs are checked for finite values, monotonic sequence numbers and a
+  180/s rate limit; divergent server states respawn instead of poisoning snapshots.
 - Interest management uses three distance-and-priority relevance tiers (`NetRelevanceScheduler`)
   up to 15.5 km; there is no global/continental relay beyond 15.5 km yet.
 - Server discovery supports both LAN broadcast (UDP 7778) and an optional self-hosted HTTP/1.1 Internet server registry (`tools/server_registry.py` + `--registry-url`).
