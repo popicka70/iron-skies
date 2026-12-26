@@ -53,6 +53,10 @@ LIMITS = {
     ("lancaster-b1", "tail"): 0.0,
     ("wellington-bx", "nose"): 0.0,
     ("wellington-bx", "tail"): 0.0,
+    ("tu2", "dorsal_fwd"): 0.05,  # the rails of the pilot's hood
+    ("tu2", "dorsal_aft"): 0.0,
+    ("pe2", "dorsal"): 0.04,  # the station's own hood sill
+    ("il4", "dorsal"): 0.10,  # aerial wire, straight aft
     ("ju87d", "rear"): 0.17,  # aerial wire, tailplane and one canopy bow
     ("b24j", "nose"): 0.15,  # the turret ring, 44 mm thick, at one elevation
     ("b24j", "tail"): 0.15,
