@@ -127,11 +127,11 @@ python3 tools/check_file_sizes.py
 python3 tools/check_docs.py
 python3 tools/check_licenses.py
 python3 tools/check_takeoffs.py
-XDG_DATA_HOME=$PWD/build/gates/xdg godot --headless --path game -- --gunner-test
-XDG_DATA_HOME=$PWD/build/gates/xdg godot --headless --path game -- --flight-assist-test
-XDG_DATA_HOME=$PWD/build/gates/xdg godot --headless --path game -- --bombing-test
-XDG_DATA_HOME=$PWD/build/gates/xdg godot --headless --path game -- --crew-autopilot-test
-XDG_DATA_HOME=$PWD/build/gates/xdg godot --headless --path game -- --crew-station-test
+XDG_DATA_HOME="$PWD/build/gates/xdg" godot --headless --path game scenes/Main.tscn -- --gunner-test
+XDG_DATA_HOME="$PWD/build/gates/xdg" godot --headless --path game scenes/Main.tscn -- --flight-assist-test
+XDG_DATA_HOME="$PWD/build/gates/xdg" godot --headless --path game scenes/Main.tscn -- --bombing-test
+XDG_DATA_HOME="$PWD/build/gates/xdg" godot --headless --path game scenes/Main.tscn -- --crew-autopilot-test
+XDG_DATA_HOME="$PWD/build/gates/xdg" godot --headless --path game scenes/Main.tscn -- --crew-station-test
 ./tools/net_smoke_test.sh 7801
 ./tools/run_gates.sh
 ```

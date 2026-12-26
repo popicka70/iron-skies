@@ -89,6 +89,29 @@ class JobTests(unittest.TestCase):
         jobs.write_json(jobs.JOBS / "c" / "job.json", {**job, "pid": os.getpid()})
         self.assertEqual(jobs.state_of("c")[0], "lost")
 
+    def test_start_accepts_cwd_before_or_after_name_without_stealing_command_flags(self) -> None:
+        with tempfile.TemporaryDirectory() as cwd_dir:
+            resolved = os.path.realpath(cwd_dir)
+            cases = [
+                ("cwd_after", ("start", "cwd_after", "--cwd", cwd_dir, "--", "pwd")),
+                ("cwd_eq", ("start", "cwd_eq", f"--cwd={cwd_dir}", "--", "pwd")),
+                ("cwd_before", ("start", "--cwd", cwd_dir, "cwd_before", "--", "pwd")),
+                ("cwd_no_sep", ("start", "cwd_no_sep", "--cwd", cwd_dir, "pwd")),
+            ]
+            for name, argv in cases:
+                with self.subTest(name=name):
+                    self.assertEqual(self.cli(*argv).returncode, 0)
+                    self.assertEqual(self.cli("wait", name, "--poll", "0.05").returncode, 0)
+                    self.assertEqual((jobs.JOBS / name / "log").read_text().strip(), resolved)
+            # A --cwd flag after `--` belongs to the command, not to jobs.py start.
+            self.assertEqual(
+                self.cli("start", "cmd_cwd", "--", sys.executable, "-c",
+                         "import sys; print(' '.join(sys.argv[1:]))", "--cwd", "/other").returncode,
+                0,
+            )
+            self.assertEqual(self.cli("wait", "cmd_cwd", "--poll", "0.05").returncode, 0)
+            self.assertEqual((jobs.JOBS / "cmd_cwd" / "log").read_text().strip(), "--cwd /other")
+
     def test_adopted_process_is_watched_but_not_stopped(self) -> None:
         with subprocess.Popen(["sleep", "60"]) as proc:
             self.cli("adopt", "d", "--pid", str(proc.pid))
@@ -130,6 +153,7 @@ class StatusTests(unittest.TestCase):
             main, lane = Path(tmp) / "main", Path(tmp) / "lane"
             for root in (main, lane):
                 (root / "game/assets/terrain/europe-1944").mkdir(parents=True)
+            (main / "game/assets/terrain/europe-1944/structures").mkdir()
             (main / "game/assets/terrain/alps-1944").mkdir()
             glb = lane / "game/assets/aircraft/a/a_lod0.glb"
             glb.parent.mkdir(parents=True)
@@ -137,10 +161,13 @@ class StatusTests(unittest.TestCase):
             subprocess.run(["git", "init", "-q", str(lane)], check=True, capture_output=True)
             subprocess.run(["git", "-C", str(lane), "add", "game"], check=True, capture_output=True)
             self.assertEqual(status.worktree_gaps(lane, main), [
-                "1 models are Git LFS pointers", "no import cache", "1 terrain sets missing"])
+                "1 models are Git LFS pointers", "no import cache", "1 terrain sets missing",
+                "1 terrain region data link(s) missing"])
             glb.write_bytes(b"glTF")
             (lane / "game/.godot/imported").mkdir(parents=True)
             (lane / "game/assets/terrain/alps-1944").symlink_to(main / "game/assets/terrain/alps-1944")
+            (lane / "game/assets/terrain/europe-1944/structures").symlink_to(
+                main / "game/assets/terrain/europe-1944/structures")
             self.assertEqual(status.worktree_gaps(lane, main), [])
 
     def test_import_cache_issues_catches_missing_bptc_stale_md5_and_glslinc(self) -> None:

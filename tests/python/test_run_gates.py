@@ -50,6 +50,48 @@ class RunGatesTests(unittest.TestCase):
         )
         self.assertEqual(proc.returncode, 2)
 
+    def test_unprepared_worktree_refuses_asset_gate_with_exit_2(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            main = root / "main"
+            wt = root / "wt"
+            (main / "tools" / "workflow").mkdir(parents=True)
+            (main / "game" / "assets" / "terrain" / "normandy-1944" / "structures").mkdir(parents=True)
+            (main / "game" / "assets" / "terrain" / "alps-1944").mkdir(parents=True)
+            (main / "game" / ".godot" / "imported").mkdir(parents=True)
+            (main / "tools" / "run_gates.sh").write_text(RUN_GATES.read_text(encoding="utf-8"), encoding="utf-8")
+            (main / "tools" / "run_gates.sh").chmod(0o755)
+            for name in ("status.py", "jobs.py"):
+                (main / "tools" / "workflow" / name).write_text(
+                    (ROOT / "tools" / "workflow" / name).read_text(encoding="utf-8"), encoding="utf-8"
+                )
+            (main / "game" / "assets" / "terrain" / "normandy-1944" / "region.json").write_text("{}", encoding="utf-8")
+            identity = ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false"]
+            subprocess.run(["git", "-C", str(main), *identity, "init", "-q", "-b", "main"], check=True)
+            subprocess.run(["git", "-C", str(main), "add", "tools", "game/assets/terrain/normandy-1944/region.json"],
+                           check=True)
+            subprocess.run(["git", "-C", str(main), *identity, "commit", "-q", "-m", "init"], check=True)
+            subprocess.run(["git", "-C", str(main), "worktree", "add", "-q", "-b", "feature/x", str(wt)], check=True)
+
+            proc = subprocess.run(
+                ["bash", str(wt / "tools" / "run_gates.sh"), "--only", "destruction"],
+                cwd=str(wt),
+                text=True,
+                capture_output=True,
+            )
+            self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
+            self.assertIn("tools/new_worktree.sh --here", proc.stderr)
+            self.assertIn("terrain sets missing", proc.stderr)
+
+            # --print-plan still works before worktree setup.
+            plan = subprocess.run(
+                ["bash", str(wt / "tools" / "run_gates.sh"), "--only", "destruction", "--print-plan"],
+                cwd=str(wt),
+                text=True,
+                capture_output=True,
+            )
+            self.assertEqual(plan.returncode, 0, plan.stderr)
+
     def test_every_script_has_a_committed_uid(self) -> None:
         body = RUN_GATES.read_text(encoding="utf-8")
         start = body.index("missing_uids() {")

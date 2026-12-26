@@ -5,6 +5,7 @@
     status.py --remote        also open pull requests (GitHub)
     status.py --next-number   first spec and ADR number that no branch uses (fetches origin)
     status.py --check-imports verify game/.godot/imported has every tracked .import dest_file
+    status.py --check-worktree verify a worktree has LFS files, terrain links and import cache
 
 Use its output for the final report and for a handover; do not keep a written status table.
 """
@@ -191,6 +192,16 @@ def worktree_gaps(checkout: Path, main: Path) -> list[str]:
     here, there = (sum(1 for d in (c / TERRAIN).glob("*") if d.is_dir()) for c in (checkout, main))
     if here < there:
         out.append(f"{there - here} terrain sets missing")
+    missing_region = 0
+    for sub in ("forests", "structures", "water", "osm"):
+        for src in (main / TERRAIN).glob(f"*/{sub}"):
+            if not src.is_dir():
+                continue
+            dst_region = checkout / TERRAIN / src.parent.name
+            if dst_region.is_dir() and not dst_region.is_symlink() and not (dst_region / sub).is_dir():
+                missing_region += 1
+    if missing_region:
+        out.append(f"{missing_region} terrain region data link(s) missing")
     return out
 
 
@@ -213,12 +224,23 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--remote", action="store_true")
     parser.add_argument("--next-number", action="store_true")
     parser.add_argument("--check-imports", action="store_true")
+    parser.add_argument("--check-worktree", action="store_true")
     args = parser.parse_args(argv)
     if args.check_imports:
         issues = import_cache_issues(ROOT)
         for line in issues:
             print(line)
         return 1 if issues else 0
+    if args.check_worktree:
+        checkout = main_checkout()
+        if ROOT.resolve() != checkout.resolve():
+            gaps = worktree_gaps(ROOT, checkout)
+            if not (checkout / IMPORTED).is_dir():
+                gaps = [g for g in gaps if g != "no import cache"]
+            if gaps:
+                print(f"worktree is not ready ({', '.join(gaps)}); run `tools/new_worktree.sh --here`")
+                return 1
+        return 0
     if args.next_number:
         git("fetch", "-q", "origin")
         print(f"spec {next_number('specs')}\nadr {next_number('adr')}")
