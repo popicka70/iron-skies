@@ -1191,9 +1191,9 @@ public sealed partial class AircraftSimulator
         _lastStepOrientation = State.Orientation;
         _weapons.DisabledSlotMask = AirframeDamage.IsIntact ? 0UL : ComputeDisabledWeaponSlotsMask();
         _weapons.Step(c.Fire && !Crashed, State.Orientation, State.Position, State.VelocityEnu,
-            _ground, dt, combatFrame, WindVelocityEnu, WeaponFireMask.All);
+            _ground, dt, combatFrame, WindVelocityEnu, c.FireMask);
         _stores.Step(c.Release && !Crashed, c.Jettison && !Crashed, State.Orientation, State.Position,
-            State.VelocityEnu, _ground, dt, combatFrame, WindVelocityEnu);
+            State.VelocityEnu, _ground, dt, combatFrame, WindVelocityEnu, c.FireRockets && !Crashed);
 
         // Weapon recoil: the fired projectiles carry momentum forward, so the airframe is
         // pushed back and, for an off-centre gun, yawed/rolled (spec 0012 step 4).

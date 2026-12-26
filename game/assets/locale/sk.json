@@ -628,7 +628,7 @@
     "input.action.camera": "Kamera",
     "input.action.extinguish": "Uhasiť požiar",
     "input.action.feather": "Práporovať poškodený motor",
-    "input.action.release": "Uvoľniť závesník",
+    "input.action.release": "Zhodiť bombu / odpáliť raketu",
     "input.action.jettison": "Odhodiť závesy",
     "input.action.reset": "Reštartovať let",
     "input.action.cockpit_fov_wide": "Široké FOV kabíny",
@@ -1095,6 +1095,20 @@
     "online.task.status.expired": "VYPRŠALA",
     "online.task.recon_revealed": "PRIESKUM POTVRDENÝ",
     "online.task.recon_search": "OBLASŤ PRIESKUMU",
-    "online.task.hover_detail": "{0} · {1}% · {2} · {3}"
+    "online.task.hover_detail": "{0} · {1}% · {2} · {3}",
+    "settings.keys.conflict_confirm": "{0} už používa akcia {1} — stlačte znova pre presunutie sem (Esc zruší)",
+    "settings.keys.reassigned": "Priradené {0} (odobraté z {1})",
+    "input.action.engine_start_stop": "Naštartovať / vypnúť motor",
+    "input.action.fire_machine_guns": "Strieľať z guľometov",
+    "input.action.fire_cannons": "Strieľať z kanónov",
+    "input.action.fire_rockets": "Odpáliť rakety",
+    "input.action.canopy_toggle": "Otvoriť / zavrieť prekryt kabíny",
+    "hud.engine.shutdown": "MOTOR VYPNUTÝ",
+    "hud.engine.starting": "ŠTARTOVANIE MOTORA...",
+    "hud.engine.running": "ZAPAĽOVANIE MOTORA ZAPNUTÉ",
+    "hud.canopy.opened": "OTVÁRANIE PREKRYTU KABÍNY",
+    "hud.canopy.closed": "ZATVÁRANIE PREKRYTU KABÍNY",
+    "hud.canopy.too_fast": "PREKRYT ZABLOKOVANÝ — PRÍLIŠ VYSOKÁ RÝCHLOSŤ",
+    "hud.canopy.fixed": "PEVNÝ PREKRYT KABÍNY NA TOMTO LIETADLE"
   }
 }

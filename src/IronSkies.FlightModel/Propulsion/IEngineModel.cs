@@ -76,6 +76,12 @@ public interface IEngineModel
     /// <summary>True when fuel available to the engine is exhausted (fuelKg &lt;= 0).</summary>
     bool FuelStarved { get; }
 
+    /// <summary>Pilot ignition / fuel-cock switch (true = running/starting, false = shut down; Spec 0132).</summary>
+    bool IgnitionEnabled { get; set; }
+
+    /// <summary>True while the starter motor is cranking/spooling the engine up toward idle.</summary>
+    bool IsStarting { get; }
+
     /// <summary>Numeric supercharger stage (0 = NA/jet, 1 = MS/low, 2 = FS/high).</summary>
     int SuperchargerStageIndex { get; }
 

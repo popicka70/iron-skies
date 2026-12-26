@@ -628,7 +628,7 @@
     "input.action.camera": "Camera",
     "input.action.extinguish": "Brand blussen",
     "input.action.feather": "Beschadigde motor in vaanstand",
-    "input.action.release": "Lading afwerpen",
+    "input.action.release": "Bom afwerpen / raket afvuren",
     "input.action.jettison": "Noodafworp lading",
     "input.action.reset": "Vlucht resetten",
     "input.action.cockpit_fov_wide": "Cockpit-FOV breed",
@@ -1095,6 +1095,20 @@
     "online.task.status.expired": "VERLOPEN",
     "online.task.recon_revealed": "VERKENNING BEVESTIGD",
     "online.task.recon_search": "VERKENNINGSGEBIED",
-    "online.task.hover_detail": "{0} · {1}% · {2} · {3}"
+    "online.task.hover_detail": "{0} · {1}% · {2} · {3}",
+    "settings.keys.conflict_confirm": "{0} wordt al gebruikt door {1} — druk nogmaals om hier toe te wijzen (Esc annuleert)",
+    "settings.keys.reassigned": "Toegewezen: {0} (gewist bij {1})",
+    "input.action.engine_start_stop": "Motor starten / stoppen",
+    "input.action.fire_machine_guns": "Machinegeweren vuren",
+    "input.action.fire_cannons": "Kanonnen vuren",
+    "input.action.fire_rockets": "Raketten afvuren",
+    "input.action.canopy_toggle": "Cockpitkap openen / sluiten",
+    "hud.engine.shutdown": "MOTOR UITGESCHAKELD",
+    "hud.engine.starting": "MOTOR START...",
+    "hud.engine.running": "MOTORONTSTEKING AAN",
+    "hud.canopy.opened": "COCKPITKAP OPENT",
+    "hud.canopy.closed": "COCKPITKAP SLUIT",
+    "hud.canopy.too_fast": "KAP VERGRENDELD — SNELHEID TE HOOG",
+    "hud.canopy.fixed": "VASTE COCKPITKAP OP DIT VLIEGTUIG"
   }
 }

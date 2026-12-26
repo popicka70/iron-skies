@@ -628,7 +628,7 @@
     "input.action.camera": "Camera",
     "input.action.extinguish": "Extinguish fire",
     "input.action.feather": "Feather damaged engine",
-    "input.action.release": "Release store",
+    "input.action.release": "Release bomb / rocket",
     "input.action.jettison": "Jettison stores",
     "input.action.reset": "Reset flight",
     "input.action.cockpit_fov_wide": "Cockpit FOV wide",
@@ -1095,6 +1095,20 @@
     "online.task.status.expired": "EXPIRED",
     "online.task.recon_revealed": "RECON CONFIRMED",
     "online.task.recon_search": "RECON SEARCH AREA",
-    "online.task.hover_detail": "{0} · {1}% · {2} · {3}"
+    "online.task.hover_detail": "{0} · {1}% · {2} · {3}",
+    "settings.keys.conflict_confirm": "{0} is already used by {1} — press again to reassign here (Esc cancels)",
+    "settings.keys.reassigned": "Assigned {0} (cleared from {1})",
+    "input.action.engine_start_stop": "Engine start / stop",
+    "input.action.fire_machine_guns": "Fire machine guns",
+    "input.action.fire_cannons": "Fire cannons",
+    "input.action.fire_rockets": "Fire rockets",
+    "input.action.canopy_toggle": "Open / close canopy",
+    "hud.engine.shutdown": "ENGINE SHUT DOWN",
+    "hud.engine.starting": "ENGINE STARTING...",
+    "hud.engine.running": "ENGINE IGNITION ON",
+    "hud.canopy.opened": "CANOPY OPENING",
+    "hud.canopy.closed": "CANOPY CLOSING",
+    "hud.canopy.too_fast": "CANOPY LOCKED — AIRSPEED TOO HIGH",
+    "hud.canopy.fixed": "FIXED CANOPY ON THIS AIRCRAFT"
   }
 }

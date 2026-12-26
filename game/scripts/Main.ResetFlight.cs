@@ -857,7 +857,14 @@ public partial class Main : Node3D
         _brakeRight = 0.0;
         _radiator = initRadiator;
         _mixture = initMixture;
+        _fire = false;
+        _fireMask = WeaponFireMask.All;
+        _fireRockets = false;
         _prevSuperchargerKey = false;
+        _prevEngineStartStopKey = false;
+        _prevCanopyToggleKey = false;
+        _manualCanopyOpen = false;
+        _aircraft?.SetCanopyOverride(_canopyOverrideMode, _canopyOverrideFraction);
         _flapTarget = initFlapTarget;
         _gearTarget = initGearTarget;
         _trimElevator = autoTrimResult?.TrimElevator ?? 0.0;

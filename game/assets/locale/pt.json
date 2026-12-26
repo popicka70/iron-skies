@@ -628,7 +628,7 @@
     "input.action.camera": "Câmara",
     "input.action.extinguish": "Extinguir incêndio",
     "input.action.feather": "Pôr hélice em bandeira",
-    "input.action.release": "Largar carga",
+    "input.action.release": "Largar bomba / lançar foguete",
     "input.action.jettison": "Alijar cargas",
     "input.action.reset": "Reiniciar voo",
     "input.action.cockpit_fov_wide": "FOV amplo do cockpit",
@@ -1095,6 +1095,20 @@
     "online.task.status.expired": "EXPIRADA",
     "online.task.recon_revealed": "RECO CONFIRMADO",
     "online.task.recon_search": "ÁREA DE RECO",
-    "online.task.hover_detail": "{0} · {1}% · {2} · {3}"
+    "online.task.hover_detail": "{0} · {1}% · {2} · {3}",
+    "settings.keys.conflict_confirm": "{0} já está em uso por {1} — prima novamente para reatribuir aqui (Esc cancela)",
+    "settings.keys.reassigned": "Atribuído {0} (removido de {1})",
+    "input.action.engine_start_stop": "Ligar / desligar motor",
+    "input.action.fire_machine_guns": "Disparar metralhadoras",
+    "input.action.fire_cannons": "Disparar canhões",
+    "input.action.fire_rockets": "Lançar foguetes",
+    "input.action.canopy_toggle": "Abrir / fechar canopi",
+    "hud.engine.shutdown": "MOTOR DESLIGADO",
+    "hud.engine.starting": "A LIGAR MOTOR...",
+    "hud.engine.running": "IGNIÇÃO DO MOTOR LIGADA",
+    "hud.canopy.opened": "A ABRIR CANOPI",
+    "hud.canopy.closed": "A FECHAR CANOPI",
+    "hud.canopy.too_fast": "CANOPI BLOQUEADO — VELOCIDADE DEMASIADO ALTA",
+    "hud.canopy.fixed": "CANOPI FIXO NESTA AERONAVE"
   }
 }

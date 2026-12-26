@@ -628,7 +628,7 @@
     "input.action.camera": "Kamera",
     "input.action.extinguish": "Feuer löschen",
     "input.action.feather": "Beschädigten Motor in Segelstellung",
-    "input.action.release": "Außenlast abwerfen",
+    "input.action.release": "Bombe abwerfen / Rakete starten",
     "input.action.jettison": "Außenlasten notabwerfen",
     "input.action.reset": "Flug zurücksetzen",
     "input.action.cockpit_fov_wide": "Cockpit-FOV weit",
@@ -1095,6 +1095,20 @@
     "online.task.status.expired": "ABGELAUFEN",
     "online.task.recon_revealed": "AUFKLÄRUNG BESTÄTIGT",
     "online.task.recon_search": "AUFKLÄRUNGSGEBIET",
-    "online.task.hover_detail": "{0} · {1}% · {2} · {3}"
+    "online.task.hover_detail": "{0} · {1}% · {2} · {3}",
+    "settings.keys.conflict_confirm": "{0} wird bereits für {1} verwendet — erneut drücken zum Umbelegen (Esc bricht ab)",
+    "settings.keys.reassigned": "{0} zugewiesen (von {1} entfernt)",
+    "input.action.engine_start_stop": "Motor starten / abstellen",
+    "input.action.fire_machine_guns": "Maschinengewehre feuern",
+    "input.action.fire_cannons": "Kanonen feuern",
+    "input.action.fire_rockets": "Raketen abfeuern",
+    "input.action.canopy_toggle": "Kabinenhaube öffnen / schließen",
+    "hud.engine.shutdown": "MOTOR ABGESTELLT",
+    "hud.engine.starting": "MOTOR STARTET...",
+    "hud.engine.running": "MOTORZÜNDUNG EIN",
+    "hud.canopy.opened": "KABINENHAUBE ÖFFNET",
+    "hud.canopy.closed": "KABINENHAUBE SCHLIESST",
+    "hud.canopy.too_fast": "HAUBE BLOCKIERT — GESCHWINDIGKEIT ZU HOCH",
+    "hud.canopy.fixed": "FESTE KABINENHAUBE BEI DIESEM FLUGZEUG"
   }
 }

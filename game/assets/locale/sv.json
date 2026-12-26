@@ -628,7 +628,7 @@
     "input.action.camera": "Kamera",
     "input.action.extinguish": "Släck brand",
     "input.action.feather": "Flöjla skadad motor",
-    "input.action.release": "Fäll last",
+    "input.action.release": "Fäll bomb / avfyra raket",
     "input.action.jettison": "Nödfäll last",
     "input.action.reset": "Återställ flygning",
     "input.action.cockpit_fov_wide": "Sittbrunns-FOV vid",
@@ -1095,6 +1095,20 @@
     "online.task.status.expired": "UTGÅNGEN",
     "online.task.recon_revealed": "SPANING BEKRÄFTAD",
     "online.task.recon_search": "SPANINGSOMRÅDE",
-    "online.task.hover_detail": "{0} · {1}% · {2} · {3}"
+    "online.task.hover_detail": "{0} · {1}% · {2} · {3}",
+    "settings.keys.conflict_confirm": "{0} används redan av {1} — tryck igen för att flytta hit (Esc avbryter)",
+    "settings.keys.reassigned": "Tilldelad {0} (rensad från {1})",
+    "input.action.engine_start_stop": "Starta / stäng av motor",
+    "input.action.fire_machine_guns": "Skjut med kulsprutor",
+    "input.action.fire_cannons": "Skjut med automatkanoner",
+    "input.action.fire_rockets": "Avfyra raketer",
+    "input.action.canopy_toggle": "Öppna / stäng huv",
+    "hud.engine.shutdown": "MOTOR AVSTÄNGD",
+    "hud.engine.starting": "MOTOR STARTAR...",
+    "hud.engine.running": "MOTORTÄNDNING PÅ",
+    "hud.canopy.opened": "HUV ÖPPNAS",
+    "hud.canopy.closed": "HUV STÄNGS",
+    "hud.canopy.too_fast": "HUV LÅST — FÖR HÖG FART",
+    "hud.canopy.fixed": "FAST HUV PÅ DETTA FLYGPLAN"
   }
 }

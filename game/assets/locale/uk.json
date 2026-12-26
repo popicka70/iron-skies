@@ -628,7 +628,7 @@
     "input.action.camera": "Камера",
     "input.action.extinguish": "Загасити пожежу",
     "input.action.feather": "Зафлюгувати пошкоджений двигун",
-    "input.action.release": "Скинути боєприпас",
+    "input.action.release": "Скинути бомбу / пуск ракети",
     "input.action.jettison": "Аварійне скидання підвісів",
     "input.action.reset": "Скинути політ",
     "input.action.cockpit_fov_wide": "Широкий огляд кабіни",
@@ -1095,6 +1095,20 @@
     "online.task.status.expired": "ЗАВЕРШЕНО",
     "online.task.recon_revealed": "РОЗВІДКУ ПІДТВЕРДЖЕНО",
     "online.task.recon_search": "РАЙОН РОЗВІДКИ",
-    "online.task.hover_detail": "{0} · {1}% · {2} · {3}"
+    "online.task.hover_detail": "{0} · {1}% · {2} · {3}",
+    "settings.keys.conflict_confirm": "{0} уже використовується для «{1}» — натисніть ще раз для перепризначення (Esc — скасувати)",
+    "settings.keys.reassigned": "Призначено {0} (знято з «{1}»)",
+    "input.action.engine_start_stop": "Запуск / зупинка двигуна",
+    "input.action.fire_machine_guns": "Вогонь із кулеметів",
+    "input.action.fire_cannons": "Вогонь із гармат",
+    "input.action.fire_rockets": "Пуск ракет",
+    "input.action.canopy_toggle": "Відкрити / закрити ліхтар кабіни",
+    "hud.engine.shutdown": "ДВИГУН ВИМКНЕНО",
+    "hud.engine.starting": "ЗАПУСК ДВИГУНА...",
+    "hud.engine.running": "ЗАПАЛЮВАННЯ ДВИГУНА УВІМКНЕНО",
+    "hud.canopy.opened": "ВІДКРИТТЯ ЛІХТАРЯ КАБІНИ",
+    "hud.canopy.closed": "ЗАКРИТТЯ ЛІХТАРЯ КАБІНИ",
+    "hud.canopy.too_fast": "ЛІХТАР ЗАБЛОКОВАНО — ЗАНАДТО ВИСОКА ШВИДКІСТЬ",
+    "hud.canopy.fixed": "НЕПОДВИЖНИЙ ЛІХТАР НА ЦЬОМУ ЛІТАКУ"
   }
 }

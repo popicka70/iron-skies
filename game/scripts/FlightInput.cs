@@ -15,12 +15,17 @@ public enum FlightAction
     RudderRight,
     ThrottleUp,
     ThrottleDown,
+    EngineStartStop,
     Fire,
+    FireMachineGuns,
+    FireCannons,
+    FireRockets,
     Brake,
     BrakeLeft,
     BrakeRight,
     Flaps,
     Gear,
+    CanopyToggle,
     RadiatorUp,
     RadiatorDown,
     MixtureRich,
@@ -97,12 +102,17 @@ public static class FlightInput
         [FlightAction.RudderRight] = Key.D,
         [FlightAction.ThrottleUp] = Key.W,
         [FlightAction.ThrottleDown] = Key.S,
+        [FlightAction.EngineStartStop] = Key.E,
         [FlightAction.Fire] = Key.Space,
+        [FlightAction.FireMachineGuns] = Key.Key1,
+        [FlightAction.FireCannons] = Key.Key2,
+        [FlightAction.FireRockets] = Key.Space,
         [FlightAction.Brake] = Key.B,
         [FlightAction.BrakeLeft] = Key.Q,
         [FlightAction.BrakeRight] = Key.E,
         [FlightAction.Flaps] = Key.F,
         [FlightAction.Gear] = Key.G,
+        [FlightAction.CanopyToggle] = Key.O,
         [FlightAction.RadiatorUp] = Key.L,
         [FlightAction.RadiatorDown] = Key.K,
         [FlightAction.MixtureRich] = Key.O,
@@ -168,6 +178,11 @@ public static class FlightInput
 
     private static readonly Dictionary<FlightAction, FlightModifiers> DefaultModifiers = new()
     {
+        [FlightAction.EngineStartStop] = FlightModifiers.Ctrl,
+        [FlightAction.FireMachineGuns] = FlightModifiers.Ctrl,
+        [FlightAction.FireCannons] = FlightModifiers.Ctrl,
+        [FlightAction.FireRockets] = FlightModifiers.Shift,
+        [FlightAction.CanopyToggle] = FlightModifiers.Ctrl,
         [FlightAction.TrimAileronLeft] = FlightModifiers.Shift,
         [FlightAction.TrimAileronRight] = FlightModifiers.Shift,
         [FlightAction.TrimRudderLeft] = FlightModifiers.Ctrl,
@@ -250,6 +265,31 @@ public static class FlightInput
             or FlightAction.LookUp
             or FlightAction.LookDown
             or FlightAction.LookCenter;
+
+    /// <summary>
+    /// True when <paramref name="key"/> is a pure modifier/lock key that must not finish
+    /// a keyboard chord capture on its own (Spec 0132).
+    /// </summary>
+    public static bool IsStandaloneModifierKey(Key key) =>
+        key is Key.Shift or Key.Ctrl or Key.Alt or Key.Meta
+            or Key.Capslock or Key.Numlock or Key.Scrolllock;
+
+    /// <summary>
+    /// True when <paramref name="action"/> is a cockpit/chase look action still on its factory
+    /// default binding so interactive rebinding can safely yield it without blocking the user.
+    /// </summary>
+    public static bool IsUncustomizedLookDefault(FlightAction action)
+    {
+        if (!IsLookAction(action) || !Defaults.TryGetValue(action, out Key defKey))
+        {
+            return false;
+        }
+
+        FlightModifiers defMods = DefaultModifiers.TryGetValue(action, out FlightModifiers m)
+            ? m
+            : FlightModifiers.None;
+        return Get(action) == defKey && GetModifiers(action) == defMods;
+    }
 
     public static bool ConflictsWithFlightAction(FlightAction lookAction)
     {
@@ -345,9 +385,11 @@ public static class FlightInput
             && CurrentModifiers() == GetModifiers(action);
     }
 
-    public static string KeyName(FlightAction action)
+    public static string KeyName(FlightAction action) =>
+        FormatChord(Get(action), GetModifiers(action));
+
+    public static string FormatChord(Key key, FlightModifiers modifiers)
     {
-        Key key = Get(action);
         if (key == Key.None)
         {
             return LocalizationService.Tr("input.not_bound");
@@ -359,13 +401,17 @@ public static class FlightInput
             text = key.ToString();
         }
 
-        FlightModifiers modifiers = GetModifiers(action);
+        return FormatModifierPrefix(modifiers) + text;
+    }
+
+    public static string FormatModifierPrefix(FlightModifiers modifiers)
+    {
         string prefix = "";
         if (modifiers.HasFlag(FlightModifiers.Ctrl)) prefix += "Ctrl+";
         if (modifiers.HasFlag(FlightModifiers.Shift)) prefix += "Shift+";
         if (modifiers.HasFlag(FlightModifiers.Alt)) prefix += "Alt+";
         if (modifiers.HasFlag(FlightModifiers.Meta)) prefix += "Meta+";
-        return prefix + text;
+        return prefix;
     }
 
     public static FlightModifiers ModifiersFor(InputEventKey key)
@@ -381,10 +427,10 @@ public static class FlightInput
     private static FlightModifiers CurrentModifiers()
     {
         FlightModifiers modifiers = FlightModifiers.None;
-        if (Input.IsPhysicalKeyPressed(Key.Shift)) modifiers |= FlightModifiers.Shift;
-        if (Input.IsPhysicalKeyPressed(Key.Ctrl)) modifiers |= FlightModifiers.Ctrl;
-        if (Input.IsPhysicalKeyPressed(Key.Alt)) modifiers |= FlightModifiers.Alt;
-        if (Input.IsPhysicalKeyPressed(Key.Meta)) modifiers |= FlightModifiers.Meta;
+        if (Input.IsPhysicalKeyPressed(Key.Shift) || Input.IsKeyPressed(Key.Shift)) modifiers |= FlightModifiers.Shift;
+        if (Input.IsPhysicalKeyPressed(Key.Ctrl) || Input.IsKeyPressed(Key.Ctrl)) modifiers |= FlightModifiers.Ctrl;
+        if (Input.IsPhysicalKeyPressed(Key.Alt) || Input.IsKeyPressed(Key.Alt)) modifiers |= FlightModifiers.Alt;
+        if (Input.IsPhysicalKeyPressed(Key.Meta) || Input.IsKeyPressed(Key.Meta)) modifiers |= FlightModifiers.Meta;
         return modifiers;
     }
 
@@ -398,12 +444,17 @@ public static class FlightInput
         FlightAction.RudderRight => "input.action.rudder_right",
         FlightAction.ThrottleUp => "input.action.throttle_up",
         FlightAction.ThrottleDown => "input.action.throttle_down",
+        FlightAction.EngineStartStop => "input.action.engine_start_stop",
         FlightAction.Fire => "input.action.fire",
+        FlightAction.FireMachineGuns => "input.action.fire_machine_guns",
+        FlightAction.FireCannons => "input.action.fire_cannons",
+        FlightAction.FireRockets => "input.action.fire_rockets",
         FlightAction.Brake => "input.action.brake",
         FlightAction.BrakeLeft => "input.action.brake_left",
         FlightAction.BrakeRight => "input.action.brake_right",
         FlightAction.Flaps => "input.action.flaps",
         FlightAction.Gear => "input.action.gear",
+        FlightAction.CanopyToggle => "input.action.canopy_toggle",
         FlightAction.RadiatorUp => "input.action.radiator_up",
         FlightAction.RadiatorDown => "input.action.radiator_down",
         FlightAction.MixtureRich => "input.action.mixture_rich",
@@ -477,12 +528,17 @@ public static class FlightInput
             FlightAction.RudderRight => "Rudder right",
             FlightAction.ThrottleUp => "Throttle up",
             FlightAction.ThrottleDown => "Throttle down",
+            FlightAction.EngineStartStop => "Engine start / stop",
             FlightAction.Fire => "Fire guns",
+            FlightAction.FireMachineGuns => "Fire machine guns",
+            FlightAction.FireCannons => "Fire cannons",
+            FlightAction.FireRockets => "Fire rockets",
             FlightAction.Brake => "Wheel brakes",
             FlightAction.BrakeLeft => "Left wheel brake",
             FlightAction.BrakeRight => "Right wheel brake",
             FlightAction.Flaps => "Flaps",
             FlightAction.Gear => "Landing gear",
+            FlightAction.CanopyToggle => "Open / close canopy",
             FlightAction.RadiatorUp => "Radiator open",
             FlightAction.RadiatorDown => "Radiator close",
             FlightAction.MixtureRich => "Mixture rich",
@@ -498,7 +554,7 @@ public static class FlightInput
             FlightAction.Camera => "Camera",
             FlightAction.Extinguish => "Extinguish fire",
             FlightAction.Feather => "Feather damaged engine",
-            FlightAction.Release => "Release store",
+            FlightAction.Release => "Release bomb / rocket",
             FlightAction.Jettison => "Jettison stores",
             FlightAction.Reset => "Reset flight",
             FlightAction.CockpitFovWide => "Cockpit FOV wide",

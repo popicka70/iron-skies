@@ -628,7 +628,7 @@
     "input.action.camera": "Cámara",
     "input.action.extinguish": "Extinguir incendio",
     "input.action.feather": "Poner hélice en bandera",
-    "input.action.release": "Lanzar carga",
+    "input.action.release": "Soltar bomba / lanzar cohete",
     "input.action.jettison": "Desechar cargas",
     "input.action.reset": "Reiniciar vuelo",
     "input.action.cockpit_fov_wide": "FOV amplio de cabina",
@@ -1095,6 +1095,20 @@
     "online.task.status.expired": "EXPIRADA",
     "online.task.recon_revealed": "RECO CONFIRMADO",
     "online.task.recon_search": "ÁREA DE RECO",
-    "online.task.hover_detail": "{0} · {1}% · {2} · {3}"
+    "online.task.hover_detail": "{0} · {1}% · {2} · {3}",
+    "settings.keys.conflict_confirm": "{0} ya lo usa {1} — pulsa de nuevo para reasignarlo aquí (Esc cancela)",
+    "settings.keys.reassigned": "Asignado {0} (quitado de {1})",
+    "input.action.engine_start_stop": "Arrancar / apagar motor",
+    "input.action.fire_machine_guns": "Disparar ametralladoras",
+    "input.action.fire_cannons": "Disparar cañones",
+    "input.action.fire_rockets": "Lanzar cohetes",
+    "input.action.canopy_toggle": "Abrir / cerrar cabina",
+    "hud.engine.shutdown": "MOTOR APAGADO",
+    "hud.engine.starting": "ARRANCANDO MOTOR...",
+    "hud.engine.running": "ENCENDIDO DEL MOTOR ACTIVO",
+    "hud.canopy.opened": "ABRIENDO CABINA",
+    "hud.canopy.closed": "CERRANDO CABINA",
+    "hud.canopy.too_fast": "CABINA BLOQUEADA — VELOCIDAD DEMASIADO ALTA",
+    "hud.canopy.fixed": "CABINA FIJA EN ESTE AVIÓN"
   }
 }

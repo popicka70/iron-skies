@@ -329,6 +329,8 @@ public sealed partial class Launcher : Control
         CancelHotasCapture();
         CancelRebind();
         HideKeys();
+        _rebindConflicts.Reset();
+        HotasInput.SnapshotAllAxisValues(_axisCaptureBaselines);
         _awaitingHotasButton = action;
         _hotasBindingButton = button;
         button.Text = LocalizationService.Tr("settings.hotas.press_button");
@@ -341,6 +343,8 @@ public sealed partial class Launcher : Control
         _awaitingHotasAxis = null;
         _awaitingHotasButton = null;
         _hotasBindingButton = null;
+        _rebindConflicts.Reset();
+        _axisCaptureBaselines.Clear();
         if (_hotasCaptureClearButton is not null)
         {
             _hotasCaptureClearButton.Visible = false;
@@ -646,6 +650,8 @@ public sealed partial class Launcher : Control
     {
         CancelHotasCapture();
         CancelRebind();
+        _rebindConflicts.Reset();
+        HotasInput.SnapshotAllAxisValues(_axisCaptureBaselines);
         _rebindAction = action;
         _rebindButton = button;
         button.Text = LocalizationService.Tr("settings.keys.press_key_or_button");
@@ -657,6 +663,8 @@ public sealed partial class Launcher : Control
     {
         CancelHotasCapture();
         CancelRebind();
+        _rebindConflicts.Reset();
+        HotasInput.SnapshotAllAxisValues(_axisCaptureBaselines);
         _rebindJoyAction = action;
         _rebindJoyButton = button;
         button.Text = LocalizationService.Tr("settings.hotas.press_button");
@@ -708,6 +716,17 @@ public sealed partial class Launcher : Control
 
     public override void _Input(InputEvent @event)
     {
+        if (_suppressJoyRelease is { } pendingRelease
+            && @event is InputEventJoypadButton relBtn
+            && !relBtn.Pressed
+            && relBtn.Device == pendingRelease.Device
+            && relBtn.ButtonIndex == pendingRelease.Button)
+        {
+            _suppressJoyRelease = null;
+            GetViewport().SetInputAsHandled();
+            return;
+        }
+
         if (_awaitingHotasAxis is not null)
         {
             if (@event is InputEventKey key && key.Pressed && !key.Echo)
@@ -751,7 +770,8 @@ public sealed partial class Launcher : Control
             return;
         }
 
-        if (UiInputSanitizer.ShouldConsumeUiEvent(
+        bool awaitingDigitalJoy = _awaitingHotasButton is not null || _rebindJoyAction is not null;
+        if (!awaitingDigitalJoy && UiInputSanitizer.ShouldConsumeUiEvent(
                 @event, uiActive: true, awaitingHotasAxisBind: false))
         {
             GetViewport().SetInputAsHandled();
@@ -786,28 +806,19 @@ public sealed partial class Launcher : Control
                     return;
                 }
 
-                HotasButton target = _awaitingHotasButton.Value;
-                HotasButton? conflict = HotasInput.FindButtonConflict(
-                    target, button.Device, button.ButtonIndex);
-                if (conflict is not null)
-                {
-                    _hotasStatus!.Text = LocalizationService.Tr(
-                        "settings.keys.conflict",
-                        JoystickButtonBindingModel.FormatButtonToken((int)button.ButtonIndex, compact: true),
-                        HotasInput.ButtonLabel(conflict.Value));
-                    CancelHotasCapture();
-                    return;
-                }
+                TryBindHotasButtonOrAxis(
+                    _awaitingHotasButton.Value, button.Device, button.ButtonIndex, null, 0, fromKeysOverlay: false);
+                return;
+            }
 
-                HotasInput.BindButton(target, button.Device, button.ButtonIndex);
-                GameSettings.Save();
-                _hotasStatus!.Text = LocalizationService.Tr(
-                    "settings.hotas.bound_button",
-                    HotasInput.ButtonBindingLabel(target));
-                _awaitingHotasButton = null;
-                _hotasBindingButton = null;
-                _hotasCaptureClearButton.Visible = false;
-                RefreshHotas();
+            if (@event is InputEventJoypadMotion motion)
+            {
+                GetViewport().SetInputAsHandled();
+                if (TryDetectCapturedAxisHalf(motion, out int dir))
+                {
+                    TryBindHotasButtonOrAxis(
+                        _awaitingHotasButton.Value, motion.Device, null, motion.Axis, dir, fromKeysOverlay: false);
+                }
                 return;
             }
 
@@ -863,7 +874,25 @@ public sealed partial class Launcher : Control
                     return;
                 }
 
-                TryBindFlightActionJoystickButton(_rebindJoyAction.Value, joyBtn);
+                if (HotasInput.TryGetHotasButton(_rebindJoyAction.Value, out HotasButton hb))
+                {
+                    TryBindHotasButtonOrAxis(hb, joyBtn.Device, joyBtn.ButtonIndex, null, 0, fromKeysOverlay: true);
+                }
+                else
+                {
+                    CancelRebind();
+                }
+                return;
+            }
+
+            if (@event is InputEventJoypadMotion joyMotion)
+            {
+                GetViewport().SetInputAsHandled();
+                if (TryDetectCapturedAxisHalf(joyMotion, out int dir)
+                    && HotasInput.TryGetHotasButton(_rebindJoyAction.Value, out HotasButton hb))
+                {
+                    TryBindHotasButtonOrAxis(hb, joyMotion.Device, null, joyMotion.Axis, dir, fromKeysOverlay: true);
+                }
                 return;
             }
 
@@ -880,7 +909,14 @@ public sealed partial class Launcher : Control
                     return;
                 }
 
-                TryBindFlightActionJoystickButton(_rebindAction.Value, joyBtn);
+                if (HotasInput.TryGetHotasButton(_rebindAction.Value, out HotasButton hb))
+                {
+                    TryBindHotasButtonOrAxis(hb, joyBtn.Device, joyBtn.ButtonIndex, null, 0, fromKeysOverlay: true);
+                }
+                else
+                {
+                    CancelRebind();
+                }
                 return;
             }
 
@@ -898,6 +934,20 @@ public sealed partial class Launcher : Control
             }
 
             FlightModifiers modifiers = FlightInput.ModifiersFor(key);
+            if (FlightInput.IsStandaloneModifierKey(code))
+            {
+                // Wait for the main key so chords like Ctrl+. or Shift+R bind cleanly (Spec 0132).
+                if (_rebindButton is not null)
+                {
+                    string modPrefix = FlightInput.FormatModifierPrefix(modifiers);
+                    _rebindButton.Text = modPrefix.Length > 0
+                        ? modPrefix + "..."
+                        : LocalizationService.Tr("settings.keys.press_key_or_button");
+                }
+                GetViewport().SetInputAsHandled();
+                return;
+            }
+
             if (modifiers == FlightModifiers.None && code is Key.Delete or Key.Backspace)
             {
                 ClearActiveKeyRebind();
@@ -905,60 +955,115 @@ public sealed partial class Launcher : Control
                 return;
             }
 
-            FlightAction? conflict = FlightInput.Find(_rebindAction.Value, code, modifiers);
-            if (conflict is not null)
+            FlightAction targetAction = _rebindAction.Value;
+            FlightAction? conflict = FlightInput.Find(targetAction, code, modifiers);
+            string chordToken = $"key:{(long)code}:{(int)modifiers}";
+            bool yieldLook = conflict is { } cAction && FlightInput.IsUncustomizedLookDefault(cAction);
+            RebindConflictResolution resolution = _rebindConflicts.Evaluate(
+                chordToken, conflict is not null, yieldLook);
+
+            if (resolution == RebindConflictResolution.PromptOverwrite && conflict is { } existing)
             {
                 _keysStatus!.Text = LocalizationService.Tr(
-                    "settings.keys.conflict",
-                    FlightInput.KeyName(conflict.Value),
-                    FlightInput.Label(conflict.Value));
-                CancelRebind();
+                    "settings.keys.conflict_confirm",
+                    FlightInput.FormatChord(code, modifiers),
+                    FlightInput.Label(existing));
                 GetViewport().SetInputAsHandled();
                 return;
             }
 
-            FlightInput.Set(_rebindAction.Value, code, modifiers);
+            string? clearedFrom = null;
+            if (conflict is { } steal
+                && resolution is RebindConflictResolution.AutoYieldConflict or RebindConflictResolution.ConfirmOverwrite)
+            {
+                FlightInput.Clear(steal);
+                clearedFrom = FlightInput.Label(steal);
+            }
+
+            FlightInput.Set(targetAction, code, modifiers);
             GameSettings.Save();
-            _keyButtons[_rebindAction.Value].Text = FlightInput.KeyName(_rebindAction.Value);
-            _keysStatus!.Text = LocalizationService.Tr("settings.keys.saved");
             _rebindAction = null;
             _rebindButton = null;
             _keysCaptureClearButton.Visible = false;
+            RefreshKeyBindings();
+            _keysStatus!.Text = clearedFrom is not null
+                ? LocalizationService.Tr("settings.keys.reassigned", FlightInput.KeyName(targetAction), clearedFrom)
+                : LocalizationService.Tr("settings.keys.saved");
             GetViewport().SetInputAsHandled();
         }
     }
 
-    private void TryBindFlightActionJoystickButton(
-        FlightAction flightAction, InputEventJoypadButton joyBtn)
+    private bool TryDetectCapturedAxisHalf(InputEventJoypadMotion motion, out int direction)
     {
-        if (!HotasInput.TryGetHotasButton(flightAction, out HotasButton hb))
+        var key = (motion.Device, (int)motion.Axis);
+        if (!_axisCaptureBaselines.TryGetValue(key, out double baseline))
         {
-            CancelRebind();
+            baseline = 0.0;
+            _axisCaptureBaselines[key] = motion.AxisValue;
+        }
+
+        return AxisDigitalTriggerModel.TryDetectBindTrigger(baseline, motion.AxisValue, out direction);
+    }
+
+    private void TryBindHotasButtonOrAxis(
+        HotasButton hb,
+        int device,
+        JoyButton? joyButton,
+        JoyAxis? joyAxis,
+        int axisDirection,
+        bool fromKeysOverlay)
+    {
+        HotasButton? conflict = joyButton is { } btn
+            ? HotasInput.FindButtonConflict(hb, device, btn)
+            : HotasInput.FindAxisDigitalConflict(hb, device, joyAxis!.Value, axisDirection);
+        string token = joyButton is { } b
+            ? $"jbtn:{device}:{(int)b}"
+            : $"jaxis:{device}:{(int)joyAxis!.Value}:{axisDirection}";
+        string displayToken = joyButton is { } b2
+            ? JoystickButtonBindingModel.FormatButtonToken((int)b2, compact: true)
+            : JoystickButtonBindingModel.FormatAxisHalfToken((int)joyAxis!.Value, axisDirection, compact: true);
+
+        RebindConflictResolution resolution = _rebindConflicts.Evaluate(token, conflict is not null);
+        Label statusLabel = fromKeysOverlay ? _keysStatus! : _hotasStatus!;
+        if (resolution == RebindConflictResolution.PromptOverwrite && conflict is { } existing)
+        {
+            statusLabel.Text = LocalizationService.Tr(
+                "settings.keys.conflict_confirm",
+                displayToken,
+                HotasInput.ButtonLabel(existing));
             return;
         }
 
-        HotasButton? conflict = HotasInput.FindButtonConflict(
-            hb, joyBtn.Device, joyBtn.ButtonIndex);
-        if (conflict is not null)
+        string? clearedFrom = null;
+        if (conflict is { } steal && resolution == RebindConflictResolution.ConfirmOverwrite)
         {
-            _keysStatus!.Text = LocalizationService.Tr(
-                "settings.keys.conflict",
-                JoystickButtonBindingModel.FormatButtonToken((int)joyBtn.ButtonIndex, compact: true),
-                HotasInput.ButtonLabel(conflict.Value));
-            CancelRebind();
-            return;
+            HotasInput.ClearButton(steal);
+            clearedFrom = HotasInput.ButtonLabel(steal);
         }
 
-        HotasInput.BindButton(hb, joyBtn.Device, joyBtn.ButtonIndex);
+        if (joyButton is { } bindBtn)
+        {
+            HotasInput.BindButton(hb, device, bindBtn);
+            _suppressJoyRelease = (device, bindBtn);
+        }
+        else
+        {
+            HotasInput.BindButtonAxis(hb, device, joyAxis!.Value, axisDirection);
+        }
+
         GameSettings.Save();
-        _keysStatus!.Text = LocalizationService.Tr(
-            "settings.hotas.bound_button",
-            HotasInput.ButtonBindingLabel(hb));
+        statusLabel.Text = clearedFrom is not null
+            ? LocalizationService.Tr("settings.keys.reassigned", HotasInput.ButtonBindingLabel(hb), clearedFrom)
+            : LocalizationService.Tr("settings.hotas.bound_button", HotasInput.ButtonBindingLabel(hb));
+        _awaitingHotasButton = null;
+        _hotasBindingButton = null;
+        _hotasCaptureClearButton.Visible = false;
         _rebindAction = null;
         _rebindButton = null;
         _rebindJoyAction = null;
         _rebindJoyButton = null;
         _keysCaptureClearButton.Visible = false;
+        _axisCaptureBaselines.Clear();
         RefreshKeyBindings();
         RefreshHotas();
     }
@@ -1006,6 +1111,8 @@ public sealed partial class Launcher : Control
         _rebindButton = null;
         _rebindJoyAction = null;
         _rebindJoyButton = null;
+        _rebindConflicts.Reset();
+        _axisCaptureBaselines.Clear();
         if (_keysCaptureClearButton is not null)
         {
             _keysCaptureClearButton.Visible = false;

@@ -628,7 +628,7 @@
     "input.action.camera": "Kamera",
     "input.action.extinguish": "Užgesinti gaisrą",
     "input.action.feather": "Fliugeriuoti pažeistą variklį",
-    "input.action.release": "Paleisti pakabą",
+    "input.action.release": "Numesti bombą / paleisti raketą",
     "input.action.jettison": "Avarinis pakabų numetimas",
     "input.action.reset": "Atstatyti skrydį",
     "input.action.cockpit_fov_wide": "Platus kabinos FOV",
@@ -1095,6 +1095,20 @@
     "online.task.status.expired": "PASIBAIGĖ",
     "online.task.recon_revealed": "ŽVALGYBA PATVIRTINTA",
     "online.task.recon_search": "ŽVALGYBOS ZONA",
-    "online.task.hover_detail": "{0} · {1}% · {2} · {3}"
+    "online.task.hover_detail": "{0} · {1}% · {2} · {3}",
+    "settings.keys.conflict_confirm": "{0} jau priskirta veiksmui {1} — paspauskite dar kartą, kad perkeltumėte (Esc atšaukia)",
+    "settings.keys.reassigned": "Priskirta {0} (nuimta nuo {1})",
+    "input.action.engine_start_stop": "Užvesti / išjungti variklį",
+    "input.action.fire_machine_guns": "Šaudyti kulkosvaidžiais",
+    "input.action.fire_cannons": "Šaudyti pabūklais",
+    "input.action.fire_rockets": "Paleisti raketas",
+    "input.action.canopy_toggle": "Atidaryti / uždaryti kabinos gaubtą",
+    "hud.engine.shutdown": "VARIKLIS IŠJUNGTAS",
+    "hud.engine.starting": "VARIKLIS UŽVEDAMAS...",
+    "hud.engine.running": "VARIKLIO DEGIMAS ĮJUNGTAS",
+    "hud.canopy.opened": "KABINOS GAUBTAS ATIDAROMAS",
+    "hud.canopy.closed": "KABINOS GAUBTAS UŽDAROMAS",
+    "hud.canopy.too_fast": "GAUBTAS UŽBLOKUOTAS — PER DIDELIS GREITIS",
+    "hud.canopy.fixed": "NEATIDAROMAS GAUBTAS ŠIAME LĖKTUVE"
   }
 }

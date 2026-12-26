@@ -628,7 +628,7 @@
     "input.action.camera": "Κάμερα",
     "input.action.extinguish": "Κατάσβεση πυρκαγιάς",
     "input.action.feather": "Πτέρωση κατεστραμμένου κινητήρα",
-    "input.action.release": "Άφεση φορτίου",
+    "input.action.release": "Ρίψη βόμβας / εκτόξευση ρουκέτας",
     "input.action.jettison": "Απόρριψη φορτίων",
     "input.action.reset": "Επαναφορά πτήσης",
     "input.action.cockpit_fov_wide": "Ευρύ FOV πιλοτηρίου",
@@ -1095,6 +1095,20 @@
     "online.task.status.expired": "ΕΛΗΞΕ",
     "online.task.recon_revealed": "ΑΝΑΓΝΩΡΙΣΗ ΕΠΙΒΕΒΑΙΩΘΗΚΕ",
     "online.task.recon_search": "ΠΕΡΙΟΧΗ ΑΝΑΓΝΩΡΙΣΗΣ",
-    "online.task.hover_detail": "{0} · {1}% · {2} · {3}"
+    "online.task.hover_detail": "{0} · {1}% · {2} · {3}",
+    "settings.keys.conflict_confirm": "Το {0} χρησιμοποιείται ήδη από {1} — πατήστε ξανά για εκχώρηση εδώ (Esc ακυρώνει)",
+    "settings.keys.reassigned": "Εκχωρήθηκε {0} (αφαιρέθηκε από {1})",
+    "input.action.engine_start_stop": "Εκκίνηση / σβήσιμο κινητήρα",
+    "input.action.fire_machine_guns": "Πυρ πολυβόλων",
+    "input.action.fire_cannons": "Πυρ πυροβόλων",
+    "input.action.fire_rockets": "Εκτόξευση ρουκετών",
+    "input.action.canopy_toggle": "Άνοιγμα / κλείσιμο καλύπτρας",
+    "hud.engine.shutdown": "ΚΙΝΗΤΗΡΑΣ ΣΒΗΣΤΟΣ",
+    "hud.engine.starting": "ΕΚΚΙΝΗΣΗ ΚΙΝΗΤΗΡΑ...",
+    "hud.engine.running": "ΑΝΑΦΛΕΞΗ ΚΙΝΗΤΗΡΑ ΕΝΕΡΓΗ",
+    "hud.canopy.opened": "ΑΝΟΙΓΜΑ ΚΑΛΥΠΤΡΑΣ",
+    "hud.canopy.closed": "ΚΛΕΙΣΙΜΟ ΚΑΛΥΠΤΡΑΣ",
+    "hud.canopy.too_fast": "ΚΑΛΥΠΤΡΑ ΚΛΕΙΔΩΜΕΝΗ — ΥΨΗΛΗ ΤΑΧΥΤΗΤΑ",
+    "hud.canopy.fixed": "ΣΤΑΘΕΡΗ ΚΑΛΥΠΤΡΑ ΣΕ ΑΥΤΟ ΤΟ ΑΕΡΟΣΚΑΦΟΣ"
   }
 }

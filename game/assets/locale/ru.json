@@ -628,7 +628,7 @@
     "input.action.camera": "Камера",
     "input.action.extinguish": "Потушить пожар",
     "input.action.feather": "Флюгировать винт",
-    "input.action.release": "Сбросить подвеску",
+    "input.action.release": "Сбросить бомбу / пуск ракеты",
     "input.action.jettison": "Аварийный сброс подвесок",
     "input.action.reset": "Сбросить полёт",
     "input.action.cockpit_fov_wide": "Широкий обзор кабины",
@@ -1095,6 +1095,20 @@
     "online.task.status.expired": "ИСТЕКЛА",
     "online.task.recon_revealed": "РАЗВЕДКА ПОДТВЕРЖДЕНА",
     "online.task.recon_search": "РАЙОН РАЗВЕДКИ",
-    "online.task.hover_detail": "{0} · {1}% · {2} · {3}"
+    "online.task.hover_detail": "{0} · {1}% · {2} · {3}",
+    "settings.keys.conflict_confirm": "{0} уже используется для «{1}» — нажмите ещё раз для переназначения (Esc — отмена)",
+    "settings.keys.reassigned": "Назначено {0} (снято с «{1}»)",
+    "input.action.engine_start_stop": "Запуск / остановка двигателя",
+    "input.action.fire_machine_guns": "Огонь из пулемётов",
+    "input.action.fire_cannons": "Огонь из пушек",
+    "input.action.fire_rockets": "Пуск ракет",
+    "input.action.canopy_toggle": "Открыть / закрыть фонарь кабины",
+    "hud.engine.shutdown": "ДВИГАТЕЛЬ ВЫКЛЮЧЕН",
+    "hud.engine.starting": "ЗАПУСК ДВИГАТЕЛЯ...",
+    "hud.engine.running": "ЗАЖИГАНИЕ ДВИГАТЕЛЯ ВКЛЮЧЕНО",
+    "hud.canopy.opened": "ОТКРЫТИЕ ФОНАРЯ КАБИНЫ",
+    "hud.canopy.closed": "ЗАКРЫТИЕ ФОНАРЯ КАБИНЫ",
+    "hud.canopy.too_fast": "ФОНАРЬ ЗАБЛОКИРОВАН — СЛИШКОМ ВЫСОКАЯ СКОРОСТЬ",
+    "hud.canopy.fixed": "НЕПОДВИЖНЫЙ ФОНАРЬ НА ЭТОМ САМОЛЁТЕ"
   }
 }

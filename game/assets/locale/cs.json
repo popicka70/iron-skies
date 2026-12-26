@@ -628,7 +628,7 @@
     "input.action.camera": "Kamera",
     "input.action.extinguish": "Uhasit požár",
     "input.action.feather": "Praporovat poškozený motor",
-    "input.action.release": "Odhodit podvěs",
+    "input.action.release": "Shodit pumu / odpálit raketu",
     "input.action.jettison": "Nouzově odhodit podvěsy",
     "input.action.reset": "Restartovat let",
     "input.action.cockpit_fov_wide": "Široké FOV kokpitu",
@@ -1095,6 +1095,20 @@
     "online.task.status.expired": "VYPRŠELO",
     "online.task.recon_revealed": "PRŮZKUM POTVRZEN",
     "online.task.recon_search": "OBLAST PRŮZKUMU",
-    "online.task.hover_detail": "{0} · {1}% · {2} · {3}"
+    "online.task.hover_detail": "{0} · {1}% · {2} · {3}",
+    "settings.keys.conflict_confirm": "{0} už používá akce {1} — stiskněte znovu pro přesunutí sem (Esc zruší)",
+    "settings.keys.reassigned": "Přiřazeno {0} (odebráno z {1})",
+    "input.action.engine_start_stop": "Nastartovat / vypnout motor",
+    "input.action.fire_machine_guns": "Střílet z kulometů",
+    "input.action.fire_cannons": "Střílet z kanónů",
+    "input.action.fire_rockets": "Odpálit rakety",
+    "input.action.canopy_toggle": "Otevřít / zavřít překryt kabiny",
+    "hud.engine.shutdown": "MOTOR VYPNUT",
+    "hud.engine.starting": "STARTOVÁNÍ MOTORU...",
+    "hud.engine.running": "ZAPALOVÁNÍ MOTORU ZAPNUTO",
+    "hud.canopy.opened": "OTEVÍRÁNÍ PŘEKRYTU KABINY",
+    "hud.canopy.closed": "ZAVÍRÁNÍ PŘEKRYTU KABINY",
+    "hud.canopy.too_fast": "PŘEKRYT ZABLOKOVÁN — PŘÍLIŠ VYSOKÁ RYCHLOST",
+    "hud.canopy.fixed": "PEVNÝ PŘEKRYT KABINY U TOHOTO LETADLA"
   }
 }

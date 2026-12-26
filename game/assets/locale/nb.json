@@ -628,7 +628,7 @@
     "input.action.camera": "Kamera",
     "input.action.extinguish": "Slukk brann",
     "input.action.feather": "Kantstill skadet motor",
-    "input.action.release": "Slipp last",
+    "input.action.release": "Slipp bombe / avfyr rakett",
     "input.action.jettison": "Nødslipp last",
     "input.action.reset": "Tilbakestill flyging",
     "input.action.cockpit_fov_wide": "Cockpit-FOV vid",
@@ -1095,6 +1095,20 @@
     "online.task.status.expired": "UTLØPT",
     "online.task.recon_revealed": "REKOGNOSERING BEKREFTET",
     "online.task.recon_search": "REKOGNOSERINGSOMRÅDE",
-    "online.task.hover_detail": "{0} · {1}% · {2} · {3}"
+    "online.task.hover_detail": "{0} · {1}% · {2} · {3}",
+    "settings.keys.conflict_confirm": "{0} brukes allerede av {1} — trykk igjen for å flytte hit (Esc avbryter)",
+    "settings.keys.reassigned": "Tildelt {0} (fjernet fra {1})",
+    "input.action.engine_start_stop": "Start / stopp motor",
+    "input.action.fire_machine_guns": "Skyt med maskingevær",
+    "input.action.fire_cannons": "Skyt med kanoner",
+    "input.action.fire_rockets": "Avfyr raketter",
+    "input.action.canopy_toggle": "Åpne / lukk cockpithette",
+    "hud.engine.shutdown": "MOTOR STOPPET",
+    "hud.engine.starting": "MOTOR STARTER...",
+    "hud.engine.running": "MOTORTENNING PÅ",
+    "hud.canopy.opened": "COCKPITHETTE ÅPNER",
+    "hud.canopy.closed": "COCKPITHETTE LUKKER",
+    "hud.canopy.too_fast": "HETTE LÅST — FOR HØY FART",
+    "hud.canopy.fixed": "FAST COCKPITHETTE PÅ DETTE FLYET"
   }
 }

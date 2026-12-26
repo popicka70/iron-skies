@@ -628,7 +628,7 @@
     "input.action.camera": "Kamera",
     "input.action.extinguish": "Sammuta tulipalo",
     "input.action.feather": "Lepuuta vaurioitunut moottori",
-    "input.action.release": "Irrota ripustin",
+    "input.action.release": "Pudota pommi / laukaise raketti",
     "input.action.jettison": "Hätäirrota ripustimet",
     "input.action.reset": "Nollaa lento",
     "input.action.cockpit_fov_wide": "Laaja ohjaamon FOV",
@@ -1095,6 +1095,20 @@
     "online.task.status.expired": "VANHENTUNUT",
     "online.task.recon_revealed": "TIEDUSTELU VAHVISTETTU",
     "online.task.recon_search": "TIEDUSTELUALUE",
-    "online.task.hover_detail": "{0} · {1}% · {2} · {3}"
+    "online.task.hover_detail": "{0} · {1}% · {2} · {3}",
+    "settings.keys.conflict_confirm": "{0} on jo toiminnolla {1} — paina uudelleen siirtääksesi tänne (Esc peruuttaa)",
+    "settings.keys.reassigned": "Määritetty {0} (poistettu toiminnolta {1})",
+    "input.action.engine_start_stop": "Käynnistä / sammuta moottori",
+    "input.action.fire_machine_guns": "Ammu konekivääreillä",
+    "input.action.fire_cannons": "Ammu tykeillä",
+    "input.action.fire_rockets": "Laukaise raketit",
+    "input.action.canopy_toggle": "Avaa / sulje kuomu",
+    "hud.engine.shutdown": "MOOTTORI SAMMUTETTU",
+    "hud.engine.starting": "MOOTTORI KÄYNNISTYY...",
+    "hud.engine.running": "MOOTTORIN SYTYTYS PÄÄLLÄ",
+    "hud.canopy.opened": "KUOMU AVAUTUU",
+    "hud.canopy.closed": "KUOMU SULKEUTUU",
+    "hud.canopy.too_fast": "KUOMU LUKITTU — LIIAN SUURI NOPEUS",
+    "hud.canopy.fixed": "KIINTEÄ KUOMU TÄSSÄ KONEESSA"
   }
 }

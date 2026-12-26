@@ -628,7 +628,7 @@
     "input.action.camera": "Kamera",
     "input.action.extinguish": "Dzēst ugunsgrēku",
     "input.action.feather": "Flīģerēt bojātu dzinēju",
-    "input.action.release": "Nomest kravu",
+    "input.action.release": "Nomest bumbu / palaist raķeti",
     "input.action.jettison": "Avārijas kravas nomešana",
     "input.action.reset": "Atiestatīt lidojumu",
     "input.action.cockpit_fov_wide": "Plats kabīnes FOV",
@@ -1095,6 +1095,20 @@
     "online.task.status.expired": "BEIDZIES",
     "online.task.recon_revealed": "IZLŪKOŠANA APSTIPRINĀTA",
     "online.task.recon_search": "IZLŪKOŠANAS ZONA",
-    "online.task.hover_detail": "{0} · {1}% · {2} · {3}"
+    "online.task.hover_detail": "{0} · {1}% · {2} · {3}",
+    "settings.keys.conflict_confirm": "{0} jau izmanto {1} — nospiediet vēlreiz, lai pārceltu šeit (Esc atceļ)",
+    "settings.keys.reassigned": "Piešķirts {0} (noņemts no {1})",
+    "input.action.engine_start_stop": "Iedarbināt / izslēgt dzinēju",
+    "input.action.fire_machine_guns": "Šaut ar ložmetējiem",
+    "input.action.fire_cannons": "Šaut ar lielgabaliem",
+    "input.action.fire_rockets": "Palaist raķetes",
+    "input.action.canopy_toggle": "Atvērt / aizvērt kabīnes pārsegu",
+    "hud.engine.shutdown": "DZINĒJS IZSLĒGTS",
+    "hud.engine.starting": "DZINĒJS IEDARBINĀS...",
+    "hud.engine.running": "DZINĒJA AIZDEDE IESLĒGTA",
+    "hud.canopy.opened": "KABĪNES PĀRSEGS ATVERAS",
+    "hud.canopy.closed": "KABĪNES PĀRSEGS AIZVERAS",
+    "hud.canopy.too_fast": "PĀRSEGS BLOĶĒTS — PĀRĀK LIELS ĀTRUMS",
+    "hud.canopy.fixed": "FIKSĒTS KABĪNES PĀRSEGS ŠAJĀ LIDMAŠĪNĀ"
   }
 }

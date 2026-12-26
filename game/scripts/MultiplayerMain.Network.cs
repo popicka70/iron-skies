@@ -423,6 +423,11 @@ public sealed partial class MultiplayerMain : Node3D
         _gearTarget = spawnOnGround ? 1.0 : 0.0;
         _flapTarget = 0.0;
         _brake = spawnOnGround ? 1.0 : 0.0;
+        _mpEngineIgnitionEnabled = true;
+        _manualCanopyOpen = false;
+        _fireMask = WeaponFireMask.All;
+        _fireRockets = false;
+        _playerVisual?.SetCanopyOverride(SpitfireExteriorMotionModel.CanopyOverrideMode.Auto, 0.0f);
         if (spawnOnGround)
         {
             _throttle = 0.0;
@@ -916,7 +921,7 @@ public sealed partial class MultiplayerMain : Node3D
             && catalogue.TryGetBelt(w.BeltId, out BeltDefinition belt)
             && belt.Rounds.Length > 0)
         {
-            AmmunitionDefinition round = belt.Rounds[roundIndex % belt.Rounds.Length];
+            AmmunitionDefinition round = belt.Rounds[(roundIndex + slotIndex) % belt.Rounds.Length];
             color = round.TracerColor;
             caliberMm = round.CaliberMm;
             ignitionDelay = round.TracerIgnitionDelaySeconds;

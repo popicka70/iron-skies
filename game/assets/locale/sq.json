@@ -628,7 +628,7 @@
     "input.action.camera": "Kamera",
     "input.action.extinguish": "Shuaje zjarrin",
     "input.action.feather": "Vendos helikën e dëmtuar në flamur",
-    "input.action.release": "Lësho ngarkesën",
+    "input.action.release": "Lësho bombë / gjuaj raketë",
     "input.action.jettison": "Hidh ngarkesën urgjentisht",
     "input.action.reset": "Rivendos fluturimin",
     "input.action.cockpit_fov_wide": "FOV i gjerë i kabinës",
@@ -1095,6 +1095,20 @@
     "online.task.status.expired": "SKADUAR",
     "online.task.recon_revealed": "ZBULIMI U KONFIRMUA",
     "online.task.recon_search": "ZONA E ZBULIMIT",
-    "online.task.hover_detail": "{0} · {1}% · {2} · {3}"
+    "online.task.hover_detail": "{0} · {1}% · {2} · {3}",
+    "settings.keys.conflict_confirm": "{0} përdoret tashmë nga {1} — shtypni sërish për ta ricaktuar këtu (Esc anulon)",
+    "settings.keys.reassigned": "Caktuar {0} (hequr nga {1})",
+    "input.action.engine_start_stop": "Ndiz / fik motorin",
+    "input.action.fire_machine_guns": "Gjuaj me mitralozë",
+    "input.action.fire_cannons": "Gjuaj me topa",
+    "input.action.fire_rockets": "Gjuaj raketa",
+    "input.action.canopy_toggle": "Hap / mbyll kupolën e kabinës",
+    "hud.engine.shutdown": "MOTORI I FIKUR",
+    "hud.engine.starting": "MOTORI PO NDIZET...",
+    "hud.engine.running": "NDEZJA E MOTORIT AKTIVE",
+    "hud.canopy.opened": "KUPOLA PO HAPET",
+    "hud.canopy.closed": "KUPOLA PO MBYLLET",
+    "hud.canopy.too_fast": "KUPOLA E BLLOKUAR — SHPEJTËSIA SHUMË E LARTË",
+    "hud.canopy.fixed": "KUPOLË FIKSE NË KËTË AVION"
   }
 }

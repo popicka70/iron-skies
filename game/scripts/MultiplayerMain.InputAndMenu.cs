@@ -336,13 +336,37 @@ public sealed partial class MultiplayerMain : Node3D
         bool allowMpPilotMouseFire = _mpCrewControl.CanFirePilotMouseWeapons(
             mpRole, bombsightInteractive: _cameraMode == CameraMode.Bombardier && _mpBombardierEyepiece,
             IsMpPointerOverCrewSchematic());
-        _fire = (allowMpPilotKeyFire && (FlightInput.Pressed(FlightAction.Fire) || HotasInput.Pressed(HotasButton.Fire)))
-            || (allowMpPilotMouseFire && lmbDown);
+        bool mpKeyAllGuns = allowMpPilotKeyFire
+            && (FlightInput.Pressed(FlightAction.Fire) || HotasInput.Pressed(HotasButton.Fire));
+        bool mpKeyMg = allowMpPilotKeyFire
+            && (FlightInput.Pressed(FlightAction.FireMachineGuns) || HotasInput.Pressed(HotasButton.FireMachineGuns));
+        bool mpKeyCannon = allowMpPilotKeyFire
+            && (FlightInput.Pressed(FlightAction.FireCannons) || HotasInput.Pressed(HotasButton.FireCannons));
+        bool mpMouseFire = allowMpPilotMouseFire && lmbDown;
+        if (mpKeyAllGuns || mpMouseFire)
+        {
+            _fire = true;
+            _fireMask = WeaponFireMask.All;
+        }
+        else if (mpKeyMg || mpKeyCannon)
+        {
+            _fire = true;
+            _fireMask = (mpKeyMg ? WeaponFireMask.Primary : WeaponFireMask.None)
+                | (mpKeyCannon ? WeaponFireMask.Secondary : WeaponFireMask.None);
+        }
+        else
+        {
+            _fire = false;
+            _fireMask = WeaponFireMask.All;
+        }
 
-        // Store release/jettison (spec 0011 S5b). The server owns the release; the
-        // client only sends the held state and renders the server's result.
+        // Store release/jettison & dedicated rocket fire (spec 0011 S5b / spec 0132).
+        _fireRockets = FlightInput.Pressed(FlightAction.FireRockets)
+            || HotasInput.Pressed(HotasButton.FireRockets);
+        bool mpRocketRelease = _fireRockets && _localSim is { Stores.HasRemainingRockets: true };
         _release = FlightInput.Pressed(FlightAction.Release)
-            || HotasInput.Pressed(HotasButton.Release);
+            || HotasInput.Pressed(HotasButton.Release)
+            || mpRocketRelease;
         _jettison = FlightInput.Pressed(FlightAction.Jettison)
             || HotasInput.Pressed(HotasButton.Jettison);
         ReadMpBombingControls();
@@ -380,6 +404,66 @@ public sealed partial class MultiplayerMain : Node3D
         }
 
         _prevGear = gearKey;
+
+        bool engineStartStopKey = FlightInput.Pressed(FlightAction.EngineStartStop)
+            || HotasInput.Pressed(HotasButton.EngineStartStop);
+        if (engineStartStopKey && !_prevEngineStartStop)
+        {
+            _mpEngineIgnitionEnabled = !_mpEngineIgnitionEnabled;
+            _localSim?.SetEngineIgnition(_mpEngineIgnitionEnabled);
+            if (_mpEngineIgnitionEnabled)
+            {
+                if (_localSim is { AnyEngineStarting: true })
+                {
+                    _audio.BeginStartupSequence();
+                    ShowHeadTrackStatus(LocalizationService.Tr("hud.engine.starting"), 3.0);
+                }
+                else
+                {
+                    ShowHeadTrackStatus(LocalizationService.Tr("hud.engine.running"), 2.0);
+                }
+            }
+            else
+            {
+                _audio.BeginShutdownSequence(_localSim?.EngineRpm ?? 700.0);
+                ShowHeadTrackStatus(LocalizationService.Tr("hud.engine.shutdown"), 3.0);
+            }
+        }
+
+        _prevEngineStartStop = engineStartStopKey;
+
+        bool canopyKey = FlightInput.Pressed(FlightAction.CanopyToggle)
+            || HotasInput.Pressed(HotasButton.CanopyToggle);
+        if (canopyKey && !_prevCanopyToggle && _playerVisual is not null)
+        {
+            if (!_playerVisual.HasMovableCanopy)
+            {
+                ShowHeadTrackStatus(LocalizationService.Tr("hud.canopy.fixed"), 2.5);
+            }
+            else
+            {
+                bool currentlyOpen = _manualCanopyOpen || _playerVisual.CanopyOpenFraction > 0.5f;
+                double iasMs = _localSim is not null
+                    ? _localSim.Telemetry.SpeedMs
+                        * System.Math.Sqrt(System.Math.Max(0.0, _localSim.Telemetry.DensityKgM3) / 1.225)
+                    : 0.0;
+                if (!currentlyOpen && iasMs > 70.0)
+                {
+                    ShowHeadTrackStatus(LocalizationService.Tr("hud.canopy.too_fast"), 2.5);
+                }
+                else
+                {
+                    _manualCanopyOpen = !currentlyOpen;
+                    _playerVisual.SetCanopyOverride(
+                        SpitfireExteriorMotionModel.CanopyOverrideMode.SmoothTarget,
+                        _manualCanopyOpen ? 1.0f : 0.0f);
+                    ShowHeadTrackStatus(LocalizationService.Tr(
+                        _manualCanopyOpen ? "hud.canopy.opened" : "hud.canopy.closed"), 2.0);
+                }
+            }
+        }
+
+        _prevCanopyToggle = canopyKey;
 
         bool trimReset = FlightInput.Pressed(FlightAction.TrimReset)
             || HotasInput.JustPressed(HotasButton.TrimReset);
@@ -529,11 +613,13 @@ public sealed partial class MultiplayerMain : Node3D
             - (allowKeyLookDown && FlightInput.Pressed(FlightAction.LookDown) ? 1.0 : 0.0);
         ApplyCameraLook(cameraYaw, cameraPitch);
 
+        double rawMixture = HotasInput.IsAxisAvailable(HotasAxis.Mixture)
+            ? HotasInput.GetAxis(HotasAxis.Mixture) : _mixture;
         return new Controls(
             Elevator: _elevator,
             Aileron: _aileron,
             Rudder: _rudder,
-            Throttle: _throttle,
+            Throttle: _mpEngineIgnitionEnabled ? _throttle : 0.0,
             Flaps: _flapTarget,
             GearDown: _gearTarget,
             Brake: _brake,
@@ -543,13 +629,14 @@ public sealed partial class MultiplayerMain : Node3D
             TrimElevator: _trimElevator,
             TrimAileron: _trimAileron,
             TrimRudder: _trimRudder,
-            Mixture: HotasInput.IsAxisAvailable(HotasAxis.Mixture)
-                ? HotasInput.GetAxis(HotasAxis.Mixture) : _mixture,
+            Mixture: _mpEngineIgnitionEnabled ? rawMixture : 0.0,
             Fire: _fire,
             Extinguish: FlightInput.Pressed(FlightAction.Extinguish)
                 || HotasInput.Pressed(HotasButton.Extinguish),
             Release: _release,
-            Jettison: _jettison);
+            Jettison: _jettison,
+            FireRockets: _fireRockets,
+            FireMask: _fireMask);
     }
 
     public override void _UnhandledInput(InputEvent @event)

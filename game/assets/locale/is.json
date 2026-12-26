@@ -628,7 +628,7 @@
     "input.action.camera": "Myndavél",
     "input.action.extinguish": "Slökkva eld",
     "input.action.feather": "Flagga skemmdan hreyfil",
-    "input.action.release": "Sleppa farmi",
+    "input.action.release": "Sleppa sprengju / skjóta eldflaug",
     "input.action.jettison": "Neyðarsleppa farmi",
     "input.action.reset": "Endurstilla flug",
     "input.action.cockpit_fov_wide": "Vítt sjónsvið í klefa",
@@ -1095,6 +1095,20 @@
     "online.task.status.expired": "ÚTRUNNIÐ",
     "online.task.recon_revealed": "KÖNNUN STAÐFEST",
     "online.task.recon_search": "KÖNNUNARSVÆÐI",
-    "online.task.hover_detail": "{0} · {1}% · {2} · {3}"
+    "online.task.hover_detail": "{0} · {1}% · {2} · {3}",
+    "settings.keys.conflict_confirm": "{0} er þegar notað af {1} — ýttu aftur til að færa hingað (Esc hættir við)",
+    "settings.keys.reassigned": "Úthlutað {0} (hreinsað frá {1})",
+    "input.action.engine_start_stop": "Ræsa / stöðva vél",
+    "input.action.fire_machine_guns": "Skjóta úr vélbyssum",
+    "input.action.fire_cannons": "Skjóta úr fallbyssum",
+    "input.action.fire_rockets": "Skjóta eldflaugum",
+    "input.action.canopy_toggle": "Opna / loka stjórnklefa",
+    "hud.engine.shutdown": "VÉL STÖÐVUÐ",
+    "hud.engine.starting": "VÉL RÆSIR...",
+    "hud.engine.running": "KVEIKJA VÉLAR KVEIKT",
+    "hud.canopy.opened": "STJÓRNKLEFI OPNAST",
+    "hud.canopy.closed": "STJÓRNKLEFI LOKAST",
+    "hud.canopy.too_fast": "STJÓRNKLEFI LÆSTUR — OF MIKILL HRAÐI",
+    "hud.canopy.fixed": "FASTUR STJÓRNKLEFI Á ÞESSARI FLUGVÉL"
   }
 }

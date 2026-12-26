@@ -26,6 +26,7 @@ public sealed class WeaponSystem
         public required WeaponDefinition Definition { get; init; }
         public required double CaliberMm { get; init; }
         public required bool Explosive { get; init; }
+        public required WeaponFireMask FireGroup { get; init; }
         public required Vec3 AimDirectionBody { get; set; }
         public BeltDefinition? Belt { get; init; }
         public int Ammo;
@@ -104,14 +105,24 @@ public sealed class WeaponSystem
             ammoCatalogue.TryGetBelt(weapon.BeltId, out belt);
         }
 
+        double effectiveCaliberMm = belt is { Rounds.Length: > 0 }
+            ? belt.Rounds[0].CaliberMm
+            : caliberMm;
+        bool hasMeasuredCaliber = belt is { Rounds.Length: > 0 } || weapon.ProjectileMassKg > 0.0;
+        WeaponFireMask fireGroup = weapon.Group == WeaponGroup.Secondary
+            || (hasMeasuredCaliber && effectiveCaliberMm >= 15.0)
+            ? WeaponFireMask.Secondary
+            : WeaponFireMask.Primary;
+
         double convM = weapon.ConvergenceDistanceM > 0.0 ? weapon.ConvergenceDistanceM : defaultConvergenceM;
         Vec3 aimBody = ComputeSlotAimDirectionBody(weapon, belt, convM);
 
         _slots.Add(new Slot
         {
             Definition = weapon,
-            CaliberMm = caliberMm,
-            Explosive = caliberMm >= 20.0,
+            CaliberMm = effectiveCaliberMm,
+            Explosive = effectiveCaliberMm >= 20.0,
+            FireGroup = fireGroup,
             AimDirectionBody = aimBody,
             Belt = belt,
             Ammo = weapon.Ammo,
@@ -245,6 +256,40 @@ public sealed class WeaponSystem
     public bool SlotHasBelt(int index) =>
         (uint)index < (uint)_slots.Count && _slots[index].Belt is not null;
 
+    /// <summary>True when at least one installed fixed gun belongs to the machine-gun (Primary) group.</summary>
+    public bool HasPrimaryGuns
+    {
+        get
+        {
+            for (int i = 0; i < _slots.Count; i++)
+            {
+                if (_slots[i].FireGroup == WeaponFireMask.Primary)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+    }
+
+    /// <summary>True when at least one installed fixed gun belongs to the cannon (Secondary, &gt;= 15 mm) group.</summary>
+    public bool HasSecondaryGuns
+    {
+        get
+        {
+            for (int i = 0; i < _slots.Count; i++)
+            {
+                if (_slots[i].FireGroup == WeaponFireMask.Secondary)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+    }
+
     public int TotalAmmo
     {
         get
@@ -293,9 +338,7 @@ public sealed class WeaponSystem
         for (int s = 0; s < _slots.Count; s++)
         {
             Slot slot = _slots[s];
-            WeaponFireMask slotBit = slot.Definition.Group == WeaponGroup.Secondary
-                ? WeaponFireMask.Secondary
-                : WeaponFireMask.Primary;
+            WeaponFireMask slotBit = slot.FireGroup;
             bool slotDisabled = (uint)s < 64u && (DisabledSlotMask & (1UL << s)) != 0UL;
             bool slotWantsFire = fire && !slotDisabled && (fireMask & slotBit) != 0 && slot.Ammo > 0;
             if (!slotWantsFire)
@@ -471,8 +514,10 @@ public sealed class WeaponSystem
 
         Vec3 launchVelocity = velocity + worldDirection * weapon.MuzzleVelocityMs;
 
+        // Stagger belt phase across multi-gun batteries (slotIndex offset) so wing batteries
+        // emit continuous, overlapping tracer streams instead of synchronized 180 m-gapped clumps (Spec 0132).
         AmmunitionDefinition? round = slot.Belt is { Rounds.Length: > 0 } belt
-            ? belt.Rounds[roundIndex % belt.Rounds.Length]
+            ? belt.Rounds[(roundIndex + slotIndex) % belt.Rounds.Length]
             : null;
 
         Projectile proj = _projectilePool.Count > 0 ? _projectilePool.Pop() : new Projectile();

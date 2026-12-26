@@ -628,7 +628,7 @@
     "input.action.camera": "Caméra",
     "input.action.extinguish": "Éteindre l'incendie",
     "input.action.feather": "Mettre l'hélice en drapeau",
-    "input.action.release": "Larguer l'emport",
+    "input.action.release": "Larguer bombe / tirer roquette",
     "input.action.jettison": "Larguer tous les emports",
     "input.action.reset": "Réinitialiser le vol",
     "input.action.cockpit_fov_wide": "FOV cockpit large",
@@ -1095,6 +1095,20 @@
     "online.task.status.expired": "EXPIRÉE",
     "online.task.recon_revealed": "RECO CONFIRMÉE",
     "online.task.recon_search": "ZONE DE RECO",
-    "online.task.hover_detail": "{0} · {1}% · {2} · {3}"
+    "online.task.hover_detail": "{0} · {1}% · {2} · {3}",
+    "settings.keys.conflict_confirm": "{0} est déjà utilisé par {1} — appuyez à nouveau pour réaffecter ici (Échap annule)",
+    "settings.keys.reassigned": "Affecté {0} (retiré de {1})",
+    "input.action.engine_start_stop": "Démarrer / couper le moteur",
+    "input.action.fire_machine_guns": "Tirer aux mitrailleuses",
+    "input.action.fire_cannons": "Tirer aux canons",
+    "input.action.fire_rockets": "Tirer les roquettes",
+    "input.action.canopy_toggle": "Ouvrir / fermer la verrière",
+    "hud.engine.shutdown": "MOTEUR COUPÉ",
+    "hud.engine.starting": "DÉMARRAGE MOTEUR...",
+    "hud.engine.running": "ALLUMAGE MOTEUR ACTIVÉ",
+    "hud.canopy.opened": "OUVERTURE DE LA VERRIÈRE",
+    "hud.canopy.closed": "FERMETURE DE LA VERRIÈRE",
+    "hud.canopy.too_fast": "VERRIÈRE BLOQUÉE — VITESSE TROP ÉLEVÉE",
+    "hud.canopy.fixed": "VERRIÈRE FIXE SUR CET APPAREIL"
   }
 }

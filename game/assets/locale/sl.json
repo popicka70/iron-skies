@@ -628,7 +628,7 @@
     "input.action.camera": "Kamera",
     "input.action.extinguish": "Pogasi požar",
     "input.action.feather": "Postavi propeler na nož",
-    "input.action.release": "Odvrzi tovor",
+    "input.action.release": "Odvrzi bombo / izstreli raketo",
     "input.action.jettison": "Zasilno odvrzi tovor",
     "input.action.reset": "Ponastavi let",
     "input.action.cockpit_fov_wide": "Široki FOV kabine",
@@ -1095,6 +1095,20 @@
     "online.task.status.expired": "POTEKLA",
     "online.task.recon_revealed": "IZVIDOVANJE POTRJENO",
     "online.task.recon_search": "OBMOČJE IZVIDOVANJA",
-    "online.task.hover_detail": "{0} · {1}% · {2} · {3}"
+    "online.task.hover_detail": "{0} · {1}% · {2} · {3}",
+    "settings.keys.conflict_confirm": "{0} že uporablja {1} — pritisnite znova za premik sem (Esc prekliče)",
+    "settings.keys.reassigned": "Dodeljeno {0} (odstranjeno iz {1})",
+    "input.action.engine_start_stop": "Zaženi / ugasni motor",
+    "input.action.fire_machine_guns": "Streljaj z mitraljezi",
+    "input.action.fire_cannons": "Streljaj s topovi",
+    "input.action.fire_rockets": "Izstreli rakete",
+    "input.action.canopy_toggle": "Odpri / zapri pokrov kabine",
+    "hud.engine.shutdown": "MOTOR UGASNJEN",
+    "hud.engine.starting": "ZAGON MOTORJA...",
+    "hud.engine.running": "VŽIG MOTORJA VKLOPLJEN",
+    "hud.canopy.opened": "ODPIRANJE POKROVA KABINE",
+    "hud.canopy.closed": "ZAPIRANJE POKROVA KABINE",
+    "hud.canopy.too_fast": "POKROV ZAKLENJEN — PREVISOKA HITROST",
+    "hud.canopy.fixed": "FIKSEN POKROV KABINE NA TEM LETALU"
   }
 }

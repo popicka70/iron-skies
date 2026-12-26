@@ -84,6 +84,9 @@ public sealed class JetEngineModel : IEngineModel
     private bool _flamedOut;
     private bool _selfSeized;
     private bool _fuelStarved;
+    private bool _ignitionEnabled = true;
+    private double _startupRemainingSec;
+    public const double StartupDurationSeconds = 5.5;
 
     public JetEngineModel(EngineDefinition config, double ambientC = 15.0)
     {
@@ -128,6 +131,37 @@ public sealed class JetEngineModel : IEngineModel
     public bool FlamedOut => _flamedOut;
     public double ThermalWear => _thermalWear;
     public bool FuelStarved => _fuelStarved;
+
+    public bool IgnitionEnabled
+    {
+        get => _ignitionEnabled;
+        set
+        {
+            if (value == _ignitionEnabled)
+            {
+                return;
+            }
+
+            _ignitionEnabled = value;
+            if (value && !_selfSeized && !_externalSeized)
+            {
+                if (_rpm < _config.IdleRpm * 0.70)
+                {
+                    _startupRemainingSec = StartupDurationSeconds;
+                }
+                if (_flamedOut && (!_hasAirspeed || _airspeed < RunwaySafetySpeedMs))
+                {
+                    _flamedOut = false;
+                }
+            }
+            else
+            {
+                _startupRemainingSec = 0.0;
+            }
+        }
+    }
+
+    public bool IsStarting => _ignitionEnabled && _startupRemainingSec > 0.0 && !_selfSeized && !_externalSeized && !_fuelStarved;
     public double OilPressurePsi
     {
         get
@@ -213,6 +247,20 @@ public sealed class JetEngineModel : IEngineModel
         }
 
         // --- spool / relight ---
+        if (!_ignitionEnabled)
+        {
+            double offTarget = _hasAirspeed && _airspeed > 20.0 ? _windmillRpm : 0.0;
+            SpoolToward(offTarget, dt, allowBelowWindmill: offTarget == 0.0);
+            if (offTarget == 0.0)
+            {
+                // Bearing/compressor viscous + Coulomb rundown brings the rotor cleanly to rest.
+                _rpm = DeterministicMath.Max(0.0, _rpm - 120.0 * dt);
+            }
+            _egtC += (0.0 - _egtC) * DeterministicMath.Clamp(dt / 4.0, 0.0, 1.0);
+            FuelBurnKgPerSecond = 0.0;
+            return;
+        }
+
         if (_selfSeized)
         {
             SpoolToward(_windmillRpm, dt);
@@ -240,6 +288,16 @@ public sealed class JetEngineModel : IEngineModel
             return;
         }
         _fuelStarved = false;
+
+        if (_startupRemainingSec > 0.0)
+        {
+            _startupRemainingSec = DeterministicMath.Max(0.0, _startupRemainingSec - dt);
+            double startBlend = DeterministicMath.Clamp(dt / 2.2, 0.0, 1.0);
+            _rpm += (_config.IdleRpm - _rpm) * startBlend;
+            _egtC += (IdleEgtC - _egtC) * DeterministicMath.Clamp(dt / 3.0, 0.0, 1.0);
+            FuelBurnKgPerSecond = IdleFuelKgPerSecond;
+            return;
+        }
 
         double wearScale = _thermalWear > 0.0
             ? DeterministicMath.Clamp(1.0 - 0.70 * _thermalWear, 0.25, 1.0)
@@ -290,11 +348,16 @@ public sealed class JetEngineModel : IEngineModel
 
     private double ComputeThrustN(double airspeedMs, in AtmosphereSample atmosphere)
     {
-        if (_selfSeized || _flamedOut || _fuelStarved)
+        if (!_ignitionEnabled || _selfSeized || _flamedOut || _fuelStarved)
         {
             // Windmill drag: the windmilling spool is a bluff body to the airflow.
             double q = 0.5 * atmosphere.DensityKgM3 * airspeedMs * airspeedMs;
             return -q * WindmillDragAreaM2;
+        }
+
+        if (_startupRemainingSec > 0.0)
+        {
+            return 0.0;
         }
 
         double rpmRatio = DeterministicMath.Clamp(_rpm / _config.MaxRpm, 0.0, 1.0);
@@ -332,7 +395,7 @@ public sealed class JetEngineModel : IEngineModel
         return staticThrust * altitudeFactor * machFactor * PowerScale * wearScale;
     }
 
-    private void SpoolToward(double targetRpm, double dt)
+    private void SpoolToward(double targetRpm, double dt, bool allowBelowWindmill = false)
     {
         double span = DeterministicMath.Max(1.0, _config.MaxRpm - _config.IdleRpm);
         double t = DeterministicMath.Clamp((_rpm - _config.IdleRpm) / span, 0.0, 1.0);
@@ -341,7 +404,8 @@ public sealed class JetEngineModel : IEngineModel
         double next = _rpm + (targetRpm - _rpm) * blend;
         double maxDelta = MaxSpoolAccelRpmPerSec * dt;
         next = DeterministicMath.Clamp(next, _rpm - maxDelta, _rpm + maxDelta);
-        _rpm = DeterministicMath.Clamp(next, _windmillRpm, _config.MaxRpm);
+        double minRpm = allowBelowWindmill ? 0.0 : _windmillRpm;
+        _rpm = DeterministicMath.Clamp(next, minRpm, _config.MaxRpm);
     }
 
     private void TryRelight(double altitude, double dt, bool hasFuel)

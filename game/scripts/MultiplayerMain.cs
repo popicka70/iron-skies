@@ -176,10 +176,16 @@ public sealed partial class MultiplayerMain : Node3D
     private double _radiator = 0.5;
     private double _mixture = 0.85;
     private bool _fire;
+    private WeaponFireMask _fireMask = WeaponFireMask.All;
+    private bool _fireRockets;
     private bool _release;
     private bool _jettison;
     private bool _prevFlap;
     private bool _prevGear;
+    private bool _mpEngineIgnitionEnabled = true;
+    private bool _prevEngineStartStop;
+    private bool _prevCanopyToggle;
+    private bool _manualCanopyOpen;
     private bool _prevCamera;
     private bool _prevCamF1Key;
     private bool _prevCamF2Key;

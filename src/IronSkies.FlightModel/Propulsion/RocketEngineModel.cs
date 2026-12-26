@@ -71,6 +71,8 @@ public sealed class RocketEngineModel : IEngineModel
     public double ThermalWear => 0.0;
     public double OilPressurePsi => 0.0;
     public bool FuelStarved => _fuelStarved;
+    public bool IgnitionEnabled { get; set; } = true;
+    public bool IsStarting => false;
     public int SuperchargerStageIndex => 0;
     public SuperchargerStage ActiveSuperchargerStage => SuperchargerStage.None;
     public double MixturePowerFactor => _chamberFraction > CutoffEpsilon && !_externalSeized ? 1.0 : 0.0;
@@ -99,7 +101,7 @@ public sealed class RocketEngineModel : IEngineModel
         double throttle = DeterministicMath.Clamp(throttleInput, 0.0, 1.0);
         double cutoff = _config.RocketCutoffThrottle;
         _fuelStarved = fuelKg <= 0.0;
-        bool active = !_fuelStarved && mixtureInput > 0.1 && !_externalSeized && throttle >= cutoff;
+        bool active = IgnitionEnabled && !_fuelStarved && mixtureInput > 0.1 && !_externalSeized && throttle >= cutoff;
 
         if (active)
         {

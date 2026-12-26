@@ -32,12 +32,17 @@ public enum HotasButton
     RollRight,
     RudderLeft,
     RudderRight,
+    EngineStartStop,
     Fire,
+    FireMachineGuns,
+    FireCannons,
+    FireRockets,
     Brake,
     BrakeLeft,
     BrakeRight,
     Flaps,
     Gear,
+    CanopyToggle,
     Camera,
     CameraLeft,
     CameraRight,
@@ -114,6 +119,10 @@ public sealed class HotasButtonBinding
     public string DeviceName = "";
     public int DeviceIndex = -1;
     public int ButtonIndex;
+    /// <summary>When >= 0 with <see cref="AxisDirection"/> != 0, binds a spring-centered axis half as a digital button.</summary>
+    public int AxisIndex = -1;
+    public int AxisDirection;
+    public bool IsAxisDigital => AxisIndex >= 0 && AxisDirection != 0;
 }
 
 public readonly record struct HotasDevice(int Index, string Name, string Guid);
@@ -224,12 +233,17 @@ public static class HotasInput
         HotasButton.RollRight => "input.action.roll_right",
         HotasButton.RudderLeft => "input.action.rudder_left",
         HotasButton.RudderRight => "input.action.rudder_right",
+        HotasButton.EngineStartStop => "input.action.engine_start_stop",
         HotasButton.Fire => "input.action.fire",
+        HotasButton.FireMachineGuns => "input.action.fire_machine_guns",
+        HotasButton.FireCannons => "input.action.fire_cannons",
+        HotasButton.FireRockets => "input.action.fire_rockets",
         HotasButton.Brake => "input.action.brake",
         HotasButton.BrakeLeft => "input.action.brake_left",
         HotasButton.BrakeRight => "input.action.brake_right",
         HotasButton.Flaps => "input.action.flaps",
         HotasButton.Gear => "input.action.gear",
+        HotasButton.CanopyToggle => "input.action.canopy_toggle",
         HotasButton.Camera => "input.action.camera",
         HotasButton.CameraLeft => "input.action.look_left",
         HotasButton.CameraRight => "input.action.look_right",
@@ -303,12 +317,17 @@ public static class HotasInput
             HotasButton.RollRight => "Roll right",
             HotasButton.RudderLeft => "Rudder left",
             HotasButton.RudderRight => "Rudder right",
+            HotasButton.EngineStartStop => "Engine start / stop",
             HotasButton.Fire => "Fire guns",
+            HotasButton.FireMachineGuns => "Fire machine guns",
+            HotasButton.FireCannons => "Fire cannons",
+            HotasButton.FireRockets => "Fire rockets",
             HotasButton.Brake => "Wheel brakes",
             HotasButton.BrakeLeft => "Left wheel brake",
             HotasButton.BrakeRight => "Right wheel brake",
             HotasButton.Flaps => "Flaps",
             HotasButton.Gear => "Landing gear",
+            HotasButton.CanopyToggle => "Open / close canopy",
             HotasButton.Camera => "Switch view",
             HotasButton.CameraLeft => "Camera look left",
             HotasButton.CameraRight => "Camera look right",
@@ -331,7 +350,7 @@ public static class HotasInput
             HotasButton.TrimReset => "Reset all trim",
             HotasButton.Extinguish => "Extinguish fire",
             HotasButton.Feather => "Feather damaged engine",
-            HotasButton.Release => "Release store",
+            HotasButton.Release => "Release bomb / rocket",
             HotasButton.Jettison => "Jettison stores",
             HotasButton.Reset => "Reset flight",
             HotasButton.CockpitFovWide => "Cockpit FOV wide",
@@ -383,12 +402,17 @@ public static class HotasInput
             case FlightAction.RudderRight: button = HotasButton.RudderRight; return true;
             case FlightAction.ThrottleUp: button = HotasButton.ThrottleUp; return true;
             case FlightAction.ThrottleDown: button = HotasButton.ThrottleDown; return true;
+            case FlightAction.EngineStartStop: button = HotasButton.EngineStartStop; return true;
             case FlightAction.Fire: button = HotasButton.Fire; return true;
+            case FlightAction.FireMachineGuns: button = HotasButton.FireMachineGuns; return true;
+            case FlightAction.FireCannons: button = HotasButton.FireCannons; return true;
+            case FlightAction.FireRockets: button = HotasButton.FireRockets; return true;
             case FlightAction.Brake: button = HotasButton.Brake; return true;
             case FlightAction.BrakeLeft: button = HotasButton.BrakeLeft; return true;
             case FlightAction.BrakeRight: button = HotasButton.BrakeRight; return true;
             case FlightAction.Flaps: button = HotasButton.Flaps; return true;
             case FlightAction.Gear: button = HotasButton.Gear; return true;
+            case FlightAction.CanopyToggle: button = HotasButton.CanopyToggle; return true;
             case FlightAction.RadiatorUp: button = HotasButton.RadiatorUp; return true;
             case FlightAction.RadiatorDown: button = HotasButton.RadiatorDown; return true;
             case FlightAction.MixtureRich: button = HotasButton.MixtureRich; return true;
@@ -510,6 +534,8 @@ public static class HotasInput
             binding.DeviceName = RepairUtf8Mojibake((string)config.GetValue(section, "name", ""));
             binding.DeviceIndex = (int)config.GetValue(section, "device", -1);
             binding.ButtonIndex = (int)config.GetValue(section, "button", 0);
+            binding.AxisIndex = (int)config.GetValue(section, "axis", -1);
+            binding.AxisDirection = (int)config.GetValue(section, "axis_dir", 0);
         }
     }
 
@@ -547,6 +573,8 @@ public static class HotasInput
             config.SetValue(section, "name", binding.DeviceName);
             config.SetValue(section, "device", binding.DeviceIndex);
             config.SetValue(section, "button", binding.ButtonIndex);
+            config.SetValue(section, "axis", binding.AxisIndex);
+            config.SetValue(section, "axis_dir", binding.AxisDirection);
         }
     }
 
@@ -589,10 +617,13 @@ public static class HotasInput
                 if (device >= 0)
                 {
                     binding.DeviceIndex = device;
+                    pressed = binding.IsAxisDigital
+                        ? AxisDigitalTriggerModel.IsPressed(
+                            Input.GetJoyAxis(device, (JoyAxis)binding.AxisIndex),
+                            binding.AxisDirection,
+                            PreviousStates[action])
+                        : Input.IsJoyButtonPressed(device, (JoyButton)binding.ButtonIndex);
                 }
-
-                pressed = device >= 0
-                    && Input.IsJoyButtonPressed(device, (JoyButton)binding.ButtonIndex);
             }
             else if (_padCount > 0 && TryGetDefaultHatButton(action, out JoyButton dpadButton))
             {
@@ -702,6 +733,21 @@ public static class HotasInput
         binding.DeviceGuid = Input.GetJoyGuid(device);
         binding.DeviceName = JoyName(device);
         binding.ButtonIndex = (int)button;
+        binding.AxisIndex = -1;
+        binding.AxisDirection = 0;
+    }
+
+    public static void BindButtonAxis(HotasButton action, int device, JoyAxis axis, int direction)
+    {
+        _summary = null;
+        HotasButtonBinding binding = Buttons[action];
+        binding.Bound = true;
+        binding.DeviceIndex = device;
+        binding.DeviceGuid = Input.GetJoyGuid(device);
+        binding.DeviceName = JoyName(device);
+        binding.ButtonIndex = -1;
+        binding.AxisIndex = (int)axis;
+        binding.AxisDirection = direction >= 0 ? 1 : -1;
     }
 
     public static void ClearAxis(HotasAxis action)
@@ -723,6 +769,9 @@ public static class HotasInput
         binding.DeviceGuid = "";
         binding.DeviceName = "";
         binding.DeviceIndex = -1;
+        binding.ButtonIndex = -1;
+        binding.AxisIndex = -1;
+        binding.AxisDirection = 0;
         PressedStates[action] = false;
         PreviousStates[action] = false;
         JustPressedStates[action] = false;
@@ -736,7 +785,7 @@ public static class HotasInput
         int targetIndex = (int)button;
         foreach ((HotasButton action, HotasButtonBinding binding) in Buttons)
         {
-            if (action == except || !binding.Bound || binding.ButtonIndex != targetIndex)
+            if (action == except || !binding.Bound || binding.IsAxisDigital || binding.ButtonIndex != targetIndex)
             {
                 continue;
             }
@@ -750,6 +799,44 @@ public static class HotasInput
         }
 
         return null;
+    }
+
+    public static HotasButton? FindAxisDigitalConflict(
+        HotasButton except, int device, JoyAxis axis, int direction)
+    {
+        string guid = Input.GetJoyGuid(device);
+        string name = JoyName(device);
+        int targetAxis = (int)axis;
+        int targetDir = direction >= 0 ? 1 : -1;
+        foreach ((HotasButton action, HotasButtonBinding binding) in Buttons)
+        {
+            if (action == except || !binding.Bound || !binding.IsAxisDigital
+                || binding.AxisIndex != targetAxis || binding.AxisDirection != targetDir)
+            {
+                continue;
+            }
+
+            if (JoystickButtonBindingModel.IsSameDevice(
+                    binding.DeviceGuid, binding.DeviceName, binding.DeviceIndex,
+                    guid, name, device))
+            {
+                return action;
+            }
+        }
+
+        return null;
+    }
+
+    public static void SnapshotAllAxisValues(Dictionary<(int Device, int Axis), double> target)
+    {
+        target.Clear();
+        foreach (int device in Input.GetConnectedJoypads())
+        {
+            for (int axis = 0; axis < (int)JoyAxis.Max; axis++)
+            {
+                target[(device, axis)] = Input.GetJoyAxis(device, (JoyAxis)axis);
+            }
+        }
     }
 
     public static string AxisBindingLabel(HotasAxis action)
@@ -778,7 +865,8 @@ public static class HotasInput
         bool connected = Resolve(
             binding.DeviceGuid, binding.DeviceName, binding.DeviceIndex) >= 0;
         return JoystickButtonBindingModel.FormatFullLabel(
-            binding.DeviceName, binding.DeviceIndex, binding.ButtonIndex, connected);
+            binding.DeviceName, binding.DeviceIndex, binding.ButtonIndex,
+            binding.AxisIndex, binding.AxisDirection, connected);
     }
 
     public static string CompactButtonBindingLabel(HotasButton action)
@@ -795,6 +883,7 @@ public static class HotasInput
         int displayIndex = resolved >= 0 ? resolved : binding.DeviceIndex;
         return JoystickButtonBindingModel.FormatCompactLabel(
             binding.DeviceName, displayIndex, binding.ButtonIndex,
+            binding.AxisIndex, binding.AxisDirection,
             connected, multiDevice: _padCount > 1);
     }
 
@@ -945,7 +1034,7 @@ public static class HotasInput
         int targetIndex = (int)dpadButton;
         foreach (HotasButtonBinding other in Buttons.Values)
         {
-            if (!other.Bound || other.ButtonIndex != targetIndex)
+            if (!other.Bound || other.IsAxisDigital || other.ButtonIndex != targetIndex)
             {
                 continue;
             }
