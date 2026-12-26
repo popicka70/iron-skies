@@ -233,6 +233,9 @@ continuous streaming.
   aircraft, look at each free end it finds, and fix it with the loop `cockpit-bar-ends`.
 - [ ] **Bf 109 F-2 exterior: remove the `WindVentBar`** (2026-12-26): the outside model still has the thin bar low on the
   quarter-light that was removed from the cockpit; no reference in the repo shows it. Needs a LOD0 rebuild with LODs (`build_bf109_f2.py`).
+- [ ] **Bf 109 F-2 and G-6 windscreen roof** (2026-12-26, blind review): an opaque strip fills the space between the bow and
+  the windscreen; the G-6R3 and G-10 photos show a glazed roof pane behind a separate cross-bar. The K-4 already has it.
+  Smaller, all three: the bow corners are chamfered (photos: sharper) and the large bolt at each post top is missing.
 - [x] **Cockpit FOV zoom control** (owner, 2026-12-08): `CockpitFovModel` (`Wide 88°`, `Normal 72°`, `Zoom 42°`) with critically-damped smoothing in cockpit camera mode only; default `[` / `\` / `]` rebindable `FlightAction` presets or `HotasAxis.CockpitFov` selectable in Settings (`Launcher.cs` + `InGameMenu.cs`, `GameSettings.CockpitFovControlMode`; `docs/media/ui/cockpit-fov-zoom.jpg`).
 - [x] **Armoured windscreen refraction — second pass (periscopic over-nose lift)** (2026-12-12,
       [research §3.1](research/armored-windscreen-refraction.md)): the "imperceptible" shift
