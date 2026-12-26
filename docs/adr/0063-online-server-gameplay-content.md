@@ -1,6 +1,6 @@
 # ADR-0063: Online server gameplay content — operations, planesets, airfields, targets, weather and living AI
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-26
 - **Area:** multiplayer, mission, world, ai, traffic, weather, ui
 - **Related:** [ADR-0003](0003-maps-and-persistence.md), [ADR-0004](0004-networking.md),
@@ -21,7 +21,11 @@
   [ADR-0039](0039-online-continental-traffic-server.md),
   [ADR-0041](0041-living-weather-and-cloud-light.md),
   [ADR-0046](0046-non-pilot-crew-stations-architecture.md),
-  [ADR-0062](0062-oidc-online-authentication.md)
+  [ADR-0062](0062-oidc-online-authentication.md),
+  [Spec 0127](../specs/0127-online-theatre-operations-and-ready-room.md),
+  [Spec 0128](../specs/0128-online-living-ai-tasks-and-gci.md),
+  [Spec 0129](../specs/0129-online-logistics-and-dynamic-front.md),
+  [Spec 0130](../specs/0130-online-playlist-and-oidc-logbook.md)
 
 ## Context
 
@@ -248,18 +252,19 @@ Instead, the client enters an in-server **Ready Room & Briefing Map** (reusing t
   `OnlineTaskGenerator`, and `OnlineScoreboard` — deterministic, zero per-tick allocations,
   unit-tested headlessly without Godot.
 - **Additive wire protocol (`src/IronSkies.FlightModel/Net/OnlineNetProtocol.cs`):** Leaves
-  capped `NetProtocol.cs` (`1..27`) untouched; adds reliable Channel 0 / 2 messages:
-  `TypeMissionBriefing`, `TypeFrontlineState`, `TypeObjectiveUpdate`, `TypeSortieRequest`
-  (coalition, airfield, spawnpoint, aircraft, loadout, fuel), `TypeSortieResult`,
-  `TypeGciVector`, and `TypeRosterUpdate`.
+  capped `NetProtocol.cs` (`1..29`) and `OidcNetProtocol.cs` (`42..45`) untouched; adds reliable
+  Channel 0 messages `46..52`: `TypeMissionBriefing = 46`, `TypeFrontlineState = 47`,
+  `TypeObjectiveUpdate = 48`, `TypeSortieRequest = 49` (coalition, airfield, spawnpoint,
+  aircraft, loadout, fuel, convergence), `TypeSortieResult = 50`, `TypeGciVector = 51`, and
+  `TypeRosterUpdate = 52` (optional `TypeLogbookSnapshot = 53` in Phase 4).
 - **Phased delivery (each phase independently playable on the live VPS):**
 
-| Phase | Scope | Playable outcome |
-| --- | --- | --- |
-| **Phase 1 — Operations & Ready Room** | Operation JSON schema + *Normandy Breakout* operation; in-server Ready Room & Briefing Map; coalition + airfield + spawnpoint (pad/runway/air-gate) + planeset/loadout/fuel picker; static strategic/airfield/bridge targets; victory tickets; RTB debrief; mission rotation. | Real structured online PvP/PvE sorties with objectives and airfield spawns. |
-| **Phase 2 — Living AI & Dynamic Tasks** | Wire `TrafficWorld` ([ADR-0039](0039-online-continental-traffic-server.md), [spec 0073](../specs/0073-online-continental-traffic.md)); EC-style dynamic task board (AI bomber raids, convoys, trains, ships, recon, CAP); pop-scaled AI CAP (`LearnedPilot`); radar-coupled GCI callouts (`ADR-0035` + `ADR-0029`). | Server feels alive at 1 player or 64 players; every aircraft role has live tasks. |
-| **Phase 3 — Logistics & Dynamic Front** | SQLite persistence across cycles/restarts ([ADR-0003](0003-maps-and-persistence.md)); supply-coupled airfield repair & scarce-plane replenishment; `C-47`/`Ju 52/3m` resupply & paratroop sector capture; shifting frontline sectors. | True multi-day persistent dynamic war. |
-| **Phase 4 — Multi-Theatre Playlist & Logbook** | Full 6-operation playlist (1940–1945 Europe & North Africa) and OIDC-keyed ([ADR-0062](0062-oidc-online-authentication.md)) pilot/squadron sortie logbook. | Long-term replayability and community identity across all theatres. |
+| Phase | Spec | Scope | Playable outcome |
+| --- | --- | --- | --- |
+| **Phase 1 — Operations & Ready Room** | [0127](../specs/0127-online-theatre-operations-and-ready-room.md) | Operation JSON schema + *Normandy Breakout* operation; in-server Ready Room & Briefing Map; coalition + airfield + spawnpoint (pad/runway/air-gate) + planeset/loadout/fuel picker; static strategic/airfield/bridge targets; victory tickets; RTB debrief; mission rotation. | Real structured online PvP/PvE sorties with objectives and airfield spawns. |
+| **Phase 2 — Living AI & Dynamic Tasks** | [0128](../specs/0128-online-living-ai-tasks-and-gci.md) | Wire `TrafficWorld` ([ADR-0039](0039-online-continental-traffic-server.md), [spec 0073](../specs/0073-online-continental-traffic.md)); EC-style dynamic task board (AI bomber raids, convoys, trains, ships, recon, CAP); pop-scaled AI CAP (`LearnedPilot`); radar-coupled GCI callouts (`ADR-0035` + `ADR-0029`). | Server feels alive at 1 player or 64 players; every aircraft role has live tasks. |
+| **Phase 3 — Logistics & Dynamic Front** | [0129](../specs/0129-online-logistics-and-dynamic-front.md) | SQLite persistence across cycles/restarts ([ADR-0003](0003-maps-and-persistence.md)); supply-coupled airfield repair & scarce-plane replenishment; `C-47`/`Ju 52/3m` resupply & paratroop sector capture; shifting frontline sectors. | True multi-day persistent dynamic war. |
+| **Phase 4 — Multi-Theatre Playlist & Logbook** | [0130](../specs/0130-online-playlist-and-oidc-logbook.md) | Full 6-operation playlist (1940–1945 Europe & North Africa) with `check_online_operations.py` CI gate and OIDC-keyed ([ADR-0062](0062-oidc-online-authentication.md)) pilot/squadron sortie logbook. | Long-term replayability and community identity across all theatres. |
 
 ## Alternatives considered
 

@@ -212,6 +212,10 @@ Ordered next steps for the next session. Keep this honest; it is the resume poin
 | [0124 — Stowed undercarriage of `yak9`, `la5fn` and `la7`](0124-vvs-stowed-gear.md) | **done** | aircraft art, exterior kinematics | Legs fold into their wells and doors close flush, as on the `yak1`; new wells, main legs and tail bay for the `la7`; shared door module `gear_doors.py`. |
 | [0125 — OIDC authentication core, dedicated server & deployment](0125-oidc-core-server-and-deploy.md) | **done** | net, security, server, deploy, docs | Engine-free .NET 10 OIDC core (`OidcNetProtocol` `42..45` with ECDH P-256 + HKDF-SHA256 + AES-256-GCM token envelope, `OidcTokenValidator` `RS256`/`ES256` JWKS, `OidcAccessStore`, `OidcClientAuth` PKCE; `37/37` OIDC unit tests), dedicated server `--auth oidc\|oidc-whitelist` & admin RPCs, `/data` Docker deploy (`20/20` deploy tests), and hermetic `tools/net_oidc_test.sh` ([ADR-0062](../adr/0062-oidc-online-authentication.md)). |
 | [0126 — OIDC client login, Online UI, in-game Admin Panel & 29-locale rollout](0126-oidc-client-login-and-admin-ui.md) | **done** | UI, net, localization, docs | Client loopback PKCE login (`OidcSessionService`, `NetworkClient.Oidc`, silent refresh + 1 retry on `AuthFailOidcExpired`, headless test flags), Online dialog Google/custom-OIDC sign-in & persisted callsign (`Launcher.OidcUi`), Owner/Admin-only `InGameMenu.AdminPanel`, 29-locale parity (`955` keys each, `0` missing glyphs), `1280×720` `online.png` capture, and docs/wiki ([ADR-0062](../adr/0062-oidc-online-authentication.md)). |
+| [0127 — Online Theatre Operations, Ready Room & Airfield Sortie Loop](0127-online-theatre-operations-and-ready-room.md) | **proposed** | multiplayer, mission, world, weather, UI, net, localization, deploy | ADR-0063 Phase 1: data-driven `200–350 km` Theatre Operations (`normandy-breakout-1944`), additive `OnlineNetProtocol` (`46..52`), in-server Ready Room & Briefing Map, airfield-tiered planesets/stock/balance, server-reserved pad/runway/air-gate spawns, static target scoring, RTB debrief, and `tools/net_online_ops_test.sh`. |
+| [0128 — Online Living AI Traffic, Dynamic EC Task Board & Radar-Driven GCI](0128-online-living-ai-tasks-and-gci.md) | **proposed** | multiplayer, ai, traffic, combat, mission, net, audio, localization | ADR-0063 Phase 2: wires `Spec 0073` `TrafficWorld`, continuous EC-style dynamic tasks (bomber streams, CAS, convoys/trains/ships, recon, CAP), population-responsive 6-DOF `LearnedPilot` scaling, authentic EWR radar-coupled 29-language GCI callouts (zero HUD icons, real SEAD blind zones), and `tools/net_online_ai_test.sh`. |
+| [0129 — Persistent Dynamic Front, Supply Logistics & Transport Sorties](0129-online-logistics-and-dynamic-front.md) | **proposed** | multiplayer, world, mission, traffic, net, persistence, UI, localization | ADR-0063 Phase 3: `/data/campaign.sqlite` WAL persistence across cycles/restarts, rear-to-front supply coupling (depots, bridges, rail cuts, convoys, airfield readiness & rare-plane stock), `C-47`/`Ju 52/3m` resupply & paratroop sector capture, frontline shifting, and `tools/net_online_campaign_test.sh`. |
+| [0130 — Six-Theatre Operation Playlist (1940–1945) & OIDC Pilot Logbook](0130-online-playlist-and-oidc-logbook.md) | **proposed** | multiplayer, mission, world, data, UI, tools, localization, docs | ADR-0063 Phase 4: complete 6-theatre WW2 operation playlist (`1940–1945` Europe & North Africa) with Kursk/desert/Ardennes catalog fill, `tools/check_online_operations.py` CI gate, OIDC `iss\|sub`-keyed pilot/squadron logbook & Ready Room leaderboard, Admin theatre rotation, and `tools/net_online_playlist_test.sh`. |
 
 Order for the photorealism and weather work: 0074 and 0082 first (they do not depend on each other), then
 0075 → 0076 → 0083 → 0084 → 0077. 0085 and 0087 follow 0082 at any time. 0086 needs 0084; 0078 to 0081
@@ -222,6 +226,13 @@ Order for the non-pilot crew & gunner stations work: [0095](0095-non-pilot-crew-
 (core engine, autopilot handoff, shared 3D kit, controls & MP protocol) first, then all 13
 per-aircraft specs ([0096](0096-b17g-non-pilot-stations.md)–[0108](0108-unarmed-multicrew-observer-stations.md))
 in parallel.
+
+Order for the online Theatre Operations gameplay work ([ADR-0063](../adr/0063-online-server-gameplay-content.md)):
+[0127](0127-online-theatre-operations-and-ready-room.md) first (playable Phase 1 vertical slice),
+then [0128](0128-online-living-ai-tasks-and-gci.md) (paired with [0073](0073-online-continental-traffic.md)
+steps 1–4 for `TrafficWorld`), then [0129](0129-online-logistics-and-dynamic-front.md), and
+[0130](0130-online-playlist-and-oidc-logbook.md) (whose 6-theatre data & validator can start as soon
+as `0127` locks the operation JSON schema).
 
 Next number: `python3 tools/workflow/status.py --next-number` (looks at every branch; a number written here was out of
 date twice in one day).
