@@ -27,6 +27,11 @@ public sealed record OnlineOpsServerConfig
     public int SimulatedHumanCountOverride { get; init; }
     public bool FastTestTimers { get; init; }
     public int TestSeadSiteId { get; init; }
+    public OnlineCampaignMode CampaignMode { get; init; } = OnlineCampaignMode.Rotating;
+    public string? CampaignDbPath { get; init; }
+    public bool TestCampaignScenario { get; init; }
+    public MissionDate? RestoredMissionDate { get; init; }
+    public ulong? RestoredWeatherSeed { get; init; }
 }
 
 public sealed partial class NetworkServer
@@ -44,6 +49,11 @@ public sealed partial class NetworkServer
         public string Callsign = string.Empty;
         public string RemoteIp = string.Empty;
         public string ActiveAirfieldId = string.Empty;
+        public string ActiveAircraftId = string.Empty;
+        public string ActiveLoadoutName = string.Empty;
+        public int LastReleasedParatroops;
+        public bool ParatroopStickAccepted;
+        public ParatroopDropRejectReason LastParatroopRejectReason;
     }
 
     internal OnlineOpsServerConfig? OnlineOpsConfig { get; set; }
@@ -65,7 +75,7 @@ public sealed partial class NetworkServer
     /// into a canonical <see cref="WeatherPreset"/> and deterministic cloud seed.
     /// </summary>
     internal static WeatherPreset ResolveOperationWeather(
-        OperationDefinition op, out ulong weatherSeed)
+        OperationDefinition op, out ulong weatherSeed, ulong? seedOverride = null)
     {
         ArgumentNullException.ThrowIfNull(op);
         WeatherLibrary library;
@@ -83,9 +93,10 @@ public sealed partial class NetworkServer
             basePreset = library.Default;
         }
 
-        if (op.Weather.SemiDynamicSeed != 0UL || op.Weather.Evolving)
+        ulong effectiveSeed = seedOverride ?? op.Weather.SemiDynamicSeed;
+        if (effectiveSeed != 0UL || op.Weather.Evolving)
         {
-            ulong seed = op.Weather.SemiDynamicSeed != 0UL ? op.Weather.SemiDynamicSeed : 1UL;
+            ulong seed = effectiveSeed != 0UL ? effectiveSeed : 1UL;
             var code = new PresetWeatherCode(basePreset.Name, seed, Constant: !op.Weather.Evolving);
             WeatherPreset generated = PresetWeatherGenerator.Generate(
                 basePreset, code, op.UtcStartHour, op.AoBounds.CenterLat, op.AoBounds.CenterLon);
@@ -129,9 +140,11 @@ public sealed partial class NetworkServer
     private void StartOnlineOpsSession()
     {
         if (_onlineDirector is null) return;
+        InitOnlineLogistics();
         LogOnlineOpsActive(_onlineDirector);
         InitOnlineAiSystems();
         _onlineDirector.ClearBroadcastDirtyFlags();
+        ClearOnlineLogisticsDirty();
     }
 
     private static void LogOnlineOpsActive(OnlineMissionDirector director)
@@ -140,7 +153,7 @@ public sealed partial class NetworkServer
         int c0 = (int)System.Math.Round(director.GetCoalitionTickets(0));
         int c1 = (int)System.Math.Round(director.GetCoalitionTickets(1));
         GD.Print(FormattableString.Invariant(
-            $"[online-ops] active op={op.Id} date={op.MissionDate.ToIsoString()} airfields={op.Airfields.Length} targets={op.StaticTargets.Length} tickets={c0}/{c1}"));
+            $"[online-ops] active op={op.Id} date={director.CurrentMissionDate.ToIsoString()} airfields={op.Airfields.Length} targets={op.StaticTargets.Length} tickets={c0}/{c1}"));
     }
 
     private void TickOnlineOps(double delta)
@@ -150,11 +163,15 @@ public sealed partial class NetworkServer
         _onlineDirector.Tick(delta);
         if (_onlineDirector.RotationPending)
         {
-            RotateOnlineOperation();
+            if (_onlineDirector.CampaignMode == OnlineCampaignMode.Dynamic)
+                AdvanceOnlineDynamicCampaignCycle();
+            else
+                RotateOnlineOperation();
             return;
         }
 
         TickOnlineAiDirector(delta);
+        TickOnlineLogistics(delta);
         _onlineBriefingRefreshAccum += delta;
         double interval = _onlineDirector.InDebrief ? DebriefRefreshIntervalSeconds : BriefingRefreshIntervalSeconds;
         bool forceBriefing = _onlineLobbyPeers.Count > 0 && _onlineBriefingRefreshAccum >= interval;
@@ -280,6 +297,13 @@ public sealed partial class NetworkServer
     private void HandleOnlineSpawnRequest(long peerId, OnlineSortieRequestPacket request)
     {
         OnlineMissionDirector director = _onlineDirector!;
+        if (TryCheckLogisticsSpawnPadClosure(peerId, request, out SortieRejectReason padReject))
+        {
+            GD.Print($"[online-ops] peer={peerId} spawn_rejected reason={padReject}");
+            SendOnlineSortieResult(peerId, new OnlineSortieResultPacket(SortieResultKind.SpawnRejected, padReject));
+            return;
+        }
+
         if (!director.RequestSortie(peerId, request, out OnlineSortieResultPacket result, out SpawnSlotAssignment assignment))
         {
             GD.Print($"[online-ops] peer={peerId} spawn_rejected reason={result.RejectReason}");
@@ -313,6 +337,11 @@ public sealed partial class NetworkServer
 
         OnlineLobbyPeer lobby = _onlineLobbyPeers[peerId];
         lobby.ActiveAirfieldId = assignment.AirfieldId;
+        lobby.ActiveAircraftId = definition.Id;
+        lobby.ActiveLoadoutName = requestedLoadout;
+        lobby.LastReleasedParatroops = 0;
+        lobby.ParatroopStickAccepted = false;
+        lobby.LastParatroopRejectReason = ParatroopDropRejectReason.None;
 
         GlobeNetworkGround? globeGround = GlobeGroundFactory?.Invoke();
         IGroundSurface ground = globeGround?.Surface ?? _map;
@@ -438,6 +467,8 @@ public sealed partial class NetworkServer
             && director.TryFindNearbyFriendlyAirfield(
                 peerId, latDeg, lonDeg, RtbAirfieldMaxDistanceMeters, out landingAfId);
 
+        TryCompleteOnlineAirfieldResupply(peerId, player, landingAfId, verifiedFriendlyRtb);
+
         director.RequestSortie(
             peerId, request, out OnlineSortieResultPacket debrief, out _,
             verifiedFriendlyRtb: verifiedFriendlyRtb,
@@ -472,7 +503,15 @@ public sealed partial class NetworkServer
         CleanupHumanFromOnlineAiTargets(removed.Id);
         OnPeerDisconnectedLivingWorld(peerId);
         SetPeerSilenceLimit(peerId, JoinSilenceLimitMs);
-        if (_onlineLobbyPeers.TryGetValue(peerId, out OnlineLobbyPeer? lobby)) lobby.ActiveAirfieldId = string.Empty;
+        if (_onlineLobbyPeers.TryGetValue(peerId, out OnlineLobbyPeer? lobby))
+        {
+            lobby.ActiveAirfieldId = string.Empty;
+            lobby.ActiveAircraftId = string.Empty;
+            lobby.ActiveLoadoutName = string.Empty;
+            lobby.LastReleasedParatroops = 0;
+            lobby.ParatroopStickAccepted = false;
+            lobby.LastParatroopRejectReason = ParatroopDropRejectReason.None;
+        }
         if (_players.Count > 0) Broadcast();
         return true;
     }
@@ -583,6 +622,7 @@ public sealed partial class NetworkServer
         _missionDatePacked = nextOp.MissionDate.Packed;
         _onlineBriefingRefreshAccum = 0.0;
         ResetLivingWorldForOperationRotation();
+        ResetOnlineLogisticsForRotation();
         ResetOnlineAiSystemsForRotation();
 
         foreach (long peerId in _onlineLobbyPeers.Keys) SendSessionWeatherAndTime(peerId);
@@ -600,16 +640,22 @@ public sealed partial class NetworkServer
             : AaaFaction.Allied;
     }
 
-    private void OnLivingWorldFacilityHealthChanged(int facilityId, double health01, long attackerPeerId)
+    private void OnLivingWorldFacilityHealthChanged(
+        int facilityId, double health01, long attackerPeerId, ulong componentMask = 0UL)
     {
-        if (_onlineDirector is not null && _onlineDirector.ApplyFacilityHealth(facilityId, health01, attackerPeerId))
-            FlushOnlineOpsBroadcasts(forceBriefing: false);
+        if (_onlineDirector is null) return;
+        bool dirChanged = _onlineDirector.ApplyFacilityHealth(facilityId, health01, attackerPeerId);
+        bool logChanged = OnOnlineLogisticsFacilityHealthChanged(facilityId, health01, componentMask);
+        if (dirChanged || logChanged) FlushOnlineOpsBroadcasts(forceBriefing: false);
     }
 
     private void OnLivingWorldAaaSiteHealthChanged(int aaaSiteId, double health01, long attackerPeerId)
     {
         if (_onlineDirector is not null && _onlineDirector.ApplyAaaSiteHealth(aaaSiteId, health01, attackerPeerId))
+        {
+            SyncOnlineLogisticsFromDirectorImmediate();
             FlushOnlineOpsBroadcasts(forceBriefing: false);
+        }
     }
 
     private void OnOnlineOpsDetonation(long attackerPeerId, in DetonationEvent det, double localE, double localN)
@@ -646,13 +692,23 @@ public sealed partial class NetworkServer
             }
         }
 
-        if (nearestIdx < 0) return;
-        ref readonly StaticTargetState hit = ref targets[nearestIdx];
-        if (hit.FacilityId > 0 || hit.Kind == StaticTargetKind.AaaRadar) return;
+        bool areaApplied = false;
+        string? hitTargetId = null;
+        StaticTargetKind? hitTargetKind = null;
+        if (nearestIdx >= 0)
+        {
+            ref readonly StaticTargetState hit = ref targets[nearestIdx];
+            hitTargetId = hit.Id;
+            hitTargetKind = hit.Kind;
+            if (hit.FacilityId <= 0 && hit.Kind != StaticTargetKind.AaaRadar)
+            {
+                double damageDelta01 = DeterministicMath.Clamp(det.ExplosiveKg / 400.0, 0.02, 1.0);
+                areaApplied = _onlineDirector.ApplyAreaTargetDamage(latDeg, lonDeg, damageDelta01, attackerPeerId);
+            }
+        }
 
-        double damageDelta01 = DeterministicMath.Clamp(det.ExplosiveKg / 400.0, 0.02, 1.0);
-        if (_onlineDirector.ApplyAreaTargetDamage(latDeg, lonDeg, damageDelta01, attackerPeerId))
-            FlushOnlineOpsBroadcasts(forceBriefing: false);
+        bool logChanged = OnOnlineLogisticsDetonation(latDeg, lonDeg, in det, hitTargetId, hitTargetKind, areaApplied);
+        if (areaApplied || logChanged) FlushOnlineOpsBroadcasts(forceBriefing: false);
     }
 
     private void AppendOnlineOpsLobbyConnectedPeers(List<ConnectedPeerInfo> list)
@@ -681,8 +737,8 @@ public sealed partial class NetworkServer
         _multiplayer.SendBytes(weatherMap, (int)peerId, MultiplayerPeer.TransferModeEnum.Reliable, 0);
 
         double utc = _onlineDirector is not null ? _onlineDirector.CurrentUtcHour : (_timeOfDayUtcHours ?? 12.0);
-        int day = _onlineDirector is not null ? _onlineDirector.Operation.MissionDate.DayOfYear : _dayOfYear;
-        int packed = _onlineDirector is not null ? _onlineDirector.Operation.MissionDate.Packed : _missionDatePacked;
+        int day = _onlineDirector is not null ? _onlineDirector.CurrentMissionDate.DayOfYear : _dayOfYear;
+        int packed = _onlineDirector is not null ? _onlineDirector.CurrentMissionDate.Packed : _missionDatePacked;
         byte[] timePacket = NetProtocol.EncodeSessionTime(new NetProtocol.NetSessionTime(true, utc, day, packed));
         _multiplayer.SendBytes(timePacket, (int)peerId, MultiplayerPeer.TransferModeEnum.Reliable, 0);
     }
@@ -709,6 +765,7 @@ public sealed partial class NetworkServer
         SendCoalitionObjectivesToPeer(peerId);
         _multiplayer.SendBytes(OnlineNetProtocol.EncodeRoster(_onlineDirector.BuildRosterPacket()),
             (int)peerId, MultiplayerPeer.TransferModeEnum.Reliable, 0);
+        SendOnlineLogisticsToPeer(peerId);
     }
 
     private void SendCoalitionObjectivesToPeer(long peerId)
@@ -744,19 +801,23 @@ public sealed partial class NetworkServer
     {
         if (_onlineDirector is null) return;
 
-        bool sendBriefing = forceBriefing || _onlineDirector.BriefingDirty;
+        bool sendBriefing = forceBriefing || _onlineDirector.BriefingDirty || _onlineLogisticsForceBriefing;
         bool sendFrontline = _onlineDirector.FrontlineDirty;
         bool sendObjectives = _onlineDirector.ObjectivesDirty || _onlineTasksDirty;
         bool sendRoster = _onlineDirector.RosterDirty;
-        if (!sendBriefing && !sendFrontline && !sendObjectives && !sendRoster) return;
+        bool sendLogistics = forceBriefing || IsOnlineLogisticsDirty;
+        if (!sendBriefing && !sendFrontline && !sendObjectives && !sendRoster && !sendLogistics) return;
 
         _onlineDirector.ClearBroadcastDirtyFlags();
         _onlineTasksDirty = false;
+        _onlineLogisticsForceBriefing = false;
+        ClearOnlineLogisticsDirty();
         if (_onlineLobbyPeers.Count == 0) return;
 
         byte[]? briefingBytes = sendBriefing ? OnlineNetProtocol.EncodeBriefing(_onlineDirector.BuildBriefingPacket()) : null;
         byte[]? frontlineBytes = sendFrontline ? OnlineNetProtocol.EncodeFrontline(_onlineDirector.BuildFrontlinePacket()) : null;
         byte[]? rosterBytes = sendRoster ? OnlineNetProtocol.EncodeRoster(_onlineDirector.BuildRosterPacket()) : null;
+        byte[]? logisticsBytes = sendLogistics ? EncodeOnlineLogisticsPacket(out _) : null;
 
         // Strictly filter TypeObjectiveUpdate (48) per recipient coalition to prevent any spy/recon leaks.
         Dictionary<string, (OnlineObjectivePacket Packet, byte[] Bytes)>? coalitionObjectives = sendObjectives
@@ -786,6 +847,11 @@ public sealed partial class NetworkServer
             }
             if (rosterBytes is not null)
                 _multiplayer.SendBytes(rosterBytes, (int)peerId, MultiplayerPeer.TransferModeEnum.Reliable, 0);
+            if (logisticsBytes is not null)
+            {
+                _multiplayer.SendBytes(logisticsBytes, (int)peerId, MultiplayerPeer.TransferModeEnum.Reliable, 0);
+                _bytesThisSecond += logisticsBytes.Length;
+            }
         }
     }
 

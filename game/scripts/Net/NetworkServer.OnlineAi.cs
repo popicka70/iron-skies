@@ -43,6 +43,8 @@ public sealed partial class NetworkServer
         public bool IsFrontlineCas;
         public string SectorId;
         public string AttackingCoalitionId;
+        public string LogisticsLinkId;
+        public string DestinationAirfieldId;
     }
 
     private OnlineTaskGenerator? _onlineTaskGenerator;
@@ -109,9 +111,13 @@ public sealed partial class NetworkServer
         AirfieldCatalog? afCatalog = OnlineOpsConfig?.AirfieldCatalog ?? Airfield.RegisteredCatalog;
         bool fastTimers = OnlineOpsConfig?.FastTestTimers ?? false;
 
+        ulong? taskSeedOverride = _onlineDirector.CampaignMode == OnlineCampaignMode.Dynamic
+            ? ComputeDynamicCycleTaskSeed()
+            : null;
         _onlineTaskGenerator = new OnlineTaskGenerator(
             op,
             afCatalog,
+            seedOverride: taskSeedOverride,
             defaultTaskDurationSeconds: fastTimers ? 300.0 : OnlineTaskGenerator.DefaultTaskDurationSeconds);
         _onlineAiScaler = new OnlineAiScaler(op, afCatalog);
         _onlineGciDirector = new OnlineGciDirector(
@@ -133,6 +139,11 @@ public sealed partial class NetworkServer
     }
 
     private void ResetOnlineAiSystemsForRotation()
+    {
+        InitOnlineAiSystems();
+    }
+
+    private void ResetOnlineAiSystemsForDynamicCycle()
     {
         InitOnlineAiSystems();
     }
@@ -332,6 +343,14 @@ public sealed partial class NetworkServer
             uint[] actorIds = _trafficWorld.SpawnTaskConvoy(
                 req.TaskId, domain, convoyCoalition, startLat, startLon, destLat, destLon, unitCount, speedMs);
             _onlineTaskGenerator.BindTrafficGroup(req.TaskId, req.TaskId, actorIds.Length);
+            string logisticsLinkId = string.Empty;
+            string destAirfieldId = string.Empty;
+            if (!isFrontlineCas)
+            {
+                NotifyOnlineLogisticsConvoyLaunched(
+                    convoyCoalition, domain, req.TargetId, startLat, startLon, destLat, destLon, speedMs,
+                    out logisticsLinkId, out destAirfieldId);
+            }
             _activeConvoyBindings[freeSlot] = new ActiveConvoyBinding
             {
                 Active = true,
@@ -343,6 +362,8 @@ public sealed partial class NetworkServer
                 IsFrontlineCas = isFrontlineCas,
                 SectorId = req.SectorId,
                 AttackingCoalitionId = isFrontlineCas ? req.CoalitionId : req.TargetCoalitionId,
+                LogisticsLinkId = logisticsLinkId,
+                DestinationAirfieldId = destAirfieldId,
             };
             GD.Print(FormattableString.Invariant(
                 $"[online-task] convoy_spawned task={req.TaskId} kind={(isFrontlineCas ? "cas_column" : "logistics")} coalition={convoyCoalition} domain={domain} units={actorIds.Length} sector={req.SectorId}"));
@@ -387,6 +408,7 @@ public sealed partial class NetworkServer
                 {
                     _onlineTaskGenerator.RecordFrontlineCasKill(
                         binding.AttackingCoalitionId, binding.SectorId, deltaDestroyed, _onlineDirector);
+                    OnOnlineLogisticsFrontlineCasKills(binding.SectorId, deltaDestroyed);
                 }
                 else
                 {
@@ -399,6 +421,7 @@ public sealed partial class NetworkServer
             if (status.ArrivedAtDestination && !binding.IsFrontlineCas)
             {
                 _onlineTaskGenerator.ReportConvoyArrived(binding.TaskId);
+                OnOnlineLogisticsConvoyArrived(binding.CoalitionId, binding.DestinationAirfieldId, status.Alive, status.Total);
                 binding = default;
                 _onlineTasksDirty = true;
             }
@@ -644,8 +667,10 @@ public sealed partial class NetworkServer
                 double rem = s.CaptureProgress - progressDelta;
                 if (rem <= 0.0)
                 {
-                    _onlineDirector.SetSectorState(
-                        s.Id, attackingCoalitionId, DeterministicMath.Clamp(-rem + 25.0, 25.0, 100.0), contested: true);
+                    _onlineDirector.CaptureSector(
+                        s.Id, attackingCoalitionId, out _,
+                        captureProgress: DeterministicMath.Clamp(-rem + 25.0, 25.0, 100.0), contested: true);
+                    OnOnlineLogisticsSectorFlipped();
                 }
                 else
                 {

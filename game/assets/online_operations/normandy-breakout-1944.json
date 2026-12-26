@@ -155,7 +155,7 @@
         },
         {
           "aircraftId": "c47",
-          "allowedLoadouts": [],
+          "allowedLoadouts": ["", "supply-cargo", "paratroop-stick"],
           "maxStock": -1,
           "replenishSeconds": 0
         }
@@ -206,7 +206,7 @@
         },
         {
           "aircraftId": "c47",
-          "allowedLoadouts": [],
+          "allowedLoadouts": ["", "supply-cargo", "paratroop-stick"],
           "maxStock": -1,
           "replenishSeconds": 0
         }
@@ -344,7 +344,7 @@
         },
         {
           "aircraftId": "ju52-3m",
-          "allowedLoadouts": ["", "10xsc50"],
+          "allowedLoadouts": ["", "10xsc50", "supply-cargo", "paratroop-stick"],
           "maxStock": -1,
           "replenishSeconds": 0
         }
@@ -389,7 +389,7 @@
         },
         {
           "aircraftId": "ju52-3m",
-          "allowedLoadouts": ["", "10xsc50"],
+          "allowedLoadouts": ["", "10xsc50", "supply-cargo", "paratroop-stick"],
           "maxStock": -1,
           "replenishSeconds": 0
         }
