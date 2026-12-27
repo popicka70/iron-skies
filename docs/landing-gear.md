@@ -210,6 +210,8 @@ two halves on the centre line (draw the starboard one). Outlines of doors that m
 - An old moulded bay with a lip: do not stack patches, use one `[[loft]]` between two sound sections (Typhoon, Mosquito).
 - `[accept]` in `gear_reference.toml` raises a limit for one aircraft; `third_fixed = true` accepts a tail wheel that stays down. Always with the reason.
 - `[[clean]]` selects by the centre of a face: long faces of an old well need several boxes.
+- `[[clean]]` misses an end cap that is one large polygon, and `clear` leaves long faces whose centre has nothing above it. A second `well` with
+  `plane = "top"`, `liner = false`, `clear = false` and a **tight** `range` cuts them exactly (Me 262).
 - A `[[clean]]` box that reaches the height of the wing top takes outer skin with it, and **no audit value shows it** when there is no well under the hole
   (Mosquito wing roots). `tools/blender/lost_skin.py` compares the build with the shipped model; run it after every new box.
 - The audit does not see a wheel that cuts the wall of its well. Look at a view from above too.
