@@ -427,6 +427,40 @@ class OnlineOperationsValidatorTests(unittest.TestCase):
         errs_air_only = checker.validate_operation(op_air_only, "air-only.json", self.catalogs)
         self.assertTrue(any("ground-spawnable airfield" in e for e in errs_air_only), errs_air_only)
 
+    def test_rejects_unflyable_heavy_weather_and_fog_presets_in_online_operations(self) -> None:
+        # Normandy Overlord storm front: low vis + low ceiling + 13 m/s gale + heavy rain + thunderstorms.
+        op_storm = self._clone_normandy()
+        op_storm["weather"]["preset"] = "06-normandy-overlord-front"
+        errs_storm = checker.validate_operation(op_storm, "storm.json", self.catalogs)
+        self.assertTrue(any("not VFR-flyable" in e for e in errs_storm), errs_storm)
+        self.assertTrue(any("surface wind" in e for e in errs_storm), errs_storm)
+        self.assertTrue(any("heavy precipitation" in e for e in errs_storm), errs_storm)
+
+        # Ardennes freezing fog: 0.9 km visibility and 0 m ground fog ceiling.
+        ardennes = json.loads(
+            (checker.DEFAULT_OPERATIONS_DIR / "ardennes-winter-1944.json").read_text(encoding="utf-8")
+        )
+        ardennes["weather"]["preset"] = "12-continental-freezing-fog"
+        errs_fog = checker.validate_operation(ardennes, "fog.json", self.catalogs)
+        self.assertTrue(any("not VFR-flyable" in e for e in errs_fog), errs_fog)
+        self.assertTrue(any("low ceiling/fog" in e for e in errs_fog), errs_fog)
+
+        # Battle of Britain post-front convective cell sitting directly on RAF Manston.
+        bob = json.loads(
+            (checker.DEFAULT_OPERATIONS_DIR / "battle-of-britain-1940.json").read_text(encoding="utf-8")
+        )
+        bob["weather"]["preset"] = "08-postfront-convective-streets"
+        errs_bob = checker.validate_operation(bob, "bob-convective.json", self.catalogs)
+        self.assertTrue(any("heavy precipitation" in e or "thunderstorm" in e for e in errs_bob), errs_bob)
+
+        # Defense of the Reich spring high has 4 km / 120 m Rhine morning mist over Cologne.
+        reich = json.loads(
+            (checker.DEFAULT_OPERATIONS_DIR / "defense-of-the-reich-1945.json").read_text(encoding="utf-8")
+        )
+        reich["weather"]["preset"] = "03-continental-spring-high"
+        errs_reich = checker.validate_operation(reich, "reich-mist.json", self.catalogs)
+        self.assertTrue(any("not VFR-flyable" in e for e in errs_reich), errs_reich)
+
 
 if __name__ == "__main__":
     unittest.main()

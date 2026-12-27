@@ -16,7 +16,7 @@
     "maxLon": 1.6
   },
   "weather": {
-    "preset": "06-normandy-overlord-front",
+    "preset": "06-azores-summer-fair",
     "semiDynamicSeed": 19440620,
     "evolving": true
   },

@@ -241,12 +241,12 @@ free-flight sandbox into data-driven **Theatre Operations**
 
 - **Six-Theatre WW2 Operation Playlist (`1940–1945`, `default-playlist.json`):** Ships six
   historically dated theatre operations running on the standard Europe + North Africa world packs:
-  1. `battle-of-britain-1940` — *Battle of Britain — Eagle Day* (`1940-08-15`, `08-postfront-convective-streets`)
+  1. `battle-of-britain-1940` — *Battle of Britain — Eagle Day* (`1940-08-15`, `clear-summer`)
   2. `el-alamein-1942` — *Second Battle of El Alamein* (`1942-10-23`, `desert-clear`)
   3. `kursk-belgorod-1943` — *Operation Citadel — Kursk & Belgorod* (`1943-07-10`, `07-fair-cumulus-cloud-streets`)
-  4. `normandy-breakout-1944` — *Normandy Breakout* (`1944-06-20`, `06-normandy-overlord-front`)
-  5. `ardennes-winter-1944` — *Ardennes Winter Offensive* (`1944-12-20`, `12-continental-freezing-fog`)
-  6. `defense-of-the-reich-1945` — *Defense of the Reich — Ruhr & Rhine* (`1945-03-15`, `03-continental-spring-high`)
+  4. `normandy-breakout-1944` — *Normandy Breakout* (`1944-06-20`, `06-azores-summer-fair`)
+  5. `ardennes-winter-1944` — *Ardennes Winter Offensive* (`1944-12-20`, `12-tyrrhenian-winter-cyclone`)
+  6. `defense-of-the-reich-1945` — *Defense of the Reich — Ruhr & Rhine* (`1945-03-15`, `03-alpine-pyrenees-wave-deck`)
 
   Passing both `--operation-playlist default-playlist.json` and `--operation <id>` starts on
   `<id>` within the playlist. Invalid playlist or operation IDs fail closed before binding UDP.

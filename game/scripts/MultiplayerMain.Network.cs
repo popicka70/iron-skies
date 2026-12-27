@@ -210,6 +210,8 @@ public sealed partial class MultiplayerMain : Node3D
             AirfieldPlacementSpec[] resolved = filtered.ResolveAll(
                 _map.Meta.Origin.Easting, _map.Meta.Origin.Northing);
             Airfield.RegisterCatalog(resolved, filtered);
+            (_ground as AirfieldSurface)?.ReplaceAirfields(resolved);
+            _structureObstacles?.InvalidateLoadedCells();
             RebuildGlobeAirfieldStreamerForDate(resolved);
             RefreshOnlineKneeboardCatalog();
         }

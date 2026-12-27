@@ -16,7 +16,7 @@
     "maxLon": 9.6
   },
   "weather": {
-    "preset": "03-continental-spring-high",
+    "preset": "03-alpine-pyrenees-wave-deck",
     "semiDynamicSeed": 19450315,
     "evolving": true
   },

@@ -67,7 +67,7 @@ public sealed partial class NetworkClient
     public void SendAdminCommand(OidcAdminCommandPacket command)
     {
         ArgumentNullException.ThrowIfNull(command);
-        if (!Connected || !Joined || _multiplayer is null)
+        if (!Connected || (!Joined && !IsOnlineOpsSession) || _multiplayer is null)
         {
             return;
         }

@@ -52,7 +52,7 @@ public sealed partial class StructureObstacleField : IScaledDestructibleObstacle
     private readonly LinkedList<long> _lru = new();
     private readonly Dictionary<long, LinkedListNode<long>> _lruNodes = new();
     private readonly HashSet<long> _queuedOrInFlight = new();
-    private readonly ConcurrentQueue<(long Key, ObstacleIndex? Index)> _completedPrewarm = new();
+    private readonly ConcurrentQueue<(long Key, ObstacleIndex? Index, int Generation)> _completedPrewarm = new();
     private BlockingCollection<long>? _prewarmQueue;
     private Thread? _prewarmWorker;
     private volatile bool _disposed;
@@ -804,13 +804,13 @@ public sealed partial class StructureObstacleField : IScaledDestructibleObstacle
             return;
         }
 
-        while (_completedPrewarm.TryDequeue(out (long Key, ObstacleIndex? Index) item))
+        int currentGen = Volatile.Read(ref _cacheGeneration);
+        while (_completedPrewarm.TryDequeue(out (long Key, ObstacleIndex? Index, int Generation) item))
         {
+            if (item.Generation != currentGen) continue;
             _queuedOrInFlight.Remove(item.Key);
             if (item.Index is not null && !_loaded.ContainsKey(item.Key))
-            {
                 Remember(item.Key, item.Index);
-            }
         }
     }
 

@@ -412,7 +412,9 @@ public sealed partial class MultiplayerMain : Node3D
                 Heightmap normandy = Heightmap.Load(TheatreCatalog.Directory(TheatreCatalog.DefaultId));
                 groundFactory = () => GlobeNetworkGround.Create(
                     new GeodeticTerrain(_map.Meta, globeCatalog, normandy, authoritative: true),
-                    collisionRivers!, _waterMask, resolvedAirfields);
+                    collisionRivers!,
+                    _waterMask,
+                    Airfield.RegisteredAirfields as AirfieldPlacementSpec[] ?? [.. Airfield.RegisteredAirfields]);
             }
             int destructionCap = int.TryParse(ReadOption("--destruction-cap"), out int parsedCap) && parsedCap >= 1
                 ? parsedCap

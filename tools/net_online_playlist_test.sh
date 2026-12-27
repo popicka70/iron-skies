@@ -18,7 +18,7 @@
 #      - Owner OidcAdminOp.NextOperation rotates battle-of-britain-1940 -> el-alamein-1942 (1942-10-23, desert-clear)
 #        and broadcasts refreshed briefing + session time to BOTH live clients.
 #      - Owner OidcAdminOp.SwitchOperation("defense-of-the-reich-1945") switches to 1945-03-15
-#        (03-continental-spring-high) and broadcasts to BOTH live clients.
+#        (03-alpine-pyrenees-wave-deck) and broadcasts to BOTH live clients.
 #      - Clean SIGTERM shutdown flushes "$campaign_db.logbook".
 #   2. Server Run 2 (WITHOUT --online-test-playlist-scenario, pointing at SAME --campaign-db / --access-file):
 #      - Loads persisted OIDC Pilot Logbook (2 pilots), reconnects Owner OIDC client, and serves restored
@@ -348,19 +348,40 @@ timeout 90 stdbuf -oL godot --headless --path game scenes/Multiplayer.tscn -- \
   --net-test 6 --headless-client \
   >"$owner2_log" 2>&1 || true
 
+# Verify post-rotation airfield grading: switch Run 2 live from battle-of-britain-1940 (1940-08-15)
+# to el-alamein-1942 (1942-10-23) via Ready Room OIDC admin and spawn cleanly on LG104 runway.
+owner2_rot_log="$tmpdir/owner2-rot.log"
+owner2_spawn_log="$tmpdir/owner2-spawn.log"
+timeout 60 stdbuf -oL godot --headless --path game scenes/Multiplayer.tscn -- \
+  --connect 127.0.0.1 --port "$port2" "${globe_args[@]}" \
+  --oidc-token-file "$owner_jwt" --callsign OwnerLead \
+  --oidc-admin-cmd "switch-op|el-alamein-1942" \
+  --net-test 4 --headless-client \
+  >"$owner2_rot_log" 2>&1 || true
+
+wait_for_log "$srv2_log" "\[online-playlist\] switched op=el-alamein-1942" 30 || true
+
+timeout 60 stdbuf -oL godot --headless --path game scenes/Multiplayer.tscn -- \
+  --connect 127.0.0.1 --port "$port2" "${globe_args[@]}" \
+  --oidc-token-file "$owner_jwt" --callsign OwnerLead \
+  --online-sortie "allies|airfield-el-alamein-lg104|runway|hurricane-mk2b||0.7" \
+  --net-test 4 --headless-client \
+  >"$owner2_spawn_log" 2>&1 || true
+
 stop_server_gracefully "$srv2_pid" "$srv2_log"
 
 # --- Full verification across Run 1, Run 2, client logs, and persisted logbook binary ---
-python3 - "$srv1_log" "$owner1_log" "$player1_log" "$srv2_log" "$owner2_log" "$logbook_db" "$issuer" <<'PY'
+python3 - "$srv1_log" "$owner1_log" "$player1_log" "$srv2_log" "$owner2_log" "$owner2_spawn_log" "$logbook_db" "$issuer" <<'PY'
 import re
 import sys
 
-srv1_p, owner1_p, player1_p, srv2_p, owner2_p, logbook_p, issuer = sys.argv[1:8]
+srv1_p, owner1_p, player1_p, srv2_p, owner2_p, owner2_spawn_p, logbook_p, issuer = sys.argv[1:9]
 srv1 = open(srv1_p, encoding="utf-8", errors="replace").read()
 owner1 = open(owner1_p, encoding="utf-8", errors="replace").read()
 player1 = open(player1_p, encoding="utf-8", errors="replace").read()
 srv2 = open(srv2_p, encoding="utf-8", errors="replace").read()
 owner2 = open(owner2_p, encoding="utf-8", errors="replace").read()
+owner2_spawn = open(owner2_spawn_p, encoding="utf-8", errors="replace").read()
 logbook_raw = open(logbook_p, "rb").read()
 
 
@@ -443,7 +464,7 @@ must(
     "Owner SwitchOperation to defense-of-the-reich-1945 did not succeed", srv1,
 )
 must(
-    "[online-playlist] switched op=defense-of-the-reich-1945 index=6/6 date=1945-03-15 weather=03-continental-spring-high byAdmin=OwnerLead" in srv1,
+    "[online-playlist] switched op=defense-of-the-reich-1945 index=6/6 date=1945-03-15 weather=03-alpine-pyrenees-wave-deck byAdmin=OwnerLead" in srv1,
     "Run 1 missing [online-playlist] switched line for defense-of-the-reich-1945", srv1,
 )
 
@@ -497,6 +518,16 @@ must(
     in owner2,
     "Run 2 reconnected owner2 missing decoded [online-logbook-client] packet 54 snapshot with restored RAF303 tag & sorties=1",
     owner2,
+)
+must(
+    "[online-playlist] switched op=el-alamein-1942 index=2/6 date=1942-10-23 weather=desert-clear byAdmin=OwnerLead" in srv2,
+    "Run 2 live Ready-Room OIDC admin switch to el-alamein-1942 failed",
+    srv2,
+)
+must(
+    "[net-test] aircraft=hurricane-mk2b health=1150 " in owner2_spawn,
+    "Run 2 post-rotation spawn at airfield-el-alamein-lg104 runway did not survive at full health=1150",
+    owner2_spawn,
 )
 
 # 6. Privacy / zero raw email leak checks across ALL logs and persisted logbook binary

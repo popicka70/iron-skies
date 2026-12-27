@@ -407,6 +407,7 @@ public sealed partial class NetworkServer
         }
 
         DynamicCycleAdvanceResult advance = _onlineDirector.AdvanceDynamicCycle(maxSectorShiftsPerCycle: 1);
+        RefreshAirfieldsForMissionDate(advance.NewMissionDate);
         _onlineLogistics.Tick(0.0, _onlineDirector.Planeset, _onlineDirector);
         _onlineLogistics.MarkDirty();
         _onlineTransport = new OnlineTransportModel(chuteDescentSeconds: ConfiguredParatroopDescentSeconds());

@@ -45,6 +45,15 @@ case "$campaign_mode" in
     ;;
 esac
 
+traffic_density="${IRON_SKIES_TRAFFIC_DENSITY:-}"
+case "$traffic_density" in
+  ''|off|low|medium|high) ;;
+  *)
+    echo "error: IRON_SKIES_TRAFFIC_DENSITY must be 'off', 'low', 'medium', or 'high', got '$traffic_density'" >&2
+    exit 2
+    ;;
+esac
+
 if [ "$mode" = "globe" ]; then
   if ! ls "${IRON_SKIES_PACKS_DIR:-/packs}"/world-geodetic-heights.pck >/dev/null 2>&1; then
     echo "error: globe mode needs the world packs in ${IRON_SKIES_PACKS_DIR:-/packs} (install-world-packs.sh --profile server)" >&2
@@ -75,6 +84,7 @@ case "$auth" in
 esac
 
 [ -z "${IRON_SKIES_WEATHER:-}" ] || set -- --weather "$IRON_SKIES_WEATHER" "$@"
+[ -z "$traffic_density" ] || set -- --traffic-density "$traffic_density" "$@"
 case "$campaign_mode" in
   '')
     ;;
@@ -91,6 +101,14 @@ case "$campaign_mode" in
     set -- --campaign-mode dynamic "$@"
     ;;
 esac
+if [ -n "${IRON_SKIES_OPERATION:-}" ] || [ -n "${IRON_SKIES_OPERATION_PLAYLIST:-}" ]; then
+  logbook_db="${IRON_SKIES_LOGBOOK_DB:-/data/pilot-logbook.db}"
+  if [ -z "$(printf '%s' "$logbook_db" | tr -d ' \t\r\n')" ]; then
+    echo "error: IRON_SKIES_LOGBOOK_DB must not be blank when an online operation is enabled" >&2
+    exit 2
+  fi
+  set -- --logbook-db "$logbook_db" "$@"
+fi
 [ -z "${IRON_SKIES_OPERATIONS_DIR:-}" ] || set -- --operations-dir "$IRON_SKIES_OPERATIONS_DIR" "$@"
 [ -z "${IRON_SKIES_OPERATION_PLAYLIST:-}" ] || set -- --operation-playlist "$IRON_SKIES_OPERATION_PLAYLIST" "$@"
 [ -z "${IRON_SKIES_OPERATION:-}" ] || set -- --operation "$IRON_SKIES_OPERATION" "$@"

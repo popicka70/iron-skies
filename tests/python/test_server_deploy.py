@@ -66,15 +66,17 @@ class EntrypointTests(unittest.TestCase):
     def test_flat_needs_no_packs_and_empty_settings_add_no_arguments(self) -> None:
         result = self.run_entrypoint(
             IRON_SKIES_MODE="flat", IRON_SKIES_AUTH="", IRON_SKIES_PASSWORD="",
-            IRON_SKIES_WEATHER="", IRON_SKIES_ACCESS_FILE="/data/oidc-access.json",
+            IRON_SKIES_WEATHER="", IRON_SKIES_TRAFFIC_DENSITY="",
+            IRON_SKIES_ACCESS_FILE="/data/oidc-access.json",
             IRON_SKIES_OPERATION="", IRON_SKIES_OPERATION_PLAYLIST="", IRON_SKIES_OPERATIONS_DIR="",
-            IRON_SKIES_CAMPAIGN_MODE="", IRON_SKIES_CAMPAIGN_DB="/data/campaign.db")
+            IRON_SKIES_CAMPAIGN_MODE="", IRON_SKIES_CAMPAIGN_DB="/data/campaign.db",
+            IRON_SKIES_LOGBOOK_DB="/data/pilot-logbook.db")
         self.assertEqual(result.returncode, 0, result.stderr)
         argv = json.loads(result.stdout)["argv"]
         for flag in (
-            "--globe", "--password", "--weather", "--auth", "--access-file", "--oidc-client-id",
-            "--operation", "--operation-playlist", "--operations-dir",
-            "--campaign-mode", "--campaign-db",
+            "--globe", "--password", "--weather", "--traffic-density", "--auth", "--access-file",
+            "--oidc-client-id", "--operation", "--operation-playlist", "--operations-dir",
+            "--campaign-mode", "--campaign-db", "--logbook-db",
         ):
             self.assertNotIn(flag, argv)
 
@@ -90,6 +92,7 @@ class EntrypointTests(unittest.TestCase):
         rotating_argv = json.loads(rotating.stdout)["argv"]
         self.assertEqual(_flag_value(rotating_argv, "--campaign-mode"), "rotating")
         self.assertNotIn("--campaign-db", rotating_argv)
+        self.assertEqual(_flag_value(rotating_argv, "--logbook-db"), "/data/pilot-logbook.db")
         self.assertEqual(rotating_argv[-1], "--no-aaa")
 
         dynamic_default = self.run_entrypoint(
@@ -101,6 +104,7 @@ class EntrypointTests(unittest.TestCase):
         dynamic_default_argv = json.loads(dynamic_default.stdout)["argv"]
         self.assertEqual(_flag_value(dynamic_default_argv, "--campaign-mode"), "dynamic")
         self.assertEqual(_flag_value(dynamic_default_argv, "--campaign-db"), "/data/campaign.db")
+        self.assertEqual(_flag_value(dynamic_default_argv, "--logbook-db"), "/data/pilot-logbook.db")
 
         dynamic_custom = self.run_entrypoint(
             "--no-aaa",
@@ -113,6 +117,7 @@ class EntrypointTests(unittest.TestCase):
         dynamic_custom_argv = json.loads(dynamic_custom.stdout)["argv"]
         self.assertEqual(_flag_value(dynamic_custom_argv, "--campaign-mode"), "dynamic")
         self.assertEqual(_flag_value(dynamic_custom_argv, "--campaign-db"), "/data/normandy-campaign.db")
+        self.assertEqual(_flag_value(dynamic_custom_argv, "--logbook-db"), "/data/pilot-logbook.db")
         self.assertEqual(dynamic_custom_argv[-1], "--no-aaa")
 
         bad_mode = self.run_entrypoint(IRON_SKIES_MODE="flat", IRON_SKIES_CAMPAIGN_MODE="endless")
@@ -126,6 +131,74 @@ class EntrypointTests(unittest.TestCase):
         )
         self.assertEqual(blank_db.returncode, 2)
         self.assertIn("IRON_SKIES_CAMPAIGN_DB", blank_db.stderr)
+
+    def test_logbook_db_forwarded_in_rotating_and_dynamic_modes(self) -> None:
+        playlist_rotating = self.run_entrypoint(
+            "--no-aaa",
+            IRON_SKIES_MODE="flat",
+            IRON_SKIES_OPERATION_PLAYLIST="default-playlist.json",
+            IRON_SKIES_CAMPAIGN_MODE="rotating",
+        )
+        self.assertEqual(playlist_rotating.returncode, 0, playlist_rotating.stderr)
+        pl_argv = json.loads(playlist_rotating.stdout)["argv"]
+        self.assertEqual(_flag_value(pl_argv, "--operation-playlist"), "default-playlist.json")
+        self.assertEqual(_flag_value(pl_argv, "--campaign-mode"), "rotating")
+        self.assertNotIn("--campaign-db", pl_argv)
+        self.assertEqual(_flag_value(pl_argv, "--logbook-db"), "/data/pilot-logbook.db")
+        self.assertEqual(pl_argv[-1], "--no-aaa")
+
+        rotating_custom = self.run_entrypoint(
+            IRON_SKIES_MODE="flat",
+            IRON_SKIES_OPERATION="battle-of-britain-1940",
+            IRON_SKIES_CAMPAIGN_MODE="rotating",
+            IRON_SKIES_LOGBOOK_DB="/data/squadron-logbook.db",
+        )
+        self.assertEqual(rotating_custom.returncode, 0, rotating_custom.stderr)
+        rot_custom_argv = json.loads(rotating_custom.stdout)["argv"]
+        self.assertEqual(_flag_value(rot_custom_argv, "--logbook-db"), "/data/squadron-logbook.db")
+
+        dynamic_custom = self.run_entrypoint(
+            "--no-aaa",
+            IRON_SKIES_MODE="flat",
+            IRON_SKIES_OPERATION_PLAYLIST="default-playlist.json",
+            IRON_SKIES_CAMPAIGN_MODE="dynamic",
+            IRON_SKIES_CAMPAIGN_DB="/data/campaign.db",
+            IRON_SKIES_LOGBOOK_DB="/data/custom-logbook.db",
+        )
+        self.assertEqual(dynamic_custom.returncode, 0, dynamic_custom.stderr)
+        dyn_custom_argv = json.loads(dynamic_custom.stdout)["argv"]
+        self.assertEqual(_flag_value(dyn_custom_argv, "--campaign-db"), "/data/campaign.db")
+        self.assertEqual(_flag_value(dyn_custom_argv, "--logbook-db"), "/data/custom-logbook.db")
+        self.assertEqual(dyn_custom_argv[-1], "--no-aaa")
+
+        blank_logbook = self.run_entrypoint(
+            IRON_SKIES_MODE="flat",
+            IRON_SKIES_OPERATION="normandy-breakout-1944",
+            IRON_SKIES_CAMPAIGN_MODE="rotating",
+            IRON_SKIES_LOGBOOK_DB="   ",
+        )
+        self.assertEqual(blank_logbook.returncode, 2)
+        self.assertIn("IRON_SKIES_LOGBOOK_DB", blank_logbook.stderr)
+
+    def test_traffic_density_valid_values_and_invalid_rejection(self) -> None:
+        for density in ("off", "low", "medium", "high"):
+            res = self.run_entrypoint(
+                "--no-aaa",
+                IRON_SKIES_MODE="flat",
+                IRON_SKIES_TRAFFIC_DENSITY=density,
+            )
+            self.assertEqual(res.returncode, 0, res.stderr)
+            argv = json.loads(res.stdout)["argv"]
+            self.assertEqual(_flag_value(argv, "--traffic-density"), density)
+            self.assertEqual(argv[-1], "--no-aaa")
+
+        for bad in ("extreme", "2", "HIGH"):
+            res = self.run_entrypoint(
+                IRON_SKIES_MODE="flat",
+                IRON_SKIES_TRAFFIC_DENSITY=bad,
+            )
+            self.assertEqual(res.returncode, 2)
+            self.assertIn("IRON_SKIES_TRAFFIC_DENSITY", res.stderr)
 
     def test_online_operation_settings_pass_cli_flags(self) -> None:
         result = self.run_entrypoint(
@@ -295,11 +368,13 @@ class DeployFileTests(unittest.TestCase):
             "IRON_SKIES_OIDC_ISSUER=\n",
             "IRON_SKIES_OWNER=\n",
             "IRON_SKIES_DATA_DIR=./data\n",
+            "IRON_SKIES_TRAFFIC_DENSITY=\n",
             "IRON_SKIES_OPERATION=\n",
             "IRON_SKIES_OPERATION_PLAYLIST=\n",
             "IRON_SKIES_OPERATIONS_DIR=\n",
             "IRON_SKIES_CAMPAIGN_MODE=rotating\n",
             "IRON_SKIES_CAMPAIGN_DB=/data/campaign.db\n",
+            "IRON_SKIES_LOGBOOK_DB=/data/pilot-logbook.db\n",
             "https://accounts.google.com",
         ):
             self.assertIn(expected, env_example)
@@ -320,11 +395,13 @@ class DeployFileTests(unittest.TestCase):
             "IRON_SKIES_OIDC_CLIENT_ID: ${IRON_SKIES_OIDC_CLIENT_ID:-}",
             "IRON_SKIES_OWNER: ${IRON_SKIES_OWNER:-}",
             "IRON_SKIES_ACCESS_FILE: ${IRON_SKIES_ACCESS_FILE:-/data/oidc-access.json}",
+            "IRON_SKIES_TRAFFIC_DENSITY: ${IRON_SKIES_TRAFFIC_DENSITY:-}",
             "IRON_SKIES_OPERATION: ${IRON_SKIES_OPERATION:-}",
             "IRON_SKIES_OPERATION_PLAYLIST: ${IRON_SKIES_OPERATION_PLAYLIST:-}",
             "IRON_SKIES_OPERATIONS_DIR: ${IRON_SKIES_OPERATIONS_DIR:-}",
             "IRON_SKIES_CAMPAIGN_MODE: ${IRON_SKIES_CAMPAIGN_MODE:-rotating}",
             "IRON_SKIES_CAMPAIGN_DB: ${IRON_SKIES_CAMPAIGN_DB:-/data/campaign.db}",
+            "IRON_SKIES_LOGBOOK_DB: ${IRON_SKIES_LOGBOOK_DB:-/data/pilot-logbook.db}",
         ):
             self.assertIn(line, compose)
         self.assertNotIn("${IRON_SKIES_DATA_DIR:-./data}:/data:ro", compose)
@@ -403,6 +480,43 @@ class SetupScriptTests(unittest.TestCase):
         self.assertIn("IRON_SKIES_OIDC_CLIENT_ID=\n", text)
         self.assertIn("IRON_SKIES_OWNER=\n", text)
         self.assertIn("IRON_SKIES_DATA_DIR=./data\n", text)
+        self.assertIn("IRON_SKIES_OPERATION=\n", text)
+        self.assertIn("IRON_SKIES_OPERATION_PLAYLIST=\n", text)
+        self.assertIn("IRON_SKIES_OPERATIONS_DIR=\n", text)
+        self.assertIn("IRON_SKIES_CAMPAIGN_MODE=rotating\n", text)
+        self.assertIn("IRON_SKIES_CAMPAIGN_DB=/data/campaign.db\n", text)
+        self.assertIn("IRON_SKIES_LOGBOOK_DB=/data/pilot-logbook.db\n", text)
+        self.assertIn("IRON_SKIES_TRAFFIC_DENSITY=\n", text)
+
+    def test_upgrade_backfill_preserves_custom_adr0063_settings(self) -> None:
+        env_path = self.work / ".env"
+        env_path.write_text(
+            "\n".join([
+                "IRON_SKIES_VERSION=1.3.9",
+                "IRON_SKIES_AUTH=oidc",
+                "IRON_SKIES_OIDC_CLIENT_ID=custom-client.apps.googleusercontent.com",
+                "IRON_SKIES_DATA_DIR=/srv/iron-skies-data",
+                "IRON_SKIES_OPERATION=normandy-breakout-1944",
+                "IRON_SKIES_CAMPAIGN_MODE=dynamic",
+                "IRON_SKIES_CAMPAIGN_DB=/data/custom-campaign.db",
+                "",
+            ]),
+            encoding="utf-8",
+        )
+        res = self._run_setup_fn("configure_env")
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual(stat.S_IMODE(env_path.stat().st_mode), 0o600)
+        lines = env_path.read_text(encoding="utf-8").splitlines()
+        self.assertIn("IRON_SKIES_OPERATION=normandy-breakout-1944", lines)
+        self.assertIn("IRON_SKIES_CAMPAIGN_MODE=dynamic", lines)
+        self.assertIn("IRON_SKIES_CAMPAIGN_DB=/data/custom-campaign.db", lines)
+        self.assertIn("IRON_SKIES_DATA_DIR=/srv/iron-skies-data", lines)
+        self.assertIn("IRON_SKIES_OPERATION_PLAYLIST=", lines)
+        self.assertIn("IRON_SKIES_OPERATIONS_DIR=", lines)
+        self.assertIn("IRON_SKIES_LOGBOOK_DB=/data/pilot-logbook.db", lines)
+        self.assertIn("IRON_SKIES_TRAFFIC_DENSITY=", lines)
+        keys = [line.split("=", 1)[0] for line in lines if "=" in line]
+        self.assertEqual(len(keys), len(set(keys)), f"duplicate keys written: {keys}")
 
     def test_oidc_without_client_id_fails_in_setup(self) -> None:
         res = self._run_setup_fn("configure_env", IRON_SKIES_AUTH="oidc")

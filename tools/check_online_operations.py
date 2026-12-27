@@ -35,9 +35,11 @@ import json
 import math
 import re
 import sys
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
+
+from weather_flyability import load_weather_preset_specs, validate_operation_weather_flyability
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_OPERATIONS_DIR = ROOT / "game" / "assets" / "online_operations"
@@ -193,37 +195,11 @@ class AssetCatalogs:
     facilities: dict[int, dict[str, Any]]
     aaa_sites: dict[int, dict[str, Any]]
     weather_presets: set[str]
+    weather_preset_specs: dict[str, dict[str, Any]] = field(default_factory=dict)
 
 
-def _load_weather_presets(weather_dir: Path) -> set[str]:
-    presets: set[str] = set()
-    manifest = weather_dir / "presets.json"
-    if manifest.is_file():
-        data = json.loads(manifest.read_text(encoding="utf-8"))
-        for entry in data.get("presets", []):
-            name = entry.get("name")
-            if isinstance(name, str) and name.strip():
-                presets.add(name.strip())
-
-    def _scan_dir(directory: Path, exclude: str | None = None) -> None:
-        if not directory.is_dir():
-            return
-        for path in sorted(directory.glob("*.json")):
-            if exclude is not None and path.name == exclude:
-                continue
-            data = json.loads(path.read_text(encoding="utf-8"))
-            if isinstance(data, dict):
-                if isinstance(data.get("name"), str) and data["name"].strip():
-                    presets.add(data["name"].strip())
-                elif isinstance(data.get("presets"), list):
-                    for entry in data["presets"]:
-                        if isinstance(entry, dict) and isinstance(entry.get("name"), str):
-                            presets.add(entry["name"].strip())
-
-    _scan_dir(weather_dir, exclude="presets.json")
-    _scan_dir(weather_dir / "presets")
-    _scan_dir(weather_dir / "presets" / "monthly")
-    return presets
+def _load_weather_presets(weather_dir: Path) -> dict[str, dict[str, Any]]:
+    return load_weather_preset_specs(weather_dir)
 
 
 def load_asset_catalogs(
@@ -263,13 +239,14 @@ def load_asset_catalogs(
         entry["id"]: entry for entry in aaa_raw.get("sites", []) if _is_int(entry.get("id"))
     }
 
-    weather_presets = _load_weather_presets(weather_dir)
+    weather_preset_specs = _load_weather_presets(weather_dir)
     return AssetCatalogs(
         airfields=airfields,
         aircraft_loadouts=aircraft_loadouts,
         facilities=facilities,
         aaa_sites=aaa_sites,
-        weather_presets=weather_presets,
+        weather_presets=set(weather_preset_specs.keys()),
+        weather_preset_specs=weather_preset_specs,
     )
 
 
@@ -880,6 +857,25 @@ def validate_operation(
             target_ids,
             prefix,
             errors,
+        )
+
+    # WW2 VFR flyable-weather check across every operation airfield and AO center.
+    weather_raw = data.get("weather")
+    preset_name = weather_raw.get("preset") if isinstance(weather_raw, dict) else None
+    if isinstance(preset_name, str) and preset_name in catalogs.weather_preset_specs:
+        weather_pts: list[tuple[str, float, float]] = []
+        for af_id in sorted(op_airfield_ids):
+            af_cat = catalogs.airfields.get(af_id)
+            if af_cat is not None and _is_number(af_cat.get("lat")) and _is_number(af_cat.get("lon")):
+                weather_pts.append((af_id, float(af_cat["lat"]), float(af_cat["lon"])))
+        if ao_bounds is not None:
+            weather_pts.append(
+                ("ao-center", 0.5 * (ao_bounds[0] + ao_bounds[1]), 0.5 * (ao_bounds[2] + ao_bounds[3]))
+            )
+        errors.extend(
+            validate_operation_weather_flyability(
+                preset_name, catalogs.weather_preset_specs[preset_name], weather_pts, prefix
+            )
         )
 
     return errors

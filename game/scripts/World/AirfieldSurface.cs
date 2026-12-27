@@ -20,18 +20,31 @@ public sealed class AirfieldSurface : IGroundSurface, ISurfaceMaterialQuery
         AirfieldCatalog.DefaultNormandyPlacement,
     };
 
-    private readonly GradedAirfieldGround _graded;
+    private readonly IGroundSurface _terrain;
+    private volatile GradedAirfieldGround _graded;
 
     public AirfieldSurface(IGroundSurface terrain, AirfieldPlacementSpec[]? airfields = null)
     {
-        _graded = new GradedAirfieldGround(
+        _terrain = terrain;
+        _graded = BuildGraded(terrain, airfields);
+    }
+
+    /// <summary>
+    /// Atomically swaps the active date-filtered airfield catalog (e.g. on online operation rotation
+    /// or session mission-date sync) so every system holding this <see cref="AirfieldSurface"/> sees
+    /// the newly active graded runways without stale startup captures.
+    /// </summary>
+    public void ReplaceAirfields(AirfieldPlacementSpec[]? airfields) =>
+        _graded = BuildGraded(_terrain, airfields);
+
+    private static GradedAirfieldGround BuildGraded(IGroundSurface terrain, AirfieldPlacementSpec[]? airfields) =>
+        new(
             terrain,
             airfields is { Length: > 0 } ? airfields : DefaultOnly,
             Airfield.GroundOffset,
             AirfieldCatalog.ShoulderMeters,
             enableSurfaceMaterials: true,
             terrainSurface: new OpenCountrySurface(terrain as IWaterSurfaceProvider));
-    }
 
     /// <summary>Runway deck, mown landing ground or open farmland under a wheel (spec 0069).</summary>
     public SurfaceSample SurfaceAt(double eastMeters, double northMeters) =>
