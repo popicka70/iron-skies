@@ -725,6 +725,39 @@ def shift(spec: dict) -> None:
         print(f"[gear] shift {r.get('name', '')}: {len(whole)} objects, {count} loose parts")
 
 
+def warp(spec: dict) -> None:
+    """Move skin smoothly, for example to widen a fuselage. Runs after ``[[shift]]`` and before ``[[reshape]]``.
+
+    ``x`` (distance from the centre line), ``y`` and ``z`` are each [none, full, full, none]: the weight rises and falls smoothly between them.
+    """
+    def weight(v: np.ndarray, r) -> np.ndarray:
+        a, b, c, d = r
+        up = np.clip((v - a) / max(b - a, 1e-9), 0, 1)
+        down = np.clip((d - v) / max(d - c, 1e-9), 0, 1)
+        w = np.minimum(up, down)
+        return w * w * (3 - 2 * w)
+
+    for r in spec.get("warp", ()):
+        most = 0.0
+        for o in bpy.data.objects:
+            if o.type != "MESH" or is_gear(o) or o.name in r.get("keep", ()) or any(c.name.upper() == "COCKPIT" for c in o.users_collection):
+                continue
+            m = np.array(o.matrix_world)
+            co = np.empty(len(o.data.vertices) * 3, np.float64)
+            o.data.vertices.foreach_get("co", co)
+            p = co.reshape(-1, 3) @ m[:3, :3].T + m[:3, 3]
+            w = weight(np.abs(p[:, 0]), r["x"]) * weight(p[:, 1], r["y"]) * weight(p[:, 2], r["z"])
+            if not w.any():
+                continue
+            move = w[:, None] * np.array(r["delta"], float)
+            move[:, 0] *= np.sign(p[:, 0])
+            q = (p + move - m[:3, 3]) @ np.linalg.inv(m[:3, :3]).T
+            o.data.vertices.foreach_set("co", q.ravel())
+            o.data.update()
+            most = max(most, float(np.linalg.norm(move, axis=1).max()))
+        print(f"[gear] warp {r.get('name', '')}: up to {most * 1000:.0f} mm")
+
+
 def reshape(spec: dict) -> None:
     """Move the rings of a lofted body (a nacelle that is too short or too shallow for the real wheel) to their real places.
 
@@ -879,6 +912,7 @@ def main() -> None:
     open_base(aircraft, spec, work / f"{aircraft}.blend")
     bpy.context.view_layer.update()
     shift(spec)
+    warp(spec)
     reshape(spec)
     move(spec)
     slot(spec)

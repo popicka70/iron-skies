@@ -458,7 +458,7 @@ class Aircraft:
             moves = {x["id"]: any("deg" in m or "move" in m for m in x["movers"]) for x in self.gear["legs"]}
             for leg, m in moves.items():
                 want = self.ref.get("third" if leg == "third" else "main", {}).get("retracts")
-                if want is not None and want != m and not (leg == "third" and accept.get("third_fixed")):
+                if want is not None and want != m and not accept.get("third_fixed" if leg == "third" else "main_motion"):
                     out.append(f"{leg} {'moves' if m else 'is fixed'}, reference says {'retracts' if want else 'fixed'}")
         return out
 

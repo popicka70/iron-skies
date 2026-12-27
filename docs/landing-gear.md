@@ -87,6 +87,14 @@ keep = ["ExteriorGlassClear"]         # optional: meshes that stay
 list = true                           # print what moves
 # The engines in aircraft.json, stores in loadouts.json and other places outside the model must follow by hand.
 
+[[warp]]                              # move skin smoothly, for example a fuselage that is too narrow; after shift, before reshape
+name = "wider fuselage"
+delta = [0.09, 0, 0]                  # outboard, nose, up
+x = [0.1, 0.7, 0.8, 1.6]              # [none, full, full, none], distance from the centre line; the same for y and z
+y = [-2.4, -1.6, 1.0, 1.8]
+z = [-9.0, -8.0, -0.2, 0.2]
+keep = []                             # meshes that stay
+
 [[reshape]]                           # an airframe without room for the real wheel: move the rings of a lofted nacelle
 name = "nacelle"
 x = 2.85                              # centre line of the nacelle, both sides

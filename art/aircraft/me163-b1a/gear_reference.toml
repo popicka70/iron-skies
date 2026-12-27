@@ -17,7 +17,7 @@ kind = "tail"
 retracts = true              # "pneumatic-hydraulically extendable"; English text: retractable
 tyre_diameter_m = 0.26       # 260 x 85
 tyre_width_m = 0.085
-wheelbase_m = 4.1            # skid to tail wheel, 3-view measured by eye
+wheelbase_m = 3.2   # dolly axle to tail wheel, 3-view; 4.1 m is skid to tail wheel
 
 [confidence]
 track_m = "high"
@@ -48,3 +48,6 @@ url = "https://warbirdsresourcegroup.org/LRG/me163-variants.html"
 id = "S4"
 title = "Wikimedia Commons, Messerschmitt Me 163 3-view"
 url = "https://commons.wikimedia.org/wiki/File:Messerschmitt_Me_163_3-view.svg"
+
+[accept]
+main_motion = true             # the dolly is dropped: it does not swing, the game hides it when the gear goes up

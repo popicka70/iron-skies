@@ -5,13 +5,13 @@ retracts = false
 legs_per_side = 1
 wheels_per_side = 1
 track_m = 4.15
-tyre_diameter_m = 1.15
+tyre_diameter_m = 1.1   # photo of HB-HOS: 1.11 m
 tyre_width_m = 0.38
 
 [third]
 kind = "tail"
 retracts = false
-tyre_diameter_m = 0.5
+tyre_diameter_m = 0.45   # same photo
 wheelbase_m = 13.4
 
 [confidence]
