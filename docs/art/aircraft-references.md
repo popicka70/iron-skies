@@ -1294,6 +1294,17 @@ Shape notes:
   and lofted a belly 0.3 m too deep; the part bounding boxes and the rear
   snapshot caught it before the score did.
 
+## Lavochkin La-7 (fin tip, 2026-12-27)
+
+Outline of fin and rudder compared with photos of "White 27" in Monino, all public domain, from Wikimedia Commons:
+[side view](https://commons.wikimedia.org/wiki/File:Lavochkin_LA-7_\(14260360200\).jpg),
+[pic1](https://commons.wikimedia.org/wiki/File:Lavochkin_LA-7_pic1.JPG),
+[pic2](https://commons.wikimedia.org/wiki/File:Lavochkin_LA-7_pic2.JPG),
+[pic3](https://commons.wikimedia.org/wiki/File:Lavochkin_LA-7_pic3.JPG). They show a leading edge that runs straight to the aerial post and
+then one arc without a flat, with its top 5 to 8 cm behind the hinge. The
+[3-view](https://commons.wikimedia.org/wiki/File:Lavochkin_La-7_3-view.svg) (CC BY-SA 3.0) was only a cross-check: the tip agrees within
+2 cm in front of the hinge and 3 cm behind it, where the model is the fuller one. It must not be traced.
+
 ## Focke-Wulf Fw 190 D-9 (2026-12-03; Photoreal Rebuild 2026-12-09)
 
 ### Photorealistic exterior rebuild (2026-12-09)

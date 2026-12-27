@@ -524,6 +524,12 @@ gate_build() {
     finish FAIL "incomplete or stale Godot import cache (see log)"
     return
   fi
+  echo "== MergeTest: aircraft parts merged into one mesh keep triangles, animation and tangents ==" >>"$log"
+  run_timed "$log" 300 godot --headless --path game scenes/MergeTest.tscn || rc=$?
+  if [ "$rc" -ne 0 ]; then
+    finish FAIL "merged aircraft meshes exit=$rc (search the log for [merge-test])"
+    return
+  fi
   key="$(last_match "$log" 'Build succeeded\.')"
   finish PASS "${key:-$import_note}"
 }

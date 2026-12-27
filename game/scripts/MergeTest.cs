@@ -15,7 +15,9 @@ namespace IronSkies.Game;
 /// 2. asserts the animated contract nodes still move after the merge (propeller
 ///    rotation, flap rotation, gear transform) and the damage smoke anchor resolves;
 /// 3. times the first (cache miss) and second (cache hit) merge of the type
-///    (rework defect 2: instances must share the merged meshes).
+///    (rework defect 2: instances must share the merged meshes);
+/// 4. asserts that the tangents of the merged skin follow its texture. Without them a panel line
+///    turns from a groove into a ridge where the texture patch is rotated.
 ///
 /// Run: godot --headless --path game scenes/MergeTest.tscn
 /// (exit code 0 = PASS, 1 = FAIL).
@@ -27,6 +29,9 @@ public sealed partial class MergeTest : Node3D
     {
         "b24j", "b17g", "lancaster-b1", "halifax-b3", "spitfire-mk9", "p51d-25",
     };
+
+    /// <summary>Share of the skin area whose tangents may point the wrong way: slivers and folded texture corners.</summary>
+    private const double MaxWrongTangents = 0.01;
 
     public override void _Ready()
     {
@@ -115,6 +120,11 @@ public sealed partial class MergeTest : Node3D
             + $"gear={(animated ? "PASS" : "FAIL")} "
             + $"smoke={(onVisual.GetSmokeAnchor() is not null ? "PASS" : "FAIL")}");
         ok &= animated;
+
+        double wrong = WrongTangentShare(onVisual);
+        GD.Print($"[merge-test] {type} tangents against the texture: {wrong * 100.0:F2}% of the skin "
+            + $"{(wrong <= MaxWrongTangents ? "PASS" : "FAIL")}");
+        ok &= wrong <= MaxWrongTangents;
 
         // 3. Merge time: first (cache miss) vs second (cache hit) instance.
         var second = new AircraftVisual();
@@ -207,6 +217,64 @@ public sealed partial class MergeTest : Node3D
         foreach (Node child in node.GetChildren())
         {
             CountSurfaces(child, surfaces, triangles);
+        }
+    }
+
+    /// <summary>Area with a tangent or bitangent that points against the texture direction, of all skin with a normal map.</summary>
+    private static double WrongTangentShare(Node root)
+    {
+        double all = 0.0, wrong = 0.0;
+        Add(root);
+        return all > 0.0 ? wrong / all : 0.0;
+
+        void Add(Node node)
+        {
+            if (node is MeshInstance3D { Mesh: { } mesh } instance)
+            {
+                for (int s = 0; s < mesh.GetSurfaceCount(); s++)
+                {
+                    if (instance.GetActiveMaterial(s) is BaseMaterial3D { NormalEnabled: true })
+                    {
+                        AddSurface(mesh.SurfaceGetArrays(s));
+                    }
+                }
+            }
+
+            foreach (Node child in node.GetChildren())
+            {
+                Add(child);
+            }
+        }
+
+        void AddSurface(Godot.Collections.Array arrays)
+        {
+            Vector3[] points = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array();
+            Vector3[] normals = arrays[(int)Mesh.ArrayType.Normal].AsVector3Array();
+            float[] tangents = arrays[(int)Mesh.ArrayType.Tangent].AsFloat32Array();
+            Vector2[] uv = arrays[(int)Mesh.ArrayType.TexUV].AsVector2Array();
+            int[] index = arrays[(int)Mesh.ArrayType.Index].AsInt32Array();
+            for (int k = 0; k + 2 < index.Length; k += 3)
+            {
+                int a = index[k], b = index[k + 1], c = index[k + 2];
+                Vector3 e1 = points[b] - points[a], e2 = points[c] - points[a];
+                Vector2 d1 = uv[b] - uv[a], d2 = uv[c] - uv[a];
+                float det = d1.X * d2.Y - d1.Y * d2.X;
+                if (Math.Abs(det) < 1e-12f)
+                {
+                    continue;
+                }
+
+                Vector3 alongU = (e1 * d2.Y - e2 * d1.Y) / det, alongV = (e2 * d1.X - e1 * d2.X) / det;
+                double area = e1.Cross(e2).Length() / 6.0;
+                foreach (int i in new[] { a, b, c })
+                {
+                    var tangent = new Vector3(tangents[i * 4], tangents[i * 4 + 1], tangents[i * 4 + 2]);
+                    Vector3 bitangent = normals[i].Cross(tangent) * tangents[i * 4 + 3];
+                    all += area;
+                    // The bitangent points up in the texture, against V.
+                    wrong += tangent.Dot(alongU) <= 0f || bitangent.Dot(alongV) >= 0f ? area : 0.0;
+                }
+            }
         }
     }
 

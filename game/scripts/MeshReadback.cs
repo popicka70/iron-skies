@@ -9,7 +9,10 @@ internal sealed class MeshSurfaceData
 {
     public Vector3[] Vertices { get; init; } = Array.Empty<Vector3>();
     public Vector3[] Normals { get; init; } = Array.Empty<Vector3>();
-    public Vector4[] Tangents { get; init; } = Array.Empty<Vector4>();
+
+    /// <summary>Four floats a vertex (direction, side), as Godot packs them. Read as <c>Vector4</c> they come out as zeros.</summary>
+    public float[] Tangents { get; init; } = Array.Empty<float>();
+
     public Color[] Colors { get; init; } = Array.Empty<Color>();
     public Vector2[] Uv { get; init; } = Array.Empty<Vector2>();
     public Vector2[] Uv2 { get; init; } = Array.Empty<Vector2>();
@@ -23,7 +26,7 @@ internal sealed class MeshSurfaceData
             {
                 Vertices = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array(),
                 Normals = arrays[(int)Mesh.ArrayType.Normal].AsVector3Array(),
-                Tangents = arrays[(int)Mesh.ArrayType.Tangent].AsVector4Array(),
+                Tangents = arrays[(int)Mesh.ArrayType.Tangent].AsFloat32Array(),
                 Colors = arrays[(int)Mesh.ArrayType.Color].AsColorArray(),
                 Uv = arrays[(int)Mesh.ArrayType.TexUV].AsVector2Array(),
                 Uv2 = arrays[(int)Mesh.ArrayType.TexUV2].AsVector2Array(),
