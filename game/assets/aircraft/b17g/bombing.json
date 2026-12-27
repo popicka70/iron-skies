@@ -18,7 +18,7 @@
     "eyeBody": [
       5.26,
       0.0,
-      0.82
+      0.68
     ],
     "lookDirBody": [
       0.82,
@@ -27,9 +27,9 @@
     ],
     "freeLookFovDeg": 62.0,
     "opticalFlatBody": [
-      5.90,
+      5.95,
       0.0,
-      1.26
+      1.06
     ],
     "isGlazedNose": true,
     "hasExteriorCutout": true,
@@ -40,7 +40,7 @@
     "zMin": -1.55,
     "zMax": 2.55,
     "halfWidth": 0.72,
-    "bottomY": -2.18,
+    "bottomY": -2.0,
     "topY": -0.6,
     "hasCenterCatwalk": true,
     "interiorColor": "#b2b8ba",

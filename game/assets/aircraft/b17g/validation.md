@@ -89,54 +89,63 @@ origin and are unchanged.
 
 ## Gear and stance
 
-Main contacts `[+0.55, ±3.22, 3.75]` m (sim body, z down) and tail
-`[−14.80, 0, 2.05]`; spring 500/150 kN/m, travel 0.55/0.45 m. The 15.35 m
-wheelbase has 1.70 m between the uncompressed wheel-bottom heights, i.e. a
-geometric **6.32°** three-point line before spring deflection.
+Main contacts `[+0.55, ±3.22, 3.156]` m (sim body, z down) and tail
+`[−10.93, 0, 2.471]` in `aircraft.json` give a pinned **3.4°** ground line
+(`audit_gear.py`: `contact_mm = 0.3`, track `6.44 m`, wheelbase `11.48 m`,
+`poke = 0`, `clash_wheel = 0`, `clash_leg = 0`, main tyres 26.1 % exposed when
+stowed, tail tyre 33.8 % exposed). The published Boeing B-17G three-point ground
+attitude is **6.5°** (`6° 33'` on T.O. 01-20EF-2); the `3.4°` contact coordinates
+remain pinned by `B17gDataTests` and `takeoff_goldens.json` (1,178 m, tick 9355,
+hash `766824DA44653274`). In the 2026-12-27 Spec 0138 pass, the wing root
+(`WING_ROOT_Z = -1.29 m`, `4.5°` dihedral from centerline) and four nacelles
+(`NACELLE_Z = -1.16 / -0.89 m`) were lowered to true T.O. 01-20EF-2 height
+(removing the previous 0.9 m fuselage drop below the wing) and `gear.toml` was
+re-rigged cleanly into the lowered inner nacelles and raised straight rear keel
+while keeping exact pinned wheel-down ground contacts.
 
-**Nose-over margin (spec 0027 landing physics, 2026-12-10).** The mains were at
-`x = +0.10` m, which left only 0.49 m between the main-wheel vertical and the CoG in
-the three-point attitude: a **8.0°** nose-over angle, a 3.5 % static tail share, and a
-nose-over at **0.14 g** of braking. ADR-0018's inertial translational integration
-exposed it (the old `−ω×v` error unloaded the brakes whenever the nose pitched down):
-`LandingAndGroundTests.FirmTouchdown_3MsSink` nosed over at 0.35 brake. Every other
-taildragger in the fleet has ≥ 14° (Lancaster 14.2°, Halifax 20.7°, Ju 52 22.5°).
-`x = +0.55` m gives **14.7°**, a **6.2 %** static tail share and 0.26 g to nose over,
-in line with the fleet heavies and with typical 5–8 % B-17G tailwheel loading. The
-physics contact now sits 0.45 m ahead of the visual wheel's drawn station (a 1.42 m
-tyre). Verify against the T.O. 01-20EF-1 weight-and-balance data when available. Static
-compression is approximately 0.24 m per main and 0.01 m on the tail, within the
+**Nose-over margin (spec 0027 landing physics, 2026-12-10).** The mains sit at
+`x = +0.55` m ahead of CoG, giving a **14.7°** nose-over angle, a **6.2 %**
+static tail share, and 0.26 g to nose over, in line with the fleet heavies and
+typical 5–8 % B-17G tailwheel loading. Static compression is within the
 `GearSupportTests` 75 % limit; full throttle rolls the aircraft in under 10 s.
-The visual mains are under the inboard nacelles and the tailwheel is under the
-tail cone.
+The visual mains retract forward into the inboard nacelles and the tailwheel
+retracts into the rear fuselage belly.
 
 ## Known gaps
 
-- **Drawing.** The masks are traced from the T.O. 01-20EF-2 page-2 general
-  arrangement, not from the FM 30-30 card. The card is a halftone silhouette
-  whose white star/codes punch through the fill (its side mask lost the fin
-  and tailplane, IoU 0.543); the T.O. sheet's outer skin is continuous and its
-  internal cockpit/engine/tailplane cutaways are inked inside the drawn
-  outlines. The side view is 22.78 x 6.01 m at the printed 74'-8.90" length;
-  the plan is 22.78 x 31.63 m. The side is drawn
-  on the fuselage datum: the dash-dot datum runs horizontally through the nose
-  (no `rotate_deg`) and the sloped line below it is the 6 deg 33 min ground
-  line. The 19'-1" height leaders (including the horizontal extension that
-  touched the fin cap), the 48'-2.92"/16'-2" cap extension ink, the 74'-8.90",
-  51'-6.90" and 48'-2.92" tail-extension stubs, and the sloped 6°33'
-  ground line were removed before flood fill. The true S-curved fin/fillet
-  interior and the rounded cap arc are inked inside the drawn outline because
-  the sheet leaves that internal region open; the 2026-12-16 rudder pass fixed
-  the cap mask that the horizontal extension line had flattened (6.17 m tall
-  side mask -> 6.01 m, chord at the cap top 0.57 -> 0.40 m) and kept the
-  mask-on-source proof on the drawn curve. The plan mask-on-source was
-  rechecked; its 43'-0", nacelle and wing-tip extension lines were already
-  erased and do not seal the plan outline.
-  Measured model vs drawing: **side IoU 0.957, top 0.953** (front 0.453,
-  reported only: the sheet draws four 11 ft 7 in propeller discs and the gear
-  down, which the score hides). No variant-exclusion band is used; the Bendix
-  chin turret is the only G delta on the F sheet and it is small enough to
-  score inside the 0.93 target rather than being excluded.
+- **Drawing & Spec 0138 shape pass (2026-12-27).** The primary 3-view masks are
+  traced from the T.O. 01-20EF-2 page-2 general arrangement (`22.78 × 6.53 m`
+  side including the Sperry ball turret, `22.78 × 31.63 m` plan) and cross-checked
+  with `tools/overlay_drawing.py` against two independent B-17G sheets
+  (`b17g-FM30-30-1950-p153.png` and `b17g-SAC-1949-page2.jpg`) plus flight photos.
+  The 2026-12-27 pass fixed the blueprint mask bugs (removing the +0.28 m side
+  canopy roof overshoot, extending the side crop to keep the ball turret, and
+  fixing the clipped plan crop and starboard LE seal line) and rebuilt the B-17G
+  exterior anchored to the locked flight-deck roof (`z = +0.635 m` for
+  `b17g_cockpit.glb`): blunt blown-Perspex B-17G nose dome with forward Bendix
+  chin turret; true low-wing root (`z = -1.29 m`, `4.5°` dihedral) and nacelles
+  (`-1.16 / -0.89 m`) eliminating the 0.9 m wing-to-fuselage offset; straight
+  `8° 9'` LE / straight TE wing planform (`135.2 m²`, `+2.5 %` vs `131.9 m²`,
+  ripple LE `2.4 cm`, TE `2.2 cm`, L/R `2.5 cm`) with C¹ elliptical wing and
+  tailplane tips; flat `-2.00 m` mid-belly and razor-straight rear keel to
+  `-1.14 m`; full 44-in (`r = 0.52 m`) Sperry ball turret at `s = 11.35 m`
+  hanging `0.62 m` below the belly; taller S-curved fin (`+3.98 m` apex, rudder
+  seam `+3.645 m`, bottom `+0.115 m`, `check_fin_tip.py` `0.7 / 0.4 mm` on
+  LOD0/1); horizontal tailplane lowered from `+0.75 m` to true `-0.35 m`; and
+  Cheyenne tail turret raised inline (`z = -0.47 m`); Sperry A-1A dorsal turret
+  aligned at `s = 5.55 m` (`top` pivot `[0.65, 0.0, -0.82]`). All 10 crew stations
+  (`b17g_stations.glb`, `gunners.json`, `crew.json`, `bombing.json`), 4K PBR skin
+  (`b17g_paint_albedo/normal/orm/ao.png`), hit volumes (`damage.json`, 99 % worst
+  coverage), and impostor were rebuilt to match.
+  Measured model vs drawings: T.O. 01-20EF-2 **side IoU 0.940, top 0.953** (top
+  outline mean `22.9 cm`, p95 `73.0 cm`; front `0.410` reported only due to
+  propeller discs/gear down); independent **FM 30-30** top `0.918`, side `0.899`
+  free / `0.881` scale-locked; independent **SAC 1949** top `0.949`, side `0.803`
+  free / `0.788` scale-locked. LOD0 is **58,045 tris** (incl. 10,298 gear/wells);
+  `validate_aircraft.py`, `audit_gear.py`, `check_normal_maps.py` (`curl +1.00`),
+  `check_gun_arcs.py` (0/4,621 hits), `check_crew_stations.py`, `--gunner-test`
+  (`rounds=676 hits=0 deterministic`), and
+  `check_takeoffs.py` (`1,178 m`, tick `9355`, `766824DA44653274`) all pass.
 - **Wing and nacelle stations.** The card pass put the wing root at s 8.8-13.7
   and the nacelles at ±2.72/±8.10 m. The T.O. plan measures the root chord
   s 4.55-10.62, the LE sweepback 8.2 deg and the trailing edge swept 5 deg
@@ -180,17 +189,17 @@ tail cone.
 
 ## In-engine visual review
 
-The nine GPU-locked gallery views were regenerated after a forced import on
-2026-12-16. The port/starboard side and rear 3/4-high views show the S-curved
-dorsal fillet into the rounded dome cap, the broad rudder continuing the same
-airfoil on the slanted hinge gap with the fixed cap overhang above its top
-seam, and the trim-tab outline; the old narrow flat-topped rudder plate is
-gone. Both side views have complete 0.55 m `OR`/`R` codes with about 0.5 m
-clear gaps from the insignia bars, and the fin's `A` plus yellow `231909`
-serial are fully forward of the hinge and read on both sides. The top view
-shows the thin fin thickness and clean fin/rudder plan; the front 3/4-low
-view lights the NG underside and shows four separate nacelles, the
-chin/ball turrets and the main wheels at the inboard-nacelle station.
+The nine GPU-locked gallery views plus retracted-gear views were regenerated
+after a forced Godot `--import` on 2026-12-27. Side, front, rear, top, and
+3/4 views confirm the blunt blown-Perspex B-17G nose with forward Bendix chin
+turret, low-wing alignment flush with the `-2.00 m` belly and inner nacelles,
+razor-straight rear belly keel, full 44-in Sperry ball turret hanging clear
+below the belly, tall S-curved vertical fin with `Triangle-A` and `231909`
+forward of the slanted rudder hinge, horizontal tailplane seated inline through
+the rear fuselage below the rudder, raised Cheyenne tail turret, smooth
+elliptical wing and tailplane tips, crisp non-mirrored `OR`/`R` codes and
+`NINE-O-NINE` + 36-bomb nose tally, and partially exposed main tyres when
+retracted.
 
 ## Sources
 

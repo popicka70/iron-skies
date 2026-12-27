@@ -670,7 +670,9 @@ gate_gunner() {
   # [135, 225]/[5, 65], plus Spec 0095 ROE 1000 m range band, turret inertia, and thermal model).
   # 682 -> 674 (spec 0119): the chin gun no longer fires 8 rounds into, or within half a degree
   # of, its own nose frame; every other mount fires as before.
-  if [ "$rc" -eq 0 ] && grep -Eq 'rounds=674 hits=0([^0-9]|$)' "$log" \
+  # 674 -> 676 (spec 0138, 2026-12-27): raising the Cheyenne tail turret +26 cm inline with the
+  # rear fuselage adds 2 rounds (one twin-barrel tick, tail 198 -> 200); all other 8 mounts are unchanged.
+  if [ "$rc" -eq 0 ] && grep -Eq 'rounds=676 hits=0([^0-9]|$)' "$log" \
     && grep -q 'deterministic' "$log"; then
     finish PASS "${key:-ok} deterministic"
   else
