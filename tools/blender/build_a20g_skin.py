@@ -99,12 +99,17 @@ _TAIL_TE_Y = (
     SPINNER_TIP_Y - np.array([14.03, 14.03, 14.02, 13.78, 13.55, 13.42], dtype=np.float32)
 ).astype(np.float32)
 
-_FIN_Z = np.array([0.90, 1.20, 1.60, 2.00, 2.40, 2.80, 3.20, 3.50], dtype=np.float32)
+_FIN_Z = np.array(
+    [0.84, 1.25, 1.55, 2.00, 2.45, 2.85, 3.10, 3.35, 3.52, 3.590],
+    dtype=np.float32,
+)
 _FIN_LE_Y = (
-    SPINNER_TIP_Y - np.array([11.00, 11.35, 11.65, 11.85, 12.00, 12.05, 12.12, 12.18], dtype=np.float32)
+    SPINNER_TIP_Y
+    - np.array([10.82, 11.44, 11.64, 11.77, 11.89, 12.00, 12.08, 12.23, 12.46, 12.88], dtype=np.float32)
 ).astype(np.float32)
 _FIN_TE_Y = (
-    SPINNER_TIP_Y - np.array([14.55, 14.48, 14.35, 14.22, 14.08, 13.86, 13.66, 13.60], dtype=np.float32)
+    SPINNER_TIP_Y
+    - np.array([14.32, 14.21, 14.11, 13.99, 13.88, 13.78, 13.70, 13.54, 13.33, 13.00], dtype=np.float32)
 ).astype(np.float32)
 
 
@@ -731,16 +736,17 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
     del code_5h_stbd, code_5h_port, code_h_stbd, code_h_port
 
     # --- D. 416th Bomb Group White Raked Fin Stripe & Non-Mirrored '39701' Fin Serial ---
-    fin_stbd = is_fin_all & (Nx > 0.35) & (Z > 1.00) & (Z < 3.48)
-    fin_port = is_fin_all & (Nx < -0.35) & (Z > 1.00) & (Z < 3.48)
+    fin_stbd = is_fin_all & (Nx > 0.35) & (Z > 1.00) & (Z < 3.68)
+    fin_port = is_fin_all & (Nx < -0.35) & (Z > 1.00) & (Z < 3.68)
     fin_both = fin_stbd | fin_port
 
-    # White 416th BG fin identification stripe parallel to forward fin sweep (cleanly inside fin LE!)
-    fin_stripe_cy = -6.58 - 0.195 * (Z - 1.00)
+    # White 416th BG fin identification stripe parallel to forward fin sweep (cleanly inside fin LE
+    # all the way up into the rounded fin dome!)
+    fin_stripe_cy = -6.48 - 0.255 * (Z - 1.00)
     fin_stripe_d = np.abs(Y - fin_stripe_cy)
     fin_stripe_m = np.where(
-        fin_both & (Z > 1.04) & (Z < 3.46),
-        smoothstep(0.165, 0.148, fin_stripe_d) * smoothstep(1.04, 1.08, Z) * smoothstep(3.46, 3.42, Z),
+        fin_both & (Z > 1.02) & (Z < 3.58),
+        smoothstep(0.165, 0.148, fin_stripe_d) * smoothstep(1.02, 1.06, Z) * smoothstep(3.58, 3.52, Z),
         0.0,
     )
 
@@ -911,8 +917,8 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
         add_groove(np.abs(Z - float(fz)), is_fin_all, 0.0034, 0.38, 0.24)
     add_groove(np.abs(fc_frac - 0.42) * f_chord, is_fin, 0.0034, 0.40, 0.26)
     rt_d = np.minimum(
-        np.minimum(np.abs(Z - 1.32), np.abs(Z - 2.38)) + np.where(Y < -8.50, 0.0, 1.0),
-        np.abs(Y - (-8.56)) + np.where((Z >= 1.32) & (Z <= 2.38), 0.0, 1.0),
+        np.minimum(np.abs(Z - 1.32), np.abs(Z - 2.38)) + np.where(Y < -8.38, 0.0, 1.0),
+        np.abs(Y - (-8.40)) + np.where((Z >= 1.32) & (Z <= 2.38), 0.0, 1.0),
     )
     add_groove(rt_d, is_rudder, 0.0035, 0.46, 0.32)
 
