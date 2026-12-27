@@ -37,17 +37,27 @@ public sealed partial class StructureStreamer : Node3D
         palette.Kit = LoadBuildingKit(palette.Data.Kit ?? binding?.Kit);
         palette.WallMaterialTable = BuildMaterialIndexTable(palette.Data.WallMaterials ?? binding?.WallMaterials, fallbackSlice: 0);
         palette.RoofMaterialTable = BuildMaterialIndexTable(palette.Data.RoofMaterials ?? binding?.RoofMaterials, fallbackSlice: 5);
+        palette.FlatRoofIndices = BuildingPaletteResolver.ResolveFlatRoofIndices(
+            palette.Data.Roofs, palette.RoofMaterialTable, palette.Kit.IsNorthAfrica);
+        palette.PitchedRoofIndices = BuildingPaletteResolver.ResolvePitchedRoofIndices(
+            palette.Data.Roofs, palette.RoofMaterialTable, palette.Kit.IsNorthAfrica);
         int archetypes = StructureCell.Archetypes.Length;
         palette.WallIndex = new int[archetypes][];
         palette.RoofIndex = new int[archetypes][];
         palette.Style = new int[archetypes];
         for (int i = 0; i < archetypes; i++)
         {
+            string archName = StructureCell.Archetypes[i];
             ArchetypePalette entry = palette.Data.Archetypes.TryGetValue(
-                StructureCell.Archetypes[i], out ArchetypePalette? found)
+                archName, out ArchetypePalette? found)
                 ? found : new ArchetypePalette();
-            palette.WallIndex[i] = entry.Walls.Length > 0 ? entry.Walls : new[] { 0 };
-            palette.RoofIndex[i] = entry.Roofs.Length > 0 ? entry.Roofs : new[] { 0 };
+            int[] rawWalls = entry.Walls.Length > 0 ? entry.Walls : new[] { 0 };
+            int[] rawRoofs = entry.Roofs.Length > 0 ? entry.Roofs : new[] { 0 };
+            BuildingPaletteResolver.BuildContrastedArchetypePairs(
+                archName, rawWalls, rawRoofs,
+                palette.Data.Walls, palette.Data.Roofs,
+                palette.RoofMaterialTable, palette.Kit.IsNorthAfrica,
+                out palette.WallIndex[i], out palette.RoofIndex[i]);
             palette.Style[i] = entry.Style;
         }
 
@@ -237,7 +247,8 @@ public sealed partial class StructureStreamer : Node3D
         var material = new ShaderMaterial { Shader = shader };
         material.SetShaderParameter("instanced", instanced);
         material.SetShaderParameter("wall_colors", ColourTable(palette.Data.Walls));
-        material.SetShaderParameter("roof_colors", ColourTable(palette.Data.Roofs));
+        material.SetShaderParameter("roof_colors", RoofColourTable(
+            palette.Data.Roofs, palette.RoofMaterialTable, palette.Kit.IsNorthAfrica));
         material.SetShaderParameter(
             ParamNightBlackout,
             SkyAtmosphereModel.ComputeBlackoutLightFactor(
@@ -264,6 +275,47 @@ public sealed partial class StructureStreamer : Node3D
             // Subtle physical aerial weathering (ADR-0025 / Spec 0043): softly compress stark
             // whitewash (> 0.72) and restrain synthetic hyper-saturated roofs/walls while keeping
             // regional palette hues intact.
+            float luma = 0.299f * r + 0.587f * g + 0.114f * b;
+            float maxC = MathF.Max(r, MathF.Max(g, b));
+            float minC = MathF.Min(r, MathF.Min(g, b));
+            float sat = maxC > 0.001f ? (maxC - minC) / maxC : 0.0f;
+            if (sat > 0.32f)
+            {
+                float pull = Math.Clamp((sat - 0.32f) * 0.45f, 0.0f, 0.22f);
+                r += (luma - r) * pull;
+                g += (luma - g) * pull;
+                b += (luma - b) * pull;
+            }
+
+            if (luma > 0.66f)
+            {
+                float targetLuma = 0.66f + (luma - 0.66f) * 0.40f;
+                float scale = targetLuma / MathF.Max(luma, 0.001f);
+                r *= scale;
+                g *= scale;
+                b *= scale;
+            }
+
+            table[i] = new Vector3(
+                MathF.Pow(MathF.Max(r, 0.0f), 2.2f),
+                MathF.Pow(MathF.Max(g, 0.0f), 2.2f),
+                MathF.Pow(MathF.Max(b, 0.0f), 2.2f));
+        }
+
+        return table;
+    }
+
+    private static Vector3[] RoofColourTable(float[][] source, int[] roofMaterialTable, bool isNorthAfrica)
+    {
+        var table = new Vector3[16];
+        for (int i = 0; i < table.Length; i++)
+        {
+            float[] c = i < source.Length && source[i].Length >= 3
+                ? source[i] : new[] { 0.35f, 0.35f, 0.37f };
+            int slice = i < roofMaterialTable.Length ? roofMaterialTable[i] : BuildingPaletteResolver.SliceSlate;
+            (float r, float g, float b) = BuildingPaletteResolver.CalibrateRoofSrgb(
+                c[0], c[1], c[2], slice, isNorthAfrica);
+
             float luma = 0.299f * r + 0.587f * g + 0.114f * b;
             float maxC = MathF.Max(r, MathF.Max(g, b));
             float minC = MathF.Min(r, MathF.Min(g, b));

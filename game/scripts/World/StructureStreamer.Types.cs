@@ -198,6 +198,8 @@ public sealed partial class StructureStreamer : Node3D
         public BuildingKitProfile Kit { get; set; } = BuildingKitProfile.Default;
         public int[] WallMaterialTable { get; set; } = new int[16];
         public int[] RoofMaterialTable { get; set; } = new int[16];
+        public int[] FlatRoofIndices { get; set; } = { 0 };
+        public int[] PitchedRoofIndices { get; set; } = { 0 };
         public int[][] WallIndex { get; set; } = Array.Empty<int[]>();
         public int[][] RoofIndex { get; set; } = Array.Empty<int[]>();
         public int[] Style { get; set; } = Array.Empty<int>();
@@ -495,6 +497,7 @@ public sealed partial class StructureStreamer : Node3D
         public int[]?[]? FurnitureParentRecords;
         public MultiMeshInstance3D?[]? FurnitureInstances;
         public int FurnitureCursor;
+        public bool StartedNear;
         public List<MeshInstance3D>? ExtrudedInstances;
         public List<InitialOverlayItem>[]? InitialOverlays;
         public List<(bool IsExtruded, int ItemIndex, DamageStage Stage, byte Scorch, DamagedMeshKind Kind, int OverlaySlot)>? InitialStates;
@@ -547,11 +550,19 @@ public sealed partial class StructureStreamer : Node3D
         public bool Shadows;
         public bool NearDetailActive;
         public List<MultiMeshInstance3D>?[]? CellRoofInstances;
-        public List<MultiMeshInstance3D>?[]? FurnitureInstances;
+        public List<ResidentFurnitureBatch>? FurnitureBatches;
         public List<CellGeometryBatch>? Batches;
         public List<BlockGeometryBatch>? BlockBatches;
         public HashSet<ulong>? BridgeIds;
         public readonly List<TrackedGeometry> TrackedGeometries = new();
+    }
+
+    private sealed class ResidentFurnitureBatch
+    {
+        public required PaletteSet Palette { get; init; }
+        public required float[]?[] Buffers { get; init; }
+        public required int[] Counts { get; init; }
+        public required MultiMeshInstance3D?[] Instances { get; init; }
     }
 
     private sealed class BlockTowerRef

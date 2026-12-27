@@ -203,7 +203,7 @@ public sealed partial class StructureStreamer : Node3D
         while (job.CommitIndex < job.CommitSteps!.Count)
         {
             job.CommitSteps[job.CommitIndex++]();
-            if (job.CommitIndex < job.CommitSteps.Count && Elapsed(start) >= budgetMilliseconds)
+            if (Elapsed(start) >= budgetMilliseconds)
             {
                 return false;
             }
@@ -328,11 +328,33 @@ public sealed partial class StructureStreamer : Node3D
         var zAxis = new Vector3(s, 0.0f, c) * record.Width;
         var origin = new Vector3((float)(east - centreEast), (float)baseY,
             (float)-(north - centreNorth));
+        PaletteSet recPalette = PaletteOf(job.Decoded.Request);
         byte effectiveVariant = job.Decoded.ClusterInfo is { } clusters && sourceIndex < clusters.Length
             ? clusters[sourceIndex].CanonicalVariant
             : record.Variant;
-        Color colour = PaletteColour(PaletteOf(job.Decoded.Request), record.Archetype,
+        Color colour = PaletteColour(recPalette, record.Archetype,
             effectiveVariant, record.Id);
+        if (!recPalette.Kit.IsNorthAfrica && job.Decoded.Request.Kind == Kind.Cell)
+        {
+            if (record.Roof == StructureCell.Roof.Flat)
+            {
+                int[] flatCols = recPalette.FlatRoofIndices;
+                colour.G = flatCols[effectiveVariant % flatCols.Length] / 15.0f;
+            }
+            else
+            {
+                int rIdx = Math.Clamp((int)MathF.Round(colour.G * 15.0f), 0, 15);
+                if (recPalette.RoofMaterialTable[rIdx] == BuildingPaletteResolver.SliceTarGravel)
+                {
+                    int wIdx = Math.Clamp((int)MathF.Round(colour.R * 15.0f), 0, 15);
+                    int pitchedIdx = BuildingPaletteResolver.PickContrastingPitchedRoof(
+                        wIdx, effectiveVariant, recPalette.PitchedRoofIndices,
+                        recPalette.Data.Walls, recPalette.Data.Roofs,
+                        recPalette.RoofMaterialTable, isNorthAfrica: false);
+                    colour.G = pitchedIdx / 15.0f;
+                }
+            }
+        }
         int o = slot * FloatsPerInstance;
 
         float scorchF = 0.0f;
@@ -455,12 +477,29 @@ public sealed partial class StructureStreamer : Node3D
             BuildingKitProfile cellKit = palette.Kit;
             extrudedRoofResult = ExtrudedRoofBuilder.BuildRoof(
                 mesh, originEast, originNorth, centreEast, centreNorth,
-                topY, bodyTop, in cellKit, extrudedRoofScratch);
+                topY, bodyTop, in cellKit, extrudedRoofScratch, GetExtrudedRoofWorkspace());
             if (!extrudedRoofResult.UsedPitchedRoof)
             {
-                // Flat industrial/commercial roofs use slate, dark slate or zinc/tar deck colours;
-                // pitched courtyard roofs preserve their real regional clay/slate/zinc roof colour!
-                colour.G = FlatRoofColours[mesh.Variant % FlatRoofColours.Length] / 15.0f;
+                // Flat industrial/commercial roofs use each palette's resolved tar/slate/zinc
+                // flat-deck colours (or limewashed terraces in North Africa); pitched courtyard
+                // roofs preserve their regional clay/slate/zinc roof colour!
+                int[] flatCols = palette.FlatRoofIndices;
+                colour.G = flatCols[mesh.Variant % flatCols.Length] / 15.0f;
+            }
+            else if (!palette.Kit.IsNorthAfrica)
+            {
+                // Pitched courtyard roofs (including upgraded Roman apartments and historic
+                // multi-courtyard civic palaces) must never inherit black tarred-felt decks!
+                int rIdx = Math.Clamp((int)MathF.Round(colour.G * 15.0f), 0, 15);
+                if (palette.RoofMaterialTable[rIdx] == BuildingPaletteResolver.SliceTarGravel)
+                {
+                    int wIdx = Math.Clamp((int)MathF.Round(colour.R * 15.0f), 0, 15);
+                    int pitchedIdx = BuildingPaletteResolver.PickContrastingPitchedRoof(
+                        wIdx, mesh.Variant, palette.PitchedRoofIndices,
+                        palette.Data.Walls, palette.Data.Roofs,
+                        palette.RoofMaterialTable, isNorthAfrica: false);
+                    colour.G = pitchedIdx / 15.0f;
+                }
             }
         }
 
@@ -573,6 +612,8 @@ public sealed partial class StructureStreamer : Node3D
 
             double area2 = StructureStreamingMath.ComputeRingSignedArea2(mesh.Points, ringStart, ringSize);
             bool flipToCw = StructureStreamingMath.ShouldFlipWallQuadToCw(area2, isHole: ringIndex > 0);
+            int wallStyle = palette.Style[Math.Min((int)mesh.Archetype, palette.Style.Length - 1)];
+            float styleBay = wallStyle == 4 ? 4.4f : wallStyle == 3 ? 3.8f : wallStyle == 2 ? 3.0f : 3.1f;
             float along = 0.0f;
             for (int i = 0; i < ringSize; i++)
             {
@@ -581,10 +622,32 @@ public sealed partial class StructureStreamer : Node3D
                 Vector3 a0 = Local(a, baseY), b0 = Local(b, baseY);
                 Vector3 a1 = Local(a, topY), b1 = Local(b, topY);
                 float length = a0.DistanceTo(b0);
-                Vector2 ua0 = new(along, 0.0f);
-                Vector2 ub0 = new(along + length, 0.0f);
-                Vector2 ub1 = new(along + length, bodyTop);
-                Vector2 ua1 = new(along, bodyTop);
+                // On 2 km cell extruded walls, snap each wall edge to an integer bay multiple so
+                // windows never slice at polygon corners, and mark <2.2 m jogs as blank masonry piers.
+                float u0, u1;
+                if (kind == Kind.Cell)
+                {
+                    if (length < 2.2f)
+                    {
+                        u0 = -100.0f - along;
+                        u1 = -100.0f - (along + length);
+                    }
+                    else
+                    {
+                        int nBays = Math.Max(1, (int)MathF.Round((length - 0.55f) / styleBay));
+                        u0 = 0.0f;
+                        u1 = nBays * styleBay;
+                    }
+                }
+                else
+                {
+                    u0 = along;
+                    u1 = along + length;
+                }
+                Vector2 ua0 = new(u0, 0.0f);
+                Vector2 ub0 = new(u1, 0.0f);
+                Vector2 ub1 = new(u1, bodyTop);
+                Vector2 ua1 = new(u0, bodyTop);
                 if (flipToCw)
                 {
                     EmitVertex(a0, ua0);
@@ -730,6 +793,7 @@ public sealed partial class StructureStreamer : Node3D
         job.CommitRangeEnd = rangeEnd;
 
         bool startNear = !block && IsCellInNearDetailRange(request.X, request.Y);
+        job.StartedNear = startNear;
         for (int roof = 0; roof < StructureCell.RoofCount; roof++)
         {
             int r = roof;
