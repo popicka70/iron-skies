@@ -584,7 +584,7 @@ python3 tools/blender/spitfire_dial_atlas.py "$scratch/dials.png"
 flock /tmp/iron-skies-blender.lock blender --background --threads 6 \
   --python-exit-code 1 --python tools/blender/build_spitfire_cockpit.py -- \
   --atlas "$scratch/dials.png"
-godot --headless --path game --import
+XDG_DATA_HOME="$PWD/build/gates/xdg" godot --headless --path game --import
 ```
 
 Without `--atlas` the builder draws the dials itself, which is how `tools/workflow/loop.py` runs it.
@@ -640,6 +640,7 @@ dotnet build game/IronSkies.Game.csproj
 dotnet test
 python3 -m unittest discover -s tests/python
 python3 tools/check_licenses.py
+export XDG_DATA_HOME="$PWD/build/gates/xdg"   # never the settings of the owner
 godot --headless --path game --import
 godot --headless --path game scenes/Main.tscn -- --takeoff-test          # 612 m
 godot --headless --path game scenes/Main.tscn -- --takeoff-test --aircraft <id>

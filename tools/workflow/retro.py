@@ -19,6 +19,7 @@ from datetime import date, datetime, timedelta, timezone
 import json
 import os
 from pathlib import Path
+import platform
 import re
 import statistics
 import subprocess
@@ -277,17 +278,24 @@ def cmd_begin(_: argparse.Namespace) -> int:
     return 0
 
 
+def host_label() -> str:
+    """The Linux distribution: it tells the two hosts apart and is no private detail."""
+    try:
+        return platform.freedesktop_os_release().get("ID", "linux")
+    except OSError:
+        return "linux"
+
+
 def cmd_finish(args: argparse.Namespace) -> int:
     m = {k: v for k, v in measure(args.days).items() if not k.startswith("_")}
+    m["host"] = host_label()
     try:
         card = json.loads(SCORECARD.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         card = {"reviews": []}
-    # Match both date and window so a same-day retro on a second host preserves a baseline entry.
-    card["reviews"] = [
-        r for r in card["reviews"]
-        if not (r.get("date") == m["date"] and r.get("days") == m["days"])
-    ] + [m]
+    # Each host reads its own transcripts, so a retro replaces only a review of the same day from the same host.
+    card["reviews"] = [r for r in card["reviews"]
+                       if any(r.get(k) != m[k] for k in ("date", "days", "host"))] + [m]
     card["reviews"] = card["reviews"][-KEEP_REVIEWS:]
     SCORECARD.write_text(json.dumps(card, indent=1) + "\n", encoding="utf-8")
     notes = STATE_DIR / "notes.jsonl"

@@ -46,8 +46,9 @@ Right-mouse drag orbits, wheel/slider zooms, `S` snapshots, `Esc` returns to the
 Scripted single views (use these for close-ups; UI is hidden by default):
 
 ```bash
+export XDG_DATA_HOME="$PWD/build/gates/xdg"   # never the settings of the owner
 godot --headless --path game --import                     # always first after a rebuild
-godot --path game -- --gallery --gallery-aircraft p51d-25 \
+flock /tmp/iron-skies-gpu.lock godot --path game -- --gallery --gallery-aircraft p51d-25 \
   --gallery-yaw 120 --gallery-pitch 25 --gallery-distance 7 \
   --gallery-shot /tmp/p51_close.png
 # --gallery-view "Front 3/4 high" selects a preset; --gallery-keep-ui shows the UI.

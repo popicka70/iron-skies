@@ -60,7 +60,8 @@ rule in every brief. No secrets, private LAN hostnames/IPs, or personal home pat
   and registry cross-checks on the primary workstation. Cross-host builds can differ in ~1 in 300,000
   floating-point box fits; canonical whole-building IDs and `SourcePinFingerprint` remain compatible across hosts.
 - GPU work through `flock /tmp/iron-skies-gpu.lock`, one windowed Godot run at a time; Blender one at a
-  time (`flock /tmp/iron-skies-blender.lock`); check `free -g` first.
+  time (`flock /tmp/iron-skies-blender.lock`); check `free -g` first. A time limit goes behind the lock:
+  `flock -w 1800 <lock> timeout 300 <cmd>`; in front it also counts the wait for the other session.
 - Remote Colab runs (`tools/colab/`) use separate per-job `--config` files under
   `~/.cache/iron-skies/colab/sessions/`, never upload `reference-photos/` or `game/assets/terrain/*-1944/`,
   and never leave active VMs behind (`colab sessions`).
@@ -165,7 +166,7 @@ Shared files (`game/scripts/AircraftVisual*.cs`, `Gallery.cs`, `export_presets.c
 are touched by several lanes in small, additive hunks; the orchestrator resolves those at merge time.
 
 Machine rules (repeat in every brief): check `free -g` before Blender/Godot/builds; GPU work through
-`flock /tmp/iron-skies-gpu.lock` after `pgrep -fa '^godot '`; scratch only in `~/.cache/iron-skies/<lane>/`;
+`flock -w 1800 /tmp/iron-skies-gpu.lock timeout 300 <cmd>` after `pgrep -fa '^godot '`; scratch only in `~/.cache/iron-skies/<lane>/`;
 terrain sets are read-only symlinks; no `/tmp` for big files.
 
 ## Launching a worker

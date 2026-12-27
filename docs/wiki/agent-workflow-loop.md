@@ -65,9 +65,16 @@ way is impossible). Text that did not help is not rewritten, it moves up.
 - **Hooks load at session start.** A session that was open before a change keeps the old wiring, but reads the
   current `lessons.toml` of the checkout it started in.
 - **Multi-host transcripts and secondary-host gate mismatches.** The primary Fedora host holds Claude Code transcripts,
-  while a secondary Debian 13 build host holds Antigravity transcripts; `retro.py finish` preserves distinct `(date, days)`
-  entries in `scorecard.json`, and `due_reason()` falls back to the latest scorecard date when local cache has no
-  `finished` timestamp.
+  while a secondary Debian 13 build host holds both Antigravity and Claude Code transcripts. Each host sees
+  only its own, so compare a review in `scorecard.json` with one of the same `host`; `finish` replaces only a review of the
+  same date, window and host. `due_reason()` falls back to the latest scorecard date when local cache has no `finished`
+  timestamp.
+- **A result read too early is an old result** (`result-read-too-early`): a guard stopped `jobs.py start`, and the
+  `jobs.py wait` sent in parallel returned the state and log of the previous run. In 14 days 40 files were opened in parallel
+  with a command and did not exist yet; when an older one exists, nothing warns. `wait` now prints when
+  the run took place and says so when it ended before the wait. Read results in the next message.
+- **Documents must not teach what a guard stops:** `test_workflow_guard.py` runs the Bash blocks of `AGENTS.md`, the skills,
+  the playbooks and the orchestration page through the guards.
 - **Tests must give one answer on both hosts.** Four Python tests failed on Debian 13 only, so every gate there was red
   and hid other failures; fixed 2026-12-26. The branding tool now also renders through the librsvg library. The byte
   lock of the structures fixture stays strict, except for the GEOS versions listed in `OTHER_BYTES`
@@ -89,10 +96,6 @@ way is impossible). Text that did not help is not rewritten, it moves up.
 
 The loop may not do these alone. Remove an entry when it is decided or done.
 
-- **`permission-stall` (`not working` on Claude Code):** Claude Code's auto-mode classifier still denies `gh pr merge`
-  (and PR status calls) as "Destructive or Unwanted Actions" despite standing merge authority in `AGENTS.md`. Because
-  the loop may not modify permission settings alone, owner decision is needed on whether to add a Claude Code allow rule
-  for `gh pr merge` or a dedicated whitelisted merge wrapper in `tools/workflow/`.
 - **Allocation tests that fail in a busy gate and pass in the next:** `TrainConsistSim_LoopShuttleReversesInPlaceZeroAlloc`
   (3 gates), `GunnerStep_WithKinematicsDrumHeatAndTelemetry_AllocatesZeroBytesPerStep` (1 gate, `6792 B`), and
   `Buffet_DoesNotAllocate` (1 gate). The first two use a bare single `GC.GetAllocatedBytesForCurrentThread()` bracket

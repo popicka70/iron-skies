@@ -65,6 +65,7 @@ Ju 88), `AileronL/R`, `FlapL/R`, `ElevatorL/R`, `Rudder`, `GearMainL/R`, `GearTa
 ## Loop (one logical fix per commit)
 
 ```bash
+# Put `flock /tmp/iron-skies-blender.lock` before every blender command; a time limit goes behind the lock.
 # 0. (re)extract profiles when the blueprint config or drawing changes
 python3 tools/blueprint_extract.py --aircraft <id> --profiles
 
@@ -91,16 +92,19 @@ blender --background --python tools/blender/render_silhouette.py -- \
 blender --background --python tools/blender/build_lods.py -- --aircraft <id>
 
 # 5. MANDATORY reimport, then in-engine snapshots
-godot --headless --path game --import
-./tools/capture_aircraft_snapshots.sh
+XDG_DATA_HOME="$PWD/build/gates/xdg" godot --headless --path game --import
+flock /tmp/iron-skies-gpu.lock ./tools/capture_aircraft_snapshots.sh
 ```
 
-Then compare the new crops against the reference (review skill), update
+Then compare the new crops against the reference (review skill). Before the pull request, an agent that did
+not write the change compares old and new pictures with the reference: do not tell it which is which, or what
+you think. Repeat it after the fixes. On the P-51D (spec 0140) two such rounds found a dent, a slit into the
+cockpit and a bright chip that every gate had passed. Turn each such defect into a check. Then update
 `docs/specs/0005`/`docs/art/aircraft-references.md`, run the repo checks, commit, push.
 
 Repo checks: `dotnet build game/IronSkies.Game.csproj`, `dotnet test`,
 `python3 tools/check_licenses.py`,
-`godot --headless --path game scenes/Main.tscn -- --takeoff-test` (expect 832 m).
+`XDG_DATA_HOME="$PWD/build/gates/xdg" godot --headless --path game scenes/Main.tscn -- --takeoff-test` (expect 832 m).
 
 ## Recurring defects the builders produce
 

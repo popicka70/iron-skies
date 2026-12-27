@@ -62,8 +62,19 @@ class JobTests(unittest.TestCase):
     def test_wait_returns_the_exit_code_and_the_log_is_kept(self) -> None:
         self.assertEqual(self.cli("start", "a", "--", "bash", "-c", "echo hello; exit 7").returncode, 0)
         p = self.cli("wait", "a", "--poll", "0.05")
-        self.assertEqual((p.returncode, p.stdout), (7, "a: ended, exit 7\n"))
+        self.assertEqual(p.returncode, 7)
+        self.assertRegex(p.stdout, r"^a: ended, exit 7 \(started \d\d-\d\d \d\d:\d\d:\d\d, ran \d+ s\)\n$")
         self.assertEqual((jobs.JOBS / "a" / "log").read_text(), "hello\n")
+
+    def test_wait_says_when_it_reports_a_run_from_before(self) -> None:
+        # A guard stopped `start`, and a `wait` sent in parallel reported the run before it as the new one.
+        self.cli("start", "gate", "--", "true")
+        self.cli("wait", "gate", "--poll", "0.05")
+        path = jobs.JOBS / "gate" / "exit.json"
+        jobs.write_json(path, {"code": 0, "ended": time.time() - 1200})
+        p = self.cli("wait", "gate")
+        self.assertEqual((p.returncode, p.stdout.count("\n")), (0, 1))  # one line: `| tail -1` keeps it
+        self.assertIn("ended 20.0 min BEFORE this wait", p.stdout)
 
     def test_a_waiter_does_not_wait_for_itself(self) -> None:
         self.cli("start", "same-name", "--", "true")

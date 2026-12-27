@@ -7,6 +7,7 @@ import io
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tempfile
@@ -179,7 +180,19 @@ class LedgerTests(unittest.TestCase):
             self.skipTest("no retro yet")
         allowed = {"date", "days", "sessions", "commands", "errors", "owner_messages", "lessons"}
         for review in json.loads(retro.SCORECARD.read_text())["reviews"]:
-            self.assertEqual(set(review), allowed)
+            self.assertEqual(set(review) - {"host"}, allowed)  # reviews before 2026-12-27 have no host
+
+    def test_skills_and_playbooks_teach_no_command_that_a_guard_stops(self) -> None:
+        # merge-behind-main needs a real commit id, which a document cannot have.
+        known = [x for x in ledger.load()[0] if x.guard and x.guard.when != "main-moved"]
+        pages = [ROOT / "AGENTS.md", ROOT / "docs" / "agent-orchestration.md", *(ROOT / "docs").glob("*-playbook.md"),
+                 *(ROOT / ".opencode" / "skills").glob("*/SKILL.md")]
+        self.assertGreater(len(pages), 10)
+        for page in pages:
+            for block in re.findall(r"^[ \t]*```bash\n(.*?)^[ \t]*```", page.read_text(encoding="utf-8"), re.M | re.S):
+                commands = re.sub(r"<[a-z][^<>\n]*>", "X", block)  # `<id>` is a placeholder, not a redirection
+                found = ledger.violations(commands, known, None, lambda _: "feature/x")
+                self.assertEqual([(x.id, part) for x, part in found], [], page.name)
 
 
 class HookTests(unittest.TestCase):
@@ -521,6 +534,10 @@ class TranscriptTests(unittest.TestCase):
                     retro.cmd_finish(type("Args", (), {"days": 14})())
                     reviews2 = json.loads(card.read_text())["reviews"]
                     self.assertEqual(len(reviews2), 2)
+                    # The review of another host from the same day stays.
+                    card.write_text(json.dumps({"reviews": [{**reviews2[1], "host": "elsewhere"}]}))
+                    retro.cmd_finish(type("Args", (), {"days": 14})())
+                    self.assertEqual(len(json.loads(card.read_text())["reviews"]), 2)
             finally:
                 retro.SCORECARD = old_card
                 retro.measure = old_measure
