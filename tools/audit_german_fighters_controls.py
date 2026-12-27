@@ -37,7 +37,7 @@ GERMAN_FIGHTERS = (
     "ho229-v3",
 )
 
-FIXED_TAILWHEEL_IDS = frozenset({"bf109-f2", "bf109-g6", "bf110-g4"})
+FIXED_TAILWHEEL_IDS = frozenset({"bf109-g6", "bf110-g4"})
 GYRO_GUNSIGHT_IDS = frozenset({"fw190-d9"})
 TWIN_RUDDER_IDS = frozenset({"bf110-g4"})
 DRAG_RUDDER_IDS = frozenset({"ho229-v3"})

@@ -490,6 +490,13 @@ class Skin:
                     bmesh.ops.reverse_faces(bm, faces=bm.faces)
                 lay = bm.loops.layers.float_vector[NORMAL]
                 bmesh.ops.dissolve_degenerate(bm, dist=1e-6, edges=bm.edges)
+                # skin_closure.py backs some sheets with a reversed twin. Exported as quads the two get different diagonals and no longer coincide.
+                twins: dict[frozenset, list] = {}
+                for f in bm.faces:
+                    if len(f.verts) > 3:
+                        twins.setdefault(frozenset(tuple(round(c, 4) for c in v.co) for v in f.verts), []).append(f)
+                pairs = [f for fs in twins.values() if len(fs) > 1 for f in fs]
+                bmesh.ops.triangulate(bm, faces=pairs, quad_method="SHORT_EDGE", ngon_method="BEAUTY")
                 normals = [(turn @ lp[lay]).normalized() for f in bm.faces for lp in f.loops]
                 me = bpy.data.meshes.new(o.data.name)
                 for m in o.data.materials:

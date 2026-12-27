@@ -201,6 +201,7 @@ def close_skin() -> int:
             i, n = np.unique(face[face >= 0], return_counts=True)
             seen[i, front[i].astype(int)] += n
         faces = np.unique(np.concatenate([*bad, np.empty(0, int)])).astype(int)
+        faces = faces[[not names[i].startswith("Gear") for i in faces]]  # a gear door has a lining behind its skin (build_gear.py)
         if not len(faces):
             break
         shell = _shells(tri, names)

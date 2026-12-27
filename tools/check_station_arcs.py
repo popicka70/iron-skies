@@ -120,8 +120,10 @@ def blocked_aims(stations: crew.GlbScene, exterior: crew.GlbScene, mount: dict,
         for n in exterior.name_to_indices.get(prefix + sid, []):
             hidden |= exterior.subtree_nodes(n)
     if tail_leg_up:
-        for n in exterior.name_to_indices.get("GearTail", []):
-            hidden |= exterior.subtree_nodes(n)
+        for name, nodes in exterior.name_to_indices.items():
+            if name.startswith("GearTail"):  # the leg, its jack, and its doors, which are flush when they are shut
+                for n in nodes:
+                    hidden |= exterior.subtree_nodes(n)
     parts = [(c.node_name, c.tris, False) for c in stations.opaque_chunks if c.node_idx in fixed]
     parts += [(c.node_name, c.tris, c.material_name.startswith("airframe"))
               for c in exterior.opaque_chunks if c.node_idx not in hidden]

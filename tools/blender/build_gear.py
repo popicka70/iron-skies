@@ -1030,6 +1030,9 @@ def main() -> None:
     for o in bpy.data.objects:
         if o.type == "MESH" and "_PART_ID" in o.data.attributes:
             o.data.attributes.remove(o.data.attributes["_PART_ID"])
+    if spec.get("close_skin"):  # old skin seen from behind (check_airframe_skin.py): the build starts from the base scene, so repair it here
+        from skin_closure import close_skin
+        close_skin()
     data = {"version": 1, "source": "art/aircraft/%s/gear.toml" % aircraft, "legs": [g.json() for g in legs]}
     for leg in data["legs"]:
         if not leg["links"]:

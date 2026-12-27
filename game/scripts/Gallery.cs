@@ -1080,6 +1080,7 @@ public sealed partial class Gallery : Node3D
 
         _currentSpec = LoadSpecCard(info);
         UpdateSpecCardUi();
+        ReadParkedStance(info.Id);
 
         var root = new Node3D { Name = "AircraftRoot" };
         AddChild(root);
@@ -1298,18 +1299,6 @@ public sealed partial class Gallery : Node3D
         }
 
         SyncControlUiState();
-    }
-
-    private void ApplyGearLiftAndShadow()
-    {
-        float liftY = GalleryShowcaseModel.ComputeGearRetractLiftMeters(_gearPosition);
-        if (_aircraftRoot is not null)
-        {
-            _aircraftRoot.Position = new Vector3(0.0f, _baseGroundY + liftY, 0.0f);
-        }
-
-        _targetHeight = _baseTargetHeight + liftY;
-        _visual?.UpdateGroundContactFlat(GalleryShowcaseModel.PadTopElevationMeters, _gearPosition);
     }
 
     private void RefreshVisualImmediate()

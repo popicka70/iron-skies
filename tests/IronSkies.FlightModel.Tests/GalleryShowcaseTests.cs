@@ -8,6 +8,22 @@ namespace IronSkies.FlightModel.Tests;
 
 public sealed class GalleryShowcaseTests
 {
+    [Theory]
+    [InlineData("fw190-a8", 12.2)]
+    [InlineData("p38j", 5.7)]
+    [InlineData("b25j", 0.0)]
+    public void ParkedStance_PutsAllWheelsOnThePad(string id, double pitchDeg)
+    {
+        AircraftDefinition d = AircraftLoader.LoadFromDirectory(Path.Combine(AppContext.BaseDirectory, "aircraft", id));
+        GalleryShowcaseModel.ParkedStance stance = GalleryShowcaseModel.ResolveParkedStance(d);
+        Assert.Equal(pitchDeg, stance.PitchRad * 57.29578, 0.1);
+        foreach (GearLeg leg in d.GearLegs)
+        {
+            double y = leg.ContactBody.X * System.Math.Sin(stance.PitchRad) - leg.ContactBody.Z * System.Math.Cos(stance.PitchRad);
+            Assert.Equal(stance.WheelsY, y, 0.001);
+        }
+    }
+
     [Fact]
     public void LightingPresets_ExposeExpectedElevationsAndClocks()
     {

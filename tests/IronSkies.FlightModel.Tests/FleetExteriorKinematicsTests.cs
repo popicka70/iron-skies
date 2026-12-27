@@ -628,7 +628,7 @@ public class FleetExteriorKinematicsTests
 
         Assert.False(Mask("ju52-3m").AnyRetractable);
         Assert.Equal(new FleetExteriorKinematicsModel.GearRetractableMask(true, true, true), Mask("p51d-25"));
-        foreach (string id in new[] { "c47", "bf109-f2", "bf109-g6", "bf110-g4", "yak1" })
+        foreach (string id in new[] { "c47", "bf109-g6", "bf110-g4", "yak1", "lancaster-b1" })
         {
             Assert.Equal(new FleetExteriorKinematicsModel.GearRetractableMask(true, true, false), Mask(id));
         }

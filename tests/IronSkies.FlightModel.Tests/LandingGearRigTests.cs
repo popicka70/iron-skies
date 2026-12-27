@@ -172,13 +172,19 @@ public class LandingGearRigTests
                 Assert.True(MathF.Abs(hub.X - side) < 0.03f, $"{leg.Slot}: wheel at x {hub.X}, contact {side}");
                 Assert.True(MathF.Abs(bottom - depth) < 0.03f, $"{leg.Slot}: wheel bottom {bottom}, ground {depth}");
             }
-            if (!contacts[(int)leg.Slot].TryGetProperty("retractable", out JsonElement r) || r.GetBoolean())
-            {
-                Assert.True(leg.Retracts, $"{leg.Slot} does not move");
-            }
-            else
+            bool physicsRetracts = !contacts[(int)leg.Slot].TryGetProperty("retractable", out JsonElement r) || r.GetBoolean();
+            if (!physicsRetracts)
             {
                 Assert.False(leg.Retracts, $"{leg.Slot} moves, but the physics keeps it out");
+            }
+            else if (leg.Slot != LandingGearRigModel.LegSlot.Third)
+            {
+                // A tail wheel that stays down still counts as retractable for the physics (belly landings, docs/wiki/aircraft-pipeline.md).
+                Assert.True(leg.Retracts, $"{leg.Slot} does not move");
+            }
+            if (leg.Slot == LandingGearRigModel.LegSlot.Third)
+            {
+                Assert.Equal(!leg.Retracts, IronSkies.Game.GalleryShowcaseModel.HasFixedTailwheel(aircraft));
             }
         }
     }
