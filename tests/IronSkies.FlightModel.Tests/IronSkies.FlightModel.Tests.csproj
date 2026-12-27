@@ -122,6 +122,7 @@
     <Compile Include="..\..\game\scripts\FleetExhaustAndPropModel.cs" Link="FleetExhaustAndPropModel.cs" />
     <Compile Include="..\..\game\scripts\FleetExhaustAndPropModel.Wave3.cs" Link="FleetExhaustAndPropModel.Wave3.cs" />
     <Compile Include="..\..\game\scripts\CanopyWeatherFxModel.cs" Link="CanopyWeatherFxModel.cs" />
+    <Compile Include="..\..\game\scripts\HullSkinModel.cs" Link="HullSkinModel.cs" />
     <Compile Include="..\..\game\scripts\FleetCanopyGlassModel.cs" Link="FleetCanopyGlassModel.cs" />
     <Compile Include="..\..\game\scripts\FleetExteriorKinematicsModel.cs" Link="FleetExteriorKinematicsModel.cs" />
     <Compile Include="..\..\game\scripts\FleetExteriorKinematicsModel.Wave3.cs" Link="FleetExteriorKinematicsModel.Wave3.cs" />

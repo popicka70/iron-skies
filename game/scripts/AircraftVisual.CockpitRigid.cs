@@ -22,7 +22,7 @@ public sealed partial class AircraftVisual : Node3D
         _cockpitRigidView.Update(look, airframe, seat);
         if (_hullLiners is not null)
         {
-            foreach ((MeshInstance3D _, MeshInstance3D liner) in _hullLiners)
+            foreach ((MeshInstance3D _, MeshInstance3D liner, ShaderMaterial _) in _hullLiners)
             {
                 _cockpitRigidView.PublishAircraftMesh(liner, TransformBelow(liner, this).Origin);
             }

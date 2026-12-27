@@ -255,6 +255,7 @@ public sealed partial class AircraftVisual : Node3D
                 orientation,
                 velocityEnu);
             _syncedDetachedMask = newMask;
+            SyncHullLinerWithDamage();
         }
 
         SyncDamageVisuals(damage, delta, speedMs, hitboxLayout, maskChanged);

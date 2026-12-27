@@ -97,8 +97,8 @@ Found by the reviewer in the old and the new model alike. All of it is below the
 - `side_profile.toml` for the other aircraft.
 - Small, on the canopy: the lower edge of the side pane has corners where the real one is round, and the lower edge of the
   hood skirt has a step of a few millimetres behind its front corner.
-- The dark inner face of the hull in cockpit view and `--cockpit-audit` see only `FuselageCenter` on this aircraft: the
-  static merge renames the other parts. By the model files this concerns 36 aircraft (ROADMAP).
+- Done 2026-12-27: the dark inner face of the hull in cockpit view and `--cockpit-audit` cover the merged hull parts, on all aircraft
+  (`HullSkinModel`).
 
 ## Changelog
 

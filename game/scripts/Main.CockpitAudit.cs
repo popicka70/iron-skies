@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using Godot;
 
@@ -88,21 +89,25 @@ public partial class Main : Node3D
                 }
                 if (pass == 1)
                 {
-                    (double hull, double interior) = PaintedShare(image);
+                    (double hull, double other, double interior) = PaintedShare(image);
                     GD.Print(string.Create(CultureInfo.InvariantCulture,
-                        $"[cockpit-audit] {_definition.Id} {view.Name} hull={hull * 100.0:F3}% interior={interior * 100.0:F3}%"));
+                        $"[cockpit-audit] {_definition.Id} {view.Name} hull={hull * 100.0:F3}% unlined={other * 100.0:F3}% interior={interior * 100.0:F3}%"));
                 }
             }
         }
+        (List<string> lined, List<string> unlined) = _aircraft.CockpitHullPartReport();
+        GD.Print($"[cockpit-audit] {_definition.Id} lined: {string.Join(", ", lined)}");
+        GD.Print($"[cockpit-audit] {_definition.Id} not lined: {string.Join(", ", unlined)}");
         GD.Print($"[cockpit-audit] {_definition.Id} done: {dir}");
         GetTree().Quit();
     }
 
-    private static (double Hull, double Interior) PaintedShare(Image image)
+    private static (double Hull, double Other, double Interior) PaintedShare(Image image)
     {
         image.Convert(Image.Format.Rgb8);
         byte[] data = image.GetData();
         long hull = 0;
+        long other = 0;
         long interior = 0;
         for (int i = 0; i + 2 < data.Length; i += 3)
         {
@@ -113,12 +118,17 @@ public partial class Main : Node3D
             {
                 hull++;
             }
+            // The tone curve makes pure green about (135, 215, 80).
+            else if (g > 170 && g - r > 50 && g - b > 70)
+            {
+                other++;
+            }
             else if (g > 170 && b > 170 && r < 140)
             {
                 interior++;
             }
         }
         double pixels = Math.Max(1, data.Length / 3);
-        return (hull / pixels, interior / pixels);
+        return (hull / pixels, other / pixels, interior / pixels);
     }
 }

@@ -10,9 +10,10 @@ public sealed partial class AircraftVisual : Node3D
     private List<MeshInstance3D>? _cockpitAuditProxies;
 
     /// <summary>
-    /// Diagnostic for <c>--cockpit-audit</c>: paints every culled back face of the exterior
-    /// airframe magenta and of the cockpit interior cyan. Such a face is only visible when the
-    /// pilot looks at the inside of a skin that nothing covers, that is, into an empty fuselage.
+    /// Diagnostic for <c>--cockpit-audit</c>: paints every culled back face of the hull skin
+    /// magenta, of other painted exterior parts green and of the cockpit interior cyan. Such a face
+    /// is only visible when the pilot looks at the inside of a skin that nothing covers, that is,
+    /// into an empty fuselage. The hull liner covers magenta, never green.
     /// Uses the full exterior meshes, so parts hidden or cut away in cockpit view count too.
     /// </summary>
     internal void SetCockpitAuditBackfaces(bool active)
@@ -23,11 +24,12 @@ public sealed partial class AircraftVisual : Node3D
             _cockpitAuditProxies = new List<MeshInstance3D>();
             if (_model is not null)
             {
-                AddCockpitAuditProxies(_model, new Color(1.0f, 0.0f, 1.0f), exterior: true);
+                AddCockpitAuditProxies(_model, new Color(1.0f, 0.0f, 1.0f), AuditedSkin.Hull);
+                AddCockpitAuditProxies(_model, new Color(0.0f, 1.0f, 0.0f), AuditedSkin.OtherExterior);
             }
             if (ActiveCockpitRoot is { } cockpit)
             {
-                AddCockpitAuditProxies(cockpit, new Color(0.0f, 1.0f, 1.0f), exterior: false);
+                AddCockpitAuditProxies(cockpit, new Color(0.0f, 1.0f, 1.0f), AuditedSkin.Interior);
             }
         }
         if (_cockpitAuditProxies is not null)
@@ -39,13 +41,53 @@ public sealed partial class AircraftVisual : Node3D
         }
     }
 
-    private void AddCockpitAuditProxies(Node3D root, Color color, bool exterior)
+    private enum AuditedSkin
+    {
+        Hull,
+        OtherExterior,
+        Interior,
+    }
+
+    /// <summary>
+    /// Paths of the painted exterior meshes, split by whether the hull liner covers them. Printed by
+    /// the audit, so that a part nobody lines has a name.
+    /// </summary>
+    internal (List<string> Lined, List<string> Unlined) CockpitHullPartReport()
+    {
+        var lined = new List<string>();
+        var unlined = new List<string>();
+        if (_model is null)
+        {
+            return (lined, unlined);
+        }
+        foreach (Node node in _model.FindChildren("*", "MeshInstance3D", true, false))
+        {
+            if (node is not MeshInstance3D { Mesh: { } mesh } part)
+            {
+                continue;
+            }
+            for (int s = 0; s < mesh.GetSurfaceCount(); s++)
+            {
+                if (HullSkinModel.IsAirframeMaterial(mesh.SurfaceGetMaterial(s)?.ResourceName))
+                {
+                    bool covered = _hullLiners?.Exists(entry => entry.Hull == part) ?? false;
+                    (covered ? lined : unlined).Add(_model.GetPathTo(part).ToString());
+                    break;
+                }
+            }
+        }
+        return (lined, unlined);
+    }
+
+    private void AddCockpitAuditProxies(Node3D root, Color color, AuditedSkin skin)
     {
         var shader = new Shader
         {
             Code = "shader_type spatial;\n"
                 + "render_mode unshaded, cull_front, shadows_disabled, fog_disabled;\n"
                 + "uniform vec3 tint;\n"
+                // Behind paint in the same plane, like the liner: a two-faced sheet is not a gap.
+                + "void vertex() { POSITION = PROJECTION_MATRIX * vec4((MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz * 1.005, 1.0); }\n"
                 + "void fragment() { ALBEDO = tint; }\n",
         };
         var paint = new ShaderMaterial { Shader = shader };
@@ -55,12 +97,12 @@ public sealed partial class AircraftVisual : Node3D
         {
             if (node is not MeshInstance3D source || source.Mesh is null || source.MaterialOverride is not null
                 || source.CastShadow == GeometryInstance3D.ShadowCastingSetting.ShadowsOnly
-                || (exterior && !IsHullSkin(source)))
+                || (skin == AuditedSkin.OtherExterior && !source.IsVisibleInTree()))
             {
                 continue;
             }
 
-            Mesh mesh = exterior ? FullExteriorMesh(source) : source.Mesh;
+            Mesh mesh = skin == AuditedSkin.Interior ? source.Mesh : FullExteriorMesh(source);
             ArrayMesh? culled = null;
             for (int s = 0; s < mesh.GetSurfaceCount(); s++)
             {
@@ -69,7 +111,9 @@ public sealed partial class AircraftVisual : Node3D
                     || mesh.SurfaceGetMaterial(s) is not BaseMaterial3D material
                     || material.CullMode != BaseMaterial3D.CullModeEnum.Back
                     || material.Transparency != BaseMaterial3D.TransparencyEnum.Disabled
-                    || (exterior && !material.ResourceName.Contains("airframe", StringComparison.OrdinalIgnoreCase)))
+                    || (skin != AuditedSkin.Interior
+                        && (!HullSkinModel.IsAirframeMaterial(material.ResourceName)
+                            || IsHullSkin(source, mesh, s) != (skin == AuditedSkin.Hull))))
                 {
                     continue;
                 }
