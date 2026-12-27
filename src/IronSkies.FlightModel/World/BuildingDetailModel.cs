@@ -32,6 +32,9 @@ public struct BuildingKitProfile
     public float AtticWindowChance { get; set; }
     public float ExtrudedPitchedChance { get; set; }
     public float GlassReflectivity { get; set; }
+    public float ResidentialFlatKeepRatio { get; set; }
+    public string DefaultPitchedRoof { get; set; }
+    public float DefaultPitchDeg { get; set; }
 
     public static BuildingKitProfile Default => new()
     {
@@ -53,8 +56,11 @@ public struct BuildingKitProfile
         CorniceStrength = 0.60f,
         ShutterChance = 0.25f,
         AtticWindowChance = 0.50f,
-        ExtrudedPitchedChance = 0.80f,
+        ExtrudedPitchedChance = 0.85f,
         GlassReflectivity = 0.85f,
+        ResidentialFlatKeepRatio = 0.06f,
+        DefaultPitchedRoof = "hip",
+        DefaultPitchDeg = 38.0f,
     };
 
     private static readonly JsonSerializerOptions JsonOptions = new()
@@ -98,7 +104,119 @@ public struct BuildingKitProfile
             AtticWindowChance = System.Math.Clamp(p.AtticWindowChance, 0.0f, 1.0f),
             ExtrudedPitchedChance = System.Math.Clamp(p.ExtrudedPitchedChance, 0.0f, 1.0f),
             GlassReflectivity = p.GlassReflectivity > 0.0f ? System.Math.Clamp(p.GlassReflectivity, 0.2f, 1.0f) : d.GlassReflectivity,
+            ResidentialFlatKeepRatio = p.ResidentialFlatKeepRatio > 0.0f
+                ? System.Math.Clamp(p.ResidentialFlatKeepRatio, 0.0f, 1.0f)
+                : d.ResidentialFlatKeepRatio,
+            DefaultPitchedRoof = string.IsNullOrWhiteSpace(p.DefaultPitchedRoof)
+                ? d.DefaultPitchedRoof
+                : p.DefaultPitchedRoof.Trim().ToLowerInvariant(),
+            DefaultPitchDeg = p.DefaultPitchDeg > 5.0f
+                ? System.Math.Clamp(p.DefaultPitchDeg, 14.0f, 60.0f)
+                : d.DefaultPitchDeg,
         };
+    }
+
+    public readonly bool IsNorthAfrica =>
+        string.Equals(Id, "north_africa", StringComparison.OrdinalIgnoreCase);
+
+    public readonly StructureCell.Roof ResolveDefaultPitchedRoof() => DefaultPitchedRoof switch
+    {
+        "gable" => StructureCell.Roof.Gable,
+        "mansard" => StructureCell.Roof.Mansard,
+        "half_hip" => StructureCell.Roof.HalfHip,
+        "flat" => StructureCell.Roof.Flat,
+        _ => StructureCell.Roof.Hip,
+    };
+}
+
+/// <summary>
+/// Deterministic runtime roof enrichment on decoded 2 km cells (zero ISST v2 / .pck rebuilds).
+/// Upgrades excessive flat roofs on European residential/townhouse/apartment records to
+/// historically authentic regional pitched forms while keeping industrial/fort/shed and
+/// North African flat roofs intact.
+/// </summary>
+public static class BuildingRoofEnricher
+{
+    private const byte ArchHouse = 0;
+    private const byte ArchTownhouse = 1;
+    private const byte ArchApartment = 2;
+    private const byte ArchFarmhouse = 3;
+    private const byte ArchChateau = 12;
+    private const byte ArchManor = 13;
+
+    public static void EnrichRecordRoofs(Span<StructureCell.Record> records, in BuildingKitProfile kit)
+    {
+        if (records.Length == 0 || kit.IsNorthAfrica || kit.ResidentialFlatKeepRatio >= 0.85f)
+        {
+            return;
+        }
+
+        StructureCell.Roof primary = kit.ResolveDefaultPitchedRoof();
+        if (primary == StructureCell.Roof.Flat)
+        {
+            return;
+        }
+
+        float basePitch = kit.DefaultPitchDeg > 5.0f ? kit.DefaultPitchDeg : 38.0f;
+
+        for (int i = 0; i < records.Length; i++)
+        {
+            ref StructureCell.Record r = ref records[i];
+            if (r.Roof != StructureCell.Roof.Flat)
+            {
+                continue;
+            }
+
+            bool residential = r.Archetype is ArchHouse or ArchTownhouse or ArchApartment
+                or ArchFarmhouse or ArchChateau or ArchManor;
+            if (!residential || r.Width > 28.0f || r.Width < 3.2f || r.Length < 4.0f || r.Eave < 2.8f)
+            {
+                continue;
+            }
+
+            // Key off footprint ID (Id >> 3) so multi-part OBB siblings receive identical roofs.
+            ulong fpId = r.Id >> 3;
+            if (BuildingRoofFurniturePlanner.Hash01(fpId, 211) < kit.ResidentialFlatKeepRatio)
+            {
+                continue;
+            }
+
+            float shapeRoll = BuildingRoofFurniturePlanner.Hash01(fpId, 223);
+            StructureCell.Roof chosen;
+            if (r.Width > 16.0f)
+            {
+                // Wide urban apartment blocks look far cleaner under Hip or Mansard than a huge gable.
+                chosen = primary == StructureCell.Roof.Mansard
+                    ? (shapeRoll < 0.72f ? StructureCell.Roof.Mansard : StructureCell.Roof.Hip)
+                    : (shapeRoll < 0.78f ? StructureCell.Roof.Hip : StructureCell.Roof.Mansard);
+            }
+            else if (primary == StructureCell.Roof.Mansard)
+            {
+                chosen = shapeRoll < 0.68f ? StructureCell.Roof.Mansard
+                    : shapeRoll < 0.90f ? StructureCell.Roof.Hip
+                    : StructureCell.Roof.Gable;
+            }
+            else if (primary == StructureCell.Roof.Gable)
+            {
+                chosen = shapeRoll < 0.52f ? StructureCell.Roof.Gable
+                    : shapeRoll < 0.86f ? StructureCell.Roof.Hip
+                    : StructureCell.Roof.Mansard;
+            }
+            else
+            {
+                chosen = shapeRoll < 0.56f ? StructureCell.Roof.Hip
+                    : shapeRoll < 0.88f ? StructureCell.Roof.Gable
+                    : StructureCell.Roof.Mansard;
+            }
+
+            float pitchJitter = (BuildingRoofFurniturePlanner.Hash01(fpId, 227) - 0.5f) * 8.0f;
+            float pitch = chosen == StructureCell.Roof.Mansard
+                ? System.Math.Clamp(MathF.Max(basePitch, 42.0f) + pitchJitter * 0.5f, 40.0f, 54.0f)
+                : System.Math.Clamp(basePitch + pitchJitter, 18.0f, 52.0f);
+
+            r.Roof = chosen;
+            r.Pitch = (byte)MathF.Round(pitch);
+        }
     }
 }
 
@@ -297,11 +415,11 @@ public static class BuildingRoofFurniturePlanner
             }
         }
 
-        // 3. Dormers on mansard and steep urban gable/hip roofs (Paris, Caen, Prague).
-        bool dormerEligible = (record.Roof == StructureCell.Roof.Mansard && roofH >= 1.8f)
+        // 3. Dormers on mansard and steep urban gable/hip roofs (Paris, Caen, Prague, Munich).
+        bool dormerEligible = (record.Roof == StructureCell.Roof.Mansard && roofH >= 1.6f)
             || (record.Roof is StructureCell.Roof.Gable or StructureCell.Roof.Hip or StructureCell.Roof.HalfHip
-                && record.Pitch >= 34 && roofH >= 2.2f);
-        if (dormerEligible && record.Length >= 8.0f && record.Width >= 5.5f && record.Eave >= 5.0f)
+                && record.Pitch >= 32 && roofH >= 2.0f);
+        if (dormerEligible && record.Length >= 7.5f && record.Width >= 5.2f && record.Eave >= 4.6f)
         {
             float dormerRoll = Hash01(record.Id, 67);
             float chance = record.Roof == StructureCell.Roof.Mansard
@@ -424,9 +542,9 @@ public static class BuildingRoofFurniturePlanner
             return;
         }
 
-        // Only add skylight monitors onto large flat/industrial extruded roofs.
         if (ExtrudedRoofBuilder.ShouldUsePitchedRoof(mesh, in kit))
         {
+            PlanChimneysForPitchedExtrudedMesh(meshIndex, mesh, in kit, output);
             return;
         }
 
@@ -519,6 +637,147 @@ public static class BuildingRoofFurniturePlanner
                 SeedId = mesh.Id ^ ((ulong)(i + 71) * 0x517CC1B7UL),
             });
         }
+    }
+
+    private static void PlanChimneysForPitchedExtrudedMesh(
+        int meshIndex,
+        StructureCell.Mesh mesh,
+        in BuildingKitProfile kit,
+        List<RoofFurniturePlacement> output)
+    {
+        if (kit.ChimneyChance < 0.15f || mesh.Eave < 4.0f)
+        {
+            return;
+        }
+
+        if (Hash01(mesh.Id, 181) >= kit.ChimneyChance)
+        {
+            return;
+        }
+
+        int totalPts = mesh.Points.Length / 2;
+        int outer = System.Math.Min(mesh.RingSizes[0], totalPts);
+        if (outer < 3)
+        {
+            return;
+        }
+
+        double signed2 = 0.0;
+        for (int i = 0; i < outer; i++)
+        {
+            int a = i * 2;
+            int b = ((i + 1) % outer) * 2;
+            signed2 += (double)mesh.Points[a] * mesh.Points[b + 1]
+                - (double)mesh.Points[b] * mesh.Points[a + 1];
+        }
+        if (System.Math.Abs(signed2) < 25.0)
+        {
+            return;
+        }
+
+        float inwardSign = signed2 > 0.0 ? 1.0f : -1.0f;
+        float pitchDeg = kit.DefaultPitchDeg > 5.0f ? kit.DefaultPitchDeg : 38.0f;
+        float pitchTan = MathF.Tan(System.Math.Clamp(pitchDeg, 18.0f, 52.0f) * (MathF.PI / 180.0f));
+        float stepIn = 3.2f;
+        int emitted = 0;
+        const int maxChimneys = 3;
+
+        for (int i = 0; i < outer && emitted < maxChimneys; i++)
+        {
+            int a = i * 2;
+            int b = ((i + 1) % outer) * 2;
+            float ax = mesh.Points[a], ay = mesh.Points[a + 1];
+            float bx = mesh.Points[b], by = mesh.Points[b + 1];
+            float dx = bx - ax, dy = by - ay;
+            float edgeLen = MathF.Sqrt(dx * dx + dy * dy);
+            if (edgeLen < 11.0f)
+            {
+                continue;
+            }
+
+            if (Hash01(mesh.Id, 193 + i) > 0.58f)
+            {
+                continue;
+            }
+
+            // Step inward from edge midpoint along inward normal to land near wing ridge.
+            float nx = (-dy / edgeLen) * inwardSign;
+            float ny = (dx / edgeLen) * inwardSign;
+            float t = 0.35f + 0.30f * Hash01(mesh.Id, 201 + i);
+            float cx = ax + dx * t + nx * stepIn;
+            float cy = ay + dy * t + ny * stepIn;
+
+            if (!IsPointInsideMeshFootprint(mesh, totalPts, cx, cy))
+            {
+                continue;
+            }
+
+            float cw = kit.ChimneyWidthM * (0.90f + 0.25f * Hash01(mesh.Id, 207 + i));
+            float cl = cw * 1.35f;
+            float ridgeH = System.Math.Clamp(stepIn * pitchTan, 1.0f, 4.2f);
+            float seatBase = MathF.Max(0.25f, ridgeH - 0.85f);
+            float ch = System.Math.Clamp(kit.ChimneyHeightM + 0.75f, 1.4f, 3.4f);
+            output.Add(new RoofFurniturePlacement
+            {
+                Kind = RoofFurnitureKind.Chimney,
+                ParentIndex = meshIndex,
+                IsExtruded = true,
+                EastM = cx,
+                NorthM = cy,
+                BaseAboveEaveM = seatBase,
+                YawRad = MathF.Atan2(dy, dx),
+                LengthM = cl,
+                WidthM = cw,
+                HeightM = ch,
+                Archetype = mesh.Archetype,
+                Variant = mesh.Variant,
+                SeedId = mesh.Id ^ ((ulong)(i + 113) * 0x9E3779B9UL),
+            });
+            emitted++;
+        }
+    }
+
+    private static bool IsPointInsideMeshFootprint(StructureCell.Mesh mesh, int totalPts, float px, float py)
+    {
+        int ringStart = 0;
+        for (int r = 0; r < mesh.RingSizes.Length; r++)
+        {
+            int count = mesh.RingSizes[r];
+            if (count < 3 || ringStart + count > totalPts)
+            {
+                ringStart += count;
+                continue;
+            }
+
+            bool inside = PointInRing(mesh.Points, ringStart, count, px, py);
+            if (r == 0 && !inside)
+            {
+                return false;
+            }
+            if (r > 0 && inside)
+            {
+                return false;
+            }
+
+            ringStart += count;
+        }
+
+        return true;
+    }
+
+    private static bool PointInRing(float[] pts, int start, int count, float px, float py)
+    {
+        bool inside = false;
+        for (int i = 0, j = count - 1; i < count; j = i++)
+        {
+            float xi = pts[(start + i) * 2], yi = pts[(start + i) * 2 + 1];
+            float xj = pts[(start + j) * 2], yj = pts[(start + j) * 2 + 1];
+            if (((yi > py) != (yj > py)) && (px < (xj - xi) * (py - yi) / ((yj - yi) + 1e-9f) + xi))
+            {
+                inside = !inside;
+            }
+        }
+        return inside;
     }
 
     public static float Hash01(ulong id, int salt)

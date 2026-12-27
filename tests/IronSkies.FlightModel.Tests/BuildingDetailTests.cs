@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Text.Json;
 using IronSkies.FlightModel.World;
 using Xunit;
 
@@ -192,12 +193,244 @@ public sealed class BuildingDetailTests
         Assert.Contains(tris, v => !v.IsRoofSurface && v.Y > 9.3f); // parapet coping above eave
         Assert.Contains(tris, v => v.IsRoofSurface && v.Y <= 9.2f); // recessed flat deck
 
-        // Flat extruded industrial mesh should get OBB-aligned skylight monitors; courtyard hole mesh should not.
+        // Flat extruded industrial mesh should get OBB-aligned skylight monitors; pitched courtyard
+        // mesh gets no monitors, and any rooftop chimneys must sit strictly on the solid wings (outside the 12..28 hole).
         var monitors = new List<RoofFurniturePlacement>();
         BuildingRoofFurniturePlanner.PlanForExtrudedMesh(10, industrial, in kit, monitors);
         Assert.Contains(monitors, m => m.Kind == RoofFurnitureKind.RoofMonitor && m.IsExtruded);
         monitors.Clear();
         BuildingRoofFurniturePlanner.PlanForExtrudedMesh(11, courtyard, in kit, monitors);
-        Assert.Empty(monitors);
+        Assert.DoesNotContain(monitors, m => m.Kind == RoofFurnitureKind.RoofMonitor);
+        Assert.All(monitors, m =>
+        {
+            Assert.Equal(RoofFurnitureKind.Chimney, m.Kind);
+            bool inHole = m.EastM > 12.0f && m.EastM < 28.0f && m.NorthM > 12.0f && m.NorthM < 28.0f;
+            Assert.False(inHole, $"Chimney placed inside courtyard hole at ({m.EastM}, {m.NorthM})");
+        });
+    }
+
+    [Fact]
+    public void RoofEnricherUpgradesEuropeanResidentialFlatRoofsAndPreservesIndustrialAndNorthAfrica()
+    {
+        string kitsDir = Path.GetFullPath(
+            Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..",
+                "game", "assets", "structures", "kits"));
+        BuildingKitProfile central = BuildingKitProfile.ParseJson(File.ReadAllText(Path.Combine(kitsDir, "central_europe.json")));
+        BuildingKitProfile paris = BuildingKitProfile.ParseJson(File.ReadAllText(Path.Combine(kitsDir, "paris_haussmann.json")));
+        BuildingKitProfile northAfrica = BuildingKitProfile.ParseJson(File.ReadAllText(Path.Combine(kitsDir, "north_africa.json")));
+
+        var records = new StructureCell.Record[60];
+        for (int i = 0; i < 40; i++)
+        {
+            records[i] = new StructureCell.Record
+            {
+                Id = ((ulong)(1000 + i) << 3) | 0,
+                East = i * 20.0f,
+                North = 100.0f,
+                Length = 16.0f,
+                Width = 10.0f,
+                Eave = 12.0f,
+                Roof = StructureCell.Roof.Flat,
+                Pitch = 0,
+                Archetype = (byte)(i % 3), // house, townhouse, apartment
+                Variant = (byte)(i % 8),
+            };
+        }
+        // Two multi-part siblings sharing footprint ID (Id >> 3 == 9999)
+        records[40] = new StructureCell.Record { Id = (9999UL << 3) | 0, Length = 14, Width = 9, Eave = 11, Roof = StructureCell.Roof.Flat, Archetype = 2 };
+        records[41] = new StructureCell.Record { Id = (9999UL << 3) | 1, Length = 12, Width = 9, Eave = 11, Roof = StructureCell.Roof.Flat, Archetype = 2 };
+        // Industrial, hangar, fort, shed must remain flat
+        for (int i = 42; i < 60; i++)
+        {
+            byte arch = (i % 4) switch { 0 => (byte)15, 1 => (byte)16, 2 => (byte)14, _ => (byte)5 };
+            records[i] = new StructureCell.Record { Id = ((ulong)(2000 + i) << 3), Length = 28, Width = 14, Eave = 8, Roof = StructureCell.Roof.Flat, Archetype = arch };
+        }
+
+        var centralCopy = (StructureCell.Record[])records.Clone();
+        BuildingRoofEnricher.EnrichRecordRoofs(centralCopy, in central);
+        int upgraded = 0;
+        for (int i = 0; i < 40; i++)
+        {
+            if (centralCopy[i].Roof != StructureCell.Roof.Flat)
+            {
+                upgraded++;
+                Assert.InRange(centralCopy[i].Pitch, 18, 56);
+            }
+        }
+        Assert.True(upgraded >= 34, $"Expected >=34/40 European residential flats upgraded, got {upgraded}");
+        Assert.Equal(centralCopy[40].Roof, centralCopy[41].Roof);
+        Assert.Equal(centralCopy[40].Pitch, centralCopy[41].Pitch);
+        for (int i = 42; i < 60; i++)
+        {
+            Assert.Equal(StructureCell.Roof.Flat, centralCopy[i].Roof);
+        }
+
+        var parisCopy = (StructureCell.Record[])records.Clone();
+        BuildingRoofEnricher.EnrichRecordRoofs(parisCopy, in paris);
+        int mansards = 0;
+        for (int i = 0; i < 40; i++)
+        {
+            if (parisCopy[i].Roof == StructureCell.Roof.Mansard) mansards++;
+        }
+        Assert.True(mansards >= 18, $"Expected Paris mansard dominance, got {mansards}/40");
+
+        var africaCopy = (StructureCell.Record[])records.Clone();
+        BuildingRoofEnricher.EnrichRecordRoofs(africaCopy, in northAfrica);
+        Assert.All(africaCopy, r => Assert.Equal(StructureCell.Roof.Flat, r.Roof));
+    }
+
+    [Fact]
+    public void ExtrudedRoofBuilderPitchesFlatApartmentCourtyardsAndMicroEdgePolygons()
+    {
+        var kit = BuildingKitProfile.Default;
+        kit.ExtrudedPitchedChance = 1.0f;
+
+        // Apartment block tagged Roof.Flat (as offline build_structures.py emits) with a 0.4 m
+        // stairwell micro-edge jog that previously failed edge-offset validation.
+        var jogged = new StructureCell.Mesh
+        {
+            Id = 9055UL,
+            Archetype = 2, // apartment
+            Variant = 1,
+            Roof = StructureCell.Roof.Flat,
+            Eave = 15.0f,
+            RingSizes = new[] { 8 },
+            Points = new float[]
+            {
+                0, 0,  14, 0,  14, 0.4f,  14.4f, 0.4f,  14.4f, 0,  32, 0,  32, 14,  0, 14,
+            },
+            Triangles = new ushort[]
+            {
+                0, 1, 7,  1, 2, 7,  2, 3, 7,  3, 4, 7,  4, 5, 7,  5, 6, 7,
+            },
+        };
+
+        var ws = new ExtrudedRoofWorkspace();
+        var tris = new List<ExtrudedRoofBuilder.RoofVertex>();
+        ExtrudedRoofBuilder.BuildResult res = ExtrudedRoofBuilder.BuildRoof(
+            jogged, 0, 0, 16, 7, topY: 15.0f, bodyTop: 15.0f, in kit, tris, ws);
+
+        Assert.True(res.UsedPitchedRoof);
+        Assert.True(res.RidgeHeightM > 1.2f);
+        Assert.True(res.TriangleCount >= 12);
+        Assert.All(tris, v => Assert.True(float.IsFinite(v.X) && float.IsFinite(v.Y) && float.IsFinite(v.Z)));
+
+        // Historic multi-courtyard civic palace tagged industrial (RingSizes.Length >= 2) gets pitched roof,
+        // while single-ring industrial factory slab stays parapeted flat.
+        var palace = new StructureCell.Mesh
+        {
+            Id = 9056UL,
+            Archetype = 15, // industrial (historic multi-courtyard palace/ministry)
+            Variant = 0,
+            Roof = StructureCell.Roof.Flat,
+            Eave = 14.0f,
+            RingSizes = new[] { 4, 4 },
+            Points = new float[]
+            {
+                0, 0, 40, 0, 40, 40, 0, 40,
+                12, 12, 12, 28, 28, 28, 28, 12,
+            },
+            Triangles = new ushort[]
+            {
+                0, 1, 4, 1, 7, 4,
+                1, 2, 7, 2, 6, 7,
+                2, 3, 6, 3, 5, 6,
+                3, 0, 5, 0, 4, 5,
+            },
+        };
+        tris.Clear();
+        ExtrudedRoofBuilder.BuildResult palaceRes = ExtrudedRoofBuilder.BuildRoof(
+            palace, 0, 0, 20, 20, topY: 14.0f, bodyTop: 14.0f, in kit, tris, ws);
+        Assert.True(palaceRes.UsedPitchedRoof);
+        Assert.True(palaceRes.RidgeHeightM > 1.0f);
+    }
+
+    [Fact]
+    public void PaletteResolverFixesFlatRoofsAndWallRoofCollisionsAcrossAll40Palettes()
+    {
+        string structDir = Path.GetFullPath(
+            Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..",
+                "game", "assets", "structures"));
+        string palettesDir = Path.Combine(structDir, "palettes");
+        string bindingsPath = Path.Combine(structDir, "kits", "palette_bindings.json");
+        using JsonDocument bindingsDoc = JsonDocument.Parse(File.ReadAllText(bindingsPath));
+        JsonElement bindingsRoot = bindingsDoc.RootElement;
+
+        string[] paletteFiles = Directory.GetFiles(palettesDir, "*.json");
+        Assert.True(paletteFiles.Length >= 40, $"Expected >=40 palettes, found {paletteFiles.Length}");
+
+        int remappedTotal = 0;
+        foreach (string file in paletteFiles)
+        {
+            string name = Path.GetFileNameWithoutExtension(file);
+            using JsonDocument palDoc = JsonDocument.Parse(File.ReadAllText(file));
+            JsonElement root = palDoc.RootElement;
+            float[][] walls = JsonSerializer.Deserialize<float[][]>(root.GetProperty("walls").GetRawText())!;
+            float[][] roofs = JsonSerializer.Deserialize<float[][]>(root.GetProperty("roofs").GetRawText())!;
+
+            bool isNorthAfrica = string.Equals(name, "northafrica", StringComparison.OrdinalIgnoreCase);
+            int[] roofMats = new int[16];
+            Array.Fill(roofMats, BuildingPaletteResolver.SliceSlate);
+            if (bindingsRoot.TryGetProperty(name, out JsonElement bindElem)
+                && bindElem.TryGetProperty("roofMaterials", out JsonElement rmElem))
+            {
+                int idx = 0;
+                foreach (JsonElement item in rmElem.EnumerateArray())
+                {
+                    if (idx < 16) roofMats[idx++] = item.GetInt32();
+                }
+            }
+
+            int[] flatIdx = BuildingPaletteResolver.ResolveFlatRoofIndices(roofs, roofMats, isNorthAfrica);
+            int[] pitchedIdx = BuildingPaletteResolver.ResolvePitchedRoofIndices(roofs, roofMats, isNorthAfrica);
+            Assert.NotEmpty(flatIdx);
+            Assert.NotEmpty(pitchedIdx);
+            if (!isNorthAfrica)
+            {
+                foreach (int pi in pitchedIdx)
+                {
+                    Assert.NotEqual(BuildingPaletteResolver.SliceTarGravel, roofMats[pi]);
+                }
+                foreach (int fi in flatIdx)
+                {
+                    int sl = roofMats[fi];
+                    Assert.NotEqual(BuildingPaletteResolver.SliceClayTile, sl);
+                    Assert.NotEqual(BuildingPaletteResolver.SliceBeavertail, sl);
+                }
+
+                // Bright European zinc roofs must calibrate down below chalk-white 0.45 sRGB luma.
+                for (int ri = 0; ri < roofs.Length; ri++)
+                {
+                    if (roofMats[ri] == BuildingPaletteResolver.SliceZinc)
+                    {
+                        float chroma = MathF.Max(roofs[ri][0], MathF.Max(roofs[ri][1], roofs[ri][2]))
+                            - MathF.Min(roofs[ri][0], MathF.Min(roofs[ri][1], roofs[ri][2]));
+                        if (chroma < 0.10f)
+                        {
+                            var cal = BuildingPaletteResolver.CalibrateRoofSrgb(
+                                roofs[ri][0], roofs[ri][1], roofs[ri][2], roofMats[ri], false);
+                            float luma = 0.299f * cal.R + 0.587f * cal.G + 0.114f * cal.B;
+                            Assert.True(luma <= 0.45f, $"{name} roof[{ri}] zinc luma too bright: {luma:0.000}");
+                        }
+                    }
+                }
+            }
+
+            foreach (JsonProperty archProp in root.GetProperty("archetypes").EnumerateObject())
+            {
+                int[] rawW = JsonSerializer.Deserialize<int[]>(archProp.Value.GetProperty("walls").GetRawText())!;
+                int[] rawR = JsonSerializer.Deserialize<int[]>(archProp.Value.GetProperty("roofs").GetRawText())!;
+                BuildingPaletteResolver.BuildContrastedArchetypePairs(
+                    archProp.Name, rawW, rawR, walls, roofs, roofMats, isNorthAfrica,
+                    out int[] alignedW, out int[] alignedR);
+                Assert.Equal(alignedW.Length, alignedR.Length);
+                for (int v = 0; v < alignedR.Length; v++)
+                {
+                    if (alignedR[v] != rawR[v % rawR.Length]) remappedTotal++;
+                }
+            }
+        }
+
+        Assert.True(remappedTotal > 100, $"Expected >100 colliding wall/roof pairs resolved, got {remappedTotal}");
     }
 }

@@ -18,5 +18,8 @@
   "shutterChance": 0.72,
   "atticWindowChance": 0.38,
   "extrudedPitchedChance": 0.88,
-  "glassReflectivity": 0.82
+  "glassReflectivity": 0.82,
+  "residentialFlatKeepRatio": 0.12,
+  "defaultPitchedRoof": "hip",
+  "defaultPitchDeg": 23.0
 }

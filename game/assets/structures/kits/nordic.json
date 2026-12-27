@@ -17,6 +17,9 @@
   "corniceStrength": 0.48,
   "shutterChance": 0.15,
   "atticWindowChance": 0.62,
-  "extrudedPitchedChance": 0.85,
-  "glassReflectivity": 0.88
+  "extrudedPitchedChance": 0.88,
+  "glassReflectivity": 0.88,
+  "residentialFlatKeepRatio": 0.04,
+  "defaultPitchedRoof": "gable",
+  "defaultPitchDeg": 40.0
 }
