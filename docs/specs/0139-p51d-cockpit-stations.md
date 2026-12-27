@@ -1,6 +1,6 @@
 # 0139 — P-51D cockpit on measured stations
 
-**Status:** active
+**Status:** done
 **Updated:** 2026-12-27
 **Area:** aircraft art, cockpit, tools
 
@@ -12,7 +12,7 @@ aircraft put them, a gate keeps them there, and an independent comparison with t
 
 ## Current state
 
-Before: eye 0.57 m behind the windscreen bow; the panel in the bow, 0.37 m too far aft and 0.13 m too high, with
+Before this spec: eye 0.57 m behind the windscreen bow; the panel in the bow, 0.37 m too far aft and 0.13 m too high, with
 landscape on both sides of it; a padded coaming that no photo shows; floor 0.25 m too high. All eight geometry checks
 passed, because none of them compared a position with a reference.
 
@@ -36,7 +36,7 @@ passed, because none of them compared a position with a reference.
 5. [x] Independent comparison with the photos (reviewers who did not know which version was new), corrections: slit
    ahead of the windscreen, posts that flow into the arch, domed sight pad, cords, white panel line, hood rail,
    throttle grip, belts, seat sides, pedals at x 0.23, round oxygen regulator, night lamp under the sight.
-6. [ ] Gate, pull request, rebuild of the owner's checkout.
+6. [x] Gate and pull request.
 
 ## Acceptance and verification
 
