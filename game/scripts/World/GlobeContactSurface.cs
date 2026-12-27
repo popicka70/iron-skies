@@ -1,5 +1,6 @@
 using IronSkies.FlightModel.Aircraft;
 using IronSkies.FlightModel.Math;
+using IronSkies.FlightModel.World;
 using static IronSkies.Game.World.GlobeGeodesy;
 
 namespace IronSkies.Game.World;
@@ -13,6 +14,7 @@ internal sealed class GlobeContactSurface(double easting, double northing, IGrou
     // cost half a megabyte for each.
     private const int CacheSide = 16;
     private readonly Slot[] _slots = new Slot[CacheSide * CacheSide];
+    private readonly IAltitudeAwareGroundSurface? _altitudeAware = ground as IAltitudeAwareGroundSurface;
 
     private struct Slot
     {
@@ -47,8 +49,23 @@ internal sealed class GlobeContactSurface(double easting, double northing, IGrou
 
     internal GroundContact AtEcef(Vec3 wheel)
     {
-        Utm p = Project(FromEcef(wheel));
-        return AtGrid(p.East - easting, p.North - northing);
+        Geodetic geo = FromEcef(wheel);
+        Utm p = Project(geo);
+        double east = p.East - easting;
+        double north = p.North - northing;
+        if (_altitudeAware is not null)
+        {
+            double altMsl = datum.OrthometricHeight(geo);
+            if (_altitudeAware.TryGetCoarseHeightIfAboveThreshold(east, north, altMsl, out double coarseHeight))
+            {
+                Vec3 point = ToEcef(datum.ToEllipsoidal(Unproject(p.East, p.North, coarseHeight)));
+                var (sLat, cLat) = SinCos(geo.Latitude);
+                var (sLon, cLon) = SinCos(geo.Longitude);
+                return new GroundContact(point, new Vec3(cLat * cLon, cLat * sLon, sLat));
+            }
+        }
+
+        return AtGrid(east, north);
     }
 
     internal void EcefToGridHorizontal(Vec3 ecef, out double east, out double north)

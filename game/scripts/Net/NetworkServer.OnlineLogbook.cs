@@ -622,6 +622,7 @@ public sealed partial class NetworkServer
 
         _onlineDirector = newDirector;
         _logbookSyncedStats.Clear();
+        WarmSharedGlobeAoMidPages(nextOp);
 
         _weather = ResolveOperationWeather(nextOp, out _weatherSeed);
         _timeOfDayUtcHours = nextOp.UtcStartHour;

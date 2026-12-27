@@ -16,6 +16,9 @@ internal sealed class GeodeticTerrain : ITerrainSource
     private const string ResourceDirectory = "res://assets/terrain/europe-geodetic-1944";
     private const string UserDirectory = "user://terrain/europe-geodetic-1944";
     internal const int Fine = 1200, Mid = 300, Coarse = 75;
+    internal const int ServerSharedFineCapacity = 24;
+    internal const int ServerSharedMidCapacity = 64;
+    internal const int ServerSharedInset30Capacity = 16;
     internal readonly record struct Key(int West, int South);
     internal readonly record struct Bounds(int West, int South, int East, int North)
     {
@@ -145,6 +148,21 @@ internal sealed class GeodeticTerrain : ITerrainSource
     private int _insetPrefetchBusy;
 
     internal GeodeticTerrain(TerrainMeta meta, Catalog catalog, Heightmap normandy, bool authoritative)
+        : this(meta, catalog, normandy, authoritative,
+            fineCapacity: authoritative ? 4 : 32,
+            midCapacity: 64,
+            inset30Capacity: authoritative ? 4 : 12)
+    {
+    }
+
+    internal GeodeticTerrain(
+        TerrainMeta meta,
+        Catalog catalog,
+        Heightmap normandy,
+        bool authoritative,
+        int fineCapacity,
+        int midCapacity,
+        int inset30Capacity)
     {
         if (!BitConverter.IsLittleEndian)
             throw new PlatformNotSupportedException("Geodetic terrain requires a little-endian host.");
@@ -153,13 +171,24 @@ internal sealed class GeodeticTerrain : ITerrainSource
         _normandy = normandy;
         _authoritative = authoritative;
         Directory = catalog.Directory;
-        _fine = new(Directory, authoritative ? 4 : 32);
-        _mid = new(Directory, 64);
+        _fine = new(Directory, Math.Max(1, fineCapacity));
+        _mid = new(Directory, Math.Max(1, midCapacity));
         _coarse = new(Directory, 240);
         string tiles = TheatreCatalog.Directory(TheatreCatalog.Tiles30Id);
         if (FileAccess.FileExists($"{tiles}/catalog.json"))
-            _inset30 = new TiledDetailTerrain(this, tiles, full: true, capacity: authoritative ? 4 : 12);
+            _inset30 = new TiledDetailTerrain(this, tiles, full: true, capacity: Math.Max(1, inset30Capacity));
     }
+
+    /// <summary>
+    /// Creates one shared, thread-safe dedicated-server <see cref="GeodeticTerrain"/> with
+    /// AO-sized bounded caches (mid=64 ~11.5 MiB, fine=24 ~69 MiB, inset30=16 ~144 MiB,
+    /// total decoded terrain RAM strictly &lt;= 250 MiB regardless of player count; ADR-0066 Pillar 1).
+    /// </summary>
+    internal static GeodeticTerrain CreateServerShared(TerrainMeta meta, Catalog catalog, Heightmap normandy) =>
+        new(meta, catalog, normandy, authoritative: true,
+            fineCapacity: ServerSharedFineCapacity,
+            midCapacity: ServerSharedMidCapacity,
+            inset30Capacity: ServerSharedInset30Capacity);
 
     public TerrainMeta Meta { get; }
     // The projected mesh lattice is independent of the catalog footprint.
@@ -183,8 +212,42 @@ internal sealed class GeodeticTerrain : ITerrainSource
 
     public double HeightAt(double east, double north) => HeightAt(east, north, Fine, includeInset30: true);
 
+    internal double HeightAtMid(double east, double north) => HeightAt(east, north, Mid, includeInset30: false);
+
     internal double HeightAt(double east, double north, int density) =>
         HeightAt(east, north, density, includeInset30: density == Fine);
+
+    /// <summary>
+    /// Warms uncarved <see cref="Mid"/> (300x300) pages covering a theatre operation's AO bounds
+    /// once at startup or rotation (~2-5 MiB for a 200-350 km box, strictly capped to cache capacity).
+    /// </summary>
+    internal int WarmMidBounds(double minLatDeg, double maxLatDeg, double minLonDeg, double maxLonDeg)
+    {
+        if (!double.IsFinite(minLatDeg) || !double.IsFinite(maxLatDeg)
+            || !double.IsFinite(minLonDeg) || !double.IsFinite(maxLonDeg))
+        {
+            return 0;
+        }
+
+        int lat0 = Math.Max(_extent.South, (int)Math.Floor(Math.Min(minLatDeg, maxLatDeg)));
+        int lat1 = Math.Min(_extent.North - 1, (int)Math.Floor(Math.Max(minLatDeg, maxLatDeg)));
+        int lon0 = Math.Max(_extent.West, (int)Math.Floor(Math.Min(minLonDeg, maxLonDeg)));
+        int lon1 = Math.Min(_extent.East - 1, (int)Math.Floor(Math.Max(minLonDeg, maxLonDeg)));
+        int warmed = 0;
+        for (int lat = lat0; lat <= lat1 && warmed < ServerSharedMidCapacity; lat++)
+        {
+            for (int lon = lon0; lon <= lon1 && warmed < ServerSharedMidCapacity; lon++)
+            {
+                var key = new Key(lon, lat);
+                if (_extent.Contains(key))
+                {
+                    _mid.Get(key, Mid);
+                    warmed++;
+                }
+            }
+        }
+        return warmed;
+    }
 
     internal double HeightAt(double east, double north, int density, bool includeInset30)
     {

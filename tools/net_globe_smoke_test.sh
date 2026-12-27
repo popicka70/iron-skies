@@ -70,7 +70,7 @@ done
 if [ "$mode" = combat ]; then
   grep -q 'serverDamage=True' "$logs"/client?.log
   for i in 1 2; do
-    grep -Eq "^\\[globe-net-server\\] player=$i .*height pages fine/mid/coarse=[1-4]/0/0" "$logs/server.log"
+    grep -Eq "^\\[globe-net-server\\] player=$i .*height pages fine/mid/coarse=[1-4]/[0-4]/0" "$logs/server.log"
   done
 fi
 

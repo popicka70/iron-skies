@@ -65,8 +65,10 @@ public sealed class FrameProjectedObstacleField : IProjectedObstacleField
     /// <summary>
     /// Enqueues background prewarm of structure cells around <paramref name="callerPoint"/>
     /// in the caller's frame when the underlying field is a <see cref="StructureObstacleField"/>.
+    /// Cells whose rooftops end below <paramref name="lowestZ"/> (metres MSL in obstacle space)
+    /// are skipped without I/O (ADR-0066 Pillar 1).
     /// </summary>
-    public void QueuePrewarm(Vec3 callerPoint, double radiusMeters)
+    public void QueuePrewarm(Vec3 callerPoint, double radiusMeters, double lowestZ = double.MinValue)
     {
         if (!double.IsFinite(radiusMeters) || radiusMeters < 0.0
             || _inner is not StructureObstacleField field
@@ -80,7 +82,33 @@ public sealed class FrameProjectedObstacleField : IProjectedObstacleField
         double scaledRadius = scale > 1.0
             ? System.Math.Min(radiusMeters * scale, System.Math.Max(5000.0, radiusMeters))
             : radiusMeters;
-        field.QueuePrewarm(obstaclePoint.X, obstaclePoint.Y, scaledRadius);
+        field.QueuePrewarm(obstaclePoint.X, obstaclePoint.Y, scaledRadius, lowestZ);
+    }
+
+    /// <summary>
+    /// Enqueues background prewarm around <paramref name="callerPoint"/>, automatically deriving
+    /// <c>lowestZ</c> from the projected obstacle-space elevation minus <paramref name="verticalMarginMeters"/>
+    /// so high-altitude aircraft never queue rooftop obstacle cells.
+    /// </summary>
+    public void QueuePrewarmAtCallerAltitude(
+        Vec3 callerPoint, double radiusMeters, double verticalMarginMeters = 50.0)
+    {
+        if (!double.IsFinite(radiusMeters) || radiusMeters < 0.0
+            || _inner is not StructureObstacleField field
+            || !_mapper.TryToObstacleSpace(callerPoint, out Vec3 obstaclePoint, out double scale)
+            || !double.IsFinite(scale)
+            || !(scale > 0.0))
+        {
+            return;
+        }
+
+        double scaledRadius = scale > 1.0
+            ? System.Math.Min(radiusMeters * scale, System.Math.Max(5000.0, radiusMeters))
+            : radiusMeters;
+        double lowestZ = double.IsFinite(obstaclePoint.Z) && double.IsFinite(verticalMarginMeters)
+            ? obstaclePoint.Z - DeterministicMath.Max(0.0, verticalMarginMeters)
+            : double.MinValue;
+        field.QueuePrewarm(obstaclePoint.X, obstaclePoint.Y, scaledRadius, lowestZ);
     }
 
     /// <summary>

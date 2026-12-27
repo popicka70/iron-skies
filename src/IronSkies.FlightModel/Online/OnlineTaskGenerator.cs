@@ -344,21 +344,42 @@ public sealed class OnlineTaskGenerator
         bool interceptMet = destroyed * 10 >= safeTotal * 7;
         double routeClamped = DeterministicMath.Clamp(double.IsFinite(routeProgress01) ? routeProgress01 : 0.0, 0.0, 1.0);
 
+        bool broadcastChanged = false;
         if (escortIdx >= 0 && _tasks[escortIdx].Status == OnlineTaskStatus.Active)
         {
-            _tasks[escortIdx].TotalUnits = safeTotal; _tasks[escortIdx].DestroyedUnits = destroyed;
-            _tasks[escortIdx].ProgressPercent = (byte)DeterministicMath.Floor(routeClamped * 100.0 + 0.5);
+            byte prevPct = _tasks[escortIdx].ProgressPercent;
+            int prevDestroyed = _tasks[escortIdx].DestroyedUnits;
+            byte nextPct = (byte)DeterministicMath.Floor(routeClamped * 100.0 + 0.5);
+            _tasks[escortIdx].TotalUnits = safeTotal;
+            _tasks[escortIdx].DestroyedUnits = destroyed;
+            _tasks[escortIdx].ProgressPercent = nextPct;
+            if (destroyed != prevDestroyed
+                || (nextPct / 5) != (prevPct / 5)
+                || (nextPct >= 100 && prevPct < 100))
+            {
+                broadcastChanged = true;
+            }
         }
 
         if (interceptIdx >= 0 && _tasks[interceptIdx].Status == OnlineTaskStatus.Active)
         {
-            _tasks[interceptIdx].TotalUnits = safeTotal; _tasks[interceptIdx].DestroyedUnits = destroyed;
-            _tasks[interceptIdx].ProgressPercent = (byte)DeterministicMath.Floor(((double)destroyed / safeTotal) * 100.0 + 0.5);
+            byte prevPct = _tasks[interceptIdx].ProgressPercent;
+            int prevDestroyed = _tasks[interceptIdx].DestroyedUnits;
+            byte nextPct = (byte)DeterministicMath.Floor(((double)destroyed / safeTotal) * 100.0 + 0.5);
+            _tasks[interceptIdx].TotalUnits = safeTotal;
+            _tasks[interceptIdx].DestroyedUnits = destroyed;
+            _tasks[interceptIdx].ProgressPercent = nextPct;
+            if (destroyed != prevDestroyed
+                || (nextPct / 5) != (prevPct / 5)
+                || (nextPct >= 100 && prevPct < 100))
+            {
+                broadcastChanged = true;
+            }
         }
 
-        _pendingEvents |= OnlineTaskTickEvents.TasksUpdated;
         if (interceptMet || safeSurviving == 0)
         {
+            _pendingEvents |= OnlineTaskTickEvents.TasksUpdated;
             if (interceptIdx >= 0 && _tasks[interceptIdx].Status == OnlineTaskStatus.Active)
             { _tasks[interceptIdx].ProgressPercent = 100; CompleteTask(ref _tasks[interceptIdx], OnlineTaskStatus.Succeeded); }
             if (escortIdx >= 0 && _tasks[escortIdx].Status == OnlineTaskStatus.Active)
@@ -368,10 +389,17 @@ public sealed class OnlineTaskGenerator
 
         if (bombsDelivered && safeSurviving > 0)
         {
+            _pendingEvents |= OnlineTaskTickEvents.TasksUpdated;
             if (escortIdx >= 0 && _tasks[escortIdx].Status == OnlineTaskStatus.Active)
             { _tasks[escortIdx].ProgressPercent = 100; CompleteTask(ref _tasks[escortIdx], OnlineTaskStatus.Succeeded); }
             if (interceptIdx >= 0 && _tasks[interceptIdx].Status == OnlineTaskStatus.Active)
                 CompleteTask(ref _tasks[interceptIdx], OnlineTaskStatus.Failed);
+            return true;
+        }
+
+        if (broadcastChanged)
+        {
+            _pendingEvents |= OnlineTaskTickEvents.TasksUpdated;
         }
 
         return true;

@@ -175,6 +175,11 @@ public sealed partial class NetworkServer
             _onlineAiDirectorAccum = 0.0;
 
             int humans = EffectiveOnlineHumanCount;
+            if (humans <= 0 || _players.Count == 0)
+            {
+                ResetIdleOnlineAiTickEma();
+            }
+
             OnlineAiBudget budget = _onlineAiScaler.Tick(stepDt, humans, _onlineAiEmaTickMs);
             LogOnlineAiBudgetIfChanged(humans, in budget);
 
@@ -186,16 +191,21 @@ public sealed partial class NetworkServer
 
             DrainOnlineTaskQueues();
 
+            bool hardOverload = _onlineAiEmaTickMs > OnlineAiScaler.HardOverloadTickMs;
             bool fastTimers = OnlineOpsConfig?.FastTestTimers ?? false;
             double capInterval = fastTimers ? 1.0 : OnlineAiCapReplenishIntervalSeconds;
-            if (humans > 0 && _onlineAiCapAccum >= capInterval)
+            if (humans <= 0 && _onlineAiAircraft.Count > 0)
+            {
+                ShedOnlineAiOverBudget(in budget, allowEngagedAndNonCap: true);
+            }
+            else if (hardOverload && _onlineAiAircraft.Count > budget.TotalCombatCap)
+            {
+                ShedOnlineAiOverBudget(in budget, allowEngagedAndNonCap: true);
+            }
+            else if (humans > 0 && _onlineAiCapAccum >= capInterval)
             {
                 _onlineAiCapAccum = 0.0;
                 ReplenishOnlineAiCapFlights(in budget);
-            }
-            else if (humans <= 0 && _onlineAiAircraft.Count > 0)
-            {
-                DespawnIdleCapOverBudget(0);
             }
 
             StepOnlineGci(stepDt);
@@ -529,10 +539,8 @@ public sealed partial class NetworkServer
 
             GetPlayerGeodetic(player, out double lat, out double lon);
             double altMsl = player.Globe is { } gf ? gf.PositionMsl.Height : player.Sim.State.Position.Z;
-            double aglM = player.Globe is { } gfa
-                ? gfa.HeightAboveGround
-                : player.Sim.State.Position.Z - (player.GlobeGround?.Surface ?? _map).HeightAt(
-                    player.Sim.State.Position.X, player.Sim.State.Position.Y);
+            double aglM = ComputeServerAglMeters(
+                player.Sim.State.Position, player.GlobeGround?.AirborneSurface ?? _map, player.Globe);
             double headingDeg = ComputeAircraftTrueHeadingDeg(player.Sim.State, player.Globe);
             double speedMs = player.Sim.State.VelocityEnu.Length;
             OnlineAiAircraftClass cls = OnlineAiScaler.ClassifyAircraft(player.Definition.Id);
@@ -549,10 +557,8 @@ public sealed partial class NetworkServer
 
             GetAiGeodetic(ai, out double lat, out double lon);
             double altMsl = ai.Globe is { } gf ? gf.PositionMsl.Height : ai.Sim.State.Position.Z;
-            double aglM = ai.Globe is { } gfa
-                ? gfa.HeightAboveGround
-                : ai.Sim.State.Position.Z - (_aiSharedGlobeGround?.Surface ?? _map).HeightAt(
-                    ai.Sim.State.Position.X, ai.Sim.State.Position.Y);
+            double aglM = ComputeServerAglMeters(
+                ai.Sim.State.Position, _aiSharedGlobeGround?.AirborneSurface ?? _map, ai.Globe);
             double headingDeg = ComputeAircraftTrueHeadingDeg(ai.Sim.State, ai.Globe);
             double speedMs = ai.Sim.State.VelocityEnu.Length;
             bool isBomber = ai.Role == OnlineAiRole.BomberRaid;
