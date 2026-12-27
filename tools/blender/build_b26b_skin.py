@@ -699,9 +699,9 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
     # =========================================================================
     print("[b26b-skin] Painting non-mirrored X2-A codes, DEE-FEATER, 296142 & Star-and-Bar...")
 
-    # --- A. Fuselage USAAF Star-and-Bar (Y = -4.00, Z = 0.45, clear of wing & waist windows) ---
-    fuse_flank_star = is_fuse & (absX > 0.42) & (np.abs(Nx) > 0.40) & (Y > -5.12) & (Y < -2.88) & (Z > -0.15) & (Z < 1.05)
-    sb_blue_f, sb_white_f = star_and_bar_masks(Y, Z, -4.00, 0.45, 0.45, star_up_sign=1.0)
+    # --- A. Fuselage USAAF Star-and-Bar (Y = -4.44, Z = 0.44, between X2 and A, clear of wing TE & stripes) ---
+    fuse_flank_star = is_fuse & (absX > 0.42) & (np.abs(Nx) > 0.40) & (Y > -5.22) & (Y < -3.66) & (Z > -0.10) & (Z < 1.00)
+    sb_blue_f, sb_white_f = star_and_bar_masks(Y, Z, -4.44, 0.44, 0.34, star_up_sign=1.0)
     sb_blue_f = np.where(fuse_flank_star, sb_blue_f, 0.0)
     sb_white_f = np.where(fuse_flank_star, sb_white_f, 0.0)
 
@@ -717,28 +717,29 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
     sb_white_wl = np.where(in_wing_lo_r, sb_white_wl, 0.0)
 
     # --- C. Non-Mirrored White 'X2' (forward) & 'A' (aft) Squadron/Aircraft Codes ---
-    # Positioned on the clean mid-fuselage flank above the wing shoulder (Z = 0.42 m)
-    fuse_stbd_code = is_fuse & (X > 0.40) & (Nx > 0.42) & (Y > -5.60) & (Y < -1.55) & (Z > 0.05) & (Z < 0.85)
-    fuse_port_code = is_fuse & (X < -0.40) & (Nx < -0.42) & (Y > -5.60) & (Y < -1.55) & (Z > 0.05) & (Z < 0.85)
-    code_u_range = (-5.65, -1.55)
-    code_v_range = (0.05, 0.85)
+    # Placed on the clean Olive Drab flank aft of the shoulder-wing root TE (Y = -2.98)
+    # and forward of the D-Day invasion stripes (Y = -5.595), clear of the nacelle tail cone.
+    fuse_stbd_code = is_fuse & (X > 0.40) & (Nx > 0.42) & (Y > -5.56) & (Y < -3.08) & (Z > 0.12) & (Z < 0.85)
+    fuse_port_code = is_fuse & (X < -0.40) & (Nx < -0.42) & (Y > -5.56) & (Y < -3.08) & (Z > 0.12) & (Z < 0.85)
+    code_u_range = (-5.58, -3.06)
+    code_v_range = (0.10, 0.85)
 
-    # Starboard (+X, Nx > 0): left is -Y (tail), right is +Y (nose) -> 'X' at -2.48, '2' at -2.10, mirror_u=False
-    # Port (-X, Nx < 0): left is +Y (nose), right is -Y (tail) -> 'X' at -2.10, '2' at -2.48, mirror_u=True
+    # Starboard (+X, Nx > 0): left is -Y (tail), right is +Y (nose) -> 'X' at -3.51, '2' at -3.25, mirror_u=False
+    # Port (-X, Nx < 0): left is +Y (nose), right is -Y (tail) -> 'X' at -3.25, '2' at -3.51, mirror_u=True
     code_x2_stbd = rasterize_usaaf_string(
-        "X2", [-2.48, -2.10], 0.42, 0.36, 0.25, 0.064,
+        "X2", [-3.51, -3.25], 0.44, 0.34, 0.21, 0.052,
         code_u_range, code_v_range, ppm=260, mirror_u=False,
     )
     code_x2_port = rasterize_usaaf_string(
-        "X2", [-2.10, -2.48], 0.42, 0.36, 0.25, 0.064,
+        "X2", [-3.25, -3.51], 0.44, 0.34, 0.21, 0.052,
         code_u_range, code_v_range, ppm=260, mirror_u=True,
     )
     code_a_stbd = rasterize_usaaf_string(
-        "A", [-5.30], 0.42, 0.35, 0.25, 0.062,
+        "A", [-5.36], 0.44, 0.34, 0.21, 0.052,
         code_u_range, code_v_range, ppm=260, mirror_u=False,
     )
     code_a_port = rasterize_usaaf_string(
-        "A", [-5.30], 0.42, 0.35, 0.25, 0.062,
+        "A", [-5.36], 0.44, 0.34, 0.21, 0.052,
         code_u_range, code_v_range, ppm=260, mirror_u=True,
     )
     codes_white = np.maximum.reduce([
