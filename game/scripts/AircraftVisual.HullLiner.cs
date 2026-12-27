@@ -123,7 +123,9 @@ public sealed partial class AircraftVisual : Node3D
         return Mathf.Abs(normal.Z) > 0.8f || new Vector2(normal.X, normal.Y).Dot(outward) < -0.2f;
     }
 
-    private static bool InMustangWindscreenBay(Vector3 v) => v.Y > 0.43f && v.Z > -1.45f && v.Z < -0.95f;
+    /// <summary>The welded windscreen frame of the P-51D; its lower edge rises towards the nose, the skin below it stays.</summary>
+    private static bool InMustangWindscreenBay(Vector3 v) =>
+        v.Y > 0.31f + 3.0f * Mathf.Max(0.0f, -1.24f - v.Z) && v.Z > -1.28f && v.Z < -0.855f;
 
     private static bool InKometCockpitWell(Vector3 v)
     {
