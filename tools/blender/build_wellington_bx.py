@@ -88,6 +88,391 @@ def decimate(o: bpy.types.Object, ratio: float) -> None:
     set_smooth_shading(o)
 
 
+def _smoothstep(e0: float, e1: float, x: float) -> float:
+    if abs(e1 - e0) < 1e-9:
+        return 1.0 if x >= e1 else 0.0
+    t = max(0.0, min(1.0, (x - e0) / (e1 - e0)))
+    return t * t * (3.0 - 2.0 * t)
+
+
+def _sample_uncut_airfoil_ring(
+    bm17: bmesh.types.BMesh,
+    bm18: bmesh.types.BMesh,
+    rx: float,
+    side_in: float,
+    n_chord: int = 36,
+) -> list[tuple[float, float, float]]:
+    """Sample a closed airfoil loop (TE -> upper -> LE -> lower -> TE) from uncut wing faces touching *rx*."""
+    u_pts: list[tuple[float, float]] = []
+    l_pts: list[tuple[float, float]] = []
+    for f in bm17.faces:
+        c = f.calc_center_median()
+        if c.y > -2.0 and f.normal.z > 0.65 and (c.x - rx) * side_in > 0.0 and abs(c.x - rx) < 0.30:
+            for v in f.verts:
+                if abs(v.co.x - rx) < 0.008:
+                    u_pts.append((float(v.co.y), float(v.co.z)))
+    for f in bm18.faces:
+        c = f.calc_center_median()
+        if c.y > -2.0 and f.normal.z < -0.65 and (c.x - rx) * side_in > 0.0 and abs(c.x - rx) < 0.30:
+            for v in f.verts:
+                if abs(v.co.x - rx) < 0.008:
+                    l_pts.append((float(v.co.y), float(v.co.z)))
+    if len(u_pts) < 6 or len(l_pts) < 6:
+        raise RuntimeError(f"Failed to sample uncut airfoil at x={rx:.3f} (u={len(u_pts)}, l={len(l_pts)})")
+
+    def outer_hull(pts: list[tuple[float, float]], upper: bool) -> tuple[list[float], list[float]]:
+        """Extract smooth outer airfoil envelope (upper or lower convex hull) rejecting internal cove steps."""
+        pts.sort(key=lambda p: p[0])
+        # Bin within 15 mm in Y keeping extreme Z (max for upper skin, min for lower skin)
+        by, bz = [], []
+        for y, z in pts:
+            if by and abs(y - by[-1]) < 0.015:
+                bz[-1] = max(bz[-1], z) if upper else min(bz[-1], z)
+            else:
+                by.append(y)
+                bz.append(z)
+        hull: list[tuple[float, float]] = []
+        for pt in zip(by, bz):
+            while len(hull) >= 2:
+                x1, y1 = hull[-2]
+                x2, y2 = hull[-1]
+                x3, y3 = pt
+                cross = (x2 - x1) * (y3 - y1) - (y2 - y1) * (x3 - x1)
+                # Upper hull turns clockwise (cross <= 0); lower hull turns counter-clockwise (cross >= 0)
+                if (upper and cross >= -1e-7) or ((not upper) and cross <= 1e-7):
+                    hull.pop()
+                else:
+                    break
+            hull.append(pt)
+        return [p[0] for p in hull], [p[1] for p in hull]
+
+    uy, uz = outer_hull(u_pts, upper=True)
+    # Reject stray drooped-flap vertices strictly in the rear half of the chord (frac < 0.42),
+    # keeping 100% of the uncut front spar and rounded leading-edge lower contour intact!
+    y_te_u, y_le_u = uy[0], uy[-1]
+    z_te_u, z_le_u = uz[0], uz[-1]
+    chord_u = max(y_le_u - y_te_u, 0.5)
+    l_pts_clean = []
+    for y, z in l_pts:
+        frac = max(0.0, min(1.0, (y - y_te_u) / chord_u))
+        if frac < 0.42 and z < z_te_u - (0.045 + 0.12 * chord_u * frac):
+            continue
+        l_pts_clean.append((y, z))
+    if len(l_pts_clean) < 6:
+        raise RuntimeError(f"Filtered lower airfoil at x={rx:.3f} has only {len(l_pts_clean)} pts")
+    ly, lz = outer_hull(l_pts_clean, upper=False)
+    print(f"[wing-bay] sample x={rx:.3f}: y=[{min(uy[0],ly[0]):.3f}..{max(uy[-1],ly[-1]):.3f}] z_lo=[{min(lz):.3f}..{max(lz):.3f}] z_hi=[{min(uz):.3f}..{max(uz):.3f}] (dropped {len(l_pts)-len(l_pts_clean)} drooped pts)")
+    y_te = 0.5 * (uy[0] + ly[0])
+    y_le = 0.5 * (uy[-1] + ly[-1])
+
+    def interp1(xs: list[float], ys: list[float], q: float) -> float:
+        if q <= xs[0]:
+            return ys[0]
+        if q >= xs[-1]:
+            return ys[-1]
+        lo, hi = 0, len(xs) - 1
+        while hi - lo > 1:
+            mid = (lo + hi) // 2
+            if xs[mid] <= q:
+                lo = mid
+            else:
+                hi = mid
+        t = (q - xs[lo]) / max(xs[hi] - xs[lo], 1e-9)
+        return ys[lo] + t * (ys[hi] - ys[lo])
+
+    # Cosine spacing in chord fraction u in [0..1] (0 = TE, 1 = LE)
+    us = [0.5 * (1.0 - math.cos(math.pi * i / (n_chord - 1))) for i in range(n_chord)]
+    ring: list[tuple[float, float, float]] = []
+    # TE -> upper -> LE
+    for i, u in enumerate(us):
+        y = y_te + u * (y_le - y_te)
+        z = 0.5 * (uz[0] + lz[0]) if i == 0 else (0.5 * (uz[-1] + lz[-1]) if i == n_chord - 1 else interp1(uy, uz, y))
+        ring.append((rx, y, z))
+    # LE -> lower -> TE (skip duplicate LE and TE)
+    for i in range(n_chord - 2, 0, -1):
+        u = us[i]
+        y = y_te + u * (y_le - y_te)
+        z = interp1(ly, lz, y)
+        ring.append((rx, y, z))
+    return ring
+
+
+def repair_stowed_wing_and_tailplane(
+    o17: bpy.types.Object,
+    o18: bpy.types.Object,
+    col: bpy.types.Collection,
+    mat: bpy.types.Material,
+) -> bpy.types.Object:
+    """Replace the source model's ~45 deg drooped inboard/outboard flaps with smooth retracted
+    wing airfoil bays interpolated directly between the uncut rib sections, and strip all internal
+    spanwise bulkhead ribs and hinge walls so welding/smoothing produces zero shading sawtooth.
+    """
+    bm17 = bmesh.new()
+    bm17.from_mesh(o17.data)
+    bm17.transform(o17.matrix_world)
+    bm17.normal_update()
+    bm18 = bmesh.new()
+    bm18.from_mesh(o18.data)
+    bm18.transform(o18.matrix_world)
+    bm18.normal_update()
+
+    # Sample exact uncut starboard airfoil profiles right outside each drooped-flap bay
+    ring_092 = _sample_uncut_airfoil_ring(bm17, bm18, 0.920, -1.0)
+    ring_215 = _sample_uncut_airfoil_ring(bm17, bm18, 2.150, +1.0)
+    ring_372 = _sample_uncut_airfoil_ring(bm17, bm18, 3.720, -1.0)
+    ring_770 = _sample_uncut_airfoil_ring(bm17, bm18, 7.701, +1.0)
+    bm17.free()
+    bm18.free()
+
+    wt_clean = join_objects([o17, o18], "WingTailClean", col)
+    bm = bmesh.new()
+    bm.from_mesh(wt_clean.data)
+    bm.normal_update()
+
+    all_rib_xs = (
+        0.0, 0.621, 0.630, 0.920, 2.150, 3.720,
+        4.141, 4.150, 7.701, 7.779, 7.783, 12.298, 12.300,
+    )
+    to_del = []
+    for f in bm.faces:
+        c = f.calc_center_median()
+        ax = abs(c.x)
+        # 1. Remove everything inside the two drooped-flap wing bays (both sides, upper + lower + drooped flap + coves)
+        if c.y > -2.0 and ((0.916 < ax < 2.154) or (3.716 < ax < 7.705)):
+            to_del.append(f)
+            continue
+        # 2. Remove drooped flap end-caps that stray slightly outside the bay X bounds
+        if c.y > -2.0 and c.y < 1.50 and c.z < -0.58 and (0.88 < ax < 2.18 or 3.68 < ax < 7.74):
+            to_del.append(f)
+            continue
+        # 3. Remove ALL internal span-station bulkhead ribs (keeping wingtip |x|>13.05 & tailtip |x|>4.50)
+        if abs(f.normal.x) > 0.80 and min(abs(ax - rx) for rx in all_rib_xs) < 0.032:
+            to_del.append(f)
+            continue
+        # 4. Remove internal hinge-cove spar walls (aileron/elevator source cut walls)
+        if c.y > -3.5 and c.y < 2.15 and abs(f.normal.y) > 0.85:
+            to_del.append(f)
+            continue
+        if c.y <= -3.5 and -7.90 < c.y < -7.70 and abs(f.normal.y) > 0.85:
+            to_del.append(f)
+            continue
+    if to_del:
+        bmesh.ops.delete(bm, geom=to_del, context="FACES")
+    orphan = [v for v in bm.verts if not v.link_faces]
+    if orphan:
+        bmesh.ops.delete(bm, geom=orphan, context="VERTS")
+    bm.to_mesh(wt_clean.data)
+    bm.free()
+    wt_clean.data.update()
+
+    # Loft clean retracted wing bays (port & starboard, inboard & outboard)
+    bay_objs = [wt_clean]
+    for bay_name, r0, r1, n_span in (
+        ("WingBayIn", ring_092, ring_215, 10),
+        ("WingBayOut", ring_372, ring_770, 22),
+    ):
+        for side_lbl, sx in (("R", +1.0), ("L", -1.0)):
+            rings = []
+            for i in range(n_span):
+                t = i / (n_span - 1)
+                ring = [
+                    (sx * (p0[0] + t * (p1[0] - p0[0])),
+                     p0[1] + t * (p1[1] - p0[1]),
+                     p0[2] + t * (p1[2] - p0[2]))
+                    for p0, p1 in zip(r0, r1)
+                ]
+                rings.append(ring if sx > 0 else list(reversed(ring)))
+            bay_obj = loft(
+                f"{bay_name}{side_lbl}", rings, col, mat,
+                cap_start=False, cap_end=False, smooth=True, split_angle_deg=180.0,
+            )
+            bay_objs.append(bay_obj)
+
+    wt_all = join_objects(bay_objs, "WingTailAll", col)
+    weld_and_orient(wt_all, dist=0.005, remove_internal_x_ribs=False)
+    # Compute exact local (z_min, z_max) camber midpoint per (x, y) cell so EVERY wing and tailplane
+    # upper/lower face is oriented strictly outward (zero inside-out tailplane shells or streaks!).
+    bm_o = bmesh.new()
+    bm_o.from_mesh(wt_all.data)
+    bm_o.normal_update()
+    cell_z: dict[tuple[int, int], list[float]] = {}
+    for v in bm_o.verts:
+        key = (int(round(v.co.x / 0.25)), int(round(v.co.y / 0.20)))
+        if key not in cell_z:
+            cell_z[key] = [v.co.z, v.co.z]
+        else:
+            if v.co.z < cell_z[key][0]:
+                cell_z[key][0] = v.co.z
+            if v.co.z > cell_z[key][1]:
+                cell_z[key][1] = v.co.z
+    for f in bm_o.faces:
+        c = f.calc_center_median()
+        if abs(f.normal.z) < 0.30:
+            continue
+        kx, ky = int(round(c.x / 0.25)), int(round(c.y / 0.20))
+        z_lo_c, z_hi_c = 1e9, -1e9
+        for dx in (-1, 0, 1):
+            for dy in (-1, 0, 1):
+                mm = cell_z.get((kx + dx, ky + dy))
+                if mm is not None:
+                    z_lo_c = min(z_lo_c, mm[0])
+                    z_hi_c = max(z_hi_c, mm[1])
+        if z_hi_c > z_lo_c + 0.01:
+            z_mid_c = 0.5 * (z_lo_c + z_hi_c)
+            if (c.z > z_mid_c + 0.003 and f.normal.z < 0.0) or (c.z < z_mid_c - 0.003 and f.normal.z > 0.0):
+                f.normal_flip()
+    bm_o.normal_update()
+    bm_o.to_mesh(wt_all.data)
+    bm_o.free()
+    wt_all.data.update()
+    set_smooth_shading(wt_all)
+    return wt_all
+
+
+def _shorten_nacelle_point(p: Vector, y_old_end: float = -1.005, y_anchor: float = 1.00, y_new_end: float = -0.26) -> Vector:
+    """Map a world point aft of *y_anchor* smoothly onto the shortened nacelle tailcone."""
+    if p.y >= y_anchor:
+        return p
+    l_old = y_anchor - y_old_end
+    l_new = y_anchor - y_new_end
+    s0 = l_old / l_new
+    s1 = 0.65
+    t = max(0.0, min(1.0, (y_anchor - p.y) / l_old))
+    ft = s0 * t + (3.0 - 2.0 * s0 - s1) * t * t + (s0 + s1 - 2.0) * t * t * t
+    return Vector((p.x, y_anchor - l_new * ft, p.z + 0.08 * t * t))
+
+
+def shorten_nacelle_tails(nac_obj: bpy.types.Object, y_anchor: float = 1.00, y_new_end: float = -0.26) -> None:
+    """Smoothly shorten the overly long Bristol Hercules nacelle tailcones aft of the wheel well
+    (`y < 1.00`, old end `-1.005` -> new end `-0.26` flush with wing trailing edge at x=2.93).
+
+    Leaves `y >= 1.00` (entire engine cowling, wheel well `y >= 1.08`, gear doors, stowed wheel)
+    100% untouched with C1 continuity at `y = 1.00`.
+    """
+    pts = [nac_obj.matrix_world @ v.co for v in nac_obj.data.vertices]
+    y_old_end = min(p.y for p in pts)
+    if y_old_end >= y_new_end - 0.02:
+        return
+    mw = nac_obj.matrix_world
+    mwi = mw.inverted()
+    moved = 0
+    for v in nac_obj.data.vertices:
+        p = mw @ v.co
+        if p.y < y_anchor:
+            v.co = mwi @ _shorten_nacelle_point(p, y_old_end=y_old_end, y_anchor=y_anchor, y_new_end=y_new_end)
+            moved += 1
+    nac_obj.data.update()
+    print(f"[wellington-bx] shortened nacelle tails: y {y_old_end:.3f} -> {y_new_end:.3f} ({moved} verts)")
+
+
+def _build_fuselage_envelope_profile(fuse_obj: bpy.types.Object) -> tuple[list[float], list[float], list[float]]:
+    """Measure smoothed fuselage (z_min, z_max) along Y stations, excluding vertical fin."""
+    mw = fuse_obj.matrix_world
+    pts = [mw @ v.co for v in fuse_obj.data.vertices]
+    ys = [-8.6 + 0.25 * i for i in range(71)]
+    z_lo, z_hi = [], []
+    for y in ys:
+        band = [p.z for p in pts if abs(p.y - y) < 0.25 and not (p.y < -5.15 and p.z > 0.88)]
+        if band:
+            z_lo.append(min(band))
+            z_hi.append(max(band))
+        else:
+            z_lo.append(z_lo[-1] if z_lo else -0.7)
+            z_hi.append(z_hi[-1] if z_hi else 0.7)
+    # 3-point smoothing pass
+    for _ in range(2):
+        z_lo = [z_lo[0]] + [0.25 * z_lo[i - 1] + 0.5 * z_lo[i] + 0.25 * z_lo[i + 1] for i in range(1, len(ys) - 1)] + [z_lo[-1]]
+        z_hi = [z_hi[0]] + [0.25 * z_hi[i - 1] + 0.5 * z_hi[i] + 0.25 * z_hi[i + 1] for i in range(1, len(ys) - 1)] + [z_hi[-1]]
+    return ys, z_lo, z_hi
+
+
+def _fuselage_oval_x_scale(p: Vector, prof: tuple[list[float], list[float], list[float]]) -> float:
+    """Compute smooth X scale factor converting Wellington slab sides into authentic Barnes Wallis
+    deep-oval geodetic cross-section (matching front 3-view drawing & period photos).
+    """
+    if p.y < -5.15 and p.z > 0.84:
+        return 1.0  # never deform vertical fin
+    ys, z_lo, z_hi = prof
+    # Interpolate local z_min, z_max at p.y
+    if p.y <= ys[0]:
+        zlo, zhi = z_lo[0], z_hi[0]
+    elif p.y >= ys[-1]:
+        zlo, zhi = z_lo[-1], z_hi[-1]
+    else:
+        idx = int((p.y - ys[0]) / 0.25)
+        idx = max(0, min(len(ys) - 2, idx))
+        t = (p.y - ys[idx]) / (ys[idx + 1] - ys[idx])
+        zlo = z_lo[idx] + t * (z_lo[idx + 1] - z_lo[idx])
+        zhi = z_hi[idx] + t * (z_hi[idx + 1] - z_hi[idx])
+    half_h = max(0.25, 0.5 * (zhi - zlo))
+    z_mid = 0.5 * (zlo + zhi)
+    u = max(-1.0, min(1.0, (p.z - z_mid) / half_h))
+
+    if u >= 0.0:
+        s_oval = 0.990 - 0.28 * (u ** 2.8)
+    else:
+        aft_w = _smoothstep(-2.0, -4.5, p.y)
+        s_oval = 0.990 - (0.15 + 0.11 * aft_w) * ((-u) ** 2.7)
+
+    # Fade smoothly to 1.0 at nose turret collar (y > 7.2), tail turret collar (y < -7.8),
+    # cockpit glazing/walls (y in [5.0, 6.9], z > -0.35), and tailwheel bay centerline (|x| < 0.24)
+    w_ends = _smoothstep(-8.40, -7.70, p.y) * (1.0 - _smoothstep(7.15, 7.95, p.y))
+    w_cockpit = 1.0 - (_smoothstep(4.85, 5.25, p.y) * (1.0 - _smoothstep(6.65, 7.05, p.y)) * _smoothstep(-0.45, -0.05, p.z))
+    w_tw = 1.0 - (_smoothstep(-7.35, -7.10, p.y) * (1.0 - _smoothstep(-6.05, -5.80, p.y)) * (1.0 - _smoothstep(0.18, 0.36, abs(p.x))) * (1.0 - _smoothstep(-1.15, -0.75, p.z)))
+    w = w_ends * w_cockpit * w_tw
+    return 1.0 + w * (s_oval - 1.0)
+
+
+def round_fuselage_geodetic_oval(
+    fuse_obj: bpy.types.Object,
+    prof: tuple[list[float], list[float], list[float]],
+) -> None:
+    """Subdivide tall flat slab-side edges on the fuselage and warp X smoothly into the authentic
+    deep-oval Barnes Wallis geodetic hull cross-section.
+    """
+    bm = bmesh.new()
+    bm.from_mesh(fuse_obj.data)
+    mw = fuse_obj.matrix_world
+    mwi = mw.inverted()
+    bm.transform(mw)
+    # Subdivide long vertical side edges so curved oval sides have smooth silhouette vertices
+    for _ in range(2):
+        long_edges = [
+            e for e in bm.edges
+            if e.calc_length() > 0.28
+            and abs(e.verts[0].co.z - e.verts[1].co.z) > 0.22
+            and not (min(v.co.y for v in e.verts) < -5.15 and max(v.co.z for v in e.verts) > 0.88)
+        ]
+        if not long_edges:
+            break
+        bmesh.ops.subdivide_edges(bm, edges=long_edges, cuts=1)
+        bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 4])
+    for v in bm.verts:
+        s = _fuselage_oval_x_scale(v.co, prof)
+        v.co.x *= s
+    bm.normal_update()
+    bm.transform(mwi)
+    bm.to_mesh(fuse_obj.data)
+    bm.free()
+    fuse_obj.data.update()
+    set_smooth_shading(fuse_obj)
+
+
+def transfer_smooth_normals(target: bpy.types.Object, source: bpy.types.Object) -> None:
+    """Transfer smooth custom split normals from undecimated *source* envelope onto *target*."""
+    if target is None or source is None or len(target.data.polygons) == 0:
+        return
+    mod = target.modifiers.new("SmoothEnv", "DATA_TRANSFER")
+    mod.object = source
+    mod.use_loop_data = True
+    mod.data_types_loops = {"CUSTOM_NORMAL"}
+    mod.loop_mapping = "POLYINTERP_NEAREST"
+    bpy.ops.object.select_all(action="DESELECT")
+    target.select_set(True)
+    bpy.context.view_layer.objects.active = target
+    bpy.ops.object.modifier_apply(modifier=mod.name)
+
+
 def weld_and_orient(o: bpy.types.Object, dist: float = 0.0025, remove_internal_x_ribs: bool = False) -> None:
     """Weld split source vertices and orient face normals consistently outward before decimation."""
     if o is None or o.type != "MESH" or len(o.data.polygons) == 0:
@@ -118,13 +503,83 @@ def weld_and_orient(o: bpy.types.Object, dist: float = 0.0025, remove_internal_x
     set_smooth_shading(o)
 
 
+def smooth_fin_top_arch(fuse_obj: bpy.types.Object) -> None:
+    """Replace coarse staircase rings on the vertical fin top arch (`y < -7.20, z > 3.35`) with a
+    smooth strictly-convex arch peaking at `(y=-7.73, z=3.880)` so Fin + Rudder form one continuous
+    rounded Wellington tip (`check_fin_tip.py <= 2 mm` across LOD0-2).
+    """
+    bm = bmesh.new()
+    bm.from_mesh(fuse_obj.data)
+    mw = fuse_obj.matrix_world
+    mwi = mw.inverted()
+    bm.transform(mw)
+    # Subdivide coarse arch edges on the upper fin tip so the convex profile has fine vertices
+    for _ in range(2):
+        arch_edges = [
+            e for e in bm.edges
+            if e.calc_length() > 0.055
+            and min(v.co.y for v in e.verts) < -7.15
+            and max(v.co.z for v in e.verts) > 3.40
+        ]
+        if not arch_edges:
+            break
+        bmesh.ops.subdivide_edges(bm, edges=arch_edges, cuts=1)
+        bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 4])
+
+    # Identify ridge vertices on the upper fin cap/crest (face normal.z > 0.30 or top edge of fin)
+    bm.normal_update()
+    ridge_verts = {
+        v for f in bm.faces
+        if f.normal.z > 0.28
+        for v in f.verts
+        if v.co.y < -7.24 and v.co.z > 3.55
+    }
+    # Measure smoothed upper ridge height z_old_smooth(y) with zero staircase cliff
+    y_grid = [-8.40 + 0.04 * i for i in range(32)]
+    z_grid = []
+    for yg in y_grid:
+        vals = [v.co.z for v in bm.verts if abs(v.co.y - yg) < 0.06 and v.co.z > 3.20]
+        z_grid.append(max(vals) if vals else (z_grid[-1] if z_grid else 3.50))
+    for _ in range(4):
+        z_grid = [z_grid[0]] + [0.25 * z_grid[i - 1] + 0.5 * z_grid[i] + 0.25 * z_grid[i + 1] for i in range(1, len(z_grid) - 1)] + [z_grid[-1]]
+
+    def old_ridge_z(y: float) -> float:
+        t_g = (y - y_grid[0]) / 0.04
+        idx = max(0, min(len(y_grid) - 2, int(math.floor(t_g))))
+        f_g = max(0.0, min(1.0, t_g - idx))
+        return z_grid[idx] + f_g * (z_grid[idx + 1] - z_grid[idx])
+
+    y_peak, z_peak = -7.730, 3.880
+    for v in bm.verts:
+        if v.co.y >= -7.24 or v.co.z <= 3.30:
+            continue
+        dy = v.co.y - y_peak
+        z_arch = z_peak - (1.05 if dy >= 0.0 else 1.15) * (dy * dy)
+        w_y = _smoothstep(-7.24, -7.42, v.co.y)
+        if v in ridge_verts and v.co.y <= -7.36:
+            # Place top-crest vertices directly onto the smooth strictly-convex arch curve
+            v.co.z = v.co.z + w_y * (z_arch - v.co.z)
+        else:
+            z_old = old_ridge_z(v.co.y)
+            w_z = _smoothstep(3.35, 3.74, v.co.z)
+            w = w_y * w_z
+            if w > 0.0:
+                v.co.z = min(z_arch, v.co.z + w * (z_arch - z_old))
+    bm.normal_update()
+    bm.transform(mwi)
+    bm.to_mesh(fuse_obj.data)
+    bm.free()
+    fuse_obj.data.update()
+    set_smooth_shading(fuse_obj)
+
+
 def build_closed_belly_panel(
     fuse_env: bpy.types.Object,
     col: bpy.types.Collection,
     mat: bpy.types.Material,
 ) -> bpy.types.Object:
     """Build a closed, flush geodetic-textured bomb-bay belly skin sealing the 1.20 m x 8.74 m
-    open belly cutout (`y in [-2.42, +6.38]`) directly against the measured fuselage keel edges.
+    open belly cutout (`y in [-2.68, +6.46]`) directly against the measured fuselage keel edges.
 
     Subdivided cleanly (~0.25 m pitch, exact stations at y = -2.40, 1.50, 2.40, 5.10, 6.36)
     so `AircraftVisual.BombBay.cs` cuts a crisp rectangular aperture when the doors open.
@@ -133,32 +588,42 @@ def build_closed_belly_panel(
     pts = [mw @ v.co for v in fuse_env.data.vertices]
 
     y_stations = sorted({
-        round(-2.44 + i * (6.40 - (-2.44)) / 36.0, 3) for i in range(37)
-    } | {-2.44, -2.40, -1.50, 0.00, 1.50, 2.40, 5.10, 6.36, 6.40})
+        round(-2.68 + i * (6.46 - (-2.68)) / 38.0, 3) for i in range(39)
+    } | {-2.68, -2.56, -2.44, -2.40, -1.50, 0.00, 1.50, 2.40, 5.10, 6.36, 6.46})
 
     def sample_keel_edge(y_s: float) -> tuple[float, float]:
         band = [
             p for p in pts
-            if abs(p.y - y_s) <= 0.30 and 0.45 <= abs(p.x) <= 0.78 and p.z < -1.48
+            if abs(p.y - y_s) <= 0.25 and 0.20 <= abs(p.x) <= 0.85 and p.z < -1.35
         ]
         if not band:
-            return 0.60, -1.74
-        band.sort(key=lambda p: abs(p.x))
-        inner = band[:max(4, len(band) // 5)]
-        x_e = sum(abs(p.x) for p in inner) / len(inner)
-        z_e = min(p.z for p in inner)
-        return max(0.575, min(0.645, x_e + 0.012)), z_e + 0.003
+            return 0.58, -1.72
+        z_e = min(p.z for p in band)
+        # Measure fuselage bilge width at +6..18 cm above keel so curved upturned belly flange
+        # covers 100% of the bottom bomb-bay cutout while staying >= 28 mm strictly INSIDE hull flanks!
+        bilge_band = [
+            abs(p.x) for p in pts
+            if abs(p.y - y_s) <= 0.22 and z_e + 0.06 <= p.z <= z_e + 0.18 and abs(p.x) < 0.90
+        ]
+        x_bilge = max(bilge_band) if bilge_band else 0.62
+        x_e = max(0.46, min(0.65, x_bilge - 0.028))
+        return x_e, z_e + 0.002
 
-    u_cols = [-1.0, -0.75, -0.50, -0.25, 0.0, 0.25, 0.50, 0.75, 1.0]
+    u_cols = [-1.0, -0.90, -0.78, -0.55, -0.28, 0.0, 0.28, 0.55, 0.78, 0.90, 1.0]
     n_u = len(u_cols)
     verts: list[tuple[float, float, float]] = []
     for y_s in y_stations:
         x_e, z_e = sample_keel_edge(y_s)
-        # Taper crown gently to 0 at fore/aft splice stations so seam blends flush into fuselage
-        end_fade = min(1.0, max(0.0, (y_s - (-2.44)) / 0.45), max(0.0, (6.40 - y_s) / 0.45))
-        crown = 0.022 * end_fade
+        # Lift fore/aft extensions gently inside the closed hull so seams stay completely hidden
+        aft_tuck = 0.045 * max(0.0, (-2.44 - y_s) / 0.24)
+        fwd_tuck = 0.045 * max(0.0, (y_s - 6.38) / 0.08)
+        end_fade = min(1.0, max(0.0, (y_s - (-2.50)) / 0.50), max(0.0, (6.40 - y_s) / 0.45))
+        crown = 0.024 * end_fade
         for u in u_cols:
-            verts.append((u * x_e, y_s, z_e - crown * (1.0 - u * u)))
+            # Smooth U-trough bilge turning upward (+11.5 cm at |u|=1.0) strictly inside the curved hull wall
+            au = abs(u)
+            edge_tuck = 0.115 * (max(0.0, (au - 0.62) / 0.38) ** 2.2)
+            verts.append((u * x_e, y_s, z_e - crown * (1.0 - u * u) + edge_tuck + aft_tuck + fwd_tuck))
 
     faces: list[tuple[int, int, int, int]] = []
     for iy in range(len(y_stations) - 1):
@@ -279,18 +744,19 @@ def rebuild_vertical_rudder(
     col: bpy.types.Collection,
     mat: bpy.types.Material,
     z_bot: float = 0.84,
-    z_top: float = 3.84,
-    hinge_y_bot: float = -7.36,
+    z_top: float = 3.880,
+    hinge_y_bot: float = -7.50,
     rake_deg: float = 4.17,
-    gap: float = 0.008,
+    gap: float = 0.007,
     n_span: int = 24,
     n_chord: int = 10,
 ) -> tuple[bpy.types.Object, bpy.types.Object, Vector, Vector]:
     """Rebuild the tall raked Wellington Rudder around a straight circular-nose sternpost.
 
-    Uses horizontal +/-X ray-casts against *fin_envelope* to sample the exact outer mould line,
+    Uses horizontal +/-X ray-casts against *fin_envelope* to sample the exact outer mould line
+    all the way up to the continuous rounded fin/rudder crown (`z_top ~ 3.880 m`, zero step/notch),
     bisects *fin_static* along the straight raked sternpost plane (`+rake_deg` aft) above `z_bot`,
-    caps the fin cove & bottom rib, and sets the Rudder origin directly on the raked hinge axis.
+    caps the fin cove strictly below the tip arch, and sets the Rudder origin on the raked axis.
     """
     dg = bpy.context.evaluated_depsgraph_get()
     ev = fin_envelope.evaluated_get(dg)
@@ -300,6 +766,11 @@ def rebuild_vertical_rudder(
     polys_env = [list(p.vertices) for p in me.polygons]
     ev.to_mesh_clear()
     bvh = BVHTree.FromPolygons(verts_env, polys_env)
+
+    # Measure true peak Z of the fin envelope at the rudder hinge
+    fin_top_pts = [v for v in verts_env if v.y < -6.8 and v.z > 3.5]
+    env_z_peak = max((v.z for v in fin_top_pts), default=z_top)
+    z_top = min(z_top, env_z_peak)
 
     def x_width(y: float, z: float) -> tuple[float, float] | None:
         hl = bvh.ray_cast(Vector((-1.5, y, z)), Vector((1.0, 0.0, 0.0)), 3.0)[0]
@@ -312,11 +783,11 @@ def rebuild_vertical_rudder(
         y = y_start
         last = y_start
         while y > y_start - 2.6:
-            y -= 0.008
+            y -= 0.006
             if x_width(y, z) is None:
                 break
             last = y
-        lo, hi = last - 0.008, last
+        lo, hi = last - 0.006, last
         for _ in range(10):
             mid = 0.5 * (lo + hi)
             if x_width(mid, z) is None:
@@ -330,28 +801,33 @@ def rebuild_vertical_rudder(
     def axis_y(z: float) -> float:
         return hinge_y_bot - tan_r * (z - z_bot)
 
+    # Cluster span stations densely near the rounded top crown so the arch matches fin_static smoothly
     z0 = z_bot + 0.010
-    z1 = z_top - 0.015
-    stations = [z0 + (z1 - z0) * i / (n_span - 1) for i in range(n_span)]
+    z_hi_main = z_top - 0.16
+    base_zs = [z0 + (z_hi_main - z0) * i / max(1, n_span - 7) for i in range(max(2, n_span - 6))]
+    crown_fracs = (0.25, 0.50, 0.72, 0.87, 0.96, 0.992)
+    stations = base_zs + [z_hi_main + (z_top - z_hi_main) * f for f in crown_fracs]
 
     def cosine_u(n: int) -> list[float]:
         return [0.5 * (1.0 - math.cos(math.pi * i / (n - 1))) for i in range(n)]
 
     rings = []
     radii = []
-    te_map = {}
     arc = [math.radians(a) for a in (90, 60, 30, 0, -30, -60, -90)]
-    for z in stations:
+    for idx_s, z in enumerate(stations):
         yc = axis_y(z)
         y_te = trailing_y(z, yc + 0.02)
-        if y_te > yc - 0.12:
-            y_te = yc - 0.12
-        te_map[z] = y_te
+        if y_te > yc - 0.04:
+            y_te = yc - 0.04
         xw = x_width(yc, z)
         if xw is None:
-            xw = (-0.018, 0.018)
+            # Near very top arch, taper cleanly to narrow rounded spine width
+            frac_top = max(0.0, (z - z_hi_main) / max(0.01, z_top - z_hi_main))
+            hw_fallback = max(0.004, 0.022 * math.sqrt(max(0.0, 1.0 - frac_top * frac_top)))
+            xw = (-hw_fallback, hw_fallback)
         xc = 0.5 * (xw[0] + xw[1])
-        r = max(0.012, 0.5 * (xw[1] - xw[0]) * 0.94)
+        # Keep nose radius compact near the top crown so circular nose never sticks above z_top
+        r = max(0.004, min(0.5 * (xw[1] - xw[0]) * 0.94, 0.5 * (yc - y_te) * 0.45))
         radii.append(r)
 
         port_pts, stbd_pts = [], []
@@ -359,29 +835,28 @@ def rebuild_vertical_rudder(
             y = y_te + u * (yc - y_te)
             w = x_width(y, z)
             if w is None:
-                # Taper cleanly toward TE
-                hw = max(0.003, r * (0.15 + 0.85 * u))
+                hw = max(0.0025, r * (0.18 + 0.82 * u))
                 xl, xr = xc - hw, xc + hw
             else:
                 xl, xr = w
-                if xr - xl < 0.005:
+                if xr - xl < 0.004:
                     m = 0.5 * (xl + xr)
-                    xl, xr = m - 0.0025, m + 0.0025
+                    xl, xr = m - 0.002, m + 0.002
             stbd_pts.append((xr, y, z))
             port_pts.append((xl, y, z))
-        # Nose circular arc centered on (xc, yc, z) from +X (90 deg) through +Y nose (0 deg) to -X (-90 deg)
         nose = [(xc + r * math.sin(a), yc + r * math.cos(a), z) for a in arc]
         ring = stbd_pts + nose + list(reversed(port_pts))
         rings.append(ring)
 
-    # Smoothly close tip cap slightly above z1 so top of rudder is rounded
-    z_cap = stations[-1] + 0.014
-    yc_top = axis_y(stations[-1])
-    y_te_top = te_map[stations[-1]]
-    cap_ring = []
-    for p in rings[-1]:
-        px, py, _ = p
-        cap_ring.append((px * 0.35, 0.5 * (yc_top + y_te_top) + (py - 0.5 * (yc_top + y_te_top)) * 0.72, z_cap))
+    # Flush ridge cap right at z_top following exact hinge-to-TE crest (zero step or drop!)
+    z_cap = z_top
+    yc_top = axis_y(z_cap)
+    y_te_top = trailing_y(stations[-1], yc_top + 0.02)
+    y_mid_top = 0.5 * (yc_top + min(y_te_top, yc_top - 0.03))
+    cap_ring = [
+        (p[0] * 0.25, y_mid_top + (p[1] - y_mid_top) * 0.85, z_cap)
+        for p in rings[-1]
+    ]
     rings.append(cap_ring)
 
     rudder_obj = loft("Rudder", rings, col, mat, cap_start=True, cap_end=True, split_angle_deg=32.0)
@@ -397,7 +872,6 @@ def rebuild_vertical_rudder(
     rudder_obj.data.update()
 
     # Exact plane bisection of fin_static along y = axis_y(z) + gap (plane_no pointing forward +Y)
-    # Equation: y + tan_r * (z - z_bot) - (hinge_y_bot + gap) = 0 -> normal = (0, 1, tan_r)
     plane_co = Vector((0.0, axis_y(z_mid) + gap, z_mid))
     plane_no = Vector((0.0, 1.0, tan_r)).normalized()
     bm = bmesh.new()
@@ -428,15 +902,17 @@ def rebuild_vertical_rudder(
     bm.free()
     fin_static.data.update()
 
-    # Build sealed vertical fin sternpost cove channel & bottom end-rib
+    # Build sealed vertical fin sternpost cove channel stopping safely BELOW the rounded tip arch
     max_r = max(radii)
     t_skin = 0.005
     cove_rings = []
-    cove_zs = [z_bot + (z1 - z_bot) * i / (n_span - 1) for i in range(n_span)]
+    z_cove_top = z_top - 0.045
+    cove_zs = [z_bot + (z_cove_top - z_bot) * i / (n_span - 1) for i in range(n_span)]
     for z in cove_zs:
         yc_ = axis_y(z) + gap
-        ys_ = axis_y(z) + max_r + gap
-        wc = x_width(yc_, z) or (-0.02, 0.02)
+        r_loc = min(max_r, 0.055 if z > z_top - 0.30 else max_r)
+        ys_ = axis_y(z) + r_loc + gap
+        wc = x_width(yc_, z) or (-0.015, 0.015)
         ws = x_width(ys_, z) or wc
         cove_rings.append([
             (wc[1], yc_, z), (wc[1] - t_skin, yc_, z), (ws[1] - t_skin, ys_, z),
@@ -452,7 +928,6 @@ def rebuild_vertical_rudder(
             c_, d = (i + 1) * k + j + 1, (i + 1) * k + j
             c_faces.append((a, b, c_, d))
     # Cap bottom of sternpost cove at z_bot strictly FORWARD of the raked rudder hinge
-    # so Fin never overlaps Rudder aft of axis_y(z_bot) + gap!
     y_s0 = axis_y(z_bot) + max_r + gap
     y_t0 = axis_y(z_bot) + gap
     stbd_b, port_b = [], []
@@ -475,7 +950,7 @@ def rebuild_vertical_rudder(
         p.use_smooth = False
 
     print(
-        f"[rudder] z=[{z_bot:.2f}..{z_cap:.2f}] rake={rake_deg:.2f}deg "
+        f"[rudder] z=[{z_bot:.2f}..{z_cap:.3f}] hinge_y_bot={hinge_y_bot:.3f} rake={rake_deg:.2f}deg "
         f"axis_B={tuple(round(v, 4) for v in axis)} axis_G={godot_axis(axis)} "
         f"pivot_B={tuple(round(v, 4) for v in pivot)} fin_faces_cut={len(drop)}"
     )
@@ -490,18 +965,42 @@ def build_two_segment_flap(
     col: bpy.types.Collection,
     mat: bpy.types.Material,
 ) -> tuple[bpy.types.Object, list[bpy.types.Object], Vector, Vector]:
-    """Build the Wellington trailing-edge flap (`|x| = 3.52..6.76 m`, outboard of Hercules nacelle).
-
-    Uses a single straight circular-nose hinge axis via `rebuild_trailing_surface` so LE tear
-    stays < 1 mm across the full flap throw with zero nacelle or aileron overlap.
+    """Build the two-segment Wellington trailing-edge flaps (`|x| = 0.96..2.14 m` inboard and
+    `|x| = 3.74..7.66 m` outboard of the Hercules nacelle) cleanly stowed in the retracted wing
+    contour and sharing ONE straight circular-nose hinge axis matching `ProfileWellingtonBx.flapLeft`.
     """
-    y_out0, y_out1 = chord_fraction_hinge([wing_env], side, 3.52, 6.76, 0.77, y_probe=2.2)
-    surf = rebuild_trailing_surface(
-        f"Flap{side_lbl}", side, 3.52, 6.76, y_out0, y_out1,
+    # Exact straight hinge line slope dy/d|x| = +0.1562 matches ProfileWellingtonBx.flapLeft (0.9860, -0.0638, 0.1540)
+    def flap_hinge_y(ax: float) -> float:
+        return 0.713 + 0.1562 * (ax - 3.74)
+
+    surf_out = rebuild_trailing_surface(
+        f"FlapOut{side_lbl}", side, 3.74, 7.66, flap_hinge_y(3.74), flap_hinge_y(7.66),
         [wing_main], [wing_env], col, mat,
-        gap=0.008, end_gap=0.012, n_span=10, n_chord=8, te_fit_degree=None,
+        gap=0.008, end_gap=0.012, n_span=14, n_chord=8, te_fit_degree=None,
     )
-    return surf.obj, [surf.cove], surf.axis, surf.pivot
+    surf_in = rebuild_trailing_surface(
+        f"FlapIn{side_lbl}", side, 0.96, 2.14, flap_hinge_y(0.96), flap_hinge_y(2.14),
+        [wing_main], [wing_env], col, mat,
+        gap=0.008, end_gap=0.012, n_span=8, n_chord=8, te_fit_degree=None,
+    )
+    # Bake both segments into world space (using seg.location directly since matrix_world is lazy!),
+    # join into one FlapL/FlapR object, and re-pivot onto shared straight hinge axis!
+    bpy.context.view_layer.update()
+    pivot = surf_out.pivot.copy()
+    axis = surf_out.axis.copy()
+    for seg in (surf_out.obj, surf_in.obj):
+        seg.data.transform(Matrix.Translation(seg.location))
+        seg.location = Vector((0.0, 0.0, 0.0))
+        seg.matrix_world = Matrix.Identity(4)
+        seg.data.update()
+    bpy.context.view_layer.update()
+    flap_obj = join_objects([surf_out.obj, surf_in.obj], f"Flap{side_lbl}", col)
+    for v in flap_obj.data.vertices:
+        v.co -= pivot
+    flap_obj.location = pivot
+    flap_obj.data.update()
+    bpy.context.view_layer.update()
+    return flap_obj, [surf_out.cove, surf_in.cove], axis, pivot
 
 
 def _ensure_box_uvs(obj: bpy.types.Object) -> None:
@@ -901,15 +1400,6 @@ def main() -> None:
 
     mats = create_common_materials(TEX_DIR, "wellington_bx", load_airframe=False)
 
-    # Keep undecimated wing+tailplane & fuselage envelopes for razor-accurate hinge ray-casting!
-    wt_env = join_objects(
-        [duplicate_mesh(by_name["Object_17"], "W17Env", col_env),
-         duplicate_mesh(by_name["Object_18"], "W18Env", col_env)],
-        "WingTailEnv", col_env,
-    )
-    wing_env, tail_env = bisect_split(wt_env, "WingEnv", "TailEnv", (0.0, -3.50, 0.0), (0.0, 1.0, 0.0), col_env)
-    bpy.data.objects.remove(wt_env, do_unlink=True)
-
     # Separate stray nacelle rings (|x| > 1.2) from Object_8/9/10 before joining fuselage!
     f8_body, f8_nac = split_wide_nacelle_rings(by_name["Object_8"], col_ext)
     f9_body, f9_nac = split_wide_nacelle_rings(by_name["Object_9"], col_ext)
@@ -917,20 +1407,35 @@ def main() -> None:
     for old_nm in ("Object_8", "Object_9", "Object_10"):
         bpy.data.objects.remove(by_name[old_nm], do_unlink=True)
 
-    fuse_env = join_objects(
-        [duplicate_mesh(f8_body, "F8Env", col_env),
-         duplicate_mesh(f9_body, "F9Env", col_env),
-         duplicate_mesh(f10_body, "F10Env", col_env)],
-        "FuseEnv", col_env,
-    )
-
-    # 1. Fuselage: join & weld split top/side/bottom shells BEFORE decimating so chines stay watertight,
-    #    then splice the closed flush bomb-bay belly skin before bisecting Front/Center/Rear/Fin!
+    # 1. Fuselage: join & weld split shells, round slab sides into authentic Barnes Wallis
+    #    deep-oval geodetic cross-section BEFORE building belly & decimating!
     fuse_all = join_objects([f8_body, f9_body, f10_body], "FuseAll", col_ext)
     weld_and_orient(fuse_all, dist=0.0025)
-    decimate(fuse_all, 0.20)
-    belly_skin = build_closed_belly_panel(fuse_env, col_ext, mats["airframe"])
+    fuse_prof = _build_fuselage_envelope_profile(fuse_all)
+    round_fuselage_geodetic_oval(fuse_all, fuse_prof)
+    smooth_fin_top_arch(fuse_all)
+    belly_skin = build_closed_belly_panel(fuse_all, col_ext, mats["airframe"])
     fuse_all = join_objects([fuse_all, belly_skin], "FuseAll", col_ext)
+    weld_and_orient(fuse_all, dist=0.004)
+    # Keep undecimated rounded fuselage+belly as pristine normal & fin-raycast envelope!
+    fuse_env = duplicate_mesh(fuse_all, "FuseEnv", col_env)
+    # Preserve smoothed convex fin top arch during decimation so check_fin_tip stays <= 2 mm across LOD0-2!
+    bpy.context.view_layer.update()
+    vg_fin_top = fuse_all.vertex_groups.new(name="KeepFinTop")
+    mw_ft = fuse_all.matrix_world
+    fin_top_idxs = [v.index for v in fuse_all.data.vertices if (mw_ft @ v.co).y < -7.05 and (mw_ft @ v.co).z > 3.30]
+    if fin_top_idxs:
+        vg_fin_top.add(fin_top_idxs, 1.0, "REPLACE")
+    bpy.ops.object.select_all(action="DESELECT")
+    fuse_all.select_set(True)
+    bpy.context.view_layer.objects.active = fuse_all
+    mod_fd = fuse_all.modifiers.new("Dec", "DECIMATE")
+    mod_fd.ratio = 0.23
+    mod_fd.vertex_group = "KeepFinTop"
+    mod_fd.invert_vertex_group = True
+    bpy.ops.object.modifier_apply(modifier=mod_fd.name)
+    fuse_all.vertex_groups.clear()
+    set_smooth_shading(fuse_all)
     # Strip internal horizontal fin-base floor sheet (z ~ 0.72..0.78 inside fin root) and
     # orient every fuselage/fin face strictly outward (fixes fin top cap & turret rim flips).
     bm_fo = bmesh.new()
@@ -983,22 +1488,27 @@ def main() -> None:
     )
     # Any faces in FinCand forward of y = -5.20 belong to FuselageRear dorsal spine
     rear_spine_hi, fin_obj = bisect_split(
-        fin_upper, "RearSpineHi", "Fin", (0.0, -5.20, 0.0), (0.0, 1.0, 0.0), col_ext, keep_normals_from=fuse_env
+        fin_upper, "RearSpineHi", "Fin", (0.0, -5.20, 0.0), (0.0, 1.0, 0.0), col_ext, keep_normals_from=None
     )
+    set_smooth_shading(fin_obj)
     f_rear = join_objects([fuse_rear_low, rear_spine_hi], "FuselageRear", col_ext)
     bpy.data.objects.remove(fuse_aft_all, do_unlink=True)
     bpy.data.objects.remove(fin_upper, do_unlink=True)
 
     rudder, fin_cove, rudder_axis, rudder_piv = rebuild_vertical_rudder(
         fin_obj, fuse_env, col_ext, mats["airframe"],
-        z_bot=0.84, z_top=3.84, hinge_y_bot=-7.36, rake_deg=4.17, gap=0.008, n_span=16, n_chord=8,
+        z_bot=0.84, z_top=3.880, hinge_y_bot=-7.50, rake_deg=4.17, gap=0.007, n_span=24, n_chord=8,
     )
     fin_obj = join_objects([fin_obj, fin_cove], "Fin", col_ext)
 
-    # 2. Wing + Tailplane: join & weld upper/lower skins (stripping internal rib sheets) BEFORE decimation!
-    wt_all = join_objects([by_name["Object_17"], by_name["Object_18"]], "WingTailAll", col_ext)
-    weld_and_orient(wt_all, dist=0.0025, remove_internal_x_ribs=True)
-    decimate(wt_all, 0.19)
+    # 2. Wing + Tailplane: retract both drooped flap bays into exact uncut wing contour,
+    #    strip ALL internal X-ribs & hinge walls, keep undecimated envelope for cuts & normals!
+    wt_all = repair_stowed_wing_and_tailplane(by_name["Object_17"], by_name["Object_18"], col_ext, mats["airframe"])
+    wt_env = duplicate_mesh(wt_all, "WingTailEnv", col_env)
+    wing_env, tail_env = bisect_split(wt_env, "WingEnv", "TailEnv", (0.0, -3.50, 0.0), (0.0, 1.0, 0.0), col_env)
+    bpy.data.objects.remove(wt_env, do_unlink=True)
+
+    decimate(wt_all, 0.22)
     wing_main, stab = bisect_split(
         wt_all, "WingMain", "Tailplane", (0.0, -3.50, 0.0), (0.0, 1.0, 0.0), col_ext
     )
@@ -1009,24 +1519,21 @@ def main() -> None:
     bpy.data.objects.remove(wing_main, do_unlink=True)
     bpy.data.objects.remove(stab, do_unlink=True)
 
-    # 2a. Ailerons (5.80 m narrow-chord Frise, |x| = 6.80..12.60 m, fixed rounded wingtip outboard!)
-    ail_hy_root_l, ail_hy_tip_l = chord_fraction_hinge([wing_env], -1.0, 6.80, 12.60, 0.77, y_probe=2.2)
-    ail_hy_root_r, ail_hy_tip_r = chord_fraction_hinge([wing_env], +1.0, 6.80, 12.60, 0.77, y_probe=2.2)
-    # Symmetrize hinge Y across L/R to guarantee mirror perfection
-    ail_hy_root = 0.5 * (ail_hy_root_l + ail_hy_root_r)
-    ail_hy_tip = 0.5 * (ail_hy_tip_l + ail_hy_tip_r)
+    # 2a. Ailerons (Frise ailerons |x| = 7.74..12.30 m matching drawing/source split, fixed rounded tip!)
+    # Exact hinge slope matches ProfileWellingtonBx.aileronLeft (0.9910, -0.0472, 0.1249)
+    ail_hy_root, ail_hy_tip = 1.280, 1.825
     surf_ail_l = rebuild_trailing_surface(
-        "AileronL", -1.0, 6.80, 12.60, ail_hy_root, ail_hy_tip,
+        "AileronL", -1.0, 7.74, 12.30, ail_hy_root, ail_hy_tip,
         [wing_l], [wing_env], col_ext, mats["airframe"],
         gap=0.008, end_gap=0.012, n_span=16, n_chord=8, te_fit_degree=None,
     )
     surf_ail_r = rebuild_trailing_surface(
-        "AileronR", +1.0, 6.80, 12.60, ail_hy_root, ail_hy_tip,
+        "AileronR", +1.0, 7.74, 12.30, ail_hy_root, ail_hy_tip,
         [wing_r], [wing_env], col_ext, mats["airframe"],
         gap=0.008, end_gap=0.012, n_span=16, n_chord=8, te_fit_degree=None,
     )
 
-    # 2b. Flaps (two-segment split around Hercules nacelles, sharing ONE straight hinge axis per side!)
+    # 2b. Flaps (two-segment split around Hercules nacelles, stowed flush in wing, ONE straight axis!)
     flp_l, flp_coves_l, flp_axis_l, flp_piv_l = build_two_segment_flap(
         -1.0, "L", wing_l, wing_env, col_ext, mats["airframe"]
     )
@@ -1052,6 +1559,11 @@ def main() -> None:
 
     ail_l, ail_r = surf_ail_l.obj, surf_ail_r.obj
     elev_l, elev_r = surf_el_l.obj, surf_el_r.obj
+
+    # Keep clean native smooth normals on rib-free thin wing/tailplane shells (blind nearest-point
+    # DATA_TRANSFER across thin 8-10 cm airfoils copies lower-skin normals onto upper-skin vertices!)
+    for s_obj in (wing_l, wing_r, stab_l, stab_r):
+        set_smooth_shading(s_obj)
 
     # Clean up temporary envelopes
     for o in list(col_env.objects):
@@ -1083,8 +1595,8 @@ def main() -> None:
                     v.co = mwi_c @ wp
         cove.data.update()
 
-    tuck_cove_inside_skin(surf_ail_l.cove, wing_l, inset=0.014)
-    tuck_cove_inside_skin(surf_ail_r.cove, wing_r, inset=0.014)
+    tuck_cove_inside_skin(surf_ail_l.cove, wing_l, inset=0.016)
+    tuck_cove_inside_skin(surf_ail_r.cove, wing_r, inset=0.016)
     for fc in flp_coves_l:
         tuck_cove_inside_skin(fc, wing_l, inset=0.010)
     for fc in flp_coves_r:
@@ -1096,16 +1608,32 @@ def main() -> None:
     wing_main = join_objects([wing_l, wing_r, surf_ail_l.cove, surf_ail_r.cove, *flp_coves_l, *flp_coves_r], "WingMain", col_ext)
     stab = join_objects([stab_l, stab_r, surf_el_l.cove, surf_el_r.cove], "Tailplane", col_ext)
 
-    # 3. Nacelles & Bristol Hercules Cowlings — weld top/side/bottom BEFORE decimation,
-    #    tagged `part_tag = 5` (SMOOTH SHEET METAL, NO geodetic weave!)
+    # 3. Nacelles & Bristol Hercules Cowlings — shorten aft tailcones flush with wing TE,
+    #    weld top/side/bottom BEFORE decimation, tag `part_tag = 5` (SMOOTH SHEET METAL!)
     nacelles = join_objects(
         [by_name["Object_13"], by_name["Object_14"], by_name["Object_15"],
          by_name["Object_12"], by_name["Object_24"], f8_nac, f9_nac, f10_nac],
         "Nacelles", col_ext,
     )
     weld_and_orient(nacelles, dist=0.0025)
+    shorten_nacelle_tails(nacelles, y_anchor=1.00, y_new_end=-0.26)
     decimate(nacelles, 0.24)
+    set_smooth_shading(nacelles)
     decimate(by_name["Object_6"], 0.28)   # glazing
+
+    # Keep fuselage-side cabin windows / frames glued flush to the rounded oval fuselage,
+    # and shorten outboard Hercules nacelle exhaust pipes cleanly along with the nacelle tailcone!
+    for side_obj in (by_name["Object_4"], by_name["Object_6"]):
+        mw_s = side_obj.matrix_world
+        mwi_s = mw_s.inverted()
+        for v in side_obj.data.vertices:
+            p = mw_s @ v.co
+            if 0.55 < abs(p.x) < 0.94 and -1.80 < p.y < 4.60 and -0.45 < p.z < 0.45:
+                p.x *= _fuselage_oval_x_scale(p, fuse_prof)
+                v.co = mwi_s @ p
+            elif side_obj is by_name["Object_4"] and 2.15 < abs(p.x) < 3.70 and p.y < 1.00 and -1.25 < p.z < 0.15:
+                v.co = mwi_s @ _shorten_nacelle_point(p, y_old_end=-1.005, y_anchor=1.00, y_new_end=-0.26)
+        side_obj.data.update()
 
     # Tag part_tag BEFORE joining nacelles into ExteriorStatic so vertex attributes survive join!
     set_tag_attribute(wing_main, 1)
@@ -1279,7 +1807,7 @@ def main() -> None:
 
     # 6. Pack shared UV atlas, bake buffers + Cycles AO, synthesize Bomber Command Night PBR skin
     painted = [f_front, f_center, f_rear, ext_static, fin_obj, ail_l, ail_r, flp_l, flp_r, elev_l, elev_r, rudder]
-    pack_shared_uv_atlas(painted, margin=0.0025)
+    pack_shared_uv_atlas(painted, margin=0.004)
     bake_buffers_and_ao(painted, CACHE_DIR, TEX_DIR, "wellington_bx", size=2048, ao_size=1024, ao_samples=24)
     subprocess.check_call(["python3", SKIN_SCRIPT, CACHE_DIR, TEX_DIR])
     mats = create_common_materials(TEX_DIR, "wellington_bx", load_airframe=True)
