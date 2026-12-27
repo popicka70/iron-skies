@@ -5,6 +5,7 @@
 # How to change it: docs/wiki/agent-workflow-loop.md. No transcript quotes here, the repo is public.
 #
 # stage:  doc -> tool -> guard/gate. If the scorecard says "not working", move up a stage.
+# since:  the day the fix is merged. retro.py counts that day for neither side, because it holds both.
 # detect: error = tool error text, user = owner message, command = Bash text (all regex).
 #         A lesson with a guard is measured by its guard rule and needs no detect.
 # guard:  match/unless = regex on one simple command (heredocs and quoted text are already removed).
@@ -28,6 +29,8 @@ block = [
   'while pgrep -f "build_structures" >/dev/null; do sleep 60; done',
   'until ! pgrep -fa "^agy .*r34" ; do sleep 5; done',
   'while [ -n "$(pgrep -f run_gates)" ]; do sleep 5; done',
+  'while true; do N=$(ps -eo args | grep -c godot); [ "$N" = 0 ] && break; sleep 5; done',
+  'until test 0 = `pgrep -fc run_gates`; do sleep 5; done',
   "ssh -n user@buildhost 'while pgrep -f build_structures; do sleep 30; done'",
   "timeout 500 bash -c 'while pgrep -f x.sh; do sleep 5; done'",
 ]
@@ -35,6 +38,12 @@ allow = [
   'while kill -0 "$PID" 2>/dev/null; do sleep 5; done; pgrep -fa "^godot "',
   'until grep -q done build.log; do sleep 5; done',
   'git commit -m "docs: never write while pgrep -f x; do sleep 1; done"',
+  'for p in $(ps -eo pid); do readlink "/proc/$p/exe"; done',
+  'while kill -0 "$PID"; do sleep 5; done; N=$(pgrep -c godot)',
+  """cat > a.txt <<'EOF'
+nothing happens while idle
+EOF
+for p in $(ps -eo pid); do readlink "/proc/$p/exe"; done""",
 ]
 
 [[lesson]]
@@ -196,6 +205,8 @@ and writes the owner's settings.cfg. To start the game for the owner use tools/l
 block = [
   'godot --headless --path game --import',
   'timeout 90 godot --path game',
+  'command godot --path game',
+  'command -v godot && godot --path game',
   'XDG_DATA_HOME=build/xdg godot --path game',
   'source tools/lib/godot_profile.sh && godot --headless --path game',
   'isolate_godot_profile repro && godot --headless --path game',
@@ -208,6 +219,7 @@ allow = [
   'godot --version',
   'tools/launch.sh',
   'which godot',
+  'G=$(readlink -f "$(command -v godot)"); ls "$G"',
 ]
 
 [[lesson]]
@@ -330,7 +342,7 @@ user = 'wrong (icon|binary)|not seeing the .{0,40}(menu|change)|basic aircraft'
 id = "result-read-too-early"
 title = "A result is opened in the same message as the command that makes it, so a stopped or failed run shows the old one"
 stage = "tool"
-since = 2026-12-28
+since = 2026-12-27
 fix = "start and wait in one command, results in the next message; jobs.py wait prints when the run took place"
 [lesson.detect]
 error = 'File does not exist\. Note: your current working directory'
