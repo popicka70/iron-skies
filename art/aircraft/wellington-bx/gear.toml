@@ -1,0 +1,61 @@
+# Wellington B.X: TWO oleo legs per side, one on each side of the wheel, with crossed braces between them above the tyre (IWM CBM1922, C245,
+# DWI front view). They swing aft into the nacelle; the lower part of the tyre stays outside between two long doors.
+# Tyre and wheel position from the DWI photo: camera fitted to both propellers (5.86 m apart) and both wheels: tyre 1.33 m, propeller 3.67 m.
+base = "47d82024fadecdc8e838af2ca1f19ee32925249d91476469543ca11fe8861558"
+base_size = 5374645
+remove = ["TyreMeshL", "TyreMeshR", "HubMeshL", "HubMeshR", "StrutMeshL", "StrutMeshR", "TailGearForkMesh", "TailWheelHubMesh", "TailWheelMesh"]
+
+[materials]
+chrome = [0.76, 0.78, 0.80]
+dark = [0.05, 0.05, 0.05]
+
+# The frame of the old wheel bay under the nacelle: it would float in the open well.
+[[clean]]
+object = "ExteriorHardware"
+box = [2.48, 3.38, 1.55, 3.98, -1.41, -1.20]
+
+[main]
+pivot = [2.93, 3.1, -1.03]
+wheel = [2.93, 3.12, -2.4]
+stowed = [2.93, 1.740, -0.86]
+window = [0.12, 0.84]
+node = [{ name = "GearOleo", pivot = [2.930, 3.113, -1.934], dir = [0, -0.015, 1.0], oleo = 0.22 }]
+tyre = { dia = 1.32, width = 0.42, rim = 0.56, style = "holes:16", tread = "smooth", seg = 32 }
+part = [
+  { kind = "tube", a = [2.580, 3.100, -1.030], b = [3.280, 3.100, -1.030], r = 0.042 },
+  { kind = "oleo", low_on = "GearOleo", a = [2.645, 3.100, -1.030], b = [2.645, 3.119, -2.304], r = 0.056, stroke = 0.20, split = 0.62 },
+  { kind = "tube", a = [2.645, 3.111, -1.770], b = [2.645, 3.112, -1.866], r = 0.066 },
+  { kind = "tube", on = "GearOleo", a = [2.645, 3.118, -2.263], b = [2.645, 3.121, -2.482], r = 0.056 },
+  { kind = "hose", on = "GearOleo", points = [[2.585, 3.094, -1.962], [2.565, 3.016, -2.126], [2.590, 3.069, -2.332]], r = 0.008 },
+  { kind = "oleo", low_on = "GearOleo", a = [3.215, 3.100, -1.030], b = [3.215, 3.119, -2.304], r = 0.056, stroke = 0.20, split = 0.62 },
+  { kind = "tube", a = [3.215, 3.111, -1.770], b = [3.215, 3.112, -1.866], r = 0.066 },
+  { kind = "tube", on = "GearOleo", a = [3.215, 3.118, -2.263], b = [3.215, 3.121, -2.482], r = 0.056 },
+  { kind = "hose", on = "GearOleo", points = [[3.275, 3.094, -1.962], [3.295, 3.016, -2.126], [3.270, 3.069, -2.332]], r = 0.008 },
+  { kind = "tube", on = "GearOleo", a = [2.590, 3.120, -2.400], b = [3.270, 3.120, -2.400], r = 0.040 },
+  { kind = "tube", a = [2.660, 3.152, -1.140], b = [3.200, 3.159, -1.633], r = 0.020 },
+  { kind = "tube", a = [3.200, 3.192, -1.140], b = [2.660, 3.199, -1.633], r = 0.020 },
+]
+link = [
+  { name = "GearRadiusIn", kind = "fold", a = [2.645, 2.450, -0.300], b = [2.645, 3.048, -1.605], bend = [0, 1, 0.3], split = 0.5, r = 0.026 },
+  { name = "GearRadiusOut", kind = "fold", a = [3.215, 2.450, -0.300], b = [3.215, 3.048, -1.605], bend = [0, 1, 0.3], split = 0.5, r = 0.026 },
+]
+well = [{ outline = [[3.325, 3.235], [3.325, 1.8], [3.29, 1.08], [2.57, 1.08], [2.535, 1.8], [2.535, 3.235]], depth = 1.10, nearest = true, range = [-1.40, -0.80], ribs = 0.4 }]
+door = [
+  { name = "GearDoorIn", thickness = 0.003, range = [-1.40, -0.80], outline = [[2.535, 3.235], [2.535, 1.8], [2.57, 1.08], [2.93, 1.08], [2.93, 1.23], [2.705, 1.23], [2.705, 2.24], [2.93, 2.24], [2.93, 3.235]], hinge = [[2.536, 3.16], [2.536, 1.95]], open = 96 },
+  { name = "GearDoorOut", thickness = 0.003, range = [-1.40, -0.80], outline = [[3.325, 3.235], [3.325, 1.8], [3.29, 1.08], [2.93, 1.08], [2.93, 1.23], [3.155, 1.23], [3.155, 2.24], [2.93, 2.24], [2.93, 3.235]], hinge = [[3.324, 3.16], [3.324, 1.95]], open = 96 },
+]
+
+[third]
+pivot = [0, -6.9, -0.76]
+wheel = [0, -6.98, -1.278]
+stowed = [0, -6.376, -0.735]
+window = [0.14, 0.84]
+node = [{ name = "GearTailOleo", pivot = [0, -6.90, -0.95], dir = [0, 0, 1], oleo = 0.10 }]
+tyre = { dia = 0.52, width = 0.18, rim = 0.22, seg = 14 }
+part = [
+  { kind = "tube", a = [-0.13, -6.90, -0.76], b = [0.13, -6.90, -0.76], r = 0.028 },
+  { kind = "oleo", low_on = "GearTailOleo", a = [0, -6.90, -0.76], b = [0, -6.905, -0.995], r = 0.038, stroke = 0.08, split = 0.66 },
+  { kind = "fork", on = "GearTailOleo", a = [0, -6.905, -0.985], b = [0, -6.98, -1.278], gap = 0.195, r = 0.017 },
+]
+well = [{ outline = [[-0.16, -7.08], [0.16, -7.08], [0.16, -6.08], [-0.16, -6.08]], depth = 0.60, range = [-1.20, -0.85], ribs = 0.0 }]
+door = [{ name = "GearTailDoor", pair = true, thickness = 0.006, range = [-1.20, -0.85], outline = [[0.0, -7.08], [0.16, -7.08], [0.16, -6.08], [0.0, -6.08]], hinge = [[0.158, -7.02], [0.158, -6.14]], open = 92 }]

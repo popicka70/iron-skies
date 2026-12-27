@@ -1,0 +1,90 @@
+aircraft = "ju88-a4"
+
+[main]
+retracts = true
+motion = "aft"
+well = "nacelle"
+legs_per_side = 1
+wheels_per_side = 1
+swing_deg = 90.0
+wheel_twist_deg = 90.0
+leg_shortens_m = 0.0
+stowed = "flush"
+track_m = 5.77
+tyre_diameter_m = 1.14
+tyre_width_m = 0.41
+actuator = "hydraulic"
+doors_on_leg = false
+doors_on_airframe = true
+airframe_doors_closed_when_down = false
+
+[third]
+kind = "tail"
+retracts = true
+motion = "forward"
+stowed = "flush"
+tyre_diameter_m = 0.47
+wheelbase_m = 9.0
+doors = true
+
+[confidence]
+motion = "medium"
+well = "high"
+legs_per_side = "high"
+swing_deg = "low"
+wheel_twist_deg = "high"
+leg_shortens_m = "low"
+stowed = "medium"
+track_m = "medium"
+tyre_diameter_m = "medium"
+tyre_width_m = "medium"
+actuator = "medium"
+doors_on_leg = "low"
+doors_on_airframe = "medium"
+airframe_doors_closed_when_down = "medium"
+"third.retracts" = "high"
+"third.motion" = "low"
+"third.stowed" = "low"
+"third.tyre_diameter_m" = "low"
+"third.wheelbase_m" = "low"
+"third.doors" = "low"
+
+[[source]]
+id = "S1"
+title = "Luftwaffe Resource Center, Junkers Ju 88 design"
+url = "https://warbirdsresourcegroup.org/LRG/luftwaffe_junkers_ju88_design.html"
+
+[[source]]
+id = "S2"
+title = "WorldWarPhotos, Bomber Ju88 of the KG51, landing gear"
+url = "https://worldwarphotos.info/gallery/germany/aircrafts-2/ju-88/ju88-kg51-2"
+
+[[source]]
+id = "S3"
+title = "Ju 88 R-1 W.Nr. 360043 RAF Museum Hendon, photo set"
+url = "https://commons.wikimedia.org/wiki/Category:Junkers_Ju_88R_at_RAF_Museum_London"
+
+[[source]]
+id = "S4"
+title = "Ju 88 D-1 National Museum of the USAF, photo set"
+url = "https://commons.wikimedia.org/wiki/Category:Junkers_Ju_88D_at_National_Museum_USAF"
+
+[[source]]
+id = "S5"
+title = "Ju 88 C-6 gear leg, Technikmuseum Stade"
+url = "https://commons.wikimedia.org/wiki/File:Technikmuseum_Stade,_133.jpg"
+
+[[source]]
+id = "S6"
+title = "Polish Wikipedia, Junkers Ju 88"
+url = "https://pl.wikipedia.org/wiki/Junkers_Ju_88"
+
+[[source]]
+id = "S7"
+title = "Undercarriage leg from Ju 88 A-4 Wk.Nr. 140099, museum photo"
+url = "https://commons.wikimedia.org/wiki/File:Undercarriage_leg_from_Junkers_Ju_88A-4_(WkNr._140099_-_4D%2BFP)_(50494421623).jpg"
+
+[[source]]
+id = "S8"
+title = "ju388.de, Ju 88 tail wheel"
+url = "https://ju388.de/Outside1.html"

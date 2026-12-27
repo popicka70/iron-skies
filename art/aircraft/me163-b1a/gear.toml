@@ -1,0 +1,46 @@
+base = "7ecddac034b9057cc5efd28ec40a50f3f47de266f79c734a6da871db02fa0c46"
+base_size = 3410521
+
+# Main legs = take-off dolly: it does not move, it goes out of sight when the gear is up, as the game did before. The skid is part of the airframe
+# and stays. Sizes: 700 x 175 and 260 x 85 (de.wikipedia), dolly after the photos "Me163 Dropping type wheel" and "ME 163 landing skid extended".
+# Tail wheel: Commons three-view, axle 5.63 m behind the nose, 0.20 m under the fin, trailing arm hinged ahead of it; 0.09 m further forward here,
+# where the thin fin of the model has room. Estimates: the way up (about the hinge of that arm) and the two doors.
+
+[materials]
+wheel_well = [0.40, 0.42, 0.38]
+door_inner = [0.45, 0.48, 0.45]
+metal_hub = [0.10, 0.10, 0.11]
+metal_strut = [0.12, 0.12, 0.13]
+
+[main]
+pivot = [0.0, 0.45, -0.90]
+wheel = [0.75, 0.45, -0.94]
+swing_axis = [1, 0, 0]
+swing_deg = 0.0
+hide = 0.999
+tyre = { dia = 0.70, width = 0.175, rim = 0.36, style = "disc", tread = "smooth", seg = 32 }
+part = [
+  { kind = "tube", a = [0.0, 0.45, -0.935], b = [0.30, 0.45, -0.938], r = [0.070, 0.058] },
+  { kind = "tube", a = [0.30, 0.45, -0.938], b = [0.665, 0.45, -0.940], r = [0.058, 0.036] },
+  { kind = "tube", a = [0.615, 0.45, -0.940], b = [0.655, 0.45, -0.940], r = 0.062, mat = "metal_hub" },
+  { kind = "bar", a = [0.040, 0.45, -0.915], b = [0.040, 0.78, -0.900], width = 0.080, height = 0.080, wide = [1, 0, 0] },
+  { kind = "bar", a = [0.040, 0.45, -0.915], b = [0.040, 0.12, -0.900], width = 0.080, height = 0.080, wide = [1, 0, 0] },
+  { kind = "tube", a = [0.0, 0.76, -0.885], b = [0.115, 0.76, -0.885], r = 0.016 },
+  { kind = "tube", a = [0.0, 0.14, -0.885], b = [0.115, 0.14, -0.885], r = 0.016 },
+  { kind = "tube", a = [0.105, 0.76, -0.900], b = [0.105, 0.76, -0.800], r = 0.012 },
+  { kind = "tube", a = [0.105, 0.14, -0.900], b = [0.105, 0.14, -0.800], r = 0.012 },
+]
+
+[third]
+pivot = [0, -2.265, -0.580]
+wheel = [0, -2.665, -0.815]
+stowed = [0, -2.6733, -0.36]
+window = [0.15, 0.80]
+tyre = { dia = 0.26, width = 0.078, rim = 0.13, style = "disc", tread = "smooth", seg = 24 }
+part = [
+  { kind = "tube", a = [0, -2.265, -0.580], b = [0, -2.510, -0.655], r = 0.020 },
+  { kind = "tube", a = [-0.034, -2.265, -0.580], b = [0.034, -2.265, -0.580], r = 0.024 },
+  { kind = "fork", a = [0, -2.510, -0.655], b = [0, -2.665, -0.815], gap = 0.075, r = 0.0045 },
+]
+well = [{ outline = [[-0.050, -2.235], [0.050, -2.235], [0.0555, -2.60], [0.0515, -2.70], [0.048, -2.75], [0.044, -2.80], [0.034, -2.875], [-0.034, -2.875], [-0.044, -2.80], [-0.048, -2.75], [-0.0515, -2.70], [-0.0555, -2.60]], depth = 0.38, range = [-0.70, -0.40], ribs = 0 }]
+door = [{ name = "GearTailDoor", pair = true, thickness = 0.003, range = [-0.70, -0.40], outline = [[0.0, -2.235], [0.050, -2.235], [0.0555, -2.60], [0.0515, -2.70], [0.048, -2.75], [0.044, -2.80], [0.034, -2.875], [0.0, -2.875]], hinge = [[0.056, -2.26], [0.046, -2.82]], open = 118 }]

@@ -1,0 +1,67 @@
+aircraft = "typhoon-1b"
+[main]
+retracts = true
+motion = "inward"
+well = "wing"
+legs_per_side = 1
+wheels_per_side = 1
+swing_deg = 85.0
+wheel_twist_deg = 0.0
+stowed = "flush"
+track_m = 4.13
+tyre_diameter_m = 0.86
+tyre_width_m = 0.28
+actuator = "hydraulic"
+brace = "side-folding"
+doors_on_leg = true
+doors_on_airframe = true
+airframe_doors_closed_when_down = false
+[third]
+kind = "tail"
+retracts = true
+motion = "forward"
+wheel_twist_deg = 0.0
+stowed = "flush"
+tyre_diameter_m = 0.33
+tyre_width_m = 0.10
+wheelbase_m = 6.8
+doors = true
+[confidence]
+motion = "high"
+well = "high"
+legs_per_side = "high"
+wheels_per_side = "high"
+swing_deg = "low"
+wheel_twist_deg = "low"
+stowed = "medium"
+track_m = "high"
+tyre_diameter_m = "medium"
+tyre_width_m = "medium"
+actuator = "high"
+brace = "medium"
+doors_on_leg = "high"
+doors_on_airframe = "high"
+airframe_doors_closed_when_down = "high"
+"third.retracts" = "medium"
+"third.motion" = "medium"
+"third.stowed" = "medium"
+"third.tyre_diameter_m" = "low"
+"third.tyre_width_m" = "low"
+"third.wheelbase_m" = "medium"
+"third.doors" = "medium"
+[[source]]
+id = "S1"
+title = "Wikipedia Hawker Typhoon and Hawker Tempest (track 13 ft 6.75 in, prototype tail wheel and doors, Typhoon-style 34x11 wheels, shortening Tempest legs)"
+url = "https://en.wikipedia.org/wiki/Hawker_Typhoon"
+[[source]]
+id = "S2"
+title = "Hawker Tempest site, in detail: undercarriage (A.P.-derived text, Tempest V)"
+url = "https://www.hawkertempest.newchurchvillage.org/index.php/indetail/mk-ii-in-detail/218-in-detail-undercarriage.html"
+[[source]]
+id = "S3"
+title = "Commons Hawker Typhoon 3-view.svg (Franckd, FAL): leg rake, wheel inboard, wheel and wheelbase scale"
+url = "https://commons.wikimedia.org/wiki/File:Hawker_Typhoon_3-view.svg"
+[[source]]
+id = "S4"
+title = "Commons London RAF Museum Hendon Hawker Typhoon 1B 01-08 (CC BY-SA 4.0): inner door hanging open, leg plate, tail wheel"
+url = "https://commons.wikimedia.org/wiki/Category:Hawker_Typhoon"

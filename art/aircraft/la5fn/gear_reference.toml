@@ -1,0 +1,64 @@
+aircraft = "la5fn"
+
+[main]
+retracts = true
+motion = "inward"            # hydraulic jacks fold the legs spanwise toward the fuselage into the wing leading edge
+well = "wing"
+legs_per_side = 1
+wheels_per_side = 1
+swing_deg = 85.0             # estimate (repo uses 83)
+wheel_twist_deg = 0.0
+stowed = "flush"             # leg doors "cover the gear almost completely"
+track_m = 2.77   # La-5 drawing 2.75 m (span 9.8 m = 1254 px)
+tyre_diameter_m = 0.65       # 650 x 200
+tyre_width_m = 0.20
+actuator = "hydraulic"
+brace = "single-rod"          # straight leg; a thin rod to the wing is visible on the La-7 photo; function not confirmed
+doors_on_leg = true          # long blade door + curved wheel cover, outboard
+# doors_on_airframe / airframe_doors_closed_when_down omitted: inner door not confirmed on La-5 photos (La-7 has one)
+
+[third]
+kind = "tail"
+retracts = true              # often disconnected and left down in service
+tyre_diameter_m = 0.30       # 300 x 125
+tyre_width_m = 0.125
+doors = true                 # estimate
+doors_closed_when_down = true  # estimate
+
+[confidence]
+motion = "high"
+well = "high"
+swing_deg = "low"
+wheel_twist_deg = "low"
+stowed = "medium"
+track_m = "low"
+tyre_diameter_m = "high"
+tyre_width_m = "high"
+actuator = "high"
+brace = "low"
+doors_on_leg = "high"
+"third.retracts" = "high"
+"third.tyre_diameter_m" = "high"
+"third.tyre_width_m" = "high"
+"third.doors" = "low"
+"third.doors_closed_when_down" = "low"
+
+[[source]]
+id = "S1"
+title = "ru.wikipedia, La-5 (hydraulic gear, 650x200, tail 300x125, strokes)"
+url = "https://ru.wikipedia.org/wiki/Ла-5"
+
+[[source]]
+id = "S2"
+title = "airwar.ru, La-5FN"
+url = "https://www.airwar.ru/enc/fww2/la5fn.html"
+
+[[source]]
+id = "S3"
+title = "de.wikipedia, Lawotschkin La-5 (leg doors; tail wheel often locked down)"
+url = "https://de.wikipedia.org/wiki/Lawotschkin_La-5"
+
+[[source]]
+id = "S4"
+title = "Wikimedia Commons, La-5 in the Great Patriotic War Museum, Moscow (gear-down photos)"
+url = "https://commons.wikimedia.org/wiki/Category:Lavochkin_La-5"

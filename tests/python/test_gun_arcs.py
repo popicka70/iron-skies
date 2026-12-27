@@ -18,12 +18,13 @@ import check_crew_stations as crew  # noqa: E402
 import check_gun_arcs as guns  # noqa: E402
 
 # Least number of free aims per mount, 2 % below the values of 2026-12-26: a cone must not close more.
+# b25j waist and b26b top: values of 2026-12-27, when nacelles and wing moved to their real places (spec 0136); they block 45 % of the port waist arc.
 FREE_AIMS = {
     "a20g": {"dorsal": 1180, "ventral": 97},
     "b17g": {"chin": 494, "cheek_l": 150, "cheek_r": 150, "top": 1223, "ball": 1313, "waist_l": 260, "waist_r": 263, "tail": 465, "radio": 219},
     "b24j": {"nose": 563, "top": 1205, "ball": 1320, "waist_l": 222, "waist_r": 223, "tail": 608},
-    "b25j": {"top": 1238, "tail": 372, "waist_l": 155, "waist_r": 185, "nose": 216},
-    "b26b": {"top": 1251, "tail": 353, "waist_l": 241, "waist_r": 242, "nose": 216},
+    "b25j": {"top": 1238, "tail": 372, "waist_l": 110, "waist_r": 126, "nose": 216},
+    "b26b": {"top": 1220, "tail": 353, "waist_l": 241, "waist_r": 242, "nose": 216},
     "bf110-g4": {"rear": 489},
     "halifax-b3": {"nose": 176, "dorsal": 1235, "tail": 793},
     "he111-h16": {"nose": 86, "dorsal": 414, "ventral": 257, "waist_l": 145, "waist_r": 145},

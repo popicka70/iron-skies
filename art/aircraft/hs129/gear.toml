@@ -1,0 +1,48 @@
+base = "a48b7a39ac13c6a92a1a25063c76a36224a4ecfab7ef94847fdd41d24f4da49d"
+base_size = 5499745
+remove = ["NacelleWheelWells", "TailWheelHubMesh", "TailWheelMesh", "TailGearForkMesh"]
+
+[materials]
+chrome = [0.70, 0.71, 0.73]
+
+# One leg under the middle of the nacelle, wheel on the outboard side (photo of 1939 on tow: nacelle spacing 3.71 m, track 4.12 m).
+# The wheel swings aft and stays upright; the lower third of the tyre stays outside.
+[main]
+retracts = true
+pivot = [1.855, 0.74, -0.42]
+wheel = [2.06, 0.77, -1.395]
+stowed = [1.90, -0.248, -0.545]
+stowed_axle = [1, -0.163, 0]
+window = [0.12, 0.86]
+node = [{ name = "GearOleo", pivot = [1.855, 0.76, -1.0], dir = [0, -0.03, 1.0], oleo = 0.25 }]
+tyre = { dia = 0.77, width = 0.27, rim = 0.35, style = "holes:8", tread = "ribs" }
+part = [
+  { kind = "tube", a = [1.72, 0.74, -0.42], b = [1.99, 0.74, -0.42], r = 0.045 },
+  { kind = "oleo", low_on = "GearOleo", a = [1.855, 0.74, -0.42], b = [1.855, 0.77, -1.40], r = 0.050, stroke = 0.22, split = 0.55 },
+  { kind = "tube", on = "GearOleo", a = [1.855, 0.768, -1.30], b = [1.855, 0.772, -1.45], r = 0.052 },
+  { kind = "tube", on = "GearOleo", a = [1.84, 0.77, -1.395], b = [2.06, 0.77, -1.395], r = 0.032 },
+  { kind = "hose", on = "GearOleo", points = [[1.90, 0.80, -1.02], [1.93, 0.86, -1.10], [1.91, 0.82, -1.36]], r = 0.008 },
+]
+link = [
+  { name = "GearScissor", kind = "fold", from = "GearMain", on = "GearOleo", a = [1.855, 0.695, -0.93], b = [1.855, 0.71, -1.30], knee = [1.855, 0.57, -1.12], bend = [0, -1, 0], width = 0.08, r = 0.010 },
+  { name = "GearJack", kind = "slide", a = [1.80, 1.22, -0.28], b = [1.80, 0.75, -0.62], r = 0.028 },
+]
+well = [{ outline = [[1.61, -0.68], [2.10, -0.68], [2.13, 0.30], [2.13, 0.85], [1.59, 0.85], [1.59, 0.30]], depth = 0.50 }]
+# The slot between the rear doors stays open; the tyre fills it with the gear up. The wheel is 9 degrees off the line of flight there.
+door = [
+  { name = "GearDoorOut", thickness = 0.010, outline = [[2.00, -0.68], [2.10, -0.68], [2.13, 0.30], [2.13, 0.60], [1.86, 0.60], [1.86, 0.20], [2.11, 0.20], [2.11, 0.10]], hinge = [[2.125, -0.40, -0.55], [2.135, 0.58, -0.55]], open = 95, shut_when_down = true },
+  { name = "GearDoorIn", thickness = 0.010, outline = [[1.61, -0.68], [1.69, -0.68], [1.805, 0.10], [1.805, 0.20], [1.86, 0.20], [1.86, 0.60], [1.59, 0.60], [1.59, 0.30]], hinge = [[1.60, -0.62], [1.59, 0.55]], open = 95, shut_when_down = true },
+  { name = "GearFrontOut", thickness = 0.010, outline = [[1.86, 0.60], [2.13, 0.60], [2.13, 0.85], [1.86, 0.85]], hinge = [[2.13, 0.62], [2.13, 0.83]], open = 95 },
+  { name = "GearFrontIn", thickness = 0.010, outline = [[1.59, 0.60], [1.86, 0.60], [1.86, 0.85], [1.59, 0.85]], hinge = [[1.59, 0.62], [1.59, 0.83]], open = 95 },
+]
+
+[third]
+retracts = false
+pivot = [0, -6.22, -0.02]
+wheel = [0, -6.316, -0.42]
+node = [{ name = "GearTailOleo", pivot = [0, -6.24, -0.12], dir = [0, 0.2, 1.0], oleo = 0.10 }]
+tyre = { dia = 0.355, width = 0.13, style = "disc" }
+part = [
+  { kind = "oleo", low_on = "GearTailOleo", a = [0, -6.22, 0.05], b = [0, -6.25, -0.20], r = 0.034, stroke = 0.06, split = 0.62 },
+  { kind = "fork", on = "GearTailOleo", a = [0, -6.25, -0.18], b = [0, -6.316, -0.42], gap = 0.15, r = 0.015 },
+]

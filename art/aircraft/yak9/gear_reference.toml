@@ -1,0 +1,63 @@
+aircraft = "yak9"
+
+[main]
+track_m = 3.24   # Yak-1 three-view (span 10 m = 1080 px); film of 1943 and a Yak-3 photo give 3.1-3.33 m
+retracts = true
+motion = "inward"            # legs fold into the wing nose toward the aircraft axis
+well = "wing"
+legs_per_side = 1
+wheels_per_side = 1
+swing_deg = 85.0             # estimate (repo spec 0124 uses 77)
+wheel_twist_deg = 0.0
+stowed = "flush"             # estimate
+tyre_diameter_m = 0.60       # Yak-1 description 600 x 180; repo drawing says 0.65 m (conflict)
+tyre_width_m = 0.18
+actuator = "pneumatic"
+brace = "side-folding"
+doors_on_leg = true          # leg door + wheel door, outboard of the wheel
+doors_on_airframe = true     # inner doors (estimate: as Yak-3, open when down)
+airframe_doors_closed_when_down = false
+
+[third]
+kind = "tail"
+retracts = true
+motion = "aft"               # "tail strut retracts aft along the flight direction"
+tyre_diameter_m = 0.255      # 255 x 110 as Yak-1, estimate for Yak-9
+tyre_width_m = 0.11
+doors = true
+doors_closed_when_down = false  # a flat door hangs under the fuselage next to the wheel in the photo
+
+[confidence]
+motion = "high"
+well = "high"
+swing_deg = "low"
+wheel_twist_deg = "low"
+stowed = "low"
+tyre_diameter_m = "medium"
+tyre_width_m = "low"
+actuator = "high"
+brace = "medium"
+doors_on_leg = "high"
+doors_on_airframe = "medium"
+airframe_doors_closed_when_down = "low"
+"third.retracts" = "high"
+"third.motion" = "high"
+"third.tyre_diameter_m" = "low"
+"third.tyre_width_m" = "low"
+"third.doors" = "high"
+"third.doors_closed_when_down" = "medium"
+
+[[source]]
+id = "S1"
+title = "ru.wikipedia, Yak-9 (legs fold into the wing nose toward the axis; tail strut aft; pneumatic)"
+url = "https://ru.wikipedia.org/wiki/Як-9"
+
+[[source]]
+id = "S2"
+title = "airwar.ru, Yak-1 technical description (shared Yakovlev gear)"
+url = "https://www.airwar.ru/enc/fww2/yak1.html"
+
+[[source]]
+id = "S3"
+title = "Wikimedia Commons, Yak-9 at the Zadorozhny Museum"
+url = "https://commons.wikimedia.org/wiki/Category:Yakovlev_Yak-9_at_Technical_Museum_of_Vadim_Zadorogny"

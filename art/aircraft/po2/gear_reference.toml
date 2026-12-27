@@ -1,0 +1,37 @@
+aircraft = "po2"
+
+[main]
+retracts = false             # fixed two-strut gear, rubber-cord shock absorbers
+legs_per_side = 2            # two V-shaped round steel tubes per side (rear one telescopic)
+wheels_per_side = 1
+track_m = 1.674              # ru.wikipedia: 1.65 m (U-2 trainer), 1.674 m (Po-2)
+tyre_diameter_m = 0.70       # 700 x 100, spoked wheel, 2.5-4 atm
+tyre_width_m = 0.10
+brace = "v-struts-rubber-cord"
+doors_on_leg = false
+doors_on_airframe = false
+
+[third]
+kind = "skid"                # steerable wooden tail skid with rubber cord, linked to the rudder cables
+retracts = false
+doors = false
+
+[confidence]
+retracts = "high"
+legs_per_side = "high"
+track_m = "high"
+tyre_diameter_m = "high"
+tyre_width_m = "high"
+brace = "high"
+"third.kind" = "high"
+"third.retracts" = "high"
+
+[[source]]
+id = "S1"
+title = "ru.wikipedia, U-2 (Shassi, Hvostovaya opora, dimensions)"
+url = "https://ru.wikipedia.org/wiki/У-2_(самолёт)"
+
+[[source]]
+id = "S2"
+title = "en.wikipedia, Polikarpov Po-2 (fixed conventional landing gear)"
+url = "https://en.wikipedia.org/wiki/Polikarpov_Po-2"

@@ -42,6 +42,7 @@ BIPLANE = ("po2",)
 TWIN_BOOM = ("p38j",)
 ENGINE_BEHIND_PILOT = ("p39q",)
 TAIL_ON_BODY = ("p51d-25",)  # fin and tailplane belong to the fuselage nodes
+BODY_HALF = {"me262-a1a": .85}  # the closed belly of its fuselage node reaches out under the wing
 KEEP = ("yak1",)  # measured and accepted in spec 0121: only written when named
 Box = tuple[np.ndarray, np.ndarray]  # low corner, high corner
 
@@ -151,6 +152,8 @@ class Airframe:
 
     def _body_half(self, own: np.ndarray) -> float:
         """Half width of the fuselage beside the wing."""
+        if self.id in BODY_HALF:
+            return BODY_HALF[self.id]
         if self.split_body and not self.tailless:
             aileron = self.s.surface["AileronL"] | self.s.surface["AileronR"]
             x1 = self.x[aileron].min()
@@ -259,7 +262,8 @@ class Airframe:
     def _body(self, fixed: np.ndarray) -> np.ndarray:
         ridge = (self.y < .30) & (self.z < self.back - .05) & (self.x < self.tail_front + 3.0)  # fin and its fillet
         if self.split_body and not self.tailless:
-            return (fixed & self.s.body_node | self.s.nose) & ~ridge & ~self.tail & ~self.fins
+            own = self.s.body_node & (self.y <= BODY_HALF.get(self.id, np.inf) + .02)
+            return (fixed & own | self.s.nose) & ~ridge & ~self.tail & ~self.fins
         m = ~ridge & (fixed | self.s.glazed | self.s.nose) & (self.y <= self.body_half + .02) & ~self.tail & ~self.fins & ~self.wing
         return m
 

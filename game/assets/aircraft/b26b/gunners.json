@@ -52,7 +52,17 @@
         { "direction": [0.915, -0.344, 0.21], "halfAngle": 17.1 },
         { "direction": [-0.899, 0.0, -0.438], "halfAngle": 5.0 },
         { "direction": [-0.843, 0.0, -0.537], "halfAngle": 5.0 },
-        { "direction": [-0.777, 0.0, -0.629], "halfAngle": 5.0 }
+        { "direction": [-0.777, 0.0, -0.629], "halfAngle": 5.0 },
+        { "direction": [0.627, 0.774, 0.087], "halfAngle": 8 },
+        { "direction": [0.925, 0.375, -0.06], "halfAngle": 8 },
+        { "direction": [0.785, 0.613, 0.087], "halfAngle": 4.5 },
+        { "direction": [0.43, 0.902, 0.04], "halfAngle": 7 },
+        { "direction": [0.865, 0.499, -0.052], "halfAngle": 4 },
+        { "direction": [0.627, -0.774, 0.087], "halfAngle": 8 },
+        { "direction": [0.925, -0.375, -0.06], "halfAngle": 8 },
+        { "direction": [0.785, -0.613, 0.087], "halfAngle": 4.5 },
+        { "direction": [0.43, -0.902, 0.04], "halfAngle": 7 },
+        { "direction": [0.865, -0.499, -0.052], "halfAngle": 4 }
       ],
       "source": "Martin Model 250CE electric amplidyne dorsal turret (2x .50 M2, 400 rpg, N-6 non-computing reflector sight, 40/38 deg/s, [-5..85] el, tall single vertical fin & forward canopy/prop fire interrupters; AN 01-35E-1/-2 & 320th BG archive, ADR-0050)."
     },

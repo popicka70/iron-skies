@@ -215,6 +215,14 @@ def load_glb_exterior_mesh(
     return all_verts, all_tris, prop_centers_body
 
 
+def _section(tris: np.ndarray, y: float) -> np.ndarray:
+    """Points where the edges of the triangles cross the plane at ``y``: vertices alone miss the skin of a coarse wing."""
+    a, b = tris.reshape(-1, 3), np.roll(tris, -1, axis=1).reshape(-1, 3)
+    cross = (a[:, 1] - y) * (b[:, 1] - y) < 0.0
+    a, b = a[cross], b[cross]
+    return a + (b - a) * ((y - a[:, 1]) / (b[:, 1] - a[:, 1]))[:, None]
+
+
 def _point_to_triangles_min_dist(
     pt: np.ndarray,
     tris: np.ndarray,
@@ -415,7 +423,7 @@ def check_aircraft(aircraft_dir: Path, max_muzzle_nodes: int) -> list[str]:
 
             # Wing-gun Body Z sign / vertical alignment check (|Y| > 1.2 m).
             if abs(pt[1]) > 1.20:
-                band = verts[np.abs(verts[:, 1] - pt[1]) < 0.08]
+                band = _section(tris, float(pt[1]))
                 if len(band) >= 10:
                     x_hi = float(np.max(band[:, 0]))
                     le_band = band[band[:, 0] >= x_hi - 0.35]

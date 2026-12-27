@@ -1,0 +1,62 @@
+aircraft = "me262-a1a"
+
+# NOTE: main-gear retraction direction was NOT found in any source; "motion" is omitted on purpose.
+[main]
+retracts = true
+well = "wing"                # between fuselage and nacelle (photo, medium)
+legs_per_side = 1
+wheels_per_side = 1
+track_m = 2.60               # measured on the repo 3-view, wheel centres +/-1.30 m
+tyre_diameter_m = 0.84       # 840 x 300 (kit review; drawing 0.86 x 0.30)
+tyre_width_m = 0.30
+actuator = "hydraulic"
+doors_on_leg = true          # outboard leg door (photos)
+doors_on_airframe = true     # a door hangs near the well when gear is down (photos)
+airframe_doors_closed_when_down = false
+
+[third]
+kind = "nose"
+retracts = true
+motion = "aft"               # game comment plus Ar 234 analogy; no source opened
+tyre_diameter_m = 0.66       # 660 x 160 (Wikipedia footnote)
+tyre_width_m = 0.16
+wheelbase_m = 3.97           # repo side view, medium
+doors = true                 # narrow leg door on the front face plus a large nose-bay door
+doors_closed_when_down = false   # nose-bay door seen hanging open beside the leg when parked
+
+[confidence]
+well = "medium"
+track_m = "medium"
+tyre_diameter_m = "medium"
+tyre_width_m = "medium"
+actuator = "low"
+doors_on_leg = "medium"
+doors_on_airframe = "medium"
+airframe_doors_closed_when_down = "medium"
+"third.retracts" = "high"
+"third.motion" = "low"
+"third.tyre_diameter_m" = "high"
+"third.tyre_width_m" = "high"
+"third.wheelbase_m" = "medium"
+"third.doors" = "medium"
+"third.doors_closed_when_down" = "medium"
+
+[[source]]
+id = "S1"
+title = "Wikipedia, Messerschmitt Me 262"
+url = "https://en.wikipedia.org/wiki/Messerschmitt_Me_262"
+
+[[source]]
+id = "S2"
+title = "Warbirds Resource Group, Me 262 design"
+url = "https://warbirdsresourcegroup.org/LRG/luftwaffe_messerschmitt_me262_design.html"
+
+[[source]]
+id = "S4"
+title = "Me 262 3-view (Voytek S, CC BY-SA 3.0), repo docs/art/reference/me262-a1a"
+url = "https://commons.wikimedia.org/wiki/File:Messerschmitt_Me_262_Schwalbe_3d_drawing.svg"
+
+[[source]]
+id = "S6"
+title = "Wikimedia Commons, NMUSAF and Cosford Me 262 photos (viewed, cached outside the repo)"
+url = "https://commons.wikimedia.org/wiki/Category:Messerschmitt_Me_262"

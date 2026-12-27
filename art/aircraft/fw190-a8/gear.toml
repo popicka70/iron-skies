@@ -1,0 +1,135 @@
+base = "e5be7c6d94b099e7b594ccf6848c351b003881c56b0e234eaa0d7a1ab9f0a99b"
+base_size = 19466145
+
+# The base model has no skin at the root of the port wing (x -0.42..-0.71, whole chord): take the starboard root.
+[[twin]]
+objects = ["ExteriorStatic"]
+to = "port"
+box = [0.0, 0.74, -0.75, 2.10, -0.62, -0.05]
+
+# The starboard wing goes on inside the fuselage.
+[[clean]]
+object = "ExteriorStatic"
+box = [0.0, 0.44, 1.12, 1.93, -0.63, -0.46]
+
+# Inner flanges of the root fairing: they stand in the wheel. On the port side the flange is the only skin on top, so it stays.
+[[clean]]
+object = "ExteriorStatic"
+box = [0.50, 0.72, 1.15, 1.70, -0.37, -0.260]
+
+[[clean]]
+object = "ExteriorStatic"
+box = [0.50, 0.72, 1.70, 1.85, -0.37, -0.265]
+
+# Rear part of the gun tube: it ran through the new well.
+[[clean]]
+object = "ExteriorStatic"
+box = [0.465, 0.66, 1.02, 1.75, -0.41, -0.262]
+
+# Hidden side of the fuselage inside the wing, and a rib across the well.
+[[clean]]
+object = "FuselageFront"
+box = [0.45, 0.64, 1.09, 1.70, -0.50, -0.205]
+
+[[clean]]
+object = "FuselageFront"
+box = [0.45, 0.64, 1.70, 1.935, -0.47, -0.268]
+
+[[clean]]
+object = "FuselageFront"
+mirror = false
+box = [0.45, 0.64, 1.93, 1.97, -0.47, -0.268]
+
+[[clean]]
+object = "ExteriorStatic"
+box = [0.59, 0.64, 1.74, 1.86, -0.295, -0.264]
+
+[[clean]]
+object = "ExteriorStatic"
+box = [0.6985, 0.7015, -0.10, 2.00, -0.52, -0.232]
+
+[[clean]]
+object = "ExteriorStatic"
+box = [0.690, 0.710, 1.80, 1.97, -0.43, -0.296]
+
+[[clean]]
+object = "ExteriorStatic"
+box = [0.44, 0.685, 1.76, 1.93, -0.435, -0.29]
+
+[[clean]]
+object = "ExteriorStatic"
+box = [0.44, 0.685, 1.93, 1.99, -0.425, -0.302]
+
+[[heal]]
+name = "wing root, seam"
+outline = [[0.53, 1.10], [0.53, 1.93], [0.415, 1.93], [0.415, 1.70], [0.445, 1.45], [0.470, 1.10]]
+donor = [0.35, -0.85]
+range = [-0.565, -0.462]
+ring = 0.015
+step = 0.08
+
+# The old well and strut slot: too far outboard, for a leg of the wrong length.
+[[heal]]
+name = "wing well"
+outline = [[0.600, 1.350], [0.700, 1.200], [0.850, 1.140], [1.100, 1.140], [1.300, 1.240], [1.420, 1.400], [1.500, 1.490], [2.000, 1.590], [2.130, 1.660], [2.150, 1.760], [2.100, 1.850], [2.000, 1.875], [1.500, 1.810], [1.400, 1.740], [1.280, 1.880], [1.100, 1.940], [0.850, 1.940], [0.700, 1.880], [0.600, 1.720]]
+donor = [0.0, -0.8]
+step = 0.08
+
+# Lining, struts and pipes of the old well.
+[[clean]]
+object = "ExteriorHardware"
+box = [0.58, 2.14, 1.14, 1.93, -0.54, -0.10]
+materials = ["wheel_well", "wheel_well_rib", "chrome", "hydraulic_brass"]
+
+[main]
+# Trunnion on the main spar; the leg rakes forward and leans inboard, the wheel stands inboard of the leg.
+# It swings inboard, the wheel lies flat ahead of the spar with its inner half under the fuselage.
+pivot = [2.06, 1.65, -0.225]
+wheel = [1.745, 2.13, -1.685]
+stowed = [0.5056, 1.555, -0.415]
+axle = [1, 0, -0.03]
+stowed_axle = [0.2924, 0.088, -0.9563]
+window = [0.04, 0.86]
+node = [{ name = "GearOleo", pivot = [1.9233, 1.904, -0.9984], dir = [0.2008, -0.306, 0.9306], oleo = 0.2 }]
+tyre = { dia = 0.7, width = 0.166, rim = 0.33, style = "holes:8", tread = "ribs", out = -1, seg = 28 }
+# The strut ends above the tyre; a flat arm passes down between tyre and leg door to the axle.
+part = [
+  { kind = "tube", a = [2.06, 1.56, -0.225], b = [2.06, 1.74, -0.225], r = 0.042 },
+  { kind = "oleo", low_on = "GearOleo", a = [2.06, 1.65, -0.225], b = [1.8543, 2, -1.2902], r = 0.046, stroke = 0.2, split = 0.74 },
+  { kind = "tube", on = "GearOleo", a = [1.8605, 1.9895, -1.2582], b = [1.909, 2.0264, -1.3727], r = 0.022 },
+  { kind = "bar", on = "GearOleo", a = [1.9112, 2.0216, -1.358], b = [1.813, 2.13, -1.687], width = 0.085, height = 0.009, wide = [0, 1, 0.3] },
+  { kind = "tube", on = "GearOleo", a = [1.824, 2.13, -1.6874], b = [1.765, 2.13, -1.6856], r = 0.026 },
+]
+link = [
+  # Elbow linkage of the electric drive on the spar.
+  { name = "GearRetractionArm", kind = "fold", a = [1.6094, 1.5467, -0.1972], b = [1.9624, 1.7238, -0.6776], knee = [1.7799, 1.6352, -0.4434], bend = [-1, 0, -0.7], r = 0.017 },
+  { name = "GearScissor", kind = "fold", from = "GearMain", on = "GearOleo", a = [1.9102, 1.8568, -1.0127], b = [1.8751, 1.9408, -1.2688], knee = [1.8934, 1.8246, -1.1371], bend = [0, -1, 0], width = 0.07, r = 0.009 },
+]
+# The hole follows the strut and the circle of the tyre, and has a squared inner end under the fuselage.
+well = [
+  { outline = [[0.600, 1.194], [0.656, 1.213], [0.723, 1.250], [0.782, 1.300], [0.829, 1.361], [1.160, 1.490], [2.115, 1.552], [2.135, 1.582], [2.135, 1.726], [2.115, 1.756], [1.160, 1.710], [0.829, 1.771], [0.782, 1.836], [0.723, 1.891], [0.656, 1.932], [0.600, 1.953]], depth = 0.262, ribs = 0.0, range = [-0.75, -0.262], under = "ExteriorStatic" },
+  { outline = [[0.181, 1.182], [0.506, 1.182], [0.582, 1.190], [0.600, 1.194], [0.600, 1.953], [0.582, 1.957], [0.506, 1.966], [0.181, 1.966], [0.121, 1.896], [0.121, 1.252]], depth = 0.27, ribs = 0.0, range = [-0.75, -0.262], under = "ExteriorStatic" },
+]
+door = [
+  { name = "GearDoor", on = "GearMain", thickness = 0.005, range = [-0.75, -0.262], outline = [[0.356, 1.182], [0.506, 1.182], [0.582, 1.190], [0.656, 1.213], [0.723, 1.250], [0.782, 1.300], [0.829, 1.361], [1.160, 1.490], [2.115, 1.552], [2.135, 1.582], [2.135, 1.726], [2.115, 1.756], [1.160, 1.710], [0.829, 1.771], [0.782, 1.836], [0.723, 1.891], [0.656, 1.932], [0.582, 1.957], [0.506, 1.966], [0.356, 1.966]] },
+  # Hangs open beside the belly while the gear is down; the wheel shuts it last.
+  { name = "GearInnerDoor", thickness = 0.005, range = [-0.75, -0.48], outline = [[0.356, 1.966], [0.181, 1.966], [0.121, 1.896], [0.121, 1.252], [0.181, 1.182], [0.356, 1.182]], hinge = [[0.133, 1.272], [0.133, 1.854]], open = 112, keys = [[0, 1], [0.85, 1], [1, 0]] },
+]
+
+[third]
+# A cable from the starboard leg pulls the whole strut 0.26 m up its track; the lower half of the tyre stays out. No doors.
+pivot = [0, -4.250, -0.105]
+wheel = [0, -4.28, -0.48]
+stowed = [0, -4.28, -0.220]
+swing_axis = [1, 0, 0]
+swing_deg = 0.0
+window = [0.04, 0.86]
+node = [{ name = "GearTailOleo", pivot = [0, -4.250, -0.205], dir = [0, 0, 1], move = 0.26, oleo = 0.08 }]
+tyre = { dia = 0.35, width = 0.135, rim = 0.19, style = "spokes:8" }
+part = [
+  { kind = "tube", on = "GearTailOleo", a = [0, -4.275, -0.065], b = [0, -4.275, -0.280], r = 0.028 },
+  { kind = "tube", on = "GearTailOleo", a = [0, -4.160, -0.195], b = [0, -4.145, -0.300], r = 0.034 },
+  { kind = "bar", on = "GearTailOleo", a = [0, -4.275, -0.255], b = [0, -4.155, -0.260], width = 0.045, height = 0.05, wide = [1, 0, 0] },
+  { kind = "fork", on = "GearTailOleo", a = [0, -4.145, -0.293], b = [0, -4.28, -0.48], gap = 0.147, r = 0.011 },
+]
+well = [ { outline = [[-0.054, -4.055], [-0.074, -4.095], [-0.074, -4.280], [-0.067, -4.420], [-0.045, -4.475], [0.045, -4.475], [0.067, -4.420], [0.074, -4.280], [0.074, -4.095], [0.054, -4.055]], depth = 0.30, ribs = 0.0 } ]

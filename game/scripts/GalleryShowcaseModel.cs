@@ -101,6 +101,25 @@ public static class GalleryShowcaseModel
             ? PadTopElevationMeters - lowestLocalVertexY
             : PadTopElevationMeters;
 
+    /// <summary>Nose-up angle of the parked aircraft and the height of its wheels under the model origin at that angle.</summary>
+    public readonly record struct ParkedStance(float PitchRad, float WheelsY);
+
+    /// <summary>The attitude in which the main wheels and the tail or nose wheel touch the pad together.</summary>
+    public static ParkedStance ResolveParkedStance(AircraftDefinition definition)
+    {
+        if (definition.GearLegs is not { Length: >= 3 } legs)
+        {
+            return default;
+        }
+
+        var main = legs[0].ContactBody;
+        var third = legs[2].ContactBody;
+        double pitch = Math.Atan((main.Z - third.Z) / (main.X - third.X));
+        return double.IsFinite(pitch)
+            ? new ParkedStance((float)pitch, (float)(main.X * Math.Sin(pitch) - main.Z * Math.Cos(pitch)))
+            : default;
+    }
+
     /// <summary>
     /// Derives per-leg visual retractability flags from an aircraft's <c>aircraft.json</c>
     /// <see cref="GearLeg"/> array so fixed undercarriage (e.g. Ju 52/3m mains &amp; tail,
@@ -144,8 +163,7 @@ public static class GalleryShowcaseModel
         bool mainRight = !hasRight || retRight;
         bool third = !hasThird || retThird;
 
-        // Aircraft with non-retractable castoring tailwheels whose main undercarriage still
-        // retracts cleanly: C-47A Skytrain, Bf 109 F-2 (fixed-strut fit), Bf 109 G-6, Bf 110 G-4, and Yak-1.
+        // The tail wheel is drawn fixed; the physics may still call it retractable (docs/wiki/aircraft-pipeline.md).
         if (HasFixedTailwheel(definition.Id))
         {
             third = false;
@@ -154,14 +172,20 @@ public static class GalleryShowcaseModel
         return new FleetExteriorKinematicsModel.GearRetractableMask(mainLeft, mainRight, third);
     }
 
-    /// <summary>True for retractable-main-gear aircraft whose authored tailwheel is fixed (non-retractable).</summary>
+    /// <summary>True for aircraft whose tail wheel does not move in gear.json. LandingGearRigTests keeps the two equal.</summary>
     public static bool HasFixedTailwheel(string? aircraftId) =>
-        string.Equals(aircraftId, "c47", StringComparison.OrdinalIgnoreCase)
-        || string.Equals(aircraftId, "bf109-f2", StringComparison.OrdinalIgnoreCase)
-        || string.Equals(aircraftId, "bf109-g6", StringComparison.OrdinalIgnoreCase)
+        string.Equals(aircraftId, "bf109-g6", StringComparison.OrdinalIgnoreCase)
         || string.Equals(aircraftId, "bf110-g4", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(aircraftId, "c47", StringComparison.OrdinalIgnoreCase)
         || string.Equals(aircraftId, "hs129", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(aircraftId, "hurricane-mk2b", StringComparison.OrdinalIgnoreCase)
         || string.Equals(aircraftId, "i16", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(aircraftId, "il2m3", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(aircraftId, "il4", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(aircraftId, "ju52-3m", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(aircraftId, "lancaster-b1", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(aircraftId, "spitfire-mk2a", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(aircraftId, "spitfire-mk9", StringComparison.OrdinalIgnoreCase)
         || string.Equals(aircraftId, "yak1", StringComparison.OrdinalIgnoreCase);
 
     public const float CockpitYawLimitDeg = 145.0f;

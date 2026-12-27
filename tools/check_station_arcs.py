@@ -61,7 +61,7 @@ LIMITS = {
     ("b24j", "nose"): 0.15,  # the turret ring, 44 mm thick, at one elevation
     ("b24j", "tail"): 0.15,
 }
-TAIL_LEG_STAYS_OUT = {"bf110-g4"}  # ResolveGearKinematics: the leg does not vanish when it is up
+TAIL_LEG_STAYS_OUT = {"bf110-g4"}  # `retractable` for the physics, but the drawn wheel stays down
 AZ_STEPS, EL_STEPS = 9, 7
 NEAR_M, FAR_M = 0.05, 12.0
 
@@ -120,8 +120,10 @@ def blocked_aims(stations: crew.GlbScene, exterior: crew.GlbScene, mount: dict,
         for n in exterior.name_to_indices.get(prefix + sid, []):
             hidden |= exterior.subtree_nodes(n)
     if tail_leg_up:
-        for n in exterior.name_to_indices.get("GearTail", []):
-            hidden |= exterior.subtree_nodes(n)
+        for name, nodes in exterior.name_to_indices.items():
+            if name.startswith("GearTail"):  # the leg, its jack, and its doors, which are flush when they are shut
+                for n in nodes:
+                    hidden |= exterior.subtree_nodes(n)
     parts = [(c.node_name, c.tris, False) for c in stations.opaque_chunks if c.node_idx in fixed]
     parts += [(c.node_name, c.tris, c.material_name.startswith("airframe"))
               for c in exterior.opaque_chunks if c.node_idx not in hidden]

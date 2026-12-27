@@ -1,0 +1,61 @@
+aircraft = "c47"
+[main]
+retracts = true
+motion = "forward"
+well = "nacelle"
+legs_per_side = 2
+wheels_per_side = 1
+swing_deg = 85.0
+wheel_twist_deg = 0.0
+stowed = "partly-exposed"
+track_m = 5.7
+tyre_diameter_m = 1.14
+tyre_width_m = 0.43
+actuator = "hydraulic"
+brace = "drag-folding"
+doors_on_leg = false
+doors_on_airframe = false
+[third]
+kind = "tail"
+wheelbase_m = 11.16          # NASA EG-0016-01 at 25.8 px/m
+retracts = false
+tyre_diameter_m = 0.56
+tyre_width_m = 0.23
+doors = false
+[confidence]
+motion = "medium"
+legs_per_side = "medium"
+swing_deg = "low"
+wheel_twist_deg = "medium"
+stowed = "medium"
+track_m = "medium"
+tyre_diameter_m = "high"
+tyre_width_m = "medium"
+actuator = "high"
+brace = "medium"
+doors_on_leg = "low"
+doors_on_airframe = "low"
+"third.retracts" = "high"
+"third.tyre_diameter_m" = "high"
+"third.tyre_width_m" = "medium"
+"third.doors" = "medium"
+[[source]]
+id = "S1"
+title = "Army-Navy Index of Aeronautical Equipment, Vol. 2 Landing Gear Equipment (17.00-16 mains, 9.00-6 tail)"
+url = "https://cdn.shopify.com/s/files/1/1343/9895/files/Army-Navy_Index_of_Aeronautical_Equipment_-_Volume_2_-_Landing_Gear_Equipment_663845b4-77ae-47fb-9cb8-92eaf62f1a9c.pdf"
+[[source]]
+id = "S2"
+title = "DC-3 Crew Chief Notes (EnginHistory): hydraulics, tyre pressures, tail-wheel lock, downlock pin at forward spar"
+url = "https://mail.enginehistory.org/Operations/DC-3CrewChiefNotes.pdf"
+[[source]]
+id = "S3"
+title = "Deutsches Technikmuseum Berlin C-47 undercarriage photos on Wikimedia Commons (twin-leg yoke, arched drag frame)"
+url = "https://commons.wikimedia.org/wiki/Category:Douglas_C-47_Skytrain_in_the_Deutsches_Technikmuseum_Berlin"
+[[source]]
+id = "S4"
+title = "NASA Dryden C-47/R4D three-view line drawings EG-0016-01"
+url = "https://www1.dfrc.nasa.gov/Gallery/Graphics/C-47/Large/EG-0016-01.gif"
+
+# Higher limits for this aircraft. The nacelles of the model sit too far aft; the main wheel keeps its place in the nacelle.
+[accept]
+wheelbase_pct = 7.5

@@ -1,0 +1,43 @@
+aircraft = "wellington-bx"
+[main]
+track_m = 5.86   # nacelle centres of the model, agrees with the photo
+tyre_width_m = 0.42   # same photo
+tyre_diameter_m = 1.32   # camera fit on Dwi_wellington_front.jpg, 1.33 m
+retracts = true
+motion = "aft"
+well = "nacelle"
+legs_per_side = 2   # IWM CBM1922, C245 and the DWI front view: two oleo legs with an X brace
+wheels_per_side = 1
+wheel_twist_deg = 0.0
+stowed = "partly-exposed"
+actuator = "hydraulic"
+doors_on_airframe = true
+[third]
+kind = "tail"
+retracts = true
+doors = true
+[confidence]
+motion = "high"
+legs_per_side = "medium"
+wheel_twist_deg = "low"
+stowed = "medium"
+actuator = "high"
+doors_on_airframe = "low"
+"third.retracts" = "high"
+"third.doors" = "low"
+[[source]]
+id = "S1"
+title = "AP.1578 Wellington III/X Pilot's Notes (reproduction), systems and hydraulics"
+url = "https://airpages.ru/eng/uk/wel_02.shtml"
+[[source]]
+id = "S2"
+title = "worldwarphotos.info, Vickers Wellington gallery (wheels retract backward into engine nacelles)"
+url = "https://www.worldwarphotos.info/gallery/uk/raf/wellington1"
+[[source]]
+id = "S3"
+title = "backtonormandy.org, Wellington (Mk I wheels enclosed; later larger wheels partly exposed), via search summary"
+url = "https://backtonormandy.org/stories/wellington.html"
+[[source]]
+id = "S4"
+title = "Wikipedia, Vickers Wellington (Mk IA gear moved forward 3 in, stronger u/c with larger wheels)"
+url = "https://en.wikipedia.org/wiki/Vickers_Wellington"

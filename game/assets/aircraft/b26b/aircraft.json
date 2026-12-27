@@ -79,9 +79,9 @@
     {
       "id": "left",
       "positionM": [
-        2.65,
-        -3.55,
-        0.5
+        2.97,
+        -3.34,
+        -0.13
       ],
       "thrustAxis": [
         1,
@@ -135,9 +135,9 @@
     {
       "id": "right",
       "positionM": [
-        2.65,
-        3.55,
-        0.5
+        2.97,
+        3.34,
+        -0.13
       ],
       "thrustAxis": [
         1,
@@ -203,8 +203,8 @@
     {
       "contact": [
         -0.45,
-        -3.55,
-        2.84
+        -3.34,
+        2.3
       ],
       "spring": 420000,
       "damping": 83000,
@@ -217,8 +217,8 @@
     {
       "contact": [
         -0.45,
-        3.55,
-        2.84
+        3.34,
+        2.3
       ],
       "spring": 420000,
       "damping": 83000,
@@ -230,9 +230,9 @@
     },
     {
       "contact": [
-        4.85,
+        5.71,
         0.0,
-        2.84
+        2.3
       ],
       "spring": 200000,
       "damping": 40000,
@@ -254,7 +254,7 @@
       "dispersion": 0.0035,
       "projectileMassKg": 0.046,
       "recoilGasFactor": 1.16,
-      "muzzle": [2.08, -1.098, -0.509],
+      "muzzle": [3.08, -1.098, 0.451],
       "beltId": "usaaf-50-late"
     },
     {
@@ -266,7 +266,7 @@
       "dispersion": 0.0035,
       "projectileMassKg": 0.046,
       "recoilGasFactor": 1.16,
-      "muzzle": [2.08, -1.175, -0.169],
+      "muzzle": [3.08, -0.845, 0.811],
       "beltId": "usaaf-50-late"
     },
     {
@@ -278,7 +278,7 @@
       "dispersion": 0.0035,
       "projectileMassKg": 0.046,
       "recoilGasFactor": 1.16,
-      "muzzle": [2.08, 1.098, -0.509],
+      "muzzle": [3.08, 1.098, 0.451],
       "beltId": "usaaf-50-late"
     },
     {
@@ -290,7 +290,7 @@
       "dispersion": 0.0035,
       "projectileMassKg": 0.046,
       "recoilGasFactor": 1.16,
-      "muzzle": [2.08, 1.175, -0.169],
+      "muzzle": [3.08, 0.845, 0.811],
       "beltId": "usaaf-50-late"
     }
   ],
@@ -300,9 +300,9 @@
   "pFactorStrength": 0.45,
   "slipstreamTorqueRecovery": 0.55,
   "engineDownThrustDeg": 9.0,
-  "finOffsetDeg": 0.1123,
-  "wingWashInDiffDeg": 0.1017,
-  "fixedElevatorTabBias": 0.0385,
+  "finOffsetDeg": 0.1071,
+  "wingWashInDiffDeg": 0.1007,
+  "fixedElevatorTabBias": 0.060929,
   "cyR": 0.32,
   "cyP": -0.02,
   "cyRudderPerRad": 0.132,

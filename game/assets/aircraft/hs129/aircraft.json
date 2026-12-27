@@ -216,7 +216,7 @@
   "gearTravelSeconds": 10.0,
   "gear": [
     {
-      "contact": [0.7653, -1.8548, 1.9029],
+      "contact": [0.77, -2.06, 1.78],
       "spring": 180000,
       "damping": 38000,
       "maxCompression": 0.38,
@@ -227,7 +227,7 @@
       "reboundDampingMultiplier": 2.5
     },
     {
-      "contact": [0.7653, 1.8550, 1.9029],
+      "contact": [0.77, 2.06, 1.78],
       "spring": 180000,
       "damping": 38000,
       "maxCompression": 0.38,
@@ -238,7 +238,7 @@
       "reboundDampingMultiplier": 2.5
     },
     {
-      "contact": [-6.3160, 0.0, 0.5973],
+      "contact": [-6.316, 0.0, 0.597],
       "spring": 60000,
       "damping": 14000,
       "maxCompression": 0.30,

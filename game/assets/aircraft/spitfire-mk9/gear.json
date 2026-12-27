@@ -1,0 +1,224 @@
+{
+ "version": 1,
+ "source": "art/aircraft/spitfire-mk9/gear.toml",
+ "legs": [
+  {
+   "id": "mainR",
+   "movers": [
+    {
+     "node": "GearMainR",
+     "parent": -1,
+     "pivot": [
+      0.655,
+      -0.3,
+      -1.41
+     ],
+     "axis": [
+      -0.19883,
+      -0.2457,
+      0.94874
+     ],
+     "deg": [
+      [
+       0.05,
+       0.0
+      ],
+      [
+       0.95,
+       92.1479
+      ]
+     ]
+    },
+    {
+     "node": "GearOleoR",
+     "parent": 0,
+     "pivot": [
+      0.712,
+      -0.88,
+      -1.578
+     ],
+     "oleo": {
+      "dir": [
+       -0.09402,
+       0.95624,
+       0.27707
+      ],
+      "max": 0.14
+     }
+    },
+    {
+     "node": "GearWheelR",
+     "parent": 1,
+     "pivot": [
+      0.845,
+      -1.27,
+      -1.635
+     ]
+    }
+   ],
+   "links": [
+    {
+     "node": "GearScissorAR",
+     "node2": "GearScissorBR",
+     "kind": "fold",
+     "leg": 1,
+     "a": [
+      0.705,
+      -0.812,
+      -1.605
+     ],
+     "b": [
+      0.715,
+      -0.969,
+      -1.611
+     ],
+     "from": 0,
+     "k": [
+      0.706,
+      -0.857,
+      -1.675
+     ],
+     "hinge": [
+      0.99763,
+      0.06446,
+      -0.02395
+     ]
+    }
+   ],
+   "wheel": {
+    "node": "GearWheelR",
+    "axis": [
+     0.99597,
+     0.08964,
+     -0.0
+    ],
+    "radius": 0.305
+   }
+  },
+  {
+   "id": "mainL",
+   "movers": [
+    {
+     "node": "GearMainL",
+     "parent": -1,
+     "pivot": [
+      -0.655,
+      -0.3,
+      -1.41
+     ],
+     "axis": [
+      -0.19883,
+      0.2457,
+      -0.94874
+     ],
+     "deg": [
+      [
+       0.05,
+       0.0
+      ],
+      [
+       0.95,
+       92.1479
+      ]
+     ]
+    },
+    {
+     "node": "GearOleoL",
+     "parent": 0,
+     "pivot": [
+      -0.712,
+      -0.88,
+      -1.578
+     ],
+     "oleo": {
+      "dir": [
+       0.09402,
+       0.95624,
+       0.27707
+      ],
+      "max": 0.14
+     }
+    },
+    {
+     "node": "GearWheelL",
+     "parent": 1,
+     "pivot": [
+      -0.845,
+      -1.27,
+      -1.635
+     ]
+    }
+   ],
+   "links": [
+    {
+     "node": "GearScissorAL",
+     "node2": "GearScissorBL",
+     "kind": "fold",
+     "leg": 1,
+     "a": [
+      -0.705,
+      -0.812,
+      -1.605
+     ],
+     "b": [
+      -0.715,
+      -0.969,
+      -1.611
+     ],
+     "from": 0,
+     "k": [
+      -0.706,
+      -0.857,
+      -1.675
+     ],
+     "hinge": [
+      0.99763,
+      -0.06446,
+      0.02395
+     ]
+    }
+   ],
+   "wheel": {
+    "node": "GearWheelL",
+    "axis": [
+     0.99597,
+     -0.08964,
+     0.0
+    ],
+    "radius": 0.305
+   }
+  },
+  {
+   "id": "third",
+   "movers": [
+    {
+     "node": "GearTail",
+     "parent": -1,
+     "pivot": [
+      0.0,
+      -0.04,
+      4.21
+     ]
+    },
+    {
+     "node": "GearWheelTail",
+     "parent": 0,
+     "pivot": [
+      0.0,
+      -0.25,
+      4.54
+     ]
+    }
+   ],
+   "wheel": {
+    "node": "GearWheelTail",
+    "axis": [
+     1.0,
+     0.0,
+     -0.0
+    ],
+    "radius": 0.1225
+   }
+  }
+ ]
+}

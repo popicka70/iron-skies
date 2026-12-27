@@ -23,12 +23,11 @@ public sealed partial class AircraftVisual : Node3D
             "ElevatorL", "ElevatorR", "Rudder", "RudderL", "RudderR",
             "DragRudderUpperL", "DragRudderUpperR", "DragRudderLowerL", "DragRudderLowerR",
             "GearMainL",
-            "GearMainR", "GearTail", "GearStowedL", "GearStowedR", "GearStowedTail",
+            "GearMainR", "GearTail",
             "GearOleoL", "GearOleoR", "GearOleoPistonL", "GearOleoPistonR",
             "GearWheelL", "GearWheelR", "GearWheelTail", "GearTailWheel", "GearNoseWheel",
             "GearTyreMainL", "GearTyreMainR", "GearTyreTail",
             "GearTyreHubL", "GearTyreHubR", "GearTyreHubTail",
-            "GearInnerDoorL", "GearInnerDoorR", "GearBraceL", "GearBraceR", "GearPinL", "GearPinR",
             "Canopy", "CanopyFrameLegacy", "CanopyHood",
             "CanopyHoodGlass", "CanopyHoodFrame",
             "WindscreenFrame", "WindscreenGlass", "RearCanopyFrame", "RearCanopyGlass",
@@ -168,7 +167,6 @@ public sealed partial class AircraftVisual : Node3D
                 || _halifaxHiddenFittings.Contains(mesh) || IsHalifaxCutaway(mesh)
                 || _ju52HiddenFittings.Contains(mesh) || IsJu52Cutaway(mesh)
                 || IsBombBayCutaway(mesh)
-                || (_gearKinematics.Doors is not null && mesh.Name.ToString().StartsWith("GearDoors", StringComparison.Ordinal))
                 || IsProtectedCrewStationExteriorNode(mesh)
                 || _propBladeNodeSet.Contains(mesh)
                 || mesh.Name.ToString().StartsWith("PropDisc_", StringComparison.Ordinal))
@@ -557,12 +555,6 @@ public sealed partial class AircraftVisual : Node3D
         {
             _cockpitInterior.Visible = false;
         }
-        if (_model is not null
-            && !_useShowcaseExterior
-            && _aircraftId is not ("b24j" or "halifax-b3" or "mosquito-fb6"))
-        {
-            BindFleetGear(_model);
-        }
         RegisterBombBayCutaways();
         DiscoverCrewStationExteriorNodes(_model, clearExisting: true);
     }
@@ -752,21 +744,11 @@ public sealed partial class AircraftVisual : Node3D
             AddChild(lod);
             _lods.Add(lod);
             DiscoverCrewStationExteriorNodes(lod, clearExisting: false);
-            if (_aircraftId == "b24j")
-            {
-                BindLiberatorMechanisms(lod);
-            }
-            else if (_aircraftId is "halifax-b3" or "mosquito-fb6" or "il2m3")
-            {
-                BindAftFoldingGear(lod);
-            }
-            else if (_useShowcaseExterior)
+            BindGearRig(lod);
+            BindLiberatorBallTurret(lod);
+            if (_useShowcaseExterior)
             {
                 BindSpitfireExterior(lod);
-            }
-            else
-            {
-                BindFleetGear(lod);
             }
 
             if (_useFleetLivingExterior)

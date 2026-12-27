@@ -1,0 +1,56 @@
+# Il-4: two shock struts per side with a cross brace, the wheel between them, folding rear struts; straight aft into the nacelle.
+# The lower tyre stays outside. Fixed tail wheel.
+base = "c16a9d5070b54ff0c76c905fde2ed38689ccba045f537881ec516ebfdf7760f9"
+base_size = 5234665
+remove = ["NacelleWheelWells"]
+
+[materials]
+chrome = [0.80, 0.82, 0.84]
+
+[[heal]]
+name = "nacelle bay"
+outline = [[2.40, 1.36], [2.40, -0.32], [3.10, -0.32], [3.10, 1.36]]
+donor = [0.92, -0.45]
+range = [-0.95, -0.55]
+step = 0.08
+
+[main]
+pivot = [2.75, 0.86, -0.45]
+wheel = [2.75, 0.86, -1.80]
+stowed = [2.75, -0.483, -0.585]
+window = [0.0, 0.80]
+node = [{ name = "GearOleo", pivot = [2.75, 0.86, -1.30], dir = [0, 0, 1], oleo = 0.18 }]
+tyre = { dia = 1.00, width = 0.35, rim = 0.46, style = "disc", tread = "ribs" }
+part = [
+  { kind = "oleo", low_on = "GearOleo", a = [2.531, 0.86, -0.45], b = [2.531, 0.86, -1.785], r = 0.040, stroke = 0.17, split = 0.62 },
+  { kind = "oleo", low_on = "GearOleo", a = [2.969, 0.86, -0.45], b = [2.969, 0.86, -1.785], r = 0.040, stroke = 0.17, split = 0.62 },
+  { kind = "tube", on = "GearOleo", a = [2.490, 0.86, -1.80], b = [3.010, 0.86, -1.80], r = 0.034 },
+  { kind = "tube", a = [2.475, 0.86, -0.45], b = [3.025, 0.86, -0.45], r = 0.036 },
+  { kind = "tube", a = [2.531, 0.86, -1.18], b = [2.969, 0.86, -1.18], r = 0.022 },
+  { kind = "tube", a = [2.531, 0.86, -0.72], b = [2.969, 0.86, -1.16], r = 0.018 },
+  { kind = "tube", a = [2.969, 0.86, -0.72], b = [2.531, 0.86, -1.16], r = 0.018 },
+]
+link = [
+  { name = "GearBraceIn", kind = "fold", a = [2.531, 0.03, -0.50], b = [2.531, 0.85, -1.06], bend = [0, 0, 1], r = 0.022 },
+  { name = "GearBraceOut", kind = "fold", a = [2.969, 0.03, -0.50], b = [2.969, 0.85, -1.06], bend = [0, 0, 1], r = 0.022 },
+  { name = "GearJack", kind = "slide", a = [2.75, 0.28, -0.20], b = [2.75, 0.85, -0.62], r = 0.032 },
+]
+well = [
+  { outline = [[2.43, 0.97], [2.43, -0.62], [2.56, -0.62], [2.56, -0.985], [2.94, -0.985], [2.94, -0.62], [3.07, -0.62], [3.07, 0.97]], depth = 0.95, nearest = true, ribs = 0.45 },
+]
+# The doors leave a gap for the tyre, which stays partly outside. The range keeps an inner shell of the nacelle (z -0.59) out of the doors.
+door = [
+  { name = "GearDoorIn", range = [-0.95, -0.60], outline = [[2.43, 0.97], [2.43, -0.62], [2.56, -0.62], [2.56, 0.02], [2.75, 0.02], [2.75, 0.97]], hinge = [[2.435, 0.90], [2.435, -0.56]], open = 84 },
+  { name = "GearDoorOut", range = [-0.95, -0.60], outline = [[3.07, 0.97], [3.07, -0.62], [2.94, -0.62], [2.94, 0.02], [2.75, 0.02], [2.75, 0.97]], hinge = [[3.065, 0.90], [3.065, -0.56]], open = 84 },
+]
+
+# Photo in flight (Ily-4.jpg, 58.6 px/m from the length of 14.8 m): axle 0.37 m under the belly, 0.75 m ahead of the tail tip.
+[third]
+retracts = false
+pivot = [0, -8.71, -0.02]
+wheel = [0, -8.88, -0.345]
+tyre = { dia = 0.40, width = 0.15, rim = 0.19, seg = 16 }
+part = [
+  { kind = "tube", a = [0, -8.72, 0.04], b = [0, -8.695, -0.20], r = [0.045, 0.036] },
+  { kind = "fork", a = [0, -8.695, -0.20], b = [0, -8.88, -0.345], gap = 0.17, r = 0.015 },
+]

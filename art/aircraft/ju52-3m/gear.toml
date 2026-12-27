@@ -1,0 +1,39 @@
+base = "d6836fbe0b4cbe15270cd6fd76573ff0827040617d48cf47962b299ce9a56aec"
+base_size = 19954641
+
+# Fixed gear. Sizes from the side view photo "Ju-Air Junkers Ju-52-3m HB-HOS OTT 2013 01" (Commons), 18.9 m = 1092 px: main tyre 1.10 m, tail
+# tyre 0.45 m, tail axle 0.24 m below and 0.55 m behind the lower rear edge of the fuselage. Layout: ONI three-view 1943: wheels lean 9 degrees,
+# closer together at the ground (4.15 m), upright leg to the wing 1.75 m from the centre, a broad strut and an aft tube to the lower edge of the fuselage.
+# Shape of the legs: photo "Ju-Air Junkers Ju-52-3m HB-HOS Hahnweide 2011 02".
+
+[main]
+retracts = false
+pivot = [1.75, 0.58, -0.74]
+wheel = [2.150, 0.55, -2.102]
+axle = [0.9877, 0, -0.1564]
+node = [{ name = "GearOleo", pivot = [1.80, 0.56, -1.40], dir = [-0.05, 0.02, 1.0], oleo = 0.15 }]
+tyre = { dia = 1.10, width = 0.375, rim = 0.44, style = "disc", tread = "ribs", seg = 36 }
+part = [
+  { kind = "tube", a = [1.75, 0.58, -0.70], b = [1.755, 0.58, -0.80], r = 0.060 },
+  { kind = "tube", a = [1.755, 0.58, -0.79], b = [1.800, 0.56, -1.36], r = 0.125, seg = 20 },
+  { kind = "tube", on = "GearOleo", a = [1.785, 0.565, -1.15], b = [1.860, 0.55, -2.00], r = 0.105, seg = 20 },
+  { kind = "tube", on = "GearOleo", a = [1.850, 0.55, -1.98], b = [1.865, 0.55, -2.07], r = [0.115, 0.075], seg = 16 },
+  { kind = "tube", on = "GearOleo", a = [1.840, 0.55, -2.053], b = [2.125, 0.55, -2.098], r = 0.060 },
+  # broad strut to the lower edge of the fuselage
+  { kind = "plate", on = "GearOleo", thickness = 0.075, points = [[1.80, 0.72, -1.98], [1.80, 0.42, -2.00], [0.86, 0.46, -0.93], [0.86, 0.82, -0.91]] },
+  # aft tube
+  { kind = "tube", on = "GearOleo", a = [1.82, 0.44, -1.98], b = [0.87, -0.78, -0.95], r = 0.042 },
+]
+
+[third]
+retracts = false
+pivot = [0, -12.42, 0.24]
+wheel = [0, -12.700, -0.054]
+node = [{ name = "GearTailOleo", pivot = [0, -12.48, 0.15], dir = [0, 0, 1], oleo = 0.05 }]
+tyre = { dia = 0.462, width = 0.160, rim = 0.20, style = "disc", tread = "smooth", seg = 24 }
+part = [
+  { kind = "tube", a = [0, -12.42, 0.30], b = [0, -12.485, 0.155], r = 0.055 },
+  { kind = "tube", a = [0, -12.13, 0.215], b = [0, -12.47, 0.165], r = 0.045 },
+  { kind = "tube", on = "GearTailOleo", a = [0, -12.478, 0.17], b = [0, -12.495, 0.125], r = 0.062 },
+  { kind = "fork", on = "GearTailOleo", a = [0, -12.490, 0.145], b = [0, -12.700, -0.055], gap = 0.180, r = 0.020 },
+]

@@ -1,0 +1,96 @@
+# I-16 type 24. The main strut hangs from a cardan at the end of the centre section, swings inward and aft and becomes 183 mm shorter (hand winch,
+# cable). Two rods behind it: the drag rod pulls the leg aft, the foot of the second one slides outboard in the wing. The wheel sits inboard of the strut.
+# Covers on the legs only; the lower half of the wheel cover folds out when the gear is down (manual drawing, photos of the aircraft of B. Safonov).
+base = "380102e1133c425a6c8602f320a79b0069c419cb2fe4751147a82ff76c49f8ff"
+base_size = 14122189
+
+[materials]
+chrome = [0.80, 0.82, 0.84]
+
+[[clean]]                             # wells that were only painted boxes
+object = "ExteriorHardware"
+box = [0.10, 0.80, 0.14, 0.70, -0.548, -0.37]
+
+[[clean]]                             # fuselage side inside the wing root, not visible from outside
+object = "FuselageFront"
+box = [0.49, 0.655, -0.45, 0.02, -0.50, -0.273]
+
+[[clean]]
+object = "FuselageFront"
+box = [0.49, 0.655, -0.12, 0.03, -0.50, -0.256]
+
+[[clean]]
+object = "FuselageFront"
+box = [0.49, 0.655, 0.02, 0.50, -0.50, -0.247]
+
+[[clean]]                             # bulkhead across the wells
+object = "FuselageFront"
+box = [0.0, 0.62, 0.315, 0.335, -0.52, -0.02]
+
+[[clean]]                             # end ribs of the centre section
+object = "ExteriorStatic"
+box = [1.248, 1.256, -0.70, 0.65, -0.506, -0.255]
+
+[[clean]]
+object = "ExteriorStatic"
+box = [0.497, 0.503, -1.00, 0.65, -0.545, -0.24]
+
+[[heal]]                              # the rib closed the joint of fuselage and wing; a narrow fillet does it now
+name = "wing root"
+outline = [[0.47, -0.76], [0.53, -0.76], [0.56, -0.60], [0.56, 0.50], [0.525, 0.68], [0.475, 0.68], [0.44, 0.50], [0.44, -0.60]]
+donor = [0.12, 0.0]
+range = [-0.62, -0.44]
+ring = 0.05
+step = 0.04
+
+[main]
+pivot = [1.2, 0.2, -0.385]
+wheel = [1.085, 0.543, -1.319]
+stowed = [0.41, -0.02, -0.398]
+swing_axis = [-0.26827, 0.96334, -0.00000]          # cardan: this inward turn carries the aft turn of GearStrut
+swing_deg = 84.339
+window = [0.1, 0.86]
+wheel_on = "GearOleo"
+tyre = { dia = 0.70, width = 0.15, rim = 0.42, style = "disc", seg = 26 }
+node = [
+  { name = "GearStrut", on = "GearMain", pivot = [1.2, 0.2, -0.385], axis = [-0.82858, -0.23178, 0.50965], deg = 24.033, keys = [[0.02, 0], [0.52, 1]] },
+  { name = "GearOleo", on = "GearStrut", pivot = [1.2, 0.413, -0.964], dir = [-0.0000, -0.3447, 0.9387], move = 0.1829, move_keys = [[0.04, 0], [0.55, 1]], oleo = 0.12 },
+  { name = "GearCover", on = "GearOleo", pivot = [1.255, 0.57, -1.37], axis = [-0.0450, 0.9355, 0.3504], deg = 95, keys = [[0, 0], [0.40, 0], [0.82, 1]] },
+  { name = "GearRodFoot", on = "airframe", pivot = [1.1, -0.25, -0.42], dir = [1, 0, 0], move = 0.14, move_keys = [[0.04, 0], [0.60, 1]] },
+  { name = "GearRodYaw", on = "airframe", pivot = [1.21, -0.25, -0.4], axis = [0, 0, 1], deg = 69.68, keys = [[0, 0.0], [0.1, -0.002], [0.2, 0.217], [0.3, 0.454], [0.4, 0.665], [0.5, 0.825], [0.6, 0.909], [0.68, 0.953], [0.76, 0.982], [0.82, 0.995], [0.86, 1.0]] },
+  { name = "GearRodCover", on = "GearRodYaw", pivot = [1.21, -0.25, -0.4], axis = [0.9983, 0.0579, 0], deg = 44.56, keys = [[0, 0.0], [0.1, -0.046], [0.2, -0.105], [0.3, -0.087], [0.4, 0.006], [0.5, 0.158], [0.6, 0.374], [0.68, 0.56], [0.76, 0.753], [0.82, 0.901], [0.86, 1.0]] },
+]
+part = [
+  { kind = "oleo", on = "GearStrut", low_on = "GearOleo", a = [1.2, 0.2, -0.385], b = [1.2, 0.509, -1.226], r = 0.036, stroke = 0.20, split = 0.60 },
+  { kind = "tube", a = [1.2, 0.145, -0.385], b = [1.2, 0.255, -0.385], r = 0.030 },
+  { kind = "tube", on = "GearStrut", a = [1.2, 0.289, -0.628], b = [1.2, 0.372, -0.852], r = 0.043 },
+  { kind = "tube", on = "GearOleo", a = [1.2, 0.495, -1.188], b = [1.2, 0.545, -1.324], r = [0.030, 0.021] },
+  { kind = "tube", on = "GearOleo", a = [1.22, 0.543, -1.319], b = [1.015, 0.543, -1.319], r = [0.028, 0.020] },
+  { kind = "tube", on = "airframe", a = [1.04, -0.25, -0.42], b = [1.3, -0.25, -0.42], r = 0.014 },
+  { kind = "tube", on = "airframe", a = [1.21, -0.28, -0.4], b = [1.21, -0.22, -0.4], r = 0.022 },
+]
+link = [
+  { name = "GearDragRod", kind = "slide", on = "GearOleo", a = [1.21, -0.25, -0.4], b = [1.168, 0.474, -1.254], r = 0.014 },
+  { name = "GearSideRod", kind = "slide", from = "GearRodFoot", on = "GearOleo", a = [1.1, -0.25, -0.42], b = [1.2, 0.424, -1.132], r = 0.015 },
+  { name = "GearScissor", kind = "fold", from = "GearStrut", on = "GearOleo", a = [1.2, 0.409, -0.838], b = [1.2, 0.525, -1.166], knee = [1.2, 0.511, -0.986], bend = [-0, 0.939, 0.345], width = 0.030, r = 0.007 },
+]
+# The hole: circle of the wheel beside the keel, trough of the strut in front, trough of the two rods behind.
+well = [
+  { outline = [[0.766, 0.161], [0.706, 0.236], [0.632, 0.293], [0.547, 0.331], [0.459, 0.349], [0.369, 0.35], [0.282, 0.329], [0.2, 0.287], [0.131, 0.226], [0.079, 0.15], [0.047, 0.063], [0.038, -0.029], [0.052, -0.12], [0.087, -0.205], [0.142, -0.279], [0.214, -0.336], [0.298, -0.375], [0.389, -0.391], [0.481, -0.386], [0.551, -0.37], [0.618, -0.341], [0.68, -0.3], [0.734, -0.247], [0.777, -0.183], [1.27, -0.3], [1.27, -0.085], [0.79, 0.005], [0.805, 0.017], [1.26, 0.14], [1.26, 0.32], [0.8, 0.157]], depth = 0.255, range = [-0.70, -0.475] },
+]
+door = [
+  { name = "GearLegDoor", on = "GearStrut", thickness = 0.004, range = [-0.70, -0.475], outline = [[0.8, 0.157], [1.26, 0.32], [1.26, 0.14], [0.805, 0.017]] },
+  { name = "GearWheelDoor", on = "GearOleo", thickness = 0.004, range = [-0.70, -0.475], outline = [[0.766, 0.161], [0.706, 0.236], [0.632, 0.293], [0.547, 0.331], [0.459, 0.349], [0.369, 0.35], [0.282, 0.329], [0.481, -0.386], [0.551, -0.37], [0.618, -0.341], [0.68, -0.3], [0.734, -0.247], [0.777, -0.183], [0.79, 0.005], [0.805, 0.017], [0.8, 0.157]] },
+  { name = "GearLowerDoor", on = "GearCover", thickness = 0.004, range = [-0.70, -0.475], outline = [[0.282, 0.329], [0.2, 0.287], [0.131, 0.226], [0.079, 0.15], [0.047, 0.063], [0.038, -0.029], [0.052, -0.12], [0.087, -0.205], [0.142, -0.279], [0.214, -0.336], [0.298, -0.375], [0.389, -0.391], [0.481, -0.386]] },
+  { name = "GearRodDoor", on = "GearRodCover", thickness = 0.004, range = [-0.70, -0.475], outline = [[0.79, 0.005], [1.27, -0.085], [1.27, -0.3], [0.745, -0.165]] },
+]
+
+[third]
+retracts = false
+pivot = [0, -3.68, -0.20]
+wheel = [0, -3.782, -0.37]
+tyre = { dia = 0.20, width = 0.055, rim = 0.10, style = "disc" }
+part = [
+  { kind = "tube", a = [0, -3.665, -0.19], b = [0, -3.71, -0.285], r = [0.026, 0.020] },
+  { kind = "fork", a = [0, -3.705, -0.275], b = [0, -3.782, -0.37], gap = 0.062, r = 0.007 },
+]

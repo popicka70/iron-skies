@@ -1,0 +1,64 @@
+# Spitfire F Mk XIVe: the leg of the Mk VIII/IX: one cantilever leg per side, outward and slightly aft, wheel on the outboard
+# side. The tail wheel folds forward behind two small doors.
+# Places from photos of the same leg on MK732 (side view) and PL983 (straight from below); the wider radiators of the model
+# push the stowed wheel 0.1 m outboard.
+base = "cee4146f68407ca7e5d8435fe11187b7cdb0bbc516df8b2c5df25e407441667c"
+base_size = 16903877
+
+[materials]
+wheel_well = [0.45, 0.50, 0.40]
+wheel_well_rib = [0.50, 0.55, 0.45]
+door_inner = [0.55, 0.58, 0.56]
+
+[[clean]]                             # ribs, hoses, jack and rim of the old wells
+object = "ExteriorHardware"
+box = [0.60, 1.90, 1.50, 2.20, -0.52, -0.10]
+
+[[heal]]
+name = "wing well"
+range = [-0.52, -0.24]
+donor = [0.0, -0.95]
+outline = [[0.60, 1.625], [1.20, 1.625], [1.33, 1.60], [1.45, 1.555], [1.56, 1.545], [1.67, 1.56], [1.78, 1.62], [1.85, 1.72], [1.88, 1.86], [1.85, 2.01], [1.77, 2.13], [1.65, 2.195], [1.52, 2.195], [1.40, 2.14], [1.30, 2.06], [1.24, 1.955], [1.12, 1.95], [0.60, 1.93]]
+
+[main]
+pivot = [0.71, 1.66, -0.37]
+wheel = [0.86, 1.89, -1.389]
+stowed = [1.73, 1.455, -0.195]
+axle = [1, 0, 0.09]
+stowed_axle = [-0.12, -0.02, 1]
+window = [0.05, 0.95]
+node = [{ name = "GearOleo", pivot = [0.743, 1.817, -1.001], dir = [-0.051, -0.241, 0.969], oleo = 0.14 }]
+tyre = { dia = 0.61, width = 0.165, rim = 0.33, style = "spokes:4", tread = "ribs", out = 1 }
+part = [
+  # cylinder, pintle across the leg, gland, piston, half fork behind the wheel, stub axle
+  { kind = "tube", a = [0.71, 1.66, -0.37], b = [0.743, 1.817, -1.001], r = 0.042 },
+  { kind = "tube", a = [0.697, 1.588, -0.387], b = [0.723, 1.732, -0.353], r = 0.034 },
+  { kind = "tube", a = [0.741, 1.81, -0.972], b = [0.743, 1.817, -1.001], r = 0.046 },
+  { kind = "tube", a = [0.72, 1.708, -0.564], b = [0.722, 1.715, -0.593], r = 0.046 },
+  { kind = "tube", on = "GearOleo", mat = "chrome", a = [0.736, 1.783, -0.865], b = [0.743, 1.819, -1.055], r = 0.026 },
+  { kind = "tube", on = "GearOleo", a = [0.743, 1.819, -1.055], b = [0.775, 1.89, -1.397], r = [0.022, 0.024], seg = 12 },
+  { kind = "tube", on = "GearOleo", a = [0.755, 1.89, -1.399], b = [0.825, 1.89, -1.393], r = 0.034 },
+  # door brackets, brake hose down the rear face
+  { kind = "tube", a = [0.718, 1.735, -0.547], b = [0.67, 1.786, -0.523], r = 0.009 },
+  { kind = "tube", a = [0.728, 1.782, -0.737], b = [0.68, 1.834, -0.712], r = 0.009 },
+  { kind = "tube", a = [0.737, 1.826, -0.913], b = [0.689, 1.878, -0.889], r = 0.009 },
+  { kind = "hose", points = [[0.717, 1.635, -0.465], [0.745, 1.768, -1.001], [0.744, 1.808, -1.06]], r = 0.005 },
+]
+link = [{ name = "GearScissor", kind = "fold", from = "GearMain", on = "GearOleo", a = [0.738, 1.847, -0.934], b = [0.746, 1.846, -1.088], knee = [0.738, 1.915, -0.981], bend = [-0.056, 0.915, 0.399], width = 0.05, r = 0.007 }]
+# The door carries the strip under the leg and the inboard half of the disc; the outer half of the tyre stays open.
+well = [{ outline = [[1.845, 1.81], [1.805, 1.865], [1.745, 1.9], [1.645, 1.912], [1.545, 1.89], [1.465, 1.835], [1.395, 1.785], [0.775, 1.79], [0.775, 1.565], [1.4, 1.465], [1.436, 1.458], [1.443, 1.41], [1.461, 1.365], [1.475, 1.337], [1.495, 1.307], [1.536, 1.256], [1.587, 1.215], [1.644, 1.186], [1.706, 1.169], [1.772, 1.167], [1.833, 1.176], [1.894, 1.201], [1.95, 1.238], [1.995, 1.286], [2.029, 1.342], [2.051, 1.403], [2.059, 1.468], [2.054, 1.535], [2.036, 1.6], [1.995, 1.673], [1.951, 1.721], [1.897, 1.759]], depth = 0.28, range = [-0.52, -0.24] }]
+door = [{ name = "GearDoor", on = "GearMain", thickness = 0.006, range = [-0.52, -0.24], outline = [[1.845, 1.81], [1.805, 1.865], [1.745, 1.9], [1.645, 1.912], [1.545, 1.89], [1.465, 1.835], [1.395, 1.785], [0.775, 1.79], [0.775, 1.565], [1.4, 1.465], [1.436, 1.458], [1.443, 1.41], [1.461, 1.365], [1.475, 1.337]] }]
+
+[third]
+pivot = [0, -4.04, -0.04]
+wheel = [0, -4.33, -0.30]
+stowed = [0, -3.652, -0.072]
+window = [0.12, 0.88]
+tyre = { dia = 0.225, width = 0.060, rim = 0.11, style = "disc" }
+part = [
+  { kind = "tube", a = [0, -4.04, -0.04], b = [0, -4.21, -0.215], r = [0.026, 0.022] },
+  { kind = "tube", a = [-0.05, -4.04, -0.04], b = [0.05, -4.04, -0.04], r = 0.018 },
+  { kind = "fork", a = [0, -4.20, -0.205], b = [0, -4.33, -0.30], gap = 0.070, r = 0.010 },
+]
+well = [{ outline = [[-0.042, -4.215], [0.042, -4.215], [0.056, -4.0], [0.072, -3.51], [-0.072, -3.51], [-0.056, -4.0]], depth = 0.30, ribs = 0, range = [-0.27, -0.06] }]
+door = [{ name = "GearTailDoor", pair = true, thickness = 0.005, range = [-0.27, -0.06], outline = [[0.0, -4.215], [0.042, -4.215], [0.056, -4.0], [0.072, -3.51], [0.0, -3.51]], hinge = [[0.054, -4.0], [0.070, -3.53]], open = 80 }]

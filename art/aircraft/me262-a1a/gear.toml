@@ -1,0 +1,180 @@
+base = "ff8206e1993f2bde8bfde6eb15436299857243185ec558642b5f80d79f27d31d"
+base_size = 18830165
+
+# Places: 3-view docs/art/reference/me262-a1a (front view 241.7 px/m: wheels at +-1.30 m, legs 0.24 m outboard of them; view from below:
+# round bay up to the centre line with a straight inner door, leg slot out to x 1.60, so the main legs swing inward; nose bay behind the leg).
+# Pilot's notes table (maximum width 5 ft 6 in, tyres 840 x 300 and 660 x 160, height 12 ft 4 in with the oleos free = ground at z -2.03).
+# Photos: NMUSAF Me 262 A-1a (ribbed doors on the centre line, plate on the leg, fork of the nose wheel on the port side, plate in front of
+# the nose leg, bay door on the starboard side). Estimates: height of the trunnions, jacks, small doors at both trunnions.
+
+[materials]
+wheel_well = [0.42, 0.44, 0.40]
+door_inner = [0.45, 0.48, 0.46]
+chrome = [0.75, 0.76, 0.78]
+
+[[warp]]                              # half width 0.75 -> 0.838 m (5 ft 6 in; front view 0.84 m)
+name = "wider fuselage"
+delta = [0.094, 0, 0]
+x = [0.1, 0.7, 0.8, 1.6]
+y = [-2.9, -1.5, 1.4, 3.0]
+z = [-9.0, -8.0, -0.22, 0.25]
+
+[[warp]]                              # upper side of the wing root: the front view has it 0.05 m higher
+name = "wing root"
+delta = [0, 0, 0.035]
+x = [0.55, 0.78, 1.15, 1.70]
+y = [-1.10, -0.65, 0.35, 0.85]
+z = [-0.645, -0.555, -0.38, -0.20]
+
+[[clean]]                             # upper wing skin inside the fuselage
+object = "ExteriorStatic"
+box = [0.0, 0.70, -1.25, 1.1, -0.66, -0.38]
+
+[[clean]]                             # rim of the old main bays
+object = "ExteriorHardware"
+box = [0.0, 1.50, -0.80, 0.12, -0.86, -0.50]
+
+[[clean]]                             # rib of the wing joint across the leg slot
+object = "ExteriorStatic"
+box = [0.965, 0.98, -0.78, -0.07, -0.76, -0.44]
+
+[[clean]]                             # wall between the old bays
+object = "ExteriorStatic"
+box = [0.0, 0.0005, -1.70, 1.00, -0.86, -0.45]
+
+[[heal]]
+name = "main bays"
+outline = [[0.0, 0.16], [0.62, 0.16], [0.92, -0.02], [1.02, -0.06], [1.02, -0.19], [1.47, -0.19], [1.47, -0.47], [1.02, -0.47], [1.02, -0.80], [0.92, -0.90], [0.0, -0.90]]
+donor = [0.0, 0.93]
+range = [-0.86, -0.60]
+
+[[heal]]
+name = "keel between the bays"
+mirror = false
+outline = [[-0.14, -0.40], [0.14, -0.40], [0.14, -0.93], [-0.14, -0.93]]
+donor = [0.0, 1.10]
+range = [-0.86, -0.60]
+
+[[heal]]
+name = "nose bay"
+mirror = false
+outline = [[-0.22, 2.28], [0.22, 2.28], [0.22, 3.44], [-0.22, 3.44]]
+donor = [0.0, -1.10]
+range = [-0.86, -0.36]
+
+[main]
+pivot = [1.5206, -0.44, -0.5361]
+wheel = [1.2984, -0.402, -1.6097]
+stowed = [0.4250, -0.402, -0.5766]
+axle = [1, 0, 0]
+stowed_axle = [0.2387, 0, -0.9711]
+window = [0.12, 0.86]
+node = [{ name = "GearOleo", pivot = [1.5024, -0.4200, -1.1000], dir = [0, 0, 1], oleo = 0.18 }]
+tyre = { dia = 0.84, width = 0.30, rim = 0.46, style = "disc", tread = "smooth", seg = 24 }
+part = [
+  { kind = "tube", a = [1.5206, -0.44, -0.5361], b = [1.5024, -0.4200, -1.1000], r = 0.047 },
+  { kind = "tube", a = [1.5206, -0.525, -0.5361], b = [1.5206, -0.345, -0.5361], r = 0.030 },
+  { kind = "tube", on = "GearOleo", a = [1.5056, -0.4236, -1.0000], b = [1.4976, -0.4147, -1.2500], r = 0.034, mat = "chrome" },
+  { kind = "tube", on = "GearOleo", a = [1.4986, -0.4158, -1.2200], b = [1.4854, -0.4020, -1.6297], r = [0.038, 0.024] },
+  { kind = "tube", on = "GearOleo", a = [1.488, -0.402, -1.6097], b = [1.38, -0.402, -1.6097], r = 0.022 },
+  { kind = "tube", a = [1.5121, -0.360, -0.80], b = [1.5121, -0.425, -0.80], r = 0.022 },
+  # lining of the bay and of the leg slot
+  { kind = "plate", on = "airframe", mat = "wheel_well", thickness = 0.003, points = [[0.000, -0.853, -0.368], [0.497, -0.853, -0.368], [0.497, 0.043, -0.368], [0.000, 0.043, -0.368]] },
+  { kind = "plate", on = "airframe", mat = "wheel_well", thickness = 0.003, points = [[0.497, -0.853, -0.368], [0.497, -0.853, -0.325], [0.497, 0.043, -0.325], [0.497, 0.043, -0.368]] },
+  { kind = "plate", on = "airframe", mat = "wheel_well", thickness = 0.003, points = [[0.497, -0.853, -0.325], [0.814, -0.853, -0.325], [0.817, -0.630, -0.325], [0.497, -0.630, -0.325]] },
+  { kind = "plate", on = "airframe", mat = "wheel_well", thickness = 0.0015, points = [[0.825, -0.853, -0.545], [0.826, -0.630, -0.504], [0.826, -0.630, -0.410], [0.824, -0.853, -0.410]] },
+  { kind = "plate", on = "airframe", mat = "wheel_well", thickness = 0.0015, points = [[0.824, -0.853, -0.410], [0.826, -0.630, -0.410], [0.817, -0.630, -0.325], [0.814, -0.853, -0.325]] },
+  { kind = "plate", on = "airframe", mat = "wheel_well", thickness = 0.0015, points = [[0.825, -0.853, -0.545], [0.826, -0.630, -0.504], [0.862, -0.630, -0.511], [0.862, -0.853, -0.552]] },
+  { kind = "plate", on = "airframe", mat = "wheel_well", thickness = 0.003, points = [[0.497, -0.630, -0.325], [0.817, -0.630, -0.325], [0.820, -0.410, -0.325], [0.497, -0.410, -0.325]] },
+  { kind = "plate", on = "airframe", mat = "wheel_well", thickness = 0.0015, points = [[0.826, -0.630, -0.504], [0.827, -0.410, -0.480], [0.828, -0.410, -0.410], [0.826, -0.630, -0.410]] },
+  { kind = "plate", on = "airframe", mat = "wheel_well", thickness = 0.0015, points = [[0.826, -0.630, -0.410], [0.828, -0.410, -0.410], [0.820, -0.410, -0.325], [0.817, -0.630, -0.325]] },
+  { kind = "plate", on = "airframe", mat = "wheel_well", thickness = 0.0015, points = [[0.826, -0.630, -0.504], [0.827, -0.410, -0.480], [0.862, -0.410, -0.487], [0.862, -0.630, -0.511]] },
+  { kind = "plate", on = "airframe", mat = "wheel_well", thickness = 0.003, points = [[0.497, -0.410, -0.325], [0.820, -0.410, -0.325], [0.822, -0.190, -0.325], [0.497, -0.190, -0.325]] },
+  { kind = "plate", on = "airframe", mat = "wheel_well", thickness = 0.0015, points = [[0.827, -0.410, -0.480], [0.829, -0.190, -0.462], [0.830, -0.190, -0.410], [0.828, -0.410, -0.410]] },
+  { kind = "plate", on = "airframe", mat = "wheel_well", thickness = 0.0015, points = [[0.828, -0.410, -0.410], [0.830, -0.190, -0.410], [0.822, -0.190, -0.325], [0.820, -0.410, -0.325]] },
+  { kind = "plate", on = "airframe", mat = "wheel_well", thickness = 0.0015, points = [[0.827, -0.410, -0.480], [0.829, -0.190, -0.462], [0.862, -0.190, -0.469], [0.862, -0.410, -0.487]] },
+  { kind = "plate", on = "airframe", mat = "wheel_well", thickness = 0.003, points = [[0.497, -0.190, -0.325], [0.822, -0.190, -0.325], [0.825, 0.043, -0.325], [0.497, 0.043, -0.325]] },
+  { kind = "plate", on = "airframe", mat = "wheel_well", thickness = 0.0015, points = [[0.829, -0.190, -0.462], [0.831, 0.043, -0.448], [0.832, 0.043, -0.410], [0.830, -0.190, -0.410]] },
+  { kind = "plate", on = "airframe", mat = "wheel_well", thickness = 0.0015, points = [[0.830, -0.190, -0.410], [0.832, 0.043, -0.410], [0.825, 0.043, -0.325], [0.822, -0.190, -0.325]] },
+  { kind = "plate", on = "airframe", mat = "wheel_well", thickness = 0.0015, points = [[0.829, -0.190, -0.462], [0.831, 0.043, -0.448], [0.862, 0.043, -0.455], [0.862, -0.190, -0.469]] },
+  { kind = "plate", on = "airframe", mat = "wheel_well", thickness = 0.003, points = [[0.000, -0.853, -0.799], [0.250, -0.853, -0.795], [0.250, -0.853, -0.368], [0.000, -0.853, -0.368]] },
+  { kind = "plate", on = "airframe", mat = "wheel_well", thickness = 0.003, points = [[0.250, -0.853, -0.795], [0.497, -0.853, -0.775], [0.497, -0.853, -0.368], [0.250, -0.853, -0.368]] },
+  { kind = "plate", on = "airframe", mat = "wheel_well", thickness = 0.003, points = [[0.497, -0.853, -0.775], [0.800, -0.853, -0.726], [0.800, -0.853, -0.325], [0.497, -0.853, -0.325]] },
+  { kind = "plate", on = "airframe", mat = "wheel_well", thickness = 0.003, points = [[0.800, -0.853, -0.726], [0.858, -0.853, -0.721], [0.858, -0.853, -0.553], [0.826, -0.853, -0.475], [0.814, -0.853, -0.325], [0.800, -0.853, -0.325]] },
+  { kind = "plate", on = "airframe", mat = "wheel_well", thickness = 0.003, points = [[0.000, 0.043, -0.827], [0.250, 0.043, -0.806], [0.250, 0.043, -0.368], [0.000, 0.043, -0.368]] },
+  { kind = "plate", on = "airframe", mat = "wheel_well", thickness = 0.003, points = [[0.250, 0.043, -0.806], [0.497, 0.043, -0.783], [0.497, 0.043, -0.368], [0.250, 0.043, -0.368]] },
+  { kind = "plate", on = "airframe", mat = "wheel_well", thickness = 0.003, points = [[0.497, 0.043, -0.783], [0.800, 0.043, -0.753], [0.800, 0.043, -0.325], [0.497, 0.043, -0.325]] },
+  { kind = "plate", on = "airframe", mat = "wheel_well", thickness = 0.003, points = [[0.800, 0.043, -0.753], [0.858, 0.043, -0.747], [0.858, 0.043, -0.500], [0.832, 0.043, -0.475], [0.825, 0.043, -0.325], [0.800, 0.043, -0.325]] },
+  { kind = "plate", on = "airframe", mat = "wheel_well", thickness = 0.003, points = [[0.858, -0.633, -0.511], [1.080, -0.608, -0.493], [1.080, -0.228, -0.456], [0.858, -0.183, -0.469]] },
+  { kind = "plate", on = "airframe", mat = "wheel_well", thickness = 0.003, points = [[1.080, -0.608, -0.493], [1.330, -0.580, -0.478], [1.330, -0.278, -0.449], [1.080, -0.228, -0.456]] },
+  { kind = "plate", on = "airframe", mat = "wheel_well", thickness = 0.003, points = [[1.330, -0.580, -0.478], [1.608, -0.549, -0.475], [1.608, -0.331, -0.453], [1.330, -0.278, -0.449]] },
+  { kind = "plate", on = "airframe", mat = "wheel_well", thickness = 0.003, points = [[0.858, -0.633, -0.733], [1.080, -0.608, -0.708], [1.080, -0.608, -0.493], [0.858, -0.633, -0.511]] },
+  { kind = "plate", on = "airframe", mat = "wheel_well", thickness = 0.003, points = [[1.080, -0.608, -0.708], [1.330, -0.580, -0.676], [1.330, -0.580, -0.478], [1.080, -0.608, -0.493]] },
+  { kind = "plate", on = "airframe", mat = "wheel_well", thickness = 0.003, points = [[1.330, -0.580, -0.676], [1.608, -0.549, -0.645], [1.608, -0.549, -0.475], [1.330, -0.580, -0.478]] },
+  { kind = "plate", on = "airframe", mat = "wheel_well", thickness = 0.003, points = [[0.858, -0.183, -0.748], [1.080, -0.228, -0.719], [1.080, -0.228, -0.456], [0.858, -0.183, -0.469]] },
+  { kind = "plate", on = "airframe", mat = "wheel_well", thickness = 0.003, points = [[1.080, -0.228, -0.719], [1.330, -0.278, -0.685], [1.330, -0.278, -0.449], [1.080, -0.228, -0.456]] },
+  { kind = "plate", on = "airframe", mat = "wheel_well", thickness = 0.003, points = [[1.330, -0.278, -0.685], [1.608, -0.331, -0.651], [1.608, -0.331, -0.453], [1.330, -0.278, -0.449]] },
+  { kind = "plate", on = "airframe", mat = "wheel_well", thickness = 0.003, points = [[1.608, -0.549, -0.645], [1.608, -0.331, -0.651], [1.608, -0.331, -0.453], [1.608, -0.549, -0.475]] },
+  { kind = "plate", on = "airframe", mat = "wheel_well", thickness = 0.003, points = [[0.858, -0.853, -0.721], [0.858, -0.633, -0.733], [0.858, -0.633, -0.511], [0.858, -0.853, -0.552]] },
+  { kind = "plate", on = "airframe", mat = "wheel_well", thickness = 0.003, points = [[0.858, -0.183, -0.748], [0.858, 0.043, -0.747], [0.858, 0.043, -0.455], [0.858, -0.183, -0.469]] },
+  # end
+]
+link = [
+  { name = "GearScissor", kind = "fold", from = "GearMain", on = "GearOleo", a = [1.5037, -0.365, -1.06], b = [1.4953, -0.367, -1.32], knee = [1.4995, -0.253, -1.19], bend = [0, 1, 0], width = 0.04, r = 0.008 },
+  { name = "GearJack", kind = "slide", a = [0.93, -0.360, -0.60], b = [1.5121, -0.360, -0.80], r = 0.020 },
+]
+well = [
+  { outline = [[0.0, -0.75], [0.20, -0.80], [0.39, -0.843], [0.43, -0.845], [0.60, -0.811], [0.72, -0.755], [0.80, -0.695], [0.87, -0.627], [1.605, -0.545], [1.605, -0.335], [0.87, -0.190], [0.80, -0.125], [0.72, -0.060], [0.60, 0.001], [0.43, 0.035], [0.39, 0.033], [0.20, -0.02], [0.0, -0.07]], depth = 0.29, range = [-0.86, -0.60], liner = false },
+  { plane = "top", outline = [[0.55, -0.87], [0.8305, -0.87], [0.8305, 0.04], [0.55, 0.04]], depth = 0.02, range = [0.427, 0.60], liner = false, clear = false },
+  # rib of the wing joint above the leg slot, up to the lining
+  { outline = [[0.96, -0.62], [0.985, -0.62], [0.985, -0.5], [0.96, -0.5]], depth = 0.0673, range = [-0.60, -0.4927], liner = false },
+  { outline = [[0.96, -0.5], [0.985, -0.5], [0.985, -0.4], [0.96, -0.4]], depth = 0.0819, range = [-0.60, -0.4781], liner = false },
+  { outline = [[0.96, -0.4], [0.985, -0.4], [0.985, -0.3], [0.96, -0.3]], depth = 0.0928, range = [-0.60, -0.4672], liner = false },
+  { outline = [[0.96, -0.3], [0.985, -0.3], [0.985, -0.19], [0.96, -0.19]], depth = 0.1008, range = [-0.60, -0.4592], liner = false },
+  { outline = [[0.96, -0.64], [0.985, -0.64], [0.985, -0.17], [0.96, -0.17]], depth = 0.16, range = [-0.725, -0.724], liner = false },
+  # fuselage side inside the wing root, up to the upper wing skin
+  { outline = [[0.81, -0.86], [0.85, -0.86], [0.85, -0.76], [0.81, -0.76]], depth = 0.0275, range = [-0.60, -0.5325], liner = false },
+  { outline = [[0.81, -0.76], [0.85, -0.76], [0.85, -0.66], [0.81, -0.66]], depth = 0.0486, range = [-0.60, -0.5114], liner = false },
+  { outline = [[0.81, -0.66], [0.85, -0.66], [0.85, -0.59], [0.81, -0.59]], depth = 0.0654, range = [-0.60, -0.4946], liner = false },
+  { outline = [[0.81, -0.59], [0.85, -0.59], [0.85, -0.52], [0.81, -0.52]], depth = 0.0733, range = [-0.60, -0.4867], liner = false },
+  { outline = [[0.81, -0.52], [0.85, -0.52], [0.85, -0.46], [0.81, -0.46]], depth = 0.0811, range = [-0.60, -0.4789], liner = false },
+  { outline = [[0.81, -0.46], [0.85, -0.46], [0.85, -0.41], [0.81, -0.41]], depth = 0.0879, range = [-0.60, -0.4721], liner = false },
+  { outline = [[0.81, -0.41], [0.85, -0.41], [0.85, -0.36], [0.81, -0.36]], depth = 0.0927, range = [-0.60, -0.4673], liner = false },
+  { outline = [[0.81, -0.36], [0.85, -0.36], [0.85, -0.3], [0.81, -0.3]], depth = 0.0973, range = [-0.60, -0.4627], liner = false },
+  { outline = [[0.81, -0.3], [0.85, -0.3], [0.85, -0.22], [0.81, -0.22]], depth = 0.1028, range = [-0.60, -0.4572], liner = false },
+  { outline = [[0.81, -0.22], [0.85, -0.22], [0.85, -0.14], [0.81, -0.14]], depth = 0.1089, range = [-0.60, -0.4511], liner = false },
+  { outline = [[0.81, -0.14], [0.85, -0.14], [0.85, -0.04], [0.81, -0.04]], depth = 0.1118, range = [-0.60, -0.4482], liner = false },
+  { outline = [[0.81, -0.04], [0.85, -0.04], [0.85, 0.05], [0.81, 0.05]], depth = 0.1162, range = [-0.60, -0.4438], liner = false },
+]
+door = [
+  { name = "GearDoor", on = "GearMain", thickness = 0.005, range = [-0.86, -0.60], outline = [[0.39, -0.843], [0.43, -0.845], [0.60, -0.811], [0.72, -0.755], [0.80, -0.695], [0.87, -0.627], [1.30, -0.579], [1.45, -0.535], [1.45, -0.304], [0.87, -0.190], [0.80, -0.125], [0.72, -0.060], [0.60, 0.001], [0.43, 0.035], [0.39, 0.033]] },
+  { name = "GearRootDoor", thickness = 0.005, range = [-0.86, -0.60], outline = [[1.30, -0.579], [1.605, -0.545], [1.605, -0.335], [1.45, -0.304], [1.45, -0.535]], hinge = [[1.33, -0.5757], [1.59, -0.5467]], open = 92 },
+  { name = "GearInnerDoor", thickness = 0.005, range = [-0.86, -0.60], outline = [[0.0, -0.75], [0.20, -0.80], [0.39, -0.843], [0.39, 0.033], [0.20, -0.02], [0.0, -0.07]], hinge = [[0.006, -0.73], [0.006, -0.09]], open = 88 },
+]
+
+[third]
+pivot = [0, 3.24, -0.40]
+wheel = [0, 3.50, -1.6997]
+stowed = [0, 1.9167, -0.325]
+window = [0.12, 0.86]
+node = [{ name = "GearNoseOleo", pivot = [0, 3.38, -1.10], dir = [0, -0.196, 0.981], oleo = 0.18 }]
+tyre = { dia = 0.66, width = 0.16, rim = 0.46, style = "disc", tread = "smooth", seg = 18 }
+part = [
+  { kind = "tube", a = [0, 3.24, -0.40], b = [0, 3.372, -1.06], r = 0.045 },
+  { kind = "tube", a = [-0.13, 3.24, -0.40], b = [0.13, 3.24, -0.40], r = 0.026 },
+  { kind = "tube", on = "GearNoseOleo", a = [0, 3.352, -0.96], b = [0, 3.408, -1.24], r = 0.033, mat = "chrome" },
+  { kind = "tube", on = "GearNoseOleo", a = [0, 3.402, -1.21], b = [0, 3.421, -1.305], r = 0.048 },
+  { kind = "tube", on = "GearNoseOleo", a = [0, 3.418, -1.290], b = [-0.112, 3.436, -1.38], r = 0.030 },
+  { kind = "tube", on = "GearNoseOleo", a = [-0.112, 3.436, -1.38], b = [-0.112, 3.503, -1.708], r = [0.030, 0.022] },
+  { kind = "tube", on = "GearNoseOleo", a = [-0.125, 3.50, -1.6997], b = [0.055, 3.50, -1.6997], r = 0.020 },
+  { kind = "tube", a = [0, 3.304, -0.72], b = [0.10, 3.304, -0.72], r = 0.018 },
+]
+link = [
+  { name = "GearNoseJack", kind = "slide", a = [0.112, 2.15, -0.18], b = [0.10, 3.304, -0.72], r = 0.020 },
+]
+well = [{ outline = [[-0.155, 1.55], [0.155, 1.55], [0.155, 3.33], [-0.155, 3.33]], depth = 0.74, range = [-0.80, -0.36], ribs = 0.3, clearance = 0.03 }]
+door = [
+  { name = "GearNoseLegDoor", on = "GearTail", thickness = 0.006, range = [-0.80, -0.36], outline = [[-0.150, 2.66], [0.150, 2.66], [0.150, 3.14], [-0.150, 3.14]] },
+  { name = "GearNoseFrontDoor", pair = true, thickness = 0.005, range = [-0.80, -0.36], outline = [[0.0, 3.14], [0.155, 3.14], [0.155, 3.33], [0.0, 3.33]], hinge = [[0.155, 3.15], [0.155, 3.32]], open = 105 },
+  { name = "GearNoseBayDoor", thickness = 0.007, range = [-0.80, -0.36], outline = [[-0.155, 1.55], [0.155, 1.55], [0.155, 2.66], [-0.155, 2.66]], hinge = [[0.155, 1.60], [0.155, 2.61]], open = 90 },
+]

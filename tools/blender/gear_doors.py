@@ -2,7 +2,7 @@
 
 The skin over an open well is rebuilt from the skin around it, so a closed door is flush by construction.
 Split in two and turned back by the retraction angle, it becomes the door on the leg and the inner door.
-The game folds the parts with the same numbers: `FleetExteriorKinematicsModel.ResolveGearKinematics`.
+Base models only: the gear that ships is cut by `build_gear.py` from `gear.toml` (ADR-0065).
 
 Frame: Blender, +X starboard, +Y nose, +Z up, metres. Specs describe the starboard side.
 100% original builder (Protected ADR-0015).

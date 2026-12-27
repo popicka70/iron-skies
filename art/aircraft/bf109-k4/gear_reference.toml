@@ -1,0 +1,87 @@
+aircraft = "bf109-k4"
+
+[main]
+retracts = true
+motion = "outward"
+well = "wing"
+legs_per_side = 1
+wheels_per_side = 1
+swing_deg = 85.0
+wheel_twist_deg = 0.0        # flat from the 85 deg swing about the fore-aft axis
+stowed = "flush"   # the outer door (Restabdeckung) closes the rest of the wheel
+track_m = 1.975              # museum measurement of a 109, published 2.06
+tyre_diameter_m = 0.66       # 660 x 190
+tyre_width_m = 0.19
+actuator = "hydraulic"
+brace = "bulkhead-strut"
+doors_on_leg = true
+doors_on_airframe = true
+airframe_doors_closed_when_down = false   # Restabdeckung spring-opens when the leg leaves
+
+[third]
+kind = "tail"
+retracts = true
+motion = "aft"               # strut swings up and aft into the tail boom
+wheel_twist_deg = 0.0
+stowed = "flush"             # two flap halves close over it
+tyre_diameter_m = 0.35       # 350 x 135
+tyre_width_m = 0.135
+wheelbase_m = 5.83   # K-4 side drawing
+doors = true
+doors_closed_when_down = false   # two clamshell halves spring-open when the wheel extends
+
+[confidence]
+motion = "high"
+swing_deg = "high"
+wheel_twist_deg = "medium"
+stowed = "medium"
+track_m = "high"
+tyre_diameter_m = "high"
+tyre_width_m = "high"
+actuator = "high"
+brace = "high"
+doors_on_leg = "high"
+doors_on_airframe = "high"
+airframe_doors_closed_when_down = "high"
+"third.retracts" = "high"
+"third.motion" = "medium"
+"third.wheel_twist_deg" = "low"
+"third.stowed" = "medium"
+"third.tyre_diameter_m" = "high"
+"third.tyre_width_m" = "high"
+"third.wheelbase_m" = "low"
+"third.doors" = "high"
+"third.doors_closed_when_down" = "high"
+
+[[source]]
+id = "S1"
+title = "Bf 109 K-4 Flugzeug-Handbuch Teil 2 Fahrwerk"
+url = "https://stephentaylorhistorian.com/wp-content/uploads/2020/04/bf-109k-4.pdf"
+
+[[source]]
+id = "S2"
+title = "Wikipedia, Messerschmitt Bf 109 variants"
+url = "https://en.wikipedia.org/wiki/Messerschmitt_Bf_109_variants"
+
+[[source]]
+id = "S3"
+title = "DCS Bf 109 K-4 Flight Manual (DE)"
+url = "https://Digitalcombatsimulator.com/upload/iblock/9ff/DCS-Bf_109_K-4_Flight_Manual_DE.pdf"
+
+[[source]]
+id = "S4"
+title = "il2sturmovik forum, 109 tail gear"
+url = "https://forum.il2sturmovik.com/topic/11281-109-tail-gear/"
+
+[[source]]
+id = "S5"
+title = "ww2aircraft.net, Bf 109 landing gear dimensions"
+url = "https://ww2aircraft.net/forum/threads/bf-109-landing-gear-dimensions.62571/"
+
+[[source]]
+id = "S6"
+title = "Wikipedia, Messerschmitt Bf 109"
+url = "https://en.wikipedia.org/wiki/Messerschmitt_Bf_109"
+
+[accept]
+clash_wheel = 5                # the wheel brushes the 2 cm rim of wing skin that is left hidden under the edge of the wheel bulge

@@ -1,0 +1,55 @@
+aircraft = "ar234-b2"
+
+[main]
+retracts = true
+motion = "forward"           # also inward ("forward and inwards" per sources)
+well = "fuselage"
+legs_per_side = 1
+wheels_per_side = 1
+track_m = 2.05               # 6 ft 8.75 in
+actuator = "hydraulic"
+doors_on_airframe = true     # hydraulically operated flaps close the bays
+
+[third]
+kind = "nose"
+retracts = true
+motion = "aft"               # compartment behind the cockpit
+doors = true
+
+[confidence]
+motion = "medium"
+well = "high"
+track_m = "medium"
+actuator = "high"
+doors_on_airframe = "medium"
+"third.retracts" = "high"
+"third.motion" = "high"
+"third.doors" = "low"
+
+[[source]]
+id = "S1"
+title = "English Wikipedia, Arado Ar 234"
+url = "https://en.wikipedia.org/wiki/Arado_Ar_234"
+
+[[source]]
+id = "S2"
+title = "Warbirds Resource Group, Ar 234 design"
+url = "https://warbirdsresourcegroup.org/LRG/luftwaffe_arado_ar234_design.html"
+
+[[source]]
+id = "S3"
+title = "IL-2 museum, Ar 234 B-2"
+url = "https://il2sturmovik.com/museum/bombers/ar-234-b-2/"
+
+[[source]]
+id = "S4"
+title = "all-aero, Arado Ar 234"
+url = "https://all-aero.com/2023/12/25/arado-ar-234"
+
+[[source]]
+id = "S5"
+title = "airpages.ru, Ar 234"
+url = "https://airpages.ru/eng/lw/ar234.shtml"
+
+[accept]
+bay_top_cm2 = 6000             # the nose well stands behind the glass nose: its front wall is the bulkhead one sees through the glass

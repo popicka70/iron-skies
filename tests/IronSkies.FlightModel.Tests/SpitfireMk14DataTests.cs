@@ -90,9 +90,9 @@ public sealed class SpitfireMk14DataTests(ITestOutputHelper output)
         AircraftDefinition d = Load();
         GearLeg[] mains = d.GearLegs.Where(leg => leg.Braked).ToArray();
         Assert.Equal(2, mains.Length);
-        // The 0.95 m half-track and disc centre (4.35 m forward, 0.15 m up)
+        // The 0.86 m half-track and disc centre (4.35 m forward, 0.15 m up)
         // are the wheel and propeller stations of the exterior asset.
-        Assert.Equal(1.90, mains[1].ContactBody.Y - mains[0].ContactBody.Y, 3);
+        Assert.Equal(1.72, mains[1].ContactBody.Y - mains[0].ContactBody.Y, 3);
         Vec3 main = mains[0].ContactBody;
         Vec3 tail = Assert.Single(d.GearLegs, leg => !leg.Braked).ContactBody;
         double parkedPitch = System.Math.Atan2(main.Z - tail.Z, main.X - tail.X);

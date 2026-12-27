@@ -45,8 +45,8 @@ public sealed class LancasterB1DataTests
         Assert.Equal(EngineRotation.Clockwise, d.EngineUnits[2].Rotation);
         Assert.Equal(EngineRotation.Clockwise, d.EngineUnits[3].Rotation);
         Assert.Equal(0.44, d.GearLegs[0].ContactBody.X, 0.01);
-        Assert.Equal(-10.56, d.GearLegs[2].ContactBody.X, 0.01);
-        Assert.Equal(1.70, d.GearLegs[2].ContactBody.Z, 0.01);
+        Assert.Equal(-11.37, d.GearLegs[2].ContactBody.X, 0.01);
+        Assert.Equal(1.937, d.GearLegs[2].ContactBody.Z, 0.01);
     }
 
     [Fact]
