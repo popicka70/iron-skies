@@ -1,6 +1,6 @@
 # 0140 — P-51D exterior on the outline of the factory drawing
 
-**Status:** in progress
+**Status:** done
 **Updated:** 2026-12-27
 **Area:** aircraft art, cockpit, tools
 
@@ -48,7 +48,7 @@ score of the side view had not shown it.
    is where the pilot sits (`tests/python/test_hit_volumes.py`; the one of the P-51D was 19 cm behind since spec 0139).
 7. [x] Two independent comparisons of old and new pictures without naming the old one. The second found the slit beside the
    windscreen, a sunlit end cap at the foot of the bow and the crease under the side pane; all three are fixed.
-8. [ ] Gate and pull request.
+8. [x] Full gate and [pull request 122](https://github.com/popicka70/iron-skies/pull/122).
 
 ## Acceptance and verification
 
