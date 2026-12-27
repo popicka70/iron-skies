@@ -37,24 +37,11 @@ GERMAN_FIGHTERS = (
     "ho229-v3",
 )
 
-FIXED_TAILWHEEL_IDS = frozenset({"bf109-f2", "bf109-g6", "bf110-g4"})
+FIXED_TAILWHEEL_IDS = frozenset({"bf109-g6", "bf110-g4"})
 GYRO_GUNSIGHT_IDS = frozenset({"fw190-d9"})
 TWIN_RUDDER_IDS = frozenset({"bf110-g4"})
 DRAG_RUDDER_IDS = frozenset({"ho229-v3"})
 BF109_RADIATOR_IDS = frozenset({"bf109-f2", "bf109-g6", "bf109-k4"})
-
-# Required stowed-undercarriage bay nodes across LOD0-LOD2 so empty in-flight wheel bays never regress.
-REQUIRED_GEAR_STOWED: dict[str, tuple[str, ...]] = {
-    "bf109-f2": ("GearStowedL", "GearStowedR"),
-    "bf109-g6": ("GearStowedL", "GearStowedR"),
-    "bf109-k4": ("GearStowedL", "GearStowedR", "GearStowedTail"),
-    "fw190-a8": ("GearStowedL", "GearStowedR"),
-    "fw190-d9": ("GearStowedL", "GearStowedR"),
-    "bf110-g4": ("GearStowedL", "GearStowedR"),
-    "me262-a1a": ("GearStowedL", "GearStowedR", "GearStowedTail"),
-    "me163-b1a": (),
-    "ho229-v3": ("GearStowedL", "GearStowedR", "GearStowedTail"),
-}
 
 # Expected C# kinematic style per German fighter for controls that exist in the cockpit GLB.
 EXPECTED_FLAP_STYLES = {
@@ -227,11 +214,8 @@ def measure_armour_pane_rake_deg(gltf: dict, blob: bytes) -> float | None:
 def parse_csharp_sources() -> dict:
     fighter_src = (ROOT / "game/scripts/FighterCockpit.cs").read_text(encoding="utf-8")
     motion_src = (ROOT / "game/scripts/FighterCockpitMotionModel.cs").read_text(encoding="utf-8")
-    gear_src = (ROOT / "game/scripts/FleetExteriorKinematicsModel.Gear.cs").read_text(encoding="utf-8")
     fleet_src = (ROOT / "game/scripts/FleetExteriorKinematicsModel.cs").read_text(encoding="utf-8")
     gallery_src = (ROOT / "game/scripts/GalleryShowcaseModel.cs").read_text(encoding="utf-8")
-    loading_src = (ROOT / "game/scripts/AircraftVisual.LoadingAndLods.cs").read_text(encoding="utf-8")
-    fracture_src = (ROOT / "game/scripts/AircraftVisual.DamageFracture.cs").read_text(encoding="utf-8")
     optics_src = (ROOT / "src/IronSkies.FlightModel/Control/ArmoredWindscreenOptics.cs").read_text(encoding="utf-8")
 
     # Parse FighterCockpitMotionModel flap/gear switch tables.
@@ -257,21 +241,6 @@ def parse_csharp_sources() -> dict:
     fixed_tail_match = re.search(r"HasFixedTailwheel\(string\? aircraftId\)\s*=>\s*(.*?);", gallery_src, re.S)
     fixed_tail_ids = set(re.findall(r'"([a-z0-9-]+)"', fixed_tail_match.group(1))) if fixed_tail_match else set()
 
-    # Parse ResolveGearKinematics cases in FleetExteriorKinematicsModel.Gear.cs.
-    gear_kinematics: dict[str, tuple[str, str]] = {}
-    gk_match = re.search(r"ResolveGearKinematics\(string\? aircraftId\)\s*=>\s*aircraftId\s*switch\s*\{(.*?)\n\s*\};", gear_src, re.S)
-    if gk_match:
-        for block in re.finditer(
-            r'((?:"[a-z0-9-]+"\s*(?:or\s*)?)+)=>\s*new\s+GearKinematicsSpec\((.*?)\),',
-            gk_match.group(1),
-            re.S,
-        ):
-            main_m = re.search(r"MainMode:\s*MainGearRetractMode\.(\w+)", block.group(2))
-            tail_m = re.search(r"TailMode:\s*TailGearRetractMode\.(\w+)", block.group(2))
-            if main_m and tail_m:
-                for aid in re.findall(r'"([a-z0-9-]+)"', block.group(1)):
-                    gear_kinematics[aid] = (main_m.group(1), tail_m.group(1))
-
     # Parse ArmoredWindscreenOptics reference rake per aircraft.
     ref_rakes: dict[str, float] = {}
     for m in re.finditer(
@@ -286,11 +255,6 @@ def parse_csharp_sources() -> dict:
     for base in ("NeedleRpm", "NeedleBoost", "NeedleCoolant", "NeedleOilTemp"):
         for suffix in ("Left", "Right"):
             bound_needles.add(base + suffix)
-
-    # Parse ContractNodes and DamageFracture mapping for GearStowed*.
-    contract_match = re.search(r"ContractNodes\s*=\s*new\(.*?\)\s*\{(.*?)\};", loading_src, re.S)
-    contract_nodes = set(re.findall(r'"([A-Za-z0-9_]+)"', contract_match.group(1))) if contract_match else set()
-    fracture_nodes = set(re.findall(r'"(GearStowed[A-Za-z]+)"', fracture_src))
 
     # Parse FleetExteriorKinematicsModel flapLeft and bf109-g6 rudderLeftOrSingle.
     profiles_flap: dict[str, list[float] | None] = {}
@@ -308,11 +272,8 @@ def parse_csharp_sources() -> dict:
         "gear_styles": gear_styles,
         "gyro_ids": gyro_ids,
         "fixed_tail_ids": fixed_tail_ids,
-        "gear_kinematics": gear_kinematics,
         "ref_rakes": ref_rakes,
         "bound_needles": bound_needles,
-        "contract_nodes": contract_nodes,
-        "fracture_nodes": fracture_nodes,
         "profiles_flap": profiles_flap,
         "profiles_rudder": profiles_rudder,
         "profile_map": profile_map,
@@ -331,12 +292,6 @@ def _lever_tip_y_after_x_rot(y: float, z: float, theta_deg: float) -> float:
 def audit_all() -> dict:
     cs = parse_csharp_sources()
     global_errors: list[str] = []
-    for node_name in ("GearStowedL", "GearStowedR", "GearStowedTail"):
-        if node_name not in cs["contract_nodes"]:
-            global_errors.append(f"AircraftVisual.LoadingAndLods.cs ContractNodes missing {node_name}")
-        if node_name not in cs["fracture_nodes"]:
-            global_errors.append(f"AircraftVisual.DamageFracture.cs missing {node_name} mapping")
-
     per_aircraft: list[dict] = []
     for aid in GERMAN_FIGHTERS:
         errors: list[str] = []
@@ -455,29 +410,25 @@ def audit_all() -> dict:
         if missing_ext:
             errors.append(f"{lod0_path.name} missing exterior contract nodes: {missing_ext}")
 
-        req_stowed = REQUIRED_GEAR_STOWED.get(aid, ())
-        info["gear_stowed_present"] = [n for n in ("GearStowedL", "GearStowedR", "GearStowedTail") if n in e_nodes]
-        if req_stowed:
+        # gear.json (spec 0136) moves the undercarriage: its nodes must be in every LOD.
+        gear_path = ROOT / "game/assets/aircraft" / aid / "gear.json"
+        if not gear_path.is_file():
+            errors.append("missing gear.json")
+        else:
+            legs = {leg["id"]: leg for leg in json.loads(gear_path.read_text(encoding="utf-8"))["legs"]}
+            wanted = {m["node"] for leg in legs.values() for m in leg["movers"]}
             for lod in (0, 1, 2):
-                lod_path = lod0_path if lod == 0 else ROOT / "game/assets/aircraft" / aid / "model" / f"{aid}_lod{lod}.glb"
+                lod_path = lod0_path.with_name(f"{aid}_lod{lod}.glb")
                 if not lod_path.is_file():
                     errors.append(f"missing {lod_path.name}")
                     continue
-                lod_nodes = e_nodes if lod == 0 else glb_nodes_by_name(read_glb(lod_path)[0])
-                missing_stowed = [n for n in req_stowed if n not in lod_nodes]
-                if missing_stowed:
-                    errors.append(f"{lod_path.name} missing required stowed-bay nodes: {missing_stowed}")
-
-        if aid not in cs["gear_kinematics"]:
-            errors.append(f"FleetExteriorKinematicsModel.Gear.cs missing ResolveGearKinematics entry for {aid}")
-        else:
-            main_mode, tail_mode = cs["gear_kinematics"][aid]
-            info["gear_modes"] = {"main": main_mode, "tail": tail_mode}
-            want_fixed_tail = aid in FIXED_TAILWHEEL_IDS
-            if (tail_mode == "Fixed") != want_fixed_tail:
-                errors.append(f"TailMode={tail_mode} disagrees with fixed-tailwheel status ({want_fixed_tail})")
-            if (aid in cs["fixed_tail_ids"]) != want_fixed_tail:
-                errors.append(f"GalleryShowcaseModel.HasFixedTailwheel disagrees for {aid}")
+                gone = sorted(wanted - set(e_nodes if lod == 0 else glb_nodes_by_name(read_glb(lod_path)[0])))
+                if gone:
+                    errors.append(f"{lod_path.name} missing gear nodes: {gone}")
+            third_fixed = not any(k in m for m in legs["third"]["movers"] for k in ("deg", "move"))
+            info["third_fixed"] = third_fixed
+            if third_fixed != (aid in FIXED_TAILWHEEL_IDS) or third_fixed != (aid in cs["fixed_tail_ids"]):
+                errors.append(f"tail wheel fixed={third_fixed} in gear.json, but not in HasFixedTailwheel or here")
 
         prof_name = cs["profile_map"].get(aid)
         if not prof_name:
@@ -516,12 +467,10 @@ def main() -> int:
         print(f"GLOBAL FAIL: {err}")
     for entry in report["aircraft"]:
         status = "PASS" if entry["pass"] else "FAIL"
-        stowed = ",".join(entry.get("gear_stowed_present", [])) or "n/a"
-        modes = entry.get("gear_modes", {})
         print(
             f"[{status}] {entry['aircraft']:10s} needles={entry.get('needle_count', 0):2d} "
             f"rake={entry.get('armour_rake_deg', 0):4.1f}/{entry.get('ref_rake_deg', 0):4.1f} "
-            f"gear={modes.get('main','?')}/{modes.get('tail','?')} stowed=[{stowed}]"
+            f"tail wheel={'fixed' if entry.get('third_fixed') else 'retracts'}"
         )
         for err in entry["errors"]:
             print(f"       ERROR: {err}")

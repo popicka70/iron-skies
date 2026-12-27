@@ -1,0 +1,62 @@
+# Pe-2: two oleo legs per side with the wheel between them on one axle, straight aft into the engine nacelle; two long side doors per bay.
+# Layout and door shape from the photos of the aircraft in Warsaw (research S6).
+base = "3dd84730d99bf062ed260d876d50965a03b2e0e77b1a6bf181755be034cb2984"
+base_size = 5497817
+remove = ["NacelleWheelWells"]
+
+[materials]
+chrome = [0.80, 0.82, 0.84]
+
+[[heal]]
+name = "nacelle bay"
+outline = [[1.895, 1.24], [1.895, -0.20], [1.925, -0.99], [2.635, -0.99], [2.665, -0.20], [2.665, 1.24]]
+donor = [0.87, -0.60]
+range = [-1.10, -0.60]
+step = 0.09
+ring = 0.014
+
+[main]
+pivot = [2.28, 0.966, -0.50]
+wheel = [2.28, 0.966, -1.695]
+stowed = [2.28, -0.229, -0.475]
+window = [0.0, 0.80]
+node = [{ name = "GearOleo", pivot = [2.28, 0.966, -1.43], dir = [0, 0, 1], oleo = 0.14 }]
+tyre = { dia = 0.90, width = 0.30, rim = 0.42, style = "disc", tread = "ribs" }
+part = [
+  { kind = "oleo", low_on = "GearOleo", a = [2.070, 0.966, -0.50], b = [2.070, 0.966, -1.680], r = 0.048, stroke = 0.13, split = 0.78 },
+  { kind = "oleo", low_on = "GearOleo", a = [2.490, 0.966, -0.50], b = [2.490, 0.966, -1.680], r = 0.048, stroke = 0.13, split = 0.78 },
+  { kind = "tube", on = "GearOleo", a = [2.030, 0.966, -1.695], b = [2.530, 0.966, -1.695], r = 0.034 },
+  { kind = "tube", a = [2.010, 0.966, -0.50], b = [2.550, 0.966, -0.50], r = 0.038 },
+  # the V between the legs, its point under the nacelle floor
+  { kind = "tube", a = [2.070, 0.966, -1.16], b = [2.28, 0.950, -1.00], r = 0.020 },
+  { kind = "tube", a = [2.490, 0.966, -1.16], b = [2.28, 0.950, -1.00], r = 0.020 },
+  { kind = "tube", a = [2.28, 0.950, -1.00], b = [2.28, 0.966, -0.50], r = 0.022 },
+]
+link = [
+  { name = "GearBraceIn", kind = "fold", a = [2.070, 0.02, -0.62], b = [2.070, 0.950, -1.27], bend = [0, 0, 1], r = 0.022 },
+  { name = "GearBraceOut", kind = "fold", a = [2.490, 0.02, -0.62], b = [2.490, 0.950, -1.27], bend = [0, 0, 1], r = 0.022 },
+  { name = "GearJack", kind = "slide", a = [2.28, 0.32, -0.25], b = [2.28, 0.955, -0.66], r = 0.03 },
+]
+well = [
+  { outline = [[1.92, 1.06], [1.92, -0.20], [1.945, -0.70], [2.615, -0.70], [2.64, -0.20], [2.64, 1.06]], depth = 1.02, nearest = true, ribs = 0.45 },
+]
+door = [
+  { name = "GearDoorIn", outline = [[1.92, 1.06], [1.92, -0.20], [1.945, -0.70], [2.28, -0.70], [2.28, 1.06]], hinge = [[1.925, 0.98], [1.945, -0.62]], open = 68 },
+  { name = "GearDoorOut", outline = [[2.64, 1.06], [2.64, -0.20], [2.615, -0.70], [2.28, -0.70], [2.28, 1.06]], hinge = [[2.635, 0.98], [2.615, -0.62]], open = 68 },
+]
+
+[third]
+pivot = [0, -5.55, -0.11]
+wheel = [0, -5.85, -0.632]
+stowed = [0, -6.13, 0.05]
+window = [0.0, 0.80]
+tyre = { dia = 0.43, width = 0.19, rim = 0.20, seg = 16 }
+# A knuckle ahead of the wheel and a trailing fork, folding aft between two side doors (photo 11055340114).
+part = [
+  { kind = "tube", a = [0, -5.55, -0.11], b = [0, -5.555, -0.45], r = 0.036 },
+  { kind = "tube", a = [-0.07, -5.55, -0.11], b = [0.07, -5.55, -0.11], r = 0.028 },
+  { kind = "fork", a = [0, -5.555, -0.45], b = [0, -5.85, -0.632], gap = 0.21, r = 0.016 },
+]
+link = [ { name = "GearTailJack", kind = "slide", a = [0, -5.75, 0.10], b = [0, -5.553, -0.26], r = 0.022 } ]
+well = [ { outline = [[-0.17, -6.40], [0.17, -6.40], [0.17, -5.49], [-0.17, -5.49]], depth = 0.58, ribs = 0.3 } ]
+door = [ { name = "GearTailDoor", pair = true, outline = [[0.0, -6.40], [0.17, -6.40], [0.17, -5.49], [0.0, -5.49]], hinge = [[0.17, -6.30], [0.17, -5.55]], open = 80 } ]

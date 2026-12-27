@@ -1,0 +1,70 @@
+aircraft = "he111-h16"
+
+[main]
+retracts = true
+motion = "aft"
+well = "nacelle"
+legs_per_side = 2
+wheels_per_side = 1
+wheel_twist_deg = 0.0
+stowed = "partly-exposed"
+track_m = 5.75
+tyre_diameter_m = 1.1
+actuator = "hydraulic"
+doors_on_airframe = true
+
+[third]
+kind = "tail"
+retracts = true
+motion = "semi"
+stowed = "partly-exposed"
+tyre_diameter_m = 0.35
+wheelbase_m = 10.5
+doors = false
+
+[confidence]
+motion = "medium"
+well = "high"
+legs_per_side = "high"
+wheel_twist_deg = "low"
+stowed = "low"
+track_m = "medium"
+tyre_diameter_m = "low"
+actuator = "medium"
+doors_on_airframe = "low"
+"third.retracts" = "medium"
+"third.motion" = "medium"
+"third.stowed" = "low"
+"third.tyre_diameter_m" = "low"
+"third.wheelbase_m" = "medium"
+"third.doors" = "low"
+
+[[source]]
+id = "S1"
+title = "Main undercarriage from unknown Heinkel He 111, museum exhibit photo"
+url = "https://commons.wikimedia.org/wiki/File:Main_undercarriage_from_unknown_Heinkel_He_111_(50494419973).jpg"
+
+[[source]]
+id = "S2"
+title = "He 111 H-20 (CASA 2.111) at RAF Museum Hendon, photo set"
+url = "https://commons.wikimedia.org/wiki/Category:Heinkel_He_111H_at_RAF_Museum_London"
+
+[[source]]
+id = "S3"
+title = "US War Dept FM 30-30 Aircraft Recognition Pictorial Manual 1943 p124 (public domain)"
+url = "https://commons.wikimedia.org/wiki/Category:Heinkel_He_111"
+
+[[source]]
+id = "S4"
+title = "Polish Wikipedia, Heinkel He 111"
+url = "https://pl.wikipedia.org/wiki/Heinkel_He_111"
+
+[[source]]
+id = "S5"
+title = "IL-2 Great Battles museum, He 111 H-6"
+url = "https://il2sturmovik.com/museum/bombers/he-111-h-6/"
+
+[[source]]
+id = "S6"
+title = "He 111 P-2 W.Nr. 1526 photos (tail wheel)"
+url = "https://commons.wikimedia.org/wiki/Category:Heinkel_He_111_1526"

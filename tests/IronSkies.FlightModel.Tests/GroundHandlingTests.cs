@@ -78,11 +78,11 @@ public class GroundHandlingTests
         Vec3 forward = sim.State.Orientation.Rotate(Vec3.UnitX);
         double pitchDegrees = System.Math.Asin(forward.Z) * 57.2957795;
 
-        // Published B-17 three-point ground angle ~6.5 deg nose-high (Schiff,
-        // AOPA Pilot 2012; EAA B-17 training manual). The spring compression
-        // shifts the equilibrium by a few tenths of a degree.
+        // Published three-point ground angle ~6.5 deg nose-high (Schiff, AOPA Pilot 2012; EAA B-17 training manual). The fuselage of
+        // our model hangs 0.9 m too low under the wing, so its wheels, where they are drawn, stand at 3.4 deg
+        // (docs/research/landing-gear/b17g.md).
         Assert.True(sim.State.IsFinite);
-        Assert.InRange(pitchDegrees, 5.0, 9.0);
+        Assert.InRange(pitchDegrees, 2.0, 5.0);
         Assert.True(sim.State.VelocityEnu.Length < 0.2);
         Assert.True(sim.Telemetry.OnGround);
     }
@@ -103,12 +103,10 @@ public class GroundHandlingTests
         Vec3 forward = sim.State.Orientation.Rotate(Vec3.UnitX);
         double pitchDegrees = System.Math.Asin(forward.Z) * 57.2957795;
 
-        // Three-point stance from the model gear (main contact 2.54 m below the
-        // datum at s 6.75, tail 1.70 m below at s 17.75, wheelbase 11.0 m):
-        // atan(0.84 / 11.0) = 4.4 deg nose-high; spring compression shifts the
-        // equilibrium by a few tenths.
+        // Three-point stance from the drawn wheels: 1.585 m over a wheelbase of 11.81 m is 7.6 deg nose-high; spring compression
+        // shifts the equilibrium by a few tenths.
         Assert.True(sim.State.IsFinite);
-        Assert.InRange(pitchDegrees, 3.0, 6.5);
+        Assert.InRange(pitchDegrees, 6.0, 9.0);
         Assert.True(sim.State.VelocityEnu.Length < 0.2);
         Assert.True(sim.Telemetry.OnGround);
     }
@@ -221,11 +219,9 @@ public class GroundHandlingTests
         Vec3 forward = sim.State.Orientation.Rotate(Vec3.UnitX);
         double pitchDegrees = System.Math.Asin(forward.Z) * 57.2957795;
 
-        // All three contacts sit on the same ground line (z 2.21 below the
-        // origin), so the tricycle stance is level; the drawing is a level
-        // arrangement too.
+        // The ground line of the drawing (AN 01-40AL-2) through both wheels stands about 2.6 degrees nose up.
         Assert.True(sim.State.IsFinite);
-        Assert.InRange(pitchDegrees, -1.5, 1.5);
+        Assert.InRange(pitchDegrees, 1.5, 4.5);
         Assert.True(sim.State.VelocityEnu.Length < 0.2);
         Assert.True(sim.Telemetry.OnGround);
     }

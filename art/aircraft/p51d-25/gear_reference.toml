@@ -1,0 +1,66 @@
+aircraft = "p51d-25"
+[main]
+retracts = true
+motion = "inward"
+well = "wing"
+legs_per_side = 1
+wheels_per_side = 1
+swing_deg = 85.0
+wheel_twist_deg = 0.0        # the inward swing alone lays the wheel flat; a turn about the leg would stand it upright in the wing
+leg_shortens_m = 0.0
+stowed = "flush"
+track_m = 3.59
+tyre_diameter_m = 0.686
+tyre_width_m = 0.197
+actuator = "hydraulic"
+brace = "none"
+doors_on_leg = true
+doors_on_airframe = true
+airframe_doors_closed_when_down = true
+[third]
+kind = "tail"
+retracts = true
+motion = "forward"
+stowed = "flush"
+tyre_diameter_m = 0.28
+wheelbase_m = 5.1
+doors = true
+doors_closed_when_down = false
+[confidence]
+track_m = "high"
+motion = "medium"
+swing_deg = "low"
+wheel_twist_deg = "medium"
+leg_shortens_m = "low"
+tyre_diameter_m = "medium"
+tyre_width_m = "low"
+brace = "medium"
+airframe_doors_closed_when_down = "medium"
+"third.motion" = "low"
+"third.tyre_diameter_m" = "low"
+"third.wheelbase_m" = "medium"
+"third.doors_closed_when_down" = "low"
+[[source]]
+id = "S1"
+title = "T.O. 1F-51D-1 / AN 01-60JE-1 P-51D pilot handbook"
+url = "https://archive.org/details/01-60-jf-1-foi-p-51-h"
+[[source]]
+id = "S2"
+title = "NAA P-51D three-view line drawing (public domain), measured"
+url = "https://commons.wikimedia.org/wiki/File:North_American_P-51D_Mustang_3-view_line_drawing_(no_specs).png"
+[[source]]
+id = "S3"
+title = "Photo: P-51 undercarriage at RAF Museum London"
+url = "https://commons.wikimedia.org/wiki/File:P-51_Mustang_undercarriage_at_RAF_Museum_London_Flickr_4607707896.jpg"
+[[source]]
+id = "S4"
+title = "Photo: P-51D N6328T leg close-up"
+url = "https://commons.wikimedia.org/wiki/File:North_American_P-51D_Mustang_N6328T_OTT_2013_09.jpg"
+[[source]]
+id = "S5"
+title = "ww2aircraft.net: P-51 flaps and wheel doors (secondary)"
+url = "https://ww2aircraft.net/forum/threads/p-51-flaps-and-wheel-doors.23636/"
+[[source]]
+id = "S6"
+title = "AirCorps Aviation P-51B restoration pages"
+url = "https://www.aircorpsaviation.com/shillelagh-dakota-territory-air-museums-p-51b-spring-2025/"

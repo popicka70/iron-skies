@@ -1,0 +1,80 @@
+# Tempest V: one splayed and raked leg per side with levered suspension and the wheel on its inboard side. It swings inboard and aft and
+# shortens. Plate on the leg, small door at the leg top, pointed inner door that hangs open beside the belly (Hendon NV778; three-view 56.9 px/m).
+base = "08b149f21d4c0e804694d1e464ebbee98302ff702cd69e1605630548d3bbd56c"
+base_size = 14952349
+
+[materials]
+chrome = [0.80, 0.82, 0.84]
+
+# The old well: a circle ahead of the real place and a slot.
+[[loft]]                              # the old moulded tail bay and its lip go, a clean belly comes
+name = "tail belly"
+mirror = false
+centre = [0.0, 0.0]
+span = [-4.70, -3.10]
+angles = [-165, -15]
+reach = 0.80
+donor = 1.6
+
+[[heal]]
+name = "wing well"
+outline = [[0.70, 1.64], [2.08, 1.64], [2.08, 2.50], [0.70, 2.50]]
+donor = [0.0, -0.9]
+range = [-1.02, -0.62]
+step = 0.11
+
+# A sharp dent in the wing root of the base model, in the place of the inner door.
+[[heal]]
+name = "wing root dent"
+outline = [[0.36, 0.95], [0.82, 0.95], [0.82, 1.60], [0.64, 1.91], [0.36, 1.91]]
+donor = [0.9, 0.0]
+step = 0.09
+range = [-1.02, -0.62]
+
+# The old tail bay is wider than the belly. One patch over all of it sags, so: keel strip, a strip on each side, the gaps between, the sides.
+[[clean]]
+object = "ExteriorHardware"
+box = [0.70, 2.08, 1.60, 2.50, -0.95, -0.40]
+
+# The moulded tail bay and its lip: gone before the new belly comes.
+[main]
+pivot = [2.34, 1.97, -0.72]
+wheel = [2.42, 2.35, -2.02]
+stowed = [1.20, 1.48, -0.71]
+stowed_axle = [-0.068, 0, -1]
+window = [0.05, 0.86]
+node = [{ name = "GearOleo", pivot = [2.46, 2.12, -1.32], dir = [-0.19, -0.238, 0.952], move = 0.13, oleo = 0.20 }]
+tyre = { dia = 0.76, width = 0.23, rim = 0.40, style = "spokes:4", tread = "ribs", out = -1, seg = 26 }
+part = [
+  { kind = "tube", a = [2.34, 1.89, -0.72], b = [2.34, 2.05, -0.72], r = 0.050 },
+  { kind = "oleo", low_on = "GearOleo", a = [2.34, 1.97, -0.72], b = [2.555, 2.24, -1.80], r = 0.046, stroke = 0.33, split = 0.52 },
+  { kind = "bar", on = "GearOleo", a = [2.553, 2.225, -1.77], b = [2.565, 2.35, -2.02], width = 0.075, height = 0.045, wide = [0, 1, 0.3] },
+  { kind = "tube", on = "GearOleo", a = [2.575, 2.35, -2.02], b = [2.44, 2.35, -2.02], r = 0.030 },
+  { kind = "hose", on = "GearOleo", points = [[2.47, 2.14, -1.50], [2.50, 2.24, -1.72], [2.54, 2.33, -1.95]], r = 0.006 },
+]
+link = [
+  { name = "GearScissor", kind = "fold", from = "GearMain", on = "GearOleo", a = [2.44, 2.14, -1.26], b = [2.545, 2.27, -1.74], knee = [2.48, 2.30, -1.46], bend = [0, 1, 0], width = 0.08, r = 0.010 },
+  { name = "GearSideStay", kind = "fold", a = [1.70, 1.98, -0.74], b = [2.392, 2.055, -1.06], bend = [0, -1, 0.2], split = 0.5, r = 0.022 },
+]
+well = [
+  { outline = [[0.58, 1.72], [0.58, 1.12], [0.96, 1.07], [1.20, 1.055], [1.38, 1.10], [1.51, 1.19], [1.60, 1.32], [1.63, 1.48], [1.74, 1.62], [2.45, 1.82], [2.45, 2.08], [1.02, 2.04], [0.86, 1.95], [0.70, 1.86]], depth = 0.38, range = [-1.02, -0.62] },
+]
+door = [
+  { name = "GearDoor", on = "GearMain", thickness = 0.006, range = [-1.02, -0.62], outline = [[0.70, 1.86], [1.38, 1.10], [1.51, 1.19], [1.60, 1.32], [1.63, 1.48], [1.74, 1.62], [2.22, 1.755], [2.22, 2.073], [1.02, 2.04], [0.86, 1.95]] },
+  { name = "GearTopDoor", thickness = 0.006, range = [-1.02, -0.62], outline = [[2.22, 1.755], [2.45, 1.82], [2.45, 2.08], [2.22, 2.073]], hinge = [[2.44, 1.84], [2.44, 2.06]], open = 104 },
+  { name = "GearInnerDoor", thickness = 0.006, range = [-1.02, -0.62], outline = [[0.58, 1.72], [0.58, 1.12], [0.96, 1.07], [1.20, 1.055], [1.38, 1.10], [0.70, 1.86]], hinge = [[0.595, 1.16], [0.595, 1.70]], open = 96, keys = [[0, 1], [0.86, 1], [1, 0]] },
+]
+
+[third]
+pivot = [0, -4.34, -0.42]
+wheel = [0, -4.50, -0.71]
+stowed = [0, -4.036, -0.29]
+window = [0.05, 0.82]
+tyre = { dia = 0.33, width = 0.10, rim = 0.15 }
+part = [
+  { kind = "tube", a = [-0.07, -4.34, -0.42], b = [0.07, -4.34, -0.42], r = 0.022 },
+  { kind = "tube", a = [0, -4.34, -0.42], b = [0, -4.40, -0.525], r = 0.036 },
+  { kind = "fork", a = [0, -4.398, -0.52], b = [0, -4.50, -0.71], gap = 0.112, r = 0.013 },
+]
+well = [{ outline = [[-0.10, -4.56], [0.10, -4.56], [0.118, -3.84], [-0.118, -3.84]], depth = 0.40 }]
+door = [{ name = "GearTailDoor", pair = true, range = [-0.66, -0.31], outline = [[0.0, -4.56], [0.10, -4.56], [0.118, -3.84], [0.0, -3.84]], hinge = [[0.099, -4.52], [0.116, -3.88]], open = 92 }]

@@ -1,0 +1,83 @@
+aircraft = "fw190-a8"
+
+[main]
+retracts = true
+motion = "inward"
+well = "wing"                # forward of the main spar
+legs_per_side = 1
+wheels_per_side = 1
+wheel_twist_deg = 0.0        # flat from the inward swing about a fore-aft axis (geometry, medium)
+stowed = "flush"             # leg door plus inner doors close it; late A-8 often lacked the outer door
+track_m = 3.5                # handbook 3.5 m, Huber drawing 3.47 m
+tyre_diameter_m = 0.70       # A-5 700 x 175; some A-8 had 740 x 210
+tyre_width_m = 0.175
+actuator = "electric"        # one motor per leg on the main spar
+brace = "scissor"            # oleo with torque-link scissor; transverse retraction arms
+doors_on_leg = true
+doors_on_airframe = true
+airframe_doors_closed_when_down = false   # inner doors hang open under the wing root
+
+[third]
+kind = "tail"
+retracts = true
+motion = "semi"              # cable from starboard leg pulls it up ~260 mm; lower half stays exposed
+stowed = "partly-exposed"
+tyre_diameter_m = 0.35       # 350 x 135
+tyre_width_m = 0.135
+wheelbase_m = 6.2            # estimate, +/- 0.4
+doors = false
+
+[confidence]
+motion = "high"
+wheel_twist_deg = "medium"
+stowed = "medium"
+track_m = "high"
+tyre_diameter_m = "medium"
+tyre_width_m = "medium"
+actuator = "high"
+brace = "high"
+doors_on_leg = "high"
+doors_on_airframe = "high"
+airframe_doors_closed_when_down = "high"
+"third.retracts" = "high"
+"third.motion" = "high"
+"third.stowed" = "high"
+"third.tyre_diameter_m" = "medium"
+"third.tyre_width_m" = "medium"
+"third.wheelbase_m" = "low"
+"third.doors" = "medium"
+
+[[source]]
+id = "S1"
+title = "DCS Fw 190 A-8 Flight Manual (EN)"
+url = "https://Digitalcombatsimulator.com/upload/iblock/b57/DCS_Fw_190_A-8_Flight_Manual_EN.pdf"
+
+[[source]]
+id = "S2"
+title = "Fw 190 A Pilotenhandbuch (classics-hangar)"
+url = "https://classics-hangar.de/downloads/Pilotenhandbuch_fw190A.pdf"
+
+[[source]]
+id = "S3"
+title = "Warbirds Resource Group, Fw 190 design concepts"
+url = "https://warbirdsresourcegroup.org/LRG/luftwaffe_focke_wulf_fw190_design-concepts.html"
+
+[[source]]
+id = "S4"
+title = "Wikipedia, Focke-Wulf Fw 190"
+url = "https://en.wikipedia.org/wiki/Focke-Wulf_Fw_190"
+
+[[source]]
+id = "S5"
+title = "ww2aircraft.net, Fw 190 tire size"
+url = "https://ww2aircraft.net/forum/threads/fw-190-tire-size.60402/"
+
+[[source]]
+id = "S6"
+title = "Wikimedia Commons, Focke-Wulf FW190 A-5 (Fighter Heritage Collection), gear-down photo"
+url = "https://commons.wikimedia.org/wiki/File:Focke-Wulf_FW190_(9337813377).jpg"
+
+[[source]]
+id = "S8"
+title = "ww2aircraft.net, Fw 190 partly exposed tailwheel and outer gear doors"
+url = "https://ww2aircraft.net/forum/threads/fw-190-partly-exposed-tailwheel-and-lack-of-mostly-outer-landing-gear-doors.20172/"

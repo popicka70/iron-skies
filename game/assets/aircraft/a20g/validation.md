@@ -23,7 +23,7 @@ coefficient is marked as such.
 | Propeller | 3.51 m (11 ft 6 in) three-blade Hamilton Standard | published |
 | Empty mass | 7,272 kg (16,031 lb) | published |
 | Normal take-off / test mass | 10,944 kg (24,127 lb) | published |
-| Centre of gravity | s 5.36 m, 25 % of the 2.546 m M.A.C. behind the AN plan's wing leading edge s 4.70; vertical origin at the sim CoG | stated 25 % MAC; origin of the tier-B model. The sim body frame is +X forward / +Z down with the origin at the CoG. `engines[].positionM.z = -0.835` puts the thrust line 0.835 m above the CoG; the visual prop-hub axis is at +0.6246 m, so the finished mesh is shifted +0.2104 m (0.835 - 0.6246) to put the visual origin on the CoG. Engine z is unchanged. |
+| Centre of gravity | s 5.36 m, 25 % of the 2.546 m M.A.C. behind the AN plan's wing leading edge s 4.70; vertical origin at the sim CoG | stated 25 % MAC; origin of the tier-B model. The sim body frame is +X forward / +Z down with the origin at the CoG. `engines[].positionM.z = -0.215` puts the thrust line 0.215 m above the CoG: the factory plan (AN 01-40AL-2) has it 0.62 m lower than the first model, and spec 0136 moved nacelles, propellers and wing to it. |
 | Model mass in the data file | 10,944 kg (8,300 kg operating empty + 2,644 kg fuel/crew) | the empty figure includes military equipment; the extra represents crew, oil and fuel |
 
 ## Powerplant

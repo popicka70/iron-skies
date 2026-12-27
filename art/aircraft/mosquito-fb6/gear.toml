@@ -1,0 +1,127 @@
+# Mosquito FB.VI: two rubber-block legs per side (straight casings, a thin plunger below) with the wheel between them. They hang from a cross tube
+# at the foot of the engine bulkhead and swing aft; two long doors close again behind the legs. Photos: Cosford TA639, Elvington, TA122.
+# Tyre and wheel position from the Cosford photo: camera fitted to six blade tips and two spinners (propeller 3.81 m), tyre 1.03-1.05 m.
+base = "fa202d11ed71442d7a47a290f7696510d0a5f3f0e382187d7ab959390b0ccc16"
+base_size = 18551285
+
+# The old well is a cavity moulded into the nacelle, 2 m long. One patch over all of it sags or bulges, so: keel strip, a strip on each side,
+# the gaps between them, then out to the two walls.
+[[clean]]
+object = "ExteriorSkin"
+box = [0.0, 0.205, -7.94, -7.13, -0.075, 0.26]
+
+[[clean]]
+object = "ExteriorSkin"
+box = [0.0, 0.13, -7.30, -7.07, -0.137, 0.10]
+
+# Its frame of flat bars; behind y = 0.15 the foot of the nacelle wall is at the same height and stays.
+[[clean]]
+object = "ExteriorSkin"
+box = [2.05, 2.93, 0.15, 0.97, -0.70, -0.605]
+
+[[clean]]
+object = "ExteriorSkin"
+box = [2.05, 2.93, -0.72, 0.50, -0.70, -0.625]
+
+[[clean]]
+object = "ExteriorSkin"
+box = [2.895, 2.93, -0.72, -0.45, -0.70, -0.605]
+
+[[clean]]
+object = "ExteriorSkin"
+box = [2.05, 2.075, -0.72, -0.45, -0.70, -0.605]
+
+# The roof and the walls of the old cavity.
+[[clean]]
+object = "ExteriorSkin"
+box = [2.10, 2.86, -0.10, 1.08, -0.60, 0.13]
+
+# Higher up only the middle: beside it the box would take the top of the wing root.
+[[clean]]
+object = "ExteriorSkin"
+box = [2.24, 2.74, -0.10, 1.08, 0.12, 0.225]
+
+[[clean]]
+object = "ExteriorSkin"
+box = [2.24, 2.74, -0.70, 0.40, -0.60, 0.225]
+
+# The floor of the old cavity at its rear end, 9 cm above the outer skin.
+[[clean]]
+object = "ExteriorSkin"
+box = [2.13, 2.85, -0.80, -0.52, -0.845, -0.60]
+
+[[clean]]
+object = "ExteriorHardware"
+box = [2.05, 2.95, -0.70, 1.02, -0.72, 0.08]
+
+[[loft]]                              # the old moulded bay and its lip go, a clean lower nacelle comes
+name = "lower nacelle"
+centre = [2.489, -0.20]
+span = [-0.92, 1.22]
+angles = [-170, -10]
+reach = 0.95
+donor = 2.2
+
+[[loft]]
+name = "tail belly"
+mirror = false
+centre = [0.0, 0.30]
+span = [-8.10, -6.95]
+angles = [-134, -46]
+reach = 0.80
+donor = 1.2
+
+[main]
+pivot = [2.489, 0.98, -0.66]
+wheel = [2.489, 1.07, -1.9]
+stowed = [2.489, -0.210, -0.3]
+window = [0.16, 0.84]
+node = [{ name = "GearOleo", pivot = [2.489, 1.036, -1.429], dir = [0, -0.073, 0.997], oleo = 0.10 }]
+tyre = { dia = 1.03, width = 0.38, rim = 0.46, style = "disc", tread = "block", seg = 22 }
+part = [
+  { kind = "tube", a = [2.159, 0.980, -0.660], b = [2.819, 0.980, -0.660], r = 0.038 },
+  { kind = "bar", a = [2.240, 0.978, -0.635], b = [2.240, 1.034, -1.404], width = 0.105, height = 0.165, wide = [1, 0, 0] },
+  { kind = "bar", a = [2.240, 1.034, -1.404], b = [2.240, 1.037, -1.441], width = 0.108, height = 0.180, wide = [1, 0, 0] },
+  { kind = "tube", on = "GearOleo", mat = "chrome", a = [2.240, 1.030, -1.342], b = [2.240, 1.061, -1.776], r = 0.036 },
+  { kind = "tube", on = "GearOleo", a = [2.240, 1.059, -1.751], b = [2.240, 1.075, -1.962], r = 0.041 },
+  { kind = "bar", a = [2.738, 0.978, -0.635], b = [2.738, 1.034, -1.404], width = 0.105, height = 0.165, wide = [1, 0, 0] },
+  { kind = "bar", a = [2.738, 1.034, -1.404], b = [2.738, 1.037, -1.441], width = 0.108, height = 0.180, wide = [1, 0, 0] },
+  { kind = "tube", on = "GearOleo", mat = "chrome", a = [2.738, 1.030, -1.342], b = [2.738, 1.061, -1.776], r = 0.036 },
+  { kind = "tube", on = "GearOleo", a = [2.738, 1.059, -1.751], b = [2.738, 1.075, -1.962], r = 0.041 },
+  { kind = "tube", on = "GearOleo", a = [2.204, 1.070, -1.900], b = [2.774, 1.070, -1.900], r = 0.034 },
+  { kind = "tube", a = [2.274, 1.041, -0.809], b = [2.704, 1.070, -1.206], r = 0.015 },
+  { kind = "tube", a = [2.704, 1.061, -0.809], b = [2.274, 1.090, -1.206], r = 0.015 },
+  { kind = "mudguard", radius = 0.545, width = 0.36, start = 28, end = 78 },
+  { kind = "tube", a = [2.274, 0.971, -1.367], b = [2.319, 0.598, -1.627], r = 0.012 },
+  { kind = "tube", a = [2.704, 0.971, -1.367], b = [2.659, 0.598, -1.627], r = 0.012 },
+  { kind = "hose", on = "GearOleo", points = [[2.738, 0.940, -1.478], [2.738, 0.985, -1.652], [2.738, 1.030, -1.850]], r = 0.007 },
+]
+link = [
+  { name = "GearRadiusIn", kind = "fold", a = [2.240, 0.250, -0.050], b = [2.240, 0.931, -1.156], bend = [0, 1, 1], split = 0.5, r = 0.024 },
+  { name = "GearRadiusOut", kind = "fold", a = [2.738, 0.250, -0.050], b = [2.738, 0.931, -1.156], bend = [0, 1, 1], split = 0.5, r = 0.024 },
+]
+well = [
+  { outline = [[2.16, 1.1], [2.12, 0.64], [2.85, 0.64], [2.82, 1.1]], depth = 0.72, range = [-1.0, -0.55], clearance = 0.03, ribs = 0.0 },
+  { outline = [[2.12, 0.64], [2.12, 0.2], [2.13, -0.1], [2.165, -0.4], [2.235, -0.79], [2.70, -0.79], [2.77, -0.4], [2.835, -0.1], [2.855, 0.2], [2.85, 0.64]], depth = 1.12, range = [-1.0, -0.55], clearance = 0.03, ribs = 0.8 },
+]
+door = [
+  { name = "GearDoorIn", range = [-1.0, -0.55], thickness = 0.008, outline = [[2.12, 0.64], [2.12, 0.2], [2.13, -0.1], [2.165, -0.4], [2.235, -0.79], [2.489, -0.79], [2.489, 0.64]], hinge = [[2.130, 0.58], [2.165, -0.40]], open = 113, shut_when_down = true },
+  { name = "GearDoorOut", range = [-1.0, -0.55], thickness = 0.008, outline = [[2.85, 0.64], [2.855, 0.2], [2.835, -0.1], [2.77, -0.4], [2.70, -0.79], [2.489, -0.79], [2.489, 0.64]], hinge = [[2.850, 0.58, -0.78], [2.825, -0.40, -0.70]], open = 113, shut_when_down = true },
+  { name = "GearFrontIn", range = [-1.0, -0.55], thickness = 0.008, outline = [[2.16, 1.095], [2.12, 0.64], [2.489, 0.64], [2.489, 1.095]], hinge = [[2.166, 1.07], [2.130, 0.68]], open = 114 },
+  { name = "GearFrontOut", range = [-1.0, -0.55], thickness = 0.008, outline = [[2.82, 1.095], [2.85, 0.64], [2.489, 0.64], [2.489, 1.095]], hinge = [[2.814, 1.07], [2.843, 0.68]], open = 114 },
+]
+
+[third]
+pivot = [0, -7.62, 0.02]
+wheel = [0, -7.73, -0.815]
+stowed = [0, -6.779, 0.07]
+window = [0.14, 0.84]
+node = [{ name = "GearTailOleo", pivot = [0, -7.62, -0.30], dir = [0, 0, 1], oleo = 0.10 }]
+tyre = { dia = 0.43, width = 0.19, rim = 0.18, tread = "smooth", seg = 14 }
+part = [
+  { kind = "tube", a = [-0.12, -7.62, 0.02], b = [0.12, -7.62, 0.02], r = 0.028 },
+  { kind = "oleo", low_on = "GearTailOleo", a = [0, -7.62, 0.02], b = [0, -7.62, -0.50], r = 0.040, stroke = 0.10, split = 0.66 },
+  { kind = "fork", on = "GearTailOleo", a = [0, -7.62, -0.48], b = [0, -7.73, -0.815], gap = 0.205, r = 0.017 },
+]
+well = [{ outline = [[-0.15, -7.76], [0.15, -7.76], [0.15, -6.52], [-0.15, -6.52]], depth = 0.42, range = [-0.35, 0.06], ribs = 0.3 }]
+door = [{ name = "GearTailDoor", pair = true, thickness = 0.006, range = [-0.35, 0.06], outline = [[0.0, -7.76], [0.15, -7.76], [0.15, -6.52], [0.0, -6.52]], hinge = [[0.149, -7.70], [0.149, -6.58]], open = 92 }]

@@ -1,0 +1,58 @@
+# Il-2M3: two leg tubes with X links, the wheel between them on one axle; straight aft into the pod, lower tyre outside.
+base = "9f97ffc71ac2ba78a6d466a4213b4fa42f36ea1712a91dd430513173c7a44ad4"
+base_size = 5385317
+keep = ["GearPodCaps"]                # painted skin of the pod nose, no gear
+
+[materials]
+dark = [0.05, 0.05, 0.05]
+chrome = [0.80, 0.82, 0.84]
+wheel_well = [0.30, 0.35, 0.36]          # grey-blue, as the pod (Paine Field photos)
+wheel_well_rib = [0.36, 0.41, 0.42]
+door_inner = [0.36, 0.41, 0.42]
+
+[[heal]]
+name = "pod floor"
+outline = [[1.472, -0.42], [1.934, -0.42], [1.934, 0.84], [1.472, 0.84]]
+donor = [0.72, -0.35]
+
+[main]
+pivot = [1.703, 0.63, -0.66]
+wheel = [1.703, 0.768, -1.687]
+stowed = [1.703, -0.406, -0.625]
+window = [0.0, 0.80]
+node = [{ name = "GearOleo", pivot = [1.703, 0.72, -1.36], dir = [0, -0.134, 0.991], oleo = 0.16 }]
+tyre = { dia = 0.80, width = 0.26, rim = 0.39, style = "disc", tread = "ribs" }
+# Side view RA-2783G: the hub is 1.02 m below the pod floor and 0.10 m ahead of the leg at the doors; the folding braces take the
+# leg 0.45 m above the axle and run aft into the pod.
+part = [
+  { kind = "oleo", low_on = "GearOleo", a = [1.530, 0.63, -0.66], b = [1.530, 0.766, -1.670], r = 0.036, stroke = 0.16, split = 0.68 },
+  { kind = "oleo", low_on = "GearOleo", a = [1.876, 0.63, -0.66], b = [1.876, 0.766, -1.670], r = 0.036, stroke = 0.16, split = 0.68 },
+  { kind = "tube", on = "GearOleo", a = [1.508, 0.768, -1.687], b = [1.898, 0.768, -1.687], r = 0.028 },
+  { kind = "tube", a = [1.500, 0.63, -0.66], b = [1.906, 0.63, -0.66], r = 0.030 },
+  { kind = "tube", a = [1.530, 0.650, -0.819], b = [1.876, 0.650, -0.819], r = 0.016 },
+  { kind = "tube", a = [1.530, 0.655, -0.85], b = [1.876, 0.697, -1.17], r = 0.016 },
+  { kind = "tube", a = [1.876, 0.655, -0.85], b = [1.530, 0.697, -1.17], r = 0.016 },
+]
+link = [
+  { name = "GearBraceIn", kind = "fold", a = [1.530, -0.32, -0.56], b = [1.530, 0.707, -1.241], bend = [0, 0, 1], r = 0.024 },
+  { name = "GearBraceOut", kind = "fold", a = [1.876, -0.32, -0.56], b = [1.876, 0.707, -1.241], bend = [0, 0, 1], r = 0.024 },
+  { name = "GearJack", kind = "slide", a = [1.703, 0.10, -0.40], b = [1.703, 0.650, -0.819], r = 0.03 },
+]
+well = [
+  { outline = [[1.472, 0.80], [1.472, -0.53], [1.555, -0.53], [1.555, -0.815], [1.851, -0.815], [1.851, -0.53], [1.934, -0.53], [1.934, 0.80]], depth = 0.74, ribs = 0.32 },
+]
+# The doors hang from the sides of the pod while the gear is down; the narrow rear part leaves room for the tyre.
+door = [
+  { name = "GearDoorIn", outline = [[1.472, 0.80], [1.472, -0.53], [1.555, -0.53], [1.555, 0.045], [1.703, 0.045], [1.703, 0.80]], hinge = [[1.474, 0.72], [1.474, -0.48]], open = 72 },
+  { name = "GearDoorOut", outline = [[1.934, 0.80], [1.934, -0.53], [1.851, -0.53], [1.851, 0.045], [1.703, 0.045], [1.703, 0.80]], hinge = [[1.932, 0.72], [1.932, -0.48]], open = 72 },
+]
+
+[third]
+retracts = false
+pivot = [0, -7.44, -0.06]
+wheel = [0, -7.78, -0.314]
+tyre = { dia = 0.40, width = 0.15, rim = 0.19, seg = 16 }
+part = [
+  { kind = "tube", a = [0, -7.42, -0.02], b = [0, -7.50, -0.13], r = 0.032 },
+  { kind = "fork", a = [0, -7.50, -0.13], b = [0, -7.78, -0.314], gap = 0.17, r = 0.014 },
+]

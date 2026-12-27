@@ -38,7 +38,7 @@ public sealed class AircraftState
         };
     }
 
-    /// <summary>Places the aircraft on its gear at a ground height, level and stationary.</summary>
+    /// <summary>Places the aircraft on its gear at a ground height, stationary; level, or on all three wheels with a low nose wheel.</summary>
     public static AircraftState CreateOnGround(
         AircraftDefinition definition,
         double groundHeightMeters,
@@ -47,25 +47,46 @@ public sealed class AircraftState
         double northMeters = 0.0,
         double speedMs = 0.0)
     {
+        Quat heading = Quat.FromHeading(headingRad);
+        double stance = NoseUpStanceRad(definition);
+        Quat orientation = stance > 0.0 ? heading * Quat.FromAxisAngle(Vec3.UnitY, stance) : heading;
         double gearExtension = 0.0;
         foreach (GearLeg leg in definition.GearLegs)
         {
-            if (leg.ContactBody.Z > gearExtension)
+            double below = stance > 0.0 ? -orientation.Rotate(leg.ContactBody).Z : leg.ContactBody.Z;
+            if (below > gearExtension)
             {
-                gearExtension = leg.ContactBody.Z;
+                gearExtension = below;
             }
         }
 
-        Quat orientation = Quat.FromHeading(headingRad);
         return new AircraftState
         {
             Position = new Vec3(eastMeters, northMeters, groundHeightMeters + gearExtension + 0.05),
-            VelocityEnu = orientation.Rotate(new Vec3(speedMs, 0.0, 0.0)),
+            VelocityEnu = heading.Rotate(new Vec3(speedMs, 0.0, 0.0)),
             Orientation = orientation,
             AngularVelocityBody = Vec3.Zero,
             MassKg = definition.MassKg,
             FuelKg = definition.FuelMassKg,
         };
+    }
+
+    /// <summary>
+    /// Angle at which an aircraft with a nose wheel lower than its main wheels stands, 0 for all others. Placed level, it
+    /// would drop onto the nose wheel and rock back; an A-20 then tips onto its tail.
+    /// </summary>
+    private static double NoseUpStanceRad(AircraftDefinition definition)
+    {
+        if (definition.GearLegs.Length < 3)
+        {
+            return 0.0;
+        }
+
+        Vec3 main = definition.GearLegs[0].ContactBody;
+        Vec3 nose = definition.GearLegs[2].ContactBody;
+        return nose.X > main.X && nose.Z - main.Z > 0.02
+            ? DeterministicMath.Atan2(nose.Z - main.Z, nose.X - main.X)
+            : 0.0;
     }
 
     public AircraftState Clone() => new()

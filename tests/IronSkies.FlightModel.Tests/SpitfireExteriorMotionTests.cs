@@ -22,8 +22,6 @@ public class SpitfireExteriorMotionTests
         AssertUnit(SpitfireExteriorMotionModel.ElevatorRightAxis);
         AssertUnit(SpitfireExteriorMotionModel.RudderAxis);
         AssertUnit(SpitfireExteriorMotionModel.RadiatorFlapAxis);
-        AssertUnit(SpitfireExteriorMotionModel.MainGearLeftAxis);
-        AssertUnit(SpitfireExteriorMotionModel.MainGearRightAxis);
 
         // Mirror symmetry across X=0 (both wing hinge vectors point generally +X, so Y and Z flip sign).
         Assert.Equal(SpitfireExteriorMotionModel.AileronLeftAxis.X, SpitfireExteriorMotionModel.AileronRightAxis.X, precision: 4);
@@ -34,10 +32,6 @@ public class SpitfireExteriorMotionTests
         Assert.Equal(-SpitfireExteriorMotionModel.FlapLeftAxis.Y, SpitfireExteriorMotionModel.FlapRightAxis.Y, precision: 4);
         Assert.Equal(-SpitfireExteriorMotionModel.FlapLeftAxis.Z, SpitfireExteriorMotionModel.FlapRightAxis.Z, precision: 4);
 
-        // Main gear pintle axes mirror X across fuselage centreline.
-        Assert.Equal(-SpitfireExteriorMotionModel.MainGearLeftAxis.X, SpitfireExteriorMotionModel.MainGearRightAxis.X, precision: 4);
-        Assert.Equal(SpitfireExteriorMotionModel.MainGearLeftAxis.Y, SpitfireExteriorMotionModel.MainGearRightAxis.Y, precision: 4);
-        Assert.Equal(SpitfireExteriorMotionModel.MainGearLeftAxis.Z, SpitfireExteriorMotionModel.MainGearRightAxis.Z, precision: 4);
     }
 
     [Fact]
@@ -100,28 +94,6 @@ public class SpitfireExteriorMotionTests
         Assert.Equal(85.0f, SpitfireExteriorMotionModel.ComputeSplitFlapDeg(1.0), precision: 4);
         Assert.Equal(85.0f, SpitfireExteriorMotionModel.ComputeSplitFlapDeg(1.5), precision: 4);
         Assert.Equal(0.0f, SpitfireExteriorMotionModel.ComputeSplitFlapDeg(double.NaN), precision: 4);
-    }
-
-    [Fact]
-    public void MainGear_RetractsOutwardUpAndKeepsMk9TailWheelFixed()
-    {
-        var down = SpitfireExteriorMotionModel.ComputeMainGearRetractionDeg(1.0);
-        Assert.Equal(0.0f, down.LeftDeg, precision: 4);
-        Assert.Equal(0.0f, down.RightDeg, precision: 4);
-        Assert.True(down.TailWheelVisible);
-
-        var mid = SpitfireExteriorMotionModel.ComputeMainGearRetractionDeg(0.5);
-        Assert.InRange(mid.LeftDeg, 38.0f, 48.0f);
-        Assert.InRange(mid.RightDeg, -48.0f, -38.0f);
-        // Subtle authentic hydraulic stagger: port leg slightly leads starboard in mid-transit.
-        Assert.True(mid.LeftDeg > System.Math.Abs(mid.RightDeg));
-        Assert.True(mid.TailWheelVisible);
-
-        var up = SpitfireExteriorMotionModel.ComputeMainGearRetractionDeg(0.0);
-        Assert.Equal(SpitfireExteriorMotionModel.MainGearRetractMaxDeg, up.LeftDeg, precision: 4);
-        Assert.Equal(-SpitfireExteriorMotionModel.MainGearRetractMaxDeg, up.RightDeg, precision: 4);
-        // Standard Spitfire LF Mk IX tailwheel is fixed (never hidden or retracted in flight).
-        Assert.True(up.TailWheelVisible);
     }
 
     [Fact]
@@ -235,7 +207,6 @@ public class SpitfireExteriorMotionTests
         {
             _ = SpitfireExteriorMotionModel.ComputeControlSurfacesDeg(0.3, -0.5, 0.2);
             _ = SpitfireExteriorMotionModel.ComputeSplitFlapDeg(0.5);
-            _ = SpitfireExteriorMotionModel.ComputeMainGearRetractionDeg(0.5);
             _ = SpitfireExteriorMotionModel.StepCanopySlideOffsetM(ref canopyState, 1.0 / 60.0, true, 5.0, 750.0);
             _ = SpitfireExteriorMotionModel.ComputeRadiatorFlapDeg(100.0, false, 110.0, 0.5);
         }
@@ -250,11 +221,10 @@ public class SpitfireExteriorMotionTests
                 double frac = (i % 101) * 0.01;
                 var cs = SpitfireExteriorMotionModel.ComputeControlSurfacesDeg(frac * 2.0 - 1.0, 1.0 - frac * 2.0, frac - 0.5);
                 float fl = SpitfireExteriorMotionModel.ComputeSplitFlapDeg(frac);
-                var gr = SpitfireExteriorMotionModel.ComputeMainGearRetractionDeg(frac);
                 float cn = SpitfireExteriorMotionModel.StepCanopySlideOffsetM(ref probeCanopy, 1.0 / 60.0, (i & 1) == 0, frac * 30.0, 800.0);
                 float rd = SpitfireExteriorMotionModel.ComputeRadiatorFlapDeg(60.0 + frac * 70.0, (i & 2) == 0, frac * 100.0, 0.5);
                 sink += cs.AileronLeftDeg + cs.AileronRightDeg + cs.ElevatorLeftDeg + cs.ElevatorRightDeg + cs.RudderDeg
-                    + fl + gr.LeftDeg + gr.RightDeg + cn + rd;
+                    + fl + cn + rd;
             }
         });
         Assert.True(float.IsFinite(sink));

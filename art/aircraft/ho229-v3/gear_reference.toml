@@ -1,0 +1,54 @@
+aircraft = "ho229-v3"
+
+# Very thin evidence. Main-gear direction, track, doors and timing were NOT found; those keys are omitted.
+[main]
+retracts = true
+well = "fuselage"            # steel-tube centre section carries the gear
+legs_per_side = 1
+wheels_per_side = 1
+tyre_diameter_m = 0.66       # Bf 109 G wheel per Horten's March 1945 note, 660 x 160 (second-hand, low)
+tyre_width_m = 0.16
+actuator = "hydraulic"       # V2 pump driven by the right engine; emergency compressed air
+
+[third]
+kind = "nose"
+retracts = true
+motion = "aft"               # folds aft, sits behind the cockpit, wheel not turned 90 deg (forum cite of the drawings)
+wheel_twist_deg = 0.0
+tyre_diameter_m = 1.015      # 1015 x 380, forum cite of a monograph; unverified
+tyre_width_m = 0.38
+
+[confidence]
+well = "medium"
+tyre_diameter_m = "low"
+tyre_width_m = "low"
+actuator = "medium"
+"third.retracts" = "high"
+"third.motion" = "low"
+"third.wheel_twist_deg" = "low"
+"third.tyre_diameter_m" = "low"
+"third.tyre_width_m" = "low"
+
+[[source]]
+id = "S1"
+title = "English Wikipedia, Horten Ho 229 (V3 nose leg uses an He 177A main wheel rim and tyre)"
+url = "https://en.wikipedia.org/wiki/Horten_Ho_229"
+
+[[source]]
+id = "S2"
+title = "Smithsonian NASM, Ho 229 V3 construction"
+url = "https://airandspace.si.edu/explore/researchers/projects/horten-ho-229-v3-preservation/construction"
+
+[[source]]
+id = "S3"
+title = "German Wikipedia, Horten Ho 229"
+url = "https://de.wikipedia.org/wiki/Horten_Ho_229"
+
+[[source]]
+id = "S4"
+title = "Secret Projects forum, Horten jet aircraft projects (cites Rys and Murawski; search summary only)"
+url = "https://www.secretprojects.co.uk/goto/post?id=493273"
+
+[accept]
+poke = 30                      # the hinge edge of the open nose doors lies between belly and cockpit sill; above it is only the canopy
+bay_top_cm2 = 10000            # the nose well lies under the cockpit and is seen through the canopy only

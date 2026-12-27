@@ -1,0 +1,153 @@
+{
+ "version": 1,
+ "source": "art/aircraft/ju52-3m/gear.toml",
+ "legs": [
+  {
+   "id": "mainR",
+   "movers": [
+    {
+     "node": "GearMainR",
+     "parent": -1,
+     "pivot": [
+      1.75,
+      -0.74,
+      -0.58
+     ]
+    },
+    {
+     "node": "GearOleoR",
+     "parent": 0,
+     "pivot": [
+      1.8,
+      -1.4,
+      -0.56
+     ],
+     "oleo": {
+      "dir": [
+       -0.04993,
+       0.99855,
+       -0.01997
+      ],
+      "max": 0.15
+     }
+    },
+    {
+     "node": "GearWheelR",
+     "parent": 1,
+     "pivot": [
+      2.15,
+      -2.102,
+      -0.55
+     ]
+    }
+   ],
+   "wheel": {
+    "node": "GearWheelR",
+    "axis": [
+     0.98769,
+     -0.1564,
+     -0.0
+    ],
+    "radius": 0.55
+   }
+  },
+  {
+   "id": "mainL",
+   "movers": [
+    {
+     "node": "GearMainL",
+     "parent": -1,
+     "pivot": [
+      -1.75,
+      -0.74,
+      -0.58
+     ]
+    },
+    {
+     "node": "GearOleoL",
+     "parent": 0,
+     "pivot": [
+      -1.8,
+      -1.4,
+      -0.56
+     ],
+     "oleo": {
+      "dir": [
+       0.04993,
+       0.99855,
+       -0.01997
+      ],
+      "max": 0.15
+     }
+    },
+    {
+     "node": "GearWheelL",
+     "parent": 1,
+     "pivot": [
+      -2.15,
+      -2.102,
+      -0.55
+     ]
+    }
+   ],
+   "wheel": {
+    "node": "GearWheelL",
+    "axis": [
+     0.98769,
+     0.1564,
+     0.0
+    ],
+    "radius": 0.55
+   }
+  },
+  {
+   "id": "third",
+   "movers": [
+    {
+     "node": "GearTail",
+     "parent": -1,
+     "pivot": [
+      0.0,
+      0.24,
+      12.42
+     ]
+    },
+    {
+     "node": "GearTailOleo",
+     "parent": 0,
+     "pivot": [
+      0.0,
+      0.15,
+      12.48
+     ],
+     "oleo": {
+      "dir": [
+       0.0,
+       1.0,
+       -0.0
+      ],
+      "max": 0.05
+     }
+    },
+    {
+     "node": "GearWheelTail",
+     "parent": 1,
+     "pivot": [
+      0.0,
+      -0.054,
+      12.7
+     ]
+    }
+   ],
+   "wheel": {
+    "node": "GearWheelTail",
+    "axis": [
+     1.0,
+     0.0,
+     -0.0
+    ],
+    "radius": 0.231
+   }
+  }
+ ]
+}

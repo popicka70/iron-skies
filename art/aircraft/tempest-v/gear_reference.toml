@@ -1,0 +1,73 @@
+aircraft = "tempest-v"
+[main]
+retracts = true
+motion = "inward"
+well = "wing"
+legs_per_side = 1
+wheels_per_side = 1
+swing_deg = 85.0
+wheel_twist_deg = 0.0
+leg_shortens_m = 0.2
+stowed = "flush"
+track_m = 4.88
+tyre_diameter_m = 0.76
+tyre_width_m = 0.23
+actuator = "hydraulic"
+brace = "side-folding"
+doors_on_leg = true
+doors_on_airframe = true
+airframe_doors_closed_when_down = false
+[third]
+kind = "tail"
+retracts = true
+motion = "forward"
+wheel_twist_deg = 0.0
+stowed = "flush"
+tyre_diameter_m = 0.33
+tyre_width_m = 0.10
+wheelbase_m = 6.8
+doors = true
+[confidence]
+motion = "high"
+well = "high"
+legs_per_side = "high"
+wheels_per_side = "high"
+swing_deg = "low"
+wheel_twist_deg = "low"
+leg_shortens_m = "low"
+stowed = "medium"
+track_m = "medium"
+tyre_diameter_m = "medium"
+tyre_width_m = "medium"
+actuator = "high"
+brace = "high"
+doors_on_leg = "high"
+doors_on_airframe = "high"
+airframe_doors_closed_when_down = "high"
+"third.retracts" = "high"
+"third.motion" = "high"
+"third.stowed" = "medium"
+"third.tyre_diameter_m" = "low"
+"third.tyre_width_m" = "low"
+"third.wheelbase_m" = "medium"
+"third.doors" = "high"
+[[source]]
+id = "S1"
+title = "Wikipedia Hawker Tempest (Dowty levered legs that shorten, track 16 ft, 30x9 and 34x11 wheels, retractable tail wheel)"
+url = "https://en.wikipedia.org/wiki/Hawker_Tempest"
+[[source]]
+id = "S2"
+title = "Hawker Tempest site, in detail: undercarriage, tail wheel unit, Mk V (A.P.-derived text)"
+url = "https://www.hawkertempest.newchurchvillage.org/index.php/indetail/mk-ii-in-detail/218-in-detail-undercarriage.html"
+[[source]]
+id = "S3"
+title = "Commons Hawker Tempest Mk II 3-view.svg (CC0, MLWatts): leg rake, wheel inboard, wheelbase and tail wheel scale"
+url = "https://commons.wikimedia.org/wiki/File:Hawker_Tempest_Mk_II_3-view.svg"
+[[source]]
+id = "S4"
+title = "Commons London RAF Museum Hendon Hawker Tempest V NV778 01-08 (CC BY-SA 4.0): inner door hanging open"
+url = "https://commons.wikimedia.org/wiki/Category:Hawker_Tempest"
+[[source]]
+id = "S5"
+title = "Wikipedia Supermarine Spitfire (Griffon-powered variants): Mk 21 Dowty levered legs shorten about 8 in (analogy for leg_shortens_m)"
+url = "https://en.wikipedia.org/wiki/Supermarine_Spitfire_(Griffon-powered_variants)"

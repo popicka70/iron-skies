@@ -1,0 +1,48 @@
+aircraft = "b26b"
+[main]
+retracts = true
+motion = "aft"
+well = "nacelle"
+legs_per_side = 1
+wheels_per_side = 1
+wheel_twist_deg = 0.0
+track_m = 6.68
+tyre_diameter_m = 1.27
+actuator = "hydraulic"
+doors_on_airframe = true
+airframe_doors_closed_when_down = true
+[third]
+kind = "nose"
+retracts = true
+motion = "aft"
+tyre_diameter_m = 0.84
+wheelbase_m = 6.19
+doors = true
+doors_closed_when_down = true
+[confidence]
+motion = "low"
+wheel_twist_deg = "low"
+track_m = "high"
+tyre_diameter_m = "high"
+actuator = "medium"
+airframe_doors_closed_when_down = "medium"
+"third.motion" = "low"
+"third.tyre_diameter_m" = "medium"
+"third.wheelbase_m" = "medium"
+"third.doors_closed_when_down" = "medium"
+[[source]]
+id = "S1"
+title = "AN 01-35E-2 B-26 three-view (public domain), measured"
+url = "https://commons.wikimedia.org/wiki/File:Martin_B-26B_Marauder_3-view_line_drawing.png"
+[[source]]
+id = "S2"
+title = "320th Bomb Group: B-26 model changes list"
+url = "https://320thbg.org/b-26_models.html"
+[[source]]
+id = "S3"
+title = "ww2aircraft.net B-26 dimensions and diagrams (secondary)"
+url = "https://ww2aircraft.net/forum/threads/b-26-dimensions-diagrams-outdated.53719/page-2"
+[[source]]
+id = "S4"
+title = "B26.COM emergency instructions (hydraulic hand pump, emergency nose gear handle)"
+url = "https://www.b26.com/page/Martinb26MarauderEmergencyInstructions.htm"

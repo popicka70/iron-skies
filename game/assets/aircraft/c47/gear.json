@@ -1,0 +1,291 @@
+{
+ "version": 1,
+ "source": "art/aircraft/c47/gear.toml",
+ "legs": [
+  {
+   "id": "mainR",
+   "movers": [
+    {
+     "node": "GearMainR",
+     "parent": -1,
+     "pivot": [
+      2.82,
+      -1.0,
+      1.52
+     ],
+     "axis": [
+      1.0,
+      0.0,
+      -0.0
+     ],
+     "deg": [
+      [
+       0.0,
+       0.0
+      ],
+      [
+       1.0,
+       39.5916
+      ]
+     ]
+    },
+    {
+     "node": "GearOleoR",
+     "parent": 0,
+     "pivot": [
+      2.82,
+      -2.1,
+      0.05
+     ],
+     "oleo": {
+      "dir": [
+       0.0,
+       0.9998,
+       -0.02
+      ],
+      "max": 0.18
+     }
+    },
+    {
+     "node": "GearWheelR",
+     "parent": 1,
+     "pivot": [
+      2.82,
+      -2.4,
+      0.05
+     ]
+    }
+   ],
+   "links": [
+    {
+     "node": "GearStrutInAR",
+     "node2": "GearStrutInBR",
+     "kind": "fold",
+     "leg": 0,
+     "a": [
+      2.515,
+      -0.8,
+      -0.06
+     ],
+     "b": [
+      2.515,
+      -2.02,
+      0.043
+     ],
+     "k": [
+      2.515,
+      -1.31206,
+      -0.01275
+     ],
+     "hinge": [
+      -1.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "node": "GearStrutOutAR",
+     "node2": "GearStrutOutBR",
+     "kind": "fold",
+     "leg": 0,
+     "a": [
+      3.125,
+      -0.8,
+      -0.06
+     ],
+     "b": [
+      3.125,
+      -2.02,
+      0.043
+     ],
+     "k": [
+      3.125,
+      -1.31206,
+      -0.01275
+     ],
+     "hinge": [
+      -1.0,
+      0.0,
+      0.0
+     ]
+    }
+   ],
+   "wheel": {
+    "node": "GearWheelR",
+    "axis": [
+     1.0,
+     0.0,
+     -0.0
+    ],
+    "radius": 0.57
+   }
+  },
+  {
+   "id": "mainL",
+   "movers": [
+    {
+     "node": "GearMainL",
+     "parent": -1,
+     "pivot": [
+      -2.82,
+      -1.0,
+      1.52
+     ],
+     "axis": [
+      1.0,
+      -0.0,
+      0.0
+     ],
+     "deg": [
+      [
+       0.0,
+       0.0
+      ],
+      [
+       1.0,
+       39.5916
+      ]
+     ]
+    },
+    {
+     "node": "GearOleoL",
+     "parent": 0,
+     "pivot": [
+      -2.82,
+      -2.1,
+      0.05
+     ],
+     "oleo": {
+      "dir": [
+       -0.0,
+       0.9998,
+       -0.02
+      ],
+      "max": 0.18
+     }
+    },
+    {
+     "node": "GearWheelL",
+     "parent": 1,
+     "pivot": [
+      -2.82,
+      -2.4,
+      0.05
+     ]
+    }
+   ],
+   "links": [
+    {
+     "node": "GearStrutInAL",
+     "node2": "GearStrutInBL",
+     "kind": "fold",
+     "leg": 0,
+     "a": [
+      -2.515,
+      -0.8,
+      -0.06
+     ],
+     "b": [
+      -2.515,
+      -2.02,
+      0.043
+     ],
+     "k": [
+      -2.515,
+      -1.31206,
+      -0.01275
+     ],
+     "hinge": [
+      -1.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "node": "GearStrutOutAL",
+     "node2": "GearStrutOutBL",
+     "kind": "fold",
+     "leg": 0,
+     "a": [
+      -3.125,
+      -0.8,
+      -0.06
+     ],
+     "b": [
+      -3.125,
+      -2.02,
+      0.043
+     ],
+     "k": [
+      -3.125,
+      -1.31206,
+      -0.01275
+     ],
+     "hinge": [
+      -1.0,
+      0.0,
+      0.0
+     ]
+    }
+   ],
+   "wheel": {
+    "node": "GearWheelL",
+    "axis": [
+     1.0,
+     -0.0,
+     0.0
+    ],
+    "radius": 0.57
+   }
+  },
+  {
+   "id": "third",
+   "movers": [
+    {
+     "node": "GearTail",
+     "parent": -1,
+     "pivot": [
+      0.0,
+      -0.25,
+      10.05
+     ]
+    },
+    {
+     "node": "GearTailOleo",
+     "parent": 0,
+     "pivot": [
+      0.0,
+      -0.45,
+      10.1
+     ],
+     "oleo": {
+      "dir": [
+       0.0,
+       0.94386,
+       -0.33035
+      ],
+      "max": 0.12
+     }
+    },
+    {
+     "node": "GearWheelTail",
+     "parent": 1,
+     "pivot": [
+      0.0,
+      -0.8,
+      10.4
+     ]
+    }
+   ],
+   "wheel": {
+    "node": "GearWheelTail",
+    "axis": [
+     1.0,
+     0.0,
+     -0.0
+    ],
+    "radius": 0.28
+   }
+  }
+ ]
+}

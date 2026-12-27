@@ -60,9 +60,7 @@ public sealed partial class AircraftVisual : Node3D
                 sim.EngineFeatheredAt(0),
                 controls.Radiator,
                 System.Math.Max(controls.Brake, 0.5 * (controls.BrakeLeft + controls.BrakeRight)),
-                sim.LastGearCompressionAt(0),
                 sim.LastGearNormalLoadAt(0),
-                sim.LastGearCompressionAt(1),
                 sim.LastGearNormalLoadAt(1),
                 sim.LastGearNormalLoadAt(2),
                 delta);
@@ -358,10 +356,8 @@ public sealed partial class AircraftVisual : Node3D
                 feathered: false,
                 manualRadiator: 0.5,
                 brake: 0.0,
-                gearLeftCompM: SpitfireExteriorMotionModel.OleoStaticReferenceM,
-                gearLeftLoadN: SpitfireExteriorMotionModel.OleoStaticReferenceLoadN,
-                gearRightCompM: SpitfireExteriorMotionModel.OleoStaticReferenceM,
-                gearRightLoadN: SpitfireExteriorMotionModel.OleoStaticReferenceLoadN,
+                gearLeftLoadN: SpitfireExteriorMotionModel.StandingWheelLoadN,
+                gearRightLoadN: SpitfireExteriorMotionModel.StandingWheelLoadN,
                 gearTailLoadN: 0.0,
                 delta: delta);
         }
@@ -425,10 +421,8 @@ public sealed partial class AircraftVisual : Node3D
                 feathered: false,
                 manualRadiator: manualRad,
                 brake: 0.0,
-                gearLeftCompM: SpitfireExteriorMotionModel.OleoStaticReferenceM,
-                gearLeftLoadN: SpitfireExteriorMotionModel.OleoStaticReferenceLoadN,
-                gearRightCompM: SpitfireExteriorMotionModel.OleoStaticReferenceM,
-                gearRightLoadN: SpitfireExteriorMotionModel.OleoStaticReferenceLoadN,
+                gearLeftLoadN: SpitfireExteriorMotionModel.StandingWheelLoadN,
+                gearRightLoadN: SpitfireExteriorMotionModel.StandingWheelLoadN,
                 gearTailLoadN: 0.0,
                 delta: delta);
         }
@@ -555,6 +549,7 @@ public sealed partial class AircraftVisual : Node3D
 
         UpdateShowcaseExhaust(rpm0, rpm1, rpm2, rpm3, gearPosition, delta);
         UpdateNavAndLandingLights(gearPosition, delta);
+        bool gearRigged = UpdateGearRig(gearPosition);
 
         if (_useShowcaseExterior)
         {
@@ -594,81 +589,19 @@ public sealed partial class AircraftVisual : Node3D
             }
         }
 
-        bool gearLDet = IsDamagePartDetached(AirframePartId.GearMainL);
-        bool gearRDet = IsDamagePartDetached(AirframePartId.GearMainR);
-        bool gearTDet = IsDamagePartDetached(AirframePartId.GearTailOrNose);
-        FleetExteriorKinematicsModel.GearLegVisualState legL =
-            FleetExteriorKinematicsModel.ResolveGearLegVisualState(gearPosition, gearLDet, _gearRetractable.MainLeft);
-        FleetExteriorKinematicsModel.GearLegVisualState legR =
-            FleetExteriorKinematicsModel.ResolveGearLegVisualState(gearPosition, gearRDet, _gearRetractable.MainRight);
-        FleetExteriorKinematicsModel.GearLegVisualState legT =
-            FleetExteriorKinematicsModel.ResolveGearLegVisualState(gearPosition, gearTDet, _gearRetractable.Third);
-        if (_aircraftId == "b24j")
+        if (!gearRigged)
         {
-            foreach (var (left, right, nose, ball, ballRestY) in _liberatorMechanisms)
+            UpdatePlainGear(gearPosition);
+        }
+        if (_liberatorBalls.Count > 0)
+        {
+            foreach (var (ball, restY) in _liberatorBalls)
             {
-                if (left is not null)
-                {
-                    left.Visible = !gearLDet;
-                    if (!gearLDet) SetLiberatorMainGear(left, legL.Extension, -1.0f);
-                }
-                if (right is not null)
-                {
-                    right.Visible = !gearRDet;
-                    if (!gearRDet) SetLiberatorMainGear(right, legR.Extension, 1.0f);
-                }
-                SetGearLeg(nose, legT);
-                if (ball is not null)
-                {
-                    // Stow for landing; there is no separate player-operated turret lift.
-                    ball.Position = new Vector3(ball.Position.X,
-                        ballRestY + Mathf.Lerp(-BallTurretDropM, 0.55f, (float)gearPosition), ball.Position.Z);
-                }
+                // Stow for landing; there is no separate player-operated turret lift.
+                ball.Position = new Vector3(ball.Position.X,
+                    restY + Mathf.Lerp(-BallTurretDropM, 0.55f, (float)gearPosition), ball.Position.Z);
             }
             SyncCrewStationBallTurretLift();
-        }
-        else if (_aftFoldingGear.Count > 0)
-        {
-            foreach (var (left, right, tail) in _aftFoldingGear)
-            {
-                SetAftFoldingMainGear(left, legL.Visible, legL.Extension);
-                SetAftFoldingMainGear(right, legR.Visible, legR.Extension);
-                SetGearLeg(tail, legT);
-            }
-        }
-        else if (_fleetGearRigs.Count > 0)
-        {
-            for (int i = 0; i < _fleetGearRigs.Count; i++)
-            {
-                FleetGearRig rig = _fleetGearRigs[i];
-                var poseL = FleetExteriorKinematicsModel.ComputeMainGearPose(
-                    in _gearKinematics, gearPosition, gearLDet, _gearRetractable.MainLeft,
-                    isRight: false, hasStowedMesh: rig.StowedLeft is not null);
-                var poseR = FleetExteriorKinematicsModel.ComputeMainGearPose(
-                    in _gearKinematics, gearPosition, gearRDet, _gearRetractable.MainRight,
-                    isRight: true, hasStowedMesh: rig.StowedRight is not null);
-                var poseT = FleetExteriorKinematicsModel.ComputeTailGearPose(
-                    in _gearKinematics, gearPosition, gearTDet, _gearRetractable.Third,
-                    hasStowedMesh: rig.StowedTail is not null);
-                ApplyGearPose(rig.Left, rig.StowedLeft, in poseL);
-                ApplyGearPose(rig.Right, rig.StowedRight, in poseR);
-                ApplyGearPose(rig.Tail, rig.StowedTail, in poseT);
-                if (_gearKinematics.Doors is { } doors)
-                {
-                    var doorsL = FleetExteriorKinematicsModel.ComputeFoldingDoorPose(
-                        in doors, gearPosition, gearLDet, _gearRetractable.MainLeft, isRight: false);
-                    var doorsR = FleetExteriorKinematicsModel.ComputeFoldingDoorPose(
-                        in doors, gearPosition, gearRDet, _gearRetractable.MainRight, isRight: true);
-                    ApplyFoldingDoorPose(rig.Left, rig.DoorsLeft, IsDamagePartDetached(AirframePartId.WingInnerL), in doorsL);
-                    ApplyFoldingDoorPose(rig.Right, rig.DoorsRight, IsDamagePartDetached(AirframePartId.WingInnerR), in doorsR);
-                }
-            }
-        }
-        else
-        {
-            SetGearLeg(_gearMainLeft, legL);
-            SetGearLeg(_gearMainRight, legR);
-            SetGearLeg(_gearTail, legT);
         }
     }
 

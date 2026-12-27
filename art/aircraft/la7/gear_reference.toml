@@ -1,0 +1,61 @@
+aircraft = "la7"
+
+[main]
+track_m = 2.82   # La-7 drawing 2.845 m
+retracts = true
+motion = "inward"            # hydraulic jacks fold the legs into niches along the wing leading edge, toward the fuselage
+well = "wing"
+legs_per_side = 1
+wheels_per_side = 1
+swing_deg = 85.0             # estimate (repo uses 83.4)
+wheel_twist_deg = 0.0
+stowed = "flush"             # supports and wheels fully covered by doors (Shavrov via ru.wikipedia)
+tyre_diameter_m = 0.65       # 650 x 200
+tyre_width_m = 0.20
+actuator = "hydraulic"
+brace = "single-rod"          # straight leg; a thin rod to the wing is visible in the photo; function not confirmed
+doors_on_leg = true          # long blade door + curved wheel cover, outboard
+doors_on_airframe = true     # sail-shaped inner door at the wing root
+airframe_doors_closed_when_down = false   # photo: hangs open under the wing root with the gear down
+
+[third]
+kind = "tail"
+retracts = true              # into the fuselage by a hydraulic cylinder; often locked down in service
+tyre_diameter_m = 0.30       # 300 x 125
+tyre_width_m = 0.125
+doors = true                 # estimate
+doors_closed_when_down = true  # estimate
+
+[confidence]
+motion = "high"
+well = "high"
+swing_deg = "low"
+wheel_twist_deg = "low"
+stowed = "high"
+tyre_diameter_m = "high"
+tyre_width_m = "high"
+actuator = "high"
+brace = "low"
+doors_on_leg = "high"
+doors_on_airframe = "high"
+airframe_doors_closed_when_down = "high"
+"third.retracts" = "high"
+"third.tyre_diameter_m" = "high"
+"third.tyre_width_m" = "high"
+"third.doors" = "low"
+"third.doors_closed_when_down" = "low"
+
+[[source]]
+id = "S1"
+title = "ru.wikipedia, La-5 (hydraulic gear, 650x200, tail 300x125) and La-7 (niches, doors, tail strut retracts)"
+url = "https://ru.wikipedia.org/wiki/Ла-7"
+
+[[source]]
+id = "S2"
+title = "airwar.ru, La-7 (legs 80 mm shorter than La-5)"
+url = "https://www.airwar.ru/enc/fww2/la7.html"
+
+[[source]]
+id = "S3"
+title = "Wikimedia Commons, La-7 27 white at Monino and 77 white at Kbely (gear-down photos)"
+url = "https://commons.wikimedia.org/wiki/Category:Lavochkin_La-7"

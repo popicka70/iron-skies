@@ -155,19 +155,8 @@ public sealed class SpitfireCombatFxTests
     }
 
     [Fact]
-    public void GroundDetail_OleoWheelSpinAndPropPitchBehavePhysically()
+    public void GroundDetail_WheelSpinAndPropPitchBehavePhysically()
     {
-        // Oleo: airborne = droop (-0.075 m), static rest (0.214 m / 15 kN) = 0.0 m, hard hit = +compress, retracted = 0.0 m.
-        Assert.Equal(SpitfireExteriorMotionModel.OleoAirborneDroopM,
-            SpitfireExteriorMotionModel.ComputeOleoOffsetM(0.0, 0.0, 1.0), precision: 4);
-        Assert.Equal(0.0f,
-            SpitfireExteriorMotionModel.ComputeOleoOffsetM(
-                SpitfireExteriorMotionModel.OleoStaticReferenceM,
-                SpitfireExteriorMotionModel.OleoStaticReferenceLoadN, 1.0), precision: 4);
-        float hardHit = SpitfireExteriorMotionModel.ComputeOleoOffsetM(0.36, 26_000.0, 1.0);
-        Assert.InRange(hardHit, 0.07f, SpitfireExteriorMotionModel.OleoMaxCompressUpM + 0.001f);
-        Assert.Equal(0.0f, SpitfireExteriorMotionModel.ComputeOleoOffsetM(0.0, 0.0, 0.5), precision: 4);
-
         // Wheel spin: rolling forward in Godot -Z gives negative X angular velocity.
         var wheel = default(SpitfireExteriorMotionModel.WheelSpinState);
         float angle1 = SpitfireExteriorMotionModel.StepWheelSpinRad(
@@ -239,7 +228,6 @@ public sealed class SpitfireCombatFxTests
             _ = SpitfireCombatFxModel.ProjectHitPointToAirframe(1.5, -1.2, 0.1);
             _ = SpitfireCombatFxModel.ComputeDamagePlumes(0.4, 0.7, 0.1, 0.4, 0.1, 105.0, false);
             _ = SpitfireCombatFxModel.ComputeCondensation(8500.0, 130.0, 4.5, 2600.0, 700_000.0, false, 0.75);
-            _ = SpitfireExteriorMotionModel.ComputeOleoOffsetM(0.22, 16_000.0, 1.0);
             _ = SpitfireExteriorMotionModel.StepWheelSpinRad(ref wheel, 1.0 / 60.0, 20.0, true, 0.0, 1.0, 0.3143f);
             _ = SpitfireExteriorMotionModel.ComputePropBladePitchDeltaDeg(120.0, 2400.0, false);
         }
@@ -255,10 +243,9 @@ public sealed class SpitfireCombatFxTests
                 var hit = SpitfireCombatFxModel.ProjectHitPointToAirframe((i % 7) - 3.0, (i % 9) - 4.0, 0.1);
                 var dmg = SpitfireCombatFxModel.ComputeDamagePlumes((i % 100) * 0.01, 0.8, 0.1, 0.4, 0.2, 100.0, false);
                 var cnd = SpitfireCombatFxModel.ComputeCondensation(500.0 + (i % 9000), 120.0, 1.0 + (i % 6), 2500.0, 800_000.0, false, 0.7);
-                float oleo = SpitfireExteriorMotionModel.ComputeOleoOffsetM(0.2 + (i % 10) * 0.01, 15_000.0, 1.0);
                 float spin = SpitfireExteriorMotionModel.StepWheelSpinRad(ref probeWheel, 1.0 / 60.0, 25.0, (i & 1) == 0, 0.0, 1.0, 0.3143f);
                 float pitch = SpitfireExteriorMotionModel.ComputePropBladePitchDeltaDeg(100.0, 2200.0, false);
-                sink += tr.ThicknessM + hit.PositionGodot.X + dmg.GlycolIntensity + cnd.WingtipVortexIntensity + oleo + spin + pitch;
+                sink += tr.ThicknessM + hit.PositionGodot.X + dmg.GlycolIntensity + cnd.WingtipVortexIntensity + spin + pitch;
             }
         });
         Assert.True(float.IsFinite(sink));

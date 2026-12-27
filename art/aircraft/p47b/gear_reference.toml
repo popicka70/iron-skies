@@ -1,0 +1,57 @@
+aircraft = "p47b"
+[main]
+retracts = true
+motion = "inward"
+well = "wing"
+legs_per_side = 1
+wheels_per_side = 1
+swing_deg = 85.0
+wheel_twist_deg = 0.0        # the inward swing alone lays the wheel flat; a turn about the leg would stand it upright in the wing
+leg_shortens_m = 0.229
+stowed = "flush"
+track_m = 4.75
+tyre_diameter_m = 0.864
+tyre_width_m = 0.229
+actuator = "hydraulic"
+doors_on_leg = true
+[third]
+kind = "tail"
+retracts = true
+stowed = "flush"
+tyre_diameter_m = 0.34
+wheelbase_m = 6.27
+doors = true
+doors_closed_when_down = false
+[confidence]
+track_m = "high"
+motion = "low"
+swing_deg = "low"
+wheel_twist_deg = "medium"
+leg_shortens_m = "high"
+tyre_diameter_m = "medium"
+
+tyre_width_m = "low"
+doors_on_leg = "low"
+"third.tyre_diameter_m" = "low"
+"third.wheelbase_m" = "medium"
+"third.doors_closed_when_down" = "medium"
+[[source]]
+id = "S1"
+title = "AN 01-65BC-1A pilot's operating instructions P-47D-25 to D-35"
+url = "https://everyspec.com/ARMY/ARMY-General/P-47D-25--35_AIRCRAFT_PILOTS_OPERATING_INSTRUCTIONS_1945_57084/"
+[[source]]
+id = "S2"
+title = "AN 01-65BC-2 p.3 three-view (public domain), measured"
+url = "https://commons.wikimedia.org/wiki/File:Republic_P-47_Thunderbolt_3-view_line_drawing.png"
+[[source]]
+id = "S3"
+title = "Wikipedia: Republic P-47 Thunderbolt (struts telescope 9 in)"
+url = "https://en.wikipedia.org/wiki/Republic_P-47_Thunderbolt"
+[[source]]
+id = "S4"
+title = "AirCorps Aviation P-47D restoration newsletter, Sept/Oct 2021 and Feb/Mar 2019"
+url = "https://www.aircorpsaviation.com/wp-content/uploads/P-47_SeptOct-2021.pdf"
+[[source]]
+id = "S5"
+title = "DCS P-47D flight manual (secondary, tyre 864x229 mm)"
+url = "https://cdn.akamai.steamstatic.com/steam/apps/1120304/manuals/DCS_P-47D_Flight_Manual_EN.pdf"

@@ -21,6 +21,7 @@ Documentation is organized into four layers (`L0 -> L3`) by abstraction depth an
 | [`ROADMAP.md`](ROADMAP.md) | Milestone backlog (`M0–M5`) for future work. |
 | [`agent-orchestration.md`](agent-orchestration.md) | Parallel orchestration, model routing, briefs, evaluation, and wiki injection. |
 | [`aircraft-playbook.md`](aircraft-playbook.md) | L3 recipe book for aircraft lofting, paint, LODs, FDM, and cockpits. |
+| [`landing-gear.md`](landing-gear.md) | L3 recipe book for undercarriages: `gear.toml`, builder, audit, probe. |
 | [`structures-playbook.md`](structures-playbook.md) | L3 recipe book for structures builds, palettes, era filters, and landmarks. |
 
 ## How the system works (`architecture/`)

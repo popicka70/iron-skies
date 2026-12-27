@@ -1,4 +1,4 @@
-# Spec 0136: Online multiplayer smoothness, input-replayed reconciliation & bounded server/client frame pacing
+# Spec 0137: Online multiplayer smoothness, input-replayed reconciliation & bounded server/client frame pacing
 
 - **Status:** done (implements [ADR-0066](../adr/0066-online-multiplayer-smoothness-and-reconciliation.md))
 - **Date:** 2026-12-27
@@ -40,5 +40,5 @@ Eliminate all four root causes of live `--globe` online multiplayer stuttering, 
 
 ## Changelog
 
-- **2026-12-27:** Created Spec 0136 from accepted [ADR-0066](../adr/0066-online-multiplayer-smoothness-and-reconciliation.md).
+- **2026-12-27:** Created Spec 0137 (renumbered from 0136 after PR #112) from accepted [ADR-0066](../adr/0066-online-multiplayer-smoothness-and-reconciliation.md).
 - **2026-12-27:** Implemented Pillars 1–4 plus `ResolveCatalogForDate` caching and hidden `ReadyRoomPanel` refresh deferral uncovered by `--pacing-trace`; verified across unit tests (`4,903/4,903`), full 15-check merge gate, 10 MP integration suites, and Normandy `--globe` pacing traces.

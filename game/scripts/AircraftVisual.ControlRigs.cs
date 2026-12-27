@@ -11,9 +11,6 @@ namespace IronSkies.Game;
 
 public sealed partial class AircraftVisual : Node3D
 {
-    private readonly record struct LiberatorMechanisms(
-        Node3D? Left, Node3D? Right, Node3D? Nose, Node3D? Ball, float BallRestY);
-    private readonly record struct AftFoldingGear(Node3D? Left, Node3D? Right, Node3D? Tail);
     private readonly record struct SpitfireExteriorRig(
         Node3D? AileronL,
         Node3D? AileronR,
@@ -22,16 +19,6 @@ public sealed partial class AircraftVisual : Node3D
         Node3D? Rudder,
         Node3D? FlapL,
         Node3D? FlapR,
-        Node3D? GearMainL,
-        Node3D? GearMainR,
-        Node3D? GearTail,
-        Node3D? GearOleoL,
-        Vector3 GearOleoLRest,
-        Node3D? GearOleoR,
-        Vector3 GearOleoRRest,
-        Node3D? GearWheelL,
-        Node3D? GearWheelR,
-        Node3D? GearWheelTail,
         Node3D? PropBlade0,
         Node3D? PropBlade1,
         Node3D? PropBlade2,
@@ -44,8 +31,6 @@ public sealed partial class AircraftVisual : Node3D
     private void BindSpitfireExterior(Node3D model)
     {
         var canopyHood = model.FindChild("CanopyHood", true, false) as Node3D;
-        var gearOleoL = model.FindChild("GearOleoL", true, false) as Node3D;
-        var gearOleoR = model.FindChild("GearOleoR", true, false) as Node3D;
         _spitfireExteriorRigs.Add(new SpitfireExteriorRig(
             AileronL: model.FindChild("AileronL", true, false) as Node3D,
             AileronR: model.FindChild("AileronR", true, false) as Node3D,
@@ -54,16 +39,6 @@ public sealed partial class AircraftVisual : Node3D
             Rudder: model.FindChild("Rudder", true, false) as Node3D,
             FlapL: model.FindChild("FlapL", true, false) as Node3D,
             FlapR: model.FindChild("FlapR", true, false) as Node3D,
-            GearMainL: model.FindChild("GearMainL", true, false) as Node3D,
-            GearMainR: model.FindChild("GearMainR", true, false) as Node3D,
-            GearTail: model.FindChild("GearTail", true, false) as Node3D,
-            GearOleoL: gearOleoL,
-            GearOleoLRest: gearOleoL?.Position ?? Vector3.Zero,
-            GearOleoR: gearOleoR,
-            GearOleoRRest: gearOleoR?.Position ?? Vector3.Zero,
-            GearWheelL: model.FindChild("GearWheelL", true, false) as Node3D,
-            GearWheelR: model.FindChild("GearWheelR", true, false) as Node3D,
-            GearWheelTail: model.FindChild("GearWheelTail", true, false) as Node3D,
             PropBlade0: model.FindChild("PropBlade0", true, false) as Node3D,
             PropBlade1: model.FindChild("PropBlade1", true, false) as Node3D,
             PropBlade2: model.FindChild("PropBlade2", true, false) as Node3D,
@@ -88,9 +63,7 @@ public sealed partial class AircraftVisual : Node3D
         bool feathered,
         double manualRadiator,
         double brake,
-        double gearLeftCompM,
         double gearLeftLoadN,
-        double gearRightCompM,
         double gearRightLoadN,
         double gearTailLoadN,
         double delta)
@@ -98,8 +71,6 @@ public sealed partial class AircraftVisual : Node3D
         SpitfireExteriorMotionModel.ControlSurfaceAngles cs =
             SpitfireExteriorMotionModel.ComputeControlSurfacesDeg(elevator, aileron, rudder);
         float flapDeg = SpitfireExteriorMotionModel.ComputeSplitFlapDeg(flapPosition);
-        SpitfireExteriorMotionModel.MainGearAngles gear =
-            SpitfireExteriorMotionModel.ComputeMainGearRetractionDeg(gearPosition);
         float canopyOffsetM = SpitfireExteriorMotionModel.StepCanopySlideOffsetM(
             ref _canopyState, delta, onGround, speedMs, engineRpm,
             _canopyOverrideMode, _canopyOverrideFraction);
@@ -107,9 +78,7 @@ public sealed partial class AircraftVisual : Node3D
         float radDeg = SpitfireExteriorMotionModel.ComputeRadiatorFlapDeg(
             coolantC, onGround, speedMs, manualRadiator);
 
-        // Ground detail (r8): Vickers oleo compression, Dunlop tyre spin, and visual Rotol blade pitch.
-        float oleoLeftM = SpitfireExteriorMotionModel.ComputeOleoOffsetM(gearLeftCompM, gearLeftLoadN, gearPosition);
-        float oleoRightM = SpitfireExteriorMotionModel.ComputeOleoOffsetM(gearRightCompM, gearRightLoadN, gearPosition);
+        // Ground detail (r8): Dunlop tyre spin and visual Rotol blade pitch.
         float spinLeftRad = SpitfireExteriorMotionModel.StepWheelSpinRad(
             ref _wheelLeftSpin, delta, forwardSpeedMs, gearLeftLoadN > 100.0, brake, gearPosition,
             SpitfireExteriorMotionModel.MainTyreRadiusM);
@@ -119,6 +88,7 @@ public sealed partial class AircraftVisual : Node3D
         float spinTailRad = SpitfireExteriorMotionModel.StepWheelSpinRad(
             ref _wheelTailSpin, delta, forwardSpeedMs, gearTailLoadN > 50.0, 0.0, 1.0,
             SpitfireExteriorMotionModel.TailTyreRadiusM);
+        (_gearSpinRad[0], _gearSpinRad[1], _gearSpinRad[2]) = (spinLeftRad, spinRightRad, spinTailRad);
         float propPitchRad = Mathf.DegToRad(
             SpitfireExteriorMotionModel.ComputePropBladePitchDeltaDeg(speedMs, engineRpm, feathered));
 
@@ -129,14 +99,7 @@ public sealed partial class AircraftVisual : Node3D
         Basis rudderBasis = new(SpitfireRudderAxis, Mathf.DegToRad(cs.RudderDeg));
         Basis flapLBasis = new(SpitfireFlapLeftAxis, Mathf.DegToRad(flapDeg));
         Basis flapRBasis = new(SpitfireFlapRightAxis, Mathf.DegToRad(flapDeg));
-        Basis gearLBasis = new(SpitfireGearLeftAxis, Mathf.DegToRad(gear.LeftDeg));
-        Basis gearRBasis = new(SpitfireGearRightAxis, Mathf.DegToRad(gear.RightDeg));
         Basis radBasis = new(SpitfireRadiatorFlapAxis, Mathf.DegToRad(radDeg));
-        Vector3 oleoLOffset = SpitfireOleoLeftUpAxis * oleoLeftM;
-        Vector3 oleoROffset = SpitfireOleoRightUpAxis * oleoRightM;
-        Basis wheelLBasis = new(Vector3.Right, spinLeftRad);
-        Basis wheelRBasis = new(Vector3.Right, spinRightRad);
-        Basis wheelTailBasis = new(Vector3.Right, spinTailRad);
         Basis blade0Basis = new(SpitfirePropBladeAxes[0], propPitchRad);
         Basis blade1Basis = new(SpitfirePropBladeAxes[1], propPitchRad);
         Basis blade2Basis = new(SpitfirePropBladeAxes[2], propPitchRad);
@@ -144,7 +107,6 @@ public sealed partial class AircraftVisual : Node3D
 
         bool anyDmg = _cachedDamageState is { IsIntact: false };
         bool ailLVis = true, ailRVis = true, elevLVis = true, elevRVis = true, rudVis = true, flapLVis = true, flapRVis = true;
-        bool gearLVis = true, gearRVis = true, gearTVis = gear.TailWheelVisible;
         if (anyDmg)
         {
             if (IsSurfaceDamaged(AirframePartId.AileronL))
@@ -189,9 +151,6 @@ public sealed partial class AircraftVisual : Node3D
                 flapRVis = st.Visible;
                 flapRBasis = new(SpitfireFlapRightAxis, Mathf.DegToRad(st.DeflectionDeg));
             }
-            gearLVis = !IsDamagePartDetached(AirframePartId.GearMainL);
-            gearRVis = !IsDamagePartDetached(AirframePartId.GearMainR);
-            gearTVis = gear.TailWheelVisible && !IsDamagePartDetached(AirframePartId.GearTailOrNose);
         }
 
         for (int i = 0; i < _spitfireExteriorRigs.Count; i++)
@@ -204,30 +163,10 @@ public sealed partial class AircraftVisual : Node3D
             if (rig.Rudder is not null) { rig.Rudder.Visible = rudVis; if (rudVis) rig.Rudder.Basis = rudderBasis; }
             if (rig.FlapL is not null) { rig.FlapL.Visible = flapLVis; if (flapLVis) rig.FlapL.Basis = flapLBasis; }
             if (rig.FlapR is not null) { rig.FlapR.Visible = flapRVis; if (flapRVis) rig.FlapR.Basis = flapRBasis; }
-            if (rig.GearMainL is not null)
-            {
-                rig.GearMainL.Visible = gearLVis;
-                if (gearLVis) rig.GearMainL.Basis = gearLBasis;
-            }
-            if (rig.GearMainR is not null)
-            {
-                rig.GearMainR.Visible = gearRVis;
-                if (gearRVis) rig.GearMainR.Basis = gearRBasis;
-            }
-            if (rig.GearOleoL is not null) rig.GearOleoL.Position = rig.GearOleoLRest + oleoLOffset;
-            if (rig.GearOleoR is not null) rig.GearOleoR.Position = rig.GearOleoRRest + oleoROffset;
-            if (rig.GearWheelL is not null) rig.GearWheelL.Basis = wheelLBasis;
-            if (rig.GearWheelR is not null) rig.GearWheelR.Basis = wheelRBasis;
-            if (rig.GearWheelTail is not null) rig.GearWheelTail.Basis = wheelTailBasis;
             if (rig.PropBlade0 is not null) rig.PropBlade0.Basis = blade0Basis;
             if (rig.PropBlade1 is not null) rig.PropBlade1.Basis = blade1Basis;
             if (rig.PropBlade2 is not null) rig.PropBlade2.Basis = blade2Basis;
             if (rig.PropBlade3 is not null) rig.PropBlade3.Basis = blade3Basis;
-            if (rig.GearTail is not null)
-            {
-                rig.GearTail.Visible = gearTVis;
-                if (gearTVis) rig.GearTail.Scale = Vector3.One;
-            }
             if (rig.CanopyHood is not null)
             {
                 rig.CanopyHood.Position = rig.CanopyHoodRest + new Vector3(0.0f, 0.0f, canopyOffsetM);
@@ -318,15 +257,15 @@ public sealed partial class AircraftVisual : Node3D
             }
         }
 
-        Node3D? wheelL = _fleetKinematics.MainWheelLeft.Enabled
+        Node3D? wheelL = _gearRigModel is null && _fleetKinematics.MainWheelLeft.Enabled
             ? (model.FindChild("GearWheelL", true, false) as Node3D
                ?? model.FindChild("GearTyreMainL", true, false) as Node3D)
             : null;
-        Node3D? wheelR = _fleetKinematics.MainWheelRight.Enabled
+        Node3D? wheelR = _gearRigModel is null && _fleetKinematics.MainWheelRight.Enabled
             ? (model.FindChild("GearWheelR", true, false) as Node3D
                ?? model.FindChild("GearTyreMainR", true, false) as Node3D)
             : null;
-        Node3D? wheelThird = _fleetKinematics.ThirdWheel.Enabled
+        Node3D? wheelThird = _gearRigModel is null && _fleetKinematics.ThirdWheel.Enabled
             ? (model.FindChild("GearWheelTail", true, false) as Node3D
                ?? model.FindChild("GearTailWheel", true, false) as Node3D
                ?? model.FindChild("GearNoseWheel", true, false) as Node3D
@@ -414,14 +353,15 @@ public sealed partial class AircraftVisual : Node3D
         _lastCanopyOffsetM = canopyOffsetM;
 
         float spinLeftRad = FleetExteriorKinematicsModel.StepWheelSpinRad(
-            _fleetKinematics.MainWheelLeft, ref _wheelLeftSpin, delta, forwardSpeedMs,
+            GearWheelSpec(LandingGearRigModel.LegSlot.MainLeft, _fleetKinematics.MainWheelLeft), ref _wheelLeftSpin, delta, forwardSpeedMs,
             gearLeftLoadN > 100.0, brake, _gearRetractable.MainLeft ? gearPosition : 1.0);
         float spinRightRad = FleetExteriorKinematicsModel.StepWheelSpinRad(
-            _fleetKinematics.MainWheelRight, ref _wheelRightSpin, delta, forwardSpeedMs,
+            GearWheelSpec(LandingGearRigModel.LegSlot.MainRight, _fleetKinematics.MainWheelRight), ref _wheelRightSpin, delta, forwardSpeedMs,
             gearRightLoadN > 100.0, brake, _gearRetractable.MainRight ? gearPosition : 1.0);
         float spinThirdRad = FleetExteriorKinematicsModel.StepWheelSpinRad(
-            _fleetKinematics.ThirdWheel, ref _wheelTailSpin, delta, forwardSpeedMs,
+            GearWheelSpec(LandingGearRigModel.LegSlot.Third, _fleetKinematics.ThirdWheel), ref _wheelTailSpin, delta, forwardSpeedMs,
             gearThirdLoadN > 50.0, 0.0, _gearRetractable.Third ? gearPosition : 1.0);
+        (_gearSpinRad[0], _gearSpinRad[1], _gearSpinRad[2]) = (spinLeftRad, spinRightRad, spinThirdRad);
 
         Basis aileronLRot = new(ToGodotVec(_fleetKinematics.AileronLeft.Axis), Mathf.DegToRad(cs.AileronLeftDeg));
         Basis aileronRRot = new(ToGodotVec(_fleetKinematics.AileronRight.Axis), Mathf.DegToRad(cs.AileronRightDeg));
@@ -590,179 +530,11 @@ public sealed partial class AircraftVisual : Node3D
         }
     }
 
-    private void BindAftFoldingGear(Node3D model) => _aftFoldingGear.Add(new AftFoldingGear(
-        model.FindChild("GearMainL", true, false) as Node3D,
-        model.FindChild("GearMainR", true, false) as Node3D,
-        model.FindChild("GearTail", true, false) as Node3D));
-
-    private static void SetAftFoldingMainGear(Node3D? leg, bool visible, double extension)
+    private void BindLiberatorBallTurret(Node3D model)
     {
-        if (leg is not null)
+        if (model.FindChild("BallTurretLift", true, false) is Node3D ball)
         {
-            // Fold aft about the nacelle trunnion; the fully stowed wheel is behind the skin.
-            leg.Rotation = new Vector3(Mathf.Lerp(-1.68f, 0.0f, (float)extension), 0.0f, 0.0f);
-            leg.Visible = visible;
+            _liberatorBalls.Add((ball, ball.Position.Y));
         }
     }
-
-    private readonly record struct FleetGearRig(
-        BoundSurface Left,
-        BoundSurface Right,
-        BoundSurface Tail,
-        Node3D? StowedLeft,
-        Node3D? StowedRight,
-        Node3D? StowedTail,
-        FoldingDoorRig DoorsLeft,
-        FoldingDoorRig DoorsRight);
-
-    /// <summary>Parts around a main leg that carries its own door; empty on most aircraft.</summary>
-    private readonly record struct FoldingDoorRig(BoundSurface InnerDoor, BoundSurface Brace, BoundSurface Pin, Node3D[] LegParts)
-    {
-        public static FoldingDoorRig Bind(Node3D model, Node3D? leg, string side)
-        {
-            var parts = new List<Node3D>();
-            int count = leg?.GetChildCount() ?? 0;
-            for (int i = 0; i < count; i++)
-            {
-                if (leg!.GetChild(i) is Node3D part && !part.Name.ToString().StartsWith("GearDoors", StringComparison.Ordinal))
-                {
-                    parts.Add(part);
-                }
-            }
-
-            return new FoldingDoorRig(
-                BoundSurface.Bind(model.FindChild("GearInnerDoor" + side, true, false) as Node3D),
-                BoundSurface.Bind(model.FindChild("GearBrace" + side, true, false) as Node3D),
-                BoundSurface.Bind(model.FindChild("GearPin" + side, true, false) as Node3D),
-                parts.ToArray());
-        }
-    }
-
-    private void BindFleetGear(Node3D model)
-    {
-        var left = model.FindChild("GearMainL", true, false) as Node3D;
-        var right = model.FindChild("GearMainR", true, false) as Node3D;
-        var tail = model.FindChild("GearTail", true, false) as Node3D;
-        var stowedL = model.FindChild("GearStowedL", true, false) as Node3D;
-        var stowedR = model.FindChild("GearStowedR", true, false) as Node3D;
-        var stowedTail = model.FindChild("GearStowedTail", true, false) as Node3D;
-        if (stowedL is not null) stowedL.Visible = false;
-        if (stowedR is not null) stowedR.Visible = false;
-        if (stowedTail is not null) stowedTail.Visible = false;
-        if (left is not null || right is not null || tail is not null
-            || stowedL is not null || stowedR is not null || stowedTail is not null)
-        {
-            _fleetGearRigs.Add(new FleetGearRig(
-                BoundSurface.Bind(left),
-                BoundSurface.Bind(right),
-                BoundSurface.Bind(tail),
-                stowedL,
-                stowedR,
-                stowedTail,
-                FoldingDoorRig.Bind(model, left, "L"),
-                FoldingDoorRig.Bind(model, right, "R")));
-        }
-    }
-
-    private static void ApplyGearPose(
-        in BoundSurface leg,
-        Node3D? stowed,
-        in FleetExteriorKinematicsModel.GearPoseVisualState pose)
-    {
-        if (leg.Node is not null)
-        {
-            leg.Node.Visible = pose.ExtendedVisible;
-            if (pose.ExtendedVisible)
-            {
-                leg.Node.Basis = pose.RotationDeg != 0.0f
-                    ? leg.RestBasis * new Basis(ToGodotVec(pose.RotationAxis), Mathf.DegToRad(pose.RotationDeg))
-                    : leg.RestBasis;
-                leg.Node.Position = pose.OffsetY != 0.0f
-                    ? leg.RestPosition + new Vector3(0.0f, pose.OffsetY, 0.0f)
-                    : leg.RestPosition;
-                if (pose.ScaleY != 1.0f)
-                {
-                    leg.Node.Scale = new Vector3(1.0f, pose.ScaleY, 1.0f);
-                }
-            }
-        }
-
-        if (stowed is not null)
-        {
-            stowed.Visible = pose.StowedVisible;
-        }
-    }
-
-    private static void ApplyFoldingDoorPose(
-        in BoundSurface leg, in FoldingDoorRig rig, bool wingLost,
-        in FleetExteriorKinematicsModel.FoldingDoorPose pose)
-    {
-        if (leg.Node is not null)
-        {
-            leg.Node.Position = leg.RestPosition + new Vector3(pose.LegOffsetX, pose.LegOffsetY, 0.0f);
-            if (pose.LegYawDeg != 0.0f && leg.Node.Visible)
-            {
-                leg.Node.Basis = new Basis(Vector3.Up, Mathf.DegToRad(pose.LegYawDeg)) * leg.Node.Basis;
-            }
-        }
-
-        foreach (Node3D part in rig.LegParts)
-        {
-            part.Visible = pose.LegVisible;
-        }
-
-        if (rig.Brace.Node is not null)
-        {
-            rig.Brace.Node.Visible = pose.LegVisible && !wingLost;
-            rig.Brace.Node.Position = rig.Brace.RestPosition + new Vector3(0.0f, pose.BraceOffsetY, 0.0f);
-            rig.Brace.Node.Basis = rig.Brace.RestBasis * new Basis(Vector3.Back, Mathf.DegToRad(pose.BraceDeg));
-        }
-
-        if (rig.InnerDoor.Node is not null)
-        {
-            rig.InnerDoor.Node.Visible = !wingLost;
-            rig.InnerDoor.Node.Basis = rig.InnerDoor.RestBasis * new Basis(Vector3.Back, Mathf.DegToRad(pose.InnerDoorDeg));
-        }
-
-        if (rig.Pin.Node is not null)
-        {
-            rig.Pin.Node.Visible = !wingLost;
-            rig.Pin.Node.Position = rig.Pin.RestPosition + new Vector3(0.0f, pose.PinOffsetY, 0.0f);
-        }
-    }
-
-    private void BindLiberatorMechanisms(Node3D model)
-    {
-        var ball = model.FindChild("BallTurretLift", true, false) as Node3D;
-        _liberatorMechanisms.Add(new LiberatorMechanisms(
-            model.FindChild("GearMainL", true, false) as Node3D,
-            model.FindChild("GearMainR", true, false) as Node3D,
-            model.FindChild("GearTail", true, false) as Node3D,
-            ball, ball?.Position.Y ?? 0.0f));
-    }
-
-    private static void SetLiberatorMainGear(Node3D? leg, double extension, float side)
-    {
-        if (leg is null)
-        {
-            return;
-        }
-
-        float folding = 1.0f - (float)extension;
-        // The leg shortens into the well as it swings outboard.
-        leg.Rotation = new Vector3(0.0f, 0.0f, side * folding * Mathf.Pi * 0.5f);
-        leg.Scale = new Vector3(1.0f, 1.0f - 0.24f * folding, 1.0f);
-    }
-
-    private static void SetGearLeg(Node3D? leg, FleetExteriorKinematicsModel.GearLegVisualState state)
-    {
-        if (leg is null)
-        {
-            return;
-        }
-
-        leg.Visible = state.Visible;
-        leg.Scale = new Vector3(1.0f, state.ScaleY, 1.0f);
-    }
-
 }

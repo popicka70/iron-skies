@@ -1,0 +1,89 @@
+base = "16d896a9089e7d13eb9d8913db1142b92cfc145716282564c55156002e4678c2"
+base_size = 16974445
+
+# Axles, rake of the struts and tyres come from the dimensioned drawing AN 01-75FF-2 (P-38L): track 198 in, axles with the oleos
+# extended 62.0 in (main) and 78.785 in (nose) below the fuselage reference line, which is z = -0.17 m in this model.
+[[clean]]
+object = "ExteriorHardware"
+box = [2.12, 2.74, -1.82, -0.72, -0.62, -0.12]
+[[clean]]
+object = "ExteriorHardware"
+box = [0.0, 0.24, 0.98, 1.96, -0.90, -0.49]
+
+# rims of the old wells
+[[clean]]
+object = "ExteriorSkin"
+box = [2.145, 2.715, -1.80, -0.74, -0.595, -0.565]
+[[clean]]
+object = "ExteriorSkin"
+box = [0.0, 0.232, 1.00, 1.94, -0.865, -0.835]
+
+[[heal]]
+name = "boom well"
+outline = [[2.08, -1.90], [2.79, -1.90], [2.79, -0.64], [2.08, -0.64]]
+donor = [0.0, 1.3]
+step = 0.09
+
+# Sound skin, but its long triangles let the lining of the doors come through.
+[[heal]]
+name = "aft part of the boom doors"
+outline = [[2.08, -3.12], [2.79, -3.12], [2.79, -1.90], [2.08, -1.90]]
+donor = [0.0, -1.3]
+step = 0.09
+
+[[heal]]
+name = "nose well"
+mirror = false
+outline = [[-0.27, 0.92], [0.27, 0.92], [0.27, 2.27], [-0.27, 2.27]]
+donor = [0.0, -1.1]
+step = 0.09
+
+[main]
+# Straight aft into the boom. The strut stands on the inboard side of the wheel.
+pivot = [2.30, -0.92, -0.1644]
+wheel = [2.50, -0.74, -1.745]
+stowed = [2.452, -2.5, 0.062]
+stowed_axle = [1, 0, 0]
+window = [0.0, 0.80]
+node = [{ name = "GearOleo", pivot = [2.312, -0.79, -1.25], dir = [-0.01, -0.113, 0.9935], oleo = 0.25 }]
+tyre = { dia = 0.914, width = 0.24, rim = 0.43, style = "spokes:6", tread = "ribs", seg = 26 }
+part = [
+  { kind = "oleo", low_on = "GearOleo", a = [2.30, -0.92, -0.1644], b = [2.315, -0.742, -1.72], r = 0.052, stroke = 0.25, split = 0.62 },
+  { kind = "tube", on = "GearOleo", a = [2.315, -0.74, -1.79], b = [2.315, -0.745, -1.66], r = 0.052 },
+  { kind = "tube", on = "GearOleo", a = [2.27, -0.74, -1.745], b = [2.49, -0.74, -1.745], r = 0.030 },
+  { kind = "tube", a = [2.18, -0.92, -0.1644], b = [2.42, -0.92, -0.1644], r = 0.045 },
+]
+link = [
+  { name = "GearScissor", kind = "fold", from = "GearMain", on = "GearOleo", a = [2.310, -0.755, -1.11], b = [2.315, -0.69, -1.66], knee = [2.312, -0.52, -1.36], bend = [0, 1, 0], width = 0.09, r = 0.012 },
+  { name = "GearJack", kind = "slide", a = [2.20, -2.20, -0.10], b = [2.235, -0.87, -0.60], r = 0.032 },
+]
+well = [
+  { outline = [[2.15, -3.02], [2.71, -3.02], [2.71, -0.42], [2.15, -0.42]], depth = 0.93, ribs = 0.42, nearest = true },
+  { outline = [[2.27, -2.95], [2.62, -2.95], [2.62, -2.03], [2.27, -2.03]], depth = 1.025, range = [-0.55, -0.25], liner = false },
+]
+door = [
+  { name = "GearDoorIn", outline = [[2.15, -3.02], [2.43, -3.02], [2.43, -0.42], [2.15, -0.42]], hinge = [[2.15, -2.90], [2.15, -0.55]], open = 100, thickness = 0.016 },
+  { name = "GearDoorOut", outline = [[2.43, -3.02], [2.71, -3.02], [2.71, -0.42], [2.43, -0.42]], hinge = [[2.71, -2.90], [2.71, -0.55]], open = 100, thickness = 0.016 },
+]
+
+[third]
+pivot = [0, 2.1, -0.6769]
+wheel = [0, 2.34, -2.17]
+stowed = [0, 0.60, -0.485]
+window = [0.0, 0.80]
+hide = 0.999   # the pod of the model is too shallow: the stowed tyre stands 0.16 m through the floor of the cockpit model; the doors are shut then
+tyre = { dia = 0.686, width = 0.20, rim = 0.33, style = "spokes:6", tread = "smooth", seg = 24 }
+node = [{ name = "GearNoseOleo", pivot = [0, 2.21, -1.44], dir = [0, -0.1756, 0.9845], oleo = 0.25 }]
+# One curved fork arm on the port side.
+part = [
+  { kind = "oleo", low_on = "GearNoseOleo", a = [0, 2.1, -0.6769], b = [0, 2.271, -1.78], r = 0.050, stroke = 0.25, split = 0.62 },
+  { kind = "fork", on = "GearNoseOleo", a = [0, 2.268, -1.765], b = [0, 2.34, -2.17], gap = 0.215, r = 0.026, sides = "in" },
+  { kind = "tube", a = [-0.13, 2.1, -0.6769], b = [0.13, 2.1, -0.6769], r = 0.040 },
+]
+link = [
+  { name = "GearNoseScissor", kind = "fold", from = "GearMain", on = "GearNoseOleo", a = [0, 2.20, -1.22], b = [0, 2.315, -1.70], knee = [0, 2.43, -1.40], bend = [0, 1, 0], width = 0.08, r = 0.011 },
+  { name = "GearNoseDragR", kind = "slide", a = [0.12, 1.00, -0.45], b = [0.05, 2.13, -0.994], r = 0.026 },
+  { name = "GearNoseDragL", kind = "slide", a = [-0.12, 1.00, -0.45], b = [-0.05, 2.13, -0.994], r = 0.026 },
+]
+well = [{ outline = [[-0.19, 0.07], [0.19, 0.07], [0.19, 2.20], [-0.19, 2.20]], depth = 0.50, ribs = 0.35 }]
+door = [{ name = "GearNoseDoor", pair = true, outline = [[0.0, 0.07], [0.19, 0.07], [0.19, 2.20], [0.0, 2.20]], hinge = [[0.19, 0.15], [0.19, 2.10]], open = 95, thickness = 0.016 }]

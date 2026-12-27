@@ -15,7 +15,7 @@ class GermanFightersControlsAndKinematicsTest(unittest.TestCase):
     def setUpClass(cls) -> None:
         cls.report = audit.audit_all()
 
-    def test_global_gear_stowed_contract_nodes_wired(self) -> None:
+    def test_no_global_errors(self) -> None:
         self.assertEqual(self.report["global_errors"], [])
 
     def test_all_nine_german_fighters_pass_controls_and_kinematics_audit(self) -> None:
@@ -41,11 +41,10 @@ class GermanFightersControlsAndKinematicsTest(unittest.TestCase):
         tip_down = audit._lever_tip_y_after_x_rot(0.026, -0.042, -25.0)
         self.assertGreater(tip_up, tip_down)
 
-    def test_all_wheeled_german_fighters_export_required_gear_stowed_across_lods(self) -> None:
-        by_id = {entry["aircraft"]: entry for entry in self.report["aircraft"]}
-        for aid, required in audit.REQUIRED_GEAR_STOWED.items():
-            with self.subTest(aircraft=aid):
-                self.assertEqual(tuple(by_id[aid]["gear_stowed_present"]), required)
+    def test_fixed_tail_wheels_are_fixed_in_gear_json(self) -> None:
+        for entry in self.report["aircraft"]:
+            with self.subTest(aircraft=entry["aircraft"]):
+                self.assertEqual(entry.get("third_fixed"), entry["aircraft"] in audit.FIXED_TAILWHEEL_IDS)
 
 
 if __name__ == "__main__":

@@ -1,0 +1,166 @@
+{
+ "version": 1,
+ "source": "art/aircraft/spitfire-mk2a/gear.toml",
+ "legs": [
+  {
+   "id": "mainR",
+   "movers": [
+    {
+     "node": "GearMainR",
+     "parent": -1,
+     "pivot": [
+      0.66,
+      -0.46,
+      -1.4
+     ],
+     "axis": [
+      -0.18208,
+      -0.25948,
+      0.94843
+     ],
+     "deg": [
+      [
+       0.05,
+       0.0
+      ],
+      [
+       0.95,
+       92.5174
+      ]
+     ]
+    },
+    {
+     "node": "GearOleoR",
+     "parent": 0,
+     "pivot": [
+      0.724,
+      -1.046,
+      -1.592
+     ],
+     "oleo": {
+      "dir": [
+       -0.10301,
+       0.94513,
+       0.31004
+      ],
+      "max": 0.14
+     }
+    },
+    {
+     "node": "GearWheelR",
+     "parent": 1,
+     "pivot": [
+      0.845,
+      -1.445,
+      -1.62
+     ]
+    }
+   ],
+   "wheel": {
+    "node": "GearWheelR",
+    "axis": [
+     0.99504,
+     0.0995,
+     -0.0
+    ],
+    "radius": 0.305
+   }
+  },
+  {
+   "id": "mainL",
+   "movers": [
+    {
+     "node": "GearMainL",
+     "parent": -1,
+     "pivot": [
+      -0.66,
+      -0.46,
+      -1.4
+     ],
+     "axis": [
+      -0.18208,
+      0.25948,
+      -0.94843
+     ],
+     "deg": [
+      [
+       0.05,
+       0.0
+      ],
+      [
+       0.95,
+       92.5174
+      ]
+     ]
+    },
+    {
+     "node": "GearOleoL",
+     "parent": 0,
+     "pivot": [
+      -0.724,
+      -1.046,
+      -1.592
+     ],
+     "oleo": {
+      "dir": [
+       0.10301,
+       0.94513,
+       0.31004
+      ],
+      "max": 0.14
+     }
+    },
+    {
+     "node": "GearWheelL",
+     "parent": 1,
+     "pivot": [
+      -0.845,
+      -1.445,
+      -1.62
+     ]
+    }
+   ],
+   "wheel": {
+    "node": "GearWheelL",
+    "axis": [
+     0.99504,
+     -0.0995,
+     0.0
+    ],
+    "radius": 0.305
+   }
+  },
+  {
+   "id": "third",
+   "movers": [
+    {
+     "node": "GearTail",
+     "parent": -1,
+     "pivot": [
+      0.0,
+      -0.02,
+      3.87
+     ]
+    },
+    {
+     "node": "GearWheelTail",
+     "parent": 0,
+     "pivot": [
+      0.0,
+      -0.23,
+      4.2
+     ]
+    }
+   ],
+   "wheel": {
+    "node": "GearWheelTail",
+    "axis": [
+     1.0,
+     0.0,
+     -0.0
+    ],
+    "radius": 0.1225
+   }
+  }
+ ]
+}

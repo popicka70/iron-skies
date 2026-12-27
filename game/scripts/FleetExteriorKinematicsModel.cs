@@ -1112,37 +1112,6 @@ public static partial class FleetExteriorKinematicsModel
         public bool AnyRetractable => MainLeft || MainRight || Third;
     }
 
-    /// <summary>Resolved visual extension state for a single landing-gear leg.</summary>
-    public readonly record struct GearLegVisualState(bool Visible, float Extension, float ScaleY);
-
-    /// <summary>
-    /// Resolves visual visibility, folding extension (<c>0..1</c>), and vertical scale for a single
-    /// landing-gear leg. Non-retractable legs (<paramref name="retractable"/> == <see langword="false"/>)
-    /// stay fully extended and visible (unless detached by battle damage) even when Gear-Up is
-    /// commanded in flight or the Gallery showroom. Zero heap allocations.
-    /// </summary>
-    public static GearLegVisualState ResolveGearLegVisualState(
-        double gearPosition,
-        bool detached,
-        bool retractable)
-    {
-        if (detached)
-        {
-            return new GearLegVisualState(Visible: false, Extension: 0.0f, ScaleY: 0.05f);
-        }
-
-        if (!retractable)
-        {
-            return new GearLegVisualState(Visible: true, Extension: 1.0f, ScaleY: 1.0f);
-        }
-
-        double g = SanitizeClamp(gearPosition, 0.0, 1.0);
-        return new GearLegVisualState(
-            Visible: g > 0.04,
-            Extension: (float)g,
-            ScaleY: (float)Math.Max(0.05, g));
-    }
-
     private static double SanitizeClamp(double value, double min, double max) =>
         double.IsFinite(value) ? Math.Clamp(value, min, max) : 0.0;
 }

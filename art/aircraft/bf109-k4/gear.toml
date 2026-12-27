@@ -1,0 +1,123 @@
+base = "e17ac250d6e51264ebed9784d94a364e87dba72b121bb615619c5db7092cd98c"
+base_size = 16371165
+
+# Old wheel well, strut slot and the dent beside it. The outline ends just outside the fuselage side.
+[[heal]]
+name = "wing well"
+outline = [[0.378, 0.80], [0.56, 0.78], [0.80, 0.70], [1.02, 0.60], [1.40, 0.58], [2.06, 0.60], [2.06, 1.41], [1.80, 1.425], [1.32, 1.43], [1.18, 1.31], [1.02, 1.28], [0.378, 1.28]]
+donor = [0.95, -0.06]
+range = [-0.392, -0.10]
+
+# The recess in the flanks behind the old tail wheel well (seen from the side), then the well itself.
+[[heal]]
+name = "tail recess"
+plane = "yz"
+outline = [[-4.215, 0.158], [-4.32, 0.174], [-4.40, 0.189], [-4.48, 0.203], [-4.56, 0.212], [-4.63, 0.222], [-4.63, 0.31], [-4.215, 0.31]]
+donor = [0.6, 0.0]
+range = [-0.12, 0.0]
+step = 0.03
+ring = 0.06
+
+[[heal]]
+name = "tail wheel bay"
+mirror = false
+outline = [[-0.063, -3.74], [0.063, -3.74], [0.063, -4.19], [-0.063, -4.19]]
+donor = [0.0, 0.55]
+step = 0.02
+ring = 0.06
+
+# Struts, pipes and lining of the old well.
+[[clean]]
+object = "ExteriorHardware"
+box = [0.40, 1.65, 0.55, 1.42, -0.37, -0.08]
+materials = ["wheel_well", "wheel_well_rib", "chrome", "hydraulic_brass"]
+
+# Inner roof of the recess in the tail.
+[[clean]]
+object = "FuselageRear"
+box = [0.0, 0.037, -4.246, -4.2385, 0.166, 0.33]
+
+[[clean]]
+object = "FuselageRear"
+box = [0.0, 0.037, -4.29, -4.19, 0.199, 0.33]
+
+[[clean]]
+object = "FuselageRear"
+box = [0.0, 0.037, -4.40, -4.28, 0.224, 0.33]
+
+[[clean]]
+object = "FuselageRear"
+box = [0.0, 0.037, -4.50, -4.40, 0.248, 0.33]
+
+[[clean]]
+object = "FuselageRear"
+box = [0.0, 0.036, -4.61, -4.50, 0.264, 0.33]
+
+
+[[clean]]
+object = "ExteriorHardware"
+box = [0.0, 0.06, -4.18, -3.74, 0.06, 0.28]
+materials = ["wheel_well"]
+
+[[clean]]
+object = "FuselageRear"
+box = [0.035, 0.047, -4.212, -4.192, 0.183, 0.23]
+
+# Hidden lower side of the fin root, inside the fuselage: the tyre stands in it.
+[[clean]]
+object = "ExteriorStatic"
+box = [0.0, 0.02, -4.35, -4.25, 0.495, 0.505]
+
+[[clean]]
+object = "ExteriorStatic"
+box = [0.040, 0.052, -4.27, -4.16, 0.4995, 0.502]
+
+[main]
+# Trunnion on the fuselage bulkhead; the wheel stands outboard of the leg. The leg swings out and up into the wing.
+pivot = [0.5107, 1.2, -0.3282]
+wheel = [0.9675, 1.46, -1.235]
+stowed = [1.5295, 1.0224, -0.1577]
+axle = [1, -0.03, 0.4]
+stowed_axle = [-0.059, -0.017, 1]
+window = [0.03, 0.86]
+node = [{ name = "GearOleo", pivot = [0.6765, 1.3002, -0.6809], dir = [-0.412, -0.249, 0.8765], oleo = 0.18 }]
+tyre = { dia = 0.66, width = 0.1562, rim = 0.31, style = "plate", tread = "ribs", seg = 24 }
+# The strut ends above the tyre; a flat arm passes down between tyre and leg cover to the axle.
+part = [
+  { kind = "tube", a = [0.5107, 1.13, -0.3282], b = [0.5107, 1.27, -0.3282], r = 0.034 },
+  { kind = "tube", a = [0.5107, 1.2, -0.3282], b = [0.6765, 1.3002, -0.6809], r = 0.036 },
+  { kind = "tube", a = [0.6682, 1.2952, -0.6632], b = [0.6848, 1.3052, -0.6985], r = 0.041 },
+  { kind = "tube", on = "GearOleo", mat = "chrome", a = [0.6267, 1.2701, -0.5751], b = [0.7207, 1.3269, -0.7749], r = 0.026 },
+  { kind = "tube", on = "GearOleo", a = [0.7207, 1.3269, -0.7749], b = [0.787, 1.367, -0.916], r = 0.032 },
+  { kind = "tube", on = "GearOleo", a = [0.7829, 1.3645, -0.9072], b = [0.7765, 1.382, -0.978], r = [0.026, 0.008] },
+  { kind = "bar", on = "GearOleo", a = [0.7742, 1.3804, -0.9723], b = [0.9005, 1.4668, -1.2822], width = 0.075, height = 0.009, wide = [0, 1, 0.2] },
+  { kind = "tube", on = "airframe", a = [0.4, 1.2, -0.2932], b = [0.4957, 1.2, -0.3282], r = 0.03 },
+  { kind = "hose", points = [[0.5391, 1.2636, -0.3886], [0.6767, 1.352, -0.6814], [0.7723, 1.3932, -0.8848], [0.801, 1.4456, -1.0396]], r = 0.006 },
+]
+link = [
+  { name = "GearJack", kind = "slide", a = [0.951, 1.30, -0.20], b = [0.5612, 1.277, -0.4356], r = 0.018 },
+]
+# The hole follows the strut, then the circle of the tyre, and has a squared outer edge for the small outer door.
+well = [
+  { outline = [[0.440, 1.100], [0.800, 1.060], [1.125, 0.920], [1.205, 0.792], [1.335, 0.697], [1.455, 0.670], [1.800, 0.670], [1.915, 0.772], [1.915, 1.282], [1.804, 1.396], [1.455, 1.396], [1.335, 1.361], [1.195, 1.242], [1.054, 1.270], [0.800, 1.330], [0.440, 1.330]], depth = 0.30, clearance = 0.014, ribs = 0.0 },
+]
+door = [
+  { name = "GearDoor", on = "GearMain", thickness = 0.002, outline = [[0.450, 1.100], [0.800, 1.060], [1.125, 0.920], [1.205, 0.792], [1.335, 0.697], [1.455, 0.670], [1.565, 0.715], [1.640, 0.812], [1.675, 0.932], [1.685, 1.022], [1.675, 1.112], [1.640, 1.232], [1.565, 1.346], [1.455, 1.396], [1.335, 1.361], [1.195, 1.242], [1.054, 1.270], [0.800, 1.330], [0.450, 1.330]] },
+  # "Restabdeckung": hangs open with the gear down, the wheel shuts it last.
+  { name = "GearRestDoor", thickness = 0.002, outline = [[1.455, 0.670], [1.800, 0.670], [1.915, 0.772], [1.915, 1.282], [1.804, 1.396], [1.455, 1.396], [1.565, 1.346], [1.640, 1.232], [1.675, 1.112], [1.685, 1.022], [1.675, 0.932], [1.640, 0.812], [1.565, 0.715]], hinge = [[1.905, 0.792], [1.905, 1.262]], open = 98, keys = [[0, 1], [0.84, 1], [1, 0]] },
+]
+
+[third]
+# Long tail wheel: turns aft and up into the tail boom, two flaps shut over it.
+pivot = [0, -3.75, 0.085]
+wheel = [0, -4.15, -0.17]
+stowed = [0, -4.1486, 0.341]
+window = [0.08, 0.80]
+tyre = { dia = 0.350, width = 0.124, rim = 0.17, style = "spokes:8" }
+part = [
+  { kind = "tube", a = [0, -3.75, 0.085], b = [0, -3.985, -0.065], r = 0.026 },
+  { kind = "tube", a = [0, -3.955, -0.046], b = [0, -3.990, -0.068], r = 0.034 },
+  { kind = "fork", a = [0, -3.988, -0.067], b = [0, -4.15, -0.17], gap = 0.125, r = 0.005 },
+]
+well = [ { outline = [[-0.082, -3.71], [0.082, -3.71], [0.084, -4.18], [0.078, -4.28], [0.062, -4.36], [0.048, -4.44], [-0.048, -4.44], [-0.062, -4.36], [-0.078, -4.28], [-0.084, -4.18]], depth = 0.115, ribs = 0.0, clear = false } ]
+door = [ { name = "GearTailDoor", pair = true, thickness = 0.0015, outline = [[0.0, -3.71], [0.082, -3.71], [0.084, -4.18], [0.078, -4.28], [0.062, -4.36], [0.048, -4.44], [0.0, -4.44]], hinge = [[0.081, -3.76], [0.081, -4.20]], open = 92 } ]

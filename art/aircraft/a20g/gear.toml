@@ -1,0 +1,101 @@
+base = "3c2a933cf64b0d1e591e337f580daefb43b0ade2518375bfc0bb6758116d060f"
+base_size = 14788141
+close_skin = true   # old skin seen from behind
+remove = ["ExteriorWheelWell"]
+
+# Engines, nacelles and wing of the model stood too high. On AN 01-40AL-2 figure 9 (568 in = 1822 px at 126.4 px/m, belly = z -0.775) the thrust line
+# at the propeller lies at z = +0.21 (model 0.835) and the nacelle is 1.5 m deep to z = -0.63; on figure 8 (front view) the wing at x = 1.8 m reaches from 0.27
+# to 0.91 and at x = 4.5 m from 0.53 to 0.99, 0.18-0.38 m under the model.
+[[shift]]
+name = "engines and nacelles"
+delta = [0, 0, -0.62]
+objects = ["PropellerL", "PropellerR"]
+box = [1.80, 3.35, -3.90, 1.80, 0.15, 1.50]
+[[shift]]
+name = "wing"
+delta = [0, 0, -0.30]
+objects = ["AileronL", "AileronR", "FlapL", "FlapR"]
+box = [0.0, 9.40, -2.75, 0.68, 0.60, 1.45]
+reach = 0.75
+[[shift]]
+name = "pitot tube"
+delta = [0, 0, -0.30]
+box = [8.50, 8.70, 0.10, 1.30, 0.60, 1.40]
+
+[[reshape]]
+name = "nacelle"
+x = 2.565
+old = [[-0.64, 0.2146, 0.68, 0.6256], [-1.44, 0.2146, 0.63, 0.5796], [-2.24, 0.2146, 0.53, 0.4876], [-2.99, 0.2146, 0.4, 0.368], [-3.52, 0.2146, 0.22, 0.2024], [-3.79, 0.2146, 0.03, 0.0276]]
+new = [[-0.64, 0.14, 0.7, 0.76], [-1.44, 0.055, 0.68, 0.685], [-2.24, 0.02, 0.6, 0.58], [-2.99, 0.028, 0.43, 0.336], [-3.52, 0.01, 0.23, 0.145], [-3.79, -0.01, 0.03, 0.03]]
+
+# The nacelle divides the flaps (figure 10); the hinge fairing inside it goes.
+[[slot]]
+objects = ["FlapL", "FlapR"]
+x = [1.95, 3.18]
+[[clean]]
+object = "ExteriorMetalStrut"
+box = [3.10, 3.25, -1.60, -1.30, 0.10, 0.60]
+
+[materials]
+dark = [0.05, 0.05, 0.05]
+
+# frames of the old wells
+[[clean]]
+object = "ExteriorExhaustBore"
+box = [0.0, 0.22, 3.00, 4.00, -0.80, -0.55]
+[[clean]]
+object = "ExteriorExhaustBore"
+box = [2.20, 2.95, -0.60, 0.40, -0.44, -0.20]
+
+[main]
+# Straight aft and up. The strut stands on the inboard side of the wheel (photos of NL63148 and of the A-20H 44-308: from outside only the
+# wheel cover can be seen); doors from the axle to 1.8 m behind it stay open on the ground.
+# Places: figures 9, 61, 78, 79 and 85 of the manual (pages 4, 77, 96, 98 and 106).
+pivot = [2.27, -0.70, -0.274]
+wheel = [2.585, -0.70, -1.47]
+stowed = [2.585, -1.86, 0.022]
+stowed_axle = [1, 0, 0]
+window = [0.05, 0.90]
+node = [{ name = "GearOleo", pivot = [2.27, -0.70, -1.15], dir = [0, 0, 1], oleo = 0.23 }]
+tyre = { dia = 1.118, width = 0.40, rim = 0.42, style = "plate", tread = "block", seg = 28 }
+part = [
+  { kind = "oleo", low_on = "GearOleo", a = [2.27, -0.70, -0.274], b = [2.27, -0.70, -1.50], r = 0.072, stroke = 0.23, split = 0.66 },
+  { kind = "tube", on = "GearOleo", a = [2.23, -0.70, -1.47], b = [2.57, -0.70, -1.47], r = 0.050 },
+  { kind = "tube", a = [2.18, -0.70, -0.274], b = [2.95, -0.70, -0.274], r = 0.050 },
+  { kind = "tube", a = [2.88, -0.70, -0.294], b = [2.32, -0.70, -0.84], r = 0.032 },
+  { kind = "tube", a = [2.19, -0.78, -0.88], b = [2.27, -0.70, -0.62], r = 0.024 },
+  { kind = "tube", a = [2.19, -0.78, -0.88], b = [2.27, -0.70, -1.02], r = 0.024 },
+]
+link = [
+  { name = "GearDrag", kind = "fold", a = [2.19, -1.30, 0.38], b = [2.19, -0.78, -0.88], bend = [0, 1, 0], r = 0.026 },
+  { name = "GearScissor", kind = "fold", from = "GearMain", on = "GearOleo", a = [2.27, -0.63, -1.08], b = [2.27, -0.64, -1.42], knee = [2.27, -0.42, -1.25], bend = [0, 1, 0], width = 0.09, r = 0.014 },
+]
+# "range": the skin faces behind the bay are long, their centres lie above the automatic range.
+well = [{ range = [-0.665, -0.10], outline = [[2.27, -2.45], [2.82, -2.45], [2.87, -1.90], [2.92, -0.58], [2.13, -0.58], [2.14, -1.72], [2.22, -2.18]], depth = 1.17, ribs = 0.45 }]
+door = [
+  { name = "GearDoorIn", range = [-0.665, -0.10], outline = [[2.27, -2.45], [2.565, -2.45], [2.565, -0.58], [2.13, -0.58], [2.14, -1.72], [2.22, -2.18]], hinge = [[2.14, -1.70], [2.13, -0.62]], open = 95 },
+  { name = "GearDoorOut", range = [-0.665, -0.10], outline = [[2.565, -2.45], [2.82, -2.45], [2.87, -1.90], [2.92, -0.58], [2.565, -0.58]], hinge = [[2.87, -1.88], [2.92, -0.62]], open = 95 },
+]
+
+[third]
+# Straight aft under the cockpit; full fork; two side braces between the shaft and a collar; retracting link behind the leg.
+pivot = [0, 3.215, -0.627]
+wheel = [0, 3.502, -1.895]
+stowed = [0, 1.935, -0.41]
+window = [0.05, 0.90]
+tyre = { dia = 0.66, width = 0.25, rim = 0.30, style = "spokes:8", tread = "smooth", seg = 26 }
+node = [{ name = "GearNoseOleo", pivot = [0, 3.38, -1.36], dir = [0, -0.22, 0.975], oleo = 0.19 }]
+part = [
+  { kind = "oleo", low_on = "GearNoseOleo", a = [0, 3.215, -0.627], b = [0, 3.405, -1.465], r = 0.058, stroke = 0.19, split = 0.60 },
+  { kind = "fork", on = "GearNoseOleo", a = [0, 3.402, -1.455], b = [0, 3.502, -1.895], gap = 0.285, r = 0.026 },
+  { kind = "tube", a = [-0.25, 3.215, -0.627], b = [0.25, 3.215, -0.627], r = 0.036 },
+  { kind = "tube", a = [-0.24, 3.220, -0.645], b = [-0.05, 3.294, -0.975], r = 0.022 },
+  { kind = "tube", a = [0.24, 3.220, -0.645], b = [0.05, 3.294, -0.975], r = 0.022 },
+  { kind = "lathe", on = "GearNoseOleo", centre = [0, 3.398, -1.43], axis = [0, -0.22, 0.975], profile = [[0.0, -0.03], [0.075, -0.03], [0.075, 0.03], [0.0, 0.03]] },
+]
+link = [
+  { name = "GearNoseDrag", kind = "fold", a = [0, 2.70, -0.26], b = [0, 3.28, -0.985], bend = [0, -1, 0.5], width = 0.14, r = 0.022 },
+  { name = "GearNoseScissor", kind = "fold", from = "GearMain", on = "GearNoseOleo", a = [0, 3.29, -1.18], b = [0, 3.345, -1.45], knee = [0, 3.15, -1.35], bend = [0, -1, 0], width = 0.09, r = 0.012 },
+]
+well = [{ outline = [[-0.28, 1.57], [0.28, 1.57], [0.28, 3.22], [0.20, 3.34], [-0.20, 3.34], [-0.28, 3.22]], depth = 0.74, ribs = 0.40 }]
+door = [{ name = "GearNoseDoor", pair = true, outline = [[0.0, 1.57], [0.28, 1.57], [0.28, 3.22], [0.20, 3.34], [0.0, 3.34]], hinge = [[0.28, 1.62], [0.28, 3.20]], open = 92 }]

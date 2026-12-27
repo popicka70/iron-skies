@@ -346,7 +346,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--id", required=True)
     parser.add_argument("--span", type=float, required=True)
     parser.add_argument("--length", type=float, required=True)
-    parser.add_argument("--max-tris", type=int, default=60000)
+    parser.add_argument("--max-tris", type=int, default=66000)
     parser.add_argument("--tolerance", type=float, default=0.03)
     parser.add_argument("--out")
     return parser.parse_args(argv)

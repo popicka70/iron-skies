@@ -1,0 +1,88 @@
+aircraft = "bf109-f2"
+
+[main]
+retracts = true
+motion = "outward"           # wheel travels outward into the wing, 85 deg about a fore-aft axis
+well = "wing"                # legs hinge on the fuselage bulkhead, wheel stows flat in the wing
+legs_per_side = 1
+wheels_per_side = 1
+swing_deg = 85.0
+wheel_twist_deg = 0.0        # flatness comes from the 85 deg swing about the fore-aft axis
+stowed = "partly-exposed"    # leg covers close the slot; no airframe wheel-well door before the G series (estimate)
+track_m = 1.975              # museum measurement, 1.975 +/- 0.04; published 2.06
+tyre_diameter_m = 0.65       # 650 x 150 (F-4 value; F-2 not listed separately)
+tyre_width_m = 0.15
+actuator = "hydraulic"
+brace = "bulkhead-strut"     # diagonal brace to the fuselage lower boom; leg hinged in bulkhead bracket
+doors_on_leg = true
+doors_on_airframe = false
+airframe_doors_closed_when_down = false
+
+[third]
+kind = "tail"
+retracts = true
+motion = "semi"              # semi-retractable, lower part of tyre stays visible, no doors
+stowed = "partly-exposed"
+tyre_diameter_m = 0.29       # 290 x 110
+tyre_width_m = 0.11
+wheelbase_m = 5.85   # G-6 side drawing 5.92 m, photo of D-FWME 5.80 m, K-4 drawing 5.83 m
+doors = false
+
+[confidence]
+motion = "high"
+swing_deg = "high"
+wheel_twist_deg = "medium"
+stowed = "low"
+track_m = "high"
+tyre_diameter_m = "medium"
+tyre_width_m = "medium"
+actuator = "high"
+brace = "medium"
+doors_on_leg = "high"
+doors_on_airframe = "low"
+"third.retracts" = "medium"
+"third.motion" = "medium"
+"third.tyre_diameter_m" = "medium"
+"third.tyre_width_m" = "medium"
+"third.wheelbase_m" = "low"
+"third.doors" = "medium"
+
+[[source]]
+id = "S1"
+title = "Bf 109 K-4 Flugzeug-Handbuch Teil 2 Fahrwerk"
+url = "https://stephentaylorhistorian.com/wp-content/uploads/2020/04/bf-109k-4.pdf"
+
+[[source]]
+id = "S2"
+title = "DCS Bf 109 K-4 Flight Manual (DE)"
+url = "https://Digitalcombatsimulator.com/upload/iblock/9ff/DCS-Bf_109_K-4_Flight_Manual_DE.pdf"
+
+[[source]]
+id = "S3"
+title = "Messerschmitt Ersatzteilliste Bf 109 G (1942)"
+url = "https://archive.org/download/BF109GErsatzteile/BF-109G-Ersatzteile_text.pdf"
+
+[[source]]
+id = "S4"
+title = "Wikipedia, Messerschmitt Bf 109 variants"
+url = "https://en.wikipedia.org/wiki/Messerschmitt_Bf_109_variants"
+
+[[source]]
+id = "S5"
+title = "Wikipedia, Messerschmitt Bf 109"
+url = "https://en.wikipedia.org/wiki/Messerschmitt_Bf_109"
+
+[[source]]
+id = "S6"
+title = "IL-2 museum, Bf 109 F-2"
+url = "https://il2sturmovik.com/museum/fighters/bf-109-f-2"
+
+[[source]]
+id = "S7"
+title = "ww2aircraft.net, Bf 109 landing gear dimensions"
+url = "https://ww2aircraft.net/forum/threads/bf-109-landing-gear-dimensions.62571/"
+
+[[source]]
+id = "S9"
+title = "il2sturmovik forum, 109 tail gear"
+url = "https://forum.il2sturmovik.com/topic/11281-109-tail-gear/"
