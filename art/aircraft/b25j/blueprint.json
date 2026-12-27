@@ -37,12 +37,12 @@
         },
         {
           "rect": [
-            1000,
+            1020,
             1780,
             2045,
             2395
           ],
-          "why": "plan view: the front elevation's truncated port wing and its two break lines (x 1022-1180, y 1965-2011) lie in the plan crop's bottom-right corner; the plan's own bottom wing is at x 500-950, so this rect removes only the other view"
+          "why": "plan view: the front elevation's truncated port wing and its two break lines (x 1022-1180, y 1965-2011) lie in the plan crop's bottom-right corner; start at x 1020 so we stay clear of the plan's port wing trailing edge at x 1001-1015"
         },
         {
           "rect": [
@@ -61,20 +61,20 @@
       "crop": [
         1165,
         160,
-        3090,
+        3016,
         625
       ],
       "flip_x": true,
       "length_m": 16.13,
       "span_m": 4.06,
       "close_px": 8,
-      "note": "Level general arrangement: the fuselage datum/belly lines are horizontal within 0.5 deg, so no rotate_deg. The view is vertically compressed (lesson 29): the drawn fin-top-to-ground (wheel-circle bottom y 716 vs fin top y 176) is 540 px = 4.46 m at the horizontal length scale, while the published height is 4.98 m; span_m 4.06 (the drawn fin-top-to-belly extent 440 px at the restored vertical scale) makes the drawn 540 px equal 4.98 m. The front view independently draws 4.76 m prop-tip-to-wheel at the span scale, corroborating the correction. The detached nose-wheel circle (y 640+) is below the crop. The protruding nose gun is excluded by the crop at the glazing tip (x 1165); the drawn tail-gun barrel at x 3080 defines the aft end, matching the published 52 ft 11 in."
+      "note": "Level general arrangement: the fuselage datum/belly lines are horizontal within 0.5 deg, so no rotate_deg. Protruding nose and tail gun barrels are both excluded from the airframe silhouette mask (x 1165 glazed nose tip to x 3016 Bell M-7 tail turret aft cap = 1851 px, matching the plan view's isotropic 114.22 px/m span scale and preventing the 4% longitudinal compression caused by including the 0.55 m tail gun barrels). Vertical span_m 4.06 restores the published 4.98 m height from wheel bottom to fin top."
     },
     "top": {
       "crop": [
         96,
         15,
-        2030,
+        1954,
         2392
       ],
       "flip_x": true,
@@ -82,7 +82,7 @@
       "span_m": 20.60,
       "close_px": 4,
       "source": "build/blueprint-src/b25j/b25j-3view-plan.png",
-      "note": "Plan drawn nose-left with starboard at the top; flip_x makes it nose-right and keeps starboard up. Wing tips at y 24/2384 (span 20.60 m), glazing tip at x 100 and tail-gun muzzles at x 2016. Both nacelles are drawn on each wing and included in the mask."
+      "note": "Plan drawn nose-left with starboard at the top; flip_x makes it nose-right and keeps starboard up. Wing tips at y 24/2384 (2353 px = 20.60 m span, 114.22 px/m); airframe runs from glazing tip x 96 to Bell M-7 tail turret cap x 1954 (1858 px = 16.27 m at span scale, excluding protruding nose and tail gun barrels which blueprint_score skips)."
     },
     "front": {
       "crop": [
