@@ -44,14 +44,21 @@ public sealed partial class GroundVehicleRenderer : Node3D
     private readonly bool[] _prevTurretPopped = new bool[1024];
     private readonly ShaderMaterial?[] _poolMaterials = new ShaderMaterial?[4];
 
+    private struct PoolLayer
+    {
+        public MultiMesh Mesh;
+        public MultiMeshInstance3D Node;
+        public Rid Rid;
+        public float[] Buffer;
+        public int Count;
+        public int LastVisible;
+    }
+
     private struct PoolSlot
     {
-        public MultiMesh Lod0;
-        public MultiMesh Lod1;
-        public MultiMesh Lod2;
-        public int Count0;
-        public int Count1;
-        public int Count2;
+        public PoolLayer Lod0;
+        public PoolLayer Lod1;
+        public PoolLayer Lod2;
     }
 
     private struct SmokePuff
@@ -76,6 +83,10 @@ public sealed partial class GroundVehicleRenderer : Node3D
     private float _dustEmitAccum;
     private int _dustEmissionPhase;
     private MultiMesh? _smokeMm;
+    private MultiMeshInstance3D? _smokeNode;
+    private Rid _smokeMmRid;
+    private readonly float[] _smokeBuffer = new float[MaxSmokePuffs * MultiMeshBulkUpload.StrideTransformColor];
+    private int _smokeLastVisible;
 
     // 0 = SoftTruck/Car, 1 = HalfTrack/ArmoredCar, 2 = Tank/SPAA, 3 = BurntWreck
     private readonly PoolSlot[] _pools = new PoolSlot[4];
@@ -119,15 +130,17 @@ public sealed partial class GroundVehicleRenderer : Node3D
             InstanceCount = MaxSmokePuffs,
             VisibleInstanceCount = 0,
         };
-        var smokeNode = new MultiMeshInstance3D
+        _smokeMmRid = _smokeMm.GetRid();
+        _smokeNode = new MultiMeshInstance3D
         {
             Name = "RoadVehicleSmokePuffs",
             Multimesh = _smokeMm,
             CustomAabb = SharedBounds,
             GIMode = GeometryInstance3D.GIModeEnum.Disabled,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            Visible = false,
         };
-        AddChild(smokeNode);
+        AddChild(_smokeNode);
         _initialized = true;
     }
 
@@ -167,9 +180,9 @@ public sealed partial class GroundVehicleRenderer : Node3D
 
         for (int p = 0; p < _pools.Length; p++)
         {
-            _pools[p].Count0 = 0;
-            _pools[p].Count1 = 0;
-            _pools[p].Count2 = 0;
+            _pools[p].Lod0.Count = 0;
+            _pools[p].Lod1.Count = 0;
+            _pools[p].Lod2.Count = 0;
         }
 
         for (int m = 0; m < _activeModelBatches.Count; m++)
@@ -327,9 +340,8 @@ public sealed partial class GroundVehicleRenderer : Node3D
                 ModelBatch? batch = GetOrCreateModelBatch(arch.ModelPath);
                 if (batch is not null && batch.Count < MaxModelVehiclesPerPool)
                 {
-                    batch.MeshBatch.SetInstanceTransform(batch.Count, xf);
-                    batch.MeshBatch.SetInstanceColor(batch.Count, Colors.White);
-                    batch.MeshBatch.SetInstanceCustomData(batch.Count, damageCustom);
+                    MultiMeshBulkUpload.WriteTransformColorCustom(
+                        batch.Buffer, batch.Count, in xf, Colors.White, damageCustom);
                     batch.Count++;
                     continue;
                 }
@@ -342,40 +354,35 @@ public sealed partial class GroundVehicleRenderer : Node3D
                     : new Color(0.66f, 0.61f, 0.48f);
 
             ref PoolSlot pool = ref _pools[poolIdx];
-            if (dist <= Lod0DistanceM && pool.Count0 < MaxInstancesPerPool)
+            if (dist <= Lod0DistanceM && pool.Lod0.Count < MaxInstancesPerPool)
             {
-                pool.Lod0.SetInstanceTransform(pool.Count0, xf);
-                pool.Lod0.SetInstanceColor(pool.Count0, tint);
-                pool.Lod0.SetInstanceCustomData(pool.Count0, damageCustom);
-                pool.Count0++;
+                MultiMeshBulkUpload.WriteTransformColorCustom(
+                    pool.Lod0.Buffer, pool.Lod0.Count++, in xf, tint, damageCustom);
             }
-            else if (dist <= Lod1DistanceM && pool.Count1 < MaxInstancesPerPool)
+            else if (dist <= Lod1DistanceM && pool.Lod1.Count < MaxInstancesPerPool)
             {
-                pool.Lod1.SetInstanceTransform(pool.Count1, xf);
-                pool.Lod1.SetInstanceColor(pool.Count1, tint);
-                pool.Lod1.SetInstanceCustomData(pool.Count1, damageCustom);
-                pool.Count1++;
+                MultiMeshBulkUpload.WriteTransformColorCustom(
+                    pool.Lod1.Buffer, pool.Lod1.Count++, in xf, tint, damageCustom);
             }
-            else if (pool.Count2 < MaxInstancesPerPool)
+            else if (pool.Lod2.Count < MaxInstancesPerPool)
             {
-                pool.Lod2.SetInstanceTransform(pool.Count2, xf);
-                pool.Lod2.SetInstanceColor(pool.Count2, tint);
-                pool.Lod2.SetInstanceCustomData(pool.Count2, damageCustom);
-                pool.Count2++;
+                MultiMeshBulkUpload.WriteTransformColorCustom(
+                    pool.Lod2.Buffer, pool.Lod2.Count++, in xf, tint, damageCustom);
             }
         }
 
         for (int p = 0; p < _pools.Length; p++)
         {
-            _pools[p].Lod0.VisibleInstanceCount = _pools[p].Count0;
-            _pools[p].Lod1.VisibleInstanceCount = _pools[p].Count1;
-            _pools[p].Lod2.VisibleInstanceCount = _pools[p].Count2;
+            ref PoolSlot pool = ref _pools[p];
+            MultiMeshBulkUpload.Commit(pool.Lod0.Rid, pool.Lod0.Node, pool.Lod0.Buffer, pool.Lod0.Count, ref pool.Lod0.LastVisible);
+            MultiMeshBulkUpload.Commit(pool.Lod1.Rid, pool.Lod1.Node, pool.Lod1.Buffer, pool.Lod1.Count, ref pool.Lod1.LastVisible);
+            MultiMeshBulkUpload.Commit(pool.Lod2.Rid, pool.Lod2.Node, pool.Lod2.Buffer, pool.Lod2.Count, ref pool.Lod2.LastVisible);
         }
 
         for (int m = 0; m < _activeModelBatches.Count; m++)
         {
             ModelBatch batch = _activeModelBatches[m];
-            batch.MeshBatch.VisibleInstanceCount = batch.Count;
+            MultiMeshBulkUpload.Commit(batch.Rid, batch.Node, batch.Buffer, batch.Count, ref batch.LastVisible);
         }
 
         UpdateSmokePuffs(stepDt);
@@ -432,11 +439,12 @@ public sealed partial class GroundVehicleRenderer : Node3D
             float s = Mathf.Lerp(p.StartScale, p.EndScale, u);
             float fadeIn = Mathf.Clamp(u * 6.0f, 0.0f, 1.0f);
             float alpha = p.Tint.A * fadeIn * (1.0f - u * u);
-            _smokeMm.SetInstanceTransform(visible, new Transform3D(Basis.Identity.Scaled(new Vector3(s, s, s)), p.Pos));
-            _smokeMm.SetInstanceColor(visible, new Color(p.Tint.R, p.Tint.G, p.Tint.B, alpha));
+            var xf = new Transform3D(Basis.Identity.Scaled(new Vector3(s, s, s)), p.Pos);
+            MultiMeshBulkUpload.WriteTransformColor(
+                _smokeBuffer, visible, in xf, new Color(p.Tint.R, p.Tint.G, p.Tint.B, alpha));
             visible++;
         }
-        _smokeMm.VisibleInstanceCount = visible;
+        MultiMeshBulkUpload.Commit(_smokeMmRid, _smokeNode, _smokeBuffer, visible, ref _smokeLastVisible);
     }
 
     private static Color ComputeDamageCustomData(in GroundVehicleInstance v, int index)
@@ -505,7 +513,7 @@ public sealed partial class GroundVehicleRenderer : Node3D
         };
     }
 
-    private MultiMesh AddMultiMesh(string name, Mesh mesh, Material mat, bool shadows)
+    private PoolLayer AddMultiMesh(string name, Mesh mesh, Material mat, bool shadows)
     {
         var mm = new MultiMesh
         {
@@ -524,9 +532,16 @@ public sealed partial class GroundVehicleRenderer : Node3D
             CustomAabb = SharedBounds,
             GIMode = GeometryInstance3D.GIModeEnum.Disabled,
             CastShadow = shadows ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off,
+            Visible = false,
         };
         AddChild(node);
-        return mm;
+        return new PoolLayer
+        {
+            Mesh = mm,
+            Node = node,
+            Rid = mm.GetRid(),
+            Buffer = new float[MaxInstancesPerPool * MultiMeshBulkUpload.StrideTransformColorCustom],
+        };
     }
 
     private static ArrayMesh BuildBoxMesh(Vector3 size)

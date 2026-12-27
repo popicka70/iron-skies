@@ -84,8 +84,17 @@ public sealed class AirfieldSpatialIndex
     /// Zero-allocation O(1) check whether (<paramref name="east"/>, <paramref name="north"/>)
     /// lies inside any airfield's active clear zone (primary + secondary runways).
     /// </summary>
-    public bool IsInAnyClearZone(double east, double north, double margin = 0.0)
+    public bool IsInAnyClearZone(double east, double north, double margin = 0.0) =>
+        TryFindClearZoneAirfieldIndex(east, north, margin, out _);
+
+    /// <summary>
+    /// Zero-allocation O(1) lookup returning the index of the first airfield whose clear zone
+    /// contains (<paramref name="east"/>, <paramref name="north"/>) (ADR-0022 / ADR-0066 Pillar 3).
+    /// </summary>
+    public bool TryFindClearZoneAirfieldIndex(
+        double east, double north, double margin, out int airfieldIndex)
     {
+        airfieldIndex = -1;
         if (_airfields.Length == 0)
         {
             return false;
@@ -105,6 +114,7 @@ public sealed class AirfieldSpatialIndex
                 int idx = _flatItems[k];
                 if (AirfieldCatalog.IsInAirfieldClearZone(in _airfields[idx], east, north, margin))
                 {
+                    airfieldIndex = idx;
                     return true;
                 }
             }
@@ -132,9 +142,49 @@ public sealed class AirfieldSpatialIndex
                     int idx = _flatItems[k];
                     if (AirfieldCatalog.IsInAirfieldClearZone(in _airfields[idx], east, north, margin))
                     {
+                        airfieldIndex = idx;
                         return true;
                     }
                 }
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Zero-allocation O(1) spatial-index check whether (<paramref name="east"/>, <paramref name="north"/>)
+    /// lies on any airfield's paved/graded runway deck, shoulder, west dispersal apron, or perimeter track
+    /// (replaces O(N) linear scan over 1,036 airfields; ADR-0066 Pillar 3).
+    /// </summary>
+    public bool IsOnAnyAirfieldHardSurface(
+        double east, double north, double runwayShoulderMarginM = 13.0)
+    {
+        if (_airfields.Length == 0)
+        {
+            return false;
+        }
+
+        int cx = CellCoord(east, FlatCellSizeMeters);
+        int cy = CellCoord(north, FlatCellSizeMeters);
+        if (!TryGetFlatRange(cx, cy, out int start, out int end))
+        {
+            return false;
+        }
+
+        for (int k = start; k < end; k++)
+        {
+            int idx = _flatItems[k];
+            ref readonly AirfieldPlacementSpec af = ref _airfields[idx];
+            if (System.Math.Abs(east - af.CenterEast) > af.ClearBoundingHalfEast + 24.0
+                || System.Math.Abs(north - af.CenterNorth) > af.ClearBoundingHalfNorth + 24.0)
+            {
+                continue;
+            }
+
+            if (GroundClutterModel.IsOnAirfieldHardSurface(in af, east, north, runwayShoulderMarginM))
+            {
+                return true;
             }
         }
 

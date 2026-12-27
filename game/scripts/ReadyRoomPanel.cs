@@ -94,6 +94,8 @@ public sealed partial class ReadyRoomPanel : CanvasLayer
     private double _localElapsedOffsetS;
     private bool _syncingUi;
     private bool _built;
+    private bool _uiRefreshPendingWhileHidden;
+    private AirfieldCatalog? _latestCatalog;
 
     public bool IsOpen => _built && Visible;
     public OnlineBriefingMapModel MapModel => _mapModel;
@@ -129,10 +131,40 @@ public sealed partial class ReadyRoomPanel : CanvasLayer
     public void Open()
     {
         Build();
+        if (_uiRefreshPendingWhileHidden)
+        {
+            FlushDeferredUiRefresh();
+        }
         ApplyTheme();
         SyncLanguageSelection();
         Visible = true;
         _mapCanvas.QueueRedraw();
+    }
+
+    private void FlushDeferredUiRefresh()
+    {
+        _uiRefreshPendingWhileHidden = false;
+        if (_briefing is not null)
+        {
+            _mapModel.UpdateState(_briefing, _frontline, _objectives, _latestCatalog);
+            if (string.IsNullOrEmpty(_selectedCoalition) || !HasCoalition(_selectedCoalition))
+                _selectedCoalition = _briefing.Coalitions.Count > 0 ? _briefing.Coalitions[0].Id : "allies";
+            EnsureValidSelectedAirfield();
+        }
+        if (_logistics is not null)
+        {
+            _mapModel.UpdateLogistics(_logistics);
+        }
+        RefreshHeader();
+        RefreshSortieTab();
+        RefreshWeatherTab();
+        RefreshObjectivesTab();
+        RefreshRosterTab();
+        RefreshLogbookTab();
+        RefreshCampaignHeaderStrip();
+        RefreshSelectedAirfieldLogisticsCard();
+        RefreshMapSelection();
+        RefreshFlyButtonState();
     }
 
     public void Close() => Visible = false;
@@ -149,7 +181,22 @@ public sealed partial class ReadyRoomPanel : CanvasLayer
         Build();
         bool opChanged = _briefing is null || !string.Equals(_briefing.OperationId, briefing.OperationId, StringComparison.Ordinal);
         _briefing = briefing;
+        _latestCatalog = airfieldCatalog;
         _localElapsedOffsetS = 0.0;
+
+        if (!Visible)
+        {
+            if (opChanged)
+            {
+                _mapModel.UpdateState(_briefing, _frontline, _objectives, airfieldCatalog);
+                if (string.IsNullOrEmpty(_selectedCoalition) || !HasCoalition(_selectedCoalition))
+                    _selectedCoalition = briefing.Coalitions.Count > 0 ? briefing.Coalitions[0].Id : "allies";
+                EnsureValidSelectedAirfield();
+            }
+            _uiRefreshPendingWhileHidden = true;
+            return;
+        }
+
         _mapModel.UpdateState(_briefing, _frontline, _objectives, airfieldCatalog);
 
         if (opChanged || string.IsNullOrEmpty(_selectedCoalition) || !HasCoalition(_selectedCoalition))
@@ -170,6 +217,11 @@ public sealed partial class ReadyRoomPanel : CanvasLayer
     {
         Build();
         _frontline = frontline;
+        if (!Visible)
+        {
+            _uiRefreshPendingWhileHidden = true;
+            return;
+        }
         _mapModel.UpdateFrontline(frontline);
         _mapCanvas.QueueRedraw();
     }
@@ -178,6 +230,11 @@ public sealed partial class ReadyRoomPanel : CanvasLayer
     {
         Build();
         _objectives = objectives;
+        if (!Visible)
+        {
+            _uiRefreshPendingWhileHidden = true;
+            return;
+        }
         _mapModel.UpdateObjectives(objectives);
         RefreshTicketBars();
         RefreshObjectivesTab();
@@ -189,6 +246,11 @@ public sealed partial class ReadyRoomPanel : CanvasLayer
         Build();
         _roster = roster;
         _localPeerId = localPeerId;
+        if (!Visible)
+        {
+            _uiRefreshPendingWhileHidden = true;
+            return;
+        }
         RefreshRosterTab();
     }
 
@@ -196,6 +258,11 @@ public sealed partial class ReadyRoomPanel : CanvasLayer
     {
         Build();
         _logbook = snapshot;
+        if (!Visible)
+        {
+            _uiRefreshPendingWhileHidden = true;
+            return;
+        }
         RefreshLogbookTab();
     }
 
@@ -203,6 +270,11 @@ public sealed partial class ReadyRoomPanel : CanvasLayer
     {
         Build();
         _weatherPreset = preset;
+        if (!Visible)
+        {
+            _uiRefreshPendingWhileHidden = true;
+            return;
+        }
         RefreshWeatherTab();
     }
 

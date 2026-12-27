@@ -126,6 +126,7 @@ public sealed class TrainConsistSim
     private readonly GroundVehicleCatalog _catalog;
     private readonly RailNetworkGraph _graph;
     private readonly TrainConsist[] _consists;
+    private readonly System.Collections.Generic.Dictionary<ulong, int> _indexById;
     private readonly VehicleHazardEvent[] _hazardEvents = new VehicleHazardEvent[MaxEvents];
     private readonly BoilerRuptureEvent[] _boilerEvents = new BoilerRuptureEvent[MaxEvents];
     private int _consistCount;
@@ -140,6 +141,7 @@ public sealed class TrainConsistSim
         _catalog = catalog;
         _graph = graph;
         _consists = new TrainConsist[maxConsists];
+        _indexById = new System.Collections.Generic.Dictionary<ulong, int>(maxConsists * 2);
     }
 
     public int Count => _consistCount;
@@ -193,11 +195,39 @@ public sealed class TrainConsistSim
 
     public int FindConsistIndex(ulong entityId)
     {
+        if (_indexById.TryGetValue(entityId, out int cached)
+            && (uint)cached < (uint)_consistCount
+            && (_consists[cached].ActorId == entityId || _consists[cached].ConsistId == entityId))
+        {
+            return cached;
+        }
+
         for (int i = 0; i < _consistCount; i++)
         {
-            if (_consists[i].ActorId == entityId || _consists[i].ConsistId == entityId) return i;
+            if (_consists[i].ActorId == entityId || _consists[i].ConsistId == entityId)
+            {
+                _indexById[entityId] = i;
+                return i;
+            }
         }
         return -1;
+    }
+
+    public void SetConsistActorId(int index, ulong actorId)
+    {
+        if ((uint)index >= (uint)_consistCount)
+        {
+            return;
+        }
+
+        ulong oldActor = _consists[index].ActorId;
+        if (oldActor != actorId && oldActor != _consists[index].ConsistId)
+        {
+            _indexById.Remove(oldActor);
+        }
+
+        _consists[index].ActorId = actorId;
+        _indexById[actorId] = index;
     }
 
     public bool RemoveConsist(ulong entityId)
@@ -232,10 +262,15 @@ public sealed class TrainConsistSim
             throw new ArgumentOutOfRangeException(nameof(index));
         }
 
+        _indexById.Remove(_consists[index].ActorId);
+        _indexById.Remove(_consists[index].ConsistId);
+
         int last = --_consistCount;
         for (int i = index; i < last; i++)
         {
             _consists[i] = _consists[i + 1];
+            _indexById[_consists[i].ActorId] = i;
+            _indexById[_consists[i].ConsistId] = i;
         }
 
         _consists[last] = null!;
@@ -248,6 +283,7 @@ public sealed class TrainConsistSim
             _consists[i] = null!;
         }
 
+        _indexById.Clear();
         _consistCount = 0;
         _hazardEventCount = 0;
         _boilerEventCount = 0;
@@ -352,6 +388,8 @@ public sealed class TrainConsistSim
         consist.StepPeriodSubTicks = 0;
         int idx = _consistCount++;
         _consists[idx] = consist;
+        _indexById[consist.ConsistId] = idx;
+        _indexById[consist.ActorId] = idx;
         return idx;
     }
 

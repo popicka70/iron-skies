@@ -26,6 +26,8 @@ public sealed partial class MultiplayerMain : Node3D
     private bool _clientOnlineOpsEventsWired;
     private bool _fullRosterExpanded;
     private string _activeOnlineOperationId = string.Empty;
+    private string _cachedBriefingCatalogDate = string.Empty;
+    private AirfieldCatalog? _cachedBriefingCatalog;
     private string _playerVisualAircraftId = string.Empty;
     private string? _readyRoomShotPath;
     private bool _readyRoomShotInitialized;
@@ -103,7 +105,7 @@ public sealed partial class MultiplayerMain : Node3D
         BuildGlobeAirfieldStreamer(Airfield.LoadProfileLibrary(), resolvedAirfields);
         if (_localSim is not null)
         {
-            _airfields?.SetFocus(_localSim.State.Position.X, _localSim.State.Position.Y, immediate: true, immediateRadius: 6000.0);
+            _airfields?.SetFocus(_localSim.State.Position.X, _localSim.State.Position.Y, immediate: false);
         }
     }
 
@@ -346,6 +348,7 @@ public sealed partial class MultiplayerMain : Node3D
         _snapshotHistory.Clear();
         _lastSnapshotTick = 0;
         _pendingSnapshotPacket = null;
+        ResetLocalPredictionState();
         _mpCrewConfiguredSim = null;
         _mpBombingConfiguredSim = null;
         _mpKneeboardOpen = false;
@@ -409,6 +412,7 @@ public sealed partial class MultiplayerMain : Node3D
         _snapshotHistory.Clear();
         _lastSnapshotTick = 0;
         _pendingSnapshotPacket = null;
+        ResetLocalPredictionState();
         _mpCrewConfiguredSim = null;
         _mpBombingConfiguredSim = null;
         _mpKneeboardOpen = false;
@@ -622,14 +626,21 @@ public sealed partial class MultiplayerMain : Node3D
         _mpKneeboardPanel.SyncFrom(in snapshot, GameSettings.HudScale, GetViewport().GetVisibleRect().Size, bottomReserve);
     }
 
-    private static AirfieldCatalog ResolveCatalogForDate(string missionDateIso)
+    private AirfieldCatalog ResolveCatalogForDate(string missionDateIso)
     {
-        if (MissionDate.TryParse(missionDateIso, out MissionDate parsed))
+        if (!string.IsNullOrEmpty(missionDateIso)
+            && string.Equals(_cachedBriefingCatalogDate, missionDateIso, StringComparison.Ordinal)
+            && _cachedBriefingCatalog is not null)
         {
-            return Airfield.LoadCatalog().FilterForDate(parsed);
+            return _cachedBriefingCatalog;
         }
 
-        return Airfield.RegisteredCatalog;
+        AirfieldCatalog resolved = MissionDate.TryParse(missionDateIso, out MissionDate parsed)
+            ? Airfield.LoadCatalog().FilterForDate(parsed)
+            : Airfield.RegisteredCatalog;
+        _cachedBriefingCatalogDate = missionDateIso;
+        _cachedBriefingCatalog = resolved;
+        return resolved;
     }
 
     private void TickReadyRoomShotCapture()

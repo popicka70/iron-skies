@@ -114,6 +114,8 @@ public sealed class OnlineAiScaler
     public const int HighPopHumanMax = 64;
     public const double TargetTickBudgetMs = 12.0;
     public const double SoftThrottleTickMs = 10.0;
+    public const double HardOverloadTickMs = 22.0;
+    public const double SevereOverloadTickMs = 28.0;
     public const int MaxWaypointsPerPlan = 4;
 
     private struct AirfieldCacheEntry
@@ -226,13 +228,26 @@ public sealed class OnlineAiScaler
 
     /// <summary>
     /// Overload applying tick-pressure shedding when <paramref name="serverTickMs"/> approaches
-    /// the 12 ms server tick target, trimming CAP fighters first while preserving mission raids (0 B).
+    /// the 12 ms server tick target, trimming CAP fighters first while preserving mission raids,
+    /// and aggressively shedding non-CAP flights above <see cref="HardOverloadTickMs"/> (22 ms)
+    /// so the server tick never sustains &gt; 33.33 ms (ADR-0066 Pillar 1, 0 B).
     /// </summary>
     public static OnlineAiBudget ComputeBudget(int humanPlayers, double serverTickMs)
     {
         OnlineAiBudget baseBudget = ComputeBudget(humanPlayers);
         if (!double.IsFinite(serverTickMs) || serverTickMs <= SoftThrottleTickMs || baseBudget.TotalCombatCap == 0)
             return baseBudget;
+
+        if (serverTickMs > HardOverloadTickMs)
+        {
+            int hardBombers = serverTickMs > SevereOverloadTickMs
+                ? 0
+                : (baseBudget.MaxBomberRaidAircraft > 2 ? 2 : baseBudget.MaxBomberRaidAircraft);
+            int hardRecon = serverTickMs > SevereOverloadTickMs
+                ? 0
+                : (baseBudget.MaxReconAircraft > 1 ? 1 : baseBudget.MaxReconAircraft);
+            return new OnlineAiBudget(0, hardBombers, 0, hardRecon, hardBombers + hardRecon);
+        }
 
         double overload = DeterministicMath.Clamp(
             (serverTickMs - SoftThrottleTickMs) / (TargetTickBudgetMs - SoftThrottleTickMs), 0.0, 1.0);

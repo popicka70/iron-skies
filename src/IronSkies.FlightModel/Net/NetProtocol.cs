@@ -95,7 +95,7 @@ public sealed partial class NetPlayerState
 }
 
 /// <summary>A server snapshot of every aircraft.</summary>
-public sealed class NetSnapshot
+public sealed partial class NetSnapshot
 {
     public uint Tick;
     public byte SelfId;

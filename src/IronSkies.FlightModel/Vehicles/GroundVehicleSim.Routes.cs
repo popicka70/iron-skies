@@ -80,23 +80,51 @@ public sealed partial class GroundVehicleSim
             _vehicles[i] = default;
         }
 
+        _indexById.Clear();
         _vehicleCount = 0;
         _hazardEventCount = 0;
         _subTickCounter = 0;
     }
 
-    /// <summary>Zero-allocation lookup by 64-bit <see cref="GroundVehicleInstance.ActorId"/>.</summary>
+    /// <summary>Zero-allocation O(1) lookup by 64-bit <see cref="GroundVehicleInstance.ActorId"/> or <see cref="GroundVehicleInstance.EntityId"/>.</summary>
     public int FindVehicleIndex(ulong actorOrEntityId)
     {
+        if (_indexById.TryGetValue(actorOrEntityId, out int cached)
+            && (uint)cached < (uint)_vehicleCount
+            && _vehicles[cached].Active
+            && (_vehicles[cached].ActorId == actorOrEntityId || _vehicles[cached].EntityId == actorOrEntityId))
+        {
+            return cached;
+        }
+
         for (int i = 0; i < _vehicleCount; i++)
         {
             if (_vehicles[i].Active && (_vehicles[i].ActorId == actorOrEntityId || _vehicles[i].EntityId == actorOrEntityId))
             {
+                _indexById[actorOrEntityId] = i;
                 return i;
             }
         }
 
         return -1;
+    }
+
+    /// <summary>Updates a vehicle's 64-bit actor ID and refreshes the O(1) lookup index.</summary>
+    public void SetVehicleActorId(int index, ulong actorId)
+    {
+        if ((uint)index >= (uint)_vehicleCount)
+        {
+            return;
+        }
+
+        ulong oldActor = _vehicles[index].ActorId;
+        if (oldActor != actorId && oldActor != _vehicles[index].EntityId)
+        {
+            _indexById.Remove(oldActor);
+        }
+
+        _vehicles[index].ActorId = actorId;
+        _indexById[actorId] = index;
     }
 
     /// <summary>Removes a vehicle by <paramref name="entityId"/> and remaps convoy leader links.</summary>
@@ -108,10 +136,15 @@ public sealed partial class GroundVehicleSim
             return false;
         }
 
+        _indexById.Remove(_vehicles[idx].ActorId);
+        _indexById.Remove(_vehicles[idx].EntityId);
+
         int last = --_vehicleCount;
         for (int i = idx; i < last; i++)
         {
             _vehicles[i] = _vehicles[i + 1];
+            _indexById[_vehicles[i].ActorId] = i;
+            _indexById[_vehicles[i].EntityId] = i;
         }
 
         _vehicles[last] = default;
@@ -295,6 +328,8 @@ public sealed partial class GroundVehicleSim
             HasStepped = true,
         };
 
+        _indexById[entityId] = idx;
+        _indexById[unchecked((uint)entityId)] = idx;
         _ = water;
         return idx;
     }

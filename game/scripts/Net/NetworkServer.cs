@@ -315,39 +315,42 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
         TickOnlineOps(delta);
 
         double now = Time.GetTicksMsec() / 1000.0;
-        var rejected = new List<long>();
+        _rejectedPeersScratch.Clear();
         foreach ((long peerId, double at) in _disconnectAt)
         {
             if (now >= at)
             {
-                rejected.Add(peerId);
+                _rejectedPeersScratch.Add(peerId);
             }
         }
 
-        foreach (long peerId in rejected)
+        for (int i = 0; i < _rejectedPeersScratch.Count; i++)
         {
+            long peerId = _rejectedPeersScratch[i];
             _disconnectAt.Remove(peerId);
             _multiplayer.DisconnectPeer((int)peerId);
         }
 
-        var expired = new List<long>();
+        _expiredPeersScratch.Clear();
         foreach ((long peerId, PendingPeer pending) in _pending)
         {
             pending.Seconds += delta;
             if (pending.Seconds > 10.0)
             {
-                expired.Add(peerId);
+                _expiredPeersScratch.Add(peerId);
             }
         }
 
-        foreach (long peerId in expired)
+        for (int i = 0; i < _expiredPeersScratch.Count; i++)
         {
+            long peerId = _expiredPeersScratch[i];
             _pending.Remove(peerId);
             if (!OnOidcPendingTimeout(peerId)) _multiplayer.DisconnectPeer((int)peerId);
         }
 
         if (_players.Count == 0)
         {
+            ResetIdleOnlineAiTickEma();
             return;
         }
 
@@ -574,10 +577,10 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
         byte aircraftType = (byte)System.Math.Clamp(
             (int)requestedType, 0, _definitions.Length - 1);
         AircraftDefinition definition = _definitions[aircraftType];
-        GlobeNetworkGround? globeGround = GlobeGroundFactory?.Invoke();
+        GlobeNetworkGround? globeGround = GetOrCreateSharedGlobeGround();
         AircraftState spawn = SpawnState(playerId, definition, globeGround?.Surface ?? _map);
         GlobeFlight? flight = globeGround is null ? null
-            : new GlobeFlight(GlobeOrigin!, globeGround.Surface, spawn, definition, airborne: true);
+            : new GlobeFlight(GlobeOrigin!, globeGround.AirborneSurface, spawn, definition, airborne: true);
         ulong aircraftSeed = WeatherSeed.DeriveAircraftSeed(_weatherSeed, playerId);
         LoadoutDefinition? loadout = StoreCatalog.Find(definition.Id, _loadoutName);
         var sim = new AircraftSimulator(
@@ -977,7 +980,7 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
             double control = 0.0;
             double fuel = 0.0;
             int engineCount = victim.Definition.EngineCount;
-            double[] engineByEngine = engineCount > 1 ? new double[engineCount] : Array.Empty<double>();
+            double[] engineByEngine = BorrowHumanEngineDamageScratch(engineCount);
             foreach (ServerPlayer attacker in _players.Values)
             {
                 if (attacker.Id == victim.Id)
@@ -1006,21 +1009,7 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
             }
         }
 
-        if (_structureObstacles is { } obstacleField)
-        {
-            foreach (ServerPlayer player in _players.Values)
-            {
-                if (player.Globe is { } globe && _globeEcefObstacles is { } ecefObstacles)
-                {
-                    ecefObstacles.Prewarm(globe.PositionEcef, 1000.0);
-                }
-                else
-                {
-                    obstacleField.Prewarm(player.Sim.State.Position.X,
-                        player.Sim.State.Position.Y, 1000.0);
-                }
-            }
-        }
+        QueueServerObstaclesAsync();
 
         for (int step = 0; step < SimStepsPerTick; step++)
         {
@@ -1058,7 +1047,7 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
                         target.Orientation = victim.Sim.State.Orientation;
                 }
 
-                ApplyWeather(player.Sim, player.GlobeGround?.Surface ?? _map, player.Globe);
+                ApplyWeather(player.Sim, player.GlobeGround?.AirborneSurface ?? _map, player.Globe);
                 double healthBeforeStep = player.Sim.Health;
                 if (player.Globe is { } flight)
                     flight.Step(player.Sim, player.Controls, 1.0 / 240.0);
@@ -1184,7 +1173,8 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
         IGroundSurface ground = player.GlobeGround?.Surface ?? _map;
         AircraftState spawn = SpawnState(player.Id, player.Definition, ground);
         if (player.Globe is not null)
-            player.Globe = new GlobeFlight(GlobeOrigin!, ground, spawn, player.Definition, airborne: true);
+            player.Globe = new GlobeFlight(
+                GlobeOrigin!, player.GlobeGround!.AirborneSurface, spawn, player.Definition, airborne: true);
         LoadoutDefinition? loadout = StoreCatalog.Find(
             player.Definition.Id, _loadoutName);
         var newSim = new AircraftSimulator(
@@ -1338,28 +1328,6 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
         return state;
     }
 
-    private NetGlobeEntity[] GlobeEntities(Vec3 anchor)
-    {
-        var entities = new List<NetGlobeEntity>();
-        void Add(ServerPlayer player, NetGlobeEntityKind kind, Vec3 position, Vec3 velocity)
-        {
-            if (entities.Count < GlobeNetProtocol.MaxEntities
-                && (position - anchor).LengthSquared <= RelevanceMeters * RelevanceMeters)
-                entities.Add(new(kind, player.Id, position, velocity));
-        }
-        // Replicate long-lived released stores only; fixed-gun firing travels at 0 B/s via
-        // NetPlayerState.WeaponsFiring and defensive turret fire uses TypeGunnerFire (Spec 0093).
-        foreach (ServerPlayer player in _players.Values)
-        {
-            StoreSystem stores = player.Sim.Stores;
-            int count = stores.FallingCount;
-            for (int i = 0; i < count; i++)
-                Add(player, NetGlobeEntityKind.Store, stores.FallingPositionAt(i), stores.FallingVelocityAt(i));
-        }
-        AppendOnlineAiGlobeEntities(anchor, entities);
-        return entities.ToArray();
-    }
-
     private void SendDestructionPacket(long peerId, byte[] packet)
     {
         _multiplayer.SendBytes(
@@ -1420,8 +1388,8 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
         {
             Vec3 pos = player.Sim.State.Position;
             Vec3 vel = player.Sim.State.VelocityEnu;
-            IGroundSurface surface = player.GlobeGround?.Surface ?? _map;
-            double agl = System.Math.Max(0.0, pos.Z - surface.HeightAt(pos.X, pos.Y));
+            IGroundSurface surface = player.GlobeGround?.AirborneSurface ?? _map;
+            double agl = ComputeServerAglMeters(pos, surface, player.Globe);
             _destructionScheduler.UpdatePeerPose(peerId, pos.X, pos.Y, agl, vel.X, vel.Y);
         }
 
@@ -1484,6 +1452,10 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
                 Anchor = recipient.Globe is { } flight
                     ? GlobeNetProtocol.QuantizePosition(flight.PositionEcef) : recipient.Sim.State.Position,
                 Players = states,
+                AckInputSequence = recipient.LastSequence,
+                HasHighPrecisionSelfPose = true,
+                SelfExactPosition = recipient.Globe?.PositionEcef ?? recipient.Sim.State.Position,
+                SelfExactAngularVelocity = recipient.Sim.State.AngularVelocityBody,
             };
 
             // Acknowledge-based delta: the client tells us the newest snapshot it has.
@@ -1494,10 +1466,10 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
                 && _tick % 30 != 0
                 && recipient.History.TryGetValue(recipient.LastAckTick, out baseline);
             byte[] data = IsGlobe
-                ? GlobeNetProtocol.Encode(snapshot, baseline, GlobeEntities(snapshot.Anchor))
+                ? GlobeNetProtocol.Encode(snapshot, baseline, CollectGlobeEntitiesZeroAlloc(snapshot.Anchor))
                 : hasBaseline
-                ? NetProtocol.EncodeSnapshotDelta(snapshot, baseline!)
-                : NetProtocol.EncodeSnapshot(snapshot);
+                ? NetProtocol.EncodeSnapshotDeltaWithReconciliation(snapshot, baseline!)
+                : NetProtocol.EncodeSnapshotWithReconciliation(snapshot);
 
             _multiplayer.SendBytes(
                 data, (int)peerId, MultiplayerPeer.TransferModeEnum.Unreliable, 1);

@@ -1,16 +1,21 @@
 using System;
+using System.Threading;
 using Godot;
 using IronSkies.FlightModel.Aircraft;
+using IronSkies.FlightModel.Math;
 using IronSkies.FlightModel.World;
 using FileAccess = Godot.FileAccess;
 
 namespace IronSkies.Game.World;
 
 /// <summary>
-/// Camera-centered, zero-allocation GPU-instanced low-altitude ground clutter ring
-/// (&lt; 260 m AGL, Spec 0044 B1-W4). Scatters biome-routed grass tufts, scrub,
-/// bushes, and rocks inside a 205 m radius snapped to a 16 m world grid. Hidden and
-/// 0.0 ms CPU/GPU overhead above 260 m AGL.
+/// Camera-centered, zero-stall GPU-instanced low-altitude ground clutter ring
+/// (&lt; 270 m AGL, Spec 0044 B1-W4 / Spec 0135 / ADR-0066 Pillar 3).
+/// Preserves full <c>MaxGrass = 14,000</c> density and graded airfield verge grass while
+/// caching 16 m cell slices, using O(1) <see cref="AirfieldSpatialIndex"/> hard-surface
+/// culling, per-cell corner slope/tangent evaluation, background worker generation into
+/// double-buffered staging arrays, and cached-RID <see cref="RenderingServer.MultimeshSetBuffer"/>
+/// commits (&lt;= 1.0 ms main-thread p99).
 /// </summary>
 public sealed partial class GroundClutterRing : Node3D
 {
@@ -18,12 +23,29 @@ public sealed partial class GroundClutterRing : Node3D
     private const int MaxRocks = 600;
     private const int Stride = 16; // Transform3D (12) + CustomData (4)
 
+    private static readonly Aabb SharedRingAabb = new(
+        new Vector3(-260.0f, -650.0f, -260.0f),
+        new Vector3(520.0f, 1300.0f, 520.0f));
+
     private static readonly StringName ParamWindDir = "wind_dir";
     private static readonly StringName ParamWindStrength = "wind_strength";
     private static readonly StringName ParamWindTime = "wind_time";
     private static readonly StringName ParamAglFade = "agl_fade";
     private static readonly StringName ParamNightGain = "night_gain";
     private static readonly StringName ParamSunSss = "sun_sss_strength";
+
+    private sealed class ClutterBuildJob(GroundClutterRing owner) : IThreadPoolWorkItem
+    {
+        public int CenterGx;
+        public int CenterGy;
+        public double FocusE;
+        public double FocusN;
+        public int CacheRevision;
+        public int WriteBufferIdx;
+        public AirfieldSpatialIndex AirfieldIndex = null!;
+
+        public void Execute() => owner.ExecuteBuildJob(this);
+    }
 
     private ITerrainSource _map = null!;
     private IGroundSurface? _gradedGround;
@@ -36,25 +58,89 @@ public sealed partial class GroundClutterRing : Node3D
 
     private MultiMesh? _grassMultiMesh;
     private MultiMeshInstance3D? _grassNode;
+    private Rid _grassMmRid;
+    private int _grassVisibleCount;
     private MultiMesh? _rockMultiMesh;
     private MultiMeshInstance3D? _rockNode;
+    private Rid _rockMmRid;
+    private int _rockVisibleCount;
     private ShaderMaterial? _grassMaterial;
     private ShaderMaterial? _rockMaterial;
-    private readonly float[] _grassBuffer = new float[MaxGrass * Stride];
-    private readonly float[] _rockBuffer = new float[MaxRocks * Stride];
+
+    private readonly float[][] _grassBuffers = [new float[MaxGrass * Stride], new float[MaxGrass * Stride]];
+    private readonly float[][] _rockBuffers = [new float[MaxRocks * Stride], new float[MaxRocks * Stride]];
+    private readonly GroundClutterCellCache _cellCache = new();
+    private readonly StructureStreamer.RoadsideExclusionSnapshot _roadsideSnapshot = new();
+    private ClutterBuildJob _buildJob = null!;
+
+    private int _frontBufferIdx;
+    private int _workerBusy;
+    private int _completedReady;
+    private int _completedBufferIdx;
+    private int _completedGrassCount;
+    private int _completedRockCount;
+    private double _completedFocusE;
+    private double _completedFocusN;
+    private bool _disposed;
 
     private bool _enabled;
     private bool _hasCell;
     private int _lastCellX;
     private int _lastCellY;
+    private bool _hasPendingRequest;
+    private int _desiredGx;
+    private int _desiredGy;
+    private double _desiredFocusE;
+    private double _desiredFocusN;
+    private int _cacheRevision = 1;
+    private int _lastStructureRoadsideRev = -1;
+    private int _snapshotRoadsideRev = -1;
+    private AirfieldSpatialIndex? _lastAirfieldIndex;
+
     private float _lastAglFade = -1.0f;
     private double _windTime;
+    private double _windSpeedMs;
     private float _lastSss = float.NaN;
     private float _lastNightGain = float.NaN;
     private Vector2 _lastWindDir;
     private float _lastWindStrength = float.NaN;
+    private readonly float[] _mainThreadSamplesMs = new float[512];
+    private int _mainThreadSampleWrite;
+    private int _mainThreadSampleCount;
+    private int _workerCommitCount;
+    private double _maxMainThreadMs;
 
     public bool Enabled => _enabled;
+    public int WorkerCommitCount => _workerCommitCount;
+    public int GrassVisibleCount => _grassVisibleCount;
+    public int RockVisibleCount => _rockVisibleCount;
+
+    public void GetMainThreadTimingSummary(out int commits, out double p50Ms, out double p99Ms, out double maxMs)
+    {
+        commits = _workerCommitCount;
+        maxMs = _maxMainThreadMs;
+        int n = _mainThreadSampleCount;
+        if (n == 0)
+        {
+            p50Ms = 0.0;
+            p99Ms = 0.0;
+            return;
+        }
+
+        float[] copy = new float[n];
+        Array.Copy(_mainThreadSamplesMs, 0, copy, 0, n);
+        Array.Sort(copy);
+        p50Ms = copy[n / 2];
+        p99Ms = copy[Math.Min(n - 1, (int)(n * 0.99))];
+    }
+
+    private void RecordMainThreadMs(double ms)
+    {
+        if (ms > _maxMainThreadMs) _maxMainThreadMs = ms;
+        _mainThreadSamplesMs[_mainThreadSampleWrite] = (float)ms;
+        _mainThreadSampleWrite = (_mainThreadSampleWrite + 1) % _mainThreadSamplesMs.Length;
+        if (_mainThreadSampleCount < _mainThreadSamplesMs.Length) _mainThreadSampleCount++;
+    }
 
     internal void Build(
         ITerrainSource map,
@@ -75,6 +161,7 @@ public sealed partial class GroundClutterRing : Node3D
         _structures = structures;
         _forests = forests;
         _globe = globe;
+        _buildJob = new ClutterBuildJob(this);
         _enabled = enabled && DisplayServer.GetName() != "headless";
         if (!_enabled)
         {
@@ -107,11 +194,14 @@ public sealed partial class GroundClutterRing : Node3D
             Mesh = grassMesh,
             InstanceCount = MaxGrass,
             VisibleInstanceCount = 0,
+            CustomAabb = SharedRingAabb,
         };
+        _grassMmRid = _grassMultiMesh.GetRid();
         _grassNode = new MultiMeshInstance3D
         {
             Name = "ClutterGrass",
             Multimesh = _grassMultiMesh,
+            CustomAabb = SharedRingAabb,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
             GIMode = GeometryInstance3D.GIModeEnum.Disabled,
             Visible = false,
@@ -126,11 +216,14 @@ public sealed partial class GroundClutterRing : Node3D
             Mesh = rockMesh,
             InstanceCount = MaxRocks,
             VisibleInstanceCount = 0,
+            CustomAabb = SharedRingAabb,
         };
+        _rockMmRid = _rockMultiMesh.GetRid();
         _rockNode = new MultiMeshInstance3D
         {
             Name = "ClutterRocks",
             Multimesh = _rockMultiMesh,
+            CustomAabb = SharedRingAabb,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
             GIMode = GeometryInstance3D.GIModeEnum.Disabled,
             Visible = false,
@@ -141,7 +234,25 @@ public sealed partial class GroundClutterRing : Node3D
         SetProcess(false);
     }
 
-    public override void _Process(double delta) => TickWind(delta);
+    public override void _ExitTree()
+    {
+        Volatile.Write(ref _disposed, true);
+    }
+
+    public override void _Process(double delta)
+    {
+        TickWind(delta);
+        long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
+        bool committed = CommitCompletedWorkerBuild();
+        if (_hasPendingRequest && Volatile.Read(ref _workerBusy) == 0)
+        {
+            TryDispatchBuildWorker();
+        }
+        if (committed)
+        {
+            RecordMainThreadMs(System.Diagnostics.Stopwatch.GetElapsedTime(t0).TotalMilliseconds);
+        }
+    }
 
     public void SetLighting(float sunElevationDeg)
     {
@@ -150,7 +261,6 @@ public sealed partial class GroundClutterRing : Node3D
             return;
         }
 
-        // Smooth twilight dim matching forest night_gain curve without System.MathF drift.
         float t = Math.Clamp((sunElevationDeg + 6.0f) / 14.0f, 0.0f, 1.0f);
         float nightGain = 0.06f + 0.94f * (t * t * (3.0f - 2.0f * t));
         if (MathF.Abs(nightGain - _lastNightGain) < 1e-3f)
@@ -162,8 +272,6 @@ public sealed partial class GroundClutterRing : Node3D
         _grassMaterial?.SetShaderParameter(ParamNightGain, nightGain);
         _rockMaterial?.SetShaderParameter(ParamNightGain, nightGain);
     }
-
-    private double _windSpeedMs;
 
     public void SetWindParams(double speedMs, double fromDeg)
     {
@@ -206,8 +314,7 @@ public sealed partial class GroundClutterRing : Node3D
             return;
         }
 
-        if (!force
-            && MathF.Abs(sssScale - _lastSss) < 1e-4f)
+        if (!force && MathF.Abs(sssScale - _lastSss) < 1e-4f)
         {
             return;
         }
@@ -223,6 +330,9 @@ public sealed partial class GroundClutterRing : Node3D
             return;
         }
 
+        long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
+        CommitCompletedWorkerBuild();
+
         double ground = _map.HeightAt(east, north);
         double agl = Math.Max(0.0, altitudeMslM - ground);
         float fade = (float)GroundClutterModel.ComputeAglFade(agl);
@@ -236,6 +346,7 @@ public sealed partial class GroundClutterRing : Node3D
                 SetProcess(false);
             }
             _lastAglFade = 0.0f;
+            RecordMainThreadMs(System.Diagnostics.Stopwatch.GetElapsedTime(t0).TotalMilliseconds);
             return;
         }
 
@@ -243,6 +354,8 @@ public sealed partial class GroundClutterRing : Node3D
         {
             Visible = true;
             SetProcess(true);
+            if (_grassVisibleCount > 0) _grassNode.Visible = true;
+            if (_rockVisibleCount > 0) _rockNode.Visible = true;
         }
         if (MathF.Abs(fade - _lastAglFade) > 0.01f)
         {
@@ -251,33 +364,214 @@ public sealed partial class GroundClutterRing : Node3D
             _rockMaterial?.SetShaderParameter(ParamAglFade, fade);
         }
 
+        int roadsideRev = _structures is { IsEnabled: true } ? _structures.RoadsideRevision : 0;
+        AirfieldSpatialIndex currentAfIndex = Airfield.RegisteredSpatialIndex;
+        bool inputsChanged = false;
+        if (roadsideRev != _lastStructureRoadsideRev || !ReferenceEquals(currentAfIndex, _lastAirfieldIndex))
+        {
+            _lastStructureRoadsideRev = roadsideRev;
+            _lastAirfieldIndex = currentAfIndex;
+            _cacheRevision++;
+            inputsChanged = true;
+        }
+
         int gx = GroundClutterModel.CellIndex(east);
         int gy = GroundClutterModel.CellIndex(north);
-        if (_hasCell && gx == _lastCellX && gy == _lastCellY)
+        if (_hasCell && gx == _lastCellX && gy == _lastCellY && !inputsChanged)
         {
+            if (_hasPendingRequest && Volatile.Read(ref _workerBusy) == 0)
+            {
+                TryDispatchBuildWorker();
+            }
+            RecordMainThreadMs(System.Diagnostics.Stopwatch.GetElapsedTime(t0).TotalMilliseconds);
             return;
         }
 
         _hasCell = true;
         _lastCellX = gx;
         _lastCellY = gy;
-        RebuildGrid(gx, gy, east, north);
+        _desiredGx = gx;
+        _desiredGy = gy;
+        _desiredFocusE = east;
+        _desiredFocusN = north;
+        _hasPendingRequest = true;
+        TryDispatchBuildWorker();
+        RecordMainThreadMs(System.Diagnostics.Stopwatch.GetElapsedTime(t0).TotalMilliseconds);
     }
 
-    private void RebuildGrid(int centerGx, int centerGy, double focusE, double focusN)
+    private void TryDispatchBuildWorker()
     {
-        GlobeGeodesy.Frame? anchor = _globe?.UnitAt(focusE, focusN).Basis;
+        if (!_hasPendingRequest || Volatile.Read(ref _disposed))
+        {
+            return;
+        }
+
+        if (Interlocked.CompareExchange(ref _workerBusy, 1, 0) != 0)
+        {
+            return;
+        }
+
+        _hasPendingRequest = false;
+        if (_structures is { IsEnabled: true } structures && _snapshotRoadsideRev != structures.RoadsideRevision)
+        {
+            structures.CopyRoadsideExclusions(_roadsideSnapshot);
+            _snapshotRoadsideRev = structures.RoadsideRevision;
+        }
+
+        _buildJob.CenterGx = _desiredGx;
+        _buildJob.CenterGy = _desiredGy;
+        _buildJob.FocusE = _desiredFocusE;
+        _buildJob.FocusN = _desiredFocusN;
+        _buildJob.CacheRevision = _cacheRevision;
+        _buildJob.WriteBufferIdx = 1 - _frontBufferIdx;
+        _buildJob.AirfieldIndex = _lastAirfieldIndex ?? Airfield.RegisteredSpatialIndex;
+        ThreadPool.UnsafeQueueUserWorkItem(_buildJob, preferLocal: false);
+    }
+
+    private bool CommitCompletedWorkerBuild()
+    {
+        if (Interlocked.Exchange(ref _completedReady, 0) == 0)
+        {
+            return false;
+        }
+
+        if (_grassNode is null || _rockNode is null || Volatile.Read(ref _disposed))
+        {
+            return false;
+        }
+
+        int bufIdx = _completedBufferIdx;
+        int grassCount = _completedGrassCount;
+        int rockCount = _completedRockCount;
+        double focusE = _completedFocusE;
+        double focusN = _completedFocusN;
+        _frontBufferIdx = bufIdx;
+        _workerCommitCount++;
+
         if (_globe is { } globe)
         {
-            if (_grassNode is not null) globe.Place(_grassNode, focusE, focusN, exactMesh: true);
-            if (_rockNode is not null) globe.Place(_rockNode, focusE, focusN, exactMesh: true);
+            globe.Place(_grassNode, focusE, focusN, exactMesh: true);
+            globe.Place(_rockNode, focusE, focusN, exactMesh: true);
         }
-        int grassCount = 0;
-        int rockCount = 0;
+        else
+        {
+            var flatOrigin = new Vector3((float)focusE, 0.0f, -(float)focusN);
+            _grassNode.Position = flatOrigin;
+            _rockNode.Position = flatOrigin;
+        }
+
+        if (grassCount > 0)
+        {
+            RenderingServer.MultimeshSetBuffer(_grassMmRid, _grassBuffers[bufIdx]);
+            if (grassCount != _grassVisibleCount)
+            {
+                RenderingServer.MultimeshSetVisibleInstances(_grassMmRid, grassCount);
+                _grassVisibleCount = grassCount;
+            }
+            if (Visible && !_grassNode.Visible)
+            {
+                _grassNode.Visible = true;
+            }
+        }
+        else
+        {
+            if (_grassVisibleCount != 0)
+            {
+                RenderingServer.MultimeshSetVisibleInstances(_grassMmRid, 0);
+                _grassVisibleCount = 0;
+            }
+            if (_grassNode.Visible)
+            {
+                _grassNode.Visible = false;
+            }
+        }
+
+        if (rockCount > 0)
+        {
+            RenderingServer.MultimeshSetBuffer(_rockMmRid, _rockBuffers[bufIdx]);
+            if (rockCount != _rockVisibleCount)
+            {
+                RenderingServer.MultimeshSetVisibleInstances(_rockMmRid, rockCount);
+                _rockVisibleCount = rockCount;
+            }
+            if (Visible && !_rockNode.Visible)
+            {
+                _rockNode.Visible = true;
+            }
+        }
+        else
+        {
+            if (_rockVisibleCount != 0)
+            {
+                RenderingServer.MultimeshSetVisibleInstances(_rockMmRid, 0);
+                _rockVisibleCount = 0;
+            }
+            if (_rockNode.Visible)
+            {
+                _rockNode.Visible = false;
+            }
+        }
+        return true;
+    }
+
+    private void ExecuteBuildJob(ClutterBuildJob job)
+    {
+        try
+        {
+            if (Volatile.Read(ref _disposed))
+            {
+                return;
+            }
+
+            float[] grassBuf = _grassBuffers[job.WriteBufferIdx];
+            float[] rockBuf = _rockBuffers[job.WriteBufferIdx];
+            BuildRingIntoBuffers(
+                job.CenterGx, job.CenterGy, job.FocusE, job.FocusN,
+                job.CacheRevision, job.AirfieldIndex,
+                grassBuf, rockBuf,
+                out int grassCount, out int rockCount);
+
+            if (!Volatile.Read(ref _disposed))
+            {
+                _completedBufferIdx = job.WriteBufferIdx;
+                _completedGrassCount = grassCount;
+                _completedRockCount = rockCount;
+                _completedFocusE = job.FocusE;
+                _completedFocusN = job.FocusN;
+                Volatile.Write(ref _completedReady, 1);
+            }
+        }
+        catch (Exception error)
+        {
+            GD.PushWarning($"[clutter] async rim build failed: {error.Message}");
+        }
+        finally
+        {
+            Volatile.Write(ref _workerBusy, 0);
+        }
+    }
+
+    private void BuildRingIntoBuffers(
+        int centerGx,
+        int centerGy,
+        double focusE,
+        double focusN,
+        int cacheRev,
+        AirfieldSpatialIndex afIndex,
+        float[] grassBuf,
+        float[] rockBuf,
+        out int grassCount,
+        out int rockCount)
+    {
+        GlobeGeodesy.Frame? anchor = _globe?.UnitAt(focusE, focusN).Basis;
+        grassCount = 0;
+        rockCount = 0;
 
         const double maxDistSq = GroundClutterModel.RingRadiusMeters * GroundClutterModel.RingRadiusMeters;
+        const double outerCellDistSq = (GroundClutterModel.RingRadiusMeters + 16.0) * (GroundClutterModel.RingRadiusMeters + 16.0);
         const int r = GroundClutterModel.GridRadiusCells;
         const double grid = GroundClutterModel.GridSizeMeters;
+        bool hasRoadside = _structures is { IsEnabled: true };
 
         for (int dy = -r; dy <= r; dy++)
         {
@@ -291,83 +585,83 @@ public sealed partial class GroundClutterRing : Node3D
                 double deCenter = cellCenterE - focusE;
                 double dnCenter = cellCenterN - focusN;
                 double centerDistSq = deCenter * deCenter + dnCenter * dnCenter;
-                if (centerDistSq > (GroundClutterModel.RingRadiusMeters + 16.0) * (GroundClutterModel.RingRadiusMeters + 16.0))
+                if (centerDistSq > outerCellDistSq)
                 {
                     continue;
                 }
 
-                bool cellInAirfieldClear = Airfield.IsInClearZone(cellCenterE, cellCenterN, 24.0);
-                double centerGround = _map.HeightAt(cellCenterE, cellCenterN);
-                if (IsWaterAt(cellCenterE, cellCenterN, centerGround))
+                if (!_cellCache.TryGetCell(gx, gy, cacheRev, out int slot))
+                {
+                    PopulateCellSlice(slot, gx, gy, cacheRev, cellCenterE, cellCenterN, afIndex, hasRoadside);
+                }
+
+                ref readonly CachedClutterCell cell = ref _cellCache.GetCellRef(slot);
+                if (cell.IsWaterCell || cell.ItemCount <= 0)
                 {
                     continue;
                 }
 
-                bool inForest = !cellInAirfieldClear
-                    && _forests is { Enabled: true }
-                    && _forests.CanopyHeightAt(cellCenterE, cellCenterN) > 1.0;
-                uint cellHash = GroundClutterModel.HashCell(gx, gy, 0x1944u);
-                int items = GroundClutterModel.ItemsPerCellForDistance(centerDistSq, inForest, cellInAirfieldClear);
+                int tierLimit = GroundClutterModel.ItemsPerCellForDistance(
+                    centerDistSq, cell.InForest, cell.InAirfieldClear);
+                ReadOnlySpan<CachedClutterItem> items = _cellCache.GetActiveItems(slot);
 
-                for (int k = 0; k < items; k++)
+                // Compute per-cell tangent basis in anchor space ONCE per cell (instead of per tuft).
+                bool isGlobe = anchor.HasValue;
+                Vector3 cellOriginInAnchor = Vector3.Zero;
+                Vector3 cellAxisEast = Vector3.Right;
+                Vector3 cellAxisUp = Vector3.Up;
+                Vector3 cellAxisNegNorth = Vector3.Back;
+                Basis cellAxes = Basis.Identity;
+                float flatCellOffsetE = (float)(cell.CellCenterE - focusE);
+                float flatCellOffsetN = (float)(cell.CellCenterN - focusN);
+
+                if (anchor is { } frame)
                 {
-                    uint itemHash = GroundClutterModel.HashCell(gx, gy, (uint)(k * 37 + 11));
-                    double ox = ((itemHash & 0xFFFu) / 4096.0) * grid;
-                    double oy = (((itemHash >> 12) & 0xFFFu) / 4096.0) * grid;
-                    double east = gx * grid + ox;
-                    double north = cellBaseN + oy;
+                    cellOriginInAnchor = SimBridge.ToGodot(frame.ToLocalVector(cell.GlobeSurfaceOrigin - frame.Origin));
+                    cellAxisEast = SimBridge.ToGodot(frame.ToLocalVector(cell.GlobeEast));
+                    cellAxisUp = SimBridge.ToGodot(frame.ToLocalVector(cell.GlobeUp));
+                    cellAxisNegNorth = SimBridge.ToGodot(frame.ToLocalVector(-cell.GlobeNorth));
+                    cellAxes = new Basis(cellAxisEast, cellAxisUp, cellAxisNegNorth);
+                }
 
-                    double de = east - focusE;
-                    double dn = north - focusN;
+                for (int i = 0; i < items.Length; i++)
+                {
+                    ref readonly CachedClutterItem item = ref items[i];
+                    if (item.ItemIndex >= tierLimit)
+                    {
+                        break;
+                    }
+
+                    double de = deCenter + item.OffsetEastM;
+                    double dn = dnCenter + item.OffsetNorthM;
                     if (de * de + dn * dn > maxDistSq)
                     {
                         continue;
                     }
 
-                    bool onAirfieldVerge = cellInAirfieldClear && Airfield.IsInClearZone(east, north, 16.0);
-                    if (onAirfieldVerge && IsOnAnyAirfieldHardSurface(east, north))
-                    {
-                        continue;
-                    }
-
-                    if (_structures is { IsEnabled: true } && _structures.IsRoadsideBlocked(east, north))
-                    {
-                        continue;
-                    }
-
-                    double rawGround = _map.HeightAt(east, north);
-                    double ground = _gradedGround is not null && onAirfieldVerge
-                        ? Math.Max(rawGround, _gradedGround.HeightAt(east, north))
-                        : rawGround;
-                    if (IsWaterAt(east, north, rawGround))
-                    {
-                        continue;
-                    }
-
-                    double gxSlope = (_map.HeightAt(east + 4.0, north) - rawGround) * 0.25;
-                    double gySlope = (_map.HeightAt(east, north + 4.0) - rawGround) * 0.25;
-                    double slopeSin = Math.Sqrt(gxSlope * gxSlope + gySlope * gySlope);
-                    slopeSin /= Math.Sqrt(1.0 + slopeSin * slopeSin);
-
-                    ClutterCategory cat = onAirfieldVerge
-                        ? ClutterCategory.MeadowGrass
-                        : GroundClutterModel.Classify(ground, slopeSin, itemHash);
-                    float yaw = (float)((((itemHash >> 20) & 0xFFFu) / 4096.0) * (Math.PI * 2.0));
-                    float phase = (((itemHash >> 8) & 0xFFu) / 255.0f);
-                    float hueShift = ((((itemHash >> 16) & 0xFFu) / 255.0f) - 0.5f) * 2.0f;
-
-                    if (cat == ClutterCategory.Rock)
+                    if (item.IsRock)
                     {
                         if (rockCount >= MaxRocks)
                         {
                             continue;
                         }
 
-                        float s = 0.65f + 0.85f * ((cellHash & 0xFFu) / 255.0f);
-                        Basis basis = Basis.Identity.Rotated(Vector3.Up, yaw)
-                            .Scaled(new Vector3(s * 1.15f, s * 0.72f, s));
-                        Transform3D tf = ToRenderTransform(anchor, east, north, (float)ground - 0.12f, basis);
-                        WriteInstance(_rockBuffer, rockCount, tf, phase, 0.0f, hueShift);
+                        Basis localBasis = Basis.Identity.Rotated(Vector3.Up, item.YawRad)
+                            .Scaled(new Vector3(item.ScaleX, item.ScaleY, item.ScaleZ));
+                        Transform3D tf = isGlobe
+                            ? new Transform3D(
+                                cellAxes * localBasis,
+                                cellOriginInAnchor
+                                    + cellAxisEast * item.OffsetEastM
+                                    - cellAxisNegNorth * item.OffsetNorthM
+                                    + cellAxisUp * item.GroundY)
+                            : new Transform3D(
+                                localBasis,
+                                new Vector3(
+                                    flatCellOffsetE + item.OffsetEastM,
+                                    item.GroundY,
+                                    -(flatCellOffsetN + item.OffsetNorthM)));
+                        WriteInstance(rockBuf, rockCount, in tf, item.Phase, 0.0f, item.HueShift);
                         rockCount++;
                     }
                     else
@@ -377,77 +671,186 @@ public sealed partial class GroundClutterRing : Node3D
                             continue;
                         }
 
-                        Basis basis;
-                        if (onAirfieldVerge)
-                        {
-                            // Compact, finely scaled airfield verge grass tufts (no oversized '*' cards).
-                            float sw = 0.72f + 0.36f * phase;
-                            float sh = 0.36f + 0.26f * ((itemHash & 0xFFu) / 255.0f);
-                            basis = Basis.Identity.Rotated(Vector3.Up, yaw)
-                                .Scaled(new Vector3(sw, sh, sw));
-                        }
-                        else
-                        {
-                            float s = cat == ClutterCategory.ShrubBush
-                                ? (0.95f + 0.70f * phase)
-                                : (0.72f + 0.44f * phase);
-                            basis = Basis.Identity.Rotated(Vector3.Up, yaw)
-                                .Scaled(new Vector3(s * 1.02f, s * 0.88f, s * 1.02f));
-                        }
-                        Transform3D tf = ToRenderTransform(anchor, east, north, (float)ground - 0.04f, basis);
-                        WriteInstance(_grassBuffer, grassCount, tf, phase, (int)cat / 4.0f, hueShift);
+                        Basis localBasis = Basis.Identity.Rotated(Vector3.Up, item.YawRad)
+                            .Scaled(new Vector3(item.ScaleX, item.ScaleY, item.ScaleZ));
+                        Transform3D tf = isGlobe
+                            ? new Transform3D(
+                                cellAxes * localBasis,
+                                cellOriginInAnchor
+                                    + cellAxisEast * item.OffsetEastM
+                                    - cellAxisNegNorth * item.OffsetNorthM
+                                    + cellAxisUp * item.GroundY)
+                            : new Transform3D(
+                                localBasis,
+                                new Vector3(
+                                    flatCellOffsetE + item.OffsetEastM,
+                                    item.GroundY,
+                                    -(flatCellOffsetN + item.OffsetNorthM)));
+                        WriteInstance(grassBuf, grassCount, in tf, item.Phase, (int)item.Category / 4.0f, item.HueShift);
                         grassCount++;
                     }
                 }
             }
         }
-
-        Vector3 focusPos = _globe is not null
-            ? Vector3.Zero
-            : new Vector3((float)focusE, 0.0f, -(float)focusN);
-        var aabb = new Aabb(focusPos - new Vector3(240.0f, 600.0f, 240.0f), new Vector3(480.0f, 1200.0f, 480.0f));
-
-        if (_grassMultiMesh is not null && _grassNode is not null)
-        {
-            _grassMultiMesh.CustomAabb = aabb;
-            if (grassCount > 0)
-            {
-                _grassMultiMesh.Buffer = _grassBuffer;
-            }
-            _grassMultiMesh.VisibleInstanceCount = grassCount;
-            _grassNode.Visible = grassCount > 0;
-        }
-
-        if (_rockMultiMesh is not null && _rockNode is not null)
-        {
-            _rockMultiMesh.CustomAabb = aabb;
-            if (rockCount > 0)
-            {
-                _rockMultiMesh.Buffer = _rockBuffer;
-            }
-            _rockMultiMesh.VisibleInstanceCount = rockCount;
-            _rockNode.Visible = rockCount > 0;
-        }
     }
 
-    private Transform3D ToRenderTransform(
-        GlobeGeodesy.Frame? anchor, double east, double north, float yGround, Basis localBasis)
+    private void PopulateCellSlice(
+        int slot,
+        int gx,
+        int gy,
+        int cacheRev,
+        double cellCenterE,
+        double cellCenterN,
+        AirfieldSpatialIndex afIndex,
+        bool hasRoadside)
     {
-        if (anchor is { } frame && _globe is { } globe)
+        const double grid = GroundClutterModel.GridSizeMeters;
+        double baseE = gx * grid;
+        double baseN = gy * grid;
+
+        bool cellInAirfieldClear = afIndex.IsInAnyClearZone(cellCenterE, cellCenterN, 24.0);
+        double h00 = _map.HeightAt(baseE, baseN);
+        double h10 = _map.HeightAt(baseE + grid, baseN);
+        double h01 = _map.HeightAt(baseE, baseN + grid);
+        double h11 = _map.HeightAt(baseE + grid, baseN + grid);
+        double centerGround = 0.25 * (h00 + h10 + h01 + h11);
+
+        if (IsWaterAt(cellCenterE, cellCenterN, centerGround))
         {
-            var surface = globe.SurfaceAt(east, north);
-            var localAxes = new Basis(
-                SimBridge.ToGodot(frame.ToLocalVector(surface.East)),
-                SimBridge.ToGodot(frame.ToLocalVector(surface.Up)),
-                SimBridge.ToGodot(frame.ToLocalVector(-surface.North)));
-            return new Transform3D(localAxes * localBasis, GlobeRender.MeshPosition(frame, surface, yGround));
+            _cellCache.CommitCell(slot, gx, gy, cacheRev, isWaterCell: true,
+                inForest: false, inAirfieldClear: cellInAirfieldClear,
+                cellCenterE, cellCenterN, itemCount: 0);
+            return;
         }
 
-        return new Transform3D(localBasis, new Vector3((float)east, yGround, -(float)north));
+        bool inForest = !cellInAirfieldClear
+            && _forests is { Enabled: true }
+            && _forests.CanopyHeightAt(cellCenterE, cellCenterN) > 1.0;
+
+        // Pre-sample graded airfield corners once per airfield-verge cell instead of per tuft.
+        double g00 = h00, g10 = h10, g01 = h01, g11 = h11;
+        if (cellInAirfieldClear && _gradedGround is not null)
+        {
+            g00 = Math.Max(h00, _gradedGround.HeightAt(baseE, baseN));
+            g10 = Math.Max(h10, _gradedGround.HeightAt(baseE + grid, baseN));
+            g01 = Math.Max(h01, _gradedGround.HeightAt(baseE, baseN + grid));
+            g11 = Math.Max(h11, _gradedGround.HeightAt(baseE + grid, baseN + grid));
+        }
+
+        double slopeSin = GroundClutterCellCache.EstimateCellSlopeSin(h00, h10, h01, h11, grid);
+        uint cellHash = GroundClutterModel.HashCell(gx, gy, 0x1944u);
+        int maxItems = GroundClutterModel.ItemsPerCellForDistance(0.0, inForest, cellInAirfieldClear);
+        Span<CachedClutterItem> dest = _cellCache.GetItemsSpan(slot);
+        int written = 0;
+
+        for (int k = 0; k < maxItems && written < GroundClutterCellCache.MaxItemsPerCell; k++)
+        {
+            uint itemHash = GroundClutterModel.HashCell(gx, gy, (uint)(k * 37 + 11));
+            double u = (itemHash & 0xFFFu) / 4096.0;
+            double v = ((itemHash >> 12) & 0xFFFu) / 4096.0;
+            double east = baseE + u * grid;
+            double north = baseN + v * grid;
+
+            bool onAirfieldVerge = cellInAirfieldClear && afIndex.IsInAnyClearZone(east, north, 16.0);
+            if (onAirfieldVerge && afIndex.IsOnAnyAirfieldHardSurface(east, north))
+            {
+                continue;
+            }
+
+            if (hasRoadside && _roadsideSnapshot.IsBlocked(east, north))
+            {
+                continue;
+            }
+
+            double rawGround = GroundClutterCellCache.BilinearHeight(h00, h10, h01, h11, u, v);
+            if (IsWaterAt(east, north, rawGround))
+            {
+                continue;
+            }
+
+            double ground = onAirfieldVerge && _gradedGround is not null
+                ? GroundClutterCellCache.BilinearHeight(g00, g10, g01, g11, u, v)
+                : rawGround;
+
+            ClutterCategory cat = onAirfieldVerge
+                ? ClutterCategory.MeadowGrass
+                : GroundClutterModel.Classify(ground, slopeSin, itemHash);
+            float yaw = (float)((((itemHash >> 20) & 0xFFFu) / 4096.0) * (Math.PI * 2.0));
+            float phase = ((itemHash >> 8) & 0xFFu) / 255.0f;
+            float hueShift = ((((itemHash >> 16) & 0xFFu) / 255.0f) - 0.5f) * 2.0f;
+
+            if (cat == ClutterCategory.Rock)
+            {
+                float s = 0.65f + 0.85f * ((cellHash & 0xFFu) / 255.0f);
+                dest[written++] = new CachedClutterItem
+                {
+                    ItemIndex = (byte)k,
+                    Category = cat,
+                    IsRock = true,
+                    OffsetEastM = (float)(east - cellCenterE),
+                    OffsetNorthM = (float)(north - cellCenterN),
+                    GroundY = (float)ground - 0.12f,
+                    YawRad = yaw,
+                    Phase = phase,
+                    HueShift = hueShift,
+                    ScaleX = s * 1.15f,
+                    ScaleY = s * 0.72f,
+                    ScaleZ = s,
+                };
+            }
+            else
+            {
+                float sx, sy, sz;
+                if (onAirfieldVerge)
+                {
+                    sx = sz = 0.72f + 0.36f * phase;
+                    sy = 0.36f + 0.26f * ((itemHash & 0xFFu) / 255.0f);
+                }
+                else
+                {
+                    float s = cat == ClutterCategory.ShrubBush
+                        ? (0.95f + 0.70f * phase)
+                        : (0.72f + 0.44f * phase);
+                    sx = sz = s * 1.02f;
+                    sy = s * 0.88f;
+                }
+
+                dest[written++] = new CachedClutterItem
+                {
+                    ItemIndex = (byte)k,
+                    Category = cat,
+                    IsRock = false,
+                    OffsetEastM = (float)(east - cellCenterE),
+                    OffsetNorthM = (float)(north - cellCenterN),
+                    GroundY = (float)ground - 0.04f,
+                    YawRad = yaw,
+                    Phase = phase,
+                    HueShift = hueShift,
+                    ScaleX = sx,
+                    ScaleY = sy,
+                    ScaleZ = sz,
+                };
+            }
+        }
+
+        Vec3 gOrigin = default, gEast = default, gUp = default, gNorth = default;
+        if (_globe is { } globe && written > 0)
+        {
+            GlobeGeodesy.Frame surface = globe.SurfaceAt(cellCenterE, cellCenterN);
+            gOrigin = surface.Origin;
+            gEast = surface.East;
+            gUp = surface.Up;
+            gNorth = surface.North;
+        }
+
+        _cellCache.CommitCell(
+            slot, gx, gy, cacheRev, isWaterCell: false,
+            inForest, cellInAirfieldClear, cellCenterE, cellCenterN,
+            written, gOrigin, gEast, gUp, gNorth);
     }
 
     private static void WriteInstance(
-        float[] buf, int index, Transform3D tf, float phase, float cellNorm, float hueShift)
+        float[] buf, int index, in Transform3D tf, float phase, float cellNorm, float hueShift)
     {
         int i = index * Stride;
         Basis b = tf.Basis;
@@ -468,26 +871,6 @@ public sealed partial class GroundClutterRing : Node3D
         buf[i + 13] = cellNorm;
         buf[i + 14] = hueShift;
         buf[i + 15] = 0.0f;
-    }
-
-    private static bool IsOnAnyAirfieldHardSurface(double east, double north)
-    {
-        AirfieldPlacementSpec[] airfields = Airfield.RegisteredAirfields;
-        for (int i = 0; i < airfields.Length; i++)
-        {
-            double de = east - airfields[i].CenterEast;
-            double dn = north - airfields[i].CenterNorth;
-            if (Math.Abs(de) > airfields[i].ClearBoundingHalfEast + 24.0
-                || Math.Abs(dn) > airfields[i].ClearBoundingHalfNorth + 24.0)
-            {
-                continue;
-            }
-            if (GroundClutterModel.IsOnAirfieldHardSurface(in airfields[i], east, north))
-            {
-                return true;
-            }
-        }
-        return false;
     }
 
     private bool IsWaterAt(double east, double north, double ground)
@@ -575,7 +958,6 @@ public sealed partial class GroundClutterRing : Node3D
         var tool = new SurfaceTool();
         tool.Begin(Mesh.PrimitiveType.Triangles);
 
-        // Low-poly asymmetric boulder dome (10 vertices, CW/CCW outward normals).
         Vector3 top = new(0.08f, 0.65f, -0.05f);
         Vector3[] ring =
         {

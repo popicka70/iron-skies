@@ -92,6 +92,8 @@ public sealed partial class NetworkClient : Node
     private bool AttachFreshPeerConnection()
     {
         DetachMultiplayerSignals();
+        _sequence = 0;
+        _sendTimer = 0.0;
         var peer = new ENetMultiplayerPeer();
         Error error = peer.CreateClient(Address, Port, LivingWorldChannelCount);
         if (error != Error.Ok)
@@ -141,24 +143,41 @@ public sealed partial class NetworkClient : Node
 
     /// <summary>
     /// Sends the type-15 input frame carrying all three trim axes, differential brakes,
-    /// and store flags. Legacy type-1/12/14 encoders remain available for old-client fixtures;
+    /// and store flags at an exact 30.0 Hz cadence (<c>_sendTimer -= 1/30</c>, zero beat drift;
+    /// ADR-0066 Pillar 2). Legacy type-1/12/14 encoders remain available for old-client fixtures;
     /// the server decoder accepts all four.
     /// </summary>
-    public void SendControls(
-        Controls controls, double delta, uint ackTick)
+    public void SendControls(Controls controls, double delta, uint ackTick) =>
+        TrySendControls(controls, delta, ackTick, out _);
+
+    /// <summary>
+    /// Sends a control frame when the 30.0 Hz accumulator is due and outputs the sent
+    /// input sequence number so the caller can record it in <see cref="ClientPredictionBuffer"/>.
+    /// </summary>
+    public bool TrySendControls(
+        Controls controls, double delta, uint ackTick, out uint sentSequence)
     {
+        sentSequence = 0;
+        const double sendInterval = 1.0 / 30.0;
         _sendTimer += delta;
-        if (!Connected || _sendTimer < 1.0 / 30.0)
+        if (!Connected || _sendTimer < sendInterval)
         {
-            return;
+            return false;
         }
 
-        _sendTimer = 0.0;
+        _sendTimer -= sendInterval;
+        if (_sendTimer > sendInterval * 2.0)
+        {
+            _sendTimer = sendInterval;
+        }
+
         LastAckTick = ackTick;
         controls = ApplyOnlineOpsControlOverride(controls);
-        var frame = new NetControlFrame(++_sequence, ackTick, controls);
+        sentSequence = ++_sequence;
+        var frame = new NetControlFrame(sentSequence, ackTick, controls);
         byte[] data = NetProtocol.EncodeInputBrakes(frame);
         _multiplayer.SendBytes(data, 1, MultiplayerPeer.TransferModeEnum.Unreliable, 1);
+        return true;
     }
 
     /// <summary>

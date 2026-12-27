@@ -349,19 +349,17 @@ public sealed partial class MultiplayerMain : Node3D
             _playerVisual.GlobalTransform = LocalTransform();
             if (!_globe)
                 _combat.Bind(_localSim!);
-            _terrain.Prewarm(SimBridge.ToGodot(localState.Position));
-            _osm.SetFocus(
-                localState.Position.X, localState.Position.Y, immediate: true);
-            // Streamed over the next frames: building everything here froze the client for seconds
-            // while the server already flew its aircraft.
+            // ADR-0066 Pillar 2: non-blocking spawn warm-up — stream terrain, OSM, structures,
+            // and airfields incrementally inside StreamBudget instead of stalling > 1 s on join.
+            _terrain.SetFocus(SimBridge.ToGodot(localState.Position), immediatePatches: false);
+            _osm.SetFocus(localState.Position.X, localState.Position.Y, immediate: false);
             _structures?.SetFocus(localState.Position.X, localState.Position.Y);
-            _structureDamageFx?.SetFocus(
-                localState.Position.X, localState.Position.Y);
-            _airfields?.SetFocus(
-                localState.Position.X, localState.Position.Y, immediate: true, immediateRadius: 6000.0);
+            _structureDamageFx?.SetFocus(localState.Position.X, localState.Position.Y);
+            _airfields?.SetFocus(localState.Position.X, localState.Position.Y, immediate: false);
             _camera.GlobalPosition = _playerVisual.GlobalPosition
                 + new Vector3(0, 12, 40);
             _snapCamera = true;
+            CompactMpHeapForFlight();
         }
         if (_headlessClient && _globe)
             UpdateRenderOrigin(force: true);
@@ -373,6 +371,8 @@ public sealed partial class MultiplayerMain : Node3D
 
         _snapshotHistory.Clear();
         _lastSnapshotTick = 0;
+        ResetLocalPredictionState();
+        ResetRenderPoseTrackToCurrent();
 
         if (_pendingSnapshotPacket is not null)
         {
@@ -404,7 +404,8 @@ public sealed partial class MultiplayerMain : Node3D
 
         if (_globe)
         {
-            _localGlobe = new GlobeFlight(_map.Meta.Origin, _ground, localState, _definition, airborne: true);
+            _localGlobe = new GlobeFlight(
+                _map.Meta.Origin, _clientGlobeGround?.AirborneSurface ?? _ground, localState, _definition, airborne: true);
             _localGlobe.SetNetworkPose(localState, state.Position, state.Velocity, state.Orientation);
         }
         _localSim = new AircraftSimulator(_definition, localState, _localGlobe ?? _ground,
@@ -469,6 +470,8 @@ public sealed partial class MultiplayerMain : Node3D
             }
             _snapCamera = true;
         }
+        ResetLocalPredictionState();
+        ResetRenderPoseTrackToCurrent();
         GD.Print($"[mp] local respawn: player {_localId} at {state.Position}");
     }
 
@@ -515,7 +518,7 @@ public sealed partial class MultiplayerMain : Node3D
 
         if (packet[0] is NetProtocol.TypeSnapshot or NetProtocol.TypeSnapshotMulti)
         {
-            if (NetProtocol.TryDecodeSnapshot(packet, out NetSnapshot full))
+            if (NetProtocol.TryDecodeSnapshotWithReconciliation(packet, out NetSnapshot full))
                 Accept(full, delta: false);
 
             return;
@@ -530,7 +533,7 @@ public sealed partial class MultiplayerMain : Node3D
             return;
         }
 
-        if (NetProtocol.TryDecodeSnapshotDelta(packet, baseline, out NetSnapshot delta))
+        if (NetProtocol.TryDecodeSnapshotDeltaWithReconciliation(packet, baseline, out NetSnapshot delta))
             Accept(delta, delta: true);
         else
         {
@@ -546,97 +549,38 @@ public sealed partial class MultiplayerMain : Node3D
         _snapshotHistory[snapshot.Tick] = snapshot;
         if (_snapshotHistory.Count > 90)
         {
-            var stale = new List<uint>();
+            _staleSnapshotTicksScratch.Clear();
             uint oldest = snapshot.Tick > 90 ? snapshot.Tick - 90 : 0;
             foreach (uint tick in _snapshotHistory.Keys)
             {
                 if (tick < oldest)
                 {
-                    stale.Add(tick);
+                    _staleSnapshotTicksScratch.Add(tick);
                 }
             }
 
-            foreach (uint tick in stale)
+            for (int i = 0; i < _staleSnapshotTicksScratch.Count; i++)
             {
-                _snapshotHistory.Remove(tick);
+                _snapshotHistory.Remove(_staleSnapshotTicksScratch[i]);
             }
         }
 
-        double now = Time.GetTicksMsec() / 1000.0;
+        double now = RemotePoseClockSeconds();
         foreach (NetPlayerState state in snapshot.Players)
         {
             if (state.PlayerId == _localId)
             {
-                ReconcileLocal(state);
+                ReconcileLocalWithPrediction(snapshot, state);
             }
             else if (!_headlessClient || _globe)
             {
                 UpdateRemote(snapshot.Tick, now, state);
             }
         }
-
-        if (!_headlessClient)
-        {
-            UpdateHud();
-        }
     }
 
-    private void ReconcileLocal(NetPlayerState server)
-    {
-        if (_localSim is null)
-        {
-            return;
-        }
-
-        if (_localServerHealth <= 0.0 && server.Health > 0.0)
-        {
-            RespawnLocal(server);
-        }
-        _localServerHealth = server.Health;
-
-        AircraftState state = _localSim.State;
-        if (_localGlobe is { } globe)
-        {
-            double blend = (server.Position - globe.PositionEcef).Length > 30.0 ? 1 : 0.25;
-            globe.SetNetworkPose(state, Lerp(globe.PositionEcef, server.Position, blend),
-                Lerp(globe.VelocityEcef, server.Velocity, blend),
-                Quat.Nlerp(globe.OrientationEcef, server.Orientation, blend));
-            state.AngularVelocityBody = Lerp(state.AngularVelocityBody, server.AngularVelocity, blend);
-            _serverDamage |= server.Health < _definition.StructuralHealth - 1;
-        }
-        else if ((server.Position - state.Position).Length > 30.0)
-        {
-            state.Position = server.Position;
-            state.VelocityEnu = server.Velocity;
-            state.Orientation = server.Orientation;
-            state.AngularVelocityBody = server.AngularVelocity;
-        }
-        else
-        {
-            const double blend = 0.25;
-            state.Position = Lerp(state.Position, server.Position, blend);
-            state.VelocityEnu = Lerp(state.VelocityEnu, server.Velocity, blend);
-            state.Orientation = Quat.Nlerp(state.Orientation, server.Orientation, blend);
-            state.AngularVelocityBody = Lerp(
-                state.AngularVelocityBody, server.AngularVelocity, blend);
-        }
-
-        _localSim.Health = server.Health;
-        if (_localSim.AirframeDamage.IsIntact)
-        {
-            _localSim.Damage.SetComponents(
-                server.EngineDamage / 255.0,
-                server.ControlDamage / 255.0,
-                server.FuelDamage / 255.0);
-            _localSim.Damage.SetFire(server.Fire / 255.0);
-            if (_globe && server.EngineDamagePerEngine.Length == _netEngineDamage.Length)
-            {
-                for (int i = 0; i < _netEngineDamage.Length; i++)
-                    _netEngineDamage[i] = server.EngineDamagePerEngine[i] / 255.0;
-                _localSim.Damage.SetEngineComponents(_netEngineDamage);
-            }
-        }
-    }
+    private readonly List<uint> _staleSnapshotTicksScratch = new(32);
+    private readonly List<byte> _staleRemoteIdsScratch = new(16);
 
     private void UpdateRemote(uint serverTick, double now, NetPlayerState state)
     {
@@ -746,18 +690,19 @@ public sealed partial class MultiplayerMain : Node3D
 
     private void RemoveStaleRemotes()
     {
-        double now = Time.GetTicksMsec() / 1000.0;
-        var stale = new List<byte>();
+        double now = RemotePoseClockSeconds();
+        _staleRemoteIdsScratch.Clear();
         foreach ((byte id, RemotePlayer remote) in _remotes)
         {
             if (now - remote.LastSeen > 5.0)
             {
-                stale.Add(id);
+                _staleRemoteIdsScratch.Add(id);
             }
         }
 
-        foreach (byte id in stale)
+        for (int i = 0; i < _staleRemoteIdsScratch.Count; i++)
         {
+            byte id = _staleRemoteIdsScratch[i];
             RemotePlayer remote = _remotes[id];
             if (remote.Visual is not null)
             {
@@ -778,6 +723,7 @@ public sealed partial class MultiplayerMain : Node3D
         if (_localSim is not null && frame.PlayerId == _localId)
         {
             frame.ApplyTo(_localSim.AirframeDamage);
+            _hudDirty = true;
             return;
         }
 

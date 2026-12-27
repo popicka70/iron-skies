@@ -199,6 +199,7 @@ public sealed partial class NetworkServer
         FormationCatalog? formCatalog = GetOrLoadFormationCatalog();
         TerrainOrigin origin = GlobeOrigin ?? DefaultWeatherOrigin;
         IGroundSurface ground = _aiSharedGlobeGround?.Surface ?? _map;
+        IGroundSurface airborneGround = _aiSharedGlobeGround?.AirborneSurface ?? _map;
 
         int flightSize = System.Math.Min(hdr.FlightSize, MaxAiCombatSlots - _onlineAiAircraft.Count);
         if (flightSize <= 0) return;
@@ -274,7 +275,7 @@ public sealed partial class NetworkServer
 
             AircraftState state = AircraftState.CreateAirborne(def, altM, spd, baseGridHdg, e, n);
             GlobeFlight? globeFlight = IsGlobe && GlobeOrigin is not null
-                ? new GlobeFlight(GlobeOrigin, ground, state, def, airborne: true) : null;
+                ? new GlobeFlight(GlobeOrigin, airborneGround, state, def, airborne: true) : null;
             ulong seed = WeatherSeed.DeriveAircraftSeed(_weatherSeed, aiId) ^ ((ulong)flightId << 16);
             var sim = new AircraftSimulator(
                 def, state, globeFlight ?? _map, seed, SimBridge.ObstaclesFor(_obstacles, globeFlight),
@@ -328,7 +329,7 @@ public sealed partial class NetworkServer
             OnlineAiAircraft ai = _onlineAiAircraft[i];
             if (ai.Sim.Destroyed) continue;
             EnsureAiMutualTargetsWithHumans(ai);
-            ApplyWeather(ai.Sim, _aiSharedGlobeGround?.Surface ?? _map, ai.Globe);
+            ApplyWeather(ai.Sim, _aiSharedGlobeGround?.AirborneSurface ?? _map, ai.Globe);
             ApplyAiIncomingComponentDamage(ai);
             SelectNearestEnemyForAi(ai);
         }
@@ -575,7 +576,7 @@ public sealed partial class NetworkServer
     {
         if (IsGlobe && GlobeOrigin is not null)
         {
-            _aiSharedGlobeGround ??= GlobeGroundFactory?.Invoke();
+            _ = GetOrCreateSharedGlobeGround();
             _aiGlobeNav ??= new GlobeNavigation(GlobeOrigin);
         }
     }

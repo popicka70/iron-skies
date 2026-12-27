@@ -94,16 +94,37 @@ public sealed partial class MultiplayerMain
     }
 
     /// <summary>
+    /// Resets the render-pose interpolation endpoints cleanly to the current physics pose
+    /// after a hard snap, respawn, or reconciliation rewind so extrapolation never overshoots.
+    /// </summary>
+    private void ResetRenderPoseTrackToCurrent()
+    {
+        if (_localSim is null)
+        {
+            return;
+        }
+
+        AircraftState state = _localSim.State;
+        _localPose.BeginTick(state.Position, state.Orientation);
+        _localPose.EndTick(state.Position, state.Orientation, state.VelocityEnu, state.AngularVelocityBody);
+        if (_localGlobe is { } flight)
+        {
+            _localEcefPose.BeginTick(flight.PositionEcef, flight.OrientationEcef);
+            _localEcefPose.EndTick(
+                flight.PositionEcef, flight.OrientationEcef, flight.VelocityEcef, state.AngularVelocityBody);
+        }
+    }
+
+    /// <summary>
     /// Evaluates the local aircraft's render transform once per rendered frame and sets
-    /// the camera pose and tracer/store render time offset (spec 0042 S2).
+    /// the camera pose and tracer/store render time offset (spec 0042 S2 + ADR-0066 Pillar 2).
     /// </summary>
     private Transform3D EvaluateLocalRenderTransform()
     {
         AircraftState state = _localSim!.State;
         if (_poseMode == RenderPoseMode.Latest || !_localPose.HasLatest)
         {
-            _viewPosition = state.Position;
-            _viewOrientation = state.Orientation;
+            _gridErrorSmoother.Apply(state.Position, state.Orientation, out _viewPosition, out _viewOrientation);
             if (_combat is not null)
             {
                 _combat.RenderTimeOffsetSeconds = 0.0;
@@ -112,13 +133,18 @@ public sealed partial class MultiplayerMain
             {
                 _storeVisual.RenderTimeOffsetSeconds = 0.0;
             }
-            return LocalTransform();
+            if (_localGlobe is { } latestGlobe)
+            {
+                _ecefErrorSmoother.Apply(
+                    latestGlobe.PositionEcef, latestGlobe.OrientationEcef, out Vec3 smEcefPos, out Quat smEcefOri);
+                return _renderOrigin.Globe!.EcefTransform(smEcefOri, smEcefPos);
+            }
+            return SimBridge.ToGodot(_viewOrientation, _viewPosition, _renderOrigin);
         }
 
         double alpha = Engine.GetPhysicsInterpolationFraction();
         RenderPose pose = _localPose.Evaluate(_poseMode, alpha, PhysicsDt);
-        _viewPosition = pose.Position;
-        _viewOrientation = pose.Orientation;
+        _gridErrorSmoother.Apply(pose.Position, pose.Orientation, out _viewPosition, out _viewOrientation);
         double offset = RenderPoseModel.TimeOffsetSeconds(_poseMode, alpha, PhysicsDt);
         if (_combat is not null)
         {
@@ -133,10 +159,11 @@ public sealed partial class MultiplayerMain
         if (_localGlobe is not null && _localEcefPose.HasLatest)
         {
             RenderPose ecef = _localEcefPose.Evaluate(_poseMode, alpha, PhysicsDt);
-            return _renderOrigin.Globe!.EcefTransform(ecef.Orientation, ecef.Position);
+            _ecefErrorSmoother.Apply(ecef.Position, ecef.Orientation, out Vec3 smEcefPos, out Quat smEcefOri);
+            return _renderOrigin.Globe!.EcefTransform(smEcefOri, smEcefPos);
         }
 
-        return SimBridge.ToGodot(pose.Orientation, pose.Position, _renderOrigin);
+        return SimBridge.ToGodot(_viewOrientation, _viewPosition, _renderOrigin);
     }
 
     /// <summary>Remote-pose clock, read once per frame: microsecond resolution with a render-time

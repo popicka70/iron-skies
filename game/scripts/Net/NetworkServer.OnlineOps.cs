@@ -145,6 +145,7 @@ public sealed partial class NetworkServer
         InitOnlineLogistics();
         StartOnlineLogbookSession();
         LogOnlineOpsActive(_onlineDirector);
+        WarmSharedGlobeAoMidPages(_onlineDirector.Operation);
         InitOnlineAiSystems();
         _onlineDirector.ClearBroadcastDirtyFlags();
         ClearOnlineLogisticsDirty();
@@ -352,7 +353,7 @@ public sealed partial class NetworkServer
         lobby.ParatroopStickAccepted = false;
         lobby.LastParatroopRejectReason = ParatroopDropRejectReason.None;
 
-        GlobeNetworkGround? globeGround = GlobeGroundFactory?.Invoke();
+        GlobeNetworkGround? globeGround = GetOrCreateSharedGlobeGround();
         IGroundSurface ground = globeGround?.Surface ?? _map;
         double fuelFraction = DeterministicMath.Clamp(
             request.FuelFraction, OnlineMissionDirector.MinFuelFraction, OnlineMissionDirector.MaxFuelFraction);
@@ -361,7 +362,7 @@ public sealed partial class NetworkServer
         AircraftState spawn = BuildOnlineOpsSpawnState(definition, in assignment, ground, fuelFraction, airborne);
         GlobeFlight? flight = globeGround is null
             ? null
-            : new GlobeFlight(GlobeOrigin!, globeGround.Surface, spawn, definition, airborne: airborne);
+            : new GlobeFlight(GlobeOrigin!, globeGround.AirborneSurface, spawn, definition, airborne: airborne);
 
         ulong aircraftSeed = WeatherSeed.DeriveAircraftSeed(_weatherSeed, playerId);
         var sim = new AircraftSimulator(
@@ -643,7 +644,11 @@ public sealed partial class NetworkServer
         AirfieldPlacementSpec[] resolvedAirfields = dateFilteredCatalog.ResolveAll(origin.Easting, origin.Northing);
         Airfield.RegisterCatalog(resolvedAirfields, dateFilteredCatalog);
         (_map as AirfieldSurface)?.ReplaceAirfields(resolvedAirfields);
-        _aiSharedGlobeGround = null;
+        RefreshSharedGlobeAirfields(resolvedAirfields);
+        if (_onlineDirector is not null)
+        {
+            WarmSharedGlobeAoMidPages(_onlineDirector.Operation);
+        }
         _structureObstacles?.InvalidateLoadedCells();
         if (OnlineOpsConfig is not null)
         {
