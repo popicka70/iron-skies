@@ -13,6 +13,18 @@ name = "fairing behind the canopy"
 object = "FuselageRear"
 y = [-2.557, -2.15]
 
+# Fin and rudder ended in two tips: a flat rudder top, a step at the hinge, the hinge cove in front of the leading edge. One outline now: the
+# leading edge runs on to y = -5.044, then one arc with its top 6 cm behind the hinge, then the old trailing edge (public-domain photos of
+# 27 white in Monino, see docs/art/aircraft-references.md).
+[[tip]]
+name = "fin and rudder"
+centre = { Fin = [-5.087, 1.30], Rudder = [-5.093, 1.30] }
+cove = [-5.09, -5.015]
+outline = [
+  [-4.780, 1.2659], [-4.880, 1.3478], [-4.970, 1.4215], [-5.044, 1.4821], [-5.080, 1.5047], [-5.115, 1.5163], [-5.150, 1.5200], [-5.200, 1.5154],
+  [-5.250, 1.5022], [-5.300, 1.4815], [-5.350, 1.4542], [-5.400, 1.4215], [-5.450, 1.3844], [-5.490, 1.3530], [-5.530, 1.3151], [-5.570, 1.2744],
+]
+
 # Fuselage side and wing upper skin inside the aircraft, where the wheels go.
 [[clean]]
 object = "FuselageFront"
