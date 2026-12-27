@@ -47,4 +47,4 @@ Verified by `FleetEnvelopeTests` (`240 Hz`, ISA calm air, clean config unless no
 | Hard turn (`3.0 G` / `4.0 G` coord, `3.0 G` uncoord) | `3G` coord `|β_max| = 0.21°`, `p_p2p = 0.47 °/s`, `q_p2p = 0.05 °/s` (`4.0G`: `|β_max| = 0.21°`) | `|β_max| <= 2.5°`, `p_p2p <= 1.5 °/s`, `q_p2p <= 0.5 °/s` |
 | Roll rate (`1,000 m`, `300/450/600/700 km/h` IAS) | `32.2 / 49.6 / 58.9 / 59.8 °/s` (`700 km/h` = `59.8 °/s`) | Dynamic-pressure stiffening + class envelope |
 | Stall & spin (`3,000 m`) | Buffet margin `1.8°` (`14.2°` vs `16.0°` stall), `1G/3G` pre-stall `|p| = 1.8/4.4 °/s`, spin `max|r| = 52.9 °/s`, recovery loss `126.5 m` | Pre-stall buffet `1°–3°`, smooth break, loss `<= 300 m` |
-| Landing, trim & flat takeoff | `3 m/s` rebound `0.437 m`, rollout `Δhdg = 1.13°`, flap+gear `maxUpVz = 1.41 m/s`, takeoff `641 m` (`tick 4984`, hash `6CBBB0C1601DB425`) | Rebound `< 0.50 m`, `Δhdg < 5.0°`, `maxUpVz <= 3.0 m/s` |
+| Landing, trim & flat takeoff | `3 m/s` rebound `0.437 m`, rollout `Δhdg = 1.13°`, flap+gear `maxUpVz = 1.41 m/s`, takeoff `585 m` (`tick 4582`, hash `DEC53F88BFE35D84`, spec 0141) | Rebound `< 0.50 m`, `Δhdg < 5.0°`, `maxUpVz <= 3.0 m/s` |

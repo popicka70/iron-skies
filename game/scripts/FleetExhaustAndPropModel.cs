@@ -734,8 +734,8 @@ public static partial class FleetExhaustAndPropModel
             // Single-engine inline / V-12 / H-24 (6 stubs per bank = 12 per engine, hugging measured cowl banks)
             case "p51d-25":
                 return AppendSymmetricBank(hub, engineIndex, stubsPerSide: 6,
-                    xFront: 0.482f, xAft: 0.508f, yFront: 0.067f, yAft: 0.057f,
-                    zFront: 0.76f, zAft: 1.78f,
+                    xFront: 0.464f, xAft: 0.487f, yFront: 0.090f, yAft: 0.090f, // open ends of the stubs (spec 0141)
+                    zFront: 0.677f, zAft: 1.447f,
                     outwardDirX: 0.18f, dirY: -0.02f,
                     lengthM: 0.74f, startHalfW: 0.036f, endHalfW: 0.095f, smokeScale: 1.0f,
                     ref emitterCounter, dst, count);

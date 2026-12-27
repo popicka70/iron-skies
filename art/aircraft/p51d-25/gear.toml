@@ -1,5 +1,5 @@
-base = "edf35fcb2f4b4e3e5a624b2f589ebf5e50023a68a61dad7aaf9f7d1326374268"
-base_size = 13084189
+base = "b4da8cf48f65fb21c2a7e170a2aa37f4a45e6321524714c8bdffbb520fc8f879"
+base_size = 13363353
 
 [[heal]]
 name = "wing well"
@@ -13,44 +13,47 @@ outline = [[-0.15, -3.50], [0.15, -3.50], [0.15, -2.45], [-0.15, -2.45]]
 donor = [0.0, -0.5]
 
 [main]
-pivot = [1.703, 1.66, -0.60]
-wheel = [1.80, 1.70, -1.70]
-stowed = [0.612, 1.547, -0.701]
-stowed_axle = [-0.125, -0.085, 1.0]
+pivot = [1.703, 1.757, -0.585]
+wheel = [1.80, 2.015, -1.780]
+stowed = [0.492, 1.605, -0.702]
+stowed_axle = [-0.087, -0.110, 1.0]
 window = [0.12, 0.86]
-node = [{ name = "GearOleo", pivot = [1.777, 1.685, -1.20], dir = [-0.08, -0.04, 1.0], oleo = 0.2 }]
+node = [{ name = "GearOleo", pivot = [1.777, 1.908, -1.28], dir = [-0.078, -0.208, 0.975], oleo = 0.2 }]
 tyre = { dia = 0.686, width = 0.188, rim = 0.32, style = "holes:8", tread = "block" }
-# The strut stands over the tyre and ends above it; a half fork passes down the inboard side (photo S4).
+# The leg leans 12 degrees forward (NAA drawing, photo C of spec 0141). The strut stands over the tyre and ends above it; a half
+# fork passes down the inboard side (photo S4).
 part = [
-  { kind = "oleo", low_on = "GearOleo", a = [1.703, 1.66, -0.60], b = [1.785, 1.69, -1.29], r = 0.05, stroke = 0.2, split = 0.72 },
-  { kind = "tube", on = "GearOleo", a = [1.785, 1.69, -1.28], b = [1.691, 1.70, -1.40], r = 0.020 },
-  { kind = "tube", on = "GearOleo", a = [1.692, 1.70, -1.39], b = [1.694, 1.70, -1.71], r = 0.014 },
-  { kind = "tube", on = "GearOleo", a = [1.686, 1.70, -1.70], b = [1.78, 1.70, -1.70], r = 0.018 },
-  { kind = "tube", a = [1.703, 1.57, -0.60], b = [1.703, 1.75, -0.60], r = 0.045 },
+  { kind = "oleo", low_on = "GearOleo", a = [1.703, 1.757, -0.585], b = [1.785, 1.928, -1.370], r = 0.05, stroke = 0.2, split = 0.72 },
+  { kind = "tube", on = "GearOleo", a = [1.785, 1.926, -1.360], b = [1.691, 1.951, -1.480], r = 0.020 },
+  { kind = "tube", on = "GearOleo", a = [1.692, 1.949, -1.470], b = [1.694, 2.017, -1.790], r = 0.014 },
+  { kind = "tube", on = "GearOleo", a = [1.686, 2.015, -1.780], b = [1.78, 2.015, -1.780], r = 0.018 },
+  { kind = "tube", a = [1.703, 1.667, -0.585], b = [1.703, 1.815, -0.585], r = 0.040 },
 ]
 link = [
-  { name = "GearScissor", kind = "fold", from = "GearMain", on = "GearOleo", a = [1.75, 1.64, -0.98], b = [1.785, 1.645, -1.26], knee = [1.768, 1.565, -1.12], bend = [0, -1, 0], width = 0.08, r = 0.010 },
-  { name = "GearJack", kind = "slide", a = [1.05, 1.60, -0.68], b = [1.74, 1.64, -0.78], r = 0.03 },
+  { name = "GearScissor", kind = "fold", from = "GearMain", on = "GearOleo", a = [1.75, 1.817, -1.06], b = [1.785, 1.877, -1.34], knee = [1.768, 1.767, -1.18], bend = [0, -1, 0], width = 0.08, r = 0.010 },
+  { name = "GearJack", kind = "slide", a = [1.05, 1.70, -0.65], b = [1.712, 1.780, -0.745], r = 0.03 },
 ]
-# The hole follows the circle of the tyre (centre 0.61, 1.55) and then the strut.
+# The hole follows the circle of the tyre (centre 0.49, 1.60) and then the strut.
 well = [
-  { outline = [[0.27, 1.185], [0.69, 1.185], [0.85, 1.24], [0.97, 1.33], [1.08, 1.45], [1.45, 1.50], [1.80, 1.57], [1.80, 1.76], [1.30, 1.80], [1.08, 1.80], [0.97, 1.82], [0.85, 1.895], [0.69, 1.94], [0.27, 1.94]], depth = 0.33 },
-  { outline = [[0.004, 1.185], [0.27, 1.185], [0.27, 1.94], [0.004, 1.94]], depth = 0.3 },
+  { outline = [[0.569, 1.243], [0.729, 1.298], [0.849, 1.388], [0.959, 1.508], [1.380, 1.590], [1.745, 1.662], [1.745, 1.852], [1.300, 1.885], [0.999, 1.876], [0.849, 1.888], [0.729, 1.953], [0.569, 1.998]], depth = 0.33 },
+  # the skin of the wing root runs on as a second layer 1-4 cm under the first: this depth keeps the roof below both
+  { outline = [[0.270, 1.243], [0.569, 1.243], [0.569, 1.998], [0.270, 1.998]], depth = 0.310, ribs = 0.30 },
+  { outline = [[0.004, 1.243], [0.270, 1.243], [0.270, 1.998], [0.004, 1.998]], depth = 0.3 },
 ]
 door = [
-  { name = "GearDoor", on = "GearMain", thickness = 0.005, outline = [[0.615, 1.185], [0.69, 1.185], [0.85, 1.24], [0.97, 1.33], [1.08, 1.45], [1.45, 1.50], [1.80, 1.57], [1.80, 1.76], [1.30, 1.80], [1.08, 1.80], [0.97, 1.82], [0.85, 1.895], [0.69, 1.94], [0.615, 1.94]] },
-  { name = "GearInnerDoor", thickness = 0.006, outline = [[0.004, 1.185], [0.615, 1.185], [0.615, 1.94], [0.004, 1.94]], hinge = [[0.03, 1.22], [0.03, 1.91]], open = 85, shut_when_down = true },
+  { name = "GearDoor", on = "GearMain", thickness = 0.005, outline = [[0.495, 1.243], [0.569, 1.243], [0.729, 1.298], [0.849, 1.388], [0.959, 1.508], [1.380, 1.590], [1.745, 1.662], [1.745, 1.852], [1.300, 1.885], [0.999, 1.876], [0.849, 1.888], [0.729, 1.953], [0.569, 1.998], [0.495, 1.998]] },
+  { name = "GearInnerDoor", thickness = 0.006, outline = [[0.004, 1.243], [0.495, 1.243], [0.495, 1.998], [0.004, 1.998]], hinge = [[0.030, 1.278], [0.030, 1.968]], open = 85, shut_when_down = true },
 ]
 
 [third]
-pivot = [0, -3.35, -0.42]
-wheel = [0, -3.23, -0.87]
-stowed = [0, -2.89, -0.38]
+pivot = [0, -3.24, -0.42]
+wheel = [0, -3.12, -0.87]
+stowed = [0, -2.78, -0.38]
 window = [0.12, 0.86]
 tyre = { dia = 0.300, width = 0.110 }
 part = [
- { kind = "tube", a = [0, -3.35, -0.42], b = [0, -3.25, -0.65], r = 0.03 },
- { kind = "fork", a = [0, -3.25, -0.65], b = [0, -3.23, -0.87], gap = 0.14, r = 0.014 },
+ { kind = "tube", a = [0, -3.24, -0.42], b = [0, -3.14, -0.65], r = 0.03 },
+ { kind = "fork", a = [0, -3.14, -0.65], b = [0, -3.12, -0.87], gap = 0.14, r = 0.014 },
 ]
-well = [ { outline = [[-0.13, -3.42], [0.13, -3.42], [0.13, -2.68], [-0.13, -2.68]], depth = 0.40 } ]
-door = [ { name = "GearTailDoor", pair = true, outline = [[0.0, -3.42], [0.13, -3.42], [0.13, -2.68], [0.0, -2.68]], hinge = [[0.13, -3.38], [0.13, -2.72]], open = 85 } ]
+well = [ { outline = [[-0.13, -3.31], [0.13, -3.31], [0.13, -2.57], [-0.13, -2.57]], depth = 0.40 } ]
+door = [ { name = "GearTailDoor", pair = true, outline = [[0.0, -3.31], [0.13, -3.31], [0.13, -2.57], [0.0, -2.57]], hinge = [[0.13, -3.27], [0.13, -2.61]], open = 85 } ]

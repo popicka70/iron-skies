@@ -35,6 +35,9 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from p51d_lower_body import TAB  # noqa: E402
+
 
 # ---------------------------------------------------------------------------
 # Calibrated 1944-45 USAAF ETO colours (sRGB 0..1, daylight-calibrated)
@@ -416,8 +419,8 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
     # Stainless steel heat-resistant exhaust shroud panel around Merlin stubs
     shroud_mask = (
         is_fuse
-        & (Y > 2.25) & (Y < 3.68)
-        & (Z > -0.15) & (Z < 0.16)
+        & (Y > 2.68) & (Y < 3.75)
+        & (Z > -0.02) & (Z < 0.15)
         & (absX > 0.30)
     )
     albedo = np.where(shroud_mask[:, :, None], COL_SHROUD_STEEL[None, None, :] * grain[:, :, None], albedo)
@@ -613,6 +616,16 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
     add_groove(np.abs(Z - 0.77), is_tail, 0.0018, 0.32, 0.20)
     add_groove(np.abs(Y + 4.10), is_tail, 0.0018, 0.32, 0.20)
 
+    # Gap round the trim tab of the rudder: upper edge, hinge line, lower edge (spec 0141)
+    tab_d = np.full((H, W), 9.0, dtype=np.float32)
+    for (ya, za), (yb, zb) in zip(TAB, TAB[1:]):
+        t = np.clip(((Y - ya) * (yb - ya) + (Z - za) * (zb - za)) / ((yb - ya) ** 2 + (zb - za) ** 2), 0.0, 1.0)
+        tab_d = np.minimum(tab_d, np.hypot(Y - ya - t * (yb - ya), Z - za - t * (zb - za)))
+    on_rudder = is_ctrl & (absX < 0.20) & (Y < -4.50) & (Z > 0.0)
+    add_groove(tab_d, on_rudder, 0.0035, 0.80, 0.55, edge_wear=0.25)
+    tab_gap = np.where(on_rudder, np.exp(-((tab_d / 0.0032) ** 2)), 0.0)
+    albedo = albedo * (1.0 - 0.80 * tab_gap[:, :, None])
+
     # Flush rivets along fuselage stringers & aft wing ribs (kept ultra-subtle on forward puttied laminar wing)
     riv_y_long = np.abs(((Y + 0.022) % 0.044) - 0.022)
     riv_fuse_d = np.full((H, W), 1.0, dtype=np.float32)
@@ -671,14 +684,14 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
     metallic = metallic * (1.0 - paint_mask) + 0.03 * paint_mask
 
     # --- A. 12x Packard Merlin V-1650-7 exhaust stains down fuselage flanks ---
-    # 6 stubs/side from Y=3.55..2.52, Z≈0.02 -> plume sweeps aft & slightly down to Y≈0.65
-    d_ex = np.clip(3.55 - Y, 0.0, 3.2)
-    ex_center_z = 0.015 - 0.052 * d_ex
+    # 6 stubs/side, open ends at Y=3.54..2.77, Z≈0.03 -> plume sweeps aft & slightly down to Y≈0.75
+    d_ex = np.clip(3.62 - Y, 0.0, 3.2)
+    ex_center_z = 0.040 - 0.056 * d_ex
     ex_sigma_z = 0.055 + 0.055 * (d_ex / 2.8)
     ex_trail = smoothstep(0.0, 0.12, d_ex) * (1.0 - smoothstep(0.95, 2.90, d_ex))
     ex_turb = 0.78 + 0.36 * n_stream + 0.18 * (n_fine - 0.5)
     ex_soot = np.where(
-        is_fuse & (absX > 0.24) & (Y > 0.55) & (Y < 3.65),
+        is_fuse & (absX > 0.24) & (Y > 0.55) & (Y < 3.72),
         ex_trail * np.exp(-((Z - ex_center_z) / ex_sigma_z) ** 2) * ex_turb * 0.56,
         0.0,
     )

@@ -14,6 +14,7 @@ import bpy
 from mathutils import Vector
 
 from aircraft_common import cylinder_between, mesh_object, tube_from_points
+from bf109_hood import arc_fractions
 
 SIDES = (-1, 1)
 
@@ -64,7 +65,7 @@ def glass(datums: Datums, bow, sill_front=None):
     arc = bow[rail_i:count - rail_i]
     n = len(arc)
     base = len(verts)
-    verts.extend((tx * (1.0 - 2.0 * i / (n - 1)), ty, tz) for i in range(n))
+    verts.extend((tx * (1.0 - 2.0 * t), ty, tz) for t in arc_fractions(arc))
     verts.extend(arc)
     faces.extend((base + i, base + n + i, base + n + i + 1, base + i + 1) for i in range(n - 1))
     for side in SIDES:
@@ -188,12 +189,26 @@ def add_armour_pane(c, corners: list[Vector]) -> None:
                         lambda _p: pane_n, "frame", split_deg=24.0, flange_mat="flange", flange_edges=(8, 9, 10))
         for t in (.16, .38, .62, .84) if i != 2 else (.10, .50, .90):
             c.disk("Windscreen hex bolt", a.lerp(b, t) + pane_n * 0.0275, .0036, .0042, "alloy", 6, tuple(pane_n))
+    add_post_bolts(c, corners, pane_n)
+
+
+def add_post_bolts(c, corners: list[Vector], pane_n: Vector) -> None:
+    """One large hex bolt on an end plate at the top of each pillar and a smaller one at its foot (both photos)."""
+    for side in SIDES:
+        foot, top = _starboard(side, corners)
+        up = (top - foot).normalized()
+        for end, along, reach, radius in ((top, -up, 0.014, 0.0066), (foot, up, 0.016, 0.0050)):
+            c.strip("Windscreen post end plate", end + along * 0.006 + pane_n * 0.0280, end + along * reach * 2.2 + pane_n * 0.0280,
+                    0.0190, 0.0030, "frame")
+            at = end + along * reach + pane_n * 0.0295
+            c.disk("Windscreen post washer", at + pane_n * 0.0006, radius * 1.35, 0.0014, "steel", 20, tuple(pane_n))
+            c.disk("Windscreen post bolt", at + pane_n * 0.0034, radius, 0.0050, "alloy", 6, tuple(pane_n))
 
 
 def add_roof_pane(c, corners: list[Vector], bow, rail_i: int):
     """Glass from the cross-bar to the bow (joined into QuarterPanes by the caller)."""
     arc = bow[rail_i:len(bow) - rail_i]
-    front = [tuple(corners[2].lerp(corners[3], k / (len(arc) - 1))) for k in range(len(arc))]
+    front = [tuple(corners[2].lerp(corners[3], t)) for t in arc_fractions(arc)]
     return c.skin("QuarterPanes", [front, arc], "glass", smooth=True)
 
 

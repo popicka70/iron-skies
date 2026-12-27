@@ -130,8 +130,8 @@
         {
           "sinkRateMs": 3,
           "touchdownSpeedMs": 40.257,
-          "peakTotalGearLoadW": 5.4006,
-          "peakStrokePercent": 31.8471,
+          "peakTotalGearLoadW": 5.3887,
+          "peakStrokePercent": 31.7647,
           "healthAfter": 1200,
           "crashed": false
         },
@@ -223,25 +223,25 @@
         {
           "initialSpeedMs": 5,
           "durationSeconds": 3,
-          "headingChangeDeg": 83.0177,
-          "finalSpeedMs": 3.3757,
-          "maxBankDeg": 0.8142,
+          "headingChangeDeg": 82.5608,
+          "finalSpeedMs": 3.3806,
+          "maxBankDeg": 0.8071,
           "crashed": false
         },
         {
           "initialSpeedMs": 15,
           "durationSeconds": 3,
-          "headingChangeDeg": 219.8256,
-          "finalSpeedMs": 5.0185,
-          "maxBankDeg": 2.8857,
+          "headingChangeDeg": 219.9507,
+          "finalSpeedMs": 5.0629,
+          "maxBankDeg": 2.8758,
           "crashed": false
         },
         {
           "initialSpeedMs": 30,
           "durationSeconds": 3,
-          "headingChangeDeg": 126.4614,
-          "finalSpeedMs": 15.3468,
-          "maxBankDeg": 2.77,
+          "headingChangeDeg": 125.4049,
+          "finalSpeedMs": 15.4611,
+          "maxBankDeg": 2.7537,
           "crashed": false
         }
       ]
@@ -983,6 +983,11 @@
       "commit": "feature/0136-landing-gear (ADR-0065)",
       "rows": "the same rows",
       "reason": "Spec 0136 puts the contact points on the wheels where they really are (track, wheelbase, ground line), and nose-wheel aircraft touch down on their main wheels."
+    },
+    {
+      "commit": "feature/p51d-below-canopy (spec 0141)",
+      "rows": "p51d-25: touchdown at 3 m/s and the three groundRolls",
+      "reason": "Spec 0141 puts the heights of the contact points and the tail wheel on the ground line through the wheels as drawn; largest change 0.9 %."
     }
   ]
 }

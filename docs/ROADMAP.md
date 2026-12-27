@@ -242,9 +242,11 @@ continuous streaming.
   aircraft, look at each free end it finds, and fix it with the loop `cockpit-bar-ends`.
 - [x] **Bf 109 F-2 and G-6 windscreen roof** (owner, 2026-12-27): glazed roof behind a separate cross-bar, bow 10 cm further
   aft, one straight side rail, inside and outside; the F-2 lost its `WindVentBar`. Test: `tests/python/test_bf109_windscreen.py`.
-- [ ] **Bf 109 windscreen, small** (2026-12-26, blind review): on all three the bow corners are chamfered (photos: sharper) and
-  the large bolt at each post top is missing. On the K-4 the sheet metal under the side rail has the colour of the frame instead
-  of the camouflage, and a small tooth at its lower front corner: tag and `edge_x` as in `build_bf109.py`, then a full rebuild.
+- [x] **Bf 109 windscreen, small** (owner, 2026-12-27): sharp upper corners of the bow, a large bolt at the top of each pillar and
+  a smaller one at its foot on all three, gusset plates in the corners of the G-6; K-4 sheet metal under the side rail in camouflage.
+- [ ] **Bf 109 F to K: the hood is too wide at the sill** (measured 2026-12-27): 0.72 m in all three models, 0.59 m in the G-5
+  3-view (top view, 404 px/m), where the fuselage is 0.76 m wide. So the sides lean in too much. The roof is nearly right (0.37 m
+  against 0.33 to 0.35 m). It moves the hull opening, the sills and the side walls of the cockpit: a job of its own.
 - [ ] **Cockpit stations for the other aircraft** (spec [0139](specs/0139-p51d-cockpit-stations.md)): `[layout]` with measured positions exists only for the P-51D-25. Without it a cockpit can pass every check and still stand in the wrong place.
 - [x] **P-51D-25 exterior against NAA 109-00-109** (2026-12-27, spec [0140](specs/0140-p51d-exterior-outline.md)): windscreen, hood, spine, fin and tailplane follow the drawing, the cockpit moved with them.
 - [x] **Hull liner and `--cockpit-audit` miss merged hull parts** (found and fixed 2026-12-27): both looked for five exact node names, `MergeStaticSurfaces` had renamed the parts. Now one rule by position and material (`HullSkinModel`), with a test over all 47 models.
@@ -256,7 +258,8 @@ continuous streaming.
 - [x] **Il-2: relief along one texture axis is inverted** (found and fixed 2026-12-27): `build_il2m3_skin.py` wrote the green channel of the normal map with the wrong sign, so half of its panel lines were ridges. The map is baked again from the kept bake buffers; paint, ORM and shape are the same. `tools/check_normal_maps.py` (unit tests) measures the sign on every aircraft; the other 46 are right.
 - [ ] **Cockpit normal maps: green is inverted in 40 of 47 cockpits** (measured 2026-12-27 with the curl test of `tools/check_normal_maps.py`, 221 materials, not looked at in the game yet): the height-to-normal helper of the cockpit builders writes the slope along the rows with the wrong sign, so crackle paint, quilting and leather are lit wrongly along one texture axis. Right: `hs129`, `ju87d`, `p39q`, `p47b`; too flat to measure: `p51d-25`, `spitfire-mk2a`, `spitfire-mk9`. Fix the helper, bake again, and let the check cover `*_cockpit.glb`.
 - [ ] **See-through check from more head positions** (found 2026-12-27 on the P-51D-25): `tools/cockpit_geometry/see_through.py` looks from the eye point and 10 cm to each side. A slit ahead of the windscreen that a head further forward or up can see measured 0. Add such positions, measure the fleet, and only then let the gate require them.
-- [ ] **P-51D-25 below the canopy against NAA 109-00-109** (list in spec [0140](specs/0140-p51d-exterior-outline.md)): main wheels 31 cm too far aft (contact points, take-off goldens), upright scoop inlet, exhaust row, belly, trim tab.
+- [x] **P-51D-25 below the canopy against NAA 109-00-109** (2026-12-27, spec [0141](specs/0141-p51d-below-canopy.md)): main wheels 31 cm forward with their contact points, raked scoop inlet, exhaust row, belly, blade mast, trim tab.
+- [ ] **P-51D-25 moving elevators and gun soot** (found 2026-12-27, spec [0141](specs/0141-p51d-below-canopy.md)): `ElevatorL/R` are only the trim tabs (0.80 x 0.20 m), so the elevators stand still when the stick moves; the gun soot is painted 0.2 to 0.6 m inboard of the guns. The smaller leftovers are listed in the spec.
 - [ ] **Side outline of the other aircraft** (spec [0140](specs/0140-p51d-exterior-outline.md)): `side_profile.toml` exists only for the P-51D-25. The overlap score of the others does not show a single wrong height.
 - [x] **Cockpit FOV zoom control** (owner, 2026-12-08): `CockpitFovModel` (`Wide 88°`, `Normal 72°`, `Zoom 42°`) with critically-damped smoothing in cockpit camera mode only; default `[` / `\` / `]` rebindable `FlightAction` presets or `HotasAxis.CockpitFov` selectable in Settings (`Launcher.cs` + `InGameMenu.cs`, `GameSettings.CockpitFovControlMode`; `docs/media/ui/cockpit-fov-zoom.jpg`).
 - [x] **Armoured windscreen refraction — second pass (periscopic over-nose lift)** (2026-12-12,

@@ -202,7 +202,8 @@ two halves on the centre line (draw the starboard one). Outlines of doors that m
   nacelle misleads it, and then a strip of old skin or a step stays.
 - `nearest = true` on a `well`: the roof stays under the first skin more than 0.25 m above, not under the last one. Use it where a second skin runs a few
   centimetres under the outer one (wing inside a nacelle: He 111, Pe-2, C-47): otherwise that skin hangs under the roof with its back to the viewer, and
-  `check_airframe_skin.py` reports `inside-out ... below`. `close_skin = true` at the top of the file backs what is left (slow: minutes per aircraft).
+  `check_airframe_skin.py` reports `inside-out ... below`. Not where the wing is thinner than 0.25 m: there the roof comes out on top (`bay_top_cm2`); split the
+  well and give the part under the second skin a smaller `depth` (P-51D). `close_skin = true` at the top of the file backs what is left (slow: minutes per aircraft).
 - Wells of one leg may touch along an edge: there is no wall between them, only the step of the roof. `roof = 0.46` on a well with `liner = false`
   says how high its own plates stand, so that the well beside it closes the rest.
 - A nose well under a cockpit: the canopy is no skin for the builder, so nothing stops the roof. Give the depth yourself and stay below the floor.
