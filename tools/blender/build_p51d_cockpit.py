@@ -680,6 +680,8 @@ def build(atlas: str, output: Path, exterior: Path) -> None:
     pad = material("CockpitLeather", (.044, .028, .020), .66)
     webbing = material("CockpitWebbing", (.32, .26, .145), .88, double_sided=True)
     rubber = material("CockpitRubber", (.024, .026, .024), .82)
+    line_white = material("CockpitPanelLine", (.46, .45, .41), .62)
+    cord = material("CockpitCord", (.085, .080, .066), .92)
     ink = material("CockpitNeedle", (.86, .84, .68), .52)
     buff = material("CockpitBall", (.78, .70, .48), .42)
     mirror_mat = material("CockpitMirror", (.55, .58, .60), .08, .92)
@@ -1087,6 +1089,21 @@ def build(atlas: str, output: Path, exterior: Path) -> None:
                       [(-.017, -.005), (.011, -.005), (.012, .007), (-.018, .007)],
                       lambda _p, sg=s: Vector((-sg * 0.6, 0.0, -0.8)).normalized(), rail, split_deg=26.0)
 
+        # Bright extruded rail that carries the hood, with its rollers (J 26 side photos).
+        rail_sec = ((.000, .003), (.026, .003), (.026, .010), (.019, .012), (.019, .024), (.024, .026), (.024, .032), (.000, .032))
+        rail_ys = [-.42 + 1.40 * i / 20 for i in range(21)]
+        hr_verts = [(s * (wall_x(yy, sill_z_curve(yy), bvh_fc) + .002 - off), yy, sill_z_curve(yy) + dz)
+                    for yy in rail_ys for off, dz in rail_sec]
+        n_rs = len(rail_sec)
+        hr_faces = [(i * n_rs + k, i * n_rs + (k + 1) % n_rs, (i + 1) * n_rs + (k + 1) % n_rs, (i + 1) * n_rs + k)
+                    for i in range(len(rail_ys) - 1) for k in range(n_rs)]
+        hr_faces += [tuple(range(n_rs)), tuple((len(rail_ys) - 1) * n_rs + k for k in reversed(range(n_rs)))]
+        mesh("Hood rail", hr_verts, hr_faces, alloy)
+        for k in range(9):
+            yy = -.34 + .155 * k
+            disk("Hood rail roller", s * (wall_x(yy, sill_z_curve(yy), bvh_fc) - .021), yy, sill_z_curve(yy) + .004,
+                 .011, .006, steel, 18, (0, 0, 1))
+
         # Smooth riveted longeron panel under the hood rail; the rib heads end behind it (J 26 side photos).
         lp_ys = [-.34 + 1.35 * i / 18 for i in range(19)]
         lp_verts = []
@@ -1487,6 +1504,20 @@ def build(atlas: str, output: Path, exterior: Path) -> None:
         faces = [(i, i + 1, n_a + i + 1, n_a + i) for i in range(n_a - 1)]
         skin_thickness(mesh("Instrument glare visor", verts, faces if side < 0 else [f[::-1] for f in faces], frame_black, True), .003)
 
+        # Apron from the foot of the glass to the underside of the nose skin. Without it the pilot sees sky
+        # through the slit ahead of the windscreen as soon as they lean forward.
+        ap = []
+        for q in upper:
+            q = q + Vector((0.0, 0.0, .005))
+            row = [q]
+            for dy in (.045, .100):
+                hit = bvh_fc.ray_cast(Vector((q.x, q.y + dy, 1.0)), Vector((0.0, 0.0, -1.0)))[0]
+                row.append(Vector((q.x, q.y + dy, min(q.z + dy * .4, hit.z - .006) if hit is not None else q.z)))
+            ap.append(row)
+        skin_thickness(mesh("Windscreen front apron", [tuple(v) for row in ap for v in row],
+                            [(i * 3 + k, i * 3 + k + 1, (i + 1) * 3 + k + 1, (i + 1) * 3 + k)
+                             for i in range(n_a - 1) for k in range(2)], frame_black, True), .003)
+
     # Crash bar: one bare tube from the sill at the bow, up behind the gunsight, and down to the other
     # sill (points triangulated from the USAF and J 26 photos).
     bar_half = [(.336, .998, .366), (.327, 1.018, .376), (.318, 1.053, .383), (.307, 1.076, .397), (.282, 1.119, .433), (.250, 1.148, .472),
@@ -1494,7 +1525,11 @@ def build(atlas: str, output: Path, exterior: Path) -> None:
     bar = [*bar_half, (0.0, 1.241, .629), *[(-x, y, z) for x, y, z in reversed(bar_half)]]
     smooth_pipe("Crash bar", bar, .0135, frame_black, resolution=6)
     for side in (-1, 1):
-        block("Crash bar lug", (side * .347, .998, .356), (.012, .044, .050), frame_black, .003)
+        # The end is rounded off, flattened and bolted to the corner of the windscreen frame (J 26 photo).
+        build_smooth_knob("Crash bar end", side * .336, .996, .366, .0136, .0170, .0136, frame_black)
+        block("Crash bar lug", (side * .343, .978, .363), (.010, .062, .030), frame_black, .004)
+        for yy in (.962, .984):
+            disk("Crash bar bolt", side * .3365, yy, .363, .0055, .005, steel, 6, (1, 0, 0))
 
     # Shock panel: one plate with rounded corners carries every flight and engine instrument.
     sp_hw, sp_z0, sp_z1, sp_r = .2605, .157, .486, .046
@@ -1512,6 +1547,14 @@ def build(atlas: str, output: Path, exterior: Path) -> None:
     for x, z in ((-.245, .278), (-.150, .278), (.082, .278), (.245, .284), (-.245, .172), (-.030, .378), (.090, .398),
                  (-.150, .378), (.245, .172), (-.115, .470), (.115, .470)):
         screw(*p_pos(x, z, SHOCK_DY - .0015), r=.0032, axis=ax_panel)
+    # White line round the flying instruments (USAF photo, AN 01-60JE-1 Fig. 2; yellow on the J 26).
+    blind_line = ((-.2560, .3835), (.1025, .3835), (.1025, .262), (.0770, .236), (.0770, .160))
+    for (xa, za), (xb, zb) in zip(blind_line, blind_line[1:]):
+        ln = math.hypot(xb - xa, zb - za)
+        ux, uz = (xb - xa) / ln * .0018, (zb - za) / ln * .0018
+        card("Panel line", [p_pos(x, z, SHOCK_DY - .0008) for x, z in
+                            ((xa - ux + uz, za - uz - ux), (xb + ux + uz, zb + uz - ux),
+                             (xb + ux - uz, zb + uz + ux), (xa - ux - uz, za - uz + ux))], [(0, 1, 2, 3)], line_white)
     for x, z in ((-.200, .150), (0.0, .150), (.200, .150), (-.267, .240), (.267, .240), (-.267, .400), (.267, .400)):
         disk("Resilient mount", *p_pos(x, z, -.004), .0075, .010, rubber, 16, ax_panel)
 
@@ -1764,7 +1807,7 @@ def build(atlas: str, output: Path, exterior: Path) -> None:
     # -----------------------------------------------------------------------
     # Authored at a reduced size about (0, .460, .704) and then set to the size and place measured on the
     # USAF photo: rear lid 0.12 m wide at y = 1.08, pad top at z = 0.668, reflector centre at z = 0.705.
-    SIGHT_SCALE, SIGHT_FROM, SIGHT_TO = 1.62, Vector((0.0, .460, .704)), Vector((0.0, 1.153, .668))
+    SIGHT_SCALE, SIGHT_FROM, SIGHT_TO = 1.62, Vector((0.0, .460, .704)), Vector((0.0, 1.136, .668))
     before_sight = set(collection.objects)
     sx, sy = 0.0, 0.460
     refl_lo_y, refl_lo_z, refl_hi_y, refl_hi_z, refl_hw = sy - .008, .7080, sy + .0295, .7455, .050
@@ -1781,12 +1824,12 @@ def build(atlas: str, output: Path, exterior: Path) -> None:
 
     # Sculpted matte-black K-14A gyro body + rounded NO HAND HOLD crash pad + scale arc
     smooth_block("K-14A cast body", (sx, sy + .004, .668), (.094, .092, .044), frame_black, .010, segments=4)
-    pad_cushion = DCushion(sx, sy - .0415, .660, .683, .704, .046, .014, .003, .0045, corner_radius=.007)
+    pad_cushion = DCushion(sx, sy - .0415, .656, .669, .704, .046, .014, .004, .0065, corner_radius=.006, arch_power=2.05)
     plate("K-14A crash pad mount", pad_cushion.outline(48, inflate=.0015), sy - .0415, .003, frame_black, .0008)
     pad_verts, pad_faces = pad_cushion.mesh(nx=40, nz=20)
     pad_obj = mesh("K-14A forehead crash pad", pad_verts, pad_faces, rubber, smooth=True)
     pad_obj.modifiers["EdgeSplit"].split_angle = math.radians(60.0)
-    lab_verts, lab_faces, lab_uvs = pad_cushion.label(.054, .027, .680)
+    lab_verts, lab_faces, lab_uvs = pad_cushion.label(.046, .023, .677)
     (pu0, pv0), _, (pu1, pv1), _ = placard_uv_corners(PAD_STENCIL_ASPECT)
     card("K14Pad label", lab_verts, lab_faces, pad_stencil,
          lambda i: (pu0 + (pu1 - pu0) * lab_uvs[i][0], pv0 + (pv1 - pv0) * lab_uvs[i][1]))
@@ -1812,13 +1855,17 @@ def build(atlas: str, output: Path, exterior: Path) -> None:
         a = k * math.tau / 16
         rod("K-14A drum knurl", (drum_x - .008, sy + .004 + .021 * math.cos(a), .634 + .021 * math.sin(a)),
             (drum_x + .008, sy + .004 + .021 * math.cos(a), .634 + .021 * math.sin(a)), .0011, frame_black, 6)
-    for k in range(24):  # range marks on the rim, white on black
-        a = k * math.tau / 24
-        rod("K-14A drum mark", (drum_x - .0085, sy + .004 + .0212 * math.cos(a), .634 + .0212 * math.sin(a)),
-            (drum_x - (.0045 if k % 3 == 0 else .0065), sy + .004 + .0212 * math.cos(a), .634 + .0212 * math.sin(a)), .0004, ink, 6)
-    disk("K-14A wingspan knob", sx + .053, sy + .004, .634, .012, .014, bakelite_brown, 20, (1, 0, 0))
-    smooth_pipe("K-14A power cord", [(drum_x, sy + .018, .622), (drum_x + .002, sy + .022, .606),
-                                     (sx - .034, sy + .014, .596)], .0028, rubber, resolution=2)
+    for k in range(12):  # range marks on the rim between the knurls
+        a = (k + .25) * math.tau / 12
+        rod("K-14A drum mark", (drum_x + .0088, sy + .004 + .0211 * math.cos(a), .634 + .0211 * math.sin(a)),
+            (drum_x + .0062, sy + .004 + .0211 * math.cos(a), .634 + .0211 * math.sin(a)), .00035, silver, 6)
+    # Braided cords from both sides of the housing down to the foot of the sight (J 26 photo).
+    disk("K-14A cord socket", sx + .047, sy + .004, .628, .0075, .010, frame_black, 16, (1, 0, 0))
+    smooth_pipe("K-14A power cord", [(sx + .050, sy + .004, .628), (sx + .0565, sy + .003, .626), (sx + .0605, sy + .003, .620),
+                                     (sx + .0615, sy + .003, .612), (sx + .0595, sy + .003, .604), (sx + .053, sy + .004, .598),
+                                     (sx + .044, sy + .005, .595), (sx + .034, sy + .006, .594)], .0024, cord, resolution=3)
+    smooth_pipe("K-14A range cord", [(drum_x + .004, sy + .010, .616), (drum_x - .002, sy + .012, .604),
+                                     (drum_x + .006, sy + .012, .594), (sx - .032, sy + .008, .593)], .0024, cord, resolution=3)
 
     # Projector barrel and condenser lens on top of the body, under the combiner
     disk("K-14A lens barrel", sx, sy + .002, .692, .030, .010, frame_black, 32, (0, 0, 1))
@@ -1888,7 +1935,7 @@ def build(atlas: str, output: Path, exterior: Path) -> None:
 
     # Live ThrottleLever, PropLever, MixtureLever (slotted gates + sculpted grips + friction wheel)
     lever_specs = (
-        ("ThrottleLever", -.026, .355, .352, .017, .014, .011, black),
+        ("ThrottleLever", -.026, .355, .384, .019, .019, .019, black),
         ("PropLever", 0.0, .372, .338, .011, .012, .011, alloy),
         ("MixtureLever", .026, .388, .326, .010, .011, .010, red),
     )
@@ -1899,10 +1946,18 @@ def build(atlas: str, output: Path, exterior: Path) -> None:
         l_parts = [
             rod("Quadrant lever stem", piv, (lx, ly, lz - .008), .0050, steel, 16),
             rod("Quadrant lever collar", (lx, ly, lz - .012), (lx, ly, lz - .005), .0072, alloy, 14),
-            build_smooth_knob("Quadrant lever knob", lx, ly, lz, rx, ry, rz, mat_g),
         ]
         if l_name == "ThrottleLever":
-            l_parts.append(disk("Throttle mic button", lx + rx, ly, lz, .005, .006, red, 12, (1, 0, 0)))
+            # Ribbed twist grip of the K-14 installation; it lies across the lever and points inboard (J 26 photo).
+            ga, gb = Vector((lx - .003, ly - .003, lz - .002)), Vector((lx + .080, ly + .021, lz + .004))
+            l_parts.append(rod("Throttle grip", ga, gb, rx, mat_g, 24))
+            for k in range(12):
+                c = ga.lerp(gb, .16 + .064 * k)
+                l_parts.append(rod("Throttle grip rib", c, c + (gb - ga).normalized() * .0032, rx + .0014, mat_g, 24))
+            l_parts.append(rod("Throttle grip collar", ga, ga.lerp(gb, .10), rx + .0020, alloy, 24))
+            l_parts.append(rod("Throttle mic button", gb, gb + (gb - ga).normalized() * .004, .0062, red, 14))
+        else:
+            l_parts.append(build_smooth_knob("Quadrant lever knob", lx, ly, lz, rx, ry, rz, mat_g))
         animated_specs.append((l_name, l_parts, piv, None))
 
     # Quadrant friction lock wheel & lever on inboard cheek
@@ -2082,7 +2137,8 @@ def build(atlas: str, output: Path, exterior: Path) -> None:
     for s in (-1, 1):
         px_p = s * .146
         ped_parts = [
-            rod("Rudder pushrod", (px_p, .260, -.078), (px_p, py_ped + .020, .035), .012, steel, 16),
+            # Runs forward from the back of the pedal into the firewall; nothing sticks out towards the seat.
+            rod("Rudder pushrod", (px_p, py_ped + .010, .035), (px_p, py_ped + .240, .020), .012, steel, 16),
             smooth_block("Cast rudder pedal", (px_p, py_ped, .062), (.114, .022, .122), alloy, .005),
             rod("Toe brake cylinder", (px_p, py_ped + .020, .024), (px_p, py_ped + .022, .102), .014, steel, 14),
         ]
@@ -2100,26 +2156,23 @@ def build(atlas: str, output: Path, exterior: Path) -> None:
 
     # --- ARMOURED PILOT SEAT & USAAF HARNESS ---
     # One pressed bucket (NASM and J 26 photos): the section is a U that is deepest where pan and back meet.
-    # Rows: y, z of the centre line, half width, height of the side.
-    seat_rows = ((1.036, -.188, .185, .012), (1.020, -.166, .190, .032), (.950, -.160, .197, .075), (.850, -.162, .203, .125),
-                 (.740, -.166, .207, .168), (.668, -.150, .210, .185), (.630, -.095, .210, .170), (.600, .000, .210, .130),
-                 (.570, .110, .205, .100), (.535, .225, .195, .075), (.508, .315, .180, .050), (.495, .362, .165, .028),
-                 (.487, .378, .155, .010))
+    # Rows: y, z of the centre line, half width, y, z of the rim.
+    seat_rows = ((1.036, -.188, .185, 1.036, -.176), (1.020, -.166, .190, 1.022, -.134), (.950, -.160, .197, .955, -.085),
+                 (.850, -.162, .203, .872, -.037), (.740, -.166, .207, .800, .000), (.668, -.150, .210, .762, .022),
+                 (.630, -.095, .210, .738, .050), (.600, .000, .210, .710, .095), (.570, .110, .205, .666, .150),
+                 (.535, .225, .195, .609, .245), (.508, .315, .180, .557, .325), (.495, .362, .165, .523, .366),
+                 (.487, .378, .155, .497, .381))
     seat_verts = []
-    for i, (yy, zz, w, h) in enumerate(seat_rows):
-        a, b = seat_rows[max(0, i - 1)], seat_rows[min(len(seat_rows) - 1, i + 1)]
-        ty, tz = b[0] - a[0], b[1] - a[1]
-        ln = math.hypot(ty, tz)
-        ny, nz = tz / ln, -ty / ln  # towards the pilot: up from the pan, forward from the back
-        side_pts = [(w + .020, h), (w + .008, h * .55), (w - .004, min(.020, h * .4)), (w - .034, .003), (w * .5, 0.0)]
-        section = [(-x, off) for x, off in side_pts] + [(0.0, 0.0)] + list(reversed(side_pts))
-        seat_verts += [(x, yy + ny * off, zz + nz * off) for x, off in section]
+    for yy, zz, w, ry, rz in seat_rows:
+        side_pts = [(w + .020, 1.0), (w + .008, .55), (w - .004, .16), (w - .034, .02), (w * .5, 0.0)]
+        section = [(-x, f) for x, f in side_pts] + [(0.0, 0.0)] + list(reversed(side_pts))
+        seat_verts += [(x, yy + (ry - yy) * f, zz + (rz - zz) * f) for x, f in section]
     n_sec = 11
     skin_thickness(mesh("Pilot seat bucket", seat_verts,
                         [(i * n_sec + k, i * n_sec + k + 1, (i + 1) * n_sec + k + 1, (i + 1) * n_sec + k)
                          for i in range(len(seat_rows) - 1) for k in range(n_sec - 1)], seat_mat, True), .005)
     for i in range(1, len(seat_rows) - 2, 2):
-        yy, zz, w, _ = seat_rows[i]
+        yy, zz, w = seat_rows[i][:3]
         for s in (-1, 1):
             rivet("Seat rivet", (s * (w - .045), yy, zz + .004), (0, .3, 1) if i < 6 else (0, 1, .3), .0030, silver)
     smooth_block("Seat leather cushion", (0.0, .845, -.123), (.336, .300, .072), pad, .022)
@@ -2156,13 +2209,22 @@ def build(atlas: str, output: Path, exterior: Path) -> None:
             return (x, seat_rows[row][0] + (b[1] - a[1]) / ln * lift, seat_rows[row][1] - (b[0] - a[0]) / ln * lift)
 
         path = [(w_s, .334, .406), (w_s, .390, .405), (w_s, .474, .397)]  # through the slot in the armour plate
-        path += [on_seat(row, w_s * (1.0 + .04 * (12 - row))) for row in range(12, 5, -1)]
-        path += [(w_s * 1.28, .690, -.094), (w_s * 1.32, .740, -.084), (w_s * 1.24, .800, -.0855), (w_s * 1.10, .850, -.0855)]
-        h_verts = [(px + off, py, pz) for px, py, pz in path for off in (-.021, .021)]
-        skin_thickness(mesh("Harness webbing", h_verts,
-                            [(i, i + 1, i + 3, i + 2) for i in range(0, len(h_verts) - 2, 2)], webbing), .0025)
+        path += [on_seat(row, w_s * (1.0 + .04 * (12 - row))) for row in range(12, 6, -1)]
+        # Over the back edge of the cushion and down to the buckle in the middle of the lap belt.
+        path += [(s * .096, .640, -.052), (s * .090, .676, -.074), (s * .080, .718, -.0805), (s * .062, .775, -.0830),
+                 (s * .034, .842, -.0830)]
+        belts = [[(px + off, py, pz) for px, py, pz in path for off in (-.021, .021)]]
+        lap = [(s * .200, .690, -.030), (s * .186, .716, -.062), (s * .160, .748, -.0790), (s * .110, .800, -.0835),
+               (s * .024, .858, -.0835)]
+        belts.append([(px, py + off, pz) for px, py, pz in lap for off in (-.022, .022)])
+        for verts in belts:
+            skin_thickness(mesh("Harness webbing", verts,
+                                [(i, i + 1, i + 3, i + 2) for i in range(0, len(verts) - 2, 2)], webbing), .0025)
         bx, by, bz = on_seat(8, w_s * 1.16, .011)
         block("Harness adjustment buckle", (bx, by, bz), (.045, .007, .024), steel, .002, (math.radians(17), 0, 0))
+        block("Lap belt adjuster", (s * .110, .800, -.0800), (.024, .050, .007), steel, .002)
+    block("Lap belt buckle", (0.0, .856, -.0780), (.066, .054, .010), steel, .003)
+    rod("Harness guide bar", (-.170, .352, .398), (.170, .352, .398), .0050, steel, 14)
 
     # Fuselage-tank top deck: closes the bay behind the armour at shoulder height under the rear bubble.
     deck_y0, deck_y1, deck_z = -.556, .334, .400

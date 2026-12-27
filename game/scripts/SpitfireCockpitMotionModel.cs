@@ -728,8 +728,17 @@ public static class SpitfireCockpitMotionModel
                     FloodTargetX: 0.0f, FloodTargetY: 0.22f, FloodTargetZ: -0.58f,
                     FloodSpotAngleDeg: 54.0f, FloodSpotAttenuation: 1.75f);
 
-            case "spitfire-mk14":
             case "p51d-25":
+                // The panel stands 0.63 m ahead of the eye, under the windscreen: the light that enters
+                // there comes from above and ahead of the pilot, so the bounce lamp stands ahead too.
+                return new CockpitLightPlacement(
+                    BounceX: 0.0f, BounceY: ey + 0.075f, BounceZ: ez - 0.14f, BounceRange: 1.55f,
+                    FloodX: ex, FloodY: ey - 0.17f, FloodZ: ez - 0.18f, FloodRange: 1.55f,
+                    FloodAttenuation: 1.25f, FloodEnergyScale: 1.05f,
+                    FloodTargetX: ex, FloodTargetY: ey - 0.40f, FloodTargetZ: ez - 0.63f,
+                    FloodSpotAngleDeg: 55.0f, FloodSpotAttenuation: 1.72f);
+
+            case "spitfire-mk14":
             case "p47b":
             case "la5fn":
             case "la7":
