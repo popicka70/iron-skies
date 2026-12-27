@@ -3,7 +3,7 @@
   "source_url": "https://www.maritime.org/doc/id/fm30-30-air/sheet233.htm",
   "author": "US War Department FM 30-30 / Navy Department BUAER 3, April 1943, sheet 233 (LANCASTER, R.A.F.)",
   "license": "Public domain",
-  "note": "Public-domain US War Department recognition card (FM 30-30 / BUAER 3, April 1943; the scan is sheet 233 of the consolidated AN-OPNAV-P24-100 manual). Three solid silhouettes: front (top), plan (middle, nose UP the page) and side (bottom, nose LEFT). The card is a solid fill, not a halftone photograph: its black silhouettes carry no white national markings, so the flood fill of the drawing's own lines gives a closed mask. The page is a 1000 x 624 scan (about 9.7 px/m on the airframe), so the views are upsampled 6x before cropping. Crop coordinates are post-upsample pixels. The card's side elevation is vertically compressed (fin top to tail-wheel bottom is 48 px where the 6.25 m published height needs 61 px at the plan's scale), so views.side.span_m carries the published height and the extractor restores sy. The card's plan is drawn nose-up: rotate -90 (clockwise) makes it nose-right and flip_y puts starboard at the top. No typed silhouette_polygon.",
+  "note": "Public-domain US War Department recognition card (FM 30-30 / BUAER 3, April 1943; the scan is sheet 233 of the consolidated AN-OPNAV-P24-100 manual). Three solid silhouettes: front (top), plan (middle, nose UP the page) and side (bottom, nose LEFT). The card is a solid fill, not a halftone photograph: its black silhouettes carry no white national markings, so the flood fill of the drawing's own lines gives a closed mask. The page is a 1000 x 624 scan (about 9.7 px/m on the airframe), so the views are upsampled 6x before cropping. Crop coordinates are post-upsample pixels. The card's side silhouette is slightly compressed vertically (3.60 m at the plan/front scale), whereas the card's own unstretched front silhouette measures 4.40 m from fuselage belly to oval fin tips (and independent 3-view drawings measure 4.30 m clean airframe height; the published 6.25 m height is three-point with main wheels down). Setting views.side.span_m = 4.40 restores the true gear-up airframe height without the erroneous 27% vertical overstretch. The card's plan is drawn nose-up: rotate -90 (clockwise) makes it nose-right and flip_y puts starboard at the top. No typed silhouette_polygon.",
   "threshold": 145,
   "upsample": 6,
   "close_px": 14,
@@ -22,10 +22,10 @@
       ],
       "flip_x": true,
       "length_m": 21.18,
-      "span_m": 5.21,
+      "span_m": 4.40,
       "close_px": 14,
       "mask_blob_min_px": 800,
-      "note": "FM 30-30 side elevation, nose left, flipped to the canonical nose-right frame. Drawn with the undercarriage down and the fuselage top line level within 2 deg (the printed card has no ground line), so no rotate_deg. The card's side is vertically compressed; span_m = 6.25 m (published three-point height) restores the vertical scale (lesson 29)."
+      "note": "FM 30-30 side elevation, nose left, flipped to the canonical nose-right frame. Drawn gear-up and level; span_m = 4.40 m matches the card's unstretched front elevation (4.405 m) and true gear-up airframe height (~4.30-4.40 m, vs 6.25 m three-point gear-down height)."
     },
     "top": {
       "crop": [

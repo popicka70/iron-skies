@@ -113,21 +113,23 @@ WS_BL = (-0.215, WS_BOW_Y, 1.245 - COG_Z_SHIFT)
 WS_BR = (+0.215, WS_BOW_Y, 1.245 - COG_Z_SHIFT)
 DORSAL_TURRET_S = 7.65   # Aft fuselage Martin 250CE turret station behind wing trailing edge
 VENTRAL_GUN_S = 6.20
-FIN_LE_S = 11.00
-RUDDER_HINGE_S = 13.45
+FIN_LE_S = 10.82
+RUDDER_HINGE_S = 13.12
 FUSELAGE_END_S = 14.63
 
-# Exact fuselage curves (preserved verbatim for 100% hero-cockpit & blueprint compatibility!)
+# Exact fuselage curves forward of s=7.20 (preserved verbatim for 100% hero-cockpit compatibility!);
+# aft of the Martin 250CE dorsal turret (s>=8.15), smoothly steps down to the authentic level aft
+# spine (AN 01-40AL-2 Fig. 9 & USAF A-20G-35-DO photos) without the artificial s=9.0 hump / s=9.5 dip.
 FUSELAGE_TOP = Curve(
     samples=[],
     windows=[(_y(2.40), _y(9.00)), (_y(11.00), _y(FUSELAGE_END_S + 0.4))],
     anchors=[
         (_y(0.0), _z(0.00)), (_y(0.5), _z(0.29)), (_y(1.0), _z(0.45)),
         (_y(1.5), _z(0.55)), (_y(2.0), _z(0.61)), (_y(2.40), _z(0.68)),
-        (_y(4.55), _z(0.82)), (_y(7.20), _z(0.90)), (_y(9.00), _z(0.95)),
-        (_y(9.50), _z(0.81)), (_y(10.0), _z(0.81)), (_y(10.5), _z(0.84)),
-        (_y(11.0), _z(0.98)), (_y(12.0), _z(1.00)), (_y(13.0), _z(0.98)),
-        (_y(14.0), _z(0.86)), (_y(FUSELAGE_END_S), _z(0.62)),
+        (_y(4.55), _z(0.82)), (_y(7.20), _z(0.90)), (_y(8.15), _z(0.90)),
+        (_y(8.65), _z(0.80)), (_y(9.40), _z(0.79)), (_y(10.20), _z(0.81)),
+        (_y(10.80), _z(0.86)), (_y(11.40), _z(0.94)), (_y(12.20), _z(0.96)),
+        (_y(13.20), _z(0.92)), (_y(14.00), _z(0.84)), (_y(FUSELAGE_END_S), _z(0.62)),
     ],
 )
 FUSELAGE_BOTTOM = Curve(
@@ -212,7 +214,7 @@ TAIL_THICKNESS = 0.10
 NACELLE_X = 2.565
 NACELLE_Z = WING_ROOT_Z + math.tan(WING_DIHEDRAL) * NACELLE_X - 0.18  # +0.6246 m
 NACELLE_FRONT_S = 4.00
-NACELLE_REAR_S = 9.15
+NACELLE_REAR_S = 9.14
 NACELLE_RADIUS = 0.665
 SPINNER_TIP_S = 3.52
 PROP_S = 3.74
@@ -970,17 +972,31 @@ def build_surfaces(exterior, mats):
 
 
 def build_fin(exterior, mats):
-    """Tall rounded A-20G vertical fin with cleanly separated single Rudder node."""
+    """Tall full-rounded A-20G vertical fin & full-height Rudder sharing one smooth dome curve.
+
+    Matches AN 01-40AL-2 Figure 9 (4.65 m airframe height), Douglas_A-20_Havoc.svg, FM 30-30,
+    and A-20G-35-DO photos: swept leading edge, smooth semi-elliptical dome peaking at z=3.590
+    (z_post=3.800), and a continuous vertical rudder hinge at s=13.12 running all the way up
+    into the dome with zero FinCap overhang or horizontal step (check_fin_tip.py <= 1 mm).
+    """
     mat = mats["airframe"]
     outline = [
-        (0.90, 11.00, 14.55),
-        (1.20, 11.35, 14.48),
-        (1.60, 11.65, 14.35),
-        (2.00, 11.85, 14.22),
-        (2.40, 12.00, 14.08),
-        (2.80, 12.05, 13.86),
-        (3.20, 12.12, 13.66),
-        (3.50, 12.18, 13.60),
+        (0.84, 10.82, 14.32),
+        (1.05, 11.18, 14.28),
+        (1.25, 11.44, 14.21),
+        (1.55, 11.64, 14.11),
+        (2.00, 11.77, 13.99),
+        (2.45, 11.89, 13.88),
+        (2.85, 12.00, 13.78),
+        (3.10, 12.08, 13.70),
+        (3.23, 12.14, 13.63),
+        (3.35, 12.23, 13.54),
+        (3.45, 12.34, 13.44),
+        (3.52, 12.46, 13.33),
+        (3.565, 12.60, 13.22),
+        (3.583, 12.74, 13.132),
+        (3.586, 12.78, 13.112),
+        (3.590, 12.88, 13.00),
     ]
     zs = [z for z, _, _ in outline]
 
@@ -996,73 +1012,83 @@ def build_fin(exterior, mats):
             outline[i][2] + (outline[i + 1][2] - outline[i][2]) * f,
         )
 
-    # Fixed vertical fin below cap (z = 0.90..3.05, stops at RUDDER_HINGE_S - 0.003)
+    def fin_thickness(z: float) -> float:
+        t = max(0.0, min(1.0, (z - 0.84) / (3.590 - 0.84)))
+        base_t = 0.082 + (0.062 - 0.082) * t
+        if z > 3.50:
+            u = max(0.0, min(1.0, (z - 3.50) / (3.590 - 3.50)))
+            base_t *= max(0.32, math.sqrt(max(0.0, 1.0 - 0.88 * u * u)))
+        return base_t
+
     hinge_s = RUDDER_HINGE_S
     hinge_y = _y(hinge_s)
-    fin_low_levels = [0.90 + (3.05 - 0.90) * i / 10.0 for i in range(11)]
-    fin_low_rings = []
-    for i, z in enumerate(fin_low_levels):
+
+    # 1. Fixed vertical Fin running all the way up to the rounded dome crown (z = 0.84..3.590),
+    # clipped cleanly at s = hinge_s - 0.0025 wherever the rudder sits aft of the hinge.
+    fin_levels = [
+        0.84, 1.05, 1.25, 1.55, 1.85, 2.15, 2.45, 2.75, 2.98,
+        3.10, 3.23, 3.35, 3.45, 3.52, 3.565, 3.583, 3.586, 3.590,
+    ]
+    fin_rings = []
+    for z in fin_levels:
         le_s, te_s = at(z)
-        f_te_s = min(te_s, hinge_s - 0.003)
-        full_chord = max(te_s - le_s, 0.10)
-        f_chord = max(0.08, f_te_s - le_s)
-        thickness = 0.08 + (0.062 - 0.08) * (i / 10.0)
+        f_te_s = min(te_s, hinge_s - 0.0025)
+        full_chord = max(te_s - le_s, 0.08)
+        f_chord = max(0.06, f_te_s - le_s)
+        thick = fin_thickness(z)
         xs = [0.5 * (1.0 - math.cos(math.pi * k / 12.0)) for k in range(13)]
         ring = []
         for xc in xs:
             sp = le_s + xc * f_chord
-            xc_full = min(0.95, (sp - le_s) / full_chord)
-            hw = naca_offset(0.0, 0.4, thickness, xc_full)[1] * full_chord
+            xc_full = min(0.96, (sp - le_s) / full_chord)
+            hw = naca_offset(0.0, 0.4, thick, xc_full)[1] * full_chord
             ring.append((hw, _y(sp), z))
-        for xc in reversed(xs[1:]):
+        for xc in reversed(xs[1:-1]):
             sp = le_s + xc * f_chord
-            xc_full = min(0.95, (sp - le_s) / full_chord)
-            hw = naca_offset(0.0, 0.4, thickness, xc_full)[1] * full_chord
+            xc_full = min(0.96, (sp - le_s) / full_chord)
+            hw = naca_offset(0.0, 0.4, thick, xc_full)[1] * full_chord
             ring.append((-hw, _y(sp), z))
-        fin_low_rings.append(ring)
-    fin_low = loft("Fin", fin_low_rings, exterior, mat, cap_start=True, cap_end=True, split_angle_deg=32.0)
-    set_part_tag(fin_low, 4)
+        fin_rings.append(ring)
+    fin = loft("Fin", fin_rings, exterior, mat, cap_start=True, cap_end=True, split_angle_deg=32.0)
+    set_part_tag(fin, 4)
 
-    # Upper rounded fin cap (z = 3.05..3.50, full chord)
-    fin_cap_levels = [3.05, 3.20, 3.35, 3.45, 3.50]
-    fin_cap_rings = []
-    for z in fin_cap_levels:
-        le_s, te_s = at(z)
-        chord = max(te_s - le_s, 0.08)
-        thickness = 0.062
-        xs = [0.5 * (1.0 - math.cos(math.pi * k / 12.0)) for k in range(13)]
-        fin_cap_rings.append(
-            [(naca_offset(0.0, 0.4, thickness, xc)[1] * chord, _y(le_s + xc * chord), z) for xc in xs]
-            + [(-naca_offset(0.0, 0.4, thickness, xc)[1] * chord, _y(le_s + xc * chord), z) for xc in reversed(xs[1:])]
-        )
-    fin_cap = loft("FinCap", fin_cap_rings, exterior, mat, cap_start=True, cap_end=True, split_angle_deg=32.0)
-    set_part_tag(fin_cap, 4)
-
-    # Cleanly separated single Rudder node (physical 6 mm hinge gap!)
-    hinge_z = 1.90
-    rudder_levels = [0.92 + (3.04 - 0.92) * i / 10.0 for i in range(11)]
+    # 2. Full-height single Rudder matching exact NACA airfoil cross-section & rounded dome curve
+    # from z = 0.88 up to z = 3.5845 where te_s(z) meets the vertical hinge line (5 mm gap, 0 step!).
+    hinge_z = 2.05
+    rudder_levels = [
+        0.88, 1.05, 1.25, 1.55, 1.85, 2.15, 2.45, 2.75, 2.98,
+        3.10, 3.23, 3.35, 3.45, 3.52, 3.565, 3.580, 3.5845,
+    ]
     rudder_rings = []
     for z in rudder_levels:
         le_s, te_s = at(z)
-        r_le_s = hinge_s + 0.003
-        full_chord = max(te_s - le_s, 0.10)
-        r_chord = max(0.06, te_s - r_le_s)
-        hf = min(0.88, (r_le_s - le_s) / full_chord)
-        hw_max = naca_offset(0.0, 0.4, 0.072, hf)[1] * full_chord
-        rudder_rings.append([
-            (
-                hw_max * math.sin(t),
-                _y(r_le_s + r_chord * (1.0 - math.cos(t)) * 0.5) - hinge_y,
-                z - hinge_z,
-            )
-            for t in (math.tau * k / 16 for k in range(16))
-        ])
+        r_le_s = hinge_s + 0.0025
+        full_chord = max(te_s - le_s, 0.08)
+        r_chord = max(0.006, te_s - r_le_s)
+        thick = fin_thickness(z)
+        hf = max(0.05, min(0.92, (r_le_s - le_s) / full_chord))
+        hw_h = naca_offset(0.0, 0.4, thick, hf)[1] * full_chord
+        nose_len = min(hw_h * 0.85, r_chord * 0.30)
+        pts_r = []
+        for k in range(4):
+            ang = 0.5 * math.pi * k / 3.0
+            sp = r_le_s + nose_len * (1.0 - math.cos(ang))
+            hw = hw_h * math.sin(ang)
+            pts_r.append((hw, _y(sp) - hinge_y, z - hinge_z))
+        for k in range(1, 9):
+            u = k / 8.0
+            sp = r_le_s + nose_len + (r_chord - nose_len) * u
+            xc_full = min(1.0, (sp - le_s) / full_chord)
+            hw = naca_offset(0.0, 0.4, thick, xc_full)[1] * full_chord
+            pts_r.append((hw, _y(sp) - hinge_y, z - hinge_z))
+        pts_l = [(-x, y, zp) for x, y, zp in reversed(pts_r[1:-1])]
+        rudder_rings.append(pts_r + pts_l)
     rudder = loft("Rudder", rudder_rings, exterior, mat, cap_start=True, cap_end=True, split_angle_deg=32.0)
     rudder.location = (0.0, hinge_y, hinge_z)
     set_part_tag(rudder, 5)
 
-    for z_h in (1.28, 1.95, 2.68):
-        box(f"FinHinge_{z_h:.2f}", (0.0, hinge_y, z_h), (0.088, 0.044, 0.022),
+    for z_h in (1.28, 2.05, 2.82):
+        box(f"FinHinge_{z_h:.2f}", (0.0, hinge_y, z_h), (0.068, 0.044, 0.022),
             exterior, mats["metal_strut"])
 
 
@@ -1094,7 +1120,7 @@ def build_engines(exterior, mats):
         front = NACELLE_FRONT_S
         r_cowl = NACELLE_RADIUS  # 0.69 m
 
-        # 1. Open NACA Radial Cowling & Tapered Streamlined A-20G Nacelle
+        # 1. Open NACA Radial Cowling & Sleek Tapered A-20G Nacelle (with rounded teardrop tail)
         nac_profile = [
             (front + 0.01, r_cowl * 0.96),
             (front + 0.09, r_cowl),
@@ -1104,9 +1130,10 @@ def build_engines(exterior, mats):
             (6.00, 0.68),
             (6.80, 0.63),
             (7.60, 0.53),
-            (8.35, 0.40),
-            (8.88, 0.22),
-            (NACELLE_REAR_S, 0.03),
+            (8.35, 0.34),
+            (8.88, 0.17),
+            (9.04, 0.11),
+            (NACELLE_REAR_S, 0.035),
         ]
         nac_rings = [
             ellipse_y(x, _y(st), nacelle_centre_z(st), r, r * 0.92, n=48)
@@ -1652,8 +1679,7 @@ def build_nose_guns_turrets_and_details(exterior, mats):
     # --- 2. Martin 250CE-10 Twin-.50 Dorsal Turret at Aft Fuselage Station ---
     dy = _y(DORSAL_TURRET_S)  # -2.29 m (aft fuselage station right behind wing box)
     _, d_top, _, _ = fuselage_station_at(dy)
-    d_base_z = d_top - 0.05
-    d_h = 0.30
+    d_base_z = d_top - 0.04  # 0.86 m -> static collar z_post [1.059, 1.131] for exterior_hide_cap.py!
     # Horizontal circular turret base ring & collar stays static on fuselage spine
     cylinder("DorsalTurretCollar", (0.0, dy, d_base_z + 0.025), 0.51, 0.072,
              exterior, mats["metal_strut"], axis=(0, 0, 1), vertices=32)
@@ -1663,27 +1689,52 @@ def build_nose_guns_turrets_and_details(exterior, mats):
         "dorsal", (0.0, -2.29, 1.25 - COG_Z_SHIFT), rest_az_deg=180.0, rest_el_deg=0.0, collection=exterior,
     )
     before_dorsal_yaw = set(collection_objects(exterior))
-    dorsal_rings = [
-        [(0.48 * w * math.cos(a), dy + 0.50 * w * math.sin(a), d_base_z + h * d_h)
+    # Raised rotating aluminum turret skirt/ring (z_pre = 0.89..0.96) + full hemispherical
+    # Martin 250CE-10 Perspex bubble dome (z_pre = 0.955..1.355, z_post = 1.565, rising
+    # 0.455 m proud above the turret deck & 0.565 m above the aft spine, matching USAF A-20G-35-DO photos!)
+    skirt_rings = [
+        [(r * math.cos(a), dy + r * math.sin(a), z_s)
          for a in (i * math.tau / 32 for i in range(32))]
-        for h, w in ((0.00, 1.00), (0.28, 0.98), (0.60, 0.88), (0.85, 0.65), (1.00, 0.22))
+        for z_s, r in ((0.89, 0.505), (0.925, 0.498), (0.960, 0.488))
+    ]
+    loft("DorsalTurretSkirt", skirt_rings, exterior, mats["frame_ext"],
+         cap_start=False, cap_end=False, split_angle_deg=42.0)
+
+    dome_base_z = 0.955
+    dome_h = 0.40
+    dorsal_rings = [
+        [(0.475 * w * math.cos(a), dy + 0.485 * w * math.sin(a), dome_base_z + h * dome_h)
+         for a in (i * math.tau / 32 for i in range(32))]
+        for h, w in (
+            (0.00, 1.000),
+            (0.22, 0.976),
+            (0.45, 0.893),
+            (0.66, 0.751),
+            (0.83, 0.558),
+            (0.94, 0.341),
+            (1.00, 0.120),
+        )
     ]
     loft("DorsalTurretGlass", dorsal_rings, exterior, mats["glass_clear"],
          cap_start=False, cap_end=True, split_angle_deg=50.0)
-    clean_tube("DorsalTurretSill", dorsal_rings[0] + dorsal_rings[0][:1], 0.015,
+    clean_tube("DorsalTurretSill", dorsal_rings[0] + dorsal_rings[0][:1], 0.016,
                exterior, mats["frame_ext"], sides=6)
-    clean_tube("DorsalTurretMidRing", dorsal_rings[2] + dorsal_rings[2][:1], 0.010,
+    clean_tube("DorsalTurretWaistRing", dorsal_rings[2] + dorsal_rings[2][:1], 0.011,
                exterior, mats["frame_ext"], sides=6)
-    for idx in (0, 8, 16, 24):
+    clean_tube("DorsalTurretCrownRing", dorsal_rings[5] + dorsal_rings[5][:1], 0.009,
+               exterior, mats["frame_ext"], sides=6)
+    for idx in (2, 7, 13, 19, 25, 30):
         clean_tube(f"DorsalTurretBow{idx}", [ring[idx] for ring in dorsal_rings], 0.010,
                    exterior, mats["frame_ext"], sides=6)
-    box("DorsalTurretCradle", (0.0, dy, d_base_z + 0.08), (0.38, 0.24, 0.13),
+    box("DorsalTurretCradle", (0.0, dy, dome_base_z + 0.05), (0.38, 0.25, 0.15),
         exterior, mats["cockpit_dark"])
     for side in (-1.0, 1.0):
-        box(f"DorsalAmmoBox{side:+.0f}", (side * 0.24, dy + 0.02, d_base_z + 0.10),
-            (0.10, 0.22, 0.13), exterior, mats["interior"])
-    cylinder("DorsalGunnerHelmet", (0.0, dy + 0.07, d_base_z + 0.16), 0.072, 0.100,
-             exterior, mats["leather"], axis=(0, 0, 1), vertices=10)
+        box(f"DorsalAmmoBox{side:+.0f}", (side * 0.26, dy + 0.03, dome_base_z + 0.07),
+            (0.11, 0.23, 0.16), exterior, mats["interior"])
+    box("DorsalArmorBack", (0.0, dy + 0.21, dome_base_z + 0.12), (0.32, 0.04, 0.24),
+        exterior, mats["interior"])
+    cylinder("DorsalGunnerHelmet", (0.0, dy + 0.09, dome_base_z + 0.21), 0.078, 0.120,
+             exterior, mats["leather"], axis=(0, 0, 1), vertices=12)
     _attach_grouped_local(
         "ExtDorsalDome",
         [o for o in collection_objects(exterior) if o not in before_dorsal_yaw and o.type == "MESH"],
@@ -1694,8 +1745,8 @@ def build_nose_guns_turrets_and_details(exterior, mats):
     for side in (-1.0, 1.0):
         build_m2_gun(
             f"DorsalGun{side:+.0f}",
-            (side * 0.102, dy - 0.04, d_base_z + 0.18),
-            (side * 0.102, dy - 0.84, d_base_z + 0.18),
+            (side * 0.102, dy - 0.04, dome_base_z + 0.105),
+            (side * 0.102, dy - 0.88, dome_base_z + 0.105),
             exterior, mats,
         )
     _attach_grouped_local(
@@ -1774,10 +1825,10 @@ def build_nose_guns_turrets_and_details(exterior, mats):
     mast_top = (mast_x, my - 0.08, m_top + 0.38)
     cylinder_between("AntennaMast", (mast_x, my, m_top - 0.02), mast_top,
                      0.014, exterior, mats["dark_ext"], vertices=8)
-    fin_anchor = (0.0, _y(12.22), 3.38)
+    fin_anchor = (0.0, _y(12.16), 3.20)
     clean_tube(
         "AntennaWireMain",
-        [mast_top, (0.18, _y(8.80), 2.50), fin_anchor],
+        [mast_top, (0.18, _y(8.80), 2.45), fin_anchor],
         0.0040, exterior, mats["dark_ext"], sides=5,
     )
 

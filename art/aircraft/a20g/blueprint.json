@@ -39,14 +39,67 @@
         "why": "side: FUS. REF. LINE text and its leader above the nose; the leader would otherwise join the frame line and set the mask frame"
       },
       {
-        "line": [
+        "rect": [
           1540,
-          1947,
-          1714,
-          1947
+          1943,
+          1785,
+          1949
         ],
-        "width": 6,
-        "why": "side: 55.70 fin-chord dimension extension line left of the fin cap; it is attached to the cap and would add a spur"
+        "why": "side: 55.70 top horizontal tangent line left of the rounded fin dome apex; leaving it sealed a square corner over the fin leading edge"
+      },
+      {
+        "rect": [
+          1878,
+          1943,
+          1968,
+          1949
+        ],
+        "why": "side: 55.70 top horizontal tangent line right of the rounded fin dome apex; leaving it sealed a square corner over the rudder tip"
+      },
+      {
+        "rect": [
+          1728,
+          1936,
+          1746,
+          1972
+        ],
+        "why": "side: 55.70 left slanted tangent extension above where it meets the rounded fin leading edge (y 1974)"
+      },
+      {
+        "rect": [
+          1920,
+          1936,
+          1934,
+          1980
+        ],
+        "why": "side: 55.70 right slanted tangent extension above where it meets the rounded rudder trailing edge (y 1982)"
+      },
+      {
+        "rect": [
+          1834,
+          1936,
+          1872,
+          1943
+        ],
+        "why": "side: 55.70 rudder-hinge vertical extension lines above the fin dome apex (y 1945)"
+      },
+      {
+        "rect": [
+          2004,
+          2083,
+          2012,
+          2290
+        ],
+        "why": "side: 111.40 right vertical drop line behind the slanted rudder trailing edge (stops cleanly above where it meets the rudder heel at y 2295)"
+      },
+      {
+        "rect": [
+          1995,
+          2185,
+          2044,
+          2196
+        ],
+        "why": "side: 32 3/8 rudder-tab horizontal dimension leader outside the rudder trailing edge"
       },
       {
         "rect": [

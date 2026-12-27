@@ -385,6 +385,460 @@ def fit_control_surface_hinge(isls: list[dict]) -> tuple[Vector, Vector]:
     return 0.5 * (ends[0] + ends[1]), d
 
 
+def _monotone_interp(pts: list[tuple[float, float]], x: float) -> float:
+    """Fritsch-Carlson monotone cubic Hermite interpolation through sorted (x, y) pairs."""
+    n = len(pts)
+    if x <= pts[0][0]:
+        return pts[0][1]
+    if x >= pts[-1][0]:
+        return pts[-1][1]
+    dt = [pts[i + 1][0] - pts[i][0] for i in range(n - 1)]
+    m = [(pts[i + 1][1] - pts[i][1]) / dt[i] for i in range(n - 1)]
+    slope = [0.0] * n
+    slope[0] = m[0]
+    slope[-1] = m[-1]
+    for i in range(1, n - 1):
+        if m[i - 1] * m[i] > 0.0:
+            slope[i] = 2.0 / (1.0 / m[i - 1] + 1.0 / m[i])
+    lo, hi = 0, n - 2
+    while lo < hi:
+        mid = (lo + hi) // 2
+        if pts[mid + 1][0] < x:
+            lo = mid + 1
+        else:
+            hi = mid
+    i = lo
+    h = dt[i]
+    u = (x - pts[i][0]) / h
+    u2 = u * u
+    u3 = u2 * u
+    return (
+        (2.0 * u3 - 3.0 * u2 + 1.0) * pts[i][1]
+        + (u3 - 2.0 * u2 + u) * h * slope[i]
+        + (-2.0 * u3 + 3.0 * u2) * pts[i + 1][1]
+        + (u3 - u2) * h * slope[i + 1]
+    )
+
+
+def _set_part_tag(obj: bpy.types.Object, tag_id: int) -> None:
+    """Stamp exact per-corner part_tag before joining sub-meshes into ExteriorStatic."""
+    col_attr = obj.data.color_attributes.get("part_tag")
+    if col_attr is None:
+        col_attr = obj.data.color_attributes.new(name="part_tag", type="FLOAT_COLOR", domain="CORNER")
+    val = (tag_id / 10.0, 1.0, 0.0, 1.0)
+    for d in col_attr.data:
+        d.color = val
+
+
+def _loft_closed_rings(
+    name: str,
+    rings: list[list[tuple[float, float, float]]],
+    collection: bpy.types.Collection,
+    mat: bpy.types.Material,
+    pivot: Vector | None = None,
+    split_angle_deg: float = 42.0,
+    cap_start: bool = True,
+    cap_end: bool = True,
+) -> bpy.types.Object:
+    """Build a watertight, outward-wound lofted mesh from equal-length closed vertex rings."""
+    piv = Vector(pivot) if pivot is not None else Vector((0.0, 0.0, 0.0))
+    n_ring = len(rings[0])
+    verts: list[tuple[float, float, float]] = []
+    for ring in rings:
+        for p in ring:
+            verts.append((p[0] - piv.x, p[1] - piv.y, p[2] - piv.z))
+    faces: list[tuple[int, ...]] = []
+    for r in range(len(rings) - 1):
+        a0 = r * n_ring
+        b0 = (r + 1) * n_ring
+        for k in range(n_ring):
+            kn = (k + 1) % n_ring
+            faces.append((a0 + k, a0 + kn, b0 + kn, b0 + k))
+    if cap_start:
+        c_idx = len(verts)
+        sx = sum(p[0] for p in rings[0]) / n_ring - piv.x
+        sy = sum(p[1] for p in rings[0]) / n_ring - piv.y
+        sz = sum(p[2] for p in rings[0]) / n_ring - piv.z
+        verts.append((sx, sy, sz))
+        for k in range(n_ring):
+            kn = (k + 1) % n_ring
+            faces.append((c_idx, kn, k))
+    if cap_end:
+        c_idx = len(verts)
+        base = (len(rings) - 1) * n_ring
+        ex = sum(p[0] for p in rings[-1]) / n_ring - piv.x
+        ey = sum(p[1] for p in rings[-1]) / n_ring - piv.y
+        ez = sum(p[2] for p in rings[-1]) / n_ring - piv.z
+        verts.append((ex, ey, ez))
+        for k in range(n_ring):
+            kn = (k + 1) % n_ring
+            faces.append((c_idx, base + k, base + kn))
+
+    mesh = bpy.data.meshes.new(name)
+    mesh.from_pydata(verts, [], faces)
+    mesh.update()
+
+    bm = bmesh.new()
+    bm.from_mesh(mesh)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
+    degen = [f for f in bm.faces if f.calc_area() < 1e-9]
+    if degen:
+        bmesh.ops.delete(bm, geom=degen, context="FACES")
+    ensure_outward_winding(bm)
+    bm.to_mesh(mesh)
+    bm.free()
+    mesh.update()
+
+    obj = bpy.data.objects.new(name, mesh)
+    collection.objects.link(obj)
+    obj.location = piv
+    obj.data.materials.append(mat)
+    for poly in obj.data.polygons:
+        poly.use_smooth = True
+    if split_angle_deg < 179.0 and len(obj.data.polygons) > 0:
+        bpy.ops.object.select_all(action="DESELECT")
+        obj.select_set(True)
+        bpy.context.view_layer.objects.active = obj
+        es = obj.modifiers.new("EdgeSplit", "EDGE_SPLIT")
+        es.use_edge_angle = True
+        es.split_angle = math.radians(split_angle_deg)
+        es.use_edge_sharp = False
+        bpy.ops.object.modifier_apply(modifier=es.name)
+    return obj
+
+
+def _airfoil_ring_yz(
+    y_fwd: float,
+    y_aft: float,
+    z: float,
+    half_t: float,
+    n_side: int = 12,
+    blunt_te: float = 0.0,
+    d_nose: bool = False,
+) -> list[tuple[float, float, float]]:
+    """Return a closed (x, y, z) symmetrical airfoil section ring at height *z*."""
+    chord = max(y_fwd - y_aft, 0.008)
+    us = [0.5 * (1.0 - math.cos(math.pi * i / n_side)) for i in range(n_side + 1)]
+    pts: list[tuple[float, float, float]] = []
+
+    def thick(u: float) -> float:
+        if d_nose:
+            # Semicircular leading D-nose over first 10% chord, linear taper to trailing edge
+            nose_u = min(0.14, max(0.05, half_t / max(chord, 0.05)))
+            if u < nose_u:
+                t = max(0.0, 1.0 - ((nose_u - u) / nose_u) ** 2)
+                return half_t * math.sqrt(t)
+            s = (u - nose_u) / max(1.0 - nose_u, 1e-5)
+            return half_t * (1.0 - s * (1.0 - blunt_te))
+        # Classic streamlined symmetric section (NACA-style)
+        base = 2.60 * (0.2969 * math.sqrt(max(u, 0.0)) - 0.1260 * u - 0.3516 * u * u + 0.2843 * u * u * u - 0.1015 * u ** 4)
+        base = max(0.0, min(base, 1.05))
+        if blunt_te > 0.0:
+            # Smoothly swell rear half to flat sternpost width blunt_te * half_t
+            w = max(0.0, min(1.0, (u - 0.35) / 0.65))
+            w = w * w * (3.0 - 2.0 * w)
+            base = base * (1.0 - w) + blunt_te * w
+        return half_t * base
+
+    # Starboard (+x) from LE to TE
+    for u in us:
+        y = y_fwd - u * chord
+        x = thick(u)
+        pts.append((x, y, z))
+    # Port (-x) from TE back to LE (skipping duplicate LE/TE poles if sharp; keep tiny offset if blunt)
+    for u in reversed(us[1:-1]):
+        y = y_fwd - u * chord
+        x = -thick(u)
+        pts.append((x, y, z))
+    if blunt_te > 0.05:
+        # Insert crisp TE port corner before returning along port flank
+        pts.insert(n_side + 1, (-thick(1.0), y_aft, z))
+    return pts
+
+
+def build_po2_fin(
+    collection: bpy.types.Collection,
+    mat: bpy.types.Material,
+) -> bpy.types.Object:
+    """Clean watertight Polikarpov Po-2 vertical fin (fixes raw mgg8 torn fin/rudder hole)."""
+    fin_le = [
+        (0.280, -3.720),
+        (0.340, -3.790),
+        (0.450, -3.945),
+        (0.600, -4.145),
+        (0.750, -4.335),
+        (0.900, -4.510),
+        (0.985, -4.602),
+        (1.012, -4.635),
+    ]
+    y_stern = -4.918
+    z_levels = [
+        0.280, 0.330, 0.400, 0.480, 0.560, 0.640, 0.720, 0.800,
+        0.880, 0.940, 0.980, 0.996, 1.005, 1.010, 1.0125,
+    ]
+    rings = []
+    for z in z_levels:
+        y_fwd = _monotone_interp(fin_le, z)
+        # Smooth linear thickness taper from base (40 mm) to top (26 mm), then rounded top cap
+        t_frac = max(0.0, min(1.0, (z - 0.32) / (0.990 - 0.32)))
+        ht = 0.040 * (1.0 - t_frac) + 0.026 * t_frac
+        if z > 0.990:
+            cap_s = max(0.0, min(1.0, (z - 0.990) / (1.013 - 0.990)))
+            ht *= math.sqrt(max(1.0 - cap_s * cap_s, 0.02))
+        rings.append(_airfoil_ring_yz(y_fwd, y_stern, z, ht, n_side=12, blunt_te=0.68, d_nose=False))
+    obj = _loft_closed_rings("Fin", rings, collection, mat, split_angle_deg=44.0)
+    _set_part_tag(obj, 3)
+    return obj
+
+
+def _rudder_ring_yz(
+    y_fwd: float,
+    y_hinge: float,
+    y_aft: float,
+    z: float,
+    half_t: float,
+    n_fwd: int = 8,
+    n_aft: int = 12,
+    blunt_te: float = 0.06,
+) -> list[tuple[float, float, float]]:
+    """Closed symmetrical rudder ring whose aft thickness (y <= y_hinge) is C1-continuous across the horn shelf."""
+    # Fixed hinge spar location y_spar behind y_hinge so the aft sheet has ZERO horizontal crease at Z = 1.022;
+    # near the rounded top crown (where y_fwd sweeps behind y_hinge), track smoothly inside (y_aft, y_fwd).
+    chord_tot = max(y_fwd - y_aft, 0.016)
+    y_spar = min(y_hinge - 0.032, y_fwd - min(0.024, 0.35 * chord_tot))
+    y_spar = max(y_spar, y_aft + 0.40 * chord_tot)
+    chord_aft = max(y_spar - y_aft, 0.006)
+    chord_fwd = max(y_fwd - y_spar, 0.006)
+
+    # Forward half: from y_fwd back to y_spar (n_fwd segments, cosine-clustered at nose)
+    ys_fwd = [
+        y_fwd - chord_fwd * (1.0 - math.cos(0.5 * math.pi * i / n_fwd))
+        for i in range(n_fwd)
+    ]
+    # Aft half: from y_spar back to y_aft (n_aft segments)
+    ys_aft = [
+        y_spar - chord_aft * (i / n_aft)
+        for i in range(n_aft + 1)
+    ]
+    ys_all = ys_fwd + ys_aft
+
+    def thick_at_y(y: float) -> float:
+        if y >= y_spar:
+            # Elliptical/semicircular nose rounding smoothly from 0 at y_fwd to half_t at y_spar
+            u = max(0.0, min(1.0, (y - y_spar) / chord_fwd))
+            return half_t * math.sqrt(max(0.0, 1.0 - u * u))
+        # Smooth taut doped-linen taper from half_t at y_spar to blunt_te * half_t at y_aft
+        s = max(0.0, min(1.0, (y_spar - y) / chord_aft))
+        return half_t * ((1.0 - s) * (1.0 - 0.12 * s) * (1.0 - blunt_te) + blunt_te)
+
+    pts: list[tuple[float, float, float]] = []
+    for y in ys_all:
+        pts.append((thick_at_y(y), y, z))
+    pts.append((-thick_at_y(ys_all[-1]), ys_all[-1], z))
+    for y in reversed(ys_all[1:-1]):
+        pts.append((-thick_at_y(y), y, z))
+    return pts
+
+
+def build_po2_rudder(
+    collection: bpy.types.Collection,
+    mat: bpy.types.Material,
+    pivot: Vector,
+) -> bpy.types.Object:
+    """Clean watertight horn-balanced Po-2 rudder matching exact silhouette & hinge pivot."""
+    rud_aft = [
+        (-0.182, -4.985), (-0.175, -5.060), (-0.150, -5.165), (-0.100, -5.290),
+        (-0.020, -5.420), (0.080, -5.525), (0.220, -5.620), (0.400, -5.695),
+        (0.600, -5.736), (0.800, -5.747), (1.022, -5.736), (1.200, -5.706),
+        (1.360, -5.656), (1.500, -5.588), (1.610, -5.502), (1.690, -5.405),
+        (1.740, -5.310), (1.760, -5.235), (1.766, -5.155),
+    ]
+    rud_horn_fwd = [
+        (1.022, -4.640), (1.080, -4.646), (1.180, -4.663), (1.300, -4.692),
+        (1.420, -4.734), (1.530, -4.788), (1.625, -4.855), (1.700, -4.938),
+        (1.745, -5.018), (1.762, -5.085), (1.766, -5.155),
+    ]
+    y_hinge = -4.925
+    z_levels = [
+        -0.1815, -0.178, -0.170, -0.155, -0.130, -0.095, -0.045, 0.020,
+        0.100, 0.200, 0.320, 0.450, 0.580, 0.720, 0.850, 0.960, 1.005, 1.018,
+        1.022, 1.026, 1.032, 1.045, 1.080, 1.140, 1.220, 1.310, 1.400,
+        1.490, 1.570, 1.635, 1.688, 1.725, 1.748, 1.760, 1.765,
+    ]
+    rings = []
+    for z in z_levels:
+        y_aft = _monotone_interp(rud_aft, z)
+        if z <= 1.018:
+            y_fwd = y_hinge
+        elif z < 1.042:
+            # Smoothly rounded horn bottom shelf clearing the fin top (Z = 1.013) by 9 mm
+            s = (z - 1.018) / (1.042 - 1.018)
+            s = math.sqrt(max(0.0, 1.0 - (1.0 - s) ** 2))
+            y_h = _monotone_interp(rud_horn_fwd, 1.042)
+            y_fwd = y_hinge * (1.0 - s) + y_h * s
+        else:
+            y_fwd = _monotone_interp(rud_horn_fwd, z)
+
+        # Smooth thickness envelope: max 39 mm at mid-body, smoothly rounding at bottom & top rims
+        ht = 0.039
+        if z < 0.05:
+            s = max(0.0, min(1.0, (z - (-0.182)) / (0.05 - (-0.182))))
+            ht *= math.sqrt(max(s, 0.015))
+        elif z > 1.25:
+            s = max(0.0, min(1.0, (1.766 - z) / (1.766 - 1.25)))
+            ht *= math.sqrt(max(s, 0.015))
+        chord = max(y_fwd - y_aft, 0.015)
+        ht = min(ht, 0.18 * chord)
+
+        rings.append(_rudder_ring_yz(y_fwd, y_hinge, y_aft, z, ht, n_fwd=8, n_aft=12, blunt_te=0.06))
+
+    obj = _loft_closed_rings("Rudder", rings, collection, mat, pivot=pivot, split_angle_deg=55.0)
+    _set_part_tag(obj, 3)
+    return obj
+
+
+def _airfoil_ring_xz(
+    x: float,
+    y_fwd: float,
+    y_aft: float,
+    z_mid: float,
+    half_t: float,
+    n_side: int = 12,
+    blunt_te: float = 0.0,
+    d_nose: bool = False,
+) -> list[tuple[float, float, float]]:
+    """Return a closed (x, y, z) symmetrical horizontal-tail airfoil section ring at span *x*."""
+    chord = max(y_fwd - y_aft, 0.008)
+    us = [0.5 * (1.0 - math.cos(math.pi * i / n_side)) for i in range(n_side + 1)]
+
+    def thick(u: float) -> float:
+        if d_nose:
+            nose_u = min(0.16, max(0.06, half_t / max(chord, 0.04)))
+            if u < nose_u:
+                t = max(0.0, 1.0 - ((nose_u - u) / nose_u) ** 2)
+                return half_t * math.sqrt(t)
+            s = (u - nose_u) / max(1.0 - nose_u, 1e-5)
+            return half_t * (1.0 - s * (1.0 - blunt_te))
+        base = 2.60 * (0.2969 * math.sqrt(max(u, 0.0)) - 0.1260 * u - 0.3516 * u * u + 0.2843 * u * u * u - 0.1015 * u ** 4)
+        base = max(0.0, min(base, 1.05))
+        if blunt_te > 0.0:
+            w = max(0.0, min(1.0, (u - 0.35) / 0.65))
+            w = w * w * (3.0 - 2.0 * w)
+            base = base * (1.0 - w) + blunt_te * w
+        return half_t * base
+
+    pts: list[tuple[float, float, float]] = []
+    for u in us:
+        pts.append((x, y_fwd - u * chord, z_mid + thick(u)))
+    if blunt_te > 0.05:
+        pts.append((x, y_aft, z_mid - thick(1.0)))
+    for u in reversed(us[1:-1]):
+        pts.append((x, y_fwd - u * chord, z_mid - thick(u)))
+    return pts
+
+
+def build_po2_tailplane(
+    collection: bpy.types.Collection,
+    mat: bpy.types.Material,
+) -> bpy.types.Object:
+    """Clean watertight Po-2 tailplane + sealed center deck fairing closing the under-tail cutout."""
+    tp_le = [
+        (0.000, -4.070), (1.250, -4.070), (1.500, -4.095), (1.750, -4.152),
+        (1.950, -4.230), (2.100, -4.328), (2.220, -4.438), (2.305, -4.552),
+        (2.350, -4.660), (2.366, -4.800),
+    ]
+    y_hinge = -4.800
+    z_mid = 0.344
+    half_xs = [
+        0.000, 0.055, 0.120, 0.250, 0.450, 0.700, 1.000, 1.300, 1.550,
+        1.780, 1.960, 2.100, 2.200, 2.275, 2.325, 2.352, 2.365,
+    ]
+    xs = [-x for x in reversed(half_xs[1:])] + half_xs
+    rings = []
+    for x in xs:
+        ax = abs(x)
+        y_fwd = _monotone_interp(tp_le, ax)
+        t_frac = min(ax / 2.25, 1.0)
+        ht = 0.046 * (1.0 - t_frac) + 0.025 * t_frac
+        if ax > 2.15:
+            s = max(0.0, min(1.0, (2.366 - ax) / (2.366 - 2.15)))
+            ht *= math.sqrt(max(s, 0.02))
+        chord = max(y_fwd - y_hinge, 0.015)
+        ht = min(ht, 0.22 * chord)
+        rings.append(_airfoil_ring_xz(x, y_fwd, y_hinge, z_mid, ht, n_side=12, blunt_te=0.72, d_nose=False))
+    tp_obj = _loft_closed_rings("TailplaneMain", rings, collection, mat, split_angle_deg=44.0)
+
+    # Sealed center fuselage-to-tailplane root fairing bridging Y = -4.15 .. -4.922 cleanly between
+    # FuselageRear top (Z = 0.312) and the tailplane/elevator root plane (Z = 0.340), tucked strictly
+    # inside TailplaneMain forward of Y = -4.80 and inside |X| <= 0.062 aft of Y = -4.78 (clear of ElevatorL/R).
+    deck_ys = [-4.150, -4.400, -4.650, -4.790, -4.860, -4.922]
+    deck_rings = []
+    for y in deck_ys:
+        if y >= -4.790:
+            s = (y - (-4.790)) / (-4.150 - (-4.790))
+            hw = 0.060 + 0.022 * s
+            z_bot = 0.255 + 0.020 * s
+            z_top = 0.348 + 0.004 * s
+        else:
+            s = (-4.790 - y) / (-4.790 - (-4.922))
+            hw = 0.060 * (1.0 - s) + 0.048 * s
+            z_bot = 0.255 * (1.0 - s) + 0.240 * s
+            z_top = 0.348 * (1.0 - s) + 0.338 * s
+        deck_rings.append([
+            (-hw, y, z_bot),
+            (-hw, y, z_top - 0.012),
+            (-hw * 0.60, y, z_top),
+            (hw * 0.60, y, z_top),
+            (hw, y, z_top - 0.012),
+            (hw, y, z_bot),
+        ])
+    deck_obj = _loft_closed_rings("TailplaneRootDeck", deck_rings, collection, mat, split_angle_deg=44.0)
+    joined = join_meshes("Tailplane", [tp_obj, deck_obj], collection)
+    _set_part_tag(joined, 2)
+    return joined
+
+
+def build_po2_elevator(
+    name: str,
+    side_sign: float,
+    collection: bpy.types.Collection,
+    mat: bpy.types.Material,
+    pivot: Vector,
+) -> bpy.types.Object:
+    """Clean watertight Po-2 split elevator with semicircular D-nose on the runtime hinge axis."""
+    el_te = [
+        (0.072, -4.825), (0.150, -5.020), (0.260, -5.225), (0.380, -5.360),
+        (0.450, -5.379), (0.900, -5.370), (1.350, -5.348), (1.650, -5.308),
+        (1.880, -5.242), (2.060, -5.146), (2.200, -5.035), (2.300, -4.925),
+        (2.348, -4.845), (2.360, -4.808),
+    ]
+    y_fwd = -4.808
+    z_mid = 0.3441
+    abs_xs = [
+        0.072, 0.090, 0.130, 0.190, 0.270, 0.350, 0.420, 0.500, 0.700, 0.950,
+        1.200, 1.450, 1.680, 1.880, 2.040, 2.160, 2.250, 2.310, 2.345, 2.359,
+    ]
+    xs = [side_sign * ax for ax in (reversed(abs_xs) if side_sign < 0 else abs_xs)]
+    rings = []
+    for x in xs:
+        ax = abs(x)
+        y_aft = _monotone_interp(el_te, ax)
+        chord = max(y_fwd - y_aft, 0.012)
+        t_frac = min(ax / 2.25, 1.0)
+        ht = 0.036 * (1.0 - t_frac) + 0.019 * t_frac
+        if ax > 2.15:
+            s = max(0.0, min(1.0, (2.360 - ax) / (2.360 - 2.15)))
+            ht *= math.sqrt(max(s, 0.03))
+        if ax < 0.16:
+            s = max(0.0, min(1.0, (ax - 0.070) / (0.16 - 0.070)))
+            ht *= 0.35 + 0.65 * math.sqrt(s)
+        ht = min(ht, 0.24 * chord)
+        rings.append(_airfoil_ring_xz(x, y_fwd, y_aft, z_mid, ht, n_side=12, blunt_te=0.07, d_nose=True))
+    obj = _loft_closed_rings(name, rings, collection, mat, pivot=pivot, split_angle_deg=44.0)
+    _set_part_tag(obj, 2)
+    return obj
+
+
 # ---------------------------------------------------------------------------
 # Procedural Po-2 U-2VS details: 3-pane front windscreen & aft rear ShKAS mount
 # ---------------------------------------------------------------------------
@@ -604,22 +1058,24 @@ def bake_geometry_buffers(objects: list[bpy.types.Object], out_dir: str, size: i
         else:
             base_tag = 1
 
-        col_attr = copy.data.color_attributes.new(name="part_tag", type="FLOAT_COLOR", domain="CORNER")
-        mw = copy.matrix_world
-        for poly in copy.data.polygons:
-            ctr = mw @ poly.center
-            t = base_tag
-            if base_tag == 1:
-                if ctr.y < -3.50:
-                    if abs(ctr.x) < 0.14 and ctr.z > 0.20:
-                        t = 3  # vertical fin
-                    else:
-                        t = 2  # horizontal tailplane
-                elif 0.30 < ctr.z < 1.18 and (abs(ctr.x) < 0.90 or (3.90 < abs(ctr.x) < 4.55)):
-                    t = 5  # cabane & interplane struts
-            val = (t / 10.0, 1.0, 0.0, 1.0)
-            for li in poly.loop_indices:
-                col_attr.data[li].color = val
+        col_attr = copy.data.color_attributes.get("part_tag")
+        if col_attr is None:
+            col_attr = copy.data.color_attributes.new(name="part_tag", type="FLOAT_COLOR", domain="CORNER")
+            mw = copy.matrix_world
+            for poly in copy.data.polygons:
+                ctr = mw @ poly.center
+                t = base_tag
+                if base_tag == 1:
+                    if ctr.y < -3.50:
+                        if abs(ctr.x) < 0.14 and ctr.z > 0.20:
+                            t = 3  # vertical fin
+                        else:
+                            t = 2  # horizontal tailplane
+                    elif 0.30 < ctr.z < 1.18 and (abs(ctr.x) < 0.90 or (3.90 < abs(ctr.x) < 4.55)):
+                        t = 5  # cabane & interplane struts
+                val = (t / 10.0, 1.0, 0.0, 1.0)
+                for li in poly.loop_indices:
+                    col_attr.data[li].color = val
         copies.append(copy)
 
     bpy.ops.object.select_all(action="DESELECT")
@@ -1048,19 +1504,21 @@ def main() -> None:
     # Lower biplane ailerons (linked in unison via AircraftVisual.ControlRigs.cs!)
     build_hinged("AileronLowerL", w_grp["aileron_lo_l"], 0.36)
     build_hinged("AileronLowerR", w_grp["aileron_lo_r"], 0.36)
-    # Split elevators
-    build_hinged("ElevatorL", w_grp["elevator_l"], 0.11)
-    build_hinged("ElevatorR", w_grp["elevator_r"], 0.11)
-    # Horn-balanced rudder pivoting on exact vertical sternpost (y = -4.925)
+    # Clean procedural split elevators on exact ProfilePo2 runtime hinge (fixes decimated saw-tooth LE & inverted faces)
+    for el_name, sgn in (("ElevatorL", -1.0), ("ElevatorR", 1.0)):
+        el_piv = Vector((sgn * 1.1965, -4.8232, 0.3441))
+        kinematics_report[el_name] = {
+            "pivot_blender": [round(el_piv.x, 4), round(el_piv.y, 4), round(el_piv.z, 4)],
+            "axis_godot": [1.0, 0.0, 0.0],
+        }
+        build_po2_elevator(el_name, sgn, exterior, mats["airframe"], pivot=el_piv)
+    # Clean procedural horn-balanced rudder pivoting on exact vertical sternpost (y = -4.925)
     rudder_piv = Vector((0.0, -4.925, 0.450))
     kinematics_report["Rudder"] = {
         "pivot_blender": [0.0, -4.925, 0.450],
         "axis_godot": [0.0, 1.0, 0.0],
     }
-    make_mesh_from_islands(
-        "Rudder", rudder_isls, exterior, mats["airframe"],
-        pivot=rudder_piv, decimate_ratio=0.08, split_angle_deg=35.0, weld_dist=0.0015,
-    )
+    build_po2_rudder(exterior, mats["airframe"], pivot=rudder_piv)
     # Minimal zero-deflection FlapL/FlapR contract empties (Polikarpov Po-2 had no wing flaps)
     empty("FlapL", (-1.80, -1.00, -0.42), exterior)
     empty("FlapR", (1.80, -1.00, -0.42), exterior)
@@ -1069,16 +1527,20 @@ def main() -> None:
     for k, v in kinematics_report.items():
         print(f"  {k:14s}: pivot_bl={v['pivot_blender']} axis_godot={v['axis_godot']}")
 
-    # 8. Static painted biplane airframe (ExteriorStatic)
-    static_painted = [
-        make_mesh_from_islands("UpperWing", w_grp["upper_wing"], exterior, mats["airframe"], decimate_ratio=0.45, split_angle_deg=44.0, weld_dist=0.0015),
-        make_mesh_from_islands("LowerWing", w_grp["lower_wing"], exterior, mats["airframe"], decimate_ratio=0.45, split_angle_deg=44.0, weld_dist=0.0015),
-        make_mesh_from_islands("Tailplane", w_grp["tailplane"], exterior, mats["airframe"], decimate_ratio=0.09, split_angle_deg=38.0, weld_dist=0.0015),
-        make_mesh_from_islands("Fin", fin_isls, exterior, mats["airframe"], decimate_ratio=0.30, split_angle_deg=38.0, weld_dist=0.0015),
-        make_mesh_from_islands("InterplaneStruts", d_grp["interplane_struts"], exterior, mats["airframe"], split_angle_deg=42.0),
-        make_mesh_from_islands("CabaneStruts", d_grp["cabane_struts"], exterior, mats["airframe"], split_angle_deg=42.0),
-        make_mesh_from_islands("TailBracingStruts", d_grp["tail_struts"], exterior, mats["airframe"], split_angle_deg=42.0),
-    ]
+    # 8. Static painted biplane airframe (ExteriorStatic) — stamp exact part_tag BEFORE joining!
+    uw_obj = make_mesh_from_islands("UpperWing", w_grp["upper_wing"], exterior, mats["airframe"], decimate_ratio=0.45, split_angle_deg=44.0, weld_dist=0.0015)
+    _set_part_tag(uw_obj, 1)
+    lw_obj = make_mesh_from_islands("LowerWing", w_grp["lower_wing"], exterior, mats["airframe"], decimate_ratio=0.45, split_angle_deg=44.0, weld_dist=0.0015)
+    _set_part_tag(lw_obj, 1)
+    tp_obj = build_po2_tailplane(exterior, mats["airframe"])
+    fin_obj = build_po2_fin(exterior, mats["airframe"])
+    is_obj = make_mesh_from_islands("InterplaneStruts", d_grp["interplane_struts"], exterior, mats["airframe"], split_angle_deg=42.0)
+    _set_part_tag(is_obj, 5)
+    cs_obj = make_mesh_from_islands("CabaneStruts", d_grp["cabane_struts"], exterior, mats["airframe"], split_angle_deg=42.0)
+    _set_part_tag(cs_obj, 5)
+    ts_obj = make_mesh_from_islands("TailBracingStruts", d_grp["tail_struts"], exterior, mats["airframe"], split_angle_deg=42.0)
+    _set_part_tag(ts_obj, 5)
+    static_painted = [uw_obj, lw_obj, tp_obj, fin_obj, is_obj, cs_obj, ts_obj]
     join_meshes("ExteriorStatic", static_painted, exterior)
 
     # 9. Static unpainted exterior hardware (ExteriorHardware: M-11D radial, exhaust, rigging wires, skids)
@@ -1249,6 +1711,12 @@ def main() -> None:
                 pass
             img.reload()
             img.pack()
+
+    # Strip temporary part_tag color attributes before saving/exporting GLB (avoid COLOR_0 bloat/tint)
+    for obj in all_meshes:
+        attr = obj.data.color_attributes.get("part_tag")
+        if attr is not None:
+            obj.data.color_attributes.remove(attr)
 
     # 17. Save .blend and export LOD0 GLB
     scene = bpy.context.scene
