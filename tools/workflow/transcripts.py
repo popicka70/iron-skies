@@ -86,7 +86,8 @@ def _owner_text(text: str) -> str:
     text = re.sub(r"<(system-reminder|pasted_content|task-notification|agent-message)\b.*?</\1[^>]*>",
                   "", text, flags=re.S).strip()
     generated = ("<", "This session is being continued", "[Request interrupted", "[SYSTEM NOTIFICATION",
-                 "Stop hook feedback", "Caveat:", "Base directory for this skill")
+                 "Stop hook feedback", "Caveat:", "Base directory for this skill",
+                 "Background (from the session")
     return "" if text.startswith(generated) else text
 
 

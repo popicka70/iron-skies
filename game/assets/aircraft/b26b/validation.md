@@ -19,7 +19,7 @@ marked as such.
 | Mean chord | 2.823 m | area / span |
 | Wing root chord | 4.235 m | AN 01-35E-2 prints 166.749 in |
 | Bombardier glazing | 0.90 m cone at the nose tip (34.5 in = 0.876 m measured to the drawn frame) | AN 01-35E-2 side elevation |
-| Engine axes | ±3.55 m from the centreline | AN plan nacelle centrelines (the same sheet's front view prints 131.5 in = 3.34 m; the 0.21 m disagreement is recorded in `docs/art/aircraft-references.md`) |
+| Engine axes | ±3.34 m from the centreline | AN 01-35E-2 front elevation prints 131.5 in = 3.34 m (built natively in `build_b26b.py` per Spec 0138; the plan view's 0.21 m disagreement is recorded in `docs/art/aircraft-references.md`) |
 | Empty mass | 10,900 kg (24,000 lb) | published |
 | Internal fuel | 2,600 kg (962 US gal) | published capacity |
 | Test mass | 16,783 kg (37,000 lb) | published loaded weight at the speed anchor |
@@ -203,3 +203,13 @@ Standard 7-man Martin B-26B-55-MA (`42-96142` *"Dee-Feater"*) roster (`crew.json
 | `tail` | `tail_gunner` | Bell Type M-6 hydraulic-boosted (`powered=true`), N-8 | 2 × .50 M2, 800 rpg | `[135, 225]` / `[-45, 45]`, `35/35 °/s` |
 | `waist_l` / `waist_r` | `radio_operator` / `waist_gunner_r` | Recessed circular-fuselage open waist hatches, ring-and-bead | 1 × .50 M2 ea, 240 rpg | `[-130, -50]` / `[50, 130]`, `[-35, 35]`, `45/45 °/s` |
 | `nose` | `bombardier` | Bullet-nose ball-socket, ring-and-bead | 1 × .50 M2, 270 rpg | `[-40, 40]` / `[-30, 30]`, `45/45 °/s` |
+
+## Spec 0138 Exterior Shape & Paint Pass
+
+All five Spec 0138 / gear-README defects on `b26b` were fixed natively in `tools/blender/build_b26b.py` and `tools/blender/build_b26b_skin.py` (removing obsolete post-shift/reshape/slot workarounds from `art/aircraft/b26b/gear.toml`), followed by a fresh 4K PBR Cycles bake, production gear/LOD/hit-volume/imposter generation, and Godot reimport:
+
+- **Continuous rounded AN 01-35E-2 oval fin + full-height rudder:** Replaced the flat-chopped fin crown, narrow stepped rudder, daylight hinge gap, and protruding fin-base shelf with a single `C¹` elliptical outline (`s_c = 15.44`, `z_c = 2.810`, `a = 0.955`, `b = 0.895`, `top_z = 3.705`) shared across `Fin` and `Rudder` with a 5 mm hinge seam (`check_fin_tip.py`: `175.9 / 176.2 / 194.6 mm` → **`0.0 / 0.2 / 0.3 mm`** across LOD0/1/2).
+- **Extended opaque tail cone & flush Bell M-6 turret:** Extended the painted aft fuselage from `TAIL_TURRET_S = 16.65` to `17.24` (`+0.59 m`, AN 01-35E-2 contour), replaced the protruding `r = 0.46 m` glass dome with a flush `section_ring` Bell M-6 canopy (`s = 17.24..17.73`), corrected `_attach_grouped_local` so `ExtTailGuns` and `ExtTopGuns` point cleanly aft, kept `DorsalTurretCollar` lids inside `TopCollarLids` (`top` blockage `0/48`), and aligned `gunners.json` + `b26b_stations.glb` (`tail` pivot `[-10.6, 0.0, -0.18]`, crew `[-10.15, 0.0, -0.18]`; `tail` sight blockage improved `18/63 [ExteriorStatic 12]` → `6/63 [0 ExteriorStatic]`).
+- **Continuous wing trailing edge, elliptical tips & two-segment flaps:** Built straight-tapered leading/trailing edges with smooth rounded Marauder wingtips (`WING_TIP_START_X = 10.05`), a fixed `WingNacelleTE` bridge across `|x| = 2.74..3.94`, and two-segment `FlapL/R` clearing the nacelles without `gear.toml` `[[slot]]` cuts or flap-to-aileron gaps (`measure_planform.py`: `ripple LE 3.2, TE 56.8 cm` → **`LE 2.2, TE 2.2, L/R 2.5 cm`**, `span 21.64 m`, `length 17.71 m`, `area 61.2 m² [+0.2% of 61.1]`).
+- **Shoulder wing root, reshaped nacelles, proud cowl flaps & 4K PBR rebake:** Built the true shoulder wing (`WING_ROOT_Z = 0.45`), sculpted concave `WingRootFilletL/R`, AN 01-35E-2 nacelles (`NACELLE_X = 3.34, Z = 0.13, front_s = 4.10`), 14 proud cooling cowl flaps (`+0.016..+0.036 m`, zero clipping), and low package guns natively before the 4K Cycles skin bake (`build_b26b_skin.py` updated to match), eliminating ragged wing-root paint bleed and aligning exhaust soot and walkways to the true nacelles.
+- **Verification:** `validate_aircraft.py` (`54,983` tris, `0` warnings/failures); `audit_gear.py` (`PASS`, `poke=0, clash=0, bay_out=0, contact_mm=0.0`); `fleet_audit.py` (`glz=4.50mm(OK), bar_ends=0`); `blueprint_score.py` (`side 0.941`, `top 0.907`); FM 30-30 independent silhouette `overlay_drawing.py` (`top 0.911`, `side 0.937` at `41.64 px/m`); `build_hit_volumes.py` (`worst 99%`); `check_normal_maps.py` (`ok airframe curl +1.00`); `check_takeoffs.py --only b26b` (`1184 m`, `tick 8961`, `B85AA9AEDE5C9754 OK`, bit-identical).

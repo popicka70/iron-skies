@@ -9,7 +9,7 @@
 # detect: error = tool error text, user = owner message, command = Bash text (all regex).
 #         A lesson with a guard is measured by its guard rule and needs no detect.
 # guard:  match/unless = regex on one simple command (heredocs and quoted text are already removed).
-#         when = "wait-loop" | "pipe-then-chain" | "on-main" | "timeout-before-lock" | "main-moved" | "missing-python-module".
+#         when = "wait-loop" | "pipe-then-chain" | "on-main" | "timeout-before-lock" | "main-moved" | "missing-python-module" | "tail-obsolete-count" | "lfs-show-redirect".
 #         block/allow are the rule's tests; there, a commit that starts with 0 does not contain main.
 
 [[lesson]]
@@ -326,7 +326,7 @@ stage = "tool"
 since = 2026-12-26
 fix = "closed-loop referee refuses a change that makes any metric worse; second reviewer without the author's conclusion"
 [lesson.detect]
-user = "do(es)? not belong|visual flaws?|\\bis (just )?(plain )?wrong|probably the wrong|are just plain wrong|i'?m not seeing|not what i see|strange .{0,40}instead"
+user = "do(es)? not belong|visual flaws?|\\b(is|are|may be|looks?|seems?) (just )?(plain )?wrong\\b|probably the wrong|\\bwrong (shape|position|size|place|angle|direction|alignment|proportions?)\\b|\\bplaced too (high|low|back|forward|far|close|wide|narrow)\\b|\\bunexpected shapes?\\b|\\bdistorted\\b|\\bhalf[- ]baked\\b|\\bi'?m not seeing\\b|\\bstill don'?t see\\b|\\bnot what i see\\b|strange .{0,40}instead|\\b(is|are) still missing\\b"
 
 [[lesson]]
 id = "stale-artifact"
@@ -401,6 +401,61 @@ since = 2026-12-27
 fix = "AGENTS.md: standing authority for a green gate, and the merge as its own command with the commit id written out"
 [lesson.detect]
 error = 'Permission for this action was denied by the Claude Code auto mode'
+
+[[lesson]]
+id = "tail-obsolete-count-multi-file"
+title = "GNU tail rejects obsolete -N with multiple files, globs, or extra flags"
+stage = "guard"
+since = 2026-12-27
+fix = "use POSIX tail -n N when passing multiple files, globs, or other flags"
+[lesson.guard]
+match = '^tail\b'
+when = "tail-obsolete-count"
+message = """GNU tail rejects obsolete `-N` with multiple files, globs, or other flags ("option used in invalid context")
+and leaves downstream checks silently empty. Use `tail -n N` instead."""
+block = [
+  'tail -4 a.txt b.txt',
+  'tail -5 build/gates/latest/*.log',
+  'tail -2 -q a.txt',
+  'tail -q -2 a.txt b.txt',
+  'tail +2 a.txt b.txt',
+]
+allow = [
+  'tail -n 4 a.txt b.txt',
+  'tail -n 5 build/gates/latest/*.log',
+  'tail -n +1 docs/specs/*.md',
+  'tail -n 2 -q a.txt b.txt',
+  'tail -20 a.txt',
+  'tail -20 "my file.txt"',
+  'git diff | tail -20',
+]
+
+[[lesson]]
+id = "git-show-lfs-pointer"
+title = "git show REV:<lfs-file> > out writes the 130-byte LFS pointer instead of the binary asset"
+stage = "guard"
+since = 2026-12-27
+fix = "pipe through git lfs smudge: git show REV:path | git lfs smudge > out"
+[lesson.guard]
+match = '^git\b'
+when = "lfs-show-redirect"
+message = """`git show REV:path` outputs the Git LFS pointer text, not the binary asset.
+Pipe through `git lfs smudge`: `git show REV:path | git lfs smudge > out`, or copy the working file before rebuilding."""
+block = [
+  'git show HEAD:game/assets/aircraft/la7/model/la7_lod0.glb > /tmp/old.glb',
+  'git show HEAD:$G > /tmp/la7_old_lod0.glb',
+  'git -C ../wt show 86e2bd50b:art/aircraft/p51d-25/p51d-25.blend > /tmp/base.blend',
+  'git show HEAD:game/assets/aircraft/p51d-25/model/textures/p51d_camo_ao.png > /tmp/ao.png',
+]
+allow = [
+  'git show HEAD:game/assets/aircraft/la7/model/la7_lod0.glb | git lfs smudge > /tmp/old.glb',
+  'git show HEAD:art/aircraft/a20g/a20g.blend',
+  'git show HEAD:art/aircraft/a20g/a20g.blend | head -3',
+  'git show 86e2bd50b:art/aircraft/p51d-25/p51d-25.blend >/dev/null 2>&1',
+  'git show HEAD:game/assets/aircraft/la7/model/la7_lod0.glb.import > /tmp/imp.txt',
+  'git show HEAD:game/assets/aircraft/la7/aircraft.json > /tmp/old.json',
+  'git show HEAD:docs/media/aircraft/snapshots/la7/port-side.jpg > /tmp/old.jpg',
+]
 
 [[lesson]]
 id = "number-collision"

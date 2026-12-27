@@ -68,7 +68,7 @@
     },
     {
       "name": "tail",
-      "pivot": [-10.35, 0.0, -0.12],
+      "pivot": [-10.6, 0.0, -0.18],
       "gun": {
         "name": ".50 M2",
         "muzzleVelocity": 870,
@@ -94,7 +94,7 @@
       "turretKit": "BellM6Tail",
       "isOpenSlipstream": false,
       "crewMemberId": "tail_gunner",
-      "crew": [-9.9, 0.0, -0.12],
+      "crew": [-10.15, 0.0, -0.18],
       "startAzimuthDeg": 180,
       "startElevationDeg": 0,
       "planformNormPos": [0.5, 0.94],

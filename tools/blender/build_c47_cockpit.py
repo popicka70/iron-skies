@@ -388,7 +388,8 @@ def generate_surface_maps(tmp_dir: Path, n: int = 512) -> dict[str, tuple[str, s
         dy = (np.roll(h, -1, axis=0) - np.roll(h, 1, axis=0)) * strength
         nz = np.ones_like(h)
         inv = 1.0 / np.sqrt(dx * dx + dy * dy + nz * nz)
-        return np.clip(np.stack([-dx * inv * 0.5 + 0.5, -dy * inv * 0.5 + 0.5, nz * inv * 0.5 + 0.5], axis=-1) * 255.0, 0, 255).astype(np.uint8)
+        # OpenGL: green points up, array rows run down
+        return np.clip(np.stack([-dx * inv * 0.5 + 0.5, dy * inv * 0.5 + 0.5, nz * inv * 0.5 + 0.5], axis=-1) * 255.0, 0, 255).astype(np.uint8)
 
     yy, _ = np.mgrid[0:n, 0:n]
     specs = {}

@@ -5,6 +5,16 @@ remove = ["NacelleWheelWells", "TailWheelHubMesh", "TailWheelMesh", "TailGearFor
 [materials]
 chrome = [0.70, 0.71, 0.73]
 
+# Flat-topped rudder stood 17 mm below the rounded fin crown; lift the rudder onto one continuous dome and tuck the hinge cove underneath.
+[[tip]]
+name = "fin and rudder"
+centre = { ExteriorStatic = [-6.360, 1.70], Rudder = [-6.365, 1.70] }
+cove = [-6.38, -6.28]
+outline = [
+  [-5.788, 1.660], [-5.822, 1.745], [-5.868, 1.835], [-5.930, 1.922], [-6.012, 1.996], [-6.112, 2.052], [-6.230, 2.084], [-6.360, 2.094],
+  [-6.480, 2.084], [-6.588, 2.048], [-6.678, 1.988], [-6.748, 1.912], [-6.798, 1.825], [-6.828, 1.735], [-6.845, 1.655],
+]
+
 # One leg under the middle of the nacelle, wheel on the outboard side (photo of 1939 on tow: nacelle spacing 3.71 m, track 4.12 m).
 # The wheel swings aft and stays upright; the lower third of the tyre stays outside.
 [main]
