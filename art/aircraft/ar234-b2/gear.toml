@@ -1,5 +1,5 @@
-base = "d5a86bf33b2be61a7f3f33cb2203b40b628d762eedffb7cf3739d9959bcb7a7a"
-base_size = 15873777
+base = "1062126b269f6ea2fc010af46b968e4f82969bac97bb71f7c78e20f9575d2cb4"
+base_size = 15637376
 close_skin = true   # old skin seen from behind
 
 # Places: pose of the camera of a photo of the aircraft in the Udvar-Hazy Center (nose, nacelle lip, wing tip, tail and the known track of

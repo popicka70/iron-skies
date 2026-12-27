@@ -23,20 +23,22 @@ no cockpit camera; lessons 6 and 18). Engine: two Junkers Jumo 004B-1 turbojets,
   remove non-airframe ink: the drawn under-nacelle bomb + rack (2.97 × 0.84 m) and
   the drawn extended nose wheel in the front view (0.94 × 0.47 m). Proof images:
   `build/blueprint/ar234-b2/ar234-b2-mask-on-source-{side,top,front}.png`.
-* **IoU (honest masks):** side **0.937** (outline mean 4.2 cm, p95 21 cm), top
-  **0.979** (14.0 cm / 139 cm), front **0.770** (reported only; gear-down schematic).
-  Both gate views pass 0.93.
+* **IoU (honest masks):** side **0.948**, top **0.979**, front **0.772** (reported
+  only; gear-down schematic). Both gate views pass 0.93.
 * **Dimensions (published).** Span 14.41 m (47 ft 3 in; NASM object record prints
   14.44 m), length 12.64 m (41 ft 6 in), height 4.29 m (14 ft 1½ in) fin-top to
   ground on the tricycle gear, wing area 26.4 m², empty 5,200 kg, maximum take-off
   9,800 kg with RATO.
 * **Airframe.** Fuselage 1.484 m wide over the wing (half-width windowed 3.6–7.0 m
-  and 10.7–12.0 m; top windowed over the periscope 0.85–1.15 m, the antenna mast
-  4.60–4.90 m and the fin 10.0–12.63 m; belly windowed over the nacelle 3.9–7.3 m).
-  Shoulder straight-tapered wing (root LE s 4.25 m, tip LE s 5.40 m, root chord
-  2.43 m, tip chord 0.57 m), tailplane ±2.56 m at s 10.8–11.85 m, fin top 2.43 m
-  above the CoG (1.9 m tall). Two nacelles on ±2.0 m axes, intake bullet (Riedel
-  starter cone) and exhaust cone. LOD0 21,330 tris (twin budget 35 k).
+  and 10.0–12.63 m; top windowed over the periscope 0.85–1.15 m, the antenna mast
+  4.60–4.90 m and the fin 10.0–12.63 m; belly windowed over the nacelle 3.9–7.3 m
+  and rear tail cone 9.5–12.63 m), terminating cleanly at sternpost `s = 11.976 m`.
+  Shoulder double-taper wing (root LE `s = 4.25 m`, C¹ blended kink at `|x| = 4.18 m`,
+  super-elliptical rounded tips `|x| = 6.80–7.205 m`), straight-tapered cruciform
+  tailplane `±2.56 m` with elliptical tips, continuous watertight fin and full-height
+  rudder (`z = −0.068..+2.358 m`, TE at `s = 12.640 m`) with rounded lower heel flush
+  with the tail cone. Two nacelles on `±2.0 m` axes, intake bullet (Riedel starter
+  cone) and exhaust cone. Geared LOD0 **50,653 tris**.
 
 ## 2. Model frame, gear and take-off stance
 
@@ -205,3 +207,12 @@ Verified by `FleetEnvelopeTests` (`240 Hz`, ISA calm air, clean config unless no
 | Roll rate (`1,000 m`, `300/450/600/700 km/h` IAS) | `23.5 / 33.9 / 39.3 / 38.7 °/s` (`700 km/h` = `38.7 °/s`) | Dynamic-pressure stiffening + class envelope |
 | Stall & spin (`3,000 m`) | Buffet margin `2.0°` (`13.0°` vs `15.0°` stall), `1G/3G` pre-stall `|p| = 0.2/0.0 °/s`, spin `max|r| = 10.1 °/s`, recovery loss `166.0 m` | Pre-stall buffet `1°–3°`, smooth break, loss `<= 300 m` |
 | Landing, trim & flat takeoff | `3 m/s` rebound `0.000 m`, rollout `Δhdg = 0.00°`, flap+gear `maxUpVz = 0.75 m/s`, takeoff `1292 m` (`tick 10805`, hash `6D02376FD891D070`) | Rebound `< 0.50 m`, `Δhdg < 5.0°`, `maxUpVz <= 3.0 m/s` |
+
+## Spec 0138 Shape & Tail Rework
+
+Rebuilt aft tail cone, fin/rudder, and wing/tailplane planform in `tools/blender/build_ar234_b2.py` and `build_ar234_b2_skin.py` while keeping `s <= 9.0 m` (`Y >= −3.95 m`) bit-identical for cockpit and nose-gear compatibility:
+
+* **P0 tail/rudder notch & P1 blunt tail end fixed:** Replaced the blunt `40 cm` aft fuselage cap and stepped rudder cut-out with a continuous sternpost (`s = 11.976 m`) and full-height watertight rudder (`z = −0.068..+2.358 m`, TE `s = 12.640 m`) whose rounded lower heel sits flush with the smoothed aft belly. Fin-tip continuity passes at `2.7 / 2.6 / 2.5 mm` across LOD0 / LOD1 / LOD2 (`check_fin_tip.py`), and `build_ar234_b2_skin.py` paints continuous RLM 76 mottling across the lower fin/rudder transition without seams.
+* **P1 polygonal wingtips fixed:** Replaced pixel-extracted wing/tailplane outlines with analytic C¹-blended double-taper profiles and cosine-clustered super-elliptical wingtips / elliptical tailplane tips (`measure_planform.py`: span `14.41 m`, length `12.64 m`, area `26.9 m²` (`+1.9%` of `26.4 m²`), ripple improved from `LE 3.3 / TE 4.4 cm` to `LE 2.1 / TE 2.3 cm`).
+* **Blueprint, gear, hit volumes & golden verified:** `blueprint_score.py` side `0.948` / top `0.979` / front `0.772`; `audit_gear.py PASS` (`poke=0`, `hollow_cm2=0`, `clash_door=5`, `contact_mm=0.3`); `damage.json` worst panel coverage `99%` (`TailplaneR/L` inboard flush at `|y| = 0.148 m` to cover the cruciform tailplane root up to the fin); `check_takeoffs.py --only ar234-b2` bit-identical (`1186 m`, tick `10858`, hash `BBA0EE7CC9A1D872`).
+* **Spec 0136 glass-nose note audited:** Published overall length (`12.64 m`) and silhouette match (`side IoU 0.948`, `top IoU 0.979`). The note that the lower blown Perspex nose bowl extends aft to `Y = 3.60 m` (`s = 1.45 m`) vs the 3-view/NASM frame reflects the cockpit cabin bulkhead (`CABIN_TUB_END_Y = 3.620 m`, `AircraftVisual.CockpitView.cs` exterior-hide threshold `maxZ < −3.60f`) and nose-gear bay (`wheelbase 3.683 m`), so forward fuselage glazing was preserved unchanged.
