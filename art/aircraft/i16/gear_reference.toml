@@ -1,6 +1,7 @@
 aircraft = "i16"
 
 [main]
+track_m = 2.17   # drawing, span 9.0 m
 retracts = true
 motion = "inward"            # inward and aft; retracted wheel lies further aft than when down
 well = "fuselage"            # lower fuselage / wing root bay

@@ -893,6 +893,10 @@ def main() -> None:
         if kind in spec:
             legs += [Leg(kind, spec[kind], s, spec) for s in ((1, -1) if kind == "main" else (1,))]
     skin = Skin(skins())
+    for h in spec.get("loft", ()):
+        for s in ((1, -1) if h.get("mirror", True) else (1,)):
+            gone, step = skin.loft(h["centre"], h["span"], h["angles"], h["reach"], h.get("donor", 0.0), h.get("steps", (.10, 10.0)), s)
+            print(f"[gear] loft {h.get('name', '')} side {s:+d}: {gone} old faces, edge follows the skin by up to {step * 1000:.0f} mm")
     for h in spec.get("heal", ()):
         for s in ((1, -1) if h.get("mirror", True) else (1,)):
             plane = Plane(h.get("plane", "xy"), s)

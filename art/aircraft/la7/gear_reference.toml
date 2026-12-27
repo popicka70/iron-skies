@@ -1,6 +1,7 @@
 aircraft = "la7"
 
 [main]
+track_m = 2.82   # La-7 drawing 2.845 m
 retracts = true
 motion = "inward"            # hydraulic jacks fold the legs into niches along the wing leading edge, toward the fuselage
 well = "wing"

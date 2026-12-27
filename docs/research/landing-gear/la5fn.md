@@ -39,6 +39,9 @@ The La-5FN has the La-5 gear with a longer oleo stroke; the La-7 gear is the sam
 - La-5FN stroke 220 mm vs 180 mm on the La-5: the legs are not the same part.
 - Museum aircraft are restored; door shapes in [S4] may be partly reconstructed (estimate).
 
+## Corrections while building
+- **Phase 3:** track 2.77 m (La-5 drawing). One straight strut outboard of the wheel, no fork; the "thin rod" is the retraction jack. The inner door is not proven by a photo.
+
 ## Sources
 - [S1] ru.wikipedia, La-5 (Shassi: hydraulic, strokes, 650 x 200, tail 300 x 125, emergency air), https://ru.wikipedia.org/wiki/Ла-5
 - [S2] airwar.ru, La-5FN (650 x 200 and 300 x 125 confirmed), https://www.airwar.ru/enc/fww2/la5fn.html

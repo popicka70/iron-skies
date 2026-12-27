@@ -9,7 +9,7 @@ wheels_per_side = 1
 swing_deg = 85.0             # estimate (repo uses 83)
 wheel_twist_deg = 0.0
 stowed = "flush"             # leg doors "cover the gear almost completely"
-track_m = 2.8                # photo-scaled, +/-0.2 m
+track_m = 2.77   # La-5 drawing 2.75 m (span 9.8 m = 1254 px)
 tyre_diameter_m = 0.65       # 650 x 200
 tyre_width_m = 0.20
 actuator = "hydraulic"

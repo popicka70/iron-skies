@@ -67,6 +67,10 @@ B.35. There is no drawing of the folded geometry and no wheel-bay photo with the
 - Mosquito nacelles are long: wheel stows behind the engine, nothing sticks into the wing.
 - **Main tyre and track are unverified**: do not "fix" them from this file.
 
+## Corrections while building
+- **Phase 3:** main tyre 1.03 x 0.38 m and half track 2.49-2.59 m from a camera fit on a photo of the RAF Museum aircraft (propeller 3.81 m). The rear doors
+  are shut with the gear down, the short front pair stays open. The old moulded bays are replaced by smooth skin.
+
 ## Sources
 - [S1] Wikipedia de Havilland Mosquito (rubber-in-compression gear, nacelle bays, brakes): https://en.wikipedia.org/wiki/De_Havilland_Mosquito
 - [S2] "De Havilland Mosquito B.35 at the RAF Museum, Hendon" walkaround (legs, cross-bar, doors, springs): https://largescaleplanes.com/walkaround/wk.php?wid=123

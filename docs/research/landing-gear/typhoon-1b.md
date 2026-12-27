@@ -68,6 +68,10 @@ Read together with `tempest-v.md`: leg, doors and tail unit are almost the same.
   (Typhoon 34x11, Tempest V mostly 30x9).
 - The late-1944 latch change moved the leg fairing into the slipstream; early aircraft differ slightly.
 
+## Corrections while building
+- **Phase 3:** the axle is 0.1 m **behind** the leading edge at the leg (three-view, drawn 12.6 deg tail down), not 0.7-1.0 m ahead of it: that was read in the
+  ground attitude. Wheelbase 6.84 m. The leg is about 0.15 m longer than drawn, because the wing of our model sits 0.23 m higher over the thrust line.
+
 ## Sources
 - [S1] Wikipedia Hawker Typhoon and Hawker Tempest: https://en.wikipedia.org/wiki/Hawker_Typhoon , https://en.wikipedia.org/wiki/Hawker_Tempest
 - [S2] Hawker Tempest site, "in detail": undercarriage and tail wheel unit (A.P.-derived), Tempest V TT.5:

@@ -48,6 +48,9 @@ wheel. Photos: Yak-9 at the Zadorozhny museum, Moscow [S4].
   not visibly cut through the inner door.
 - Left and right legs of one aircraft can differ in length and rake [S3].
 
+## Corrections while building
+- **Phase 3:** track 3.24 m for the whole family (Yak-1 three-view; 1943 Soviet film; a Yak-3 photo). Wheel bottom 1.66 m below the thrust line.
+
 ## Sources
 - [S1] ru.wikipedia, Yak-9 (Shassi, from Shavrov), https://ru.wikipedia.org/wiki/Як-9
 - [S2] airwar.ru, Yak-1 technical description, https://www.airwar.ru/enc/fww2/yak1.html

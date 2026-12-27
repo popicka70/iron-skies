@@ -336,6 +336,116 @@ class Skin:
         self.refresh()
         return worst
 
+    # --- a new stretch of body ------------------------------------------------------------------
+
+    def loft(self, centre: tuple[float, float], span: tuple[float, float], angles: tuple[float, float], reach: float, donor: float = 0.0,
+             steps: tuple[float, float] = (.10, 10.0), side: int = 1) -> tuple[int, float]:
+        """Replace the skin between two sections of a body by one smooth surface.
+
+        ``centre`` is (x, z) of an axis along the body, ``span`` the two sections (y), ``angles`` the part of the section in degrees (0 outboard,
+        -90 down, -180 inboard). Both sections and both edges must lie on sound skin. Returns the faces taken away and the largest step at an edge.
+        """
+        (cx, cz), (y0, y1), (a0, a1) = centre, sorted(span), (math.radians(min(angles)), math.radians(max(angles)))
+        old = self.tree
+
+        def ray(a: float) -> Vector:
+            return Vector((side * math.cos(a), 0, math.sin(a)))
+
+        def axis(y: float) -> Vector:
+            return Vector((side * cx, y, cz))
+
+        def radius(a: float, y: float) -> float:
+            h = old.ray_cast(axis(y) + ray(a) * reach, -ray(a), reach)
+            if h[0] is None:
+                raise ValueError(f"loft: no skin at {math.degrees(a):.0f} degrees, y {y:.2f}")
+            return (h[0] - axis(y)).length
+
+        def run(lo: float, hi: float, step: float) -> list[float]:
+            n = max(2, round((hi - lo) / step))
+            return [lo + (hi - lo) * i / n for i in range(n + 1)]
+
+        aa, yy, long = run(a0, a1, math.radians(steps[1])), run(y0, y1, steps[0]), y1 - y0
+        ends = []
+        for a in aa:
+            r0, r1 = radius(a, y0 - .004), radius(a, y1 + .004)
+            s0, s1 = ((r0 - radius(a, y0 - .06)) / .056, (radius(a, y1 + .06) - r1) / .056)
+            s0, s1 = max(-1.5, min(1.5, s0)), max(-1.5, min(1.5, s1))
+            m0, m1 = max(-.3, min(.3, s0)), max(-.3, min(.3, s1))
+            ends.append((r0, m0 * long, r1, m1 * long, s0 - m0, s1 - m1))
+
+        def hermite(k: int, t: float) -> float:
+            r0, s0, r1, s1, x0, x1 = ends[k]
+            near = min(.35, long / 2)  # a steep end acts only this far, or it makes a valley in the middle
+            u, v = t * long, (1 - t) * long
+            more = (x0 * u * (1 - u / near) ** 2 if u < near else 0.0) - (x1 * v * (1 - v / near) ** 2 if v < near else 0.0)
+            return more + (2 * t ** 3 - 3 * t * t + 1) * r0 + (t ** 3 - 2 * t * t + t) * s0 + (3 * t * t - 2 * t ** 3) * r1 + (t ** 3 - t * t) * s1
+
+        # The two long edges follow the skin that stays; the difference fades out over the section.
+        off = [[radius(aa[k], min(max(y, y0 + .002), y1 - .002)) - hermite(k, (y - y0) / long) for y in yy] for k in (0, -1)]
+        grid = []
+        for j, y in enumerate(yy):
+            row = []
+            for k, a in enumerate(aa):
+                w = k / (len(aa) - 1)
+                w = w * w * (3 - 2 * w)
+                inner = 0.0 if j in (0, len(yy) - 1) else 1.0
+                row.append(axis(y) + ray(a) * (hermite(k, (y - y0) / long) + inner * ((1 - w) * off[0][j] + w * off[1][j])))
+            grid.append(row)
+
+        def wedge(p: Vector) -> bool:
+            d = p - axis(p.y)
+            a = math.atan2(d.z, side * d.x)
+            return y0 < p.y < y1 and math.hypot(d.x, d.z) < reach and any(a0 < a + t < a1 for t in (0, -math.tau, math.tau))
+
+        def close_by(f: bmesh.types.BMFace) -> bool:
+            q = [v.co for v in f.verts]
+            return f.material_index in self.painted[bm] and max(p.y for p in q) > y0 and min(p.y for p in q) < y1 and \
+                min((Vector((p.x - side * cx, p.z - cz))).length for p in [*q, f.calc_center_median()]) < reach
+
+        gone, home, most = 0, None, 0
+        for name, bm in self.bms.items():
+            if not any(close_by(f) for f in bm.faces):
+                continue
+            for co, no in ((axis(y0), Vector((0, 1, 0))), (axis(y1), Vector((0, 1, 0))),
+                           (axis(y0), ray(a0).cross(Vector((0, 1, 0)))), (axis(y0), ray(a1).cross(Vector((0, 1, 0))))):
+                faces = [f for f in bm.faces if close_by(f)]
+                bmesh.ops.bisect_plane(bm, geom=list({e for f in faces for e in (*f.verts, *f.edges)}) + faces, dist=2e-5, plane_co=co, plane_no=no)
+            bm.normal_update()
+            sel = [f for f in bm.faces if f.material_index in self.painted[bm] and wedge(f.calc_center_median())]
+            if sel:
+                area = sum(f.calc_area() for f in sel)
+                if area > most:
+                    home, most = bm, area
+                bmesh.ops.delete(bm, geom=sel, context="FACES")
+                self.touched.add(name)
+                gone += len(sel)
+        if home is None:
+            raise ValueError("loft: no skin between the sections")
+        uv, nl, src, mat = home.loops.layers.uv.active, home.loops.layers.float_vector[NORMAL], _Paint(self.objects, Plane("xy", 1)), min(self.painted[home])
+        verts = [[home.verts.new(p) for p in row] for row in grid]
+        normal = {}
+        for j, row in enumerate(grid):
+            for k in range(len(row)):
+                along = grid[min(j + 1, len(grid) - 1)][k] - grid[max(j - 1, 0)][k]
+                if j in (0, len(grid) - 1):  # the slope of the body at its ends
+                    along = Vector((0, 1, 0)) + ray(aa[k]) * (ends[k][1 if j == 0 else 3] / long + ends[k][4 if j == 0 else 5])
+                n = along.cross(row[min(k + 1, len(row) - 1)] - row[max(k - 1, 0)]).normalized()
+                normal[verts[j][k]] = n if n.dot(ray(aa[k])) > 0 else -n
+        for j in range(len(yy) - 1):
+            for k in range(len(aa) - 1):
+                q = [verts[j][k], verts[j][k + 1], verts[j + 1][k + 1], verts[j + 1][k]]
+                if (q[1].co - q[0].co).cross(q[3].co - q[0].co).dot(ray(aa[k])) < 0:
+                    q.reverse()
+                g = home.faces.new(q)
+                g.smooth, g.material_index = True, mat
+                paint = src.near(g.calc_center_median() + Vector((0, donor, 0)))
+                for lp in g.loops:
+                    lp[nl] = normal[lp.vert]
+                    if paint and uv:
+                        lp[uv].uv = paint(lp.vert.co + Vector((0, donor, 0)))
+        self.refresh()
+        return gone, max(abs(d) for o in off for d in o)
+
     # --- end -----------------------------------------------------------------------------------
 
     def close(self) -> None:
@@ -437,6 +547,24 @@ class _Paint:
 
         def uv_at(v: Vector) -> tuple[float, float]:
             s, t = inv @ (Vector(self.plane.flat(v)) - q[0])
+            return tuple(uv[0] + (uv[1] - uv[0]) * s + (uv[2] - uv[0]) * t)
+        return uv_at
+
+    def near(self, p: Vector) -> Callable[[Vector], tuple[float, float]] | None:
+        """The same from the triangle nearest to a point, for a surface that is no height field."""
+        i = self.tree.find_nearest(p)[2]
+        if i is None:
+            return None
+        co, uv = self.tris[i]
+        e, f = co[1] - co[0], co[2] - co[0]
+        ee, ef, ff = e.dot(e), e.dot(f), f.dot(f)
+        det = ee * ff - ef * ef
+        if abs(det) < 1e-14:
+            return lambda _: tuple(uv[0])
+
+        def uv_at(v: Vector) -> tuple[float, float]:
+            d = v - co[0]
+            s, t = (ff * d.dot(e) - ef * d.dot(f)) / det, (ee * d.dot(f) - ef * d.dot(e)) / det
             return tuple(uv[0] + (uv[1] - uv[0]) * s + (uv[2] - uv[0]) * t)
         return uv_at
 

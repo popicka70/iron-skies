@@ -259,7 +259,7 @@ class Aircraft:
         all_tris = [t for t, _, _ in parts.values()] + [world_tris(o) for o in self.skin_objects]
         cover = tree(np.concatenate(all_tris))
         full, _ = self.posed(0.0)
-        r["exposed"], r["open_cm2"] = {}, 0.0
+        r["exposed"], r["struts"], r["open_cm2"] = {}, {}, 0.0
         for i, leg in enumerate(self.gear["legs"]):
             total = seen = 0.0
             for name, (tris, kind, k) in full.items():
@@ -270,6 +270,16 @@ class Aircraft:
                     pts, area = samples(parts[name][0])
                     seen += sum(a for p, a in zip(pts, area) if fall(cover, Vector(p) + DOWN * .002) is None)
             r["exposed"][leg["id"]] = round(seen / total, 3) if total else 0.0
+            # Struts and braces that come out through closed doors, also through a door on the same leg.
+            struts, spot = 0.0, None
+            for name, (tris, kind, k) in parts.items():
+                if k == i and kind in ("leg", "link"):
+                    for p, a in zip(*samples(tris)):
+                        if fall(cover, Vector(p) + DOWN * .002) is None:
+                            struts, spot = struts + a, (name, p)
+            r["struts"][leg["id"]] = round(struts * 1e4)
+            if spot and struts > 3e-3:
+                r["where"][f"struts {leg['id']}"] = "%s seen from below with the gear up at (%.2f, %.2f, %.2f)" % (spot[0], *spot[1])
         for o in self.bays:
             tris = world_tris(o)
             n = np.cross(tris[:, 1] - tris[:, 0], tris[:, 2] - tris[:, 0])
@@ -440,13 +450,15 @@ class Aircraft:
             lo, hi = EXPOSED.get(want["stowed"], (0, 1))
             if not lo <= share <= hi:
                 out.append(f"exposed {leg} {share:.0%}, reference says {want['stowed']}")
+            if want["stowed"] == "flush" and r["struts"][leg] > accept.get("struts_cm2", 30):
+                out.append(f"struts of {leg} show {r['struts'][leg]} cm2 with the gear up")
         if self.ref.get("main", {}).get("stowed") == "flush" and self.ref.get("third", {}).get("stowed", "flush") == "flush" and r["open_cm2"] > 150:
             out.append(f"open wells {r['open_cm2']} cm2 with the gear up")
         if any(x["id"].startswith("main") for x in self.gear["legs"]):
             moves = {x["id"]: any("deg" in m or "move" in m for m in x["movers"]) for x in self.gear["legs"]}
             for leg, m in moves.items():
                 want = self.ref.get("third" if leg == "third" else "main", {}).get("retracts")
-                if want is not None and want != m:
+                if want is not None and want != m and not (leg == "third" and accept.get("third_fixed")):
                     out.append(f"{leg} {'moves' if m else 'is fixed'}, reference says {'retracts' if want else 'fixed'}")
         return out
 
@@ -550,7 +562,7 @@ def main() -> None:
         results.append(r)
         print(f"[audit] {aircraft}: {'PASS' if not r['fail'] else 'FAIL'} " + ", ".join(
             f"{k}={r[k]}" for k in ("poke", "side", "clash_wheel", "clash_leg", "clash_door", "bay_out", "hollow_cm2", "open_cm2", "contact_mm", "track_pct",
-                                    "wheelbase_pct", "tyre_pct", "third_tyre_pct")) + f", exposed={r['exposed']}")
+                                    "wheelbase_pct", "tyre_pct", "third_tyre_pct")) + f", exposed={r['exposed']}, struts={r['struts']}")
         for f in r["fail"]:
             print(f"[audit]   FAIL {f}")
         for k, v in r["where"].items():

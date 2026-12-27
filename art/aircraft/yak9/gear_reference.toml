@@ -1,6 +1,7 @@
 aircraft = "yak9"
 
 [main]
+track_m = 3.24   # Yak-1 three-view (span 10 m = 1080 px); film of 1943 and a Yak-3 photo give 3.1-3.33 m
 retracts = true
 motion = "inward"            # legs fold into the wing nose toward the aircraft axis
 well = "wing"

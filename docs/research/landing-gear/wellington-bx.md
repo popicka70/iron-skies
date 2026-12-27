@@ -40,6 +40,10 @@ Tags: [S#] source. Photos viewed (<=1100 px): IWM CBM1922 and a head-on Wellingt
 4. Slim nacelle: keep the leg swing arc and the tyre inside the nacelle volume except for the exposed lower tyre.
 5. Unknown quantities (tyre, track, timing, tail direction) are guesses; flag them in the review.
 
+## Corrections while building
+- **Phase 3:** **two** oleo legs per side with an X brace, not one (IWM CBM1922, C245, DWI front view). Tyre 1.32 x 0.42 m, propeller 3.67 m from a camera fit.
+  That the tail wheel goes forward is an assumption.
+
 ## Sources
 - S1 AP.1578 Wellington III/X Pilot's Notes (reproduction): https://airpages.ru/eng/uk/wel_02.shtml (para 16, "Raising and lowering of the undercarriage and tailwheel is controlled by a lever"), https://airpages.ru/eng/uk/wel_01.shtml (hydraulics, emergency lowering)
 - S2 worldwarphotos.info, Vickers Wellington gallery https://www.worldwarphotos.info/gallery/uk/raf/wellington1 ("wheels retract backward into engine nacelles", Vickers oleo-pneumatic)

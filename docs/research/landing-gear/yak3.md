@@ -47,6 +47,9 @@ the Zadorozhny museum, Moscow [S5] (gear down, all doors visible).
 - Do not use Lavochkin sizes (650 x 200, 300 x 125 tail) for any Yakovlev fighter.
 - Repo comment says the inner doors and braces "hang under GearTail"; in the photo they belong to the main legs and the wing root.
 
+## Corrections while building
+- **Phase 3:** track 3.24 m, see Yak-9; photos show no smaller track. One inner door per side is built.
+
 ## Sources
 - [S1] ru.wikipedia, Yak-3 (Shassi), https://ru.wikipedia.org/wiki/Як-3
 - [S2] airwar.ru, Yak-1 technical description (shared Yakovlev gear: braces, pneumatic cylinders, 600x180, 255x110), https://www.airwar.ru/enc/fww2/yak1.html

@@ -63,6 +63,15 @@ donor = [0.0, -0.9]                   # the paint is taken this far away (a plac
 mirror = true                         # both sides; false for a hole on the centre line
 step = 0.05                           # grid of the patch
 
+[[loft]]                              # an old moulded bay goes, one smooth surface comes between two sound sections
+name = "tail belly"
+mirror = false
+centre = [0.0, 0.0]                   # x and z of an axis along the body
+span = [-4.60, -3.10]                 # the sections (y)
+angles = [-165, -15]                  # part of the section: 0 outboard, -90 down, -180 inboard
+reach = 0.80                          # radius within which skin is taken away
+donor = 1.5                           # the paint is taken this far towards the nose
+
 [[clean]]                             # delete old loose geometry in a box (|x| when mirror = true)
 object = "ExteriorDark"
 box = [x0, x1, y0, y1, z0, z1]
@@ -152,6 +161,7 @@ two halves on the centre line (draw the starboard one). Outlines of doors that m
 | `poke`, `side` | 0 | Points of the gear that come out of the top of the wing or nacelle, or out of the side of the fuselage |
 | `clash_wheel`, `clash_leg` | 0, 6 | Wheel or leg cuts the skin away from the trunnion |
 | `clash_door` | 10 | Wheel or leg goes through a door |
+| `struts` | 30 cm² | Struts and braces seen from below with a flush gear up, also through a door on the same leg |
 | `bay_out` | 250 | Points of a well that hang below the closed skin and doors: give the well a `range`. Seams inside an open bay count too (C-47 91, Hs 129 206, both checked by eye), so look at the place with `--view below 1 --at X Y Z WIDTH` |
 | `hollow_cm2` | 150 | Area you can look through, because the game does not draw the back of a face |
 | `exposed` | reference | Share of the wheel that is seen from below with the gear up |
@@ -172,6 +182,10 @@ two halves on the centre line (draw the starboard one). Outlines of doors that m
 
 - A `well` under `[main]` that touches the centre line gets a wall in the middle. Give the main wells `liner = false` and draw the whole lining as one
   outline under `[third]`, 6 mm larger (Hurricane).
+- The roof of a well is limited by the topmost skin only: at a wing root under a bulging fuselage it can come out of the fairing. A shallow liner with
+  `clear = false` and a deep well with `liner = false` solve it (La-7).
+- An old moulded bay with a lip: do not stack patches, use one `[[loft]]` between two sound sections (Typhoon, Mosquito).
+- `[accept]` in `gear_reference.toml` raises a limit for one aircraft; `third_fixed = true` accepts a tail wheel that stays down. Always with the reason.
 - `[[clean]]` selects by the centre of a face: long faces of an old well need several boxes.
 - The audit does not see a wheel that cuts the wall of its well. Look at a view from above too.
 - A door cut across thin overlapping faces gets dark triangles: a `[[heal]]` over the sound skin with `donor = [0, 0]` first (P-39 wing joint).

@@ -49,6 +49,9 @@ Photos used: La-7 "27 white" at Monino [S6] and "77 white" at Kbely [S7] (gear d
   photo before copying it (see `la5fn.md`).
 - The tail wheel sits right at the rear fuselage end, under the stabiliser trailing edge (photo [S7]), not under the cockpit.
 
+## Corrections while building
+- **Phase 3:** track 2.82 m (drawing). "Legs 80 mm shorter" (airwar.ru) contradicts the drawing; 1.84 m kept.
+
 ## Sources
 - [S1] ru.wikipedia, La-5 (Shassi: hydraulic, 650 x 200, tail 300 x 125, 8 l emergency air bottle), https://ru.wikipedia.org/wiki/Ла-5
 - [S2] airwar.ru, La-7 (La-7 legs 80 mm shorter), https://www.airwar.ru/enc/fww2/la7.html

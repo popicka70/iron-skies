@@ -1,5 +1,8 @@
 aircraft = "mosquito-fb6"
 [main]
+track_m = 4.98   # nacelle centres of the model; photo 4.98-5.18 m
+tyre_width_m = 0.38   # same photo
+tyre_diameter_m = 1.03   # camera fit on DSC08354, propeller 3.81 m: 1.03-1.05 m
 retracts = true
 motion = "aft"
 well = "nacelle"

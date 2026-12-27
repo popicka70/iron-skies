@@ -1,9 +1,12 @@
 aircraft = "wellington-bx"
 [main]
+track_m = 5.86   # nacelle centres of the model, agrees with the photo
+tyre_width_m = 0.42   # same photo
+tyre_diameter_m = 1.32   # camera fit on Dwi_wellington_front.jpg, 1.33 m
 retracts = true
 motion = "aft"
 well = "nacelle"
-legs_per_side = 1
+legs_per_side = 2   # IWM CBM1922, C245 and the DWI front view: two oleo legs with an X brace
 wheels_per_side = 1
 wheel_twist_deg = 0.0
 stowed = "partly-exposed"

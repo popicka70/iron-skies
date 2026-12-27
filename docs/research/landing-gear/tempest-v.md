@@ -69,6 +69,10 @@ wheel unit (written about the Mk II but it also describes the Mk V TT.5), RAF Mu
 - The Tempest V track (4.88 m) is 0.75 m wider than the Typhoon's; mains are far ahead of the wing: wheelbase about
   6.8 m, not 4.7 m (repo contacts follow a tier-A compromise per `validation.md`, the visible wheel should not).
 
+## Corrections while building
+- **Phase 3:** the leg shortens from 1.36 to 1.24 m while it swings. **Open:** the drawing measures a track of 4.43 m, the reference 4.88 m; built with 4.84 m.
+  Door shapes from photos of NV778.
+
 ## Sources
 - [S1] Wikipedia Hawker Tempest (levered Dowty legs, track 16 ft, wheels 30 x 9 / 34 x 11, tail wheel, tyre): https://en.wikipedia.org/wiki/Hawker_Tempest
 - [S2] Hawker Tempest site, "in detail" (A.P.-derived): https://www.hawkertempest.newchurchvillage.org/index.php/indetail/mk-ii-in-detail/218-in-detail-undercarriage.html ,

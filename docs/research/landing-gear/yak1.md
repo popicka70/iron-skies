@@ -60,6 +60,9 @@ same design; the differences by series are listed below.
 - Early aircraft (301 and first 292) have the third wing door and a retractable tail with a frontal door.
 - Skis (1650 x 620 mm) and tail ski exist for winter: not for this variant.
 
+## Corrections while building
+- **Phase 3:** track 3.24 m, see Yak-9. The 1943 film shows a small inner door. The tail wheel stays down by decision of the owner.
+
 ## Sources
 - [S1] airwar.ru, Yak-1 technical description (Shassi, Hvostovaya opora), https://www.airwar.ru/enc/fww2/yak1.html
 - [S2] ru.wikipedia, Yak-9 (legs fold into the wing nose toward the axis; tail strut retracts aft), https://ru.wikipedia.org/wiki/Як-9
