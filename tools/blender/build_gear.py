@@ -311,7 +311,7 @@ class Leg:
             joined = [(plane.mirror(outline_of(o)), o.get("roof", o["depth"])) for o in self.d["well"]
                       if o is not w and o.get("plane", "xy") == w.get("plane", "xy")]
             walls, ribs, room = liner(skin, plane, line, w["depth"], w.get("clearance", .018), ribs=w.get("ribs", .22),
-                                      start=depth_range(w, skin, plane, line), under=w.get("under", ""), joined=joined, first=w.get("first", False))
+                                      start=depth_range(w, skin, plane, line), under=w.get("under", ""), joined=joined, nearest=w.get("nearest", False))
             print(f"[gear] {self.root}: well {room * 1000:.0f} mm deep (middle value)")
             self.static += [("wheel_well", walls), ("wheel_well_rib", ribs)]
 

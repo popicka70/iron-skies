@@ -649,11 +649,11 @@ def thicken(bm: bmesh.types.BMesh, thickness: float) -> bmesh.types.BMesh:
 
 def liner(skin: Skin, plane: Plane, outline: Outline, depth: float, clearance: float = .018, step: float = .12,
           ribs: float = .22, start: tuple[float, float] = (-9e9, 9e9), under: str = "", joined: Sequence[tuple[Outline, float]] = (),
-          first: bool = False) -> tuple[bmesh.types.BMesh, bmesh.types.BMesh, float]:
+          nearest: bool = False) -> tuple[bmesh.types.BMesh, bmesh.types.BMesh, float]:
     """Walls and roof of a well, and its ribs. The roof stays ``clearance`` under the far skin of the aircraft. Returns the free depth.
 
     ``under``: the object that covers the well, where another part (a fuselage over a wing root) stands above it.
-    ``first``: the roof stays under the first skin above the well, not under the last (a bulge that overhangs the body).
+    ``nearest``: the roof stays under the first skin above the well, not under the last (a bulge that overhangs the body).
     ``joined``: outline and depth of the wells beside this one. Between two wells there is no wall, only the step of the roof.
     ``start``: depths of the outer skin. Skin between it and the roof goes away (``Skin.clear``).
     """
@@ -668,7 +668,7 @@ def liner(skin: Skin, plane: Plane, outline: Outline, depth: float, clearance: f
         low = first[0]
         if under:
             hits = [h for h in skin.hits(plane, a, b, 12, under) if (h - low).dot(into) < .8] or hits
-        far = [h for h in hits if (h - low).dot(into) > .25][:1] if first else [h for h in hits[-1:] if (h - low).dot(into) > .035]
+        far = [h for h in hits if (h - low).dot(into) > .25][:1] if nearest else [h for h in hits[-1:] if (h - low).dot(into) > .035]
         room = min(depth, (far[0] - low).dot(into) - clearance) if far else depth
         return low, low + into * max(room, .012)
 
