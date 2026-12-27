@@ -96,17 +96,30 @@ way is impossible). Text that did not help is not rewritten, it moves up.
   f-string `{...}` (`inline-python-quote-escape`), and never pass `python3 -I` or `-s` on this host (`system-python-missing-module`:
   `numpy`, `rasterio`, `shapely`, and `osmium` live in `~/.local`; use `-P` if you only want to omit cwd). `shellscan.py` recognizes
   `source ...godot_profile.sh` followed by `isolate_godot_profile <name>` as an isolated absolute `XDG_DATA_HOME`.
+- **GNU `tail -N` with multiple files & `git show` on Git LFS assets:** GNU `tail` rejects obsolete `-N` whenever more than one file,
+  a glob, or another flag is given (`option used in invalid context`), leaving downstream checks silently empty — use `tail -n N`
+  (`tail-obsolete-count-multi-file`). Extracting a past revision of a Git LFS asset with `git show REV:path > out` writes only the
+  pointer text; pipe through `git lfs smudge` (`git-show-lfs-pointer`).
+- **Prove a new metric fires, and verify `Passed` counts on repeats:** Before trusting a new image or audit metric (especially one
+  comparing rendered colours after tone-mapping), calibrate it once on a known defect and verify the reported number matches the
+  picture. When counting repeated runs of a flaky test, check every run's `Passed` count — not only the failure count — so a run
+  that executed zero tests cannot count as green.
+- **Session handoff briefs are not owner messages:** `transcripts.py` skips `"Background (from the session..."` handoff preambles in
+  `_owner_text()` so delegated continuations do not produce false `owner-asks-for-status` or `owner-finds-defect` hits.
 
 ## Open Proposals
 
 The loop may not do these alone. Remove an entry when it is decided or done.
 
 - **Allocation tests that fail in a busy gate and pass in the next:** `TrainConsistSim_LoopShuttleReversesInPlaceZeroAlloc`
-  (3 gates), `GunnerStep_WithKinematicsDrumHeatAndTelemetry_AllocatesZeroBytesPerStep` (1 gate, `6792 B`), and
-  `Buffet_DoesNotAllocate` (1 gate). The first two use a bare single `GC.GetAllocatedBytesForCurrentThread()` bracket
-  instead of `AllocationProbe.MinAllocatedBytes` (documented in `pitfalls-and-gotchas.md` for tiered-JIT OSR noise). To
-  try: migrate bare brackets to `AllocationProbe.MinAllocatedBytes` (or run allocation tests alone like `timing`). Never
-  raise the 0 bytes.
+  (3 gates), `DetonationAudioSynthTests.Next_AllocatesZeroBytesAndTerminatesCleanly` (2 gates on 2026-12-27),
+  `GunnerStep_WithKinematicsDrumHeatAndTelemetry_AllocatesZeroBytesPerStep` (1 gate, `6792 B`), and
+  `Buffet_DoesNotAllocate` (1 gate). The first three use a bare single `GC.GetAllocatedBytesForCurrentThread()` bracket
+  instead of `AllocationProbe.MinAllocatedBytes` (documented in `pitfalls-and-gotchas.md` for tiered-JIT OSR noise).
+  `tests/python/test_zero_alloc_probe.py` now blocks any *new* bare `GetAllocatedBytesForCurrentThread()` usage outside
+  `AllocationProbe.cs` via a per-file ratchet; remaining work: migrate the legacy bare brackets in
+  `tests/IronSkies.FlightModel.Tests/` to `AllocationProbe.MinAllocatedBytes` (or run allocation tests alone like `timing`).
+  Never raise the 0 bytes.
 
 ## Key Entry Points
 

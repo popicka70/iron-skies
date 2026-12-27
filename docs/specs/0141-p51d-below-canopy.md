@@ -53,7 +53,7 @@ flock /tmp/iron-skies-blender.lock blender -b --python tools/blender/check_cockp
 | Cockpit defects / stations off / see-through | 0 / 0 of 94 / 0 | 0 / 0 of 94 / 0 |
 | Skin patches inside out over 80 cm² | 0 | 0 |
 | Hit volumes: wing, tailplane, fin inside | 100 % | 100 % |
-| Triangles in LOD0 (limit 66,000) | 60,637 | 65,963 |
+| Triangles in LOD0 (limit 66,000) | 60,637 | 65,847 |
 | Take-off run / tick / hash | 585 m / 4578 / `6EDD2F4651A01EDA` | 585 m / 4582 / `DEC53F88BFE35D84` |
 | Touchdown at 3 m/s: load / stroke | 5.401 W / 31.85 % | 5.389 W / 31.76 % |
 | Full-rudder rolls at 5, 15, 30 m/s: heading | 83.0, 219.8, 126.5 deg | 82.6, 220.0, 125.4 deg |
@@ -110,16 +110,10 @@ the P-51D entries changed, and no tolerance did.
 
 ## Remaining work
 
-None of these is new, except the first two:
-
-- The leg door is cut from the wing skin near its leading edge and carries the shading of that edge: a darker wedge at its upper front corner.
-- The gap round the trim tab is drawn in the 4K atlas and looks slightly stepped from close by.
 - Edge of the patch in front of the tail wheel bay: the normals turn by 4.5 deg (4.3 before). `ring` in `gear.toml` does not cure it (five
   values tried); the patch would have to take the normals of the skin at its edge, for the whole fleet.
-- Gun soot is painted at 1.25, 1.70 and 2.15 m from the centre line, the guns stand at 1.88, 2.12 and 2.35 m.
-- `ElevatorL/R` are only 0.80 m wide and 0.20 m deep: the trim tabs, not the elevators, move with the stick.
-- The radiator face does not fill the duct; splinters at the foot of the windscreen bow; a dark zigzag on the tail wheel doors.
 
 ## Changelog
 
+- 2026-12-27 — split real full-span `ElevatorL/R` (1.787 m span, 0 boundary/non-manifold edges, 0 mm runtime hinge residual, trim tabs riding intact), aligned 6× .50 cal wing gun soot & upper gun-bay hatches to actual gun stations (1.88, 2.12, 2.35 m), self-contained 4K geometry buffer bake in `build_p51d_shape.py`, contoured duct-filling radiator core, cleaned leg door upper-front corner & tail wheel door dark zigzag, tapered bow-foot windscreen rail, and smoothed rudder trim-tab gap (LOD0 65,847 tris, 0/99 profile off, 0 airframe skin patches, gear/cockpit/takeoff gates green).
 - 2026-12-27 — sources, body, gear, contact points, checks, comparison.
