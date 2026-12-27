@@ -72,8 +72,9 @@ Still rebuild and attach both installers via `./tools/build_installers.sh` (~10 
    ```bash
    rm -rf build/minimal build/installers build/release-<VER>
    ```
-2. Refresh Godot imports with an isolated absolute `XDG_DATA_HOME` (keeps the owner's `settings.cfg` untouched and satisfies `lessons.toml`'s `godot-owner-profile` guard), then export **Minimal** builds with the real `XDG_DATA_HOME` so Godot locates `~/.local/share/godot/export_templates/4.7.2.stable.mono/`:
+2. Confirm the git-ignored Google Desktop OAuth JSON exists at repo root (`stat -c %a oidc-client.local.json` is `600`; `export_builds.sh` fails closed on client exports if it is missing or lacks `client_id`/`client_secret`), refresh Godot imports with an isolated absolute `XDG_DATA_HOME` (keeps the owner's `settings.cfg` untouched and satisfies `lessons.toml`'s `godot-owner-profile` guard), then export **Minimal** builds with the real `XDG_DATA_HOME` so Godot locates `~/.local/share/godot/export_templates/4.7.2.stable.mono/`:
    ```bash
+   stat -c '%a %n' oidc-client.local.json
    XDG_DATA_HOME="$PWD/build/gates/xdg" godot --headless --path game --import
    ./tools/export_builds.sh --minimal
    ```
@@ -101,7 +102,7 @@ Always use an isolated absolute `XDG_DATA_HOME` when running exported binaries s
     ./build/minimal/server/iron-skies-server.sh --headless -- --server --port 7819
   rm -rf "$tmp_xdg"
   ```
-- Verify `build/minimal/windows/` contains `iron-skies.exe`, sidecar `iron-skies.pck`, `iron-skies.cmd`, `world-packs.json`, `install-world-packs.{ps1,cmd}`, `data_IronSkies.Game_windows_x86_64/`, `icons/iron-skies.ico`, `LICENSE`, and `LICENSE-ASSETS.md`.
+- Verify `build/minimal/windows/` contains `iron-skies.exe`, sidecar `iron-skies.pck`, `iron-skies.cmd`, `oidc-client.json`, `world-packs.json`, `install-world-packs.{ps1,cmd}`, `data_IronSkies.Game_windows_x86_64/`, `icons/iron-skies.ico`, `LICENSE`, and `LICENSE-ASSETS.md`. Confirm `build/minimal/linux/oidc-client.json` exists and `build/minimal/server/oidc-client.json` does **not** exist.
 - Join the packaged globe server with the packaged Linux client before you publish (`IRON_SKIES_PACKS_DIR` points to the full
   packs): `iron-skies.sh -- --join 127.0.0.1 --port <p> --password <pw> --screenshot <png> --screenshot-delay 15`. Expect
   `mode=Globe`, a `[mp] welcome` line and a correct picture.
@@ -129,7 +130,10 @@ Always use an isolated absolute `XDG_DATA_HOME` when running exported binaries s
    cp build/installers/IronSkies-Setup-win-x64.exe build/installers/iron-skies-setup-linux.sh build/release-<VER>/
    (cd build/release-<VER> && sha256sum iron-skies-<VER>-*.tar.gz iron-skies-<VER>-*.zip world-packs.json IronSkies-Setup-win-x64.exe iron-skies-setup-linux.sh > SHA256SUMS && sha256sum -c SHA256SUMS)
    ```
-   Confirm exactly 7 files, single wrapper folders in all 3 archives, and every file strictly `< 2 GiB` (`2,147,483,648` B).
+   Confirm exactly 7 files, single wrapper folders in all 3 archives, and every file strictly `< 2 GiB` (`2,147,483,648` B), then verify staged OIDC client config packaging locally (`publish_pck_release.sh` also runs this check automatically before upload):
+   ```bash
+   ./tools/publish_pck_release.sh --verify-only --app-dir build/release-<VER>
+   ```
 2. Create an annotated tag on the merged, pulled `main` and push only the tag. Later changes to `main` need their own pull request:
    ```bash
    git switch main && git pull --ff-only

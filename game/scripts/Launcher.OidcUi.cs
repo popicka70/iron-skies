@@ -804,6 +804,7 @@ public sealed partial class Launcher : Control
             return;
         }
 
+        GD.PushWarning($"[oidc-client] sign_in_exception type={inner?.GetType().Name ?? "Unknown"}");
         SetOidcAuthStatus(
             LocalizationService.Tr("oidc.status.failed", inner?.GetType().Name ?? "error"),
             isBusy: false);
@@ -812,6 +813,10 @@ public sealed partial class Launcher : Control
 
     private void HandleOidcUiFailure(OidcAuthException ex)
     {
+        string detail = string.IsNullOrWhiteSpace(ex.ErrorDescription)
+            ? ex.ErrorCode
+            : $"{ex.ErrorCode}: {ex.ErrorDescription}";
+        GD.PushWarning($"[oidc-client] sign_in_failed {detail}");
         string message = ex.ErrorCode switch
         {
             "missing_client_id" => LocalizationService.Tr("oidc.status.missing_client_id"),
@@ -819,7 +824,7 @@ public sealed partial class Launcher : Control
                 LocalizationService.Tr("oidc.status.invalid_issuer"),
             "login_timeout" or "expired_token" => LocalizationService.Tr("oidc.status.timeout"),
             "access_denied" => LocalizationService.Tr("oidc.status.cancelled"),
-            _ => LocalizationService.Tr("oidc.status.failed", ex.ErrorCode),
+            _ => LocalizationService.Tr("oidc.status.failed", detail),
         };
         SetOidcAuthStatus(message, isBusy: false);
         RefreshOidcAccountUi();

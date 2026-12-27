@@ -105,7 +105,12 @@ public sealed record OidcDeviceCodeResponse(
 public sealed class OidcAuthException : Exception
 {
     public string ErrorCode { get; }
-    public OidcAuthException(string errorCode, string message) : base(message) => ErrorCode = errorCode;
+    public string? ErrorDescription { get; }
+    public OidcAuthException(string errorCode, string message, string? errorDescription = null) : base(message)
+    {
+        ErrorCode = errorCode;
+        ErrorDescription = string.IsNullOrWhiteSpace(errorDescription) ? null : errorDescription;
+    }
 }
 
 /// <summary>
@@ -218,6 +223,7 @@ public static class OidcLoopbackLogin
             try { listener.Stop(); } catch { }
         });
 
+        HttpListenerContext callbackContext;
         string code;
         while (true)
         {
@@ -246,7 +252,12 @@ public static class OidcLoopbackLogin
             if (query.TryGetValue("error", out string? oauthErr) && !string.IsNullOrEmpty(oauthErr))
             {
                 await WriteStaticHtmlAsync(context.Response, 400, ErrorHtml).ConfigureAwait(false);
-                throw new OidcAuthException(oauthErr, $"OIDC provider returned error '{oauthErr}'.");
+                query.TryGetValue("error_description", out string? rawErrDesc);
+                string? errDesc = SanitizeErrorDescription(rawErrDesc);
+                string msg = errDesc is not null
+                    ? $"OIDC provider returned error '{oauthErr}' ({errDesc})."
+                    : $"OIDC provider returned error '{oauthErr}'.";
+                throw new OidcAuthException(oauthErr, msg, errDesc);
             }
 
             if (!query.TryGetValue("state", out string? returnedState) || !FixedTimeEqualsUtf8(returnedState, pkce.State))
@@ -261,12 +272,23 @@ public static class OidcLoopbackLogin
                 throw new OidcAuthException("missing_code", "OIDC callback missing authorization code.");
             }
 
-            await WriteStaticHtmlAsync(context.Response, 200, SuccessHtml).ConfigureAwait(false);
+            callbackContext = context;
             code = authCode;
             break;
         }
 
-        return await ExchangeCodeAsync(resolved, code, pkce, redirectUri, httpClient, utcNow, ct).ConfigureAwait(false);
+        try
+        {
+            OidcStoredTokens tokens = await ExchangeCodeAsync(
+                resolved, code, pkce, redirectUri, httpClient, utcNow, ct).ConfigureAwait(false);
+            await TryWriteStaticHtmlAsync(callbackContext.Response, 200, SuccessHtml).ConfigureAwait(false);
+            return tokens;
+        }
+        catch
+        {
+            await TryWriteStaticHtmlAsync(callbackContext.Response, 500, ErrorHtml).ConfigureAwait(false);
+            throw;
+        }
     }
 
     public static async Task<OidcStoredTokens> ExchangeManualRedirectCodeAsync(
@@ -290,7 +312,14 @@ public static class OidcLoopbackLogin
             if (!TryParseQueryString(rawQuery, out Dictionary<string, string> query))
                 throw new OidcAuthException("malformed_redirect", "Malformed query string in redirect URL.");
             if (query.TryGetValue("error", out string? oauthErr) && !string.IsNullOrEmpty(oauthErr))
-                throw new OidcAuthException(oauthErr, $"OIDC redirect contained error '{oauthErr}'.");
+            {
+                query.TryGetValue("error_description", out string? rawErrDesc);
+                string? errDesc = SanitizeErrorDescription(rawErrDesc);
+                string msg = errDesc is not null
+                    ? $"OIDC redirect contained error '{oauthErr}' ({errDesc})."
+                    : $"OIDC redirect contained error '{oauthErr}'.";
+                throw new OidcAuthException(oauthErr, msg, errDesc);
+            }
             if (query.TryGetValue("state", out string? state) && !FixedTimeEqualsUtf8(state, pkce.State))
                 throw new OidcAuthException("state_mismatch", "Manual redirect state mismatch.");
             if (!query.TryGetValue("code", out string? extracted) || string.IsNullOrWhiteSpace(extracted))
@@ -344,7 +373,14 @@ public static class OidcLoopbackLogin
         (HttpStatusCode status, string body) = await SendFormPostAsync(
             resolved.DeviceAuthorizationEndpoint, "missing_device_endpoint", form, httpClient, ct).ConfigureAwait(false);
         if ((int)status is < 200 or >= 300)
-            throw new OidcAuthException("device_auth_failed", $"Device authorization failed (HTTP {(int)status}).");
+        {
+            (string? oauthErr, string? errDesc) = ExtractOAuthErrorDetails(body);
+            string errCode = oauthErr ?? "device_auth_failed";
+            string msg = errDesc is not null
+                ? $"Device authorization failed ({errCode}: {errDesc}, HTTP {(int)status})."
+                : $"Device authorization failed (HTTP {(int)status}).";
+            throw new OidcAuthException(errCode, msg, errDesc);
+        }
 
         using JsonDocument doc = ParseJsonObject(body, "device_auth_invalid", "Device authorization response must be a JSON object.");
         JsonElement root = doc.RootElement;
@@ -403,7 +439,8 @@ public static class OidcLoopbackLogin
             if ((int)status is >= 200 and < 300)
                 return ParseTokenResponse(resolved, body, expectedNonce: null, existingRefreshToken: null, clock());
 
-            string errCode = ExtractOAuthError(body) ?? "token_error";
+            (string? oauthErr, string? errDesc) = ExtractOAuthErrorDetails(body);
+            string errCode = oauthErr ?? "token_error";
             if (string.Equals(errCode, "authorization_pending", StringComparison.Ordinal))
             {
                 await Task.Delay(interval, ct).ConfigureAwait(false);
@@ -417,7 +454,10 @@ public static class OidcLoopbackLogin
                 continue;
             }
 
-            throw new OidcAuthException(errCode, $"Device token exchange failed ({errCode}).");
+            string msg = errDesc is not null
+                ? $"Device token exchange failed ({errCode}: {errDesc})."
+                : $"Device token exchange failed ({errCode}).";
+            throw new OidcAuthException(errCode, msg, errDesc);
         }
     }
 
@@ -446,8 +486,12 @@ public static class OidcLoopbackLogin
             resolved.TokenEndpoint, "missing_token_endpoint", form, httpClient, ct).ConfigureAwait(false);
         if ((int)status is < 200 or >= 300)
         {
-            string errCode = ExtractOAuthError(body) ?? $"http_{(int)status}";
-            throw new OidcAuthException(errCode, $"Token endpoint error ({errCode}).");
+            (string? oauthErr, string? errDesc) = ExtractOAuthErrorDetails(body);
+            string errCode = oauthErr ?? $"http_{(int)status}";
+            string msg = errDesc is not null
+                ? $"Token endpoint error ({errCode}: {errDesc})."
+                : $"Token endpoint error ({errCode}).";
+            throw new OidcAuthException(errCode, msg, errDesc);
         }
 
         DateTimeOffset now = (utcNow ?? (() => DateTimeOffset.UtcNow))();
@@ -547,6 +591,18 @@ public static class OidcLoopbackLogin
         int port = ((IPEndPoint)tcp.LocalEndpoint).Port;
         tcp.Stop();
         return port;
+    }
+
+    private static async Task TryWriteStaticHtmlAsync(HttpListenerResponse response, int statusCode, string html)
+    {
+        try
+        {
+            await WriteStaticHtmlAsync(response, statusCode, html).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is HttpListenerException or IOException or ObjectDisposedException or InvalidOperationException)
+        {
+            // Browser tab closed or listener stopped before response could be delivered.
+        }
     }
 
     private static async Task WriteStaticHtmlAsync(HttpListenerResponse response, int statusCode, string html)
@@ -659,14 +715,49 @@ public static class OidcLoopbackLogin
         if (!string.IsNullOrEmpty(cfg.ClientSecret)) form.Add(new("client_secret", cfg.ClientSecret));
     }
 
-    private static string? ExtractOAuthError(string json)
+    private static (string? Error, string? Description) ExtractOAuthErrorDetails(string json)
     {
         try
         {
             using JsonDocument doc = JsonDocument.Parse(json);
-            return doc.RootElement.ValueKind == JsonValueKind.Object ? GetStr(doc.RootElement, "error") : null;
+            if (doc.RootElement.ValueKind != JsonValueKind.Object) return (null, null);
+            return (
+                GetStr(doc.RootElement, "error"),
+                SanitizeErrorDescription(GetStr(doc.RootElement, "error_description")));
         }
-        catch (JsonException) { return null; }
+        catch (JsonException) { return (null, null); }
+    }
+
+    private static string? SanitizeErrorDescription(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw)) return null;
+        const int MaxLen = 200;
+        var sb = new StringBuilder(System.Math.Min(raw.Length, MaxLen + 3));
+        bool lastSpace = false;
+        foreach (char c in raw.Trim())
+        {
+            char mapped = c < 0x20 || c == 0x7F ? ' ' : c;
+            if (mapped == ' ')
+            {
+                if (lastSpace) continue;
+                lastSpace = true;
+            }
+            else
+            {
+                lastSpace = false;
+            }
+
+            if (sb.Length >= MaxLen)
+            {
+                sb.Append("...");
+                break;
+            }
+
+            sb.Append(mapped);
+        }
+
+        string cleaned = sb.ToString().Trim();
+        return cleaned.Length == 0 ? null : cleaned;
     }
 
     private static bool FixedTimeEqualsUtf8(string? a, string? b) =>

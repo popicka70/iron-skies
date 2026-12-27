@@ -9,10 +9,14 @@
 #   # Upload app release binaries (Linux, Windows, Server minimal archives):
 #   tools/publish_pck_release.sh --app-tag v1.0.1 --app-dir build/release-1.0.1 --notes docs/RELEASE-NOTES-1.0.md
 #
+#   # Verify staged app archives locally without uploading:
+#   tools/publish_pck_release.sh --verify-only --app-dir build/release-1.0.1
+#
 # Environment:
-#   REPO        owner/repo (default from `gh repo view`)
-#   UPLOAD_JOBS parallel `gh release upload` workers (default 3)
-#   DRAFT       set to 1 to create draft releases instead of published releases (default 0)
+#   REPO                          owner/repo (default from `gh repo view`)
+#   UPLOAD_JOBS                   parallel `gh release upload` workers (default 1)
+#   DRAFT                         set to 1 to create draft releases instead of published releases (default 0)
+#   IRON_SKIES_ALLOW_MISSING_OIDC set to 1 to allow uploading client archives without oidc-client.json
 set -euo pipefail
 
 world_tag=""
@@ -20,6 +24,7 @@ world_dir=""
 app_tag=""
 app_dir=""
 notes_file=""
+verify_only=0
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --world-tag) world_tag="$2"; shift 2 ;;
@@ -27,10 +32,92 @@ while [[ $# -gt 0 ]]; do
     --app-tag) app_tag="$2"; shift 2 ;;
     --app-dir) app_dir="$2"; shift 2 ;;
     --notes) notes_file="$2"; shift 2 ;;
-    -h|--help) sed -n '2,15p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    --verify-only) verify_only=1; shift ;;
+    -h|--help) sed -n '2,20p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "unknown argument: $1" >&2; exit 2 ;;
   esac
 done
+
+verify_app_archives() {
+  local dir="$1"
+  python3 - "$dir" "${IRON_SKIES_ALLOW_MISSING_OIDC:-0}" <<'PY'
+import json
+import sys
+import tarfile
+import zipfile
+from pathlib import Path
+
+app_dir = Path(sys.argv[1])
+allow_missing_oidc = sys.argv[2] == "1"
+
+def check_oidc_json_bytes(raw: bytes, archive_name: str, member_name: str) -> str | None:
+    try:
+        data = json.loads(raw.decode("utf-8"))
+    except Exception as exc:
+        return f"{archive_name}:{member_name} is not valid JSON ({exc.__class__.__name__})"
+    if not isinstance(data, dict):
+        return f"{archive_name}:{member_name} must be a JSON object"
+    src = data.get("installed") if isinstance(data.get("installed"), dict) else data
+    cid = str(src.get("client_id") or src.get("clientId") or "").strip()
+    sec = str(src.get("client_secret") or src.get("clientSecret") or "").strip()
+    if not cid or not sec:
+        return f"{archive_name}:{member_name} must contain non-empty client_id and client_secret"
+    return None
+
+errors: list[str] = []
+checked_clients = 0
+
+for path in sorted(app_dir.iterdir()):
+    if not path.is_file():
+        continue
+    name = path.name
+    if name.endswith("-server-linux-x86_64.tar.gz"):
+        with tarfile.open(path, "r:gz") as tf:
+            for m in tf.getmembers():
+                base = Path(m.name).name
+                if base in ("oidc-client.json", "oidc-client.local.json"):
+                    errors.append(f"{name} must NOT contain {m.name} (server builds verify JWTs via JWKS)")
+    elif name.endswith("-linux-x86_64.tar.gz"):
+        checked_clients += 1
+        with tarfile.open(path, "r:gz") as tf:
+            oidc_members = [m for m in tf.getmembers() if m.isfile() and Path(m.name).name == "oidc-client.json"]
+            if not oidc_members:
+                if not allow_missing_oidc:
+                    errors.append(f"{name} is missing oidc-client.json (set IRON_SKIES_ALLOW_MISSING_OIDC=1 to bypass)")
+            else:
+                fh = tf.extractfile(oidc_members[0])
+                raw = fh.read() if fh is not None else b""
+                err = check_oidc_json_bytes(raw, name, oidc_members[0].name)
+                if err:
+                    errors.append(err)
+    elif name.endswith("-windows-x86_64.zip"):
+        checked_clients += 1
+        with zipfile.ZipFile(path, "r") as zf:
+            oidc_names = [n for n in zf.namelist() if not n.endswith("/") and Path(n).name == "oidc-client.json"]
+            if not oidc_names:
+                if not allow_missing_oidc:
+                    errors.append(f"{name} is missing oidc-client.json (set IRON_SKIES_ALLOW_MISSING_OIDC=1 to bypass)")
+            else:
+                err = check_oidc_json_bytes(zf.read(oidc_names[0]), name, oidc_names[0])
+                if err:
+                    errors.append(err)
+
+if errors:
+    for err in errors:
+        print(f"error: {err}", file=sys.stderr)
+    sys.exit(2)
+
+if checked_clients == 0:
+    print(f"warning: no client archives found in {app_dir}", file=sys.stderr)
+PY
+}
+
+if [[ "$verify_only" -eq 1 ]]; then
+  [[ -n "$app_dir" && -d "$app_dir" ]] || { echo "error: --verify-only requires an existing --app-dir" >&2; exit 2; }
+  verify_app_archives "$app_dir"
+  echo "== app archive verification passed: $app_dir"
+  exit 0
+fi
 
 repo="${REPO:-$(gh repo view --json nameWithOwner -q .nameWithOwner)}"
 upload_jobs="${UPLOAD_JOBS:-1}"
@@ -143,6 +230,7 @@ if [[ -n "$app_tag" ]]; then
   [[ -d "$app_dir" ]] || { echo "error: --app-dir not found: $app_dir" >&2; exit 2; }
   [[ -n "$notes_file" && -f "$notes_file" ]] || { echo "error: --notes file required for --app-tag" >&2; exit 2; }
 
+  verify_app_archives "$app_dir"
   ensure_release "$app_tag" "Iron Skies $app_tag" "$notes_file"
 
   app_assets=()

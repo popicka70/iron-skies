@@ -29,6 +29,8 @@ public sealed class OidcClientAuthTests
         private int _devicePollCount;
         public string BaseUrl { get; }
         public string? LastUserAgent { get; private set; }
+        public string? RequireClientSecret { get; set; }
+        public int TokenExchangeCount { get; private set; }
         public DateTimeOffset Clock { get; set; } = new(2026, 12, 26, 12, 0, 0, TimeSpan.Zero);
 
         public MockOidcServer(OidcTestHelper keys)
@@ -114,6 +116,17 @@ public sealed class OidcClientAuthTests
 
                 if (grant == "authorization_code")
                 {
+                    if (!string.IsNullOrEmpty(RequireClientSecret)
+                        && !string.Equals(form.GetValueOrDefault("client_secret", ""), RequireClientSecret, StringComparison.Ordinal))
+                    {
+                        await WriteJsonAsync(ctx.Response, 400, new
+                        {
+                            error = "invalid_request",
+                            error_description = "client_secret is missing.",
+                        }).ConfigureAwait(false);
+                        return;
+                    }
+
                     if (!_codes.TryGetValue(form.GetValueOrDefault("code", ""), out var entry))
                     {
                         await WriteJsonAsync(ctx.Response, 400, new { error = "invalid_grant" }).ConfigureAwait(false);
@@ -128,6 +141,7 @@ public sealed class OidcClientAuthTests
                         return;
                     }
 
+                    TokenExchangeCount++;
                     string jwt = _keys.SignRs256(OidcTestHelper.CreateStandardClaims(
                         BaseUrl, "pilot-sub-1", ClientId, Clock,
                         email: "pilot@example.com", emailVerified: true, givenName: "Ace", nonce: entry.Nonce));
@@ -585,5 +599,112 @@ public sealed class OidcClientAuthTests
         {
             try { Directory.Delete(tempDir, recursive: true); } catch { }
         }
+    }
+
+    [Fact]
+    public async Task LoopbackLogin_DefersBrowserResponseUntilTokenExchange_AndPreservesErrorDescription()
+    {
+        using var keys = new OidcTestHelper();
+        using var idp = new MockOidcServer(keys) { RequireClientSecret = "desktop-secret-ok" };
+        using var browserHttp = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false });
+
+        // Missing client_secret causes /token to reject with invalid_request + error_description.
+        // The browser must receive an error page (NOT "Signed in to Iron Skies").
+        OidcClientProviderConfig missingSecretCfg = OidcClientProviderConfig.Custom(idp.BaseUrl, ClientId, "Mock IdP");
+        HttpStatusCode failStatus = default;
+        string? failHtml = null;
+        Task failBrowserTask = Task.CompletedTask;
+
+        OidcAuthException failEx = await Assert.ThrowsAsync<OidcAuthException>(() =>
+            OidcLoopbackLogin.LoginAsync(
+                missingSecretCfg,
+                openBrowser: authUrl =>
+                {
+                    failBrowserTask = Task.Run(async () =>
+                    {
+                        using HttpResponseMessage authResp = await browserHttp.GetAsync(authUrl);
+                        using HttpResponseMessage cbResp = await browserHttp.GetAsync(authResp.Headers.Location!);
+                        failStatus = cbResp.StatusCode;
+                        failHtml = await cbResp.Content.ReadAsStringAsync();
+                    });
+                },
+                timeout: TimeSpan.FromSeconds(10),
+                utcNow: () => idp.Clock));
+
+        await failBrowserTask;
+        Assert.Equal(HttpStatusCode.InternalServerError, failStatus);
+        Assert.Contains("Sign-in did not complete", failHtml);
+        Assert.DoesNotContain("Signed in to Iron Skies", failHtml);
+        Assert.Equal("invalid_request", failEx.ErrorCode);
+        Assert.Equal("client_secret is missing.", failEx.ErrorDescription);
+        Assert.Contains("client_secret is missing.", failEx.Message, StringComparison.Ordinal);
+
+        // With the required client_secret, /token completes BEFORE the browser receives 200 OK.
+        OidcClientProviderConfig validCfg = OidcClientProviderConfig.Custom(
+            idp.BaseUrl, ClientId, "Mock IdP", clientSecret: "desktop-secret-ok");
+        int exchangesObservedAtBrowserReply = 0;
+        HttpStatusCode okStatus = default;
+        string? okHtml = null;
+        Task okBrowserTask = Task.CompletedTask;
+
+        OidcStoredTokens tokens = await OidcLoopbackLogin.LoginAsync(
+            validCfg,
+            openBrowser: authUrl =>
+            {
+                okBrowserTask = Task.Run(async () =>
+                {
+                    using HttpResponseMessage authResp = await browserHttp.GetAsync(authUrl);
+                    using HttpResponseMessage cbResp = await browserHttp.GetAsync(authResp.Headers.Location!);
+                    exchangesObservedAtBrowserReply = idp.TokenExchangeCount;
+                    okStatus = cbResp.StatusCode;
+                    okHtml = await cbResp.Content.ReadAsStringAsync();
+                });
+            },
+            timeout: TimeSpan.FromSeconds(10),
+            utcNow: () => idp.Clock);
+
+        await okBrowserTask;
+        Assert.Equal(1, exchangesObservedAtBrowserReply);
+        Assert.Equal(HttpStatusCode.OK, okStatus);
+        Assert.Contains("Signed in to Iron Skies", okHtml);
+        Assert.Equal("pilot-sub-1", tokens.Subject);
+    }
+
+    [Fact]
+    public async Task OAuthErrorDescription_SanitizesControlCharsAndCapsLength()
+    {
+        OidcPkcePair pkce = OidcPkcePair.Generate();
+        var cfg = new OidcClientProviderConfig("custom", "Dev", "https://idp.example", ClientId,
+            AuthorizationEndpoint: "https://idp.example/auth",
+            TokenEndpoint: "https://idp.example/token");
+
+        string longRaw = "line1\r\nline2\t" + new string('x', 260);
+        using var errHttp = new HttpClient(new StubHttpHandler(_ => new HttpResponseMessage(HttpStatusCode.BadRequest)
+        {
+            Content = new StringContent(
+                JsonSerializer.Serialize(new { error = "invalid_client", error_description = longRaw }),
+                Encoding.UTF8, "application/json"),
+        }));
+
+        OidcAuthException tokEx = await Assert.ThrowsAsync<OidcAuthException>(() =>
+            OidcLoopbackLogin.ExchangeManualRedirectCodeAsync(
+                cfg, "code-1", pkce, "http://127.0.0.1:1/callback", errHttp));
+        Assert.Equal("invalid_client", tokEx.ErrorCode);
+        Assert.NotNull(tokEx.ErrorDescription);
+        Assert.DoesNotContain("\r", tokEx.ErrorDescription, StringComparison.Ordinal);
+        Assert.DoesNotContain("\n", tokEx.ErrorDescription, StringComparison.Ordinal);
+        Assert.StartsWith("line1 line2 ", tokEx.ErrorDescription, StringComparison.Ordinal);
+        Assert.EndsWith("...", tokEx.ErrorDescription, StringComparison.Ordinal);
+        Assert.True(tokEx.ErrorDescription!.Length <= 203);
+
+        // Callback / manual redirect query error_description is also preserved.
+        OidcAuthException manualEx = await Assert.ThrowsAsync<OidcAuthException>(() =>
+            OidcLoopbackLogin.ExchangeManualRedirectCodeAsync(
+                cfg,
+                "http://127.0.0.1:1/callback?error=access_denied&error_description=User+declined+consent",
+                pkce,
+                "http://127.0.0.1:1/callback"));
+        Assert.Equal("access_denied", manualEx.ErrorCode);
+        Assert.Equal("User declined consent", manualEx.ErrorDescription);
     }
 }

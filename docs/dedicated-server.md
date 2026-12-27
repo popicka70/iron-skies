@@ -182,6 +182,11 @@ account, and work with RFC 8252 loopback PKCE (no backend secret secrecy require
    via `IRON_SKIES_OIDC_CLIENT_SECRET` or a local `0600` JSON file (`user://auth/oidc-client.json`,
    `<exe-dir>/oidc-client.json`, or git-ignored repo-root `oidc-client.local.json`) accepting either
    `{"client_id","client_secret"}` or Google Cloud Console's downloaded `installed` JSON file.
+   `tools/export_builds.sh` fails closed on client exports when `oidc-client.local.json` (or
+   `OIDC_CLIENT_CONFIG`) is missing or invalid so release archives cannot silently ship without
+   `oidc-client.json` (forks/CI building without Google sign-in may pass
+   `IRON_SKIES_ALLOW_MISSING_OIDC=1`), and `tools/publish_pck_release.sh` verifies that client
+   archives contain valid `oidc-client.json` while server archives never do.
 
 ### Custom OIDC issuers
 

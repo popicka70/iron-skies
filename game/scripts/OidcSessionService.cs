@@ -226,6 +226,7 @@ public static class OidcSessionService
     {
         string storePath = EnsureInitializedOnMainThread();
         ValidateProviderConfig(config);
+        WarnIfGoogleClientSecretMissing(config);
         return Task.Run(async () =>
         {
             OidcStoredTokens tokens = await OidcLoopbackLogin.LoginAsync(
@@ -242,6 +243,7 @@ public static class OidcSessionService
     {
         EnsureInitializedOnMainThread();
         ValidateProviderConfig(config);
+        WarnIfGoogleClientSecretMissing(config);
         return Task.Run(
             () => OidcLoopbackLogin.StartDeviceAuthorizationAsync(config, ct: ct),
             ct);
@@ -266,6 +268,7 @@ public static class OidcSessionService
     {
         EnsureInitializedOnMainThread();
         ValidateProviderConfig(config);
+        WarnIfGoogleClientSecretMissing(config);
         return Task.Run(async () =>
         {
             OidcClientProviderConfig resolved = await OidcLoopbackLogin.ResolveEndpointsAsync(
@@ -306,6 +309,7 @@ public static class OidcSessionService
         }
 
         OidcClientProviderConfig config = ResolveConfigForStoredTokens(existing, challenge);
+        WarnIfGoogleClientSecretMissing(config);
         return Task.Run(async () =>
         {
             OidcStoredTokens refreshed = await OidcLoopbackLogin.RefreshTokensAsync(
@@ -415,6 +419,17 @@ public static class OidcSessionService
         if (string.IsNullOrWhiteSpace(config.ClientId))
         {
             throw new OidcAuthException("missing_client_id", "OIDC client ID is required.");
+        }
+    }
+
+    private static void WarnIfGoogleClientSecretMissing(OidcClientProviderConfig config)
+    {
+        if (IsGoogleIssuer(config.Issuer) && string.IsNullOrEmpty(config.ClientSecret))
+        {
+            GD.PushWarning(
+                "[oidc-client] Google Desktop client_secret not found (checked IRON_SKIES_OIDC_CLIENT_SECRET, "
+                + "user://auth/oidc-client.json, <exe-dir>/oidc-client.json, and repo oidc-client.local.json); "
+                + "Google /token exchange will fail with invalid_request.");
         }
     }
 
