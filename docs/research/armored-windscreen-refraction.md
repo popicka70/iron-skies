@@ -209,7 +209,7 @@ Measured 2026-12-12, after the eye-datum fixes in §3.1:
 | bf109-k4 | 0.720 | 63.5+6.4 | 36.0 | 17.3 | 0.59 | −4.57 | 1.54 | 20.2 | −5.31 | 0.74 |
 | spitfire-mk9 | **0.731** | 38.1 | 60.3 | 19.9 | 0.51 | −0.92 | 1.25 | 20.4 | −1.85 | 0.93 |
 | spitfire-mk14 | **0.755** | 38.1 | 56.8 | 18.1 | 0.89 | −3.39 | 3.30 | 19.9 | −3.74 | 0.35 |
-| p51d-25 | 0.748 | 38.1 | 60.4 | 20.0 | 1.19 | −5.40 | 2.70 | 23.0 | −5.89 | 0.49 |
+| p51d-25 (2026-12-27) | **0.710** | 38.1 | 60.7 | 20.2 | 0.52 | −6.08 | 2.18 | 23.6 | **−6.69** | 0.61 |
 | p47d-25 | 0.400 | 38.1 | 41.9 | 11.6 | 0.79 | −6.26 | 2.69 | 14.1 | −6.56 | 0.30 |
 | typhoon-1b | 0.660 | 38.1 | 52.1 | 15.9 | 0.68 | −2.05 | 0.96 | 16.8 | −3.06 | 1.01 |
 | tempest-v | 0.737 | 44.4 | 52.0 | 18.4 | 0.82 | −2.78 | 1.07 | 20.0 | −3.64 | 0.86 |
@@ -310,8 +310,8 @@ fw190-d9: rake 56.1 deg …, level-sight shift 23.3 mm, boreline weight 0 deg 1.
 
 **Remaining ring notes (cosmetic, the crosshair is clear):**
 
-- P-51D: a top-frame hex bolt sits at +1.15°, inside the K-14 diamond ring (1.72°). No
-  P-51D eye height clears both that bolt and the K-14A scale housing (−2.15°) at once.
+- P-51D: solved 2026-12-27 with the eye at its real station (spec 0139). Nothing stands above
+  the boreline and the K-14A scale housing starts at −4.4°, both outside the 1.72° ring.
 - Tempest V and Mosquito: the sight's own projector/collimator lens shows at −1.45° /
   −1.15°.
 - Fw 190 A-8 / D-9: through the glass, the far crown (−1.09° / −1.26°) is tangent to the

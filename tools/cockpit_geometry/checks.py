@@ -420,6 +420,16 @@ def check_floating(islands: list[Mesh], exterior: list[Mesh], config: dict,
                                                 "bridging_checked": bridging_checked})
 
 
+def _box_leaves_hull(shell, low: np.ndarray, high: np.ndarray) -> list[float] | None:
+    """First point on a side of the box that has no hull outboard of it (5 cm steps), or None."""
+    for y in np.linspace(low[1], high[1], max(2, int((high[1] - low[1]) / 0.05) + 1)):
+        for z in np.linspace(low[2], high[2], max(2, int((high[2] - low[2]) / 0.05) + 1)):
+            for x, side in ((low[0], -1.0), (high[0], 1.0)):
+                if not math.isfinite(shell.ray_distance(np.array((x, y, z)), np.array((side, 0.0, 0.0)))):
+                    return [float(x), float(y), float(z)]
+    return None
+
+
 def check_skin(cockpit: list[Mesh], exterior: list[Mesh], islands: list[Mesh],
                config: dict, bvh_factory=TriangleBVH) -> dict:
     limit = float(config.get("thresholds", {}).get(
@@ -461,6 +471,16 @@ def check_skin(cockpit: list[Mesh], exterior: list[Mesh], islands: list[Mesh],
     volume = config.get("skin", {}).get("intrusion_box")
     volume_min = np.asarray(volume["min_m"], dtype=np.float64) if volume else None
     volume_max = np.asarray(volume["max_m"], dtype=np.float64) if volume else None
+    # Boxes inside the hull: a part in them shows only through an opening such as a wheel bay, where the
+    # cockpit floor and bulkheads (not known to this check) are in the way. A box that leaves the hull fails.
+    inside = []
+    for box in config.get("skin", {}).get("inside_boxes", []):
+        low, high = np.asarray(box["min_m"], dtype=np.float64), np.asarray(box["max_m"], dtype=np.float64)
+        outside = _box_leaves_hull(shell, low, high)
+        if outside is None:
+            inside.append((low, high))
+        else:
+            failures.append({"part": "skin.inside_boxes", "point_m": outside, "message": "inside box leaves the hull"})
     detail_patterns = config.get("floating", {}).get("detail_objects", [])
     for pattern in config.get("glazing", {}).get("objects", []):
         exempt.setdefault(f"{pattern}*", "external glazing is measured by the glazing-fit gate")
@@ -480,6 +500,8 @@ def check_skin(cockpit: list[Mesh], exterior: list[Mesh], islands: list[Mesh],
         for point in samples:
             if (volume_min is not None
                     and np.all(point >= volume_min) and np.all(point <= volume_max)):
+                continue
+            if any(np.all(point >= low) and np.all(point <= high) for low, high in inside):
                 continue
             if canopy is not None and canopy.inside(point):
                 continue
@@ -604,9 +626,10 @@ def check_pilot(cockpit: list[Mesh], islands: list[Mesh], canopy: list[Mesh],
         measurements["panel_top_m"] = float(panel_vertices[:, 2].max())
         bow_z = float(settings["windscreen_bow_z_m"])
         measurements["windscreen_bow_z_m"] = bow_z
-        if angle > THRESHOLDS["panel_angle_deg"]:
+        angle_limit = float(config.get("thresholds", {}).get("panel_angle_deg", THRESHOLDS["panel_angle_deg"]))
+        if angle > angle_limit:
             failures.append({"part": "instrument_panel", "measured_deg": angle,
-                             "threshold_deg": THRESHOLDS["panel_angle_deg"],
+                             "threshold_deg": angle_limit,
                              "message": "panel normal does not face the eye"})
         if panel_vertices[:, 2].max() > bow_z:
             failures.append({"part": "instrument_panel",

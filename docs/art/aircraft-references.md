@@ -470,7 +470,10 @@ panorama is a secondary shape and material reference, not a tracing source.
 | Source | Use | Ships |
 | --- | --- | --- |
 | USAAF/USAF, [AN 01-60JE-1, *Pilot's Flight Operating Instructions for P-51D and P-51K*](https://archive.org/details/01-60-jf-1-foi-p-51-h), figs. 2–4 and 21 | Period handbook photographs and diagrams of the forward dash, left quadrant and trim, right wall and late instrument installation; the copy includes post-war revisions | no |
-| Swedish Air Force Museum, [J 26 No. 26084 cockpit panorama](https://commons.wikimedia.org/wiki/File:J_26_North_American_P-51D_Mustang.jpg), also in `reference-photos/p51d-25/` | Museum check of cockpit volume and sidewall finishes | no |
+| Swedish Air Force Museum, [J 26 No. 26084 cockpit panorama](https://commons.wikimedia.org/wiki/File:J_26_North_American_P-51D_Mustang.jpg) (CC BY-SA 4.0), also in `reference-photos/p51d-25/` | Measured only: stations of panel, dials, floor, consoles, seat, armour with a solved camera (spec 0139) | no |
+| USAF, [P-51D cockpit photo](https://commons.wikimedia.org/wiki/File:North_American_P-51D_Mustang_cockpit.jpg) (public domain) | Size and place of the K-14A, crash bar, white panel line, order of the dials | no |
+| AN 01-60JE-1, fig. 50 (public domain) | Side section: eye, seat, pedals, firewall, armour | no |
+| NAA drawing 109-00-109, three views (public domain) | Windscreen bow, hood frame width, scale of the side view | no |
 
 ### Exterior
 

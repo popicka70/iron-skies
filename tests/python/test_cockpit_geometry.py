@@ -208,6 +208,20 @@ class SkinTests(unittest.TestCase):
         self.assertTrue(check_skin([inside[0]], hull, inside, {})["pass"])
         self.assertFalse(check_skin([outside[0]], hull, outside, {})["pass"])
 
+    def test_inside_box_covers_a_part_seen_through_an_opening(self):
+        walls = [box("Port", centre=(-1, 0, 0), size=(.1, 2, 2)), box("Starboard", centre=(1, 0, 0), size=(.1, 2, 2))]
+        gauge = connected_islands(box("Gauge", size=(.1, .1, .1)))
+        self.assertFalse(check_skin([gauge[0]], walls, gauge, {})["pass"])
+        inside = {"skin": {"inside_boxes": [{"min_m": [-.5, -.5, -.5], "max_m": [.5, .5, .5]}]}}
+        self.assertTrue(check_skin([gauge[0]], walls, gauge, inside)["pass"])
+
+    def test_inside_box_must_stay_in_the_hull(self):
+        walls = [box("Port", centre=(-1, 0, 0), size=(.1, 2, 2)), box("Starboard", centre=(1, 0, 0), size=(.1, 2, 2))]
+        bulge = connected_islands(box("Bulge", centre=(1.3, 0, 0), size=(.1, .1, .1)))
+        wide = {"skin": {"inside_boxes": [{"min_m": [-.5, -.5, -.5], "max_m": [1.5, .5, .5]}]}}
+        failures = check_skin([bulge[0]], walls, bulge, wide)["failures"]
+        self.assertEqual({"skin.inside_boxes", "Bulge"}, {f["part"].split("#")[0] for f in failures})
+
     def test_exterior_intrusion_box_is_reported(self):
         exterior = [box("Former", centre=(0, 0, 0), size=(.2, .2, .2))]
         report = check_skin([], exterior, [], {
@@ -246,6 +260,15 @@ class PilotTests(unittest.TestCase):
         self.assertTrue(check_pilot(cockpit, islands, canopy, config)["pass"])
         changed = {**config, "pilot": {**config["pilot"], "eye_m": [0, -.45, .05]}}
         self.assertFalse(check_pilot(cockpit, islands, canopy, changed)["pass"])
+
+    def test_panel_angle_limit_can_follow_a_measured_panel(self):
+        canopy, cockpit, config = pilot_fixture()
+        frame = box("Bow", centre=(0, .5, .82), size=(1, .03, .03))
+        islands = [*connected_islands(cockpit[0]), *connected_islands(cockpit[1]), *connected_islands(frame)]
+        angle = check_pilot(cockpit, islands, canopy, config)["details"]["panel_face_angle_deg"]
+        for limit, expected in ((angle - .5, False), (angle + .5, True)):
+            report = check_pilot(cockpit, islands, canopy, {**config, "thresholds": {"panel_angle_deg": limit}})
+            self.assertEqual(expected, report["pass"], report["failures"])
 
     def test_open_cockpit_skips_hood_enclosure_but_keeps_clearances(self):
         # Open-cockpit windscreen ahead of pilot (no enclosing hood volume around eye).
