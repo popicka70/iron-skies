@@ -442,7 +442,7 @@ def main() -> None:
     v_nbr = valid & np.roll(valid, 1, axis=1) & np.roll(valid, -1, axis=1) & np.roll(valid, 1, axis=0) & np.roll(valid, -1, axis=0)
     strength = 1.65
     nx_t = np.where(v_nbr, -gx * strength, 0.0)
-    ny_t = np.where(v_nbr, -gy * strength, 0.0)
+    ny_t = np.where(v_nbr, gy * strength, 0.0)  # OpenGL: green points up, array rows run down
     nz_t = np.ones_like(height)
     inv_l = 1.0 / np.sqrt(nx_t * nx_t + ny_t * ny_t + nz_t * nz_t + 1e-8)
     nrm_rgb = np.stack([
