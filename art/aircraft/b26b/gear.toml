@@ -1,62 +1,14 @@
-base = "7b13e73f8e623d4e948585b58c2d62ee71c47a435b39d06f4f7974bac54ba46c"
-base_size = 15425533
+base = "a9def2466bf3163099190cf7e05038ca8e5bc5a8329ee1e89b914b4c6dc6dbfb"
+base_size = 15398957
 close_skin = true   # old skin seen from behind
-remove = ["ExteriorWheelWell"]
 
-# The model had the wing low and the nacelles low, too far aft and too far out. AN 01-35E-2 (prints: nacelles 131.5 in from the centre line; wing leading edge at
-# the nacelle 93.8 in behind the propeller; thrust line 90 in over the ground; front view 149.6 px/m): propeller 3.78 m behind the nose (y = 2.92),
-# thrust line z = +0.13, wing at the root z = 0.15-0.87, end of the nacelle 10.55 m behind the nose. The wing gets its shoulder place.
-# The package guns stood where the wing goes now; on the drawing they lie low on the fuselage, muzzles at y = 3.07.
-[[shift]]
-name = "upper package guns"
-delta = [0, 1.0, -0.96]
-box = [0.97, 1.13, 0.50, 2.12, 0.44, 0.60]
-[[shift]]
-name = "lower package guns"
-delta = [-0.33, 1.0, -0.98]
-box = [1.04, 1.21, 0.15, 2.12, 0.10, 0.26]
-[[shift]]
-name = "wing"
-delta = [0, 0, 0.65]
-objects = ["AileronL", "AileronR", "FlapL", "FlapR"]
-box = [0.0, 10.90, -3.05, 1.30, -0.47, 0.25]
-reach = 10.0
-[[shift]]
-name = "wing root fillets"
-delta = [-0.20, 0, 0.65]
-box = [1.10, 1.62, -2.95, 0.90, -0.50, 0.25]
-[[shift]]
-name = "parts on the wing"
-delta = [0, 0, 0.65]
-box = [1.65, 10.90, -3.05, 0.60, -0.47, 0.25]
-reach = 1.70
-[[shift]]
-name = "engines and nacelles"
-delta = [-0.21, 0.32, 0.63]
-objects = ["PropellerL", "PropellerR"]
-box = [2.70, 4.40, -4.10, 2.40, -1.30, 0.32]
-[[reshape]]
-name = "nacelle"
-x = 3.34
-old = [[1.02, 0.1861, 0.74, 0.6956], [0.22, 0.2444, 0.66, 0.6204], [-0.58, 0.3113, 0.55, 0.517], [-1.38, 0.378, 0.44, 0.4136], [-2.18, 0.4358, 0.33, 0.3102], [-2.98, 0.476, 0.2, 0.188], [-3.38, 0.4868, 0.1, 0.094], [-3.73, 0.49, 0.03, 0.0282]]
-new = [[1.02, 0.1, 0.74, 0.78], [0.22, 0.05, 0.7, 0.85], [-0.58, 0.02, 0.67, 0.79], [-1.38, 0, 0.6, 0.71], [-2.18, 0, 0.46, 0.52], [-2.98, 0.02, 0.29, 0.315], [-3.38, 0.02, 0.17, 0.17], [-3.85, 0.045, 0.03, 0.03]]
-
-[[slot]]
-objects = ["FlapL", "FlapR"]
-x = [2.80, 3.88]
-
+# True shoulder wing (z = +0.45), AN 01-35E-2 nacelles (x = 3.34, z = +0.13, prop y = 2.92),
+# reshaped aft nacelle bays, two-segment flaps clearing the nacelles, and low package guns are
+# all built natively in tools/blender/build_b26b.py (Spec 0138).
 # Nose places: three-view, side photo of B-26B-55 42-96153, photo of 40-1464 from starboard, figures of the Martin patent.
 
 [materials]
 dark = [0.05, 0.05, 0.05]
-
-# frames of the old wells
-[[clean]]
-object = "ExteriorExhaustBore"
-box = [0.0, 0.30, 4.30, 5.60, -1.00, -0.50]
-[[clean]]
-object = "ExteriorExhaustBore"
-box = [3.05, 3.65, -0.25, 0.70, -0.16, 0.0]
 
 [main]
 # The direction is a deduction, not a document. A search summary of a 1945 Air Tech article says that the gear went up by a W-strut and a shock
