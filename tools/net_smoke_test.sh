@@ -31,7 +31,7 @@ cleanup() {
 }
 trap cleanup EXIT
 
-godot --headless --path game scenes/Multiplayer.tscn -- --server --port "$port" \
+stdbuf -oL godot --headless --path game scenes/Multiplayer.tscn -- --server --port "$port" \
   ${NET_SMOKE_WEATHER:+--weather "$NET_SMOKE_WEATHER"} \
   >"$server_log" 2>&1 &
 server_pid=$!
@@ -49,8 +49,10 @@ if ! grep -q "server listening" "$server_log"; then
   exit 1
 fi
 
-godot --headless --path game scenes/Multiplayer.tscn -- \
-  --connect 127.0.0.1 --port "$port" --net-test 12 --menu-test >"$client1_log" 2>&1 &
+# Line-buffer stdout (stdbuf -oL) so weather-net flushes immediately, and keep Client 1 online for
+# 24 s so Client 2 still overlaps it even when parallel gate CPU load slows Godot/.NET startup.
+stdbuf -oL godot --headless --path game scenes/Multiplayer.tscn -- \
+  --connect 127.0.0.1 --port "$port" --net-test 24 --menu-test >"$client1_log" 2>&1 &
 client1_pid=$!
 
 # The second client joins two seconds later, so that the server's weather time is not zero (spec 0082).
@@ -62,7 +64,7 @@ for _ in $(seq 1 60); do
 done
 sleep 2
 
-godot --headless --path game scenes/Multiplayer.tscn -- \
+stdbuf -oL godot --headless --path game scenes/Multiplayer.tscn -- \
   --connect 127.0.0.1 --port "$port" --net-test 12 \
   --aircraft bf109 >"$client2_log" 2>&1 &
 client2_pid=$!

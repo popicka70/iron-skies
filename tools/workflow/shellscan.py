@@ -31,6 +31,7 @@ class Command:
     cwd: str | None = None  # None: not known
     remote: bool = False  # runs through ssh
     limits: str = ""  # timeout and flock before the program, outermost first, with flags: "timeout -k flock"
+    stdin: str = ""  # heredoc body attached to this command (never included in .text)
 
     @property
     def text(self) -> str:
@@ -86,11 +87,12 @@ def _close_paren(s: str, i: int) -> int:
     return len(s)
 
 
-def tokenize(s: str) -> tuple[list[tuple[str, str]], list[str]]:
-    """Return (tokens, command substitutions). Tokens are ('word', text) or ('op', operator)."""
+def tokenize(s: str) -> tuple[list[tuple[str, str]], list[str], list[str]]:
+    """Return (tokens, command substitutions, heredoc bodies). Tokens are ('word', text), ('op', op), or ('heredoc', idx)."""
     tokens: list[tuple[str, str]] = []
     subs: list[str] = []
-    heredocs: list[tuple[str, bool]] = []
+    bodies: list[str] = []
+    heredocs: list[tuple[int, str, bool]] = []
     word: list[str] | None = None
     drop_next = False  # the next word is a redirection target
     want_heredoc: bool | None = None  # next word is a heredoc delimiter (value: strip tabs)
@@ -102,7 +104,10 @@ def tokenize(s: str) -> tuple[list[tuple[str, str]], list[str]]:
         text = "".join(word)
         word = None
         if want_heredoc is not None:
-            heredocs.append((text, want_heredoc))
+            idx = len(bodies)
+            bodies.append("")
+            heredocs.append((idx, text, want_heredoc))
+            tokens.append(("heredoc", str(idx)))
             want_heredoc = None
         elif drop_next:
             drop_next = False
@@ -155,7 +160,8 @@ def tokenize(s: str) -> tuple[list[tuple[str, str]], list[str]]:
             end_word()
             tokens.append(("op", ";"))
             i += 1
-            for delim, strip_tabs in heredocs:
+            for idx, delim, strip_tabs in heredocs:
+                lines: list[str] = []
                 while i < n:
                     j = s.find("\n", i)
                     j = n if j < 0 else j
@@ -163,6 +169,8 @@ def tokenize(s: str) -> tuple[list[tuple[str, str]], list[str]]:
                     i = j + 1
                     if (line.lstrip("\t") if strip_tabs else line) == delim:
                         break
+                    lines.append(line)
+                bodies[idx] = "\n".join(lines)
             heredocs.clear()
         elif c in " \t\r":
             end_word()
@@ -187,7 +195,7 @@ def tokenize(s: str) -> tuple[list[tuple[str, str]], list[str]]:
             word = (word or []) + [c]
             i += 1
     end_word()
-    return tokens, subs
+    return tokens, subs, bodies
 
 
 def _strip_wrappers(argv: list[str], env: dict[str, str]) -> tuple[list[str], str]:
@@ -238,17 +246,20 @@ def scan(command: str, cwd: str | None = None, _loop: bool = False, _remote: boo
     """All simple commands in a command line, in order, including nested shells."""
     if _depth > MAX_DEPTH:
         return []
-    tokens, subs = tokenize(command)
+    tokens, subs, bodies = tokenize(command)
     exported = dict(_env or {})
     out: list[Command] = []
     pipeline: list[Command] = []
     loops: list[bool] = []
     pipefail = False
+    profile_lib = False
     argv: list[str] = []
+    heredoc_ids: list[int] = []
 
     def flush(op: str) -> None:
-        nonlocal argv, cwd, pipefail, pipeline
+        nonlocal argv, cwd, pipefail, pipeline, profile_lib, heredoc_ids
         words, argv = argv, []
+        hids, heredoc_ids = heredoc_ids, []
         while words and words[0] in KEYWORDS:
             kw = words.pop(0)
             if kw in ("while", "until"):
@@ -267,7 +278,8 @@ def scan(command: str, cwd: str | None = None, _loop: bool = False, _remote: boo
                 exported.update(env)
             else:
                 name = os.path.basename(args[0])
-                cmd = Command(args, env, in_loop, op == "|", False, cwd, _remote, limits)
+                stdin = "\n".join(bodies[h] for h in hids if bodies[h])
+                cmd = Command(args, env, in_loop, op == "|", False, cwd, _remote, limits, stdin)
                 if name == "export":
                     for a in args[1:]:
                         if ASSIGN_RE.match(a):
@@ -277,6 +289,11 @@ def scan(command: str, cwd: str | None = None, _loop: bool = False, _remote: boo
                     cwd = _resolve_dir(args[1], cwd) if len(args) > 1 else os.path.expanduser("~")
                 elif name == "set" and "pipefail" in args:
                     pipefail = "-o" in args or any(a.startswith("-") and a.endswith("o") for a in args)
+                elif name in ("source", ".") and len(args) > 1 and os.path.basename(args[1]) == "godot_profile.sh":
+                    profile_lib = True
+                elif name == "isolate_godot_profile" and profile_lib and len(args) > 1 and not args[1].startswith("-"):
+                    if not exported.get("XDG_DATA_HOME"):
+                        exported["XDG_DATA_HOME"] = f"/tool-profile/{args[1]}"
                 found.append(cmd)
                 nested, remote = None, _remote
                 if name in SHELLS:
@@ -306,6 +323,8 @@ def scan(command: str, cwd: str | None = None, _loop: bool = False, _remote: boo
     for kind, text in tokens:
         if kind == "word":
             argv.append(text)
+        elif kind == "heredoc":
+            heredoc_ids.append(int(text))
         else:
             flush(text)
     flush(";")

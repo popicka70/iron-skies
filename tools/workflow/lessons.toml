@@ -8,7 +8,7 @@
 # detect: error = tool error text, user = owner message, command = Bash text (all regex).
 #         A lesson with a guard is measured by its guard rule and needs no detect.
 # guard:  match/unless = regex on one simple command (heredocs and quoted text are already removed).
-#         when = "wait-loop" | "pipe-then-chain" | "on-main" | "timeout-before-lock" | "main-moved".
+#         when = "wait-loop" | "pipe-then-chain" | "on-main" | "timeout-before-lock" | "main-moved" | "missing-python-module".
 #         block/allow are the rule's tests; there, a commit that starts with 0 does not contain main.
 
 [[lesson]]
@@ -101,7 +101,7 @@ since = 2026-12-27
 fix = "the guard asks the server for main and compares it with the commit to merge"
 [lesson.guard]
 match = '^gh pr merge\b'
-unless = ' (--help|-h|--disable-auto)( |$)| (-R|--repo)[ =](?!\S*iron-skies\b)'
+unless = ' (--help|-h|--disable-auto)( |$)| (-R|--repo)[ =](?!(?:\S*/)?iron-skies(?:\.git)?(?: |$))'
 when = "main-moved"
 message = """The commit to merge must contain main as it is on the server now, or its gate did not test the result.
 `git fetch origin`; if `git rev-list --count HEAD..origin/main` is not 0, merge origin/main into the branch, run the gate
@@ -109,6 +109,7 @@ again and push. Then run the merge as its own command, not after a gate or a wai
 `gh pr merge <n> --merge --match-head-commit <40 characters>`."""
 block = [
   'gh pr merge 59 --merge',
+  'gh pr merge 59 -R popicka70/iron-skies --merge',
   'gh pr merge feature/x --merge --match-head-commit $H',
   'gh pr merge 59 --merge --match-head-commit 0123456789012345678901234567890123456789',
   'tools/run_gates.sh && gh pr merge 59 --merge --match-head-commit 1123456789012345678901234567890123456789',
@@ -122,6 +123,8 @@ allow = [
   'gh pr merge 59 --merge --match-head-commit 1123456789012345678901234567890123456789',
   'cd x && git fetch -q && gh pr merge 59 --merge --match-head-commit 1123456789012345678901234567890123456789 2>&1 | tail -2',
   'gh pr merge 7 -R other/project --squash',
+  'gh pr merge 4 -R other/iron-skies-tools --merge --match-head-commit 0123456789012345678901234567890123456789',
+  'gh pr merge 7 --repo other/iron-skies-docs --merge',
   'gh pr view 59 && git commit -m "docs: gh pr merge needs the commit"',
 ]
 
@@ -157,12 +160,12 @@ stage = "guard"
 since = 2026-12-26
 fix = "run the gate alone, or set -o pipefail; look for GATE PASSED"
 [lesson.guard]
-match = '(^|/| )(run_gates\.sh|check_\w+\.(py|sh)|run_python_tests\.py)\b|^dotnet (test|build)\b'
+match = '^((bash|sh|python3?)( -\S+)* )?(\S*/)?(run_gates\.sh|check_\w+\.(py|sh)|run_python_tests\.py)\b|^dotnet (test|build)\b'
 when = "pipe-then-chain"
 message = """The pipe hides this command's exit code, so `&&` continues after a failure.
 Put `set -o pipefail;` first, or run the check on its own."""
-block = ['tools/run_gates.sh --changed origin/main | tail -5 && gh pr merge 3', 'dotnet build x.csproj 2>&1 | tail -1 && godot --version']
-allow = ['set -o pipefail; tools/run_gates.sh | tail -5 && gh pr merge 3', 'tools/run_gates.sh | tail -5', 'tools/run_gates.sh && gh pr merge 3', 'tools/run_gates.sh | grep -q "GATE PASSED" && gh pr merge 3']
+block = ['tools/run_gates.sh --changed origin/main | tail -5 && gh pr merge 3', 'python3 tools/check_docs.py | tail -5 && echo ok', 'dotnet build x.csproj 2>&1 | tail -1 && godot --version']
+allow = ['set -o pipefail; tools/run_gates.sh | tail -5 && gh pr merge 3', 'tools/run_gates.sh | tail -5', 'tools/run_gates.sh && gh pr merge 3', 'tools/run_gates.sh | grep -q "GATE PASSED" && gh pr merge 3', 'git grep -n weather -- tools/check_online_operations.py | head -20 && echo ok']
 
 [[lesson]]
 id = "installed-terrain-delete"
@@ -190,8 +193,22 @@ unless = ' (--version|--help|-h)( |$)'
 unless_env_abs = "XDG_DATA_HOME"
 message = """Set an absolute profile first: `XDG_DATA_HOME="$PWD/build/gates/xdg" godot ...`. Without it Godot reads
 and writes the owner's settings.cfg. To start the game for the owner use tools/launch.sh."""
-block = ['godot --headless --path game --import', 'timeout 90 godot --path game', 'XDG_DATA_HOME=build/xdg godot --path game']
-allow = ['XDG_DATA_HOME="$PWD/build/gates/xdg" godot --headless --path game --import', 'export XDG_DATA_HOME=/tmp/x; flock /tmp/l godot --path game', 'godot --version', 'tools/launch.sh', 'which godot']
+block = [
+  'godot --headless --path game --import',
+  'timeout 90 godot --path game',
+  'XDG_DATA_HOME=build/xdg godot --path game',
+  'source tools/lib/godot_profile.sh && godot --headless --path game',
+  'isolate_godot_profile repro && godot --headless --path game',
+]
+allow = [
+  'XDG_DATA_HOME="$PWD/build/gates/xdg" godot --headless --path game --import',
+  'export XDG_DATA_HOME=/tmp/x; flock /tmp/l godot --path game',
+  'source tools/lib/godot_profile.sh && isolate_godot_profile repro && godot --headless --path game',
+  "bash -c 'source tools/lib/godot_profile.sh; isolate_godot_profile repro; godot --headless --path game'",
+  'godot --version',
+  'tools/launch.sh',
+  'which godot',
+]
 
 [[lesson]]
 id = "headless-test-missing-scene"
@@ -284,9 +301,9 @@ allow = [
 [[lesson]]
 id = "owner-asks-for-status"
 title = "The owner has to ask whether work runs, is merged or is rebuilt"
-stage = "tool"
-since = 2026-12-26
-fix = "tools/workflow/status.py; final reports state merged, rebuilt and still running"
+stage = "gate"
+since = 2026-12-27
+fix = "tools/workflow/status.py; Stop hook checks that the owner's checkout pulled and rebuilt after gh pr merge"
 [lesson.detect]
 user = '\b(is|are|was) .{0,60}\b(progressing|stall|still running|rebuilt|persisted|stale)\b|did it stall|what.{0,12} (is )?running|how (is|are) .{0,40}(doing|progressing)|\bunmerged\b|when will it be merged|leave some branches'
 
@@ -311,12 +328,40 @@ user = 'wrong (icon|binary)|not seeing the .{0,40}(menu|change)|basic aircraft'
 
 [[lesson]]
 id = "system-python-missing-module"
-title = "Scripts that need a Python module this machine does not have"
-stage = "doc"
-since = 2026-12-26
-fix = "module list in AGENTS.md, Agent environment"
-[lesson.detect]
-error = "ModuleNotFoundError: No module named '(pyproj|rasterio|cv2|numpy|PIL|osmium|shapely|scipy)"
+title = "Scripts that import a Python module not on this host or hide ~/.local with -I/-s"
+stage = "guard"
+since = 2026-12-27
+fix = "never import pyproj/scipy/cv2 (use rasterio.warp for projections), and drop -I/-s (or use -P) when importing user-site numpy/rasterio/shapely/osmium"
+[lesson.guard]
+match = '^(?:/usr/bin/)?python3?\b'
+when = "missing-python-module"
+local_only = true
+message = """On this host, pyproj/scipy/cv2 are not installed (use `rasterio.warp` for projections), and
+numpy/rasterio/shapely/osmium live in user site-packages (~/.local), which `python3 -I` and `-s` disable (drop `-I`/`-s`
+or use `python3 -P`)."""
+block = [
+  "python3 -I - <<'PY'\nfrom PIL import Image\nimport numpy as np\nPY",
+  "python3 -s - <<'PY'\nimport shapely\nPY",
+  "python3 -I -c 'import numpy as np'",
+  "python3 - <<'PY'\nfrom pyproj import Transformer\nPY",
+  "python3 -c 'from pyproj import Transformer'",
+  "python3 -c 'import numpy, scipy'",
+  "python3 -c 'import cv2'",
+]
+allow = [
+  "python3 -I - <<'PY'\nfrom PIL import Image\nimport json\nPY",
+  "python3 -I - \"$US\" <<'PY'\nimport sys; sys.path.append(sys.argv[1])\nimport numpy as np\nPY",
+  "python3 -P - <<'PY'\nimport numpy as np\nPY",
+  "python3 - <<'PY'\ntry:\n    from pyproj import Transformer\nexcept ImportError:\n    Transformer = None\nPY",
+  "~/.venvs/iron-skies/bin/python -c 'import pyproj, numpy'",
+  'python3 -I /tmp/stdlib_only.py',
+  'python3 script.py -I foo',
+  'python3 -m unittest tests/python/test_workflow_guard.py',
+  "python3 -c 'import numpy, rasterio, shapely, osmium; from PIL import Image'",
+  '''python3 -c 'print("pyproj is not installed")' ''',
+  "ssh user@buildhost 'python3 -c \"import cv2\"'",
+  'git commit -m "fix: python3 -I hides numpy"',
+]
 
 [[lesson]]
 id = "nvidia-tools-on-amd"
