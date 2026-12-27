@@ -8,9 +8,10 @@
     jobs.py stop <name>                                       end a job that `start` created
     jobs.py clean                                             forget jobs that have ended
 
-A job survives this shell and the agent session. `wait` returns the job's exit code. A process is
-identified by PID and start time, so a reused PID is not mistaken for the job. For a job on another
-host run jobs.py there, or `start` the ssh command itself.
+A job survives this shell and the agent session. `wait` returns the job's exit code and prints when that
+run took place. Put `start` and `wait` in one command or in turns, not in parallel calls: when the start is
+stopped, `wait` finds the run before it. A process is identified by PID and start time, so a reused PID is
+not mistaken for the job. For a job on another host run jobs.py there, or `start` the ssh command itself.
 """
 
 from __future__ import annotations
@@ -27,6 +28,7 @@ import time
 
 JOBS = Path(os.environ.get("IRON_SKIES_JOBS", Path.home() / ".cache" / "iron-skies" / "jobs"))
 QUIET_SECONDS = 900
+OLD_RUN_SECONDS = 10  # a run that ended longer ago than this before `wait` may not be the one that was meant
 
 
 def start_ticks(pid: int) -> int | None:
@@ -67,6 +69,20 @@ def state_of(name: str) -> tuple[str, int | None]:
     if result.is_file():
         return "ended", json.loads(result.read_text(encoding="utf-8"))["code"]
     return ("ended", 0) if job["adopted"] else ("lost", None)
+
+
+def run_time(name: str, asked: float) -> str:
+    """When the reported run took place. `asked` is the time at which the wait began."""
+    job = read_job(name)
+    text = time.strftime("started %m-%d %H:%M:%S", time.localtime(job["started"]))
+    result = job_dir(name) / "exit.json"
+    if not result.is_file():
+        return text
+    ended = json.loads(result.read_text(encoding="utf-8"))["ended"]
+    text += f", ran {ended - job['started']:.0f} s"
+    if asked - ended > OLD_RUN_SECONDS:
+        text += f", ended {(asked - ended) / 60:.1f} min BEFORE this wait: if you just started it, that start did not run"
+    return text
 
 
 def command_of(args: argparse.Namespace) -> list[str]:
@@ -121,6 +137,7 @@ def cmd_adopt(args: argparse.Namespace) -> int:
 
 def cmd_wait(args: argparse.Namespace) -> int:
     deadline = time.monotonic() + args.timeout if args.timeout else None
+    asked = time.time()
     worst = 0
     for name in args.names:
         while (state := state_of(name))[0] == "running":
@@ -129,7 +146,8 @@ def cmd_wait(args: argparse.Namespace) -> int:
                 return 124
             time.sleep(min(2.0, args.poll))
         code = 1 if state[0] == "lost" else state[1]
-        print(f"{name}: {state[0]}" + ("" if state[1] is None else f", exit {state[1]}"))
+        print(f"{name}: {state[0]}" + ("" if state[1] is None else f", exit {state[1]}")
+              + f" ({run_time(name, asked)})")
         worst = worst or code
     return worst
 
