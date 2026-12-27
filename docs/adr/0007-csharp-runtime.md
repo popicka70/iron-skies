@@ -58,6 +58,31 @@ Measured on `AMD Ryzen 7 5800X3D` / `RX 9060 XT` (`3840×2160` 160 Hz VRR fullsc
 - **GC Gen0 vs Gen1:** `0x20000000` (`512 MiB` "no-GC") still triggered a `35.9–41.4 ms` Gen1 pause (`43.5–49.3 ms` frames) during background structure decoding; `unset` paused `12.8–15.3 ms` (`16.2–20.4 ms` frames). With `0x400000` (`4 MiB`), pure Gen0 pauses at `0x100000` reach `<= 1.95 ms` while Gen1 pauses over dense cities floor at `4.1–5.8 ms` (`3–7 / min` from background `StructureCell.Decode` and `FarTerrainLod` heaps), yielding **`0–2` hitches/min** over Brussels (`max 10.80–11.48 ms`, `0` bursts) and **`1–3` hitches/min** over London (`max 10.70–13.84 ms`, `0` bursts) because `~5 ms` CPU pauses hide inside GPU slack.
 - **Decision:** Keep C#/.NET with `DOTNET_GCgen0size=0x400000`; enforce allocation and loading warm-up as gates rather than increasing scope to a premature native rewrite.
 
+### .NET 11 check (2026-12-27): stay on .NET 10
+
+The same Release IL ran on .NET 10.0.16 and 11.0.1 (Ryzen 7 5800X3D, tiered compilation off). There is
+no measurable speed or memory gain:
+
+| Measurement | .NET 10 | .NET 11 |
+| --- | --- | --- |
+| `tools/sim_bench` steps/s, six aircraft, medians of 5 runs | baseline | -2.0% to +0.7% (noise) |
+| `StructureCell.Decode`, low-countries cells | 0.96–1.01 ms | 0.97–1.02 ms |
+| Gen0 pause, median | 1.24–1.27 ms | 1.27–1.28 ms |
+| Gen1/Gen2 pause, median | 7.2–7.4 ms | 7.4–7.6 ms |
+| Gen1/Gen2 pause, worst | 12.7–14.1 ms | 12.7–14.1 ms |
+| Peak managed heap | 234–237 MB | 221–237 MB |
+
+The pause rows come from a synthetic streaming load (4 × 40 s each, `DOTNET_GCgen0size=0x400000`, about
+14 MB/s against about 3 MB/s in flight): compare the columns, do not read them as in-game pauses. Frame
+times in the game and exports with `net11.0` were not measured.
+
+- **It works:** a minimal `net11.0` project ran headless in Godot 4.7.2, and the flight-model tests gave
+  the same result on both runtimes.
+- **Risk:** .NET 11 changes `Math.Round` with digits and unchecked floating-point casts to
+  `byte`/`sbyte`/`short`/`ushort`. The network code has such casts, so move client and server together.
+- **Look again** with the move to Godot 4.8, or when a .NET 11 feature is needed. The remaining .NET cost
+  is Gen1 pauses, and rule 6 below names the work for that.
+
 ## Decision
 
 Keep C# for gameplay and the simulation core, with these rules:

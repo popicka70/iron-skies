@@ -25,7 +25,7 @@ from check_cockpit_parts import geometry_hash  # noqa: E402
 from cockpit_geometry.checks import check_geometry  # noqa: E402
 from cockpit_geometry.config import load_config  # noqa: E402
 from cockpit_geometry.mesh import Mesh, authored_parts  # noqa: E402
-from cockpit_geometry import bar_ends, see_through, sight_view  # noqa: E402
+from cockpit_geometry import bar_ends, layout, see_through, sight_view  # noqa: E402
 from cockpit_geometry.report import print_table, ranked_defects, write_json  # noqa: E402
 
 
@@ -389,6 +389,14 @@ def main() -> None:
         report["failure_count"] += problems
         report["pass"] = report["pass"] and not problems
         print(f"bar ends: {report['bar_ends']}")
+    if "layout" in config:  # pass/fail, and the metric of the loop cockpit-layout
+        report["layout"] = layout.measure(authored_parts(cockpit, registry), config)
+        report["failure_count"] += report["layout"]["problems"]
+        report["pass"] = report["pass"] and not report["layout"]["problems"]
+        print(f"layout: {report['layout']['problems']} of {report['layout']['values']} values off, "
+              f"{report['layout']['excess_mm']} mm in total")
+        for row in report["layout"]["off"]:
+            print(f"  {row['item']} {row['key']}: {row['value']}, expected {row['expected']} (off {row['off_mm']} mm)")
     report["files"] = {
         "exterior": str(exterior_path.relative_to(ROOT)) if exterior_path.is_relative_to(ROOT)
         else str(exterior_path),
