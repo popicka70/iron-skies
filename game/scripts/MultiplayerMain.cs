@@ -250,6 +250,7 @@ public sealed partial class MultiplayerMain : Node3D
     private bool _telemetry;
     private double _globeTelemetryTimer;
     private GlobeFlight? _localGlobe;
+    private GlobeNetworkGround? _clientGlobeGround;
     private GeodeticTerrain? _geographic, _geographicCollision;
     private double _initialOriginNorth;
     private long _combatSnapshots, _storeSnapshots;
@@ -389,12 +390,15 @@ public sealed partial class MultiplayerMain : Node3D
                 ? _riverData
                 : RiverData.Load("res://assets/water/europe-rivers.json", _terrainOsmPath, collision))
             : null;
-        _ground = _geographicCollision is { } pages
-            ? GlobeNetworkGround.Create(pages, collisionRivers!, _waterMask, resolvedAirfields).Surface
-            : new AirfieldSurface(CarvedTerrain.GroundSurface(_map, _waterMask), resolvedAirfields);
+        _clientGlobeGround = _geographicCollision is { } pages
+            ? GlobeNetworkGround.Create(pages, collisionRivers!, _waterMask, resolvedAirfields)
+            : null;
+        _ground = _clientGlobeGround?.Surface
+            ?? new AirfieldSurface(CarvedTerrain.GroundSurface(_map, _waterMask), resolvedAirfields);
         LoadingScreen.Step(LocalizationService.Tr("loading.step.indexing_structures"));
         _obstacles = StructureObstacleBootstrap.Build(_map, !HasFlag("--no-structures"), terrainSource: _map);
         _structureObstacles = _obstacles as StructureObstacleField;
+        ConfigureMpClientObstacleCache();
         _definitions = BuildMultiplayerRoster();
         string requestedAircraft = ReadOption("--aircraft") ?? GameSettings.PlayerAircraft;
         _localType = ResolveLocalAircraftType(_definitions, requestedAircraft);
@@ -410,11 +414,13 @@ public sealed partial class MultiplayerMain : Node3D
             if (catalog is { } globeCatalog)
             {
                 Heightmap normandy = Heightmap.Load(TheatreCatalog.Directory(TheatreCatalog.DefaultId));
-                groundFactory = () => GlobeNetworkGround.Create(
-                    new GeodeticTerrain(_map.Meta, globeCatalog, normandy, authoritative: true),
+                // ADR-0066 Pillar 1: one shared, thread-safe server GeodeticTerrain (mid=64, fine=24, inset30=16, <= 250 MiB).
+                GlobeNetworkGround sharedServerGround = GlobeNetworkGround.Create(
+                    GeodeticTerrain.CreateServerShared(_map.Meta, globeCatalog, normandy),
                     collisionRivers!,
                     _waterMask,
                     Airfield.RegisteredAirfields as AirfieldPlacementSpec[] ?? [.. Airfield.RegisteredAirfields]);
+                groundFactory = () => sharedServerGround;
             }
             int destructionCap = int.TryParse(ReadOption("--destruction-cap"), out int parsedCap) && parsedCap >= 1
                 ? parsedCap
@@ -583,6 +589,7 @@ public sealed partial class MultiplayerMain : Node3D
         _client.StructureCompatReceived += OnStructureCompat;
         _client.DestructionPacketReceived += OnDestructionPacket;
         WireClientLivingWorldEvents();
+        InitializeMpPacingTrace();
         string? callsign = ReadOption("--callsign");
         _client.Start(_serverAddress, _port, password, _localType, callsign);
     }
@@ -702,90 +709,30 @@ public sealed partial class MultiplayerMain : Node3D
             return;
         }
 
-        // Keep the far terrain, far plane and haze in step with the local aircraft
-        // (spec 0015); the preset arrives with the weather message. The headless
-        // client skips BuildWorld, so the controller may be absent.
-        if (_weatherReceived && _viewRange is not null)
-        {
-            _viewRange.Tick(delta);
-            if (_renderOrigin.Globe is { } rangeGlobe)
-            {
-                _clouds?.SetOuterRange(
-                    rangeGlobe, _renderOrigin.East, _renderOrigin.North, _viewRange.OuterMeters);
-            }
-        }
-
-        if (_structureObstacles is { } obstacleField)
-        {
-            obstacleField.DrainPrewarmed();
-            if (_localGlobe is { } localGlobe)
-            {
-                if (localGlobe.TryIntegrationLocalToObstacleSpace(Vec3.Zero, out Vec3 obsPos, out double scale))
-                {
-                    obstacleField.QueuePrewarm(obsPos.X, obsPos.Y,
-                        scale > 1.0 ? System.Math.Min(3000.0 * scale, 5000.0) : 3000.0);
-                }
-                if (_localSim.State.VelocityEnu.LengthSquared > 1.0
-                    && localGlobe.TryIntegrationLocalToObstacleSpace(
-                        _localSim.State.VelocityEnu * 2.5, out Vec3 leadObs, out double leadScale))
-                {
-                    obstacleField.QueuePrewarm(leadObs.X, leadObs.Y,
-                        leadScale > 1.0 ? System.Math.Min(3000.0 * leadScale, 5000.0) : 3000.0);
-                }
-                foreach (RemotePlayer remote in _remotes.Values)
-                {
-                    if (!remote.HasState)
-                    {
-                        continue;
-                    }
-                    Vec3 remoteLeadEcef = remote.Current.Position + remote.Current.Velocity * 2.5;
-                    if (GlobeObstacleMapping.TryEcefToObstacleSpace(
-                        remoteLeadEcef, localGlobe.Origin.Easting, localGlobe.Origin.Northing,
-                        localGlobe.Datum, out Vec3 remObs, out double remScale))
-                    {
-                        obstacleField.QueuePrewarm(remObs.X, remObs.Y,
-                            remScale > 1.0 ? System.Math.Min(2500.0 * remScale, 5000.0) : 2500.0);
-                    }
-                }
-            }
-            else
-            {
-                obstacleField.QueuePrewarm(_localSim.State.Position.X, _localSim.State.Position.Y, 3000.0);
-                if (_localSim.State.VelocityEnu.LengthSquared > 1.0)
-                {
-                    Vec3 leadPos = _localSim.State.Position + _localSim.State.VelocityEnu * 2.5;
-                    obstacleField.QueuePrewarm(leadPos.X, leadPos.Y, 3000.0);
-                }
-                foreach (RemotePlayer remote in _remotes.Values)
-                {
-                    if (!remote.HasState)
-                    {
-                        continue;
-                    }
-                    Vec3 remLead = remote.Current.Position + remote.Current.Velocity * 2.5;
-                    obstacleField.QueuePrewarm(remLead.X, remLead.Y, 2500.0);
-                }
-            }
-        }
-
         if (_headlessClient)
         {
             Controls aiControls = _groundThrottleLatch.IsActive
                 ? new Controls(Throttle: 0.0, GearDown: 1.0, Brake: 1.0, Mixture: 0.9)
                 : new Controls(Throttle: 0.6, GearDown: 0.0, Mixture: 0.9);
+            Controls effectiveAiControls = TestControls(aiControls);
             _accumulator += delta;
             int headlessSteps = 0;
             while (_accumulator >= PhysicsDt && headlessSteps < 8)
             {
-                ApplyLocalWeather();
-                StepLocal(TestControls(aiControls));
+                ApplyLocalWeatherSimOnly();
+                StepLocal(effectiveAiControls);
                 _accumulator -= PhysicsDt;
                 headlessSteps++;
                 if (_globe || _destructionNetTest)
                     _tick++;
             }
 
-            _client?.SendControls(TestControls(aiControls), delta, _lastSnapshotTick);
+            _subStepsSinceLastInputSend += headlessSteps;
+            if (_client is not null
+                && _client.TrySendControls(effectiveAiControls, delta, _lastSnapshotTick, out uint sentHeadlessSeq))
+            {
+                RecordPredictedInputFrame(sentHeadlessSeq, effectiveAiControls, RemotePoseClockSeconds());
+            }
             TickClientDestruction(delta);
             if (_globe)
                 UpdateRenderOrigin();
@@ -810,7 +757,7 @@ public sealed partial class MultiplayerMain : Node3D
             : controls;
         _accumulator += delta;
         int steps = 0;
-        double targetEvalNow = _remoteTargets.Count > 0 ? Time.GetTicksMsec() / 1000.0 : 0.0;
+        double targetEvalNow = _remoteTargets.Count > 0 ? RemotePoseClockSeconds() : 0.0;
         BeginRenderPoseTick();
         while (_accumulator >= PhysicsDt && steps < 8)
         {
@@ -825,7 +772,7 @@ public sealed partial class MultiplayerMain : Node3D
                 }
             }
 
-            ApplyLocalWeather();
+            ApplyLocalWeatherSimOnly();
             appliedControls = ApplyMpFlightAssist(FilterMpCrewFlightControls(controls));
             StepLocal(appliedControls);
             StepMpCrewLocal();
@@ -834,7 +781,12 @@ public sealed partial class MultiplayerMain : Node3D
             steps++;
         }
 
-        _client?.SendControls(appliedControls, delta, _lastSnapshotTick);
+        _subStepsSinceLastInputSend += steps;
+        if (_client is not null
+            && _client.TrySendControls(appliedControls, delta, _lastSnapshotTick, out uint sentSeq))
+        {
+            RecordPredictedInputFrame(sentSeq, appliedControls, RemotePoseClockSeconds());
+        }
         _lastAppliedControls = appliedControls;
         SendMpBombingInputIfChanged();
         SendMpCrewInput(delta);
@@ -909,6 +861,7 @@ public sealed partial class MultiplayerMain : Node3D
         double osmMilliseconds = (Time.GetTicksUsec() - osmStart) / 1000.0;
         if (osmMilliseconds > 16.0)
         {
+            _mpOsmStallCount++;
             GD.Print($"[stream] OSM focus update {osmMilliseconds:0.0} ms");
         }
     }
@@ -928,8 +881,14 @@ public sealed partial class MultiplayerMain : Node3D
         // there: terrain chunks (UpdateChunks stops below 0.5 ms remaining),
         // structures, forests, OSM and water streaming starve for the whole session.
         StreamBudget.BeginFrame();
+        if (_localSim is not null)
+        {
+            UpdateMpObstaclesOncePerFrame();
+        }
         if (!_headlessClient && _localSim is not null)
         {
+            TickMpPostLoadCollection(delta);
+            UpdateMpViewRangeAndWindOncePerFrame(delta);
             UpdateWorldStreamerFocus();
         }
         if (_telemetry && _localGlobe is { } flight && (_globeTelemetryTimer += delta) >= 1)
@@ -953,6 +912,7 @@ public sealed partial class MultiplayerMain : Node3D
         if (_localSim is not null)
         {
             double visualDelta = Math.Clamp(delta, 0.0, 0.1);
+            DecayLocalRenderErrorSmoothers(visualDelta);
             UpdateRenderOrigin();
             _playerVisual.GlobalTransform = EvaluateLocalRenderTransform();
             _playerVisual.UpdateFrom(_localSim, visualDelta, _lastAppliedControls, relativeHumidity: relHumidity);
@@ -1030,13 +990,18 @@ public sealed partial class MultiplayerMain : Node3D
 
         _captionDeltaAccum += delta;
         _hudTimer += delta;
-        if (_hudTimer > 0.1)
+        if (_hudTimer > 0.1 || _hudDirty)
         {
-            _hudTimer = 0.0;
+            bool timerTick = _hudTimer > 0.1;
+            if (timerTick)
+            {
+                _hudTimer = 0.0;
+            }
+            _hudDirty = false;
             UpdateHud();
-            if (_localSim is not null && AircraftWeather.Text(_iceWarning.Update(_localSim.IceDragShare)) is { } ice)
+            if (timerTick && _localSim is not null && AircraftWeather.Text(_iceWarning.Update(_localSim.IceDragShare)) is { } ice)
                 ShowHeadTrackStatus(ice, 6.0);
-            if (_hasWelcome && _localSim is not null && _telemetryGraphPanel is not null)
+            if (timerTick && _hasWelcome && _localSim is not null && _telemetryGraphPanel is not null)
             {
                 double frameMs = _graphMaxFrameMs > 0.0 ? _graphMaxFrameMs : _graphLastFrameMs;
                 _graphMaxFrameMs = 0.0;
@@ -1067,6 +1032,8 @@ public sealed partial class MultiplayerMain : Node3D
 
     public override void _ExitTree()
     {
+        _mpPacing?.FlushIfRecording();
+        RestoreMpGcLatencyOnExit();
         AircraftVisual.CancelAsyncPreloads();
         _headTrackingReceiver.Dispose();
         _terrain?.SetVolumetricCloudBuffer(null, false);

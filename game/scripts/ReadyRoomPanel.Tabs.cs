@@ -39,12 +39,17 @@ public sealed partial class ReadyRoomPanel : CanvasLayer
     public void UpdateLogistics(OnlineLogisticsStatePacket? logistics)
     {
         _logistics = logistics;
-        _mapModel.UpdateLogistics(logistics);
         if (!_built) return;
+        if (!Visible)
+        {
+            _uiRefreshPendingWhileHidden = true;
+            return;
+        }
+        _mapModel.UpdateLogistics(logistics);
         RefreshCampaignHeaderStrip();
         RefreshSelectedAirfieldLogisticsCard();
         RefreshObjectivesTab();
-        if (Visible) _mapCanvas.QueueRedraw();
+        _mapCanvas.QueueRedraw();
     }
 
     public void RequestMapRedrawIfVisible() { if (_built && Visible) _mapCanvas.QueueRedraw(); }

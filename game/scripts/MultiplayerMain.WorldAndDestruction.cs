@@ -534,34 +534,24 @@ public sealed partial class MultiplayerMain : Node3D
 
     /// <summary>
     /// Samples the server-sent preset at the predicted aircraft's geodetic position and
-    /// height above terrain (spec 0012 step 7 + spec 0024 regional weather). No-op until
-    /// the weather message arrives (calm is the default anyway).
+    /// height above terrain for 240 Hz simulation physics (zero terrain/visual calls;
+    /// visual wind updates run once per rendered frame in <c>UpdateMpViewRangeAndWindOncePerFrame</c>).
     /// </summary>
-    private void ApplyLocalWeather()
+    private void ApplyLocalWeatherSimOnly()
     {
         if (_localSim is null || _weatherPreset is null)
         {
             return;
         }
 
-        double simTimeSec = WeatherTimeSec;
         WeatherPresetDiscovery.ApplyWeatherToSim(
             _localSim,
             _weatherPreset,
-            _ground,
+            _clientGlobeGround?.AirborneSurface ?? _ground,
             _map.Meta.Origin,
-            simTimeSec,
+            WeatherTimeSec,
             _localGlobe,
             _aircraftWeather);
-        // Water ripples follow the same local surface wind (visual only).
-        (double windSpeedMs, double windDirectionDeg) = WeatherPresetDiscovery.SampleSurfaceWind(
-            _weatherPreset,
-            _localSim,
-            _ground,
-            _map.Meta.Origin,
-            simTimeSec,
-            _localGlobe);
-        _terrain?.SetWind(windSpeedMs, windDirectionDeg);
     }
 
     private static DestructionConfig LoadDestructionConfig() =>

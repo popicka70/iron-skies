@@ -83,6 +83,7 @@ public sealed partial class GroundVehicleSim
     private RoadRouteHandle[] _routes;
     private int _routeCount;
     private readonly VehicleHazardEvent[] _hazardEvents = new VehicleHazardEvent[MaxHazardEvents];
+    private readonly System.Collections.Generic.Dictionary<ulong, int> _indexById;
     private int _hazardEventCount;
     private int _vehicleCount;
     private int _subTickCounter;
@@ -93,6 +94,7 @@ public sealed partial class GroundVehicleSim
         ArgumentNullException.ThrowIfNull(roadEdges);
         _catalog = catalog;
         _vehicles = new GroundVehicleInstance[maxVehicles];
+        _indexById = new System.Collections.Generic.Dictionary<ulong, int>(maxVehicles);
         _edges = roadEdges.Length > 0 ? new RoadEdgeSpan[roadEdges.Length] : Array.Empty<RoadEdgeSpan>();
         _routeStartM = new double[roadEdges.Length + 1];
         _routes = new RoadRouteHandle[8];
@@ -187,6 +189,7 @@ public sealed partial class GroundVehicleSim
         _vehicles[idx].LastStepSubTick = _subTickCounter;
         _vehicles[idx].StepPeriodSubTicks = 0;
         _vehicles[idx].HasStepped = false;
+        _indexById[entityId] = idx;
         return idx;
     }
 

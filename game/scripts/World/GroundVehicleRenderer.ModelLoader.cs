@@ -12,8 +12,11 @@ public sealed partial class GroundVehicleRenderer
     {
         public required MultiMeshInstance3D Node;
         public required MultiMesh MeshBatch;
+        public required Rid Rid;
+        public required float[] Buffer;
         public required ShaderMaterial Material;
         public int Count;
+        public int LastVisible;
     }
 
     private readonly Dictionary<string, ModelBatch?> _modelBatches = new(StringComparer.Ordinal);
@@ -86,9 +89,17 @@ public sealed partial class GroundVehicleRenderer
             CustomAabb = SharedBounds,
             GIMode = GeometryInstance3D.GIModeEnum.Disabled,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.On,
+            Visible = false,
         };
         AddChild(node);
-        var batch = new ModelBatch { Node = node, MeshBatch = mm, Material = mat };
+        var batch = new ModelBatch
+        {
+            Node = node,
+            MeshBatch = mm,
+            Rid = mm.GetRid(),
+            Buffer = new float[MaxModelVehiclesPerPool * MultiMeshBulkUpload.StrideTransformColorCustom],
+            Material = mat,
+        };
         _modelBatches[modelPath] = batch;
         _activeModelBatches.Add(batch);
     }

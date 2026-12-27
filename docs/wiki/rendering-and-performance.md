@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-25
+updated: 2026-12-27
 covers:
   - "game/assets/shaders/**"
   - "game/scripts/World/Structure*.cs"
@@ -27,6 +27,7 @@ related_adrs:
   - "0042"
   - "0044"
   - "0045"
+  - "0066"
 related_specs:
   - "0015"
   - "0029"
@@ -60,6 +61,7 @@ related_specs:
   - "0112"
   - "0114"
   - "0135"
+  - "0136"
 ---
 
 # Rendering, Frame Pacing & London High Budgets
@@ -120,7 +122,8 @@ Streaming, GPU Early-Z, shader material consolidation, and GC-elimination rules 
 - **VSync, caps and variable refresh on KWin/Wayland (spec 0038 L4/L8):** windowed, VSync on is only a 160 fps rate cap — frames are not held to refresh multiples, so a game between divisors mixes on-screen durations (London `Ultra`: 2×/3×/4× at 21/72/7 %). A cap at a refresh divisor the GPU holds makes the cadence uniform (`third_refresh`: 3× at 92 %); a cap it cannot hold does nothing. `adaptive` behaves like `on`, `mailbox` like `off`. Fullscreen engages variable refresh (`tools/drm_vrr_probe.py` reads `VRR_ENABLED`). Settings `display/vsync_mode` (default `on`) and `display/frame_rate_cap` (default `auto`: largest divisor currently held, parked uncapped in fullscreen VRR) apply through `DisplayPacingApplier`.
 - **`Ultra` GPU anatomy at 4K (spec 0038 L3):** SSAO and SSIL share a normal-roughness pre-pass — either alone saves `1.2–1.5 ms`, both `6.1 ms`; MSAA 4× is `4.0 ms`, London structures `5.1 ms`, storm clouds `6.0 ms` (ray count, not `CloudDetailScale`, which volumetric clouds ignore). The preset's 8192 shadow atlas is capped to 4096 at run time. `Ultra` SSAO is half resolution and its cloud march checkerboard 2 (revert flags `--ssao-full`, `--cloud-checker 1`); the 4K `Ultra` budget rule is behind `--uhd-ultra-budget` (owner decision). Attribute per feature with `tools/gpu_attribution.sh`, and compare PSNR against an A/A pair (paused views `61–70 dB`), not against infinity.
 - **Never build scene content in one piece inside the physics tick (spec 0038 L6):** the `55–60 ms` stall logged as `[stream] OSM focus update` was `AirfieldStreamer.SetFocus` building a whole airfield (`25–55 ms`, clear weather too); airfields now build in `1.5 ms` slices outside the tree (`Airfield.BuildSteps`). World-streamer `SetFocus` (`_terrain`, `_forests`, `_structures`, `_waterways`, `_airfields`) runs once per rendered frame (`UpdateWorldStreamerFocus` in `Main.cs` / `MultiplayerMain.cs`), not every physics tick. Offload `ForestStreamer.StepRoadside` to `Task.Run` (`RoadsideExclusionSnapshot`), keep `TiledDetailTerrain.HeightAt` sample reads outside `_fullLock`, and pool `StructureCell.Decode`/`WaterwayData` buffers (`4.72 → 4.16 MB/s` total alloc on 60 s Ultra; exported `.runtimeconfig.json` sets `System.GC.Concurrent=true`). Linux/Windows launch wrappers (`tools/launch.sh`, `tools/launch.cmd`, `tools/launchers/iron-skies*`, `Dockerfile`) export `DOTNET_GCgen0size=0x400000` by default, eliminating `13–21 ms` Gen1 pauses (`>10 ms` pauses `3 → 0`, max frame `25.64 → 11.14 ms` High / `34.91 → 22.91 ms` Ultra over 120 s, `0` Gen2 over 240 s).
-- **Avoid `MultiMesh.SetInstanceTransform` on populated multimeshes (`ForestStreamer.cs`):** Calling `SetInstanceTransform` even for `<= 512` instances triggers Godot Forward+ `_multimesh_make_local -> RD::buffer_get_data` (`12–15 ms` stall). Always bulk-upload via `MultiMesh.Buffer = _sharedBuffer` and cap large layers (`count > 512 || cap >= 16384`) to `1/frame` (`st_forest_ms` max `15.05 → 0.51–1.45 ms`).
+- **Avoid `MultiMesh.SetInstanceTransform` on populated multimeshes (`ForestStreamer.cs`, `GroundClutterRing.cs`, `GroundVehicleRenderer.cs`, `TrainRenderer.cs`, `MultiplayerMain.OnlineTraffic.cs`):** Calling `SetInstanceTransform` even for `<= 512` instances triggers Godot Forward+ `_multimesh_make_local -> RD::buffer_get_data` (`12–15 ms` stall). Always bulk-upload via cached-RID `RenderingServer.MultimeshSetBuffer` + `RenderingServer.MultimeshSetVisibleInstances` (`MultiMeshBulkUpload.cs`), cap large forest layers (`count > 512 || cap >= 16384`) to `1/frame` (`st_forest_ms` max `15.05 → 0.51–1.45 ms`), and keep `GroundClutterRing` incremental (`GroundClutterCellCache` + `AirfieldSpatialIndex.IsOnAnyAirfieldHardSurface` + `IThreadPoolWorkItem` worker + per-cell `--globe` tangent basis + corner-height slope -> `p99 = 0.005–0.009 ms`, `max <= 0.50 ms` at full Spec 0135 `14,000` density; [ADR-0066](../adr/0066-online-multiplayer-smoothness-and-reconciliation.md) / [Spec 0136](../specs/0136-online-multiplayer-smoothness-and-reconciliation.md)).
+- **Online `BriefingRefresh` / hidden UI hygiene (Spec 0136):** Never call `Airfield.LoadCatalog().FilterForDate(...)` inside periodic 5 s `OnClientMissionBriefing` handlers (`2.95 MB` / `75 ms` main-thread stall per refresh); cache the filtered catalog by `MissionDate` and defer hidden `ReadyRoomPanel` tab rebuilds until `Open()`. `MultiplayerMain` supports `--pacing-trace` (`MultiplayerMain.FramePacing.cs`) for full CSV/report verification.
 - **London structure GPU budget (spec 0038 follow-ups):** At `3608×2030`, London structures add `+5.16 ms` `Ultra` (`Depth +2.59`, `Opaque +1.64`, `Shadows +0.89`; `1228` vs `564` draws) and `+2.81 ms` `High`; top buckets on `Ultra` are `Bridges` (`-2.13 ms`), instanced `Roof*` (`-1.13 ms`), and baked `Blocks_Q*` (`-1.03 ms`). Bridges never cast shadows (`shadows: false`, `12.1M → 6.43M` primitives) and 8 km block `Bridges` partition into 2×2 `BridgeQuadrants` (`Ultra gpu50` `16.03 → 15.10 ms`, `High` `7.14 → 6.51 ms`, PSNR `63.1 dB`). Moving `network_common.gdshaderinc` sRGB linearization to `vertex()` was noise (`+0.06 ms` `Ultra`) and reverted.
 - **Do not enable Godot's `separate` rendering thread (spec 0038 L5):** A/B tested on Godot 4.7.2 (`--render-thread separate`): Godot marks it experimental, `ViewportGetMeasuredRenderTime*` forces per-frame `RenderingServer` thread sync (`_Process` `0.41 → 17.50 ms` on storm Ultra VSync on), `VolumetricCloudsCompositorEffect` leaks RD RIDs at exit (`free_rid` must run on render thread), and p50/p99/max all regressed (`19.5 → 27.4 ms` clear Ultra max, `64.0 ms` hitch on High VSync on). Keep `Safe` (default).
 - **`flock … dotnet build` keeps the lock (spec 0038):** the Roslyn compiler server started by a build inherits the lock descriptor. Build and test with `--disable-build-servers`, and run the gate with `UseSharedCompilation=false MSBUILDDISABLENODEREUSE=1` when it must hold `/tmp/iron-skies-gpu.lock`.

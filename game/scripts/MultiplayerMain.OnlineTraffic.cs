@@ -26,10 +26,11 @@ public sealed partial class MultiplayerMain : Node3D
     private const int MaxOnlineAirProxies = 128;
     private const double OnlineTrafficLogIntervalSec = 5.0;
     private const double OnlineTrafficMaxExtrapolationSec = 1.5;
+    private const double OnlineTrafficGroundCacheHysteresisSq = 16.0; // >= 4 m horizontal move
 
     private struct OnlineTrafficProxy
     {
-        public bool Active, HasLastProgressDm, Dead, Derailed, HullBroken;
+        public bool Active, HasLastProgressDm, Dead, Derailed, HullBroken, HasCachedGroundZ;
         public ulong ActorId;
         public uint ActorId32, ArchetypeId, RouteId, LastProgressDm;
         public TrafficDomain Domain;
@@ -37,6 +38,7 @@ public sealed partial class MultiplayerMain : Node3D
         public byte Flags, CarCount;
         public ushort AliveMask, DamageSummary;
         public double EastM, NorthM, AltitudeM, AnchorEastM, AnchorNorthM, TargetEastM, TargetNorthM, TargetAltitudeM;
+        public double CachedGroundEastM, CachedGroundNorthM, CachedGroundZ;
         public double HeadingRad, SpeedMs, DepthM, AgeSinceDeltaS; // HeadingRad: compass azimuth (0=N, +pi/2=E)
         public float Fire01;
     }
@@ -60,6 +62,9 @@ public sealed partial class MultiplayerMain : Node3D
     private readonly List<MaritimeVesselSim> _mpOnlineVesselList = new(MaritimeVesselRenderer.MaxActiveVessels);
     private MultiMesh? _mpOnlineAirMultiMesh;
     private MultiMeshInstance3D? _mpOnlineAirNode;
+    private Rid _mpOnlineAirMmRid;
+    private readonly float[] _mpOnlineAirBuffer = new float[MaxOnlineAirProxies * MultiMeshBulkUpload.StrideTransformColor];
+    private int _mpOnlineAirLastVisible;
     private readonly string[] _mpTrainCarIdsScratch = new string[TrainConsist.MaxCars];
 
     private void EnsureOnlineTrafficPoolInitialized()
@@ -85,7 +90,11 @@ public sealed partial class MultiplayerMain : Node3D
         _mpVessels.Clear();
         _mpVesselLastPos.Clear();
         _mpLastEntitySeq = 0u;
-        if (_mpOnlineAirMultiMesh is not null) _mpOnlineAirMultiMesh.VisibleInstanceCount = 0;
+        if (_mpOnlineAirMultiMesh is not null)
+        {
+            MultiMeshBulkUpload.Commit(
+                _mpOnlineAirMmRid, _mpOnlineAirNode, _mpOnlineAirBuffer, 0, ref _mpOnlineAirLastVisible);
+        }
     }
 
     private void OnOnlineTrafficSpawnBatch(ReadOnlySpan<EntitySpawnEntry> entries)
@@ -115,6 +124,7 @@ public sealed partial class MultiplayerMain : Node3D
                 p.SpeedMs = speedMs;
                 p.AgeSinceDeltaS = 0.0;
                 p.HasLastProgressDm = false;
+                p.HasCachedGroundZ = false;
                 p.Dead = dead;
                 SnapDomainVisualAfterRespawn(ref p);
                 continue;
@@ -371,12 +381,15 @@ public sealed partial class MultiplayerMain : Node3D
             TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = true,
             Mesh = BuildLiaisonAirProxyMesh(), InstanceCount = MaxOnlineAirProxies, VisibleInstanceCount = 0,
         };
+        _mpOnlineAirMmRid = _mpOnlineAirMultiMesh.GetRid();
+        _mpOnlineAirLastVisible = 0;
         _mpOnlineAirNode = new MultiMeshInstance3D
         {
             Name = "OnlineAirTrafficProxies", TopLevel = true, GlobalTransform = Transform3D.Identity,
             Multimesh = _mpOnlineAirMultiMesh, MaterialOverride = mat,
             CustomAabb = new Aabb(new Vector3(-120_000f, -6_000f, -120_000f), new Vector3(240_000f, 32_000f, 240_000f)),
             GIMode = GeometryInstance3D.GIModeEnum.Disabled, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            Visible = false,
         };
         AddChild(_mpOnlineAirNode);
     }
@@ -396,7 +409,7 @@ public sealed partial class MultiplayerMain : Node3D
                 {
                     Span<int> edges = stackalloc int[1] { 0 };
                     int idx = _mpOnlineTrainSim.SpawnConsist(p.ActorId32, edges, _mpTrainCarIdsScratch.AsSpan(0, cars), 0.0, p.SpeedMs, _ground, seed: p.ActorId);
-                    if (idx >= 0) _mpOnlineTrainSim.GetConsist(idx).ActorId = p.ActorId;
+                    if (idx >= 0) _mpOnlineTrainSim.SetConsistActorId(idx, p.ActorId);
                 }
                 break;
             case TrafficDomain.Sea when _mpOnlineVesselList.Count < MaritimeVesselRenderer.MaxActiveVessels:
@@ -443,8 +456,8 @@ public sealed partial class MultiplayerMain : Node3D
             if (!p.Active) continue;
             switch (p.Domain)
             {
-                case TrafficDomain.Road: SyncRoadProxyToSim(in p); break;
-                case TrafficDomain.Rail: SyncTrainProxyToSim(in p, dt); break;
+                case TrafficDomain.Road: SyncRoadProxyToSim(ref p); break;
+                case TrafficDomain.Rail: SyncTrainProxyToSim(ref p, dt); break;
                 case TrafficDomain.Sea: SyncVesselProxyToSim(in p, windSpd, windDir, dt); break;
                 case TrafficDomain.Air when !p.Dead && _mpOnlineAirMultiMesh is not null && airWritten < MaxOnlineAirProxies:
                     WriteAirProxyInstance(in p, globe, globeAnchor, airWritten++);
@@ -457,17 +470,45 @@ public sealed partial class MultiplayerMain : Node3D
         if (_mpOnlineTrainRenderer is not null && _mpOnlineTrainSim is not null)
             _mpOnlineTrainRenderer.Sync(_mpOnlineTrainSim, _mpOnlineLwCatalogs!.Vehicles, _renderOrigin, camE, camN, (float)dt, 0.0);
         _mpOnlineVesselRenderer?.SyncVessels(_mpOnlineVesselList, interpAlpha: 1.0f, dtSec: (float)dt);
-        if (_mpOnlineAirMultiMesh is not null) _mpOnlineAirMultiMesh.VisibleInstanceCount = airWritten;
+        if (_mpOnlineAirMultiMesh is not null)
+        {
+            MultiMeshBulkUpload.Commit(
+                _mpOnlineAirMmRid, _mpOnlineAirNode, _mpOnlineAirBuffer, airWritten, ref _mpOnlineAirLastVisible);
+        }
     }
 
-    private void SyncRoadProxyToSim(in OnlineTrafficProxy p)
+    private double SampleCachedProxyGroundZ(ref OnlineTrafficProxy p, out bool refreshed)
+    {
+        if (_ground is null)
+        {
+            refreshed = false;
+            return p.AltitudeM;
+        }
+
+        double dx = p.EastM - p.CachedGroundEastM;
+        double dy = p.NorthM - p.CachedGroundNorthM;
+        if (p.HasCachedGroundZ && (dx * dx + dy * dy) < OnlineTrafficGroundCacheHysteresisSq)
+        {
+            refreshed = false;
+            return p.CachedGroundZ;
+        }
+
+        p.CachedGroundEastM = p.EastM;
+        p.CachedGroundNorthM = p.NorthM;
+        p.CachedGroundZ = _ground.HeightAt(p.EastM, p.NorthM);
+        p.HasCachedGroundZ = true;
+        refreshed = true;
+        return p.CachedGroundZ;
+    }
+
+    private void SyncRoadProxyToSim(ref OnlineTrafficProxy p)
     {
         if (_mpOnlineRoadSim is null) return;
         int idx = _mpOnlineRoadSim.FindVehicleIndex(p.ActorId);
         if (idx < 0) return;
 
         ref GroundVehicleInstance v = ref _mpOnlineRoadSim.GetVehicleRef(idx);
-        double groundZ = _ground is not null ? _ground.HeightAt(p.EastM, p.NorthM) : p.AltitudeM;
+        double groundZ = SampleCachedProxyGroundZ(ref p, out _);
         v.PrevWorldPosition = v.WorldPosition; v.PrevYawRad = v.YawRad; v.PrevPitchRad = v.PitchRad; v.PrevRollRad = v.RollRad;
         v.EastM = p.EastM; v.NorthM = p.NorthM; v.WorldPosition = new Vec3(p.EastM, p.NorthM, groundZ);
         v.YawRad = Math.PI * 0.5 - p.HeadingRad; v.PitchRad = 0.0; v.RollRad = 0.0;
@@ -478,7 +519,7 @@ public sealed partial class MultiplayerMain : Node3D
         else if (p.DamageSummary > 96) v.Damage.Stage = VehicleDamageStage.Immobilized;
     }
 
-    private void SyncTrainProxyToSim(in OnlineTrafficProxy p, double dt)
+    private void SyncTrainProxyToSim(ref OnlineTrafficProxy p, double dt)
     {
         if (_mpOnlineTrainSim is null) return;
         int ci = _mpOnlineTrainSim.FindConsistIndex(p.ActorId);
@@ -489,12 +530,15 @@ public sealed partial class MultiplayerMain : Node3D
         c.IsParked = c.SpeedMs < 0.25; c.HasDerailed = p.Derailed; c.StepPeriodSubTicks = 0;
         if (!c.IsParked) c.ChuffPhaseRad += dt * Math.Max(1.0, c.SpeedMs) * 0.9;
 
+        double leadGroundZ = SampleCachedProxyGroundZ(ref p, out bool refreshCarHeights);
         double fwdE = Math.Sin(p.HeadingRad), fwdN = Math.Cos(p.HeadingRad), yawRad = Math.PI * 0.5 - p.HeadingRad;
         for (int k = 0; k < c.CarCount; k++)
         {
             ref RailCarInstance car = ref c.Cars[k];
             double ce = p.EastM - fwdE * car.CenterOffsetBehindLeadM, cn = p.NorthM - fwdN * car.CenterOffsetBehindLeadM;
-            double cz = _ground is not null ? _ground.HeightAt(ce, cn) : p.AltitudeM;
+            double cz = refreshCarHeights || !double.IsFinite(car.WorldPosition.Z)
+                ? (_ground is not null ? _ground.HeightAt(ce, cn) : leadGroundZ)
+                : car.WorldPosition.Z;
             car.PrevWorldPosition = car.WorldPosition; car.PrevYawRad = car.YawRad; car.PrevPitchRad = car.PitchRad; car.PrevRollRad = car.RollRad;
             car.WorldPosition = new Vec3(ce, cn, cz); car.YawRad = yawRad; car.PitchRad = 0.0;
             car.RollRad = p.Derailed ? ((k & 1) == 0 ? 0.38 : -0.34) : 0.0;
@@ -552,8 +596,8 @@ public sealed partial class MultiplayerMain : Node3D
             TrafficFaction.Neutral => new Color(0.62f, 0.64f, 0.66f, 1.0f),
             _ => new Color(0.25f, 0.31f, 0.22f, 1.0f),
         };
-        _mpOnlineAirMultiMesh!.SetInstanceTransform(instanceIndex, new Transform3D(basis, pos));
-        _mpOnlineAirMultiMesh.SetInstanceColor(instanceIndex, tint);
+        var xf = new Transform3D(basis, pos);
+        MultiMeshBulkUpload.WriteTransformColor(_mpOnlineAirBuffer, instanceIndex, in xf, tint);
     }
 
     private void TriggerOnlineTrafficEventFx(
