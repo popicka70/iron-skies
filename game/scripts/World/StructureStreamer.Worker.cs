@@ -74,6 +74,14 @@ public sealed partial class StructureStreamer : Node3D
                     ArrayPool<byte>.Shared.Return(compressed);
                 }
             }
+            // Enrich excessive European residential flat roofs deterministically before roof sorting
+            // and buffer sizing (zero ISST v2 / .pck rebuilds; StructureObstacles stays untouched).
+            if (request.Kind == Kind.Cell && data.Records.Length > 0)
+            {
+                BuildingKitProfile cellKit = PaletteOf(request).Kit;
+                BuildingRoofEnricher.EnrichRecordRoofs(data.Records, in cellKit);
+            }
+
             // Group records by roof so each roof type fills one contiguous buffer.
             // Compared as bytes: Enum.CompareTo boxes on every comparison.
             Array.Sort(data.Records, static (a, b) => ((byte)a.Roof).CompareTo((byte)b.Roof));
@@ -102,16 +110,20 @@ public sealed partial class StructureStreamer : Node3D
             int[]? blockQuadCapacities = null;
             if (request.Kind == Kind.Cell)
             {
+                BuildingKitProfile bakedKit = PaletteOf(request).Kit;
                 int baked = 0;
                 foreach (StructureCell.Mesh mesh in data.Meshes)
                 {
+                    bool pitched = ExtrudedRoofBuilder.ShouldUsePitchedRoof(mesh, in bakedKit);
+                    int perEdge = pitched ? 6 : (mesh.Eave >= 3.5f ? 24 : 6);
                     foreach (int ring in mesh.RingSizes)
                     {
-                        // Walls (6) + pitched skirt/soffit or parapet walls (18).
-                        baked += ring * 24;
+                        baked += ring * perEdge;
                     }
 
-                    baked += mesh.Triangles.Length;
+                    // Medial-subdivision pitched roofs emit at most 6 sub-triangles per triangulation
+                    // triangle (3-way junction); exact upper bound avoids main-thread list regrowth.
+                    baked += pitched ? mesh.Triangles.Length * 6 : mesh.Triangles.Length;
                 }
 
                 vertices = RentVec3(baked);
@@ -338,6 +350,7 @@ public sealed partial class StructureStreamer : Node3D
             if (recordInWater is not null) ArrayPool<bool>.Shared.Return(recordInWater);
             if (meshInWater is not null) ArrayPool<bool>.Shared.Return(meshInWater);
             if (clusterInfo is not null) ArrayPool<RecordClusterInfo>.Shared.Return(clusterInfo);
+            if (furniture is not null) ReturnFurnitureList(furniture);
             if (groundMaskMips is not null) _groundMaskCache?.ReturnMipBuffer(groundMaskMips);
             return new Decoded { Request = request, Error = error.Message };
         }

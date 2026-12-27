@@ -518,6 +518,11 @@ public sealed partial class StructureStreamer : Node3D
     /// </summary>
     private void WarmUp()
     {
+        // Pre-warm main-thread extruded roof scratch buffers before CompactHeapForFlight()
+        // so the first async-streamed cell never allocates them in flight (--only alloc).
+        _ = GetExtrudedRoofScratch();
+        _ = GetExtrudedRoofWorkspace();
+
         const double east = 1500.0, north = 5900.0;
         _map.HeightAt(east, north);
         _map.HeightAt(east + 4.0, north - 3.0);
@@ -717,21 +722,21 @@ public sealed partial class StructureStreamer : Node3D
             MeshRelease.ReleaseOwnedGeometry(geometry.Instance);
         }
 
-        if (resident.FurnitureInstances is not { } furniture)
+        if (resident.FurnitureBatches is not { } furniture)
         {
             return;
         }
 
-        foreach (List<MultiMeshInstance3D>? instances in furniture)
+        for (int b = 0; b < furniture.Count; b++)
         {
-            if (instances is null)
+            MultiMeshInstance3D?[] instances = furniture[b].Instances;
+            for (int k = 0; k < instances.Length; k++)
             {
-                continue;
-            }
-
-            foreach (MultiMeshInstance3D instance in instances)
-            {
-                MeshRelease.ReleaseOwnedGeometry(instance);
+                if (instances[k] is { } instance)
+                {
+                    MeshRelease.ReleaseOwnedGeometry(instance);
+                    instances[k] = null;
+                }
             }
         }
     }

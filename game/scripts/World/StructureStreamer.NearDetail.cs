@@ -15,6 +15,7 @@ namespace IronSkies.Game.World;
 public sealed partial class StructureStreamer : Node3D
 {
     private const double NearDetailBaseRadius = 1600.0;
+    private const double NearDetailExitHysteresis = 200.0;
     private const float NearFurnitureFadeStart = 1200.0f;
     private const float NearFurnitureFadeEnd = 1600.0f;
 
@@ -60,6 +61,7 @@ public sealed partial class StructureStreamer : Node3D
     private int[] _nearKitTriangles = Array.Empty<int>();
     private ArrayMesh[] _furnitureKit = Array.Empty<ArrayMesh>();
     private int[] _furnitureKitTriangles = Array.Empty<int>();
+    private readonly BoundedPool<List<RoofFurniturePlacement>> _furnitureListPool = new(8);
 
     [ThreadStatic]
     private static TerraceClusterWorkspace? t_clusterWorkspace;
@@ -67,8 +69,14 @@ public sealed partial class StructureStreamer : Node3D
     [ThreadStatic]
     private static List<ExtrudedRoofBuilder.RoofVertex>? t_extrudedRoofScratch;
 
+    [ThreadStatic]
+    private static ExtrudedRoofWorkspace? t_extrudedRoofWorkspace;
+
     private static List<ExtrudedRoofBuilder.RoofVertex> GetExtrudedRoofScratch() =>
-        t_extrudedRoofScratch ??= new List<ExtrudedRoofBuilder.RoofVertex>(512);
+        t_extrudedRoofScratch ??= new List<ExtrudedRoofBuilder.RoofVertex>(4096);
+
+    private static ExtrudedRoofWorkspace GetExtrudedRoofWorkspace() =>
+        t_extrudedRoofWorkspace ??= new ExtrudedRoofWorkspace();
 
     private double EffectiveNearDetailRadius =>
         _qualityDetailScale <= 0.55 || GpuBudgetDiagnostics.NoNearDetail ? 0.0
@@ -150,11 +158,31 @@ public sealed partial class StructureStreamer : Node3D
             new Vector4(kit.AtticWindowChance, kit.GlassReflectivity, kit.EaveOverhangM, 0.0f));
     }
 
+    private List<RoofFurniturePlacement> RentFurnitureList(int capacity)
+    {
+        if (_furnitureListPool.TryRent(out List<RoofFurniturePlacement>? list) && list is not null)
+        {
+            if (list.Capacity < capacity)
+            {
+                list.Capacity = capacity;
+            }
+            return list;
+        }
+
+        return new List<RoofFurniturePlacement>(capacity);
+    }
+
+    private void ReturnFurnitureList(List<RoofFurniturePlacement> list)
+    {
+        list.Clear();
+        _furnitureListPool.Return(list);
+    }
+
     /// <summary>
     /// Runs on the background worker thread for 2 km cells: clusters multi-part siblings and
     /// terrace rows, and plans metric L0a rooftop furniture placements in parent-record order.
     /// </summary>
-    private static void PlanCellNearDetailOnWorker(
+    private void PlanCellNearDetailOnWorker(
         StructureCell.Data data,
         PaletteSet palette,
         bool[]? recordInWater,
@@ -185,7 +213,7 @@ public sealed partial class StructureStreamer : Node3D
             clusterInfo = null;
         }
 
-        furniture = new List<RoofFurniturePlacement>(Math.Min(n * 2 + m, 16_384));
+        furniture = RentFurnitureList(Math.Min(n * 2 + m, 16_384));
         furnitureCounts = new int[BuildingRoofFurniturePlanner.KindCount];
         for (int i = 0; i < n; i++)
         {
@@ -310,6 +338,41 @@ public sealed partial class StructureStreamer : Node3D
         }
     }
 
+    private MultiMeshInstance3D CreateFurnitureLayerInstance(
+        Node3D parentNode,
+        int kind,
+        int count,
+        float[] buffer,
+        PaletteSet palette,
+        Vector4 furnFade,
+        float furnRangeEnd)
+    {
+        var multiMesh = new MultiMesh
+        {
+            TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
+            UseColors = true,
+            UseCustomData = true,
+            Mesh = _furnitureKit[kind],
+        };
+        multiMesh.InstanceCount = count;
+        multiMesh.Buffer = buffer;
+        var instance = new MultiMeshInstance3D
+        {
+            Name = FurnitureNodeNames[kind],
+            Layers = VisualLayer,
+            Multimesh = multiMesh,
+            MaterialOverride = palette.FurnitureMaterial,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            GIMode = GeometryInstance3D.GIModeEnum.Disabled,
+            VisibilityRangeEnd = furnRangeEnd,
+            VisibilityRangeEndMargin = 120.0f,
+            Visible = true,
+        };
+        instance.SetInstanceShaderParameter("fade", furnFade);
+        parentNode.AddChild(instance);
+        return instance;
+    }
+
     private void QueueFurnitureCommits(
         Job job,
         Node3D node,
@@ -321,7 +384,10 @@ public sealed partial class StructureStreamer : Node3D
         float agl,
         bool startNear)
     {
-        if (job.FurnitureBuffers is null || job.FurnitureFilled is null || _furnitureKit.Length == 0)
+        // Only materialize GPU MultiMeshInstance3D layers when the cell starts inside L0a near
+        // range (<= 1.6 km). Distant cells retain only CPU buffers and materialize lazily on entry,
+        // keeping resident structGeoms and structTris tightly bounded.
+        if (!startNear || job.FurnitureBuffers is null || job.FurnitureFilled is null || _furnitureKit.Length == 0)
         {
             return;
         }
@@ -341,34 +407,13 @@ public sealed partial class StructureStreamer : Node3D
 
             job.CommitSteps!.Add(() =>
             {
-                var multiMesh = new MultiMesh
-                {
-                    TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
-                    UseColors = true,
-                    UseCustomData = true,
-                    Mesh = _furnitureKit[kind],
-                };
-                multiMesh.InstanceCount = count;
-                multiMesh.Buffer = job.FurnitureBuffers[kind]!;
-                var instance = new MultiMeshInstance3D
-                {
-                    Name = FurnitureNodeNames[kind],
-                    Layers = VisualLayer,
-                    Multimesh = multiMesh,
-                    MaterialOverride = palette.FurnitureMaterial,
-                    CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-                    GIMode = GeometryInstance3D.GIModeEnum.Disabled,
-                    VisibilityRangeEnd = furnRangeEnd,
-                    VisibilityRangeEndMargin = 120.0f,
-                    Visible = startNear,
-                };
-                instance.SetInstanceShaderParameter("fade", furnFade);
-                node.AddChild(instance);
+                MultiMeshInstance3D instance = CreateFurnitureLayerInstance(
+                    node, kind, count, job.FurnitureBuffers[kind]!, palette, furnFade, furnRangeEnd);
                 job.FurnitureInstances![kind] = instance;
                 job.Instances += count;
                 job.GeometryInstances++;
                 job.TrianglesInstanced += (long)count * _furnitureKitTriangles[kind];
-                job.Bytes += job.FurnitureBuffers[kind]!.Length * sizeof(float);
+                job.Bytes += (long)job.FurnitureBuffers[kind]!.Length * sizeof(float);
             });
         }
     }
@@ -385,8 +430,8 @@ public sealed partial class StructureStreamer : Node3D
     }
 
     /// <summary>
-    /// Swaps 2 km cells between the detailed L0a near kit (+ rooftop furniture) inside 1.6 km
-    /// and the lightweight L0b/L1 simple kit beyond 1.6 km without reallocating buffers.
+    /// Swaps 2 km cells between the detailed L0a near kit (+ lazily materialized rooftop furniture)
+    /// inside 1.6 km and the lightweight L0b/L1 simple kit beyond 1.8 km without reallocating CPU buffers.
     /// </summary>
     private void UpdateNearDetail()
     {
@@ -410,7 +455,9 @@ public sealed partial class StructureStreamer : Node3D
             (int cx, int cy) = (
                 (int)Math.Floor(resident.Centre.X / _cellSize),
                 (int)Math.Floor(resident.Centre.Y / _cellSize));
-            bool wantNear = radius > 1.0 && RectDistance(cx, cy, _cellSize) <= radius;
+            double dist = RectDistance(cx, cy, _cellSize);
+            double threshold = resident.NearDetailActive ? radius + NearDetailExitHysteresis : radius;
+            bool wantNear = radius > 1.0 && dist <= threshold;
             if (wantNear == resident.NearDetailActive)
             {
                 continue;
@@ -431,39 +478,82 @@ public sealed partial class StructureStreamer : Node3D
                 if (roofLists[r] is { } list)
                 {
                     ArrayMesh targetMesh = wantNear ? _nearKit[r] : _kit[r];
+                    int targetTris = wantNear ? _nearKitTriangles[r] : _kitTriangles[r];
+                    int otherTris = wantNear ? _kitTriangles[r] : _nearKitTriangles[r];
+                    int triDelta = targetTris - otherTris;
                     for (int i = 0; i < list.Count; i++)
                     {
                         MultiMeshInstance3D mmi = list[i];
                         if (GodotObject.IsInstanceValid(mmi) && mmi.Multimesh is { } mm && !ReferenceEquals(mm.Mesh, targetMesh))
                         {
                             mm.Mesh = targetMesh;
+                            long d = (long)mm.InstanceCount * triDelta;
+                            resident.TrianglesInstanced += d;
+                            ResidentTrianglesInstanced += d;
                         }
                     }
                 }
             }
         }
 
-        if (resident.FurnitureInstances is { } furnLists)
+        if (resident.FurnitureBatches is not { } batches || _furnitureKit.Length == 0)
         {
-            for (int k = 0; k < furnLists.Length; k++)
-            {
-                if (furnLists[k] is { } list)
-                {
-                    for (int i = 0; i < list.Count; i++)
-                    {
-                        MultiMeshInstance3D mmi = list[i];
-                        if (!GodotObject.IsInstanceValid(mmi))
-                        {
-                            continue;
-                        }
+            return;
+        }
 
-                        mmi.Visible = wantNear;
-                        if (wantNear)
-                        {
-                            mmi.VisibilityRangeEnd = furnRangeEnd;
-                            mmi.SetInstanceShaderParameter("fade", furnFade);
-                        }
+        for (int b = 0; b < batches.Count; b++)
+        {
+            ResidentFurnitureBatch fb = batches[b];
+            for (int k = 0; k < BuildingRoofFurniturePlanner.KindCount; k++)
+            {
+                int count = fb.Counts[k];
+                float[]? buf = fb.Buffers[k];
+                if (count == 0 || buf is null)
+                {
+                    continue;
+                }
+
+                MultiMeshInstance3D? inst = fb.Instances[k];
+                if (wantNear)
+                {
+                    if (inst is null || !GodotObject.IsInstanceValid(inst))
+                    {
+                        fb.Instances[k] = CreateFurnitureLayerInstance(
+                            resident.Node, k, count, buf, fb.Palette, furnFade, furnRangeEnd);
+                        long tris = (long)count * _furnitureKitTriangles[k];
+                        long bytes = (long)buf.Length * sizeof(float);
+                        resident.Instances += count;
+                        ResidentInstances += count;
+                        resident.GeometryInstances++;
+                        ResidentGeometryInstances++;
+                        resident.TrianglesInstanced += tris;
+                        ResidentTrianglesInstanced += tris;
+                        resident.Bytes += bytes;
                     }
+                    else
+                    {
+                        inst.Visible = true;
+                        inst.VisibilityRangeEnd = furnRangeEnd;
+                        inst.SetInstanceShaderParameter("fade", furnFade);
+                    }
+                }
+                else if (inst is not null)
+                {
+                    if (GodotObject.IsInstanceValid(inst))
+                    {
+                        MeshRelease.ReleaseOwnedGeometry(inst);
+                        inst.QueueFree();
+                    }
+                    fb.Instances[k] = null;
+                    long tris = (long)count * _furnitureKitTriangles[k];
+                    long bytes = (long)buf.Length * sizeof(float);
+                    resident.Instances -= count;
+                    ResidentInstances -= count;
+                    resident.GeometryInstances--;
+                    ResidentGeometryInstances--;
+                    resident.TrianglesInstanced -= tris;
+                    ResidentTrianglesInstanced -= tris;
+                    resident.Bytes -= bytes;
                 }
             }
         }
@@ -471,26 +561,21 @@ public sealed partial class StructureStreamer : Node3D
 
     /// <summary>
     /// Hides any L0a rooftop furniture belonging to a destroyed building record (ADR-0043).
+    /// Always clears the CPU buffer even when the cell is currently outside 1.6 km so lazy
+    /// re-materialization never resurrects chimneys/dormers on destroyed buildings.
     /// </summary>
     private static void HideFurnitureForDestroyedRecord(CellGeometryBatch batch, int recordIndex)
     {
-        if (batch.FurnitureInstances is null || batch.FurnitureBuffers is null || batch.FurnitureParentRecords is null)
+        if (batch.FurnitureBuffers is null || batch.FurnitureParentRecords is null)
         {
             return;
         }
 
         for (int k = 0; k < BuildingRoofFurniturePlanner.KindCount; k++)
         {
-            MultiMeshInstance3D? inst = batch.FurnitureInstances[k];
             float[]? buf = batch.FurnitureBuffers[k];
             int[]? parents = batch.FurnitureParentRecords[k];
-            if (inst is null || buf is null || parents is null || !GodotObject.IsInstanceValid(inst))
-            {
-                continue;
-            }
-
-            MultiMesh? mm = inst.Multimesh;
-            if (mm is null)
+            if (buf is null || parents is null)
             {
                 continue;
             }
@@ -521,6 +606,8 @@ public sealed partial class StructureStreamer : Node3D
                 continue;
             }
 
+            MultiMeshInstance3D? inst = batch.FurnitureInstances?[k];
+            MultiMesh? mm = inst is not null && GodotObject.IsInstanceValid(inst) ? inst.Multimesh : null;
             for (int slot = found; slot < parents.Length && parents[slot] == recordIndex; slot++)
             {
                 int o = slot * FloatsPerInstance;
@@ -528,7 +615,7 @@ public sealed partial class StructureStreamer : Node3D
                 {
                     Array.Clear(buf, o, 12);
                 }
-                mm.SetInstanceTransform(slot, ZeroTransform);
+                mm?.SetInstanceTransform(slot, ZeroTransform);
             }
         }
     }

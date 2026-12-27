@@ -561,6 +561,7 @@ public sealed partial class StructureStreamer : Node3D
                 Kind = request.Kind,
                 Centre = new Vector2((float)centreEast, (float)centreNorth),
                 BridgeIds = job.BridgeIds,
+                NearDetailActive = !block && job.StartedNear,
             };
             _resident[job.Key] = resident;
             _buildNodes.Remove(job.Key);
@@ -642,18 +643,17 @@ public sealed partial class StructureStreamer : Node3D
                     }
                 }
             }
-            if (job.FurnitureInstances is { } cellFurn)
+            if (job.FurnitureBuffers is not null && job.FurnitureFilled is not null && job.FurnitureInstances is not null)
             {
-                resident.FurnitureInstances ??= new List<MultiMeshInstance3D>?[BuildingRoofFurniturePlanner.KindCount];
-                for (int k = 0; k < BuildingRoofFurniturePlanner.KindCount; k++)
+                resident.FurnitureBatches ??= new List<ResidentFurnitureBatch>(1);
+                resident.FurnitureBatches.Add(new ResidentFurnitureBatch
                 {
-                    if (cellFurn[k] is { } inst)
-                    {
-                        (resident.FurnitureInstances[k] ??= new List<MultiMeshInstance3D>(1)).Add(inst);
-                    }
-                }
+                    Palette = PaletteOf(request),
+                    Buffers = job.FurnitureBuffers,
+                    Counts = job.FurnitureFilled,
+                    Instances = job.FurnitureInstances,
+                });
             }
-            resident.NearDetailActive = IsCellInNearDetailRange(request.X, request.Y);
 
             _groundMaskCache?.Plans.AddCell(request.X, request.Y, job.Decoded.Data);
             if (job.Decoded.GroundMaskMips is { } gmMips)
@@ -743,7 +743,15 @@ public sealed partial class StructureStreamer : Node3D
             }
 
             UpdateShadows();
-            UpdateNearDetail();
+            bool wantNearNow = IsCellInNearDetailRange(request.X, request.Y);
+            if (wantNearNow != resident.NearDetailActive || wantNearNow != job.StartedNear)
+            {
+                resident.NearDetailActive = wantNearNow;
+                Vector4 furnFade = CurrentFurnitureFade();
+                float furnRangeEnd = StructureStreamingMath.ComputeVisibilityRangeEnd(
+                    (float)Math.Max(EffectiveNearDetailRadius, 400.0), (float)_cellSize, _currentAgl);
+                ApplyResidentNearDetail(resident, wantNearNow, furnFade, furnRangeEnd);
+            }
         }
         else if (job.BlockMeshInstances is not null && job.BlockTowers is not null)
         {
@@ -922,7 +930,7 @@ public sealed partial class StructureStreamer : Node3D
         (cap <= SmallScratchPoolThreshold ? _smallNetMeshPool : _largeNetMeshPool).Return(mesh);
     }
 
-    private static void ReturnDecodedWaterArrays(Decoded decoded)
+    private void ReturnDecodedWaterArrays(Decoded decoded)
     {
         if (decoded.RecordInWater is { } rw)
         {
@@ -942,7 +950,11 @@ public sealed partial class StructureStreamer : Node3D
             ArrayPool<RecordClusterInfo>.Shared.Return(ci);
         }
 
-        decoded.Furniture = null;
+        if (decoded.Furniture is { } furn)
+        {
+            decoded.Furniture = null;
+            ReturnFurnitureList(furn);
+        }
     }
 
     private void ReturnDecodedBuffers(Decoded decoded)

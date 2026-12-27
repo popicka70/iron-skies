@@ -117,7 +117,6 @@ public sealed partial class StructureStreamer : Node3D
     private byte[]? _zeroVertexBytes;
     private byte[]? _zeroAttributeBytes;
     private long _pooledBufferBytes;
-    private static readonly int[] FlatRoofColours = { 0, 1, 5 };
 
     private static readonly JsonSerializerOptions Options = new()
     {
@@ -610,6 +609,7 @@ public sealed partial class StructureStreamer : Node3D
         _largeColorPool.Clear();
         _smallNetMeshPool.Clear();
         _largeNetMeshPool.Clear();
+        _furnitureListPool.Clear();
     }
 
     public void SetQualityDetailScale(double detailScale, bool allowShadows)

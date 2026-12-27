@@ -47,7 +47,7 @@ public static partial class StructureKit
 
         public Vector3 Preview => new(
             (Inset > 0.0f ? MathF.Sign(X) * MathF.Max(MathF.Abs(X) - Inset * 0.25f, 0.0f) : X) + MetricOut * 0.03f,
-            Y + (IsRoof ? Rise * 0.5f : 0.0f) + MetricUp * 0.05f,
+            Y + (Rise > 0.0f ? Rise * 0.5f : 0.0f) + MetricUp * 0.05f,
             Z + MetricOut * 0.03f);
     }
 
@@ -135,7 +135,9 @@ public static partial class StructureKit
             _vertices.Add(new Vector3(v.X, v.Y, v.Z));
             _normals.Add(normal);
             _uv.Add(new Vector2(v.MetricOut, v.MetricUp));
-            _uv2.Add(new Vector2(v.Inset, v.IsRoof ? MathF.Max(v.Rise, 1e-4f) : 0.0f));
+            // Preserve non-zero Rise on flush gable/shed wall apex vertices so vertex() lifts
+            // them to the ridge height while fragment() still classifies vertical faces as walls.
+            _uv2.Add(new Vector2(v.Inset, v.Rise > 0.0f ? v.Rise : (v.IsRoof ? 1e-4f : 0.0f)));
         }
 
         public ArrayMesh Commit() => CommitIndexed(_vertices, _normals, _uv, _uv2);
@@ -293,11 +295,11 @@ public static partial class StructureKit
             AddEaveFasciaAndSoffit(b, aTop, bTop, aBot, bBot, wa, wb);
             AddEaveFasciaAndSoffit(b, cTop, dTop, cBot, dBot, wc, wd);
 
-            // Thick gable bargeboard verge underside closing the gable overhang.
-            b.Quad(wA, aTop, r1, r1Wall, new Vector3(-0.35f, 1.2f, -0.25f));
-            b.Quad(wD, dTop, r1, r1Wall, new Vector3(-0.35f, 1.2f, 0.25f));
-            b.Quad(wB, bTop, r2, r2Wall, new Vector3(0.35f, 1.2f, -0.25f));
-            b.Quad(wC, cTop, r2, r2Wall, new Vector3(0.35f, 1.2f, 0.25f));
+            // Thick gable bargeboard verge underside closing the gable overhang (normals face down/out).
+            b.Quad(wA, aTop, r1, r1Wall, new Vector3(-0.30f, 1.65f, -0.35f));
+            b.Quad(wD, dTop, r1, r1Wall, new Vector3(-0.30f, 1.65f, 0.35f));
+            b.Quad(wB, bTop, r2, r2Wall, new Vector3(0.30f, 1.65f, -0.35f));
+            b.Quad(wC, cTop, r2, r2Wall, new Vector3(0.30f, 1.65f, 0.35f));
         }
     }
 
@@ -421,13 +423,9 @@ public static partial class StructureKit
     private static ArrayMesh BuildChimneyMesh()
     {
         var b = new NearBuilder();
-        // Brick/stone shaft
-        b.AddBox(-0.46f, 0.0f, -0.46f, 0.46f, 0.78f, 0.46f);
-        // Corbelled stone/brick crown cap
-        b.AddBox(-0.55f, 0.78f, -0.55f, 0.55f, 0.88f, 0.55f, topIsRoof: true);
-        // Twin chimney pots (read as crisp dark-capped silhouette at 150-500 m)
-        b.AddBox(-0.32f, 0.88f, -0.18f, -0.06f, 1.00f, 0.18f, topIsRoof: true);
-        b.AddBox(0.06f, 0.88f, -0.18f, 0.32f, 1.00f, 0.18f, topIsRoof: true);
+        // Brick/stone shaft + overhanging dark-capped corbelled crown (20 tris; clean at 100-600 m AGL).
+        b.AddBox(-0.45f, 0.0f, -0.45f, 0.45f, 0.80f, 0.45f);
+        b.AddBox(-0.56f, 0.80f, -0.56f, 0.56f, 1.00f, 0.56f, topIsRoof: true);
         return b.Commit();
     }
 
