@@ -69,6 +69,25 @@ class ScanTests(unittest.TestCase):
         self.assertEqual([(c.argv[0], c.in_wait_loop) for c in cmds if c.remote],
                          [("pgrep", True), ("sleep", True), ("echo", False)])
 
+    def test_a_substitution_has_the_loop_context_of_its_own_command(self) -> None:
+        for line, waits in (
+            ('while [ -n "$(ps)" ]; do sleep 5; done', True),
+            ("until test 0 = `ps`; do sleep 5; done", True),
+            ("while true; do N=$(ps); sleep 5; done", True),
+            ("while true; do for p in $(ps); do echo; done; sleep 5; done", True),
+            ("while true; do echo $(echo $(ps)); done", True),
+            ("for p in $(ps); do echo $p; done", False),
+            ("while sleep 5; do break; done; N=$(ps)", False),
+            ('while read -r x; do echo; done <<< "$(ps)"', False),
+            ("cat <<'EOF'\nmethods while idle\nEOF\nN=$(ps)", False),
+            ('echo "wait while idle" $(ps)', False),
+        ):
+            self.assertEqual([c.in_wait_loop for c in scan(line) if c.argv[0] == "ps"], [waits], line)
+
+    def test_command_v_looks_up_and_does_not_run(self) -> None:
+        self.assertEqual([c.argv[0] for c in scan("command -v godot; command -pv godot; command -V godot")], ["command"] * 3)
+        self.assertEqual([c.argv[0] for c in scan("command godot; command -p godot")], ["godot"] * 2)
+
     def test_a_heredoc_in_a_substitution_does_not_hide_the_next_command(self) -> None:
         for start, end in (("<<'EOF'", "EOF"), ("<<EOF", "EOF"), ('<<-"EOF"', "\tEOF")):
             for body in ("Blender's Python", 'a 5" gun', "1) one", ":-(", "it's (\n\nEOF2"):
