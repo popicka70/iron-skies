@@ -61,9 +61,6 @@ FALLBACK = np.array([0.0, 0.61, -0.13])  # the plain panel of --legacy-cockpit, 
 # The posts of the windscreen, foot and top (starboard, base mesh). They are layers of unequal division: only a straight
 # move keeps one from cutting through the other.
 POST = np.array([[0.175, 1.44, 0.578], [0.200, 1.075, 0.782]])
-# The rail under the side pane ended 4 cm ahead of the foot of the bow and left a slit of 12 mm into the cockpit. Its last
-# section (between these y and z, base mesh) goes on in the direction of the rail until it stands inside that foot.
-RAIL_END, RAIL_ON = np.array([[1.06, 0.40], [1.09, 0.47]]), np.array([0.004, -0.042, 0.0155])
 # The top of the body keeps its section: no change of width in the upper CROWN, all of it SHOULDER below that. Near the crown
 # the wall is almost level, so 1 mm of height is 1 cm of width there and the measured width is noise.
 CROWN, SHOULDER = 0.03, 0.12
@@ -80,9 +77,6 @@ HOOD_SIDE = (-0.70, 0.76)  # between its tail piece and its bow
 BOW_LEAN = 0.066           # dy/dz of the bow at the sill: what slides up on it stays on it
 GLASS_TUCK = 0.008         # in the base mesh there is a slit of 3 mm between the glass and the skirt
 SKIRT_END = (-0.86, 0.08)  # the tail piece of the hood is all metal
-
-MAST_FOOT, MAST_TIP = np.array([-1.0, 0.47]), np.array([-1.235, 0.902])
-MAST_FOOT_NEW, MAST_TIP_NEW = np.array([-2.05, 0.340]), np.array([-2.06, 0.870])
 
 
 def curve(knots, smooth: float = SMOOTH_M) -> np.ndarray:
@@ -264,12 +258,6 @@ class Shape:
         return out
 
     @staticmethod
-    def rail(p: np.ndarray) -> np.ndarray:
-        """Windscreen frame of the base mesh with the rail under the side pane made long enough."""
-        end = ((p[:, 1:] > RAIL_END[0]) & (p[:, 1:] < RAIL_END[1])).all(1) & (np.abs(p[:, 0]) > 0.3)
-        return p + end[:, None] * RAIL_ON * np.stack([np.sign(p[:, 0]), np.ones(len(p)), np.ones(len(p))], -1)
-
-    @staticmethod
     def edges(frame: np.ndarray, glass: np.ndarray) -> list:
         """Lower edge of the hood frame and of its glass, as lines on the grid."""
         out = []
@@ -331,16 +319,6 @@ class Shape:
             root = np.clip(x / 0.05, 0.0, 1.0) * (1.0 - ease((x - 0.20) / 0.30))
             out[:, 0] += np.sign(p[:, 0]) * root * extra_width(p[:, 1], p[:, 2], out[:, 2])
         return out
-
-    @staticmethod
-    def mast(p: np.ndarray) -> np.ndarray:
-        """The aerial mast stands upright behind the hood, not slanted at its end (D, P)."""
-        old, new = MAST_TIP - MAST_FOOT, MAST_TIP_NEW - MAST_FOOT_NEW
-        q = p[:, 1:] - MAST_FOOT
-        along = q @ old / (old @ old)
-        side = (q[:, 0] * -old[1] + q[:, 1] * old[0]) / np.hypot(*old)
-        across = np.array([-new[1], new[0]]) / np.hypot(*new)
-        return np.c_[p[:, 0], MAST_FOOT_NEW + along[:, None] * new + side[:, None] * across]
 
 
 def half_width(skin: np.ndarray):
@@ -440,9 +418,9 @@ def painted_uv(obj, loops: np.ndarray, seen: set) -> tuple[np.ndarray, np.ndarra
     me.uv_layers.active.data.foreach_get("uv", uv)
     uv = uv.reshape(-1, 2)[loops]
     airframe = {i for i, m in enumerate(me.materials) if m and m.name == "airframe"}
-    own = np.zeros(len(loops), bool)
+    own, twin = np.zeros(len(loops), bool), me.attributes.get("twin")  # the mark of p51d_lower_body.refine
     for k, t in enumerate(me.loop_triangles):
-        if t.material_index not in airframe:
+        if t.material_index not in airframe or (twin and twin.data[t.polygon_index].value):
             continue
         key = tuple(sorted(map(tuple, np.round(uv[k], 5).tolist())))
         if key not in seen:
@@ -532,10 +510,13 @@ def move_scene(spec: dict) -> dict:
     import bpy
 
     import build_p51d
+    import p51d_lower_body as low
 
     objects = bpy.data.objects
     exterior = bpy.data.collections["EXTERIOR"]
     print(f"[shape] {rejoin_skirt(objects['CanopyHoodFrame'], objects['CanopyHoodGlass'])} faces of the skirt go back to the hood frame")
+    for name in ("FuselageCenter", "FuselageRear"):
+        print(f"[lower] {low.refine(objects[name])} more faces in {name}")
     painted = [o for o in objects if o.type == "MESH" and any(s.material and s.material.name == "airframe" for s in o.material_slots)]
     hull = []
     for name in (*SKIN, "ExteriorStatic"):
@@ -553,11 +534,21 @@ def move_scene(spec: dict) -> dict:
         return shape.tail(p, wider)
 
     def static(p):
-        return np.where(p[:, 1:2] < -2.5, tail(p), shape.skin(p))
+        return np.where(p[:, 1:2] < -2.5, tail(p), shape.skin(p)) + low.lower(p)
 
-    def hardware(p):
-        mast = (np.abs(p[:, 0]) < 0.1) & (p[:, 1] > -1.4) & (p[:, 1] < -0.8) & (p[:, 2] > 0.35)
-        return np.where(mast[:, None], shape.mast(p), p)
+    def body(p):
+        return shape.skin(p) + low.lower(p)
+
+    # Widths of the skin under the side pane and of the pane, each without the other: they stand 1 cm apart.
+    def part_width(names, fn, valid):
+        tri = np.concatenate([hull[SKIN.index(n)] for n in names])
+        return Width(fn(tri.reshape(-1, 3)).reshape(-1, 3, 3), valid, y=(0.80, 1.45), z=(0.05, 0.62))
+
+    def edge(y):
+        return np.interp(y, *low.PANE[:-1].T, right=0.50)
+
+    cowl_width = part_width(("FuselageFront", "FuselageCenter"), body, lambda y, z: z < edge(y) - 0.012)
+    pane_width = part_width(("Canopy",), shape.skin, lambda y, z: (z > edge(y) + 0.005) & (y > 0.92) & (y < 1.28))
 
     before, seen = {}, set()
     for o in painted:
@@ -565,11 +556,13 @@ def move_scene(spec: dict) -> dict:
         uv, own = painted_uv(o, loops, seen)
         before[o.name] = uv[own], world(o)[verts[own]], corner_normals(o.data)[loops[own]]
         o["twin_free"] = own.tolist()
-    moves = {**{n: shape.skin for n in SKIN}, "ExteriorStatic": static, "ExteriorHardware": hardware,
-             "ElevatorL": tail, "ElevatorR": tail}
+    moves = {**{n: shape.skin for n in SKIN}, "ExteriorStatic": static, "ExteriorHardware": lambda p: p + low.lower(p),
+             "FuselageRear": body, "ElevatorL": tail, "ElevatorR": tail}
+    for name in ("FuselageFront", "FuselageCenter"):
+        moves[name] = lambda p: low.pane(body(p), cowl_width)
+    moves["Canopy"] = lambda p: low.pane(shape.skin(p), pane_width)
     shape.set_hood(*(hull[SKIN.index(n)] for n in ("CanopyHoodFrame", "CanopyHoodGlass")))
-    moves["WindscreenFrame"] = lambda p: shape.skin(shape.rail(p))
-    moves["CanopyHoodFrame"] = lambda p: shape.skirt(shape.hood_skin(p))
+    moves["CanopyHoodFrame"] = lambda p: low.skirt_foot(shape.skirt(shape.hood_skin(p)))
     moves["CanopyHoodGlass"] = lambda p: shape.skirt(shape.hood_skin(p), GLASS_TUCK)
     for name, fn in moves.items():
         move(objects[name], fn)
@@ -601,6 +594,7 @@ def bake_shadows(path: Path) -> None:
     import bpy
     from aircraft_common import collection_objects
     from aircraft_paint import bake_atlas_ao, textured_objects
+    from p51d_lower_body import uv_key
 
     exterior = bpy.data.collections["EXTERIOR"]
     painted = textured_objects(collection_objects(exterior), "airframe")
@@ -611,12 +605,13 @@ def bake_shadows(path: Path) -> None:
         exterior.objects.link(c)
         bm = bmesh.new()
         bm.from_mesh(c.data)
-        lay, drop = bm.loops.layers.uv.active, []
+        lay, marked, drop = bm.loops.layers.uv.active, bm.faces.layers.int.get("twin"), []
         for f in bm.faces:
-            key = tuple(sorted((round(lp[lay].uv.x, 5), round(lp[lay].uv.y, 5)) for lp in f.loops))
-            if key in seen and c.data.materials[f.material_index].name == "airframe":
+            key = uv_key(f, lay)
+            if f[marked] if marked else (key in seen and c.data.materials[f.material_index].name == "airframe"):
                 drop.append(f)
             seen.add(key)
+        print(f"[shape] shadows: {c.name} without {len(drop)} reversed twins")
         bmesh.ops.delete(bm, geom=drop, context="FACES")
         bm.to_mesh(c.data)
         bm.free()
@@ -629,12 +624,16 @@ def bake_shadows(path: Path) -> None:
         o.hide_render = state
     for c in copies:
         bpy.data.objects.remove(c, do_unlink=True)
+    for o in painted:
+        if mark := o.data.attributes.get("twin"):
+            o.data.attributes.remove(mark)
 
 
 def main(base: str) -> None:
     import bpy
 
     sys.path[:0] = [str(ROOT / "tools"), str(ROOT / "tools/blender")]
+    import p51d_lower_body as low
     from skin_closure import close_skin
 
     if not (BUFFERS / "pos.npy").exists():
@@ -651,7 +650,11 @@ def main(base: str) -> None:
     spec = tomllib.loads((ROOT / f"art/aircraft/{ID}/side_profile.toml").read_text())
     WORK.mkdir(parents=True, exist_ok=True)
     np.savez(WORK / "moved.npz", **move_scene(spec))
+    mats = {m.name: m for m in bpy.data.materials}
+    low.add_rail()
+    low.add_metal(mats)
     bake_shadows(WORK / "ao_raw.png")
+    low.add_painted(mats)
     here = str(Path(__file__).resolve())
     subprocess.run(["python3", here, "--buffers", str(WORK)], check=True)
     subprocess.run(["python3", str(ROOT / "tools/blender/build_p51d_skin.py"), str(WORK), str(textures)], check=True)
@@ -663,7 +666,7 @@ def main(base: str) -> None:
             img.filepath = bpy.path.relpath(str(path))
             img.reload()
             img.pack()
-    bpy.context.scene[DONE] = "spec 0140"
+    bpy.context.scene[DONE] = "specs 0140 and 0141"
     close_skin()
     bpy.ops.wm.save_as_mainfile(filepath=str(blend))
     print(f"[shape] wrote {blend}")
