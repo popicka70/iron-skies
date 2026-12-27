@@ -85,12 +85,12 @@ internal sealed class MergedMeshPlan
             {
                 surface.Vertices[v] = xform * data.Vertices[i];
                 surface.Normals[v] = (basis * data.Normals[i]).Normalized();
-                Vector4 tangent = data.Tangents[i];
-                Vector3 direction = basis * new Vector3(tangent.X, tangent.Y, tangent.Z);
+                ReadOnlySpan<float> tangent = data.Tangents.AsSpan(i * 4, 4);
+                Vector3 direction = (basis * new Vector3(tangent[0], tangent[1], tangent[2])).Normalized();
                 surface.Tangents[v * 4] = direction.X;
                 surface.Tangents[v * 4 + 1] = direction.Y;
                 surface.Tangents[v * 4 + 2] = direction.Z;
-                surface.Tangents[v * 4 + 3] = tangent.W;
+                surface.Tangents[v * 4 + 3] = tangent[3];
                 surface.Colors[v] = i < data.Colors.Length ? data.Colors[i] : Colors.White;
                 surface.Uv[v] = i < data.Uv.Length ? data.Uv[i] : Vector2.Zero;
                 surface.Uv2[v] = i < data.Uv2.Length ? data.Uv2[i] : Vector2.Zero;

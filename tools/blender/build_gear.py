@@ -34,6 +34,7 @@ import gear_kinematics as gk  # noqa: E402
 from gear_kit import Kit, circle  # noqa: E402
 from gear_skin import NORMAL, Plane, Skin, inside, liner, shrink, thicken  # noqa: E402
 from skin_lay import lay  # noqa: E402
+from skin_tip import tip  # noqa: E402
 
 COLOURS = {"wheel_well": (.16, .19, .15), "wheel_well_rib": (.24, .27, .22), "door_inner": (.24, .27, .22)}
 SMOOTH_DEG = 38.0
@@ -974,6 +975,7 @@ def main() -> None:
     shift(spec)
     warp(spec)
     lay(spec)
+    tip(spec)
     twin(spec)
     reshape(spec)
     move(spec)

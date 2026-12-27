@@ -102,6 +102,12 @@ name = "fairing behind the canopy"
 object = "FuselageRear"
 y = [-2.557, -2.15]                   # the edge, and where the sheet starts to come down
 
+[[tip]]                               # fin and rudder end in two different tips: one smooth side outline for both; after lay
+name = "fin and rudder"
+centre = { Fin = [y, z], Rudder = [y, z] }   # at the hinge; what is higher moves on its ray from here, UVs and paint move along
+cove = [-5.09, -5.015]                # y range of the hinge cove, a tall loose part that only stays below the outline
+outline = [[y, z], ...]               # from the leading edge over the top to the trailing edge; follow the old outline at both ends
+
 [[twin]]                              # a part of one side is damaged or missing: put the mirror image of the other side there
 objects = ["ExteriorStatic"]
 to = "port"                           # the side that is replaced
