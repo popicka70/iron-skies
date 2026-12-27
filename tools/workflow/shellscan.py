@@ -32,6 +32,7 @@ class Command:
     remote: bool = False  # runs through ssh
     limits: str = ""  # timeout and flock before the program, outermost first, with flags: "timeout -k flock"
     stdin: str = ""  # heredoc body attached to this command (never included in .text)
+    stdout_redirect: str = ""  # last stdout redirection target (> / >> / >| / &> / &>>), never included in .text
 
     @property
     def text(self) -> str:
@@ -96,11 +97,12 @@ def tokenize(s: str) -> tuple[list[tuple[str, str]], list[tuple[int, str]], list
     bodies: list[str] = []
     heredocs: list[tuple[int, str, bool]] = []
     word: list[str] | None = None
-    drop_next = False  # the next word is a redirection target
+    drop_next = False  # the next word is a non-stdout redirection target
+    want_stdout = False  # the next word is a stdout redirection target (> / >> / >| / &> / &>>)
     want_heredoc: bool | None = None  # next word is a heredoc delimiter (value: strip tabs)
 
     def end_word() -> None:
-        nonlocal word, drop_next, want_heredoc
+        nonlocal word, drop_next, want_stdout, want_heredoc
         if word is None:
             return
         text = "".join(word)
@@ -111,6 +113,9 @@ def tokenize(s: str) -> tuple[list[tuple[str, str]], list[tuple[int, str]], list
             heredocs.append((idx, text, want_heredoc))
             tokens.append(("heredoc", str(idx)))
             want_heredoc = None
+        elif want_stdout:
+            tokens.append(("stdout", text))
+            want_stdout = False
         elif drop_next:
             drop_next = False
         else:
@@ -178,7 +183,9 @@ def tokenize(s: str) -> tuple[list[tuple[str, str]], list[tuple[int, str]], list
             end_word()
             i += 1
         elif c in "<>" or s.startswith("&>", i):
+            fd = ""
             if word is not None and "".join(word).isdigit():
+                fd = "".join(word)
                 word = None  # file descriptor number
             end_word()
             m = re.compile(r"<<<|<<-?|&>>?|>>|>\||[<>]&(?:\d+|-)?|[<>]").match(s, i)
@@ -187,7 +194,10 @@ def tokenize(s: str) -> tuple[list[tuple[str, str]], list[tuple[int, str]], list
             if op in ("<<", "<<-"):
                 want_heredoc = op == "<<-"
             elif not re.fullmatch(r"[<>]&(?:\d+|-)", op):
-                drop_next = True
+                if op in (">", ">>", ">|", "&>", "&>>") and fd in ("", "1"):
+                    want_stdout = True
+                else:
+                    drop_next = True
         elif c in ";&|()":
             end_word()
             op = next((o for o in ("&&", "||", ";;", "|&") if s.startswith(o, i)), c)
@@ -259,12 +269,14 @@ def scan(command: str, cwd: str | None = None, _loop: bool = False, _remote: boo
     profile_lib = False
     argv: list[str] = []
     heredoc_ids: list[int] = []
+    stdout_targets: list[str] = []
     sub_loops: list[bool] = []  # for each entry of subs: does its command belong to a wait loop?
 
     def flush(op: str, end: int) -> None:
-        nonlocal argv, cwd, pipefail, pipeline, profile_lib, heredoc_ids
+        nonlocal argv, cwd, pipefail, pipeline, profile_lib, heredoc_ids, stdout_targets
         words, argv = argv, []
         hids, heredoc_ids = heredoc_ids, []
+        redirects, stdout_targets = stdout_targets, []
         while words and words[0] in KEYWORDS:
             kw = words.pop(0)
             if kw in ("while", "until"):
@@ -287,7 +299,8 @@ def scan(command: str, cwd: str | None = None, _loop: bool = False, _remote: boo
             else:
                 name = os.path.basename(args[0])
                 stdin = "\n".join(bodies[h] for h in hids if bodies[h])
-                cmd = Command(args, env, in_loop, op == "|", False, cwd, _remote, limits, stdin)
+                stdout_redirect = redirects[-1] if redirects else ""
+                cmd = Command(args, env, in_loop, op == "|", False, cwd, _remote, limits, stdin, stdout_redirect)
                 if name == "export":
                     for a in args[1:]:
                         if ASSIGN_RE.match(a):
@@ -333,6 +346,8 @@ def scan(command: str, cwd: str | None = None, _loop: bool = False, _remote: boo
             argv.append(text)
         elif kind == "heredoc":
             heredoc_ids.append(int(text))
+        elif kind == "stdout":
+            stdout_targets.append(text)
         else:
             flush(text, index)
     flush(";", len(tokens))

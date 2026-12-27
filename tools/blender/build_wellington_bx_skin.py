@@ -49,12 +49,35 @@ def draw_text_mask(text: str, w: int = 384, h: int = 160, stroke: int = 20) -> n
     return np.asarray(img, dtype=np.float32) / 255.0
 
 
+def smoothstep(edge0: float, edge1: float, x: np.ndarray) -> np.ndarray:
+    t = np.clip((x - edge0) / (edge1 - edge0), 0.0, 1.0)
+    return (t * t * (3.0 - 2.0 * t)).astype(np.float32)
+
+
 def sample_mask(mask: np.ndarray, u: np.ndarray, v: np.ndarray) -> np.ndarray:
+    """Bilinearly sampled text/stencil mask for crisp, anti-aliased edges."""
     h, w = mask.shape
-    ix = np.clip((u * (w - 1)).astype(np.int32), 0, w - 1)
-    iy = np.clip((v * (h - 1)).astype(np.int32), 0, h - 1)
+    fx = u * (w - 1)
+    fy = v * (h - 1)
+    x0 = np.clip(np.floor(fx).astype(np.int32), 0, w - 1)
+    y0 = np.clip(np.floor(fy).astype(np.int32), 0, h - 1)
+    x1 = np.clip(x0 + 1, 0, w - 1)
+    y1 = np.clip(y0 + 1, 0, h - 1)
+    wx = np.clip(fx - x0, 0.0, 1.0)
+    wy = np.clip(fy - y0, 0.0, 1.0)
+    val = (
+        mask[y0, x0] * (1.0 - wx) * (1.0 - wy)
+        + mask[y0, x1] * wx * (1.0 - wy)
+        + mask[y1, x0] * (1.0 - wx) * wy
+        + mask[y1, x1] * wx * wy
+    )
     inside = (u >= 0.0) & (u <= 1.0) & (v >= 0.0) & (v <= 1.0)
-    return np.where(inside, mask[iy, ix], 0.0)
+    return np.where(inside, val, 0.0).astype(np.float32)
+
+
+def _blend(base: np.ndarray, col: np.ndarray, alpha: np.ndarray) -> np.ndarray:
+    a = np.clip(alpha, 0.0, 1.0)[..., None]
+    return base * (1.0 - a) + col * a
 
 
 def main() -> None:
@@ -77,22 +100,21 @@ def main() -> None:
     # Strict material classification:
     # tag == 5 -> Smooth aluminum sheet-metal Bristol Hercules cowlings & nacelles (NO geodetic fabric!)
     # tag in {0, 1, 2, 7} -> Barnes Wallis geodetic duralumin lattice covered with doped linen fabric
-    # Smoothstep nose metal-to-fabric blend across y in [6.20, 6.85] (no hard diagonal jump at y=6.55!)
+    # Smoothstep nose metal-to-fabric blend across y in [6.20, 6.85]
     is_metal_nacelle = (tag == 5)
-    t_nose = np.clip((y - 6.20) / (6.85 - 6.20), 0.0, 1.0)
-    nose_metal_w = np.where(tag == 0, t_nose * t_nose * (3.0 - 2.0 * t_nose), 0.0).astype(np.float32)
+    nose_metal_w = np.where(tag == 0, smoothstep(6.20, 6.85, y), 0.0).astype(np.float32)
     sheet_metal_w = np.where(is_metal_nacelle, 1.0, nose_metal_w).astype(np.float32)
     fabric_w = np.where(valid, 1.0 - sheet_metal_w, 0.0).astype(np.float32)
 
-    # Subtle doped-linen geodetic diamond-weave relief (smooth raised ridge profile, NOT a harsh waffle iron!)
-    # Smooth peak where |sin(...)| -> 0: exp(-(sin / 0.22)^2) gives realistic taut linen over lattice bars
+    # Subtle doped-linen geodetic diamond-weave relief (smooth raised ridge profile)
     s_f1 = np.sin((y + z) * math.pi / 0.36)
     s_f2 = np.sin((y - z) * math.pi / 0.36)
     s_w1 = np.sin((x + y) * math.pi / 0.40)
     s_w2 = np.sin((x - y) * math.pi / 0.40)
     ridge_fuse = np.maximum(np.exp(-((s_f1 / 0.16) ** 2)), np.exp(-((s_f2 / 0.16) ** 2)))
     ridge_wing = np.maximum(np.exp(-((s_w1 / 0.16) ** 2)), np.exp(-((s_w2 / 0.16) ** 2)))
-    geodetic = np.where(np.abs(nx) > 0.45, ridge_fuse, ridge_wing).astype(np.float32)
+    side_blend = smoothstep(0.30, 0.60, np.abs(nx))
+    geodetic = (ridge_fuse * side_blend + ridge_wing * (1.0 - side_blend)).astype(np.float32)
     geodetic = (geodetic * fabric_w).astype(np.float32)
 
     # Smooth sheet-metal panel seams on Bristol Hercules engine cowlings & nacelles (tag == 5)
@@ -100,62 +122,102 @@ def main() -> None:
     cowl_seam_ang = np.exp(-((np.sin(np.arctan2(z + 0.35, np.abs(x) - 2.93) * 3.0) / 0.04) ** 2))
     metal_seam = np.where(is_metal_nacelle, np.maximum(cowl_seam_y, cowl_seam_ang * 0.7), 0.0).astype(np.float32)
 
-    # Bomber Command Night Scheme: Dark Green / Dark Earth upper camo, Night black undersides & high flanks
+    # Bomber Command Night Scheme: soft-sprayed Dark Green / Dark Earth upper camo (zero saw-tooth edges!),
+    # matte Night black undersides & smooth geometric wavy fuselage flank demarcation.
     wave = np.sin(y * 0.52 + np.abs(x) * 0.38) + 0.45 * np.cos(x * 0.55 - y * 0.32)
-    upper = np.where((wave > 0.05)[..., None], COL_DARK_GREEN, COL_DARK_EARTH)
-    is_upper = (
-        ((tag == 1) & (nz > 0.10))
-        | ((tag == 0) & (nz > 0.35))
-        | (tag == 7)
-        | ((tag == 2) & (nz > 0.15))
-        | (is_metal_nacelle & (nz > 0.25) & (y < 5.25) & (z > -0.45))
+    green_w = smoothstep(-0.04, 0.04, wave - 0.05)
+    upper = _blend(COL_DARK_EARTH, COL_DARK_GREEN, green_w)
+
+    # Smooth geometric demarcation height on fuselage flanks (high RAF Bomber Command Night black sides;
+    # independent of noisy mesh triangle normals so camo line is completely smooth, never saw-toothed!)
+    z_fuse_demarc = (
+        0.34 + 0.07 * np.sin(y * 0.52 + 0.4)
+        - 0.30 * smoothstep(6.20, 7.60, y)
     )
-    base = np.where(is_upper[..., None], upper, COL_NIGHT)
+    upper_fuse_w = smoothstep(z_fuse_demarc - 0.045, z_fuse_demarc + 0.045, z)
+
+    # Smooth geometric/normal wrap around wing & tailplane leading/trailing edges
+    upper_wing_w = smoothstep(-0.02, 0.22, nz)
+    upper_stab_w = smoothstep(-0.02, 0.24, nz)
+
+    # Smooth geometric demarcation on Hercules nacelles (matte Night lower flanks, camo upper fairing);
+    # aft of y = 1.5 the nacelle tail tapers into the wing trailing edge (z ~ -0.38), so keep all
+    # upward-facing tailcone/wing-fillet surfaces cleanly painted in upper camo!
+    z_nac_demarc = -0.50 + 0.32 * smoothstep(0.0, 4.8, y)
+    upper_nac_w = (
+        np.maximum(
+            smoothstep(z_nac_demarc - 0.045, z_nac_demarc + 0.045, z),
+            smoothstep(0.28, 0.55, nz),
+        )
+        * (1.0 - smoothstep(5.16, 5.28, y))
+    )
+
+    upper_w = np.zeros((h, w), dtype=np.float32)
+    upper_w = np.where(tag == 0, upper_fuse_w, upper_w)
+    upper_w = np.where(tag == 1, upper_wing_w, upper_w)
+    upper_w = np.where(tag == 2, upper_stab_w, upper_w)
+    upper_w = np.where(tag == 7, 1.0, upper_w)
+    upper_w = np.where(is_metal_nacelle, upper_nac_w, upper_w)
+
+    base = _blend(COL_NIGHT, upper, upper_w)
 
     # Subtle fabric tautness shading on geodetic surfaces only
     base = base * (0.97 + 0.045 * geodetic[..., None])
     # Subtle dark panel seam lines on sheet-metal nacelles
     base = base * (1.0 - 0.14 * metal_seam[..., None])
 
-    # Heat-tinted bronze Bristol Hercules exhaust collector ring at front of cowlings (y > 5.38)
-    is_collector = is_metal_nacelle & (y > 5.38) & (y < 5.72)
-    base = np.where(is_collector[..., None], COL_COLLECTOR, base)
-    # Subtle exhaust soot streak along outboard/inboard flanks behind cowling gills
+    # Heat-tinted bronze Bristol Hercules exhaust collector ring at front of cowlings (smooth edges)
+    collector_w = np.where(
+        is_metal_nacelle,
+        smoothstep(5.36, 5.40, y) * (1.0 - smoothstep(5.70, 5.74, y)),
+        0.0,
+    ).astype(np.float32)
+    base = _blend(base, COL_COLLECTOR, collector_w)
+
+    # Subtle exhaust soot streak along flanks behind cowling gills
     soot_d = np.clip((5.20 - y) / 2.20, 0.0, 1.0)
-    soot_mask = is_metal_nacelle & (y > 2.60) & (y < 5.20) & (nz < 0.25) & (nz > -0.65)
-    soot_w = np.where(soot_mask, 0.35 * (1.0 - soot_d), 0.0)[..., None]
-    base = base * (1.0 - soot_w) + COL_EXHAUST_SOOT * soot_w
+    soot_w = np.where(
+        is_metal_nacelle,
+        0.32 * (1.0 - soot_d) * smoothstep(2.50, 2.90, y) * (1.0 - smoothstep(5.12, 5.24, y))
+        * smoothstep(-0.68, -0.45, nz) * (1.0 - smoothstep(0.15, 0.35, nz)),
+        0.0,
+    ).astype(np.float32)
+    base = _blend(base, COL_EXHAUST_SOOT, soot_w)
 
-    # Upper wing Type B roundels (RAF Blue / Red) positioned cleanly on main wing forward of aileron hinge
+    # Anti-aliased upper wing Type B roundels (RAF Blue / Red) forward of aileron hinge
     rw = np.hypot(np.abs(x) - 8.60, y - 2.30)
-    on_wing_top = (tag == 1) & (nz > 0.45) & (np.abs(x) > 4.5)
-    base = np.where((on_wing_top & (rw < 0.96))[..., None], COL_RAF_BLUE, base)
-    base = np.where((on_wing_top & (rw < 0.38))[..., None], COL_RAF_RED, base)
+    on_wing_top = np.where(tag == 1, smoothstep(0.35, 0.55, nz) * smoothstep(4.4, 4.6, np.abs(x)), 0.0)
+    base = _blend(base, COL_RAF_BLUE, on_wing_top * (1.0 - smoothstep(0.945, 0.965, rw)))
+    base = _blend(base, COL_RAF_RED, on_wing_top * (1.0 - smoothstep(0.370, 0.390, rw)))
 
-    # Fuselage Type A1 roundels (port & starboard)
+    # Anti-aliased fuselage Type A1 roundels (port & starboard)
     rf = np.hypot(y - (-2.3), z - 0.15)
-    on_fside = (tag == 0) & (np.abs(nx) > 0.55)
-    base = np.where((on_fside & (rf < 0.72))[..., None], COL_YELLOW, base)
-    base = np.where((on_fside & (rf < 0.60))[..., None], COL_RAF_BLUE, base)
-    base = np.where((on_fside & (rf < 0.38))[..., None], COL_RAF_WHITE, base)
-    base = np.where((on_fside & (rf < 0.18))[..., None], COL_RAF_RED, base)
+    on_fside = np.where(tag == 0, smoothstep(0.42, 0.62, np.abs(nx)), 0.0)
+    base = _blend(base, COL_YELLOW, on_fside * (1.0 - smoothstep(0.710, 0.725, rf)))
+    base = _blend(base, COL_RAF_BLUE, on_fside * (1.0 - smoothstep(0.592, 0.608, rf)))
+    base = _blend(base, COL_RAF_WHITE, on_fside * (1.0 - smoothstep(0.372, 0.388, rf)))
+    base = _blend(base, COL_RAF_RED, on_fside * (1.0 - smoothstep(0.172, 0.188, rf)))
 
-    # Fin flash (strictly on fixed Fin, unclipped aft of sloped LE and forward of raked rudder hinge)
-    on_fin = (tag == 7) & (np.abs(nx) > 0.45) & (z > 1.20) & (z < 2.20)
-    base = np.where((on_fin & (y > -6.90) & (y <= -6.68))[..., None], COL_RAF_RED, base)
-    base = np.where((on_fin & (y > -7.12) & (y <= -6.90))[..., None], COL_RAF_WHITE, base)
-    base = np.where((on_fin & (y > -7.34) & (y <= -7.12))[..., None], COL_RAF_BLUE, base)
+    # Anti-aliased fin flash (strictly on fixed Fin, aft of sloped LE and forward of raked rudder hinge)
+    on_fin = np.where(
+        tag == 7,
+        smoothstep(0.35, 0.55, np.abs(nx)) * smoothstep(1.19, 1.21, z) * (1.0 - smoothstep(2.19, 2.21, z)),
+        0.0,
+    )
+    base = _blend(base, COL_RAF_RED, on_fin * smoothstep(-6.905, -6.895, y) * (1.0 - smoothstep(-6.685, -6.675, y)))
+    base = _blend(base, COL_RAF_WHITE, on_fin * smoothstep(-7.125, -7.115, y) * (1.0 - smoothstep(-6.905, -6.895, y)))
+    base = _blend(base, COL_RAF_BLUE, on_fin * smoothstep(-7.345, -7.335, y) * (1.0 - smoothstep(-7.125, -7.115, y)))
 
-    # Squadron codes "NA" / "Y" (Bomber Command dull red)
+    # Squadron codes "NA" / "Y" (Bomber Command dull red, smooth bilinear sampling)
     m_na = draw_text_mask("NA", 256, 160, 22)
     m_y = draw_text_mask("Y", 128, 160, 22)
     v_c = (0.72 - z) / 1.02
-    port_m = on_fside & (nx < -0.55)
-    base = np.where((port_m & (sample_mask(m_na, (-0.1 - y) / 1.25, v_c) > 0.4))[..., None], COL_CODE_RED, base)
-    base = np.where((port_m & (sample_mask(m_y, (-3.3 - y) / 0.65, v_c) > 0.4))[..., None], COL_CODE_RED, base)
-    stbd_m = on_fside & (nx > 0.55)
-    base = np.where((stbd_m & (sample_mask(m_na, (y - (-1.35)) / 1.25, v_c) > 0.4))[..., None], COL_CODE_RED, base)
-    base = np.where((stbd_m & (sample_mask(m_y, (y - (-3.95)) / 0.65, v_c) > 0.4))[..., None], COL_CODE_RED, base)
+    port_m = on_fside * smoothstep(-0.42, -0.62, nx)
+    base = _blend(base, COL_CODE_RED, port_m * smoothstep(0.35, 0.55, sample_mask(m_na, (-0.1 - y) / 1.25, v_c)))
+    base = _blend(base, COL_CODE_RED, port_m * smoothstep(0.35, 0.55, sample_mask(m_y, (-3.3 - y) / 0.65, v_c)))
+    stbd_m = on_fside * smoothstep(0.42, 0.62, nx)
+    base = _blend(base, COL_CODE_RED, stbd_m * smoothstep(0.35, 0.55, sample_mask(m_na, (y - (-1.35)) / 1.25, v_c)))
+    base = _blend(base, COL_CODE_RED, stbd_m * smoothstep(0.35, 0.55, sample_mask(m_y, (y - (-3.95)) / 0.65, v_c)))
 
     # Ambient occlusion modulation
     ao_path = cache / "ao_raw.png"
@@ -180,11 +242,11 @@ def main() -> None:
     )
 
     # Roughness & Metallic: matte doped fabric smoothly blended into satin sheet-metal nose/cowlings
-    rough_fabric = np.where(is_upper, 0.78, 0.88).astype(np.float32)
+    rough_fabric = (0.88 - 0.10 * upper_w).astype(np.float32)
     rough = rough_fabric * (1.0 - sheet_metal_w) + 0.54 * sheet_metal_w
-    rough = np.where(is_collector, 0.40, rough)
+    rough = rough * (1.0 - collector_w) + 0.40 * collector_w
     metal = (0.03 * (1.0 - sheet_metal_w) + 0.20 * sheet_metal_w).astype(np.float32)
-    metal = np.where(is_collector, 0.58, metal)
+    metal = metal * (1.0 - collector_w) + 0.58 * collector_w
     orm = np.stack([ao, rough, metal], -1)
 
     Image.fromarray(np.clip(base * 255.0, 0, 255).astype(np.uint8), "RGB").save(tex_dir / "wellington_bx_paint_albedo.png")
