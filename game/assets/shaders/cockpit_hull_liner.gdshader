@@ -15,9 +15,15 @@ uniform float sill_y[48];
 // Ball turret: no belly skin inside the ball itself (centre in the aircraft frame, radius; 0 = none).
 uniform vec4 ball = vec4(0.0);
 
+// For the surfaces of a hull mesh that are not skin (glass, frames): draw nothing.
+uniform bool skip = false;
+
 varying vec3 aircraft_position;
 
 void vertex() {
+	if (skip) {
+		VERTEX = vec3(0.0);
+	}
 	MODELVIEW_MATRIX[3] = cockpit_rigid_origin(MODELVIEW_MATRIX[3]);
 	aircraft_position = (hull_to_aircraft * vec4(VERTEX, 1.0)).xyz;
 }
