@@ -78,6 +78,11 @@ class ShapeTests(unittest.TestCase):
         moved = shape.bend(np.c_[0.45 - 0.3 * (z + 0.4), y, z])
         self.assertGreater((z - moved[:, 2]).max(), 0.1)
         np.testing.assert_allclose(moved[:, 0], 0.45 - 0.3 * (moved[:, 2] + 0.4), atol=0.004)
+        # Beside the windscreen the skin reaches 5 to 10 cm above the sill line: it cut a dent of 2 cm there.
+        for y, over in ((1.10, 0.09), (1.15, 0.075), (1.20, 0.06), (1.25, 0.05), (1.30, 0.045)):
+            z = shape_pass.at(shape.sill, np.array([y])) + over
+            moved = shape.bend(np.c_[0.45 - 0.3 * (z + 0.4), [y], z])[0]
+            self.assertAlmostEqual(moved[0], 0.45 - 0.3 * (moved[2] + 0.4), delta=0.004, msg=f"y {y}")
 
     def test_a_long_edge_has_no_gaps_in_the_outline(self):
         crown, below = [(0, -1.0, 0.50), (0, 0.0, 0.50), (0.2, 0.0, 0.40)], [(0, -1.0, 0.45), (0, 0.0, 0.45), (0.2, 0.0, 0.40)]
@@ -107,6 +112,17 @@ class ShapeTests(unittest.TestCase):
         t = np.linspace(0, 1, 30)[:, None]
         line = self.shape.skin(shape_pass.POST[0] + t * (shape_pass.POST[1] - shape_pass.POST[0]))
         np.testing.assert_allclose(line, line[0] + t * (line[-1] - line[0]), atol=1e-6)
+
+    def test_the_rail_under_the_side_pane_reaches_the_bow(self):
+        # Corners of the rail (its last two sections) and of the foot of the bow in the base mesh, both sides.
+        rail = np.array([[0.3504, 1.124, 0.434], [0.3548, 1.0759, 0.4508], [0.3464, 1.0798, 0.4639], [0.3282, 1.069, 0.4088]])
+        for side in (-1.0, 1.0):
+            p = rail * [side, 1.0, 1.0]
+            q = shape_pass.Shape.rail(p)
+            np.testing.assert_array_equal(q[0], p[0])
+            self.assertLess(q[1:, 1].max(), 1.0398)
+            along, new = p[1] - p[0], q[1] - q[0]
+            self.assertGreater(along @ new / np.linalg.norm(along) / np.linalg.norm(new), 0.999)
 
     def test_nothing_folds(self):
         y, z = np.meshgrid(np.arange(-4.9, 4.0, 0.02), np.arange(-0.6, 1.8, 0.02), indexing="ij")

@@ -61,11 +61,16 @@ FALLBACK = np.array([0.0, 0.61, -0.13])  # the plain panel of --legacy-cockpit, 
 # The posts of the windscreen, foot and top (starboard, base mesh). They are layers of unequal division: only a straight
 # move keeps one from cutting through the other.
 POST = np.array([[0.175, 1.44, 0.578], [0.200, 1.075, 0.782]])
+# The rail under the side pane ended 4 cm ahead of the foot of the bow and left a slit of 12 mm into the cockpit. Its last
+# section (between these y and z, base mesh) goes on in the direction of the rail until it stands inside that foot.
+RAIL_END, RAIL_ON = np.array([[1.06, 0.40], [1.09, 0.47]]), np.array([0.004, -0.042, 0.0155])
 # The top of the body keeps its section: no change of width in the upper CROWN, all of it SHOULDER below that. Near the crown
 # the wall is almost level, so 1 mm of height is 1 cm of width there and the measured width is noise.
 CROWN, SHOULDER = 0.03, 0.12
 WIDEN_SMOOTH = 0.03
-BULGE = [(1.00, 0.15), (1.20, 0.30)]  # [y, height] above the sill over which the canopy goes back to its own width
+# [y, height] the skin beside the windscreen reaches above the sill line of the table: up to here it is body, not canopy
+LIP = [(0.95, 0.0), (1.05, 0.12), (1.10, 0.10), (1.20, 0.07), (1.30, 0.055), (1.38, 0.045), (1.46, 0.0)]
+BULGE = [(1.00, 0.15), (1.20, 0.30)]  # [y, height] above that over which the canopy goes back to its own width
 PROUD = 0.55               # the hood frame of the base mesh stands 3 cm off the body: it goes out by this share only
 
 # Upper edge of the metal skirt of the hood (D; 44-72843 shows it in the colour of the frame); that of the base mesh is 2 to 6 cm higher: [y of the aircraft, z].
@@ -193,18 +198,31 @@ class Shape:
         self.fixed = curve(FIXED_Z)
         self.fin_le, self.fin_edge = curve(FIN_LE), curve(FIN_EDGE)
         self.top_new = np.interp(GRID, target[:, 0], target[:, 1])
-        self.wider = None if hull is None else self.widening(Width(hull, lambda y, z: z < at(self.sill, y) - 0.012))
+        self.lip = curve(LIP)
+        self.wider = None if hull is None else self.widening(Width(hull, lambda y, z: z < self.rim(y) - 0.012))
         self.hood = None
+
+    def rim(self, y: np.ndarray) -> np.ndarray:
+        """Height up to which the hull is body."""
+        return at(self.sill, y) + at(self.lip, y)
+
+    def shift(self, y: np.ndarray, z: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        """Move along and down the hull: none at ``fixed``, all of it from the sill on, there blending into that of the top line."""
+        sill, top, fixed = at(self.sill, y), at(self.top, y), at(self.fixed, y)
+        up = ease((z - fixed) / np.maximum(sill - fixed, 1e-3))
+        part = np.clip((z - sill) / np.maximum(top - sill, 0.02), 0.0, 1.0) * (sill < top - 2e-3)
+        part += (ease(part) - part) * ease((y - 1.30) / 0.10)  # the cowl beside the windscreen has skin on both sides of the sill
+        dy_sill, dy_top = at(self.sill_y, y) - y, at(self.top_y, y) - y
+        dz_sill, dz_top = at(self.sill_dz, y), at(self.top_dz, y)
+        return np.where(y < FIN_Y, 0.0, up * (dy_sill + part * (dy_top - dy_sill))), up * (dz_sill + part * (dz_top - dz_sill))
 
     def widening(self, width: Width) -> Field:
         """Share by which the body grows at a point: one that goes down a leaning side must go out too, or it cuts a dent."""
         y, z = np.meshgrid(width.y, width.z, indexing="ij")
-        sill, top, fixed = at(self.sill, y), at(self.top, y), at(self.fixed, y)
-        fin = y < FIN_Y
-        share = ease((z - fixed) / np.maximum(sill - fixed, 1e-3))
+        dy, dz = self.shift(y, z)
         was = width(y, z)
-        more = width(y + np.where(fin, 0.0, share * (at(self.sill_y, y) - y)), z + share * at(self.sill_dz, y)) - was
-        more *= ease((np.where(fin, sill, top) - np.minimum(z, sill) - CROWN) / SHOULDER)
+        more = width(y + dy, z + dz) - was
+        more *= ease((np.where(y < FIN_Y, at(self.sill, y), at(self.top, y)) - np.minimum(z, self.rim(y)) - CROWN) / SHOULDER)
         return Field(width.y, width.z, more / np.maximum(was, 0.05), WIDEN_SMOOTH)
 
     def skin(self, p: np.ndarray, share: float = 1.0) -> np.ndarray:
@@ -224,20 +242,15 @@ class Shape:
     def bend(self, p: np.ndarray, part_of_width: float = 1.0) -> np.ndarray:
         out = np.array(p, float)
         y, z = out[:, 1].copy(), out[:, 2].copy()
-        sill, top, fixed = at(self.sill, y), at(self.top, y), at(self.fixed, y)
-        up = ease((z - fixed) / np.maximum(sill - fixed, 1e-3))
         beside = 1.0 - ease((np.abs(out[:, 0]) - BESIDE[0]) / BESIDE[1])
-        up *= beside
-        part = np.clip((z - sill) / np.maximum(top - sill, 0.02), 0.0, 1.0) * (sill < top - 2e-3)
-        part += (ease(part) - part) * ease((y - 1.30) / 0.10)  # the cowl beside the windscreen has skin on both sides of the sill
-        dy_sill, dy_top = at(self.sill_y, y) - y, at(self.top_y, y) - y
-        dz_sill, dz_top = at(self.sill_dz, y), at(self.top_dz, y)
         fin = y < FIN_Y
-        out[:, 1] += np.where(fin, 0.0, up * (dy_sill + part * (dy_top - dy_sill)))
-        out[:, 2] += up * (dz_sill + part * (dz_top - dz_sill))
+        dy, dz = self.shift(y, z)
+        out[:, 1] += beside * dy
+        out[:, 2] += beside * dz
         if self.wider is not None:
-            back = 1.0 - ease((z - sill) / np.interp(y, *np.array(BULGE).T))
-            out[:, 0] *= 1.0 + self.wider(y, np.minimum(z, sill)) * back * beside * part_of_width
+            rim = self.rim(y)
+            back = 1.0 - ease((z - rim) / np.interp(y, *np.array(BULGE).T))
+            out[:, 0] *= 1.0 + self.wider(y, np.minimum(z, rim)) * back * beside * part_of_width
         high = fin & (z > FIN_BASE)
         tops = np.array(FIN_TOP).T
         tall = np.interp(y, tops[0], tops[1]) - FIN_BASE
@@ -249,6 +262,12 @@ class Shape:
         shift = at(self.fin_edge, new_z) * np.clip((y - HINGE_Y) / (edge - HINGE_Y), 0.0, 1.3)
         out[high, 1] += shift[high]
         return out
+
+    @staticmethod
+    def rail(p: np.ndarray) -> np.ndarray:
+        """Windscreen frame of the base mesh with the rail under the side pane made long enough."""
+        end = ((p[:, 1:] > RAIL_END[0]) & (p[:, 1:] < RAIL_END[1])).all(1) & (np.abs(p[:, 0]) > 0.3)
+        return p + end[:, None] * RAIL_ON * np.stack([np.sign(p[:, 0]), np.ones(len(p)), np.ones(len(p))], -1)
 
     @staticmethod
     def edges(frame: np.ndarray, glass: np.ndarray) -> list:
@@ -549,6 +568,7 @@ def move_scene(spec: dict) -> dict:
     moves = {**{n: shape.skin for n in SKIN}, "ExteriorStatic": static, "ExteriorHardware": hardware,
              "ElevatorL": tail, "ElevatorR": tail}
     shape.set_hood(*(hull[SKIN.index(n)] for n in ("CanopyHoodFrame", "CanopyHoodGlass")))
+    moves["WindscreenFrame"] = lambda p: shape.skin(shape.rail(p))
     moves["CanopyHoodFrame"] = lambda p: shape.skirt(shape.hood_skin(p))
     moves["CanopyHoodGlass"] = lambda p: shape.skirt(shape.hood_skin(p), GLASS_TUCK)
     for name, fn in moves.items():
