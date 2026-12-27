@@ -1325,7 +1325,11 @@ def build(atlas: str, output: Path, exterior: Path) -> None:
         glass_base[s] = [Vector(p) for p in grid[0]] + [Vector(col[-1]) for a_j, col in zip(cols[n_low + 1:], grid[n_low + 1:]) if a_j < a_fl] + [Vector(c_lo)]
         q_prof = [(-.015, .000), (.015, .000), (.016, .004), (.015, .010),
                   (.012, .012), (-.012, .012), (-.015, .010), (-.016, .004)]
-        swept_section("Windscreen sill extrusion", sill_edge, q_prof,
+        # The end cap goes in behind the foot of the bow; in the open it catches the sun as a pale chip. 10 mm inside the
+        # skin, because its corners stand 5 mm out from this line.
+        x_b, y_b, z_b = sill_edge[0]
+        buried = (s * min(abs(x_b) + .024, fuselage_outer_x(y_b, z_b - .018, bvh_fc) - .010), y_b, z_b - .018)
+        swept_section("Windscreen sill extrusion", [buried, *sill_edge[1:]], q_prof,
                       lambda _p, sg=s: Vector((-sg * 0.85, -0.1, -0.5)).normalized(), frame_black, split_deg=28.0)
         # Fairing foot stays 3 mm inside the fuselage skin (x * 1.06 overhung the
         # narrowing nose by up to 117 mm once the quarter reached the real sill).
@@ -1339,6 +1343,23 @@ def build(atlas: str, output: Path, exterior: Path) -> None:
                             if s > 0 else
                             [(i, ns_f + i, ns_f + i + 1, i + 1) for i in range(ns_f - 1)],
                             frame_black, True), .004)
+        # Flange from the edge of the glass out to the hull. The skin stands 13 to 23 mm outside the glass here; from outside
+        # WindscreenFrame covers that slit, but the game hides it in cockpit view and the ground showed through.
+        flange = []
+        for p in glass_base[s]:
+            end = p.copy()
+            for k in range(11):  # up to the rim of the opening, at most 3 deg above the edge of the glass
+                a = math.atan2(p.z - WS_ARCH_Z, abs(p.x)) + math.radians(3.0 - .5 * k)
+                d = Vector((s * math.cos(a), 0.0, math.sin(a)))
+                start = Vector((0.0, p.y, WS_ARCH_Z)) + d * (math.hypot(p.x, p.z - WS_ARCH_Z) - .004)
+                hit = bvh_fc.ray_cast(start, d, .08)[0]
+                if hit is not None:
+                    end = hit - d * .0005
+                    break
+            flange.append(end)
+        n_fl = len(flange)
+        skin_thickness(mesh("Windscreen frame flange", [tuple(p) for p in glass_base[s]] + [tuple(p) for p in flange],
+                            [(i, i + 1, n_fl + i + 1, n_fl + i)[::int(s)] for i in range(n_fl - 1)], frame_black, True), .002)
 
     qp = join_cockpit_meshes("QuarterPanes", quarters, collection)
     qp.data.name = "QuarterPanes"
@@ -1580,10 +1601,11 @@ def build(atlas: str, output: Path, exterior: Path) -> None:
             for dy in (.045, .100):
                 hit = bvh_fc.ray_cast(Vector((q.x, q.y + dy, 1.0)), Vector((0.0, 0.0, -1.0)))[0]
                 row.append(Vector((q.x, q.y + dy, min(q.z + dy * .4, hit.z - .006) if hit is not None else q.z)))
+            row.append(row[-1] if hit is None else Vector((q.x, q.y + dy + .004, hit.z - .004)))  # up to the skin
             ap.append(row)
         skin_thickness(mesh("Windscreen front apron", [tuple(v) for row in ap for v in row],
-                            [(i * 3 + k, i * 3 + k + 1, (i + 1) * 3 + k + 1, (i + 1) * 3 + k)
-                             for i in range(n_a - 1) for k in range(2)], frame_black, True), .003)
+                            [(i * 4 + k, i * 4 + k + 1, (i + 1) * 4 + k + 1, (i + 1) * 4 + k)
+                             for i in range(n_a - 1) for k in range(3)], frame_black, True), .003)
 
     # Crash bar: one bare tube from the sill at the bow, up behind the gunsight, and down to the other
     # sill (points triangulated from the USAF and J 26 photos).
