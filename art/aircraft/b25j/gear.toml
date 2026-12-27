@@ -1,17 +1,11 @@
-base = "87e622431c86e58b996b601e537f878358d9d05931abe50a9a5c46506de1525a"
-base_size = 14568745
+base = "4ce0a23e014aa009eedb3974b73584d2e487f9a55ba8164faa99d61615171738"
+base_size = 14931974
 remove = ["ExteriorWheelWell"]
 
-# The nacelle of the model ended 4.45 m behind the propeller hub and its belly rose 0.5 m on the way. On the three-view (20.6 m span = 2353 px) it
-# ends 5.8-5.95 m behind the hub; on the side photo of 44-31181 it is as deep as the tyre (1.19 m) where the wheel is stowed. [[reshape]] corrects it.
+# The deep wheel-bay nacelle with blunt rounded tail cap is now built natively in tools/blender/build_b25j.py
+# (Spec 0138 Step 2), replacing the earlier [[reshape]] workaround.
 # Places: three-view and side photo of 44-31181 (scale: main tyre 1.19 m): main axle 2.95-3.07 m behind the propeller hub, track 5.95 m,
 # nose axle 1.6-1.8 m behind the tip of the nose.
-
-[[reshape]]
-name = "nacelle"
-x = 2.85
-old = [[0.46, 0.2043, 0.635, 0.6032], [-0.19, 0.2695, 0.57, 0.5415], [-0.84, 0.3348, 0.48, 0.456], [-1.44, 0.3847, 0.38, 0.361], [-1.94, 0.4118, 0.26, 0.247], [-2.21, 0.4188, 0.14, 0.133], [-2.37, 0.42, 0.03, 0.0285]]
-new = [[0.46, 0.095, 0.655, 0.695], [-0.19, 0.035, 0.645, 0.725], [-0.95, -0.02, 0.62, 0.73], [-1.85, -0.06, 0.575, 0.71], [-2.65, -0.09, 0.5, 0.65], [-3.3, -0.095, 0.35, 0.425], [-3.82, -0.08, 0.04, 0.04]]
 
 # The tails of the nacelles were cut off with the panels of the waist windows, so they vanished for a waist gunner.
 [[move]]
@@ -70,12 +64,12 @@ link = [
 ]
 well = [
   { outline = [[2.53, -1.70], [3.15, -1.70], [3.15, 0.40], [2.56, 0.40], [2.53, -1.00]], depth = 0.62, ribs = 0.35 },
-  { outline = [[2.53, -3.10], [3.15, -3.10], [3.15, -1.70], [2.53, -1.70]], depth = 1.23, ribs = 0.35 },
+  { outline = [[2.56, -3.05], [3.12, -3.05], [3.15, -2.75], [3.15, -1.70], [2.53, -1.70], [2.53, -2.75]], depth = 1.23, ribs = 0.35 },
 ]
 # Side photo of 44-31181: one long door hangs in front of the leg, the rear doors are shut again.
 door = [
-  { name = "GearDoorIn", outline = [[2.53, -3.10], [2.85, -3.10], [2.85, -1.00], [2.53, -1.00]], hinge = [[2.53, -3.00], [2.53, -1.05]], open = 90, thickness = 0.010, shut_when_down = true },
-  { name = "GearDoorOut", outline = [[2.85, -3.10], [3.15, -3.10], [3.15, -1.00], [2.85, -1.00]], hinge = [[3.15, -3.00], [3.15, -1.05]], open = 90, thickness = 0.010, shut_when_down = true },
+  { name = "GearDoorIn", outline = [[2.56, -3.05], [2.85, -3.05], [2.85, -1.00], [2.53, -1.00], [2.53, -2.75]], hinge = [[2.54, -2.95], [2.53, -1.05]], open = 90, thickness = 0.010, shut_when_down = true },
+  { name = "GearDoorOut", outline = [[2.85, -3.05], [3.12, -3.05], [3.15, -2.75], [3.15, -1.00], [2.85, -1.00]], hinge = [[3.14, -2.95], [3.15, -1.05]], open = 90, thickness = 0.010, shut_when_down = true },
   { name = "GearLegDoor", outline = [[2.53, -1.00], [3.15, -1.00], [3.15, 0.40], [2.56, 0.40]], hinge = [[2.56, -0.95], [2.56, 0.35]], open = 95, thickness = 0.010 },
 ]
 
