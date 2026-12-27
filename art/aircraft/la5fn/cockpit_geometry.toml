@@ -33,3 +33,11 @@ panel_materials = ["*CockpitPanelFace*"]
 [controls]
 column_objects = ["ControlColumn"]
 require_control_column = true
+
+[see_through]
+deck_objects = ["Anti-glare instrument coaming"]
+
+[bar_ends]
+# Report-only until Wave 2 closes any free bar ends via cockpit-bar-ends.
+gate = false
+bars = ["Hood bow*", "Hood side rail*", "Quarter panel rail*", "Sliding rail web*", "Windscreen frame*", "Windscreen quarter sill*", "Rear canopy bow*", "Rear armour frame*"]
