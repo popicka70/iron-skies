@@ -245,6 +245,8 @@ continuous streaming.
 - [ ] **Bf 109 F-2 and G-6 windscreen roof** (2026-12-26, blind review): an opaque strip fills the space between the bow and
   the windscreen; the G-6R3 and G-10 photos show a glazed roof pane behind a separate cross-bar. The K-4 already has it.
   Smaller, all three: the bow corners are chamfered (photos: sharper) and the large bolt at each post top is missing.
+- [ ] **Cockpit stations for the other aircraft** (spec [0139](specs/0139-p51d-cockpit-stations.md)): `[layout]` with measured positions exists only for the P-51D-25. Without it a cockpit can pass every check and still stand in the wrong place.
+- [ ] **P-51D-25 exterior against NAA 109-00-109:** windscreen bow 6-8 cm too far forward, windscreen foot 0.13 m, hood crown 0.08 m too high, spine behind the hood 0.11-0.14 m too low. The cockpit moves with the bow.
 - [x] **Cockpit FOV zoom control** (owner, 2026-12-08): `CockpitFovModel` (`Wide 88°`, `Normal 72°`, `Zoom 42°`) with critically-damped smoothing in cockpit camera mode only; default `[` / `\` / `]` rebindable `FlightAction` presets or `HotasAxis.CockpitFov` selectable in Settings (`Launcher.cs` + `InGameMenu.cs`, `GameSettings.CockpitFovControlMode`; `docs/media/ui/cockpit-fov-zoom.jpg`).
 - [x] **Armoured windscreen refraction — second pass (periscopic over-nose lift)** (2026-12-12,
       [research §3.1](research/armored-windscreen-refraction.md)): the "imperceptible" shift
