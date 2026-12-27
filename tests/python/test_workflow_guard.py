@@ -101,6 +101,13 @@ class ScanTests(unittest.TestCase):
         for text in ("echo 'a", 'echo "$(ls', "cat <<EOF\nx", "done; done", "`", "a &&", "$(" * 40):
             scan(text)
 
+    def test_stdout_redirect_tracks_stdout_only(self) -> None:
+        self.assertEqual(scan("git show HEAD:a.glb > /tmp/old.glb")[0].stdout_redirect, "/tmp/old.glb")
+        self.assertEqual(scan("git show HEAD:a.glb >/dev/null 2>&1")[0].stdout_redirect, "/dev/null")
+        self.assertEqual(scan("git show HEAD:a.glb 2>/tmp/err.txt")[0].stdout_redirect, "")
+        self.assertEqual(scan("git show HEAD:a.glb | git lfs smudge > /tmp/old.glb")[0].stdout_redirect, "")
+        self.assertEqual(scan("git show HEAD:a.glb | git lfs smudge > /tmp/old.glb")[1].stdout_redirect, "/tmp/old.glb")
+
     def test_isolate_godot_profile_sets_absolute_xdg_after_source(self) -> None:
         known = [x for x in ledger.load()[0] if x.id == "godot-owner-profile"]
         self.assertEqual(
@@ -403,10 +410,27 @@ class TranscriptTests(unittest.TestCase):
             path.write_text(
                 _row("user", "<system-reminder>x</system-reminder>real words")
                 + _row("user", "This session is being continued from")
+                + _row("user", "Background (from the session that started this one): stale summary")
                 + _row("user", "meta", isMeta=True)
                 + _row("user", '<pasted_content id="1">is it stale?</pasted_content>')
                 + "broken line\n")
             self.assertEqual([e.text for e in transcripts.events(path)], ["real words"])
+
+    def test_owner_finds_defect_detects_position_and_shape_reports(self) -> None:
+        lessons, _ = ledger.load()
+        for msg in (
+            "The instrument panel is placed too high and the pilot position may be wrong.",
+            "The 3D model sports unexpected shapes around the fuselage.",
+            "This fighter has a distorted nose and the wrong shape of the tail.",
+            "I still don't see any change in the output.",
+        ):
+            self.assertIn("owner-finds-defect", retro.lesson_hits("owner", msg, lessons), msg)
+        for routine in (
+            "Merge PR 42 and rebuild my checkout.",
+            "Pull main and create a new release.",
+            "Check the gun arcs on every bomber.",
+        ):
+            self.assertNotIn("owner-finds-defect", retro.lesson_hits("owner", routine, lessons), routine)
 
     def test_antigravity_transcript_events_and_project_filter(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
