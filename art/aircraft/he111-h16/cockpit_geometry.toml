@@ -35,3 +35,12 @@ windscreen_bow_z_m = 0.850
 reflector_objects = ["ReflectorPane"]
 frame_materials = ["*Frame*"]
 panel_materials = ["*Crackle*", "*Blind*"]
+
+[see_through]
+# Fully glazed nose with no forward cowl deck.
+deck_objects = []
+
+[bar_ends]
+# Report-only until Wave 2 closes any free bar ends via cockpit-bar-ends.
+gate = false
+bars = ["Inner *"]

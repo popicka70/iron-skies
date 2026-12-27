@@ -52,10 +52,21 @@ def _braces(parts: list[Mesh], settings: dict) -> list[str]:
 
 def measure(parts: list[Mesh], config: dict, bvh_factory) -> dict:
     settings = config["bar_ends"]
-    bars = [p for p in parts if _named(p.name, settings["bars"])]
+    details = [*settings.get("not_a_support", []), *config.get("floating", {}).get("detail_objects", [])]
+    bar_excludes = [
+        *details,
+        *settings.get("exclude", []),
+        *config.get("frames", {}).get("excluded_objects", []),
+        "*shadow*",
+    ]
+    bars = [
+        p for p in parts
+        if _named(p.name, settings["bars"])
+        and not _named(p.name, bar_excludes)
+        and opaque_part(p) is not None
+    ]
     if not bars:
         return {"available": False, "reason": f"no part matches bars {settings['bars']}"}
-    details = [*settings.get("not_a_support", []), *config.get("floating", {}).get("detail_objects", [])]
     solids = [(p.name, p.vertices.min(axis=0), p.vertices.max(axis=0), bvh_factory(p))
               for p in map(opaque_part, parts) if p is not None and not _named(p.name, details)]
     free = []

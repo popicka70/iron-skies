@@ -19,11 +19,22 @@ import numpy as np
 from .mesh import Mesh
 
 HULL = ("FuselageFront", "FuselageCenter", "FuselageRear", "ExteriorSkin", "ExteriorStatic")
-PANES = ("HoodPane", "QuarterPanes", "ArmourPane")
+PANES = ("HoodPane*", "QuarterPane*", "ArmourPane*")
 NOT_DRAWN = ("CabinShadow*",)
 CLEAR_MATERIALS = ("*Glass*", "*ArmourEdge*", "*ReflectorEdge*")
 # Head positions (right, forward, up) in metres: straight, and leaning to each side.
 HEADS = ((0.0, 0.0, 0.0), (0.10, 0.0, 0.0), (-0.10, 0.0, 0.0))
+# Extended forward/upward head positions (right, forward, up) in metres, matching the
+# --cockpit-audit forward/up leans (17-lean-fwd-up = (0, +0.14, +0.08), plus pure forward,
+# pure up, and diagonal forward-up leans inside tight canopies).
+EXTENDED_HEADS = (
+    (0.0, 0.14, 0.0),
+    (0.0, 0.0, 0.08),
+    (0.0, 0.14, 0.08),
+    (-0.10, 0.10, 0.06),
+    (0.10, 0.10, 0.06),
+)
+HEAD_WALL_MARGIN_M = 0.02
 SILL_SAMPLES = 48
 
 
@@ -89,15 +100,77 @@ def _passes_beneath(deck, bounds: np.ndarray, origin: np.ndarray, direction: np.
     return False
 
 
+def _resolve_head_origin(
+    eye: np.ndarray,
+    offset: tuple[float, float, float] | np.ndarray,
+    solid,
+    glass,
+    margin: float = HEAD_WALL_MARGIN_M,
+) -> tuple[np.ndarray, np.ndarray, bool]:
+    """Keep a candidate head offset inside the cockpit solids and canopy glass."""
+    vec = np.asarray(offset, dtype=float)
+    dist = float(np.linalg.norm(vec))
+    if dist <= 1e-9:
+        return eye.copy(), vec, False
+    direction = vec / dist
+    limit = min(float(solid.ray_distance(eye, direction)), float(glass.ray_distance(eye, direction)))
+    if math.isfinite(limit) and limit < dist + margin:
+        actual = direction * max(0.0, limit - margin)
+        return eye + actual, actual, True
+    return eye + vec, vec, False
+
+
+def _scan_head(
+    origin: np.ndarray,
+    solid,
+    glass,
+    skin,
+    deck,
+    bounds: np.ndarray | None,
+    stations: np.ndarray,
+    sill: np.ndarray,
+    step_deg: float,
+    yaw_deg: float,
+    pitch_deg: tuple[float, float],
+) -> tuple[float, list[tuple[float, float]]]:
+    """Scan sight lines from one head origin and return `(area_deg2, sample_holes)`."""
+    area, holes = 0.0, []
+    for pitch in np.arange(pitch_deg[0], pitch_deg[1] + 1e-6, step_deg):
+        cos_pitch = math.cos(math.radians(pitch))
+        for yaw in np.arange(-yaw_deg, yaw_deg + 1e-6, step_deg):  # positive yaw looks to starboard
+            direction = np.array((math.sin(math.radians(yaw)) * cos_pitch,
+                                  math.cos(math.radians(yaw)) * cos_pitch, math.sin(math.radians(pitch))))
+            if math.isfinite(solid.ray_distance(origin, direction)):
+                continue
+            to_glass = glass.ray_distance(origin, direction)
+            beneath = deck is not None and _passes_beneath(deck, bounds, origin, direction, to_glass)
+            if not beneath and (math.isfinite(to_glass)
+                                or _closed_by_hull(skin, origin, direction, stations, sill)):
+                continue
+            area += step_deg * step_deg * cos_pitch
+            holes.append((float(yaw), float(pitch)))
+    return round(area, 2), holes[:400]
+
+
 def measure(cockpit: list[Mesh], exterior: list[Mesh], parts: list[Mesh], config: dict, bvh_factory,
             step_deg: float = 0.5,
-            yaw_deg: float = 150.0, pitch_deg: tuple[float, float] = (-85.0, 0.0)) -> dict:
-    """Solid angle of the holes in square degrees (worst head position), and where they are."""
+            yaw_deg: float = 150.0, pitch_deg: tuple[float, float] = (-85.0, 0.0),
+            include_extended: bool | None = None) -> dict:
+    """Solid angle of the holes in square degrees (worst head position), and where they are.
+
+    Baseline ``area_deg2`` covers ``HEADS`` (nominal eye and +/-10 cm lateral). When
+    ``include_extended`` (or ``[see_through].include_extended_heads``, default true) is enabled,
+    additional forward and upward head positions (``EXTENDED_HEADS`` or
+    ``[see_through].extended_heads``) are also measured and reported in ``extended_area_deg2``
+    and ``extended_views``. Set ``[see_through].require_extended_heads = true`` to fold those
+    extended positions into ``area_deg2`` once the fleet slits are closed.
+    """
     panes = [m for m in cockpit if _named(m.name, PANES)]
     hull = [m for m in exterior if m.name in HULL]
     if not panes or not hull:
         return {"available": False, "reason": "no separate window panes" if not panes else "no hull skin"}
-    patterns = config.get("see_through", {}).get("deck_objects", [])
+    st_cfg = config.get("see_through", {})
+    patterns = st_cfg.get("deck_objects", [])
     deck_parts = [m for m in parts if _named(m.name, patterns)]
     if patterns and not deck_parts:
         return {"available": False, "reason": f"no part matches deck_objects {patterns}"}
@@ -108,23 +181,43 @@ def measure(cockpit: list[Mesh], exterior: list[Mesh], parts: list[Mesh], config
     solid = bvh_factory([part for part in map(opaque_part, cockpit) if part is not None])
     glass, skin = bvh_factory(panes), bvh_factory(hull)
     stations, sill = glazing_sill(panes)
+    eye = np.asarray(config["pilot"]["eye_m"], dtype=float)
     views = []
     for head in HEADS:
-        origin = np.asarray(config["pilot"]["eye_m"], dtype=float) + np.asarray(head)
-        area, holes = 0.0, []
-        for pitch in np.arange(pitch_deg[0], pitch_deg[1] + 1e-6, step_deg):
-            cos_pitch = math.cos(math.radians(pitch))
-            for yaw in np.arange(-yaw_deg, yaw_deg + 1e-6, step_deg):  # positive yaw looks to starboard
-                direction = np.array((math.sin(math.radians(yaw)) * cos_pitch,
-                                      math.cos(math.radians(yaw)) * cos_pitch, math.sin(math.radians(pitch))))
-                if math.isfinite(solid.ray_distance(origin, direction)):
-                    continue
-                to_glass = glass.ray_distance(origin, direction)
-                beneath = deck is not None and _passes_beneath(deck, bounds, origin, direction, to_glass)
-                if not beneath and (math.isfinite(to_glass)
-                                    or _closed_by_hull(skin, origin, direction, stations, sill)):
-                    continue
-                area += step_deg * step_deg * cos_pitch
-                holes.append((float(yaw), float(pitch)))
-        views.append({"head_m": list(head), "area_deg2": round(area, 2), "holes_yaw_pitch_deg": holes[:400]})
-    return {"available": True, "area_deg2": max(v["area_deg2"] for v in views), "views": views}
+        origin = eye + np.asarray(head)
+        area, holes = _scan_head(origin, solid, glass, skin, deck, bounds, stations, sill,
+                                 step_deg, yaw_deg, pitch_deg)
+        views.append({"head_m": list(head), "area_deg2": area, "holes_yaw_pitch_deg": holes})
+    baseline_area = max(v["area_deg2"] for v in views)
+
+    use_extended = bool(st_cfg.get("include_extended_heads", True)) if include_extended is None else include_extended
+    require_extended = bool(st_cfg.get("require_extended_heads", False))
+    result = {
+        "available": True,
+        "area_deg2": baseline_area,
+        "baseline_area_deg2": baseline_area,
+        "views": views,
+    }
+    if use_extended:
+        raw_ext = st_cfg.get("extended_heads", EXTENDED_HEADS)
+        ext_heads = tuple(tuple(float(c) for c in h) for h in raw_ext)
+        extended_views = []
+        for req in ext_heads:
+            origin, actual, clamped = _resolve_head_origin(eye, req, solid, glass)
+            area, holes = _scan_head(origin, solid, glass, skin, deck, bounds, stations, sill,
+                                     step_deg, yaw_deg, pitch_deg)
+            extended_views.append({
+                "head_m": [round(float(c), 4) for c in actual],
+                "requested_head_m": list(req),
+                "clamped": clamped,
+                "area_deg2": area,
+                "holes_yaw_pitch_deg": holes,
+            })
+        extended_area = max((v["area_deg2"] for v in extended_views), default=0.0)
+        all_area = max(baseline_area, extended_area)
+        result["extended_area_deg2"] = extended_area
+        result["all_heads_area_deg2"] = all_area
+        result["extended_views"] = extended_views
+        if require_extended:
+            result["area_deg2"] = all_area
+    return result
