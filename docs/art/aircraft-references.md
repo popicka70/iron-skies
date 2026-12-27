@@ -493,6 +493,10 @@ dorsal VHF mast, nav lights, 3.40 m 4-blade Hamilton Standard prop, and split cl
 sliding `CanopyHood`; 4K procedural PBR natural Alclad / silver-lacquered laminar wings / 352nd FG
 Bodney Blue nose (`PE-H`, serial `44-73108` / `473108`, USAAF Star-and-Bar, zero copyrighted nose art).
 
+Outline pass (2026-12-27, spec 0140) — `tools/blender/build_p51d_shape.py`: canopy, spine, fin and tailplane of the base mesh
+moved to the outline of NAA drawing 109-00-109 (public domain) and a solved side photo (measured only). Points and their
+sources: `art/aircraft/p51d-25/side_profile.toml`.
+
 Hero pass intake (2026-11-28) — used for the P-51D geometry rework (tailplane/elevator
 length trim, dorsal fillet, belly radiator bath, exhausts, bubble canopy framing,
 gun ports):

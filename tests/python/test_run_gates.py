@@ -117,7 +117,7 @@ class RunGatesTests(unittest.TestCase):
                 script = f'PATH="{tmp}:$PATH"; finish() {{ echo "$@"; }}\n{functions}\ngate_python "{log}"'
                 out = subprocess.run(["bash", "-c", script], cwd=tmp, capture_output=True, text=True)
                 self.assertEqual(out.stdout.strip(), want, out.stderr)
-                self.assertEqual(log.read_text().count("tools/"), 4, "all four steps run")
+                self.assertEqual(log.read_text().count("tools/"), 5, "all five steps run")
 
     def test_linked_terrain_sets_are_ignored_and_sample_regions_are_not(self) -> None:
         # git reads a path that does not exist as a file, which is also how it sees the links of a worktree.

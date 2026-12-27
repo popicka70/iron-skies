@@ -55,6 +55,15 @@ class HitVolumeTests(unittest.TestCase):
                     if full:
                         self.assertGreaterEqual(min(full.values()), FULL, full)
 
+    def test_the_cockpit_volume_is_where_the_pilot_sits(self) -> None:
+        # The eye point of the P-51D moved by 28 cm and its volume stayed behind (spec 0139): nothing compared the two.
+        for path in sorted(hit.AIRCRAFT.glob("*/damage.json")):
+            with self.subTest(aircraft=path.parent.name):
+                lo, hi = hit.read_boxes(path)["Cockpit"][0]
+                look = hit.eye(path.parent.name)
+                np.testing.assert_allclose([hi[0] - look[0], lo[2] - look[2]], [0.90, -0.13], atol=0.03,
+                                           err_msg="run tools/build_hit_volumes.py --write")
+
     def test_an_upright_wire_runs_up_whatever_its_rounding_noise(self) -> None:
         ring = np.array([[.004, 0, 0], [0, .004, 0], [-.004, 0, 0], [0, -.004, 0]])
         for lean in (-1e-9, 0.0, 1e-9):

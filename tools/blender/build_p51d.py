@@ -107,14 +107,9 @@ SHIFT_Z = -0.100
 FUSELAGE_CUT_FRONT_Y = 1.460
 FUSELAGE_CUT_REAR_Y = -0.960
 
-# Sliding-hood lower frame (spec 0016 remaining work item 4). The lp41
-# `cockpit.Frame` carries a deep opaque skirt from the sill up to the bubble's
-# lower glass edge (z ~ 0.47-0.63 m, 13-15 cm tall). The real hood is glazed down
-# to a slim lower frame, and the hero cockpit's `HoodPane` already runs to the sill
-# + HOOD_FRAME_SILL_RISE. Every frame face between that height and the glass edge,
-# along the glazed span, moves into `CanopyHoodGlass`; the front bow, the rear
-# fairing tip and the slim lower frame stay opaque. Keep these in step with
-# `build_p51d_cockpit.py` (`HOOD_SILL_RISE`, `sill_z_curve`).
+# Sliding-hood lower frame. This step takes the deep skirt of lp41 off the frame, because the cockpit of spec 0016 had
+# glass down to the sill. That was wrong: NAA 109-00-109 and photos show a metal skirt 13 cm deep. The saved scene keeps
+# the slim frame; `rejoin_skirt` in `build_p51d_shape.py` gives the skirt back (spec 0140).
 HOOD_FRAME_SILL_RISE = 0.034
 HOOD_SKIRT_Y_RANGE = (-0.56, 0.92)   # glazed span: aft of the front bow, ahead of the tail tip
 HOOD_SKIRT_GLASS_LIP = 0.020         # frame lip overlapping the glass edge goes with the skirt
@@ -971,24 +966,26 @@ def build_exterior_cockpit_legacy(
     exterior: bpy.types.Collection,
 ) -> list[bpy.types.Object]:
     """Build exterior-visible cockpit interior & seated 1944 USAAF pilot (hidden in hero cockpit view)."""
+    # Stations of the cockpit (art/aircraft/p51d-25/cockpit_geometry.toml), seen from outside.
     parts = [
-        box("ExtCockpitFloor", (0.0, 0.14, -0.05), (0.48, 1.08, 0.04), exterior, mats["interior"]),
-        box("ExtCockpitWallL", (-0.24, 0.14, 0.14), (0.03, 1.04, 0.34), exterior, mats["interior"]),
-        box("ExtCockpitWallR", (0.24, 0.14, 0.14), (0.03, 1.04, 0.34), exterior, mats["interior"]),
-        box("ExtCockpitRear", (0.0, -0.42, 0.22), (0.34, 0.04, 0.40), exterior, mats["interior"]),
-        box("ExtCockpitFront", (0.0, 0.72, 0.20), (0.44, 0.04, 0.44), exterior, mats["interior"]),
-        box("ExtCockpitDash", (0.0, 0.68, 0.41), (0.44, 0.06, 0.30), exterior, mats["cockpit_dark"]),
-        box("ExtCoaming", (0.0, 0.78, 0.56), (0.44, 0.14, 0.05), exterior, mats["leather"],
-            rotation=(math.radians(-10.0), 0.0, 0.0)),
-        box("ExtGunsight", (0.0, 0.72, 0.65), (0.11, 0.13, 0.07), exterior, mats["cockpit_dark"]),
-        box("ExtSeatPan", (0.0, -0.16, 0.06), (0.36, 0.36, 0.06), exterior, mats["leather"]),
-        box("ExtSeatBack", (0.0, -0.34, 0.32), (0.32, 0.06, 0.44), exterior, mats["interior"]),
-        box("ExtArmourPlate", (0.0, -0.38, 0.36), (0.28, 0.03, 0.50), exterior, mats["cockpit_dark"]),
-        box("ExtHeadrest", (0.0, -0.36, 0.64), (0.16, 0.08, 0.11), exterior, mats["leather"]),
-        cylinder_between("ExtControlStick", (0.0, 0.34, -0.02), (0.0, 0.28, 0.35), 0.018, exterior, mats["cockpit_dark"], vertices=10),
+        box("ExtCockpitFloor", (0.0, 0.70, -0.24), (0.48, 1.12, 0.04), exterior, mats["interior"]),
+        box("ExtCockpitWallL", (-0.25, 0.70, -0.02), (0.03, 1.08, 0.42), exterior, mats["interior"]),
+        box("ExtCockpitWallR", (0.25, 0.70, -0.02), (0.03, 1.08, 0.42), exterior, mats["interior"]),
+        box("ExtRadioDeck", (0.0, -0.24, 0.17), (0.48, 1.06, 0.03), exterior, mats["interior"]),
+        box("ExtRadioSet", (0.0, 0.02, 0.27), (0.32, 0.34, 0.17), exterior, mats["cockpit_dark"]),
+        box("ExtCockpitDash", (0.0, 1.24, 0.20), (0.46, 0.06, 0.36), exterior, mats["cockpit_dark"]),
+        box("ExtCoaming", (0.0, 1.12, 0.40), (0.48, 0.24, 0.05), exterior, mats["leather"],
+            rotation=(math.radians(-8.0), 0.0, 0.0)),
+        box("ExtGunsight", (0.0, 1.02, 0.47), (0.11, 0.13, 0.09), exterior, mats["cockpit_dark"]),
+        box("ExtSeatPan", (0.0, 0.64, -0.08), (0.36, 0.38, 0.06), exterior, mats["leather"]),
+        box("ExtSeatBack", (0.0, 0.42, 0.16), (0.34, 0.06, 0.46), exterior, mats["interior"]),
+        box("ExtArmourPlate", (0.0, 0.28, 0.42), (0.28, 0.02, 0.52), exterior, mats["cockpit_dark"]),
+        box("ExtHeadrest", (0.0, 0.32, 0.545), (0.15, 0.05, 0.13), exterior, mats["leather"]),
+        cylinder_between("ExtControlStick", (0.0, 1.05, -0.24), (0.0, 1.04, 0.185), 0.018, exterior, mats["cockpit_dark"], vertices=10),
     ]
+    fittings = len(parts)
 
-    # Seated 1944 USAAF 352nd FG P-51D Fighter Pilot (helmet crown Z=0.84, clear of bubble crown Z=0.99)
+    # Seated 1944 USAAF 352nd FG P-51D Fighter Pilot (built at Y=-0.22, seated at the end)
     py = -0.22
     parts.append(cylinder_between("PilotTorso", (0.0, py - 0.02, 0.14), (0.0, py + 0.01, 0.56),
                                   0.140, exterior, mats["pilot_jacket"], vertices=12))
@@ -1033,6 +1030,8 @@ def build_exterior_cockpit_legacy(
     parts.append(tube_from_points("PilotOxyHose", [
         (0.0, py + 0.168, 0.682), (0.04, py + 0.160, 0.58), (0.06, py + 0.11, 0.48),
     ], 0.010, exterior, mats["cockpit_dark"], resolution=1))
+    for part in parts[fittings:]:
+        part.location += Vector((0.0, 0.76, -0.165))  # his eye: 0.65 m ahead of the origin, 0.60 m up
     return parts
 
 

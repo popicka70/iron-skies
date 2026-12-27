@@ -25,13 +25,13 @@ public sealed class AirframeHitVolumeDataTests
     }
 
     // Points on the drawn skin of each LOD0, one type per layout: fighter, biplane, twin fins, twin booms, tailless.
-    // None but the P-51 tailplane and the Me 163 fin lay inside the generic boxes.
+    // None but the Me 163 fin lies inside the generic boxes.
     [Theory]
     [InlineData("bf109-g6", 0.75, 1.44, 0.26, AirframePartId.WingInnerR)]
     [InlineData("bf109-g6", -4.52, 1.14, -0.77, AirframePartId.TailplaneR)]
     [InlineData("p51d-25", 0.99, 1.55, 0.44, AirframePartId.WingInnerR)]
     [InlineData("p51d-25", 1.13, 4.23, 0.24, AirframePartId.WingOuterR)]
-    [InlineData("p51d-25", -3.72, 0.89, -0.20, AirframePartId.TailplaneR)]
+    [InlineData("p51d-25", -3.72, 0.89, -0.04, AirframePartId.TailplaneR)]
     [InlineData("po2", -0.07, 1.62, -1.21, AirframePartId.WingInnerR)]
     [InlineData("po2", 0.14, 4.28, -1.28, AirframePartId.WingOuterR)]
     [InlineData("po2", -4.56, 0.92, -0.30, AirframePartId.TailplaneR)]
