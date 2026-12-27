@@ -61,9 +61,9 @@ flock /tmp/iron-skies-gpu.lock ./tools/cockpit_smoke_test.sh p51d-25
 
 ## Remaining work
 
-- Exterior against NAA 109-00-109: bow 6-8 cm too far forward, windscreen foot at y 1.49 instead of 1.36, hood crown
-  0.08 m too high, spine behind the hood 0.11-0.14 m too low, lower corner of the windscreen side pane 7 cm too high
-  (this makes the black wall under the glass). A separate change; the cockpit then moves with the bow.
+- Exterior against NAA 109-00-109: done in spec [0140](0140-p51d-exterior-outline.md). The numbers noted here first (bow
+  6-8 cm, spine too low) compared the drawing without the 1.5 deg between reference line and thrust line. The cockpit
+  moved 0.095 m aft and 0.115 m down with the hull; the distances between its parts did not change.
 - Placards on the port sill (diving speeds, flap limits, maker's plate) and lettering on the trim wheels.
 - The pedals are in place but hidden behind the lower edge of the panel from the normal eye point; the photos that show
   them were taken 0.25 m lower.
