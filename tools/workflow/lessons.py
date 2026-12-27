@@ -14,7 +14,25 @@ from shellscan import Command, scan
 
 LEDGER = Path(__file__).with_name("lessons.toml")
 STAGES = ("doc", "tool", "guard", "gate")
-CONDITIONS = ("wait-loop", "pipe-then-chain", "on-main", "timeout-before-lock", "main-moved", "missing-python-module")
+CONDITIONS = (
+    "wait-loop",
+    "pipe-then-chain",
+    "on-main",
+    "timeout-before-lock",
+    "main-moved",
+    "missing-python-module",
+    "tail-obsolete-count",
+    "lfs-show-redirect",
+)
+LFS_EXT_RE = re.compile(
+    r"\.(?:glb|blend|fbx|psd|exr|hdr|tga|dds|ktx2|png|webp|wav|ogg|flac|mp3|ttf|otf)$",
+    re.I,
+)
+LFS_JPG_RE = re.compile(r"\.jpe?g$", re.I)
+NON_LFS_EXT_RE = re.compile(
+    r"\.(?:import|json|toml|md|txt|py|cs|gd|sh|cmd|bat|cfg|yml|yaml|gdshader|gdshaderinc|glsl|glslinc|tscn|tres|uid|csv|xml|html|css|js)$",
+    re.I,
+)
 SLOW_RE = re.compile(r"\brun_gates\b|\bjobs\.py\b.* wait\b|^sleep\b|^gh (run watch|event)\b")
 GUARD_TAG = "[workflow-guard:"
 
@@ -154,6 +172,50 @@ def _hits(guard: Guard, cmd: Command, branch_of: Callable[[str | None], str | No
             return True
         if any("I" in f or "s" in f for f in flags) and "sys.path" not in code:
             return bool(re.search(stmt + r"(?:numpy|rasterio|shapely|osmium)\b", code))
+        return False
+    if guard.when == "tail-obsolete-count":
+        args = cmd.argv[1:]
+        i, has_obsolete, other_flags, files = 0, False, False, []
+        while i < len(args):
+            a = args[i]
+            if a == "--":
+                files.extend(args[i + 1:])
+                break
+            if a in ("-n", "-c", "-s", "--lines", "--bytes", "--pid", "--sleep-interval", "--max-unchanged-stats"):
+                other_flags = True
+                i += 2
+                continue
+            if re.fullmatch(r"[-+]\d+[bckmKMG]?[fF]?", a):
+                has_obsolete = True
+            elif a.startswith("-"):
+                other_flags = True
+            else:
+                files.append(a)
+            i += 1
+        if not has_obsolete:
+            return False
+        return other_flags or len(files) >= 2 or any(any(ch in f for ch in "*?[") for f in files)
+    if guard.when == "lfs-show-redirect":
+        if cmd.piped or cmd.stdout_redirect in ("", "/dev/null"):
+            return False
+        # Locate `show` subcommand and its `<rev>:<path>` operand.
+        args = cmd.argv[1:]
+        k = 0
+        while k < len(args) and args[k].startswith("-"):
+            k += 2 if args[k] in ("-C", "-c", "--git-dir", "--work-tree") else 1
+        if k >= len(args) or args[k] != "show":
+            return False
+        operands = [a for a in args[k + 1:] if not a.startswith("-")]
+        rev_path = next((a for a in operands if ":" in a), "")
+        if not rev_path:
+            return False
+        repo_path = rev_path.split(":", 1)[1]
+        if repo_path.startswith(("docs/media/", "game/assets/terrain/")) or NON_LFS_EXT_RE.search(repo_path):
+            return False
+        if LFS_EXT_RE.search(repo_path) or LFS_EXT_RE.search(cmd.stdout_redirect):
+            return True
+        if LFS_JPG_RE.search(repo_path) or (LFS_JPG_RE.search(cmd.stdout_redirect) and not repo_path.startswith("docs/")):
+            return not repo_path.startswith(("docs/media/", "game/assets/terrain/"))
         return False
     return True
 
