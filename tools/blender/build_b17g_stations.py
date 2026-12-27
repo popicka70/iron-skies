@@ -61,14 +61,14 @@ def _add_b17_nose_enclosure(
 
     mb = kit.MeshBuilder(default_double_sided=True)
 
-    # Blown Plexiglas nose cone rings (y = 4.55..6.16, center z = -1.04, inward normals)
+    # Blown Plexiglas nose cone rings (y = 4.55..6.18, center z = -0.88, inward normals)
     nose_specs = (
-        (4.55, 1.02, 0.72, -1.04),
-        (4.85, 0.96, 0.68, -1.04),
-        (5.22, 0.86, 0.62, -1.04),
-        (5.58, 0.70, 0.52, -1.05),
-        (5.90, 0.46, 0.36, -1.07),
-        (6.10, 0.22, 0.19, -1.09),
+        (4.55, 0.99, 0.78, -0.88),
+        (4.85, 0.94, 0.74, -0.88),
+        (5.22, 0.85, 0.68, -0.88),
+        (5.58, 0.70, 0.56, -0.88),
+        (5.90, 0.48, 0.40, -0.88),
+        (6.14, 0.22, 0.20, -0.88),
     )
     rings = [
         [loc(rx * math.cos(2.0 * math.pi * k / 20), y, zc + rz * math.sin(2.0 * math.pi * k / 20))
@@ -89,34 +89,34 @@ def _add_b17_nose_enclosure(
 
     # Flat circular lower optical bomb-aiming glass frame aligned to bombardier sightline (hollow center!)
     if include_stowed_yoke:
-        mb.ring(loc(0.0, 5.90, -1.26), (0.0, 0.82, -0.57), 0.21, 0.014, "gunmetal_parkerized", segs=24, tube_segs=6)
+        mb.ring(loc(0.0, 5.95, -1.06), (0.0, 0.82, -0.57), 0.21, 0.014, "gunmetal_parkerized", segs=24, tube_segs=6)
     else:
-        mb.ring(loc(0.0, 6.11, -1.11), (0.0, 0.95, -0.30), 0.19, 0.013, "gunmetal_parkerized", segs=24, tube_segs=6)
+        mb.ring(loc(0.0, 6.14, -0.92), (0.0, 0.95, -0.30), 0.19, 0.013, "gunmetal_parkerized", segs=24, tube_segs=6)
 
     # ANA 611 Interior Green floor deck + aft bulkhead w/ crawlway arch to flight deck
-    mb.box(loc(0.0, 5.10, -1.56), (1.36, 1.38, 0.04), "ana611_interior_green", bevel=0.004)
-    mb.box(loc(0.0, 4.46, -1.04), (1.84, 0.05, 1.18), "ana611_interior_green")
-    mb.box(loc(0.0, 4.49, -1.20), (0.56, 0.03, 0.72), "rlm66_dark_grey", bevel=0.004)
+    mb.box(loc(0.0, 5.10, -1.42), (1.36, 1.38, 0.04), "ana611_interior_green", bevel=0.004)
+    mb.box(loc(0.0, 4.46, -0.88), (1.84, 0.05, 1.18), "ana611_interior_green")
+    mb.box(loc(0.0, 4.49, -1.06), (0.56, 0.03, 0.72), "rlm66_dark_grey", bevel=0.004)
 
     # Bombardier leather cushion mat + wooden navigator chart table (aft-port)
-    mb.box(loc(0.0, 5.02, -1.51), (0.48, 0.56, 0.05), "leather_brown", bevel=0.010)
-    mb.box(loc(-0.56, 4.82, -1.16), (0.46, 0.58, 0.032), "leather_brown", bevel=0.004)
+    mb.box(loc(0.0, 5.02, -1.37), (0.48, 0.56, 0.05), "leather_brown", bevel=0.010)
+    mb.box(loc(-0.56, 4.82, -1.02), (0.46, 0.58, 0.032), "leather_brown", bevel=0.004)
     for lx in (-0.74, -0.38):
-        mb.cyl(loc(lx, 4.82, -1.54), loc(lx, 4.82, -1.17), 0.014, 0.014, "ana611_interior_green", segs=8)
+        mb.cyl(loc(lx, 4.82, -1.40), loc(lx, 4.82, -1.03), 0.014, 0.014, "ana611_interior_green", segs=8)
 
     # Starboard bomb-bay intervalometer, C-1 autopilot switches, oxygen bottle & interphone box
-    mb.box(loc(0.62, 5.26, -1.24), (0.16, 0.44, 0.24), "rlm66_dark_grey", bevel=0.005)
-    mb.box(loc(0.56, 5.32, -1.22), (0.04, 0.30, 0.14), "ana611_interior_green", bevel=0.003)
+    mb.box(loc(0.62, 5.26, -1.10), (0.16, 0.44, 0.24), "rlm66_dark_grey", bevel=0.005)
+    mb.box(loc(0.56, 5.32, -1.08), (0.04, 0.30, 0.14), "ana611_interior_green", bevel=0.003)
     for dy in (-0.08, 0.0, 0.08):
-        mb.cyl(loc(0.53, 5.32 + dy, -1.20), loc(0.51, 5.32 + dy, -1.20), 0.008, 0.008, "steel_machined", segs=8)
-    mb.cyl(loc(0.53, 5.42, -1.17), loc(0.51, 5.42, -1.17), 0.011, 0.011, "warning_lamp_red", segs=10)
-    mb.cyl(loc(-0.72, 5.22, -1.36), loc(-0.72, 5.56, -1.36), 0.068, 0.068, "zinc_chromate_yellow", segs=14)
-    mb.box(loc(-0.62, 5.28, -1.16), (0.14, 0.34, 0.20), "ana611_interior_green", bevel=0.004)
+        mb.cyl(loc(0.53, 5.32 + dy, -1.06), loc(0.51, 5.32 + dy, -1.06), 0.008, 0.008, "steel_machined", segs=8)
+    mb.cyl(loc(0.53, 5.42, -1.03), loc(0.51, 5.42, -1.03), 0.011, 0.011, "warning_lamp_red", segs=10)
+    mb.cyl(loc(-0.72, 5.22, -1.22), loc(-0.72, 5.56, -1.22), 0.068, 0.068, "zinc_chromate_yellow", segs=14)
+    mb.box(loc(-0.62, 5.28, -1.02), (0.14, 0.34, 0.20), "ana611_interior_green", bevel=0.004)
 
     # Detailed Norden M-9 stabilized bombsight on shock pedestal (framed in lower bombardier view, clear of sightline!)
     if include_norden:
-        ny, nz = 5.64, -1.39
-        mb.cyl(loc(0.0, ny, -1.54), loc(0.0, ny, nz + 0.04), 0.032, 0.026, "steel_machined", segs=14)
+        ny, nz = 5.64, -1.25
+        mb.cyl(loc(0.0, ny, -1.40), loc(0.0, ny, nz + 0.04), 0.032, 0.026, "steel_machined", segs=14)
         mb.cyl(loc(0.0, ny, nz + 0.04), loc(0.0, ny, nz + 0.13), 0.078, 0.068, "gunmetal_parkerized", segs=18)
         mb.box(loc(0.0, ny + 0.01, nz + 0.17), (0.125, 0.135, 0.085), "gunmetal_blued", bevel=0.007)
         mb.cyl(loc(0.0, ny - 0.04, nz + 0.20), loc(0.0, ny - 0.07, nz + 0.23), 0.020, 0.018, "rubber_grip", segs=12)
@@ -125,18 +125,17 @@ def _add_b17_nose_enclosure(
 
     # Overhead hinged Bendix chin yoke rail (visible stowed above bombardier)
     if include_stowed_yoke:
-        mb.cyl(loc(-0.24, 5.15, -0.46), loc(0.24, 5.15, -0.46), 0.014, 0.014, "steel_machined", segs=10)
-        mb.box(loc(0.0, 5.15, -0.50), (0.12, 0.10, 0.06), "gunmetal_parkerized", bevel=0.004)
+        mb.cyl(loc(-0.24, 5.15, -0.32), loc(0.24, 5.15, -0.32), 0.014, 0.014, "steel_machined", segs=10)
+        mb.box(loc(0.0, 5.15, -0.36), (0.12, 0.10, 0.06), "gunmetal_parkerized", bevel=0.004)
 
     return mb.finish(name, parent, col, eye_ref=eye_ref_local)
 
 
 def build_bombardier(col: bpy.types.Collection) -> dict:
     """1. Glazed-nose Norden M-9 bombardier station (pulled aft behind Norden pedestal)."""
-    root_pos = (0.0, 5.55, -0.98)
+    root_pos = (0.0, 5.55, -0.84)
     root = kit.create_empty("Station_bombardier_Root", root_pos, None, col, display_size=0.14)
-    # bombing.json eyeBody=[5.26, 0, 0.82] -> Blender (0, 5.26, -0.82) -> local (0, -0.29, +0.16)
-    # Places the 3D Norden M-9 (Y=5.64) + side consoles cleanly in the lower view ahead of camera!
+    # bombing.json eyeBody=[5.26, 0, 0.68] -> Blender (0, 5.26, -0.68) -> local (0, -0.29, +0.16)
     eye_local = (0.0, -0.29, 0.16)
     look_bl = Vector((0.0, 0.82, -0.57)).normalized()
     enc = _add_b17_nose_enclosure(
@@ -154,7 +153,7 @@ def build_bombardier(col: bpy.types.Collection) -> dict:
 
 def build_chin(col: bpy.types.Collection) -> dict:
     """2. Bombardier's remote Bendix Model D chin turret column + N-6A reflector sight."""
-    root_pos = (0.0, 5.18, -0.98)
+    root_pos = (0.0, 5.22, -0.84)
     h = kit.create_station_hierarchy("chin", root_pos, col, start_az_deg=0.0, start_el_deg=0.0)
     eye_local = (0.0, -0.34, 0.14)
 
@@ -180,14 +179,14 @@ def build_chin(col: bpy.types.Collection) -> dict:
         pm.box((sx, -0.085, -0.04), (0.012, 0.022, 0.042), "steel_machined", bevel=0.002)
     pm.cyl((0.18, -0.115, 0.005), (0.18, -0.132, 0.005), 0.008, 0.008, "steel_machined", segs=10)
     pm.tube([(0.06, -0.04, -0.05), (0.10, -0.02, -0.18), (0.08, 0.02, -0.34)], 0.007, "rubber_grip", segs=6)
-    # Cast remote under-chin turret pod breech cradle visible beneath nose floor (z = -1.08)
-    pm.box((0.0, -0.62, -1.08), (0.44, 0.36, 0.20), "gunmetal_parkerized", bevel=0.012)
+    # Cast remote under-chin turret pod breech cradle visible beneath nose floor (z = -1.21 -> world -2.05)
+    pm.box((0.0, -0.04, -1.21), (0.44, 0.36, 0.20), "gunmetal_parkerized", bevel=0.012)
     pm.finish("BendixYoke_chin", h["pitch"], col)
 
-    # Twin .50 AN/M2 barrels & muzzle refs at exact exterior chin pod height (y=-0.61 -> world 4.57, z=-1.08 -> -2.06)
+    # Twin .50 AN/M2 barrels & muzzle refs at exact exterior chin pod height (y=+0.08 -> world 5.30, z=-1.21 -> -2.05)
     for i, sx in enumerate((-0.14, 0.14)):
         kit._build_barrel_recoil(
-            "chin", i, (sx, -0.45, -1.08), 0.87, h["pitch"], col,
+            "chin", i, (sx, 0.08, -1.21), 0.87, h["pitch"], col,
             jacket_len=0.44, r_jacket=0.031, r_barrel=0.0155, flash_len=0.08, flash_r=0.023,
         )
 
@@ -203,7 +202,7 @@ def build_cheek(col: bpy.types.Collection, side: int) -> dict:
     is_left = side < 0
     sid = "cheek_l" if is_left else "cheek_r"
     s = -1.0 if is_left else 1.0
-    pivot_bl = kit.body_to_blender((4.41, s * 1.13, 0.99))
+    pivot_bl = kit.body_to_blender((4.44, s * 1.05, 0.79))
     start_az = -42.5 if is_left else 42.5
 
     h = kit.create_station_hierarchy(sid, pivot_bl, col, start_az_deg=start_az, start_el_deg=0.0)
@@ -264,7 +263,7 @@ def build_cheek(col: bpy.types.Collection, side: int) -> dict:
 
 def build_top(col: bpy.types.Collection) -> dict:
     """5. Sperry Type A-1A upper turret w/ twin .50 AN/M2 & Sperry K-3 gyro computing sight."""
-    pivot_bl = kit.body_to_blender((0.61, 0.0, -0.74))
+    pivot_bl = kit.body_to_blender((0.95, 0.0, -0.82))
     h = kit.create_station_hierarchy("top", pivot_bl, col, start_az_deg=0.0, start_el_deg=5.0)
     enc = kit.build_turret_sperry_top("top", h["yaw"], col, seat_parent=h["pitch"], paint="ana611_interior_green")
 
@@ -287,7 +286,7 @@ def build_top(col: bpy.types.Collection) -> dict:
 
 def build_ball(col: bpy.types.Collection) -> dict:
     """6. Sperry Type A-2 44-in cast-aluminum ball turret w/ Sperry K-4 gyro computing sight."""
-    pivot_bl = kit.body_to_blender((-4.13, 0.0, 2.18))
+    pivot_bl = kit.body_to_blender((-5.15, 0.0, 2.05))
     h = kit.create_station_hierarchy("ball", pivot_bl, col, start_az_deg=180.0, start_el_deg=-25.0)
     ball = kit.build_turret_sperry_ball("ball", h["yaw"], h["pitch"], col, paint="aluminum_bare")
 
@@ -310,7 +309,7 @@ def build_waist(col: bpy.types.Collection, side: int) -> dict:
     """7 & 8. Staggered bare-Alclad K-6 waist window bays (`waist_l` fwd, `waist_r` aft)."""
     is_left = side < 0
     sid = "waist_l" if is_left else "waist_r"
-    pivot_body = (-7.53, -1.17, 0.89) if is_left else (-7.98, 1.15, 0.88)
+    pivot_body = (-7.55, -1.06, 0.66) if is_left else (-8.15, 1.03, 0.64)
     start_az = -90.0 if is_left else 90.0
     pivot_bl = kit.body_to_blender(pivot_body)
 
@@ -342,7 +341,7 @@ def build_waist(col: bpy.types.Collection, side: int) -> dict:
 
 def build_tail(col: bpy.types.Collection) -> dict:
     """9. Cheyenne manual counterbalanced tail turret w/ twin .50 M2 & N-8 reflector sight."""
-    pivot_bl = kit.body_to_blender((-15.81, 0.0, 0.73))
+    pivot_bl = kit.body_to_blender((-15.82, 0.0, 0.47))
     h = kit.create_station_hierarchy("tail", pivot_bl, col, start_az_deg=180.0, start_el_deg=0.0)
     enc = kit.build_turret_cheyenne_tail("tail", h["yaw"], col, seat_parent=h["pitch"], paint="ana611_interior_green")
 
@@ -366,7 +365,7 @@ def build_tail(col: bpy.types.Collection) -> dict:
 
 def build_radio(col: bpy.types.Collection) -> dict:
     """10. Radio room dorsal K-5 hatch (opened skylight + BC-348/BC-375 radio racks, el=+35°)."""
-    pivot_bl = kit.body_to_blender((-4.33, 0.0, -0.37))
+    pivot_bl = kit.body_to_blender((-4.30, 0.0, -0.56))
     h = kit.create_station_hierarchy("radio", pivot_bl, col, start_az_deg=180.0, start_el_deg=35.0)
 
     # Custom B-17G Radio Room interior w/ opened forward-hinged skylight & BC-348/BC-375 racks below
