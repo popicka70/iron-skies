@@ -74,7 +74,8 @@ def apply_clean(clean: dict) -> None:
         if "rect" in op:
             draw.rectangle(op["rect"], fill=int(op.get("value", 255)))
         elif "line" in op:
-            draw.line(op["line"], fill=int(op.get("value", 255)),
+            points = op["line"]  # flat [x0, y0, x1, y1] or a list of points
+            draw.line([tuple(p) for p in points] if isinstance(points[0], list) else points, fill=int(op.get("value", 255)),
                       width=int(op.get("width", 5)))
         elif "polygon" in op:
             draw.polygon([tuple(p) for p in op["polygon"]],
