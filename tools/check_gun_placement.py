@@ -57,6 +57,7 @@ _EXCLUDED_NODE_PREFIXES = (
     "CockpitStatic",
     "Needle",
     "DamageSmokeAnchor",
+    "Gear",  # a lowered wheel can stand ahead of the wing at a gun's station and is no place for a muzzle
 )
 
 # Mounts that are historically aft-only and MUST NOT include forward 0 deg fire.

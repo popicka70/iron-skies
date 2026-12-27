@@ -495,7 +495,8 @@ Bodney Blue nose (`PE-H`, serial `44-73108` / `473108`, USAAF Star-and-Bar, zero
 
 Outline pass (2026-12-27, spec 0140) — `tools/blender/build_p51d_shape.py`: canopy, spine, fin and tailplane of the base mesh
 moved to the outline of NAA drawing 109-00-109 (public domain) and a solved side photo (measured only). Points and their
-sources: `art/aircraft/p51d-25/side_profile.toml`.
+sources: `art/aircraft/p51d-25/side_profile.toml`. Below the canopy (spec 0141, `tools/blender/p51d_lower_body.py`) a second solved photo,
+from below with the gear down, decides where drawing and side photo differ.
 
 Hero pass intake (2026-11-28) — used for the P-51D geometry rework (tailplane/elevator
 length trim, dorsal fillet, belly radiator bath, exhausts, bubble canopy framing,

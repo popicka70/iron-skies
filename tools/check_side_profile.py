@@ -3,8 +3,9 @@
 
 ``blueprint_score.py`` gives one overlap for the whole view, and a fin that is 30 cm too tall costs only 2 % of it.
 This looks at every point by itself: ``art/aircraft/<id>/side_profile.toml`` holds the outline (``top``, ``bottom``),
-steep edges (``[[edge]]``), heights of single parts (``[[level]]``) and half widths from a top view (``[[width]]``) in the
-frame of the model.
+steep edges (``[[edge]]``), heights of single parts (``[[level]]``), half widths from a top view (``[[width]]``) and the place
+of parts that stand out of the outline, such as wheels, exhausts and masts (``[[part]]``), in the frame of the model. A
+point of ``top`` or ``bottom`` may carry its own tolerance as a third number.
 
     python3 tools/check_side_profile.py [--aircraft p51d-25] [--glb file.glb] [--json out.json]
 
@@ -27,7 +28,8 @@ sys.path.insert(0, str(ROOT / "tools"))
 from check_airframe_skin import load  # noqa: E402
 
 STEP = 0.005  # metres between samples along the fuselage
-SKIP = ("Needle", "Cockpit", "Fallback", "Propeller", "Prop", "Gear", "CanopyFrameLegacy", "Hardware")
+SKIP = ("Needle", "Cockpit", "Fallback", "CanopyFrameLegacy")
+APART = ("Propeller", "Prop", "Gear", "Hardware")  # not in the outline; ``[[part]]`` can look at them
 
 
 def silhouette(tri: np.ndarray, across: bool = False) -> np.ndarray:
@@ -53,7 +55,8 @@ def extreme(values: np.ndarray, high: bool) -> float:
 def measure(tri: np.ndarray, names: np.ndarray, spec: dict) -> list[dict]:
     """One row per reference point: name, wanted, found, error in metres and whether it is inside the tolerance."""
     default = spec["tolerance_m"]
-    whole = silhouette(tri)
+    apart = {n: any(s in n for s in APART) for n in set(names)}
+    whole = silhouette(tri[np.array([not apart[n] for n in names], bool)])
     rows = []
 
     def add(name: str, wanted: float, found: float, tolerance: float) -> None:
@@ -62,9 +65,9 @@ def measure(tri: np.ndarray, names: np.ndarray, spec: dict) -> list[dict]:
                      "ok": bool(abs(error) <= tolerance)})  # NaN is not ok
 
     for side in ("top", "bottom"):
-        for y, z in spec.get(side, ()):
+        for y, z, *tolerance in spec.get(side, ()):
             near = whole[np.abs(whole[:, 0] - y) < STEP]
-            add(f"{side} y {y:+.2f}", z, extreme(near[:, 1], side == "top"), default)
+            add(f"{side} y {y:+.2f}", z, extreme(near[:, 1], side == "top"), *(tolerance or [default]))
     for e in spec.get("edge", ()):
         p = silhouette(tri[np.isin(names, e["node"])])
         p = p[(np.abs(p[:, 1] - e["z"]) < STEP) & (p[:, 0] < e.get("aft_of", np.inf))]
@@ -78,6 +81,15 @@ def measure(tri: np.ndarray, names: np.ndarray, spec: dict) -> list[dict]:
         p = silhouette(tri[np.isin(names, e["node"])], across=True)
         p = np.abs(p[np.abs(p[:, 0] - e["y"]) < 2 * STEP][:, 1])
         add(e["name"], e["x"], extreme(p, True), e.get("tolerance_m", default))
+    for e in spec.get("part", ()):
+        p = silhouette(tri[np.isin(names, e["node"])])
+        (y0, y1), (z0, z1) = e.get("y", (-np.inf, np.inf)), e.get("z", (-np.inf, np.inf))
+        p = p[(p[:, 0] >= y0) & (p[:, 0] <= y1) & (p[:, 1] >= z0) & (p[:, 1] <= z1)]
+        for axis, key in enumerate(("at_y", "at_z")):
+            for side, wanted in e.get(key, {}).items():
+                ends = extreme(p[:, axis], True), extreme(p[:, axis], False)
+                found = {"high": ends[0], "front": ends[0], "low": ends[1], "rear": ends[1], "middle": sum(ends) / 2}[side]
+                add(f"{e['name']}, {side} {key[3:]}", wanted, found, e.get("tolerance_m", default))
     return rows
 
 

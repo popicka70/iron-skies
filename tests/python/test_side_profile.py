@@ -11,6 +11,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / "tools"), str(ROOT / "tools/blender")]
 import build_p51d_shape as shape_pass  # noqa: E402
 import check_side_profile as profile  # noqa: E402
+import p51d_lower_body as low  # noqa: E402
 
 SPEC = tomllib.loads((ROOT / "art/aircraft/p51d-25/side_profile.toml").read_text(encoding="utf-8"))
 
@@ -42,6 +43,15 @@ class SideProfileTests(unittest.TestCase):
             {"name": "right", "node": ["Hood"], "y": 0.2, "x": 0.4}, {"name": "too wide", "node": ["Hood"], "y": 0.2, "x": 0.35}]})
         self.assertEqual([(r["ok"], r["error"]) for r in rows], [(True, 0.0), (False, 0.05)])
 
+    def test_a_part_outside_the_outline_is_measured_alone(self):
+        tri = np.concatenate([slab(-1, 1, -0.5, 0.5), slab(0.2, 0.4, -0.9, -0.7)])
+        names = np.array(["Body"] * 2 + ["GearWheelR"] * 2)
+        spec = {"tolerance_m": 0.02, "bottom": [[0.3, -0.5, 0.001]], "part": [
+            {"name": "wheel", "node": ["GearWheelR"], "at_y": {"middle": 0.3, "front": 0.45}, "at_z": {"low": -0.9}}]}
+        rows = profile.measure(tri, names, spec)
+        self.assertEqual([(r["name"], r["ok"]) for r in rows], [
+            ("bottom y +0.30", True), ("wheel, middle y", True), ("wheel, front y", False), ("wheel, low z", True)], rows)
+
     def test_a_missing_part_is_not_ok(self):
         rows = profile.measure(slab(-1, 1, -0.5, 0.5), np.array(["Other"] * 2), self.SPEC)
         self.assertEqual([r["ok"] for r in rows], [True, True, False, False])
@@ -61,7 +71,7 @@ class ShapeTests(unittest.TestCase):
         want = np.interp(moved[:, 1], *np.array(sorted(map(tuple, SPEC["top"]))).T)
         self.assertLess(np.abs(moved[:, 2] - want).max(), SPEC["tolerance_m"])
 
-    def test_the_belly_the_exhausts_and_the_wing_stay(self):
+    def test_the_pass_of_the_canopy_leaves_the_belly_and_the_wing(self):
         points = np.array([[0.0, 0.5, -0.8], [0.3, -2.0, -0.4], [0.4, 3.5, 0.02], [0.0, 4.5, 0.1], [5.0, 1.2, -0.17], [1.5, 0.3, 0.2]])
         np.testing.assert_allclose(self.shape.skin(points), points, atol=1e-6)
 
@@ -113,17 +123,6 @@ class ShapeTests(unittest.TestCase):
         line = self.shape.skin(shape_pass.POST[0] + t * (shape_pass.POST[1] - shape_pass.POST[0]))
         np.testing.assert_allclose(line, line[0] + t * (line[-1] - line[0]), atol=1e-6)
 
-    def test_the_rail_under_the_side_pane_reaches_the_bow(self):
-        # Corners of the rail (its last two sections) and of the foot of the bow in the base mesh, both sides.
-        rail = np.array([[0.3504, 1.124, 0.434], [0.3548, 1.0759, 0.4508], [0.3464, 1.0798, 0.4639], [0.3282, 1.069, 0.4088]])
-        for side in (-1.0, 1.0):
-            p = rail * [side, 1.0, 1.0]
-            q = shape_pass.Shape.rail(p)
-            np.testing.assert_array_equal(q[0], p[0])
-            self.assertLess(q[1:, 1].max(), 1.0398)
-            along, new = p[1] - p[0], q[1] - q[0]
-            self.assertGreater(along @ new / np.linalg.norm(along) / np.linalg.norm(new), 0.999)
-
     def test_nothing_folds(self):
         y, z = np.meshgrid(np.arange(-4.9, 4.0, 0.02), np.arange(-0.6, 1.8, 0.02), indexing="ij")
         inside = z < np.interp(y, *self.top.T)
@@ -144,6 +143,59 @@ class ShapeTests(unittest.TestCase):
         corner[2] = [0.0, -1.0, 0.0]
         fixed = shape_pass.repair_normals(p, np.repeat([0, 1], 3), np.tile([1.0, 0, 0], (2, 1)), np.full(2, 0.5), corner)
         np.testing.assert_allclose(fixed, np.tile([1.0, 0, 0], (6, 1)), atol=1e-9)
+
+
+class LowerBodyTests(unittest.TestCase):
+    """The part below the canopy (tools/blender/p51d_lower_body.py, spec 0141)."""
+
+    def test_the_bottom_lands_on_the_measured_line(self):
+        for y, z, tolerance in (p for p in SPEC["bottom"] if len(p) == 3 and not -0.9 < p[0] < 0.7):
+            p = np.array([[0.0, y, shape_pass.at(low.BOTTOM, np.array([y]))[0]]])
+            self.assertAlmostEqual((p + low.lower(p))[0, 2], z, delta=tolerance, msg=f"y {y}")
+
+    def test_the_lips_of_the_scoop_are_one_raked_line(self):
+        z = np.linspace(-0.957, -1.223, 40)
+        p = np.c_[np.zeros(40), np.full(40, 0.608), z]
+        q = p + low.lower(p)
+        self.assertAlmostEqual(q[0, 1] - q[-1, 1], 0.145, delta=0.005)
+        line = np.interp(q[:, 2], low.LIP_Z[::-1], (0.608 + low.LIP_DY[1], 0.608 + low.LIP_DY[0]))
+        np.testing.assert_allclose(q[:, 1], line, atol=0.002)
+
+    def test_the_outer_wing_and_the_upper_body_stay(self):
+        p = np.array([[1.2, 1.2, -0.7], [1.7, 1.7, -0.65], [0.4, 3.2, 0.05], [0.3, -2.0, 0.1], [0.0, 0.26, -0.925], [0.1, -4.0, -0.3]])
+        np.testing.assert_allclose(low.lower(p), 0.0, atol=1e-6)
+
+    def test_nothing_folds_below(self):
+        y, z = np.meshgrid(np.arange(-4.0, 4.3, 0.01), np.arange(-1.25, 0.3, 0.01), indexing="ij")
+        p = np.c_[np.zeros(y.size), y.ravel(), z.ravel()]
+        q = (p + low.lower(p)).reshape(*y.shape, 3)
+        dy, dz = np.diff(q, axis=0)[:, :-1] / 0.01, np.diff(q, axis=1)[:-1] / 0.01
+        self.assertGreater((dy[..., 1] * dz[..., 2] - dy[..., 2] * dz[..., 1]).min(), 0.3)
+
+    def test_the_edge_of_the_side_pane_is_round(self):
+        # Degrees of turn per metre: a circle of this size has 300, the V of the base mesh had 590 at its lowest point.
+        def sharpest(line):
+            d = np.diff(line[1:-1], axis=0)
+            return np.degrees(np.abs(np.diff(np.unwrap(np.arctan2(d[:, 1], d[:, 0])))) / (0.5 * np.hypot(*(d[1:] + d[:-1]).T))).max()
+
+        p = np.c_[np.full(len(low.PANE), 0.38), low.PANE]
+        np.testing.assert_allclose(low.pane(p)[:, 1:], low.ROUND, atol=1e-9)
+        self.assertGreater(sharpest(low.PANE), 550)
+        self.assertLess(sharpest(low.ROUND), 400)
+        far = np.array([[0.353, 0.891, 0.373], [0.4, 1.1, 0.10], [0.3, 1.1, 0.40], [0.05, 1.29, 0.45]])
+        np.testing.assert_allclose(low.pane(far), far, atol=1e-9)
+
+    def test_the_rim_runs_from_the_bow_into_the_front_post_without_a_corner(self):
+        opening = np.array([[0.378, 0.929, 0.322], [0.384, 0.971, 0.291], [0.388, 1.017, 0.268], [0.389, 1.058, 0.256], [0.389, 1.097, 0.254],
+                            [0.386, 1.130, 0.258], [0.380, 1.160, 0.271], [0.368, 1.193, 0.292], [0.355, 1.222, 0.314], [0.335, 1.249, 0.341],
+                            [0.309, 1.268, 0.374], [0.278, 1.282, 0.407], [0.253, 1.288, 0.436], [0.238, 1.284, 0.458]])
+        rings = low.pane_rail(opening)
+        path = np.array([r.mean(0) for r in rings])
+        np.testing.assert_allclose(path[0], low.RAIL_ENDS[0][0], atol=1e-6)
+        np.testing.assert_allclose(path[-1], low.RAIL_ENDS[1][-1], atol=1e-6)
+        d = np.diff(path, axis=0)
+        d /= np.linalg.norm(d, axis=1, keepdims=True)
+        self.assertGreater((d[1:] * d[:-1]).sum(1).min(), np.cos(np.radians(25)))
 
 
 if __name__ == "__main__":

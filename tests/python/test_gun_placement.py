@@ -26,6 +26,15 @@ class SectionTests(unittest.TestCase):
         self.assertTrue(edge.min() - limit <= 0.342 <= edge.max() + limit)
         self.assertFalse(edge.min() - limit <= -0.342 <= edge.max() + limit, "a flipped sign must be found")
 
+    def test_a_lowered_wheel_is_not_the_leading_edge(self) -> None:
+        # The tyre of the P-51D stands ahead of the wing at the inner gun and once was measured in its place.
+        _, tris, _ = guns.load_glb_exterior_mesh(guns.REPO_ROOT / "game/assets/aircraft/p51d-25/model/p51d-25_lod0.glb")
+        band = guns._section(tris, 1.88)
+        self.assertLess(band[:, 2].max(), 1.2, "the section must not reach down to the tyre")
+        edge = band[band[:, 0] >= band[:, 0].max() - 0.35][:, 2]
+        limit = guns.MUZZLE_SURFACE_TOL_M
+        self.assertTrue(edge.min() - limit <= 0.56 <= edge.max() + limit)
+
 
 if __name__ == "__main__":
     unittest.main()
