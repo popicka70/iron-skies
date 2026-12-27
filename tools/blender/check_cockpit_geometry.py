@@ -326,6 +326,10 @@ def main() -> None:
     parser.add_argument("--no-render", action="store_true")
     parser.add_argument("--strict-controls", action="store_true",
                         help="fail if ControlColumn is not exported as an independent node")
+    parser.add_argument("--strict-bar-ends", action="store_true",
+                        help="fail on [bar_ends] free ends even when [bar_ends].gate = false")
+    parser.add_argument("--require-extended-see-through", action="store_true",
+                        help="include extended forward/upward head positions in see_through.area_deg2")
     parser.add_argument("--max-mm", type=float, help=argparse.SUPPRESS)
     parser.add_argument("--gap-mm", type=float, help=argparse.SUPPRESS)
     options = parser.parse_args(arguments)
@@ -352,6 +356,8 @@ def main() -> None:
     config = load_config(config_path)
     if options.strict_controls:
         config.setdefault("controls", {})["require_control_column"] = True
+    if options.require_extended_see_through:
+        config.setdefault("see_through", {})["require_extended_heads"] = True
     if options.max_mm is not None:
         config.setdefault("thresholds", {})["glazing_mm"] = options.max_mm
     if options.gap_mm is not None:
@@ -379,16 +385,21 @@ def main() -> None:
     if "see_through" in config:  # reported for the loop cockpit-see-through, not a pass/fail check yet
         report["see_through"] = see_through.measure(
             cockpit, exterior, authored_parts(cockpit, registry), config, BlenderBVH)
-        print(f"see-through: {report['see_through'].get('area_deg2', report['see_through'].get('reason'))} deg2")
+        st = report["see_through"]
+        ext_txt = f" (extended fwd/up: {st['extended_area_deg2']} deg2)" if "extended_area_deg2" in st else ""
+        print(f"see-through: {st.get('area_deg2', st.get('reason'))} deg2{ext_txt}")
     if "sight_view" in config:  # for the loop cockpit-sight-view
         report["sight_view"] = sight_view.measure(authored_parts(cockpit, registry), exterior, config, BlenderBVH)
         print(f"sight view: {report['sight_view']}")
-    if "bar_ends" in config:  # pass/fail, and the metric of the loop cockpit-bar-ends
+    if "bar_ends" in config:  # pass/fail unless [bar_ends].gate = false (report-only rollout)
         report["bar_ends"] = bar_ends.measure(authored_parts(cockpit, registry), config, BlenderBVH)
+        bar_gated = bool(config["bar_ends"].get("gate", True)) or options.strict_bar_ends
+        report["bar_ends"]["gated"] = bar_gated
         problems = report["bar_ends"].get("problems", 1)  # a config that matches no part is a failure too
-        report["failure_count"] += problems
-        report["pass"] = report["pass"] and not problems
-        print(f"bar ends: {report['bar_ends']}")
+        if bar_gated:
+            report["failure_count"] += problems
+            report["pass"] = report["pass"] and not problems
+        print(f"bar ends ({'gated' if bar_gated else 'report-only'}): {report['bar_ends']}")
     if "layout" in config:  # pass/fail, and the metric of the loop cockpit-layout
         report["layout"] = layout.measure(authored_parts(cockpit, registry), config)
         report["failure_count"] += report["layout"]["problems"]
