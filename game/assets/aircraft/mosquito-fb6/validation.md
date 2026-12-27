@@ -72,3 +72,22 @@ Verified by `FleetEnvelopeTests` (`240 Hz`, ISA calm air, clean config unless no
 | Roll rate (`1,000 m`, `300/450/600/700 km/h` IAS) | `49.1 / 67.2 / 69.7 / 64.0 °/s` (`700 km/h` = `64.0 °/s`) | Dynamic-pressure stiffening + class envelope |
 | Stall & spin (`3,000 m`) | Buffet margin `2.2°` (`12.8°` vs `15.0°` stall), `1G/3G` pre-stall `|p| = 1.1/0.0 °/s`, spin `max|r| = 38.8 °/s`, recovery loss `117.0 m` | Pre-stall buffet `1°–3°`, smooth break, loss `<= 300 m` |
 | Landing, trim & flat takeoff | `3 m/s` rebound `0.000 m`, rollout `Δhdg = 0.03°`, flap+gear `maxUpVz = 0.96 m/s`, takeoff `822 m` (`tick 5428`, hash `4C59918FF8E2B154`) | Rebound `< 0.50 m`, `Δhdg < 5.0°`, `maxUpVz <= 3.0 m/s` |
+
+## Spec 0138 Exterior Shape Validation
+
+All three Spec 0138 Step 2 P0 exterior defects fixed in `tools/blender/build_mosquito_fb6.py` and `tools/blender/build_mosquito_fb6_skin.py`, with untouched cockpit glazing (`CANOPY_SECTIONS` / `mosquito-fb6_cockpit.glb`):
+
+- **Swept wing-root Merlin 25 leading-edge radiators:** Watertight lofted radiator housings (`|X| = 0.56..2.08 m`, forward overhang upper lip `Y = +1.638 m`, lower lip `Y = +1.602 m`) with recessed open 5-bay intakes, dark honeycomb cores, vertical cooling fins, horizontal splitter shelves, and 4 vertical divider vanes per wing, seamlessly integrated into the 4K RAF Day Fighter camo atlas.
+- **Full-length Merlin nacelle tail cones:** Replaced the stubby `Y = -1.62 m` aft fairing and trimmed the pinched raw lower-aft nacelle behind `Y = -0.92 m` with streamlined U-to-circular boat-tail cones (`Y = -0.84..-2.338 m`) matching `gear.toml` `[[loft]] "lower nacelle"` seamlessly at `Y = -0.92 m` and tapering past the wing trailing edge (`Y = -1.91 m`) between `FlapIn` and `FlapOut`, with rising Medium Sea Grey belly demarcation.
+- **Closed elevator tip slots:** Corrected `trim_tailplane_elevator_overlap()` horn-balance cutout from `|X| = 2.66 m` to `|X| = 2.808 m` (matching `ElevatorSurfL/R` horn start at `|X| = 2.815 m`, leaving a crisp ~8 mm clearance gap and zero open slots).
+
+| Check | Result |
+|---|---|
+| `validate_aircraft.py` (`mosquito-fb6_lod0.glb`) | `59,806` tris (`<= 66,000`), `0` missing nodes, `0` warnings, `0` failures |
+| `measure_planform.py --aircraft mosquito-fb6` | `span 16.51`, `length 12.36`, `area 40.3` (`-4.5%` of `42.18`), `ripple LE 1.3 TE 3.0 L/R 2.5 cm` |
+| `blueprint_score.py --aircraft mosquito-fb6` (MAP No. 336) | `side IoU 0.933` (`p95 81.9 cm`), `top IoU 0.926` (up from `0.915`, `p95 109.9 -> 85.9 cm`), `front IoU 0.671` (`p95 24.0 cm`) |
+| Independent 3-view overlay (`De Havilland Mosquito Mk IX` SVG, measure-only) | `top overlap 0.913` (up from `0.904`, `red 6.58 -> 5.79 m²`), `side overlap 0.891` (Mk IX drawing has longer glazed bomber nose & two-stage Merlin cowls) |
+| `audit_gear.py -- mosquito-fb6` | `PASS` (`poke=0`, `side=0`, `clash=0`, `bay_out=0`, `hollow_cm2=5` down from `85`, `contact_mm=0.4`) |
+| `check_airframe_skin` / `check_normal_maps` / `check_fin_tip` | `0` patches `>80 cm²` / `ok curl +0.99` / `0.0 mm` (LOD0/1/2) |
+| `build_hit_volumes.py` (`damage.json`) | `worst 100%` coverage across all zones |
+| `check_takeoffs.py --only mosquito-fb6` | `825 m`, tick `5506`, hash `AF9271CDE0B16D6B OK` (bit-identical) |

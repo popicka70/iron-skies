@@ -16,7 +16,7 @@
       "crewMemberId": "bombardier",
       "requiresLeavingPilotSeat": true,
       "planformNormPos": [0.50, 0.06],
-      "eyeBody": [5.86, 0.0, 0.86]
+      "eyeBody": [5.80, 0.0, 0.72]
     },
     {
       "id": "chin",
