@@ -63,6 +63,7 @@ if not _GEN_MAPS_MODE:
         pull_handle,
         smooth_path,
     )
+    from bf109_hood import arc_fractions, bow_screws, hood_ring_on  # noqa: E402
     from bf109_windscreen import (  # noqa: E402
         K as WINDSCREEN,
         RAIL_PROFILE,
@@ -568,42 +569,6 @@ def extract_exterior_geometry(exterior_path: Path) -> dict:
 def snap_to_bvh(pt, bvh: BVHTree) -> Vector:
     loc, _, _, _ = bvh.find_nearest(Vector(pt))
     return Vector(loc) if loc is not None else Vector(pt)
-
-
-def sample_hood_ring(y: float, hood_bvh: BVHTree, count: int = 49) -> list[tuple[float, float, float]]:
-    """Sample symmetric starboard-to-port Erla cross-section on K-4 CanopyHoodGlass."""
-    origin = Vector((0.0, y, 0.480))
-    ring: list[Vector] = []
-    for i in range(count):
-        theta = math.pi * i / (count - 1)
-        if i == 0:
-            p = snap_to_bvh((0.365, y, 0.455), hood_bvh)
-            ring.append(Vector((abs(p.x), y, p.z)))
-            continue
-        if i == count - 1:
-            p = snap_to_bvh((-0.365, y, 0.455), hood_bvh)
-            ring.append(Vector((-abs(p.x), y, p.z)))
-            continue
-        direction = Vector((math.cos(theta), 0.0, math.sin(theta))).normalized()
-        hit, _, _, _ = hood_bvh.ray_cast(origin, direction, 1.0)
-        if hit is not None:
-            ring.append(Vector((hit.x, y, hit.z)))
-        else:
-            p = snap_to_bvh(origin + direction * 0.36, hood_bvh)
-            ring.append(Vector((p.x, y, p.z)))
-
-    half = count // 2
-    sym: list[tuple[float, float, float]] = [(0.0, 0.0, 0.0)] * count
-    for i in range(half):
-        a, b = ring[i], ring[count - 1 - i]
-        x = 0.5 * (abs(a.x) + abs(b.x))
-        z = 0.5 * (a.z + b.z)
-        p_pos = snap_to_bvh((x, y, z), hood_bvh)
-        sym[i] = (abs(p_pos.x), y, p_pos.z)
-        sym[count - 1 - i] = (-abs(p_pos.x), y, p_pos.z)
-    mid = snap_to_bvh((0.0, y, ring[half].z), hood_bvh)
-    sym[half] = (0.0, y, mid.z)
-    return sym
 
 
 def fuselage_outer_x(y: float, z: float, fuse_bvh: BVHTree) -> float:
@@ -1325,11 +1290,11 @@ def build_canopy(c: Bf109K4ShowcaseCockpit, ext: dict) -> None:
     # Hood and fixed windscreen follow the exterior datums (bow, pane foot/top, roof rail)
     front_y = WINDSCREEN.bow_y
     rear_y = -0.470
-    fore_bow = sample_hood_ring(front_y, hood_bvh, count=49)
-    rear_bow = sample_hood_ring(rear_y, hood_bvh, count=49)
+    fore_bow = hood_ring_on(hood_bvh, front_y, 49, 0.455)
+    rear_bow = hood_ring_on(hood_bvh, rear_y, 49, 0.455)
 
     mid_ys = [rear_y + i * (front_y - rear_y) / 8.0 for i in range(9)]
-    hood_rings = [sample_hood_ring(yy, hood_bvh, count=49) for yy in mid_ys]
+    hood_rings = [hood_ring_on(hood_bvh, yy, 49, 0.455) for yy in mid_ys]
     glazing = [c.skin("HoodPane", hood_rings, "glass", smooth=True)]
 
     # Structural U-channel swept frame profile (Bf109K4Rlm66Frame + inner flange)
@@ -1347,7 +1312,7 @@ def build_canopy(c: Bf109K4ShowcaseCockpit, ext: dict) -> None:
 
     shadows = []
     for bow, prof, screw_indices, bow_y in (
-        (fore_bow, bow_prof, (4, 10, 16, 24, 32, 38, 44), front_y),
+        (fore_bow, bow_prof, bow_screws(49), front_y),
         (rear_bow, rear_bow_prof, (9, 24, 39), rear_y),
     ):
         center = Vector((0.0, bow_y, 0.47))
@@ -1388,7 +1353,7 @@ def build_canopy(c: Bf109K4ShowcaseCockpit, ext: dict) -> None:
     add_armour_pane(c, corners)
 
     # Inner face of the rear fairing, hood rear bow to the fuselage opening, skirted cleanly into the tub wall
-    rf_ring = rear_fairing_ring(len(rear_bow), 0.005, 0.014)
+    rf_ring = rear_fairing_ring(len(rear_bow), 0.005, 0.014, arc_fractions(rear_bow))
     ox_rb_skirt = fuselage_outer_x(rear_y, 0.415, fuse_bvh) - 0.018
     ox_rf_skirt = fuselage_outer_x(rf_ring[0][1], 0.415, fuse_bvh) - 0.018
     rb_skirt = [(ox_rb_skirt, rear_y, 0.414), *[tuple(p) for p in rear_bow], (-ox_rb_skirt, rear_y, 0.414)]

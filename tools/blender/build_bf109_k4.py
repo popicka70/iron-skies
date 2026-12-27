@@ -101,6 +101,7 @@ from hinged_surface import (  # noqa: E402
     rebuild_trailing_surface,
     section_leading_edges,
 )
+from bf109_hood import BOW_RADIUS, arc_fractions, hood_ring  # noqa: E402
 from bf109_windscreen import (  # noqa: E402
     K as WINDSCREEN,
     bars as windscreen_bars,
@@ -150,8 +151,9 @@ REAR_FAIRING_EDGE = (
 )
 
 
-def rear_fairing_ring(count: int, inset: float, tuck: float) -> list[tuple[float, float, float]]:
-    """Opening edge as `count` points, starboard foot over the crown to port, set `inset` inside the skin."""
+def rear_fairing_ring(count: int, inset: float, tuck: float, fractions=None) -> list[tuple[float, float, float]]:
+    """Opening edge as `count` points, starboard foot over the crown to port, set `inset` inside the skin.
+    `fractions`: place of each point along the edge (even if not given)."""
     half = [Vector(p) for p in REAR_FAIRING_EDGE]
     pts = half + [Vector((-p.x, p.y, p.z)) for p in reversed(half[:-1])]
     cum = [0.0]
@@ -159,7 +161,7 @@ def rear_fairing_ring(count: int, inset: float, tuck: float) -> list[tuple[float
         cum.append(cum[-1] + (b - a).length)
     ring, i = [], 0
     for k in range(count):
-        d = cum[-1] * k / (count - 1)
+        d = cum[-1] * (fractions[k] if fractions else k / (count - 1))
         while i < len(pts) - 2 and cum[i + 1] < d:
             i += 1
         q = pts[i].lerp(pts[i + 1], min(1.0, (d - cum[i]) / (cum[i + 1] - cum[i])))
@@ -229,54 +231,6 @@ def _ensure_legacy_bp():
 def FUSELAGE_TOP(y: float) -> float:
     _ensure_legacy_bp()
     return _LEGACY_FUSELAGE_TOP(y)
-
-
-def _resample_polyline(points, count):
-    """Resample an open (x, z) polyline to *count* points by arc length."""
-    lengths = [0.0]
-    for a, b in zip(points, points[1:]):
-        lengths.append(lengths[-1] + math.dist(a, b))
-    total = lengths[-1]
-    out = []
-    j = 0
-    for i in range(count):
-        target = total * i / (count - 1)
-        while j + 1 < len(lengths) - 1 and lengths[j + 1] < target:
-            j += 1
-        span = lengths[j + 1] - lengths[j]
-        t = 0.0 if span < 1e-9 else (target - lengths[j]) / span
-        out.append(tuple(a + (b - a) * t for a, b in zip(points[j], points[j + 1])))
-    return out
-
-
-def _canopy_half(width, top, base):
-    """Starboard half of the Erla section, sill to roof centre, as (x, z)."""
-    height = max(top - base, 1e-4)
-    roof_x = 0.52 * width
-    crown = min(0.018, 0.06 * height)
-    corner = min(0.032, 0.10 * height, 0.16 * width)
-    edge_z = top - crown
-    corner_start = (roof_x + (width - roof_x) * corner / height, edge_z - corner)
-    corner_end = (roof_x - 0.55 * corner, edge_z)
-    points = [(width, base), corner_start]
-    for t in (0.5, 1.0):
-        x = (1 - t) ** 2 * corner_start[0] + 2 * (1 - t) * t * roof_x + t * t * corner_end[0]
-        z = (1 - t) ** 2 * corner_start[1] + 2 * (1 - t) * t * edge_z + t * t * corner_end[1]
-        points.append((x, z))
-    for t in (0.34, 0.67, 1.0):
-        x = (1 - t) ** 2 * corner_end[0] + 2 * (1 - t) * t * 0.45 * corner_end[0]
-        z = (1 - t) ** 2 * corner_end[1] + 2 * (1 - t) * t * top + t * t * top
-        points.append((x, z))
-    return points
-
-
-def canopy_ring(y, width, top, base, count=19, exponent=3.0):
-    """Erla-Haube section: flat side panels, a crowned roof and small corners."""
-    half = _canopy_half(width, top, base)
-    n = (count + 1) // 2
-    starboard = _resample_polyline(half, n)
-    port = [(-x, z) for x, z in reversed(starboard[:-1])]
-    return [(x, y, z) for x, z in starboard + port]
 
 
 def canopy_profile(y):
@@ -1194,7 +1148,9 @@ def build_erla_canopy(
     def _section(y: float) -> list[tuple[float, float, float]]:
         width, top = canopy_profile(y)
         base = min(FUSELAGE_TOP(y), 0.485) - 0.03
-        return canopy_ring(y, width, top, base=base, count=count)
+        # The moulded hood is as tight as the bow in front and rounder behind
+        radius = BOW_RADIUS + 0.016 * min(1.0, (fore_y - y) / 0.25)
+        return hood_ring(y, width, top, base, count, radius)
 
     # 1. Fixed windscreen (`Canopy`): flat armoured pane, glazed roof panel, one quarter-light per side
     fore_ring = _section(fore_y)
@@ -1205,7 +1161,7 @@ def build_erla_canopy(
     # Windscreen frame bars & rear canopy fairing deck (parented to Canopy so hidden in cockpit view)
     wf_parts = windscreen_bars(WINDSCREEN, fore_ring, exterior, mats["airframe"], 0.014, 0.013, 0.012)
     bvh_cowl = make_bvh([fuse_front, bpy.data.objects["FuselageCenter"]])
-    wf_parts += metal_skirts(WINDSCREEN, fore_ring, bvh_cowl, exterior, mats["airframe"])
+    skirts = metal_skirts(WINDSCREEN, fore_ring, bvh_cowl, exterior, mats["airframe"], edge_x=(0.326, 0.337))
     for side in (-1, 1):
         skirt = [(ring[0 if side > 0 else -1][0], yy, 0.440 + 0.015 * k / 8.0)
                  for k, (yy, ring) in enumerate(zip(ys_hood, map(_section, ys_hood)))]
@@ -1214,10 +1170,13 @@ def build_erla_canopy(
     # Metal rear fairing: hood rear bow to the edge of the fuselage opening, lapped 12 mm under the skin
     rear_ring = _section(rear_y)
     wf_parts.append(clean_tube("CanopyRearArch", rear_ring, 0.014, exterior, mats["airframe"], resolution=1))
-    wf_parts.append(sheet("CanopyRearDeck", rear_ring, rear_fairing_ring(count, 0.002, 0.012), exterior, mats["airframe"]))
+    wf_parts.append(sheet("CanopyRearDeck", rear_ring, rear_fairing_ring(count, 0.002, 0.012, arc_fractions(rear_ring)), exterior, mats["airframe"]))
 
-    wind_frame_mesh = join_meshes("WindscreenFrame", wf_parts, exterior)
-    stamp_skin_tag(wind_frame_mesh, 4)
+    for part in wf_parts:
+        stamp_skin_tag(part, 4)
+    for part in skirts:  # fuselage skin: camouflage, not the colour of the frame
+        stamp_skin_tag(part, 0)
+    wind_frame_mesh = join_meshes("WindscreenFrame", wf_parts + skirts, exterior)
     repivot_and_parent(wind_frame_mesh, Vector((0.0, 0.0, 0.0)), canopy_obj)
 
     # 2. Hinged Erla-Haube Canopy Hood (`CanopyHood` -> `CanopyHoodGlass` + `CanopyHoodFrame`)
@@ -1283,7 +1242,7 @@ def build_exterior_cockpit_legacy(mats: dict[str, bpy.types.Material], exterior:
     for side in (-1.0, 1.0):
         parts.append(box(f"ExtHarness_{side:+.0f}", (side * 0.11, -0.29, 0.34), (0.042, 0.022, 0.34), exterior, mats["harness"], rotation=(math.radians(24.0), 0.0, 0.0)))
     # Closes the view through the hood into the hollow rear fuselage
-    arch = [(x * 0.95, y - 0.012, 0.44 + (z - 0.44) * 0.97) for x, y, z in canopy_ring(-0.470, *canopy_profile(-0.470), 0.44)]
+    arch = [(x * 0.95, y - 0.012, 0.44 + (z - 0.44) * 0.97) for x, y, z in hood_ring(-0.470, *canopy_profile(-0.470), 0.44, 19)]
     parts.append(mesh_object("ExtRearBulkhead", arch, [tuple(range(len(arch)))], exterior, mats["interior"], smooth=False))
     return join_meshes("CanopyFrameLegacy", parts, exterior)
 
