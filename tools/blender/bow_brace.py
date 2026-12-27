@@ -8,11 +8,14 @@ from __future__ import annotations
 
 from mathutils import Vector
 
+from bf109_hood import CORNER_STEPS, corner_index
+
 INSET = 0.205  # upper bolt from the centre line / half the bow width
 DROP = 0.29  # lower bolt below the bow top / bow height
 TUBE_R = 0.0070
 TAB = (0.030, 0.0030, 0.014)  # length along the bow, thickness, width
 BEND = 0.012  # length of the bend on each side of its corner
+GUSSET = 0.075  # leg of the gusset plate from the outer corner of the bow (G-6R3)
 FLAT = 0.35  # height of the flattened end / tube diameter
 
 
@@ -57,3 +60,18 @@ def add_bow_braces(c, bow_points, half_width: float, depth: float) -> None:
             c.strip("Windscreen bow brace tab", place(bolt - half_tab, TAB[1] / 2), place(bolt + half_tab, TAB[1] / 2),
                     TAB[1], TAB[2], "frame")
             c.disk("Windscreen bow brace bolt", place(bolt, TAB[1] + 0.0015), 0.0042, 0.0034, "alloy", 6)
+
+
+def add_bow_gussets(c, bow_points, half_width: float) -> None:
+    """Flat plate across the inside of each upper corner of the bow, as on the G-6R3 (the G-10 has none)."""
+    corner = corner_index(len(bow_points))
+    arc = range(corner - len(CORNER_STEPS) // 2, corner + len(CORNER_STEPS) // 2 + 1)
+    line = [Vector(bow_points[i]) for i in arc]
+    reach = GUSSET - CORNER_STEPS[-1]
+    line.insert(0, line[0] + (Vector(bow_points[0]) - line[0]).normalized() * reach)
+    line.append(line[-1] + (Vector(bow_points[arc[-1] + 1]) - line[-1]).normalized() * reach)
+    middle = sum(line, Vector()) / len(line)
+    outline = [p + (middle - p).normalized() * 0.003 for p in line]
+    for side in (1, -1):
+        c.plate("Windscreen bow gusset", [(side * p.x, p.z) for p in outline][::side],
+                bow_points[0][1] - half_width - 0.001, 0.003, "frame", 0.0006)
