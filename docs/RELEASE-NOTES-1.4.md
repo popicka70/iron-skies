@@ -1,13 +1,46 @@
 # Iron Skies 1.4 Release Notes
 
-**Version:** `1.4.0` (`v1.4.0`, 2026-12-26)
+**Version:** `1.4.1` (`v1.4.1`, 2026-12-27)
 
 Iron Skies is a free, open-code WW2 combat flight simulator for Linux (x86-64) and
 Windows (x86-64), built on Godot 4.7 and .NET 10.
 
 ---
 
-## What's New in 1.4.0 (since 1.3.2)
+## What's New in 1.4.1 (since 1.4.0)
+
+> **World packs (`world-pck-2026.12.19`) are unchanged** — existing players keep their
+> `packs/*.pck` directory untouched and only need to update the thin base binary.
+> `WeatherNetProtocol.Version` (`9`) and `GlobeNetProtocol.Version` (`1`) are unchanged;
+> updating both server and clients to `1.4.1` enables sequence-acknowledged reconciliation
+> and fixes Google OIDC sign-in out of the box.
+
+- **Out-of-the-Box Google OIDC Sign-In & Diagnostics (PRs #114, #115):**
+  - Routed official Google Desktop PKCE `authorization_code` and `refresh_token` exchanges
+    through the stateless HTTPS broker (`https://www.iron-skies.net/oidc-token.php`, storing
+    zero user data or tokens), fixing the `invalid_request` (`client_secret is missing.`)
+    failure in `v1.4.0` downloads with zero OAuth secrets shipped in binaries or source.
+  - Deferred the loopback browser callback response until token exchange finishes (showing
+    an error page on failure instead of a false "Signed in" message) and surfaced sanitized
+    OAuth `error_description` details in the Online UI and logs.
+- **Online Multiplayer Smoothness & Reconciliation (ADR-0066, Spec 0137, PRs #111, #113):**
+  - Shared server terrain cache (`AltitudeGatedGroundSurface`) with prewarmed AO bounds and
+    async obstacle prewarm eliminates server tick stalls across 200–350 km theatre operations.
+  - Added backward-compatible sequence-acknowledged client prediction & reconciliation
+    (`NetProtocol.Reconciliation.cs`, `ClientPredictionBuffer`, render-space pose smoothing),
+    matched single-player GC/frame pacing in multiplayer, cached operation catalog/Ready Room
+    rebuilds, and moved ground clutter + airfield culling to incremental O(1) paths.
+- **Online Mission Polish, Logbook Persistence & Landing Gear (Spec 0136, PRs #108, #109, #112):**
+  - Fixed persistent OIDC pilot logbook wiring across both rotating and dynamic server
+    modes plus `setup.sh` ADR-0063 config backfill.
+  - Hardened online airfield spawn protection, dynamic AAA coalition ownership, and VFR
+    mission weather flyability; refined fleet landing-gear visual details (Spec 0136).
+- **Automated Windows & Linux installers:**
+  - Updated `IronSkies-Setup-win-x64.exe` and `iron-skies-setup-linux.sh` to `v1.4.1`.
+
+---
+
+## Previously in 1.4.0 (since 1.3.2)
 
 > **Multiplayer: server and players must update to 1.4.0 together.** While
 > `WeatherNetProtocol.Version` (`9`) and `GlobeNetProtocol.Version` (`1`) are unchanged,
@@ -91,17 +124,17 @@ Each platform release ships Normandy + all 47 aircraft and automatically mounts 
 exact same world content release (`world-pck-2026.12.19`, 27 packs, all `< 1.8 GiB`):
 
 - **Linux desktop (full Europe & North Africa):**
-  1. Extract `iron-skies-1.4.0-linux-x86_64.tar.gz`.
+  1. Extract `iron-skies-1.4.1-linux-x86_64.tar.gz`.
   2. Run `./install-world-packs.sh` (~31.6 GiB download, ~37.0 GiB installed in `packs/`,
      SHA-256 verified and resumable; skip if copying an existing `packs/` folder).
   3. Launch with `./iron-skies.sh`.
 - **Windows desktop (full Europe & North Africa):**
-  1. Extract `iron-skies-1.4.0-windows-x86_64.zip`.
+  1. Extract `iron-skies-1.4.1-windows-x86_64.zip`.
   2. Double-click `install-world-packs.cmd` (or run `install-world-packs.ps1` — built-in
      PowerShell/.NET, zero extra installs needed; skip if copying an existing `packs/`).
   3. Launch with `iron-skies.cmd`.
 - **Linux dedicated server (full Europe & North Africa collision/sim world):**
-  1. Extract `iron-skies-1.4.0-server-linux-x86_64.tar.gz`.
+  1. Extract `iron-skies-1.4.1-server-linux-x86_64.tar.gz`.
   2. Run `./install-world-packs.sh` (auto-selects `--profile server`: 16 sim packs,
      ~18.2 GiB download, skipping client-only visual packs).
   3. Start with `./iron-skies-server.sh --headless -- --server --port 7777` (see
@@ -119,7 +152,7 @@ shared directory.)*
   `licenses`, `docs`, `sizes`, `takeoffs`, `mission`, `formation`, `strike`, `gunner`,
   `destruction`, `net`, `alloc`, `timing`)
 - `./tools/diagnostics_smoke_test.sh` (offline diagnostic bundle scrubbing, local HTTP
-  manifest checks for `1.4.0`, and 10,000-step deterministic simulation soak)
+  manifest checks for `1.4.1`, and 10,000-step deterministic simulation soak)
 - `dotnet test tools/installer/IronSkies.Installer.Tests -c Release` and
   `python3 -m unittest tests/python/test_linux_installer.py`
 - Exported Minimal binary smoke verification (`build/minimal/linux/iron-skies.sh --headless -- --takeoff-test`,
