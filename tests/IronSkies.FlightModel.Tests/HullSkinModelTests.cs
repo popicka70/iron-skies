@@ -25,10 +25,10 @@ public class HullSkinModelTests
         "CanopyFrameLegacy", "WindscreenFrame", "RearCanopyFrame",
     };
 
-    /// <summary>Nodes that carry painted parts which move or come off: doors, spinners, hoods, station covers.</summary>
+    /// <summary>Nodes that carry painted parts which move: doors, spinners, hoods.</summary>
     private static readonly string[] MovingParents =
     {
-        "Gear", "Aileron", "Elevator", "Flap", "Rudder", "RadiatorFlap", "Propeller", "Canopy", "ExteriorHideCap_",
+        "Gear", "Aileron", "Elevator", "Flap", "Rudder", "RadiatorFlap", "Propeller", "Canopy",
     };
 
     [Fact]
@@ -45,11 +45,11 @@ public class HullSkinModelTests
             foreach (PaintedPart part in parts)
             {
                 bool atTop = part.TopParent is null;
-                if (HullSkinModel.IsHullSkin(part.Name, atTop, part.Material))
+                if (HullSkinModel.IsHullSkin(part.Name, part.Parent, part.Material))
                 {
                     lined++;
                     // MergeStaticSurfaces may name the merged hull mesh after this part.
-                    Assert.True(HullSkinModel.IsHullSkin(part.Name + "_merged", atTop, part.Material),
+                    Assert.True(HullSkinModel.IsHullSkin(part.Name + "_merged", part.Parent, part.Material),
                         $"{entry.Id}: {part.Name}_merged");
                 }
                 else if (!(atTop ? MovingTopLevelParts : MovingParents).Any(
@@ -73,7 +73,7 @@ public class HullSkinModelTests
     [InlineData("SomeFutureHullPart")]
     public void HullSkinDoesNotDependOnThePartName(string name)
     {
-        Assert.True(HullSkinModel.IsHullSkin(name, isChildOfModelRoot: true, "airframe"));
+        Assert.True(HullSkinModel.IsHullSkin(name, parentName: null, "airframe"));
     }
 
     [Theory]
@@ -85,18 +85,30 @@ public class HullSkinModelTests
     [InlineData(null)]
     public void OtherSurfacesOfAMergedHullMeshStayOpen(string? material)
     {
-        Assert.False(HullSkinModel.IsHullSkin("FuselageFront_merged", isChildOfModelRoot: true, material));
-        Assert.False(HullSkinModel.IsHullSkin("FuselageCenter", isChildOfModelRoot: true, material));
+        Assert.False(HullSkinModel.IsHullSkin("FuselageFront_merged", parentName: null, material));
+        Assert.False(HullSkinModel.IsHullSkin("FuselageCenter", parentName: null, material));
+    }
+
+    /// <summary>From his seat the pilot of the Ju 88 looks down into the gondola and saw the ground through its shell.</summary>
+    [Theory]
+    [InlineData("ExtBolaVentralShell", "ExteriorHideCap_ventral")]
+    [InlineData("BolaFwdBulkhead_merged", "ExteriorHideCap_nose")]
+    [InlineData("ExtCap_waist_l_skin", "ExteriorHideCap_waist_l")]
+    public void CoversOfCrewStationsAreHull(string name, string parentName)
+    {
+        Assert.True(HullSkinModel.IsHullSkin(name, parentName, "airframe"));
+        Assert.False(HullSkinModel.IsHullSkin(name, parentName, "glass"));
     }
 
     [Theory]
-    [InlineData("AileronL", true)]
-    [InlineData("CanopyFrameLegacy", true)]
-    [InlineData("ExtCap_waist_l_skin", false)]
-    [InlineData("GearMainL_skin0", false)]
-    public void PartsThatMoveOrComeOffAreNotHull(string name, bool isChildOfModelRoot)
+    [InlineData("AileronL", null)]
+    [InlineData("CanopyFrameLegacy", null)]
+    [InlineData("CanopyHoodFrame", "CanopyHood")]
+    [InlineData("GearDoorInL_skin2", "GearDoorInL")]
+    [InlineData("SpinnerCone", "Propeller")]
+    public void PartsThatMoveAreNotHull(string name, string? parentName)
     {
-        Assert.False(HullSkinModel.IsHullSkin(name, isChildOfModelRoot, "airframe"));
+        Assert.False(HullSkinModel.IsHullSkin(name, parentName, "airframe"));
     }
 
     [Fact]
@@ -111,7 +123,7 @@ public class HullSkinModelTests
         }
     }
 
-    private readonly record struct PaintedPart(string Name, string? TopParent, string Material);
+    private readonly record struct PaintedPart(string Name, string? Parent, string? TopParent, string Material);
 
     private static List<PaintedPart> PaintedParts(string id)
     {
@@ -153,7 +165,7 @@ public class HullSkinModelTests
                     && materials[index.GetInt32()].GetProperty("name").GetString() is { } material
                     && HullSkinModel.IsAirframeMaterial(material))
                 {
-                    parts.Add(new PaintedPart(Name(i), top == i ? null : Name(top), material));
+                    parts.Add(new PaintedPart(Name(i), top == i ? null : Name(parent[i]), top == i ? null : Name(top), material));
                 }
             }
         }

@@ -241,7 +241,8 @@ public sealed partial class AircraftVisual : Node3D
     }
 
     private bool IsHullSkin(MeshInstance3D node, Mesh mesh, int surface) =>
-        HullSkinModel.IsHullSkin(node.Name, node.GetParent() == _model, mesh.SurfaceGetMaterial(surface)?.ResourceName);
+        HullSkinModel.IsHullSkin(
+            node.Name, node.GetParent() == _model ? null : node.GetParent().Name, mesh.SurfaceGetMaterial(surface)?.ResourceName);
 
     private bool HasHullSkin(MeshInstance3D node)
     {

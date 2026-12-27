@@ -118,7 +118,8 @@ public partial class Main : Node3D
             {
                 hull++;
             }
-            else if (g > 170 && r < 100 && b < 100)
+            // The tone curve makes pure green about (135, 215, 80).
+            else if (g > 170 && g - r > 50 && g - b > 70)
             {
                 other++;
             }

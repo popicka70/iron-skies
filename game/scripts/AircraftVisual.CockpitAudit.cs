@@ -86,6 +86,8 @@ public sealed partial class AircraftVisual : Node3D
             Code = "shader_type spatial;\n"
                 + "render_mode unshaded, cull_front, shadows_disabled, fog_disabled;\n"
                 + "uniform vec3 tint;\n"
+                // Behind paint in the same plane, like the liner: a two-faced sheet is not a gap.
+                + "void vertex() { POSITION = PROJECTION_MATRIX * vec4((MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz * 1.005, 1.0); }\n"
                 + "void fragment() { ALBEDO = tint; }\n",
         };
         var paint = new ShaderMaterial { Shader = shader };

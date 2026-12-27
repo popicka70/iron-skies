@@ -26,6 +26,10 @@ void vertex() {
 	}
 	MODELVIEW_MATRIX[3] = cockpit_rigid_origin(MODELVIEW_MATRIX[3]);
 	aircraft_position = (hull_to_aircraft * vec4(VERTEX, 1.0)).xyz;
+	// Farther along the line of sight: a sheet modelled as two faces in one plane (Tempest V nose, Ju 52
+	// side) must show its paint, not a dark patch that comes and goes. The paint has the engine's
+	// trembling translation, 1-2 mm off the one above, so 0.1 % as in exterior_hull_inside is too little.
+	POSITION = PROJECTION_MATRIX * vec4((MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz * 1.005, 1.0);
 }
 
 void fragment() {
