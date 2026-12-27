@@ -18,7 +18,7 @@ namespace IronSkies.Game;
 internal static class AircraftMeshCache
 {
     /// <summary>Raise when <see cref="MeshSurfaceData"/> or the order of the surfaces changes.</summary>
-    private const int Format = 1;
+    private const int Format = 2;
 
     private static readonly string s_folder = ProjectSettings.GlobalizePath("user://cache/aircraft-mesh");
 
@@ -95,7 +95,7 @@ internal static class AircraftMeshCache
             {
                 Vertices = reader.Next<Vector3>(),
                 Normals = reader.Next<Vector3>(),
-                Tangents = reader.Next<Vector4>(),
+                Tangents = reader.Next<float>(),
                 Colors = reader.Next<Color>(),
                 Uv = reader.Next<Vector2>(),
                 Uv2 = reader.Next<Vector2>(),
