@@ -7,6 +7,12 @@ remove = ["HubMeshL", "HubMeshR", "StrutMeshL", "StrutMeshR", "TyreMeshL", "Tyre
 [materials]
 chrome = [0.80, 0.82, 0.84]
 
+# The metal fairing behind the canopy is a sheet of its own; its aft edge ended 2 to 13 mm above the hull, and the pilot saw the sky there.
+[[lay]]
+name = "fairing behind the canopy"
+object = "FuselageRear"
+y = [-2.557, -2.15]
+
 # Fuselage side and wing upper skin inside the aircraft, where the wheels go.
 [[clean]]
 object = "FuselageFront"
