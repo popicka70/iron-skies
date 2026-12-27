@@ -16,9 +16,9 @@
   },
   "station": {
     "eyeBody": [
-      6.45,
+      6.62,
       0.0,
-      0.78
+      0.46
     ],
     "lookDirBody": [
       0.74,
@@ -27,9 +27,9 @@
     ],
     "freeLookFovDeg": 64.0,
     "opticalFlatBody": [
-      7.01,
+      7.03,
       0.0,
-      1.04
+      0.68
     ],
     "isGlazedNose": true,
     "hasExteriorCutout": true,

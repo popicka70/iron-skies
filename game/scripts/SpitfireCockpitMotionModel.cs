@@ -650,7 +650,7 @@ public static class SpitfireCockpitMotionModel
             "c47" => (-0.340f, 1.220f, -4.480f),
             "b17g" => (-0.420f, 0.345f, -2.250f),
             "b24j" => (-0.410f, 1.080f, -3.400f),
-            "lancaster-b1" => (-0.340f, 1.620f, -3.860f),
+            "lancaster-b1" => (-0.340f, 1.445f, -3.860f),
             "halifax-b3" => (-0.300f, 1.120f, -4.300f),
             "wellington-bx" => (-0.310f, 0.450f, -5.920f),
             "ju52-3m" => (-0.310f, 1.290f, -2.160f),
