@@ -1,8 +1,8 @@
 # Mosquito FB.VI: two rubber-block legs per side (straight casings, a thin plunger below) with the wheel between them. They hang from a cross tube
 # at the foot of the engine bulkhead and swing aft; two long doors close again behind the legs. Photos: Cosford TA639, Elvington, TA122.
 # Tyre and wheel position from the Cosford photo: camera fitted to six blade tips and two spinners (propeller 3.81 m), tyre 1.03-1.05 m.
-base = "fa202d11ed71442d7a47a290f7696510d0a5f3f0e382187d7ab959390b0ccc16"
-base_size = 18551285
+base = "0c0bf54a7ab658985bde2418d09df18311f89763e1bb34a24195761d7e81872f"
+base_size = 18168929
 
 # The old well is a cavity moulded into the nacelle, 2 m long. One patch over all of it sags or bulges, so: keel strip, a strip on each side,
 # the gaps between them, then out to the two walls.

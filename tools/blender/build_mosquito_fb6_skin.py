@@ -275,8 +275,8 @@ def build_camo_plan_mask(u_range=(-8.6, 8.6), v_range=(-9.4, 3.8), ppm=120) -> n
 
     # Nose deck & forward fuselage saddle
     poly_m([(-1.05, 3.60), (0.88, 3.60), (1.05, 2.55), (0.65, 1.45), (-0.45, 1.32), (-0.85, 2.15)])
-    # Starboard inboard wing + nacelle
-    poly_m([(0.22, 1.45), (1.68, 1.48), (3.10, 1.40), (3.65, 0.60), (3.30, -1.20), (2.20, -2.05), (0.85, -2.65), (0.28, -3.55), (-1.90, -3.30), (-1.70, -1.90), (-0.70, -1.10), (0.55, -0.75)])
+    # Starboard inboard wing + swept radiator + nacelle
+    poly_m([(0.22, 1.72), (1.98, 1.74), (3.10, 1.42), (3.65, 0.60), (3.30, -1.20), (2.20, -2.05), (0.85, -2.65), (0.28, -3.55), (-1.90, -3.30), (-1.70, -1.90), (-0.70, -1.10), (0.55, -0.75)])
     # Starboard outer wingtip band
     poly_m([(4.18, -2.65), (4.28, -1.20), (5.30, -0.38), (5.84, 0.08), (5.58, 1.25), (6.60, 1.35), (7.35, 0.85), (7.22, 0.20), (7.78, -0.75), (7.38, -1.85), (6.35, -2.55)])
     # Port inboard wing + nacelle
@@ -384,7 +384,7 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
     # Spatial classification
     is_fuse_body = (tag == 0) & (absX < 0.72) & (Z < 0.85)
     is_fin_body = ((tag == 0) & (absX < 0.22) & (Y < -6.3) & (Z > 0.45)) | ((tag == 2) & (absX < 0.16) & (Y < -6.5))
-    is_nacelle = (tag == 1) & (absX > 1.85) & (absX < 3.08) & (Y > -2.15)
+    is_nacelle = (tag == 1) & (absX > 1.85) & (absX < 3.08) & (Y > -2.45)
     is_spinner = (tag == 3)
     is_bay_door = (tag == 6)
     is_wing_area = ((tag == 0) & (absX >= 0.66) & (Y > -3.0)) | ((tag == 1) & (~is_nacelle)) | (tag == 5) | ((tag == 2) & (absX > 0.16) & (Y > -3.0))
@@ -409,9 +409,9 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
     green_mask = g_plan * (1.0 - w_side) + g_side * w_side
     del g_plan, g_stbd, g_port, g_side
 
-    # High demarcation Medium Sea Grey underside
+    # High demarcation Medium Sea Grey underside (sweeps up cleanly along the nacelle tail cone)
     demarc_fuse = -0.22 - 0.04 * smoothstep(-3.0, -7.8, Y) + 0.025 * (n_broad - 0.5)
-    demarc_nac = -0.30 + 0.020 * (n_broad - 0.5)
+    demarc_nac = -0.30 + 0.31 * smoothstep(-1.10, -2.30, Y) + 0.020 * (n_broad - 0.5)
     lower_fuse_w = np.where(is_fuse_body, 1.0 - smoothstep(demarc_fuse - 0.04, demarc_fuse + 0.04, Z), 0.0)
     lower_nac_w = np.where(is_nacelle, 1.0 - smoothstep(demarc_nac - 0.04, demarc_nac + 0.04, Z), 0.0)
     lower_wing_w = np.where(is_wing_area | is_tailplane_area, smoothstep(0.05, -0.22, Nz), 0.0)
@@ -429,6 +429,18 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
         | ((X > 2.49) & (Nx < -0.25)) | ((X < 2.49) & (X > 0.0) & (Nx > 0.25))
     )
     albedo = np.where(door_inner[:, :, None], COL_BAY_GREEN, albedo)
+
+    # Wing-root leading-edge radiator recessed duct interior -> shadowed dark metal/grey-green
+    t_rad = np.clip((absX - 0.85) / (1.95 - 0.85), -0.25, 1.15)
+    z_rad_top = 0.122 + 0.044 * t_rad
+    z_rad_bot = -0.200 + 0.088 * t_rad
+    rad_throat = (
+        (tag == 0)
+        & (absX > 0.705) & (absX < 1.935)
+        & (Y > 1.430) & (Y < 1.595)
+        & (Z > z_rad_bot + 0.005) & (Z < z_rad_top - 0.005)
+    )
+    albedo = np.where(rad_throat[:, :, None], np.array([0.022, 0.025, 0.023], dtype=np.float32), albedo)
 
     # Spinners: Sky Type S base + Dull Red spinner tips (Y > 2.95)
     red_tip = np.where(is_spinner, smoothstep(2.942, 2.958, Y), 0.0)
