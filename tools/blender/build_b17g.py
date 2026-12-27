@@ -81,7 +81,7 @@ NOSE_GLASS_S = 1.24
 ASTRODOME_S = 1.98
 WINDSCREEN_S = (3.06, 3.44)
 CANOPY_REAR_S = 4.32
-DORSAL_TURRET_S = 5.25
+DORSAL_TURRET_S = 5.55
 RADIO_HATCH_S = 10.50
 BALL_TURRET_S = 11.35
 WAIST_PORT_S = 13.75
@@ -1644,7 +1644,7 @@ def build_turrets_and_details(exterior, mats):
             exterior, mats["exhaust_bore"])
     build_twin_m2_guns("Chin", (-0.14, 0.14), (_y(0.94), c_bot - 0.13), (_y(0.14), c_bot - 0.15), exterior, mats)
 
-    # --- 2. Sperry Upper Dorsal Turret (true blueprint station s = 5.35, top at +1.04 m!) ---
+    # --- 2. Sperry Upper Dorsal Turret (blueprint station s = 5.55, top at +1.04 m!) ---
     dy = _y(DORSAL_TURRET_S)
     _, d_top, _, _ = fuselage_station_at(dy)
     d_base_z = d_top - 0.04
