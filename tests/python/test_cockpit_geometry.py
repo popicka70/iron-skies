@@ -9,6 +9,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
 
 from cockpit_geometry.bar_ends import measure as measure_bars  # noqa: E402
+from cockpit_geometry.layout import measure as measure_layout  # noqa: E402
 from cockpit_geometry.checks import (  # noqa: E402
     check_bezel_overlaps,
     check_floating,
@@ -453,6 +454,35 @@ class BarEndTests(unittest.TestCase):
         self.assertEqual(self.problems(bar)["problems"], 2)
         self.assertEqual(self.problems(bar, self.braces()[0])["problems"], 1)
         self.assertEqual(self.problems(bar, *self.braces(low=.4))["problems"], 2)
+
+
+class LayoutTests(unittest.TestCase):
+    """A panel 0.6 m wide that belongs 1.37 m ahead of the origin."""
+
+    CONFIG = {"pilot": {"eye_m": [0.0, 0.74, 0.71]}, "layout": {"item": [
+        {"name": "panel", "objects": ["Panel*"], "y_mid": [1.37, .02], "x_size": [.6, .01], "source": "photo"},
+        {"name": "eye", "eye": True, "y_mid": [.74, .05]}]}}
+
+    def test_parts_at_their_stations_pass(self):
+        halves = [box("Panel", (-.15, 1.38, .3), (.3, .01, .4)), box("Panel.001", (.15, 1.38, .3), (.3, .01, .4))]
+        result = measure_layout(halves, self.CONFIG)
+        self.assertEqual((result["problems"], result["excess_mm"], result["values"]), (0, 0.0, 3), result)
+
+    def test_a_panel_too_far_aft_is_reported_beyond_the_tolerance_only(self):
+        result = measure_layout([box("Panel", (0, 1.0, .3), (.6, .01, .4))], self.CONFIG)
+        self.assertEqual([(r["item"], r["key"], r["off_mm"]) for r in result["off"]], [("panel", "y_mid", 350.0)])
+
+    def test_a_missing_part_and_a_wrong_eye_are_problems(self):
+        config = {**self.CONFIG, "pilot": {"eye_m": [0.0, 0.46, 0.748]}}
+        result = measure_layout([], config)
+        self.assertEqual(result["problems"], 3, result)
+        self.assertEqual(result["excess_mm"], 1230.0)
+
+    def test_a_misspelled_key_is_an_error(self):
+        for item in ({"name": "a", "objects": ["Panel"], "y_mean": [1, 0]}, {"name": "a", "y_mid": [1, 0]},
+                     {"name": "a", "objects": ["Panel"]}):
+            with self.assertRaises(ValueError):
+                measure_layout([], {**self.CONFIG, "layout": {"item": [item]}})
 
 
 if __name__ == "__main__":
