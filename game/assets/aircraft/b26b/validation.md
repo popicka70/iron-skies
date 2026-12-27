@@ -19,7 +19,7 @@ marked as such.
 | Mean chord | 2.823 m | area / span |
 | Wing root chord | 4.235 m | AN 01-35E-2 prints 166.749 in |
 | Bombardier glazing | 0.90 m cone at the nose tip (34.5 in = 0.876 m measured to the drawn frame) | AN 01-35E-2 side elevation |
-| Engine axes | ±3.55 m from the centreline | AN plan nacelle centrelines (the same sheet's front view prints 131.5 in = 3.34 m; the 0.21 m disagreement is recorded in `docs/art/aircraft-references.md`) |
+| Engine axes | ±3.34 m from the centreline | AN 01-35E-2 front elevation prints 131.5 in = 3.34 m (built natively in `build_b26b.py` per Spec 0138; the plan view's 0.21 m disagreement is recorded in `docs/art/aircraft-references.md`) |
 | Empty mass | 10,900 kg (24,000 lb) | published |
 | Internal fuel | 2,600 kg (962 US gal) | published capacity |
 | Test mass | 16,783 kg (37,000 lb) | published loaded weight at the speed anchor |

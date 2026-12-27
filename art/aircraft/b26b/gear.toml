@@ -1,5 +1,5 @@
-base = "a9def2466bf3163099190cf7e05038ca8e5bc5a8329ee1e89b914b4c6dc6dbfb"
-base_size = 15398957
+base = "6b768b08ba3acb9b0cc69aa7e3744e2c77ba499b98bf0bffd345957d8ed31918"
+base_size = 15391761
 close_skin = true   # old skin seen from behind
 
 # True shoulder wing (z = +0.45), AN 01-35E-2 nacelles (x = 3.34, z = +0.13, prop y = 2.92),
