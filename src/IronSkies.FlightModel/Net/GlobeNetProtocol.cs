@@ -75,8 +75,8 @@ public static class GlobeNetProtocol
     {
         int count = System.Math.Min(entities.Count, MaxEntities);
         byte[] aircraft = baseline is null
-            ? NetProtocol.EncodeSnapshot(snapshot)
-            : NetProtocol.EncodeSnapshotDelta(snapshot, baseline);
+            ? NetProtocol.EncodeSnapshotWithReconciliation(snapshot)
+            : NetProtocol.EncodeSnapshotDeltaWithReconciliation(snapshot, baseline);
         byte[] data = new byte[HeaderSize + aircraft.Length + count * EntitySize];
         data[0] = TypeSnapshot;
         data[1] = Version;
