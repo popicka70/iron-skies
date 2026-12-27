@@ -560,7 +560,7 @@ def generate_surface_maps(tmp_dir: Path) -> dict[str, tuple[str, str, str]]:
         dx = (np.roll(h, -1, axis=1) - np.roll(h, 1, axis=1)) * 0.5 * strength
         dy = (np.roll(h, -1, axis=0) - np.roll(h, 1, axis=0)) * 0.5 * strength
         nz = np.ones_like(h)
-        nx, ny = -dx, -dy
+        nx, ny = -dx, dy  # OpenGL: green points up, array rows run down
         inv = 1.0 / np.sqrt(nx * nx + ny * ny + nz * nz)
         rgb = np.stack([(nx * inv * 0.5 + 0.5), (ny * inv * 0.5 + 0.5), (nz * inv * 0.5 + 0.5)], axis=-1)
         return np.clip(rgb * 255.0, 0, 255).astype(np.uint8)

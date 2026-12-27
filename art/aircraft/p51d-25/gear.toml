@@ -1,16 +1,31 @@
-base = "b4da8cf48f65fb21c2a7e170a2aa37f4a45e6321524714c8bdffbb520fc8f879"
-base_size = 13363353
+base = "ac5d6cb0077126522cd0de80fbf8c70e1a221198b348aaf3e6dda928a45c4cc2"
+base_size = 12774962
+
+[[clean]]
+object = "ExteriorHardware"
+box = [0.58, 1.75, 1.15, 2.15, -0.95, -0.40]
+materials = ["wheel_well", "wheel_well_rib", "chrome", "hydraulic_brass"]
+
+[[clean]]
+object = "ExteriorHardware"
+box = [0.0, 0.46, 1.15, 2.15, -0.95, -0.40]
+materials = ["wheel_well", "wheel_well_rib", "chrome", "hydraulic_brass"]
+
+[[clean]]
+object = "ExteriorHardware"
+box = [0.46, 0.58, 1.15, 2.15, -0.95, -0.40]
+materials = ["wheel_well_rib", "chrome", "hydraulic_brass"]
 
 [[heal]]
 name = "wing well"
-outline = [[0.33, 1.17], [0.70, 1.15], [0.88, 1.19], [1.02, 1.29], [1.12, 1.41], [1.45, 1.46], [1.6, 1.54], [1.69, 1.57], [1.69, 1.77], [1.56, 1.80], [1.42, 1.84], [0.77, 1.93], [0.62, 2.03], [0.53, 2.07], [0.45, 2.10], [0.33, 2.10]]
+outline = [[0.33, 1.17], [0.70, 1.15], [0.88, 1.19], [1.02, 1.29], [1.12, 1.41], [1.45, 1.46], [1.6, 1.54], [1.76, 1.58], [1.76, 1.88], [1.30, 1.90], [0.77, 1.93], [0.62, 2.03], [0.53, 2.07], [0.45, 2.10], [0.33, 2.10]]
 donor = [0.0, -0.95]
 
 [[heal]]
 name = "tail wheel bay"
 mirror = false
-outline = [[-0.15, -3.50], [0.15, -3.50], [0.15, -2.45], [-0.15, -2.45]]
-donor = [0.0, -0.5]
+outline = [[-0.15, -3.44], [0.15, -3.44], [0.15, -2.44], [-0.15, -2.44]]
+donor = [0.0, -0.98]
 
 [main]
 pivot = [1.703, 1.757, -0.585]

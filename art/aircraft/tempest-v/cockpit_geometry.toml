@@ -29,3 +29,12 @@ windscreen_bow_z_m = 0.900
 reflector_objects = ["ReflectorPane"]
 frame_materials = ["*Frame*", "CockpitArmourEdge"]
 panel_materials = ["*CockpitPanelFace*"]
+
+[see_through]
+deck_objects = ["Forward anti-glare cowl deck"]
+
+[bar_ends]
+# Report-only until Wave 2 closes any free bar ends via cockpit-bar-ends.
+gate = false
+bars = ["Windscreen armour extrusion*", "Hood slim alloy bow*", "Windscreen quarter sill*", "Canopy slide track*"]
+not_a_support = ["Windscreen sealing strip*"]

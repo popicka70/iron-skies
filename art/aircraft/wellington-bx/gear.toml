@@ -1,8 +1,8 @@
 # Wellington B.X: TWO oleo legs per side, one on each side of the wheel, with crossed braces between them above the tyre (IWM CBM1922, C245,
 # DWI front view). They swing aft into the nacelle; the lower part of the tyre stays outside between two long doors.
 # Tyre and wheel position from the DWI photo: camera fitted to both propellers (5.86 m apart) and both wheels: tyre 1.33 m, propeller 3.67 m.
-base = "47d82024fadecdc8e838af2ca1f19ee32925249d91476469543ca11fe8861558"
-base_size = 5374645
+base = "646cd5172805d21fccbe92bc51f1a8d1d7eb803ebd7f3435f4ec420284ede4c6"
+base_size = 6885373
 remove = ["TyreMeshL", "TyreMeshR", "HubMeshL", "HubMeshR", "StrutMeshL", "StrutMeshR", "TailGearForkMesh", "TailWheelHubMesh", "TailWheelMesh"]
 
 [materials]
