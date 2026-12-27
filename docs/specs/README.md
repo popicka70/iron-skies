@@ -226,6 +226,7 @@ Ordered next steps for the next session. Keep this honest; it is the resume poin
 | [0138 — Bomber shape review](0138-bomber-shape-review.md) | **active** | aircraft art, tools | All 17 bombers and strike aircraft measured from above, side and front against a second, independent drawing and photographs; wrong shapes fixed in the builders, reviewed by an agent that did not make the change. |
 | [0139 — P-51D cockpit on measured stations](0139-p51d-cockpit-stations.md) | **done** | aircraft art, cockpit, tools | Pilot, panel, sight, floor and controls of the P-51D-25 moved to stations measured on drawings and photos; the gate now compares positions with references. |
 | [0140 — P-51D exterior on the outline of the factory drawing](0140-p51d-exterior-outline.md) | **done** | aircraft art, cockpit, tools | Canopy, spine, fin and tailplane of the P-51D-25 moved to NAA drawing 109-00-109, the cockpit with them; `check_side_profile.py` compares single points of an outline. |
+| [0141 — P-51D below the canopy](0141-p51d-below-canopy.md) | **in progress** | aircraft art, landing gear, flight data, tools | Main wheels 31 cm forward on a raked leg (model and contact points together), raked scoop inlet, exhaust row, belly, blade mast, rudder trim tab; `check_side_profile.py` also measures single parts |
 
 Order for the photorealism and weather work: 0074 and 0082 first (they do not depend on each other), then
 0075 → 0076 → 0083 → 0084 → 0077. 0085 and 0087 follow 0082 at any time. 0086 needs 0084; 0078 to 0081

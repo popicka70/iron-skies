@@ -88,15 +88,8 @@ than the side view, so it is not used for the check.
 
 ## Remaining work
 
-Found by the reviewer in the old and the new model alike. All of it is below the canopy and was not part of this spec:
-
-- Main wheels 31 cm further aft than on D, with a nearly upright leg. This needs the contact points in `aircraft.json` and
-  new take-off goldens, so it is work for a spec of its own.
-- The inlet of the scoop stands upright; the real one is raked, upper lip about 20 cm ahead of the lower one.
-- Exhaust row 22 cm too long and 4 cm low; belly under the wing 6 cm too deep; no rudder trim tab; mast is a rod, not a blade.
+- Wheels, scoop, exhausts, belly, trim tab, mast and the two small errors on the canopy: done in spec [0141](0141-p51d-below-canopy.md).
 - `side_profile.toml` for the other aircraft.
-- Small, on the canopy: the lower edge of the side pane has corners where the real one is round, and the lower edge of the
-  hood skirt has a step of a few millimetres behind its front corner.
 - The dark inner face of the hull in cockpit view and `--cockpit-audit` see only `FuselageCenter` on this aircraft: the
   static merge renames the other parts. By the model files this concerns 36 aircraft (ROADMAP).
 
