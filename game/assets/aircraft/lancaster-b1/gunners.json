@@ -6,7 +6,7 @@
       "pivot": [
         6.37,
         0.0,
-        -0.35
+        -0.38
       ],
       "gun": {
         "name": ".303 Browning",
@@ -51,7 +51,7 @@
       "crew": [
         6.0,
         0.0,
-        -0.35
+        -0.38
       ],
       "occlusion": [
         {
@@ -86,7 +86,7 @@
       "pivot": [
         -6.57,
         0.0,
-        -1.95
+        -1.62
       ],
       "gun": {
         "name": ".303 Browning",
@@ -136,7 +136,7 @@
       "crew": [
         -6.57,
         0.0,
-        -1.4
+        -1.18
       ],
       "occlusion": [
         {
@@ -186,6 +186,22 @@
             0.119
           ],
           "halfAngle": 7.8
+        },
+        {
+          "direction": [
+            0.9389,
+            0.3417,
+            0.04
+          ],
+          "halfAngle": 4.5
+        },
+        {
+          "direction": [
+            0.9389,
+            -0.3417,
+            0.04
+          ],
+          "halfAngle": 4.5
         }
       ],
       "source": "AP 2062A & Frazer-Nash FN.50 hydraulic mid-upper turret handbook (2 x .303 Browning Mk II, 1000 rpg, Mk II/III reflector sight, mechanical cam fire interrupter & elevation lift cam clearing twin oval fins and cockpit)."
