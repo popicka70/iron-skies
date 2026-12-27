@@ -14,7 +14,7 @@ from shellscan import Command, scan
 
 LEDGER = Path(__file__).with_name("lessons.toml")
 STAGES = ("doc", "tool", "guard", "gate")
-CONDITIONS = ("wait-loop", "pipe-then-chain", "on-main", "timeout-before-lock", "main-moved")
+CONDITIONS = ("wait-loop", "pipe-then-chain", "on-main", "timeout-before-lock", "main-moved", "missing-python-module")
 SLOW_RE = re.compile(r"\brun_gates\b|\bjobs\.py\b.* wait\b|^sleep\b|^gh (run watch|event)\b")
 GUARD_TAG = "[workflow-guard:"
 
@@ -124,10 +124,37 @@ def _hits(guard: Guard, cmd: Command, branch_of: Callable[[str | None], str | No
             where = m.group(1)
         return branch_of is not None and not cmd.remote and branch_of(where) == "main"
     if guard.when == "main-moved":
+        if cmd.remote:
+            return False
+        targets_this_repo = bool(re.search(r" (-R|--repo)[ =](?:\S*/)?iron-skies(?:\.git)?(?: |$)", text))
+        if not targets_this_repo and cmd.cwd is not None and branch_of is not None and branch_of(cmd.cwd) is None:
+            return False
         m = re.search(r" --match-head-commit[ =]([0-9a-f]{40})\b", text)
         if not m or any(SLOW_RE.search(c.text) for c in before or []):
             return True  # nothing to compare, or main can move while the earlier part runs
-        return stale is not None and not cmd.remote and stale(cmd.cwd, m.group(1))
+        return stale is not None and stale(None if targets_this_repo else cmd.cwd, m.group(1))
+    if guard.when == "missing-python-module":
+        flags: list[str] = []
+        code = cmd.stdin
+        k = 1
+        while k < len(cmd.argv) and cmd.argv[k].startswith("-") and cmd.argv[k] != "-":
+            arg = cmd.argv[k]
+            if arg == "-c":
+                if k + 1 < len(cmd.argv):
+                    code = cmd.argv[k + 1] + ("\n" + code if code else "")
+                break
+            if arg == "-m":
+                break
+            flags.append(arg)
+            k += 2 if arg in ("-W", "-X") else 1
+        if not code:
+            return False
+        stmt = r"(?:^|[;\n])[ \t]*(?:from[ \t]+|import[ \t]+(?:[A-Za-z0-9_., \t]+,[ \t]*)?)"
+        if not re.search(r"\btry\s*:", code) and re.search(stmt + r"(?:pyproj|scipy|cv2)\b", code):
+            return True
+        if any("I" in f or "s" in f for f in flags) and "sys.path" not in code:
+            return bool(re.search(stmt + r"(?:numpy|rasterio|shapely|osmium)\b", code))
+        return False
     return True
 
 

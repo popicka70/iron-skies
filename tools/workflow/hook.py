@@ -99,7 +99,7 @@ def friction(path: Path, offset: int) -> tuple[int, dict[str, int], bool]:
 
     for ev in events(path, offset):
         if ev.kind == "command":
-            changed = changed or bool(re.search(r"\bgit\b.{0,80}\b(commit|merge)\b", ev.text))
+            changed = changed or bool(re.search(r"\bgit\b.{0,80}\b(commit|merge)\b|\bgh\s+pr\s+merge\b", ev.text))
         elif ev.kind == "edit":
             changed = changed or "iron-skies" in ev.text
         elif ev.kind == "error":
@@ -113,6 +113,54 @@ def friction(path: Path, offset: int) -> tuple[int, dict[str, int], bool]:
             for hit in lesson_hits("owner", ev.text, lessons):
                 add("owner message: " + hit, REFLECT_AT)
     return points, signals, changed
+
+
+def merged_pr_shas(path: Path, offset: int) -> list[str]:
+    """40-char head SHAs from successful `gh pr merge` commands targeting this repository since offset."""
+    from shellscan import scan
+    from transcripts import events
+
+    other_repo = re.compile(r" (-R|--repo)[ =](?!(?:\S*/)?iron-skies(?:\.git)?(?: |$))")
+    match_head = re.compile(r" --match-head-commit[ =]([0-9a-f]{40})\b")
+    shas: list[str] = []
+    pending: str | None = None
+    for ev in events(path, offset):
+        if ev.kind == "command":
+            if pending:
+                shas.append(pending)
+                pending = None
+            for cmd in scan(ev.text):
+                if cmd.remote or not cmd.text.startswith("gh pr merge "):
+                    continue
+                if re.search(r" (--help|-h|--disable-auto)( |$)", cmd.text) or other_repo.search(cmd.text):
+                    continue
+                if m := match_head.search(cmd.text):
+                    pending = m.group(1)
+        elif ev.kind == "error" and pending:
+            pending = None
+    if pending:
+        shas.append(pending)
+    return list(dict.fromkeys(shas))
+
+
+def checkout_merge_issues(shas: list[str], checkout: Path | None = None) -> list[str]:
+    """Problems left in the owner's checkout after merging PR commit(s) into main; empty when rebuilt."""
+    import subprocess
+    from status import build_state, main_checkout
+
+    main = checkout or main_checkout()
+    issues: list[str] = []
+    for sha in shas:
+        exists = subprocess.run(["git", "-C", str(main), "cat-file", "-e", f"{sha}^{{commit}}"],
+                                capture_output=True)
+        if exists.returncode != 0:
+            continue
+        anc = subprocess.run(["git", "-C", str(main), "merge-base", "--is-ancestor", sha, "HEAD"],
+                             capture_output=True)
+        if anc.returncode != 0:
+            issues.append(f"HEAD does not include merged commit {sha[:9]}")
+    issues += build_state(main)
+    return issues
 
 
 def stop(data: dict, client: str | None = None) -> None:
@@ -143,12 +191,21 @@ def stop(data: dict, client: str | None = None) -> None:
     name = f"session-{sid}.json"
     state = _read(name)
     size = path.stat().st_size
-    points, signals, changed = friction(path, state.get("offset", max(0, size - FIRST_READ_LIMIT)))
+    offset = state.get("offset", max(0, size - FIRST_READ_LIMIT))
+    points, signals, changed = friction(path, offset)
     if not changed:
         allow_stop()
         return
     reason = ""
-    if points >= REFLECT_AT:
+    if not state.get("rebuild_asked"):
+        shas = merged_pr_shas(path, offset)
+        if shas and (issues := checkout_merge_issues(shas)):
+            state["rebuild_asked"] = True
+            reason = (
+                f"This session merged a PR into main, but the owner's checkout is not rebuilt ({'; '.join(issues)}). "
+                "Pull, rebuild, reimport (`AGENTS.md`), and verify with `python3 tools/workflow/status.py --remote` "
+                "before finishing.")
+    if not reason and points >= REFLECT_AT:
         listed = ", ".join(f"{k} x{n}" for k, n in sorted(signals.items(), key=lambda kv: -kv[1]))
         state["offset"] = size
         reason = (
@@ -158,7 +215,7 @@ def stop(data: dict, client: str | None = None) -> None:
             "If this work has an open branch, put a subsystem lesson into the matching docs/wiki page there instead. "
             "Skip one-off slips. If the last report did not say what is merged, rebuilt and still running, say it now. "
             "Do not repeat the report; answer with one line.")
-    elif not state.get("retro_asked"):
+    elif not reason and not state.get("retro_asked"):
         due = due_reason()
         if due:
             state["retro_asked"] = True

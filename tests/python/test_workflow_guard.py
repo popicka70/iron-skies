@@ -80,6 +80,21 @@ class ScanTests(unittest.TestCase):
         for text in ("echo 'a", 'echo "$(ls', "cat <<EOF\nx", "done; done", "`", "a &&", "$(" * 40):
             scan(text)
 
+    def test_isolate_godot_profile_sets_absolute_xdg_after_source(self) -> None:
+        known = [x for x in ledger.load()[0] if x.id == "godot-owner-profile"]
+        self.assertEqual(
+            ledger.violations("source tools/lib/godot_profile.sh && isolate_godot_profile repro && godot --path game", known),
+            [],
+        )
+        self.assertEqual(
+            ledger.violations("bash -c 'set -euo pipefail; . tools/lib/godot_profile.sh; isolate_godot_profile repro; godot --headless --path game'", known),
+            [],
+        )
+        self.assertTrue(ledger.violations("source tools/lib/godot_profile.sh && godot --path game", known))
+        self.assertTrue(ledger.violations("isolate_godot_profile repro && godot --path game", known))
+        self.assertTrue(ledger.violations("source tools/lib/godot_profile.sh && isolate_godot_profile && godot --path game", known))
+        self.assertTrue(ledger.violations("export XDG_DATA_HOME=rel/xdg; source tools/lib/godot_profile.sh && isolate_godot_profile repro && godot --path game", known))
+
 
 class LedgerTests(unittest.TestCase):
     def test_shipped_ledger_is_valid(self) -> None:
@@ -140,6 +155,17 @@ class LedgerTests(unittest.TestCase):
 
             git(mine, "remote", "set-url", "origin", str(Path(tmp) / "gone"))
             self.assertFalse(merge_is_stopped(tested, str(mine)), "no answer: the command passes")
+
+            # Another repository's working directory (even without --match-head-commit) is not blocked,
+            # whereas explicitly targeting -R popicka70/iron-skies from another directory still is.
+            branch_fn = lambda where: ledger.current_branch(where, mine)  # noqa: E731
+            stale_fn = lambda where, head: ledger.lacks_main(where, head, mine)  # noqa: E731
+            self.assertEqual(ledger.violations("gh pr merge 5 --merge", known, tmp, branch_fn, stale_fn), [])
+            self.assertTrue(ledger.violations("gh pr merge 5 -R popicka70/iron-skies --merge", known, tmp, branch_fn, stale_fn))
+            self.assertEqual(
+                ledger.violations(f"gh pr merge 5 -R other/iron-skies-tools --merge --match-head-commit {tested}", known, str(mine), branch_fn, stale_fn),
+                [],
+            )
 
     def test_verdicts(self) -> None:
         lesson = ledger.load()[0][0]
@@ -272,6 +298,55 @@ class HookTests(unittest.TestCase):
         self.assertIn("guard broad-git-add", out["reason"])
         p2 = self.hook("stop", base, client="agy")
         self.assertEqual(json.loads(p2.stdout), {}, "asked twice for the same friction")
+
+    def test_stop_checks_unrebuilt_owner_checkout_after_pr_merge(self) -> None:
+        import hook as wf_hook
+
+        def git(where: Path, *args: str) -> str:
+            identity = ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false"]
+            return subprocess.run(["git", "-C", str(where), *identity, *args], check=True, text=True,
+                                  capture_output=True).stdout.strip()
+
+        repo = self.tmp / "repo"
+        repo.mkdir()
+        git(repo, "init", "-q", "-b", "main")
+        git(repo, "commit", "-q", "--allow-empty", "-m", "base")
+        git(repo, "switch", "-q", "-c", "feature/x")
+        git(repo, "commit", "-q", "--allow-empty", "-m", "pr work")
+        pr_sha = git(repo, "rev-parse", "HEAD")
+        git(repo, "switch", "-q", "main")
+
+        tr = self.tmp / "merge.jsonl"
+        tr.write_text(
+            _bash(f"gh pr merge 42 --merge --match-head-commit {pr_sha}")
+            + _bash(f"gh pr merge 9 -R other/iron-skies-tools --merge --match-head-commit {'a' * 40}")
+            + _bash(f"gh pr merge 43 --merge --match-head-commit {'b' * 40}")
+            + _error("[workflow-guard:merge-behind-main] blocked")
+        )
+        self.assertEqual(wf_hook.merged_pr_shas(tr, 0), [pr_sha])
+        issues = wf_hook.checkout_merge_issues([pr_sha], checkout=repo)
+        self.assertTrue(any(pr_sha[:9] in x for x in issues), issues)
+
+        git(repo, "merge", "-q", "--no-edit", "feature/x")
+        issues_after = wf_hook.checkout_merge_issues([pr_sha], checkout=repo)
+        self.assertFalse(any(pr_sha[:9] in x for x in issues_after), issues_after)
+
+        # End-to-end stop() prompts once when a session ran `gh pr merge` and the checkout is not rebuilt.
+        merge_only = self.tmp / "merge-only.jsonl"
+        merge_only.write_text(_bash(f"gh pr merge 42 --merge --match-head-commit {pr_sha}"))
+        buf = io.StringIO()
+        with (mock.patch.object(wf_hook, "checkout_merge_issues", return_value=[f"HEAD does not include merged commit {pr_sha[:9]}"]),
+              mock.patch.object(retro, "STATE_DIR", self.tmp / "state"),
+              mock.patch.object(retro, "due_reason", return_value=""),
+              contextlib.redirect_stdout(buf)):
+            wf_hook.stop({"session_id": "m1", "transcript_path": str(merge_only)})
+            first = json.loads(buf.getvalue())
+            self.assertEqual(first["decision"], "block")
+            self.assertIn("owner's checkout is not rebuilt", first["reason"])
+            buf.truncate(0)
+            buf.seek(0)
+            wf_hook.stop({"session_id": "m1", "transcript_path": str(merge_only)})
+            self.assertEqual(buf.getvalue(), "", "asked twice about the same unrebuilt merge")
 
 
 class TranscriptTests(unittest.TestCase):

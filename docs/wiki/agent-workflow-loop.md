@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-26
+updated: 2026-12-27
 covers:
   - "tools/workflow/**"
   - ".claude/**"
@@ -74,33 +74,31 @@ way is impossible). Text that did not help is not rewritten, it moves up.
   (`tests/python/structures_fixture_content.py`): 3.13 starts merged rings at another corner, so there the decoded
   content is compared with `fixture_content.json` (1 mm). Never re-pin the digests on such a host, and prove host drift
   before you list a version: the code of the pin date must give the same bytes there as today's code.
-- **The merge guard asks the server** (`merge-behind-main`). `gh pr merge` passes only as its own standalone command, with the literal 40-character commit id written out (not `$SHA` or `$(git rev-parse HEAD)`), and when that commit contains `main` as it is on GitHub at that moment. A printed "behind 9" in the same line as the merge stopped nobody (2026-12-26). It does not check that the gate ran on that commit.
+- **The merge guard asks the server** (`merge-behind-main`). `gh pr merge` passes only as its own standalone command, with the literal 40-character commit id written out (not `$SHA` or `$(git rev-parse HEAD)`), and when that commit contains `main` as it is on GitHub at that moment. A printed "behind 9" in the same line as the merge stopped nobody (2026-12-26). It does not check that the gate ran on that commit. Commands targeting another repository via `-R`/`--repo` (including repos whose names start with `iron-skies-`) or run from another repository's working directory are skipped.
+- **Stop hook checks the owner's checkout after a merge (`owner-asks-for-status`).** When a session runs `gh pr merge ... --match-head-commit <sha>` for this repository and tries to stop while the main checkout does not yet contain `<sha>` or still has a stale build/import cache, `hook.py stop` prompts once to pull, rebuild, reimport, and verify via `status.py --remote`.
 - **Unprepared worktrees fail fast in `run_gates.sh`.** Desktop-app worktrees start with LFS pointers and missing terrain sets/region links, which used to fail `python` (`BakedLodOrthoTests`) and `destruction` minutes into a gate. `run_gates.sh` now calls `status.py --check-worktree` up front for non-doc checks and exits 2 naming `tools/new_worktree.sh --here`.
 - **Headless Main test flags need `scenes/Main.tscn`.** Flags not in `LauncherCommandLine.MainSceneFlags` (e.g. `--crew-station-test`, `--crew-autopilot-test`, `--bombing-test`, `--destruction-test`, `--alloc-probe`) launch `Launcher.tscn` and hang silently until killed when `scenes/Main.tscn` is omitted (guarded by `headless-test-missing-scene`).
 - **A red gate is red.** The authority to merge covers `GATE PASSED` only: open the pull request, name the failed tests
   in it, report, and leave the merge to the owner. Do not try the merge "to see"; it is denied.
-- **Inline Python scripts:** use `python3 - <<'PY' ... PY` heredocs instead of `python3 -c '...'` with `\"` inside
-  f-string `{...}` (guarded by `inline-python-quote-escape`).
+- **Inline Python and user-site packages:** use `python3 - <<'PY' ... PY` heredocs instead of `python3 -c '...'` with `\"` inside
+  f-string `{...}` (`inline-python-quote-escape`), and never pass `python3 -I` or `-s` on this host (`system-python-missing-module`:
+  `numpy`, `rasterio`, `shapely`, and `osmium` live in `~/.local`; use `-P` if you only want to omit cwd). `shellscan.py` recognizes
+  `source ...godot_profile.sh` followed by `isolate_godot_profile <name>` as an isolated absolute `XDG_DATA_HOME`.
 
 ## Open Proposals
 
 The loop may not do these alone. Remove an entry when it is decided or done.
 
-- **`permission-stall` (`not working`, 0.66 -> 1.29/1k):** Claude Code's auto-mode classifier still denies `gh pr merge`
+- **`permission-stall` (`not working` on Claude Code):** Claude Code's auto-mode classifier still denies `gh pr merge`
   (and PR status calls) as "Destructive or Unwanted Actions" despite standing merge authority in `AGENTS.md`. Because
   the loop may not modify permission settings alone, owner decision is needed on whether to add a Claude Code allow rule
   for `gh pr merge` or a dedicated whitelisted merge wrapper in `tools/workflow/`.
-- **`godot-owner-profile` stops a correct command:** `source tools/lib/godot_profile.sh && isolate_godot_profile <name>
-  && godot ...` sets an absolute profile, but the guard cannot see it. Letting it pass loosens a guard.
 - **Allocation tests that fail in a busy gate and pass in the next:** `TrainConsistSim_LoopShuttleReversesInPlaceZeroAlloc`
   (3 gates), `GunnerStep_WithKinematicsDrumHeatAndTelemetry_AllocatesZeroBytesPerStep` (1 gate, `6792 B`), and
   `Buffet_DoesNotAllocate` (1 gate). The first two use a bare single `GC.GetAllocatedBytesForCurrentThread()` bracket
   instead of `AllocationProbe.MinAllocatedBytes` (documented in `pitfalls-and-gotchas.md` for tiered-JIT OSR noise). To
   try: migrate bare brackets to `AllocationProbe.MinAllocatedBytes` (or run allocation tests alone like `timing`). Never
   raise the 0 bytes.
-- **`OidcClientAuthTests.SecurityHardening_RejectsUnsafeSchemesMissingNonceMalformedJsonAndBadPercentEscapes` race
-  (2 gates):** asserts `rawStatusLine` contains `"400"` immediately after `LoginAsync` throws `malformed_callback`,
-  racing against an unawaited `_ = Task.Run(...)` reader. To fix in a feature PR: await the client task before asserting.
 
 ## Key Entry Points
 
