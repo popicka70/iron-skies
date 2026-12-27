@@ -28,6 +28,7 @@ public static class OidcSessionService
         "1057245101389-3p8tj5u0jcvjr6f38qir0li69452qmot.apps.googleusercontent.com";
     public const string EnvClientIdVar = "IRON_SKIES_OIDC_CLIENT_ID";
     public const string EnvClientSecretVar = "IRON_SKIES_OIDC_CLIENT_SECRET";
+    public const string EnvTokenEndpointVar = "IRON_SKIES_OIDC_TOKEN_ENDPOINT";
     public const string ManualRedirectUri = "http://127.0.0.1/callback";
 
     private static readonly object Sync = new();
@@ -218,7 +219,8 @@ public static class OidcSessionService
 
         string googleSecret = OidcLocalClientConfig.ResolveClientSecretForId(
             googleClientId, envClientSecret, localConfig);
-        return OidcClientProviderConfig.GoogleDefault(googleClientId, googleSecret);
+        string googleTokenEndpoint = ResolveGoogleTokenEndpoint(googleClientId, googleSecret);
+        return OidcClientProviderConfig.GoogleDefault(googleClientId, googleSecret, googleTokenEndpoint);
     }
 
     public static Task<OidcStoredTokens> LoginInteractiveAsync(
@@ -424,13 +426,35 @@ public static class OidcSessionService
 
     private static void WarnIfGoogleClientSecretMissing(OidcClientProviderConfig config)
     {
-        if (IsGoogleIssuer(config.Issuer) && string.IsNullOrEmpty(config.ClientSecret))
+        if (IsGoogleIssuer(config.Issuer)
+            && string.IsNullOrEmpty(config.ClientSecret)
+            && string.Equals(
+                config.TokenEndpoint,
+                OidcClientProviderConfig.GoogleTokenEndpointUrl,
+                StringComparison.OrdinalIgnoreCase))
         {
             GD.PushWarning(
-                "[oidc-client] Google Desktop client_secret not found (checked IRON_SKIES_OIDC_CLIENT_SECRET, "
+                "[oidc-client] Custom Google Desktop client_secret not found (checked IRON_SKIES_OIDC_CLIENT_SECRET, "
                 + "user://auth/oidc-client.json, <exe-dir>/oidc-client.json, and repo oidc-client.local.json); "
-                + "Google /token exchange will fail with invalid_request.");
+                + "direct Google /token exchange will fail with invalid_request.");
         }
+    }
+
+    private static string ResolveGoogleTokenEndpoint(string clientId, string clientSecret)
+    {
+        string envEndpoint = (System.Environment.GetEnvironmentVariable(EnvTokenEndpointVar) ?? string.Empty).Trim();
+        if (!string.IsNullOrEmpty(envEndpoint) && IsAllowedHttpUri(envEndpoint))
+        {
+            return envEndpoint;
+        }
+
+        if (string.IsNullOrEmpty(clientSecret)
+            && string.Equals(clientId, OfficialGoogleClientId, StringComparison.Ordinal))
+        {
+            return OidcClientProviderConfig.OfficialGoogleTokenBrokerUrl;
+        }
+
+        return OidcClientProviderConfig.GoogleTokenEndpointUrl;
     }
 
     private static OidcClientProviderConfig ResolveConfigForStoredTokens(
@@ -446,7 +470,8 @@ public static class OidcSessionService
                 : ResolveActiveProviderConfig(challenge).ClientId;
             string clientSecret = OidcLocalClientConfig.ResolveClientSecretForId(
                 clientId, envClientSecret, localConfig);
-            return OidcClientProviderConfig.GoogleDefault(clientId, clientSecret);
+            string tokenEndpoint = ResolveGoogleTokenEndpoint(clientId, clientSecret);
+            return OidcClientProviderConfig.GoogleDefault(clientId, clientSecret, tokenEndpoint);
         }
 
         string customSecret = OidcLocalClientConfig.ResolveClientSecretForId(

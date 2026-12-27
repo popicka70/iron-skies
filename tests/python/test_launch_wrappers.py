@@ -187,23 +187,17 @@ out.write_text("stub binary", encoding="utf-8")
             bin_dir.mkdir()
             _write_executable(bin_dir / "godot", stub_godot)
 
-            oidc_cfg = base / "oidc-client.local.json"
-            oidc_cfg.write_text(
-                json.dumps({"installed": {"client_id": "test-cid.apps.googleusercontent.com", "client_secret": "test-sec"}}),
-                encoding="utf-8",
-            )
-            oidc_cfg.chmod(0o600)
-
             cases = [
-                ("--minimal", [("minimal/linux", "iron-skies.sh", True, True), ("minimal/windows", "iron-skies.cmd", False, True), ("minimal/server", "iron-skies-server.sh", True, False)]),
-                ("--minimal-linux", [("minimal/linux", "iron-skies.sh", True, True)]),
-                ("--minimal-windows", [("minimal/windows", "iron-skies.cmd", False, True)]),
+                ("--minimal", [("minimal/linux", "iron-skies.sh", True), ("minimal/windows", "iron-skies.cmd", False), ("minimal/server", "iron-skies-server.sh", True)]),
+                ("--minimal-linux", [("minimal/linux", "iron-skies.sh", True)]),
+                ("--minimal-windows", [("minimal/windows", "iron-skies.cmd", False)]),
+                ("--minimal-server", [("minimal/server", "iron-skies-server.sh", True)]),
                 (
                     "--full",
                     [
-                        ("linux", "iron-skies.sh", True, True),
-                        ("windows", "iron-skies.cmd", False, True),
-                        ("server", "iron-skies-server.sh", True, False),
+                        ("linux", "iron-skies.sh", True),
+                        ("windows", "iron-skies.cmd", False),
+                        ("server", "iron-skies-server.sh", True),
                     ],
                 ),
             ]
@@ -212,8 +206,6 @@ out.write_text("stub binary", encoding="utf-8")
                 env = dict(os.environ)
                 env["PATH"] = f"{bin_dir}:{env.get('PATH', '')}"
                 env["BUILD_DIR"] = str(out_root)
-                env["OIDC_CLIENT_CONFIG"] = str(oidc_cfg)
-                env.pop("IRON_SKIES_ALLOW_MISSING_OIDC", None)
                 proc = subprocess.run(
                     ["bash", str(EXPORT_SH), flag],
                     cwd=str(ROOT),
@@ -223,18 +215,13 @@ out.write_text("stub binary", encoding="utf-8")
                     check=True,
                 )
                 self.assertEqual(proc.returncode, 0)
-                for subdir, wrapper_name, is_posix, expects_oidc in expected:
+                for subdir, wrapper_name, is_posix in expected:
                     pkg = out_root / subdir
                     wrapper = pkg / wrapper_name
                     self.assertTrue(wrapper.is_file(), f"missing {wrapper} in {flag}")
                     self.assertTrue((pkg / "LICENSE").is_file())
                     self.assertTrue((pkg / "LICENSE-ASSETS.md").is_file())
-                    oidc_out = pkg / "oidc-client.json"
-                    if expects_oidc:
-                        self.assertTrue(oidc_out.is_file(), f"missing {oidc_out} in {flag}")
-                        self.assertEqual(stat.S_IMODE(oidc_out.stat().st_mode), 0o600)
-                    else:
-                        self.assertFalse(oidc_out.exists(), f"server export must not ship {oidc_out}")
+                    self.assertFalse((pkg / "oidc-client.json").exists(), f"export must not ship OAuth secrets: {pkg}")
                     raw = wrapper.read_bytes()
                     if is_posix:
                         self.assertTrue(os.access(wrapper, os.X_OK), f"not executable: {wrapper}")
@@ -243,145 +230,64 @@ out.write_text("stub binary", encoding="utf-8")
                         self.assertIn(b"\r\n", raw)
                         self.assertEqual(raw.replace(b"\r\n", b"").count(b"\n"), 0)
 
-    def test_export_builds_oidc_guard_and_publish_archive_verification(self) -> None:
+    def test_publish_archive_verification_forbids_oauth_secrets(self) -> None:
         bash_syntax = subprocess.run(["bash", "-n", str(PUBLISH_SH)], text=True, capture_output=True)
         self.assertEqual(bash_syntax.returncode, 0, bash_syntax.stderr)
 
-        stub_godot = """#!/usr/bin/env python3
-import pathlib, sys
-marker = pathlib.Path(sys.argv[-1]).parent / ".godot-called"
-marker.parent.mkdir(parents=True, exist_ok=True)
-marker.write_text("called", encoding="utf-8")
-pathlib.Path(sys.argv[-1]).write_text("stub binary", encoding="utf-8")
-"""
         with tempfile.TemporaryDirectory() as td:
             base = Path(td)
-            bin_dir = base / "bin"
-            bin_dir.mkdir()
-            _write_executable(bin_dir / "godot", stub_godot)
+            secret_bytes = json.dumps({"client_id": "cid-1", "client_secret": "sec-1"}).encode("utf-8")
 
-            base_env = dict(os.environ)
-            base_env["PATH"] = f"{bin_dir}:{base_env.get('PATH', '')}"
-            base_env.pop("IRON_SKIES_ALLOW_MISSING_OIDC", None)
-
-            # 1. Missing OIDC config fails closed before calling godot on client exports.
-            missing_cfg = base / "does-not-exist.json"
-            for flag in ("--minimal", "--minimal-linux", "--minimal-windows", "--full"):
-                out_root = base / f"missing-{flag.lstrip('-')}"
-                env = dict(base_env, BUILD_DIR=str(out_root), OIDC_CLIENT_CONFIG=str(missing_cfg))
-                proc = subprocess.run(
-                    ["bash", str(EXPORT_SH), flag], cwd=str(ROOT), env=env, text=True, capture_output=True
-                )
-                self.assertEqual(proc.returncode, 2, f"{flag} should fail without oidc config: {proc.stderr}")
-                self.assertIn("missing OIDC client config", proc.stderr)
-                self.assertFalse(out_root.exists(), f"{flag} should fail before creating build dir or calling godot")
-
-            # 2. Malformed or incomplete OIDC JSON also fails closed.
-            bad_cfg = base / "bad-oidc.json"
-            bad_cfg.write_text(json.dumps({"client_id": "cid-only"}), encoding="utf-8")
-            env_bad = dict(base_env, BUILD_DIR=str(base / "bad-out"), OIDC_CLIENT_CONFIG=str(bad_cfg))
-            proc_bad = subprocess.run(
-                ["bash", str(EXPORT_SH), "--minimal-linux"], cwd=str(ROOT), env=env_bad, text=True, capture_output=True
-            )
-            self.assertEqual(proc_bad.returncode, 2)
-            self.assertIn("client_id and client_secret", proc_bad.stderr)
-
-            # 3. Server-only export succeeds without OIDC config and never ships oidc-client.json.
-            srv_out = base / "srv-only"
-            env_srv = dict(base_env, BUILD_DIR=str(srv_out), OIDC_CLIENT_CONFIG=str(missing_cfg))
-            proc_srv = subprocess.run(
-                ["bash", str(EXPORT_SH), "--minimal-server"],
-                cwd=str(ROOT),
-                env=env_srv,
-                text=True,
-                capture_output=True,
-                check=True,
-            )
-            self.assertEqual(proc_srv.returncode, 0)
-            self.assertFalse((srv_out / "minimal/server/oidc-client.json").exists())
-
-            # 4. Explicit opt-out allows client export without OIDC config (warns on stderr).
-            opt_out = base / "opt-out"
-            env_opt = dict(
-                base_env,
-                BUILD_DIR=str(opt_out),
-                OIDC_CLIENT_CONFIG=str(missing_cfg),
-                IRON_SKIES_ALLOW_MISSING_OIDC="1",
-            )
-            proc_opt = subprocess.run(
-                ["bash", str(EXPORT_SH), "--minimal-linux"],
-                cwd=str(ROOT),
-                env=env_opt,
-                text=True,
-                capture_output=True,
-                check=True,
-            )
-            self.assertEqual(proc_opt.returncode, 0)
-            self.assertIn("WITHOUT oidc-client.json", proc_opt.stderr)
-            self.assertFalse((opt_out / "minimal/linux/oidc-client.json").exists())
-
-            # 5. publish_pck_release.sh --verify-only enforces oidc-client.json in client archives and forbids it in server.
-            valid_json = json.dumps({"client_id": "cid-1", "client_secret": "sec-1"}).encode("utf-8")
-
-            def _make_stage(stage_dir: Path, linux_oidc: bytes | None, win_oidc: bytes | None, srv_oidc: bytes | None) -> None:
+            def _make_stage(stage_dir: Path, linux_secret: bytes | None, win_secret: bytes | None, srv_secret: bytes | None) -> None:
                 stage_dir.mkdir(parents=True, exist_ok=True)
                 linux_tgz = stage_dir / "iron-skies-1.4.1-linux-x86_64.tar.gz"
                 with tarfile.open(linux_tgz, "w:gz") as tf:
                     stub = stage_dir / "_stub"
                     stub.write_bytes(b"bin")
                     tf.add(stub, arcname="iron-skies-1.4.1-linux-x86_64/iron-skies.x86_64")
-                    if linux_oidc is not None:
+                    if linux_secret is not None:
                         oj = stage_dir / "_oidc_l.json"
-                        oj.write_bytes(linux_oidc)
+                        oj.write_bytes(linux_secret)
                         tf.add(oj, arcname="iron-skies-1.4.1-linux-x86_64/oidc-client.json")
                 srv_tgz = stage_dir / "iron-skies-1.4.1-server-linux-x86_64.tar.gz"
                 with tarfile.open(srv_tgz, "w:gz") as tf:
                     stub = stage_dir / "_stub"
                     tf.add(stub, arcname="iron-skies-1.4.1-server-linux-x86_64/iron-skies-server.x86_64")
-                    if srv_oidc is not None:
+                    if srv_secret is not None:
                         oj = stage_dir / "_oidc_s.json"
-                        oj.write_bytes(srv_oidc)
+                        oj.write_bytes(srv_secret)
                         tf.add(oj, arcname="iron-skies-1.4.1-server-linux-x86_64/oidc-client.json")
                 win_zip = stage_dir / "iron-skies-1.4.1-windows-x86_64.zip"
                 with zipfile.ZipFile(win_zip, "w") as zf:
                     zf.writestr("iron-skies-1.4.1-windows-x86_64/iron-skies.exe", b"exe")
-                    if win_oidc is not None:
-                        zf.writestr("iron-skies-1.4.1-windows-x86_64/oidc-client.json", win_oidc)
+                    if win_secret is not None:
+                        zf.writestr("iron-skies-1.4.1-windows-x86_64/oidc-client.json", win_secret)
 
-            good_stage = base / "stage-good"
-            _make_stage(good_stage, valid_json, valid_json, None)
-            p_good = subprocess.run(
-                ["bash", str(PUBLISH_SH), "--verify-only", "--app-dir", str(good_stage)],
+            clean_stage = base / "stage-clean"
+            _make_stage(clean_stage, None, None, None)
+            p_clean = subprocess.run(
+                ["bash", str(PUBLISH_SH), "--verify-only", "--app-dir", str(clean_stage)],
                 cwd=str(ROOT),
-                env=base_env,
                 text=True,
                 capture_output=True,
             )
-            self.assertEqual(p_good.returncode, 0, p_good.stderr)
+            self.assertEqual(p_clean.returncode, 0, p_clean.stderr)
 
-            missing_stage = base / "stage-missing-client-oidc"
-            _make_stage(missing_stage, None, valid_json, None)
-            p_miss = subprocess.run(
-                ["bash", str(PUBLISH_SH), "--verify-only", "--app-dir", str(missing_stage)],
-                cwd=str(ROOT),
-                env=base_env,
-                text=True,
-                capture_output=True,
-            )
-            self.assertEqual(p_miss.returncode, 2)
-            self.assertIn("missing oidc-client.json", p_miss.stderr)
-
-            leak_stage = base / "stage-server-leak"
-            _make_stage(leak_stage, valid_json, valid_json, valid_json)
-            p_leak = subprocess.run(
-                ["bash", str(PUBLISH_SH), "--verify-only", "--app-dir", str(leak_stage)],
-                cwd=str(ROOT),
-                env=dict(base_env, IRON_SKIES_ALLOW_MISSING_OIDC="1"),
-                text=True,
-                capture_output=True,
-            )
-            self.assertEqual(p_leak.returncode, 2)
-            self.assertIn("must NOT contain", p_leak.stderr)
+            for label, args in (
+                ("linux", (secret_bytes, None, None)),
+                ("windows", (None, secret_bytes, None)),
+                ("server", (None, None, secret_bytes)),
+            ):
+                leak_stage = base / f"stage-leak-{label}"
+                _make_stage(leak_stage, *args)
+                p_leak = subprocess.run(
+                    ["bash", str(PUBLISH_SH), "--verify-only", "--app-dir", str(leak_stage)],
+                    cwd=str(ROOT),
+                    text=True,
+                    capture_output=True,
+                )
+                self.assertEqual(p_leak.returncode, 2, f"expected {label} leak to fail")
+                self.assertIn("must NOT contain", p_leak.stderr)
 
     def test_dockerfile_and_gitattributes_configured(self) -> None:
         docker_text = DOCKERFILE.read_text(encoding="utf-8")

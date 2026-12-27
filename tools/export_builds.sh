@@ -16,10 +16,6 @@
 #
 # Environment:
 #   BUILD_DIR                     output directory (default: <repo>/build)
-#   OIDC_CLIENT_CONFIG            path to local Google/OIDC Desktop client JSON
-#                                 (default: <repo>/oidc-client.local.json; required for client exports)
-#   IRON_SKIES_ALLOW_MISSING_OIDC set to 1 to allow client exports without oidc-client.json
-#                                 (for forks / CI / custom-OIDC builds; Google sign-in will fail without it)
 #
 # Deliberately NOT isolated with tools/lib/godot_profile.sh, unlike every
 # other Godot-launching tool here:
@@ -33,8 +29,6 @@ set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 build_dir="${BUILD_DIR:-$root/build}"
-oidc_client_config="${OIDC_CLIENT_CONFIG:-$root/oidc-client.local.json}"
-allow_missing_oidc="${IRON_SKIES_ALLOW_MISSING_OIDC:-0}"
 cd "$root"
 
 if ! command -v godot >/dev/null 2>&1; then
@@ -84,54 +78,6 @@ ship_icons() {
   esac
 }
 
-# Validate local Google/OIDC desktop client config before running client exports (ADR-0062).
-# Kept outside git and outside game/ so Godot never packs it into server PCKs.
-require_oidc_client_config() {
-  local src="$oidc_client_config"
-  if [ ! -f "$src" ]; then
-    if [ "$allow_missing_oidc" = "1" ]; then
-      echo "warning: OIDC client config missing ($src); shipping client build WITHOUT oidc-client.json (IRON_SKIES_ALLOW_MISSING_OIDC=1)." >&2
-      return 0
-    fi
-    echo "error: missing OIDC client config: $src" >&2
-    echo "  Client exports require Google Desktop OAuth JSON (client_id + client_secret) so Sign in with Google works." >&2
-    echo "  Place your mode-0600 file at $root/oidc-client.local.json (or set OIDC_CLIENT_CONFIG=/path/to/file)." >&2
-    echo "  For forks/CI/custom-OIDC builds without Google sign-in, set IRON_SKIES_ALLOW_MISSING_OIDC=1." >&2
-    exit 2
-  fi
-  python3 - "$src" <<'PY'
-import json, sys
-path = sys.argv[1]
-try:
-    with open(path, "r", encoding="utf-8") as fh:
-        data = json.load(fh)
-except Exception as exc:
-    print(f"error: OIDC client config {path} is not valid JSON ({exc.__class__.__name__})", file=sys.stderr)
-    sys.exit(2)
-if not isinstance(data, dict):
-    print(f"error: OIDC client config {path} must be a JSON object", file=sys.stderr)
-    sys.exit(2)
-src = data.get("installed") if isinstance(data.get("installed"), dict) else data
-client_id = str(src.get("client_id") or src.get("clientId") or "").strip()
-client_secret = str(src.get("client_secret") or src.get("clientSecret") or "").strip()
-if not client_id or not client_secret:
-    print(f"error: OIDC client config {path} must contain non-empty client_id and client_secret", file=sys.stderr)
-    sys.exit(2)
-PY
-}
-
-ship_oidc_client_config() {
-  local src="$oidc_client_config"
-  if [ ! -f "$src" ]; then
-    [ "$allow_missing_oidc" = "1" ] && return 0
-    echo "error: missing OIDC client config: $src" >&2
-    exit 2
-  fi
-  for d in "$@"; do
-    install -m 0600 "$src" "$d/oidc-client.json"
-  done
-}
-
 # Modular world-pack installer + manifest (ADR-0028).
 ship_pack_installer() {
   local platform="$1" dir="$2"
@@ -159,7 +105,6 @@ case "$mode" in
     exit 0
     ;;
   --minimal)
-    require_oidc_client_config
     mkdir -p "$build_dir/minimal/linux" "$build_dir/minimal/windows" "$build_dir/minimal/server"
 
     echo "==> Linux Minimal (Normandy base; mounts modular world packs from packs/)"
@@ -180,7 +125,6 @@ case "$mode" in
     ship_launcher server "$build_dir/minimal/server"
     ship_icons linux "$build_dir/minimal/linux"
     ship_icons windows "$build_dir/minimal/windows"
-    ship_oidc_client_config "$build_dir/minimal/linux" "$build_dir/minimal/windows"
     ship_pack_installer linux "$build_dir/minimal/linux"
     ship_pack_installer windows "$build_dir/minimal/windows"
     ship_pack_installer server "$build_dir/minimal/server"
@@ -191,7 +135,6 @@ case "$mode" in
     exit 0
     ;;
   --minimal-linux)
-    require_oidc_client_config
     mkdir -p "$build_dir/minimal/linux"
 
     echo "==> Linux Minimal (Normandy base; mounts modular world packs from packs/)"
@@ -201,14 +144,12 @@ case "$mode" in
     ship_licences "$build_dir/minimal/linux"
     ship_launcher linux "$build_dir/minimal/linux"
     ship_icons linux "$build_dir/minimal/linux"
-    ship_oidc_client_config "$build_dir/minimal/linux"
     ship_pack_installer linux "$build_dir/minimal/linux"
     echo
     ls -lh "$build_dir/minimal/linux"
     exit 0
     ;;
   --minimal-windows)
-    require_oidc_client_config
     mkdir -p "$build_dir/minimal/windows"
 
     echo "==> Windows Minimal"
@@ -218,7 +159,6 @@ case "$mode" in
     ship_licences "$build_dir/minimal/windows"
     ship_launcher windows "$build_dir/minimal/windows"
     ship_icons windows "$build_dir/minimal/windows"
-    ship_oidc_client_config "$build_dir/minimal/windows"
     ship_pack_installer windows "$build_dir/minimal/windows"
     echo
     ls -lh "$build_dir/minimal/windows"
@@ -246,7 +186,6 @@ case "$mode" in
     ;;
 esac
 
-require_oidc_client_config
 mkdir -p "$build_dir/linux" "$build_dir/windows" "$build_dir/server"
 
 echo "==> Linux"
@@ -264,6 +203,5 @@ ship_launcher windows "$build_dir/windows"
 ship_launcher server "$build_dir/server"
 ship_icons linux "$build_dir/linux"
 ship_icons windows "$build_dir/windows"
-ship_oidc_client_config "$build_dir/linux" "$build_dir/windows"
 echo
 ls -lh "$build_dir/linux" "$build_dir/windows" "$build_dir/server"
