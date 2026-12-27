@@ -54,6 +54,13 @@ if not _GEN_MAPS_MODE:
     from gunsight_geometry import (  # noqa: E402
         corner_ear,
     )
+    from bf109_windscreen import (  # noqa: E402
+        F_G as WINDSCREEN,
+        add_armour_pane,
+        add_quarter_light,
+        add_roof_pane,
+        add_side_fairing,
+    )
     from bow_brace import add_bow_braces  # noqa: E402
     from build_spitfire_cockpit import bake_contact_ao  # noqa: E402
 
@@ -1559,7 +1566,7 @@ def build_canopy(c: Bf109ShowcaseCockpit, ext: dict) -> None:
     ws_bvh = ext["windscreen_bvh"]
     fuse_bvh = ext["fuselage_bvh"]
 
-    front_y = 0.435
+    front_y = WINDSCREEN.bow_y
     rear_y = -0.590
     fore_bow = sample_hood_ring(front_y, hood_bvh, count=49)
     rear_bow = sample_hood_ring(rear_y, hood_bvh, count=49)
@@ -1615,111 +1622,16 @@ def build_canopy(c: Bf109ShowcaseCockpit, ext: dict) -> None:
                         lambda _p, s=side: Vector((-s * 0.85, 0.0, -0.50)).normalized(),
                         "frame", split_deg=26.0, flange_mat="flange", flange_edges=(3, 4, 5, 6))
 
-    # Exact wider/raked G-6 armoured windscreen corners from Canopy in bf109-g6_lod0.glb
-    c_bl = snap_to_bvh((-0.195, 0.658, 0.625), ws_bvh)
-    c_br = Vector((abs(c_bl.x), c_bl.y, c_bl.z))
-    c_bl = Vector((-abs(c_bl.x), c_bl.y, c_bl.z))
-    c_tl = snap_to_bvh((-0.168, 0.435, 0.855), ws_bvh)
-    c_tr = Vector((abs(c_tl.x), c_tl.y, c_tl.z))
-    c_tl = Vector((-abs(c_tl.x), c_tl.y, c_tl.z))
-    corners = [tuple(c_bl), tuple(c_br), tuple(c_tr), tuple(c_tl)]
-    c.pane("ArmourPane", corners)
-
-    pane_n = (c_br - c_bl).cross(c_tl - c_bl).normalized()
-    if pane_n.y > 0:
-        pane_n = -pane_n
-    ws_mid = (c_bl + c_br + c_tr + c_tl) * 0.25
-    outer_glass = [Vector(v) + (ws_mid - Vector(v)).normalized() * 0.018 + pane_n * 0.002 for v in corners]
-    inner_glass = [p + pane_n * 0.010 + (ws_mid - p).normalized() * 0.006 for p in outer_glass]
-    c.mesh("Armour polished edges", [*outer_glass, *inner_glass],
-           [(i, (i + 1) % 4, (i + 1) % 4 + 4, i + 4) for i in range(4)], "armour_edge", smooth=False)
-
-    ws_prof = [
-        (-0.0130, 0.0000), (0.0130, 0.0000),
-        (0.0150, 0.0040), (0.0140, 0.0145),
-        (0.0100, 0.0180), (0.0090, 0.0245),
-        (0.0060, 0.0275), (-0.0060, 0.0275),
-        (-0.0090, 0.0245), (-0.0100, 0.0180),
-        (-0.0140, 0.0145), (-0.0150, 0.0040),
-    ]
-    down_pane = ((c_bl + c_br) * 0.5 - (c_tl + c_tr) * 0.5).normalized()
-    for i in (0, 1, 3):
-        a = Vector(corners[i])
-        b = Vector(corners[(i + 1) % 4])
-        # Tuck upper A-pillar ends cleanly into the unified Erla header so no square end-caps protrude
-        if i == 1:
-            b = b + down_pane * 0.010
-        elif i == 3:
-            a = a + down_pane * 0.010
-        n_seg = 6
-        pts_edge = [a.lerp(b, k / n_seg) for k in range(n_seg + 1)]
-        c.swept_section(
-            "Windscreen armour channel", pts_edge, ws_prof,
-            lambda _p: pane_n, "frame", split_deg=24.0,
-            flange_mat="flange", flange_edges=(8, 9, 10),
-        )
-        for t in (.16, .38, .62, .84):
-            bp = a.lerp(b, t) + pane_n * 0.0275
-            c.disk("Windscreen hex bolt", bp, .0036, .0042, "alloy", 6, tuple(pane_n))
-
-    # Unified single Erla upper windscreen header infill sealing cleanly from Straight Erla bow down to ArmourPane top
-    fore_ctr = Vector((0.0, front_y, 0.47))
-    bow_cap = [Vector(p) for p in fore_bow if abs(p[0]) <= abs(c_tr.x) + 0.022 and p[2] >= c_tr.z - 0.018]
-    n_cap = len(bow_cap)
-    hdr_top = [tuple(p + (fore_ctr - p).normalized() * 0.016) for p in bow_cap]
-    hdr_r = c_tr + Vector((+0.012, 0.0, 0.0)) + down_pane * 0.013 + pane_n * 0.022
-    hdr_l = c_tl + Vector((-0.012, 0.0, 0.0)) + down_pane * 0.013 + pane_n * 0.022
-    hdr_bot = [tuple(hdr_r.lerp(hdr_l, k / max(1, n_cap - 1))) for k in range(n_cap)]
-    c.skin("Windscreen header infill", [hdr_bot, hdr_top], "paint", thickness=0.006, smooth=False)
-
-    quarter_parts = []
+    # Armour pane, glazed roof and quarter-lights on the corners of the exterior Canopy
+    c_br = snap_to_bvh(WINDSCREEN.foot, ws_bvh)
+    c_tr = snap_to_bvh(WINDSCREEN.top, ws_bvh)
+    corners = [Vector((-c_br.x, c_br.y, c_br.z)), c_br, c_tr, Vector((-c_tr.x, c_tr.y, c_tr.z))]
+    add_armour_pane(c, corners)
+    rail_i = WINDSCREEN.rail_index(fore_bow)
+    quarter_parts = [add_roof_pane(c, corners, fore_bow, rail_i)]
     for side in (-1, 1):
-        ct = c_tr if side > 0 else c_tl
-        cb = c_br if side > 0 else c_bl
-
-        # Exact quarter glazing matching Canopy in bf109-g6_lod0.glb (exported as QuarterPanes)
-        sill_fwd = snap_to_bvh((side * 0.348, 0.645, 0.485), ws_bvh)
-        sill_aft = Vector(fore_bow[0] if side > 0 else fore_bow[-1])
-        outer_aft = Vector(fore_bow[2] if side > 0 else fore_bow[-3])
-        q_verts = [tuple(cb), tuple(sill_fwd), tuple(sill_aft), tuple(outer_aft), tuple(ct)]
-        q_faces = [(0, 1, 2, 3), (0, 3, 4)] if side > 0 else [(0, 3, 2, 1), (0, 4, 3)]
-        quarter_parts.append(c.mesh("QuarterPanes", q_verts, q_faces, "glass"))
-
-        q_prof = [(-0.010, 0.000), (0.010, 0.000), (0.011, 0.012), (0.007, 0.015), (-0.007, 0.015), (-0.011, 0.012)]
-        in_dir = Vector((-side * 0.85, -0.15, -0.50)).normalized()
-        c.swept_section("Windscreen quarter base", [tuple(cb), tuple(sill_fwd)], q_prof,
-                        lambda _p, d=in_dir: d, "frame", split_deg=28.0)
-        c.swept_section("Windscreen quarter base", [tuple(sill_fwd), tuple(sill_aft)], q_prof,
-                        lambda _p, d=in_dir: d, "frame", split_deg=28.0)
-
-        ox_f = fuselage_outer_x(0.645, 0.430, fuse_bvh) - 0.010
-        ox_m = fuselage_outer_x(0.540, 0.425, fuse_bvh) - 0.010
-        ox_a = fuselage_outer_x(front_y, 0.425, fuse_bvh) - 0.010
-        p_fwd_top = sill_fwd + in_dir * 0.009 + Vector((0.0, 0.0, -0.004))
-        p_aft_top = sill_aft + in_dir * 0.009 + Vector((0.0, 0.0, -0.004))
-        upper_knots = [
-            Vector((side * 0.100, cb.y - 0.006, cb.z - 0.006)),
-            Vector((side * 0.150, cb.y - 0.006, cb.z - 0.006)),
-            cb + in_dir * 0.006 + Vector((0.0, -0.004, -0.005)),
-            cb.lerp(p_fwd_top, 0.5),
-            p_fwd_top,
-            p_fwd_top.lerp(p_aft_top, 0.5),
-            p_aft_top,
-        ]
-        lower_knots = [
-            Vector((side * 0.100, 0.602, 0.598)),
-            Vector((side * 0.150, 0.602, 0.575)),
-            Vector((side * 0.190, 0.602, 0.548)),
-            Vector((side * 0.250, 0.602, 0.486)),
-            Vector((side * min(0.304, ox_f - 0.016), 0.602, 0.414)),
-            Vector((side * (ox_m - 0.016), 0.540, 0.414)),
-            Vector((side * (ox_a - 0.016), front_y, 0.414)),
-        ]
-        def _dense(knots):
-            return [tuple(p.lerp(q, k / 3.0)) for p, q in zip(knots, knots[1:]) for k in range(3)] + [tuple(knots[-1])]
-        c.skin("Windscreen sill fairing",
-               [_dense(upper_knots), _dense(lower_knots)] if side > 0 else [_dense(lower_knots), _dense(upper_knots)],
-               "frame", thickness=0.004, smooth=True)
+        quarter_parts.append(add_quarter_light(c, side, corners, fore_bow, rail_i))
+        add_side_fairing(c, side, corners[1 if side > 0 else 0], Vector(fore_bow[0 if side > 0 else -1]))
 
         # Hood sill cap bridging canopy lower rail down inside tub wall (closes side sill see-through)
         cap_out, cap_in = [], []

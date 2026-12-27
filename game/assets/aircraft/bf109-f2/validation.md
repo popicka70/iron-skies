@@ -37,5 +37,5 @@ Solved via 3×3 Gauss-Newton trim equilibrium at 2,000 m, 80% `Vmax` (456.3 km/h
 - **Exterior GLB:** `bf109-f2_lod0.glb` (45,352 tris, span 9.92 m, length 8.9497 m, 0 validation warnings/failures, 0 missing contract nodes); LOD1/LOD2 generated via `build_lods.py`.
 - **Paint scheme:** Original ADR-0015 4K PBR Summer 1941 RLM 74/75/76 with RLM 04 yellow nose cowling and rudder, `"Black 1"`, W.Nr. `8102`, white-tip spinner, zero swastikas.
 - **Hero cockpit:** `bf109-f2_cockpit.glb` (101,129 tris, 64 cards / 0 problems / 0 notes, `check_cockpit_geometry.py --strict-controls` 0 authored-part defects; `MG 151/15 · 2× MG 17` and `REVI C/12D Fl. 52950` placards).
-- **Windscreen optics:** `bf109-f2` measured rake `51.0°`, synced in `ArmoredWindscreenOptics.cs`.
+- **Windscreen optics:** `bf109-f2` measured rake `38.8°`, synced in `ArmoredWindscreenOptics.cs`.
 - **Provenance:** Exterior mesh adapted from CC BY 4.0 `BF-109_F2_Grounded.fbx` by GRIP420 (Sketchfab `e48914913f2140158bee87495916d64e`); 4K PBR textures, imposter, skin builder, and hero cockpit are Protected ADR-0015 (`LICENSE-ASSETS.md`).
