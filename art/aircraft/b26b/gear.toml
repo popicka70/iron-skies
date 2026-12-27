@@ -1,5 +1,6 @@
 base = "7b13e73f8e623d4e948585b58c2d62ee71c47a435b39d06f4f7974bac54ba46c"
 base_size = 15425533
+close_skin = true   # old skin seen from behind
 remove = ["ExteriorWheelWell"]
 
 # The model had the wing low and the nacelles low, too far aft and too far out. AN 01-35E-2 (prints: nacelles 131.5 in from the centre line; wing leading edge at

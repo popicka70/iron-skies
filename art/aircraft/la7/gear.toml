@@ -1,6 +1,7 @@
 # La-7: the undercarriage of the La-5FN; the inner doors hang open next to the keel (photos of 27 white in Monino).
 base = "17642d95c7a208bbbd36c90b1729f0a2564a55c77c1f9053c25534666a85d3ab"
 base_size = 5599433
+close_skin = true   # old skin seen from behind
 remove = ["HubMeshL", "HubMeshR", "StrutMeshL", "StrutMeshR", "TyreMeshL", "TyreMeshR", "TailGearForkMesh", "TailWheelHubMesh", "TailWheelMesh"]
 
 [materials]

@@ -36,7 +36,7 @@ link = [
   { name = "GearJack", kind = "slide", a = [2.75, 0.28, -0.20], b = [2.75, 0.85, -0.62], r = 0.032 },
 ]
 well = [
-  { outline = [[2.43, 0.97], [2.43, -0.62], [2.56, -0.62], [2.56, -0.985], [2.94, -0.985], [2.94, -0.62], [3.07, -0.62], [3.07, 0.97]], depth = 0.95, ribs = 0.45 },
+  { outline = [[2.43, 0.97], [2.43, -0.62], [2.56, -0.62], [2.56, -0.985], [2.94, -0.985], [2.94, -0.62], [3.07, -0.62], [3.07, 0.97]], depth = 0.95, nearest = true, ribs = 0.45 },
 ]
 # The doors leave a gap for the tyre, which stays partly outside. The range keeps an inner shell of the nacelle (z -0.59) out of the doors.
 door = [

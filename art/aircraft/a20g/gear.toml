@@ -1,5 +1,6 @@
 base = "3c2a933cf64b0d1e591e337f580daefb43b0ade2518375bfc0bb6758116d060f"
 base_size = 14788141
+close_skin = true   # old skin seen from behind
 remove = ["ExteriorWheelWell"]
 
 # Engines, nacelles and wing of the model stood too high. On AN 01-40AL-2 figure 9 (568 in = 1822 px at 126.4 px/m, belly = z -0.775) the thrust line

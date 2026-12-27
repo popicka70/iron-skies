@@ -1,5 +1,6 @@
 base = "ee2cbb6629da7bfebc9a9f59ba47357532e58801350c4dbb13b0a9514cf7fec4"
 base_size = 17723093
+close_skin = true   # old skin seen from behind
 
 [materials]
 dark = [0.05, 0.05, 0.05]

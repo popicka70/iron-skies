@@ -1,5 +1,6 @@
 base = "6da175a032b4d7a18f77c48f5bed73390333a88b7fe518979b83861d2bbba5a1"
 base_size = 14537341
+close_skin = true   # the back of the radiator lips
 # The dark plate of the old wheel bay under the inner nacelle.
 clean = [ { object = "ExteriorExhaustBore", box = [3.0, 4.0, -1.20, 0.75, -1.00, -0.68] } ]
 
