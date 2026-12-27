@@ -9,8 +9,8 @@
         {
           "sinkRateMs": 3,
           "touchdownSpeedMs": 36.7237,
-          "peakTotalGearLoadW": 4.1925,
-          "peakStrokePercent": 34.9885,
+          "peakTotalGearLoadW": 4.1921,
+          "peakStrokePercent": 32.9754,
           "healthAfter": 1000,
           "crashed": false
         },
@@ -102,9 +102,9 @@
         {
           "initialSpeedMs": 5,
           "durationSeconds": 3,
-          "headingChangeDeg": 72.9393,
-          "finalSpeedMs": 3.4403,
-          "maxBankDeg": 3.4245,
+          "headingChangeDeg": 69.5223,
+          "finalSpeedMs": 3.5085,
+          "maxBankDeg": 3.0243,
           "crashed": false
         },
         {
@@ -130,8 +130,8 @@
         {
           "sinkRateMs": 3,
           "touchdownSpeedMs": 40.257,
-          "peakTotalGearLoadW": 5.4597,
-          "peakStrokePercent": 28.5759,
+          "peakTotalGearLoadW": 5.4006,
+          "peakStrokePercent": 31.8471,
           "healthAfter": 1200,
           "crashed": false
         },
@@ -223,25 +223,25 @@
         {
           "initialSpeedMs": 5,
           "durationSeconds": 3,
-          "headingChangeDeg": 78.8763,
-          "finalSpeedMs": 3.4657,
-          "maxBankDeg": 1.0704,
+          "headingChangeDeg": 83.0177,
+          "finalSpeedMs": 3.3757,
+          "maxBankDeg": 0.8142,
           "crashed": false
         },
         {
           "initialSpeedMs": 15,
           "durationSeconds": 3,
-          "headingChangeDeg": 221.8523,
-          "finalSpeedMs": 4.8648,
-          "maxBankDeg": 3.9507,
+          "headingChangeDeg": 219.8256,
+          "finalSpeedMs": 5.0185,
+          "maxBankDeg": 2.8857,
           "crashed": false
         },
         {
           "initialSpeedMs": 30,
           "durationSeconds": 3,
-          "headingChangeDeg": 126.6216,
-          "finalSpeedMs": 15.1923,
-          "maxBankDeg": 3.6493,
+          "headingChangeDeg": 126.4614,
+          "finalSpeedMs": 15.3468,
+          "maxBankDeg": 2.77,
           "crashed": false
         }
       ]
@@ -251,8 +251,8 @@
         {
           "sinkRateMs": 3,
           "touchdownSpeedMs": 41.3805,
-          "peakTotalGearLoadW": 4.163,
-          "peakStrokePercent": 39.5241,
+          "peakTotalGearLoadW": 4.1434,
+          "peakStrokePercent": 36.5685,
           "healthAfter": 1000,
           "crashed": false
         },
@@ -344,9 +344,9 @@
         {
           "initialSpeedMs": 5,
           "durationSeconds": 3,
-          "headingChangeDeg": 78.9407,
-          "finalSpeedMs": 3.3836,
-          "maxBankDeg": 1.6384,
+          "headingChangeDeg": 73.2742,
+          "finalSpeedMs": 3.4716,
+          "maxBankDeg": 2.3042,
           "crashed": false
         },
         {
@@ -360,9 +360,9 @@
         {
           "initialSpeedMs": 30,
           "durationSeconds": 3,
-          "headingChangeDeg": 142.8152,
-          "finalSpeedMs": 14.2774,
-          "maxBankDeg": 6.4114,
+          "headingChangeDeg": 144.6228,
+          "finalSpeedMs": 13.9907,
+          "maxBankDeg": 15.9046,
           "crashed": false
         }
       ]
@@ -372,8 +372,8 @@
         {
           "sinkRateMs": 3,
           "touchdownSpeedMs": 46.8585,
-          "peakTotalGearLoadW": 4.2175,
-          "peakStrokePercent": 36.2869,
+          "peakTotalGearLoadW": 4.2188,
+          "peakStrokePercent": 32.5234,
           "healthAfter": 1100,
           "crashed": false
         },
@@ -465,25 +465,25 @@
         {
           "initialSpeedMs": 5,
           "durationSeconds": 3,
-          "headingChangeDeg": 86.8521,
-          "finalSpeedMs": 3.4809,
-          "maxBankDeg": 0.8557,
+          "headingChangeDeg": 74.3774,
+          "finalSpeedMs": 3.6285,
+          "maxBankDeg": 0.8395,
           "crashed": false
         },
         {
           "initialSpeedMs": 15,
           "durationSeconds": 3,
-          "headingChangeDeg": 230.1811,
-          "finalSpeedMs": 5.0334,
-          "maxBankDeg": 2.9322,
+          "headingChangeDeg": 231.2726,
+          "finalSpeedMs": 5.0787,
+          "maxBankDeg": 3.3781,
           "crashed": false
         },
         {
           "initialSpeedMs": 30,
           "durationSeconds": 3,
-          "headingChangeDeg": 156.988,
-          "finalSpeedMs": 14.0498,
-          "maxBankDeg": 2.7491,
+          "headingChangeDeg": 167.8765,
+          "finalSpeedMs": 14.1241,
+          "maxBankDeg": 3.214,
           "crashed": false
         }
       ]
@@ -493,8 +493,8 @@
         {
           "sinkRateMs": 3,
           "touchdownSpeedMs": 39.9927,
-          "peakTotalGearLoadW": 3.8108,
-          "peakStrokePercent": 36.8909,
+          "peakTotalGearLoadW": 3.8442,
+          "peakStrokePercent": 38.0619,
           "healthAfter": 6500,
           "crashed": false
         },
@@ -586,25 +586,25 @@
         {
           "initialSpeedMs": 5,
           "durationSeconds": 3,
-          "headingChangeDeg": 19.4831,
-          "finalSpeedMs": 3.7694,
-          "maxBankDeg": 0.2383,
+          "headingChangeDeg": 16.529,
+          "finalSpeedMs": 3.6584,
+          "maxBankDeg": 0.1862,
           "crashed": false
         },
         {
           "initialSpeedMs": 15,
           "durationSeconds": 3,
-          "headingChangeDeg": 30.9698,
-          "finalSpeedMs": 13.1885,
-          "maxBankDeg": 1.3696,
+          "headingChangeDeg": 24.8365,
+          "finalSpeedMs": 13.3534,
+          "maxBankDeg": 0.9426,
           "crashed": false
         },
         {
           "initialSpeedMs": 30,
           "durationSeconds": 3,
-          "headingChangeDeg": 48.8516,
-          "finalSpeedMs": 25.7135,
-          "maxBankDeg": 2.1954,
+          "headingChangeDeg": 45.1675,
+          "finalSpeedMs": 25.9386,
+          "maxBankDeg": 2.0464,
           "crashed": false
         }
       ]
@@ -614,8 +614,8 @@
         {
           "sinkRateMs": 3,
           "touchdownSpeedMs": 44.9246,
-          "peakTotalGearLoadW": 3.9923,
-          "peakStrokePercent": 39.5059,
+          "peakTotalGearLoadW": 3.954,
+          "peakStrokePercent": 37.9106,
           "healthAfter": 8000,
           "crashed": false
         },
@@ -707,25 +707,25 @@
         {
           "initialSpeedMs": 5,
           "durationSeconds": 3,
-          "headingChangeDeg": 14.5355,
-          "finalSpeedMs": 3.6959,
-          "maxBankDeg": 0.1024,
+          "headingChangeDeg": 20.1615,
+          "finalSpeedMs": 3.6214,
+          "maxBankDeg": 0.1873,
           "crashed": false
         },
         {
           "initialSpeedMs": 15,
           "durationSeconds": 3,
-          "headingChangeDeg": 20.7642,
-          "finalSpeedMs": 13.4965,
-          "maxBankDeg": 0.4842,
+          "headingChangeDeg": 27.7313,
+          "finalSpeedMs": 13.2109,
+          "maxBankDeg": 0.9062,
           "crashed": false
         },
         {
           "initialSpeedMs": 30,
           "durationSeconds": 3,
-          "headingChangeDeg": 37.2905,
-          "finalSpeedMs": 26.9304,
-          "maxBankDeg": 1.2448,
+          "headingChangeDeg": 42.7771,
+          "finalSpeedMs": 26.1454,
+          "maxBankDeg": 1.6337,
           "crashed": false
         }
       ]
@@ -735,8 +735,8 @@
         {
           "sinkRateMs": 3,
           "touchdownSpeedMs": 46.3284,
-          "peakTotalGearLoadW": 4.0931,
-          "peakStrokePercent": 37.6738,
+          "peakTotalGearLoadW": 4.0924,
+          "peakStrokePercent": 37.6372,
           "healthAfter": 3000,
           "crashed": false
         },
@@ -828,9 +828,9 @@
         {
           "initialSpeedMs": 5,
           "durationSeconds": 3,
-          "headingChangeDeg": 67.3573,
-          "finalSpeedMs": 3.5182,
-          "maxBankDeg": 2.8208,
+          "headingChangeDeg": 67.6667,
+          "finalSpeedMs": 3.5041,
+          "maxBankDeg": 2.1583,
           "crashed": false
         },
         {
@@ -856,8 +856,8 @@
         {
           "sinkRateMs": 3,
           "touchdownSpeedMs": 48.3375,
-          "peakTotalGearLoadW": 4.4784,
-          "peakStrokePercent": 35.7218,
+          "peakTotalGearLoadW": 4.4989,
+          "peakStrokePercent": 30.7926,
           "healthAfter": 2800,
           "crashed": false
         },
@@ -949,9 +949,9 @@
         {
           "initialSpeedMs": 5,
           "durationSeconds": 3,
-          "headingChangeDeg": 97.1936,
-          "finalSpeedMs": 2.3828,
-          "maxBankDeg": 0.51,
+          "headingChangeDeg": 90.4835,
+          "finalSpeedMs": 2.6386,
+          "maxBankDeg": 0.4754,
           "crashed": false
         },
         {
@@ -973,9 +973,16 @@
       ]
     }
   },
-  "remeasured": {
-    "commit": "feature/0027-opus-landing-physics (ADR-0018)",
-    "rows": "touchdowns sinkRateMs<=3 and upright groundRolls (maxBankDeg<=15)",
-    "reason": "ADR-0018 removes the spurious -R(q)(omega x v) acceleration from the translational integration; the 3 m/s stroke and full-rudder ground-roll kinematics were inflated/suppressed by it."
-  }
+  "remeasured": [
+    {
+      "commit": "feature/0027-opus-landing-physics (ADR-0018)",
+      "rows": "touchdowns sinkRateMs<=3 and upright groundRolls (maxBankDeg<=15)",
+      "reason": "ADR-0018 removes the spurious -R(q)(omega x v) acceleration from the translational integration; the 3 m/s stroke and full-rudder ground-roll kinematics were inflated/suppressed by it."
+    },
+    {
+      "commit": "feature/0136-landing-gear (ADR-0065)",
+      "rows": "the same rows",
+      "reason": "Spec 0136 puts the contact points on the wheels where they really are (track, wheelbase, ground line), and nose-wheel aircraft touch down on their main wheels."
+    }
+  ]
 }

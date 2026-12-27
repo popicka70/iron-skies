@@ -57,7 +57,7 @@ public sealed class Me262DataTests
         AircraftDefinition d = Load();
         GearLeg[] mains = d.GearLegs.Where(leg => leg.Braked).ToArray();
         Assert.Equal(2, mains.Length);
-        Assert.Equal(2.32, mains[1].ContactBody.Y - mains[0].ContactBody.Y, 3);
+        Assert.Equal(2.60, mains[1].ContactBody.Y - mains[0].ContactBody.Y, 3);
 
         var sim = new AircraftSimulator(
             d, AircraftState.CreateOnGround(d, 0), FlatGround.Instance);

@@ -195,8 +195,7 @@
       "lateralFriction": 0.55,
       "braked": false,
       "steerable": true,
-      "reboundDampingMultiplier": 2.5,
-      "retractable": false
+      "reboundDampingMultiplier": 2.5
     }
   ],
   "enginePowerHp": [

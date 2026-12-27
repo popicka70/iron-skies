@@ -241,8 +241,7 @@
       "lateralFriction": 0.5,
       "braked": false,
       "steerable": true,
-      "reboundDampingMultiplier": 2.6,
-      "retractable": false
+      "reboundDampingMultiplier": 2.6
     }
   ],
   "weapons": [],

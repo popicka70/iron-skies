@@ -119,8 +119,9 @@ public static class GroundContactScenarios
             }
         }
 
+        // Main wheels first: a P-38 parks at 5.8 deg, so 2 deg would put it on the nose wheel.
         double tdPitchRad = isTricycle
-            ? 2.0 * DeterministicMath.DegToRad
+            ? DeterministicMath.Max(staticPitchRad + 1.0 * DeterministicMath.DegToRad, 2.0 * DeterministicMath.DegToRad)
             : DeterministicMath.Max(staticPitchRad * 0.90, 2.0 * DeterministicMath.DegToRad);
 
         Quat tdOrient = Quat.FromHeading(0.0) * Quat.FromAxisAngle(Vec3.UnitY, tdPitchRad);

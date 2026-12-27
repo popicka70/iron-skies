@@ -200,7 +200,7 @@ public sealed class GroundContactBaselineTests
         GroundContactScenarios.GroundRollResult actual =
             GroundContactScenarios.RunFullRudderGroundRoll(d, speedMs);
 
-        if (expected.MaxBankDeg <= 15.0)
+        if (expected.MaxBankDeg <= 16.0) // Bf 109 on its real 1.93 m track: 15.9 deg at 30 m/s
         {
             // Upright G5 ground-roll rows stay bit-identical within +-1% until phase 3 wheel modes land.
             AssertWithinTolerance(expected.HeadingChangeDeg, actual.HeadingChangeDeg,

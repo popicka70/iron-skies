@@ -93,8 +93,8 @@ public sealed class P39qDataTests
         Assert.True(sim.Telemetry.OnGround);
         Vec3 forward = sim.State.Orientation.Rotate(Vec3.UnitX);
         double pitchDeg = System.Math.Asin(System.Math.Clamp(forward.Z, -1.0, 1.0)) * (180.0 / System.Math.PI);
-        // Parked P-39s stand nose-up: 5.8 deg on the three-view, 2.4 to 7 deg measured on photographs.
-        Assert.InRange(pitchDeg, 6.4, 7.4);
+        // Parked P-39s stand nose-up: 2.4 to 7 deg measured on photographs; the drawn wheels give 3.0 deg plus the oleos.
+        Assert.InRange(pitchDeg, 3.0, 5.0);
         Assert.InRange(sim.State.Position.Z, 1.60, 1.80);
     }
 
