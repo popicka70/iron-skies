@@ -8,10 +8,11 @@ hull_objects = ["FuselageFront", "FuselageCenter", "FuselageRear", "Canopy", "Ca
 [glazing]
 # Joined panes are measured per authored part (e.g. "QuarterPanes.001"), so the names need the wildcard.
 objects = ["HoodPane*", "QuarterPanes*", "ArmourPane*"]
-mount_pairs = [["HoodPane*", "ArmourPane*"], ["QuarterPanes*", "ArmourPane*"], ["HoodPane*", "QuarterPanes*"]]
+# QuarterPanes carries both quarter-lights and the roof pane, which joins the armour glass to the hood.
+mount_pairs = [["QuarterPanes*", "ArmourPane*"], ["HoodPane*", "QuarterPanes*"]]
 
 [frames]
-objects = ["Birdcage*", "Windscreen armour channel*", "Windscreen quarter*", "Windscreen vent*", "Roof seam*", "Bow seal*", "Starboard hinge bearing*"]
+objects = ["Birdcage*", "Windscreen armour channel*", "Windscreen quarter*", "Windscreen roof rail*", "Bow seal*", "Starboard hinge bearing*"]
 materials = ["*Frame*"]
 excluded_objects = ["CabinShadow*"]
 
@@ -28,7 +29,7 @@ penetration_exceptions = { "CabinShadow*" = "non-visible shadow proxy" }
 deck_objects = ["Forward cowl deck bridge"]
 
 [bar_ends]
-bars = ["Birdcage*", "Windscreen armour channel*", "Windscreen quarter*", "Windscreen vent*"]
+bars = ["Birdcage*", "Windscreen armour channel*", "Windscreen quarter*", "Windscreen roof rail*"]
 not_a_support = ["Bow seal*", "Armour polished edges*"]
 
 # Struts across the upper corners of the bow. Photos: G-6R3 (inset 0.23, drop 0.33), NMUSAF G-10 (0.28, 0.29).

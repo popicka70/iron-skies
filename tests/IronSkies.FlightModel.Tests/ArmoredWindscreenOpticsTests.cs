@@ -198,7 +198,7 @@ public sealed class ArmoredWindscreenOpticsTests
         Assert.True(ArmoredWindscreenOptics.LateralShift(komet, komet.ReferenceRakeDeg * Deg) >= 0.035);
 
         Assert.True(ArmoredWindscreenOptics.TryGetSpec("bf109-f2", out ArmoredWindscreenSpec bf109f2));
-        Assert.Equal(46.4, bf109f2.ReferenceRakeDeg, 6);
+        Assert.Equal(38.8, bf109f2.ReferenceRakeDeg, 6);
         Assert.True(ArmoredWindscreenOptics.TryGetSpec("hurricane-mk2b", out ArmoredWindscreenSpec hurri));
         Assert.Equal(43.6, hurri.ReferenceRakeDeg, 6);
         Assert.True(ArmoredWindscreenOptics.TryGetSpec("spitfire-mk2a", out ArmoredWindscreenSpec spit2a));
