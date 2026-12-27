@@ -312,7 +312,8 @@ def generate_surface_maps(tmp_dir: Path) -> dict[str, tuple[str, str, str]]:
         dy = (np.roll(h, -1, axis=0) - np.roll(h, 1, axis=0)) * 0.5 * strength
         nz = np.ones_like(h)
         inv = 1.0 / np.sqrt(dx * dx + dy * dy + nz * nz)
-        nrm = np.clip(np.stack([-dx * inv * .5 + .5, -dy * inv * .5 + .5, nz * inv * .5 + .5], axis=-1) * 255.0, 0, 255).astype(np.uint8)
+        # OpenGL: green points up, array rows run down
+        nrm = np.clip(np.stack([-dx * inv * .5 + .5, dy * inv * .5 + .5, nz * inv * .5 + .5], axis=-1) * 255.0, 0, 255).astype(np.uint8)
         orm = np.stack([np.full((n, n), 255, dtype=np.uint8), np.clip(r_base + h * 28, 80, 232).astype(np.uint8), np.full((n, n), met, dtype=np.uint8)], axis=-1)
         paths = (str(tmp_dir / f"{key}_alb.png"), str(tmp_dir / f"{key}_nrm.png"), str(tmp_dir / f"{key}_orm.png"))
         for arr, p in zip((alb, nrm, orm), paths):

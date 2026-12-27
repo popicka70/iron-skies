@@ -588,41 +588,218 @@ def move_scene(spec: dict) -> dict:
     return {"uv": np.concatenate(uvs), "dp": np.concatenate(dp), "dn": np.concatenate(dn)}
 
 
-def bake_shadows(path: Path) -> None:
-    """Ambient occlusion of the new shape, without the reversed twins: they lie on the paint of another face."""
+def _twin_free_copies(exterior) -> tuple[list[tuple[str, object]], list]:
+    """Twin-free copies of every airframe-painted object in *exterior*, keeping world transforms and corner normals."""
     import bmesh
-    import bpy
     from aircraft_common import collection_objects
-    from aircraft_paint import bake_atlas_ao, textured_objects
+    from aircraft_paint import textured_objects
     from p51d_lower_body import uv_key
 
-    exterior = bpy.data.collections["EXTERIOR"]
     painted = textured_objects(collection_objects(exterior), "airframe")
-    copies, seen = [], set()
+    pairs, seen = [], set()
     for o in painted:
         c = o.copy()
         c.data = o.data.copy()
+        c.parent = None
+        c.matrix_world = o.matrix_world.copy()
+        c.hide_render = False
         exterior.objects.link(c)
+        cn = corner_normals(c.data)
         bm = bmesh.new()
         bm.from_mesh(c.data)
         lay, marked, drop = bm.loops.layers.uv.active, bm.faces.layers.int.get("twin"), []
+        cn_lay = bm.loops.layers.float_vector.new("cn")
+        for f in bm.faces:
+            for lp in f.loops:
+                lp[cn_lay] = cn[lp.index]
         for f in bm.faces:
             key = uv_key(f, lay)
             if f[marked] if marked else (key in seen and c.data.materials[f.material_index].name == "airframe"):
                 drop.append(f)
             seen.add(key)
-        print(f"[shape] shadows: {c.name} without {len(drop)} reversed twins")
+        print(f"[shape] bake copy: {o.name} without {len(drop)} reversed twins")
         bmesh.ops.delete(bm, geom=drop, context="FACES")
+        kept_cn = [tuple(lp[cn_lay]) for f in bm.faces for lp in f.loops]
+        bm.loops.layers.float_vector.remove(cn_lay)
         bm.to_mesh(c.data)
         bm.free()
-        copies.append(c)
-    hidden = [(o, o.hide_render) for o in painted]
-    for o in painted:
+        if kept_cn:
+            c.data.normals_split_custom_set(kept_cn)
+        pairs.append((o.name, c))
+    return pairs, painted
+
+
+def bake_geometry_from_copies(pairs: list[tuple[str, object]], out_dir: Path, size: int = 4096) -> None:
+    """Bake 4K UV-space world Position, Normal and PartTag buffers directly from the moved, twin-free scene."""
+    import bmesh
+    import bpy
+
+    exterior = bpy.data.collections["EXTERIOR"]
+    bake_objs = []
+    for orig_name, src in pairs:
+        airframe_slots = {i for i, m in enumerate(src.data.materials) if m and m.name == "airframe"}
+        if not airframe_slots:
+            continue
+        copy = src.copy()
+        copy.data = src.data.copy()
+        copy.parent = None
+        copy.matrix_world = src.matrix_world.copy()
+        copy.hide_render = False
+        exterior.objects.link(copy)
+
+        cn = corner_normals(copy.data)
+        bm = bmesh.new()
+        bm.from_mesh(copy.data)
+        cn_lay = bm.loops.layers.float_vector.new("cn")
+        for f in bm.faces:
+            for lp in f.loops:
+                lp[cn_lay] = cn[lp.index]
+        drop = [f for f in bm.faces if f.material_index not in airframe_slots]
+        if drop:
+            bmesh.ops.delete(bm, geom=drop, context="FACES")
+        kept_cn = [tuple(lp[cn_lay]) for f in bm.faces for lp in f.loops]
+        bm.loops.layers.float_vector.remove(cn_lay)
+        bm.to_mesh(copy.data)
+        bm.free()
+        if kept_cn:
+            copy.data.normals_split_custom_set(kept_cn)
+
+        if orig_name.startswith("Fuselage"):
+            base_tag = 0
+        elif orig_name in ("Rudder", "ElevatorL", "ElevatorR", "FlapL", "FlapR", "AileronL", "AileronR"):
+            base_tag = 5
+        elif orig_name.startswith("Canopy"):
+            base_tag = 4
+        elif orig_name.startswith(("Gear", "TailDoors", "RadiatorExitFlap")):
+            base_tag = 6
+        else:
+            base_tag = 1
+
+        col_attr = copy.data.color_attributes.new(name="part_tag", type="FLOAT_COLOR", domain="CORNER")
+        mw = copy.matrix_world
+        for poly in copy.data.polygons:
+            ctr = mw @ poly.center
+            t = base_tag
+            if base_tag == 1:
+                if ctr.y > 4.05:
+                    t = 3
+                elif ctr.y < -3.0:
+                    t = 2
+            elif base_tag == 0 and ctr.y < -3.60 and ctr.z > 0.35:
+                t = 2
+            val = (t / 10.0, 1.0, 0.0, 1.0)
+            for li in poly.loop_indices:
+                col_attr.data[li].color = val
+        bake_objs.append(copy)
+
+    bpy.ops.object.select_all(action="DESELECT")
+    for c in bake_objs:
+        c.select_set(True)
+    bpy.context.view_layer.objects.active = bake_objs[0]
+    bpy.ops.object.join()
+    proxy = bpy.context.view_layer.objects.active
+    proxy.name = "ShapeSkinBakeProxy"
+    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+
+    scene = bpy.context.scene
+    prev_engine = scene.render.engine
+    scene.render.engine = "CYCLES"
+    scene.cycles.device = "CPU"
+    scene.cycles.samples = 1
+    scene.cycles.use_denoising = False
+    scene.render.bake.margin = 16
+    scene.render.bake.margin_type = "EXTEND"
+    scene.render.bake.use_clear = True
+
+    hidden_state = [(o, o.hide_render) for o in bpy.data.objects if o is not proxy]
+    for o, _ in hidden_state:
         o.hide_render = True
-    bake_atlas_ao(copies, str(path), size=2048)
+    proxy.hide_render = False
+
+    def run_emit_bake(mat_name: str, setup_fn, out_npy: Path, channels: int = 3) -> None:
+        mat = bpy.data.materials.new(mat_name)
+        mat.use_nodes = True
+        nodes, links = mat.node_tree.nodes, mat.node_tree.links
+        nodes.clear()
+        out_node = nodes.new("ShaderNodeOutputMaterial")
+        emit = nodes.new("ShaderNodeEmission")
+        links.new(emit.outputs["Emission"], out_node.inputs["Surface"])
+        setup_fn(nodes, links, emit)
+
+        img = bpy.data.images.new(f"Bake_{mat_name}", width=size, height=size, alpha=False, float_buffer=True)
+        img.colorspace_settings.name = "Non-Color"
+        tex_node = nodes.new("ShaderNodeTexImage")
+        tex_node.image = img
+        nodes.active = tex_node
+
+        proxy.data.materials.clear()
+        proxy.data.materials.append(mat)
+        bpy.ops.object.select_all(action="DESELECT")
+        proxy.select_set(True)
+        bpy.context.view_layer.objects.active = proxy
+        bpy.ops.object.bake(type="EMIT")
+
+        buf = np.empty(size * size * 4, dtype=np.float32)
+        img.pixels.foreach_get(buf)
+        arr = buf.reshape((size, size, 4))[::-1, :, :channels].copy()
+        np.save(out_npy, arr)
+        bpy.data.images.remove(img)
+        bpy.data.materials.remove(mat)
+        print(f"[shape] baked {out_npy} ({arr.shape})")
+
+    def setup_pos(nodes, links, emit):
+        geom = nodes.new("ShaderNodeNewGeometry")
+        add = nodes.new("ShaderNodeVectorMath")
+        add.operation = "ADD"
+        add.inputs[1].default_value = (10.0, 10.0, 10.0)
+        links.new(geom.outputs["Position"], add.inputs[0])
+        links.new(add.outputs["Vector"], emit.inputs["Color"])
+
+    def setup_nrm(nodes, links, emit):
+        geom = nodes.new("ShaderNodeNewGeometry")
+        scale = nodes.new("ShaderNodeVectorMath")
+        scale.operation = "SCALE"
+        scale.inputs["Scale"].default_value = 0.5
+        add = nodes.new("ShaderNodeVectorMath")
+        add.operation = "ADD"
+        add.inputs[1].default_value = (0.5, 0.5, 0.5)
+        links.new(geom.outputs["Normal"], scale.inputs[0])
+        links.new(scale.outputs["Vector"], add.inputs[0])
+        links.new(add.outputs["Vector"], emit.inputs["Color"])
+
+    def setup_tag(nodes, links, emit):
+        attr = nodes.new("ShaderNodeAttribute")
+        attr.attribute_name = "part_tag"
+        links.new(attr.outputs["Color"], emit.inputs["Color"])
+
+    run_emit_bake("ShapeBakePos", setup_pos, out_dir / "pos.npy", channels=3)
+    run_emit_bake("ShapeBakeNrm", setup_nrm, out_dir / "nrm.npy", channels=3)
+    run_emit_bake("ShapeBakeTag", setup_tag, out_dir / "tag.npy", channels=2)
+
+    for o, prev in hidden_state:
+        o.hide_render = prev
+    bpy.data.objects.remove(proxy, do_unlink=True)
+    scene.render.engine = prev_engine
+
+
+def bake_shadows_and_buffers(work: Path) -> None:
+    """Bake 2K AO (without old lp41 gear shadows) and 4K pos/nrm/tag buffers directly from the moved scene."""
+    import bpy
+    from aircraft_common import collection_objects
+    from aircraft_paint import bake_atlas_ao
+
+    exterior = bpy.data.collections["EXTERIOR"]
+    old_gear = [o for o in collection_objects(exterior) if o.name.startswith("Gear")]
+    pairs, painted = _twin_free_copies(exterior)
+    ao_copies = [c for name, c in pairs if not name.startswith("Gear")]
+    hidden = [(o, o.hide_render) for o in (*painted, *old_gear, *(c for name, c in pairs if name.startswith("Gear")))]
+    for o, _ in hidden:
+        o.hide_render = True
+    bake_atlas_ao(ao_copies, str(work / "ao_raw.png"), size=2048)
     for o, state in hidden:
         o.hide_render = state
-    for c in copies:
+    bake_geometry_from_copies(pairs, work, size=4096)
+    for _, c in pairs:
         bpy.data.objects.remove(c, do_unlink=True)
     for o in painted:
         if mark := o.data.attributes.get("twin"):
@@ -636,8 +813,6 @@ def main(base: str) -> None:
     import p51d_lower_body as low
     from skin_closure import close_skin
 
-    if not (BUFFERS / "pos.npy").exists():
-        raise SystemExit(f"[shape] ERROR: no paint buffers in {BUFFERS}; build_p51d.py writes them")
     blend = ROOT / f"art/aircraft/{ID}/{ID}.blend"
     textures = ROOT / f"game/assets/aircraft/{ID}/model/textures"
     bpy.ops.wm.open_mainfile(filepath=base)
@@ -649,14 +824,13 @@ def main(base: str) -> None:
     bpy.ops.wm.save_as_mainfile(filepath=str(blend))  # from here the texture paths of the scene are right
     spec = tomllib.loads((ROOT / f"art/aircraft/{ID}/side_profile.toml").read_text())
     WORK.mkdir(parents=True, exist_ok=True)
-    np.savez(WORK / "moved.npz", **move_scene(spec))
+    move_scene(spec)
     mats = {m.name: m for m in bpy.data.materials}
     low.add_rail()
     low.add_metal(mats)
-    bake_shadows(WORK / "ao_raw.png")
+    bake_shadows_and_buffers(WORK)
     low.add_painted(mats)
-    here = str(Path(__file__).resolve())
-    subprocess.run(["python3", here, "--buffers", str(WORK)], check=True)
+    low.split_elevators(mats)
     subprocess.run(["python3", str(ROOT / "tools/blender/build_p51d_skin.py"), str(WORK), str(textures)], check=True)
     for img in bpy.data.images:
         path = textures / os.path.basename(img.filepath)

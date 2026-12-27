@@ -605,26 +605,28 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
         ew = 0.32 if wx in (1.12, 2.28) else 0.12
         add_groove(np.abs(absX - wx), is_wing & (c_frac > 0.05) & (c_frac < 0.94), 0.0018, 0.32, 0.20, edge_wear=ew)
 
-    # Upper-wing .50 cal gun-bay access hatches (|X| in [1.14, 2.26], c_frac in [0.18, 0.56])
+    # Upper-wing .50 cal gun-bay access hatches (|X| in [1.68, 2.52], covering guns at 1.88, 2.12, 2.35 m)
     gun_hatch_edge = np.minimum(
-        np.minimum(np.abs(absX - 1.14), np.abs(absX - 2.26)) + np.where((c_frac > 0.17) & (c_frac < 0.57), 0.0, 1.0),
-        np.minimum(np.abs(c_frac - 0.18) * chord, np.abs(c_frac - 0.56) * chord) + np.where((absX > 1.13) & (absX < 2.27), 0.0, 1.0),
+        np.minimum(np.abs(absX - 1.68), np.abs(absX - 2.52)) + np.where((c_frac > 0.17) & (c_frac < 0.57), 0.0, 1.0),
+        np.minimum(np.abs(c_frac - 0.18) * chord, np.abs(c_frac - 0.56) * chord) + np.where((absX > 1.67) & (absX < 2.53), 0.0, 1.0),
     )
     add_groove(gun_hatch_edge, is_wing & (Nz > 0.35), 0.0022, 0.52, 0.34, edge_wear=0.55)
 
-    # Tailplane & fin seams
+    # Tailplane & fin seams (fin seam at Y=-4.10; horizontal tailplane front spar at Y=-3.65, hinge at Y=-4.00)
     add_groove(np.abs(Z - 0.77), is_tail, 0.0018, 0.32, 0.20)
-    add_groove(np.abs(Y + 4.10), is_tail, 0.0018, 0.32, 0.20)
+    add_groove(np.abs(Y + 4.10), is_tail & (Z > 0.35), 0.0018, 0.32, 0.20)
+    add_groove(np.abs(Y + 3.65), is_tail & (Z <= 0.35), 0.0018, 0.28, 0.18)
 
-    # Gap round the trim tab of the rudder: upper edge, hinge line, lower edge (spec 0141)
+    # Gap round the trim tab of the rudder: upper edge, hinge line, lower edge (spec 0141).
+    # Width >= ~1.25 rudder texels (3.75 mm/px) avoids sub-pixel Nyquist stair-stepping on sloped edges.
     tab_d = np.full((H, W), 9.0, dtype=np.float32)
     for (ya, za), (yb, zb) in zip(TAB, TAB[1:]):
         t = np.clip(((Y - ya) * (yb - ya) + (Z - za) * (zb - za)) / ((yb - ya) ** 2 + (zb - za) ** 2), 0.0, 1.0)
         tab_d = np.minimum(tab_d, np.hypot(Y - ya - t * (yb - ya), Z - za - t * (zb - za)))
     on_rudder = is_ctrl & (absX < 0.20) & (Y < -4.50) & (Z > 0.0)
-    add_groove(tab_d, on_rudder, 0.0035, 0.80, 0.55, edge_wear=0.25)
-    tab_gap = np.where(on_rudder, np.exp(-((tab_d / 0.0032) ** 2)), 0.0)
-    albedo = albedo * (1.0 - 0.80 * tab_gap[:, :, None])
+    add_groove(tab_d, on_rudder, 0.0048, 0.52, 0.45, edge_wear=0.22)
+    tab_gap = np.where(on_rudder, np.exp(-((tab_d / 0.0046) ** 2)), 0.0)
+    albedo = albedo * (1.0 - 0.72 * tab_gap[:, :, None])
 
     # Flush rivets along fuselage stringers & aft wing ribs (kept ultra-subtle on forward puttied laminar wing)
     riv_y_long = np.abs(((Y + 0.022) % 0.044) - 0.022)
@@ -699,11 +701,11 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
     albedo = albedo * (1.0 - ex_soot[:, :, None] * 0.60) + COL_SOOT_LEAD[None, None, :] * (ex_soot[:, :, None] * 0.60)
     albedo = albedo * (1.0 - ex_soot[:, :, None] * 0.45) + COL_SOOT_DARK[None, None, :] * (ex_soot[:, :, None] * 0.45)
 
-    # --- B. 6x .50 cal Browning M2 wing gun cordite streaks (|X| = 1.25, 1.70, 2.15) ---
+    # --- B. 6x .50 cal Browning M2 wing gun cordite streaks (|X| = 1.88, 2.12, 2.35 m, matching aircraft.json) ---
     gun_soot = np.zeros((H, W), dtype=np.float32)
-    for gx in (1.25, 1.70, 2.15):
+    for gx in (1.88, 2.12, 2.35):
         d_gun = np.clip(c_frac, 0.0, 1.0)
-        w_x = np.exp(-((absX - gx) / (0.042 + 0.045 * d_gun)) ** 2)
+        w_x = np.exp(-((absX - gx) / (0.036 + 0.038 * d_gun)) ** 2)
         in_streak = (1.0 - smoothstep(0.08, 0.36, d_gun)) * (0.70 + 0.45 * n_stream_fine)
         gun_soot = np.maximum(gun_soot, np.where(is_wing, w_x * in_streak * 0.48, 0.0))
     albedo = albedo * (1.0 - gun_soot[:, :, None]) + COL_SOOT_DARK[None, None, :] * gun_soot[:, :, None]

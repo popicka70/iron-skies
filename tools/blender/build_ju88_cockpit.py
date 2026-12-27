@@ -399,7 +399,8 @@ def generate_surface_maps(tmp_dir: Path, n: int = 512) -> dict[str, tuple[str, s
         dy = (np.roll(h, -1, axis=0) - np.roll(h, 1, axis=0)) * strength
         nz = np.ones_like(h)
         inv = 1.0 / np.sqrt(dx * dx + dy * dy + nz * nz)
-        return np.clip(np.stack([-dx * inv * 0.5 + 0.5, -dy * inv * 0.5 + 0.5, nz * inv * 0.5 + 0.5], axis=-1) * 255.0, 0, 255).astype(np.uint8)
+        # OpenGL: green points up, array rows run down
+        return np.clip(np.stack([-dx * inv * 0.5 + 0.5, dy * inv * 0.5 + 0.5, nz * inv * 0.5 + 0.5], axis=-1) * 255.0, 0, 255).astype(np.uint8)
 
     yy, _ = np.mgrid[0:n, 0:n]
     specs = {}
@@ -474,6 +475,16 @@ def extract_exterior_geometry(exterior_path: Path) -> dict:
     frame_obj = bpy.data.objects.get("ExteriorFrame")
     aft_glass_obj = bpy.data.objects.get("ExteriorAftGlass")
     aft_frame_obj = bpy.data.objects.get("ExteriorAftFrame")
+    extra_hull_objs = [
+        bpy.data.objects.get(name)
+        for name in (
+            "NoseCabinBelly",
+            "ExtBolaVentralShell",
+            "ExteriorHideCap_nose",
+            "ExteriorHideCap_bombardier",
+            "ExteriorHideCap_ventral",
+        )
+    ]
     if skin_obj is None or glass_obj is None:
         raise RuntimeError(f"{exterior_path} is missing ExteriorSkin or ExteriorGlass")
 
@@ -537,9 +548,9 @@ def extract_exterior_geometry(exterior_path: Path) -> dict:
     assert len({v[1] for v in kp.values()}) == len(kp), "Steilkanzel kp corner aliasing detected"
 
     return {
-        "air_bvh": bvh_for([skin_obj]),
+        "air_bvh": bvh_for([skin_obj, *extra_hull_objs]),
         "glass_bvh": bvh_for([glass_obj]),
-        "hull_bvh": bvh_for([skin_obj, glass_obj, aft_glass_obj, aft_frame_obj]),
+        "hull_bvh": bvh_for([skin_obj, glass_obj, aft_glass_obj, aft_frame_obj, *extra_hull_objs]),
         "glass_verts": g_inset,
         "glass_faces": g_faces,
         "kp_in": {k: v[0] for k, v in kp.items()},

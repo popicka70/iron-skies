@@ -559,6 +559,240 @@ def align_nacelle_front_to_engine(nac_obj: bpy.types.Object, sign: float) -> Non
     nac_obj.data.update()
 
 
+def trim_nacelle_aft_lower(nac_obj: bpy.types.Object) -> None:
+    """Remove the abrupt pinched lower-aft stub of raw jpo1703 NacelleL/R behind Y=-0.92
+    (below Z=-0.04, aligned exactly to gear.toml's [[loft]] 'lower nacelle' aft boundary)
+    so the full-length parametric NacelleTailCone replaces it seamlessly with zero notch."""
+    bm = bmesh.new()
+    bm.from_mesh(nac_obj.data)
+    bm.faces.ensure_lookup_table()
+    # Bisect lower nacelle faces cleanly at Y = -0.92 (exact gear.toml loft boundary)
+    low_faces = [
+        f for f in bm.faces
+        if any(v.co.y < -0.72 and v.co.z < -0.02 for v in f.verts)
+    ]
+    if low_faces:
+        geom = list({v for f in low_faces for v in f.verts}) + list({e for f in low_faces for e in f.edges}) + low_faces
+        bmesh.ops.bisect_plane(
+            bm, geom=geom,
+            plane_co=(0.0, -0.92, 0.0), plane_no=(0.0, 1.0, 0.0),
+            clear_inner=False, clear_outer=False,
+        )
+    drop = [
+        f for f in bm.faces
+        if f.calc_center_median().y < -0.922 and f.calc_center_median().z < -0.04
+    ]
+    if drop:
+        bmesh.ops.delete(bm, geom=drop, context="FACES")
+        bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.to_mesh(nac_obj.data)
+    bm.free()
+    nac_obj.data.update()
+
+
+def build_wing_root_radiators(
+    mats: dict[str, bpy.types.Material],
+    exterior: bpy.types.Collection,
+) -> tuple[list[bpy.types.Object], list[bpy.types.Object]]:
+    """Build swept Merlin 25 wing-root leading-edge radiator housings (|X| in [0.58, 2.08],
+    extending the inner wing leading edge forward to Y=+1.638 m per MAP 336 & real Mosquito
+    FB Mk VI geometry) with recessed open rectangular intakes, dark matrix cores, horizontal
+    splitter shelves, and vertical 3-bay divider vanes."""
+    rad_af: list[bpy.types.Object] = []
+    rad_hw: list[bpy.types.Object] = []
+
+    def _wing_top_bot(ax: float) -> tuple[float, float, float, float, float, float]:
+        """Return (z_top_aft, z_bot_aft, z_top_mid, z_bot_mid, z_lip_top, z_lip_bot) along inner wing dihedral."""
+        t = max(-0.25, min(1.15, (ax - 0.85) / (1.95 - 0.85)))
+        z_t_aft = 0.206 + 0.042 * t    # smooth tangent into inner wing upper skin at y=0.68
+        z_b_aft = -0.285 + 0.098 * t   # smooth tangent into inner wing lower skin at y=0.68
+        z_t_mid = 0.170 + 0.044 * t    # gentle monotonic camber at y=1.18
+        z_b_mid = -0.246 + 0.092 * t   # gentle monotonic camber at y=1.18
+        z_l_top = 0.122 + 0.044 * t    # crisp upper intake lip at y=1.638
+        z_l_bot = -0.200 + 0.088 * t   # crisp lower intake lip at y=1.602
+        return z_t_aft, z_b_aft, z_t_mid, z_b_mid, z_l_top, z_l_bot
+
+    for side, sfx in ((-1.0, "L"), (1.0, "R")):
+        xs_mouth = [0.72, 0.84, 1.02, 1.22, 1.42, 1.62, 1.80, 1.92]
+
+        def _outer_profile(ax: float, recessed: bool, y_back_inset: float = 0.0) -> list[tuple[float, float, float]]:
+            zt0, zb0, ztm, zbm, zlt, zlb = _wing_top_bot(ax)
+            x = side * ax
+            y_lip_t = 1.638 - y_back_inset
+            y_lip_b = 1.602 - y_back_inset
+            lip_r = 0.014
+            # Smooth monotonic upper exterior contour (aft -> forward lip, no slope kink at y=0.90)
+            pts = [
+                (x, 0.68, zt0 - 0.004),
+                (x, 0.92, 0.55 * zt0 + 0.45 * ztm + 0.004),
+                (x, 1.18, ztm),
+                (x, 1.42, 0.42 * ztm + 0.58 * zlt + 0.004),
+                (x, y_lip_t - 0.078, zlt + 0.008),
+                (x, y_lip_t - 0.012, zlt + 0.005),
+                (x, y_lip_t, zlt - 0.004),
+                (x, y_lip_t - 0.010, zlt - lip_r),
+            ]
+            if recessed:
+                pts.extend([
+                    (x, 1.56, zlt - lip_r - 0.004),
+                    (x, 1.445, zlt - lip_r - 0.010),
+                    (x, 1.445, zlb + lip_r + 0.010),
+                    (x, 1.54, zlb + lip_r + 0.004),
+                ])
+            else:
+                zm = 0.5 * (zlt + zlb)
+                ym = 0.5 * (y_lip_t + y_lip_b) + 0.004
+                pts.extend([
+                    (x, ym, zm + 0.35 * (zlt - zlb)),
+                    (x, ym, zm),
+                    (x, ym, zm - 0.35 * (zlt - zlb)),
+                ])
+            # Smooth monotonic lower lip & exterior belly contour (forward lip -> aft)
+            pts.extend([
+                (x, y_lip_b - 0.010, zlb + lip_r),
+                (x, y_lip_b, zlb + 0.004),
+                (x, y_lip_b - 0.012, zlb - 0.005),
+                (x, y_lip_b - 0.082, zlb - 0.010),
+                (x, 1.38, 0.42 * zbm + 0.58 * zlb - 0.005),
+                (x, 1.18, zbm),
+                (x, 0.92, 0.55 * zb0 + 0.45 * zbm - 0.003),
+                (x, 0.68, zb0 + 0.005),
+            ])
+            return pts
+
+        mouth_rings = [_outer_profile(ax, recessed=True) for ax in xs_mouth]
+        # Slightly sweep the fuselage-embedded inner cheek back by 2.5 cm so it tucks cleanly
+        # into the curved fuselage cheek with zero protruding corner bevel.
+        cheek_in_rings = [
+            _outer_profile(0.56, recessed=False, y_back_inset=0.022),
+            _outer_profile(0.65, recessed=False, y_back_inset=0.004),
+            _outer_profile(0.724, recessed=False, y_back_inset=0.0),
+        ]
+        cheek_out_rings = [
+            _outer_profile(1.916, recessed=False, y_back_inset=0.0),
+            _outer_profile(1.99, recessed=False, y_back_inset=0.008),
+            _outer_profile(2.08, recessed=False, y_back_inset=0.025),
+        ]
+        if side < 0.0:
+            mouth_rings.reverse()
+            cheek_in_rings.reverse()
+            cheek_out_rings.reverse()
+
+        cowl_parts = [
+            loft(f"RadMouth_{sfx}", mouth_rings, exterior, mats["airframe"], cap_start=True, cap_end=True, split_angle_deg=40.0),
+            loft(f"RadCheekIn_{sfx}", cheek_in_rings, exterior, mats["airframe"], cap_start=True, cap_end=True, split_angle_deg=40.0),
+            loft(f"RadCheekOut_{sfx}", cheek_out_rings, exterior, mats["airframe"], cap_start=True, cap_end=True, split_angle_deg=40.0),
+        ]
+        # Keep ExteriorSkin strictly single-material (`airframe`); recessed inner duct walls
+        # are darkened in build_mosquito_fb6_skin.py + Cycles AO bake, and backed by dark hardware liners.
+        cowl_joined = join_meshes(f"WingRootRadiator_{sfx}", cowl_parts, exterior)
+        set_part_tag(cowl_joined, 0)
+        rad_af.append(cowl_joined)
+
+        # 2. Dark recessed radiator matrix core + horizontal splitter shelf + 4 vertical bay vanes
+        _, _, _, _, zlt_in, zlb_in = _wing_top_bot(0.74)
+        _, _, _, _, zlt_out, zlb_out = _wing_top_bot(1.90)
+        z_mid_c = 0.25 * (zlt_in + zlb_in + zlt_out + zlb_out)
+        dihedral_rad = math.atan2(0.5 * (zlt_out + zlb_out) - 0.5 * (zlt_in + zlb_in), 1.90 - 0.74)
+
+        rad_hw.append(box(
+            f"RadiatorCore_{sfx}",
+            (side * 1.32, 1.452, z_mid_c),
+            (1.20, 0.040, 0.295),
+            exterior, mats["exhaust_bore"],
+            rotation=(0.0, -side * dihedral_rad, 0.0),
+        ))
+        for k in range(11):
+            ax = 0.78 + k * (1.86 - 0.78) / 10.0
+            _, _, _, _, zlt, zlb = _wing_top_bot(ax)
+            rad_hw.append(box(
+                f"RadiatorFin_{sfx}_{k}",
+                (side * ax, 1.474, 0.5 * (zlt + zlb)),
+                (0.008, 0.012, max(0.16, (zlt - zlb) - 0.042)),
+                exterior, mats["dark"],
+            ))
+        rad_hw.append(box(
+            f"RadiatorShelf_{sfx}",
+            (side * 1.32, 1.530, z_mid_c),
+            (1.20, 0.145, 0.014),
+            exterior, mats["metal_strut"],
+            rotation=(0.0, -side * dihedral_rad, 0.0),
+        ))
+        for v_idx, ax in enumerate((0.96, 1.24, 1.52, 1.74)):
+            _, _, _, _, zlt, zlb = _wing_top_bot(ax)
+            h_vane = max(0.18, (zlt - zlb) - 0.036)
+            rad_hw.append(box(
+                f"RadiatorVane_{sfx}_{v_idx}",
+                (side * ax, 1.535, 0.5 * (zlt + zlb)),
+                (0.016, 0.155, h_vane),
+                exterior, mats["metal_strut"],
+            ))
+
+    return rad_af, rad_hw
+
+
+def build_nacelle_tail_cone(
+    side: float,
+    sfx: str,
+    mats: dict[str, bpy.types.Material],
+    exterior: bpy.types.Collection,
+) -> bpy.types.Object:
+    """Build full-profile streamlined Mosquito nacelle tail cone (Y in [-0.84, -2.338])
+    matching the exact lower nacelle U-section continuously across gear.toml's [[loft]]
+    seam at Y=-0.92 and tapering past the wing trailing edge (Y=-1.91) to a rounded
+    hemispherical tail cone at Y=-2.338 m per MAP 336 & Mosquito FB Mk VI photos."""
+    cx = side * ENGINE_X
+    # Stations ordered aft -> forward (increasing Y) so CCW XZ rings face natively outward!
+    # Tuple: (y, hw_in, hw_out, z_mid, z_top, z_bot, lower_superellipse_n)
+    # Forward stations Y=-0.84..-0.92 match raw NacelleR's exact flank width right up into
+    # the wing underside (z_mid=-0.12 -> z_top=+0.06) so there is zero vertical shelf/groove
+    # above gear.toml's [[loft]] angle=-10° boundary at Y=-0.92.
+    stations = [
+        (-2.338, 0.008, 0.008,  0.020,  0.024,  0.014, 2.00),
+        (-2.320, 0.032, 0.032,  0.014,  0.028,  0.004, 2.00),
+        (-2.280, 0.064, 0.062, -0.004,  0.032, -0.028, 2.00),
+        (-2.200, 0.118, 0.112, -0.032,  0.038, -0.104, 2.00),
+        (-2.100, 0.174, 0.166, -0.060,  0.044, -0.204, 2.05),
+        (-2.000, 0.222, 0.214, -0.084,  0.048, -0.308, 2.15),
+        (-1.880, 0.266, 0.258, -0.104,  0.052, -0.430, 2.30),
+        (-1.720, 0.284, 0.264, -0.116,  0.056, -0.585, 2.50),
+        (-1.550, 0.296, 0.268, -0.122,  0.058, -0.722, 2.75),
+        (-1.360, 0.308, 0.272, -0.124,  0.060, -0.832, 3.00),
+        (-1.180, 0.320, 0.275, -0.124,  0.060, -0.888, 3.20),
+        (-1.000, 0.334, 0.278, -0.122,  0.060, -0.906, 3.30),
+        (-0.920, 0.346, 0.282, -0.120,  0.060, -0.908, 3.35),
+        (-0.840, 0.365, 0.288, -0.120,  0.060, -0.908, 3.35),
+    ]
+    n_seg = 24
+    rings = []
+    for sy, hw_in, hw_out, z_mid, z_top, z_bot, n_pow in stations:
+        rz_top = max(0.003, z_top - z_mid)
+        rz_bot = max(0.003, z_mid - z_bot)
+        exp = 2.0 / n_pow
+        ring = []
+        for j in range(n_seg):
+            ang = math.tau * j / n_seg
+            ca, sa = math.cos(ang), math.sin(ang)
+            is_out = (ca * side) >= 0.0
+            rx = hw_out if is_out else hw_in
+            if sa >= 0.0:
+                dx = rx * ca
+                dz = rz_top * sa
+            else:
+                dx = rx * math.copysign(abs(ca) ** exp, ca)
+                dz = -rz_bot * (abs(sa) ** exp)
+            ring.append((cx + dx, sy, z_mid + dz))
+        rings.append(ring)
+
+    obj = loft(
+        f"NacelleTailCone_{sfx}", rings, exterior, mats["airframe"],
+        cap_start=True, cap_end=True, split_angle_deg=42.0,
+    )
+    set_part_tag(obj, 1)
+    return obj
+
+
 def _bisect_split_mesh(
     src_obj: bpy.types.Object,
     plane_co: Vector,
@@ -707,9 +941,10 @@ def fit_leading_edge_pivot(obj: bpy.types.Object) -> Vector:
 
 
 def trim_tailplane_elevator_overlap(hull_obj: bpy.types.Object) -> None:
-    """Trim MainHull's horizontal stabilizer trailing edge 8 mm ahead of ElevatorL/R
-    leading-edge hinge (Y=-7.890) and clear the outboard horn-balance notch (|X|>2.66)
-    so ElevatorL/R have zero static overlay without moving their runtime hinge pivot."""
+    """Trim MainHull's horizontal stabilizer trailing edge cleanly ahead of ElevatorL/R
+    leading-edge hinge (Y=-7.884) and clear only the actual outboard horn-balance notch
+    (|X|>2.808, where ElevatorSurfL/R horns begin at |X|=2.815) so ElevatorL/R have
+    zero static overlay and zero tip slots without moving their runtime hinge pivot."""
     bm = bmesh.new()
     bm.from_mesh(hull_obj.data)
     bm.faces.ensure_lookup_table()
@@ -722,11 +957,11 @@ def trim_tailplane_elevator_overlap(hull_obj: bpy.types.Object) -> None:
         geom = list({v for f in tail_faces for v in f.verts}) + list({e for f in tail_faces for e in f.edges}) + tail_faces
         bmesh.ops.bisect_plane(
             bm, geom=geom,
-            plane_co=(0.0, -7.890, 0.0), plane_no=(0.0, 1.0, 0.0),
+            plane_co=(0.0, -7.884, 0.0), plane_no=(0.0, 1.0, 0.0),
             clear_inner=False, clear_outer=False,
         )
-        # Also bisect cleanly at |X| = 2.66 for the horn-balance notch
-        for xb in (-2.66, 2.66):
+        # Bisect cleanly at |X| = 2.808 right inboard of the elevator horn balance (|X| >= 2.815)
+        for xb in (-2.808, 2.808):
             hf = [
                 f for f in bm.faces
                 if any(v.co.y < -7.30 and 0.10 < v.co.z < 0.55 for v in f.verts)
@@ -738,7 +973,7 @@ def trim_tailplane_elevator_overlap(hull_obj: bpy.types.Object) -> None:
         # Bisect at Y = -7.52 for outer horn-balance clearance
         hb_faces = [
             f for f in bm.faces
-            if any(abs(v.co.x) >= 2.65 and v.co.y < -7.20 and 0.10 < v.co.z < 0.55 for v in f.verts)
+            if any(abs(v.co.x) >= 2.80 and v.co.y < -7.20 and 0.10 < v.co.z < 0.55 for v in f.verts)
         ]
         if hb_faces:
             g3 = list({v for f in hb_faces for v in f.verts}) + list({e for f in hb_faces for e in f.edges}) + hb_faces
@@ -749,9 +984,9 @@ def trim_tailplane_elevator_overlap(hull_obj: bpy.types.Object) -> None:
         c = f.calc_center_median()
         if not (0.10 < c.z < 0.55 and abs(c.x) > 0.22):
             continue
-        if c.y < -7.892:
+        if c.y < -7.886:
             drop.append(f)
-        elif abs(c.x) > 2.662 and c.y < -7.522:
+        elif abs(c.x) > 2.810 and c.y < -7.522:
             drop.append(f)
     if drop:
         bmesh.ops.delete(bm, geom=drop, context="FACES")
@@ -968,28 +1203,9 @@ def build_merlin_exhausts_and_radiators(
                     0.016, exterior, mats["exhaust_bore"], vertices=8,
                 ))
 
-    # Wing-root Merlin 25 radiator vertical splitter vanes + recessed dark matrix cores + exit flaps
-    for rv_isl in groups["rad_vanes"]:
-        hw_parts.append(build_mesh_obj(
-            "RadiatorVane", rv_isl["verts"], rv_isl["faces"], exterior, mats["metal_strut"], split_angle_deg=42.0
-        ))
+    # Ventral wing-root radiator exit flaps + nacelle chin cooler cores
+    # (Leading-edge radiator housings, cores, shelves & vertical vanes are built in build_wing_root_radiators.)
     for side in (-1.0, 1.0):
-        # Dark radiator matrix behind leading-edge intake slats (|X| in [0.72, 1.88], Y ~ 1.16)
-        hw_parts.append(box(
-            f"RadiatorCore_{side:+.0f}",
-            (side * 1.30, 1.13, -0.025),
-            (1.16, 0.06, 0.24),
-            exterior, mats["exhaust_bore"],
-            rotation=(0.0, side * math.radians(-3.5), 0.0),
-        ))
-        # Horizontal radiator splitter shelf
-        hw_parts.append(box(
-            f"RadiatorShelf_{side:+.0f}",
-            (side * 1.30, 1.20, -0.025),
-            (1.18, 0.14, 0.014),
-            exterior, mats["metal_strut"],
-            rotation=(0.0, side * math.radians(-3.5), 0.0),
-        ))
         # Ventral radiator exit flap under inboard wing
         hw_parts.append(box(
             f"RadiatorExitFlap_{side:+.0f}",
@@ -1154,23 +1370,9 @@ def build_wheel_wells_and_gear(
             box(f"WheelWellRimFwd_{sfx}", (cx, 1.125, -0.665), (0.86, 0.055, 0.055), exterior, mats["airframe"]),
             box(f"WheelWellRimAft_{sfx}", (cx, -0.625, -0.655), (0.86, 0.065, 0.055), exterior, mats["airframe"]),
         ]
-        # Streamlined aft lower-nacelle closing fairing sealing the open rear cavity behind Y=-0.62
-        aft_rings = []
-        for ay, ahw, az_top, az_bot in (
-            (-0.60, 0.41, -0.58, -0.68),
-            (-0.82, 0.35, -0.54, -0.74),
-            (-1.08, 0.27, -0.46, -0.72),
-            (-1.38, 0.16, -0.38, -0.56),
-            (-1.62, 0.05, -0.32, -0.38),
-        ):
-            zc = 0.5 * (az_top + az_bot)
-            rz = max(0.02, 0.5 * (az_top - az_bot))
-            aft_rings.append([
-                (cx + ahw * math.cos(math.tau * j / 10), ay, zc + rz * math.sin(math.tau * j / 10))
-                for j in range(10)
-            ])
-        rim_parts.append(loft(f"NacelleAftFairing_{sfx}", aft_rings, exterior, mats["airframe"],
-                              cap_start=True, cap_end=True, split_angle_deg=42.0))
+        # Full-length streamlined nacelle tail cone extending past the wing trailing edge to Y=-2.33 m
+        # (replaces old stubby NacelleAftFairing that stopped at Y=-1.62 m)
+        rim_parts.append(build_nacelle_tail_cone(side, sfx, mats, exterior))
         collar = join_meshes(f"WheelWellRim_{sfx}", rim_parts, exterior)
         set_part_tag(collar, 1)
         nacelle_collar_af.append(collar)
@@ -1827,6 +2029,8 @@ def main() -> None:
     )
     align_nacelle_front_to_engine(nac_l, -1.0)
     align_nacelle_front_to_engine(nac_r, 1.0)
+    trim_nacelle_aft_lower(nac_l)
+    trim_nacelle_aft_lower(nac_r)
     set_part_tag(nac_l, 1)
     set_part_tag(nac_r, 1)
 
@@ -1927,9 +2131,11 @@ def main() -> None:
     rud_empty = empty("Rudder", rud_pivot, exterior)
     repivot_and_parent(rud_obj, rud_pivot, rud_empty)
 
-    # --- Subtype details: Nose/Belly guns, Exhausts, Radiators, Oil Coolers ---
+    # --- Subtype details: Nose/Belly guns, Exhausts, Swept Wing-Root Radiators, Oil Coolers ---
     gun_hw = build_nose_and_belly_armament(mats, exterior)
     merlin_hw = build_merlin_exhausts_and_radiators(groups, mats, exterior)
+    rad_af, rad_hw = build_wing_root_radiators(mats, exterior)
+    merlin_hw.extend(rad_hw)
 
     oil_af = [
         build_mesh_obj(
@@ -1972,7 +2178,7 @@ def main() -> None:
     extra_hw.append(cylinder("NavLightTail", (0.0, -8.81, 0.44), 0.020, 0.036, exterior, mats["tail_lens"], axis=(0.0, 1.0, 0.0), vertices=10))
 
     # --- Consolidate static painted airframe into `ExteriorSkin` (required by AircraftVisual.SetTwinCockpitSkin) ---
-    static_skin_parts = [hull_obj, ow_l, ow_r, nac_l, nac_r] + oil_af + nacelle_collar_af
+    static_skin_parts = [hull_obj, ow_l, ow_r, nac_l, nac_r] + rad_af + oil_af + nacelle_collar_af
     join_meshes("ExteriorSkin", static_skin_parts, exterior)
     join_meshes("ExteriorHardware", gun_hw + merlin_hw + well_hw + extra_hw, exterior)
 

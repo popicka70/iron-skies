@@ -13,16 +13,16 @@ estimated coefficient is marked as such.
 | --- | --- | --- |
 | Variant modelled | B-25J-25-NC glazed-nose (bombardier) airframe; paint as RAF Mitchell III HD358 | drawings, AN 01-60GE-1, published specs |
 | Span | 20.60 m (67 ft 7 in) | published |
-| Length | 16.13 m (52 ft 11 in) | published; glazed-nose tip to the tail-gun muzzles (the traversable nose gun is drawn ahead but not counted) |
-| Height (ground to fin top) | 4.99 m model (4.98 m published) | model gear contacts; published 16 ft 4 in |
-| Wing area | 56.7 m² (610 ft²) gross | published; the drawn nett planform is ≈54 m² (the gross includes the centre section through the fuselage) |
+| Length | 16.14 m model (16.13 m / 52 ft 11 in published) | published; glazed-nose tip to tail turret (traversable nose/tail gun barrels excluded from airframe blueprint crop) |
+| Height (ground to fin top) | 5.065 m model (4.98 m / 16 ft 4 in published) | model gear contacts (`z = -2.295..+2.770`) |
+| Wing area | 56.7 m² (610 ft²) gross (`+0.0%` measured planform) | published; straight-tapered factory LE/TE + C¹ elliptical wingtips (`LE 1.2 / TE 2.6 / L-R 1.0 cm`) |
 | Mean chord | 2.752 m | area / span |
-| Wing root chord | 3.77 m | linear LE/TE fits of the drawn plan |
-| Wing tip chord | 1.48 m | linear LE/TE fits |
-| MAC | 2.788 m, leading edge at s 5.01 m | computed from the drawn root/tip chords |
-| Engine axes | ±2.85 m from the centreline | drawn plan (the front elevation's wheel centres imply ±2.98 m; the plan is used, as on the B-26B) |
+| Wing root chord | 3.84 m | factory linear LE/TE planform (`le(x) = 4.703 + 0.0715x`, `te(x) = 8.545 - 0.1400x`) |
+| Wing tip chord | 1.73 m at 95 % span (elliptical tip `x = 9.50..10.30`) | Spec 0138 notch-free TE rebuild |
+| MAC | 2.788 m, leading edge at s 5.01 m | computed from drawn root/tip chords |
+| Engine axes | ±2.85 m from the centreline; blunt R-2600 nacelle tail cones (`s = 3.74..9.19`) | drawn plan & Spec 0138 native wheel-bay nacelle loft |
 | Gull wing | 4.5° inboard dihedral to the nacelle axis, flat outboard | drawing/front elevation; B-25 signature shape |
-| Tailplane half-span | 3.40 m; twin fins at the tips, 0.10 m max thickness | drawn plan/side |
+| Tailplane half-span | 3.40 m at `z = 0.88 m`; twin oval fins extending below stabilizer (`z = 0.32..2.77 m`) | drawn plan/side & FM 30-30 1954 |
 | Empty mass | 8,836 kg (19,480 lb) | published |
 | Ballast (fuel field) | 6,364 kg | `EmptyMassKg + FuelMassKg = 15,200 kg (33,510 lb)`, the published gross at the speed anchor; the B-25J's internal fuel is ~2,650 kg, so the remainder represents the normal bomb/crew/ammunition load the sim does not model (the B-17G and Lancaster data use the same convention) |
 | Test mass | 15,200 kg (33,510 lb) | published loaded weight at the speed anchor |
@@ -150,3 +150,13 @@ Standard 6-man glass-nose B-25J-25-NC / RAF Mitchell Mk III (`HD358` NO-J) roste
 | `tail` | `tail_gunner` | Bell Type M-7 manual counterbalanced (`powered=false`), N-8 | 2 × .50 M2, 600 rpg | `[133, 227]` / `[-45, 45]`, `55/50 °/s` |
 | `waist_l` / `waist_r` | `radio_operator` | Staggered open-slipstream pintles, ring-and-bead | 1 × .50 M2 ea, 200 rpg | `[-130, -50]` / `[50, 130]`, `[-30, 35]`, `45/45 °/s` |
 | `nose` | `bombardier` | Nose-tip rubber ball-socket, ring-and-bead | 1 × .50 M2, 300 rpg | `[-40, 40]` / `[-30, 30]`, `45/45 °/s` |
+
+## Spec 0138 Exterior Shape & Blueprint Audit
+
+Rebuilt from isotropic 3-view masks (`art/aircraft/b25j/blueprint.json`, tail-gun barrels cropped out like nose gun, port-wing erase rect fixed) and checked against the independent FM 30-30 (1954) silhouette card:
+
+- **Upper tail gunner's position (P0):** Lowered horizontal stabilizer to `z = 0.88 m`, extended twin oval fins/rudders cleanly below the stabilizer (`z = 0.32..2.77 m`), shifted empennage aft `+0.28 m`, added streamlined dorsal tail-gunner fairing (`s = 13.58..14.74`) and framed 3-bay glazed upper greenhouse (`s = 14.74..15.66`) sloping into the blunt Bell M-7 tail turret (`s = 15.56..15.90`), and aligned `tail` mount/station (`pivot [-9.88, 0, -0.68]`).
+- **Wing trailing edge & notches (P0):** Restored straight-tapered factory wing planform (`56.7 m²`, `+0.0%` of published) with smooth C¹ elliptical tips and closed all flap/aileron/tip notches (`ripple LE 1.2 / TE 2.6 / L-R 1.0 cm`).
+- **R-2600 nacelle tails (P0):** Built native deep wheel-bay nacelles (`s = 3.74..9.19`) with blunt cosine-clustered semi-ellipsoidal aft domes (no pointed spikes; removed legacy `gear.toml` nacelle reshape).
+- **Glass nose extension (P1):** Extended glazed bombardier nose forward `+0.25 m` (`NOSE_TIP_S = -0.25`, `2.24 m` glazed length) while keeping the cockpit fuselage & canopy grid (`Y = 2.06..3.62`) unchanged for `b25j_cockpit.glb`; aligned `nose` (`pivot [5.0, 0, -0.11]`) and `bombardier` (`eyeBody [4.95, 0, -0.08]`).
+- **Verified metrics:** `blueprint_score` side `0.955` / top `0.950`; FM 30-30 1954 side `0.913` free (`0.908` locked at `46.90 px/m`, up from `0.878`) / top `0.846`; `audit_gear` PASS (`poke=0, clash=0, bay_out=0, contact_mm=0.0`); `check_gun_arcs` `0 / 2,107` hits; `check_airframe_skin` `0` patches; `check_normal_maps` `curl +1.00`; `check_takeoffs` `1181 m, tick 8313, DE6B1BB33944793F` (unchanged).
