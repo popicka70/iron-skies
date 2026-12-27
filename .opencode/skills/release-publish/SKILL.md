@@ -123,7 +123,21 @@ Always use an isolated absolute `XDG_DATA_HOME` when running exported binaries s
    cp -al build/minimal/windows build/release-<VER>/.stage/iron-skies-<VER>-windows-x86_64
    tar -czf build/release-<VER>/iron-skies-<VER>-linux-x86_64.tar.gz -C build/release-<VER>/.stage iron-skies-<VER>-linux-x86_64
    tar -czf build/release-<VER>/iron-skies-<VER>-server-linux-x86_64.tar.gz -C build/release-<VER>/.stage iron-skies-<VER>-server-linux-x86_64
-   (cd build/release-<VER>/.stage && zip -r -q ../iron-skies-<VER>-windows-x86_64.zip iron-skies-<VER>-windows-x86_64)
+   if command -v zip >/dev/null 2>&1; then
+     (cd "build/release-<VER>/.stage" && zip -r -q "../iron-skies-<VER>-windows-x86_64.zip" "iron-skies-<VER>-windows-x86_64")
+   else
+     python3 -c '
+import os, sys, zipfile
+stage, root_name, out_zip = sys.argv[1:4]
+with zipfile.ZipFile(out_zip, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+    for d, dirs, files in os.walk(os.path.join(stage, root_name)):
+        dirs.sort(); files.sort()
+        if not dirs and not files:
+            zf.writestr(os.path.relpath(d, stage).rstrip("/") + "/", "")
+        for f in files:
+            zf.write(os.path.join(d, f), os.path.relpath(os.path.join(d, f), stage))
+' "build/release-<VER>/.stage" "iron-skies-<VER>-windows-x86_64" "build/release-<VER>/iron-skies-<VER>-windows-x86_64.zip"
+   fi
    rm -rf build/release-<VER>/.stage
    cp content/world-packs.json build/release-<VER>/
    cp build/installers/IronSkies-Setup-win-x64.exe build/installers/iron-skies-setup-linux.sh build/release-<VER>/
