@@ -1,8 +1,11 @@
 ---
-updated: 2026-12-25
+updated: 2026-12-27
 covers:
   - "art/aircraft/**"
   - "tools/blueprint_score.py"
+  - "tools/overlay_drawing.py"
+  - "tools/measure_planform.py"
+  - "tools/blender/render_review.py"
   - "tools/capture_aircraft_snapshots.sh"
   - "tools/audit_german_fighters_controls.py"
   - "tools/blender/build_*aircraft*.py"
@@ -34,7 +37,7 @@ Compact L2 guide for aircraft lofting, paint schemes, LODs, and gallery snapshot
 
 ## Non-Negotiable Invariants
 
-- **Data-driven lofts & paint (ADR-0010):** Aircraft primary shapes loft from PD/CC0 3-view drawings (`art/aircraft/<id>/blueprint.json` -> `profiles.json`), gated by `tools/blueprint_score.py` (side/top IoU `>= 0.93`). Markings, camo, and squadron codes live in data (`scheme.json`), never hardcoded silhouettes.
+- **Data-driven lofts & paint (ADR-0010):** Aircraft primary shapes loft from PD/CC0 3-view drawings (`art/aircraft/<id>/blueprint.json` -> `profiles.json`), gated by `tools/blueprint_score.py` (side/top IoU `>= 0.93`). That score only compares a model with its own source drawing: a cropped or stretched drawing still scores well (spec 0138: Lancaster fins 1 m too tall, He 111 chords 6 % too large). Always check a second drawing with `tools/overlay_drawing.py` (measure only, never traced or stored), look **from above**, and run `tools/measure_planform.py` (area, waves in the wing edge). Markings, camo, and squadron codes live in data (`scheme.json`), never hardcoded silhouettes.
 - **Mandatory reimport before visual claims (ADR-0009):** After any GLB rebuild, run `XDG_DATA_HOME="$PWD/build/gates/xdg" godot --headless --path game --import` before capturing Gallery screenshots (`./tools/capture_aircraft_snapshots.sh`).
 - **ADR-0015 asset boundary:** All project-original models, textures, sounds, and single-asset builder scripts (`tools/blender/**/build_*.py`) are all-rights-reserved (`LICENSE-ASSETS.md`). Never label new art CC BY, never feed share-alike/NC/ND assets, and never commit `reference-photos/`.
 
@@ -80,6 +83,8 @@ Compact L2 guide for aircraft lofting, paint schemes, LODs, and gallery snapshot
 ## Verification
 
 - `python3 tools/blueprint_score.py <aircraft_id>` (`IoU >= 0.93`)
+- `python3 tools/measure_planform.py --aircraft <id>`; `python3 tools/overlay_drawing.py --aircraft <id> --image <second drawing> --view top` (then the side with `--px-per-m`)
+- `blender --background --python tools/blender/render_review.py -- --aircraft <id> --out <dir>` (bright pictures, back faces culled as in the game)
 - `godot --headless --path game --import && ./tools/capture_aircraft_snapshots.sh`
 - `python3 -m unittest tests/python/test_aircraft_model_integrity.py`
 - `python3 tools/check_licenses.py` and `./tools/run_gates.sh --quick`.

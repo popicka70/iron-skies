@@ -24,11 +24,17 @@ import os
 import re
 import sys
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 
 API = "https://commons.wikimedia.org/w/api.php"
 USER_AGENT = "IronSkies-reference-fetch/1.0 (open-source flight sim; contact via repo)"
+
+# Wikimedia asks clients for these widths and answers 429 to a series of original files
+# (https://www.mediawiki.org/wiki/Common_thumbnail_sizes).
+STANDARD_WIDTHS = (1280, 960, 500)
+DOWNLOAD_PAUSE_S = 2.5
 
 ALLOWED_LICENSE_MARKERS = (
     "cc0",
@@ -86,7 +92,6 @@ def image_info(titles: list[str]) -> list[dict]:
             "titles": "|".join(chunk),
             "prop": "imageinfo",
             "iiprop": "url|extmetadata|size|mime",
-            "iiurlwidth": "1920",
             "format": "json",
         })
         for page in data.get("query", {}).get("pages", {}).values():
@@ -97,8 +102,8 @@ def image_info(titles: list[str]) -> list[dict]:
             license_short = (meta.get("LicenseShortName", {}) or {}).get("value", "")
             out.append({
                 "title": page.get("title", ""),
-                "url": info.get("thumburl") or info.get("url"),
-                "width": info.get("thumbwidth") or info.get("width", 0),
+                "url": info.get("url"),
+                "width": info.get("width", 0),
                 "height": info.get("height", 0),
                 "mime": info.get("mime", ""),
                 "license": license_short,
@@ -107,6 +112,35 @@ def image_info(titles: list[str]) -> list[dict]:
                 "descriptionurl": info.get("descriptionurl", ""),
             })
     return out
+
+
+def thumbnail_url(info: dict) -> str:
+    """Address of the largest standard thumbnail that is smaller than the original, else the original."""
+    width = next((w for w in STANDARD_WIDTHS if w < info["width"]), None)
+    if width is None:
+        return info["url"]
+    data = api_get({
+        "action": "query", "titles": info["title"], "prop": "imageinfo",
+        "iiprop": "url", "iiurlwidth": str(width), "format": "json",
+    })
+    page = next(iter(data["query"]["pages"].values()))
+    return page["imageinfo"][0].get("thumburl") or info["url"]
+
+
+def download(url: str, path: str) -> None:
+    for attempt in range(5):
+        req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+        try:
+            with urllib.request.urlopen(req, timeout=120) as resp:
+                data = resp.read()
+            with open(path, "wb") as out:
+                out.write(data)
+            return
+        except urllib.error.HTTPError as exc:
+            if exc.code != 429 or attempt == 4:
+                raise
+            wait = exc.headers.get("Retry-After", "")
+            time.sleep(max(int(wait) if wait.isdigit() else 0, 30 * (attempt + 1)))
 
 
 def license_ok(name: str) -> bool:
@@ -159,13 +193,8 @@ def main() -> int:
         filename = safe_name(info["title"])
         path = os.path.join(dest_dir, filename)
         try:
-            req = urllib.request.Request(info["url"], headers={"User-Agent": USER_AGENT})
-            with urllib.request.urlopen(req, timeout=120) as resp, open(path, "wb") as out:
-                while True:
-                    chunk = resp.read(1 << 16)
-                    if not chunk:
-                        break
-                    out.write(chunk)
+            info["url"] = thumbnail_url(info)
+            download(info["url"], path)
         except Exception as exc:  # noqa: BLE001 - keep going, report at the end
             print(f"FAIL {info['title']}: {exc}", file=sys.stderr)
             continue
@@ -173,7 +202,7 @@ def main() -> int:
         manifest.append(info)
         downloaded += 1
         print(f"ok   [{info['license']}] {info['title']} -> {path}")
-        time.sleep(0.4)
+        time.sleep(DOWNLOAD_PAUSE_S)
 
     with open(manifest_path, "w") as f:
         json.dump(manifest, f, indent=2)
