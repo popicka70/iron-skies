@@ -60,3 +60,7 @@ checks pass, and an independent reviewer finds no P0 or P1.
 ## Changelog
 
 - 2026-12-27: started; tools and findings.
+- 2026-12-27: daylight through the hull closed for the whole fleet in the game code (`AddHullInside`, `exterior_hull_inside.gdshader`):
+  the skin is single-sided, so canopies, waist windows and wheel wells showed the sky from outside. Checked with 423 gallery pictures of
+  47 aircraft with and without the pass, and with the pass painted magenta: 0 pixels in 63 cockpit views and 5 gunner stations. GPU time
+  is unchanged (2.97 ms median both ways, six aircraft); draw calls +6 %, submitted triangles +16 % in that scene.

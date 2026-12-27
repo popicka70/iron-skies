@@ -666,6 +666,7 @@ public sealed partial class AircraftVisual : Node3D
                     // maps, so the material must sample UVs. Triplanar would
                     // misalign those UV-space maps (it was a blockout shortcut).
                     material.CullMode = BaseMaterial3D.CullModeEnum.Back;
+                    AddHullInside(material);
                     allSurfacesCanopyGlass = false;
                 }
                 else if (FleetCanopyGlassModel.IsExteriorCanopyGlassMaterial(_aircraftId, material.ResourceName))
@@ -802,6 +803,7 @@ public sealed partial class AircraftVisual : Node3D
         if (copy is BaseMaterial3D baseMaterial)
         {
             baseMaterial.CullMode = BaseMaterial3D.CullModeEnum.Disabled;
+            baseMaterial.NextPass = null;
         }
         _lodOverrides[key] = copy;
         return copy;
