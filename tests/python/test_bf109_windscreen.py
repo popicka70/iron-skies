@@ -1,4 +1,4 @@
-"""Bf 109 F to K: glass, not sheet metal, joins the armour pane to the bow (owner report 2026-12-27)."""
+"""Bf 109 F to K: glazed windscreen roof and sharp bow corners (owner reports 2026-12-27)."""
 
 import sys
 import unittest
@@ -13,6 +13,7 @@ from measure_windscreen_geometry import load_glb, primitives  # noqa: E402
 AIRCRAFT = ("bf109-f2", "bf109-g6", "bf109-k4")
 # Straight up from below the roof, in the game frame (x starboard, y up, z aft), between cross-bar and bow.
 START_Y = 0.79
+BOW_Y = 0.330  # bf109_windscreen.Datums.bow_y; z = -BOW_Y in the game frame
 XS, ZS = np.linspace(-0.12, 0.12, 9), np.linspace(-0.44, -0.37, 5)
 
 
@@ -48,6 +49,25 @@ class WindscreenRoofTests(unittest.TestCase):
         for aircraft in AIRCRAFT:
             with self.subTest(aircraft):
                 self.check(aircraft, "lod0", "Canopy")
+
+    def test_upper_corners_of_the_bow_are_sharp(self):
+        """Both photos show an outer radius of about 1 cm; a chamfer or a wide curve stays far from the corner."""
+        for aircraft in AIRCRAFT:
+            for model, node in (("lod0", "CanopyHoodGlass"), ("cockpit", "HoodPane")):
+                with self.subTest(f"{aircraft} {model}"):
+                    path = ROOT / f"game/assets/aircraft/{aircraft}/model/{aircraft}_{model}.glb"
+                    points = np.concatenate([p.tris.reshape(-1, 3) for p in primitives(*load_glb(path)) if p.node == node])
+                    front = np.unique(points[np.abs(points[:, 2] + BOW_Y) < 0.002][:, :2].round(5), axis=0)
+                    self.assertGreater(len(front), 20)
+                    for sign in (1, -1):
+                        half = front * (sign, 1)
+                        side = half[(half[:, 0] > 0.1) & (half[:, 1] < 0.78)]
+                        roof = half[(half[:, 0] > 0.06) & (half[:, 0] < 0.15) & (half[:, 1] > 0.78)]
+                        k, m = np.polyfit(side[:, 1], side[:, 0], 1)  # x = k y + m
+                        r, q = np.polyfit(roof[:, 0], roof[:, 1], 1)  # y = r x + q
+                        y = (r * m + q) / (1.0 - r * k)
+                        gap = np.min(np.hypot(half[:, 0] - (k * y + m), half[:, 1] - y))
+                        self.assertLess(gap, 0.005)
 
 
 if __name__ == "__main__":

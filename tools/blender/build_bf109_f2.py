@@ -89,6 +89,7 @@ from aircraft_paint import (  # noqa: E402
     bake_atlas_ao,
     textured_objects,
 )
+from bf109_hood import corner_index, hood_ring  # noqa: E402
 from bf109_windscreen import (  # noqa: E402
     F_G as WINDSCREEN,
     bars as windscreen_bars,
@@ -187,54 +188,6 @@ def _ensure_legacy_bp():
 def FUSELAGE_TOP(y: float) -> float:
     _ensure_legacy_bp()
     return _LEGACY_FUSELAGE_TOP(y)
-
-
-def _resample_polyline(points, count):
-    """Resample an open (x, z) polyline to *count* points by arc length."""
-    lengths = [0.0]
-    for a, b in zip(points, points[1:]):
-        lengths.append(lengths[-1] + math.dist(a, b))
-    total = lengths[-1]
-    out = []
-    j = 0
-    for i in range(count):
-        target = total * i / (count - 1)
-        while j + 1 < len(lengths) - 1 and lengths[j + 1] < target:
-            j += 1
-        span = lengths[j + 1] - lengths[j]
-        t = 0.0 if span < 1e-9 else (target - lengths[j]) / span
-        out.append(tuple(a + (b - a) * t for a, b in zip(points[j], points[j + 1])))
-    return out
-
-
-def _canopy_half(width, top, base):
-    """Starboard half of the Erla section, sill to roof centre, as (x, z)."""
-    height = max(top - base, 1e-4)
-    roof_x = 0.52 * width
-    crown = min(0.018, 0.06 * height)
-    corner = min(0.032, 0.10 * height, 0.16 * width)
-    edge_z = top - crown
-    corner_start = (roof_x + (width - roof_x) * corner / height, edge_z - corner)
-    corner_end = (roof_x - 0.55 * corner, edge_z)
-    points = [(width, base), corner_start]
-    for t in (0.5, 1.0):
-        x = (1 - t) ** 2 * corner_start[0] + 2 * (1 - t) * t * roof_x + t * t * corner_end[0]
-        z = (1 - t) ** 2 * corner_start[1] + 2 * (1 - t) * t * edge_z + t * t * corner_end[1]
-        points.append((x, z))
-    for t in (0.34, 0.67, 1.0):
-        x = (1 - t) ** 2 * corner_end[0] + 2 * (1 - t) * t * 0.45 * corner_end[0]
-        z = (1 - t) ** 2 * corner_end[1] + 2 * (1 - t) * t * top + t * t * top
-        points.append((x, z))
-    return points
-
-
-def canopy_ring(y, width, top, base, count=19, exponent=3.0):
-    """Erla-Haube section: flat side panels, a crowned roof and small corners."""
-    half = _canopy_half(width, top, base)
-    n = (count + 1) // 2
-    starboard = _resample_polyline(half, n)
-    port = [(-x, z) for x, z in reversed(starboard[:-1])]
-    return [(x, y, z) for x, z in starboard + port]
 
 
 def canopy_profile(y):
@@ -910,7 +863,7 @@ def build_f2_birdcage_canopy(
     def _section(y: float) -> list[tuple[float, float, float]]:
         width, top = canopy_profile(y)
         base = min(FUSELAGE_TOP(y), 0.485) - 0.03
-        return canopy_ring(y, width, top, base=base, count=count)
+        return hood_ring(y, width, top, base, count)
 
     # 1. Fixed Windscreen (`Canopy`): flat raked armoured pane + triangular lower quarter-lights
     fore_ring = _section(fore_y)
@@ -981,8 +934,7 @@ def build_f2_birdcage_canopy(
     hf_parts.append(clean_tube("BirdcageRearBow", _section(rear_y), 0.014, exterior, mats["airframe"], resolution=1))
 
     # Find exact roof-shoulder corner index on starboard & port halves
-    half_n = (count + 1) // 2
-    corner_idx_r = min(range(half_n), key=lambda k: abs(fore_ring[k][0] - 0.56 * fore_ring[0][0]))
+    corner_idx_r = corner_index(count)
     corner_idx_l = (count - 1) - corner_idx_r
     for side, s_idx, c_idx in ((1.0, 0, corner_idx_r), (-1.0, -1, corner_idx_l)):
         sill_pts = [r[s_idx] for r in hood_rings]
