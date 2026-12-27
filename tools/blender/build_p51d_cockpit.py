@@ -2161,8 +2161,8 @@ def build(atlas: str, output: Path, exterior: Path) -> None:
         h_verts = [(px + off, py, pz) for px, py, pz in path for off in (-.021, .021)]
         skin_thickness(mesh("Harness webbing", h_verts,
                             [(i, i + 1, i + 3, i + 2) for i in range(0, len(h_verts) - 2, 2)], webbing), .0025)
-        bx, by, bz = on_seat(8, w_s * 1.16, .013)
-        block("Harness adjustment buckle", (bx, by, bz), (.048, .007, .028), steel, .002, (math.radians(17), 0, 0))
+        bx, by, bz = on_seat(8, w_s * 1.16, .011)
+        block("Harness adjustment buckle", (bx, by, bz), (.045, .007, .024), steel, .002, (math.radians(17), 0, 0))
 
     # Fuselage-tank top deck: closes the bay behind the armour at shoulder height under the rear bubble.
     deck_y0, deck_y1, deck_z = -.556, .334, .400
