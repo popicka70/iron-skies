@@ -13,10 +13,9 @@
 #   tools/publish_pck_release.sh --verify-only --app-dir build/release-1.0.1
 #
 # Environment:
-#   REPO                          owner/repo (default from `gh repo view`)
-#   UPLOAD_JOBS                   parallel `gh release upload` workers (default 1)
-#   DRAFT                         set to 1 to create draft releases instead of published releases (default 0)
-#   IRON_SKIES_ALLOW_MISSING_OIDC set to 1 to allow uploading client archives without oidc-client.json
+#   REPO        owner/repo (default from `gh repo view`)
+#   UPLOAD_JOBS parallel `gh release upload` workers (default 1)
+#   DRAFT       set to 1 to create draft releases instead of published releases (default 0)
 set -euo pipefail
 
 world_tag=""
@@ -40,75 +39,39 @@ done
 
 verify_app_archives() {
   local dir="$1"
-  python3 - "$dir" "${IRON_SKIES_ALLOW_MISSING_OIDC:-0}" <<'PY'
-import json
+  python3 - "$dir" <<'PY'
 import sys
 import tarfile
 import zipfile
 from pathlib import Path
 
 app_dir = Path(sys.argv[1])
-allow_missing_oidc = sys.argv[2] == "1"
-
-def check_oidc_json_bytes(raw: bytes, archive_name: str, member_name: str) -> str | None:
-    try:
-        data = json.loads(raw.decode("utf-8"))
-    except Exception as exc:
-        return f"{archive_name}:{member_name} is not valid JSON ({exc.__class__.__name__})"
-    if not isinstance(data, dict):
-        return f"{archive_name}:{member_name} must be a JSON object"
-    src = data.get("installed") if isinstance(data.get("installed"), dict) else data
-    cid = str(src.get("client_id") or src.get("clientId") or "").strip()
-    sec = str(src.get("client_secret") or src.get("clientSecret") or "").strip()
-    if not cid or not sec:
-        return f"{archive_name}:{member_name} must contain non-empty client_id and client_secret"
-    return None
-
+forbidden = {"oidc-client.json", "oidc-client.local.json", "oidc-secret.local.php"}
 errors: list[str] = []
-checked_clients = 0
 
 for path in sorted(app_dir.iterdir()):
     if not path.is_file():
         continue
     name = path.name
-    if name.endswith("-server-linux-x86_64.tar.gz"):
+    if name.endswith(".tar.gz"):
         with tarfile.open(path, "r:gz") as tf:
             for m in tf.getmembers():
-                base = Path(m.name).name
-                if base in ("oidc-client.json", "oidc-client.local.json"):
-                    errors.append(f"{name} must NOT contain {m.name} (server builds verify JWTs via JWKS)")
-    elif name.endswith("-linux-x86_64.tar.gz"):
-        checked_clients += 1
-        with tarfile.open(path, "r:gz") as tf:
-            oidc_members = [m for m in tf.getmembers() if m.isfile() and Path(m.name).name == "oidc-client.json"]
-            if not oidc_members:
-                if not allow_missing_oidc:
-                    errors.append(f"{name} is missing oidc-client.json (set IRON_SKIES_ALLOW_MISSING_OIDC=1 to bypass)")
-            else:
-                fh = tf.extractfile(oidc_members[0])
-                raw = fh.read() if fh is not None else b""
-                err = check_oidc_json_bytes(raw, name, oidc_members[0].name)
-                if err:
-                    errors.append(err)
-    elif name.endswith("-windows-x86_64.zip"):
-        checked_clients += 1
+                if Path(m.name).name in forbidden:
+                    errors.append(
+                        f"{name} must NOT contain {m.name} (official clients use the stateless token broker; never ship OAuth secrets)"
+                    )
+    elif name.endswith(".zip"):
         with zipfile.ZipFile(path, "r") as zf:
-            oidc_names = [n for n in zf.namelist() if not n.endswith("/") and Path(n).name == "oidc-client.json"]
-            if not oidc_names:
-                if not allow_missing_oidc:
-                    errors.append(f"{name} is missing oidc-client.json (set IRON_SKIES_ALLOW_MISSING_OIDC=1 to bypass)")
-            else:
-                err = check_oidc_json_bytes(zf.read(oidc_names[0]), name, oidc_names[0])
-                if err:
-                    errors.append(err)
+            for member in zf.namelist():
+                if not member.endswith("/") and Path(member).name in forbidden:
+                    errors.append(
+                        f"{name} must NOT contain {member} (official clients use the stateless token broker; never ship OAuth secrets)"
+                    )
 
 if errors:
     for err in errors:
         print(f"error: {err}", file=sys.stderr)
     sys.exit(2)
-
-if checked_clients == 0:
-    print(f"warning: no client archives found in {app_dir}", file=sys.stderr)
 PY
 }
 

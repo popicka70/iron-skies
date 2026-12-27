@@ -27,8 +27,11 @@ public sealed record OidcClientProviderConfig(
     string Scopes = "openid email profile")
 {
     public const string DefaultScopes = "openid email profile";
+    public const string GoogleTokenEndpointUrl = "https://oauth2.googleapis.com/token";
+    public const string OfficialGoogleTokenBrokerUrl = "https://www.iron-skies.net/oidc-token.php";
 
-    public static OidcClientProviderConfig GoogleDefault(string clientId, string? clientSecret = null) =>
+    public static OidcClientProviderConfig GoogleDefault(
+        string clientId, string? clientSecret = null, string? tokenEndpoint = null) =>
         new(
             ProviderId: "google",
             DisplayName: "Google",
@@ -36,7 +39,9 @@ public sealed record OidcClientProviderConfig(
             ClientId: clientId,
             ClientSecret: clientSecret ?? string.Empty,
             AuthorizationEndpoint: "https://accounts.google.com/o/oauth2/v2/auth",
-            TokenEndpoint: "https://oauth2.googleapis.com/token",
+            TokenEndpoint: string.IsNullOrWhiteSpace(tokenEndpoint)
+                ? GoogleTokenEndpointUrl
+                : tokenEndpoint.Trim(),
             DeviceAuthorizationEndpoint: "https://oauth2.googleapis.com/device/code",
             DiscoveryUrl: OidcProviderConfig.GoogleDiscoveryUrl,
             Scopes: DefaultScopes);

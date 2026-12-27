@@ -267,8 +267,14 @@ public sealed class OidcClientAuthTests
         OidcClientProviderConfig google = OidcClientProviderConfig.GoogleDefault("google-id");
         Assert.Equal("google", google.ProviderId);
         Assert.Equal("https://accounts.google.com", google.Issuer);
+        Assert.Equal(OidcClientProviderConfig.GoogleTokenEndpointUrl, google.TokenEndpoint);
         Assert.Contains("access_type=offline",
             OidcLoopbackLogin.BuildAuthorizationUrl(google, "http://127.0.0.1:9999/callback", pair));
+
+        OidcClientProviderConfig brokeredGoogle = OidcClientProviderConfig.GoogleDefault(
+            "google-id", clientSecret: null, tokenEndpoint: OidcClientProviderConfig.OfficialGoogleTokenBrokerUrl);
+        Assert.Equal(OidcClientProviderConfig.OfficialGoogleTokenBrokerUrl, brokeredGoogle.TokenEndpoint);
+        Assert.Equal(string.Empty, brokeredGoogle.ClientSecret);
     }
 
     [Fact]
@@ -706,5 +712,67 @@ public sealed class OidcClientAuthTests
                 "http://127.0.0.1:1/callback"));
         Assert.Equal("access_denied", manualEx.ErrorCode);
         Assert.Equal("User declined consent", manualEx.ErrorDescription);
+    }
+
+    [Fact]
+    public async Task StatelessTokenBroker_AllowsSecretlessClientLoginAndRefresh()
+    {
+        using var keys = new OidcTestHelper();
+        using var idp = new MockOidcServer(keys) { RequireClientSecret = "server-side-broker-secret" };
+        using var forwardHttp = new HttpClient();
+
+        // Simulate stateless broker: client sends no client_secret; broker injects it server-side and forwards to IdP.
+        bool sawSecretFromClient = false;
+        using var brokerHttp = new HttpClient(new StubHttpHandler(req =>
+        {
+            string raw = req.Content!.ReadAsStringAsync().GetAwaiter().GetResult();
+            if (raw.Contains("client_secret=", StringComparison.Ordinal)) sawSecretFromClient = true;
+            string injected = raw + "&client_secret=server-side-broker-secret";
+            using var upstream = new HttpRequestMessage(HttpMethod.Post, idp.BaseUrl + "/token")
+            {
+                Content = new StringContent(injected, Encoding.UTF8, "application/x-www-form-urlencoded"),
+            };
+            return forwardHttp.Send(upstream);
+        }));
+
+        var cfg = new OidcClientProviderConfig(
+            ProviderId: "google",
+            DisplayName: "Google",
+            Issuer: idp.BaseUrl,
+            ClientId: ClientId,
+            ClientSecret: string.Empty,
+            AuthorizationEndpoint: idp.BaseUrl + "/authorize",
+            TokenEndpoint: "https://www.iron-skies.net/oidc-token.php");
+
+        using var browserHttp = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false });
+        Task browserTask = Task.CompletedTask;
+
+        OidcStoredTokens tokens = await OidcLoopbackLogin.LoginAsync(
+            cfg,
+            openBrowser: authUrl =>
+            {
+                browserTask = Task.Run(async () =>
+                {
+                    using HttpResponseMessage authResp = await browserHttp.GetAsync(authUrl);
+                    using HttpResponseMessage cbResp = await browserHttp.GetAsync(authResp.Headers.Location!);
+                    Assert.Equal(HttpStatusCode.OK, cbResp.StatusCode);
+                });
+            },
+            httpClient: brokerHttp,
+            timeout: TimeSpan.FromSeconds(10),
+            utcNow: () => idp.Clock);
+
+        await browserTask;
+        Assert.False(sawSecretFromClient);
+        Assert.Equal("pilot-sub-1", tokens.Subject);
+        Assert.Equal("rt-initial-secret", tokens.RefreshToken);
+
+        // Silent refresh also succeeds through the broker with no client_secret on the client.
+        idp.Clock += TimeSpan.FromMinutes(45);
+        OidcStoredTokens refreshed = await OidcLoopbackLogin.RefreshTokensAsync(
+            cfg, tokens, httpClient: brokerHttp, utcNow: () => idp.Clock);
+        Assert.False(sawSecretFromClient);
+        Assert.NotEqual(tokens.IdToken, refreshed.IdToken);
+        Assert.Equal("rt-initial-secret", refreshed.RefreshToken);
     }
 }

@@ -80,8 +80,14 @@ public JWKS keys. Password and open modes stay for private/LAN servers and autom
 ### 3. Provider-agnostic configuration (Google first, not Google-only)
 
 - **Google** (`https://accounts.google.com`) is the built-in default provider because Google
-  Cloud OAuth desktop clients with `openid email profile` scopes are free, require no backend
-  secret secrecy under RFC 8252 + PKCE, and work reliably for most players.
+  Cloud OAuth desktop clients with `openid email profile` scopes are free and work reliably for
+  most players. Because Google's `/token` endpoint still requires the Desktop `client_secret`
+  alongside PKCE `code_verifier`, official builds route code exchange and silent refresh for the
+  built-in Google Client ID through a tiny stateless HTTPS forwarder
+  (`https://www.iron-skies.net/oidc-token.php`) that injects `client_secret` server-side and
+  returns Google's signed `id_token` verbatim (storing zero user data, tokens, or databases) —
+  keeping zero OAuth secrets in source code, developer clones, or shipped release binaries while
+  dedicated servers still verify Google JWTs directly against Google's public JWKS.
 - Because the protocol is pure **OpenID Connect 1.0**, operators and future client updates can
   enable additional standard OIDC issuers (e.g. Microsoft, Authentik, Keycloak, Authelia, or a
   community OIDC broker for GitHub/Discord) purely through configuration (`issuer`, `client_id`),
