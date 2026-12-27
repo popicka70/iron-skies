@@ -33,6 +33,7 @@ sys.path[:0] = [str(ROOT / "tools"), str(ROOT / "tools" / "blender")]
 import gear_kinematics as gk  # noqa: E402
 from gear_kit import Kit, circle  # noqa: E402
 from gear_skin import NORMAL, Plane, Skin, inside, liner, shrink, thicken  # noqa: E402
+from skin_lay import lay  # noqa: E402
 
 COLOURS = {"wheel_well": (.16, .19, .15), "wheel_well_rib": (.24, .27, .22), "door_inner": (.24, .27, .22)}
 SMOOTH_DEG = 38.0
@@ -972,6 +973,7 @@ def main() -> None:
     bpy.context.view_layer.update()
     shift(spec)
     warp(spec)
+    lay(spec)
     twin(spec)
     reshape(spec)
     move(spec)

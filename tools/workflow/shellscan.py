@@ -87,10 +87,12 @@ def _close_paren(s: str, i: int) -> int:
     return len(s)
 
 
-def tokenize(s: str) -> tuple[list[tuple[str, str]], list[str], list[str]]:
-    """Return (tokens, command substitutions, heredoc bodies). Tokens are ('word', text), ('op', op), or ('heredoc', idx)."""
+def tokenize(s: str) -> tuple[list[tuple[str, str]], list[tuple[int, str]], list[str]]:
+    """Return (tokens, command substitutions, heredoc bodies). Tokens are ('word', text), ('op', op), or ('heredoc', idx).
+
+    A substitution is (index of the token it belongs to, text)."""
     tokens: list[tuple[str, str]] = []
-    subs: list[str] = []
+    subs: list[tuple[int, str]] = []
     bodies: list[str] = []
     heredocs: list[tuple[int, str, bool]] = []
     word: list[str] | None = None
@@ -135,7 +137,7 @@ def tokenize(s: str) -> tuple[list[tuple[str, str]], list[str], list[str]]:
                     i += 2
                 elif s.startswith("$(", i):
                     j = _close_paren(s, i + 2)
-                    subs.append(s[i + 2:j])
+                    subs.append((len(tokens), s[i + 2:j]))
                     word.append("$()")
                     i = j + 1
                 else:
@@ -144,13 +146,13 @@ def tokenize(s: str) -> tuple[list[tuple[str, str]], list[str], list[str]]:
             i += 1
         elif s.startswith("$(", i):
             j = _close_paren(s, i + 2)
-            subs.append(s[i + 2:j])
+            subs.append((len(tokens), s[i + 2:j]))
             word = (word or []) + ["$()"]
             i = j + 1
         elif c == "`":
             j = s.find("`", i + 1)
             j = n if j < 0 else j
-            subs.append(s[i + 1:j])
+            subs.append((len(tokens), s[i + 1:j]))
             word = (word or []) + ["$()"]
             i = j + 1
         elif c == "#" and word is None:
@@ -204,6 +206,8 @@ def _strip_wrappers(argv: list[str], env: dict[str, str]) -> tuple[list[str], st
     limits: list[str] = []
     while argv:
         head = os.path.basename(argv[0])
+        if head == "command" and len(argv) > 1 and re.fullmatch(r"-p?[vV]", argv[1]):
+            break  # `command -v godot` looks the program up and does not run it
         if ASSIGN_RE.match(argv[0]):
             key, value = argv.pop(0).split("=", 1)
             env[key.rstrip("+")] = value
@@ -255,8 +259,9 @@ def scan(command: str, cwd: str | None = None, _loop: bool = False, _remote: boo
     profile_lib = False
     argv: list[str] = []
     heredoc_ids: list[int] = []
+    sub_loops: list[bool] = []  # for each entry of subs: does its command belong to a wait loop?
 
-    def flush(op: str) -> None:
+    def flush(op: str, end: int) -> None:
         nonlocal argv, cwd, pipefail, pipeline, profile_lib, heredoc_ids
         words, argv = argv, []
         hids, heredoc_ids = heredoc_ids, []
@@ -266,6 +271,10 @@ def scan(command: str, cwd: str | None = None, _loop: bool = False, _remote: boo
                 loops.append(True)
             elif kw == "done" and loops:
                 loops.pop()
+        # `while [ -n "$(pgrep -f x)" ]` waits as well; `for p in $(ps ...)` lists once.
+        in_loop = _loop or any(loops)
+        while len(sub_loops) < len(subs) and subs[len(sub_loops)][0] <= end:
+            sub_loops.append(in_loop)
         found: list[Command] = []
         if words and words[0] in ("for", "select", "case"):
             if words[0] != "case":
@@ -273,7 +282,6 @@ def scan(command: str, cwd: str | None = None, _loop: bool = False, _remote: boo
         elif words:
             env = dict(exported)
             args, limits = _strip_wrappers(words, env)
-            in_loop = _loop or any(loops)
             if not args:
                 exported.update(env)
             else:
@@ -320,16 +328,14 @@ def scan(command: str, cwd: str | None = None, _loop: bool = False, _remote: boo
                     cmd.pipe_then_chain = True
             pipeline = []
 
-    for kind, text in tokens:
+    for index, (kind, text) in enumerate(tokens):
         if kind == "word":
             argv.append(text)
         elif kind == "heredoc":
             heredoc_ids.append(int(text))
         else:
-            flush(text)
-    flush(";")
-    # A substitution may sit in a loop condition; `while [ -n "$(pgrep -f x)" ]` waits as well.
-    waits = _loop or bool(re.search(r"(?:^|[\s;(])(?:while|until)\s", command))
-    for sub in subs:
+            flush(text, index)
+    flush(";", len(tokens))
+    for (_, sub), waits in zip(subs, sub_loops, strict=True):
         out += scan(sub, cwd, waits, _remote, exported, _depth + 1)
     return out

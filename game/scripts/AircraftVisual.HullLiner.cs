@@ -25,7 +25,8 @@ public sealed partial class AircraftVisual : Node3D
     private static ShaderMaterial? s_hullInsideMaterial;
     private bool _hullInsideHidden;
     private (float Start, float End, float[] Sill)? _glazingSill;
-    private List<(MeshInstance3D Hull, MeshInstance3D Liner)>? _hullLiners;
+    private static ShaderMaterial? s_linerSkipMaterial;
+    private List<(MeshInstance3D Hull, MeshInstance3D Liner, ShaderMaterial Material)>? _hullLiners;
 
     /// <summary>
     /// Draws the inside of the skin in the outside view, as a second pass of the airframe material. The
@@ -66,7 +67,7 @@ public sealed partial class AircraftVisual : Node3D
     /// The exterior skin is single-sided, so from the pilot's seat its inside is invisible and any
     /// slit between cockpit and skin shows the sky or the ground through the aircraft. In cockpit
     /// view every hull mesh therefore gets a dark primer inner face: the same mesh drawn again with
-    /// only its back faces. Built on first use for the player's aircraft; hidden otherwise.
+    /// only the back faces of its skin. Built on first use for the player's aircraft; hidden otherwise.
     /// It is left out above the lower edge of the pilot's glazing, or, for a gunner in the turret
     /// <paramref name="ballStation"/>, inside that ball.
     /// </summary>
@@ -76,21 +77,20 @@ public sealed partial class AircraftVisual : Node3D
         active &= !HullLinerDisabledForDiagnostics;
         if (active && _hullLiners is null)
         {
-            _hullLiners = new List<(MeshInstance3D, MeshInstance3D)>();
+            _hullLiners = new List<(MeshInstance3D, MeshInstance3D, ShaderMaterial)>();
             if (_model is not null)
             {
                 foreach (Node node in _model.FindChildren("*", "MeshInstance3D", true, false))
                 {
-                    if (node is MeshInstance3D hull && IsHullSkin(hull))
+                    if (node is MeshInstance3D hull && HasHullSkin(hull))
                     {
                         var liner = new MeshInstance3D
                         {
                             Name = "CockpitHullLiner",
-                            MaterialOverride = HullLinerMaterial(TransformBelow(hull, this)),
                             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
                         };
                         hull.AddChild(liner);
-                        _hullLiners.Add((hull, liner));
+                        _hullLiners.Add((hull, liner, HullLinerMaterial(TransformBelow(hull, this))));
                     }
                 }
             }
@@ -99,15 +99,36 @@ public sealed partial class AircraftVisual : Node3D
         {
             return;
         }
-        foreach ((MeshInstance3D hull, MeshInstance3D liner) in _hullLiners)
+        foreach ((MeshInstance3D hull, MeshInstance3D liner, ShaderMaterial material) in _hullLiners)
         {
-            liner.Visible = active;
             // The hull mesh is swapped for a cutaway in cockpit view on some types.
             liner.Mesh = active ? hull.Mesh : null;
-            if (active)
+            if (liner.Mesh is { } mesh)
             {
-                SetLinerClip((ShaderMaterial)liner.MaterialOverride, ballStation);
+                // Glass, frames and wheel wells can share the mesh: a liner would close the windows.
+                for (int s = 0; s < mesh.GetSurfaceCount(); s++)
+                {
+                    liner.SetSurfaceOverrideMaterial(s, IsHullSkin(hull, mesh, s) ? material : LinerSkipMaterial());
+                }
+                SetLinerClip(material, ballStation);
             }
+        }
+        SyncHullLinerWithDamage();
+    }
+
+    /// <summary>
+    /// The liner draws the whole mesh, also a wing or tail that airframe_damaged.gdshader cuts away.
+    /// That shader is two-sided and draws the inside itself, so the liner goes when a part is lost.
+    /// </summary>
+    private void SyncHullLinerWithDamage()
+    {
+        if (_hullLiners is null)
+        {
+            return;
+        }
+        foreach ((MeshInstance3D _, MeshInstance3D liner, ShaderMaterial _) in _hullLiners)
+        {
+            liner.Visible = liner.Mesh is not null && _syncedDetachedMask == 0u;
         }
     }
 
@@ -219,11 +240,20 @@ public sealed partial class AircraftVisual : Node3D
         return result;
     }
 
-    private static bool IsHullSkin(MeshInstance3D node)
+    private bool IsHullSkin(MeshInstance3D node, Mesh mesh, int surface) =>
+        HullSkinModel.IsHullSkin(
+            node.Name, node.GetParent() == _model ? null : node.GetParent().Name, mesh.SurfaceGetMaterial(surface)?.ResourceName);
+
+    private bool HasHullSkin(MeshInstance3D node)
     {
-        string name = node.Name.ToString();
-        return node.Mesh is not null
-            && (name is "FuselageFront" or "FuselageCenter" or "FuselageRear" or "ExteriorSkin" or "ExteriorStatic");
+        for (int s = 0; s < (node.Mesh?.GetSurfaceCount() ?? 0); s++)
+        {
+            if (IsHullSkin(node, node.Mesh!, s))
+            {
+                return true;
+            }
+        }
+        return false;
     }
 
     /// <summary>
@@ -240,6 +270,17 @@ public sealed partial class AircraftVisual : Node3D
         var material = new ShaderMaterial { Shader = s_hullLinerShader };
         material.SetShaderParameter("hull_to_aircraft", hullToAircraft);
         return material;
+    }
+
+    /// <summary>Draws nothing: for the surfaces of a hull mesh that are not skin.</summary>
+    private static ShaderMaterial LinerSkipMaterial()
+    {
+        if (s_linerSkipMaterial is null)
+        {
+            s_linerSkipMaterial = HullLinerMaterial(Transform3D.Identity);
+            s_linerSkipMaterial.SetShaderParameter("skip", true);
+        }
+        return s_linerSkipMaterial;
     }
 
     /// <summary>The glazing is measured only for a clipped liner: the pilot's cockpit must be loaded.</summary>

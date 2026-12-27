@@ -55,8 +55,9 @@ def _local(node: dict) -> np.ndarray:
     return m
 
 
-def load(path: Path, skip: tuple[str, ...] = SKIP, skip_tree: tuple[str, ...] = ()) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """World triangles, culled flag, node name per triangle; ``skip_tree`` also drops the children."""
+def load(path: Path, skip: tuple[str, ...] = SKIP, skip_tree: tuple[str, ...] = (),
+         glass: bool = True) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """World triangles, culled flag, node name per triangle; ``skip_tree`` also drops the children, ``glass=False`` what is clear."""
     raw = path.read_bytes()
     if raw[:4] != b"glTF":
         raise ValueError(f"{path} is not a GLB; if it is a Git LFS pointer, run `git lfs pull`")
@@ -82,6 +83,8 @@ def load(path: Path, skip: tuple[str, ...] = SKIP, skip_tree: tuple[str, ...] = 
         if "mesh" in node and not any(s in name for s in skip):
             for prim in gltf["meshes"][node["mesh"]]["primitives"]:
                 mat = gltf["materials"][prim["material"]] if "material" in prim else {}
+                if not glass and (mat.get("alphaMode") == "BLEND" or "glass" in mat.get("name", "").lower()):
+                    continue
                 v = accessor(prim["attributes"]["POSITION"]) @ world[:3, :3].T + world[:3, 3]
                 t = v[accessor(prim["indices"]).reshape(-1, 3)]
                 tris.append(t)

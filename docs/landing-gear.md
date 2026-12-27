@@ -97,6 +97,11 @@ y = [-2.4, -1.6, 1.0, 1.8]
 z = [-9.0, -8.0, -0.2, 0.2]
 keep = []                             # meshes that stay
 
+[[lay]]                               # a loose sheet of skin whose edge ends above the skin below it; after warp
+name = "fairing behind the canopy"
+object = "FuselageRear"
+y = [-2.557, -2.15]                   # the edge, and where the sheet starts to come down
+
 [[twin]]                              # a part of one side is damaged or missing: put the mirror image of the other side there
 objects = ["ExteriorStatic"]
 to = "port"                           # the side that is replaced

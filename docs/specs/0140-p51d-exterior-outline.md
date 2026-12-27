@@ -90,8 +90,8 @@ than the side view, so it is not used for the check.
 
 - Wheels, scoop, exhausts, belly, trim tab, mast and the two small errors on the canopy: done in spec [0141](0141-p51d-below-canopy.md).
 - `side_profile.toml` for the other aircraft.
-- The dark inner face of the hull in cockpit view and `--cockpit-audit` see only `FuselageCenter` on this aircraft: the
-  static merge renames the other parts. By the model files this concerns 36 aircraft (ROADMAP).
+- Done 2026-12-27: the dark inner face of the hull in cockpit view and `--cockpit-audit` cover the merged hull parts, on all aircraft
+  (`HullSkinModel`).
 
 ## Changelog
 

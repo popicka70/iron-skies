@@ -51,11 +51,16 @@ way is impossible). Text that did not help is not rewritten, it moves up.
 
 - **Check "last seen" first.** The first run showed the unit-test gate failing in 35 of 143 runs; almost all came
   from two wall-clock tests that had been fixed three days before.
+- **The day of a fix belongs to neither side.** `since` is the day the fix is merged, and that day holds events from before
+  and after it. Until 2026-12-27 the whole day counted as "after": two lessons were called "not working" for one event each,
+  both minutes before the merge. Only stops after that day are subtracted, or old stops could hide a command that passes.
 - **Match commands, not text.** Rules run on the parsed command (`shellscan.py`), so commit messages, heredocs and
   comments do not trigger them. A plain regex over the whole command line does. The scanner must also find the end of
   such text: until 2026-12-26 one apostrophe in a heredoc inside `"$(cat <<'EOF' ...)"` hid the rest of the line from all
-  guards, and a pull request was merged 11 commits behind `main`. When a guard misses a command, test it with
-  `hook.py pretool --command` before you change the rule.
+  guards, and a pull request was merged 11 commits behind `main`. When a guard misses a command
+  or stops a correct one, test it with `hook.py pretool --command` before you change the rule: the cause can be the scanner.
+  Until 2026-12-27 the word "while" in any quoted text made every `$(ps ...)` of the line a wait loop, and `command -v godot`
+  counted as a start of Godot. Known gap: `pgrep` in a shell function that a wait loop calls is not seen as a wait.
 - **Hooks see Claude Code and Antigravity.** Both wire `.claude/settings.json` and `.agents/hooks.json` to
   `tools/workflow/hook.py`, and `transcripts.py` parses both transcript formats (filtering Antigravity sessions to this
   repo and skipping worker briefs for owner-message detection). `opencode` and Copilot workers are not hooked; briefs

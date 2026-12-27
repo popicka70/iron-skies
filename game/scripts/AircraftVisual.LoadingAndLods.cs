@@ -11,33 +11,6 @@ namespace IronSkies.Game;
 
 public sealed partial class AircraftVisual : Node3D
 {
-    // Contract nodes the runtime animates (UpdateEngines / SetCockpitView): these stay
-    // separate so the propellers, gear, flaps and ball turret still move. The control
-    // surfaces are included so a future animation pass can drive them without a rebuild.
-    private static readonly System.Collections.Generic.HashSet<string> ContractNodes =
-        new(StringComparer.Ordinal)
-        {
-            "Propeller", "PropellerL", "PropellerR", "PropellerL1", "PropellerR1",
-            "PropellerL2", "PropellerR2", "PropBlade0", "PropBlade1", "PropBlade2", "PropBlade3",
-            "FlapL", "FlapR", "AileronL", "AileronR", "AileronLowerL", "AileronLowerR",
-            "ElevatorL", "ElevatorR", "Rudder", "RudderL", "RudderR",
-            "DragRudderUpperL", "DragRudderUpperR", "DragRudderLowerL", "DragRudderLowerR",
-            "GearMainL",
-            "GearMainR", "GearTail",
-            "GearOleoL", "GearOleoR", "GearOleoPistonL", "GearOleoPistonR",
-            "GearWheelL", "GearWheelR", "GearWheelTail", "GearTailWheel", "GearNoseWheel",
-            "GearTyreMainL", "GearTyreMainR", "GearTyreTail",
-            "GearTyreHubL", "GearTyreHubR", "GearTyreHubTail",
-            "Canopy", "CanopyFrameLegacy", "CanopyHood",
-            "CanopyHoodGlass", "CanopyHoodFrame",
-            "WindscreenFrame", "WindscreenGlass", "RearCanopyFrame", "RearCanopyGlass",
-            "RadiatorFlap", "RadiatorFlapL", "RadiatorFlapR",
-            "FuselageCenter",
-            "CockpitInterior", "NeedleAirspeed", "NeedleAltimeter", "NeedleRpm",
-            "NeedleManifold", "NeedleCoolant", "NeedleFuel", "NeedleOil",
-            "BallTurretLift", "DamageSmokeAnchor",
-        };
-
     /// <summary>
     /// Merges the static sibling mesh surfaces of every LOD into one surface per
     /// material (spec 0011 W2-09 follow-up, rework round 1). The runtime finds and
@@ -157,7 +130,7 @@ public sealed partial class AircraftVisual : Node3D
 
             // Keep the animated contract nodes, tracked prop blades (so cuffs never merge
             // into visible spinner/hub meshes), and runtime prop discs separate.
-            if (ContractNodes.Contains(mesh.Name) || mesh == _twinSkin || _lightningCanopyFittings.Contains(mesh)
+            if (HullSkinModel.ContractNodes.Contains(mesh.Name) || mesh == _twinSkin || _lightningCanopyFittings.Contains(mesh)
                 || _ar234NoseFittings.Contains(mesh) || _b26bHiddenFittings.Contains(mesh) || _ju88HiddenFittings.Contains(mesh)
                 || _he111HiddenFittings.Contains(mesh)
                 || IsHe111Cutaway(mesh) || _c47HiddenFittings.Contains(mesh) || IsC47Cutaway(mesh)

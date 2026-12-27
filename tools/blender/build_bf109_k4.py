@@ -101,6 +101,13 @@ from hinged_surface import (  # noqa: E402
     rebuild_trailing_surface,
     section_leading_edges,
 )
+from bf109_windscreen import (  # noqa: E402
+    K as WINDSCREEN,
+    bars as windscreen_bars,
+    glass as windscreen_glass,
+    metal_skirts,
+    sheet,
+)
 from build_bf109 import (  # noqa: E402
     build_bf109_radiators,
     build_bf109_stowed_gear,
@@ -133,14 +140,6 @@ EXTERIOR_THRUST_Z = 0.060
 FUSELAGE_CUT_FRONT_Y = 0.690
 FUSELAGE_CUT_REAR_Y = -0.660
 
-# Fixed windscreen, measured on docs/art/reference/bf109-k4 (side view, 405 px/m): glass foot on
-# the cowl edge, glass top 0.15 m and foot 0.34 m ahead of the bow, rake 40 deg from vertical.
-# A glazed roof panel joins the glass top to the bow; the quarter-light has ONE straight lower
-# rail from the pillar foot to the bow foot, with sheet metal below it. (y, z) and half-widths.
-WINDSCREEN_BOW_Y = 0.330
-WINDSCREEN_FOOT = (0.195, 0.648, 0.625)
-WINDSCREEN_TOP = (0.168, 0.485, 0.820)
-WINDSCREEN_ROOF_RAIL_X = 0.180
 # Starboard edge of the fuselage opening behind the hood, foot to crown (measured on FuselageCenter).
 # The rear fairing closes the hood's rear bow onto this edge, outside and inside.
 REAR_FAIRING_EDGE = (
@@ -284,7 +283,7 @@ def canopy_profile(y):
     _ensure_legacy_bp()
     s = _LEGACY_BP.s(y)
     # Authentic tight Bf 109 K-4 Erla-Haube crown height (~130 mm above eye Z=0.72), flush with rear spine 0.854 m.
-    t_c = max(0.0, min(1.0, (y - (-0.470)) / (WINDSCREEN_BOW_Y - (-0.470))))
+    t_c = max(0.0, min(1.0, (y - (-0.470)) / (WINDSCREEN.bow_y - (-0.470))))
     top = max(0.854 * (1.0 - t_c) + 0.834 * t_c + 0.028 * t_c * (1.0 - t_c), FUSELAGE_TOP(y) + 0.02)
     f = max(0.0, min(1.0, (s - WINDSCREEN_S) / 0.35))
     width = 0.24 + 0.12 * math.sin(0.5 * math.pi * f)
@@ -1180,14 +1179,6 @@ def build_propeller_and_spinner(
 # ---------------------------------------------------------------------------
 
 
-def _sheet(name, upper, lower, exterior, mat):
-    """Open sheet-metal strip between two polylines of equal length."""
-    n = len(upper)
-    verts = [*upper, *lower]
-    faces = [(i, i + 1, n + i + 1, n + i) for i in range(n - 1)]
-    return mesh_object(name, verts, faces, exterior, mat, smooth=True, split_angle_deg=40.0)
-
-
 def build_erla_canopy(
     fuse_front: bpy.types.Object,
     mats: dict[str, bpy.types.Material],
@@ -1196,7 +1187,7 @@ def build_erla_canopy(
     """Build split clear Erla-Haube canopy aligned strictly to bf109-k4_cockpit.glb."""
     count = 49
     # Steeper, compact K-4 Erla-Haube aligned cleanly to eye (0, -0.05, 0.72) & rear spine (0.854 m)
-    fore_y = WINDSCREEN_BOW_Y
+    fore_y = WINDSCREEN.bow_y
     rear_y = _y(CANOPY_REAR_S)
     ys_hood = [fore_y + (rear_y - fore_y) * i / 8.0 for i in range(9)]
 
@@ -1207,72 +1198,15 @@ def build_erla_canopy(
 
     # 1. Fixed windscreen (`Canopy`): flat armoured pane, glazed roof panel, one quarter-light per side
     fore_ring = _section(fore_y)
-    half = count // 2
-    rail_i = min(range(half), key=lambda i: abs(fore_ring[i][0] - WINDSCREEN_ROOF_RAIL_X))
-    fx, fy, fz = WINDSCREEN_FOOT
-    tx, ty, tz = WINDSCREEN_TOP
-    c_bl, c_br = (-fx, fy, fz), (fx, fy, fz)
-    c_tl, c_tr = (-tx, ty, tz), (tx, ty, tz)
-
-    wind_verts = [c_bl, c_br, c_tr, c_tl]
-    wind_faces = [(0, 1, 2, 3)]
-    roof_arc = fore_ring[rail_i:count - rail_i]
-    n_arc = len(roof_arc)
-    base_idx = len(wind_verts)
-    wind_verts.extend((tx * (1.0 - 2.0 * i / (n_arc - 1)), ty, tz) for i in range(n_arc))
-    wind_verts.extend(roof_arc)
-    wind_faces.extend(
-        (base_idx + i, base_idx + n_arc + i, base_idx + n_arc + i + 1, base_idx + i + 1) for i in range(n_arc - 1)
-    )
-    for side in (-1, 1):
-        foot = c_br if side > 0 else c_bl
-        shoulder = c_tr if side > 0 else c_tl
-        bow_side = [fore_ring[i if side > 0 else count - 1 - i] for i in range(rail_i + 1)]
-        base_idx = len(wind_verts)
-        wind_verts.extend([foot, shoulder, *bow_side])
-        fan = [(base_idx, base_idx + 2 + i, base_idx + 3 + i) for i in range(rail_i)]
-        fan.append((base_idx, base_idx + 2 + rail_i, base_idx + 1))
-        wind_faces.extend(fan)
-
+    rail_i = WINDSCREEN.rail_index(fore_ring)
+    wind_verts, wind_faces = windscreen_glass(WINDSCREEN, fore_ring)
     canopy_obj = mesh_object("Canopy", wind_verts, wind_faces, exterior, mats["glass"], smooth=False)
 
     # Windscreen frame bars & rear canopy fairing deck (parented to Canopy so hidden in cockpit view)
-    wf_parts = []
-    wf_corners = [c_bl, c_br, c_tr, c_tl]
-    for i in range(4):
-        wf_parts.append(cylinder_between(f"WindFrame_{i}", wf_corners[i], wf_corners[(i + 1) % 4], 0.014, exterior, mats["airframe"], vertices=10))
+    wf_parts = windscreen_bars(WINDSCREEN, fore_ring, exterior, mats["airframe"], 0.014, 0.013, 0.012)
     bvh_cowl = make_bvh([fuse_front, bpy.data.objects["FuselageCenter"]])
-
-    def _cowl_z(x: float) -> float:
-        hit, _, _, _ = bvh_cowl.ray_cast(Vector((x, 0.690, 1.2)), Vector((0.0, 0.0, -1.0)), 1.2)
-        return hit.z if hit is not None else 0.42
-
-    wf_parts.append(clean_tube("WindRearBow", [(x, y + 0.016, z) for x, y, z in fore_ring], 0.013, exterior, mats["airframe"], resolution=1))
-    # Pane foot to cowl skirt, then sheet metal under each quarter-light rail down to the cowl edge and sill
-    skirt_x = [fx * (1.0 - 2.0 * i / 12.0) for i in range(13)]
-    wf_parts.append(_sheet(
-        "WindCowlSkirt",
-        [(x, fy, fz - 0.004) for x in skirt_x],
-        [(x, 0.690, min(_cowl_z(x) - 0.004, fz)) for x in skirt_x],
-        exterior, mats["airframe"],
-    ))
+    wf_parts += metal_skirts(WINDSCREEN, fore_ring, bvh_cowl, exterior, mats["airframe"])
     for side in (-1, 1):
-        sill = fore_ring[0] if side > 0 else fore_ring[-1]
-        foot = c_br if side > 0 else c_bl
-        shoulder = c_tr if side > 0 else c_tl
-        rail_end = fore_ring[rail_i if side > 0 else count - 1 - rail_i]
-        wf_parts.append(cylinder_between(f"WindQuarterRail_{side:+.0f}", foot, sill, 0.014, exterior, mats["airframe"], vertices=10))
-        wf_parts.append(cylinder_between(f"WindRoofRail_{side:+.0f}", shoulder, rail_end, 0.012, exterior, mats["airframe"], vertices=10))
-        upper, lower = [], []
-        for i in range(13):
-            t = i / 12.0
-            upper.append(tuple(Vector(foot).lerp(Vector(sill), t)))
-            if i <= 6:
-                x = fx + (0.330 - fx) * i / 6.0
-                lower.append((side * x, 0.690, _cowl_z(x) - 0.004))
-            else:
-                lower.append((side * 0.334, 0.690 + (sill[1] - 0.690) * (i - 6) / 6.0, 0.424))
-        wf_parts.append(_sheet(f"WindQuarterFairing_{side:+.0f}", upper, lower, exterior, mats["airframe"]))
         skirt = [(ring[0 if side > 0 else -1][0], yy, 0.440 + 0.015 * k / 8.0)
                  for k, (yy, ring) in enumerate(zip(ys_hood, map(_section, ys_hood)))]
         wf_parts.append(clean_tube(f"HoodSillSkirt_{side:+.0f}", skirt, 0.016, exterior, mats["airframe"], resolution=1))
@@ -1280,7 +1214,7 @@ def build_erla_canopy(
     # Metal rear fairing: hood rear bow to the edge of the fuselage opening, lapped 12 mm under the skin
     rear_ring = _section(rear_y)
     wf_parts.append(clean_tube("CanopyRearArch", rear_ring, 0.014, exterior, mats["airframe"], resolution=1))
-    wf_parts.append(_sheet("CanopyRearDeck", rear_ring, rear_fairing_ring(count, 0.002, 0.012), exterior, mats["airframe"]))
+    wf_parts.append(sheet("CanopyRearDeck", rear_ring, rear_fairing_ring(count, 0.002, 0.012), exterior, mats["airframe"]))
 
     wind_frame_mesh = join_meshes("WindscreenFrame", wf_parts, exterior)
     stamp_skin_tag(wind_frame_mesh, 4)

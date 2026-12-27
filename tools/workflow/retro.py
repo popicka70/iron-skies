@@ -107,6 +107,7 @@ def verdict(lesson: Lesson, before: float, after: float, commands_after: int) ->
 
 
 def measure(days: int) -> dict:
+    """Rates before and after each fix. The day of the fix counts for neither side: it holds both."""
     lessons, _ = load()
     now = datetime.now(timezone.utc)
     since = {x.id: x.since for x in lessons}
@@ -115,6 +116,7 @@ def measure(days: int) -> dict:
     before: Counter = Counter()
     after: Counter = Counter()
     stopped: Counter = Counter()
+    stopped_after: Counter = Counter()
     per_day: Counter = Counter()
     groups: dict[str, set[str]] = defaultdict(set)
     group_n: Counter = Counter()
@@ -131,12 +133,14 @@ def measure(days: int) -> dict:
                 sessions.add(ev.session)
             if ev.kind == "error" and (guard_match := GUARD_ID_RE.search(ev.text)):
                 stopped[guard_match.group(1)] += 1
+                if day > since.get(guard_match.group(1), day):
+                    stopped_after[guard_match.group(1)] += 1
                 continue
             hits = lesson_hits(ev.kind, ev.text, lessons)
             for lesson_id in hits:
-                if day >= since[lesson_id]:
+                if day > since[lesson_id]:
                     after[lesson_id] += 1
-                elif day >= start[lesson_id]:
+                elif start[lesson_id] <= day < since[lesson_id]:
                     before[lesson_id] += 1
             if ev.kind == "error" and not hits and ev.when[:19] >= recent:
                 sig = signature(ev.text)
@@ -147,9 +151,9 @@ def measure(days: int) -> dict:
     rows = {}
     for x in lessons:
         n_before = sum(n for d, n in per_day.items() if start[x.id] <= d < since[x.id])
-        n_after = sum(n for d, n in per_day.items() if d >= since[x.id])
+        n_after = sum(n for d, n in per_day.items() if d > since[x.id])
         # A stopped command is in the transcript as a command as well: it did not happen.
-        done = max(0, after[x.id] - stopped[x.id])
+        done = max(0, after[x.id] - stopped_after[x.id])
         rate = lambda n, total: round(1000 * n / total, 2) if total else 0.0  # noqa: E731
         rows[x.id] = {
             "stage": x.stage, "before_per_1000": rate(before[x.id], n_before),
