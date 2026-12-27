@@ -81,38 +81,42 @@ NACELLE_FRONT_Y = SPINNER_TIP_Y - NACELLE_FRONT_S  # +1.98 m
 NACELLE_Z = 0.12
 
 _WING_X = np.array(
-    [0.10, 0.85, 1.50, 2.00, 2.85, 3.70, 4.50, 5.50, 6.50, 7.50, 8.50, 9.50, 9.95, 10.15, 10.25, 10.30],
+    [0.00, 0.85, 1.50, 2.00, 2.85, 3.70, 4.50, 5.50, 6.50, 7.50, 8.50, 9.50, 9.81, 10.07, 10.22, 10.30],
     dtype=np.float32,
 )
 _WING_LE_Y = (
     SPINNER_TIP_Y
     - np.array(
-        [4.710, 4.760, 4.800, 4.835, 4.900, 4.965, 5.025, 5.097, 5.170, 5.238, 5.310, 5.385, 5.475, 5.610, 5.660, 5.710],
+        [4.703, 4.764, 4.810, 4.846, 4.907, 4.968, 5.025, 5.096, 5.168, 5.239, 5.311, 5.382, 5.449, 5.622, 5.839, 6.234],
         dtype=np.float32,
     )
 ).astype(np.float32)
 _WING_TE_Y = (
     SPINNER_TIP_Y
     - np.array(
-        [8.400, 8.293, 8.205, 8.135, 8.010, 7.885, 7.770, 7.628, 7.490, 7.352, 7.210, 7.015, 6.815, 6.640, 6.575, 6.520],
+        [8.545, 8.426, 8.335, 8.265, 8.146, 8.027, 7.915, 7.775, 7.635, 7.495, 7.355, 7.215, 7.136, 6.912, 6.647, 6.264],
         dtype=np.float32,
     )
 ).astype(np.float32)
 
-_TAIL_X = np.array([0.60, 1.00, 1.50, 2.00, 2.50, 2.90, 3.30, 3.40], dtype=np.float32)
+_TAIL_X = np.array([0.40, 0.60, 1.00, 1.50, 2.00, 2.50, 2.90, 3.20, 3.30, 3.40], dtype=np.float32)
 _TAIL_LE_Y = (
-    SPINNER_TIP_Y - np.array([13.108, 13.190, 13.307, 13.422, 13.540, 13.630, 13.710, 13.730], dtype=np.float32)
+    SPINNER_TIP_Y
+    - np.array([13.345, 13.388, 13.470, 13.587, 13.702, 13.820, 13.910, 13.970, 13.990, 14.010], dtype=np.float32)
 ).astype(np.float32)
 _TAIL_TE_Y = (
-    SPINNER_TIP_Y - np.array([15.270, 15.270, 15.270, 15.270, 15.270, 15.255, 15.220, 15.180], dtype=np.float32)
+    SPINNER_TIP_Y
+    - np.array([15.550, 15.550, 15.550, 15.550, 15.550, 15.550, 15.535, 15.510, 15.280, 15.240], dtype=np.float32)
 ).astype(np.float32)
 
-_FIN_Z = np.array([1.10, 1.48, 1.83, 2.08, 2.31, 2.55, 2.67, 2.79], dtype=np.float32)
+_FIN_Z = np.array([0.32, 0.54, 0.88, 1.10, 1.48, 1.83, 2.08, 2.31, 2.55, 2.67, 2.77], dtype=np.float32)
 _FIN_LE_Y = (
-    SPINNER_TIP_Y - np.array([13.43, 13.51, 13.59, 13.65, 13.70, 13.77, 13.86, 14.06], dtype=np.float32)
+    SPINNER_TIP_Y
+    - np.array([14.14, 13.75, 13.71, 13.72, 13.79, 13.87, 13.93, 13.98, 14.05, 14.14, 14.34], dtype=np.float32)
 ).astype(np.float32)
 _FIN_TE_Y = (
-    SPINNER_TIP_Y - np.array([15.23, 15.13, 15.13, 15.13, 15.13, 14.96, 14.76, 14.39], dtype=np.float32)
+    SPINNER_TIP_Y
+    - np.array([14.96, 15.38, 15.43, 15.43, 15.41, 15.41, 15.41, 15.41, 15.24, 15.04, 14.67], dtype=np.float32)
 ).astype(np.float32)
 
 
@@ -456,7 +460,7 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
     is_wing_ctrl = is_ctrl & (Y > -4.5)
     is_aileron = is_wing_ctrl & (absX > 5.85)
     is_flap = is_wing_ctrl & (absX <= 5.85)
-    is_rudder = is_ctrl & (Y <= -4.5) & (absX > 2.95) & (Z > 1.02)
+    is_rudder = is_ctrl & (Y <= -4.5) & (absX > 2.95) & (Z > 0.30)
     is_elevator = is_ctrl & (Y <= -4.5) & (~is_rudder)
     is_fin_all = is_fin | is_rudder
     is_wing_all = is_wing | is_wing_ctrl
@@ -497,7 +501,7 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
     fuse_up_w = smoothstep(-0.055, 0.055, Z - demarc_wave) * smoothstep(-0.48, -0.05, Nz)
     wing_up_w = smoothstep(-0.08, 0.18, Nz)
     tail_up_w = smoothstep(-0.08, 0.18, Nz)
-    nac_up_w = smoothstep(-0.26, 0.08, nac_dz) * smoothstep(-0.36, 0.08, Nz)
+    nac_up_w = smoothstep(-0.34, 0.02, nac_dz) * smoothstep(-0.36, 0.08, Nz)
     fair_up_w = smoothstep(-0.34, -0.14, Z) * smoothstep(-0.22, 0.12, Nz)
 
     upper_w = np.where(
@@ -532,9 +536,9 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
         # Port inboard wing / nacelle subtle Dark Green shoulder wrap
         [(-3.7, 2.1), (-2.2, 2.1), (-1.9, -1.1), (-3.5, -0.3)],
         # Aft fuselage & tailplane Dark Green disruptive band
-        [(2.4, -4.6), (3.5, -7.4), (3.5, -10.4), (0.6, -10.4), (-1.3, -6.2), (0.4, -4.2)],
+        [(2.4, -4.6), (3.5, -7.4), (3.5, -10.8), (0.6, -10.8), (-1.3, -6.2), (0.4, -4.2)],
         # Port tailplane outer Dark Green corner
-        [(-3.5, -7.2), (-1.7, -7.2), (-2.2, -10.2), (-3.5, -10.2)],
+        [(-3.5, -7.2), (-1.7, -7.2), (-2.2, -10.6), (-3.5, -10.6)],
     ]
     plan_dg_img = rasterize_polygons(plan_dg_polys, plan_u, plan_v, ppm=80, blur_m=0.055)
     # Slight organic airbrush edge perturbation
@@ -560,7 +564,7 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
         # Cockpit cheek & forward fuselage Dark Green patch
         [(0.4, 0.55), (2.0, 0.62), (3.0, 0.95), (3.6, 1.65), (2.4, 1.60), (1.4, 1.25), (0.4, 1.00)],
         # Twin oval vertical fins Dark Green diagonal swath (leaving leading tip Ocean Grey)
-        [(-7.75, 1.05), (-8.55, 1.05), (-9.60, 2.55), (-9.25, 2.85), (-8.05, 2.85), (-7.75, 2.05)],
+        [(-8.03, 0.25), (-8.83, 0.25), (-9.88, 2.55), (-9.53, 2.85), (-8.33, 2.85), (-8.03, 2.05)],
     ]
     side_dg_img = rasterize_polygons(side_dg_polys, side_u, side_v, ppm=90, blur_m=0.045)
     dg_side = sample_2d(
@@ -598,11 +602,11 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
     wing_x_bins = np.searchsorted(wing_x_stops, absX).astype(np.int32)
     wing_c_bins = np.searchsorted(np.array([0.22, 0.48, 0.74], dtype=np.float32), c_frac).astype(np.int32)
 
-    nac_y_stops = np.array([0.38, 1.05, 1.78, 2.58, 3.45], dtype=np.float32)
+    nac_y_stops = np.array([0.38, 1.05, 1.78, 2.58, 3.45, 4.35, 5.05], dtype=np.float32)
     nac_y_bins = np.searchsorted(nac_y_stops, nac_dy).astype(np.int32)
     nac_ang_bins = np.floor(((nac_ang + math.pi) / math.tau) * 6.0).astype(np.int32)
 
-    fin_z_stops = np.array([1.45, 1.92, 2.38], dtype=np.float32)
+    fin_z_stops = np.array([0.75, 1.35, 1.92, 2.38], dtype=np.float32)
     fin_z_bins = np.searchsorted(fin_z_stops, Z).astype(np.int32)
 
     side_sign = np.where(X >= 0.0, 1, 2)
@@ -692,25 +696,25 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
     fr_white = np.where(fuse_flank, smoothstep(0.411, 0.399, r_fuse_r), 0.0)
     fr_red = np.where(fuse_flank, smoothstep(0.206, 0.194, r_fuse_r), 0.0)
 
-    # --- B. Type C Upper- & Lower-Wing Roundels (|X| = 6.60, Y = -0.62) ---
+    # --- B. Type C Upper- & Lower-Wing Roundels (|X| = 6.60, Y = -0.68) ---
     wing_up_r = is_wing_all & (Nz > 0.38) & (absX > 5.5) & (absX < 7.7)
-    r_wing_u = np.hypot(absX - 6.60, Y - (-0.62))
+    r_wing_u = np.hypot(absX - 6.60, Y - (-0.68))
     wu_blue = np.where(wing_up_r, smoothstep(0.706, 0.694, r_wing_u), 0.0)
     wu_white = np.where(wing_up_r, smoothstep(0.496, 0.484, r_wing_u), 0.0)
     wu_red = np.where(wing_up_r, smoothstep(0.246, 0.234, r_wing_u), 0.0)
 
     wing_lo_r = is_wing_all & (Nz < -0.38) & (absX > 5.5) & (absX < 7.7)
-    r_wing_l = np.hypot(absX - 6.60, Y - (-0.62))
+    r_wing_l = np.hypot(absX - 6.60, Y - (-0.68))
     wl_blue = np.where(wing_lo_r, smoothstep(0.726, 0.714, r_wing_l), 0.0)
     wl_white = np.where(wing_lo_r, smoothstep(0.506, 0.494, r_wing_l), 0.0)
     wl_red = np.where(wing_lo_r, smoothstep(0.246, 0.234, r_wing_l), 0.0)
 
     # --- C. Type A Twin Oval Fin Flashes (Outer faces ONLY: red forward, white, blue aft) ---
     fin_outer = is_fin_all & ((X * Nx) > 0.35)
-    ff_v = smoothstep(1.41, 1.43, Z) * smoothstep(2.53, 2.51, Z)
-    ff_red = np.where(fin_outer, smoothstep(-8.926, -8.914, Y) * smoothstep(-8.654, -8.666, Y) * ff_v, 0.0)
-    ff_white = np.where(fin_outer, smoothstep(-9.176, -9.164, Y) * smoothstep(-8.910, -8.922, Y) * ff_v, 0.0)
-    ff_blue = np.where(fin_outer, smoothstep(-9.426, -9.414, Y) * smoothstep(-9.160, -9.172, Y) * ff_v, 0.0)
+    ff_v = smoothstep(1.37, 1.39, Z) * smoothstep(2.51, 2.49, Z)
+    ff_red = np.where(fin_outer, smoothstep(-9.206, -9.194, Y) * smoothstep(-8.934, -8.946, Y) * ff_v, 0.0)
+    ff_white = np.where(fin_outer, smoothstep(-9.456, -9.444, Y) * smoothstep(-9.190, -9.202, Y) * ff_v, 0.0)
+    ff_blue = np.where(fin_outer, smoothstep(-9.706, -9.694, Y) * smoothstep(-9.440, -9.452, Y) * ff_v, 0.0)
 
     # --- D. No. 320 (Dutch) Squadron Inverted Orange Triangle Below Both Cockpit Sides ---
     tri_zone = is_fuse & (absX > 0.45) & (np.abs(Nx) > 0.45) & (Y > 2.05) & (Y < 2.65) & (Z > 0.66) & (Z < 1.06)
@@ -793,13 +797,13 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
     ns_text = "NO STEP"
     ns_u_r = (3.85, 5.55)
     ns_u_l = (-5.55, -3.85)
-    ns_v = (-2.25, -1.15)
+    ns_v = (-2.45, -1.25)
     ns_img_r = rasterize_raf_string(
-        ns_text, [4.22 + i * 0.115 for i in range(len(ns_text))], -1.68,
+        ns_text, [4.22 + i * 0.115 for i in range(len(ns_text))], -1.84,
         0.13, 0.082, 0.020, ns_u_r, ns_v, ppm=240, mirror_u=False,
     )
     ns_img_l = rasterize_raf_string(
-        ns_text, [-4.91 + i * 0.115 for i in range(len(ns_text))], -1.68,
+        ns_text, [-4.91 + i * 0.115 for i in range(len(ns_text))], -1.84,
         0.13, 0.082, 0.020, ns_u_l, ns_v, ppm=240, mirror_u=False,
     )
     ns_red_r = np.where(is_wing_all & (Nz > 0.45) & (X > 3.90) & (X < 5.50), sample_2d(ns_img_r, X, Y, ns_u_r, ns_v), 0.0)
@@ -903,7 +907,7 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
         add_groove(np.abs(nac_dy - float(ny_st)), is_nacelle, 0.0038, 0.56, 0.38, edge_wear=ew)
     for n_ang in (-2.2, -1.1, 0.0, 1.1, 2.2):
         ang_d = np.abs(((nac_ang - n_ang + math.pi) % math.tau) - math.pi) * 0.68
-        add_groove(ang_d, is_nacelle & (nac_dy > 0.12) & (nac_dy < 3.8), 0.0034, 0.42, 0.28, edge_wear=0.34)
+        add_groove(ang_d, is_nacelle & (nac_dy > 0.12) & (nac_dy < 4.9), 0.0034, 0.42, 0.28, edge_wear=0.34)
 
     dzus_ang_mod = np.abs(((nac_ang * 0.68 + 0.054) % 0.108) - 0.054)
     dzus_d = np.minimum(
@@ -924,8 +928,8 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
         add_groove(np.abs(Z - float(fz)), is_fin_all, 0.0034, 0.38, 0.24)
     add_groove(np.abs(fc_frac - 0.40) * f_chord, is_fin, 0.0034, 0.40, 0.26)
     rt_d = np.minimum(
-        np.minimum(np.abs(Z - 1.50), np.abs(Z - 2.25)) + np.where(Y < -9.28, 0.0, 1.0),
-        np.abs(Y - (-9.34)) + np.where((Z >= 1.50) & (Z <= 2.25), 0.0, 1.0),
+        np.minimum(np.abs(Z - 1.50), np.abs(Z - 2.25)) + np.where(Y < -9.56, 0.0, 1.0),
+        np.abs(Y - (-9.62)) + np.where((Z >= 1.50) & (Z <= 2.25), 0.0, 1.0),
     )
     add_groove(rt_d, is_rudder, 0.0035, 0.46, 0.32)
 
@@ -1079,7 +1083,7 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
 
     # --- B. Wright R-2600-29 Radial Oil & Hydraulic Seepage Streaks ---
     oil_streaks = smoothstep(0.47, 0.74, 0.58 * n_stream + 0.42 * n_stream_fine)
-    oil_nac = np.where(is_nacelle & (nac_dy > 0.85) & (nac_dy < 4.3), oil_streaks * np.where(Nz < -0.05, 0.64, 0.32), 0.0)
+    oil_nac = np.where(is_nacelle & (nac_dy > 0.85) & (nac_dy < 5.2), oil_streaks * np.where(Nz < -0.05, 0.64, 0.32), 0.0)
     oil_wing_aft = np.where(
         is_wing_all & (np.abs(dx_ctr) < 1.05) & (Y < NACELLE_FRONT_Y - 0.95),
         oil_streaks * np.where(Nz < -0.20, 0.50, 0.25),
