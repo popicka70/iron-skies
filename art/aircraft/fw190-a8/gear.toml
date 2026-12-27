@@ -1,6 +1,16 @@
 base = "e5be7c6d94b099e7b594ccf6848c351b003881c56b0e234eaa0d7a1ab9f0a99b"
 base_size = 19466145
 
+# Fin top ended in a flat rectangular block standing above a 28 mm drop behind the hinge; one continuous rounded top now (like the Fw 190 D-9).
+[[tip]]
+name = "fin and rudder"
+centre = { ExteriorStatic = [-4.577, 1.15], Rudder = [-4.535, 1.15] }
+cove = [-4.585, -4.51]
+outline = [
+  [-3.955, 1.115], [-4.000, 1.180], [-4.055, 1.255], [-4.115, 1.330], [-4.185, 1.398], [-4.265, 1.448], [-4.355, 1.478], [-4.455, 1.494],
+  [-4.555, 1.496], [-4.650, 1.484], [-4.735, 1.454], [-4.805, 1.404], [-4.860, 1.335], [-4.900, 1.255], [-4.928, 1.175], [-4.945, 1.105],
+]
+
 # The base model has no skin at the root of the port wing (x -0.42..-0.71, whole chord): take the starboard root.
 [[twin]]
 objects = ["ExteriorStatic"]
