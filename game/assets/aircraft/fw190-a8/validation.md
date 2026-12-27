@@ -187,3 +187,7 @@ Verified by `FleetEnvelopeTests` (`240 Hz`, ISA calm air, clean config unless no
 | Roll rate (`1,000 m`, `300/450/600/700 km/h` IAS) | `62.9 / 98.4 / 115.3 / 115.6 °/s` (`700 km/h` = `115.6 °/s`) | Dynamic-pressure stiffening + class envelope |
 | Stall & spin (`3,000 m`) | Buffet margin `1.4°` (`13.6°` vs `15.0°` stall), `1G/3G` pre-stall `|p| = 5.6/4.5 °/s`, spin `max|r| = 67.6 °/s`, recovery loss `231.5 m` | Pre-stall buffet `1°–3°`, smooth break, loss `<= 300 m` |
 | Landing, trim & flat takeoff | `3 m/s` rebound `0.342 m`, rollout `Δhdg = 1.01°`, flap+gear `maxUpVz = 2.84 m/s`, takeoff `906 m` (`tick 6308`, hash `B96C72ACA8A498A6`) | Rebound `< 0.50 m`, `Δhdg < 5.0°`, `maxUpVz <= 3.0 m/s` |
+
+## Fin & Rudder Tip Pass (2026-12-27)
+
+- Added `[[tip]]` in `art/aircraft/fw190-a8/gear.toml` to replace the flat-cut fin block and 28 mm drop behind the hinge with one continuous rounded outline (`validate_aircraft.py` OK: `63,894` tris LOD0, 0 missing nodes/warnings/failures; `check_fin_tip.py`: `28.0 / 27.4 / 26.3 mm` -> `2.4 / 2.4 / 0.8 mm` across LOD0/1/2; textures unchanged; takeoff golden `893 m`, tick `6117`, hash `73E7EA730A87CB96` OK).
