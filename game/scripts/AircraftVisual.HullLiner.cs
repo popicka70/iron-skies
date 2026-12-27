@@ -7,9 +7,13 @@ namespace IronSkies.Game;
 public sealed partial class AircraftVisual : Node3D
 {
     private const string HullLinerShaderPath = "res://assets/shaders/cockpit_hull_liner.gdshader";
+    private const string HullInsideShaderPath = "res://assets/shaders/exterior_hull_inside.gdshader";
+    private static readonly StringName HullInsideFirstPerson = "first_person";
 
-    /// <summary>A/B switch (<c>--no-hull-liner</c>): the old cockpit view without centre section and liner.</summary>
-    internal static bool HullLinerDisabledForDiagnostics;
+    /// <summary>A/B switch (<c>--no-hull-liner</c>): the old cockpit view without centre section and liner,
+    /// and the outside view, also in the gallery, without the inside of the skin.</summary>
+    internal static bool HullLinerDisabledForDiagnostics =
+        Array.IndexOf(OS.GetCmdlineUserArgs(), "--no-hull-liner") >= 0;
 
     /// <summary>Must match the array size in the shader.</summary>
     private const int GlazingSillSamples = 48;
@@ -18,8 +22,45 @@ public sealed partial class AircraftVisual : Node3D
     private const float BallRadiusM = 0.53f;
 
     private static Shader? s_hullLinerShader;
+    private static ShaderMaterial? s_hullInsideMaterial;
+    private bool _hullInsideHidden;
     private (float Start, float End, float[] Sill)? _glazingSill;
     private List<(MeshInstance3D Hull, MeshInstance3D Liner)>? _hullLiners;
+
+    /// <summary>
+    /// Draws the inside of the skin in the outside view, as a second pass of the airframe material. The
+    /// damaged material (airframe_damaged.gdshader) replaces that material and draws its own inside.
+    /// </summary>
+    private static void AddHullInside(BaseMaterial3D airframe)
+    {
+        if (HullLinerDisabledForDiagnostics)
+        {
+            return;
+        }
+        s_hullInsideMaterial ??= new ShaderMaterial
+        {
+            Shader = GD.Load<Shader>(HullInsideShaderPath),
+            ResourceName = "exterior_hull_inside",
+        };
+        airframe.NextPass = s_hullInsideMaterial;
+    }
+
+    /// <summary>The material is shared by all aircraft of the type, so the own aircraft is set per mesh.</summary>
+    private void HideHullInside(bool hidden)
+    {
+        if (_hullInsideHidden == hidden || _model is null)
+        {
+            return;
+        }
+        _hullInsideHidden = hidden;
+        foreach (Node node in _model.FindChildren("*", "MeshInstance3D", true, false))
+        {
+            if (node is MeshInstance3D mesh)
+            {
+                mesh.SetInstanceShaderParameter(HullInsideFirstPerson, hidden);
+            }
+        }
+    }
 
     /// <summary>
     /// The exterior skin is single-sided, so from the pilot's seat its inside is invisible and any
@@ -31,6 +72,7 @@ public sealed partial class AircraftVisual : Node3D
     /// </summary>
     private void SetHullLiner(bool active, Node3D? ballStation = null)
     {
+        HideHullInside(_cockpitView || _crewStationFirstPersonActive);
         active &= !HullLinerDisabledForDiagnostics;
         if (active && _hullLiners is null)
         {
