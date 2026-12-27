@@ -327,6 +327,15 @@ error = 'geometry != shipped GLB|rebuild the cockpit first|Unable to open file:.
 user = 'wrong (icon|binary)|not seeing the .{0,40}(menu|change)|basic aircraft'
 
 [[lesson]]
+id = "result-read-too-early"
+title = "A result is opened in the same message as the command that makes it, so a stopped or failed run shows the old one"
+stage = "tool"
+since = 2026-12-28
+fix = "start and wait in one command, results in the next message; jobs.py wait prints when the run took place"
+[lesson.detect]
+error = 'File does not exist\. Note: your current working directory'
+
+[[lesson]]
 id = "system-python-missing-module"
 title = "Scripts that import a Python module not on this host or hide ~/.local with -I/-s"
 stage = "guard"
@@ -376,8 +385,8 @@ error = 'nvidia-smi: command not found'
 id = "permission-stall"
 title = "Work stops because the authority to merge or push was not clear"
 stage = "doc"
-since = 2026-12-26
-fix = "standing authority in AGENTS.md: merge own pull requests when the gate is green"
+since = 2026-12-27
+fix = "AGENTS.md: standing authority for a green gate, and the merge as its own command with the commit id written out"
 [lesson.detect]
 error = 'Permission for this action was denied by the Claude Code auto mode'
 

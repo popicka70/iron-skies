@@ -267,6 +267,7 @@ state of every region; tick the boxes there.
 Always run the real game, not the headless build, and wait for streaming:
 
 ```bash
+export XDG_DATA_HOME="$PWD/build/gates/xdg"   # never the settings of the owner
 godot --path game scenes/Main.tscn -- --air-start --spawn-east E --spawn-north N \
   --altitude A --chase-distance D --chase-pitch P --chase-yaw Y --no-hud \
   --screenshot /path/out.png --screenshot-delay 3
@@ -304,6 +305,7 @@ the intended street-level load. Generate deterministic paths from the built bund
 fly them kinematically, then check the structure budgets:
 
 ```bash
+export XDG_DATA_HOME="$PWD/build/gates/xdg"   # never the settings of the owner
 python3 tools/structures_flight_paths.py --theatre <id> > paths.json
 timeout 600 godot --headless --path game scenes/Main.tscn \
   -- --structures-test paths.json > structures.log 2>&1
@@ -444,7 +446,7 @@ Remove every debug change before committing (`grep -n DEBUG game/scripts`).
    ```bash
    free -g
    blender -b --threads 4 --python-exit-code 1 --python tools/blender/landmarks/build_<id>.py
-   godot --headless --path game --import
+   XDG_DATA_HOME="$PWD/build/gates/xdg" godot --headless --path game --import
    python3 tools/blender/landmarks/check_fit.py \
      game/assets/terrain/<region>/structures/landmarks.json game/assets/landmarks
    ```
