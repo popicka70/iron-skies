@@ -23,8 +23,9 @@ from cockpit_geometry.checks import (  # noqa: E402
     game_eye_to_blender,
 )
 from cockpit_geometry.crops import crop_box  # noqa: E402
+from cockpit_geometry.fleet_audit import audit_configs  # noqa: E402
 from cockpit_geometry.mesh import Mesh, TriangleBVH, authored_parts, connected_islands  # noqa: E402
-from cockpit_geometry.see_through import measure  # noqa: E402
+from cockpit_geometry.see_through import EXTENDED_HEADS, HEADS, measure  # noqa: E402
 from cockpit_geometry.sight_view import measure as measure_sight  # noqa: E402
 
 
@@ -81,6 +82,52 @@ class SeeThroughTests(unittest.TestCase):
         self.assertNotIn("area_deg2", self.area(panes=False))
         wrong = {**self.CONFIG, "see_through": {"deck_objects": ["Renamed deck"]}}
         self.assertNotIn("area_deg2", self.area(config=wrong))
+
+    def test_extended_forward_up_head_catches_slit_invisible_from_seat(self):
+        # A slit in the forward floor at y in [0.85, 1.05], z=-1 is shielded from the nominal eye
+        # (0, 0, 0) and (+/-0.10, 0, 0) by a panel top at y=0.45, z=-0.40 (rays grazing the top hit
+        # z=-1 at y=1.125, past the slit). Leaning forward and up to (0, 0.14, 0.08) steepens the
+        # grazing ray so it hits z=-1 at y=0.838, exposing the slit into open air beneath the hull.
+        floor_aft = quad("FloorAft", [(-3, -3, -1), (3, -3, -1), (3, 0.85, -1), (-3, 0.85, -1)])
+        floor_fwd = quad("FloorFwd", [(-3, 1.05, -1), (3, 1.05, -1), (3, 3.0, -1), (-3, 3.0, -1)])
+        firewall = quad("Firewall", [(-3, 2.1, -1), (3, 2.1, -1), (3, 2.1, -0.2), (-3, 2.1, -0.2)])
+        panel = quad("Panel", [(-3, 0.45, -1), (3, 0.45, -1), (3, 0.45, -0.40), (-3, 0.45, -0.40)])
+        glass = quad("HoodPane", [(-9, 2.1, -0.2), (9, 2.1, -0.2), (9, 2.1, 5), (-9, 2.1, 5)], "Glass")
+        hull = quad("FuselageFront", [(-9, 4, -0.5), (9, 4, -0.5), (9, 4, 9), (-9, 4, 9)])
+        solids = [floor_aft, floor_fwd, firewall, panel]
+        cfg = {"pilot": {"eye_m": [0, 0, 0]}, "see_through": {"deck_objects": []}}
+        res = measure([*solids, glass], [hull], solids,
+                      cfg, TriangleBVH, step_deg=2.0, yaw_deg=10.0, pitch_deg=(-70.0, 0.0))
+        self.assertEqual(res["baseline_area_deg2"], 0.0, res)
+        self.assertEqual(res["area_deg2"], 0.0, "extended heads must remain report-only by default")
+        self.assertGreater(res["extended_area_deg2"], 0.0, res)
+        self.assertEqual(res["all_heads_area_deg2"], res["extended_area_deg2"])
+        self.assertEqual(len(res["extended_views"]), len(EXTENDED_HEADS))
+        # When require_extended_heads is enabled, area_deg2 reflects the extended heads too.
+        cfg_req = {"pilot": {"eye_m": [0, 0, 0]},
+                   "see_through": {"deck_objects": [], "require_extended_heads": True}}
+        res_req = measure([*solids, glass], [hull], solids,
+                          cfg_req, TriangleBVH, step_deg=2.0, yaw_deg=10.0, pitch_deg=(-70.0, 0.0))
+        self.assertEqual(res_req["area_deg2"], res_req["extended_area_deg2"])
+        self.assertGreater(res_req["area_deg2"], 0.0)
+
+    def test_extended_head_offset_clamps_inside_low_canopy_roof(self):
+        # Low canopy roof at z=0.05: requesting +0.08 m upward must clamp to z=0.03 (20 mm margin)
+        # instead of poking outside the roof and reporting fake holes.
+        floor = quad("Floor", [(-3, -3, -1), (3, -3, -1), (3, 3, -1), (-3, 3, -1)])
+        wall_l = quad("WallL", [(-2, -3, -1), (-2, 3, -1), (-2, 3, 0.05), (-2, -3, 0.05)])
+        wall_r = quad("WallR", [(2, -3, -1), (2, 3, -1), (2, 3, 0.05), (2, -3, 0.05)])
+        roof = quad("HoodPane", [(-3, -3, 0.05), (3, -3, 0.05), (3, 3, 0.05), (-3, 3, 0.05)], "Glass")
+        front = quad("ArmourPane", [(-3, 2, -1), (3, 2, -1), (3, 2, 0.05), (-3, 2, 0.05)], "Glass")
+        hull = quad("FuselageFront", [(-9, 4, -9), (9, 4, -9), (9, 4, 9), (-9, 4, 9)])
+        cfg = {"pilot": {"eye_m": [0, 0, 0]},
+               "see_through": {"deck_objects": [], "extended_heads": [[0.0, 0.0, 0.08]]}}
+        res = measure([floor, wall_l, wall_r, roof, front], [hull], [floor, wall_l, wall_r],
+                      cfg, TriangleBVH, step_deg=5.0, yaw_deg=30.0, pitch_deg=(-60.0, 0.0))
+        view = res["extended_views"][0]
+        self.assertTrue(view["clamped"])
+        self.assertAlmostEqual(view["head_m"][2], 0.03, places=3)
+        self.assertEqual(view["area_deg2"], 0.0)
 
 
 class SightViewTests(unittest.TestCase):
@@ -379,6 +426,54 @@ class HardenedWave0ChecksTests(unittest.TestCase):
         self.assertFalse(check_glazing([hood, quarter], canopy, cfg_missing, raw_cockpit=[hood, quarter])["pass"])
         self.assertTrue(check_glazing([hood, quarter], canopy, cfg_present, raw_cockpit=[hood, quarter])["pass"])
 
+    def test_joined_glass_subparts_cannot_be_silently_skipped(self):
+        # Regression: a raw HoodPane or QuarterPanes mesh joined from multiple authored parts
+        # must fail glazing_fit if any authored sub-part is not matched by [glazing].objects,
+        # even when the outer raw node name itself matches (e.g. "QuarterPanes" without "*").
+        canopy = [quad("Canopy", [(-1, 0, 0), (1, 0, 0), (1, 1, 0), (-1, 1, 0)])]
+        verts = np.array([
+            (-1, 0, .002), (0, 0, .002), (0, 1, .002), (-1, 1, .002),
+            (0, 0, .025), (1, 0, .025), (1, 1, .025), (0, 1, .025),
+        ], dtype=float)
+        tris = np.array([(0, 1, 2), (0, 2, 3), (4, 5, 6), (4, 6, 7)], dtype=int)
+        pids = np.array([1, 1, 1, 1, 2, 2, 2, 2], dtype=int)
+        raw_quarter = Mesh("QuarterPanes", verts, tris, ("Glass",), np.zeros(4, dtype=int), vertex_part_ids=pids)
+        raw_hood = Mesh("HoodPane", verts, tris, ("Glass",), np.zeros(4, dtype=int),
+                        vertex_part_ids=np.array([3, 3, 3, 3, 4, 4, 4, 4], dtype=int))
+        registry = {1: "QuarterPanes", 2: "QuarterPanes.001", 3: "HoodPane", 4: "HoodPaneR"}
+        parts = authored_parts([raw_quarter, raw_hood], registry)
+
+        # Without wildcards, raw node names match "QuarterPanes"/"HoodPane" but sub-parts .001 and HoodPaneR do not.
+        cfg_exact = {"glazing": {"objects": ["QuarterPanes", "HoodPane"]}}
+        rep_exact = check_glazing(parts, canopy, cfg_exact, raw_cockpit=[raw_quarter, raw_hood], part_registry=registry)
+        self.assertFalse(rep_exact["pass"])
+        skipped_names = {item["name"] for item in rep_exact["details"]["skipped_objects"]}
+        self.assertEqual(skipped_names, {"QuarterPanes.001", "HoodPaneR"})
+        # The skipped sub-parts are also measured so defects are immediately visible.
+        for item in rep_exact["details"]["skipped_objects"]:
+            self.assertAlmostEqual(item["max_mm"], 25.0, delta=0.5)
+
+        # Distinct pre-join names inside HoodPane (e.g. Fw 190 "Blown hood glazing", Mosquito "Canopy glazing pane")
+        # are also caught when only "HoodPane*" is configured.
+        reg_named = {3: "Blown hood glazing", 4: "Windscreen glazing"}
+        parts_named = authored_parts([raw_hood], reg_named)
+        cfg_wild = {"glazing": {"objects": ["HoodPane*"]}}
+        rep_named = check_glazing(parts_named, canopy, cfg_wild, raw_cockpit=[raw_hood], part_registry=reg_named)
+        self.assertFalse(rep_named["pass"])
+        self.assertEqual({i["name"] for i in rep_named["details"]["skipped_objects"]},
+                         {"Blown hood glazing", "Windscreen glazing"})
+
+        # Once all sub-parts are matched (and fit within threshold), glazing_fit passes with 0 skipped.
+        good_verts = verts.copy()
+        good_verts[4:, 2] = 0.002
+        raw_good = Mesh("HoodPane", good_verts, tris, ("Glass",), np.zeros(4, dtype=int),
+                        vertex_part_ids=np.array([3, 3, 3, 3, 4, 4, 4, 4], dtype=int))
+        parts_good = authored_parts([raw_good], reg_named)
+        cfg_ok = {"glazing": {"objects": ["HoodPane*", "Blown hood glazing*", "Windscreen glazing*"]}}
+        rep_ok = check_glazing(parts_good, canopy, cfg_ok, raw_cockpit=[raw_good], part_registry=reg_named)
+        self.assertTrue(rep_ok["pass"], rep_ok["failures"])
+        self.assertEqual(rep_ok["details"]["skipped_objects"], [])
+
     def test_bezel_overlap_catches_intersecting_dials_and_skips_concentric(self):
         def ring(name, cx, cz, r):
             angles = np.linspace(0, 2 * np.pi, 16, endpoint=False)
@@ -478,6 +573,18 @@ class BarEndTests(unittest.TestCase):
         self.assertEqual(self.problems(bar, self.braces()[0])["problems"], 1)
         self.assertEqual(self.problems(bar, *self.braces(low=.4))["problems"], 2)
 
+    def test_details_and_shadows_are_excluded_from_wildcard_bars(self):
+        bar = self.rod("Inner Bow", (-.995, 0, .3), (.995, 0, .3))
+        rivet = box("Inner Bow rivet", (0.2, 0, 0.5), (.006, .006, .006))
+        shadow = box("Inner Bow shadow", (0.4, 0, 0.5), (.05, .05, .05))
+        cfg = {
+            "bar_ends": {"bars": ["Inner *"]},
+            "floating": {"detail_objects": ["*rivet*"]},
+        }
+        result = measure_bars([self.bow(), bar, rivet, shadow], cfg, TriangleBVH)
+        self.assertEqual(result["bars"], 1, result)
+        self.assertEqual(result["problems"], 0, result)
+
 
 class LayoutTests(unittest.TestCase):
     """A panel 0.6 m wide that belongs 1.37 m ahead of the origin."""
@@ -506,6 +613,18 @@ class LayoutTests(unittest.TestCase):
                      {"name": "a", "objects": ["Panel"]}):
             with self.assertRaises(ValueError):
                 measure_layout([], {**self.CONFIG, "layout": {"item": [item]}})
+
+
+class FleetConfigCoverageTests(unittest.TestCase):
+    def test_all_shipped_cockpit_configs_cover_glazing_see_through_and_bar_ends(self):
+        report = audit_configs()
+        self.assertGreaterEqual(report["aircraft_count"], 47)
+        self.assertEqual(report["errors"], [], "\n".join(report["errors"]))
+        self.assertTrue(report["pass"])
+        # At least the three Bf 109s must remain strictly gated on [bar_ends].
+        by_id = {entry["aircraft"]: entry for entry in report["entries"]}
+        for bf109 in ("bf109-f2", "bf109-g6", "bf109-k4"):
+            self.assertTrue(by_id[bf109]["bar_ends_gated"], bf109)
 
 
 if __name__ == "__main__":

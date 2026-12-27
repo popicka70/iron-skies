@@ -152,7 +152,7 @@ def fairing_grid(skin_x, sign: float, n: int = 8, m: int = 10) -> np.ndarray:
     return grid
 
 
-RAIL_ENDS = (np.array([[0.362, 0.915, 0.343]]), np.array([[0.214, 1.279, 0.479], [0.196, 1.272, 0.492]]))  # in the foot of the bow, in the front post
+RAIL_ENDS = (np.array([[0.355, 0.915, 0.343]]), np.array([[0.214, 1.279, 0.479], [0.196, 1.272, 0.492]]))  # tucked inside foot of bow, into front post
 
 
 def pane_rail(opening: np.ndarray, steps: int = 22, sides: int = 8, radius=(0.013, 0.010)) -> list[np.ndarray]:
@@ -171,10 +171,12 @@ def pane_rail(opening: np.ndarray, steps: int = 22, sides: int = 8, radius=(0.01
     tangent /= np.linalg.norm(tangent, axis=1, keepdims=True)
     a = np.linspace(0.0, 2 * np.pi, sides, endpoint=False)
     rings = []
-    for c, d in zip(path, tangent):
+    for i, (c, d) in enumerate(zip(path, tangent)):
         u = np.cross(d, [1.0, 0.0, 0.0])
         u /= np.linalg.norm(u)
-        rings.append(c + np.outer(np.cos(a) * radius[1], u) + np.outer(np.sin(a) * radius[0], np.cross(d, u)))
+        # Taper the bow-foot entry so the cap and first rings stay tucked inside the bow with zero grazing splinters.
+        taper = 0.55 + 0.45 * float(ease(np.array(i / 3.0)))
+        rings.append(c + np.outer(np.cos(a) * radius[1] * taper, u) + np.outer(np.sin(a) * radius[0] * taper, np.cross(d, u)))
     return rings
 
 
@@ -262,12 +264,13 @@ def drop_parts(obj, unwanted) -> int:
 
 
 def old_part(material: str, low: np.ndarray, high: np.ndarray) -> bool:
-    """Exhausts, round mast and exit flap of ``build_p51d.py`` (this file has better ones), and a strip in the inlet that no aircraft has."""
+    """Exhausts, round mast, exit flap, undersized radiator box and inlet strip of ``build_p51d.py`` (this file has better ones)."""
     exhaust = material in ("dark", "hot_steel", "exhaust_bore") and low[1] > 2.35 and high[1] < 3.70 and low[2] > -0.05
     mast = material == "dark" and high[2] > 0.85 and high[1] < -0.95
     outlet = material in ("exhaust_bore", "airframe") and low[1] > -1.90 and high[1] < -1.45 and high[2] < -0.75
     splitter = material == "metal_strut" and low[1] > 0.30 and high[1] < 0.75 and high[2] < -0.90
-    return bool(exhaust or mast or outlet or splitter)
+    radiator = material == "exhaust_bore" and low[1] > 0.30 and high[1] < 0.56 and high[2] < -0.90
+    return bool(exhaust or mast or outlet or splitter or radiator)
 
 
 class Skin:
@@ -386,7 +389,8 @@ def add_metal(mats: dict) -> None:
                 f.flip()
     mast = part("mast", mast_rings(), mats["dark"], cap=(False, True), sharp=60.0)
     outward(mast)
-    join_to(hardware, [*parts, mast])
+    rad = radiator_core(objects["FuselageCenter"], mats)
+    join_to(hardware, [*parts, mast, rad])
     rudder = objects["Rudder"]
     rx = Skin(rudder).side(1.0)
     rod = [(rx(y, z) + out, y, z) for y, z, out in ((-4.66, 0.602, -0.004), (-4.74, 0.600, 0.010), (-4.84, 0.597, 0.017), (-4.915, 0.594, 0.017))]
@@ -492,3 +496,395 @@ def shutter(skin: Skin, mats: dict) -> list:
     if dark[1].data.polygons[0].normal.z > 0:
         dark[1].data.flip_normals()
     return [tray, *walls, *dark]
+
+
+def radiator_core(cowl, mats: dict):
+    """Dark radiator matrix contoured to the inner scoop duct walls at y=0.39..0.32 so zero side/top gaps show."""
+    from mathutils import Vector
+
+    skin = Skin(cowl)
+    centre = Vector((0.0, 0.39, -1.075))
+    angles = np.linspace(0.0, 2.0 * np.pi, 20, endpoint=False)
+    front, rear = [], []
+    for a in angles:
+        direction = Vector((np.cos(a), 0.0, np.sin(a)))
+        hit = skin.hit(centre, direction)[0]
+        if hit is not None:
+            vec = hit - centre
+            dist = max(vec.length - 0.0015, 0.05)
+            p_f = centre + direction * dist
+        else:
+            p_f = centre + Vector((0.40 * np.cos(a), 0.0, 0.12 * np.sin(a)))
+        front.append((p_f.x, 0.39, p_f.z))
+        # Slightly narrower rear ring at y=0.32 stays safely inside the tapering scoop walls.
+        p_r = centre + (Vector((p_f.x, 0.39, p_f.z)) - centre) * 0.96
+        rear.append((p_r.x, 0.32, p_r.z))
+    core = part("radiator core", [rear, front], mats["exhaust_bore"], cap=(True, True), sharp=45.0)
+    outward(core)
+    return core
+
+
+# --- real moving ElevatorL / ElevatorR (spec 0141 Remaining work) ------------------------------------
+
+ELEVATOR_HINGE_Y = -4.000      # NAA 109-00-109 3-view: straight 65%-chord hinge across horizontal tailplane
+ELEVATOR_X_ROOT = 0.172        # clear of TailFillets (|x| <= 0.168) and FuselageRear (|x| <= 0.159)
+ELEVATOR_GAP = 0.008           # hinge gap between stabilizer cove edge and elevator hinge line
+ELEVATOR_END_GAP = 0.006       # inboard clearance between elevator root rib and stabilizer root
+# FleetExteriorKinematicsModel.ProfileP51d.ElevatorLeft = H(0.9996f, -0.0221f, 0.0163f) in Godot frame;
+# converted to Blender (x, -z, y) so rest-pose node rotation aligns the runtime hinge onto the exact world axis.
+ELEVATOR_RUNTIME_AXIS_L = (0.9996, -0.0163, -0.0221)
+
+
+def _extract_bmesh_faces(src_bm, faces, src_uv, src_cn):
+    """Copy *faces* from *src_bm* into a new BMesh preserving UVs and custom corner normals."""
+    import bmesh
+
+    out = bmesh.new()
+    uv_out = out.loops.layers.uv.new("UVMap")
+    cn_out = out.loops.layers.float_vector.new("cn")
+    vmap = {}
+    for f in faces:
+        verts = []
+        for v in f.verts:
+            if v not in vmap:
+                vmap[v] = out.verts.new(v.co)
+            verts.append(vmap[v])
+        try:
+            nf = out.faces.new(verts)
+        except ValueError:
+            continue
+        nf.smooth = f.smooth
+        for lp_s, lp_d in zip(f.loops, nf.loops):
+            lp_d[uv_out].uv = lp_s[src_uv].uv
+            lp_d[cn_out] = lp_s[src_cn]
+    return out
+
+
+def _paint_bmesh_faces(bm, faces, skin: Skin, uv_layer, cn_layer) -> None:
+    """Assign UVs from adjacent tailplane skin and flat normals to newly created nose/cove/cap faces."""
+    from mathutils import Vector
+
+    bm.normal_update()
+    for f in faces:
+        f.normal_update()
+        c = f.calc_center_median()
+        up_ray = f.normal.z >= 0.0
+        start = Vector((c.x, max(c.y, -4.40), 1.0 if up_ray else -1.0))
+        way = Vector((0.0, 0.0, -1.0 if up_ray else 1.0))
+        hit = skin.hit(start, way)
+        if hit[0] is None:
+            start = Vector((c.x * 0.96, ELEVATOR_HINGE_Y + 0.03, 1.0 if up_ray else -1.0))
+            hit = skin.hit(start, way)
+        if hit[0] is not None:
+            corners = [lp.vert.co for lp in f.loops]
+            places = skin.paint(corners, start, way, (0, 1))
+            for lp, place in zip(f.loops, places):
+                lp[uv_layer].uv = place
+        for lp in f.loops:
+            lp[cn_layer] = f.normal.copy()
+
+
+def split_elevators(mats: dict) -> None:
+    """Split real full-span ElevatorL/R from the tailplane in ExteriorStatic, keeping the trim tabs intact.
+
+    Runs after ``bake_shadows`` so newly created rounded D-noses and closed stabilizer coves sample clean
+    albedo/AO UVs from the adjacent tailplane skin without altering the baked atlas or silhouette.
+    """
+    import bmesh
+    import bpy
+    from mathutils import Matrix, Vector
+
+    objects = bpy.data.objects
+    es = objects["ExteriorStatic"]
+    tail_skin = Skin(es)
+
+    def z_bounds(x: float, y: float):
+        hu = tail_skin.hit(Vector((x, y, 1.0)), Vector((0.0, 0.0, -1.0)))[0]
+        hl = tail_skin.hit(Vector((x, y, -1.0)), Vector((0.0, 0.0, 1.0)))[0]
+        if hu is None or hl is None or hu.z - hl.z < 0.004 or hu.z > 0.30 or hl.z < -0.10:
+            return None
+        return hu.z, hl.z
+
+    # Fit straight hinge z-line and find outboard tip limit per side before cutting ExteriorStatic.
+    side_info = {}
+    for side, name in ((-1.0, "ElevatorL"), (1.0, "ElevatorR")):
+        x_tip = 1.90
+        for ax in np.arange(1.90, 2.00, 0.002):
+            if z_bounds(side * ax, ELEVATOR_HINGE_Y) is not None:
+                x_tip = float(ax)
+        xs_fit, zs_fit = [], []
+        for ax in np.linspace(0.22, 1.85, 25):
+            zb = z_bounds(side * ax, ELEVATOR_HINGE_Y)
+            if zb is not None:
+                xs_fit.append(float(ax))
+                zs_fit.append(0.5 * (zb[0] + zb[1]))
+        bz, az = np.polyfit(xs_fit, zs_fit, 1)
+        ax_in = ELEVATOR_X_ROOT + ELEVATOR_END_GAP
+        ax_mid = 0.5 * (ax_in + x_tip)
+        pivot = Vector((side * ax_mid, ELEVATOR_HINGE_Y, float(az + bz * ax_mid)))
+        world_axis = Vector((1.0, 0.0, float(side * bz))).normalized()
+        rt_ax = Vector(
+            ELEVATOR_RUNTIME_AXIS_L if side < 0
+            else (ELEVATOR_RUNTIME_AXIS_L[0], -ELEVATOR_RUNTIME_AXIS_L[1], -ELEVATOR_RUNTIME_AXIS_L[2])
+        ).normalized()
+        q_rest = rt_ax.rotation_difference(world_axis)
+        side_info[side] = (name, x_tip, float(az), float(bz), pivot, world_axis, q_rest)
+
+    # Cut ExteriorStatic in world space while preserving custom corner normals and UVs.
+    es_me = es.data
+    es_cn = np.empty(len(es_me.loops) * 3, np.float32)
+    es_me.corner_normals.foreach_get("vector", es_cn)
+    es_cn = es_cn.reshape(-1, 3)
+
+    bm_es = bmesh.new()
+    bm_es.from_mesh(es_me)
+    uv_es = bm_es.loops.layers.uv.active
+    cn_es = bm_es.loops.layers.float_vector.new("cn")
+    for f in bm_es.faces:
+        for lp in f.loops:
+            lp[cn_es] = es_cn[lp.index]
+    bm_es.transform(es.matrix_world)
+
+    x_in = ELEVATOR_X_ROOT + ELEVATOR_END_GAP
+    cut_planes = [
+        ((ELEVATOR_X_ROOT, 0.0, 0.0), (1.0, 0.0, 0.0)),
+        ((-ELEVATOR_X_ROOT, 0.0, 0.0), (1.0, 0.0, 0.0)),
+        ((x_in, 0.0, 0.0), (1.0, 0.0, 0.0)),
+        ((-x_in, 0.0, 0.0), (1.0, 0.0, 0.0)),
+        ((0.0, ELEVATOR_HINGE_Y, 0.0), (0.0, 1.0, 0.0)),
+        ((0.0, ELEVATOR_HINGE_Y + ELEVATOR_GAP, 0.0), (0.0, 1.0, 0.0)),
+    ]
+    for p_co, p_no in cut_planes:
+        near = [f for f in bm_es.faces if f.calc_center_median().y < -3.0 and abs(f.calc_center_median().x) >= ELEVATOR_X_ROOT - 0.12]
+        geom = near + list({e for f in near for e in f.edges}) + list({v for f in near for v in f.verts})
+        bmesh.ops.bisect_plane(bm_es, geom=geom, dist=2e-5, plane_co=p_co, plane_no=p_no)
+
+    elev_faces = {-1.0: [], 1.0: []}
+    drop_es = []
+    for f in bm_es.faces:
+        c = f.calc_center_median()
+        if c.y >= -3.0:
+            continue
+        ax = abs(c.x)
+        if ax >= x_in - 1e-5 and c.y < ELEVATOR_HINGE_Y - 1e-5:
+            elev_faces[-1.0 if c.x < 0 else 1.0].append(f)
+            drop_es.append(f)
+        elif ax >= ELEVATOR_X_ROOT - 1e-5 and ELEVATOR_HINGE_Y - 1e-5 <= c.y <= ELEVATOR_HINGE_Y + ELEVATOR_GAP + 1e-5:
+            drop_es.append(f)
+        elif ELEVATOR_X_ROOT - 1e-5 <= ax <= x_in + 1e-5 and c.y < ELEVATOR_HINGE_Y + ELEVATOR_GAP + 1e-5:
+            drop_es.append(f)
+
+    extracted = {s: _extract_bmesh_faces(bm_es, elev_faces[s], uv_es, cn_es) for s in (-1.0, 1.0)}
+    bmesh.ops.delete(bm_es, geom=drop_es, context="FACES")
+    bmesh.ops.delete(bm_es, geom=[v for v in bm_es.verts if not v.link_faces], context="VERTS")
+
+    # Add closed stabilizer coves and root end ribs to ExteriorStatic, and build full ElevatorL/R.
+    arc = [np.radians(a) for a in (90, 60, 30, 0, -30, -60, -90)]
+    for side in (-1.0, 1.0):
+        name, x_tip, az, bz, pivot, world_axis, q_rest = side_info[side]
+        bm_el = extracted[side]
+        uv_el = bm_el.loops.layers.uv.active
+        cn_el = bm_el.loops.layers.float_vector["cn"]
+
+        # 1. Close open L-shaped cut loop on the extracted elevator skin: first cap the planar root rib
+        # at |x|=x_in (creating the shared vertical corner edge at y=ELEVATOR_HINGE_Y), then fill the
+        # remaining closed planar loop along y=ELEVATOR_HINGE_Y so the elevator skin has 0 boundary edges.
+        bmesh.ops.remove_doubles(bm_el, verts=[v for v in bm_el.verts if abs(v.co.y - ELEVATOR_HINGE_Y) < 2e-3 or abs(abs(v.co.x) - x_in) < 2e-3], dist=1e-4)
+        root_edges = [e for e in bm_el.edges if e.is_boundary and all(abs(abs(v.co.x) - x_in) < 2e-3 for v in e.verts)]
+        if root_edges:
+            adj = {}
+            for e in root_edges:
+                a, b = e.verts
+                adj.setdefault(a, []).append(b)
+                adj.setdefault(b, []).append(a)
+            ends = [v for v, ns in adj.items() if len(ns) == 1]
+            if len(ends) == 2:
+                chain = [ends[0]]
+                prev = None
+                while True:
+                    nxts = [u for u in adj[chain[-1]] if u is not prev]
+                    if not nxts:
+                        break
+                    prev = chain[-1]
+                    chain.append(nxts[0])
+                if len(chain) >= 3:
+                    rf = bm_el.faces.new(chain)
+                    tri_r = list(bmesh.ops.triangulate(bm_el, faces=[rf])["faces"])
+                    bm_el.normal_update()
+                    want_root = Vector((-side, 0.0, 0.0))
+                    for nf in tri_r:
+                        if nf.normal.dot(want_root) < 0:
+                            nf.normal_flip()
+                    _paint_bmesh_faces(bm_el, tri_r, tail_skin, uv_el, cn_el)
+        hinge_edges = [e for e in bm_el.edges if e.is_boundary and all(abs(v.co.y - ELEVATOR_HINGE_Y) < 2e-3 for v in e.verts)]
+        if len(hinge_edges) >= 3:
+            filled = bmesh.ops.holes_fill(bm_el, edges=hinge_edges, sides=0)["faces"]
+            if filled:
+                tri_h = list(bmesh.ops.triangulate(bm_el, faces=filled)["faces"])
+                bm_el.normal_update()
+                want_h = Vector((0.0, 1.0, 0.0))
+                for nf in tri_h:
+                    if nf.normal.dot(want_h) < 0:
+                        nf.normal_flip()
+                _paint_bmesh_faces(bm_el, tri_h, tail_skin, uv_el, cn_el)
+
+        # 2. Build closed semicircular D-nose centered on the hinge axis (linear radius taper keeps hinge_bow_mm low).
+        n_span = 8
+        x_tip_nose = x_tip - 0.008
+        stations = np.linspace(x_in, x_tip_nose, n_span)
+        zb_in = z_bounds(side * (x_in + 0.02), ELEVATOR_HINGE_Y)
+        zb_out = z_bounds(side * (x_tip - 0.08), ELEVATOR_HINGE_Y)
+        r_in = min(zb_in[0] - (az + bz * (x_in + 0.02)), (az + bz * (x_in + 0.02)) - zb_in[1]) * 0.96
+        r_out = min(zb_out[0] - (az + bz * (x_tip - 0.08)), (az + bz * (x_tip - 0.08)) - zb_out[1]) * 0.96
+        nose_rings, radii = [], []
+        for ax in stations:
+            zc = az + bz * ax
+            zb = z_bounds(side * ax, ELEVATOR_HINGE_Y)
+            if zb is None:
+                zb = z_bounds(side * min(ax, x_tip - 0.02), ELEVATOR_HINGE_Y)
+            r_raw = min(zb[0] - zc, zc - zb[1]) * 0.96
+            t_lin = np.clip((ax - (x_in + 0.02)) / max((x_tip - 0.08) - (x_in + 0.02), 1e-3), 0.0, 1.0)
+            r_lin = float(r_in + t_lin * (r_out - r_in))
+            t_tip = np.clip((x_tip_nose - ax) / 0.030, 0.0, 1.0)
+            r = max(0.003, float(min(r_raw, r_lin) * (0.20 + 0.80 * np.sqrt(t_tip))))
+            radii.append(r)
+            ring = [bm_el.verts.new((side * float(ax), ELEVATOR_HINGE_Y + r * np.cos(a), zc + r * np.sin(a))) for a in arc]
+            nose_rings.append(ring)
+        nose_faces = []
+        k_arc = len(arc)
+        for i in range(len(nose_rings) - 1):
+            r0, r1 = nose_rings[i], nose_rings[i + 1]
+            for j in range(k_arc):
+                jn = (j + 1) % k_arc
+                quad = (r0[j], r1[j], r1[jn], r0[jn]) if side < 0 else (r0[j], r0[jn], r1[jn], r1[j])
+                nf = bm_el.faces.new(quad)
+                nf.smooth = (j < k_arc - 1)
+                nose_faces.append(nf)
+        for end_ring, want_x in ((nose_rings[0], -side), (nose_rings[-1], side)):
+            nf = bm_el.faces.new(end_ring if want_x < 0 else list(reversed(end_ring)))
+            nf.normal_update()
+            if nf.normal.x * want_x < 0:
+                nf.normal_flip()
+            nf.smooth = False
+            nose_faces.append(nf)
+        bmesh.ops.recalc_face_normals(bm_el, faces=nose_faces)
+        # Smooth normals around the circular nose arc, flat normals on back wall and end caps.
+        _paint_bmesh_faces(bm_el, nose_faces, tail_skin, uv_el, cn_el)
+        for i, ring in enumerate(nose_rings):
+            zc = az + bz * float(stations[i])
+            for v in ring:
+                radial = Vector((0.0, v.co.y - ELEVATOR_HINGE_Y, v.co.z - zc))
+                if radial.length > 1e-6:
+                    radial.normalize()
+                    for lp in v.link_loops:
+                        if lp.face in nose_faces and lp.face.smooth:
+                            lp[cn_el] = radial
+
+        # 3. Merge existing trim tab (old ElevatorL/R) into the full elevator in world space so it moves with it.
+        old_el = objects[name]
+        old_me = old_el.data
+        old_cn = np.empty(len(old_me.loops) * 3, np.float32)
+        old_me.corner_normals.foreach_get("vector", old_cn)
+        old_cn = old_cn.reshape(-1, 3)
+        bm_tab = bmesh.new()
+        bm_tab.from_mesh(old_me)
+        uv_tab = bm_tab.loops.layers.uv.active
+        bm_tab.transform(old_el.matrix_world)
+        turn_tab = old_el.matrix_world.to_3x3().inverted().transposed()
+        tmap = {}
+        for f in bm_tab.faces:
+            vs = []
+            for v in f.verts:
+                if v not in tmap:
+                    tmap[v] = bm_el.verts.new(v.co)
+                vs.append(tmap[v])
+            try:
+                nf = bm_el.faces.new(vs)
+            except ValueError:
+                continue
+            nf.smooth = f.smooth
+            for lp_s, lp_d in zip(f.loops, nf.loops):
+                lp_d[uv_el].uv = lp_s[uv_tab].uv
+                lp_d[cn_el] = (turn_tab @ Vector(old_cn[lp_s.index])).normalized()
+        bm_tab.free()
+
+        # Transform combined elevator mesh into (pivot, q_rest) local space and write back to ElevatorL/R.
+        inv_q = q_rest.inverted()
+        for v in bm_el.verts:
+            v.co = inv_q @ (v.co - pivot)
+        local_normals = [(inv_q @ Vector(lp[cn_el])).normalized() for f in bm_el.faces for lp in f.loops]
+        bm_el.loops.layers.float_vector.remove(cn_el)
+        new_me = bpy.data.meshes.new(old_me.name)
+        new_me.materials.append(mats["airframe"])
+        bm_el.to_mesh(new_me)
+        bm_el.free()
+        new_me.normals_split_custom_set(local_normals)
+        old_el.data = new_me
+        old_el.rotation_mode = "QUATERNION"
+        old_el.rotation_quaternion = q_rest
+        old_el.location = pivot
+        if not old_me.users:
+            bpy.data.meshes.remove(old_me)
+
+        # 4. Add closed stabilizer cove U-channel + inboard root rib to ExteriorStatic.
+        max_r = max(radii)
+        yc = ELEVATOR_HINGE_Y + ELEVATOR_GAP
+        ys = ELEVATOR_HINGE_Y + max_r + ELEVATOR_GAP
+        t_skin = 0.0035
+        cove_xs = np.linspace(ELEVATOR_X_ROOT, x_tip - 0.004, 6)
+        cove_rings = []
+        for ax in cove_xs:
+            zc_ = z_bounds(side * ax, yc) or z_bounds(side * min(ax, x_tip - 0.02), yc)
+            zs_ = z_bounds(side * ax, ys) or zc_
+            u_c, l_c = zc_
+            u_s, l_s = zs_
+            pts_ring = [
+                (side * float(ax), yc, u_c),
+                (side * float(ax), yc, max(0.5 * (u_c + l_c) + 0.001, u_c - t_skin)),
+                (side * float(ax), ys, max(0.5 * (u_s + l_s) + 0.001, u_s - t_skin)),
+                (side * float(ax), ys, min(0.5 * (u_s + l_s) - 0.001, l_s + t_skin)),
+                (side * float(ax), yc, min(0.5 * (u_c + l_c) - 0.001, l_c + t_skin)),
+                (side * float(ax), yc, l_c),
+            ]
+            cove_rings.append([bm_es.verts.new(p) for p in pts_ring])
+        cove_faces = []
+        for i in range(len(cove_rings) - 1):
+            r0, r1 = cove_rings[i], cove_rings[i + 1]
+            for j in range(5):
+                quad = (r0[j], r0[j + 1], r1[j + 1], r1[j]) if side > 0 else (r0[j], r1[j], r1[j + 1], r0[j + 1])
+                nf = bm_es.faces.new(quad)
+                nf.smooth = False
+                cove_faces.append(nf)
+        # Inboard stabilizer end rib at |x| = ELEVATOR_X_ROOT closing the cutout notch.
+        y_te_root = -4.452
+        ups, los = [], []
+        for u in np.linspace(0.0, 1.0, 8):
+            y_r = ys + u * (y_te_root - ys)
+            zb = z_bounds(side * ELEVATOR_X_ROOT, y_r)
+            if zb is not None:
+                ups.append(bm_es.verts.new((side * ELEVATOR_X_ROOT, y_r, zb[0] - 0.0005)))
+                los.append(bm_es.verts.new((side * ELEVATOR_X_ROOT, y_r, zb[1] + 0.0005)))
+        if len(ups) >= 3:
+            rib_vs = ups + list(reversed(los))
+            rib_f = bm_es.faces.new(rib_vs if side > 0 else list(reversed(rib_vs)))
+            rib_f.normal_update()
+            if rib_f.normal.x * side < 0:
+                rib_f.normal_flip()
+            rib_f.smooth = False
+            cove_faces.append(rib_f)
+        _paint_bmesh_faces(bm_es, cove_faces, tail_skin, uv_es, cn_es)
+        print(f"[lower] split {name}: span={x_tip - x_in:.3f} m (|x| {x_in:.3f}..{x_tip:.3f}), hinge y={ELEVATOR_HINGE_Y:.3f}, pivot={tuple(round(c, 4) for c in pivot)}")
+
+    # Write modified ExteriorStatic back with preserved + cove custom normals.
+    bm_es.transform(es.matrix_world.inverted())
+    es_normals = [Vector(lp[cn_es]).normalized() for f in bm_es.faces for lp in f.loops]
+    bm_es.loops.layers.float_vector.remove(cn_es)
+    new_es_me = bpy.data.meshes.new(es_me.name)
+    for m in es_me.materials:
+        new_es_me.materials.append(m)
+    bm_es.to_mesh(new_es_me)
+    bm_es.free()
+    new_es_me.normals_split_custom_set(es_normals)
+    es.data = new_es_me
+    if not es_me.users:
+        bpy.data.meshes.remove(es_me)

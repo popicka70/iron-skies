@@ -39,3 +39,11 @@ panel_materials = ["*Crackle*", "*Blind*"]
 [controls]
 column_objects = ["ControlColumn"]
 require_control_column = true
+
+[see_through]
+deck_objects = ["Forward anti-glare coaming"]
+
+[bar_ends]
+# Report-only until Wave 2 closes any free bar ends via cockpit-bar-ends.
+gate = false
+bars = ["Inner *"]
