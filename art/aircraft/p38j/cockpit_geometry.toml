@@ -27,3 +27,12 @@ windscreen_bow_z_m = 0.86
 reflector_objects = ["ReflectorPane"]
 frame_materials = ["*GreenFrame*"]
 panel_materials = ["*Crackle*"]
+
+[see_through]
+deck_objects = ["Forward nose anti-glare coaming"]
+
+[bar_ends]
+# Report-only until Wave 2 closes any free bar ends via cockpit-bar-ends.
+gate = false
+bars = ["Inner *"]
+not_a_support = ["*seal*"]

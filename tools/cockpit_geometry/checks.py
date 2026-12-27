@@ -78,6 +78,9 @@ def _stats(values: np.ndarray) -> dict:
     }
 
 
+GLAZING_NODE_PATTERNS = ("HoodPane*", "QuarterPane*", "ArmourPane*")
+
+
 def check_glazing(cockpit: list[Mesh], canopy: list[Mesh], config: dict,
                   bvh_factory=TriangleBVH,
                   raw_cockpit: list[Mesh] | None = None,
@@ -89,7 +92,8 @@ def check_glazing(cockpit: list[Mesh], canopy: list[Mesh], config: dict,
     selected = _selected(cockpit, patterns)
     internal = _selected(cockpit, internal_patterns)
     tree = bvh_factory(canopy)
-    mount_tree = bvh_factory(_selected(cockpit, mount_patterns)) if mount_patterns else None
+    mount_meshes = _selected(cockpit, mount_patterns) if mount_patterns else []
+    mount_tree = bvh_factory(mount_meshes) if mount_meshes else None
     failures, objects = [], []
     for mesh in selected:
         is_internal = _matches(mesh.name, internal_patterns)
@@ -134,25 +138,50 @@ def check_glazing(cockpit: list[Mesh], canopy: list[Mesh], config: dict,
                              "message": "windscreen glazing mount gap exceeds 5 mm"})
     if not selected:
         failures.append({"part": "<none>", "message": "no exterior-meeting glazing classified"})
+    skipped_objects = []
     if raw_cockpit is not None:
         registry = part_registry or {}
         for raw_mesh in raw_cockpit:
-            if not _matches(raw_mesh.name, ["QuarterPane*"]):
-                continue
-            if _matches(raw_mesh.name, patterns):
+            if not _matches(raw_mesh.name, GLAZING_NODE_PATTERNS):
                 continue
             if raw_mesh.vertex_part_ids is not None and len(raw_mesh.vertex_part_ids):
-                part_names = {
-                    registry.get(int(pid), f"part-{int(pid)}")
-                    for pid in np.unique(raw_mesh.vertex_part_ids)
-                }
-                if part_names and all(_matches(name, patterns) for name in part_names):
-                    continue
-            failures.append({
-                "part": raw_mesh.name,
-                "message": "QuarterPanes present in cockpit GLB but absent from [glazing].objects",
-            })
-    return _result("glazing_fit", failures, {"objects": objects, "mount_gaps": mount_gaps})
+                for sub in authored_parts([raw_mesh], registry):
+                    if _matches(sub.name, patterns):
+                        continue
+                    distances = tree.distances(sample_vertices(sub, 4096))
+                    stats = _stats(distances)
+                    skipped_objects.append({
+                        "name": sub.name,
+                        "node": raw_mesh.name,
+                        "centroid_m": sub.centroid.tolist(),
+                        **stats,
+                    })
+                    failures.append({
+                        "part": sub.name,
+                        "node": raw_mesh.name,
+                        "measured_mm": stats["max_mm"] if stats["max_mm"] is not None else 0.0,
+                        "threshold_mm": limit * 1000.0,
+                        "message": f"joined glazing part inside {raw_mesh.name} is absent from [glazing].objects",
+                    })
+                continue
+            if not _matches(raw_mesh.name, patterns):
+                distances = tree.distances(sample_vertices(raw_mesh, 4096))
+                stats = _stats(distances)
+                skipped_objects.append({
+                    "name": raw_mesh.name,
+                    "node": raw_mesh.name,
+                    "centroid_m": raw_mesh.centroid.tolist(),
+                    **stats,
+                })
+                failures.append({
+                    "part": raw_mesh.name,
+                    "message": f"{raw_mesh.name} present in cockpit GLB but absent from [glazing].objects",
+                })
+    return _result("glazing_fit", failures, {
+        "objects": objects,
+        "mount_gaps": mount_gaps,
+        "skipped_objects": skipped_objects,
+    })
 
 
 def check_frames(islands: list[Mesh], canopy: list[Mesh], config: dict,

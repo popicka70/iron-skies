@@ -325,3 +325,7 @@ Locked to the **Ju 52/3m g4e utility-bomber configuration** (`WNr 5074 G6+HU`, `
 | --- | --- | --- | --- | --- |
 | `bombardier` | *Beobachter* (`crew_observer`) | *Goerz Gv 219d* (`Fl. 52375-1`) mechanical bombsight | Prone corrugated cabin floor hatch (`hasExteriorCutout: true`) | Recessed exterior ventral floor hatch carved at `s = 4.20 m` (zero pitch-black blockage) |
 | `dorsal` (`B-Stand`) | *Bordfunker* (`crew_radio_op`) | `1× 7.92 mm MG 15` (`15 × 75-rd` *Doppeltrommel 15* drums = `1,125` rds, `4.5 s` swap) | `[-180, 180]` (`startAzimuthDeg: 180`), `[0, 85]`, *Kreiskorn* (`WeathervaneRing`) | Open corrugated *Wellblech* `Drehkranz D 30` ring (`isOpenSlipstream: true`), dead-6 tail-fin cutout |
+
+## Fin & Rudder Tip Pass (2026-12-27)
+
+- Added `[[shift]]` (`Rudder` `+9 mm` forward, closing the 15 mm full-height vertical daylight hinge slot to 6 mm) and `[[tip]]` (smooth rounded Junkers shoulders) in `art/aircraft/ju52-3m/gear.toml` (`validate_aircraft.py` OK: `54,428` tris LOD0, 0 missing nodes/warnings/failures; `check_fin_tip.py`: `3230.0 / 3230.0 / 3230.3 mm` -> `0.0 / 0.0 / 0.1 mm` across LOD0/1/2; `blueprint_score.py`: side IoU `0.934`, top IoU `0.932`, front `0.640`; textures unchanged; takeoff golden `434 m`, tick `5045`, hash `0062FA79EDBEC7F9` OK).

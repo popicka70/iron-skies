@@ -5,8 +5,9 @@ canopy_objects = ["Canopy"]
 hull_objects = ["FuselageFront", "FuselageCenter", "FuselageRear", "Canopy"]
 
 [glazing]
-objects = ["HoodPane", "ArmourPane"]
-mount_pairs = [["HoodPane", "ArmourPane"]]
+# HoodPane is joined from HoodPane + HoodPaneR, so the wildcard is required.
+objects = ["HoodPane*", "ArmourPane*"]
+mount_pairs = [["HoodPane*", "ArmourPane*"]]
 
 [frames]
 objects = ["Windscreen *"]
@@ -34,3 +35,11 @@ panel_materials = ["*CockpitPanelFace*"]
 [controls]
 column_objects = ["ControlColumn"]
 require_control_column = true
+
+[see_through]
+deck_objects = ["Forward plywood coaming deck"]
+
+[bar_ends]
+# Report-only until Wave 2 closes any free bar ends via cockpit-bar-ends.
+gate = false
+bars = ["Windscreen *"]

@@ -38,3 +38,10 @@ panel_materials = ["*Crackle*", "*Blind*"]
 [controls]
 column_objects = ["ControlColumn"]
 require_control_column = true
+
+[bar_ends]
+# Report-only until Wave 2 closes any free bar ends via cockpit-bar-ends.
+gate = false
+bars = ["Inner *", "Armour rebate*"]
+not_a_support = ["*seal*"]
+exclude = ["Inner cheek liner*"]
