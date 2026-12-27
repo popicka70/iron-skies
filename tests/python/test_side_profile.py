@@ -1,0 +1,134 @@
+"""Side outline of a finished model (tools/check_side_profile.py) and the map that shapes the P-51D to it (spec 0140)."""
+
+import sys
+import tomllib
+import unittest
+from pathlib import Path
+
+import numpy as np
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path[:0] = [str(ROOT / "tools"), str(ROOT / "tools/blender")]
+import build_p51d_shape as shape_pass  # noqa: E402
+import check_side_profile as profile  # noqa: E402
+
+SPEC = tomllib.loads((ROOT / "art/aircraft/p51d-25/side_profile.toml").read_text(encoding="utf-8"))
+
+
+def slab(y0: float, y1: float, z0: float, z1: float) -> np.ndarray:
+    """Upright rectangle in the glTF frame of the tool (x right, y up, z aft)."""
+    a, b, c, d = (0, z0, -y0), (0, z0, -y1), (0, z1, -y1), (0, z1, -y0)
+    return np.array([[a, b, c], [a, c, d]], float)
+
+
+class SideProfileTests(unittest.TestCase):
+    SPEC = {"tolerance_m": 0.02, "top": [[0.0, 0.5]], "bottom": [[0.0, -0.5]],
+            "edge": [{"name": "nose", "node": ["Body"], "edge": "front", "z": 0.0, "y": 1.0}],
+            "level": [{"name": "sill", "node": ["Body"], "side": "low", "window": [-0.5, 0.5], "z": -0.5}]}
+
+    def test_a_body_on_its_lines_passes(self):
+        rows = profile.measure(slab(-1, 1, -0.5, 0.5), np.array(["Body"] * 2), self.SPEC)
+        self.assertEqual((len(rows), [r["name"] for r in rows if not r["ok"]]), (4, []), rows)
+
+    def test_a_body_too_high_is_reported_with_the_distance(self):
+        rows = profile.measure(slab(-1, 1, -0.5, 0.6), np.array(["Body"] * 2), self.SPEC)
+        off = [r for r in rows if not r["ok"]]
+        self.assertEqual([r["name"] for r in off], ["top y +0.00"])
+        self.assertAlmostEqual(off[0]["error"], 0.1, places=3)
+
+    def test_a_width_is_measured_across(self):
+        flat = np.array([[(-0.4, 0, -1), (0.4, 0, -1), (0.4, 0, 1)], [(-0.4, 0, -1), (0.4, 0, 1), (-0.4, 0, 1)]], float)
+        rows = profile.measure(flat, np.array(["Hood"] * 2), {"tolerance_m": 0.02, "width": [
+            {"name": "right", "node": ["Hood"], "y": 0.2, "x": 0.4}, {"name": "too wide", "node": ["Hood"], "y": 0.2, "x": 0.35}]})
+        self.assertEqual([(r["ok"], r["error"]) for r in rows], [(True, 0.0), (False, 0.05)])
+
+    def test_a_missing_part_is_not_ok(self):
+        rows = profile.measure(slab(-1, 1, -0.5, 0.5), np.array(["Other"] * 2), self.SPEC)
+        self.assertEqual([r["ok"] for r in rows], [True, True, False, False])
+
+
+class ShapeTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        # A plain body: cowl, hood, spine and fin of the base mesh as an outline.
+        cls.top = np.array([[-5.0, 1.60], [-4.3, 1.845], [-3.7, 0.80], [-3.3, 0.391], [-0.75, 0.53], [0.4, 0.99],
+                            [1.05, 0.84], [1.56, 0.59], [2.9, 0.44], [4.6, 0.30]])
+        cls.shape = shape_pass.Shape(SPEC, cls.top)
+
+    def test_the_outline_lands_on_the_measured_line(self):
+        y = np.linspace(-0.7, 1.5, 200)
+        moved = self.shape.skin(np.c_[np.zeros_like(y), y, np.interp(y, *self.top.T)])
+        want = np.interp(moved[:, 1], *np.array(sorted(map(tuple, SPEC["top"]))).T)
+        self.assertLess(np.abs(moved[:, 2] - want).max(), SPEC["tolerance_m"])
+
+    def test_the_belly_the_exhausts_and_the_wing_stay(self):
+        points = np.array([[0.0, 0.5, -0.8], [0.3, -2.0, -0.4], [0.4, 3.5, 0.02], [0.0, 4.5, 0.1], [5.0, 1.2, -0.17], [1.5, 0.3, 0.2]])
+        np.testing.assert_allclose(self.shape.skin(points), points, atol=1e-6)
+
+    def test_the_body_keeps_its_width_at_every_height(self):
+        # Walls that lean in by 30 cm per metre, from the outline down. Before, the lowered sill cut a dent of 2.5 cm.
+        y = np.arange(-3.0, 2.85, 0.05)
+        top = np.interp(y, *self.top.T)
+        rim = np.stack([np.stack([0.45 - 0.3 * (z + 0.4), y, z], -1) for z in (np.full_like(y, -0.4), top)], 1)
+        wall = np.concatenate([np.stack([rim[:-1, 0], rim[1:, 0], rim[1:, 1]], 1), np.stack([rim[:-1, 0], rim[1:, 1], rim[:-1, 1]], 1)])
+        shape = shape_pass.Shape(SPEC, self.top, wall)
+        y, part = map(np.ravel, np.meshgrid(np.arange(-0.4, 1.4, 0.05), np.arange(0.2, 0.95, 0.05)))
+        low, sill = shape_pass.at(shape.fixed, y), shape_pass.at(shape.sill, y)
+        z = low + part * (sill - 0.05 - low)
+        moved = shape.bend(np.c_[0.45 - 0.3 * (z + 0.4), y, z])
+        self.assertGreater((z - moved[:, 2]).max(), 0.1)
+        np.testing.assert_allclose(moved[:, 0], 0.45 - 0.3 * (moved[:, 2] + 0.4), atol=0.004)
+
+    def test_a_long_edge_has_no_gaps_in_the_outline(self):
+        crown, below = [(0, -1.0, 0.50), (0, 0.0, 0.50), (0.2, 0.0, 0.40)], [(0, -1.0, 0.45), (0, 0.0, 0.45), (0.2, 0.0, 0.40)]
+        line = shape_pass.outline(np.array([crown, below], float))
+        self.assertGreater(len(line), 195)
+        np.testing.assert_allclose(line[:, 1], 0.50, atol=1e-6)
+
+    def test_the_crown_gets_no_ripples(self):
+        # A round top measured with 1 mm of noise: the width is useless near the crown and drew streaks on the spine
+        # (0.24 to 0.61 mm by this measure; now 0.02).
+        a = np.linspace(0.0, 0.5 * np.pi, 25)
+        y = np.arange(-3.0, 2.85, 0.05)
+        top = np.interp(y, *self.top.T)
+        rng = np.random.default_rng(3)
+        p = np.stack([0.45 * np.cos(a)[None] * np.ones((len(y), 1)), np.repeat(y[:, None], 25, 1),
+                      top[:, None] - 0.8 + 0.8 * np.sin(a)[None]], -1)
+        p[..., 0] += rng.normal(0.0, 0.001, p.shape[:2])
+        quad = p[:-1, :-1], p[1:, :-1], p[1:, 1:], p[:-1, 1:]
+        wall = np.concatenate([np.stack([quad[i] for i in k], 2).reshape(-1, 3, 3) for k in ((0, 1, 2), (0, 2, 3))])
+        shape = shape_pass.Shape(SPEC, self.top, wall)
+        line = np.arange(-2.9, -1.1, 0.02)
+        for deep in (0.02, 0.05, 0.10):
+            grow = shape.bend(np.c_[np.full_like(line, 0.2), line, np.interp(line, *self.top.T) - deep])[:, 0]
+            self.assertLess(np.abs(np.diff(grow, 2)).max(), 0.0001)
+
+    def test_a_windscreen_post_stays_straight(self):
+        t = np.linspace(0, 1, 30)[:, None]
+        line = self.shape.skin(shape_pass.POST[0] + t * (shape_pass.POST[1] - shape_pass.POST[0]))
+        np.testing.assert_allclose(line, line[0] + t * (line[-1] - line[0]), atol=1e-6)
+
+    def test_nothing_folds(self):
+        y, z = np.meshgrid(np.arange(-4.9, 4.0, 0.02), np.arange(-0.6, 1.8, 0.02), indexing="ij")
+        inside = z < np.interp(y, *self.top.T)
+        q = self.shape.skin(np.c_[np.zeros(y.size), y.ravel(), z.ravel()]).reshape(*y.shape, 3)
+        dy, dz = np.diff(q, axis=0)[:, :-1] / 0.02, np.diff(q, axis=1)[:-1] / 0.02
+        area = dy[..., 1] * dz[..., 2] - dy[..., 2] * dz[..., 1]
+        self.assertGreater(area[inside[:-1, :-1] & inside[1:, 1:]].min(), 0.3)
+
+    def test_the_tailplane_stays_stiff(self):
+        p = np.random.default_rng(0).random((50, 3)) * [1.8, 1.2, 0.1] + [0.6, -4.4, 0.2]
+        q = self.shape.tail(p)
+        np.testing.assert_allclose(np.linalg.norm(q[1:] - q[:-1], axis=1), np.linalg.norm(p[1:] - p[:-1], axis=1), atol=1e-9)
+
+    def test_a_corner_normal_of_another_face_is_replaced(self):
+        # Two faces of a side share an edge; one corner carries the normal of the closing strip.
+        p = np.array([[0, 0, 0], [0, 1, 0], [0, 1, 1], [0, 0, 0], [0, 1, 1], [0, 0, 1]], float)
+        corner = np.tile([1.0, 0.0, 0.0], (6, 1))
+        corner[2] = [0.0, -1.0, 0.0]
+        fixed = shape_pass.repair_normals(p, np.repeat([0, 1], 3), np.tile([1.0, 0, 0], (2, 1)), np.full(2, 0.5), corner)
+        np.testing.assert_allclose(fixed, np.tile([1.0, 0, 0], (6, 1)), atol=1e-9)
+
+
+if __name__ == "__main__":
+    unittest.main()

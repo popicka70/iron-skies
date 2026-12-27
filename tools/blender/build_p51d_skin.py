@@ -383,7 +383,7 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
 
     # Sheet-by-sheet panel IDs aligned strictly to real structural formers & stringers
     former_ys = np.array([-4.45, -3.95, -3.25, -2.55, -1.85, -1.15, -0.45, 0.25, 0.95, 1.58, 2.15, 2.70, 3.25, 3.82], dtype=np.float32)
-    stringer_zs = np.array([-0.45, -0.18, -0.02, 0.16, 0.42], dtype=np.float32)
+    stringer_zs = np.array([-0.45, -0.18, -0.02, 0.16, 0.34], dtype=np.float32)
     fuse_bins = np.searchsorted(former_ys, Y).astype(np.int32)
     fuse_z_bins = np.searchsorted(stringer_zs, Z).astype(np.int32)
     wing_x_bins = np.searchsorted(np.array([0.62, 1.12, 1.65, 2.28, 2.95, 3.65, 4.35, 5.05], dtype=np.float32), absX).astype(np.int32)
@@ -438,14 +438,14 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
     ag_half_w = 0.255 * smoothstep(3.98, 2.85, Y) + 0.115 * (1.0 - smoothstep(3.98, 2.85, Y))
     ag_mask = (
         is_fuse
-        & (Y > 1.44) & (Y < 4.02)
+        & (Y > 1.25) & (Y < 4.02)
         & (Z > 0.22) & (Nz > 0.30)
         & (absX < ag_half_w + 0.006)
     )
     ag_w = np.where(
         ag_mask,
         smoothstep(ag_half_w + 0.004, ag_half_w - 0.004, absX)
-        * smoothstep(1.44, 1.45, Y)
+        * smoothstep(1.25, 1.26, Y)
         * smoothstep(4.02, 4.01, Y),
         0.0,
     )
@@ -508,10 +508,10 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
     pe_stbd = rasterize_usaaf_string("PE", [-1.56, -1.30], -0.02, 0.34, 0.21, 0.052, side_u_range, side_v_range, mirror_u=False)
     h_stbd = rasterize_usaaf_string("H", [-3.08], -0.02, 0.34, 0.21, 0.052, side_u_range, side_v_range, mirror_u=False)
 
-    # Fin serial "473108" on both sides of vertical fin & rudder (Y=-4.12..-4.62, Z=1.02)
+    # Fin serial "473108" on both sides of vertical fin & rudder (Y=-4.12..-4.62, Z=0.92)
     serial_ys = [-4.14, -4.23, -4.32, -4.41, -4.50, -4.59]
-    ser_port = rasterize_usaaf_string("473108", serial_ys, 1.02, 0.14, 0.070, 0.018, side_u_range, side_v_range, mirror_u=True)
-    ser_stbd = rasterize_usaaf_string("473108", list(reversed(serial_ys)), 1.02, 0.14, 0.070, 0.018, side_u_range, side_v_range, mirror_u=False)
+    ser_port = rasterize_usaaf_string("473108", serial_ys, 0.92, 0.14, 0.070, 0.018, side_u_range, side_v_range, mirror_u=True)
+    ser_stbd = rasterize_usaaf_string("473108", list(reversed(serial_ys)), 0.92, 0.14, 0.070, 0.018, side_u_range, side_v_range, mirror_u=False)
 
     m_codes_port = sample_2d(np.maximum(pe_port, h_port), Y, Z, side_u_range, side_v_range)
     m_codes_stbd = sample_2d(np.maximum(pe_stbd, h_stbd), Y, Z, side_u_range, side_v_range)
@@ -580,7 +580,7 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
     add_groove(np.abs(Z + 0.02), is_fuse & (Y > -3.95) & (Y < 3.85), 0.0018, 0.30, 0.19)
     add_groove(np.abs(Z + 0.18), is_fuse & (Y > -3.95) & (Y < 3.85), 0.0020, 0.40, 0.25, edge_wear=0.35)
     add_groove(np.abs(Z + 0.45), is_fuse & (Y > -3.25) & (Y < 3.85), 0.0018, 0.28, 0.18)
-    add_groove(np.abs(Z - 0.42), is_fuse & (Y > -3.25) & (Y < 3.85), 0.0018, 0.28, 0.18)
+    add_groove(np.abs(Z - 0.34), is_fuse & (Y > -3.25) & (Y < 3.85), 0.0018, 0.28, 0.18)
 
     y_mod_f = np.abs(((Y + 0.055) % 0.11) - 0.055)
     dzus_d = np.minimum(
@@ -610,7 +610,7 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
     add_groove(gun_hatch_edge, is_wing & (Nz > 0.35), 0.0022, 0.52, 0.34, edge_wear=0.55)
 
     # Tailplane & fin seams
-    add_groove(np.abs(Z - 0.85), is_tail, 0.0018, 0.32, 0.20)
+    add_groove(np.abs(Z - 0.77), is_tail, 0.0018, 0.32, 0.20)
     add_groove(np.abs(Y + 4.10), is_tail, 0.0018, 0.32, 0.20)
 
     # Flush rivets along fuselage stringers & aft wing ribs (kept ultra-subtle on forward puttied laminar wing)
