@@ -461,6 +461,8 @@ internal sealed class FighterCockpit
                 "CockpitBakelite" => (new Color("#26221e"), new Color("#564a3e"), 0.36f, 0.02f, 0.14f, 520.0f, 0.20f, 0.34f, 0.0f, 0.0f),
                 "CockpitBakeliteBrown" => (new Color("#4a2d1e"), new Color("#725440"), 0.38f, 0.03f, 0.12f, 520.0f, 0.18f, 0.32f, 0.0f, 0.0f),
                 "CockpitAlloy" => (new Color("#a6aca4"), new Color("#d6dad4"), 0.34f, 0.78f, 0.08f, 440.0f, 0.50f, 0.40f, 0.0f, 0.82f),
+                // Polished hood rail: little wear contrast, or it reads as galvanised sheet
+                "CockpitRailAlloy" => (new Color("#aeb2af"), new Color("#c4c8c5"), 0.30f, 0.82f, 0.04f, 440.0f, 0.12f, 0.10f, 0.0f, 0.70f),
                 "CockpitResin" => (new Color("#4c5c38"), new Color("#9ca48a"), 0.48f, 0.20f, 0.16f, 400.0f, 0.36f, 0.40f, 0.0f, 0.0f),
                 "CockpitLeather" => (new Color("#241c17"), new Color("#4c3e32"), 0.68f, 0.00f, 0.38f, 540.0f, 0.22f, 0.34f, 0.0f, 0.0f),
                 "CockpitWebbing" => (new Color("#9a8862"), new Color("#cab88e"), 0.84f, 0.00f, 0.22f, 480.0f, 0.10f, 0.30f, 0.65f, 0.0f),

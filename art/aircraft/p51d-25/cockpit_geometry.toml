@@ -82,7 +82,7 @@ item = [
   { name = "centre switch panel", objects = ["Centre switch panel"], x_size = [0.275, 0.030], z_max = [0.098, 0.020], z_min = [-0.095, 0.030], source = "J26" },
   { name = "stick grip", objects = ["Control stick grip"], y_mid = [1.130, 0.070], z_max = [0.270, 0.050], source = "Fig50, J26" },
   { name = "stick pivot housing", objects = ["Stick floor housing"], y_mid = [1.150, 0.050], z_max = [-0.235, 0.040], source = "Fig50, J26" },
-  { name = "rudder pedals", objects = ["Cast rudder pedal*"], y_mid = [1.600, 0.080], z_mid = [-0.100, 0.050], source = "Fig50" },
+  { name = "rudder pedals", objects = ["Cast rudder pedal*"], x_size = [0.578, 0.040], y_mid = [1.600, 0.080], z_mid = [-0.100, 0.050], source = "Fig50, x from J26" },
   { name = "floor under the seat", objects = ["Cockpit lower floor"], z_min = [-0.370, 0.050], source = "J26, Fig50" },
   { name = "firewall", objects = ["Forward firewall bulkhead"], y_min = [1.870, 0.100], source = "Fig50" },
   { name = "seat pan", objects = ["Pilot seat bucket"], y_max = [1.040, 0.060], z_min = [-0.175, 0.040], source = "Fig50" },

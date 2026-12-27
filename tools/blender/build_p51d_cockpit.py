@@ -671,6 +671,7 @@ def build(atlas: str, output: Path, exterior: Path) -> None:
     black = material("CockpitBakelite", (.032, .028, .025), .38)
     bakelite_brown = material("CockpitBakeliteBrown", (.065, .032, .018), .40)
     alloy = material("CockpitAlloy", (.44, .46, .44), .32, .78)
+    rail_alloy = material("CockpitRailAlloy", (.50, .52, .51), .30, .80)
     steel = material("CockpitSteel", (.32, .34, .32), .36, .74)
     silver = material("CockpitFasteners", (.30, .31, .28), .42, .64)
     brass = material("CockpitBrass", (.36, .22, .075), .40, .72)
@@ -1091,14 +1092,14 @@ def build(atlas: str, output: Path, exterior: Path) -> None:
 
         # Bright extruded rail that carries the hood, with its rollers (J 26 side photos).
         rail_sec = ((.000, .003), (.026, .003), (.026, .010), (.019, .012), (.019, .024), (.024, .026), (.024, .032), (.000, .032))
-        rail_ys = [-.42 + 1.40 * i / 20 for i in range(21)]
+        rail_ys = [-.42 + 1.355 * i / 20 for i in range(21)]
         hr_verts = [(s * (wall_x(yy, sill_z_curve(yy), bvh_fc) + .002 - off), yy, sill_z_curve(yy) + dz)
                     for yy in rail_ys for off, dz in rail_sec]
         n_rs = len(rail_sec)
         hr_faces = [(i * n_rs + k, i * n_rs + (k + 1) % n_rs, (i + 1) * n_rs + (k + 1) % n_rs, (i + 1) * n_rs + k)
                     for i in range(len(rail_ys) - 1) for k in range(n_rs)]
         hr_faces += [tuple(range(n_rs)), tuple((len(rail_ys) - 1) * n_rs + k for k in reversed(range(n_rs)))]
-        mesh("Hood rail", hr_verts, hr_faces, alloy)
+        mesh("Hood rail", hr_verts, hr_faces, rail_alloy)
         for k in range(9):
             yy = -.34 + .155 * k
             disk("Hood rail roller", s * (wall_x(yy, sill_z_curve(yy), bvh_fc) - .021), yy, sill_z_curve(yy) + .004,
@@ -1221,7 +1222,8 @@ def build(atlas: str, output: Path, exterior: Path) -> None:
             a_lo_b = a_mid
         else:
             a_hi_b = a_mid
-    c_tr = ws_frame_point(0.5 * (a_lo_b + a_hi_b), 1, inset=.002)
+    ws_a_corner = 0.5 * (a_lo_b + a_hi_b)
+    c_tr = ws_frame_point(ws_a_corner, 1, inset=.002)
     c_tl = Vector((-c_tr.x, c_tr.y, c_tr.z))
     ws_corners = [tuple(c_fl), tuple(c_fr), tuple(c_tr), tuple(c_tl)]
 
@@ -1341,10 +1343,39 @@ def build(atlas: str, output: Path, exterior: Path) -> None:
     for i in (0, 1, 3):
         a = Vector(ws_corners[i])
         b = Vector(ws_corners[(i + 1) % 4])
-        if i == 1:
-            b = b.lerp(a, 0.015)
-        elif i == 3:
-            a = a.lerp(b, 0.015)
+        # The posts stop 28 mm short of the arch; a cast corner with wide radii takes over (USAF and J 26 photos).
+        if i in (1, 3):
+            top, foot = (b, a) if i == 1 else (a, b)
+            down = (foot - top).normalized()
+            across = pane_n.cross(down).normalized()
+            if across.x < 0:
+                across = -across
+            side = 1 if i == 1 else -1
+            corner = []
+            n_row = 9
+            for r in range(n_row):
+                f = r / (n_row - 1)
+                blend = f ** 2.4
+                at_post = top + down * (.034 - .036 * f)
+                depth = .0236 - .0100 * f * f
+                ends = []
+                for u in (-1.0, 1.0):
+                    on_arch = ws_frame_point(ws_a_corner - side * u * 7.5, side, inset=.004)
+                    ends.append((at_post + across * (.0142 * u)).lerp(on_arch, blend))
+                lo, hi = ends
+                inset = .30 - .22 * f  # the section of the post at the foot, a flat flange at the arch
+                corner += [lo, hi, hi + pane_n * depth * .50, hi.lerp(lo, inset) + pane_n * depth,
+                           lo.lerp(hi, inset) + pane_n * depth, lo + pane_n * depth * .50]
+            c_faces = [(r * 6 + k, r * 6 + (k + 1) % 6, (r + 1) * 6 + (k + 1) % 6, (r + 1) * 6 + k)
+                       for r in range(n_row - 1) for k in range(6)]
+            c_faces += [tuple(range(6)), tuple((n_row - 1) * 6 + k for k in reversed(range(6)))]
+            c_obj = mesh("Windscreen frame corner", [tuple(v) for v in corner], c_faces, frame_black, smooth=True)
+            es = c_obj.modifiers.new("EdgeSplit", "EDGE_SPLIT")
+            es.use_edge_angle, es.split_angle = True, math.radians(35.0)
+            if i == 1:
+                b = top + down * .028
+            else:
+                a = top + down * .028
         n_seg = 6
         pts_f = [a.lerp(b, k / n_seg) for k in range(n_seg + 1)]
         pts_s = []
@@ -1356,8 +1387,8 @@ def build(atlas: str, output: Path, exterior: Path) -> None:
                       frame_black, split_deg=26.0)
         swept_section("Windscreen rubber seal", pts_s, gasket_prof, lambda _p: pane_n, rubber, split_deg=35.0)
         for frac in (.18, .50, .82):
-            bp = a.lerp(b, frac) + pane_n * 0.022
-            disk("Windscreen hex bolt", bp.x, bp.y, bp.z, .0034, .004, alloy, 6, tuple(pane_n))
+            bp = a.lerp(b, frac) + pane_n * 0.0215
+            disk("Windscreen hex bolt", bp.x, bp.y, bp.z, .0030, .0024, steel, 6, tuple(pane_n))
 
     # Sliding bubble canopy framing: rear bow arch + rubber seal (the front bow is the
     # exterior hood frame, visible from the seat).
@@ -1526,7 +1557,7 @@ def build(atlas: str, output: Path, exterior: Path) -> None:
     smooth_pipe("Crash bar", bar, .0135, frame_black, resolution=6)
     for side in (-1, 1):
         # The end is rounded off, flattened and bolted to the corner of the windscreen frame (J 26 photo).
-        build_smooth_knob("Crash bar end", side * .336, .996, .366, .0136, .0170, .0136, frame_black)
+        build_smooth_knob("Crash bar end", side * .336, .996, .366, .0134, .0060, .0134, frame_black)
         block("Crash bar lug", (side * .343, .978, .363), (.010, .062, .030), frame_black, .004)
         for yy in (.962, .984):
             disk("Crash bar bolt", side * .3365, yy, .363, .0055, .005, steel, 6, (1, 0, 0))
@@ -2035,15 +2066,27 @@ def build(atlas: str, output: Path, exterior: Path) -> None:
     sw_r = wall_x_at(.32, .22, .935, .010)
     rx_s = sw_r - .044
     # A-12 Oxygen Regulator (forward starboard) with real dial face
-    smooth_block("Oxygen regulator body", (rx_s, .355, .212), (.072, .106, .096), rail, .009)
-    block("Oxygen regulator face", (rx_s - .036, .355, .212), (.006, .092, .080), black, .002)
-    placard_top("OxygenReg", rx_s + .004, .355, .263, read_along="y", outboard=1.0)
-    disk("Oxygen regulator bezel", rx_s - .040, .355, .220, .023, .006, black, 24, (1, 0, 0))
-    card("Oxygen regulator dial",
-         [(rx_s - .0445, .355 - .019 * math.cos(math.tau * k / 24), .220 + .019 * math.sin(math.tau * k / 24))
-          for k in range(24)], [tuple(range(24))], dial, disc_uv(P51_SLOTS["Oxygen"], 24))
-    disk("Oxygen diluter knob", rx_s - .042, .326, .186, .010, .013, yellow, 18, (1, 0, 0))
-    disk("Oxygen emergency knob", rx_s - .042, .384, .186, .010, .013, red, 18, (1, 0, 0))
+    # Round black drum on a shelf, its face turned towards the pilot (J 26 photo).
+    ox_d = Vector((-.80, -.60, 0.0))
+    ox_r = Vector((.60, -.80, 0.0))  # to the right on the face as the pilot sees it
+    ox_c = Vector((rx_s - .010, .355, .212))
+
+    def ox(right, up, out):
+        return tuple(ox_c + ox_r * right + Vector((0.0, 0.0, up)) + ox_d * out)
+
+    smooth_disk("Oxygen regulator body", *ox(0, 0, 0), .048, .056, black, 40, .006, tuple(ox_d))
+    disk("Oxygen regulator rim", *ox(0, 0, .016), .0515, .012, black, 40, tuple(ox_d))
+    for k in range(20):
+        a = k * math.tau / 20
+        rod("Oxygen regulator rib", ox(.0515 * math.cos(a), .0515 * math.sin(a), .010),
+            ox(.0515 * math.cos(a), .0515 * math.sin(a), .022), .0022, black, 6)
+    disk("Oxygen regulator bezel", *ox(0, .012, .0295), .023, .005, black, 24, tuple(ox_d))
+    card("Oxygen regulator dial", [ox(.019 * math.cos(math.tau * k / 24), .012 + .019 * math.sin(math.tau * k / 24), .0325)
+                                   for k in range(24)], [tuple(range(24))], dial, disc_uv(P51_SLOTS["Oxygen"], 24))
+    disk("Oxygen diluter knob", *ox(.020, -.026, .032), .0075, .010, black, 16, tuple(ox_d))
+    disk("Oxygen emergency knob", *ox(-.020, -.026, .032), .0075, .010, red, 16, tuple(ox_d))
+    block("Oxygen regulator shelf", (rx_s + .006, .355, .2635), (.076, .092, .005), rail, .002)
+    placard_top("OxygenReg", rx_s + .004, .355, .2665, read_along="y", outboard=1.0)
     rod("Oxygen hose brass ferrule", (rx_s - .020, .354, .168), (rx_s - .020, .346, .146), .0125, brass, 16)
     place(.935, .010)
     # Corrugated breathing hose: down from the regulator, inboard of the switch panel, to the floor by the seat.
@@ -2107,8 +2150,14 @@ def build(atlas: str, output: Path, exterior: Path) -> None:
     # Long red release bar along the sill, bent inboard at the front (J 26 photo).
     rel = [(wall_x(yy, .312, bvh_fc) - dx, yy, zz) for yy, dx, zz in ((1.085, .030, .302), (1.20, .032, .310), (1.315, .034, .318))]
     rel.append((rel[-1][0] - .026, 1.338, .322))
-    for a, b in zip(rel, rel[1:]):
-        strip("Emergency canopy release", a, b, .009, .021, red)
+    rel_pts = [Vector(rel[0]), Vector(rel[1]), Vector(rel[2])]
+    knee, tip = rel_pts[2], Vector(rel[3])
+    rel_pts[2:] = [knee.lerp(rel_pts[1], .10)] + [
+        (knee.lerp(rel_pts[1], .10)).lerp(knee, f).lerp(knee.lerp(tip, .45), f) for f in (.25, .5, .75)] + [knee.lerp(tip, .45), tip]
+    swept_section("Emergency canopy release", rel_pts, [(-.0045, -.0105), (.0045, -.0105), (.0045, .0105), (-.0045, .0105)],
+                  lambda _p: Vector((0.0, 0.0, 1.0)), red, split_deg=30.0)
+    block("Canopy release mount", (rel[0][0] + .014, 1.098, .300), (.030, .040, .034), rail, .003)
+    disk("Canopy release pivot", rel[0][0] - .006, 1.098, .302, .0085, .008, steel, 6, (1, 0, 0))
     place(0.0, 0.0)
 
     # --- CENTER CONTROL STICK & CAST RUDDER PEDALS ---
@@ -2135,7 +2184,7 @@ def build(atlas: str, output: Path, exterior: Path) -> None:
     # Cast North American Rudder Pedals (animated fore/aft! Clearly visible in footwell)
     py_ped = .545
     for s in (-1, 1):
-        px_p = s * .146
+        px_p = s * .232  # J 26: the pads show on both sides of the centre switch panel
         ped_parts = [
             # Runs forward from the back of the pedal into the firewall; nothing sticks out towards the seat.
             rod("Rudder pushrod", (px_p, py_ped + .010, .035), (px_p, py_ped + .240, .020), .012, steel, 16),
@@ -2208,7 +2257,9 @@ def build(atlas: str, output: Path, exterior: Path) -> None:
             ln = math.hypot(b[0] - a[0], b[1] - a[1])
             return (x, seat_rows[row][0] + (b[1] - a[1]) / ln * lift, seat_rows[row][1] - (b[0] - a[0]) / ln * lift)
 
-        path = [(w_s, .334, .406), (w_s, .390, .405), (w_s, .474, .397)]  # through the slot in the armour plate
+        # Looped round the bar behind the seat back and stitched to itself (J 26 photo).
+        path = [(w_s, .378, .3935), (w_s, .362, .3895), (w_s, .3535, .3905), (w_s, .3478, .3955), (w_s, .3478, .4010),
+                (w_s, .3530, .4058), (w_s, .362, .4068), (w_s, .390, .4050), (w_s, .474, .397)]
         path += [on_seat(row, w_s * (1.0 + .04 * (12 - row))) for row in range(12, 6, -1)]
         # Over the back edge of the cushion and down to the buckle in the middle of the lap belt.
         path += [(s * .096, .640, -.052), (s * .090, .676, -.074), (s * .080, .718, -.0805), (s * .062, .775, -.0830),
@@ -2222,9 +2273,11 @@ def build(atlas: str, output: Path, exterior: Path) -> None:
                                 [(i, i + 1, i + 3, i + 2) for i in range(0, len(verts) - 2, 2)], webbing), .0025)
         bx, by, bz = on_seat(8, w_s * 1.16, .011)
         block("Harness adjustment buckle", (bx, by, bz), (.045, .007, .024), steel, .002, (math.radians(17), 0, 0))
+        for row_y, row_z in ((.392, .4062), (.418, .4038)):
+            block("Harness stitching", (w_s, row_y, row_z), (.034, .0016, .0008), cord, 0.0, (math.radians(-5.4), 0, 0))
         block("Lap belt adjuster", (s * .110, .800, -.0800), (.024, .050, .007), steel, .002)
     block("Lap belt buckle", (0.0, .856, -.0780), (.066, .054, .010), steel, .003)
-    rod("Harness guide bar", (-.170, .352, .398), (.170, .352, .398), .0050, steel, 14)
+    rod("Harness guide bar", (-.170, .3545, .398), (.170, .3545, .398), .0050, steel, 14)
 
     # Fuselage-tank top deck: closes the bay behind the armour at shoulder height under the rear bubble.
     deck_y0, deck_y1, deck_z = -.556, .334, .400
