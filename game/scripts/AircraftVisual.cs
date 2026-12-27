@@ -151,10 +151,6 @@ public sealed partial class AircraftVisual : Node3D
     private static readonly Vector3 SpitfireElevatorRightAxis = ToGodotAxis(SpitfireExteriorMotionModel.ElevatorRightAxis);
     private static readonly Vector3 SpitfireRudderAxis = ToGodotAxis(SpitfireExteriorMotionModel.RudderAxis);
     private static readonly Vector3 SpitfireRadiatorFlapAxis = ToGodotAxis(SpitfireExteriorMotionModel.RadiatorFlapAxis);
-    private static readonly Vector3 SpitfireGearLeftAxis = ToGodotAxis(SpitfireExteriorMotionModel.MainGearLeftAxis);
-    private static readonly Vector3 SpitfireGearRightAxis = ToGodotAxis(SpitfireExteriorMotionModel.MainGearRightAxis);
-    private static readonly Vector3 SpitfireOleoLeftUpAxis = ToGodotAxis(SpitfireExteriorMotionModel.OleoLeftUpAxis);
-    private static readonly Vector3 SpitfireOleoRightUpAxis = ToGodotAxis(SpitfireExteriorMotionModel.OleoRightUpAxis);
     private static readonly Vector3[] SpitfirePropBladeAxes =
     {
         Vector3.Right,
@@ -251,8 +247,6 @@ public sealed partial class AircraftVisual : Node3D
     private SpitfireCombatFx? _spitfireCombatFx;
     private readonly List<SpitfireExteriorRig> _spitfireExteriorRigs = new();
     private FleetExteriorKinematicsModel.KinematicsProfile _fleetKinematics;
-    private FleetExteriorKinematicsModel.GearKinematicsSpec _gearKinematics =
-        FleetExteriorKinematicsModel.GearKinematicsSpec.Default;
     private FleetExteriorKinematicsModel.GearRetractableMask _gearRetractable =
         FleetExteriorKinematicsModel.GearRetractableMask.AllRetractable;
     private readonly List<FleetControlRig> _fleetControlRigs = new();
@@ -271,9 +265,7 @@ public sealed partial class AircraftVisual : Node3D
     private DirectionalLight3D? _sceneSun;
     private bool _sceneSunLookedUp;
     private readonly List<Node3D> _lods = new();
-    private readonly List<LiberatorMechanisms> _liberatorMechanisms = new();
-    private readonly List<AftFoldingGear> _aftFoldingGear = new();
-    private readonly List<FleetGearRig> _fleetGearRigs = new();
+    private readonly List<(Node3D Ball, float RestY)> _liberatorBalls = new();
     private readonly Dictionary<string, Material> _lodMaterials = new();
     private Material? _airframeMaterial;
     // Shared across instances (rework defect 2): the decimated-LOD material copies
@@ -368,14 +360,13 @@ public sealed partial class AircraftVisual : Node3D
         _fleetKinematics = _useFleetLivingExterior
             ? FleetExteriorKinematicsModel.ResolveProfile(aircraftId)
             : default;
-        _gearKinematics = FleetExteriorKinematicsModel.ResolveGearKinematics(aircraftId);
         _gearRetractable = ResolveOrCacheGearRetractableMask(aircraftId);
         _useShowcaseCombatFx = UsesShowcaseCombatFx(aircraftId);
         _propBlurProfile = FleetExhaustAndPropModel.ResolvePropBlurProfile(aircraftId);
         _exhaustProfile = FleetExhaustAndPropModel.ResolveExhaustProfile(aircraftId);
         _exhaustState.Reset();
-        _fleetGearRigs.Clear();
         _gearRigs.Clear();
+        _plainGear.Clear();
         _gearRigModel = LoadGearRigModel(aircraftId);
         string path = $"res://assets/aircraft/{aircraftId}/model/{aircraftId}_lod0.glb";
         if (!ResourceLoader.Exists(path) || ResourceLoader.Load<PackedScene>(path) is not PackedScene scene)
@@ -438,16 +429,9 @@ public sealed partial class AircraftVisual : Node3D
 
     private void BindModelRigs(Node3D model)
     {
-        bool rigged = TryBindGearRig(model);
-        if (_aircraftId == "b24j")
-        {
-            BindLiberatorMechanisms(model);
-        }
-        else if (!rigged && _aircraftId is "halifax-b3" or "mosquito-fb6" or "il2m3")
-        {
-            BindAftFoldingGear(model);
-        }
-        else if (_useShowcaseExterior)
+        BindGearRig(model);
+        BindLiberatorBallTurret(model);
+        if (_useShowcaseExterior)
         {
             BindSpitfireExterior(model);
         }

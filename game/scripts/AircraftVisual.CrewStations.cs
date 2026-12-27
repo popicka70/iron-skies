@@ -607,7 +607,7 @@ public sealed partial class AircraftVisual : Node3D
     {
         if (string.Equals(retractNodeName, "BallTurretLift", StringComparison.Ordinal))
         {
-            return _liberatorMechanisms.Count == 0 ? 0.0f : GetBallTurretLiftDeltaY() + BallTurretDropM;
+            return _liberatorBalls.Count == 0 ? 0.0f : GetBallTurretLiftDeltaY() + BallTurretDropM;
         }
 
         return 0.0f;
@@ -637,13 +637,7 @@ public sealed partial class AircraftVisual : Node3D
 
     private float GetBallTurretLiftDeltaY()
     {
-        if (_aircraftId != "b24j" || _liberatorMechanisms.Count == 0)
-        {
-            return 0.0f;
-        }
-
-        LiberatorMechanisms mech = _liberatorMechanisms[0];
-        return mech.Ball is not null ? mech.Ball.Position.Y - mech.BallRestY : 0.0f;
+        return _liberatorBalls.Count == 0 ? 0.0f : _liberatorBalls[0].Ball.Position.Y - _liberatorBalls[0].RestY;
     }
 
     private void SyncCrewStationBallTurretLift()

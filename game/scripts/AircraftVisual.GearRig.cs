@@ -15,6 +15,7 @@ public sealed partial class AircraftVisual
     private readonly record struct BoundGearRig(Node3D?[][] Nodes);
 
     private readonly List<BoundGearRig> _gearRigs = new();
+    private readonly List<Node3D?[]> _plainGear = new();
     private readonly float[] _gearSpinRad = new float[3];
     private readonly float[] _gearSquatM = new float[3];
     private LandingGearRigModel? _gearRigModel;
@@ -46,12 +47,19 @@ public sealed partial class AircraftVisual
         return model;
     }
 
-    /// <summary>False when the type has no <c>gear.json</c>; then the older gear code moves the legs.</summary>
-    private bool TryBindGearRig(Node3D model)
+    /// <summary>
+    /// Without a <c>gear.json</c> (fixed undercarriages and the simple fallback models) only <c>GearMainL</c>, <c>GearMainR</c>
+    /// and <c>GearTail</c> are known: they stay as they are, or vanish when a retractable leg is up.
+    /// </summary>
+    private void BindGearRig(Node3D model)
     {
         if (_gearRigModel is null)
         {
-            return false;
+            _plainGear.Add([
+                model.FindChild("GearMainL", true, false) as Node3D,
+                model.FindChild("GearMainR", true, false) as Node3D,
+                model.FindChild("GearTail", true, false) as Node3D]);
+            return;
         }
 
         var legs = new Node3D?[_gearRigModel.Legs.Length][];
@@ -71,7 +79,20 @@ public sealed partial class AircraftVisual
 
         _gearRigs.Add(new BoundGearRig(legs));
         _gearRigShown.Up = float.NaN;
-        return true;
+    }
+
+    private void UpdatePlainGear(double gearPosition)
+    {
+        bool left = !IsDamagePartDetached(AirframePartId.GearMainL) && (gearPosition > 0.04 || !_gearRetractable.MainLeft);
+        bool right = !IsDamagePartDetached(AirframePartId.GearMainR) && (gearPosition > 0.04 || !_gearRetractable.MainRight);
+        bool third = !IsDamagePartDetached(AirframePartId.GearTailOrNose) && (gearPosition > 0.04 || !_gearRetractable.Third);
+        for (int i = 0; i < _plainGear.Count; i++)
+        {
+            Node3D?[] legs = _plainGear[i];
+            if (legs[0] is { } l) l.Visible = left;
+            if (legs[1] is { } r) r.Visible = right;
+            if (legs[2] is { } t) t.Visible = third;
+        }
     }
 
     private FleetExteriorKinematicsModel.WheelSpec GearWheelSpec(

@@ -49,9 +49,6 @@ public sealed class I16DataTests
         Assert.True(d.Weapons[3].Synchronized);
         Assert.Equal(3, d.GearLegs.Length);
         Assert.True(IronSkies.Game.GalleryShowcaseModel.HasFixedTailwheel("i16"));
-        Assert.Equal(
-            IronSkies.Game.FleetExteriorKinematicsModel.TailGearRetractMode.Fixed,
-            IronSkies.Game.FleetExteriorKinematicsModel.ResolveGearKinematics("i16").TailMode);
         Assert.Equal(1.0, d.PropellerGearRatio, 0.001);
         Assert.Equal(1100.0 * 745.7, d.EngineUnits[0].EnginePower!.PowerWattsAt(0.0), 100.0);
         Assert.Equal(900.0 * 745.7, d.EngineUnits[0].EnginePower!.PowerWattsAt(4500.0), 100.0);

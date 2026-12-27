@@ -84,6 +84,62 @@ public class LandingGearRigTests
         return data;
     }
 
+    [Fact]
+    public void EveryAircraftWithRetractableGearHasARig()
+    {
+        string root = Path.Combine(RepoRoot(), "game/assets/aircraft");
+        foreach (string file in Directory.GetFiles(root, "aircraft.json", SearchOption.AllDirectories))
+        {
+            using JsonDocument def = JsonDocument.Parse(File.ReadAllText(file));
+            bool retracts = def.RootElement.GetProperty("gear").EnumerateArray()
+                .Any(g => !g.TryGetProperty("retractable", out JsonElement r) || r.GetBoolean());
+            Assert.True(!retracts || File.Exists(Path.Combine(Path.GetDirectoryName(file)!, "gear.json")), file);
+        }
+    }
+
+    /// <summary>Which way the main wheels go, and what the third wheel does: +1 outward, -1 inward, 0 fore and aft.</summary>
+    [Theory]
+    [InlineData("bf109-g6", 1, true)]
+    [InlineData("bf109-k4", 1, false)]
+    [InlineData("spitfire-mk9", 1, true)]
+    [InlineData("b24j", 1, false)]
+    [InlineData("fw190-a8", -1, false)]
+    [InlineData("p51d-25", -1, false)]
+    [InlineData("p47d-25", -1, false)]
+    [InlineData("hurricane-mk2b", -1, true)]
+    [InlineData("i16", -1, true)]
+    [InlineData("la7", -1, false)]
+    [InlineData("yak1", -1, true)]
+    [InlineData("bf110-g4", 0, true)]
+    [InlineData("mosquito-fb6", 0, false)]
+    [InlineData("c47", 0, true)]
+    public void WheelsGoTheWayTheyDidOnTheRealAircraft(string aircraft, int side, bool thirdStaysOut)
+    {
+        string json = File.ReadAllText(Path.Combine(RepoRoot(), "game/assets/aircraft", aircraft, "gear.json"));
+        LandingGearRigModel rig = LandingGearRigModel.Parse(json);
+        using JsonDocument doc = JsonDocument.Parse(json);
+        for (int i = 0; i < rig.Legs.Length; i++)
+        {
+            LandingGearRigModel.Leg leg = rig.Legs[i];
+            JsonElement source = doc.RootElement.GetProperty("legs")[i];
+            Vector3 Wheel(float up)
+            {
+                LandingGearRigModel.Evaluate(leg, new(up, 0.0f, 0.0f));
+                return World(leg, source)[leg.WheelNode!].P;
+            }
+            Vector3 way = Wheel(1.0f) - Wheel(0.0f);
+            if (leg.Slot == LandingGearRigModel.LegSlot.Third)
+            {
+                Assert.Equal(!thirdStaysOut, leg.Retracts);
+                Assert.Equal(thirdStaysOut, way.Length() < 1e-3f);
+                continue;
+            }
+            float outward = way.X * (leg.Slot == LandingGearRigModel.LegSlot.MainRight ? 1.0f : -1.0f);
+            Assert.True(way.Y > 0.2f, $"{leg.Slot} does not go up");
+            Assert.True(side == 0 ? MathF.Abs(outward) < 0.3f : outward * side > 0.3f, $"{leg.Slot} moves {way}");
+        }
+    }
+
     /// <summary>The wheels of a shipped gear stand on the contact points of the physics, and bars keep their length.</summary>
     [Theory]
     [MemberData(nameof(Rigged))]

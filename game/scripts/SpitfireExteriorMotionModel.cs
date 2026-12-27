@@ -28,16 +28,6 @@ public static class SpitfireExteriorMotionModel
     // Pneumatic two-position split flaps (A.P. 1565J Part I §16): UP (0 deg) or full DOWN (85 deg).
     public const float SplitFlapMaxDeg = 85.0f;
 
-    // Hydraulic outward-up main undercarriage retraction (A.P. 1565J Part I §§13-14;
-    // real hydraulic pump cycle ~6-10 s, synchronised here to sim.GearPosition so exterior
-    // legs/wheels/fairings match the cockpit UP/DOWN lamps). Standard LF Mk IX tailwheel is FIXED.
-    public const float MainGearRetractMaxDeg = 87.5f;
-    public const double GearLockedUpThreshold = SpitfireCockpitMotionModel.GearLockedUpThreshold;
-    public const double GearLockedDownThreshold = SpitfireCockpitMotionModel.GearLockedDownThreshold;
-    // Subtle realistic Spitfire hydraulic line stagger (~3.5% mid-transit lead on port leg;
-    // both legs are strictly locked at 0 deg when DOWN >= 0.99 and 84 deg when UP <= 0.01).
-    public const double MainGearPortLeadFraction = 0.035;
-
     // Bulged sliding canopy hood travel along external fuselage rails (measured on MH434:
     // +0.52 m aft in Godot +Z clears the rear cockpit sill while stopping 2.9 cm ahead of the
     // dorsal aerial mast and riding 4.7-5.7 cm clear above the aft turtledeck spine).
@@ -75,31 +65,12 @@ public static class SpitfireExteriorMotionModel
     public static readonly Axis3 RudderAxis = new(0.0f, 1.0f, 0.0f);
     public static readonly Axis3 RadiatorFlapAxis = new(1.0f, 0.0f, 0.0f);
 
-    // Canted Spitfire main-gear pintle trunnion axes (swinging legs outward, slightly aft,
-    // and upward into the circular wheel wells at (|x|=1.54, y=1.62) with >=26 mm upper-skin
-    // clearance and fairing doors closing flush over the lower-wing leg troughs).
-    public static readonly Axis3 MainGearLeftAxis = new(-0.05923f, 0.14808f, -0.98720f);
-    public static readonly Axis3 MainGearRightAxis = new(0.05923f, 0.14808f, -0.98720f);
-
-    // Vickers oleo-pneumatic strut compression unit axes in Godot local space (pointing UP
-    // into the upper leg cylinder from wheel axle toward trunnion, measured from build_spitfire.py).
-    public static readonly Axis3 OleoLeftUpAxis = new(0.1382f, 0.9215f, 0.3629f);
-    public static readonly Axis3 OleoRightUpAxis = new(-0.1382f, 0.9215f, 0.3629f);
-
     // Measured Dunlop tyre outer radii (m) on spitfire-mk9_lod0.glb (7.50x10 main, tailwheel).
     public const float MainTyreRadiusM = 0.3143f;
     public const float TailTyreRadiusM = 0.1298f;
+    public const double StandingWheelLoadN = 15_000.0;
     public const double WheelAirborneSpinDecaySec = 3.5;
     public const double WheelBrakeArrestRatePerSec = 14.0;
-
-    // Vickers main oleo stroke calibration (aircraft.json spring=70,000 N/m, static ~15,000 N
-    // / ~0.214 m penetration at 3,357 kg; static mesh sits at 0.0 m offset for runway/gallery
-    // parity; airborne droops -0.075 m, hard landing compresses up to +0.115 m -> 0.19 m total).
-    public const double OleoStaticReferenceM = 0.214;
-    public const double OleoStaticReferenceLoadN = 15_000.0;
-    public const float OleoAirborneDroopM = -0.075f;
-    public const float OleoMaxCompressUpM = 0.115f;
-    public const double OleoRetractFadeMinGear = 0.85;
 
     // Rotol R12/4F5/4 constant-speed 4-blade propeller (A.P. 1565J Part I §20):
     // 35 deg operational pitch range (fine ~23 deg at 0.7R -> coarse ~58 deg at high J);
@@ -125,11 +96,6 @@ public static class SpitfireExteriorMotionModel
         float ElevatorLeftDeg,
         float ElevatorRightDeg,
         float RudderDeg);
-
-    public readonly record struct MainGearAngles(
-        float LeftDeg,
-        float RightDeg,
-        bool TailWheelVisible);
 
     public struct CanopyState
     {
@@ -206,41 +172,6 @@ public static class SpitfireExteriorMotionModel
     {
         double f = SanitizeClamp(flapPosition, 0.0, 1.0);
         return (float)(f * SplitFlapMaxDeg);
-    }
-
-    /// <summary>
-    /// Computes outward-up hydraulic main undercarriage retraction angles (degrees about
-    /// <see cref="MainGearLeftAxis"/> / <see cref="MainGearRightAxis"/>) from <paramref name="gearPosition"/>
-    /// (1 = locked DOWN, 0 = locked UP). Port swings +84°, starboard swings -84° outward-up into the
-    /// circular wheel bays. Standard Spitfire LF Mk IX tailwheel is fixed (always visible).
-    /// </summary>
-    public static MainGearAngles ComputeMainGearRetractionDeg(double gearPosition)
-    {
-        double g = SanitizeClamp(gearPosition, 0.0, 1.0);
-        if (g >= GearLockedDownThreshold)
-        {
-            return new MainGearAngles(LeftDeg: 0.0f, RightDeg: 0.0f, TailWheelVisible: true);
-        }
-        if (g <= GearLockedUpThreshold)
-        {
-            return new MainGearAngles(
-                LeftDeg: MainGearRetractMaxDeg,
-                RightDeg: -MainGearRetractMaxDeg,
-                TailWheelVisible: true);
-        }
-
-        double retract = (GearLockedDownThreshold - g) / (GearLockedDownThreshold - GearLockedUpThreshold);
-        double smooth = SmoothStep(retract);
-
-        // Subtle hydraulic line lead on the port leg during mid-transit (vanishes smoothly at both locks).
-        double midEnvelope = 4.0 * retract * (1.0 - retract);
-        double leftFrac = Math.Clamp(smooth + MainGearPortLeadFraction * midEnvelope, 0.0, 1.0);
-        double rightFrac = Math.Clamp(smooth - 0.5 * MainGearPortLeadFraction * midEnvelope, 0.0, 1.0);
-
-        return new MainGearAngles(
-            LeftDeg: (float)(leftFrac * MainGearRetractMaxDeg),
-            RightDeg: (float)(-rightFrac * MainGearRetractMaxDeg),
-            TailWheelVisible: true);
     }
 
     /// <summary>
@@ -352,55 +283,6 @@ public static class SpitfireExteriorMotionModel
 
         double opening = Math.Max(thermoOpen, Math.Max(groundOpen, manualOpen));
         return (float)(Math.Clamp(opening, 0.0, 1.0) * RadiatorFlapMaxDeg);
-    }
-
-    /// <summary>
-    /// Computes Vickers main oleo sliding offset (m along <see cref="OleoLeftUpAxis"/> /
-    /// <see cref="OleoRightUpAxis"/>) from read-only simulator gear compression and contact load.
-    /// Zero at static runway equilibrium (preserving static ground/Gallery wheel stance),
-    /// negative when unloaded/airborne (droop), positive under extra compression, and smoothly
-    /// zeroed as the leg retracts into the circular wheel bay so the tyre stays flush in the well.
-    /// </summary>
-    public static float ComputeOleoOffsetM(
-        double compressionM,
-        double normalLoadN,
-        double gearPosition)
-    {
-        double gear = SanitizeClamp(gearPosition, 0.0, 1.0);
-        if (gear <= OleoRetractFadeMinGear)
-        {
-            return 0.0f;
-        }
-
-        double retractScale = (gear - OleoRetractFadeMinGear) / (1.0 - OleoRetractFadeMinGear);
-        double comp = double.IsFinite(compressionM) ? Math.Max(0.0, compressionM) : 0.0;
-        double load = double.IsFinite(normalLoadN) ? Math.Max(0.0, normalLoadN) : 0.0;
-
-        // Combine compression depth and normalised spring load so dynamic bounce/landing spikes
-        // read smoothly while static equilibrium (~0.214 m, ~15 kN) evaluates to 0.0 m.
-        double equivComp = load > 0.0
-            ? Math.Max(comp, (load / OleoStaticReferenceLoadN) * OleoStaticReferenceM)
-            : 0.0;
-
-        double rawOffset;
-        if (equivComp <= 1e-4)
-        {
-            rawOffset = OleoAirborneDroopM;
-        }
-        else if (equivComp < OleoStaticReferenceM)
-        {
-            double t = equivComp / OleoStaticReferenceM;
-            rawOffset = OleoAirborneDroopM * (1.0 - t);
-        }
-        else
-        {
-            double extra = equivComp - OleoStaticReferenceM;
-            // Scale over remaining 0.186 m travel to max visual compression.
-            double t = Math.Clamp(extra / 0.186, 0.0, 1.0);
-            rawOffset = t * OleoMaxCompressUpM;
-        }
-
-        return (float)(rawOffset * retractScale);
     }
 
     /// <summary>

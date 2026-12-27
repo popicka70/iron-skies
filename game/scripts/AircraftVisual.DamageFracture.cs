@@ -161,7 +161,7 @@ public sealed partial class AircraftVisual : Node3D
 
     /// <summary>Nodes whose visibility the retraction pose sets every frame; wheels, tyres and oleos are not among them.</summary>
     private static bool IsGearPoseNode(string name) =>
-        name is "GearMainL" or "GearMainR" or "GearTail" || name.StartsWith("GearStowed", StringComparison.Ordinal);
+        name is "GearMainL" or "GearMainR" or "GearTail";
 
     private void SyncDamageVisuals(
         AirframeDamageState damage, double delta, double speedMs, AirframeHitboxLayout? hitboxLayout, bool maskChanged)
@@ -271,8 +271,7 @@ public sealed partial class AircraftVisual : Node3D
         {
             UpdateShowcaseExterior(0.0, 0.0, 0.0, flapPosition, gearPosition, 70.0, false,
                 _damageSpeedMs, 0.0, 0.0, false, 0.5, 0.0,
-                SpitfireExteriorMotionModel.OleoStaticReferenceM, SpitfireExteriorMotionModel.OleoStaticReferenceLoadN,
-                SpitfireExteriorMotionModel.OleoStaticReferenceM, SpitfireExteriorMotionModel.OleoStaticReferenceLoadN, 0.0, 0.0);
+                SpitfireExteriorMotionModel.StandingWheelLoadN, SpitfireExteriorMotionModel.StandingWheelLoadN, 0.0, 0.0);
         }
         else if (_useFleetLivingExterior)
         {
@@ -586,9 +585,9 @@ public sealed partial class AircraftVisual : Node3D
             "Rudder" or "RudderL" or "RudderR" => AirframePartId.Rudder,
             "DragRudderUpperL" or "DragRudderLowerL" => AirframePartId.WingOuterL,
             "DragRudderUpperR" or "DragRudderLowerR" => AirframePartId.WingOuterR,
-            "GearMainL" or "GearStowedL" or "GearOleoL" or "GearOleoPistonL" or "GearWheelL" or "GearTyreMainL" or "GearTyreHubL" => AirframePartId.GearMainL,
-            "GearMainR" or "GearStowedR" or "GearOleoR" or "GearOleoPistonR" or "GearWheelR" or "GearTyreMainR" or "GearTyreHubR" => AirframePartId.GearMainR,
-            "GearTail" or "GearStowedTail" or "GearWheelTail" or "GearTailWheel" or "GearNoseWheel" or "GearTyreTail" or "GearTyreHubTail" => AirframePartId.GearTailOrNose,
+            "GearMainL" or "GearOleoL" or "GearOleoPistonL" or "GearWheelL" or "GearTyreMainL" or "GearTyreHubL" => AirframePartId.GearMainL,
+            "GearMainR" or "GearOleoR" or "GearOleoPistonR" or "GearWheelR" or "GearTyreMainR" or "GearTyreHubR" => AirframePartId.GearMainR,
+            "GearTail" or "GearWheelTail" or "GearTailWheel" or "GearNoseWheel" or "GearTyreTail" or "GearTyreHubTail" => AirframePartId.GearTailOrNose,
             "Propeller" or "PropellerL" or "PropellerL1" or "PropDisc_Propeller" or "PropDisc_PropellerL" or "PropDisc_PropellerL1" => AirframePartId.Propeller0,
             "PropellerR" or "PropellerL2" or "PropDisc_PropellerR" or "PropDisc_PropellerL2" => AirframePartId.Propeller1,
             "PropellerR1" or "PropDisc_PropellerR1" => AirframePartId.Propeller2,
