@@ -61,7 +61,9 @@ name = "wing well"
 outline = [[x, y], ...]
 donor = [0.0, -0.9]                   # the paint is taken this far away (a place without markings)
 mirror = true                         # both sides; false for a hole on the centre line
+plane = "xy"                          # seen from below; "top" for a hole in an upper skin, "yz" from the side
 step = 0.05                           # grid of the patch
+crown = 0.14                          # the middle stands out this far, where the belly is rounder than its edges tell
 
 [[loft]]                              # an old moulded bay goes, one smooth surface comes between two sound sections
 name = "tail belly"
@@ -94,6 +96,11 @@ x = [0.1, 0.7, 0.8, 1.6]              # [none, full, full, none], distance from 
 y = [-2.4, -1.6, 1.0, 1.8]
 z = [-9.0, -8.0, -0.2, 0.2]
 keep = []                             # meshes that stay
+
+[[twin]]                              # a part of one side is damaged or missing: put the mirror image of the other side there
+objects = ["ExteriorStatic"]
+to = "port"                           # the side that is replaced
+box = [0.0, 0.74, -1.3, 2.2, -0.6, -0.1]   # |x|, y, z
 
 [[reshape]]                           # an airframe without room for the real wheel: move the rings of a lofted nacelle
 name = "nacelle"
@@ -171,6 +178,7 @@ two halves on the centre line (draw the starboard one). Outlines of doors that m
 | `clash_door` | 10 | Wheel or leg goes through a door |
 | `struts` | 30 cm² | Struts and braces seen from below with a flush gear up, also through a door on the same leg |
 | `bay_out` | 250 | Points of a well that hang below the closed skin and doors: give the well a `range`. Seams inside an open bay count too (C-47 91, Hs 129 206, both checked by eye), so look at the place with `--view below 1 --at X Y Z WIDTH` |
+| `bay_top_cm2` | 25 | Wells that can be seen from above or beside, gear up: skin is missing over them, or the roof comes through. Glass does not count as cover |
 | `hollow_cm2` | 150 | Area you can look through, because the game does not draw the back of a face |
 | `exposed` | reference | Share of the wheel that is seen from below with the gear up |
 | `open_cm2` | 150 | Open well with the gear up, when the reference says flush |
@@ -181,6 +189,13 @@ two halves on the centre line (draw the starboard one). Outlines of doors that m
 ### Traps
 - `range` on a `[[heal]]`, `well` or `door`: the automatic range takes the first surface up to the first jump. A large old hole or an inner shell of a
   nacelle misleads it, and then a strip of old skin or a step stays.
+- `first = true` on a `well`: the roof stays under the first skin more than 0.25 m above, not under the last one (P-38: the turbocharger bed overhangs
+  the boom).
+- Wells of one leg may touch along an edge: there is no wall between them, only the step of the roof. `roof = 0.46` on a well with `liner = false`
+  says how high its own plates stand, so that the well beside it closes the rest.
+- A nose well under a cockpit: the canopy is no skin for the builder, so nothing stops the roof. Give the depth yourself and stay below the floor.
+- `under = "ExteriorStatic"` on a `well`: the roof stays below this object. Without it the roof measures up to the last skin above, which is the
+  fuselage where it stands over the wing root, and then the roof comes out of the wing (`bay_top_cm2`).
 - `ring` of a `[[heal]]` (default 0.12 m): how far the surroundings shape the patch. On a round nacelle with steep edges the default makes a bulge of
   several centimetres; 0.014 follows the old floor. `donor` must clear the old hole and the whole nacelle, or the patch takes the wrong paint.
 - A `fold` link flips its knee when the line of the brace turns past its airframe end during the swing. It shows as `clash_door`. Put `a` beyond the
@@ -195,6 +210,8 @@ two halves on the centre line (draw the starboard one). Outlines of doors that m
 - An old moulded bay with a lip: do not stack patches, use one `[[loft]]` between two sound sections (Typhoon, Mosquito).
 - `[accept]` in `gear_reference.toml` raises a limit for one aircraft; `third_fixed = true` accepts a tail wheel that stays down. Always with the reason.
 - `[[clean]]` selects by the centre of a face: long faces of an old well need several boxes.
+- A `[[clean]]` box that reaches the height of the wing top takes outer skin with it, and **no audit value shows it** when there is no well under the hole
+  (Mosquito wing roots). `tools/blender/lost_skin.py` compares the build with the shipped model; run it after every new box.
 - The audit does not see a wheel that cuts the wall of its well. Look at a view from above too.
 - A door cut across thin overlapping faces gets dark triangles: a `[[heal]]` over the sound skin with `donor = [0, 0]` first (P-39 wing joint).
 - A second inside-out skin under the belly gives false `poke`: `[[clean]]` the strip, then `[[heal]]` it (B-24).

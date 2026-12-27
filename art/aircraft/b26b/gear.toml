@@ -1,0 +1,131 @@
+base = "7b13e73f8e623d4e948585b58c2d62ee71c47a435b39d06f4f7974bac54ba46c"
+base_size = 15425533
+remove = ["ExteriorWheelWell"]
+
+# The model had the wing low and the nacelles low, too far aft and too far out. AN 01-35E-2 (prints: nacelles 131.5 in from the centre line; wing leading edge at
+# the nacelle 93.8 in behind the propeller; thrust line 90 in over the ground; front view 149.6 px/m): propeller 3.78 m behind the nose (y = 2.92),
+# thrust line z = +0.13, wing at the root z = 0.15-0.87, end of the nacelle 10.55 m behind the nose. The wing gets its shoulder place.
+# The package guns stood where the wing goes now; on the drawing they lie low on the fuselage, muzzles at y = 3.07.
+[[shift]]
+name = "upper package guns"
+delta = [0, 1.0, -0.96]
+box = [0.97, 1.13, 0.50, 2.12, 0.44, 0.60]
+[[shift]]
+name = "lower package guns"
+delta = [-0.33, 1.0, -0.98]
+box = [1.04, 1.21, 0.15, 2.12, 0.10, 0.26]
+[[shift]]
+name = "wing"
+delta = [0, 0, 0.65]
+objects = ["AileronL", "AileronR", "FlapL", "FlapR"]
+box = [0.0, 10.90, -3.05, 1.30, -0.47, 0.25]
+reach = 10.0
+[[shift]]
+name = "wing root fillets"
+delta = [-0.20, 0, 0.65]
+box = [1.10, 1.62, -2.95, 0.90, -0.50, 0.25]
+[[shift]]
+name = "parts on the wing"
+delta = [0, 0, 0.65]
+box = [1.65, 10.90, -3.05, 0.60, -0.47, 0.25]
+reach = 1.70
+[[shift]]
+name = "engines and nacelles"
+delta = [-0.21, 0.32, 0.63]
+objects = ["PropellerL", "PropellerR"]
+box = [2.70, 4.40, -4.10, 2.40, -1.30, 0.32]
+[[reshape]]
+name = "nacelle"
+x = 3.34
+old = [[1.02, 0.1861, 0.74, 0.6956], [0.22, 0.2444, 0.66, 0.6204], [-0.58, 0.3113, 0.55, 0.517], [-1.38, 0.378, 0.44, 0.4136], [-2.18, 0.4358, 0.33, 0.3102], [-2.98, 0.476, 0.2, 0.188], [-3.38, 0.4868, 0.1, 0.094], [-3.73, 0.49, 0.03, 0.0282]]
+new = [[1.02, 0.1, 0.74, 0.78], [0.22, 0.05, 0.7, 0.85], [-0.58, 0.02, 0.67, 0.79], [-1.38, 0, 0.6, 0.71], [-2.18, 0, 0.46, 0.52], [-2.98, 0.02, 0.29, 0.315], [-3.38, 0.02, 0.17, 0.17], [-3.85, 0.045, 0.03, 0.03]]
+
+[[slot]]
+objects = ["FlapL", "FlapR"]
+x = [2.80, 3.88]
+
+# Nose places: three-view, side photo of B-26B-55 42-96153, photo of 40-1464 from starboard, figures of the Martin patent.
+
+[materials]
+dark = [0.05, 0.05, 0.05]
+
+# frames of the old wells
+[[clean]]
+object = "ExteriorExhaustBore"
+box = [0.0, 0.30, 4.30, 5.60, -1.00, -0.50]
+[[clean]]
+object = "ExteriorExhaustBore"
+box = [3.05, 3.65, -0.25, 0.70, -0.16, 0.0]
+
+[main]
+# The direction is a deduction, not a document. A search summary of a 1945 Air Tech article says that the gear went up by a W-strut and a shock
+# strut, not aft, forward or sideways; the article itself could not be opened, other pages say "backwards" and "parallel linkage". The nacelle
+# has room for the upright wheel only between the spars, 0.3 m behind its place on the ground, where the doors have their bulge (photo of
+# 42-96153). So the strut sits on a W of tubes that turns about a shaft at the front end of the bay. The trunnion place is calculated from
+# these two wheel places. Half fork inboard (three-view, front).
+pivot = [3.34, -0.244, -0.6585]
+wheel = [3.34, -1.06, -1.665]
+stowed = [3.34, -1.36, 0.0]
+window = [0.08, 0.88]
+node = [{ name = "GearOleo", pivot = [3.34, -1.06, -0.86], dir = [0, 0, 1], oleo = 0.25 }]
+tyre = { dia = 1.27, width = 0.44, rim = 0.55, style = "holes:10", tread = "ribs", seg = 28 }
+part = [
+  { kind = "tube", a = [3.10, -0.244, -0.6585], b = [3.58, -0.244, -0.6585], r = 0.040 },
+  { kind = "oleo", low_on = "GearOleo", a = [3.34, -1.06, -0.42], b = [3.34, -1.06, -0.97], r = 0.080, stroke = 0.25, split = 0.62 },
+  { kind = "tube", a = [3.12, -0.244, -0.6585], b = [3.30, -1.04, -0.48], r = 0.030 },
+  { kind = "tube", a = [3.56, -0.244, -0.6585], b = [3.38, -1.04, -0.48], r = 0.030 },
+  { kind = "tube", a = [3.12, -0.244, -0.6585], b = [3.30, -1.04, -0.74], r = 0.030 },
+  { kind = "tube", a = [3.56, -0.244, -0.6585], b = [3.38, -1.04, -0.74], r = 0.030 },
+  { kind = "tube", on = "GearOleo", a = [3.38, -1.06, -0.965], b = [3.03, -1.06, -0.965], r = 0.050 },
+  { kind = "tube", on = "GearOleo", a = [3.045, -1.06, -0.94], b = [3.045, -1.06, -1.72], r = 0.046 },
+  { kind = "tube", on = "GearOleo", a = [3.02, -1.06, -1.665], b = [3.32, -1.06, -1.665], r = 0.048 },
+]
+link = [
+  { name = "GearJack", kind = "slide", a = [3.34, 0.95, -0.30], b = [3.34, -1.00, -0.50], r = 0.034 },
+  { name = "GearScissor", kind = "fold", from = "GearMain", on = "GearOleo", a = [3.34, -1.14, -0.72], b = [3.34, -1.13, -0.95], knee = [3.34, -1.30, -0.84], bend = [0, -1, 0], width = 0.10, r = 0.014 },
+]
+# "range": the skin faces behind the bay are long, their centres lie above the automatic range.
+# The first part is the liner of the whole bay, the others only clear the wing skin over the wheel: "clear" over the whole bay opens the nacelle top.
+well = [
+  { range = [-0.83, -0.10], outline = [[3.10, -2.35], [3.58, -2.35], [3.67, -1.85], [3.74, -1.40], [3.74, -0.16], [2.94, -0.16], [2.94, -1.40], [3.01, -1.85]], depth = 1.36, clearance = 0.06, ribs = 0.45, clear = false },
+  { range = [-0.83, -0.10], outline = [[3.74, -1.40], [3.74, -0.16], [2.94, -0.16], [2.94, -1.40], [2.97, -1.50], [3.71, -1.50]], depth = 1.36, liner = false },
+  { range = [-0.83, -0.10], outline = [[3.10, -1.95], [3.58, -1.95], [3.58, -1.48], [3.10, -1.48]], depth = 1.29, liner = false },
+]
+# From the B-10 on the doors close again behind the wheel, all but one section (320th BG list of changes).
+door = [
+  { name = "GearDoorIn", range = [-0.83, -0.10], outline = [[2.94, -1.40], [3.34, -1.40], [3.34, -0.16], [2.94, -0.16]], hinge = [[2.94, -1.36], [2.94, -0.20]], open = 95 },
+  { name = "GearDoorOut", range = [-0.83, -0.10], outline = [[3.34, -1.40], [3.74, -1.40], [3.74, -0.16], [3.34, -0.16]], hinge = [[3.74, -1.36], [3.74, -0.20]], open = 95 },
+  { name = "GearRearIn", range = [-0.83, -0.10], outline = [[3.10, -2.35], [3.34, -2.35], [3.34, -1.40], [2.94, -1.40], [3.01, -1.85]], hinge = [[3.01, -1.85], [2.94, -1.44]], open = 105, shut_when_down = true },
+  { name = "GearRearOut", range = [-0.83, -0.10], outline = [[3.34, -2.35], [3.58, -2.35], [3.67, -1.85], [3.74, -1.40], [3.34, -1.40]], hinge = [[3.67, -1.85], [3.74, -1.44]], open = 105, shut_when_down = true },
+]
+
+[third]
+# Straight aft under the flight deck; the piston turns by 90 degrees, so that the wheel lies flat over the wide doors, fork arm on top.
+pivot = [0, 4.85, -0.42]
+wheel = [0, 5.10, -1.88]
+stowed = [0, 3.44, -0.88]
+window = [0.05, 0.90]
+wheel_on = "GearNoseOleo"
+tyre = { dia = 0.84, width = 0.28, rim = 0.42, style = "spokes:6", tread = "smooth", seg = 28 }
+node = [
+  { name = "GearNoseTurn", pivot = [0, 4.985, -1.21], axis = [0, 0.169, -0.986], deg = 90, dir = [0, -0.169, 0.986] },
+  { name = "GearNoseOleo", on = "GearNoseTurn", pivot = [0, 4.985, -1.21], dir = [0, -0.169, 0.986], oleo = 0.20 },
+]
+part = [
+  { kind = "oleo", low_on = "GearNoseOleo", a = [0, 4.85, -0.42], b = [0, 5.018, -1.40], r = 0.062, stroke = 0.20, split = 0.62 },
+  { kind = "tube", on = "GearNoseOleo", a = [-0.05, 5.017, -1.395], b = [0.21, 5.017, -1.395], r = 0.034 },
+  { kind = "tube", on = "GearNoseOleo", a = [0.195, 5.015, -1.38], b = [0.195, 5.10, -1.90], r = 0.034 },
+  { kind = "tube", on = "GearNoseOleo", a = [0.21, 5.10, -1.88], b = [0.02, 5.10, -1.88], r = 0.034 },
+  { kind = "tube", a = [-0.26, 4.85, -0.42], b = [0.26, 4.85, -0.42], r = 0.040 },
+  { kind = "tube", a = [-0.24, 4.852, -0.44], b = [-0.05, 4.944, -0.96], r = 0.024 },
+  { kind = "tube", a = [0.24, 4.852, -0.44], b = [0.05, 4.944, -0.96], r = 0.024 },
+]
+link = [
+  { name = "GearNoseDrag", kind = "fold", a = [0, 4.05, -0.30], b = [0, 4.90, -0.96], bend = [0, 0, 1], width = 0.14, r = 0.024 },
+  { name = "GearNoseScissor", kind = "fold", from = "GearNoseTurn", on = "GearNoseOleo", a = [0, 5.03, -1.10], b = [0, 5.07, -1.39], knee = [0, 5.24, -1.22], bend = [0, 1, 0], width = 0.10, r = 0.014 },
+]
+well = [{ outline = [[-0.46, 2.96], [0.46, 2.96], [0.46, 4.84], [0.15, 4.84], [0.15, 5.05], [-0.15, 5.05], [-0.15, 4.84], [-0.46, 4.84]], depth = 0.85, ribs = 0.45 }]
+door = [
+  { name = "GearNoseDoor", pair = true, outline = [[0.0, 2.96], [0.46, 2.96], [0.46, 4.84], [0.0, 4.84]], hinge = [[0.46, 3.02], [0.46, 4.78]], open = 88 },
+  { name = "GearNoseLegDoor", outline = [[-0.15, 4.84], [0.15, 4.84], [0.15, 5.05], [-0.15, 5.05]], hinge = [[-0.15, 4.86], [-0.15, 5.03]], open = 95 },
+]

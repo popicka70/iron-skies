@@ -308,8 +308,10 @@ class Leg:
         for side in ((1, -1) if w.get("pair") else (0,)):
             plane = Plane(w.get("plane", "xy"), side or self.side)
             line = plane.mirror(outline_of(w))
+            joined = [(plane.mirror(outline_of(o)), o.get("roof", o["depth"])) for o in self.d["well"]
+                      if o is not w and o.get("plane", "xy") == w.get("plane", "xy")]
             walls, ribs, room = liner(skin, plane, line, w["depth"], w.get("clearance", .018), ribs=w.get("ribs", .22),
-                                      start=depth_range(w, skin, plane, line))
+                                      start=depth_range(w, skin, plane, line), under=w.get("under", ""), joined=joined, first=w.get("first", False))
             print(f"[gear] {self.root}: well {room * 1000:.0f} mm deep (middle value)")
             self.static += [("wheel_well", walls), ("wheel_well_rib", ribs)]
 
@@ -758,6 +760,63 @@ def warp(spec: dict) -> None:
         print(f"[gear] warp {r.get('name', '')}: up to {most * 1000:.0f} mm")
 
 
+def twin(spec: dict) -> None:
+    """Replace a damaged part of one side by the mirror image of the other side. ``box``: |x|, y and z of the part, ``to``: the side that is replaced."""
+    for r in spec.get("twin", ()):
+        x0, x1, y0, y1, z0, z1 = r["box"]
+        good = -1 if r["to"] == "starboard" else 1
+        for name in r["objects"]:
+            o = bpy.data.objects.get(name)
+            if o is None:
+                fail(f"twin: no object {name}")
+            me = o.data
+            n = np.empty(len(me.loops) * 3, np.float32)
+            me.corner_normals.foreach_get("vector", n)
+            me.attributes.new("twin_n", "FLOAT_VECTOR", "CORNER").data.foreach_set("vector", n)
+            bm = bmesh.new()
+            bm.from_mesh(me)
+            bm.transform(o.matrix_world)
+            turn = o.matrix_world.to_3x3().inverted().transposed()
+            for f in bm.faces:
+                for lp in f.loops:
+                    lay = bm.loops.layers.float_vector["twin_n"]
+                    lp[lay] = (turn @ lp[lay]).normalized()
+
+            def within(f: bmesh.types.BMFace, side: int) -> bool:
+                c = f.calc_center_median()
+                return x0 < c.x * side < x1 and y0 < c.y < y1 and z0 < c.z < z1
+
+            for side in (1, -1):
+                for co, no in [(Vector((x * side, 0, 0)), Vector((1, 0, 0))) for x in (x0, x1) if x > 0] + [(Vector((0, y, 0)), Vector((0, 1, 0))) for y in (y0, y1)]:
+                    near = [f for f in bm.faces if x0 - 2 < f.calc_center_median().x * side < x1 + 2]
+                    bmesh.ops.bisect_plane(bm, geom=list({g for f in near for g in (*f.verts, *f.edges)}) + near, dist=2e-5, plane_co=co, plane_no=no)
+            old = [f for f in bm.faces if within(f, -good)]
+            source = [f for f in bm.faces if within(f, good)]
+            bmesh.ops.delete(bm, geom=old, context="FACES")
+            lays = bm.loops.layers
+            uvs, lay, verts = list(lays.uv.values()), lays.float_vector["twin_n"], {}
+            for f in source:
+                loops = list(reversed(f.loops))
+                for lp in loops:
+                    if lp.vert not in verts:
+                        verts[lp.vert] = bm.verts.new((-lp.vert.co.x, lp.vert.co.y, lp.vert.co.z))
+                g = bm.faces.new([verts[lp.vert] for lp in loops])
+                g.smooth, g.material_index = f.smooth, f.material_index
+                for new, lp in zip(g.loops, loops):
+                    v = lp[lay]
+                    new[lay] = Vector((-v.x, v.y, v.z))
+                    for uv in uvs:
+                        new[uv].uv = lp[uv].uv
+            back = o.matrix_world.to_3x3().transposed()
+            bm.transform(o.matrix_world.inverted())
+            normals = [(back @ lp[lay]).normalized() for f in bm.faces for lp in f.loops]
+            bm.to_mesh(me)
+            bm.free()
+            me.attributes.remove(me.attributes["twin_n"])
+            me.normals_split_custom_set(normals)
+            print(f"[gear] twin {name}: {len(old)} faces out, {len(source)} in")
+
+
 def reshape(spec: dict) -> None:
     """Move the rings of a lofted body (a nacelle that is too short or too shallow for the real wheel) to their real places.
 
@@ -913,6 +972,7 @@ def main() -> None:
     bpy.context.view_layer.update()
     shift(spec)
     warp(spec)
+    twin(spec)
     reshape(spec)
     move(spec)
     slot(spec)
@@ -936,8 +996,8 @@ def main() -> None:
             plane = Plane(h.get("plane", "xy"), s)
             donor = h.get("donor", (0, 0))
             line = plane.mirror(outline_of(h))
-            step = skin.heal(plane, line, depth_range(h, skin, plane, line), (donor[0] * (s if plane.name == "xy" else 1), donor[1]),
-                             h.get("step", .05), h.get("ring", .12))
+            step = skin.heal(plane, line, depth_range(h, skin, plane, line), (donor[0] * (s if plane.level else 1), donor[1]),
+                             h.get("step", .05), h.get("ring", .12), h.get("crown", 0.0))
             print(f"[gear] healed {h.get('name', '')} side {s:+d}: edge step {step * 1000:.1f} mm")
     skin.refresh()
     for leg in legs:

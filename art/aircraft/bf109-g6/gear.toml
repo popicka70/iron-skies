@@ -1,0 +1,62 @@
+base = "3bf6bb68dab66a63b504d1759961e72a11b9e600ed4453bdd8790e22a97be857"
+base_size = 16383121
+
+# Old wheel well, strut slot and the dent beside it. The outline ends just outside the fuselage side.
+[[heal]]
+name = "wing well"
+outline = [[0.378, 0.80], [0.56, 0.78], [0.80, 0.70], [1.02, 0.60], [1.40, 0.58], [2.06, 0.60], [2.06, 1.41], [1.80, 1.425], [1.32, 1.43], [1.18, 1.31], [1.02, 1.28], [0.378, 1.28]]
+donor = [0.95, -0.06]
+range = [-0.392, -0.10]
+
+# Struts, pipes and lining of the old well.
+[[clean]]
+object = "ExteriorHardware"
+box = [0.40, 1.65, 0.55, 1.42, -0.37, -0.08]
+materials = ["wheel_well", "wheel_well_rib", "chrome", "hydraulic_brass"]
+
+[main]
+# Trunnion on the fuselage bulkhead; the wheel stands outboard of the leg. The leg swings out and up into the wing.
+pivot = [0.5721, 1.2, -0.3204]
+wheel = [0.9675, 1.46, -1.2356]
+stowed = [1.5747, 1.0312, -0.154]
+axle = [1, -0.03, 0.344]
+stowed_axle = [-0.068, -0.01, 1]
+window = [0.03, 0.86]
+node = [{ name = "GearOleo", pivot = [0.7112, 1.2996, -0.673], dir = [-0.355, -0.2542, 0.8996], oleo = 0.18 }]
+tyre = { dia = 0.66, width = 0.152, rim = 0.36, style = "plate", tread = "ribs", seg = 24 }
+# The strut ends above the tyre; a flat arm passes down between tyre and leg cover to the axle.
+part = [
+  { kind = "tube", a = [0.5721, 1.13, -0.3204], b = [0.5721, 1.27, -0.3204], r = 0.034 },
+  { kind = "tube", a = [0.5721, 1.2, -0.3204], b = [0.7112, 1.2996, -0.673], r = 0.036 },
+  { kind = "tube", a = [0.7043, 1.2946, -0.6553], b = [0.7182, 1.3046, -0.6906], r = 0.041 },
+  { kind = "tube", on = "GearOleo", mat = "chrome", a = [0.6695, 1.2697, -0.5672], b = [0.7483, 1.3262, -0.767], r = 0.026 },
+  { kind = "tube", on = "GearOleo", a = [0.7483, 1.3262, -0.767], b = [0.804, 1.366, -0.908], r = 0.032 },
+  { kind = "tube", on = "GearOleo", a = [0.8005, 1.3635, -0.8992], b = [0.79, 1.381, -0.969], r = [0.026, 0.008] },
+  { kind = "bar", on = "GearOleo", a = [0.7879, 1.3794, -0.9632], b = [0.8992, 1.4669, -1.2785], width = 0.075, height = 0.009, wide = [0, 1, 0.2] },
+  { kind = "tube", on = "airframe", a = [0.4, 1.2, -0.2854], b = [0.5571, 1.2, -0.3204], r = 0.03 },
+  { kind = "hose", points = [[0.5957, 1.2634, -0.3803], [0.7112, 1.3513, -0.6729], [0.7916, 1.3922, -0.8765], [0.8116, 1.4448, -1.0314]], r = 0.006 },
+]
+link = [
+  { name = "GearJack", kind = "slide", a = [1.01, 1.30, -0.20], b = [0.6143, 1.2767, -0.4273], r = 0.018 },
+]
+# The hole follows the strut, then the circle of the tyre, and has a squared outer edge for the small outer door.
+well = [
+  { outline = [[0.440, 1.100], [0.800, 1.060], [1.170, 0.920], [1.250, 0.801], [1.380, 0.706], [1.500, 0.679], [1.845, 0.679], [1.960, 0.781], [1.960, 1.291], [1.850, 1.405], [1.500, 1.405], [1.380, 1.370], [1.240, 1.251], [1.100, 1.270], [0.800, 1.330], [0.440, 1.330]], depth = 0.30, clearance = 0.014, ribs = 0.0 },
+]
+door = [
+  { name = "GearDoor", on = "GearMain", thickness = 0.004, outline = [[0.450, 1.100], [0.800, 1.060], [1.170, 0.920], [1.250, 0.801], [1.380, 0.706], [1.500, 0.679], [1.610, 0.724], [1.685, 0.821], [1.720, 0.941], [1.730, 1.031], [1.720, 1.121], [1.685, 1.241], [1.610, 1.355], [1.500, 1.405], [1.380, 1.370], [1.240, 1.251], [1.100, 1.270], [0.800, 1.330], [0.450, 1.330]] },
+  # "Restabdeckung": hangs open with the gear down, the wheel shuts it last.
+  { name = "GearRestDoor", thickness = 0.004, outline = [[1.500, 0.679], [1.845, 0.679], [1.960, 0.781], [1.960, 1.291], [1.850, 1.405], [1.500, 1.405], [1.610, 1.355], [1.685, 1.241], [1.720, 1.121], [1.730, 1.031], [1.720, 0.941], [1.685, 0.821], [1.610, 0.724]], hinge = [[1.950, 0.801], [1.950, 1.271]], open = 98, keys = [[0, 1], [0.84, 1], [1, 0]] },
+]
+
+[third]
+# Fixed: the 350 x 135 wheel does not fit into the old recess. Strut and wheel as in the G-6 side view (reference-photos/bf109-g6).
+retracts = false
+pivot = [0, -4.225, 0.17]
+wheel = [0, -4.41, -0.07]
+tyre = { dia = 0.350, width = 0.135, rim = 0.17, style = "spokes:8" }
+part = [
+  { kind = "tube", a = [0, -4.215, 0.20], b = [0, -4.265, 0.045], r = 0.030 },
+  { kind = "tube", a = [0, -4.253, 0.082], b = [0, -4.268, 0.037], r = 0.040 },
+  { kind = "fork", a = [0, -4.268, 0.035], b = [0, -4.41, -0.07], gap = 0.142, r = 0.013 },
+]

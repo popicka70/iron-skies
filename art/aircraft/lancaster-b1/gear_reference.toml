@@ -59,3 +59,6 @@ url = "https://airfieldresearchgroup.org.uk/forum/aircraft/4967-aircraft-underca
 id = "S5"
 title = "BBMF Lancaster PA474 major maintenance update (four undercarriage retraction jacks, tail leg oleo)"
 url = "https://www.raf.mod.uk/display-teams/battle-of-britain-memorial-flight/news/lancaster-pa474-major-maintenance-update-2/"
+
+[accept]
+bay_top_cm2 = 110               # seen through the gap in front of the flap

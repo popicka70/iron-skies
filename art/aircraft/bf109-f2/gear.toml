@@ -1,0 +1,84 @@
+base = "2f9595e48b7ac584949087db2b6b1bf536a15d3e8eaadcfc3b155f341e50111b"
+base_size = 16351205
+
+# Old wheel well, strut slot and the dent beside it. The outline ends just outside the fuselage side.
+[[heal]]
+name = "wing well"
+outline = [[0.378, 0.80], [0.56, 0.78], [0.80, 0.70], [1.02, 0.60], [1.40, 0.58], [2.06, 0.60], [2.06, 1.41], [1.80, 1.425], [1.32, 1.43], [1.18, 1.31], [1.02, 1.28], [0.378, 1.28]]
+donor = [0.95, -0.06]
+range = [-0.392, -0.10]
+
+# Struts, pipes and lining of the old well.
+[[clean]]
+object = "ExteriorHardware"
+box = [0.40, 1.65, 0.55, 1.42, -0.37, -0.08]
+materials = ["wheel_well", "wheel_well_rib", "chrome", "hydraulic_brass"]
+
+# Inner roof of the recess in the tail.
+[[clean]]
+object = "FuselageRear"
+box = [0.0, 0.037, -4.246, -4.2385, 0.166, 0.33]
+
+[[clean]]
+object = "FuselageRear"
+box = [0.0, 0.037, -4.29, -4.19, 0.199, 0.33]
+
+[[clean]]
+object = "FuselageRear"
+box = [0.0, 0.037, -4.40, -4.28, 0.224, 0.33]
+
+[[clean]]
+object = "FuselageRear"
+box = [0.0, 0.037, -4.50, -4.40, 0.248, 0.33]
+
+[[clean]]
+object = "FuselageRear"
+box = [0.0, 0.036, -4.61, -4.50, 0.264, 0.33]
+
+
+[main]
+# Trunnion on the fuselage bulkhead; the wheel stands outboard of the leg. The leg swings out and up into the wing.
+pivot = [0.58, 1.2, -0.3207]
+wheel = [0.9675, 1.46, -1.26]
+stowed = [1.5982, 1.0167, -0.1484]
+axle = [1, -0.03, 0.284]
+stowed_axle = [-0.091, -0.008, 1]
+window = [0.03, 0.86]
+node = [{ name = "GearOleo", pivot = [0.7294, 1.3008, -0.6845], dir = [-0.368, -0.2483, 0.8961], oleo = 0.18 }]
+tyre = { dia = 0.65, width = 0.1425, rim = 0.36, style = "plate", tread = "ribs", seg = 24 }
+# The strut ends above the tyre; a flat arm passes down between tyre and leg cover to the axle.
+part = [
+  { kind = "tube", a = [0.58, 1.13, -0.3207], b = [0.58, 1.27, -0.3207], r = 0.034 },
+  { kind = "tube", a = [0.58, 1.2, -0.3207], b = [0.7294, 1.3008, -0.6845], r = 0.036 },
+  { kind = "tube", a = [0.7219, 1.2958, -0.6663], b = [0.7369, 1.3058, -0.7027], r = 0.041 },
+  { kind = "tube", on = "GearOleo", mat = "chrome", a = [0.6846, 1.2706, -0.5753], b = [0.7692, 1.3277, -0.7815], r = 0.026 },
+  { kind = "tube", on = "GearOleo", a = [0.7692, 1.3277, -0.7815], b = [0.829, 1.368, -0.927], r = 0.032 },
+  { kind = "tube", on = "GearOleo", a = [0.8253, 1.3655, -0.9179], b = [0.811, 1.383, -0.987], r = [0.026, 0.008] },
+  { kind = "bar", on = "GearOleo", a = [0.8093, 1.3814, -0.9811], b = [0.9022, 1.4667, -1.2976], width = 0.075, height = 0.009, wide = [0, 1, 0.2] },
+  { kind = "tube", on = "airframe", a = [0.4, 1.2, -0.2857], b = [0.565, 1.2, -0.3207], r = 0.03 },
+  { kind = "hose", points = [[0.6056, 1.2638, -0.3831], [0.7297, 1.3526, -0.6851], [0.8158, 1.3942, -0.8949], [0.8283, 1.4463, -1.0499]], r = 0.006 },
+]
+link = [
+  { name = "GearJack", kind = "slide", a = [1.02, 1.30, -0.20], b = [0.6256, 1.2772, -0.4316], r = 0.018 },
+]
+# The hole follows the strut, then the circle of the tyre.
+well = [
+  { outline = [[0.440, 1.100], [0.800, 1.060], [1.193, 0.920], [1.273, 0.787], [1.403, 0.692], [1.523, 0.670], [1.695, 0.672], [1.813, 0.724], [1.905, 0.812], [1.960, 0.924], [1.973, 1.017], [1.960, 1.109], [1.905, 1.221], [1.813, 1.309], [1.688, 1.386], [1.523, 1.386], [1.403, 1.351], [1.263, 1.237], [1.123, 1.270], [0.800, 1.330], [0.440, 1.330]], depth = 0.30, clearance = 0.014, ribs = 0.0 },
+]
+door = [
+  { name = "GearDoor", on = "GearMain", thickness = 0.004, outline = [[0.450, 1.100], [0.800, 1.060], [1.193, 0.920], [1.273, 0.787], [1.403, 0.692], [1.523, 0.670], [1.633, 0.715], [1.708, 0.807], [1.743, 0.927], [1.753, 1.017], [1.743, 1.107], [1.708, 1.227], [1.633, 1.336], [1.523, 1.386], [1.403, 1.351], [1.263, 1.237], [1.123, 1.270], [0.800, 1.330], [0.450, 1.330]] },
+]
+
+[third]
+# Half retracting: the leg turns aft, the lower half of the 290 x 110 wheel stays outside; no doors.
+pivot = [0, -4.05, 0.135]
+wheel = [0, -4.38, -0.09]
+stowed = [0, -4.4479, 0.100]
+window = [0.05, 0.86]
+tyre = { dia = 0.290, width = 0.110, rim = 0.14, style = "spokes:8" }
+part = [
+  { kind = "tube", a = [0, -4.05, 0.135], b = [0, -4.222, 0.018], r = 0.026 },
+  { kind = "tube", a = [0, -4.200, 0.033], b = [0, -4.228, 0.014], r = 0.034 },
+  { kind = "fork", a = [0, -4.225, 0.016], b = [0, -4.38, -0.09], gap = 0.116, r = 0.011 },
+]
+well = [ { outline = [[-0.036, -4.01], [0.036, -4.01], [0.037, -4.28], [0.058, -4.33], [0.057, -4.49], [0.044, -4.55], [0.020, -4.585], [-0.020, -4.585], [-0.044, -4.55], [-0.057, -4.49], [-0.058, -4.33], [-0.037, -4.28]], depth = 0.18, ribs = 0.0 } ]

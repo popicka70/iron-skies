@@ -37,8 +37,9 @@ import gear_kinematics as gk  # noqa: E402
 
 STEPS = 25
 UP, DOWN = Vector((0, 0, 1)), Vector((0, 0, -1))
+SKY = [UP] + [Vector((x, y, 1)).normalized() for x in (-1, 0, 1) for y in (-1, 0, 1) if x or y] + [Vector((x, y, .4)).normalized() for x, y in ((1, 0), (-1, 0), (0, 1), (0, -1))]
 SWAP = np.array(((1, 0, 0, 0), (0, 0, 1, 0), (0, -1, 0, 0), (0, 0, 0, 1)), float)
-LIMITS = {"poke": 0, "side": 0, "clash_wheel": 0, "clash_leg": 6, "clash_door": 10, "bay_out": 250, "hollow_cm2": 150, "link_mm": 1.0, "contact_mm": 20.0,
+LIMITS = {"poke": 0, "side": 0, "clash_wheel": 0, "clash_leg": 6, "clash_door": 10, "bay_out": 250, "bay_top_cm2": 25, "hollow_cm2": 150, "link_mm": 1.0, "contact_mm": 20.0,
           "track_pct": 4.0, "wheelbase_pct": 4.0, "tyre_pct": 6.0, "third_tyre_pct": 8.0}
 EXPOSED = {"flush": (0.0, 0.02), "partly-exposed": (0.03, 0.85), "exposed": (0.05, 1.0)}
 
@@ -316,6 +317,25 @@ class Aircraft:
                         continue
                     r["bay_out"] += 1
                     r["where"]["bay_out"] = f"{o.name} below the closed skin at ({p[0]:.2f}, {p[1]:.2f}, {p[2]:.2f})"
+        # Walls and roofs that come out of the top or the side of the aircraft: a point that sees the sky.
+        r["bay_top_cm2"], spots = 0.0, {}
+        solid = [o for o in self.rest if not any(k in o.name for k in ("Canopy", "Glass", "Prop", "Pane")) and not any(m and "glass" in m.name.lower() for m in o.data.materials)]
+        shut_all = tree(np.concatenate([t for t, kind, _ in parts.values() if kind == "door"] + [world_tris(o) for o in self.skin_objects + self.bays + solid]))
+        for o in self.bays:
+            if "wheel_well" not in o.name:
+                continue
+            pts, area = samples(world_tris(o), .02)
+            for p, a in zip(pts, area):
+                q = Vector(p)
+                free = [d for d in SKY if shut_all.ray_cast(q + d * .003, d)[0] is None]
+                if len(free) >= 4:  # one or two free rays find their way out through a cockpit or a radiator duct
+                    r["bay_top_cm2"] += a * 1e4
+                    spots.setdefault((round(p[0] * 2), round(p[1] * 2)), []).append((a * 1e4, p, free[0]))
+        for spot in sorted(spots.values(), key=lambda v: -sum(x[0] for x in v))[:4]:
+            _, p, d = spot[len(spot) // 2]
+            r["where"]["bay_top_cm2"] = r["where"].get("bay_top_cm2", "wells seen from above or beside:") + (
+                f" {sum(x[0] for x in spot):.0f} cm2 at ({p[0]:.2f}, {p[1]:.2f}, {p[2]:.2f}) towards ({d.x:.1f}, {d.y:.1f}, {d.z:.1f});")
+        r["bay_top_cm2"] = round(r["bay_top_cm2"])
         # Room of the stowed parts to the closed skin below and above: what to change when something sticks out.
         r["room"] = {}
         shell = tree(np.concatenate([t for t, kind, _ in parts.values() if kind == "door"] + [world_tris(o) for o in self.skin_objects]))
@@ -561,7 +581,7 @@ def main() -> None:
         r = a.measure()
         results.append(r)
         print(f"[audit] {aircraft}: {'PASS' if not r['fail'] else 'FAIL'} " + ", ".join(
-            f"{k}={r[k]}" for k in ("poke", "side", "clash_wheel", "clash_leg", "clash_door", "bay_out", "hollow_cm2", "open_cm2", "contact_mm", "track_pct",
+            f"{k}={r[k]}" for k in ("poke", "side", "clash_wheel", "clash_leg", "clash_door", "bay_out", "bay_top_cm2", "hollow_cm2", "open_cm2", "contact_mm", "track_pct",
                                     "wheelbase_pct", "tyre_pct", "third_tyre_pct")) + f", exposed={r['exposed']}, struts={r['struts']}")
         for f in r["fail"]:
             print(f"[audit]   FAIL {f}")

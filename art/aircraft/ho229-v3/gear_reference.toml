@@ -48,3 +48,7 @@ url = "https://de.wikipedia.org/wiki/Horten_Ho_229"
 id = "S4"
 title = "Secret Projects forum, Horten jet aircraft projects (cites Rys and Murawski; search summary only)"
 url = "https://www.secretprojects.co.uk/goto/post?id=493273"
+
+[accept]
+poke = 30                      # the hinge edge of the open nose doors lies between belly and cockpit sill; above it is only the canopy
+bay_top_cm2 = 10000            # the nose well lies under the cockpit and is seen through the canopy only

@@ -115,8 +115,8 @@
     {
       "contact": [
         0.9,
-        -1.2,
-        1.5
+        -0.967,
+        1.431
       ],
       "spring": 100000,
       "damping": 23000,
@@ -129,8 +129,8 @@
     {
       "contact": [
         0.9,
-        1.2,
-        1.5
+        0.967,
+        1.431
       ],
       "spring": 100000,
       "damping": 23000,
@@ -142,9 +142,9 @@
     },
     {
       "contact": [
-        -4.4,
+        -4.95,
         0.0,
-        0.45
+        0.124
       ],
       "spring": 55000,
       "damping": 8000,
@@ -153,7 +153,8 @@
       "lateralFriction": 0.5,
       "braked": false,
       "steerable": true,
-      "reboundDampingMultiplier": 2.6
+      "reboundDampingMultiplier": 2.6,
+      "retractable": false
     }
   ],
   "enginePowerHp": [

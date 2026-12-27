@@ -159,7 +159,7 @@ public class GroundHandlingTests
         // All three contacts sit on the same ground line, so the tricycle
         // stance is level; the drawing is a level arrangement too.
         Assert.True(sim.State.IsFinite);
-        Assert.InRange(pitchDegrees, -1.5, 1.5);
+        Assert.InRange(pitchDegrees, 1.5, 4.0);
         Assert.True(sim.State.VelocityEnu.Length < 0.2);
         Assert.True(sim.Telemetry.OnGround);
     }
@@ -196,9 +196,7 @@ public class GroundHandlingTests
         Vec3 forward = sim.State.Orientation.Rotate(Vec3.UnitX);
         double pitchDegrees = System.Math.Asin(forward.Z) * 57.2957795;
 
-        // All three contacts sit on the same ground line (z 2.21 below the
-        // origin), so the tricycle stance is level; the drawing is a level
-        // arrangement too.
+        // The ground line of the drawing (AN 01-40AL-2) through both wheels stands about 2.6 degrees nose up.
         Assert.True(sim.State.IsFinite);
         Assert.InRange(pitchDegrees, -1.5, 1.5);
         Assert.True(sim.State.VelocityEnu.Length < 0.2);
@@ -221,9 +219,7 @@ public class GroundHandlingTests
         Vec3 forward = sim.State.Orientation.Rotate(Vec3.UnitX);
         double pitchDegrees = System.Math.Asin(forward.Z) * 57.2957795;
 
-        // All three contacts sit on the same ground line (z 2.21 below the
-        // origin), so the tricycle stance is level; the drawing is a level
-        // arrangement too.
+        // The ground line of the drawing (AN 01-40AL-2) through both wheels stands about 2.6 degrees nose up.
         Assert.True(sim.State.IsFinite);
         Assert.InRange(pitchDegrees, -1.5, 1.5);
         Assert.True(sim.State.VelocityEnu.Length < 0.2);

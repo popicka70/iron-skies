@@ -61,7 +61,6 @@ LIMITS = {
     ("b24j", "nose"): 0.15,  # the turret ring, 44 mm thick, at one elevation
     ("b24j", "tail"): 0.15,
 }
-TAIL_LEG_STAYS_OUT = {"bf110-g4"}  # ResolveGearKinematics: the leg does not vanish when it is up
 AZ_STEPS, EL_STEPS = 9, 7
 NEAR_M, FAR_M = 0.05, 12.0
 
@@ -91,7 +90,7 @@ def arc_aims(mount: dict) -> list[tuple[float, float]]:
 
 def tail_leg_vanishes(aircraft: str) -> bool:
     legs = json.loads((AIRCRAFT / aircraft / "aircraft.json").read_text(encoding="utf-8")).get("gear", [])
-    return len(legs) > 2 and legs[2].get("retractable", True) and aircraft not in TAIL_LEG_STAYS_OUT
+    return len(legs) > 2 and legs[2].get("retractable", True)
 
 
 def nearest(parts: list[tuple[str, np.ndarray]], origin: np.ndarray, direction: np.ndarray) -> tuple[float, str | None]:

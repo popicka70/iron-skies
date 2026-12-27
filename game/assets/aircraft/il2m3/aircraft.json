@@ -179,7 +179,8 @@
       "lateralFriction": 0.52,
       "braked": false,
       "steerable": true,
-      "reboundDampingMultiplier": 2.6
+      "reboundDampingMultiplier": 2.6,
+      "retractable": false
     }
   ],
   "superchargerGears": [

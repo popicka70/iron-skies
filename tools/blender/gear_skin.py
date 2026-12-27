@@ -23,23 +23,24 @@ Outline = Sequence[tuple[float, float]]
 
 
 class Plane:
-    """Drawing plane of an outline and the direction from which the skin is seen. ``xy``: from below; ``yz``: from outside."""
+    """Drawing plane of an outline and the direction from which the skin is seen. ``xy``: from below; ``top``: from above; ``yz``: from outside."""
 
     def __init__(self, name: str, side: int) -> None:
         self.name, self.side = name, side
-        self.into = Vector((0, 0, 1)) if name == "xy" else Vector((-side, 0, 0))
+        self.level = name in ("xy", "top")
+        self.into = Vector((0, 0, 1 if name == "xy" else -1)) if self.level else Vector((-side, 0, 0))
 
     def flat(self, p: Vector) -> tuple[float, float]:
-        return (p.x, p.y) if self.name == "xy" else (p.y, p.z)
+        return (p.x, p.y) if self.level else (p.y, p.z)
 
     def lift(self, a: float, b: float, depth: float = 0.0) -> Vector:
-        return Vector((a, b, depth)) if self.name == "xy" else Vector((-self.side * depth, a, b))
+        return Vector((a, b, depth * self.into.z)) if self.level else Vector((-self.side * depth, a, b))
 
     def depth(self, p: Vector) -> float:
         return p.dot(self.into)
 
     def mirror(self, outline: Outline) -> list[tuple[float, float]]:
-        return [(self.side * a, b) for a, b in outline] if self.name == "xy" else [tuple(p) for p in outline]
+        return [(self.side * a, b) for a, b in outline] if self.level else [tuple(p) for p in outline]
 
 
 def inside(poly: Outline, x: float, y: float) -> bool:
@@ -102,14 +103,15 @@ class Skin:
                 self.owner.append(name)
         self.tree = BVHTree.FromPolygons(verts, polys)
 
-    def hits(self, plane: Plane, a: float, b: float, limit: int = 8) -> list[Vector]:
-        """Every crossing of the skin on the line into the aircraft at (a, b), nearest first."""
+    def hits(self, plane: Plane, a: float, b: float, limit: int = 8, only: str = "") -> list[Vector]:
+        """Every crossing of the skin (or only of the object ``only``) on the line into the aircraft at (a, b), nearest first."""
         p, out = plane.lift(a, b, -50.0), []
         for _ in range(limit):
-            q = self.tree.ray_cast(p, plane.into)[0]
+            q, _, face, _ = self.tree.ray_cast(p, plane.into)
             if q is None:
                 break
-            out.append(q)
+            if not only or self.owner[face] == only:
+                out.append(q)
             p = q + plane.into * 5e-4
         return out
 
@@ -241,8 +243,29 @@ class Skin:
                 faces = [f for f in bm.faces if near(f)]
                 bmesh.ops.bisect_plane(bm, geom=list({e for f in faces for e in (*f.verts, *f.edges)}) + faces, dist=2e-5, plane_co=co, plane_no=no)
             bm.normal_update()
-            sel = [f for f in bm.faces if near(f) and lo < plane.depth(f.calc_center_median()) < hi
-                   and inside(outline, *plane.flat(f.calc_center_median()))]
+
+            def boxed(f: bmesh.types.BMFace) -> bool:
+                c = f.calc_center_median()
+                return lo < plane.depth(c) < hi and min(xs) < plane.flat(c)[0] < max(xs) and inside(outline, *plane.flat(c))
+
+            def covered(f: bmesh.types.BMFace) -> int:
+                """2: skin behind all of the face, 1: behind a part (outer skin that runs under a bulge), 0: none."""
+                c = f.calc_center_median()
+                if abs(f.normal.dot(plane.into)) < .3:
+                    return 2
+                spots = [c] + [v.co.lerp(c, .12) for v in f.verts] + [(e.verts[0].co + e.verts[1].co) / 2 * .88 + c * .12 for e in f.edges]
+                seen = [tree.ray_cast(q + plane.into * .004, plane.into)[0] is not None for q in spots]
+                return 2 if all(seen) else 1 if any(seen) else 0
+
+            # Split the faces that are only partly covered, so that the outer skin stays right up to the edge of the bulge.
+            for _ in range(6):
+                edges = {e for f in bm.faces if boxed(f) and covered(f) == 1 for e in f.edges if e.calc_length() > .02}
+                if not edges:
+                    break
+                bmesh.ops.subdivide_edges(bm, edges=list(edges), cuts=1)
+                bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 3])
+                bm.normal_update()
+            sel = [f for f in bm.faces if boxed(f) and covered(f) == 2]
             if sel:
                 bmesh.ops.delete(bm, geom=sel, context="FACES")
                 self.touched.add(name)
@@ -252,9 +275,10 @@ class Skin:
     # --- closing an old opening ----------------------------------------------------------------
 
     def heal(self, plane: Plane, outline: Outline, depth: tuple[float, float], donor: tuple[float, float], step: float = .05,
-             ring: float = .12) -> float:
+             ring: float = .12, crown: float = 0.0) -> float:
         """Remove everything inside the outline and span it with new skin that takes its paint ``donor`` metres away.
 
+        ``crown``: how far the middle of the patch stands out, for a belly that is rounder than its edges tell.
         The outline must lie on sound skin all the way round. Returns the largest step at the edge, in metres.
         """
         fine = polyline(outline, step)
@@ -297,7 +321,14 @@ class Skin:
         edge = [list(rim.values())[i] for i in order]
         if len(edge) < 8:
             raise ValueError("heal: the cut has no closed edge")
-        z_at = _plate([*samples[:: max(1, len(samples) // 500)], *((*plane.flat(p), plane.depth(p)) for p in edge[:: max(1, len(edge) // 150)])])
+        flat = _plate([*samples[:: max(1, len(samples) // 500)], *((*plane.flat(p), plane.depth(p)) for p in edge[:: max(1, len(edge) // 150)])])
+
+        def z_at(a: float, b: float) -> float:
+            if not crown:
+                return flat(a, b)
+            u, v = (max(0.0, min(1.0, (q - min(r)) / (max(r) - min(r)))) for q, r in ((a, xs), (b, ys)))
+            return flat(a, b) - crown * (16 * u * (1 - u) * v * (1 - v)) ** 1.5
+
         worst = max(abs(z_at(*plane.flat(p)) - plane.depth(p)) for p in edge)
         loop = [plane.flat(p) for p in edge]
         pts = [Vector(p) for p in loop]
@@ -617,9 +648,13 @@ def thicken(bm: bmesh.types.BMesh, thickness: float) -> bmesh.types.BMesh:
 
 
 def liner(skin: Skin, plane: Plane, outline: Outline, depth: float, clearance: float = .018, step: float = .12,
-          ribs: float = .22, start: tuple[float, float] = (-9e9, 9e9)) -> tuple[bmesh.types.BMesh, bmesh.types.BMesh, float]:
+          ribs: float = .22, start: tuple[float, float] = (-9e9, 9e9), under: str = "", joined: Sequence[tuple[Outline, float]] = (),
+          first: bool = False) -> tuple[bmesh.types.BMesh, bmesh.types.BMesh, float]:
     """Walls and roof of a well, and its ribs. The roof stays ``clearance`` under the far skin of the aircraft. Returns the free depth.
 
+    ``under``: the object that covers the well, where another part (a fuselage over a wing root) stands above it.
+    ``first``: the roof stays under the first skin above the well, not under the last (a bulge that overhangs the body).
+    ``joined``: outline and depth of the wells beside this one. Between two wells there is no wall, only the step of the roof.
     ``start``: depths of the outer skin. Skin between it and the roof goes away (``Skin.clear``).
     """
     loop = polyline(outline, step)
@@ -631,7 +666,9 @@ def liner(skin: Skin, plane: Plane, outline: Outline, depth: float, clearance: f
         if not first:
             return None
         low = first[0]
-        far = [h for h in hits[-1:] if (h - low).dot(into) > .035]
+        if under:
+            hits = [h for h in skin.hits(plane, a, b, 12, under) if (h - low).dot(into) < .8] or hits
+        far = [h for h in hits if (h - low).dot(into) > .25][:1] if first else [h for h in hits[-1:] if (h - low).dot(into) > .035]
         room = min(depth, (far[0] - low).dot(into) - clearance) if far else depth
         return low, low + into * max(room, .012)
 
@@ -642,15 +679,45 @@ def liner(skin: Skin, plane: Plane, outline: Outline, depth: float, clearance: f
             x, y = min(xs) + i * step, min(ys) + j * step
             if inside(loop, x, y) and near_edge(loop, x, y) > step * .4:
                 grid.append((x, y))
-    vs, _, fs, *_ = delaunay_2d_cdt([Vector(p) for p in grid], [], [list(range(len(loop)))], 1, 1e-6)
-    lev = [level(p.x, p.y) for p in vs]
-    known = [i for i, v in enumerate(lev) if v]
-    if not known:
-        raise ValueError("well: no skin over the outline")
-    for i, v in enumerate(lev):
-        if v is None:  # just off the skin: take the nearest known depth
-            k = min(known, key=lambda q: (vs[q] - vs[i]).length)
-            lev[i] = tuple(plane.lift(vs[i].x, vs[i].y, plane.depth(p)) for p in lev[k])
+    SPOTS = [(a / 5, b / 5) for a in range(6) for b in range(6 - a) if max(a, b, 5 - a - b) < 5]
+    for turn in range(6):
+        vs, _, fs, *_ = delaunay_2d_cdt([Vector(p) for p in grid], [], [list(range(len(loop)))], 1, 1e-6)
+        lev = [level(p.x, p.y) for p in vs]
+        known = [i for i, v in enumerate(lev) if v]
+        if not known:
+            raise ValueError("well: no skin over the outline")
+        for i, v in enumerate(lev):
+            if v is None:  # just off the skin: take the nearest known depth
+                k = min(known, key=lambda q: (vs[q] - vs[i]).length)
+                lev[i] = tuple(plane.lift(vs[i].x, vs[i].y, plane.depth(p)) for p in lev[k])
+        # A flat roof face between two corners can come through a skin that curves, for example at a wheel bulge on top of the wing:
+        # give the roof a corner at the worst place of each such face, and in the last turn lower the corners that are left.
+        tops, more, over = [plane.depth(b) for _, b in lev], [], 0.0
+        for f in fs:
+            worst = (clearance * .5, None)
+            for u, v in SPOTS:
+                w = (u, v, 1 - u - v)
+                q = sum((vs[i] * k for i, k in zip(f, w)), Vector((0, 0)))
+                free = level(q.x, q.y)
+                if free is None:
+                    continue
+                high = sum(tops[i] * k for i, k in zip(f, w)) - plane.depth(free[1])
+                if high > worst[0]:
+                    worst = (high, q)
+                if turn == 5 and high > clearance * .5:
+                    for i, k in zip(f, w):
+                        if k > .2:
+                            tops[i] -= high
+                            lev[i] = (lev[i][0], lev[i][1] - into * high)
+            if worst[1] is not None:
+                over = max(over, worst[0])
+                if near_edge(loop, *worst[1]) > .012 and inside(loop, *worst[1]):
+                    more.append((worst[0], tuple(worst[1])))
+        if not more and turn < 5 and over == 0.0:
+            break
+        for _, q in sorted(more, reverse=True)[:24]:
+            if all((q[0] - g[0]) ** 2 + (q[1] - g[1]) ** 2 > .02 ** 2 for g in grid):
+                grid.append(q)
     room = sorted((b - a).dot(into) for a, b in (lev[i] for i in known))
     bm, rib = bmesh.new(), bmesh.new()
     top = [bm.verts.new(b) for _, b in lev]
@@ -667,6 +734,12 @@ def liner(skin: Skin, plane: Plane, outline: Outline, depth: float, clearance: f
         face(bm, [top[i] for i in f], sum((lev[i][0] for i in f), Vector()) / 3 - into)
     for i in range(len(loop)):
         j = (i + 1) % len(loop)
+        beside = [d for line, d in joined if all(near_edge(line, *q) < .006 for q in (loop[i], loop[j]))]
+        if beside:
+            step = [lev[k][0] + into * max(beside) for k in (i, j)]
+            if all((top[k].co - q).dot(into) > .01 for k, q in zip((i, j), step)):
+                face(bm, (bm.verts.new(step[0]), bm.verts.new(step[1]), top[j], top[i]), centre)
+            continue
         if (low[i].co - top[i].co).length > 1e-4 or (low[j].co - top[j].co).length > 1e-4:
             face(bm, (low[i], low[j], top[j], top[i]), centre)
     # Ribs run along the longer side of the well, a few centimetres deep.

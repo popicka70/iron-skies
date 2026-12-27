@@ -25,7 +25,7 @@ motion = "semi"              # semi-retractable, lower part of tyre stays visibl
 stowed = "partly-exposed"
 tyre_diameter_m = 0.29       # 290 x 110
 tyre_width_m = 0.11
-wheelbase_m = 5.4            # estimate from the K-4 drawing, +/- 0.3
+wheelbase_m = 5.85   # G-6 side drawing 5.92 m, photo of D-FWME 5.80 m, K-4 drawing 5.83 m
 doors = false
 
 [confidence]

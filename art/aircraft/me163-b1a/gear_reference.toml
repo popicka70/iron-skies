@@ -51,3 +51,4 @@ url = "https://commons.wikimedia.org/wiki/File:Messerschmitt_Me_163_3-view.svg"
 
 [accept]
 main_motion = true             # the dolly is dropped: it does not swing, the game hides it when the gear goes up
+bay_top_cm2 = 140              # the tail wheel well is seen through the open rocket nozzle only

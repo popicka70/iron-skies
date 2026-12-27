@@ -50,3 +50,6 @@ url = "https://all-aero.com/2023/12/25/arado-ar-234"
 id = "S5"
 title = "airpages.ru, Ar 234"
 url = "https://airpages.ru/eng/lw/ar234.shtml"
+
+[accept]
+bay_top_cm2 = 6000             # the nose well stands behind the glass nose: its front wall is the bulkhead one sees through the glass

@@ -8,7 +8,7 @@ legs_per_side = 1
 wheels_per_side = 1
 swing_deg = 85.0
 wheel_twist_deg = 0.0        # flat from the 85 deg swing about the fore-aft axis
-stowed = "partly-exposed"    # tyre top fills the upper-wing teardrop bulge; Restabdeckung often removed in the field
+stowed = "flush"   # the outer door (Restabdeckung) closes the rest of the wheel
 track_m = 1.975              # museum measurement; published 2.06; same as F-2/K-4, NOT 2.4
 tyre_diameter_m = 0.66       # 660 x 160
 tyre_width_m = 0.16
@@ -23,7 +23,7 @@ kind = "tail"
 retracts = false             # 350 x 135 wheel did not fit the recess; linkage disconnected, wheel fixed down
 tyre_diameter_m = 0.35
 tyre_width_m = 0.135
-wheelbase_m = 5.4            # estimate from the K-4 drawing, +/- 0.3
+wheelbase_m = 5.85   # G-6 side drawing 5.92 m, photo of D-FWME 5.80 m, K-4 drawing 5.83 m
 doors = false
 
 [confidence]
@@ -79,3 +79,6 @@ url = "https://ww2aircraft.net/forum/threads/bf-109-landing-gear-dimensions.6257
 id = "S7"
 title = "IL-2 museum, Bf 109 G-6"
 url = "https://il2sturmovik.com/museum/fighters/bf-109-g-6/"
+
+[accept]
+clash_wheel = 5                # the wheel brushes the 2 cm rim of wing skin that is left hidden under the edge of the wheel bulge

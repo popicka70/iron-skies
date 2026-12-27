@@ -34,6 +34,7 @@ name = "nose well"
 mirror = false
 outline = [[-0.40, 0.40], [0.40, 0.40], [0.40, 2.86], [0.30, 2.94], [-0.30, 2.94], [-0.40, 2.86]]
 donor = [0.85, 0.0]
+crown = 0.15                          # the covers of the old model stood this low
 range = [-0.56, 0.30]
 
 [main]
@@ -105,23 +106,37 @@ door = [
 ]
 
 [third]
-pivot = [0, 2.38, 0.35]
+# The leg folds aft under the cockpit floor (z 0.31); the wheel stands upright behind the seat, in the spine.
+pivot = [0, 2.38, 0.20]
 wheel = [0, 2.27, -1.107]
-stowed = [0, 0.9191, 0.300]
+stowed = [0, 1.072, 0.260]
 window = [0.12, 0.86]
 node = [{ name = "GearNoseOleo", pivot = [0, 2.38, -0.30], dir = [0, 0, 1], oleo = 0.18 }]
 tyre = { dia = 0.985, width = 0.375, rim = 0.40, style = "disc", tread = "smooth", seg = 28 }
 part = [
-  { kind = "tube", a = [0, 2.38, 0.35], b = [0, 2.38, -0.26], r = 0.075 },
+  { kind = "tube", a = [0, 2.38, 0.20], b = [0, 2.38, -0.26], r = 0.075 },
   { kind = "tube", on = "GearNoseOleo", a = [0, 2.38, -0.10], b = [0, 2.38, -0.44], r = 0.066, mat = "chrome" },
   { kind = "tube", on = "GearNoseOleo", a = [0, 2.38, -0.42], b = [0, 2.375, -0.565], r = 0.074 },
-  { kind = "tube", a = [-0.26, 2.38, 0.35], b = [0.26, 2.38, 0.35], r = 0.045 },
+  { kind = "tube", a = [-0.26, 2.38, 0.20], b = [0.26, 2.38, 0.20], r = 0.045 },
   { kind = "fork", on = "GearNoseOleo", a = [0, 2.377, -0.52], b = [0, 2.27, -1.107], gap = 0.41, r = 0.032 },
   { kind = "tube", a = [-0.24, 2.37, -0.20], b = [0.24, 2.37, -0.20], r = 0.028 },
+  # lining of the front bay: the roof lies just under the cockpit floor
+  { kind = "plate", on = "airframe", mat = "wheel_well", thickness = 0.003, points = [[-0.318, 1.600, 0.300], [0.318, 1.600, 0.300], [0.318, 2.618, 0.300], [-0.318, 2.618, 0.300]] },
+  { kind = "plate", on = "airframe", mat = "wheel_well", thickness = 0.003, points = [[-0.318, 1.600, -0.105], [-0.318, 1.950, -0.030], [-0.318, 1.950, 0.300], [-0.318, 1.600, 0.300]] },
+  { kind = "plate", on = "airframe", mat = "wheel_well", thickness = 0.003, points = [[-0.318, 1.950, -0.030], [-0.318, 2.300, 0.050], [-0.318, 2.300, 0.300], [-0.318, 1.950, 0.300]] },
+  { kind = "plate", on = "airframe", mat = "wheel_well", thickness = 0.003, points = [[-0.318, 2.300, 0.050], [-0.318, 2.620, 0.150], [-0.318, 2.620, 0.300], [-0.318, 2.300, 0.300]] },
+  { kind = "plate", on = "airframe", mat = "wheel_well", thickness = 0.003, points = [[0.318, 1.600, -0.105], [0.318, 1.950, -0.030], [0.318, 1.950, 0.300], [0.318, 1.600, 0.300]] },
+  { kind = "plate", on = "airframe", mat = "wheel_well", thickness = 0.003, points = [[0.318, 1.950, -0.030], [0.318, 2.300, 0.050], [0.318, 2.300, 0.300], [0.318, 1.950, 0.300]] },
+  { kind = "plate", on = "airframe", mat = "wheel_well", thickness = 0.003, points = [[0.318, 2.300, 0.050], [0.318, 2.620, 0.150], [0.318, 2.620, 0.300], [0.318, 2.300, 0.300]] },
+  { kind = "plate", on = "airframe", mat = "wheel_well", thickness = 0.003, points = [[-0.318, 2.618, 0.180], [0.318, 2.618, 0.180], [0.318, 2.618, 0.300], [-0.318, 2.618, 0.300]] },
 ]
 link = [
   { name = "GearNoseBraceR", kind = "slide", a = [0.255, 0.62, -0.10], b = [0.24, 2.37, -0.20], r = 0.026 },
   { name = "GearNoseBraceL", kind = "slide", a = [-0.255, 0.62, -0.10], b = [-0.24, 2.37, -0.20], r = 0.026 },
 ]
-well = [{ outline = [[-0.32, 0.43], [0.32, 0.43], [0.32, 2.62], [-0.32, 2.62]], depth = 1.12, range = [-0.56, 0.30], ribs = 0, clearance = 0.02 }]
+well = [
+  { outline = [[-0.32, 0.43], [0.32, 0.43], [0.32, 1.30], [-0.32, 1.30]], depth = 1.07, range = [-0.56, 0.30], ribs = 0, clearance = 0.02 },
+  { outline = [[-0.32, 1.30], [0.32, 1.30], [0.32, 1.60], [-0.32, 1.60]], depth = 0.86, range = [-0.56, 0.30], ribs = 0, clearance = 0.02 },
+  { outline = [[-0.32, 1.60], [0.32, 1.60], [0.32, 2.62], [-0.32, 2.62]], depth = 0.82, roof = 0.46, range = [-0.56, 0.30], liner = false },
+]
 door = [{ name = "GearNoseDoor", pair = true, thickness = 0.008, range = [-0.56, 0.30], outline = [[0.0, 0.43], [0.32, 0.43], [0.32, 2.62], [0.0, 2.62]], hinge = [[0.32, 0.50], [0.32, 2.55]], open = 90 }]

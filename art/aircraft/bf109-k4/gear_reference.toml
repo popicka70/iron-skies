@@ -8,7 +8,7 @@ legs_per_side = 1
 wheels_per_side = 1
 swing_deg = 85.0
 wheel_twist_deg = 0.0        # flat from the 85 deg swing about the fore-aft axis
-stowed = "partly-exposed"    # leg fairings cover half the cut-out; Restabdeckung covers the rest (often removed); tyre top in upper fairing
+stowed = "flush"   # the outer door (Restabdeckung) closes the rest of the wheel
 track_m = 1.975              # museum measurement of a 109, published 2.06
 tyre_diameter_m = 0.66       # 660 x 190
 tyre_width_m = 0.19
@@ -26,7 +26,7 @@ wheel_twist_deg = 0.0
 stowed = "flush"             # two flap halves close over it
 tyre_diameter_m = 0.35       # 350 x 135
 tyre_width_m = 0.135
-wheelbase_m = 5.5            # drawing-derived, medium/low
+wheelbase_m = 5.83   # K-4 side drawing
 doors = true
 doors_closed_when_down = false   # two clamshell halves spring-open when the wheel extends
 
@@ -82,3 +82,6 @@ url = "https://ww2aircraft.net/forum/threads/bf-109-landing-gear-dimensions.6257
 id = "S6"
 title = "Wikipedia, Messerschmitt Bf 109"
 url = "https://en.wikipedia.org/wiki/Messerschmitt_Bf_109"
+
+[accept]
+clash_wheel = 5                # the wheel brushes the 2 cm rim of wing skin that is left hidden under the edge of the wheel bulge
