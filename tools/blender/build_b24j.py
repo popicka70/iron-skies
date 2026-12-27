@@ -119,11 +119,13 @@ CONTACT_Z = -2.545
 FIN_X = 3.96
 
 FIN_STATIONS = [
-    (-0.84, 18.09, 18.23), (-0.80, 17.71, 18.59), (-0.65, 17.27, 19.02),
-    (-0.42, 16.98, 19.27), (-0.12, 16.77, 19.38), (0.25, 16.67, 19.40),
-    (0.65, 16.65, 19.40), (1.20, 16.66, 19.41), (1.50, 16.72, 19.34),
-    (1.80, 16.86, 19.20), (2.00, 17.03, 19.02), (2.20, 17.31, 18.74),
-    (2.30, 17.52, 18.53), (2.34, 17.69, 18.36), (2.385, 17.96, 18.10),
+    (-0.840, 18.09, 18.23), (-0.825, 17.88, 18.42), (-0.805, 17.74, 18.555),
+    (-0.780, 17.60, 18.69), (-0.725, 17.42, 18.88), (-0.650, 17.27, 19.02),
+    (-0.540, 17.11, 19.16), (-0.420, 16.98, 19.27), (-0.120, 16.77, 19.38),
+    ( 0.250, 16.67, 19.40), ( 0.650, 16.65, 19.40), ( 1.200, 16.66, 19.41),
+    ( 1.500, 16.72, 19.34), ( 1.800, 16.86, 19.20), ( 2.000, 17.03, 19.02),
+    ( 2.120, 17.18, 18.88), ( 2.200, 17.31, 18.74), ( 2.238, 17.38, 18.678),
+    ( 2.300, 17.52, 18.53), ( 2.340, 17.69, 18.36), ( 2.385, 17.96, 18.10),
 ]
 
 
@@ -897,13 +899,18 @@ def build_surfaces(exterior, mats):
     for sign, side in ((-1, "L"), (1, "R")):
         def fin_ring(h, a, b, control):
             hinge = max(a + 0.001, min(b - 0.001, 18.57 + 0.041 * h))
-            # 12 mm crisp physical gap between Fin TE and Rudder LE
-            c, d = (hinge + 0.012, b) if control else (a, hinge - 0.002)
+            # 10 mm crisp physical gap between Fin TE and Rudder LE; rudder follows smooth oval to both tips
+            c, d = (hinge + 0.008, b) if control else (a, hinge - 0.002)
             d = max(d, c + 0.004)
             width = max(0.008, min(0.145, (b - a) * 0.087))
+            if control:
+                taper = min(1.0, max(0.18, (d - c) / 0.14))
+                w_scale = 0.56 * taper
+            else:
+                w_scale = 1.0
             return [
                 (
-                    sign * FIN_X + width * math.sin(i * math.tau / 24) * (0.56 if control else 1.0),
+                    sign * FIN_X + width * math.sin(i * math.tau / 24) * w_scale,
                     y(c + (d - c) * (1 - math.cos(i * math.tau / 24)) / 2),
                     z(h),
                 )
@@ -914,7 +921,7 @@ def build_surfaces(exterior, mats):
                        exterior, mat, split_angle_deg=36.0)
         set_part_tag(fin_obj, 4)
 
-        rows = [row for row in FIN_STATIONS if row[2] > 18.60]
+        rows = [row for row in FIN_STATIONS if row[2] >= (18.57 + 0.041 * row[0]) + 0.008]
         rud_obj = loft("Rudder" + side, [fin_ring(*row, True) for row in rows],
                        exterior, mat, split_angle_deg=36.0)
         set_part_tag(rud_obj, 5)
