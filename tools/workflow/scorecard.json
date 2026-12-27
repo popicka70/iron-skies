@@ -771,6 +771,178 @@
     }
    },
    "host": "debian"
+  },
+  {
+   "date": "2026-12-27",
+   "days": 14,
+   "sessions": 234,
+   "commands": 18697,
+   "errors": 1113,
+   "owner_messages": 310,
+   "lessons": {
+    "wait-by-process-name": {
+     "stage": "guard",
+     "before_per_1000": 2.92,
+     "after_per_1000": 0.0,
+     "stopped": 3,
+     "verdict": "working"
+    },
+    "unanchored-process-match": {
+     "stage": "guard",
+     "before_per_1000": 12.07,
+     "after_per_1000": 0.0,
+     "stopped": 3,
+     "verdict": "working"
+    },
+    "broad-git-add": {
+     "stage": "guard",
+     "before_per_1000": 2.43,
+     "after_per_1000": 0.0,
+     "stopped": 2,
+     "verdict": "working"
+    },
+    "commit-all": {
+     "stage": "guard",
+     "before_per_1000": 8.12,
+     "after_per_1000": 0.0,
+     "stopped": 1,
+     "verdict": "working"
+    },
+    "push-to-main": {
+     "stage": "guard",
+     "before_per_1000": 21.65,
+     "after_per_1000": 0.0,
+     "stopped": 0,
+     "verdict": "working"
+    },
+    "merge-behind-main": {
+     "stage": "guard",
+     "before_per_1000": 0.54,
+     "after_per_1000": 0.0,
+     "stopped": 6,
+     "verdict": "too early"
+    },
+    "force-push": {
+     "stage": "guard",
+     "before_per_1000": 0.05,
+     "after_per_1000": 0.0,
+     "stopped": 0,
+     "verdict": "working"
+    },
+    "commit-on-main": {
+     "stage": "guard",
+     "before_per_1000": 0.0,
+     "after_per_1000": 0.0,
+     "stopped": 0,
+     "verdict": "quiet"
+    },
+    "gate-exit-code-lost": {
+     "stage": "guard",
+     "before_per_1000": 3.89,
+     "after_per_1000": 0.0,
+     "stopped": 3,
+     "verdict": "working"
+    },
+    "installed-terrain-delete": {
+     "stage": "guard",
+     "before_per_1000": 2.17,
+     "after_per_1000": 0.0,
+     "stopped": 0,
+     "verdict": "working"
+    },
+    "godot-owner-profile": {
+     "stage": "guard",
+     "before_per_1000": 9.58,
+     "after_per_1000": 0.0,
+     "stopped": 4,
+     "verdict": "working"
+    },
+    "headless-test-missing-scene": {
+     "stage": "guard",
+     "before_per_1000": 0.37,
+     "after_per_1000": 0.0,
+     "stopped": 0,
+     "verdict": "too early"
+    },
+    "sudo-needs-owner": {
+     "stage": "guard",
+     "before_per_1000": 0.0,
+     "after_per_1000": 0.0,
+     "stopped": 0,
+     "verdict": "quiet"
+    },
+    "timeout-before-lock": {
+     "stage": "guard",
+     "before_per_1000": 0.81,
+     "after_per_1000": 0.0,
+     "stopped": 2,
+     "verdict": "too early"
+    },
+    "inline-python-quote-escape": {
+     "stage": "guard",
+     "before_per_1000": 5.93,
+     "after_per_1000": 0.0,
+     "stopped": 0,
+     "verdict": "working"
+    },
+    "owner-asks-for-status": {
+     "stage": "gate",
+     "before_per_1000": 0.61,
+     "after_per_1000": 0.0,
+     "stopped": 0,
+     "verdict": "too early"
+    },
+    "owner-finds-defect": {
+     "stage": "tool",
+     "before_per_1000": 0.39,
+     "after_per_1000": 0.0,
+     "stopped": 0,
+     "verdict": "working"
+    },
+    "stale-artifact": {
+     "stage": "gate",
+     "before_per_1000": 0.05,
+     "after_per_1000": 0.0,
+     "stopped": 0,
+     "verdict": "working"
+    },
+    "result-read-too-early": {
+     "stage": "tool",
+     "before_per_1000": 0.96,
+     "after_per_1000": 0.0,
+     "stopped": 0,
+     "verdict": "too early"
+    },
+    "system-python-missing-module": {
+     "stage": "guard",
+     "before_per_1000": 1.23,
+     "after_per_1000": 0.0,
+     "stopped": 0,
+     "verdict": "too early"
+    },
+    "nvidia-tools-on-amd": {
+     "stage": "doc",
+     "before_per_1000": 0.1,
+     "after_per_1000": 0.0,
+     "stopped": 0,
+     "verdict": "working"
+    },
+    "permission-stall": {
+     "stage": "doc",
+     "before_per_1000": 0.1,
+     "after_per_1000": 0.0,
+     "stopped": 0,
+     "verdict": "too early"
+    },
+    "number-collision": {
+     "stage": "gate",
+     "before_per_1000": 0.0,
+     "after_per_1000": 0.0,
+     "stopped": 0,
+     "verdict": "quiet"
+    }
+   },
+   "host": "fedora"
   }
  ]
 }

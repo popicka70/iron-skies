@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import contextlib
+from datetime import date, timedelta
 import io
 import json
 import os
@@ -193,6 +194,20 @@ class LedgerTests(unittest.TestCase):
         self.assertEqual(retro.verdict(lesson, 10.0, 1.0, 5000), "working")
         self.assertEqual(retro.verdict(lesson, 10.0, 8.0, 5000), "not working")
         self.assertEqual(retro.verdict(lesson, 0.0, 0.0, 5000), "quiet")
+
+    def test_the_day_of_the_fix_counts_for_neither_side(self) -> None:
+        lesson = next(x for x in ledger.load()[0] if x.id == "broad-git-add")
+        first = date.fromisoformat(lesson.since)
+        yesterday, same, tomorrow = ((first + timedelta(days=n)).isoformat() + "T12:00:00" for n in (-1, 0, 1))
+        stop = "[workflow-guard:broad-git-add] Stage explicit paths"
+        rows = [("command", "git add -A", yesterday), ("command", "git add -A", same), ("error", stop, same),
+                ("command", "git add -A", tomorrow), *[("command", "git status", tomorrow)] * 999]
+        found = [transcripts.Event(kind, text, when, "s") for kind, text, when in rows]
+        with mock.patch.object(retro, "all_transcripts", lambda _: [Path("s.jsonl")]), \
+                mock.patch.object(retro, "events", lambda _: iter(found)):
+            row = retro.measure(14)["lessons"]["broad-git-add"]
+        # The stop on the day of the fix must not hide the command that passed a day later.
+        self.assertEqual((row["before_per_1000"], row["after_per_1000"], row["stopped"]), (1000.0, 1.0, 1))
 
     def test_committed_scorecard_holds_only_known_fields(self) -> None:
         if not retro.SCORECARD.is_file():

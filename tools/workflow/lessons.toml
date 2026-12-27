@@ -5,6 +5,7 @@
 # How to change it: docs/wiki/agent-workflow-loop.md. No transcript quotes here, the repo is public.
 #
 # stage:  doc -> tool -> guard/gate. If the scorecard says "not working", move up a stage.
+# since:  the day the fix is merged. retro.py counts that day for neither side, because it holds both.
 # detect: error = tool error text, user = owner message, command = Bash text (all regex).
 #         A lesson with a guard is measured by its guard rule and needs no detect.
 # guard:  match/unless = regex on one simple command (heredocs and quoted text are already removed).
@@ -341,7 +342,7 @@ user = 'wrong (icon|binary)|not seeing the .{0,40}(menu|change)|basic aircraft'
 id = "result-read-too-early"
 title = "A result is opened in the same message as the command that makes it, so a stopped or failed run shows the old one"
 stage = "tool"
-since = 2026-12-28
+since = 2026-12-27
 fix = "start and wait in one command, results in the next message; jobs.py wait prints when the run took place"
 [lesson.detect]
 error = 'File does not exist\. Note: your current working directory'
