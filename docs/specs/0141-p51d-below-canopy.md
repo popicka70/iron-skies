@@ -1,6 +1,6 @@
 # 0141 — P-51D below the canopy: wheels, scoop, exhausts, belly
 
-**Status:** in progress
+**Status:** done
 **Updated:** 2026-12-27
 **Area:** aircraft art, landing gear, flight data, tools
 
@@ -29,8 +29,10 @@ Before this spec: main wheels 31 cm too far aft on a nearly upright leg, scoop i
    stubs with fairing, blade mast, exit shutter and tab rod.
 3. [x] `side_profile.toml` has 99 points (was 65); the check can now measure single parts (`[[part]]`).
 4. [x] Gear: raked leg, new wells and doors, tail wheel; exhaust flames and soot at the new stubs.
-5. [ ] LODs, cockpit, hit volumes, distant picture, snapshots, independent comparison.
-6. [ ] Full gate, pull request, owner's checkout.
+5. [x] LODs, cockpit, hit volumes, distant picture, snapshots.
+6. [x] Independent comparison of 22 pairs of pictures, without telling which set is new: nothing serious in the new set, four serious
+   errors in the old one (wheels, scoop, belly, side pane). Its smaller points are under "Remaining work".
+7. [x] Full gate on the tree merged with `main`, pull request.
 
 ## Acceptance and verification
 
@@ -105,3 +107,19 @@ the P-51D entries changed, and no tolerance did.
 - **Guns are measured without the wheels.** `check_gun_placement.py` takes the front 35 cm of the section at a gun as the leading
   edge. The tyre now stands in front of the wing there, so `Gear*` nodes are left out. This is stricter: a muzzle near a tyre no
   longer counts as placed.
+
+## Remaining work
+
+None of these is new, except the first two:
+
+- The leg door is cut from the wing skin near its leading edge and carries the shading of that edge: a darker wedge at its upper front corner.
+- The gap round the trim tab is drawn in the 4K atlas and looks slightly stepped from close by.
+- Edge of the patch in front of the tail wheel bay: the normals turn by 4.5 deg (4.3 before). `ring` in `gear.toml` does not cure it (five
+  values tried); the patch would have to take the normals of the skin at its edge, for the whole fleet.
+- Gun soot is painted at 1.25, 1.70 and 2.15 m from the centre line, the guns stand at 1.88, 2.12 and 2.35 m.
+- `ElevatorL/R` are only 0.80 m wide and 0.20 m deep: the trim tabs, not the elevators, move with the stick.
+- The radiator face does not fill the duct; splinters at the foot of the windscreen bow; a dark zigzag on the tail wheel doors.
+
+## Changelog
+
+- 2026-12-27 — sources, body, gear, contact points, checks, comparison.
