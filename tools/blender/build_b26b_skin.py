@@ -69,41 +69,41 @@ COL_DIRT = np.array([86, 78, 62], dtype=np.float32) / 255.0               # Wing
 
 # Exact B-26B-55-MA geometry references matching tools/blender/build_b26b.py
 SPINNER_TIP_Y = 6.70
-NACELLE_X = 3.55
-NACELLE_FRONT_S = 4.42
-NACELLE_FRONT_Y = SPINNER_TIP_Y - NACELLE_FRONT_S  # +2.28 m
-NACELLE_Z = -0.50
+NACELLE_X = 3.34
+NACELLE_FRONT_S = 4.10
+NACELLE_FRONT_Y = SPINNER_TIP_Y - NACELLE_FRONT_S  # +2.60 m
+NACELLE_Z = 0.13
 
 _WING_X = np.array(
-    [0.10, 1.50, 2.42, 3.02, 3.62, 4.24, 4.83, 5.42, 6.01, 6.92, 7.82, 8.71, 9.62, 10.21, 10.52, 10.73, 10.82],
+    [0.10, 1.20, 2.40, 3.34, 4.50, 6.00, 7.50, 9.00, 10.05, 10.24, 10.42, 10.57, 10.69, 10.77, 10.81, 10.8205],
     dtype=np.float32,
 )
 _WING_LE_Y = (
     SPINNER_TIP_Y
     - np.array(
-        [5.44, 5.81, 5.91, 6.01, 6.12, 6.20, 6.26, 6.33, 6.44, 6.55, 6.69, 6.81, 6.92, 7.00, 7.24, 7.41, 7.59],
+        [5.609, 5.762, 5.930, 6.061, 6.223, 6.432, 6.641, 6.851, 6.997, 7.043, 7.143, 7.284, 7.445, 7.606, 7.756, 7.908],
         dtype=np.float32,
     )
 ).astype(np.float32)
 _WING_TE_Y = (
     SPINNER_TIP_Y
     - np.array(
-        [9.68, 9.65, 9.53, 9.45, 9.37, 9.29, 9.24, 9.18, 9.10, 9.00, 8.91, 8.81, 8.72, 8.56, 8.37, 7.90, 7.76],
+        [9.769, 9.646, 9.512, 9.408, 9.278, 9.111, 8.944, 8.777, 8.659, 8.653, 8.590, 8.481, 8.344, 8.202, 8.060, 7.908],
         dtype=np.float32,
     )
 ).astype(np.float32)
 
-_TAIL_X = np.array([0.71, 1.28, 1.89, 2.44, 3.04, 3.63, 3.98, 4.04], dtype=np.float32)
+_TAIL_X = np.array([0.68, 1.50, 2.40, 3.30, 3.63, 3.84, 3.98, 4.04], dtype=np.float32)
 _TAIL_LE_Y = (
-    SPINNER_TIP_Y - np.array([14.63, 14.72, 14.82, 14.93, 15.04, 15.19, 15.48, 15.60], dtype=np.float32)
+    SPINNER_TIP_Y - np.array([14.62, 14.76, 14.92, 15.08, 15.16, 15.30, 15.48, 15.65], dtype=np.float32)
 ).astype(np.float32)
 _TAIL_TE_Y = (
-    SPINNER_TIP_Y - np.array([16.62, 16.54, 16.50, 16.44, 16.41, 16.32, 15.95, 15.82], dtype=np.float32)
+    SPINNER_TIP_Y - np.array([16.62, 16.54, 16.45, 16.36, 16.28, 16.12, 15.92, 15.75], dtype=np.float32)
 ).astype(np.float32)
 
-_FIN_Z = np.array([0.95, 1.40, 1.85, 2.30, 2.75, 3.20, 3.55, 3.72], dtype=np.float32)
-_FIN_LE_Y = np.array([-7.25, -7.58, -7.86, -8.12, -8.38, -8.68, -8.98, -9.25], dtype=np.float32)
-_FIN_TE_Y = np.array([-10.25, -10.22, -10.18, -10.12, -10.05, -9.95, -9.76, -9.52], dtype=np.float32)
+_FIN_Z = np.array([0.84, 1.40, 2.00, 2.60, 3.05, 3.35, 3.57, 3.705], dtype=np.float32)
+_FIN_LE_Y = np.array([-7.18, -7.34, -7.51, -7.68, -7.82, -7.99, -8.24, -8.74], dtype=np.float32)
+_FIN_TE_Y = np.array([-10.33, -10.16, -9.97, -9.79, -9.66, -9.49, -9.24, -8.74], dtype=np.float32)
 
 
 # ---------------------------------------------------------------------------
@@ -539,8 +539,9 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
     fuse_od_w = smoothstep(-0.07, 0.07, Z - demarc_wave) * smoothstep(-0.48, -0.06, Nz)
     wing_od_w = smoothstep(-0.08, 0.18, Nz)
     tail_od_w = smoothstep(-0.08, 0.18, Nz)
-    nac_od_w = smoothstep(-0.22, 0.10, nac_dz) * smoothstep(-0.36, 0.08, Nz)
-    fair_od_w = smoothstep(-0.38, -0.18, Z) * smoothstep(-0.22, 0.12, Nz)
+    nac_od_w = smoothstep(-0.34, 0.02, nac_dz) * smoothstep(-0.42, 0.06, Nz)
+    # Shoulder-wing root fillet sits well above the lower-fuselage NG demarcation: upper/flank/LE OD, underside NG.
+    fair_od_w = smoothstep(-0.28, -0.04, Nz)
 
     od_w = np.where(
         is_fuse,
@@ -575,7 +576,7 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
     fuse_z_bins = np.searchsorted(fuse_z_stops, Z).astype(np.int32)
 
     wing_x_stops = np.array(
-        [1.35, 2.25, 3.55, 4.70, 5.80, 6.85, 7.90, 8.95, 9.85, 10.40],
+        [1.35, 2.25, 3.34, 4.70, 5.80, 6.85, 7.90, 8.95, 9.85, 10.40],
         dtype=np.float32,
     )
     wing_x_bins = np.searchsorted(wing_x_stops, absX).astype(np.int32)
@@ -698,9 +699,9 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
     # =========================================================================
     print("[b26b-skin] Painting non-mirrored X2-A codes, DEE-FEATER, 296142 & Star-and-Bar...")
 
-    # --- A. Fuselage USAAF Star-and-Bar (Y = -4.00, Z = 0.45, clear of wing & waist windows) ---
-    fuse_flank_star = is_fuse & (absX > 0.42) & (np.abs(Nx) > 0.40) & (Y > -5.12) & (Y < -2.88) & (Z > -0.15) & (Z < 1.05)
-    sb_blue_f, sb_white_f = star_and_bar_masks(Y, Z, -4.00, 0.45, 0.45, star_up_sign=1.0)
+    # --- A. Fuselage USAAF Star-and-Bar (Y = -4.44, Z = 0.44, between X2 and A, clear of wing TE & stripes) ---
+    fuse_flank_star = is_fuse & (absX > 0.42) & (np.abs(Nx) > 0.40) & (Y > -5.22) & (Y < -3.66) & (Z > -0.10) & (Z < 1.00)
+    sb_blue_f, sb_white_f = star_and_bar_masks(Y, Z, -4.44, 0.44, 0.34, star_up_sign=1.0)
     sb_blue_f = np.where(fuse_flank_star, sb_blue_f, 0.0)
     sb_white_f = np.where(fuse_flank_star, sb_white_f, 0.0)
 
@@ -716,28 +717,29 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
     sb_white_wl = np.where(in_wing_lo_r, sb_white_wl, 0.0)
 
     # --- C. Non-Mirrored White 'X2' (forward) & 'A' (aft) Squadron/Aircraft Codes ---
-    # Positioned on the clean mid-fuselage flank above the wing shoulder (Z = 0.42 m)
-    fuse_stbd_code = is_fuse & (X > 0.40) & (Nx > 0.42) & (Y > -5.60) & (Y < -1.55) & (Z > 0.05) & (Z < 0.85)
-    fuse_port_code = is_fuse & (X < -0.40) & (Nx < -0.42) & (Y > -5.60) & (Y < -1.55) & (Z > 0.05) & (Z < 0.85)
-    code_u_range = (-5.65, -1.55)
-    code_v_range = (0.05, 0.85)
+    # Placed on the clean Olive Drab flank aft of the shoulder-wing root TE (Y = -2.98)
+    # and forward of the D-Day invasion stripes (Y = -5.595), clear of the nacelle tail cone.
+    fuse_stbd_code = is_fuse & (X > 0.40) & (Nx > 0.42) & (Y > -5.56) & (Y < -3.08) & (Z > 0.12) & (Z < 0.85)
+    fuse_port_code = is_fuse & (X < -0.40) & (Nx < -0.42) & (Y > -5.56) & (Y < -3.08) & (Z > 0.12) & (Z < 0.85)
+    code_u_range = (-5.58, -3.06)
+    code_v_range = (0.10, 0.85)
 
-    # Starboard (+X, Nx > 0): left is -Y (tail), right is +Y (nose) -> 'X' at -2.48, '2' at -2.10, mirror_u=False
-    # Port (-X, Nx < 0): left is +Y (nose), right is -Y (tail) -> 'X' at -2.10, '2' at -2.48, mirror_u=True
+    # Starboard (+X, Nx > 0): left is -Y (tail), right is +Y (nose) -> 'X' at -3.51, '2' at -3.25, mirror_u=False
+    # Port (-X, Nx < 0): left is +Y (nose), right is -Y (tail) -> 'X' at -3.25, '2' at -3.51, mirror_u=True
     code_x2_stbd = rasterize_usaaf_string(
-        "X2", [-2.48, -2.10], 0.42, 0.36, 0.25, 0.064,
+        "X2", [-3.51, -3.25], 0.44, 0.34, 0.21, 0.052,
         code_u_range, code_v_range, ppm=260, mirror_u=False,
     )
     code_x2_port = rasterize_usaaf_string(
-        "X2", [-2.10, -2.48], 0.42, 0.36, 0.25, 0.064,
+        "X2", [-3.25, -3.51], 0.44, 0.34, 0.21, 0.052,
         code_u_range, code_v_range, ppm=260, mirror_u=True,
     )
     code_a_stbd = rasterize_usaaf_string(
-        "A", [-5.30], 0.42, 0.35, 0.25, 0.062,
+        "A", [-5.36], 0.44, 0.34, 0.21, 0.052,
         code_u_range, code_v_range, ppm=260, mirror_u=False,
     )
     code_a_port = rasterize_usaaf_string(
-        "A", [-5.30], 0.42, 0.35, 0.25, 0.062,
+        "A", [-5.36], 0.44, 0.34, 0.21, 0.052,
         code_u_range, code_v_range, ppm=260, mirror_u=True,
     )
     codes_white = np.maximum.reduce([
@@ -786,16 +788,16 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
 
     # --- F. Upper Wing Non-Skid Walkways, Red NO STEP Stencils & Yellow Fuel Caps ---
     wing_walk_m = np.where(
-        is_wing & (Nz > 0.45) & (absX > 1.32) & (absX < 2.55) & (c_frac > 0.24) & (c_frac < 0.72),
-        smoothstep(1.32, 1.36, absX) * smoothstep(2.55, 2.51, absX)
+        is_wing & (Nz > 0.45) & (absX > 1.42) & (absX < 2.48) & (c_frac > 0.24) & (c_frac < 0.72),
+        smoothstep(1.42, 1.46, absX) * smoothstep(2.48, 2.44, absX)
         * smoothstep(0.24, 0.26, c_frac) * smoothstep(0.72, 0.70, c_frac),
         0.0,
     )
     not_stripe_x = (absX < 6.10) | (absX > 8.58)
     walk_red_line = np.where(
-        is_wing_all & (Nz > 0.45) & (absX > 1.30) & (absX < 8.80) & not_stripe_x & (
+        is_wing_all & (Nz > 0.45) & (absX > 1.40) & (absX < 8.80) & not_stripe_x & (
             (np.abs(c_frac - 0.735) < 0.008)
-            | ((np.abs(absX - 2.57) < 0.020) & (c_frac > 0.24) & (c_frac < 0.735))
+            | ((np.abs(absX - 2.50) < 0.020) & (c_frac > 0.24) & (c_frac < 0.735))
         ),
         0.88,
         0.0,

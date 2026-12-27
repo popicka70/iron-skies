@@ -413,9 +413,19 @@ def hull_outer_x(y: float, z: float, hull_bvh: BVHTree, side: int = 0) -> float:
     probes = ((-1.10, 1.0),) if side < 0 else ((1.10, -1.0),) if side > 0 else ((1.10, -1.0), (-1.10, 1.0))
     xs = []
     for ox, dx in probes:
-        hit, _, _, _ = hull_bvh.ray_cast(Vector((ox, y_q, z)), Vector((dx, 0.0, 0.0)), 1.06)
-        if hit is not None and 0.04 < abs(hit.x) < 1.05:
-            xs.append(abs(hit.x))
+        cur = ox
+        for _ in range(6):
+            rem = abs(cur) - 0.04
+            if rem <= 0.01:
+                break
+            hit, nrm, _, _ = hull_bvh.ray_cast(Vector((cur, y_q, z)), Vector((dx, 0.0, 0.0)), rem)
+            if hit is None:
+                break
+            # Skip horizontal wing-root grazing hits (|n.x| <= 0.20) so sidewall queries hit the true fuselage skin
+            if 0.04 < abs(hit.x) < 0.92 and abs(nrm.x) > 0.20:
+                xs.append(abs(hit.x))
+                break
+            cur = hit.x + dx * 0.005
     return min(xs) if xs else 0.72
 
 

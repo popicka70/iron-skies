@@ -104,16 +104,16 @@ def anchors(points, convert=lambda value: value):
 
 
 # ---------------------------------------------------------------------------
-# Fuselage curves (nose envelope s <= 2.65 preserved bit-identical for hero cockpit)
+# Fuselage curves (nose envelope s <= 2.65 and gear zone s <= 9.0 preserved bit-identical)
 # ---------------------------------------------------------------------------
 FUSELAGE_HALF_WIDTH = BP.half_width_curve(
-    windows((3.6, 7.0), (10.7, 12.0)),
+    windows((3.6, 7.0), (10.0, 12.63)),
     anchors([(0, .020), (.25, .330), (.5, .425), (.8, .510), (1.0, .555),
              (1.5, .635), (2.0, .670), (2.5, .700), (3.0, .725), (3.6, .730),
              (5.0, .730), (6.0, .720), (6.5, .680), (7.0, .650),
              (7.5, .615), (8.0, .585), (8.5, .545), (9.0, .485),
-             (9.5, .425), (10.0, .375), (10.5, .315), (11.0, .250),
-             (11.5, .200), (12.0, .120), (12.63, .030)]), radius=3)
+             (9.5, .425), (10.0, .370), (10.5, .308), (11.0, .244),
+             (11.5, .175), (11.82, .124), (11.976, .096)]), radius=3)
 
 FUSELAGE_TOP = BP.top_curve(
     windows((0.55, 1.15), (4.60, 4.90), (10.0, 12.63)),
@@ -121,11 +121,10 @@ FUSELAGE_TOP = BP.top_curve(
              (1.0, -.120), (1.15, -.125), (1.5, -.135), (2.0, -.105),
              (3.0, -.095), (4.0, -.075), (4.6, -.065), (4.9, -.060),
              (6.0, -.055), (7.0, -.035), (8.0, -.025), (9.0, -.005),
-             (10.0, .005), (10.2, .000), (11.0, .000), (12.0, -.010),
-             (12.63, -.060)], z_old), radius=2)
+             (10.0, .005), (10.5, .004), (11.0, .002), (11.5, -.002),
+             (11.976, -.008)], z_old), radius=2)
 
-# Original bottom curve retained strictly for computing `mid` and the upper nose
-# glazing sill (`ExteriorGlass` / `ExteriorFrame` / `Ar234NoseSillY`) identically!
+# Original bottom curve retained strictly for reference; nose glazing sill uses smooth curve.
 FUSELAGE_BOTTOM_ORIG = BP.bottom_curve(
     windows((3.9, 7.3)),
     anchors([(0, -.985), (.25, -1.200), (.5, -1.395), (1.0, -1.455),
@@ -136,24 +135,66 @@ FUSELAGE_BOTTOM_ORIG = BP.bottom_curve(
              (12.0, -0.805), (12.5, -0.485), (12.63, -0.420)], z), radius=2)
 
 # Corrected smooth lower belly curve (using z_old so anchors align with the
-# cleaned drawing frame and eliminating the 21 cm single-station belly spikes and
-# 60 cm mid-fuselage step cutout at s=4.0..7.3). Strictly applied to the lower
-# fuselage belly while keeping the nose glazing sill & upper contour untouched.
+# cleaned drawing frame; s <= 9.0 bit-identical for cockpit & landing gear;
+# aft of s = 9.5 follows the true straight upward rear-fuselage taper to the
+# rudder hinge sternpost at s = 11.976 without the drawn wire tail-bumper sag).
 FUSELAGE_BOTTOM_SMOOTH = BP.bottom_curve(
-    windows((3.9, 7.4)),
+    windows((3.9, 7.4), (9.5, 12.63)),
     anchors([(0, -.985), (.25, -1.200), (.5, -1.395), (1.0, -1.455),
              (2.0, -1.455), (3.0, -1.440), (3.7, -1.420), (4.0, -1.380),
              (4.5, -1.200), (5.0, -1.140), (5.5, -1.140), (6.0, -1.120),
              (6.5, -1.140), (7.0, -1.210), (7.4, -1.250),
              (8.0, -1.205), (8.5, -1.135), (9.0, -1.065), (9.5, -0.985),
-             (10.0, -0.905), (10.5, -0.865), (11.0, -0.785), (11.5, -0.795),
-             (12.0, -0.805), (12.5, -0.580), (12.63, -0.460)], z_old), radius=2)
+             (10.0, -0.900), (10.5, -0.818), (11.0, -0.736), (11.5, -0.654),
+             (11.976, -0.570)], z_old), radius=2)
 
-FUSELAGE_END_S = 12.63
+FUSELAGE_END_S = 11.976
 FUSELAGE_SEGMENTS = 44
 
-# Wing: the y range clips the separate nacelle run out of the planform selection
-WING = Planform(list(BP.planform(-1.70, 0.85, radius=1)), 0.0, SPAN / 2)
+# Analytic straight-tapered Ar 234 B-2 double-taper wing (panel break at |x| = 4.18 m
+# with gentle C1 slope transition, smooth C1 rounded super-elliptical wingtips over
+# |x| = 6.80..7.205 m; zero raster waves or polygonal tip facets).
+WING_KINK_X = 4.18
+WING_TIP_START_X = 6.80
+WING_HALF_SPAN = SPAN / 2.0
+
+
+def _smooth_kink(x: float, xk: float, half_w: float, v0: float, m1: float, m2: float) -> float:
+    """C1-smooth piecewise linear curve with slope m1 below xk, m2 above xk, value v0 at x=0."""
+    if x <= xk - half_w:
+        return v0 + m1 * x
+    if x >= xk + half_w:
+        return v0 + m1 * xk + m2 * (x - xk)
+    # Quadratic integral of linear slope ramp across [xk - half_w, xk + half_w]
+    d = x - (xk - half_w)
+    return v0 + m1 * x + 0.5 * (m2 - m1) * (d * d) / (2.0 * half_w)
+
+
+def wing_edges(x: float) -> tuple[float, float]:
+    """Return (y_LE, y_TE) in Blender metres for the analytic Ar 234 B-2 wing planform."""
+    ax = min(abs(x), WING_HALF_SPAN)
+
+    def _base_s(xx: float) -> tuple[float, float]:
+        s_le = _smooth_kink(xx, WING_KINK_X, 0.35, 4.132, 0.1200, 0.1760)
+        s_te = _smooth_kink(xx, WING_KINK_X, 0.45, 6.762, -0.0770, -0.1590)
+        return s_le, s_te
+
+    if ax <= WING_TIP_START_X:
+        s_le, s_te = _base_s(ax)
+    else:
+        le0, te0 = _base_s(WING_TIP_START_X)
+        mid0 = 0.5 * (le0 + te0)
+        hc0 = 0.5 * (te0 - le0)
+        tip_len = WING_HALF_SPAN - WING_TIP_START_X
+        u = min(1.0, (ax - WING_TIP_START_X) / tip_len)
+        a = 0.1675 * tip_len / hc0
+        p = 3.0
+        hc = hc0 * (1.0 - a * u) * max(0.0, 1.0 - u ** p) ** (1.0 / p)
+        mid = mid0 + 0.0085 * tip_len * u + 0.028 * (u * u)
+        s_le, s_te = mid - hc, mid + hc
+    return y(s_le), y(s_te)
+
+
 WING_ROOT_Z = z_old(-0.180)
 WING_TIP_Z = z_old(-0.165)
 WING_DIHEDRAL = math.atan2(WING_TIP_Z - WING_ROOT_Z, SPAN / 2)
@@ -161,15 +202,55 @@ WING_ROOT_THICKNESS = 0.140
 WING_TIP_THICKNESS = 0.100
 WING_CAMBER = 0.02
 
-TAIL = Planform(list(BP.planform(-6.90, -5.70, radius=1)), 0.0, 2.56)
+TAIL_HALF_SPAN = 2.56
+TAIL_TIP_START_X = 2.30
 TAIL_ROOT_Z = z_old(0.10)
 TAIL_TIP_Z = z_old(0.16)
-TAIL_DIHEDRAL = math.atan2(TAIL_TIP_Z - TAIL_ROOT_Z, 2.56)
+TAIL_DIHEDRAL = math.atan2(TAIL_TIP_Z - TAIL_ROOT_Z, TAIL_HALF_SPAN)
 TAIL_THICKNESS = 0.10
 
-FIN_OUTLINE = BP.fin_outline(y(12.58), y(10.15), z_min=z(0.06), radius=1)
-FIN_BASE_Z = FIN_OUTLINE[0][0]
-FIN_TOP_Z = FIN_OUTLINE[-1][0]
+# Continuous C1 vertical fin + full-height rudder outline (Spec 0138):
+# matches Joy Cohn 3-view to <= 2 cm from z = -0.068 (lower rudder heel flush with
+# rear fuselage belly) to z = +2.430 (rounded fin crown), with hinge line aligned
+# to ProfileAr234.RudderLeftOrSingle H(0, 0.9998, -0.0204).
+FIN_BASE_Z = 0.440
+FIN_TOP_Z = 2.430
+RUDDER_BOT_Z = -0.068
+RUDDER_TOP_Z = 2.358
+RUDDER_HINGE_Z_REF = 1.000
+RUDDER_HINGE_S_REF = 11.968
+RUDDER_HINGE_DS_DZ = -0.0204
+
+
+def rudder_hinge_s(level: float) -> float:
+    return RUDDER_HINGE_S_REF + RUDDER_HINGE_DS_DZ * (level - RUDDER_HINGE_Z_REF)
+
+
+def fin_rudder_s(level: float) -> tuple[float, float]:
+    """Return (s_LE, s_TE) of the continuous Ar 234 B-2 vertical fin + full-height rudder."""
+    z_cr = 2.080
+    if level >= FIN_TOP_Z:
+        return 11.690, 11.690
+    if level > z_cr:
+        u = min(1.0, (level - z_cr) / (FIN_TOP_Z - z_cr))
+        # Exact C1 tangent match at z = 2.080 (LE slope +0.618, TE slope -0.2444)
+        hw = 0.5005 * (1.0 - 0.3015 * u) * math.sqrt(max(0.0, 1.0 - u * u))
+        mid = 11.7045 + 0.0654 * u - 0.080 * (u * u)
+        return mid - hw, mid + hw
+    if level >= 0.750:
+        s_le = 10.382 + 0.618 * (level - 0.750)
+    elif level >= 0.440:
+        t = (0.750 - level) / 0.310
+        s_le = 10.382 - 0.191 * t - 0.250 * (t * t)
+    else:
+        s_le = 9.941
+    if level >= 0.300:
+        s_te = 12.205 + 0.2444 * (z_cr - level)
+    else:
+        u = min(1.0, max(0.0, (0.300 - level) / (0.300 - RUDDER_BOT_Z)))
+        s_hinge_b = rudder_hinge_s(level)
+        s_te = s_hinge_b + (12.640 - s_hinge_b) * max(0.0, 1.0 - u ** 2.4) ** (1.0 / 2.4)
+    return s_le, s_te
 
 NACELLE_X = 2.00
 NACELLE_Z = z_old(-0.695)
@@ -448,11 +529,19 @@ def build_exterior_pilot_cockpit(exterior, mats):
 
 
 def build_fuselage(exterior, mats):
-    # 1. Aft fuselage (s = 2.42..12.63): capped at s = 2.42 (Y = 2.63 m, 5 cm aft of hero cockpit
-    #    intrusion_box min_y = 2.68 m) to seal the forward hull tunnel with a real pressure bulkhead!
-    aft_stations = sorted({s for s in ({0.02 + i * (FUSELAGE_END_S - 0.02) / 118 for i in range(119)}
-                                       | {2.42, 2.55, 10.15, 10.2, 12.0}) if s >= 2.42})
-    fuse_aft = loft("FuselageAft", [ring(s) for s in aft_stations], exterior, mats["skin"],
+    # 1. Aft fuselage (s = 2.42..11.945): capped at s = 2.42 (Y = 2.63 m, 5 cm aft of hero cockpit
+    #    intrusion_box min_y = 2.68 m) and ending cleanly at the rudder hinge sternpost (s = 11.945),
+    #    where the full-height streamlined rudder continues to s = 12.640 (eliminates blunt tail end).
+    aft_stations = sorted({s for s in ({0.02 + i * (FUSELAGE_END_S - 0.02) / 114 for i in range(115)}
+                                       | {2.42, 2.55, 9.50, 10.15, 10.2, 11.70, 11.86, 11.94, FUSELAGE_END_S})
+                           if 2.42 <= s <= FUSELAGE_END_S})
+    aft_rings = []
+    for s in aft_stations:
+        # Subtle 5 mm inward sternpost chamfer at the final station so it tucks cleanly ahead of
+        # the lower rudder's rounded D-nose without protruding at rear 3/4 angles.
+        off = -0.005 * max(0.0, (s - 11.94) / (FUSELAGE_END_S - 11.94)) if s > 11.94 else 0.0
+        aft_rings.append(ring(s, offset=off))
+    fuse_aft = loft("FuselageAft", aft_rings, exterior, mats["skin"],
                     cap_start=True, cap_end=True, split_angle_deg=32.0)
 
     # 2. Forward lower cabin canoe (s = 1.45..2.42): genuinely OPEN across angle 18..162 deg where
@@ -490,7 +579,7 @@ def wing_thickness(t: float) -> float:
 
 
 def wing_point(x: float, chord_fraction: float, upper: bool):
-    le, te = WING.edges(x)
+    le, te = wing_edges(x)
     chord = max(le - te, 0.004)
     yc, yt, _ = naca_offset(WING_CAMBER, 0.4,
                             wing_thickness(abs(x) / (SPAN / 2)), chord_fraction)
@@ -500,10 +589,17 @@ def wing_point(x: float, chord_fraction: float, upper: bool):
 
 def _wing_section_clipped(x: float, c_max: float, count: int = 24):
     """Closed airfoil loop truncated cleanly at chord fraction `c_max` (for flap/aileron bay)."""
-    le, te = WING.edges(x)
+    le, te = wing_edges(x)
     chord = max(le - te, 0.004)
-    t = abs(x) / (SPAN / 2)
+    ax = abs(x)
+    t = ax / (SPAN / 2)
     thick = wing_thickness(t)
+    # Smoothly round the 3D airfoil thickness across the wingtip fairing so the tip
+    # closes as a smooth aerodynamic fairing rather than a flat polygonal end plate.
+    if ax > WING_TIP_START_X:
+        u = min(1.0, (ax - WING_TIP_START_X) / (WING_HALF_SPAN - WING_TIP_START_X))
+        tip_taper = max(0.18, math.sqrt(max(0.0, 1.0 - (u ** 3.0) * 0.92)))
+        thick *= tip_taper
     pts = []
     # Upper surface: LE (0) -> c_max
     for i in range(count):
@@ -535,15 +631,15 @@ def _control_surface_ring(x: float, fc: float, hinge: tuple[float, float, float]
         py = y_nose_c + r_nose * math.cos(ang)
         pz = z_nose_c + r_nose * math.sin(ang)
         pts.append((x - hinge[0], py - hinge[1], pz - hinge[2]))
-    # Upper surface back to TE
+    # Upper surface back to exact TE (1.000 matches fixed wing trailing edge cleanly)
     for k in range(1, n_chord):
-        cf = fc + 0.015 + (0.996 - fc - 0.015) * k / (n_chord - 1)
+        cf = fc + 0.015 + (1.000 - fc - 0.015) * k / (n_chord - 1)
         yc, yt, _ = naca_offset(camber, 0.4, thick, cf)
         pts.append((x - hinge[0], le - cf * chord - hinge[1],
                     z_eval(x) + (yc + yt) * chord - hinge[2]))
     # Lower surface forward back to nose
     for k in range(n_chord - 2, 0, -1):
-        cf = fc + 0.015 + (0.996 - fc - 0.015) * k / (n_chord - 1)
+        cf = fc + 0.015 + (1.000 - fc - 0.015) * k / (n_chord - 1)
         yc, yt, _ = naca_offset(camber, 0.4, thick, cf)
         pts.append((x - hinge[0], le - cf * chord - hinge[1],
                     z_eval(x) + (yc - yt) * chord - hinge[2]))
@@ -551,28 +647,34 @@ def _control_surface_ring(x: float, fc: float, hinge: tuple[float, float, float]
 
 
 def build_wing(exterior, mats):
-    """Build main wing with recessed flap & aileron coves (zero Z-fighting!)
-    plus separated FlapL/R, AileronL/R, and under-wing flap hinge fairings."""
-    # Split fixed wing into spanwise segments with crisp cutouts at flap (1.0..4.4)
-    # and aileron (4.6..6.8) bays so fixed wing & control surfaces never overlap!
+    """Build main wing with recessed flap & aileron coves (zero Z-fighting!),
+    dense C1 rounded wingtips (zero polygonal facets), separated FlapL/R, AileronL/R,
+    and under-wing flap track fairings."""
+    # Split fixed wing into spanwise segments aligned with the authentic |x| = 4.18 m
+    # panel break (flap 1.02..4.15, mid rib 4.17..4.35, aileron 4.37..6.79, smooth tip 6.80..7.205).
     segments = [
-        ("WingCenter", -0.99, 0.99, 1.0, 12),
-        ("WingFlapBayL", -4.41, -0.99, 0.732, 16),
-        ("WingFlapBayR", 0.99, 4.41, 0.732, 16),
-        ("WingMidL", -4.59, -4.41, 1.0, 4),
-        ("WingMidR", 4.41, 4.59, 1.0, 4),
-        ("WingAilBayL", -6.81, -4.59, 0.702, 12),
-        ("WingAilBayR", 4.59, 6.81, 0.702, 12),
-        ("WingTipL", -SPAN / 2, -6.81, 1.0, 8),
-        ("WingTipR", 6.81, SPAN / 2, 1.0, 8),
+        ("WingCenter", -0.995, 0.995, 1.0, 12),
+        ("WingFlapBayL", -4.17, -0.995, 0.735, 18),
+        ("WingFlapBayR", 0.995, 4.17, 0.735, 18),
+        ("WingMidL", -4.23, -4.17, 1.0, 3),
+        ("WingMidR", 4.17, 4.23, 1.0, 3),
+        ("WingAilBayL", -6.80, -4.23, 0.705, 16),
+        ("WingAilBayR", 4.23, 6.80, 0.705, 16),
+        ("WingTipL", -WING_HALF_SPAN, -6.80, 1.0, 20),
+        ("WingTipR", 6.80, WING_HALF_SPAN, 1.0, 20),
     ]
     wing_parts = []
     for name, xa, xb, c_max, n_st in segments:
-        xs = [xa + (xb - xa) * i / (n_st - 1) for i in range(n_st)]
-        if abs(xa) >= SPAN / 2 - 0.01:
-            xs = [xa + (xb - xa) * (1.0 - math.cos(0.5 * math.pi * i / (n_st - 1))) for i in range(n_st)]
-        elif abs(xb) >= SPAN / 2 - 0.01:
-            xs = [xa + (xb - xa) * math.sin(0.5 * math.pi * i / (n_st - 1)) for i in range(n_st)]
+        if abs(xa) >= WING_HALF_SPAN - 0.01:
+            # Cosine-clustered toward port tip (-WING_HALF_SPAN) with micro-collapsed closed dome
+            us = [1.0 - math.sin(0.5 * math.pi * i / (n_st - 1)) for i in range(n_st)]
+            xs = [xb + (xa - xb) * min(0.9995, u) for u in us]
+        elif abs(xb) >= WING_HALF_SPAN - 0.01:
+            # Cosine-clustered toward starboard tip (+WING_HALF_SPAN)
+            us = [math.sin(0.5 * math.pi * i / (n_st - 1)) for i in range(n_st)]
+            xs = [xa + (xb - xa) * min(0.9995, u) for u in us]
+        else:
+            xs = [xa + (xb - xa) * i / (n_st - 1) for i in range(n_st)]
         rings = [_wing_section_clipped(x, c_max, count=20) for x in xs]
         seg = loft(name, rings, exterior, mats["skin"], cap_start=True, cap_end=True,
                    split_angle_deg=34.0)
@@ -581,30 +683,28 @@ def build_wing(exterior, mats):
     wing_obj = join_meshes("Wing", wing_parts, exterior)
     set_part_tag(wing_obj, 1)
 
-    # Separated AileronL/R and FlapL/R with rounded leading edges & trim actuator horns
+    # Separated AileronL/R and FlapL/R with rounded leading edges (both 100% on straight panels!)
     for sign, side in ((-1, "L"), (1, "R")):
-        for label, xa, xb, fc in (("Aileron", 4.62, 6.78, 0.72),
-                                  ("Flap", 1.02, 4.38, 0.75)):
+        for label, xa, xb, fc in (("Aileron", 4.24, 6.79, 0.72),
+                                  ("Flap", 1.005, 4.16, 0.75)):
             x0, x1 = sign * xa, sign * xb
-            le0, te0 = WING.edges(x0)
+            le0, te0 = wing_edges(x0)
             hinge = (x0, le0 - fc * max(le0 - te0, 0.004), wing_z(x0))
             rings = []
             for i in range(11):
                 x = x0 + (x1 - x0) * i / 10
                 t = abs(x) / (SPAN / 2)
                 rings.append(_control_surface_ring(
-                    x, fc, hinge, WING.edges, wing_z, WING_CAMBER, wing_thickness(t), n_chord=6
+                    x, fc, hinge, wing_edges, wing_z, WING_CAMBER, wing_thickness(t), n_chord=6
                 ))
             obj = loft(label + side, rings, exterior, mats["skin"],
                        cap_start=True, cap_end=True, split_angle_deg=34.0)
             set_part_tag(obj, 5)
             obj.location = hinge
 
-        # Under-wing streamlined Ar 234 Fowler flap track fairings (3 per wing)
-        for fx in (1.35, 2.75, 4.10):
+        # Under-wing streamlined Ar 234 Fowler flap track fairings (3 per wing, all under flap)
+        for fx in (1.35, 2.65, 3.95):
             wx = sign * fx
-            le, te = WING.edges(wx)
-            ch = le - te
             p_fwd = wing_point(wx, 0.64, False)
             p_aft = wing_point(wx, 0.90, False)
             f_rings = []
@@ -624,34 +724,48 @@ def build_wing(exterior, mats):
 
 
 # ---------------------------------------------------------------------------
-# Tailplane, Fin & Cleanly Separated Elevators / Rudder (Zero Z-Fighting)
+# Tailplane, Fin & Cleanly Separated Elevators / Full-Height Rudder
 # ---------------------------------------------------------------------------
 def tail_z(x: float) -> float:
     return TAIL_ROOT_Z + math.tan(TAIL_DIHEDRAL) * abs(x)
 
 
-def tail_edges(x: float):
-    le, te = TAIL.edges(x)
-    a = min(1.0, abs(x) / 2.56)
-    if a > 0.97:
-        mid = 0.5 * (le + te)
-        f = max(0.0, (1.0 - a) / 0.03)
-        le = mid + (le - mid) * f
-        te = mid + (te - mid) * f
-    return le, te
+def tail_edges(x: float) -> tuple[float, float]:
+    """Analytic straight-tapered tailplane with smooth C1 elliptical rounded tips."""
+    ax = min(abs(x), TAIL_HALF_SPAN)
+    if ax <= TAIL_TIP_START_X:
+        s_le = 10.70 + 0.200 * ax
+        s_te = 11.89 - 0.060 * ax
+    else:
+        le0 = 10.70 + 0.200 * TAIL_TIP_START_X
+        te0 = 11.89 - 0.060 * TAIL_TIP_START_X
+        mid0 = 0.5 * (le0 + te0)
+        hc0 = 0.5 * (te0 - le0)
+        tip_len = TAIL_HALF_SPAN - TAIL_TIP_START_X
+        u = min(1.0, (ax - TAIL_TIP_START_X) / tip_len)
+        a = 0.130 * tip_len / hc0
+        hc = hc0 * (1.0 - a * u) * math.sqrt(max(0.0, 1.0 - u * u))
+        mid = mid0 + 0.070 * tip_len * u + 0.015 * (u * u)
+        s_le, s_te = mid - hc, mid + hc
+    return y(s_le), y(s_te)
 
 
 def _tail_section_clipped(x: float, c_max: float, count: int = 16):
     le, te = tail_edges(x)
     chord = max(le - te, 0.004)
+    ax = abs(x)
+    thick = TAIL_THICKNESS
+    if ax > TAIL_TIP_START_X:
+        u = min(1.0, (ax - TAIL_TIP_START_X) / (TAIL_HALF_SPAN - TAIL_TIP_START_X))
+        thick *= max(0.20, math.sqrt(max(0.0, 1.0 - (u ** 2.4) * 0.90)))
     pts = []
     for i in range(count):
         frac = 0.5 * (1.0 - math.cos(math.pi * i / (count - 1))) * c_max
-        _, yt, _ = naca_offset(0.0, 0.4, TAIL_THICKNESS, frac)
+        _, yt, _ = naca_offset(0.0, 0.4, thick, frac)
         pts.append((x, le - frac * chord, tail_z(x) + yt * chord))
     for i in range(count - 2, 0, -1):
         frac = 0.5 * (1.0 - math.cos(math.pi * i / (count - 1))) * c_max
-        _, yt, _ = naca_offset(0.0, 0.4, TAIL_THICKNESS, frac)
+        _, yt, _ = naca_offset(0.0, 0.4, thick, frac)
         pts.append((x, le - frac * chord, tail_z(x) - yt * chord))
     return pts
 
@@ -659,14 +773,21 @@ def _tail_section_clipped(x: float, c_max: float, count: int = 16):
 def build_tail(exterior, mats):
     tail_segs = [
         ("TailCenter", -0.14, 0.14, 1.0, 4),
-        ("TailStabL", -2.46, -0.14, 0.702, 12),
-        ("TailStabR", 0.14, 2.46, 0.702, 12),
-        ("TailTipL", -2.56, -2.46, 1.0, 5),
-        ("TailTipR", 2.46, 2.56, 1.0, 5),
+        ("TailStabL", -TAIL_TIP_START_X, -0.14, 0.702, 12),
+        ("TailStabR", 0.14, TAIL_TIP_START_X, 0.702, 12),
+        ("TailTipL", -TAIL_HALF_SPAN, -TAIL_TIP_START_X, 1.0, 16),
+        ("TailTipR", TAIL_TIP_START_X, TAIL_HALF_SPAN, 1.0, 16),
     ]
     t_parts = []
     for name, xa, xb, c_max, n_st in tail_segs:
-        xs = [xa + (xb - xa) * i / (n_st - 1) for i in range(n_st)]
+        if abs(xa) >= TAIL_HALF_SPAN - 0.01:
+            us = [1.0 - math.sin(0.5 * math.pi * i / (n_st - 1)) for i in range(n_st)]
+            xs = [xb + (xa - xb) * min(0.999, u) for u in us]
+        elif abs(xb) >= TAIL_HALF_SPAN - 0.01:
+            us = [math.sin(0.5 * math.pi * i / (n_st - 1)) for i in range(n_st)]
+            xs = [xa + (xb - xa) * min(0.999, u) for u in us]
+        else:
+            xs = [xa + (xb - xa) * i / (n_st - 1) for i in range(n_st)]
         rings = [_tail_section_clipped(x, c_max, count=14) for x in xs]
         seg = loft(name, rings, exterior, mats["skin"], cap_start=True, cap_end=True,
                    split_angle_deg=34.0)
@@ -676,7 +797,7 @@ def build_tail(exterior, mats):
     set_part_tag(tail_obj, 2)
 
     for sign, side in ((-1, "L"), (1, "R")):
-        x0, x1 = sign * 0.16, sign * 2.44
+        x0, x1 = sign * 0.148, sign * (TAIL_TIP_START_X - 0.008)
         le0, te0 = tail_edges(x0)
         chord0 = max(le0 - te0, 0.004)
         hinge = (x0, le0 - 0.72 * chord0, tail_z(x0))
@@ -694,90 +815,116 @@ def build_tail(exterior, mats):
     build_fin(exterior, mats)
 
 
-def fin_at(level: float):
-    pts = FIN_OUTLINE
-    if level <= pts[0][0]:
-        return pts[0][1], pts[0][2]
-    if level >= pts[-1][0]:
-        return pts[-1][1], pts[-1][2]
-    for k in range(len(pts) - 1):
-        z0, le0, te0 = pts[k]
-        z1, le1, te1 = pts[k + 1]
-        if z0 <= level <= z1:
-            f = (level - z0) / max(z1 - z0, 1e-6)
-            return le0 + (le1 - le0) * f, te0 + (te1 - te0) * f
-    return pts[-1][1], pts[-1][2]
+def _fin_thickness_ratio(level: float) -> float:
+    f = max(0.0, min(1.0, (level - FIN_BASE_Z) / max(FIN_TOP_Z - FIN_BASE_Z, 1e-6)))
+    t = 0.122 - 0.048 * f
+    if level > 2.080:
+        u = min(1.0, (level - 2.080) / (FIN_TOP_Z - 2.080))
+        t *= max(0.25, math.sqrt(max(0.0, 1.0 - (u ** 2.4) * 0.88)))
+    return t
+
+
+def _fin_half_width_at(level: float, s_pos: float) -> float:
+    """Smooth symmetrical NACA half-width of the vertical tail at (level, s_pos)."""
+    s_le, s_te = fin_rudder_s(level)
+    chord = max(s_te - s_le, 0.020)
+    xc = max(0.0, min(1.0, (s_pos - s_le) / chord))
+    return naca_offset(0.0, 0.4, _fin_thickness_ratio(level), xc)[1] * chord
 
 
 def build_fin(exterior, mats):
-    """Build vertical fin with clean rudder cutout (zero Z-fighting!) and
-    separated rounded-nose Rudder."""
-    fin_bottom = min(FIN_BASE_Z, FUSELAGE_TOP(y(11.0)) - 0.04)
-    rudder_top = FIN_BASE_Z + 0.86 * (FIN_TOP_Z - FIN_BASE_Z)
-    hinge_fraction = 0.76
+    """Build one continuous vertical Fin (from fuselage top to rounded crown) and one
+    continuous watertight full-height Rudder (from z = -0.068 lower heel flush with the
+    rear fuselage belly up to z = +2.356 on the continuous fin crown):
+    - Eliminates the P0 square notch between rudder and tail cone.
+    - Eliminates the P1 blunt tail end (rudder tapers cleanly to a knife-edge TE).
+    - Keeps check_fin_tip.py <= 1 mm across LOD0-2 with a crisp 5.5 mm vertical hinge seam.
+    """
+    gap_m = 0.0045
 
-    def _fin_ring(level: float, c_max: float):
-        le, te = fin_at(level)
-        chord = max(le - te, 0.06)
-        f = (level - fin_bottom) / max(FIN_TOP_Z - fin_bottom, 1e-6)
-        thickness = 0.20 - 0.12 * f
+    # --- 1. Continuous vertical Fin (single loft from z = 0.440 up to z = 2.430) ---
+    fin_levels = sorted(set(
+        [FIN_BASE_Z + (0.750 - FIN_BASE_Z) * i / 4.0 for i in range(4)]
+        + [0.750 + (2.080 - 0.750) * i / 12.0 for i in range(12)]
+        + [2.080 + (FIN_TOP_Z - 2.080) * math.sin(0.5 * math.pi * i / 14.0) for i in range(15)]
+        + [RUDDER_TOP_Z, RUDDER_TOP_Z + 0.003, FIN_TOP_Z - 0.001]
+    ))
+    fin_levels = [lv for lv in fin_levels if lv <= FIN_TOP_Z - 0.001]
+
+    def _fin_ring(level: float):
+        s_le, s_te = fin_rudder_s(level)
+        s_h = rudder_hinge_s(level) - gap_m
+        s_aft = min(s_te, s_h)
+        chord_full = max(s_te - s_le, 0.030)
+        c_max = max(0.08, min(1.0, (s_aft - s_le) / chord_full))
+        thick = _fin_thickness_ratio(level)
         xs = [0.5 * (1.0 - math.cos(math.pi * k / 12.0)) * c_max for k in range(13)]
-        return (
-            [(naca_offset(0.0, 0.4, thickness, xc)[1] * chord, le - xc * chord, level)
-             for xc in xs]
-            + [(-naca_offset(0.0, 0.4, thickness, xc)[1] * chord, le - xc * chord, level)
-               for xc in reversed(xs[1:])]
-        )
+        stbd = [(max(0.002, naca_offset(0.0, 0.4, thick, xc)[1] * chord_full),
+                 y(s_le + xc * chord_full), level) for xc in xs]
+        port = [(-p[0], p[1], p[2]) for p in reversed(stbd[1:])]
+        return stbd + port
 
-    # Lower fin (ahead of rudder hinge line) + upper fin cap (full chord above rudder)
-    low_levels = [fin_bottom + (rudder_top - fin_bottom) * i / 12.0 for i in range(13)]
-    fin_low = loft("FinLower", [_fin_ring(lv, hinge_fraction - 0.015) for lv in low_levels],
+    fin_obj = loft("Fin", [_fin_ring(lv) for lv in fin_levels],
                    exterior, mats["skin"], cap_start=True, cap_end=True, split_angle_deg=34.0)
-    set_part_tag(fin_low, 2)
-
-    cap_levels = [rudder_top + (FIN_TOP_Z - rudder_top) * math.sin(0.5 * math.pi * i / 6.0)
-                  for i in range(7)]
-    cap_levels[-1] = FIN_TOP_Z
-    fin_cap = loft("FinCap", [_fin_ring(lv, 1.0) for lv in cap_levels],
-                   exterior, mats["skin"], cap_start=True, cap_end=True, split_angle_deg=34.0)
-    set_part_tag(fin_cap, 2)
-    fin_obj = join_meshes("Fin", [fin_low, fin_cap], exterior)
+    ensure_closed_outward(fin_obj)
     set_part_tag(fin_obj, 2)
 
-    # Separated full-section Rudder hinged at 76 % chord
-    hinge_z = FIN_BASE_Z + 0.50 * (rudder_top - FIN_BASE_Z)
-    le_mid, te_mid = fin_at(hinge_z)
-    hinge_y = le_mid - hinge_fraction * max(le_mid - te_mid, 0.06)
+    # --- 2. Full-height watertight Rudder (z = -0.068 .. +2.356) ---
+    hinge_z = RUDDER_HINGE_Z_REF
+    hinge_y = y(RUDDER_HINGE_S_REF)
+
+    rudder_levels = (
+        [RUDDER_BOT_Z + (0.300 - RUDDER_BOT_Z) * (1.0 - math.cos(0.5 * math.pi * i / 10.0)) for i in range(10)]
+        + [0.300 + (0.600 - 0.300) * i / 4.0 for i in range(4)]
+        + [0.600 + (2.080 - 0.600) * i / 10.0 for i in range(10)]
+        + [2.080 + (RUDDER_TOP_Z - 2.080) * math.sin(0.5 * math.pi * i / 10.0) for i in range(11)]
+    )
+    rudder_levels[0] = RUDDER_BOT_Z + 0.003
+    rudder_levels[-1] = RUDDER_TOP_Z
+
+    def _rudder_hinge_hw(level: float) -> float:
+        hw_fin = _fin_half_width_at(max(level, 0.52), rudder_hinge_s(max(level, 0.52)))
+        if level >= 0.56:
+            return max(0.006, hw_fin)
+        z_t = 0.560
+        z_b = RUDDER_BOT_Z
+        z_m = z_b + 0.47 * (z_t - z_b)
+        if level >= z_m:
+            t = (level - z_m) / max(z_t - z_m, 1e-6)
+            return 0.092 * (1.0 - t) + hw_fin * t
+        u = min(0.995, (z_m - level) / max(z_m - z_b, 1e-6))
+        return max(0.010, 0.092 * ((1.0 - u ** 2.25) ** (1.0 / 2.25)))
+
     rudder_rings = []
-    for i in range(11):
-        level = FIN_BASE_Z + 0.01 + (rudder_top - FIN_BASE_Z - 0.02) * i / 10.0
-        le, te = fin_at(level)
-        chord = max(le - te, 0.06)
-        f = (level - fin_bottom) / max(FIN_TOP_Z - fin_bottom, 1e-6)
-        thickness = max(0.075, 0.16 - 0.09 * f)
-        _, yt0, _ = naca_offset(0.0, 0.4, thickness, hinge_fraction)
-        r_nose = max(0.008, yt0 * chord * 0.92)
-        y_nose_c = le - (hinge_fraction + 0.012) * chord
+    for level in rudder_levels:
+        _, s_te = fin_rudder_s(level)
+        s_h = rudder_hinge_s(level)
+        r_chord = max(0.008, s_te - s_h)
+        hw0 = min(_rudder_hinge_hw(level), 0.42 * r_chord)
+        r_nose = max(0.003, min(hw0 * 0.92, 0.36 * r_chord))
+        s_nose_c = s_h + r_nose
+        te_hw = max(0.0020, min(0.0040, hw0 * 0.14))
         pts = []
-        # Rounded nose arc in XY
-        for k in range(5):
-            ang = math.radians(-80.0 + 160.0 * k / 4.0)
-            pts.append((r_nose * math.sin(ang),
-                        y_nose_c + r_nose * math.cos(ang) - hinge_y,
-                        level - hinge_z))
-        # Starboard side back to TE
-        for k in range(1, 6):
-            xc = hinge_fraction + 0.015 + (0.996 - hinge_fraction - 0.015) * k / 5.0
-            hw = naca_offset(0.0, 0.4, thickness, xc)[1] * chord
-            pts.append((hw, le - xc * chord - hinge_y, level - hinge_z))
-        # Port side forward to nose
-        for k in range(4, 0, -1):
-            xc = hinge_fraction + 0.015 + (0.996 - hinge_fraction - 0.015) * k / 5.0
-            hw = naca_offset(0.0, 0.4, thickness, xc)[1] * chord
-            pts.append((-hw, le - xc * chord - hinge_y, level - hinge_z))
+        for k in range(7):
+            ang = math.radians(-84.0 + 168.0 * k / 6.0)
+            px = r_nose * math.sin(ang)
+            ps = s_nose_c - r_nose * math.cos(ang)
+            pts.append((px, y(ps) - hinge_y, level - hinge_z))
+        for k in range(1, 7):
+            u = k / 6.0
+            ps = s_nose_c + (s_te - s_nose_c) * u
+            hw = hw0 * (1.0 - u) + te_hw * u + 0.12 * hw0 * math.sin(math.pi * u) * (1.0 - u)
+            pts.append((hw, y(ps) - hinge_y, level - hinge_z))
+        for k in range(5, 0, -1):
+            u = k / 6.0
+            ps = s_nose_c + (s_te - s_nose_c) * u
+            hw = hw0 * (1.0 - u) + te_hw * u + 0.12 * hw0 * math.sin(math.pi * u) * (1.0 - u)
+            pts.append((-hw, y(ps) - hinge_y, level - hinge_z))
         rudder_rings.append(pts)
+
     rudder = loft("Rudder", rudder_rings, exterior, mats["skin"], cap_start=True,
                   cap_end=True, split_angle_deg=34.0)
+    ensure_closed_outward(rudder)
     set_part_tag(rudder, 5)
     rudder.location = (0.0, hinge_y, hinge_z)
 
@@ -1499,7 +1646,7 @@ def build_details(exterior, mats):
 
     # 5. Starboard outer wing Pitot-static boom (exact side of Joy Cohn 3-view!)
     px = +4.93
-    le_p, _ = WING.edges(px)
+    le_p, _ = wing_edges(px)
     pz = wing_z(px) - 0.018
     cylinder_between("PitotBoom", (px, le_p - 0.12, pz), (px, le_p + 0.42, pz),
                      0.016, exterior, mats["metal_strut"], vertices=8)
@@ -1509,13 +1656,16 @@ def build_details(exterior, mats):
     # 6. Wingtip navigation lights (port red, starboard green) + tail white light
     # Strictly inside SPAN/2 = 7.205 m and LENGTH so bounds stay exact!
     for sign, sfx, lmat in ((-1.0, "L", mats["port_lens"]), (1.0, "R", mats["starboard_lens"])):
-        tx = sign * 7.16
-        tle, _ = WING.edges(tx)
+        tx = sign * 7.14
+        tle, tte = wing_edges(tx)
         tz = wing_z(tx)
-        cylinder(f"NavLight{sfx}", (tx, tle - 0.05, tz), 0.018, 0.044,
+        cylinder(f"NavLight{sfx}", (tx, tle - 0.055, tz), 0.016, 0.040,
                  exterior, lmat, axis=(0, 1, 0), vertices=10)
-    cylinder("TailNavLight", (0.0, y(12.56), FUSELAGE_TOP(y(12.56)) - 0.06),
-             0.014, 0.024, exterior, mats["tail_lens"], axis=(0, 1, 0), vertices=8)
+    rudder_obj = bpy.data.objects.get("Rudder")
+    tail_light = cylinder("TailNavLight", (0.0, y(12.615), 0.300),
+                          0.012, 0.022, exterior, mats["tail_lens"], axis=(0, 1, 0), vertices=8)
+    if rudder_obj is not None:
+        _parent(tail_light, rudder_obj)
 
     # 7. Required contract empties
     smoke = bpy.data.objects.new("DamageSmokeAnchor", None)

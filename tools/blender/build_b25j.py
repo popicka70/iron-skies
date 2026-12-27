@@ -90,7 +90,8 @@ def _z(rel: float) -> float:
     return rel + SIDE_DZ
 
 
-# Stations (metres aft of the nose tip) from the drawing.
+# Stations (metres aft of the reference datum s=0 at Y=+5.71; extended glass nose starts at s=-0.25 / Y=+5.96)
+NOSE_TIP_S = -0.25
 NOSE_GLASS_S = 2.00
 WINDSCREEN_S = (2.10, 2.55)
 CANOPY_REAR_S = 3.70
@@ -98,24 +99,27 @@ DORSAL_TURRET_S = 4.75
 ASTRODOME_S = 6.05
 WAIST_GUN_PORT_S = 8.20
 WAIST_GUN_STBD_S = 8.60
-FIN_LE_S = 13.45
-RUDDER_HINGE_S = 15.00
-TAIL_TURRET_S = 15.45
-FUSELAGE_END_S = 16.05
+FIN_LE_S = 13.73
+RUDDER_HINGE_S = 15.28
+TAIL_TURRET_S = 15.56
+FUSELAGE_END_S = 15.90
 
-    # Exact fuselage curves: 1.435 m max real width, stepped nose/greenhouse crown (matches profiles.json)!
+# Exact fuselage curves: 1.49 m max width, extended B-25J glass nose (+0.25 m forward to Y=+5.96 m),
+# locked cockpit zone s in [2.00..3.70] (preserving b25j_cockpit.glb fit 100%), and full-height
+# rear fuselage spine carrying the raised Bell M-7 upper tail gunner's compartment!
 FUSELAGE_TOP = BP.top_curve(
     windows=[
-        (_y(0.0), _y(3.75)),
+        (_y(-0.30), _y(3.75)),
         (_y(4.25), _y(5.25)),
         (_y(5.85), _y(6.30)),
-        (_y(13.15), _y(FUSELAGE_END_S + 0.4)),
+        (_y(13.00), _y(FUSELAGE_END_S + 0.4)),
     ],
     anchors=[
-        (_y(0.0), _z(-0.77)), (_y(0.12), _z(-0.35)),
-        (_y(0.25), _z(-0.195)), (_y(0.50), _z(-0.055)),
-        (_y(0.75), _z(0.035)), (_y(1.00), _z(0.115)),
-        (_y(1.50), _z(0.205)), (_y(2.00), _z(0.245)),
+        (_y(-0.25), _z(-0.56)), (_y(-0.20), _z(-0.32)),
+        (_y(-0.08), _z(-0.14)), (_y(0.15), _z(-0.015)),
+        (_y(0.48), _z(0.075)), (_y(0.88), _z(0.150)),
+        (_y(1.30), _z(0.202)), (_y(1.70), _z(0.232)),
+        (_y(2.00), _z(0.245)),
         (_y(2.20), _z(0.265)), (_y(2.50), _z(0.655)),
         (_y(3.00), _z(0.655)), (_y(3.65), _z(0.655)),
         (_y(4.00), _z(0.655)),
@@ -123,37 +127,43 @@ FUSELAGE_TOP = BP.top_curve(
         (_y(5.55), _z(0.585)), (_y(5.85), _z(0.565)),
         (_y(6.30), _z(0.535)), (_y(8.0), _z(0.535)),
         (_y(10.0), _z(0.445)), (_y(12.0), _z(0.305)),
-        (_y(13.15), _z(0.235)), (_y(14.0), _z(0.05)),
-        (_y(15.0), _z(-0.15)), (_y(FUSELAGE_END_S), _z(-0.32)),
+        (_y(13.00), _z(0.245)), (_y(14.00), _z(0.220)),
+        (_y(14.90), _z(0.200)), (_y(15.52), _z(0.175)),
+        (_y(15.72), _z(0.115)), (_y(15.84), _z(0.015)),
+        (_y(FUSELAGE_END_S), _z(-0.090)),
     ],
     radius=2,
 )
 FUSELAGE_BOTTOM = BP.bottom_curve(
     windows=[
-        (_y(0.0), _y(2.65)),
+        (_y(-0.30), _y(2.65)),
         (_y(2.65), _y(3.70)),
-        (_y(15.30), _y(FUSELAGE_END_S + 0.4)),
+        (_y(13.00), _y(FUSELAGE_END_S + 0.4)),
     ],
     anchors=[
-        (_y(0.0), _z(-0.77)), (_y(0.12), _z(-1.12)),
-        (_y(0.50), _z(-1.45)), (_y(1.00), _z(-1.54)),
+        (_y(-0.25), _z(-0.58)), (_y(-0.20), _z(-0.98)),
+        (_y(-0.06), _z(-1.32)), (_y(0.15), _z(-1.46)),
+        (_y(0.55), _z(-1.53)), (_y(1.25), _z(-1.58)),
         (_y(2.00), _z(-1.62)), (_y(2.65), _z(-1.66)),
         (_y(3.70), _z(-1.70)), (_y(6.0), _z(-1.71)),
         (_y(10.0), _z(-1.56)), (_y(12.0), _z(-1.31)),
-        (_y(13.0), _z(-1.15)), (_y(15.30), _z(-0.64)),
-        (_y(FUSELAGE_END_S), _z(-0.20)),
+        (_y(13.00), _z(-1.15)), (_y(14.40), _z(-0.88)),
+        (_y(15.20), _z(-0.66)), (_y(15.56), _z(-0.54)),
+        (_y(15.78), _z(-0.42)), (_y(FUSELAGE_END_S), _z(-0.26)),
     ],
     radius=2,
 )
 FUSELAGE_HALF_WIDTH = BP.half_width_curve(
-    windows=[(_y(1.50), _y(8.80)), (_y(13.00), _y(15.60))],
+    windows=[(_y(-0.30), _y(8.80)), (_y(12.80), _y(FUSELAGE_END_S + 0.2))],
     anchors=[
-        (_y(0.0), 0.03), (_y(0.5), 0.50), (_y(1.0), 0.60),
-        (_y(1.5), 0.66), (_y(2.0), 0.715), (_y(3.0), 0.735),
-        (_y(4.0), 0.745), (_y(4.20), 0.745), (_y(8.80), 0.735),
-        (_y(9.50), 0.765), (_y(10.5), 0.725), (_y(11.5), 0.655),
-        (_y(12.5), 0.575), (_y(13.0), 0.53), (_y(15.60), 0.15),
-        (_y(FUSELAGE_END_S), 0.04),
+        (_y(-0.25), 0.06), (_y(-0.18), 0.32), (_y(0.05), 0.50),
+        (_y(0.50), 0.59), (_y(1.10), 0.655), (_y(1.60), 0.695),
+        (_y(2.00), 0.715), (_y(3.00), 0.735),
+        (_y(4.00), 0.745), (_y(4.20), 0.745), (_y(8.80), 0.735),
+        (_y(9.50), 0.765), (_y(10.50), 0.725), (_y(11.50), 0.655),
+        (_y(12.50), 0.575), (_y(13.00), 0.53), (_y(14.20), 0.45),
+        (_y(15.05), 0.39), (_y(15.56), 0.345), (_y(15.74), 0.27),
+        (_y(15.84), 0.17), (_y(FUSELAGE_END_S), 0.05),
     ],
     radius=2,
 )
@@ -165,26 +175,41 @@ CANOPY_TOP = Curve([
 # Must stay 28 to match exact ExteriorStatic fuselage ring meridians in b25j_cockpit.glb & AircraftVisual.cs!
 FUSELAGE_SEGMENTS = 28
 
-# Smoothed B-25J trapezoidal gull-wing planform (removes raw blueprint line-artifact notch at X=4.5..5.5!)
-WING_ROOT_X = 0.10
-WING_STATIONS_S = [
-    (0.10, 4.710, 8.400),
-    (0.85, 4.760, 8.293),
-    (1.50, 4.800, 8.205),
-    (2.00, 4.835, 8.135),
-    (2.85, 4.900, 8.010),
-    (3.70, 4.965, 7.885),
-    (4.50, 5.025, 7.770),
-    (5.50, 5.097, 7.628),
-    (6.50, 5.170, 7.490),
-    (7.50, 5.238, 7.352),
-    (8.50, 5.310, 7.210),
-    (9.50, 5.385, 7.015),
-    (9.95, 5.475, 6.815),
-    (10.15, 5.610, 6.640),
-    (10.25, 5.660, 6.575),
-    (10.30, 5.710, 6.520),
-]
+# Exact factory North American B-25J trapezoidal gull-wing planform (610 sq ft = 56.7 m2,
+# root chord 12 ft 10-5/8 in = 3.91 m, straight LE & TE with TE extended +0.20 m aft vs
+# compressed card, and C1 cosine-clustered elliptical wingtip from X = 9.50..10.30 m).
+WING_ROOT_X = 0.00
+
+
+def _build_wing_stations_s() -> list[tuple[float, float, float]]:
+    # Straight inboard/outboard trapezoid x in [0.00..9.50]:
+    #   le(x) = 4.703 + 0.0715 * x  (4.703 -> 5.382)
+    #   te(x) = 8.545 - 0.1400 * x  (8.545 -> 7.215)
+    # Gross chord: 3.842 m at centerline, 1.833 m at x = 9.50 m -> gross area 56.7 m2 (exact published 610 sq ft!).
+    pts: list[tuple[float, float, float]] = [
+        (x, 4.703 + 0.0715 * x, 8.545 - 0.1400 * x)
+        for x in (0.00, 0.85, 1.50, 2.00, 2.85, 3.70, 4.50, 5.50, 6.50, 7.50, 8.50, 9.50)
+    ]
+    # Smooth C1 elliptical wingtip x in (9.50..10.30]:
+    x0, x_tip = 9.50, SPAN_HALF
+    le0 = 4.703 + 0.0715 * x0
+    te0 = 8.545 - 0.1400 * x0
+    mid0 = 0.5 * (le0 + te0)
+    half0 = 0.5 * (te0 - le0)
+    mid_tip = mid0 - 0.05  # subtle B-25J tip sweep
+    n_tip = 12
+    for i in range(1, n_tip + 1):
+        theta = 0.5 * math.pi * (i / n_tip)
+        s_th = math.sin(theta)
+        c_th = math.cos(theta)
+        x = x0 + (x_tip - x0) * s_th
+        mid = mid0 + (mid_tip - mid0) * (1.0 - c_th)
+        half = max(0.015, half0 * c_th)
+        pts.append((x, mid - half, mid + half))
+    return pts
+
+
+WING_STATIONS_S = _build_wing_stations_s()
 WING = Planform([(x, _y(le), _y(te)) for x, le, te in WING_STATIONS_S], WING_ROOT_X, SPAN_HALF)
 WING_ROOT_Z = -0.10
 WING_BREAK_X = 2.85
@@ -194,20 +219,22 @@ WING_TIP_THICKNESS = 0.10
 WING_CAMBER = 0.02
 
 # Cleanly smoothed horizontal tailplane meeting twin oval endplate fins at |X| = 3.30 m
-TAIL_ROOT_X = 0.60
+TAIL_ROOT_X = 0.40
 TAIL_SPAN_HALF = 3.40
 _TAIL_STATIONS_S = [
-    (0.60, 13.108, 15.270),
-    (1.00, 13.190, 15.270),
-    (1.50, 13.307, 15.270),
-    (2.00, 13.422, 15.270),
-    (2.50, 13.540, 15.270),
-    (2.90, 13.630, 15.255),
-    (3.30, 13.710, 15.220),
-    (3.40, 13.730, 15.180),
+    (0.40, 13.345, 15.550),
+    (0.60, 13.388, 15.550),
+    (1.00, 13.470, 15.550),
+    (1.50, 13.587, 15.550),
+    (2.00, 13.702, 15.550),
+    (2.50, 13.820, 15.550),
+    (2.90, 13.910, 15.535),
+    (3.20, 13.970, 15.510),
+    (3.30, 13.990, 15.280),
+    (3.40, 14.010, 15.240),
 ]
 TAIL = Planform([(x, _y(le), _y(te)) for x, le, te in _TAIL_STATIONS_S], TAIL_ROOT_X, TAIL_SPAN_HALF)
-TAIL_Z = 1.10
+TAIL_Z = 0.88
 TAIL_DIHEDRAL = 0.0
 TAIL_THICKNESS = 0.09
 
@@ -215,7 +242,7 @@ TAIL_THICKNESS = 0.09
 NACELLE_X = 2.85
 NACELLE_Z = 0.12
 NACELLE_FRONT_S = 3.73
-NACELLE_REAR_S = 8.08
+NACELLE_REAR_S = 9.19
 NACELLE_RADIUS = 0.675
 SPINNER_TIP_S = 3.55
 PROP_S = 3.72
@@ -551,10 +578,10 @@ def build_fuselage_and_cockpit(exterior, mats):
     nose with Norden M-9 bombsight & .50 gun, and exterior-only flight deck (`CanopyFrameLegacy`).
     """
     # 1. Fuselage airframe (forward of s = 1.999 is the clear Plexiglas bombardier nose;
-    #    aft of s = 15.456 is the glazed tail turret). Include exact cockpit boundary
+    #    aft of s = 15.32 is the glazed Bell M-7 tail turret). Include exact cockpit boundary
     #    stations s=2.25 (Y=3.46) and s=3.65 (Y=2.06), then open the cockpit deck cleanly.
     all_sts = stations(0.02, FUSELAGE_END_S, 0.20)
-    body_sts = sorted({round(st, 4) for st in all_sts if 1.99 <= st <= 15.46} | {2.25, 3.65})
+    body_sts = sorted({round(st, 4) for st in all_sts if 1.99 <= st <= TAIL_TURRET_S} | {2.25, 3.65, TAIL_TURRET_S})
     rings = [section_ring(_y(st)) for st in body_sts]
     fuse = loft("Fuselage", rings, exterior, mats["airframe"],
                 cap_start=True, cap_end=True, split_angle_deg=32.0)
@@ -787,11 +814,12 @@ def build_exterior_flight_deck(exterior, mats):
 
 
 def build_bombardier_nose(exterior, mats):
-    """Clear glazed B-25J Plexiglas bombardier nose (s = 0.02..2.00) with multi-pane
-    framing, flat optical bomb-aiming window, ANA 611 Interior Green floor,
-    bombardier kneeling pad, Norden M-9 bombsight & articulated flexible .50-cal M2 nose gun.
+    """Clear glazed B-25J Plexiglas bombardier nose (s = -0.23..2.00, 2.23 m long, +0.25 m
+    extended to true B-25J-25-NC length) with multi-pane framing, flat optical bomb-aiming
+    window, ANA 611 Interior Green floor, bombardier kneeling pad, Norden M-9 bombsight &
+    articulated flexible .50-cal M2 nose gun.
     """
-    cap_bomb = empty("ExteriorHideCap_bombardier", (0.0, 4.75, 0.08), exterior)
+    cap_bomb = empty("ExteriorHideCap_bombardier", (0.0, 4.95, 0.08), exterior)
     before_bomb = set(collection_objects(exterior))
 
     # Rear nose compartment bulkhead just forward of watertight Fuselage cap at s = 1.999
@@ -802,7 +830,7 @@ def build_bombardier_nose(exterior, mats):
 
     # Tapered ANA 611 Interior Green bombardier floor strictly inside curved nose
     floor_rings = []
-    for s_f in (0.48, 1.05, 1.55, 1.97):
+    for s_f in (0.22, 0.80, 1.40, 1.97):
         yf = _y(s_f)
         wf, _, bot_f, _ = fuselage_station_at(yf)
         zf_top = bot_f + 0.18
@@ -813,21 +841,21 @@ def build_bombardier_nose(exterior, mats):
          cap_start=True, cap_end=True, split_angle_deg=40.0)
 
     # Brown leather bombardier kneeling cushion, forward structural ribs & side bomb-release consoles
-    box("BombardierPad", (0.0, _y(1.38), bot_a + 0.22), (0.34, 0.44, 0.048),
+    box("BombardierPad", (0.0, _y(1.18), bot_a + 0.22), (0.34, 0.44, 0.048),
         exterior, mats["leather"])
     for sign, side in ((-1.0, "L"), (1.0, "R")):
-        box(f"NoseConsole{side}", (sign * 0.44, _y(1.52), mid_a - 0.14), (0.10, 0.42, 0.20),
+        box(f"NoseConsole{side}", (sign * 0.44, _y(1.38), mid_a - 0.14), (0.10, 0.42, 0.20),
             exterior, mats["cockpit_dark"])
         # Internal green side longeron rail visible through clear nose Plexiglas
         clean_tube(
             f"NoseInnerRail{side}",
             [fuselage_surface_point(_y(st), 0.0 if sign > 0 else math.pi, offset=-0.035)
-             for st in (0.45, 0.95, 1.45, 1.95)],
+             for st in (0.20, 0.78, 1.38, 1.95)],
             0.012, exterior, mats["interior"], sides=5,
         )
 
     # Detailed Norden M-9 bombsight tucked low over optical panel (clear of nose gun sightline!)
-    y_norden = _y(0.68)
+    y_norden = _y(0.43)
     _, _, bot_n, mid_n = fuselage_station_at(y_norden)
     n_dz = -0.10
     cylinder("NordenPost", (0.0, y_norden, bot_n + 0.22), 0.022, 0.20,
@@ -839,8 +867,8 @@ def build_bombardier_nose(exterior, mats):
     cylinder("NordenTelescope", (0.0, y_norden + 0.19, mid_n + 0.04 + n_dz), 0.024, 0.12,
              exterior, mats["cockpit_dark"], axis=(0, 1, 0), vertices=10)
 
-    # Clear blown Plexiglas B-25J bombardier nose cone (exact section_ring envelope!)
-    nose_sts = [0.02, 0.10, 0.24, 0.45, 0.72, 1.04, 1.38, 1.70, 1.999]
+    # Clear blown Plexiglas B-25J bombardier nose cone (exact section_ring envelope, extended +0.25 m!)
+    nose_sts = [-0.245, -0.20, -0.08, 0.12, 0.40, 0.75, 1.12, 1.55, 1.999]
     nose_rings = [section_ring(_y(st), 1.005, count=28) for st in nose_sts]
     loft("NoseGlazing", nose_rings, exterior, mats["glass_clear"],
          cap_start=True, cap_end=False, split_angle_deg=55.0)
@@ -856,7 +884,7 @@ def build_bombardier_nose(exterior, mats):
         clean_tube(f"NoseRib{k}", pts, 0.0075, exterior, mats["frame_ext"], sides=5)
 
     # Flat circular optical bomb-aiming window pane low in the B-25J nose
-    y_opt = _y(0.14)
+    y_opt = _y(-0.11)
     _, _, _, mid_opt = fuselage_station_at(y_opt)
     opt_pts = [
         (0.125 * math.cos(a), y_opt + 0.015, mid_opt - 0.10 + 0.118 * math.sin(a))
@@ -872,14 +900,14 @@ def build_bombardier_nose(exterior, mats):
     # Articulated flexible .50-cal M2 Browning nose gun (child of ExteriorHideCap_bombardier
     # so both `bombardier` and `nose` first-person views hide the exterior gun cleanly!)
     _cap_nose, _yaw_nose, pitch_nose = _create_ext_turret(
-        "nose", (0.0, 4.71, 0.11), rest_az_deg=0.0, rest_el_deg=0.0,
+        "nose", (0.0, 5.00, 0.11), rest_az_deg=0.0, rest_el_deg=0.0,
         collection=exterior, parent=cap_bomb,
     )
     before_nose = set(collection_objects(exterior))
-    ny = _y(0.86)
+    ny = _y(0.57)
     _, _, _, mid_g = fuselage_station_at(ny)
-    build_m2_gun("NoseGun", (0.0, ny, mid_g + 0.04), (0.0, _y(0.03), mid_g + 0.04), exterior, mats)
-    cylinder("NoseGunBallMount", (0.0, _y(0.14), mid_g + 0.04), 0.048, 0.036,
+    build_m2_gun("NoseGun", (0.0, ny, mid_g + 0.04), (0.0, _y(-0.26), mid_g + 0.04), exterior, mats)
+    cylinder("NoseGunBallMount", (0.0, _y(-0.14), mid_g + 0.04), 0.048, 0.036,
              exterior, mats["metal_strut"], axis=(0, 1, 0), vertices=12)
     nose_gun_parts = [o for o in collection_objects(exterior) if o not in before_nose and o.type == "MESH"]
     _attach_grouped_local("ExtNoseGun", nose_gun_parts, pitch_nose, exterior)
@@ -897,13 +925,7 @@ def wing_z(x: float) -> float:
 def wing_planform(t: float):
     x = SPAN_HALF * t
     le_y, te_y = WING.edges(x)
-    a = abs(t)
-    if a > 0.985:
-        mid = 0.5 * (le_y + te_y)
-        f = max(0.0, (1.0 - a) / 0.015)
-        le_y = mid + (le_y - mid) * f
-        te_y = mid + (te_y - mid) * f
-    return x, max(le_y - te_y, 0.004), le_y, wing_z(x)
+    return x, max(le_y - te_y, 0.008), le_y, wing_z(x)
 
 
 def wing_thickness(t: float) -> float:
@@ -963,23 +985,29 @@ def tail_section_loop(x: float, c0: float, c1: float, n_chord: int = 10):
     return upper + lower
 
 
-# Twin oval endplate fin outline read off the side mask: (model z, LE s, TE s)
+# Full twin oval endplate B-25J vertical fins extending authentically both ABOVE and BELOW
+# the horizontal tailplane (TAIL_Z = 0.88 m): (model z, LE s, TE s)
 _FIN_STATIONS = [
-    (1.10, 13.43, 15.23),
-    (1.24, 13.45, 15.19),
-    (1.48, 13.51, 15.13),
-    (1.83, 13.59, 15.13),
-    (2.08, 13.65, 15.13),
-    (2.31, 13.70, 15.13),
-    (2.44, 13.74, 15.08),
-    (2.55, 13.77, 14.96),
-    (2.67, 13.86, 14.76),
-    (2.79, 14.06, 14.39),
+    (0.32, 14.14, 14.96),
+    (0.40, 13.88, 15.24),
+    (0.54, 13.75, 15.38),
+    (0.72, 13.72, 15.42),
+    (0.88, 13.71, 15.43),
+    (1.10, 13.72, 15.43),
+    (1.48, 13.79, 15.41),
+    (1.83, 13.87, 15.41),
+    (2.08, 13.93, 15.41),
+    (2.31, 13.98, 15.41),
+    (2.44, 14.02, 15.36),
+    (2.55, 14.05, 15.24),
+    (2.67, 14.14, 15.04),
+    (2.77, 14.34, 14.67),
 ]
 _FIN_WIDTHS = [
-    (1.10, 0.105), (1.24, 0.100), (1.48, 0.094), (1.83, 0.086),
+    (0.32, 0.024), (0.40, 0.048), (0.54, 0.072), (0.72, 0.094),
+    (0.88, 0.105), (1.10, 0.102), (1.48, 0.094), (1.83, 0.086),
     (2.08, 0.078), (2.31, 0.068), (2.44, 0.058), (2.55, 0.048),
-    (2.67, 0.035), (2.79, 0.020),
+    (2.67, 0.035), (2.77, 0.020),
 ]
 
 
@@ -1019,16 +1047,19 @@ def build_surfaces(exterior, mats):
     set_part_tag(w_ctr, 1)
 
     for sign, side in ((-1.0, "L"), (1.0, "R")):
-        # Fixed wing torsion box (0.12..0.952, chord 0.0..0.736) with exact gull-wing break at WING_BREAK_X
-        box_ts = [sign * (0.12 + (0.952 - 0.12) * i / 24.0) for i in range(25)]
-        box_ts = sorted(set(box_ts + [sign * (WING_BREAK_X / SPAN_HALF), sign * 0.56, sign * 0.58]),
+        # Fixed wing torsion box (0.12..0.950, chord 0.0..0.738) with exact gull-wing break at WING_BREAK_X
+        box_ts = [sign * (0.12 + (0.950 - 0.12) * i / 24.0) for i in range(25)]
+        box_ts = sorted(set(box_ts + [sign * (WING_BREAK_X / SPAN_HALF), sign * 0.569, sign * 0.571]),
                         reverse=(sign < 0))
-        w_box = loft(f"WingFixed{side}", [wing_section_loop(t, 0.0, 0.736, 18) for t in box_ts],
+        w_box = loft(f"WingFixed{side}", [wing_section_loop(t, 0.0, 0.738, 18) for t in box_ts],
                      exterior, mat, cap_start=True, cap_end=True, split_angle_deg=32.0)
         set_part_tag(w_box, 1)
 
-        # Rounded wingtip beyond aileron (0.952..1.000, full chord)
-        tip_ts = [sign * t for t in (0.952, 0.968, 0.982, 0.992, 0.998, 1.000)]
+        # Smooth cosine-clustered elliptical wingtip beyond aileron (0.950..1.000, full chord)
+        tip_u = [0.5 * (1.0 - math.cos(math.pi * i / 13.0)) for i in range(14)]
+        tip_ts = [sign * (0.950 + 0.050 * u) for u in tip_u]
+        if sign < 0:
+            tip_ts = list(reversed(tip_ts))
         w_tip = loft(f"WingTip{side}", [wing_section_loop(t, 0.0, 1.0, 18) for t in tip_ts],
                      exterior, mat, cap_start=True, cap_end=True, split_angle_deg=32.0)
         set_part_tag(w_tip, 1)
@@ -1052,8 +1083,9 @@ def build_surfaces(exterior, mats):
                       cap_start=True, cap_end=True, split_angle_deg=44.0)
         set_part_tag(fillet, 6)
 
-        # Cleanly separated Flap (0.125..0.558) & Aileron (0.582..0.948), chord 0.742..1.0
-        for cname, t0, t1 in ((f"Flap{side}", 0.125, 0.558), (f"Aileron{side}", 0.582, 0.948)):
+        # Cleanly separated Flap (0.121..0.569) & Aileron (0.571..0.949), chord 0.742..1.0
+        # Tight 2 cm physical hinge slit eliminates the 25 cm trailing-edge notch between flap and aileron!
+        for cname, t0, t1 in ((f"Flap{side}", 0.121, 0.569), (f"Aileron{side}", 0.571, 0.949)):
             st0, st1 = (sign * t1, sign * t0) if sign < 0 else (sign * t0, sign * t1)
             t_mid = 0.5 * (st0 + st1)
             x_mid, chord_mid, le_mid, z_mid = wing_planform(t_mid)
@@ -1091,15 +1123,16 @@ def build_surfaces(exterior, mats):
                   exterior, mat, cap_start=True, cap_end=True, split_angle_deg=32.0)
         set_part_tag(tp, 3)
 
-        # Endplate tip section closing tailplane outside elevator (0.94..1.0)
-        xs_ttip = [sign * x for x in (0.94 * TAIL_SPAN_HALF, 0.975 * TAIL_SPAN_HALF, TAIL_SPAN_HALF)]
+        # Endplate tip fairing closing tailplane outside elevator (0.94..1.0), ahead of rudder hinge
+        xs_ttip = [sign * x for x in (0.94 * TAIL_SPAN_HALF, 0.97 * TAIL_SPAN_HALF, TAIL_SPAN_HALF)]
         if sign < 0:
             xs_ttip = list(reversed(xs_ttip))
         ttip = loft(f"TailTip{side}", [tail_section_loop(x, 0.694, 1.0, 6) for x in xs_ttip],
                     exterior, mat, cap_start=True, cap_end=True, split_angle_deg=32.0)
         set_part_tag(ttip, 3)
 
-        x0, x1 = (sign * 0.94 * TAIL_SPAN_HALF, sign * 0.14) if sign < 0 else (sign * 0.14, sign * 0.94 * TAIL_SPAN_HALF)
+        # Elevators start at |X| = 0.42 m to clear the widened Bell M-7 tail gunner compartment!
+        x0, x1 = (sign * 0.94 * TAIL_SPAN_HALF, sign * 0.42) if sign < 0 else (sign * 0.42, sign * 0.94 * TAIL_SPAN_HALF)
         x_mid = 0.5 * (x0 + x1)
         le_mid, te_mid = tail_edges(x_mid)
         el_hinge = (x_mid, le_mid - 0.70 * (le_mid - te_mid), tail_z(x_mid))
@@ -1116,16 +1149,33 @@ def build_surfaces(exterior, mats):
 
 
 def build_fins(exterior, mats):
-    """Twin oval endplate B-25J vertical fins & cleanly separated twin rudders (`Rudder` -> `RudderL/R`)."""
+    """Twin oval endplate B-25J vertical fins (extending both above & below TAIL_Z = 0.88 m)
+    & cleanly separated full-height twin rudders (`Rudder` -> `RudderL/R`)."""
     mat = mats["airframe"]
     hinge_y = _y(RUDDER_HINGE_S)
-    rudder_root = empty("Rudder", (0.0, hinge_y, 1.95), exterior)
+    rudder_root = empty("Rudder", (0.0, hinge_y, 1.50), exterior)
 
     for sign, suffix in ((-1.0, "L"), (1.0, "R")):
         x = sign * (TAIL_SPAN_HALF - 0.10)  # +/-3.30 m
 
-        # Fixed vertical fin: stops cleanly at hinge_y + 0.008 below upper rounded cap (z <= 2.55)
-        fin_low_levels = [z for z, _, _ in _FIN_STATIONS if z <= 2.55]
+        # Rounded oval fin lower cap (z <= 0.54, below rudder bottom)
+        fin_bot_levels = [z for z, _, _ in _FIN_STATIONS if z <= 0.54]
+        fin_bot_rings = []
+        for z in fin_bot_levels:
+            le_y, te_y = fin_le_te_at(z)
+            chord = max(le_y - te_y, 0.08)
+            thick_ratio = fin_thickness(z) / chord
+            xs = [0.5 * (1.0 - math.cos(math.pi * k / 12.0)) for k in range(13)]
+            fin_bot_rings.append(
+                [(x + naca_offset(0.0, 0.4, thick_ratio, xc)[1] * chord, le_y - xc * chord, z) for xc in xs]
+                + [(x - naca_offset(0.0, 0.4, thick_ratio, xc)[1] * chord, le_y - xc * chord, z) for xc in reversed(xs[1:])]
+            )
+        fin_bot = loft(f"FinBot{suffix}", fin_bot_rings, exterior, mat,
+                       cap_start=True, cap_end=True, split_angle_deg=32.0)
+        set_part_tag(fin_bot, 4)
+
+        # Fixed vertical fin between lower & upper rounded caps (0.54 <= z <= 2.55), stopping at hinge_y + 0.008
+        fin_low_levels = [z for z, _, _ in _FIN_STATIONS if 0.54 <= z <= 2.55]
         fin_low_rings = []
         for z in fin_low_levels:
             le_y, te_y = fin_le_te_at(z)
@@ -1166,9 +1216,9 @@ def build_fins(exterior, mats):
                        cap_start=True, cap_end=True, split_angle_deg=32.0)
         set_part_tag(fin_cap, 4)
 
-        # Cleanly separated RudderL/R (physical 8 mm gap, parented to `Rudder`!)
-        pivot = (x, hinge_y, 1.95)
-        rudder_levels = [1.14 + (2.54 - 1.14) * i / 9.0 for i in range(10)]
+        # Cleanly separated full-height RudderL/R (0.55..2.54 m, physical 8 mm gap, parented to `Rudder`!)
+        pivot = (x, hinge_y, 1.50)
+        rudder_levels = [0.55 + (2.54 - 0.55) * i / 12.0 for i in range(13)]
         rudder_rings = []
         for z in rudder_levels:
             le_y, te_y = fin_le_te_at(z)
@@ -1188,8 +1238,8 @@ def build_fins(exterior, mats):
         set_part_tag(rud, 5)
         parent_keep(rud, rudder_root)
 
-        # Fin-rudder hinge brackets & tailplane-fin root fairing
-        for z_h in (1.42, 1.92, 2.38):
+        # Fin-rudder hinge brackets
+        for z_h in (0.68, 1.32, 1.92, 2.38):
             box(f"FinHinge{suffix}_{z_h:.2f}", (x, hinge_y, z_h), (0.088, 0.044, 0.022),
                 exterior, mats["metal_strut"])
 
@@ -1199,15 +1249,43 @@ def build_fins(exterior, mats):
 # ---------------------------------------------------------------------------
 
 
+_NACELLE_PROFILE = [
+    # (s, z_center, rx, rz): forward R-2600 NACA cowl (s 3.74..4.95) -> deep wheel-bay body
+    # (s 5.25..8.88 enclosing the 1.19 m stowed main wheel cleanly) -> smooth blunt semi-ellipsoidal
+    # aft tail cap ending at s = 9.23 (y = -3.52 m, ~1.0 m behind wing TE, NO pointed spike!).
+    (NACELLE_FRONT_S + 0.01, NACELLE_Z, 0.675 * 0.96, 0.675 * 0.96 * 0.95),
+    (NACELLE_FRONT_S + 0.09, NACELLE_Z, 0.675, 0.675 * 0.95),
+    (NACELLE_FRONT_S + 0.38, NACELLE_Z, 0.675, 0.675 * 0.95),
+    (NACELLE_FRONT_S + 0.92, NACELLE_Z, 0.675, 0.675 * 0.95),
+    (NACELLE_FRONT_S + 1.22, 0.115, 0.662, 0.660),
+    (5.25, 0.095, 0.655, 0.695),
+    (5.90, 0.035, 0.645, 0.725),
+    (6.66, -0.020, 0.620, 0.730),
+    (7.56, -0.060, 0.575, 0.710),
+    (8.36, -0.090, 0.505, 0.650),
+    (8.70, -0.092, 0.460, 0.575),
+    (8.88, -0.084, 0.415, 0.495),
+    (9.00, -0.068, 0.345, 0.395),
+    (9.09, -0.055, 0.255, 0.285),
+    (9.14, -0.046, 0.165, 0.180),
+    (9.17, -0.042, 0.080, 0.085),
+    (NACELLE_REAR_S, -0.040, 0.020, 0.020),
+]
+
+
 def nacelle_centre_z(st: float) -> float:
-    f = min(1.0, max(0.0, (st - NACELLE_FRONT_S) / (NACELLE_REAR_S - NACELLE_FRONT_S)))
-    f = f * f * (3.0 - 2.0 * f)
-    return NACELLE_Z + 0.30 * f
+    for i in range(len(_NACELLE_PROFILE) - 1):
+        s0, z0, _, _ = _NACELLE_PROFILE[i]
+        s1, z1, _, _ = _NACELLE_PROFILE[i + 1]
+        if s0 <= st <= s1:
+            f = (st - s0) / max(s1 - s0, 1e-6)
+            return z0 + (z1 - z0) * f
+    return _NACELLE_PROFILE[-1][1] if st >= _NACELLE_PROFILE[-1][0] else _NACELLE_PROFILE[0][1]
 
 
 def build_engines(exterior, mats):
     """Twin 14-cylinder Wright R-2600-29 Twin Cyclone radial engines:
-    - Sculpted 36-segment circular NACA cowlings & underslung B-25J engine nacelles
+    - Sculpted 36-segment circular NACA cowlings & deep blunt-ended B-25J engine nacelles
     - Rolled brushed-aluminum NACA intake lips + deep dark engine baffle plates
     - Exposed double-row 14-cylinder finned radials (7 front + 7 staggered rear),
       machined cooling fins, cast rocker heads, 28 bright chrome pushrod tubes,
@@ -1223,24 +1301,10 @@ def build_engines(exterior, mats):
         front = NACELLE_FRONT_S
         r_cowl = NACELLE_RADIUS  # 0.675 m
 
-        # 1. NACA Radial Cowling & Tapered B-25J Engine Nacelle
-        nac_profile = [
-            (front + 0.01, r_cowl * 0.96),
-            (front + 0.09, r_cowl),
-            (front + 0.38, r_cowl),
-            (front + 0.92, r_cowl),
-            (front + 1.22, r_cowl - 0.02),
-            (5.25, 0.635),
-            (5.90, 0.57),
-            (6.55, 0.48),
-            (7.15, 0.38),
-            (7.65, 0.26),
-            (7.92, 0.14),
-            (NACELLE_REAR_S, 0.03),
-        ]
+        # 1. NACA Radial Cowling & Deep Blunt-Ended B-25J Engine Nacelle
         nac_rings = [
-            ellipse_y(x, _y(st), nacelle_centre_z(st), r, r * 0.95, n=36)
-            for st, r in nac_profile
+            ellipse_y(x, _y(st), zc, rx, rz, n=36)
+            for st, zc, rx, rz in _NACELLE_PROFILE
         ]
         nac = loft(f"Nacelle{suffix}", nac_rings, exterior, mats["airframe"],
                    cap_start=False, cap_end=True, split_angle_deg=36.0)
@@ -1772,35 +1836,87 @@ def build_turrets_guns_and_details(exterior, mats):
         pitch_top, exterior,
     )
 
-    # --- 2. Glazed Bell M-7 Rear Tail-Gunner Compartment (s = 15.45..16.05) ---
+    # --- 2. Raised Bell M-7 Upper Tail Gunner's Position & Aft Turret (s = 13.58..15.90) ---
+    # Streamlined painted dorsal fairing rising from the rear fuselage spine above TAIL_Z=0.88
+    # to meet the raised upper glazed greenhouse canopy (matches AN 01-60GE-1 & 3-view!).
+    tg_fair_sts = [
+        (13.58, 0.05, 0.99, 0.96),
+        (13.92, 0.14, 1.07, 0.96),
+        (14.32, 0.24, 1.19, 0.94),
+        (14.74, 0.32, 1.30, 0.92),
+    ]
+    tg_fair_rings = []
+    for st, hw, z_top, z_bot in tg_fair_sts:
+        yy = _y(st)
+        zc = 0.5 * (z_top + z_bot)
+        hz = 0.5 * (z_top - z_bot)
+        ring = []
+        for k in range(16):
+            ang = math.tau * k / 16.0
+            ca, sa = math.cos(ang), math.sin(ang)
+            rx = hw if sa >= 0 else hw * 1.04
+            ring.append((rx * math.copysign(abs(ca) ** 0.85, ca), yy, zc + hz * math.copysign(abs(sa) ** 0.85, sa)))
+        tg_fair_rings.append(ring)
+    tg_fair = loft("TailGunnerFairing", tg_fair_rings, exterior, mats["airframe"],
+                   cap_start=True, cap_end=True, split_angle_deg=36.0)
+    set_part_tag(tg_fair, 0)
+
     cap_tail, _yaw_tail, pitch_tail = _create_ext_turret(
-        "tail", (0.0, -9.87, 0.49), rest_az_deg=180.0, rest_el_deg=0.0, collection=exterior,
+        "tail", (0.0, -9.88, 0.68), rest_az_deg=180.0, rest_el_deg=0.0, collection=exterior,
     )
     before_tail_cap = set(collection_objects(exterior))
     ty0 = _y(TAIL_TURRET_S + 0.01)
     _, top_t0, bot_t0, mid_t0 = fuselage_station_at(ty0)
     inset_bulkhead("TailTurretBulkhead", TAIL_TURRET_S + 0.01, bot_t0 + 0.03, top_t0 - 0.03, 0.018,
                    exterior, mats["cockpit_dark"])
-    ty_dome = _y(15.45)
-    _, _, _, mid_td = fuselage_station_at(ty_dome)
-    td_rings = []
-    for i in range(7):
-        phi = 0.5 * math.pi * i / 6.0
-        r = 0.44 * math.cos(phi)
-        td_rings.append([
-            (r * math.cos(2 * math.pi * k / 20), ty_dome - 0.44 * math.sin(phi),
-             mid_td + 0.05 + 0.36 * math.sin(phi))
-            for k in range(20)
-        ])
-    loft("TailTurretDomeGlass", td_rings, exterior, mats["glass_clear"],
-         cap_start=False, cap_end=True, split_angle_deg=50.0)
-    clean_tube("TailTurretDomeRing", td_rings[1] + td_rings[1][:1], 0.010,
-               exterior, mats["frame_ext"], sides=6)
-    for k in (0, 5, 10, 15):
-        clean_tube(f"TailTurretDomeBow{k}", [ring[k] for ring in td_rings], 0.0085,
+
+    # Raised 3-section upper tail gunner's glazed greenhouse canopy (s = 14.74..15.66):
+    # rises to z = +1.30 m above TAIL_Z = 0.88 m, then slopes steeply down aft behind the
+    # rudder TE (s = 15.44..15.66) to blend cleanly into the rounded Bell M-7 aft dome!
+    tg_canopy_grid = [
+        # Row 0: Front greenhouse bow meeting painted TailGunnerFairing (s = 14.74)
+        [
+            (+0.32, _y(14.74), 0.94), (+0.29, _y(14.74), 1.18), (+0.21, _y(14.74), 1.29),
+            (0.00, _y(14.74), 1.31),
+            (-0.21, _y(14.74), 1.29), (-0.29, _y(14.74), 1.18), (-0.32, _y(14.74), 0.94),
+        ],
+        # Row 1: Mid greenhouse bow (s = 15.10)
+        [
+            (+0.31, _y(15.10), 0.93), (+0.28, _y(15.10), 1.17), (+0.20, _y(15.10), 1.285),
+            (0.00, _y(15.10), 1.305),
+            (-0.20, _y(15.10), 1.285), (-0.28, _y(15.10), 1.17), (-0.31, _y(15.10), 0.93),
+        ],
+        # Row 2: Rear crown bow just aft of rudder TE (s = 15.44)
+        [
+            (+0.30, _y(15.44), 0.91), (+0.26, _y(15.44), 1.14), (+0.18, _y(15.44), 1.255),
+            (0.00, _y(15.44), 1.275),
+            (-0.18, _y(15.44), 1.255), (-0.26, _y(15.44), 1.14), (-0.30, _y(15.44), 0.91),
+        ],
+        # Row 3: Sloped aft greenhouse window meeting aft turret top (s = 15.66)
+        [
+            (+0.28, _y(15.66), 0.85), (+0.23, _y(15.66), 0.89), (+0.14, _y(15.66), 0.92),
+            (0.00, _y(15.66), 0.93),
+            (-0.14, _y(15.66), 0.92), (-0.23, _y(15.66), 0.89), (-0.28, _y(15.66), 0.85),
+        ],
+    ]
+    _open_grid("TailUpperCanopyGlass", tg_canopy_grid, exterior, mats["glass_clear"], smooth=False)
+    for r_i in range(len(tg_canopy_grid)):
+        clean_tube(f"TailCanopyBow{r_i}", tg_canopy_grid[r_i], 0.012 if r_i in (0, 2, 3) else 0.009,
+                   exterior, mats["frame_ext"], sides=6)
+    for c_i in (0, 1, 2, 4, 5, 6):
+        clean_tube(f"TailCanopyRail{c_i}", [row[c_i] for row in tg_canopy_grid], 0.0095,
                    exterior, mats["frame_ext"], sides=5)
 
-    tail_sts = [TAIL_TURRET_S, 15.62, 15.82, FUSELAGE_END_S]
+    # Interior crouched tail gunner silhouette & gun cradle visible through the upper tail glazing
+    box("TailTurretCradle", (0.0, _y(15.62), 0.68), (0.24, 0.34, 0.22),
+        exterior, mats["cockpit_dark"])
+    box("TailGunnerShoulders", (0.0, _y(15.14), 0.94), (0.34, 0.20, 0.22),
+        exterior, mats["cockpit_dark"])
+    cylinder("TailGunnerHelmet", (0.0, _y(15.20), 1.12), 0.082, 0.115,
+             exterior, mats["leather"], axis=(0, 0, 1), vertices=12)
+
+    # Blunt rounded Bell M-7 aft turret glazing cone (s = 15.56..15.90)
+    tail_sts = [TAIL_TURRET_S, 15.66, 15.76, 15.84, FUSELAGE_END_S]
     tail_rings = [section_ring(_y(st), 1.004, count=24) for st in tail_sts]
     loft("TailTurretGlass", tail_rings, exterior, mats["glass_clear"],
          cap_start=False, cap_end=True, split_angle_deg=50.0)
@@ -1811,8 +1927,6 @@ def build_turrets_guns_and_details(exterior, mats):
     for k in (2, 8, 14, 20):
         clean_tube(f"TailTurretRib{k}", [ring[k] for ring in tail_rings[:-1]], 0.008,
                    exterior, mats["frame_ext"], sides=5)
-    box("TailTurretCradle", (0.0, _y(15.65), mid_t0 + 0.05), (0.24, 0.34, 0.22),
-        exterior, mats["cockpit_dark"])
     _attach_grouped_local(
         "ExtTailCap",
         [o for o in collection_objects(exterior) if o not in before_tail_cap and o.type == "MESH"],
@@ -1823,8 +1937,8 @@ def build_turrets_guns_and_details(exterior, mats):
     for side in (-1.0, 1.0):
         build_m2_gun(
             f"TailGun{side:+.0f}",
-            (side * 0.080, _y(15.68), mid_t0 + 0.10),
-            (side * 0.080, _y(16.07), mid_t0 + 0.10),
+            (side * 0.080, _y(15.59), 0.68),
+            (side * 0.080, _y(16.23), 0.68),
             exterior, mats,
         )
     _attach_grouped_local(
@@ -1955,7 +2069,7 @@ def build_turrets_guns_and_details(exterior, mats):
     cylinder_between("AntennaMast", (mast_x, my, CANOPY_TOP(my) - 0.04), mast_top,
                      0.014, exterior, mats["dark_ext"], vertices=8)
     for sign, suffix in ((-1.0, "L"), (1.0, "R")):
-        fin_anchor = (sign * (TAIL_SPAN_HALF - 0.10), _y(14.10), 2.66)
+        fin_anchor = (sign * (TAIL_SPAN_HALF - 0.10), _y(14.38), 2.66)
         clean_tube(
             f"AntennaWire{suffix}",
             [mast_top, (sign * 1.45, _y(8.8), 2.22), fin_anchor],

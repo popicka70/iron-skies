@@ -365,8 +365,8 @@ def rasterize_bomb_tally(
     def to_px(u: float, v: float) -> tuple[float, float]:
         return (u - u0) * ppm, (v1 - v) * ppm
 
-    # 3 neat rows of 14 bombs spanning Y = +3.35..+5.15, Z = +0.02..+0.52 (clearly visible on port nose!)
-    row_zs = (0.44, 0.24, 0.04)
+    # 3 neat rows of 14 bombs spanning Y = +3.35..+5.15, Z = -0.16..+0.32 (strictly below NavWin!)
+    row_zs = (0.26, 0.08, -0.10)
     n_cols = 14
     y_start = 5.05
     y_step = -0.115  # moving aft along port nose
@@ -515,10 +515,11 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
     v_ss = tuple(views["side_starboard"]["v_range"])
 
     plan_earth = sample_2d(up_earth, X, Y, u_up, v_up, clamp_outside=True)
-    port_camo = sample_2d(sp_camo, Y, Z, u_sp, v_sp, clamp_outside=True)
-    port_earth = sample_2d(sp_earth, Y, Z, u_sp, v_sp, clamp_outside=True)
-    stbd_camo = sample_2d(ss_camo, Y, Z, u_ss, v_ss, clamp_outside=True)
-    stbd_earth = sample_2d(ss_earth, Y, Z, u_ss, v_ss, clamp_outside=True)
+    # Shift side-view camo sample Z by +0.18 m to follow Spec 0138 lowered fuselage spine cleanly
+    port_camo = sample_2d(sp_camo, Y, Z + 0.18, u_sp, v_sp, clamp_outside=True)
+    port_earth = sample_2d(sp_earth, Y, Z + 0.18, u_sp, v_sp, clamp_outside=True)
+    stbd_camo = sample_2d(ss_camo, Y, Z + 0.18, u_ss, v_ss, clamp_outside=True)
+    stbd_earth = sample_2d(ss_earth, Y, Z + 0.18, u_ss, v_ss, clamp_outside=True)
     del up_camo, up_earth, sp_camo, sp_earth, ss_camo, ss_earth
 
     # Combine side_port & side_starboard cleanly across fuselage centerline
@@ -529,11 +530,11 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
 
     # Upper camo coverage & Dark Earth vs Dark Green weight per component:
     # - Fuselage: high wavy shoulder demarcation from side views + plan_upper on dorsal spine
-    #   (keep Night extending cleanly up to Z ~ +0.85..+1.05 on flanks, and strictly Night on belly!)
+    #   (keep Night extending cleanly up to Z ~ +0.68..+0.82 on flanks, and strictly Night on belly!)
     fuse_top_blend = smoothstep(0.32, 0.65, Nz)
     fuse_camo_w = np.clip(side_camo * (1.0 - fuse_top_blend) + fuse_top_blend, 0.0, 1.0)
     # Keep tail cone aft of tailplane & lower belly strictly Night
-    fuse_camo_w = np.where((Nz < -0.20) | (Z < 0.62), 0.0, fuse_camo_w)
+    fuse_camo_w = np.where((Nz < -0.20) | (Z < 0.44), 0.0, fuse_camo_w)
     fuse_earth_w = side_earth * (1.0 - fuse_top_blend) + plan_earth * fuse_top_blend
 
     # - Wings, Tailplane, Flap Hinges: Dark Green / Dark Earth upper surface, matte Night underside
@@ -566,7 +567,7 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
         [-12.6, -11.5, -10.4, -9.3, -8.2, -7.1, -6.0, -4.9, -3.8, -2.7, -1.6, -0.5, 0.6, 1.7, 2.8, 3.9, 5.0, 5.9],
         dtype=np.float32,
     )
-    fuse_z_stops = np.array([-1.20, -0.68, -0.15, 0.38, 0.90, 1.32], dtype=np.float32)
+    fuse_z_stops = np.array([-1.20, -0.72, -0.22, 0.28, 0.76, 1.15], dtype=np.float32)
     fuse_y_bins = np.searchsorted(fuse_y_stops, Y).astype(np.int32)
     fuse_z_bins = np.searchsorted(fuse_z_stops, Z).astype(np.int32)
 
@@ -577,11 +578,11 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
     wing_x_bins = np.searchsorted(wing_x_stops, absX).astype(np.int32)
     wing_c_bins = np.searchsorted(np.array([0.24, 0.54, 0.75], dtype=np.float32), c_frac).astype(np.int32)
 
-    nac_y_stops = np.array([0.55, 1.30, 2.15, 3.10, 4.20, 5.20], dtype=np.float32)
+    nac_y_stops = np.array([0.55, 1.30, 2.15, 3.10, 4.20, 5.20, 6.00], dtype=np.float32)
     nac_y_bins = np.searchsorted(nac_y_stops, nac_dy).astype(np.int32)
     nac_ang_bins = np.floor(((nac_ang + math.pi) / math.tau) * 6.0).astype(np.int32)
 
-    fin_z_stops = np.array([0.15, 0.80, 1.45, 2.10, 2.75, 3.35], dtype=np.float32)
+    fin_z_stops = np.array([-0.55, 0.05, 0.65, 1.25, 1.85, 2.35], dtype=np.float32)
     fin_z_bins = np.searchsorted(fin_z_stops, Z).astype(np.int32)
 
     side_sign = np.where(X >= 0.0, 1, 2)
@@ -652,23 +653,24 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
     wr_blue = np.where(in_wing_up, smoothstep(1.132, 1.108, r_wing_r), 0.0)
     wr_red = np.where(in_wing_up, smoothstep(0.452, 0.428, r_wing_r), 0.0)
 
-    # --- B. Type C1 Fuselage Roundels (Port & Starboard at Y = -6.40, Z = -0.10) ---
+    # --- B. Type C1 Fuselage Roundels (Port & Starboard at Y = -6.40, Z = -0.14) ---
     fuse_stbd = is_fuse & (X > 0.40) & (Nx > 0.45) & (Y > -11.2) & (Y < -2.8)
     fuse_port = is_fuse & (X < -0.40) & (Nx < -0.45) & (Y > -11.2) & (Y < -2.8)
     fuse_flank = fuse_stbd | fuse_port
 
-    r_fuse_r = np.hypot(Y - (-6.40), Z - (-0.10))
+    r_fuse_r = np.hypot(Y - (-6.40), Z - (-0.14))
     fr_yellow = np.where(fuse_flank, smoothstep(0.688, 0.672, r_fuse_r), 0.0)
     fr_blue = np.where(fuse_flank, smoothstep(0.608, 0.592, r_fuse_r), 0.0)
     fr_white = np.where(fuse_flank, smoothstep(0.198, 0.182, r_fuse_r), 0.0)
     fr_red = np.where(fuse_flank, smoothstep(0.138, 0.122, r_fuse_r), 0.0)
 
-    # --- C. Type C Twin Oval Fin Flashes (Outer faces ONLY, red forward, inside fin contour!) ---
+    # --- C. Type C Twin Oval Fin Flashes (Outer faces ONLY, red forward, centered above tailplane!) ---
+    # Fixed fin runs s = 17.60..18.62 (Y = -10.41..-11.43), Z = -0.98..+2.58; flash sits cleanly on fixed fin!
     fin_outer = is_fin_all & ((X * Nx) > 0.35)
-    ff_v = smoothstep(1.38, 1.41, Z) * smoothstep(2.74, 2.71, Z)
-    ff_red = np.where(fin_outer, smoothstep(-10.908, -10.892, Y) * smoothstep(-10.602, -10.618, Y) * ff_v, 0.0)
-    ff_white = np.where(fin_outer, smoothstep(-11.008, -10.992, Y) * smoothstep(-10.892, -10.908, Y) * ff_v, 0.0)
-    ff_blue = np.where(fin_outer, smoothstep(-11.298, -11.282, Y) * smoothstep(-10.992, -11.008, Y) * ff_v, 0.0)
+    ff_v = smoothstep(0.02, 0.05, Z) * smoothstep(0.94, 0.91, Z)
+    ff_red = np.where(fin_outer, smoothstep(-10.978, -10.962, Y) * smoothstep(-10.682, -10.698, Y) * ff_v, 0.0)
+    ff_white = np.where(fin_outer, smoothstep(-11.088, -11.072, Y) * smoothstep(-10.962, -10.978, Y) * ff_v, 0.0)
+    ff_blue = np.where(fin_outer, smoothstep(-11.368, -11.352, Y) * smoothstep(-11.072, -11.088, Y) * ff_v, 0.0)
 
     # --- D. Dull Red Squadron Codes 'PO' / 'S' & Serial 'R5868' (Non-Mirrored Both Sides!) ---
     # Starboard (+X, Nx > 0): left is -Y (tail), right is +Y (nose) -> mirror_u=False
@@ -678,32 +680,32 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
     #   'PO' at [-4.34, -4.98] ('P' left/forward, 'O' right -> reads PO [O] S), 'S' at -8.05
     #   'R5868' descending in Y: [-9.34, -9.51, -9.68, -9.85, -10.02]
     code_u_range = (-10.6, -3.4)
-    code_v_range = (-0.95, 0.75)
+    code_v_range = (-0.98, 0.70)
 
     po_stbd = rasterize_raf_string(
-        "PO", [-4.98, -4.34], -0.10, 0.94, 0.52, 0.138,
+        "PO", [-4.98, -4.34], -0.14, 0.94, 0.52, 0.138,
         code_u_range, code_v_range, ppm=220, mirror_u=False,
     )
     po_port = rasterize_raf_string(
-        "PO", [-4.34, -4.98], -0.10, 0.94, 0.52, 0.138,
+        "PO", [-4.34, -4.98], -0.14, 0.94, 0.52, 0.138,
         code_u_range, code_v_range, ppm=220, mirror_u=True,
     )
     s_stbd = rasterize_raf_string(
-        "S", [-8.05], -0.10, 0.94, 0.52, 0.138,
+        "S", [-8.05], -0.14, 0.94, 0.52, 0.138,
         code_u_range, code_v_range, ppm=220, mirror_u=False,
     )
     s_port = rasterize_raf_string(
-        "S", [-8.05], -0.10, 0.94, 0.52, 0.138,
+        "S", [-8.05], -0.14, 0.94, 0.52, 0.138,
         code_u_range, code_v_range, ppm=220, mirror_u=True,
     )
     ser_ys_stbd = [-10.02, -9.85, -9.68, -9.51, -9.34]
     ser_ys_port = list(reversed(ser_ys_stbd))
     ser_stbd = rasterize_raf_string(
-        "R5868", ser_ys_stbd, -0.10, 0.25, 0.138, 0.034,
+        "R5868", ser_ys_stbd, -0.14, 0.25, 0.138, 0.034,
         code_u_range, code_v_range, ppm=240, mirror_u=False,
     )
     ser_port = rasterize_raf_string(
-        "R5868", ser_ys_port, -0.10, 0.25, 0.138, 0.034,
+        "R5868", ser_ys_port, -0.14, 0.25, 0.138, 0.034,
         code_u_range, code_v_range, ppm=240, mirror_u=True,
     )
 
@@ -731,7 +733,7 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
     # --- E. Iconic R5868 "S for Sugar" Yellow Mission-Bomb Tally on Port Forward Nose ---
     nose_port = is_fuse & (X < -0.40) & (Nx < -0.45) & (Y > 2.8) & (Y < 5.6)
     tally_u_range = (3.1, 5.4)
-    tally_v_range = (-0.20, 0.72)
+    tally_v_range = (-0.36, 0.52)
     tally_2d = rasterize_bomb_tally(tally_u_range, tally_v_range, ppm=260)
     bomb_tally_y = np.where(nose_port, sample_2d(tally_2d, Y, Z, tally_u_range, tally_v_range), 0.0)
     del tally_2d
@@ -868,10 +870,10 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
     add_groove(np.abs(Y - (-11.10)), is_tailplane, 0.0034, 0.38, 0.24)
     for fz in fin_z_stops:
         add_groove(np.abs(Z - float(fz)), is_fin_all, 0.0034, 0.38, 0.24)
-    add_groove(np.abs(Y - (-10.88)), is_fin, 0.0034, 0.40, 0.26)
+    add_groove(np.abs(Y - (-10.98)), is_fin, 0.0034, 0.40, 0.26)
     rt_d = np.minimum(
-        np.minimum(np.abs(Z - 0.65), np.abs(Z - 2.15)) + np.where(Y < -11.65, 0.0, 1.0),
-        np.abs(Y - (-11.65)) + np.where((Z >= 0.65) & (Z <= 2.15), 0.0, 1.0),
+        np.minimum(np.abs(Z - 0.00), np.abs(Z - 1.30)) + np.where(Y < -11.68, 0.0, 1.0),
+        np.abs(Y - (-11.68)) + np.where((Z >= 0.00) & (Z <= 1.30), 0.0, 1.0),
     )
     add_groove(rt_d, is_rudder, 0.0035, 0.45, 0.32)
 
