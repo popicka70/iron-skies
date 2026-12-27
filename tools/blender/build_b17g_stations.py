@@ -263,7 +263,7 @@ def build_cheek(col: bpy.types.Collection, side: int) -> dict:
 
 def build_top(col: bpy.types.Collection) -> dict:
     """5. Sperry Type A-1A upper turret w/ twin .50 AN/M2 & Sperry K-3 gyro computing sight."""
-    pivot_bl = kit.body_to_blender((0.95, 0.0, -0.82))
+    pivot_bl = kit.body_to_blender((0.65, 0.0, -0.82))
     h = kit.create_station_hierarchy("top", pivot_bl, col, start_az_deg=0.0, start_el_deg=5.0)
     enc = kit.build_turret_sperry_top("top", h["yaw"], col, seat_parent=h["pitch"], paint="ana611_interior_green")
 

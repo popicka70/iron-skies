@@ -132,17 +132,19 @@ retracts into the rear fuselage belly.
   hanging `0.62 m` below the belly; taller S-curved fin (`+3.98 m` apex, rudder
   seam `+3.645 m`, bottom `+0.115 m`, `check_fin_tip.py` `0.7 / 0.4 mm` on
   LOD0/1); horizontal tailplane lowered from `+0.75 m` to true `-0.35 m`; and
-  Cheyenne tail turret raised inline (`z = -0.47 m`). All 10 crew stations
+  Cheyenne tail turret raised inline (`z = -0.47 m`); Sperry A-1A dorsal turret
+  aligned at `s = 5.55 m` (`top` pivot `[0.65, 0.0, -0.82]`). All 10 crew stations
   (`b17g_stations.glb`, `gunners.json`, `crew.json`, `bombing.json`), 4K PBR skin
   (`b17g_paint_albedo/normal/orm/ao.png`), hit volumes (`damage.json`, 99 % worst
   coverage), and impostor were rebuilt to match.
-  Measured model vs drawings: T.O. 01-20EF-2 **side IoU 0.939, top 0.953** (top
+  Measured model vs drawings: T.O. 01-20EF-2 **side IoU 0.940, top 0.953** (top
   outline mean `22.9 cm`, p95 `73.0 cm`; front `0.410` reported only due to
   propeller discs/gear down); independent **FM 30-30** top `0.918`, side `0.899`
   free / `0.881` scale-locked; independent **SAC 1949** top `0.949`, side `0.803`
   free / `0.788` scale-locked. LOD0 is **58,045 tris** (incl. 10,298 gear/wells);
   `validate_aircraft.py`, `audit_gear.py`, `check_normal_maps.py` (`curl +1.00`),
-  `check_gun_arcs.py` (0/4,622 hits), `check_crew_stations.py`, and
+  `check_gun_arcs.py` (0/4,621 hits), `check_crew_stations.py`, `--gunner-test`
+  (`rounds=676 hits=0 deterministic`), and
   `check_takeoffs.py` (`1,178 m`, tick `9355`, `766824DA44653274`) all pass.
 - **Wing and nacelle stations.** The card pass put the wing root at s 8.8-13.7
   and the nacelles at ±2.72/±8.10 m. The T.O. plan measures the root chord
