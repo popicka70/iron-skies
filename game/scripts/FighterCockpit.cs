@@ -452,6 +452,8 @@ internal sealed class FighterCockpit
                 "CockpitPaint" => (new Color("#55683f"), new Color("#aeb4a0"), 0.56f, 0.12f, 0.16f, 420.0f, 0.34f, 0.44f, 0.0f, 0.0f),
                 "CockpitFrame" => (new Color("#4a5c36"), new Color("#bcc2ae"), 0.38f, 0.24f, 0.10f, 440.0f, 0.52f, 0.42f, 0.0f, 0.0f),
                 "CockpitFrameFlange" => (new Color("#384629"), new Color("#aeb4a0"), 0.36f, 0.28f, 0.10f, 460.0f, 0.50f, 0.50f, 0.0f, 0.0f),
+                // Windscreen and hood frames, crash bar, well under the windscreen, head armour
+                "CockpitFrameBlack" => (new Color("#1e1f1e"), new Color("#7c7f7a"), 0.54f, 0.10f, 0.14f, 460.0f, 0.20f, 0.30f, 0.0f, 0.0f),
                 // ANA 613 Olive Drab forward anti-glare cowling & Alclad 24S-T fuselage shoulders
                 "CockpitOliveDrab" => (new Color("#44482e"), new Color("#8c9078"), 0.78f, 0.04f, 0.18f, 400.0f, 0.28f, 0.36f, 0.0f, 0.0f),
                 "CockpitFloorPlywood" => (new Color("#1a1917"), new Color("#484238"), 0.78f, 0.02f, 0.24f, 520.0f, 0.32f, 0.56f, 0.0f, 0.0f),
