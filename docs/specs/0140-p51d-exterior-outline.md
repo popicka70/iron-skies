@@ -33,16 +33,22 @@ score of the side view had not shown it.
    - The body keeps its width at every height (`Width`): a point that goes down a leaning side also goes out. The first
      version did not do that and cut a dent of 2.5 cm under the side pane; an independent reviewer found it.
      The width is not usable near the crown, where 1 mm of height is 1 cm of width: there the section stays as it is.
+     Beside the windscreen the skin reaches 5 to 12 cm above the sill line (`LIP`); a second dent of 2 cm came from there.
+     The rail under the side pane of the base mesh ended 4 cm ahead of the bow and left a slit of 12 mm into the cockpit;
+     it now ends inside the foot of the bow.
    - The posts of the windscreen move along a straight line, or their two layers cut through each other.
    - The base mesh had the metal skirt of the hood; `build_p51d.py` had moved it into the glass, with a slit all round.
      It goes back to the frame and its edge moves 2 to 6 cm to the line of D. Glass and frame go through the same map, or
      their common edge opens (the cockpit gate found both gaps). The skirt in the cockpit has the same depth.
 4. [x] Exterior tub and pilot at the measured stations; LODs, textures and hit volumes rebuilt.
 5. [x] Cockpit: 0.095 m aft and 0.115 m down with the hull (`STATIONS_FROM_AIRCRAFT`), eye at `(0, 0.595, -0.645)`; the
-   side panes of the windscreen reach down to the sill like the ones outside, the bow is one smooth section.
+   side panes of the windscreen reach down to the sill like the ones outside, the bow is one smooth section. A flange
+   closes the slit of 13 to 23 mm between the glass and the skin, where the pilot saw the ground through the hull.
 6. [x] Fleet tests: every gauge needle turns about its own hub (`tests/python/test_needle_pivots.py`), the cockpit hit volume
    is where the pilot sits (`tests/python/test_hit_volumes.py`; the one of the P-51D was 19 cm behind since spec 0139).
-7. [ ] Independent comparison, gate and pull request.
+7. [x] Two independent comparisons of old and new pictures without naming the old one. The second found the slit beside the
+   windscreen, a sunlit end cap at the foot of the bow and the crease under the side pane; all three are fixed.
+8. [ ] Gate and pull request.
 
 ## Acceptance and verification
 
@@ -89,6 +95,10 @@ Found by the reviewer in the old and the new model alike. All of it is below the
 - The inlet of the scoop stands upright; the real one is raked, upper lip about 20 cm ahead of the lower one.
 - Exhaust row 22 cm too long and 4 cm low; belly under the wing 6 cm too deep; no rudder trim tab; mast is a rod, not a blade.
 - `side_profile.toml` for the other aircraft.
+- Small, on the canopy: the lower edge of the side pane has corners where the real one is round, and the lower edge of the
+  hood skirt has a step of a few millimetres behind its front corner.
+- The dark inner face of the hull in cockpit view and `--cockpit-audit` see only `FuselageCenter` on this aircraft: the
+  static merge renames the other parts. By the model files this concerns 36 aircraft (ROADMAP).
 
 ## Changelog
 
