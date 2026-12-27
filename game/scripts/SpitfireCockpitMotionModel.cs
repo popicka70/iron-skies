@@ -729,6 +729,7 @@ public static class SpitfireCockpitMotionModel
                     FloodSpotAngleDeg: 54.0f, FloodSpotAttenuation: 1.75f);
 
             case "spitfire-mk14":
+            case "p51d-25":
             case "p47b":
             case "la5fn":
             case "la7":
@@ -757,7 +758,6 @@ public static class SpitfireCockpitMotionModel
             case "bf109-k4":
             case "fw190-a8":
             case "fw190-d9":
-            case "p51d-25":
             case "p47d-25":
             case "hurricane-mk2b":
             case "typhoon-1b":
