@@ -412,6 +412,7 @@ from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import build_p51d_shape  # noqa: E402
 from aircraft_common import (  # noqa: E402
     box,
     cylinder,
@@ -433,8 +434,12 @@ from cockpit_card_audit import placard_uv_corners  # noqa: E402
 from gunsight_geometry import PAD_STENCIL_ASPECT, DCushion, corner_ear  # noqa: E402
 
 
-# Stations of the real aircraft (docs/research/cockpit-geometry-assessment/p51d-25.md, checked by
-# [layout] in art/aircraft/p51d-25/cockpit_geometry.toml). The instrument panel stands 0.37 m AHEAD of
+# The stations below count from the fuselage reference line, as in the sources
+# (docs/research/cockpit-geometry-assessment/p51d-25.md). The airframe is drawn on the thrust line, which lies lower at the
+# cockpit (spec 0140): build() brings the hull into the frame of the stations and sends the finished cockpit back, so in
+# the aircraft every part stands lower and further aft by this. [layout] in cockpit_geometry.toml has aircraft positions.
+STATIONS_FROM_AIRCRAFT = Vector((0.0, .095, .115))
+# The instrument panel stands 0.37 m AHEAD of
 # the windscreen bow, under the windscreen, and the pilot sits a quarter of a metre behind the bow.
 PANEL_Y0, PANEL_Z0 = 1.371, 0.330        # panel plane at the height of the middle dial row
 PANEL_TILT = math.radians(5.4)           # top forward
@@ -442,9 +447,8 @@ FLOOR_Z, FLOOR_RISE = -.360, .180        # the floor rises towards the pedals
 FLOOR_Y0, FLOOR_Y1 = 1.02, 1.48
 FIREWALL_Y = 1.880
 CONTROLS_DY = 0.84                       # consoles: authored station -> aircraft
-# The cockpit HoodPane follows the exterior bubble down to its trimmed skirt edge;
-# one slim lower canopy frame bridges from the sill deck up onto the lower glazing.
-HOOD_SILL_RISE = 0.036
+# The glass of the hood ends 13 cm (bow) to 9 cm (tail) above its lower edge; below it is a metal skirt (NAA 109-00-109).
+HOOD_SKIRT = build_p51d_shape.curve(build_p51d_shape.SKIRT)
 HOOD_SKIRT_STEPS = 5
 
 
@@ -486,32 +490,32 @@ def windscreen_rear_edge(obj: bpy.types.Object, step_deg: float = 3.0) -> list[t
             continue
         for v in edge.verts:
             p = v.co
-            # Rear edge only: the flat front panel's outline runs forward from y 1.08.
-            if p.y < 1.078 and p.z > WS_ARCH_Z - 0.01:
+            # Rear edge only: the flat front panel's outline runs forward from y 1.05.
+            if p.y < 1.046 and p.z > WS_ARCH_Z - 0.01:
                 samples.append((math.degrees(math.atan2(p.z - WS_ARCH_Z, abs(p.x))),
                                 math.hypot(p.x, p.z - WS_ARCH_Z), p.y))
     bm.free()
     if len(samples) < 8:
         raise RuntimeError("Exterior Canopy has no rear boundary edge to fit the windscreen frame to")
+    # One bent section: a local straight-line fit over some 15 degrees. The glass has a step of 14 mm where the flat pane
+    # meets the side pane; followed point by point, it gave the bow a corner.
+    samples += [(180.0 - a, r, y) for a, r, y in samples if a > 60.0]
     a_min = min(a for a, _, _ in samples)
     out = []
-    a = a_min
-    while a < 90.0 + 1e-6:
-        near = [(r, y) for aa, r, y in samples if abs(aa - a) <= step_deg]
-        if near:
-            out.append((a, sum(r for r, _ in near) / len(near), sum(y for _, y in near) / len(near)))
-        a += step_deg
-    if out[-1][0] < 90.0:
-        out.append((90.0, out[-1][1], out[-1][2]))
-    # Smooth interior curve slightly so sparse exterior windscreen vertices don't facet the hoop.
-    for _ in range(3):
-        sm = [out[0]]
-        for idx in range(1, len(out) - 1):
-            a_i, r_i, y_i = out[idx]
-            sm.append((a_i, 0.25 * out[idx - 1][1] + 0.5 * r_i + 0.25 * out[idx + 1][1],
-                       0.25 * out[idx - 1][2] + 0.5 * y_i + 0.25 * out[idx + 1][2]))
-        sm.append((out[-1][0], 0.2 * out[-2][1] + 0.8 * out[-1][1], 0.2 * out[-2][2] + 0.8 * out[-1][2]))
-        out = sm
+    for k in range(int((90.0 - a_min) / step_deg) + 2):
+        a = min(90.0, a_min + k * step_deg)
+        fit = []
+        for column in (1, 2):
+            w = [math.exp(-.5 * ((p[0] - a) / 7.0) ** 2) for p in samples]
+            total = sum(w)
+            ma = sum(f * p[0] for f, p in zip(w, samples)) / total
+            mv = sum(f * p[column] for f, p in zip(w, samples)) / total
+            var = sum(f * (p[0] - ma) ** 2 for f, p in zip(w, samples))
+            cov = sum(f * (p[0] - ma) * (p[column] - mv) for f, p in zip(w, samples))
+            fit.append(mv + (a - ma) * cov / var)
+        out.append((a, *fit))
+        if a >= 90.0:
+            break
     return out
 
 
@@ -537,6 +541,10 @@ def load_exterior_bvhs(exterior_path: Path) -> dict[str, object]:
     for name in required:
         if bpy.data.objects.get(name) is None:
             raise RuntimeError(f"Exterior {exterior_path} missing {name}")
+    for obj in bpy.data.objects:
+        if obj.parent is None:
+            obj.matrix_world = Matrix.Translation(STATIONS_FROM_AIRCRAFT) @ obj.matrix_world
+    bpy.context.view_layer.update()
     fuselage = [bpy.data.objects[n] for n in ("FuselageFront", "FuselageCenter", "FuselageRear")]
     return {
         "ws_rear": windscreen_rear_edge(bpy.data.objects["Canopy"]),
@@ -561,9 +569,9 @@ def sample_hood_glass_ring(y: float, bvh: BVHTree, count: int = 41, inset: float
     """Sample a smooth symmetric starboard-to-port bubble canopy ring inset inside CanopyHoodGlass."""
     origin = Vector((0.0, y, 0.57))
     # Smooth analytic lower sill Z for CanopyHoodGlass (eliminates lp41 boundary facet zig-zags):
-    # Rear taper (-0.51 -> z=0.608), mid cockpit (0.0 -> z=0.565), front arch (+0.96 -> z=0.478)
-    t_y = max(0.0, min(1.0, (y + 0.51) / 1.47))
-    z_bot = 0.608 - 0.130 * (t_y ** 0.90)
+    # Rear taper (-0.62 -> z=0.600), front arch (+0.95 -> z=0.465)
+    t_y = max(0.0, min(1.0, (y + 0.62) / 1.57))
+    z_bot = 0.600 - 0.135 * (t_y ** 0.90)
     # Find smooth outer X at z_bot by raycasting horizontally outward, falling back smoothly
     h_low, _, _, _ = bvh.ray_cast(Vector((0.0, y, z_bot)), Vector((1.0, 0.0, 0.0)), 0.7)
     if h_low is None:
@@ -609,9 +617,14 @@ def fuselage_outer_x(y: float, z: float, bvh_fc: BVHTree) -> float:
 
 def sill_z_curve(y: float) -> float:
     """Cockpit sill height along Y matching lp41 FuselageCenter opening + CanopyHoodFrame."""
-    # Interpolated along FuselageCenter rim: (-0.65, 0.495) -> (0.0, 0.415) -> (0.95, 0.332)
+    # Fitted to the FuselageCenter rim: (-0.60, 0.493), (-0.30, 0.443), (0.0, 0.407), (0.45, 0.368), (0.90, 0.333)
     t = max(0.0, min(1.0, (y + 0.65) / 1.60))
-    return 0.495 - 0.163 * (t ** 0.85)
+    return 0.500 - 0.1715 * (t ** 0.70)
+
+
+def hood_glass_edge(y: float) -> float:
+    """Lower edge of the hood glass, the line of the exterior skirt."""
+    return float(build_p51d_shape.at(HOOD_SKIRT, y - STATIONS_FROM_AIRCRAFT.y)) + STATIONS_FROM_AIRCRAFT.z
 
 
 def floor_z(y: float) -> float:
@@ -630,7 +643,7 @@ def wall_x(y: float, z: float, bvh_fc: BVHTree) -> float:
 
 
 _EYE_X, _EYE_UP, _EYE_AFT = PILOT_EYE_GODOT["p51d-25"]
-PILOT_EYE = Vector((_EYE_X, -_EYE_AFT, _EYE_UP))
+PILOT_EYE = Vector((_EYE_X, -_EYE_AFT, _EYE_UP)) + STATIONS_FROM_AIRCRAFT
 
 
 def audit_cards(cards: list[tuple[bpy.types.Object, str]]) -> None:
@@ -943,8 +956,8 @@ def build(atlas: str, output: Path, exterior: Path) -> None:
     # -----------------------------------------------------------------------
     # No deck ahead of the pilot: the well under the windscreen is open down to the instrument panel
     # (section 3 closes it). The nose skin in view is the exterior model itself.
-    # Rear turtledeck & shoulder wrap (y = -0.962 .. -0.64)
-    aft_ys = [-0.962 + i / 8.0 * (-0.64 + 0.962) for i in range(9)]
+    # Rear turtledeck & shoulder wrap (y = -1.054 .. -0.758)
+    aft_ys = [-1.054 + i / 8.0 * (-0.758 + 1.054) for i in range(9)]
     aft_n = 33
     aft_verts = []
     for yy in aft_ys:
@@ -970,7 +983,7 @@ def build(atlas: str, output: Path, exterior: Path) -> None:
             poly.material_index = 1
 
     # Cockpit bay side shoulders & inner FS 34151 walls, from the aft bulkhead to the firewall
-    bay_ys = [-0.66 + i / 56.0 * (FIREWALL_Y + 0.025 + 0.66) for i in range(57)]
+    bay_ys = [-0.778 + i / 60.0 * (FIREWALL_Y + 0.025 + 0.778) for i in range(61)]
     for s in (-1, 1):
         # Outer shoulder shell from z=-0.40 up to sill_z(y)
         nz_s = 12
@@ -1018,7 +1031,7 @@ def build(atlas: str, output: Path, exterior: Path) -> None:
 
     # Floor across the whole bay, with black non-skid boards on both sides of the centre trough that
     # carries the stick and the fuel selector.
-    floor_ys = [-.560, -.30, .0, .30, .60, .82, .94, FLOOR_Y0, 1.10, 1.18, 1.26, 1.34, 1.42, FLOOR_Y1,
+    floor_ys = [-.680, -.30, .0, .30, .60, .82, .94, FLOOR_Y0, 1.10, 1.18, 1.26, 1.34, 1.42, FLOOR_Y1,
                 1.60, 1.74, FIREWALL_Y + .010]
     n_fx = 9
     fl_verts = []
@@ -1048,8 +1061,9 @@ def build(atlas: str, output: Path, exterior: Path) -> None:
     fw_half = [(wall_x(FIREWALL_Y + .012, z, bvh_fc) - .001, z) for z in fw_z]
     plate("Forward firewall bulkhead", [(-x, z) for x, z in reversed(fw_half)] + fw_half, FIREWALL_Y, .020, paint)
     ab_z = (FLOOR_Z - .010, -.10, .12, .24)
-    ab_half = [(min(.315, wall_x(-.555, z, bvh_fc) - .004), z) for z in ab_z] + [(.250, .38), (.175, .44)]
-    plate("Aft cockpit bulkhead", [(-x, z) for x, z in reversed(ab_half)] + ab_half + [(0.0, .465)], -.565, .020, paint)
+    ab_half = [(min(.315, wall_x(-.675, z, bvh_fc) - .004), z) for z in ab_z]
+    ab_half += [(min(x, wall_x(-.675, z, bvh_fc) - .004), z) for x, z in ((.250, .38), (.175, .44))]
+    plate("Aft cockpit bulkhead", [(-x, z) for x, z in reversed(ab_half)] + ab_half + [(0.0, .465)], -.685, .020, paint)
     # The footwell ahead of the instrument panel is closed on top.
     roof_ys = (PANEL_Y0 + .012, 1.50, 1.62, 1.74, FIREWALL_Y + .010)
     rf_verts = [(side * (wall_x(yy, .322, bvh_fc) + .001), yy, .326) for yy in roof_ys for side in (-1, 1)]
@@ -1135,15 +1149,14 @@ def build(atlas: str, output: Path, exterior: Path) -> None:
     # -----------------------------------------------------------------------
     # 2. Tear-Drop Bubble Canopy, Armored Windscreen & Framing (BVH-fitted!)
     # -----------------------------------------------------------------------
-    # The hood glass ends at y 0.953 (sill) .. 0.992 (crown); rings beyond it fell back to
+    # The hood glass ends at y 0.952 (sill) .. 0.964 (crown); rings beyond it fell back to
     # shrunken nearest-point samples and produced a deformed front ring and bow. The
-    # exterior hood frame's front bow (y 0.95-1.04) closes it, so the last ring ends on that bow.
-    hood_ys = [-0.51 + i / 36.0 * (0.95 + 0.51) for i in range(37)]
+    # exterior hood frame's front bow (y 0.94-1.01) closes it, so the last ring ends on that bow.
+    hood_ys = [-0.615 + i / 39.0 * (0.95 + 0.615) for i in range(40)]
 
     def extend_ring_to_sill(ring, y):
-        """Continue the bubble down the trimmed single-surface CanopyHoodGlass skirt."""
-        sz = sill_z_curve(y)
-        z_t = sz + HOOD_SILL_RISE
+        """Continue the bubble down to the metal skirt."""
+        z_t = hood_glass_edge(y)
         x_end, _, z_end = ring[0]
         tail = []
         for k in range(1, HOOD_SKIRT_STEPS + 1):
@@ -1168,7 +1181,7 @@ def build(atlas: str, output: Path, exterior: Path) -> None:
         d = Vector((math.cos(a), 0.0, math.sin(a)))
         hits = []
         for q in range(126):
-            hit = bvhs["hood_frame"].ray_cast(Vector((0.0, .925 + .001 * q, WS_ARCH_Z)), d, .8)[0]
+            hit = bvhs["hood_frame"].ray_cast(Vector((0.0, .900 + .001 * q, WS_ARCH_Z)), d, .8)[0]
             if hit is not None and hit.z > sill_z_curve(hit.y) - .004:
                 hits.append(hit)
         return (hits[0], hits[-1], d) if len(hits) >= 3 else None
@@ -1212,7 +1225,7 @@ def build(atlas: str, output: Path, exterior: Path) -> None:
             h = snap_bvh((x, y, 0.70), bvh_can)
         return Vector((x, h.y - 0.002, h.z - 0.002))
 
-    c_fl = ws_pt(-0.138, 1.448)
+    c_fl = ws_pt(-0.138, 1.387)
     c_fr = Vector((-c_fl.x, c_fl.y, c_fl.z))
     # Solve angle along ws_arch where half-width equals 0.128 m
     a_lo_b, a_hi_b = ws_a_lo, 89.5
@@ -1256,6 +1269,19 @@ def build(atlas: str, output: Path, exterior: Path) -> None:
                 return hit - d * inset
         return snap_bvh(origin + Vector((side * .3, 0.0, .1)), bvh_can)
 
+    def lowest_angle(y):
+        """The side pane reaches down in a V, its corner 9 cm below the foot of the bow: angle of its edge at y."""
+        found = []
+        for side in (-1, 1):
+            a = ws_a_lo
+            while a > -30.0:
+                d = Vector((side * math.cos(math.radians(a - .5)), 0.0, math.sin(math.radians(a - .5))))
+                if bvh_can.ray_cast(Vector((0.0, y, WS_ARCH_Z)), d, 0.8)[0] is None:
+                    break
+                a -= .5
+            found.append(a)
+        return min(ws_a_lo, max(found) + .5)
+
     quarters = []
     glass_base = {}  # per side: lower edge of the glass, from the bow foot round to the armour pane corner
     for s in (-1, 1):
@@ -1264,9 +1290,9 @@ def build(atlas: str, output: Path, exterior: Path) -> None:
         a_fl, a_tl = arch_angle(c_lo), arch_angle(c_hi)
 
         def front_y(angle_deg, c_lo=c_lo, c_hi=c_hi, a_fl=a_fl, a_tl=a_tl):
-            """Front edge of the quarter: the windscreen nose (y 1.455), then the armour side edge."""
+            """Front edge of the quarter: the windscreen nose (y 1.394), then the armour side edge."""
             if angle_deg <= a_fl:
-                return 1.455
+                return 1.394
             lo, hi = 0.0, 1.0
             for _ in range(30):
                 mid = 0.5 * (lo + hi)
@@ -1276,24 +1302,34 @@ def build(atlas: str, output: Path, exterior: Path) -> None:
                     hi = mid
             return c_lo.lerp(c_hi, 0.5 * (lo + hi)).y
 
-        n_cols, n_rows = 14, 12
+        n_cols, n_rows, n_low = 14, 16, 4
         cols = [ws_a_lo + (a_tl - ws_a_lo) * j / (n_cols - 1) for j in range(n_cols)]
         grid = []
         for a_j in cols:
             y_r = arch_lookup(ws_arch, a_j)[1] + .002
             y_f = max(y_r + .004, front_y(a_j))
             grid.append([canopy_point(y_r + (y_f - y_r) * k / (n_rows - 1), a_j, s) for k in range(n_rows)])
+        ends = [lowest_angle(p.y) for p in grid[0]]
+        low = [[canopy_point(p.y, a + (ws_a_lo - a) * m / n_low, s) if ws_a_lo - a > .25 else p.copy()
+                for p, a in zip(grid[0], ends)] for m in range(n_low)]
+        cols = [ws_a_lo - 1.0] * n_low + cols
+        grid = low + grid
         q_faces = [(j * n_rows + k, j * n_rows + k + 1, (j + 1) * n_rows + k + 1, (j + 1) * n_rows + k)
-                   for j in range(n_cols - 1) for k in range(n_rows - 1)]
+                   for j in range(len(grid) - 1) for k in range(n_rows - 1)
+                   if j >= n_low or max(ws_a_lo - ends[k], ws_a_lo - ends[k + 1]) > .25]
         quarters.append(mesh("Perspex quarter", [tuple(p) for col in grid for p in col], q_faces, glass, smooth=True))
 
         # Lower sill extrusion along the quarter's bottom edge, then a fairing skin down
         # into the forward cowling shoulder.
         sill_edge = [tuple(p) for p in grid[0]]
-        glass_base[s] = [Vector(p) for p in grid[0]] + [Vector(col[-1]) for a_j, col in zip(cols[1:], grid[1:]) if a_j < a_fl] + [Vector(c_lo)]
-        q_prof = [(-.009, .000), (.009, .000), (.010, .004), (.009, .011),
-                  (.006, .013), (-.006, .013), (-.009, .011), (-.010, .004)]
-        swept_section("Windscreen sill extrusion", sill_edge, q_prof,
+        glass_base[s] = [Vector(p) for p in grid[0]] + [Vector(col[-1]) for a_j, col in zip(cols[n_low + 1:], grid[n_low + 1:]) if a_j < a_fl] + [Vector(c_lo)]
+        q_prof = [(-.015, .000), (.015, .000), (.016, .004), (.015, .010),
+                  (.012, .012), (-.012, .012), (-.015, .010), (-.016, .004)]
+        # The end cap goes in behind the foot of the bow; in the open it catches the sun as a pale chip. 10 mm inside the
+        # skin, because its corners stand 5 mm out from this line.
+        x_b, y_b, z_b = sill_edge[0]
+        buried = (s * min(abs(x_b) + .024, fuselage_outer_x(y_b, z_b - .018, bvh_fc) - .010), y_b, z_b - .018)
+        swept_section("Windscreen sill extrusion", [buried, *sill_edge[1:]], q_prof,
                       lambda _p, sg=s: Vector((-sg * 0.85, -0.1, -0.5)).normalized(), frame_black, split_deg=28.0)
         # Fairing foot stays 3 mm inside the fuselage skin (x * 1.06 overhung the
         # narrowing nose by up to 117 mm once the quarter reached the real sill).
@@ -1307,6 +1343,23 @@ def build(atlas: str, output: Path, exterior: Path) -> None:
                             if s > 0 else
                             [(i, ns_f + i, ns_f + i + 1, i + 1) for i in range(ns_f - 1)],
                             frame_black, True), .004)
+        # Flange from the edge of the glass out to the hull. The skin stands 13 to 23 mm outside the glass here; from outside
+        # WindscreenFrame covers that slit, but the game hides it in cockpit view and the ground showed through.
+        flange = []
+        for p in glass_base[s]:
+            end = p.copy()
+            for k in range(11):  # up to the rim of the opening, at most 3 deg above the edge of the glass
+                a = math.atan2(p.z - WS_ARCH_Z, abs(p.x)) + math.radians(3.0 - .5 * k)
+                d = Vector((s * math.cos(a), 0.0, math.sin(a)))
+                start = Vector((0.0, p.y, WS_ARCH_Z)) + d * (math.hypot(p.x, p.z - WS_ARCH_Z) - .004)
+                hit = bvh_fc.ray_cast(start, d, .08)[0]
+                if hit is not None:
+                    end = hit - d * .0005
+                    break
+            flange.append(end)
+        n_fl = len(flange)
+        skin_thickness(mesh("Windscreen frame flange", [tuple(p) for p in glass_base[s]] + [tuple(p) for p in flange],
+                            [(i, i + 1, n_fl + i + 1, n_fl + i)[::int(s)] for i in range(n_fl - 1)], frame_black, True), .002)
 
     qp = join_cockpit_meshes("QuarterPanes", quarters, collection)
     qp.data.name = "QuarterPanes"
@@ -1337,7 +1390,7 @@ def build(atlas: str, output: Path, exterior: Path) -> None:
         (-.008, .020), (-.009, .015), (-.013, .012), (-.014, .003),
     ]
     gasket_prof = [(-.0022, .0005), (.0022, .0005), (.0026, .0032), (-.0026, .0032)]
-    ws_ctr = Vector((0.0, 1.28, 0.70))
+    ws_ctr = Vector((0.0, 1.21, 0.735))
     # Omit redundant straight horizontal top bar (i == 2) so A-pillars join cleanly into the
     # single curved Windscreen rear frame with zero double-bar sky slit or protruding top corners.
     for i in (0, 1, 3):
@@ -1409,7 +1462,7 @@ def build(atlas: str, output: Path, exterior: Path) -> None:
         rivet("Canopy bow rivet", tuple(p + in_n * 0.0125), tuple(in_n), .0024, alloy)
 
     # Front bow of the sliding hood: black inner face of the exterior hood frame (y 0.94 at the sill to
-    # 1.04 at the crown), from the edge of the hood glass to the windscreen frame.
+    # 1.01 at the crown), from the edge of the hood glass to the windscreen frame.
     # The exterior frame is a chain of flat facets: average its edges over 15 deg and over both sides.
     bow_table = {}
     for k in range(73):
@@ -1437,9 +1490,7 @@ def build(atlas: str, output: Path, exterior: Path) -> None:
                         [(i * 4 + c, i * 4 + c + 1, (i + 1) * 4 + c + 1, (i + 1) * 4 + c)
                          for i in range(n_bow - 1) for c in range(3)], frame_black, True), .003)
 
-    # Slim lower canopy frame seated on the cockpit sill: the glass runs uninterrupted
-    # down to it (the old rail sat on the glass edge 12-16 cm above the sill, with open
-    # air below it). A solid skirt closes sill deck -> glass edge; the rail lip caps it.
+    # Skirt of the sliding hood, from the edge of the glass to the sill, with the two rivet rows seen from outside.
     for s in (-1, 1):
         rail_pts = [ring[0 if s > 0 else -1] for ring in hood_rings]
         skirt_top = [(p[0] - s * .003, p[1], p[2] + .012) for p in rail_pts]
@@ -1449,6 +1500,12 @@ def build(atlas: str, output: Path, exterior: Path) -> None:
         sk_faces = [(i, i + 1, n_sk + i + 1, n_sk + i) for i in range(n_sk - 1)]
         skin_thickness(mesh("Canopy lower frame skirt", skirt_top + skirt_bot,
                             sk_faces if s > 0 else [f[::-1] for f in sk_faces], frame_black, True), .004)
+        for i in range(1, n_sk - 1):
+            a, b = Vector(skirt_top[i]), Vector(skirt_bot[i])
+            inward = (Vector(skirt_top[i + 1]) - Vector(skirt_top[i - 1])).cross(b - a).normalized()
+            inward = inward if inward.x * s < 0 else -inward
+            for f in (.36, .80):
+                rivet("Hood skirt rivet", tuple(a.lerp(b, f) + inward * .0042), tuple(inward), .0030, frame_black)
         lip_pts = [(p[0] - s * .0030, p[1], p[2] + .0035) for p in rail_pts]
         # Slim inner cap hugging the lower HoodPane glazing edge within <= 6 mm of CanopyHoodGlass.
         rail_prof = [
@@ -1544,10 +1601,11 @@ def build(atlas: str, output: Path, exterior: Path) -> None:
             for dy in (.045, .100):
                 hit = bvh_fc.ray_cast(Vector((q.x, q.y + dy, 1.0)), Vector((0.0, 0.0, -1.0)))[0]
                 row.append(Vector((q.x, q.y + dy, min(q.z + dy * .4, hit.z - .006) if hit is not None else q.z)))
+            row.append(row[-1] if hit is None else Vector((q.x, q.y + dy + .004, hit.z - .004)))  # up to the skin
             ap.append(row)
         skin_thickness(mesh("Windscreen front apron", [tuple(v) for row in ap for v in row],
-                            [(i * 3 + k, i * 3 + k + 1, (i + 1) * 3 + k + 1, (i + 1) * 3 + k)
-                             for i in range(n_a - 1) for k in range(2)], frame_black, True), .003)
+                            [(i * 4 + k, i * 4 + k + 1, (i + 1) * 4 + k + 1, (i + 1) * 4 + k)
+                             for i in range(n_a - 1) for k in range(3)], frame_black, True), .003)
 
     # Crash bar: one bare tube from the sill at the bow, up behind the gunsight, and down to the other
     # sill (points triangulated from the USAF and J 26 photos).
@@ -2280,7 +2338,7 @@ def build(atlas: str, output: Path, exterior: Path) -> None:
     rod("Harness guide bar", (-.170, .3545, .398), (.170, .3545, .398), .0050, steel, 14)
 
     # Fuselage-tank top deck: closes the bay behind the armour at shoulder height under the rear bubble.
-    deck_y0, deck_y1, deck_z = -.556, .334, .400
+    deck_y0, deck_y1, deck_z = -.676, .334, .400
     deck_hw = min(wall_x(deck_y0, deck_z, bvh_fc), wall_x(deck_y1, deck_z, bvh_fc)) - .004
     block("Fuselage tank top deck", (0.0, (deck_y0 + deck_y1) * 0.5, deck_z),
           (2.0 * deck_hw, deck_y1 - deck_y0, .016), paint, .003)
@@ -2364,6 +2422,15 @@ def build(atlas: str, output: Path, exterior: Path) -> None:
     combined_bvh = BVHTree.FromPolygons(bvh_verts, bvh_tris, all_triangles=True)
     for ao_obj in ao_targets:
         bake_contact_ao(ao_obj, combined_bvh)
+
+    # From the frame of the stations into the aircraft. A part with its own origin (levers, needles, cards, lamps) turns
+    # about it, so the origin moves; the rest has its points in aircraft coordinates.
+    for obj in collection.objects:
+        if obj.name in animated_nodes or obj.location.length > 1e-6:
+            obj.location -= STATIONS_FROM_AIRCRAFT
+        elif obj.type == "MESH":
+            obj.data.transform(Matrix.Translation(-STATIONS_FROM_AIRCRAFT))
+    bpy.context.view_layer.update()
 
     tris = 0
     surfaces = 0

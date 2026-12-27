@@ -624,7 +624,7 @@ public static class SpitfireCockpitMotionModel
             "spitfire-mk14" => (0.0f, 0.680f, -0.205f),
             // P-51D: a quarter of a metre behind the windscreen bow, as in the factory side section
             // (AN 01-60JE-1 Fig. 50) and in-flight photos; stations in art/aircraft/p51d-25/cockpit_geometry.toml.
-            "p51d-25" => (0.0f, 0.710f, -0.74f),
+            "p51d-25" => (0.0f, 0.595f, -0.645f),
             "p47b" => (0.0f, 1.015f, 1.020f),
             "p47d-25" => (0.0f, 0.455f, 0.06f),
             "typhoon-1b" => (0.0f, 0.660f, 0.27f),

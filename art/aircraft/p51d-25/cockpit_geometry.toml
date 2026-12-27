@@ -23,13 +23,18 @@ whitelist = { "ReflectorPane*" = "reflector glass is carried by the K-14A posts"
 
 [skin]
 intrusion_objects = ["ExteriorStatic"]
-intrusion_box = { min_m = [-0.39, -0.74, -0.38], max_m = [0.39, 1.18, 0.88] }
-# Sight lines from behind and below run through the open tail-wheel bay up to the panel. The gate checks that
-# these boxes stay inside the hull.
+intrusion_box = { min_m = [-0.39, -0.83, -0.495], max_m = [0.39, 1.085, 0.765] }
+# Sight lines from behind and below run through the open tail-wheel bay up to the panel, two from the side through the
+# 3 mm parting line of the sliding hood. The gate checks that these boxes stay inside the hull.
 inside_boxes = [
-  { min_m = [-0.40, -0.70, -0.40], max_m = [0.40, 1.20, -0.30] },
-  { min_m = [-0.40, 0.60, -0.40], max_m = [0.40, 1.20, 0.12] },
-  { min_m = [-0.28, 1.18, -0.40], max_m = [0.28, 1.90, 0.40] },
+  { min_m = [-0.385, -0.785, -0.50], max_m = [0.385, -0.55, -0.40] },
+  { min_m = [-0.40, -0.55, -0.49], max_m = [0.40, 1.105, -0.40] },
+  { min_m = [-0.40, 0.505, -0.49], max_m = [0.40, 1.105, 0.110] },
+  { min_m = [-0.34, 1.085, -0.49], max_m = [0.34, 1.805, 0.10] },
+  { min_m = [-0.28, 1.085, -0.49], max_m = [0.28, 1.805, 0.225] },
+  { min_m = [-0.28, 1.21, -0.49], max_m = [0.28, 1.805, 0.300] },
+  { min_m = [-0.18, 1.25, 0.20], max_m = [0.18, 1.33, 0.36] },
+  { min_m = [-0.05, 1.28, 0.30], max_m = [0.05, 1.33, 0.442] },
 ]
 penetration_exceptions = { "CabinShadow*" = "non-visible shadow proxy", "Mirror*" = "intended exposed rear-view mirror assembly" }
 
@@ -39,16 +44,16 @@ penetration_exceptions = { "CabinShadow*" = "non-visible shadow proxy", "Mirror*
 panel_angle_deg = 30.0
 
 [pilot]
-eye_m = [0.0, 0.74, 0.71]
-windscreen_bow_z_m = 0.84
+eye_m = [0.0, 0.645, 0.595]
+windscreen_bow_z_m = 0.71
 reflector_objects = ["ReflectorPane"]
 frame_materials = ["*Frame*"]
 panel_materials = ["*Crackle*", "*Blind*"]
 
-# Stations of the real aircraft in the model frame (x right, y forward, z up, metres; z = 0 is the fuselage
-# reference line). The model's windscreen bow stands 0.08 m ahead of the one on the factory drawing, so every
-# station measured from the drawing is moved forward by 0.08 m; the pilot, panel and controls keep their
-# distance from the bow. Sources (local copies in reference-photos/p51d-25, never committed):
+# Stations of the real aircraft in the frame of the model (x right, y forward, z up, metres). The model is drawn on the
+# thrust line, the sources count from the fuselage reference line, which lies 0.10-0.13 m higher at the cockpit
+# (spec 0140, side_profile.toml). So: z here = height above the reference line - 0.115 m, and y = 0.015 m further aft
+# than on the drawing. Sources (local copies in reference-photos/p51d-25, never committed):
 #   109    NAA drawing 109-00-109, side and front view (public domain, scale 8.1465 mm/px)
 #   Fig50  AN 01-60JE-1 Fig. 50, side section with pilot, seat, pedals and firewall (7.55 mm/px)
 #   USAF   factory photo from the seat, camera solved on the dial centres
@@ -56,42 +61,42 @@ panel_materials = ["*Crackle*", "*Blind*"]
 #   tri    triangulated from USAF and J26 (the sight lines meet within 1 mm)
 [layout]
 item = [
-  { name = "pilot's eye", eye = true, y_mid = [0.74, 0.05], z_mid = [0.70, 0.03], source = "Fig50, two in-flight profiles" },
-  { name = "Compass dial", objects = ["Compass dial"], x_mid = [-0.154, 0.012], z_mid = [0.428, 0.012], y_mid = [1.380, 0.020], source = "J26" },
-  { name = "Clock dial", objects = ["Clock dial"], x_mid = [-0.078, 0.012], z_mid = [0.431, 0.012], y_mid = [1.381, 0.020], source = "J26" },
-  { name = "Suction dial", objects = ["Suction dial"], x_mid = [0.076, 0.012], z_mid = [0.432, 0.012], y_mid = [1.381, 0.020], source = "J26" },
-  { name = "Boost dial", objects = ["Boost dial"], x_mid = [0.154, 0.012], z_mid = [0.436, 0.012], y_mid = [1.381, 0.020], source = "J26" },
-  { name = "Airspeed dial", objects = ["Airspeed dial"], x_mid = [-0.208, 0.012], z_mid = [0.325, 0.012], y_mid = [1.371, 0.020], source = "J26" },
-  { name = "Direction dial", objects = ["Direction dial"], x_mid = [-0.095, 0.012], z_mid = [0.331, 0.012], y_mid = [1.371, 0.020], source = "J26" },
-  { name = "Horizon dial", objects = ["Horizon dial"], x_mid = [0.025, 0.012], z_mid = [0.330, 0.012], y_mid = [1.371, 0.020], source = "J26" },
-  { name = "Coolant dial", objects = ["Coolant dial"], x_mid = [0.139, 0.012], z_mid = [0.357, 0.012], y_mid = [1.374, 0.020], source = "J26" },
-  { name = "Rpm dial", objects = ["Rpm dial"], x_mid = [0.216, 0.012], z_mid = [0.331, 0.012], y_mid = [1.371, 0.020], source = "J26" },
-  { name = "Carb dial", objects = ["Carb dial"], x_mid = [0.139, 0.012], z_mid = [0.284, 0.012], y_mid = [1.367, 0.020], source = "J26" },
-  { name = "Altitude dial", objects = ["Altitude dial"], x_mid = [-0.202, 0.012], z_mid = [0.231, 0.012], y_mid = [1.362, 0.020], source = "J26" },
-  { name = "Turn dial", objects = ["Turn dial"], x_mid = [-0.089, 0.012], z_mid = [0.205, 0.012], y_mid = [1.359, 0.020], source = "J26" },
-  { name = "Climb dial", objects = ["Climb dial"], x_mid = [0.032, 0.012], z_mid = [0.208, 0.012], y_mid = [1.359, 0.020], source = "J26" },
-  { name = "OilTemp dial", objects = ["OilTemp dial"], x_mid = [0.213, 0.012], z_mid = [0.237, 0.012], y_mid = [1.362, 0.020], source = "J26" },
-  { name = "OxygenFlow dial", objects = ["OxygenFlow dial"], x_mid = [0.164, 0.012], z_mid = [0.107, 0.012], y_mid = [1.350, 0.020], source = "J26" },
-  { name = "Oxygen dial", objects = ["Oxygen dial"], x_mid = [0.227, 0.012], z_mid = [0.123, 0.012], y_mid = [1.351, 0.020], source = "J26" },
-  { name = "shock panel", objects = ["Shock panel face"], x_size = [0.521, 0.020], y_size = [0.031, 0.009], z_max = [0.486, 0.015], z_min = [0.157, 0.015], source = "J26" },
-  { name = "main board, lower edge", objects = ["Black instrument panel"], z_min = [0.070, 0.020], y_min = [1.360, 0.025], source = "J26" },
-  { name = "crash bar", objects = ["Crash bar"], x_size = [0.665, 0.040], y_min = [1.020, 0.040], y_max = [1.250, 0.040], z_min = [0.365, 0.030], z_max = [0.640, 0.025], source = "tri" },
-  { name = "K-14A rear lid", objects = ["K-14A rear lid"], x_size = [0.117, 0.020], y_min = [1.080, 0.040], z_mid = [0.555, 0.025], source = "USAF" },
-  { name = "K-14A pad", objects = ["K-14A forehead crash pad"], x_size = [0.149, 0.020], z_max = [0.668, 0.020], source = "USAF" },
-  { name = "reflector glass", objects = ["ReflectorPane"], x_size = [0.162, 0.020], z_mid = [0.705, 0.025], source = "USAF" },
-  { name = "centre switch panel", objects = ["Centre switch panel"], x_size = [0.275, 0.030], z_max = [0.098, 0.020], z_min = [-0.095, 0.030], source = "J26" },
-  { name = "stick grip", objects = ["Control stick grip"], y_mid = [1.130, 0.070], z_max = [0.270, 0.050], source = "Fig50, J26" },
-  { name = "stick pivot housing", objects = ["Stick floor housing"], y_mid = [1.150, 0.050], z_max = [-0.235, 0.040], source = "Fig50, J26" },
-  { name = "rudder pedals", objects = ["Cast rudder pedal*"], x_size = [0.578, 0.040], y_mid = [1.600, 0.080], z_mid = [-0.100, 0.050], source = "Fig50, x from J26" },
-  { name = "floor under the seat", objects = ["Cockpit lower floor"], z_min = [-0.370, 0.050], source = "J26, Fig50" },
-  { name = "firewall", objects = ["Forward firewall bulkhead"], y_min = [1.870, 0.100], source = "Fig50" },
-  { name = "seat pan", objects = ["Pilot seat bucket"], y_max = [1.040, 0.060], z_min = [-0.175, 0.040], source = "Fig50" },
-  { name = "head armour plate", objects = ["Head armour plate"], y_max = [0.390, 0.040], z_max = [0.800, 0.025], source = "109, Fig50, J26" },
-  { name = "headrest pad", objects = ["Headrest pad"], y_max = [0.430, 0.040], z_mid = [0.660, 0.050], source = "109" },
-  { name = "throttle quadrant", objects = ["Port throttle quadrant box"], y_mid = [1.160, 0.060], z_mid = [0.210, 0.040], source = "J26" },
-  { name = "canopy crank", objects = ["Canopy crank boss"], y_mid = [1.018, 0.050], z_mid = [0.235, 0.040], source = "J26" },
-  { name = "electrical panel", objects = ["Electrical switch box"], y_mid = [1.100, 0.060], z_mid = [0.090, 0.040], source = "J26" },
-  { name = "oxygen regulator", objects = ["Oxygen regulator body"], y_mid = [1.290, 0.050], z_mid = [0.222, 0.030], source = "J26" },
+  { name = "pilot's eye", eye = true, y_mid = [0.645, 0.05], z_mid = [0.585, 0.03], source = "Fig50, two in-flight profiles" },
+  { name = "Compass dial", objects = ["Compass dial"], x_mid = [-0.154, 0.012], z_mid = [0.313, 0.012], y_mid = [1.285, 0.020], source = "J26" },
+  { name = "Clock dial", objects = ["Clock dial"], x_mid = [-0.078, 0.012], z_mid = [0.316, 0.012], y_mid = [1.286, 0.020], source = "J26" },
+  { name = "Suction dial", objects = ["Suction dial"], x_mid = [0.076, 0.012], z_mid = [0.317, 0.012], y_mid = [1.286, 0.020], source = "J26" },
+  { name = "Boost dial", objects = ["Boost dial"], x_mid = [0.154, 0.012], z_mid = [0.321, 0.012], y_mid = [1.286, 0.020], source = "J26" },
+  { name = "Airspeed dial", objects = ["Airspeed dial"], x_mid = [-0.208, 0.012], z_mid = [0.210, 0.012], y_mid = [1.276, 0.020], source = "J26" },
+  { name = "Direction dial", objects = ["Direction dial"], x_mid = [-0.095, 0.012], z_mid = [0.216, 0.012], y_mid = [1.276, 0.020], source = "J26" },
+  { name = "Horizon dial", objects = ["Horizon dial"], x_mid = [0.025, 0.012], z_mid = [0.215, 0.012], y_mid = [1.276, 0.020], source = "J26" },
+  { name = "Coolant dial", objects = ["Coolant dial"], x_mid = [0.139, 0.012], z_mid = [0.242, 0.012], y_mid = [1.279, 0.020], source = "J26" },
+  { name = "Rpm dial", objects = ["Rpm dial"], x_mid = [0.216, 0.012], z_mid = [0.216, 0.012], y_mid = [1.276, 0.020], source = "J26" },
+  { name = "Carb dial", objects = ["Carb dial"], x_mid = [0.139, 0.012], z_mid = [0.169, 0.012], y_mid = [1.272, 0.020], source = "J26" },
+  { name = "Altitude dial", objects = ["Altitude dial"], x_mid = [-0.202, 0.012], z_mid = [0.116, 0.012], y_mid = [1.267, 0.020], source = "J26" },
+  { name = "Turn dial", objects = ["Turn dial"], x_mid = [-0.089, 0.012], z_mid = [0.090, 0.012], y_mid = [1.264, 0.020], source = "J26" },
+  { name = "Climb dial", objects = ["Climb dial"], x_mid = [0.032, 0.012], z_mid = [0.093, 0.012], y_mid = [1.264, 0.020], source = "J26" },
+  { name = "OilTemp dial", objects = ["OilTemp dial"], x_mid = [0.213, 0.012], z_mid = [0.122, 0.012], y_mid = [1.267, 0.020], source = "J26" },
+  { name = "OxygenFlow dial", objects = ["OxygenFlow dial"], x_mid = [0.164, 0.012], z_mid = [-0.008, 0.012], y_mid = [1.255, 0.020], source = "J26" },
+  { name = "Oxygen dial", objects = ["Oxygen dial"], x_mid = [0.227, 0.012], z_mid = [0.008, 0.012], y_mid = [1.256, 0.020], source = "J26" },
+  { name = "shock panel", objects = ["Shock panel face"], x_size = [0.521, 0.020], y_size = [0.031, 0.009], z_max = [0.371, 0.015], z_min = [0.042, 0.015], source = "J26" },
+  { name = "main board, lower edge", objects = ["Black instrument panel"], z_min = [-0.045, 0.020], y_min = [1.265, 0.025], source = "J26" },
+  { name = "crash bar", objects = ["Crash bar"], x_size = [0.665, 0.040], y_min = [0.925, 0.040], y_max = [1.155, 0.040], z_min = [0.250, 0.030], z_max = [0.525, 0.025], source = "tri" },
+  { name = "K-14A rear lid", objects = ["K-14A rear lid"], x_size = [0.117, 0.020], y_min = [0.985, 0.040], z_mid = [0.440, 0.025], source = "USAF" },
+  { name = "K-14A pad", objects = ["K-14A forehead crash pad"], x_size = [0.149, 0.020], z_max = [0.553, 0.020], source = "USAF" },
+  { name = "reflector glass", objects = ["ReflectorPane"], x_size = [0.162, 0.020], z_mid = [0.590, 0.025], source = "USAF" },
+  { name = "centre switch panel", objects = ["Centre switch panel"], x_size = [0.275, 0.030], z_max = [-0.017, 0.020], z_min = [-0.210, 0.030], source = "J26" },
+  { name = "stick grip", objects = ["Control stick grip"], y_mid = [1.035, 0.070], z_max = [0.155, 0.050], source = "Fig50, J26" },
+  { name = "stick pivot housing", objects = ["Stick floor housing"], y_mid = [1.055, 0.050], z_max = [-0.350, 0.040], source = "Fig50, J26" },
+  { name = "rudder pedals", objects = ["Cast rudder pedal*"], x_size = [0.578, 0.040], y_mid = [1.505, 0.080], z_mid = [-0.215, 0.050], source = "Fig50, x from J26" },
+  { name = "floor under the seat", objects = ["Cockpit lower floor"], z_min = [-0.485, 0.050], source = "J26, Fig50" },
+  { name = "firewall", objects = ["Forward firewall bulkhead"], y_min = [1.775, 0.100], source = "Fig50" },
+  { name = "seat pan", objects = ["Pilot seat bucket"], y_max = [0.945, 0.060], z_min = [-0.290, 0.040], source = "Fig50" },
+  { name = "head armour plate", objects = ["Head armour plate"], y_max = [0.295, 0.040], z_max = [0.685, 0.025], source = "109, Fig50, J26" },
+  { name = "headrest pad", objects = ["Headrest pad"], y_max = [0.335, 0.040], z_mid = [0.545, 0.050], source = "109" },
+  { name = "throttle quadrant", objects = ["Port throttle quadrant box"], y_mid = [1.065, 0.060], z_mid = [0.095, 0.040], source = "J26" },
+  { name = "canopy crank", objects = ["Canopy crank boss"], y_mid = [0.923, 0.050], z_mid = [0.120, 0.040], source = "J26" },
+  { name = "electrical panel", objects = ["Electrical switch box"], y_mid = [1.005, 0.060], z_mid = [-0.025, 0.040], source = "J26" },
+  { name = "oxygen regulator", objects = ["Oxygen regulator body"], y_mid = [1.195, 0.050], z_mid = [0.107, 0.030], source = "J26" },
 ]
 
 [see_through]
