@@ -240,11 +240,11 @@ continuous streaming.
 - [ ] **Cockpit gate: measure all glass, and holes, on every type** (found 2026-12-25): the glass check skips joined panes whose part names differ from the config: all 3 on `ho229-v3`, 1 of 3 on `bf109-f2` and `bf109-g6`, 2 of 4 on `bf109-k4` (use `HoodPane*` / `QuarterPanes*`, rebuild, measure). `[see_through]` is set up only for `me262-a1a`.
 - [ ] **Cockpit gate: `[bar_ends]` on every type** (2026-12-26): only the three Bf 109s have it. Add the section per
   aircraft, look at each free end it finds, and fix it with the loop `cockpit-bar-ends`.
-- [ ] **Bf 109 F-2 exterior: remove the `WindVentBar`** (2026-12-26): the outside model still has the thin bar low on the
-  quarter-light that was removed from the cockpit; no reference in the repo shows it. Needs a LOD0 rebuild with LODs (`build_bf109_f2.py`).
-- [ ] **Bf 109 F-2 and G-6 windscreen roof** (2026-12-26, blind review): an opaque strip fills the space between the bow and
-  the windscreen; the G-6R3 and G-10 photos show a glazed roof pane behind a separate cross-bar. The K-4 already has it.
-  Smaller, all three: the bow corners are chamfered (photos: sharper) and the large bolt at each post top is missing.
+- [x] **Bf 109 F-2 and G-6 windscreen roof** (owner, 2026-12-27): glazed roof behind a separate cross-bar, bow 10 cm further
+  aft, one straight side rail, inside and outside; the F-2 lost its `WindVentBar`. Test: `tests/python/test_bf109_windscreen.py`.
+- [ ] **Bf 109 windscreen, small** (2026-12-26, blind review): on all three the bow corners are chamfered (photos: sharper) and
+  the large bolt at each post top is missing. On the K-4 the sheet metal under the side rail has the colour of the frame instead
+  of the camouflage, and a small tooth at its lower front corner: tag and `edge_x` as in `build_bf109.py`, then a full rebuild.
 - [ ] **Cockpit stations for the other aircraft** (spec [0139](specs/0139-p51d-cockpit-stations.md)): `[layout]` with measured positions exists only for the P-51D-25. Without it a cockpit can pass every check and still stand in the wrong place.
 - [x] **P-51D-25 exterior against NAA 109-00-109** (2026-12-27, spec [0140](specs/0140-p51d-exterior-outline.md)): windscreen, hood, spine, fin and tailplane follow the drawing, the cockpit moved with them.
 - [ ] **Hull liner and `--cockpit-audit` miss merged hull parts** (found 2026-12-27, spec [0140](specs/0140-p51d-exterior-outline.md)): `MergeStaticSurfaces` renames `FuselageFront`, `FuselageRear`, `ExteriorStatic` and `ExteriorSkin` to `<first>_merged`, `IsHullSkin` looks for the exact names. 36 aircraft by their GLBs, seen in game on the P-51D. Fix, then audit the whole fleet: the liner can draw dark teeth where skin stands proud of the sill.
