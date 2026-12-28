@@ -674,7 +674,7 @@ public static partial class FleetExhaustAndPropModel
             case "b25j": hubs[0] = new(-2.850f, 0.120f, -1.990f); hubs[1] = new(2.850f, 0.120f, -1.990f); return 2;
             case "b26b": hubs[0] = new(-3.550f, -0.500f, -2.600f); hubs[1] = new(3.550f, -0.500f, -2.600f); return 2;
             case "bf110-g4": hubs[0] = new(-2.420f, 0.000f, -2.580f); hubs[1] = new(2.420f, 0.000f, -2.580f); return 2;
-            case "c47": hubs[0] = new(-2.820f, -0.900f, -3.050f); hubs[1] = new(2.820f, -0.900f, -3.050f); return 2;
+            case "c47": hubs[0] = new(-2.820f, -1.040f, -4.140f); hubs[1] = new(2.820f, -1.040f, -4.140f); return 2;
             case "he111-h16": hubs[0] = new(-2.840f, -0.440f, -3.725f); hubs[1] = new(2.840f, -0.440f, -3.725f); return 2;
             case "ju88-a4": hubs[0] = new(-2.720f, 0.855f, -3.140f); hubs[1] = new(2.720f, 0.855f, -3.140f); return 2;
             case "me262-a1a": hubs[0] = new(-2.220f, -0.772f, -1.564f); hubs[1] = new(2.220f, -0.772f, -1.564f); return 2;
@@ -866,7 +866,7 @@ public static partial class FleetExhaustAndPropModel
             // C-47: single outboard collector tailpipe per nacelle
             case "c47":
                 return AppendSingleEmitter(
-                    pos: new Vec3F(hub.X + outboardSign * 0.785f, hub.Y - 0.304f, hub.Z + 1.76f),
+                    pos: new Vec3F(hub.X + outboardSign * 0.785f, hub.Y - 0.420f, hub.Z + 1.76f),
                     dir: Normalize(new Vec3F(outboardSign * 0.12f, -0.04f, 1.0f)),
                     lengthM: 0.88f, startHalfW: 0.068f, endHalfW: 0.155f, smokeScale: 1.25f,
                     sideSign: outboardSign, engineIndex: engineIndex,
@@ -1223,8 +1223,8 @@ public static partial class FleetExhaustAndPropModel
                     new(-5.450f, 0.060f, -0.350f), 0.042f, 0.70f, -6.5f, 195.0f, 32.0f);
                 return true;
             case "c47":
-                anchors = new(new(-14.475f, 0.478f, 1.957f), new(14.475f, 0.478f, 1.957f), new(0.0f, 0.220f, 12.390f),
-                    new(-5.200f, -0.220f, -1.250f), 0.046f, 0.76f, -10.0f, 205.0f, 34.0f);
+                anchors = new(new(-14.475f, 0.478f, 1.201f), new(14.475f, 0.478f, 1.201f), new(0.0f, 0.220f, 12.390f),
+                    new(-5.250f, -0.403f, -1.709f), 0.046f, 0.76f, -10.0f, 205.0f, 34.0f);
                 return true;
             case "he111-h16":
                 anchors = new(new(-11.160f, 0.139f, 0.333f), new(11.160f, 0.139f, 0.333f), new(0.0f, 0.440f, 11.355f),

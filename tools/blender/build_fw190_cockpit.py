@@ -1558,19 +1558,41 @@ def build_canopy(c: Fw190ShowcaseCockpit, ext: dict) -> None:
         for p in hood_sill_pts[4:-4:8]:
             c.screw((p[0] - side * 0.014, p[1], p[2] + 0.003), .0030, (-side, 0, 1))
 
-    # Smooth low glare-shield lip inside y <= 0.752 strictly tucked BELOW the exterior nose cowling
-    # sightline (zero vertical step, zero protrusion into the clear side windscreen panes, zero skin
-    # penetration, overlapping Windscreen front lower glazing behind the cowl -> 0.0 deg2 see-through!).
+    # Smooth anti-glare windscreen lower coaming apron bridging y=0.752 forward to y=0.852
+    # (meeting Windscreen front lower glazing and anchoring both Sliding canopy sill front tips,
+    # strictly tucked beneath FuselageFront & Canopy -> 0.0 deg2 extended see-through & 0 free bar ends!).
     coam_y = 0.752
-    apron_top = []
     apron_bot = []
+    apron_rear = []
+    apron_mid = []
+    apron_fwd = []
+    sill_r_fwd = ws_rings[-1][0]
+    sill_l_fwd = ws_rings[-1][-1]
     for i in range(37):
-        x = 0.272 - 0.544 * i / 36.0
+        u = i / 36.0
+        x = 0.272 - 0.544 * u
         ft = fuselage_top_z(max(-0.27, min(0.27, x * 1.06)), 0.850, fuse_bvh)
-        z_top = min((ft if ft is not None else 0.635) - 0.004, 0.686)
-        apron_top.append((x, coam_y, z_top))
-        apron_bot.append((x * 0.95, coam_y - 0.014, max(0.54, z_top - 0.14)))
-    c.skin("Windscreen lower coaming", [apron_bot, apron_top], "frame", thickness=0.006, smooth=True)
+        z_rear = min((ft if ft is not None else 0.635) - 0.004, 0.686)
+        apron_bot.append((x * 0.95, coam_y - 0.014, max(0.54, z_rear - 0.14)))
+        apron_rear.append((x, coam_y, z_rear))
+        # Forward deck rows at y=0.802 and y=0.852 staying >= 6 mm below exterior skin & glazing
+        x_fwd = sill_r_fwd[0] * (1.0 - u) + sill_l_fwd[0] * u
+        for ym, xm, dst in ((0.802, 0.5 * (x + x_fwd), apron_mid), (0.852, x_fwd, apron_fwd)):
+            ft_m = fuselage_top_z(max(-0.26, min(0.26, xm * 1.04)), max(0.852, ym), fuse_bvh)
+            z_lim = (ft_m - 0.006) if ft_m is not None else 0.648
+            h_ws, _, _, _ = ws_bvh.ray_cast(Vector((xm, min(0.848, ym), 0.45)), Vector((0.0, 0.0, 1.0)), 0.60)
+            if h_ws is not None:
+                z_lim = min(z_lim, float(h_ws.z) - 0.006)
+            # Outer tips meet Sliding canopy sill ends at (+-0.265, 0.852, 0.648) cleanly
+            edge_w = abs(2.0 * u - 1.0)
+            z_edge = sill_r_fwd[2] if i == 0 else (sill_l_fwd[2] if i == 36 else min(z_rear, z_lim))
+            if ym > 0.84 and edge_w > 0.88:
+                t_e = (edge_w - 0.88) / 0.12
+                z_m = min(z_rear, z_lim) * (1.0 - t_e) + sill_r_fwd[2] * t_e
+            else:
+                z_m = min(z_rear, z_lim)
+            dst.append((xm, ym, z_m))
+    c.skin("Windscreen lower coaming", [apron_bot, apron_rear, apron_mid, apron_fwd], "frame", thickness=0.006, smooth=True)
 
     # Characteristic Fw 190 A-8 steeply angled 50 mm armoured front windscreen (ArmourPane)
     # Tucked cleanly inside exterior Canopy glazing with zero skin penetration (55.5 deg rake)!

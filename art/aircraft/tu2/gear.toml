@@ -1,6 +1,6 @@
 # Tu-2S: one heavy leg per nacelle with a full fork, straight aft; two long side doors. Tail wheel on a trailing fork, aft, two doors.
-base = "a815af4fb8c1d33a73efbbb88f88bbb392bccef64f9e14c0f18fd469040564c8"
-base_size = 5696857
+base = "5f12e431ae3155393925432e4a015459abc2a8e0053d459289b833686b6850c9"
+base_size = 5684098
 remove = ["NacelleWheelWells"]
 
 [materials]

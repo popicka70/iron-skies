@@ -2096,13 +2096,22 @@ def build_canopy(c: LancasterShowcaseCockpit, ext: dict) -> None:
     aft_in_rings = [_inner_ring_7(s) for s in bow_stations]
     ih = aft_in_rings[0]
 
-    # Front windscreen sill & 3 authentic straight mullions (matching quarter/main pane seams; no V-truss diagonals)
+    # Front windscreen sill, quarter-pane side sills & 3 authentic straight mullions (no V-truss diagonals)
     for k in range(4):
         c.swept_section(
             f"Inner ws_foot_{k}", [ws_foot_pts[k], ws_foot_pts[k + 1]], bow_prof, _inward_fn,
             "frame", split_deg=26.0, flange_mat="flange", flange_edges=(4, 5, 6, 7),
         )
         shadows.append(c.tube(f"Canopy shadow ws_foot_{k}", [ws_foot_pts[k], ws_foot_pts[k + 1]], .0060, "frame", 2))
+    for side_tag, p_fwd, p_aft in (
+        ("L", ws_foot_pts[0], ih[0]),
+        ("R", ws_foot_pts[4], ih[6]),
+    ):
+        c.swept_section(
+            f"Inner ws_quarter_sill_{side_tag}", [p_fwd, p_aft], bow_prof, _inward_fn,
+            "frame", split_deg=26.0, flange_mat="flange", flange_edges=(4, 5, 6, 7),
+        )
+        shadows.append(c.tube(f"Canopy shadow ws_quarter_sill_{side_tag}", [p_fwd, p_aft], .0060, "frame", 2))
     for mi, (pf, ph) in enumerate((
         (ws_foot_pts[1], ih[2]),
         (ws_foot_pts[2], ih[3]),

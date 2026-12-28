@@ -41,6 +41,6 @@ panel_materials = ["*Crackle*", "*Blind*"]
 deck_objects = []
 
 [bar_ends]
-# Report-only until Wave 2 closes any free bar ends via cockpit-bar-ends.
-gate = false
+gate = true
 bars = ["Inner *"]
+not_a_support = ["*shadow*"]

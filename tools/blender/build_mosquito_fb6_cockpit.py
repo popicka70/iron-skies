@@ -1233,9 +1233,14 @@ def build_cabin(c: MosquitoShowcaseCockpit, ext: dict) -> None:
         inset = 0.016
         pts = [(0.0, y, FLOOR_Z - 0.055)]
         for z in z_levels:
-            ox = fuselage_outer_x(y, z, skin_bvh)
-            x = max(0.14, min(ox - inset, lip_x - 0.010 if z >= z_top - 0.01 else ox - inset))
-            pts.append(_clamp_inside_skin(x, y, z, skin_bvh, margin=inset))
+            ox = min(
+                fuselage_outer_x(y, z, skin_bvh),
+                fuselage_outer_x(y, z + 0.005, skin_bvh),
+                fuselage_outer_x(y, z - 0.005, skin_bvh),
+            )
+            m_z = 0.024 if z <= FLOOR_Z else inset
+            x = max(0.14, min(ox - m_z, lip_x - 0.010 if z >= z_top - 0.01 else ox - m_z))
+            pts.append(_clamp_inside_skin(x, y, z, skin_bvh, margin=m_z))
         return pts
 
     rings = []
@@ -1317,6 +1322,14 @@ def build_cabin(c: MosquitoShowcaseCockpit, ext: dict) -> None:
             (side * 0.415, 0.355), (side * x_out_seal, 0.355),
             (side * x_top_seal, z_top_seal), (side * 0.415, 0.640),
         ], 1.528, .032, "black", .003)
+    # Full-width dark baffle behind the instrument panel (Y = 1.548, Z >= 0.14 well above pedals)
+    # sealing the under-deck nose opening beneath Forward nose anti-glare coaming (0.0 deg2 see-through).
+    baffle_y = 1.548
+    bx_lo = fuselage_outer_x(baffle_y, 0.14, skin_bvh) - 0.020
+    bx_mid = fuselage_outer_x(baffle_y, 0.36, skin_bvh) - 0.020
+    baffle_top = [(_clamp_inside_skin(p[0], baffle_y, p[2] - 0.002, skin_bvh, margin=0.018)) for p in cowl_rings[0]]
+    baffle_poly = [(-bx_lo, 0.14), (bx_lo, 0.14), (bx_mid, 0.36)] + [(p[0], p[2]) for p in reversed(baffle_top)] + [(-bx_mid, 0.36)]
+    c.plate("Panel lower nose baffle", baffle_poly, baffle_y, .010, "black", .002)
 
     # Internal laminated de Havilland birch-plywood cabin formers/ribs, longerons & wiring conduits
     for side in (-1, 1):
@@ -1618,7 +1631,8 @@ def build_canopy(c: MosquitoShowcaseCockpit, ext: dict) -> None:
             p00, p10 = Vector(rings[j][i]), Vector(rings[j][i + 1])
             p11, p01 = Vector(rings[j + 1][i + 1]), Vector(rings[j + 1][i])
             if j == 2 and i in (0, 5):
-                # Smooth 5x5 curved blown side observation blister (+-0.092 m dome)
+                # Blown side observation blister hugging exterior CanopyHoodGlass 4-tri pyramid
+                # (0.095 m exterior apex -> 0.094 m tent on 4.5 mm inset rings stays 4.5-5.5 mm inside).
                 s_sign = -1.0 if i == 0 else 1.0
                 grid_rings = []
                 nu, nv = 5, 5
@@ -1629,7 +1643,8 @@ def build_canopy(c: MosquitoShowcaseCockpit, ext: dict) -> None:
                         v = iv / (nv - 1)
                         base = (p00 * (1 - u) * (1 - v) + p10 * u * (1 - v)
                                 + p11 * u * v + p01 * (1 - u) * v)
-                        bulge = 0.092 * math.sin(math.pi * u) * math.sin(math.pi * v)
+                        tent = 2.0 * min(u, 1.0 - u, v, 1.0 - v)
+                        bulge = 0.094 * tent
                         row.append((base.x + s_sign * bulge, base.y, base.z))
                     grid_rings.append(row)
                 hood_parts.append(c.skin("Blown blister glazing", grid_rings, "glass", smooth=True))

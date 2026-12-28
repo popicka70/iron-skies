@@ -2,7 +2,7 @@ aircraft = "me262-a1a"
 
 [exterior]
 canopy_objects = ["Canopy", "CanopyHoodGlass"]
-hull_objects = ["FuselageFront", "FuselageCenter", "FuselageRear", "ExteriorStatic", "Canopy", "CanopyHoodGlass", "CanopyHoodFrame"]
+hull_objects = ["FuselageFront", "FuselageCenter", "FuselageRear", "ExteriorStatic", "ExteriorGearBay_wheel_well", "Canopy", "CanopyHoodGlass", "CanopyHoodFrame"]
 
 [glazing]
 # Joined panes are measured per authored part ("HoodPane main"), so the names need the wildcard.
@@ -27,6 +27,7 @@ penetration_exceptions = { "CabinShadow*" = "shadow-only cabin proxy, not a phys
 
 [see_through]
 deck_objects = ["Forward cowl deck closure"]
+require_extended_heads = true
 
 [pilot]
 eye_m = [0.0, -0.44, 0.72]
@@ -40,8 +41,7 @@ column_objects = ["ControlColumn"]
 require_control_column = true
 
 [bar_ends]
-# Report-only until Wave 2 closes any free bar ends via cockpit-bar-ends.
-gate = false
+gate = true
 bars = ["Inner *", "Armour rebate*"]
 not_a_support = ["*seal*"]
 exclude = ["Inner cheek liner*"]

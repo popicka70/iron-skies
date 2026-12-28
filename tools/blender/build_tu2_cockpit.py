@@ -77,12 +77,13 @@ if not _GEN_MAPS_MODE:
 #   Fuselage half-width at Y=1.50..3.04: X(z=0.25) = 0.58..0.50, X(z=0.55) = 0.50..0.41.
 # ---------------------------------------------------------------------------
 
+Z_SHIFT = -0.150  # Spec 0138: canopy & cockpit lowered 150 mm in lockstep with OKB/GVG profile
 PILOT_X = 0.000
-PILOT_EYE = (0.000, 2.240, 1.005)  # Godot: (0.000, +1.005, -2.240)
-FLOOR_Z = 0.180
-SILL_Z = 0.595
+PILOT_EYE = (0.000, 2.240, 1.005 + Z_SHIFT)  # Godot: (0.000, +0.855, -2.240)
+FLOOR_Z = 0.180 + Z_SHIFT
+SILL_Z = 0.595 + Z_SHIFT
 PANEL_Y = 2.745
-PANEL_Z_REF = 0.680
+PANEL_Z_REF = 0.680 + Z_SHIFT
 PANEL_CANT_DEG = 14.0
 PANEL_CANT_RAD = math.radians(PANEL_CANT_DEG)
 BLIND_OFFSET_N = 0.012
@@ -642,7 +643,7 @@ def _compute_inward_inset(verts: list[Vector], faces: list[tuple[int, ...]], off
         if fn.length > 1e-8:
             fn.normalize()
             ctr = sum((verts[i] for i in f), Vector((0, 0, 0))) / len(f)
-            if fn.dot(Vector((ctr.x, (ctr.y - 2.20) * 0.4, ctr.z - 0.56))) < 0.0:
+            if fn.dot(Vector((ctr.x, (ctr.y - 2.20) * 0.4, ctr.z - (0.56 + Z_SHIFT)))) < 0.0:
                 fn = -fn
             for i in f:
                 v_nrm[i] += fn
@@ -651,7 +652,7 @@ def _compute_inward_inset(verts: list[Vector], faces: list[tuple[int, ...]], off
         if n.length > 1e-6:
             n = n.normalized()
         else:
-            n = (v - Vector((0.0, min(3.00, max(1.30, v.y)), 0.56))).normalized()
+            n = (v - Vector((0.0, min(3.00, max(1.30, v.y)), 0.56 + Z_SHIFT))).normalized()
         out.append(v - n * offset_m)
     return out
 
@@ -728,7 +729,7 @@ def hull_outer_x(y: float, z: float, hull_bvh: BVHTree, skin_bvh: BVHTree | None
                 if dz == 0.0:
                     break
     res = min(vals) if vals else 0.42
-    if skin_bvh is not None and z < 0.62:
+    if skin_bvh is not None and z < 0.62 + Z_SHIFT:
         hs, _, _, _ = skin_bvh.ray_cast(Vector((1.20, y_q, z)), Vector((-1.0, 0.0, 0.0)), 1.18)
         if hs is not None and 0.05 < abs(hs.x) < 0.90:
             res = min(res, abs(hs.x))
@@ -739,9 +740,9 @@ def hull_top_z(x: float, y: float, hull_bvh: BVHTree, skin_bvh: BVHTree | None =
     """Measure exact exterior canopy/fuselage roof Z at (x, y)."""
     y_q = max(1.40, min(3.08, y))
     hit, _, _, _ = hull_bvh.ray_cast(Vector((x, y_q, 2.20)), Vector((0.0, 0.0, -1.0)), 2.50)
-    if hit is not None and hit.z > 0.25:
+    if hit is not None and hit.z > 0.25 + Z_SHIFT:
         return float(hit.z)
-    return 1.18
+    return 1.18 + Z_SHIFT
 
 
 def _clamp_inside_hull(
@@ -1331,8 +1332,8 @@ def build_cabin(c: Tu2ShowcaseCockpit, ext: dict) -> None:
     ys = [AFT_BULKHEAD_Y + i * (FWD_FIREWALL_Y - AFT_BULKHEAD_Y) / 22 for i in range(23)]
 
     def tub_half_ring(y: float) -> list[tuple[float, float, float]]:
-        z_hi = SILL_Z if y < 2.82 else max(0.555, SILL_Z - (y - 2.82) * 0.16)
-        z_levels = [FLOOR_Z - 0.012, FLOOR_Z + 0.075, 0.340, 0.450, z_hi]
+        z_hi = SILL_Z if y < 2.82 else max(0.555 + Z_SHIFT, SILL_Z - (y - 2.82) * 0.16)
+        z_levels = [FLOOR_Z - 0.012, FLOOR_Z + 0.075, 0.340 + Z_SHIFT, 0.450 + Z_SHIFT, z_hi]
         inset = 0.036
         pts = [(0.0, y, FLOOR_Z - 0.016)]
         for z in z_levels:
@@ -1353,21 +1354,21 @@ def build_cabin(c: Tu2ShowcaseCockpit, ext: dict) -> None:
 
     # 2. Forward Glazed-Nose Crawlway Bulkhead (Y = 3.02)
     fwd_y = FWD_FIREWALL_Y - 0.020
-    z_f2 = min(0.675, hull_top_z(0.0, fwd_y, hull_bvh, skin_bvh) - 0.045)
+    z_f2 = min(0.675 + Z_SHIFT, hull_top_z(0.0, fwd_y, hull_bvh, skin_bvh) - 0.045)
     ox_f0 = hull_outer_x(fwd_y, FLOOR_Z, hull_bvh, skin_bvh) - 0.044
-    ox_f1 = hull_outer_x(fwd_y, 0.440, hull_bvh, skin_bvh) - 0.044
+    ox_f1 = hull_outer_x(fwd_y, 0.440 + Z_SHIFT, hull_bvh, skin_bvh) - 0.044
     ox_f2 = hull_outer_x(fwd_y, z_f2, hull_bvh, skin_bvh) - 0.048
     c.plate("Forward nose bulkhead", [
         (-ox_f0, FLOOR_Z - 0.010), (ox_f0, FLOOR_Z - 0.010),
-        (ox_f1, 0.440), (ox_f2, z_f2),
-        (-ox_f2, z_f2), (-ox_f1, 0.440),
+        (ox_f1, 0.440 + Z_SHIFT), (ox_f2, z_f2),
+        (-ox_f2, z_f2), (-ox_f1, 0.440 + Z_SHIFT),
     ], fwd_y, .016, "primer", .003)
     c.box("Nose bomb-aimer crawlway frame", (0.0, fwd_y - 0.008, FLOOR_Z + 0.145), (.250, .020, .240), "frame", .004)
     c.box("Nose crawlway dark recess", (0.0, fwd_y - 0.014, FLOOR_Z + 0.145), (.200, .014, .200), "doorway", .002)
 
     # 3. Aft Navigator / Dorsal UBT Partition Bulkhead (Y = AFT_BULKHEAD_Y = 1.50)
     y_aft = AFT_BULKHEAD_Y
-    aft_zs = (FLOOR_Z - 0.010, 0.34, 0.52, 0.68, 0.86, 1.04, 1.14)
+    aft_zs = tuple(z + Z_SHIFT for z in (0.170, 0.34, 0.52, 0.68, 0.86, 1.04, 1.14))
     aft_sb = []
     for z in aft_zs:
         ox = hull_outer_x(y_aft, z, hull_bvh, skin_bvh) - 0.042
@@ -1376,8 +1377,8 @@ def build_cabin(c: Tu2ShowcaseCockpit, ext: dict) -> None:
             aft_sb.append((max(0.14, ox), z))
     lip_aft = [(-x, z) for x, z in reversed(aft_sb)] + aft_sb
     c.plate("Aft navigator partition bulkhead", lip_aft, y_aft, .022, "paint", .004)
-    c.box("Aft bulkhead navigator pass-through frame", (0.0, y_aft + .024, 0.640), (.290, .020, .620), "frame", .004)
-    c.box("Aft bulkhead dark recess", (0.0, y_aft + .032, 0.640), (.235, .010, .560), "doorway", .002)
+    c.box("Aft bulkhead navigator pass-through frame", (0.0, y_aft + .024, 0.640 + Z_SHIFT), (.290, .020, .620), "frame", .004)
+    c.box("Aft bulkhead dark recess", (0.0, y_aft + .032, 0.640 + Z_SHIFT), (.235, .010, .560), "doorway", .002)
 
     # 4. Forward Matte-Black Anti-Glare Coaming Deck (Y = 2.76..3.035, cleanly under windscreen!)
     cowl_ys = [2.760, 2.830, 2.905, 2.975, 3.035]
@@ -1388,10 +1389,10 @@ def build_cabin(c: Tu2ShowcaseCockpit, ext: dict) -> None:
         row = []
         for j in range(n_cx):
             u = -1.0 + 2.0 * j / (n_cx - 1)
-            z_brow = 0.852 - 0.042 * (u * u)
-            z_foot = 0.695 - 0.050 * (u * u)
+            z_brow = (0.852 + Z_SHIFT) - 0.042 * (u * u)
+            z_foot = (0.695 + Z_SHIFT) - 0.050 * (u * u)
             z_target = z_brow * (1.0 - t) + z_foot * t
-            ox_c = hull_outer_x(cy, min(z_target, 0.68), hull_bvh, skin_bvh) - 0.044
+            ox_c = hull_outer_x(cy, min(z_target, 0.68 + Z_SHIFT), hull_bvh, skin_bvh) - 0.044
             x = u * min(0.350 if t < 0.5 else 0.310, ox_c)
             tz = hull_top_z(x, cy, hull_bvh, skin_bvh)
             z_p = min(z_target, tz - 0.028)
@@ -1401,26 +1402,27 @@ def build_cabin(c: Tu2ShowcaseCockpit, ext: dict) -> None:
 
     # 5. Structural A-14 Sidewall Frames, Longerons & Color-Coded Hydraulic/Oxygen Conduits
     for side in (-1, 1):
-        for z_str in (0.555, 0.405, 0.270):
+        for z_str_raw in (0.555, 0.405, 0.270):
+            z_str = z_str_raw + Z_SHIFT
             str_pts = []
             for yf in (1.54, 1.90, 2.26, 2.62, 2.98):
                 ox = min(
                     hull_outer_x(yf, z_str, hull_bvh, skin_bvh),
-                    hull_outer_x(yf, min(0.57, z_str + 0.020), hull_bvh, skin_bvh),
+                    hull_outer_x(yf, min(0.57 + Z_SHIFT, z_str + 0.020), hull_bvh, skin_bvh),
                 )
                 str_pts.append(_clamp_inside_hull(side * (ox - 0.044), yf, z_str, hull_bvh, skin_bvh, margin=0.040))
-            c.tube(f"Sidewall longeron {side}_{z_str:.2f}", str_pts, .0065, "frame", 3)
+            c.tube(f"Sidewall longeron {side}_{z_str_raw:.2f}", str_pts, .0065, "frame", 3)
 
         for yf in (1.70, 2.06, 2.42, 2.78):
             rib_pts = []
-            for zr in (FLOOR_Z + 0.02, 0.30, 0.44, 0.56):
+            for zr in (FLOOR_Z + 0.02, 0.30 + Z_SHIFT, 0.44 + Z_SHIFT, 0.56 + Z_SHIFT):
                 ox = hull_outer_x(yf, zr, hull_bvh, skin_bvh)
                 rib_pts.append(_clamp_inside_hull(side * (ox - 0.046), yf, zr, hull_bvh, skin_bvh, margin=0.042))
             c.tube(f"Sidewall fuselage rib {side}_{yf:.2f}", rib_pts, .0062, "alloy", 3)
 
         for j, mkey in enumerate(("rubber", "copper", "oxygen_blue" if side > 0 else "yellow")):
             pts = []
-            zc = 0.250 + j * 0.018
+            zc = 0.250 + Z_SHIFT + j * 0.018
             for yf in (1.505, 1.94, 2.34, 2.74, 3.025):
                 ox = hull_outer_x(yf, zc, hull_bvh, skin_bvh)
                 pts.append(_clamp_inside_hull(side * (ox - 0.043), yf, zc, hull_bvh, skin_bvh, margin=0.040))
@@ -1655,7 +1657,7 @@ def build_canopy(c: Tu2ShowcaseCockpit, ext: dict) -> None:
     ]
 
     def _inward_fn(p: Vector) -> Vector:
-        return (Vector((0.0, min(2.96, max(1.50, p.y)), 0.58)) - p).normalized()
+        return (Vector((0.0, min(2.96, max(1.50, p.y)), 0.58 + Z_SHIFT)) - p).normalized()
 
     def _glass_pt_exact(p_guess: tuple[float, float, float], inset: float = 0.0045) -> tuple[float, float, float]:
         pg = Vector(p_guess)
@@ -1665,7 +1667,7 @@ def build_canopy(c: Tu2ShowcaseCockpit, ext: dict) -> None:
 
     def _ring_7(y: float) -> list[tuple[float, float, float]]:
         z_top = hull_top_z(0.0, y, glass_bvh)
-        sill_z = 0.600 if y > 2.00 else (0.600 + (2.00 - y) * 0.16)
+        sill_z = (0.600 + Z_SHIFT) if y > 2.00 else ((0.600 + Z_SHIFT) + (2.00 - y) * 0.16)
         w_sill = 0.425 if y < 2.65 else 0.390
         w_sh = w_sill * 0.86
         w_roof = w_sill * 0.50
@@ -1684,11 +1686,11 @@ def build_canopy(c: Tu2ShowcaseCockpit, ext: dict) -> None:
     shadows = []
     # Forward windscreen foot bar along the base of the raked Tu-2S windscreen (clear of 0°/-2° boreline!)
     ws_foot_pts = [
-        _glass_pt_exact((-0.370, 3.000, 0.610)),
-        _glass_pt_exact((-0.265, 3.090, 0.700)),
-        _glass_pt_exact((0.000, 3.120, 0.740)),
-        _glass_pt_exact((0.265, 3.090, 0.700)),
-        _glass_pt_exact((0.370, 3.000, 0.610)),
+        _glass_pt_exact((-0.370, 3.000, 0.610 + Z_SHIFT)),
+        _glass_pt_exact((-0.265, 3.090, 0.700 + Z_SHIFT)),
+        _glass_pt_exact((0.000, 3.120, 0.740 + Z_SHIFT)),
+        _glass_pt_exact((0.265, 3.090, 0.700 + Z_SHIFT)),
+        _glass_pt_exact((0.370, 3.000, 0.610 + Z_SHIFT)),
     ]
     bow_ys = (2.600, 2.260, 1.880, 1.520)
     rings_in = [_ring_7(y) for y in bow_ys]
@@ -1769,27 +1771,26 @@ def build_canopy(c: Tu2ShowcaseCockpit, ext: dict) -> None:
         c.tube(f"Canopy sill seal rail {side_tag}", pad_pts, .0048, "rubber", 3)
 
     # 4. PBP-1 / OPB-1 Reflector Gunsight & Dive Sight (Centered on PILOT_EYE boreline!)
-    #    Keep sight body strictly below Z = 0.945 so -2 deg boreline (Z = 0.986 at Y = 2.785) has ZERO occlusion!
     hit_g, _, _, _ = glass_bvh.ray_cast(Vector(PILOT_EYE), Vector((0.0, 1.0, 0.0)), 2.0)
     if hit_g is None:
         raise RuntimeError("Level 0-deg ray from PILOT_EYE missed exterior windscreen!")
     y_ws = float(hit_g.y)
     y_sight = min(2.785, y_ws - 0.130)
     sx, sz = PILOT_EYE[0], PILOT_EYE[2]
-    c.box("PBP1 sight mounting base", (sx, y_sight + 0.022, 0.862), (.072, .086, .034), "frame", .004)
-    c.box("PBP1 sight body housing", (sx, y_sight + 0.016, 0.906), (.056, .072, .062), "black", .004)
-    c.disk("PBP1 condenser lens collar", (sx, y_sight + 0.004, 0.938), .024, .012, "steel", 20, (0, 0, 1))
-    c.box("PBP1 dimmer rheostat", (sx + 0.034, y_sight + 0.016, 0.900), (.018, .024, .026), "steel", .002)
-    c.disk("PBP1 dimmer knob", (sx + 0.046, y_sight + 0.016, 0.900), .009, .010, "black", 14, (1, 0, 0))
+    c.box("PBP1 sight mounting base", (sx, y_sight + 0.022, 0.862 + Z_SHIFT), (.072, .086, .034), "frame", .004)
+    c.box("PBP1 sight body housing", (sx, y_sight + 0.016, 0.906 + Z_SHIFT), (.056, .072, .062), "black", .004)
+    c.disk("PBP1 condenser lens collar", (sx, y_sight + 0.004, 0.938 + Z_SHIFT), .024, .012, "steel", 20, (0, 0, 1))
+    c.box("PBP1 dimmer rheostat", (sx + 0.034, y_sight + 0.016, 0.900 + Z_SHIFT), (.018, .024, .026), "steel", .002)
+    c.disk("PBP1 dimmer knob", (sx + 0.046, y_sight + 0.016, 0.900 + Z_SHIFT), .009, .010, "black", 14, (1, 0, 0))
     rw = 0.040
     rh = 0.038
     dy_g = rh * 0.7071
     dz_g = rh * 0.7071
     for side in (-1, 1):
         bx = sx + side * 0.040
-        c.rod(f"PBP1 cradle arm {side}", (sx + side * 0.022, y_sight + 0.016, 0.922),
-              (bx, y_sight + 0.016, 0.922), .0042, "steel", 10)
-        c.rod(f"PBP1 glass bracket {side}", (bx, y_sight + 0.016, 0.920),
+        c.rod(f"PBP1 cradle arm {side}", (sx + side * 0.022, y_sight + 0.016, 0.922 + Z_SHIFT),
+              (bx, y_sight + 0.016, 0.922 + Z_SHIFT), .0042, "steel", 10)
+        c.rod(f"PBP1 glass bracket {side}", (bx, y_sight + 0.016, 0.920 + Z_SHIFT),
               (bx, y_sight + 0.002, sz + 0.018), .0038, "steel", 10)
         c.box(f"PBP1 glass clamp {side}", (bx, y_sight + 0.000, sz), (.010, .012, .078),
               "black", .0015, rotation=(-math.radians(45.0), 0, 0))
@@ -1811,14 +1812,15 @@ def build_canopy(c: Tu2ShowcaseCockpit, ext: dict) -> None:
 def build_panel(c: Tu2ShowcaseCockpit, ext: dict) -> None:
     hull_bvh = ext["hull_bvh"]
     skin_bvh = ext["skin_bvh"]
+    dz = Z_SHIFT
 
-    ox_lo = min(0.400, hull_outer_x(panel_y_at(0.450), 0.450, hull_bvh, skin_bvh) - 0.052)
-    ox_md = min(0.380, hull_outer_x(panel_y_at(0.640), 0.640, hull_bvh, skin_bvh) - 0.050)
-    ox_hi = min(0.334, hull_outer_x(panel_y_at(0.825), 0.825, hull_bvh, skin_bvh) - 0.048)
+    ox_lo = min(0.400, hull_outer_x(panel_y_at(0.450 + dz), 0.450 + dz, hull_bvh, skin_bvh) - 0.052)
+    ox_md = min(0.380, hull_outer_x(panel_y_at(0.640 + dz), 0.640 + dz, hull_bvh, skin_bvh) - 0.050)
+    ox_hi = min(0.334, hull_outer_x(panel_y_at(0.825 + dz), 0.825 + dz, hull_bvh, skin_bvh) - 0.048)
 
     main_outline = [
-        (-ox_lo, 0.450), (ox_lo, 0.450), (ox_md, 0.640),
-        (ox_hi, 0.822), (0.180, 0.844), (-0.180, 0.844), (-ox_hi, 0.822), (-ox_md, 0.640),
+        (-ox_lo, 0.450 + dz), (ox_lo, 0.450 + dz), (ox_md, 0.640 + dz),
+        (ox_hi, 0.822 + dz), (0.180, 0.844 + dz), (-0.180, 0.844 + dz), (-ox_hi, 0.822 + dz), (-ox_md, 0.640 + dz),
     ]
     c.canted_plate("Main instrument board backing", main_outline, -0.002, 0.020, "frame", .0035)
     p_face = c.mesh("Main instrument board face", [panel_pt(x, z, 0.0) for x, z in main_outline],
@@ -1827,7 +1829,7 @@ def build_panel(c: Tu2ShowcaseCockpit, ext: dict) -> None:
         p_face.data.flip_normals()
 
     brow_xz = [
-        (-ox_hi, 0.828), (-0.180, 0.852), (0.0, 0.854), (0.180, 0.852), (ox_hi, 0.828),
+        (-ox_hi, 0.828 + dz), (-0.180, 0.852 + dz), (0.0, 0.854 + dz), (0.180, 0.852 + dz), (ox_hi, 0.828 + dz),
     ]
     brow_front = [panel_pt(x, z, 0.016) for x, z in brow_xz]
     brow_mid = [panel_pt(x, z + 0.004, 0.010) for x, z in brow_xz]
@@ -1836,13 +1838,13 @@ def build_panel(c: Tu2ShowcaseCockpit, ext: dict) -> None:
     c.skin("Glare shield visor hood", [brow_mid, brow_back], "black", thickness=0.005, smooth=True)
 
     for sx_s in (-0.330, -0.145, 0.145, 0.330):
-        top_p = panel_pt(sx_s, 0.475, -0.016)
+        top_p = panel_pt(sx_s, 0.475 + dz, -0.016)
         c.rod("Panel support strut", top_p, (sx_s, top_p[1], FLOOR_Z + 0.010), .0100, "frame", 12)
 
     # 1. Shock-Mounted VVS Primary Blind-Flying 6-Pack
     blind_outline = [
-        (-0.224, 0.638), (0.036, 0.638), (0.038, 0.654), (0.038, 0.808),
-        (0.018, 0.820), (-0.206, 0.820), (-0.224, 0.804),
+        (-0.224, 0.638 + dz), (0.036, 0.638 + dz), (0.038, 0.654 + dz), (0.038, 0.808 + dz),
+        (0.018, 0.820 + dz), (-0.206, 0.820 + dz), (-0.224, 0.804 + dz),
     ]
     c.canted_plate("Blind-flying rubber gasket", blind_outline, 0.006, 0.007, "rubber", .002)
     c.canted_plate("Blind-flying sub-panel backing", blind_outline, BLIND_OFFSET_N - 0.002, 0.012, "subpanel", .0025)
@@ -1851,45 +1853,45 @@ def build_panel(c: Tu2ShowcaseCockpit, ext: dict) -> None:
     if b_face.data.polygons[0].normal.y > 0:
         b_face.data.flip_normals()
     n_dir = (0.0, -_CANT_COS, _CANT_SIN)
-    for sx, sz in ((-0.214, 0.648), (-0.208, 0.808), (0.026, 0.808), (0.026, 0.648)):
+    for sx, sz in ((-0.214, 0.648 + dz), (-0.208, 0.808 + dz), (0.026, 0.808 + dz), (0.026, 0.648 + dz)):
         c.disk("Shock mount grommet", panel_pt(sx, sz, BLIND_OFFSET_N + 0.003), .0055, .007, "rubber", 14, axis=n_dir)
         c.screw(panel_pt(sx, sz, BLIND_OFFSET_N + 0.008), .0022, axis=n_dir)
 
     blind_dials = (
-        ("Airspeed", -0.174, 0.772, 0.032, "needle", "frame"),
-        ("Horizon", -0.092, 0.773, 0.034, "horizon", "frame"),
-        ("Climb", -0.010, 0.772, 0.031, "needle", "frame"),
-        ("Altitude", -0.174, 0.688, 0.032, None, "frame"),
-        ("Direction", -0.092, 0.688, 0.033, "card", "frame"),
-        ("TurnBank", -0.010, 0.688, 0.031, None, "frame"),
+        ("Airspeed", -0.174, 0.772 + dz, 0.032, "needle", "frame"),
+        ("Horizon", -0.092, 0.773 + dz, 0.034, "horizon", "frame"),
+        ("Climb", -0.010, 0.772 + dz, 0.031, "needle", "frame"),
+        ("Altitude", -0.174, 0.688 + dz, 0.032, None, "frame"),
+        ("Direction", -0.092, 0.688 + dz, 0.033, "card", "frame"),
+        ("TurnBank", -0.010, 0.688 + dz, 0.031, None, "frame"),
     )
     for name, ix, iz, ir, action, fmat in blind_dials:
         c.instrument(name, ix, iz, ir, base_n_off=BLIND_OFFSET_N + 0.002, action=action, flange_mat=fmat)
 
-    c.face_canted("Altimeter thousands inset", panel_pt(-0.174, 0.677, BLIND_OFFSET_N + 0.008), 0.0095, "AltitudeThousands")
-    c.needle_canted("NeedleAltitudeThousands", panel_pt(-0.174, 0.677, BLIND_OFFSET_N + 0.0115), 0.0088, .0008)
-    c.needle_canted("NeedleAltitude", panel_pt(-0.174, 0.688, BLIND_OFFSET_N + 0.0135), 0.027, .0013)
-    c.disk("Altimeter center cap", panel_pt(-0.174, 0.688, BLIND_OFFSET_N + 0.0150), .0028, .002, "black", 14, axis=n_dir)
-    c.live.append(c.disk("SlipBall", panel_pt(-0.010, 0.676, BLIND_OFFSET_N + 0.0155), .0030, .005, "ink", 18, axis=n_dir))
+    c.face_canted("Altimeter thousands inset", panel_pt(-0.174, 0.677 + dz, BLIND_OFFSET_N + 0.008), 0.0095, "AltitudeThousands")
+    c.needle_canted("NeedleAltitudeThousands", panel_pt(-0.174, 0.677 + dz, BLIND_OFFSET_N + 0.0115), 0.0088, .0008)
+    c.needle_canted("NeedleAltitude", panel_pt(-0.174, 0.688 + dz, BLIND_OFFSET_N + 0.0135), 0.027, .0013)
+    c.disk("Altimeter center cap", panel_pt(-0.174, 0.688 + dz, BLIND_OFFSET_N + 0.0150), .0028, .002, "black", 14, axis=n_dir)
+    c.live.append(c.disk("SlipBall", panel_pt(-0.010, 0.676 + dz, BLIND_OFFSET_N + 0.0155), .0030, .005, "ink", 18, axis=n_dir))
 
     # 2. Twin Shvetsov ASh-82FN Engine Instrument Matrix (Starboard Side: X = +0.08..+0.29)
     engine_row1 = (
-        ("RpmLeft", 0.084, 0.776, 0.025, "needle", "frame"),
-        ("RpmRight", 0.146, 0.776, 0.025, "needle", "frame"),
-        ("BoostLeft", 0.210, 0.776, 0.025, "needle", "oxide"),
-        ("BoostRight", 0.272, 0.776, 0.025, "needle", "oxide"),
+        ("RpmLeft", 0.084, 0.776 + dz, 0.025, "needle", "frame"),
+        ("RpmRight", 0.146, 0.776 + dz, 0.025, "needle", "frame"),
+        ("BoostLeft", 0.210, 0.776 + dz, 0.025, "needle", "oxide"),
+        ("BoostRight", 0.272, 0.776 + dz, 0.025, "needle", "oxide"),
     )
     engine_row2 = (
-        ("CoolantLeft", 0.084, 0.708, 0.025, "needle", "frame"),
-        ("CoolantRight", 0.146, 0.708, 0.025, "needle", "frame"),
-        ("OilTempLeft", 0.210, 0.708, 0.025, "needle", "oxide"),
-        ("OilTempRight", 0.272, 0.708, 0.025, "needle", "oxide"),
+        ("CoolantLeft", 0.084, 0.708 + dz, 0.025, "needle", "frame"),
+        ("CoolantRight", 0.146, 0.708 + dz, 0.025, "needle", "frame"),
+        ("OilTempLeft", 0.210, 0.708 + dz, 0.025, "needle", "oxide"),
+        ("OilTempRight", 0.272, 0.708 + dz, 0.025, "needle", "oxide"),
     )
     engine_row3 = (
-        ("OilPressLeft", 0.084, 0.640, 0.023, None, "frame"),
-        ("OilPressRight", 0.146, 0.640, 0.023, None, "frame"),
-        ("FuelMain", 0.210, 0.640, 0.024, None, "frame"),
-        ("Clock", 0.272, 0.640, 0.024, None, "frame"),
+        ("OilPressLeft", 0.084, 0.640 + dz, 0.023, None, "frame"),
+        ("OilPressRight", 0.146, 0.640 + dz, 0.023, None, "frame"),
+        ("FuelMain", 0.210, 0.640 + dz, 0.024, None, "frame"),
+        ("Clock", 0.272, 0.640 + dz, 0.024, None, "frame"),
     )
     for row in (engine_row1, engine_row2, engine_row3):
         for name, ix, iz, ir, action, fmat in row:
@@ -1897,49 +1899,49 @@ def build_panel(c: Tu2ShowcaseCockpit, ext: dict) -> None:
 
     # 3. Port Auxiliary Strip (X = -0.284): Bomb Bay Doors, Flaps, Brake Air & Suction
     port_dials = (
-        ("BombBayInd", -0.284, 0.770, 0.024, None, "oxide"),
-        ("FlapInd", -0.284, 0.704, 0.024, None, "frame"),
-        ("BrakePress", -0.284, 0.638, 0.023, None, "frame"),
-        ("Suction", -0.284, 0.572, 0.022, None, "frame"),
+        ("BombBayInd", -0.284, 0.770 + dz, 0.024, None, "oxide"),
+        ("FlapInd", -0.284, 0.704 + dz, 0.024, None, "frame"),
+        ("BrakePress", -0.284, 0.638 + dz, 0.023, None, "frame"),
+        ("Suction", -0.284, 0.572 + dz, 0.022, None, "frame"),
     )
     for name, ix, iz, ir, action, fmat in port_dials:
         c.instrument(name, ix, iz, ir, base_n_off=0.002, action=action, flange_mat=fmat)
 
-    # 4. Lower Flight / Undercarriage / 3-Axis Trim / Systems Row (Z = 0.568)
-    c.box("Undercarriage indicator box", panel_pt(-0.180, 0.568, 0.006), (.082, .016, .040),
+    # 4. Lower Flight / Undercarriage / 3-Axis Trim / Systems Row (Z = 0.568 + dz)
+    c.box("Undercarriage indicator box", panel_pt(-0.180, 0.568 + dz, 0.006), (.082, .016, .040),
           "frame", .003, rotation=(-PANEL_CANT_RAD, 0, 0))
-    u_plq = panel_pt(-0.180, 0.578, 0.015)
+    u_plq = panel_pt(-0.180, 0.578 + dz, 0.015)
     c.placard_front("Undercarriage", u_plq[0], u_plq[1], u_plq[2], 0.072, 0.016, tilt_deg=PANEL_CANT_DEG)
     for gx, gname, gmat in (
         (-0.204, "GearDownLeft", "green"),
         (-0.180, "GearUp", "red"),
         (-0.156, "GearDownRight", "green"),
     ):
-        c.disk("Gear lamp bezel", panel_pt(gx, 0.560, 0.014), .0060, .004, "steel", 16, axis=n_dir)
-        c.live.append(c.disk(gname, panel_pt(gx, 0.560, 0.017), .0045, .005, gmat, 16, axis=n_dir))
+        c.disk("Gear lamp bezel", panel_pt(gx, 0.560 + dz, 0.014), .0060, .004, "steel", 16, axis=n_dir)
+        c.live.append(c.disk(gname, panel_pt(gx, 0.560 + dz, 0.017), .0045, .005, gmat, 16, axis=n_dir))
 
-    c.instrument("PitchTrim", -0.074, 0.568, 0.021, base_n_off=0.003, action="needle", flange_mat="frame")
-    c.instrument("RollTrim", -0.012, 0.568, 0.021, base_n_off=0.003, action="needle", flange_mat="frame")
-    c.instrument("YawTrim", 0.050, 0.568, 0.021, base_n_off=0.003, action="needle", flange_mat="frame")
+    c.instrument("PitchTrim", -0.074, 0.568 + dz, 0.021, base_n_off=0.003, action="needle", flange_mat="frame")
+    c.instrument("RollTrim", -0.012, 0.568 + dz, 0.021, base_n_off=0.003, action="needle", flange_mat="frame")
+    c.instrument("YawTrim", 0.050, 0.568 + dz, 0.021, base_n_off=0.003, action="needle", flange_mat="frame")
 
-    c.instrument("Oxygen", 0.140, 0.568, 0.023, base_n_off=0.002, action=None, flange_mat="oxygen_blue")
-    c.instrument("VoltsAmps", 0.210, 0.568, 0.023, base_n_off=0.002, action=None, flange_mat="frame")
+    c.instrument("Oxygen", 0.140, 0.568 + dz, 0.023, base_n_off=0.002, action=None, flange_mat="oxygen_blue")
+    c.instrument("VoltsAmps", 0.210, 0.568 + dz, 0.023, base_n_off=0.002, action=None, flange_mat="frame")
 
-    c.box("Magneto switch plate", panel_pt(0.290, 0.558, 0.004), (.082, .012, .058),
+    c.box("Magneto switch plate", panel_pt(0.290, 0.558 + dz, 0.004), (.082, .012, .058),
           "black", .0025, rotation=(-PANEL_CANT_RAD, 0, 0))
     for k in range(2):
         mx = 0.270 + k * 0.036
-        p0 = panel_pt(mx, 0.570, 0.010)
-        p1 = panel_pt(mx, 0.576, 0.023)
+        p0 = panel_pt(mx, 0.570 + dz, 0.010)
+        p1 = panel_pt(mx, 0.576 + dz, 0.023)
         c.disk(f"Magneto nut {k}", p0, .0046, .005, "steel", 12, axis=n_dir)
         c.rod(f"Magneto toggle {k}", p0, p1, .0020, "alloy", 10)
-        c.disk(f"Starter button {k}", panel_pt(mx, 0.544, 0.014), .0068, .008, "brass", 14, axis=n_dir)
+        c.disk(f"Starter button {k}", panel_pt(mx, 0.544 + dz, 0.014), .0068, .008, "brass", 14, axis=n_dir)
 
-    lim_p = panel_pt(-0.155, 0.492, 0.005)
+    lim_p = panel_pt(-0.155, 0.492 + dz, 0.005)
     c.placard_front("Limits", lim_p[0], lim_p[1], lim_p[2], 0.178, 0.023, tilt_deg=PANEL_CANT_DEG)
-    tr_p = panel_pt(0.025, 0.492, 0.005)
+    tr_p = panel_pt(0.025, 0.492 + dz, 0.005)
     c.placard_front("TrimPlq", tr_p[0], tr_p[1], tr_p[2], 0.090, 0.023, tilt_deg=PANEL_CANT_DEG)
-    sg_p = panel_pt(0.165, 0.492, 0.005)
+    sg_p = panel_pt(0.165, 0.492 + dz, 0.005)
     c.placard_front("SightPlq", sg_p[0], sg_p[1], sg_p[2], 0.098, 0.023, tilt_deg=PANEL_CANT_DEG)
 
 
@@ -1952,14 +1954,15 @@ def build_panel(c: Tu2ShowcaseCockpit, ext: dict) -> None:
 def build_consoles(c: Tu2ShowcaseCockpit, ext: dict) -> None:
     hull_bvh = ext["hull_bvh"]
     skin_bvh = ext["skin_bvh"]
+    dz = Z_SHIFT
 
     # 1. PORT SIDEWALL ENGINE QUADRANT, TRIM WHEELS, GEAR & FLAP SELECTORS
-    ox_p = min(hull_outer_x(2.42, 0.50, hull_bvh, skin_bvh) - 0.068, 0.430)
-    ox_p_top = hull_outer_x(2.44, 0.63, hull_bvh, skin_bvh)
+    ox_p = min(hull_outer_x(2.42, 0.50 + dz, hull_bvh, skin_bvh) - 0.068, 0.430)
+    ox_p_top = hull_outer_x(2.44, 0.63 + dz, hull_bvh, skin_bvh)
     qx = max(-ox_p + 0.064, -(ox_p_top - 0.078))
     qy = 2.410
-    qz = 0.460
-    c.box("Port console sidewall rail", (-ox_p, 2.240, 0.440), (.022, .840, .140), "frame", .004)
+    qz = 0.460 + dz
+    c.box("Port console sidewall rail", (-ox_p, 2.240, 0.440 + dz), (.022, .840, .140), "frame", .004)
     c.box("Port quadrant wall bracket", (0.5 * (-ox_p + qx), qy, qz), (abs(qx + ox_p) + 0.020, .240, .090), "frame", .004)
     c.box("Port quadrant pedestal housing", (qx, qy, qz), (.115, .280, .130), "frame", .006)
     c.rod("Port quadrant floor stanchion", (qx, qy, FLOOR_Z + 0.010), (qx, qy, qz - 0.060), .012, "frame", 12)
@@ -2024,28 +2027,28 @@ def build_consoles(c: Tu2ShowcaseCockpit, ext: dict) -> None:
 
     # 2. STARBOARD SIDEWALL CONSOLE: ESBR-3P Bomb Distributor, Bomb-Bay Door
     #    Control, RSI-4 Radio Box, KP-12 Oxygen Regulator & Hose
-    ox_s = min(hull_outer_x(2.42, 0.50, hull_bvh, skin_bvh) - 0.068, 0.430)
-    c.box("Starboard sidewall console rail", (ox_s, 2.240, 0.440), (.022, .840, .140), "frame", .004)
+    ox_s = min(hull_outer_x(2.42, 0.50 + dz, hull_bvh, skin_bvh) - 0.068, 0.430)
+    c.box("Starboard sidewall console rail", (ox_s, 2.240, 0.440 + dz), (.022, .840, .140), "frame", .004)
     for by, bh, bname, m_box in (
         (2.500, .105, "ESBR-3P bomb release box", "black"),
         (2.300, .096, "Bomb bay & fuel switch box", "frame"),
         (2.100, .102, "RSI-4 radio control box", "black"),
         (1.900, .096, "KP-12 oxygen regulator", "oxygen_blue"),
     ):
-        c.box(bname, (ox_s - 0.036, by, 0.445), (.058, .155, bh), m_box, .005)
-        c.disk(f"{bname} knob", (ox_s - 0.068, by, 0.450), .013, .010, "steel", 14, (1, 0, 0))
-    c.rod("Bomb salvo lever", (ox_s - 0.048, 2.510, 0.498), (ox_s - 0.062, 2.510, 0.552), .0048, "red", 10)
-    c.rod("Bomb salvo T-bar", (ox_s - 0.062, 2.486, 0.552), (ox_s - 0.062, 2.534, 0.552), .0062, "red", 10)
-    c.placard_side("BombRelease", ox_s - 0.068, 2.500, 0.375, .118, .033, side_x=-1.0)
-    c.placard_side("BombBayPlq", ox_s - 0.068, 2.300, 0.375, .128, .030, side_x=-1.0)
-    c.placard_side("Radio", ox_s - 0.068, 2.100, 0.375, .118, .033, side_x=-1.0)
-    c.placard_side("OxygenPlq", ox_s - 0.068, 1.900, 0.375, .115, .032, side_x=-1.0)
-    c.placard_side("FuelCocks", ox_s - 0.068, 2.300, 0.516, .120, .031, side_x=-1.0)
+        c.box(bname, (ox_s - 0.036, by, 0.445 + dz), (.058, .155, bh), m_box, .005)
+        c.disk(f"{bname} knob", (ox_s - 0.068, by, 0.450 + dz), .013, .010, "steel", 14, (1, 0, 0))
+    c.rod("Bomb salvo lever", (ox_s - 0.048, 2.510, 0.498 + dz), (ox_s - 0.062, 2.510, 0.552 + dz), .0048, "red", 10)
+    c.rod("Bomb salvo T-bar", (ox_s - 0.062, 2.486, 0.552 + dz), (ox_s - 0.062, 2.534, 0.552 + dz), .0062, "red", 10)
+    c.placard_side("BombRelease", ox_s - 0.068, 2.500, 0.375 + dz, .118, .033, side_x=-1.0)
+    c.placard_side("BombBayPlq", ox_s - 0.068, 2.300, 0.375 + dz, .128, .030, side_x=-1.0)
+    c.placard_side("Radio", ox_s - 0.068, 2.100, 0.375 + dz, .118, .033, side_x=-1.0)
+    c.placard_side("OxygenPlq", ox_s - 0.068, 1.900, 0.375 + dz, .115, .032, side_x=-1.0)
+    c.placard_side("FuelCocks", ox_s - 0.068, 2.300, 0.516 + dz, .120, .031, side_x=-1.0)
 
     c.tube("Pilot corrugated oxygen hose", [
-        (ox_s - 0.032, 1.900, 0.495),
-        (ox_s - 0.030, 1.780, 0.512),
-        (ox_s - 0.028, 1.660, 0.500),
+        (ox_s - 0.032, 1.900, 0.495 + dz),
+        (ox_s - 0.030, 1.780, 0.512 + dz),
+        (ox_s - 0.028, 1.660, 0.500 + dz),
     ], .0082, "rubber", 4)
 
 
@@ -2057,6 +2060,7 @@ def build_consoles(c: Tu2ShowcaseCockpit, ext: dict) -> None:
 def build_shadow_proxy(c: Tu2ShowcaseCockpit, ext: dict) -> None:
     hull_bvh = ext["hull_bvh"]
     skin_bvh = ext["skin_bvh"]
+    dz = Z_SHIFT
     rings = []
     for yf in (1.52, 1.88, 2.24, 2.60, 3.00):
         ox_hi = hull_outer_x(yf, SILL_Z - 0.01, hull_bvh, skin_bvh) - 0.042
@@ -2067,11 +2071,11 @@ def build_shadow_proxy(c: Tu2ShowcaseCockpit, ext: dict) -> None:
         ])
     c.live.append(c.skin("CabinShadowTub", rings, "frame", smooth=False))
     c.live.append(c.canted_plate("CabinShadowPanel", [
-        (-0.37, 0.45), (0.37, 0.45), (0.33, 0.82), (0.18, 0.84), (-0.18, 0.84), (-0.33, 0.82),
+        (-0.37, 0.45 + dz), (0.37, 0.45 + dz), (0.33, 0.82 + dz), (0.18, 0.84 + dz), (-0.18, 0.84 + dz), (-0.33, 0.82 + dz),
     ], -0.010, 0.010, "frame", 0))
     c.live.append(c.plate("CabinShadowHeadPlate", [
-        (-0.46, 0.59), (-0.46, FLOOR_Z), (0.46, FLOOR_Z), (0.46, 0.59),
-        (0.32, 1.12), (-0.32, 1.12),
+        (-0.46, 0.59 + dz), (-0.46, FLOOR_Z), (0.46, FLOOR_Z), (0.46, 0.59 + dz),
+        (0.32, 1.12 + dz), (-0.32, 1.12 + dz),
     ], AFT_BULKHEAD_Y + 0.008, .010, "frame", 0))
 
 

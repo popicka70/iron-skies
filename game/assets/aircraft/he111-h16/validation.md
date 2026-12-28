@@ -31,9 +31,9 @@ sources checked, table below).
 | Test mass | 14,000 kg (empty + 5,320 kg fuel/crew/bomb-test load) | model data; internal fuel is about 2,160 kg, the remainder stands in for the 2,000 kg bomb load until S5 stores exist |
 | Engines | 2 × Junkers Jumo 211F-2, 1,340 PS (986 kW) take-off, 1,100 PS sea-level climb, 2,600 rpm at 1.40 ata | Deutsches Museum Jumo 211 collection entry; He 111 manual transcription |
 | Propellers | VDM three-blade, 3.50 m | published summaries |
-| Wing | elliptical, root chord 5.0 m, 6° dihedral outboard of the ±3.0 m nacelle axes, 2° incidence | drawing; front view |
-| Tailplane | 8.1 m span, 2.67 m root chord, single thin fin 0.16 m full thickness | drawing |
-| Fuselage | 2.20 m maximum width, 2.23 m maximum depth at the cabin; the whole fuselage outside the nose glazing is lofted through smooth hand anchors every 0.5-1.0 m (2026-12-03 rework) | drawing; published width |
+| Wing | straight-tapered outer panels with elliptical tips and forward-swept inner Karman root fillet, 6° dihedral outboard of the ±2.84 m nacelle axes, 2° incidence, 86.2 m² planform area (`-1.6%` of 87.6 m²) | Spec 0138 analytic rework; published summaries |
+| Tailplane | 8.00 m span, 2.82 m root chord, continuous elliptical outline seated flush with tail cone (`s = 13.88..16.70`), single continuous elliptical fin+rudder (`0.0 mm` crown hinge step across LOD0–2) | Spec 0138 analytic rework |
+| Fuselage | 1.64 m maximum width (`±0.82 m` half-width), 2.17 m maximum depth at the cabin; smooth ovoid curves preserving the Bugkanzel nose and cockpit roof (`s = 0.32..4.12`) | Spec 0138 rework |
 
 ## Frame and centre of gravity
 
@@ -227,3 +227,25 @@ stations in `crew.json`, `gunners.json`, `bombing.json`, and `model/he111-h16_st
 | `dorsal` (`B-Stand`) | *Bordfunker* (`crew_radio_op`) | `1× 13 mm MG 131` (`lw-mg131-mix`, `1,000` rds belt) | `[110, 250]` / `[0, 72]`, flexible *Revi* (`ReflectorFixed`) | Manual sliding hood; electrical tail-fin & DF-loop cutouts |
 | `ventral` (`C-Stand`) | *Bordmechaniker* (`crew_engineer`) | `1× twin 7.92 mm MG 81Z` (`lw-mg81-def`, `850` rpg / `1,700` total) | `[135, 225]` / `[-65, 0]`, *VE 42* (`RingAndBead`) | Rear *Bodenwanne* bathtub; aft belly & tailwheel cutout |
 | `waist_l` / `waist_r` (`D-Stand`) | *Bordschütze* (`crew_waist`, dual-role) | `1× 7.92 mm MG 81` each (`500` rds belt, `isOpenSlipstream: true`) | `[-125, -55]` / `[55, 125]`, `[-40, 30]`, *Kreiskorn* (`WeathervaneRing`) | Carved exterior fuselage waist openings replacing flat stickers |
+
+## Spec 0138 Shape & Cockpit Refit Rework (2026-12-27)
+
+Root cause: the 1943 FM 30-30 card plan was longitudinally compressed and stretched independently to `16.40 × 22.60 m`, which inflated wing chords 5–7% (`91.3 m²` vs `87.6 m²`), widened the fuselage to `2.04 m` (real ovoid ~`1.64 m`), placed the tailplane `0.40 m` too far forward on a `16.06 m` hull, introduced bumpy LE/TE stations (`LE 2.5 / TE 3.9 cm`), and left a `92.5 mm` fin-tip hinge cliff where the rudder stopped flat below the elliptical fin peak.
+
+Key changes in `tools/blender/build_he111.py`, `build_he111_skin.py`, `build_he111_cockpit.py`, `build_he111_h16_stations.py`, and `gunners.json`:
+- **Wing & Karman root:** Replaced bumpy traced wing edges with an analytical straight-tapered outer wing (`x = 2.84..10.35 m`, LE `s = 2.97 -> 4.58 m`, TE `7.80 -> 7.35 m`), authentic forward-swept inner Karman root fillet (`x = 1.25..2.84 m`), and C¹ elliptical wingtips (`x = 10.35..11.30 m`).
+- **Slim ovoid fuselage & aft tailplane:** Slimmed `FUSELAGE_HALF_WIDTH` from `1.02 m` to `0.82 m` (`1.64 m` max width) while preserving `FUSELAGE_TOP` (`s = 0.32..4.12`) and `PILOT_EYE = (-0.285, 2.260, 0.715)` unchanged; extended the aft tail cone to `s = 16.72 m` (`16.40 m` exact airframe length) and moved the elliptical tailplane `+0.34 m` aft (`TAIL_CENTER_S = 15.32 m`, closed full-chord `TailplaneTip` closing the outer elevator notch).
+- **Continuous elliptical fin & rudder:** Built one continuous C¹ elliptical vertical tail (`FIN_MID_Z = 0.86`, `FIN_TOP_Z = 2.58`, `RUDDER_HINGE_S = 15.46`) eliminating the `92.5 mm` crown cliff (`0.0 / 0.3 / 0.2 mm` across LOD0/1/2).
+- **Cockpit, stations & 4K PBR skin refit:** Fixed `hull_outer_x` in `build_he111_cockpit.py` to skip horizontal wing-root grazing hits (`|n.x| <= 0.20`), refitted `he111-h16_cockpit.glb` (`0` hull penetrations, `8/8` gate PASS, OpenGL `+Y` normal sign preserved across all 5 cockpit materials), re-seated `waist_l`/`waist_r` gun mounts (`±0.95 m`) and stations to the slimmer flanks, and re-aligned 4K PBR markings, panel seams, wing Balkenkreuz, and Jumo 211F-2 exhaust soot.
+
+| Metric | Before (`4d8e4f98d`) | After (Spec 0138) |
+| --- | --- | --- |
+| Planform (`measure_planform.py`) | `22.60 × 16.06 m`, area `91.3 m²` (`+4.2%`), `LE 2.5 / TE 3.9 cm` | `22.60 × 16.40 m`, area `86.2 m²` (`-1.6%`), `LE 2.5 / TE 1.7 / L/R 1.9 cm` |
+| Chords `0.30..0.95` | `4.62 / 4.54 / 4.40 / 4.08 / 3.79 / 3.42 / 3.11 / 2.71` | `4.46 / 4.40 / 4.08 / 3.77 / 3.48 / 3.15 / 2.83 / 2.45` |
+| Independent 3-view overlay (`overlay_drawing.py`, measure-only) | `top 0.861` (`red 4.70 / blue 13.29 m²`), `side 0.887` (`red 3.28 / blue 1.04 m²`) | `top 0.952` (`red 3.12 / blue 2.95 m²`), `side 0.911` (`red 2.62 / blue 0.73 m²`) |
+| FM 30-30 card (`blueprint_score.py`, accepted below gate 2026-12-03) | `side 0.928 / top 0.930 / front 0.912` | `side 0.884 / top 0.876 / front 0.916` (card plan was distorted) |
+| Fin-tip hinge step (`check_fin_tip.py`, LOD0/1/2) | `92.5 / 92.0 / 91.1 mm` (`look`) | `0.0 / 0.3 / 0.2 mm` (`ok`) |
+| Gear audit (`audit_gear.py`) | `PASS` (`poke 0, clash 0, bay_out 119, contact 0.0 mm`) | `PASS` (`poke 0, side 0, clash 0, bay_out 92, hollow 0, contact 0.0 mm`) |
+| Cockpit geometry (`check_cockpit_geometry.py`) | `8/8 PASS, 0 defects` | `8/8 PASS, 0 defects`, windscreen boreline `ok` (`139.4 mm` roof, `133.7 mm` margin) |
+| Normal maps (`check_normal_maps.py`) | exterior `+1.00`, 5/5 cockpit `+0.99/+1.00` | exterior `+1.00`, 5/5 cockpit `+0.99/+1.00` |
+| Take-off golden (`check_takeoffs.py`) | `1084 m, tick 7493, C61FBF077A70A69C OK` | `1084 m, tick 7493, C61FBF077A70A69C OK` (bit-identical) |

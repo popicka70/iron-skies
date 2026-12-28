@@ -457,8 +457,8 @@ public static partial class FleetExteriorKinematicsModel
         elevatorLeft: H(0.9943f, 0.0f, -0.1064f),
         rudderLeftOrSingle: H(0.0f, 1.0f, 0.0f),
         radiator: RadiatorSpec.None,
-        mainWheelLeft: W(0.518f, -2.820f, -2.380f, -2.000f),
-        thirdWheel: W(0.298f));
+        mainWheelLeft: W(0.570f, -2.820f, -2.612f, -1.110f),
+        thirdWheel: W(0.280f));
 
     // Focke-Wulf Fw 190 A-8 (fast-rolling fighter; CanopyHoodFrame includes the fixed
     // windscreen arch z=[-0.84,-0.42] in the authored GLB, so SlidingCanopyTravelM = 0
