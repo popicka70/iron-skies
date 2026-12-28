@@ -366,19 +366,19 @@ public sealed partial class AircraftVisual : Node3D
                         bool dropA20g = false;
                         if (matName.Equals("glass", StringComparison.OrdinalIgnoreCase))
                         {
-                            dropA20g = mid.Z <= -0.80f && mid.Z >= -2.30f;
+                            dropA20g = mid.Z <= -1.18f && mid.Z >= -2.76f;
                         }
                         else if (matName.Equals("frame", StringComparison.OrdinalIgnoreCase))
                         {
-                            dropA20g = mid.Z <= -0.80f && mid.Z >= -2.30f;
+                            dropA20g = mid.Z <= -1.18f && mid.Z >= -2.76f;
                         }
                         else if (matName.Equals("airframe", StringComparison.OrdinalIgnoreCase))
                         {
                             // ExteriorStatic has a +0.2104 m world-Y shift (COG_Z_SHIFT), so mesh-local
                             // mid.Y = worldY - 0.2104. Cut only the upper fuselage crown inside the slab-sided
-                            // A-20G pilot canopy sill (Z = -2.27..-0.96, span < 0.515), keeping NoseCowlFairing,
+                            // A-20G pilot canopy sill (Z = -2.75..-1.34, span < 0.515), keeping NoseCowlFairing,
                             // exterior olive-drab side walls, and aft Martin 250CE dorsal turret intact.
-                            dropA20g = mid.Z >= -2.27f && mid.Z <= -0.96f
+                            dropA20g = mid.Z >= -2.75f && mid.Z <= -1.34f
                                 && mid.Y > 0.680f && mid.Y < 0.860f && span < 0.515f;
                         }
                         if (dropA20g)
