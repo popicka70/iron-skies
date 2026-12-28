@@ -1,0 +1,178 @@
+# Side outline of the Boeing B-17G-30-BO Flying Fortress in the frame of the model (y forward, z up, metres).
+# Checked by tools/check_side_profile.py.
+#
+# Sources (measured only; reference photographs are not committed to the repository)
+#   T   USAAF T.O. 01-20EF-2 general arrangement (Public Domain, docs/art/reference/b17g/b17g-TO01-20EF-2-3view.png):
+#       printed span 103'-9.38" (31.633 m), length 74'-8.90" (22.781 m), tailplane 43'-0" (13.106 m),
+#       prop dia 11'-7" (3.531 m), main track 21'-1.52" (6.439 m), height 19'-1" (5.817 m) at 6 deg 33',
+#       side elevation calibrated at 53.860 px/m (datum-to-ground 8'-4.91" agrees within 0.9 mm).
+#   S   USAF 1949 B-17G Standard Aircraft Characteristics (Public Domain, docs/art/reference/b17g/b17g-SAC-1949-page2.jpg):
+#       B-17G inboard profile showing the Bendix Model D chin turret and Cheyenne tail turret.
+#   F   USAAF FM 30-30 (June 1950, Public Domain, docs/art/reference/b17g/b17g-FM30-30-1950-p153.png).
+#
+# Frame: origin at sim CoG (25% MAC, s = 6.197 m aft of nose tip), thrust/nose datum Z = -0.855 m
+# (nose tip at Y = +6.195 m, Cheyenne tail turret rear at Y = -16.49 m, length 22.69 m excl. tail barrels).
+
+tolerance_m = 0.04
+
+# Upper outline: sleek blown Perspex bombardier nose cone, forward nose deck, cockpit roof,
+# Sperry A-1A dorsal turret, dorsal spine, dorsal fin fillet, massive B-17 vertical fin/rudder,
+# and Cheyenne tail cone (skips astrodome at y=+4.22, HF mast at y=+1.55, DF loop at y=-0.75,
+# dorsal/radio gun barrels). [y, z]
+top = [
+  # Sleek B-17G Plexiglas bombardier nose cone & forward nose deck (T & S)
+  [  6.10, -0.550], [  5.92, -0.400], [  5.65, -0.255], [  5.30, -0.105], [  4.85,  0.025],
+  [  3.70,  0.175], [  3.30,  0.205],
+  # Raised flight-deck roof behind stepped windscreen (T & S)
+  [  2.05,  0.635], [  1.80,  0.635],
+  # Sperry A-1A dorsal turret cupola at DORSAL_TURRET_S = 5.55 (T & S)
+  [  0.65,  1.070],
+  # Dorsal fuselage spine aft of top turret & radio compartment (T & S; skips dorsal gun barrels & DF loop)
+  [ -1.30,  0.575], [ -1.80,  0.560], [ -2.80,  0.530],
+  [ -5.30,  0.415], [ -6.80,  0.445], [ -8.30,  0.670],
+  # Swept dorsal fin fillet & massive vertical fin crown (T)
+  [ -9.30,  0.800], [-10.30,  0.985], [-11.50,  1.580], [-12.20,  2.390],
+  [-12.80,  3.480], [-13.40,  3.920], [-13.80,  3.980], [-14.20,  3.890],
+  [-14.60,  3.620],
+  # Cheyenne tail turret crown behind rudder base (S)
+  [-15.80,  0.120],
+]
+
+# Lower outline: tapered nose chin ahead of Bendix turret, Bendix chin turret under nose (S),
+# flat mid-fuselage bomb-bay belly, Sperry A-2 ball turret, and straight upswept rear keel (T & S). [y, z]
+bottom = [
+  # Tapered lower Plexiglas nose chin ahead of Bendix chin gun barrels (T & S)
+  [  6.10, -0.960],
+  # Bendix Model D chin turret pod under forward nose (S)
+  [  5.00, -2.230],
+  # Flat forward/bomb-bay belly keel (T & S; skips inboard nacelles & ball-turret gun barrels)
+  [  3.70, -1.970], [  2.20, -2.000], [ -1.30, -2.000], [ -3.30, -2.000],
+  # Sperry A-2 ventral ball turret (T & S)
+  [ -5.15, -2.570],
+  # Straight upswept rear fuselage keel from ball turret to Cheyenne tail (T & S)
+  [ -6.80, -1.815], [ -8.80, -1.660], [-10.80, -1.505], [-12.80, -1.350],
+  [-14.30, -1.235], [-15.30, -1.155],
+]
+
+# Steep edges: stepped windscreen, vertical fin LE, and rudder TE (T).
+[[edge]]
+name = "windscreen front face"
+node = ["ExteriorGlass", "ExteriorFrame"]
+edge = "front"
+z = 0.40
+y = 2.95
+
+[[edge]]
+name = "fin leading edge, mid"
+node = ["ExteriorSkin"]
+edge = "front"
+z = 2.20
+y = -12.05
+
+[[edge]]
+name = "fin leading edge, upper"
+node = ["ExteriorSkin"]
+edge = "front"
+z = 3.20
+y = -12.60
+
+[[edge]]
+name = "rudder trailing edge, lower"
+node = ["RudderSurface"]
+edge = "rear"
+z = 1.50
+y = -15.36
+
+[[edge]]
+name = "rudder trailing edge, mid"
+node = ["RudderSurface"]
+edge = "rear"
+z = 2.50
+y = -15.17
+
+[[edge]]
+name = "rudder trailing edge, upper"
+node = ["RudderSurface"]
+edge = "rear"
+z = 3.30
+y = -14.87
+
+# Single-part levels: lower Plexiglas nose chin (clear of chin gun barrels), horizontal tailplane, and rudder seam (T & S).
+[[level]]
+name = "nose chin Perspex at y +5.92"
+node = ["ExtCap_bombardier_perspex"]
+window = [5.90, 5.94]
+side = "low"
+z = -1.160
+
+[[level]]
+name = "nose chin Perspex at y +5.65"
+node = ["ExtCap_bombardier_perspex"]
+window = [5.63, 5.67]
+side = "low"
+z = -1.420
+
+[[level]]
+name = "nose chin Perspex at y +5.30"
+node = ["ExtCap_bombardier_perspex"]
+window = [5.28, 5.32]
+side = "low"
+z = -1.610
+
+[[level]]
+name = "tailplane elevator middle"
+node = ["ElevatorSurfaceL", "ElevatorSurfaceR"]
+window = [-14.40, -13.40]
+side = "middle"
+z = -0.235
+
+[[level]]
+name = "rudder top seam"
+node = ["RudderSurface"]
+window = [-15.60, -14.00]
+side = "high"
+z = 3.645
+
+# Half-widths from the top view: full wingspan (103'-9.38"), tailplane (43'-0"), and fuselage (T).
+[[width]]
+name = "wingspan half-width"
+node = ["ExteriorSkin"]
+y = -1.80
+x = 15.81
+
+[[width]]
+name = "tailplane half-span"
+node = ["ExteriorSkin"]
+y = -13.10
+x = 6.55
+
+[[width]]
+name = "fuselage half-width, forward"
+node = ["ExteriorSkin"]
+y = 3.50
+x = 1.12
+
+[[width]]
+name = "fuselage half-width, waist"
+node = ["ExteriorSkin"]
+y = -6.80
+x = 1.07
+
+# Standing parts outside the airframe outline: 56-in main wheels, 26-in tailwheel, and 11'-7" inboard prop (T).
+[[part]]
+name = "main wheels"
+node = ["GearWheelL_tyre", "GearWheelR_tyre"]
+at_y = { middle = 0.12 }
+at_z = { low = -3.13, high = -1.71 }
+
+[[part]]
+name = "tailwheel"
+node = ["GearWheelTail_tyre"]
+at_y = { middle = -11.36 }
+at_z = { low = -2.445, high = -1.785 }
+
+[[part]]
+name = "inboard propellers"
+node = ["PropellerBladesL1", "PropellerBladesR1"]
+at_y = { middle = 3.24 }
+at_z = { high = 0.53 }

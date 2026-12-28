@@ -2098,11 +2098,11 @@ def build_panel(c: FortressShowcaseCockpit, ext: dict) -> None:
     c.instrument("RollTrim", -0.565, PANEL_Y - .036, -0.068, 0.018, "needle", flange_mat="frame")
     c.instrument("YawTrim", -0.512, PANEL_Y - .036, -0.068, 0.018, "needle", flange_mat="frame")
 
-    # 3. Shock-Mounted Center-Left Flight Panel (`B17BlindCrackle`, X = -0.422 .. -0.014)
+    # 3. Shock-Mounted Center-Left Flight Panel (`B17BlindCrackle`, X = -0.422 .. -0.004)
     # Houses Radio Compass, Direction, Horizon, Altitude, Airspeed, Turn & Bank, Climb (all unobstructed!)
     blind_outline = [
-        (-0.422, -0.010), (-0.014, -0.010), (-0.014, 0.172),
-        (-0.042, 0.184), (-0.398, 0.184), (-0.422, 0.162),
+        (-0.422, -0.010), (-0.004, -0.010), (-0.004, 0.172),
+        (-0.032, 0.184), (-0.398, 0.184), (-0.422, 0.162),
     ]
     c.plate("Blind-flying rubber gasket", blind_outline, BLIND_Y + .010, .008, "rubber", .002)
     c.plate("Blind-flying sub-panel backing", blind_outline, BLIND_Y, .014, "subpanel", .0025)
@@ -2110,43 +2110,46 @@ def build_panel(c: FortressShowcaseCockpit, ext: dict) -> None:
                     [tuple(range(len(blind_outline)))], "blind")
     if b_face.data.polygons[0].normal.y > 0:
         b_face.data.flip_normals()
-    for sx, sz in ((-0.410, 0.002), (-0.402, 0.168), (-0.026, 0.168), (-0.026, 0.002)):
+    for sx, sz in ((-0.410, 0.002), (-0.402, 0.168), (-0.016, 0.168), (-0.014, 0.002)):
         c.disk("Shock mount grommet", (sx, BLIND_Y - .005, sz), .0070, .009, "rubber", 14)
         c.screw((sx, BLIND_Y - .010, sz), .0026)
 
+    # AN 01-20EF-1 Fig. 20 & NMUSAF B-17G flight panel layout:
+    # Top row (3 dials): RadioCompass, Directional Gyro, Gyro Horizon
+    # Bottom row (4 dials across): Altimeter, Airspeed, Turn & Bank, Rate of Climb
     blind_dials = (
         ("RadioCompass", -0.368, 0.130, 0.035, None, "frame"),
-        ("Direction", -0.268, 0.130, 0.038, "card", "frame"),
-        ("Horizon", -0.162, 0.130, 0.040, "horizon", "frame"),
-        ("Altitude", -0.058, 0.130, 0.036, None, "frame"),
-        ("Airspeed", -0.368, 0.034, 0.036, "needle", "frame"),
-        ("TurnBank", -0.268, 0.034, 0.036, None, "frame"),
-        ("Climb", -0.162, 0.034, 0.036, "needle", "frame"),
+        ("Direction", -0.258, 0.130, 0.038, "card", "frame"),
+        ("Horizon", -0.145, 0.130, 0.040, "horizon", "frame"),
+        ("Altitude", -0.368, 0.034, 0.036, None, "frame"),
+        ("Airspeed", -0.268, 0.034, 0.036, "needle", "frame"),
+        ("TurnBank", -0.162, 0.034, 0.036, None, "frame"),
+        ("Climb", -0.058, 0.034, 0.036, "needle", "frame"),
     )
     for name, ix, iz, ir, action, fmat in blind_dials:
         c.instrument(name, ix, BLIND_Y - .003, iz, ir, action, flange_mat=fmat)
 
-    # Dual Sensitive Altimeter needles (100 ft main + 1000 ft inset)
-    c.face("Altimeter thousands inset", (-0.058, BLIND_Y - .009, 0.034 + 0.084), 0.0110, "AltitudeThousands")
-    c.needle("NeedleAltitudeThousands", (-0.058, BLIND_Y - .0125, 0.034 + 0.084), 0.0100, .0008)
-    c.needle("NeedleAltitude", (-0.058, BLIND_Y - .0145, 0.130), 0.032, .0015)
-    c.disk("Altimeter center cap", (-0.058, BLIND_Y - .016, 0.130), .0034, .002, "black", 14)
+    # Dual Sensitive Altimeter needles (100 ft main + 1000 ft inset) on bottom-left Altitude dial (-0.368, 0.034)
+    c.face("Altimeter thousands inset", (-0.368, BLIND_Y - .009, 0.022), 0.0110, "AltitudeThousands")
+    c.needle("NeedleAltitudeThousands", (-0.368, BLIND_Y - .0125, 0.022), 0.0100, .0008)
+    c.needle("NeedleAltitude", (-0.368, BLIND_Y - .0145, 0.034), 0.032, .0015)
+    c.disk("Altimeter center cap", (-0.368, BLIND_Y - .016, 0.034), .0034, .002, "black", 14)
 
-    # Live SlipBall in Turn & Bank inclinometer tube
-    c.live.append(c.disk("SlipBall", (-0.268, BLIND_Y - .017, 0.020), .0036, .005, "ink", 18))
+    # Live SlipBall in Turn & Bank inclinometer tube (-0.162, 0.034)
+    c.live.append(c.disk("SlipBall", (-0.162, BLIND_Y - .017, 0.020), .0036, .005, "ink", 18))
 
-    # Fig. 20 Panel-Mounted 4 Red Prop Feather Buttons + Live Landing Gear / Bomber Call / Tail Wheel Lock Strip (Z = -0.034)
-    for kf, fx in enumerate((-0.382, -0.344, -0.306, -0.268), start=1):
+    # Fig. 20 Panel-Mounted 4 Red Prop Feather Buttons (paired 1-2 / 3-4) + Gear/Bomber Call/Tail Wheel Lock Strip (Z = -0.034)
+    for kf, fx in enumerate((-0.378, -0.340, -0.262, -0.224), start=1):
         c.disk(f"Prop feather bezel {kf}", (fx, PANEL_Y - .005, -0.034), .0085, .006, "steel", 16)
         c.disk(f"Prop feather button {kf}", (fx, PANEL_Y - .010, -0.034), .0062, .008, "red", 16)
-    c.box("Main gear indicator box", (-0.160, PANEL_Y - .012, -0.034), (.172, .024, .036), "frame", .004)
-    c.placard_front("GearLamps", -0.160, PANEL_Y - .026, -0.022, 0.082, 0.082 / 4.36)
+    c.box("Main gear indicator box", (-0.106, PANEL_Y - .012, -0.034), (.172, .024, .036), "frame", .004)
+    c.placard_front("GearLamps", -0.106, PANEL_Y - .026, -0.022, 0.082, 0.082 / 4.36)
     for gx, gname, gmat in (
-        (-0.214, "BomberCallLamp", "amber"),
-        (-0.184, "GearDownLeft", "green"),
-        (-0.160, "GearUp", "red"),
-        (-0.136, "GearDownRight", "green"),
-        (-0.106, "TailWheelLockLamp", "green"),
+        (-0.160, "BomberCallLamp", "amber"),
+        (-0.130, "GearDownLeft", "green"),
+        (-0.106, "GearUp", "red"),
+        (-0.082, "GearDownRight", "green"),
+        (-0.052, "TailWheelLockLamp", "green"),
     ):
         c.disk("Gear lamp bezel", (gx, PANEL_Y - .025, -0.041), .0064, .005, "steel", 16)
         obj_l = c.disk(gname, (gx, PANEL_Y - .028, -0.041), .0044, .005, gmat, 16)

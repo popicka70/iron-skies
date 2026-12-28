@@ -40,3 +40,58 @@ require_extended_heads = true
 [bar_ends]
 gate = true
 bars = ["Hood bow*", "Hood side rail*", "Quarter panel rail*", "Quarter upper rail*", "Sliding rail web*", "Windscreen frame*", "Windscreen quarter sill*", "Windscreen roof rail*", "Windscreen lower rail*"]
+
+# Measured cockpit stations of the real Ilyushin Il-2M3 Shturmovik in the frame of the model
+# (x right, y forward, z up, metres; spec 0139).
+# Sources (measured only; reference-photos/ is never committed):
+#   FHC  Flying Heritage & Combat Armor Museum Il-2M3 c/n 305401 (Paine Field, WA; Wikimedia Commons
+#        CC0 cockpit photo File:Ile1.jpg): direct view of the central 2x3 flight cluster (top US-450/800
+#        Airspeed, central heading compass, VAR-30 Variometer; bottom VD-12 Altimeter, UP-2 Pionier
+#        Turn & Bank, 100 mm AGP-2 Horizon), starboard engine wing, and armoured windscreen frame.
+#   NKO  NKO SSSR 1943/44 Il-2 AM-38F Pilot Manual & Factory Cabin Equipment Scheme (Public Domain,
+#        items #21-#27, #34, #54: #23 Airspeed, #24 Variometer, #25 Altimeter, #26 Turn & Bank Pionier,
+#        #27 Horizon, #34 Clock, #54 KI-11 Compass; PBP-1B reflector sight on boresight; port throttle/
+#        radiator/trim/RSI-4; starboard pneumatic gear/flap gate & ESBR-3P bomb/rocket salvo box).
+[layout]
+item = [
+  { name = "pilot's eye", eye = true, x_mid = [0.000, 0.020], y_mid = [-0.740, 0.040], z_mid = [0.900, 0.025], source = "FHC, NKO" },
+  # Central 2x3 VVS Flight Group (FHC File:Ile1.jpg & NKO #23-#27: top Airspeed/Direction/Climb; bottom Altitude/Turn/Horizon)
+  { name = "Airspeed dial (US-800)", objects = ["Airspeed dial"], x_mid = [-0.095, 0.018], y_mid = [-0.203, 0.025], z_mid = [0.678, 0.018], source = "FHC Ile1, NKO #23" },
+  { name = "Direction dial (GPK-48 heading)", objects = ["Direction dial"], x_mid = [0.000, 0.018], y_mid = [-0.202, 0.025], z_mid = [0.682, 0.018], source = "FHC Ile1, NKO" },
+  { name = "Climb dial (VAR-30 Variometer)", objects = ["Climb dial"], x_mid = [0.095, 0.018], y_mid = [-0.203, 0.025], z_mid = [0.678, 0.018], source = "FHC Ile1, NKO #24" },
+  { name = "Altitude dial (VD-12 Altimeter)", objects = ["Altitude dial"], x_mid = [-0.095, 0.018], y_mid = [-0.223, 0.025], z_mid = [0.586, 0.018], source = "FHC Ile1, NKO #25" },
+  { name = "Turn & Bank dial (UP-2 Pionier)", objects = ["Turn dial"], x_mid = [0.000, 0.018], y_mid = [-0.223, 0.025], z_mid = [0.586, 0.018], source = "FHC Ile1, NKO #26" },
+  { name = "Horizon dial (AGP-2)", objects = ["Horizon dial"], x_mid = [0.095, 0.018], y_mid = [-0.223, 0.025], z_mid = [0.586, 0.018], source = "FHC Ile1, NKO #27" },
+  # Port Wing Auxiliaries (Undercarriage indicator, Clock #34, Pneumatic Air, Fuel Pressure)
+  { name = "Undercarriage dial", objects = ["Undercarriage dial"], x_mid = [-0.198, 0.022], y_mid = [-0.205, 0.025], z_mid = [0.668, 0.020], source = "NKO" },
+  { name = "Clock dial (AChO)", objects = ["Clock dial"], x_mid = [-0.272, 0.022], y_mid = [-0.218, 0.025], z_mid = [0.610, 0.020], source = "NKO #34" },
+  { name = "Pneumatic AirPressure dial", objects = ["AirPressure dial"], x_mid = [-0.196, 0.022], y_mid = [-0.224, 0.025], z_mid = [0.580, 0.020], source = "NKO #1/#5" },
+  { name = "FuelPressure dial", objects = ["FuelPressure dial"], x_mid = [-0.272, 0.022], y_mid = [-0.239, 0.025], z_mid = [0.512, 0.020], source = "NKO #21" },
+  # Starboard AM-38F Engine Group (FHC Ile1 & NKO: RPM, Boost, Fuel, Coolant, OilTemp, OilPressure)
+  { name = "Rpm dial (TE-22)", objects = ["Rpm dial"], x_mid = [0.198, 0.022], y_mid = [-0.205, 0.025], z_mid = [0.668, 0.020], source = "FHC Ile1, NKO" },
+  { name = "Boost dial (MV-16)", objects = ["Boost dial"], x_mid = [0.198, 0.022], y_mid = [-0.223, 0.025], z_mid = [0.584, 0.020], source = "FHC Ile1, NKO" },
+  { name = "Fuel quantity dial", objects = ["Fuel dial"], x_mid = [0.282, 0.022], y_mid = [-0.223, 0.025], z_mid = [0.584, 0.020], source = "NKO #22" },
+  { name = "Coolant temp dial (TVE-41)", objects = ["Coolant dial"], x_mid = [0.136, 0.022], y_mid = [-0.242, 0.025], z_mid = [0.498, 0.020], source = "FHC Ile1, NKO" },
+  { name = "OilTemp dial (TM-41)", objects = ["OilTemp dial"], x_mid = [0.208, 0.022], y_mid = [-0.242, 0.025], z_mid = [0.498, 0.020], source = "FHC Ile1, NKO #21" },
+  { name = "OilPressure dial (EM-10)", objects = ["OilPressure dial"], x_mid = [0.280, 0.022], y_mid = [-0.242, 0.025], z_mid = [0.498, 0.020], source = "NKO #21" },
+  # Lower Centerline KI-11 Magnetic Compass, PBP-1B Reflector Sight & 64 mm K-4 Armoured Windscreen
+  { name = "KI-11 magnetic compass", objects = ["KI-11 compass assembly"], x_mid = [0.000, 0.020], y_mid = [-0.312, 0.035], z_max = [0.445, 0.030], source = "NKO #54" },
+  { name = "PBP-1B reflector glass", objects = ["ReflectorPane"], x_mid = [0.000, 0.010], y_mid = [-0.375, 0.030], z_mid = [0.900, 0.015], source = "NKO" },
+  { name = "64 mm K-4 armoured windscreen", objects = ["ArmourPane"], y_min = [-0.298, 0.025], y_max = [-0.082, 0.025], z_min = [0.768, 0.025], z_max = [1.044, 0.025], source = "FHC" },
+  # Flight Controls, Armoured Seat & Headrest (NKO)
+  { name = "VVS curved attack stick", objects = ["Stick top cap"], x_mid = [0.000, 0.015], y_mid = [-0.472, 0.050], z_mid = [0.605, 0.035], source = "NKO" },
+  { name = "Rudder pedals", objects = ["RudderPedal* footplate"], x_mid = [0.000, 0.025], y_mid = [-0.185, 0.050], z_mid = [0.220, 0.040], source = "NKO" },
+  { name = "Armoured seat pan", objects = ["Seat pan"], x_mid = [0.000, 0.020], y_mid = [-0.820, 0.050], z_mid = [0.270, 0.035], source = "NKO" },
+  { name = "Armoured headrest plate", objects = ["Headrest armour plate"], x_mid = [0.000, 0.020], y_mid = [-1.075, 0.045], z_mid = [0.860, 0.035], source = "FHC, NKO" },
+  # Port Armoured Sidewall (Throttle/Prop/Mixture quadrant, Radiator shutter, Trim wheels, Fuel valve, RSI-4 Radio)
+  { name = "Port throttle quadrant", objects = ["Port throttle quadrant assembly"], x_mid = [-0.335, 0.045], y_mid = [-0.490, 0.050], z_mid = [0.445, 0.035], source = "NKO" },
+  { name = "Radiator shutter box", objects = ["Radiator shutter assembly"], x_mid = [-0.335, 0.045], y_mid = [-0.350, 0.050], z_mid = [0.365, 0.045], source = "NKO #3" },
+  { name = "Elevator/rudder trim housing", objects = ["Trim wheel housing"], x_mid = [-0.335, 0.045], y_mid = [-0.755, 0.050], z_mid = [0.385, 0.035], source = "NKO" },
+  { name = "Fuel selector valve", objects = ["Fuel valve body"], x_mid = [-0.340, 0.045], y_mid = [-0.580, 0.050], z_mid = [0.285, 0.035], source = "NKO #4" },
+  { name = "RSI-4 radio case", objects = ["RSI-4 radio case"], x_mid = [-0.332, 0.045], y_mid = [-0.885, 0.050], z_mid = [0.385, 0.035], source = "NKO" },
+  # Starboard Armoured Sidewall (Pneumatic gear/flap gate, ESBR-3P salvo box, Electrical switches, KPA-3 O2)
+  { name = "Pneumatic gear/flap selector", objects = ["Pneumatic gear flap selector"], x_mid = [0.295, 0.045], y_mid = [-0.430, 0.050], z_mid = [0.430, 0.035], source = "NKO" },
+  { name = "ESBR-3P bomb/rocket salvo box", objects = ["ESBR-3P salvo box"], x_mid = [0.326, 0.045], y_mid = [-0.640, 0.050], z_mid = [0.480, 0.035], source = "NKO" },
+  { name = "Electrical switch panel", objects = ["Electrical panel box"], x_mid = [0.328, 0.045], y_mid = [-0.845, 0.050], z_mid = [0.495, 0.035], source = "NKO" },
+  { name = "KPA-3 oxygen regulator", objects = ["KPA-3 oxygen regulator"], x_mid = [0.336, 0.045], y_mid = [-0.685, 0.050], z_mid = [0.325, 0.035], source = "NKO" },
+]
