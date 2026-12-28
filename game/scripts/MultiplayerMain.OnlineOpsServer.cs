@@ -6,6 +6,7 @@ using System.Text;
 using Godot;
 using IronSkies.FlightModel.Aircraft;
 using IronSkies.FlightModel.Atmosphere;
+using IronSkies.FlightModel.Net;
 using IronSkies.FlightModel.Online;
 using IronSkies.FlightModel.World;
 using IronSkies.Game.Net;
@@ -465,5 +466,136 @@ public sealed partial class MultiplayerMain
 
         error = $"--operation-playlist '{trimmed}' not found.";
         return false;
+    }
+
+    private bool ConfigureServerSecurity(NetworkServer server)
+    {
+        bool enabled = !HasFlag("--security-disabled");
+        bool rateLimitLoopback = HasFlag("--rate-limit-loopback");
+
+        int maxConnects10 = 8;
+        if (ReadOption("--security-max-connects-10s") is { } rawMaxConn)
+        {
+            if (!int.TryParse(rawMaxConn, NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsed)
+                || parsed < 1 || parsed > 1000)
+            {
+                GD.PushError($"[security] Invalid --security-max-connects-10s '{rawMaxConn}' (expected 1..1000).");
+                return false;
+            }
+
+            maxConnects10 = parsed;
+        }
+
+        int maxAuthFails = 5;
+        if (ReadOption("--security-max-auth-fails") is { } rawAuthFails)
+        {
+            if (!int.TryParse(rawAuthFails, NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsed)
+                || parsed < 1 || parsed > 100)
+            {
+                GD.PushError($"[security] Invalid --security-max-auth-fails '{rawAuthFails}' (expected 1..100).");
+                return false;
+            }
+
+            maxAuthFails = parsed;
+        }
+
+        long firstBanSeconds = 900;
+        if (ReadOption("--security-ban-seconds") is { } rawBanSec)
+        {
+            if (!long.TryParse(rawBanSec, NumberStyles.Integer, CultureInfo.InvariantCulture, out long parsed)
+                || parsed < 10 || parsed > 604_800)
+            {
+                GD.PushError($"[security] Invalid --security-ban-seconds '{rawBanSec}' (expected 10..604800).");
+                return false;
+            }
+
+            firstBanSeconds = parsed;
+        }
+
+        List<string> rawTrusted = ReadOptions("--trusted-ip");
+        var trustedIps = new List<string>(rawTrusted.Count);
+        for (int i = 0; i < rawTrusted.Count; i++)
+        {
+            string entry = rawTrusted[i].Trim();
+            if (entry.Length == 0) continue;
+            if (!ServerIngressGuard.TryValidateIpOrCidr(entry))
+            {
+                GD.PushError($"[security] Invalid --trusted-ip '{entry}' (expected IPv4/IPv6 address or CIDR).");
+                return false;
+            }
+
+            trustedIps.Add(entry);
+        }
+
+        ServerRollingLogConfig? rollingLog = null;
+        string? rawLogDir = ReadOption("--log-dir");
+        int logMaxMb = ServerRollingLogConfig.DefaultMaxFileSizeMb;
+        int logMaxFiles = ServerRollingLogConfig.DefaultMaxFilesPerStream;
+        int logMaxDays = ServerRollingLogConfig.DefaultMaxAgeDays;
+
+        if (ReadOption("--log-max-mb") is { } rawMb)
+        {
+            if (!int.TryParse(rawMb, NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsed)
+                || parsed < 1 || parsed > 256)
+            {
+                GD.PushError($"[security] Invalid --log-max-mb '{rawMb}' (expected 1..256).");
+                return false;
+            }
+
+            logMaxMb = parsed;
+        }
+
+        if (ReadOption("--log-max-files") is { } rawFiles)
+        {
+            if (!int.TryParse(rawFiles, NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsed)
+                || parsed < 1 || parsed > 100)
+            {
+                GD.PushError($"[security] Invalid --log-max-files '{rawFiles}' (expected 1..100).");
+                return false;
+            }
+
+            logMaxFiles = parsed;
+        }
+
+        if (ReadOption("--log-max-days") is { } rawDays)
+        {
+            if (!int.TryParse(rawDays, NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsed)
+                || parsed < 1 || parsed > 365)
+            {
+                GD.PushError($"[security] Invalid --log-max-days '{rawDays}' (expected 1..365).");
+                return false;
+            }
+
+            logMaxDays = parsed;
+        }
+
+        if (!string.IsNullOrWhiteSpace(rawLogDir))
+        {
+            rollingLog = new ServerRollingLogConfig
+            {
+                LogDirectory = Path.GetFullPath(rawLogDir.Trim()),
+                MaxFileSizeMb = logMaxMb,
+                MaxFilesPerStream = logMaxFiles,
+                MaxAgeDays = logMaxDays,
+            };
+        }
+
+        server.SecurityConfig = new ServerSecurityConfig
+        {
+            Ingress = new ServerIngressConfig
+            {
+                Enabled = enabled,
+                RateLimitLoopback = rateLimitLoopback,
+                MaxConnectsPer10Seconds = maxConnects10,
+                MaxConnectsPer60Seconds = System.Math.Max(24, maxConnects10 * 3),
+                MaxAuthFailuresPer60Seconds = maxAuthFails,
+                FirstBanSeconds = firstBanSeconds,
+                SecondBanSeconds = System.Math.Max(firstBanSeconds * 4, 3_600),
+                ThirdBanSeconds = System.Math.Max(firstBanSeconds * 16, 86_400),
+                TrustedIps = trustedIps,
+            },
+            RollingLog = rollingLog,
+        };
+        return true;
     }
 }

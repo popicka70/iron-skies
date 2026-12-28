@@ -118,7 +118,24 @@ public sealed partial class NetworkServer
     {
         while (_adminCommandQueue.TryDequeue(out string? commandLine))
         {
+            if (TryHandleSecurityAdminConsoleCommand(commandLine, out string secOut))
+            {
+                GD.Print($"[admin] {secOut}");
+                continue;
+            }
+
             AdminCommandResult result = ServerAdminCommands.Execute(commandLine, this);
+            string trimmed = commandLine.Trim();
+            if (trimmed.StartsWith("unban ", StringComparison.OrdinalIgnoreCase))
+            {
+                string unbanTarget = trimmed["unban ".Length..].Trim();
+                if (ClearAutoBanFromUnbanTarget(unbanTarget, "console") && !result.Ok)
+                {
+                    GD.Print($"[admin] Cleared auto-ban for '{unbanTarget}'.");
+                    continue;
+                }
+            }
+
             GD.Print($"[admin] {result.Output}");
         }
 

@@ -239,6 +239,7 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
         _passwordHash = string.IsNullOrEmpty(password) ? null : NetAuth.HashPassword(password);
         _accessControl = accessControl ?? new NetAccessControl();
         if (!InitOidc() || !InitOnlineOps()) { return; }
+        InitSecurity(port);
 
         var peer = new ENetMultiplayerPeer();
         // Never pass maxChannels: Godot 4.7.2 hands it to ENet as the incoming bandwidth (bytes/s), and
@@ -290,6 +291,7 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
         _registryReporter = null;
         _adminConsoleCts?.Cancel();
         ShutdownOidc();
+        ShutdownSecurity();
         Multiplayer.MultiplayerPeer?.Close();
     }
 
@@ -313,6 +315,7 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
         DrainAdminCommands();
         TickOidc(delta);
         TickOnlineOps(delta);
+        TickSecurity(delta);
 
         double now = Time.GetTicksMsec() / 1000.0;
         _rejectedPeersScratch.Clear();
@@ -427,10 +430,16 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
     {
         SetPeerSilenceLimit(peerId, JoinSilenceLimitMs);
         string remoteIp = GetPeerIp(peerId);
+        if (!TryAdmitPeerSecurity(peerId, remoteIp))
+        {
+            return;
+        }
+
         if (_accessControl.IsIpBanned(remoteIp))
         {
             AccessDecision ban = _accessControl.Evaluate(null, remoteIp);
             GD.Print($"Rejecting peer {peerId} (ip={remoteIp}): banned ({ban.Reason})");
+            LogSecurityModeration("connect_banned", remoteIp, "server", remoteIp, ban.Reason);
             SendRejectNoticeAndScheduleDisconnect(
                 peerId, NetProtocol.AuthFailBanned, ban.Reason);
             return;
@@ -708,6 +717,8 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
         string callsignTag = string.IsNullOrEmpty(callsign) ? "" : $", callsign='{callsign}'";
         GD.Print($"Player {playerId} joined (peer {peerId}, {definition.DisplayName}{callsignTag}); " +
                  $"{_players.Count} online");
+        PromotePeerSecurityStage(peerId, IngressPeerStage.InFlight);
+        LogServerEvent("player_joined", LogField.Int("peer", peerId), LogField.Str("callsign", callsign), LogField.Str("aircraft", definition.Id), LogField.Int("online", TotalConnectedPlayerCount));
         _registryReporter?.UpdateState(TotalConnectedPlayerCount, EffectiveWhitelistEnabled);
         OnOidcPlayerJoined(peerId);
         Broadcast();
@@ -761,6 +772,7 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
         _pending.Remove(peerId);
         _disconnectAt.Remove(peerId);
         CleanupOidcPending(peerId);
+        OnPeerDisconnectedSecurity(peerId);
 
         OnPeerDisconnectedLivingWorld(peerId); OnOnlineOpsPeerDisconnected(peerId); if (!RemovePeer(peerId, out ServerPlayer? player) || player is null)
         {
@@ -769,6 +781,7 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
         }
 
         GD.Print($"Player {player.Id} left; {_players.Count} online");
+        LogServerEvent("player_left", LogField.Int("peer", peerId), LogField.Str("callsign", player.Callsign), LogField.Int("online", TotalConnectedPlayerCount));
         Broadcast();
     }
 
@@ -796,6 +809,11 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
 
     private void OnPeerPacket(long peerId, byte[] packet)
     {
+        if (!CheckIncomingPacketSecurity(peerId, packet))
+        {
+            return;
+        }
+
         if (_pending.TryGetValue(peerId, out PendingPeer? pending))
         {
             if (NetProtocol.TryDecodeCallsign(packet, out string callsign))
@@ -861,6 +879,7 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
 
             _pending.Remove(peerId);
             GD.Print($"Peer {peerId} failed authentication");
+            RecordAuthFailureSecurity(peerId, pending.RemoteIp, isTokenExpired: false, "wrong_password");
             _multiplayer.SendBytes(
                 NetProtocol.EncodeAuthFailed(NetProtocol.AuthFailWrongPassword), (int)peerId,
                 MultiplayerPeer.TransferModeEnum.Reliable, 0);

@@ -73,6 +73,10 @@ Options:
 | `--logbook-db <path>` | Persistent OIDC Pilot & Squadron Logbook snapshot/WAL path (defaults to `<campaign-db>.logbook`, e.g. `/data/campaign.db.logbook`) |
 | `--coalition-balance <n>` | Maximum coalition imbalance cap (`0` disables; default `3`) |
 | `--side-switch-cooldown-s <n>` | Side-switch cooldown in seconds per OIDC `iss\|sub` or peer (default `900`) |
+| `--log-dir <dir>` | Bounded rolling JSONL log directory (`security.jsonl` + `events.jsonl`, mode `0600`) |
+| `--log-max-mb <1..256>` / `--log-max-files <1..100>` / `--log-max-days <1..365>` | Rolling log size, file-count, and age retention limits (defaults `10 MB`, `10` files/stream, `30` days) |
+| `--trusted-ip <ip-or-cidr>` | Exempt an IPv4/IPv6 address or CIDR from ingress rate limits & auto-bans (repeatable/comma-separated) |
+| `--rate-limit-loopback` | Enforce ingress rate limits on `127.0.0.1`/`::1` (hermetic testing) |
 | `--online-sortie <spec>` | Headless client sortie hook: `coalition\|airfield\|spawn\|aircraft\|loadout\|fuel[\|convergence]` |
 | `--online-finish-sortie [s]` | Headless client hook triggering `FinishSortie` after `s` seconds in flight |
 | `--scan-servers` | Print LAN (and configured `--registry-url`) servers and exit |
@@ -92,6 +96,7 @@ Smoke tests:
 ./tools/net_online_campaign_test.sh  # Dynamic front supply logistics, C-47 cargo/paratroops, +1 day advance & SIGTERM restart persistence
 ./tools/net_online_playlist_test.sh      # 11-op playlist, OIDC pilot logbook persistence across restart, FF anti-padding & Admin rotation
 ./tools/net_online_variety_coop_test.sh  # Mission variety & Co-op/PvP: fail-closed CLI, Co-op bomber swarms, live SetPlayMode, Fast Air & B-17G Air Gates
+./tools/net_security_test.sh             # Server DDoS guard & rolling logs: fail-closed CLI, auth brute-force auto-ban, silent drop, unban-auto, JSONL schema
 ./tools/net_join_test.sh         # launcher Join: flat and globe server, no answer
 ./tools/net_admin_test.sh        # ban/whitelist reject + live kick/say/persistence
 ./tools/net_registry_test.sh     # HTTP/1.1 registry register, --scan-servers, DELETE & TTL
@@ -371,6 +376,7 @@ Console commands (`--server --admin-console`):
 | `whitelist add\|remove <name\|ip>` | Add or remove whitelist entry and persist `--whitelist` |
 | `whitelist list` | Print whitelist state and entries |
 | `say <message>` | Broadcast a `TypeServerNotice` message to all connected players |
+| `security` / `autobans` / `unban-auto <ip\|all>` | Inspect ingress rate-limit metrics, list active temporary auto-bans, or clear auto-bans |
 | `help` | List operator commands |
 
 ## Protocol

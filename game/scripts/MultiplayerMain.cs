@@ -520,7 +520,7 @@ public sealed partial class MultiplayerMain : Node3D
             AddChild(_server);
             GD.Print(CloudFields.Describe(weather, weatherSeed, _map.Meta.Origin, 0.0));
             NetAccessControl? accessControl = LoadServerAccessControl();
-            if (accessControl is null || !ConfigureServerOidc(_server, password) || !ConfigureServerOnlineOps(_server))
+            if (accessControl is null || !ConfigureServerOidc(_server, password) || !ConfigureServerOnlineOps(_server) || !ConfigureServerSecurity(_server))
             {
                 persistence?.Dispose();
                 GetTree().Quit(2);

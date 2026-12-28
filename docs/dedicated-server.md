@@ -125,7 +125,9 @@ campaigns (`/data/campaign.db` + `.wal`), and OIDC pilot logbooks (`/data/pilot-
 `.wal`, persisted in both `rotating` and `dynamic` operation modes). It reads `IRON_SKIES_MODE`
 (`globe` or `flat`), `_PORT`, `_NAME`, `_PASSWORD`, `_WEATHER`, `_TRAFFIC_DENSITY`, `_AUTH`,
 `_OIDC_ISSUER`, `_OIDC_CLIENT_ID`, `_OWNER`, `_ACCESS_FILE`, `_DATA_DIR`, `_OPERATION`,
-`_OPERATION_PLAYLIST`, `_OPERATIONS_DIR`, `_PLAY_MODE`, `_COOP_SIDE`, `_CAMPAIGN_MODE`, `_CAMPAIGN_DB`, and `_LOGBOOK_DB`;
+`_OPERATION_PLAYLIST`, `_OPERATIONS_DIR`, `_PLAY_MODE`, `_COOP_SIDE`, `_CAMPAIGN_MODE`,
+`_CAMPAIGN_DB`, `_LOGBOOK_DB`, `_LOG_DIR`, `_LOG_MAX_MB`, `_LOG_MAX_FILES`, `_LOG_MAX_DAYS`,
+and `_TRUSTED_IPS`;
 other server flags go after the image name. Use the host network: Docker's published ports bypass
 `ufw`. LAN discovery is off in the container.
 
@@ -322,6 +324,42 @@ persistence with `./tools/net_online_variety_coop_test.sh 7875` and
 `./tools/net_online_playlist_test.sh 7865` (plus `./tools/net_online_ops_test.sh 7861`,
 `./tools/net_online_ai_test.sh 7863`, and `./tools/net_online_campaign_test.sh 7864`).
 
+## DDoS Hardening, Rate Limiting, Auto-Bans & Rolling Logs ([Spec 0144](specs/0144-online-server-ddos-hardening-and-rolling-logs.md))
+
+Internet-exposed dedicated servers include three layers of protection without giving the Docker
+container elevated privileges (`read_only: true`, `cap_drop: [ALL]`, UID `1654`):
+
+1. **In-server ingress guard (`ServerIngressGuard`):**
+   - Limits per-IP connection rate (`8/10 s`, `24/60 s`), per-IP pending (`4`) and active (`6`,
+     accommodating NAT households) sessions, and global concurrent handshakes (`16/64` slots).
+   - Enforces pre-parse packet size limits (`2 KiB` general, `8 KiB` OIDC token), per-stage
+     packet/byte/command rate limits, auth brute-force thresholds (`5/60 s`), and bounded async
+     OIDC JWT verification concurrency (`6` concurrent tasks).
+   - Escalates repeat offenders through timed progressive auto-bans (**15 min → 1 h → 24 h**),
+     persisted atomically to `/data/logs/active-autobans.json` and dropped **silently** on
+     reconnect (zero reply amplification, zero ECDH keygen). Active auto-bans appear in **Server
+     Admin** (and `--admin-console` `security` / `autobans` / `unban-auto <ip|all>`) and can be
+     cleared directly via **Unban**.
+   - Loopback (`127.0.0.1` / `::1`) is exempt by default (pass `--rate-limit-loopback` for local
+     testing); add operator exemptions with `--trusted-ip <ip-or-cidr>` / `IRON_SKIES_TRUSTED_IPS`.
+2. **Bounded structured rolling logs (`ServerRollingLogger`, `/data/logs/`):**
+   - Writes single-line JSONL asynchronously off the simulation thread (mode `0600`, zero raw
+     emails or passwords) to `security.jsonl` (rate-limit drops, auth failures, auto-bans, admin
+     moderation) and `events.jsonl` (boot/shutdown, joins/leaves, operation/mode switches, 5-min
+     health summaries).
+   - Strictly bounded by size, count, and age (`IRON_SKIES_LOG_MAX_MB=10`,
+     `IRON_SKIES_LOG_MAX_FILES=10`, `IRON_SKIES_LOG_MAX_DAYS=30` → `<= 200 MB` total on SSD).
+3. **Host firewall, `fail2ban`, `sysctl` & backups (`deploy/server/setup.sh`):**
+   - Installs a priority-`-10` `nftables` guard (`table inet iron_skies_guard`) dropping invalid
+     UDP packet sizes (`< 12 B` or `> 1,500 B`) and per-IP UDP floods (`IRON_SKIES_HOST_UDP_PPS`,
+     default `300 pps`, burst `600`) in the Linux kernel before Godot/ENet wakes up.
+   - Configures `fail2ban` (`iron-skies` jail watching `/data/logs/security.jsonl` → `ufw` DROP
+     plus `sshd` jail), switches SSH to `ufw limit`, applies kernel `sysctl` network hardening,
+     caps `systemd-journald` at `200M` / `30day`, and installs a daily 7-day rolling backup of
+     persistent `/data` state (`/etc/cron.daily/iron-skies-backup`).
+   - Run `sudo /opt/iron-skies/deploy/server/status.sh` anytime for a single-command health,
+     disk, `fail2ban`, `nftables`, active auto-ban, and rolling-log dashboard.
+
 ## Configuration
 
 - Port: `--port <n>` (default 7777).
@@ -333,6 +371,9 @@ persistence with `./tools/net_online_variety_coop_test.sh 7875` and
   `--coop-side <coalition>`, `--campaign-mode <rotating|dynamic>`, `--campaign-db <path>`,
   `--logbook-db <path>`, `--traffic-density <off|low|medium|high>`, `--coalition-balance <n>`,
   `--side-switch-cooldown-s <n>`.
+- Security & rolling logs: `--log-dir <dir>`, `--log-max-mb <1..256>`, `--log-max-files <1..100>`,
+  `--log-max-days <1..365>`, `--trusted-ip <ip-or-cidr>` (repeatable/comma-separated),
+  `--rate-limit-loopback`, `--security-disabled`.
 - Discovery: `--discovery-port <n>` (default 7778, `0` disables).
 - Player cap: 64.
 - Spawns: four named positions plus a circle for additional players.

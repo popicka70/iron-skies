@@ -76,6 +76,39 @@ if [ -n "$coop_side" ] && [ "$play_mode" = "pvp" ]; then
   exit 2
 fi
 
+log_dir="${IRON_SKIES_LOG_DIR:-}"
+log_max_mb="${IRON_SKIES_LOG_MAX_MB:-}"
+if [ -n "$log_max_mb" ]; then
+  case "$log_max_mb" in
+    *[!0-9]*) echo "error: IRON_SKIES_LOG_MAX_MB must be an integer 1..256, got '$log_max_mb'" >&2; exit 2 ;;
+  esac
+  if [ "$log_max_mb" -lt 1 ] || [ "$log_max_mb" -gt 256 ]; then
+    echo "error: IRON_SKIES_LOG_MAX_MB must be 1..256, got '$log_max_mb'" >&2; exit 2
+  fi
+fi
+
+log_max_files="${IRON_SKIES_LOG_MAX_FILES:-}"
+if [ -n "$log_max_files" ]; then
+  case "$log_max_files" in
+    *[!0-9]*) echo "error: IRON_SKIES_LOG_MAX_FILES must be an integer 1..100, got '$log_max_files'" >&2; exit 2 ;;
+  esac
+  if [ "$log_max_files" -lt 1 ] || [ "$log_max_files" -gt 100 ]; then
+    echo "error: IRON_SKIES_LOG_MAX_FILES must be 1..100, got '$log_max_files'" >&2; exit 2
+  fi
+fi
+
+log_max_days="${IRON_SKIES_LOG_MAX_DAYS:-}"
+if [ -n "$log_max_days" ]; then
+  case "$log_max_days" in
+    *[!0-9]*) echo "error: IRON_SKIES_LOG_MAX_DAYS must be an integer 1..365, got '$log_max_days'" >&2; exit 2 ;;
+  esac
+  if [ "$log_max_days" -lt 1 ] || [ "$log_max_days" -gt 365 ]; then
+    echo "error: IRON_SKIES_LOG_MAX_DAYS must be 1..365, got '$log_max_days'" >&2; exit 2
+  fi
+fi
+
+trusted_ips="${IRON_SKIES_TRUSTED_IPS:-}"
+
 if [ "$mode" = "globe" ]; then
   if ! ls "${IRON_SKIES_PACKS_DIR:-/packs}"/world-geodetic-heights.pck >/dev/null 2>&1; then
     echo "error: globe mode needs the world packs in ${IRON_SKIES_PACKS_DIR:-/packs} (install-world-packs.sh --profile server)" >&2
@@ -139,6 +172,11 @@ fi
 [ -z "${IRON_SKIES_OPERATION:-}" ] || set -- --operation "$IRON_SKIES_OPERATION" "$@"
 [ -z "$play_mode" ] || set -- --play-mode "$play_mode" "$@"
 [ -z "$coop_side" ] || set -- --coop-side "$coop_side" "$@"
+[ -z "$log_dir" ] || set -- --log-dir "$log_dir" "$@"
+[ -z "$log_max_mb" ] || set -- --log-max-mb "$log_max_mb" "$@"
+[ -z "$log_max_files" ] || set -- --log-max-files "$log_max_files" "$@"
+[ -z "$log_max_days" ] || set -- --log-max-days "$log_max_days" "$@"
+[ -z "$trusted_ips" ] || set -- --trusted-ip "$trusted_ips" "$@"
 unset IRON_SKIES_PASSWORD
 
 server_bin="${IRON_SKIES_SERVER_BIN:-}"
