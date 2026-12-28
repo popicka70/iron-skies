@@ -47,3 +47,61 @@ require_extended_heads = true
 [bar_ends]
 gate = true
 bars = ["Inner *"]
+
+# Measured cockpit stations of the Petlyakov Pe-2FT (1944 VVS, 2x Klimov VK-105PF) in the frame
+# of the model (x right, y forward, z up, metres; spec 0139).
+# Sources (measured only; reference-photos/ is never committed):
+#   TO   NKAP USSR "Самолет Пе-2: Техническое описание / Альбом конструкций" (1942-44, Public Domain):
+#        pilot station cockpit diagram — center spectacle dive-bomber yoke, shock-mounted port-center
+#        VVS 6-pack (80 mm US-750/AGP-2/VR-30/VD-12/GPK-48/P-1), starboard twin VK-105PF engine matrix
+#        (60 mm TE-45/MV-12/TV-1/TM-1/EM-12), center PBP-1B reflector dive-sight above coaming,
+#        port throttle/prop/mixture/trim/gear/flap quadrant, starboard ESBR-3P/dive-brake/RSI-4/KP-12.
+#   MWP  Muzeum Wojska Polskiego Pe-2FT (CC0) exterior canopy/windscreen alignment & FM 30-30 p.453 (PD).
+[layout]
+item = [
+  { name = "pilot's eye", eye = true, x_mid = [0.000, 0.020], y_mid = [2.080, 0.035], z_mid = [1.045, 0.025], source = "TO, MWP" },
+  # Shock-mounted VVS primary blind-flying 6-pack (port-center, canted 14 deg)
+  { name = "Airspeed dial (US-750)", objects = ["Airspeed dial"], x_mid = [-0.174, 0.020], y_mid = [2.590, 0.025], z_mid = [0.816, 0.018], source = "TO" },
+  { name = "Horizon dial (AGP-2)", objects = ["Horizon dial"], x_mid = [-0.092, 0.020], y_mid = [2.591, 0.025], z_mid = [0.817, 0.018], source = "TO" },
+  { name = "Climb dial (VR-30)", objects = ["Climb dial"], x_mid = [-0.010, 0.020], y_mid = [2.590, 0.025], z_mid = [0.816, 0.018], source = "TO" },
+  { name = "Altitude dial (VD-12)", objects = ["Altitude dial"], x_mid = [-0.174, 0.020], y_mid = [2.570, 0.025], z_mid = [0.732, 0.018], source = "TO" },
+  { name = "Direction dial (GPK-48)", objects = ["Direction dial"], x_mid = [-0.092, 0.020], y_mid = [2.570, 0.025], z_mid = [0.732, 0.018], source = "TO" },
+  { name = "TurnBank dial (P-1)", objects = ["TurnBank dial"], x_mid = [-0.010, 0.020], y_mid = [2.570, 0.025], z_mid = [0.732, 0.018], source = "TO" },
+  # Starboard twin Klimov VK-105PF engine matrix (TE-45, MV-12, TV-1, TM-1, EM-12, BE-15, AChS-1)
+  { name = "Twin VK-105PF tachometers (TE-45)", objects = ["RpmLeft dial", "RpmRight dial"], x_mid = [0.115, 0.022], y_mid = [2.603, 0.025], z_mid = [0.817, 0.018], source = "TO" },
+  { name = "Twin VK-105PF manifold pressure (MV-12)", objects = ["BoostLeft dial", "BoostRight dial"], x_mid = [0.241, 0.022], y_mid = [2.603, 0.025], z_mid = [0.817, 0.018], source = "TO" },
+  { name = "Twin VK-105PF coolant temp (TV-1)", objects = ["CoolantLeft dial", "CoolantRight dial"], x_mid = [0.115, 0.022], y_mid = [2.586, 0.025], z_mid = [0.749, 0.018], source = "TO" },
+  { name = "Twin VK-105PF oil temp (TM-1)", objects = ["OilTempLeft dial", "OilTempRight dial"], x_mid = [0.241, 0.022], y_mid = [2.586, 0.025], z_mid = [0.749, 0.018], source = "TO" },
+  { name = "Twin oil pressure gauges (EM-12)", objects = ["OilPressLeft dial", "OilPressRight dial"], x_mid = [0.115, 0.022], y_mid = [2.569, 0.025], z_mid = [0.681, 0.018], source = "TO" },
+  { name = "Fuel gauge (BE-15)", objects = ["FuelMain dial"], x_mid = [0.210, 0.020], y_mid = [2.569, 0.025], z_mid = [0.681, 0.018], source = "TO" },
+  { name = "AChS-1 aviation clock", objects = ["Clock dial"], x_mid = [0.272, 0.020], y_mid = [2.569, 0.025], z_mid = [0.681, 0.018], source = "TO" },
+  # Port auxiliary strip (dive brakes, flaps, brake air, suction)
+  { name = "Dive brakes indicator", objects = ["DiveBrakesInd dial"], x_mid = [-0.284, 0.020], y_mid = [2.602, 0.025], z_mid = [0.811, 0.018], source = "TO" },
+  { name = "Flaps indicator", objects = ["FlapInd dial"], x_mid = [-0.284, 0.020], y_mid = [2.585, 0.025], z_mid = [0.745, 0.018], source = "TO" },
+  { name = "Pneumatic brake pressure", objects = ["BrakePress dial"], x_mid = [-0.284, 0.020], y_mid = [2.569, 0.025], z_mid = [0.679, 0.018], source = "TO" },
+  { name = "Vacuum suction gauge", objects = ["Suction dial"], x_mid = [-0.284, 0.020], y_mid = [2.552, 0.025], z_mid = [0.613, 0.018], source = "TO" },
+  # Lower panel row: undercarriage lamps, 3-axis trim pod, oxygen, 24V voltmeter, magnetos
+  { name = "Undercarriage indicator box", objects = ["Undercarriage indicator box"], x_mid = [-0.180, 0.025], y_mid = [2.551, 0.025], z_mid = [0.609, 0.020], source = "TO" },
+  { name = "3-axis trim indicator pod", objects = ["PitchTrim dial", "RollTrim dial", "YawTrim dial"], x_mid = [-0.012, 0.025], y_mid = [2.550, 0.025], z_mid = [0.610, 0.020], source = "TO" },
+  { name = "KP-12 oxygen pressure dial", objects = ["Oxygen dial"], x_mid = [0.140, 0.020], y_mid = [2.551, 0.025], z_mid = [0.609, 0.018], source = "TO" },
+  { name = "24V bus voltmeter (VA-240)", objects = ["VoltsAmps dial"], x_mid = [0.210, 0.020], y_mid = [2.551, 0.025], z_mid = [0.609, 0.018], source = "TO" },
+  { name = "Twin VK-105PF magneto switch plate", objects = ["Magneto switch plate"], x_mid = [0.290, 0.025], y_mid = [2.551, 0.025], z_mid = [0.599, 0.020], source = "TO" },
+  # PBP-1B reflector dive-sight, anti-glare coaming & raked armoured windscreen
+  { name = "PBP-1B reflector combiner glass", objects = ["ReflectorPane"], x_mid = [0.000, 0.015], y_mid = [2.569, 0.030], z_mid = [1.045, 0.020], source = "TO" },
+  { name = "PBP-1B sight optical housing", objects = ["PBP1 sight body housing"], x_mid = [0.000, 0.020], y_mid = [2.585, 0.030], z_mid = [0.946, 0.025], source = "TO" },
+  { name = "Forward anti-glare coaming", objects = ["Forward anti-glare coaming"], x_mid = [0.000, 0.025], y_mid = [2.791, 0.035], z_max = [0.895, 0.025], source = "TO, MWP" },
+  { name = "Armoured front windscreen pane", objects = ["ArmourPane"], y_min = [2.418, 0.035], y_max = [2.983, 0.035], z_max = [1.225, 0.025], source = "MWP" },
+  # Primary flight controls, port twin-engine quadrant & trim/gear/flap levers
+  { name = "Pe-2 spectacle dive-bomber yoke", objects = ["Spectacle wheel rim"], x_mid = [0.000, 0.025], y_mid = [2.200, 0.040], z_mid = [0.598, 0.035], source = "TO" },
+  { name = "VVS cast-alloy rudder pedals", objects = ["Rudder pedal plate L", "Rudder pedal plate R"], x_mid = [0.000, 0.025], y_mid = [2.667, 0.045], z_mid = [0.375, 0.035], source = "TO" },
+  { name = "Port VK-105PF quadrant housing", objects = ["Port quadrant pedestal housing"], x_mid = [-0.311, 0.040], y_mid = [2.250, 0.040], z_mid = [0.500, 0.030], source = "TO" },
+  { name = "Twin throttle lever grips", objects = ["Throttle cylindrical grip 1", "Throttle cylindrical grip 2"], x_mid = [-0.334, 0.040], y_mid = [2.284, 0.040], z_mid = [0.658, 0.030], source = "TO" },
+  { name = "Port elevator trim wheel", objects = ["Elevator trim wheel"], x_mid = [-0.243, 0.040], y_mid = [2.140, 0.040], z_mid = [0.485, 0.035], source = "TO" },
+  { name = "Port rudder trim wheel", objects = ["Rudder trim wheel"], x_mid = [-0.301, 0.040], y_mid = [2.070, 0.040], z_mid = [0.566, 0.030], source = "TO" },
+  { name = "Gear & flap selector knobs", objects = ["GearLever knob", "FlapLever knob"], y_mid = [2.165, 0.040], z_mid = [0.634, 0.030], source = "TO" },
+  # Starboard ESBR-3P bomb release, RSI-4 radio, KP-12 oxygen & armoured pilot seat
+  { name = "Starboard ESBR-3P bomb release", objects = ["ESBR-3P bomb release box"], x_mid = [0.394, 0.040], y_mid = [2.340, 0.040], z_mid = [0.485, 0.030], source = "TO" },
+  { name = "Starboard RSI-4 radio control", objects = ["RSI-4 radio control box"], x_mid = [0.394, 0.040], y_mid = [1.940, 0.040], z_mid = [0.485, 0.030], source = "TO" },
+  { name = "Pilot armoured seat pan", objects = ["Pilot seat pan"], x_mid = [0.000, 0.025], y_mid = [1.860, 0.045], z_mid = [0.370, 0.035], source = "TO" },
+  { name = "Pilot armoured headrest", objects = ["Pilot seat headrest"], x_mid = [0.000, 0.025], y_mid = [1.726, 0.045], z_mid = [0.882, 0.035], source = "TO" },
+]

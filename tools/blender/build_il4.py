@@ -607,14 +607,15 @@ def build_stepped_canopy_and_spine(
     hood_frame = bpy.data.objects.new("CanopyHoodFrame", me_hf)
     col.objects.link(hood_frame)
 
-    # 5. Streamlined aft dorsal spine fairing (`DorsalSpineFairing`, Y = -2.95..+0.16, painted airframe!)
+    # 5. Streamlined aft dorsal spine fairing (`DorsalSpineFairing`, Y = -1.95..+0.16, painted airframe!)
+    # Spec 0140: drops cleanly behind the pilot canopy to the low flat dorsal spine ahead of UTK-1 (Ily-4.jpg, FM 30-30, GVG).
     spine_stations = (
-        (+0.16, 0.48, 0.34, 1.04, 1.50),
-        (-0.35, 0.46, 0.32, 1.05, 1.48),
-        (-1.05, 0.42, 0.28, 1.06, 1.42),
-        (-1.85, 0.36, 0.22, 1.08, 1.33),
-        (-2.55, 0.26, 0.14, 1.12, 1.24),
-        (-3.00, 0.12, 0.06, 1.15, 1.19),
+        (+0.16, 0.48, 0.34, 1.04, 1.49),
+        (-0.20, 0.45, 0.31, 1.04, 1.44),
+        (-0.65, 0.40, 0.25, 1.04, 1.34),
+        (-1.15, 0.33, 0.18, 1.04, 1.21),
+        (-1.60, 0.22, 0.10, 1.04, 1.13),
+        (-1.95, 0.10, 0.04, 1.04, 1.09),
     )
     spine_rings = []
     for yy, hw0, hw1, z0, z1 in spine_stations:
@@ -1139,18 +1140,18 @@ def build_armament_turret_and_hardware(
         p0 = (0.42 * math.cos(a0), tur_c.y + 0.44 * math.sin(a0), tur_c.z)
         p1 = (0.42 * math.cos(a1), tur_c.y + 0.44 * math.sin(a1), tur_c.z)
         _cyl_bm(bm_gun, p0, p1, 0.024, 0.024, segs=6)
-    # UTK-1 turret internal frame arches
+    # UTK-1 turret internal frame arches (radius 0.335 m cleanly inside 1.509 m glass dome)
     for a_deg in (-55.0, 55.0):
         ar = math.radians(a_deg)
         pts = [
-            (0.41 * math.cos(ar) * math.cos(t), tur_c.y + 0.43 * math.sin(ar) * math.cos(t), tur_c.z + 0.36 * math.sin(t))
+            (0.40 * math.cos(ar) * math.cos(t), tur_c.y + 0.42 * math.sin(ar) * math.cos(t), tur_c.z + 0.335 * math.sin(t))
             for t in (0.0, 0.35, 0.70, 1.05, 1.40)
         ]
         for i in range(len(pts) - 1):
             _cyl_bm(bm_gun, pts[i], pts[i + 1], 0.012, 0.012, segs=6)
-    # 12.7 mm Berezin UBT receiver & barrel pointing aft-up (+26 deg) cleanly clearing tall fin!
-    el = math.radians(26.0)
-    b_start = Vector((0.0, -3.62, 1.26))
+    # 12.7 mm Berezin UBT receiver & barrel stowed cleanly aft (+10 deg, within UTK-1 dome height per Ily-4.jpg & FM 30-30)
+    el = math.radians(10.0)
+    b_start = Vector((0.0, -3.62, 1.24))
     b_dir = Vector((0.0, -math.cos(el), math.sin(el)))
     _cyl_bm(bm_gun, tuple(b_start), tuple(b_start + b_dir * 0.84), 0.022, 0.015, segs=10)
     _cyl_bm(bm_gun, tuple(b_start + b_dir * 0.82), tuple(b_start + b_dir * 0.88), 0.015, 0.021, segs=10)
@@ -1204,10 +1205,10 @@ def build_armament_turret_and_hardware(
 
     # 5. Dorsal radio antenna mast (cleanly behind canopy on dorsal spine at Y = -0.75!) + aerial wire to fin tip + pitot tube
     bm_hw = bmesh.new()
-    # Streamlined tapered mast rising from dorsal spine Y = -0.75, Z = 1.44 -> 2.18 (100% clear of windscreen!)
-    _cyl_bm(bm_hw, (0.0, -0.75, 1.42), (0.0, -0.84, 2.18), 0.022, 0.011, segs=8)
-    # Fine aerial wire from mast tip back to vertical fin tip (0, -8.35, 3.04)
-    _cyl_bm(bm_hw, (0.0, -0.84, 2.16), (0.0, -8.35, 3.04), 0.0045, 0.0045, segs=6)
+    # Streamlined tapered mast rising from lowered dorsal spine Y = -0.75, Z = 1.22 -> 2.18 (100% clear of windscreen!)
+    _cyl_bm(bm_hw, (0.0, -0.75, 1.22), (0.0, -0.84, 2.18), 0.022, 0.011, segs=8)
+    # Fine aerial wire from mast tip back to vertical fin tip (0, -8.35, 3.01)
+    _cyl_bm(bm_hw, (0.0, -0.84, 2.16), (0.0, -8.35, 3.01), 0.0045, 0.0045, segs=6)
     # Starboard wingtip pitot probe (follows un-swept outer wing LE at X=+7.80 -> Y=+0.95)
     _cyl_bm(bm_hw, (+7.80, +0.93, +0.08), (+7.80, +1.53, +0.08), 0.010, 0.006, segs=6)
     bmesh.ops.recalc_face_normals(bm_hw, faces=bm_hw.faces)
@@ -1272,21 +1273,26 @@ def _interp_pts(pts: list[tuple[float, float]], q: float) -> float:
 
 
 def reshape_il4_nose(fuse: bpy.types.Object) -> None:
-    """Fix Spec 0138 P1 'nose too deep': lift the forward lower chin smoothly ahead of
-    Y = +1.80 m and slim the forward nose width while keeping Y <= +1.80 m (pilot cockpit
-    aperture, windscreen sill, bomb bay, and rear fuselage) 100% untouched (0.000 mm delta).
+    """Fix Spec 0138 P1 'nose too deep' and Spec 0140 bloated aft dorsal spine:
+    - Lift forward lower chin smoothly ahead of Y = +1.80 m and slim nose width.
+    - Lower raw upper dorsal spine smoothly by -0.048 m in Y in [-5.60, -1.50] (Z > 0.70 m)
+      to match Ily-4.jpg, FM 30-30 p.459, and GVG/PD while leaving cockpit (Y >= +0.16) untouched.
     """
     for v in fuse.data.vertices:
         y = v.co.y
-        if y <= 1.80:
-            continue
-        t_y = _sstep(1.80, 3.10, y)
-        t_tip = _sstep(5.16, 4.55, y)
-        if v.co.z < 0.42:
-            w_z = _sstep(0.42, -0.45, v.co.z)
-            v.co.z += 0.135 * t_y * (0.28 + 0.72 * t_tip) * w_z
-        w_x = _sstep(1.85, 3.25, y)
-        v.co.x *= 1.0 - 0.13 * w_x
+        if y > 1.80:
+            t_y = _sstep(1.80, 3.10, y)
+            t_tip = _sstep(5.16, 4.55, y)
+            if v.co.z < 0.42:
+                w_z = _sstep(0.42, -0.45, v.co.z)
+                v.co.z += 0.135 * t_y * (0.28 + 0.72 * t_tip) * w_z
+            w_x = _sstep(1.85, 3.25, y)
+            v.co.x *= 1.0 - 0.13 * w_x
+        elif -6.00 < y < -1.10 and v.co.z > 0.72:
+            w_yf = _sstep(-1.10, -1.95, y)
+            w_ya = _sstep(-6.00, -5.00, y)
+            w_z = _sstep(0.72, 1.05, v.co.z)
+            v.co.z -= 0.048 * w_yf * w_ya * w_z
     fuse.data.update()
 
 
@@ -1362,9 +1368,9 @@ def build_il4_fin_and_rudder(
       - Gap under rudder: rudder bottom follows the sloping FuselageRear tail cone top
         (Z = 0.668 at Y = -8.45 down to Z = 0.408 at Y = -9.56, 12 mm uniform clearance).
     """
-    z_top = 3.068
+    z_top = 3.040
     z_dome = 2.520
-    y_apex = -8.425
+    y_apex = -8.430
 
     # Smooth LE profile from buried fuselage root (z=0.50) to dome shoulder (z=2.52)
     le_pts = [
@@ -1373,19 +1379,20 @@ def build_il4_fin_and_rudder(
         (1.10, -6.380),
         (1.38, -6.620),
         (1.70, -6.880),
-        (2.05, -7.160),
-        (2.35, -7.410),
-        (2.52, -7.560),
+        (2.05, -7.200),
+        (2.35, -7.500),
+        (2.52, -7.680),
     ]
-    # Smooth TE profile from tail-cone base (z=0.38) to dome shoulder (z=2.52)
+    # Smooth broad-chord TE profile from tail-cone base (z=0.38) to dome shoulder (z=2.52)
+    # Spec 0140: widened aft (+12..16 cm) to match Ily-4.jpg, FM 30-30 p.459, and GVG/PD silhouette.
     te_pts = [
-        (0.38, -9.590),
-        (0.75, -9.490),
-        (1.15, -9.380),
-        (1.60, -9.260),
-        (2.05, -9.135),
-        (2.35, -9.035),
-        (2.52, -8.970),
+        (0.38, -9.660),
+        (0.75, -9.595),
+        (1.15, -9.515),
+        (1.60, -9.415),
+        (2.05, -9.300),
+        (2.35, -9.200),
+        (2.52, -9.125),
     ]
     y_le_sh = _interp_pts(le_pts, z_dome)  # -7.610
     y_te_sh = _interp_pts(te_pts, z_dome)  # -8.960

@@ -47,3 +47,63 @@ require_extended_heads = true
 [bar_ends]
 gate = true
 bars = ["Inner *"]
+
+# Measured cockpit stations of the Tupolev Tu-2S (1944-45 VVS, 2x Shvetsov ASh-82FN) in the frame
+# of the model (x right, y forward, z up, metres; spec 0139).
+# Sources (measured only; reference-photos/ is never committed):
+#   TC   Wikimedia Commons File:Tupolev Tu-2 Cockpit.jpg (CC BY 2.0, 2448x3264 straight-on pilot
+#        station museum photograph; calibrated from standard 80 mm US-750/AGP-2/VR-30/VD-12/GPK-48/P-1
+#        and 60 mm engine gauge bezels): confirms PBP-1 reflector sight centered directly above the
+#        2x3 shock-mounted blind-flying 6-pack (x = 0.000), center floor-mounted twin-horn U-yoke,
+#        starboard 2x4 vertical twin ASh-82FN engine gauge matrix flanked by starboard systems gauges,
+#        port auxiliary/undercarriage section, and port twin-engine throttle/prop/mixture console.
+#   TO   NKAP / Tupolev OKB "Самолет Ту-2: Техническое описание" (1944, Public Domain) & FM 30-30 p.457.
+[layout]
+item = [
+  { name = "pilot's eye", eye = true, x_mid = [0.000, 0.020], y_mid = [2.240, 0.035], z_mid = [0.855, 0.025], source = "TC, TO" },
+  # Centered shock-mounted VVS primary blind-flying 6-pack directly beneath PBP-1 (TC)
+  { name = "Airspeed dial (US-750)", objects = ["Airspeed dial"], x_mid = [-0.082, 0.020], y_mid = [2.750, 0.025], z_mid = [0.626, 0.018], source = "TC, TO" },
+  { name = "Horizon dial (AGP-2)", objects = ["Horizon dial"], x_mid = [0.000, 0.020], y_mid = [2.751, 0.025], z_mid = [0.627, 0.018], source = "TC, TO" },
+  { name = "Climb dial (VR-30)", objects = ["Climb dial"], x_mid = [0.082, 0.020], y_mid = [2.750, 0.025], z_mid = [0.626, 0.018], source = "TC, TO" },
+  { name = "Altitude dial (VD-12)", objects = ["Altitude dial"], x_mid = [-0.082, 0.020], y_mid = [2.730, 0.025], z_mid = [0.542, 0.018], source = "TC, TO" },
+  { name = "Direction dial (GPK-48)", objects = ["Direction dial"], x_mid = [0.000, 0.020], y_mid = [2.730, 0.025], z_mid = [0.542, 0.018], source = "TC, TO" },
+  { name = "TurnBank dial (P-1)", objects = ["TurnBank dial"], x_mid = [0.082, 0.020], y_mid = [2.730, 0.025], z_mid = [0.542, 0.018], source = "TC, TO" },
+  # Starboard 2x4 vertical twin Shvetsov ASh-82FN engine matrix (TC)
+  { name = "Twin ASh-82FN tachometers (TE-45)", objects = ["RpmLeft dial", "RpmRight dial"], x_mid = [0.200, 0.022], y_mid = [2.764, 0.025], z_mid = [0.629, 0.018], source = "TC, TO" },
+  { name = "Twin ASh-82FN manifold pressure (MV-12)", objects = ["BoostLeft dial", "BoostRight dial"], x_mid = [0.200, 0.022], y_mid = [2.748, 0.025], z_mid = [0.565, 0.018], source = "TC, TO" },
+  { name = "Twin ASh-82FN engine thermal gauges", objects = ["CoolantLeft dial", "CoolantRight dial"], x_mid = [0.200, 0.022], y_mid = [2.732, 0.025], z_mid = [0.501, 0.018], source = "TC, TO" },
+  { name = "Twin ASh-82FN oil temp (TM-1)", objects = ["OilTempLeft dial", "OilTempRight dial"], x_mid = [0.200, 0.022], y_mid = [2.716, 0.025], z_mid = [0.437, 0.018], source = "TC, TO" },
+  # Far-starboard systems column (oil pressure, fuel, 24V bus, oxygen) (TC)
+  { name = "Twin oil pressure gauges (EM-12)", objects = ["OilPressLeft dial", "OilPressRight dial"], x_mid = [0.296, 0.022], y_mid = [2.755, 0.025], z_mid = [0.593, 0.020], source = "TC, TO" },
+  { name = "Fuel gauge (BE-25)", objects = ["FuelMain dial"], x_mid = [0.296, 0.020], y_mid = [2.732, 0.025], z_mid = [0.503, 0.018], source = "TC, TO" },
+  { name = "24V bus voltmeter (VA-240)", objects = ["VoltsAmps dial"], x_mid = [0.296, 0.020], y_mid = [2.717, 0.025], z_mid = [0.443, 0.018], source = "TC, TO" },
+  { name = "KP-12 oxygen pressure dial", objects = ["Oxygen dial"], x_mid = [0.296, 0.020], y_mid = [2.702, 0.025], z_mid = [0.383, 0.018], source = "TC, TO" },
+  # Port auxiliary section: clock, bomb-bay, flaps, brake air, suction & undercarriage lamps (TC)
+  { name = "AChS-1 aviation clock", objects = ["Clock dial"], x_mid = [-0.194, 0.020], y_mid = [2.763, 0.025], z_mid = [0.627, 0.018], source = "TC, TO" },
+  { name = "Bomb-bay doors indicator", objects = ["BombBayInd dial"], x_mid = [-0.194, 0.020], y_mid = [2.747, 0.025], z_mid = [0.561, 0.018], source = "TC, TO" },
+  { name = "Flaps indicator", objects = ["FlapInd dial"], x_mid = [-0.194, 0.020], y_mid = [2.730, 0.025], z_mid = [0.495, 0.018], source = "TC, TO" },
+  { name = "Pneumatic brake pressure", objects = ["BrakePress dial"], x_mid = [-0.278, 0.020], y_mid = [2.762, 0.025], z_mid = [0.623, 0.018], source = "TC, TO" },
+  { name = "Vacuum suction gauge", objects = ["Suction dial"], x_mid = [-0.278, 0.020], y_mid = [2.746, 0.025], z_mid = [0.559, 0.018], source = "TC, TO" },
+  { name = "Undercarriage indicator box", objects = ["Undercarriage indicator box"], x_mid = [-0.236, 0.025], y_mid = [2.713, 0.025], z_mid = [0.427, 0.020], source = "TC, TO" },
+  # Lower centered 3-axis trim pod & starboard magneto plate
+  { name = "3-axis trim indicator pod", objects = ["PitchTrim dial", "RollTrim dial", "YawTrim dial"], x_mid = [0.000, 0.025], y_mid = [2.710, 0.025], z_mid = [0.420, 0.020], source = "TC, TO" },
+  { name = "Twin ASh-82FN magneto switch plate", objects = ["Magneto switch plate"], x_mid = [0.200, 0.025], y_mid = [2.701, 0.025], z_mid = [0.371, 0.020], source = "TO" },
+  # Centered PBP-1 reflector sight, anti-glare coaming & raked armoured windscreen
+  { name = "PBP-1 reflector combiner glass", objects = ["ReflectorPane"], x_mid = [0.000, 0.015], y_mid = [2.785, 0.030], z_mid = [0.855, 0.020], source = "TC, TO" },
+  { name = "PBP-1 sight optical housing", objects = ["PBP1 sight body housing"], x_mid = [0.000, 0.020], y_mid = [2.801, 0.030], z_mid = [0.756, 0.025], source = "TC, TO" },
+  { name = "Forward anti-glare coaming", objects = ["Forward anti-glare coaming"], x_mid = [0.000, 0.025], y_mid = [2.918, 0.035], z_max = [0.709, 0.025], source = "TC, TO" },
+  { name = "Armoured front windscreen pane", objects = ["ArmourPane"], y_min = [2.595, 0.035], y_max = [3.136, 0.035], z_max = [1.042, 0.025], source = "TC, TO" },
+  # Primary flight controls, port ASh-82FN quadrant & trim/gear/flap levers
+  { name = "Tu-2S twin-horn U-yoke", objects = ["Spectacle wheel rim"], x_mid = [0.000, 0.025], y_mid = [2.360, 0.040], z_mid = [0.408, 0.035], source = "TC, TO" },
+  { name = "VVS cast-alloy rudder pedals", objects = ["Rudder pedal plate L", "Rudder pedal plate R"], x_mid = [0.000, 0.025], y_mid = [2.827, 0.045], z_mid = [0.185, 0.035], source = "TC, TO" },
+  { name = "Port ASh-82FN quadrant housing", objects = ["Port quadrant pedestal housing"], x_mid = [-0.355, 0.040], y_mid = [2.410, 0.040], z_mid = [0.310, 0.030], source = "TC, TO" },
+  { name = "Twin throttle lever grips", objects = ["Throttle cylindrical grip 1", "Throttle cylindrical grip 2"], x_mid = [-0.378, 0.040], y_mid = [2.444, 0.040], z_mid = [0.468, 0.030], source = "TC, TO" },
+  { name = "Port elevator trim wheel", objects = ["Elevator trim wheel"], x_mid = [-0.287, 0.040], y_mid = [2.300, 0.040], z_mid = [0.295, 0.035], source = "TO" },
+  { name = "Port rudder trim wheel", objects = ["Rudder trim wheel"], x_mid = [-0.345, 0.040], y_mid = [2.230, 0.040], z_mid = [0.376, 0.030], source = "TO" },
+  { name = "Gear & flap selector knobs", objects = ["GearLever knob", "FlapLever knob"], y_mid = [2.325, 0.040], z_mid = [0.444, 0.030], source = "TC, TO" },
+  # Starboard ESBR-3P bomb release, RSI-4 radio, KP-12 oxygen & armoured pilot seat
+  { name = "Starboard ESBR-3P bomb release", objects = ["ESBR-3P bomb release box"], x_mid = [0.392, 0.040], y_mid = [2.500, 0.040], z_mid = [0.295, 0.030], source = "TO" },
+  { name = "Starboard RSI-4 radio control", objects = ["RSI-4 radio control box"], x_mid = [0.392, 0.040], y_mid = [2.100, 0.040], z_mid = [0.295, 0.030], source = "TO" },
+  { name = "Pilot armoured seat pan", objects = ["Pilot seat pan"], x_mid = [0.000, 0.025], y_mid = [2.020, 0.045], z_mid = [0.180, 0.035], source = "TC, TO" },
+  { name = "Pilot armoured headrest", objects = ["Pilot seat headrest"], x_mid = [0.000, 0.025], y_mid = [1.886, 0.045], z_mid = [0.692, 0.035], source = "TC, TO" },
+]
