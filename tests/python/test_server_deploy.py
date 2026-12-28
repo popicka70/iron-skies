@@ -582,17 +582,20 @@ class SetupScriptTests(unittest.TestCase):
         journald = self._run_setup_fn("render_journald_cap")
         self.assertIn("SystemMaxUse=200M", journald.stdout)
 
-        # Verify daily backup script creates archives and prunes beyond 7 files.
+        # Verify daily backup script succeeds on first run (missing optional files, empty old_backups)
+        # and creates archives while pruning beyond 7 files.
         data_dir = self.work / "data"
         (data_dir / "logs").mkdir(parents=True)
         (data_dir / "oidc-access.json").write_text("{}", encoding="utf-8")
-        (data_dir / "logs" / "active-autobans.json").write_text('{"bans":[]}', encoding="utf-8")
         backup_script = self.work / "backup.sh"
         res_bk = self._run_setup_fn(f'render_daily_backup_script "{data_dir}"')
         self.assertEqual(res_bk.returncode, 0, res_bk.stderr)
         backup_script.write_text(res_bk.stdout, encoding="utf-8")
         backup_script.chmod(0o755)
-        (data_dir / "backups").mkdir(parents=True, exist_ok=True)
+        first_bk = subprocess.run([str(backup_script)], capture_output=True, text=True, check=False)
+        self.assertEqual(first_bk.returncode, 0, first_bk.stderr)
+        self.assertEqual(len(list((data_dir / "backups").glob("state-*.tar.gz"))), 1)
+        (data_dir / "logs" / "active-autobans.json").write_text('{"bans":[]}', encoding="utf-8")
         for i in range(9):
             old = data_dir / "backups" / f"state-2026120{i}-000000.tar.gz"
             old.write_bytes(b"old")
@@ -812,17 +815,20 @@ class SetupScriptTests(unittest.TestCase):
         journald = self._run_setup_fn("render_journald_cap")
         self.assertIn("SystemMaxUse=200M", journald.stdout)
 
-        # Verify daily backup script creates archives and prunes beyond 7 files.
+        # Verify daily backup script succeeds on first run (missing optional files, empty old_backups)
+        # and creates archives while pruning beyond 7 files.
         data_dir = self.work / "data"
         (data_dir / "logs").mkdir(parents=True)
         (data_dir / "oidc-access.json").write_text("{}", encoding="utf-8")
-        (data_dir / "logs" / "active-autobans.json").write_text('{"bans":[]}', encoding="utf-8")
         backup_script = self.work / "backup.sh"
         res_bk = self._run_setup_fn(f'render_daily_backup_script "{data_dir}"')
         self.assertEqual(res_bk.returncode, 0, res_bk.stderr)
         backup_script.write_text(res_bk.stdout, encoding="utf-8")
         backup_script.chmod(0o755)
-        (data_dir / "backups").mkdir(parents=True, exist_ok=True)
+        first_bk = subprocess.run([str(backup_script)], capture_output=True, text=True, check=False)
+        self.assertEqual(first_bk.returncode, 0, first_bk.stderr)
+        self.assertEqual(len(list((data_dir / "backups").glob("state-*.tar.gz"))), 1)
+        (data_dir / "logs" / "active-autobans.json").write_text('{"bans":[]}', encoding="utf-8")
         for i in range(9):
             old = data_dir / "backups" / f"state-2026120{i}-000000.tar.gz"
             old.write_bytes(b"old")

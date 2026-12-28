@@ -343,7 +343,9 @@ archive="\${backup_dir}/state-\${stamp}.tar.gz"
 
 files=()
 for rel in oidc-access.json campaign.db campaign.db.wal pilot-logbook.db pilot-logbook.db.wal logs/active-autobans.json; do
-  [ -f "\${data_dir}/\${rel}" ] && files+=("\$rel")
+  if [ -f "\${data_dir}/\${rel}" ]; then
+    files+=("\$rel")
+  fi
 done
 if [ "\${#files[@]}" -gt 0 ]; then
   (umask 077; tar -czf "\$archive" -C "\$data_dir" "\${files[@]}")
@@ -354,7 +356,9 @@ fi
 # Retain only the 7 newest state backups.
 mapfile -t old_backups < <(ls -1t "\${backup_dir}"/state-*.tar.gz 2>/dev/null | tail -n +8 || true)
 for f in "\${old_backups[@]:-}"; do
-  [ -n "\$f" ] && rm -f "\$f"
+  if [ -n "\$f" ]; then
+    rm -f "\$f"
+  fi
 done
 BACKUP
 }
