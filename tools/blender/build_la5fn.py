@@ -115,6 +115,8 @@ from la5fn_refine import (  # noqa: E402,F401  (canopy names are re-exported to 
     folding_gear,
     interp_canopy,
     preview,
+    reshape_fin,
+    reshape_skirt_verts,
     rudder_nose,
     seat_fin,
     smooth_skin,
@@ -473,19 +475,7 @@ def build_and_slice_fuselage(
     ):
         if nm in extracted:
             sh = extracted[nm]
-            verts_use = sh["verts"]
-            if nm == "Line_G12-FACES.001":
-                # Stretch forward lip cleanly to Y = +2.29 (flush with cowling front ring, iconic La-5FN!)
-                y_min_sc = min(v.y for v in verts_use)
-                y_max_sc = max(v.y for v in verts_use)
-                verts_use = [
-                    Vector((
-                        v.x,
-                        y_min_sc + (v.y - y_min_sc) * ((2.290 - y_min_sc) / max(0.1, y_max_sc - y_min_sc)),
-                        v.z,
-                    ))
-                    for v in verts_use
-                ]
+            verts_use = reshape_skirt_verts(nm, sh["verts"])
             skirt_parts.append(build_mesh_obj(
                 tag_nm, verts_use, sh["faces"], exterior, mats["airframe"],
                 subsurf_levels=1 if nm.startswith("Line_") else 0,
@@ -519,6 +509,7 @@ def build_fin_and_rudder(
     fin_full = build_mesh_obj(
         "FinFullTmp", src["verts"], src["faces"], exterior, mats["airframe"], split_angle_deg=180.0,
     )
+    reshape_fin(fin_full, hinge_y)
     seat_fin(fin_full, surface)
     smooth_skin(fin_full)
 
@@ -653,11 +644,11 @@ def build_engine_and_cowl_details(
                     ))
 
     # 3. Recessed Dark Throat cleanly tucked inside Dorsal Supercharger Scoop (`Line_G12`) & Chin Oil Cooler (`Line__II07`)
-    hw_parts.append(box("DorsalScoopThroat", (0.0, 2.10, 0.583), (0.22, 0.05, 0.078), exterior, mats["exhaust_bore"]))
-    hw_parts.append(box("DorsalScoopSplitter", (0.0, 2.15, 0.575), (0.010, 0.05, 0.066), exterior, mats["metal_strut"]))
-    hw_parts.append(box("ChinOilCoolerCore", (0.0, 1.30, -0.710), (0.36, 0.05, 0.165), exterior, mats["exhaust_bore"]))
-    for zv in (-0.67, -0.71, -0.75):
-        hw_parts.append(box(f"OilCoolerVane_{zv:.2f}", (0.0, 1.33, zv), (0.34, 0.07, 0.008), exterior, mats["metal_strut"]))
+    hw_parts.append(box("DorsalScoopThroat", (0.0, 2.10, 0.563), (0.22, 0.05, 0.074), exterior, mats["exhaust_bore"]))
+    hw_parts.append(box("DorsalScoopSplitter", (0.0, 2.15, 0.555), (0.010, 0.05, 0.062), exterior, mats["metal_strut"]))
+    hw_parts.append(box("ChinOilCoolerCore", (0.0, 1.72, -0.680), (0.36, 0.05, 0.115), exterior, mats["exhaust_bore"]))
+    for zv in (-0.65, -0.68, -0.71):
+        hw_parts.append(box(f"OilCoolerVane_{zv:.2f}", (0.0, 1.75, zv), (0.34, 0.07, 0.008), exterior, mats["metal_strut"]))
 
     return hw_parts
 
@@ -1313,8 +1304,8 @@ def main() -> None:
     # Dorsal radio mast on the spine right behind the glazing, top at 1.54 m (drawings 1.50 and 1.57),
     # fin aerial post, twin wires + insulators, and starboard wing pitot (`Line03`)
     extra_hw.append(cylinder_between("RadioMast", (0.0, -2.40, SPINE_Z - 0.03), (0.0, -2.22, 1.54), 0.013, exterior, mats["frame_amt11"], vertices=10))
-    extra_hw.append(cylinder_between("FinAerialPost", (0.0, -4.82, 1.38), (0.0, -4.84, 1.62), 0.010, exterior, mats["frame_amt11"], vertices=8))
-    extra_hw.append(cylinder_between("AerialWireTop", (0.0, -2.22, 1.53), (0.0, -4.84, 1.60), 0.003, exterior, mats["dark"], vertices=6))
+    extra_hw.append(cylinder_between("FinAerialPost", (0.0, -4.87, 1.33), (0.0, -4.89, 1.57), 0.010, exterior, mats["frame_amt11"], vertices=8))
+    extra_hw.append(cylinder_between("AerialWireTop", (0.0, -2.22, 1.53), (0.0, -4.89, 1.55), 0.003, exterior, mats["dark"], vertices=6))
     extra_hw.append(cylinder_between("AerialLeadIn", (0.0, -2.42, 1.535), (0.0, -2.55, SPINE_Z - 0.02), 0.0025, exterior, mats["dark"], vertices=6))
     for nm, mkey in (
         ("Line03-FACES.001", "chrome"),

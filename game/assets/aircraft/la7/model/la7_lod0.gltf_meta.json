@@ -10,17 +10,17 @@
     "max": [
       4.9,
       2.7909,
-      1.52
+      1.5453
     ],
     "size": [
       9.8,
       8.7049,
-      3.36
+      3.3853
     ]
   },
   "expected_span_m": 9.8,
   "expected_length_m": 8.67,
-  "triangles": 61176,
+  "triangles": 60677,
   "objects": 98,
   "meshes": 77,
   "materials": [
@@ -53,7 +53,8 @@
     "tail_lens",
     "tyre",
     "wheel_well",
-    "wheel_well_rib"
+    "wheel_well_rib",
+    "white_trim"
   ],
   "images": [
     "la7_camo_ao-la7_camo_orm",

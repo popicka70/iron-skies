@@ -26,7 +26,7 @@ from gear_doors import (  # noqa: E402
 from refine_yak1 import drop_islands, empty_at, merge_into  # noqa: E402
 from refine_yak3 import convex_cut, place, prism, replace_mesh  # noqa: E402
 from vvs_refine import (  # noqa: E402
-    add_tube, finish, islands, make_material, new_object, obj, open_base, parse_args, world_bmesh)
+    add_loft, add_tube, finish, islands, make_material, new_object, obj, open_base, parse_args, world_bmesh)
 
 # The same numbers are in FleetExteriorKinematicsModel.ResolveGearKinematics("la7").
 FOLD = Fold(pivot=(1.530, .500, -.420), deg=83.4, yaw_aft=6.0, out=.040, up=.040, inner_deg=80.0)
@@ -164,12 +164,304 @@ def main_leg(side: str, flip) -> None:
     new_object(f"GearBraceMesh{side}", bm, "metal_strut", empty_at(f"GearBrace{side}", flip(BRACE_PIVOT), f"GearAssembly{side}"))
 
 
+def _step(a: float, b: float, v: float) -> float:
+    t = min(1.0, max(0.0, (v - a) / (b - a)))
+    return t * t * (3.0 - 2.0 * t)
+
+
+def _interp_curve(pts: list[tuple[float, float]], x: float) -> float:
+    if x <= pts[0][0]:
+        return pts[0][1]
+    if x >= pts[-1][0]:
+        return pts[-1][1]
+    for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
+        if x0 <= x <= x1:
+            t = (x - x0) / max(1e-9, x1 - x0)
+            return y0 + (y1 - y0) * t
+    return pts[-1][1]
+
+
+def _belly_lift(y: float, z: float) -> float:
+    """Smooth belly lift matching PD FM 30-30 & Monino 27 white (zero at cockpit/wing/tailplane)."""
+    pts = [(-6.00, 0.074), (-5.10, 0.074), (-4.05, 0.065), (-3.55, 0.044), (-3.05, 0.040),
+           (-2.60, 0.045), (-2.00, 0.034), (-0.85, 0.034), (-0.28, 0.000), (3.00, 0.000)]
+    return _interp_curve(pts, y) * _step(0.22, -0.04, z)
+
+
+def reshape_belly_and_cooler() -> None:
+    """Lift overly deep ventral mid-belly oil cooler (-0.80 -> -0.705 m) and drooping rear belly."""
+    z_top = -0.575
+    z_scale = (-0.705 - z_top) / (-0.802 - z_top)
+    # 1. Ventral oil cooler housing + exit flap islands in ExteriorStatic
+    with world_bmesh(obj("ExteriorStatic")) as bm:
+        for comp in islands(bm):
+            vs = {v for f in comp for v in f.verts}
+            ys = [v.co.y for v in vs]
+            zs = [v.co.z for v in vs]
+            xs = [abs(v.co.x) for v in vs]
+            if min(ys) > -2.35 and max(ys) < -1.15 and max(xs) < 0.28 and min(zs) < -0.60:
+                for v in vs:
+                    if v.co.z < z_top:
+                        v.co.z = z_top + (v.co.z - z_top) * z_scale
+    # 2. Oil cooler honeycomb core & vanes in ExteriorHardware
+    with world_bmesh(obj("ExteriorHardware")) as bm:
+        for comp in islands(bm):
+            vs = {v for f in comp for v in f.verts}
+            ys = [v.co.y for v in vs]
+            zs = [v.co.z for v in vs]
+            xs = [abs(v.co.x) for v in vs]
+            if min(ys) > -1.42 and max(ys) < -1.18 and max(xs) < 0.22 and min(zs) < -0.64:
+                for v in vs:
+                    if v.co.z < z_top:
+                        v.co.z = z_top + (v.co.z - z_top) * z_scale
+    # 3. Continuous rear belly lift across FuselageCenter, FuselageRear, and lower Fin keel
+    for name in ("FuselageCenter", "FuselageRear", "Fin"):
+        with world_bmesh(obj(name)) as bm:
+            for v in bm.verts:
+                v.co.z += _belly_lift(v.co.y, v.co.z)
+
+
+def rebuild_tail_and_aerial() -> None:
+    """FM 30-30 / Monino 27 white tail & ROADMAP L253 fixes:
+    1. Sculpt Fin LE back onto FM 30-30 / Monino curve and cap Fin top at z=1.338 for horn balance.
+    2. Build continuous watertight Rudder with top aerodynamic horn balance (z=1.344..1.500) AND
+       lower rudder below tailplane (z=0.008..0.42), removing static aft Fin/FuselageRear/tailplane
+       root overlap to eliminate the dark slit under the tailplane.
+    3. Move Fin aerial post to upper fixed fin shoulder ahead of horn in white_trim + reconnect wire.
+    """
+    hinge_y = -5.093
+    fin_cut_y = -5.086
+    fin_top_z = 1.338
+    horn_bot_z = 1.344  # 6 mm crisp clearance slit (< 10 mm SLIT in check_fin_tip.py)
+
+    # Target Fin LE curve (z -> y) from FM 30-30 & Monino 27 white
+    fin_le_target = [
+        (0.71, -4.18), (0.74, -4.25), (0.82, -4.38), (0.92, -4.50),
+        (1.05, -4.64), (1.155, -4.75), (1.25, -4.85), (1.338, -4.938), (1.42, -5.01),
+    ]
+
+    # 1. Reshape Fin LE, bisect sternpost at y=fin_cut_y and top at z=fin_top_z, and sample sternpost width
+    fin_widths: list[tuple[float, float]] = []
+    with world_bmesh(obj("Fin")) as bm:
+        tag = bm.verts.layers.float.get("part_tag") or bm.verts.layers.float.new("part_tag")
+        # Measure current Fin LE profile before warping
+        z_bins: dict[int, float] = {}
+        for v in bm.verts:
+            if v.co.z > 0.70 and v.co.y > fin_cut_y:
+                b = int(round(v.co.z * 25))
+                z_bins[b] = max(z_bins.get(b, -6.0), v.co.y)
+        old_le = sorted((b / 25.0, y) for b, y in z_bins.items())
+        for v in bm.verts:
+            if v.co.z > 0.58 and v.co.y > fin_cut_y:
+                wz = _step(0.58, 0.92, v.co.z)
+                y_old = max(fin_cut_y + 0.05, _interp_curve(old_le, max(0.71, v.co.z)))
+                y_new = _interp_curve(fin_le_target, max(0.71, v.co.z))
+                u = min(1.0, max(0.0, (v.co.y - fin_cut_y) / (y_old - fin_cut_y)))
+                v.co.y = v.co.y + wz * (fin_cut_y + u * (y_new - fin_cut_y) - v.co.y)
+        # Gentle Y-relaxation on interior fin-fillet transition verts to eliminate donor facet crease
+        for _ in range(3):
+            upd = {}
+            for v in bm.verts:
+                if 0.62 < v.co.z < 1.05 and v.co.y > fin_cut_y + 0.04 and not v.is_boundary:
+                    nbrs = [e.other_vert(v).co.y for e in v.link_edges]
+                    if nbrs:
+                        upd[v] = 0.65 * v.co.y + 0.35 * (sum(nbrs) / len(nbrs))
+            for v, ny in upd.items():
+                v.co.y = ny
+        # Bisect off everything aft of sternpost (including old static lower sternpost!)
+        bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:],
+                               plane_co=(0, fin_cut_y, 0), plane_no=(0, 1, 0), clear_inner=True)
+        # Bisect off fin top above fin_top_z to clear rudder horn balance
+        bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:],
+                               plane_co=(0, 0, fin_top_z), plane_no=(0, 0, -1), clear_inner=True)
+        # Sample exact sternpost half-widths along y = fin_cut_y
+        w_bins: dict[int, float] = {}
+        for v in bm.verts:
+            if abs(v.co.y - fin_cut_y) < 0.012:
+                b = int(round(v.co.z * 25))
+                w_bins[b] = max(w_bins.get(b, 0.0), abs(v.co.x))
+        fin_widths = sorted((b / 25.0, w) for b, w in w_bins.items() if w > 0.005)
+        # Cap sternpost and horizontal top boundary loops watertight
+        stern_edges = [e for e in bm.edges if e.is_boundary
+                       and abs(e.verts[0].co.y - fin_cut_y) < 0.004 and abs(e.verts[1].co.y - fin_cut_y) < 0.004]
+        if len(stern_edges) >= 3:
+            bmesh.ops.contextual_create(bm, geom=stern_edges)
+        top_edges = [e for e in bm.edges if e.is_boundary
+                     and abs(e.verts[0].co.z - fin_top_z) < 0.004 and abs(e.verts[1].co.z - fin_top_z) < 0.004]
+        if len(top_edges) >= 3:
+            bmesh.ops.contextual_create(bm, geom=top_edges)
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+        for v in bm.verts:
+            v[tag] = 7.0  # tag 7 = Fin (integer scale; bake_buffers_and_ao divides by 10)
+        for f in bm.faces:
+            f.smooth = True
+    me_f = obj("Fin").data
+    if "custom_normal" in me_f.attributes:
+        me_f.attributes.remove(me_f.attributes["custom_normal"])
+    me_f.polygons.foreach_set("use_smooth", [True] * len(me_f.polygons))
+    me_f.set_sharp_from_angle(angle=math.radians(38.0))
+
+    # 2. Trim FuselageRear behind sternpost so zero static tailcone pokes through lower rudder
+    keel_z = -0.015
+    with world_bmesh(obj("FuselageRear")) as bm:
+        tag = bm.verts.layers.float.get("part_tag") or bm.verts.layers.float.new("part_tag")
+        bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:],
+                               plane_co=(0, fin_cut_y, 0), plane_no=(0, 1, 0), clear_inner=True)
+        stern_vs = [v.co.z for v in bm.verts if abs(v.co.y - fin_cut_y) < 0.012]
+        if stern_vs:
+            keel_z = min(stern_vs)
+        cap_e = [e for e in bm.edges if e.is_boundary
+                 and abs(e.verts[0].co.y - fin_cut_y) < 0.004 and abs(e.verts[1].co.y - fin_cut_y) < 0.004]
+        if len(cap_e) >= 3:
+            bmesh.ops.contextual_create(bm, geom=cap_e)
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+        for v in bm.verts:
+            v[tag] = 0.0
+    me_fr = obj("FuselageRear").data
+    if "custom_normal" in me_fr.attributes:
+        me_fr.attributes.remove(me_fr.attributes["custom_normal"])
+    me_fr.polygons.foreach_set("use_smooth", [True] * len(me_fr.polygons))
+    me_fr.set_sharp_from_angle(angle=math.radians(38.0))
+
+    # 3. Keep ExteriorStatic tailplane center fairing intact & watertight around the continuous rudder
+    #    (no hole cut at |x|<0.08 so zero dark slit appears above or below the tailplane root!).
+    with world_bmesh(obj("ExteriorStatic")) as bm:
+        tag = bm.verts.layers.float.get("part_tag") or bm.verts.layers.float.new("part_tag")
+        for v in bm.verts:
+            if v.co.y < -4.0 and 0.30 < v.co.z < 0.50:
+                v[tag] = 5.0  # tag 5 = Tailplane
+
+    # 4. Build continuous watertight Rudder (z = keel_z..1.500: lower rudder below TP + mid + aerodynamic horn balance!)
+    # Monino / FM 30-30 trailing-edge curve (z -> y_te)
+    z0 = max(-0.025, min(0.004, keel_z))
+    te_curve = [
+        (z0, -5.175), (z0 + 0.015, -5.265), (0.030, -5.365), (0.055, -5.470), (0.080, -5.560),
+        (0.115, -5.660), (0.165, -5.750), (0.210, -5.792), (0.280, -5.838), (0.380, -5.870),
+        (0.490, -5.882), (0.600, -5.878), (0.720, -5.855), (0.840, -5.822), (0.950, -5.785),
+        (1.035, -5.750), (1.100, -5.718), (1.150, -5.690), (1.205, -5.650), (1.255, -5.605),
+        (1.300, -5.550), (1.344, -5.502), (1.390, -5.446), (1.430, -5.390),
+        (1.455, -5.350), (1.478, -5.302), (1.492, -5.255), (1.498, -5.215), (1.500, -5.180),
+    ]
+    # Horn balance leading-edge curve above z = horn_bot_z (smooth convex continuation of Fin LE!)
+    horn_le_curve = [
+        (1.344, -4.948), (1.368, -4.970), (1.392, -4.994), (1.416, -5.020), (1.438, -5.046),
+        (1.456, -5.068), (1.472, -5.092), (1.484, -5.116), (1.493, -5.140), (1.498, -5.162), (1.500, -5.180),
+    ]
+
+    def half_width(z: float) -> float:
+        # Smooth sternpost half-thickness matching Fin up to z=1.34, tapering over rounded horn dome
+        if z <= 1.344:
+            if fin_widths:
+                w = _interp_curve(fin_widths, z)
+            else:
+                w = 0.072 - 0.044 * max(0.0, (z - 0.42) / 0.92)
+            # Gentle rounded lower keel taper near z0
+            if z < z0 + 0.075:
+                w = min(w, 0.015 + 0.032 * math.sqrt(max(0.0, (z - z0) / 0.075)))
+            return max(0.014, min(0.073, w))
+        t = min(1.0, max(0.0, (z - 1.344) / (1.500 - 1.344)))
+        w0 = half_width(1.344)
+        return max(0.004, w0 * math.sqrt(max(0.0, 1.0 - 0.96 * t * t)))
+
+    def airfoil_ring(z: float, y_le: float, y_te: float, hw: float, n_side: int = 12,
+                     te_half: float = 0.0035, nose_frac: float = 0.14) -> list[tuple[float, float, float]]:
+        """Closed symmetric rudder cross-section (port LE -> TE -> stbd LE), strictly positive thickness."""
+        chord = max(0.018, y_le - y_te)
+        r_le = min(chord * 0.35, max(hw * 0.92, chord * nose_frac))
+        pts_s = []
+        for k in range(5):
+            a = 0.5 * math.pi * k / 4.0
+            y = (y_le - r_le) + r_le * math.cos(a)
+            x = hw * math.sin(a)
+            pts_s.append((x, y, z))
+        y_max_t = y_le - r_le
+        m = n_side - 4
+        for k in range(1, m + 1):
+            u = k / m
+            y = y_max_t + (y_te - y_max_t) * u
+            x = te_half + (hw - te_half) * (1.0 - u ** 1.35)
+            pts_s.append((x, y, z))
+        pts_p = [(-x, y, z) for x, y, z in reversed(pts_s[1:])]
+        return pts_s + pts_p
+
+    # Lower + main vertical rudder blade (z = z0..1.344, round hinge nose ahead of hinge_y)
+    zs_main = [z0, z0 + 0.015, 0.030, 0.055, 0.080, 0.115, 0.165, 0.210, 0.280, 0.380, 0.490,
+               0.600, 0.720, 0.840, 0.950, 1.035, 1.100, 1.150, 1.205, 1.255, 1.300, 1.344]
+    rings_main = []
+    for z in zs_main:
+        hw = half_width(z)
+        y_le = hinge_y + 0.88 * hw
+        y_te = _interp_curve(te_curve, z)
+        rings_main.append(airfoil_ring(z, y_le, y_te, hw, te_half=min(0.004, hw * 0.28)))
+
+    # Upper aerodynamic horn balance (z = 1.344..1.500, seamless convex outer contour!)
+    zs_horn = [1.344, 1.368, 1.392, 1.416, 1.438, 1.456, 1.472, 1.484, 1.493, 1.498, 1.500]
+    rings_horn = []
+    for i, z in enumerate(zs_horn):
+        hw = half_width(z)
+        y_le = _interp_curve(horn_le_curve, z)
+        y_te = _interp_curve(te_curve, z)
+        if i == len(zs_horn) - 1:
+            # Tiny rounded crest cap ring (non-zero area so normals stay valid!)
+            rings_horn.append(airfoil_ring(z, y_le + 0.006, y_te - 0.006, 0.003, te_half=0.0015, nose_frac=0.35))
+        else:
+            rings_horn.append(airfoil_ring(z, y_le, y_te, hw, te_half=min(0.0035, hw * 0.35), nose_frac=0.18))
+
+    with world_bmesh(obj("Rudder")) as bm:
+        bm.clear()
+        tag = bm.verts.layers.float.new("part_tag")
+        add_loft(bm, rings_main, closed=True, cap_start=True, cap_end=True)
+        add_loft(bm, rings_horn, closed=True, cap_start=True, cap_end=True)
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+        for v in bm.verts:
+            v[tag] = 2.0  # tag 2 = control surface -> is_rudder in build_la7_skin.py
+        for f in bm.faces:
+            f.smooth = True
+    me_r = obj("Rudder").data
+    me_r.polygons.foreach_set("use_smooth", [True] * len(me_r.polygons))
+    me_r.set_sharp_from_angle(angle=math.radians(38.0))
+
+    # 5. Move fin aerial post to upper fixed fin shoulder ahead of horn in white_trim + reconnect wire
+    hw = obj("ExteriorHardware")
+    white_mat = bpy.data.materials.get("white_trim") or make_material("white_trim", (0.86, 0.87, 0.85), metallic=0.04, roughness=0.42)
+    if white_mat.name not in [m.name for m in hw.data.materials if m]:
+        hw.data.materials.append(white_mat)
+    white_idx = next(i for i, m in enumerate(hw.data.materials) if m and m.name == white_mat.name)
+    dark_idx = next(i for i, m in enumerate(hw.data.materials) if m and m.name == "dark")
+    with world_bmesh(hw) as bm:
+        # Remove old low dark fin post and old wire (keep dorsal mast!)
+        drop = []
+        for comp in islands(bm):
+            vs = [v.co for f in comp for v in f.verts]
+            ymin, ymax = min(p.y for p in vs), max(p.y for p in vs)
+            zmin, zmax = min(p.z for p in vs), max(p.z for p in vs)
+            if (ymax < -4.70 and zmax > 1.20) or (ymin < -4.50 and ymax > -2.50 and zmin > 1.15):
+                drop.extend(comp)
+        if drop:
+            bmesh.ops.delete(bm, geom=drop, context="FACES")
+            bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
+        # Add white aerial post on fixed fin shoulder right ahead of horn (y=-4.930 -> -4.912, z=1.310 -> 1.545)
+        prev_post = set(bm.faces)
+        add_tube(bm, [(0.0, -4.930, 1.310), (0.0, -4.920, 1.430), (0.0, -4.912, 1.545)], [0.0085, 0.0065, 0.0042], segs=10)
+        post_faces = [f for f in bm.faces if f not in prev_post]
+        for f in post_faces:
+            f.material_index = white_idx
+        # Reconnect taut aerial wire from dorsal mast tip to white fin post tip
+        prev_wire = set(bm.faces)
+        add_tube(bm, [(0.0, -2.254, 1.292), (0.0, -4.914, 1.535)], 0.0022, segs=6)
+        wire_faces = [f for f in bm.faces if f not in prev_wire]
+        for f in wire_faces:
+            f.material_index = dark_idx
+        bmesh.ops.recalc_face_normals(bm, faces=post_faces + wire_faces)
+    print(f"[la7] rebuilt tail horn + lower rudder + white aerial post (fin_widths={len(fin_widths)})")
+
+
 def tail_doors() -> None:
     """A real bay behind two doors; before, four loose plates hung under a closed belly, also in flight."""
     drop_islands("ExteriorStatic", lambda lo, hi, m, n: n == 12 and lo.y > -4.80 and hi.y < -4.38 and max(abs(lo.x), abs(hi.x)) < .13)
     rear = obj("FuselageRear")
-    z_at = skin_over(skin_tree([rear]), (-.11, .11, -4.95, -4.30), lambda x, y: False, (-.35, .06), .010, .25)
-    cut_skin("FuselageRear", [TAIL_HOLE], lambda f: f.normal.z < -.25 and f.calc_center_median().z < 0 and -5.0 < f.calc_center_median().y < -4.2)
+    z_at = skin_over(skin_tree([rear]), (-.11, .11, -4.95, -4.30), lambda x, y: False, (-.30, .14), .010, .25)
+    cut_skin("FuselageRear", [TAIL_HOLE], lambda f: f.normal.z < -.25 and f.calc_center_median().z < .08 and -5.0 < f.calc_center_median().y < -4.2)
     skin = skin_tree([rear])
     a, b = open_ends(skin, z_at, -4.84, -4.42, lambda _: 0.0, 1)
     rows = rows_over(skin, z_at, [a + (b - a) * i / 6 for i in range(7)], (-.2, .2), lambda _: 0.0, 1, depth=.02)
@@ -194,6 +486,8 @@ def tail_doors() -> None:
 def main() -> None:
     args = parse_args()
     open_base("la7")
+    reshape_belly_and_cooler()
+    rebuild_tail_and_aerial()
     close_old_wells()
     folding_gear()
     tail_doors()
