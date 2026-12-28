@@ -4,9 +4,11 @@ The measured review record (overlays, deviations and the internal sign-off) is
 [`aircraft-review-2026-11-28.md`](aircraft-review-2026-11-28.md).
 
 Every reference used for shape, colour or markings is recorded here **before** it
-informs a committed asset. Reference images are not shipped. The register keeps the
-provenance and licence clear so the original model can be published under CC BY 4.0
-with confidence.
+informs a committed asset. Reference images and raw drawings are never committed or
+shipped: they live in git-ignored `reference-photos/aircraft/<id>/{blueprints,exterior,cockpit,details}/`
+(or the directory named by `IRON_SKIES_REFERENCE_DIR`), while public provenance
+(`source_url`, `author`, `license`) stays recorded here and in each aircraft's
+`art/aircraft/<id>/blueprint.json`.
 
 Columns: source, what it was used for, licence, shipped (always **no** for reference
 photos), and notes.
@@ -1352,7 +1354,7 @@ from B. Huber's **CC BY-SA 3.0** drawing.
 
 | Source | Used for | Licence | Shipped |
 | --- | --- | --- | --- |
-| [U.S. military AN 01-5E-3, p. ix](https://commons.wikimedia.org/wiki/File:Consolidated_B-24J_Liberator_3-view_line_drawing.png) | B-24J general arrangement, with nose and ball turrets; side and plan outlines, front sections/engine axes | Public domain, U.S. federal work | No; [drawing and licence](reference/b24j/) |
+| [U.S. military AN 01-5E-3, p. ix](https://commons.wikimedia.org/wiki/File:Consolidated_B-24J_Liberator_3-view_line_drawing.png) | B-24J general arrangement, with nose and ball turrets; side and plan outlines, front sections/engine axes | Public domain, U.S. federal work | No (`reference-photos/aircraft/b24j/blueprints/b24j-AN01-5E-3.png`) |
 | [Warbirds Resource Group B-24J specifications](https://www.warbirdsresourcegroup.org/URG/b24liberator_specifications.html) | Nominal span 110 ft (33.53 m), length 67 ft 2 in (20.47 m), height 18 ft (5.49 m); the AN sheet draws 67 ft 7⅝ in and 17 ft 11 in for its illustrated configuration | Factual reference only | No |
 | [IWM American Archive, 44-40250 and NARA photo UPL 57465](https://americanarchive.iwm.org.uk/archive/aircraft/44-40250), [B-24J production notes](https://www.historyofwar.org/articles/weapons_B-24J.html) | Natural-metal B-24J-155-CO RN-O (703rd BS, 445th BG, Tibenham, December 1944); A-6 nose turret, Circle-F upper starboard wing, black outer fins with white band and `O`, USAAF serial `440250` on the inner fins | Factual/visual reference only | No |
 
@@ -1392,7 +1394,7 @@ length difference as a variant to exclude from scoring.
 
 | Source | Use | Licence | Shipped |
 | --- | --- | --- | --- |
-| [Air Ministry AP 1480A, Section D, A.L. 111](https://reddoorposters.com/product/aircraft-recognition-halifax-ii-small/), Issue 2 (March 1944) | Side, underside plan and front outlines of the four-Hercules B.III with rounded tips and D-type fins | Public domain; as a published 1944 Crown work, copyright expired 31 December 1994 | No; [sheet and licence](reference/halifax-b3/) |
+| [Air Ministry AP 1480A, Section D, A.L. 111](https://reddoorposters.com/product/aircraft-recognition-halifax-ii-small/), Issue 2 (March 1944) | Side, underside plan and front outlines of the four-Hercules B.III with rounded tips and D-type fins | Public domain; as a published 1944 Crown work, copyright expired 31 December 1994 | No (`reference-photos/aircraft/halifax-b3/blueprints/halifax-b3-ap1480a.png`) |
 | [Halifax III Aircraft Data Sheet, card 6, 15 January 1945](https://www.wwiiaircraftperformance.org/Halifax/Halifax_III_ADS.jpg) and [Aviation Gazetteer, Halifax B.III](https://airmuseums.co.uk/hangar/handley-page-halifax) | Dimensions, gross wing area, weights and performance | Factual reference only | No |
 
 The recognition sheet labels the drawn rounded-tip configuration **104 ft 0 in**
@@ -1421,7 +1423,7 @@ the model leaves the aft belly clean.
 
 | Source | Use | Licence | Shipped |
 | --- | --- | --- | --- |
-| [Joy Cohn, *Arado Ar 234 B 3-view*](https://commons.wikimedia.org/wiki/File:Arado_Ar_234_B_3-view.svg) (Wikimedia Commons, 6 April 2008, SVG 1000 × 800) | Side, plan and front silhouettes: shoulder straight-tapered wing, two under-wing Jumo 004B nacelles with intake bullet and exhaust cone, tall narrow fin, tricycle gear, glazed stepped-less nose with the dorsal periscope | **CC BY-SA 4.0** (dual GFDL 1.2+); recorded licence exception, [`.LICENSE`](reference/ar234-b2/ar234-b2-3view.svg.LICENSE) | No |
+| [Joy Cohn, *Arado Ar 234 B 3-view*](https://commons.wikimedia.org/wiki/File:Arado_Ar_234_B_3-view.svg) (Wikimedia Commons, 6 April 2008, SVG 1000 × 800) | Side, plan and front silhouettes: shoulder straight-tapered wing, two under-wing Jumo 004B nacelles with intake bullet and exhaust cone, tall narrow fin, tricycle gear, glazed stepped-less nose with the dorsal periscope | **CC BY-SA 4.0** (dual GFDL 1.2+); recorded licence exception (see `game/assets/aircraft/ar234-b2/LICENSE`) | No |
 | [USAAF FE-1010 / NASM Ar 234 B-2 140312](https://www.indianamilitary.org/FreemanAAF/Aircraft%20-%20German/FE%201010-Ar234B2/1010.htm), Freeman/Wright Field 1945–47; [NASM object A19600312000](https://airandspace.si.edu/collection-objects/arado-ar-234-b-2-blitz-lightning/nasm_A19600312000) | Published dimensions (span 14.44 m, length 12.64 m, height 4.29 m, empty 5,200 kg), B-2 fit and KG 76 history | Public domain (US federal work) / factual | No |
 
 **Drawing licence.** No public-domain or CC0 dimensioned Ar 234 B three-view
@@ -1525,7 +1527,7 @@ with zero top-spine wrap and zero swastikas.
 
 **Drawing.** UK Ministry of Aircraft Production, recognition sheet No. 336,
 issue 1 (November 1944), explicitly marked *Mosquito VI (2-Merlin), Fighter-Bomber*.
-The [facsimile](reference/mosquito-fb6/mosquito-fb6-map-336.png) is public domain
+The facsimile (`reference-photos/aircraft/mosquito-fb6/blueprints/mosquito-fb6-map-336.png`) is public domain
 (Crown copyright expired in 1994; see sibling licence for the dealer's image URL).
 It shows front, underside, and profile, with gear retracted and optional
 underwing fuel tanks. The tanks are not part of the clean-wing outline. The

@@ -10,7 +10,7 @@ From those masks it writes the outline curves the builders loft from.
 Config (`art/aircraft/<id>/blueprint.json`, committed):
 
     {
-      "source": "reference-photos/<id>/blueprints/<file>.svg",   # git-ignored
+      "source": "reference-photos/aircraft/<id>/blueprints/<file>.svg",  # git-ignored
       "license": "CC0", "density": 600,
       "views": {
         "side": {"crop": [x0, y0, x1, y1], "flip_x": true,
@@ -63,10 +63,17 @@ from __future__ import annotations
 import argparse
 import json
 import subprocess
+import sys
 from pathlib import Path
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
+
+TOOLS_DIR = Path(__file__).resolve().parent
+if str(TOOLS_DIR) not in sys.path:
+    sys.path.insert(0, str(TOOLS_DIR))
+
+from reference_paths import resolve_reference_path  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_PPM = 100.0
@@ -175,10 +182,10 @@ def drop_small_blobs(gray: Image.Image, min_px: int, threshold: int) -> Image.Im
 
 
 def rasterise(config: dict, work: Path) -> Image.Image:
-    source = ROOT / config["source"]
+    source = resolve_reference_path(config["source"], ROOT)
     if not source.exists():
-        raise SystemExit(f"missing drawing {source}; fetch it first (see "
-                         "docs/art/aircraft-references.md)")
+        raise SystemExit(f"missing drawing {source}; mount/fetch reference-photos "
+                         "(or set IRON_SKIES_REFERENCE_DIR; see docs/art/aircraft-references.md)")
     if source.suffix.lower() == ".svg":
         target = work / (source.stem + ".png")
         if not target.exists() or target.stat().st_mtime < source.stat().st_mtime:

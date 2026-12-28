@@ -6,7 +6,8 @@ type references, not a reconstruction of that aircraft's individual loading.
 
 ## Data and assumptions
 
-- [AN 01-5E-3 general arrangement, p. ix](../../../../docs/art/reference/b24j/b24j-AN01-5E-3.png):
+- [AN 01-5E-3 general arrangement, p. ix](https://commons.wikimedia.org/wiki/File:Consolidated_B-24J_Liberator_3-view_line_drawing.png)
+  (`reference-photos/aircraft/b24j/blueprints/b24j-AN01-5E-3.png`):
   110 ft span, 1,048 ft² wing, 14 ft mean aerodynamic chord, 11 ft 7 in props.
   Published overall dimensions are 33.53 × 20.47 × 5.49 m
   ([WRG dimensions](https://www.warbirdsresourcegroup.org/URG/b24liberator_specifications.html)).

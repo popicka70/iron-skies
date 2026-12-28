@@ -27,7 +27,15 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from pathlib import Path
 
+TOOLS_DIR = Path(__file__).resolve().parent
+if str(TOOLS_DIR) not in sys.path:
+    sys.path.insert(0, str(TOOLS_DIR))
+
+from reference_paths import reference_dir  # noqa: E402
+
+ROOT = Path(__file__).resolve().parents[1]
 API = "https://commons.wikimedia.org/w/api.php"
 USER_AGENT = "IronSkies-reference-fetch/1.0 (open-source flight sim; contact via repo)"
 
@@ -160,10 +168,15 @@ def main() -> int:
     parser.add_argument("--aircraft", required=True)
     parser.add_argument("--limit", type=int, default=20)
     parser.add_argument("--min-width", type=int, default=900)
-    parser.add_argument("--dest", default="reference-photos")
+    parser.add_argument(
+        "--dest",
+        default=None,
+        help="Destination root (default: $IRON_SKIES_REFERENCE_DIR or reference-photos)",
+    )
     args = parser.parse_args()
 
-    dest_dir = os.path.join(args.dest, args.aircraft)
+    dest_root = args.dest or str(reference_dir(ROOT))
+    dest_dir = os.path.join(dest_root, "aircraft", args.aircraft)
     os.makedirs(dest_dir, exist_ok=True)
     manifest_path = os.path.join(dest_dir, "manifest.json")
     manifest = []

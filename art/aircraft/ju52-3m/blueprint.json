@@ -10,7 +10,7 @@
   "close_px": 12,
   "blob_min_px": 30,
   "clean": {
-    "input": "docs/art/reference/ju52-3m/ju52-oni-1943-3view.png",
+    "input": "reference-photos/aircraft/ju52-3m/blueprints/ju52-oni-1943-3view.png",
     "ops": [
       {
         "rect": [

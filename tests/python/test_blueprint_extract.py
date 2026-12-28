@@ -284,5 +284,85 @@ class MaskEraseRegionsTest(unittest.TestCase):
                          mask.tobytes())
 
 
+class ReferenceDirResolutionTest(unittest.TestCase):
+    """IRON_SKIES_REFERENCE_DIR routes reference-photos/... cleanly without touching build/."""
+
+    def test_blueprint_clean_and_extract_respect_env_override_and_lowercase_fallback(self) -> None:
+        import os
+        import tempfile
+        from unittest import mock
+
+        import blueprint_clean as bc
+        import photoreal_review as pr
+        import reference_paths as rp
+
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            repo = base / "repo"
+            ext_refs = base / "external-refs"
+            (repo / "build").mkdir(parents=True)
+            bp_dir = ext_refs / "aircraft" / "spitfire-mk9" / "blueprints"
+            bp_dir.mkdir(parents=True)
+            # Save lowercase file on disk while config requests mixed-case name
+            lower_file = bp_dir / "spitfire_3view.png"
+            img = Image.new("L", (40, 20), 255)
+            ImageDraw.Draw(img).rectangle((4, 4, 35, 15), fill=0)
+            img.save(lower_file)
+
+            with mock.patch.dict(os.environ, {"IRON_SKIES_REFERENCE_DIR": str(ext_refs)}):
+                self.assertEqual(rp.reference_dir(repo), ext_refs)
+                resolved = rp.resolve_reference_path(
+                    "reference-photos/aircraft/spitfire-mk9/blueprints/Spitfire_3view.png",
+                    repo,
+                )
+                self.assertEqual(resolved, lower_file)
+                self.assertEqual(
+                    rp.resolve_reference_path("build/blueprint-src/x.png", repo),
+                    repo / "build/blueprint-src/x.png",
+                )
+                self.assertEqual(
+                    pr.photo_path({"view": "caen-cockpit", "id": "caen-cockpit-1"}),
+                    ext_refs / "photoreal" / "caen-cockpit" / "caen-cockpit-1.jpg",
+                )
+
+                old_bc_root = bc.ROOT
+                old_be_root = be.ROOT
+                bc.ROOT = repo
+                be.ROOT = repo
+                try:
+                    bc.apply_clean({
+                        "input": "reference-photos/aircraft/spitfire-mk9/blueprints/Spitfire_3view.png",
+                        "output": "build/spitfire-clean.png",
+                        "ops": [{"rect": [0, 0, 2, 2], "value": 0}],
+                    })
+                    self.assertTrue((repo / "build/spitfire-clean.png").is_file())
+                    self.assertEqual(
+                        np.asarray(Image.open(repo / "build/spitfire-clean.png"))[0, 0], 0
+                    )
+
+                    # Refuse to overwrite inside reference-photos/
+                    with self.assertRaises(SystemExit):
+                        bc.apply_clean({
+                            "input": "reference-photos/aircraft/spitfire-mk9/blueprints/Spitfire_3view.png",
+                            "output": "reference-photos/aircraft/spitfire-mk9/blueprints/clobber.png",
+                            "ops": [],
+                        })
+
+                    # blueprint_extract.rasterise reads via IRON_SKIES_REFERENCE_DIR directly
+                    gray = be.rasterise(
+                        {"source": "reference-photos/aircraft/spitfire-mk9/blueprints/Spitfire_3view.png"},
+                        repo / "build",
+                    )
+                    self.assertEqual(gray.size, (40, 20))
+                finally:
+                    bc.ROOT = old_bc_root
+                    be.ROOT = old_be_root
+
+            # Without env var, defaults back to <repo>/reference-photos
+            env_without = {k: v for k, v in os.environ.items() if k != "IRON_SKIES_REFERENCE_DIR"}
+            with mock.patch.dict(os.environ, env_without, clear=True):
+                self.assertEqual(rp.reference_dir(repo), repo / "reference-photos")
+
+
 if __name__ == "__main__":
     unittest.main()

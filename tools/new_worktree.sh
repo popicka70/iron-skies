@@ -33,9 +33,11 @@
 # desktop app made has Git LFS pointers, no terrain sets and no import cache.
 #
 # Environment overrides:
-#   IRON_SKIES_MAIN      main checkout (default: derived from this repo)
-#   IRON_SKIES_WT_ROOT   worktree parent dir
-#                        (default: <parent of main>/iron-skies-wt)
+#   IRON_SKIES_MAIN           main checkout (default: derived from this repo)
+#   IRON_SKIES_WT_ROOT        worktree parent dir
+#                             (default: <parent of main>/iron-skies-wt)
+#   IRON_SKIES_REFERENCE_DIR  external reference directory to symlink as
+#                             reference-photos (default: $MAIN/reference-photos)
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -43,7 +45,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 die() { echo "new_worktree.sh: $*" >&2; exit 1; }
 
 usage() {
-  sed -n '2,38p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+  sed -n '2,40p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
 }
 
 LANE=""
@@ -203,18 +205,30 @@ else
 fi
 
 # --- 6. reference-photos -------------------------------------------------------
+REF_SRC=""
+if [ -n "${IRON_SKIES_REFERENCE_DIR:-}" ]; then
+  if [ -d "$IRON_SKIES_REFERENCE_DIR" ]; then
+    REF_SRC="$(cd "$IRON_SKIES_REFERENCE_DIR" && pwd -P)"
+  else
+    echo "warning: IRON_SKIES_REFERENCE_DIR='$IRON_SKIES_REFERENCE_DIR' does not exist — falling back" >&2
+  fi
+fi
+if [ -z "$REF_SRC" ] && [ -d "$MAIN/reference-photos" ]; then
+  REF_SRC="$(cd "$MAIN/reference-photos" && pwd -P)"
+fi
+
 if [ "$NO_PHOTOS" = 1 ]; then
   echo "reference-photos: skipped (--no-photos)"
-elif [ ! -d "$MAIN/reference-photos" ]; then
-  echo "warning: no reference-photos in $MAIN — skipped" >&2
+elif [ -z "$REF_SRC" ]; then
+  echo "warning: no reference-photos in $MAIN (and IRON_SKIES_REFERENCE_DIR unset) — skipped" >&2
 elif [ -L "$WT/reference-photos" ] && [ ! -e "$WT/reference-photos" ]; then
-  rm "$WT/reference-photos"; ln -s "$MAIN/reference-photos" "$WT/reference-photos"
-  echo "reference-photos: relinked (dangling)"
+  rm "$WT/reference-photos"; ln -s "$REF_SRC" "$WT/reference-photos"
+  echo "reference-photos: relinked (dangling -> $REF_SRC)"
 elif [ -e "$WT/reference-photos" ] || [ -L "$WT/reference-photos" ]; then
   echo "reference-photos: already present — kept"
 else
-  ln -s "$MAIN/reference-photos" "$WT/reference-photos"
-  echo "reference-photos: linked"
+  ln -s "$REF_SRC" "$WT/reference-photos"
+  echo "reference-photos: linked -> $REF_SRC"
 fi
 
 # --- 7. the lane's scratch dir --------------------------------------------------
