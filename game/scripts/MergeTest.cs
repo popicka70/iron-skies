@@ -70,7 +70,7 @@ public sealed partial class MergeTest : Node3D
         var offSurfaces = new Dictionary<string, int>();
         var offTriangles = new Dictionary<string, long>();
         CountSurfaces(offVisual, offSurfaces, offTriangles);
-        offVisual.QueueFree();
+        offVisual.Free();
 
         AircraftVisual.MergeEnabled = true;
         var onVisual = new AircraftVisual();
@@ -131,8 +131,8 @@ public sealed partial class MergeTest : Node3D
         second.Build(type);
         double secondMergeMs = AircraftVisual.LastMergeMilliseconds;
         GD.Print($"[merge-test] {type} merge ms: first={firstMergeMs:F3} second={secondMergeMs:F3}");
-        second.QueueFree();
-        onVisual.QueueFree();
+        second.Free();
+        onVisual.Free();
         return ok;
     }
 
