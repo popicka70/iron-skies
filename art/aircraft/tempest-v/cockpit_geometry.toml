@@ -32,6 +32,7 @@ panel_materials = ["*CockpitPanelFace*"]
 
 [see_through]
 deck_objects = ["Forward anti-glare cowl deck"]
+require_extended_heads = true
 
 [bar_ends]
 gate = true

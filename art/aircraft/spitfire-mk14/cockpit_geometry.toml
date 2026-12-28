@@ -32,6 +32,7 @@ panel_materials = ["*Crackle*", "*Blind*"]
 
 [see_through]
 deck_objects = ["Glare shield deck"]
+require_extended_heads = true
 
 [bar_ends]
 gate = true

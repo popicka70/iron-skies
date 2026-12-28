@@ -42,6 +42,7 @@ require_control_column = true
 
 [see_through]
 deck_objects = ["Forward anti-glare coaming"]
+require_extended_heads = true
 
 [bar_ends]
 gate = true

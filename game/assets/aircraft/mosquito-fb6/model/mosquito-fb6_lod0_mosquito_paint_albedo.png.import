@@ -2,14 +2,14 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bir6u2w5ntc6f"
+uid="uid://dsxqd8dh7pbr5"
 path.bptc="res://.godot/imported/mosquito-fb6_lod0_mosquito_paint_albedo.png-72f65ba2751b2000b65ff9a161041e5b.bptc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 generator_parameters={
-"md5": "a7c5acdf011ac6b1673f571b32059570"
+"md5": "da57d92c6ace7af0a1d902f71bd02ab1"
 }
 
 [deps]

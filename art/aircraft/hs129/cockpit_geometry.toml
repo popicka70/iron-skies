@@ -24,6 +24,7 @@ penetration_exceptions = { "CabinShadow*" = "non-visible shadow proxy", "ArmourE
 
 [see_through]
 deck_objects = ["Hauptgeraetetafel glare coaming"]
+require_extended_heads = true
 
 [pilot]
 eye_m = [0.0, 0.850, 0.735]

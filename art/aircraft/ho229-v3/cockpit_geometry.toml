@@ -27,6 +27,7 @@ penetration_exceptions = { "CabinShadow*" = "shadow-only cabin proxy, not a phys
 
 [see_through]
 deck_objects = ["Forward glare shield shroud"]
+require_extended_heads = true
 
 [pilot]
 eye_m = [0.0, 2.50, 0.90]

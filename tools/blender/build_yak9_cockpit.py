@@ -1117,9 +1117,30 @@ def build_tub_and_spaceframe(c: Yak9ShowcaseCockpit, ext: dict) -> None:
 
     # Forward engine firewall (y=+0.222) & aft fuselage bulkhead (y=-1.252)
     fwd_ring = tub_ring(0.222)
-    c.plate("Forward engine firewall", [(p[0] * 0.88, min(p[2], 0.495)) for p in fwd_ring], 0.222, .016, "paint", .002)
+    c.plate("Forward engine firewall", [(p[0] * 0.996, min(p[2], 0.495)) for p in fwd_ring], 0.222, .016, "paint", .002)
     aft_ring = tub_ring(-1.242)
-    c.plate("Aft fuselage bulkhead", [(p[0] * 0.88, min(p[2], 0.510)) for p in aft_ring], -1.245, .014, "paint", .002)
+    c.plate("Aft fuselage bulkhead", [(p[0] * 0.96, min(p[2], 0.510)) for p in aft_ring], -1.245, .014, "paint", .002)
+
+    # Continuous cockpit sill coaming bridging Painted cockpit sidewall up and out into
+    # Sliding rail web / Windscreen quarter sill (seals the 32 mm sidewall-to-glazing sill gap).
+    sill_ys = [-0.710 + i * (CANOPY_WS_FOOT_Y - 0.002 - (-0.710)) / 24.0 for i in range(25)]
+    for side in (-1, 1):
+        s_in, s_mid, s_out = [], [], []
+        for sy in sill_ys:
+            z_s = canopy_sill_z(max(CANOPY_REAR_END_Y, min(CANOPY_WS_FOOT_Y, sy)))
+            ins = 0.044 if sy > 0.10 else 0.036
+            x_wall = tub_wall_x(sy, z_s - 0.014, inset=ins)
+            ox_sill = fuselage_outer_x(sy, min(0.50, z_s - 0.004), fuse_bvh) - 0.008
+            x_sill = min(quarter_sill_x(sy) - 0.002, ox_sill)
+            x_sill = max(x_wall + 0.004, x_sill)
+            s_in.append((side * (x_wall - 0.004), sy, z_s - 0.020))
+            s_mid.append((side * (0.5 * (x_wall + x_sill)), sy, z_s + 0.004))
+            s_out.append((side * x_sill, sy, z_s + 0.008))
+        c.skin(
+            "Cockpit sill coaming",
+            [s_in, s_mid, s_out] if side > 0 else [s_out, s_mid, s_in],
+            "paint", thickness=0.005, smooth=True,
+        )
 
     # Dark structural belly floor liner (zero ground/light leaks)
     floor_rings = []
@@ -1141,45 +1162,43 @@ def build_tub_and_spaceframe(c: Yak9ShowcaseCockpit, ext: dict) -> None:
         for i in range(4):
             c.box("Tread serration", (side * .128 + (i - 1.5) * .024, -.035, .008), (.0045, .460, .004), "paint", .001)
 
-    # Forward Anti-Glare Coaming Deck sealing y in [PANEL_Y+0.012, +0.232] strictly FORWARD of panel & gauges!
-    cowl_ys = [0.117 + i * (0.232 - 0.117) / 10.0 for i in range(11)]
+    # Forward Anti-Glare Coaming Deck sealing y in [PANEL_Y+0.012, CANOPY_WS_FOOT_Y] cleanly to ArmourPane foot!
+    cowl_ys = [0.117 + i * (CANOPY_WS_FOOT_Y - 0.002 - 0.117) / 12.0 for i in range(13)]
     cowl_rings = []
     for cy in cowl_ys:
-        z_s = canopy_sill_z(min(CANOPY_WS_FOOT_Y, cy)) - 0.008
-        w_out = min(tub_wall_x(cy, 0.48, inset=0.040), quarter_sill_x(cy) - 0.026)
+        z_s = canopy_sill_z(min(CANOPY_WS_FOOT_Y, cy))
+        ox_c = fuselage_outer_x(cy, 0.49, fuse_bvh) - 0.012
+        w_out = min(ox_c, quarter_sill_x(cy) - 0.004)
         row = []
         for k in range(17):
             u = -1.0 + 2.0 * k / 16.0
             cx = u * w_out
-            center_z = 0.568 - 0.026 * max(0.0, (cy - 0.117) / 0.115)
-            shoulder_drop = (abs(u) ** 1.8) * max(0.0, center_z - z_s)
+            t_y = max(0.0, (cy - 0.117) / max(1e-4, CANOPY_WS_FOOT_Y - 0.002 - 0.117))
+            center_z = 0.568 - 0.018 * t_y
+            shoulder_drop = (abs(u) ** 1.8) * max(0.0, center_z - (z_s + 0.002))
             cz = center_z - shoulder_drop
             h_can, _, _, _ = canopy_bvh.ray_cast(Vector((cx, cy, 0.35)), Vector((0.0, 0.0, 1.0)), 1.0)
             if h_can is not None:
-                cz = min(cz, h_can.z - 0.018)
+                cz = min(cz, h_can.z - 0.007)
             ft = fuselage_top_z(cx, cy, fuse_bvh)
             if ft is not None:
-                cz = min(cz, ft - 0.022)
-            cz = max(z_s - 0.004, cz)
+                cz = min(cz, ft - 0.010)
+            cz = max(z_s - 0.002, cz)
             row.append((cx, cy, cz))
         cowl_rings.append(row)
     c.skin("Forward anti-glare cowl deck", cowl_rings, "frame", thickness=0.005, smooth=True)
 
     # Side forward cheek panels closing space between instrument panel (y=PANEL_Y) and curved hull wall
     for side in (-1, 1):
-        cheek_zs = [0.260, 0.380, 0.485, 0.542]
-        pxs = [0.290, 0.296, 0.280, 0.226]
-        cverts = []
+        cheek_zs = [0.060, 0.160, 0.260, 0.380, 0.485, 0.542]
+        pxs = [0.160, 0.210, 0.275, 0.285, 0.275, 0.220]
+        c_rows = []
         for z_c, px in zip(cheek_zs, pxs):
-            wx = max(px + 0.008, tub_wall_x(PANEL_Y, min(z_c, 0.48), inset=0.022))
-            cverts.append((side * px, PANEL_Y, z_c))
-            cverts.append((side * wx, PANEL_Y, z_c))
-        cfaces = [
-            (i * 2, i * 2 + 1, (i + 1) * 2 + 1, (i + 1) * 2) if side > 0
-            else (i * 2, (i + 1) * 2, (i + 1) * 2 + 1, i * 2 + 1)
-            for i in range(len(cheek_zs) - 1)
-        ]
-        c.mesh("Forward panel side cheek", cverts, cfaces, "paint", smooth=False)
+            wx = max(px + 0.012, tub_wall_x(PANEL_Y, min(z_c, 0.48), inset=0.018))
+            p_in = (side * px, PANEL_Y + 0.002, z_c)
+            p_out = (side * wx, PANEL_Y + 0.002, z_c)
+            c_rows.append([p_in, p_out] if side > 0 else [p_out, p_in])
+        c.skin("Forward panel side cheek", c_rows, "paint", thickness=0.006, smooth=False)
 
     # Rear radio / equipment shelf behind the seat, inside the foot of the one-piece rear glazing (spec 0119 Y9-2)
     foot = [p for p in rear_foot_curve() if p.x >= 0.0][::-1]  # front corner to the end of the U

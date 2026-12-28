@@ -958,35 +958,52 @@ def build_tub_and_cabin(c: P47BCockpit, ext: dict) -> None:
             c.box("Tread serration", (side * .138, -0.87 + k * .054, FLOOR_Z + 0.016), (.092, .009, .004), "rubber", .0008)
         c.box("Floor edge stiffener", (side * .288, -0.91, FLOOR_Z + 0.012), (.028, 1.30, .016), "paint", .002)
 
-    # Forward Anti-Glare Coaming Deck sealing y in [-0.475, -0.180] edge-to-edge under windscreen
-    cowl_ys = [-0.475 + i * (-0.180 - (-0.475)) / 15.0 for i in range(16)]
+    # Forward Anti-Glare Coaming Deck sealing y in [-0.482, -0.180] edge-to-edge under windscreen
+    # Outer edge (|u|=1) stays seated at sz-0.008 and closes downward via outboard side skirts into the tub
+    # sill, while fuller shoulder arch (|u|**2.8) & tighter canopy margin (10 mm) seal (±0.268,-0.418,0.793).
+    cowl_ys = [-0.482 + i * (-0.180 - (-0.482)) / 15.0 for i in range(16)]
     cowl_rings = []
     for cy in cowl_ys:
         sx, sz, _ = canopy_sill_and_top(cy, sill_table)
-        w_out = min(sx - 0.016, 0.340)
+        w_out = min(sx - 0.008, 0.340)
         t_f = max(0.0, (cy - (-0.425)) / (-0.180 - (-0.425)))
         center_z = 0.854 * (1.0 - t_f) + 0.836 * t_f
         row = []
         for k in range(19):
             u = -1.0 + 2.0 * k / 18.0
             cx = u * w_out
-            cz = center_z - (abs(u) ** 1.9) * max(0.0, center_z - (sz - 0.008))
+            cz = center_z - (abs(u) ** 2.8) * max(0.0, center_z - (sz - 0.008))
             can_z = canopy_surface_z(cx, cy, can_bvh)
             if can_z is not None:
-                cz = min(cz, can_z - 0.018)
+                cz = min(cz, can_z - 0.010)
             cz = max(sz - 0.012, cz)
             row.append((cx, cy, cz))
         cowl_rings.append(row)
     c.skin("Forward anti-glare coaming deck", cowl_rings, "antiglare", thickness=0.006, smooth=True)
 
+    # Outboard side skirts dropping from Forward anti-glare coaming deck edges into Cockpit sill coaming
+    for side, sfx in ((-1, "L"), (1, "R")):
+        idx_e = 0 if side < 0 else -1
+        skirt_top = []
+        skirt_bot = []
+        for row in cowl_rings:
+            px, py, pz = row[idx_e]
+            _, sz_s, _ = canopy_sill_and_top(py, sill_table)
+            z_bot = sz_s - 0.038
+            x_bot = min(abs(px), tub_wall_x(py, z_bot) - 0.004)
+            skirt_top.append((px, py, pz))
+            skirt_bot.append((side * x_bot, py, z_bot))
+        rows_s = [skirt_top, skirt_bot] if side > 0 else [skirt_bot, skirt_top]
+        c.skin(f"Forward coaming side skirt {sfx}", rows_s, "antiglare", thickness=0.006, smooth=False)
+
     # Forward panel side cheek gussets
     for side in (-1, 1):
         cheek_verts = []
-        cheek_zs = [0.420, 0.515, 0.610, 0.710, 0.790]
+        cheek_zs = [0.420, 0.515, 0.610, 0.710, 0.755, 0.812]
         for z_c in cheek_zs:
             cy = panel_y_at(z_c)
             wx = tub_wall_x(cy, min(z_c, 0.72)) + 0.002
-            can_x = canopy_outer_x(cy, z_c, can_bvh) if z_c > 0.74 else None
+            can_x = canopy_outer_x(cy, z_c, can_bvh) if z_c > 0.76 else None
             if can_x is not None:
                 wx = min(wx, can_x - 0.012)
             px = min(wx - 0.025, 0.268 if z_c < 0.70 else 0.210)
