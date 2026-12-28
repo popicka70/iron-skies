@@ -10,8 +10,8 @@ NKAP three-tone disruptive bomber scheme:
     inner border and thin red outer outline on upper/lower wings, rear fuselage
     sides, and outer faces of both twin endplate vertical fins.
   - Tactical markings: bold white Soviet stencil tactical number "24" readable
-    left-to-right on BOTH port and starboard fuselage sides, plus subtle Guards
-    trim accents, wing root non-slip walkways, recessed panel lines & rivet rows,
+    left-to-right on BOTH port and starboard fuselage sides, subtle inner-wing
+    radiator-outlet louvres & light crew-step wear, recessed panel lines & rivet rows,
     and twin Klimov VK-105PF exhaust soot streaks along both sides of each nacelle.
 
 100% original Iron Skies artwork (Protected — ADR-0015).
@@ -33,7 +33,6 @@ COL_AMT6_BLACK = np.array([38, 40, 42], dtype=np.float32) / 255.0
 COL_AMT7_BLUE = np.array([116, 156, 182], dtype=np.float32) / 255.0
 COL_VVS_RED = np.array([176, 36, 32], dtype=np.float32) / 255.0
 COL_VVS_WHITE = np.array([224, 222, 214], dtype=np.float32) / 255.0
-COL_WALKWAY = np.array([36, 38, 38], dtype=np.float32) / 255.0
 COL_EXHAUST_SOOT = np.array([24, 22, 20], dtype=np.float32) / 255.0
 COL_EXHAUST_CORE = np.array([72, 64, 56], dtype=np.float32) / 255.0
 COL_CODE_OUTLINE = np.array([34, 38, 34], dtype=np.float32) / 255.0
@@ -221,16 +220,36 @@ def main() -> None:
     )
     base = np.clip(base * (1.0 + panel_var[..., None] + grain[..., None] - 0.17 * seam[..., None]), 0.0, 1.0)
 
-    # 3. Wing-root non-slip maintenance walkways (dark matte inboard of nacelles on upper wing)
-    on_walkway = (
+    # 3. Inner-wing details (Spec 0138 P2): real Pe-2FT photos (Warsaw museum MWP 01/02)
+    #    have continuous upper camouflage across the inner wings with NO painted black walkway
+    #    rectangles — only subtle crew-step scuffing near the fuselage root and flush recessed
+    #    wing-radiator exhaust louvre slots inboard of each nacelle.
+    on_root_step = (
         (tag == 1)
         & (nz > 0.55)
         & (np.abs(x) > 0.72)
-        & (np.abs(x) < 1.56)
-        & (y > -1.30)
-        & (y < 0.45)
+        & (np.abs(x) < 1.18)
+        & (y > -1.20)
+        & (y < -0.35)
     )
-    base = np.where(on_walkway[..., None], COL_WALKWAY, base)
+    step_scuff = np.where(
+        on_root_step,
+        0.055 * smoothstep(1.18, 0.85, np.abs(x)) * (0.5 + 0.5 * np.sin(x * 17.0 + y * 13.0)),
+        0.0,
+    ).astype(np.float32)
+    base = np.clip(base * (1.0 - step_scuff[..., None]) + np.array([0.34, 0.35, 0.33], dtype=np.float32) * step_scuff[..., None], 0.0, 1.0)
+    # Subtle recessed flush radiator-outlet gill louvres on upper inner wing (|X| in [1.18, 1.56], Y in [-0.18, +0.20])
+    on_rad_louver = (
+        (tag == 1)
+        & (nz > 0.55)
+        & (np.abs(x) > 1.18)
+        & (np.abs(x) < 1.56)
+        & (y > -0.18)
+        & (y < 0.20)
+    )
+    louver_slat = np.where(on_rad_louver, np.exp(-((np.sin((y + 0.18) * math.pi / 0.075) / 0.22) ** 2)), 0.0).astype(np.float32)
+    base = np.clip(base * (1.0 - 0.32 * louver_slat[..., None]), 0.0, 1.0)
+    seam = np.maximum(seam, 0.65 * louver_slat).astype(np.float32)
 
     # 4. Twin Klimov VK-105PF exhaust soot streaks on BOTH inboard & outboard nacelle flanks
     #    Exhaust stubs sit at Y in [1.42, 2.37], Z = -0.075 (spec 0119); the streak spreads and fades aft
@@ -313,12 +332,10 @@ def main() -> None:
         np.array([0.5, 0.5, 1.0], np.float32),
     )
 
-    # 10. Roughness & Metallic (ORM): semi-matte VVS lacquer over duralumin, matte soot & walkways
+    # 10. Roughness & Metallic (ORM): semi-matte VVS lacquer over duralumin, matte soot & light root wear
     rough = (0.64 * t_up + 0.58 * (1.0 - t_up)).astype(np.float32)
-    rough = np.where(on_walkway, 0.90, rough)
-    rough = np.clip(rough + 0.24 * soot_w + 0.10 * seam, 0.22, 0.96)
-    metal = np.clip(0.10 - 0.08 * soot_w, 0.02, 0.82).astype(np.float32)
-    metal = np.where(on_walkway, 0.02, metal)
+    rough = np.clip(rough + 0.12 * step_scuff + 0.24 * soot_w + 0.10 * seam, 0.22, 0.96)
+    metal = np.clip(0.10 - 0.08 * soot_w + 0.12 * step_scuff, 0.02, 0.82).astype(np.float32)
     orm = np.stack([ao, rough, metal], -1)
 
     Image.fromarray(np.clip(base * 255.0, 0, 255).astype(np.uint8), "RGB").save(tex_dir / "pe2_paint_albedo.png")

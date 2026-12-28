@@ -103,7 +103,7 @@ FUSELAGE_BOTTOM = BP.bottom_curve(
 # Plan stations read at the drawn edges and interpolated across nacelle roots.
 WING_STATIONS = [
     (0.01, 6.70, 11.53), (3.80, 6.70, 11.53), (4.75, 6.79, 11.49),
-    (6.6, 7.13, 11.32), (7.72, 7.33, 11.23), (9.2, 7.58, 11.18),
+    (6.6, 7.13, 11.32), (7.72, 7.33, 11.23), (9.2, 7.58, 11.11),
     (10.1, 7.74, 11.01), (12, 8.07, 10.83), (14, 8.40, 10.64),
     (14.9, 8.55, 10.51), (15.24, 8.65, 10.36), (15.49, 8.80, 10.18),
     (15.67, 8.99, 10.02), (15.79, 9.16, 9.80), (15.875, 9.48, 9.53),
@@ -288,6 +288,36 @@ def ellipse_y(x: float, yy: float, h: float, rx: float, rz: float, n: int = 24):
         (x + rx * math.cos(a), yy, h + rz * math.sin(a))
         for a in (math.tau * i / n for i in range(n))
     ]
+
+
+def asymmetric_nacelle_ring(
+    x: float,
+    s: float,
+    z_top: float,
+    z_bot: float,
+    rx: float,
+    z_mid: float,
+    n_upper: float = 2.0,
+    n_lower: float = 2.8,
+    n: int = 28,
+):
+    """Asymmetric vertical superellipse ring for deep-bellied Halifax inner nacelles."""
+    yy = y(s)
+    rz_up = max(0.01, z_top - z_mid)
+    rz_lo = max(0.01, z_mid - z_bot)
+    pts = []
+    for k in range(n):
+        ang = math.tau * k / n
+        ca, sa = math.cos(ang), math.sin(ang)
+        if sa >= 0.0:
+            p = 2.0 / n_upper
+            pz = z_mid + rz_up * (abs(sa) ** p)
+        else:
+            p = 2.0 / n_lower
+            pz = z_mid - rz_lo * (abs(sa) ** p)
+        px = x + math.copysign(rx * (abs(ca) ** p), ca)
+        pts.append((px, yy, pz))
+    return pts
 
 
 def patch(name: str, point, exterior, mats, pane: str = "window", div: int = 4, frame_r: float = 0.013):
@@ -901,28 +931,58 @@ def build_engines(exterior, mats):
             x = sign * span_x
             tag = f"{side}{i + 1}"
             trail = 11.56 if i == 0 else 10.19
-            cowl = s + 0.51
+            cowl = s + 0.49
 
             def at(a, xx=x, hh=h):
                 return (xx, y(a), hh)
 
-            # 1. Outer nacelle & cowling loft (exact blueprint profile, with returned inner throat lip!)
-            profile = [
-                (cowl + 0.24, 0.54, 0.52, 0.0),    # inner throat lip
-                (cowl + 0.14, 0.57, 0.55, 0.0),    # inner curve
-                (cowl + 0.14, 0.722, 0.702, 0.0),  # aft edge of bronze collector ring
-                (cowl + 0.45, 0.742, 0.732, 0.0),
-                (cowl + 1.09, 0.729, 0.728, 0.0),
-                (cowl + 1.21, 0.654, 0.675, 0.0),
-                (cowl + 1.66, 0.640, 0.620, -0.01),
-                (trail - 1.84, 0.57 if i == 0 else 0.44, 0.54, -0.02),
-                (trail - 0.85, 0.39 if i == 0 else 0.30, 0.34, 0.02),
-                (trail - 0.15, 0.16, 0.15, 0.06),
-                (trail, 0.02, 0.04, 0.08),
-            ]
+            # 1. Outer nacelle & cowling loft (exact AP 1480A circular radial cowl;
+            #    Spec 0136/0138: inner nacelles carry the authentic deep boat-hull belly
+            #    down to Z = -1.36 m across the undercarriage bay so stowed struts/oleos
+            #    and upper ~90% of the 1.50 m tyre sit inside real painted nacelle skin
+            #    behind skin-cut clamshell doors rather than bolt-on fairing plates).
+            if i == 0:
+                inner_profile = [
+                    # (s, rx, z_top, z_bot, z_mid, n_up, n_lo)
+                    (cowl + 0.24, 0.540, h + 0.520, h - 0.520, h, 2.0, 2.0),
+                    (cowl + 0.14, 0.570, h + 0.550, h - 0.550, h, 2.0, 2.0),
+                    (cowl + 0.14, 0.722, h + 0.702, h - 0.702, h, 2.0, 2.0),
+                    (cowl + 0.45, 0.742, h + 0.732, h - 0.732, h, 2.0, 2.0),
+                    (cowl + 1.09, 0.729, h + 0.728, h - 0.728, h, 2.0, 2.0),
+                    (cowl + 1.24, 0.678, h + 0.675, -1.230, h - 0.04, 2.0, 2.5),
+                    (6.36, 0.665, h + 0.630, -1.335, h - 0.08, 2.0, 3.2),
+                    (6.52, 0.660, h + 0.610, -1.358, h - 0.09, 2.0, 3.6),
+                    (7.30, 0.655, h + 0.585, -1.362, h - 0.09, 2.0, 3.6),
+                    (8.15, 0.650, h + 0.555, -1.362, h - 0.09, 2.0, 3.6),
+                    (8.85, 0.642, h + 0.530, -1.362, h - 0.09, 2.0, 3.6),
+                    (9.72, 0.632, h + 0.495, -1.345, h - 0.09, 2.0, 3.5),
+                    (10.22, 0.515, h + 0.430, -1.160, h - 0.06, 2.0, 2.8),
+                    (10.74, 0.390, h + 0.360, -0.880, h + 0.02, 2.0, 2.3),
+                    (11.41, 0.160, h + 0.210, -0.500, h + 0.06, 2.0, 2.0),
+                    (trail, 0.020, h + 0.120, -0.370, h + 0.08, 2.0, 2.0),
+                ]
+                nac_rings = [
+                    asymmetric_nacelle_ring(x, a, zt, zb, rx, zm, n_upper=nu, n_lower=nl, n=28)
+                    for a, rx, zt, zb, zm, nu, nl in inner_profile
+                ]
+            else:
+                profile = [
+                    (cowl + 0.24, 0.54, 0.52, 0.0),    # inner throat lip
+                    (cowl + 0.14, 0.57, 0.55, 0.0),    # inner curve
+                    (cowl + 0.14, 0.722, 0.702, 0.0),  # aft edge of bronze collector ring
+                    (cowl + 0.45, 0.742, 0.732, 0.0),
+                    (cowl + 1.09, 0.729, 0.728, 0.0),
+                    (cowl + 1.21, 0.654, 0.675, 0.0),
+                    (cowl + 1.66, 0.640, 0.620, -0.01),
+                    (trail - 1.84, 0.44, 0.54, -0.02),
+                    (trail - 0.85, 0.30, 0.34, 0.02),
+                    (trail - 0.15, 0.16, 0.15, 0.06),
+                    (trail, 0.02, 0.04, 0.08),
+                ]
+                nac_rings = [ellipse(x, a, h + dz, rx, rz, n=28) for a, rx, rz, dz in profile]
             nac = loft(
                 "Nacelle" + tag,
-                [ellipse(x, a, h + dz, rx, rz, n=28) for a, rx, rz, dz in profile],
+                nac_rings,
                 exterior,
                 mats["airframe"],
                 cap_start=False,
@@ -955,12 +1015,31 @@ def build_engines(exterior, mats):
                      exterior, mats["exhaust_bore"], axis=(0, 1, 0), vertices=18)
 
             # 3. 14-Cylinder Twin-Row Sleeve-Valve Bristol Hercules XVI Radial Engine
-            # Cast-grey bevel-gear nose reduction crankcase + stepped front collar + ignition ring
-            cylinder("HerculesNoseCase" + tag, at(cowl + 0.14), 0.215, 0.16,
-                     exterior, mats["engine_grey"], axis=(0, 1, 0), vertices=16)
-            cylinder("HerculesNoseCollar" + tag, at(cowl + 0.04), 0.140, 0.07,
-                     exterior, mats["metal_hub"], axis=(0, 1, 0), vertices=14)
-            cylinder("HerculesIgnitionRing" + tag, at(cowl + 0.18), 0.245, 0.026,
+            # Sculpted conical cast-alloy reduction-gear nose housing extending cleanly from
+            # the front crankcase forward to meet the Hydromatic propeller hub (eliminating
+            # the exposed bare silver propeller shaft gap).
+            loft(
+                "HerculesNoseCase" + tag,
+                [
+                    ellipse(x, a, h, r, r, 18)
+                    for a, r in (
+                        (s + 0.145, 0.168),
+                        (s + 0.175, 0.182),
+                        (s + 0.255, 0.205),
+                        (cowl - 0.03, 0.228),
+                        (cowl + 0.08, 0.258),
+                        (cowl + 0.22, 0.285),
+                    )
+                ],
+                exterior,
+                mats["engine_grey"],
+                cap_start=True,
+                cap_end=True,
+                split_angle_deg=42.0,
+            )
+            cylinder("HerculesNoseCollar" + tag, at(s + 0.165), 0.188, 0.028,
+                     exterior, mats["hot_steel"], axis=(0, 1, 0), vertices=16)
+            cylinder("HerculesIgnitionRing" + tag, at(cowl + 0.18), 0.255, 0.026,
                      exterior, mats["metal_strut"], axis=(0, 1, 0), vertices=16)
 
             # Front row (7 sleeve-valve cylinders: finned dark-iron barrels + flat-topped alloy heads)
@@ -1087,21 +1166,28 @@ def build_engines(exterior, mats):
                     mats["hot_steel"],
                 )
 
-            # 7. 3-Blade de Havilland Hydromatic Propeller (Brushed Dome + Twisted Blades + Yellow Tips!)
+            # 7. 3-Blade de Havilland Hydromatic Propeller (Matte-Black Dome Hub + Twisted Blades + Yellow Tips)
             prop = empty("Propeller" + tag, at(s), exterior)
 
-            # Brushed satin metal Hydromatic feathering dome (NO "Blades" in name -> stays in silhouette!)
+            # Compact matte-black de Havilland Hydromatic spider hub & bullet dome
+            # meeting HerculesNoseCase directly behind the blade roots (no bare silver shaft;
+            # NO "Blades" in name -> stays in silhouette matching AP 1480A tip!).
             hub_dome = loft(
                 "PropellerHub" + tag,
                 [
                     ellipse(x, s + d, h, r, r, 18)
                     for d, r in (
-                        (-0.125, 0.036), (-0.090, 0.095), (-0.035, 0.132),
-                        (0.080, 0.142), (0.220, 0.132), (0.480, 0.120), (0.640, 0.185),
+                        (-0.170, 0.038),
+                        (-0.142, 0.105),
+                        (-0.095, 0.155),
+                        (-0.030, 0.186),
+                        (0.040, 0.194),
+                        (0.115, 0.186),
+                        (0.140, 0.170),
                     )
                 ],
                 exterior,
-                mats["metal_hub"],
+                mats["prop_blade"],
                 split_angle_deg=44.0,
             )
             parent_at(hub_dome, prop)
@@ -1160,11 +1246,11 @@ def build_engines(exterior, mats):
 
                 cuff = cylinder_between(
                     f"PropellerBladesCuff{tag}_{j}",
-                    (x + rx * 0.10, y(s), h + rz * 0.10),
-                    (x + rx * 0.24, y(s), h + rz * 0.24),
-                    0.056,
+                    (x + rx * 0.14, y(s), h + rz * 0.14),
+                    (x + rx * 0.25, y(s), h + rz * 0.25),
+                    0.062,
                     exterior,
-                    mats["metal_strut"],
+                    mats["hot_steel"],
                     vertices=10,
                 )
                 cuff_meshes.append(cuff)
