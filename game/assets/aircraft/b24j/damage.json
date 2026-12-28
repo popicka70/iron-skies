@@ -13,7 +13,7 @@
     {"partId": "ElevatorR", "center": [-10.675, 1.994, -0.85], "halfExtents": [0.701, 1.966, 0.083]},
     {"partId": "Rudder", "center": [-11.126, 3.96, -1.163], "halfExtents": [0.425, 0.081, 1.57]},
     {"partId": "Rudder", "center": [-11.126, -3.96, -1.163], "halfExtents": [0.425, 0.081, 1.57]},
-    {"partId": "FuselageFront", "center": [4.264, 0.0, 0.089], "halfExtents": [3.111, 1.129, 1.665]},
+    {"partId": "FuselageFront", "center": [4.265, 0.0, 0.089], "halfExtents": [3.112, 1.129, 1.665]},
     {"partId": "FuselageCenter", "center": [-0.43, 0.0, 0.234], "halfExtents": [1.54, 1.22, 1.588]},
     {"partId": "FuselageRear", "center": [-7.111, 0.0, 0.312], "halfExtents": [5.087, 1.128, 1.521]},
     {"partId": "Cockpit", "center": [3.675, 0.0, -0.695], "halfExtents": [0.625, 0.76, 0.515]},

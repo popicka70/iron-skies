@@ -1,5 +1,5 @@
-base = "eeac55d2f69c92b8b67719538a454314c44f6881dbd0d906b6a60e0b9f52ddb5"
-base_size = 14859525
+base = "2814a8e4f10e718d5a91b6f242e1992b4c4109ba9f8efb5542fbe0bde7286d2f"
+base_size = 14899020
 remove = ["ExteriorWheelWell"]
 
 # The deep wheel-bay nacelle with blunt rounded tail cap is now built natively in tools/blender/build_b25j.py
