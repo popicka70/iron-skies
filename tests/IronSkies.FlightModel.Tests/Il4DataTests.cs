@@ -33,8 +33,8 @@ public sealed class Il4DataTests
         Assert.Equal(2, d.EngineCount);
         Assert.Equal("left", d.EngineUnits[0].Id);
         Assert.Equal("right", d.EngineUnits[1].Id);
-        Assert.Equal(-2.750, d.EngineUnits[0].PositionBody.Y, 0.02);
-        Assert.Equal(2.750, d.EngineUnits[1].PositionBody.Y, 0.02);
+        Assert.Equal(-2.600, d.EngineUnits[0].PositionBody.Y, 0.02);
+        Assert.Equal(2.600, d.EngineUnits[1].PositionBody.Y, 0.02);
         Assert.Equal(2.820, d.EngineUnits[0].PositionBody.X, 0.02);
         Assert.Equal(EngineRotation.Clockwise, d.EngineUnits[0].Rotation);
         Assert.Equal(EngineRotation.Clockwise, d.EngineUnits[1].Rotation);
