@@ -56,6 +56,22 @@ class SideProfileTests(unittest.TestCase):
         rows = profile.measure(slab(-1, 1, -0.5, 0.5), np.array(["Other"] * 2), self.SPEC)
         self.assertEqual([r["ok"] for r in rows], [True, True, False, False])
 
+    def test_every_flyable_aircraft_has_a_side_profile(self):
+        flyable = sorted(p.parent.name for p in (ROOT / "game/assets/aircraft").glob("*/aircraft.json"))
+        cockpit_dirs = sorted(p.parent.name for p in (ROOT / "art/aircraft").glob("*/cockpit_geometry.toml"))
+        self.assertGreaterEqual(len(flyable), 47)
+        self.assertEqual(cockpit_dirs, flyable)
+
+        profile_paths = {p.parent.name: p for p in (ROOT / "art/aircraft").glob("*/side_profile.toml")}
+        missing = [aircraft for aircraft in flyable if aircraft not in profile_paths]
+        self.assertEqual(missing, [], f"Flyable aircraft missing side_profile.toml: {missing}")
+
+        for aircraft in flyable:
+            spec = tomllib.loads(profile_paths[aircraft].read_text(encoding="utf-8"))
+            self.assertIn("tolerance_m", spec, aircraft)
+            self.assertGreater(len(spec.get("top", ())), 0, aircraft)
+            self.assertGreater(len(spec.get("bottom", ())), 0, aircraft)
+
 
 class ShapeTests(unittest.TestCase):
     @classmethod
