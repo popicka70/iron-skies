@@ -682,6 +682,248 @@ def bake_geometry_buffers(objects: list[bpy.types.Object], out_dir: str, size: i
     scene.render.engine = prev_engine
 
 
+def _pw_interp(val: float, knots: tuple[tuple[float, float], ...]) -> float:
+    """Piecewise-linear interpolation on knots sorted by ascending or descending x."""
+    if knots[0][0] > knots[-1][0]:
+        knots = tuple(reversed(knots))
+    if val <= knots[0][0]:
+        return knots[0][1]
+    if val >= knots[-1][0]:
+        return knots[-1][1]
+    for (x0, y0), (x1, y1) in zip(knots, knots[1:]):
+        if x0 <= val <= x1:
+            t = (val - x0) / max(x1 - x0, 1e-9)
+            return y0 + t * (y1 - y0)
+    return knots[-1][1]
+
+
+def _smoothstep(edge0: float, edge1: float, x: float) -> float:
+    if edge1 == edge0:
+        return 1.0 if x >= edge1 else 0.0
+    t = max(0.0, min(1.0, (x - edge0) / (edge1 - edge0)))
+    return t * t * (3.0 - 2.0 * t)
+
+
+def reshape_rear_canopy_and_turtledeck(
+    glass_isls: list[dict],
+    am_grp: dict[str, list[dict]],
+    ail_grp: dict[str, list[dict]],
+    fin_grp: dict[str, list[dict]],
+) -> None:
+    """Reshape the Ju 87 D-5 rear greenhouse canopy, aft turtledeck, aerial mast & rear MG 81Z.
+
+    Matches the independent Ju 87 D-5 3-view and RAF Museum Hendon Stuka photos (Spec 0138):
+    - Keeps windscreen and pilot cockpit (Y >= -0.55) 100% unchanged so pilot eye datum
+      (0.0, -0.450, 0.935) and ArmourPane boreline remain bit-identical.
+    - Shortens the rear Bordfunker greenhouse behind CANOPY_HOOD_REAR_Y (-1.085) from
+      Y = -3.015 to Y = -2.365 and slopes the roofline smoothly down into the compact
+      rounded aft MG 81Z cupola.
+    - Applies ONE shared continuous diffeomorphism F_fuse(x, y, z) to BOTH fuselage side
+      walls (fin_grp) AND the dorsal turtledeck top shell (ail_grp) so every seam vertex
+      stays 100% coincident and welds cleanly via remove_doubles (0 holes, smooth spine).
+    - Seats the dorsal radio mast flush on the lowered canopy roof (keeping wire attached)
+      and tucks a compact rear MG 81Z collar & twin barrels cleanly into the shortened
+      cupola gun slot inside exterior_hide_cap.py's RearGunStatic bounds.
+    """
+    y_hood_rear = CANOPY_HOOD_REAR_Y  # -1.085
+    y_glass_old_end = -3.015
+    y_glass_new_end = -2.365
+    ky_can = (y_glass_new_end - y_hood_rear) / (y_glass_old_end - y_hood_rear)
+
+    def map_can_y(y: float) -> float:
+        return y if y >= y_hood_rear else y_hood_rear + (y - y_hood_rear) * ky_can
+
+    # Shared longitudinal warp for upper fuselage & turtledeck (preserves seam coincidence!)
+    y_td_old = -2.923
+    y_td_new = -2.350
+    y_td_join = -3.358
+
+    def map_upper_fuse_y(y: float) -> float:
+        if y >= y_hood_rear or y <= y_td_join:
+            return y
+        if y >= y_td_old:
+            t = (y - y_hood_rear) / (y_td_old - y_hood_rear)
+            return y_hood_rear + t * (y_td_new - y_hood_rear)
+        t = (y - y_td_join) / (y_td_old - y_td_join)
+        return y_td_join + t * (y_td_new - y_td_join)
+
+    # Original mgg8 canopy crown Z vs original Y
+    z_top_old_k = (
+        (-0.55, 1.139), (-0.75, 1.139), (-1.09, 1.124), (-1.52, 1.113),
+        (-1.92, 1.089), (-2.30, 1.029), (-2.67, 0.853), (-2.95, 0.719), (-3.02, 0.690),
+    )
+    # Target Ju 87 D-5 roofline Z vs new Y' (from independent Ju 87 D-5 3-view)
+    z_top_new_k = (
+        (-0.55, 1.139), (-0.75, 1.106), (-1.085, 1.045), (-1.35, 0.992),
+        (-1.65, 0.926), (-1.90, 0.870), (-2.02, 0.838), (-2.14, 0.788),
+        (-2.24, 0.715), (-2.31, 0.618), (-2.365, 0.495),
+    )
+    # Original fuselage side upper lip Z vs original Y (y >= y_td_old)
+    z_lip_old_k = (
+        (-1.085, 0.692), (-1.50, 0.691), (-2.00, 0.689), (-2.40, 0.663),
+        (-2.70, 0.661), (-2.85, 0.655), (-2.923, 0.646),
+    )
+    # Target fuselage side upper lip Z vs new Y' (y' in [-2.350 .. -1.085])
+    # Ends at Z = 0.453 at y' = -2.350 to match warp_fuse_pt on the turtledeck side to 0.0 mm!
+    z_lip_new_k = (
+        (-1.085, 0.692), (-1.45, 0.674), (-1.80, 0.642), (-2.05, 0.598),
+        (-2.22, 0.540), (-2.350, 0.453),
+    )
+    # Original turtledeck centerline crown Z vs original Y (y in [-3.358 .. -2.923])
+    z_td_crown_old_k = (
+        (-2.923, 0.680), (-2.972, 0.671), (-3.020, 0.615), (-3.068, 0.545),
+        (-3.116, 0.495), (-3.165, 0.460), (-3.213, 0.438), (-3.262, 0.422),
+        (-3.310, 0.414), (-3.358, 0.409),
+    )
+    # Target sleek Ju 87 D-5 dorsal spine crown Z vs new Y' (y' in [-3.358 .. -2.350])
+    z_td_crown_new_k = (
+        (-2.350, 0.486), (-2.55, 0.470), (-2.75, 0.454), (-2.95, 0.438),
+        (-3.15, 0.422), (-3.358, 0.409),
+    )
+    z_base_fuse = -0.350
+
+    def warp_fuse_pt(p: Vector) -> Vector:
+        """Single shared C1 continuous map for fin_grp['fuselage_side'] AND ail_grp['fuselage_top']."""
+        if not (y_td_join < p.y < y_hood_rear) or p.z <= -0.450:
+            return p
+        # Wide 0.75 m vertical blend prevents any flank crease; every seam vert has z >= 0.309 -> wy = 1.0!
+        wy = _smoothstep(-0.450, 0.300, p.z)
+        y_old = p.y
+        y_new = y_old + wy * (map_upper_fuse_y(y_old) - y_old)
+
+        if p.z <= z_base_fuse:
+            return Vector((p.x, y_new, p.z))
+
+        if y_old >= y_td_old:
+            z_ref_old = _pw_interp(y_old, z_lip_old_k)
+            z_ref_new = _pw_interp(y_new, z_lip_new_k)
+        else:
+            z_ref_old = _pw_interp(y_old, z_td_crown_old_k)
+            z_ref_new = _pw_interp(y_new, z_td_crown_new_k)
+
+        wz = _smoothstep(z_base_fuse, z_ref_old, p.z)
+        z_new = p.z + wz * (z_ref_new - z_ref_old)
+        return Vector((p.x, y_new, z_new))
+
+    def warp_canopy_pt(p: Vector) -> Vector:
+        if p.y >= -0.55:
+            return p
+        y_old = p.y
+        y_new = map_can_y(y_old)
+        z_s_old = 0.654 - 0.002 * max(0.0, (-y_old - 1.0) / 2.0)
+        z_t_old = _pw_interp(y_old, z_top_old_k)
+        z_s_new = _pw_interp(max(y_new, y_td_new), z_lip_new_k) - 0.036
+        z_t_new = _pw_interp(y_new, z_top_new_k)
+        h_old = max(z_t_old - z_s_old, 0.055)
+        h_new = max(z_t_new - z_s_new, 0.055)
+        f = (p.z - z_s_old) / h_old
+        z_new = z_s_new + f * h_new
+        # Taper rear cupola width cleanly into fin[0]'s welded shoulder (|X| = 0.232 at Y = -2.35)
+        tx = _smoothstep(-1.75, -2.365, y_new)
+        x_scale = 1.0 - 0.22 * tx
+        return Vector((p.x * x_scale, y_new, z_new))
+
+    def refresh_island_bounds(isl: dict) -> None:
+        coords = isl["coords"]
+        lo = Vector((min(p.x for p in coords), min(p.y for p in coords), min(p.z for p in coords)))
+        hi = Vector((max(p.x for p in coords), max(p.y for p in coords), max(p.z for p in coords)))
+        isl["min"], isl["max"], isl["size"], isl["ctr"] = lo, hi, hi - lo, 0.5 * (lo + hi)
+
+    # 1. Canopy glass, bows, and longitudinal rails
+    for isl in (
+        glass_isls
+        + am_grp["canopy_bows_fixed"]
+        + am_grp["canopy_bows_hood"]
+        + am_grp["canopy_rails"]
+    ):
+        isl["coords"] = [warp_canopy_pt(p) for p in isl["coords"]]
+        refresh_island_bounds(isl)
+
+    # 2. Exterior simplified cockpit interior (keep tucked cleanly inside shortened/lowered canopy)
+    for isl in am_grp["ext_interior"]:
+        if isl["max"].z < 0.36 and isl["max"].y < -2.85 and abs(isl["ctr"].x) > 0.30:
+            continue
+        new_coords = []
+        for p in isl["coords"]:
+            if p.y < y_hood_rear:
+                yn = map_can_y(p.y)
+                z_lim = _pw_interp(max(yn, y_td_new), z_lip_new_k) - 0.030
+                zn = min(p.z, z_lim) if p.z > 0.25 else p.z
+                tx = _smoothstep(-1.60, -2.365, yn)
+                new_coords.append(Vector((p.x * (1.0 - 0.28 * tx), yn, zn)))
+            else:
+                new_coords.append(p)
+        isl["coords"] = new_coords
+        refresh_island_bounds(isl)
+
+    # 3. Fuselage side walls & rear turtledeck top shell: IDENTICAL shared warp -> 100% welded seam!
+    for isl in fin_grp["fuselage_side"] + ail_grp["fuselage_top"]:
+        isl["coords"] = [warp_fuse_pt(p) for p in isl["coords"]]
+        refresh_island_bounds(isl)
+
+    # 4. Dorsal radio mast & aerial wire: seat mast flush on lowered canopy roof at Y = -1.46
+    mast_dy = -0.100
+    for isl in am_grp["aerial"]:
+        if isl["min"].y < -5.0:
+            new_coords = []
+            for p in isl["coords"]:
+                w = _smoothstep(-6.0, -1.5, p.y)
+                new_coords.append(Vector((p.x, p.y + w * mast_dy, p.z)))
+            isl["coords"] = new_coords
+        else:
+            z_lo_m, z_hi_m = isl["min"].z, isl["max"].z
+            z_base_new = 0.920
+            new_coords = []
+            for p in isl["coords"]:
+                tz = (p.z - z_lo_m) / max(z_hi_m - z_lo_m, 0.05)
+                zn = z_base_new + tz * (z_hi_m - z_base_new)
+                new_coords.append(Vector((p.x, p.y + mast_dy, zn)))
+            isl["coords"] = new_coords
+        refresh_island_bounds(isl)
+
+    # 5. Rear twin MG 81Z barrels & compact gun collar: tucked flush inside aft cupola opening
+    #    Keep ALL faces strictly inside exterior_hide_cap.py RearGunStatic bounds:
+    #    abs(x) < 0.25, -3.30 < y < -2.35, 0.45 < z < 0.95.
+    mg_piv_old = Vector((0.0, -2.664, 0.755))
+    mg_piv_new = Vector((0.0, -2.400, 0.640))
+    # In Blender (+X stbd, +Y fwd, +Z up), rotating aft-pointing -Y upward (+Z) is -angle around +X.
+    rot_up = Matrix.Rotation(math.radians(-7.5), 3, "X")
+    for isl in am_grp["rear_mg"]:
+        isl["coords"] = [mg_piv_new + rot_up @ (p - mg_piv_old) for p in isl["coords"]]
+        refresh_island_bounds(isl)
+
+    for isl in am_grp["rear_mount"]:
+        ctr = isl["ctr"]
+        span_z = isl["size"].z
+        if span_z > 0.30:
+            # Oversized mgg8 vertical bulkhead disc (0.44 m diam): shrink into compact 0.13 m radius gun collar
+            new_coords = []
+            for p in isl["coords"]:
+                dx = (p.x - ctr.x) * 0.56
+                dy = (p.y - ctr.y) * 0.55
+                dz = (p.z - ctr.z) * 0.52
+                new_coords.append(Vector((
+                    dx,
+                    min(-2.362, -2.385 + dy),
+                    max(0.470, 0.590 + dz),
+                )))
+            isl["coords"] = new_coords
+        else:
+            # Twin breech block & upper mount yoke: align cleanly with new MG 81Z pivot
+            new_coords = []
+            for p in isl["coords"]:
+                dx = p.x * 0.85
+                dy = p.y - (-2.55)
+                dz = p.z - 0.755
+                new_coords.append(Vector((
+                    dx,
+                    min(-2.362, -2.445 + dy * 0.72),
+                    max(0.470, 0.615 + dz * 0.75),
+                )))
+            isl["coords"] = new_coords
+        refresh_island_bounds(isl)
+
+
 # ---------------------------------------------------------------------------
 # Main build pipeline
 # ---------------------------------------------------------------------------
@@ -961,6 +1203,9 @@ def main() -> None:
             fin_grp["scoop_side"].append(isl)
         else:
             fin_grp["tail_struts"].append(isl)
+
+    # Reshape rear Bordfunker greenhouse, aft turtledeck, aerial mast & rear MG 81Z (Spec 0138)
+    reshape_rear_canopy_and_turtledeck(glass_isls, am_grp, ail_grp, fin_grp)
 
     # 3. Create collections and clean PBR materials
     exterior = new_collection("Exterior")

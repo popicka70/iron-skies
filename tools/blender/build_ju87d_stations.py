@@ -46,9 +46,9 @@ def _build_stuka_rear_bstand(root: bpy.types.Object, col: bpy.types.Collection) 
 
     # Tapered flat-panel Ju 87 D-5 rear greenhouse canopy framing (open aft firing cutout around -Y!)
     can_sts = (
-        (1.06, 0.38, 0.25, -0.14, 0.32),
-        (0.58, 0.36, 0.23, -0.14, 0.30),
-        (0.06, 0.33, 0.19, -0.14, 0.24),
+        (1.08, 0.36, 0.23, -0.14, 0.31),
+        (0.66, 0.34, 0.21, -0.14, 0.25),
+        (0.28, 0.30, 0.17, -0.14, 0.20),
     )
     rings = [
         [(-w_b, y_s, z_b), (-w_t, y_s, z_t), (w_t, y_s, z_t), (w_b, y_s, z_b)]
@@ -114,17 +114,18 @@ def main() -> None:
     bpy.context.scene.collection.children.link(col)
 
     # Rear B-Stand (twin 7.92 mm MG 81Z on GSL-K 81Z sliding rail, Kreiskorn ring-and-bead sight)
-    # Pivot [-2.664, 0.0, -0.79] and start aim (180 deg, +18 deg) match gunners.json exactly.
+    # Pivot [-2.42, 0.0, -0.68] and start aim (180 deg, +18 deg) match gunners.json exactly.
     h_rear = create_station_hierarchy(
         "rear",
-        body_to_blender((-2.664, 0.0, -0.79)),
+        body_to_blender((-2.42, 0.0, -0.68)),
         col,
         start_az_deg=180.0,
         start_el_deg=18.0,
     )
     w_rear = build_weapon_mg81z_twin("rear", h_rear["pitch"], col, barrel_spacing=0.09, barrel_length=0.56)
     build_sight_ring_and_bead("rear", h_rear["pitch"], col, sight_origin=w_rear["recommended_sight_origin"])
-    create_empty("EyeTrack_rear", w_rear["recommended_eye_track"], h_rear["pitch"], col, display_size=0.09)
+    # 0.31 m eye-to-sight relief keeps gunner head inside the tapered Ju 87 D-5 rear cupola across +-60 deg traverse.
+    create_empty("EyeTrack_rear", (0.0, -0.26, 0.120), h_rear["pitch"], col, display_size=0.09)
     _build_stuka_rear_bstand(h_rear["root"], col)
 
     bpy.context.view_layer.update()

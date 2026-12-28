@@ -20,9 +20,9 @@
   },
   "expected_span_m": 15.0,
   "expected_length_m": 11.5,
-  "triangles": 54190,
-  "objects": 41,
-  "meshes": 29,
+  "triangles": 54241,
+  "objects": 43,
+  "meshes": 30,
   "materials": [
     "airframe",
     "cockpit_dark",
@@ -59,6 +59,7 @@
     "ElevatorL",
     "ElevatorR",
     "ExteriorHardware",
+    "ExteriorHideCap_rear",
     "ExteriorStatic",
     "FlapL",
     "FlapR",
@@ -85,6 +86,7 @@
     "PropBlade1",
     "PropBlade2",
     "Propeller",
+    "RearGunStatic",
     "Rudder",
     "Spinner"
   ],
