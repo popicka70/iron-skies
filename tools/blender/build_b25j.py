@@ -112,23 +112,24 @@ FUSELAGE_TOP = BP.top_curve(
         (_y(-0.30), _y(3.75)),
         (_y(4.25), _y(5.25)),
         (_y(5.85), _y(6.30)),
-        (_y(13.00), _y(FUSELAGE_END_S + 0.4)),
+        (_y(8.80), _y(FUSELAGE_END_S + 0.4)),
     ],
     anchors=[
         (_y(-0.25), _z(-0.56)), (_y(-0.20), _z(-0.32)),
-        (_y(-0.08), _z(-0.14)), (_y(0.15), _z(-0.015)),
-        (_y(0.48), _z(0.075)), (_y(0.88), _z(0.150)),
-        (_y(1.30), _z(0.202)), (_y(1.70), _z(0.232)),
+        (_y(-0.08), _z(-0.14)), (_y(0.15), _z(-0.035)),
+        (_y(0.48), _z(0.055)), (_y(0.88), _z(0.205)),
+        (_y(1.30), _z(0.255)), (_y(1.65), _z(0.282)),
         (_y(2.00), _z(0.245)),
         (_y(2.20), _z(0.265)), (_y(2.50), _z(0.655)),
         (_y(3.00), _z(0.655)), (_y(3.65), _z(0.655)),
         (_y(4.00), _z(0.655)),
         (_y(4.25), _z(0.655)), (_y(5.25), _z(0.665)),
         (_y(5.55), _z(0.585)), (_y(5.85), _z(0.565)),
-        (_y(6.30), _z(0.535)), (_y(8.0), _z(0.535)),
-        (_y(10.0), _z(0.445)), (_y(12.0), _z(0.305)),
-        (_y(13.00), _z(0.245)), (_y(14.00), _z(0.220)),
-        (_y(14.90), _z(0.200)), (_y(15.52), _z(0.175)),
+        (_y(6.30), _z(0.535)), (_y(8.0), _z(0.625)),
+        (_y(9.20), _z(0.575)), (_y(10.00), _z(0.535)), (_y(11.20), _z(0.455)),
+        (_y(12.60), _z(0.345)), (_y(13.50), _z(0.270)),
+        (_y(14.20), _z(0.240)),
+        (_y(14.90), _z(0.210)), (_y(15.52), _z(0.175)),
         (_y(15.72), _z(0.115)), (_y(15.84), _z(0.015)),
         (_y(FUSELAGE_END_S), _z(-0.090)),
     ],
@@ -138,17 +139,19 @@ FUSELAGE_BOTTOM = BP.bottom_curve(
     windows=[
         (_y(-0.30), _y(2.65)),
         (_y(2.65), _y(3.70)),
+        (_y(3.70), _y(13.00)),
         (_y(13.00), _y(FUSELAGE_END_S + 0.4)),
     ],
     anchors=[
-        (_y(-0.25), _z(-0.58)), (_y(-0.20), _z(-0.98)),
-        (_y(-0.06), _z(-1.32)), (_y(0.15), _z(-1.46)),
-        (_y(0.55), _z(-1.53)), (_y(1.25), _z(-1.58)),
-        (_y(2.00), _z(-1.62)), (_y(2.65), _z(-1.66)),
-        (_y(3.70), _z(-1.70)), (_y(6.0), _z(-1.71)),
-        (_y(10.0), _z(-1.56)), (_y(12.0), _z(-1.31)),
-        (_y(13.00), _z(-1.15)), (_y(14.40), _z(-0.88)),
-        (_y(15.20), _z(-0.66)), (_y(15.56), _z(-0.54)),
+        (_y(-0.25), _z(-0.58)), (_y(-0.20), _z(-0.95)),
+        (_y(-0.06), _z(-1.26)), (_y(0.15), _z(-1.38)),
+        (_y(0.55), _z(-1.43)), (_y(1.25), _z(-1.49)),
+        (_y(2.00), _z(-1.55)), (_y(2.65), _z(-1.59)),
+        (_y(3.70), _z(-1.62)), (_y(6.0), _z(-1.625)),
+        (_y(8.2), _z(-1.59)), (_y(10.0), _z(-1.485)),
+        (_y(11.5), _z(-1.33)), (_y(12.8), _z(-1.14)),
+        (_y(13.80), _z(-0.96)), (_y(14.40), _z(-0.84)),
+        (_y(15.20), _z(-0.64)), (_y(15.56), _z(-0.54)),
         (_y(15.78), _z(-0.42)), (_y(FUSELAGE_END_S), _z(-0.26)),
     ],
     radius=2,
@@ -234,7 +237,7 @@ _TAIL_STATIONS_S = [
     (3.40, 14.010, 15.240),
 ]
 TAIL = Planform([(x, _y(le), _y(te)) for x, le, te in _TAIL_STATIONS_S], TAIL_ROOT_X, TAIL_SPAN_HALF)
-TAIL_Z = 0.88
+TAIL_Z = 0.81
 TAIL_DIHEDRAL = 0.0
 TAIL_THICKNESS = 0.09
 
@@ -986,28 +989,28 @@ def tail_section_loop(x: float, c0: float, c1: float, n_chord: int = 10):
 
 
 # Full twin oval endplate B-25J vertical fins extending authentically both ABOVE and BELOW
-# the horizontal tailplane (TAIL_Z = 0.88 m): (model z, LE s, TE s)
+# the horizontal tailplane (TAIL_Z = 0.81 m): (model z, LE s, TE s)
 _FIN_STATIONS = [
-    (0.32, 14.14, 14.96),
-    (0.40, 13.88, 15.24),
-    (0.54, 13.75, 15.38),
-    (0.72, 13.72, 15.42),
-    (0.88, 13.71, 15.43),
-    (1.10, 13.72, 15.43),
-    (1.48, 13.79, 15.41),
-    (1.83, 13.87, 15.41),
-    (2.08, 13.93, 15.41),
-    (2.31, 13.98, 15.41),
-    (2.44, 14.02, 15.36),
-    (2.55, 14.05, 15.24),
-    (2.67, 14.14, 15.04),
-    (2.77, 14.34, 14.67),
+    (0.24, 14.08, 14.98),
+    (0.34, 13.80, 15.36),
+    (0.54, 13.68, 15.42),
+    (0.72, 13.66, 15.43),
+    (0.88, 13.65, 15.44),
+    (1.10, 13.66, 15.44),
+    (1.48, 13.73, 15.42),
+    (1.83, 13.81, 15.42),
+    (2.08, 13.87, 15.42),
+    (2.31, 13.92, 15.42),
+    (2.48, 13.97, 15.40),
+    (2.61, 14.04, 15.36),
+    (2.70, 14.12, 15.18),
+    (2.79, 14.34, 14.74),
 ]
 _FIN_WIDTHS = [
-    (0.32, 0.024), (0.40, 0.048), (0.54, 0.072), (0.72, 0.094),
+    (0.24, 0.024), (0.34, 0.048), (0.54, 0.072), (0.72, 0.094),
     (0.88, 0.105), (1.10, 0.102), (1.48, 0.094), (1.83, 0.086),
-    (2.08, 0.078), (2.31, 0.068), (2.44, 0.058), (2.55, 0.048),
-    (2.67, 0.035), (2.77, 0.020),
+    (2.08, 0.078), (2.31, 0.068), (2.48, 0.058), (2.61, 0.048),
+    (2.70, 0.035), (2.79, 0.020),
 ]
 
 
@@ -1149,7 +1152,7 @@ def build_surfaces(exterior, mats):
 
 
 def build_fins(exterior, mats):
-    """Twin oval endplate B-25J vertical fins (extending both above & below TAIL_Z = 0.88 m)
+    """Twin oval endplate B-25J vertical fins (extending both above & below TAIL_Z = 0.81 m)
     & cleanly separated full-height twin rudders (`Rudder` -> `RudderL/R`)."""
     mat = mats["airframe"]
     hinge_y = _y(RUDDER_HINGE_S)
@@ -1158,8 +1161,8 @@ def build_fins(exterior, mats):
     for sign, suffix in ((-1.0, "L"), (1.0, "R")):
         x = sign * (TAIL_SPAN_HALF - 0.10)  # +/-3.30 m
 
-        # Rounded oval fin lower cap (z <= 0.54, below rudder bottom)
-        fin_bot_levels = [z for z, _, _ in _FIN_STATIONS if z <= 0.54]
+        # Rounded oval fin lower cap (z <= 0.34, below rudder bottom)
+        fin_bot_levels = [z for z, _, _ in _FIN_STATIONS if z <= 0.34]
         fin_bot_rings = []
         for z in fin_bot_levels:
             le_y, te_y = fin_le_te_at(z)
@@ -1174,8 +1177,8 @@ def build_fins(exterior, mats):
                        cap_start=True, cap_end=True, split_angle_deg=32.0)
         set_part_tag(fin_bot, 4)
 
-        # Fixed vertical fin between lower & upper rounded caps (0.54 <= z <= 2.55), stopping at hinge_y + 0.008
-        fin_low_levels = [z for z, _, _ in _FIN_STATIONS if 0.54 <= z <= 2.55]
+        # Fixed vertical fin between lower & upper rounded caps (0.34 <= z <= 2.61), stopping at hinge_y + 0.008
+        fin_low_levels = [z for z, _, _ in _FIN_STATIONS if 0.34 <= z <= 2.61]
         fin_low_rings = []
         for z in fin_low_levels:
             le_y, te_y = fin_le_te_at(z)
@@ -1200,8 +1203,8 @@ def build_fins(exterior, mats):
                        cap_start=True, cap_end=True, split_angle_deg=32.0)
         set_part_tag(fin_low, 4)
 
-        # Rounded oval fin upper cap (z >= 2.55)
-        fin_cap_levels = [z for z, _, _ in _FIN_STATIONS if z >= 2.55]
+        # Rounded oval fin upper cap (z >= 2.61)
+        fin_cap_levels = [z for z, _, _ in _FIN_STATIONS if z >= 2.61]
         fin_cap_rings = []
         for z in fin_cap_levels:
             le_y, te_y = fin_le_te_at(z)
@@ -1216,9 +1219,9 @@ def build_fins(exterior, mats):
                        cap_start=True, cap_end=True, split_angle_deg=32.0)
         set_part_tag(fin_cap, 4)
 
-        # Cleanly separated full-height RudderL/R (0.55..2.54 m, physical 8 mm gap, parented to `Rudder`!)
+        # Cleanly separated full-height RudderL/R (0.35..2.61 m, physical 8 mm gap, parented to `Rudder`!)
         pivot = (x, hinge_y, 1.50)
-        rudder_levels = [0.55 + (2.54 - 0.55) * i / 12.0 for i in range(13)]
+        rudder_levels = [0.35 + (2.61 - 0.35) * i / 14.0 for i in range(15)]
         rudder_rings = []
         for z in rudder_levels:
             le_y, te_y = fin_le_te_at(z)
@@ -1786,7 +1789,7 @@ def build_turrets_guns_and_details(exterior, mats):
     dy = _y(DORSAL_TURRET_S)  # +0.96 m
     _, d_top, _, _ = fuselage_station_at(dy)
     d_base_z = d_top - 0.04
-    d_h = 0.36
+    d_h = 0.49
     # Static fuselage mounting collar stays visible even in first-person dorsal view
     cylinder("DorsalTurretCollar", (0.0, dy, d_base_z + 0.02), 0.57, 0.075,
              exterior, mats["metal_strut"], axis=(0, 0, 1), vertices=26)
@@ -1871,7 +1874,7 @@ def build_turrets_guns_and_details(exterior, mats):
                    exterior, mats["cockpit_dark"])
 
     # Raised 3-section upper tail gunner's glazed greenhouse canopy (s = 14.74..15.66):
-    # rises to z = +1.30 m above TAIL_Z = 0.88 m, then slopes steeply down aft behind the
+    # rises to z = +1.30 m above TAIL_Z = 0.81 m, then slopes steeply down aft behind the
     # rudder TE (s = 15.44..15.66) to blend cleanly into the rounded Bell M-7 aft dome!
     tg_canopy_grid = [
         # Row 0: Front greenhouse bow meeting painted TailGunnerFairing (s = 14.74)
@@ -2330,6 +2333,17 @@ def consolidate(exterior, mats):
     static_parts.sort(key=lambda o: (0 if o.name == "Fuselage" else 1, o.name))
     ext_static = join_meshes("ExteriorStatic", static_parts, exterior)
     protected.add(ext_static)
+
+    # Route aerial mast & HF wires into ExteriorHardware so thin aerials stay out of side-profile scanning.
+    hw_parts = [
+        obj for obj in collection_objects(exterior)
+        if obj.type == "MESH" and obj not in protected
+        and obj.name in ("AntennaMast", "AntennaWireL", "AntennaWireR")
+    ]
+    if hw_parts:
+        ext_hw = join_meshes("ExteriorHardware", hw_parts, exterior) if len(hw_parts) > 1 else hw_parts[0]
+        ext_hw.name = "ExteriorHardware"
+        protected.add(ext_hw)
 
     # 2. All remaining external showcase details grouped cleanly per single material
     groups = [
