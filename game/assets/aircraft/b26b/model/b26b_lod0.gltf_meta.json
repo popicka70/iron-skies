@@ -10,19 +10,19 @@
     "max": [
       10.8205,
       6.68,
-      3.705
+      3.685
     ],
     "size": [
       21.641,
       17.74,
-      6.005
+      5.985
     ]
   },
-  "expected_span_m": 21.641,
-  "expected_length_m": 17.726,
-  "triangles": 54983,
-  "objects": 184,
-  "meshes": 130,
+  "expected_span_m": 21.64,
+  "expected_length_m": 17.73,
+  "triangles": 55237,
+  "objects": 185,
+  "meshes": 131,
   "materials": [
     "airframe",
     "chrome",
@@ -112,17 +112,18 @@
     "ExteriorCockpitDark",
     "ExteriorCockpitFrame",
     "ExteriorCowlFlap",
-    "ExteriorDark",
     "ExteriorEngineGrey",
     "ExteriorEngineIron",
     "ExteriorExhaust",
     "ExteriorExhaustBore",
     "ExteriorFrame",
+    "ExteriorGearBay_dark",
     "ExteriorGearBay_wheel_well",
     "ExteriorGearBay_wheel_well_rib",
     "ExteriorGlass",
     "ExteriorGlassClear",
     "ExteriorGunMetal",
+    "ExteriorHardware",
     "ExteriorHideCap_bombardier",
     "ExteriorHideCap_nose",
     "ExteriorHideCap_tail",

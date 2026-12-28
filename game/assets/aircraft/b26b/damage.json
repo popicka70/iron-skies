@@ -18,7 +18,7 @@
     {"partId": "FuselageFront", "center": [3.761, 0.0, 0.105], "halfExtents": [2.888, 1.076, 1.165]},
     {"partId": "FuselageCenter", "center": [-0.668, 0.0, 0.103], "halfExtents": [1.517, 1.173, 1.178]},
     {"partId": "FuselageRear", "center": [-6.546, 0.0, 0.002], "halfExtents": [4.334, 1.085, 1.193]},
-    {"partId": "Cockpit", "center": [2.025, 0.0, -0.76], "halfExtents": [0.625, 0.62, 0.515]},
+    {"partId": "Cockpit", "center": [3.445, 0.0, -0.455], "halfExtents": [0.625, 0.62, 0.515]},
     {"partId": "Engine0", "center": [1.71, -3.34, -0.112], "halfExtents": [0.85, 0.773, 0.775]},
     {"partId": "Engine1", "center": [1.71, 3.34, -0.112], "halfExtents": [0.85, 0.773, 0.775]},
     {"partId": "FuelTankWingR", "center": [-0.436, 4.321, -0.543], "halfExtents": [0.45, 0.981, 0.194]},
