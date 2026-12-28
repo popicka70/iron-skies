@@ -1503,14 +1503,15 @@ def build_cabin(c: Ju52ShowcaseCockpit, ext: dict) -> None:
 
     # 3. Forward Engine Firewall Bulkhead (Y = 2.845, sealing cleanly behind nose BMW 132A-3 firewall!)
     fwd_y = FWD_FIREWALL_Y - 0.012
-    z_f_top = min(0.960, hull_top_z(0.0, fwd_y, hull_bvh, skin_bvh) - 0.042)
+    z_f_top = min(0.905, hull_top_z(0.0, fwd_y, hull_bvh, skin_bvh) - 0.042)
     ox_f0 = min(0.72, hull_outer_x(fwd_y, FLOOR_Z, hull_bvh, skin_bvh) - 0.046)
     ox_f1 = min(0.70, hull_outer_x(fwd_y, 0.780, hull_bvh, skin_bvh) - 0.046)
-    ox_f2 = min(0.56, hull_outer_x(fwd_y, z_f_top, hull_bvh, skin_bvh) - 0.054)
+    ox_f2 = min(0.54, hull_outer_x(fwd_y, z_f_top, hull_bvh, skin_bvh) - 0.054)
+    z_f_corner = min(z_f_top, 0.885)
     c.plate("Forward engine firewall bulkhead", [
         (-ox_f0, FLOOR_Z - 0.010), (ox_f0, FLOOR_Z - 0.010),
-        (ox_f1, 0.780), (ox_f2, z_f_top),
-        (-ox_f2, z_f_top), (-ox_f1, 0.780),
+        (ox_f1, 0.780), (ox_f2, z_f_corner), (0.0, z_f_top),
+        (-ox_f2, z_f_corner), (-ox_f1, 0.780),
     ], fwd_y, .018, "frame", .003)
 
     # 4. Iconic Corrugated Junkers *Wellblech* Aft Cabin Bulkhead & Door (inset >= 16 mm inside hull_bvh)

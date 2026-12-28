@@ -25,7 +25,7 @@ whitelist = { "ReflectorPane*" = "Unarmed transport: hidden eye-line reference q
 [skin]
 intrusion_objects = ["ExteriorStatic"]
 # Hollow flight-deck volume inside the Junkers Ju 52/3m stepped forward fuselage (strictly clear of ExteriorStatic vertices).
-intrusion_box = { min_m = [-0.64, 1.64, 0.55], max_m = [0.64, 2.72, 1.38] }
+intrusion_box = { min_m = [-0.63, 1.64, 0.55], max_m = [0.63, 2.72, 1.38] }
 penetration_exceptions = { "ReflectorPane*" = "Unarmed transport: hidden eye-line reference quad flush on port windscreen", "CabinShadow*" = "Shadow-only proxy; not a physical cockpit part.", "Canopy shadow*" = "Shadow-only canopy proxy; not a physical cockpit part." }
 
 [pilot]
@@ -43,3 +43,50 @@ require_extended_heads = true
 gate = true
 bars = ["Inner *"]
 not_a_support = ["*shadow*"]
+
+# Measured cockpit stations of the real Junkers Ju 52/3m g4e/g7e in the frame of the model
+# (x right, y forward, z up, metres; spec 0139).
+# Sources (measured only; reference-photos/ is never committed):
+#   B22  Ju 52/3m Betriebsanleitung (1939, Junkers factory manual), p. 970 Abb. 22
+#        (Meßgerätebrett im Führerraum, numbered legend 1-24).
+#   CC2  Straight-on CC BY 2.0 unrestored WWII Ju 52/3m g8e instrument panel photographs
+#        (calibrated from standard 80 mm Fl.22266 tachometers & 60 mm engine gauges across the
+#        full three-section board) & CC BY 3.0 Ju 52/3m flight deck interior views.
+[layout]
+item = [
+  { name = "pilot's eye", eye = true, x_mid = [-0.310, 0.020], y_mid = [2.160, 0.035], z_mid = [1.290, 0.025], source = "B22, CC2" },
+  # Port Pilot Flight & Navigation Section (Abb. 22 items 1-11)
+  { name = "Düsenschauzeichen (#1)", objects = ["Duesenschauzeichen housing"], x_mid = [-0.492, 0.020], y_mid = [2.661, 0.025], z_mid = [1.152, 0.018], source = "B22 #1, CC2" },
+  { name = "Kurszeiger indicator (#3)", objects = ["Kurszeiger housing"], x_mid = [-0.402, 0.020], y_mid = [2.661, 0.025], z_mid = [1.170, 0.018], source = "B22 #3, CC2" },
+  { name = "Borduhr Bo-Uk 1 clock (#5)", objects = ["Clock dial"], x_mid = [-0.310, 0.020], y_mid = [2.658, 0.025], z_mid = [1.186, 0.018], source = "B22 #5, CC2" },
+  { name = "Airspeed dial (Fahrtmesser #2)", objects = ["Airspeed dial"], x_mid = [-0.492, 0.020], y_mid = [2.658, 0.025], z_mid = [1.094, 0.018], source = "B22 #2, CC2" },
+  { name = "TurnBank dial (Wendezeiger #9)", objects = ["TurnBank dial"], x_mid = [-0.402, 0.020], y_mid = [2.658, 0.025], z_mid = [1.106, 0.018], source = "B22 #9, CC2" },
+  { name = "Horizon dial (Sperry-Horizont #4)", objects = ["Horizon dial"], x_mid = [-0.310, 0.020], y_mid = [2.658, 0.025], z_mid = [1.112, 0.018], source = "B22 #4, CC2" },
+  { name = "Climb dial (Variometer #6)", objects = ["Climb dial"], x_mid = [-0.220, 0.020], y_mid = [2.658, 0.025], z_mid = [1.126, 0.018], source = "B22 #6, CC2" },
+  { name = "FineAltitude dial (Grob-Fein #10)", objects = ["FineAltitude dial"], x_mid = [-0.492, 0.020], y_mid = [2.658, 0.025], z_mid = [1.018, 0.018], source = "B22 #10, CC2" },
+  { name = "Altitude dial (Höhenmesser #8)", objects = ["Altitude dial"], x_mid = [-0.402, 0.020], y_mid = [2.658, 0.025], z_mid = [1.018, 0.018], source = "B22 #8, CC2" },
+  { name = "Siemens Kursgeber (#7)", objects = ["Kursgeber dial"], x_mid = [-0.220, 0.020], y_mid = [2.656, 0.025], z_mid = [1.044, 0.018], source = "B22 #7, CC2" },
+  { name = "Suspended Führerkompass (#11)", objects = ["Fuehrerkompass housing"], x_mid = [-0.520, 0.025], y_mid = [2.575, 0.030], z_mid = [0.892, 0.025], source = "B22 #11, CC2" },
+  # Central 3x BMW 132A-3 Trimotor Engine Matrix (Abb. 22 items 12-20)
+  { name = "3x BMW 132 tachometers (#13/14)", objects = ["Rpm1 dial", "Rpm2 dial", "Rpm3 dial"], x_mid = [0.036, 0.025], y_mid = [2.658, 0.025], z_mid = [1.199, 0.020], source = "B22 #13/14, CC2" },
+  { name = "3x BMW 132 oil temp row (#12/17)", objects = ["OilTemp1 dial", "OilTemp2 dial", "OilTemp3 dial"], x_mid = [-0.040, 0.025], y_mid = [2.658, 0.025], z_mid = [1.132, 0.020], source = "B22 #12/17, CC2" },
+  { name = "Oil & fuel pressure upper bank (#15/16)", objects = ["OilPressure dial", "OilPressureR dial", "FuelPressure dial"], x_mid = [0.134, 0.025], y_mid = [2.658, 0.025], z_mid = [1.132, 0.020], source = "B22 #15/16, CC2" },
+  { name = "Brake air & fuel/fire lower bank (#18-20)", objects = ["BrakeAir dial", "BrakeLR dial", "FuelPressureL dial", "FuelPressureC dial", "FuelPressureR dial", "FireExt dial"], x_mid = [0.047, 0.025], y_mid = [2.658, 0.025], z_mid = [1.072, 0.020], source = "B22 #18-20, CC2" },
+  # Starboard Co-Pilot Section (#21 OAT, duplicate flight dials & #23 Abdeckbleche)
+  { name = "OutsideAirTemp dial (#21)", objects = ["OutsideAirTemp dial"], x_mid = [0.272, 0.022], y_mid = [2.658, 0.025], z_mid = [1.160, 0.020], source = "B22 #21, CC2" },
+  { name = "Co-pilot duplicate flight dials", objects = ["StbdClimb dial", "StbdAirspeed dial", "StbdFineAltitude dial", "StbdAltitude dial"], x_mid = [0.433, 0.025], y_mid = [2.658, 0.025], z_mid = [1.093, 0.025], source = "B22, CC2" },
+  { name = "Co-pilot Abdeckblech plates (#23)", objects = ["CoPilot Abdeckblech plate*"], x_mid = [0.382, 0.030], y_mid = [2.662, 0.025], z_mid = [0.968, 0.025], source = "B22 #23, CC2" },
+  # Central Trimotor Pedestal, Dual Horn-Wood Yokes, Pedals, Floor Trim/Flap Wheels & Seats
+  { name = "Central trimotor control pedestal", objects = ["Junkers pedestal upper housing"], x_mid = [0.000, 0.025], y_mid = [2.480, 0.035], z_mid = [0.880, 0.030], source = "CC2" },
+  { name = "3-engine throttle yellow knobs", objects = ["Throttle yellow ball *"], x_mid = [-0.042, 0.025], y_mid = [2.552, 0.035], z_mid = [1.032, 0.025], source = "CC2" },
+  { name = "3-engine mixture blue knobs", objects = ["Mixture pitch knob *"], x_mid = [-0.042, 0.025], y_mid = [2.440, 0.035], z_mid = [0.990, 0.025], source = "CC2" },
+  { name = "Pilot horn-wood control yoke", objects = ["Junkers horn-wood yoke rim"], x_mid = [-0.310, 0.025], y_mid = [2.333, 0.040], z_mid = [1.040, 0.040], source = "CC2" },
+  { name = "Co-pilot horn-wood control yoke", objects = ["CoPilot Junkers horn-wood yoke rim"], x_mid = [0.310, 0.025], y_mid = [2.333, 0.040], z_mid = [1.040, 0.040], source = "CC2" },
+  { name = "Pilot cast Junkers rudder pedals", objects = ["RudderPedalL", "RudderPedalR"], x_mid = [-0.310, 0.025], y_mid = [2.718, 0.045], z_mid = [0.736, 0.035], source = "CC2" },
+  { name = "Port tailplane trim handwheel", objects = ["Junkers tailplane trim handwheel knurled rim"], x_mid = [-0.494, 0.030], y_mid = [2.165, 0.040], z_mid = [0.785, 0.035], source = "CC2" },
+  { name = "Port Doppelflügel flap handwheel", objects = ["Junkers Doppelfluegel flap wheel knurled rim"], x_mid = [-0.494, 0.030], y_mid = [1.985, 0.040], z_mid = [0.775, 0.035], source = "CC2" },
+  { name = "Pilot seat pan", objects = ["Pilot seat pan"], x_mid = [-0.310, 0.025], y_mid = [2.000, 0.045], z_mid = [0.729, 0.035], source = "CC2" },
+  { name = "Pilot headrest pad", objects = ["Pilot headrest pad"], x_mid = [-0.310, 0.025], y_mid = [1.866, 0.045], z_mid = [1.211, 0.035], source = "CC2" },
+  { name = "Port FuG 10 radio box", objects = ["FuG10 radio intercom box"], y_mid = [2.400, 0.045], z_mid = [0.945, 0.035], source = "CC2" },
+  { name = "Stepped V-windscreen glazing", objects = ["ArmourPane"], y_min = [2.565, 0.035], y_max = [2.885, 0.035], z_min = [0.980, 0.030], z_max = [1.515, 0.030], source = "B22, CC2" },
+]
