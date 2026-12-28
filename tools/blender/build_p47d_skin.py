@@ -100,10 +100,10 @@ _TAIL_X = np.array([0.00, 0.50, 1.00, 1.50, 2.00, 2.35, 2.50], dtype=np.float32)
 _TAIL_LE_Y = np.array([-4.620, -4.846, -5.001, -5.164, -5.294, -5.438, -5.526], dtype=np.float32)
 _TAIL_TE_Y = np.array([-6.430, -6.430, -6.431, -6.380, -6.288, -6.071, -5.978], dtype=np.float32)
 
-# Sampled swept vertical fin planform (matches Circle10 + Object01)
-_FIN_Z = np.array([-0.20, 0.00, 0.30, 0.60, 0.90, 1.20, 1.45], dtype=np.float32)
-_FIN_LE_Y = np.array([-4.507, -4.611, -4.870, -4.998, -5.202, -5.368, -5.516], dtype=np.float32)
-_FIN_TE_Y = np.array([-6.548, -6.530, -6.446, -6.387, -6.269, -6.143, -6.000], dtype=np.float32)
+# Sampled swept vertical fin planform (matches reshaped Circle10 + Object01)
+_FIN_Z = np.array([-0.20, 0.08, 0.48, 0.88, 1.13, 1.363], dtype=np.float32)
+_FIN_LE_Y = np.array([-4.507, -4.775, -5.035, -5.295, -5.465, -5.880], dtype=np.float32)
+_FIN_TE_Y = np.array([-6.548, -6.540, -6.475, -6.320, -6.165, -5.880], dtype=np.float32)
 
 
 # ---------------------------------------------------------------------------
@@ -603,10 +603,10 @@ def synthesize(cache_dir: str, out_dir: str) -> None:
     )
     albedo = ng_col * (1.0 - od_w[:, :, None]) + od_col * od_w[:, :, None]
 
-    # Matte dark Olive Drab anti-glare panel along forward nose crown (Y = 0.90..3.82)
+    # Matte dark Olive Drab anti-glare panel along forward nose crown (Y = 0.78..3.85)
     anti_glare_m = np.where(
-        is_fuse & (Y > 0.90) & (Y < 3.85) & (Nz > 0.35),
-        smoothstep(0.90, 1.02, Y) * smoothstep(3.85, 3.72, Y) * smoothstep(0.46, 0.34, absX),
+        is_fuse & (Y > 0.78) & (Y < 3.85) & (Nz > 0.35),
+        smoothstep(0.78, 0.90, Y) * smoothstep(3.85, 3.72, Y) * smoothstep(0.46, 0.34, absX),
         0.0,
     ).astype(np.float32)
     ag_col = COL_OD_ANTIGLARE[None, None, :] * (0.94 + 0.10 * (n_mid[:, :, None] - 0.5))
@@ -777,10 +777,10 @@ def synthesize(cache_dir: str, out_dir: str) -> None:
     walk_red_line = np.maximum.reduce([walk_red_line, ns_red_r * 0.90, ns_red_l * 0.90])
     del ns_img_r, ns_img_l, ns_red_r, ns_red_l
 
-    # Yellow fuel-filler cap rings on cut-down fuselage spine (Y = -1.55, -2.35)
+    # Yellow fuel-filler cap rings on cut-down fuselage spine (Y = -1.72, -2.42)
     cap_d_spine = np.minimum(
-        np.hypot(X, Y - (-1.55)),
-        np.hypot(X, Y - (-2.35)),
+        np.hypot(X, Y - (-1.72)),
+        np.hypot(X, Y - (-2.42)),
     )
     fuel_ring_spine = np.where(
         is_fuse & (Nz > 0.55) & (cap_d_spine < 0.092),

@@ -94,9 +94,9 @@ _TAIL_X = np.array([0.00, 0.50, 1.00, 1.50, 2.00, 2.40, 2.50], dtype=np.float32)
 _TAIL_LE_Y = np.array([-5.54, -5.62, -5.76, -5.92, -6.08, -6.28, -6.45], dtype=np.float32)
 _TAIL_TE_Y = np.array([-7.24, -7.23, -7.20, -7.14, -7.05, -6.92, -6.82], dtype=np.float32)
 
-_FIN_Z = np.array([0.10, 0.45, 0.85, 1.25, 1.65, 2.00, 2.17], dtype=np.float32)
-_FIN_LE_Y = np.array([-5.36, -5.58, -5.85, -6.12, -6.42, -6.72, -6.86], dtype=np.float32)
-_FIN_TE_Y = np.array([-7.36, -7.35, -7.33, -7.28, -7.20, -7.08, -6.96], dtype=np.float32)
+_FIN_Z = np.array([0.10, 0.45, 0.80, 1.20, 1.60, 1.85, 2.084], dtype=np.float32)
+_FIN_LE_Y = np.array([-5.36, -5.54, -5.655, -5.900, -6.145, -6.310, -6.700], dtype=np.float32)
+_FIN_TE_Y = np.array([-7.36, -7.35, -7.340, -7.300, -7.165, -7.015, -6.700], dtype=np.float32)
 
 # Exact 8x .50 M2 wing gun stations matching build_p47b.py (`Tube05`/`Tube07`)
 GUN_XS = (2.737, 2.911, 3.057, 3.203)

@@ -626,7 +626,7 @@ public static class SpitfireCockpitMotionModel
             // (AN 01-60JE-1 Fig. 50) and in-flight photos; stations in art/aircraft/p51d-25/cockpit_geometry.toml.
             "p51d-25" => (0.0f, 0.595f, -0.645f),
             "p47b" => (0.0f, 1.015f, 1.020f),
-            "p47d-25" => (0.0f, 0.455f, 0.06f),
+            "p47d-25" => (0.0f, 0.305f, 0.140f),
             "typhoon-1b" => (0.0f, 0.660f, 0.27f),
             "tempest-v" => (0.0f, 0.737f, -0.02f),
             // Me 262: under the peak teardrop crown (Z=0.855 at Y=-0.44), aligned to stepped panel.
@@ -741,6 +741,7 @@ public static class SpitfireCockpitMotionModel
 
             case "spitfire-mk14":
             case "p47b":
+            case "p47d-25":
             case "la5fn":
             case "la7":
             case "yak1":
@@ -768,7 +769,6 @@ public static class SpitfireCockpitMotionModel
             case "bf109-k4":
             case "fw190-a8":
             case "fw190-d9":
-            case "p47d-25":
             case "hurricane-mk2b":
             case "typhoon-1b":
             case null:

@@ -90,7 +90,6 @@ P47B_DIALS: dict[str, tuple] = {
     "Turn": ("BANK & TURN", "L              R", (), (), 1),
     "Direction": ("", "", (), (), 1),
     "Compass": ("", "", ("N", "3", "6", "E", "12", "15", "S", "21", "24", "W", "30", "33"), tuple(range(0, 360, 30)), 3),
-    "TurnIndicator": ("TURN INDICATOR", "L / R", ("L", "", "0", "", "R"), (-65, -32.5, 0, 32.5, 65), 2),
     "Rpm": ("TACHOMETER", "R.P.M. x100", (0, 5, 10, 15, 20, 25, 30, 35, 40, 45), tuple(-135.0 + 270.0 * v / 45.0 for v in range(0, 46, 5)), 5),
     "Boost": ("MANIFOLD PRESS", "IN. HG", (10, 20, 30, 40, 50, 60, 70, 80), tuple(-135.0 + 270.0 * (v - 10.0) / 70.0 for v in range(10, 81, 10)), 5),
     "EngineGage": ("ENGINE GAGE", "OIL °C · PSI", (0, 20, 40, 60, 80, 100, 120), tuple(range(-135, 136, 45)), 4),
@@ -121,11 +120,11 @@ P47B_ARCS: dict[str, list[tuple[float, float, tuple[int, int, int]]]] = {
 
 P47B_LUMINOUS = {
     "Airspeed", "Altitude", "AltitudeThousands", "Horizon", "Climb", "Turn",
-    "Direction", "Compass", "TurnIndicator", "Rpm", "Boost", "Turbo", "Clock",
+    "Direction", "Compass", "Rpm", "Boost", "Turbo", "Clock",
 }
 
 P47B_STATIC_POINTERS = {
-    "TurnIndicator": 0.0, "HeadTemp": 18.0, "Turbo": 22.0,
+    "HeadTemp": 18.0, "Turbo": 22.0,
     "Hydraulic": 0.0, "Suction": -24.0, "Carb": -12.0,
     "OilPress": 34.0, "Oxygen": 62.0,
 }
@@ -871,10 +870,10 @@ PANEL_TILT_SLOPE = 0.18
 PANEL_Z_REF = 0.640
 
 PANEL_XZ = [
-    (-.288, .420), (.288, .420), (.316, .525), (.322, .625),
-    (.304, .725), (.250, .792), (.170, .834), (.086, .850),
-    (-.086, .850), (-.170, .834), (-.250, .792), (-.304, .725),
-    (-.322, .625), (-.316, .525),
+    (-.320, .420), (.320, .420), (.346, .525), (.352, .625),
+    (.348, .725), (.285, .792), (.195, .838), (.096, .855),
+    (-.096, .855), (-.195, .838), (-.285, .792), (-.348, .725),
+    (-.352, .625), (-.346, .525),
 ]
 
 ARMOUR_XZ = [
@@ -1006,7 +1005,7 @@ def build_tub_and_cabin(c: P47BCockpit, ext: dict) -> None:
             can_x = canopy_outer_x(cy, z_c, can_bvh) if z_c > 0.76 else None
             if can_x is not None:
                 wx = min(wx, can_x - 0.012)
-            px = min(wx - 0.025, 0.268 if z_c < 0.70 else 0.210)
+            px = min(wx - 0.015, 0.340 if z_c < 0.72 else 0.250)
             cheek_verts.append((side * px, cy + 0.010, z_c))
             cheek_verts.append((side * wx, cy + 0.010, z_c))
         cheek_faces = [
@@ -1059,15 +1058,17 @@ def build_tub_and_cabin(c: P47BCockpit, ext: dict) -> None:
     c.skin("Razorback interior dorsal spine", ceil_rings, "ddg", thickness=0.005, smooth=True)
 
     # Sidewall Frames, Longitudinal Longerons & Sill Coaming
-    frame_ys = [-1.62, -1.40, -1.18, -0.96, -0.74, -0.52, -0.32]
+    # Keep sidewall frames & upper longeron clear of the widened 0.704 m Fig. 37 instrument panel at y = -0.470!
+    frame_ys = [-1.62, -1.40, -1.18, -0.96, -0.74, -0.58, -0.44]
+    lon_ys = [-1.62, -1.40, -1.18, -0.96, -0.74, -0.58]
     for side in (-1, 1):
         for fy in frame_ys:
             _, sz, _ = canopy_sill_and_top(fy, sill_table)
-            pts_f = [(side * (tub_wall_x(fy, FLOOR_Z + 0.02 + (sz - 0.014 - (FLOOR_Z + 0.02)) * k / 8.0) - 0.014),
+            pts_f = [(side * (tub_wall_x(fy, FLOOR_Z + 0.02 + (sz - 0.014 - (FLOOR_Z + 0.02)) * k / 8.0) - 0.010),
                       fy, FLOOR_Z + 0.02 + (sz - 0.014 - (FLOOR_Z + 0.02)) * k / 8.0) for k in range(9)]
             c.tube("Fuselage sidewall frame", pts_f, .0075, "paint", 3)
         for z_lon, rad, m_key in ((0.64, 0.008, "ddg"), (0.42, 0.0085, "paint"), (0.24, 0.009, "paint")):
-            c.tube("Fuselage longeron", [(side * (tub_wall_x(y, z_lon) - 0.016), y, z_lon) for y in frame_ys], rad, m_key, 3)
+            c.tube("Fuselage longeron", [(side * (tub_wall_x(y, z_lon) - 0.010), y, z_lon) for y in lon_ys], rad, m_key, 3)
 
         sill_in, sill_out = [], []
         for k in range(37):
@@ -1360,31 +1361,35 @@ def build_panel_and_sight(c: P47BCockpit) -> None:
     c.flat_mesh("Main instrument panel face", [(x, panel_y_at(z) - .0005, z) for x, z in PANEL_XZ], [tuple(range(len(PANEL_XZ)))], "panel")
     c.tube("Padded glare-shield brow", [(x, panel_y_at(z) - 0.008, z + .004) for x, z in PANEL_XZ[4:12]], .009, "rubber", 4)
 
-    blind_xz = [(-.180, .622), (.180, .622), (.180, .792), (.154, .808), (-.154, .808), (-.180, .792)]
+    # Authentic Republic P-47 shock-mounted central flight sub-panel (AN 01-65BC-1A Fig. 37)
+    blind_xz = [(-.190, .602), (.190, .602), (.190, .824), (.145, .838), (-.145, .838), (-.190, .824)]
     c.plate("Shock-mounted flight panel backing", blind_xz, PANEL_Y - .015, .016, "antiglare", .004,
             tilt_slope=PANEL_TILT_SLOPE, z_ref=PANEL_Z_REF)
     c.flat_mesh("Shock-mounted flight instrument panel", [(x, panel_y_at(z) - .0165, z) for x, z in blind_xz], [tuple(range(len(blind_xz)))], "blind")
 
+    # 1:1 AN 01-65BC-1A Fig. 37 & 1943 USAAF razorback film instrument layout (1180 px/m, >= 11 mm bezel gap)
     gauges = (
-        ("Airspeed", -.135, .756, .035, "needle", True),
-        ("Direction", -.045, .760, .036, "card", True),
-        ("Horizon", .045, .760, .036, "horizon", True),
-        ("Climb", .135, .756, .034, "needle", True),
-        ("Altitude", -.135, .666, .035, "needle", True),
-        ("Turn", -.045, .666, .034, "needle", True),
-        ("TurnIndicator", .045, .666, .034, None, True),
-        ("Suction", .135, .666, .030, None, True),
-        ("Clock", -.232, .708, .024, None, False),
-        ("Hydraulic", -.232, .632, .024, None, False),
-        ("Rpm", .232, .708, .030, "needle", False),
-        ("Boost", .234, .632, .030, "needle", False),
-        ("EngineGage", -.142, .564, .031, None, False),
-        ("HeadTemp", -.072, .564, .026, None, False),
-        ("Compass", .000, .566, .031, "compass", False),
-        ("Fuel", .076, .564, .027, "needle", False),
-        ("Turbo", .152, .564, .028, None, False),
-        ("OilPress", .228, .556, .026, None, False),
-        ("Carb", .164, .474, .024, None, False),
+        # Top tier flanking central diving-speed placard beneath N-3B sight
+        ("Direction",  -.148, .787, .033, "card",    True),   # Fig. 37 #5 Directional Gyro ("Turn Indicator")
+        ("Horizon",    +.142, .774, .035, "horizon", True),   # Fig. 37 #9 Artificial Horizon
+        ("Suction",    +.245, .728, .024, None,      False),  # Fig. 37 #11 Instrument Vacuum Gage
+        ("Carb",       +.313, .728, .024, None,      False),  # Fig. 37 #13 Carburetor Air Temp
+        # Middle 7-dial flight & powerplant row
+        ("Turbo",      -.219, .647, .032, None,      False),  # Fig. 37 #16 Turbine Tachometer
+        ("Altitude",   -.133, .647, .033, "needle",  True),   # Fig. 37 #4 Altimeter
+        ("Airspeed",   -.044, .677, .033, "needle",  True),   # Fig. 37 #7 Air Speed Indicator
+        ("Turn",       +.044, .677, .033, "needle",  True),   # Fig. 37 #8 Bank and Turn Indicator
+        ("Climb",      +.131, .647, .033, "needle",  True),   # Fig. 37 #21 Rate of Climb
+        ("Rpm",        +.217, .647, .032, "needle",  False),  # Fig. 37 #23 Engine Tachometer
+        ("EngineGage", +.304, .647, .032, None,      False),  # Fig. 37 #26 Combined Engine Gage Unit
+        # Bottom 7-dial utility & engine row
+        ("Fuel",       -.159, .563, .029, "needle",  False),  # Fig. 37 #17 Fuel Quantity Gage
+        ("Hydraulic",  -.079, .563, .024, None,      False),  # Fig. 37 #18 Hydraulic Pressure
+        ("Compass",    +.001, .580, .029, "compass", False),  # Fig. 37 #19 Magnetic Compass
+        ("OilPress",   +.079, .562, .024, None,      False),  # Early dry R-2800-21 Oil Pressure (#20 station)
+        ("Boost",      +.155, .562, .032, "needle",  False),  # Fig. 37 #22 Manifold Pressure
+        ("Clock",      +.229, .563, .024, None,      False),  # Fig. 37 #24 8-Day Elapsed Time Clock
+        ("HeadTemp",   +.306, .560, .032, None,      False),  # Fig. 37 #25 Cylinder Head Temp
     )
     for name, x, z, r, action, on_blind in gauges:
         y = panel_y_at(z) - (.019 if on_blind else .003)
@@ -1393,35 +1398,36 @@ def build_panel_and_sight(c: P47BCockpit) -> None:
             c.needle("NeedleOilTemp", (x, y - .010, z), .90 * r)
             c.disk("EngineGage pointer boss", (x, y - .0115, z), .0038, .0022, "black", 14)
 
-    alt_y = panel_y_at(.666) - .019
-    c.face("Altimeter thousands inset", (-.135, alt_y - .009, .651), .0112, "AltitudeThousands")
-    c.needle("NeedleAltitudeThousands", (-.135, alt_y - .0125, .651), .0112, .00080)
-    turn_y = panel_y_at(.666) - .019
-    c.live.append(c.disk("SlipBall", (-.045, turn_y - .011, .652), .0036, .005, "ink", 18))
+    alt_y = panel_y_at(.647) - .019
+    c.face("Altimeter thousands inset", (-.133, alt_y - .009, .633), .0108, "AltitudeThousands")
+    c.needle("NeedleAltitudeThousands", (-.133, alt_y - .0125, .633), .0108, .00080)
+    turn_y = panel_y_at(.677) - .019
+    c.live.append(c.disk("SlipBall", (.044, turn_y - .011, .663), .0036, .005, "ink", 18))
 
-    # Landing Gear Lamp Box (upper port) & P-47B Limits Plate (upper starboard)
-    gy = panel_y_at(.776) - .008
-    c.box("Gear indicator housing", (-.222, gy, .776), (.072, .022, .030), "ddg", .004)
-    c.box("Gear indicator bezel", (-.222, gy - .011, .780), (.064, .006, .016), "black", .002)
-    for x, nm, mk in ((-.242, "GearDownLeft", "green"), (-.222, "GearUp", "red"), (-.202, "GearDownRight", "green")):
-        c.live.append(c.disk(nm, (x, gy - .014, .780), .0045, .006, mk, 16))
-    c.placard_front("Gear", -.222, gy - .013, .766, .064, .014)
+    # Landing Gear Lamp Box (upper-port wing left of #5 Direction & above #16 Turbo)
+    gy = panel_y_at(.738) - .008
+    c.box("Gear indicator housing", (-.252, gy, .738), (.072, .022, .030), "ddg", .004)
+    c.box("Gear indicator bezel", (-.252, gy - .011, .742), (.064, .006, .016), "black", .002)
+    for x, nm, mk in ((-.272, "GearDownLeft", "green"), (-.252, "GearUp", "red"), (-.232, "GearDownRight", "green")):
+        c.live.append(c.disk(nm, (x, gy - .014, .742), .0045, .006, mk, 16))
+    c.placard_front("Gear", -.252, gy - .013, .728, .064, .014)
 
-    ly = panel_y_at(.776) - .007
-    c.box("Limits plate carrier", (.222, ly, .776), (.076, .014, .022), "ddg", .003)
-    c.placard_front("Limits", .222, ly - .009, .776, .070, .017)
+    # Safe Diving Speeds / P-47B Limits Plate (top-center between #5 Direction & #9 Horizon, per Fig. 37!)
+    ly = panel_y_at(.782) - .022
+    c.box("Limits plate carrier", (.000, ly, .782), (.114, .014, .028), "ddg", .003)
+    c.placard_front("Limits", .000, ly - .009, .782, .106, .024)
 
-    # Lower-port 8x .50 cal Armament box & Bendix-Scintilla Magneto Ignition Switch
-    ay = panel_y_at(.474) - .008
-    c.box("Armament switch box", (-.205, ay, .474), (.092, .024, .060), "ddg", .005)
-    c.placard_front("Armament", -.205, ay - .014, .492, .080, .020)
-    for i, sx in enumerate((-.234, -.205, -.176)):
-        c.rod("Armament switch toggle", (sx, ay - .014, .462), (sx, ay - .026, .468), .0026, "red" if i == 0 else "alloy", 10)
-    iy = panel_y_at(.474) - .008
-    c.box("Ignition switch housing", (-.092, iy, .474), (.082, .022, .060), "antiglare", .005)
-    c.placard_front("Ignition", -.092, iy - .013, .492, .072, .021)
-    c.disk("Magneto switch collar", (-.104, iy - .013, .462), .012, .012, "steel", 16)
-    c.box("Magneto rotary key", (-.104, iy - .018, .462), (.0065, .012, .021), "black", .002, (0, .42, 0))
+    # Lower-port Fig. 37 #14/#15 Bendix-Scintilla Magneto Ignition Switch & 8x .50 cal Armament box
+    iy = panel_y_at(.555) - .008
+    c.box("Ignition switch housing", (-.268, iy, .555), (.080, .022, .062), "antiglare", .005)
+    c.placard_front("Ignition", -.268, iy - .013, .574, .072, .021)
+    c.disk("Magneto switch collar", (-.278, iy - .013, .544), .012, .012, "steel", 16)
+    c.box("Magneto rotary key", (-.278, iy - .018, .544), (.0065, .012, .021), "black", .002, (0, .42, 0))
+    ay = panel_y_at(.468) - .008
+    c.box("Armament switch box", (-.215, ay, .468), (.092, .024, .058), "ddg", .005)
+    c.placard_front("Armament", -.215, ay - .014, .486, .080, .020)
+    for i, sx in enumerate((-.244, -.215, -.186)):
+        c.rod("Armament switch toggle", (sx, ay - .014, .456), (sx, ay - .026, .462), .0026, "red" if i == 0 else "alloy", 10)
 
     # Authentic Early-1943 USAAF Type N-3B Optical Reflector Gunsight
     # Centered strictly on eye X=0.000, Z=1.015 and cleanly behind ArmourPane!
@@ -1514,20 +1520,20 @@ def build_consoles(c: P47BCockpit, ext: dict) -> None:
     c.box("Fuel selector floor housing", (fx, fy, fz), (.084, .092, .044), "ddg", .005, rotation=(math.radians(-62.0), 0, 0))
     c.placard_front("FuelSelector", fx, fy + .020, fz + .018, .066, .019, tilt_deg=-62.0)
 
-    # Port Gear & Wing Flap Levers (Animated GearLever & FlapLever)
-    fgx, fgy, fgz = -.306, -.542, .532
+    # Port Gear & Wing Flap Levers (Animated GearLever & FlapLever, aft of throttle per AN 01-65BC-1A Fig. 40 #11/#1!)
+    fgx, fgy, fgz = -.308, -.940, .532
     c.box("Gear and flap selector box", (fgx, fgy, fgz), (.072, .092, .064), "antiglare", .006)
     c.rod("Gear selector wall mount", (fgx, fgy, fgz), (wall_x(-1, fgy, fgz), fgy, fgz), .008, "paint", 10)
     gear_parts = [
-        c.tube("Landing gear handle shaft", [(-.286, -.528, .540), (-.278, -.534, .586), (-.270, -.540, .622)], .0058, "steel", 3),
-        c.disk("Landing gear wheel knob", (-.266, -.540, .624), .014, .010, "rubber", 18, (1, 0, 0)),
+        c.tube("Landing gear handle shaft", [(-.288, -.926, .540), (-.280, -.932, .586), (-.272, -.938, .622)], .0058, "steel", 3),
+        c.disk("Landing gear wheel knob", (-.268, -.938, .624), .014, .010, "rubber", 18, (1, 0, 0)),
     ]
-    c.animated_specs.append(("GearLever", gear_parts, (-.286, -.528, .540)))
+    c.animated_specs.append(("GearLever", gear_parts, (-.288, -.926, .540)))
     flap_parts = [
-        c.tube("Wing flap lever shaft", [(-.322, -.562, .540), (-.318, -.568, .582), (-.314, -.574, .612)], .0052, "steel", 3),
-        c.box("Wing flap airfoil grip", (-.314, -.574, .616), (.020, .028, .008), "black", .003),
+        c.tube("Wing flap lever shaft", [(-.324, -.960, .540), (-.320, -.966, .582), (-.316, -.972, .612)], .0052, "steel", 3),
+        c.box("Wing flap airfoil grip", (-.316, -.972, .616), (.020, .028, .008), "black", .003),
     ]
-    c.animated_specs.append(("FlapLever", flap_parts, (-.322, -.562, .540)))
+    c.animated_specs.append(("FlapLever", flap_parts, (-.324, -.960, .540)))
     c.placard_console("FlapGear", fgx + .004, fgy + .028, fgz + .035, .064, .018, side=-1)
 
     # Aft Port Trim Pedestal (Animated ElevatorTrimWheel)

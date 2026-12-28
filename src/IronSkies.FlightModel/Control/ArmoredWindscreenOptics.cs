@@ -215,7 +215,7 @@ public static class ArmoredWindscreenOptics
             // P-47B razorback mounts a flat rectangular internal armour slab behind the curved outer windscreen.
             "p51d-25" => new("p51d-25", 1.5 * Inch, Glass, 0.0, 1.0, 60.4, Integral, High),
             "p47b" => new("p47b", 1.5 * Inch, Glass, 0.0, 1.0, 36.6, SeparateInternal, High),
-            "p47d-25" => new("p47d-25", 1.5 * Inch, Glass, 0.0, 1.0, 41.9, Integral, High),
+            "p47d-25" => new("p47d-25", 1.5 * Inch, Glass, 0.0, 1.0, 55.0, Integral, High),
             "typhoon-1b" => new("typhoon-1b", 1.5 * Inch, Glass, 0.0, 1.0, 52.1, Integral, Low),
             // 1.5 in + 0.25 in glass, 1.75 in total (Ovčáčík & Susa, Hawker Tempest).
             "tempest-v" => new("tempest-v", 1.75 * Inch, Glass, 0.0, 1.0, 52.0, Integral, Medium),
