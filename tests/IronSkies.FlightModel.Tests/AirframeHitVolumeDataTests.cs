@@ -218,13 +218,23 @@ public sealed class AirframeHitVolumeDataTests
     public void Yak1_MeasuredVolumesAreSymmetric()
     {
         DamagePartVolume[] volumes = AirframeHitboxLayout.FromDefinition(Load("yak1")).Volumes;
-        foreach (DamagePartVolume left in volumes.Where(v => v.PartId.ToString().EndsWith('L')))
+        foreach (IGrouping<AirframePartId, DamagePartVolume> leftGroup in volumes
+                     .Where(v => v.PartId.ToString().EndsWith('L'))
+                     .GroupBy(v => v.PartId))
         {
-            string twin = left.PartId.ToString()[..^1] + "R";
-            DamagePartVolume right = volumes.Single(v => v.PartId.ToString() == twin);
-            Assert.Equal(left.CenterBody.Y, -right.CenterBody.Y, 6);
-            Assert.Equal(left.CenterBody.Z, right.CenterBody.Z, 6);
-            Assert.Equal(left.HalfExtentsBody, right.HalfExtentsBody);
+            string twin = leftGroup.Key.ToString()[..^1] + "R";
+            DamagePartVolume[] lefts = leftGroup
+                .OrderBy(v => System.Math.Abs(v.CenterBody.Y)).ThenBy(v => v.CenterBody.X).ThenBy(v => v.CenterBody.Z).ToArray();
+            DamagePartVolume[] rights = volumes.Where(v => v.PartId.ToString() == twin)
+                .OrderBy(v => System.Math.Abs(v.CenterBody.Y)).ThenBy(v => v.CenterBody.X).ThenBy(v => v.CenterBody.Z).ToArray();
+            Assert.Equal(lefts.Length, rights.Length);
+            for (int i = 0; i < lefts.Length; i++)
+            {
+                Assert.Equal(lefts[i].CenterBody.X, rights[i].CenterBody.X, 6);
+                Assert.Equal(lefts[i].CenterBody.Y, -rights[i].CenterBody.Y, 6);
+                Assert.Equal(lefts[i].CenterBody.Z, rights[i].CenterBody.Z, 6);
+                Assert.Equal(lefts[i].HalfExtentsBody, rights[i].HalfExtentsBody);
+            }
         }
     }
 
