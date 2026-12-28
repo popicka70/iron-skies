@@ -62,11 +62,11 @@ CACHE_DIR = os.path.expanduser("~/.cache/iron-skies/agy-me163-b1a/skin_bake")
 SKIN_SCRIPT = os.path.join(ROOT, "tools/blender/build_me163_b1a_skin.py")
 
 # Authoritative exterior cockpit/canopy stations (Blender frame: +Y forward, +Z up)
-FUSE_FRONT_Y = 1.540
+FUSE_FRONT_Y = 1.940
 FUSE_REAR_Y = -0.900
 CANOPY_TAIL_Y = 0.080
-CANOPY_BOW_Y = 1.140
-CANOPY_FOOT_Y = 1.535
+CANOPY_BOW_Y = 1.240
+CANOPY_FOOT_Y = 1.920
 RUDDER_HINGE_Y = -2.350
 RUDDER_BASE_Z = 0.340
 
@@ -330,23 +330,22 @@ def build_swept_frame_tube(
 
 
 def fair_nose_and_cockpit_hull(fuse_obj: bpy.types.Object) -> None:
-    """Smoothly fair out the bulbous forehead hump ahead of the windscreen in me163b.dae.
+    """Align Me 163 B-1a nose upper deck & deep ventral chin keel to Spec 0140 PD/CC0 references.
 
-    In the raw DAE, the upper fuselage jumps abruptly up to z=0.645..0.751 over y=1.65..2.25,
-    creating a bulbous dome ahead of the windscreen foot (y=1.535). We sample the raw spine
-    profile and proportionally lower vertices above z_mid=0.30 onto a sleek monotonic slope
-    from (y=2.55, z=0.425) to (y=1.54, z=0.750) while preserving the rounded cross-section
-    and exact canopy seating at y <= 1.535.
+    1. Smoothly fair the opaque solid nose ahead of CANOPY_FOOT_Y (y in [1.88, 2.68]) onto
+       z(2.65)=0.345 -> z(2.40)=0.422 -> z(2.10)=0.565 -> z(1.92)=0.612 so the forward nose matches
+       V/K/OKL/RAF 191614 AND keeps a clear -4.8 deg over-nose sightline from eye (0, 0.88, 0.70).
+    2. Deepen the rounded ventral chin / retracted-skid keel (y in [-0.20, +2.60], z < -0.15) to match
+       the full-bodied belly seen in V/K and RAF W.Nr. 191614 (clearing the takeoff dolly at z=-0.80).
     """
     me = fuse_obj.data
-    # Sample raw spine crown z_max along y in [1.45, 2.65]
-    n_bins = 48
-    y0, y1 = 1.45, 2.65
+    n_bins = 64
+    y0, y1 = 1.75, 2.75
     spine = [0.0] * (n_bins + 1)
     for i in range(n_bins + 1):
         yi = y0 + (y1 - y0) * i / n_bins
         zs = [v.co.z for v in me.vertices if abs(v.co.x) < 0.09 and abs(v.co.y - yi) < 0.08]
-        spine[i] = max(zs) if zs else 0.75
+        spine[i] = max(zs) if zs else 0.62
 
     def raw_spine(y: float) -> float:
         f = max(0.0, min(float(n_bins), (y - y0) / (y1 - y0) * n_bins))
@@ -355,32 +354,44 @@ def fair_nose_and_cockpit_hull(fuse_obj: bpy.types.Object) -> None:
         t = f - i0
         return spine[i0] * (1.0 - t) + spine[i1] * t
 
-    z_mid = 0.30
+    def _interp(xs: list[float], ys: list[float], x: float) -> float:
+        if x <= xs[0]:
+            return ys[0]
+        if x >= xs[-1]:
+            return ys[-1]
+        for a, b, va, vb in zip(xs, xs[1:], ys, ys[1:]):
+            if a <= x <= b:
+                t = (x - a) / max(b - a, 1e-6)
+                t = t * t * (3.0 - 2.0 * t)
+                return va + (vb - va) * t
+        return ys[-1]
+
+    # Upper opaque nose target curve (y >= 1.88, strictly ahead of curved Plexiglas windscreen foot)
+    # Forward nose dorsal target profile (y >= 1.82 opaque nose; 0.22..1.82 trimmed below flush canopy)
+    nose_top_y = [0.20, 0.45, 0.90, 1.30, 1.65, 1.80, 1.92, 2.10, 2.40, 2.65, 2.85]
+    nose_top_z = [0.770, 0.788, 0.806, 0.812, 0.760, 0.600, 0.612, 0.562, 0.422, 0.345, 0.215]
+
+    # Lower ventral chin keel deepening offsets (negative = deeper belly)
+    chin_y = [-0.25, 0.00, 0.30, 0.60, 0.90, 1.20, 1.50, 1.80, 2.10, 2.40, 2.65]
+    chin_dz = [0.000, -0.044, -0.025, -0.015, -0.012, -0.020, -0.048, -0.070, -0.195, -0.095, 0.000]
+
+    z_mid = 0.22
     for v in me.vertices:
         y, z = v.co.y, v.co.z
-        if z <= z_mid:
-            continue
-        if 1.50 <= y <= 2.55:
-            # Sleek monotonic nose-to-windscreen curve: z(2.55)=0.425 -> z(1.54)=0.750
-            u = max(0.0, min(1.0, (2.55 - y) / (2.55 - 1.54)))
-            z_tgt = 0.425 + 0.325 * (u ** 0.90)
-            z_raw = max(raw_spine(y), z_tgt)
+        if z > z_mid and 0.20 <= y <= 2.72:
+            z_tgt = _interp(nose_top_y, nose_top_z, y)
+            z_raw = raw_spine(y)
             if z_raw > z_tgt + 1e-4 and z_raw > z_mid + 0.05:
-                # Blend drop smoothly across y near 1.50..1.58 so cockpit region stays C1 continuous
-                edge_fade = 1.0
-                if y < 1.58:
-                    tf = max(0.0, min(1.0, (y - 1.50) / 0.08))
-                    edge_fade = tf * tf * (3.0 - 2.0 * tf)
+                fade_fwd = 1.0 - max(0.0, min(1.0, (y - 2.60) / 0.12))
+                fade_aft = max(0.0, min(1.0, (y - 0.20) / 0.12))
+                fade = fade_fwd * fade_aft
                 h_frac = max(0.0, min(1.0, (z - z_mid) / (z_raw - z_mid)))
-                drop = (z_raw - z_tgt) * edge_fade * (h_frac ** 1.35)
-                v.co.z -= drop
-        elif 0.12 <= y < 1.50:
-            # Keep original gentle windscreen/cockpit crown transition
-            t_aft = max(0.0, min(1.0, (y - 0.12) / 0.22))
-            s_aft = t_aft * t_aft * (3.0 - 2.0 * t_aft)
-            if z > 0.62:
-                h_frac = max(0.0, min(1.0, (z - 0.62) / 0.23))
-                v.co.z -= 0.060 * s_aft * (h_frac ** 1.15)
+                v.co.z -= (z_raw - z_tgt) * fade * (h_frac ** 1.25)
+        if z < -0.10 and -0.25 < y < 2.65:
+            dz_c = _interp(chin_y, chin_dz, y)
+            if dz_c < -1e-5:
+                h_bot = max(0.0, min(1.0, (-0.10 - z) / 0.45))
+                v.co.z += dz_c * (h_bot ** 1.15)
     me.update()
 
 
@@ -393,38 +404,47 @@ def build_bvh_from_obj(obj: bpy.types.Object) -> BVHTree:
 
 
 def canopy_sill_and_crown(y: float, fuse_bvh: BVHTree) -> tuple[float, float, float]:
-    """Return (sill_half_w, sill_z, crown_z) for the Me 163 B-1a teardrop bubble canopy at *y*."""
-    # Exact longitudinal profile:
-    # - Forward windscreen foot at y = 1.535 meeting nose crown z = 0.752
-    # - Windscreen arch bow at y = 1.140, crown z = 1.018
-    # - Peak bubble crown above pilot eye (y = 0.880, z = 1.048 -> 228 mm headroom)
-    # - Smooth teardrop taper aft to y = 0.080 meeting dorsal spine z = 0.782
-    u = max(0.0, min(1.0, (y - CANOPY_TAIL_Y) / (CANOPY_FOOT_Y - CANOPY_TAIL_Y)))
-    # Asymmetric teardrop bump peaking near u = 0.56 (y ~ 0.90)
-    if u <= 0.56:
-        t = u / 0.56
-        bump = math.sin(t * math.pi * 0.5) ** 1.35
-    else:
-        t = (1.0 - u) / 0.44
-        bump = math.sin(t * math.pi * 0.5) ** 0.78
+    """Return (sill_half_w, sill_z, crown_z) for the sleek flush Me 163 B-1a teardrop canopy at *y*.
 
-    # Query exact fuselage spine height at y so the teardrop meets the fuselage seamlessly
+    Calibrated to CC0 2-views (V/K), PD OKL Jan 1945 (9300 mm), and PD RAF 191614 / NMUSAF 191095:
+    - Forward curved Plexiglas windscreen foot at y = 1.920 meeting nose deck z ~ 0.612
+    - Rises smoothly through y = 1.80 (z = 0.745), y = 1.50 (z = 0.818) to flush bow y = 1.24 (z = 0.836)
+    - Low sleek peak crown z = 0.836 above pilot eye (y = 0.880, z = 0.700 -> 136 mm headroom)
+    - Smooth flush taper aft to y = 0.080 meeting dorsal spine z ~ 0.776.
+    """
+    u = max(0.0, min(1.0, (y - CANOPY_TAIL_Y) / (CANOPY_FOOT_Y - CANOPY_TAIL_Y)))
     ht, _, _, _ = fuse_bvh.ray_cast(Vector((0.0, y, 1.5)), Vector((0.0, 0.0, -1.0)), 2.0)
     spine_z = float(ht.z) if ht is not None else 0.76
-    crown_z = spine_z + 0.275 * bump
-    if y >= CANOPY_FOOT_Y - 0.004:
-        crown_z = spine_z + 0.002
 
-    # Sill Z follows the smooth cockpit rim (~0.625 mid-cabin rising gently to nose/tail blend)
-    sill_z = 0.620 + 0.135 * (1.0 - bump) ** 1.5
-    sill_z = min(sill_z, crown_z - 0.012) if u not in (0.0, 1.0) else spine_z
+    # Piecewise-smooth flush crown spline (y descending from foot to tail)
+    cy_pts = [CANOPY_TAIL_Y, 0.30, 0.60, 0.90, CANOPY_BOW_Y, 1.50, 1.72, 1.80, CANOPY_FOOT_Y]
+    cz_pts = [spine_z, 0.776, 0.798, 0.814, 0.822, 0.810, 0.774, 0.742, spine_z + 0.002]
+    if y <= cy_pts[0]:
+        crown_z = cz_pts[0]
+    elif y >= cy_pts[-1]:
+        crown_z = cz_pts[-1]
+    else:
+        crown_z = cz_pts[0]
+        for a, b, va, vb in zip(cy_pts, cy_pts[1:], cz_pts, cz_pts[1:]):
+            if a <= y <= b:
+                t = (y - a) / max(b - a, 1e-6)
+                t = t * t * (3.0 - 2.0 * t)
+                crown_z = va + (vb - va) * t
+                break
+    # Ensure canopy crown blends cleanly above fuselage spine at ends
+    if y <= 0.22 or y >= 1.86:
+        crown_z = max(crown_z, spine_z + 0.002) if 0.0 < u < 1.0 else spine_z
+
+    # Lowered authentic Komet sill line (~0.555 mid-cabin rising smoothly to nose/tail blend)
+    bump_s = math.sin(u * math.pi) ** 0.70
+    sill_z = 0.552 + (spine_z - 0.552) * ((1.0 - bump_s) ** 1.45)
+    sill_z = min(sill_z, crown_z - 0.012) if 0.0 < u < 1.0 else spine_z
 
     # Query exact fuselage half-width at (y, sill_z) so canopy sill sits flush on hull
     hx, _, _, _ = fuse_bvh.ray_cast(Vector((1.2, y, sill_z)), Vector((-1.0, 0.0, 0.0)), 1.4)
     fuse_hw = float(abs(hx.x)) if hx is not None and abs(hx.x) > 0.03 else 0.36
-    # Taper half-width cleanly to 0.04 m at teardrop apexes so ends close cleanly
-    w_env = math.sin(u * math.pi) ** 0.48
-    sill_hw = max(0.035, min(fuse_hw - 0.004, 0.375 * w_env))
+    w_env = math.sin(u * math.pi) ** 0.45
+    sill_hw = max(0.035, min(fuse_hw - 0.004, 0.382 * w_env))
     return sill_hw, sill_z, crown_z
 
 
@@ -477,7 +497,7 @@ def make_teardrop_canopy(
         bm = bmesh.new()
         bm.from_mesh(obj.data)
         bm.faces.ensure_lookup_table()
-        top_faces = [f for f in bm.faces if f.calc_center_median().z > 0.90]
+        top_faces = [f for f in bm.faces if f.calc_center_median().z > 0.76]
         if top_faces and sum(f.normal.z for f in top_faces) < 0:
             bmesh.ops.reverse_faces(bm, faces=bm.faces[:])
             bm.to_mesh(obj.data)
@@ -561,6 +581,14 @@ def build_rudder_and_fin_cove(
         ],
         col, keep_normals_from=fuse_all,
     )
+    # Extend Rudder chord cleanly aft by -72 mm at TE (Spec 0140: V/K TE -2.81..-2.87 vs raw DAE -2.73..-2.80),
+    # zero displacement at vertical sternpost hinge y = RUDDER_HINGE_Y so fin cove & fin-tip stay seamless.
+    for v in rudder.data.vertices:
+        if v.co.y < RUDDER_HINGE_Y:
+            f_te = max(0.0, min(1.0, (RUDDER_HINGE_Y - v.co.y) / 0.42))
+            v.co.y -= 0.072 * f_te
+    rudder.data.update()
+
     # Measure exact half-width along the vertical sternpost at y = RUDDER_HINGE_Y
     zs = [RUDDER_BASE_Z + i * (1.635 - RUDDER_BASE_Z) / 18 for i in range(19)]
     nose_rings = []
@@ -923,20 +951,21 @@ def build_exterior_cockpit_and_pilot(
         return o
 
     # Put RLM 66 cockpit tub FIRST so material slot 0 on CanopyFrameLegacy is dark cockpit RLM 66
+    # Lowered -0.12 m to match authentic flush Komet canopy (crown z = 0.836, eye z = 0.700)
     parts: list[bpy.types.Object] = []
     # 1. Cockpit tub floor, side consoles, instrument panel & glare shield
-    parts.append(_box("ExtTubFloor", (0.0, 0.86, 0.48), (0.48, 0.96, 0.04), mat_rlm66))
+    parts.append(_box("ExtTubFloor", (0.0, 0.86, 0.36), (0.48, 0.96, 0.04), mat_rlm66))
     for sx in (-0.23, 0.23):
-        parts.append(_box(f"ExtConsole{'R' if sx > 0 else 'L'}", (sx, 0.90, 0.56), (0.08, 0.78, 0.14), mat_rlm66))
-    parts.append(_box("ExtInstPanel", (0.0, 1.32, 0.63), (0.42, 0.08, 0.22), mat_rlm66))
-    parts.append(_box("ExtGlareShield", (0.0, 1.35, 0.73), (0.44, 0.20, 0.025), mat_rlm66))
+        parts.append(_box(f"ExtConsole{'R' if sx > 0 else 'L'}", (sx, 0.90, 0.44), (0.08, 0.78, 0.14), mat_rlm66))
+    parts.append(_box("ExtInstPanel", (0.0, 1.32, 0.51), (0.42, 0.08, 0.22), mat_rlm66))
+    parts.append(_box("ExtGlareShield", (0.0, 1.42, 0.60), (0.44, 0.30, 0.025), mat_rlm66))
 
     # 2. Iconic Me 163 B-1a internal sloped 90 mm armoured windscreen plate + bolted rebate frame
     bm_ag = bmesh.new()
-    # Sloped from (y=1.42, z=0.72) back-up to (y=1.22, z=0.92), width 0.28 m
+    # Sloped from (y=1.54, z=0.61) back-up to (y=1.34, z=0.77), width 0.26 m (cleanly inside z=0.83 glass!)
     ag_verts = [
-        (-0.14, 1.42, 0.72), (0.14, 1.42, 0.72), (0.12, 1.22, 0.92), (-0.12, 1.22, 0.92),
-        (-0.14, 1.39, 0.70), (0.14, 1.39, 0.70), (0.12, 1.19, 0.90), (-0.12, 1.19, 0.90),
+        (-0.13, 1.54, 0.61), (0.13, 1.54, 0.61), (0.11, 1.34, 0.77), (-0.11, 1.34, 0.77),
+        (-0.13, 1.51, 0.59), (0.13, 1.51, 0.59), (0.11, 1.31, 0.75), (-0.11, 1.31, 0.75),
     ]
     bvs = [bm_ag.verts.new(v) for v in ag_verts]
     for f_idx in ((0, 1, 2, 3), (7, 6, 5, 4), (0, 4, 5, 1), (1, 5, 6, 2), (2, 6, 7, 3), (3, 7, 4, 0)):
@@ -951,39 +980,39 @@ def build_exterior_cockpit_and_pilot(
     ensure_box_uv(ag_obj)
     parts.append(ag_obj)
     # Armour rebate side/top bars
-    for sx in (-0.135, 0.135):
-        parts.append(_cyl(f"ExtArmourBar{'R' if sx > 0 else 'L'}", Vector((sx, 1.42, 0.72)), Vector((sx * 0.88, 1.22, 0.92)), 0.012, 0.012, mat_rlm66, segs=8))
-    parts.append(_cyl("ExtArmourTopBar", Vector((-0.125, 1.22, 0.92)), Vector((0.125, 1.22, 0.92)), 0.012, 0.012, mat_rlm66, segs=8))
+    for sx in (-0.125, 0.125):
+        parts.append(_cyl(f"ExtArmourBar{'R' if sx > 0 else 'L'}", Vector((sx, 1.54, 0.61)), Vector((sx * 0.88, 1.34, 0.77)), 0.011, 0.011, mat_rlm66, segs=8))
+    parts.append(_cyl("ExtArmourTopBar", Vector((-0.115, 1.34, 0.77)), Vector((0.115, 1.34, 0.77)), 0.011, 0.011, mat_rlm66, segs=8))
 
     # 3. Revi 16B reflector gunsight + control column
-    parts.append(_box("ExtReviBody", (0.0, 1.25, 0.77), (0.055, 0.10, 0.06), mat_rlm66))
-    parts.append(_cyl("ExtStick", Vector((0.0, 1.12, 0.49)), Vector((0.0, 1.07, 0.70)), 0.014, 0.012, mat_rlm66, segs=10))
+    parts.append(_box("ExtReviBody", (0.0, 1.24, 0.65), (0.055, 0.10, 0.055), mat_rlm66))
+    parts.append(_cyl("ExtStick", Vector((0.0, 1.12, 0.37)), Vector((0.0, 1.07, 0.58)), 0.014, 0.012, mat_rlm66, segs=10))
 
     # 4. Bucket seat + sloped 13 mm rear head armour plate + leather headrest pad
-    parts.append(_box("ExtSeatPan", (0.0, 0.85, 0.51), (0.36, 0.34, 0.04), mat_rlm66))
-    parts.append(_cyl("ExtBackArmour", Vector((0.0, 0.65, 0.52)), Vector((0.0, 0.59, 0.92)), 0.17, 0.11, mat_rlm66, segs=10))
-    parts.append(_box("ExtHeadArmourSlab", (0.0, 0.63, 0.74), (0.32, 0.028, 0.36), mat_rlm66))
-    parts.append(_sphere("ExtHeadrestPad", (0.0, 0.67, 0.84), (0.085, 0.038, 0.068), mat_leather, segs=12))
+    parts.append(_box("ExtSeatPan", (0.0, 0.85, 0.39), (0.36, 0.34, 0.04), mat_rlm66))
+    parts.append(_cyl("ExtBackArmour", Vector((0.0, 0.65, 0.40)), Vector((0.0, 0.59, 0.77)), 0.16, 0.10, mat_rlm66, segs=10))
+    parts.append(_box("ExtHeadArmourSlab", (0.0, 0.63, 0.61), (0.30, 0.028, 0.32), mat_rlm66))
+    parts.append(_sphere("ExtHeadrestPad", (0.0, 0.67, 0.71), (0.082, 0.036, 0.062), mat_leather, segs=12))
 
-    # 5. Seated Luftwaffe Komet pilot (eye ~ (0, 0.88, 0.82), crown z = 0.935 < 1.048 canopy crown!)
-    parts.append(_sphere("ExtPilotTorso", (0.0, 0.82, 0.64), (0.175, 0.115, 0.145), mat_suit, segs=14))
-    parts.append(_sphere("ExtPilotShoulders", (0.0, 0.83, 0.72), (0.205, 0.095, 0.068), mat_suit, segs=14))
+    # 5. Seated Luftwaffe Komet pilot (eye ~ (0, 0.88, 0.70), helmet crown z = 0.805 < 0.834 canopy crown!)
+    parts.append(_sphere("ExtPilotTorso", (0.0, 0.82, 0.52), (0.170, 0.112, 0.140), mat_suit, segs=14))
+    parts.append(_sphere("ExtPilotShoulders", (0.0, 0.83, 0.60), (0.198, 0.092, 0.064), mat_suit, segs=14))
     for sx in (-1.0, 1.0):
         # Upper arms & forearms reaching to stick (R) and rocket throttle (L)
-        sh = Vector((sx * 0.185, 0.83, 0.71))
-        el = Vector((sx * 0.195, 0.96, 0.60))
-        hd = Vector((0.02, 1.06, 0.67)) if sx > 0 else Vector((-0.19, 1.08, 0.61))
-        parts.append(_cyl(f"ExtArmU{'R' if sx > 0 else 'L'}", sh, el, 0.044, 0.038, mat_suit, segs=10))
-        parts.append(_cyl(f"ExtArmF{'R' if sx > 0 else 'L'}", el, hd, 0.036, 0.028, mat_suit, segs=10))
-        parts.append(_sphere(f"ExtGlove{'R' if sx > 0 else 'L'}", tuple(hd), (0.032, 0.036, 0.028), mat_leather, segs=10))
+        sh = Vector((sx * 0.180, 0.83, 0.59))
+        el = Vector((sx * 0.190, 0.96, 0.48))
+        hd = Vector((0.02, 1.06, 0.55)) if sx > 0 else Vector((-0.19, 1.08, 0.49))
+        parts.append(_cyl(f"ExtArmU{'R' if sx > 0 else 'L'}", sh, el, 0.042, 0.036, mat_suit, segs=10))
+        parts.append(_cyl(f"ExtArmF{'R' if sx > 0 else 'L'}", el, hd, 0.034, 0.026, mat_suit, segs=10))
+        parts.append(_sphere(f"ExtGlove{'R' if sx > 0 else 'L'}", tuple(hd), (0.030, 0.034, 0.026), mat_leather, segs=10))
         # Shoulder harness straps
-        parts.append(_cyl(f"ExtHarness{'R' if sx > 0 else 'L'}", Vector((sx * 0.085, 0.74, 0.77)), Vector((sx * 0.065, 0.92, 0.58)), 0.018, 0.018, mat_harness, segs=8))
+        parts.append(_cyl(f"ExtHarness{'R' if sx > 0 else 'L'}", Vector((sx * 0.085, 0.74, 0.65)), Vector((sx * 0.065, 0.92, 0.46)), 0.018, 0.018, mat_harness, segs=8))
     # Neck, face, LKpW 101 leather flying helmet, goggles, oxygen mask
-    parts.append(_cyl("ExtPilotNeck", Vector((0.0, 0.83, 0.74)), Vector((0.0, 0.84, 0.80)), 0.048, 0.044, mat_skin, segs=10))
-    parts.append(_sphere("ExtPilotFace", (0.0, 0.865, 0.832), (0.072, 0.078, 0.086), mat_skin, segs=14))
-    parts.append(_sphere("ExtPilotHelmet", (0.0, 0.845, 0.852), (0.086, 0.094, 0.086), mat_leather, segs=16))
-    parts.append(_box("ExtPilotGoggles", (0.0, 0.928, 0.862), (0.105, 0.036, 0.036), mat_rlm66))
-    parts.append(_sphere("ExtPilotMask", (0.0, 0.935, 0.802), (0.038, 0.042, 0.036), mat_rlm66, segs=10))
+    parts.append(_cyl("ExtPilotNeck", Vector((0.0, 0.83, 0.62)), Vector((0.0, 0.84, 0.68)), 0.046, 0.042, mat_skin, segs=10))
+    parts.append(_sphere("ExtPilotFace", (0.0, 0.865, 0.702), (0.068, 0.074, 0.078), mat_skin, segs=14))
+    parts.append(_sphere("ExtPilotHelmet", (0.0, 0.845, 0.715), (0.080, 0.088, 0.078), mat_leather, segs=16))
+    parts.append(_box("ExtPilotGoggles", (0.0, 0.924, 0.728), (0.100, 0.032, 0.032), mat_rlm66))
+    parts.append(_sphere("ExtPilotMask", (0.0, 0.932, 0.680), (0.036, 0.040, 0.034), mat_rlm66, segs=10))
 
     return join_objects(parts, "CanopyFrameLegacy", col)
 
@@ -1219,7 +1248,7 @@ def main() -> None:
     # gently recessing the upper deck strictly inside the teardrop canopy footprint so exterior
     # views see a dark recessed cockpit well through the clear glass.
     for v in f_center.data.vertices:
-        if CANOPY_TAIL_Y + 0.08 < v.co.y < CANOPY_FOOT_Y - 0.03 and v.co.z > 0.625:
+        if CANOPY_TAIL_Y + 0.08 < v.co.y < CANOPY_FOOT_Y - 0.03 and v.co.z > 0.545:
             hw_c, sz_c, _ = canopy_sill_and_crown(v.co.y, fuse_bvh)
             if abs(v.co.x) < max(0.02, hw_c - 0.022):
                 edge_t = 1.0 - (abs(v.co.x) / max(0.03, hw_c - 0.022)) ** 2
@@ -1228,7 +1257,7 @@ def main() -> None:
                     (v.co.y - (CANOPY_TAIL_Y + 0.08)) / 0.14,
                     ((CANOPY_FOOT_Y - 0.03) - v.co.y) / 0.14,
                 )
-                v.co.z -= 0.19 * edge_t * max(0.0, y_t)
+                v.co.z -= 0.25 * edge_t * max(0.0, y_t)
     f_center.data.update()
     bpy.data.objects.remove(fuse_all, do_unlink=True)
 

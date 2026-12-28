@@ -1,0 +1,214 @@
+# Side outline of the Messerschmitt Bf 110 G-4/R6 in the frame of the model (y forward, z up, metres).
+# Checked by tools/check_side_profile.py (spec 0140).
+#
+# Sources (independent orthographic 3-views & factory/museum data; zero GLB sampling):
+#   F   U.S. War Department FM 30-30 / Navy Department BUAER 3, "Messerschmitt Me. 110", April 1943, p. 118
+#       (Public domain, US federal work). Digitized from 300 DPI scan (1122x1581 3-view crop):
+#       side airframe scale 51.28 px/m (619 px over 12.07 m), plan span 51.26 px/m (834 px over 16.27 m),
+#       front span 50.89 px/m (828 px over 16.27 m); scan rotation corrected by -0.117 deg from printed title rule.
+#   N   U.S. Navy, Naval Aviation News, 15 June 1943, "Messerschmitt Me 110C drawings"
+#       (Public domain, docs/art/reference/bf110-g4/bf110c-1943.png; side 30.57 px/m over 12.07 m,
+#       plan span 30.30 px/m over 16.27 m). Cross-check agrees with F within 1-3 cm across the airframe.
+#   H   RAF Museum London surviving Bf 110 G-4/R6 W.Nr. 730301 ("D5+RL") — PD/CC0 museum photographs
+#       (ME-110G-2 at RAF Hendon.jpg, PD; Bf-110 G-4 cockpit RAF Museum London.jpg, CC0) and RAF Museum
+#       individual history (span 16.27 m, airframe length 12.07 m, 13.05 m over FuG 220 SN-2 radar).
+#   G   art/aircraft/bf110-g4/gear_reference.toml & aircraft.json (935x345 mm main tyres, 4.70-4.89 m track,
+#       400x150 mm fixed tail wheel, 7.85 m wheelbase, 3.40 m VDM 3-blade propellers).
+#
+# Frame: Blender +Y nose, +Z up, CoG origin; nose tip at y = +4.000 m, rudder TE at y = -8.070 m (L = 12.07 m),
+# DB 605B thrust axis at z = 0.000 m. In F's side/front views and blueprint.json (BP.dz = +0.340 m), the fuselage
+# nose-cone axis sits +0.045 m above the DB 605 thrust line, so F maps to the model frame by:
+#   y = 4.000 - s,  z = +0.045 + h
+# with s metres aft of the nose tip and h metres above the nose-cone axis in F.
+#
+# Variant & gear-cutout notes:
+#   - Open main-gear wheel-well bays in the twin nacelles span y = -1.04..+0.80 m (closed doors live on GearDoor*
+#     / GearRear* in APART), so lower outline points in that band are omitted from `bottom`; the nacelle chin ahead
+#     of y = +0.85 and fuselage/nacelle belly aft of y = -1.45 are checked directly.
+#   - Tail wheel sits at y = -7.20 m, so y = -7.30 is omitted from `bottom` and checked in [[part]].
+#   - Dorsal HF aerial mast, wire, and PeilG DF loop live in ExteriorHardware (APART) so `top` checks the clean
+#     dorsal spine and G-4 greenhouse canopy; the aerial mast height is checked separately in [[part]].
+
+tolerance_m = 0.03
+
+# Upper outline: nose cone, multi-frame G-4 greenhouse canopy, clean rear dorsal spine, twin fin/rudder crest. [y, z]
+top = [
+  # Solid cannon nose ahead of windscreen (F & N, z = +0.045 + h)
+  [3.75, 0.379], [3.50, 0.476], [3.20, 0.554], [2.80, 0.631], [2.40, 0.669], [2.00, 0.785],
+  # Three-crew greenhouse canopy crown (F & N + H: G-4 flat roof crown ~1.03-1.04 m)
+  [1.60, 0.999, 0.045], [1.20, 1.017, 0.035], [0.80, 1.036], [0.40, 1.035], [0.00, 1.035], [-0.50, 1.034], [-1.00, 0.955, 0.04],
+  # Rear fuselage dorsal spine aft of canopy (F & N, clean spine below aerial wire)
+  [-1.45, 0.817], [-2.00, 0.816], [-2.50, 0.796], [-3.00, 0.775], [-3.50, 0.774], [-4.00, 0.773],
+  [-4.50, 0.772], [-5.00, 0.751], [-5.50, 0.750], [-6.00, 0.730], [-6.50, 0.729],
+  # Twin endplate vertical fins & rudders upper profile (F & H, enlarged G-4 tail)
+  [-7.00, 1.176, 0.045], [-7.30, 1.507, 0.035], [-7.55, 1.585], [-7.80, 1.526, 0.04],
+]
+
+# Lower outline: nose belly, forward nacelle chin ahead of wheel well, rear fuselage belly, tailcone. [y, z]
+bottom = [
+  # Lower nose & forward DB 605 nacelle chin ahead of wheel-well cutout y <= +0.80 (F & N, z = +0.045 + h)
+  [3.75, -0.264], [3.50, -0.362], [3.20, -0.421], [2.80, -0.442], [2.40, -0.598], [2.00, -0.697],
+  [1.60, -0.834], [1.20, -0.796],
+  # Rear fuselage belly aft of open nacelle wheel-well cutout (F & N; y = -7.30 omitted at tailwheel)
+  [-1.45, -0.431], [-2.00, -0.354], [-2.50, -0.316], [-3.00, -0.297], [-3.50, -0.240], [-4.00, -0.221],
+  [-4.50, -0.184], [-5.00, -0.126], [-5.50, -0.069], [-6.00, -0.011], [-6.50, 0.007], [-7.00, 0.084],
+  [-7.55, 0.161], [-7.80, 0.161],
+]
+
+# Steep edges: twin endplate fin leading edge and rudder trailing edge (F, z = +0.045 + h).
+[[edge]]
+name = "fin leading edge, low"
+node = ["ExteriorStatic"]
+edge = "front"
+z = 0.895
+y = -6.881
+aft_of = -6.0
+tolerance_m = 0.04
+
+[[edge]]
+name = "fin leading edge, mid"
+node = ["ExteriorStatic"]
+edge = "front"
+z = 1.045
+y = -6.939
+aft_of = -6.0
+tolerance_m = 0.04
+
+[[edge]]
+name = "fin leading edge, high"
+node = ["ExteriorStatic"]
+edge = "front"
+z = 1.195
+y = -7.017
+aft_of = -6.0
+tolerance_m = 0.04
+
+[[edge]]
+name = "fin leading edge, upper"
+node = ["ExteriorStatic"]
+edge = "front"
+z = 1.345
+y = -7.115
+aft_of = -6.0
+tolerance_m = 0.04
+
+[[edge]]
+name = "rudder trailing edge, low"
+node = ["RudderL", "RudderR"]
+edge = "rear"
+z = 0.895
+y = -8.031
+tolerance_m = 0.04
+
+[[edge]]
+name = "rudder trailing edge, mid"
+node = ["RudderL", "RudderR"]
+edge = "rear"
+z = 1.045
+y = -8.051
+tolerance_m = 0.04
+
+[[edge]]
+name = "rudder trailing edge, high"
+node = ["RudderL", "RudderR"]
+edge = "rear"
+z = 1.195
+y = -8.012
+tolerance_m = 0.04
+
+[[edge]]
+name = "rudder trailing edge, upper"
+node = ["RudderL", "RudderR"]
+edge = "rear"
+z = 1.345
+y = -7.934
+tolerance_m = 0.04
+
+# Levels: horizontal tailplane / elevator plane (F front & side views).
+[[level]]
+name = "elevator hinge line"
+node = ["ElevatorL", "ElevatorR"]
+side = "middle"
+window = [-7.60, -7.10]
+z = 0.600
+tolerance_m = 0.03
+
+# Half-widths from F plan view (51.26 px/m over 16.27 m span; wingtip y in [-0.55..+0.62], tailplane LE y = -6.61).
+[[width]]
+name = "wing half-span"
+node = ["ExteriorStatic"]
+y = 0.15
+x = 8.135
+tolerance_m = 0.04
+
+[[width]]
+name = "tailplane half-span"
+node = ["ExteriorStatic"]
+y = -7.00
+x = 2.330
+tolerance_m = 0.04
+
+[[width]]
+name = "nose half-width at y +3.00"
+node = ["ExteriorStatic"]
+y = 3.00
+x = 0.429
+tolerance_m = 0.035
+
+[[width]]
+name = "rear fuselage half-width at y -2.50"
+node = ["ExteriorStatic"]
+y = -2.50
+x = 0.458
+tolerance_m = 0.03
+
+[[width]]
+name = "rear fuselage half-width at y -3.50"
+node = ["ExteriorStatic"]
+y = -3.50
+x = 0.419
+tolerance_m = 0.03
+
+[[width]]
+name = "rear fuselage half-width at y -4.50"
+node = ["ExteriorStatic"]
+y = -4.50
+x = 0.351
+tolerance_m = 0.03
+
+[[width]]
+name = "rear fuselage half-width at y -5.50"
+node = ["ExteriorStatic"]
+y = -5.50
+x = 0.283
+tolerance_m = 0.03
+
+# Standing parts outside the main outline: main wheels, fixed tail wheel, VDM 3.40 m propellers, dorsal mast.
+[[part]]
+name = "main wheel"
+node = ["GearWheelL_tyre", "GearWheelR_tyre"]
+at_y = { middle = 0.650 }
+at_z = { low = -2.098, high = -1.163 }
+tolerance_m = 0.03
+
+[[part]]
+name = "tail wheel"
+node = ["GearWheelTail_tyre"]
+at_y = { middle = -7.200 }
+at_z = { low = -0.500, high = -0.100 }
+tolerance_m = 0.03
+
+[[part]]
+name = "VDM 3.40 m propeller"
+node = ["PropellerBladesL", "PropellerBladesR"]
+# 3-blade prop (R = 1.70 m) parked +16 deg from vertical: high z = 1.70 * cos(16 deg) = +1.634 m
+at_y = { middle = 2.580 }
+at_z = { high = 1.634 }
+tolerance_m = 0.03
+
+[[part]]
+name = "dorsal radio mast"
+node = ["ExteriorHardware"]
+y = [-1.10, -0.75]
+at_z = { high = 1.240 }
+tolerance_m = 0.04
