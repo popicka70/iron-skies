@@ -1,0 +1,154 @@
+# Side outline of the Vickers Wellington B Mk X (HE239 / NA-Y) in the frame of the model
+# (y forward, z up, metres). Checked by tools/check_side_profile.py.
+#
+# Sources (measured only; never sampled from *_lod0.glb):
+#   A   UK Air Ministry A.P. 1480A (Section B), A.L. 87 (1942, Public Domain — expired UK Crown
+#       copyright): front view span 86'-2" (26.264 m; 784 px = 29.851 px/m), plan view span 86'-2"
+#       (785 px = 29.889 px/m; tailplane half-span 4.63 m, mid-fuselage half-width 0.80-0.84 m),
+#       side elevation (cropped, hole-filled across internal white hinge lines, rotated +0.55 deg
+#       to align cruise waterline with the model's -8.0 deg level datum; calibrated at 29.889 px/m
+#       with printed length 61'-0" / 18.59 m turret-to-turret and 64'-7" / 19.68 m gun-to-gun).
+#   H   IWM photograph of Vickers Wellington B Mk X HE239 'NA-Y', 428 Sqn RCAF, April 1943
+#       (Public Domain WWII Crown copyright): dead-level side elevation of aft fuselage & tall
+#       single fin/rudder confirming fin height / aft fuselage depth = 1.53 (fin crown +3.85 m,
+#       consistent with factory 17'-5" / 5.31 m tail-down ground height) and mid/upper fin chord
+#       ratios c_50/h = 0.552, c_75/h = 0.408 (raked rudder TE rounding cleanly into tip).
+#   P   IWM CH 16994 (June 1942), CNA 2699 (1943), CBM 1922 & DWI front photo (Public Domain),
+#       plus A.P. 1578C Pilot's Notes: twin Hercules VI/XVI radials (5.86 m track, 3.56 m props),
+#       1.32 m main tyres, 0.52 m retractable tailwheel, FN.5 nose & FN.20 quad tail turrets.
+#
+# Frame: origin at sim CoG, +Y forward, +Z up, metres. Longitudinal lock at tall vertical fin peak
+# (y = -7.694 m); vertical lock at flat mid-aft dorsal spine (z = +0.861 m; z_y0 = 4.9428 m on A).
+# Skips dorsal mast/DF loop/astrodome band y in [+2.0, +4.7] in top outline and tailwheel bay
+# opening y in [-7.1, -6.1] / ventral aerial stub y in [-5.8, -5.0] in bottom outline.
+
+tolerance_m = 0.04
+
+# Upper outline: FN.5 nose turret, nose deck, pilot greenhouse, mid-aft dorsal spine,
+# tall single vertical fin & rudder crown, and FN.20 tail turret roof (A & H).
+top = [
+  [ +8.50, +0.158], [ +8.00, +0.158], [ +7.50, +0.225], [ +7.00, +0.259],
+  [ +6.00, +0.694], [ +5.85, +0.727], [ +5.10, +0.794], [ +4.80, +0.828],
+  [ +0.80, +0.861], [ +0.00, +0.894], [ -1.00, +0.894], [ -2.50, +0.861],
+  [ -3.50, +0.861], [ -4.50, +0.828], [ -5.50, +0.828], [ -6.70, +2.199],
+  [ -7.20, +3.437], [ -7.70, +3.850], [ -8.20, +3.270], [ -8.80, +0.820],
+  [ -9.10, +0.800],
+]
+
+# Lower outline: nose chin, curved geodetic bomb-bay keel, upswept rear fuselage,
+# and lower sternpost / FN.20 tail turret fairing (A; skips ventral aerial & tailwheel well).
+bottom = [
+  [ +8.50, -1.314], [ +7.80, -1.448], [ +7.00, -1.682], [ +6.00, -1.715],
+  [ +5.00, -1.782], [ +3.50, -1.816], [ +2.00, -1.782], [ +0.50, -1.749],
+  [ -1.00, -1.682], [ -2.50, -1.548], [ -4.00, -1.381], [ -7.40, -0.946],
+  [ -8.10, -0.845], [ -8.80, -0.745], [ -9.10, -0.700],
+]
+
+# Steep edges: tall single fin LE and raked rudder TE at lower/mid/upper stations (A & H).
+[[edge]]
+name = "fin leading edge, lower"
+node = ["Fin"]
+edge = "front"
+z = 1.50
+y = -6.439
+
+[[edge]]
+name = "fin leading edge, mid"
+node = ["Fin"]
+edge = "front"
+z = 2.30
+y = -6.740
+
+[[edge]]
+name = "fin leading edge, upper"
+node = ["Fin"]
+edge = "front"
+z = 3.10
+y = -7.075
+
+[[edge]]
+name = "rudder trailing edge, lower"
+node = ["Rudder"]
+edge = "rear"
+z = 1.50
+y = -8.547
+
+[[edge]]
+name = "rudder trailing edge, mid"
+node = ["Rudder"]
+edge = "rear"
+z = 2.30
+y = -8.447
+
+[[edge]]
+name = "rudder trailing edge, upper"
+node = ["Rudder"]
+edge = "rear"
+z = 3.10
+y = -8.279
+
+# Single-part levels: tailplane elevator datum, tall fin crown, and FN.20 tail turret crown (A & H).
+[[level]]
+name = "tailplane elevator middle"
+node = ["ElevatorL", "ElevatorR"]
+window = [-8.40, -7.60]
+side = "middle"
+z = -0.178
+
+[[level]]
+name = "vertical fin top crown"
+node = ["Fin", "Rudder"]
+side = "high"
+window = [-8.20, -7.20]
+z = 3.850
+
+[[level]]
+name = "FN.20 tail turret crown"
+node = ["TailTurretGlass"]
+side = "high"
+window = [-9.25, -8.55]
+z = 0.820
+
+# Planform half-widths: 86'-2" geodetic wing, tailplane span, deep-oval fuselage width (A).
+[[width]]
+name = "wingspan half-width"
+node = ["ExteriorStatic"]
+y = 2.60
+x = 13.132
+
+[[width]]
+name = "tailplane half-span"
+node = ["ExteriorStatic", "ElevatorL", "ElevatorR"]
+y = -7.90
+x = 4.600
+
+[[width]]
+name = "forward fuselage half-width"
+node = ["FuselageFront"]
+y = 6.00
+x = 0.838
+
+[[width]]
+name = "rear fuselage half-width"
+node = ["FuselageRear"]
+y = -5.00
+x = 0.740
+
+# Standing parts: 1.32 m main tyres, 0.52 m tailwheel, twin 3.67 m (12'-0") Hercules propellers (P).
+[[part]]
+name = "main wheels"
+node = ["GearWheelL_tyre", "GearWheelR_tyre"]
+at_y = { middle = 3.12 }
+at_z = { low = -3.06, high = -1.74 }
+
+[[part]]
+name = "tail wheel"
+node = ["GearWheelTail_tyre"]
+at_y = { middle = -6.98 }
+at_z = { low = -1.54, high = -1.02 }
+
+[[part]]
+name = "propellers"
+node = ["PropellerBladesL", "PropellerBladesR"]
+at_y = { middle = 5.75 }
+at_z = { high = 1.465 }

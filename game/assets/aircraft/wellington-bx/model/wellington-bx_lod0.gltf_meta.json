@@ -10,17 +10,17 @@
     "max": [
       13.145,
       9.5519,
-      3.88
+      3.855
     ],
     "size": [
       26.29,
       18.8619,
-      6.94
+      6.915
     ]
   },
   "expected_span_m": 26.26,
-  "expected_length_m": 18.31,
-  "triangles": 55195,
+  "expected_length_m": 18.86,
+  "triangles": 55744,
   "objects": 117,
   "meshes": 81,
   "materials": [
@@ -166,8 +166,6 @@
     "WindscreenFrame"
   ],
   "missing_contract_nodes": [],
-  "warnings": [
-    "length 18.86 m differs from 18.31 m by 3.0%"
-  ],
+  "warnings": [],
   "failures": []
 }

@@ -1,0 +1,167 @@
+# Side outline of the Handley Page Halifax B Mk III (LV907 / NP-F) in the frame of the model
+# (y forward, z up, metres). Checked by tools/check_side_profile.py.
+#
+# Sources (measured only; never sampled from *_lod0.glb):
+#   A   UK Air Ministry A.P. 1480A (Section D), A.L. 111, Issue 2 (March 1944, Public Domain —
+#       expired UK Crown copyright, docs/art/reference/halifax-b3/halifax-b3-ap1480a.png):
+#       904 x 1393 px (upsampled 3x, side crop [570, 3000, 2370, 3510], rotated -0.35 deg to level
+#       cruise flight datum, aerials and exposed tailwheel removed from mask); printed span 104'-0"
+#       (31.70 m nominal / 31.75 m roster; plan 785 px = 24.724 px/m, front 780 px = 24.567 px/m),
+#       printed length 71'-7" (21.82 m; side 1634 px at 3x = 74.885 px/m); twin D-fin height 3.63 m
+#       (+3.068 to -0.565 m), tailplane span ~9.30 m (half-span 4.65 m), fuselage width 1.54-1.62 m.
+#   P   IWM CH 11622, CH 21145, CH 12532 & CH 14614 (Public Domain WWII Crown copyright):
+#       1.50 m main tyres, 0.56 m tailwheel, 3.96 m 3-blade de Havilland Hydromatic propellers,
+#       and mid-1944 H2S Mk III ventral belly radome aft of bomb bay (y = -4.58..-6.46 m).
+#
+# Frame: origin at sim CoG (24% MAC, s = 8.20 m aft of nose tip, y = 8.20 - s), vertical datum
+# z_y0 = 4.0425 m (aft dorsal spine at s = 13.0..17.5 m sits at z = +1.345..+1.305 m, thrust line
+# at z = -0.27 m). Skips inner nacelle/gear well band y in [-1.5, +2.5] and H2S radome band
+# y in [-6.5, -4.5] in bottom outline; skips DF loop fairing/aerials in top outline.
+
+tolerance_m = 0.04
+
+# Upper outline: Perspex nose, forward deck, flight-deck greenhouse roof, astrodome,
+# dorsal spine, Boulton Paul Type A dorsal turret, twin D-fin crowns, and Type E tail turret (A).
+top = [
+  [ +7.80, +0.303], [ +7.40, +0.490], [ +6.80, +0.651], [ +6.20, +0.757],
+  [ +5.60, +0.851], [ +4.60, +1.332], [ +4.20, +1.358], [ +3.85, +1.345],
+  [ +3.35, +1.559], [ +2.60, +1.358], [ +0.20, +1.358], [ -1.30, +1.358],
+  [ -2.30, +1.358], [ -3.35, +1.826], [ -4.80, +1.345], [ -6.30, +1.332],
+  [ -7.80, +1.318], [ -9.30, +1.305], [-10.60, +3.054], [-11.10, +3.028],
+  [-11.60, +2.921], [-11.95, +2.827], [-12.95, +1.452], [-13.35, +1.412],
+]
+
+# Lower outline: Perspex chin, forward belly step, bomb bay keel, upswept rear belly,
+# twin D-fin lower lobes, and tail turret chin (A; skips inner nacelle band & H2S radome band).
+bottom = [
+  [ +7.80, -0.885], [ +7.40, -1.125], [ +6.80, -1.326], [ +6.00, -1.433],
+  [ +5.20, -1.633], [ +4.20, -1.660], [ +3.00, -1.526], [ -2.30, -1.433],
+  [ -3.40, -1.366], [ -6.80, -0.992], [ -8.30, -0.792], [ -9.60, -0.631],
+  [-10.80, -0.484], [-11.60, -0.484], [-12.95, -0.137],
+]
+
+# Steep edges: flight-deck windscreen, twin D-fin LE & rudder TE, and Type E tail turret rear (A).
+[[edge]]
+name = "windscreen front face"
+node = ["ExteriorGlass", "ExteriorFrame"]
+edge = "front"
+z = 1.15
+y = 4.982
+aft_of = 5.40
+
+[[edge]]
+name = "twin D-fin leading edge, upper"
+node = ["ExteriorSkin"]
+edge = "front"
+z = 2.40
+y = -10.215
+aft_of = -9.50
+
+[[edge]]
+name = "twin D-fin leading edge, mid"
+node = ["ExteriorSkin"]
+edge = "front"
+z = 1.80
+y = -10.228
+aft_of = -9.50
+
+[[edge]]
+name = "twin D-rudder trailing edge, upper"
+node = ["RudderL", "RudderR"]
+edge = "rear"
+z = 2.40
+y = -12.231
+
+[[edge]]
+name = "twin D-rudder trailing edge, mid"
+node = ["RudderL", "RudderR"]
+edge = "rear"
+z = 1.80
+y = -12.245
+
+[[edge]]
+name = "Type E tail turret glass, rear"
+node = ["TailTurretGlass"]
+edge = "rear"
+z = 0.65
+y = -13.567
+
+# Single-part levels: tailplane datum, twin D-fin crown, dorsal & tail turrets, H2S radome (A & P).
+[[level]]
+name = "tailplane elevator middle"
+node = ["ElevatorSurfaceL", "ElevatorSurfaceR"]
+window = [-12.40, -11.20]
+side = "middle"
+z = 1.045
+
+[[level]]
+name = "twin D-fin top crown"
+node = ["ExteriorSkin"]
+side = "high"
+window = [-12.20, -10.20]
+z = 3.068
+
+[[level]]
+name = "Type A dorsal turret crown"
+node = ["DorsalTurretGlass"]
+side = "high"
+window = [-3.90, -2.80]
+z = 1.839
+
+[[level]]
+name = "Type E tail turret crown"
+node = ["TailTurretGlass"]
+side = "high"
+window = [-13.60, -12.50]
+z = 1.465
+
+[[level]]
+name = "H2S Mk III ventral radome lowest point"
+node = ["ExteriorRadome"]
+side = "low"
+window = [-6.45, -4.60]
+z = -1.420
+
+# Planform half-widths: 104'-0" extended wing, tailplane span, fuselage width (A).
+[[width]]
+name = "extended Mk III wingspan half-width"
+node = ["ExteriorSkin"]
+y = -1.30
+x = 15.875
+
+[[width]]
+name = "tailplane elevator half-span"
+node = ["ElevatorSurfaceL", "ElevatorSurfaceR"]
+y = -11.80
+x = 4.620
+
+[[width]]
+name = "forward fuselage half-width"
+node = ["ExteriorSkin"]
+y = 4.60
+x = 0.790
+
+[[width]]
+name = "rear fuselage half-width"
+node = ["ExteriorSkin"]
+y = -8.30
+x = 0.745
+
+# Standing parts: 1.50 m main wheels (CH 11622), 0.56 m tailwheel (CH 21145), 3.96 m propellers (P).
+[[part]]
+name = "main wheels"
+node = ["GearWheelL_tyre", "GearWheelR_tyre"]
+at_y = { middle = 1.26 }
+at_z = { low = -3.69, high = -2.19 }
+
+[[part]]
+name = "tail wheel"
+node = ["GearWheelTail_tyre"]
+at_y = { middle = -11.50 }
+at_z = { low = -1.10, high = -0.54 }
+
+[[part]]
+name = "inboard propellers"
+node = ["PropellerBladesL1", "PropellerBladesR1"]
+at_y = { middle = 3.81 }
+at_z = { high = 1.57 }

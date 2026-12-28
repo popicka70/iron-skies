@@ -503,10 +503,80 @@ def weld_and_orient(o: bpy.types.Object, dist: float = 0.0025, remove_internal_x
     set_smooth_shading(o)
 
 
+def _canopy_profile_dz(y: float, z: float) -> float:
+    """Smooth C1 upward fairing (+5.4 cm at canopy crown y=+5.85, +4.4 cm at y=+4.80)
+    aligning the Wellington pilot greenhouse and aft dorsal collar to AP 1480A A.L. 87.
+    """
+    if z <= 0.20 or y <= 3.40 or y >= 6.65:
+        return 0.0
+    wz = _smoothstep(0.20, 0.50, z)
+    wy = _smoothstep(3.40, 4.70, y) * (1.0 - _smoothstep(6.05, 6.65, y))
+    # Slightly taller at pilot greenhouse y=5.85 (+0.056) tapering smoothly to +0.044 at y=4.80
+    peak = 0.043 + 0.015 * _smoothstep(4.60, 5.85, y)
+    return peak * wz * wy
+
+
+def _nose_chin_profile_dz(y: float, z: float) -> float:
+    """Smooth C1 lower-nose fairing aligning forward chin (y=+7.0..-0.068, y=+8.5..+0.044) to AP 1480A."""
+    if z >= -0.80 or y <= 5.80:
+        return 0.0
+    wz = _smoothstep(-0.80, -1.25, z)
+    # Deepen forward bomb-bay chin transition around y=+7.00 (-0.068 m)
+    w_mid = _smoothstep(5.80, 6.85, y) * (1.0 - _smoothstep(7.15, 8.05, y))
+    # Lift lower nose turret chin around y=+8.50 (+0.046 m)
+    w_tip = _smoothstep(7.85, 8.40, y)
+    return wz * (-0.068 * w_mid + 0.046 * w_tip)
+
+
+def fair_fuselage_side_profile(fuse_obj: bpy.types.Object) -> None:
+    """Apply smooth C1 side-outline fairings derived from UK Air Ministry AP 1480A A.L. 87 & IWM HE239:
+    1. Lift aft bomb-bay belly bulge (y in [-5.3..-0.7], +0.100 m @ y=-2.5, +0.085 m @ y=-4.0);
+    2. Fair forward nose chin (y=+7.00 deepen -6.8 cm, y=+8.50 lift +4.6 cm);
+    3. Raise pilot greenhouse dorsal collar (y in [3.4..6.6], +4.4..+5.6 cm);
+    4. Trim overly wide aft rudder/fin trailing edge forward (+9.5..+14.5 cm, z > 0.84, y < -7.15).
+    """
+    bm = bmesh.new()
+    bm.from_mesh(fuse_obj.data)
+    mw = fuse_obj.matrix_world
+    mwi = mw.inverted()
+    bm.transform(mw)
+    for v in bm.verts:
+        p = v.co
+        # 1. Aft bomb-bay belly sag correction (stays clear of tailwheel bay y=-6.08..-7.08)
+        if p.z < -0.75 and -5.30 < p.y < -0.60:
+            wz = _smoothstep(-0.75, -1.25, p.z)
+            wy = _smoothstep(-5.30, -4.10, p.y) * (1.0 - _smoothstep(-2.15, -0.60, p.y))
+            amp = 0.086 + 0.018 * _smoothstep(-4.10, -2.55, p.y)
+            p.z += amp * wz * wy
+        # 2. Forward nose chin fairing
+        p.z += _nose_chin_profile_dz(p.y, p.z)
+        # 3. Pilot canopy / forward dorsal collar fairing
+        p.z += _canopy_profile_dz(p.y, p.z)
+        # 4. Vertical fin & rudder trailing-edge rake trim (preserves fin LE y > -7.15 intact!)
+        if p.z > 0.84 and p.y < -7.15:
+            wz = _smoothstep(0.84, 1.15, p.z)
+            # Ramp smoothly from 0 at hinge/mid-chord (-7.15) to full TE pull at y <= -8.20
+            wy = _smoothstep(-7.15, -8.25, p.y)
+            # Target TE shift: +0.098 m @ z=1.50, +0.078 m @ z=2.30, +0.145 m @ z=3.10+
+            if p.z <= 2.30:
+                t = max(0.0, min(1.0, (p.z - 1.50) / 0.80))
+                dy_te = 0.098 * (1.0 - t) + 0.078 * t
+            else:
+                t = max(0.0, min(1.0, (p.z - 2.30) / 0.80))
+                dy_te = 0.078 * (1.0 - t) + 0.150 * t
+            p.y += dy_te * wz * wy
+    bm.normal_update()
+    bm.transform(mwi)
+    bm.to_mesh(fuse_obj.data)
+    bm.free()
+    fuse_obj.data.update()
+    set_smooth_shading(fuse_obj)
+
+
 def smooth_fin_top_arch(fuse_obj: bpy.types.Object) -> None:
-    """Replace coarse staircase rings on the vertical fin top arch (`y < -7.20, z > 3.35`) with a
-    smooth strictly-convex arch peaking at `(y=-7.73, z=3.880)` so Fin + Rudder form one continuous
-    rounded Wellington tip (`check_fin_tip.py <= 2 mm` across LOD0-2).
+    """Replace coarse staircase rings on the vertical fin top arch (`y < -7.10, z > 3.10`) with a
+    smooth strictly-convex arch peaking at `(y=-7.680, z=3.855)` matching IWM HE239 & AP 1480A A.L. 87
+    so Fin + Rudder form one continuous rounded Wellington tip (`check_fin_tip.py <= 2 mm` across LOD0-2).
     """
     bm = bmesh.new()
     bm.from_mesh(fuse_obj.data)
@@ -518,28 +588,28 @@ def smooth_fin_top_arch(fuse_obj: bpy.types.Object) -> None:
         arch_edges = [
             e for e in bm.edges
             if e.calc_length() > 0.055
-            and min(v.co.y for v in e.verts) < -7.15
-            and max(v.co.z for v in e.verts) > 3.40
+            and min(v.co.y for v in e.verts) < -7.05
+            and max(v.co.z for v in e.verts) > 3.15
         ]
         if not arch_edges:
             break
         bmesh.ops.subdivide_edges(bm, edges=arch_edges, cuts=1)
         bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 4])
 
-    # Identify ridge vertices on the upper fin cap/crest (face normal.z > 0.30 or top edge of fin)
+    # Identify ridge vertices on the upper fin cap/crest (face normal.z > 0.28 or top edge of fin)
     bm.normal_update()
     ridge_verts = {
         v for f in bm.faces
         if f.normal.z > 0.28
         for v in f.verts
-        if v.co.y < -7.24 and v.co.z > 3.55
+        if v.co.y < -7.15 and v.co.z > 3.30
     }
     # Measure smoothed upper ridge height z_old_smooth(y) with zero staircase cliff
-    y_grid = [-8.40 + 0.04 * i for i in range(32)]
+    y_grid = [-8.40 + 0.04 * i for i in range(34)]
     z_grid = []
     for yg in y_grid:
-        vals = [v.co.z for v in bm.verts if abs(v.co.y - yg) < 0.06 and v.co.z > 3.20]
-        z_grid.append(max(vals) if vals else (z_grid[-1] if z_grid else 3.50))
+        vals = [v.co.z for v in bm.verts if abs(v.co.y - yg) < 0.06 and v.co.z > 3.00]
+        z_grid.append(max(vals) if vals else (z_grid[-1] if z_grid else 3.30))
     for _ in range(4):
         z_grid = [z_grid[0]] + [0.25 * z_grid[i - 1] + 0.5 * z_grid[i] + 0.25 * z_grid[i + 1] for i in range(1, len(z_grid) - 1)] + [z_grid[-1]]
 
@@ -549,19 +619,19 @@ def smooth_fin_top_arch(fuse_obj: bpy.types.Object) -> None:
         f_g = max(0.0, min(1.0, t_g - idx))
         return z_grid[idx] + f_g * (z_grid[idx + 1] - z_grid[idx])
 
-    y_peak, z_peak = -7.730, 3.880
+    y_peak, z_peak = -7.680, 3.855
     for v in bm.verts:
-        if v.co.y >= -7.24 or v.co.z <= 3.30:
+        if v.co.y >= -7.12 or v.co.z <= 3.05:
             continue
         dy = v.co.y - y_peak
-        z_arch = z_peak - (1.05 if dy >= 0.0 else 1.15) * (dy * dy)
-        w_y = _smoothstep(-7.24, -7.42, v.co.y)
-        if v in ridge_verts and v.co.y <= -7.36:
+        z_arch = z_peak - (1.80 if dy >= 0.0 else 2.15) * (dy * dy)
+        w_y = _smoothstep(-7.12, -7.28, v.co.y)
+        if v in ridge_verts and v.co.y <= -7.22:
             # Place top-crest vertices directly onto the smooth strictly-convex arch curve
             v.co.z = v.co.z + w_y * (z_arch - v.co.z)
         else:
             z_old = old_ridge_z(v.co.y)
-            w_z = _smoothstep(3.35, 3.74, v.co.z)
+            w_z = _smoothstep(3.10, 3.65, v.co.z)
             w = w_y * w_z
             if w > 0.0:
                 v.co.z = min(z_arch, v.co.z + w * (z_arch - z_old))
@@ -1187,16 +1257,17 @@ def _build_wellington_exterior_fn20_tail(
     yaw_node = _child_empty("ExteriorTurretYaw_tail", hide_cap, col_ext, rot=(0.0, 0.0, -math.pi))
     pitch_node = _child_empty("ExteriorTurretPitch_tail", yaw_node, col_ext, rot=(0.0, 0.0, 0.0))
 
-    # 1. Curved Frazer-Nash FN.20 Perspex cupola (local +Y = aft, y = -0.11..+0.54 -> world Y = -8.54..-9.19)
+    # 1. Curved cylindrical Frazer-Nash FN.20 Perspex cupola matching AP 1480A A.L. 87 silhouette
+    #    (local +Y = aft, y = -0.11..+0.58 -> world Y = -8.54..-9.23; world Z = -0.74..+0.825)
     n_seg = 24
     cupola_stations = (
-        (-0.11, -0.07, 0.48, 0.65),
-        (0.05,  -0.06, 0.47, 0.66),
-        (0.20,  -0.06, 0.44, 0.63),
-        (0.33,  -0.08, 0.37, 0.53),
-        (0.44,  -0.12, 0.25, 0.37),
-        (0.51,  -0.16, 0.11, 0.17),
-        (0.54,  -0.18, 0.02, 0.04),
+        (-0.11, -0.11, 0.49, 0.785),
+        (0.06,  -0.11, 0.48, 0.790),
+        (0.24,  -0.11, 0.46, 0.785),
+        (0.42,  -0.11, 0.41, 0.765),
+        (0.50,  -0.11, 0.30, 0.715),
+        (0.55,  -0.11, 0.16, 0.460),
+        (0.58,  -0.11, 0.03, 0.120),
     )
     rings = [
         [(rx * math.cos(math.tau * k / n_seg), ly, zc + rz * math.sin(math.tau * k / n_seg)) for k in range(n_seg)]
@@ -1250,7 +1321,7 @@ def _build_wellington_exterior_fn20_tail(
 
     # 3. Cast metallic mounting collar ring mating flush into sternpost (ly = -0.10 -> world Y = -8.55)
     bm_c = bmesh.new()
-    collar_ring = [(0.51 * math.cos(math.tau * k / n_seg), -0.10, -0.07 + 0.67 * math.sin(math.tau * k / n_seg)) for k in range(n_seg)]
+    collar_ring = [(0.51 * math.cos(math.tau * k / n_seg), -0.10, -0.11 + 0.795 * math.sin(math.tau * k / n_seg)) for k in range(n_seg)]
     _tube_bm(bm_c, collar_ring, 0.032, segs=8, closed=True)
     bmesh.ops.recalc_face_normals(bm_c, faces=bm_c.faces)
     me_c = bpy.data.meshes.new("TailTurretCollar")
@@ -1302,6 +1373,13 @@ def articulate_exterior_turrets(col_ext: bpy.types.Collection, mats: dict[str, b
         t_glass, lambda mn, mx: mx.y > 7.90 and mn.z > -0.60, "NoseTurretGlass", col_ext,
     )
     if nose_glass is not None:
+        # Trim slightly oversized source FN.5 nose dome crown (+6.5 cm) to match AP 1480A (+0.16 m)
+        for v in nose_glass.data.vertices:
+            wp = nose_glass.matrix_world @ v.co
+            if wp.z > -0.15:
+                wp.z = -0.15 + (wp.z + 0.15) * 0.84
+                v.co = nose_glass.matrix_world.inverted() @ wp
+        nose_glass.data.update()
         _attach_to_parent_local(nose_glass, yaw_nose)
 
     nose_guns = _extract_islands_by_bbox(
@@ -1314,6 +1392,12 @@ def articulate_exterior_turrets(col_ext: bpy.types.Collection, mats: dict[str, b
         hw_mesh, lambda mn, mx: mx.y > 7.90 and mn.z >= -0.60, "NoseTurretFrame", col_ext,
     )
     if nose_frame is not None:
+        for v in nose_frame.data.vertices:
+            wp = nose_frame.matrix_world @ v.co
+            if wp.z > -0.15:
+                wp.z = -0.15 + (wp.z + 0.15) * 0.84
+                v.co = nose_frame.matrix_world.inverted() @ wp
+        nose_frame.data.update()
         _attach_to_parent_local(nose_frame, yaw_nose)
 
     # 2. ExteriorHideCap_bombardier (lower chin exterior frame grid + nose aft bulkhead)
@@ -1323,6 +1407,11 @@ def articulate_exterior_turrets(col_ext: bpy.types.Collection, mats: dict[str, b
         hw_mesh, lambda mn, mx: mx.y > 7.90 and mn.z < -0.60, "NoseChinFrame", col_ext,
     )
     if chin_frame is not None:
+        for v in chin_frame.data.vertices:
+            wp = chin_frame.matrix_world @ v.co
+            wp.z += _nose_chin_profile_dz(wp.y, wp.z)
+            v.co = chin_frame.matrix_world.inverted() @ wp
+        chin_frame.data.update()
         _attach_to_parent_local(chin_frame, hide_bomb)
     nose_bulk = _extract_islands_by_bbox(
         tb_obj, lambda mn, mx: mx.y > 6.50, "NoseTurretBulkhead", col_ext,
@@ -1413,6 +1502,7 @@ def main() -> None:
     weld_and_orient(fuse_all, dist=0.0025)
     fuse_prof = _build_fuselage_envelope_profile(fuse_all)
     round_fuselage_geodetic_oval(fuse_all, fuse_prof)
+    fair_fuselage_side_profile(fuse_all)
     smooth_fin_top_arch(fuse_all)
     belly_skin = build_closed_belly_panel(fuse_all, col_ext, mats["airframe"])
     fuse_all = join_objects([fuse_all, belly_skin], "FuseAll", col_ext)
@@ -1497,7 +1587,7 @@ def main() -> None:
 
     rudder, fin_cove, rudder_axis, rudder_piv = rebuild_vertical_rudder(
         fin_obj, fuse_env, col_ext, mats["airframe"],
-        z_bot=0.84, z_top=3.880, hinge_y_bot=-7.50, rake_deg=4.17, gap=0.007, n_span=24, n_chord=8,
+        z_bot=0.84, z_top=3.855, hinge_y_bot=-7.45, rake_deg=4.17, gap=0.007, n_span=24, n_chord=8,
     )
     fin_obj = join_objects([fin_obj, fin_cove], "Fin", col_ext)
 
@@ -1669,6 +1759,23 @@ def main() -> None:
             turret_glz_parts.append(o)
     pilot_glz = join_objects(pilot_glz_parts, "PilotGlazingAll", col_ext)
     turret_glass = join_objects(turret_glz_parts, "TurretGlass", col_ext)
+    # Apply matching AP 1480A pilot greenhouse fairing to pilot canopy glass BEFORE BVH / frame split!
+    for v in pilot_glz.data.vertices:
+        wp = pilot_glz.matrix_world @ v.co
+        dz_c = _canopy_profile_dz(wp.y, wp.z)
+        if dz_c:
+            wp.z += dz_c
+            v.co = pilot_glz.matrix_world.inverted() @ wp
+    pilot_glz.data.update()
+    # Apply matching AP 1480A greenhouse fairing to Object_4 canopy frame bars so BVH proximity matches!
+    for v in by_name["Object_4"].data.vertices:
+        wp = by_name["Object_4"].matrix_world @ v.co
+        if abs(wp.x) < 0.65 and 5.15 < wp.y < 6.75 and wp.z > 0.20:
+            dz_c = _canopy_profile_dz(wp.y, wp.z)
+            if dz_c:
+                wp.z += dz_c
+                v.co = by_name["Object_4"].matrix_world.inverted() @ wp
+    by_name["Object_4"].data.update()
 
     # Build BVH of pilot canopy glass to distinguish exterior canopy frames from interior junk in Object_4!
     pg_verts = [pilot_glz.matrix_world @ v.co for v in pilot_glz.data.vertices]
@@ -1924,7 +2031,7 @@ def main() -> None:
     for y_ctr, z_ctr, inset_scale, half_thick, z_lo_cap, z_hi_cap in (
         (5.05, -0.35, 0.90, 0.025, -1.60, 0.56),   # Aft cockpit bulkhead (15 cm aft of intrusion_box y=5.20)
         (7.45, -0.55, 0.88, 0.025, -1.35, 0.06),   # Frazer-Nash FN.5 nose turret aft bulkhead
-        (-8.54, 0.00, 0.96, 0.025, -0.69, 0.68),   # Recessed elliptical tail-turret bay bulkhead (8 cm fwd of y=-8.62 lip)
+        (-8.54, -0.02, 0.96, 0.025, -0.75, 0.78),  # Recessed elliptical tail-turret bay bulkhead (8 cm fwd of y=-8.62 lip)
     ):
         ring_pts: list[tuple[float, float]] = []
         origin = Vector((0.0, y_ctr, z_ctr))

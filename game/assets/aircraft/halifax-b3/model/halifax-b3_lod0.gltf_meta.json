@@ -4,7 +4,7 @@
   "bounds": {
     "min": [
       -15.875,
-      -13.6349,
+      -13.6226,
       -3.69
     ],
     "max": [
@@ -14,15 +14,15 @@
     ],
     "size": [
       31.75,
-      21.8309,
+      21.8186,
       6.75
     ]
   },
   "expected_span_m": 31.75,
   "expected_length_m": 21.82,
-  "triangles": 64127,
-  "objects": 175,
-  "meshes": 123,
+  "triangles": 64279,
+  "objects": 178,
+  "meshes": 126,
   "materials": [
     "airframe",
     "chrome",
@@ -87,7 +87,6 @@
     "ExteriorChrome",
     "ExteriorCockpitDark",
     "ExteriorCollectorBronze",
-    "ExteriorDark",
     "ExteriorEngineGrey",
     "ExteriorEngineIron",
     "ExteriorExhaust",
@@ -96,6 +95,10 @@
     "ExteriorGearBay_wheel_well",
     "ExteriorGearBay_wheel_well_rib",
     "ExteriorGlass",
+    "ExteriorHardwareDFLoop",
+    "ExteriorHardwareDFLoopBase",
+    "ExteriorHardwareMast",
+    "ExteriorHardwareWire",
     "ExteriorHideCap_bombardier",
     "ExteriorHideCap_dorsal",
     "ExteriorHideCap_nose",

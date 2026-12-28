@@ -30,7 +30,7 @@ penetration_exceptions = { "ReflectorPane*" = "Heavy bomber: hidden eye-line ref
 
 [pilot]
 eye_m = [-0.300, 4.300, 1.120]
-windscreen_bow_z_m = 1.350
+windscreen_bow_z_m = 1.310
 reflector_objects = ["ReflectorPane"]
 frame_materials = ["*Frame*"]
 panel_materials = ["*Crackle*", "*Blind*"]
@@ -42,3 +42,69 @@ require_extended_heads = true
 [bar_ends]
 gate = true
 bars = ["Inner *"]
+
+# Measured cockpit stations of the real Handley Page Halifax B Mk III in the frame of the model
+# (x right, y forward, z up, metres; spec 0139).
+# Sources (all pre-1945 Public Domain; measured only, reference-photos/ is never committed):
+#   AP1  UK Air Ministry A.P. 1719C Pilot's and Flight Engineer's Notes (Halifax III/VII), Fig. 1
+#        Instrument Panel (#1-#28), straight-on 2952x1240 engineering plate calibrated at 1.195 px/mm
+#        from standard RAF 14-inch (355 mm) 6-pack blind-flying panel (#8) and windscreen V-post at
+#        X = 0.000 m (x = 765 px), anchoring Horizon (408, 278) at PILOT_X = -0.300 m, Z = 0.970 m.
+#   AP2  A.P. 1719C Fig. 2 General View of Cabin (#29-#51): overhead feathering/lighting box (#37-#42),
+#        narrow central 4-Hercules quadrant (#43/#46/#48/#49), floor P.8 bowl compass (#34), seat-side
+#        hip hydraulic & elevator trim box (#29-#32), Handley Page spectacle yoke (#35).
+#   AP3  A.P. 1719C Fig. 3 Flight Engineer's Panel (#52-#64): starboard vertical board with CHT 1-4 (#59),
+#        Oil Temp 1-4 (#58), 4-column edgewise Oil Press (#60), 6x Fuel Contents (#56), gill knobs (#52).
+#   AP4  A.P. 1719C Fig. 4 Cockpit Port Side (#65-#79): vertical port wall with 4x FIRE buttons (#65),
+#        signal card holder (#66), pilot oxygen hose (#67), T.R.1196 (#70), beam approach mixer (#72).
+#   P1   AWM P01523.011 & IWM D 6051 (Public Domain WWII photos): confirming DR compass (#3) left of
+#        FlapInd (#4) & Boost 1-4 (#9) directly under 6-pack, hooded DF (#12), and roof escape handle.
+[layout]
+item = [
+  { name = "pilot's eye", eye = true, x_mid = [-0.300, 0.020], y_mid = [4.300, 0.040], z_mid = [1.120, 0.025], source = "AP1, AP2, P1" },
+  # Standard RAF 6-Pack blind-flying panel centered on PILOT_X = -0.300 m (AP1 #8; BLIND_Y = 4.805)
+  { name = "Airspeed dial", objects = ["Airspeed dial"], x_mid = [-0.402, 0.018], y_mid = [4.798, 0.025], z_mid = [0.968, 0.018], source = "AP1 #8, P1" },
+  { name = "Horizon dial", objects = ["Horizon dial"], x_mid = [-0.300, 0.018], y_mid = [4.798, 0.025], z_mid = [0.970, 0.018], source = "AP1 #8, P1" },
+  { name = "Climb dial", objects = ["Climb dial"], x_mid = [-0.198, 0.018], y_mid = [4.798, 0.025], z_mid = [0.968, 0.018], source = "AP1 #8, P1" },
+  { name = "Altitude dial", objects = ["Altitude dial"], x_mid = [-0.402, 0.018], y_mid = [4.798, 0.025], z_mid = [0.878, 0.018], source = "AP1 #8, P1" },
+  { name = "Direction dial", objects = ["Direction dial"], x_mid = [-0.300, 0.018], y_mid = [4.798, 0.025], z_mid = [0.878, 0.018], source = "AP1 #8, P1" },
+  { name = "TurnBank dial", objects = ["TurnBank dial"], x_mid = [-0.198, 0.018], y_mid = [4.798, 0.025], z_mid = [0.878, 0.018], source = "AP1 #8, P1" },
+  # Horizontal row directly under 6-pack: #3 DR Compass, #4 FlapInd, #9 Boost 1-4 (AP1, P1; PANEL_Y = 4.825)
+  { name = "DR compass repeater", objects = ["DRCompass dial"], x_mid = [-0.440, 0.022], y_mid = [4.819, 0.025], z_mid = [0.785, 0.022], source = "AP1 #3, P1" },
+  { name = "Flap position indicator", objects = ["FlapInd dial"], x_mid = [-0.352, 0.022], y_mid = [4.819, 0.025], z_mid = [0.795, 0.020], source = "AP1 #4, P1" },
+  { name = "Boost 1 dial", objects = ["Boost1 dial"], x_mid = [-0.288, 0.020], y_mid = [4.819, 0.025], z_mid = [0.795, 0.020], source = "AP1 #9, P1" },
+  { name = "Boost 2 dial", objects = ["Boost2 dial"], x_mid = [-0.230, 0.020], y_mid = [4.819, 0.025], z_mid = [0.795, 0.020], source = "AP1 #9, P1" },
+  { name = "Boost 3 dial", objects = ["Boost3 dial"], x_mid = [-0.172, 0.020], y_mid = [4.819, 0.025], z_mid = [0.795, 0.020], source = "AP1 #9, P1" },
+  { name = "Boost 4 dial", objects = ["Boost4 dial"], x_mid = [-0.114, 0.020], y_mid = [4.819, 0.025], z_mid = [0.795, 0.020], source = "AP1 #9, P1" },
+  # Far-port & lower-port pilot instruments (AP1 #6, #2, #28, #27, #23)
+  { name = "BeamApproach dial", objects = ["BeamApproach dial"], x_mid = [-0.515, 0.022], y_mid = [4.819, 0.025], z_mid = [0.950, 0.020], source = "AP1 #6" },
+  { name = "OxygenFlow dial", objects = ["OxygenFlow dial"], x_mid = [-0.555, 0.022], y_mid = [4.819, 0.025], z_mid = [0.790, 0.022], source = "AP1 #2" },
+  { name = "AutopilotPress dial", objects = ["AutopilotPress dial"], x_mid = [-0.555, 0.024], y_mid = [4.819, 0.025], z_mid = [0.728, 0.022], source = "AP1 #28" },
+  { name = "AirTemp dial", objects = ["AirTemp dial"], x_mid = [-0.495, 0.024], y_mid = [4.819, 0.025], z_mid = [0.728, 0.022], source = "AP1 #27" },
+  { name = "Undercarriage dial", objects = ["UndercarriageDial dial"], x_mid = [-0.235, 0.022], y_mid = [4.819, 0.025], z_mid = [0.728, 0.022], source = "AP1 #23, P1" },
+  # Center V-apex & starboard front board (AP1 #10, #12, #13, #19)
+  { name = "Suction gauge", objects = ["Suction dial"], x_mid = [-0.055, 0.025], y_mid = [4.819, 0.025], z_mid = [0.988, 0.022], source = "AP1 #10" },
+  { name = "DF visual indicator", objects = ["DfIndicator dial"], x_mid = [-0.010, 0.022], y_mid = [4.775, 0.030], z_mid = [1.062, 0.022], source = "AP1 #12, AP2" },
+  { name = "RPM 1 dial", objects = ["Rpm1 dial"], x_mid = [0.038, 0.022], y_mid = [4.819, 0.025], z_mid = [0.985, 0.020], source = "AP1 #13, P1" },
+  { name = "RPM 2 dial", objects = ["Rpm2 dial"], x_mid = [0.118, 0.022], y_mid = [4.819, 0.025], z_mid = [0.985, 0.020], source = "AP1 #13, P1" },
+  { name = "RPM 3 dial", objects = ["Rpm3 dial"], x_mid = [0.038, 0.022], y_mid = [4.819, 0.025], z_mid = [0.912, 0.020], source = "AP1 #13, P1" },
+  { name = "RPM 4 dial", objects = ["Rpm4 dial"], x_mid = [0.118, 0.022], y_mid = [4.819, 0.025], z_mid = [0.912, 0.020], source = "AP1 #13, P1" },
+  { name = "Brake pressure dial", objects = ["BrakePress dial"], x_mid = [0.235, 0.025], y_mid = [4.819, 0.025], z_mid = [0.785, 0.022], source = "AP1 #19, AP2" },
+  # Floor compass, overhead box, 4-Hercules quadrant, hip box, yoke, pedals & seat (AP2, P1)
+  { name = "P.8 bowl compass", objects = ["P8 compass housing"], x_mid = [-0.435, 0.035], y_mid = [4.695, 0.040], z_mid = [0.675, 0.030], source = "AP2 #34, P1" },
+  { name = "overhead feathering box", objects = ["Overhead eyebrow switch box"], x_mid = [0.000, 0.025], y_mid = [4.630, 0.040], z_mid = [1.262, 0.025], source = "AP2 #37-#42" },
+  { name = "4-Hercules quadrant drum", objects = ["Hercules quadrant drum"], x_mid = [0.055, 0.025], y_mid = [4.710, 0.035], z_mid = [0.790, 0.030], source = "AP1, AP2 #43/#46" },
+  { name = "throttle knobs 1-4", objects = ["Throttle spherical knob *"], x_mid = [0.055, 0.030], y_mid = [4.680, 0.040], z_mid = [0.920, 0.030], source = "AP2 #43, P1" },
+  { name = "HP spectacle yoke rim", objects = ["HP spectacle wheel rim"], x_mid = [-0.300, 0.020], y_mid = [4.460, 0.050], z_mid = [0.850, 0.045], source = "AP2 #35, P1" },
+  { name = "RAF rudder pedals", objects = ["Rudder pedal plate *"], x_mid = [-0.300, 0.025], y_mid = [4.915, 0.050], z_mid = [0.605, 0.035], source = "AP2 #33" },
+  { name = "hip elevator trim wheel", objects = ["Elevator trim wheel"], x_mid = [-0.128, 0.030], y_mid = [4.330, 0.045], z_mid = [0.615, 0.035], source = "AP2 #32" },
+  { name = "hip gear and flap levers", objects = ["GearLever knob", "FlapLever knob"], x_mid = [-0.078, 0.030], y_mid = [4.438, 0.045], z_mid = [0.752, 0.035], source = "AP2 #29/#30" },
+  { name = "pilot raised seat pan", objects = ["Pilot seat pan"], x_mid = [-0.300, 0.025], y_mid = [4.180, 0.050], z_mid = [0.612, 0.035], source = "AP2, P1" },
+  { name = "pilot armoured headrest", objects = ["Pilot seat headrest"], x_mid = [-0.300, 0.025], y_mid = [4.044, 0.045], z_mid = [1.116, 0.035], source = "P1" },
+  # Port vertical sidewall & starboard Flight Engineer's panel (AP4 #65, AP3 #52-#64)
+  { name = "port wall FIRE pushbuttons", objects = ["Fire push button *"], x_mid = [-0.656, 0.040], y_mid = [4.177, 0.050], z_mid = [0.625, 0.035], source = "AP4 #65" },
+  { name = "Flight Engineer vertical board", objects = ["Flight engineer vertical board"], x_mid = [0.635, 0.040], y_mid = [4.250, 0.050], z_mid = [0.865, 0.035], source = "AP3" },
+  { name = "Engineer Coolant 1-4 row", objects = ["Coolant* dial"], y_mid = [4.380, 0.040], z_mid = [1.072, 0.030], source = "AP3 #59" },
+  { name = "Engineer OilTemp 1-4 row", objects = ["OilTemp* dial"], y_mid = [4.310, 0.040], z_mid = [0.985, 0.030], source = "AP3 #58" },
+  { name = "Engineer FuelQty 1-6 cluster", objects = ["FuelQty_* dial"], y_mid = [4.335, 0.045], z_mid = [0.875, 0.035], source = "AP3 #56" },
+]
