@@ -1,7 +1,7 @@
 # Typhoon IB: one raked oleo leg per side with the wheel on its inboard side. It swings inboard and a little aft into the wing root, so the wheel
 # ends on top of the strut. Plate on the leg, half round inner door beside the radiator that hangs open. Sizes from the three-view (54.2 px/m).
-base = "e0d44c463b6bc9b8f42f60218d30c34833d8ed5f9884d2c52a416a07a3e99e8b"
-base_size = 13987037
+base = "8484d63f164446a9beafbc61a2e00ee2500c35c9fb315a2b70079dbd53206866"
+base_size = 13573704
 
 [materials]
 chrome = [0.80, 0.82, 0.84]
@@ -11,7 +11,7 @@ chrome = [0.80, 0.82, 0.84]
 name = "tail belly"
 mirror = false
 centre = [0.0, 0.0]
-span = [-4.60, -3.10]
+span = [-4.46, -3.10]
 angles = [-165, -15]
 reach = 0.80
 donor = 1.5
