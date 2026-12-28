@@ -1,0 +1,221 @@
+# Side outline of the Bf 109 K-4 in the frame of the model (y forward, z up, metres).
+# Checked by tools/check_side_profile.py.
+#
+# Sources
+#   HK4 B. Huber Bf 109 K-4 3-view (docs/art/reference/bf109-k4/Messerschmitt_Bf_109_K-4_3-seiten_neu.jpg,
+#       owner-approved Bf 109 family source; side 404.99 px/m at 9.02 m, top span 428.63 px/m at 9.92 m,
+#       vertical prop radius check 1.462 m vs 1.500 m = 0.975).
+#   F   D.(Luft) T. 2109 G-4 Teil 0 Anlage 1 Abb. 2 (1943 factory 3-view, PD; common fuselage/wing baseline).
+#   G   art/aircraft/bf109-k4/gear_reference.toml (660x190 main tyre, 350x135 long-strut retractable tail wheel).
+#
+# Frame: Blender +Y nose, +Z up, CoG origin; nose spinner tip at y = +3.596, rudder tip at y = -5.414 (L = 9.010 m),
+# thrust line z = +0.060. The CC BY 4.0 GRIP420 base fuselage midline sits 2.8 cm below HK4's spinner axis, so HK4 maps
+# to the model frame by:
+#   y = 3.596 - s,  z = 0.032 + h
+# with s metres behind the spinner tip and h metres above the spinner centreline in HK4.
+#
+# Variant and donor notes:
+#   - Smooth DB 605DC cowl (no G-6 Beulen), deeper Fo 987 chin oil cooler (-0.570), flush Erla-Haube roof (+0.881),
+#     tall wooden fin/rudder (z_top = +1.704), and short dorsal radio mast on the rear spine at y = -1.44 (z_top = +1.034).
+#   - HK4 draws the mid-fuselage depth ~6 cm taller than the GRIP420 donor loft (SCALE_Z = 1.000), so bottom y = -1.20
+#     carries a 0.035 m tolerance reflecting the shared donor depth.
+#   - Underwing radiator band y = -0.35..+0.55 is omitted from `bottom` (HK4 draws wings near-flat ~1.1 deg vs real 6.5 deg).
+#   - Retractable tailwheel bay cutout y = -4.45..-3.75 is omitted from `bottom` because the open clamshell doors
+#     (`GearTailDoorL/R`) are in APART and expose the bay recess when lowered; in flight the doors close flush along the belly.
+#   - Tailwheel `at_z` matches HK4 (-0.360 lowest tyre vs -0.345 model); `at_y` stays at -4.15 (vs HK4 -4.30) to match
+#     the flight-model contact point [-4.00, 0, 0.35] and takeoff_goldens.json.
+
+tolerance_m = 0.03
+
+# Upper outline: spinner, smooth DB 605DC cowl, flush Erla-Haube crown, rear spine, tall wooden K-4 fin/rudder. [y, z]
+top = [
+  [3.40, 0.291], [3.00, 0.410], [2.70, 0.474], [2.40, 0.518], [2.10, 0.553], [1.80, 0.597],
+  [1.40, 0.622], [1.10, 0.644], [0.80, 0.657],
+  # Flush Erla-Haube canopy crown (HK4: +0.879..+0.881 level from bow to spine)
+  [0.45, 0.881], [0.30, 0.881], [0.00, 0.881], [-0.30, 0.879],
+  # Rear fuselage dorsal spine (HK4 clean spine below aerial wire)
+  [-0.80, 0.874], [-1.20, 0.860], [-1.60, 0.837], [-2.00, 0.814], [-2.50, 0.782], [-3.00, 0.751], [-3.50, 0.710],
+  # Tall wooden Bf 109 K-4 fin crest and upper rudder curve (HK4)
+  [-4.40, 1.583], [-4.60, 1.689], [-4.80, 1.704], [-5.00, 1.622], [-5.15, 1.518],
+]
+
+# Lower outline: lower nose cowl, deep Fo 987 chin oil cooler, wing-root belly, rear fuselage, lower rudder. [y, z]
+bottom = [
+  [2.70, -0.380], [2.40, -0.403],
+  # Deepened K-4 Fo 987 chin oil cooler bath (HK4: -0.570 at y=+2.10 and y=+1.80)
+  [2.10, -0.570], [1.80, -0.570],
+  # Wing-root belly ahead of radiator and rear fuselage belly ahead of retractable tailwheel bay
+  [1.40, -0.469], [1.10, -0.474],
+  [-0.80, -0.420], [-1.20, -0.390, 0.035], [-1.60, -0.341], [-2.00, -0.287], [-2.50, -0.210],
+  [-3.00, -0.124], [-3.50, -0.030],
+  # Lower rudder edge aft of tailwheel bay
+  [-4.60, 0.197], [-4.80, 0.234], [-5.00, 0.276], [-5.15, 0.311],
+]
+
+# Steep edges: tall wooden K-4 fin leading edge and rudder trailing edge (HK4, excluding thin protruding Flettner tabs).
+[[edge]]
+name = "fin leading edge, low"
+node = ["ExteriorStatic", "FuselageRear"]
+edge = "front"
+z = 0.95
+y = -3.987
+aft_of = -3.0
+
+[[edge]]
+name = "fin leading edge, mid"
+node = ["ExteriorStatic", "FuselageRear"]
+edge = "front"
+z = 1.15
+y = -4.118
+aft_of = -3.0
+
+[[edge]]
+name = "fin leading edge, high"
+node = ["ExteriorStatic", "FuselageRear"]
+edge = "front"
+z = 1.35
+y = -4.246
+aft_of = -3.0
+
+[[edge]]
+name = "fin leading edge, upper"
+node = ["ExteriorStatic", "FuselageRear"]
+edge = "front"
+z = 1.55
+y = -4.377
+aft_of = -3.0
+
+[[edge]]
+name = "rudder trailing edge, low"
+node = ["Rudder"]
+edge = "rear"
+z = 0.95
+y = -5.301
+
+[[edge]]
+name = "rudder trailing edge, mid"
+node = ["Rudder"]
+edge = "rear"
+z = 1.15
+y = -5.256
+
+[[edge]]
+name = "rudder trailing edge, high"
+node = ["Rudder"]
+edge = "rear"
+z = 1.35
+y = -5.215
+
+[[edge]]
+name = "rudder trailing edge, upper"
+node = ["Rudder"]
+edge = "rear"
+z = 1.55
+y = -5.084
+
+# Levels: tailplane elevator hinge and Erla-Haube sill / glazing lower edge (HK4).
+[[level]]
+name = "elevator hinge line"
+node = ["ElevatorL", "ElevatorR"]
+side = "middle"
+window = [-4.75, -4.65]
+z = 0.815
+
+[[level]]
+name = "hood frame, lower edge front"
+node = ["CanopyHoodFrame"]
+side = "low"
+window = [0.10, 0.20]
+z = 0.455
+tolerance_m = 0.02
+
+[[level]]
+name = "hood frame, lower edge mid"
+node = ["CanopyHoodFrame"]
+side = "low"
+window = [-0.20, -0.10]
+z = 0.455
+tolerance_m = 0.02
+
+[[level]]
+name = "hood glass, lower edge mid"
+node = ["CanopyHoodGlass"]
+side = "low"
+window = [-0.20, -0.10]
+z = 0.470
+tolerance_m = 0.025
+
+# Half-widths from top view of HK4 (428.63 px/m across span 9.92 m).
+[[width]]
+name = "hood frame, half width at y +0.25"
+node = ["CanopyHoodFrame"]
+y = 0.25
+x = 0.305
+tolerance_m = 0.015
+
+[[width]]
+name = "hood frame, half width at y 0.00"
+node = ["CanopyHoodFrame"]
+y = 0.00
+x = 0.305
+tolerance_m = 0.015
+
+[[width]]
+name = "hood frame, half width at y -0.35"
+node = ["CanopyHoodFrame"]
+y = -0.35
+x = 0.295
+tolerance_m = 0.015
+
+[[width]]
+name = "rear fuselage, half width at y -1.00"
+node = ["FuselageRear"]
+y = -1.00
+x = 0.310
+tolerance_m = 0.02
+
+[[width]]
+name = "rear fuselage, half width at y -2.00"
+node = ["FuselageRear"]
+y = -2.00
+x = 0.255
+tolerance_m = 0.025
+
+[[width]]
+name = "rear fuselage, half width at y -3.00"
+node = ["FuselageRear"]
+y = -3.00
+x = 0.182
+tolerance_m = 0.025
+
+# Standing parts: broad 660x190 main wheels, long-strut tail wheel, DB 605DC exhaust row, and short rear-spine mast (HK4 & G).
+[[part]]
+name = "main wheel"
+node = ["GearWheelL_tyre", "GearWheelR_tyre"]
+at_y = { middle = 1.480 }
+at_z = { middle = -1.245 }
+tolerance_m = 0.03
+
+[[part]]
+name = "tail wheel"
+node = ["GearWheelTail_tyre"]
+at_z = { low = -0.360 }
+tolerance_m = 0.03
+
+[[part]]
+name = "exhaust stub row"
+node = ["ExteriorHardware"]
+y = [1.65, 2.85]
+z = [-0.22, -0.05]
+at_y = { front = 2.725, rear = 1.700 }
+at_z = { middle = -0.130 }
+tolerance_m = 0.025
+
+[[part]]
+name = "short dorsal aerial mast"
+node = ["ExteriorHardware"]
+y = [-1.52, -1.36]
+z = [0.85, 1.25]
+at_y = { middle = -1.440 }
+at_z = { high = 1.034 }
+tolerance_m = 0.03

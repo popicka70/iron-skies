@@ -85,13 +85,14 @@ def hood_ring(y: float, width: float, top: float, base: float, count: int, radiu
 
 
 def hood_ring_on(bvh, y: float, count: int, sill_z: float):
-    """The same ring, measured on the finished hood glass."""
+    """The same ring, measured on the outer shell of the finished hood glass (skipping interior head armour)."""
     origin = Vector((0.0, y, 0.480))
     foot = bvh.find_nearest(Vector((0.340, y, sill_z)))[0]
     half = [(abs(foot.x), foot.z)]
     for i in range(1801):
         angle = -0.10 + (0.5 * math.pi + 0.10) * i / 1800.0
-        hit = bvh.ray_cast(origin, Vector((math.cos(angle), 0.0, math.sin(angle))), 1.0)[0]
+        direction = Vector((math.cos(angle), 0.0, math.sin(angle)))
+        hit = bvh.ray_cast(origin + direction, -direction, 1.0)[0]
         if hit is not None and hit.z > half[-1][1] + (1e-4 if len(half) == 1 else -1.0):
             half.append((max(hit.x, 0.0), hit.z))
     half[-1] = (0.0, half[-1][1])
