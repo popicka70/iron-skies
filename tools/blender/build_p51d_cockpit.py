@@ -1373,7 +1373,8 @@ def build(atlas: str, output: Path, exterior: Path) -> None:
     ws_rear = [tuple(ws_frame_point(a if a <= 90.0 else 180.0 - a, 1 if a <= 90.0 else -1)) for a in arch_angles]
     # (forward, inward depth); swept_section's u axis points aft on this traversal.
     # The outward lip (depth < 0) exists only at the aft end, inside the hood bow.
-    ws_rear_prof = [(.020, -.002), (.020, .008), (.012, .016), (-.006, .016), (-.016, .010),
+    # Forward rebate extends to +.038 m so grazing upward/lateral leans never see a slit at Y=0.92..0.94.
+    ws_rear_prof = [(.038, -.0015), (.038, .006), (.020, .009), (.012, .016), (-.006, .016), (-.016, .010),
                     (-.040, .006), (-.040, -.012), (-.035, -.012), (-.035, .000), (-.010, .000)]
     swept_section("Windscreen rear frame", ws_rear, [(-f, d) for f, d in ws_rear_prof],
                   lambda p: Vector((0.0, p[1], WS_ARCH_Z)) - Vector(p), frame_black, split_deg=26.0)
@@ -1484,7 +1485,7 @@ def build(atlas: str, output: Path, exterior: Path) -> None:
         return Vector((0.0, y0 + f * (y1 - y0), WS_ARCH_Z)) + d * (r0 + f * (r1 - r0) - off)
 
     bow_rows = [[bow_point(k, 0.0, .002) - Vector((0.0, .009, 0.0)), bow_point(k, 0.0, .007) - Vector((0.0, .009, 0.0)),
-                 bow_point(k, .96, .007), bow_point(k, 1.0, .002)] for k in sorted(bow_table)]
+                 bow_point(k, .96, .007) + Vector((0.0, .008, 0.0)), bow_point(k, 1.0, .002) + Vector((0.0, .008, 0.0))] for k in sorted(bow_table)]
     n_bow = len(bow_rows)
     skin_thickness(mesh("Canopy front bow inner face", [tuple(p) for row in bow_rows for p in row],
                         [(i * 4 + c, i * 4 + c + 1, (i + 1) * 4 + c + 1, (i + 1) * 4 + c)
@@ -1571,9 +1572,13 @@ def build(atlas: str, output: Path, exterior: Path) -> None:
         verts = [tuple(p) for p, _ in rows] + [tuple(f) for _, f in rows]
         faces = [(i, i + 1, ns + i + 1, ns + i) for i in range(ns - 1)]
         skin_thickness(mesh("Windscreen well side", verts, faces if side < 0 else [f[::-1] for f in faces], frame_black, True), .003)
-        # Foot of the windscreen frame: closes the corner between hood bow, sill and well.
+        # Foot of the windscreen frame: closes the corner between hood bow, Windscreen rear frame aft lip, sill and well.
         k0 = 6 if side > 0 else 66  # table row at the height WS_ARCH_Z
+        ws_end = Vector(ws_rear[0] if side > 0 else ws_rear[-1])
+        ws_aft = Vector((ws_end.x + side * .006, ws_end.y - .038, ws_end.z + .003))
         ft_rows = []
+        ft_rows.append((ws_aft,
+                        Vector((side * (wall_x(ws_aft.y, sill_z_curve(ws_aft.y), bvh_fc) - .004), ws_aft.y, sill_z_curve(ws_aft.y) + .002))))
         for f in (-.25, 0.0, .35, .7, 1.0):
             top = bow_point(k0 + (0 if f < .1 else 3 * int(side)), f, .009)
             ft_rows.append((top, Vector((side * (wall_x(top.y, sill_z_curve(top.y), bvh_fc) - .003), top.y, sill_z_curve(top.y) + .002))))

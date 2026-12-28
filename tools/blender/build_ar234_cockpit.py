@@ -1601,6 +1601,31 @@ def build_canopy(c: Ar234ShowcaseCockpit, ext: dict) -> None:
         rdepth = .0175 if prof is sill_prof else .0140
         rivet_polyline(c, f"Greenhouse {rtag} rivet", rpts, inward_fn, rdepth, every=2, radius=.0015, skip_ends=1)
 
+    # Horizontal nose-tip belt closing NoseBeltR Bay2 -> NoseBeltL Bay2 around the glazed nose cap
+    # (matches exterior ExteriorFrame horizontal nose seam at Y ~ 4.96..5.02, Z ~ -0.45, well below sightline)
+    nb_r_end = Vector(fwd_up_rings[-1][0])
+    nb_l_end = Vector(fwd_up_rings[-1][-1])
+    nb_z = 0.5 * (nb_r_end.z + nb_l_end.z)
+    nb_ctr = Vector((0.0, 0.5 * (nb_r_end.y + nb_l_end.y), nb_z))
+    nb_front_pts = [tuple(nb_r_end)]
+    for k in range(1, 12):
+        th = math.pi * k / 12.0
+        ray_dir = Vector((math.cos(th), math.sin(th), 0.0)).normalized()
+        hit_nb, _, _, _ = glass_bvh.ray_cast(nb_ctr, ray_dir, 0.60)
+        if hit_nb is not None:
+            p_nb = hit_nb - ray_dir * 0.004
+            nb_front_pts.append((p_nb.x, p_nb.y, nb_z))
+        else:
+            p_fb = nb_ctr + Vector((nb_r_end.x * math.cos(th), 0.075 * math.sin(th), 0.0))
+            nb_front_pts.append((p_fb.x, p_fb.y, nb_z))
+    nb_front_pts.append(tuple(nb_l_end))
+    c.swept_section(
+        "Inner NoseBeltFront", nb_front_pts, sill_prof,
+        lambda p, cc=nb_ctr: (cc - p).normalized(),
+        "frame", split_deg=26.0, flange_mat="flange", flange_edges=(3, 4, 5),
+    )
+    shadows.append(c.tube("CanopyShadow NoseBeltFront", nb_front_pts, .0055, "frame", 2))
+
     # Side transition ring pillars at Y = 3.600 connecting AftSill (18 deg) down to NoseBelt (0 deg)
     main_trans_r = sample_nose_glass_ring(3.600, glass_bvh, count=7, inset=0.004,
                                           ang_min_deg=0.0, ang_max_deg=18.0, z_origin=-0.335)

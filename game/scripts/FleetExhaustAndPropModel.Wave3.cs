@@ -194,8 +194,8 @@ public static partial class FleetExhaustAndPropModel
                 count = 2;
                 return true;
             case "il4":
-                hubs[0] = new(-2.750f, -0.300f, -2.820f);
-                hubs[1] = new(2.750f, -0.300f, -2.820f);
+                hubs[0] = new(-2.600f, -0.300f, -2.820f);
+                hubs[1] = new(2.600f, -0.300f, -2.820f);
                 count = 2;
                 return true;
             case "ho229-v3":
@@ -505,8 +505,8 @@ public static partial class FleetExhaustAndPropModel
                     new(-3.800f, -0.193f, -0.950f), 0.038f, 0.64f, -11.0f, 190.0f, 32.0f);
                 return true;
             case "il4":
-                anchors = new(new(-10.680f, 0.160f, 0.580f), new(10.680f, 0.160f, 0.580f), new(0.0f, 0.360f, 9.670f),
-                    new(-4.250f, -0.140f, -0.960f), 0.042f, 0.68f, -11.5f, 195.0f, 34.0f);
+                anchors = new(new(-10.680f, 0.160f, -0.050f), new(10.680f, 0.160f, -0.050f), new(0.0f, 0.360f, 9.670f),
+                    new(-4.250f, -0.140f, -1.160f), 0.042f, 0.68f, -11.5f, 195.0f, 34.0f);
                 return true;
             case "ju87d":
                 anchors = new(new(-7.480f, 0.280f, 0.350f), new(7.480f, 0.280f, 0.350f), new(0.0f, 0.620f, 7.600f),
