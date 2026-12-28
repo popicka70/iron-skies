@@ -3,7 +3,7 @@ aircraft = "fw190-a8"
 [exterior]
 # Rebuilt LOD0 splits the windscreen (Canopy) from the sliding hood glass/frame.
 canopy_objects = ["Canopy", "CanopyHoodGlass"]
-hull_objects = ["FuselageFront", "FuselageCenter", "FuselageRear", "Canopy", "CanopyHoodGlass", "CanopyHoodFrame"]
+hull_objects = ["FuselageFront", "FuselageCenter", "FuselageRear", "ExteriorStatic", "ExteriorGearBay_wheel_well", "Canopy", "CanopyHoodGlass", "CanopyHoodFrame"]
 
 [glazing]
 # HoodPane is joined from authored glazing sub-parts, so list their patterns alongside HoodPane*.
@@ -28,6 +28,7 @@ penetration_exceptions = { "CabinShadow*" = "non-visible shadow proxy" }
 
 [see_through]
 deck_objects = ["Forward cowl deck bridge"]
+require_extended_heads = true
 
 [pilot]
 eye_m = [0.0, -0.05, 0.762]
@@ -41,6 +42,5 @@ column_objects = ["ControlColumn"]
 require_control_column = true
 
 [bar_ends]
-# Report-only until Wave 2 closes any free bar ends via cockpit-bar-ends.
-gate = false
+gate = true
 bars = ["Inner perimeter flange*", "Sliding canopy sill*", "Canopy track*", "Windscreen armour rebate*"]
