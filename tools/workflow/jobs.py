@@ -152,9 +152,13 @@ def cmd_wait(args: argparse.Namespace) -> int:
     return worst
 
 
-def table(all_jobs: bool) -> list[str]:
-    """One line per job; without all_jobs only what runs, failed or was lost."""
+def table(all_jobs: bool, recent_hours: float | None = None) -> list[str]:
+    """One line per job; without all_jobs only what runs, failed or was lost.
+
+    When recent_hours is set, non-running ended/lost jobs older than that roll up into one summary line.
+    """
     lines = []
+    older = 0
     now = time.time()
     for d in sorted(JOBS.glob("*/job.json")):
         name = d.parent.name
@@ -162,6 +166,13 @@ def table(all_jobs: bool) -> list[str]:
         state, code = state_of(name)
         if not all_jobs and state == "ended" and code == 0:
             continue
+        if recent_hours is not None and state != "running":
+            result = d.parent / "exit.json"
+            stamp = (json.loads(result.read_text(encoding="utf-8")).get("ended", job["started"])
+                     if result.is_file() else job["started"])
+            if now - stamp > recent_hours * 3600:
+                older += 1
+                continue
         log = Path(job["log"]) if job["log"] else None
         note = ""
         if state == "running":
@@ -172,6 +183,8 @@ def table(all_jobs: bool) -> list[str]:
         elif code is not None:
             note = f"exit {code}"
         lines.append(f"job {name}: {state} {note}".rstrip() + (f" (log {log})" if log else ""))
+    if older:
+        lines.append(f"{older} older failed/lost job(s) (> {recent_hours:g} h; run `python3 tools/workflow/jobs.py clean`)")
     return lines
 
 

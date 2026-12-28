@@ -153,7 +153,8 @@ def measure(days: int) -> dict:
         n_before = sum(n for d, n in per_day.items() if start[x.id] <= d < since[x.id])
         n_after = sum(n for d, n in per_day.items() if d > since[x.id])
         # A stopped command is in the transcript as a command as well: it did not happen.
-        done = max(0, after[x.id] - stopped_after[x.id])
+        # Lessons measured by detect.error instead of command scanning never add stopped attempts to `after`.
+        done = after[x.id] if x.detect else max(0, after[x.id] - stopped_after[x.id])
         rate = lambda n, total: round(1000 * n / total, 2) if total else 0.0  # noqa: E731
         rows[x.id] = {
             "stage": x.stage, "before_per_1000": rate(before[x.id], n_before),
@@ -332,7 +333,11 @@ def check_ledger(path: Path = LEDGER, base_ref: str = "origin/main") -> list[str
                 problems.append(f"{x.id}: a guard needs block and allow examples")
             for want, examples in ((True, x.guard.block), (False, x.guard.allow)):
                 for cmd in examples:
-                    if bool(violations(cmd, [x], "/tmp", lambda _: "main", lambda _, sha: sha[0] == "0")) != want:
+                    found = violations(
+                        cmd, [x], "/tmp", lambda _: "main", lambda _, sha: sha[0] == "0",
+                        lambda _, branch: branch.startswith("gone/"),
+                    )
+                    if bool(found) != want:
                         problems.append(f"{x.id}: should {'block' if want else 'allow'}: {cmd}")
     for r in retired:
         if not r.get("id") or not r.get("reason"):

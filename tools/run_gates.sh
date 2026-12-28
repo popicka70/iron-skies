@@ -32,18 +32,24 @@
 #   tools/run_gates.sh --skip takeoffs,net
 #   tools/run_gates.sh --jobs 6             # at most 6 concurrent Godot processes
 #   tools/run_gates.sh --force-import       # always run godot --import in build
+#   tools/run_gates.sh --no-lock            # bypass the cross-worktree gate lock
 #   tools/run_gates.sh --print-plan         # print selected checks and exit 0
 #
 # Checks: build unittest python licenses docs sizes takeoffs mission formation strike
 # gunner destruction net alloc timing. `--only` runs exactly the named checks (no implicit build — the
 # Godot checks use the compiled assembly in game/.godot/mono, so rebuild or
 # include `build` after code changes). `--skip` removes checks from whatever
-# set is selected. Exit codes: 0 all selected checks passed, 1 any failed,
-# 2 the gate refused to start (conflicted tree, bad options).
+# set is selected. Heavy runs serialize across worktrees with `flock -o` on
+# `/tmp/iron-skies-gate-runner.lock` so sibling gates do not starve `timing` or
+# `python` (light `docs,licenses,sizes` runs bypass the lock). Exit codes: 0 all
+# selected checks passed, 1 any failed, 2 the gate refused to start (conflicted
+# tree, bad options).
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+SCRIPT_PATH="$SCRIPT_DIR/$(basename "${BASH_SOURCE[0]}")"
 ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+ORIG_ARGS=("$@")
 cd "$ROOT" || exit 2
 
 ALL_CHECKS=(build unittest python licenses docs sizes takeoffs mission formation strike gunner destruction net alloc timing)
@@ -66,10 +72,11 @@ QUICK=0
 CHANGED=0
 CHANGED_BASE=""
 FORCE_IMPORT=0
+NO_LOCK=0
 PRINT_PLAN=0
 
 usage() {
-  sed -n '2,42p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+  sed -n '2,47p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
 }
 
 in_list() {  # <csv> <name> -> 0 when <name> is one of the comma-separated items
@@ -97,6 +104,7 @@ while [ $# -gt 0 ]; do
       fi
       ;;
     --force-import) FORCE_IMPORT=1; shift ;;
+    --no-lock)      NO_LOCK=1; shift ;;
     --print-plan)   PRINT_PLAN=1; shift ;;
     -h|--help) usage; exit 0 ;;
     *) echo "run_gates.sh: unknown option '$1'" >&2; usage >&2; exit 2 ;;
@@ -353,6 +361,24 @@ if [ "$need_worktree_assets" -eq 1 ]; then
     echo "run_gates.sh: refusing to run the gate — $wt_msg" >&2
     exit 2
   }
+fi
+
+# ---------------------------------------------------------------------------
+# Cross-worktree gate lock: running heavy gates from sibling worktrees at the
+# same time drives CPU load above 30, timing out python checks and preempting
+# timing. flock -o closes the lock fd before exec so dotnet/VBCSCompiler never
+# inherits it; light checks (docs/licenses/sizes) bypass the lock.
+# ---------------------------------------------------------------------------
+GATE_LOCK="${IRON_SKIES_GATE_LOCK_FILE:-/tmp/iron-skies-gate-runner.lock}"
+if [ "$need_worktree_assets" -eq 1 ] && [ "$NO_LOCK" -eq 0 ] \
+  && [ "${IRON_SKIES_NO_GATE_LOCK:-0}" != "1" ] \
+  && [ "${IRON_SKIES_GATE_LOCKED:-0}" != "1" ] \
+  && command -v flock >/dev/null 2>&1; then
+  if ! flock -n "$GATE_LOCK" true 2>/dev/null; then
+    echo "run_gates.sh: waiting for $GATE_LOCK (another worktree gate is running)..." >&2
+  fi
+  exec env IRON_SKIES_GATE_LOCKED=1 DOTNET_CLI_DO_NOT_USE_MSBUILD_SERVER=1 \
+    flock -o "$GATE_LOCK" bash "$SCRIPT_PATH" "${ORIG_ARGS[@]+"${ORIG_ARGS[@]}"}"
 fi
 
 TS="$(date +%Y%m%d-%H%M%S)"

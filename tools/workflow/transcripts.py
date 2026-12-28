@@ -23,6 +23,7 @@ AGY_EDIT_TOOLS = ("edit_file", "write_file", "replace_file_content",
 GUARD_TAG = "[workflow-guard:"
 GUARD_ID_RE = re.compile(r"\[workflow-guard:([a-z0-9-]+)\]")
 GUARD_DENY_RE = re.compile(r"^(?:[^\n]{0,120})?\[workflow-guard:[a-z0-9-]+\]")
+AGY_EXIT_FAIL_RE = re.compile(r"^Command exited with code [1-9]\d*\.")
 TRUNC_RE = re.compile(r"\n<truncated \d+ bytes>$")
 
 
@@ -160,7 +161,9 @@ def _agy_events(row: dict, session: str) -> Iterator[Event]:
             yield Event("error", _strip_agy_header(content), when, session)
         elif row.get("exit_code") is None:
             stripped = _strip_agy_header(content)
-            if not stripped.startswith("Showing lines ") and GUARD_DENY_RE.match(stripped):
+            if not stripped.startswith("Showing lines ") and (
+                GUARD_DENY_RE.match(stripped) or AGY_EXIT_FAIL_RE.match(stripped)
+            ):
                 yield Event("error", stripped, when, session)
     elif kind == "USER_INPUT" and row.get("source") == "USER_EXPLICIT":
         said = _agy_owner_text(row.get("content") if isinstance(row.get("content"), str) else "")

@@ -23,6 +23,7 @@ CONDITIONS = (
     "missing-python-module",
     "tail-obsolete-count",
     "lfs-show-redirect",
+    "remote-branch-gone",
 )
 LFS_EXT_RE = re.compile(
     r"\.(?:glb|blend|fbx|psd|exr|hdr|tga|dds|ktx2|png|webp|wav|ogg|flac|mp3|ttf|otf)$",
@@ -118,8 +119,71 @@ def lacks_main(cwd: str | None, commit: str, project: Path) -> bool:
     return _git(str(project), "merge-base", "--is-ancestor", answer.split()[0], commit) is None
 
 
+def remote_branch_absent(cwd: str | None, branch: str, project: Path) -> bool:
+    """True when `refs/heads/<branch>` does not exist on origin (e.g. auto-deleted by GitHub on merge).
+
+    Fails open (False) for other repositories or when the network / ls-remote check fails.
+    """
+    if cwd is not None and not _same_repository(cwd, project):
+        return False
+    target = branch.removeprefix("refs/heads/")
+    if not target or target.startswith("refs/") or any(ch in target for ch in "*?["):
+        return False
+    try:
+        p = subprocess.run(
+            ["git", "-C", str(project), "ls-remote", "--exit-code", "--heads", "origin", f"refs/heads/{target}"],
+            capture_output=True, text=True, timeout=5,
+            env={**os.environ, "GIT_TERMINAL_PROMPT": "0"},
+        )
+    except subprocess.TimeoutExpired:
+        return False
+    return p.returncode == 2
+
+
+def _deleted_origin_branches(argv: list[str]) -> list[str]:
+    """Branch names deleted on origin by a `git [-C dir] push ...` invocation."""
+    args = argv[1:]
+    k = 0
+    while k < len(args) and args[k].startswith("-"):
+        k += 2 if args[k] in ("-C", "-c", "--git-dir", "--work-tree") else 1
+    if k >= len(args) or args[k] != "push":
+        return []
+    delete_flag = False
+    positionals: list[str] = []
+    i = k + 1
+    while i < len(args):
+        a = args[i]
+        if a == "--":
+            positionals.extend(args[i + 1:])
+            break
+        if a in ("--dry-run", "-n", "--tags"):
+            return []
+        if a in ("--delete", "-d"):
+            delete_flag = True
+        elif a in ("-o", "--push-option", "--repo", "--receive-pack", "--exec"):
+            i += 2
+            continue
+        elif not a.startswith("-"):
+            positionals.append(a)
+        i += 1
+    if len(positionals) < 2:
+        return []
+    remote, specs = positionals[0], positionals[1:]
+    if remote != "origin" and "github.com" not in remote:
+        return []
+    deleted: list[str] = []
+    for spec in specs:
+        if delete_flag:
+            if not spec.startswith("refs/tags/"):
+                deleted.append(spec.lstrip(":"))
+        elif spec.startswith(":") and len(spec) > 1 and not spec.startswith(":refs/tags/"):
+            deleted.append(spec[1:])
+    return [b for b in deleted if b]
+
+
 def _hits(guard: Guard, cmd: Command, branch_of: Callable[[str | None], str | None] | None,
-          stale: Callable[[str | None, str], bool] | None = None, before: list[Command] | None = None) -> bool:
+          stale: Callable[[str | None, str], bool] | None = None, before: list[Command] | None = None,
+          remote_absent: Callable[[str | None, str], bool] | None = None) -> bool:
     text = cmd.text
     if not guard.match.search(text) or (guard.unless and guard.unless.search(text)):
         return False
@@ -217,18 +281,30 @@ def _hits(guard: Guard, cmd: Command, branch_of: Callable[[str | None], str | No
         if LFS_JPG_RE.search(repo_path) or (LFS_JPG_RE.search(cmd.stdout_redirect) and not repo_path.startswith("docs/")):
             return not repo_path.startswith(("docs/media/", "game/assets/terrain/"))
         return False
+    if guard.when == "remote-branch-gone":
+        if cmd.remote or remote_absent is None:
+            return False
+        where = cmd.cwd
+        m = re.match(r"git -C (\S+)", text)
+        if m:
+            where = m.group(1)
+        if where is not None and branch_of is not None and branch_of(where) is None:
+            return False
+        branches = _deleted_origin_branches(cmd.argv)
+        return bool(branches) and any(remote_absent(where, b) for b in branches)
     return True
 
 
 def violations(command: str, lessons: list[Lesson], cwd: str | None = None,
                branch_of: Callable[[str | None], str | None] | None = None,
-               stale: Callable[[str | None, str], bool] | None = None) -> list[tuple[Lesson, str]]:
+               stale: Callable[[str | None, str], bool] | None = None,
+               remote_absent: Callable[[str | None, str], bool] | None = None) -> list[tuple[Lesson, str]]:
     """Lessons whose guard rule the command breaks, each once, with the offending part."""
     found: dict[str, tuple[Lesson, str]] = {}
     commands = scan(command, cwd)
     for i, cmd in enumerate(commands):
         for lesson in lessons:
             if (lesson.guard and lesson.id not in found
-                    and _hits(lesson.guard, cmd, branch_of, stale, commands[:i])):
+                    and _hits(lesson.guard, cmd, branch_of, stale, commands[:i], remote_absent)):
                 found[lesson.id] = (lesson, cmd.text[:160])
     return list(found.values())

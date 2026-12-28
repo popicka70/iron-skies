@@ -9,8 +9,9 @@
 # detect: error = tool error text, user = owner message, command = Bash text (all regex).
 #         A lesson with a guard is measured by its guard rule and needs no detect.
 # guard:  match/unless = regex on one simple command (heredocs and quoted text are already removed).
-#         when = "wait-loop" | "pipe-then-chain" | "on-main" | "timeout-before-lock" | "main-moved" | "missing-python-module" | "tail-obsolete-count" | "lfs-show-redirect".
-#         block/allow are the rule's tests; there, a commit that starts with 0 does not contain main.
+#         when = "wait-loop" | "pipe-then-chain" | "on-main" | "timeout-before-lock" | "main-moved" | "missing-python-module" | "tail-obsolete-count" | "lfs-show-redirect" | "remote-branch-gone".
+#         block/allow are the rule's tests; there, a commit that starts with 0 does not contain main,
+#         and a branch starting with gone/ is absent on origin.
 
 [[lesson]]
 id = "wait-by-process-name"
@@ -314,8 +315,8 @@ allow = [
 id = "owner-asks-for-status"
 title = "The owner has to ask whether work runs, is merged or is rebuilt"
 stage = "gate"
-since = 2026-12-27
-fix = "tools/workflow/status.py; Stop hook checks that the owner's checkout pulled and rebuilt after gh pr merge"
+since = 2026-12-28
+fix = "tools/workflow/status.py prints owner checkout branch and flags off-main/behind/stale; Stop hook checks checkout state after gh pr merge and swarm sessions"
 [lesson.detect]
 user = '\b(is|are|was) .{0,60}\b(progressing|stall|still running|rebuilt|persisted|stale)\b|did it stall|what.{0,12} (is )?running|how (is|are) .{0,40}(doing|progressing)|\bunmerged\b|when will it be merged|leave some branches'
 
@@ -456,6 +457,33 @@ allow = [
   'git show HEAD:game/assets/aircraft/la7/aircraft.json > /tmp/old.json',
   'git show HEAD:docs/media/aircraft/snapshots/la7/port-side.jpg > /tmp/old.jpg',
 ]
+
+[[lesson]]
+id = "delete-merged-remote-branch"
+title = "git push origin --delete after a merged pull request fails because GitHub already deleted the branch"
+stage = "guard"
+since = 2026-12-28
+fix = "post-merge cleanup uses git worktree remove, git branch -d, and git fetch --prune; never git push origin --delete for an already-deleted branch"
+[lesson.guard]
+match = '^git( -C \S+)?( -c \S+)* push\b'
+when = "remote-branch-gone"
+message = """That remote branch is already gone on origin (GitHub deletes PR head branches automatically on merge),
+so `git push origin --delete` fails and aborts any `&&` chain. After a merge, only run `git worktree remove`,
+`git branch -d`, and `git fetch --prune`."""
+block = [
+  'git push origin --delete gone/feature-x',
+  'git push -q origin -d gone/feature-x && git fetch origin',
+  'git push origin :gone/feature-x',
+]
+allow = [
+  'git push origin --delete feature/still-open',
+  'git push origin --dry-run --delete gone/feature-x',
+  'git push origin --delete refs/tags/v1.0.0',
+  'git push origin gone/feature-x',
+  'git fetch --prune origin',
+]
+[lesson.detect]
+error = "unable to delete '[^']+': remote ref does not exist"
 
 [[lesson]]
 id = "number-collision"

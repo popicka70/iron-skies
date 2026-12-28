@@ -195,6 +195,35 @@ class LedgerTests(unittest.TestCase):
                 [],
             )
 
+    def test_delete_remote_branch_is_stopped_when_branch_already_gone(self) -> None:
+        def git(where: Path, *args: str) -> str:
+            identity = ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false"]
+            return subprocess.run(["git", "-C", str(where), *identity, *args], check=True, text=True,
+                                  capture_output=True).stdout.strip()
+
+        known = [x for x in ledger.load()[0] if x.id == "delete-merged-remote-branch"]
+        with tempfile.TemporaryDirectory() as tmp:
+            server, mine = Path(tmp) / "server.git", Path(tmp) / "mine"
+            git(Path(tmp), "init", "-q", "--bare", "-b", "main", str(server))
+            git(Path(tmp), "clone", "-q", str(server), str(mine))
+            git(mine, "switch", "-q", "-C", "main")
+            git(mine, "commit", "-q", "--allow-empty", "-m", "start")
+            git(mine, "push", "-q", "origin", "main")
+            git(mine, "switch", "-q", "-c", "feature/live")
+            git(mine, "push", "-q", "origin", "feature/live")
+
+            branch_fn = lambda where: ledger.current_branch(where, mine)  # noqa: E731
+            absent_fn = lambda where, br: ledger.remote_branch_absent(where, br, mine)  # noqa: E731
+
+            self.assertTrue(ledger.violations("git push origin --delete feature/gone", known, str(mine), branch_fn, None, absent_fn))
+            self.assertTrue(ledger.violations("git push origin :feature/gone", known, str(mine), branch_fn, None, absent_fn))
+            self.assertEqual(ledger.violations("git push origin --delete feature/live", known, str(mine), branch_fn, None, absent_fn), [])
+            self.assertEqual(ledger.violations("git push origin --delete feature/gone", known, tmp, branch_fn, None, absent_fn), [])
+
+            # Offline / unreachable origin fails open.
+            git(mine, "remote", "set-url", "origin", str(Path(tmp) / "missing.git"))
+            self.assertEqual(ledger.violations("git push origin --delete feature/gone", known, str(mine), branch_fn, None, absent_fn), [])
+
     def test_verdicts(self) -> None:
         lesson = ledger.load()[0][0]
         self.assertEqual(retro.verdict(lesson, 10.0, 0.0, 10), "too early")
@@ -402,6 +431,30 @@ class HookTests(unittest.TestCase):
             wf_hook.stop({"session_id": "m1", "transcript_path": str(merge_only)})
             self.assertEqual(buf.getvalue(), "", "asked twice about the same unrebuilt merge")
 
+    def test_stop_checks_unrebuilt_owner_checkout_after_swarm_session(self) -> None:
+        import hook as wf_hook
+
+        swarm_tr = self.tmp / "swarm.jsonl"
+        swarm_tr.write_text(_agy_planner(("swarm", {"action": "add", "name": "worker-1"})))
+        buf = io.StringIO()
+        with (mock.patch.object(wf_hook, "checkout_merge_issues", return_value=["on branch 'feature/other' (not main)", "2 commits behind origin/main"]),
+              mock.patch.object(retro, "STATE_DIR", self.tmp / "state"),
+              mock.patch.object(retro, "due_reason", return_value=""),
+              contextlib.redirect_stdout(buf)):
+            wf_hook.stop({"conversationId": "sw1", "transcriptPath": str(swarm_tr),
+                          "fullyIdle": True, "continuationActive": False, "terminationReason": "NO_TOOL_CALL"},
+                         client="agy")
+            first = json.loads(buf.getvalue())
+            self.assertEqual(first["decision"], "continue")
+            self.assertIn("swarm session finished", first["reason"])
+            self.assertIn("on branch 'feature/other' (not main)", first["reason"])
+            buf.truncate(0)
+            buf.seek(0)
+            wf_hook.stop({"conversationId": "sw1", "transcriptPath": str(swarm_tr),
+                          "fullyIdle": True, "continuationActive": False, "terminationReason": "NO_TOOL_CALL"},
+                         client="agy")
+            self.assertEqual(json.loads(buf.getvalue()), {}, "asked twice about the same swarm checkout state")
+
 
 class TranscriptTests(unittest.TestCase):
     def test_owner_text_leaves_out_generated_messages(self) -> None:
@@ -549,11 +602,24 @@ class TranscriptTests(unittest.TestCase):
                 "Created At: t\nHook denied: [workflow-guard:broad-git-add] Stage explicit paths",
                 status="DONE",
             )
-            path.write_text(planner + read_source + grep_ok + real_deny)
+            cmd_ok = _agy_generic(
+                "Created At: t\nCompleted At: t\nCommand exited with code 0.\n\nCommand output:\nall good",
+                status="DONE",
+            )
+            cmd_fail = _agy_generic(
+                "Created At: t\nCompleted At: t\nCommand exited with code 1.\n\nCommand output:\nerror: unable to delete 'feature/x': remote ref does not exist",
+                status="DONE",
+            )
+            read_exit_text = _agy_generic(
+                "Created At: t\nShowing lines 1-5 of 5\nCommand exited with code 1.\nnot an error",
+                status="DONE",
+            )
+            path.write_text(planner + read_source + grep_ok + real_deny + cmd_ok + cmd_fail + read_exit_text)
             evs = list(transcripts.events(path))
-            self.assertEqual([e.kind for e in evs], ["command", "error"])
+            self.assertEqual([e.kind for e in evs], ["command", "error", "error"])
             self.assertTrue(evs[0].text.startswith("cd /repo && python3 - <<'PY'\nprint(\"hi\")\nPY\n"))
             self.assertIn("[workflow-guard:broad-git-add]", evs[1].text)
+            self.assertIn("remote ref does not exist", evs[2].text)
 
     def test_retro_signature_skips_xunit_header_and_scorecard_fallback(self) -> None:
         err = (

@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import os
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -49,6 +51,78 @@ class RunGatesTests(unittest.TestCase):
             capture_output=True,
         )
         self.assertEqual(proc.returncode, 2)
+
+    def test_heavy_gate_waits_for_cross_worktree_lock_while_light_checks_bypass(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            lock_path = Path(tmp) / "gate.lock"
+            env = {**os.environ, "IRON_SKIES_GATE_LOCK_FILE": str(lock_path)}
+            env.pop("IRON_SKIES_GATE_LOCKED", None)
+            env.pop("IRON_SKIES_NO_GATE_LOCK", None)
+
+            # Hold the cross-worktree lock for 1.2s in a sibling process.
+            holder = subprocess.Popen(
+                ["flock", "-x", str(lock_path), "sleep", "1.2"],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+            try:
+                # Wait until holder actually holds the lock.
+                deadline = time.monotonic() + 5.0
+                while time.monotonic() < deadline:
+                    probe = subprocess.run(["flock", "-n", str(lock_path), "true"], capture_output=True)
+                    if probe.returncode != 0:
+                        break
+                    time.sleep(0.05)
+
+                # Light checks (`sizes`) must bypass the gate lock and return immediately.
+                t0 = time.monotonic()
+                light = subprocess.run(
+                    ["bash", str(RUN_GATES), "--only", "sizes"],
+                    cwd=str(ROOT),
+                    env=env,
+                    text=True,
+                    capture_output=True,
+                )
+                light_elapsed = time.monotonic() - t0
+                self.assertEqual(light.returncode, 0, light.stdout + light.stderr)
+                self.assertNotIn("waiting for", light.stderr)
+                self.assertLess(light_elapsed, 1.0)
+
+                # A heavy check (`alloc` with stubbed godot on PATH) waits for the lock before running.
+                # Use a synthetic stub check: run `--only licenses,unittest`? Better: verify waiting message
+                # and that lock release unblocks execution using a minimal temp repo.
+                fake = Path(tmp) / "repo"
+                (fake / "tools" / "workflow").mkdir(parents=True)
+                (fake / "tools" / "run_gates.sh").write_text(RUN_GATES.read_text(encoding="utf-8"), encoding="utf-8")
+                (fake / "tools" / "run_gates.sh").chmod(0o755)
+                (fake / "tools" / "workflow" / "status.py").write_text("import sys; sys.exit(0)\n", encoding="utf-8")
+                (fake / "tools" / "check_licenses.py").write_text("print('ok')\n", encoding="utf-8")
+                stub_bin = Path(tmp) / "bin"
+                stub_bin.mkdir()
+                (stub_bin / "dotnet").write_text(
+                    "#!/bin/sh\necho 'Failed:     0, Passed:     1'\nexit 0\n",
+                    encoding="utf-8",
+                )
+                (stub_bin / "dotnet").chmod(0o755)
+                identity = ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false"]
+                subprocess.run(["git", "-C", str(fake), *identity, "init", "-q", "-b", "main"], check=True)
+                subprocess.run(["git", "-C", str(fake), "add", "tools"], check=True)
+                subprocess.run(["git", "-C", str(fake), *identity, "commit", "-q", "-m", "init"], check=True)
+
+                t1 = time.monotonic()
+                heavy = subprocess.run(
+                    ["bash", str(fake / "tools" / "run_gates.sh"), "--only", "unittest"],
+                    cwd=str(fake),
+                    env={**env, "PATH": f"{stub_bin}:{env.get('PATH', '')}"},
+                    text=True,
+                    capture_output=True,
+                )
+                heavy_elapsed = time.monotonic() - t1
+                self.assertEqual(heavy.returncode, 0, heavy.stdout + heavy.stderr)
+                self.assertIn("waiting for", heavy.stderr)
+                self.assertGreaterEqual(heavy_elapsed, 0.5)
+            finally:
+                holder.wait(timeout=10)
 
     def test_unprepared_worktree_refuses_asset_gate_with_exit_2(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

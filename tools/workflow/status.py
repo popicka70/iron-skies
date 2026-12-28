@@ -146,6 +146,21 @@ def build_state(checkout: Path) -> list[str]:
     return out
 
 
+def owner_checkout_issues(checkout: Path) -> list[str]:
+    """Branch, sync, and build/import issues on the owner's checkout; empty when fresh on main."""
+    out: list[str] = []
+    branch = git("branch", "--show-current", cwd=checkout)
+    if branch and branch != "main":
+        out.append(f"on branch '{branch}' (not main)")
+    elif not branch and git("rev-parse", "--verify", "--quiet", "HEAD", cwd=checkout):
+        out.append("detached HEAD (not main)")
+    behind = git("rev-list", "--count", "HEAD..origin/main", cwd=checkout)
+    if behind not in ("", "0"):
+        out.append(f"{behind} commits behind origin/main")
+    out += build_state(checkout)
+    return out
+
+
 def worktrees() -> list[tuple[Path, str]]:
     rows, path = [], None
     for line in git("worktree", "list", "--porcelain").splitlines():
@@ -208,14 +223,11 @@ def worktree_gaps(checkout: Path, main: Path) -> list[str]:
 def attention() -> list[str]:
     """Short list for the start of a session: only what needs attention."""
     main = main_checkout()
-    out = table(False)
+    out = table(False, recent_hours=24)
     if ROOT != main and (gaps := worktree_gaps(ROOT, main)):
         out.append(f"this worktree is not ready ({', '.join(gaps)}): before a build, capture or gate "
                    "run `tools/new_worktree.sh --here`")
-    out += [f"owner's checkout: {x}" for x in build_state(main)]
-    behind = git("rev-list", "--count", "HEAD..origin/main", cwd=main)
-    if behind not in ("", "0"):
-        out.append(f"owner's checkout is {behind} commits behind origin/main")
+    out += [f"owner's checkout: {x}" for x in owner_checkout_issues(main)]
     return out
 
 
@@ -259,9 +271,11 @@ def main(argv: list[str] | None = None) -> int:
     merged = git("branch", "--merged", "origin/main", "--format=%(refname:short)").splitlines()
     print(f"({len([m for m in merged if m != 'main'])} merged branches still exist locally)")
     print(f"\n## Owner's checkout ({checkout})")
+    branch = git("branch", "--show-current", cwd=checkout) or "(detached HEAD)"
+    branch_note = f"branch {branch}" + (" (NOT main)" if branch != "main" else "")
     head = git("log", "-1", "--format=%h %s", cwd=checkout)
     behind = git("rev-list", "--count", "HEAD..origin/main", cwd=checkout)
-    print(f"HEAD {head}; {behind or '?'} commits behind origin/main")
+    print(f"{branch_note}; HEAD {head}; {behind or '?'} commits behind origin/main")
     print("\n".join(build_state(checkout)) or "game build and import cache are fresh")
     gates = sorted(checkout.glob("build/gates/2*/summary.tsv"))
     gates += [g for p, _ in worktrees() if p != checkout for g in p.glob("build/gates/2*/summary.tsv")]
