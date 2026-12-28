@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "id": "all-coop-playlist",
+  "title": "Co-op Squadron Rotation — Players vs AI",
+  "loop": true,
+  "operations": [
+    "blitz-london-swarm-defense-1940",
+    "ruhr-bomber-swarm-defense-1945",
+    "channel-fighter-sweep-1944",
+    "kursk-air-supremacy-1943",
+    "big-week-strategic-raids-1944",
+    "normandy-breakout-1944"
+  ]
+}

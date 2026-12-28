@@ -412,7 +412,12 @@ internal sealed partial class OnlineBriefingMapCanvas : Control
             if (selected && af.HasAirSpawnGate)
             {
                 Vector2 gateP = _model.Project(af.AirGateLat, af.AirGateLon, Size);
+                double gRad = af.AirGateHeadingDeg * (Math.PI / 180.0);
+                Vector2 gateDir = new((float)Math.Sin(gRad), (float)-Math.Cos(gRad));
+                Vector2 gateTip = gateP + gateDir * 18.0f;
                 DrawDashedLine(p, gateP, BrassAccent, 1.5f, 6.0f, 4.0f);
+                DrawLine(gateP, gateTip, BrassAccent, 2.0f, antialiased: true);
+                DrawSupplyChevron(gateTip, gateDir, BrassAccent);
                 DrawArc(gateP, 6.5f, 0.0f, Mathf.Tau, 20, BrassAccent, 1.6f, antialiased: true);
                 DrawCircle(gateP, 2.5f, BrassAccent);
                 PlaceLabel(gateP, $"AIR GATE {(int)af.AirGateAltitudeM}m", BrassAccent, 9);

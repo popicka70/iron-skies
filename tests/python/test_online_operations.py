@@ -260,14 +260,14 @@ class OnlineOperationsValidatorTests(unittest.TestCase):
             errors_empty_links,
         )
 
-    def test_all_six_shipped_operations_and_default_playlist_validate_cleanly(self) -> None:
+    def test_all_eleven_shipped_operations_and_five_playlists_validate_cleanly(self) -> None:
         errors, op_count, playlist_count = checker.validate_operations_and_playlists_dir(
             checker.DEFAULT_OPERATIONS_DIR,
             self.catalogs,
         )
         self.assertEqual(errors, [])
-        self.assertEqual(op_count, 6)
-        self.assertEqual(playlist_count, 1)
+        self.assertEqual(op_count, 11)
+        self.assertEqual(playlist_count, 5)
 
         playlist_path = checker.DEFAULT_OPERATIONS_DIR / "default-playlist.json"
         playlist = json.loads(playlist_path.read_text(encoding="utf-8"))
@@ -275,7 +275,7 @@ class OnlineOperationsValidatorTests(unittest.TestCase):
         self.assertEqual(playlist["id"], "default-playlist")
         self.assertTrue(playlist["title"].strip())
         self.assertIs(playlist["loop"], True)
-        expected_order = [
+        expected_theatre_order = [
             "battle-of-britain-1940",
             "el-alamein-1942",
             "kursk-belgorod-1943",
@@ -283,7 +283,14 @@ class OnlineOperationsValidatorTests(unittest.TestCase):
             "ardennes-winter-1944",
             "defense-of-the-reich-1945",
         ]
-        self.assertEqual(playlist["operations"], expected_order)
+        expected_new_order = [
+            "channel-fighter-sweep-1944",
+            "kursk-air-supremacy-1943",
+            "big-week-strategic-raids-1944",
+            "blitz-london-swarm-defense-1940",
+            "ruhr-bomber-swarm-defense-1945",
+        ]
+        self.assertEqual(playlist["operations"], expected_theatre_order + expected_new_order)
 
         expected_catalogue_refs = {
             "battle-of-britain-1940": ({2006, 2008}, {1001, 1002, 1003}, "1940-08-15"),
@@ -294,7 +301,7 @@ class OnlineOperationsValidatorTests(unittest.TestCase):
             "defense-of-the-reich-1945": ({2003, 2004, 2005}, {1007, 1008, 1009, 1010, 1011, 1019}, "1945-03-15"),
         }
 
-        for op_slug in expected_order:
+        for op_slug in expected_theatre_order:
             op_path = checker.DEFAULT_OPERATIONS_DIR / f"{op_slug}.json"
             self.assertTrue(op_path.is_file(), f"Missing operation file {op_path}")
             op = json.loads(op_path.read_text(encoding="utf-8"))
@@ -322,12 +329,61 @@ class OnlineOperationsValidatorTests(unittest.TestCase):
             self.assertTrue(exp_facs.issubset(facs), f"{op_slug} facilities {facs} missing {exp_facs}")
             self.assertTrue(exp_aaa.issubset(aaas), f"{op_slug} aaa {aaas} missing {exp_aaa}")
 
+        # Verify the 5 Spec 0143 mission-variety & Co-op operations + 4 themed playlists.
+        expected_new_meta = {
+            "channel-fighter-sweep-1944": ("fast_air_combat", "pvp", "allies"),
+            "kursk-air-supremacy-1943": ("fast_air_combat", "pvp", "allies"),
+            "big-week-strategic-raids-1944": ("long_range_bomber", "pvp", "allies"),
+            "blitz-london-swarm-defense-1940": ("bomber_swarm_defense", "coop", "allies"),
+            "ruhr-bomber-swarm-defense-1945": ("bomber_swarm_defense", "coop", "axis"),
+        }
+        for op_slug, (exp_profile, exp_mode, exp_coop_side) in expected_new_meta.items():
+            op = json.loads((checker.DEFAULT_OPERATIONS_DIR / f"{op_slug}.json").read_text(encoding="utf-8"))
+            self.assertEqual(op["missionProfile"], exp_profile)
+            self.assertEqual(op["defaultPlayMode"], exp_mode)
+            self.assertEqual(op["defaultCoopCoalition"], exp_coop_side)
+            self.assertEqual(op["aiTuning"]["preferredDefaultSpawn"], "air_gate")
+            # Defender / primary airfields all expose airborne air_gate spawn options.
+            gate_afs = [af for af in op["airfields"] if "air_gate" in af["spawnModes"] and af["airSpawnGate"] is not None]
+            self.assertGreaterEqual(len(gate_afs), 6, f"{op_slug} air_gate airfields")
+
+        for themed_pl in (
+            "fast-combat-playlist.json",
+            "bomber-ops-playlist.json",
+            "coop-bomber-defense-playlist.json",
+            "all-coop-playlist.json",
+        ):
+            self.assertTrue((checker.DEFAULT_OPERATIONS_DIR / themed_pl).is_file(), themed_pl)
+
         # Verify Kursk uses the newly added Tier-1/2 VVS & Luftwaffe operational airfields.
         kursk = json.loads((checker.DEFAULT_OPERATIONS_DIR / "kursk-belgorod-1943.json").read_text(encoding="utf-8"))
         kursk_afs = {af["airfieldId"] for af in kursk["airfields"]}
         self.assertTrue(
             {"kursk-vostochny", "oboyan-steppe", "shchigry-field", "korocha-steppe", "belgorod-mikoyanovka", "kharkiv-rogan"}.issubset(kursk_afs)
         )
+
+    def test_rejects_invalid_mission_profile_play_mode_coop_side_and_ai_tuning(self) -> None:
+        op = self._clone_normandy()
+        op["missionProfile"] = "arcade_dogfight"
+        op["defaultPlayMode"] = "battle_royale"
+        op["defaultCoopCoalition"] = "neutral"
+        op["aiTuning"] = {
+            "bomberWaveSize": 0,
+            "maxConcurrentBomberWaves": 2,
+            "bomberAttackerCoalition": "mars",
+            "airCombatTempoMultiplier": 9.0,
+            "airKillTicketDrain": 250,
+            "preferredDefaultSpawn": "carrier_deck",
+        }
+        errors = checker.validate_operation(op, "bad-modes.json", self.catalogs)
+        self.assertTrue(any("invalid missionProfile" in e for e in errors), errors)
+        self.assertTrue(any("invalid defaultPlayMode" in e for e in errors), errors)
+        self.assertTrue(any("defaultCoopCoalition" in e for e in errors), errors)
+        self.assertTrue(any("bomberWaveSize must be >= 1" in e for e in errors), errors)
+        self.assertTrue(any("bomberAttackerCoalition" in e for e in errors), errors)
+        self.assertTrue(any("airCombatTempoMultiplier" in e for e in errors), errors)
+        self.assertTrue(any("airKillTicketDrain" in e for e in errors), errors)
+        self.assertTrue(any("preferredDefaultSpawn" in e for e in errors), errors)
 
     def test_rejects_playlist_missing_duplicate_empty_and_invalid_fields(self) -> None:
         known = {"normandy-breakout-1944", "battle-of-britain-1940"}

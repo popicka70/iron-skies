@@ -356,6 +356,34 @@ class EntrypointTests(unittest.TestCase):
         self.assertEqual(self.run_entrypoint(IRON_SKIES_MODE="moon").returncode, 2)
         self.assertEqual(self.run_entrypoint(IRON_SKIES_MODE="flat", IRON_SKIES_PORT="77x").returncode, 2)
 
+    def test_play_mode_and_coop_side_forwarding_and_validation(self) -> None:
+        coop = self.run_entrypoint(
+            IRON_SKIES_MODE="flat",
+            IRON_SKIES_OPERATION="blitz-london-swarm-defense-1940",
+            IRON_SKIES_PLAY_MODE="coop",
+            IRON_SKIES_COOP_SIDE="allies",
+        )
+        self.assertEqual(coop.returncode, 0, coop.stderr)
+        argv = json.loads(coop.stdout)["argv"]
+        self.assertEqual(_flag_value(argv, "--play-mode"), "coop")
+        self.assertEqual(_flag_value(argv, "--coop-side"), "allies")
+
+        pvp = self.run_entrypoint(IRON_SKIES_MODE="flat", IRON_SKIES_PLAY_MODE="pvp")
+        self.assertEqual(pvp.returncode, 0, pvp.stderr)
+        pvp_argv = json.loads(pvp.stdout)["argv"]
+        self.assertEqual(_flag_value(pvp_argv, "--play-mode"), "pvp")
+        self.assertNotIn("--coop-side", pvp_argv)
+
+        bad_mode = self.run_entrypoint(IRON_SKIES_MODE="flat", IRON_SKIES_PLAY_MODE="arcade")
+        self.assertEqual(bad_mode.returncode, 2)
+        self.assertIn("IRON_SKIES_PLAY_MODE", bad_mode.stderr)
+
+        bad_combo = self.run_entrypoint(
+            IRON_SKIES_MODE="flat", IRON_SKIES_PLAY_MODE="pvp", IRON_SKIES_COOP_SIDE="allies"
+        )
+        self.assertEqual(bad_combo.returncode, 2)
+        self.assertIn("IRON_SKIES_COOP_SIDE", bad_combo.stderr)
+
     def test_healthcheck_follows_the_bound_udp_port(self) -> None:
         with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
             sock.bind(("127.0.0.1", 0))
@@ -390,6 +418,8 @@ class DeployFileTests(unittest.TestCase):
             "IRON_SKIES_OPERATION=\n",
             "IRON_SKIES_OPERATION_PLAYLIST=\n",
             "IRON_SKIES_OPERATIONS_DIR=\n",
+            "IRON_SKIES_PLAY_MODE=\n",
+            "IRON_SKIES_COOP_SIDE=\n",
             "IRON_SKIES_CAMPAIGN_MODE=rotating\n",
             "IRON_SKIES_CAMPAIGN_DB=/data/campaign.db\n",
             "IRON_SKIES_LOGBOOK_DB=/data/pilot-logbook.db\n",
@@ -420,6 +450,8 @@ class DeployFileTests(unittest.TestCase):
             "IRON_SKIES_OPERATION: ${IRON_SKIES_OPERATION:-}",
             "IRON_SKIES_OPERATION_PLAYLIST: ${IRON_SKIES_OPERATION_PLAYLIST:-}",
             "IRON_SKIES_OPERATIONS_DIR: ${IRON_SKIES_OPERATIONS_DIR:-}",
+            "IRON_SKIES_PLAY_MODE: ${IRON_SKIES_PLAY_MODE:-}",
+            "IRON_SKIES_COOP_SIDE: ${IRON_SKIES_COOP_SIDE:-}",
             "IRON_SKIES_CAMPAIGN_MODE: ${IRON_SKIES_CAMPAIGN_MODE:-rotating}",
             "IRON_SKIES_CAMPAIGN_DB: ${IRON_SKIES_CAMPAIGN_DB:-/data/campaign.db}",
             "IRON_SKIES_LOGBOOK_DB: ${IRON_SKIES_LOGBOOK_DB:-/data/pilot-logbook.db}",

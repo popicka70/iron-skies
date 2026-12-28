@@ -125,7 +125,7 @@ campaigns (`/data/campaign.db` + `.wal`), and OIDC pilot logbooks (`/data/pilot-
 `.wal`, persisted in both `rotating` and `dynamic` operation modes). It reads `IRON_SKIES_MODE`
 (`globe` or `flat`), `_PORT`, `_NAME`, `_PASSWORD`, `_WEATHER`, `_TRAFFIC_DENSITY`, `_AUTH`,
 `_OIDC_ISSUER`, `_OIDC_CLIENT_ID`, `_OWNER`, `_ACCESS_FILE`, `_DATA_DIR`, `_OPERATION`,
-`_OPERATION_PLAYLIST`, `_OPERATIONS_DIR`, `_CAMPAIGN_MODE`, `_CAMPAIGN_DB`, and `_LOGBOOK_DB`;
+`_OPERATION_PLAYLIST`, `_OPERATIONS_DIR`, `_PLAY_MODE`, `_COOP_SIDE`, `_CAMPAIGN_MODE`, `_CAMPAIGN_DB`, and `_LOGBOOK_DB`;
 other server flags go after the image name. Use the host network: Docker's published ports bypass
 `ufw`. LAN discovery is off in the container.
 
@@ -225,29 +225,50 @@ needs no SSH access:
    immutable `iss|sub` or IP/CIDR), toggle `oidc-whitelist` mode, add/remove allowlist entries
    (`email` or `iss|sub`), (Owner only) add or remove `Admin` accounts by online roster,
    verified email (including offline pending admins), or `iss|sub`, and use **Operation
-   Rotation** (**Next Operation** or **Switch Operation**) to rotate across active playlist
-   theatres live with zero SSH and without dropping connected clients. Every dynamic
+   Rotation** (**Next Operation**, **Switch Operation**, and **Game Mode** / **Apply Mode**) to
+   rotate across active playlist theatres or switch live between **Competitive (PvP)** and
+   **Co-op (Players vs AI)** with zero SSH and without dropping connected clients. Every dynamic
    role/access change persists atomically to `/data` across container restarts.
 
 ## Online Theatre Operations, Playlist, Dynamic Campaign & Logbook ([ADR-0063](adr/0063-online-server-gameplay-content.md))
 
 Leave `IRON_SKIES_OPERATION` and `IRON_SKIES_OPERATION_PLAYLIST` empty (and omit `--operation`
 and `--operation-playlist`) to run the legacy M0 free-flight sandbox. Set either flag to enable
-**Theatre Operations** mode with the in-server Ready Room, 6-theatre WW2 playlist (`1940–1945`),
-living AI/GCI, supply logistics, transport sorties, persistent dynamic campaigns, and OIDC pilot
-logbooks ([Spec 0127](specs/0127-online-theatre-operations-and-ready-room.md)–[Spec 0130](specs/0130-online-playlist-and-oidc-logbook.md)):
+**Theatre Operations** mode with the in-server Ready Room, 11 curated WW2 operations (`1940–1945`)
+across four mission profiles (**Theatre Operations**, **Fast-Paced Air Combat** with multi-altitude
+airborne gates, **Long-Range Strategic Bombers**, and **AI Bomber Swarm Defense**), selectable
+**Competitive (PvP)** and **Co-op (Players vs AI)** modes, living AI/GCI, supply logistics,
+transport sorties, persistent dynamic campaigns, and OIDC pilot logbooks
+([Spec 0127](specs/0127-online-theatre-operations-and-ready-room.md)–[Spec 0130](specs/0130-online-playlist-and-oidc-logbook.md),
+[Spec 0143](specs/0143-online-mission-variety-and-coop-mode.md)):
 
 - `--operation <id-or-path>` / `IRON_SKIES_OPERATION`: single operation ID bundled in
-  `game/assets/online_operations/` (e.g. `normandy-breakout-1944`), explicit JSON path, or the
-  starting operation inside `--operation-playlist` (e.g. `kursk-belgorod-1943`). Invalid operation
-  IDs fail closed with non-zero exit status before binding the game port.
-- `--operation-playlist <path>` / `IRON_SKIES_OPERATION_PLAYLIST`: JSON playlist file (built-in
-  `default-playlist.json` orders all 6 WW2 operations: `battle-of-britain-1940`,
-  `el-alamein-1942`, `kursk-belgorod-1943`, `normandy-breakout-1944`, `ardennes-winter-1944`,
-  `defense-of-the-reich-1945`), custom file path, or comma-separated IDs. Fails closed if unknown
-  or malformed.
+  `game/assets/online_operations/` (e.g. `normandy-breakout-1944`, `channel-fighter-sweep-1944`,
+  `big-week-strategic-raids-1944`, `blitz-london-swarm-defense-1940`, or
+  `ruhr-bomber-swarm-defense-1945`), explicit JSON path, or the starting operation inside
+  `--operation-playlist` (e.g. `kursk-belgorod-1943`). Invalid operation IDs fail closed with
+  non-zero exit status before binding the game port.
+- `--operation-playlist <path>` / `IRON_SKIES_OPERATION_PLAYLIST`: JSON playlist file, custom file
+  path, or comma-separated IDs. Five playlists ship out of the box:
+  - `default-playlist.json` — all 11 operations (original 6 combined-arms theatres at indices `0..5`
+    followed by the 5 fast-combat, long-range bomber, and bomber-swarm defense operations at `6..10`)
+  - `fast-combat-playlist.json` — fast-paced airborne fighter sweeps (`channel-fighter-sweep-1944`,
+    `kursk-air-supremacy-1943`)
+  - `bomber-ops-playlist.json` — long-range heavy bomber raids & Reich bomber campaigns
+    (`big-week-strategic-raids-1944`, `defense-of-the-reich-1945`, `normandy-breakout-1944`)
+  - `coop-bomber-defense-playlist.json` — Co-op defense against multi-wave AI bomber swarms
+    (`blitz-london-swarm-defense-1940`, `ruhr-bomber-swarm-defense-1945`)
+  - `all-coop-playlist.json` — Co-op rotation combining swarm defense, bomber ops, and classic theatres
+  Fails closed if unknown or malformed.
 - `--operations-dir <dir>` / `IRON_SKIES_OPERATIONS_DIR`: optional operator drop-in directory
   for custom operation and playlist JSON files (e.g. `/data/operations`).
+- `--play-mode <pvp|coop>` / `IRON_SKIES_PLAY_MODE`: optional server-wide play mode override
+  (empty uses each operation's `defaultPlayMode`). `pvp` enables Competitive players-vs-players
+  mode; `coop` unites all human players on one coalition against AI on the opposing side (and
+  disables human spawning on the AI-only side). Fails closed on invalid values.
+- `--coop-side <coalition>` / `IRON_SKIES_COOP_SIDE`: optional player coalition ID (e.g. `allies`
+  or `axis`) when `--play-mode coop` (or a Co-op operation default) is active. Rejected fail-closed
+  if combined with `--play-mode pvp` or if unknown for the active operation.
 - `--campaign-mode <rotating|dynamic>` / `IRON_SKIES_CAMPAIGN_MODE`: `rotating` (default) resets
   and rotates operations after mission end; `dynamic` persists front/supply/facility damage across
   `+1 day` campaign cycles and server restarts (`OnlineCampaignStore`, fail-closed on invalid values).
@@ -267,14 +288,17 @@ logbooks ([Spec 0127](specs/0127-online-theatre-operations-and-ready-room.md)–
   closed in `entrypoint.sh` with exit code `2`).
 - `--coalition-balance <n>` (default `3`, `0` disables) and `--side-switch-cooldown-s <n>`
   (default `900`, keyed by OIDC `iss|sub` or peer).
-- **Zero-SSH Owner/Admin theatre rotation:** Authenticated `Owner` and `Admin` players open
-  **Esc -> Server Admin -> Operation Rotation** in-game to trigger **Next Operation** or
-  **Switch Operation** to any theatre in the active playlist. Airborne players are cleanly
-  debriefed back to the Ready Room and all connected clients receive the new theatre briefing,
-  date, weather, and logbook snapshot without disconnecting ENet or OIDC sessions.
+- **Zero-SSH Owner/Admin theatre rotation & mode switching:** Authenticated `Owner` and `Admin`
+  players open **Server Admin -> Operation Rotation** (from the Ready Room or `Esc` menu) to
+  trigger **Next Operation**, **Switch Operation**, or switch the live **Game Mode** between
+  **Competitive (PvP)** and **Co-op (Players vs AI)** (**Apply Mode**, `OidcAdminOp.SetPlayMode = 11`).
+  Affected airborne players are cleanly returned to the Ready Room and all connected clients
+  receive the updated briefing, date, weather, and logbook snapshot without dropping ENet or OIDC
+  sessions.
 
-Example `deploy/server/.env` running the full 6-theatre WW2 playlist with OIDC persistent
-logbooks and dynamic campaign storage in `/data`:
+Example `deploy/server/.env` running the full 11-operation WW2 playlist with OIDC persistent
+logbooks and dynamic campaign storage in `/data` (set `IRON_SKIES_PLAY_MODE=coop` and
+`IRON_SKIES_COOP_SIDE=allies` for a dedicated Co-op PvE server):
 
 ```env
 IRON_SKIES_MODE=globe
@@ -285,13 +309,16 @@ IRON_SKIES_TRAFFIC_DENSITY=medium
 IRON_SKIES_OPERATION_PLAYLIST=default-playlist.json
 IRON_SKIES_OPERATION=normandy-breakout-1944
 IRON_SKIES_OPERATIONS_DIR=/data/operations
+IRON_SKIES_PLAY_MODE=
+IRON_SKIES_COOP_SIDE=
 IRON_SKIES_CAMPAIGN_MODE=dynamic
 IRON_SKIES_CAMPAIGN_DB=/data/campaign.db
 IRON_SKIES_LOGBOOK_DB=/data/pilot-logbook.db
 ```
 
 Validate custom operation and playlist JSON files with `python3 tools/check_online_operations.py`
-and verify end-to-end playlist rotation and OIDC logbook restart persistence with
+and verify end-to-end mission variety, Co-op/PvP switching, playlist rotation, and OIDC logbook
+persistence with `./tools/net_online_variety_coop_test.sh 7875` and
 `./tools/net_online_playlist_test.sh 7865` (plus `./tools/net_online_ops_test.sh 7861`,
 `./tools/net_online_ai_test.sh 7863`, and `./tools/net_online_campaign_test.sh 7864`).
 
@@ -301,8 +328,9 @@ and verify end-to-end playlist rotation and OIDC logbook restart persistence wit
 - Name: `--name <text>` (shown in the LAN browser).
 - Auth mode: `--auth <open|password|oidc|oidc-whitelist>` (and `--oidc-*` / `--access-file`).
 - Password: `--password <text>` (challenge/response; the browser marks it `[PW]`).
-- Operation, campaign & logbook mode: `--operation <id-or-path>`, `--operation-playlist <path>`,
-  `--operations-dir <dir>`, `--campaign-mode <rotating|dynamic>`, `--campaign-db <path>`,
+- Operation, play mode, campaign & logbook: `--operation <id-or-path>`,
+  `--operation-playlist <path>`, `--operations-dir <dir>`, `--play-mode <pvp|coop>`,
+  `--coop-side <coalition>`, `--campaign-mode <rotating|dynamic>`, `--campaign-db <path>`,
   `--logbook-db <path>`, `--traffic-density <off|low|medium|high>`, `--coalition-balance <n>`,
   `--side-switch-cooldown-s <n>`.
 - Discovery: `--discovery-port <n>` (default 7778, `0` disables).

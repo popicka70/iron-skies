@@ -113,7 +113,11 @@ public sealed record OperationDefinition(
     MissionDate MissionDate, double UtcStartHour, double DurationSeconds, double DebriefSeconds,
     OperationAoBounds AoBounds, OperationWeatherConfig Weather, OperationCoalitionDef[] Coalitions,
     OperationAirfieldDef[] Airfields, OperationSectorDef[] Sectors, OperationStaticTargetDef[] StaticTargets,
-    IReadOnlyList<OperationLogisticsLink>? LogisticsLinks = null)
+    IReadOnlyList<OperationLogisticsLink>? LogisticsLinks = null,
+    OnlineMissionProfile MissionProfile = OnlineMissionProfile.TheatreOps,
+    OnlinePlayMode DefaultPlayMode = OnlinePlayMode.Competitive,
+    string DefaultCoopCoalition = "",
+    OperationAiTuning? AiTuning = null)
 {
     public const int CurrentSchemaVersion = 1;
     public const int MaxCoalitions = 4;
@@ -126,6 +130,27 @@ public sealed record OperationDefinition(
     public const double MinLogisticsRepairSeconds = 60.0;
     public const double DefaultLogisticsNominalRatePerMinute = 4.0;
     public const double DefaultLogisticsRepairSeconds = 900.0;
+
+    /// <summary>Effective AI/wave/spawn tuning, falling back to canonical defaults for <see cref="MissionProfile"/>.</summary>
+    public OperationAiTuning EffectiveAiTuning => AiTuning ?? OperationAiTuning.DefaultsFor(MissionProfile);
+
+    /// <summary>Resolves the human coalition ID for Co-op mode (requested override -> op default -> first coalition).</summary>
+    public string ResolveEffectiveCoopCoalition(string? requested = null)
+    {
+        if (!string.IsNullOrWhiteSpace(requested))
+        {
+            int reqIdx = FindCoalitionIndex(requested);
+            if (reqIdx >= 0) return Coalitions[reqIdx].Id;
+        }
+
+        if (!string.IsNullOrWhiteSpace(DefaultCoopCoalition))
+        {
+            int defIdx = FindCoalitionIndex(DefaultCoopCoalition);
+            if (defIdx >= 0) return Coalitions[defIdx].Id;
+        }
+
+        return Coalitions.Length > 0 ? Coalitions[0].Id : string.Empty;
+    }
 
     public int FindCoalitionIndex(string? coalitionId)
     {
@@ -311,11 +336,18 @@ public sealed record OperationDefinition(
         OperationSectorDef[] sectors = ParseSectors(id, root, coalitionIds, airfieldIds, out HashSet<string> sectorIds);
         OperationStaticTargetDef[] staticTargets = ParseStaticTargets(id, root, coalitionIds, sectorIds, airfieldIds);
         OperationLogisticsLink[] logisticsLinks = ParseLogisticsLinks(id, root, coalitions, coalitionIds, airfields, staticTargets);
+        OnlineMissionProfile missionProfile = ParseMissionProfile(id, root);
+        OnlinePlayMode defaultPlayMode = ParseDefaultPlayMode(id, root);
+        string defaultCoopCoalition = OptionalString(root, "defaultCoopCoalition", 32);
+        if (defaultCoopCoalition.Length > 0 && !coalitionIds.Contains(defaultCoopCoalition))
+            throw new JsonException($"Operation '{id}' defaultCoopCoalition '{defaultCoopCoalition}' references unknown coalition.");
+        OperationAiTuning? aiTuning = ParseAiTuning(id, root, missionProfile, coalitionIds);
 
         var op = new OperationDefinition(
             version, id, title, titleKey, briefingKey, theatre, missionDate,
             utcStartHour, durationSeconds, debriefSeconds, aoBounds, weather,
-            coalitions, airfields, sectors, staticTargets, logisticsLinks);
+            coalitions, airfields, sectors, staticTargets, logisticsLinks,
+            missionProfile, defaultPlayMode, defaultCoopCoalition, aiTuning);
         Validate(op);
         return op;
     }
@@ -382,6 +414,33 @@ public sealed record OperationDefinition(
                 if (!double.IsFinite(link.RepairSeconds) || link.RepairSeconds < MinLogisticsRepairSeconds)
                     throw new JsonException($"Operation '{op.Id}' logistics link '{link.Id}' repairSeconds must be >= {MinLogisticsRepairSeconds}.");
             }
+        }
+
+        if ((byte)op.MissionProfile > (byte)OnlineMissionProfile.BomberSwarmDefense)
+            throw new JsonException($"Operation '{op.Id}' invalid missionProfile '{op.MissionProfile}'.");
+        if ((byte)op.DefaultPlayMode > (byte)OnlinePlayMode.Coop)
+            throw new JsonException($"Operation '{op.Id}' invalid defaultPlayMode '{op.DefaultPlayMode}'.");
+        if (!string.IsNullOrWhiteSpace(op.DefaultCoopCoalition) && op.FindCoalitionIndex(op.DefaultCoopCoalition) < 0)
+            throw new JsonException($"Operation '{op.Id}' defaultCoopCoalition '{op.DefaultCoopCoalition}' references unknown coalition.");
+        if (op.AiTuning is { } tuning)
+        {
+            if (tuning.BomberWaveSize < OperationAiTuning.MinBomberWaveSize || tuning.BomberWaveSize > OperationAiTuning.MaxBomberWaveSize)
+                throw new JsonException($"Operation '{op.Id}' aiTuning.bomberWaveSize out of range.");
+            if (tuning.MaxConcurrentBomberWaves < OperationAiTuning.MinConcurrentBomberWaves
+                || tuning.MaxConcurrentBomberWaves > OperationAiTuning.MaxAllowedConcurrentBomberWaves)
+                throw new JsonException($"Operation '{op.Id}' aiTuning.maxConcurrentBomberWaves out of range.");
+            if (tuning.MaxConcurrentBomberWaves > 0 && tuning.BomberWaveSize < 1)
+                throw new JsonException($"Operation '{op.Id}' aiTuning.bomberWaveSize must be >= 1 when maxConcurrentBomberWaves > 0.");
+            if (!string.IsNullOrWhiteSpace(tuning.BomberAttackerCoalition) && op.FindCoalitionIndex(tuning.BomberAttackerCoalition) < 0)
+                throw new JsonException($"Operation '{op.Id}' aiTuning.bomberAttackerCoalition '{tuning.BomberAttackerCoalition}' references unknown coalition.");
+            if (!double.IsFinite(tuning.AirCombatTempoMultiplier)
+                || tuning.AirCombatTempoMultiplier < OperationAiTuning.MinTempoMultiplier
+                || tuning.AirCombatTempoMultiplier > OperationAiTuning.MaxTempoMultiplier)
+                throw new JsonException($"Operation '{op.Id}' aiTuning.airCombatTempoMultiplier out of range.");
+            if (tuning.AirKillTicketDrain < 0 || tuning.AirKillTicketDrain > OperationAiTuning.MaxAirKillTicketDrain)
+                throw new JsonException($"Operation '{op.Id}' aiTuning.airKillTicketDrain out of range.");
+            if ((byte)tuning.PreferredDefaultSpawn > (byte)SpawnKind.AirSpawnGate)
+                throw new JsonException($"Operation '{op.Id}' aiTuning.preferredDefaultSpawn invalid.");
         }
     }
 
@@ -713,6 +772,51 @@ public sealed record OperationDefinition(
         }
 
         return result;
+    }
+
+    private static OnlineMissionProfile ParseMissionProfile(string opId, JsonElement root)
+    {
+        string raw = OptionalString(root, "missionProfile", 32);
+        if (raw.Length == 0) return OnlineMissionProfile.TheatreOps;
+        if (!OnlineMissionModeHelpers.TryParseMissionProfile(raw, out OnlineMissionProfile profile))
+            throw new JsonException($"Operation '{opId}' invalid missionProfile '{raw}'.");
+        return profile;
+    }
+
+    private static OnlinePlayMode ParseDefaultPlayMode(string opId, JsonElement root)
+    {
+        string raw = OptionalString(root, "defaultPlayMode", 24);
+        if (raw.Length == 0) return OnlinePlayMode.Competitive;
+        if (!OnlineMissionModeHelpers.TryParsePlayMode(raw, out OnlinePlayMode mode))
+            throw new JsonException($"Operation '{opId}' invalid defaultPlayMode '{raw}'.");
+        return mode;
+    }
+
+    private static OperationAiTuning? ParseAiTuning(
+        string opId, JsonElement root, OnlineMissionProfile profile, HashSet<string> coalitionIds)
+    {
+        if (!root.TryGetProperty("aiTuning", out JsonElement el) || el.ValueKind == JsonValueKind.Null) return null;
+        if (el.ValueKind != JsonValueKind.Object)
+            throw new JsonException($"Operation '{opId}' aiTuning must be an object.");
+
+        OperationAiTuning d = OperationAiTuning.DefaultsFor(profile);
+        int waveSize = el.TryGetProperty("bomberWaveSize", out JsonElement wsEl) && wsEl.ValueKind != JsonValueKind.Null
+            ? ReadInt(wsEl, "bomberWaveSize") : d.BomberWaveSize;
+        int maxWaves = el.TryGetProperty("maxConcurrentBomberWaves", out JsonElement mwEl) && mwEl.ValueKind != JsonValueKind.Null
+            ? ReadInt(mwEl, "maxConcurrentBomberWaves") : d.MaxConcurrentBomberWaves;
+        string attackerCol = OptionalString(el, "bomberAttackerCoalition", 32);
+        if (attackerCol.Length > 0 && !coalitionIds.Contains(attackerCol))
+            throw new JsonException($"Operation '{opId}' aiTuning.bomberAttackerCoalition '{attackerCol}' references unknown coalition.");
+        double tempo = el.TryGetProperty("airCombatTempoMultiplier", out JsonElement tmEl) && tmEl.ValueKind != JsonValueKind.Null
+            ? ReadFiniteDouble(tmEl, "airCombatTempoMultiplier") : d.AirCombatTempoMultiplier;
+        int killDrain = el.TryGetProperty("airKillTicketDrain", out JsonElement kdEl) && kdEl.ValueKind != JsonValueKind.Null
+            ? ReadInt(kdEl, "airKillTicketDrain") : d.AirKillTicketDrain;
+        SpawnKind prefSpawn = d.PreferredDefaultSpawn;
+        string spawnRaw = OptionalString(el, "preferredDefaultSpawn", 24);
+        if (spawnRaw.Length > 0 && !OnlineMissionModeHelpers.TryParseSpawnKind(spawnRaw, out prefSpawn))
+            throw new JsonException($"Operation '{opId}' aiTuning.preferredDefaultSpawn invalid '{spawnRaw}'.");
+
+        return new OperationAiTuning(waveSize, maxWaves, attackerCol, tempo, killDrain, prefSpawn);
     }
 
     internal static OperationLogisticsLink[] SynthesizeDefaultLogisticsLinks(
