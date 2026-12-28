@@ -33,7 +33,11 @@ public sealed record OnlineBriefingPacket(
     double UtcStartHour, double ElapsedSeconds, double DurationSeconds, bool InDebrief,
     double DebriefRemainingSeconds, string WinnerCoalition, OperationAoBounds AoBounds,
     string WeatherPreset, ulong WeatherSeed, bool WeatherEvolving,
-    IReadOnlyList<OnlineBriefingCoalition> Coalitions, IReadOnlyList<OnlineBriefingAirfield> Airfields);
+    IReadOnlyList<OnlineBriefingCoalition> Coalitions, IReadOnlyList<OnlineBriefingAirfield> Airfields,
+    OnlinePlayMode PlayMode = OnlinePlayMode.Competitive,
+    OnlineMissionProfile MissionProfile = OnlineMissionProfile.TheatreOps,
+    string CoopPlayerCoalition = "",
+    SpawnKind PreferredDefaultSpawn = SpawnKind.RunwayThreshold);
 
 /// <summary>Frontline sector entry inside <see cref="OnlineFrontlinePacket"/>.</summary>
 public readonly record struct OnlineFrontlineSector(
@@ -127,6 +131,8 @@ public static class OnlineNetProtocol
     public const int MaxRosterPacketBytes = 65_536;
 
     private const byte AllSpawnModeMask = (byte)(SpawnModeFlags.Apron | SpawnModeFlags.Runway | SpawnModeFlags.AirGate);
+    private const byte BriefingExtMagic0 = 0xB4;
+    private const byte BriefingExtMagic1 = 0x01;
     private static readonly UTF8Encoding StrictUtf8 = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
 
     public static bool IsOnlineOpsPacket(byte packetType) =>
@@ -210,6 +216,25 @@ public static class OnlineNetProtocol
                 buf.Add((byte)loadouts.Count);
                 for (int l = 0; l < loadouts.Count; l++) WriteString(buf, loadouts[l], MaxIdUtf8Bytes, nameof(packet));
             }
+        }
+
+        if ((byte)packet.PlayMode > (byte)OnlinePlayMode.Coop
+            || (byte)packet.MissionProfile > (byte)OnlineMissionProfile.BomberSwarmDefense
+            || (byte)packet.PreferredDefaultSpawn > (byte)SpawnKind.AirSpawnGate)
+            throw new ArgumentOutOfRangeException(nameof(packet), "Invalid briefing playMode, missionProfile, or preferredDefaultSpawn.");
+
+        string coopCol = packet.CoopPlayerCoalition ?? string.Empty;
+        if (packet.PlayMode != OnlinePlayMode.Competitive
+            || packet.MissionProfile != OnlineMissionProfile.TheatreOps
+            || coopCol.Length > 0
+            || packet.PreferredDefaultSpawn != SpawnKind.RunwayThreshold)
+        {
+            buf.Add(BriefingExtMagic0);
+            buf.Add(BriefingExtMagic1);
+            buf.Add((byte)packet.PlayMode);
+            buf.Add((byte)packet.MissionProfile);
+            buf.Add((byte)packet.PreferredDefaultSpawn);
+            WriteString(buf, coopCol, MaxCoalitionIdUtf8Bytes, nameof(packet));
         }
 
         if (buf.Count > MaxBriefingPacketBytes) throw new ArgumentException($"Briefing packet exceeds {MaxBriefingPacketBytes} B.", nameof(packet));
@@ -303,11 +328,33 @@ public static class OnlineNetProtocol
                 lat, lon, hasGate, gLat, gLon, gAlt, gHdg, gSpd, planes);
         }
 
+        OnlinePlayMode playMode = OnlinePlayMode.Competitive;
+        OnlineMissionProfile missionProfile = OnlineMissionProfile.TheatreOps;
+        SpawnKind preferredDefaultSpawn = SpawnKind.RunwayThreshold;
+        string coopPlayerCoalition = string.Empty;
+        if (off < data.Length)
+        {
+            if (data.Length - off < 7
+                || data[off] != BriefingExtMagic0
+                || data[off + 1] != BriefingExtMagic1)
+                return false;
+            off += 2;
+            if (!TryReadByte(data, ref off, out byte pmByte) || pmByte > (byte)OnlinePlayMode.Coop
+                || !TryReadByte(data, ref off, out byte mpByte) || mpByte > (byte)OnlineMissionProfile.BomberSwarmDefense
+                || !TryReadByte(data, ref off, out byte spByte) || spByte > (byte)SpawnKind.AirSpawnGate
+                || !TryReadString(data, ref off, MaxCoalitionIdUtf8Bytes, out coopPlayerCoalition))
+                return false;
+            playMode = (OnlinePlayMode)pmByte;
+            missionProfile = (OnlineMissionProfile)mpByte;
+            preferredDefaultSpawn = (SpawnKind)spByte;
+        }
+
         if (off != data.Length) return false;
         packet = new OnlineBriefingPacket(
             opId, title, titleKey, briefingKey, missionDate, utcStartHour, elapsedS, durationS,
             inDebrief, debriefRemS, winner, new OperationAoBounds(minLat, maxLat, minLon, maxLon),
-            weatherPreset, weatherSeed, weatherEvolving, coalitions, airfields);
+            weatherPreset, weatherSeed, weatherEvolving, coalitions, airfields,
+            playMode, missionProfile, coopPlayerCoalition, preferredDefaultSpawn);
         return true;
     }
 
@@ -511,7 +558,7 @@ public static class OnlineNetProtocol
     {
         ArgumentNullException.ThrowIfNull(packet);
         if ((byte)packet.ResultKind > (byte)SortieResultKind.SortieDebrief
-            || (byte)packet.RejectReason > (byte)SortieRejectReason.InvalidFuelOrConvergence
+            || (byte)packet.RejectReason > (byte)SortieRejectReason.CoalitionAiOnly
             || (byte)packet.OutcomeKind > (byte)SortieOutcomeKind.Aborted
             || packet.AssignedSlotId < 0 || packet.AirKills < 0 || packet.GroundKills < 0 || packet.StrategicHits < 0
             || !double.IsFinite(packet.SpawnAltM) || packet.SpawnAltM < -1000.0 || packet.SpawnAltM > 30_000.0
@@ -546,7 +593,7 @@ public static class OnlineNetProtocol
         if (data.Length != SortieResultPacketBytes || data[0] != TypeSortieResult) return false;
         int off = 1;
         if (!TryReadByte(data, ref off, out byte kind) || kind > (byte)SortieResultKind.SortieDebrief
-            || !TryReadByte(data, ref off, out byte rej) || rej > (byte)SortieRejectReason.InvalidFuelOrConvergence
+            || !TryReadByte(data, ref off, out byte rej) || rej > (byte)SortieRejectReason.CoalitionAiOnly
             || !TryReadInt32(data, ref off, out int slotId) || slotId < 0
             || !TryReadDouble(data, ref off, -90.0, 90.0, out double lat)
             || !TryReadDouble(data, ref off, -180.0, 180.0, out double lon)

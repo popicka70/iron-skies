@@ -224,7 +224,7 @@ public sealed class OnlineScoreboard
 /// conditions, 60 s debrief countdown, and playlist rotation. <see cref="Tick"/> performs
 /// strictly zero heap allocations in steady state.
 /// </summary>
-public sealed class OnlineMissionDirector
+public sealed partial class OnlineMissionDirector
 {
     public const double MinFuelFraction = 0.30;
     public const double MaxFuelFraction = 1.00;
@@ -265,19 +265,24 @@ public sealed class OnlineMissionDirector
     public OnlineMissionDirector(
         OperationDefinition operation, AirfieldCatalog? airfieldCatalog = null,
         int maxCoalitionImbalance = CoalitionPlaneset.DefaultMaxImbalance,
-        double sideSwitchCooldownSeconds = CoalitionPlaneset.DefaultSideSwitchCooldownSeconds)
+        double sideSwitchCooldownSeconds = CoalitionPlaneset.DefaultSideSwitchCooldownSeconds,
+        OnlinePlayMode? playModeOverride = null, string? coopCoalitionOverride = null)
         : this(new[] { operation ?? throw new ArgumentNullException(nameof(operation)) },
-            loopPlaylist: true, airfieldCatalog, maxCoalitionImbalance, sideSwitchCooldownSeconds) { }
+            loopPlaylist: true, airfieldCatalog, maxCoalitionImbalance, sideSwitchCooldownSeconds,
+            playModeOverride, coopCoalitionOverride) { }
 
     public OnlineMissionDirector(
         IReadOnlyList<OperationDefinition> playlist, bool loopPlaylist = true, AirfieldCatalog? airfieldCatalog = null,
         int maxCoalitionImbalance = CoalitionPlaneset.DefaultMaxImbalance,
-        double sideSwitchCooldownSeconds = CoalitionPlaneset.DefaultSideSwitchCooldownSeconds)
+        double sideSwitchCooldownSeconds = CoalitionPlaneset.DefaultSideSwitchCooldownSeconds,
+        OnlinePlayMode? playModeOverride = null, string? coopCoalitionOverride = null)
     {
         if (playlist is null || playlist.Count == 0)
             throw new ArgumentException("Operation playlist must contain at least one operation.", nameof(playlist));
         _playlist = playlist; LoopPlaylist = loopPlaylist; _airfieldCatalog = airfieldCatalog;
         _maxImbalance = maxCoalitionImbalance; _sideSwitchCooldownSeconds = sideSwitchCooldownSeconds;
+        _playModeOverride = playModeOverride;
+        _coopCoalitionOverride = string.IsNullOrWhiteSpace(coopCoalitionOverride) ? null : coopCoalitionOverride.Trim();
         LoadOperationAt(0);
     }
 
@@ -797,7 +802,9 @@ public sealed class OnlineMissionDirector
     {
         int kCol = _planeset.GetPeerCoalitionIndex(killerPeerId);
         int vCol = _planeset.GetPeerCoalitionIndex(victimPeerId);
-        int delta = _scoreboard.RecordAirKill(killerPeerId, victimPeerId, kCol >= 0 && kCol == vCol);
+        bool sameCoalition = kCol >= 0 && kCol == vCol;
+        int delta = _scoreboard.RecordAirKill(killerPeerId, victimPeerId, sameCoalition);
+        if (!sameCoalition && killerPeerId != victimPeerId && vCol >= 0) ApplyAirKillTicketDrain(vCol);
         RosterDirty = true;
         return delta;
     }
@@ -889,7 +896,8 @@ public sealed class OnlineMissionDirector
             _elapsedSeconds, _durationSeconds, _inDebrief, _debriefRemainingSeconds,
             _winnerCoalitionId, _operation.AoBounds,
             _operation.Weather.Preset, _currentWeatherSeed, _operation.Weather.Evolving,
-            coalitions, airfields);
+            coalitions, airfields,
+            PlayMode, _operation.MissionProfile, CoopPlayerCoalition, _operation.EffectiveAiTuning.PreferredDefaultSpawn);
     }
 
     public OnlineFrontlinePacket BuildFrontlinePacket()
@@ -1116,7 +1124,8 @@ public sealed class OnlineMissionDirector
     {
         _playlistIndex = index; _operation = _playlist[index];
         OperationDefinition.Validate(_operation);
-        _planeset = new CoalitionPlaneset(_operation, _maxImbalance, _sideSwitchCooldownSeconds);
+        ResolvePlayModeForOperation(_operation, out OnlinePlayMode resolvedMode, out string resolvedCoop);
+        _planeset = new CoalitionPlaneset(_operation, _maxImbalance, _sideSwitchCooldownSeconds, resolvedMode, resolvedCoop);
         _spawnSlots = new SpawnSlotManager(_operation, _airfieldCatalog);
         _scoreboard = new OnlineScoreboard(_operation.Coalitions.Length);
         foreach (KeyValuePair<long, ConnectedPeerMeta> kv in _connectedPeers)

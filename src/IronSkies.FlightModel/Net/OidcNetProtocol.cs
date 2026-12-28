@@ -3,6 +3,7 @@ using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.Security.Cryptography;
 using System.Text;
+using IronSkies.FlightModel.Online;
 
 namespace IronSkies.FlightModel.Net;
 
@@ -43,6 +44,7 @@ public enum OidcAdminOp : byte
     SetRole = 8,
     NextOperation = 9,
     SwitchOperation = 10,
+    SetPlayMode = 11,
 }
 
 /// <summary>Client → server operator admin command (<see cref="OidcNetProtocol.TypeAdminCommand"/> = 44).</summary>
@@ -61,6 +63,40 @@ public sealed record OidcAdminCommandPacket(
 
     public static OidcAdminCommandPacket CreateSwitchOperation(string targetOperationId, string reason = "") =>
         new(OidcAdminOp.SwitchOperation, Target: targetOperationId ?? string.Empty, Reason: reason ?? string.Empty);
+
+    public static OidcAdminCommandPacket CreateSetPlayMode(
+        OnlinePlayMode mode, string? coopCoalition = "", string reason = "")
+    {
+        string target = mode == OnlinePlayMode.Coop
+            ? (string.IsNullOrWhiteSpace(coopCoalition) ? "coop" : $"coop:{coopCoalition.Trim()}")
+            : "pvp";
+        return new(OidcAdminOp.SetPlayMode, Target: target, Reason: reason ?? string.Empty);
+    }
+
+    public static bool TryParsePlayModeTarget(string? rawTarget, out OnlinePlayMode mode, out string coopCoalition)
+    {
+        mode = OnlinePlayMode.Competitive;
+        coopCoalition = string.Empty;
+        if (string.IsNullOrWhiteSpace(rawTarget)) return false;
+        string trimmed = rawTarget.Trim();
+        int sep = trimmed.IndexOf(':');
+        if (sep < 0)
+        {
+            return OnlineMissionModeHelpers.TryParsePlayMode(trimmed, out mode);
+        }
+
+        string modePart = trimmed[..sep].Trim();
+        string sidePart = trimmed[(sep + 1)..].Trim();
+        if (!OnlineMissionModeHelpers.TryParsePlayMode(modePart, out mode)) return false;
+        if (mode == OnlinePlayMode.Coop)
+        {
+            if (sidePart.Length == 0) return false;
+            coopCoalition = sidePart;
+            return true;
+        }
+
+        return sidePart.Length == 0;
+    }
 }
 
 /// <summary>Connected peer entry in <see cref="OidcAdminStatePacket"/> (never carries player emails).</summary>
@@ -482,7 +518,7 @@ public static class OidcNetProtocol
     public static byte[] EncodeAdminCommand(OidcAdminCommandPacket command)
     {
         ArgumentNullException.ThrowIfNull(command);
-        if ((byte)command.Op > (byte)OidcAdminOp.SwitchOperation)
+        if ((byte)command.Op > (byte)OidcAdminOp.SetPlayMode)
             throw new ArgumentOutOfRangeException(nameof(command), "Unknown OidcAdminOp.");
         if ((byte)command.RoleArg > (byte)OidcRole.Owner)
             throw new ArgumentOutOfRangeException(nameof(command), "Unknown OidcRole.");
@@ -502,7 +538,7 @@ public static class OidcNetProtocol
         if (data.Length < 8 || data[0] != TypeAdminCommand) return false;
 
         byte opByte = data[1], boolByte = data[2], roleByte = data[3];
-        if (opByte > (byte)OidcAdminOp.SwitchOperation || boolByte > 1 || roleByte > (byte)OidcRole.Owner) return false;
+        if (opByte > (byte)OidcAdminOp.SetPlayMode || boolByte > 1 || roleByte > (byte)OidcRole.Owner) return false;
 
         int off = 4;
         if (!TryReadString(data, ref off, MaxAdminTargetUtf8Bytes, out string target)

@@ -175,7 +175,7 @@ public sealed class OnlineAiScaler
             };
         }
 
-        CurrentBudget = ComputeBudget(1);
+        CurrentBudget = ComputeBudget(1, 0.0, operation.DefaultPlayMode, operation.MissionProfile, operation.EffectiveAiTuning);
     }
 
     public OperationDefinition Operation => _operation;
@@ -232,9 +232,131 @@ public sealed class OnlineAiScaler
     /// and aggressively shedding non-CAP flights above <see cref="HardOverloadTickMs"/> (22 ms)
     /// so the server tick never sustains &gt; 33.33 ms (ADR-0066 Pillar 1, 0 B).
     /// </summary>
-    public static OnlineAiBudget ComputeBudget(int humanPlayers, double serverTickMs)
+    public static OnlineAiBudget ComputeBudget(int humanPlayers, double serverTickMs) =>
+        ApplyTickThrottling(ComputeBudget(humanPlayers), serverTickMs);
+
+    /// <summary>
+    /// Mode- and profile-aware Tier-0 AI budget (Spec 0143, 0 B):
+    /// - <see cref="OnlineMissionProfile.TheatreOps"/> + Competitive matches <see cref="ComputeBudget(int, double)"/>.
+    /// - <see cref="OnlinePlayMode.Coop"/> scales opposing AI pressure gently UP with human players instead of tapering to 0.
+    /// - <see cref="OnlineMissionProfile.FastAirCombat"/> channels budget into CAP dogfight flights (0 bombers/escorts/recon).
+    /// - <see cref="OnlineMissionProfile.LongRangeBomber"/> sustains strategic bomber boxes + escort + interceptor screens.
+    /// - <see cref="OnlineMissionProfile.BomberSwarmDefense"/> budgets 12–18 multi-wave bombers + escorts + sweep CAP.
+    /// </summary>
+    public static OnlineAiBudget ComputeBudget(
+        int humanPlayers,
+        double serverTickMs,
+        OnlinePlayMode playMode,
+        OnlineMissionProfile profile,
+        OperationAiTuning? tuning = null)
     {
-        OnlineAiBudget baseBudget = ComputeBudget(humanPlayers);
+        if (humanPlayers <= 0)
+            return new OnlineAiBudget(0, 0, 0, 0, 0);
+
+        if (profile == OnlineMissionProfile.TheatreOps && playMode == OnlinePlayMode.Competitive)
+            return ApplyTickThrottling(ComputeBudget(humanPlayers), serverTickMs);
+
+        int clampedHumans = humanPlayers > HighPopHumanMax ? HighPopHumanMax : humanPlayers;
+        OperationAiTuning eff = tuning ?? OperationAiTuning.DefaultsFor(profile);
+        int capFighters;
+        int bombers;
+        int escorts;
+        int recon;
+
+        switch (profile)
+        {
+            case OnlineMissionProfile.FastAirCombat:
+                bombers = 0;
+                escorts = 0;
+                recon = 0;
+                if (playMode == OnlinePlayMode.Coop)
+                {
+                    int scaled = 12 + clampedHumans * 2;
+                    capFighters = scaled < 14 ? 14 : (scaled > 24 ? 24 : scaled);
+                }
+                else if (clampedHumans <= LowPopHumanMax)
+                {
+                    capFighters = 16;
+                }
+                else if (clampedHumans < TaperHumanMax)
+                {
+                    double t = (double)(clampedHumans - LowPopHumanMax) / (TaperHumanMax - LowPopHumanMax);
+                    capFighters = (int)DeterministicMath.Floor(16.0 - 10.0 * t + 0.5);
+                }
+                else
+                {
+                    double t = (double)(clampedHumans - TaperHumanMax) / (HighPopHumanMax - TaperHumanMax);
+                    capFighters = (int)DeterministicMath.Floor(6.0 * (1.0 - t) + 0.5);
+                }
+                break;
+
+            case OnlineMissionProfile.LongRangeBomber:
+                bombers = eff.BomberWaveSize > 0
+                    ? (eff.BomberWaveSize < 6 ? 6 : (eff.BomberWaveSize > 10 ? 10 : eff.BomberWaveSize))
+                    : 8;
+                escorts = 4;
+                recon = 2;
+                if (playMode == OnlinePlayMode.Coop)
+                {
+                    int scaled = 10 + clampedHumans;
+                    capFighters = scaled < 11 ? 11 : (scaled > 18 ? 18 : scaled);
+                }
+                else if (clampedHumans <= LowPopHumanMax)
+                {
+                    capFighters = 10;
+                }
+                else if (clampedHumans < TaperHumanMax)
+                {
+                    double t = (double)(clampedHumans - LowPopHumanMax) / (TaperHumanMax - LowPopHumanMax);
+                    capFighters = (int)DeterministicMath.Floor(10.0 - 6.0 * t + 0.5);
+                }
+                else
+                {
+                    double t = (double)(clampedHumans - TaperHumanMax) / (HighPopHumanMax - TaperHumanMax);
+                    capFighters = (int)DeterministicMath.Floor(4.0 * (1.0 - t) + 0.5);
+                }
+                break;
+
+            case OnlineMissionProfile.BomberSwarmDefense:
+                recon = 0;
+                int waveCount = eff.MaxConcurrentBomberWaves > 0 ? eff.MaxConcurrentBomberWaves : 2;
+                int waveSize = eff.BomberWaveSize > 0 ? eff.BomberWaveSize : 8;
+                int desiredSwarm = waveSize * waveCount;
+                if (playMode == OnlinePlayMode.Coop)
+                {
+                    int targetBombers = clampedHumans <= 2
+                        ? (desiredSwarm < 12 ? desiredSwarm : 12)
+                        : (clampedHumans <= 6
+                            ? (desiredSwarm < 16 ? desiredSwarm : 16)
+                            : (desiredSwarm + 2));
+                    bombers = targetBombers < 8 ? 8 : (targetBombers > 18 ? 18 : targetBombers);
+                    escorts = clampedHumans <= 4 ? 4 : 6;
+                    capFighters = clampedHumans <= 2 ? 4 : (clampedHumans <= 8 ? 6 : 8);
+                }
+                else
+                {
+                    bombers = desiredSwarm < 10 ? 10 : (desiredSwarm > 16 ? 16 : desiredSwarm);
+                    escorts = 4;
+                    capFighters = clampedHumans <= LowPopHumanMax ? 6 : (clampedHumans < TaperHumanMax ? 4 : 2);
+                }
+                break;
+
+            default:
+                // TheatreOps + Coop
+                int coopCap = 10 + clampedHumans;
+                capFighters = coopCap < 11 ? 11 : (coopCap > 18 ? 18 : coopCap);
+                bombers = 6;
+                escorts = 4;
+                recon = 2;
+                break;
+        }
+
+        var baseBudget = new OnlineAiBudget(capFighters, bombers, escorts, recon, capFighters + bombers + escorts + recon);
+        return ApplyTickThrottling(baseBudget, serverTickMs);
+    }
+
+    private static OnlineAiBudget ApplyTickThrottling(OnlineAiBudget baseBudget, double serverTickMs)
+    {
         if (!double.IsFinite(serverTickMs) || serverTickMs <= SoftThrottleTickMs || baseBudget.TotalCombatCap == 0)
             return baseBudget;
 
@@ -252,12 +374,16 @@ public sealed class OnlineAiScaler
         double overload = DeterministicMath.Clamp(
             (serverTickMs - SoftThrottleTickMs) / (TargetTickBudgetMs - SoftThrottleTickMs), 0.0, 1.0);
         int cap = (int)DeterministicMath.Floor(baseBudget.MaxCapFighters * (1.0 - overload) + 0.5);
-        int escorts = serverTickMs > TargetTickBudgetMs
-            ? (baseBudget.MaxEscortFighters - 2 > 2 ? baseBudget.MaxEscortFighters - 2 : 2)
-            : baseBudget.MaxEscortFighters;
-        int bombers = serverTickMs > TargetTickBudgetMs + 2.0
-            ? (baseBudget.MaxBomberRaidAircraft - 2 > 2 ? baseBudget.MaxBomberRaidAircraft - 2 : 2)
-            : baseBudget.MaxBomberRaidAircraft;
+        int escorts = baseBudget.MaxEscortFighters <= 0
+            ? 0
+            : (serverTickMs > TargetTickBudgetMs
+                ? (baseBudget.MaxEscortFighters - 2 > 2 ? baseBudget.MaxEscortFighters - 2 : 2)
+                : baseBudget.MaxEscortFighters);
+        int bombers = baseBudget.MaxBomberRaidAircraft <= 0
+            ? 0
+            : (serverTickMs > TargetTickBudgetMs + 2.0
+                ? (baseBudget.MaxBomberRaidAircraft - 2 > 2 ? baseBudget.MaxBomberRaidAircraft - 2 : 2)
+                : baseBudget.MaxBomberRaidAircraft);
         int recon = baseBudget.MaxReconAircraft;
         return new OnlineAiBudget(cap, bombers, escorts, recon, cap + bombers + escorts + recon);
     }
@@ -284,6 +410,34 @@ public sealed class OnlineAiScaler
         return quota;
     }
 
+    /// <summary>
+    /// Mode-aware CAP fighter coalition quota (Spec 0143, 0 B). In <see cref="OnlinePlayMode.Coop"/>,
+    /// allocates 0 CAP fighters to the human coalition and 100% of the CAP budget to the opposing AI side(s).
+    /// </summary>
+    public static int GetCoalitionCapQuota(
+        in OnlineAiBudget budget,
+        int coalitionIndex,
+        int coalitionCount,
+        int coalitionHumans,
+        int totalHumans,
+        OnlinePlayMode playMode,
+        int coopPlayerCoalitionIndex)
+    {
+        if (playMode != OnlinePlayMode.Coop || coopPlayerCoalitionIndex < 0 || coalitionCount < 2)
+            return GetCoalitionCapQuota(in budget, coalitionIndex, coalitionCount, coalitionHumans, totalHumans);
+
+        if (budget.MaxCapFighters <= 0 || coalitionIndex < 0 || coalitionIndex >= coalitionCount)
+            return 0;
+        if (coalitionIndex == coopPlayerCoalitionIndex)
+            return 0;
+
+        int aiCoalitions = coalitionCount - 1;
+        int aiRank = coalitionIndex < coopPlayerCoalitionIndex ? coalitionIndex : coalitionIndex - 1;
+        int baseShare = budget.MaxCapFighters / aiCoalitions;
+        int remainder = budget.MaxCapFighters % aiCoalitions;
+        return baseShare + (aiRank < remainder ? 1 : 0);
+    }
+
     /// <summary>Computes non-negative AI spawn deficits against a target budget (0 B).</summary>
     public static OnlineAiRoleDeficits ComputeDeficits(in OnlineAiBudget budget, in OnlineAiSlotCounts active)
     {
@@ -302,7 +456,21 @@ public sealed class OnlineAiScaler
     public OnlineAiBudget Tick(double dt, int humanPlayers, double serverTickMs = 0.0)
     {
         if (double.IsFinite(dt) && dt > 0.0) _elapsedSeconds += dt;
-        CurrentBudget = serverTickMs > 0.0 ? ComputeBudget(humanPlayers, serverTickMs) : ComputeBudget(humanPlayers);
+        CurrentBudget = ComputeBudget(humanPlayers, serverTickMs, _operation.DefaultPlayMode, _operation.MissionProfile, _operation.EffectiveAiTuning);
+        return CurrentBudget;
+    }
+
+    /// <summary>Mode- and profile-aware tick overload refreshing <see cref="CurrentBudget"/> with zero allocations.</summary>
+    public OnlineAiBudget Tick(
+        double dt,
+        int humanPlayers,
+        double serverTickMs,
+        OnlinePlayMode playMode,
+        OnlineMissionProfile profile,
+        OperationAiTuning? tuning = null)
+    {
+        if (double.IsFinite(dt) && dt > 0.0) _elapsedSeconds += dt;
+        CurrentBudget = ComputeBudget(humanPlayers, serverTickMs, playMode, profile, tuning ?? _operation.EffectiveAiTuning);
         return CurrentBudget;
     }
 
@@ -479,14 +647,20 @@ public sealed class OnlineAiScaler
 
         int maxAllowedSize = role switch
         {
-            OnlineAiRole.BomberRaid => CurrentBudget.MaxBomberRaidAircraft > 0 ? CurrentBudget.MaxBomberRaidAircraft : 6,
+            OnlineAiRole.BomberRaid => CurrentBudget.MaxBomberRaidAircraft > 0
+                ? CurrentBudget.MaxBomberRaidAircraft
+                : (_operation.EffectiveAiTuning.BomberWaveSize > 6 ? _operation.EffectiveAiTuning.BomberWaveSize : 6),
             OnlineAiRole.EscortFighter => CurrentBudget.MaxEscortFighters > 0 ? CurrentBudget.MaxEscortFighters : 4,
             OnlineAiRole.Recon => CurrentBudget.MaxReconAircraft > 0 ? CurrentBudget.MaxReconAircraft : 2,
             _ => 4,
         };
         int flightSize = requestedFlightSize < 1 ? 1 : (requestedFlightSize > maxAllowedSize ? maxAllowedSize : requestedFlightSize);
 
-        bool useGate = af.HasAirGate && (role == OnlineAiRole.BomberRaid || role == OnlineAiRole.EscortFighter);
+        bool fastOrSwarmProfile = _operation.MissionProfile is OnlineMissionProfile.FastAirCombat or OnlineMissionProfile.BomberSwarmDefense;
+        bool useGate = af.HasAirGate && (
+            role == OnlineAiRole.BomberRaid
+            || role == OnlineAiRole.EscortFighter
+            || (fastOrSwarmProfile && role == OnlineAiRole.CapFighter));
         double cruiseAltM = ResolveCruiseAltitudeM(role, acClass, useGate ? af.GateAltM : 0.0);
         double cruiseSpeedMs = ResolveCruiseSpeedMs(role, acClass);
 
@@ -622,7 +796,7 @@ public sealed class OnlineAiScaler
 
     private static double ResolveCruiseAltitudeM(OnlineAiRole role, OnlineAiAircraftClass cls, double gateAltM)
     {
-        if (gateAltM > 500.0 && role == OnlineAiRole.BomberRaid) return gateAltM;
+        if (gateAltM > 500.0 && (role == OnlineAiRole.BomberRaid || role == OnlineAiRole.CapFighter)) return gateAltM;
         return role switch
         {
             OnlineAiRole.BomberRaid => cls == OnlineAiAircraftClass.HeavyBomber ? 5200.0 : 3800.0,
