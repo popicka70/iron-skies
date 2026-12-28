@@ -2,14 +2,14 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c61hlkerhpnbf"
+uid="uid://bof8qc4occ2me"
 path.bptc="res://.godot/imported/mosquito-fb6_lod0_mosquito_camo_ao-mosquito_camo_orm.png-87307cf5911808263d79235cd488111f.bptc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 generator_parameters={
-"md5": "5db3b714c80ce8eb87ec74a59af5a8d6"
+"md5": "321fb6f95dfbd05c4a5b08270ba67b41"
 }
 
 [deps]

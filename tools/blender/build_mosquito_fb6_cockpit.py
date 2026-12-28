@@ -85,20 +85,22 @@ PILOT_X = -0.238
 # Pilot eye sits centered on the Mk II* reflector sight with no lateral lean; the wider
 # flat armoured windscreen clears the boreline from the port mullion by ~110 mm.
 SIGHT_X = PILOT_X
-PILOT_EYE = (SIGHT_X, 0.905, 0.850)
+PILOT_EYE = (SIGHT_X, 0.905, 0.820)
 NAV_X = 0.258
 FLOOR_Z = -0.264
 PANEL_Y = 1.495
 BLIND_Y = 1.472
 
-# Exact exterior 7-point arched canopy section rings (matched to build_mosquito_fb6.py)
+# Exact exterior 7-point arched canopy section rings (matched to build_mosquito_fb6.py,
+# aligned to PD MAP 336 & CC0 RR299 side profile: windscreen foot s=1.28 / y=+2.12,
+# top bow s=1.70 / y=+1.70, arched crown Z=0.992 / frame 1.005).
 CANOPY_SECTIONS: tuple[tuple[float, list[tuple[float, float]]], ...] = (
-    (1.48, [(-0.495, 0.545), (-0.345, 0.608), (-0.180, 0.608), (0.000, 0.608), (0.180, 0.608), (0.345, 0.608), (0.495, 0.545)]),
-    (1.92, [(-0.545, 0.575), (-0.355, 0.962), (-0.185, 0.962), (0.000, 0.962), (0.185, 0.962), (0.355, 0.962), (0.545, 0.575)]),
-    (2.11, [(-0.552, 0.585), (-0.365, 0.955), (-0.195, 1.002), (0.000, 1.018), (0.195, 1.002), (0.365, 0.955), (0.552, 0.585)]),
-    (2.84, [(-0.555, 0.640), (-0.340, 0.920), (-0.180, 0.968), (0.000, 0.984), (0.180, 0.968), (0.340, 0.920), (0.555, 0.640)]),
-    (3.21, [(-0.508, 0.650), (-0.275, 0.855), (-0.145, 0.896), (0.000, 0.910), (0.145, 0.896), (0.275, 0.855), (0.508, 0.650)]),
-    (3.61, [(-0.255, 0.730), (-0.155, 0.785), (-0.080, 0.812), (0.000, 0.822), (0.080, 0.812), (0.155, 0.785), (0.255, 0.730)]),
+    (1.28, [(-0.455, 0.495), (-0.335, 0.570), (-0.175, 0.570), (0.000, 0.570), (0.175, 0.570), (0.335, 0.570), (0.455, 0.495)]),
+    (1.70, [(-0.535, 0.565), (-0.355, 0.952), (-0.185, 0.952), (0.000, 0.952), (0.185, 0.952), (0.355, 0.952), (0.535, 0.565)]),
+    (2.12, [(-0.550, 0.585), (-0.355, 0.956), (-0.210, 0.986), (0.000, 0.992), (0.210, 0.986), (0.355, 0.956), (0.550, 0.585)]),
+    (2.86, [(-0.555, 0.640), (-0.340, 0.885), (-0.210, 0.908), (0.000, 0.914), (0.210, 0.908), (0.340, 0.885), (0.555, 0.640)]),
+    (3.24, [(-0.508, 0.650), (-0.275, 0.790), (-0.145, 0.816), (0.000, 0.824), (0.145, 0.816), (0.275, 0.790), (0.508, 0.650)]),
+    (3.61, [(-0.255, 0.730), (-0.155, 0.764), (-0.080, 0.778), (0.000, 0.784), (0.080, 0.778), (0.155, 0.764), (0.255, 0.730)]),
 )
 
 
@@ -1213,9 +1215,9 @@ class MosquitoShowcaseCockpit:
 def build_cabin(c: MosquitoShowcaseCockpit, ext: dict) -> None:
     skin_bvh = ext["skin_bvh"]
 
-    # Span Y = -0.18 (rear canopy tail) forward to Y = +2.04 (windscreen foot / nose bulkhead)
+    # Span Y = -0.18 (rear canopy tail) forward to Y = +2.14 (windscreen foot / nose bulkhead)
     # strictly inset inside ExteriorSkin so ZERO gaps leak to sky/ground AND skin_penetration == 0.
-    ys = [-0.18 + i * (2.04 - (-0.18)) / 32 for i in range(33)]
+    ys = [-0.18 + i * (2.14 - (-0.18)) / 34 for i in range(35)]
 
     def tub_half_ring(y: float) -> list[tuple[float, float, float]]:
         lip_x, lip_z = skin_lip_at(y, skin_bvh)
@@ -1252,9 +1254,9 @@ def build_cabin(c: MosquitoShowcaseCockpit, ext: dict) -> None:
     # Main moulded birch-plywood cabin inner lining (RAF Grey-Green BS 283)
     c.skin("Moulded plywood cabin shell", rings, "paint", thickness=0.006, smooth=True)
 
-    # Forward nose/bomb-bay bulkhead sealing Y = +2.02 & aft fuselage tail closure at Y = -0.18
+    # Forward nose/bomb-bay bulkhead sealing Y = +2.12 & aft fuselage tail closure at Y = -0.18
     fwd_ring = rings[-1]
-    c.plate("Forward nose timber bulkhead", [(p[0] * 0.96, p[2] - 0.004) for p in fwd_ring], 2.015, .018, "frame", .003)
+    c.plate("Forward nose timber bulkhead", [(p[0] * 0.96, p[2] - 0.004) for p in fwd_ring], 2.115, .018, "frame", .003)
     aft_tail_ring = rings[0]
     c.plate("Aft tail closure bulkhead", [(p[0] * 0.96, p[2] - 0.004) for p in aft_tail_ring], -0.180, .016, "frame", .003)
 
@@ -1608,9 +1610,10 @@ def build_canopy(c: MosquitoShowcaseCockpit, ext: dict) -> None:
         pts_e = [a.lerp(b, k / 5.0) for k in range(6)]
         c.swept_section("Inner ArmourRebate", pts_e, rebate_prof, lambda _p: pane_n, "frame",
                         split_deg=24.0, flange_mat="flange", flange_edges=(4, 5, 6))
-        for t in (.18, .50, .82):
-            bp = a.lerp(b, t) + pane_n * 0.0095
-            c.disk("Armour rebate bolt", bp, .0024, .0030, "alloy", 6, tuple(pane_n))
+        if i in (1, 2, 3):
+            for t in (.18, .50, .82):
+                bp = a.lerp(b, t) + pane_n * 0.0095
+                c.disk("Armour rebate bolt", bp, .0024, .0030, "alloy", 6, tuple(pane_n))
 
     # Interior manual windscreen wiper arm parked low/starboard on inner ArmourPane face (X = 0.00..0.18, clear of boreline)
     wiper_base = inner_ws[0].lerp(inner_ws[1], 0.50) + (inner_ws[3] - inner_ws[0]).normalized() * 0.010 + pane_n * 0.004
@@ -1711,8 +1714,9 @@ def build_canopy(c: MosquitoShowcaseCockpit, ext: dict) -> None:
                 seal_pts = [tuple(Vector(p) + (ctr - Vector(p)).normalized() * 0.005) for p in seg_pts]
                 c.swept_section(f"{seg_name} seal", seal_pts, seal_prof,
                                 lambda p, cc=ctr: (cc - p).normalized(), "rubber", split_deg=35.0)
-            # Dome retaining screws placed strictly along authored bow segments (never over omitted spans)
-            if j in (1, 3, 4) and len(seg_pts) >= 4:
+            # Dome retaining screws placed strictly along authored bow segments (never over omitted spans
+            # or below the rear dorsal spine shoulder on j==4 SideL/SideR)
+            if (j in (1, 3) or (j == 4 and seg_tag in ("CrownL", "CrownR"))) and len(seg_pts) >= 4:
                 step_s = max(2, len(seg_pts) // 3)
                 for idx in range(1, len(seg_pts) - 1, step_s):
                     p = Vector(seg_pts[idx])
@@ -1777,7 +1781,7 @@ def build_canopy(c: MosquitoShowcaseCockpit, ext: dict) -> None:
               (x - side * .018, yy + .012, z - .014), .0065, "steel", 16)
 
     # 4. Watertight Inner Canopy Sill Fairing Skirts & Windscreen Foot Deck Skirt
-    skirt_ys = [1.92, 1.72, 1.48, 1.29, 1.05, 0.80, 0.56, 0.36, 0.19, 0.00, -0.21]
+    skirt_ys = [2.12, 1.91, 1.70, 1.49, 1.28, 1.05, 0.80, 0.54, 0.36, 0.16, 0.00, -0.21]
     for side in (-1, 1):
         s_top = []
         s_mid = []
@@ -1799,7 +1803,7 @@ def build_canopy(c: MosquitoShowcaseCockpit, ext: dict) -> None:
         c.skin(f"Inner SillSkirt{'R' if side > 0 else 'L'}", rows, "frame", thickness=0.007, smooth=True)
 
         pad_pts = []
-        for sy in (0.38, 0.56, 0.80, 1.05, 1.29, 1.48):
+        for sy in (0.38, 0.54, 0.80, 1.05, 1.28, 1.50, 1.70):
             cx, cz = canopy_sill_at(sy)
             lx, lz = skin_lip_at(sy, skin_bvh)
             pad_pts.append((side * (min(cx, lx) - 0.022), sy, min(cz, lz + 0.028) - 0.012))
@@ -1883,16 +1887,18 @@ def build_panel(c: MosquitoShowcaseCockpit, ext: dict) -> None:
         for sz in (0.425, 0.560):
             c.screw((sx, PANEL_Y - .003, sz), .0038)
 
-    # 1. AP 2019E Far-Port 2x5 Twin-Merlin Engine Instrument Cluster (X = -0.398 & -0.330, r = 0.023)
+    # 1. AP 2019E & USAF 109976 Far-Port 2x5 Twin-Merlin Engine Cluster (X = -0.398 & -0.330, r = 0.023)
+    # Row order top-to-bottom matches A.P. 2019E Fig. 1 (#6 RPM, #5 Boost, #3 OilTemp, #4 OilPress, #2 Coolant)
+    # and USAF DH-98 photo 109976 (RPM -> Boost -> OIL TEMP -> Oil Press -> RAD TEMP above P.8 compass).
     merlin_dials = (
         ("RpmLeft", -0.398, 0.680, 0.023, "needle", "RpmLeft"),
         ("RpmRight", -0.330, 0.680, 0.023, "needle", "RpmRight"),
         ("BoostLeft", -0.398, 0.616, 0.023, "needle", "BoostLeft"),
         ("BoostRight", -0.330, 0.616, 0.023, "needle", "BoostRight"),
-        ("OilPressureL", -0.398, 0.552, 0.023, None, "OilPressureL"),
-        ("OilPressureR", -0.330, 0.552, 0.023, None, "OilPressureR"),
-        ("OilTempLeft", -0.398, 0.488, 0.023, "needle", "OilTempLeft"),
-        ("OilTempRight", -0.330, 0.488, 0.023, "needle", "OilTempRight"),
+        ("OilTempLeft", -0.398, 0.552, 0.023, "needle", "OilTempLeft"),
+        ("OilTempRight", -0.330, 0.552, 0.023, "needle", "OilTempRight"),
+        ("OilPressureL", -0.398, 0.488, 0.023, None, "OilPressureL"),
+        ("OilPressureR", -0.330, 0.488, 0.023, None, "OilPressureR"),
         ("CoolantLeft", -0.398, 0.424, 0.023, "needle", "CoolantLeft"),
         ("CoolantRight", -0.330, 0.424, 0.023, "needle", "CoolantRight"),
     )
@@ -1938,65 +1944,71 @@ def build_panel(c: MosquitoShowcaseCockpit, ext: dict) -> None:
     # Live SlipBall cleanly nestled at lower arc of Artificial Horizon
     c.live.append(c.disk("SlipBall", (-0.132, BLIND_Y - .017, 0.676), .0036, .005, "ink", 18))
 
-    # 3. Lower-Left Magneto & Engine Starter Switch Box (clearly separated under blind panel)
-    c.box("Magneto switch box", (-0.188, PANEL_Y - .014, 0.482), (.134, .026, .100), "black", .005)
-    c.placard_front("Magnetos", -0.188, PANEL_Y - .029, 0.514, 0.114, 0.0275)
-    for mx in (-0.230, -0.202, -0.174, -0.146):
-        c.disk("Magneto switch collar", (mx, PANEL_Y - .028, 0.484), .0065, .006, "brass", 14)
-        c.rod("Magneto toggle lever", (mx, PANEL_Y - .031, 0.484), (mx, PANEL_Y - .044, 0.493), .0024, "alloy", 10)
-    for sx_st in (-0.216, -0.160):
-        c.disk("Starter button guard", (sx_st, PANEL_Y - .028, 0.450), .011, .008, "brass", 18)
-        c.disk("Starter push button", (sx_st, PANEL_Y - .033, 0.450), .0070, .008, "black", 16)
-
-    # 4. Center-Right Systems, Undercarriage/Flap Position Dials, Levers & Oxygen/Triple-Press
+    # 3. AP 2019E Fig. 1 (#35-#38, #29, #32) & USAF 109976 Lower-Centre Systems Directly Below 6-Pack:
+    # Undercarriage/Flap position gauges, Triple Brake Pressure, Oxygen Mk VIIIC, Chassis lamps & Hydraulic levers.
     sys_dials = (
-        ("FlapInd", 0.082, 0.698, 0.027, None, "FlapInd"),
-        ("UndercarriageInd", 0.166, 0.698, 0.027, None, "UndercarriageInd"),
-        ("Oxygen", 0.082, 0.620, 0.027, None, "Oxygen"),
-        ("TriplePress", 0.166, 0.620, 0.027, None, "TriplePress"),
+        ("UndercarriageInd", -0.214, 0.506, 0.024, None, "UndercarriageInd"),
+        ("FlapInd", -0.132, 0.506, 0.024, None, "FlapInd"),
+        ("TriplePress", -0.214, 0.438, 0.024, None, "TriplePress"),
+        ("Oxygen", -0.132, 0.438, 0.024, None, "Oxygen"),
     )
     for name, ix, iz, ir, action, tile_key in sys_dials:
         c.instrument(name, ix, PANEL_Y - .003, iz, ir, action, tile=tile_key, flange_mat="black")
 
-    # Undercarriage Indicator Lamp Box + Live Slotted Flap/Gear Levers (X = +0.246, compact depth so RudderTrim stays unoccluded)
-    c.box("Undercarriage indicator box", (0.246, PANEL_Y - .010, 0.688), (.092, .018, .054), "frame", .004)
-    c.placard_front("Undercarriage", 0.246, PANEL_Y - .021, 0.703, 0.082, 0.082 / 4.08)
+    # Undercarriage Indicator Lamp Box + Live Slotted Flap/Gear Levers directly right of lower 6-pack gauges
+    # (AP 2019E #32 GearLever / #29 FlapLever at X = +0.028, clear of half-spectacle yoke right horn).
+    c.box("Undercarriage indicator box", (0.028, PANEL_Y - .010, 0.514), (.088, .018, .048), "frame", .004)
+    c.placard_front("Undercarriage", 0.028, PANEL_Y - .021, 0.527, 0.080, 0.080 / 4.08)
     for gx, gname, gmat in (
-        (0.220, "GearDownLeft", "green"),
-        (0.246, "GearUp", "red"),
-        (0.272, "GearDownRight", "green"),
+        (0.004, "GearDownLeft", "green"),
+        (0.028, "GearUp", "red"),
+        (0.052, "GearDownRight", "green"),
     ):
-        c.disk("Gear lamp bezel", (gx, PANEL_Y - .020, 0.674), .0085, .005, "steel", 18)
-        c.live.append(c.disk(gname, (gx, PANEL_Y - .023, 0.674), .0060, .006, gmat, 18))
+        c.disk("Gear lamp bezel", (gx, PANEL_Y - .020, 0.502), .0080, .005, "steel", 18)
+        c.live.append(c.disk(gname, (gx, PANEL_Y - .023, 0.502), .0056, .006, gmat, 18))
 
     # Vertical slotted hydraulic Flap & Undercarriage selector gate (live GearLever & FlapLever)
-    c.box("Hydraulic selector gate", (0.246, PANEL_Y - .016, 0.578), (.088, .030, .108), "frame", .004)
-    c.placard_front("Pneumatic", 0.246, PANEL_Y - .032, 0.618, 0.080, 0.020)
+    c.box("Hydraulic selector gate", (0.028, PANEL_Y - .016, 0.436), (.084, .028, .088), "frame", .004)
+    c.placard_front("Pneumatic", 0.028, PANEL_Y - .031, 0.468, 0.076, 0.019)
     for hx, node_name, hcol, hz_end in (
-        (0.230, "GearLever", "red", 0.532),
-        (0.262, "FlapLever", "yellow", 0.588),
+        (0.012, "GearLever", "red", 0.402),
+        (0.044, "FlapLever", "yellow", 0.448),
     ):
-        c.box(f"{node_name} slot", (hx, PANEL_Y - .032, 0.562), (.012, .008, .072), "black", .001)
+        c.box(f"{node_name} slot", (hx, PANEL_Y - .031, 0.424), (.012, .008, .062), "black", .001)
         lever_parts = [
-            c.rod(f"{node_name} stem", (hx, PANEL_Y - .024, 0.562), (hx, PANEL_Y - .088, hz_end), .0048, "steel", 12),
-            c.knob_sculpted(f"{node_name} grip", hx, PANEL_Y - .094, hz_end, .011, .011, .011, hcol),
+            c.rod(f"{node_name} stem", (hx, PANEL_Y - .024, 0.424), (hx, PANEL_Y - .084, hz_end), .0046, "steel", 12),
+            c.knob_sculpted(f"{node_name} grip", hx, PANEL_Y - .090, hz_end, .0105, .0105, .0105, hcol),
         ]
-        c.animated_specs.append((node_name, lever_parts, (hx, PANEL_Y - .024, 0.562), None))
+        c.animated_specs.append((node_name, lever_parts, (hx, PANEL_Y - .024, 0.424), None))
 
-    # Center-Right Lower Armament, Bomb & Propeller Feathering Control Box
-    c.box("Armament control panel", (0.145, PANEL_Y - .016, 0.456), (.228, .030, .106), "black", .006)
-    c.placard_front("Armament", 0.145, PANEL_Y - .033, 0.494, 0.184, 0.032)
-    for row_i, rz in enumerate((0.464, 0.428)):
+    # 4. AP 2019E Fig. 1 (#18, #22, #23, #25) Upper-Starboard Magneto/Starter Switch Box & Feathering Buttons
+    # Mounted directly to starboard of the RAF Blind-Flying 6-Pack (X = +0.175, Z = 0.598..0.692).
+    c.box("Magneto switch box", (0.175, PANEL_Y - .014, 0.692), (.172, .026, .098), "black", .005)
+    c.placard_front("Magnetos", 0.175, PANEL_Y - .029, 0.725, 0.124, 0.030)
+    for mx in (0.124, 0.158, 0.192, 0.226):
+        c.disk("Magneto switch collar", (mx, PANEL_Y - .028, 0.694), .0065, .006, "brass", 14)
+        c.rod("Magneto toggle lever", (mx, PANEL_Y - .031, 0.694), (mx, PANEL_Y - .044, 0.703), .0024, "alloy", 10)
+    for sx_st in (0.144, 0.206):
+        c.disk("Starter button guard", (sx_st, PANEL_Y - .028, 0.660), .011, .008, "brass", 18)
+        c.disk("Starter push button", (sx_st, PANEL_Y - .033, 0.660), .0070, .008, "black", 16)
+
+    # Prominent twin red-guarded Propeller Feathering buttons directly below Magneto/Starter box (AP 2019E #25)
+    c.box("Feathering button box", (0.175, PANEL_Y - .014, 0.598), (.142, .026, .054), "frame", .004)
+    for fx_fe in (0.136, 0.214):
+        c.disk("Feathering button guard", (fx_fe, PANEL_Y - .029, 0.598), .015, .008, "red", 18)
+        c.disk("Feathering button cap", (fx_fe, PANEL_Y - .035, 0.598), .0095, .007, "black", 16)
+
+    # Lower-Starboard Armament, Bomb & Gun Selector Control Box (AP 2019E #30/#31)
+    c.box("Armament control panel", (0.195, PANEL_Y - .016, 0.460), (.204, .030, .104), "black", .006)
+    c.placard_front("Armament", 0.195, PANEL_Y - .033, 0.496, 0.176, 0.030)
+    for row_i, rz in enumerate((0.466, 0.430)):
         for col_i in range(4):
-            sx_a = 0.068 + col_i * 0.038
+            sx_a = 0.126 + col_i * 0.044
             c.disk("Armament switch nut", (sx_a, PANEL_Y - .032, rz), .0060, .005, "steel", 14)
             c.rod("Armament switch dolly", (sx_a, PANEL_Y - .034, rz),
                   (sx_a, PANEL_Y - .047, rz + (0.008 if (row_i == 0 and col_i < 2) else -0.006)), .0022, "alloy", 10)
             if row_i == 0 and col_i == 0:
                 c.box("Master arm safety cover", (sx_a, PANEL_Y - .040, rz + .004), (.015, .015, .020), "red", .002)
-    for rz in (0.464, 0.426):
-        c.disk("Feathering button guard", (0.228, PANEL_Y - .033, rz), .013, .007, "red", 18)
-        c.disk("Feathering button cap", (0.228, PANEL_Y - .038, rz), .008, .006, "black", 16)
 
     # 5. Upper-Right AP 2019E YawTrim Arc + Live RudderTrimWheel & RollTrim Handwheel
     c.instrument("YawTrim", 0.376, PANEL_Y - .003, 0.700, 0.028, "needle", flange_mat="black")
@@ -2029,34 +2041,35 @@ def build_panel(c: MosquitoShowcaseCockpit, ext: dict) -> None:
         nm, parts, piv, ax = c.animated_specs[idx_a]
         c.animated_specs[idx_a] = (nm, parts, tuple(tilt_mat @ Vector(piv)), ax)
 
-    # 6. Compact Mk II* Reflector Gunsight — centred at (SIGHT_X, 1.476, 0.850): 0.00 mm offset, zero pad!
+    # 6. Compact Mk II* Reflector Gunsight — centred at (SIGHT_X, 1.506, 0.820): 0.00 mm offset,
+    # perched cleanly above Airspeed bezel on the upper coaming deck!
     sx = SIGHT_X
-    sy = 1.476
-    sz = 0.850
-    c.box("Mk II sight base plate", (sx, 1.540, 0.752), (.084, .092, .012), "frame", .004)
+    sy = 1.506
+    sz = 0.820
+    c.box("Mk II sight base plate", (sx, 1.560, 0.752), (.084, .086, .012), "frame", .004)
     for bx in (sx - 0.032, sx + 0.032):
-        for by in (1.504, 1.576):
+        for by in (1.526, 1.594):
             c.disk("Sight base bolt", (bx, by, 0.760), .0035, .004, "alloy", 6, (0, 0, 1))
     for side in (-1, 1):
         c.tube("Mk II sight pedestal arm", [
-            (sx + side * 0.024, 1.552, 0.756),
-            (sx + side * 0.022, 1.518, 0.764),
-            (sx + side * 0.018, sy, 0.770),
-        ], .0072, "frame", 3)
-    # Compact cylindrical optical barrel (Z = 0.766..0.810, lens top 0.814 -> cleanly clears -2 deg aim!)
-    c.disk("Mk II optical barrel", (sx, sy, 0.788), .026, .044, "black", 26, (0, 0, 1))
-    c.disk("Mk II wingspan ring", (sx - 0.028, sy, 0.788), .0090, .009, "brass", 16, (1, 0, 0))
-    c.disk("Mk II range drum", (sx + 0.028, sy, 0.788), .0090, .009, "steel", 16, (1, 0, 0))
+            (sx + side * 0.024, 1.568, 0.756),
+            (sx + side * 0.022, 1.538, 0.760),
+            (sx + side * 0.018, sy, 0.765),
+        ], .0068, "frame", 3)
+    # Compact cylindrical optical barrel (Z = 0.763..0.789, clear above Airspeed bezel & below -2 deg aim!)
+    c.disk("Mk II optical barrel", (sx, sy, 0.776), .024, .026, "black", 26, (0, 0, 1))
+    c.disk("Mk II wingspan ring", (sx - 0.026, sy, 0.776), .0080, .008, "brass", 16, (1, 0, 0))
+    c.disk("Mk II range drum", (sx + 0.026, sy, 0.776), .0080, .008, "steel", 16, (1, 0, 0))
     coil_pts = [
-        (sx + 0.026 + 0.010 * math.cos(k * math.tau / 12), sy + 0.016 + k * 0.0045,
-         0.774 - k * 0.0018 + 0.005 * math.sin(k * math.tau / 12))
+        (sx + 0.024 + 0.009 * math.cos(k * math.tau / 12), sy + 0.014 + k * 0.0038,
+         0.768 - k * 0.0012 + 0.004 * math.sin(k * math.tau / 12))
         for k in range(12)
     ]
     c.tube("Mk II power cable", coil_pts, .0022, "rubber", 3)
-    c.disk("Collimator bezel", (sx, sy, 0.811), .024, .006, "steel", 26, (0, 0, 1))
-    c.disk("Collimator lens", (sx, sy, 0.814), .020, .003, "blue", 22, (0, 0, 1))
+    c.disk("Collimator bezel", (sx, sy, 0.789), .022, .005, "steel", 26, (0, 0, 1))
+    c.disk("Collimator lens", (sx, sy, 0.792), .019, .003, "blue", 22, (0, 0, 1))
 
-    # Crisp ReflectorPane centred at (SIGHT_X, 1.488, 0.850)
+    # Crisp ReflectorPane centred at (SIGHT_X, 1.506, 0.820)
     rw = 0.038
     reflector = [
         (sx - rw, sy - 0.025, sz - 0.036),
@@ -2317,7 +2330,7 @@ def build_stations(c: MosquitoShowcaseCockpit, ext: dict) -> None:
 def build_shadow_proxy(c: MosquitoShowcaseCockpit, ext: dict) -> None:
     skin_bvh = ext["skin_bvh"]
     rings = []
-    for yf in (0.34, 0.76, 1.18, 1.60, 2.00):
+    for yf in (0.34, 0.76, 1.18, 1.60, 2.12):
         _, lz = skin_lip_at(yf, skin_bvh)
         ox_hi = fuselage_outer_x(yf, min(0.48, lz - 0.02), skin_bvh) - 0.020
         ox_lo = fuselage_outer_x(yf, FLOOR_Z + 0.05, skin_bvh) - 0.020

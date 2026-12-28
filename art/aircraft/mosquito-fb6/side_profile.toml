@@ -1,0 +1,206 @@
+# Side outline of the de Havilland Mosquito FB Mk VI in the frame of the model (y forward, z up, metres).
+# Checked by tools/check_side_profile.py (spec 0140).
+#
+# Sources (measured only; reference-photos/ is never committed, and no CC BY-SA drawing is used):
+#   M   UK Ministry of Aircraft Production Recognition Sheet No. 336, Issue 1 (November 1944;
+#       docs/art/reference/mosquito-fb6/mosquito-fb6-map-336.png; public domain — expired UK Crown
+#       copyright): Mosquito VI 3-view (span 54 ft 2 in = 16.51 m, length 40 ft 6 in = 12.344 m;
+#       side 95.91 px/m, front 95.88 px/m, plan 97.64 x 100.45 px/m).
+#   R   Wikimedia Commons "File:De Havilland Mosquito.svg" (CC0 1.0 side profile of RR299,
+#       101.18 px/m), agreeing with published de Havilland factory fuselage depth (65.5 in = 1.664 m)
+#       and cross-checked against public-domain Omaka FB Mk VI close-up and IWM CH 12416 (487 Sqn MM417).
+#   H   de Havilland Mosquito FB Mk VI maintenance manual & gear_reference.toml (span 16.51 m,
+#       length 12.344 m, max fuselage depth 65.5 in = 1.664 m, max fuselage width 53 in = 1.346 m,
+#       3.81 m de Havilland propellers, 4.98 m main track, 1.03-1.05 x 0.38 m main tyres,
+#       0.43 x 0.19 m tail tyre).
+#
+# Frame: nose tip at y = +3.508 m, tail cone tip at y = -8.823 m (length 12.331 m),
+# Merlin 25 thrust axis at z = -0.120 m, fin tip at z = +2.653 m.
+
+tolerance_m = 0.03
+
+# Upper outline: solid fighter-bomber nose, flat armoured windscreen, arched canopy, wooden spine, tall fin. [y, z]
+top = [
+  [3.30, 0.180], [3.00, 0.330], [2.60, 0.455], [2.25, 0.550],
+  # Flat armoured windscreen & arched framed canopy (M & R both place windscreen slope at y=+1.91 at z=0.78)
+  [2.00, 0.680, 0.04], [1.80, 0.865, 0.04], [1.55, 0.970], [1.25, 0.995],
+  [0.90, 0.965], [0.50, 0.900], [0.15, 0.830], [-0.20, 0.790],
+  # Smooth one-piece wooden monocoque dorsal spine tapering to tall rounded fin (R & M; 65.5 in = 1.664 m depth)
+  [-0.60, 0.785], [-1.20, 0.775], [-1.80, 0.760], [-2.50, 0.735],
+  [-3.50, 0.695], [-4.50, 0.650], [-5.50, 0.605], [-6.10, 0.585],
+  # Tall de Havilland vertical fin & rudder crown (steep leading/trailing edges checked via [[edge]])
+  [-7.00, 2.365, 0.04], [-7.25, 2.605], [-7.42, 2.655], [-7.60, 2.555],
+  # Sleek rear tail cone behind rudder post
+  [-8.20, 0.480], [-8.55, 0.410],
+]
+
+# Lower outline: solid fighter nose, ventral Hispano trough, Merlin 25 nacelles, rear monocoque belly. [y, z]
+bottom = [
+  [3.30, -0.390], [3.00, -0.525], [2.60, -0.650], [2.20, -0.735],
+  # Merlin 25 underslung nacelles & ventral belly (M & R)
+  [1.70, -0.915], [1.20, -0.935], [0.60, -0.880], [0.00, -0.890],
+  [-0.60, -0.890], [-1.10, -0.905], [-1.70, -0.805], [-2.20, -0.755],
+  # Rear fuselage belly rising smoothly to retractable tailwheel bay & tail cone (M & R)
+  [-3.00, -0.665], [-4.00, -0.550], [-5.00, -0.430], [-6.00, -0.295],
+  [-6.80, -0.180], [-7.40, -0.085], [-8.20, 0.035], [-8.60, 0.150],
+]
+
+# Steep edges and structural stations.
+[[edge]]
+name = "solid nose tip"
+node = ["ExteriorSkin"]
+edge = "front"
+z = -0.10
+y = 3.508
+tolerance_m = 0.02
+
+[[edge]]
+name = "windscreen slope"
+node = ["FlatWindscreen", "CanopyFixedFrame"]
+edge = "front"
+z = 0.78
+y = 1.910
+tolerance_m = 0.035
+
+[[edge]]
+name = "fin leading edge, mid"
+node = ["ExteriorSkin"]
+edge = "front"
+z = 1.20
+y = -6.430
+tolerance_m = 0.035
+
+[[edge]]
+name = "fin leading edge, high"
+node = ["ExteriorSkin"]
+edge = "front"
+z = 2.00
+y = -6.765
+tolerance_m = 0.035
+
+[[edge]]
+name = "rudder trailing edge, mid"
+node = ["RudderSurface"]
+edge = "rear"
+z = 1.20
+y = -7.925
+tolerance_m = 0.03
+
+[[edge]]
+name = "rudder trailing edge, high"
+node = ["RudderSurface"]
+edge = "rear"
+z = 2.00
+y = -7.840
+tolerance_m = 0.03
+
+[[edge]]
+name = "tail cone tip"
+node = ["ExteriorSkin"]
+edge = "rear"
+z = 0.28
+y = -8.823
+tolerance_m = 0.02
+
+# Part levels.
+[[level]]
+name = "tailplane"
+node = ["ElevatorSurfL", "ElevatorSurfR"]
+window = [-8.55, -7.55]
+side = "middle"
+z = 0.292
+
+[[level]]
+name = "canopy hood crown"
+node = ["CanopyHoodGlass", "CanopyHoodFrame"]
+window = [0.60, 1.60]
+side = "high"
+z = 1.000
+tolerance_m = 0.03
+
+[[level]]
+name = "fin tip"
+node = ["RudderSurface", "ExteriorSkin"]
+window = [-7.80, -7.00]
+side = "high"
+z = 2.655
+tolerance_m = 0.03
+
+[[level]]
+name = "nacelle lowest skin"
+node = ["ExteriorSkin"]
+window = [-1.50, 1.60]
+side = "low"
+z = -0.940
+
+[[level]]
+name = "rear fuselage spine at y=-4"
+node = ["ExteriorSkin"]
+window = [-4.05, -3.95]
+side = "high"
+z = 0.670
+
+# Half widths from factory dimensions & MAP 336 planform (H: span 16.51 m, fuselage max width 53 in = 1.346 m).
+[[width]]
+name = "wingtip half-span"
+node = ["ExteriorSkin", "AileronSurfL", "AileronSurfR"]
+y = -0.35
+x = 7.345
+tolerance_m = 0.04
+
+[[width]]
+name = "fuselage, rear at y=-3"
+node = ["ExteriorSkin"]
+y = -3.00
+x = 0.665
+tolerance_m = 0.03
+
+[[width]]
+name = "fuselage, rear at y=-5"
+node = ["ExteriorSkin"]
+y = -5.00
+x = 0.505
+tolerance_m = 0.03
+
+[[width]]
+name = "tailplane half-span"
+node = ["ExteriorSkin", "ElevatorSurfL", "ElevatorSurfR"]
+y = -7.75
+x = 3.100
+tolerance_m = 0.03
+
+[[width]]
+name = "canopy half-width"
+node = ["CanopyHoodGlass"]
+y = 1.00
+x = 0.555
+tolerance_m = 0.025
+
+# Parts standing out of the fuselage silhouette (H & gear_reference.toml).
+[[part]]
+name = "main wheel (1.04 x 0.38 m)"
+node = ["GearWheelR_tyre"]
+at_y = { middle = 1.070 }
+at_z = { low = -2.417, high = -1.381 }
+tolerance_m = 0.025
+
+[[part]]
+name = "tail wheel (0.43 x 0.19 m)"
+node = ["GearWheelTail_tyre"]
+at_y = { middle = -7.730 }
+at_z = { low = -1.030, high = -0.600 }
+tolerance_m = 0.025
+
+[[part]]
+name = "Merlin 25 spinner"
+node = ["SpinnerR"]
+at_y = { front = 3.115 }
+at_z = { middle = -0.120 }
+tolerance_m = 0.025
+
+[[part]]
+name = "de Havilland 3.81 m propeller"
+node = ["PropellerTipsR", "PropellerBladesR"]
+at_y = { middle = 2.830 }
+at_z = { high = 1.785 }
+tolerance_m = 0.03

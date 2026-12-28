@@ -33,8 +33,8 @@ intrusion_box = { min_m = [-0.40, 0.42, 0.56], max_m = [0.40, 1.82, 0.96] }
 penetration_exceptions = { "CabinShadow*" = "Shadow-only proxy; not a physical cockpit part." }
 
 [pilot]
-eye_m = [-0.238, 0.905, 0.850]
-windscreen_bow_z_m = 0.975
+eye_m = [-0.238, 0.905, 0.820]
+windscreen_bow_z_m = 0.952
 reflector_objects = ["ReflectorPane"]
 frame_materials = ["*GreenFrame*"]
 panel_materials = ["*Crackle*"]
@@ -48,3 +48,74 @@ gate = true
 bars = ["Inner *"]
 not_a_support = ["*seal*"]
 exclude = ["Inner SillPad*", "Inner SillSkirt*", "Inner WindscreenDeckSkirt*", "Inner RearTailSkirt*"]
+
+# Measured cockpit stations of the real de Havilland Mosquito FB Mk VI in the frame of the model
+# (x right, y forward, z up, metres; spec 0139).
+# Sources (measured only; reference-photos/ is never committed):
+#   AP    UK Air Ministry Pilot's Notes A.P. 2019E (Mosquito F Mk II, NF Mk II & FB Mk VI,
+#         public domain — expired UK Crown copyright), Fig. 1 centre instrument panel (p. 27,
+#         calibrated at 703 px/m on standard 3.25 in RAF Blind-Flying 6-Pack dials) and Figs. 2-3
+#         port/starboard cockpit sides (p. 28).
+#   USAF  Public-domain USAF photograph 109976 of de Havilland DH-98 Mosquito cockpit
+#         (DeHavilland_DH-98_cockpit_USAF.jpg), confirming far-port Twin-Merlin bank order
+#         (RPM -> Boost -> Oil Temp -> Oil Press -> Rad Temp above Type P.8 compass), lower-centre
+#         Flap/Oxygen Mk VIIIC/Triple-Press/Hydraulic levers beneath the 6-Pack, and Aileron trim.
+#   M336  UK Ministry of Aircraft Production Sheet No. 336 (Nov 1944, public domain) & CC0 RR299
+#         side profile (windscreen foot y=+2.12, bow y=+1.70 / z=0.952, hood crown z=0.992..1.005).
+[layout]
+item = [
+  { name = "pilot's eye", eye = true, x_mid = [-0.238, 0.030], y_mid = [0.905, 0.050], z_mid = [0.820, 0.030], source = "M336, AP" },
+  # Far-port 2x5 Twin-Merlin engine bank (AP #6 RPM, #5 Boost, #3 OilTemp, #4 OilPress, #2 Coolant)
+  { name = "RpmLeft dial", objects = ["RpmLeft dial"], x_mid = [-0.398, 0.020], y_mid = [1.498, 0.025], z_mid = [0.680, 0.020], source = "AP #6, USAF" },
+  { name = "RpmRight dial", objects = ["RpmRight dial"], x_mid = [-0.330, 0.020], y_mid = [1.498, 0.025], z_mid = [0.680, 0.020], source = "AP #6, USAF" },
+  { name = "BoostLeft dial", objects = ["BoostLeft dial"], x_mid = [-0.398, 0.020], y_mid = [1.492, 0.025], z_mid = [0.617, 0.020], source = "AP #5, USAF" },
+  { name = "BoostRight dial", objects = ["BoostRight dial"], x_mid = [-0.330, 0.020], y_mid = [1.492, 0.025], z_mid = [0.617, 0.020], source = "AP #5, USAF" },
+  { name = "OilTempLeft dial", objects = ["OilTempLeft dial"], x_mid = [-0.398, 0.020], y_mid = [1.485, 0.025], z_mid = [0.553, 0.020], source = "AP #3, USAF" },
+  { name = "OilTempRight dial", objects = ["OilTempRight dial"], x_mid = [-0.330, 0.020], y_mid = [1.485, 0.025], z_mid = [0.553, 0.020], source = "AP #3, USAF" },
+  { name = "OilPressureL dial", objects = ["OilPressureL dial"], x_mid = [-0.398, 0.020], y_mid = [1.478, 0.025], z_mid = [0.489, 0.020], source = "AP #4, USAF" },
+  { name = "OilPressureR dial", objects = ["OilPressureR dial"], x_mid = [-0.330, 0.020], y_mid = [1.478, 0.025], z_mid = [0.489, 0.020], source = "AP #4, USAF" },
+  { name = "CoolantLeft dial", objects = ["CoolantLeft dial"], x_mid = [-0.398, 0.020], y_mid = [1.472, 0.025], z_mid = [0.426, 0.020], source = "AP #2, USAF" },
+  { name = "CoolantRight dial", objects = ["CoolantRight dial"], x_mid = [-0.330, 0.020], y_mid = [1.472, 0.025], z_mid = [0.426, 0.020], source = "AP #2, USAF" },
+  { name = "P8 compass", objects = ["P8 compass housing"], x_mid = [-0.323, 0.030], y_mid = [1.423, 0.045], z_mid = [0.309, 0.035], source = "AP #1, USAF" },
+  # Standard RAF shock-mounted Blind-Flying 6-Pack (ahead of port pilot station)
+  { name = "Airspeed dial", objects = ["Airspeed dial"], x_mid = [-0.228, 0.018], y_mid = [1.478, 0.025], z_mid = [0.708, 0.018], source = "AP Fig. 1" },
+  { name = "Horizon dial", objects = ["Horizon dial"], x_mid = [-0.132, 0.018], y_mid = [1.479, 0.025], z_mid = [0.710, 0.018], source = "AP Fig. 1" },
+  { name = "Climb dial", objects = ["Climb dial"], x_mid = [-0.036, 0.018], y_mid = [1.478, 0.025], z_mid = [0.708, 0.018], source = "AP Fig. 1" },
+  { name = "Altitude dial", objects = ["Altitude dial"], x_mid = [-0.228, 0.018], y_mid = [1.468, 0.025], z_mid = [0.609, 0.018], source = "AP Fig. 1" },
+  { name = "Direction dial", objects = ["Direction dial"], x_mid = [-0.132, 0.018], y_mid = [1.468, 0.025], z_mid = [0.609, 0.018], source = "AP Fig. 1" },
+  { name = "TurnSlip dial", objects = ["TurnSlip dial"], x_mid = [-0.036, 0.018], y_mid = [1.468, 0.025], z_mid = [0.609, 0.018], source = "AP Fig. 1" },
+  # Lower-centre undercarriage, flap, triple brake pressure, oxygen & hydraulic levers (directly under 6-Pack)
+  { name = "UndercarriageInd dial", objects = ["UndercarriageInd dial"], x_mid = [-0.214, 0.022], y_mid = [1.480, 0.025], z_mid = [0.507, 0.022], source = "AP #38" },
+  { name = "FlapInd dial", objects = ["FlapInd dial"], x_mid = [-0.132, 0.022], y_mid = [1.480, 0.025], z_mid = [0.507, 0.022], source = "AP #37, USAF" },
+  { name = "TriplePress dial", objects = ["TriplePress dial"], x_mid = [-0.214, 0.022], y_mid = [1.473, 0.025], z_mid = [0.440, 0.022], source = "AP #36, USAF" },
+  { name = "Oxygen dial", objects = ["Oxygen dial"], x_mid = [-0.132, 0.022], y_mid = [1.473, 0.025], z_mid = [0.440, 0.022], source = "AP #35, USAF" },
+  { name = "undercarriage indicator box", objects = ["Undercarriage indicator box"], x_mid = [0.028, 0.025], y_mid = [1.478, 0.025], z_mid = [0.515, 0.025], source = "AP #32, USAF" },
+  { name = "hydraulic selector gate", objects = ["Hydraulic selector gate"], x_mid = [0.028, 0.025], y_mid = [1.464, 0.025], z_mid = [0.438, 0.025], source = "AP #29/#32, USAF" },
+  # Starboard upper magneto/starter switches, propeller feathering buttons & lower armament panel
+  { name = "magneto & starter switch box", objects = ["Magneto switch box"], x_mid = [0.175, 0.030], y_mid = [1.493, 0.025], z_mid = [0.693, 0.025], source = "AP #18/#22/#23" },
+  { name = "propeller feathering buttons", objects = ["Feathering button box"], x_mid = [0.175, 0.030], y_mid = [1.483, 0.025], z_mid = [0.599, 0.025], source = "AP #25" },
+  { name = "armament control panel", objects = ["Armament control panel"], x_mid = [0.195, 0.030], y_mid = [1.467, 0.025], z_mid = [0.462, 0.025], source = "AP #30/#31" },
+  # Instrument boards, Mk II* reflector sight, armoured windscreen & sills
+  { name = "main instrument board", objects = ["Main instrument board face"], x_size = [0.972, 0.035], y_mid = [1.495, 0.025], z_max = [0.779, 0.020], z_min = [0.393, 0.025], source = "AP Fig. 1" },
+  { name = "RAF blind-flying sub-panel", objects = ["RAF blind-flying sub-panel"], x_size = [0.308, 0.025], y_mid = [1.480, 0.025], z_max = [0.767, 0.020], z_min = [0.555, 0.020], source = "AP Fig. 1" },
+  { name = "Mk II sight barrel", objects = ["Mk II optical barrel"], x_mid = [-0.238, 0.025], y_mid = [1.506, 0.035], z_mid = [0.776, 0.025], source = "AP #16" },
+  { name = "reflector glass", objects = ["ReflectorPane"], x_mid = [-0.238, 0.020], x_size = [0.076, 0.015], y_mid = [1.506, 0.030], z_mid = [0.820, 0.015], source = "AP #16, M336" },
+  { name = "armoured windscreen", objects = ["ArmourPane"], x_size = [0.693, 0.030], y_min = [1.689, 0.025], y_max = [2.102, 0.025], z_min = [0.572, 0.025], z_max = [0.945, 0.025], source = "M336" },
+  { name = "windscreen header bow", objects = ["Inner WindscreenCrown*"], y_mid = [1.700, 0.025], z_max = [0.949, 0.025], source = "M336" },
+  { name = "canopy hood sills", objects = ["Inner HoodSill*"], x_size = [1.111, 0.040], z_min = [0.568, 0.025], source = "M336, AP" },
+  # Flight controls, floor, nose bulkhead, staggered crew seats, armour & side stations
+  { name = "half-spectacle yoke", objects = ["Mosquito half-spectacle yoke"], x_mid = [-0.238, 0.030], y_mid = [1.182, 0.060], z_max = [0.671, 0.045], source = "USAF, AP" },
+  { name = "control column gimbal", objects = ["Control column floor gimbal"], x_mid = [-0.238, 0.030], y_mid = [1.240, 0.050], z_mid = [-0.219, 0.040], source = "AP" },
+  { name = "rudder pedals", objects = ["RAF cast rudder pedal*"], x_mid = [-0.238, 0.030], x_size = [0.336, 0.045], y_mid = [1.613, 0.070], z_mid = [-0.097, 0.045], source = "AP, USAF" },
+  { name = "cockpit plywood floor", objects = ["Cockpit plywood floorboard"], z_min = [-0.278, 0.045], source = "M336, AP" },
+  { name = "forward nose bulkhead", objects = ["Forward nose timber bulkhead"], y_mid = [2.124, 0.070], source = "M336" },
+  { name = "pilot seat pan", objects = ["Pilot seat pan"], x_mid = [-0.238, 0.030], y_mid = [0.775, 0.060], z_min = [-0.150, 0.045], source = "AP Fig. 2" },
+  { name = "pilot backrest", objects = ["Pilot backrest shell"], x_mid = [-0.238, 0.030], y_mid = [0.623, 0.060], z_mid = [0.199, 0.045], source = "AP Fig. 2" },
+  { name = "pilot back armour", objects = ["Pilot back armour plate"], x_mid = [-0.238, 0.030], y_max = [0.376, 0.045], z_max = [0.760, 0.030], source = "M336, AP" },
+  { name = "pilot headrest cushion", objects = ["Pilot headrest cushion"], x_mid = [-0.238, 0.030], y_max = [0.429, 0.045], z_mid = [0.735, 0.035], source = "AP Fig. 2" },
+  { name = "navigator staggered seat", objects = ["Navigator seat pan"], x_mid = [0.258, 0.035], y_mid = [0.675, 0.060], z_min = [-0.150, 0.045], source = "AP Fig. 3" },
+  { name = "Merlin 25 throttle quadrant", objects = ["Merlin 25 quadrant housing"], x_mid = [-0.436, 0.035], y_mid = [1.215, 0.060], z_mid = [0.402, 0.035], source = "AP Fig. 2" },
+  { name = "starboard fuel/electrical sub-panel", objects = ["Starboard fuel electrical panel"], x_mid = [0.390, 0.035], y_mid = [1.260, 0.060], z_mid = [0.425, 0.035], source = "AP Fig. 3" },
+  { name = "starboard R.1155 wireless console", objects = ["R.1155 control face"], x_mid = [0.386, 0.035], y_mid = [0.885, 0.060], z_mid = [0.402, 0.035], source = "AP Fig. 3" },
+  { name = "aft T.1154/R.1155 radio shelf", objects = ["T.1154 / R.1155 mounting shelf"], x_mid = [0.225, 0.040], y_mid = [0.468, 0.060], z_mid = [0.405, 0.035], source = "AP Fig. 3" },
+]
