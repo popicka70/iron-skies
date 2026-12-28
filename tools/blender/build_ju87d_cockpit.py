@@ -1042,8 +1042,8 @@ def build_panel(c: Ju87ShowcaseCockpit, ext: dict) -> None:
 
     # Main RLM 66 Instrument Panel (Hauptgeraetetafel, Y = PANEL_Y = 0.258, open arch at bottom center for Bodenfenster!)
     panel_outline = [
-        (-0.340, 0.460), (-0.155, 0.460), (-0.130, 0.480), (0.130, 0.480),
-        (0.155, 0.460), (0.340, 0.460), (0.340, 0.640), (0.240, 0.735),
+        (-0.340, 0.450), (-0.155, 0.450), (-0.130, 0.480), (0.130, 0.480),
+        (0.155, 0.450), (0.340, 0.450), (0.340, 0.640), (0.240, 0.735),
         (0.000, 0.768), (-0.240, 0.735), (-0.340, 0.640),
     ]
     c.plate("Hauptgeraetetafel backing", panel_outline, PANEL_Y, 0.016, "paint", 0.004)
@@ -1052,63 +1052,65 @@ def build_panel(c: Ju87ShowcaseCockpit, ext: dict) -> None:
     if pface.data.polygons[0].normal.y > 0:
         pface.data.flip_normals()
 
-    # Shock-mounted Blindflugtafel sub-panel (left-center flight cluster)
+    # Shock-mounted Blindflugtafel sub-panel (upper flight cluster centered on 100 mm Wendehorizont per L.Dv. T.2087/D-5/Bo Abb. 1)
     blind_outline = [
-        (-0.270, 0.485), (0.085, 0.485), (0.085, 0.725), (-0.040, 0.748), (-0.220, 0.715), (-0.270, 0.630),
+        (-0.248, 0.610), (0.242, 0.610), (0.242, 0.696), (0.195, 0.722),
+        (0.000, 0.750), (-0.195, 0.722), (-0.248, 0.696),
     ]
     c.plate("Blindflugtafel backing", blind_outline, BLIND_Y + 0.006, 0.010, "frame", 0.003)
     bface = c.mesh("Blindflugtafel face", [(x, BLIND_Y, z) for x, z in blind_outline],
                    [tuple(range(len(blind_outline)))], "blind")
     if bface.data.polygons[0].normal.y > 0:
         bface.data.flip_normals()
-    for sx, sz in ((-0.250, 0.505), (-0.240, 0.640), (0.065, 0.705), (0.065, 0.505)):
+    for sx, sz in ((-0.238, 0.618), (-0.238, 0.690), (0.232, 0.690), (0.232, 0.618)):
         c.disk("Shock mount grommet", (sx, BLIND_Y - 0.002, sz), 0.006, 0.008, "rubber", 12)
 
-    # Warning placard on upper starboard engine-panel brow (clear of Revi C/12D pedestal & bezels)
-    c.placard_front("Warning", 0.165, PANEL_Y - 0.005, 0.716, 0.114, 0.114 / 5.2)
+    # Warning placard centered cleanly below the 4-gauge engine row above the Bodenfenster arch
+    c.placard_front("Warning", 0.000, PANEL_Y - 0.005, 0.506, 0.110, 0.110 / 5.2)
 
-    # Flight instruments on shock-mounted Blindflugtafel (exact FighterCockpit.cs node names!)
-    build_recessed_bezel(c, "Horizon", -0.055, BLIND_Y, 0.665, 0.042, "horizon", "Horizon", "frame")
-    build_recessed_bezel(c, "Airspeed", -0.155, BLIND_Y, 0.655, 0.036, "needle", "Airspeed", "frame")
-    build_recessed_bezel(c, "Direction", 0.032, BLIND_Y, 0.655, 0.036, "card", "Direction", "frame")
-    build_recessed_bezel(c, "Altitude", -0.155, BLIND_Y, 0.560, 0.036, None, "Altitude", "frame")
-    c.face("Altimeter thousands inset", (-0.155, BLIND_Y - 0.009, 0.546), 0.011, "AltitudeThousands")
-    c.needle("NeedleAltitudeThousands", (-0.155, BLIND_Y - 0.0125, 0.546), 0.010, 0.0008)
-    c.needle("NeedleAltitude", (-0.155, BLIND_Y - 0.0145, 0.560), 0.030, 0.0015)
+    # Upper flight instruments on shock-mounted Blindflugtafel (L.Dv. T.2087/D-5/Bo Abb. 1 & 1b; exact FighterCockpit.cs nodes)
+    build_recessed_bezel(c, "Horizon", 0.000, BLIND_Y, 0.670, 0.042, "horizon", "Horizon", "frame")
+    build_recessed_bezel(c, "Altitude", -0.105, BLIND_Y, 0.665, 0.036, None, "Altitude", "frame")
+    c.face("Altimeter thousands inset", (-0.105, BLIND_Y - 0.009, 0.651), 0.011, "AltitudeThousands")
+    c.needle("NeedleAltitudeThousands", (-0.105, BLIND_Y - 0.0125, 0.651), 0.010, 0.0008)
+    c.needle("NeedleAltitude", (-0.105, BLIND_Y - 0.0145, 0.665), 0.030, 0.0015)
+    build_recessed_bezel(c, "Airspeed", -0.195, BLIND_Y, 0.655, 0.034, "needle", "Airspeed", "frame")
+    build_recessed_bezel(c, "Direction", 0.100, BLIND_Y, 0.665, 0.036, "card", "Direction", "frame")
+    build_recessed_bezel(c, "Climb", 0.188, BLIND_Y, 0.655, 0.034, "needle", "Climb", "frame")
 
-    build_recessed_bezel(c, "TurnSlip", -0.055, BLIND_Y, 0.560, 0.036, None, "TurnSlip", "frame")
-    c.needle("NeedleTurn", (-0.055, BLIND_Y - 0.0145, 0.560), 0.026, 0.0014)
-    c.live.append(c.disk("SlipBall", (-0.055, BLIND_Y - 0.016, 0.544), 0.0040, 0.005, "ink", 16))
+    # Port lower flight auxiliaries (TurnSlip, Clock, Compass, ElAlt) on main panel (Abb. 1)
+    build_recessed_bezel(c, "TurnSlip", -0.268, PANEL_Y - 0.002, 0.568, 0.030, None, "TurnSlip", "frame")
+    c.needle("NeedleTurn", (-0.268, PANEL_Y - 0.0165, 0.568), 0.022, 0.0014)
+    c.live.append(c.disk("SlipBall", (-0.268, PANEL_Y - 0.018, 0.554), 0.0038, 0.005, "ink", 16))
+    build_recessed_bezel(c, "Clock", -0.280, PANEL_Y - 0.002, 0.635, 0.022, None, "Clock", "frame")
+    build_recessed_bezel(c, "Compass", -0.210, PANEL_Y - 0.002, 0.488, 0.024, None, "Compass", "frame")
+    build_recessed_bezel(c, "ElAlt", -0.278, PANEL_Y - 0.002, 0.488, 0.024, None, "ElAlt", "frame")
 
-    build_recessed_bezel(c, "Climb", 0.032, BLIND_Y, 0.560, 0.036, "needle", "Climb", "frame")
-    build_recessed_bezel(c, "ElAlt", -0.238, BLIND_Y, 0.560, 0.028, None, "ElAlt", "frame")
-    build_recessed_bezel(c, "Clock", -0.238, BLIND_Y, 0.640, 0.024, None, "Clock", "frame")
-
-    # Starboard Jumo 211J Engine Group on main panel (color-coded Luftwaffe bezels!)
+    # Lower 4-gauge horizontal 60 mm Jumo 211J engine row + starboard Rpm & Boost (L.Dv. T.2087/D-5/Bo Abb. 1)
     for name, ix, iz, ir, action, tile_k in (
-        ("Rpm", 0.145, 0.655, 0.034, "needle", "Rpm"),
-        ("Boost", 0.235, 0.655, 0.032, "needle", "Boost"),
-        ("Coolant", 0.145, 0.565, 0.030, "needle", "Coolant"),
-        ("OilTemp", 0.235, 0.565, 0.030, "needle", "OilTemp"),
-        ("Fuel", 0.145, 0.480, 0.028, "needle", "Fuel"),
-        ("Pressure", 0.235, 0.480, 0.028, None, "Pressure"),
-        ("Compass", 0.300, 0.565, 0.026, None, "Compass"),
+        ("Fuel", -0.185, 0.568, 0.026, "needle", "Fuel"),
+        ("OilTemp", -0.115, 0.568, 0.026, "needle", "OilTemp"),
+        ("Coolant", -0.045, 0.568, 0.026, "needle", "Coolant"),
+        ("Pressure", 0.025, 0.568, 0.026, None, "Pressure"),
+        ("Rpm", 0.266, 0.630, 0.032, "needle", "Rpm"),
+        ("Boost", 0.266, 0.552, 0.030, "needle", "Boost"),
     ):
         build_recessed_bezel(
             c, name, ix, PANEL_Y - 0.002, iz, ir, action, tile_k,
             "frame", code_mat=GLAZED_LUFTWAFFE_BEZEL_CODE.get(name),
         )
 
-    # Low fuel warning lamp (Reststandwarnlampe) beside Fuel gauge
-    c.box("Reststand lamp bezel", (0.295, PANEL_Y - 0.008, 0.480), (0.044, 0.014, 0.032), "black", 0.003)
-    c.live.append(c.disk("LowFuelLamp", (0.295, PANEL_Y - 0.017, 0.480), 0.006, 0.006, "yellow", 14))
-    c.placard_front("Reststand", 0.295, PANEL_Y - 0.005, 0.452, 0.056, 0.056 / 3.4)
+    # ASK 87 bomb/weapon electrical switch panel right beside the 4-gauge engine row (L.Dv. T.2087/D-5/Bo Abb. 1)
+    c.box("ASK 87 switch box", (0.125, PANEL_Y - 0.011, 0.560), (0.084, 0.022, 0.090), "black", 0.003)
+    for ax in (0.102, 0.125, 0.148):
+        for az in (0.542, 0.578):
+            c.disk("ASK 87 toggle nut", (ax, PANEL_Y - 0.023, az), 0.0045, 0.005, "steel", 10)
+            c.rod("ASK 87 toggle", (ax, PANEL_Y - 0.024, az), (ax, PANEL_Y - 0.034, az + 0.006), 0.0020, "alloy", 8)
 
-    # Port Lower Bomb Selector & ZSK 244 Arming Box (ABWURFSCHALTKASTEN)
-    c.box("ZSK 244 bomb box", (-0.245, PANEL_Y - 0.014, 0.435), (0.145, 0.028, 0.072), "black", 0.004)
-    c.placard_front("BombBox", -0.245, PANEL_Y - 0.029, 0.458, 0.120, 0.120 / 4.4)
-    for kx in (-0.285, -0.245, -0.205):
-        c.disk("ZSK selector switch", (kx, PANEL_Y - 0.031, 0.422), 0.008, 0.010, "steel", 12)
+    # Low fuel warning lamp (Reststandwarnlampe) on lower starboard panel tab
+    c.box("Reststand lamp bezel", (0.220, PANEL_Y - 0.008, 0.488), (0.044, 0.014, 0.028), "black", 0.003)
+    c.live.append(c.disk("LowFuelLamp", (0.220, PANEL_Y - 0.017, 0.488), 0.006, 0.006, "yellow", 14))
+    c.placard_front("Reststand", 0.220, PANEL_Y - 0.005, 0.462, 0.056, 0.056 / 3.4)
 
     # Coaming-Mounted Revi C/12D Reflector Sight (exact ReflectorPane centered on PILOT_EYE = (0.0, -0.450, 0.935)!)
     sx, sy, sz = PILOT_EYE[0], 0.020, PILOT_EYE[2]
@@ -1160,30 +1162,36 @@ def build_consoles(c: Ju87ShowcaseCockpit, ext: dict) -> None:
     rx = ox_r - 0.048
 
     # Dedicated Ju 87 Stuka Dive-Brake Selector Quadrant (STURZFLUGBREMSE) on forward starboard console!
-    c.box("Dive brake quadrant body", (rx, -0.080, 0.415), (0.076, 0.210, 0.078), "frame", 0.006)
-    c.placard_side("DiveBrake", rx - 0.040, -0.080, 0.422, 0.140, 0.140 / 4.6, normal_x=-1.0)
-    c.rod("Dive brake lever arm", (rx - 0.012, -0.065, 0.455), (rx - 0.024, -0.030, 0.545), 0.006, "steel", 10)
-    c.disk("Dive brake red knob", (rx - 0.026, -0.026, 0.550), 0.015, 0.012, "red", 16, (1, 0, 0))
+    c.box("Dive brake quadrant body", (rx, -0.070, 0.415), (0.076, 0.195, 0.078), "frame", 0.006)
+    c.placard_side("DiveBrake", rx - 0.040, -0.070, 0.422, 0.140, 0.140 / 4.6, normal_x=-1.0)
+    c.rod("Dive brake lever arm", (rx - 0.012, -0.055, 0.455), (rx - 0.024, -0.020, 0.545), 0.006, "steel", 10)
+    c.disk("Dive brake red knob", (rx - 0.026, -0.016, 0.550), 0.015, 0.012, "red", 16, (1, 0, 0))
 
     # E 35 Bordnetz Circuit Breaker Box (including Jericho Siren arming switch!)
-    c.box("E35 Bordnetz breaker box", (rx + 0.010, -0.320, 0.445), (0.056, 0.240, 0.115), "black", 0.005)
-    c.placard_side("Electrical", rx - 0.020, -0.320, 0.482, 0.175, 0.175 / 4.8, normal_x=-1.0)
+    c.box("E35 Bordnetz breaker box", (rx + 0.010, -0.260, 0.445), (0.056, 0.155, 0.110), "black", 0.005)
+    c.placard_side("Electrical", rx - 0.020, -0.260, 0.480, 0.135, 0.135 / 4.8, normal_x=-1.0)
     for k in range(8):
-        c.disk("Breaker button", (rx - 0.022, -0.405 + k * 0.024, 0.425), 0.0048, 0.007, "red" if k == 7 else "ink", 10, (1, 0, 0))
+        c.disk("Breaker button", (rx - 0.022, -0.320 + k * 0.017, 0.425), 0.0042, 0.007, "red" if k == 7 else "ink", 10, (1, 0, 0))
+
+    # ZSK 244 A Bomb Selector & Arming Box on starboard console beside pilot seat (L.Dv. T.2087/D-5/Bo Abb. 2!)
+    c.box("ZSK 244 bomb box", (rx + 0.008, -0.465, 0.445), (0.058, 0.145, 0.088), "black", 0.004)
+    c.placard_side("BombBox", rx - 0.023, -0.465, 0.472, 0.120, 0.120 / 4.4, normal_x=-1.0)
+    for ky in (-0.505, -0.465, -0.425):
+        c.disk("ZSK selector switch", (rx - 0.025, ky, 0.430), 0.008, 0.010, "steel", 12, (1, 0, 0))
 
     # FuG 16ZY Radio & Intercom Box
-    c.box("FuG 16ZY radio box", (rx + 0.008, -0.600, 0.435), (0.064, 0.180, 0.095), "frame", 0.006)
-    c.placard_side("Radio", rx - 0.026, -0.600, 0.464, 0.135, 0.135 / 4.6, normal_x=-1.0)
-    for ry in (-0.645, -0.600, -0.555):
-        c.disk("Radio tuning knob", (rx - 0.030, ry, 0.420), 0.011, 0.010, "black", 14, (1, 0, 0))
+    c.box("FuG 16ZY radio box", (rx + 0.008, -0.665, 0.435), (0.062, 0.155, 0.095), "frame", 0.006)
+    c.placard_side("Radio", rx - 0.025, -0.665, 0.464, 0.125, 0.125 / 4.6, normal_x=-1.0)
+    for ry in (-0.705, -0.665, -0.625):
+        c.disk("Radio tuning knob", (rx - 0.029, ry, 0.420), 0.011, 0.010, "black", 14, (1, 0, 0))
 
     # Starboard Oxygen Regulator (Hoehenatemgeraet)
-    c.box("Hoehenatemgeraet O2 box", (rx + 0.010, -0.820, 0.455), (0.054, 0.125, 0.088), "blue", 0.005)
-    c.oriented_dial("Oxygen", (rx - 0.022, -0.795, 0.465), PILOT_EYE, 0.020, "Oxygen", code_mat="blue")
-    c.oriented_dial("OxygenFlow", (rx - 0.022, -0.845, 0.465), PILOT_EYE, 0.018, "OxygenFlow", code_mat="blue")
-    c.placard_side("OxygenValve", rx - 0.020, -0.820, 0.515, 0.108, 0.108 / 3.6, normal_x=-1.0)
+    c.box("Hoehenatemgeraet O2 box", (rx + 0.010, -0.840, 0.455), (0.054, 0.118, 0.088), "blue", 0.005)
+    c.oriented_dial("Oxygen", (rx - 0.022, -0.818, 0.465), PILOT_EYE, 0.019, "Oxygen", code_mat="blue")
+    c.oriented_dial("OxygenFlow", (rx - 0.022, -0.862, 0.465), PILOT_EYE, 0.017, "OxygenFlow", code_mat="blue")
+    c.placard_side("OxygenValve", rx - 0.020, -0.840, 0.515, 0.104, 0.104 / 3.6, normal_x=-1.0)
     corrugated_hose(c, "Oxygen hose", [
-        (rx - 0.022, -0.820, 0.405), (rx - 0.030, -0.720, 0.340), (rx - 0.024, -0.560, 0.310),
+        (rx - 0.022, -0.840, 0.405), (rx - 0.030, -0.740, 0.340), (rx - 0.024, -0.560, 0.310),
     ], 0.0085, "rubber")
 
 
