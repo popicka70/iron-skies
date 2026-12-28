@@ -197,10 +197,12 @@ def add_post_bolts(c, corners: list[Vector], pane_n: Vector) -> None:
     for side in SIDES:
         foot, top = _starboard(side, corners)
         up = (top - foot).normalized()
+        inboard = Vector((-side * 0.0018, 0.0, 0.0))
         for end, along, reach, radius in ((top, -up, 0.014, 0.0066), (foot, up, 0.016, 0.0050)):
-            c.strip("Windscreen post end plate", end + along * 0.006 + pane_n * 0.0280, end + along * reach * 2.2 + pane_n * 0.0280,
-                    0.0190, 0.0030, "frame")
-            at = end + along * reach + pane_n * 0.0295
+            c.strip("Windscreen post end plate", end + along * 0.006 + pane_n * 0.0280 + inboard,
+                    end + along * reach * 2.2 + pane_n * 0.0280 + inboard,
+                    0.0166, 0.0030, "frame")
+            at = end + along * reach + pane_n * 0.0295 + inboard
             c.disk("Windscreen post washer", at + pane_n * 0.0006, radius * 1.35, 0.0014, "steel", 20, tuple(pane_n))
             c.disk("Windscreen post bolt", at + pane_n * 0.0034, radius, 0.0050, "alloy", 6, tuple(pane_n))
 
