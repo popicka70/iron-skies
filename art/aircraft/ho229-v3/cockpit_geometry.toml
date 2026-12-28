@@ -44,3 +44,71 @@ require_control_column = true
 gate = true
 bars = ["Inner *", "Armour rebate*"]
 not_a_support = ["*seal*"]
+
+# Measured cockpit stations of the real Horten Ho 229 V3 (Go 229 A-0) in the frame of the
+# model (x right, y forward, z up, metres; spec 0139).
+# Sources (strictly PD / CC0 / CC BY; zero CC BY-SA):
+#   NS  Wikimedia Commons CC BY 2.0 NASM Udvar-Hazy Ho 229 V3 preservation photos
+#       (28112166201, 27574666023; welded steel-tube center-section spaceframe, twin
+#       inclined Gotha ejection-seat rails & armoured backrest, raked nose windscreen
+#       pocket between twin Jumo 004B intakes, low-slung narrow cockpit tub).
+#   HA  Wikimedia Commons Public Domain 1945 USAAF photo "Horten Ho9 airfield.jpg" &
+#       "Horten Ho9 chassis 2.jpg" (real captured V3 center section showing canopy arch,
+#       raked armoured windscreen height, spaceframe longeron depth, and twin Jumo 004B
+#       cowlings flanking the cockpit).
+#   HL  Wikimedia Commons Public Domain vector 3-view "Horten HIX line drawing.svg"
+#       (16.76 m span; windscreen bow at y=2.735, canopy crown z=1.19, pilot eye at
+#       y=2.50, z=0.90 with 272 mm roof clearance and 62.1 deg armoured windscreen).
+#   LW  Late-war Luftwaffe twin-Jumo 004B cockpit standard (Fl 22000 blind-flying 6-pack
+#       left/center, twin Jumo 004B RPM/EGT/fuel/oil matrix right, centered Revi 16B on
+#       eye line, low KG 13B stick, port twin thrust quadrant/Riedel/chute/trim, starboard
+#       Bordnetz/FuG 16ZY/O2 regulator).
+[layout]
+item = [
+  { name = "pilot's eye", eye = true, x_mid = [0.000, 0.020], y_mid = [2.500, 0.035], z_mid = [0.900, 0.025], source = "HL, HA, NS" },
+  # Shock-mounted Blind-Flying Six-Pack (Fl 22000) on -12 deg canted panel
+  { name = "Airspeed dial", objects = ["Airspeed dial"], x_mid = [-0.202, 0.018], y_mid = [2.884, 0.025], z_mid = [0.788, 0.018], source = "LW, NS (Fahrtmesser 0-1000 km/h)" },
+  { name = "Horizon dial", objects = ["Horizon dial"], x_mid = [-0.126, 0.018], y_mid = [2.884, 0.025], z_mid = [0.789, 0.018], source = "LW, NS (Wendehorizont)" },
+  { name = "Climb dial", objects = ["Climb dial"], x_mid = [-0.050, 0.018], y_mid = [2.884, 0.025], z_mid = [0.788, 0.018], source = "LW, NS (Variometer)" },
+  { name = "Altitude dial", objects = ["Altitude dial"], x_mid = [-0.202, 0.018], y_mid = [2.868, 0.025], z_mid = [0.712, 0.018], source = "LW, NS (Hoehenmesser)" },
+  { name = "Direction dial", objects = ["Direction dial"], x_mid = [-0.126, 0.018], y_mid = [2.868, 0.025], z_mid = [0.712, 0.018], source = "LW, NS (Tochterkompass)" },
+  { name = "Homing dial", objects = ["Homing dial"], x_mid = [-0.050, 0.018], y_mid = [2.868, 0.025], z_mid = [0.712, 0.018], source = "LW, NS (AFN 2)" },
+  { name = "Staurohr indicator", objects = ["Staurohr dial"], x_mid = [-0.244, 0.020], y_mid = [2.876, 0.025], z_mid = [0.752, 0.020], source = "LW (pitot heat)" },
+  # Starboard Twin Jumo 004B Engine Matrix & Clock
+  { name = "RpmLeft dial", objects = ["RpmLeft dial"], x_mid = [0.080, 0.018], y_mid = [2.901, 0.025], z_mid = [0.784, 0.018], source = "LW (Jumo 004B port RPM)" },
+  { name = "RpmRight dial", objects = ["RpmRight dial"], x_mid = [0.155, 0.018], y_mid = [2.901, 0.025], z_mid = [0.784, 0.018], source = "LW (Jumo 004B stbd RPM)" },
+  { name = "Clock dial", objects = ["Clock dial"], x_mid = [0.224, 0.020], y_mid = [2.901, 0.025], z_mid = [0.784, 0.020], source = "LW (Bo-Uk 1)" },
+  { name = "GasTempLeft dial", objects = ["GasTempLeft dial"], x_mid = [0.072, 0.018], y_mid = [2.886, 0.025], z_mid = [0.715, 0.018], source = "LW (Jumo 004B port EGT)" },
+  { name = "GasTempRight dial", objects = ["GasTempRight dial"], x_mid = [0.136, 0.018], y_mid = [2.886, 0.025], z_mid = [0.715, 0.018], source = "LW (Jumo 004B stbd EGT)" },
+  { name = "FuelFront dial", objects = ["FuelFront dial"], x_mid = [0.204, 0.018], y_mid = [2.886, 0.025], z_mid = [0.715, 0.018], source = "LW (forward fuel)" },
+  { name = "OilPressureL dial", objects = ["OilPressureL dial"], x_mid = [0.068, 0.020], y_mid = [2.871, 0.025], z_mid = [0.646, 0.020], source = "LW" },
+  { name = "OilPressureR dial", objects = ["OilPressureR dial"], x_mid = [0.126, 0.020], y_mid = [2.871, 0.025], z_mid = [0.646, 0.020], source = "LW" },
+  { name = "FuelRear dial", objects = ["FuelRear dial"], x_mid = [0.194, 0.018], y_mid = [2.871, 0.025], z_mid = [0.646, 0.018], source = "LW (aft fuel)" },
+  # Lower panel row: trim indicators, fuel injection pressure, tricycle gear lamps, SZKK MK 103 counter
+  { name = "Stabiliser trim dial", objects = ["Stabiliser dial"], x_mid = [-0.155, 0.020], y_mid = [2.868, 0.025], z_mid = [0.633, 0.020], source = "LW" },
+  { name = "RudderTrim dial", objects = ["RudderTrim dial"], x_mid = [-0.092, 0.020], y_mid = [2.868, 0.025], z_mid = [0.633, 0.020], source = "LW" },
+  { name = "FuelPressure dial", objects = ["FuelPressure dial"], x_mid = [-0.025, 0.020], y_mid = [2.868, 0.025], z_mid = [0.633, 0.020], source = "LW" },
+  { name = "tricycle gear lamp box", objects = ["Tricycle gear lamp box"], x_mid = [-0.228, 0.022], y_mid = [2.866, 0.025], z_mid = [0.633, 0.022], source = "LW, HA" },
+  { name = "SZKK MK 103 counter", objects = ["SZKK MK103 counter plate"], x_mid = [-0.135, 0.025], y_mid = [2.857, 0.025], z_mid = [0.590, 0.022], source = "LW (2x MK 103)" },
+  # Main instrument board, Revi 16B sight, 62.1 deg armoured windscreen & bow
+  { name = "main instrument panel", objects = ["Ho 229 V3 main panel"], x_size = [0.570, 0.030], y_mid = [2.890, 0.030], z_min = [0.575, 0.025], z_max = [0.839, 0.025], source = "NS, LW" },
+  { name = "Revi 16B optical housing", objects = ["Revi 16B optical housing"], x_mid = [0.000, 0.015], y_mid = [2.785, 0.030], z_mid = [0.848, 0.025], source = "LW, HL" },
+  { name = "reflector glass", objects = ["ReflectorPane"], x_mid = [0.000, 0.010], y_mid = [2.785, 0.025], z_mid = [0.900, 0.015], source = "LW, HL (centered on eye line)" },
+  { name = "armoured windscreen pane", objects = ["ArmourPane"], x_size = [0.220, 0.025], y_min = [2.735, 0.030], y_max = [3.195, 0.030], z_min = [0.865, 0.025], z_max = [1.115, 0.025], source = "HL, HA, NS (62.1 deg raked Panzerglas)" },
+  { name = "windscreen bow", objects = ["Inner Windscreen"], y_mid = [2.735, 0.030], z_max = [1.150, 0.025], source = "HL, HA" },
+  # Controls, birch plywood floor, Gotha ejection seat, head armour & side consoles
+  { name = "KG 13B control grip", objects = ["KG 13B grip casting"], x_mid = [-0.008, 0.020], y_mid = [2.555, 0.045], z_max = [0.665, 0.035], source = "NS, LW" },
+  { name = "rudder pedals", objects = ["Cast alloy rudder pedal*"], x_size = [0.362, 0.045], y_mid = [2.922, 0.050], z_mid = [0.478, 0.035], source = "NS, LW" },
+  { name = "birch plywood floor", objects = ["Birch plywood floor deck"], z_min = [0.310, 0.035], source = "NS, HA" },
+  { name = "Gotha ejection seat pan", objects = ["Pressed seat pan"], y_mid = [2.265, 0.050], z_mid = [0.388, 0.035], source = "NS" },
+  { name = "aft seat armour bulkhead", objects = ["Aft seat armour bulkhead"], y_mid = [1.905, 0.045], z_max = [0.985, 0.035], source = "NS" },
+  { name = "leather headrest pad", objects = ["Leather headrest pad"], y_mid = [1.964, 0.045], z_mid = [0.900, 0.035], source = "NS" },
+  { name = "twin Jumo throttle quadrant", objects = ["Twin Jumo throttle quadrant"], x_mid = [-0.310, 0.040], y_mid = [2.560, 0.050], z_mid = [0.548, 0.035], source = "LW, NS" },
+  { name = "hydraulic gear/flap quadrant", objects = ["Hydraulic gear flap quadrant"], x_mid = [-0.352, 0.040], y_mid = [2.718, 0.050], z_mid = [0.570, 0.035], source = "LW, NS" },
+  { name = "Riedel starter plate", objects = ["Riedel starter plate"], x_mid = [-0.314, 0.040], y_mid = [2.405, 0.050], z_mid = [0.536, 0.035], source = "LW" },
+  { name = "braking chute T-handle", objects = ["Braking chute housing"], x_mid = [-0.314, 0.040], y_mid = [2.280, 0.050], z_mid = [0.536, 0.035], source = "LW, HA" },
+  { name = "elevon trim handwheel", objects = ["ElevatorTrimWheel knurled rim"], x_mid = [-0.252, 0.040], y_mid = [2.215, 0.050], z_mid = [0.530, 0.035], source = "LW" },
+  { name = "Bordnetz breaker rack", objects = ["Bordnetz sloped chassis"], x_mid = [0.320, 0.040], y_mid = [2.470, 0.050], z_mid = [0.564, 0.035], source = "LW, NS" },
+  { name = "FuG 16ZY radio chassis", objects = ["FuG 16ZY radio chassis"], x_mid = [0.314, 0.040], y_mid = [2.180, 0.050], z_mid = [0.545, 0.035], source = "LW" },
+  { name = "starboard oxygen regulator", objects = ["Oxygen regulator housing"], x_mid = [0.348, 0.040], y_mid = [2.758, 0.050], z_mid = [0.670, 0.035], source = "LW" },
+]
