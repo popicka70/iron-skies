@@ -41,3 +41,58 @@ require_extended_heads = true
 gate = true
 bars = ["Greenhouse *"]
 not_a_support = ["Greenhouse DiveAngle*"]
+
+# Measured cockpit stations of the real Junkers Ju 87 D-5 Stuka in the frame of the model
+# (x right, y forward, z up, metres; spec 0139).
+# Sources (measured only; reference-photos/ is never committed):
+#   BO1   L.Dv. T.2087/D-5/Bo Bedienungs- und Beladevorschrift fuer die Abwurfwaffe (Jan 1944,
+#         Public Domain), Abb. 1 (Anordnung der Geraete auf dem Instrumentenbrett, 0.880 px/mm
+#         from DIN 100 mm Wendehorizont & 80/60 mm dials), Abb. 1a/1b (Revi C/12D auf SP 2 A &
+#         upper flight cluster), Abb. 1c (port throttle + trim wheel), Abb. 2 (ZSK 244 A und
+#         Schalttafel rechts neben dem Fuehrersitz).
+#   T12A  D.(Luft) T.2087 D-5 Teil 12A Schusswaffenanlage (Nov 1943, Public Domain), Abb. 8
+#         (Revi C/12D mount on Tragbogen above Hauptgeraetetafel) & Abb. 9/10 (Spant 3 armour).
+[layout]
+item = [
+  { name = "pilot's eye", eye = true, x_mid = [0.000, 0.020], y_mid = [-0.450, 0.040], z_mid = [0.935, 0.025], source = "BO1 Abb. 1a/1b, T12A Abb. 8" },
+  # Upper Hauptgeraetetafel / Blindflugtafel flight cluster centered on 100 mm Wendehorizont (BO1 Abb. 1 & 1b)
+  { name = "Horizon dial", objects = ["Horizon dial"], x_mid = [0.000, 0.018], y_mid = [0.228, 0.025], z_mid = [0.670, 0.018], source = "BO1 Abb. 1 & 1b" },
+  { name = "Altitude dial (Kontakthoehenmesser)", objects = ["Altitude dial"], x_mid = [-0.105, 0.020], y_mid = [0.228, 0.025], z_mid = [0.665, 0.020], source = "BO1 Abb. 1" },
+  { name = "Airspeed dial (Fahrtmesser)", objects = ["Airspeed dial"], x_mid = [-0.195, 0.020], y_mid = [0.228, 0.025], z_mid = [0.655, 0.020], source = "BO1 Abb. 1 & 1b" },
+  { name = "Direction dial (Tochterkompass)", objects = ["Direction dial"], x_mid = [0.100, 0.020], y_mid = [0.228, 0.025], z_mid = [0.665, 0.020], source = "BO1 Abb. 1 & 1b" },
+  { name = "Climb dial (Variometer)", objects = ["Climb dial"], x_mid = [0.188, 0.020], y_mid = [0.228, 0.025], z_mid = [0.655, 0.020], source = "BO1 Abb. 1 & 1b" },
+  { name = "TurnSlip dial", objects = ["TurnSlip dial"], x_mid = [-0.268, 0.020], y_mid = [0.240, 0.030], z_mid = [0.568, 0.020], source = "BO1 Abb. 1" },
+  { name = "Clock dial", objects = ["Clock dial"], x_mid = [-0.278, 0.020], y_mid = [0.240, 0.030], z_mid = [0.635, 0.020], source = "BO1 Abb. 1" },
+  # Lower 4-gauge horizontal 60 mm engine row directly beneath flight instruments (BO1 Abb. 1: 64-70 mm pitch)
+  { name = "Fuel dial", objects = ["Fuel dial"], x_mid = [-0.185, 0.020], y_mid = [0.245, 0.025], z_mid = [0.568, 0.018], source = "BO1 Abb. 1" },
+  { name = "OilTemp dial", objects = ["OilTemp dial"], x_mid = [-0.115, 0.020], y_mid = [0.245, 0.025], z_mid = [0.568, 0.018], source = "BO1 Abb. 1" },
+  { name = "Coolant dial", objects = ["Coolant dial"], x_mid = [-0.045, 0.020], y_mid = [0.245, 0.025], z_mid = [0.568, 0.018], source = "BO1 Abb. 1" },
+  { name = "Pressure dial", objects = ["Pressure dial"], x_mid = [0.025, 0.020], y_mid = [0.245, 0.025], z_mid = [0.568, 0.018], source = "BO1 Abb. 1" },
+  # Starboard RPM, Boost & ASK 87 bomb/weapon switch block (BO1 Abb. 1)
+  { name = "ASK 87 switch panel", objects = ["ASK 87 switch box"], x_mid = [0.125, 0.025], y_mid = [0.245, 0.025], z_mid = [0.560, 0.020], source = "BO1 Abb. 1" },
+  { name = "Rpm dial", objects = ["Rpm dial"], x_mid = [0.266, 0.022], y_mid = [0.245, 0.025], z_mid = [0.630, 0.022], source = "BO1 Abb. 1" },
+  { name = "Boost dial", objects = ["Boost dial"], x_mid = [0.266, 0.022], y_mid = [0.245, 0.025], z_mid = [0.552, 0.022], source = "BO1 Abb. 1" },
+  # Lower-left hanging dials (BO1 Abb. 1)
+  { name = "Compass dial", objects = ["Compass dial"], x_mid = [-0.210, 0.022], y_mid = [0.245, 0.025], z_mid = [0.488, 0.020], source = "BO1 Abb. 1" },
+  { name = "ElAlt dial", objects = ["ElAlt dial"], x_mid = [-0.278, 0.022], y_mid = [0.245, 0.025], z_mid = [0.488, 0.020], source = "BO1 Abb. 1" },
+  # Main panel structure, Revi C/12D gunsight & armoured windscreen (T12A Abb. 8, BO1 Abb. 1a/1b)
+  { name = "main instrument panel", objects = ["Hauptgeraetetafel backing"], x_size = [0.680, 0.030], y_mid = [0.266, 0.025], z_max = [0.768, 0.020], z_min = [0.452, 0.020], source = "BO1 Abb. 1" },
+  { name = "Revi C/12D reflector glass", objects = ["ReflectorPane"], x_mid = [0.000, 0.010], y_mid = [0.020, 0.030], z_mid = [0.935, 0.015], source = "BO1 Abb. 1a/1b, T12A Abb. 8" },
+  { name = "armoured windscreen", objects = ["ArmourPane"], y_min = [0.145, 0.025], y_max = [0.295, 0.025], z_min = [0.795, 0.025], z_max = [0.970, 0.025], source = "T12A Abb. 8, S & H" },
+  # Flight controls, ventral Bodenfenster floor window & armoured seat/headrest (BO1 Abb. 1/1b/1c, T12A)
+  { name = "KG 13B control stick", objects = ["KG13B grip head"], x_mid = [0.000, 0.015], y_mid = [-0.222, 0.050], z_max = [0.621, 0.035], source = "BO1 Abb. 1 & 1b" },
+  { name = "rudder pedals", objects = ["Pedal plate RudderPedal*"], x_size = [0.498, 0.040], y_mid = [0.135, 0.050], z_mid = [0.165, 0.035], source = "BO1 Abb. 1" },
+  { name = "ventral Bodenfenster frame", objects = ["Bodenfenster frame*"], x_size = [0.280, 0.030], y_mid = [0.105, 0.040], z_mid = [0.089, 0.025], source = "BO1" },
+  { name = "pilot seat pan", objects = ["Seat pan"], y_mid = [-0.580, 0.050], z_mid = [0.240, 0.035], source = "BO1 Abb. 2" },
+  { name = "armored headrest", objects = ["Armored headrest plate"], y_mid = [-0.780, 0.040], z_mid = [0.905, 0.030], source = "T12A" },
+  { name = "rollover pylon crown", objects = ["Rollover pylon crown"], y_mid = [-1.000, 0.040], z_mid = [0.985, 0.030], source = "T12A" },
+  # Port console (throttle + trim/flap handwheels per BO1 Abb. 1c)
+  { name = "port throttle console", objects = ["Port throttle console"], x_mid = [-0.340, 0.045], y_mid = [-0.180, 0.050], z_mid = [0.400, 0.035], source = "BO1 Abb. 1c" },
+  { name = "elevator trim handwheel", objects = ["Trim handwheel knurled rim"], x_mid = [-0.310, 0.045], y_mid = [-0.495, 0.050], z_mid = [0.390, 0.035], source = "BO1 Abb. 1c" },
+  # Starboard console (dive-brake quadrant, E 35 breakers, ZSK 244 A beside seat per BO1 Abb. 2, FuG 16ZY, O2)
+  { name = "dive-brake quadrant", objects = ["Dive brake quadrant body"], x_mid = [0.340, 0.045], y_mid = [-0.070, 0.050], z_mid = [0.415, 0.035], source = "BO1" },
+  { name = "E 35 breaker box", objects = ["E35 Bordnetz breaker box"], x_mid = [0.350, 0.045], y_mid = [-0.260, 0.050], z_mid = [0.445, 0.035], source = "BO1 Abb. 2" },
+  { name = "ZSK 244 A bomb selector", objects = ["ZSK 244 bomb box"], x_mid = [0.350, 0.045], y_mid = [-0.465, 0.050], z_mid = [0.445, 0.035], source = "BO1 Abb. 2 (rechts neben Fuehrersitz)" },
+  { name = "FuG 16ZY radio box", objects = ["FuG 16ZY radio box"], x_mid = [0.350, 0.045], y_mid = [-0.665, 0.050], z_mid = [0.435, 0.035], source = "BO1 Abb. 2" },
+  { name = "starboard oxygen regulator", objects = ["Hoehenatemgeraet O2 box"], x_mid = [0.350, 0.045], y_mid = [-0.840, 0.050], z_mid = [0.455, 0.035], source = "BO1" },
+]
