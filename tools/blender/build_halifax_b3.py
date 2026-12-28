@@ -89,10 +89,10 @@ FUSELAGE_TOP = BP.top_curve(
     radius=2,
 )
 FUSELAGE_BOTTOM = BP.bottom_curve(
-    windows((0, 0.8), (1.10, 2.24), (4.2, 12.25), (18.10, 20.80)),
+    windows((0, 0.8), (1.10, 2.34), (4.2, 12.25), (18.10, 20.80)),
     anchors([
-        (0, -0.985), (0.15, -1.34), (0.4, -1.61), (0.8, -1.83),
-        (1.10, -1.96), (1.55, -2.045), (2.24, -2.16),
+        (0, -0.985), (0.15, -1.34), (0.4, -1.565), (0.8, -1.83),
+        (1.10, -1.96), (1.55, -2.045), (2.22, -2.135), (2.35, -2.285),
         (4.2, -2.33), (4.6, -2.215), (6.5, -2.225), (8.0, -2.22),
         (9.5, -2.18), (11, -2.10), (12.25, -2.025),
         (18.10, -1.28), (19.2, -1.15), (20.0, -1.02), (20.80, -0.87),
@@ -115,13 +115,13 @@ TAIL_STATIONS = [
 WING = Planform([(x, y(a), y(b)) for x, a, b in WING_STATIONS], 0.01, SPAN / 2)
 TAIL = Planform([(x, y(a), y(b)) for x, a, b in TAIL_STATIONS], 0.01, 4.61)
 FIN_X = 4.51
-# In the overlapping fuselage band, read the fin edges on the actual drawing.
+# In the overlapping fuselage band, read the fin edges on the actual drawing (AP 1480A A.L. 111).
 FIN_STATIONS = [
-    (-1.19, 18.71, 19.17), (-1.15, 18.56, 19.61), (-1.02, 18.47, 19.98),
-    (-0.82, 18.43, 20.26), (-0.55, 18.42, 20.43), (-0.05, 18.42, 20.46),
+    (-1.19, 18.71, 19.35), (-1.17, 18.56, 19.86), (-1.08, 18.47, 20.14),
+    (-0.82, 18.43, 20.30), (-0.55, 18.42, 20.43), (-0.05, 18.42, 20.46),
     (0.55, 18.42, 20.46), (1.1, 18.43, 20.44), (1.75, 18.42, 20.42),
-    (2.02, 18.43, 20.32), (2.21, 18.50, 20.14), (2.31, 18.62, 19.91),
-    (2.36, 18.77, 19.37), (2.365, 18.95, 19.18),
+    (2.02, 18.43, 20.26), (2.14, 18.50, 20.17), (2.24, 18.62, 19.80),
+    (2.32, 18.74, 19.38), (2.365, 18.88, 19.16),
 ]
 ENGINE_X = (3.78, 7.72)
 ENGINE_S = (4.39, 5.32)
@@ -360,7 +360,7 @@ def build_flight_deck_interior(exterior, mats):
     strictly inset inside the fuselage contour (zero external protrusion!).
     """
     z_floor = 0.48
-    z_ceil = 1.29
+    z_ceil = 1.25
 
     # Conformant inner cockpit tub strictly inset 5 cm inside fuselage skin
     shell_stations = [3.08, 3.30, 3.55, 3.85, 4.18, 4.50, 4.65]
@@ -498,7 +498,7 @@ def build_body(exterior, mats):
     """
     base_s = {0.66 + i * (20.82 - 0.66) / 76 for i in range(77)}
     extra_s = {
-        0.66, 0.85, 1.06,
+        0.66, 0.85, 1.06, 2.20, 2.36,
         3.08, 3.10, 3.12, 3.38, 3.48, 3.80, 4.12, 4.42, 4.44, 4.52,
         12.60, 13.60, 14.65,
         20.55, 20.68, 20.82,
@@ -574,8 +574,8 @@ def build_body(exterior, mats):
         w, _, _ = skin(s)
         sill_z = 0.825
         t_r = max(0.0, min(1.0, (s - 3.48) / (4.44 - 3.48)))
-        roof_z = 1.380 * (1.0 - t_r) + 1.375 * t_r
-        sh_z = 1.295
+        roof_z = 1.330 * (1.0 - t_r) + 1.342 * t_r
+        sh_z = 1.260
         w_sill = w * 0.96 + offset
         w_sh = w_sill * 0.82
         w_roof = w_sill * 0.54
@@ -654,11 +654,11 @@ def build_body(exterior, mats):
     _, zt452, _ = skin(4.52)
     r_aft1 = [
         (-_x_at_z(4.52, 0.825), y452, 0.825),
-        (-_x_at_z(4.52, 1.295), y452, 1.295),
+        (-_x_at_z(4.52, 1.260), y452, 1.260),
         (-0.34, y452, zt452 - 0.012),
         (0.0, y452, zt452),
         (0.34, y452, zt452 - 0.012),
-        (_x_at_z(4.52, 1.295), y452, 1.295),
+        (_x_at_z(4.52, 1.260), y452, 1.260),
         (_x_at_z(4.52, 0.825), y452, 0.825),
     ]
     a0 = len(sill_verts)
@@ -1470,7 +1470,7 @@ def build_turrets_and_details(exterior, mats):
 
     # 2. Boulton Paul Type A 4-Gun Dorsal Turret (s=11.57, exact blueprint silhouette!)
     dorsal_rings = [
-        [(0.57 * w * math.cos(a), y(11.57) + 0.58 * w * math.sin(a), z(0.62) + h * 0.54)
+        [(0.57 * w * math.cos(a), y(11.57) + 0.58 * w * math.sin(a), z(0.62) + h * 0.505)
          for a in (i * math.tau / 28 for i in range(28))]
         for h, w in ((0.0, 1.0), (0.26, 1.0), (0.59, 0.98), (0.82, 0.89), (0.96, 0.72), (1.0, 0.42))
     ]
@@ -1487,17 +1487,17 @@ def build_turrets_and_details(exterior, mats):
              exterior, mats["leather"], axis=(0, 0, 1), vertices=10)
     build_quad_browning_guns("Dorsal", 11.31, 10.64, 0.81, 0.72, 0.39, exterior, mats)
 
-    # 3. Boulton Paul Type E 4-Gun Rear Tail Turret (s=20.67..LENGTH, exact blueprint silhouette!)
+    # 3. Boulton Paul Type E 4-Gun Rear Tail Turret (s=20.67..21.79, exact AP 1480A silhouette!)
     tail_rings = [
         ellipse(0.0, s, z(mid), rx, rz, n=28)
         for s, mid, rx, rz in (
             (20.67, -0.225, 0.490, 0.640),
             (20.95, -0.095, 0.478, 0.750),
-            (21.22, -0.035, 0.436, 0.805),
-            (21.49, -0.025, 0.381, 0.777),
-            (21.69, -0.020, 0.290, 0.651),
-            (21.79,  0.035, 0.150, 0.460),
-            (LENGTH, 0.110, 0.016, 0.095),
+            (21.22, -0.035, 0.436, 0.790),
+            (21.48, -0.025, 0.375, 0.758),
+            (21.66, -0.020, 0.275, 0.620),
+            (21.74,  0.035, 0.145, 0.420),
+            (21.785, 0.100, 0.016, 0.095),
         )
     ]
     loft("TailTurret", tail_rings, exterior, mats["glass"], split_angle_deg=50.0)
@@ -1512,13 +1512,14 @@ def build_turrets_and_details(exterior, mats):
     build_quad_browning_guns("Tail", 21.26, LENGTH, -0.22, -0.32, 0.37, exterior, mats)
 
     # 4. Dorsal DF Loop Fairing, Radio Aerial Mast, Tensioned Wires, Pitot & Nav Lights
-    # Streamlined DF loop teardrop housing on upper spine aft of astrodome
-    cylinder("DFLoopBase", (0.0, y(6.25), 1.36), 0.065, 0.12, exterior, mats["metal_strut"], vertices=10)
+    # Route aerial wires, mast, and DF loop fairing to ExteriorHardware* (Spec 0140 outline hygiene).
+    # Streamlined DF loop teardrop housing on upper spine aft of astrodome (AP 1480A s ~ 7.00 m).
+    cylinder("ExteriorHardwareDFLoopBase", (0.0, y(7.00), 1.38), 0.065, 0.14, exterior, mats["metal_strut"], vertices=10)
     loft(
-        "DFLoopFairing",
+        "ExteriorHardwareDFLoop",
         [
-            ellipse(0.0, s_d, 1.44, r, r * 0.52, 14)
-            for s_d, r in ((5.98, 0.015), (6.16, 0.145), (6.34, 0.155), (6.58, 0.018))
+            ellipse(0.0, s_d, 1.48, r, r * 0.52, 14)
+            for s_d, r in ((6.70, 0.015), (6.90, 0.145), (7.10, 0.155), (7.36, 0.018))
         ],
         exterior,
         mats["metal_hub"],
@@ -1527,16 +1528,18 @@ def build_turrets_and_details(exterior, mats):
 
     # Dorsal HF radio aerial mast + twin tensioned wires to the twin D-shaped fins
     mast_top = (0.0, y(8.45), 1.72)
-    cylinder_between("AerialMast", (0.0, y(8.50), 1.35), mast_top, 0.018, exterior, mats["metal_strut"], vertices=8)
+    cylinder_between("ExteriorHardwareMast", (0.0, y(8.50), 1.35), mast_top, 0.018, exterior, mats["metal_strut"], vertices=8)
+    wire_parts = []
     for sx, side in ((-1.0, "L"), (1.0, "R")):
-        clean_tube(
+        wire_parts.append(clean_tube(
             f"AntennaWire{side}",
             [mast_top, (sx * 2.15, y(14.0), 1.98), (sx * FIN_X, y(19.05), z(1.82))],
             0.0045,
             exterior,
             mats["dark"],
             sides=5,
-        )
+        ))
+    join_meshes("ExteriorHardwareWire", wire_parts, exterior)
 
     # Nose-side pitot head (port forward fuselage below windscreen, inside silhouette!)
     cylinder_between("PitotStrutL", (-0.70, y(2.45), -0.62), (-0.84, y(2.42), -0.64),
@@ -1766,7 +1769,7 @@ def consolidate(exterior, mats):
     protected = {
         part
         for obj in objects
-        if obj.name.startswith(("Propeller", "Gear", "FlapL", "FlapR", "Aileron", "Rudder", "Elevator"))
+        if obj.name.startswith(("Propeller", "Gear", "FlapL", "FlapR", "Aileron", "Rudder", "Elevator", "ExteriorHardware"))
         for part in descendants(obj)
     }
 

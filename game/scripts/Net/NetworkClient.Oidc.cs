@@ -6,6 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Godot;
 using IronSkies.FlightModel.Net;
+using IronSkies.FlightModel.Online;
 
 namespace IronSkies.Game.Net;
 
@@ -97,6 +98,10 @@ public sealed partial class NetworkClient
 
         SendAdminCommand(OidcAdminCommandPacket.CreateSwitchOperation(operationId.Trim(), reason));
     }
+
+    /// <summary>Requests the server to switch between Competitive (PvP) and Co-op (Players vs AI) mode.</summary>
+    public void SendAdminSetPlayMode(OnlinePlayMode mode, string? coopCoalition = "", string reason = "") =>
+        SendAdminCommand(OidcAdminCommandPacket.CreateSetPlayMode(mode, coopCoalition, reason));
 
     public override void _Process(double delta)
     {
@@ -597,6 +602,18 @@ public sealed partial class NetworkClient
                 return true;
             }
 
+            case OidcAdminOp.SetPlayMode:
+            {
+                SplitTargetAndReason(rest, out string target, out string reason);
+                if (!OidcAdminCommandPacket.TryParsePlayModeTarget(target, out OnlinePlayMode playMode, out string coopSide))
+                {
+                    return false;
+                }
+
+                packet = OidcAdminCommandPacket.CreateSetPlayMode(playMode, coopSide, reason);
+                return true;
+            }
+
             default:
                 return false;
         }
@@ -696,6 +713,12 @@ public sealed partial class NetworkClient
             case "switch-op":
             case "switchop":
                 op = OidcAdminOp.SwitchOperation;
+                return true;
+            case "set-play-mode":
+            case "setplaymode":
+            case "play-mode":
+            case "playmode":
+                op = OidcAdminOp.SetPlayMode;
                 return true;
             default:
                 return false;

@@ -1,5 +1,5 @@
-base = "1062126b269f6ea2fc010af46b968e4f82969bac97bb71f7c78e20f9575d2cb4"
-base_size = 15637376
+base = "3d1e49788d2a71b87a822cb63d0942f2522683c199d40cb48f3c5c6bb5323300"
+base_size = 15571635
 close_skin = true   # old skin seen from behind
 
 # Places: pose of the camera of a photo of the aircraft in the Udvar-Hazy Center (nose, nacelle lip, wing tip, tail and the known track of
@@ -13,20 +13,20 @@ door_inner = [0.50, 0.53, 0.50]
 
 [[clean]]
 object = "ExteriorHardware"
-box = [0.15, 0.72, -1.45, -0.45, -0.62, -0.30]
+box = [0.15, 0.72, -1.45, -0.45, -0.92, -0.30]
 [[clean]]                             # roof and inner walls of the old main wells
 object = "ExteriorSkin"
 box = [0.15, 0.61, -1.45, -0.45, -0.37, -0.35]
 [[clean]]
 object = "ExteriorSkin"
-box = [0.17, 0.205, -1.45, -0.45, -0.60, -0.36]
+box = [0.17, 0.205, -1.45, -0.45, -0.92, -0.36]
 
 [[clean]]                             # outer wall and rear wall
 object = "ExteriorSkin"
-box = [0.63999, 0.64001, -1.45, -0.45, -0.41, -0.33]
+box = [0.63999, 0.64001, -1.45, -0.45, -0.78, -0.33]
 [[clean]]
 object = "ExteriorSkin"
-box = [0.18, 0.66, -1.4204, -1.4196, -0.64, -0.32]
+box = [0.18, 0.66, -1.4204, -1.4196, -0.92, -0.32]
 [[clean]]                             # inner skin and roof of the old nose well: no skin of the aircraft lies above them, so the well keeps them
 object = "ExteriorSkin"
 box = [0.0, 0.10, 2.628, 3.56, -0.934, -0.60]
@@ -43,15 +43,21 @@ box = [0.0, 0.12, 3.35, 3.56, -0.942, -0.60]
 [[clean]]
 object = "ExteriorSkin"
 box = [0.12, 0.19, 3.35, 3.56, -0.930, -0.60]
-[[clean]]                             # roof of the fuselage under the wing, over the stowed wheel
+[[clean]]                             # roof of the fuselage under the wing, over the stowed wheel (kept below lowered wing upper skin)
 object = "ExteriorSkin"
-box = [0.25, 0.60, 0.0, 0.60, 0.235, 0.42]
+box = [0.35, 0.60, 0.0, 0.60, 0.215, 0.385]
+[[clean]]
+object = "ExteriorSkin"
+box = [0.25, 0.36, 0.0, 0.50, 0.350, 0.430]
+[[clean]]                             # buried wing leading edge inside fuselage forward of stowed tyre
+object = "ExteriorSkin"
+box = [0.0, 0.38, 0.55, 0.96, 0.10, 0.355]
 
 [[heal]]
 name = "main well"
 outline = [[0.16, -1.47], [0.60, -1.47], [0.60, -0.43], [0.16, -0.43]]
 donor = [0.0, 1.08]
-range = [-0.70, -0.27]
+range = [-0.96, -0.27]
 [[heal]]
 name = "nose well"
 mirror = false
@@ -73,17 +79,17 @@ part = [
   { kind = "tube", on = "GearOleo", a = [0.79, -0.493, -1.43], b = [0.99, -0.493, -1.43], r = 0.040 },
   { kind = "tube", a = [0.52, -0.553, -0.306], b = [0.645, -0.553, -0.306], r = 0.045 },
   # Lining of the bay. It is wider than its opening, as in the aircraft: belly, end walls, side, roof and the wall to the bomb bay.
-  { kind = "plate", on = "airframe", mat = "wheel_well", thickness = 0.004, points = [[0.008, -0.94, -0.600], [0.30, -0.94, -0.570], [0.30, 0.30, -0.590], [0.008, 0.30, -0.620]] },
-  { kind = "plate", on = "airframe", mat = "wheel_well", thickness = 0.004, points = [[0.008, 0.30, -0.620], [0.30, 0.30, -0.590], [0.24, 0.62, -0.668], [0.24, 0.70, -0.690], [0.008, 0.70, -0.703]] },
-  { kind = "plate", on = "airframe", mat = "wheel_well", thickness = 0.004, points = [[0.008, 0.70, -0.703], [0.24, 0.70, -0.690], [0.24, 1.06, -0.800], [0.008, 1.06, -0.824]] },
-  { kind = "plate", on = "airframe", mat = "wheel_well", thickness = 0.004, points = [[0.30, -0.94, -0.570], [0.53, -0.94, -0.452], [0.465, -0.76, -0.504], [0.425, -0.30, -0.531], [0.30, 0.01, -0.573]] },
-  { kind = "plate", on = "airframe", mat = "wheel_well", thickness = 0.004, points = [[0.008, -0.94, -0.600], [0.008, 0.10, -0.600], [0.008, 0.50, -0.650], [0.008, 0.80, -0.740], [0.008, 1.06, -0.824], [0.008, 1.06, 0.39], [0.008, -0.94, 0.42]] },
-  { kind = "plate", on = "airframe", mat = "wheel_well", thickness = 0.004, points = [[0.008, -0.94, 0.42], [0.008, 0.85, 0.40], [0.42, 0.85, 0.32], [0.42, -0.94, 0.40]] },
-  { kind = "plate", on = "airframe", mat = "wheel_well", thickness = 0.004, points = [[0.42, -0.94, 0.40], [0.42, 0.85, 0.32], [0.655, 1.06, 0.09], [0.668, -0.94, 0.09]] },
-  { kind = "plate", on = "airframe", mat = "wheel_well", thickness = 0.004, points = [[0.668, -0.94, 0.09], [0.655, 1.06, 0.09], [0.704, 1.06, -0.120], [0.704, -0.94, -0.100]] },
-  { kind = "plate", on = "airframe", mat = "wheel_well", thickness = 0.004, points = [[0.704, -0.94, -0.100], [0.704, 1.06, -0.120], [0.704, 1.06, -0.398], [0.704, 0.30, -0.263], [0.672, -0.94, -0.263]] },
-  { kind = "plate", on = "airframe", mat = "wheel_well", thickness = 0.004, points = [[0.008, -0.94, -0.600], [0.40, -0.94, -0.533], [0.55, -0.94, -0.438], [0.672, -0.94, -0.263], [0.700, -0.94, -0.100], [0.668, -0.94, 0.09], [0.42, -0.94, 0.40], [0.008, -0.94, 0.42]] },
-  { kind = "plate", on = "airframe", mat = "wheel_well", thickness = 0.004, points = [[0.008, 1.06, -0.824], [0.40, 1.06, -0.748], [0.60, 1.06, -0.598], [0.704, 1.06, -0.398], [0.704, 1.06, -0.120], [0.655, 1.06, 0.09], [0.36, 1.06, 0.34], [0.008, 1.06, 0.39]] },
+  { kind = "plate", on = "airframe", mat = "wheel_well", thickness = 0.004, points = [[0.008, -0.94, -0.878], [0.30, -0.94, -0.845], [0.30, 0.30, -0.857], [0.008, 0.30, -0.898]] },
+  { kind = "plate", on = "airframe", mat = "wheel_well", thickness = 0.004, points = [[0.008, 0.30, -0.898], [0.30, 0.30, -0.857], [0.27, 0.62, -0.870], [0.27, 0.70, -0.871], [0.008, 0.70, -0.902]] },
+  { kind = "plate", on = "airframe", mat = "wheel_well", thickness = 0.004, points = [[0.008, 0.70, -0.902], [0.27, 0.70, -0.871], [0.27, 1.06, -0.873], [0.008, 1.06, -0.904]] },
+  { kind = "plate", on = "airframe", mat = "wheel_well", thickness = 0.004, points = [[0.30, -0.94, -0.845], [0.53, -0.94, -0.709], [0.465, -0.76, -0.758], [0.425, -0.30, -0.798], [0.30, 0.01, -0.853]] },
+  { kind = "plate", on = "airframe", mat = "wheel_well", thickness = 0.004, points = [[0.008, -0.94, -0.878], [0.008, 0.10, -0.895], [0.008, 0.50, -0.900], [0.008, 0.80, -0.903], [0.008, 1.06, -0.904], [0.008, 1.06, 0.39], [0.008, -0.94, 0.42]] },
+  { kind = "plate", on = "airframe", mat = "wheel_well", thickness = 0.004, points = [[0.008, -0.94, 0.42], [0.008, 0.85, 0.40], [0.42, 0.85, 0.32], [0.42, -0.94, 0.37]] },
+  { kind = "plate", on = "airframe", mat = "wheel_well", thickness = 0.004, points = [[0.42, -0.94, 0.37], [0.42, 0.85, 0.32], [0.655, 1.06, 0.09], [0.668, -0.94, 0.06]] },
+  { kind = "plate", on = "airframe", mat = "wheel_well", thickness = 0.004, points = [[0.668, -0.94, 0.06], [0.655, 1.06, 0.09], [0.704, 1.06, -0.120], [0.704, -0.94, -0.100]] },
+  { kind = "plate", on = "airframe", mat = "wheel_well", thickness = 0.004, points = [[0.704, -0.94, -0.100], [0.704, 1.06, -0.120], [0.704, 1.06, -0.478], [0.704, 0.30, -0.469], [0.672, -0.94, -0.512]] },
+  { kind = "plate", on = "airframe", mat = "wheel_well", thickness = 0.004, points = [[0.008, -0.94, -0.878], [0.40, -0.94, -0.805], [0.55, -0.94, -0.692], [0.672, -0.94, -0.512], [0.700, -0.94, -0.100], [0.668, -0.94, 0.06], [0.42, -0.94, 0.37], [0.008, -0.94, 0.42]] },
+  { kind = "plate", on = "airframe", mat = "wheel_well", thickness = 0.004, points = [[0.008, 1.06, -0.904], [0.40, 1.06, -0.825], [0.60, 1.06, -0.671], [0.704, 1.06, -0.478], [0.704, 1.06, -0.120], [0.655, 1.06, 0.09], [0.36, 1.06, 0.34], [0.008, 1.06, 0.39]] },
 ]
 link = [
   { name = "GearScissor", kind = "fold", from = "GearMain", on = "GearOleo", a = [0.733, -0.465, -0.92], b = [0.80, -0.448, -1.33], knee = [0.76, -0.31, -1.13], bend = [0, 1, 0], width = 0.09, r = 0.011 },
@@ -91,15 +97,15 @@ link = [
 ]
 well = [
   # hidden lower skin of the wing inside the fuselage
-  { outline = [[0.0, -0.95], [0.70, -0.95], [0.70, 1.02], [0.0, 1.02]], depth = 0.02, range = [0.10, 0.34], liner = false, clear = false },
-  { outline = [[0.30, 0.007], [0.30, 0.30], [0.25, 0.60], [0.25, 0.90], [0.30, 1.04], [0.712, 1.04], [0.712, 0.007], [0.706, -0.30], [0.68, -0.93], [0.53, -0.93], [0.46, -0.76], [0.42, -0.30]], depth = 0.60, range = [-0.90, -0.24], liner = false },
-  { plane = "yz", outline = [[0.007, -0.45], [1.04, -0.52], [1.04, -0.15], [0.007, -0.15]], depth = 0.05, range = [-0.75, -0.66], liner = false, clear = false },
+  { outline = [[0.0, -0.95], [0.70, -0.95], [0.70, 1.02], [0.0, 1.02]], depth = 0.02, range = [0.08, 0.21], liner = false, clear = false },
+  { outline = [[0.30, 0.007], [0.30, 0.30], [0.275, 0.60], [0.275, 0.90], [0.30, 1.04], [0.726, 1.04], [0.726, 0.007], [0.726, -0.30], [0.715, -0.93], [0.53, -0.93], [0.46, -0.76], [0.42, -0.30]], depth = 0.60, range = [-0.96, -0.25], liner = false },
+  { plane = "yz", outline = [[0.007, -0.35], [1.04, -0.35], [1.04, -0.19], [0.007, -0.19]], depth = 0.05, range = [-0.75, -0.66], liner = false, clear = false },
 ]
 door = [
-  { name = "GearFrontDoor", gap = 0.0008, thickness = 0.008, range = [-0.90, -0.24], outline = [[0.30, 0.007], [0.712, 0.007], [0.712, 1.04], [0.30, 1.04], [0.25, 0.90], [0.25, 0.60], [0.30, 0.30]], hinge = [[0.728, 0.03, -0.15], [0.728, 0.97, -0.15]], open = 125, shut_when_down = true },
+  { name = "GearFrontDoor", gap = 0.0008, thickness = 0.008, range = [-0.96, -0.25], outline = [[0.30, 0.007], [0.726, 0.007], [0.726, 1.04], [0.30, 1.04], [0.275, 0.90], [0.275, 0.60], [0.30, 0.30]], hinge = [[0.728, 0.03, -0.19], [0.728, 0.97, -0.19]], open = 108, shut_when_down = true },
   # the same door above the widest line that is seen from below
-  { name = "GearFrontDoorTop", plane = "yz", gap = 0.0015, thickness = 0.008, range = [-0.75, -0.66], outline = [[0.007, -0.45], [1.04, -0.52], [1.04, -0.15], [0.007, -0.15]], hinge = [[0.728, 0.03, -0.15], [0.728, 0.97, -0.15]], open = 125, shut_when_down = true },
-  { name = "GearDoor", thickness = 0.008, range = [-0.90, -0.24], outline = [[0.30, 0.007], [0.42, -0.30], [0.46, -0.76], [0.53, -0.93], [0.68, -0.93], [0.706, -0.30], [0.712, 0.007]], hinge = [[0.680, -0.90], [0.711, -0.02]], open = 100 },
+  { name = "GearFrontDoorTop", plane = "yz", gap = 0.0015, thickness = 0.008, range = [-0.75, -0.66], outline = [[0.007, -0.35], [1.04, -0.35], [1.04, -0.19], [0.007, -0.19]], hinge = [[0.728, 0.03, -0.19], [0.728, 0.97, -0.19]], open = 108, shut_when_down = true },
+  { name = "GearDoor", thickness = 0.008, range = [-0.96, -0.25], outline = [[0.30, 0.007], [0.42, -0.30], [0.46, -0.76], [0.53, -0.93], [0.715, -0.93], [0.726, -0.30], [0.726, 0.007]], hinge = [[0.715, -0.90], [0.726, -0.02]], open = 108 },
 ]
 
 [third]

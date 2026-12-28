@@ -31,6 +31,8 @@ public sealed partial class ReadyRoomPanel : CanvasLayer
 
     private OnlineLogisticsStatePacket? _logistics;
     private HBoxContainer? _campaignStrip;
+    private PanelContainer _playModeBadgePanel = null!, _profileBadgePanel = null!;
+    private Label _playModeBadgeLabel = null!, _profileBadgeLabel = null!;
     private PanelContainer _campaignBadgePanel = null!, _afLogisticsCard = null!;
     private Label _campaignBadgeLabel = null!, _campaignSummaryLabel = null!;
     private Label _afLogisticsReadinessLabel = null!, _afLogisticsPadsLabel = null!, _afLogisticsHintLabel = null!, _transportHintLabel = null!;
@@ -305,15 +307,19 @@ public sealed partial class ReadyRoomPanel : CanvasLayer
     {
         if (_briefing is null) { _selectedAirfieldId = string.Empty; return; }
         string? firstMatch = null;
+        string? preferredMatch = null;
+        SpawnKind prefSpawn = _briefing.PreferredDefaultSpawn;
         for (int i = 0; i < _briefing.Airfields.Count; i++)
         {
             OnlineBriefingAirfield af = _briefing.Airfields[i];
             if (!string.Equals(af.Coalition, _selectedCoalition, StringComparison.OrdinalIgnoreCase)) continue;
             if (string.Equals(af.AirfieldId, _selectedAirfieldId, StringComparison.OrdinalIgnoreCase)) return;
             if (firstMatch is null || (af.Operational && !IsAirfieldOperational(firstMatch))) firstMatch = af.AirfieldId;
+            if (preferredMatch is null && af.Operational && IsSpawnKindAllowed(af.SpawnModes, prefSpawn))
+                preferredMatch = af.AirfieldId;
         }
 
-        _selectedAirfieldId = firstMatch ?? string.Empty;
+        _selectedAirfieldId = preferredMatch ?? firstMatch ?? string.Empty;
     }
 
     private bool IsAirfieldOperational(string airfieldId)
@@ -350,8 +356,11 @@ public sealed partial class ReadyRoomPanel : CanvasLayer
                 int idx = _airfieldOption.ItemCount;
                 byte liveReadiness = _mapModel.TryGetAirfieldLogistics(af.AirfieldId, out OnlineLogisticsAirfield laf)
                     ? laf.ReadinessPercent : af.ReadinessPercent;
+                string airTag = af.HasAirSpawnGate
+                    ? $" · {LocalizationService.Tr("online.ready.air_gate_short", Mathf.RoundToInt((float)af.AirGateAltitudeM))}"
+                    : string.Empty;
                 string suffix = af.Operational
-                    ? $"[{FormatTierLabel(af.Tier)} · {liveReadiness}%]"
+                    ? $"[{FormatTierLabel(af.Tier)} · {liveReadiness}%{airTag}]"
                     : $"[{LocalizationService.Tr("online.ready.closed")}]";
                 _airfieldOption.AddItem($"{_mapModel.GetFullAirfieldName(af.AirfieldId)}  {suffix}");
                 _airfieldOption.SetItemMetadata(idx, af.AirfieldId);
@@ -369,8 +378,13 @@ public sealed partial class ReadyRoomPanel : CanvasLayer
                 _airfieldBadgeLabel.AddThemeColorOverride("font_color", selectedAf.Operational ? BrassAccent : AxisColor);
 
                 if (!IsSpawnKindAllowed(selectedAf.SpawnModes, _selectedSpawnKind))
-                    _selectedSpawnKind = (selectedAf.SpawnModes & SpawnModeFlags.Runway) != 0 ? SpawnKind.RunwayThreshold
-                        : (selectedAf.SpawnModes & SpawnModeFlags.Apron) != 0 ? SpawnKind.ApronPad : SpawnKind.AirSpawnGate;
+                {
+                    if (IsSpawnKindAllowed(selectedAf.SpawnModes, _briefing.PreferredDefaultSpawn))
+                        _selectedSpawnKind = _briefing.PreferredDefaultSpawn;
+                    else
+                        _selectedSpawnKind = (selectedAf.SpawnModes & SpawnModeFlags.Runway) != 0 ? SpawnKind.RunwayThreshold
+                            : (selectedAf.SpawnModes & SpawnModeFlags.Apron) != 0 ? SpawnKind.ApronPad : SpawnKind.AirSpawnGate;
+                }
 
                 SyncSpawnModeButtons();
                 RefreshSpawnModeDetail();
@@ -406,12 +420,19 @@ public sealed partial class ReadyRoomPanel : CanvasLayer
     private void RefreshSpawnModeDetail()
     {
         if (!TryGetSelectedAirfield(out OnlineBriefingAirfield af)) { _spawnModeDetailLabel.Text = string.Empty; return; }
+        string airGateKey = _briefing?.MissionProfile switch
+        {
+            OnlineMissionProfile.FastAirCombat => "online.ready.spawn_desc.air_gate_fast",
+            OnlineMissionProfile.LongRangeBomber => "online.ready.spawn_desc.air_gate_bomber",
+            OnlineMissionProfile.BomberSwarmDefense => "online.ready.spawn_desc.air_gate_defense",
+            _ => "online.ready.spawn_desc.air_gate",
+        };
         _spawnModeDetailLabel.Text = _selectedSpawnKind switch
         {
             SpawnKind.ApronPad => LocalizationService.Tr("online.ready.spawn_desc.apron"),
             SpawnKind.RunwayThreshold => LocalizationService.Tr("online.ready.spawn_desc.runway"),
             SpawnKind.AirSpawnGate when af.HasAirSpawnGate => LocalizationService.Tr(
-                "online.ready.spawn_desc.air_gate", Mathf.RoundToInt((float)af.AirGateAltitudeM), Mathf.RoundToInt((float)af.AirGateHeadingDeg)),
+                airGateKey, Mathf.RoundToInt((float)af.AirGateAltitudeM), Mathf.RoundToInt((float)af.AirGateHeadingDeg)),
             _ => string.Empty,
         };
     }
@@ -717,8 +738,14 @@ public sealed partial class ReadyRoomPanel : CanvasLayer
     private void BuildCampaignHeaderStrip()
     {
         if (_campaignStrip is not null || _missionStateBadge?.GetParent()?.GetParent()?.GetParent() is not VBoxContainer outer) return;
-        _campaignStrip = new HBoxContainer { Visible = false }; _campaignStrip.AddThemeConstantOverride("separation", 10);
+        _campaignStrip = new HBoxContainer { Visible = false }; _campaignStrip.AddThemeConstantOverride("separation", 8);
         outer.AddChild(_campaignStrip); outer.MoveChild(_campaignStrip, 1);
+        _playModeBadgePanel = new PanelContainer(); _playModeBadgePanel.AddThemeStyleboxOverride("panel", MakeBox(SubCardBg, BrassBorder, 1, 8.0f, 2.0f));
+        _campaignStrip.AddChild(_playModeBadgePanel);
+        _playModeBadgeLabel = MakeLabel(11, BrassAccent); _playModeBadgePanel.AddChild(_playModeBadgeLabel);
+        _profileBadgePanel = new PanelContainer(); _profileBadgePanel.AddThemeStyleboxOverride("panel", MakeBox(SubCardBg, SubtleBorder, 1, 8.0f, 2.0f));
+        _campaignStrip.AddChild(_profileBadgePanel);
+        _profileBadgeLabel = MakeLabel(11, TextIvory); _profileBadgePanel.AddChild(_profileBadgeLabel);
         _campaignBadgePanel = new PanelContainer(); _campaignBadgePanel.AddThemeStyleboxOverride("panel", MakeBox(SubCardBg, BrassAccent, 1, 8.0f, 2.0f));
         _campaignStrip.AddChild(_campaignBadgePanel);
         _campaignBadgeLabel = MakeLabel(11, BrassAccent); _campaignBadgePanel.AddChild(_campaignBadgeLabel);
@@ -729,8 +756,46 @@ public sealed partial class ReadyRoomPanel : CanvasLayer
     private void RefreshCampaignHeaderStrip()
     {
         if (_campaignStrip is null) return;
-        if (_logistics is null) { _campaignStrip.Visible = false; return; }
+        if (_briefing is null && _logistics is null) { _campaignStrip.Visible = false; return; }
         _campaignStrip.Visible = true;
+
+        if (_briefing is not null)
+        {
+            bool isCoop = _briefing.PlayMode == OnlinePlayMode.Coop;
+            Color coopCol = new(0.32f, 0.90f, 0.76f, 1.0f);
+            Color modeBorder = isCoop ? coopCol : BrassAccent;
+            Color modeBg = isCoop ? new Color(0.08f, 0.24f, 0.22f, 0.95f) : SubCardBg;
+            _playModeBadgePanel.Visible = true;
+            _playModeBadgePanel.AddThemeStyleboxOverride("panel", MakeBox(modeBg, modeBorder, 1, 8.0f, 2.0f));
+            _playModeBadgeLabel.AddThemeColorOverride("font_color", modeBorder);
+            _playModeBadgeLabel.Text = LocalizationService.Tr(isCoop ? "online.mode.coop_badge" : "online.mode.pvp_badge");
+
+            (string profKey, Color profCol) = _briefing.MissionProfile switch
+            {
+                OnlineMissionProfile.FastAirCombat => ("online.profile.fast_air_combat", ContestedColor),
+                OnlineMissionProfile.LongRangeBomber => ("online.profile.long_range_bomber", AlliesColor),
+                OnlineMissionProfile.BomberSwarmDefense => ("online.profile.bomber_swarm_defense", AxisColor),
+                _ => ("online.profile.theatre_ops", TextMuted),
+            };
+            _profileBadgePanel.Visible = true;
+            _profileBadgePanel.AddThemeStyleboxOverride("panel", MakeBox(SubCardBg, profCol, 1, 8.0f, 2.0f));
+            _profileBadgeLabel.AddThemeColorOverride("font_color", profCol);
+            _profileBadgeLabel.Text = LocalizationService.Tr(profKey);
+        }
+        else
+        {
+            _playModeBadgePanel.Visible = false;
+            _profileBadgePanel.Visible = false;
+        }
+
+        if (_logistics is null)
+        {
+            _campaignBadgePanel.Visible = false;
+            _campaignSummaryLabel.Text = string.Empty;
+            return;
+        }
+
+        _campaignBadgePanel.Visible = true;
         bool dyn = _logistics.CampaignMode == OnlineCampaignMode.Dynamic;
         _campaignBadgePanel.AddThemeStyleboxOverride("panel", MakeBox(SubCardBg, dyn ? BrassAccent : SubtleBorder, 1, 8.0f, 2.0f));
         _campaignBadgeLabel.AddThemeColorOverride("font_color", dyn ? BrassAccent : TextMuted);
@@ -878,6 +943,7 @@ public sealed partial class ReadyRoomPanel : CanvasLayer
         SortieRejectReason.NoSpawnSlotAvailable => LocalizationService.Tr("online.reject.no_spawn_slot"),
         SortieRejectReason.AlreadyInFlight => LocalizationService.Tr("online.reject.already_in_flight"),
         SortieRejectReason.InvalidFuelOrConvergence => LocalizationService.Tr("online.reject.invalid_fuel_conv"),
+        SortieRejectReason.CoalitionAiOnly => LocalizationService.Tr("online.reject.coalition_ai_only"),
         _ => LocalizationService.Tr("online.reject.invalid_request"),
     };
 }

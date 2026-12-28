@@ -1420,9 +1420,10 @@ def build_cabin(c: Ar234ShowcaseCockpit, ext: dict) -> None:
         c.tube(f"Arado yoke horn {'R' if side > 0 else 'L'}", horn_pts, .0135, "black", 3)
         c.knob_sculpted(f"Yoke horn endcap {'R' if side > 0 else 'L'}",
                         side * 0.104, 3.704, -0.124, .015, .015, .012, "black")
-    c.disk("Bomb release button bezel", (0.106, 3.691, -0.147), .009, .006, "steel", 16, (0, 1, 0))
-    c.disk("Bomb release thumb button", (0.106, 3.686, -0.147), .0068, .007, "red", 16, (0, 1, 0))
-    c.disk("Radio push-to-talk button", (-0.106, 3.688, -0.147), .0065, .006, "yellow", 14, (0, 1, 0))
+    # D.(Luft) T. 2234 B-2 Teil 8B p. 144 & Abb. 80 #55/#57: electric bomb release button on LEFT horn, radio PTT on RIGHT horn.
+    c.disk("Bomb release button bezel", (-0.106, 3.691, -0.147), .009, .006, "steel", 16, (0, 1, 0))
+    c.disk("Bomb release thumb button", (-0.106, 3.686, -0.147), .0068, .007, "red", 16, (0, 1, 0))
+    c.disk("Radio push-to-talk button", (0.106, 3.688, -0.147), .0065, .006, "yellow", 14, (0, 1, 0))
     c.animated_specs.append(("ControlColumn", list(c.group.objects)[col_before:], (0.0, 3.740, col_pivot_z), None))
 
     # 6. Cast Luftwaffe Rudder Pedals (animated RudderPedalLeft / RudderPedalRight on open nose truss)

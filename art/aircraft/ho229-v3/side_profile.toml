@@ -1,0 +1,76 @@
+# Side outline of the Horten Ho 229 V3 (Go 229 A-0) in the frame of the model (y forward, z up, metres).
+# Checked by tools/check_side_profile.py (spec 0140).
+#
+# Sources (100% Public Domain / CC0 primary drawings & wartime captured V3 photographs; zero GLB sampling, zero CC BY-SA):
+#   S   Wikimedia Commons Public Domain vector 3-view "Horten HIX line drawing.svg" (84 vector paths). Front view
+#       wingspan 421.62 SVG units = 16.76 m -> scale 0.039751 m/u (side length 188.00 u = 7.473 m vs published 7.47 m;
+#       plan span 410.79 u -> 0.040800 m/u). Side profile rotated +9.46 deg from flight chord (+1.42 deg) into the real
+#       V3 tricycle ground-attitude datum (+10.88 deg nose-up) confirmed by wartime photograph A, anchored at nose tip
+#       (y = +3.506 m, z = +0.571 m).
+#   A   Wikimedia Commons Public Domain 1945 USAAF side photograph "Horten Ho9 airfield.jpg" of the captured Horten
+#       Ho 229 V3 center section standing on its tricycle undercarriage at Friedrichroda (horizon-leveled +1.8 deg;
+#       measured nose-to-tail pitch +11.3 deg, scale 66.5 px/m from 3.67 m wheelbase & 1.015 m He 177A nose wheel).
+#       Primary source for the V3-specific tall twin Jumo 004B dorsal engine cowlings (which sit higher than the earlier
+#       H.IX V2 line drawing S) and direct confirmation of the smooth, continuous lower longeron belly line with zero
+#       step aft of the nose wheel bay.
+#   K   Wikimedia Commons CC0 2-view "KN Horten Ho9V3 Go229 1945.jpg" (planform & side cross-check).
+#   N   Wikimedia Commons CC BY 2.0 NASM Udvar-Hazy Ho 229 V3 preservation photos (27574666023, 28112166201) & PD
+#       wartime hangar rear photo "Horten Ho9 chassis 2.jpg" (confirming twin Jumo 004B cowling humps, flat belly
+#       underside, and 62 deg raked armoured windscreen ahead of the cockpit).
+#   G   art/aircraft/ho229-v3/gear_reference.toml & S (1015x380 mm He 177A nose tyre, 660x160 mm Bf 109G main tyres,
+#       nose wheel 1.22 m and main wheels 4.85 m aft of nose).
+#
+# Frame: Blender +Y nose, +Z up; flying wing pitched at its real ~+10.9 deg tricycle ground attitude so nose tip sits
+# at (+3.506, +0.571), canopy crown at +1.19 m, beaver-tail sting at (-3.615, -0.797), and ground plane at z = -1.600 m.
+#
+# Notes:
+#   - Tailless flying wing (no vertical fin or rudder); outer swept wings (|x| up to 8.38 m) appear in the side
+#     silhouette behind y = -1.0 m above the beaver tail.
+#   - Landing gear legs, doors, wheels, and Jumo 004B exhaust cones live in Gear*/ExteriorHardware (APART).
+
+tolerance_m = 0.035
+
+# Upper outline: nose fairing, raked armoured windscreen, teardrop canopy, V3 Jumo 004B dorsal humps, swept wing & beaver tail. [y, z]
+top = [
+  # Nose fairing, raked windscreen & canopy dome (S & A, preserving 62.1 deg armoured windscreen optics)
+  [3.35, 0.810, 0.045], [2.90, 1.045, 0.045], [2.50, 1.175, 0.045], [2.00, 1.150, 0.04], [1.50, 1.045, 0.04],
+  # Aft canopy fairing & tall V3 twin Jumo 004B upper engine cowling humps (A wartime V3 photo & N)
+  [1.00, 0.870, 0.045], [0.50, 0.695, 0.045], [0.00, 0.560, 0.045], [-0.50, 0.380, 0.045],
+  # Rear exhaust trough, swept outer wingtips (|x|=6..8.38 m), and sloping beaver-tail spine (A & S)
+  [-1.00, 0.145, 0.045], [-1.50, 0.020, 0.045], [-2.00, -0.085, 0.05], [-2.50, -0.205, 0.05],
+  [-3.00, -0.565, 0.055], [-3.40, -0.700, 0.055],
+]
+
+# Lower outline: smooth continuous center-section belly from nose chin through main-gear bay to beaver tail (S & A). [y, z]
+bottom = [
+  # Forward nose chin & nose-wheel bay underside (S & A agree to <= 2 cm)
+  [3.20, 0.300, 0.04], [2.90, 0.205, 0.04], [2.50, 0.085, 0.04], [2.00, -0.030, 0.04],
+  [1.50, -0.130, 0.04], [1.00, -0.220, 0.04], [0.50, -0.310, 0.04],
+  # Smooth center-section belly aft of nose bay (A straight lower longeron & S; NO vertical step at y=+0.40!)
+  [0.20, -0.355, 0.04], [0.00, -0.385, 0.04], [-0.50, -0.455, 0.04], [-1.00, -0.520, 0.04],
+  [-1.50, -0.575, 0.04], [-2.00, -0.630, 0.04], [-2.50, -0.680, 0.04],
+  [-3.00, -0.735, 0.045], [-3.40, -0.780, 0.045],
+]
+
+# Planform half-widths from S vector plan view (16.76 m printed wingspan -> 8.38 m half-span).
+[[width]]
+name = "wing half-span"
+node = ["ExteriorStatic"]
+y = -2.35
+x = 8.375
+tolerance_m = 0.05
+
+# Standing parts outside the airframe outline: oversized He 177A nose wheel & Bf 109G main wheels (S, A, G).
+[[part]]
+name = "nose wheel"
+node = ["GearWheelTail_tyre"]
+at_y = { middle = 2.27 }
+at_z = { low = -1.600, high = -0.615 }
+tolerance_m = 0.04
+
+[[part]]
+name = "main wheel"
+node = ["GearWheelL_tyre", "GearWheelR_tyre"]
+at_y = { middle = -1.40 }
+at_z = { low = -1.593, high = -0.931 }
+tolerance_m = 0.04

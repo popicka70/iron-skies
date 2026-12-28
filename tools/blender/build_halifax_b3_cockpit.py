@@ -1517,11 +1517,17 @@ def build_cabin(c: HalifaxShowcaseCockpit, ext: dict) -> None:
 
     # 3. Aft Navigator / Wireless Companionway Bulkhead & Blackout Curtain Frame (Y = AFT_BULKHEAD_Y = 3.780)
     y_aft = AFT_BULKHEAD_Y
-    aft_zs = (FLOOR_Z - 0.010, 0.62, 0.80, 0.98, 1.14, 1.24, 1.32)
+    aft_zs = (FLOOR_Z - 0.010, 0.62, 0.80, 0.98, 1.14, 1.23, 1.285)
     aft_sb = []
     for z in aft_zs:
-        ox = hull_outer_x(y_aft, z, hull_bvh, skin_bvh) - 0.036
-        tz_c = hull_top_z(max(0.16, ox * 0.5), y_aft, hull_bvh, skin_bvh) - 0.036
+        ox = min(
+            hull_outer_x(y_aft, z, hull_bvh, skin_bvh),
+            hull_outer_x(y_aft + 0.024, z, hull_bvh, skin_bvh),
+        ) - 0.044
+        tz_c = min(
+            hull_top_z(max(0.16, ox), y_aft, hull_bvh, skin_bvh),
+            hull_top_z(max(0.16, ox), y_aft + 0.024, hull_bvh, skin_bvh),
+        ) - 0.030
         if z <= tz_c:
             aft_sb.append((max(0.20, ox), z))
     lip_aft = [(-x, z) for x, z in reversed(aft_sb)] + aft_sb
@@ -1939,8 +1945,8 @@ def build_canopy(c: HalifaxShowcaseCockpit, ext: dict) -> None:
         w = 0.81 if s <= 4.44 else 0.805
         sill_z = 0.825
         t_r = max(0.0, min(1.0, (s - 3.48) / (4.44 - 3.48)))
-        roof_z = 1.380 * (1.0 - t_r) + 1.375 * t_r
-        sh_z = 1.295
+        roof_z = 1.330 * (1.0 - t_r) + 1.342 * t_r
+        sh_z = 1.260
         w_sill = w * 0.96 + 0.010
         w_sh = w_sill * 0.82
         w_roof = w_sill * 0.54
@@ -1995,10 +2001,10 @@ def build_canopy(c: HalifaxShowcaseCockpit, ext: dict) -> None:
             )
             shadows.append(c.tube(f"Canopy shadow long_{li}_{bi}", seg, .0052, "frame", 2))
 
-    # Central overhead EMERGENCY roof escape hatch release handle & placard (photo IWM_D_6051)
-    c.box("Emergency escape latch bar", (0.0, 4.555, 1.352), (.160, .024, .016), "frame", .003)
-    c.rod("Emergency escape handle", (-0.040, 4.555, 1.344), (0.040, 4.555, 1.344), .0045, "red", 10)
-    c.placard_front("Emergency", 0.0, 4.535, 1.340, 0.145, 0.024, tilt_deg=-40.0)
+    # Central overhead EMERGENCY roof escape hatch release handle & placard (photo IWM_D_6051; lowered with AP 1480A roof)
+    c.box("Emergency escape latch bar", (0.0, 4.555, 1.307), (.160, .024, .016), "frame", .003)
+    c.rod("Emergency escape handle", (-0.040, 4.555, 1.299), (0.040, 4.555, 1.299), .0045, "red", 10)
+    c.placard_front("Emergency", 0.0, 4.535, 1.295, 0.145, 0.024, tilt_deg=-40.0)
 
     # Port Direct-Vision (DV) clear-vision sliding panel bar (lowered to t=0.36 matching BAPC544 replica) & sill latch
     t_dv = 0.36
@@ -2088,11 +2094,11 @@ def build_panel(c: HalifaxShowcaseCockpit, ext: dict) -> None:
 
     # 1. Peaked-Gable Port Pilot Main Board & Starboard Front Board (AP 1719C Fig. 1)
     y_pb = PANEL_Y + 0.024
-    ox_p0 = min(0.675, hull_outer_x(y_pb, 0.735, hull_bvh, skin_bvh) - 0.044)
+    ox_p0 = min(0.675, hull_outer_x(y_pb, 0.695, hull_bvh, skin_bvh) - 0.044)
     ox_p1 = min(0.655, hull_outer_x(y_pb, 0.855, hull_bvh, skin_bvh) - 0.044)
     ox_p2 = min(0.615, hull_outer_x(y_pb, 0.945, hull_bvh, skin_bvh) - 0.046)
     pilot_outline = [
-        (-ox_p0, 0.735), (-0.074, 0.735), (-0.074, 1.032),
+        (-ox_p0, 0.695), (-0.074, 0.695), (-0.074, 1.032),
         (-0.300, 1.022), (-0.486, 1.005), (-ox_p2, 0.945), (-ox_p1, 0.855),
     ]
     c.plate("Pilot instrument board backing", pilot_outline, PANEL_Y, .022, "frame", .004)
@@ -2102,7 +2108,7 @@ def build_panel(c: HalifaxShowcaseCockpit, ext: dict) -> None:
         p_face.data.flip_normals()
 
     stbd_outline = [
-        (-0.076, 0.735), (ox_p0, 0.735), (ox_p1, 0.855),
+        (-0.076, 0.695), (ox_p0, 0.695), (ox_p1, 0.855),
         (ox_p2, 0.945), (0.440, 1.002), (0.074, 1.032), (-0.076, 1.032),
     ]
     c.plate("Engineer instrument board backing", stbd_outline, PANEL_Y, .022, "frame", .004)
@@ -2123,22 +2129,22 @@ def build_panel(c: HalifaxShowcaseCockpit, ext: dict) -> None:
 
     # Structural panel stanchions anchoring instrument board to floor
     for sx_s in (-0.560, -0.140, 0.140, 0.560):
-        c.rod("Panel support strut", (sx_s, PANEL_Y + .020, 0.765),
+        c.rod("Panel support strut", (sx_s, PANEL_Y + .020, 0.725),
               (sx_s, PANEL_Y + .020, FLOOR_Z + 0.015), .011, "frame", 12)
-    c.box("Port lower switch apron", (-0.360, PANEL_Y + .015, 0.715), (.380, .020, .076),
+    c.box("Port lower switch apron", (-0.360, PANEL_Y + .015, 0.680), (.380, .020, .056),
           "subpanel", .004, rotation=(math.radians(-12.0), 0, 0))
-    c.box("Starboard lower switch apron", (0.370, PANEL_Y + .015, 0.715), (.380, .020, .076),
+    c.box("Starboard lower switch apron", (0.370, PANEL_Y + .015, 0.680), (.380, .020, .056),
           "subpanel", .004, rotation=(math.radians(-12.0), 0, 0))
     # Outboard cheek gussets closing the 3 cm vertical slit between panel edge and cockpit tub wall under coaming
     for side_g, stag in ((-1, "L"), (1, "R")):
         yg = PANEL_Y + 0.012
         ox_g0 = hull_outer_x(yg, FLOOR_Z + 0.04, hull_bvh, skin_bvh) - 0.028
-        ox_g1 = hull_outer_x(yg, 0.735, hull_bvh, skin_bvh) - 0.026
+        ox_g1 = hull_outer_x(yg, 0.695, hull_bvh, skin_bvh) - 0.026
         ox_g2 = hull_outer_x(yg, 0.855, hull_bvh, skin_bvh) - 0.024
         z_gtop = min(0.942, hull_top_z(side_g * ox_p2, yg, hull_bvh, skin_bvh) - 0.028)
         c.plate(f"Panel side closing gusset {stag}", [
             (side_g * 0.490, FLOOR_Z + 0.015), (side_g * ox_g0, FLOOR_Z + 0.015),
-            (side_g * ox_g1, 0.735), (side_g * ox_g2, 0.855),
+            (side_g * ox_g1, 0.695), (side_g * ox_g2, 0.855),
             (side_g * ox_p2, z_gtop), (side_g * 0.490, z_gtop),
         ], yg, .014, "frame", .002)
 
@@ -2174,59 +2180,59 @@ def build_panel(c: HalifaxShowcaseCockpit, ext: dict) -> None:
     c.disk("Altimeter center cap", (-0.398, BLIND_Y - .016, 0.882), .0034, .002, "black", 14)
     c.live.append(c.disk("SlipBall", (-0.202, BLIND_Y - .017, 0.869), .0036, .005, "ink", 18))
 
-    # 3. AP 1719C Fig. 1 Horizontal Row DIRECTLY UNDER 6-Pack: #4 FlapInd + #9 Boost1-4
-    c.instrument("FlapInd", -0.432, PANEL_Y - .002, 0.806, 0.020, None, tile="FlapInd", flange_mat="frame")
-    for idx_b, bx_p in enumerate((-0.376, -0.320, -0.264, -0.208), start=1):
-        c.instrument(f"Boost{idx_b}", bx_p, PANEL_Y - .002, 0.806, 0.020, "needle", tile=f"Boost{idx_b}", flange_mat="oxide")
+    # 3. AP 1719C Fig. 1 Horizontal Row DIRECTLY UNDER 6-Pack: #3 DRCompass, #4 FlapInd & #9 Boost1-4
+    c.instrument("DRCompass", -0.440, PANEL_Y - .002, 0.785, 0.025, None, tile="Compass", flange_mat="frame")
+    c.instrument("FlapInd", -0.352, PANEL_Y - .002, 0.795, 0.020, None, tile="FlapInd", flange_mat="frame")
+    for idx_b, bx_p in enumerate((-0.288, -0.230, -0.172, -0.114), start=1):
+        c.instrument(f"Boost{idx_b}", bx_p, PANEL_Y - .002, 0.795, 0.020, "needle", tile=f"Boost{idx_b}", flange_mat="oxide")
 
-    # Bottom Pilot Row (Z = 0.752): #24 Ignition, Round #23 UndercarriageDial + Compact Lamps, #22 Ignition, 3-Axis Trims
-    c.instrument("UndercarriageDial", -0.280, PANEL_Y - .002, 0.752, 0.021, None, flange_mat="frame")
-    c.box("Undercarriage indicator box", (-0.338, PANEL_Y - .008, 0.752), (.072, .016, .036), "frame", .003)
-    c.placard_front("Undercarriage", -0.338, PANEL_Y - .017, 0.761, 0.064, 0.014)
+    # Bottom Pilot Row (Z = 0.728): #24 Ignition, Compact Lamps, Round #23 UndercarriageDial, 3-Axis Trims
+    c.instrument("UndercarriageDial", -0.235, PANEL_Y - .002, 0.728, 0.020, None, flange_mat="frame")
+    c.box("Undercarriage indicator box", (-0.312, PANEL_Y - .008, 0.728), (.072, .016, .034), "frame", .003)
+    c.placard_front("Undercarriage", -0.312, PANEL_Y - .017, 0.737, 0.064, 0.013)
     for gx, gname, gmat in (
-        (-0.358, "GearDownLeft", "green"),
-        (-0.338, "GearUp", "red"),
-        (-0.318, "GearDownRight", "green"),
+        (-0.332, "GearDownLeft", "green"),
+        (-0.312, "GearUp", "red"),
+        (-0.292, "GearDownRight", "green"),
     ):
-        c.disk("Gear lamp bezel", (gx, PANEL_Y - .016, 0.744), .0065, .004, "steel", 16)
-        c.live.append(c.disk(gname, (gx, PANEL_Y - .019, 0.744), .0046, .005, gmat, 16))
-    for kx_i in (-0.425, -0.405):
-        c.disk("Ignition nut", (kx_i, PANEL_Y - .005, 0.752), .0048, .005, "steel", 12)
-        c.rod("Ignition toggle", (kx_i, PANEL_Y - .007, 0.752), (kx_i, PANEL_Y - .019, 0.760), .0020, "alloy", 10)
-    c.instrument("PitchTrim", -0.195, PANEL_Y - .003, 0.752, 0.017, "needle", flange_mat="frame")
-    c.instrument("RollTrim", -0.152, PANEL_Y - .003, 0.752, 0.017, "needle", flange_mat="frame")
-    c.instrument("YawTrim", -0.109, PANEL_Y - .003, 0.752, 0.017, "needle", flange_mat="frame")
-    c.placard_front("Limits", -0.300, PANEL_Y - .005, 0.708, 0.175, 0.020)
+        c.disk("Gear lamp bezel", (gx, PANEL_Y - .016, 0.721), .0065, .004, "steel", 16)
+        c.live.append(c.disk(gname, (gx, PANEL_Y - .019, 0.721), .0046, .005, gmat, 16))
+    for kx_i in (-0.395, -0.375):
+        c.disk("Ignition nut", (kx_i, PANEL_Y - .005, 0.728), .0048, .005, "steel", 12)
+        c.rod("Ignition toggle", (kx_i, PANEL_Y - .007, 0.728), (kx_i, PANEL_Y - .019, 0.736), .0020, "alloy", 10)
+    c.instrument("PitchTrim", -0.168, PANEL_Y - .003, 0.728, 0.016, "needle", flange_mat="frame")
+    c.instrument("RollTrim", -0.125, PANEL_Y - .003, 0.728, 0.016, "needle", flange_mat="frame")
+    c.instrument("YawTrim", -0.082, PANEL_Y - .003, 0.728, 0.016, "needle", flange_mat="frame")
+    c.placard_front("Limits", -0.300, PANEL_Y - .005, 0.684, 0.175, 0.020)
 
-    # Far-Port Panel (#6 BeamApproach, #5 ARI cover switch, #2 OxygenFlow, #3 D.R. Compass, #27 AirTemp, #28 AutopilotPress)
-    c.instrument("BeamApproach", -0.545, PANEL_Y - .002, 0.956, 0.022, None, flange_mat="frame")
-    c.box("ARI destruction switch box", (-0.580, PANEL_Y - .009, 0.916), (.030, .016, .024), "red", .002)
-    c.instrument("OxygenFlow", -0.595, PANEL_Y - .002, 0.878, 0.017, None, flange_mat="frame")
-    c.instrument("DRCompass", -0.515, PANEL_Y - .002, 0.878, 0.030, None, tile="Compass", flange_mat="frame")
-    c.instrument("AutopilotPress", -0.585, PANEL_Y - .002, 0.798, 0.019, None, flange_mat="frame")
-    c.instrument("AirTemp", -0.515, PANEL_Y - .002, 0.798, 0.019, None, flange_mat="frame")
+    # Far-Port Panel (#6 BeamApproach, #5 ARI cover switch, #2 OxygenFlow, #28 AutopilotPress, #27 AirTemp)
+    c.instrument("BeamApproach", -0.515, PANEL_Y - .002, 0.950, 0.021, None, flange_mat="frame")
+    c.box("ARI destruction switch box", (-0.545, PANEL_Y - .009, 0.890), (.030, .016, .024), "red", .002)
+    c.instrument("OxygenFlow", -0.555, PANEL_Y - .002, 0.790, 0.017, None, flange_mat="frame")
+    c.instrument("AutopilotPress", -0.555, PANEL_Y - .002, 0.728, 0.018, None, flange_mat="frame")
+    c.instrument("AirTemp", -0.495, PANEL_Y - .002, 0.728, 0.018, None, flange_mat="frame")
 
-    # 4. Center-Top V-Apex (#10 Suction, #11 Landing Lamp Switch, Hooded Circular #12 D.F. Visual Indicator)
-    c.instrument("Suction", -0.015, PANEL_Y - .002, 0.996, 0.020, None, flange_mat="frame")
-    c.box("DF indicator housing", (-0.015, 4.805, 1.062), (.062, .054, .062), "frame", .005)
-    c.instrument("DfIndicator", -0.015, 4.776, 1.062, 0.023, None, flange_mat="frame")
+    # 4. Center-Top V-Apex (#10 Suction, Hooded Circular #12 D.F. Visual Indicator)
+    c.instrument("Suction", -0.055, PANEL_Y - .002, 0.988, 0.019, None, flange_mat="frame")
+    c.box("DF indicator housing", (-0.010, 4.805, 1.062), (.062, .054, .062), "frame", .005)
+    c.instrument("DfIndicator", -0.010, 4.775, 1.062, 0.023, None, flange_mat="frame")
 
-    # 5. Starboard Front Board: ONLY 2×2 Hercules Rpm1-4 Cluster (`#13`) Above Quadrant, Bomb Jettison (`#14`),
-    #    Bomb Door Lamps (`#15`), Brake Pressure (`#19`) & Aux Fuel (`#56`)
+    # 5. Starboard Front Board: 2×2 Hercules Rpm1-4 Cluster (`#13`) Above Quadrant, Bomb Jettison (`#14`),
+    #    Bomb Door Lamps (`#15`), Brake Pressure (`#19`) Beside Quadrant & Aux Fuel (`#56`)
     for idx_e, (rx_e, rz_e) in enumerate((
-        (0.075, 0.990), (0.155, 0.990),
-        (0.075, 0.916), (0.155, 0.916),
+        (0.038, 0.985), (0.118, 0.985),
+        (0.038, 0.912), (0.118, 0.912),
     ), start=1):
         c.instrument(f"Rpm{idx_e}", rx_e, PANEL_Y - .002, rz_e, 0.025, "needle", tile=f"Rpm{idx_e}", flange_mat="frame")
-    c.box("Bomb jettison switch box", (0.275, PANEL_Y - .010, 0.975), (.068, .022, .040), "black", .004)
-    c.disk("Bomb jettison button", (0.275, PANEL_Y - .022, 0.975), .011, .012, "red", 16)
+    c.box("Bomb jettison switch box", (0.245, PANEL_Y - .010, 0.975), (.068, .022, .040), "black", .004)
+    c.disk("Bomb jettison button", (0.245, PANEL_Y - .022, 0.975), .011, .012, "red", 16)
     for k in range(3):
-        lx_b = 0.255 + k * 0.036
+        lx_b = 0.225 + k * 0.036
         c.disk(f"Bomb door bezel {k}", (lx_b, PANEL_Y - .006, 0.920), .0080, .005, "steel", 14)
         c.disk(f"Bomb door lamp {k}", (lx_b, PANEL_Y - .010, 0.920), .0055, .006, "amber" if k != 1 else "green", 14)
-    c.instrument("BrakePress", 0.385, PANEL_Y - .002, 0.855, 0.024, None, flange_mat="frame")
-    c.instrument("AuxFuel", 0.475, PANEL_Y - .002, 0.855, 0.024, None, tile="FuelQty", flange_mat="frame")
-    c.box("Front oxygen regulator", (0.420, PANEL_Y - .014, 0.775), (.072, .028, .054), "oxygen_blue", .005)
+    c.instrument("BrakePress", 0.235, PANEL_Y - .002, 0.785, 0.023, None, flange_mat="frame")
+    c.instrument("AuxFuel", 0.355, PANEL_Y - .002, 0.855, 0.024, None, tile="FuelQty", flange_mat="frame")
+    c.box("Front oxygen regulator", (0.355, PANEL_Y - .014, 0.765), (.072, .028, .054), "oxygen_blue", .005)
 
     # 6. AP 1719C Fig. 2 #34 Open P.8 Bowl Magnetic Compass on Low Pedestal Between Pilot Knees & Panel
     comp_x, comp_y, comp_z = -0.440, 4.695, 0.675
@@ -2259,8 +2265,8 @@ def build_panel(c: HalifaxShowcaseCockpit, ext: dict) -> None:
     )
     c.covers.append(p8_glass)
 
-    # 7. Compact Tall Overhead Feathering, Recognition & Lighting Box (`AP 1719C Fig. 2 #37-42`, width = 0.22 m)
-    oh_y, oh_z = 4.630, 1.305
+    # 7. Compact Tall Overhead Feathering, Recognition & Lighting Box (`AP 1719C Fig. 2 #37-42`, width = 0.22 m; lowered with AP 1480A roof)
+    oh_y, oh_z = 4.630, 1.262
     c.box("Overhead eyebrow switch box", (0.0, oh_y, oh_z), (.220, .092, .072), "frame", .006)
     c.box("Overhead eyebrow faceplate", (0.0, oh_y - .046, oh_z), (.204, .007, .060), "black", .002)
     for ox_b in (-0.075, 0.075):
@@ -2474,11 +2480,11 @@ def build_shadow_proxy(c: HalifaxShowcaseCockpit, ext: dict) -> None:
         ])
     c.live.append(c.skin("CabinShadowTub", rings, "frame", smooth=False))
     c.live.append(c.plate("CabinShadowPanel", [
-        (-0.65, 0.74), (0.65, 0.74), (0.60, 0.94), (0.07, 1.03), (-0.07, 1.03), (-0.60, 0.94),
+        (-0.65, 0.70), (0.65, 0.70), (0.60, 0.94), (0.07, 1.03), (-0.07, 1.03), (-0.60, 0.94),
     ], PANEL_Y + 0.012, .010, "frame", 0))
     c.live.append(c.plate("CabinShadowHeadPlate", [
         (-0.68, 0.82), (-0.68, FLOOR_Z), (0.68, FLOOR_Z), (0.68, 0.82),
-        (0.46, 1.24), (-0.46, 1.24),
+        (0.46, 1.20), (-0.46, 1.20),
     ], AFT_BULKHEAD_Y + 0.008, .010, "frame", 0))
 
 

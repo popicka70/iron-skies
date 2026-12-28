@@ -109,8 +109,11 @@ public sealed class OnlineTaskGenerator
     private struct RevealedIntelRecord { public bool Used; public string TargetId; public double ExactLat, ExactLon; public uint CoalitionMask; }
 
     private readonly OperationDefinition _operation;
+    private readonly OperationAiTuning _tuning;
+    private readonly OnlinePlayMode _playMode;
+    private readonly int _coopPlayerCoalitionIndex;
     private readonly int _minTasksPerCoalition, _maxTasksPerCoalition, _targetTasksPerCoalition;
-    private readonly double _defaultDurationS;
+    private readonly double _defaultDurationS, _effectiveCapHoldTargetS;
     private readonly AirfieldPoint[] _airfields;
     private readonly TaskRecord[] _tasks = new TaskRecord[OnlineNetProtocol.MaxDynamicTasks];
     private readonly ReconCarrierRecord[] _reconCarriers = new ReconCarrierRecord[MaxTrackedReconPeers];
@@ -130,10 +133,18 @@ public sealed class OnlineTaskGenerator
     public OnlineTaskGenerator(
         OperationDefinition operation, AirfieldCatalog? airfieldCatalog = null, ulong? seedOverride = null,
         int minTasksPerCoalition = DefaultMinTasksPerCoalition, int maxTasksPerCoalition = DefaultMaxTasksPerCoalition,
-        double defaultTaskDurationSeconds = DefaultTaskDurationSeconds)
+        double defaultTaskDurationSeconds = DefaultTaskDurationSeconds,
+        OnlinePlayMode? playModeOverride = null, int coopPlayerCoalitionIndex = -1)
     {
         _operation = operation ?? throw new ArgumentNullException(nameof(operation));
         OperationDefinition.Validate(operation);
+        _tuning = operation.EffectiveAiTuning;
+        _playMode = playModeOverride ?? operation.DefaultPlayMode;
+        _coopPlayerCoalitionIndex = _playMode == OnlinePlayMode.Coop
+            ? (coopPlayerCoalitionIndex >= 0 && coopPlayerCoalitionIndex < operation.Coalitions.Length
+                ? coopPlayerCoalitionIndex
+                : operation.FindCoalitionIndex(operation.ResolveEffectiveCoopCoalition()))
+            : -1;
 
         _minTasksPerCoalition = minTasksPerCoalition < 1 ? DefaultMinTasksPerCoalition : minTasksPerCoalition;
         _maxTasksPerCoalition = maxTasksPerCoalition < _minTasksPerCoalition ? _minTasksPerCoalition : maxTasksPerCoalition;
@@ -141,8 +152,15 @@ public sealed class OnlineTaskGenerator
         if (_maxTasksPerCoalition > capPerSide) _maxTasksPerCoalition = capPerSide;
         if (_minTasksPerCoalition > _maxTasksPerCoalition) _minTasksPerCoalition = _maxTasksPerCoalition;
         _targetTasksPerCoalition = _maxTasksPerCoalition;
-        _defaultDurationS = defaultTaskDurationSeconds > 30.0 && double.IsFinite(defaultTaskDurationSeconds)
+        double tempo = _tuning.AirCombatTempoMultiplier >= OperationAiTuning.MinTempoMultiplier
+            ? _tuning.AirCombatTempoMultiplier
+            : 1.0;
+        double baseDurationS = defaultTaskDurationSeconds > 30.0 && double.IsFinite(defaultTaskDurationSeconds)
             ? defaultTaskDurationSeconds : DefaultTaskDurationSeconds;
+        _defaultDurationS = tempo > 1.001
+            ? DeterministicMath.Max(180.0, baseDurationS / tempo)
+            : baseDurationS;
+        _effectiveCapHoldTargetS = DeterministicMath.Max(30.0, CapHoldTargetSeconds / tempo);
 
         _rng = new DeterministicRandom(seedOverride ?? ComputeOperationSeed(operation));
         var slots = new SpawnSlotManager(operation, airfieldCatalog);
@@ -169,10 +187,14 @@ public sealed class OnlineTaskGenerator
     public int PendingGciAlertCount => _gciQueueCount;
     public int PendingSectorShiftCount => _sectorShiftQueueCount;
 
-    public static string GetTitleKey(OnlineTaskKind kind) => kind switch
+    public static string GetTitleKey(OnlineTaskKind kind) => GetTitleKey(kind, OnlineMissionProfile.TheatreOps);
+
+    public static string GetTitleKey(OnlineTaskKind kind, OnlineMissionProfile profile) => kind switch
     {
         OnlineTaskKind.BomberStreamEscort => "online.task.bomber_escort",
-        OnlineTaskKind.BomberStreamIntercept => "online.task.bomber_intercept",
+        OnlineTaskKind.BomberStreamIntercept => profile == OnlineMissionProfile.BomberSwarmDefense
+            ? "online.task.bomber_swarm_defense"
+            : "online.task.bomber_intercept",
         OnlineTaskKind.FrontlineCas => "online.task.frontline_cas",
         OnlineTaskKind.LogisticsInterdiction => "online.task.logistics_interdiction",
         OnlineTaskKind.AerialRecon => "online.task.aerial_recon",
@@ -485,10 +507,10 @@ public sealed class OnlineTaskGenerator
                 continue;
             if (SpawnSlotManager.HorizontalDistanceMeters(t.ExactLat, t.ExactLon, lat, lon) > t.SearchRadiusM) continue;
 
-            t.CapHoldSeconds += CapHoldTargetSeconds * 0.25;
-            t.ProgressPercent = (byte)DeterministicMath.Floor(DeterministicMath.Clamp(t.CapHoldSeconds / CapHoldTargetSeconds, 0.0, 1.0) * 100.0 + 0.5);
+            t.CapHoldSeconds += _effectiveCapHoldTargetS * 0.25;
+            t.ProgressPercent = (byte)DeterministicMath.Floor(DeterministicMath.Clamp(t.CapHoldSeconds / _effectiveCapHoldTargetS, 0.0, 1.0) * 100.0 + 0.5);
             _pendingEvents |= OnlineTaskTickEvents.TasksUpdated;
-            if (t.CapHoldSeconds >= CapHoldTargetSeconds) CompleteTask(ref t, OnlineTaskStatus.Succeeded);
+            if (t.CapHoldSeconds >= _effectiveCapHoldTargetS) CompleteTask(ref t, OnlineTaskStatus.Succeeded);
             matched = true;
         }
 
@@ -520,9 +542,9 @@ public sealed class OnlineTaskGenerator
                     if (advantage > 0)
                     {
                         t.CapHoldSeconds += dt * (advantage > 2 ? 2.0 : advantage);
-                        byte nextProg = (byte)DeterministicMath.Floor(DeterministicMath.Clamp(t.CapHoldSeconds / CapHoldTargetSeconds, 0.0, 1.0) * 100.0 + 0.5);
+                        byte nextProg = (byte)DeterministicMath.Floor(DeterministicMath.Clamp(t.CapHoldSeconds / _effectiveCapHoldTargetS, 0.0, 1.0) * 100.0 + 0.5);
                         if (nextProg != t.ProgressPercent) { t.ProgressPercent = nextProg; events |= OnlineTaskTickEvents.TasksUpdated; }
-                        if (t.CapHoldSeconds >= CapHoldTargetSeconds) { CompleteTask(ref t, OnlineTaskStatus.Succeeded); completed++; continue; }
+                        if (t.CapHoldSeconds >= _effectiveCapHoldTargetS) { CompleteTask(ref t, OnlineTaskStatus.Succeeded); completed++; continue; }
                     }
                 }
 
@@ -540,13 +562,20 @@ public sealed class OnlineTaskGenerator
         }
 
         for (int c = 0; c < _operation.Coalitions.Length; c++) _coalitionActiveScratch[c] = CountActiveTasksForCoalition(c);
-        if (_operation.Coalitions.Length >= 2 && !HasAnyActiveBomberPair())
+        int desiredBomberPairs = _tuning.MaxConcurrentBomberWaves;
+        if (_operation.Coalitions.Length >= 2 && desiredBomberPairs > 0)
         {
-            int attacker = NextRngInt(_operation.Coalitions.Length);
-            int defender = (attacker + 1) % _operation.Coalitions.Length;
-            if (_coalitionActiveScratch[attacker] < _maxTasksPerCoalition && _coalitionActiveScratch[defender] < _maxTasksPerCoalition
-                && TryCreatePairedBomberTasks(attacker, defender))
-            { _coalitionActiveScratch[attacker]++; _coalitionActiveScratch[defender]++; newlyCreated += 2; }
+            int activePairs = CountActiveBomberPairs();
+            while (activePairs < desiredBomberPairs)
+            {
+                int attacker = ResolveBomberAttackerCoalition();
+                int defender = (attacker + 1) % _operation.Coalitions.Length;
+                if (_coalitionActiveScratch[attacker] >= _maxTasksPerCoalition || _coalitionActiveScratch[defender] >= _maxTasksPerCoalition)
+                    break;
+                if (!TryCreatePairedBomberTasks(attacker, defender)) break;
+                _coalitionActiveScratch[attacker]++; _coalitionActiveScratch[defender]++; newlyCreated += 2;
+                activePairs++;
+            }
         }
 
         for (int c = 0; c < _operation.Coalitions.Length; c++)
@@ -615,10 +644,17 @@ public sealed class OnlineTaskGenerator
 
     private void SeedInitialTasks()
     {
-        if (_operation.Coalitions.Length >= 2)
+        int desiredBomberPairs = _tuning.MaxConcurrentBomberWaves;
+        if (_operation.Coalitions.Length >= 2 && desiredBomberPairs > 0)
         {
-            int attacker = NextRngInt(_operation.Coalitions.Length);
-            TryCreatePairedBomberTasks(attacker, (attacker + 1) % _operation.Coalitions.Length);
+            int created = 0;
+            while (created < desiredBomberPairs && created < _maxTasksPerCoalition)
+            {
+                int attacker = ResolveBomberAttackerCoalition();
+                int defender = (attacker + 1) % _operation.Coalitions.Length;
+                if (!TryCreatePairedBomberTasks(attacker, defender)) break;
+                created++;
+            }
         }
 
         for (int c = 0; c < _operation.Coalitions.Length; c++)
@@ -626,6 +662,25 @@ public sealed class OnlineTaskGenerator
             int active = CountActiveTasksForCoalition(c);
             while (active < _targetTasksPerCoalition && TryCreateSingleTask(c, PickNextTaskKindForCoalition(c))) active++;
         }
+    }
+
+    private int ResolveBomberAttackerCoalition()
+    {
+        int forced = _tuning.BomberAttackerCoalition.Length > 0
+            ? _operation.FindCoalitionIndex(_tuning.BomberAttackerCoalition)
+            : -1;
+
+        if (_operation.MissionProfile == OnlineMissionProfile.BomberSwarmDefense
+            && _playMode == OnlinePlayMode.Coop
+            && _coopPlayerCoalitionIndex >= 0
+            && _operation.Coalitions.Length >= 2)
+        {
+            if (forced >= 0 && forced != _coopPlayerCoalitionIndex) return forced;
+            return (_coopPlayerCoalitionIndex + 1) % _operation.Coalitions.Length;
+        }
+
+        if (forced >= 0) return forced;
+        return NextRngInt(_operation.Coalitions.Length);
     }
 
     private bool TryCreatePairedBomberTasks(int attackerCol, int defenderCol)
@@ -636,32 +691,36 @@ public sealed class OnlineTaskGenerator
         int interceptSlot = FindFreeTaskSlot();
         if (interceptSlot < 0) { _tasks[escortSlot] = default; return false; }
 
-        PickEnemyTarget(attackerCol, out string targetId, out string sectorId, out double targetLat, out double targetLon);
+        bool avoidActiveTargets = CountActiveBomberPairs() > 0;
+        PickEnemyTarget(attackerCol, out string targetId, out string sectorId, out double targetLat, out double targetLon, avoidActiveTargets);
         PickOriginAirfield(attackerCol, preferStrategic: true, out string originAf, out double originLat, out double originLon);
         uint escortId = _nextTaskId++, interceptId = _nextTaskId++;
         string attackerId = _operation.Coalitions[attackerCol].Id, defenderId = _operation.Coalitions[defenderCol].Id;
+        int bomberUnits = _tuning.BomberWaveSize > 0 ? _tuning.BomberWaveSize : DefaultBomberFlightCount;
+        double interceptReward = _operation.MissionProfile == OnlineMissionProfile.BomberSwarmDefense ? 120.0 : 80.0;
+        double escortReward = _operation.MissionProfile == OnlineMissionProfile.LongRangeBomber ? 120.0 : 90.0;
 
         _tasks[escortSlot] = new TaskRecord
         {
             Used = true, TaskId = escortId, PairedTaskId = interceptId, Kind = OnlineTaskKind.BomberStreamEscort,
             Status = OnlineTaskStatus.Active, CoalitionIndex = attackerCol, TargetCoalitionIndex = defenderCol,
-            CoalitionId = attackerId, TargetCoalitionId = defenderId, TitleKey = GetTitleKey(OnlineTaskKind.BomberStreamEscort),
+            CoalitionId = attackerId, TargetCoalitionId = defenderId, TitleKey = GetTitleKey(OnlineTaskKind.BomberStreamEscort, _operation.MissionProfile),
             SectorId = sectorId, TargetId = targetId, OriginAirfieldId = originAf,
             ExactLat = targetLat, ExactLon = targetLon, CoarseLat = targetLat, CoarseLon = targetLon,
-            SearchRadiusM = 8000.0, TimeRemainingS = _defaultDurationS, TicketReward = 90.0, TotalUnits = DefaultBomberFlightCount,
+            SearchRadiusM = 8000.0, TimeRemainingS = _defaultDurationS, TicketReward = escortReward, TotalUnits = bomberUnits,
         };
         _tasks[interceptSlot] = new TaskRecord
         {
             Used = true, TaskId = interceptId, PairedTaskId = escortId, Kind = OnlineTaskKind.BomberStreamIntercept,
             Status = OnlineTaskStatus.Active, CoalitionIndex = defenderCol, TargetCoalitionIndex = attackerCol,
-            CoalitionId = defenderId, TargetCoalitionId = attackerId, TitleKey = GetTitleKey(OnlineTaskKind.BomberStreamIntercept),
+            CoalitionId = defenderId, TargetCoalitionId = attackerId, TitleKey = GetTitleKey(OnlineTaskKind.BomberStreamIntercept, _operation.MissionProfile),
             SectorId = sectorId, TargetId = targetId, OriginAirfieldId = originAf,
             ExactLat = targetLat, ExactLon = targetLon, CoarseLat = targetLat, CoarseLon = targetLon,
-            SearchRadiusM = 12000.0, TimeRemainingS = _defaultDurationS, TicketReward = 80.0, TotalUnits = DefaultBomberFlightCount,
+            SearchRadiusM = 12000.0, TimeRemainingS = _defaultDurationS, TicketReward = interceptReward, TotalUnits = bomberUnits,
         };
 
         EnqueueSpawn(new OnlineTaskSpawnRequest(escortId, interceptId, OnlineTaskSpawnKind.BomberRaid, attackerId, defenderId,
-            originAf, targetId, sectorId, originLat, originLon, targetLat, targetLon, DefaultBomberFlightCount));
+            originAf, targetId, sectorId, originLat, originLon, targetLat, targetLon, bomberUnits));
         EnqueueGciAlert(new OnlineTaskGciAlert(escortId, OnlineTaskKind.BomberStreamEscort, attackerId, _tasks[escortSlot].TitleKey, sectorId, targetLat, targetLon));
         EnqueueGciAlert(new OnlineTaskGciAlert(interceptId, OnlineTaskKind.BomberStreamIntercept, defenderId, _tasks[interceptSlot].TitleKey, sectorId, targetLat, targetLon));
         _pendingEvents |= OnlineTaskTickEvents.BomberRaidRequested | OnlineTaskTickEvents.GciTaskAssigned | OnlineTaskTickEvents.TasksUpdated;
@@ -750,6 +809,21 @@ public sealed class OnlineTaskGenerator
 
     private OnlineTaskKind PickNextTaskKindForCoalition(int c)
     {
+        if (_operation.MissionProfile == OnlineMissionProfile.FastAirCombat)
+        {
+            if (!HasActiveKind(c, OnlineTaskKind.AirSuperiorityCap)) return OnlineTaskKind.AirSuperiorityCap;
+            if (!HasActiveKind(c, OnlineTaskKind.AerialRecon) && _operation.StaticTargets.Length > 0)
+                return OnlineTaskKind.AerialRecon;
+            return OnlineTaskKind.AirSuperiorityCap;
+        }
+
+        if (_operation.MissionProfile == OnlineMissionProfile.BomberSwarmDefense)
+        {
+            if (!HasActiveKind(c, OnlineTaskKind.AirSuperiorityCap)) return OnlineTaskKind.AirSuperiorityCap;
+            if (!HasActiveKind(c, OnlineTaskKind.AerialRecon)) return OnlineTaskKind.AerialRecon;
+            return NextRngInt(2) == 0 ? OnlineTaskKind.AirSuperiorityCap : OnlineTaskKind.AerialRecon;
+        }
+
         if (!HasActiveKind(c, OnlineTaskKind.FrontlineCas)) return OnlineTaskKind.FrontlineCas;
         if (!HasActiveKind(c, OnlineTaskKind.LogisticsInterdiction)) return OnlineTaskKind.LogisticsInterdiction;
         if (!HasActiveKind(c, OnlineTaskKind.AerialRecon)) return OnlineTaskKind.AerialRecon;
@@ -763,9 +837,31 @@ public sealed class OnlineTaskGenerator
         return false;
     }
 
-    private bool HasAnyActiveBomberPair()
+    private int CountActiveBomberPairs()
     {
-        for (int i = 0; i < _tasks.Length; i++) if (_tasks[i].Used && _tasks[i].Status == OnlineTaskStatus.Active && (_tasks[i].Kind == OnlineTaskKind.BomberStreamEscort || _tasks[i].Kind == OnlineTaskKind.BomberStreamIntercept)) return true;
+        int escorts = 0, intercepts = 0;
+        for (int i = 0; i < _tasks.Length; i++)
+        {
+            if (!_tasks[i].Used || _tasks[i].Status != OnlineTaskStatus.Active) continue;
+            if (_tasks[i].Kind == OnlineTaskKind.BomberStreamEscort) escorts++;
+            else if (_tasks[i].Kind == OnlineTaskKind.BomberStreamIntercept) intercepts++;
+        }
+
+        return escorts > intercepts ? escorts : intercepts;
+    }
+
+    private bool IsTargetUsedByActiveBomber(string targetId)
+    {
+        if (string.IsNullOrEmpty(targetId)) return false;
+        for (int i = 0; i < _tasks.Length; i++)
+        {
+            ref readonly TaskRecord t = ref _tasks[i];
+            if (t.Used && t.Status == OnlineTaskStatus.Active
+                && (t.Kind == OnlineTaskKind.BomberStreamEscort || t.Kind == OnlineTaskKind.BomberStreamIntercept)
+                && string.Equals(t.TargetId, targetId, StringComparison.OrdinalIgnoreCase))
+                return true;
+        }
+
         return false;
     }
 
@@ -803,8 +899,29 @@ public sealed class OnlineTaskGenerator
         sectorId = string.Empty; lat = _operation.AoBounds.CenterLat; lon = _operation.AoBounds.CenterLon; radiusKm = 25.0;
     }
 
-    private void PickEnemyTarget(int attackingCol, out string targetId, out string sectorId, out double lat, out double lon)
+    private void PickEnemyTarget(int attackingCol, out string targetId, out string sectorId, out double lat, out double lon, bool avoidActiveBomberTargets = false)
     {
+        if (avoidActiveBomberTargets)
+        {
+            int unusedCount = 0;
+            for (int i = 0; i < _operation.StaticTargets.Length; i++)
+            {
+                int o = _operation.FindCoalitionIndex(_operation.StaticTargets[i].Coalition);
+                if (o >= 0 && o != attackingCol && !IsTargetUsedByActiveBomber(_operation.StaticTargets[i].Id)) unusedCount++;
+            }
+
+            if (unusedCount > 0)
+            {
+                int pick = NextRngInt(unusedCount);
+                for (int i = 0; i < _operation.StaticTargets.Length; i++)
+                {
+                    int o = _operation.FindCoalitionIndex(_operation.StaticTargets[i].Coalition);
+                    if (o >= 0 && o != attackingCol && !IsTargetUsedByActiveBomber(_operation.StaticTargets[i].Id) && pick-- == 0)
+                    { OperationStaticTargetDef t = _operation.StaticTargets[i]; targetId = t.Id; sectorId = t.SectorId; lat = t.Lat; lon = t.Lon; return; }
+                }
+            }
+        }
+
         int count = 0;
         for (int i = 0; i < _operation.StaticTargets.Length; i++)
         { int o = _operation.FindCoalitionIndex(_operation.StaticTargets[i].Coalition); if (o >= 0 && o != attackingCol) count++; }

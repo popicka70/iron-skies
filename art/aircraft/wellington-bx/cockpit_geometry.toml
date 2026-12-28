@@ -25,12 +25,12 @@ whitelist = { "ReflectorPane*" = "Heavy bomber: hidden 12x12 mm eye-line referen
 
 [skin]
 intrusion_objects = ["ExteriorStatic", "ExteriorHardware"]
-intrusion_box = { min_m = [-0.80, 5.20, -0.48], max_m = [0.80, 6.65, 0.62] }
+intrusion_box = { min_m = [-0.80, 5.20, -0.48], max_m = [0.80, 6.65, 0.68] }
 penetration_exceptions = { "ReflectorPane*" = "Heavy bomber: hidden eye-line reference quad flush aft of port windscreen", "CabinShadow*" = "Shadow-only proxy; not a physical cockpit part.", "Canopy shadow*" = "Shadow-only canopy proxy; not a physical cockpit part." }
 
 [pilot]
 eye_m = [-0.310, 5.920, 0.450]
-windscreen_bow_z_m = 0.650
+windscreen_bow_z_m = 0.700
 reflector_objects = ["ReflectorPane"]
 frame_materials = ["*Frame*"]
 panel_materials = ["*Crackle*", "*Blind*"]
@@ -46,3 +46,64 @@ require_extended_heads = true
 [bar_ends]
 gate = true
 bars = ["Inner *"]
+
+# Measured cockpit stations of the real Vickers Wellington B Mk X in the frame of the model
+# (x right, y forward, z up, metres; spec 0139).
+# Sources (all pre-1945 Public Domain; measured only, reference-photos/ is never committed):
+#   AP1  UK Air Ministry A.P. 1578C/K/L/M/N/P Pilot's Notes (Wellington III & X), Fig. 1 Pilot's
+#        Instrument Panel (#1-#45), calibrated at 0.387 px/mm from standard RAF 6-pack (#4) and
+#        centerline (#11 Undercarriage indicator & #30 P.8 Bowl Compass at x = 410 px -> X = 0.000 m),
+#        placing Horizon (290, 178) at PILOT_X = -0.310 m, Z = +0.213 m.
+#   AP2  A.P. 1578 Fig. 2 Cockpit Port Side (#46-#69): authentic Wellington port-sidewall twin-Hercules
+#        throttle/prop/mixture quadrant (#53-#55), horizontal rudder trim wheel (#59), and large spoked
+#        vertical elevator trim wheel (#60) beside pilot's left arm/hip (NO central throttle pedestal).
+#   AP3  A.P. 1578 Fig. 3 Cockpit Starboard Side (#70-#88): open centerline nose-gangway beside #30 P.8
+#        bowl compass, folding co-pilot cushions (#88), hydraulic hand pump (#85), starboard switchboard.
+#   P1   IWM D 4737 & AWM P00809.001 (Public Domain WWII photos): confirming port pilot seat, Vickers
+#        twin-horn spectacle wheel, multi-pane arched greenhouse, and open center aisle.
+[layout]
+item = [
+  { name = "pilot's eye", eye = true, x_mid = [-0.310, 0.020], y_mid = [5.920, 0.040], z_mid = [0.450, 0.025], source = "AP1, P1" },
+  # Standard RAF 6-Pack blind-flying panel directly ahead of Port Pilot (AP1 #4; 18-deg cant panel)
+  { name = "Airspeed dial", objects = ["Airspeed dial"], x_mid = [-0.384, 0.020], y_mid = [6.360, 0.030], z_mid = [0.212, 0.018], source = "AP1 #4" },
+  { name = "Horizon dial", objects = ["Horizon dial"], x_mid = [-0.302, 0.020], y_mid = [6.360, 0.030], z_mid = [0.213, 0.018], source = "AP1 #4" },
+  { name = "Climb dial", objects = ["Climb dial"], x_mid = [-0.220, 0.020], y_mid = [6.360, 0.030], z_mid = [0.212, 0.018], source = "AP1 #4" },
+  { name = "Altitude dial", objects = ["Altitude dial"], x_mid = [-0.384, 0.020], y_mid = [6.334, 0.030], z_mid = [0.134, 0.018], source = "AP1 #4" },
+  { name = "Direction dial", objects = ["Direction dial"], x_mid = [-0.302, 0.020], y_mid = [6.334, 0.030], z_mid = [0.134, 0.018], source = "AP1 #4" },
+  { name = "TurnBank dial", objects = ["TurnBank dial"], x_mid = [-0.220, 0.020], y_mid = [6.334, 0.030], z_mid = [0.134, 0.018], source = "AP1 #4" },
+  # Port lower row directly below 6-pack (AP1 #36 FlapInd)
+  { name = "Flap position indicator", objects = ["FlapInd dial"], x_mid = [-0.365, 0.025], y_mid = [6.322, 0.030], z_mid = [0.042, 0.020], source = "AP1 #36" },
+  # Center vertical twin-Hercules engine column centered on X = 0.000 (AP1 #7, #11, #13, #12, #14, #25, #26, #34, #27)
+  { name = "Port RPM dial", objects = ["RpmLeft dial"], x_mid = [-0.082, 0.022], y_mid = [6.388, 0.030], z_mid = [0.244, 0.020], source = "AP1 #7" },
+  { name = "Undercarriage dial", objects = ["UndercarriageDial dial"], x_mid = [0.000, 0.022], y_mid = [6.388, 0.030], z_mid = [0.244, 0.020], source = "AP1 #11" },
+  { name = "Starboard RPM dial", objects = ["RpmRight dial"], x_mid = [0.082, 0.022], y_mid = [6.388, 0.030], z_mid = [0.244, 0.020], source = "AP1 #13" },
+  { name = "Port Boost dial", objects = ["BoostLeft dial"], x_mid = [-0.034, 0.020], y_mid = [6.370, 0.030], z_mid = [0.190, 0.020], source = "AP1 #12" },
+  { name = "Starboard Boost dial", objects = ["BoostRight dial"], x_mid = [0.034, 0.020], y_mid = [6.370, 0.030], z_mid = [0.190, 0.020], source = "AP1 #12" },
+  { name = "Port CHT dial", objects = ["CoolantLeft dial"], x_mid = [-0.034, 0.020], y_mid = [6.352, 0.030], z_mid = [0.136, 0.020], source = "AP1 #14" },
+  { name = "Starboard CHT dial", objects = ["CoolantRight dial"], x_mid = [0.034, 0.020], y_mid = [6.352, 0.030], z_mid = [0.136, 0.020], source = "AP1 #14" },
+  { name = "Suction gauge", objects = ["Suction dial"], x_mid = [-0.062, 0.022], y_mid = [6.335, 0.030], z_mid = [0.082, 0.020], source = "AP1 #25" },
+  { name = "Port Oil Pressure dial", objects = ["OilPressLeft dial"], x_mid = [0.008, 0.022], y_mid = [6.335, 0.030], z_mid = [0.082, 0.020], source = "AP1 #26" },
+  { name = "Starboard Oil Pressure dial", objects = ["OilPressRight dial"], x_mid = [0.066, 0.022], y_mid = [6.335, 0.030], z_mid = [0.082, 0.020], source = "AP1 #26" },
+  { name = "Port Oil Temp dial", objects = ["OilTempLeft dial"], x_mid = [-0.062, 0.022], y_mid = [6.318, 0.030], z_mid = [0.028, 0.020], source = "AP1 #34" },
+  { name = "Starboard Oil Temp dial", objects = ["OilTempRight dial"], x_mid = [0.062, 0.022], y_mid = [6.318, 0.030], z_mid = [0.028, 0.020], source = "AP1 #27" },
+  # Centerline lower hydraulic selector & P.8 bowl compass directly under center engine column (AP1 #29-#31, AP3)
+  { name = "P.8 bowl compass", objects = ["P8 compass housing"], x_mid = [0.000, 0.030], y_mid = [6.245, 0.040], z_mid = [-0.155, 0.030], source = "AP1 #30, AP3" },
+  { name = "undercarriage selector lever", objects = ["GearLever knob"], x_mid = [-0.032, 0.028], y_mid = [6.280, 0.045], z_mid = [-0.040, 0.035], source = "AP1 #31" },
+  { name = "flap control lever", objects = ["FlapLever knob"], x_mid = [0.024, 0.028], y_mid = [6.280, 0.045], z_mid = [-0.040, 0.035], source = "AP1 #29" },
+  # Starboard sub-panel (AP1 #18, #19, #20, #21)
+  { name = "Brake/pneumatic pressure dial", objects = ["BrakePress dial"], x_mid = [0.220, 0.025], y_mid = [6.372, 0.030], z_mid = [0.195, 0.022], source = "AP1 #18" },
+  { name = "Fire extinguisher pushbuttons", objects = ["Fire button *"], x_mid = [0.308, 0.030], y_mid = [6.365, 0.040], z_mid = [0.195, 0.028], source = "AP1 #19" },
+  { name = "DF / BeamApproach indicator", objects = ["BeamApproach dial"], x_mid = [0.220, 0.025], y_mid = [6.350, 0.030], z_mid = [0.128, 0.022], source = "AP1 #21" },
+  { name = "AirTemp dial", objects = ["AirTemp dial"], x_mid = [0.308, 0.025], y_mid = [6.350, 0.030], z_mid = [0.128, 0.022], source = "AP1 #20" },
+  # Authentic Wellington port-sidewall throttle/prop/mixture quadrant & trim wheels (AP2 #53-#60)
+  { name = "port sidewall throttle grips", objects = ["Throttle cylindrical grip *"], x_mid = [-0.455, 0.035], y_mid = [6.185, 0.045], z_mid = [0.070, 0.035], source = "AP2 #55" },
+  { name = "port sidewall prop pitch knobs", objects = ["Prop pitch knob *"], x_mid = [-0.422, 0.035], y_mid = [6.165, 0.045], z_mid = [0.062, 0.035], source = "AP2 #53" },
+  { name = "port sidewall mixture knobs", objects = ["Mixture knob *"], x_mid = [-0.395, 0.035], y_mid = [6.145, 0.045], z_mid = [0.046, 0.035], source = "AP2 #54" },
+  { name = "port sidewall elevator trim wheel", objects = ["Elevator trim wheel"], x_mid = [-0.460, 0.035], y_mid = [5.950, 0.050], z_mid = [-0.115, 0.038], source = "AP2 #60" },
+  { name = "port sidewall rudder trim wheel", objects = ["Rudder trim wheel"], x_mid = [-0.460, 0.035], y_mid = [5.945, 0.050], z_mid = [-0.015, 0.038], source = "AP2 #59" },
+  # Pilot control wheel, rudder pedals, seat & armoured headrest (AP1, P1)
+  { name = "Pilot spectacle yoke rim", objects = ["Pilot spectacle wheel rim"], x_mid = [-0.310, 0.020], y_mid = [6.026, 0.050], z_mid = [-0.005, 0.045], source = "AP1, P1" },
+  { name = "Pilot rudder pedals", objects = ["Pilot rudder pedal plate *"], x_mid = [-0.310, 0.025], y_mid = [6.505, 0.050], z_mid = [-0.295, 0.035], source = "AP1 #32/#35" },
+  { name = "Pilot seat pan", objects = ["Pilot seat pan"], x_mid = [-0.310, 0.025], y_mid = [5.700, 0.050], z_mid = [-0.294, 0.035], source = "AP2 #58, P1" },
+  { name = "Pilot armoured headrest", objects = ["Pilot seat headrest"], x_mid = [-0.310, 0.025], y_mid = [5.566, 0.045], z_mid = [0.208, 0.035], source = "P1" },
+]
