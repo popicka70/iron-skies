@@ -560,30 +560,33 @@ def build_po2_fin(
     collection: bpy.types.Collection,
     mat: bpy.types.Material,
 ) -> bpy.types.Object:
-    """Clean watertight Polikarpov Po-2 vertical fin (fixes raw mgg8 torn fin/rudder hole)."""
+    """Clean watertight Polikarpov Po-2 vertical fin matching 1946 manual Rys. 18c."""
     fin_le = [
-        (0.280, -3.720),
-        (0.340, -3.790),
-        (0.450, -3.945),
-        (0.600, -4.145),
-        (0.750, -4.335),
-        (0.900, -4.510),
-        (0.985, -4.602),
-        (1.012, -4.635),
+        (0.350, -3.500),
+        (0.430, -3.600),
+        (0.570, -3.790),
+        (0.720, -4.000),
+        (0.750, -4.050),
+        (0.890, -4.265),
+        (1.010, -4.450),
+        (1.050, -4.510),
+        (1.135, -4.640),
+        (1.170, -4.695),
+        (1.182, -4.715),
     ]
     y_stern = -4.918
     z_levels = [
-        0.280, 0.330, 0.400, 0.480, 0.560, 0.640, 0.720, 0.800,
-        0.880, 0.940, 0.980, 0.996, 1.005, 1.010, 1.0125,
+        0.350, 0.420, 0.500, 0.590, 0.680, 0.760, 0.850, 0.940,
+        1.020, 1.090, 1.140, 1.164, 1.174, 1.180, 1.182,
     ]
     rings = []
     for z in z_levels:
         y_fwd = _monotone_interp(fin_le, z)
-        # Smooth linear thickness taper from base (40 mm) to top (26 mm), then rounded top cap
-        t_frac = max(0.0, min(1.0, (z - 0.32) / (0.990 - 0.32)))
-        ht = 0.040 * (1.0 - t_frac) + 0.026 * t_frac
-        if z > 0.990:
-            cap_s = max(0.0, min(1.0, (z - 0.990) / (1.013 - 0.990)))
+        # Smooth linear thickness taper from base (40 mm) to top (24 mm), then rounded top cap
+        t_frac = max(0.0, min(1.0, (z - 0.36) / (1.158 - 0.36)))
+        ht = 0.040 * (1.0 - t_frac) + 0.024 * t_frac
+        if z > 1.158:
+            cap_s = max(0.0, min(1.0, (z - 1.158) / (1.183 - 1.158)))
             ht *= math.sqrt(max(1.0 - cap_s * cap_s, 0.02))
         rings.append(_airfoil_ring_yz(y_fwd, y_stern, z, ht, n_side=12, blunt_te=0.68, d_nose=False))
     obj = _loft_closed_rings("Fin", rings, collection, mat, split_angle_deg=44.0)
@@ -645,47 +648,47 @@ def build_po2_rudder(
     mat: bpy.types.Material,
     pivot: Vector,
 ) -> bpy.types.Object:
-    """Clean watertight horn-balanced Po-2 rudder matching exact silhouette & hinge pivot."""
+    """Clean watertight horn-balanced Po-2 rudder matching 1946 manual Rys. 18c silhouette & hinge pivot."""
     rud_aft = [
-        (-0.182, -4.985), (-0.175, -5.060), (-0.150, -5.165), (-0.100, -5.290),
-        (-0.020, -5.420), (0.080, -5.525), (0.220, -5.620), (0.400, -5.695),
-        (0.600, -5.736), (0.800, -5.747), (1.022, -5.736), (1.200, -5.706),
-        (1.360, -5.656), (1.500, -5.588), (1.610, -5.502), (1.690, -5.405),
-        (1.740, -5.310), (1.760, -5.235), (1.766, -5.155),
+        (-0.118, -4.960), (-0.115, -5.005), (-0.095, -5.110), (-0.045, -5.240),
+        (0.045, -5.400), (0.160, -5.545), (0.280, -5.645), (0.400, -5.705),
+        (0.600, -5.736), (0.800, -5.740), (1.020, -5.720), (1.200, -5.675),
+        (1.380, -5.580), (1.520, -5.485), (1.620, -5.405), (1.675, -5.350),
+        (1.730, -5.270), (1.758, -5.200), (1.766, -5.135),
     ]
     rud_horn_fwd = [
-        (1.022, -4.640), (1.080, -4.646), (1.180, -4.663), (1.300, -4.692),
-        (1.420, -4.734), (1.530, -4.788), (1.625, -4.855), (1.700, -4.938),
-        (1.745, -5.018), (1.762, -5.085), (1.766, -5.155),
+        (1.192, -4.710), (1.260, -4.718), (1.360, -4.738), (1.460, -4.764),
+        (1.560, -4.800), (1.660, -4.850), (1.715, -4.918), (1.748, -4.990),
+        (1.762, -5.060), (1.766, -5.120),
     ]
     y_hinge = -4.925
     z_levels = [
-        -0.1815, -0.178, -0.170, -0.155, -0.130, -0.095, -0.045, 0.020,
-        0.100, 0.200, 0.320, 0.450, 0.580, 0.720, 0.850, 0.960, 1.005, 1.018,
-        1.022, 1.026, 1.032, 1.045, 1.080, 1.140, 1.220, 1.310, 1.400,
-        1.490, 1.570, 1.635, 1.688, 1.725, 1.748, 1.760, 1.765,
+        -0.1175, -0.114, -0.105, -0.085, -0.055, -0.010, 0.045, 0.115,
+        0.200, 0.300, 0.420, 0.560, 0.700, 0.850, 1.000, 1.130, 1.178, 1.188,
+        1.192, 1.196, 1.204, 1.218, 1.260, 1.330, 1.410, 1.495, 1.575,
+        1.640, 1.690, 1.725, 1.748, 1.760, 1.765,
     ]
     rings = []
     for z in z_levels:
         y_aft = _monotone_interp(rud_aft, z)
-        if z <= 1.018:
+        if z <= 1.188:
             y_fwd = y_hinge
-        elif z < 1.042:
-            # Smoothly rounded horn bottom shelf clearing the fin top (Z = 1.013) by 9 mm
-            s = (z - 1.018) / (1.042 - 1.018)
+        elif z < 1.214:
+            # Smoothly rounded horn bottom shelf clearing the fin top (Z = 1.182) by 10 mm
+            s = (z - 1.188) / (1.214 - 1.188)
             s = math.sqrt(max(0.0, 1.0 - (1.0 - s) ** 2))
-            y_h = _monotone_interp(rud_horn_fwd, 1.042)
+            y_h = _monotone_interp(rud_horn_fwd, 1.214)
             y_fwd = y_hinge * (1.0 - s) + y_h * s
         else:
             y_fwd = _monotone_interp(rud_horn_fwd, z)
 
         # Smooth thickness envelope: max 39 mm at mid-body, smoothly rounding at bottom & top rims
         ht = 0.039
-        if z < 0.05:
-            s = max(0.0, min(1.0, (z - (-0.182)) / (0.05 - (-0.182))))
+        if z < 0.08:
+            s = max(0.0, min(1.0, (z - (-0.118)) / (0.08 - (-0.118))))
             ht *= math.sqrt(max(s, 0.015))
-        elif z > 1.25:
-            s = max(0.0, min(1.0, (1.766 - z) / (1.766 - 1.25)))
+        elif z > 1.32:
+            s = max(0.0, min(1.0, (1.766 - z) / (1.766 - 1.32)))
             ht *= math.sqrt(max(s, 0.015))
         chord = max(y_fwd - y_aft, 0.015)
         ht = min(ht, 0.18 * chord)
@@ -748,7 +751,7 @@ def build_po2_tailplane(
         (2.350, -4.660), (2.366, -4.800),
     ]
     y_hinge = -4.800
-    z_mid = 0.344
+    z_mid = 0.355
     half_xs = [
         0.000, 0.055, 0.120, 0.250, 0.450, 0.700, 1.000, 1.300, 1.550,
         1.780, 1.960, 2.100, 2.200, 2.275, 2.325, 2.352, 2.365,
@@ -769,7 +772,7 @@ def build_po2_tailplane(
     tp_obj = _loft_closed_rings("TailplaneMain", rings, collection, mat, split_angle_deg=44.0)
 
     # Sealed center fuselage-to-tailplane root fairing bridging Y = -4.15 .. -4.922 cleanly between
-    # FuselageRear top (Z = 0.312) and the tailplane/elevator root plane (Z = 0.340), tucked strictly
+    # FuselageRear top (Z = 0.360) and the tailplane/elevator root plane (Z = 0.355), tucked strictly
     # inside TailplaneMain forward of Y = -4.80 and inside |X| <= 0.062 aft of Y = -4.78 (clear of ElevatorL/R).
     deck_ys = [-4.150, -4.400, -4.650, -4.790, -4.860, -4.922]
     deck_rings = []
@@ -777,13 +780,13 @@ def build_po2_tailplane(
         if y >= -4.790:
             s = (y - (-4.790)) / (-4.150 - (-4.790))
             hw = 0.060 + 0.022 * s
-            z_bot = 0.255 + 0.020 * s
-            z_top = 0.348 + 0.004 * s
+            z_bot = 0.275 + 0.020 * s
+            z_top = 0.360 + 0.004 * s
         else:
             s = (-4.790 - y) / (-4.790 - (-4.922))
             hw = 0.060 * (1.0 - s) + 0.048 * s
-            z_bot = 0.255 * (1.0 - s) + 0.240 * s
-            z_top = 0.348 * (1.0 - s) + 0.338 * s
+            z_bot = 0.275 * (1.0 - s) + 0.260 * s
+            z_top = 0.360 * (1.0 - s) + 0.350 * s
         deck_rings.append([
             (-hw, y, z_bot),
             (-hw, y, z_top - 0.012),
@@ -813,7 +816,7 @@ def build_po2_elevator(
         (2.348, -4.845), (2.360, -4.808),
     ]
     y_fwd = -4.808
-    z_mid = 0.3441
+    z_mid = 0.3550
     abs_xs = [
         0.072, 0.090, 0.130, 0.190, 0.270, 0.350, 0.420, 0.500, 0.700, 0.950,
         1.200, 1.450, 1.680, 1.880, 2.040, 2.160, 2.250, 2.310, 2.345, 2.359,
@@ -1468,7 +1471,58 @@ def main() -> None:
         "leather": material("leather", (0.18, 0.095, 0.050), roughness=0.72, metallic=0.02),
     }
 
-    # 6. Fuselage intact reference -> bisect into FuselageFront / FuselageCenter / FuselageRear
+    # 6. Spec 0140 fuselage outline corrections matching 1946 manual Rys. 18a/b/c
+    #    (forward M-11D upper cowl, lower belly depth, rear spine/belly sweep & rear taper;
+    #    leaves cockpit opening/coaming, wings, main wheels, and rear ShKAS 100% intact).
+    def _ss(t: float) -> float:
+        t = min(max(t, 0.0), 1.0)
+        return t * t * (3.0 - 2.0 * t)
+
+    def _bump(val: float, v0: float, vc: float, v1: float) -> float:
+        if val <= v0 or val >= v1:
+            return 0.0
+        return _ss((val - v0) / (vc - v0) if val < vc else (v1 - val) / (v1 - vc))
+
+    for isl in fuse_isls:
+        new_coords = []
+        for p in isl["coords"]:
+            x, y, z = p.x, p.y, p.z
+            # 1. Forward plywood nose cowling top ahead of firewall (y > 1.32, z > 0.05)
+            if y > 1.32 and z > 0.05:
+                z += 0.118 * _ss((y - 1.32) / 0.44) * _ss((z - 0.05) / 0.24)
+            # 2. Forward & mid lower belly depth (y in [-1.45, +1.85], z < -0.18)
+            if -1.45 < y < 1.85 and z < -0.18:
+                w_z = _ss((-0.18 - z) / 0.34)
+                w_aft = _ss((y + 1.45) / 0.85)
+                amp = 0.058 * _ss((y + 0.20) / 1.20) + 0.042 * (1.0 - _ss((y + 0.20) / 1.20))
+                z -= amp * w_aft * w_z
+            # 3. Rear fuselage dorsal turtledeck & upper flank lift (y < -1.28, z > -0.02)
+            if y < -1.28 and z > -0.02:
+                z += 0.050 * _ss((-1.28 - y) / 0.52) * _ss((z + 0.02) / 0.30)
+            # 4. Rear fuselage lower belly upward sweep (y < -3.00, z < 0.02)
+            if y < -3.00 and z < 0.02:
+                z += 0.062 * _ss((-3.00 - y) / 1.80) * _ss((0.02 - z) / 0.18)
+            # 5. Rear fuselage plan taper around y = -2.50 (0.351 m -> 0.320 m per Rys. 18b)
+            if -3.55 < y < -1.28:
+                x *= 1.0 - 0.092 * _bump(y, -3.55, -2.50, -1.28)
+            new_coords.append(Vector((x, y, z)))
+        isl["coords"] = new_coords
+
+    # Keep tail skid top seated cleanly inside the raised rear belly while keeping bottom contact unchanged
+    for isl in d_grp["tail_skid"]:
+        isl["coords"] = [
+            Vector((p.x, p.y, p.z + 0.042 * _ss((p.z + 0.36) / 0.11)))
+            for p in isl["coords"]
+        ]
+    # Keep tailplane bracing struts & tail wires aligned with z_mid = 0.355 (+11 mm)
+    for grp_key in ("tail_struts", "tail_wires"):
+        for isl in d_grp[grp_key]:
+            isl["coords"] = [
+                Vector((p.x, p.y, p.z + 0.011 * _ss((p.z + 0.10) / 0.35)))
+                for p in isl["coords"]
+            ]
+
+    # Fuselage intact reference -> bisect into FuselageFront / FuselageCenter / FuselageRear
     fuse_intact = make_mesh_from_islands(
         "FuselageIntactRef",
         fuse_isls,
@@ -1506,7 +1560,7 @@ def main() -> None:
     build_hinged("AileronLowerR", w_grp["aileron_lo_r"], 0.36)
     # Clean procedural split elevators on exact ProfilePo2 runtime hinge (fixes decimated saw-tooth LE & inverted faces)
     for el_name, sgn in (("ElevatorL", -1.0), ("ElevatorR", 1.0)):
-        el_piv = Vector((sgn * 1.1965, -4.8232, 0.3441))
+        el_piv = Vector((sgn * 1.1965, -4.8232, 0.3550))
         kinematics_report[el_name] = {
             "pivot_blender": [round(el_piv.x, 4), round(el_piv.y, 4), round(el_piv.z, 4)],
             "axis_godot": [1.0, 0.0, 0.0],

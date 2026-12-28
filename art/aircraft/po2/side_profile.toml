@@ -1,0 +1,132 @@
+# Side outline of the Polikarpov Po-2 (U-2VS) in the frame of the model (y forward, z up, metres).
+# Checked by tools/check_side_profile.py.
+#
+# Sources (strictly public domain; measure-only, never committed to the repository):
+#   M   K. Karelin, "Samolot Po-2 - konstrukcja i technika pilotazu" (Warsaw, 1946, Wojskowy Instytut
+#       Naukowo-Wydawniczy, Public Domain; Wikimedia Commons scans 107563677.jpg Rys. 18a/b front & plan and
+#       107563682.jpg Rys. 18c side elevation): factory-dimensioned orthographic 3-view (8170 mm length ->
+#       77.723 px/m = 12.87 mm/px side; 11400 mm upper span -> 74.91 px/m plan; vertical check 1630 mm
+#       thrust-to-tyre-bottom = 77.91 px/m = 0.24% isotropic match; 754 mm fuselage width; 4708 mm tailplane
+#       span; 2400 mm prop; 700 mm tyres; 6302 mm wheel-to-tail; 1140 mm nose-to-upper-wing LE; 1650 mm chord;
+#       2 deg upper/lower dihedral).
+#   F   US Dept of the Army / Navy FM 30-30 Supplement No. 5 (June 1954, USSR "MULE (PO-2)", 37'5" span,
+#       26'8" length, Public Domain): orthographic 3-view (69.645 px/m side, 71.316 px/m plan) & side photos.
+#   G   art/aircraft/po2/gear_reference.toml (fixed V-strut gear, 1.674 m track, 0.70 m tyres, wooden tail skid).
+#
+# Frame: Blender +X starboard, +Y nose, +Z up, metres; propeller hub tip at y = +2.431, rudder trailing-edge tip
+# at y = -5.739 (overall length 8.170 m exact, upper span 11.40 m), fuselage datum / thrust line z = +0.004.
+# Note: The upper biplane wing carries 2 deg dihedral outboard of the 1.50 m centre section (Rys. 18a) with
+# semicircular rounded tips (Rys. 18b), so the 3D side silhouette upper envelope over y in [+0.10, +0.85]
+# reflects the outer upper wing tip (+1.485 m peak). Rear turtledeck samples start at y = -1.85 m, aft of
+# the U-2VS rear observer elevated 7.62 mm ShKAS barrel (pivot y = -1.06 m, muzzle y = -1.71 m).
+
+tolerance_m = 0.03
+
+# Upper outline: forward plywood cowling, upper biplane wing with 2 deg dihedral, rear fuselage spine, fin & horn rudder (M & F).
+top = [
+  [1.75, 0.440], [1.35, 0.555],
+  # Upper biplane wing envelope (center section + 2 deg outer dihedral tip over wingtip chord, M Rys. 18a/b/c & F)
+  [0.85, 1.440], [0.45, 1.485], [0.10, 1.455],
+  # Rear fuselage upper turtledeck aft of U-2VS observer ShKAS muzzle (M Rys. 18c)
+  [-1.85, 0.542], [-2.50, 0.505], [-3.10, 0.465], [-3.60, 0.430],
+  # Triangular vertical fin & tall horn-balanced rudder crown (M Rys. 18c)
+  [-4.00, 0.720], [-4.45, 1.010], [-4.85, 1.660], [-5.10, 1.765], [-5.35, 1.675], [-5.58, 1.380],
+]
+
+# Lower outline: forward engine belly, lower wing / cabin belly, tapered rear fuselage & lower rudder (M Rys. 18c).
+bottom = [
+  [1.35, -0.605], [0.60, -0.615], [-0.60, -0.625], [-1.40, -0.595],
+  [-2.00, -0.545], [-2.60, -0.455], [-3.20, -0.365], [-3.80, -0.280],
+  [-4.40, -0.205], [-5.00, -0.115], [-5.40, 0.045],
+]
+
+# Steep edges: fin leading edge and rudder trailing edge (M Rys. 18c).
+[[edge]]
+name = "fin leading edge, mid"
+node = ["ExteriorStatic"]
+edge = "front"
+z = 0.75
+y = -4.050
+aft_of = -3.4
+
+[[edge]]
+name = "fin leading edge, upper"
+node = ["ExteriorStatic"]
+edge = "front"
+z = 1.05
+y = -4.510
+aft_of = -3.4
+
+[[edge]]
+name = "rudder trailing edge, low"
+node = ["Rudder"]
+edge = "rear"
+z = 0.40
+y = -5.705
+
+[[edge]]
+name = "rudder trailing edge, mid"
+node = ["Rudder"]
+edge = "rear"
+z = 0.80
+y = -5.740
+
+[[edge]]
+name = "rudder trailing edge, upper"
+node = ["Rudder"]
+edge = "rear"
+z = 1.20
+y = -5.675
+
+# Levels: tailplane/elevator hinge line & open front windscreen top (M Rys. 18c).
+[[level]]
+name = "elevator hinge line"
+node = ["ElevatorL", "ElevatorR"]
+side = "middle"
+window = [-5.00, -4.85]
+z = 0.355
+
+[[level]]
+name = "front windscreen top"
+node = ["Canopy"]
+side = "high"
+window = [0.18, 0.44]
+z = 0.815
+tolerance_m = 0.025
+
+# Half-widths from factory-dimensioned Rys. 18a/b (754 mm max fuselage width -> 0.377 m) & F plan view.
+[[width]]
+name = "cockpit fuselage, half width at y 0.00"
+node = ["FuselageCenter"]
+y = 0.00
+x = 0.377
+tolerance_m = 0.025
+
+[[width]]
+name = "rear fuselage, half width at y -2.50"
+node = ["FuselageRear"]
+y = -2.50
+x = 0.320
+tolerance_m = 0.025
+
+[[width]]
+name = "rear fuselage, half width at y -3.50"
+node = ["FuselageRear"]
+y = -3.50
+x = 0.245
+tolerance_m = 0.025
+
+# Standing parts: fixed V-strut main wheels (6302 mm ahead of tail, 1630 mm below datum, Ø700 mm) & tail skid (M & G).
+[[part]]
+name = "main wheel"
+node = ["GearTyreHubL", "GearTyreHubR"]
+at_y = { middle = 0.560 }
+at_z = { low = -1.626 }
+tolerance_m = 0.05
+
+[[part]]
+name = "tail skid"
+node = ["GearTailSkid"]
+at_y = { middle = -4.360 }
+at_z = { low = -0.490 }
+tolerance_m = 0.04
