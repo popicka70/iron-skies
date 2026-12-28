@@ -1111,9 +1111,30 @@ def build_tub_and_spaceframe(c: Yak1ShowcaseCockpit, ext: dict) -> None:
 
     # Forward engine firewall (y=+0.298) & aft fuselage bulkhead (y=-1.235)
     fwd_ring = tub_ring(0.298)
-    c.plate("Forward engine firewall", [(p[0] * 0.88, min(p[2], 0.485)) for p in fwd_ring], 0.298, .016, "paint", .002)
+    c.plate("Forward engine firewall", [(p[0] * 0.996, min(p[2], 0.515)) for p in fwd_ring], 0.298, .016, "paint", .002)
     aft_ring = tub_ring(-1.235)
-    c.plate("Aft fuselage bulkhead", [(p[0] * 0.88, min(p[2], 0.500)) for p in aft_ring], -1.238, .014, "paint", .002)
+    c.plate("Aft fuselage bulkhead", [(p[0] * 0.96, min(p[2], 0.500)) for p in aft_ring], -1.238, .014, "paint", .002)
+
+    # Continuous cockpit sill coaming bridging Painted cockpit sidewall up and out into
+    # Sliding rail web / Windscreen quarter sill / Rear roof side (seals sidewall-to-sill gap).
+    sill_ys = [-1.220 + i * (CANOPY_WS_FOOT_Y - 0.002 - (-1.220)) / 32.0 for i in range(33)]
+    for side in (-1, 1):
+        s_in, s_mid, s_out = [], [], []
+        for sy in sill_ys:
+            z_s = canopy_sill_z(max(CANOPY_REAR_END_Y, min(CANOPY_WS_FOOT_Y, sy)))
+            ins = 0.044 if (sy < -1.10 or sy > 0.18) else 0.036
+            x_wall = tub_wall_x(sy, z_s - 0.014, inset=ins)
+            ox_sill = fuselage_outer_x(sy, min(0.49, z_s - 0.004), fuse_bvh) - 0.007
+            x_sill = min(quarter_sill_x(sy) - 0.002, ox_sill)
+            x_sill = max(x_wall + 0.004, x_sill)
+            s_in.append((side * (x_wall - 0.004), sy, z_s - 0.020))
+            s_mid.append((side * (0.5 * (x_wall + x_sill)), sy, z_s + 0.005))
+            s_out.append((side * x_sill, sy, z_s + 0.009))
+        c.skin(
+            "Cockpit sill coaming",
+            [s_in, s_mid, s_out] if side > 0 else [s_out, s_mid, s_in],
+            "paint", thickness=0.005, smooth=True,
+        )
 
     # Dark structural belly floor liner (zero ground/light leaks)
     floor_rings = []
@@ -1135,54 +1156,52 @@ def build_tub_and_spaceframe(c: Yak1ShowcaseCockpit, ext: dict) -> None:
         for i in range(4):
             c.box("Tread serration", (side * .128 + (i - 1.5) * .024, -.120, .008), (.0045, .495, .004), "paint", .001)
 
-    # Forward Anti-Glare Coaming Deck sealing y in [PANEL_Y+0.012, +0.320] forward of panel & gauges
-    cowl_ys = [PANEL_Y + 0.012 + i * (0.320 - (PANEL_Y + 0.012)) / 12.0 for i in range(13)]
+    # Forward Anti-Glare Coaming Deck sealing y in [PANEL_Y+0.012, CANOPY_WS_FOOT_Y] forward to ArmourPane foot
+    cowl_ys = [PANEL_Y + 0.012 + i * (CANOPY_WS_FOOT_Y - 0.002 - (PANEL_Y + 0.012)) / 14.0 for i in range(15)]
     cowl_rings = []
     for cy in cowl_ys:
-        z_s = canopy_sill_z(min(CANOPY_WS_FOOT_Y, cy)) - 0.008
-        w_out = min(tub_wall_x(cy, 0.46, inset=0.040), quarter_sill_x(cy) - 0.026)
+        z_s = canopy_sill_z(min(CANOPY_WS_FOOT_Y, cy))
+        ox_c = fuselage_outer_x(cy, 0.48, fuse_bvh) - 0.012
+        w_out = min(ox_c, quarter_sill_x(cy) - 0.004)
         row = []
         for k in range(17):
             u = -1.0 + 2.0 * k / 16.0
             cx = u * w_out
-            center_z = 0.564 - 0.018 * max(0.0, (cy - (PANEL_Y + 0.012)) / 0.293)
-            shoulder_drop = (abs(u) ** 1.8) * max(0.0, center_z - z_s)
+            t_y = max(0.0, (cy - (PANEL_Y + 0.012)) / max(1e-4, CANOPY_WS_FOOT_Y - 0.002 - (PANEL_Y + 0.012)))
+            center_z = 0.566 - 0.008 * t_y
+            shoulder_drop = (abs(u) ** 1.8) * max(0.0, center_z - (z_s + 0.002))
             cz = center_z - shoulder_drop
             h_can, _, _, _ = canopy_bvh.ray_cast(Vector((cx, cy, 0.35)), Vector((0.0, 0.0, 1.0)), 1.0)
             if h_can is not None:
-                cz = min(cz, h_can.z - 0.018)
+                cz = min(cz, h_can.z - 0.007)
             ft = fuselage_top_z(cx, cy, fuse_bvh)
             if ft is not None:
-                cz = min(cz, ft - 0.022)
-            cz = max(z_s - 0.006, cz)
+                cz = min(cz, ft - 0.010)
+            cz = max(z_s - 0.002, cz)
             row.append((cx, cy, cz))
         cowl_rings.append(row)
     c.skin("Forward anti-glare cowl deck", cowl_rings, "frame", thickness=0.005, smooth=True)
 
     # Side forward cheek panels closing space between instrument panel (y=PANEL_Y) and curved hull wall
-    # Top row stops strictly below the cockpit sill line so no flat corners protrude above the crash pad.
-    z_sill_panel = canopy_sill_z(PANEL_Y) - 0.018
+    # Top row reaches cleanly into Cockpit sill coaming & Forward anti-glare cowl deck without rising above the sill.
+    z_sill_panel = canopy_sill_z(PANEL_Y) + 0.002
     for side in (-1, 1):
-        cheek_zs = [0.260, 0.350, 0.420, z_sill_panel]
-        pxs = [0.284, 0.290, 0.286, 0.278]
-        cverts = []
+        cheek_zs = [0.060, 0.160, 0.260, 0.350, 0.420, z_sill_panel]
+        pxs = [0.160, 0.210, 0.275, 0.282, 0.278, 0.260]
+        c_rows = []
         for z_c, px in zip(cheek_zs, pxs):
-            wx = max(px + 0.004, tub_wall_x(PANEL_Y, min(z_c, z_sill_panel), inset=0.028))
-            cverts.append((side * px, PANEL_Y + 0.002, z_c))
-            cverts.append((side * wx, PANEL_Y + 0.002, z_c))
-        cfaces = [
-            (i * 2, i * 2 + 1, (i + 1) * 2 + 1, (i + 1) * 2) if side > 0
-            else (i * 2, (i + 1) * 2, (i + 1) * 2 + 1, i * 2 + 1)
-            for i in range(len(cheek_zs) - 1)
-        ]
-        c.mesh("Forward panel side cheek", cverts, cfaces, "paint", smooth=False)
+            wx = max(px + 0.012, min(quarter_sill_x(PANEL_Y) - 0.004, fuselage_outer_x(PANEL_Y, min(z_c, 0.49), fuse_bvh) - 0.012))
+            p_in = (side * px, PANEL_Y + 0.002, z_c)
+            p_out = (side * wx, PANEL_Y + 0.002, z_c)
+            c_rows.append([p_in, p_out] if side > 0 else [p_out, p_in])
+        c.skin("Forward panel side cheek", c_rows, "paint", thickness=0.006, smooth=False)
 
-    # Rear radio / equipment shelf behind seat (y in [-1.245, -0.800]) closing aft razorback bay
-    aft_ys = [-1.245 + i * (-0.800 - (-1.245)) / 18.0 for i in range(19)]
+    # Rear radio / equipment shelf behind seat (y in [-1.245, -0.770]) closing aft razorback bay
+    aft_ys = [-1.245 + i * (-0.770 - (-1.245)) / 18.0 for i in range(19)]
     aft_rings = []
     for ay in aft_ys:
-        z_s = canopy_sill_z(ay) - 0.006
-        hw = min(tub_wall_x(ay, 0.46, inset=0.022), canopy_half_width(ay) - 0.008)
+        z_s = canopy_sill_z(ay) - 0.002
+        hw = min(tub_wall_x(ay, 0.46, inset=0.016), canopy_half_width(ay) - 0.004)
         row = []
         for k in range(9):
             u = -1.0 + 2.0 * k / 8.0
@@ -1351,11 +1370,16 @@ def build_canopy(c: Yak1ShowcaseCockpit) -> None:
     hood_rings = [[tuple(p) for p in canopy_arch_points(y, 19)] for y in hood_ys]
     win_y, win_z = (sum(p[i] for p in REAR_WINDOW) / len(REAR_WINDOW) for i in (0, 1))
     outline = [*REAR_WINDOW, REAR_WINDOW[0]]
+    dense_win = [
+        (a[0] + (b[0] - a[0]) * t / 3, a[1] + (b[1] - a[1]) * t / 3)
+        for a, b in zip(outline, outline[1:]) for t in range(3)
+    ]
+    win_ring = [*dense_win, dense_win[0]]
     live = [c.skin("Sliding hood glazing", hood_rings, "glass", smooth=True)]
     for sign, sfx in ((-1.0, "L"), (+1.0, "R")):
         live.append(c.skin(f"Rear window glazing {sfx}", [
-            [tuple(rear_surface(win_y + (y - win_y) * k, win_z + (z - win_z) * k, sign)) for y, z in outline]
-            for k in (0.02, 0.5, 1.0)], "glass", smooth=True))
+            [tuple(rear_surface(win_y + (y - win_y) * k, win_z + (z - win_z) * k, sign)) for y, z in win_ring]
+            for k in (0.0, 0.5, 1.0)], "glass", smooth=True))
     c.live.append(join_meshes("HoodPane", live, c.group))
 
     # Inside of the solid rear roof: a panel round each window, up to the crown strip.
@@ -1368,32 +1392,32 @@ def build_canopy(c: Yak1ShowcaseCockpit) -> None:
         for _ in range(24):
             k = (lo + hi) * 0.5
             yy, zz = win_y + (y - win_y) * k, win_z + (z - win_z) * k
-            inside = CANOPY_REAR_END_Y < yy < CANOPY_HOOD_REAR_Y and canopy_sill_z(yy) < zz < roof_top(yy)
+            inside = CANOPY_REAR_END_Y < yy < CANOPY_HOOD_REAR_Y + 0.005 and (canopy_sill_z(yy) - 0.006) < zz < roof_top(yy)
             lo, hi = (k, hi) if inside else (lo, k)
         return win_y + (y - win_y) * lo, win_z + (z - win_z) * lo
 
-    dense = [(a[0] + (b[0] - a[0]) * t / 3, a[1] + (b[1] - a[1]) * t / 3)
-             for a, b in zip(outline, outline[1:]) for t in range(3)]
-    # The corners of the panel, so that the roof is closed there.
-    for cy, cz in ((CANOPY_HOOD_REAR_Y, canopy_sill_z(CANOPY_HOOD_REAR_Y)), (CANOPY_HOOD_REAR_Y, roof_top(CANOPY_HOOD_REAR_Y)),
-                   (CANOPY_REAR_END_Y, canopy_sill_z(CANOPY_REAR_END_Y)), (CANOPY_REAR_END_Y, roof_top(CANOPY_REAR_END_Y))):
+    outer_pts = [roof_edge(y, z) for y, z in dense_win]
+    # Snap the four closest outer boundary vertices to the panel corners so the roof is closed there,
+    # while keeping the inner window perimeter strictly on REAR_WINDOW (matching Rear window glazing).
+    for cy, cz in ((CANOPY_HOOD_REAR_Y + 0.005, canopy_sill_z(CANOPY_HOOD_REAR_Y) - 0.006),
+                   (CANOPY_HOOD_REAR_Y + 0.005, roof_top(CANOPY_HOOD_REAR_Y)),
+                   (CANOPY_REAR_END_Y, canopy_sill_z(CANOPY_REAR_END_Y) - 0.006),
+                   (CANOPY_REAR_END_Y, roof_top(CANOPY_REAR_END_Y))):
         want = math.atan2(cz - win_z, cy - win_y)
-        i = min(range(len(dense)), key=lambda k: abs(math.remainder(math.atan2(dense[k][1] - win_z, dense[k][0] - win_y) - want, math.tau)))
-        r = math.hypot(dense[i][0] - win_y, dense[i][1] - win_z)
-        dense[i] = (win_y + r * math.cos(want), win_z + r * math.sin(want))
-    dense.append(dense[0])
+        i = min(range(len(dense_win)), key=lambda k: abs(math.remainder(math.atan2(dense_win[k][1] - win_z, dense_win[k][0] - win_y) - want, math.tau)))
+        outer_pts[i] = (cy, cz)
+    outer_ring = [*outer_pts, outer_pts[0]]
     for sign, sfx in ((-1.0, "L"), (+1.0, "R")):
         rings = []
         for t in (0.0, 0.33, 0.66, 1.0):
             row = []
-            for y, z in dense:
-                ey, ez = roof_edge(y, z)
+            for (y, z), (ey, ez) in zip(win_ring, outer_ring):
                 q = rear_surface(y + (ey - y) * t, z + (ez - z) * t, sign)
-                row.append((q.x - sign * 0.004, q.y, q.z))
+                row.append((q.x - sign * 0.0040, q.y, q.z))
             rings.append(row)
         c.skin(f"Rear roof side {sfx}", rings, "canopy", thickness=0.003, smooth=True)
-        c.mitred_bar(f"Rear window rim {sfx}", [rear_surface(y, z, sign) for y, z in REAR_WINDOW],
-                     [(-0.004, 0.003), (0.010, 0.003), (0.010, 0.007), (0.008, 0.009), (-0.002, 0.009), (-0.004, 0.007)],
+        c.mitred_bar(f"Rear window rim {sfx}", [rear_surface(y, z, sign) for y, z in dense_win],
+                     [(-0.004, 0.0005), (0.010, 0.0012), (0.010, 0.007), (0.008, 0.009), (-0.002, 0.009), (-0.004, 0.007)],
                      lambda _d, n=sign: Vector((-n, 0.0, -0.35)).normalized(), "canopy",
                      closed=True, outward_from=rear_surface(win_y, win_z, sign))
     crown = []

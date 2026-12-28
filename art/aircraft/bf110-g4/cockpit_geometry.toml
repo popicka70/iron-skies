@@ -32,6 +32,7 @@ penetration_exceptions = { "CabinShadow*" = "Shadow-only proxy; not a physical c
 
 [see_through]
 deck_objects = ["Forward anti-glare coaming"]
+require_extended_heads = true
 
 [pilot]
 eye_m = [0.0, 1.04, 0.905]

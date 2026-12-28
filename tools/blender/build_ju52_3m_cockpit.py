@@ -1569,24 +1569,24 @@ def build_cabin(c: Ju52ShowcaseCockpit, ext: dict) -> None:
     c.box("Aft map satchel flap", (-0.455, y_aft + .078, 1.015), (.205, .016, .062), "leather", .004, smooth=True)
     c.box("Aft map satchel buckle", (-0.455, y_aft + .082, 0.996), (.024, .012, .022), "brass", 0.0)
 
-    # 5. Forward RLM 66 Anti-Glare Coaming Deck (Y = PANEL_Y .. 2.845)
+    # 5. Forward RLM 66 Anti-Glare Coaming Deck (Y = PANEL_Y - 0.004 .. 2.845)
     # Slopes cleanly from instrument panel top (Z ~ 1.215) forward to windscreen sill (Z ~ 0.985) so zero sky leaks!
-    cowl_ys = [PANEL_Y + 0.004, 2.710, 2.755, 2.800, 2.845]
+    cowl_ys = [PANEL_Y - 0.004, 2.710, 2.755, 2.800, 2.845]
     cowl_rings = []
     n_cx = 17
     for cy in cowl_ys:
-        t = (cy - (PANEL_Y + 0.004)) / (2.845 - (PANEL_Y + 0.004))
+        t = (cy - (PANEL_Y - 0.004)) / (2.845 - (PANEL_Y - 0.004))
         row = []
         for j in range(n_cx):
             u = -1.0 + 2.0 * j / (n_cx - 1)
-            z_brow = 1.212 - 0.032 * (u * u)
-            z_foot = 0.975 - 0.025 * (u * u)
+            z_brow = 1.216 - 0.036 * (u * u)
+            z_foot = 0.985 - 0.025 * (u * u)
             z_target = z_brow * (1.0 - t) + z_foot * t
-            ox_c = hull_outer_x(cy, z_target, hull_bvh, skin_bvh) - 0.038
-            x = u * min(0.585, ox_c)
+            ox_c = hull_outer_x(cy, z_target, hull_bvh, skin_bvh) - 0.026
+            x = u * min(0.625, ox_c)
             tz = hull_top_z(x, cy, hull_bvh, skin_bvh)
-            z_p = min(z_target, tz - 0.028)
-            row.append(_clamp_inside_hull(x, cy, z_p, hull_bvh, skin_bvh, margin=0.032))
+            z_p = min(z_target, tz - 0.024)
+            row.append(_clamp_inside_hull(x, cy, z_p, hull_bvh, skin_bvh, margin=0.024))
         cowl_rings.append(row)
     c.skin("Forward anti-glare coaming", cowl_rings, "frame", thickness=0.006, smooth=True)
 
@@ -2121,10 +2121,10 @@ def build_panel(c: Ju52ShowcaseCockpit, ext: dict) -> None:
 
     # Lower side closing bulkhead wings sealing between outboard panel edge and tub sidewalls below Z = 0.94
     for side_k, stag in ((-1, "L"), (1, "R")):
-        ox_lo = min(0.73, hull_outer_x(PANEL_Y + 0.02, 0.72, hull_bvh, skin_bvh) - 0.044)
+        ox_lo = min(0.73, hull_outer_x(PANEL_Y + 0.02, 0.72, hull_bvh, skin_bvh) - 0.032)
         c.plate(f"Panel side closing gusset {stag}", [
-            (side_k * 0.48, FLOOR_Z + 0.02), (side_k * ox_lo, FLOOR_Z + 0.02),
-            (side_k * ox_p0, 0.942), (side_k * 0.48, 0.942),
+            (side_k * 0.34, FLOOR_Z + 0.02), (side_k * ox_lo, FLOOR_Z + 0.02),
+            (side_k * ox_p0, 0.942), (side_k * 0.34, 0.942),
         ], PANEL_Y + 0.014, .016, "paint", .002)
 
     # Flared RLM 02 Sheet-Metal Anti-Glare Visor Hood (`Leuchtrahmen`, Fig. 22 item 24 — no bulky leather roll!)

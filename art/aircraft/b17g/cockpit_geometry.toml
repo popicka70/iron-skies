@@ -2,7 +2,7 @@ aircraft = "b17g"
 
 [exterior]
 canopy_objects = ["ExteriorGlass"]
-hull_objects = ["ExteriorSkin", "ExteriorGlass", "ExteriorFrame"]
+hull_objects = ["ExteriorSkin", "ExtCap_*", "ExteriorGearBay_wheel_well", "ExteriorGlass", "ExteriorFrame"]
 
 [glazing]
 objects = ["HoodPane", "ArmourPane", "QuarterPanes"]
@@ -36,6 +36,7 @@ panel_materials = ["*Crackle*", "*Blind*"]
 
 [see_through]
 deck_objects = ["Forward anti-glare coaming"]
+require_extended_heads = true
 
 [bar_ends]
 gate = true

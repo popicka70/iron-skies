@@ -2,7 +2,7 @@ aircraft = "ju88-a4"
 
 [exterior]
 canopy_objects = ["ExteriorGlass"]
-hull_objects = ["ExteriorSkin", "ExteriorGlass", "ExteriorFrame", "ExteriorAftGlass", "ExteriorAftFrame"]
+hull_objects = ["ExteriorSkin", "NoseCabinBelly", "ExteriorGlass", "ExteriorFrame", "ExteriorAftGlass", "ExteriorAftFrame"]
 
 [glazing]
 objects = ["ArmourPane", "QuarterPanes", "HoodPane"]
@@ -37,7 +37,9 @@ frame_materials = ["*Frame*"]
 panel_materials = ["*Crackle*", "*Blind*"]
 
 [see_through]
-deck_objects = ["Hauptgeraetetafel glare brow"]
+# Open gull-wing panel over a glazed beetle-eye nose (like ar234-b2 & he111-h16, no solid forward cowl deck).
+deck_objects = []
+require_extended_heads = true
 
 [bar_ends]
 gate = true

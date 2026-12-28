@@ -35,6 +35,7 @@ require_control_column = true
 
 [see_through]
 deck_objects = ["Armoured glare shield"]
+require_extended_heads = true
 
 [bar_ends]
 gate = true

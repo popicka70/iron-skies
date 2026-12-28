@@ -1840,13 +1840,13 @@ def build_panel(c: Fw190D9ShowcaseCockpit, ext: dict) -> None:
     c.disk("Radiator gill switch base", (0.0, .446, .194), .006, .005, "steel", 14)
     c.rod("Radiator gill switch lever", (0.0, .444, .194), (0.0, .432, .202), .0022, "red", 10)
 
-    # 3. Primary Upper & Jumo 213A Spant 3 Lower Instruments (100% calibrated to FighterCockpit.cs Fit.Fw190D9)
+    # 3. Primary Upper & Jumo 213A Spant 3 Lower Instruments (NMUSAF W.Nr. 601088 & M6203 layout, Fit.Fw190D9)
     instruments = (
-        ("Airspeed", -.184, .546, .035, "needle"),
-        ("Horizon", -.094, .558, .045, "horizon"),
-        ("Climb", .012, .554, .038, "needle"),
-        ("Direction", .108, .550, .042, "card"),
-        ("Boost", .198, .536, .035, "needle"),
+        ("Airspeed", -.184, .548, .035, "needle"),
+        ("Horizon", -.094, .556, .043, "horizon"),
+        ("Direction", .014, .554, .040, "card"),
+        ("Climb", .108, .552, .036, "needle"),
+        ("Boost", .198, .538, .035, "needle"),
         ("Altitude", -.224, .454, .036, None),
         ("Rpm", .224, .452, .036, "needle"),
         # Central Spant 3 engine & fuel bridge (y = 0.474, z = 0.368)
@@ -1910,9 +1910,12 @@ def build_panel(c: Fw190D9ShowcaseCockpit, ext: dict) -> None:
         c.disk("Counter lamp housing", (cx, .413, .615), .0040, .005, "steel", 14)
         c.disk("Counter lamp lens", (cx, .410, .615), .0028, .004, "green" if i < 2 else "yellow", 14)
 
-    # 5. Upper-Right Brow: AFN 2 Blind-Approach Homing Indicator
-    c.box("AFN-2 housing", (.130, .439, .638), (.066, .042, .062), "frame", .006)
-    c.instrument("Homing", .130, .420, .638, .025, None)
+    # 5. Upper-Right Brow: Bo-Uk 1 Aviation Clock (NMUSAF #23) & AFN 2 Homing Indicator
+    c.box("Starboard brow instrument fairing", (.138, .440, .630), (.120, .030, .056), "frame", .006)
+    c.box("Instrument shock mount", (.106, .424, .640), (.049, .013, .049), "frame", .004)
+    c.instrument("Clock", .106, .420, .640, .023, None)
+    c.box("Instrument shock mount", (.168, .424, .622), (.045, .013, .045), "frame", .004)
+    c.instrument("Homing", .168, .420, .622, .021, None)
 
     # 6. Central EZ 42 gyro gunsight cantilevered aft from the brow notch so ReflectorPane sits on
     # the hero eye datum (y=-0.20, z=0.783) with >= 41 mm Y clearance aft of ArmourPane.
@@ -2116,18 +2119,8 @@ def build_consoles(c: Fw190D9ShowcaseCockpit, ext: dict) -> None:
     # ==================== STARBOARD CONSOLE (+X) ====================
     rot_stbd = (0.0, -math.radians(slope_deg), 0.0)
 
-    # 1. Bo-Uk 1 Aircraft Clock seated cleanly in aft-tilted RLM 66 instrument wedge facing the pilot
-    c.box("Clock console wedge", (.248, .300, .442), (.076, .080, .046), "frame", .008,
-          rotation=(math.radians(32), -math.radians(slope_deg), 0.0))
-    clk_n = Vector((-.18, -.52, .83)).normalized()
-    clk_up = Vector((.08, .85, .52)).normalized()
-    clk_ctr = Vector((.244, .287, .462))
-    c.disk("Clock bezel", tuple(clk_ctr - clk_n * .002), .028, .012, "black", 28, tuple(clk_n))
-    c.disk("Clock bezel rim", tuple(clk_ctr + clk_n * .002), .026, .004, "steel", 28, tuple(clk_n))
-    c.face_oriented("Clock dial", tuple(clk_ctr + clk_n * .0045), .023, clk_n, clk_up, "Clock")
-    c.covers.append(c.disk("Clock glass", tuple(clk_ctr + clk_n * .0065), .022, .001, "glass", 24, tuple(clk_n)))
-
-    # 2. Banked Electrical Circuit-Breaker Matrix (Sicherungsautomat / Bordnetz) with steel guard bars
+    # 1. Banked Electrical Circuit-Breaker Matrix (Sicherungsautomat / Bordnetz) with steel guard bars
+    #    (Bo-Uk 1 Clock lives in its authentic NMUSAF upper-right brow slot #23 above the main panel.)
     c.box("Breaker enclosure", (.256, .105, .436), (.106, .220, .032), "frame", .008, rotation=rot_stbd)
     c.box("Breaker Bakelite face", (.252, .105, .451), (.094, .204, .008), "black", .003, rotation=rot_stbd)
     c.placard_console("Electrical", .252, .186, .457, .088, .024, side=1, slope_deg=slope_deg, along_y=False)
