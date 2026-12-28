@@ -1190,43 +1190,45 @@ def build_m11d_instrument_panel(c: Po2ShowcaseCockpit) -> None:
         bar_parts.append(c.box("Crossbar saddle", (sx, y_bot + .012, .226), (.022, .026, .024), "steel", .003))
     join_meshes("Under-panel crossbar", bar_parts, c.group)
 
-    # 2. VVS Metric M-11D Instrument Suite (105 mm / 90 mm spacing -> >11 mm gap, ZERO bezel overlaps!)
+    # 2. Authentic 1946 Po-2 manual Rys. 40a front instrument panel layout (`Fit.VvsFighter` 1:1):
+    #    Row 1: #1 OilPressure (far L), #2 Direction/Compass (L-C), #3 UP-2 Turn & SlipBall (dead C),
+    #           #4 VD-10 Altimeter (R-C), #5 US-250 Airspeed (far R)
+    #    Row 2: #6 OilTemp (far L), #7 Tachometer RPM (L-C), #8 Artificial Horizon (dead C),
+    #           #9 VR-10 Variometer/Climb (R-C), #10 Magneto Ignition Switch (far R)
+    #    Lower utility sub-row (z = 0.248): Clock, Boost, Limits plate, CHT/Coolant, Fuel
     gauges = (
-        # Top Flight & Engine Row (z = 0.448, r = 0.034 -> OD = 74.8 mm, 92 mm pitch!)
-        ("Airspeed", -.184, .448, .034, "needle", "black"),
-        ("Horizon", -.092, .454, .035, "horizon", "black"),
-        ("Climb", 0.000, .456, .034, "needle", "black"),
-        ("Rpm", .092, .454, .034, "needle", "black"),
-        ("Boost", .184, .448, .033, "needle", "black"),
-        # Second Row (z = 0.354, r = 0.034 -> row delta 94 mm!)
-        ("Altitude", -.184, .354, .034, "needle", "black"),
-        ("Direction", -.092, .354, .034, "card", "black"),
-        ("Turn", 0.000, .354, .034, "needle", "black"),
-        ("Coolant", .092, .354, .032, "needle", "black"),
-        ("OilTemp", .184, .354, .032, "needle", "black"),
-        # Lower Utility Row (z = 0.268, r = 0.027 -> row delta 86 mm!)
-        ("Clock", -.212, .268, .026, None, "black"),
-        ("OilPressure", -.134, .268, .026, None, "black"),
-        ("Fuel", .134, .268, .027, "needle", "black"),
+        ("OilPressure", -.236, .408, .025, None, "black"),
+        ("Direction", -.132, .448, .032, "card", "black"),
+        ("Turn", 0.000, .448, .033, "needle", "black"),
+        ("Altitude", .132, .448, .033, "needle", "black"),
+        ("Airspeed", .232, .405, .030, "needle", "black"),
+        ("OilTemp", -.242, .322, .025, "needle", "black"),
+        ("Rpm", -.128, .326, .033, "needle", "black"),
+        ("Horizon", 0.000, .326, .035, "horizon", "black"),
+        ("Climb", .128, .326, .033, "needle", "black"),
+        ("Clock", -.218, .248, .020, None, "black"),
+        ("Boost", -.132, .248, .021, "needle", "black"),
+        ("Coolant", .132, .248, .021, "needle", "black"),
+        ("Fuel", .218, .248, .021, "needle", "black"),
     )
     for name, x, z, r, action, bmat in gauges:
         c.instrument(name, x, y_panel(z) - .002, z, r, action, bezel_mat=bmat)
 
-    # Altimeter 1000-m sub-dial & live thousands needle
-    y_alt = y_panel(.354)
-    c.face("Altimeter km inset", (-.184, y_alt - .012, .341), .011, "AltitudeThousands")
-    c.needle("NeedleAltitudeThousands", (-.184, y_alt - .015, .341), .011, .0009)
+    # Altimeter 1000-m sub-dial & live thousands needle (Rys. 40a #4 at +0.132, 0.448)
+    y_alt = y_panel(.448)
+    c.face("Altimeter km inset", (.132, y_alt - .012, .435), .011, "AltitudeThousands")
+    c.needle("NeedleAltitudeThousands", (.132, y_alt - .015, .435), .011, .0009)
 
-    # Live SlipBall seated in UP-2 Turn & Bank raceway
-    c.live.append(c.disk("SlipBall", (0.000, y_panel(.354) - .014, .339), .0034, .005, "ink", 16))
+    # Live SlipBall seated in UP-2 Turn & Bank raceway (Rys. 40a #3 at 0.000, 0.448)
+    c.live.append(c.disk("SlipBall", (0.000, y_panel(.448) - .014, .434), .0034, .005, "ink", 16))
 
-    # Data & Magneto Placards + M-11D Rotary Magneto Switch on lower dash (tilted to match panel!)
+    # Data & Magneto Placards + M-11D Rotary Magneto Switch (Rys. 40a #10 at far lower-right +0.236, 0.320)
     tilt_p = -math.degrees(math.atan(PANEL_CANT))
-    c.placard_front("Limits", 0.000, y_panel(.268) - .009, .268, .118, .028, tilt_deg=tilt_p)
-    c.placard_front("Ignition", .222, y_panel(.282) - .009, .282, .078, .023, tilt_deg=tilt_p)
-    y_mag = y_panel(.248)
-    c.disk("Magneto switch boss", (.222, y_mag - .004, .248), .014, .012, "brass", 16)
-    c.strip("Magneto toggle key", (.222, y_mag - .010, .248), (.234, y_mag - .016, .258), .006, .006, "black")
+    c.placard_front("Limits", 0.000, y_panel(.248) - .009, .248, .118, .028, tilt_deg=tilt_p)
+    c.placard_front("Ignition", .236, y_panel(.350) - .009, .350, .068, .020, tilt_deg=tilt_p)
+    y_mag = y_panel(.318)
+    c.disk("Magneto switch boss", (.236, y_mag - .004, .318), .015, .012, "brass", 16)
+    c.strip("Magneto toggle key", (.236, y_mag - .010, .318), (.248, y_mag - .016, .328), .006, .006, "black")
 
     # 3. KI-11 Magnetic Compass mounted cleanly on spruce center pedestal below panel
     comp_tilt = -math.radians(66.0)

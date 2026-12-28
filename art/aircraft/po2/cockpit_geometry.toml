@@ -42,3 +42,54 @@ deck_objects = ["Forward plywood coaming deck"]
 [bar_ends]
 gate = true
 bars = ["Windscreen *"]
+
+# Measured cockpit stations of the Polikarpov Po-2 (U-2VS) front pilot cockpit in the frame of the model
+# (x right, y forward, z up, metres; spec 0139).
+# Sources (strictly public domain; measure-only, never committed):
+#   M40   Polikarpov Po-2 Technical Description & Pilotage Manual (K. Karelin, 1946 Polish Air Force edition
+#         of the 1944 NKAP/VVS U-2/Po-2 manual, Public Domain), Rys. 40 (front cockpit interior overview:
+#         birch-plywood tub, padded leather rim, 3-panel open windscreen, spruce stick, rudder bar, port
+#         throttle/mixture/trim/fuel-cock controls, speaking tube).
+#   M40a  Same 1946 Po-2 manual, Rys. 40a (front instrument board — 10 numbered positions: #1 Oil Pressure,
+#         #2 Course/Direction, #3 UP-2 Turn & Slip dead-center, #4 VD-10 Altimeter, #5 US-250 Airspeed far-right,
+#         #6 Oil Temp, #7 M-11D Tachometer RPM, #8 Horizon dead-center, #9 VR-10 Variometer, #10 Magneto Switch).
+#   M18   Same 1946 Po-2 manual, Rys. 18b/c 3-view (32.16 px/m side, 32.14 px/m plan), confirming cockpit station,
+#         seat/floor elevation, windscreen crown, and pilot eye height.
+[layout]
+item = [
+  { name = "pilot's eye", eye = true, y_mid = [-0.140, 0.045], z_mid = [0.720, 0.030], source = "M18" },
+  # Upper row (Rys. 40a #1 OilPressure, #2 Direction, #3 Turn + SlipBall dead-center, #4 Altitude, #5 Airspeed)
+  { name = "OilPressure dial", objects = ["OilPressure dial"], x_mid = [-0.236, 0.020], y_mid = [0.284, 0.025], z_mid = [0.408, 0.020], source = "M40a (#1)" },
+  { name = "Direction dial", objects = ["Direction dial"], x_mid = [-0.132, 0.020], y_mid = [0.301, 0.025], z_mid = [0.448, 0.020], source = "M40a (#2)" },
+  { name = "Turn dial", objects = ["Turn dial"], x_mid = [0.000, 0.018], y_mid = [0.301, 0.025], z_mid = [0.448, 0.020], source = "M40a (#3)" },
+  { name = "SlipBall", objects = ["SlipBall"], x_mid = [0.000, 0.018], y_mid = [0.292, 0.025], z_mid = [0.434, 0.018], source = "M40a (#3)" },
+  { name = "Altitude dial", objects = ["Altitude dial"], x_mid = [0.132, 0.020], y_mid = [0.301, 0.025], z_mid = [0.448, 0.020], source = "M40a (#4)" },
+  { name = "Airspeed dial", objects = ["Airspeed dial"], x_mid = [0.232, 0.020], y_mid = [0.283, 0.025], z_mid = [0.405, 0.020], source = "M40a (#5)" },
+  # Second row (Rys. 40a #6 OilTemp, #7 Tachometer RPM, #8 Horizon dead-center, #9 Climb, #10 Magneto Ignition)
+  { name = "OilTemp dial", objects = ["OilTemp dial"], x_mid = [-0.242, 0.020], y_mid = [0.248, 0.025], z_mid = [0.322, 0.020], source = "M40a (#6)" },
+  { name = "Rpm dial", objects = ["Rpm dial"], x_mid = [-0.128, 0.020], y_mid = [0.249, 0.025], z_mid = [0.326, 0.020], source = "M40a (#7)" },
+  { name = "Horizon dial", objects = ["Horizon dial"], x_mid = [0.000, 0.018], y_mid = [0.249, 0.025], z_mid = [0.326, 0.020], source = "M40a (#8)" },
+  { name = "Climb dial", objects = ["Climb dial"], x_mid = [0.128, 0.020], y_mid = [0.249, 0.025], z_mid = [0.326, 0.020], source = "M40a (#9)" },
+  { name = "magneto ignition switch", objects = ["Magneto switch boss"], x_mid = [0.236, 0.022], y_mid = [0.247, 0.025], z_mid = [0.318, 0.020], source = "M40a (#10)" },
+  # Lower utility strip (Clock, Boost, Coolant/CHT, Fuel) & KI-11 pedestal compass
+  { name = "Clock dial", objects = ["Clock dial"], x_mid = [-0.218, 0.022], y_mid = [0.217, 0.025], z_mid = [0.248, 0.020], source = "M40a" },
+  { name = "Boost dial", objects = ["Boost dial"], x_mid = [-0.132, 0.022], y_mid = [0.217, 0.025], z_mid = [0.248, 0.020], source = "M40a" },
+  { name = "Coolant dial", objects = ["Coolant dial"], x_mid = [0.132, 0.022], y_mid = [0.217, 0.025], z_mid = [0.248, 0.020], source = "M40a" },
+  { name = "Fuel dial", objects = ["Fuel dial"], x_mid = [0.218, 0.022], y_mid = [0.217, 0.025], z_mid = [0.248, 0.020], source = "M40a" },
+  { name = "KI-11 magnetic compass", objects = ["CompassCard"], x_mid = [0.000, 0.020], y_mid = [0.183, 0.030], z_mid = [0.129, 0.025], source = "M40" },
+  # Instrument board, open 3-panel windscreen, stick, rudder bar, floor, seat & headrest
+  { name = "main instrument panel", objects = ["Instrument panel face"], x_size = [0.624, 0.035], y_mid = [0.270, 0.030], z_max = [0.516, 0.020], z_min = [0.220, 0.025], source = "M40, M40a" },
+  { name = "front center windscreen", objects = ["ArmourPane"], x_size = [0.256, 0.025], y_min = [0.310, 0.030], y_max = [0.430, 0.030], z_min = [0.562, 0.025], z_max = [0.816, 0.025], source = "M18, M40" },
+  { name = "control stick grip", objects = ["Control stick rubber grip"], x_mid = [0.000, 0.025], y_mid = [0.021, 0.045], z_mid = [0.208, 0.040], source = "M40" },
+  { name = "rudder bar footplates", objects = ["RudderPedal* footplate"], x_size = [0.412, 0.050], y_mid = [0.292, 0.055], z_mid = [-0.335, 0.045], source = "M40" },
+  { name = "spruce floorboards", objects = ["Spruce floor deck"], z_min = [-0.451, 0.040], source = "M18, M40" },
+  { name = "pilot seat pan", objects = ["Seat pan"], y_mid = [-0.180, 0.050], z_min = [-0.276, 0.045], source = "M18, M40" },
+  { name = "leather headrest cushion", objects = ["Leather headrest cushion"], y_mid = [-0.326, 0.045], z_mid = [0.568, 0.035], source = "M18, M40" },
+  # Port & starboard birch-plywood sidewall controls (M-11D throttle/mixture, trim, fuel cock, DER-31 rack, speaking tube)
+  { name = "port throttle quadrant", objects = ["Port throttle quadrant assembly"], x_mid = [-0.276, 0.035], y_mid = [0.055, 0.050], z_mid = [0.245, 0.035], source = "M40" },
+  { name = "elevator trim wheel", objects = ["Trim wheel housing"], x_mid = [-0.280, 0.035], y_mid = [-0.125, 0.050], z_mid = [0.175, 0.035], source = "M40" },
+  { name = "brass fuel cock", objects = ["Fuel valve body"], x_mid = [-0.286, 0.035], y_mid = [0.120, 0.050], z_mid = [0.065, 0.035], source = "M40" },
+  { name = "DER-31 bomb release rack", objects = ["DER-31 bomb release rack"], x_mid = [0.276, 0.040], y_mid = [0.050, 0.050], z_mid = [0.275, 0.045], source = "M40" },
+  { name = "night-bomber switch box", objects = ["Electrical switch box"], x_mid = [0.280, 0.035], y_mid = [-0.140, 0.050], z_mid = [0.235, 0.035], source = "M40" },
+  { name = "speaking tube mouthpiece", objects = ["Intercom mouthpiece"], x_mid = [0.278, 0.035], y_mid = [0.052, 0.050], z_mid = [0.472, 0.035], source = "M40" },
+]
