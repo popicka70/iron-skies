@@ -1,6 +1,6 @@
 # La-7: the undercarriage of the La-5FN; the inner doors hang open next to the keel (photos of 27 white in Monino).
-base = "17642d95c7a208bbbd36c90b1729f0a2564a55c77c1f9053c25534666a85d3ab"
-base_size = 5599433
+base = "2f79d74c2dc40688c149596546043c9453958e4efe44b9f2028afc5903367c5c"
+base_size = 5518249
 close_skin = true   # old skin seen from behind
 remove = ["HubMeshL", "HubMeshR", "StrutMeshL", "StrutMeshR", "TyreMeshL", "TyreMeshR", "TailGearForkMesh", "TailWheelHubMesh", "TailWheelMesh"]
 
@@ -12,18 +12,6 @@ chrome = [0.80, 0.82, 0.84]
 name = "fairing behind the canopy"
 object = "FuselageRear"
 y = [-2.557, -2.15]
-
-# Fin and rudder ended in two tips: a flat rudder top, a step at the hinge, the hinge cove in front of the leading edge. One outline now: the
-# leading edge runs on to y = -5.044, then one arc with its top 6 cm behind the hinge, then the old trailing edge (public-domain photos of
-# 27 white in Monino, see docs/art/aircraft-references.md).
-[[tip]]
-name = "fin and rudder"
-centre = { Fin = [-5.087, 1.30], Rudder = [-5.093, 1.30] }
-cove = [-5.09, -5.015]
-outline = [
-  [-4.780, 1.2659], [-4.880, 1.3478], [-4.970, 1.4215], [-5.044, 1.4821], [-5.080, 1.5047], [-5.115, 1.5163], [-5.150, 1.5200], [-5.200, 1.5154],
-  [-5.250, 1.5022], [-5.300, 1.4815], [-5.350, 1.4542], [-5.400, 1.4215], [-5.450, 1.3844], [-5.490, 1.3530], [-5.530, 1.3151], [-5.570, 1.2744],
-]
 
 # Fuselage side and wing upper skin inside the aircraft, where the wheels go.
 [[clean]]
@@ -48,7 +36,7 @@ box = [0.10, 1.60, 0.05, 0.83, -0.64, -0.24]
 
 [[clean]]
 object = "ExteriorHardware"
-box = [0.0, 0.07, -4.84, -4.42, -0.21, 0.07]
+box = [0.0, 0.07, -4.84, -4.42, -0.14, 0.14]
 
 [[heal]]
 name = "wheel well"
@@ -71,7 +59,7 @@ name = "tail wheel bay"
 mirror = false
 outline = [[-0.078, -4.85], [0.078, -4.85], [0.080, -4.40], [-0.080, -4.40]]
 donor = [0.0, 0.60]
-range = [-0.30, -0.06]
+range = [-0.23, 0.02]
 ring = 0.12
 step = 0.06
 
@@ -111,15 +99,15 @@ door = [
 ]
 
 [third]
-pivot = [0, -4.40, -0.175]
+pivot = [0, -4.38, -0.105]
 wheel = [0, -4.658, -0.391]
-stowed = [0, -4.645, 0.055]
+stowed = [0, -4.695, 0.140]
 window = [0.0, 0.82]
 tyre = { dia = 0.30, width = 0.115, rim = 0.15, style = "disc" }
 part = [
-  { kind = "tube", a = [0, -4.40, -0.175], b = [0, -4.485, -0.270], r = 0.024 },
-  { kind = "tube", a = [-0.045, -4.40, -0.175], b = [0.045, -4.40, -0.175], r = 0.016 },
-  { kind = "fork", a = [0, -4.480, -0.263], b = [0, -4.658, -0.391], gap = 0.118, r = 0.007 },
+  { kind = "tube", a = [0, -4.38, -0.105], b = [0, -4.475, -0.220], r = 0.024 },
+  { kind = "tube", a = [-0.045, -4.38, -0.105], b = [0.045, -4.38, -0.105], r = 0.016 },
+  { kind = "fork", a = [0, -4.470, -0.214], b = [0, -4.658, -0.391], gap = 0.118, r = 0.007 },
 ]
-well = [{ outline = [[-0.050, -4.90], [0.050, -4.90], [0.080, -4.73], [0.088, -4.36], [-0.088, -4.36], [-0.080, -4.73]], range = [-0.30, -0.03], depth = 0.44, ribs = 0.0 }]
-door = [{ name = "GearTailDoor", pair = true, range = [-0.30, -0.03], outline = [[0.0, -4.90], [0.050, -4.90], [0.080, -4.73], [0.088, -4.36], [0.0, -4.36]], hinge = [[0.079, -4.73], [0.087, -4.38]], open = 100 }]
+well = [{ outline = [[-0.072, -4.96], [0.072, -4.96], [0.088, -4.74], [0.092, -4.35], [-0.092, -4.35], [-0.088, -4.74]], range = [-0.23, 0.09], depth = 0.44, ribs = 0.0 }]
+door = [{ name = "GearTailDoor", pair = true, range = [-0.23, 0.09], outline = [[0.0, -4.96], [0.072, -4.96], [0.088, -4.74], [0.092, -4.35], [0.0, -4.35]], hinge = [[0.087, -4.74], [0.091, -4.37]], open = 100 }]

@@ -1,7 +1,7 @@
 # La-5FN: one straight oleo strut per side on the outboard side of the wheel; the hydraulic jack in the wing swings it inward into the wing
 # leading edge. Blade door on the strut, wheel cover on the piston, one inner door per side (seen on the La-7, taken over from the old model).
-base = "864b7dd442f3b8fad0fa8c7e02e428ca8782585f2f0ac3b9af15a4498b4d033b"
-base_size = 14947897
+base = "824f031529d34a6d102a5a78de466e69b7df00acd90996d2f1caadfba012984b"
+base_size = 14564453
 
 [materials]
 chrome = [0.80, 0.82, 0.84]
