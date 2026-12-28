@@ -95,7 +95,7 @@ FLOOR_Z = 0.480
 PANEL_Y = 5.110
 BLIND_Y = 5.092
 AFT_BULKHEAD_Y = 4.045
-FWD_FIREWALL_Y = 5.390
+FWD_FIREWALL_Y = 5.520
 
 ATLAS_SIZE = 2048
 ATLAS_CELL = 292
@@ -512,33 +512,33 @@ def extract_exterior_geometry(exterior_path: Path) -> dict:
         n = (Vector(p1) - Vector(p0)).cross(Vector(p2) - Vector(p0))
         return (Vector(p0).dot(n) - n.x * x_val - n.z * z_val) / n.y
 
-    p_cf_r = (0.000, 5.420, 1.050)
-    p_ct_r = (0.000, 5.100, 1.455)
-    p_af_r = (0.585, 5.230, 1.005)
-    at_y = _solve_coplanar_y(p_cf_r, p_ct_r, p_af_r, 0.515, 1.410)
-    p_at_r = (0.515, at_y, 1.410)
-    p_qf_r = (0.720, 4.920, 0.955)
-    qt_y = _solve_coplanar_y(p_af_r, p_at_r, p_qf_r, 0.595, 1.385)
+    p_cf_r = (0.000, 5.560, 1.050)
+    p_ct_r = (0.000, 5.200, 1.455)
+    p_af_r = (0.610, 5.360, 1.005)
+    at_y = _solve_coplanar_y(p_cf_r, p_ct_r, p_af_r, 0.530, 1.410)
+    p_at_r = (0.530, at_y, 1.410)
+    p_qf_r = (0.760, 4.960, 0.955)
+    qt_y = _solve_coplanar_y(p_af_r, p_at_r, p_qf_r, 0.610, 1.385)
 
     kp = {
-        "cf": _nearest_g(0.000, 5.420, 1.050),
-        "ct": _nearest_g(0.000, 5.100, 1.455),
-        "af_l": _nearest_g(-0.585, 5.230, 1.005),
-        "af_r": _nearest_g(0.585, 5.230, 1.005),
-        "at_l": _nearest_g(-0.515, at_y, 1.410),
-        "at_r": _nearest_g(0.515, at_y, 1.410),
-        "qf_l": _nearest_g(-0.720, 4.920, 0.955),
-        "qf_r": _nearest_g(0.720, 4.920, 0.955),
-        "qt_l": _nearest_g(-0.595, qt_y, 1.385),
-        "qt_r": _nearest_g(0.595, qt_y, 1.385),
-        "mf_l": _nearest_g(-0.780, 4.460, 0.955),
-        "mf_r": _nearest_g(0.780, 4.460, 0.955),
-        "mt_l": _nearest_g(-0.610, 4.460, 1.390),
-        "mt_r": _nearest_g(0.610, 4.460, 1.390),
-        "rf_l": _nearest_g(-0.860, 4.040, 0.955),
-        "rf_r": _nearest_g(0.860, 4.040, 0.955),
-        "rt_l": _nearest_g(-0.635, 4.040, 1.395),
-        "rt_r": _nearest_g(0.635, 4.040, 1.395),
+        "cf": _nearest_g(0.000, 5.560, 1.050),
+        "ct": _nearest_g(0.000, 5.200, 1.455),
+        "af_l": _nearest_g(-0.610, 5.360, 1.005),
+        "af_r": _nearest_g(0.610, 5.360, 1.005),
+        "at_l": _nearest_g(-0.530, at_y, 1.410),
+        "at_r": _nearest_g(0.530, at_y, 1.410),
+        "qf_l": _nearest_g(-0.760, 4.960, 0.955),
+        "qf_r": _nearest_g(0.760, 4.960, 0.955),
+        "qt_l": _nearest_g(-0.610, qt_y, 1.385),
+        "qt_r": _nearest_g(0.610, qt_y, 1.385),
+        "mf_l": _nearest_g(-0.840, 4.460, 0.955),
+        "mf_r": _nearest_g(0.840, 4.460, 0.955),
+        "mt_l": _nearest_g(-0.625, 4.460, 1.390),
+        "mt_r": _nearest_g(0.625, 4.460, 1.390),
+        "rf_l": _nearest_g(-0.900, 4.040, 0.955),
+        "rf_r": _nearest_g(0.900, 4.040, 0.955),
+        "rt_l": _nearest_g(-0.645, 4.040, 1.395),
+        "rt_r": _nearest_g(0.645, 4.040, 1.395),
     }
     assert len({v[1] for v in kp.values()}) == len(kp), "kp corner aliasing detected"
 
@@ -555,7 +555,7 @@ def extract_exterior_geometry(exterior_path: Path) -> dict:
 
 
 def hull_outer_x(y: float, z: float, hull_bvh: BVHTree) -> float:
-    y_q = max(3.96, min(5.52, y))
+    y_q = max(3.96, min(5.62, y))
     hit2, _, _, _ = hull_bvh.ray_cast(Vector((1.25, y_q, z)), Vector((-1.0, 0.0, 0.0)), 1.22)
     if hit2 is not None and 0.04 < abs(hit2.x) < 1.15:
         return abs(hit2.x)
@@ -566,7 +566,7 @@ def hull_outer_x(y: float, z: float, hull_bvh: BVHTree) -> float:
 
 
 def hull_top_z(x: float, y: float, hull_bvh: BVHTree) -> float:
-    y_q = max(3.96, min(5.52, y))
+    y_q = max(3.96, min(5.62, y))
     hit, _, _, _ = hull_bvh.ray_cast(Vector((x, y_q, 2.20)), Vector((0.0, 0.0, -1.0)), 2.00)
     if hit is not None and hit.z > 0.50:
         return float(hit.z)
@@ -1088,7 +1088,12 @@ def build_cabin(c: SkytrainShowcaseCockpit, ext: dict) -> None:
         for idx_z, z in enumerate(z_levels):
             inset = 0.016 if idx_z == len(z_levels) - 1 else 0.024
             ox = hull_outer_x(y, min(sill_z - 0.004, z), hull_bvh)
-            pts.append(_clamp_inside_hull(max(0.36, ox - inset), y, z, hull_bvh, margin=inset))
+            px, py, pz = _clamp_inside_hull(max(0.36, ox - inset), y, z, hull_bvh, margin=inset)
+            tz = hull_top_z(px, py, hull_bvh)
+            if pz > tz - 0.014:
+                pz = tz - 0.014
+                px, py, pz = _clamp_inside_hull(px, py, pz, hull_bvh, margin=inset)
+            pts.append((px, py, pz))
         return pts
 
     rings = []
@@ -1111,14 +1116,14 @@ def build_cabin(c: SkytrainShowcaseCockpit, ext: dict) -> None:
         (ox_f1, 0.680), (ox_f2, z_f2), (-ox_f2, z_f2), (-ox_f1, 0.680),
     ], fwd_y, .016, "paint", .003)
 
-    # Compact forward anti-glare coaming (Y = PANEL_Y - 0.004 .. 5.405, seated neatly under V-windscreen base)
+    # Compact forward anti-glare coaming (Y = PANEL_Y - 0.004 .. 5.545, seated neatly under V-windscreen base)
     cowl_rings = []
     for it in range(4):
         t = it / 3.0
         row = []
         for j in range(15):
             u = -1.0 + 2.0 * j / 14.0
-            cy = (PANEL_Y - 0.004) + (5.405 - (PANEL_Y - 0.004) - 0.16 * (u * u)) * t
+            cy = (PANEL_Y - 0.004) + (5.545 - (PANEL_Y - 0.004) - 0.20 * (u * u)) * t
             ox_c = hull_outer_x(cy, 1.00, hull_bvh) - 0.024
             x = u * min(0.645, ox_c)
             z_brow = 1.072 - 0.070 * (u * u)
@@ -1427,15 +1432,19 @@ def build_canopy(c: SkytrainShowcaseCockpit, ext: dict) -> None:
         _clamp_inside_hull(min(tee_p.x, -ox_duct_low + 0.054), tee_p.y, FLOOR_Z + 0.004, hull_bvh, margin=0.044),
     ], r=.012, mat_key="duct_canvas", pitch=.013, depth=.035, per_seg=18)
 
-    # Flush canopy sill ledges along straight stepped sills (Y = 4.04 .. 5.40)
-    sill_ys = [4.05, 4.25, 4.46, 4.68, 4.92, 5.15, 5.38]
+    # Flush canopy sill ledges along straight stepped sills (Y = 4.04 .. 5.54)
+    sill_ys = [4.05, 4.25, 4.46, 4.68, 4.92, 5.18, 5.38, 5.52]
     for side in (-1, 1):
         s_out, s_in = [], []
         for sy in sill_ys:
             cx, cz = sill_xz_at(sy, kp_ext)
-            z_top = min(cz + 0.022, hull_top_z(side * max(0.32, cx - 0.016), sy, hull_bvh) - 0.014)
-            ox_min = hull_outer_x(sy, min(cz - 0.004, z_top), hull_bvh)
-            px_o = side * min(max(0.24, cx - 0.008), ox_min - 0.014)
+            z_top = min(cz + 0.018, hull_top_z(side * max(0.32, cx - 0.016), sy, hull_bvh) - 0.014)
+            ox_min = min(
+                hull_outer_x(sy, min(cz - 0.004, z_top), hull_bvh),
+                hull_outer_x(sy, z_top, hull_bvh),
+            )
+            px_o = side * min(max(0.24, cx - 0.008), ox_min - 0.016)
+            z_top = min(z_top, hull_top_z(px_o, sy, hull_bvh) - 0.014)
             px_i = side * max(0.18, abs(px_o) - 0.056)
             s_out.append((px_o, sy, z_top))
             s_in.append((px_i, sy, z_top - 0.022))
@@ -1503,19 +1512,22 @@ def build_panel(c: SkytrainShowcaseCockpit, ext: dict) -> None:
     if b_face.data.polygons[0].normal.y > 0:
         b_face.data.flip_normals()
 
+    # Pilot 6-pack aligned strictly to T.O. 1C-47-1 Fig. 1-11 & NMUSAF C-47D photo:
+    # Top row: #2 Airspeed, #34 Directional Indicator, #5 Attitude Indicator (Horizon)
+    # Bottom row: #35 Altimeter, #33 Turn-and-Slip, #32 Vertical Velocity (Climb)
     for name, ix, iz, ir, action in (
         ("Airspeed", -0.448, 1.004, 0.038, "needle"),
-        ("Horizon", -0.340, 1.006, 0.042, "horizon"),
-        ("Climb", -0.232, 1.004, 0.036, "needle"),
+        ("Direction", -0.340, 1.006, 0.039, "card"),
+        ("Horizon", -0.232, 1.006, 0.042, "horizon"),
         ("Altitude", -0.448, 0.908, 0.038, None),
-        ("Direction", -0.340, 0.908, 0.039, "card"),
-        ("TurnBank", -0.232, 0.908, 0.036, None),
+        ("TurnBank", -0.340, 0.908, 0.036, None),
+        ("Climb", -0.232, 0.908, 0.036, "needle"),
     ):
         c.instrument(name, ix, BLIND_Y - .003, iz, ir, action, flange_mat="frame")
     c.face("Altimeter thousands inset", (-0.448, BLIND_Y - .009, 0.894), 0.0115, "AltitudeThousands")
     c.needle("NeedleAltitudeThousands", (-0.448, BLIND_Y - .0125, 0.894), 0.0105, .0008)
     c.needle("NeedleAltitude", (-0.448, BLIND_Y - .0145, 0.908), 0.034, .0015)
-    c.live.append(c.disk("SlipBall", (-0.232, BLIND_Y - .017, 0.894), .0036, .005, "ink", 16))
+    c.live.append(c.disk("SlipBall", (-0.340, BLIND_Y - .017, 0.894), .0036, .005, "ink", 16))
     c.instrument("Clock", -0.530, PANEL_Y - .003, 0.946, 0.024, None, tile="Clock")
     c.instrument("RMI", -0.525, PANEL_Y - .003, 0.875, 0.025, None, tile="RMI")
 
@@ -1534,22 +1546,22 @@ def build_panel(c: SkytrainShowcaseCockpit, ext: dict) -> None:
     for kx in (-0.072, 0.005, 0.082):
         c.disk("Autopilot sensitivity knob", (kx, PANEL_Y - .022, 0.946), .0062, .008, "black", 14)
 
-    # Lower-Center Paired Coaxial Twin Wasp R-1830-92 Engine Bank (Z = 0.858..0.880, visible over pedestal!)
+    # Lower-Center Paired Coaxial Twin Wasp R-1830-92 Engine Bank (T.O. 1C-47-1 Fig. 1-11 #29, #28, #27, #26)
     for name, ix, tile_k, action in (
-        ("Boost", -0.088, "Boost", "dual"),
-        ("Rpm", -0.022, "Rpm", "dual"),
+        ("Rpm", -0.088, "Rpm", "dual"),
+        ("Boost", -0.022, "Boost", "dual"),
         ("OilPress", 0.044, "OilPress", None),
         ("FuelPress", 0.108, "FuelPress", None),
     ):
         c.instrument(name, ix, PANEL_Y - .002, 0.862, 0.027, action, tile=tile_k, flange_mat="frame")
 
-    # 4. Varied Starboard Co-Pilot Bank (NO rigid 6x4 toy grid!)
+    # 4. Varied Starboard Co-Pilot Bank (T.O. 1C-47-1 Fig. 1-11 #11/#14/#12 top, #25/#13/#15 middle, #24 lower-left)
     for name, ix, iz, ir, action, tile_k in (
         ("CopilotAirspeed", 0.235, 1.002, 0.034, None, "Airspeed"),
         ("CopilotAltimeter", 0.345, 1.002, 0.034, None, "Altitude"),
         ("FreeAir", 0.450, 1.002, 0.026, None, "FreeAir"),
-        ("Coolant", 0.235, 0.916, 0.028, "dual", "Coolant"),
-        ("OilTemp", 0.320, 0.916, 0.028, "dual", "OilTemp"),
+        ("OilTemp", 0.235, 0.916, 0.028, "dual", "OilTemp"),
+        ("Coolant", 0.320, 0.916, 0.028, "dual", "Coolant"),
         ("CarbAir", 0.405, 0.916, 0.026, None, "CarbAir"),
         ("Suction", 0.485, 0.916, 0.025, None, "Suction"),
         ("Fuel", 0.220, 0.835, 0.028, "needle", "FuelQty"),

@@ -93,8 +93,8 @@ _TAIL_LE_Y = (SPINNER_TIP_Y - np.array([16.40, 16.70, 17.10, 17.50, 17.80, 18.30
 _TAIL_TE_Y = (SPINNER_TIP_Y - np.array([19.20, 19.18, 19.18, 19.13, 19.00, 18.60], dtype=np.float32)).astype(np.float32)
 
 _FIN_Z = np.array([1.555, 1.735, 1.915, 2.095, 2.275, 2.455, 2.635, 2.815, 2.995, 3.175, 3.355, 3.535, 3.715, 3.895], dtype=np.float32)
-_FIN_LE_Y = np.array([-8.257, -8.556, -8.732, -8.848, -8.958, -9.074, -9.186, -9.296, -9.408, -9.520, -9.634, -9.764, -9.970, -10.353], dtype=np.float32)
-_FIN_TE_Y = np.array([-12.133, -12.114, -12.094, -12.072, -12.054, -12.030, -12.012, -11.990, -11.970, -11.950, -11.928, -11.910, -11.810, -10.830], dtype=np.float32)
+_FIN_LE_Y = np.array([-8.372, -8.671, -8.847, -8.963, -9.073, -9.189, -9.301, -9.411, -9.523, -9.635, -9.749, -9.879, -10.085, -10.468], dtype=np.float32)
+_FIN_TE_Y = np.array([-12.248, -12.229, -12.209, -12.187, -12.169, -12.145, -12.127, -12.105, -12.085, -12.065, -12.043, -12.025, -11.925, -10.945], dtype=np.float32)
 
 
 # ---------------------------------------------------------------------------
@@ -784,15 +784,15 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
     # --- E. Vertical Fin White 'W' & Yellow Serial '292847' on Both Flanks ---
     fin_stbd = is_fin_all & (Nx > 0.35) & (Z > 1.75) & (Z < 3.65)
     fin_port = is_fin_all & (Nx < -0.35) & (Z > 1.75) & (Z < 3.65)
-    fin_u_range = (-11.65, -9.15)
+    fin_u_range = (-11.765, -9.265)
     fin_v_range = (1.75, 3.60)
 
     w_stbd = rasterize_usaaf_string(
-        "W", [-10.45], 2.82, 0.54, 0.46, 0.095,
+        "W", [-10.565], 2.82, 0.54, 0.46, 0.095,
         fin_u_range, fin_v_range, ppm=260, mirror_u=False,
     )
     w_port = rasterize_usaaf_string(
-        "W", [-10.45], 2.82, 0.54, 0.46, 0.095,
+        "W", [-10.565], 2.82, 0.54, 0.46, 0.095,
         fin_u_range, fin_v_range, ppm=260, mirror_u=True,
     )
     fin_w_white = np.maximum(
@@ -800,7 +800,7 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
         np.where(fin_port, sample_2d(w_port, Y, Z, fin_u_range, fin_v_range), 0.0),
     )
 
-    ser_ys_stbd = [-10.88, -10.69, -10.50, -10.31, -10.12, -9.93]
+    ser_ys_stbd = [-10.995, -10.805, -10.615, -10.425, -10.235, -10.045]
     ser_ys_port = list(reversed(ser_ys_stbd))
     ser_stbd = rasterize_usaaf_string(
         "292847", ser_ys_stbd, 2.18, 0.21, 0.132, 0.032,

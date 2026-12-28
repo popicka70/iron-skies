@@ -105,11 +105,11 @@ _FIN_Z = np.array(
 )
 _FIN_LE_Y = (
     SPINNER_TIP_Y
-    - np.array([10.82, 11.44, 11.64, 11.77, 11.89, 12.00, 12.08, 12.23, 12.46, 12.88], dtype=np.float32)
+    - np.array([11.15, 11.60, 11.67, 11.79, 11.91, 12.02, 12.10, 12.22, 12.46, 12.88], dtype=np.float32)
 ).astype(np.float32)
 _FIN_TE_Y = (
     SPINNER_TIP_Y
-    - np.array([14.32, 14.21, 14.11, 13.99, 13.88, 13.78, 13.70, 13.54, 13.33, 13.00], dtype=np.float32)
+    - np.array([14.30, 14.18, 14.11, 14.02, 13.92, 13.83, 13.77, 13.64, 13.38, 13.00], dtype=np.float32)
 ).astype(np.float32)
 
 

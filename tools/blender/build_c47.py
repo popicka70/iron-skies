@@ -82,8 +82,8 @@ def _z(rel: float) -> float:
 WINDSCREEN_S = (1.35, 2.25)
 CANOPY_REAR_S = 3.10
 ASTRODOME_S = 4.10
-FIN_LE_S = 15.35
-RUDDER_HINGE_S = 18.50
+FIN_LE_S = 15.46
+RUDDER_HINGE_S = 18.615
 FUSELAGE_END_S = 19.41
 TAIL_POINT_Z = 0.22
 CARGO_DOOR_S = (11.30, 12.80)
@@ -91,18 +91,18 @@ CARGO_DOOR_S = (11.30, 12.80)
 # Level-frame heights (metres, model Z).
 WING_ROOT_Z = -0.55
 NACELLE_Z = -1.04
-TAIL_Z = 0.85
+TAIL_Z = 0.72
 
 # Fuselage envelope curves refined directly against profiles.json & NASA EG-0016-01;
-# nose cowl (s <= 1.58) decouples cleanly below the stepped V-pane windshield (Z <= 1.035 m)
+# nose cowl (s <= 1.42) decouples cleanly below the stepped V-pane windshield (Z <= 1.035 m)
 # so ExteriorSkin never intrudes into the stepped windscreen footprint.
 FUSELAGE_TOP = BP.top_curve(
-    windows=[(_y(1.30), _y(4.05)), (_y(FIN_LE_S - 0.20), _y(FUSELAGE_END_S + 0.40))],
+    windows=[(_y(1.25), _y(4.05)), (_y(FIN_LE_S - 0.20), _y(FUSELAGE_END_S + 0.40))],
     anchors=[
         (_y(0.0), 0.00),
-        (_y(1.30), 0.95),
-        (_y(1.56), 1.030),
-        (_y(1.96), 1.460),
+        (_y(1.20), 0.91),
+        (_y(1.42), 1.030),
+        (_y(1.82), 1.460),
         (_y(2.45), 1.535),
         (_y(2.95), 1.595),
         (_y(4.05), 1.590),
@@ -150,17 +150,17 @@ FUSELAGE_HALF_WIDTH = BP.half_width_curve(
         (_y(0.04), 0.105),
         (_y(0.12), 0.21),
         (_y(0.25), 0.30),
-        (_y(0.50), 0.41),
-        (_y(0.90), 0.54),
-        (_y(1.40), 0.67),
-        (_y(1.90), 0.78),
-        (_y(2.50), 0.87),
-        (_y(3.00), 0.98),
-        (_y(3.50), 1.085),
-        (_y(4.00), 1.15),
-        (_y(4.50), 1.185),
-        (_y(5.00), 1.22),
-        (_y(5.50), 1.235),
+        (_y(0.50), 0.50),
+        (_y(0.90), 0.68),
+        (_y(1.40), 0.85),
+        (_y(1.90), 0.99),
+        (_y(2.50), 1.09),
+        (_y(3.00), 1.15),
+        (_y(3.50), 1.20),
+        (_y(4.00), 1.23),
+        (_y(4.50), 1.24),
+        (_y(5.00), 1.245),
+        (_y(5.50), 1.248),
         (_y(12.60), 1.25),
         (_y(13.00), 1.225),
         (_y(14.00), 1.12),
@@ -517,8 +517,8 @@ def build_fuselage_and_cockpit(exterior, mats):
     """
     base_s = {0.02 + i * (FUSELAGE_END_S - 0.02) / 84 for i in range(85)}
     extra_s = {
-        0.004, 0.015, 0.04, 0.09, 0.16, 0.30, 0.50, 0.90, 1.30, 1.54, 1.56, 1.76, 1.98, 2.24, 2.54, 2.82, 2.98,
-        3.50, 3.88, 4.10, 4.32, 5.00, 6.00, 11.30, 12.80, 15.35, 17.50, 18.80, FUSELAGE_END_S,
+        0.004, 0.015, 0.04, 0.09, 0.16, 0.30, 0.50, 0.90, 1.20, 1.40, 1.42, 1.62, 1.82, 2.24, 2.54, 2.82, 2.98,
+        3.50, 3.88, 4.10, 4.32, 5.00, 6.00, 11.30, 12.80, 15.46, 17.50, 18.80, FUSELAGE_END_S,
     }
     st_list = sorted(base_s | extra_s)
     rings = [section_ring(_y(s)) for s in st_list]
@@ -526,7 +526,7 @@ def build_fuselage_and_cockpit(exterior, mats):
                 cap_start=True, cap_end=True, split_angle_deg=34.0)
 
     # Real fuselage cutout strictly inside the stepped V-pane windshield & side window perimeter
-    # (1.56 <= s_c <= 2.98, c.z >= 0.92), plus the dorsal astrodome hatch strictly inside
+    # (1.42 <= s_c <= 2.98, c.z >= 0.92), plus the dorsal astrodome hatch strictly inside
     # AstrodomeSill (plugged cleanly by ExteriorHideCap_navigator_astrodome in external views!).
     astro_y = _y(ASTRODOME_S)
     bm = bmesh.new()
@@ -535,7 +535,7 @@ def build_fuselage_and_cockpit(exterior, mats):
     to_delete = [
         f for f in bm.faces
         if (
-            1.56 <= (SPINNER_TIP_Y - f.calc_center_median().y) <= 2.98
+            1.42 <= (SPINNER_TIP_Y - f.calc_center_median().y) <= 2.98
             and f.calc_center_median().z >= 0.92
         ) or (
             f.calc_center_median().z >= 1.50
@@ -598,8 +598,8 @@ def build_fuselage_and_cockpit(exterior, mats):
     set_part_tag(fuse, 0)
 
     # Watertight forward/aft cabin bulkheads strictly outside hero intrusion_box
-    _, top_n, bot_n, _ = fuselage_station_at(_y(1.54))
-    nose_seal = inset_bulkhead("NoseSealBulkhead", 1.54, bot_n + 0.01, min(1.015, top_n - 0.005), 0.002, exterior, mats["airframe"])
+    _, top_n, bot_n, _ = fuselage_station_at(_y(1.40))
+    nose_seal = inset_bulkhead("NoseSealBulkhead", 1.40, bot_n + 0.01, min(1.015, top_n - 0.005), 0.002, exterior, mats["airframe"])
     if nose_seal is not None:
         set_part_tag(nose_seal, 0)
     _, top_a, bot_a, _ = fuselage_station_at(_y(3.00))
@@ -619,16 +619,16 @@ def build_fuselage_and_cockpit(exterior, mats):
             y_val = (d_rhs - n.x * x_val - n.z * z_val) / n.y
         return (x_val, y_val, z_val)
 
-    p_cf = (0.000, 5.420, 1.050)
-    p_ct = (0.000, 5.100, 1.455)
-    p_af_r = (0.585, 5.230, 1.005)
-    p_at_r = _solve_coplanar_y(p_cf, p_ct, p_af_r, 0.515, 1.410)
-    p_qf_r = (0.720, 4.920, 0.955)
-    p_qt_r = _solve_coplanar_y(p_af_r, p_at_r, p_qf_r, 0.595, 1.385)
-    p_mf_r = (0.780, 4.460, 0.955)
-    p_mt_r = (0.610, 4.460, 1.390)
-    p_rf_r = (0.860, 4.040, 0.955)
-    p_rt_r = (0.635, 4.040, 1.395)
+    p_cf = (0.000, 5.560, 1.050)
+    p_ct = (0.000, 5.200, 1.455)
+    p_af_r = (0.610, 5.360, 1.005)
+    p_at_r = _solve_coplanar_y(p_cf, p_ct, p_af_r, 0.530, 1.410)
+    p_qf_r = (0.760, 4.960, 0.955)
+    p_qt_r = _solve_coplanar_y(p_af_r, p_at_r, p_qf_r, 0.610, 1.385)
+    p_mf_r = (0.840, 4.460, 0.955)
+    p_mt_r = (0.625, 4.460, 1.390)
+    p_rf_r = (0.900, 4.040, 0.955)
+    p_rt_r = (0.645, 4.040, 1.395)
 
     def _mir(p):
         return (-p[0], p[1], p[2])
@@ -801,8 +801,8 @@ def build_fuselage_and_cockpit(exterior, mats):
 
     # Dual windshield wiper arms parked cleanly low along the LOWER V-coaming sill (matching real C-47)
     for sign in (-1.0, 1.0):
-        p_pivot = (sign * 0.22, 5.365, 1.055)
-        p_blade = (sign * 0.48, 5.282, 1.045)
+        p_pivot = (sign * 0.22, 5.505, 1.055)
+        p_blade = (sign * 0.48, 5.420, 1.045)
         cylinder_between(f"WiperArm_{sign:+.0f}", p_pivot, p_blade, 0.0055,
                          exterior, mats["dark"], vertices=6)
 
@@ -963,7 +963,7 @@ def build_wing_root_fairing(exterior, mat):
         te_ext = te_y - 0.65 * max(0.0, 1.0 - ax / 2.2) ** 1.4
         chord = max(le_y - te_ext, 0.2)
         zc = wing_planform(x / SPAN_HALF)[3]
-        depth = 0.96 * max(0.0, 1.0 - ax / 4.85) ** 0.55
+        depth = 0.77 * max(0.0, 1.0 - ax / 4.85) ** 0.55
         ring = []
         for i in range(10):
             c = i / 9.0
@@ -1057,14 +1057,18 @@ def build_fin(exterior, mats):
     zs = [z for z, _, _ in outline]
 
     def at(z):
+        # Shift profiles.json fin outline -0.115 m aft to match leveled NASA EG-0016-01
+        # (fin LE -8.81..-9.75, rudder TE -12.22..-12.05, crown top -10.50..-12.00).
+        shift_y = -0.115
         if z <= zs[0]:
-            return outline[0][1], outline[0][2]
+            return outline[0][1] + shift_y, outline[0][2] + shift_y
         if z >= zs[-1]:
-            return outline[-1][1], outline[-1][2]
+            return outline[-1][1] + shift_y, outline[-1][2] + shift_y
         i = max(0, min(len(zs) - 2, next((k for k, v in enumerate(zs) if v >= z), 1) - 1))
         f = (z - zs[i]) / max(zs[i + 1] - zs[i], 1e-6)
-        return (outline[i][1] + (outline[i + 1][1] - outline[i][1]) * f,
-                outline[i][2] + (outline[i + 1][2] - outline[i][2]) * f)
+        le_raw = outline[i][1] + (outline[i + 1][1] - outline[i][1]) * f + shift_y
+        te_raw = outline[i][2] + (outline[i + 1][2] - outline[i][2]) * f + shift_y
+        return le_raw, te_raw
 
     top_z = zs[-1]
     # Find exact height where the NASA crown outline crosses the rudder hinge (hinge_y = -11.500).
@@ -1095,7 +1099,7 @@ def build_fin(exterior, mats):
             # Blend smoothly into fuselage dorsal fillet below outline start
             t_lo = max(0.0, (1.56 - z) / (1.56 - root_z))
             le_y = le_y + (_y(FIN_LE_S) - le_y) * t_lo
-            te_y = min(te_y, _y(19.18))
+            te_y = min(te_y, _y(19.29))
         # Above z_hinge_top the crown curves forward ahead of the hinge; at/below it ends at f_te_hinge
         f_te = max(f_te_hinge, te_y) if z > z_hinge_top + 1e-4 else f_te_hinge
         if z >= top_z - 1e-4:
@@ -1139,7 +1143,7 @@ def build_fin(exterior, mats):
         if z < 1.56:
             # Follow true NASA aft-leaning lower rudder TE down to tailplane/tailcone
             t_lo = max(0.0, (1.56 - z) / (1.56 - root_z))
-            te_y = min(te_y, _y(19.14 + 0.14 * t_lo))
+            te_y = min(te_y, _y(19.25 + 0.14 * t_lo))
         r_le = r_le_hinge
         r_te = min(te_y, r_le - 0.015)
         r_chord = max(0.015, r_le - r_te)
@@ -1301,22 +1305,22 @@ def build_engines(exterior, mats):
         oil_rings = [
             ellipse_y(x, _y(front + d), nacelle_centre_z(front + d) - r_cowl * 0.94 - dz, rx, rz, 16)
             for d, rx, rz, dz in (
-                (0.20, 0.16, 0.085, 0.04),
-                (0.40, 0.21, 0.125, 0.10),
-                (0.82, 0.22, 0.135, 0.12),
-                (1.18, 0.18, 0.110, 0.09),
-                (1.48, 0.11, 0.060, 0.03),
+                (0.20, 0.16, 0.065, 0.02),
+                (0.40, 0.21, 0.095, 0.05),
+                (0.82, 0.22, 0.100, 0.06),
+                (1.18, 0.18, 0.085, 0.04),
+                (1.48, 0.11, 0.050, 0.01),
             )
         ]
         oil_duct = loft(f"OilCoolerDuct{suffix}", oil_rings, exterior, mats["airframe"],
                         cap_start=True, cap_end=True, split_angle_deg=44.0)
         set_part_tag(oil_duct, 2)
-        box(f"OilCoolerMouth{suffix}", (x, _y(front + 0.195), NACELLE_Z - r_cowl * 0.94 - 0.04),
-            (0.24, 0.038, 0.12), exterior, mats["exhaust_bore"])
-        box(f"OilCoolerCore{suffix}", (x, _y(front + 0.21), NACELLE_Z - r_cowl * 0.94 - 0.04),
-            (0.21, 0.022, 0.095), exterior, mats["metal_strut"])
+        box(f"OilCoolerMouth{suffix}", (x, _y(front + 0.195), NACELLE_Z - r_cowl * 0.94 - 0.02),
+            (0.24, 0.038, 0.10), exterior, mats["exhaust_bore"])
+        box(f"OilCoolerCore{suffix}", (x, _y(front + 0.21), NACELLE_Z - r_cowl * 0.94 - 0.02),
+            (0.21, 0.022, 0.080), exterior, mats["metal_strut"])
         # Oil cooler hinged exit flap at rear of duct
-        box(f"OilCoolerExit{suffix}", (x, _y(front + 1.28), nacelle_centre_z(front + 1.28) - r_cowl * 0.94 - 0.12),
+        box(f"OilCoolerExit{suffix}", (x, _y(front + 1.28), nacelle_centre_z(front + 1.28) - r_cowl * 0.94 - 0.06),
             (0.22, 0.16, 0.018), exterior, mats["metal_strut"])
 
         # Heavy heat-tinted stainless Twin Wasp exhaust collector outlet stack (outboard lower flank)
@@ -1667,7 +1671,7 @@ def build_details(exterior, mats):
     mast_top = (0.0, my - 0.08, m_top + 0.52)
     cylinder_between("AntennaMast", (0.0, my, m_top - 0.02), mast_top,
                      0.014, exterior, mats["metal_strut"], vertices=8)
-    fin_anchor = (0.0, _y(18.00), 3.68)
+    fin_anchor = (0.0, _y(18.12), 3.68)
     clean_tube("AntennaWireMain", [mast_top, (0.0, _y(11.4), 2.55), fin_anchor],
                0.0045, exterior, mats["dark"], sides=5)
     # Lead-in wire to radio operator station
@@ -1968,6 +1972,38 @@ def consolidate(exterior, mats):
         ("ExteriorStarboardLens", mats["starboard_lens"]),
         ("ExteriorTailLens", mats["tail_lens"]),
     ]
+    # Route standing aerials, masts, DF loop & pitot tubes into ExteriorHardware* nodes
+    # (1 material per mesh, cleanly excluded from check_side_profile airframe silhouette).
+    hw_prefixes = ("AntennaMast", "AntennaWire", "AntennaLeadIn", "DFLoop", "VhfWhipAerial", "PitotStrut", "PitotTube")
+    hw_groups = [
+        ("ExteriorHardwareDark", mats["dark"]),
+        ("ExteriorHardwareMetalStrut", mats["metal_strut"]),
+        ("ExteriorHardwareMetalHub", mats["metal_hub"]),
+        ("ExteriorHardwareChrome", mats["chrome"]),
+    ]
+    for group_name, mat in hw_groups:
+        parts = [
+            obj
+            for obj in collection_objects(exterior)
+            if obj.type == "MESH"
+            and obj not in protected
+            and obj.name.startswith(hw_prefixes)
+            and len(obj.material_slots) == 1
+            and obj.material_slots[0].material == mat
+        ]
+        if len(parts) == 1:
+            parts[0].name = group_name
+            joined = parts[0]
+        elif len(parts) > 1:
+            joined = join_meshes(group_name, parts, exterior)
+        else:
+            continue
+        bpy.ops.object.select_all(action="DESELECT")
+        joined.select_set(True)
+        bpy.context.view_layer.objects.active = joined
+        bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+        protected.add(joined)
+
     for group_name, mat in groups:
         parts = [
             obj
