@@ -1,7 +1,7 @@
 # Yak-3: one oleo leg per side with a half fork on the inboard side of the wheel, folding side brace at the front spar; the leg swings
 # inward into the wing nose. Leg door on the leg, wheel cover on the fork, one swept inner door per side that hangs open (photos in Moscow).
-base = "11e4ab1e0081cbf67cf1d1700425ed5110129f856a9d387596ec618610caaf3d"
-base_size = 5579163
+base = "d8a5971829d85f46e22f4201182dd4224f9920a544618fc8be3b935f0fcea40b"
+base_size = 5581389
 remove = ["TyreMeshL", "TyreMeshR", "HubMeshL", "HubMeshR", "StrutMeshL", "StrutMeshR", "LegBraceL", "LegBraceR", "WheelBayL", "WheelBayR", "WheelBayDoorL", "WheelBayDoorR", "TailGearForkMesh", "TailWheelHubMesh", "TailWheelMesh"]
 
 [materials]
