@@ -410,7 +410,7 @@
     "settings.keys.press_key": "Premi un tasto...",
     "settings.keys.press_key_for": "Premi un tasto per {0} (Esc annulla)",
     "settings.keys.press_key_or_button": "Premi tasto o pulsante...",
-    "settings.keys.press_key_or_button_for": "Premi tasto o pulsante per {0} (Canc/Backspace cancella, Esc annulla)",
+    "settings.keys.press_key_or_button_for": "Premi tasto o pulsante per {0} (Esc annulla)",
     "settings.keys.conflict": "{0} è già usato da {1}",
     "settings.keys.saved": "Salvato",
     "settings.keys.clear_binding": "Cancella assegnazione",
@@ -1211,6 +1211,16 @@
     "admin.ops.current_pos": "Attuale: {0} ({1})",
     "admin.ops.next_button": "Prossima operazione",
     "admin.ops.switch_button": "Cambia operazione",
-    "admin.ops.none": "Nessuna playlist attiva."
+    "admin.ops.none": "Nessuna playlist attiva.",
+    "online.direct_custom": "Indirizzo personalizzato (inserisci IP / host sotto)",
+    "online.direct_custom_loading": "Indirizzo personalizzato (caricamento server...)",
+    "online.direct_custom_offline": "Indirizzo personalizzato (lista server non disponibile)",
+    "admin.section_admins": "AMMINISTRATORI SERVER (PROPRIETARIO)",
+    "admin.add_admin": "Aggiungi admin",
+    "admin.no_admins": "Nessun amministratore aggiuntivo configurato.",
+    "admin.source_config": "Config",
+    "admin.pending_signin": "In attesa di accesso",
+    "admin.config_managed_hint": "Gestito dalla configurazione server (--oidc-admin)",
+    "settings.keys.reserved": "{0} è riservato agli screenshot e non può essere assegnato"
   }
 }

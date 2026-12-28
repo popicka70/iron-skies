@@ -10,19 +10,19 @@
     "max": [
       11.3,
       4.798,
-      2.58
+      2.575
     ],
     "size": [
       22.6,
       16.713,
-      5.23
+      5.225
     ]
   },
   "expected_span_m": 22.6,
   "expected_length_m": 16.4,
-  "triangles": 50563,
-  "objects": 199,
-  "meshes": 143,
+  "triangles": 50659,
+  "objects": 200,
+  "meshes": 144,
   "materials": [
     "airframe",
     "chrome",
@@ -103,13 +103,14 @@
     "ElevatorSurfaceR",
     "ExteriorChrome",
     "ExteriorCockpitDark",
-    "ExteriorDark",
     "ExteriorExhaust",
     "ExteriorExhaustBore",
     "ExteriorFrame",
     "ExteriorGearBay_wheel_well",
     "ExteriorGearBay_wheel_well_rib",
     "ExteriorGlass",
+    "ExteriorHardware",
+    "ExteriorHardwareStrut",
     "ExteriorHideCap_bombardier",
     "ExteriorHideCap_dorsal",
     "ExteriorHideCap_nose",

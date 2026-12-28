@@ -1,0 +1,188 @@
+# Side outline of the Junkers Ju 88 A-4 Schnellbomber in the frame of the model (y forward, z up, metres).
+# Checked by tools/check_side_profile.py.
+#
+# Sources (measured only; reference photographs are not committed to the repository)
+#   F   US War Department FM 30-30 / Navy Department BUAER 3, Aircraft Recognition Pictorial Manual,
+#       1 April 1943, p. 122 3-view (Public Domain, 17 U.S.C. Sec. 105; 600 dpi scan deskewed -0.315 deg
+#       by printed header rule): side elevation 1220 px = 14.36 m (84.958 px/m), plan span 1681 px = 20.10 m
+#       (83.632 px/m), front span 1668 px = 20.10 m (82.985 px/m); cross-checked with p. 123 period photos.
+#   N   US Navy, Naval Aviation News 15 Aug 1943 Ju 88 A 3-view (Public Domain, 17 U.S.C. Sec. 105;
+#       4x Lanczos side elevation 1152 px = 14.36 m -> 80.223 px/m).
+#   W   Werkschrift 1034/1 — Ju 88 A-4 Flugzeug-Handbuch, Teil 1: Rumpfwerk (Dec 1941, Junkers factory
+#       manual, Abb. 1/2/10/15) & published A-4 specs: span 20.10 m, length 14.36 m, VDM prop dia 3.36 m,
+#       main tyres 1140 x 410 mm, tailwheel 470 x 170 mm.
+#
+# Frame: origin at sim CoG (nose glazing tip at Y = +4.00 m, rudder trailing edge at Y = -10.36 m, length
+# 14.36 m); vertical datum anchored to the straight mid-fuselage dorsal spine Z = +1.515 m at s = 7.5 m
+# (Y = -3.50 m; horizontal tailplane sits mid-upper fuselage at Spant 28-30 below dorsal spine per W Abb. 1). Note: FM 30-30 p. 122 slightly deepens the
+# forward Kanzel/Bola recognition silhouette (~8-12 cm); forward Steilkanzel & Bola heights are taken from
+# N & W where F diverges, while dorsal spine, aft keel, fin/rudder, and plan widths agree across F & N.
+
+tolerance_m = 0.04
+
+# Upper outline: beetle-eye nose glazing, Steilkanzel cockpit roof, aft Doppellinsendach,
+# straight Junkers dorsal spine (skips dorsal MG 81 barrels at y = -0.15..+0.55 & PeilG IV blister at y = -1.45),
+# swept vertical fin leading edge, and forward-peaked rounded fin/rudder crown. [y, z]
+top = [
+  # Glazed nose & Steilkanzel roof (N & W)
+  [  3.70,  1.140], [  3.35,  1.455], [  2.80,  1.750], [  2.20,  2.010],
+  [  1.50,  1.925], [  0.90,  1.805],
+  # Straight mid-to-aft dorsal fuselage spine (F & N; skips dorsal MG barrels & DF dome)
+  [ -0.60,  1.545], [ -2.50,  1.540], [ -3.50,  1.515], [ -4.50,  1.480],
+  [ -5.50,  1.435], [ -6.50,  1.370], [ -7.50,  1.300],
+  # Swept vertical fin LE and forward-peaked rounded fin/rudder crown (F & N agree within 5-15 mm)
+  [ -8.20,  1.890], [ -8.60,  2.480], [ -9.00,  3.035], [ -9.30,  3.135],
+  [ -9.70,  2.985], [-10.00,  2.715],
+]
+
+# Lower outline: glazed nose chin, offset ventral Bola gondola, upswept aft fuselage keel
+# (skips ventral FuG 10 whip mast at y = -2.75 & retracted tailwheel bay), and lower rudder post. [y, z]
+bottom = [
+  # Glazed nose chin & forward Bola (N & W)
+  [  3.70,  0.490], [  3.30,  0.315], [  2.40, -0.130], [  1.60, -0.205],
+  [  0.90, -0.145], [ -0.40, -0.055],
+  # Upswept mid and rear fuselage belly keel (N & F; skips Bola gun barrels y = -1.72..-1.05 & whip y = -2.75)
+  [ -2.00,  0.175], [ -3.50,  0.145], [ -4.50,  0.155], [ -5.50,  0.180],
+  [ -6.50,  0.230], [ -6.90,  0.260], [ -8.60,  0.395], [ -9.00,  0.430],
+  [ -9.70,  0.555], [-10.00,  0.640],
+]
+
+# Steep edges: vertical fin LE and curved rudder TE (F & N agree to 5-25 mm).
+[[edge]]
+name = "fin leading edge, lower"
+node = ["ExteriorSkin"]
+edge = "front"
+z = 1.70
+y = -8.05
+aft_of = -7.50
+
+[[edge]]
+name = "fin leading edge, mid"
+node = ["ExteriorSkin"]
+edge = "front"
+z = 2.10
+y = -8.34
+aft_of = -7.50
+
+[[edge]]
+name = "fin leading edge, upper"
+node = ["ExteriorSkin"]
+edge = "front"
+z = 2.50
+y = -8.61
+aft_of = -7.50
+
+[[edge]]
+name = "fin leading edge, high"
+node = ["ExteriorSkin"]
+edge = "front"
+z = 2.80
+y = -8.81
+aft_of = -7.50
+
+[[edge]]
+name = "rudder trailing edge, lower"
+node = ["Rudder"]
+edge = "rear"
+z = 1.70
+y = -10.33
+
+[[edge]]
+name = "rudder trailing edge, mid"
+node = ["Rudder"]
+edge = "rear"
+z = 2.10
+y = -10.26
+
+[[edge]]
+name = "rudder trailing edge, upper"
+node = ["Rudder"]
+edge = "rear"
+z = 2.50
+y = -10.12
+
+[[edge]]
+name = "rudder trailing edge, crown"
+node = ["Rudder"]
+edge = "rear"
+z = 2.80
+y = -9.94
+
+# Single-part levels: horizontal tailplane datum and outer wingtip ceiling below spine (F front view).
+[[level]]
+name = "tailplane elevator middle"
+node = ["ElevatorL", "ElevatorR"]
+window = [-9.05, -8.45]
+side = "middle"
+z = 1.150
+
+[[level]]
+name = "outer wingtip top below dorsal spine"
+node = ["ExteriorSkin"]
+window = [-1.40, -0.20]
+side = "high"
+z = 1.520
+tolerance_m = 0.05
+
+# Half-widths from the FM 30-30 p. 122 plan view (F: 83.632 px/m on 20.10 m span).
+[[width]]
+name = "wingspan half-width (20.10 m factory)"
+node = ["ExteriorSkin"]
+y = -0.47
+x = 10.05
+
+[[width]]
+name = "tailplane half-span"
+node = ["ExteriorSkin"]
+y = -8.25
+x = 3.72
+
+[[width]]
+name = "aft fuselage half-width at y -3.50"
+node = ["ExteriorSkin"]
+y = -3.50
+x = 0.66
+tolerance_m = 0.04
+
+[[width]]
+name = "aft fuselage half-width at y -5.00"
+node = ["ExteriorSkin"]
+y = -5.00
+x = 0.59
+tolerance_m = 0.04
+
+[[width]]
+name = "aft fuselage half-width at y -7.00"
+node = ["ExteriorSkin"]
+y = -7.00
+x = 0.45
+tolerance_m = 0.04
+
+# Standing parts outside the airframe outline (W factory specs & gear contacts).
+[[part]]
+name = "main landing gear tyres (1140 x 410 mm)"
+node = ["GearWheelL_tyre", "GearWheelR_tyre"]
+at_y = { middle = 1.23 }
+at_z = { low = -1.52, high = -0.38 }
+
+[[part]]
+name = "tailwheel tyre (470 x 170 mm)"
+node = ["GearWheelTail_tyre"]
+at_y = { middle = -8.05 }
+at_z = { low = -0.30, high = 0.17 }
+
+[[part]]
+name = "VDM spinners & thrust axis"
+node = ["SpinnerL", "SpinnerR"]
+at_y = { middle = 3.25 }
+at_z = { middle = 0.855 }
+tolerance_m = 0.05
+
+[[part]]
+name = "dorsal radio mast"
+node = ["ExteriorHardwareMast"]
+y = [0.95, 1.35]
+z = [1.80, 2.50]
+at_y = { middle = 1.15 }
+at_z = { high = 2.31 }
+tolerance_m = 0.05

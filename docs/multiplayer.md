@@ -213,7 +213,9 @@ and zero central Iron Skies backend ([Spec 0125](specs/0125-oidc-core-server-and
     `NextOperation` (**9**), and `SwitchOperation` (**10**).
   - `TypeAdminState` (**45**, server → client): caller's `OidcRole` (`Player=0`, `Admin=1`,
     `Owner=2`), whitelist flag, status message, connected roster `(peerId, callsign,
-    canonicalId, role)` for `Admin`/`Owner` only, allowlist, and bans. Raw player emails are
+    canonicalId, role)` (including both Ready Room and in-flight peers) for `Admin`/`Owner`
+    only, allowlist, bans, and an optional trailing `Admins` list (`0xA7 0x01` extension,
+    populated strictly for `Owner` only). Raw player emails from live peer sessions are
     **never** broadcast on the wire.
   - `AuthFailed` reason constants: `AuthFailOidcRequired` (**9**), `AuthFailOidcInvalid`
     (**10**), and `AuthFailOidcExpired` (**11**).
@@ -226,11 +228,23 @@ and zero central Iron Skies backend ([Spec 0125](specs/0125-oidc-core-server-and
 - **Silent refresh + 1 automatic retry:** On `AuthFailOidcExpired` (**11**), interactive
   clients refresh their short-lived ID token off-thread and automatically reconnect once with
   a fresh ENet peer and server challenge before prompting the user in the Online dialog.
-- **In-game Server Admin panel:** Authenticated `Owner` and `Admin` players see a **Server
-  Admin** button in the multiplayer in-game menu (`Esc`) to kick, ban/unban by `iss|sub` or
-  IP/CIDR, toggle `oidc-whitelist`, manage the allowlist, and (Owner only) promote/demote
-  `Admin` moderators, persisted atomically via `OidcAccessStore` (`--access-file`). See
-  [dedicated-server.md](dedicated-server.md) for Docker `/data` and Google/custom OIDC setup.
+- **Managed public server list & Direct Connect ([Spec 0142](specs/0142-online-managed-servers-and-admin-access.md)):**
+  Opening the Launcher **Online** dialog asynchronously fetches the published managed server
+  list (`https://www.iron-skies.net/servers.json`, overridable via
+  `IRON_SKIES_MANAGED_SERVERS_URL` or disabled with `off`), populating both the **Direct
+  Connect** quick selector (select a managed server or enter any custom `host` / `host:port`)
+  and `[OFFICIAL]` entries in the Servers list above while keeping Single Player, Gallery, and
+  offline/LAN workflows strictly zero-HTTP.
+- **In-game & Ready Room Server Admin panel ([Spec 0126](specs/0126-oidc-client-login-and-admin-ui.md), [Spec 0142](specs/0142-online-managed-servers-and-admin-access.md)):**
+  Authenticated `Owner` and `Admin` players see a **Server Admin** button directly on the
+  Theatre Operations **Ready Room** screen (returning straight to the Ready Room on Back/`Esc`)
+  as well as in the in-flight multiplayer menu (`Esc`). Moderators can kick, ban/unban by
+  `iss|sub` or IP/CIDR (across both Ready Room and in-flight peers), toggle `oidc-whitelist`,
+  manage the allowlist, and rotate operations; the `Owner` can also promote/demote online
+  players or add/remove offline admins by verified email or `iss|sub`, alongside declarative
+  `--oidc-admin` (`IRON_SKIES_ADMINS`) and optional IdP JWT claim mapping
+  (`--oidc-admin-claim` / `--oidc-admin-role`). See [dedicated-server.md](dedicated-server.md)
+  for Docker `/data` and Google/custom OIDC setup.
 
 ## Online Theatre Operations, 6-Theatre Playlist & OIDC Logbook ([ADR-0063](adr/0063-online-server-gameplay-content.md))
 

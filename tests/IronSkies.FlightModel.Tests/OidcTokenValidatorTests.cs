@@ -331,4 +331,69 @@ public sealed class OidcTokenValidatorTests
         Assert.Equal(32, sanitized.Length);
         Assert.True(NetAccessControl.TryNormalizeCallsign(sanitized, out _));
     }
+
+    [Fact]
+    public async Task ValidateAsync_ExtractsAdminClaimForBooleanStringArrayAndNestedPaths()
+    {
+        using var helper = new OidcTestHelper();
+        string jwks = helper.BuildCombinedJwksJson();
+
+        // 1. Boolean claim (e.g. Firebase Auth / Google Identity Platform custom claim { "admin": true })
+        var boolProvider = new OidcProviderConfig(
+            TestIssuer, TestClientId, "Firebase", StaticJwksJson: jwks, AdminRoleClaim: "admin");
+        using (var v = new OidcTokenValidator(new[] { boolProvider }, utcNow: () => BaseNow))
+        {
+            Dictionary<string, object?> yes = OidcTestHelper.CreateStandardClaims(TestIssuer, "u1", TestClientId, BaseNow);
+            yes["admin"] = true;
+            OidcValidationResult resYes = await v.ValidateAsync(helper.SignRs256(yes));
+            Assert.True(resYes.IsValid);
+            Assert.True(resYes.Identity!.HasAdminClaim);
+
+            Dictionary<string, object?> no = OidcTestHelper.CreateStandardClaims(TestIssuer, "u2", TestClientId, BaseNow);
+            no["admin"] = false;
+            OidcValidationResult resNo = await v.ValidateAsync(helper.SignRs256(no));
+            Assert.True(resNo.IsValid);
+            Assert.False(resNo.Identity!.HasAdminClaim);
+
+            // String "true" without explicit AdminRoleValues must NOT satisfy boolean-only mode.
+            Dictionary<string, object?> strSpoof = OidcTestHelper.CreateStandardClaims(TestIssuer, "u3", TestClientId, BaseNow);
+            strSpoof["admin"] = "true";
+            Assert.False((await v.ValidateAsync(helper.SignRs256(strSpoof))).Identity!.HasAdminClaim);
+        }
+
+        // 2. Nested array path (e.g. Keycloak realm_access.roles) with case-insensitive exact match.
+        var nestedProvider = new OidcProviderConfig(
+            TestIssuer, TestClientId, "Keycloak", StaticJwksJson: jwks,
+            AdminRoleClaim: "realm_access.roles", AdminRoleValues: new[] { "iron-skies-admin", "moderator" });
+        using (var v = new OidcTokenValidator(new[] { nestedProvider }, utcNow: () => BaseNow))
+        {
+            Dictionary<string, object?> kcAdmin = OidcTestHelper.CreateStandardClaims(TestIssuer, "kc1", TestClientId, BaseNow);
+            kcAdmin["realm_access"] = new Dictionary<string, object?> { ["roles"] = new[] { "pilot", "Iron-Skies-Admin" } };
+            Assert.True((await v.ValidateAsync(helper.SignRs256(kcAdmin))).Identity!.HasAdminClaim);
+
+            Dictionary<string, object?> kcPlayer = OidcTestHelper.CreateStandardClaims(TestIssuer, "kc2", TestClientId, BaseNow);
+            kcPlayer["realm_access"] = new Dictionary<string, object?> { ["roles"] = new[] { "pilot", "not-iron-skies-admin" } };
+            Assert.False((await v.ValidateAsync(helper.SignRs256(kcPlayer))).Identity!.HasAdminClaim);
+        }
+
+        // 3. Top-level string role claim; unconfigured provider ignores claims completely.
+        var strProvider = new OidcProviderConfig(
+            TestIssuer, TestClientId, "Custom", StaticJwksJson: jwks,
+            AdminRoleClaim: "role", AdminRoleValues: new[] { "admin" });
+        using (var v = new OidcTokenValidator(new[] { strProvider }, utcNow: () => BaseNow))
+        {
+            Dictionary<string, object?> ok = OidcTestHelper.CreateStandardClaims(TestIssuer, "s1", TestClientId, BaseNow);
+            ok["role"] = "ADMIN";
+            Assert.True((await v.ValidateAsync(helper.SignRs256(ok))).Identity!.HasAdminClaim);
+        }
+
+        var unconfigured = new OidcProviderConfig(TestIssuer, TestClientId, "Default", StaticJwksJson: jwks);
+        using (var v = new OidcTokenValidator(new[] { unconfigured }, utcNow: () => BaseNow))
+        {
+            Dictionary<string, object?> claims = OidcTestHelper.CreateStandardClaims(TestIssuer, "s2", TestClientId, BaseNow);
+            claims["admin"] = true;
+            claims["roles"] = new[] { "admin" };
+            Assert.False((await v.ValidateAsync(helper.SignRs256(claims))).Identity!.HasAdminClaim);
+        }
+    }
 }

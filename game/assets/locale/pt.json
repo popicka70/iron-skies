@@ -410,7 +410,7 @@
     "settings.keys.press_key": "Prima uma tecla...",
     "settings.keys.press_key_for": "Prima uma tecla para {0} (Esc cancela)",
     "settings.keys.press_key_or_button": "Prima tecla ou botão...",
-    "settings.keys.press_key_or_button_for": "Prima tecla ou botão para {0} (Del/Backspace limpa, Esc cancela)",
+    "settings.keys.press_key_or_button_for": "Prima tecla ou botão para {0} (Esc cancela)",
     "settings.keys.conflict": "{0} já está atribuído a {1}",
     "settings.keys.saved": "Guardado",
     "settings.keys.clear_binding": "Limpar atribuição",
@@ -1211,6 +1211,16 @@
     "admin.ops.current_pos": "Atual: {0} ({1})",
     "admin.ops.next_button": "Próxima operação",
     "admin.ops.switch_button": "Trocar operação",
-    "admin.ops.none": "Nenhuma playlist ativa."
+    "admin.ops.none": "Nenhuma playlist ativa.",
+    "online.direct_custom": "Endereço personalizado (digite IP / host abaixo)",
+    "online.direct_custom_loading": "Endereço personalizado (carregando lista de servidores...)",
+    "online.direct_custom_offline": "Endereço personalizado (lista de servidores indisponível)",
+    "admin.section_admins": "ADMINISTRADORES DO SERVIDOR (PROPRIETÁRIO)",
+    "admin.add_admin": "Adicionar admin",
+    "admin.no_admins": "Nenhum administrador adicional configurado.",
+    "admin.source_config": "Config",
+    "admin.pending_signin": "Aguardando login",
+    "admin.config_managed_hint": "Gerenciado pela configuração do servidor (--oidc-admin)",
+    "settings.keys.reserved": "{0} está reservada para capturas de ecrã e não pode ser atribuída"
   }
 }

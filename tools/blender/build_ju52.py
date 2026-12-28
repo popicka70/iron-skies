@@ -102,8 +102,8 @@ def _z(rel: float) -> float:
 DORSAL_GUN_S = 6.10
 FIN_LE_S = 15.55
 RUDDER_HINGE_S = 17.45
-FUSELAGE_END_S = 18.88
-TAIL_POINT_Z = 0.18
+FUSELAGE_END_S = 17.95
+TAIL_POINT_Z = 0.65
 
 # Stepped cockpit greenhouse envelope matching ONI side & plan silhouettes.
 CANOPY_TOP = Curve([], anchors=[
@@ -119,7 +119,7 @@ CANOPY_HALF = Curve([], anchors=[
 FUSELAGE_TOP = BP.top_curve(
     windows=[(_y(-0.10), _y(FUSELAGE_END_S + 0.2))],
     anchors=[(_y(0.00), _z(0.02)), (_y(0.50), _z(0.36)),
-             (_y(1.00), _z(0.645)), (_y(1.50), _z(0.78)),
+             (_y(1.00), _z(0.65)), (_y(1.50), _z(0.65)),
              (_y(1.92), _z(0.66)), (_y(2.20), _z(0.70)),
              (_y(2.55), _z(0.78)), (_y(2.90), _z(0.92)),
              (_y(3.20), _z(1.16)), (_y(3.45), _z(1.38)),
@@ -130,13 +130,13 @@ FUSELAGE_TOP = BP.top_curve(
              (_y(11.00), _z(1.20)), (_y(12.00), _z(1.135)),
              (_y(13.00), _z(1.095)), (_y(14.00), _z(1.055)),
              (_y(15.00), _z(1.015)), (_y(15.55), _z(0.86)),
-             (_y(16.50), _z(0.60)), (_y(17.50), _z(0.42)),
-             (_y(18.30), _z(0.30)), (_y(FUSELAGE_END_S), TAIL_POINT_Z)],
+             (_y(16.50), _z(0.62)), (_y(17.45), _z(0.46)),
+             (_y(FUSELAGE_END_S), TAIL_POINT_Z)],
     radius=2)
 FUSELAGE_BOTTOM = BP.bottom_curve(
     windows=[(_y(-0.10), _y(FUSELAGE_END_S + 0.2))],
     anchors=[(_y(0.00), _z(-0.02)), (_y(0.50), _z(-0.36)),
-             (_y(1.00), _z(-0.605)), (_y(1.50), _z(-0.78)),
+             (_y(1.00), _z(-0.65)), (_y(1.40), _z(-0.815)),
              (_y(2.00), _z(-0.92)), (_y(2.60), _z(-1.08)),
              (_y(3.20), _z(-1.20)), (_y(4.00), _z(-1.27)),
              (_y(5.00), _z(-1.30)), (_y(6.00), _z(-1.315)),
@@ -145,8 +145,8 @@ FUSELAGE_BOTTOM = BP.bottom_curve(
              (_y(11.00), _z(-0.89)), (_y(12.00), _z(-0.765)),
              (_y(13.00), _z(-0.635)), (_y(14.00), _z(-0.505)),
              (_y(15.00), _z(-0.365)), (_y(16.00), _z(-0.225)),
-             (_y(17.00), _z(-0.115)), (_y(17.70), _z(-0.06)),
-             (_y(18.30), _z(0.05)), (_y(FUSELAGE_END_S), TAIL_POINT_Z)],
+             (_y(17.00), _z(-0.115)), (_y(17.42), _z(-0.07)),
+             (_y(17.75), _z(0.18)), (_y(FUSELAGE_END_S), TAIL_POINT_Z)],
     radius=2)
 FUSELAGE_HALF_WIDTH = BP.half_width_curve(
     windows=[(_y(-0.10), _y(FUSELAGE_END_S + 0.2))],
@@ -157,7 +157,7 @@ FUSELAGE_HALF_WIDTH = BP.half_width_curve(
              (_y(9.00), 0.87), (_y(10.00), 0.85), (_y(11.00), 0.82),
              (_y(12.00), 0.78), (_y(13.00), 0.72), (_y(14.00), 0.65),
              (_y(15.00), 0.56), (_y(16.00), 0.45), (_y(17.00), 0.33),
-             (_y(18.00), 0.17), (_y(FUSELAGE_END_S), 0.04)],
+             (_y(17.55), 0.21), (_y(FUSELAGE_END_S), 0.04)],
     radius=2)
 
 CORNER_RADIUS_TOP = 0.22
@@ -203,7 +203,7 @@ TAIL_THICKNESS = 0.10
 
 # Three 9-cylinder BMW 132A-3 radial engines with 2.90 m Junkers 2-blade metal propellers
 NACELLE_X = 3.95
-NACELLE_Z = -0.66
+NACELLE_Z = -0.30
 NACELLE_FRONT_S = 2.10
 NACELLE_REAR_S = 5.30
 NACELLE_RADIUS = 0.65
@@ -211,11 +211,11 @@ SPINNER_TIP_S = 1.85
 PROP_S = 1.98
 PROP_RADIUS = 2.90 / 2.0
 
-CENTRE_COWL_FRONT_S = 0.88
-CENTRE_COWL_REAR_S = 2.08
-CENTRE_COWL_RADIUS = 0.65
+CENTRE_COWL_FRONT_S = 0.36
+CENTRE_COWL_REAR_S = 1.55
+CENTRE_COWL_RADIUS = 0.70
 CENTRE_SPINNER_TIP_S = 0.00
-CENTRE_PROP_S = 0.46
+CENTRE_PROP_S = 0.18
 
 # Fixed unspatted undercarriage (exact flight-model ground contacts)
 MAIN_GEAR_X = 2.00
@@ -547,24 +547,24 @@ def build_fuselage_and_cockpit(exterior, mats):
     flight deck, 6 recessed tinted cabin windows per flank, starboard cargo door,
     and open dorsal B-Stand MG 15 gunner ring.
     """
-    # Start fuselage cleanly at s = 1.60 (behind the exposed center BMW 132A-3 cowling!)
+    # Start fuselage cleanly at s = 1.12 (behind the exposed center BMW 132A-3 cowling!)
     # so the round nose NACA cowling & 9-cylinder radial engine stand out authentically!
     longitudinal = sorted(set(
-        stations(1.60, 3.80, 0.22)
-        + [3.85, 4.00, 4.20, 4.40, 4.55]
+        stations(1.12, 3.80, 0.22)
+        + [1.40, 3.85, 4.00, 4.20, 4.40, 4.55]
         + stations(3.80, 15.60, 0.40)
-        + stations(15.60, FUSELAGE_END_S, 0.28)
+        + stations(15.60, FUSELAGE_END_S, 0.24)
     ))
     rings = []
     for st in longitudinal:
         y = _y(st)
         w, top, bot, _ = fuselage_station_at(y)
-        # Smooth transition collar at firewall s = 1.60..1.90 to mate cleanly inside CentreCowl
-        if st < 1.92:
-            f_fw = max(0.0, min(1.0, (st - 1.60) / 0.32))
-            w = 0.60 + (w - 0.60) * f_fw
-            top = (THRUST_Z + 0.60) + (top - (THRUST_Z + 0.60)) * f_fw
-            bot = (THRUST_Z - 0.60) + (bot - (THRUST_Z - 0.60)) * f_fw
+        # Smooth transition collar at firewall s = 1.12..1.42 to mate cleanly inside CentreCowl
+        if st < 1.42:
+            f_fw = max(0.0, min(1.0, (st - 1.12) / 0.30))
+            w = 0.61 + (w - 0.61) * f_fw
+            top = (THRUST_Z + 0.64) + (top - (THRUST_Z + 0.64)) * f_fw
+            bot = (THRUST_Z - 0.65) + (bot - (THRUST_Z - 0.65)) * f_fw
         rings.append(box_section(y, w, top, bot))
 
     fuse = loft("Fuselage", rings, exterior, mats["airframe"],
@@ -592,7 +592,7 @@ def build_fuselage_and_cockpit(exterior, mats):
     bm.normal_update()
     for f in bm.faces:
         c = f.calc_center_median()
-        s_c = max(1.60, min(FUSELAGE_END_S, NOSE_Y - c.y))
+        s_c = max(1.12, min(FUSELAGE_END_S, NOSE_Y - c.y))
         _, z_top, z_bot, _ = fuselage_station_at(_y(s_c))
         radial = Vector((c.x, 0.0, c.z - 0.5 * (z_top + z_bot)))
         if radial.length > 1e-4 and f.normal.dot(radial) < 0.0:
@@ -1425,14 +1425,14 @@ def build_engines(exterior, mats):
     # --- 1. Centre Nose BMW 132A-3 Engine ---
     x = 0.0
     yc_front = _y(CENTRE_COWL_FRONT_S)
-    # Sculpted round NACA cowl transitioning cleanly into forward fuselage firewall at s = 1.95
+    # Sculpted round NACA cowl transitioning cleanly into forward fuselage firewall at s = 1.15..1.55
     c_profile = [
-        (CENTRE_COWL_FRONT_S, 0.620, 0.620),
-        (CENTRE_COWL_FRONT_S + 0.10, 0.655, 0.655),
-        (1.18, 0.660, 0.660),
-        (1.45, 0.660, 0.660),
-        (1.72, 0.675, 0.680),
-        (CENTRE_COWL_REAR_S, 0.720, 0.735),
+        (CENTRE_COWL_FRONT_S, 0.665, 0.665),
+        (CENTRE_COWL_FRONT_S + 0.12, 0.710, 0.710),
+        (0.62, 0.715, 0.715),
+        (0.90, 0.665, 0.665),
+        (1.20, 0.648, 0.648),
+        (CENTRE_COWL_REAR_S, 0.635, 0.635),
     ]
     c_rings = [ellipse_y(x, _y(st), THRUST_Z, rx, rz, 28) for st, rx, rz in c_profile]
     c_cowl = loft("CentreCowl", c_rings, exterior, mats["airframe"],
@@ -1441,20 +1441,20 @@ def build_engines(exterior, mats):
 
     build_bmw132_radial("Centre", x, yc_front, THRUST_Z, CENTRE_COWL_RADIUS, exterior, mats)
 
-    # Ventral oil-cooler intake scoop under center nose cowl
+    # Ventral oil-cooler intake scoop under center nose firewall (sleek, aligned with ONI keel)
     co_rings = [
-        ellipse_y(x, _y(st), THRUST_Z - 0.64 - dz, rx, rz, 14)
+        ellipse_y(x, _y(st), THRUST_Z - 0.66 - dz, rx, rz, 14)
         for st, rx, rz, dz in (
-            (1.12, 0.13, 0.065, 0.035),
-            (1.36, 0.16, 0.088, 0.068),
-            (1.72, 0.15, 0.080, 0.062),
-            (2.04, 0.08, 0.040, 0.020),
+            (1.18, 0.11, 0.048, 0.045),
+            (1.42, 0.14, 0.060, 0.095),
+            (1.74, 0.13, 0.055, 0.135),
+            (2.04, 0.07, 0.032, 0.115),
         )
     ]
     co_scoop = loft("CentreOilScoop", co_rings, exterior, mats["airframe"],
                     cap_start=True, cap_end=True, split_angle_deg=44.0)
     set_part_tag(co_scoop, 2)
-    box("CentreOilMouth", (x, _y(1.115), THRUST_Z - 0.675), (0.19, 0.032, 0.095),
+    box("CentreOilMouth", (x, _y(1.175), THRUST_Z - 0.705), (0.16, 0.030, 0.072),
         exterior, mats["exhaust_bore"])
 
     # Twin swept-back heat-tinted exhaust collector pipes exiting lower-left & lower-right cheeks
@@ -1462,17 +1462,17 @@ def build_engines(exterior, mats):
         clean_tube(
             f"CentreExhaustPipe{k:+.0f}",
             [
-                (k * 0.48, _y(1.48), THRUST_Z - 0.34),
-                (k * 0.68, _y(1.68), THRUST_Z - 0.40),
-                (k * 0.74, _y(2.15), THRUST_Z - 0.46),
+                (k * 0.48, _y(0.96), THRUST_Z - 0.34),
+                (k * 0.66, _y(1.18), THRUST_Z - 0.40),
+                (k * 0.72, _y(1.68), THRUST_Z - 0.46),
             ],
             0.044, exterior, mats["exhaust"], sides=10,
         )
-        cylinder(f"CentreExhaustBore{k:+.0f}", (k * 0.74, _y(2.16), THRUST_Z - 0.46),
+        cylinder(f"CentreExhaustBore{k:+.0f}", (k * 0.72, _y(1.69), THRUST_Z - 0.46),
                  0.036, 0.02, exterior, mats["exhaust_bore"], axis=(0, 1, 0), vertices=10)
 
     build_propeller("Propeller", x, THRUST_Z, CENTRE_PROP_S, CENTRE_SPINNER_TIP_S,
-                    PROP_RADIUS, exterior, mats, spinner_len=0.50, shaft_to_s=CENTRE_COWL_FRONT_S + 0.16)
+                    PROP_RADIUS, exterior, mats, spinner_len=0.24, shaft_to_s=CENTRE_COWL_FRONT_S + 0.16)
 
     # --- 2. Port & Starboard Wing BMW 132A-3 Nacelles (|X| = 3.95 m) ---
     for side, suffix in ((-1.0, "L"), (1.0, "R")):
@@ -1502,21 +1502,21 @@ def build_engines(exterior, mats):
 
         build_bmw132_radial(f"Nacelle{suffix}", xx, yw_front, zc, NACELLE_RADIUS, exterior, mats)
 
-        # Ventral oil-cooler intake scoop under wing nacelle
+        # Ventral oil-cooler intake scoop under wing nacelle (sleek profile matching ONI)
         wo_rings = [
-            ellipse_y(xx, _y(NACELLE_FRONT_S + d), nacelle_centre_z(NACELLE_FRONT_S + d) - 0.62 - dz, rx, rz, 14)
+            ellipse_y(xx, _y(NACELLE_FRONT_S + d), nacelle_centre_z(NACELLE_FRONT_S + d) - 0.60 - dz, rx, rz, 14)
             for d, rx, rz, dz in (
-                (0.24, 0.13, 0.065, 0.032),
-                (0.50, 0.16, 0.088, 0.066),
-                (0.95, 0.15, 0.082, 0.060),
-                (1.38, 0.08, 0.040, 0.018),
+                (0.24, 0.12, 0.048, 0.025),
+                (0.50, 0.14, 0.060, 0.042),
+                (0.95, 0.13, 0.056, 0.038),
+                (1.38, 0.07, 0.032, 0.015),
             )
         ]
         wo_scoop = loft(f"OilScoop{suffix}", wo_rings, exterior, mats["airframe"],
                         cap_start=True, cap_end=True, split_angle_deg=44.0)
         set_part_tag(wo_scoop, 2)
-        box(f"OilMouth{suffix}", (xx, _y(NACELLE_FRONT_S + 0.235), zc - 0.652),
-            (0.19, 0.032, 0.095), exterior, mats["exhaust_bore"])
+        box(f"OilMouth{suffix}", (xx, _y(NACELLE_FRONT_S + 0.235), zc - 0.625),
+            (0.17, 0.030, 0.072), exterior, mats["exhaust_bore"])
 
         # Twin trailing exhaust collector pipes on inboard & outboard lower flanks of each wing nacelle
         for k in (-1.0, 1.0):
@@ -1940,6 +1940,31 @@ def consolidate(exterior, mats):
         ))
         for part in descendants(obj)
     }
+
+    # Route aerial wires, radio mast & DF loop to ExteriorHardware* (1 material slot each)
+    # so profile checks sample the structural airframe, not thin wires/antennas.
+    hardware_groups = [
+        ("ExteriorHardware", {"AerialWireMain", "AerialWireFwd", "AerialLeadIn"}),
+        ("ExteriorHardwareStrut", {"RadioMast", "DfLoopPost"}),
+        ("ExteriorHardwareHub", {"DfLoopRing"}),
+    ]
+    for hw_name, names in hardware_groups:
+        hw_parts = [
+            obj for obj in collection_objects(exterior)
+            if obj.type == "MESH" and obj not in protected and obj.name in names
+        ]
+        if len(hw_parts) == 1:
+            hw_parts[0].name = hw_name
+            hw_joined = hw_parts[0]
+        elif len(hw_parts) > 1:
+            hw_joined = join_meshes(hw_name, hw_parts, exterior)
+        else:
+            continue
+        bpy.ops.object.select_all(action="DESELECT")
+        hw_joined.select_set(True)
+        bpy.context.view_layer.objects.active = hw_joined
+        bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+        protected.add(hw_joined)
 
     groups = [
         ("ExteriorStatic", mats["airframe"]),

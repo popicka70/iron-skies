@@ -410,7 +410,7 @@
     "settings.keys.press_key": "Pritisnite tipko...",
     "settings.keys.press_key_for": "Pritisnite tipko za {0} (Esc prekliče)",
     "settings.keys.press_key_or_button": "Pritisnite tipko ali gumb...",
-    "settings.keys.press_key_or_button_for": "Pritisnite tipko ali gumb za {0} (Del/Backspace počisti, Esc prekliče)",
+    "settings.keys.press_key_or_button_for": "Pritisnite tipko ali gumb za {0} (Esc prekliče)",
     "settings.keys.conflict": "{0} že uporablja {1}",
     "settings.keys.saved": "Shranjeno",
     "settings.keys.clear_binding": "Počisti dodelitev",
@@ -1211,6 +1211,16 @@
     "admin.ops.current_pos": "Trenutna: {0} ({1})",
     "admin.ops.next_button": "Naslednja operacija",
     "admin.ops.switch_button": "Preklopi operacijo",
-    "admin.ops.none": "Ni aktivnega seznama."
+    "admin.ops.none": "Ni aktivnega seznama.",
+    "online.direct_custom": "Naslov po meri (spodaj vnesite IP / gostitelja)",
+    "online.direct_custom_loading": "Naslov po meri (nalaganje seznama strežnikov...)",
+    "online.direct_custom_offline": "Naslov po meri (seznam strežnikov ni na voljo)",
+    "admin.section_admins": "SKRBNIKI STREŽNIKA (LASTNIK)",
+    "admin.add_admin": "Dodaj skrbnika",
+    "admin.no_admins": "Dodatni skrbniki niso nastavljeni.",
+    "admin.source_config": "Konfig",
+    "admin.pending_signin": "Čaka na prijavo",
+    "admin.config_managed_hint": "Upravljano prek konfiguracije strežnika (--oidc-admin)",
+    "settings.keys.reserved": "{0} je rezervirana za posnetke zaslona in je ni mogoče dodeliti"
   }
 }
