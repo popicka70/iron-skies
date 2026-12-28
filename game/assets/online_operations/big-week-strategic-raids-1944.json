@@ -1,0 +1,640 @@
+{
+  "version": 1,
+  "id": "big-week-strategic-raids-1944",
+  "title": "Big Week — Long-Range Strategic Bomber Raids",
+  "titleKey": "online.op.big_week_strategic.title",
+  "briefingKey": "online.op.big_week_strategic.briefing",
+  "theatre": "europe-1944",
+  "missionDate": "1944-08-18",
+  "utcStartHour": 9.0,
+  "durationSeconds": 10800,
+  "debriefSeconds": 60,
+  "missionProfile": "long_range_bomber",
+  "defaultPlayMode": "pvp",
+  "defaultCoopCoalition": "allies",
+  "aiTuning": {
+    "bomberWaveSize": 6,
+    "maxConcurrentBomberWaves": 1,
+    "bomberAttackerCoalition": "allies",
+    "airCombatTempoMultiplier": 1.0,
+    "airKillTicketDrain": 5,
+    "preferredDefaultSpawn": "air_gate"
+  },
+  "aoBounds": {
+    "minLat": 50.6,
+    "maxLat": 53.6,
+    "minLon": -0.6,
+    "maxLon": 9.8
+  },
+  "weather": {
+    "preset": "05-alpine-wave-cirrus-jet",
+    "semiDynamicSeed": 19440818,
+    "evolving": true
+  },
+  "coalitions": [
+    {
+      "id": "allies",
+      "displayName": "Allies — 8th AF & RAF Bomber Command",
+      "initialTickets": 1200,
+      "sectorGoal": 0
+    },
+    {
+      "id": "axis",
+      "displayName": "Luftwaffe — Jagddivision Reich",
+      "initialTickets": 1200,
+      "sectorGoal": 0
+    }
+  ],
+  "airfields": [
+    {
+      "airfieldId": "usaaf-bassingbourn",
+      "coalition": "allies",
+      "tier": "strategic",
+      "spawnModes": ["apron", "runway", "air_gate"],
+      "airSpawnGate": {
+        "lat": 52.1,
+        "lon": 3.2,
+        "altitudeM": 6500.0,
+        "headingDeg": 95.0,
+        "speedMs": 105.0
+      },
+      "planeset": [
+        {
+          "aircraftId": "b17g",
+          "allowedLoadouts": ["", "12x500lb", "20x250lb", "6x1000lb", "4x2000lb", "12x500lb-M76-inc", "6x1000lb-sap"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "b24j",
+          "allowedLoadouts": ["", "12x500lb", "20x250lb", "8x1000lb", "4x2000lb", "6x1000lb-sap"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "p51d-25",
+          "allowedLoadouts": ["", "2x75gal", "2x108gal"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        }
+      ]
+    },
+    {
+      "airfieldId": "raf-mildenhall",
+      "coalition": "allies",
+      "tier": "strategic",
+      "spawnModes": ["apron", "runway", "air_gate"],
+      "airSpawnGate": {
+        "lat": 52.4,
+        "lon": 3.3,
+        "altitudeM": 6000.0,
+        "headingDeg": 92.0,
+        "speedMs": 105.0
+      },
+      "planeset": [
+        {
+          "aircraftId": "lancaster-b1",
+          "allowedLoadouts": ["", "cookie+12x500lb", "14x1000lb", "14x500lb", "24x250lb", "cookie+12xSBC-inc", "1x12000lb-tallboy"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "halifax-b3",
+          "allowedLoadouts": ["", "12x500lb", "8x1000lb+4x500lb", "1x4000lb+6x500lb", "2x2000lb-hc+6x500lb"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "wellington-bx",
+          "allowedLoadouts": ["", "9x500lb", "18x250lb", "4000lb-cookie"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "mosquito-fb6",
+          "allowedLoadouts": ["", "4x500lb-bay-and-wings", "2x500lb-bay+2x45gal", "4x500lb-SAP"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        }
+      ]
+    },
+    {
+      "airfieldId": "raf-lakenheath",
+      "coalition": "allies",
+      "tier": "strategic",
+      "spawnModes": ["apron", "runway", "air_gate"],
+      "airSpawnGate": {
+        "lat": 52.55,
+        "lon": 3.6,
+        "altitudeM": 5800.0,
+        "headingDeg": 85.0,
+        "speedMs": 108.0
+      },
+      "planeset": [
+        {
+          "aircraftId": "b24j",
+          "allowedLoadouts": ["", "12x500lb", "20x250lb", "8x1000lb", "4x2000lb", "6x1000lb-sap"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "b26b",
+          "allowedLoadouts": ["", "8x500lb-bay", "4x1000lb-bay", "2x2000lb-bay"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "b25j",
+          "allowedLoadouts": ["", "6x500lb-bay", "3x1000lb-bay", "8x250lb-bay"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "p47d-25",
+          "allowedLoadouts": ["", "1x108gal", "2x500lb+108gal"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        }
+      ]
+    },
+    {
+      "airfieldId": "raf-woodbridge",
+      "coalition": "allies",
+      "tier": "strategic",
+      "spawnModes": ["apron", "runway", "air_gate"],
+      "airSpawnGate": {
+        "lat": 51.85,
+        "lon": 3.1,
+        "altitudeM": 6800.0,
+        "headingDeg": 95.0,
+        "speedMs": 108.0
+      },
+      "planeset": [
+        {
+          "aircraftId": "b17g",
+          "allowedLoadouts": ["", "12x500lb", "6x1000lb", "4x2000lb", "12x500lb-M76-inc"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "lancaster-b1",
+          "allowedLoadouts": ["", "cookie+12x500lb", "14x1000lb", "1x12000lb-tallboy"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "p51d-25",
+          "allowedLoadouts": ["", "2x75gal", "2x108gal"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "p38j",
+          "allowedLoadouts": ["", "2x150gal"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        }
+      ]
+    },
+    {
+      "airfieldId": "raf-duxford",
+      "coalition": "allies",
+      "tier": "tactical",
+      "spawnModes": ["apron", "runway", "air_gate"],
+      "airSpawnGate": {
+        "lat": 52.0,
+        "lon": 2.8,
+        "altitudeM": 7000.0,
+        "headingDeg": 95.0,
+        "speedMs": 140.0
+      },
+      "planeset": [
+        {
+          "aircraftId": "p51d-25",
+          "allowedLoadouts": ["", "2x75gal", "2x108gal"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "p47d-25",
+          "allowedLoadouts": ["", "1x108gal"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "p38j",
+          "allowedLoadouts": ["", "2x150gal"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "spitfire-mk14",
+          "allowedLoadouts": ["", "1x45gal-slipper", "1x90gal-slipper"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        }
+      ]
+    },
+    {
+      "airfieldId": "nl-deelen-air-base",
+      "coalition": "axis",
+      "tier": "forward",
+      "spawnModes": ["apron", "runway", "air_gate"],
+      "airSpawnGate": {
+        "lat": 52.0,
+        "lon": 6.05,
+        "altitudeM": 5800.0,
+        "headingDeg": 270.0,
+        "speedMs": 138.0
+      },
+      "planeset": [
+        {
+          "aircraftId": "bf109-g6",
+          "allowedLoadouts": ["", "1x300l-tank", "2xwgr21"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "fw190-a8",
+          "allowedLoadouts": ["", "1x300l-tank", "2xwgr21"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "bf110-g4",
+          "allowedLoadouts": ["", "2x300l-tank", "4xwgr21"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        }
+      ]
+    },
+    {
+      "airfieldId": "venlo-herongen",
+      "coalition": "axis",
+      "tier": "forward",
+      "spawnModes": ["apron", "runway", "air_gate"],
+      "airSpawnGate": {
+        "lat": 51.45,
+        "lon": 6.4,
+        "altitudeM": 6200.0,
+        "headingDeg": 275.0,
+        "speedMs": 138.0
+      },
+      "planeset": [
+        {
+          "aircraftId": "fw190-a8",
+          "allowedLoadouts": ["", "1x300l-tank", "2xwgr21"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "bf109-g6",
+          "allowedLoadouts": ["", "1x300l-tank", "2xwgr21"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "bf110-g4",
+          "allowedLoadouts": ["", "2x300l-tank", "4xwgr21"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "ju88-a4",
+          "allowedLoadouts": ["", "2xsc1000", "2xsc500", "4xpc500"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        }
+      ]
+    },
+    {
+      "airfieldId": "cologne-butzweilerhof",
+      "coalition": "axis",
+      "tier": "tactical",
+      "spawnModes": ["apron", "runway", "air_gate"],
+      "airSpawnGate": {
+        "lat": 51.25,
+        "lon": 7.05,
+        "altitudeM": 6400.0,
+        "headingDeg": 280.0,
+        "speedMs": 140.0
+      },
+      "planeset": [
+        {
+          "aircraftId": "bf109-g6",
+          "allowedLoadouts": ["", "1x300l-tank", "2xwgr21"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "fw190-a8",
+          "allowedLoadouts": ["", "1x300l-tank", "2xwgr21"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "bf109-k4",
+          "allowedLoadouts": ["", "1x300l-tank"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "me163-b1a",
+          "allowedLoadouts": [],
+          "maxStock": 4,
+          "replenishSeconds": 900
+        }
+      ]
+    },
+    {
+      "airfieldId": "de-gutersloh-air-base",
+      "coalition": "axis",
+      "tier": "tactical",
+      "spawnModes": ["apron", "runway", "air_gate"],
+      "airSpawnGate": {
+        "lat": 51.9,
+        "lon": 8.0,
+        "altitudeM": 6600.0,
+        "headingDeg": 270.0,
+        "speedMs": 145.0
+      },
+      "planeset": [
+        {
+          "aircraftId": "fw190-d9",
+          "allowedLoadouts": ["", "1x300l-tank"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "bf109-k4",
+          "allowedLoadouts": ["", "1x300l-tank"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "bf110-g4",
+          "allowedLoadouts": ["", "2x300l-tank", "4xwgr21"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "me262-a1a",
+          "allowedLoadouts": ["", "24xr4m"],
+          "maxStock": 4,
+          "replenishSeconds": 900
+        }
+      ]
+    },
+    {
+      "airfieldId": "de-wunstorf-air-base",
+      "coalition": "axis",
+      "tier": "strategic",
+      "spawnModes": ["apron", "runway", "air_gate"],
+      "airSpawnGate": {
+        "lat": 52.45,
+        "lon": 8.7,
+        "altitudeM": 6600.0,
+        "headingDeg": 270.0,
+        "speedMs": 140.0
+      },
+      "planeset": [
+        {
+          "aircraftId": "he111-h16",
+          "allowedLoadouts": ["", "8xsc250", "2xsc1000", "1xsc1800"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "ju88-a4",
+          "allowedLoadouts": ["", "2xsc1000", "2xsc500", "4xpc500"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "fw190-d9",
+          "allowedLoadouts": ["", "1x300l-tank"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "me262-a1a",
+          "allowedLoadouts": ["", "24xr4m"],
+          "maxStock": 4,
+          "replenishSeconds": 900
+        },
+        {
+          "aircraftId": "ar234-b2",
+          "allowedLoadouts": ["", "3xsc500", "1xsc1000"],
+          "maxStock": 4,
+          "replenishSeconds": 900
+        }
+      ]
+    }
+  ],
+  "sectors": [
+    {
+      "id": "east-anglia-bomber-hub",
+      "name": "East Anglia Heavy Bomber Bases",
+      "owner": "allies",
+      "contested": false,
+      "lat": 52.2,
+      "lon": 0.45,
+      "radiusKm": 75.0,
+      "airfieldIds": [
+        "usaaf-bassingbourn",
+        "raf-mildenhall",
+        "raf-lakenheath",
+        "raf-duxford",
+        "raf-woodbridge"
+      ]
+    },
+    {
+      "id": "north-sea-corridor",
+      "name": "North Sea Bomber Assembly & Ingress",
+      "owner": "",
+      "contested": true,
+      "lat": 52.1,
+      "lon": 3.5,
+      "radiusKm": 95.0,
+      "airfieldIds": []
+    },
+    {
+      "id": "rhine-flak-belt",
+      "name": "Netherlands & Rhine Intercept Line",
+      "owner": "axis",
+      "contested": true,
+      "lat": 51.5,
+      "lon": 6.25,
+      "radiusKm": 65.0,
+      "airfieldIds": ["nl-deelen-air-base", "venlo-herongen", "cologne-butzweilerhof"]
+    },
+    {
+      "id": "ruhr-industrial-belt",
+      "name": "Ruhr Valley Synthetic Fuel & Ordnance Belt",
+      "owner": "axis",
+      "contested": true,
+      "lat": 51.5,
+      "lon": 7.15,
+      "radiusKm": 55.0,
+      "airfieldIds": []
+    },
+    {
+      "id": "westphalia-dams",
+      "name": "Westphalia Dams & Gütersloh Sector",
+      "owner": "axis",
+      "contested": false,
+      "lat": 51.7,
+      "lon": 8.45,
+      "radiusKm": 65.0,
+      "airfieldIds": ["de-gutersloh-air-base"]
+    },
+    {
+      "id": "bremen-hanover-rear",
+      "name": "Bremen U-Boat Pens & Hanover Rear",
+      "owner": "axis",
+      "contested": false,
+      "lat": 52.85,
+      "lon": 8.85,
+      "radiusKm": 75.0,
+      "airfieldIds": ["de-wunstorf-air-base"]
+    }
+  ],
+  "staticTargets": [
+    {
+      "id": "duisburg-ammo-factory",
+      "name": "Duisburg Ordnance Filling Works",
+      "kind": "strategic_facility",
+      "coalition": "axis",
+      "facilityId": 2003,
+      "aaaSiteId": 1007,
+      "lat": 51.452,
+      "lon": 6.751,
+      "ticketValue": 200,
+      "sectorId": "ruhr-industrial-belt"
+    },
+    {
+      "id": "gelsenkirchen-refinery",
+      "name": "Gelsenkirchen–Scholven Synthetic Oil Refinery",
+      "kind": "strategic_facility",
+      "coalition": "axis",
+      "facilityId": 2004,
+      "aaaSiteId": 1008,
+      "lat": 51.529,
+      "lon": 7.041,
+      "ticketValue": 220,
+      "sectorId": "ruhr-industrial-belt"
+    },
+    {
+      "id": "bremen-valentin-pen",
+      "name": "Bremen–Farge U-Boat Pen & Power Complex",
+      "kind": "strategic_facility",
+      "coalition": "axis",
+      "facilityId": 2005,
+      "aaaSiteId": 1011,
+      "lat": 53.2165,
+      "lon": 8.5015,
+      "ticketValue": 200,
+      "sectorId": "bremen-hanover-rear"
+    },
+    {
+      "id": "mohne-dam-target",
+      "name": "Möhne Dam Hydroelectric Reservoir",
+      "kind": "dam",
+      "coalition": "axis",
+      "facilityId": 0,
+      "aaaSiteId": 1009,
+      "lat": 51.4897,
+      "lon": 8.0593,
+      "ticketValue": 150,
+      "sectorId": "westphalia-dams"
+    },
+    {
+      "id": "eder-dam-target",
+      "name": "Eder Dam Power & Flood Control",
+      "kind": "dam",
+      "coalition": "axis",
+      "facilityId": 0,
+      "aaaSiteId": 1010,
+      "lat": 51.1835,
+      "lon": 9.0585,
+      "ticketValue": 140,
+      "sectorId": "westphalia-dams"
+    },
+    {
+      "id": "duisburg-kammhuber-ewr",
+      "name": "Duisburg–Ruhr Kammhuber Flak & Freya Belt",
+      "kind": "aaa_radar",
+      "coalition": "axis",
+      "facilityId": 0,
+      "aaaSiteId": 1007,
+      "lat": 51.456,
+      "lon": 6.762,
+      "ticketValue": 100,
+      "sectorId": "ruhr-industrial-belt"
+    },
+    {
+      "id": "bremen-flak-complex",
+      "name": "Bremen Valentin Heavy Flak Complex",
+      "kind": "aaa_radar",
+      "coalition": "axis",
+      "facilityId": 0,
+      "aaaSiteId": 1011,
+      "lat": 53.217,
+      "lon": 8.504,
+      "ticketValue": 90,
+      "sectorId": "bremen-hanover-rear"
+    },
+    {
+      "id": "gutersloh-hangars",
+      "name": "Gütersloh Interceptor Dispersals & Fuel Stores",
+      "kind": "airfield_infra",
+      "coalition": "axis",
+      "facilityId": 0,
+      "aaaSiteId": 0,
+      "airfieldId": "de-gutersloh-air-base",
+      "lat": 51.9221,
+      "lon": 8.3087,
+      "ticketValue": 100,
+      "sectorId": "westphalia-dams"
+    },
+    {
+      "id": "bassingbourn-dispersals",
+      "name": "USAAF Bassingbourn Heavy Bomber Hardstands",
+      "kind": "airfield_infra",
+      "coalition": "allies",
+      "facilityId": 0,
+      "aaaSiteId": 0,
+      "airfieldId": "usaaf-bassingbourn",
+      "lat": 52.0967,
+      "lon": -0.0531,
+      "ticketValue": 120,
+      "sectorId": "east-anglia-bomber-hub"
+    },
+    {
+      "id": "mildenhall-dispersals",
+      "name": "RAF Mildenhall Bomber Command Bomb Dump",
+      "kind": "airfield_infra",
+      "coalition": "allies",
+      "facilityId": 0,
+      "aaaSiteId": 0,
+      "airfieldId": "raf-mildenhall",
+      "lat": 52.365,
+      "lon": 0.4808,
+      "ticketValue": 120,
+      "sectorId": "east-anglia-bomber-hub"
+    },
+    {
+      "id": "woodbridge-emergency-strip",
+      "name": "RAF Woodbridge Emergency Landing Strip",
+      "kind": "airfield_infra",
+      "coalition": "allies",
+      "facilityId": 0,
+      "aaaSiteId": 0,
+      "airfieldId": "raf-woodbridge",
+      "lat": 52.0878,
+      "lon": 1.4008,
+      "ticketValue": 100,
+      "sectorId": "east-anglia-bomber-hub"
+    }
+  ]
+}

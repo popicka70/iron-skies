@@ -32,6 +32,7 @@ public enum SortieRejectReason : byte
     NoSpawnSlotAvailable = 14,
     AlreadyInFlight = 15,
     InvalidFuelOrConvergence = 16,
+    CoalitionAiOnly = 17,
 }
 
 /// <summary>Read-only stock snapshot for one aircraft entry at an operation airfield.</summary>
@@ -83,11 +84,15 @@ public sealed class CoalitionPlaneset
     private readonly Dictionary<long, PeerMembership> _peers = new();
     private readonly Dictionary<string, IdentityCooldown> _identityCooldowns = new(StringComparer.Ordinal);
     private double _elapsedSeconds;
+    private OnlinePlayMode _playMode = OnlinePlayMode.Competitive;
+    private int _coopPlayerCoalitionIndex = -1;
 
     public CoalitionPlaneset(
         OperationDefinition operation,
         int maxImbalance = DefaultMaxImbalance,
-        double sideSwitchCooldownSeconds = DefaultSideSwitchCooldownSeconds)
+        double sideSwitchCooldownSeconds = DefaultSideSwitchCooldownSeconds,
+        OnlinePlayMode? playModeOverride = null,
+        string? coopCoalitionOverride = null)
     {
         _operation = operation ?? throw new ArgumentNullException(nameof(operation));
         OperationDefinition.Validate(operation);
@@ -133,12 +138,105 @@ public sealed class CoalitionPlaneset
                 };
             }
         }
+
+        OnlinePlayMode initialMode = playModeOverride ?? operation.DefaultPlayMode;
+        string initialCoop = !string.IsNullOrWhiteSpace(coopCoalitionOverride)
+            ? coopCoalitionOverride
+            : operation.DefaultCoopCoalition;
+        if (!SetPlayMode(initialMode, initialCoop))
+        {
+            SetPlayMode(initialMode, operation.ResolveEffectiveCoopCoalition());
+        }
     }
 
     public OperationDefinition Operation => _operation;
     public int MaxImbalance { get; }
     public double SideSwitchCooldownSeconds { get; }
     public double ElapsedSeconds => _elapsedSeconds;
+    public OnlinePlayMode PlayMode => _playMode;
+    public int CoopPlayerCoalitionIndex => _coopPlayerCoalitionIndex;
+    public string CoopPlayerCoalitionId =>
+        _playMode == OnlinePlayMode.Coop
+        && _coopPlayerCoalitionIndex >= 0
+        && _coopPlayerCoalitionIndex < _operation.Coalitions.Length
+            ? _operation.Coalitions[_coopPlayerCoalitionIndex].Id
+            : string.Empty;
+
+    public bool IsCoalitionAiOnly(int coalitionIndex) =>
+        _playMode == OnlinePlayMode.Coop
+        && coalitionIndex >= 0
+        && coalitionIndex < _operation.Coalitions.Length
+        && coalitionIndex != _coopPlayerCoalitionIndex;
+
+    public bool IsCoalitionAiOnly(string? coalitionId) =>
+        IsCoalitionAiOnly(_operation.FindCoalitionIndex(coalitionId));
+
+    /// <summary>
+    /// Switches between <see cref="OnlinePlayMode.Competitive"/> (PvP) and <see cref="OnlinePlayMode.Coop"/>
+    /// (all human players united on one coalition vs AI). Peers on coalitions that become AI-only are
+    /// cleanly unassigned and freed from side-switch cooldown so they can immediately join the Co-op side.
+    /// </summary>
+    public bool SetPlayMode(OnlinePlayMode mode, string? coopPlayerCoalitionId = null)
+    {
+        if (mode == OnlinePlayMode.Coop)
+        {
+            int targetIdx;
+            if (!string.IsNullOrWhiteSpace(coopPlayerCoalitionId))
+            {
+                targetIdx = _operation.FindCoalitionIndex(coopPlayerCoalitionId);
+                if (targetIdx < 0) return false;
+            }
+            else
+            {
+                targetIdx = _operation.FindCoalitionIndex(_operation.ResolveEffectiveCoopCoalition());
+                if (targetIdx < 0) return false;
+            }
+
+            bool modeChanged = _playMode != OnlinePlayMode.Coop || _coopPlayerCoalitionIndex != targetIdx;
+            _playMode = OnlinePlayMode.Coop;
+            _coopPlayerCoalitionIndex = targetIdx;
+
+            if (modeChanged)
+            {
+                _identityCooldowns.Clear();
+            }
+
+            if (_peers.Count > 0)
+            {
+                var toEvict = new List<PeerMembership>();
+                foreach (PeerMembership m in _peers.Values)
+                {
+                    if (m.CoalitionIndex != targetIdx) toEvict.Add(m);
+                }
+
+                for (int i = 0; i < toEvict.Count; i++)
+                {
+                    PeerMembership m = toEvict[i];
+                    if (m.CoalitionIndex >= 0 && m.CoalitionIndex < _coalitionCounts.Length)
+                    {
+                        _coalitionCounts[m.CoalitionIndex]--;
+                    }
+
+                    _peers.Remove(m.PeerId);
+                    _identityCooldowns.Remove(m.IdentityKey);
+                }
+            }
+
+            return true;
+        }
+
+        bool leavingCoop = _playMode != OnlinePlayMode.Competitive || _coopPlayerCoalitionIndex != -1;
+        _playMode = OnlinePlayMode.Competitive;
+        _coopPlayerCoalitionIndex = -1;
+        if (leavingCoop)
+        {
+            // Players who were restricted to a single Co-op coalition must be able to split
+            // immediately across both sides once Competitive (PvP) mode is unlocked.
+            _identityCooldowns.Clear();
+        }
+
+        return true;
+    }
 
     public int GetCoalitionPlayerCount(int coalitionIndex) =>
         coalitionIndex >= 0 && coalitionIndex < _coalitionCounts.Length ? _coalitionCounts[coalitionIndex] : 0;
@@ -194,6 +292,12 @@ public sealed class CoalitionPlaneset
             return false;
         }
 
+        if (_playMode == OnlinePlayMode.Coop && targetIndex != _coopPlayerCoalitionIndex)
+        {
+            rejectReason = SortieRejectReason.CoalitionAiOnly;
+            return false;
+        }
+
         string key = NormalizeIdentityKey(peerId, identityKey);
         int currentIndex = _peers.TryGetValue(peerId, out PeerMembership existing)
             ? existing.CoalitionIndex
@@ -216,7 +320,7 @@ public sealed class CoalitionPlaneset
             return false;
         }
 
-        if (MaxImbalance > 0)
+        if (_playMode == OnlinePlayMode.Competitive && MaxImbalance > 0)
         {
             int postTarget = _coalitionCounts[targetIndex] + 1;
             int minOther = int.MaxValue;
@@ -526,6 +630,11 @@ public sealed class CoalitionPlaneset
         if (peerCoalition < 0)
         {
             return SortieRejectReason.CoalitionNotSelected;
+        }
+
+        if (_playMode == OnlinePlayMode.Coop && peerCoalition != _coopPlayerCoalitionIndex)
+        {
+            return SortieRejectReason.CoalitionAiOnly;
         }
 
         airfieldIndex = _operation.FindAirfieldIndex(airfieldId);

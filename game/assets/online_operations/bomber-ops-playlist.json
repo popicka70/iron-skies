@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "id": "bomber-ops-playlist",
+  "title": "Long-Range Strategic Bomber Operations",
+  "loop": true,
+  "operations": [
+    "big-week-strategic-raids-1944",
+    "defense-of-the-reich-1945",
+    "battle-of-britain-1940"
+  ]
+}

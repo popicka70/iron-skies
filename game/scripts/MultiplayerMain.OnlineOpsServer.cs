@@ -211,6 +211,44 @@ public sealed partial class MultiplayerMain
 
         OperationDefinition initialOp = operations[playlist.CurrentIndex];
 
+        OnlinePlayMode? playModeOverride = null;
+        if (ReadOption("--play-mode") is { } rawPlayMode)
+        {
+            if (!OnlineMissionModeHelpers.TryParsePlayMode(rawPlayMode, out OnlinePlayMode parsedPlayMode))
+            {
+                GD.PushError($"[online-ops] Invalid --play-mode '{rawPlayMode}' (expected 'pvp' or 'coop').");
+                return false;
+            }
+
+            playModeOverride = parsedPlayMode;
+        }
+
+        string? coopCoalitionOverride = null;
+        if (ReadOption("--coop-side") is { } rawCoopSide)
+        {
+            string trimmedSide = rawCoopSide.Trim();
+            if (string.IsNullOrEmpty(trimmedSide))
+            {
+                GD.PushError("[online-ops] Invalid --coop-side: value must not be empty.");
+                return false;
+            }
+
+            if (playModeOverride == OnlinePlayMode.Competitive)
+            {
+                GD.PushError("[online-ops] Invalid --coop-side: cannot be combined with --play-mode pvp.");
+                return false;
+            }
+
+            int matchedSideIdx = initialOp.FindCoalitionIndex(trimmedSide);
+            if (matchedSideIdx < 0)
+            {
+                GD.PushError($"[online-ops] Invalid --coop-side '{trimmedSide}' for operation '{initialOp.Id}'.");
+                return false;
+            }
+
+            coopCoalitionOverride = initialOp.Coalitions[matchedSideIdx].Id;
+        }
+
         int simHumanOverride = 0;
         if (ReadOption("--sim-human-count") is { } rawSimHumans)
         {
@@ -267,6 +305,8 @@ public sealed partial class MultiplayerMain
             LoopPlaylist = playlist.Loop,
             MaxCoalitionImbalance = maxBalance,
             SideSwitchCooldownSeconds = cooldownSeconds,
+            PlayModeOverride = playModeOverride,
+            CoopCoalitionOverride = coopCoalitionOverride,
             SimulatedHumanCountOverride = simHumanOverride,
             FastTestTimers = HasFlag("--online-test-fast-timers"),
             TestSeadSiteId = testSeadSiteId,

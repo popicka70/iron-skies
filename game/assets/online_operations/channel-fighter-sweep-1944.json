@@ -1,0 +1,400 @@
+{
+  "version": 1,
+  "id": "channel-fighter-sweep-1944",
+  "title": "Dover Strait Fighter Sweep — Fast Air Combat",
+  "titleKey": "online.op.channel_fighter_sweep.title",
+  "briefingKey": "online.op.channel_fighter_sweep.briefing",
+  "theatre": "europe-1944",
+  "missionDate": "1944-05-15",
+  "utcStartHour": 11.0,
+  "durationSeconds": 3600,
+  "debriefSeconds": 60,
+  "missionProfile": "fast_air_combat",
+  "defaultPlayMode": "pvp",
+  "defaultCoopCoalition": "allies",
+  "aiTuning": {
+    "bomberWaveSize": 0,
+    "maxConcurrentBomberWaves": 0,
+    "bomberAttackerCoalition": "",
+    "airCombatTempoMultiplier": 2.0,
+    "airKillTicketDrain": 20,
+    "preferredDefaultSpawn": "air_gate"
+  },
+  "aoBounds": {
+    "minLat": 49.8,
+    "maxLat": 51.8,
+    "minLon": -0.4,
+    "maxLon": 3.1
+  },
+  "weather": {
+    "preset": "07-fair-cumulus-cloud-streets",
+    "semiDynamicSeed": 19440515,
+    "evolving": true
+  },
+  "coalitions": [
+    {
+      "id": "allies",
+      "displayName": "Allies — RAF Fighter Cmd & 8th AF",
+      "initialTickets": 600,
+      "sectorGoal": 0
+    },
+    {
+      "id": "axis",
+      "displayName": "Luftwaffe — JG 2 & JG 26",
+      "initialTickets": 600,
+      "sectorGoal": 0
+    }
+  ],
+  "airfields": [
+    {
+      "airfieldId": "raf-manston",
+      "coalition": "allies",
+      "tier": "forward",
+      "spawnModes": ["apron", "runway", "air_gate"],
+      "airSpawnGate": {
+        "lat": 51.2,
+        "lon": 1.48,
+        "altitudeM": 1800.0,
+        "headingDeg": 122.0,
+        "speedMs": 132.0
+      },
+      "planeset": [
+        {
+          "aircraftId": "spitfire-mk9",
+          "allowedLoadouts": ["", "1x45gal-slipper", "1x90gal-slipper"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "spitfire-mk14",
+          "allowedLoadouts": ["", "1x45gal-slipper", "1x90gal-slipper"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "typhoon-1b",
+          "allowedLoadouts": ["", "2x45gal", "8xRP3"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "p51d-25",
+          "allowedLoadouts": ["", "2x75gal"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        }
+      ]
+    },
+    {
+      "airfieldId": "gb-headcorn-aerodrome",
+      "coalition": "allies",
+      "tier": "tactical",
+      "spawnModes": ["apron", "runway", "air_gate"],
+      "airSpawnGate": {
+        "lat": 51.08,
+        "lon": 1.18,
+        "altitudeM": 3200.0,
+        "headingDeg": 115.0,
+        "speedMs": 140.0
+      },
+      "planeset": [
+        {
+          "aircraftId": "spitfire-mk9",
+          "allowedLoadouts": ["", "1x45gal-slipper", "1x90gal-slipper"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "p51d-25",
+          "allowedLoadouts": ["", "2x75gal", "2x108gal"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "p47d-25",
+          "allowedLoadouts": ["", "1x108gal"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "p38j",
+          "allowedLoadouts": ["", "2x150gal"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        }
+      ]
+    },
+    {
+      "airfieldId": "raf-biggin-hill",
+      "coalition": "allies",
+      "tier": "strategic",
+      "spawnModes": ["apron", "runway", "air_gate"],
+      "airSpawnGate": {
+        "lat": 51.18,
+        "lon": 0.9,
+        "altitudeM": 5200.0,
+        "headingDeg": 118.0,
+        "speedMs": 145.0
+      },
+      "planeset": [
+        {
+          "aircraftId": "spitfire-mk14",
+          "allowedLoadouts": ["", "1x45gal-slipper", "1x90gal-slipper"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "p51d-25",
+          "allowedLoadouts": ["", "2x75gal", "2x108gal"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "p47d-25",
+          "allowedLoadouts": ["", "1x108gal"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "tempest-v",
+          "allowedLoadouts": ["", "2x45gal"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "p38j",
+          "allowedLoadouts": ["", "2x150gal"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        }
+      ]
+    },
+    {
+      "airfieldId": "saint-omer-longuenesse",
+      "coalition": "axis",
+      "tier": "forward",
+      "spawnModes": ["apron", "runway", "air_gate"],
+      "airSpawnGate": {
+        "lat": 50.86,
+        "lon": 1.88,
+        "altitudeM": 1800.0,
+        "headingDeg": 302.0,
+        "speedMs": 132.0
+      },
+      "planeset": [
+        {
+          "aircraftId": "bf109-g6",
+          "allowedLoadouts": ["", "1x300l-tank", "2xwgr21"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "fw190-a8",
+          "allowedLoadouts": ["", "1x300l-tank", "2xwgr21"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "bf110-g4",
+          "allowedLoadouts": ["", "2x300l-tank", "4xwgr21"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        }
+      ]
+    },
+    {
+      "airfieldId": "be-koksijde-air-base",
+      "coalition": "axis",
+      "tier": "tactical",
+      "spawnModes": ["apron", "runway", "air_gate"],
+      "airSpawnGate": {
+        "lat": 51.02,
+        "lon": 2.22,
+        "altitudeM": 3200.0,
+        "headingDeg": 290.0,
+        "speedMs": 140.0
+      },
+      "planeset": [
+        {
+          "aircraftId": "fw190-a8",
+          "allowedLoadouts": ["", "1x300l-tank", "2xwgr21"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "bf109-g6",
+          "allowedLoadouts": ["", "1x300l-tank"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "bf109-k4",
+          "allowedLoadouts": ["", "1x300l-tank"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "fw190-d9",
+          "allowedLoadouts": ["", "1x300l-tank"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        }
+      ]
+    },
+    {
+      "airfieldId": "abbeville-drucat",
+      "coalition": "axis",
+      "tier": "strategic",
+      "spawnModes": ["apron", "runway", "air_gate"],
+      "airSpawnGate": {
+        "lat": 50.62,
+        "lon": 1.8,
+        "altitudeM": 5200.0,
+        "headingDeg": 332.0,
+        "speedMs": 145.0
+      },
+      "planeset": [
+        {
+          "aircraftId": "bf109-g6",
+          "allowedLoadouts": ["", "1x300l-tank"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "fw190-a8",
+          "allowedLoadouts": ["", "1x300l-tank"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "fw190-d9",
+          "allowedLoadouts": ["", "1x300l-tank"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "bf109-k4",
+          "allowedLoadouts": ["", "1x300l-tank"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        }
+      ]
+    }
+  ],
+  "sectors": [
+    {
+      "id": "kent-rear",
+      "name": "Kent & Biggin Hill Fighter Sector",
+      "owner": "allies",
+      "contested": false,
+      "lat": 51.33,
+      "lon": 0.25,
+      "radiusKm": 35.0,
+      "airfieldIds": ["raf-biggin-hill"]
+    },
+    {
+      "id": "dover-strait-west",
+      "name": "Dover Cliffs & Manston Approaches",
+      "owner": "allies",
+      "contested": true,
+      "lat": 51.18,
+      "lon": 1.32,
+      "radiusKm": 28.0,
+      "airfieldIds": ["raf-manston", "gb-headcorn-aerodrome"]
+    },
+    {
+      "id": "mid-channel-merge",
+      "name": "Mid-Channel Dogfight Corridor",
+      "owner": "",
+      "contested": true,
+      "lat": 51.0,
+      "lon": 1.65,
+      "radiusKm": 25.0,
+      "airfieldIds": []
+    },
+    {
+      "id": "calais-cap-gris-nez",
+      "name": "Calais & Flanders Fighter Belt",
+      "owner": "axis",
+      "contested": true,
+      "lat": 50.86,
+      "lon": 2.02,
+      "radiusKm": 28.0,
+      "airfieldIds": ["saint-omer-longuenesse", "be-koksijde-air-base"]
+    },
+    {
+      "id": "picardy-rear",
+      "name": "Abbeville & Somme High-Cover Rear",
+      "owner": "axis",
+      "contested": false,
+      "lat": 50.22,
+      "lon": 1.9,
+      "radiusKm": 35.0,
+      "airfieldIds": ["abbeville-drucat"]
+    }
+  ],
+  "staticTargets": [
+    {
+      "id": "dover-chain-home",
+      "name": "Dover Chain Home Radar Station",
+      "kind": "aaa_radar",
+      "coalition": "allies",
+      "facilityId": 0,
+      "aaaSiteId": 1001,
+      "lat": 51.1325,
+      "lon": 1.351,
+      "ticketValue": 80,
+      "sectorId": "dover-strait-west"
+    },
+    {
+      "id": "manston-dispersals",
+      "name": "RAF Manston Fighter Dispersals",
+      "kind": "airfield_infra",
+      "coalition": "allies",
+      "facilityId": 0,
+      "aaaSiteId": 1001,
+      "airfieldId": "raf-manston",
+      "lat": 51.3422,
+      "lon": 1.3461,
+      "ticketValue": 80,
+      "sectorId": "dover-strait-west"
+    },
+    {
+      "id": "calais-marquise-depot",
+      "name": "Pas-de-Calais Munitions & Fuel Depot",
+      "kind": "strategic_facility",
+      "coalition": "axis",
+      "facilityId": 2008,
+      "aaaSiteId": 1003,
+      "lat": 50.814,
+      "lon": 1.705,
+      "ticketValue": 80,
+      "sectorId": "calais-cap-gris-nez"
+    },
+    {
+      "id": "cap-gris-nez-freya",
+      "name": "Cap Gris-Nez Freya Radar & Flak Belt",
+      "kind": "aaa_radar",
+      "coalition": "axis",
+      "facilityId": 0,
+      "aaaSiteId": 1003,
+      "lat": 50.8708,
+      "lon": 1.5844,
+      "ticketValue": 80,
+      "sectorId": "calais-cap-gris-nez"
+    },
+    {
+      "id": "saint-omer-hangars",
+      "name": "Saint-Omer–Longuenesse Fighter Hangars",
+      "kind": "airfield_infra",
+      "coalition": "axis",
+      "facilityId": 0,
+      "aaaSiteId": 0,
+      "airfieldId": "saint-omer-longuenesse",
+      "lat": 50.7275,
+      "lon": 2.2325,
+      "ticketValue": 80,
+      "sectorId": "calais-cap-gris-nez"
+    }
+  ]
+}
