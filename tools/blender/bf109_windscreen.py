@@ -39,8 +39,8 @@ class Datums:
 
 
 # The hood of F-2 and G-6 is 3 cm higher than the one of the K-4, so their pane is longer at the same rake.
-F_G = Datums(bow_y=0.330, foot=(0.195, 0.658, 0.625), top=(0.168, 0.481, 0.845), roof_rail_x=0.186)
-K = Datums(bow_y=0.330, foot=(0.195, 0.648, 0.625), top=(0.168, 0.485, 0.820), roof_rail_x=0.180)
+F_G = Datums(bow_y=0.330, foot=(0.195, 0.658, 0.625), top=(0.168, 0.481, 0.845), roof_rail_x=0.175)
+K = Datums(bow_y=0.330, foot=(0.195, 0.648, 0.625), top=(0.168, 0.485, 0.820), roof_rail_x=0.175)
 
 
 def _starboard(side: int, corners):
@@ -127,17 +127,17 @@ def glazed_triangle_skirts(datums: Datums, bow, sill_front, cowl_bvh, exterior, 
         for i in range(13):
             if i <= 6:
                 p = Vector(foot).lerp(front, i / 6.0)
-                x = abs(foot[0]) + (0.326 - abs(foot[0])) * i / 6.0
+                x = abs(foot[0]) + (0.312 - abs(foot[0])) * i / 6.0
                 lower.append((side * x, 0.690, _cowl_z(cowl_bvh, x) - 0.004))
             else:
                 p = front.lerp(sill, (i - 6) / 6.0)
-                lower.append((side * 0.337, 0.690 + (sill.y - 0.690) * (i - 6) / 6.0, 0.424))
+                lower.append((side * 0.314, 0.690 + (sill.y - 0.690) * (i - 6) / 6.0, 0.436))
             upper.append(tuple(p))
-        parts.append(sheet(f"WindTriangleSkirt_{side:+.0f}", upper, lower, exterior, mat))
+        parts.append(sheet(f"WindTriangleSkirt_{side:+.0f}", upper if side > 0 else lower, lower if side > 0 else upper, exterior, mat))
     return parts
 
 
-def metal_skirts(datums: Datums, bow, cowl_bvh, exterior, mat, edge_x=(0.330, 0.334)) -> list:
+def metal_skirts(datums: Datums, bow, cowl_bvh, exterior, mat, edge_x=(0.314, 0.314)) -> list:
     """Sheet metal from the pane foot to the cowl, and under each quarter-light rail to cowl edge and sill (G, K).
     ``edge_x``: half-width of its lower edge at the cowl and along the sill."""
     fx = datums.foot[0]
@@ -152,8 +152,8 @@ def metal_skirts(datums: Datums, bow, cowl_bvh, exterior, mat, edge_x=(0.330, 0.
                 x = fx + (edge_x[0] - fx) * i / 6.0
                 lower.append((side * x, 0.690, _cowl_z(cowl_bvh, x) - 0.004))
             else:
-                lower.append((side * edge_x[1], 0.690 + (sill[1] - 0.690) * (i - 6) / 6.0, 0.424))
-        parts.append(sheet(f"WindQuarterFairing_{side:+.0f}", upper, lower, exterior, mat))
+                lower.append((side * edge_x[1], 0.690 + (sill[1] - 0.690) * (i - 6) / 6.0, 0.436))
+        parts.append(sheet(f"WindQuarterFairing_{side:+.0f}", upper if side > 0 else lower, lower if side > 0 else upper, exterior, mat))
     return parts
 
 
@@ -235,17 +235,19 @@ def roof_rail_direction(side: int) -> Vector:
 
 
 def add_side_fairing(c, side: int, foot: Vector, bow_foot: Vector) -> None:
-    """Sheet metal below the quarter-light rail (G, K), closed onto the dash arch. It steps over the lip of
-    FuselageCenter (x 0.326, z 0.436) down inside the tub wall, so that no back face of the skin shows."""
+    """Sheet metal below the quarter-light rail (G, K), closed onto the dash arch and narrowed
+    0.59 m sill shoulder down inside the tub wall, so that no back face of the skin shows."""
     inward, y_bow = rail_direction(side), bow_foot.y
+    bx = abs(bow_foot.x) - 0.006
+    bz = bow_foot.z - 0.004
     upper = [Vector((side * x, foot.y - 0.006, foot.z - 0.004)) for x in (.100, .150)]
     upper += [foot.lerp(bow_foot, t) + inward * 0.004 + Vector((0.0, 0.0, -0.006)) for t in (.0, .2, .4, .6, .8, 1.0)]
     middle = [Vector((side * x, y, z)) for x, y, z in (
-        (.100, .602, .600), (.150, .602, .577), (.190, .602, .549), (.250, .602, .488), (.308, .602, .440),
-        (.312, .530, .440), (.312, .430, .440), (.312, y_bow, .440))]
+        (.100, .602, .600), (.150, .602, .577), (.190, .602, .549), (.250, .602, .488), (bx - 0.004, .602, bz),
+        (bx, .530, bz), (bx, .430, bz), (bx, y_bow, bz))]
     lower = [Vector((side * x, y, z)) for x, y, z in (
-        (.100, .602, .592), (.150, .602, .569), (.190, .602, .541), (.250, .602, .480), (.306, .602, .414),
-        (.306, .530, .414), (.306, .430, .414), (.306, y_bow, .414))]
+        (.100, .602, .592), (.150, .602, .569), (.190, .602, .541), (.250, .602, .480), (.300, .602, .414),
+        (.300, .530, .414), (.300, .430, .414), (.300, y_bow, .414))]
     rows = [dense(row) for row in (upper, middle, lower)]
     c.skin("Windscreen side fairing", rows if side > 0 else rows[::-1], "frame", thickness=0.004, smooth=True)
 

@@ -12,7 +12,7 @@ import math
 from mathutils import Vector
 
 BOW_RADIUS = 0.012
-ROOF_X = 0.52  # half-width of the roof / half-width at the sill
+ROOF_X = 0.595  # half-width of the roof / half-width at the sill (0.351 m roof on 0.590 m sill)
 CROWN = 0.007
 CORNER_STEPS = (-0.016, -0.008, -0.004, 0.0, 0.004, 0.008, 0.016)  # along the section, from the corner
 
@@ -87,7 +87,7 @@ def hood_ring(y: float, width: float, top: float, base: float, count: int, radiu
 def hood_ring_on(bvh, y: float, count: int, sill_z: float):
     """The same ring, measured on the finished hood glass."""
     origin = Vector((0.0, y, 0.480))
-    foot = bvh.find_nearest(Vector((0.365, y, sill_z)))[0]
+    foot = bvh.find_nearest(Vector((0.340, y, sill_z)))[0]
     half = [(abs(foot.x), foot.z)]
     for i in range(1801):
         angle = -0.10 + (0.5 * math.pi + 0.10) * i / 1800.0
@@ -96,3 +96,75 @@ def hood_ring_on(bvh, y: float, count: int, sill_z: float):
             half.append((max(hit.x, 0.0), hit.z))
     half[-1] = (0.0, half[-1][1])
     return _mirrored(_place(half, (count + 1) // 2), y)
+
+
+def add_cockpit_sill_shoulder(
+    fuse_center,
+    sill_fn,
+    exterior,
+    mat,
+    y_front: float = 0.666,
+    y_rear: float = -0.455,
+):
+    """Extend FuselageCenter's outer rim (x ~ 0.326, z ~ 0.436) smoothly inward to the narrowed
+    0.59 m cockpit sill opening (x ~ 0.295, z ~ 0.452..0.455) and turn a clean inner coaming lip.
+    Returns the updated FuselageCenter mesh object with outward-pointing normals."""
+    import bmesh
+    from aircraft_common import join_meshes, mesh_object
+
+    n_y = 26
+    ys = [y_front + (y_rear - y_front) * i / (n_y - 1) for i in range(n_y)]
+    strips = []
+    for side in (-1.0, 1.0):
+        rings = []
+        for y in ys:
+            # Exact donor outer rim: (0.3263, 0.4362) across [-0.398, +0.663].
+            # Keep x_out = 0.3268 (+0.5 mm flush over donor rim) along the straight opening so
+            # no coarse donor lip triangles poke through, and tuck cleanly into the cowl (y > 0.650)
+            # and rising rear turtledeck cheek (y < -0.398).
+            t_fwd = max(0.0, min(1.0, (y - 0.650) / max(y_front - 0.650, 1e-4)))
+            t_aft = max(0.0, min(1.0, (-0.398 - y) / max(-0.398 - y_rear, 1e-4)))
+            x_out = 0.3268 - 0.0023 * t_fwd - 0.0148 * t_aft
+            z_out = 0.4362 - 0.0007 * t_fwd + 0.0020 * t_aft
+            sx, sz = sill_fn(y)
+            sx = min(sx, x_out - 0.010)
+            dx = x_out - sx
+            dz = max(0.008, sz - z_out)
+            # Smooth convex fuselage shoulder curving flush from outer rim to cockpit sill + 16 mm inner lip
+            row = [
+                (side * (x_out + 0.0004 * (1.0 - max(t_fwd, t_aft))), y, z_out - 0.0035),
+                (side * x_out, y, z_out),
+                (side * (x_out - 0.34 * dx), y, z_out + 0.62 * dz),
+                (side * (x_out - 0.70 * dx), y, z_out + 0.94 * dz),
+                (side * sx, y, sz),
+                (side * (sx - 0.008), y, sz - 0.0025),
+                (side * (sx - 0.010), y, sz - 0.0180),
+            ]
+            rings.append(row)
+        n_p = len(rings[0])
+        verts = [p for r in rings for p in r]
+        faces = []
+        for i in range(len(rings) - 1):
+            b0 = i * n_p
+            b1 = (i + 1) * n_p
+            for j in range(n_p - 1):
+                if side > 0:
+                    faces.append((b0 + j, b1 + j, b1 + j + 1, b0 + j + 1))
+                else:
+                    faces.append((b0 + j, b0 + j + 1, b1 + j + 1, b1 + j))
+        obj = mesh_object(
+            f"CockpitSillShoulder_{'R' if side > 0 else 'L'}",
+            verts, faces, exterior, mat, smooth=True, split_angle_deg=42.0,
+        )
+        obj.modifiers.clear()
+        bm = bmesh.new()
+        bm.from_mesh(obj.data)
+        top_nz = sum(f.normal.z for f in bm.faces if f.calc_center_median().z > 0.440)
+        if top_nz < 0.0:
+            bmesh.ops.reverse_faces(bm, faces=bm.faces)
+        bm.to_mesh(obj.data)
+        bm.free()
+        obj.data.update()
+        strips.append(obj)
+
+    return join_meshes("FuselageCenter", [fuse_center, *strips], exterior)

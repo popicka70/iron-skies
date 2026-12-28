@@ -30,12 +30,21 @@ The K-4 carries the Erla-Haube: a panelled sliding hood with flat side panels,
 a crowned flat roof, the heavy armoured-windscreen bow, the hood rear bow and
 the sill rails. The five-bar G-6 birdcage and the fixed rear glazing are gone;
 the metal rear fairing starts at the hood rear bow at full canopy height and
-slopes to the spine, as the drawing's side view shows. The cockpit frames use
-the same exterior canopy ring: HoodPane and ArmourPane sit within **2.50 mm**
-of the LOD0 canopy surface (`tools/blender/check_cockpit_fit.py`, BVH;
-target ≤ 10 mm), with a **0.00 mm** windscreen pane mount gap (target ≤ 5 mm).
-The internal rear armour pane is 106.6–114.4 mm inboard by design, not a
-glazing edge.
+slopes to the spine, as the drawing's side view shows. The hood sill width was
+narrowed from `0.720 m` to **`0.5900 m`** (roof band **`0.3626 m`**) to match
+the K-4 three-view (~0.58–0.59 m sill inside the `0.732 m` fuselage) with
+smooth camouflaged upper fuselage shoulders (`add_cockpit_sill_shoulder`) and
+refitted windscreen skirts and cockpit sills/cheek liners/hinges/latch. The
+geared LOD0 (`58,536` tris, `9.92 × 9.0096 × 3.2467 m`, 0 validation
+warnings/failures, hit volumes `worst 100%`) and hero cockpit pass
+`check_cockpit_geometry.py --strict-controls --strict-bar-ends --require-extended-see-through`
+(8/8 PASS, 0 authored-part defects, `glazing_fit 1.52 mm`, `frames_hug_glass 22.00 mm`,
+`see-through 0.0 / 0.0 deg²`, `bar_ends 0/14`), `--cockpit-audit` (`0.000%`
+unlined across 21 poses), `measure_windscreen_geometry.py --check` (`39.9°`
+rake, `69.8 mm` glass, `W = 1.000`), `check_airframe_skin.py` (`0` patches > 80 cm²),
+`check_normal_maps.py` (OK), and bit-identical takeoff golden (`815 m`,
+`tick 5768`, hash `5133D440A99A864B`). The internal rear armour pane is
+106.6–114.4 mm inboard by design, not a glazing edge.
 
 The windscreen's first pass paired the starboard quarter pane's foot with the
 port sill (and the port outer with the starboard ring); the two base channels
