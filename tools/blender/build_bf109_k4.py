@@ -236,10 +236,10 @@ def FUSELAGE_TOP(y: float) -> float:
 def canopy_profile(y):
     _ensure_legacy_bp()
     s = _LEGACY_BP.s(y)
-    # Authentic tight Bf 109 K-4 Erla-Haube crown height (~130 mm above eye Z=0.72), flush with rear spine 0.854 m.
+    # Flush Erla-Haube crown height (~143 mm above eye Z=0.72), level with rear spine 0.854 m (Huber K-4 3-view).
     # Sill width matches G-5/K-4 3-views (0.590 m = +-0.295 m at bow/mid-hood, tapering to 0.520 m at rear bow).
     t_c = max(0.0, min(1.0, (y - (-0.470)) / (WINDSCREEN.bow_y - (-0.470))))
-    top = max(0.854 * (1.0 - t_c) + 0.834 * t_c + 0.028 * t_c * (1.0 - t_c), FUSELAGE_TOP(y) + 0.02)
+    top = max(0.856 * (1.0 - t_c) + 0.863 * t_c + 0.012 * t_c * (1.0 - t_c), FUSELAGE_TOP(y) + 0.02)
     f = max(0.0, min(1.0, (s - WINDSCREEN_S) / 0.35))
     width = 0.215 + 0.080 * math.sin(0.5 * math.pi * f)
     rear = max(0.0, (s - (CANOPY_REAR_S - 0.25)) / 0.25)
@@ -1194,8 +1194,8 @@ def build_erla_canopy(
     ]
     hood_glass = mesh_object("CanopyHoodGlass", hood_verts, hood_faces, exterior, mats["glass"], smooth=True, split_angle_deg=28.0)
 
-    # Armored glass headrest ("Galland-Panzer") reaching close under the lowered hood crown (Z = 0.637..0.822)
-    galland_corners = [(-0.125, -0.436, 0.637), (0.125, -0.436, 0.637), (0.098, -0.468, 0.822), (-0.098, -0.468, 0.822)]
+    # Forward-leaning armored glass headrest ("Galland-Panzer") under flush Erla hood crown (Z = 0.637..0.822)
+    galland_corners = [(-0.125, -0.365, 0.637), (0.125, -0.365, 0.637), (0.098, -0.305, 0.822), (-0.098, -0.305, 0.822)]
     galland_pane = mesh_object("ArmourHeadGlass", galland_corners, [(0, 1, 2, 3)], exterior, mats["glass"], smooth=False)
     hood_glass_joined = join_meshes("CanopyHoodGlass", [hood_glass, galland_pane], exterior)
     repivot_and_parent(hood_glass_joined, hood_hinge_pt, canopy_hood)
@@ -1214,7 +1214,7 @@ def build_erla_canopy(
         hf_parts.append(cylinder_between(f"HoodHinge_{hy:+.2f}", (hx + 0.006, hy - 0.025, hz), (hx + 0.006, hy + 0.025, hz), 0.012, exterior, mats["airframe"], vertices=10))
     for i in range(4):
         hf_parts.append(cylinder_between(f"GallandFrame_{i}", galland_corners[i], galland_corners[(i + 1) % 4], 0.013, exterior, mats["airframe"], vertices=10))
-    hf_parts.append(box("HeadArmourPlate", (0.0, -0.455, 0.51), (0.34, 0.025, 0.26), exterior, mats["airframe"], rotation=(math.radians(10.0), 0.0, 0.0)))
+    hf_parts.append(box("HeadArmourPlate", (0.0, -0.378, 0.51), (0.34, 0.025, 0.26), exterior, mats["airframe"], rotation=(math.radians(-6.0), 0.0, 0.0)))
 
     hood_frame = join_meshes("CanopyHoodFrame", hf_parts, exterior)
     stamp_skin_tag(hood_frame, 4)
@@ -1235,7 +1235,7 @@ def build_exterior_cockpit_legacy(mats: dict[str, bpy.types.Material], exterior:
         box("ExtPanel", (0.0, 0.55, 0.41), (0.44, 0.04, 0.36), exterior, mats["cockpit_dark"], rotation=(math.radians(-8.0), 0.0, 0.0)),
         box("ExtSeatPan", (0.0, -0.24, 0.09), (0.38, 0.34, 0.07), exterior, mats["interior"]),
         box("ExtSeatBack", (0.0, -0.40, 0.28), (0.38, 0.05, 0.36), exterior, mats["interior"], rotation=(math.radians(11.0), 0.0, 0.0)),
-        box("ExtHeadrest", (0.0, -0.45, 0.60), (0.15, 0.05, 0.08), exterior, mats["leather"]),
+        box("ExtHeadrest", (0.0, -0.352, 0.614), (0.15, 0.05, 0.08), exterior, mats["leather"]),
         box("ExtReviBase", (0.0, 0.51, 0.64), (0.07, 0.09, 0.06), exterior, mats["cockpit_dark"], rotation=(math.radians(-18.0), 0.0, 0.0)),
         box("ExtReviGlass", (0.0, 0.51, 0.71), (0.07, 0.008, 0.07), exterior, mats["glass"], rotation=(math.radians(38.0), 0.0, 0.0)),
         cylinder_between("ExtStick", (0.0, 0.16, 0.02), (-0.01, 0.12, 0.36), 0.018, exterior, mats["cockpit_dark"], vertices=10),
@@ -1869,12 +1869,15 @@ def main() -> None:
     extra_hw.append(cylinder_between("PitotMast", (-3.85, 1.24, 0.04), (-3.85, 1.28, -0.04), 0.009, exterior, mats["metal_strut"], vertices=8))
     extra_hw.append(cylinder_between("PitotTube", (-3.85, 1.25, -0.04), (-3.85, 1.62, -0.04), 0.008, exterior, mats["chrome"], vertices=8))
 
-    # Tall wooden dorsal radio mast behind Erla hood (base seated cleanly on dorsal spine at Y=-0.72, Z=0.845)
+    # Short K-4 rear-spine dorsal radio mast (Huber K-4 3-view: y=-1.44, z_top=+1.035) + canopy-rear wire eyelet
     fin_stub_base = fin_crest_pt + Vector((0.0, -0.015, -0.030))
     fin_stub_tip = fin_crest_pt + Vector((0.0, -0.045, +0.055))
-    extra_hw.append(cylinder_between("AntennaMast", (0.0, -0.72, 0.845), (0.0, -0.77, 1.38), 0.013, exterior, mats["dark"], vertices=10))
+    mast_top = (0.0, -1.445, 1.035)
+    extra_hw.append(cylinder_between("AntennaMast", (0.0, -1.435, 0.815), mast_top, 0.012, exterior, mats["dark"], vertices=10))
+    extra_hw.append(cylinder("CanopyWireEyelet", (0.0, -0.71, 0.855), 0.008, 0.022, exterior, mats["dark"], axis=(0.0, 0.0, 1.0), vertices=8))
     extra_hw.append(cylinder_between("FinMastStub", fin_stub_base, fin_stub_tip, 0.010, exterior, mats["dark"], vertices=8))
-    extra_hw.append(cylinder_between("AerialWire", (0.0, -0.77, 1.38), fin_stub_tip, 0.003, exterior, mats["dark"], vertices=6))
+    extra_hw.append(cylinder_between("AerialWireFwd", (0.0, -0.71, 0.865), mast_top, 0.003, exterior, mats["dark"], vertices=6))
+    extra_hw.append(cylinder_between("AerialWire", mast_top, fin_stub_tip, 0.003, exterior, mats["dark"], vertices=6))
 
     # Peilrahmen PR 16 D/F loop on upper rear spine + MW 50 filler cap
     loop_pts = []

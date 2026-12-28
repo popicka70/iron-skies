@@ -38,9 +38,9 @@ class Datums:
         return min(range(len(bow) // 2), key=lambda i: abs(bow[i][0] - self.roof_rail_x))
 
 
-# The hood of F-2 and G-6 is 3 cm higher than the one of the K-4, so their pane is longer at the same rake.
+# All three Bf 109 variants share the same flush canopy roof height (0.863 m at the bow); K-4 keeps its 39.9 deg rake.
 F_G = Datums(bow_y=0.330, foot=(0.195, 0.658, 0.625), top=(0.168, 0.481, 0.845), roof_rail_x=0.175)
-K = Datums(bow_y=0.330, foot=(0.195, 0.648, 0.625), top=(0.168, 0.485, 0.820), roof_rail_x=0.175)
+K = Datums(bow_y=0.330, foot=(0.195, 0.658, 0.625), top=(0.168, 0.474, 0.845), roof_rail_x=0.175)
 
 
 def _starboard(side: int, corners):
