@@ -62,7 +62,11 @@
         { "direction": [0.925, -0.375, -0.06], "halfAngle": 8 },
         { "direction": [0.785, -0.613, 0.087], "halfAngle": 4.5 },
         { "direction": [0.43, -0.902, 0.04], "halfAngle": 7 },
-        { "direction": [0.865, -0.499, -0.052], "halfAngle": 4 }
+        { "direction": [0.865, -0.499, -0.052], "halfAngle": 4 },
+        { "direction": [-0.819, 0.574, 0.04], "halfAngle": 6.5 },
+        { "direction": [-0.819, -0.574, 0.04], "halfAngle": 6.5 },
+        { "direction": [-0.958, 0.257, 0.12], "halfAngle": 6.5 },
+        { "direction": [-0.958, -0.257, 0.12], "halfAngle": 6.5 }
       ],
       "source": "Martin Model 250CE electric amplidyne dorsal turret (2x .50 M2, 400 rpg, N-6 non-computing reflector sight, 40/38 deg/s, [-5..85] el, tall single vertical fin & forward canopy/prop fire interrupters; AN 01-35E-1/-2 & 320th BG archive, ADR-0050)."
     },

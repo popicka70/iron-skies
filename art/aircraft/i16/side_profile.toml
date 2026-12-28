@@ -1,0 +1,199 @@
+# Side outline of the Polikarpov I-16 Type 24 (1940, Shvetsov M-63) in the frame of the model (y forward, z up, metres).
+# Checked by tools/check_side_profile.py (spec 0140).
+#
+# Sources (independent primary drawings & calibrated museum photos only; zero mesh sampling; zero CC BY-SA/NC/ND):
+#   M1  Military Aviation Museum surviving airworthy Polikarpov I-16 Type 24 c/n 2421028 (N1639P),
+#       starboard broadside (Wikimedia Commons File:2022-12-05 15-19-16.D800. militaryaviationmuseum.nef.hdr.1.jpg,
+#       CC BY 2.0; Nikon D800 24.0 mm on 35.9 mm full-frame EXIF -> f_px = 1283.6 px at 1920x1187).
+#       6-DOF perspective camera solved on 9 rigid published airframe & gear landmarks (cam C = [+5.76, -1.10, +0.18] m;
+#       mean reprojection residual 14.7 px = 3.2 cm; cylinder limb correction applied to circular M-63 cowling).
+#   M2  Military Aviation Museum I-16 Type 24 c/n 2421028, starboard 3/4 rear-side
+#       (Wikimedia Commons File:2012-10-18 14-31-01.D200.AirMuseum.2.jpg, CC BY 2.0; Nikon D200 10.0 mm APS-C EXIF ->
+#       f_px = 852.2 px at 1920x1284). 7-DOF camera solved across 10 rigid landmarks (cam C = [+4.71, +0.63, -0.03] m;
+#       mean reprojection residual 7.86 px = 2.2 cm; wingtip 0.7 px, rudder TE 1.6 px, stab tip 2.3 px).
+#   M3  Military Aviation Museum I-16 Type 24 c/n 2421028, starboard-front 3/4 view
+#       (Wikimedia Commons File:2012-10-18 14-31-23.D200.AirMuseum.hdr.2.jpg, CC BY 2.0) — verifies circular M-63
+#       cowling symmetry, lower nose oil-cooler scoop, and wing-root belly junction.
+#   FH  Flying Heritage Collection surviving airworthy I-16 Type 24 c/n 2421014 (Wikimedia Commons File:Russo1.jpg,
+#       File:Russm.jpg, File:Russn.jpg, CC0 1.0) — verifies circular M-63 cowling louvers & diameter, wrap-around
+#       windscreen & headrest profile, horizontal stabilizer height, and rear fuselage cross-section.
+#   FM  U.S. War Dept. FM 30-34 Identification of Foreign Aircraft (July 1941, Public Domain, pp. 9-10) —
+#       orthographic planform (wingspan 9.000 m = 747 px -> 83.00 px/m) verifies 3.44-3.47 m tailplane span
+#       (half-span 1.735 m), wing root/tip chord, and rear fuselage taper (half-width 0.386 m at 2.0 m ahead of
+#       rudder TE, 0.325 m at 1.5 m ahead).
+#   F   NII VVS Polikarpov I-16 Type 24 specifications & art/aircraft/i16/gear_reference.toml:
+#       wingspan 9.000 m, length 6.130 m, Shvetsov M-63 9-cylinder radial (engine dia 1.375 m), main gear track
+#       2.17 m with 700 x 150 mm tyres (axle y = +0.543 m, z = -1.319 m uncompressed), fixed 200 x 80 mm tailwheel
+#       (axle y = -3.782 m, z = -0.370 m).
+#
+# Frame: spinner tip at y = +1.834 m, rudder trailing edge at y = -4.296 m (length 6.130 m), M-63 thrust axis z = 0.000 m.
+# Note: open cockpit cutout (y = -1.20..-1.60) is omitted from top[] because exterior pilot figure sits inside it.
+
+tolerance_m = 0.03
+
+# Upper outline: bulbous AV-1 spinner, barrel M-63 cowling, forward deck, wrap-around windscreen, headrest, rounded fin. [y, z]
+# Consensus of calibrated M1 (D800 24 mm) and M2 (D200 10 mm, 7.86 px residual) solves.
+top = [
+  # Blunt AV-1 spinner & circular M-63 cowling crown (M1 cylinder-corrected, M2, M3, FH)
+  [1.75, 0.165, 0.04], [1.62, 0.295, 0.04], [1.30, 0.680], [0.90, 0.688], [0.50, 0.685], [0.15, 0.675],
+  # Forward fuselage upper decking tapering gently to windscreen base (M1, M2, FH)
+  [-0.20, 0.665], [-0.55, 0.650], [-0.69, 0.640, 0.04],
+  # Open-cockpit wrap-around curved windscreen arch (M1, M2, FH)
+  [-0.84, 0.765, 0.04], [-1.01, 0.845],
+  # Padded headrest fairing & sloping dorsal spine to fin root (M1, M2, FH)
+  [-1.75, 0.805], [-2.15, 0.745], [-2.50, 0.675], [-2.80, 0.630],
+  # Tall rounded Polikarpov fin & balanced rudder crown (M2 7.86 px solve, M1, FH)
+  [-3.10, 0.930, 0.04], [-3.35, 1.195, 0.04], [-3.68, 1.425], [-3.95, 1.335, 0.04], [-4.15, 1.070, 0.04],
+]
+
+# Lower outline: circular M-63 lower cowling, wing centre-section belly, cleanly tapered rear fuselage. [y, z]
+bottom = [
+  # Symmetric circular M-63 lower cowling (M1, M2, M3, FH)
+  [1.62, -0.295, 0.04], [1.30, -0.680], [0.90, -0.688], [0.50, -0.660],
+  # Wing centre-section belly & sharply tapered rear fuselage (M1, M2, M3)
+  [0.00, -0.560], [-0.60, -0.540], [-1.10, -0.520], [-1.50, -0.490], [-2.05, -0.390],
+  [-2.60, -0.345], [-3.15, -0.300], [-3.50, -0.195], [-3.80, -0.110], [-4.08, -0.025, 0.04],
+]
+
+# Steep edges and structural stations (M1, M2, FH, F).
+[[edge]]
+name = "spinner nose tip"
+node = ["SpinnerCone"]
+edge = "front"
+z = 0.000
+y = 1.834
+tolerance_m = 0.02
+
+[[edge]]
+name = "windscreen front slope"
+node = ["Canopy"]
+edge = "front"
+z = 0.75
+y = -0.82
+tolerance_m = 0.04
+
+[[edge]]
+name = "fin leading edge, mid"
+node = ["FuselageRear", "ExteriorStatic"]
+edge = "front"
+z = 0.95
+y = -3.11
+tolerance_m = 0.04
+
+[[edge]]
+name = "fin leading edge, high"
+node = ["FuselageRear", "ExteriorStatic"]
+edge = "front"
+z = 1.20
+y = -3.35
+tolerance_m = 0.04
+
+[[edge]]
+name = "rudder trailing edge, lower"
+node = ["RudderSurface"]
+edge = "rear"
+z = 0.25
+y = -4.22
+tolerance_m = 0.035
+
+[[edge]]
+name = "rudder trailing edge, mid"
+node = ["RudderSurface"]
+edge = "rear"
+z = 0.60
+y = -4.27
+tolerance_m = 0.035
+
+[[edge]]
+name = "rudder trailing edge, upper"
+node = ["RudderSurface"]
+edge = "rear"
+z = 1.05
+y = -4.16
+tolerance_m = 0.035
+
+# Part levels (M1, M2, FH).
+[[level]]
+name = "windscreen crown"
+node = ["Canopy"]
+window = [-1.20, -0.85]
+side = "high"
+z = 0.845
+tolerance_m = 0.025
+
+[[level]]
+name = "headrest fairing peak"
+node = ["FuselageCenter", "FuselageRear"]
+window = [-1.90, -1.65]
+side = "high"
+z = 0.808
+tolerance_m = 0.025
+
+[[level]]
+name = "tailplane"
+node = ["ElevatorL", "ElevatorR"]
+window = [-4.00, -3.50]
+side = "middle"
+z = -0.045
+tolerance_m = 0.025
+
+[[level]]
+name = "fin tip"
+node = ["FuselageRear", "ExteriorStatic", "RudderSurface"]
+window = [-3.85, -3.50]
+side = "high"
+z = 1.425
+tolerance_m = 0.025
+
+# Half-widths from FM 30-34 orthographic planform (FM), FH front/rear views (FH), and NII VVS specs (F).
+[[width]]
+name = "wing half-span"
+node = ["ExteriorStatic"]
+y = -0.10
+x = 4.500
+tolerance_m = 0.03
+
+[[width]]
+name = "cowling half-width"
+node = ["FuselageFront"]
+y = 1.10
+x = 0.688
+tolerance_m = 0.025
+
+[[width]]
+name = "rear fuselage half-width"
+node = ["FuselageRear"]
+y = -2.30
+x = 0.386
+tolerance_m = 0.025
+
+[[width]]
+name = "tailplane half-span"
+node = ["ExteriorStatic"]
+y = -3.65
+x = 1.725
+tolerance_m = 0.03
+
+# Parts outside the main outline: spinner, main & tail wheels.
+[[part]]
+name = "spinner"
+node = ["SpinnerCone"]
+at_y = { front = 1.834, rear = 1.490 }
+at_z = { middle = 0.000 }
+tolerance_m = 0.025
+
+[[part]]
+name = "main wheel"
+node = ["GearWheelR_tyre"]
+# F & gear_reference.toml: 700 x 150 mm tyre, axle y = +0.543, z = -1.319 -> z = -1.669..-0.969 m
+at_y = { middle = 0.543 }
+at_z = { low = -1.669, high = -0.969 }
+tolerance_m = 0.025
+
+[[part]]
+name = "tail wheel"
+node = ["GearWheelTail_tyre"]
+# F & gear_reference.toml: 200 x 80 mm tyre, axle y = -3.782, z = -0.370 -> z = -0.470..-0.270 m
+at_y = { middle = -3.782 }
+at_z = { low = -0.470, high = -0.270 }
+tolerance_m = 0.025

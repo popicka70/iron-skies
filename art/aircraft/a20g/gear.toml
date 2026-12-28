@@ -1,5 +1,5 @@
-base = "f2ef429faa3be098a76e088f377fb89f67c8229dbdedf374b6d01923e526f9b2"
-base_size = 16040730
+base = "ab0bb508bc991b7b53960839ab629f004b8cbf1800c1918e33c89415a8e420f8"
+base_size = 14508098
 close_skin = true   # old skin seen from behind
 remove = ["ExteriorWheelWell"]
 
@@ -13,13 +13,13 @@ objects = ["PropellerL", "PropellerR"]
 box = [1.80, 3.35, -3.90, 1.80, 0.15, 1.50]
 [[shift]]
 name = "wing"
-delta = [0, 0, -0.30]
+delta = [0, 0, -0.22]
 objects = ["AileronL", "AileronR", "FlapL", "FlapR"]
 box = [0.0, 9.40, -2.75, 0.68, 0.60, 1.45]
 reach = 0.75
 [[shift]]
 name = "pitot tube"
-delta = [0, 0, -0.30]
+delta = [0, 0, -0.22]
 box = [8.50, 8.70, 0.10, 1.30, 0.60, 1.40]
 
 [[reshape]]

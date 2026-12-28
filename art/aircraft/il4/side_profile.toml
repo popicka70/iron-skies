@@ -1,0 +1,217 @@
+# Side outline of the Ilyushin Il-4 / DB-3F (1943-44 VVS ADD, 2x Tumansky M-88B) in the frame of the model
+# (y forward, z up, metres). Checked by tools/check_side_profile.py (spec 0140).
+#
+# Sources (independently digitized from primary PD drawings & wartime photos; zero mesh-sampling):
+#   P   Wartime level in-flight side photograph (Wikimedia Commons File:Ily-4.jpg, Public Domain,
+#       960x365, 1:1 isotropic pixels): calibrated from tail cone tip (-9.675, +0.320) to nose glazing
+#       tip (+5.169, +0.442) -> 57.69 px/m, +1.24 deg flight-datum rotation. Verifies streamlined glazed
+#       navigator nose, short tapered rear cockpit fairing dropping to low flat dorsal spine ahead of
+#       the UTK-1 turret, stowed dorsal UBT barrel, tall broad-chord rounded fin/rudder, and fixed tailwheel.
+#   F   US Army/Navy/Air Force FM 30-30 / OPNAV 32P-1200/5 / AFM 50-40E, Supplement No. 5 (June 1954,
+#       Public Domain, p. 459 "ILYUSHIN BOB (IL-4)"): 600 DPI scan (5295x6636, binder-hole vertical
+#       ratio 0.9706). Plan span 2004 px / 21.44 m = 93.47 px/m; side length 1166 px / 14.844 m =
+#       78.55 px/m horizontal (76.24 px/m vertical), cross-checked with AFM 50-40 (May 1949, p. 525).
+#   G   Wikimedia Commons File:Ilyushin Il-4 two-view silhouette.png (GVG/PD/2.0, Public Domain,
+#       960x495, 1:1 isotropic pixels): side length 416 px / 14.844 m = 28.02 px/m, cross-checking the
+#       low dorsal spine, broad rudder trailing edge, and semi-retracted main gear tyres.
+#   N   NKAP / Ilyushin Il-4 factory specifications & gear_reference.toml (Public Domain):
+#       wingspan 21.44 m (10.72 m half-span), length 14.80 m, tailplane span 6.24 m, 3-blade VISh-23
+#       propeller dia 3.40 m (R = 1.70 m), main tyres 1000x350 (dia 1.00 m, track 5.20-5.35 m), fixed
+#       tailwheel 400x150 (dia 0.40 m).
+#
+# Frame: origin at CoG, thrust line z = -0.300 m, nose glazing tip y = +5.169 m (z = +0.442 m; nose
+# ShKAS barrel tip +5.330 m), tail cone tip y = -9.675 m (z = +0.320 m), fuselage length 14.844 m.
+# Values rounded to 5 mm measurement grid.
+
+tolerance_m = 0.04
+
+# Upper outline: streamlined glazed navigator nose, stepped pilot canopy, short tapered rear cockpit
+# fairing, low flat dorsal spine, UTK-1 dorsal turret blister, and tall broad-chord rounded fin/rudder
+# (P, F, G). [y, z]
+top = [
+  # Streamlined glazed navigator nose (P, F, G)
+  [ 4.90,  0.750], [ 4.50,  0.945], [ 4.00,  1.105], [ 3.50,  1.175], [ 3.00,  1.195], [ 2.20,  1.205],
+  # Stepped pilot canopy roof (P, F, G)
+  [ 1.00,  1.500], [ 0.50,  1.495],
+  # Short tapered rear cockpit fairing dropping cleanly to low flat dorsal spine (P, F, G)
+  [-0.50,  1.380], [-1.00,  1.250], [-1.50,  1.155], [-2.00,  1.125], [-2.50,  1.120], [-3.00,  1.120],
+  # UTK-1 dorsal turret blister & tapered aft dorsal spine (P, F, G)
+  [-3.70,  1.505], [-4.50,  1.145], [-5.50,  1.115], [-6.50,  1.245],
+  # Tall rounded single vertical fin & broad-chord rudder (P, F, G)
+  [-7.20,  2.090, 0.05], [-7.80,  2.760, 0.05], [-8.40,  3.040],
+  [-8.80,  2.920], [-9.20,  2.380, 0.06], [-9.50,  1.280, 0.06],
+]
+
+# Lower outline: streamlined glazed nose chin, M-88B radial cowlings, wing-root / bomb-bay belly,
+# and upswept rear fuselage keel (P, F, G). Skips y = -4.2..-5.0 where VentralGunStatic barrel drops
+# below the LU hatch; FuselageRear belly there is verified in [[level]]. [y, z]
+bottom = [
+  # Streamlined glazed navigator nose underside (P, F, G)
+  [ 4.90,  0.095], [ 4.50, -0.065], [ 4.00, -0.245], [ 3.50, -0.355],
+  # Tumansky M-88B radial nacelle underside & wing center section (P, F)
+  [ 2.20, -0.960, 0.05], [ 1.50, -0.875, 0.05], [ 0.50, -0.750, 0.05],
+  # Bomb-bay belly & upswept rear fuselage keel (P, F, G)
+  [-0.50, -0.650], [-1.50, -0.600], [-2.50, -0.575], [-3.50, -0.575],
+  [-5.50, -0.580], [-6.50, -0.500], [-7.50, -0.365], [-8.50, -0.105], [-9.30,  0.145],
+]
+
+# Steep edges (P, F, G)
+[[edge]]
+name = "nose glazing tip"
+node = ["NoseGlazing"]
+edge = "front"
+z = 0.440
+y = 5.170
+tolerance_m = 0.02
+
+[[edge]]
+name = "windscreen front face"
+node = ["Canopy", "WindscreenFrame"]
+edge = "front"
+z = 1.320
+y = 1.530
+tolerance_m = 0.05
+
+[[edge]]
+name = "fin leading edge, mid"
+node = ["ExteriorStatic"]
+edge = "front"
+z = 1.800
+y = -6.990
+tolerance_m = 0.06
+
+[[edge]]
+name = "rudder trailing edge, lower"
+node = ["Rudder"]
+edge = "rear"
+z = 1.200
+y = -9.490
+tolerance_m = 0.06
+
+[[edge]]
+name = "rudder trailing edge, mid"
+node = ["Rudder"]
+edge = "rear"
+z = 1.800
+y = -9.355
+tolerance_m = 0.06
+
+[[edge]]
+name = "rudder trailing edge, upper"
+node = ["Rudder"]
+edge = "rear"
+z = 2.400
+y = -9.165
+tolerance_m = 0.06
+
+[[edge]]
+name = "tail cone tip"
+node = ["FuselageRear"]
+edge = "rear"
+z = 0.320
+y = -9.675
+tolerance_m = 0.02
+
+# Single-part levels (P, F, G)
+[[level]]
+name = "ventral belly at LU hatch"
+node = ["FuselageRear"]
+window = [-4.60, -4.30]
+side = "low"
+z = -0.580
+tolerance_m = 0.04
+
+[[level]]
+name = "UTK-1 dorsal turret dome top"
+node = ["DorsalTurretBlister"]
+window = [-3.90, -3.50]
+side = "high"
+z = 1.505
+tolerance_m = 0.04
+
+[[level]]
+name = "UTK-1 static gun max height"
+node = ["DorsalGunStatic"]
+window = [-4.45, -3.50]
+side = "high"
+z = 1.490
+tolerance_m = 0.04
+
+[[level]]
+name = "fin crown height"
+node = ["ExteriorStatic", "Rudder"]
+window = [-8.60, -8.30]
+side = "high"
+z = 3.040
+tolerance_m = 0.04
+
+# Planform half-widths (F 600 DPI plan view & N factory specs)
+[[width]]
+name = "nose glazing half-width at y +4.00"
+node = ["NoseGlazing"]
+y = 4.00
+x = 0.595
+tolerance_m = 0.06
+
+[[width]]
+name = "fuselage half-width at cockpit"
+node = ["FuselageCenter"]
+y = 1.00
+x = 0.720
+tolerance_m = 0.06
+
+[[width]]
+name = "rear fuselage half-width at y -6.00"
+node = ["FuselageRear"]
+y = -6.00
+x = 0.655
+tolerance_m = 0.08
+
+[[width]]
+name = "wing half-span"
+node = ["ExteriorStatic"]
+y = 0.00
+x = 10.715
+tolerance_m = 0.05
+
+[[width]]
+name = "tailplane half-span"
+node = ["ExteriorStatic", "ElevatorR"]
+y = -8.40
+x = 3.380
+tolerance_m = 0.08
+
+# Out-of-outline parts: VISh-23 props, main & fixed tail gear, exhaust collectors, radio mast (P, F, N)
+[[part]]
+name = "VISh-23 propeller thrust centre"
+node = ["PropellerBladesL", "PropellerBladesR"]
+at_z = { middle = -0.300 }
+tolerance_m = 0.05
+
+[[part]]
+name = "main tyre 1000x350"
+node = ["GearWheelL_tyre", "GearWheelR_tyre"]
+at_y = { middle = 0.860 }
+at_z = { low = -2.300, high = -1.300 }
+tolerance_m = 0.04
+
+[[part]]
+name = "fixed tailwheel 400x150"
+node = ["GearWheelTail_tyre"]
+at_y = { middle = -8.880 }
+at_z = { low = -0.545, high = -0.145 }
+tolerance_m = 0.04
+
+[[part]]
+name = "M-88B exhaust collectors"
+node = ["ExhaustCollectors"]
+at_y = { front = 1.745, rear = 1.080 }
+tolerance_m = 0.04
+
+[[part]]
+name = "dorsal radio mast"
+node = ["ExteriorHardware"]
+y = [-1.00, -0.60]
+z = [1.40, 2.30]
+at_z = { high = 2.180 }
+tolerance_m = 0.06

@@ -1,6 +1,6 @@
 # Pe-2: two oleo legs per side with the wheel between them on one axle, straight aft into the engine nacelle; two long side doors per bay.
 # Layout and door shape from the photos of the aircraft in Warsaw (research S6).
-base = "2e711962e775b6168eb529e8251dd87a32f3b6f2a78bcf941491da5d0f2985ac"
+base = "17281898c9e7cd588ee45a8212fed7adb542a67a2f014b1f8d463dede320c197"
 base_size = 5477118
 remove = ["NacelleWheelWells"]
 

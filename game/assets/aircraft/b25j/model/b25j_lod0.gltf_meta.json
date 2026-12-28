@@ -10,17 +10,17 @@
     "max": [
       10.3,
       5.97,
-      2.77
+      2.79
     ],
     "size": [
       20.6,
       16.16,
-      5.065
+      5.085
     ]
   },
   "expected_span_m": 20.6,
   "expected_length_m": 16.13,
-  "triangles": 51947,
+  "triangles": 52053,
   "objects": 176,
   "meshes": 126,
   "materials": [
@@ -111,7 +111,6 @@
     "ExteriorChrome",
     "ExteriorCockpitDark",
     "ExteriorCowlFlap",
-    "ExteriorDark",
     "ExteriorEngineGrey",
     "ExteriorEngineIron",
     "ExteriorExhaust",
@@ -122,6 +121,7 @@
     "ExteriorGearBay_wheel_well_rib",
     "ExteriorGlassClear",
     "ExteriorGunMetal",
+    "ExteriorHardware",
     "ExteriorHideCap_bombardier",
     "ExteriorHideCap_nose",
     "ExteriorHideCap_tail",

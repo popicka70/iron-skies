@@ -1,0 +1,159 @@
+# Side outline of the North American B-25J-25-NC Mitchell in the frame of the model (y forward, z up, metres).
+# Checked by tools/check_side_profile.py.
+#
+# Sources (measured only; never sampled from *_lod0.glb):
+#   M   CC0 1.0 three-view line drawing by MLWatts (docs/art/reference/b25j/b25j-3view.png, 3200 x 2400 px):
+#       plan span 20.60 m (2353 px = 114.223 px/m), side length 16.13 m (x=1164..3015 = 1851 px = 114.755 px/m),
+#       vertical scale 108.621 px/m (441 px airframe = 4.06 m; 538 px fin-to-wheel = 4.95 m vs published 4.98 m).
+#   P   USAAF AN 01-60GE-1 Pilot's Flight Operating Instructions (Dec 1944, Public Domain), Fig. 1 dead-level
+#       starboard side photograph (1229 px = 16.13 m => 76.193 px/m; wheel-to-mid-fin = 4.99 m vs 4.98 m,
+#       main tyre 90 px = 1.18 m vs 47" = 1.19 m; confirms 16.13 m airframe nose-tip to tail-turret cap).
+#
+# Frame: origin at sim CoG (25% MAC, y = +5.96 m glazed nose tip to y = -10.17 m Bell M-7 cap = 16.13 m),
+# vertical airframe midpoint (y_px = 398.5) at z = +0.770 m (ground contact z = -2.295 m).
+# Note: Per Spec 0138 PR #143, the +0.25 m glazed bombardier nose extension preserves the locked flight-deck
+# canopy cutaway (Y in [2.06, 3.62] in AircraftVisual.CockpitView.cs) and b25j_cockpit.glb datum, so the
+# stepped windscreen front face is verified by cockpit_geometry.toml rather than an unshifted nose-tip [[edge]].
+
+tolerance_m = 0.04
+
+# Upper outline: glazed bombardier nose, stepped flight deck, Bendix dorsal turret, straight spine,
+# twin oval endplate fins, and upper tail-gunner hood (skips prop blades, astrodome, DF loop, aerials). [y, z]
+top = [
+  [ +5.30, +0.811], [ +4.70, +0.996], [ +4.10, +1.069], [ +3.10, +1.465],
+  [ +2.60, +1.465], [ +1.05, +1.889], [ -2.20, +1.410], [ -3.80, +1.336],
+  [ -5.50, +1.226], [ -7.00, +1.106], [ -7.80, +1.042], [ -8.45, +2.745],
+  [ -8.85, +2.800], [ -9.25, +2.708], [ -9.85, +1.060],
+]
+
+# Lower outline: glazed chin, flat bomb-bay keel, and upswept aft belly (skips ventral loop & tail skid). [y, z]
+bottom = [
+  [ +5.20, -0.643], [ +4.40, -0.726], [ +3.20, -0.800], [ +1.20, -0.846],
+  [ +0.00, -0.846], [ -1.20, -0.846], [ -2.50, -0.818], [ -4.00, -0.726],
+  [ -5.50, -0.588], [ -7.00, -0.376], [ -8.10, -0.192], [ -9.35, +0.066],
+]
+
+# Steep edges: glazed nose tip, twin fin LE, twin rudder TE, and Bell M-7 tail cap (M, P).
+[[edge]]
+name = "nose glazing tip"
+node = ["ExtBombardierNose_optical_glass", "ExteriorStatic"]
+edge = "front"
+z = 0.00
+y = 5.960
+
+[[edge]]
+name = "tail turret rear cap"
+node = ["ExtTailCap_optical_glass", "ExtTailCap_frame_ext", "ExteriorStatic"]
+edge = "rear"
+z = 0.70
+y = -10.170
+
+[[edge]]
+name = "fin leading edge, lower"
+node = ["ExteriorStatic"]
+edge = "front"
+z = 1.35
+y = -7.974
+aft_of = -7.50
+
+[[edge]]
+name = "fin leading edge, mid"
+node = ["ExteriorStatic"]
+edge = "front"
+z = 1.80
+y = -8.087
+aft_of = -7.50
+
+[[edge]]
+name = "fin leading edge, upper"
+node = ["ExteriorStatic"]
+edge = "front"
+z = 2.25
+y = -8.201
+aft_of = -7.50
+
+[[edge]]
+name = "rudder trailing edge, lower"
+node = ["RudderL", "RudderR"]
+edge = "rear"
+z = 1.35
+y = -9.691
+
+[[edge]]
+name = "rudder trailing edge, mid"
+node = ["RudderL", "RudderR"]
+edge = "rear"
+z = 1.80
+y = -9.691
+
+[[edge]]
+name = "rudder trailing edge, upper"
+node = ["RudderL", "RudderR"]
+edge = "rear"
+z = 2.25
+y = -9.691
+
+# Single-part levels: horizontal tailplane elevator middle and twin rudder vertical bounds (M, P).
+[[level]]
+name = "tailplane elevator middle"
+node = ["ElevatorL", "ElevatorR"]
+window = [-9.90, -8.50]
+side = "middle"
+z = 0.802
+
+[[level]]
+name = "twin rudder top"
+node = ["RudderL", "RudderR"]
+window = [-9.85, -9.45]
+side = "high"
+z = 2.607
+
+[[level]]
+name = "twin rudder bottom"
+node = ["RudderL", "RudderR"]
+window = [-9.85, -9.45]
+side = "low"
+z = 0.342
+
+# Half-widths from CC0 plan view (20.60 m wingspan at tip, 6.80 m tailplane, fuselage). [M]
+[[width]]
+name = "wingspan half-width"
+node = ["ExteriorStatic"]
+y = -0.55
+x = 10.300
+
+[[width]]
+name = "tailplane half-span"
+node = ["ExteriorStatic"]
+y = -8.70
+x = 3.400
+
+[[width]]
+name = "fuselage half-width, forward"
+node = ["ExteriorStatic"]
+y = 2.80
+x = 0.740
+
+[[width]]
+name = "fuselage half-width, rear"
+node = ["ExteriorStatic"]
+y = -5.80
+x = 0.655
+
+# Standing parts: 47" main wheels, 30" nose wheel, 12'-7" propellers (M, P).
+[[part]]
+name = "main wheels"
+node = ["GearWheelL_tyre", "GearWheelR_tyre"]
+at_y = { middle = -0.85 }
+at_z = { low = -2.295, high = -1.105 }
+
+[[part]]
+name = "nose wheel"
+node = ["GearWheelTail_tyre"]
+at_y = { middle = 3.95 }
+at_z = { low = -2.295, high = -1.535 }
+
+[[part]]
+name = "propellers"
+node = ["PropellerBladesL", "PropellerBladesR"]
+at_y = { middle = 1.99 }

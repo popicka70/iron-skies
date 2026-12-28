@@ -1,0 +1,190 @@
+# Side outline of the Douglas C-47A Skytrain in the frame of the model (y forward, z up, metres).
+# Checked by tools/check_side_profile.py.
+#
+# Sources (strictly public domain, registered in docs/art/reference/c47/; never mesh-sampled):
+#   N   NASA Dryden Flight Research Center, "Douglas C-47/R4D Skytrain 3-view line drawings",
+#       NASA Photo ID EG-0016-01 (Feb 1998; PD-USGov-NASA, 17 U.S.C. Sec. 105; docs/art/reference/c47/c47-nasa-EG-0016-01.png,
+#       2919 x 1939 px): side view de-rotated +9.5604 deg CCW by least-squares fit through the 6 unoccluded cabin
+#       window centres (max residual 0.62 px), overall length 1212 px = 19.43 m -> 62.378 px/m isotropic; plan view
+#       length 1237 px = 19.43 m (63.664 px/m), span 1834 px = 29.11 m (63.002 px/m).
+#   F   US Department of the Army / Navy FM 30-30 (OPNAV 32P-1200 / AFM 50-40), 1954, p. 197 card
+#       "DOUGLAS C-47 SKYTRAIN" (PD, 17 U.S.C. Sec. 105; docs/art/reference/c47/c47-fm30-30-1954-p197.png):
+#       cross-check for tail silhouette, nacelle fairings, and plan outline.
+#   T   USAAF T.O. 01-40NC-1 / Army-Navy Index Vol. 2 (PD): span 29.11 m (95 ft 6 in), length 19.43 m (63 ft 9 in),
+#       17.00-16 main tyres (1.14 x 0.43 m, track 5.70 m), 9.00-6 tail tyre (0.56 x 0.23 m), R-1830 prop dia 3.505 m.
+#
+# Frame: origin at sim CoG (nose cone tip at Y = +7.00 m, Z = 0.00 m; tail cone tip at Y = -12.43 m;
+# fuselage datum Z = 0.00 m aligned to the leveled nose tip and cabin window baseline, fin crown Z = +3.91 m).
+# The C-47A navigator astrodome at s = 4.10 m (Y = +2.90 m) and dorsal aerial mast at s = 3.0 m (Y = +4.0 m)
+# are skipped in `top` because EG-0016-01 omits the wartime astrodome; retracted/extended wheel zones are checked
+# separately in `[[part]]`.
+
+tolerance_m = 0.04
+
+# Upper outline: nose cone, stepped V-windscreen, cabin roof (skipping roof mast y=+3.7..+4.3 & astrodome y=+2.5..+3.4),
+# gentle dorsal fin fillet, swept fin LE, and broad slightly-aft-sloping Douglas fin/rudder crown. [y, z]
+top = [
+  # Nose cone & stepped cockpit windshield (N)
+  [  6.60,  0.497], [  6.20,  0.657], [  5.75,  0.914], [  5.40,  1.266, 0.06],
+  [  5.00,  1.459], [  4.50,  1.539],
+  # Straight slightly-tapering cabin roof (N)
+  [  2.00,  1.571], [  0.50,  1.555], [ -1.00,  1.523], [ -2.50,  1.491],
+  [ -4.00,  1.443], [ -5.50,  1.395],
+  # Dorsal fin strake, swept vertical fin LE, and C-47 fin/rudder crown (N)
+  [ -7.00,  1.475], [ -8.20,  1.523], [ -9.00,  2.212, 0.06], [ -9.50,  2.998, 0.06],
+  [-10.00,  3.671, 0.06], [-10.50,  3.912], [-11.00,  3.880], [-11.50,  3.831],
+  [-12.00,  3.703, 0.05],
+]
+
+# Lower outline: nose chin, R-1830 engine cowl/nacelle undersides (y = +3.50, +2.50), wing-centre belly,
+# smoothly upswept aft fuselage keel (skipping fixed tailwheel y = -10.5..-9.4), and tail cone. [y, z]
+bottom = [
+  # Nose underside (N)
+  [  6.60, -0.497], [  6.00, -0.721], [  5.20, -0.930], [  4.40, -1.074],
+  # R-1830 nacelle undersides ahead of main wheel well (N; skips retracted wheel bulge y = +1.0..+2.8)
+  [  3.50, -1.876, 0.06], [  3.10, -1.876, 0.06],
+  # Wing centre-section & upswept aft fuselage keel (N)
+  [  0.00, -1.347], [ -1.50, -1.347], [ -3.00, -1.283], [ -4.50, -1.170],
+  [ -6.00, -1.010], [ -7.50, -0.802], [ -8.80, -0.577],
+  # Aft tail cone behind fixed tailwheel (N)
+  [-11.00, -0.144], [-11.80,  0.048], [-12.20,  0.160],
+]
+
+# Steep edges: swept vertical fin leading edge and nearly-vertical Douglas rudder trailing edge (N).
+[[edge]]
+name = "fin leading edge, lower"
+node = ["ExteriorSkin"]
+edge = "front"
+z = 1.90
+y = -8.807
+aft_of = -7.50
+
+[[edge]]
+name = "fin leading edge, mid"
+node = ["ExteriorSkin"]
+edge = "front"
+z = 2.40
+y = -9.128
+aft_of = -7.50
+
+[[edge]]
+name = "fin leading edge, upper"
+node = ["ExteriorSkin"]
+edge = "front"
+z = 2.90
+y = -9.448
+aft_of = -7.50
+
+[[edge]]
+name = "fin leading edge, high"
+node = ["ExteriorSkin"]
+edge = "front"
+z = 3.40
+y = -9.753
+aft_of = -7.50
+
+[[edge]]
+name = "rudder trailing edge, lower"
+node = ["RudderSurface"]
+edge = "rear"
+z = 1.90
+y = -12.222
+
+[[edge]]
+name = "rudder trailing edge, mid"
+node = ["RudderSurface"]
+edge = "rear"
+z = 2.40
+y = -12.157
+
+[[edge]]
+name = "rudder trailing edge, upper"
+node = ["RudderSurface"]
+edge = "rear"
+z = 2.90
+y = -12.109
+
+[[edge]]
+name = "rudder trailing edge, high"
+node = ["RudderSurface"]
+edge = "rear"
+z = 3.40
+y = -12.045
+
+# Horizontal tailplane elevation (N side view).
+[[level]]
+name = "tailplane elevator middle"
+node = ["ElevatorSurfaceL", "ElevatorSurfaceR"]
+window = [-12.20, -10.80]
+side = "middle"
+z = 0.720
+tolerance_m = 0.06
+
+# Plan-view half-widths (N plan view at 63.002 px/m on 29.11 m span).
+[[width]]
+name = "wingspan half-width (29.11 m factory)"
+node = ["ExteriorSkin", "AileronSurfaceL", "AileronSurfaceR"]
+y = -1.10
+x = 14.555
+
+[[width]]
+name = "tailplane half-span"
+node = ["ExteriorSkin", "ElevatorSurfaceL", "ElevatorSurfaceR"]
+y = -11.45
+x = 4.270
+tolerance_m = 0.05
+
+[[width]]
+name = "fuselage half-width at y +5.00"
+node = ["ExteriorSkin"]
+y = 5.00
+x = 1.016
+tolerance_m = 0.05
+
+[[width]]
+name = "fuselage half-width at y -3.50 (98 in factory cabin width)"
+node = ["ExteriorSkin"]
+y = -3.50
+x = 1.245
+tolerance_m = 0.05
+
+[[width]]
+name = "fuselage half-width at y -6.00"
+node = ["ExteriorSkin"]
+y = -6.00
+x = 1.175
+tolerance_m = 0.05
+
+[[width]]
+name = "fuselage half-width at y -8.50"
+node = ["ExteriorSkin"]
+y = -8.50
+x = 0.929
+tolerance_m = 0.05
+
+# Standing parts: main wheels, fixed tailwheel, and R-1830 propeller hubs (N & T).
+[[part]]
+name = "main landing gear tyres (1.14 x 0.43 m)"
+node = ["GearWheelL_tyre", "GearWheelR_tyre"]
+at_y = { middle = 1.160 }
+at_z = { middle = -2.590 }
+tolerance_m = 0.07
+
+[[part]]
+name = "fixed tailwheel tyre (0.56 x 0.23 m)"
+node = ["GearWheelTail_tyre"]
+at_y = { middle = -10.050 }
+at_z = { middle = -0.920 }
+tolerance_m = 0.07
+
+[[part]]
+name = "R-1830 propeller blades plane"
+node = ["PropellerBladesL", "PropellerBladesR"]
+at_y = { middle = 4.140 }
+tolerance_m = 0.06
+
+[[part]]
+name = "R-1830 propeller hub axis height"
+node = ["PropellerHubL", "PropellerHubR"]
+at_z = { middle = -1.050 }
+tolerance_m = 0.06
