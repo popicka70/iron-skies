@@ -71,20 +71,20 @@ COL_DIRT = np.array([86, 78, 62], dtype=np.float32) / 255.0               # Wing
 # Exact C-47A geometry references matching tools/blender/build_c47.py
 SPINNER_TIP_Y = 7.00
 NACELLE_X = 2.82
-NACELLE_FRONT_S = 4.08
-NACELLE_FRONT_Y = SPINNER_TIP_Y - NACELLE_FRONT_S  # +2.92 m
-NACELLE_Z = -0.90
+NACELLE_FRONT_S = 3.00
+NACELLE_FRONT_Y = SPINNER_TIP_Y - NACELLE_FRONT_S  # +4.00 m
+NACELLE_Z = -1.04
 
 _WING_X = np.array(
     [0.0, 3.8, 4.5, 5.5, 6.5, 7.5, 8.5, 9.5, 10.5, 11.5, 12.5, 13.5, 14.0, 14.3, 14.55],
     dtype=np.float32,
 )
 _WING_LE_Y = np.array(
-    [1.17, 1.17, 1.01, 0.77, 0.532, 0.30, 0.06, -0.18, -0.42, -0.657, -0.895, -1.132, -1.272, -1.458, -1.757],
+    [2.135, 2.135, 1.963, 1.710, 1.457, 1.200, 0.945, 0.690, 0.437, 0.180, -0.075, -0.330, -0.478, -0.677, -1.000],
     dtype=np.float32,
 )
 _WING_TE_Y = np.array(
-    [-2.83, -2.83, -2.82, -2.81, -2.81, -2.80, -2.79, -2.78, -2.77, -2.75, -2.74, -2.73, -2.675, -2.485, -2.048],
+    [-2.150, -2.150, -2.140, -2.130, -2.120, -2.110, -2.100, -2.090, -2.070, -2.060, -2.050, -2.035, -1.907, -1.685, -1.305],
     dtype=np.float32,
 )
 
@@ -736,12 +736,12 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
 
     # --- B. Wing USAAF Star-and-Bar (Port Upper & Starboard Lower, clear of wing stripes!) ---
     in_wing_up_l = is_wing_all & (Nz > 0.35) & (X < -9.2) & (X > -13.6)
-    sb_blue_wu, sb_white_wu = star_and_bar_masks(X, Y, -11.55, -2.16, 0.72, star_up_sign=1.0)
+    sb_blue_wu, sb_white_wu = star_and_bar_masks(X, Y, -11.55, -1.05, 0.72, star_up_sign=1.0)
     sb_blue_wu = np.where(in_wing_up_l, sb_blue_wu, 0.0)
     sb_white_wu = np.where(in_wing_up_l, sb_white_wu, 0.0)
 
     in_wing_lo_r = is_wing_all & (Nz < -0.35) & (X > 9.2) & (X < 13.6)
-    sb_blue_wl, sb_white_wl = star_and_bar_masks(X, Y, 11.55, -2.16, 0.72, star_up_sign=1.0)
+    sb_blue_wl, sb_white_wl = star_and_bar_masks(X, Y, 11.55, -1.05, 0.72, star_up_sign=1.0)
     sb_blue_wl = np.where(in_wing_lo_r, sb_blue_wl, 0.0)
     sb_white_wl = np.where(in_wing_lo_r, sb_white_wl, 0.0)
 
@@ -838,13 +838,13 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
     ns_text = "NO STEP"
     ns_u_r = (3.8, 5.8)
     ns_u_l = (-5.8, -3.8)
-    ns_v = (-2.6, -1.6)
+    ns_v = (-1.95, -0.95)
     ns_img_r = rasterize_usaaf_string(
-        ns_text, [4.35 + i * 0.115 for i in range(len(ns_text))], -2.08,
+        ns_text, [4.35 + i * 0.115 for i in range(len(ns_text))], -1.40,
         0.135, 0.084, 0.020, ns_u_r, ns_v, ppm=240, mirror_u=False,
     )
     ns_img_l = rasterize_usaaf_string(
-        ns_text, [-5.04 + i * 0.115 for i in range(len(ns_text))], -2.08,
+        ns_text, [-5.04 + i * 0.115 for i in range(len(ns_text))], -1.40,
         0.135, 0.084, 0.020, ns_u_l, ns_v, ppm=240, mirror_u=False,
     )
     ns_red_r = np.where(is_wing_all & (Nz > 0.45) & (X > 3.9) & (X < 5.7), sample_2d(ns_img_r, X, Y, ns_u_r, ns_v), 0.0)
