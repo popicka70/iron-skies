@@ -192,8 +192,14 @@ public sealed class CoalitionPlaneset
                 if (targetIdx < 0) return false;
             }
 
+            bool modeChanged = _playMode != OnlinePlayMode.Coop || _coopPlayerCoalitionIndex != targetIdx;
             _playMode = OnlinePlayMode.Coop;
             _coopPlayerCoalitionIndex = targetIdx;
+
+            if (modeChanged)
+            {
+                _identityCooldowns.Clear();
+            }
 
             if (_peers.Count > 0)
             {
@@ -219,8 +225,16 @@ public sealed class CoalitionPlaneset
             return true;
         }
 
+        bool leavingCoop = _playMode != OnlinePlayMode.Competitive || _coopPlayerCoalitionIndex != -1;
         _playMode = OnlinePlayMode.Competitive;
         _coopPlayerCoalitionIndex = -1;
+        if (leavingCoop)
+        {
+            // Players who were restricted to a single Co-op coalition must be able to split
+            // immediately across both sides once Competitive (PvP) mode is unlocked.
+            _identityCooldowns.Clear();
+        }
+
         return true;
     }
 
