@@ -1440,22 +1440,26 @@ def build_chin_radiator_and_sabre_details(
     af_parts.append(exit_flap)
 
     # 2. 12x Napier Sabre Recessed Side Exhaust Stubs (`Line18`, `Line32`)
+    # Spec 0140 (JN802 & CH 14095): raise donor stubs +4.5 cm so the row straddles the z = 0.00 thrust line
+    # cleanly inside the recessed cowling trough (z = -0.078..+0.099, mid +0.010 vs JN802 +0.005).
+    exhaust_dz = 0.045
     for key in ("Line18", "Line32"):
         for idx, ex_sh in enumerate(shapes[key]):
+            ex_verts = [Vector((v.x, v.y, v.z + exhaust_dz)) for v in ex_sh["verts"]]
             ex_obj = build_mesh_obj(
-                f"ExhaustBank_{key}_{idx}", ex_sh["verts"], ex_sh["faces"], exterior, mats["hot_steel"],
+                f"ExhaustBank_{key}_{idx}", ex_verts, ex_sh["faces"], exterior, mats["hot_steel"],
                 split_angle_deg=44.0,
             )
             hw_parts.append(ex_obj)
             # Determine side and stub Y stations to add darkened hollow exhaust bores + backing trough
-            xs = [v.x for v in ex_sh["verts"]]
+            xs = [v.x for v in ex_verts]
             side = 1.0 if sum(xs) > 0 else -1.0
-            hw_parts.append(box(f"ExhaustTrough_{key}", (side * 0.495, 2.99, -0.035), (0.035, 1.15, 0.11), exterior, mats["exhaust_bore"]))
+            hw_parts.append(box(f"ExhaustTrough_{key}", (side * 0.495, 2.99, -0.035 + exhaust_dz), (0.035, 1.15, 0.11), exterior, mats["exhaust_bore"]))
             for s_idx in range(6):
                 sy = 3.43 - s_idx * 0.195
                 hw_parts.append(cylinder(
                     f"ExhaustBore_{key}_{s_idx}",
-                    (side * 0.615, sy - 0.04, -0.055),
+                    (side * 0.615, sy - 0.04, -0.055 + exhaust_dz),
                     0.022, 0.024, exterior, mats["exhaust_bore"],
                     axis=(side * 0.4, -0.85, -0.25), vertices=10,
                 ))
@@ -2123,20 +2127,27 @@ def main() -> None:
         repivot_and_parent(ail_joined, piv, ail_empty)
 
     # --- Tailplanes & Elevators (`Cylinder132`, `Cylinder151`) ---
+    # Spec 0140 (JN802, CH 14095 & CC0 Tempest 3-view): raise donor tailplane & elevators +8.0 cm
+    # (elevator hinge z = +0.155 -> +0.235 vs measured +0.240; root stays embedded in FuselageRear & Fin).
+    tailplane_dz = 0.080
     tp_l = build_mesh_obj(
-        "TailplaneL", shapes["Cylinder132"][0]["verts"], shapes["Cylinder132"][0]["faces"],
+        "TailplaneL",
+        [Vector((v.x, v.y, v.z + tailplane_dz)) for v in shapes["Cylinder132"][0]["verts"]],
+        shapes["Cylinder132"][0]["faces"],
         exterior, mats["airframe"], subsurf_levels=1, crease_angle_deg=34.0, decimate_ratio=0.48, split_angle_deg=180.0,
     )
     tp_r = build_mesh_obj(
-        "TailplaneR", shapes["Cylinder151"][0]["verts"], shapes["Cylinder151"][0]["faces"],
+        "TailplaneR",
+        [Vector((v.x, v.y, v.z + tailplane_dz)) for v in shapes["Cylinder151"][0]["verts"]],
+        shapes["Cylinder151"][0]["faces"],
         exterior, mats["airframe"], subsurf_levels=1, crease_angle_deg=34.0, decimate_ratio=0.48, split_angle_deg=180.0,
     )
     elev_l = _bisect_split(
-        tp_l, Vector((-1.0, -4.44, 0.16)), Vector((-0.08, 1.0, 0.0)).normalized(),
+        tp_l, Vector((-1.0, -4.44, 0.16 + tailplane_dz)), Vector((-0.08, 1.0, 0.0)).normalized(),
         -2.15, -0.10, "ElevatorSurfL", exterior, mats["airframe"],
     )
     elev_r = _bisect_split(
-        tp_r, Vector((1.0, -4.44, 0.16)), Vector((0.08, 1.0, 0.0)).normalized(),
+        tp_r, Vector((1.0, -4.44, 0.16 + tailplane_dz)), Vector((0.08, 1.0, 0.0)).normalized(),
         0.10, 2.15, "ElevatorSurfR", exterior, mats["airframe"],
     )
     for tp in (tp_l, tp_r):
@@ -2152,7 +2163,7 @@ def main() -> None:
         set_part_tag(el_obj, 2)
         te_pts = [v.co for v in el_obj.data.vertices if 0.50 <= abs(v.co.x) <= 0.86]
         te_y = min((p.y for p in te_pts), default=-4.89) + 0.025
-        te_z = sum(p.z for p in te_pts if p.y <= te_y + 0.01) / max(1, sum(1 for p in te_pts if p.y <= te_y + 0.01)) if te_pts else 0.14
+        te_z = sum(p.z for p in te_pts if p.y <= te_y + 0.01) / max(1, sum(1 for p in te_pts if p.y <= te_y + 0.01)) if te_pts else 0.14 + tailplane_dz
         etrim = box(f"ElevatorTrim_{sfx}", (side * 0.68, te_y, te_z), (0.34, 0.055, 0.007), exterior, mats["airframe"])
         set_part_tag(etrim, 2)
         el_joined = join_meshes(f"ElevatorMesh_{sfx}", [el_obj, etrim], exterior)

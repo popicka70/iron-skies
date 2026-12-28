@@ -684,9 +684,9 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
     metallic = np.where(is_spinner, 0.05, 0.03).astype(np.float32)
 
     # --- A. 12-stub Napier Sabre exhaust soot & flame plumes ---
-    # 6 stubs per side at |X| ~ 0.50, Y in [2.43, 3.55], Z ~ -0.04; trails aft along cowling flanks
+    # 6 stubs per side at |X| ~ 0.50, Y in [2.43, 3.55], Z ~ +0.01; trails aft along cowling flanks
     ex_aft = np.clip(3.55 - Y, 0.0, 3.8)
-    ex_z_center = -0.05 - 0.04 * ex_aft
+    ex_z_center = 0.00 - 0.04 * ex_aft
     ex_half_z = 0.08 + 0.075 * ex_aft
     ex_dist = np.abs(Z - ex_z_center) / ex_half_z
     ex_reach = smoothstep(0.0, 0.22, 3.55 - Y) * (1.0 - smoothstep(1.80, 3.85, 3.55 - Y))

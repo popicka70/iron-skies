@@ -1,0 +1,178 @@
+# Side outline of the Hawker Hurricane Mk IIb in the frame of the model (y forward, z up, metres).
+# Checked by tools/check_side_profile.py.
+#
+# Sources (strictly public domain / CC0; measure-only, never committed to the repository)
+#   P   In-flight pure starboard side photo of Hurricane Mk IIb BE485 (15_Hawker_Hurricane_(15216077034).jpg, PD),
+#       leveled -5.0 deg to the propeller thrust line, scaled by overall Mk IIb length 9.81 m (6.753 mm/px native;
+#       vertical propeller disc check 3.24 m vs real 3.28 m = 0.988).
+#   D   Hawker_Hurricane_3-view.svg (CC0, MLWatts; Mk I 3-view, 3.2507 mm/px from 12.19 m span; side length 9.61 m,
+#       matching Mk IIb aft of the firewall while the Mk IIb nose extends ~0.23 m further forward ahead of the wing).
+#   F   US War Department FM 30-30 Sheet 191 (Hurricane, PD recognition 3-view).
+#   G   art/aircraft/hurricane-mk2b/gear_reference.toml (7.50-10 main tyre 0.62 m, 0.26 m tail wheel, 5.9 m wheelbase).
+#
+# Frame: Blender +Y nose, +Z up, metres; rudder trailing-edge tip at y = -6.062, nose ring at y = +3.271, spinner
+# tip at y = +3.858 (overall length 9.920 m from span-scaled 12.188 m donor airframe), thrust line z = +0.206.
+# D maps aft of the firewall by:
+#   y = -6.062 + s_from_tail,  z = +0.206 + h_above_thrust.
+#
+# Variant and donor notes:
+#   - Forward Merlin XX cowling (`FuselageFront`, y = +1.00..+3.20) is measured from Mk IIb photo P (BE485) so the
+#     longer Mk IIb engine bay is represented rather than D's shorter Mk I nose.
+#   - The CC BY 4.0 nicefilms.ua donor cockpit opening places the framed doghouse canopy ~0.22 m further forward
+#     (y = -0.42..+0.75) and slightly narrower (half-width 0.273 m vs D ~0.30 m) than BE485, and places the dorsal
+#     aerial mast inside ExteriorStatic at y = -1.64; canopy frame/glass coupling is locked to hurricane-mk2b_cockpit.glb
+#     and tools/measure_windscreen_geometry.py, and `top` omits the mast spike at y = -1.64.
+#   - Exhaust manifold height (`ExteriorHardware`, mid z = +0.380) matches BE485 (+0.370) within 1.7 cm; longitudinal
+#     donor stub placement (y = +1.98..+3.00 vs BE485 +1.48..+2.75) is a known donor fairing offset.
+
+tolerance_m = 0.03
+
+# Upper outline: Merlin XX upper cowling (P), canopy crown (P), rear spine (P & D), fin/rudder crest (P & D). [y, z]
+top = [
+  [3.20, 0.500], [3.00, 0.550], [2.75, 0.600], [2.50, 0.640], [2.25, 0.680],
+  [2.00, 0.715], [1.75, 0.740], [1.50, 0.770], [1.25, 0.795], [1.00, 0.810],
+  # Doghouse canopy roof (P)
+  [0.25, 1.115], [0.00, 1.115], [-0.25, 1.115],
+  # Rear fuselage dorsal spine (P & D; skips aerial mast spike in ExteriorStatic at y = -1.64)
+  [-0.80, 1.060], [-1.20, 1.005], [-2.00, 0.840], [-2.50, 0.745], [-3.00, 0.655], [-3.50, 0.568], [-4.00, 0.495],
+  # Fin leading-edge shoulder, rounded crest and upper rudder (P & D)
+  [-4.60, 1.230], [-5.00, 1.565], [-5.25, 1.630], [-5.50, 1.580], [-5.75, 1.425],
+]
+
+# Lower outline: taut Merlin XX lower cowling (P), carburettor scoop (P), ventral radiator bath (P & D),
+# rear belly (P & D), lower rudder curve (P & D). [y, z]
+bottom = [
+  # Lower Merlin XX nose cowling sweeping cleanly up to the spinner backplate (P: BE485)
+  [3.15, -0.105], [3.00, -0.155], [2.75, -0.265], [2.50, -0.370], [2.25, -0.450], [2.00, -0.510], [1.75, -0.555],
+  # Chin carburettor intake scoop (P)
+  [1.50, -0.710],
+  # Ventral radiator bath (P & D)
+  [0.40, -0.895], [0.00, -0.940], [-0.40, -0.925],
+  # Rear fuselage lower longeron line (P & D)
+  [-1.20, -0.565], [-1.60, -0.535], [-2.00, -0.505], [-2.50, -0.480],
+  [-3.00, -0.490], [-3.50, -0.495], [-4.00, -0.505], [-4.40, -0.515],
+  # Lower rudder curve aft of tailwheel (P & D)
+  [-5.00, -0.425], [-5.40, -0.335], [-5.70, -0.265],
+]
+
+# Steep edges: fin leading edge and rounded rudder trailing edge (P & D).
+[[edge]]
+name = "fin leading edge, low"
+node = ["Fin", "ExteriorStatic"]
+edge = "front"
+z = 0.80
+y = -4.310
+aft_of = -3.5
+
+[[edge]]
+name = "fin leading edge, mid"
+node = ["Fin", "ExteriorStatic"]
+edge = "front"
+z = 1.10
+y = -4.510
+aft_of = -3.5
+
+[[edge]]
+name = "fin leading edge, high"
+node = ["Fin", "ExteriorStatic"]
+edge = "front"
+z = 1.35
+y = -4.715
+aft_of = -3.5
+
+[[edge]]
+name = "rudder trailing edge, low"
+node = ["Rudder"]
+edge = "rear"
+z = 0.20
+y = -5.995
+
+[[edge]]
+name = "rudder trailing edge, mid"
+node = ["Rudder"]
+edge = "rear"
+z = 0.80
+y = -6.040
+
+[[edge]]
+name = "rudder trailing edge, high"
+node = ["Rudder"]
+edge = "rear"
+z = 1.20
+y = -5.885
+
+[[edge]]
+name = "rudder trailing edge, upper"
+node = ["Rudder"]
+edge = "rear"
+z = 1.45
+y = -5.710
+
+# Levels: tailplane/elevator hinge line and canopy sill rails (P & D).
+[[level]]
+name = "elevator hinge line"
+node = ["ElevatorL", "ElevatorR"]
+side = "middle"
+window = [-5.25, -5.15]
+z = 0.415
+
+[[level]]
+name = "hood frame, lower edge"
+node = ["CanopyHoodFrame"]
+side = "low"
+window = [-0.30, 0.40]
+z = 0.755
+tolerance_m = 0.02
+
+[[level]]
+name = "hood glass, lower edge"
+node = ["CanopyHoodGlass"]
+side = "low"
+window = [-0.30, 0.40]
+z = 0.785
+tolerance_m = 0.02
+
+# Half-widths from top view of D (3.2507 mm/px from 12.19 m span).
+[[width]]
+name = "rear fuselage, half width at y -2.00"
+node = ["FuselageRear"]
+y = -2.00
+x = 0.475
+tolerance_m = 0.03
+
+[[width]]
+name = "rear fuselage, half width at y -3.00"
+node = ["FuselageRear"]
+y = -3.00
+x = 0.413
+tolerance_m = 0.03
+
+[[width]]
+name = "rear fuselage, half width at y -4.00"
+node = ["FuselageRear"]
+y = -4.00
+x = 0.293
+tolerance_m = 0.03
+
+# Standing parts: main wheels, fixed tail wheel, and Merlin exhaust bank (P, D & G).
+[[part]]
+name = "main wheel"
+node = ["GearWheelL_tyre", "GearWheelR_tyre"]
+at_y = { middle = 1.240 }
+at_z = { middle = -1.496 }
+tolerance_m = 0.03
+
+[[part]]
+name = "tail wheel"
+node = ["GearWheelTail_tyre"]
+at_y = { middle = -4.665 }
+at_z = { middle = -0.615 }
+tolerance_m = 0.03
+
+[[part]]
+name = "Merlin exhaust bank"
+node = ["ExteriorHardware"]
+y = [1.40, 3.10]
+z = [0.15, 0.60]
+at_z = { middle = 0.375 }
+tolerance_m = 0.025
