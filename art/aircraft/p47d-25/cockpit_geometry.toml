@@ -2,7 +2,7 @@ aircraft = "p47d-25"
 
 [exterior]
 canopy_objects = ["Canopy", "CanopyHoodGlass"]
-hull_objects = ["FuselageFront", "FuselageCenter", "FuselageRear", "Canopy", "CanopyHoodGlass", "CanopyHoodFrame", "WindscreenFrame"]
+hull_objects = ["FuselageFront", "FuselageCenter", "FuselageRear", "ExteriorGearBay_wheel_well", "Canopy", "CanopyHoodGlass", "CanopyHoodFrame", "WindscreenFrame"]
 
 [glazing]
 objects = ["HoodPane", "QuarterPanes", "ArmourPane"]
@@ -19,12 +19,12 @@ whitelist = { "ReflectorPane*" = "reflector glass is carried by the K-14A posts"
 
 [skin]
 intrusion_objects = ["ExteriorStatic"]
-intrusion_box = { min_m = [-0.38, -0.73, -0.08], max_m = [0.38, 1.00, 0.84] }
+intrusion_box = { min_m = [-0.38, -1.46, -0.18], max_m = [0.38, 0.855, 0.56] }
 penetration_exceptions = { "CabinShadow*" = "non-visible shadow proxy" }
 
 [pilot]
-eye_m = [0.0, -0.06, 0.455]
-windscreen_bow_z_m = 0.525
+eye_m = [0.0, -0.140, 0.305]
+windscreen_bow_z_m = 0.415
 reflector_objects = ["ReflectorPane"]
 frame_materials = ["*Frame*"]
 panel_materials = ["*Crackle*", "*Blind*"]
@@ -40,3 +40,69 @@ require_extended_heads = true
 [bar_ends]
 gate = true
 bars = ["Inner flange*", "Canopy rail inner face*", "Windscreen armour rebate*"]
+
+# Measured cockpit stations of the real Republic P-47D-25-RE Thunderbolt (bubble-top) in the frame of the
+# model (x right, y forward, z up, metres; thrust line z = -0.720 m; spec 0139).
+# Sources (measured only; reference-photos/ is never committed):
+#   F37   USAAF AN 01-65BC-1A, Pilot's Flight Operating Instructions for Army Models P-47 Series
+#         (public domain), Fig. 37 Instrument Panel Through P-47D-28 (1055x1397, calibrated at
+#         1180 px/m from 81 mm AN 3-1/8" and 59 mm AN 2-1/4" outer bezels, panel width 842 px = 0.714 m,
+#         centerline u0 = 549 px, top ear v_top = 264 px -> z = +0.145 m in P-47D-25 datum).
+#   F39   USAAF AN 01-65BC-1A Fig. 39 (Cockpit, Right Side) & Fig. 40 (Cockpit, Left Side) for
+#         console, throttle quadrant, flap/gear levers, trim unit, floor fuel valve, A-12 oxygen
+#         regulator, electrical switch/breaker box, and SCR-522 radio stations.
+#   NM    NMUSAF P-47D bubble-top cockpit photograph (public domain USAF, nm_p47d_cockpit.jpg)
+#         confirming the Fig. 37 panel layout, port throttle -> gear -> flap -> trim sequence, and
+#         K-14 / gunsight sightline under the 55-deg raked flat armoured windscreen.
+#   N     USAAF AN 01-65BC-2 (20 Mar 1945, public domain) & USAF 44-90021 side photo confirming
+#         the sleek low bubble crown (+0.502 m), 55-deg windscreen bow (+0.435 m at y = +0.358 m),
+#         and pilot eye datum (+0.305 m = +1.025 m above thrust line, 195 mm clear headroom).
+[layout]
+item = [
+  { name = "pilot's eye", eye = true, y_mid = [-0.140, 0.050], z_mid = [0.305, 0.030], source = "N, NM" },
+  # Top tier flanking central diving-speed placard beneath K-14A gyro sight (F37, NM)
+  { name = "Direction dial", objects = ["Direction dial"], x_mid = [-0.148, 0.015], y_mid = [0.427, 0.025], z_mid = [0.077, 0.015], source = "F37 #5, NM" },
+  { name = "Horizon dial", objects = ["Horizon dial"], x_mid = [0.142, 0.015], y_mid = [0.425, 0.025], z_mid = [0.064, 0.015], source = "F37 #9, NM" },
+  { name = "Suction dial", objects = ["Suction dial"], x_mid = [0.245, 0.018], y_mid = [0.429, 0.025], z_mid = [0.018, 0.015], source = "F37 #11, NM" },
+  { name = "Carb dial", objects = ["Carb dial"], x_mid = [0.313, 0.018], y_mid = [0.429, 0.025], z_mid = [0.018, 0.015], source = "F37 #13, NM" },
+  # Middle 7-dial flight & powerplant row (F37, NM)
+  { name = "Turbo dial", objects = ["Turbo dial"], x_mid = [-0.219, 0.018], y_mid = [0.414, 0.025], z_mid = [-0.063, 0.015], source = "F37 #16, NM" },
+  { name = "Altitude dial", objects = ["Altitude dial"], x_mid = [-0.133, 0.015], y_mid = [0.402, 0.025], z_mid = [-0.063, 0.015], source = "F37 #4, NM" },
+  { name = "Airspeed dial", objects = ["Airspeed dial"], x_mid = [-0.044, 0.015], y_mid = [0.408, 0.025], z_mid = [-0.033, 0.015], source = "F37 #7, NM" },
+  { name = "Turn dial", objects = ["Turn dial"], x_mid = [0.044, 0.015], y_mid = [0.408, 0.025], z_mid = [-0.033, 0.015], source = "F37 #8, NM" },
+  { name = "Climb dial", objects = ["Climb dial"], x_mid = [0.131, 0.015], y_mid = [0.402, 0.025], z_mid = [-0.063, 0.015], source = "F37 #21, NM" },
+  { name = "Rpm dial", objects = ["Rpm dial"], x_mid = [0.217, 0.018], y_mid = [0.414, 0.025], z_mid = [-0.063, 0.015], source = "F37 #23, NM" },
+  { name = "EngineGage dial", objects = ["EngineGage dial"], x_mid = [0.304, 0.018], y_mid = [0.414, 0.025], z_mid = [-0.063, 0.015], source = "F37 #26, NM" },
+  # Bottom 7-dial utility & engine row (F37, NM)
+  { name = "Fuel dial", objects = ["Fuel dial"], x_mid = [-0.159, 0.018], y_mid = [0.399, 0.025], z_mid = [-0.147, 0.015], source = "F37 #17, NM" },
+  { name = "Hydraulic dial", objects = ["Hydraulic dial"], x_mid = [-0.079, 0.018], y_mid = [0.399, 0.025], z_mid = [-0.147, 0.015], source = "F37 #18, NM" },
+  { name = "Compass dial", objects = ["Compass dial"], x_mid = [0.001, 0.015], y_mid = [0.402, 0.025], z_mid = [-0.130, 0.015], source = "F37 #19, NM" },
+  { name = "WaterInj dial", objects = ["WaterInj dial"], x_mid = [0.079, 0.018], y_mid = [0.399, 0.025], z_mid = [-0.148, 0.015], source = "F37 #20, NM" },
+  { name = "Boost dial", objects = ["Boost dial"], x_mid = [0.155, 0.018], y_mid = [0.399, 0.025], z_mid = [-0.148, 0.015], source = "F37 #22, NM" },
+  { name = "Clock dial", objects = ["Clock dial"], x_mid = [0.229, 0.018], y_mid = [0.399, 0.025], z_mid = [-0.147, 0.015], source = "F37 #24, NM" },
+  { name = "HeadTemp dial", objects = ["HeadTemp dial"], x_mid = [0.306, 0.018], y_mid = [0.398, 0.025], z_mid = [-0.150, 0.015], source = "F37 #25, NM" },
+  # Instrument board, K-14A gyro sight, 55-deg armoured windscreen & bubble canopy sills
+  { name = "main instrument panel", objects = ["Main instrument panel face"], x_size = [0.704, 0.030], y_mid = [0.420, 0.030], z_max = [0.145, 0.020], z_min = [-0.275, 0.025], source = "F37, N" },
+  { name = "K-14A mounting plinth", objects = ["K-14A mounting plinth"], y_mid = [0.475, 0.030], z_mid = [0.152, 0.025], source = "NM, N" },
+  { name = "K-14A forehead crash pad", objects = ["K-14A forehead crash pad"], y_min = [0.365, 0.035], z_mid = [0.228, 0.025], source = "NM, N" },
+  { name = "reflector glass", objects = ["ReflectorPane"], x_size = [0.086, 0.018], y_mid = [0.415, 0.025], z_mid = [0.305, 0.015], source = "NM, N" },
+  { name = "armoured windscreen", objects = ["ArmourPane"], x_size = [0.350, 0.025], y_min = [0.358, 0.025], y_max = [0.863, 0.025], z_min = [0.081, 0.025], z_max = [0.435, 0.025], source = "N" },
+  { name = "windscreen bow", objects = ["Inner flange*"], y_max = [0.372, 0.025], z_max = [0.435, 0.025], source = "N" },
+  { name = "canopy sill rails", objects = ["Canopy rail inner face*"], x_size = [0.768, 0.035], z_min = [0.055, 0.025], source = "N" },
+  # Flight controls, floor, firewall, seat, armour & consoles (F39, F40, NM, N)
+  { name = "control stick grip", objects = ["Republic stick hand grip"], y_mid = [0.115, 0.060], z_max = [0.075, 0.045], source = "NM, F40" },
+  { name = "rudder pedals", objects = ["Curved ribbed rudder pedal*"], x_size = [0.384, 0.045], y_mid = [0.385, 0.070], z_mid = [-0.405, 0.045], source = "NM, F40" },
+  { name = "cockpit floor", objects = ["Corrugated metal cockpit floor"], z_min = [-0.563, 0.040], source = "N" },
+  { name = "forward firewall", objects = ["Forward engine firewall"], y_mid = [0.825, 0.080], source = "N" },
+  { name = "seat bucket", objects = ["Pilot seat bucket pan"], y_mid = [-0.395, 0.060], z_min = [-0.442, 0.040], source = "N" },
+  { name = "seat back", objects = ["Pilot seat back"], y_mid = [-0.568, 0.060], z_mid = [-0.150, 0.045], source = "N" },
+  { name = "pilot armour backplate", objects = ["Pilot armour backplate"], y_max = [-0.580, 0.050], z_max = [0.390, 0.030], source = "N" },
+  { name = "headrest pad", objects = ["Leather headrest"], y_max = [-0.560, 0.045], z_mid = [0.305, 0.030], source = "N" },
+  { name = "throttle quadrant", objects = ["P-47 throttle quadrant"], x_mid = [-0.316, 0.035], y_mid = [0.100, 0.060], z_mid = [-0.068, 0.040], source = "F40 #6, NM" },
+  { name = "gear and flap selector", objects = ["Gear and flap selector box"], x_mid = [-0.308, 0.035], y_mid = [-0.060, 0.060], z_mid = [-0.108, 0.040], source = "F40 #1 & #11, NM" },
+  { name = "trim tab control unit", objects = ["Trim pedestal housing"], x_mid = [-0.316, 0.035], y_mid = [-0.225, 0.060], z_mid = [-0.076, 0.040], source = "F40 #10, NM" },
+  { name = "fuel selector valve", objects = ["Fuel selector floor housing"], x_mid = [-0.236, 0.040], y_mid = [0.105, 0.060], z_mid = [-0.415, 0.045], source = "F40 #12, NM" },
+  { name = "A-12 oxygen regulator dial", objects = ["Oxygen regulator dial"], x_mid = [0.305, 0.030], y_mid = [0.152, 0.050], z_mid = [-0.042, 0.035], source = "F39 #3 & #10, NM" },
+  { name = "electrical switch box", objects = ["Electrical switch and breaker box"], x_mid = [0.316, 0.035], y_mid = [-0.025, 0.060], z_mid = [-0.068, 0.040], source = "F39, NM" },
+  { name = "SCR-522 radio box", objects = ["SCR-522 radio unit"], x_mid = [0.316, 0.040], y_mid = [-0.250, 0.090], z_mid = [-0.075, 0.045], source = "F39 #5, NM" },
+]

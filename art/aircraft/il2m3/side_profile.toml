@@ -1,0 +1,185 @@
+# Side outline of the Ilyushin Il-2M3 Shturmovik in the frame of the model (y forward, z up, metres).
+# Checked by tools/check_side_profile.py.
+#
+# Sources (measured independently from primary drawings & factory specs; reference photos are not committed):
+#   F   US Army/Navy/Air Force FM 30-30 / OPNAV 32P-1200/5 / AFM 50-40E, Supplement No. 5 (June 1954,
+#       Public Domain, IA FM_30_30_A_R_M_1954 p.470 "ILYUSHIN BARK (IL-2)"): 2644x3316 scan of the
+#       swept-wing two-seat Il-2M3 orthographic 3-view (printed span 47'10", length 38'2"). Calibrated
+#       from its own plan & side ink extents against factory 14.60 m span / 11.65 m length: plan span
+#       898 px (61.51 px/m), plan length 661 px (56.74 px/m, plate vertical-to-horizontal ratio 0.9225),
+#       side length 704 px (60.43 px/m horizontal, 55.74 px/m vertical), aligned to spinner tip
+#       (y = +3.522, z = 0.000) and horizontal tailplane/dorsal-spine print datum (+0.65 deg, -2.5 px).
+#   S   Wikimedia Commons File:Ilyushin Il-2M3 two-view silhouette.png (Public Domain): independent
+#       orthographic 2-view (side length 272 px = 23.35 px/m, 1:1 square pixels), cross-checking the
+#       fixed 400x150 tailwheel drop (-0.515 m), open rear gunner canopy transition, and rear keel.
+#   P   Flying Heritage & Combat Armor Museum Il-2M3 c/n 305401 (CC0: File:Ilb.jpg, File:Ilc.jpg,
+#       File:Ready_to_fly_view_1..3) and Central Air Force Museum Monino Il-2M3 c/n 301060 (PD: pic3.JPG):
+#       confirms wartime open-gunner rear cutout aft of y = -1.75 m and dorsal radiator intake lip.
+#   N   NKO SSSR 1943/44 "Spravochnik po samoletu Il-2" factory specifications (Public Domain):
+#       wingspan 14.60 m (7.30 m half-span), length 11.65 m, tailplane span 4.80 m (2.40 m half-span),
+#       fin height 1.83 m above tailplane, AV-5L-158 propeller dia 3.60 m, main tyres 800x260 (0.80 m),
+#       fixed tailwheel 400x150 (0.40 m), 10.5 deg 3-point ground pitch, 4.17 m level flight-line height.
+#
+# Frame: origin near centre-section CG, thrust axis Z = 0.000 m, spinner tip Y = +3.522 m,
+# rudder trailing tip Y = -8.124 m (overall length 11.65 m). Values rounded to 5 mm measurement grid.
+
+tolerance_m = 0.04
+
+# Upper outline: pointed AV-5L-158 spinner, armoured AM-38F cowling, raised dorsal radiator scoop,
+# flat-paned armoured windscreen & sliding pilot canopy, and tall rounded Il-2M3 vertical fin/rudder
+# (skips open gunner cutout at y = -1.5..-2.8 and radio mast/aerial wire over spine y = -3.0..-5.5;
+# dorsal spine is measured cleanly below the wire via [[level]] on FuselageRear). [y, z]
+top = [
+  # Pointed spinner & armoured AM-38F nose deck (F, S)
+  [ 3.35,  0.105], [ 3.00,  0.290], [ 2.60,  0.400], [ 2.20,  0.460], [ 1.80,  0.515],
+  # Raised armoured dorsal radiator air-intake hood ahead of windscreen (F, S, P)
+  [ 1.15,  0.655], [ 0.70,  0.695], [ 0.20,  0.730],
+  # Flat-paned armoured windscreen brow & sliding pilot canopy roof (F, S)
+  [-0.45,  1.100], [-0.80,  1.100], [-1.10,  1.060],
+  # Tall rounded Il-2M3 vertical fin & rudder crown aft of aerial attachment (F, S, N)
+  [-5.85,  0.880], [-6.20,  1.390], [-6.60,  1.880], [-6.90,  2.040],
+  [-7.25,  1.935], [-7.40,  1.855],
+]
+
+# Lower outline: pointed spinner underside, armoured engine/oil-cooler chin ahead of main gear pods,
+# aft wing-root belly behind gear fairings, and upswept wooden rear fuselage keel (F, S). [y, z]
+bottom = [
+  # Forward spinner & armoured AM-38F engine chin ahead of gear doors (F, S)
+  [ 3.35, -0.150], [ 2.80, -0.465], [ 2.50, -0.540], [ 2.00, -0.620], [ 1.50, -0.670],
+  # Rear centre-section belly behind wing pods & upswept rear fuselage keel (F, S)
+  [-1.20, -0.620], [-1.70, -0.595], [-2.30, -0.585], [-3.00, -0.545],
+  [-3.60, -0.500], [-4.30, -0.450], [-5.00, -0.380], [-5.60, -0.320],
+  [-6.20, -0.230], [-6.80, -0.140],
+]
+
+# Steep edges: flat armoured windscreen front face, fin leading edge, and rudder trailing edge (F).
+[[edge]]
+name = "windscreen front face"
+node = ["Canopy", "WindscreenFrame"]
+edge = "front"
+z = 0.88
+y = -0.170
+
+[[edge]]
+name = "fin leading edge, lower"
+node = ["Fin"]
+edge = "front"
+z = 1.20
+y = -6.020
+
+[[edge]]
+name = "fin leading edge, upper"
+node = ["Fin"]
+edge = "front"
+z = 1.65
+y = -6.350
+
+[[edge]]
+name = "rudder trailing edge, lower"
+node = ["Rudder"]
+edge = "rear"
+z = 0.80
+y = -7.795
+
+[[edge]]
+name = "rudder trailing edge, mid"
+node = ["Rudder"]
+edge = "rear"
+z = 1.20
+y = -7.675
+
+[[edge]]
+name = "rudder trailing edge, upper"
+node = ["Rudder"]
+edge = "rear"
+z = 1.60
+y = -7.555
+
+# Single-part levels: dorsal rear fuselage spine measured below aerial wire, horizontal tailplane,
+# and rudder horn crown (F, S, N).
+[[level]]
+name = "rear dorsal spine at y -3.50"
+node = ["FuselageRear"]
+window = [-3.54, -3.46]
+side = "high"
+z = 0.575
+
+[[level]]
+name = "rear dorsal spine at y -4.20"
+node = ["FuselageRear"]
+window = [-4.24, -4.16]
+side = "high"
+z = 0.565
+
+[[level]]
+name = "rear dorsal spine at y -4.90"
+node = ["FuselageRear"]
+window = [-4.94, -4.86]
+side = "high"
+z = 0.555
+
+[[level]]
+name = "rear dorsal spine at y -5.50"
+node = ["FuselageRear"]
+window = [-5.54, -5.46]
+side = "high"
+z = 0.540
+
+[[level]]
+name = "tailplane elevator middle"
+node = ["ElevatorL", "ElevatorR"]
+window = [-7.80, -6.90]
+side = "middle"
+z = 0.200
+
+# Half-widths from plan view & NKO SSSR 1944 factory specs: swept wingspan (14.60 m),
+# tailplane (4.80 m), and fuselage engine/aft-waist widths (F, S, N).
+[[width]]
+name = "wingspan half-width"
+node = ["ExteriorStatic"]
+y = -0.90
+x = 7.300
+
+[[width]]
+name = "tailplane half-span"
+node = ["ExteriorStatic", "ElevatorL", "ElevatorR"]
+y = -7.20
+x = 2.400
+
+[[width]]
+name = "fuselage half-width, forward engine"
+node = ["FuselageFront"]
+y = 2.00
+x = 0.490
+
+[[width]]
+name = "fuselage half-width, rear waist"
+node = ["FuselageRear"]
+y = -4.50
+x = 0.430
+
+# Standing parts outside the airframe outline: 800x260 main wheels, fixed 400x150 tailwheel,
+# 3.60 m AV-5L-158 propeller, and aft-cockpit radio mast (F, S, P, N).
+[[part]]
+name = "main wheels"
+node = ["GearWheelL_tyre", "GearWheelR_tyre"]
+at_y = { middle = 0.780 }
+at_z = { low = -2.100, high = -1.300 }
+
+[[part]]
+name = "tailwheel"
+node = ["GearWheelTail_tyre"]
+at_y = { middle = -7.750 }
+at_z = { low = -0.515, high = -0.115 }
+
+[[part]]
+name = "propeller"
+node = ["PropellerBlades"]
+at_y = { middle = 3.015 }
+at_z = { high = 1.800 }
+
+[[part]]
+name = "radio mast"
+node = ["RadioMast"]
+at_y = { middle = -1.330 }
+at_z = { high = 1.600 }

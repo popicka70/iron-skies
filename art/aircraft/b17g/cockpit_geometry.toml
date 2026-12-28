@@ -41,3 +41,60 @@ require_extended_heads = true
 [bar_ends]
 gate = true
 bars = ["Inner *"]
+
+# Measured cockpit stations of the real Boeing B-17G-30-BO Flying Fortress in the frame of the model
+# (x right, y forward, z up, metres; spec 0139).
+# Sources (measured only; reference-photos/ is never committed):
+#   F20  USAAF AN 01-20EF-1 Pilot's Flight Operating Instructions for B-17F/G (Oct 1943, Public Domain),
+#        Fig. 20 (Pilot & Co-Pilot Instrument Panel, Co-Pilot Auxiliary Panel), Fig. 21 (Central Control
+#        Stand & Pedestal), and Fig. 22 (Controls at Pilot's Left).
+#   NM   National Museum of the USAF straight-on B-17G cockpit photographs (Public Domain:
+#        B-17_Flying_Fortress_Cockpit.jpg, nm_b17g_cockpit_001.jpg, nm_b17g_cockpit_002.jpg;
+#        calibrated at 1.020 px/mm from standard 3-1/8 in / 79.4 mm AN dial bezels).
+[layout]
+item = [
+  { name = "pilot's eye", eye = true, x_mid = [-0.420, 0.020], y_mid = [2.250, 0.040], z_mid = [0.345, 0.025], source = "F20, NM" },
+  # Shock-mounted Pilot Flight Panel (F20 Fig. 20 & NM: top row RadioCompass/Direction/Horizon; bottom row Altimeter/Airspeed/TurnBank/Climb)
+  { name = "RadioCompass dial", objects = ["RadioCompass dial"], x_mid = [-0.368, 0.020], y_mid = [2.839, 0.025], z_mid = [0.130, 0.018], source = "F20 Fig. 20" },
+  { name = "Direction dial (Directional Gyro)", objects = ["Direction dial"], x_mid = [-0.258, 0.020], y_mid = [2.839, 0.025], z_mid = [0.130, 0.018], source = "F20 Fig. 20, NM" },
+  { name = "Horizon dial (Gyro Horizon)", objects = ["Horizon dial"], x_mid = [-0.145, 0.020], y_mid = [2.839, 0.025], z_mid = [0.130, 0.018], source = "F20 Fig. 20, NM" },
+  { name = "Altitude dial (Altimeter)", objects = ["Altitude dial"], x_mid = [-0.368, 0.020], y_mid = [2.839, 0.025], z_mid = [0.034, 0.018], source = "F20 Fig. 20, NM" },
+  { name = "Airspeed dial", objects = ["Airspeed dial"], x_mid = [-0.268, 0.020], y_mid = [2.839, 0.025], z_mid = [0.034, 0.018], source = "F20 Fig. 20, NM" },
+  { name = "TurnBank dial", objects = ["TurnBank dial"], x_mid = [-0.162, 0.020], y_mid = [2.839, 0.025], z_mid = [0.034, 0.018], source = "F20 Fig. 20, NM" },
+  { name = "Climb dial (Rate of Climb)", objects = ["Climb dial"], x_mid = [-0.058, 0.020], y_mid = [2.839, 0.025], z_mid = [0.034, 0.018], source = "F20 Fig. 20, NM" },
+  # 4 Red Prop Feathering Buttons & Gear/Bomber-Call Lamp Strip directly below flight row (F20 Fig. 20, NM)
+  { name = "Prop feathering buttons", objects = ["Prop feather button *"], x_mid = [-0.301, 0.025], y_mid = [2.850, 0.025], z_mid = [-0.034, 0.020], source = "F20 Fig. 20, NM" },
+  { name = "Gear & Bomber Call lamp box", objects = ["Main gear indicator box"], x_mid = [-0.106, 0.025], y_mid = [2.848, 0.025], z_mid = [-0.034, 0.020], source = "F20 Fig. 20, NM" },
+  # Far-port Pilot Systems & Warning Bank (F20 Fig. 20 port wing)
+  { name = "Warning lamp panel", objects = ["Warning panel housing"], x_mid = [-0.625, 0.025], y_mid = [2.848, 0.025], z_mid = [0.125, 0.020], source = "F20 Fig. 20, NM" },
+  { name = "Pilot Director dial", objects = ["PilotDirector dial"], x_mid = [-0.495, 0.025], y_mid = [2.858, 0.025], z_mid = [0.130, 0.020], source = "F20 Fig. 20, NM" },
+  { name = "AC Voltmeter dial", objects = ["ACVoltmeter dial"], x_mid = [-0.648, 0.025], y_mid = [2.858, 0.025], z_mid = [0.056, 0.020], source = "F20 Fig. 20" },
+  { name = "Hydraulic pressure dial", objects = ["PortHydraulic dial"], x_mid = [-0.520, 0.025], y_mid = [2.858, 0.025], z_mid = [0.056, 0.020], source = "F20 Fig. 20, NM" },
+  { name = "Suction gauge", objects = ["Suction dial"], x_mid = [-0.460, 0.025], y_mid = [2.858, 0.025], z_mid = [0.056, 0.020], source = "F20 Fig. 20, NM" },
+  # Center-right Primary Engine Core (F20 Fig. 20 & NM: MAP 1-4 top, RPM 1-4 below, Flap/FuelQty/DeIce)
+  { name = "Manifold pressure 1-4 cluster", objects = ["Boost* dial"], x_mid = [0.087, 0.025], y_mid = [2.858, 0.025], z_mid = [0.119, 0.020], source = "F20 Fig. 20, NM" },
+  { name = "Tachometer 1-4 cluster", objects = ["Rpm* dial"], x_mid = [0.087, 0.025], y_mid = [2.858, 0.025], z_mid = [0.011, 0.020], source = "F20 Fig. 20, NM" },
+  { name = "Flap position indicator", objects = ["Flap dial"], x_mid = [0.178, 0.025], y_mid = [2.858, 0.025], z_mid = [0.022, 0.022], source = "F20 Fig. 20, NM" },
+  { name = "Fuel quantity gauge", objects = ["FuelQty dial"], x_mid = [0.178, 0.025], y_mid = [2.858, 0.025], z_mid = [0.090, 0.022], source = "F20 Fig. 20, NM" },
+  # Starboard Co-Pilot R-1820 Engine Bank & Carb Filter Panel (F20 Fig. 20 aux & NM)
+  { name = "Engine FuelPress 1-4 row", objects = ["EngineFuelPressure* dial"], x_mid = [0.358, 0.025], y_mid = [2.858, 0.025], z_mid = [0.146, 0.020], source = "F20 Fig. 20, NM" },
+  { name = "Engine OilPress 1-4 row", objects = ["EngineOilPressure* dial"], x_mid = [0.358, 0.025], y_mid = [2.858, 0.025], z_mid = [0.092, 0.020], source = "F20 Fig. 20, NM" },
+  { name = "Engine OilTemp 1-4 row", objects = ["OilTemp* dial"], x_mid = [0.358, 0.025], y_mid = [2.858, 0.025], z_mid = [0.038, 0.020], source = "F20 Fig. 20, NM" },
+  { name = "Engine CHT 1-4 row", objects = ["Coolant* dial"], x_mid = [0.358, 0.025], y_mid = [2.858, 0.025], z_mid = [-0.016, 0.020], source = "F20 Fig. 20, NM" },
+  { name = "Carb air filter lamp box", objects = ["Carb air filter housing"], x_mid = [0.606, 0.030], y_mid = [2.850, 0.025], z_mid = [0.106, 0.025], source = "F20 Fig. 20 aux, NM" },
+  # Center-brow Magnetic Whiskey Compass, Overhead Eyebrow Console & Stepped V-Windscreen (F20, NM)
+  { name = "Magnetic whiskey compass", objects = ["Magnetic compass housing"], x_mid = [0.000, 0.020], y_mid = [2.848, 0.030], z_mid = [0.246, 0.025], source = "F20, NM" },
+  { name = "Overhead eyebrow console", objects = ["Overhead eyebrow console"], x_mid = [0.000, 0.025], y_mid = [2.500, 0.040], z_mid = [0.504, 0.025], source = "F20, NM" },
+  { name = "Stepped V-windscreen panes", objects = ["ArmourPane"], y_min = [2.617, 0.030], y_max = [3.137, 0.030], z_min = [0.165, 0.025], z_max = [0.491, 0.025], source = "T.O. 01-20EF-2, NM" },
+  # Central Boeing Control Stand (Fig. 21), Dual Spectacle Yokes, Pedals, Seats & Wall Controls (Fig. 22, NM)
+  { name = "Boeing throttle upper housing", objects = ["Boeing throttle upper housing"], x_mid = [0.000, 0.025], y_mid = [2.550, 0.040], z_mid = [-0.068, 0.030], source = "F20 Fig. 21, NM" },
+  { name = "C-1 autopilot control unit", objects = ["C-1 autopilot box"], x_mid = [0.068, 0.030], y_mid = [2.515, 0.040], z_mid = [-0.002, 0.030], source = "F20 Fig. 21, NM" },
+  { name = "Elevator trim wheel", objects = ["Elevator trim wheel rim"], x_mid = [-0.156, 0.025], y_mid = [2.500, 0.040], z_mid = [-0.088, 0.030], source = "F20 Fig. 21, NM" },
+  { name = "Pilot Boeing spectacle yoke", objects = ["Pilot Boeing spectacle yoke rim"], x_mid = [-0.420, 0.020], y_mid = [2.618, 0.050], z_mid = [0.015, 0.045], source = "NM" },
+  { name = "Pilot rudder pedals", objects = ["Pilot cast Boeing rudder pedal*"], x_mid = [-0.420, 0.025], y_mid = [2.742, 0.050], z_mid = [-0.222, 0.035], source = "NM" },
+  { name = "Pilot armoured seat pan", objects = ["Pilot seat pan"], x_mid = [-0.420, 0.025], y_mid = [2.135, 0.050], z_mid = [-0.254, 0.035], source = "NM" },
+  { name = "Pilot armoured headrest", objects = ["Pilot seat headrest"], x_mid = [-0.420, 0.025], y_mid = [1.989, 0.045], z_mid = [0.333, 0.035], source = "NM" },
+  { name = "Port interphone jack box", objects = ["Interphone jack box"], y_mid = [2.540, 0.050], z_mid = [-0.020, 0.035], source = "F20 Fig. 22 #6" },
+  { name = "Port A-12 oxygen regulator", objects = ["Pilot oxygen regulator"], y_mid = [2.260, 0.050], z_mid = [0.020, 0.035], source = "F20 Fig. 22 #7, NM" },
+  { name = "Starboard intercooler quadrant", objects = ["Intercooler quadrant chassis"], y_mid = [2.600, 0.050], z_mid = [-0.220, 0.040], source = "NM" },
+]

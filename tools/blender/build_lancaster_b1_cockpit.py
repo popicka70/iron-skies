@@ -2313,24 +2313,25 @@ def build_panel(c: LancasterShowcaseCockpit, ext: dict) -> None:
     c.placard_front("Trim", -0.195, PANEL_Y - .005, 1.250, 0.072, 0.020)
     c.placard_front("Limits", -0.355, PANEL_Y - .005, 1.202, 0.148, 0.032)
 
-    # Port Wing Side: Watch (#41), Beam Approach (#40), Undercarriage Dual Dial (#38) + Compact Lamps,
-    # and Recessed Lower-Port P.4 Bowl Compass (#37, horizontal card!)
-    c.instrument("Watch", -0.650, PANEL_Y - .002, 1.402, 0.018, None, flange_mat="frame")
-    c.instrument("BeamApproach", -0.585, PANEL_Y - .002, 1.392, 0.022, None, flange_mat="frame")
-    c.instrument("UndercarriageDial", -0.660, PANEL_Y - .002, 1.335, 0.023, None, flange_mat="frame")
-    c.box("Undercarriage indicator box", (-0.592, PANEL_Y - .008, 1.326), (.078, .016, .036), "frame", .003)
-    c.placard_front("Undercarriage", -0.592, PANEL_Y - .017, 1.336, 0.068, 0.015)
+    # Port Wing Side: Vertical column of Watch (#41), Beam Approach (#40), Undercarriage Dual Dial (#38)
+    # per Avro_Lancaster_Instrument_Panel.jpg & AP 2062A Fig. 1, plus gear lamps and lower-port P.4 Bowl Compass (#37)
+    c.instrument("Watch", -0.600, PANEL_Y - .002, 1.425, 0.018, None, flange_mat="frame")
+    c.instrument("BeamApproach", -0.600, PANEL_Y - .002, 1.363, 0.022, None, flange_mat="frame")
+    c.instrument("UndercarriageDial", -0.600, PANEL_Y - .002, 1.300, 0.022, None, flange_mat="frame")
+    c.box("Undercarriage indicator box", (-0.678, PANEL_Y - .008, 1.334), (.072, .016, .036), "frame", .003)
+    c.placard_front("Undercarriage", -0.678, PANEL_Y - .017, 1.344, 0.064, 0.015)
     for gx, gname, gmat in (
-        (-0.614, "GearDownLeft", "green"),
-        (-0.592, "GearUp", "red"),
-        (-0.570, "GearDownRight", "green"),
+        (-0.698, "GearDownLeft", "green"),
+        (-0.678, "GearUp", "red"),
+        (-0.658, "GearDownRight", "green"),
     ):
-        c.disk("Gear lamp bezel", (gx, PANEL_Y - .016, 1.318), .0070, .004, "steel", 16)
-        c.live.append(c.disk(gname, (gx, PANEL_Y - .019, 1.318), .0050, .005, gmat, 16))
+        c.disk("Gear lamp bezel", (gx, PANEL_Y - .016, 1.326), .0068, .004, "steel", 16)
+        c.live.append(c.disk(gname, (gx, PANEL_Y - .019, 1.326), .0048, .005, gmat, 16))
 
     # AP 2062A #37 Lower-Port Recessed Bowl P.4 Magnetic Compass (face-up open glass bowl on port shelf cutout)
-    p4_x, p4_y, p4_z = -0.635, 4.425, 1.242
-    c.box("P4 compass bracket", (p4_x, p4_y + 0.048, p4_z - 0.026), (.118, .092, .014), "frame", .003)
+    p4_x, p4_y, p4_z = -0.625, 4.425, 1.200
+    c.box("P4 compass bracket", (p4_x, p4_y + 0.048, p4_z - 0.024), (.118, .096, .016), "frame", .003)
+    c.box("P4 compass riser", (p4_x, PANEL_Y - 0.008, p4_z - 0.006), (.100, .018, .042), "frame", .002)
     c.disk("P4 compass bowl", (p4_x, p4_y, p4_z), .054, .048, "frame", 24, (0, 0, 1))
     verge_pts = [
         (p4_x + 0.050 * math.cos(math.tau * i / 28), p4_y + 0.050 * math.sin(math.tau * i / 28), p4_z + 0.028)
@@ -2358,47 +2359,47 @@ def build_panel(c: LancasterShowcaseCockpit, ext: dict) -> None:
     )
     c.covers.append(p4_glass)
 
-    # Top Center: Small D.F. Visual Indicator (#2) & Square D.R. Compass Repeater (#5) perched on crash brow
-    c.box("DF indicator housing", (-0.165, 4.458, 1.568), (.054, .052, .052), "frame", .005)
-    c.instrument("DfIndicator", -0.165, 4.430, 1.568, 0.020, None, flange_mat="frame")
-    c.box("DR compass housing", (-0.068, 4.458, 1.572), (.072, .056, .072), "black", .005)
-    c.face("DR compass dial", (-0.068, 4.428, 1.572), 0.027, "Compass")
-    c.covers.append(c.face("DR compass glass", (-0.068, 4.425, 1.572), 0.026))
+    # Top Center: Small D.F. Visual Indicator (#2, above Climb) & Square D.R. Compass Repeater (#5, above 6-pack/Boost gap)
+    c.box("DF indicator housing", (-0.225, 4.458, 1.568), (.054, .052, .052), "frame", .005)
+    c.instrument("DfIndicator", -0.225, 4.430, 1.568, 0.020, None, flange_mat="frame")
+    c.box("DR compass housing", (-0.115, 4.458, 1.572), (.072, .056, .072), "black", .005)
+    c.face("DR compass dial", (-0.115, 4.428, 1.572), 0.027, "Compass")
+    c.covers.append(c.face("DR compass glass", (-0.115, 4.425, 1.572), 0.026))
 
-    # 3. Center-Right Front Board: ONLY 2×4 Merlin XX Boost (top) & RPM (bottom) + Ignition/Starter (#7, #10, #14)
-    # (All Coolant, OilTemp, OilPress, Ammeter, FuelQty sit on starboard Flight Engineer panel!)
-    eng_xs = (-0.032, 0.068, 0.168, 0.268)
+    # 3. Center-Right Front Board: 2×4 Merlin XX Boost (top, 17 mm below Horizon) & RPM (bottom, level with 6-pack)
+    #    at 83 mm pitch per Avro_Lancaster_Instrument_Panel.jpg & AP 2062A Fig. 1 (#7, #8, #9, #10, #14)
+    eng_xs = (-0.075, 0.008, 0.091, 0.174)
     for idx_e, ex in enumerate(eng_xs, start=1):
-        c.instrument(f"Boost{idx_e}", ex, PANEL_Y - .002, 1.445, 0.028, "needle", tile=f"Boost{idx_e}", flange_mat="oxide")
-        c.instrument(f"Rpm{idx_e}", ex, PANEL_Y - .002, 1.370, 0.028, "needle", tile=f"Rpm{idx_e}", flange_mat="frame")
+        c.instrument(f"Boost{idx_e}", ex, PANEL_Y - .002, 1.425, 0.028, "needle", tile=f"Boost{idx_e}", flange_mat="oxide")
+        c.instrument(f"Rpm{idx_e}", ex, PANEL_Y - .002, 1.342, 0.028, "needle", tile=f"Rpm{idx_e}", flange_mat="frame")
     # Ignition, Starter & Booster Switches along upper brow (#7, #10, #14) + Dark Ignition Placard
-    c.placard_front("Ignition", 0.118, PANEL_Y - .004, 1.515, 0.115, 0.024)
+    c.placard_front("Ignition", 0.050, PANEL_Y - .004, 1.515, 0.115, 0.024)
     for k in range(8):
-        ix_s = -0.055 + k * 0.044
-        c.disk("Ignition switch nut", (ix_s, PANEL_Y - .005, 1.490), .0052, .005, "steel", 12)
-        c.rod("Ignition switch toggle", (ix_s, PANEL_Y - .007, 1.490),
-              (ix_s, PANEL_Y - .020, 1.498 if k % 2 == 0 else 1.482), .0022, "alloy", 10)
+        ix_s = -0.086 + k * 0.039
+        c.disk("Ignition switch nut", (ix_s, PANEL_Y - .005, 1.488), .0052, .005, "steel", 12)
+        c.rod("Ignition switch toggle", (ix_s, PANEL_Y - .007, 1.488),
+              (ix_s, PANEL_Y - .020, 1.496 if k % 2 == 0 else 1.480), .0022, "alloy", 10)
     # Lower Starboard Flap Position Gauge (#26) & Supercharger Switches (#25)
-    c.instrument("FlapInd", 0.262, PANEL_Y - .002, 1.298, 0.025, None, tile="FlapInd", flange_mat="frame")
-    c.box("Supercharger switch plate", (0.155, PANEL_Y - .006, 1.298), (.105, .012, .036), "black", .003)
+    c.instrument("FlapInd", 0.220, PANEL_Y - .002, 1.270, 0.024, None, tile="FlapInd", flange_mat="frame")
+    c.box("Supercharger switch plate", (0.115, PANEL_Y - .006, 1.275), (.098, .012, .034), "black", .003)
     for k in range(4):
-        sx_sc = 0.120 + k * 0.024
-        c.disk("Supercharger nut", (sx_sc, PANEL_Y - .013, 1.298), .0048, .005, "steel", 12)
-        c.rod("Supercharger toggle", (sx_sc, PANEL_Y - .015, 1.298),
-              (sx_sc, PANEL_Y - .027, 1.304), .0020, "alloy", 10)
+        sx_sc = 0.082 + k * 0.022
+        c.disk("Supercharger nut", (sx_sc, PANEL_Y - .013, 1.275), .0048, .005, "steel", 12)
+        c.rod("Supercharger toggle", (sx_sc, PANEL_Y - .015, 1.275),
+              (sx_sc, PANEL_Y - .027, 1.281), .0020, "alloy", 10)
 
     # 4. Far Starboard Front Board: Bomb Jettison (#16), Oxygen (#18), Suction (#23), TriplePress (#20),
     # & Iconic 4 Red Feathering Buttons (#19)
-    c.box("Bomb jettison switch box", (0.480, PANEL_Y - .010, 1.448), (.072, .022, .042), "black", .004)
-    c.disk("Bomb jettison button", (0.480, PANEL_Y - .022, 1.448), .011, .012, "red", 16)
-    c.instrument("OxygenAlt", 0.378, PANEL_Y - .002, 1.390, 0.023, None, flange_mat="frame")
-    c.instrument("OxygenFlow", 0.452, PANEL_Y - .002, 1.390, 0.022, None, flange_mat="frame")
-    c.instrument("Suction", 0.568, PANEL_Y - .002, 1.390, 0.023, None, flange_mat="frame")
-    c.instrument("TriplePress", 0.578, PANEL_Y - .002, 1.305, 0.025, None, flange_mat="frame")
+    c.box("Bomb jettison switch box", (0.340, PANEL_Y - .010, 1.448), (.072, .022, .042), "black", .004)
+    c.disk("Bomb jettison button", (0.340, PANEL_Y - .022, 1.448), .011, .012, "red", 16)
+    c.instrument("OxygenAlt", 0.390, PANEL_Y - .002, 1.390, 0.023, None, flange_mat="frame")
+    c.instrument("OxygenFlow", 0.465, PANEL_Y - .002, 1.390, 0.022, None, flange_mat="frame")
+    c.instrument("Suction", 0.560, PANEL_Y - .002, 1.390, 0.023, None, flange_mat="frame")
+    c.instrument("TriplePress", 0.560, PANEL_Y - .002, 1.305, 0.025, None, flange_mat="frame")
     for k in range(4):
-        fx_b = 0.365 + k * 0.044
-        c.disk(f"Feather bezel {k}", (fx_b, PANEL_Y - .006, 1.310), .0115, .008, "steel", 16)
-        c.disk(f"Feather red button {k}", (fx_b, PANEL_Y - .011, 1.310), .0085, .012, "red", 16)
+        fx_b = 0.305 + k * 0.044
+        c.disk(f"Feather bezel {k}", (fx_b, PANEL_Y - .006, 1.305), .0115, .008, "steel", 16)
+        c.disk(f"Feather red button {k}", (fx_b, PANEL_Y - .011, 1.305), .0085, .012, "red", 16)
 
     # Flush Port Windscreen Wiper Motor tucked cleanly aft of header transom inside greenhouse
     wx, wy = -0.340, 4.414

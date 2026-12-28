@@ -1428,13 +1428,13 @@ def build_panel_and_pbp1b_sight(c: Il2ShowcaseCockpit) -> None:
 
     # 2. Full 1944 VVS Metric AM-38F Instrument Suite (zero bezel overlap!)
     gauges = (
-        # Primary Center Flight Group (well spaced!)
+        # Primary Center Flight Group (FHC c/n 305401 File:Ile1.jpg & NKO SSSR 1943/44 #23-#27)
         ("Airspeed", -.095, .678, .037, "needle", "black"),
-        ("Horizon", 0.000, .682, .039, "horizon", "black"),
+        ("Direction", 0.000, .682, .038, "card", "black"),
         ("Climb", .095, .678, .037, "needle", "black"),
         ("Altitude", -.095, .586, .037, "needle", "black"),
-        ("Direction", 0.000, .588, .038, "card", "black"),
-        ("Turn", .095, .586, .037, "needle", "black"),
+        ("Turn", 0.000, .586, .037, "needle", "black"),
+        ("Horizon", .095, .586, .039, "horizon", "black"),
         # Port Wing: Gear Indicator, Clock, Pneumatic Air, Fuel Pressure
         ("Undercarriage", -.198, .668, .027, None, "black"),
         ("Clock", -.272, .610, .026, None, "black"),
@@ -1456,8 +1456,8 @@ def build_panel_and_pbp1b_sight(c: Il2ShowcaseCockpit) -> None:
     c.face("Altimeter km inset", (-.095, y_alt - .013, .572), .012, "AltitudeThousands")
     c.needle("NeedleAltitudeThousands", (-.095, y_alt - .016, .572), .012, .0009)
 
-    # Live SlipBall seated in UP-2 Turn & Bank raceway
-    c.live.append(c.disk("SlipBall", (.095, y_face(.586) - .015, .570), .0036, .005, "ink", 16))
+    # Live SlipBall seated in UP-2 Turn & Bank raceway (bottom-center per FHC Ile1 & NKO #26)
+    c.live.append(c.disk("SlipBall", (0.000, y_face(.586) - .015, .570), .0036, .005, "ink", 16))
 
     # Undercarriage indicator live lamps (GearUp / GearDownLeft / GearDownRight)
     ux, uy, uz = -.198, y_face(.668) - .002, .668

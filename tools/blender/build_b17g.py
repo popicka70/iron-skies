@@ -99,14 +99,14 @@ RUDDER_HINGE_SLOPE = 0.07019
 RUDDER_HINGE_INTERCEPT = 20.220
 
 # Fuselage envelope curves anchored to locked flight-deck roof (+0.635 m for b17g_cockpit.glb),
-# matching USAF SAC 1949 / FM 30-30 B-17G blunt nose, flat -2.00 m mid-belly and straight rear keel.
+# matching USAAF T.O. 01-20EF-2 & USAF SAC 1949 sleek blown-Perspex nose cone, flat -2.00 m mid-belly and straight rear keel.
 FUSELAGE_TOP = Curve(
     [],
     windows=[(_y(9.5), _y(18.2))],
     anchors=[
-        (_y(0.00), -0.84), (_y(0.10), -0.44), (_y(0.28), -0.24),
-        (_y(0.55), -0.10), (_y(0.90), 0.02), (_y(1.35), 0.11),
-        (_y(1.90), 0.16), (_y(2.50), 0.18), (_y(2.95), 0.19),
+        (_y(0.00), -0.84), (_y(0.10), -0.55), (_y(0.28), -0.40),
+        (_y(0.55), -0.255), (_y(0.90), -0.105), (_y(1.35), 0.025),
+        (_y(1.90), 0.115), (_y(2.50), 0.175), (_y(2.95), 0.19),
         (_y(3.45), 0.47), (_y(3.95), 0.625), (_y(4.35), 0.635),
         (_y(4.80), 0.635), (_y(5.50), 0.63), (_y(7.00), 0.59),
         (_y(9.00), 0.53), (_y(10.80), 0.44), (_y(12.50), 0.36),
@@ -118,9 +118,9 @@ FUSELAGE_BOTTOM = Curve(
     [],
     windows=[(_y(3.4), _y(10.6)), (_y(20.3), _y(23.05))],
     anchors=[
-        (_y(0.00), -0.90), (_y(0.10), -1.26), (_y(0.28), -1.48),
-        (_y(0.55), -1.66), (_y(0.90), -1.82), (_y(1.35), -1.94),
-        (_y(1.90), -1.98), (_y(2.50), -2.00), (_y(4.00), -2.00),
+        (_y(0.00), -0.88), (_y(0.10), -0.96), (_y(0.28), -1.16),
+        (_y(0.55), -1.42), (_y(0.90), -1.61), (_y(1.35), -1.76),
+        (_y(1.90), -1.89), (_y(2.50), -1.97), (_y(4.00), -2.00),
         (_y(7.00), -2.00), (_y(10.60), -2.00), (_y(13.00), -1.816),
         (_y(15.50), -1.624), (_y(17.70), -1.455), (_y(20.00), -1.278),
         (_y(21.82), -1.138), (_y(22.55), -0.96),
@@ -474,22 +474,22 @@ def build_bombardier_nose(exterior, mats):
     """Clear blown Perspex B-17G bombardier nose dome with flat optical bomb-aiming
     window, ANA 611 Interior Green flooring, Norden M-9 bombsight & cheek windows!
     """
-    # Interior bombardier compartment (strictly inset inside blunt B-17G nose envelope!)
-    inset_bulkhead("NoseRearBulkhead", 1.75, -1.86, 0.08, 0.065, exterior, mats["cockpit_dark"])
-    # Tapered floor slab conforming strictly inside curved lower nose (s = 0.55..1.72 -> ZERO protrusion!)
+    # Interior bombardier compartment (strictly inset inside T.O. 01-20EF-2 B-17G nose envelope!)
+    inset_bulkhead("NoseRearBulkhead", 1.75, -1.78, 0.02, 0.065, exterior, mats["cockpit_dark"])
+    # Tapered floor slab conforming strictly inside curved lower nose (s = 0.60..1.72 -> ZERO protrusion!)
     floor_rings = []
-    for s_f in (0.55, 0.85, 1.22, 1.72):
+    for s_f in (0.60, 0.90, 1.25, 1.72):
         yf = _y(s_f)
         wf, _, bot_f, _ = fuselage_station_at(yf)
-        zf_top = max(bot_f + 0.18, -1.52)
+        zf_top = max(bot_f + 0.22, -1.46)
         zf_bot = zf_top - 0.045
-        hw = max(0.24, wf * 0.66 - 0.08)
+        hw = max(0.22, wf * 0.62 - 0.08)
         floor_rings.append([(-hw, yf, zf_top), (hw, yf, zf_top), (hw, yf, zf_bot), (-hw, yf, zf_bot)])
     loft("BombardierFloor", floor_rings, exterior, mats["interior"],
          cap_start=True, cap_end=True, split_angle_deg=40.0)
-    box("BombardierMat", (0.0, _y(1.20), -1.46), (0.44, 0.58, 0.05), exterior, mats["leather"])
+    box("BombardierMat", (0.0, _y(1.25), -1.41), (0.42, 0.56, 0.05), exterior, mats["leather"])
     # Norden M-9 bombsight on articulated pedestal right behind optical nose pane
-    cylinder("NordenPost", (0.0, _y(0.64), -1.24), 0.024, 0.36, exterior, mats["metal_strut"], vertices=8)
+    cylinder("NordenPost", (0.0, _y(0.66), -1.14), 0.024, 0.26, exterior, mats["metal_strut"], vertices=8)
     box("NordenStabilizer", (0.0, _y(0.58), -1.04), (0.18, 0.20, 0.14), exterior, mats["cockpit_dark"])
     box("NordenSightHead", (0.0, _y(0.52), -0.88), (0.14, 0.16, 0.14), exterior, mats["metal_hub"])
     cylinder("NordenTelescope", (0.0, _y(0.42), -0.88), 0.028, 0.12, exterior, mats["cockpit_dark"],
@@ -932,6 +932,15 @@ def _load_fin_outline() -> list[tuple[float, float, float]]:
             )
             for i in range(len(rows))
         ]
+    # Smooth C1 dorsal-fin fillet trim (z = 0.70..1.60 m) matching T.O. 01-20EF-2 concave sweep
+    rows = [
+        (
+            z,
+            le + (0.38 * (math.sin(math.pi * (z - 0.70) / 0.90) ** 2) if 0.70 < z < 1.60 else 0.0),
+            te,
+        )
+        for z, le, te in rows
+    ]
     return rows
 
 
@@ -1620,29 +1629,32 @@ def build_twin_m2_guns(prefix: str, xs: tuple[float, ...], p0_yz: tuple[float, f
 
 
 def build_turrets_and_details(exterior, mats):
-    # --- 1. Bendix Chin Turret under forward nose (s = 0.70..1.90, USAF SAC / FM 30-30 B-17G!) ---
+    # --- 1. Bendix Chin Turret under forward nose (s = 0.70..1.90, USAF SAC 1949 B-17G: pod bot -2.23, guns -2.04) ---
     cy = _y(1.24)
     _, _, c_bot, _ = fuselage_station_at(cy)
+    c_pod_z = -1.89  # fixed SAC 1949 / gunners.json datum (independent of sleeker raised nose chin)
     chin_rings = [
         superellipse_ring(0.0, _y(st_c), zc_c, rx_c, rz_c, 2.4, 2.8, 22)
         for st_c, zc_c, rx_c, rz_c in (
-            (0.70, c_bot - 0.02, 0.24, 0.16),
-            (0.92, c_bot - 0.09, 0.40, 0.24),
-            (1.24, c_bot - 0.11, 0.44, 0.25),
-            (1.56, c_bot - 0.08, 0.36, 0.20),
-            (1.90, c_bot + 0.02, 0.16, 0.09),
+            (0.70, c_pod_z - 0.02, 0.24, 0.16),
+            (0.92, c_pod_z - 0.09, 0.40, 0.23),
+            (1.24, c_pod_z - 0.10, 0.44, 0.24),
+            (1.56, c_pod_z - 0.07, 0.36, 0.20),
+            (1.90, c_pod_z + 0.04, 0.16, 0.09),
         )
     ]
     chin = loft("ChinTurret", chin_rings, exterior, mats["airframe"],
                 cap_start=True, cap_end=True, split_angle_deg=48.0)
     set_part_tag(chin, 6)
-    # Cast gunmetal collar ring, recessed front gun slots & twin forward .50 cal M2 Brownings
-    cylinder("ChinTurretCollar", (0.0, cy, c_bot + 0.03), 0.42, 0.08,
+    # Cast gunmetal collar ring extending cleanly up into the raised nose chin (zero gap), gun slots & twin .50 cal M2s
+    collar_top = c_bot + 0.06
+    collar_bot = c_pod_z - 0.04
+    cylinder("ChinTurretCollar", (0.0, cy, 0.5 * (collar_top + collar_bot)), 0.41, collar_top - collar_bot,
              exterior, mats["metal_strut"], axis=(0, 0, 1), vertices=22)
     for sx in (-0.14, 0.14):
-        box(f"ChinGunSlot_{sx:+.2f}", (sx, _y(0.82), c_bot - 0.13), (0.080, 0.12, 0.12),
+        box(f"ChinGunSlot_{sx:+.2f}", (sx, _y(0.82), c_pod_z - 0.14), (0.080, 0.12, 0.12),
             exterior, mats["exhaust_bore"])
-    build_twin_m2_guns("Chin", (-0.14, 0.14), (_y(0.94), c_bot - 0.13), (_y(0.14), c_bot - 0.15), exterior, mats)
+    build_twin_m2_guns("Chin", (-0.14, 0.14), (_y(0.94), c_pod_z - 0.14), (_y(0.14), c_pod_z - 0.16), exterior, mats)
 
     # --- 2. Sperry Upper Dorsal Turret (blueprint station s = 5.55, top at +1.04 m!) ---
     dy = _y(DORSAL_TURRET_S)
@@ -2387,7 +2399,7 @@ def consolidate(exterior, mats):
         ("ExteriorExhaust", mats["exhaust"]),
         ("ExteriorExhaustBore", mats["exhaust_bore"]),
         ("ExteriorGunMetal", mats["gun_metal"]),
-        ("ExteriorDark", mats["dark"]),
+        ("ExteriorHardware", mats["dark"]),
         ("ExteriorWheelWell", mats["wheel_well"]),
         ("ExteriorInterior", mats["interior"]),
         ("ExteriorCockpitDark", mats["cockpit_dark"]),

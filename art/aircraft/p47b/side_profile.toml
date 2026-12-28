@@ -1,0 +1,216 @@
+# Side outline of the Republic P-47B Thunderbolt (razorback) in the frame of the model
+# (y forward, z up, metres). Checked by tools/check_side_profile.py (spec 0140).
+#
+# Sources (measured only; reference-photos/ is never committed, and no CC BY-SA drawing is used):
+#   A   USAAF AN 01-65BC-2, Erection and Maintenance Instructions for Army Models P-47 Series,
+#       page 3 (revised 25 Nov 1944; public domain, committed at
+#       docs/art/reference/p47d-25/P47D_AN01-65BC-2_p3.png; 1724x2525).
+#       Side view calibrated from spinner tip (u=250.5) to rudder TE (u=1474.0) across the
+#       P-47B 10.670 m (35 ft 0 in) length (px_y = 114.69 px/m) and from the thrust line
+#       (v=2187.9) to the 6'-10 1/32" (2.084 m) vertical fin crown (v=1942.5) and 12" (0.305 m)
+#       tailplane datum (v=2152.0), both giving px_z = 117.78 px/m.
+#       Top view isotropic 119.72 px/m verified from both 40'-9 5/16" span and overall length.
+#   P   USAAF command side-profile photograph of razorback P-47D-21-RA 43-25649 (public domain,
+#       Wikimedia Commons) confirming cowl depth, razorback canopy crown (~+1.17 m above thrust
+#       line), sleek tapered aft belly, and vertical fin silhouette.
+#   H   USAAF AN 01-65BC-1 / AN 01-65BC-2 factory dimensions & art/aircraft/p47b/gear_reference.toml:
+#       40'-9 5/16" (12.42 m) wingspan, 35'-0" (10.67 m) P-47B length, 54 in (1.372 m) R-2800
+#       cowling width (half_w = 0.686 m), 12'-2" (3.71 m) 4-blade Curtiss Electric propeller,
+#       864x229 mm main tyres (15'-7" = 4.75 m track), 340 mm tail tyre.
+#
+# Frame: origin at CoG, thrust line z = 0.000 m, spinner tip y = +3.313 m, propeller blade
+# plane y = +3.040 m, rudder trailing edge y = -7.355 m.
+
+tolerance_m = 0.03
+
+# Upper outline: horse-collar R-2800 cowl, windscreen, razorback hood, turtledeck spine, fin. [y, z]
+top = [
+  [2.60, 0.630], [2.40, 0.670], [2.00, 0.725], [1.60, 0.770], [1.20, 0.800],
+  [0.80, 0.815], [0.40, 0.820], [0.00, 0.822],
+  # Razorback windscreen & birdcage canopy roof (A & P consensus; flush frame crown ~1.165-1.185)
+  [-0.25, 0.970], [-0.50, 1.125], [-0.75, 1.165], [-1.10, 1.165], [-1.45, 1.155], [-1.80, 1.120],
+  # Razorback turtledeck spine tapering cleanly into fin root (A & P)
+  [-2.20, 1.075], [-2.60, 1.030], [-3.10, 0.940], [-3.60, 0.850],
+  [-4.10, 0.755], [-4.60, 0.670], [-5.00, 0.600], [-5.35, 0.550],
+  # Vertical fin leading edge ramp & 6'-10 1/32" (2.084 m) fin crown (A)
+  [-5.80, 1.060], [-6.20, 1.720], [-6.45, 1.995], [-6.70, 2.084], [-6.93, 1.950],
+]
+
+# Lower outline: horse-collar chin duct, wing centre belly, turbo exhaust shroud, tailcone. [y, z]
+# Aft tapered belly follows P & A (open tailwheel bay cutout at y in [-6.06, -5.27] omitted).
+bottom = [
+  [2.60, -0.905], [2.20, -0.975], [1.80, -1.025], [1.40, -1.060], [1.00, -1.095],
+  [0.50, -1.110], [0.00, -1.100], [-0.60, -1.070], [-1.20, -1.020], [-1.80, -0.955],
+  [-2.40, -0.875], [-3.00, -0.790], [-3.60, -0.700],
+  # Ventral GE turbosupercharger shroud under rear fuselage (A)
+  [-4.20, -0.765],
+  # Clean tailcone aft of tailwheel bay to rudder heel (A & P)
+  [-4.80, -0.485], [-6.40, -0.150], [-6.90, -0.030],
+]
+
+# Steep edges and structural joints.
+[[edge]]
+name = "cowling nose lip, upper"
+node = ["FuselageFront"]
+edge = "front"
+z = 0.40
+y = 2.885
+tolerance_m = 0.03
+
+[[edge]]
+name = "fin leading edge, low"
+node = ["ExteriorStatic"]
+edge = "front"
+z = 0.80
+y = -5.655
+aft_of = -5.0
+
+[[edge]]
+name = "fin leading edge, middle"
+node = ["ExteriorStatic"]
+edge = "front"
+z = 1.20
+y = -5.900
+aft_of = -5.0
+
+[[edge]]
+name = "fin leading edge, high"
+node = ["ExteriorStatic"]
+edge = "front"
+z = 1.60
+y = -6.145
+aft_of = -5.0
+
+[[edge]]
+name = "fin leading edge, upper"
+node = ["ExteriorStatic"]
+edge = "front"
+z = 1.85
+y = -6.310
+aft_of = -5.0
+
+[[edge]]
+name = "rudder trailing edge, low"
+node = ["RudderSurface"]
+edge = "rear"
+z = 0.60
+y = -7.350
+
+[[edge]]
+name = "rudder trailing edge, middle"
+node = ["RudderSurface"]
+edge = "rear"
+z = 1.20
+y = -7.300
+
+[[edge]]
+name = "rudder trailing edge, high"
+node = ["RudderSurface"]
+edge = "rear"
+z = 1.60
+y = -7.165
+
+[[edge]]
+name = "rudder trailing edge, upper"
+node = ["RudderSurface"]
+edge = "rear"
+z = 1.85
+y = -7.015
+
+# Sill, glazing, and tailplane levels.
+[[level]]
+name = "razorback canopy sill, mid"
+node = ["Canopy"]
+side = "low"
+window = [-1.15, -0.95]
+z = 0.740
+tolerance_m = 0.02
+
+[[level]]
+name = "razorback canopy sill, rear"
+node = ["Canopy"]
+side = "low"
+window = [-1.85, -1.65]
+z = 0.730
+tolerance_m = 0.02
+
+[[level]]
+name = "razorback canopy crown"
+node = ["Canopy"]
+side = "high"
+window = [-1.25, -0.75]
+z = 1.175
+tolerance_m = 0.025
+
+[[level]]
+name = "elevator hinge line"
+node = ["ElevatorSurfL", "ElevatorSurfR"]
+side = "middle"
+window = [-7.10, -6.80]
+z = 0.315
+tolerance_m = 0.025
+
+# Half widths from factory R-2800 54-in cowl (0.686 m) & AN 01-65BC-2 top view.
+[[width]]
+name = "R-2800 cowling, half width"
+node = ["FuselageFront"]
+y = 1.80
+x = 0.685
+tolerance_m = 0.02
+
+[[width]]
+name = "razorback canopy, half width at bow"
+node = ["Canopy"]
+y = -0.65
+x = 0.384
+tolerance_m = 0.015
+
+[[width]]
+name = "razorback canopy, half width at mid"
+node = ["Canopy"]
+y = -1.10
+x = 0.388
+tolerance_m = 0.015
+
+[[width]]
+name = "rear fuselage, half width at y -3.20"
+node = ["FuselageRear"]
+y = -3.20
+x = 0.610
+tolerance_m = 0.025
+
+[[width]]
+name = "rear fuselage, half width at y -4.70"
+node = ["FuselageRear"]
+y = -4.70
+x = 0.450
+tolerance_m = 0.025
+
+# Parts outside the airframe skin (wheels, 4-blade 3.71 m Curtiss Electric prop, spinner hub).
+[[part]]
+name = "main wheel"  # H: 864 x 224 mm tyre on extended oleo
+node = ["GearWheelL_tyre", "GearWheelR_tyre"]
+at_y = { middle = 0.640 }
+at_z = { middle = -1.780 }
+tolerance_m = 0.025
+
+[[part]]
+name = "tail wheel"  # H: 340 x 125 mm retractable tail tyre
+node = ["GearWheelTail_tyre"]
+at_y = { middle = -5.570 }
+at_z = { middle = -0.700 }
+tolerance_m = 0.025
+
+[[part]]
+name = "propeller hub spinner"  # A: nose tip at y = +3.313 m
+node = ["PropellerHubDome"]
+at_y = { front = 3.313 }
+at_z = { middle = 0.000 }
+tolerance_m = 0.02
+
+[[part]]
+name = "propeller disc"  # H: 3.71 m 4-blade Curtiss Electric at 45-deg X pose (z = +-1.34 m)
+node = ["PropellerBlades", "PropellerBladesTips"]
+at_y = { middle = 3.040 }
+at_z = { high = 1.342, low = -1.342 }
+tolerance_m = 0.025

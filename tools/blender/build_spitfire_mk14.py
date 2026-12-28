@@ -131,10 +131,11 @@ SILL_Z = THRUST_Z + 0.315  # 0.465 (matches lowered Mk XIVe sill: ~215 mm below 
 CANOPY_TOP = BP.top_curve(
     windows=[(_y(WINDSCREEN_S - 0.02), _y(9.9))],
     anchors=[(_y(WINDSCREEN_S), 0.645),
-             (_y(HOOD_FRONT_S), 0.870),
-             (_y(4.55), 0.916),
-             (_y(4.80), 0.905),
-             (_y(5.15), 0.785),
+             (_y(HOOD_FRONT_S), 0.858),
+             (_y(4.55), 0.880),
+             (_y(4.78), 0.863),
+             (_y(5.02), 0.802),
+             (_y(5.26), 0.672),
              (_y(HOOD_REAR_S), 0.565),
              (_y(HOOD_REAR_S + 0.08), 0.555)],
     radius=1,
@@ -440,10 +441,39 @@ def build_and_slice_mk14_fuselage(
     #    - Extend aft tailcone slightly to Y = -4.50 to meet enlarged Griffon fin/rudder post
     for v in bm.verts:
         p = v.co
-        # (a) Griffon 65 forward cowling stretch
+        # (a) Griffon 65 forward cowling stretch & sleek lower nose upward tuck
+        #     (FM 30-30 & CF-GMZ: smooth upward-swept lower Griffon cowling ahead of y=2.85,
+        #      removing MH434's deeper Merlin-66 lower chin overhang.)
         if p.y > 2.25:
             t_f = smoothstep_scalar(2.25, 3.88, p.y)
             p.y += 0.200 * t_f
+            # Sleek Griffon lower nose taper below thrust line (y in [2.65, 4.16])
+            if p.y > 2.65 and p.z < THRUST_Z:
+                # Piecewise-linear target lower belly matching FM 30-30 & CF-GMZ
+                nose_pts = (
+                    (2.65, -0.585), (2.85, -0.535), (3.00, -0.485),
+                    (3.30, -0.435), (3.60, -0.355), (4.00, -0.215), (4.16, -0.175),
+                )
+                # Raw MH434 shifted lower belly envelope at the same stretched y
+                raw_pts = (
+                    (2.65, -0.590), (2.85, -0.580), (3.00, -0.573),
+                    (3.30, -0.552), (3.60, -0.498), (4.00, -0.295), (4.16, -0.175),
+                )
+                def _interp_y(pts, yq):
+                    if yq <= pts[0][0]:
+                        return pts[0][1]
+                    if yq >= pts[-1][0]:
+                        return pts[-1][1]
+                    for (y0, z0), (y1, z1) in zip(pts, pts[1:]):
+                        if y0 <= yq <= y1:
+                            return z0 + (z1 - z0) * (yq - y0) / (y1 - y0)
+                    return pts[-1][1]
+                z_tgt = _interp_y(nose_pts, p.y)
+                z_raw = _interp_y(raw_pts, p.y)
+                if z_tgt > z_raw + 1e-4:
+                    scale_z = (THRUST_Z - z_tgt) / max(THRUST_Z - z_raw, 0.10)
+                    wy_n = smoothstep_scalar(2.65, 2.95, p.y) * (1.0 - smoothstep_scalar(4.02, 4.16, p.y))
+                    p.z = THRUST_Z + (p.z - THRUST_Z) * (1.0 - wy_n + wy_n * scale_z)
             t_ring = smoothstep_scalar(3.85, 4.16, p.y)
             if t_ring > 0.0:
                 dx = p.x
@@ -665,23 +695,24 @@ def build_and_slice_mk14_fuselage(
                       cap_start=True, cap_end=True, split_angle_deg=45.0)
         skirt_parts.append(bl_obj)
 
-    # 5. Lower Griffon chin carburettor/oil-cooler intake bulge (Y in [2.35, 3.60])
-    #    Built as a watertight shell with a rolled front lip curving aft into a recessed throat.
+    # 5. Tucked Griffon 65 wing-root carburettor intake scoop (Y in [1.85, 2.86])
+    #    Matches FM 30-30 & CF-GMZ: sleek lower nose ahead of y=2.86, compact scoop tucked at wing root
+    #    reaching z ~ -0.665 m at y = 2.40 and tapering cleanly aft into the wing belly.
     chin_rings = []
-    chin_front, chin_back = 3.60, 2.35
+    chin_front, chin_back = 2.86, 1.85
     for t, rx, rz, z_off in (
-        (0.00, 0.060, 0.040, 0.030),
-        (0.22, 0.140, 0.105, 0.018),
-        (0.55, 0.190, 0.172, 0.008),
-        (0.84, 0.195, 0.185, 0.005),
-        (0.97, 0.186, 0.176, 0.005),
-        (1.00, 0.174, 0.162, 0.005),  # rolled nose lip
-        (0.98, 0.156, 0.144, 0.005),  # inner lip return
-        (0.88, 0.148, 0.136, 0.005),  # recessed throat backplate (Y ~ 3.45)
+        (0.00, 0.060, 0.020, 0.018),
+        (0.20, 0.130, 0.055, 0.012),
+        (0.55, 0.165, 0.078, 0.006),
+        (0.84, 0.155, 0.062, 0.005),
+        (0.97, 0.142, 0.056, 0.005),
+        (1.00, 0.130, 0.050, 0.005),  # rolled nose lip
+        (0.98, 0.116, 0.044, 0.005),  # inner lip return
+        (0.88, 0.110, 0.040, 0.005),  # recessed throat backplate (Y ~ 2.74)
     ):
         yc = chin_back + (chin_front - chin_back) * t
         hit, _, _, _ = bvh_cowl.ray_cast(Vector((0.0, yc, -1.5)), Vector((0.0, 0.0, 1.0)), 2.0)
-        z_skin = hit.z if hit is not None else -0.45
+        z_skin = hit.z if hit is not None else -0.58
         cz = z_skin + z_off
         ring = []
         for j in range(16):
@@ -778,25 +809,27 @@ def build_griffon_fin_and_rudder(
     """Build enlarged Spitfire F Mk XIV broad vertical fin and curved Griffon rudder."""
     hinge_y = -4.48
     root_z = -0.02
-    top_z = 1.72  # gives ~2.43 m level silhouette height over lower radiator (-0.71)
+    top_z = 1.62  # FM 30-30 & CF-GMZ broad Griffon XIV crown (+1.620 m)
 
     # Profile stations: (z, leading_edge_y, trailing_edge_y)
-    # Smoothly blended lower sternpost fairing + broad dorsal entry from Y = -3.15 rising
-    # into tall broad XIV apex at Z=1.72, with curved Griffon rudder sweeping back to Y = -5.10.
+    # Measured from FM 30-30 sheet 199 & SDASM CF-GMZ: broad dorsal entry at Y = -3.18 rising
+    # to the broad XIV crown at Z = 1.620 (Y = -4.45), with curved horn-balanced rudder sweeping
+    # cleanly down through (-4.65, 1.545), (-4.85, 1.345), (-5.00, 1.030) to (-5.07, 0.72).
     profile = [
         (-0.07, -4.36, -4.64),
         (0.02, -4.24, -4.82),
         (0.20, -4.05, -4.96),
         (0.42, -3.72, -5.06),
-        (0.56, -3.18, -5.10),  # dorsal fin fillet entry on cut-down spine
-        (0.72, -3.45, -5.10),
-        (0.92, -3.70, -5.08),
-        (1.14, -3.88, -5.04),
-        (1.34, -4.02, -4.96),
-        (1.50, -4.16, -4.85),  # aerodynamic horn balance transition
-        (1.62, -4.28, -4.70),
-        (1.70, -4.40, -4.58),
-        (1.72, -4.45, -4.52),
+        (0.56, -3.18, -5.09),  # dorsal fin fillet entry on cut-down spine
+        (0.72, -3.44, -5.08),
+        (0.85, -3.60, -5.06),
+        (1.00, -3.74, -5.015),
+        (1.18, -3.89, -4.93),
+        (1.34, -4.01, -4.835),
+        (1.44, -4.10, -4.765),  # aerodynamic horn balance transition
+        (1.53, -4.21, -4.670),
+        (1.59, -4.32, -4.575),
+        (1.62, -4.42, -4.495),
     ]
 
     fin_rings = []
@@ -804,8 +837,8 @@ def build_griffon_fin_and_rudder(
     hinge_z = 0.80
     for z, le_y, te_y in profile:
         chord = max(0.08, le_y - te_y)
-        # Above Z=1.50 the rudder horn balance sweeps ahead of the vertical hinge post
-        local_hinge_y = hinge_y if z < 1.48 else (hinge_y + (le_y - hinge_y) * min(0.65, (z - 1.48) / 0.24))
+        # Above Z=1.38 the rudder horn balance sweeps ahead of the vertical hinge post
+        local_hinge_y = hinge_y if z < 1.38 else (hinge_y + (le_y - hinge_y) * min(0.65, (z - 1.38) / 0.24))
         hinge_frac = max(0.18, min(0.82, (le_y - local_hinge_y) / chord))
         thickness = 0.105 - 0.040 * max(0.0, min(1.0, (z - 0.45) / (top_z - 0.45)))
 
@@ -915,22 +948,22 @@ def build_mk14_radiators_and_details(
         rad_flap.data.transform(Matrix.Translation(-flap_pivot) @ rad_flap.matrix_world)
         rad_flap.matrix_world = Matrix.Translation(flap_pivot)
 
-    # 2. Chin intake dark mouth & internal honeycomb core — recessed 6 cm inside rolled chin scoop throat
-    chin_y_mouth = 3.515
-    chin_y_core = 3.485
+    # 2. Tucked wing-root carburettor intake dark mouth & internal honeycomb core
+    chin_y_mouth = 2.790
+    chin_y_core = 2.765
     hit_ch, _, _, _ = bvh_ff.ray_cast(Vector((0.0, chin_y_mouth, -1.50)), Vector((0.0, 0.0, 1.0)), 1.5)
-    z_chin_bot = hit_ch.z if hit_ch is not None else -0.65
-    z_chin_mid = z_chin_bot + 0.092
+    z_chin_bot = hit_ch.z if hit_ch is not None else -0.62
+    z_chin_mid = z_chin_bot + 0.042
     hw_parts.append(loft("ChinIntakeMouth", [
-        [(0.132 * math.cos(a), chin_y_mouth - 0.012, z_chin_mid + 0.054 * math.sin(a))
+        [(0.102 * math.cos(a), chin_y_mouth - 0.010, z_chin_mid + 0.032 * math.sin(a))
          for a in (math.tau * i / 18 for i in range(18))],
-        [(0.132 * math.cos(a), chin_y_mouth + 0.010, z_chin_mid + 0.054 * math.sin(a))
+        [(0.102 * math.cos(a), chin_y_mouth + 0.008, z_chin_mid + 0.032 * math.sin(a))
          for a in (math.tau * i / 18 for i in range(18))],
     ], exterior, mats["exhaust_bore"], cap_start=True, cap_end=True, split_angle_deg=45.0))
     hw_parts.append(loft("ChinIntakeCore", [
-        [(0.128 * math.cos(a), chin_y_core - 0.012, z_chin_mid + 0.050 * math.sin(a))
+        [(0.098 * math.cos(a), chin_y_core - 0.010, z_chin_mid + 0.029 * math.sin(a))
          for a in (math.tau * i / 18 for i in range(18))],
-        [(0.128 * math.cos(a), chin_y_core + 0.012, z_chin_mid + 0.050 * math.sin(a))
+        [(0.098 * math.cos(a), chin_y_core + 0.010, z_chin_mid + 0.029 * math.sin(a))
          for a in (math.tau * i / 18 for i in range(18))],
     ], exterior, mats["rad_core"], cap_start=True, cap_end=True, split_angle_deg=45.0))
 
@@ -1247,8 +1280,8 @@ def build_mk14_canopy(
                                          0.013, exterior, mats["airframe"], vertices=10))
         wf_parts.append(cylinder_between(f"WindQuarterArch_{s:+.0f}", sill_bow, sh_pt,
                                          0.013, exterior, mats["airframe"], vertices=10))
-    # Rear-view mirror blister on windscreen crown
-    wf_parts.append(box("WindscreenMirror", (0.0, bow_y + 0.025, 0.870), (0.105, 0.052, 0.042),
+    # Rear-view mirror blister on windscreen crown (tracks lowered CANOPY_TOP)
+    wf_parts.append(box("WindscreenMirror", (0.0, bow_y + 0.025, 0.858), (0.105, 0.052, 0.042),
                         exterior, mats["airframe"], rotation=(math.radians(-10.0), 0.0, 0.0)))
     wind_frame = join_meshes("WindscreenFrame", wf_parts, exterior)
     set_part_tag(wind_frame, 4)

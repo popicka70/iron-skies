@@ -45,3 +45,61 @@ require_extended_heads = true
 gate = true
 bars = ["Inner *"]
 not_a_support = ["*shadow*"]
+
+# Measured cockpit stations of the real Avro Lancaster B Mk I in the frame of the model
+# (x right, y forward, z up, metres; spec 0139). Exported cockpit Z includes COCKPIT_DZ = -0.175 m.
+# Sources (measured only; reference-photos/ is never committed):
+#   P1   Avro_Lancaster_Instrument_Panel.jpg (1920x1440 straight-on museum B Mk I instrument panel,
+#        1.163 px/mm from standard RAF 3.25 in / 82.55 mm 6-pack dial bezels; anchored to Horizon
+#        at PILOT_X = -0.340 m, Z = 1.267 m).
+#   AP   A.P. 2062A, C & F Pilot's and Flight Engineer's Notes (Public Domain), Part VI Fig. 1
+#        (Instrument Panel #1-#42), Fig. 2 (Port Side & hip trim/gear/flap box #43-#67), and
+#        Fig. 3 (Starboard Flight Engineer's Panel #68-#81).
+#   G4G  Wartime "G for George" pilot view & BBMF/museum cockpit photos (single-pilot port seat,
+#        Avro spectacle yoke, raised pilot deck, central 4-Merlin quadrant, P.4 bowl compass).
+[layout]
+item = [
+  { name = "pilot's eye", eye = true, x_mid = [-0.340, 0.020], y_mid = [3.860, 0.040], z_mid = [1.445, 0.025], source = "AP Fig. 1/2, G4G" },
+  # Standard RAF 6-Pack blind-flying panel centered on PILOT_X = -0.340 m (P1: 96-101 mm X pitch, 101 mm Z pitch)
+  { name = "Airspeed dial", objects = ["Airspeed dial"], x_mid = [-0.442, 0.015], y_mid = [4.477, 0.025], z_mid = [1.265, 0.015], source = "P1, AP Fig. 1 #1" },
+  { name = "Horizon dial", objects = ["Horizon dial"], x_mid = [-0.340, 0.015], y_mid = [4.477, 0.025], z_mid = [1.267, 0.015], source = "P1, AP Fig. 1 #1" },
+  { name = "Climb dial", objects = ["Climb dial"], x_mid = [-0.236, 0.015], y_mid = [4.477, 0.025], z_mid = [1.265, 0.015], source = "P1, AP Fig. 1 #1" },
+  { name = "Altitude dial", objects = ["Altitude dial"], x_mid = [-0.442, 0.015], y_mid = [4.477, 0.025], z_mid = [1.167, 0.015], source = "P1, AP Fig. 1 #1" },
+  { name = "Direction dial", objects = ["Direction dial"], x_mid = [-0.340, 0.015], y_mid = [4.477, 0.025], z_mid = [1.167, 0.015], source = "P1, AP Fig. 1 #1" },
+  { name = "TurnBank dial", objects = ["TurnBank dial"], x_mid = [-0.236, 0.015], y_mid = [4.477, 0.025], z_mid = [1.167, 0.015], source = "P1, AP Fig. 1 #1" },
+  # Upper crash-brow navigation indicators (P1: DF directly above Climb, DR Compass above 6-pack/Boost gap)
+  { name = "DF visual indicator", objects = ["DfIndicator dial"], x_mid = [-0.225, 0.020], y_mid = [4.430, 0.030], z_mid = [1.393, 0.025], source = "P1, AP Fig. 1 #2" },
+  { name = "DR compass repeater", objects = ["DR compass dial"], x_mid = [-0.115, 0.020], y_mid = [4.428, 0.030], z_mid = [1.397, 0.025], source = "P1, AP Fig. 1 #5" },
+  # 4x Merlin XX Boost (top, 17 mm below Horizon) & 4x RPM (bottom, level with lower 6-pack; P1: 80-83 mm pitch)
+  { name = "Boost 1 dial", objects = ["Boost1 dial"], x_mid = [-0.075, 0.020], y_mid = [4.498, 0.025], z_mid = [1.250, 0.018], source = "P1, AP Fig. 1 #8" },
+  { name = "Boost 2 dial", objects = ["Boost2 dial"], x_mid = [0.008, 0.020], y_mid = [4.498, 0.025], z_mid = [1.250, 0.018], source = "P1, AP Fig. 1 #8" },
+  { name = "Boost 3 dial", objects = ["Boost3 dial"], x_mid = [0.091, 0.020], y_mid = [4.498, 0.025], z_mid = [1.250, 0.018], source = "P1, AP Fig. 1 #8" },
+  { name = "Boost 4 dial", objects = ["Boost4 dial"], x_mid = [0.174, 0.020], y_mid = [4.498, 0.025], z_mid = [1.250, 0.018], source = "P1, AP Fig. 1 #8" },
+  { name = "RPM 1 dial", objects = ["Rpm1 dial"], x_mid = [-0.075, 0.020], y_mid = [4.498, 0.025], z_mid = [1.167, 0.018], source = "P1, AP Fig. 1 #9" },
+  { name = "RPM 2 dial", objects = ["Rpm2 dial"], x_mid = [0.008, 0.020], y_mid = [4.498, 0.025], z_mid = [1.167, 0.018], source = "P1, AP Fig. 1 #9" },
+  { name = "RPM 3 dial", objects = ["Rpm3 dial"], x_mid = [0.091, 0.020], y_mid = [4.498, 0.025], z_mid = [1.167, 0.018], source = "P1, AP Fig. 1 #9" },
+  { name = "RPM 4 dial", objects = ["Rpm4 dial"], x_mid = [0.174, 0.020], y_mid = [4.498, 0.025], z_mid = [1.167, 0.018], source = "P1, AP Fig. 1 #9" },
+  # Far-port vertical instrument column (P1: Watch #41, Beam Approach #40, Undercarriage #38, P.4 Bowl Compass #37)
+  { name = "Watch dial", objects = ["Watch dial"], x_mid = [-0.600, 0.022], y_mid = [4.498, 0.025], z_mid = [1.250, 0.020], source = "P1, AP Fig. 1 #41" },
+  { name = "BeamApproach dial", objects = ["BeamApproach dial"], x_mid = [-0.600, 0.022], y_mid = [4.498, 0.025], z_mid = [1.188, 0.020], source = "P1, AP Fig. 1 #40" },
+  { name = "Undercarriage dial", objects = ["UndercarriageDial dial"], x_mid = [-0.600, 0.022], y_mid = [4.498, 0.025], z_mid = [1.125, 0.020], source = "P1, AP Fig. 1 #38" },
+  { name = "P.4 bowl compass", objects = ["P4 compass bowl"], x_mid = [-0.625, 0.030], y_mid = [4.425, 0.035], z_mid = [1.025, 0.025], source = "P1, AP Fig. 1 #37" },
+  # Starboard front panel gauges & feathering buttons (P1, AP Fig. 1 #16-#26)
+  { name = "Flap position indicator", objects = ["FlapInd dial"], x_mid = [0.220, 0.025], y_mid = [4.498, 0.025], z_mid = [1.095, 0.022], source = "P1, AP Fig. 1 #26" },
+  { name = "Oxygen altimeter dial", objects = ["OxygenAlt dial"], x_mid = [0.390, 0.025], y_mid = [4.498, 0.025], z_mid = [1.215, 0.022], source = "P1, AP Fig. 1 #18" },
+  { name = "Suction gauge", objects = ["Suction dial"], x_mid = [0.560, 0.025], y_mid = [4.498, 0.025], z_mid = [1.215, 0.022], source = "P1, AP Fig. 1 #23" },
+  { name = "Triple brake pressure dial", objects = ["TriplePress dial"], x_mid = [0.560, 0.025], y_mid = [4.498, 0.025], z_mid = [1.130, 0.022], source = "P1, AP Fig. 1 #20" },
+  # Central 4-Merlin quadrant, hip trim/gear/flap box, yoke, pedals & pilot seat (AP Fig. 1 & 2, G4G)
+  { name = "Avro 4-Merlin quadrant drum", objects = ["Merlin semicircular drum"], x_mid = [0.000, 0.030], y_mid = [4.335, 0.040], z_mid = [1.030, 0.030], source = "P1, AP Fig. 1 #28/#29" },
+  { name = "Avro spectacle yoke rim", objects = ["Avro spectacle wheel rim"], x_mid = [-0.340, 0.020], y_mid = [4.099, 0.050], z_mid = [1.120, 0.045], source = "AP Fig. 2, G4G" },
+  { name = "RAF rudder pedals", objects = ["Rudder pedal plate *"], x_mid = [-0.340, 0.025], y_mid = [4.623, 0.050], z_mid = [0.804, 0.035], source = "AP Fig. 1 #31" },
+  { name = "hip elevator trim wheel", objects = ["Elevator trim wheel"], x_mid = [-0.112, 0.030], y_mid = [3.910, 0.045], z_mid = [0.800, 0.035], source = "AP Fig. 2 #61" },
+  { name = "pilot raised seat pan", objects = ["Pilot seat pan"], x_mid = [-0.340, 0.025], y_mid = [3.740, 0.050], z_mid = [0.841, 0.035], source = "G4G" },
+  { name = "pilot armoured headrest", objects = ["Pilot seat headrest"], x_mid = [-0.340, 0.025], y_mid = [3.596, 0.045], z_mid = [1.425, 0.035], source = "G4G" },
+  { name = "windscreen flat panes", objects = ["ArmourPane"], y_min = [4.435, 0.030], y_max = [4.765, 0.030], z_min = [1.035, 0.025], z_max = [1.635, 0.030], source = "AP Fig. 1, E" },
+  # Starboard vertical Flight Engineer's panel (AP Fig. 3 #68-#81)
+  { name = "Flight Engineer vertical board", objects = ["Flight engineer vertical board"], x_mid = [0.700, 0.040], y_mid = [3.740, 0.050], z_mid = [1.070, 0.035], source = "AP Fig. 3" },
+  { name = "Engineer OilTemp 1-4 row", objects = ["OilTemp* dial"], y_mid = [4.065, 0.040], z_mid = [1.181, 0.030], source = "AP Fig. 3 #71" },
+  { name = "Engineer Coolant 1-4 row", objects = ["Coolant* dial"], y_mid = [4.065, 0.040], z_mid = [1.109, 0.030], source = "AP Fig. 3 #72" },
+  { name = "Engineer FuelQty 1-6 cluster", objects = ["FuelQty_* dial"], y_mid = [3.708, 0.045], z_mid = [1.018, 0.035], source = "AP Fig. 3 #74" },
+]

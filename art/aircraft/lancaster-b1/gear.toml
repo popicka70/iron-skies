@@ -1,5 +1,5 @@
-base = "3bc1399bc4a789f4f38e12b6ffdf21481dcb12e468ed1e1060c77eabcb62f440"
-base_size = 14956659
+base = "934dfbb8486d7620f29b16824db66d112f9d952d1c5450db24e4fdb3890bdd2a"
+base_size = 14848934
 close_skin = true   # the back of the radiator lips
 # The dark plate of the old wheel bay under the inner nacelle.
 clean = [ { object = "ExteriorExhaustBore", box = [3.0, 4.0, -1.20, 0.75, -1.00, -0.68] } ]
@@ -50,14 +50,15 @@ door = [
 ]
 
 # Fixed. Photo FM213 (Flickr 203440843), scaled with the length of 21.2 m: 11.8 m behind the main axle, tyre 0.70 m.
+# Upper strut anchor raised to Z = -0.58 m to meet the Spec 0140 upswept rear fuselage belly (-0.68 m at y = -10.70 m).
 [third]
 retracts = false
-pivot = [0, -10.70, -1.10]
+pivot = [0, -10.70, -0.68]
 wheel = [0, -10.79, -1.67]
 node = [{ name = "GearTailOleo", pivot = [0, -10.72, -1.25], dir = [0, 0.10, 1], oleo = 0.12 }]
 tyre = { dia = 0.69, width = 0.24, rim = 0.30, style = "disc", seg = 18 }
 part = [
-  { kind = "tube", mat = "dark", a = [0, -10.68, -0.95], b = [0, -10.72, -1.27], r = 0.062 },
+  { kind = "tube", mat = "dark", a = [0, -10.68, -0.58], b = [0, -10.72, -1.27], r = 0.062 },
   { kind = "tube", on = "GearTailOleo", mat = "chrome", a = [0, -10.70, -1.12], b = [0, -10.725, -1.31], r = 0.045 },
   { kind = "fork", on = "GearTailOleo", a = [0, -10.725, -1.29], b = [0, -10.79, -1.67], gap = 0.27, r = 0.024 },
 ]

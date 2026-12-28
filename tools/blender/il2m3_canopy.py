@@ -263,15 +263,17 @@ def build_crew_and_tub() -> None:
 
 def build_mast() -> None:
     """The aerial mast stands on the front of the gunner's cover (two museum aircraft), not on the
-    gunner's aft field of fire."""
+    gunner's aft field of fire. Route the aerial wire into ExteriorHardware so thin wire stays out
+    of the fuselage side-profile outline."""
     with world_bmesh(obj("RadioMast")) as bm:
         fin_end = min((v.co.copy() for v in bm.verts), key=lambda p: p.y)
         bmesh.ops.delete(bm, geom=bm.verts[:], context="VERTS")
-        foot, tip = Vector((0, -1.290, .990)), Vector((0, -1.355, 1.640))
+        foot, tip = Vector((0, -1.290, .990)), Vector((0, -1.355, 1.610))
         rings = []
         for t in (0, .02, .5, 1):
             c, k = foot.lerp(tip, t), (1.0 - .45 * t) * (1.5 if t == 0 else 1.0)
             rings.append([c + Vector((.010 * k * math.cos(a), .027 * k * math.sin(a), 0))
                           for a in (math.tau * i / 10 for i in range(10))])
         add_loft(bm, rings)
-        add_tube(bm, [tip + Vector((0, -.010, -.015)), Vector((0, fin_end.y, fin_end.z))], .0022, 5)
+    with world_bmesh(obj("ExteriorHardware")) as wbm:
+        add_tube(wbm, [tip + Vector((0, -.010, -.015)), Vector((0, fin_end.y, fin_end.z))], .0022, 5)
