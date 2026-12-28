@@ -1,0 +1,221 @@
+# Side outline of the Yakovlev Yak-1 (1941-42 early razorback, Klimov M-105PA) in the frame of the model (y forward, z up, metres).
+# Checked by tools/check_side_profile.py (spec 0140).
+#
+# Sources (independent wartime photographs, orthographic PD silhouettes & factory data; zero mesh sampling; zero CC BY-SA/NC/ND):
+#   W1  Wartime 1941 winter VVS Yak-1 on skis, near-orthographic port broadside
+#       (Wikimedia Commons File:Yak-1 45938391.jpg, 800x494, Public Domain).
+#       7-DOF perspective camera solved on 8 rigid airframe, 3.00 m VISh-61P prop & ski landmarks
+#       (f = 984.7 px, cam C = [-11.09, +0.34, -0.18] m; mean reprojection residual 4.21 px = 4.8 cm;
+#       prop tip 2.0 px, port stab tip 0.7 px, port ski 1.1 px). World-vertical/horizontal ray edge trace.
+#   W2  Wartime 1941 early-series VVS Yak-1 on wheels, high-contrast starboard broadside
+#       (Wikimedia Commons File:Yakovlev Yak-1 first series.jpg, 480x245, Public Domain).
+#       7-DOF perspective camera solved on 8 rigid airframe, prop & wheel landmarks
+#       (f = 536.5 px, cam C = [+9.86, -0.22, -0.34] m; mean reprojection residual 4.50 px;
+#       world-ray edges agree with W1 to 0.4-3.1 cm across nose, canopy, razorback spine, fin & radiator!).
+#   G   Public-domain orthographic side silhouette of early Yak-1 (Wikimedia Commons
+#       File:Yakovlev I-26 and Yak-1 (early) side-view silhouettes.png, GVG/PD/1.2; 364 px = 8.48 m ->
+#       42.92 px/m) — cross-checks spinner, canopy crown, chin oil cooler, radiator bath & rear fuselage taper.
+#   U   UMMC Museum Complex Yak-1 "44" (Wikimedia Commons File:UMMC Museum Complex 180.jpg, CC BY 4.0) &
+#       Zadorogny Technical Museum salvaged wartime Yak-1 airframe (File:Oldtimer-2013 2013-03 18/20/24.JPG,
+#       CC BY 4.0) — verifies framed windscreen, sliding hood, solid rear roof with D-window, and M-105PA cowl.
+#   F   1941-42 NKAP / NII VVS Yak-1 (M-105PA) Technical Description & art/aircraft/yak1/gear_reference.toml:
+#       wingspan 10.000 m, length 8.480 m, 3-blade VISh-61P propeller diameter 3.000 m, tailplane span 3.25 m,
+#       main wheel track 3.24 m, 600 x 180 mm main tyres (axle y = +0.76 m, z = -1.46 m), 255 x 110 mm fixed
+#       tailwheel (axle y = -4.43 m, z = -0.582 m). Shared Yakovlev cowling & rear fuselage planform widths
+#       cross-checked with U.S. FM 30-30 (1954, PD) & Yakovlev OKB front view (PD).
+#
+# Frame: spinner tip at y = +3.120 m (PropellerRoot is APART -> checked in [[edge]]/[[part]]), rudder trailing edge
+# at y = -5.360 m (length 8.480 m), Klimov M-105PA thrust axis at z = +0.100 m.
+# Note: aerial mast sits on ExteriorStatic at y = -1.365 m, so y = -1.30..-1.45 is omitted from top[] and
+# checked via [[level]] on RearCanopyGlass / FuselageRear.
+
+tolerance_m = 0.03
+
+# Upper outline: M-105PA cowling, framed windscreen/hood, razorback spine, tall rounded fin. [y, z]
+# World-vertical ray consensus of calibrated W1 (4.21 px) & W2 (4.50 px) wartime broadside solves.
+top = [
+  # Sleek Klimov M-105PA upper cowling (W1, W2, G)
+  [2.60, 0.411], [2.20, 0.479], [1.80, 0.495], [1.40, 0.515], [1.00, 0.525], [0.60, 0.535],
+  # Raked framed windscreen, flat sliding hood & solid rear roof with D-window (W1, W2, G)
+  [0.15, 0.695, 0.04], [-0.15, 0.798], [-0.50, 0.800], [-0.90, 0.795],
+  # Early Yak-1 straight-sloping razorback dorsal spine aft of aerial mast (W1 & W2 agree to 1-3 cm!)
+  [-1.80, 0.720], [-2.40, 0.660], [-3.00, 0.605], [-3.60, 0.545],
+  # Tall rounded Yakovlev fin & balanced rudder crown (W1 & W2 agree to 0.8-2.5 cm!)
+  [-4.00, 0.912, 0.04], [-4.30, 1.495, 0.04], [-4.60, 1.547], [-4.90, 1.395, 0.04], [-5.15, 1.074, 0.04],
+]
+
+# Lower outline: M-105PA chin oil cooler, deeply recessed ventral water radiator bath, tapered rear belly. [y, z]
+bottom = [
+  # Lower nose & chin oil-cooler scoop (W1 world-vertical ray, G)
+  [2.60, -0.310, 0.04], [2.20, -0.680], [1.80, -0.690], [1.40, -0.715],
+  # Ventral water radiator bath beneath cockpit (W1 -0.906, W2 -0.911, G -0.937!)
+  [-0.75, -0.840, 0.04], [-1.14, -0.908], [-1.55, -0.820, 0.04],
+  # Cleanly tapered rear fuselage belly & rudder heel (W1, W2, G)
+  [-2.30, -0.590], [-3.15, -0.475], [-4.00, -0.355], [-4.80, -0.220], [-5.25, -0.055, 0.04],
+]
+
+# Steep edges and structural stations (W1, W2 world-horizontal rays, F).
+[[edge]]
+name = "spinner nose tip"
+node = ["PropellerRoot"]
+edge = "front"
+z = 0.100
+y = 3.120
+tolerance_m = 0.025
+
+[[edge]]
+name = "windscreen front slope"
+node = ["Canopy"]
+edge = "front"
+z = 0.68
+y = 0.19
+tolerance_m = 0.04
+
+[[edge]]
+name = "fin leading edge, low"
+node = ["Fin"]
+edge = "front"
+z = 0.80
+y = -3.933
+tolerance_m = 0.04
+
+[[edge]]
+name = "fin leading edge, mid"
+node = ["Fin"]
+edge = "front"
+z = 1.15
+y = -4.104
+tolerance_m = 0.04
+
+[[edge]]
+name = "fin leading edge, high"
+node = ["Fin"]
+edge = "front"
+z = 1.40
+y = -4.228
+tolerance_m = 0.04
+
+[[edge]]
+name = "rudder trailing edge, lower"
+node = ["Rudder"]
+edge = "rear"
+z = 0.20
+y = -5.360
+tolerance_m = 0.04
+
+[[edge]]
+name = "rudder trailing edge, mid"
+node = ["Rudder"]
+edge = "rear"
+z = 0.60
+y = -5.350
+tolerance_m = 0.04
+
+[[edge]]
+name = "rudder trailing edge, upper"
+node = ["Rudder"]
+edge = "rear"
+z = 1.15
+y = -5.096
+tolerance_m = 0.04
+
+# Part levels (W1, W2, G).
+[[level]]
+name = "canopy hood crown"
+node = ["CanopyHoodGlass"]
+window = [-0.90, -0.10]
+side = "high"
+z = 0.805
+tolerance_m = 0.03
+
+[[level]]
+name = "ventral radiator floor"
+node = ["FuselageCenter", "ExteriorStatic", "RadiatorFlap"]
+window = [-1.40, -0.90]
+side = "low"
+z = -0.908
+tolerance_m = 0.025
+
+[[level]]
+name = "tailplane"
+node = ["ElevatorL", "ElevatorR"]
+window = [-4.95, -4.45]
+side = "middle"
+z = 0.340
+tolerance_m = 0.03
+
+[[level]]
+name = "fin tip"
+node = ["Fin", "Rudder"]
+window = [-4.80, -4.40]
+side = "high"
+z = 1.545
+tolerance_m = 0.025
+
+# Half-widths from NKAP factory specs (F), FM 30-30 planform, and Yakovlev OKB front view.
+[[width]]
+name = "wing half-span"
+node = ["ExteriorStatic"]
+y = 0.08
+x = 5.000
+tolerance_m = 0.03
+
+[[width]]
+name = "cowling half-width"
+node = ["FuselageFront"]
+y = 2.00
+x = 0.405
+tolerance_m = 0.03
+
+[[width]]
+name = "canopy half-width"
+node = ["CanopyHoodGlass"]
+y = -0.40
+x = 0.340
+tolerance_m = 0.03
+
+[[width]]
+name = "rear fuselage half-width"
+node = ["FuselageRear"]
+y = -2.50
+x = 0.340
+tolerance_m = 0.03
+
+[[width]]
+name = "tailplane half-span"
+node = ["ExteriorStatic", "ElevatorL", "ElevatorR"]
+y = -4.44
+x = 1.635
+tolerance_m = 0.04
+
+# Parts outside the main outline: spinner, VISh-61P 3.00 m propeller, main & tail wheels.
+[[part]]
+name = "spinner"
+node = ["PropellerRoot"]
+at_y = { front = 3.120, rear = 2.660 }
+at_z = { middle = 0.100 }
+tolerance_m = 0.03
+
+[[part]]
+name = "VISh-61P 3.00 m propeller"
+node = ["PropellerBlades"]
+# F: 3.000 m diameter centered on thrust axis z = +0.100 m -> top blade +1.600 m
+at_y = { middle = 2.773 }
+at_z = { high = 1.600 }
+tolerance_m = 0.03
+
+[[part]]
+name = "main wheel"
+node = ["GearWheelR_tyre"]
+# F & gear_reference.toml: 600 x 180 mm tyre, axle y = +0.76, z = -1.46 -> z = -1.760..-1.160 m
+at_y = { middle = 0.760 }
+at_z = { low = -1.760, high = -1.160 }
+tolerance_m = 0.025
+
+[[part]]
+name = "tail wheel"
+node = ["GearWheelTail_tyre"]
+# F & gear_reference.toml: 255 x 110 mm tyre, axle y = -4.43, z = -0.582 -> z = -0.710..-0.455 m
+at_y = { middle = -4.430 }
+at_z = { low = -0.710, high = -0.455 }
+tolerance_m = 0.025

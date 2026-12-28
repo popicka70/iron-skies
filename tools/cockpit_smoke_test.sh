@@ -72,7 +72,7 @@ case "$aircraft" in
   il4) hero="Ilyushin Il-4 (DB-3F)" ;;
   hurricane-mk2b) hero="Hurricane Mk IIb" ;;
   yak1) hero="Yakovlev Yak-1" ;;
-  yak9) hero="Yak-9D" ;;
+  yak9) hero="Yakovlev Yak-9D" ;;
   il2m3) hero="Ilyushin Il-2M3" ;;
   spitfire-mk2a) hero="Spitfire Mk IIa" ;;
   bf109-f2) hero="Bf 109 F-2" ;;

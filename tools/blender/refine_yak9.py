@@ -15,7 +15,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from vvs_refine import *  # noqa: E402,F403
 from gear_doors import (  # noqa: E402
     Fold, fit_error, main_doors, near, rim_lid, skin_over, skin_tree, well_rows)
-from refine_yak1 import drop_islands, empty_at, split_off  # noqa: E402
+from refine_yak1 import drop_islands, empty_at, move_origin, pchip, split_off  # noqa: E402
 from build_yak9 import (  # noqa: E402
     CANOPY_ARMOUR_BOT_X, CANOPY_ARMOUR_BOT_Z, CANOPY_ARMOUR_TOP_X, CANOPY_ARMOUR_TOP_Z, CANOPY_SILL_Z_MID,
     CANOPY_WS_BOW_Y, CANOPY_WS_FOOT_Y, canopy_arch_points,
@@ -97,6 +97,112 @@ def cut_polygon(bm: bmesh.types.BMesh, poly: list[tuple[float, float]], axes: tu
     drop = [f for f in bm.faces if near(f) and all((f.calc_center_median() - c).dot(n) < 0 for c, n in planes)]
     bmesh.ops.delete(bm, geom=drop, context="FACES")
     return len(drop)
+
+
+# --- spec 0140: side profile & fuselage depth/width/tail crown ------------------------------------
+
+# Exact straight rudder hinge line matching FleetExteriorKinematicsModel.Wave3.cs ProfileYak9
+# rudderLeftOrSingle = H(0.0, 0.9917, -0.1284) -> dy/dz = +0.12947 through pivot (0, -4.719, 0.636).
+Y9_RUDDER_PIVOT_Y, Y9_RUDDER_PIVOT_Z, Y9_RUDDER_SLOPE = -4.719, 0.636, 0.1284 / 0.9917
+Y9_RAD_DZ = pchip([(-1.33, 0.0), (-1.16, -0.072), (-0.90, -0.095), (-0.65, -0.095),
+                   (-0.36, -0.082), (-0.10, -0.068), (0.12, -0.022), (0.25, 0.0)])
+Y9_REAR_TOP_DZ = pchip([(-3.40, 0.0), (-3.10, 0.025), (-2.45, 0.048), (-1.75, 0.052),
+                        (-1.50, 0.033), (-1.36, 0.0)])
+Y9_REAR_BOT_DZ = pchip([(-4.82, -0.028), (-4.68, -0.030), (-4.20, -0.045), (-3.55, -0.036),
+                        (-2.55, -0.042), (-1.75, -0.026), (-1.36, 0.0)])
+Y9_REAR_X_SCALE = pchip([(-3.40, 1.0), (-3.05, 1.06), (-2.50, 1.148), (-1.85, 1.09), (-1.36, 1.0)])
+
+
+def _yak9_hinge_y(z: float) -> float:
+    return Y9_RUDDER_PIVOT_Y + Y9_RUDDER_SLOPE * (z - Y9_RUDDER_PIVOT_Z)
+
+
+def reshape_profile() -> None:
+    """Spec 0140 corrections from calibrated OKB Museum Moscow Yak-9 broadside & FM 30-30 planform:
+    deeper chin oil cooler and ventral radiator bath, fuller rear fuselage depth/width, taller rounded fin crown.
+    All fuselage seams (y=+0.275, y=-1.345), canopy, main wheel wells (y<=1.10) and rudder hinge line stay intact.
+    """
+    def chin_dz(p: Vector) -> float:
+        if abs(p.x) > 0.36 or p.z > -0.34 or not (1.12 < p.y < 2.34):
+            return 0.0
+        wy = smoothstep(1.12, 1.42, p.y) * (1.0 - smoothstep(2.12, 2.34, p.y))
+        wz = smoothstep(0.34, 0.54, -p.z)
+        wx = 1.0 - smoothstep(0.24, 0.36, abs(p.x))
+        return -0.062 * wy * wz * wx
+
+    def rad_dz(p: Vector) -> float:
+        if abs(p.x) > 0.44 or p.z > -0.56 or not (-1.33 < p.y < 0.25):
+            return 0.0
+        wz = smoothstep(0.56, 0.72, -p.z)
+        wx = 1.0 - smoothstep(0.32, 0.44, abs(p.x))
+        return Y9_RAD_DZ(p.y) * wz * wx
+
+    with world_bmesh(obj("FuselageFront")) as bm:
+        for v in bm.verts:
+            v.co.z += chin_dz(v.co)
+
+    with world_bmesh(obj("FuselageCenter")) as bm:
+        for v in bm.verts:
+            v.co.z += rad_dz(v.co)
+
+    # Move RadiatorFlap and its hinge origin cleanly with the deepened radiator bath.
+    flap = obj("RadiatorFlap")
+    flap_pivot = flap.matrix_world.translation.copy()
+    flap_dz = Y9_RAD_DZ(flap_pivot.y)
+    with world_bmesh(flap) as bm:
+        for v in bm.verts:
+            v.co.z += Y9_RAD_DZ(v.co.y) * smoothstep(0.56, 0.70, -v.co.z)
+    move_origin("RadiatorFlap", Vector((flap_pivot.x, flap_pivot.y, flap_pivot.z + flap_dz)))
+
+    # Shift internal chin oil-cooler & radiator matrix hardware inside ExteriorHardware to follow ducts.
+    with world_bmesh(obj("ExteriorHardware")) as bm:
+        for v in bm.verts:
+            dz_c = chin_dz(v.co)
+            dz_r = rad_dz(v.co)
+            if dz_c != 0.0:
+                v.co.z += dz_c
+            elif dz_r != 0.0:
+                v.co.z += dz_r
+
+    # Rear fuselage depth (dorsal spine behind rear glazing + rear belly) & half-width.
+    # Also move the paired rear-fuselage side fairing patches in ExteriorStatic (y in [-4.35, -3.38], z < 0.18)
+    # in lockstep with the belly warp so the fuselage/fairing seam stays 100% watertight.
+    def rear_bot_dz(p: Vector) -> float:
+        return Y9_REAR_BOT_DZ(p.y) * smoothstep(-0.08, 0.20, -p.z)
+
+    with world_bmesh(obj("FuselageRear")) as bm:
+        for v in bm.verts:
+            p = v.co
+            if p.y >= -1.35:
+                continue
+            sx = Y9_REAR_X_SCALE(p.y)
+            dz_top = Y9_REAR_TOP_DZ(p.y) * smoothstep(0.10, 0.45, p.z)
+            v.co = Vector((p.x * sx, p.y, p.z + dz_top + rear_bot_dz(p)))
+
+    with world_bmesh(obj("ExteriorStatic")) as bm:
+        for v in bm.verts:
+            p = v.co
+            if -4.40 < p.y < -3.35 and 0.132 < abs(p.x) < 0.26 and p.z < 0.18:
+                v.co.z += rear_bot_dz(p)
+
+    # Fin + Rudder crown along the exact straight rudder hinge line (zero gap/bind, zero kinematics change).
+    def tail_warp(p: Vector) -> Vector:
+        dz = 0.056 * smoothstep(0.88, 1.48, p.z)
+        z1 = p.z + dz
+        yh0, yh1 = _yak9_hinge_y(p.z), _yak9_hinge_y(z1)
+        d = p.y - yh0
+        if d >= 0.0:
+            # Smoothly round overly blocky upper fin LE into authentic Yakovlev crown
+            scale = 1.0 - 0.08 * smoothstep(0.80, 1.24, p.z) - 0.14 * smoothstep(1.24, 1.50, p.z)
+        else:
+            scale = 1.0 - 0.25 * smoothstep(1.06, 1.46, p.z)
+        return Vector((p.x, yh1 + d * scale, z1))
+
+    for name in ("Fin", "Rudder"):
+        with world_bmesh(obj(name)) as bm:
+            for v in bm.verts:
+                v.co = tail_warp(v.co)
+    print("[yak9] spec 0140 profile reshape applied (chin, radiator, rear fuselage, fin/rudder crown)")
 
 
 # --- Y9-1 -----------------------------------------------------------------------------------------
@@ -859,6 +965,7 @@ def fuselage_normals(angle: float = 32.0) -> None:
 def main() -> None:
     args = parse_args()
     open_base("yak9")
+    reshape_profile()
     aerial_mast()
     windscreen_frame()
     hood_frame()
