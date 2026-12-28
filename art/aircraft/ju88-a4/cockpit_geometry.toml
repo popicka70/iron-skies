@@ -44,3 +44,51 @@ require_extended_heads = true
 [bar_ends]
 gate = true
 bars = ["Inner *"]
+
+# Measured cockpit stations of the real Junkers Ju 88 A-4 Schnellbomber in the frame of the model
+# (x right, y forward, z up, metres; spec 0139).
+# Sources (measured only; reference-photos/ is never committed):
+#   NM   National Museum of the USAF straight-on Ju 88 D/A-4 cockpit photographs (Public Domain,
+#        191203-F-IO108-001/002/004/005/009; calibrated from standard 80 mm Fl.22266/Fl.22320 &
+#        100 mm Wendehorizont/Tochterkompass bezels).
+#   T1   Werkschrift 1034/1 — Ju 88 A-4 Flugzeug-Handbuch Teil 1: Rumpfwerk (Dec 1941, Junkers
+#        factory manual, Abb. 2/10/15: Führersitz, Gerätebrett, Bodenwanne, Spant 8b).
+[layout]
+item = [
+  { name = "pilot's eye", eye = true, x_mid = [-0.220, 0.020], y_mid = [2.080, 0.035], z_mid = [1.815, 0.025], source = "NM, T1" },
+  # Suspended arched gull-wing Hauptgerätetafel — Top Center Arch (Wendehorizont, Kurssteuerung, Tochterkompass)
+  { name = "Horizon dial (Wendehorizont)", objects = ["Horizon dial"], x_mid = [-0.145, 0.020], y_mid = [2.606, 0.025], z_mid = [1.620, 0.018], source = "NM 001/002" },
+  { name = "Kurssteuerung K22 square gauge", objects = ["Kurssteuerung dial"], x_mid = [-0.015, 0.020], y_mid = [2.603, 0.025], z_mid = [1.620, 0.018], source = "NM 001/002" },
+  { name = "Direction dial (Tochterkompass)", objects = ["Direction dial"], x_mid = [0.115, 0.020], y_mid = [2.606, 0.025], z_mid = [1.620, 0.018], source = "NM 001/002" },
+  { name = "Suspended spherical Patinkompass", objects = ["Patinkompass dial"], x_mid = [0.085, 0.025], y_mid = [2.560, 0.030], z_mid = [1.410, 0.025], source = "NM 001/002" },
+  # Port Wing Cascade beside/above Yoke (Borduhr, Wendezeiger, Variometer, Fahrt, Höhe, El-Höhe, Gear)
+  { name = "Borduhr Bo-Uk 1 clock", objects = ["Clock dial"], x_mid = [-0.250, 0.020], y_mid = [2.606, 0.025], z_mid = [1.660, 0.018], source = "NM 001" },
+  { name = "TurnSlip dial (Wendezeiger)", objects = ["TurnSlip dial"], x_mid = [-0.250, 0.020], y_mid = [2.606, 0.025], z_mid = [1.590, 0.018], source = "NM 001" },
+  { name = "Climb dial (Variometer)", objects = ["Climb dial"], x_mid = [-0.332, 0.020], y_mid = [2.606, 0.025], z_mid = [1.590, 0.018], source = "NM 001" },
+  { name = "Airspeed dial (Fahrtmesser)", objects = ["Airspeed dial"], x_mid = [-0.405, 0.020], y_mid = [2.606, 0.025], z_mid = [1.500, 0.018], source = "NM 001" },
+  { name = "Altitude dial (Höhenmesser)", objects = ["Altitude dial"], x_mid = [-0.328, 0.020], y_mid = [2.606, 0.025], z_mid = [1.500, 0.018], source = "NM 001" },
+  { name = "El-Höhenmesser pair", objects = ["ElAlt dial", "ElAlt2 dial"], x_mid = [-0.365, 0.025], y_mid = [2.606, 0.025], z_mid = [1.390, 0.020], source = "NM 001" },
+  { name = "Undercarriage lamp bezel", objects = ["Gear lamp bezel"], x_mid = [-0.395, 0.025], y_mid = [2.621, 0.025], z_mid = [1.270, 0.022], source = "NM 001" },
+  # Starboard Main Wing: staggered twin Jumo 211J RPM, Boost, Coolant & OilTemp
+  { name = "RpmLeft tachometer", objects = ["RpmLeft dial"], x_mid = [0.246, 0.022], y_mid = [2.622, 0.025], z_mid = [1.585, 0.020], source = "NM 001/002" },
+  { name = "RpmRight tachometer", objects = ["RpmRight dial"], x_mid = [0.318, 0.022], y_mid = [2.622, 0.025], z_mid = [1.527, 0.020], source = "NM 001/002" },
+  { name = "BoostLeft manifold pressure", objects = ["BoostLeft dial"], x_mid = [0.382, 0.022], y_mid = [2.622, 0.025], z_mid = [1.563, 0.020], source = "NM 001/002" },
+  { name = "BoostRight manifold pressure", objects = ["BoostRight dial"], x_mid = [0.395, 0.022], y_mid = [2.622, 0.025], z_mid = [1.483, 0.020], source = "NM 001/002" },
+  { name = "Twin coolant temperature gauges", objects = ["CoolantLeft dial", "CoolantRight dial"], x_mid = [0.303, 0.025], y_mid = [2.622, 0.025], z_mid = [1.450, 0.020], source = "NM 001/002" },
+  { name = "Twin oil temperature gauges", objects = ["OilTempLeft dial", "OilTempRight dial"], x_mid = [0.340, 0.025], y_mid = [2.622, 0.025], z_mid = [1.397, 0.022], source = "NM 001/002" },
+  # Starboard Upper Sidewall Angled 6-Dial Ledge & Sight / Mirror
+  { name = "Starboard engine gauge ledge", objects = ["Starboard engine gauge housing"], x_mid = [0.510, 0.030], y_mid = [2.185, 0.040], z_mid = [1.425, 0.025], source = "NM 001" },
+  { name = "Stuvi 5B dive-bomb sight reflector", objects = ["ReflectorPane"], x_mid = [-0.220, 0.015], y_mid = [2.425, 0.030], z_mid = [1.815, 0.020], source = "NM 001/005, T1" },
+  { name = "Stuvi 5B optical body", objects = ["Stuvi 5B optical casting"], x_mid = [-0.220, 0.020], y_mid = [2.445, 0.035], z_mid = [1.755, 0.030], source = "NM 001/005" },
+  { name = "Upper-starboard Rückblickspiegel", objects = ["Mirror housing"], x_mid = [0.145, 0.030], y_mid = [2.425, 0.035], z_mid = [1.845, 0.030], source = "NM 001" },
+  # Controls, Open Glazed Nose Lotfe 7C, Port Console, Seat & Spant 8b FuG 10
+  { name = "Asymmetric Junkers twin-horn yoke", objects = ["Junkers yoke horn *"], x_mid = [-0.220, 0.025], y_mid = [2.342, 0.040], z_mid = [1.515, 0.035], source = "NM 001" },
+  { name = "Skeletonized rudder pedals", objects = ["Cast rudder pedal *"], x_mid = [-0.220, 0.025], y_mid = [2.681, 0.045], z_mid = [1.180, 0.035], source = "NM 001" },
+  { name = "Port throttle console & quadrant", objects = ["Port power quadrant housing"], x_mid = [-0.485, 0.045], y_mid = [2.120, 0.040], z_mid = [1.375, 0.030], source = "NM 001/004" },
+  { name = "Port E35 Bordnetz breaker box", objects = ["E35 Bordnetz breaker box"], x_mid = [-0.515, 0.045], y_mid = [2.180, 0.040], z_mid = [1.470, 0.030], source = "NM 001" },
+  { name = "Port clear-Perspex elevator trim wheel", objects = ["Elevator trim wheel knurled rim"], y_mid = [1.802, 0.045], z_mid = [1.455, 0.035], source = "NM 001/004" },
+  { name = "Glazed-nose Lotfe 7C bombsight", objects = ["Lotfe 7C head body"], x_mid = [0.120, 0.035], y_mid = [3.220, 0.045], z_mid = [1.060, 0.035], source = "T1 Abb. 2" },
+  { name = "Pilot armoured seat pan", objects = ["Pilot seat pan"], x_mid = [-0.220, 0.025], y_mid = [2.040, 0.045], z_mid = [1.105, 0.035], source = "T1 Abb. 2/10" },
+  { name = "Pilot armoured headrest", objects = ["Pilot seat headrest"], x_mid = [-0.220, 0.025], y_mid = [1.838, 0.045], z_mid = [1.640, 0.035], source = "T1 Abb. 10" },
+  { name = "Aft Spant 8b FuG 10 radio stack", objects = ["FuG 10 EK/SK/SL rack"], y_mid = [1.245, 0.045], z_mid = [1.490, 0.040], source = "T1 Abb. 2" },
+]

@@ -809,14 +809,14 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
     fin_u_range = (-10.15, -9.00)
     fin_v_range = (2.38, 2.95)
 
-    wnr_ys_stbd = [-9.88, -9.78, -9.68, -9.58, -9.48, -9.38]
+    wnr_ys_stbd = [-9.80, -9.70, -9.60, -9.50, -9.40, -9.30]
     wnr_ys_port = list(reversed(wnr_ys_stbd))
     wnr_s, _ = rasterize_luftwaffe_string(
-        "140528", wnr_ys_stbd, 2.68, 0.125, 0.070, 0.019,
+        "140528", wnr_ys_stbd, 2.62, 0.125, 0.070, 0.019,
         fin_u_range, fin_v_range, ppm=320, mirror_u=False, outline_m=0.0,
     )
     wnr_p, _ = rasterize_luftwaffe_string(
-        "140528", wnr_ys_port, 2.68, 0.125, 0.070, 0.019,
+        "140528", wnr_ys_port, 2.62, 0.125, 0.070, 0.019,
         fin_u_range, fin_v_range, ppm=320, mirror_u=True, outline_m=0.0,
     )
     fin_wnr_white = np.maximum(

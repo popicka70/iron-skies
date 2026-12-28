@@ -1,5 +1,5 @@
-base = "d6836fbe0b4cbe15270cd6fd76573ff0827040617d48cf47962b299ce9a56aec"
-base_size = 19954641
+base = "f78dbe7da175e455f08e0f359077e71442fb693554c3546604e424b73286464b"
+base_size = 23956133
 
 # Rudder sat 15 mm behind the fin trailing edge, leaving a full-height daylight slot; bring it forward 9 mm (6 mm hinge gap) and smooth the top corners.
 [[shift]]
@@ -12,7 +12,7 @@ centre = { ExteriorStatic = [-12.450, 2.55], Rudder = [-12.456, 2.55] }
 outline = [
   [-11.055, 2.500], [-11.155, 2.660], [-11.260, 2.820], [-11.375, 2.980], [-11.500, 3.100], [-11.640, 3.175], [-11.800, 3.214], [-11.980, 3.228],
   [-12.180, 3.232], [-12.400, 3.233], [-12.620, 3.232], [-12.820, 3.227], [-13.010, 3.210], [-13.200, 3.175], [-13.380, 3.120], [-13.545, 3.040],
-  [-13.680, 2.920], [-13.765, 2.770], [-13.810, 2.620], [-13.835, 2.480],
+  [-13.680, 2.965], [-13.765, 2.790], [-13.810, 2.620], [-13.835, 2.480],
 ]
 
 # Fixed gear. Sizes from the side view photo "Ju-Air Junkers Ju-52-3m HB-HOS OTT 2013 01" (Commons), 18.9 m = 1092 px: main tyre 1.10 m, tail
