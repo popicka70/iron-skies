@@ -154,6 +154,8 @@ configure_env() {
     ensure_setting_present IRON_SKIES_OPERATION ""
     ensure_setting_present IRON_SKIES_OPERATION_PLAYLIST ""
     ensure_setting_present IRON_SKIES_OPERATIONS_DIR ""
+    ensure_setting_present IRON_SKIES_PLAY_MODE ""
+    ensure_setting_present IRON_SKIES_COOP_SIDE ""
     ensure_setting_present IRON_SKIES_CAMPAIGN_MODE "rotating"
     ensure_setting_present IRON_SKIES_CAMPAIGN_DB "/data/campaign.db"
     ensure_setting_present IRON_SKIES_LOGBOOK_DB "/data/pilot-logbook.db"

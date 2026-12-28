@@ -1,7 +1,7 @@
 {
   "version": 1,
   "id": "default-playlist",
-  "title": "WW2 Europe & North Africa Campaign Playlist (1940-1945)",
+  "title": "WW2 Europe & North Africa Full Operations Playlist (1940-1945)",
   "loop": true,
   "operations": [
     "battle-of-britain-1940",
@@ -9,6 +9,11 @@
     "kursk-belgorod-1943",
     "normandy-breakout-1944",
     "ardennes-winter-1944",
-    "defense-of-the-reich-1945"
+    "defense-of-the-reich-1945",
+    "channel-fighter-sweep-1944",
+    "kursk-air-supremacy-1943",
+    "big-week-strategic-raids-1944",
+    "blitz-london-swarm-defense-1940",
+    "ruhr-bomber-swarm-defense-1945"
   ]
 }

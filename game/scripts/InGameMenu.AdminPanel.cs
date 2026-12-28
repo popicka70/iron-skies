@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Godot;
 using IronSkies.FlightModel.Control;
 using IronSkies.FlightModel.Net;
+using IronSkies.FlightModel.Online;
 
 namespace IronSkies.Game;
 
@@ -11,6 +12,7 @@ public sealed partial class InGameMenu : CanvasLayer
     public event Action<OidcAdminCommandPacket>? AdminCommandRequested;
     public event Action? AdminNextOperationRequested;
     public event Action<string>? AdminSwitchOperationRequested;
+    public event Action<OnlinePlayMode, string>? AdminSetPlayModeRequested;
 
     private Control? _adminOverlay;
     private PanelContainer? _adminPanel;
@@ -23,6 +25,8 @@ public sealed partial class InGameMenu : CanvasLayer
     private Label? _adminOpsHeader, _adminOpsCurrentLabel;
     private Button? _adminOpsNextButton, _adminOpsSwitchButton;
     private OptionButton? _adminOpsSelector;
+    private OptionButton? _adminPlayModeSelector;
+    private Button? _adminPlayModeApplyButton;
     private Label? _adminPlayersHeader;
     private VBoxContainer? _adminPlayersList;
     private Label? _adminAdminsHeader;
@@ -45,6 +49,9 @@ public sealed partial class InGameMenu : CanvasLayer
     private int _adminActiveOperationIndex = -1;
     private string _adminActiveOperationId = string.Empty;
     private string _adminActiveOperationTitle = string.Empty;
+    private OnlinePlayMode _adminPlayMode = OnlinePlayMode.Competitive;
+    private string _adminCoopCoalition = string.Empty;
+    private (string Id, string Name)[] _adminCoalitions = Array.Empty<(string, string)>();
 
     private bool IsAdminPanelVisible => _adminOverlay is not null && _adminOverlay.Visible;
     private bool CanManageOperations => _kind == MenuKind.Multiplayer && _latestAdminState is { CallerRole: >= OidcRole.Admin };
@@ -66,6 +73,20 @@ public sealed partial class InGameMenu : CanvasLayer
             if (matched >= 0) _adminActiveOperationIndex = matched;
         }
         if (!string.IsNullOrWhiteSpace(activeOperationTitle)) _adminActiveOperationTitle = activeOperationTitle.Trim();
+        RefreshAdminOperationsSection();
+    }
+
+    public void UpdateAdminPlayMode(
+        OnlinePlayMode playMode, string? coopCoalition, IReadOnlyList<OnlineBriefingCoalition>? coalitions)
+    {
+        _adminPlayMode = playMode;
+        _adminCoopCoalition = (coopCoalition ?? string.Empty).Trim();
+        if (coalitions is { Count: > 0 })
+        {
+            _adminCoalitions = new (string, string)[coalitions.Count];
+            for (int i = 0; i < coalitions.Count; i++)
+                _adminCoalitions[i] = (coalitions[i].Id, coalitions[i].DisplayName);
+        }
         RefreshAdminOperationsSection();
     }
 
@@ -432,6 +453,7 @@ public sealed partial class InGameMenu : CanvasLayer
         if (_adminOpsHeader is not null) _adminOpsHeader.Text = LocalizationService.Tr("admin.section_operations");
         if (_adminOpsNextButton is not null) _adminOpsNextButton.Text = LocalizationService.Tr("admin.ops.next_button");
         if (_adminOpsSwitchButton is not null) _adminOpsSwitchButton.Text = LocalizationService.Tr("admin.ops.switch_button");
+        if (_adminPlayModeApplyButton is not null) _adminPlayModeApplyButton.Text = LocalizationService.Tr("admin.ops.apply_mode_button");
         if (_adminPlayersHeader is not null) _adminPlayersHeader.Text = LocalizationService.Tr("admin.section_players");
         if (_adminAdminsHeader is not null) _adminAdminsHeader.Text = LocalizationService.Tr("admin.section_admins");
         if (_adminAdminsInput is not null) _adminAdminsInput.PlaceholderText = LocalizationService.Tr("admin.allowlist_placeholder");
@@ -511,6 +533,15 @@ public sealed partial class InGameMenu : CanvasLayer
         RegisterFontScale(_adminOpsSwitchButton, 13);
         _adminOpsSwitchButton.Pressed += OnAdminSwitchOperationPressed;
         switchRow.AddChild(_adminOpsSwitchButton);
+
+        var modeRow = new HBoxContainer(); modeRow.AddThemeConstantOverride("separation", 8); col.AddChild(modeRow);
+        _adminPlayModeSelector = new OptionButton { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(0.0f, 30.0f), Disabled = true };
+        RegisterFontScale(_adminPlayModeSelector, 13); modeRow.AddChild(_adminPlayModeSelector);
+
+        _adminPlayModeApplyButton = new Button { Text = LocalizationService.Tr("admin.ops.apply_mode_button"), CustomMinimumSize = new Vector2(144.0f, 30.0f), Disabled = true };
+        RegisterFontScale(_adminPlayModeApplyButton, 13);
+        _adminPlayModeApplyButton.Pressed += OnAdminApplyPlayModePressed;
+        modeRow.AddChild(_adminPlayModeApplyButton);
     }
 
     private void RefreshAdminOperationsSection()
@@ -552,6 +583,35 @@ public sealed partial class InGameMenu : CanvasLayer
 
         _adminOpsNextButton.Disabled = !canAdmin;
         _adminOpsSelector.Disabled = _adminOpsSwitchButton.Disabled = !canAdmin || _adminOpsSelector.ItemCount == 0;
+
+        if (_adminPlayModeSelector is not null && _adminPlayModeApplyButton is not null)
+        {
+            _adminPlayModeSelector.Clear();
+            _adminPlayModeSelector.AddItem(LocalizationService.Tr("admin.ops.play_mode_pvp"));
+            _adminPlayModeSelector.SetItemMetadata(0, "pvp");
+            int activeModeIdx = 0;
+
+            (string Id, string Name)[] cols = _adminCoalitions.Length > 0
+                ? _adminCoalitions
+                : [("allies", "Allies"), ("axis", "Axis")];
+            for (int c = 0; c < cols.Length; c++)
+            {
+                int idx = _adminPlayModeSelector.ItemCount;
+                string colName = ReadyRoomPanel.LocalizeCoalitionName(cols[c].Id, cols[c].Name);
+                _adminPlayModeSelector.AddItem(LocalizationService.Tr("admin.ops.play_mode_coop", colName));
+                _adminPlayModeSelector.SetItemMetadata(idx, $"coop:{cols[c].Id}");
+                if (_adminPlayMode == OnlinePlayMode.Coop
+                    && string.Equals(_adminCoopCoalition, cols[c].Id, StringComparison.OrdinalIgnoreCase))
+                {
+                    activeModeIdx = idx;
+                }
+            }
+
+            if (_adminPlayMode == OnlinePlayMode.Coop && activeModeIdx == 0 && _adminPlayModeSelector.ItemCount > 1)
+                activeModeIdx = 1;
+            _adminPlayModeSelector.Selected = activeModeIdx;
+            _adminPlayModeSelector.Disabled = _adminPlayModeApplyButton.Disabled = !canAdmin;
+        }
     }
 
     private void OnAdminSwitchOperationPressed()
@@ -559,6 +619,16 @@ public sealed partial class InGameMenu : CanvasLayer
         if (!CanManageOperations || _adminOpsSelector is null || _adminOpsSelector.Selected < 0 || _adminOpsSelector.Selected >= _adminOpsSelector.ItemCount) return;
         string targetOpId = _adminOpsSelector.GetItemMetadata(_adminOpsSelector.Selected).AsString();
         if (!string.IsNullOrWhiteSpace(targetOpId)) AdminSwitchOperationRequested?.Invoke(targetOpId);
+    }
+
+    private void OnAdminApplyPlayModePressed()
+    {
+        if (!CanManageOperations || _adminPlayModeSelector is null || _adminPlayModeSelector.Selected < 0 || _adminPlayModeSelector.Selected >= _adminPlayModeSelector.ItemCount) return;
+        string raw = _adminPlayModeSelector.GetItemMetadata(_adminPlayModeSelector.Selected).AsString();
+        if (OidcAdminCommandPacket.TryParsePlayModeTarget(raw, out OnlinePlayMode mode, out string coopSide))
+        {
+            AdminSetPlayModeRequested?.Invoke(mode, coopSide);
+        }
     }
 
     private void RebuildAdminPlayersList(OidcAdminStatePacket state)

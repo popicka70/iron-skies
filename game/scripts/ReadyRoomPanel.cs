@@ -150,8 +150,7 @@ public sealed partial class ReadyRoomPanel : CanvasLayer
         if (_briefing is not null)
         {
             _mapModel.UpdateState(_briefing, _frontline, _objectives, _latestCatalog);
-            if (string.IsNullOrEmpty(_selectedCoalition) || !HasCoalition(_selectedCoalition))
-                _selectedCoalition = _briefing.Coalitions.Count > 0 ? _briefing.Coalitions[0].Id : "allies";
+            SyncCoalitionForPlayMode(_briefing, opChanged: false);
             EnsureValidSelectedAirfield();
         }
         if (_logistics is not null)
@@ -192,17 +191,20 @@ public sealed partial class ReadyRoomPanel : CanvasLayer
     {
         Build();
         bool opChanged = _briefing is null || !string.Equals(_briefing.OperationId, briefing.OperationId, StringComparison.Ordinal);
+        bool modeChanged = _briefing is null
+            || _briefing.PlayMode != briefing.PlayMode
+            || !string.Equals(_briefing.CoopPlayerCoalition, briefing.CoopPlayerCoalition, StringComparison.OrdinalIgnoreCase);
         _briefing = briefing;
         _latestCatalog = airfieldCatalog;
         _localElapsedOffsetS = 0.0;
 
         if (!Visible)
         {
-            if (opChanged)
+            if (opChanged || modeChanged)
             {
                 _mapModel.UpdateState(_briefing, _frontline, _objectives, airfieldCatalog);
-                if (string.IsNullOrEmpty(_selectedCoalition) || !HasCoalition(_selectedCoalition))
-                    _selectedCoalition = briefing.Coalitions.Count > 0 ? briefing.Coalitions[0].Id : "allies";
+                SyncCoalitionForPlayMode(briefing, opChanged);
+                if (opChanged) _selectedSpawnKind = briefing.PreferredDefaultSpawn;
                 EnsureValidSelectedAirfield();
             }
             _uiRefreshPendingWhileHidden = true;
@@ -211,11 +213,12 @@ public sealed partial class ReadyRoomPanel : CanvasLayer
 
         _mapModel.UpdateState(_briefing, _frontline, _objectives, airfieldCatalog);
 
-        if (opChanged || string.IsNullOrEmpty(_selectedCoalition) || !HasCoalition(_selectedCoalition))
-            _selectedCoalition = briefing.Coalitions.Count > 0 ? briefing.Coalitions[0].Id : "allies";
+        SyncCoalitionForPlayMode(briefing, opChanged);
+        if (opChanged) _selectedSpawnKind = briefing.PreferredDefaultSpawn;
 
         EnsureValidSelectedAirfield();
         RefreshHeader();
+        RefreshCampaignHeaderStrip();
         RefreshSortieTab();
         RefreshWeatherTab();
         RefreshObjectivesTab();
@@ -224,6 +227,28 @@ public sealed partial class ReadyRoomPanel : CanvasLayer
         RefreshMapSelection();
         RefreshFlyButtonState();
     }
+
+    private void SyncCoalitionForPlayMode(OnlineBriefingPacket briefing, bool opChanged)
+    {
+        if (briefing.PlayMode == OnlinePlayMode.Coop
+            && !string.IsNullOrWhiteSpace(briefing.CoopPlayerCoalition)
+            && HasCoalition(briefing.CoopPlayerCoalition))
+        {
+            _selectedCoalition = briefing.CoopPlayerCoalition;
+            return;
+        }
+
+        if (opChanged || string.IsNullOrEmpty(_selectedCoalition) || !HasCoalition(_selectedCoalition))
+        {
+            _selectedCoalition = briefing.Coalitions.Count > 0 ? briefing.Coalitions[0].Id : "allies";
+        }
+    }
+
+    private bool IsCoalitionAiOnly(string coalitionId) =>
+        _briefing is not null
+        && _briefing.PlayMode == OnlinePlayMode.Coop
+        && !string.IsNullOrWhiteSpace(_briefing.CoopPlayerCoalition)
+        && !string.Equals(coalitionId, _briefing.CoopPlayerCoalition, StringComparison.OrdinalIgnoreCase);
 
     public void UpdateFrontline(OnlineFrontlinePacket frontline)
     {
@@ -591,14 +616,20 @@ public sealed partial class ReadyRoomPanel : CanvasLayer
         for (int i = 0; i < _briefing.Coalitions.Count; i++)
         {
             OnlineBriefingCoalition c = _briefing.Coalitions[i];
-            bool selected = string.Equals(c.Id, _selectedCoalition, StringComparison.OrdinalIgnoreCase);
+            bool aiOnly = IsCoalitionAiOnly(c.Id);
+            bool selected = !aiOnly && string.Equals(c.Id, _selectedCoalition, StringComparison.OrdinalIgnoreCase);
             Color accent = i == 0 ? AlliesColor : AxisColor;
             Color fill = i == 0 ? AlliesFill : AxisFill;
+            string countSuffix = aiOnly
+                ? $"({LocalizationService.Tr("online.mode.ai_only_tag")})"
+                : $"({c.PlayerCount})";
             var btn = new Button
             {
-                Text = $"{LocalizeCoalitionName(c.Id, c.DisplayName)} ({c.PlayerCount})",
-                ToggleMode = true,
+                Text = $"{LocalizeCoalitionName(c.Id, c.DisplayName)} {countSuffix}",
+                ToggleMode = !aiOnly,
                 ButtonPressed = selected,
+                Disabled = aiOnly,
+                TooltipText = aiOnly ? LocalizationService.Tr("online.reject.coalition_ai_only") : string.Empty,
                 CustomMinimumSize = new Vector2(106.0f, 28.0f),
             };
             btn.AddThemeFontSizeOverride("font_size", UiAccessibility.ScaledFontSize(12, GameSettings.UiTextScale));
@@ -606,9 +637,11 @@ public sealed partial class ReadyRoomPanel : CanvasLayer
             btn.AddThemeStyleboxOverride("normal", st);
             btn.AddThemeStyleboxOverride("pressed", st);
             btn.AddThemeStyleboxOverride("hover", MakeBox(fill, accent, 2, 10.0f, 3.0f));
+            btn.AddThemeStyleboxOverride("disabled", MakeBox(new Color(0.06f, 0.07f, 0.09f, 0.72f), new Color(accent.R, accent.G, accent.B, 0.40f), 1, 10.0f, 3.0f));
             btn.AddThemeColorOverride("font_color", selected ? Colors.White : accent);
+            btn.AddThemeColorOverride("font_disabled_color", new Color(accent.R * 0.75f, accent.G * 0.75f, accent.B * 0.75f, 0.78f));
             string cid = c.Id;
-            btn.Pressed += () => OnCoalitionButtonPressed(cid);
+            if (!aiOnly) btn.Pressed += () => OnCoalitionButtonPressed(cid);
             _coalitionButtonsRow.AddChild(btn);
             _coalitionButtons.Add(btn);
         }
@@ -641,6 +674,13 @@ public sealed partial class ReadyRoomPanel : CanvasLayer
 
     private void OnCoalitionButtonPressed(string coalitionId)
     {
+        if (IsCoalitionAiOnly(coalitionId))
+        {
+            ShowInlineWarning(LocalizationService.Tr("online.reject.coalition_ai_only"));
+            RebuildCoalitionButtons();
+            return;
+        }
+
         if (string.Equals(_selectedCoalition, coalitionId, StringComparison.OrdinalIgnoreCase))
         {
             RebuildCoalitionButtons();
@@ -856,6 +896,11 @@ public sealed partial class ReadyRoomPanel : CanvasLayer
             "normandy-breakout-1944" => "online.op.normandy_breakout.title",
             "ardennes-winter-1944" => "online.op.ardennes_winter.title",
             "defense-of-the-reich-1945" => "online.op.defense_of_reich.title",
+            "channel-fighter-sweep-1944" => "online.op.channel_fighter_sweep.title",
+            "kursk-air-supremacy-1943" => "online.op.kursk_air_supremacy.title",
+            "big-week-strategic-raids-1944" => "online.op.big_week_strategic.title",
+            "blitz-london-swarm-defense-1940" => "online.op.blitz_swarm_defense.title",
+            "ruhr-bomber-swarm-defense-1945" => "online.op.ruhr_swarm_defense.title",
             _ => null,
         };
         string fallback = !string.IsNullOrWhiteSpace(fallbackTitle)

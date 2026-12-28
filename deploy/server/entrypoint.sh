@@ -61,6 +61,21 @@ case "$traffic_density" in
     ;;
 esac
 
+play_mode="${IRON_SKIES_PLAY_MODE:-}"
+case "$play_mode" in
+  ''|pvp|coop) ;;
+  *)
+    echo "error: IRON_SKIES_PLAY_MODE must be 'pvp' or 'coop', got '$play_mode'" >&2
+    exit 2
+    ;;
+esac
+
+coop_side="${IRON_SKIES_COOP_SIDE:-}"
+if [ -n "$coop_side" ] && [ "$play_mode" = "pvp" ]; then
+  echo "error: IRON_SKIES_COOP_SIDE cannot be set when IRON_SKIES_PLAY_MODE=pvp" >&2
+  exit 2
+fi
+
 if [ "$mode" = "globe" ]; then
   if ! ls "${IRON_SKIES_PACKS_DIR:-/packs}"/world-geodetic-heights.pck >/dev/null 2>&1; then
     echo "error: globe mode needs the world packs in ${IRON_SKIES_PACKS_DIR:-/packs} (install-world-packs.sh --profile server)" >&2
@@ -122,6 +137,8 @@ fi
 [ -z "${IRON_SKIES_OPERATIONS_DIR:-}" ] || set -- --operations-dir "$IRON_SKIES_OPERATIONS_DIR" "$@"
 [ -z "${IRON_SKIES_OPERATION_PLAYLIST:-}" ] || set -- --operation-playlist "$IRON_SKIES_OPERATION_PLAYLIST" "$@"
 [ -z "${IRON_SKIES_OPERATION:-}" ] || set -- --operation "$IRON_SKIES_OPERATION" "$@"
+[ -z "$play_mode" ] || set -- --play-mode "$play_mode" "$@"
+[ -z "$coop_side" ] || set -- --coop-side "$coop_side" "$@"
 unset IRON_SKIES_PASSWORD
 
 server_bin="${IRON_SKIES_SERVER_BIN:-}"

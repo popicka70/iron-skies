@@ -47,3 +47,60 @@ require_extended_heads = true
 [bar_ends]
 gate = true
 bars = ["Inner *"]
+
+# Measured cockpit stations of the Ilyushin Il-4 / DB-3F (1943-44 VVS ADD, 2x Tumansky M-88B) in
+# the frame of the model (x right, y forward, z up, metres; spec 0139).
+# Sources (measured only; reference-photos/ is never committed):
+#   TO   NKAP USSR "Самолет Ил-4 (ДБ-3Ф): Техническое описание / Инструкция летчику" (1941-43,
+#        Public Domain): pilot cockpit diagram — wide bomber spectacle wheel, shock-mounted port-
+#        center VVS 6-pack (80 mm US-750/AGP-2/VR-30/VD-12/GPK-48/P-1), starboard twin M-88B radial
+#        engine matrix (60 mm TE-45/MV-12/TCT-9 CHT/TM-1/EM-12), port cowl-shutter/flap/brake strip,
+#        unarmed stepped armoured windscreen (no forward reflector sight), port M-88B quadrant & trim
+#        wheels, starboard ESBR-3P/cowl-shutter/RSB-3bis radio/KP-12 oxygen console.
+#   PD   Wartime level profile File:Ily-4.jpg (PD) & FM 30-30 p.459 (PD) stepped canopy alignment.
+[layout]
+item = [
+  { name = "pilot's eye", eye = true, x_mid = [0.000, 0.020], y_mid = [0.920, 0.035], z_mid = [1.380, 0.025], source = "TO, PD" },
+  # Shock-mounted VVS primary blind-flying 6-pack (port-center, canted 14 deg)
+  { name = "Airspeed dial (US-750)", objects = ["Airspeed dial"], x_mid = [-0.174, 0.020], y_mid = [1.430, 0.025], z_mid = [1.156, 0.018], source = "TO" },
+  { name = "Horizon dial (AGP-2)", objects = ["Horizon dial"], x_mid = [-0.092, 0.020], y_mid = [1.431, 0.025], z_mid = [1.157, 0.018], source = "TO" },
+  { name = "Climb dial (VR-30)", objects = ["Climb dial"], x_mid = [-0.010, 0.020], y_mid = [1.430, 0.025], z_mid = [1.156, 0.018], source = "TO" },
+  { name = "Altitude dial (VD-12)", objects = ["Altitude dial"], x_mid = [-0.174, 0.020], y_mid = [1.410, 0.025], z_mid = [1.072, 0.018], source = "TO" },
+  { name = "Direction dial (GPK-48)", objects = ["Direction dial"], x_mid = [-0.092, 0.020], y_mid = [1.410, 0.025], z_mid = [1.072, 0.018], source = "TO" },
+  { name = "TurnBank dial (P-1)", objects = ["TurnBank dial"], x_mid = [-0.010, 0.020], y_mid = [1.410, 0.025], z_mid = [1.072, 0.018], source = "TO" },
+  # Starboard twin Tumansky M-88B radial engine matrix (TE-45, MV-12, TCT-9 CHT, TM-1, EM-12, BE-22)
+  { name = "Twin M-88B tachometers (TE-45)", objects = ["RpmLeft dial", "RpmRight dial"], x_mid = [0.115, 0.022], y_mid = [1.443, 0.025], z_mid = [1.157, 0.018], source = "TO" },
+  { name = "Twin M-88B manifold pressure (MV-12)", objects = ["BoostLeft dial", "BoostRight dial"], x_mid = [0.241, 0.022], y_mid = [1.443, 0.025], z_mid = [1.157, 0.018], source = "TO" },
+  { name = "Twin M-88B cylinder head temp (TCT-9)", objects = ["CoolantLeft dial", "CoolantRight dial"], x_mid = [0.115, 0.022], y_mid = [1.426, 0.025], z_mid = [1.089, 0.018], source = "TO" },
+  { name = "Twin M-88B oil temp (TM-1)", objects = ["OilTempLeft dial", "OilTempRight dial"], x_mid = [0.241, 0.022], y_mid = [1.426, 0.025], z_mid = [1.089, 0.018], source = "TO" },
+  { name = "Twin oil pressure gauges (EM-12)", objects = ["OilPressLeft dial", "OilPressRight dial"], x_mid = [0.115, 0.022], y_mid = [1.409, 0.025], z_mid = [1.021, 0.018], source = "TO" },
+  { name = "Main fuel gauge (BE-22)", objects = ["FuelMain dial"], x_mid = [0.210, 0.020], y_mid = [1.409, 0.025], z_mid = [1.021, 0.018], source = "TO" },
+  { name = "AChS-1 aviation clock", objects = ["Clock dial"], x_mid = [0.272, 0.020], y_mid = [1.409, 0.025], z_mid = [1.021, 0.018], source = "TO" },
+  # Port auxiliary strip (M-88B cowl shutters, flaps, brake air, suction)
+  { name = "Cowl shutters indicator", objects = ["CowlFlapInd dial"], x_mid = [-0.284, 0.020], y_mid = [1.442, 0.025], z_mid = [1.151, 0.018], source = "TO" },
+  { name = "Flaps indicator", objects = ["FlapInd dial"], x_mid = [-0.284, 0.020], y_mid = [1.425, 0.025], z_mid = [1.085, 0.018], source = "TO" },
+  { name = "Pneumatic brake pressure", objects = ["BrakePress dial"], x_mid = [-0.284, 0.020], y_mid = [1.409, 0.025], z_mid = [1.019, 0.018], source = "TO" },
+  { name = "Vacuum suction gauge", objects = ["Suction dial"], x_mid = [-0.284, 0.020], y_mid = [1.392, 0.025], z_mid = [0.953, 0.018], source = "TO" },
+  # Lower panel row: undercarriage lamps, 3-axis trim pod, oxygen, 24V voltmeter, magnetos
+  { name = "Undercarriage indicator box", objects = ["Undercarriage indicator box"], x_mid = [-0.180, 0.025], y_mid = [1.391, 0.025], z_mid = [0.949, 0.020], source = "TO" },
+  { name = "3-axis trim indicator pod", objects = ["PitchTrim dial", "RollTrim dial", "YawTrim dial"], x_mid = [-0.012, 0.025], y_mid = [1.390, 0.025], z_mid = [0.950, 0.020], source = "TO" },
+  { name = "KP-12 oxygen pressure dial", objects = ["Oxygen dial"], x_mid = [0.140, 0.020], y_mid = [1.391, 0.025], z_mid = [0.949, 0.018], source = "TO" },
+  { name = "24V bus voltmeter (VA-240)", objects = ["VoltsAmps dial"], x_mid = [0.210, 0.020], y_mid = [1.391, 0.025], z_mid = [0.949, 0.018], source = "TO" },
+  { name = "Twin M-88B magneto switch plate", objects = ["Magneto switch plate"], x_mid = [0.290, 0.025], y_mid = [1.391, 0.025], z_mid = [0.939, 0.020], source = "TO" },
+  # Coaming & stepped flat armoured windscreen (unarmed forward station)
+  { name = "Forward anti-glare coaming", objects = ["Forward anti-glare coaming"], x_mid = [0.000, 0.025], y_mid = [1.537, 0.035], z_max = [1.237, 0.025], source = "TO, PD" },
+  { name = "Stepped armoured windscreen pane", objects = ["ArmourPane"], y_min = [1.338, 0.035], y_max = [1.677, 0.035], z_max = [1.526, 0.025], source = "PD" },
+  # Primary flight controls, port M-88B quadrant & trim/gear/flap levers
+  { name = "Il-4 wide bomber spectacle yoke", objects = ["Spectacle wheel rim"], x_mid = [0.000, 0.025], y_mid = [1.039, 0.040], z_mid = [0.937, 0.035], source = "TO" },
+  { name = "VVS cast-alloy rudder pedals", objects = ["Rudder pedal plate L", "Rudder pedal plate R"], x_mid = [0.000, 0.025], y_mid = [1.497, 0.045], z_mid = [0.715, 0.035], source = "TO" },
+  { name = "Port M-88B quadrant housing", objects = ["Port quadrant pedestal housing"], x_mid = [-0.416, 0.040], y_mid = [1.080, 0.040], z_mid = [0.840, 0.030], source = "TO" },
+  { name = "Twin throttle lever grips", objects = ["Throttle cylindrical grip 1", "Throttle cylindrical grip 2"], x_mid = [-0.439, 0.040], y_mid = [1.114, 0.040], z_mid = [0.998, 0.030], source = "TO" },
+  { name = "Port elevator trim wheel", objects = ["Elevator trim wheel"], x_mid = [-0.348, 0.040], y_mid = [0.970, 0.040], z_mid = [0.825, 0.035], source = "TO" },
+  { name = "Port rudder trim wheel", objects = ["Rudder trim wheel"], x_mid = [-0.406, 0.040], y_mid = [0.900, 0.040], z_mid = [0.906, 0.030], source = "TO" },
+  { name = "Gear & flap selector knobs", objects = ["GearLever knob", "FlapLever knob"], y_mid = [0.995, 0.040], z_mid = [0.974, 0.030], source = "TO" },
+  # Starboard ESBR-3P bomb release, RSB-3bis radio, KP-12 oxygen & armoured pilot seat
+  { name = "Starboard ESBR-3P bomb release", objects = ["ESBR-3P bomb release box"], x_mid = [0.444, 0.040], y_mid = [1.180, 0.040], z_mid = [0.825, 0.030], source = "TO" },
+  { name = "Starboard RSB-3bis radio control", objects = ["RSB-3bis radio control box"], x_mid = [0.444, 0.040], y_mid = [0.780, 0.040], z_mid = [0.825, 0.030], source = "TO" },
+  { name = "Pilot armoured seat pan", objects = ["Pilot seat pan"], x_mid = [0.000, 0.025], y_mid = [0.700, 0.045], z_mid = [0.710, 0.035], source = "TO" },
+  { name = "Pilot armoured headrest", objects = ["Pilot seat headrest"], x_mid = [0.000, 0.025], y_mid = [0.566, 0.045], z_mid = [1.222, 0.035], source = "TO" },
+]

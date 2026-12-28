@@ -13,14 +13,14 @@
       1.8497
     ],
     "size": [
-      18.8197,
+      18.8198,
       13.8014,
       4.5307
     ]
   },
   "expected_span_m": 18.86,
-  "expected_length_m": 13.8,
-  "triangles": 62898,
+  "expected_length_m": 13.802,
+  "triangles": 64425,
   "objects": 129,
   "meshes": 91,
   "materials": [

@@ -1,0 +1,202 @@
+# Side outline of the Arado Ar 234 B-2 Blitz in the frame of the model (y forward, z up, metres).
+# Checked by tools/check_side_profile.py (spec 0140).
+#
+# Sources (100% Public Domain 1944 German factory manual & wartime USAAF photo; zero GLB sampling, zero CC BY-SA):
+#   A1  D.(Luft) T. 2234 B-2 Flugzeug-Handbuch, Dec 1944, Teil 0, p. 20 (PDF p. 19), Abb. 1 "Uebersichtszeichnung"
+#       (Public Domain). Official dimensioned factory 3-view: length 12640 mm, wingspan 14410 mm, overall height
+#       4300 mm, tailplane-to-fin-tip 1830 mm, tailplane span 5100 mm, max fuselage width 1400 mm, main gear track
+#       2050 mm, wing root chord 2550 mm, tip chord 850 mm. 600 dpi scan calibrated directly to printed dimensions:
+#       side horizontal 853 px / 12.640 m = 67.484 px/m, vertical 296 px / 4.300 m = 68.837 px/m; plan view
+#       68.59 px/m length, 70.09 px/m span. Captures the real ~0.8 deg nose-down attitude on tricycle gear.
+#   A78 D.(Luft) T. 2234 B-2 Flugzeug-Handbuch, Dec 1944, Teil 9A, p. 164 (PDF p. 149), Abb. 78 "Lageplan der
+#       hauptsaechlichsten Geraete (Seitenansicht)" (Public Domain). Unoccluded full-page factory fuselage & vertical
+#       tail side elevation (no ventral bomb or nacelle obscuring the belly, no dorsal aerial wire crossing the fin).
+#       600 dpi scan leveled by -1.04 deg on the nose/main wheel ground line: 2316 px / 12.640 m = 183.228 px/m H,
+#       794.5 px / 4.300 m = 184.767 px/m V.
+#   N   USAAF / NARA June 1945 photograph of captured Ar 234 B-2 at Muenchen-Riem (342-FH-3A19983-58363AC, Public
+#       Domain). Independently confirms the flat shoulder-wing fuselage top, straight ventral belly, tall swept fin,
+#       and underslung twin Jumo 004B nacelles.
+#   G   art/aircraft/ar234-b2/gear_reference.toml & A1 (2050 mm main track, 890 mm main tyres, 620 mm nose tyre).
+#
+# Frame: Blender +Y nose, +Z up, CoG origin at s = 5.05 m (26% MAC). Nose tip at y = +5.045 m, rudder trailing edge
+# tip at y = -7.595 m (L = 12.640 m), ground plane at z = -1.875 m, fin crown at z = +2.425 m (H = 4.300 m).
+#
+# Notes:
+#   - Main & nose undercarriage, doors, dorsal FuG 16ZY whip aerial, and RF 2C periscope live in Gear/ExteriorFrame/
+#     ExteriorHardware (APART); top/bottom measure the clean airframe hull (ExteriorSkin, ExteriorGlass, Rudder,
+#     ElevatorL/R, AileronL/R, FlapL/R).
+#   - Mid-fuselage bottom (y = +0.55..-1.45 m) is straight and flat in both A1 and A78 (~-0.90 m); nacelle bottoms sit
+#     above the fuselage belly (~-0.66 m in A1 front/side views).
+
+tolerance_m = 0.03
+
+# Upper outline: blown Perspex glazed nose, flat dorsal spine flush with shoulder wing, tall swept fin & rudder. [y, z]
+top = [
+  # Forward glazed nose dome & cabin roof (A1 dimensioned 3-view, nose-down ground attitude)
+  [4.45, 0.215, 0.04], [4.05, 0.355, 0.04], [3.55, 0.390, 0.035],
+  # Forward & mid fuselage dorsal spine, flush with shoulder-mounted wing upper surface (A1 & A78)
+  [2.55, 0.415, 0.035], [1.55, 0.430, 0.035], [0.55, 0.445, 0.035], [-0.45, 0.455, 0.035], [-1.45, 0.465, 0.035],
+  # Straight aft dorsal spine ahead of vertical fin root (A1 & A78)
+  [-2.45, 0.475], [-3.45, 0.480], [-4.45, 0.485], [-5.15, 0.490, 0.04],
+  # Steeply swept vertical fin leading edge, rounded crown (4.300 m height), and upper rudder taper (A78 & A1)
+  [-5.75, 1.115, 0.055], [-6.20, 1.980, 0.055], [-6.65, 2.425, 0.035], [-7.20, 1.960, 0.05],
+]
+
+# Lower outline: glazed nose chin, dead-flat straight cabin/main-bay belly, straight upward rear fuselage taper. [y, z]
+bottom = [
+  # Glazed nose underside & forward pressurized cabin floor/belly (A1 & A78)
+  [4.45, -0.900, 0.045], [4.05, -0.945, 0.04], [3.55, -0.935, 0.04],
+  [2.55, -0.925, 0.04], [1.55, -0.920, 0.04],
+  # Straight flat mid-fuselage belly under wing & main wheel bay (A78 & A1 — no upward scoop!)
+  [0.55, -0.910, 0.04], [-0.45, -0.900, 0.04], [-1.45, -0.880, 0.04],
+  # Clean straight upward taper of aft fuselage to rudder sternpost heel (A78 & A1)
+  [-2.45, -0.790, 0.04], [-3.45, -0.665, 0.04], [-4.45, -0.525, 0.04],
+  [-5.15, -0.415, 0.04], [-5.75, -0.320, 0.04], [-6.20, -0.245, 0.04], [-6.65, -0.170, 0.04],
+]
+
+# Steep edges: swept vertical fin leading edge & nearly vertical rudder trailing edge (mean of A78 & A1).
+[[edge]]
+name = "fin leading edge, low"
+node = ["ExteriorSkin"]
+edge = "front"
+z = 0.750
+y = -5.556
+aft_of = -4.5
+tolerance_m = 0.05
+
+[[edge]]
+name = "fin leading edge, mid-low"
+node = ["ExteriorSkin"]
+edge = "front"
+z = 1.000
+y = -5.685
+aft_of = -4.5
+tolerance_m = 0.05
+
+[[edge]]
+name = "fin leading edge, mid"
+node = ["ExteriorSkin"]
+edge = "front"
+z = 1.300
+y = -5.838
+aft_of = -4.5
+tolerance_m = 0.05
+
+[[edge]]
+name = "fin leading edge, mid-high"
+node = ["ExteriorSkin"]
+edge = "front"
+z = 1.600
+y = -5.988
+aft_of = -4.5
+tolerance_m = 0.05
+
+[[edge]]
+name = "fin leading edge, high"
+node = ["ExteriorSkin"]
+edge = "front"
+z = 1.900
+y = -6.136
+aft_of = -4.5
+tolerance_m = 0.05
+
+[[edge]]
+name = "fin leading edge, upper"
+node = ["ExteriorSkin"]
+edge = "front"
+z = 2.150
+y = -6.255
+aft_of = -4.5
+tolerance_m = 0.05
+
+[[edge]]
+name = "rudder trailing edge, low"
+node = ["Rudder"]
+edge = "rear"
+z = 0.750
+y = -7.498
+tolerance_m = 0.05
+
+[[edge]]
+name = "rudder trailing edge, mid-low"
+node = ["Rudder"]
+edge = "rear"
+z = 1.000
+y = -7.439
+tolerance_m = 0.05
+
+[[edge]]
+name = "rudder trailing edge, mid-high"
+node = ["Rudder"]
+edge = "rear"
+z = 1.600
+y = -7.300
+tolerance_m = 0.05
+
+[[edge]]
+name = "rudder trailing edge, high"
+node = ["Rudder"]
+edge = "rear"
+z = 1.900
+y = -7.234
+tolerance_m = 0.05
+
+# Vertical level: horizontal tailplane center (A1 printed 4300 - 1830 = 2470 mm above ground -> z = +0.595 m).
+[[level]]
+name = "horizontal tailplane height"
+node = ["ElevatorL", "ElevatorR"]
+side = "middle"
+window = [-7.0, -5.8]
+z = 0.595
+tolerance_m = 0.045
+
+# Planform half-widths from A1 dimensioned plan view (printed 14410 mm span, 5100 mm tailplane, 1400 mm fuselage).
+[[width]]
+name = "wing half-span"
+node = ["ExteriorSkin"]
+y = -0.75
+x = 7.205
+tolerance_m = 0.04
+
+[[width]]
+name = "tailplane half-span"
+node = ["ExteriorSkin"]
+y = -6.46
+x = 2.550
+tolerance_m = 0.05
+
+[[width]]
+name = "fuselage half-width at y +2.04"
+node = ["ExteriorSkin"]
+y = 2.04
+x = 0.700
+tolerance_m = 0.04
+
+[[width]]
+name = "aft fuselage half-width at y -2.96"
+node = ["ExteriorSkin"]
+y = -2.96
+x = 0.560
+tolerance_m = 0.04
+
+[[width]]
+name = "aft fuselage half-width at y -4.96"
+node = ["ExteriorSkin"]
+y = -4.96
+x = 0.355
+tolerance_m = 0.04
+
+# Standing parts outside the hull outline: tricycle undercarriage wheels (A1, A78, G).
+[[part]]
+name = "main wheel"
+node = ["GearWheelL_tyre", "GearWheelR_tyre"]
+at_y = { middle = -0.52 }
+at_z = { low = -1.875, high = -0.985 }
+tolerance_m = 0.05
+
+[[part]]
+name = "nose wheel"
+node = ["GearWheelTail_tyre"]
+at_y = { middle = 3.24 }
+at_z = { low = -1.875, high = -1.255 }
+tolerance_m = 0.06

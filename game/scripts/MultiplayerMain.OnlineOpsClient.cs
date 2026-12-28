@@ -62,6 +62,7 @@ public sealed partial class MultiplayerMain : Node3D
         {
             _inGameMenu.AdminNextOperationRequested += OnInGameAdminNextOperationRequested;
             _inGameMenu.AdminSwitchOperationRequested += OnInGameAdminSwitchOperationRequested;
+            _inGameMenu.AdminSetPlayModeRequested += OnInGameAdminSetPlayModeRequested;
         }
 
         _onlineDebriefOverlay = new OnlineDebriefOverlay();
@@ -272,6 +273,7 @@ public sealed partial class MultiplayerMain : Node3D
             _client?.LatestLogbook?.ActiveOperationIndex ?? -1,
             briefing.OperationId,
             briefing.Title);
+        _inGameMenu?.UpdateAdminPlayMode(briefing.PlayMode, briefing.CoopPlayerCoalition, briefing.Coalitions);
         if (_headlessClient || _readyRoomPanel is null)
         {
             return;
@@ -500,6 +502,9 @@ public sealed partial class MultiplayerMain : Node3D
     private void OnInGameAdminSwitchOperationRequested(string operationId) =>
         _client?.SendAdminSwitchOperation(operationId);
 
+    private void OnInGameAdminSetPlayModeRequested(OnlinePlayMode mode, string coopCoalition) =>
+        _client?.SendAdminSetPlayMode(mode, coopCoalition);
+
     private void OnInGameFinishSortieRequested()
     {
         if (_client is { IsOnlineOpsSession: true })
@@ -688,7 +693,8 @@ public sealed partial class MultiplayerMain : Node3D
             return;
         }
 
-        const string opPath = "res://assets/online_operations/normandy-breakout-1944.json";
+        string opSlug = ReadOption("--ready-room-op")?.Trim() ?? "normandy-breakout-1944";
+        string opPath = $"res://assets/online_operations/{opSlug}.json";
         if (!FileAccess.FileExists(opPath))
         {
             GD.PushError($"[ready-room-shot] missing operation file: {opPath}");
@@ -706,23 +712,36 @@ public sealed partial class MultiplayerMain : Node3D
         director.RegisterPeer(103, "Capt. Miller", "demo:103");
         director.RegisterPeer(201, "Oblt. Hartmann", "demo:201");
         director.RegisterPeer(202, "Uffz. Becker", "demo:202");
-        director.SelectCoalition(101, "allies", out _, out _);
-        director.SelectCoalition(102, "allies", out _, out _);
-        director.SelectCoalition(103, "allies", out _, out _);
-        director.SelectCoalition(201, "axis", out _, out _);
-        director.SelectCoalition(202, "axis", out _, out _);
+        if (director.PlayMode == OnlinePlayMode.Coop)
+        {
+            string coopSide = director.CoopPlayerCoalition;
+            director.SelectCoalition(101, coopSide, out _, out _);
+            director.SelectCoalition(102, coopSide, out _, out _);
+            director.SelectCoalition(103, coopSide, out _, out _);
+        }
+        else
+        {
+            director.SelectCoalition(101, "allies", out _, out _);
+            director.SelectCoalition(102, "allies", out _, out _);
+            director.SelectCoalition(103, "allies", out _, out _);
+            director.SelectCoalition(201, "axis", out _, out _);
+            director.SelectCoalition(202, "axis", out _, out _);
+        }
 
-        director.RequestSortie(102, new OnlineSortieRequestPacket(
-            SortieRequestAction.Spawn, "allies", "gb-raf-odiham", SpawnKind.AirSpawnGate, "b17g", "12x500lb", 0.85, 250.0),
-            out _, out _);
-        director.RequestSortie(201, new OnlineSortieRequestPacket(
-            SortieRequestAction.Spawn, "axis", "caen-carpiquet", SpawnKind.RunwayThreshold, "bf109-g6", "1x300l-tank", 0.80, 250.0),
-            out _, out _);
+        if (string.Equals(op.Id, "normandy-breakout-1944", StringComparison.OrdinalIgnoreCase))
+        {
+            director.RequestSortie(102, new OnlineSortieRequestPacket(
+                SortieRequestAction.Spawn, "allies", "gb-raf-odiham", SpawnKind.AirSpawnGate, "b17g", "12x500lb", 0.85, 250.0),
+                out _, out _);
+            director.RequestSortie(201, new OnlineSortieRequestPacket(
+                SortieRequestAction.Spawn, "axis", "caen-carpiquet", SpawnKind.RunwayThreshold, "bf109-g6", "1x300l-tank", 0.80, 250.0),
+                out _, out _);
+            director.ApplyStaticTargetHealth("caen-pol", 0.62, attackerPeerId: 102);
+            director.ApplyStaticTargetHealth("caen-orne-bridge", 0.78, attackerPeerId: 102);
+            director.ApplyStaticTargetHealth("omaha-gold-aaa", 0.85, attackerPeerId: 201);
+        }
 
         director.Tick(1140.0); // 19 minutes into operation
-        director.ApplyStaticTargetHealth("caen-pol", 0.62, attackerPeerId: 102);
-        director.ApplyStaticTargetHealth("caen-orne-bridge", 0.78, attackerPeerId: 102);
-        director.ApplyStaticTargetHealth("omaha-gold-aaa", 0.85, attackerPeerId: 201);
 
         WeatherLibrary weatherLib = WeatherPresetDiscovery.Load(logDiagnostics: false).Library;
         WeatherPreset preset = weatherLib.TryResolve(op.Weather.Preset, out WeatherPreset resolved)
@@ -759,19 +778,28 @@ public sealed partial class MultiplayerMain : Node3D
                     "squadron-officer@example.test",
                     "config:ops-lead@example.test",
                 });
+            string[] samplePlaylist =
+            {
+                "battle-of-britain-1940",
+                "el-alamein-1942",
+                "kursk-belgorod-1943",
+                "normandy-breakout-1944",
+                "ardennes-winter-1944",
+                "defense-of-the-reich-1945",
+                "channel-fighter-sweep-1944",
+                "kursk-air-supremacy-1943",
+                "big-week-strategic-raids-1944",
+                "blitz-london-swarm-defense-1940",
+                "ruhr-bomber-swarm-defense-1945",
+            };
+            int activeSampleIdx = Array.FindIndex(samplePlaylist, id => string.Equals(id, op.Id, StringComparison.OrdinalIgnoreCase));
+            OnlineBriefingPacket sampleBriefing = director.BuildBriefingPacket();
             _inGameMenu?.UpdateAdminPlaylist(
-                new[]
-                {
-                    "battle-of-britain-1940",
-                    "el-alamein-1942",
-                    "kursk-belgorod-1943",
-                    "normandy-breakout-1944",
-                    "ardennes-winter-1944",
-                    "defense-of-the-reich-1945",
-                },
-                activeOperationIndex: 3,
+                samplePlaylist,
+                activeOperationIndex: activeSampleIdx >= 0 ? activeSampleIdx : 3,
                 activeOperationId: op.Id,
                 activeOperationTitle: op.Title);
+            _inGameMenu?.UpdateAdminPlayMode(sampleBriefing.PlayMode, sampleBriefing.CoopPlayerCoalition, sampleBriefing.Coalitions);
             _inGameMenu?.UpdateAdminState(sampleAdminState);
             _readyRoomPanel.SetServerAdminVisible(true);
         }

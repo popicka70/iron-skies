@@ -665,6 +665,11 @@ public sealed partial class NetworkServer
                     broadcastAdmins = result.Ok;
                     break;
 
+                case OidcAdminOp.SetPlayMode:
+                    result = HandleAdminSetPlayMode(peerId, actor, actorRole, cmd);
+                    broadcastAdmins = result.Ok;
+                    break;
+
                 default:
                     result = new OidcMutationResult(false, "Unknown admin command.");
                     break;

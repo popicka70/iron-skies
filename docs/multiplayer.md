@@ -64,8 +64,10 @@ Options:
 | `--registry-interval-s <n>` | Server registry heartbeat interval in seconds (default `30`, clamped `5..300`) |
 | `--discovery-port <n>` | LAN discovery port (default 7778, `0` disables) |
 | `--operation <id-or-path>` | Activate Theatre Operations mode (e.g. `normandy-breakout-1944`), or select the starting operation within `--operation-playlist`; omitting both keeps legacy free-flight |
-| `--operation-playlist <path>` | Load a Theatre Operations playlist JSON (e.g. `default-playlist.json` for all 6 WW2 theatres `1940–1945`, custom file, or comma-separated IDs) with automatic & Admin rotation |
+| `--operation-playlist <path>` | Load a Theatre Operations playlist JSON (e.g. `default-playlist.json` for all 11 operations, `fast-combat-playlist.json`, `bomber-ops-playlist.json`, `coop-bomber-defense-playlist.json`, `all-coop-playlist.json`, custom file, or comma-separated IDs) with automatic & Admin rotation |
 | `--operations-dir <dir>` | Optional directory of operator drop-in operation JSON files (e.g. `/data/operations`) |
+| `--play-mode <pvp\|coop>` | Optional play mode override (`pvp` Competitive or `coop` Players vs AI; omit to use each operation's default) |
+| `--coop-side <coalition>` | Optional player coalition ID when Co-op mode is active (e.g. `allies` or `axis`; rejected with `--play-mode pvp`) |
 | `--campaign-mode <mode>` | Theatre campaign persistence mode: `rotating` (default) or `dynamic` (persists across `+1 day` cycles & restarts; fail-closed on invalid values) |
 | `--campaign-db <path>` | Persistent dynamic campaign snapshot/WAL path (default `user://campaign.db` / `/data/campaign.db` in Docker) |
 | `--logbook-db <path>` | Persistent OIDC Pilot & Squadron Logbook snapshot/WAL path (defaults to `<campaign-db>.logbook`, e.g. `/data/campaign.db.logbook`) |
@@ -88,7 +90,8 @@ Smoke tests:
 ./tools/net_traffic_test.sh          # TrafficWorld Channel 3 sync (<= 6/10 KB/s) and client proxy reception
 ./tools/net_online_ai_test.sh        # Living AI pop-scaling (12 -> 4 CAP), zero-spy-leak EC tasks & radar-driven GCI blind zones
 ./tools/net_online_campaign_test.sh  # Dynamic front supply logistics, C-47 cargo/paratroops, +1 day advance & SIGTERM restart persistence
-./tools/net_online_playlist_test.sh  # 6-theatre playlist, OIDC pilot logbook persistence across restart, FF anti-padding & Admin rotation
+./tools/net_online_playlist_test.sh      # 11-op playlist, OIDC pilot logbook persistence across restart, FF anti-padding & Admin rotation
+./tools/net_online_variety_coop_test.sh  # Mission variety & Co-op/PvP: fail-closed CLI, Co-op bomber swarms, live SetPlayMode, Fast Air & B-17G Air Gates
 ./tools/net_join_test.sh         # launcher Join: flat and globe server, no answer
 ./tools/net_admin_test.sh        # ban/whitelist reject + live kick/say/persistence
 ./tools/net_registry_test.sh     # HTTP/1.1 registry register, --scan-servers, DELETE & TTL
@@ -210,7 +213,7 @@ and zero central Iron Skies backend ([Spec 0125](specs/0125-oidc-core-server-and
     challenge nonce binding. Plaintext tokens are rejected.
   - `TypeAdminCommand` (**44**, client → server): `RequestState`, `Kick`, `BanIdentity`,
     `BanIp`, `Unban`, `SetWhitelistMode`, `AllowlistAdd`, `AllowlistRemove`, `SetRole`,
-    `NextOperation` (**9**), and `SwitchOperation` (**10**).
+    `NextOperation` (**9**), `SwitchOperation` (**10**), and `SetPlayMode` (**11**).
   - `TypeAdminState` (**45**, server → client): caller's `OidcRole` (`Player=0`, `Admin=1`,
     `Owner=2`), whitelist flag, status message, connected roster `(peerId, callsign,
     canonicalId, role)` (including both Ready Room and in-flight peers) for `Admin`/`Owner`
@@ -246,24 +249,43 @@ and zero central Iron Skies backend ([Spec 0125](specs/0125-oidc-core-server-and
   (`--oidc-admin-claim` / `--oidc-admin-role`). See [dedicated-server.md](dedicated-server.md)
   for Docker `/data` and Google/custom OIDC setup.
 
-## Online Theatre Operations, 6-Theatre Playlist & OIDC Logbook ([ADR-0063](adr/0063-online-server-gameplay-content.md))
+## Online Theatre Operations, Mission Variety, Co-op / PvP & OIDC Logbook ([ADR-0063](adr/0063-online-server-gameplay-content.md))
 
 Starting a dedicated server with `--operation <id-or-path>` or `--operation-playlist <path>`
 (or `IRON_SKIES_OPERATION` / `IRON_SKIES_OPERATION_PLAYLIST` in Docker) switches from the M0
 free-flight sandbox into data-driven **Theatre Operations**
-([Spec 0127](specs/0127-online-theatre-operations-and-ready-room.md)–[Spec 0130](specs/0130-online-playlist-and-oidc-logbook.md)):
+([Spec 0127](specs/0127-online-theatre-operations-and-ready-room.md)–[Spec 0130](specs/0130-online-playlist-and-oidc-logbook.md),
+[Spec 0143](specs/0143-online-mission-variety-and-coop-mode.md)):
 
-- **Six-Theatre WW2 Operation Playlist (`1940–1945`, `default-playlist.json`):** Ships six
-  historically dated theatre operations running on the standard Europe + North Africa world packs:
-  1. `battle-of-britain-1940` — *Battle of Britain — Eagle Day* (`1940-08-15`, `clear-summer`)
-  2. `el-alamein-1942` — *Second Battle of El Alamein* (`1942-10-23`, `desert-clear`)
-  3. `kursk-belgorod-1943` — *Operation Citadel — Kursk & Belgorod* (`1943-07-10`, `07-fair-cumulus-cloud-streets`)
-  4. `normandy-breakout-1944` — *Normandy Breakout* (`1944-06-20`, `06-azores-summer-fair`)
-  5. `ardennes-winter-1944` — *Ardennes Winter Offensive* (`1944-12-20`, `12-tyrrhenian-winter-cyclone`)
-  6. `defense-of-the-reich-1945` — *Defense of the Reich — Ruhr & Rhine* (`1945-03-15`, `03-alpine-pyrenees-wave-deck`)
+- **Eleven Curated Operations & Five Playlists (`1940–1945`):** All 11 operations run on the
+  standard Europe + North Africa world packs across four distinct mission profiles
+  (`theatre_ops`, `fast_air_combat`, `long_range_bomber`, `bomber_swarm_defense`):
+  1. `battle-of-britain-1940` — *Battle of Britain — Eagle Day* (`1940-08-15`, `theatre_ops`)
+  2. `el-alamein-1942` — *Second Battle of El Alamein* (`1942-10-23`, `theatre_ops`)
+  3. `kursk-belgorod-1943` — *Operation Citadel — Kursk & Belgorod* (`1943-07-10`, `theatre_ops`)
+  4. `normandy-breakout-1944` — *Normandy Breakout* (`1944-06-20`, `theatre_ops`)
+  5. `ardennes-winter-1944` — *Ardennes Winter Offensive* (`1944-12-20`, `theatre_ops`)
+  6. `defense-of-the-reich-1945` — *Defense of the Reich — Ruhr & Rhine* (`1945-03-15`, `theatre_ops`)
+  7. `channel-fighter-sweep-1944` — *Dover Strait Fighter Sweep* (`1944-05-15`, `fast_air_combat`, `pvp`, multi-altitude airborne combat gates `1800–5200 m`)
+  8. `kursk-air-supremacy-1943` — *Kursk Salient Air Supremacy* (`1943-07-12`, `fast_air_combat`, `pvp`, airborne combat gates `1500–4500 m`)
+  9. `big-week-strategic-raids-1944` — *Big Week — Strategic Bomber Offensive* (`1944-02-22`, `long_range_bomber`, `pvp`, East Anglia → Ruhr/Bremen heavy bomber air gates)
+  10. `blitz-london-swarm-defense-1940` — *Eagle Day — London Bomber Swarm Defense* (`1940-08-15`, `bomber_swarm_defense`, `coop` Allies vs AI multi-wave Axis bomber swarms)
+  11. `ruhr-bomber-swarm-defense-1945` — *Ruhr Air Defense — Heavy Bomber Swarms* (`1945-03-18`, `bomber_swarm_defense`, `coop` Axis vs AI multi-wave Allied heavy bomber swarms)
 
-  Passing both `--operation-playlist default-playlist.json` and `--operation <id>` starts on
-  `<id>` within the playlist. Invalid playlist or operation IDs fail closed before binding UDP.
+  Playlists: `default-playlist.json` (all 11 operations), `fast-combat-playlist.json`,
+  `bomber-ops-playlist.json`, `coop-bomber-defense-playlist.json`, and `all-coop-playlist.json`.
+  Passing both `--operation-playlist <playlist>` and `--operation <id>` starts on `<id>` within the
+  playlist. Invalid playlist or operation IDs fail closed before binding UDP.
+- **Competitive (PvP) vs Co-op (Players vs AI) play modes ([Spec 0143](specs/0143-online-mission-variety-and-coop-mode.md)):**
+  Any operation can run in **Competitive (PvP)** mode (players vs players across both coalitions)
+  or **Co-op** mode (all human players united on one coalition against AI on the opposing side,
+  disabling human spawns on the AI-only side with `SortieRejectReason.CoalitionAiOnly = 17` and
+  scaling opposing AI fighters & multi-wave bomber swarms **up** with human population). Configure
+  per operation (`defaultPlayMode` / `defaultCoopCoalition`), via CLI/Docker (`--play-mode`,
+  `--coop-side`), or switch live without dropping sessions in **Server Admin -> Operation Rotation**
+  (`OidcAdminOp.SetPlayMode = 11`). `TypeMissionBriefing` (**46**) carries an optional
+  backward-compatible `[0xB4, 0x01]` trailer for mode, mission profile, Co-op side, and preferred
+  airborne spawn default (omitted for default legacy Theatre Ops packets).
 - **Ready Room holding state & additive wire protocol (`OnlineNetProtocol*.cs`):** Leaving
   `NetProtocol.cs` (`1..29`) byte-identical, standalone Channel 0 reliable packet IDs carry
   Theatre Operations state: `TypeMissionBriefing` (**46**), `TypeFrontlineState` (**47**),
@@ -309,11 +331,12 @@ free-flight sandbox into data-driven **Theatre Operations**
   (`OidcAdminOp.NextOperation = 9` or `SwitchOperation = 10`), cleanly returning airborne pilots
   to the Ready Room and re-broadcasting the new theatre briefing, date, weather, and logbook
   without dropping ENet or OIDC sessions.
-- **Validation:** `python3 tools/check_online_operations.py` validates all 6 operations and
-  `default-playlist.json` against shipped airfields (`1,036`), aircraft/loadouts, facilities, AAA
+- **Validation:** `python3 tools/check_online_operations.py` validates all 11 operations and
+  5 playlists against shipped airfields (`1,036`), aircraft/loadouts, facilities, AAA
   sites, logistics corridors, and weather presets; `./tools/net_online_ops_test.sh 7861`,
-  `./tools/net_online_ai_test.sh 7863`, `./tools/net_online_campaign_test.sh 7864`, and
-  `./tools/net_online_playlist_test.sh 7865` verify all four ADR-0063 phases end-to-end.
+  `./tools/net_online_ai_test.sh 7863`, `./tools/net_online_campaign_test.sh 7864`,
+  `./tools/net_online_playlist_test.sh 7865`, and `./tools/net_online_variety_coop_test.sh 7875`
+  verify all Theatre Operations, mission profiles, and Co-op/PvP features end-to-end.
 
 ## Operator administration, banlist and whitelist
 

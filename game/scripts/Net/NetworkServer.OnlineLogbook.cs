@@ -29,6 +29,8 @@ public sealed partial class NetworkServer
     }
 
     private OperationPlaylist? _onlinePlaylist;
+    private OnlinePlayMode? _onlinePlayModeOverride;
+    private string? _onlineCoopCoalitionOverride;
     private readonly Dictionary<string, OperationDefinition> _onlineOperationsById =
         new(StringComparer.OrdinalIgnoreCase);
     private OnlinePilotLogbook? _onlineLogbook;
@@ -47,6 +49,8 @@ public sealed partial class NetworkServer
     private OnlineMissionDirector InitOnlinePlaylistDirector(AirfieldCatalog catalog)
     {
         OnlineOpsServerConfig cfg = OnlineOpsConfig!;
+        _onlinePlayModeOverride = cfg.PlayModeOverride;
+        _onlineCoopCoalitionOverride = cfg.CoopCoalitionOverride;
         _onlineOperationsById.Clear();
         for (int i = 0; i < cfg.Operations.Count; i++)
         {
@@ -76,7 +80,9 @@ public sealed partial class NetworkServer
             playlist.Loop,
             catalog,
             cfg.MaxCoalitionImbalance,
-            cfg.SideSwitchCooldownSeconds);
+            cfg.SideSwitchCooldownSeconds,
+            _onlinePlayModeOverride,
+            _onlineCoopCoalitionOverride);
     }
 
     private void InitOnlineLogbook()
@@ -556,6 +562,99 @@ public sealed partial class NetworkServer
             return new OidcMutationResult(false, error);
 
         return new OidcMutationResult(true, $"Switched operation to {targetOpId}.", Modified: false);
+    }
+
+    private OidcMutationResult HandleAdminSetPlayMode(
+        long peerId, OidcPeerSession actor, OidcRole actorRole, OidcAdminCommandPacket cmd)
+    {
+        _ = peerId;
+        if (actorRole < OidcRole.Admin)
+            return new OidcMutationResult(false, "AccessDenied: admin role required.");
+
+        if (_onlineDirector is null)
+            return new OidcMutationResult(false, "Online operations are not enabled on this server.");
+
+        if (!OidcAdminCommandPacket.TryParsePlayModeTarget(cmd.Target, out OnlinePlayMode mode, out string coopSide))
+            return new OidcMutationResult(false, $"Invalid play mode target '{cmd.Target}' (expected 'pvp' or 'coop[:coalition]').");
+
+        if (mode == OnlinePlayMode.Coop && !string.IsNullOrEmpty(coopSide)
+            && _onlineDirector.Operation.FindCoalitionIndex(coopSide) < 0)
+            return new OidcMutationResult(false, $"Unknown Co-op coalition '{coopSide}' for operation '{_onlineDirector.Operation.Id}'.");
+
+        if (!SwitchOnlinePlayModeCore(mode, coopSide, actor.Callsign, out string error))
+            return new OidcMutationResult(false, error);
+
+        string summary = mode == OnlinePlayMode.Coop
+            ? $"Co-op ({_onlineDirector.CoopPlayerCoalition} vs AI)"
+            : "Competitive (PvP)";
+        return new OidcMutationResult(true, $"Play mode switched to {summary}.", Modified: false);
+    }
+
+    private bool SwitchOnlinePlayModeCore(
+        OnlinePlayMode mode, string coopSide, string? triggeredByAdmin, out string error)
+    {
+        error = string.Empty;
+        if (_onlineDirector is null)
+        {
+            error = "Online operations are not active.";
+            return false;
+        }
+
+        string effectiveCoop = mode == OnlinePlayMode.Coop
+            ? _onlineDirector.Operation.ResolveEffectiveCoopCoalition(coopSide)
+            : string.Empty;
+        int newCoopIdx = mode == OnlinePlayMode.Coop
+            ? _onlineDirector.Operation.FindCoalitionIndex(effectiveCoop)
+            : -1;
+
+        SyncAllOnlineScoreboardDeltasToLogbook();
+
+        // Return any airborne pilots on coalitions becoming AI-only cleanly to Ready Room without dropping sessions.
+        if (mode == OnlinePlayMode.Coop && newCoopIdx >= 0)
+        {
+            _onlineRotatePeersScratch.Clear();
+            foreach (long pid in _players.Keys)
+            {
+                int col = _onlineDirector.Planeset.GetPeerCoalitionIndex(pid);
+                if (col >= 0 && col != newCoopIdx) _onlineRotatePeersScratch.Add(pid);
+            }
+
+            for (int i = 0; i < _onlineRotatePeersScratch.Count; i++)
+            {
+                long pid = _onlineRotatePeersScratch[i];
+                string activeAc = _onlineLobbyPeers.TryGetValue(pid, out OnlineLobbyPeer? lp)
+                    ? lp.ActiveAircraftId
+                    : string.Empty;
+                _onlineDirector.FinishSortie(
+                    pid, SortieOutcomeKind.Aborted, landingAirfieldId: null, out OnlineSortieResultPacket debrief);
+                RecordOnlineLogbookSortie(pid, activeAc, rtb: false, debrief.DurationSeconds);
+                RemoveFlightPlayerKeepSession(pid, out _);
+                SendOnlineSortieResult(pid, debrief);
+            }
+        }
+
+        if (!_onlineDirector.SetPlayMode(mode, effectiveCoop, persistOverride: true))
+        {
+            error = $"Failed to set play mode '{OnlineMissionModeHelpers.FormatPlayMode(mode)}'.";
+            return false;
+        }
+
+        _onlinePlayModeOverride = mode;
+        _onlineCoopCoalitionOverride = mode == OnlinePlayMode.Coop && !string.IsNullOrEmpty(coopSide)
+            ? _onlineDirector.CoopPlayerCoalition
+            : null;
+
+        InitOnlineAiSystems();
+
+        string adminLabel = string.IsNullOrWhiteSpace(triggeredByAdmin) ? "auto" : triggeredByAdmin.Trim();
+        string modeStr = OnlineMissionModeHelpers.FormatPlayMode(_onlineDirector.PlayMode);
+        string sideStr = _onlineDirector.PlayMode == OnlinePlayMode.Coop ? _onlineDirector.CoopPlayerCoalition : "all";
+        GD.Print(FormattableString.Invariant(
+            $"[online-ops] play_mode_switched op={_onlineDirector.Operation.Id} mode={modeStr} coopSide={sideStr} byAdmin={adminLabel}"));
+
+        FlushOnlineOpsBroadcasts(forceBriefing: true);
+        BroadcastOnlineLogbookSnapshots();
+        return true;
     }
 
     private void RotateOnlineOperationFromPlaylist()

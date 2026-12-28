@@ -67,6 +67,7 @@ public sealed partial class NetworkServer
     private double _onlineAiEmaTickMs;
     private int _onlineAiLastLoggedHumans = -1;
     private int _onlineAiLastLoggedCapBudget = -1;
+    private int _onlineAiLastLoggedBomberBudget = -1;
     private bool _onlineTestSeadTriggered;
     private double _onlineTestElapsedSeconds;
     private int _onlineGciSentCount;
@@ -100,6 +101,7 @@ public sealed partial class NetworkServer
         _onlineAiEmaTickMs = 0.0;
         _onlineAiLastLoggedHumans = -1;
         _onlineAiLastLoggedCapBudget = -1;
+        _onlineAiLastLoggedBomberBudget = -1;
         _onlineTestSeadTriggered = false;
         _onlineTestElapsedSeconds = 0.0;
         _onlineGciSentCount = 0;
@@ -118,7 +120,9 @@ public sealed partial class NetworkServer
             op,
             afCatalog,
             seedOverride: taskSeedOverride,
-            defaultTaskDurationSeconds: fastTimers ? 300.0 : OnlineTaskGenerator.DefaultTaskDurationSeconds);
+            defaultTaskDurationSeconds: fastTimers ? 300.0 : OnlineTaskGenerator.DefaultTaskDurationSeconds,
+            playModeOverride: _onlineDirector.PlayMode,
+            coopPlayerCoalitionIndex: _onlineDirector.CoopPlayerCoalitionIndex);
         _onlineAiScaler = new OnlineAiScaler(op, afCatalog);
         _onlineGciDirector = new OnlineGciDirector(
             op,
@@ -126,7 +130,9 @@ public sealed partial class NetworkServer
             maxBroadcastIntervalSeconds: fastTimers ? 3.0 : OnlineGciDirector.DefaultMaxBroadcastIntervalSeconds);
 
         int humans = EffectiveOnlineHumanCount;
-        OnlineAiBudget initialBudget = _onlineAiScaler.Tick(0.0, humans > 0 ? humans : 1, 0.0);
+        OnlineAiBudget initialBudget = _onlineAiScaler.Tick(
+            0.0, humans > 0 ? humans : 1, 0.0,
+            _onlineDirector.PlayMode, _onlineDirector.MissionProfile, op.EffectiveAiTuning);
         DrainOnlineTaskQueues();
         if (humans > 0)
         {
@@ -180,7 +186,9 @@ public sealed partial class NetworkServer
                 ResetIdleOnlineAiTickEma();
             }
 
-            OnlineAiBudget budget = _onlineAiScaler.Tick(stepDt, humans, _onlineAiEmaTickMs);
+            OnlineAiBudget budget = _onlineAiScaler.Tick(
+                stepDt, humans, _onlineAiEmaTickMs,
+                _onlineDirector.PlayMode, _onlineDirector.MissionProfile, _onlineDirector.Operation.EffectiveAiTuning);
             LogOnlineAiBudgetIfChanged(humans, in budget);
 
             OnlineTaskTickResult tickRes = _onlineTaskGenerator.Tick(stepDt);
@@ -703,13 +711,16 @@ public sealed partial class NetworkServer
 
     private void LogOnlineAiBudgetIfChanged(int humans, in OnlineAiBudget budget)
     {
-        if (humans == _onlineAiLastLoggedHumans && budget.MaxCapFighters == _onlineAiLastLoggedCapBudget)
+        if (humans == _onlineAiLastLoggedHumans
+            && budget.MaxCapFighters == _onlineAiLastLoggedCapBudget
+            && budget.MaxBomberRaidAircraft == _onlineAiLastLoggedBomberBudget)
         {
             return;
         }
 
         _onlineAiLastLoggedHumans = humans;
         _onlineAiLastLoggedCapBudget = budget.MaxCapFighters;
+        _onlineAiLastLoggedBomberBudget = budget.MaxBomberRaidAircraft;
         GD.Print(FormattableString.Invariant(
             $"[online-ai] budget humans={humans} cap={budget.MaxCapFighters} bombers={budget.MaxBomberRaidAircraft} escorts={budget.MaxEscortFighters} recon={budget.MaxReconAircraft} total={budget.TotalCombatCap}"));
     }
@@ -748,7 +759,8 @@ public sealed partial class NetworkServer
                 bomberCount, req.TaskId, req.PairedTaskId);
         }
 
-        int escortCount = System.Math.Min(2, deficits.EscortDeficit);
+        int desiredEscorts = _onlineDirector.MissionProfile == OnlineMissionProfile.BomberSwarmDefense ? 3 : 2;
+        int escortCount = System.Math.Min(desiredEscorts, deficits.EscortDeficit);
         if (escortCount > 0)
         {
             SpawnOnlineAiFlight(
@@ -786,7 +798,9 @@ public sealed partial class NetworkServer
         {
             string colId = op.Coalitions[c].Id;
             int colHumans = _onlineDirector.Planeset.GetCoalitionPlayerCount(c);
-            int quota = OnlineAiScaler.GetCoalitionCapQuota(in budget, c, colCount, colHumans, totalHumans);
+            int quota = OnlineAiScaler.GetCoalitionCapQuota(
+                in budget, c, colCount, colHumans, totalHumans,
+                _onlineDirector.PlayMode, _onlineDirector.CoopPlayerCoalitionIndex);
             int needed = quota - CountActiveCoalitionRole(colId, OnlineAiRole.CapFighter);
             if (needed <= 0) continue;
 

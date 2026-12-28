@@ -1,0 +1,227 @@
+# Side outline of the Petlyakov Pe-2FT (series 350, 1944, 2x Klimov VK-105PF) in the frame of the model
+# (y forward, z up, metres). Checked by tools/check_side_profile.py (spec 0140).
+#
+# Sources (independently digitized from primary PD/CC0 drawings & museum photos; zero mesh-sampling):
+#   G   Wikimedia Commons File:Petlyakov Pe-2FT three-view silhouette.png (GVG/PD/1.1, Public Domain,
+#       629x313, 1:1 isotropic pixels): orthographic 3-view specifically of the Pe-2FT with FT dorsal
+#       turret blister. Side length 256 px for 12.651 m = 20.236 px/m, deskewed +1.00 deg to the level
+#       flight/thrust datum (nose tip z = +0.200, tail cone tip z = +0.183, rear spine y = -4.0 at
+#       z = +0.730).
+#   F   US Army/Navy/Air Force FM 30-30 / OPNAV 32P-1200/5 / AFM 50-40E, Supplement No. 5 (June 1954,
+#       Public Domain, p. 453 "PETLYAKOV BUCK (PE-2)"): 600 DPI scan (5262x6604, binder-hole vertical
+#       ratio 0.9885). Plan span 1848 px / 17.16 m = 107.69 px/m; side length 1363 px / 12.651 m =
+#       107.74 px/m horizontal (106.50 px/m vertical), deskewed +0.37 deg; cross-checked with the
+#       top-of-page wartime level in-flight side photograph (p. 453) and AFM 50-40 (May 1949, p. 519).
+#   M   Warsaw Polish Army Museum surviving Pe-2FT walkaround photographs (CC0: Muzeum Wojska Polskiego
+#       53 & 54 Pe-2FT.jpg; Wikimedia Pe-2FT MWP 01..05, 11055340114): confirms sleek pointed lower
+#       glazed nose well above the nacelle chin, deep VK-105PF nacelle belly with open under-chin
+#       oil-cooler exit flap, FT dorsal turret blister, and ovoid twin endplate fins.
+#   N   NKAP / Petlyakov Pe-2FT factory specifications & gear_reference.toml (Public Domain):
+#       wingspan 17.16 m (8.58 m half-span), length 12.66 m, tailplane span 5.10 m, 3-blade VISh-61B
+#       propeller dia 3.10 m (R = 1.55 m), main tyres 900x300 (dia 0.90 m, track 4.72 m), retractable
+#       tailwheel 430x190 (dia 0.43 m), wheelbase 6.63 m.
+#
+# Frame: origin at CoG, thrust line z = -0.245 m, nose tip y = +4.366 m (z = +0.200 m), tail cone tip
+# y = -8.285 m (z = +0.183 m), overall length 12.651 m. Values rounded to 5 mm measurement grid.
+
+tolerance_m = 0.04
+
+# Upper outline: pointed glazed nose, flat-paned pilot canopy, FT dorsal turret, tapered rear spine,
+# and ovoid twin endplate fins/rudders (G, F, M). Skips y = 0.0..+0.8 where static DorsalGunStatic
+# barrel rises above the spine; FuselageRear spine there is verified in [[level]]. [y, z]
+top = [
+  # Sleek pointed nose upper deck (G, F, M)
+  [ 4.20,  0.390], [ 4.00,  0.485], [ 3.80,  0.565], [ 3.40,  0.665], [ 3.00,  0.750],
+  # Flat-paned pilot windscreen & greenhouse canopy roof + FT dorsal turret blister (G, M)
+  [ 2.50,  1.190, 0.05], [ 2.00,  1.225], [ 1.50,  1.230], [ 1.00,  1.210],
+  # Tapered aft dorsal spine behind FT gunner bay (G, F)
+  [-0.50,  0.895], [-1.00,  0.880], [-1.50,  0.865], [-2.00,  0.830],
+  [-3.00,  0.790], [-4.00,  0.730], [-5.00,  0.660], [-6.00,  0.590],
+  # Ovoid twin endplate fins & rudders (G, F, M)
+  [-6.60,  1.225, 0.05], [-7.00,  1.645], [-7.25,  1.680], [-7.50,  1.555], [-7.80,  1.060, 0.06],
+  # Tail cone behind rudders (G, F)
+  [-8.10,  0.275],
+]
+
+# Lower outline: sleek upswept glazed nose chin, VK-105PF nacelle belly, wing-root / bomb-bay belly,
+# and upswept rear fuselage keel (G, F, M). Skips y = -2.6..-3.5 where VentralGunStatic barrel hangs
+# below the hatch and y = +1.5..+1.9 where open oil-cooler exit flap hangs under the chin. [y, z]
+bottom = [
+  # Sleek lower glazed nose curving upward well above nacelle chin (G, F, M)
+  [ 4.20,  0.030], [ 3.80, -0.115], [ 3.40, -0.180], [ 3.20, -0.230], [ 3.00, -0.285],
+  # Deep VK-105PF nacelle belly & rear nacelle fairings (G, M)
+  [ 2.20, -0.945, 0.05], [ 1.00, -0.840, 0.05], [ 0.50, -0.850, 0.05],
+  # Bomb-bay belly & upswept rear fuselage keel (G, M)
+  [-0.50, -0.860], [-1.00, -0.880], [-1.50, -0.810], [-2.00, -0.735],
+  [-4.00, -0.415], [-5.00, -0.295], [-6.00, -0.210],
+  [-7.00, -0.175], [-7.50, -0.090], [-8.10,  0.060],
+]
+
+# Steep edges (G, F)
+[[edge]]
+name = "nose tip"
+node = ["FuselageFront"]
+edge = "front"
+z = 0.200
+y = 4.365
+tolerance_m = 0.02
+
+[[edge]]
+name = "windscreen front face"
+node = ["Canopy", "WindscreenFrame"]
+edge = "front"
+z = 0.950
+y = 2.770
+tolerance_m = 0.05
+
+[[edge]]
+name = "twin fin leading edge"
+node = ["ExteriorStatic"]
+edge = "front"
+z = 1.100
+y = -6.565
+tolerance_m = 0.05
+
+[[edge]]
+name = "twin rudder trailing edge"
+node = ["RudderL", "RudderR"]
+edge = "rear"
+z = 0.900
+y = -7.860
+tolerance_m = 0.06
+
+[[edge]]
+name = "tail cone tip"
+node = ["FuselageRear"]
+edge = "rear"
+z = 0.185
+y = -8.285
+tolerance_m = 0.02
+
+# Single-part levels where defensive guns or open flaps overlap the silhouette (G, F, M)
+[[level]]
+name = "fuselage lower nose at y +2.70"
+node = ["FuselageCenter"]
+window = [2.68, 2.72]
+side = "low"
+z = -0.450
+tolerance_m = 0.05
+
+[[level]]
+name = "dorsal spine behind FT turret"
+node = ["FuselageRear"]
+window = [-0.40, 0.00]
+side = "high"
+z = 0.910
+tolerance_m = 0.04
+
+[[level]]
+name = "ventral belly at gunner hatch"
+node = ["FuselageRear"]
+window = [-3.10, -2.90]
+side = "low"
+z = -0.575
+tolerance_m = 0.04
+
+[[level]]
+name = "canopy roof max height"
+node = ["CanopyHoodGlass", "Canopy"]
+window = [1.50, 2.30]
+side = "high"
+z = 1.235
+tolerance_m = 0.04
+
+[[level]]
+name = "twin fin crown height"
+node = ["ExteriorStatic", "RudderL", "RudderR"]
+window = [-7.35, -6.95]
+side = "high"
+z = 1.685
+tolerance_m = 0.04
+
+[[level]]
+name = "twin fin lower tip"
+node = ["ExteriorStatic", "RudderL", "RudderR"]
+window = [-7.35, -6.95]
+side = "low"
+z = -0.140
+tolerance_m = 0.05
+
+# Planform half-widths (F 600 DPI plan view & N factory specs)
+[[width]]
+name = "nose half-width at y +3.50"
+node = ["FuselageFront"]
+y = 3.50
+x = 0.440
+tolerance_m = 0.05
+
+[[width]]
+name = "fuselage half-width at cockpit"
+node = ["FuselageCenter"]
+y = 2.00
+x = 0.665
+tolerance_m = 0.05
+
+[[width]]
+name = "rear fuselage half-width at y -3.00"
+node = ["FuselageRear"]
+y = -3.00
+x = 0.625
+tolerance_m = 0.06
+
+[[width]]
+name = "rear fuselage half-width at y -5.50"
+node = ["FuselageRear"]
+y = -5.50
+x = 0.450
+tolerance_m = 0.06
+
+[[width]]
+name = "wing half-span"
+node = ["ExteriorStatic"]
+y = -0.20
+x = 8.565
+tolerance_m = 0.05
+
+[[width]]
+name = "tailplane and fin half-span"
+node = ["ExteriorStatic", "RudderR"]
+y = -7.20
+x = 2.555
+tolerance_m = 0.05
+
+# Out-of-outline parts: propellers, main & tail gear, exhausts, dorsal radio mast (G, F, M, N)
+[[part]]
+name = "VISh-61B propeller disc"
+node = ["PropellerBladesL", "PropellerBladesR"]
+at_z = { high = 1.310 }
+tolerance_m = 0.05
+
+[[part]]
+name = "main tyre 900x300"
+node = ["GearWheelL_tyre", "GearWheelR_tyre"]
+at_y = { middle = 0.966 }
+at_z = { low = -2.145, high = -1.245 }
+tolerance_m = 0.04
+
+[[part]]
+name = "tailwheel tyre 430x190"
+node = ["GearWheelTail_tyre"]
+at_y = { middle = -5.850 }
+at_z = { low = -0.847, high = -0.417 }
+tolerance_m = 0.04
+
+[[part]]
+name = "VK-105PF exhaust stubs"
+node = ["ExhaustStubs"]
+at_y = { front = 2.440, rear = 1.310 }
+at_z = { middle = -0.075 }
+tolerance_m = 0.04
+
+[[part]]
+name = "dorsal radio mast"
+node = ["ExteriorHardware"]
+y = [2.00, 2.80]
+z = [1.20, 2.20]
+at_z = { high = 1.985 }
+tolerance_m = 0.06

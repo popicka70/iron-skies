@@ -630,11 +630,11 @@ public sealed class OnlineLogbookAndPlaylistTests
         Assert.Equal(switchCmd, decSwitch);
         Assert.Equal("el-alamein-1942", decSwitch!.TargetOperationId);
 
-        // Fuzzing: op 11 & 255, bad bool/role, truncated, trailing byte, invalid UTF-8 target.
-        byte[] op11 = switchWire.ToArray(); op11[1] = 11;
-        Assert.False(OidcNetProtocol.TryDecodeAdminCommand(op11, out _));
+        // Fuzzing: op 12 & 255, bad bool/role, truncated, trailing byte, invalid UTF-8 target.
+        byte[] op12 = switchWire.ToArray(); op12[1] = 12;
+        Assert.False(OidcNetProtocol.TryDecodeAdminCommand(op12, out _));
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            OidcNetProtocol.EncodeAdminCommand(new OidcAdminCommandPacket((OidcAdminOp)11)));
+            OidcNetProtocol.EncodeAdminCommand(new OidcAdminCommandPacket((OidcAdminOp)12)));
 
         byte[] op255 = switchWire.ToArray(); op255[1] = 255;
         Assert.False(OidcNetProtocol.TryDecodeAdminCommand(op255, out _));

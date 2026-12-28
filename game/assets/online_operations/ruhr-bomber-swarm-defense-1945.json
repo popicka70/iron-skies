@@ -1,0 +1,602 @@
+{
+  "version": 1,
+  "id": "ruhr-bomber-swarm-defense-1945",
+  "title": "Ruhr Air Defense — Heavy Bomber Swarm Intercept",
+  "titleKey": "online.op.ruhr_swarm_defense.title",
+  "briefingKey": "online.op.ruhr_swarm_defense.briefing",
+  "theatre": "europe-1944",
+  "missionDate": "1945-03-15",
+  "utcStartHour": 10.5,
+  "durationSeconds": 5400,
+  "debriefSeconds": 60,
+  "missionProfile": "bomber_swarm_defense",
+  "defaultPlayMode": "coop",
+  "defaultCoopCoalition": "axis",
+  "aiTuning": {
+    "bomberWaveSize": 8,
+    "maxConcurrentBomberWaves": 2,
+    "bomberAttackerCoalition": "allies",
+    "airCombatTempoMultiplier": 1.5,
+    "airKillTicketDrain": 10,
+    "preferredDefaultSpawn": "air_gate"
+  },
+  "aoBounds": {
+    "minLat": 50.6,
+    "maxLat": 53.5,
+    "minLon": 4.0,
+    "maxLon": 9.6
+  },
+  "weather": {
+    "preset": "08-high-jet-lenticular-front",
+    "semiDynamicSeed": 19450315,
+    "evolving": true
+  },
+  "coalitions": [
+    {
+      "id": "allies",
+      "displayName": "Allies — 8th AF & Bomber Cmd Heavy Streams",
+      "initialTickets": 1000,
+      "sectorGoal": 0
+    },
+    {
+      "id": "axis",
+      "displayName": "Luftwaffe — Reichsverteidigung Interceptors",
+      "initialTickets": 1000,
+      "sectorGoal": 0
+    }
+  ],
+  "airfields": [
+    {
+      "airfieldId": "volkel",
+      "coalition": "allies",
+      "tier": "forward",
+      "spawnModes": ["apron", "runway"],
+      "airSpawnGate": null,
+      "planeset": [
+        {
+          "aircraftId": "spitfire-mk14",
+          "allowedLoadouts": ["", "1x45gal-slipper", "1x90gal-slipper"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "tempest-v",
+          "allowedLoadouts": ["", "2x45gal"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "p47d-25",
+          "allowedLoadouts": ["", "1x108gal"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        }
+      ]
+    },
+    {
+      "airfieldId": "eindhoven-welschap",
+      "coalition": "allies",
+      "tier": "tactical",
+      "spawnModes": ["apron", "runway", "air_gate"],
+      "airSpawnGate": {
+        "lat": 51.45,
+        "lon": 5.55,
+        "altitudeM": 6800.0,
+        "headingDeg": 88.0,
+        "speedMs": 142.0
+      },
+      "planeset": [
+        {
+          "aircraftId": "p51d-25",
+          "allowedLoadouts": ["", "2x75gal", "2x108gal"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "tempest-v",
+          "allowedLoadouts": ["", "2x45gal"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "spitfire-mk14",
+          "allowedLoadouts": ["", "1x45gal-slipper", "1x90gal-slipper"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "mosquito-fb6",
+          "allowedLoadouts": ["", "4x500lb-bay-and-wings", "2x500lb-bay+2x45gal"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        }
+      ]
+    },
+    {
+      "airfieldId": "gilze-rijen",
+      "coalition": "allies",
+      "tier": "strategic",
+      "spawnModes": ["apron", "runway", "air_gate"],
+      "airSpawnGate": {
+        "lat": 51.75,
+        "lon": 5.3,
+        "altitudeM": 6200.0,
+        "headingDeg": 82.0,
+        "speedMs": 108.0
+      },
+      "planeset": [
+        {
+          "aircraftId": "b17g",
+          "allowedLoadouts": ["", "12x500lb", "6x1000lb", "4x2000lb", "12x500lb-M76-inc"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "lancaster-b1",
+          "allowedLoadouts": ["", "cookie+12x500lb", "14x1000lb", "14x500lb"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "halifax-b3",
+          "allowedLoadouts": ["", "12x500lb", "8x1000lb+4x500lb"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "p51d-25",
+          "allowedLoadouts": ["", "2x75gal", "2x108gal"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "p47d-25",
+          "allowedLoadouts": ["", "1x108gal"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        }
+      ]
+    },
+    {
+      "airfieldId": "be-kleine-brogel-air-base",
+      "coalition": "allies",
+      "tier": "tactical",
+      "spawnModes": ["apron", "runway"],
+      "airSpawnGate": null,
+      "planeset": [
+        {
+          "aircraftId": "p51d-25",
+          "allowedLoadouts": ["", "2x75gal", "2x108gal"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "p47d-25",
+          "allowedLoadouts": ["", "1x108gal"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "spitfire-mk14",
+          "allowedLoadouts": ["", "1x45gal-slipper"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        }
+      ]
+    },
+    {
+      "airfieldId": "nl-woensdrecht-air-base",
+      "coalition": "allies",
+      "tier": "strategic",
+      "spawnModes": ["apron", "runway", "air_gate"],
+      "airSpawnGate": {
+        "lat": 51.55,
+        "lon": 5.1,
+        "altitudeM": 6600.0,
+        "headingDeg": 90.0,
+        "speedMs": 108.0
+      },
+      "planeset": [
+        {
+          "aircraftId": "b17g",
+          "allowedLoadouts": ["", "12x500lb", "20x250lb", "6x1000lb", "4x2000lb", "12x500lb-M76-inc"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "b24j",
+          "allowedLoadouts": ["", "12x500lb", "20x250lb", "8x1000lb", "4x2000lb"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "lancaster-b1",
+          "allowedLoadouts": ["", "cookie+12x500lb", "14x1000lb", "14x500lb"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "halifax-b3",
+          "allowedLoadouts": ["", "12x500lb", "8x1000lb+4x500lb", "1x4000lb+6x500lb"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "p51d-25",
+          "allowedLoadouts": ["", "2x75gal", "2x108gal"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        }
+      ]
+    },
+    {
+      "airfieldId": "nl-deelen-air-base",
+      "coalition": "axis",
+      "tier": "forward",
+      "spawnModes": ["apron", "runway", "air_gate"],
+      "airSpawnGate": {
+        "lat": 52.0,
+        "lon": 6.05,
+        "altitudeM": 5800.0,
+        "headingDeg": 270.0,
+        "speedMs": 138.0
+      },
+      "planeset": [
+        {
+          "aircraftId": "bf109-k4",
+          "allowedLoadouts": ["", "1x300l-tank"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "fw190-d9",
+          "allowedLoadouts": ["", "1x300l-tank"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "bf110-g4",
+          "allowedLoadouts": ["", "2x300l-tank", "4xwgr21"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        }
+      ]
+    },
+    {
+      "airfieldId": "cologne-butzweilerhof",
+      "coalition": "axis",
+      "tier": "forward",
+      "spawnModes": ["apron", "runway", "air_gate"],
+      "airSpawnGate": {
+        "lat": 51.12,
+        "lon": 6.82,
+        "altitudeM": 6200.0,
+        "headingDeg": 285.0,
+        "speedMs": 142.0
+      },
+      "planeset": [
+        {
+          "aircraftId": "bf109-k4",
+          "allowedLoadouts": ["", "1x300l-tank"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "fw190-d9",
+          "allowedLoadouts": ["", "1x300l-tank"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "me163-b1a",
+          "allowedLoadouts": [],
+          "maxStock": 8,
+          "replenishSeconds": 300
+        }
+      ]
+    },
+    {
+      "airfieldId": "de-gutersloh-air-base",
+      "coalition": "axis",
+      "tier": "tactical",
+      "spawnModes": ["apron", "runway", "air_gate"],
+      "airSpawnGate": {
+        "lat": 51.85,
+        "lon": 7.95,
+        "altitudeM": 6800.0,
+        "headingDeg": 270.0,
+        "speedMs": 155.0
+      },
+      "planeset": [
+        {
+          "aircraftId": "me262-a1a",
+          "allowedLoadouts": ["", "24xr4m"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "fw190-d9",
+          "allowedLoadouts": ["", "1x300l-tank"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "bf109-k4",
+          "allowedLoadouts": ["", "1x300l-tank"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "bf110-g4",
+          "allowedLoadouts": ["", "2x300l-tank", "4xwgr21"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "ar234-b2",
+          "allowedLoadouts": ["", "3xsc500", "2xsc500", "1xsc1000"],
+          "maxStock": 4,
+          "replenishSeconds": 600
+        }
+      ]
+    },
+    {
+      "airfieldId": "de-diepholz-air-base",
+      "coalition": "axis",
+      "tier": "tactical",
+      "spawnModes": ["apron", "runway", "air_gate"],
+      "airSpawnGate": {
+        "lat": 52.45,
+        "lon": 8.05,
+        "altitudeM": 6400.0,
+        "headingDeg": 260.0,
+        "speedMs": 142.0
+      },
+      "planeset": [
+        {
+          "aircraftId": "fw190-d9",
+          "allowedLoadouts": ["", "1x300l-tank"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "bf109-k4",
+          "allowedLoadouts": ["", "1x300l-tank"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "bf110-g4",
+          "allowedLoadouts": ["", "2x300l-tank", "4xwgr21"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "me163-b1a",
+          "allowedLoadouts": [],
+          "maxStock": 8,
+          "replenishSeconds": 300
+        }
+      ]
+    },
+    {
+      "airfieldId": "de-wunstorf-air-base",
+      "coalition": "axis",
+      "tier": "strategic",
+      "spawnModes": ["apron", "runway", "air_gate"],
+      "airSpawnGate": {
+        "lat": 52.2,
+        "lon": 8.65,
+        "altitudeM": 7200.0,
+        "headingDeg": 265.0,
+        "speedMs": 158.0
+      },
+      "planeset": [
+        {
+          "aircraftId": "me262-a1a",
+          "allowedLoadouts": ["", "24xr4m"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "fw190-d9",
+          "allowedLoadouts": ["", "1x300l-tank"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "bf109-k4",
+          "allowedLoadouts": ["", "1x300l-tank"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "bf110-g4",
+          "allowedLoadouts": ["", "2x300l-tank", "4xwgr21"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "ar234-b2",
+          "allowedLoadouts": ["", "3xsc500", "2xsc500", "1xsc1000"],
+          "maxStock": 4,
+          "replenishSeconds": 600
+        }
+      ]
+    }
+  ],
+  "sectors": [
+    {
+      "id": "brabant-allied-hub",
+      "name": "Brabant & Scheldt Bomber Staging",
+      "owner": "allies",
+      "contested": false,
+      "lat": 51.48,
+      "lon": 4.95,
+      "radiusKm": 55.0,
+      "airfieldIds": ["nl-woensdrecht-air-base", "gilze-rijen", "eindhoven-welschap"]
+    },
+    {
+      "id": "maas-rhine-bridgehead",
+      "name": "Maas & Lower Rhine Escort Corridor",
+      "owner": "allies",
+      "contested": true,
+      "lat": 51.42,
+      "lon": 5.6,
+      "radiusKm": 42.0,
+      "airfieldIds": ["volkel", "be-kleine-brogel-air-base"]
+    },
+    {
+      "id": "rhine-arnhem-cologne",
+      "name": "Arnhem & Cologne Rhine Intercept Line",
+      "owner": "axis",
+      "contested": true,
+      "lat": 51.5,
+      "lon": 6.45,
+      "radiusKm": 65.0,
+      "airfieldIds": ["nl-deelen-air-base", "cologne-butzweilerhof"]
+    },
+    {
+      "id": "ruhr-industrial-belt",
+      "name": "Ruhr Flak & Synthetic Fuel Belt",
+      "owner": "axis",
+      "contested": true,
+      "lat": 51.5,
+      "lon": 7.2,
+      "radiusKm": 55.0,
+      "airfieldIds": []
+    },
+    {
+      "id": "westphalia-dams",
+      "name": "Westphalia & Ruhr Valley Dams",
+      "owner": "axis",
+      "contested": false,
+      "lat": 51.7,
+      "lon": 8.45,
+      "radiusKm": 60.0,
+      "airfieldIds": ["de-gutersloh-air-base"]
+    },
+    {
+      "id": "bremen-hanover-rear",
+      "name": "Bremen & Hanover Jet Interceptor Belt",
+      "owner": "axis",
+      "contested": false,
+      "lat": 52.8,
+      "lon": 8.75,
+      "radiusKm": 75.0,
+      "airfieldIds": ["de-diepholz-air-base", "de-wunstorf-air-base"]
+    }
+  ],
+  "staticTargets": [
+    {
+      "id": "duisburg-ammo-factory",
+      "name": "Duisburg Ordnance Filling Works",
+      "kind": "strategic_facility",
+      "coalition": "axis",
+      "facilityId": 2003,
+      "aaaSiteId": 1007,
+      "lat": 51.452,
+      "lon": 6.751,
+      "ticketValue": 170,
+      "sectorId": "ruhr-industrial-belt"
+    },
+    {
+      "id": "gelsenkirchen-refinery",
+      "name": "Gelsenkirchen–Scholven Synthetic Oil Refinery",
+      "kind": "strategic_facility",
+      "coalition": "axis",
+      "facilityId": 2004,
+      "aaaSiteId": 1008,
+      "lat": 51.529,
+      "lon": 7.041,
+      "ticketValue": 180,
+      "sectorId": "ruhr-industrial-belt"
+    },
+    {
+      "id": "bremen-valentin-pen",
+      "name": "Bremen–Farge U-Boat Pen & Power Complex",
+      "kind": "strategic_facility",
+      "coalition": "axis",
+      "facilityId": 2005,
+      "aaaSiteId": 1011,
+      "lat": 53.2165,
+      "lon": 8.5015,
+      "ticketValue": 160,
+      "sectorId": "bremen-hanover-rear"
+    },
+    {
+      "id": "mohne-dam-target",
+      "name": "Möhne Dam Hydroelectric Reservoir",
+      "kind": "dam",
+      "coalition": "axis",
+      "facilityId": 0,
+      "aaaSiteId": 1009,
+      "lat": 51.4897,
+      "lon": 8.0593,
+      "ticketValue": 140,
+      "sectorId": "westphalia-dams"
+    },
+    {
+      "id": "eder-dam-target",
+      "name": "Eder Dam Power & Flood Control",
+      "kind": "dam",
+      "coalition": "axis",
+      "facilityId": 0,
+      "aaaSiteId": 1010,
+      "lat": 51.1835,
+      "lon": 9.0585,
+      "ticketValue": 120,
+      "sectorId": "westphalia-dams"
+    },
+    {
+      "id": "duisburg-kammhuber-ewr",
+      "name": "Duisburg–Ruhr Kammhuber Flak & Freya Belt",
+      "kind": "aaa_radar",
+      "coalition": "axis",
+      "facilityId": 0,
+      "aaaSiteId": 1007,
+      "lat": 51.456,
+      "lon": 6.762,
+      "ticketValue": 110,
+      "sectorId": "ruhr-industrial-belt"
+    },
+    {
+      "id": "gutersloh-hangars",
+      "name": "Gütersloh Jet Dispersals & Fuel Stores",
+      "kind": "airfield_infra",
+      "coalition": "axis",
+      "facilityId": 0,
+      "aaaSiteId": 0,
+      "airfieldId": "de-gutersloh-air-base",
+      "lat": 51.9221,
+      "lon": 8.3087,
+      "ticketValue": 100,
+      "sectorId": "westphalia-dams"
+    },
+    {
+      "id": "brabant-allied-ewr",
+      "name": "Brabant–Eindhoven 2nd TAF EWR & Heavy AAA",
+      "kind": "aaa_radar",
+      "coalition": "allies",
+      "facilityId": 0,
+      "aaaSiteId": 1019,
+      "lat": 51.458,
+      "lon": 5.362,
+      "ticketValue": 110,
+      "sectorId": "brabant-allied-hub"
+    },
+    {
+      "id": "eindhoven-dispersals",
+      "name": "Eindhoven–Welschap ALG B-78 Dispersals",
+      "kind": "airfield_infra",
+      "coalition": "allies",
+      "facilityId": 0,
+      "aaaSiteId": 1019,
+      "airfieldId": "eindhoven-welschap",
+      "lat": 51.45,
+      "lon": 5.3744,
+      "ticketValue": 100,
+      "sectorId": "brabant-allied-hub"
+    }
+  ]
+}

@@ -55,7 +55,7 @@
     },
     {
       "name": "ventral",
-      "pivot": [-0.95, 0.0, 0.77],
+      "pivot": [-0.95, 0.0, 0.825],
       "gun": {
         "name": ".50 M2",
         "muzzleVelocity": 870,
@@ -78,7 +78,7 @@
       "sightKind": "RingAndBead",
       "isOpenSlipstream": true,
       "crewMemberId": "rear_gunner",
-      "crew": [-0.95, 0.0, 0.35],
+      "crew": [-0.95, 0.0, 0.405],
       "startAzimuthDeg": 180,
       "startElevationDeg": -20,
       "planformNormPos": [0.5, 0.48],

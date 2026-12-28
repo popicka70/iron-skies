@@ -1,8 +1,8 @@
 # Il-4: two shock struts per side with a cross brace, the wheel between them, folding rear struts; straight aft into the nacelle.
 # The lower tyre stays outside. Fixed tail wheel.
 # Spec 0138: nacelles & main gear shifted 0.15 m inward (2.75 -> 2.60 m, track 5.20 m = -2.8% vs 5.35 m); continuous rounded fin+rudder tip locked via [[tip]].
-base = "7b68ae5f626cffd9576cf7b64f60d017c23ee49858957442bf0ed3168dec5199"
-base_size = 4740893
+base = "1619fe4f5bb1c0cbc38618a8a077298a401e830cc72c02f148657f242af40be2"
+base_size = 4741150
 remove = ["NacelleWheelWells"]
 
 [materials]
@@ -14,9 +14,9 @@ name = "fin and rudder"
 centre = { ExteriorStatic = [-8.444, 2.38], Rudder = [-8.450, 2.38] }
 cove = [-8.448, -8.350]
 outline = [
-  [-7.410, 2.350], [-7.560, 2.520], [-7.669, 2.658], [-7.806, 2.794], [-7.980, 2.922],
-  [-8.165, 3.020], [-8.315, 3.060], [-8.425, 3.068], [-8.510, 3.060], [-8.620, 3.025],
-  [-8.745, 2.952], [-8.860, 2.842], [-8.940, 2.708], [-8.970, 2.520], [-9.035, 2.350],
+  [-7.500, 2.350], [-7.680, 2.520], [-7.785, 2.710], [-7.920, 2.860], [-8.085, 2.965],
+  [-8.260, 3.025], [-8.430, 3.040], [-8.580, 3.020], [-8.720, 2.970], [-8.840, 2.895],
+  [-8.950, 2.790], [-9.045, 2.660], [-9.125, 2.520], [-9.200, 2.350],
 ]
 
 [[heal]]

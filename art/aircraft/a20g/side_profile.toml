@@ -1,0 +1,199 @@
+# Side outline of the Douglas A-20G-35-DO Havoc in the frame of the model (y forward, z up, metres).
+# Checked by tools/check_side_profile.py.
+#
+# Sources (strictly public domain, registered in docs/art/reference/a20g/; never mesh-sampled):
+#   A4  USAAF Technical Order AN 01-40AL-2, "Erection and Maintenance Instructions for Army Model A-20G Airplane"
+#       (1943; PD, 17 U.S.C. Sec. 105; docs/art/reference/a20g/a20g-AN01-40AL-2-p4.png, 2550 x 3268 px):
+#       Figure 9 side view deskewed -0.4630 deg by least-squares fit of printed FUS. REF. LINE (52 pts);
+#       overall A-20G-1 length 47 ft 4 in (568 in = 14.4272 m) = 1885.0 px -> 130.656 px/m isotropic
+#       (cross-checked on printed 82.5 in nose-to-ground -> 130.28 px/m, 112 in fin above FUS REF -> 131.8 px/m,
+#       82 in fuselage depth -> 132.0 px/m, 338.5 in MAC LE to rudder hinge -> 130.15 px/m).
+#   A5  Same AN 01-40AL-2 p. 5, Figure 10 plan view (docs/art/reference/a20g/a20g-AN01-40AL-2-p5.png, 2550 x 3268 px):
+#       span 61 ft 4 in (18.694 m) = 1882 px -> 100.674 px/m; tailplane span 21 ft 2 in (6.452 m); fuselage plan widths.
+#   G35 Documented A-20G-20/35-DO production deltas over A-20G-1: solid six-.50-cal nose is 7 7/8 in (+0.203 m)
+#       longer forward of the cockpit (47 ft 4 in -> 47 ft 11 7/8 in = 14.630 m), Martin 250CE-10 dorsal turret
+#       behind the wing trailing edge (y in [-2.80, -1.60] skipped in `top`), and +6 in wider upper fuselage.
+#
+# Frame: origin at sim CoG (nose tip at Y = +5.360 m, tail tip at Y = -9.270 m, length 14.630 m);
+# vertical datum anchored to the printed horizontal THRUST line at Z = +0.215 m (aircraft.json engines[].positionM.z = -0.215,
+# FUS. REF. LINE = Z +0.996 m, fuselage belly = Z -0.826 m, fin crown = Z +3.80 m).
+# Static wheels in Figure 9 are extended by the printed 7.5 in (0.191 m) oleo stroke for the unloaded airborne gear.
+
+tolerance_m = 0.04
+
+# Upper outline: solid six-gun nose, pilot windscreen & canopy roof, wing-root crown, mid/aft fuselage spine
+# (skipping the A-20G-35-DO Martin 250CE dorsal turret y in [-2.80, -1.60]), swept fin LE, and tall Douglas fin/rudder crown. [y, z]
+top = [
+  # Solid six-gun nose & pilot windscreen/canopy roof (A4 + G35 +0.203 m nose stretch)
+  [  5.10,  0.452], [  4.70,  0.613], [  4.20,  0.743], [  3.60,  0.835],
+  [  3.00,  0.827], [  2.50,  1.202, 0.06], [  2.00,  1.271], [  1.40,  1.279],
+  # Wing-root crest & mid fuselage spine ahead of Martin 250CE dorsal turret (A4)
+  [  0.50,  1.141], [ -0.50,  1.034], [ -1.30,  0.988],
+  # Level aft fuselage spine behind dorsal turret, fin fillet, and tall Douglas fin/rudder crown (A4)
+  [ -3.80,  1.000], [ -4.50,  0.996], [ -5.20,  1.019],
+  [ -6.30,  1.769, 0.06], [ -6.80,  3.498, 0.06], [ -7.40,  3.797], [ -7.90,  3.766],
+  [ -8.40,  3.376, 0.06],
+]
+
+# Lower outline: solid nose underside, level mid-fuselage bomb-bay keel, upswept rear fuselage belly,
+# and lower tail cone. [y, z]
+bottom = [
+  # Solid nose chin (A4 + G35)
+  [  5.10, -0.367], [  4.60, -0.573], [  4.00, -0.703], [  3.30, -0.772],
+  [  2.50, -0.818],
+  # Level bomb-bay belly (A4)
+  [  1.20, -0.826], [  0.20, -0.826], [ -1.40, -0.826], [ -2.50, -0.826],
+  # Upswept aft fuselage keel & tail cone (A4)
+  [ -3.50, -0.788], [ -4.50, -0.665], [ -5.50, -0.504], [ -6.50, -0.290],
+  [ -7.50, -0.168], [ -8.30,  0.062], [ -8.90,  0.330],
+]
+
+# Steep edges: tall swept vertical fin leading edge and tapered rudder trailing edge (A4).
+[[edge]]
+name = "fin leading edge, lower"
+node = ["ExteriorStatic"]
+edge = "front"
+z = 1.40
+y = -6.231
+aft_of = -5.50
+
+[[edge]]
+name = "fin leading edge, mid-low"
+node = ["ExteriorStatic"]
+edge = "front"
+z = 1.80
+y = -6.316
+aft_of = -5.50
+
+[[edge]]
+name = "fin leading edge, mid"
+node = ["ExteriorStatic"]
+edge = "front"
+z = 2.20
+y = -6.430
+aft_of = -5.50
+
+[[edge]]
+name = "fin leading edge, mid-high"
+node = ["ExteriorStatic"]
+edge = "front"
+z = 2.60
+y = -6.538
+aft_of = -5.50
+
+[[edge]]
+name = "fin leading edge, upper"
+node = ["ExteriorStatic"]
+edge = "front"
+z = 3.00
+y = -6.645
+aft_of = -5.50
+
+[[edge]]
+name = "fin leading edge, high"
+node = ["ExteriorStatic"]
+edge = "front"
+z = 3.40
+y = -6.767
+aft_of = -5.50
+
+[[edge]]
+name = "rudder trailing edge, lower"
+node = ["Rudder"]
+edge = "rear"
+z = 1.40
+y = -8.834
+
+[[edge]]
+name = "rudder trailing edge, mid-low"
+node = ["Rudder"]
+edge = "rear"
+z = 1.80
+y = -8.742
+
+[[edge]]
+name = "rudder trailing edge, mid"
+node = ["Rudder"]
+edge = "rear"
+z = 2.20
+y = -8.658
+
+[[edge]]
+name = "rudder trailing edge, mid-high"
+node = ["Rudder"]
+edge = "rear"
+z = 2.60
+y = -8.566
+
+[[edge]]
+name = "rudder trailing edge, upper"
+node = ["Rudder"]
+edge = "rear"
+z = 3.00
+y = -8.482
+
+[[edge]]
+name = "rudder trailing edge, high"
+node = ["Rudder"]
+edge = "rear"
+z = 3.40
+y = -8.382
+
+# Horizontal tailplane dihedral crest & root (A4 Fig. 8 10 deg dihedral, Fig. 9 root at FUS REF).
+[[level]]
+name = "tailplane elevator middle (root to 10 deg dihedral tip)"
+node = ["ElevatorL", "ElevatorR"]
+window = [-8.70, -7.70]
+side = "middle"
+z = 1.190
+tolerance_m = 0.06
+
+# Plan-view half-widths (A5 Fig. 10 at 100.674 px/m + printed factory dimensions; G35 +6 in upper fuselage).
+[[width]]
+name = "wingspan half-width (61 ft 4 in = 18.694 m factory)"
+node = ["ExteriorStatic", "AileronL", "AileronR"]
+y = 0.10
+x = 9.347
+
+[[width]]
+name = "tailplane half-span (21 ft 2 in = 6.452 m factory)"
+node = ["ExteriorStatic", "ElevatorL", "ElevatorR"]
+y = -7.90
+x = 3.226
+tolerance_m = 0.05
+
+[[width]]
+name = "aft fuselage half-width at y -4.85"
+node = ["ExteriorStatic"]
+y = -4.85
+x = 0.651
+tolerance_m = 0.06
+
+[[width]]
+name = "aft fuselage half-width at y -6.35"
+node = ["ExteriorStatic"]
+y = -6.35
+x = 0.596
+tolerance_m = 0.06
+
+# Standing parts: unloaded tricycle wheels (A4 Fig. 9 static + printed 7.5 in oleo extension) and R-2600 spinners.
+[[part]]
+name = "main landing gear tyres (44 in = 1.118 m)"
+node = ["GearWheelL_tyre", "GearWheelR_tyre"]
+at_y = { middle = -0.650 }
+at_z = { middle = -1.500 }
+tolerance_m = 0.07
+
+[[part]]
+name = "nose landing gear tyre (26 in = 0.660 m)"
+node = ["GearWheelTail_tyre"]
+at_y = { middle = 3.490 }
+at_z = { middle = -1.870 }
+tolerance_m = 0.07
+
+[[part]]
+name = "Wright R-2600 propeller spinners"
+node = ["PropellerSpinnerL", "PropellerSpinnerR"]
+at_y = { middle = 1.680 }
+at_z = { middle = 0.215 }
+tolerance_m = 0.07

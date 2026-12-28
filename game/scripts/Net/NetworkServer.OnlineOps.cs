@@ -24,6 +24,8 @@ public sealed record OnlineOpsServerConfig
     public bool LoopPlaylist { get; init; } = true;
     public int MaxCoalitionImbalance { get; init; } = CoalitionPlaneset.DefaultMaxImbalance;
     public double SideSwitchCooldownSeconds { get; init; } = CoalitionPlaneset.DefaultSideSwitchCooldownSeconds;
+    public OnlinePlayMode? PlayModeOverride { get; init; }
+    public string? CoopCoalitionOverride { get; init; }
     public AirfieldCatalog? AirfieldCatalog { get; init; }
     public int SimulatedHumanCountOverride { get; init; }
     public bool FastTestTimers { get; init; }
@@ -156,8 +158,13 @@ public sealed partial class NetworkServer
         OperationDefinition op = director.Operation;
         int c0 = (int)System.Math.Round(director.GetCoalitionTickets(0));
         int c1 = (int)System.Math.Round(director.GetCoalitionTickets(1));
+        string modeStr = OnlineMissionModeHelpers.FormatPlayMode(director.PlayMode);
+        string profileStr = OnlineMissionModeHelpers.FormatMissionProfile(director.MissionProfile);
+        string coopSuffix = director.PlayMode == OnlinePlayMode.Coop
+            ? $" coopSide={director.CoopPlayerCoalition}"
+            : string.Empty;
         GD.Print(FormattableString.Invariant(
-            $"[online-ops] active op={op.Id} date={director.CurrentMissionDate.ToIsoString()} airfields={op.Airfields.Length} targets={op.StaticTargets.Length} tickets={c0}/{c1}"));
+            $"[online-ops] active op={op.Id} date={director.CurrentMissionDate.ToIsoString()} airfields={op.Airfields.Length} targets={op.StaticTargets.Length} tickets={c0}/{c1} mode={modeStr} profile={profileStr}{coopSuffix}"));
     }
 
     private void TickOnlineOps(double delta)
@@ -950,7 +957,7 @@ public sealed partial class NetworkServer
             double north = utm.North - origin.Northing;
             double gridHeadingRad = assignment.HeadingDeg * DeterministicMath.DegToRad - utm.Convergence;
             double altM = DeterministicMath.Max(assignment.AltitudeM, ground.HeightAt(east, north) + 300.0);
-            double speedMs = DeterministicMath.Clamp(assignment.AirspeedMs, 50.0, 250.0);
+            double speedMs = OnlineMissionModeHelpers.ResolveSafeAirborneSpeedMs(definition, assignment.AirspeedMs, altM);
             AircraftState airSpawn = AircraftState.CreateAirborne(definition, altM, speedMs, gridHeadingRad, east, north);
             airSpawn.FuelKg = definition.FuelMassKg * fuelFraction;
             airSpawn.MassKg = definition.ZeroFuelMassKg + airSpawn.FuelKg;

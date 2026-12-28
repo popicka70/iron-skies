@@ -1,7 +1,7 @@
 # Yak-9: one oleo leg per side with a half fork on the inboard side of the wheel, folding side brace at the front spar; the leg swings
 # inward into the wing nose. Leg door on the leg, wheel cover on the fork, small inner door on the airframe that hangs open.
-base = "81cbf2e4deef0446bcec029394320532474b1b140e8de8bcced94da448cf39d9"
-base_size = 4479605
+base = "cc566a5d5cafb9a92430c850d5b3f69a43e67a726f591bce9ac5d54761a9905b"
+base_size = 4338290
 
 [[heal]]
 name = "wing well"
@@ -11,8 +11,11 @@ donor = [0.0, -0.80]
 [[heal]]
 name = "tail wheel bay"
 mirror = false
-outline = [[-0.050, -4.76], [0.050, -4.76], [0.062, -4.16], [-0.062, -4.16]]
+outline = [[-0.045, -4.73], [0.045, -4.73], [0.058, -4.16], [-0.058, -4.16]]
 donor = [0.0, 0.65]
+step = 0.02
+ring = 0.035
+crown = 0.05
 
 # A piece of the wall of the old well.
 [[clean]]
@@ -63,5 +66,5 @@ part = [
   { kind = "tube", a = [-0.06, -4.179, -0.183], b = [0.06, -4.179, -0.183], r = 0.018 },
   { kind = "fork", a = [0, -4.245, -0.305], b = [0, -4.38, -0.475], gap = 0.100, r = 0.007 },
 ]
-well = [{ outline = [[-0.071, -4.67], [0.071, -4.67], [0.069, -4.13], [-0.069, -4.13]], range = [-0.30, 0.12], depth = 0.45, ribs = 0.0 }]
-door = [{ name = "GearTailDoor", pair = true, range = [-0.30, 0.12], outline = [[0.0, -4.67], [0.071, -4.67], [0.069, -4.13], [0.0, -4.13]], hinge = [[0.069, -4.64], [0.067, -4.16]], open = 95 }]
+well = [{ outline = [[-0.071, -4.67], [0.071, -4.67], [0.069, -4.13], [-0.069, -4.13]], range = [-0.36, 0.12], depth = 0.45, ribs = 0.0 }]
+door = [{ name = "GearTailDoor", pair = true, range = [-0.36, 0.12], outline = [[0.0, -4.67], [0.071, -4.67], [0.069, -4.13], [0.0, -4.13]], hinge = [[0.069, -4.64], [0.067, -4.16]], open = 95 }]

@@ -1,0 +1,217 @@
+# Side outline of the Tupolev Tu-2S (1944-45 VVS, 2x Shvetsov ASh-82FN) in the frame of the model
+# (y forward, z up, metres). Checked by tools/check_side_profile.py (spec 0140).
+#
+# Sources (independently digitized from primary PD drawings & wartime/museum photos; zero mesh-sampling):
+#   G   Wikimedia Commons File:Tupolev Tu-2 three-view silhouette.png (GVG/PD/2.1, Public Domain,
+#       960x434, 1:1 isotropic pixels): side length 352 px / 13.802 m = 25.43 px/m, pure 2-point
+#       similarity calibration from tail cone tip (-9.351, +0.043) to nose tip (+4.451, -0.061)
+#       (rot +0.47 deg). Verifies sharply pointed lower glazed nose, stepped pilot greenhouse, flat
+#       dorsal spine through the glazed mid-aft gunner canopy, deep bomb-bay belly sweeping up
+#       smoothly to the tail cone, and smooth ovoid twin endplate fins with zero hinge step.
+#   F   US Army/Navy/Air Force FM 30-30 / OPNAV 32P-1200/5 / AFM 50-40E, Supplement No. 5 (June 1954,
+#       Public Domain, p. 457 "TUPOLEV BAT (TU-2)"): 600 DPI scan (5268x6600, binder-hole vertical
+#       ratio 0.9901). Front & plan span 1796 px / 18.86 m = 95.23 px/m; side length 1288 px /
+#       13.802 m = 93.28 px/m (pure 2-point datum rot +1.03 deg), cross-checked with top-of-page
+#       in-flight side photograph "White 8" (p. 457) and AFM 50-40 (May 1949, p. 523).
+#   P   Wartime & museum photographs (No restrictions / Public Domain): File:Tupolev Tu-2 23Jun1945.jpg,
+#       File:Tu-2 01 00089042.jpg, and File:Tupolev Tu-2 Polish Air Museum.jpg (Krakow): confirms smooth
+#       continuous ovoid twin endplate fins/rudders (no hinge cliff), 3-blade AV-5-167A props, and
+#       retractable main/tail landing gear.
+#   N   NKAP / Tupolev OKB Tu-2S factory specifications & gear_reference.toml (Public Domain):
+#       wingspan 18.86 m (9.43 m half-span), length 13.80 m, tailplane span 5.40 m, 3-blade AV-5-167A
+#       propeller dia 3.80 m (R = 1.90 m), main tyres 1100x410 (dia 1.10 m, track 5.23-5.40 m),
+#       retractable tailwheel 470x210 (dia 0.47 m), wheelbase 8.68-8.80 m.
+#
+# Frame: origin at CoG, nose tip y = +4.451 m (z = -0.061 m), tail cone tip y = -9.351 m (z = +0.043 m),
+# overall length 13.802 m. Values rounded to 5 mm measurement grid.
+
+tolerance_m = 0.04
+
+# Upper outline: sharply pointed glazed nose, stepped pilot greenhouse, flat dorsal spine & mid-aft
+# glazed gunner hood, low rear tailboom spine, and continuous smooth ovoid twin endplate fins/rudders
+# (G, F, P). Skips y = -0.3..+0.6 (DorsalFwdGunStatic) and y = -5.4..-4.5 (DorsalAftGunStatic); the
+# dorsal spine & gun heights are checked in [[level]]. [y, z]
+top = [
+  # Sharply pointed glazed nose upper contour (G, F, P)
+  [ 4.10,  0.305], [ 3.60,  0.500], [ 3.10,  0.715, 0.05],
+  # Stepped pilot greenhouse canopy roof (G, F, P)
+  [ 2.50,  1.035], [ 2.00,  1.060], [ 1.50,  1.050], [ 1.00,  0.955, 0.05],
+  # Flat dorsal spine & mid-aft glazed dorsal gunner hood (G, F, P)
+  [-1.00,  0.845], [-2.00,  0.840], [-3.00,  0.830], [-3.80,  0.820],
+  # Low rear fuselage spine behind aft gunner hatch (G, F, P)
+  [-5.60,  0.530], [-6.50,  0.525], [-7.10,  0.515],
+  # Continuous smooth ovoid twin endplate fins & rudders — ZERO hinge step at y = -8.26 (G, F, P)
+  [-7.60,  1.560, 0.05], [-7.80,  1.780], [-8.00,  1.855],
+  [-8.26,  1.790], [-8.35,  1.750], [-8.50,  1.650], [-8.65,  1.470, 0.05], [-8.80,  1.200, 0.06],
+  # Tail cone behind twin rudders (G, F)
+  [-9.10,  0.380],
+]
+
+# Lower outline: pointed lower nose glazing, ASh-82FN radial nacelles, flat bomb-bay belly, and
+# upswept rear fuselage keel (G, F, P). Skips y = -7.35..-6.35 where VentralGunStatic hangs below
+# the LU-68 hatch; FuselageRear belly there is verified in [[level]]. [y, z]
+bottom = [
+  # Lower glazed nose contour (G, F, P)
+  [ 4.10, -0.420], [ 3.60, -0.580], [ 3.10, -0.665],
+  # Deep ASh-82FN radial nacelle underside & wing center section (G, F, P)
+  [ 2.50, -0.775], [ 2.00, -0.785], [ 1.50, -0.785], [ 1.00, -0.780],
+  # Bomb-bay belly & rear fuselage underside (pure 2-pt datum from G, F, P)
+  [ 0.00, -0.680], [-1.00, -0.685], [-2.00, -0.740, 0.05], [-3.00, -0.685],
+  [-4.00, -0.685], [-5.00, -0.690], [-6.00, -0.695],
+  # Upswept rear fuselage tail cone & continuous ovoid twin fin bottom (G, P)
+  [-7.80, -0.365], [-8.26, -0.320], [-8.50, -0.310], [-8.80, -0.260], [-9.10, -0.190],
+]
+
+# Steep edges (G, F, P)
+[[edge]]
+name = "nose tip"
+node = ["FuselageFront"]
+edge = "front"
+z = -0.060
+y = 4.450
+tolerance_m = 0.02
+
+[[edge]]
+name = "windscreen front face"
+node = ["Canopy", "WindscreenFrame"]
+edge = "front"
+z = 0.850
+y = 2.915
+tolerance_m = 0.05
+
+[[edge]]
+name = "twin fin leading edge, mid"
+node = ["ExteriorStatic"]
+edge = "front"
+z = 1.150
+y = -7.385
+tolerance_m = 0.05
+
+[[edge]]
+name = "twin rudder trailing edge, mid"
+node = ["RudderL", "RudderR"]
+edge = "rear"
+z = 1.000
+y = -8.875
+tolerance_m = 0.05
+
+[[edge]]
+name = "tail cone tip"
+node = ["FuselageRear"]
+edge = "rear"
+z = 0.045
+y = -9.350
+tolerance_m = 0.02
+
+# Single-part levels verifying zero rudder hinge step (top & bottom) and dorsal/ventral skins (G, F, P)
+[[level]]
+name = "twin fin crown height"
+node = ["ExteriorStatic"]
+window = [-8.25, -7.85]
+side = "high"
+z = 1.850
+tolerance_m = 0.04
+
+[[level]]
+name = "twin rudder top at hinge"
+node = ["RudderL", "RudderR"]
+window = [-8.38, -8.20]
+side = "high"
+z = 1.785
+tolerance_m = 0.035
+
+[[level]]
+name = "twin rudder bottom at hinge"
+node = ["RudderL", "RudderR"]
+window = [-8.42, -8.20]
+side = "low"
+z = -0.205
+tolerance_m = 0.035
+
+[[level]]
+name = "dorsal spine beneath forward UBT gun"
+node = ["FuselageRear"]
+window = [-0.20, 0.40]
+side = "high"
+z = 0.825
+tolerance_m = 0.04
+
+[[level]]
+name = "ventral belly at LU-68 hatch"
+node = ["FuselageRear"]
+window = [-6.80, -6.50]
+side = "low"
+z = -0.635
+tolerance_m = 0.04
+
+# Planform half-widths (F 600 DPI plan view & N factory specs)
+[[width]]
+name = "nose half-width at y +3.50"
+node = ["FuselageFront"]
+y = 3.50
+x = 0.485
+tolerance_m = 0.06
+
+[[width]]
+name = "fuselage half-width at cockpit"
+node = ["FuselageCenter"]
+y = 2.00
+x = 0.590
+tolerance_m = 0.06
+
+[[width]]
+name = "rear fuselage half-width at y -6.00"
+node = ["FuselageRear"]
+y = -6.00
+x = 0.455
+tolerance_m = 0.06
+
+[[width]]
+name = "wing half-span"
+node = ["ExteriorStatic"]
+y = -0.30
+x = 9.430
+tolerance_m = 0.05
+
+[[width]]
+name = "tailplane and fin half-span"
+node = ["ExteriorStatic", "RudderR"]
+y = -8.20
+x = 2.700
+tolerance_m = 0.06
+
+# Out-of-outline parts: 3.80 m AV-5-167A props, main & tail gear, exhaust stacks, dorsal mast (G, F, N)
+[[part]]
+name = "AV-5-167A propeller thrust centre"
+node = ["PropellerSpinnerL", "PropellerSpinnerR"]
+at_z = { middle = -0.110 }
+tolerance_m = 0.05
+
+[[part]]
+name = "main tyre 1100x410"
+node = ["GearWheelL_tyre", "GearWheelR_tyre"]
+at_y = { middle = 0.900 }
+at_z = { low = -2.680, high = -1.580 }
+tolerance_m = 0.04
+
+[[part]]
+name = "tailwheel tyre 470x210"
+node = ["GearWheelTail_tyre"]
+at_y = { middle = -7.785 }
+at_z = { low = -0.850, high = -0.380 }
+tolerance_m = 0.04
+
+[[part]]
+name = "ASh-82FN exhaust stacks"
+node = ["ExhaustStacks"]
+at_y = { front = 2.095, rear = 1.665 }
+at_z = { middle = -0.065 }
+tolerance_m = 0.04
+
+[[part]]
+name = "dorsal radio mast"
+node = ["ExteriorHardware"]
+y = [2.40, 3.00]
+z = [1.00, 1.60]
+at_z = { high = 1.475 }
+tolerance_m = 0.06

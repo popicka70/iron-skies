@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "id": "coop-bomber-defense-playlist",
+  "title": "Co-op Defense Against AI Bomber Swarms",
+  "loop": true,
+  "operations": [
+    "blitz-london-swarm-defense-1940",
+    "ruhr-bomber-swarm-defense-1945"
+  ]
+}
