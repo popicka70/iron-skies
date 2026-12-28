@@ -1652,16 +1652,22 @@ def build_canopy(c: Me262ShowcaseCockpit, ext: dict) -> None:
     # Solid sheet-metal windscreen header infill sealing the upper arch cleanly from Armour rebate into Inner Windscreen bow
     top_l = inner_ws[3] + pane_n * 0.011
     top_r = inner_ws[2] + pane_n * 0.011
-    # Select Inner Windscreen bow indices spanning the upper arch above top_l/top_r and sit flush inside bow inner flange
-    arch_pts = [Vector(p) for p in wind_bow if p[2] >= top_l.z - 0.004]
+    # Select Inner Windscreen bow indices spanning the upper arch above top_l/top_r and embed cleanly into bow flange
+    # without extending past the top A-pillar corners into the side quarter-windows.
+    arch_pts = [Vector(p) for p in wind_bow if p[2] >= top_l.z - 0.004 and abs(p[0]) <= abs(top_r.x) + 0.012]
     arch_ctr = Vector((0.0, y_wind, 0.36))
-    arch_inner = [p + (arch_ctr - p).normalized() * 0.016 + Vector((0.0, -0.007, 0.0)) for p in arch_pts]
+    arch_inner = [p + (arch_ctr - p).normalized() * 0.004 + Vector((0.0, -0.003, 0.0)) for p in arch_pts]
     n_arch = len(arch_inner)
     hdr_verts = [tuple(top_r.lerp(top_l, i / max(1, n_arch - 1))) for i in range(n_arch)] + [tuple(p) for p in arch_inner]
     hdr_faces = [(i, i + 1, n_arch + i + 1, n_arch + i) for i in range(n_arch - 1)]
     hdr_obj = c.mesh("Windscreen header infill", hdr_verts, hdr_faces, "paint", smooth=False)
     mod_h = hdr_obj.modifiers.new("Header thickness", "SOLIDIFY")
     mod_h.thickness, mod_h.offset = 0.005, 0.0
+
+    # Seal the vertical step between the taller blown HoodPane front arch (Z=0.850) and the
+    # lower Inner Windscreen bow (Z=0.806) at y_wind=-0.064 so forward/up leans see 0.0 deg2 gap.
+    step_back = [tuple(Vector(p) + Vector((0.0, -0.002, 0.0))) for p in wind_bow]
+    c.skin("Windscreen hood-step seal", [hood_rings[-1], step_back], "frame", thickness=0.004, smooth=True)
 
     # Twin sloped windscreen side quarter-lights (exported separately as QuarterPanes)
     wind_ys = [y_wind + i * (y_foot - y_wind) / 6.0 for i in range(7)]
@@ -1697,6 +1703,17 @@ def build_canopy(c: Me262ShowcaseCockpit, ext: dict) -> None:
     ]
     light_bow_prof = [(u * 0.76, v * 0.78) for u, v in bow_prof]
     seal_prof = [(-0.0024, 0.0000), (0.0024, 0.0000), (0.0024, 0.0036), (-0.0024, 0.0036)]
+
+    # Anchor Inner Foot ends directly onto the exact Inner WindscreenSill front endpoints (0.0 mm gap -> 0 free bar ends)
+    sx_f, sz_f = fuselage_sill_point(y_foot, canopy_bvh, fuse_bvh)
+    foot_ends = {}
+    for side in (-1, 1):
+        base_f = snap_to_bvh((side * (sx_f - 0.002), y_foot, sz_f + 0.010), canopy_bvh)
+        inw_f = Vector((-side * 0.85, 0.0, -0.35)).normalized()
+        pt_f = base_f + inw_f * 0.004
+        foot_ends[side] = (pt_f.x, y_foot, pt_f.z)
+    s0 = 1 if foot_bow[0][0] >= 0 else -1
+    foot_bow = [foot_ends[s0], *foot_bow, foot_ends[-s0]]
 
     shadows = []
     for name, bow, prof, bow_y, screws in (

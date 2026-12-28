@@ -101,9 +101,9 @@ item = [
 
 [see_through]
 deck_objects = ["Instrument glare visor"]
+require_extended_heads = true
 
 [bar_ends]
-# Report-only until Wave 2 closes any free bar ends via cockpit-bar-ends.
-gate = false
+gate = true
 bars = ["Windscreen rear frame*", "Canopy rail inner face*", "Flat windscreen channel*"]
 not_a_support = ["Windscreen rubber seal*"]

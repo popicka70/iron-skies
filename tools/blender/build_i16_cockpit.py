@@ -1408,9 +1408,21 @@ def build_open_windscreen(c: I16ShowcaseCockpit, ext: dict) -> dict:
                     if i0 == len(cheek) - 1:
                         p1 = Vector(edge_pt)
                     row.append(tuple(p0.lerp(p1, f)))
+            # Snap every cheek vertex cleanly onto exterior Canopy and inset 2.5 mm inward
+            # (matching ArmourPane/HoodPane) so QuarterCheek_L/R never protrudes outside Canopy.
+            snapped_row = []
+            ctr_q = Vector((0.0, qy, 0.54))
+            for pt in row:
+                loc, _, _, _ = canopy_bvh.find_nearest(Vector(pt))
+                if loc is not None:
+                    rad = loc - ctr_q
+                    if rad.length > 0.02:
+                        snapped_row.append(tuple(ctr_q + rad * ((rad.length - 0.0025) / rad.length)))
+                        continue
+                snapped_row.append(pt)
             if side < 0:
-                row = list(reversed(row))
-            side_rings.append(row)
+                snapped_row = list(reversed(snapped_row))
+            side_rings.append(snapped_row)
         q_objs.append(c.skin(f"QuarterCheek_{'R' if side > 0 else 'L'}", side_rings, "glass", smooth=True))
     q_joined = join_cockpit_meshes("QuarterPanes", q_objs, c.group)
     c.live.append(q_joined)

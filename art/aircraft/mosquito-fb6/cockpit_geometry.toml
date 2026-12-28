@@ -41,10 +41,10 @@ panel_materials = ["*Crackle*"]
 
 [see_through]
 deck_objects = ["Forward nose anti-glare coaming"]
+require_extended_heads = true
 
 [bar_ends]
-# Report-only until Wave 2 closes any free bar ends via cockpit-bar-ends.
-gate = false
+gate = true
 bars = ["Inner *"]
 not_a_support = ["*seal*"]
 exclude = ["Inner SillPad*", "Inner SillSkirt*", "Inner WindscreenDeckSkirt*", "Inner RearTailSkirt*"]
