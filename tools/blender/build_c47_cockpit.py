@@ -1082,12 +1082,12 @@ def build_cabin(c: SkytrainShowcaseCockpit, ext: dict) -> None:
 
     def tub_half_ring(y: float) -> list[tuple[float, float, float]]:
         _, sill_z = sill_xz_at(y, kp_ext)
-        z_hi = sill_z - 0.012
+        z_hi = sill_z + 0.020
         z_levels = [FLOOR_Z - 0.022, FLOOR_Z + 0.070, 0.640, 0.760, min(0.865, z_hi - 0.035), z_hi]
-        inset = 0.024
         pts = [(0.0, y, FLOOR_Z - 0.026)]
-        for z in z_levels:
-            ox = hull_outer_x(y, z, hull_bvh)
+        for idx_z, z in enumerate(z_levels):
+            inset = 0.016 if idx_z == len(z_levels) - 1 else 0.024
+            ox = hull_outer_x(y, min(sill_z - 0.004, z), hull_bvh)
             pts.append(_clamp_inside_hull(max(0.36, ox - inset), y, z, hull_bvh, margin=inset))
         return pts
 
@@ -1100,30 +1100,32 @@ def build_cabin(c: SkytrainShowcaseCockpit, ext: dict) -> None:
     # 2. Forward Nose Firewall Bulkhead (Y = 5.385) cleanly sealed below V-coaming
     fwd_y = FWD_FIREWALL_Y - 0.005
     _, fwd_sill_z = sill_xz_at(fwd_y, kp_ext)
-    ox_f0 = hull_outer_x(fwd_y, FLOOR_Z, hull_bvh) - 0.030
-    ox_f1 = hull_outer_x(fwd_y, 0.680, hull_bvh) - 0.030
-    ox_f2 = hull_outer_x(fwd_y, fwd_sill_z - 0.015, hull_bvh) - 0.034
-    z_f2 = min(fwd_sill_z - 0.015, hull_top_z(0.0, fwd_y, hull_bvh) - 0.025)
+    ox_f0 = min(hull_outer_x(fwd_y, FLOOR_Z, hull_bvh), hull_outer_x(fwd_y + 0.014, FLOOR_Z, hull_bvh)) - 0.024
+    ox_f1 = min(hull_outer_x(fwd_y, 0.680, hull_bvh), hull_outer_x(fwd_y + 0.014, 0.680, hull_bvh)) - 0.024
+    z_f2 = min(fwd_sill_z - 0.020, hull_top_z(0.0, fwd_y + 0.014, hull_bvh) - 0.030)
+    ox_f2 = min(hull_outer_x(fwd_y, z_f2, hull_bvh), hull_outer_x(fwd_y + 0.014, z_f2, hull_bvh)) - 0.034
+    while ox_f2 > 0.05 and hull_top_z(ox_f2, fwd_y + 0.014, hull_bvh) < z_f2 + 0.026:
+        ox_f2 -= 0.015
     c.plate("Forward nose firewall bulkhead", [
         (-ox_f0, FLOOR_Z - 0.012), (ox_f0, FLOOR_Z - 0.012),
         (ox_f1, 0.680), (ox_f2, z_f2), (-ox_f2, z_f2), (-ox_f1, 0.680),
     ], fwd_y, .016, "paint", .003)
 
-    # Compact forward anti-glare coaming (Y = PANEL_Y .. 5.405, seated neatly under V-windscreen base)
+    # Compact forward anti-glare coaming (Y = PANEL_Y - 0.004 .. 5.405, seated neatly under V-windscreen base)
     cowl_rings = []
     for it in range(4):
         t = it / 3.0
         row = []
         for j in range(15):
             u = -1.0 + 2.0 * j / 14.0
-            cy = (PANEL_Y + 0.005) + (5.405 - (PANEL_Y + 0.005) - 0.16 * (u * u)) * t
-            ox_c = hull_outer_x(cy, 1.00, hull_bvh) - 0.034
-            x = u * min(0.625, ox_c)
-            z_brow = 1.068 - 0.070 * (u * u)
-            z_foot = 1.045 - 0.045 * (u * u)
+            cy = (PANEL_Y - 0.004) + (5.405 - (PANEL_Y - 0.004) - 0.16 * (u * u)) * t
+            ox_c = hull_outer_x(cy, 1.00, hull_bvh) - 0.024
+            x = u * min(0.645, ox_c)
+            z_brow = 1.072 - 0.070 * (u * u)
+            z_foot = 1.048 - 0.048 * (u * u)
             tz = hull_top_z(x, cy, hull_bvh)
-            z_p = min(z_brow * (1.0 - t) + z_foot * t, tz - 0.018)
-            row.append(_clamp_inside_hull(x, cy, z_p, hull_bvh, margin=0.026))
+            z_p = min(z_brow * (1.0 - t) + z_foot * t, tz - 0.016)
+            row.append(_clamp_inside_hull(x, cy, z_p, hull_bvh, margin=0.020))
         cowl_rings.append(row)
     c.skin("Forward anti-glare coaming", cowl_rings, "black", thickness=0.005, smooth=True)
 
@@ -1431,14 +1433,14 @@ def build_canopy(c: SkytrainShowcaseCockpit, ext: dict) -> None:
         s_out, s_in = [], []
         for sy in sill_ys:
             cx, cz = sill_xz_at(sy, kp_ext)
-            z_top = min(cz - 0.008, hull_top_z(side * max(0.32, cx - 0.020), sy, hull_bvh) - 0.018)
-            ox_min = hull_outer_x(sy, z_top, hull_bvh)
-            px_o = side * min(max(0.24, cx - 0.016), ox_min - 0.024)
-            px_i = side * max(0.18, abs(px_o) - 0.044)
+            z_top = min(cz + 0.022, hull_top_z(side * max(0.32, cx - 0.016), sy, hull_bvh) - 0.014)
+            ox_min = hull_outer_x(sy, min(cz - 0.004, z_top), hull_bvh)
+            px_o = side * min(max(0.24, cx - 0.008), ox_min - 0.014)
+            px_i = side * max(0.18, abs(px_o) - 0.056)
             s_out.append((px_o, sy, z_top))
-            s_in.append((px_i, sy, z_top - 0.014))
+            s_in.append((px_i, sy, z_top - 0.022))
         c.skin(f"Canopy sill fairing skirt {'R' if side > 0 else 'L'}", [s_out, s_in] if side > 0 else [s_in, s_out],
-               "frame", thickness=0.004, smooth=False)
+               "frame", thickness=0.005, smooth=False)
 
     # Unarmed transport: 12x12 mm hidden eye-line quad 18 mm aft of ArmourPane (0.00 mm offset, 0 skin penetration)
     hit_g, _, _, _ = glass_bvh.ray_cast(Vector(PILOT_EYE), Vector((0.0, 1.0, 0.0)), 2.0)
@@ -1479,6 +1481,15 @@ def build_panel(c: SkytrainShowcaseCockpit, ext: dict) -> None:
     c.tube("Glare shield leather brow", [(x, PANEL_Y - .022, z + .004) for x, z in brow_pts], .011, "leather", 4)
     for sx_s in (-0.510, -0.175, 0.175, 0.510):
         c.rod("Panel stanchion strut", (sx_s, PANEL_Y + .016, 0.770), (sx_s, PANEL_Y + .016, FLOOR_Z + 0.015), .011, "frame", 12)
+    # Lower outboard panel side closing aprons sealing under panel corners without obstructing footwell pedals
+    for side_g, stag in ((-1, "L"), (1, "R")):
+        yg = PANEL_Y + 0.012
+        ox_g0 = hull_outer_x(yg, FLOOR_Z + 0.03, hull_bvh) - 0.022
+        ox_g1 = hull_outer_x(yg, 0.775, hull_bvh) - 0.022
+        c.plate(f"Panel side closing apron {stag}", [
+            (side_g * 0.440, FLOOR_Z + 0.012), (side_g * ox_g0, FLOOR_Z + 0.012),
+            (side_g * ox_g1, 0.776), (side_g * 0.440, 0.776),
+        ], yg, .014, "paint", .002)
 
     # Lower coaming windshield wiper drive cross-shaft & dual lower green wiper gearboxes seated on board/coaming
     for side_w in (-1, 1):
