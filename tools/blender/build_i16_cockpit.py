@@ -606,12 +606,12 @@ def fuselage_sill_point(y: float, fuse_bvh: BVHTree) -> tuple[float, float]:
         return min(w, fx - 0.008), sz
     # Aft of windscreen: tapered oval open cockpit cutout lip back to headrest deck (y=-1.68)
     if y < WS_AFT_Y:
-        t = min(1.0, max(0.0, (WS_AFT_Y - y) / 0.42))
+        t = min(1.0, max(0.0, (WS_AFT_Y - y) / max(0.10, WS_AFT_Y - (-1.68))))
         w = 0.228 * (1.0 - 0.35 * (t * t))
-        sz = 0.555 - 0.025 * t
+        sz = 0.562 - 0.032 * t
         fx = fuselage_outer_x(y, sz - 0.02, fuse_bvh)
         return min(w, fx - 0.012), sz
-    return 0.18, 0.598
+    return 0.18, 0.638
 
 
 def _clamp_inside_hull(x: float, y: float, z: float, hull_bvh: BVHTree, margin: float = 0.014) -> tuple[float, float, float]:
@@ -1096,15 +1096,15 @@ def build_tub_and_woodwork(c: I16ShowcaseCockpit, ext: dict) -> None:
     fuse_bvh = ext["fuselage_bvh"]
     hull_bvh = ext["hull_bvh"]
 
-    # Monocoque wooden cabin tub spans y in [-1.755, -0.835] (strictly inside FuselageCenter [-1.78, -0.82]!)
+    # Monocoque wooden cabin tub spans y in [-1.755, -0.715] (strictly inside FuselageCenter [-1.78, -0.70]!)
     y_aft = -1.755
-    y_fwd = -0.835
-    ys = [y_aft + i * (y_fwd - y_aft) / 30 for i in range(31)]
+    y_fwd = -0.715
+    ys = [y_aft + i * (y_fwd - y_aft) / 32 for i in range(33)]
 
     def tub_half_ring(y: float) -> list[tuple[float, float, float]]:
         sx_sill, sz_sill = fuselage_sill_point(y, fuse_bvh)
         z_levels = [-0.28, -0.16, -0.02, 0.14, 0.30, 0.44, sz_sill - 0.012]
-        inset = 0.020 if (y < -1.78 or y > -0.88) else 0.016
+        inset = 0.020 if (y < -1.78 or y > -0.76) else 0.016
         pts = [(0.0, y, -0.30)]
         for z in z_levels:
             ox = fuselage_outer_x(y, z, fuse_bvh)
@@ -1114,30 +1114,31 @@ def build_tub_and_woodwork(c: I16ShowcaseCockpit, ext: dict) -> None:
             pts.append(_clamp_inside_hull(x, y, z, hull_bvh, margin=inset))
         return pts
 
-    rings = []
-    for y in ys:
+    def tub_full_ring(y: float) -> list[tuple[float, float, float]]:
         sb = tub_half_ring(y)
         port = [(-x, yy, z) for x, yy, z in reversed(sb[1:])]
-        rings.append(port + sb)
+        return port + sb
+
+    rings = [tub_full_ring(y) for y in ys]
     c.skin("I-16 birch-plywood monocoque cabin shell", rings, "plywood", thickness=0.006, smooth=True)
 
-    # Forward M-63 firewall bulkhead (y = -0.848) & aft monocoque frame bulkheads
-    fwd_ring = rings[-2]
-    c.plate("Forward M-63 firewall", [(p[0] * 0.94, p[2] - 0.006) for p in fwd_ring], -0.848, .012, "paint", .002)
-    aft_ring = rings[1]
+    # Forward M-63 firewall bulkhead (y = -0.730) & aft monocoque frame bulkheads
+    fwd_ring = tub_full_ring(-0.730)
+    c.plate("Forward M-63 firewall", [(p[0] * 0.94, p[2] - 0.006) for p in fwd_ring], -0.730, .012, "paint", .002)
+    aft_ring = tub_full_ring(-1.745)
     c.plate("Rear turtledeck closure bulkhead", [(p[0] * 0.90, min(p[2] - 0.010, 0.46)) for p in aft_ring], -1.745, .012, "plywood", .002)
-    seat_bh_ring = rings[4]  # around y ~ -1.64
+    seat_bh_ring = tub_full_ring(-1.640)
     c.plate("Aft cockpit bulkhead", [(p[0] * 0.94, p[2] - 0.008) for p in seat_bh_ring], -1.640, .014, "plywood", .002)
 
-    # Forward anti-glare cowl deck sealing top of instrument panel (y=-0.945) to windscreen foot (y=-0.835)
-    cowl_ys = [-0.945, -0.918, -0.890, -0.862, -0.835]
+    # Forward anti-glare cowl deck sealing top of instrument panel (y=-0.945) to windscreen foot (y=-0.715)
+    cowl_ys = [-0.945, -0.888, -0.830, -0.772, -0.715]
     cowl_rings = []
     n_cx = 17
     for cy in cowl_ys:
         sx, sz = fuselage_sill_point(cy, fuse_bvh)
         sx = max(0.11, sx - 0.012)
-        t = (cy - (-0.945)) / (-0.835 - (-0.945))
-        zc = 0.586 * (1.0 - t) + 0.598 * t
+        t = (cy - (-0.945)) / (-0.715 - (-0.945))
+        zc = 0.586 * (1.0 - t) + 0.634 * t
         row = []
         for j in range(n_cx):
             u = -1.0 + 2.0 * j / (n_cx - 1)
@@ -1163,7 +1164,7 @@ def build_tub_and_woodwork(c: I16ShowcaseCockpit, ext: dict) -> None:
 
     # A-14 Steel-Grey Stiffened Floor Pan (z = -0.220) + central control torque tunnel + floor ribs
     floor_rings = []
-    for y in ys[6:-1]:
+    for y in [-1.571 + i * (-0.740 - (-1.571)) / 20 for i in range(21)]:
         w = min(0.32, max(0.22, fuselage_outer_x(y, -0.220, fuse_bvh) - 0.028))
         floor_rings.append([(-w, y, -0.220), (0.0, y, -0.224), (w, y, -0.220)])
     c.skin("Cockpit floor pan", floor_rings, "paint", thickness=0.008, smooth=False)
@@ -1176,7 +1177,7 @@ def build_tub_and_woodwork(c: I16ShowcaseCockpit, ext: dict) -> None:
     # =========================================================================
     # ICONIC I-16 LAMINATED BIRCH-PLYWOOD MONOCOQUE STRINGERS & RING FRAMES
     # =========================================================================
-    rib_ys = (-1.62, -1.44, -1.26, -1.08, -0.90)
+    rib_ys = (-1.62, -1.44, -1.26, -1.08, -0.90, -0.76)
     for side in (-1, 1):
         sname = "Port" if side < 0 else "Starboard"
         # Longitudinal birch stringer rails along the curved monocoque wall
@@ -1427,9 +1428,22 @@ def build_open_windscreen(c: I16ShowcaseCockpit, ext: dict) -> dict:
     q_joined = join_cockpit_meshes("QuarterPanes", q_objs, c.group)
     c.live.append(q_joined)
 
-    # 3. Aft wrap-around slipstream deflector bay (`HoodPane`, y = -1.050..-1.285, OPEN behind!)
+    # 3. Aft wrap-around slipstream deflector bay (`HoodPane`, y = WS_MID_Y..WS_AFT_Y, OPEN behind!)
     hood_ys = [WS_AFT_Y + i * (WS_MID_Y - WS_AFT_Y) / 10.0 for i in range(11)]
-    hood_rings = [windscreen_ring(yy, count=33, inflate=inset, flatten_front=False) for yy in hood_ys]
+    hood_rings = []
+    for yy in hood_ys:
+        raw_ring = windscreen_ring(yy, count=33, inflate=inset, flatten_front=True)
+        ctr_h = Vector((0.0, yy, 0.54))
+        snapped_ring = []
+        for pt in raw_ring:
+            loc, _, _, _ = canopy_bvh.find_nearest(Vector(pt))
+            if loc is not None:
+                rad = loc - ctr_h
+                if rad.length > 0.02:
+                    snapped_ring.append(tuple(ctr_h + rad * ((rad.length - 0.0030) / rad.length)))
+                    continue
+            snapped_ring.append(pt)
+        hood_rings.append(snapped_ring)
     hood_obj = c.skin("HoodPane", hood_rings, "glass", smooth=True)
     c.live.append(hood_obj)
 
@@ -1607,10 +1621,10 @@ def build_panel_and_sight(c: I16ShowcaseCockpit, ext: dict) -> None:
     ez = eye.z  # 0.765 m
     sy = -1.070  # 270 mm ahead of pilot eye (-1.340), >= 66 mm aft of flat windscreen!
 
-    # Steel pedestal bolted solidly to forward glare deck (y=-0.920, z=0.588)
-    c.box("PAK-1 glare deck baseplate", (0.0, -0.920, 0.588), (.072, .052, .016), "frame", .003)
+    # Steel pedestal bolted solidly to forward glare deck (y=-0.920, z=0.591)
+    c.box("PAK-1 glare deck baseplate", (0.0, -0.920, 0.591), (.072, .052, .016), "frame", .003)
     c.tube("PAK-1 tubular pedestal", [
-        (0.0, -0.920, 0.594), (0.0, -0.970, 0.625), (0.0, -1.025, 0.652), (0.0, sy, 0.672),
+        (0.0, -0.920, 0.597), (0.0, -0.970, 0.627), (0.0, -1.025, 0.653), (0.0, sy, 0.672),
     ], .0092, "frame", 4)
     c.box("PAK-1 cradle bracket", (0.0, sy, 0.672), (.060, .050, .014), "frame", .004)
 
@@ -1808,7 +1822,7 @@ def build_consoles(c: I16ShowcaseCockpit, ext: dict) -> None:
 def build_shadow_proxy(c: I16ShowcaseCockpit, ext: dict) -> None:
     fuse_bvh = ext["fuselage_bvh"]
     rings = []
-    for y in (-1.75, -1.58, -1.38, -1.14, -0.94, -0.84):
+    for y in (-1.75, -1.58, -1.38, -1.14, -0.94, -0.72):
         sx, sz = fuselage_sill_point(y, fuse_bvh)
         ox = min(fuselage_outer_x(y, sz, fuse_bvh), sx + 0.03) - 0.016
         ox_mid = fuselage_outer_x(y, 0.12, fuse_bvh) - 0.016
