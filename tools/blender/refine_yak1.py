@@ -349,8 +349,31 @@ def move_origin(name: str, to: Vector) -> None:
     bpy.context.view_layer.update()
 
 
+# --- fin and rudder crown (spec 0140) --------------------------------------------------------------
+# Hinge axis in Blender frame (+Y nose, +Z up) matching FleetExteriorKinematicsModel.Wave3.cs
+# ProfileYak1 rudderLeftOrSingle = H(0.0, 0.9866, -0.1629) -> dy/dz = +0.16511 through pivot (0, -4.710, 0.620).
+RUDDER_PIVOT_Y, RUDDER_PIVOT_Z, RUDDER_HINGE_SLOPE = -4.710, 0.620, 0.1629 / 0.9866
+
+
+def rudder_hinge_y(z: float) -> float:
+    return RUDDER_PIVOT_Y + RUDDER_HINGE_SLOPE * (z - RUDDER_PIVOT_Z)
+
+
+def tail_shape(p: Vector) -> Vector:
+    """Stretch fin + rudder crown along the exact straight rudder hinge line (W1/W2 wartime broadsides)."""
+    dz = 0.074 * smooth(0.82, 1.40, p.z)
+    z1 = p.z + dz
+    yh0, yh1 = rudder_hinge_y(p.z), rudder_hinge_y(z1)
+    d = p.y - yh0
+    if d >= 0.0:
+        scale = 1.0 + 0.02 * smooth(1.15, 1.42, p.z)
+    else:
+        scale = 1.0 + 0.075 * smooth(0.24, 0.60, p.z) + 0.075 * smooth(0.60, 1.20, p.z)
+    return Vector((p.x, yh1 + d * scale, z1))
+
+
 def reshape() -> None:
-    """Y1-4, Y1-5, Y1-6 as one continuous warp, so joints, coves and wheel wells stay together."""
+    """Y1-4, Y1-5, Y1-6 + spec 0140 tail crown as continuous warps, so joints, coves and wheel wells stay together."""
     def wing(p: Vector) -> Vector:
         if p.y < -3.0:
             return Vector((p.x, p.y + stab_shift(p.x, p.y), p.z))
@@ -376,6 +399,7 @@ def reshape() -> None:
         move_origin(n, wing(p))
         print(f"[yak1] {n} pivot {tuple(round(c, 3) for c in p)} -> {tuple(round(c, 3) for c in obj(n).matrix_world.translation)}")
     warp(FUSELAGE, body)
+    warp(("Fin", "Rudder"), tail_shape)
     # The wells follow the wing. Their struts and pipes are small: move each part whole.
     with world_bmesh(obj("ExteriorHardware")) as bm:
         for isl in islands(bm):
@@ -480,11 +504,13 @@ def chin_mouth() -> None:
 
 def widen_chin(p: Vector) -> Vector:
     w = smooth(1.50, 2.08, p.y) * (1 - smooth(2.26, 2.50, p.y)) * (1 - smooth(-.52, -.22, p.z))
-    return Vector((p.x * (1 + .24 * w), p.y, p.z - .030 * w * smooth(-.50, -.60, p.z)))
+    # Smoothly fill lower nose chin transition ahead of oil-cooler mouth, fading to 0 at spinner rim (y=2.654).
+    t_nose = smooth(2.30, 2.48, p.y) * (1 - smooth(2.615, 2.652, p.y)) * (1 - smooth(-.20, .02, p.z))
+    return Vector((p.x * (1 + .24 * w), p.y, p.z - .030 * w * smooth(-.50, -.60, p.z) - .072 * t_nose))
 
 
 BATH_HINGE_Y = -1.44
-BATH_Z = pchip([(-.70, -.822), (-.85, -.842), (-1.0, -.846), (-1.20, -.832), (-1.44, -.796), (-1.72, -.735)])
+BATH_Z = pchip([(-.70, -.842), (-.85, -.882), (-1.05, -.904), (-1.22, -.898), (-1.44, -.854), (-1.72, -.768)])
 BATH_W = pchip([(-.64, .385), (-.80, .392), (-1.1, .386), (-1.44, .356), (-1.72, .318)])
 BATH_TOP = -.56
 
@@ -550,7 +576,7 @@ def radiator() -> None:
     parts = [new_object("RadiatorMatrix", core, "exhaust_bore", smooth_deg=None)]
     fins = bmesh.new()
     for i in range(-3, 4):
-        add_box(fins, (i * .085, -1.02, -.735), (.005, .05, .125 if abs(i) == 3 else .15))
+        add_box(fins, (i * .085, -1.02, -.760), (.005, .05, .175 if abs(i) == 3 else .20))
     parts.append(new_object("RadiatorBars", fins, "wheel_well_rib", smooth_deg=30))
     merge_into("ExteriorHardware", parts)
 
