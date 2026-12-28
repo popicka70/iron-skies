@@ -410,7 +410,7 @@
     "settings.keys.press_key": "Нажмите клавишу...",
     "settings.keys.press_key_for": "Нажмите клавишу для «{0}» (Esc — отмена)",
     "settings.keys.press_key_or_button": "Нажмите клавишу или кнопку...",
-    "settings.keys.press_key_or_button_for": "Нажмите клавишу или кнопку для «{0}» (Del/Backspace — сброс, Esc — отмена)",
+    "settings.keys.press_key_or_button_for": "Нажмите клавишу или кнопку для «{0}» (Esc — отмена)",
     "settings.keys.conflict": "{0} уже используется для «{1}»",
     "settings.keys.saved": "Сохранено",
     "settings.keys.clear_binding": "Сбросить",
@@ -1220,6 +1220,7 @@
     "admin.no_admins": "Дополнительные администраторы не настроены.",
     "admin.source_config": "Конфиг",
     "admin.pending_signin": "Ожидает входа",
-    "admin.config_managed_hint": "Управляется конфигурацией сервера (--oidc-admin)"
+    "admin.config_managed_hint": "Управляется конфигурацией сервера (--oidc-admin)",
+    "settings.keys.reserved": "{0} зарезервирована для снимков экрана и не может быть назначена"
   }
 }

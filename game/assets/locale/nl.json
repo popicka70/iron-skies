@@ -410,7 +410,7 @@
     "settings.keys.press_key": "Druk op een toets...",
     "settings.keys.press_key_for": "Druk op een toets voor {0} (Esc annuleert)",
     "settings.keys.press_key_or_button": "Druk op toets of knop...",
-    "settings.keys.press_key_or_button_for": "Druk op toets of knop voor {0} (Del/Backspace wist, Esc annuleert)",
+    "settings.keys.press_key_or_button_for": "Druk op toets of knop voor {0} (Esc annuleert)",
     "settings.keys.conflict": "{0} wordt al gebruikt door {1}",
     "settings.keys.saved": "Opgeslagen",
     "settings.keys.clear_binding": "Binding wissen",
@@ -1220,6 +1220,7 @@
     "admin.no_admins": "Geen extra beheerders geconfigureerd.",
     "admin.source_config": "Config",
     "admin.pending_signin": "Wacht op aanmelding",
-    "admin.config_managed_hint": "Beheerd via serverconfiguratie (--oidc-admin)"
+    "admin.config_managed_hint": "Beheerd via serverconfiguratie (--oidc-admin)",
+    "settings.keys.reserved": "{0} is gereserveerd voor schermafbeeldingen en kan niet worden toegewezen"
   }
 }

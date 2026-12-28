@@ -278,9 +278,15 @@ godot --path game scenes/Multiplayer.tscn -- --connect 127.0.0.1 --port 7777
 
 ## Controls
 
-Every flight key and multi-device **Joystick / HOTAS** axis or button (with calibration,
-deadzone and inversion) can be rebound under **Settings** ([UI & navigation](docs/ui.md),
+Every flight key and multi-device **Joystick / HOTAS** axis or button (including
+spring-centered rocker-paddle axis halves, with calibration, deadzone and inversion)
+can be rebound under **Settings** ([UI, navigation & what cannot be mapped](docs/ui.md#controls-and-what-cannot-be-mapped),
 [per-aircraft trim fits](docs/trim.md), [OpenTrack 6-DOF guide](docs/specs/0026-opentrack-head-tracking.md)).
+Reserved/fixed inputs (`Esc`, `Print Screen`/`F12`, standalone modifier/lock keys,
+mouse buttons/axes, fixed camera/HUD/map keys `F1`–`F5`/`H`/`F9`–`F11`/`M`/`PageUp`/`PageDown`/`Home`,
+and hardware-merged axes such as T-Flight HOTAS X 4-axis red-LED mode or raw button 12 /
+`HAT Up` overlap on unmapped 12-button sticks) cannot be remapped; see
+[docs/ui.md](docs/ui.md#controls-and-what-cannot-be-mapped) for the full list.
 
 | Input | Action |
 | --- | --- |

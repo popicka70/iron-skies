@@ -47,11 +47,69 @@ play connects to dedicated servers through the **Online** dialog.
   returns there instead of always returning to the main menu.
 - Key bindings can persist modifier chords. All default trim chords use the same
   comma/period pair: elevator with no modifier, aileron with Shift, rudder with Ctrl;
-  Z resets all three. The binding screen shows the complete chord and rejects only an
-  exact duplicate chord.
+  Z resets all three. The binding screen shows the complete chord (including live
+  modifier preview on Windows and Linux) and uses two-step confirmation to reassign
+  a conflicting key or button (auto-yielding uncustomized `Look*` numpad defaults).
 - The HOTAS screen enumerates separate pitch/roll/yaw trim axes, directional trim
   buttons and Reset all trim; bindings remain per enum name and are saved to isolated
-  `hotas_axis_*` / `hotas_button_*` sections.
+  `hotas_axis_*` / `hotas_button_*` sections. Both the **Keyboard** and **Joystick
+  button** columns in Key Bindings accept digital joystick buttons as well as
+  spring-centered rocker/paddle axis halves (`Axis N−` / `Axis N+`).
+
+## Controls and what cannot be mapped
+
+Every `FlightAction` in **Settings → Key bindings** supports a keyboard chord and a
+joystick/HOTAS button (or spring-centered axis half) side by side, and every
+continuous flight axis is bindable under **Settings → Joystick / HOTAS**. The
+following inputs are reserved, fixed, or constrained by OS/hardware layers and
+**cannot** be assigned as custom flight bindings:
+
+- **`Esc` (`Escape`):** Always cancels an active capture in Settings and opens/closes
+  the pause/in-game menu or navigates **Back**.
+- **`Print Screen` and `F12`:** Reserved globally by `ScreenshotKey` to save PNG
+  screenshots in every scene; rejected during key capture.
+- **Standalone modifier and lock keys (`Shift`, `Ctrl`, `Alt`, `Meta`/`Win`,
+  `Caps Lock`, `Num Lock`, `Scroll Lock`):** Cannot be bound on their own; modifiers
+  must be held together with a main key (for example `Ctrl+.` or `Shift+Space`).
+  *(Unmodified `Delete` and `Backspace` can be bound on the keyboard; use the
+  **Clear binding** button in capture mode or the row **Clear** button to unbind,
+  and `Delete`/`Backspace` remains a shortcut to clear joystick-only slots.)*
+- **OS-intercepted shortcuts and dead keys:** System chords (`Win`/`Super` shortcuts,
+  `Alt+Tab`, `Alt+F4`, `Ctrl+Alt+Del`, desktop screenshot grabs) are consumed by the
+  OS before reaching the simulator. Bindings record layout-independent physical key
+  positions (`PhysicalKeycode`), so non-US layouts (e.g. Czech QWERTZ, German,
+  French) display US key labels (`Z`/`Y`, `Comma`/`Period`) and cannot bind standalone
+  dead-key or `AltGr` Unicode glyphs (`AltGr` reports `Ctrl+Alt` on Windows).
+- **Fixed camera, HUD, map, seat, and crew-jump hotkeys:** `F1`–`F5` (direct camera
+  views), `H` (HUD toggle), `F9` (engine HUD), `F10` (telemetry graphs), `F11` (debug
+  HUD text), `M` (map / kneeboard, plus `=`/`-`/`Kp+`/`Kp-` map zoom while open),
+  `PageUp`/`PageDown` (cockpit seat height), `Home` (alternate cockpit view recenter
+  alongside rebindable `LookCenter` / `Kp5`), and `1`–`0` (direct multi-crew station
+  jump while occupying a crew station) are fixed hotkeys not listed in Key Bindings.
+- **Mouse buttons and mouse axes:** Left/Right/Middle mouse buttons and the scroll
+  wheel are dedicated to firing/UI interaction, orbit/look/ADS zoom, and FOV/turret
+  aiming and cannot be mapped in Key Bindings or Joystick / HOTAS.
+- **Parked/unipolar levers as digital buttons:** Continuous levers that rest at an
+  endpoint (throttles, rotary sliders) are intentionally ignored by digital button
+  capture so they never misfire — bind them under **Continuous Axes** instead.
+  Spring-centered axes (such as a HOTAS throttle rocker paddle) bind half-by-half
+  (`Axis N−` / `Axis N+`).
+- **HOTAS hardware mode switches & raw SDL button overlap:**
+  - On sticks with a physical axis-mode switch such as the **Thrustmaster T-Flight
+    HOTAS X**, **4-axis mode (red LED)** merges the throttle rocker with stick twist
+    in hardware so it cannot be bound separately; switch to **5-axis mode (green LED)**
+    before launching so the rocker appears as an independent 5th axis.
+  - Unmapped HOTAS devices (`Input.IsJoyKnown == false`, i.e. not in SDL's console
+    gamepad database) report raw buttons `0..N` directly. On 12-button sticks with a
+    POV HAT (such as the T-Flight HOTAS X), raw **Button 12** (`jbutton 11`) shares
+    index `11` with **`HAT Up`** (`JoyButton.DpadUp`) inside Godot's SDL joypad layer
+    and therefore cannot be mapped independently from `HAT Up`. (Gamepad `Start`/`Back`
+    menu navigation is gated on `Input.IsJoyKnown` so raw HOTAS buttons 5 and 7 never
+    close menus or pause flights.)
+- **Per-aircraft historical trim fits:** Even when mapped, in-flight aileron or rudder
+  trim has no effect on aircraft whose real-world counterparts only had fixed or
+  ground-adjustable trim tabs (for example Bf 109, Fw 190, Ju 52 — see
+  [`docs/trim.md`](trim.md)).
 
 ## Single-player dialog and start locations
 

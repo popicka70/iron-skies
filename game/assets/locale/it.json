@@ -410,7 +410,7 @@
     "settings.keys.press_key": "Premi un tasto...",
     "settings.keys.press_key_for": "Premi un tasto per {0} (Esc annulla)",
     "settings.keys.press_key_or_button": "Premi tasto o pulsante...",
-    "settings.keys.press_key_or_button_for": "Premi tasto o pulsante per {0} (Canc/Backspace cancella, Esc annulla)",
+    "settings.keys.press_key_or_button_for": "Premi tasto o pulsante per {0} (Esc annulla)",
     "settings.keys.conflict": "{0} è già usato da {1}",
     "settings.keys.saved": "Salvato",
     "settings.keys.clear_binding": "Cancella assegnazione",
@@ -1220,6 +1220,7 @@
     "admin.no_admins": "Nessun amministratore aggiuntivo configurato.",
     "admin.source_config": "Config",
     "admin.pending_signin": "In attesa di accesso",
-    "admin.config_managed_hint": "Gestito dalla configurazione server (--oidc-admin)"
+    "admin.config_managed_hint": "Gestito dalla configurazione server (--oidc-admin)",
+    "settings.keys.reserved": "{0} è riservato agli screenshot e non può essere assegnato"
   }
 }

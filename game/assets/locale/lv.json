@@ -410,7 +410,7 @@
     "settings.keys.press_key": "Nospiediet taustiņu...",
     "settings.keys.press_key_for": "Nospiediet taustiņu darbībai «{0}» (Esc atceļ)",
     "settings.keys.press_key_or_button": "Nospiediet taustiņu vai pogu...",
-    "settings.keys.press_key_or_button_for": "Nospiediet taustiņu vai pogu darbībai «{0}» (Del/Backspace notīra, Esc atceļ)",
+    "settings.keys.press_key_or_button_for": "Nospiediet taustiņu vai pogu darbībai «{0}» (Esc atceļ)",
     "settings.keys.conflict": "{0} jau tiek izmantots darbībai «{1}»",
     "settings.keys.saved": "Saglabāts",
     "settings.keys.clear_binding": "Notīrīt piesaisti",
@@ -1220,6 +1220,7 @@
     "admin.no_admins": "Papildu administratori nav konfigurēti.",
     "admin.source_config": "Konfig",
     "admin.pending_signin": "Gaida pierakstīšanos",
-    "admin.config_managed_hint": "Pārvaldīts servera konfigurācijā (--oidc-admin)"
+    "admin.config_managed_hint": "Pārvaldīts servera konfigurācijā (--oidc-admin)",
+    "settings.keys.reserved": "{0} ir rezervēts ekrānuzņēmumiem un to nevar piesaistīt"
   }
 }

@@ -410,7 +410,7 @@
     "settings.keys.press_key": "Ýttu á lykil...",
     "settings.keys.press_key_for": "Ýttu á lykil fyrir {0} (Esc hættir við)",
     "settings.keys.press_key_or_button": "Ýttu á lykil eða hnapp...",
-    "settings.keys.press_key_or_button_for": "Ýttu á lykil eða hnapp fyrir {0} (Del/Backspace hreinsar, Esc hættir við)",
+    "settings.keys.press_key_or_button_for": "Ýttu á lykil eða hnapp fyrir {0} (Esc hættir við)",
     "settings.keys.conflict": "{0} er þegar í notkun hjá {1}",
     "settings.keys.saved": "Vistað",
     "settings.keys.clear_binding": "Hreinsa úthlutun",
@@ -1220,6 +1220,7 @@
     "admin.no_admins": "Engir viðbótarstjórnendur stilltir.",
     "admin.source_config": "Stilling",
     "admin.pending_signin": "Bíður innskráningar",
-    "admin.config_managed_hint": "Stýrt af stillingum netþjóns (--oidc-admin)"
+    "admin.config_managed_hint": "Stýrt af stillingum netþjóns (--oidc-admin)",
+    "settings.keys.reserved": "{0} er frátekið fyrir skjámyndir og ekki hægt að binda"
   }
 }

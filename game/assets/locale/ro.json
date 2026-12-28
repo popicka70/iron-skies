@@ -410,7 +410,7 @@
     "settings.keys.press_key": "Apasă o tastă...",
     "settings.keys.press_key_for": "Apasă o tastă pentru {0} (Esc anulează)",
     "settings.keys.press_key_or_button": "Apasă o tastă sau un buton...",
-    "settings.keys.press_key_or_button_for": "Apasă o tastă sau un buton pentru {0} (Del/Backspace șterge, Esc anulează)",
+    "settings.keys.press_key_or_button_for": "Apasă o tastă sau un buton pentru {0} (Esc anulează)",
     "settings.keys.conflict": "{0} este deja folosit de {1}",
     "settings.keys.saved": "Salvat",
     "settings.keys.clear_binding": "Șterge alocarea",
@@ -1220,6 +1220,7 @@
     "admin.no_admins": "Niciun administrator suplimentar configurat.",
     "admin.source_config": "Config",
     "admin.pending_signin": "Așteaptă autentificare",
-    "admin.config_managed_hint": "Gestionat din configurația serverului (--oidc-admin)"
+    "admin.config_managed_hint": "Gestionat din configurația serverului (--oidc-admin)",
+    "settings.keys.reserved": "{0} este rezervată pentru capturi de ecran și nu poate fi atribuită"
   }
 }

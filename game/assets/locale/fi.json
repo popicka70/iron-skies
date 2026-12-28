@@ -410,7 +410,7 @@
     "settings.keys.press_key": "Paina näppäintä...",
     "settings.keys.press_key_for": "Paina näppäintä toiminnolle {0} (Esc peruuttaa)",
     "settings.keys.press_key_or_button": "Paina näppäintä tai painiketta...",
-    "settings.keys.press_key_or_button_for": "Paina näppäintä tai painiketta toiminnolle {0} (Del/Backspace tyhjentää, Esc peruuttaa)",
+    "settings.keys.press_key_or_button_for": "Paina näppäintä tai painiketta toiminnolle {0} (Esc peruuttaa)",
     "settings.keys.conflict": "{0} on jo käytössä toiminnolla {1}",
     "settings.keys.saved": "Tallennettu",
     "settings.keys.clear_binding": "Tyhjennä asetus",
@@ -1220,6 +1220,7 @@
     "admin.no_admins": "Lisäylläpitäjiä ei ole määritetty.",
     "admin.source_config": "Asetus",
     "admin.pending_signin": "Odottaa kirjautumista",
-    "admin.config_managed_hint": "Hallitaan palvelimen asetuksilla (--oidc-admin)"
+    "admin.config_managed_hint": "Hallitaan palvelimen asetuksilla (--oidc-admin)",
+    "settings.keys.reserved": "{0} on varattu kuvakaappauksille eikä sitä voi määrittää"
   }
 }

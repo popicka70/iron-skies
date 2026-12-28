@@ -410,7 +410,7 @@
     "settings.keys.press_key": "Stlačte kláves...",
     "settings.keys.press_key_for": "Stlačte kláves pre {0} (Esc zruší)",
     "settings.keys.press_key_or_button": "Stlačte kláves alebo tlačidlo...",
-    "settings.keys.press_key_or_button_for": "Stlačte kláves alebo tlačidlo pre {0} (Del/Backspace vymaže, Esc zruší)",
+    "settings.keys.press_key_or_button_for": "Stlačte kláves alebo tlačidlo pre {0} (Esc zruší)",
     "settings.keys.conflict": "{0} je už použité pre {1}",
     "settings.keys.saved": "Uložené",
     "settings.keys.clear_binding": "Vymazať priradenie",
@@ -1220,6 +1220,7 @@
     "admin.no_admins": "Žiadni ďalší správcovia nie sú nastavení.",
     "admin.source_config": "Konfigurácia",
     "admin.pending_signin": "Čaká na prihlásenie",
-    "admin.config_managed_hint": "Spravované konfiguráciou servera (--oidc-admin)"
+    "admin.config_managed_hint": "Spravované konfiguráciou servera (--oidc-admin)",
+    "settings.keys.reserved": "{0} je vyhradený pre snímky obrazovky a nemožno ho priradiť"
   }
 }

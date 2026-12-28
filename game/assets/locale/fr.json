@@ -410,7 +410,7 @@
     "settings.keys.press_key": "Appuyez sur une touche...",
     "settings.keys.press_key_for": "Appuyez sur une touche pour {0} (Échap annule)",
     "settings.keys.press_key_or_button": "Touche ou bouton...",
-    "settings.keys.press_key_or_button_for": "Touche ou bouton pour {0} (Suppr/Retour efface, Échap annule)",
+    "settings.keys.press_key_or_button_for": "Touche ou bouton pour {0} (Échap annule)",
     "settings.keys.conflict": "{0} est déjà utilisé par {1}",
     "settings.keys.saved": "Enregistré",
     "settings.keys.clear_binding": "Effacer l'assignation",
@@ -1220,6 +1220,7 @@
     "admin.no_admins": "Aucun administrateur supplémentaire configuré.",
     "admin.source_config": "Config",
     "admin.pending_signin": "Connexion en attente",
-    "admin.config_managed_hint": "Géré par la configuration serveur (--oidc-admin)"
+    "admin.config_managed_hint": "Géré par la configuration serveur (--oidc-admin)",
+    "settings.keys.reserved": "{0} est réservée aux captures d'écran et ne peut pas être assignée"
   }
 }

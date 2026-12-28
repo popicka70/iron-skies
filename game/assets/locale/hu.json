@@ -410,7 +410,7 @@
     "settings.keys.press_key": "Nyomj le egy billentyűt...",
     "settings.keys.press_key_for": "Nyomj le egy billentyűt ehhez: {0} (Esc: mégse)",
     "settings.keys.press_key_or_button": "Nyomj billentyűt vagy gombot...",
-    "settings.keys.press_key_or_button_for": "Nyomj billentyűt vagy gombot ehhez: {0} (Del/Backspace: törlés, Esc: mégse)",
+    "settings.keys.press_key_or_button_for": "Nyomj billentyűt vagy gombot ehhez: {0} (Esc: mégse)",
     "settings.keys.conflict": "A(z) {0} már hozzá van rendelve ehhez: {1}",
     "settings.keys.saved": "Mentve",
     "settings.keys.clear_binding": "Kiosztás törlése",
@@ -1220,6 +1220,7 @@
     "admin.no_admins": "Nincs további admin beállítva.",
     "admin.source_config": "Konfig",
     "admin.pending_signin": "Bejelentkezésre vár",
-    "admin.config_managed_hint": "Szerverkonfigurációból kezelve (--oidc-admin)"
+    "admin.config_managed_hint": "Szerverkonfigurációból kezelve (--oidc-admin)",
+    "settings.keys.reserved": "A(z) {0} képernyőképekhez van fenntartva, nem rendelhető hozzá"
   }
 }

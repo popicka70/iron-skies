@@ -410,7 +410,7 @@
     "settings.keys.press_key": "Натисніть клавішу...",
     "settings.keys.press_key_for": "Натисніть клавішу для «{0}» (Esc — скасувати)",
     "settings.keys.press_key_or_button": "Натисніть клавішу або кнопку...",
-    "settings.keys.press_key_or_button_for": "Натисніть клавішу або кнопку для «{0}» (Del/Backspace — очистити, Esc — скасувати)",
+    "settings.keys.press_key_or_button_for": "Натисніть клавішу або кнопку для «{0}» (Esc — скасувати)",
     "settings.keys.conflict": "{0} уже використовується для «{1}»",
     "settings.keys.saved": "Збережено",
     "settings.keys.clear_binding": "Очистити призначення",
@@ -1220,6 +1220,7 @@
     "admin.no_admins": "Додаткових адміністраторів не налаштовано.",
     "admin.source_config": "Конфіг",
     "admin.pending_signin": "Очікує входу",
-    "admin.config_managed_hint": "Керується конфігурацією сервера (--oidc-admin)"
+    "admin.config_managed_hint": "Керується конфігурацією сервера (--oidc-admin)",
+    "settings.keys.reserved": "{0} зарезервовано для знімків екрана і не можна призначити"
   }
 }

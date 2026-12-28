@@ -410,7 +410,7 @@
     "settings.keys.press_key": "Натиснете клавиш...",
     "settings.keys.press_key_for": "Натиснете клавиш за {0} (Esc отказва)",
     "settings.keys.press_key_or_button": "Натиснете клавиш или бутон...",
-    "settings.keys.press_key_or_button_for": "Натиснете клавиш или бутон за {0} (Del/Backspace изчиства, Esc отказва)",
+    "settings.keys.press_key_or_button_for": "Натиснете клавиш или бутон за {0} (Esc отказва)",
     "settings.keys.conflict": "{0} вече се използва от {1}",
     "settings.keys.saved": "Запазено",
     "settings.keys.clear_binding": "Изчисти връзката",
@@ -1220,6 +1220,7 @@
     "admin.no_admins": "Няма конфигурирани допълнителни администратори.",
     "admin.source_config": "Конфиг",
     "admin.pending_signin": "Очаква вход",
-    "admin.config_managed_hint": "Управлява се от сървърната конфигурация (--oidc-admin)"
+    "admin.config_managed_hint": "Управлява се от сървърната конфигурация (--oidc-admin)",
+    "settings.keys.reserved": "{0} е запазен за снимки на екрана и не може да бъде зададен"
   }
 }

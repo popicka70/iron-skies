@@ -254,6 +254,7 @@ public sealed partial class Launcher : Control
     private FlightAction? _rebindJoyAction;
     private Button? _rebindJoyButton;
     private readonly KeyRebindConflictTracker _rebindConflicts = new();
+    private readonly AxisHalfCaptureLatch _axisCaptureLatch = new();
     private readonly Dictionary<(int Device, int Axis), double> _axisCaptureBaselines = new();
     private (int Device, JoyButton Button)? _suppressJoyRelease;
 
