@@ -410,7 +410,7 @@
     "settings.keys.press_key": "Trykk på en tast...",
     "settings.keys.press_key_for": "Trykk på en tast for {0} (Esc avbryter)",
     "settings.keys.press_key_or_button": "Trykk på tast eller knapp...",
-    "settings.keys.press_key_or_button_for": "Trykk på tast eller knapp for {0} (Del/Backspace tømmer, Esc avbryter)",
+    "settings.keys.press_key_or_button_for": "Trykk på tast eller knapp for {0} (Esc avbryter)",
     "settings.keys.conflict": "{0} brukes allerede av {1}",
     "settings.keys.saved": "Lagret",
     "settings.keys.clear_binding": "Tøm binding",
@@ -1211,6 +1211,16 @@
     "admin.ops.current_pos": "Aktiv: {0} ({1})",
     "admin.ops.next_button": "Neste operasjon",
     "admin.ops.switch_button": "Bytt operasjon",
-    "admin.ops.none": "Ingen spilleliste aktiv."
+    "admin.ops.none": "Ingen spilleliste aktiv.",
+    "online.direct_custom": "Egendefinert adresse (skriv IP / vert nedenfor)",
+    "online.direct_custom_loading": "Egendefinert adresse (laster serverliste...)",
+    "online.direct_custom_offline": "Egendefinert adresse (serverliste utilgjengelig)",
+    "admin.section_admins": "SERVERADMINISTRATORER (EIER)",
+    "admin.add_admin": "Legg til admin",
+    "admin.no_admins": "Ingen ekstra administratorer konfigurert.",
+    "admin.source_config": "Konfig",
+    "admin.pending_signin": "Venter på innlogging",
+    "admin.config_managed_hint": "Styres av serverkonfigurasjon (--oidc-admin)",
+    "settings.keys.reserved": "{0} er reservert for skjermbilder og kan ikke tilordnes"
   }
 }

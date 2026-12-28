@@ -410,7 +410,7 @@
     "settings.keys.press_key": "Apasă o tastă...",
     "settings.keys.press_key_for": "Apasă o tastă pentru {0} (Esc anulează)",
     "settings.keys.press_key_or_button": "Apasă o tastă sau un buton...",
-    "settings.keys.press_key_or_button_for": "Apasă o tastă sau un buton pentru {0} (Del/Backspace șterge, Esc anulează)",
+    "settings.keys.press_key_or_button_for": "Apasă o tastă sau un buton pentru {0} (Esc anulează)",
     "settings.keys.conflict": "{0} este deja folosit de {1}",
     "settings.keys.saved": "Salvat",
     "settings.keys.clear_binding": "Șterge alocarea",
@@ -1211,6 +1211,16 @@
     "admin.ops.current_pos": "Curentă: {0} ({1})",
     "admin.ops.next_button": "Următoarea operațiune",
     "admin.ops.switch_button": "Schimbă operațiunea",
-    "admin.ops.none": "Nicio listă activă."
+    "admin.ops.none": "Nicio listă activă.",
+    "online.direct_custom": "Adresă personalizată (introduceți IP / gazdă mai jos)",
+    "online.direct_custom_loading": "Adresă personalizată (se încarcă lista de servere...)",
+    "online.direct_custom_offline": "Adresă personalizată (lista de servere indisponibilă)",
+    "admin.section_admins": "ADMINISTRATORI SERVER (PROPRIETAR)",
+    "admin.add_admin": "Adaugă admin",
+    "admin.no_admins": "Niciun administrator suplimentar configurat.",
+    "admin.source_config": "Config",
+    "admin.pending_signin": "Așteaptă autentificare",
+    "admin.config_managed_hint": "Gestionat din configurația serverului (--oidc-admin)",
+    "settings.keys.reserved": "{0} este rezervată pentru capturi de ecran și nu poate fi atribuită"
   }
 }

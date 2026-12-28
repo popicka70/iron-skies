@@ -299,14 +299,29 @@ class EntrypointTests(unittest.TestCase):
             IRON_SKIES_MODE="flat",
             IRON_SKIES_AUTH="oidc-whitelist",
             IRON_SKIES_OIDC_CLIENT_ID="squad-client",
-            IRON_SKIES_OWNER="owner@example.com")
+            IRON_SKIES_OWNER="owner@example.com",
+            IRON_SKIES_ADMINS="wing1@example.com,wing2@example.com",
+            IRON_SKIES_OIDC_ADMIN_CLAIM="realm_access.roles",
+            IRON_SKIES_OIDC_ADMIN_ROLE="iron-skies-admin")
         self.assertEqual(result.returncode, 0, result.stderr)
         argv = json.loads(result.stdout)["argv"]
         self.assertEqual(_flag_value(argv, "--auth"), "oidc-whitelist")
         self.assertEqual(_flag_value(argv, "--oidc-client-id"), "squad-client")
         self.assertEqual(_flag_value(argv, "--oidc-owner"), "owner@example.com")
+        self.assertEqual(_flag_value(argv, "--oidc-admin"), "wing1@example.com,wing2@example.com")
+        self.assertEqual(_flag_value(argv, "--oidc-admin-claim"), "realm_access.roles")
+        self.assertEqual(_flag_value(argv, "--oidc-admin-role"), "iron-skies-admin")
         self.assertEqual(_flag_value(argv, "--access-file"), "/data/oidc-access.json")
         self.assertNotIn("--oidc-issuer", argv)
+
+    def test_oidc_admin_role_without_claim_exits_2(self) -> None:
+        bad = self.run_entrypoint(
+            IRON_SKIES_MODE="flat",
+            IRON_SKIES_AUTH="oidc",
+            IRON_SKIES_OIDC_CLIENT_ID="cid-1",
+            IRON_SKIES_OIDC_ADMIN_ROLE="admin")
+        self.assertEqual(bad.returncode, 2)
+        self.assertIn("IRON_SKIES_OIDC_ADMIN_CLAIM", bad.stderr)
 
     def test_invalid_auth_and_missing_oidc_client_id_exit_2(self) -> None:
         bad_auth = self.run_entrypoint(IRON_SKIES_MODE="flat", IRON_SKIES_AUTH="kerberos")
@@ -367,6 +382,9 @@ class DeployFileTests(unittest.TestCase):
             "IRON_SKIES_OIDC_CLIENT_ID=\n",
             "IRON_SKIES_OIDC_ISSUER=\n",
             "IRON_SKIES_OWNER=\n",
+            "IRON_SKIES_ADMINS=\n",
+            "IRON_SKIES_OIDC_ADMIN_CLAIM=\n",
+            "IRON_SKIES_OIDC_ADMIN_ROLE=\n",
             "IRON_SKIES_DATA_DIR=./data\n",
             "IRON_SKIES_TRAFFIC_DENSITY=\n",
             "IRON_SKIES_OPERATION=\n",
@@ -394,6 +412,9 @@ class DeployFileTests(unittest.TestCase):
             "IRON_SKIES_OIDC_ISSUER: ${IRON_SKIES_OIDC_ISSUER:-}",
             "IRON_SKIES_OIDC_CLIENT_ID: ${IRON_SKIES_OIDC_CLIENT_ID:-}",
             "IRON_SKIES_OWNER: ${IRON_SKIES_OWNER:-}",
+            "IRON_SKIES_ADMINS: ${IRON_SKIES_ADMINS:-}",
+            "IRON_SKIES_OIDC_ADMIN_CLAIM: ${IRON_SKIES_OIDC_ADMIN_CLAIM:-}",
+            "IRON_SKIES_OIDC_ADMIN_ROLE: ${IRON_SKIES_OIDC_ADMIN_ROLE:-}",
             "IRON_SKIES_ACCESS_FILE: ${IRON_SKIES_ACCESS_FILE:-/data/oidc-access.json}",
             "IRON_SKIES_TRAFFIC_DENSITY: ${IRON_SKIES_TRAFFIC_DENSITY:-}",
             "IRON_SKIES_OPERATION: ${IRON_SKIES_OPERATION:-}",
@@ -479,6 +500,9 @@ class SetupScriptTests(unittest.TestCase):
         self.assertIn("IRON_SKIES_AUTH=\n", text)
         self.assertIn("IRON_SKIES_OIDC_CLIENT_ID=\n", text)
         self.assertIn("IRON_SKIES_OWNER=\n", text)
+        self.assertIn("IRON_SKIES_ADMINS=\n", text)
+        self.assertIn("IRON_SKIES_OIDC_ADMIN_CLAIM=\n", text)
+        self.assertIn("IRON_SKIES_OIDC_ADMIN_ROLE=\n", text)
         self.assertIn("IRON_SKIES_DATA_DIR=./data\n", text)
         self.assertIn("IRON_SKIES_OPERATION=\n", text)
         self.assertIn("IRON_SKIES_OPERATION_PLAYLIST=\n", text)

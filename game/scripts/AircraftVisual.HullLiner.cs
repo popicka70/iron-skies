@@ -192,10 +192,10 @@ public sealed partial class AircraftVisual : Node3D
 
     private static bool InKometCockpitWell(Vector3 v)
     {
-        // Half-width of the teardrop canopy along the well (measured from the shipped glazing).
-        ReadOnlySpan<float> z = stackalloc[] { -1.52f, -1.50f, -1.30f, -1.10f, -0.88f, -0.60f, -0.30f, -0.12f };
-        ReadOnlySpan<float> halfWidth = stackalloc[] { 0.05f, 0.10f, 0.26f, 0.33f, 0.36f, 0.35f, 0.26f, 0.08f };
-        if (v.Y < 0.60f || v.Z <= z[0] || v.Z >= z[^1])
+        // Half-width of the flush teardrop canopy along the well (measured from the shipped glazing).
+        ReadOnlySpan<float> z = stackalloc[] { -1.91f, -1.78f, -1.55f, -1.24f, -0.88f, -0.60f, -0.30f, -0.12f };
+        ReadOnlySpan<float> halfWidth = stackalloc[] { 0.05f, 0.17f, 0.29f, 0.35f, 0.38f, 0.36f, 0.26f, 0.08f };
+        if (v.Y < 0.53f || v.Z <= z[0] || v.Z >= z[^1])
         {
             return false;
         }

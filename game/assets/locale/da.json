@@ -410,7 +410,7 @@
     "settings.keys.press_key": "Tryk på en tast...",
     "settings.keys.press_key_for": "Tryk på en tast for {0} (Esc annullerer)",
     "settings.keys.press_key_or_button": "Tryk på tast eller knap...",
-    "settings.keys.press_key_or_button_for": "Tryk på tast eller knap for {0} (Del/Backspace rydder, Esc annullerer)",
+    "settings.keys.press_key_or_button_for": "Tryk på tast eller knap for {0} (Esc annullerer)",
     "settings.keys.conflict": "{0} bruges allerede af {1}",
     "settings.keys.saved": "Gemt",
     "settings.keys.clear_binding": "Ryd binding",
@@ -1211,6 +1211,16 @@
     "admin.ops.current_pos": "Aktuel: {0} ({1})",
     "admin.ops.next_button": "Næste operation",
     "admin.ops.switch_button": "Skift operation",
-    "admin.ops.none": "Ingen playliste aktiv."
+    "admin.ops.none": "Ingen playliste aktiv.",
+    "online.direct_custom": "Brugerdefineret adresse (indtast IP / vært nedenfor)",
+    "online.direct_custom_loading": "Brugerdefineret adresse (indlæser serverliste...)",
+    "online.direct_custom_offline": "Brugerdefineret adresse (serverliste utilgængelig)",
+    "admin.section_admins": "SERVERADMINISTRATORER (EJER)",
+    "admin.add_admin": "Tilføj admin",
+    "admin.no_admins": "Ingen ekstra administratorer konfigureret.",
+    "admin.source_config": "Konfig",
+    "admin.pending_signin": "Afventer login",
+    "admin.config_managed_hint": "Styres via serverkonfiguration (--oidc-admin)",
+    "settings.keys.reserved": "{0} er reserveret til skærmbilleder og kan ikke tildeles"
   }
 }

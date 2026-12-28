@@ -410,7 +410,7 @@
     "settings.keys.press_key": "Naciśnij klawisz...",
     "settings.keys.press_key_for": "Naciśnij klawisz dla: {0} (Esc anuluje)",
     "settings.keys.press_key_or_button": "Klawisz lub przycisk...",
-    "settings.keys.press_key_or_button_for": "Klawisz lub przycisk dla: {0} (Del/Backspace czyści, Esc anuluje)",
+    "settings.keys.press_key_or_button_for": "Klawisz lub przycisk dla: {0} (Esc anuluje)",
     "settings.keys.conflict": "{0} jest już używany przez: {1}",
     "settings.keys.saved": "Zapisano",
     "settings.keys.clear_binding": "Wyczyść przypisanie",
@@ -1211,6 +1211,16 @@
     "admin.ops.current_pos": "Bieżąca: {0} ({1})",
     "admin.ops.next_button": "Następna operacja",
     "admin.ops.switch_button": "Zmień operację",
-    "admin.ops.none": "Brak aktywnej listy."
+    "admin.ops.none": "Brak aktywnej listy.",
+    "online.direct_custom": "Własny adres (wpisz IP / host poniżej)",
+    "online.direct_custom_loading": "Własny adres (wczytywanie listy serwerów...)",
+    "online.direct_custom_offline": "Własny adres (lista serwerów niedostępna)",
+    "admin.section_admins": "ADMINISTRATORZY SERWERA (WŁAŚCICIEL)",
+    "admin.add_admin": "Dodaj admina",
+    "admin.no_admins": "Brak dodatkowych administratorów.",
+    "admin.source_config": "Konfig",
+    "admin.pending_signin": "Oczekuje na logowanie",
+    "admin.config_managed_hint": "Zarządzane przez konfigurację serwera (--oidc-admin)",
+    "settings.keys.reserved": "{0} jest zarezerwowany dla zrzutów ekranu i nie można go przypisać"
   }
 }

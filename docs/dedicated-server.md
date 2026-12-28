@@ -150,8 +150,20 @@ with zero central Iron Skies account backend.
   address (matched only when JWT `email_verified == true`) or a canonical `"{iss}|{sub}"` ID.
   When that player first joins, the server promotes them to `Owner` and persists their
   `iss|sub`.
-- `--access-file <path>`: atomic mode-`0600` JSON file storing roles, allowlist, bans, and
-  bounded audit log (defaults to `/data/oidc-access.json` in `deploy/server/compose.yaml`).
+- `--oidc-admin <email-or-iss|sub>`: optional repeatable or comma-separated runtime admin list
+  (`IRON_SKIES_ADMINS` in Docker). Accepts verified emails or canonical `"{iss}|{sub}"` IDs.
+  Applied in memory on startup without persisting to `--access-file`, so removing an entry and
+  restarting immediately revokes admin access.
+- `--oidc-admin-claim <claim-path>` & `--oidc-admin-role <value>`: optional OIDC JWT
+  claim-to-role mapping (`IRON_SKIES_OIDC_ADMIN_CLAIM` / `IRON_SKIES_OIDC_ADMIN_ROLE`) for IdPs
+  that emit custom role or group claims (e.g. Keycloak `realm_access.roles`, Authentik/Entra
+  `groups`, or Google Cloud Identity Platform / Firebase Auth custom `admin` boolean claims).
+  Requires a cryptographically verified JWT and revokes automatically if a later login omits the
+  claim. (Standard consumer Google OAuth `https://accounts.google.com` does not emit custom role
+  claims; use `IRON_SKIES_OWNER`, `IRON_SKIES_ADMINS`, or Owner in-game management instead.)
+- `--access-file <path>`: atomic mode-`0600` JSON file storing roles, pending email admins,
+  allowlist, bans, and bounded audit log (defaults to `/data/oidc-access.json` in
+  `deploy/server/compose.yaml`).
 
 Example `deploy/server/.env` for a public Google OIDC server:
 
@@ -160,6 +172,7 @@ IRON_SKIES_AUTH=oidc
 IRON_SKIES_OIDC_CLIENT_ID=<your-google-desktop-client-id>.apps.googleusercontent.com
 IRON_SKIES_OIDC_ISSUER=https://accounts.google.com
 IRON_SKIES_OWNER=owner@example.com
+IRON_SKIES_ADMINS=moderator1@example.com,moderator2@example.com
 IRON_SKIES_DATA_DIR=./data
 ```
 
@@ -203,15 +216,18 @@ Online dialog.
 After setting `IRON_SKIES_OWNER` once in `.env` and restarting the container, daily moderation
 needs no SSH access:
 
-1. Sign in via the Launcher's **Online** dialog and join your server.
-2. Press `Esc` in flight to open the multiplayer menu and click **Server Admin** (visible only
-   to authenticated `Owner` and `Admin` accounts).
-3. From **Server Admin**, kick players, ban or unban by immutable `iss|sub` or IP/CIDR, toggle
-   `oidc-whitelist` mode, add/remove allowlist entries (`email` or `iss|sub`), (Owner only)
-   promote or demote `Admin` moderators, and use **Operation Rotation** (**Next Operation** or
-   **Switch Operation**) to rotate across active playlist theatres live with zero SSH and without
-   dropping connected clients. Every role/access change persists atomically to `/data` across
-   container restarts.
+1. Sign in via the Launcher's **Online** dialog, select your server from the **Direct Connect**
+   managed server list (or enter its address/port), and join.
+2. Click **Server Admin** directly in the Theatre Operations **Ready Room** footer (or press
+   `Esc` in flight and click **Server Admin**) — visible only to authenticated `Owner` and
+   `Admin` accounts.
+3. From **Server Admin**, moderate both Ready Room and in-flight players (kick, ban/unban by
+   immutable `iss|sub` or IP/CIDR), toggle `oidc-whitelist` mode, add/remove allowlist entries
+   (`email` or `iss|sub`), (Owner only) add or remove `Admin` accounts by online roster,
+   verified email (including offline pending admins), or `iss|sub`, and use **Operation
+   Rotation** (**Next Operation** or **Switch Operation**) to rotate across active playlist
+   theatres live with zero SSH and without dropping connected clients. Every dynamic
+   role/access change persists atomically to `/data` across container restarts.
 
 ## Online Theatre Operations, Playlist, Dynamic Campaign & Logbook ([ADR-0063](adr/0063-online-server-gameplay-content.md))
 

@@ -45,3 +45,49 @@ require_extended_heads = true
 gate = true
 bars = ["Inner *"]
 not_a_support = ["*shadow*"]
+
+# Measured cockpit stations of the real Heinkel He 111 H-16 in the frame of the model
+# (x right, y forward, z up, metres; spec 0139).
+# Sources (measured only; reference-photos/ is never committed):
+#   T9A  He 111 H-16 Flugzeug-Handbuch Teil 9A (Luftwaffe factory manual, 1943):
+#        Abb. 10 (Führergerätetafel straight-on photo & legend 1-12, calibrated from standard
+#        80 mm Fl.22234/Fl.22320 & 100 mm Wendehorizont/Tochterkompass bezels), Abb. 11, Abb. 49.
+#   PD   Public-domain He 111 interior & glazed Bugkanzel cockpit photographs (Heinkel_He_111_interior.JPG,
+#        RAF Hendon / Gardermoen H-20 flight deck & starboard Motorengerätetafel layout).
+[layout]
+item = [
+  { name = "pilot's eye", eye = true, x_mid = [-0.285, 0.020], y_mid = [2.260, 0.035], z_mid = [0.715, 0.025], source = "T9A, PD" },
+  # Port cantilevered Führergerätetafel — Left Col (#1 Fahrtmesser, #2 Feingrobhöhenmesser, #3 Fernkurskreisel)
+  { name = "Airspeed dial (Fahrtmesser #1)", objects = ["Airspeed dial"], x_mid = [-0.465, 0.020], y_mid = [2.806, 0.025], z_mid = [0.498, 0.018], source = "T9A Abb. 10 #1" },
+  { name = "Altitude dial (Höhenmesser #2)", objects = ["Altitude dial"], x_mid = [-0.465, 0.020], y_mid = [2.806, 0.025], z_mid = [0.398, 0.018], source = "T9A Abb. 10 #2" },
+  { name = "Fernkurskreisel drum (#3)", objects = ["Fernkurs drum bezel"], x_mid = [-0.465, 0.020], y_mid = [2.814, 0.025], z_mid = [0.295, 0.020], source = "T9A Abb. 10 #3" },
+  # Center Col (#4 Wendehorizont, #5 Führertochterkompass, #6 FuG 101 El-Höhenmesser)
+  { name = "Horizon dial (Wendehorizont #4)", objects = ["Horizon dial"], x_mid = [-0.320, 0.020], y_mid = [2.806, 0.025], z_mid = [0.498, 0.018], source = "T9A Abb. 10 #4" },
+  { name = "Direction dial (Tochterkompass #5)", objects = ["Direction dial"], x_mid = [-0.320, 0.020], y_mid = [2.806, 0.025], z_mid = [0.385, 0.018], source = "T9A Abb. 10 #5" },
+  { name = "El-Höhenmesser FuG 101 (#6)", objects = ["ElHeight dial"], x_mid = [-0.320, 0.020], y_mid = [2.806, 0.025], z_mid = [0.290, 0.018], source = "T9A Abb. 10 #6" },
+  # Right Col (#7 Variometer, #8 Zielfluggerät, #9 Notwendezeiger, #10 Kurszeiger, #11/12 warning bezel)
+  { name = "Climb dial (Variometer #7)", objects = ["Climb dial"], x_mid = [-0.178, 0.020], y_mid = [2.806, 0.025], z_mid = [0.506, 0.018], source = "T9A Abb. 10 #7" },
+  { name = "Zielfluggerät AFN-2 (#8)", objects = ["Zielflug dial"], x_mid = [-0.178, 0.020], y_mid = [2.806, 0.025], z_mid = [0.422, 0.018], source = "T9A Abb. 10 #8" },
+  { name = "Notwendezeiger (#9)", objects = ["NotWende dial"], x_mid = [-0.178, 0.020], y_mid = [2.806, 0.025], z_mid = [0.342, 0.018], source = "T9A Abb. 10 #9" },
+  { name = "Kurszeiger (#10)", objects = ["Kurszeiger dial"], x_mid = [-0.178, 0.020], y_mid = [2.806, 0.025], z_mid = [0.276, 0.018], source = "T9A Abb. 10 #10" },
+  { name = "Kurs warning lamp bezel (#11/12)", objects = ["Kurs warning bezel"], x_mid = [-0.210, 0.025], y_mid = [2.820, 0.025], z_mid = [0.174, 0.020], source = "T9A Abb. 10 #11/12" },
+  # Dedicated starboard Motorengerätetafel (2x Jumo 211F-2 RPM, Boost, Coolant, OilTemp & OAT, slanted toward pilot)
+  { name = "Starboard Motorengerätetafel", objects = ["Motorengeraetetafel"], x_mid = [0.518, 0.035], y_mid = [2.580, 0.035], z_mid = [0.210, 0.030], source = "PD" },
+  { name = "Twin Jumo 211 tachometers", objects = ["RpmLeft dial", "RpmRight dial"], y_mid = [2.625, 0.035], z_mid = [0.280, 0.035], source = "PD" },
+  { name = "Twin Jumo 211 manifold pressure", objects = ["BoostLeft dial", "BoostRight dial"], y_mid = [2.615, 0.040], z_mid = [0.212, 0.035], source = "PD" },
+  { name = "Twin Jumo 211 coolant gauges", objects = ["CoolantLeft dial", "CoolantRight dial"], y_mid = [2.615, 0.040], z_mid = [0.142, 0.035], source = "PD" },
+  { name = "Twin Jumo 211 oil temp gauges", objects = ["OilTempLeft dial", "OilTempRight dial"], y_mid = [2.495, 0.035], z_mid = [0.177, 0.035], source = "PD" },
+  # Overhead fuel console & open glazed Bugkanzel Lotfe 7C / Kugellafette nose compartment
+  { name = "Overhead fuel console", objects = ["Overhead fuel console housing"], x_mid = [0.180, 0.030], y_mid = [2.500, 0.035], z_mid = [0.700, 0.030], source = "PD" },
+  { name = "Bugkanzel Lotfe 7C bombsight", objects = ["Lotfe 7C head"], x_mid = [0.240, 0.040], y_mid = [3.840, 0.050], z_mid = [-0.240, 0.040], source = "PD" },
+  { name = "Port Bugkanzel Kugellafette mount", objects = ["Kugellafette cradle ball"], x_mid = [-0.200, 0.040], y_mid = [4.100, 0.050], z_mid = [-0.320, 0.040], source = "PD" },
+  # Throw-over Schwenksäule yoke + Bo-Uk 1 clock, pedals, port quadrant, elevated pilot seat & aft FuG 10
+  { name = "Throw-over Heinkel U-yoke", objects = ["Heinkel ribbed U-yoke"], x_mid = [-0.285, 0.025], y_mid = [2.572, 0.040], z_mid = [0.250, 0.035], source = "T9A Abb. 10, PD" },
+  { name = "Yoke hub Bo-Uk 1 clock", objects = ["YokeHubClock dial"], x_mid = [-0.285, 0.020], y_mid = [2.548, 0.035], z_mid = [0.220, 0.025], source = "PD" },
+  { name = "Pilot cast rudder pedals", objects = ["Cast rudder pedal *"], x_mid = [-0.285, 0.025], y_mid = [2.941, 0.045], z_mid = [-0.460, 0.035], source = "PD" },
+  { name = "Port Jumo 211 power quadrant", objects = ["Port power quadrant housing"], x_mid = [-0.640, 0.040], y_mid = [2.380, 0.040], z_mid = [0.050, 0.035], source = "T9A Abb. 11, PD" },
+  { name = "Port trim pedestal", objects = ["Port trim pedestal"], x_mid = [-0.640, 0.040], y_mid = [2.000, 0.045], z_mid = [-0.140, 0.035], source = "PD" },
+  { name = "Elevated port pilot seat pan", objects = ["Pilot seat pan"], x_mid = [-0.285, 0.025], y_mid = [2.220, 0.045], z_mid = [-0.045, 0.035], source = "PD" },
+  { name = "Pilot seat headrest", objects = ["Pilot seat headrest"], x_mid = [-0.285, 0.025], y_mid = [2.018, 0.045], z_mid = [0.500, 0.035], source = "PD" },
+  { name = "Aft bulkhead FuG 10 radio rack", objects = ["FuG 10 EK/SK/SL rack"], y_mid = [0.845, 0.045], z_mid = [-0.020, 0.040], source = "PD" },
+]

@@ -14,7 +14,8 @@ public readonly record struct OidcAccessDecision(
     AccessDecisionKind Kind,
     string Reason,
     OidcRole Role,
-    bool BootstrappedOwner = false);
+    bool BootstrappedOwner = false,
+    bool RoleResolved = false);
 
 /// <summary>Result of an operator RBAC mutation on <see cref="OidcAccessStore"/>.</summary>
 public readonly record struct OidcMutationResult(bool Ok, string Message, bool Modified = false);
@@ -31,6 +32,7 @@ public sealed record OidcAuditEntry(
 public sealed class OidcAccessStore
 {
     public const int MaxAuditEntries = 500;
+    public const string ConfigAdminPrefix = "config:";
     private const string DefaultBanReason = "Banned by administrator";
     private const string DefaultNotWhitelistedReason = "Not on server allowlist";
 
@@ -83,6 +85,11 @@ public sealed class OidcAccessStore
     private readonly object _sync = new();
     private readonly Func<DateTimeOffset> _utcNow;
     private readonly Dictionary<string, OidcRole> _roles = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _adminEmails = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> _configuredAdminIdentities = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _configuredAdminEmails = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> _sessionConfiguredEmailAdmins = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _sessionIdpAdmins = new(StringComparer.Ordinal);
     private readonly HashSet<string> _allowlistIdentities = new(StringComparer.Ordinal);
     private readonly HashSet<string> _allowlistEmails = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, StoredBan> _identityBans = new(StringComparer.Ordinal);
@@ -137,6 +144,45 @@ public sealed class OidcAccessStore
         }
     }
 
+    /// <summary>
+    /// Configures runtime-only server admins from CLI/env (<c>--oidc-admin</c> / <c>IRON_SKIES_ADMINS</c>).
+    /// Never serialized to <c>oidc-access.json</c> so removing an entry revokes admin on restart.
+    /// </summary>
+    public int ConfigureStaticAdmins(IEnumerable<string>? adminSpecs, out List<string> invalidSpecs)
+    {
+        invalidSpecs = new List<string>();
+        lock (_sync)
+        {
+            _configuredAdminIdentities.Clear();
+            _configuredAdminEmails.Clear();
+            _sessionConfiguredEmailAdmins.Clear();
+            if (adminSpecs is null) return 0;
+            int added = 0;
+            foreach (string raw in adminSpecs)
+            {
+                if (string.IsNullOrWhiteSpace(raw)) continue;
+                string trimmed = raw.Trim();
+                if (IsValidCanonicalId(trimmed))
+                {
+                    if (_configuredAdminIdentities.Add(trimmed)) added++;
+                }
+                else if (TryNormalizeEmail(trimmed, out string email))
+                {
+                    if (_configuredAdminEmails.Add(email)) added++;
+                }
+                else
+                {
+                    invalidSpecs.Add(trimmed);
+                }
+            }
+
+            return added;
+        }
+    }
+
+    public int ConfigureStaticAdmins(IEnumerable<string>? adminSpecs) =>
+        ConfigureStaticAdmins(adminSpecs, out _);
+
     public OidcRole GetRole(string? canonicalId)
     {
         if (string.IsNullOrEmpty(canonicalId)) return OidcRole.Player;
@@ -165,10 +211,12 @@ public sealed class OidcAccessStore
                     AccessDecisionKind.Banned, NonEmptyOr(ipBan.Reason, DefaultBanReason), GetRoleLocked(identity.CanonicalId));
 
             bool bootstrapped = false;
+            bool roleResolved = false;
+            string verifiedEmail = string.Empty;
+            bool hasVerifiedEmail = identity.EmailVerified && TryNormalizeEmail(identity.Email, out verifiedEmail);
             if (!string.IsNullOrEmpty(_bootstrapOwnerEmail)
                 && !HasOwnerLocked()
-                && identity.EmailVerified
-                && TryNormalizeEmail(identity.Email, out string verifiedEmail)
+                && hasVerifiedEmail
                 && string.Equals(verifiedEmail, _bootstrapOwnerEmail, StringComparison.OrdinalIgnoreCase))
             {
                 _roles[identity.CanonicalId] = OidcRole.Owner;
@@ -177,18 +225,35 @@ public sealed class OidcAccessStore
                 AppendAuditLocked("system", "bootstrap_owner_resolved", identity.CanonicalId, "verified email");
             }
 
+            if (identity.HasAdminClaim)
+                _sessionIdpAdmins.Add(identity.CanonicalId);
+            else
+                _sessionIdpAdmins.Remove(identity.CanonicalId);
+
+            if (hasVerifiedEmail && _configuredAdminEmails.Contains(verifiedEmail))
+                _sessionConfiguredEmailAdmins.Add(identity.CanonicalId);
+            else
+                _sessionConfiguredEmailAdmins.Remove(identity.CanonicalId);
+
+            if (hasVerifiedEmail && _adminEmails.Remove(verifiedEmail))
+            {
+                if (!_roles.TryGetValue(identity.CanonicalId, out OidcRole currentRole) || currentRole < OidcRole.Admin)
+                    _roles[identity.CanonicalId] = OidcRole.Admin;
+                roleResolved = true;
+                AppendAuditLocked("system", "admin_email_resolved", identity.CanonicalId, "verified email");
+            }
+
             OidcRole role = GetRoleLocked(identity.CanonicalId);
             bool enforceWhitelist = mode == OidcAuthMode.OidcWhitelist
                 || (mode == OidcAuthMode.Oidc && _whitelistEnabled);
             if (!enforceWhitelist || role >= OidcRole.Admin || _allowlistIdentities.Contains(identity.CanonicalId))
-                return new OidcAccessDecision(AccessDecisionKind.Allowed, string.Empty, role, bootstrapped);
+                return new OidcAccessDecision(AccessDecisionKind.Allowed, string.Empty, role, bootstrapped, roleResolved);
 
-            if (identity.EmailVerified && TryNormalizeEmail(identity.Email, out string allowEmail)
-                && _allowlistEmails.Contains(allowEmail))
-                return new OidcAccessDecision(AccessDecisionKind.Allowed, string.Empty, role, bootstrapped);
+            if (hasVerifiedEmail && _allowlistEmails.Contains(verifiedEmail))
+                return new OidcAccessDecision(AccessDecisionKind.Allowed, string.Empty, role, bootstrapped, roleResolved);
 
             return new OidcAccessDecision(
-                AccessDecisionKind.NotWhitelisted, DefaultNotWhitelistedReason, role, bootstrapped);
+                AccessDecisionKind.NotWhitelisted, DefaultNotWhitelistedReason, role, bootstrapped, roleResolved);
         }
     }
 
@@ -361,31 +426,91 @@ public sealed class OidcAccessStore
         }
     }
 
-    public OidcMutationResult SetRole(string actorCanonicalId, string targetCanonicalId, OidcRole newRole)
+    public OidcMutationResult SetRole(string actorCanonicalId, string targetIdentityOrEmail, OidcRole newRole)
     {
-        if (!IsValidCanonicalId(targetCanonicalId))
-            return new OidcMutationResult(false, "Invalid canonical identity (expected issuer|subject).");
+        if (string.IsNullOrWhiteSpace(targetIdentityOrEmail))
+            return new OidcMutationResult(false, "Admin target (email or issuer|subject) is required.");
         if (newRole is not (OidcRole.Player or OidcRole.Admin))
             return new OidcMutationResult(false, "Role can only be set to Player or Admin.");
-        string target = targetCanonicalId.Trim();
+
+        string target = targetIdentityOrEmail.Trim();
         lock (_sync)
         {
             if (GetRoleLocked(actorCanonicalId) != OidcRole.Owner)
                 return new OidcMutationResult(false, "Permission denied: only the server owner can change roles.");
-            if (GetRoleLocked(target) == OidcRole.Owner)
-                return new OidcMutationResult(false, "Cannot modify the server owner's role.");
 
-            if (newRole == OidcRole.Player)
+            if (IsValidCanonicalId(target))
             {
-                bool removed = _roles.Remove(target);
-                AppendAuditLocked(actorCanonicalId, "set_role", target, "player");
-                return new OidcMutationResult(true, $"Set {target} role to player.", Modified: removed);
+                if (GetRoleLocked(target) == OidcRole.Owner)
+                    return new OidcMutationResult(false, "Cannot modify the server owner's role.");
+
+                if (newRole == OidcRole.Player)
+                {
+                    bool removed = _roles.Remove(target);
+                    if (IsExternalAdminGrantLocked(target))
+                    {
+                        if (removed) AppendAuditLocked(actorCanonicalId, "set_role", target, "removed persisted admin; still config/idp admin");
+                        return new OidcMutationResult(
+                            false, "Cannot remove admin: granted by server config (--oidc-admin) or IdP claim.", Modified: removed);
+                    }
+
+                    AppendAuditLocked(actorCanonicalId, "set_role", target, "player");
+                    return new OidcMutationResult(true, $"Set {target} role to player.", Modified: removed);
+                }
+
+                bool alreadyAdmin = _roles.TryGetValue(target, out OidcRole prev) && prev == OidcRole.Admin;
+                if (!alreadyAdmin && CountPersistedAdminsLocked() >= OidcNetProtocol.MaxAdminEntries)
+                    return new OidcMutationResult(false, $"Admin list is full (max {OidcNetProtocol.MaxAdminEntries}).");
+                _roles[target] = OidcRole.Admin;
+                AppendAuditLocked(actorCanonicalId, "set_role", target, "admin");
+                return new OidcMutationResult(true, $"Set {target} role to admin.", Modified: !alreadyAdmin);
             }
 
-            bool changed = !_roles.TryGetValue(target, out OidcRole prev) || prev != OidcRole.Admin;
-            _roles[target] = OidcRole.Admin;
-            AppendAuditLocked(actorCanonicalId, "set_role", target, "admin");
-            return new OidcMutationResult(true, $"Set {target} role to admin.", Modified: changed);
+            if (TryNormalizeEmail(target, out string email))
+            {
+                if (newRole == OidcRole.Admin)
+                {
+                    if (!_adminEmails.Contains(email) && CountPersistedAdminsLocked() >= OidcNetProtocol.MaxAdminEntries)
+                        return new OidcMutationResult(false, $"Admin list is full (max {OidcNetProtocol.MaxAdminEntries}).");
+                    bool added = _adminEmails.Add(email);
+                    if (added) AppendAuditLocked(actorCanonicalId, "set_role_email", email, "admin");
+                    return new OidcMutationResult(true,
+                        added ? $"Added {email} as pending admin (applies on verified sign-in)." : $"{email} is already a pending admin.",
+                        Modified: added);
+                }
+
+                if (_adminEmails.Remove(email))
+                {
+                    AppendAuditLocked(actorCanonicalId, "set_role_email", email, "player");
+                    return new OidcMutationResult(true, $"Removed {email} from pending admins.", Modified: true);
+                }
+
+                if (_configuredAdminEmails.Contains(email))
+                    return new OidcMutationResult(false, "Cannot remove admin: configured via server config (--oidc-admin).");
+
+                return new OidcMutationResult(false, $"No pending admin email matching '{email}'.");
+            }
+
+            return new OidcMutationResult(false, "Invalid admin target (expected verified email or issuer|subject).");
+        }
+    }
+
+    public IReadOnlyList<string> GetAdminEntries()
+    {
+        lock (_sync)
+        {
+            var entries = new List<string>();
+            foreach ((string id, OidcRole role) in _roles)
+                if (role == OidcRole.Admin) entries.Add(id);
+            foreach (string email in _adminEmails) entries.Add(email);
+            entries.Sort(StringComparer.OrdinalIgnoreCase);
+
+            var cfgEntries = new List<string>(_configuredAdminIdentities.Count + _configuredAdminEmails.Count);
+            foreach (string id in _configuredAdminIdentities) cfgEntries.Add(ConfigAdminPrefix + id);
+            foreach (string email in _configuredAdminEmails) cfgEntries.Add(ConfigAdminPrefix + email);
+            cfgEntries.Sort(StringComparer.OrdinalIgnoreCase);
+            entries.AddRange(cfgEntries);
+            return entries;
         }
     }
 
@@ -427,13 +552,17 @@ public sealed class OidcAccessStore
         if (callerRole < OidcRole.Admin)
             return new OidcAdminStatePacket(
                 callerRole, WhitelistEnabled, safeStatus,
-                Array.Empty<OidcAdminPeerEntry>(), Array.Empty<string>(), Array.Empty<OidcAdminBanEntry>());
+                Array.Empty<OidcAdminPeerEntry>(), Array.Empty<string>(), Array.Empty<OidcAdminBanEntry>(),
+                Array.Empty<string>());
 
         return new OidcAdminStatePacket(
             callerRole, WhitelistEnabled, safeStatus,
             CapList(connectedPeers ?? Array.Empty<OidcAdminPeerEntry>(), OidcNetProtocol.MaxRosterEntries),
             CapList(GetAllowlistEntries(), OidcNetProtocol.MaxAllowlistEntries),
-            CapList(GetBanEntries(), OidcNetProtocol.MaxBanEntries));
+            CapList(GetBanEntries(), OidcNetProtocol.MaxBanEntries),
+            callerRole == OidcRole.Owner
+                ? CapList(GetAdminEntries(), OidcNetProtocol.MaxAdminEntries)
+                : Array.Empty<string>());
     }
 
     private static IReadOnlyList<T> CapList<T>(IReadOnlyList<T> items, int max)
@@ -458,6 +587,7 @@ public sealed class OidcAccessStore
         lock (_sync)
         {
             _roles.Clear();
+            _adminEmails.Clear();
             _allowlistIdentities.Clear();
             _allowlistEmails.Clear();
             _identityBans.Clear();
@@ -478,6 +608,13 @@ public sealed class OidcAccessStore
                     if (IsValidCanonicalId(p.Name) && p.Value.ValueKind == JsonValueKind.String
                         && OidcNetProtocol.TryParseRole(p.Value.GetString(), out OidcRole r) && r >= OidcRole.Admin)
                         _roles[p.Name] = r;
+            }
+
+            if (root.TryGetProperty("adminEmails", out JsonElement adminEmailEl) && adminEmailEl.ValueKind == JsonValueKind.Array)
+            {
+                foreach (JsonElement item in adminEmailEl.EnumerateArray())
+                    if (item.ValueKind == JsonValueKind.String && TryNormalizeEmail(item.GetString(), out string em))
+                        _adminEmails.Add(em);
             }
 
             if (root.TryGetProperty("allowlist", out JsonElement allowEl) && allowEl.ValueKind == JsonValueKind.Array)
@@ -604,6 +741,15 @@ public sealed class OidcAccessStore
             foreach (string key in roleKeys) w.WriteString(key, OidcNetProtocol.FormatRole(_roles[key]));
             w.WriteEndObject();
 
+            if (_adminEmails.Count > 0)
+            {
+                w.WriteStartArray("adminEmails");
+                var pendingAdmins = new List<string>(_adminEmails);
+                pendingAdmins.Sort(StringComparer.OrdinalIgnoreCase);
+                foreach (string email in pendingAdmins) w.WriteStringValue(email);
+                w.WriteEndArray();
+            }
+
             w.WriteStartArray("allowlist");
             var allow = new List<string>(_allowlistIdentities.Count + _allowlistEmails.Count);
             allow.AddRange(_allowlistIdentities);
@@ -707,8 +853,29 @@ public sealed class OidcAccessStore
         return false;
     }
 
-    private OidcRole GetRoleLocked(string canonicalId) =>
-        _roles.TryGetValue(canonicalId, out OidcRole role) ? role : OidcRole.Player;
+    private OidcRole GetRoleLocked(string canonicalId)
+    {
+        if (_roles.TryGetValue(canonicalId, out OidcRole role))
+        {
+            if (role == OidcRole.Owner) return OidcRole.Owner;
+            if (role == OidcRole.Admin) return OidcRole.Admin;
+        }
+
+        return IsExternalAdminGrantLocked(canonicalId) ? OidcRole.Admin : OidcRole.Player;
+    }
+
+    private bool IsExternalAdminGrantLocked(string canonicalId) =>
+        _configuredAdminIdentities.Contains(canonicalId)
+        || _sessionConfiguredEmailAdmins.Contains(canonicalId)
+        || _sessionIdpAdmins.Contains(canonicalId);
+
+    private int CountPersistedAdminsLocked()
+    {
+        int count = _adminEmails.Count;
+        foreach (OidcRole r in _roles.Values)
+            if (r == OidcRole.Admin) count++;
+        return count;
+    }
 
     private string AllocateBanIdLocked() =>
         string.Create(CultureInfo.InvariantCulture, $"ban-{_nextBanSequence++}");

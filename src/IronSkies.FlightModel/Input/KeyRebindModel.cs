@@ -71,16 +71,36 @@ public sealed class KeyRebindConflictTracker
 public static class AxisDigitalTriggerModel
 {
     /// <summary>Minimum change from capture-start resting value required to bind an axis half.</summary>
-    public const double BindDeltaThreshold = 0.50;
+    public const double BindDeltaThreshold = 0.40;
 
-    /// <summary>Minimum absolute deflection required to bind an axis half.</summary>
-    public const double BindDeflectionThreshold = 0.60;
+    /// <summary>Minimum absolute deflection required to bind an axis half (matches <see cref="PressThreshold"/>).</summary>
+    public const double BindDeflectionThreshold = 0.55;
+
+    /// <summary>Maximum resting magnitude accepted when lazily seeding an un-snapshotted axis baseline.</summary>
+    public const double FallbackBaselineMaxResting = 0.25;
 
     /// <summary>Deflection threshold to assert a bound digital axis half during flight.</summary>
     public const double PressThreshold = 0.55;
 
     /// <summary>Deflection threshold to release an already-asserted digital axis half (hysteresis).</summary>
     public const double ReleaseThreshold = 0.42;
+
+    /// <summary>
+    /// Seeds a capture baseline for an axis that was not snapshotted at capture start.
+    /// Small near-center values (&lt;= <see cref="FallbackBaselineMaxResting"/>) become the resting
+    /// baseline, while mid-stroke samples (e.g. 0.45) resolve to 0.0 so continuing to push still binds.
+    /// </summary>
+    public static double ResolveFallbackBaseline(double firstObservedValue)
+    {
+        if (!double.IsFinite(firstObservedValue))
+        {
+            return 0.0;
+        }
+
+        return System.Math.Abs(firstObservedValue) <= FallbackBaselineMaxResting
+            ? firstObservedValue
+            : 0.0;
+    }
 
     /// <summary>
     /// Returns true when an axis moved deliberately away from its resting baseline into the
@@ -134,5 +154,54 @@ public static class AxisDigitalTriggerModel
         double signed = axisDirection > 0 ? rawAxisValue : -rawAxisValue;
         double threshold = wasPressed ? ReleaseThreshold : PressThreshold;
         return signed >= threshold;
+    }
+}
+
+/// <summary>
+/// Edge-triggered capture latch for binding spring-centered axis halves. Ensures a single
+/// continuous push emits one bind trigger and must release below <see cref="AxisDigitalTriggerModel.ReleaseThreshold"/>
+/// before a second push can confirm a conflict overwrite.
+/// </summary>
+public sealed class AxisHalfCaptureLatch
+{
+    private bool _latched;
+    private int _device;
+    private int _axis;
+    private int _direction;
+
+    /// <summary>Clears any latched axis half (on capture start, cancel, or bind completion).</summary>
+    public void Reset() => _latched = false;
+
+    /// <summary>
+    /// Evaluates one motion sample and returns true only on a fresh rising edge into a valid axis half.
+    /// </summary>
+    public bool TryTriggerEdge(
+        int device,
+        int axis,
+        double baselineValue,
+        double currentValue,
+        out int direction)
+    {
+        if (_latched && _device == device && _axis == axis)
+        {
+            if (AxisDigitalTriggerModel.IsPressed(currentValue, _direction, wasPressed: true))
+            {
+                direction = 0;
+                return false;
+            }
+
+            _latched = false;
+        }
+
+        if (!AxisDigitalTriggerModel.TryDetectBindTrigger(baselineValue, currentValue, out direction))
+        {
+            return false;
+        }
+
+        _latched = true;
+        _device = device;
+        _axis = axis;
+        _direction = direction;
+        return true;
     }
 }

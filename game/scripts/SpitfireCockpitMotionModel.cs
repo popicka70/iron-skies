@@ -627,12 +627,12 @@ public static class SpitfireCockpitMotionModel
             "p51d-25" => (0.0f, 0.595f, -0.645f),
             "p47b" => (0.0f, 1.015f, 1.020f),
             "p47d-25" => (0.0f, 0.305f, 0.140f),
-            "typhoon-1b" => (0.0f, 0.660f, 0.27f),
+            "typhoon-1b" => (0.0f, 0.660f, -0.450f),
             "tempest-v" => (0.0f, 0.737f, -0.02f),
             // Me 262: under the peak teardrop crown (Z=0.855 at Y=-0.44), aligned to stepped panel.
             "me262-a1a" => (0.0f, 0.720f, 0.44f),
             "ho229-v3" => (0.0f, 0.90f, -2.50f),
-            "me163-b1a" => (0.0f, 0.82f, -0.88f),
+            "me163-b1a" => (0.0f, 0.70f, -0.88f),
             "p38j" => (0.0f, 0.740f, -0.08f),
             "p39q" => (0.0f, 0.635f, -0.160f),
             // Mosquito: centered cleanly on seat datum (-0.238); widened flat windscreen clears port mullion by >=110 mm.
@@ -770,7 +770,6 @@ public static class SpitfireCockpitMotionModel
             case "fw190-a8":
             case "fw190-d9":
             case "hurricane-mk2b":
-            case "typhoon-1b":
             case null:
             case "":
                 return new CockpitLightPlacement(
@@ -781,6 +780,7 @@ public static class SpitfireCockpitMotionModel
                     FloodSpotAngleDeg: 55.0f, FloodSpotAttenuation: 1.72f);
 
             // Centerline jets, twins & tandem night-fighters (pilot on x = 0, forward/aft station)
+            case "typhoon-1b":
             case "me262-a1a":
             case "ho229-v3":
             case "me163-b1a":

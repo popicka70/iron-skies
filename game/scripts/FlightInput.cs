@@ -275,6 +275,27 @@ public static class FlightInput
             or Key.Capslock or Key.Numlock or Key.Scrolllock;
 
     /// <summary>
+    /// True when <paramref name="key"/> is reserved globally by <see cref="ScreenshotKey"/>
+    /// (Print Screen and F12 always save a screenshot in every scene).
+    /// </summary>
+    public static bool IsReservedSystemKey(Key key) =>
+        key is Key.Print or Key.F12;
+
+    /// <summary>
+    /// Combines <paramref name="modifiers"/> with the pressed standalone modifier key itself so
+    /// live chord preview (e.g. <c>Ctrl+...</c>) displays on Windows where <c>WM_KEYDOWN</c> for
+    /// a modifier key omits its own flag.
+    /// </summary>
+    public static FlightModifiers ModifiersIncludingKey(Key code, FlightModifiers modifiers) => code switch
+    {
+        Key.Shift => modifiers | FlightModifiers.Shift,
+        Key.Ctrl => modifiers | FlightModifiers.Ctrl,
+        Key.Alt => modifiers | FlightModifiers.Alt,
+        Key.Meta => modifiers | FlightModifiers.Meta,
+        _ => modifiers,
+    };
+
+    /// <summary>
     /// True when <paramref name="action"/> is a cockpit/chase look action still on its factory
     /// default binding so interactive rebinding can safely yield it without blocking the user.
     /// </summary>

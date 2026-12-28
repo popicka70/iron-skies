@@ -1,7 +1,11 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
+using System.Threading;
+using System.Threading.Tasks;
 using Godot;
 using IronSkies.FlightModel.Net;
+using IronSkies.Game.Net;
 
 namespace IronSkies.Game;
 
@@ -15,8 +19,16 @@ public sealed partial class Launcher : Control
     private Label _onlineLoadoutLabel = null!;
     private OptionButton _onlineLoadoutOption = null!;
     private Label _onlineDirectHeaderLabel = null!;
+    private OptionButton _managedServerOption = null!;
     private Button _onlineBackButton = null!;
     private Button _onlineSettingsButton = null!;
+
+    private readonly List<ManagedServerEntry> _managedServers = new();
+    private CancellationTokenSource? _managedServersCts;
+    private Task<ManagedServerFetchResult>? _managedServersFetchTask;
+    private bool _managedServersLoading;
+    private bool _managedServersFailed;
+    private bool _syncingDirectConnect;
 
     private void BuildOnlineOverlay()
     {
@@ -24,8 +36,8 @@ public sealed partial class Launcher : Control
         var panel = (PanelContainer)_onlineOverlay.GetChild(1);
         panel.OffsetLeft = -400.0f;
         panel.OffsetRight = 400.0f;
-        panel.OffsetTop = -300.0f;
-        panel.OffsetBottom = 300.0f;
+        panel.OffsetTop = -304.0f;
+        panel.OffsetBottom = 344.0f;
 
         var content = (VBoxContainer)panel.GetChild(0);
         content.AddThemeConstantOverride("separation", 5);
@@ -204,7 +216,7 @@ public sealed partial class Launcher : Control
 
         _servers = new ItemList
         {
-            CustomMinimumSize = new Vector2(0.0f, 84.0f),
+            CustomMinimumSize = new Vector2(0.0f, 74.0f),
             SizeFlagsHorizontal = SizeFlags.ExpandFill,
             SizeFlagsVertical = SizeFlags.ExpandFill,
             AllowRmbSelect = false,
@@ -252,6 +264,17 @@ public sealed partial class Launcher : Control
         _onlineDirectHeaderLabel.AddThemeColorOverride("font_color", new Color(0.65f, 0.76f, 0.68f));
         content.AddChild(_onlineDirectHeaderLabel);
 
+        _managedServerOption = new OptionButton
+        {
+            CustomMinimumSize = new Vector2(0.0f, 28.0f),
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            ClipText = true,
+            TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
+        };
+        RegisterFontScale(_managedServerOption, 13);
+        _managedServerOption.ItemSelected += OnManagedServerOptionSelected;
+        content.AddChild(_managedServerOption);
+
         var addressRow = new HBoxContainer();
         addressRow.AddThemeConstantOverride("separation", 8);
         content.AddChild(addressRow);
@@ -264,6 +287,7 @@ public sealed partial class Launcher : Control
             SizeFlagsHorizontal = SizeFlags.ExpandFill,
         };
         RegisterFontScale(_address, 14);
+        _address.TextChanged += _ => SyncManagedServerSelectionFromInputs();
         _address.TextSubmitted += _ => OnJoinPressed();
         addressRow.AddChild(_address);
 
@@ -274,6 +298,7 @@ public sealed partial class Launcher : Control
             CustomMinimumSize = new Vector2(132.0f, 30.0f),
         };
         RegisterFontScale(_port, 14);
+        _port.TextChanged += _ => SyncManagedServerSelectionFromInputs();
         _port.TextSubmitted += _ => OnJoinPressed();
         addressRow.AddChild(_port);
 
@@ -287,6 +312,119 @@ public sealed partial class Launcher : Control
         RegisterFontScale(_password, 14);
         _password.TextSubmitted += _ => OnJoinPressed();
         content.AddChild(_password);
+
+        RebuildManagedServerDropdown();
+    }
+
+    private void OnManagedServerOptionSelected(long index)
+    {
+        if (_syncingDirectConnect || _managedServerOption is null || index < 0 || index >= _managedServerOption.ItemCount)
+        {
+            return;
+        }
+
+        string meta = _managedServerOption.GetItemMetadata((int)index).AsString();
+        if (string.IsNullOrEmpty(meta))
+        {
+            _address?.CallDeferred(Control.MethodName.GrabFocus);
+            return;
+        }
+
+        string[] parts = meta.Split('\n');
+        if (parts.Length == 2)
+        {
+            _syncingDirectConnect = true;
+            try
+            {
+                _address.Text = parts[0];
+                _port.Text = parts[1];
+            }
+            finally
+            {
+                _syncingDirectConnect = false;
+            }
+
+            ShowJoinStatus("");
+        }
+    }
+
+    private void RebuildManagedServerDropdown()
+    {
+        if (_managedServerOption is null)
+        {
+            return;
+        }
+
+        bool prev = _syncingDirectConnect;
+        _syncingDirectConnect = true;
+        try
+        {
+            _managedServerOption.Clear();
+            for (int i = 0; i < _managedServers.Count; i++)
+            {
+                ManagedServerEntry s = _managedServers[i];
+                int idx = _managedServerOption.ItemCount;
+                _managedServerOption.AddItem(s.DropdownLabel);
+                _managedServerOption.SetItemMetadata(idx, $"{s.Address}\n{s.Port.ToString(CultureInfo.InvariantCulture)}");
+            }
+
+            string customKey = _managedServers.Count == 0 && _managedServersLoading
+                ? "online.direct_custom_loading"
+                : (_managedServers.Count == 0 && _managedServersFailed
+                    ? "online.direct_custom_offline"
+                    : "online.direct_custom");
+            int customIdx = _managedServerOption.ItemCount;
+            _managedServerOption.AddItem(LocalizationService.Tr(customKey));
+            _managedServerOption.SetItemMetadata(customIdx, "");
+
+            SyncManagedServerSelectionCore();
+        }
+        finally
+        {
+            _syncingDirectConnect = prev;
+        }
+    }
+
+    private void SyncManagedServerSelectionFromInputs()
+    {
+        if (_syncingDirectConnect || _managedServerOption is null || _managedServerOption.ItemCount == 0)
+        {
+            return;
+        }
+
+        _syncingDirectConnect = true;
+        try
+        {
+            SyncManagedServerSelectionCore();
+        }
+        finally
+        {
+            _syncingDirectConnect = false;
+        }
+    }
+
+    private void SyncManagedServerSelectionCore()
+    {
+        if (_managedServerOption is null || _managedServerOption.ItemCount == 0)
+        {
+            return;
+        }
+
+        int fallbackPort = ParsePort();
+        string rawAddress = _address?.Text ?? string.Empty;
+        if (ManagedServerListModel.TrySplitHostAndPort(rawAddress, fallbackPort, out string typedHost, out int typedPort))
+        {
+            for (int i = 0; i < _managedServers.Count; i++)
+            {
+                if (ManagedServerListModel.EndpointsMatch(typedHost, typedPort, _managedServers[i].Address, _managedServers[i].Port))
+                {
+                    _managedServerOption.Selected = i;
+                    return;
+                }
+            }
+        }
+
+        _managedServerOption.Selected = _managedServerOption.ItemCount - 1;
     }
 
     private void BuildOnlineActionButtons(VBoxContainer content)
@@ -342,6 +480,7 @@ public sealed partial class Launcher : Control
             _registryUrlInput,
             _servers,
             _mainScanButton,
+            _managedServerOption,
             _address,
             _password,
             _mainJoinButton,
@@ -364,7 +503,7 @@ public sealed partial class Launcher : Control
         _serverSourceFilterOption.FocusNeighborBottom = _servers.GetPath();
 
         _port.FocusMode = FocusModeEnum.All;
-        _port.FocusNeighborTop = _mainScanButton.GetPath();
+        _port.FocusNeighborTop = _managedServerOption.GetPath();
         _port.FocusNeighborBottom = _password.GetPath();
 
         _onlineBackButton.FocusNeighborTop = _password.GetPath();
@@ -385,6 +524,7 @@ public sealed partial class Launcher : Control
         if (_registryUrlInput is not null) _registryUrlInput.PlaceholderText = LocalizationService.Tr("menu.registry_url_placeholder");
         PopulateServerSourceFilterOptions();
         if (_onlineDirectHeaderLabel is not null) _onlineDirectHeaderLabel.Text = LocalizationService.Tr("online.direct_connect");
+        RebuildManagedServerDropdown();
         if (_address is not null) _address.PlaceholderText = LocalizationService.Tr("menu.address_placeholder");
         if (_port is not null) _port.PlaceholderText = LocalizationService.Tr("menu.port_placeholder");
         if (_password is not null) _password.PlaceholderText = LocalizationService.Tr("menu.password_placeholder");
@@ -411,11 +551,16 @@ public sealed partial class Launcher : Control
         }
 
         ShowJoinStatus("");
+        SyncManagedServerSelectionFromInputs();
         RefreshOidcAccountUi();
         NavigateTo(LauncherScreen.Online);
         if (startScan)
         {
             StartScan();
+        }
+        else
+        {
+            StartManagedServerFetch();
         }
     }
 
@@ -425,6 +570,7 @@ public sealed partial class Launcher : Control
         CancelOidcUiFlow(showCancelledMessage: false);
         CloseBrowserSocket();
         CancelRegistryFetch();
+        CancelManagedServerFetch();
         if (_onlineOverlay is not null)
         {
             _onlineOverlay.Visible = false;
