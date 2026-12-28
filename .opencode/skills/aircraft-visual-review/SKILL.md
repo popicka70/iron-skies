@@ -20,10 +20,11 @@ Fix loop: `aircraft-geometry-pass` skill.
    `godot --path game` run. A rebuilt GLB without
    `godot --headless --path game --import` renders the previous geometry. This exact trap
    made the whole hero pass invisible in-game (ADR-0009).
-2. **Reference photos never enter git.** They live in git-ignored `reference-photos/<id>/`
-   with a `manifest.json` (URL + licence). Only measurements and observations go into
-   the repo. Use `tools/fetch_reference_photos.py` for new photos; allow only CC0,
-   CC BY, CC BY-SA, public domain or "no known copyright restrictions".
+2. **Reference photos and drawings never enter git.** They live in git-ignored
+   `reference-photos/aircraft/<id>/{blueprints,exterior,cockpit,details}/` (or
+   `$IRON_SKIES_REFERENCE_DIR`) with a `manifest.json` (URL + licence). Only measurements
+   and observations go into the repo. Use `tools/fetch_reference_photos.py` for new photos;
+   allow only CC0, CC BY, CC BY-SA, public domain or "no known copyright restrictions".
 3. **Compare like with like.** Use the gallery's standard views (or matched custom
    yaw/pitch/distance) against a reference photo at a similar angle. Perspective,
    lens distortion, museum vs wartime configuration and lighting differences are not

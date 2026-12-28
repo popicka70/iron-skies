@@ -7,7 +7,7 @@
   "threshold": 150,
   "upsample": 1,
   "clean": {
-    "input": "docs/art/reference/b25j/b25j-3view.png",
+    "input": "reference-photos/aircraft/b25j/blueprints/b25j-3view.png",
     "output": "build/blueprint-src/b25j/b25j-3view-cleaned.png",
     "ops": [
       {
@@ -23,7 +23,7 @@
   },
   "clean_sources": [
     {
-      "input": "docs/art/reference/b25j/b25j-3view.png",
+      "input": "reference-photos/aircraft/b25j/blueprints/b25j-3view.png",
       "output": "build/blueprint-src/b25j/b25j-3view-plan.png",
       "ops": [
         {
@@ -79,7 +79,7 @@
       ],
       "flip_x": true,
       "length_m": 16.13,
-      "span_m": 20.60,
+      "span_m": 20.6,
       "close_px": 4,
       "source": "build/blueprint-src/b25j/b25j-3view-plan.png",
       "note": "Plan drawn nose-left with starboard at the top; flip_x makes it nose-right and keeps starboard up. Wing tips at y 24/2384 (2353 px = 20.60 m span, 114.22 px/m); airframe runs from glazing tip x 96 to Bell M-7 tail turret cap x 1954 (1858 px = 16.27 m at span scale, excluding protruding nose and tail gun barrels which blueprint_score skips)."
@@ -91,7 +91,7 @@
         3145,
         2300
       ],
-      "span_m": 20.60,
+      "span_m": 20.6,
       "exclude_m": 1.2,
       "tolerance_m": 0.05,
       "note": "Front elevation drawn with the prop discs and the gear down; the score reports it only (like the B-26 card front) and it is not used to bend the model. The port wing is truncated in the drawing, so the front view is schematic."

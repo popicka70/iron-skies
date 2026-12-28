@@ -4,13 +4,15 @@
   "author": "B. Huber (Wikimedia Commons, own work)",
   "license": "CC BY-SA 3.0",
   "note": "Fw 190 D-9 three-view (side, plan nose-left, front) by B. Huber, CC BY-SA 3.0. RECORDED LICENCE EXCEPTION (spec 0011 W2-06, precedent Bf 109 G-6): no public-domain or CC0 three-view of the D-9 exists - the 1943 FM 30-30 card p.116 and the 1944 Supplement Two sheets 270/274 are the radial A-series, and the Jan/Mar/Apr 1945 Army-Navy Journal of Recognition p.143 carries only a ~47 px/m solid silhouette (all four checked and rejected in validation.md section 1). The aircraft bundle therefore ships CC BY-SA 4.0. All three views come directly from B. Huber's D-9 drawing (~423 px/m side, ~419 px/m plan, ~424 px/m front). Masks are flood fills of the drawing's own lines: the propeller blades, extended gear/wheels/doors, aerial wire, pitot tube, and neighbouring views are erased, the tiny blade-occluded cowl corner and wing-root leg patch are re-inked, and the glazing interior is inked. No hand-typed silhouette_polygon is used.",
-  "score_hide": ["PropBlade"],
+  "score_hide": [
+    "PropBlade"
+  ],
   "threshold": 150,
   "upsample": 1,
   "close_px": 0,
   "blob_min_px": 200,
   "clean": {
-    "input": "docs/art/reference/fw190-d9/FW190_D9_3Seiten_Huber.jpg",
+    "input": "reference-photos/aircraft/fw190-d9/blueprints/FW190_D9_3Seiten_Huber.jpg",
     "ops": [
       {
         "rect": [
@@ -267,7 +269,7 @@
   },
   "clean_sources": [
     {
-      "input": "docs/art/reference/fw190-d9/FW190_D9_3Seiten_Huber.jpg",
+      "input": "reference-photos/aircraft/fw190-d9/blueprints/FW190_D9_3Seiten_Huber.jpg",
       "output": "build/blueprint-src/fw190-d9/fw190-d9-top.png",
       "ops": [
         {
@@ -363,7 +365,7 @@
       ]
     },
     {
-      "input": "docs/art/reference/fw190-d9/FW190_D9_3Seiten_Huber.jpg",
+      "input": "reference-photos/aircraft/fw190-d9/blueprints/FW190_D9_3Seiten_Huber.jpg",
       "output": "build/blueprint-src/fw190-d9/fw190-d9-front.png",
       "ops": [
         {

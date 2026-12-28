@@ -9,7 +9,7 @@
   "close_px": 12,
   "blob_min_px": 64,
   "clean": {
-    "input": "docs/art/reference/he111-h16/he111-h16-FM30-30-1943-p124.png",
+    "input": "reference-photos/aircraft/he111-h16/blueprints/he111-h16-FM30-30-1943-p124.png",
     "output": "build/blueprint-src/he111-h16/he111-h16-side.png",
     "ops": [
       {
@@ -34,7 +34,7 @@
   },
   "clean_sources": [
     {
-      "input": "docs/art/reference/he111-h16/he111-h16-FM30-30-1943-p124.png",
+      "input": "reference-photos/aircraft/he111-h16/blueprints/he111-h16-FM30-30-1943-p124.png",
       "output": "build/blueprint-src/he111-h16/he111-h16-top.png",
       "ops": [
         {
@@ -58,7 +58,7 @@
       ]
     },
     {
-      "input": "docs/art/reference/he111-h16/he111-h16-FM30-30-1943-p124.png",
+      "input": "reference-photos/aircraft/he111-h16/blueprints/he111-h16-FM30-30-1943-p124.png",
       "output": "build/blueprint-src/he111-h16/he111-h16-front.png",
       "ops": [
         {

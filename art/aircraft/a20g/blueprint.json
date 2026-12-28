@@ -8,7 +8,7 @@
   "upsample": 1,
   "blob_min_px": 24,
   "clean": {
-    "input": "docs/art/reference/a20g/a20g-AN01-40AL-2-p4.png",
+    "input": "reference-photos/aircraft/a20g/blueprints/a20g-AN01-40AL-2-p4.png",
     "output": "build/blueprint-src/a20g/a20g-p4-cleaned.png",
     "ops": [
       {
@@ -186,7 +186,7 @@
   },
   "clean_sources": [
     {
-      "input": "docs/art/reference/a20g/a20g-AN01-40AL-2-p5.png",
+      "input": "reference-photos/aircraft/a20g/blueprints/a20g-AN01-40AL-2-p5.png",
       "output": "build/blueprint-src/a20g/a20g-p5-cleaned.png",
       "ops": [
         {
@@ -377,8 +377,18 @@
       "mask_blob_min_px": 30000,
       "note": "AN 01-40AL-2 p5 Figure 10 plan (A-20G-1), drawn nose-down; rotate +90 makes it nose-right and flip_y puts starboard at the top. Halftone scan bands, the tailplane-chord and fuselage-to-nacelle dimension lines and the wing-tip extension lines are erased. The drawn plan measures 1870 px span and 1450 px length, so length_m 14.427 / span_m 18.694 keep its uniform aspect ratio. The nacelle fronts include the propeller/spinner disc, which the score renders with blades hidden; it is left in the mask as the drawing's front, not invented geometry. The `exclude_regions_m` bands remove that disc from both the mask and the model at score time (the prop spinner is a valid exclusion, not a variant delta); they cover s 3.13-4.13 m around each prop centre, 1.0 x 3.65 m, and leave the nacelle/cowl outline untouched.",
       "exclude_regions_m": [
-        [10.50, 4.90, 11.50, 8.55],
-        [10.50, 9.95, 11.50, 13.65]
+        [
+          10.5,
+          4.9,
+          11.5,
+          8.55
+        ],
+        [
+          10.5,
+          9.95,
+          11.5,
+          13.65
+        ]
       ],
       "open_mask_px": 5
     }

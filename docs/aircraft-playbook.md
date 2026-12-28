@@ -33,9 +33,11 @@ The Fw 190 A-8 (`fw190-a8`) is the reference for a new single-engine fighter:
   small because a large radius welds neighbouring views and callouts together.
 - **No tail swastika** on any Luftwaffe scheme (repo rule). Generic
   Balkenkreuz only.
-- **Never commit** terrain bundles, `reference-photos/`, or generated `osm.json`.
-  The one exception is a single drawing file whose licence you have recorded
-  (this repo keeps it in `docs/art/reference/<id>/` with a sibling `LICENSE`).
+- **Never commit** terrain bundles, `reference-photos/`, raw reference drawings, or
+  generated `osm.json`. Keep blueprints in git-ignored
+  `reference-photos/aircraft/<id>/blueprints/` (or point `IRON_SKIES_REFERENCE_DIR`
+  at your local reference directory) and record source URL, author, and licence in
+  `art/aircraft/<id>/blueprint.json` and `docs/art/aircraft-references.md`.
 - **Resource rules** (a world build may run in parallel):
   - GPU/windowed Godot: `flock /tmp/iron-skies-gpu.lock <cmd>`. Before taking the
     lock, `pgrep -fa '^godot '`; if another agent's game is running,
@@ -64,11 +66,13 @@ A 3-view (side + top, ideally front) with **solid or closeable outlines** at
 | Wikimedia Commons file with a documented **PD / CC0** tag | PD/CC0 | Record the exact file page and the licence string. |
 | Wikimedia Commons CC BY-SA / GFDL / "own work" | **Not traceable** | Visual reference only; stop and ask the owner if no PD/CC0 exists. |
 
-The drawing file is committed only when its licence is recorded:
+Store the drawing outside Git under the canonical reference layout (mounted at
+git-ignored `reference-photos/` or via `IRON_SKIES_REFERENCE_DIR`) and record its
+provenance in `art/aircraft/<id>/blueprint.json`:
 
 ```
-docs/art/reference/<id>/<file>.png        # the single source image
-docs/art/reference/<id>/<file>.LICENSE    # licence statement + URL + retrieval
+reference-photos/aircraft/<id>/blueprints/<file>.png   # git-ignored source drawing
+reference-photos/aircraft/<id>/manifest.json           # provenance + licence + sha256
 ```
 
 For the Fw 190, the source is page 116 of
@@ -108,7 +112,7 @@ protected per ADR-0015 — `Protected (ADR-0015)` — unless a CC BY-SA drawing 
   "close_px": 12,
   "blob_min_px": 40,
   "clean": {
-    "input": "docs/art/reference/<id>/<file>.png",
+    "input": "reference-photos/aircraft/<id>/blueprints/<file>.png",
     "ops": [
       {"polygon": [[x, y], ...], "value": 0,
        "why": "ink a glazing/opening interior that the flood fill would treat as background"},
@@ -708,7 +712,7 @@ is **31 MB**.
 13. **Record the size.** LOD0 + masters + `.import` files add up; the atlas
     bake and 4K normal map dominate.
 14. **Leave the tree clean.** No scratch downloads, no `build/`, no
-    `reference-photos/`; the drawing only if licensed and registered.
+    `reference-photos/`, and no raw reference drawings committed in the repo.
 15. **Line drawings need a different recipe from recognition cards.** The P-47
     sheet is a thin general arrangement: the flood fill hollows the wing unless
     the dimension/callout ink and the dashed wheel circles are erased and the

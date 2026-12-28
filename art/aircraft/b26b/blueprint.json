@@ -8,7 +8,7 @@
   "upsample": 3,
   "blob_min_px": 64,
   "clean": {
-    "input": "docs/art/reference/b26b/b26b-AN01-35E-2-3view.png",
+    "input": "reference-photos/aircraft/b26b/blueprints/b26b-AN01-35E-2-3view.png",
     "ops": [
       {
         "rect": [
@@ -369,7 +369,7 @@
   },
   "clean_sources": [
     {
-      "input": "docs/art/reference/b26b/b26b-FM30-30-1943-B26-card.jpg",
+      "input": "reference-photos/aircraft/b26b/blueprints/b26b-FM30-30-1943-B26-card.jpg",
       "output": "build/blueprint-src/b26b/b26b-FM30-30-1943-B26-card-cleaned.png",
       "ops": [
         {

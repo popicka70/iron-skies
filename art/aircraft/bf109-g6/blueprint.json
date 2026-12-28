@@ -1,12 +1,12 @@
 {
   "source": "build/blueprint-src/bf109-g6/bf109-3view-clean.png",
   "source_url": "https://commons.wikimedia.org/wiki/File:Messerschmitt_Bf_109_G-5_3-seiten_neu.jpg",
-  "author": "Bj\u00f6rn Huber (B. Huber at de.wikipedia)",
+  "author": "Björn Huber (B. Huber at de.wikipedia)",
   "license": "CC BY-SA 2.0 de",
   "note": "G-5 drawing; externally identical to the G-6 (pressurised cockpit aside). Cleaned copy erases propeller blades, lowered gear, aerial wire and plan-view wheels (tools/blueprint_clean.py).",
   "threshold": 160,
   "clean": {
-    "input": "reference-photos/bf109-g6/blueprints/Messerschmitt_Bf_109_G-5_3-seiten_neu.jpg",
+    "input": "reference-photos/aircraft/bf109-g6/blueprints/Messerschmitt_Bf_109_G-5_3-seiten_neu.jpg",
     "ops": [
       {
         "polygon": [
@@ -377,10 +377,10 @@
       ],
       "span_m": 9.92,
       "exclude_m": 2.0,
-      "source": "reference-photos/bf109-g6/blueprints/Messerschmitt_Bf_109_G-5_3-seiten_neu.jpg",
+      "source": "reference-photos/aircraft/bf109-g6/blueprints/Messerschmitt_Bf_109_G-5_3-seiten_neu.jpg",
       "tolerance_m": 0.05,
       "score_half": "right",
-      "note": "Front view score is computed outside the central propeller/gear band with a tolerance equal to tolerance_m. The Bf 109 front view is a schematic section (wings drawn almost flat, ~1.1\u00b0); only the solid starboard half is scored and the model keeps the historical 6.5\u00b0.",
+      "note": "Front view score is computed outside the central propeller/gear band with a tolerance equal to tolerance_m. The Bf 109 front view is a schematic section (wings drawn almost flat, ~1.1°); only the solid starboard half is scored and the model keeps the historical 6.5°.",
       "pad_white": true
     }
   },

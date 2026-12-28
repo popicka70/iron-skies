@@ -1,12 +1,12 @@
 {
   "source": "build/blueprint-src/bf109-k4/bf109-k4-3view-clean.png",
   "source_url": "https://commons.wikimedia.org/wiki/File:Messerschmitt_Bf_109_K-4_3-seiten_neu.jpg",
-  "author": "Bj\u00f6rn Huber (B. Huber at de.wikipedia)",
+  "author": "Björn Huber (B. Huber at de.wikipedia)",
   "license": "CC BY-SA 2.0 de",
   "note": "Bf 109 K-4 drawing (Erla hood, tall wooden fin/rudder, retractable tail wheel, no MG 131 Beulen, broad main wheels). Recorded CC BY-SA exception: no public-domain/CC0 K-4 3-view exists; owner accepted CC BY-SA for the Bf 109 family (2026-11-28). Cleaned copy erases the neighbouring front view from the top-mask page, the propeller blades in side and plan, the hanging main and tail wheels, and the aerial wire; the canopy glazing is inked solid. The front view is scored from the original page.",
   "threshold": 160,
   "clean": {
-    "input": "docs/art/reference/bf109-k4/Messerschmitt_Bf_109_K-4_3-seiten_neu.jpg",
+    "input": "reference-photos/aircraft/bf109-k4/blueprints/Messerschmitt_Bf_109_K-4_3-seiten_neu.jpg",
     "ops": [
       {
         "rect": [
@@ -330,12 +330,12 @@
       ],
       "span_m": 9.92,
       "exclude_m": 2.0,
-      "source": "docs/art/reference/bf109-k4/Messerschmitt_Bf_109_K-4_3-seiten_neu.jpg",
+      "source": "reference-photos/aircraft/bf109-k4/blueprints/Messerschmitt_Bf_109_K-4_3-seiten_neu.jpg",
       "tolerance_m": 0.05,
       "score_half": "right",
       "note": "The front view is schematic (wings drawn almost flat, gear down); only the solid starboard half is scored, reported only. The model keeps the historical 6.5 deg dihedral.",
       "pad_white": true
     }
   },
-  "licence_decision": "2026-12-04 recorded exception under the owner's 2026-11-28 decision that Bf 109 assets ship CC BY-SA 4.0; no PD/CC0 K-4 3-view exists (FM 30-30 carries the G). See docs/art/reference/bf109-k4/*.LICENSE."
+  "licence_decision": "2026-12-04 recorded exception under the owner's 2026-11-28 decision that Bf 109 assets ship CC BY-SA 4.0; no PD/CC0 K-4 3-view exists (FM 30-30 carries the G). See docs/art/aircraft-references.md and reference-photos/aircraft/bf109-k4/manifest.json."
 }

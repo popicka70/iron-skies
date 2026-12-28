@@ -15,7 +15,8 @@ the type at the source's weights, not a reconstruction of LV907's loading.
   [Aviation Gazetteer](https://airmuseums.co.uk/hangar/handley-page-halifax)
   supplies 1,615 hp per engine for take-off and overall dimensions of
   31.75 m span, 21.82 m length and 6.32 m three-point height.
-- [AP 1480A recognition sheet](../../../../docs/art/reference/halifax-b3/halifax-b3-ap1480a.png):
+- [AP 1480A recognition sheet](https://reddoorposters.com/product/aircraft-recognition-halifax-ii-small/)
+  (`reference-photos/aircraft/halifax-b3/blueprints/halifax-b3-ap1480a.png`):
   engine stations, outer mold lines and main/tailwheel arrangement.
   The drawing gives no loading datum. Numerically integrating the loft plan
   gives 3.995 m MAC with its leading edge at s = 7.256 m; the datum is

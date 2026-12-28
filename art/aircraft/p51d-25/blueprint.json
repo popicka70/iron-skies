@@ -5,7 +5,7 @@
   "license": "Public domain",
   "threshold": 160,
   "clean": {
-    "input": "reference-photos/p51d-25/blueprints/North_American_P-51D_Mustang_3-view_line_drawing_(no_specs).png",
+    "input": "reference-photos/aircraft/p51d-25/blueprints/North_American_P-51D_Mustang_3-view_line_drawing_(no_specs).png",
     "canvas": [
       2489,
       2600
@@ -162,7 +162,7 @@
       "span_m": 11.28
     },
     "front": {
-      "source": "reference-photos/p51d-25/blueprints/North_American_P-51D_Mustang_3-view_line_drawing_(no_specs).png",
+      "source": "reference-photos/aircraft/p51d-25/blueprints/North_American_P-51D_Mustang_3-view_line_drawing_(no_specs).png",
       "crop": [
         60,
         1100,

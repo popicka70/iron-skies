@@ -1,5 +1,5 @@
 {
-  "source": "docs/art/reference/p38j/P-38L_AN01-75FF-2_p2.png",
+  "source": "reference-photos/aircraft/p38j/blueprints/P-38L_AN01-75FF-2_p2.png",
   "source_url": "https://commons.wikimedia.org/wiki/File:Lockheed_P-38L_Lightning_3-view_line_drawing.png",
   "author": "U.S. Army Air Forces, AN 01-75FF-2 P-38 general arrangement (public domain)",
   "license": "public domain",
@@ -48,7 +48,7 @@
     }
   },
   "clean": {
-    "input": "docs/art/reference/p38j/P-38L_AN01-75FF-2_p2.png",
+    "input": "reference-photos/aircraft/p38j/blueprints/P-38L_AN01-75FF-2_p2.png",
     "output": "build/blueprint-src/p38j/p38l-base.png",
     "ops": [
       {
