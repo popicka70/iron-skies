@@ -1,0 +1,187 @@
+# Side outline of the Junkers Ju 52/3m g4e/g7e in the frame of the model (y forward, z up, metres).
+# Checked by tools/check_side_profile.py.
+#
+# Sources (measured only; reference photographs are not committed to the repository)
+#   O   Office of Naval Intelligence (US Navy), 1943, Junkers Ju 52/3m three-view recognition drawing
+#       (Public Domain, PD-USGov-Military, 17 U.S.C. Sec. 105; committed reference plate
+#       docs/art/reference/ju52-3m/ju52-oni-1943-3view.png): side elevation 1321 px = 18.90 m (69.894 px/m),
+#       plan span 1963 px = 29.25 m (67.111 px/m), front span 1946 px = 29.25 m (66.530 px/m).
+#   F   US War Department FM 30-30 / Navy Department BUAER 3, Aircraft Recognition Pictorial Manual,
+#       1 April 1943, p. 134 3-view (Public Domain, 17 U.S.C. Sec. 105; 600 dpi scan, side 57.99 px/m)
+#       & p. 135 period photographs (especially photo D, side profile).
+#   M   Ju 52 Betriebsanleitung (1939) & published Ju 52/3m g4e/g7e factory specs: span 29.25 m, length
+#       18.90 m, 2.90 m Junkers 2-blade metal propellers, fixed 1100 x 375 mm main tyres, 450 x 160 mm tailwheel.
+#
+# Frame: origin at sim CoG (25% MAC, s = 5.00 m -> nose prop tip at Y = +5.00 m, rudder trailing edge at
+# Y = -13.90 m, exact 18.90 m length). Vertical datum anchored to the straight corrugated cabin roof
+# Z = +1.490 m at mid-cabin s = 11.0 m (Y = -6.00 m; roof slope +2.75 deg nose-up in ONI matches model
+# +2.71 deg; horizontal tailplane middle Z = +0.70 m).
+
+tolerance_m = 0.04
+
+# Upper outline: centre BMW 132 NACA cowling, forward nose deck, stepped flight-deck roof,
+# flat gently-sloped corrugated cabin roof (skips open B-Stand MG 15 gun/ring at y = -2.20..-0.80 &
+# dorsal DF loop/radio mast), and tall angular Junkers vertical fin/rudder crown. [y, z]
+top = [
+  # Centre BMW 132 radial cowling & forward nose deck (O & F)
+  [  4.60,  1.000], [  4.45,  1.030], [  4.10,  0.960], [  3.60,  0.940],
+  # Stepped flight-deck roof & forward cabin roof (O)
+  [  2.50,  1.545], [  2.15,  1.630], [  1.40,  1.705], [  0.70,  1.735],
+  # Straight corrugated cabin roof aft of B-Stand dorsal gun (O & F)
+  [ -2.40,  1.650], [ -3.50,  1.590], [ -5.00,  1.520], [ -7.00,  1.420],
+  [ -9.00,  1.335], [-10.20,  1.290],
+  # Tall angular Junkers vertical fin LE & flat-topped rounded rudder crown (O)
+  [-10.80,  2.075], [-11.30,  2.865], [-11.80,  3.225], [-12.30,  3.225],
+  [-12.80,  3.225], [-13.30,  3.180], [-13.65,  3.000],
+]
+
+# Lower outline: centre BMW 132 cowl bottom, forward nose keel, wing BMW 132 nacelle bottom
+# (in-line with wing LE & fuselage belly per O side/front & F), flat mid-cabin keel, straight upswept
+# rear fuselage keel, and high overhanging rudder bottom behind the upturned tail cone. [y, z]
+bottom = [
+  # Centre BMW 132 cowling & forward nose keel (O & F)
+  [  4.55, -0.430], [  4.10, -0.355], [  3.60, -0.525],
+  # Wing BMW 132 radial cowling bottom aligned with wing LE & fuselage belly (O side & front, F)
+  [  2.75, -0.945], [  2.45, -0.975], [  2.15, -0.990],
+  # Mid-cabin & straight upswept rear fuselage keel (O; skips fixed main gear at y = -0.3..+1.3)
+  [ -2.00, -1.015], [ -3.50, -0.900], [ -5.00, -0.715], [ -7.00, -0.470],
+  [ -9.00, -0.215], [-10.20, -0.040], [-11.30,  0.100], [-12.20,  0.180],
+  # High overhanging rudder lower edge behind upturned fuselage tail cone (O & F)
+  [-13.30,  0.615], [-13.65,  0.665],
+]
+
+# Steep edges: centre BMW 132 cowl front, stepped windscreen, vertical fin LE, and rudder TE (O & F).
+[[edge]]
+name = "centre BMW 132 cowl front"
+node = ["ExteriorStatic", "ExteriorMetalHub"]
+edge = "front"
+z = 0.30
+y = 4.66
+tolerance_m = 0.05
+
+[[edge]]
+name = "stepped windscreen front face"
+node = ["ExteriorOpticalGlass", "ExteriorFrame"]
+edge = "front"
+z = 1.25
+y = 2.82
+tolerance_m = 0.05
+
+[[edge]]
+name = "fin leading edge, lower"
+node = ["ExteriorStatic"]
+edge = "front"
+z = 1.80
+y = -10.63
+aft_of = -10.00
+
+[[edge]]
+name = "fin leading edge, mid"
+node = ["ExteriorStatic"]
+edge = "front"
+z = 2.40
+y = -11.00
+aft_of = -10.00
+
+[[edge]]
+name = "fin leading edge, upper"
+node = ["ExteriorStatic"]
+edge = "front"
+z = 2.90
+y = -11.33
+aft_of = -10.00
+
+[[edge]]
+name = "rudder trailing edge, mid-low"
+node = ["Rudder"]
+edge = "rear"
+z = 1.20
+y = -13.89
+
+[[edge]]
+name = "rudder trailing edge, mid"
+node = ["Rudder"]
+edge = "rear"
+z = 1.80
+y = -13.87
+
+[[edge]]
+name = "rudder trailing edge, mid-high"
+node = ["Rudder"]
+edge = "rear"
+z = 2.40
+y = -13.83
+
+[[edge]]
+name = "rudder trailing edge, upper"
+node = ["Rudder"]
+edge = "rear"
+z = 2.90
+y = -13.73
+
+# Single-part levels: horizontal tailplane datum, rudder lower edge, and wing engine nacelle bottom (O).
+[[level]]
+name = "tailplane elevator middle"
+node = ["ElevatorL", "ElevatorR"]
+window = [-13.60, -12.90]
+side = "middle"
+z = 0.700
+
+[[level]]
+name = "rudder lower edge"
+node = ["Rudder"]
+window = [-13.70, -12.60]
+side = "low"
+z = 0.600
+
+# Half-widths from ONI 1943 plan view (O: 67.111 px/m on 29.25 m span).
+[[width]]
+name = "wingspan half-width (29.25 m factory)"
+node = ["ExteriorStatic"]
+y = -1.00
+x = 14.625
+
+[[width]]
+name = "forward fuselage half-width at y +3.10"
+node = ["ExteriorStatic"]
+y = 3.10
+x = 0.78
+
+[[width]]
+name = "cabin fuselage half-width at y -6.00"
+node = ["ExteriorStatic"]
+y = -6.00
+x = 0.86
+
+[[width]]
+name = "aft fuselage half-width at y -9.00"
+node = ["ExteriorStatic"]
+y = -9.00
+x = 0.67
+
+# Standing parts outside the airframe outline: fixed main tyres, fixed tailwheel, 3x 2.90 m props (O & M).
+[[part]]
+name = "fixed main landing gear tyres (1100 x 375 mm)"
+node = ["GearWheelL_tyre", "GearWheelR_tyre"]
+at_y = { middle = 0.55 }
+at_z = { low = -2.655, high = -1.55 }
+
+[[part]]
+name = "fixed tailwheel tyre (450 x 160 mm)"
+node = ["GearWheelTail_tyre"]
+at_y = { middle = -12.70 }
+at_z = { low = -0.285, high = 0.177 }
+
+[[part]]
+name = "centre nose propeller (2.90 m dia)"
+node = ["PropellerBlades"]
+at_y = { middle = 4.82 }
+at_z = { middle = 0.30 }
+tolerance_m = 0.05
+
+[[part]]
+name = "wing propellers (2.90 m dia)"
+node = ["PropellerLBlades", "PropellerRBlades"]
+at_y = { middle = 3.02 }
+at_z = { middle = -0.30 }
+tolerance_m = 0.05

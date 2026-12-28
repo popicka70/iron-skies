@@ -410,7 +410,7 @@
     "settings.keys.press_key": "Paspauskite klavišą...",
     "settings.keys.press_key_for": "Paspauskite klavišą veiksmui „{0}“ (Esc atšaukia)",
     "settings.keys.press_key_or_button": "Paspauskite klavišą arba mygtuką...",
-    "settings.keys.press_key_or_button_for": "Paspauskite klavišą arba mygtuką veiksmui „{0}“ (Del/Backspace išvalo, Esc atšaukia)",
+    "settings.keys.press_key_or_button_for": "Paspauskite klavišą arba mygtuką veiksmui „{0}“ (Esc atšaukia)",
     "settings.keys.conflict": "{0} jau naudojamas veiksmui „{1}“",
     "settings.keys.saved": "Išsaugota",
     "settings.keys.clear_binding": "Išvalyti priskyrimą",
@@ -1211,6 +1211,16 @@
     "admin.ops.current_pos": "Dabartinė: {0} ({1})",
     "admin.ops.next_button": "Kita operacija",
     "admin.ops.switch_button": "Perjungti operaciją",
-    "admin.ops.none": "Nėra aktyvaus sąrašo."
+    "admin.ops.none": "Nėra aktyvaus sąrašo.",
+    "online.direct_custom": "Pasirinktinis adresas (įveskite IP / mazgą žemiau)",
+    "online.direct_custom_loading": "Pasirinktinis adresas (įkeliamas serverių sąrašas...)",
+    "online.direct_custom_offline": "Pasirinktinis adresas (serverių sąrašas nepasiekiamas)",
+    "admin.section_admins": "SERVERIO ADMINISTRATORIAI (SAVININKAS)",
+    "admin.add_admin": "Pridėti adminą",
+    "admin.no_admins": "Papildomų administratorių nesukonfigūruota.",
+    "admin.source_config": "Konfig",
+    "admin.pending_signin": "Laukia prisijungimo",
+    "admin.config_managed_hint": "Tvarkoma serverio konfigūracijoje (--oidc-admin)",
+    "settings.keys.reserved": "{0} yra rezervuotas ekrano kopijoms ir negali būti priskirtas"
   }
 }

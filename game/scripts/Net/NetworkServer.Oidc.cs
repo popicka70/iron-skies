@@ -19,6 +19,7 @@ public sealed record OidcServerConfig
     public IReadOnlyList<OidcProviderConfig> Providers { get; init; } = Array.Empty<OidcProviderConfig>();
     public string? AccessFilePath { get; init; }
     public string? BootstrapOwner { get; init; }
+    public IReadOnlyList<string> StaticAdmins { get; init; } = Array.Empty<string>();
     public bool RequireWhitelist { get; init; }
 }
 
@@ -47,6 +48,7 @@ public sealed partial class NetworkServer
         public required string CanonicalId { get; init; }
         public required string RemoteIp { get; init; }
         public required string Callsign { get; init; }
+        public string? VerifiedEmail { get; init; }
         public OidcRole Role;
     }
 
@@ -164,6 +166,20 @@ public sealed partial class NetworkServer
         if (bootstrappedAtStartup && !string.IsNullOrEmpty(store.StoragePath))
         {
             TrySaveOidcAccessStore(store);
+        }
+
+        if (cfg.StaticAdmins is { Count: > 0 })
+        {
+            int staticCount = store.ConfigureStaticAdmins(cfg.StaticAdmins, out List<string> invalidAdmins);
+            if (staticCount > 0)
+            {
+                GD.Print($"[oidc] Configured {staticCount} runtime static admin(s) via --oidc-admin.");
+            }
+
+            for (int i = 0; i < invalidAdmins.Count; i++)
+            {
+                GD.PushWarning($"[oidc] Ignoring invalid --oidc-admin value '{invalidAdmins[i]}' (expected email or issuer|subject).");
+            }
         }
 
         _oidcAccessStore = store;
@@ -449,7 +465,7 @@ public sealed partial class NetworkServer
             return;
         }
 
-        if (decision.BootstrappedOwner && !string.IsNullOrEmpty(store.StoragePath))
+        if ((decision.BootstrappedOwner || decision.RoleResolved) && !string.IsNullOrEmpty(store.StoragePath))
         {
             TrySaveOidcAccessStore(store);
         }
@@ -462,6 +478,9 @@ public sealed partial class NetworkServer
             CanonicalId = identity.CanonicalId,
             RemoteIp = pending.RemoteIp,
             Callsign = callsign,
+            VerifiedEmail = identity.EmailVerified && !string.IsNullOrWhiteSpace(identity.Email)
+                ? identity.Email.Trim().ToLowerInvariant()
+                : null,
             Role = decision.Role,
         };
 
@@ -797,7 +816,7 @@ public sealed partial class NetworkServer
 
         foreach ((long pid, OidcPeerSession sess) in _oidcSessions)
         {
-            if (!_players.ContainsKey(pid) && !_pending.ContainsKey(pid))
+            if (!_players.ContainsKey(pid) && !_pending.ContainsKey(pid) && !IsOnlineOpsLobbyPeer(pid))
             {
                 continue;
             }
@@ -840,6 +859,24 @@ public sealed partial class NetworkServer
             toKick.Add(pid);
         }
 
+        foreach ((long pid, OnlineLobbyPeer lobbyPeer) in _onlineLobbyPeers)
+        {
+            if (_players.ContainsKey(pid) || !_oidcAccessStore.IsIpBanned(lobbyPeer.RemoteIp))
+            {
+                continue;
+            }
+
+            OidcRole targetRole = _oidcSessions.TryGetValue(pid, out OidcPeerSession? sess)
+                ? _oidcAccessStore.GetRole(sess.CanonicalId)
+                : OidcRole.Player;
+            if (targetRole == OidcRole.Owner || targetRole >= actorRole)
+            {
+                continue;
+            }
+
+            toKick.Add(pid);
+        }
+
         foreach ((long pid, PendingPeer pending) in _pending)
         {
             if (_oidcAccessStore.IsIpBanned(pending.RemoteIp))
@@ -864,10 +901,25 @@ public sealed partial class NetworkServer
             return trimmed;
         }
 
-        List<long> matched = FindConnectedPeersForTarget(trimmed);
-        if (matched.Count == 1 && _oidcSessions.TryGetValue(matched[0], out OidcPeerSession? session))
+        if (trimmed.Contains('@', StringComparison.Ordinal))
         {
-            return session.CanonicalId;
+            foreach ((long pid, OidcPeerSession session) in _oidcSessions)
+            {
+                if ((_players.ContainsKey(pid) || IsOnlineOpsLobbyPeer(pid))
+                    && !string.IsNullOrEmpty(session.VerifiedEmail)
+                    && string.Equals(session.VerifiedEmail, trimmed, StringComparison.OrdinalIgnoreCase))
+                {
+                    return session.CanonicalId;
+                }
+            }
+
+            return trimmed;
+        }
+
+        List<long> matched = FindConnectedPeersForTarget(trimmed);
+        if (matched.Count == 1 && _oidcSessions.TryGetValue(matched[0], out OidcPeerSession? matchedSession))
+        {
+            return matchedSession.CanonicalId;
         }
 
         return trimmed;
@@ -882,7 +934,8 @@ public sealed partial class NetworkServer
             return matches;
         }
 
-        if (long.TryParse(trimmed, out long targetPeerId) && _players.ContainsKey(targetPeerId))
+        if (long.TryParse(trimmed, out long targetPeerId)
+            && (_players.ContainsKey(targetPeerId) || IsOnlineOpsLobbyPeer(targetPeerId)))
         {
             matches.Add(targetPeerId);
             return matches;
@@ -890,7 +943,7 @@ public sealed partial class NetworkServer
 
         foreach ((long pid, OidcPeerSession session) in _oidcSessions)
         {
-            if (_players.ContainsKey(pid)
+            if ((_players.ContainsKey(pid) || IsOnlineOpsLobbyPeer(pid))
                 && string.Equals(session.CanonicalId, trimmed, StringComparison.Ordinal))
             {
                 matches.Add(pid);
@@ -902,10 +955,22 @@ public sealed partial class NetworkServer
             return matches;
         }
 
+        var seen = new HashSet<long>();
         foreach ((long pid, ServerPlayer player) in _players)
         {
             if (!string.IsNullOrEmpty(player.Callsign)
-                && string.Equals(player.Callsign, trimmed, StringComparison.OrdinalIgnoreCase))
+                && string.Equals(player.Callsign, trimmed, StringComparison.OrdinalIgnoreCase)
+                && seen.Add(pid))
+            {
+                matches.Add(pid);
+            }
+        }
+
+        foreach ((long pid, OnlineLobbyPeer lobbyPeer) in _onlineLobbyPeers)
+        {
+            if (!string.IsNullOrEmpty(lobbyPeer.Callsign)
+                && string.Equals(lobbyPeer.Callsign, trimmed, StringComparison.OrdinalIgnoreCase)
+                && seen.Add(pid))
             {
                 matches.Add(pid);
             }
@@ -924,7 +989,7 @@ public sealed partial class NetworkServer
         OidcRole updatedRole = _oidcAccessStore.GetRole(canonicalId);
         foreach ((long pid, OidcPeerSession session) in _oidcSessions)
         {
-            if (pid == excludePeerId || !_players.ContainsKey(pid))
+            if (pid == excludePeerId || (!_players.ContainsKey(pid) && !IsOnlineOpsLobbyPeer(pid)))
             {
                 continue;
             }
@@ -987,23 +1052,38 @@ public sealed partial class NetworkServer
 
     private List<OidcAdminPeerEntry> BuildOidcAdminPeerEntries()
     {
-        var list = new List<OidcAdminPeerEntry>(_players.Count);
+        var list = new List<OidcAdminPeerEntry>(_players.Count + _onlineLobbyPeers.Count);
+        var seen = new HashSet<long>();
         foreach ((long pid, ServerPlayer player) in _players)
         {
-            string canonicalId = string.Empty;
-            OidcRole role = OidcRole.Player;
-            if (_oidcSessions.TryGetValue(pid, out OidcPeerSession? session))
-            {
-                canonicalId = session.CanonicalId;
-                role = _oidcAccessStore?.GetRole(canonicalId) ?? session.Role;
-                session.Role = role;
-            }
+            seen.Add(pid);
+            list.Add(BuildOidcAdminPeerEntry(pid, player.Callsign));
+        }
 
-            list.Add(new OidcAdminPeerEntry(pid, player.Callsign, canonicalId, role));
+        foreach ((long pid, OnlineLobbyPeer lobbyPeer) in _onlineLobbyPeers)
+        {
+            if (seen.Add(pid))
+            {
+                list.Add(BuildOidcAdminPeerEntry(pid, lobbyPeer.Callsign));
+            }
         }
 
         list.Sort((a, b) => a.PeerId.CompareTo(b.PeerId));
         return list;
+    }
+
+    private OidcAdminPeerEntry BuildOidcAdminPeerEntry(long pid, string callsign)
+    {
+        string canonicalId = string.Empty;
+        OidcRole role = OidcRole.Player;
+        if (_oidcSessions.TryGetValue(pid, out OidcPeerSession? session))
+        {
+            canonicalId = session.CanonicalId;
+            role = _oidcAccessStore?.GetRole(canonicalId) ?? session.Role;
+            session.Role = role;
+        }
+
+        return new OidcAdminPeerEntry(pid, callsign, canonicalId, role);
     }
 
     private int CountOidcPendingForIp(string normalizedIp)

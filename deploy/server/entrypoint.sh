@@ -29,6 +29,13 @@ case "$auth" in
       echo "error: IRON_SKIES_AUTH=$auth requires IRON_SKIES_OIDC_CLIENT_ID" >&2
       exit 2
     fi
+    oidc_admin_claim="${IRON_SKIES_OIDC_ADMIN_CLAIM:-}"
+    oidc_admin_role="${IRON_SKIES_OIDC_ADMIN_ROLE:-}"
+    if [ -n "$(printf '%s' "$oidc_admin_role" | tr -d ' \t\r\n')" ] \
+      && [ -z "$(printf '%s' "$oidc_admin_claim" | tr -d ' \t\r\n')" ]; then
+      echo "error: IRON_SKIES_OIDC_ADMIN_ROLE requires IRON_SKIES_OIDC_ADMIN_CLAIM" >&2
+      exit 2
+    fi
     ;;
   *)
     echo "error: IRON_SKIES_AUTH must be 'open', 'password', 'oidc', or 'oidc-whitelist', got '$auth'" >&2
@@ -76,6 +83,9 @@ case "$auth" in
   oidc|oidc-whitelist)
     access_file="${IRON_SKIES_ACCESS_FILE:-/data/oidc-access.json}"
     set -- --access-file "$access_file" "$@"
+    [ -z "${IRON_SKIES_OIDC_ADMIN_ROLE:-}" ] || set -- --oidc-admin-role "$IRON_SKIES_OIDC_ADMIN_ROLE" "$@"
+    [ -z "${IRON_SKIES_OIDC_ADMIN_CLAIM:-}" ] || set -- --oidc-admin-claim "$IRON_SKIES_OIDC_ADMIN_CLAIM" "$@"
+    [ -z "${IRON_SKIES_ADMINS:-}" ] || set -- --oidc-admin "$IRON_SKIES_ADMINS" "$@"
     [ -z "${IRON_SKIES_OWNER:-}" ] || set -- --oidc-owner "$IRON_SKIES_OWNER" "$@"
     [ -z "${IRON_SKIES_OIDC_ISSUER:-}" ] || set -- --oidc-issuer "$IRON_SKIES_OIDC_ISSUER" "$@"
     set -- --oidc-client-id "$oidc_client_id" "$@"

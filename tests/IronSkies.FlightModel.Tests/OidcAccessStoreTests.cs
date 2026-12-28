@@ -246,4 +246,104 @@ public sealed class OidcAccessStoreTests
             if (File.Exists(tmpFile)) File.Delete(tmpFile);
         }
     }
+
+    [Fact]
+    public void StaticAdminsPendingEmailAdminsAndIdpClaims_EnforcePrecedenceAndNonStickyPersistence()
+    {
+        string tempDir = Path.Combine(Path.GetTempPath(), $"ironskies_rbac_{Guid.NewGuid():N}");
+        Directory.CreateDirectory(tempDir);
+        string path = Path.Combine(tempDir, "oidc-access.json");
+        try
+        {
+            var store = new OidcAccessStore(() => BaseNow);
+            string ownerId = $"{Issuer}|owner";
+            string staticCanonId = $"{Issuer}|static-id";
+            store.BootstrapOwner(ownerId);
+
+            int added = store.ConfigureStaticAdmins(
+                new[] { "StaticAdmin@Example.com", staticCanonId, "not-valid-entry" },
+                out List<string> invalid);
+            Assert.Equal(2, added);
+            Assert.Single(invalid);
+
+            // Static email admin requires verified email, bypasses whitelist, and cannot be demoted in-game.
+            OidcAccessDecision unverifiedStatic = store.EvaluateAccess(
+                Id("u-static-unv", "staticadmin@example.com", emailVerified: false), "10.0.0.1", OidcAuthMode.OidcWhitelist);
+            Assert.Equal(AccessDecisionKind.NotWhitelisted, unverifiedStatic.Kind);
+            Assert.Equal(OidcRole.Player, unverifiedStatic.Role);
+
+            OidcAccessDecision verifiedStatic = store.EvaluateAccess(
+                Id("u-static-em", "STATICADMIN@example.com", emailVerified: true), "10.0.0.2", OidcAuthMode.OidcWhitelist);
+            Assert.Equal(AccessDecisionKind.Allowed, verifiedStatic.Kind);
+            Assert.Equal(OidcRole.Admin, verifiedStatic.Role);
+            Assert.False(store.SetRole(ownerId, $"{Issuer}|u-static-em", OidcRole.Player).Ok);
+
+            // Static canonical ID admin works immediately and bypasses whitelist.
+            OidcAccessDecision staticById = store.EvaluateAccess(
+                Id("static-id"), "10.0.0.3", OidcAuthMode.OidcWhitelist);
+            Assert.Equal(AccessDecisionKind.Allowed, staticById.Kind);
+            Assert.Equal(OidcRole.Admin, staticById.Role);
+
+            // IdP JWT claim grants Admin on login and revokes cleanly when next login lacks claim.
+            var idpAdminIdentity = new OidcValidatedIdentity(
+                Issuer, "idp-user", $"{Issuer}|idp-user", "idp@example.com", true, "IdpAdmin",
+                BaseNow + TimeSpan.FromHours(1), HasAdminClaim: true);
+            OidcAccessDecision idpAllowed = store.EvaluateAccess(idpAdminIdentity, "10.0.0.4", OidcAuthMode.OidcWhitelist);
+            Assert.Equal(AccessDecisionKind.Allowed, idpAllowed.Kind);
+            Assert.Equal(OidcRole.Admin, idpAllowed.Role);
+            Assert.True(store.SetWhitelistMode($"{Issuer}|idp-user", true).Ok);
+            Assert.False(store.SetRole(ownerId, $"{Issuer}|idp-user", OidcRole.Player).Ok);
+
+            // Re-login without IdP claim drops Admin immediately.
+            OidcAccessDecision idpRevoked = store.EvaluateAccess(
+                Id("idp-user", "idp@example.com", emailVerified: true), "10.0.0.4", OidcAuthMode.Oidc);
+            Assert.Equal(OidcRole.Player, idpRevoked.Role);
+
+            // Owner adds offline pending admin by email -> persists -> resolves to canonical ID on verified login.
+            Assert.True(store.SetRole(ownerId, "OfflineFriend@Example.com", OidcRole.Admin).Ok);
+            Assert.True(store.SetRole(ownerId, "RemovedFriend@Example.com", OidcRole.Admin).Ok);
+            Assert.True(store.SetRole(ownerId, "removedfriend@example.com", OidcRole.Player).Ok);
+
+            // BuildAdminStatePacket sends Admins ONLY to Owner, never to Admin or Player.
+            OidcAdminStatePacket ownerState = store.BuildAdminStatePacket(OidcRole.Owner, "ok", null);
+            Assert.Contains("offlinefriend@example.com", ownerState.Admins!);
+            Assert.Contains("config:staticadmin@example.com", ownerState.Admins!);
+            Assert.Contains($"config:{staticCanonId}", ownerState.Admins!);
+            Assert.DoesNotContain("removedfriend@example.com", ownerState.Admins!);
+
+            OidcAdminStatePacket adminState = store.BuildAdminStatePacket(OidcRole.Admin, "ok", null);
+            Assert.Empty(adminState.Admins!);
+            OidcAdminStatePacket playerState = store.BuildAdminStatePacket(OidcRole.Player, "ok", null);
+            Assert.Empty(playerState.Admins!);
+
+            // Save & reload WITHOUT ConfigureStaticAdmins -> static/IdP admins are gone; pending email persists!
+            store.Save(path);
+            var reloaded = new OidcAccessStore(() => BaseNow);
+            Assert.True(reloaded.Load(path));
+            Assert.Equal(OidcRole.Player, reloaded.EvaluateAccess(Id("static-id"), "10.0.0.3", OidcAuthMode.Oidc).Role);
+            Assert.Equal(OidcRole.Player, reloaded.EvaluateAccess(
+                Id("u-static-em", "staticadmin@example.com", emailVerified: true), "10.0.0.2", OidcAuthMode.Oidc).Role);
+
+            // Pending email resolves to canonical Admin role upon verified login.
+            OidcAccessDecision friendLogin = reloaded.EvaluateAccess(
+                Id("friend-sub", "offlinefriend@example.com", emailVerified: true), "10.0.0.5", OidcAuthMode.OidcWhitelist);
+            Assert.Equal(AccessDecisionKind.Allowed, friendLogin.Kind);
+            Assert.Equal(OidcRole.Admin, friendLogin.Role);
+            Assert.True(friendLogin.RoleResolved);
+            Assert.Contains($"{Issuer}|friend-sub", reloaded.GetAdminEntries());
+            Assert.DoesNotContain("offlinefriend@example.com", reloaded.GetAdminEntries());
+
+            // Ban still overrides static admin and IdP claim admin.
+            reloaded.ConfigureStaticAdmins(new[] { "banned-admin@example.com" });
+            Assert.True(reloaded.BanIdentity(ownerId, $"{Issuer}|bad-idp", "Compromised").Ok);
+            var bannedIdp = new OidcValidatedIdentity(
+                Issuer, "bad-idp", $"{Issuer}|bad-idp", "banned-admin@example.com", true, "Bad",
+                BaseNow + TimeSpan.FromHours(1), HasAdminClaim: true);
+            Assert.Equal(AccessDecisionKind.Banned, reloaded.EvaluateAccess(bannedIdp, "10.0.0.6", OidcAuthMode.Oidc).Kind);
+        }
+        finally
+        {
+            if (Directory.Exists(tempDir)) Directory.Delete(tempDir, recursive: true);
+        }
+    }
 }

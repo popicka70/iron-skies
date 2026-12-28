@@ -120,6 +120,36 @@ public sealed partial class MultiplayerMain
             jwksFile = null;
         }
 
+        string? adminClaim = ReadOption("--oidc-admin-claim");
+        adminClaim = string.IsNullOrWhiteSpace(adminClaim) ? null : adminClaim.Trim();
+        List<string> adminRoleValues = ReadOptions("--oidc-admin-role");
+        if (adminClaim is null && adminRoleValues.Count > 0)
+        {
+            GD.PushError("[oidc] --oidc-admin-role requires --oidc-admin-claim <claim-path>.");
+            return false;
+        }
+
+        if (adminClaim is not null)
+        {
+            string[] segments = adminClaim.Split('.');
+            if (adminClaim.Length > 128 || segments.Length == 0 || segments.Length > 6)
+            {
+                GD.PushError($"[oidc] Invalid --oidc-admin-claim '{adminClaim}'.");
+                return false;
+            }
+
+            for (int i = 0; i < segments.Length; i++)
+            {
+                if (string.IsNullOrWhiteSpace(segments[i]))
+                {
+                    GD.PushError($"[oidc] Invalid --oidc-admin-claim '{adminClaim}'.");
+                    return false;
+                }
+            }
+        }
+
+        IReadOnlyList<string>? claimRolesArg = adminRoleValues.Count > 0 ? adminRoleValues.ToArray() : null;
+
         var providers = new OidcProviderConfig[issuers.Count];
         for (int i = 0; i < issuers.Count; i++)
         {
@@ -128,13 +158,16 @@ public sealed partial class MultiplayerMain
             if (string.Equals(issuer, OidcProviderConfig.GoogleIssuer, StringComparison.Ordinal))
             {
                 providers[i] = jwksFile is null
-                    ? OidcProviderConfig.CreateGoogleDefault(clientId)
-                    : new OidcProviderConfig(issuer, clientId, "Google", StaticJwksFilePath: jwksFile);
+                    ? OidcProviderConfig.CreateGoogleDefault(clientId, adminClaim, claimRolesArg)
+                    : new OidcProviderConfig(
+                        issuer, clientId, "Google", StaticJwksFilePath: jwksFile,
+                        AdminRoleClaim: adminClaim, AdminRoleValues: claimRolesArg);
             }
             else
             {
                 providers[i] = new OidcProviderConfig(
-                    issuer, clientId, DeriveOidcProviderDisplayName(issuer), StaticJwksFilePath: jwksFile);
+                    issuer, clientId, DeriveOidcProviderDisplayName(issuer), StaticJwksFilePath: jwksFile,
+                    AdminRoleClaim: adminClaim, AdminRoleValues: claimRolesArg);
             }
         }
 
@@ -142,6 +175,7 @@ public sealed partial class MultiplayerMain
         accessFile = string.IsNullOrWhiteSpace(accessFile) ? null : Path.GetFullPath(accessFile.Trim());
         string? bootstrapOwner = ReadOption("--oidc-owner");
         bootstrapOwner = string.IsNullOrWhiteSpace(bootstrapOwner) ? null : bootstrapOwner.Trim();
+        List<string> staticAdmins = ReadOptions("--oidc-admin");
 
         server.OidcConfig = new OidcServerConfig
         {
@@ -150,6 +184,7 @@ public sealed partial class MultiplayerMain
             Providers = providers,
             AccessFilePath = accessFile,
             BootstrapOwner = bootstrapOwner,
+            StaticAdmins = staticAdmins,
             RequireWhitelist = HasFlag("--require-whitelist"),
         };
         return true;

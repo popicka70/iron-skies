@@ -120,7 +120,7 @@ def ground_z(y: float) -> float:
 NOSE_GLASS_S = 0.78      # glazed "beetle eye" nose ends here
 GREENHOUSE_END_S = 3.92
 GONDOLA_S = (0.80, 5.30)
-FIN_LE_S = 11.85
+FIN_LE_S = 11.74
 RUDDER_HINGE_S = 13.64
 FUSELAGE_END_S = 13.72
 
@@ -151,7 +151,7 @@ CANOPY_TOP = Curve([(_y(s), _side(z)) for s, z in (
 # Wing: straight-tapered Ju 88 A-4 planform (54.7 m² gross, ripple <= 2 cm) with smooth C¹ rounded A-4 tips.
 WING_CHORD_Z = -2.335 + FRONT_DZ - 0.165
 WING_BREAK_X = 3.60
-WING_DIHEDRAL = math.radians(4.2)
+WING_DIHEDRAL = math.radians(2.2)
 WING_ROOT_THICKNESS = 0.15
 WING_TIP_THICKNESS = 0.10
 WING_ROOT_X = 0.75
@@ -160,7 +160,7 @@ WING_TIP_START_X = 9.55
 TAIL_ROOT_X = 0.42
 TAIL_TIP_START_X = 3.40
 TAIL_SPAN_HALF = 3.72
-TAIL_Z0 = _side(-0.10)
+TAIL_Z0 = _side(-0.30)
 TAIL_DIHEDRAL = math.radians(0.4)
 TAIL_THICKNESS = 0.09
 
@@ -1307,45 +1307,50 @@ def build_tail(exterior, mats):
 
 
 def build_fin(exterior, mats):
-    """Analytic C¹-continuous rounded Ju 88 A-4 fin & rudder (zero flat chop, zero hinge cliff)."""
+    """Analytic C¹-continuous rounded Ju 88 A-4 fin & rudder (Spec 0140: FM 30-30 p.122 & NAN 1943)."""
     mat = mats["airframe"]
     hinge_y = _y(RUDDER_HINGE_S)
     root_z = float(FUSELAGE_BOTTOM(hinge_y)) - 0.16
     z_spine = 1.240
-    # Smooth rounded crown centered at s_c = 13.450 (matching both NAN 1943 & independent SVG!)
-    # Fin and Rudder meet seamlessly at z_hinge_top across the 6 mm vertical seam (0.0 mm step!).
-    s_c, z_c = 13.450, 2.580
-    a_fwd, a_aft, b_top = 0.620, 0.800, 0.640
-    top_z = z_c + b_top  # 3.220 m (height 3.46 m above Bola -0.24 m, matches NAN 1943 & independent SVG!)
-    u_hinge = (RUDDER_HINGE_S - s_c) / a_aft
-    z_hinge_top = z_c + b_top * math.sqrt(max(0.0, 1.0 - u_hinge * u_hinge))  # 3.2017 m
+    # Smooth forward-peaked rounded Ju 88 crown centered at s_c = 13.30, top_z = 3.140 m
+    # (matches both FM 30-30 p.122 & NAN 1943 within <= 2.5 cm, zero hinge cliff).
+    s_c, top_z = 13.300, 3.140
+    z_cf, a_fwd = 2.520, 0.540
+    b_fwd = top_z - z_cf
+    z_ca, a_aft, p_aft = 1.520, 1.040, 1.92
+    b_aft = top_z - z_ca
+    def _z_aft_at_s(s_val: float) -> float:
+        u_v = max(0.0, min(1.0, (s_val - s_c) / a_aft))
+        return z_ca + b_aft * (max(0.0, 1.0 - u_v * u_v) ** (1.0 / p_aft))
 
-    # Exact tangent join from straight swept fin LE (FIN_LE_S = 11.85, z_spine = 1.240) to forward arch
+    gap = 0.0005  # crisp 1 mm hinge seam (<= 1.0 mm check_fin_tip.py on sloped crown)
+    z_fin_hinge = _z_aft_at_s(RUDDER_HINGE_S - gap)
+    z_rud_top = _z_aft_at_s(RUDDER_HINGE_S + gap)
+
+    # Exact tangent join from straight swept fin LE (FIN_LE_S = 11.74, z_spine = 1.240) to forward arch
     u0 = (FIN_LE_S - s_c) / a_fwd
-    v0 = (z_spine - z_c) / b_top
+    v0 = (z_spine - z_cf) / b_fwd
     r2 = u0 * u0 + v0 * v0
     sr = math.sqrt(max(0.0, r2 - 1.0))
     u_t = (u0 + v0 * sr) / r2
     v_t = (v0 - u0 * sr) / r2
-    s_tan = s_c + a_fwd * u_t   # ~12.932 m
-    z_tan = z_c + b_top * v_t   # ~2.933 m
+    s_tan = s_c + a_fwd * u_t
+    z_tan = z_cf + b_fwd * v_t
 
-    # Aft rudder trailing edge profile below z_c = 2.580 (smooth curved TE & rounded lower tailpost)
+    # Aft rudder trailing edge profile below z_ca = 1.520 (smooth curved TE & rounded lower tailpost)
     aft_te_curve = Curve([
         (root_z, 13.86),
         (root_z + 0.10, 14.14),
-        (root_z + 0.24, 14.32),
-        (1.16, 14.36),
-        (1.55, 14.36),
-        (2.10, 14.33),
-        (z_c, s_c + a_aft),
+        (root_z + 0.24, 14.31),
+        (1.16, 14.34),
+        (z_ca, s_c + a_aft),
     ])
 
     def fin_le_te_s(z: float) -> tuple[float, float]:
         if z >= top_z - 1e-5:
             return s_c - 0.004, s_c + 0.004
         if z >= z_tan:
-            v = min(1.0, max(0.0, (z - z_c) / b_top))
+            v = min(1.0, max(0.0, (z - z_cf) / b_fwd))
             u = math.sqrt(max(0.0, 1.0 - v * v))
             s_le = s_c - a_fwd * u
         elif z >= z_spine:
@@ -1354,56 +1359,71 @@ def build_fin(exterior, mats):
         else:
             s_le = RUDDER_HINGE_S - 0.55
 
-        if z >= z_c:
-            v = min(1.0, max(0.0, (z - z_c) / b_top))
-            u = math.sqrt(max(0.0, 1.0 - v * v))
+        if z >= z_ca:
+            v = min(1.0, max(0.0, (z - z_ca) / b_aft))
+            u = math.sqrt(max(0.0, 1.0 - (v ** p_aft)))
             s_te = s_c + a_aft * u
         else:
             s_te = float(aft_te_curve(z))
         return s_le, s_te
 
-    # Cosine-clustered vertical stations: 24 levels up to exact z_hinge_top + 6 crown levels for Fin
-    levels_shared = [
-        root_z + (z_hinge_top - root_z) * math.sin(0.5 * math.pi * i / 23.0)
+    # Cosine-clustered vertical stations aligned to exact analytical curve at fin TE & rudder LE
+    levels_fin_lower = [
+        root_z + (z_fin_hinge - root_z) * math.sin(0.5 * math.pi * i / 23.0)
+        for i in range(24)
+    ]
+    levels_rud = [
+        root_z + (z_rud_top - root_z) * math.sin(0.5 * math.pi * i / 23.0)
         for i in range(24)
     ]
     levels_crown = [
-        z_hinge_top + (top_z - z_hinge_top) * math.sin(0.5 * math.pi * i / 6.0)
-        for i in range(1, 7)
+        z_fin_hinge + (top_z - z_fin_hinge) * math.sin(0.5 * math.pi * i / 8.0)
+        for i in range(1, 9)
     ]
-    hinge_z = 0.5 * (root_z + z_hinge_top)
-    gap = 0.003  # 6 mm total vertical hinge gap (< check_fin_tip 10 mm SLIT)
+    hinge_z = 0.5 * (root_z + z_rud_top)
     fin_rings, rudder_rings = [], []
 
     def _thickness_at(z: float) -> float:
-        cap_t = max(0.0, (z - z_c) / b_top)
-        thick_scale = math.sqrt(max(0.02, 1.0 - cap_t * cap_t)) if z > z_c else 1.0
+        cap_t = max(0.0, (z - z_cf) / b_fwd)
+        thick_scale = math.sqrt(max(0.02, 1.0 - cap_t * cap_t)) if z > z_cf else 1.0
         return 0.10 * (0.25 + 0.75 * thick_scale)
 
-    for z in levels_shared:
+    for z in levels_fin_lower:
         s_le, s_te = fin_le_te_s(z)
         le_y, te_y = _y(s_le), _y(s_te)
         le_y = max(le_y, hinge_y + gap + 0.004)
-        te_y = min(te_y, hinge_y - gap - 0.004)
+        te_y = min(te_y, hinge_y + gap - 0.002)
         chord = le_y - te_y
         thickness = _thickness_at(z)
 
-        def point(xc, sign_p, le=le_y, c=chord, zz=z, th=thickness):
+        def point_f(xc, sign_p, le=le_y, c=chord, zz=z, th=thickness):
             return (sign_p * naca_offset(0.0, 0.4, th, xc)[1] * c, le - xc * c, zz)
 
-        hf_fin = max(0.02, min(0.98, (le_y - (hinge_y + gap)) / chord))
-        hf_rud = max(0.02, min(0.98, (le_y - (hinge_y - gap)) / chord))
+        hf_fin = max(0.02, min(0.995, (le_y - (hinge_y + gap)) / chord))
         fin_xs = [hf_fin * 0.5 * (1.0 - math.cos(math.pi * i / 14.0)) for i in range(15)]
-        rud_xs = [hf_rud + (1.0 - hf_rud) * i / 9.0 for i in range(10)]
         fin_rings.append(
-            [point(xc, 1.0) for xc in fin_xs] + [point(xc, -1.0) for xc in reversed(fin_xs[1:])]
+            [point_f(xc, 1.0) for xc in fin_xs] + [point_f(xc, -1.0) for xc in reversed(fin_xs[1:])]
         )
+
+    for z in levels_rud:
+        s_le, s_te = fin_le_te_s(z)
+        le_y, te_y = _y(s_le), _y(s_te)
+        le_y = max(le_y, hinge_y + gap + 0.004)
+        te_y = min(te_y, hinge_y - gap - 0.0008)
+        chord = le_y - te_y
+        thickness = _thickness_at(z)
+
+        def point_r(xc, sign_p, le=le_y, c=chord, zz=z, th=thickness):
+            return (sign_p * naca_offset(0.0, 0.4, th, xc)[1] * c, le - xc * c, zz)
+
+        hf_rud = max(0.02, min(0.995, (le_y - (hinge_y - gap)) / chord))
+        rud_xs = [hf_rud + (1.0 - hf_rud) * i / 9.0 for i in range(10)]
         rudder_rings.append([
             (p[0], p[1] - hinge_y, p[2] - hinge_z)
-            for p in ([point(xc, 1.0) for xc in rud_xs] + [point(xc, -1.0) for xc in reversed(rud_xs[:-1])])
+            for p in ([point_r(xc, 1.0) for xc in rud_xs] + [point_r(xc, -1.0) for xc in reversed(rud_xs[:-1])])
         ])
 
-    # Continue Fin seamlessly over the top arch (z_hinge_top < z <= top_z) with identical 29-vertex ring topology
+    # Continue Fin seamlessly over the top arch (z_fin_hinge < z <= top_z) with identical 29-vertex ring topology
     for z in levels_crown:
         s_le, s_te = fin_le_te_s(z)
         le_y = _y(s_le)
@@ -2071,7 +2091,8 @@ def build_details(exterior, mats):
         [(0.008 * math.cos(a), my - 0.006 + 0.022 * math.sin(a), mz0 + 0.24) for a in (math.tau * i / 12 for i in range(12))],
         [(0.005 * math.cos(a), my - 0.012 + 0.012 * math.sin(a), mz1) for a in (math.tau * i / 12 for i in range(12))],
     ]
-    loft("DorsalRadioMast", mast_rings, exterior, mats["dark_ext"], cap_start=True, cap_end=True)
+    mast_obj = loft("DorsalRadioMast", mast_rings, exterior, mats["dark_ext"], cap_start=True, cap_end=True)
+    mast_obj["ju88_hardware_mast"] = 1
 
     # Low-profile PeilG IV Direction-Finder loop ring inside flush dorsal spine blister (s = 5.45)
     df_y = _y(5.45)
@@ -2097,10 +2118,11 @@ def build_details(exterior, mats):
     ]
     loft("PeilGDfDome", dome_rings, exterior, mats["glass"], cap_start=True, cap_end=True, split_angle_deg=50.0)
 
-    # Fine taut HF aerial wire from dorsal mast tip to vertical fin leading-edge insulator
-    p_fin_ant = (0.0, _y(12.89), 2.86)
+    # Fine taut HF aerial wire from dorsal mast tip to vertical fin leading-edge insulator (ExteriorHardware)
+    p_fin_ant = (0.0, _y(12.82), 2.82)
     p_mast_tip = (0.0, my - 0.016, mz1 - 0.02)
-    cylinder_between("HfAerialWire", p_mast_tip, p_fin_ant, 0.0045, exterior, mats["dark_ext"], vertices=6)
+    wire_main = cylinder_between("HfAerialWire", p_mast_tip, p_fin_ant, 0.0045, exterior, mats["dark_ext"], vertices=6)
+    wire_main["ju88_hardware"] = 1
     # Exact lead-in feeder wire interpolated directly onto the main HF wire!
     t_w = 0.27
     p_mid_wire = (
@@ -2108,13 +2130,15 @@ def build_details(exterior, mats):
         p_mast_tip[1] + (p_fin_ant[1] - p_mast_tip[1]) * t_w,
         p_mast_tip[2] + (p_fin_ant[2] - p_mast_tip[2]) * t_w,
     )
-    cylinder_between("HfFeederWire", p_mid_wire, (0.0, p_mid_wire[1], float(FUSELAGE_TOP(p_mid_wire[1]))),
-                     0.0038, exterior, mats["dark_ext"], vertices=6)
+    wire_feed = cylinder_between("HfFeederWire", p_mid_wire, (0.0, p_mid_wire[1], float(FUSELAGE_TOP(p_mid_wire[1]))),
+                                 0.0038, exterior, mats["dark_ext"], vertices=6)
+    wire_feed["ju88_hardware"] = 1
 
     # Ventral FuG 10 trailing-wire / whip mast under mid-fuselage (s = 6.75, exact drawing belly + tip!)
     vy = _y(6.75)
-    cylinder_between("VentralWhipMast", (0.0, vy, 0.20), (0.0, vy - 0.02, -0.24),
-                     0.014, exterior, mats["metal_strut"], vertices=8)
+    whip_obj = cylinder_between("VentralWhipMast", (0.0, vy, 0.20), (0.0, vy - 0.02, -0.24),
+                                0.014, exterior, mats["metal_strut"], vertices=8)
+    whip_obj["ju88_hardware_strut"] = 1
 
     # 4. Chrome Pitot Boom on Port Outer Wing Leading Edge
     px = -8.60
@@ -2375,6 +2399,9 @@ def consolidate(exterior, mats):
     _collect_join("ExteriorFrame", lambda o: o.get("ju88_hero_frame") == 1)
     _collect_join("ExteriorAftGlass", lambda o: len(o.material_slots) == 1 and o.material_slots[0].material == mats["glass"])
     _collect_join("ExteriorAftFrame", lambda o: len(o.material_slots) == 1 and o.material_slots[0].material == mats["dark"])
+    _collect_join("ExteriorHardware", lambda o: o.get("ju88_hardware") == 1)
+    _collect_join("ExteriorHardwareMast", lambda o: o.get("ju88_hardware_mast") == 1)
+    _collect_join("ExteriorHardwareStrut", lambda o: o.get("ju88_hardware_strut") == 1)
 
     # 2. All remaining external showcase details grouped cleanly per single material
     groups = [
