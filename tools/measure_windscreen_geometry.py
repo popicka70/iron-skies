@@ -107,7 +107,7 @@ EYES: dict[str, tuple[float, float, float]] = {
 # SpitfireCockpitMotionModel.GetHeroPilotEyeDatum.
 NON_ARMORED_EYES: dict[str, tuple[float, float, float]] = {
     "ar234-b2": (0.0, 0.220, -3.500),
-    "a20g": (0.0, 1.120, -1.520),
+    "a20g": (0.0, 1.120, -1.900),
     "ju88-a4": (-0.220, 1.815, -2.080),
     "b25j": (-0.270, 1.135, -2.550),
     "b26b": (-0.270, 0.840, -3.170),

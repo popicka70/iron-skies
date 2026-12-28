@@ -44,3 +44,80 @@ require_extended_heads = true
 [bar_ends]
 gate = true
 bars = ["Inner *"]
+
+# Measured cockpit stations of the Douglas C-47A-15-DK Skytrain in the frame of the model
+# (x right, y forward, z up, metres; spec 0139).
+# Sources (strictly public domain; measure-only, never committed):
+#   TO10  USAF/USAAF T.O. 1C-47-1 Flight Handbook (PD-USGov-Military), Fig. 1-10 (Control Pedestal:
+#         Prop left / Throttle center / Mixture right, left-flank elevator trim wheel, aft-face rudder
+#         trim wheel & 3-axis trim dials, landing gear & wing flap levers).
+#   TO11  Same T.O. 1C-47-1, Fig. 1-11 (Main Instrument Panel: pilot 6-pack #2 Airspeed, #34 Directional
+#         Gyro, #5 Horizon, #35 Altimeter, #33 Turn & Slip, #32 Climb; upper-center Sperry A-3/C-1
+#         Autopilot #10; lower-center dual R-1830-92 #29 RPM, #28 Boost, #27 Oil Press, #26 Fuel Press;
+#         starboard co-pilot #11/#14/#12 Airspeed/Altimeter/Free Air, #25 Oil Temp, #13 Cyl Head,
+#         #15 Carb Air, Suction, #24 Fuel Qty, Flap, warning lamps; center-coaming standby compass).
+#   NM    National Museum of the U.S. Air Force C-47D flight deck photo (nm_c47d_cockpit.jpg, PD-USGov),
+#         confirming side-by-side pilot/co-pilot stations, outboard cranked Douglas ram's-horn yokes,
+#         center pedestal, coaming compass, stepped V-windscreen, overhead eyebrow console, and
+#         starboard sidewall hydraulic/brake pressure gauges.
+[layout]
+item = [
+  { name = "pilot's eye", eye = true, x_mid = [-0.340, 0.035], y_mid = [4.480, 0.050], z_mid = [1.220, 0.030], source = "NM" },
+  # Pilot shock-mounted 6-pack blind-flying panel (TO11 #2, #34, #5, #35, #33, #32; NM)
+  { name = "Airspeed dial", objects = ["Airspeed dial"], x_mid = [-0.448, 0.020], y_mid = [5.085, 0.030], z_mid = [1.004, 0.020], source = "TO11 (#2), NM" },
+  { name = "Direction dial", objects = ["Direction dial"], x_mid = [-0.340, 0.020], y_mid = [5.085, 0.030], z_mid = [1.006, 0.020], source = "TO11 (#34), NM" },
+  { name = "Horizon dial", objects = ["Horizon dial"], x_mid = [-0.232, 0.020], y_mid = [5.085, 0.030], z_mid = [1.006, 0.020], source = "TO11 (#5), NM" },
+  { name = "Altitude dial", objects = ["Altitude dial"], x_mid = [-0.448, 0.020], y_mid = [5.085, 0.030], z_mid = [0.908, 0.020], source = "TO11 (#35), NM" },
+  { name = "TurnBank dial", objects = ["TurnBank dial"], x_mid = [-0.340, 0.020], y_mid = [5.085, 0.030], z_mid = [0.908, 0.020], source = "TO11 (#33), NM" },
+  { name = "SlipBall", objects = ["SlipBall"], x_mid = [-0.340, 0.020], y_mid = [5.075, 0.030], z_mid = [0.894, 0.020], source = "TO11 (#33), NM" },
+  { name = "Climb dial", objects = ["Climb dial"], x_mid = [-0.232, 0.020], y_mid = [5.085, 0.030], z_mid = [0.908, 0.020], source = "TO11 (#32), NM" },
+  { name = "Clock dial", objects = ["Clock dial"], x_mid = [-0.530, 0.025], y_mid = [5.103, 0.030], z_mid = [0.946, 0.025], source = "TO11, NM" },
+  { name = "RMI dial", objects = ["RMI dial"], x_mid = [-0.525, 0.025], y_mid = [5.103, 0.030], z_mid = [0.875, 0.025], source = "TO11, NM" },
+  { name = "gear indicator lamps", objects = ["GearDownLeft", "GearUp", "GearDownRight"], x_mid = [-0.485, 0.030], y_mid = [5.086, 0.030], z_mid = [0.798, 0.025], source = "TO11, NM" },
+  # Upper-center Sperry A-3 / C-1 Autopilot unit (TO11 #10, NM)
+  { name = "Autopilot gyro housing", objects = ["Autopilot gyro housing"], x_mid = [0.005, 0.030], x_size = [0.255, 0.035], y_mid = [5.102, 0.030], z_mid = [0.992, 0.025], source = "TO11 (#10), NM" },
+  { name = "AutopilotDir dial", objects = ["AutopilotDir dial"], x_mid = [-0.056, 0.020], y_mid = [5.090, 0.030], z_mid = [1.000, 0.020], source = "TO11 (#10), NM" },
+  { name = "AutopilotAtt dial", objects = ["AutopilotAtt dial"], x_mid = [0.038, 0.020], y_mid = [5.090, 0.030], z_mid = [1.000, 0.020], source = "TO11 (#10), NM" },
+  { name = "AutopilotVac dial", objects = ["AutopilotVac dial"], x_mid = [0.104, 0.020], y_mid = [5.090, 0.030], z_mid = [1.022, 0.020], source = "TO11 (#10), NM" },
+  # Lower-center dual coaxial R-1830-92 engine bank (TO11 #29, #28, #27, #26)
+  { name = "Rpm dial", objects = ["Rpm dial"], x_mid = [-0.088, 0.020], y_mid = [5.104, 0.030], z_mid = [0.862, 0.020], source = "TO11 (#29), NM" },
+  { name = "Boost dial", objects = ["Boost dial"], x_mid = [-0.022, 0.020], y_mid = [5.104, 0.030], z_mid = [0.862, 0.020], source = "TO11 (#28), NM" },
+  { name = "OilPress dial", objects = ["OilPress dial"], x_mid = [0.044, 0.020], y_mid = [5.104, 0.030], z_mid = [0.862, 0.020], source = "TO11 (#27), NM" },
+  { name = "FuelPress dial", objects = ["FuelPress dial"], x_mid = [0.108, 0.020], y_mid = [5.104, 0.030], z_mid = [0.862, 0.020], source = "TO11 (#26), NM" },
+  # Starboard co-pilot & engine temperature/fuel bank (TO11 #11-#15, #24, #25)
+  { name = "CopilotAirspeed dial", objects = ["CopilotAirspeed dial"], x_mid = [0.235, 0.025], y_mid = [5.104, 0.030], z_mid = [1.002, 0.025], source = "TO11 (#11), NM" },
+  { name = "CopilotAltimeter dial", objects = ["CopilotAltimeter dial"], x_mid = [0.345, 0.025], y_mid = [5.104, 0.030], z_mid = [1.002, 0.025], source = "TO11 (#14), NM" },
+  { name = "FreeAir dial", objects = ["FreeAir dial"], x_mid = [0.450, 0.025], y_mid = [5.104, 0.030], z_mid = [1.002, 0.025], source = "TO11 (#12)" },
+  { name = "OilTemp dial", objects = ["OilTemp dial"], x_mid = [0.235, 0.020], y_mid = [5.104, 0.030], z_mid = [0.916, 0.020], source = "TO11 (#25), NM" },
+  { name = "Coolant dial", objects = ["Coolant dial"], x_mid = [0.320, 0.020], y_mid = [5.104, 0.030], z_mid = [0.916, 0.020], source = "TO11 (#13), NM" },
+  { name = "CarbAir dial", objects = ["CarbAir dial"], x_mid = [0.405, 0.025], y_mid = [5.104, 0.030], z_mid = [0.916, 0.025], source = "TO11 (#15)" },
+  { name = "Suction dial", objects = ["Suction dial"], x_mid = [0.485, 0.025], y_mid = [5.104, 0.030], z_mid = [0.916, 0.025], source = "TO11" },
+  { name = "Fuel dial", objects = ["Fuel dial"], x_mid = [0.220, 0.025], y_mid = [5.104, 0.030], z_mid = [0.835, 0.025], source = "TO11 (#24)" },
+  { name = "Flap dial", objects = ["Flap dial"], x_mid = [0.305, 0.025], y_mid = [5.104, 0.030], z_mid = [0.835, 0.025], source = "TO11" },
+  # Main instrument boards, coaming standby compass, overhead console & V-windscreen
+  { name = "pilot instrument board", objects = ["Pilot instrument board face"], x_min = [-0.655, 0.035], y_mid = [5.108, 0.030], z_max = [1.072, 0.025], z_min = [0.768, 0.025], source = "TO11, NM" },
+  { name = "co-pilot instrument board", objects = ["Co-pilot instrument board face"], x_max = [0.655, 0.035], y_mid = [5.108, 0.030], z_max = [1.072, 0.025], z_min = [0.768, 0.025], source = "TO11, NM" },
+  { name = "blind-flying sub-panel", objects = ["Blind-flying sub-panel face"], x_mid = [-0.338, 0.025], x_size = [0.408, 0.030], y_mid = [5.090, 0.030], z_max = [1.060, 0.025], source = "TO11, NM" },
+  { name = "standby magnetic compass", objects = ["Magnetic compass housing"], x_mid = [0.000, 0.020], y_mid = [5.190, 0.035], z_mid = [1.142, 0.025], source = "TO11, NM" },
+  { name = "overhead eyebrow console", objects = ["Overhead eyebrow console housing"], x_mid = [0.000, 0.030], x_size = [0.560, 0.045], y_mid = [4.880, 0.045], z_mid = [1.428, 0.030], source = "NM" },
+  { name = "stepped V-windscreen", objects = ["ArmourPane"], x_size = [1.212, 0.045], y_min = [5.031, 0.045], y_max = [5.560, 0.045], z_min = [1.003, 0.030], z_max = [1.451, 0.030], source = "NM" },
+  # Center Douglas control pedestal & engine/trim/gear/flap controls (TO10, NM)
+  { name = "control pedestal", objects = ["Douglas pedestal head housing"], x_mid = [0.000, 0.025], x_size = [0.204, 0.035], y_mid = [4.940, 0.045], z_mid = [0.800, 0.035], source = "TO10, NM" },
+  { name = "PropLever", objects = ["Prop lever *"], x_mid = [-0.053, 0.025], y_mid = [4.972, 0.040], z_mid = [0.921, 0.040], source = "TO10" },
+  { name = "ThrottleLever", objects = ["Throttle lever *"], x_mid = [-0.002, 0.025], y_mid = [4.992, 0.040], z_mid = [0.932, 0.040], source = "TO10" },
+  { name = "MixtureLever", objects = ["Mixture lever *"], x_mid = [0.047, 0.025], y_mid = [4.950, 0.040], z_mid = [0.911, 0.040], source = "TO10" },
+  { name = "ElevatorTrimWheel", objects = ["Elevator trim wheel*"], x_mid = [-0.114, 0.025], y_mid = [4.845, 0.045], z_mid = [0.770, 0.040], source = "TO10" },
+  { name = "RudderTrimWheel", objects = ["Rudder trim wheel*"], x_mid = [0.000, 0.025], y_mid = [4.776, 0.040], z_mid = [0.655, 0.040], source = "TO10" },
+  { name = "trim indicator dials", objects = ["PitchTrim dial", "RollTrim dial", "YawTrim dial"], x_mid = [0.000, 0.025], y_mid = [4.772, 0.040], z_mid = [0.718, 0.030], source = "TO10" },
+  { name = "GearLever", objects = ["Landing gear lever"], x_mid = [-0.118, 0.030], y_mid = [4.975, 0.045], z_mid = [0.760, 0.040], source = "TO10" },
+  { name = "FlapLever", objects = ["Wing flap lever"], x_mid = [0.118, 0.030], y_mid = [4.930, 0.045], z_mid = [0.758, 0.040], source = "TO10" },
+  # Dual cranked Douglas ram's-horn yokes, rudder pedals, seats, floor & sidewall consoles (NM)
+  { name = "pilot ram's-horn yoke", objects = ["Pilot rams-horn yoke rim"], x_mid = [-0.340, 0.030], x_size = [0.329, 0.040], y_mid = [4.876, 0.050], z_mid = [0.845, 0.040], source = "NM" },
+  { name = "co-pilot ram's-horn yoke", objects = ["Copilot rams-horn yoke rim"], x_mid = [0.340, 0.030], x_size = [0.329, 0.040], y_mid = [4.876, 0.050], z_mid = [0.845, 0.040], source = "NM" },
+  { name = "pilot rudder pedals", objects = ["Pilot cast rudder pedal *"], x_mid = [-0.340, 0.035], x_size = [0.332, 0.050], y_mid = [5.242, 0.055], z_mid = [0.644, 0.045], source = "NM" },
+  { name = "pilot seat pan", objects = ["Pilot seat pan"], x_mid = [-0.340, 0.035], y_mid = [4.410, 0.055], z_mid = [0.616, 0.040], source = "NM" },
+  { name = "co-pilot seat pan", objects = ["Copilot seat pan"], x_mid = [0.340, 0.035], y_mid = [4.410, 0.055], z_mid = [0.616, 0.040], source = "NM" },
+  { name = "flight deck floor", objects = ["Olive slate flight deck floor"], z_min = [0.471, 0.035], source = "NM" },
+  { name = "port fuel selector bracket", objects = ["Port fuel selector bracket"], x_mid = [-0.877, 0.055], y_mid = [4.890, 0.060], z_mid = [0.725, 0.045], source = "TO10" },
+  { name = "starboard hydraulic & brake gauges", objects = ["StbdHydPress dial", "StbdBrakePress dial"], x_mid = [0.821, 0.055], y_mid = [4.845, 0.060], z_mid = [0.775, 0.045], source = "NM" },
+]
