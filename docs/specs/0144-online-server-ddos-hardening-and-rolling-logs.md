@@ -1,6 +1,6 @@
 # 0144 — Dedicated Server DDoS Hardening, Rate Limiting, Auto-Bans & Bounded Rolling Logs
 
-**Status:** active
+**Status:** done
 **Updated:** 2026-12-28
 **Area:** multiplayer, net, security, server, deploy, docs
 
@@ -27,11 +27,11 @@ Protect internet-exposed Iron Skies dedicated servers against connection floods,
 ## Plan
 
 1. [x] Create branch `feature/server-ddos-hardening-and-rolling-logs` and author Spec 0144.
-2. [ ] Implement engine-free `ServerIngressGuard` (per-IP connect rate, pending/active caps, global pending cap, pre-parse size caps, per-state packet/byte & command rate limits, auth-failure tracking, progressive timed auto-bans `15m -> 1h -> 24h`, trusted IPs/CIDRs, bounded memory, optional atomic JSON persistence) and `ServerRollingLogger` (async bounded JSONL rolling streams with size/count/age pruning and per-IP burst deduplication).
-3. [ ] Wire `NetworkServer.Security.cs`, `NetworkServer.cs`, `NetworkServer.Oidc.cs` (bounded `SemaphoreSlim` JWT validation + `Unban` clearing auto-bans), `NetworkServer.OnlineOps.cs`, `NetworkServer.OnlineLogbook.cs`, `NetworkServer.Peers.cs` (`--admin-console` `security`/`autobans`/`unban-auto`), and CLI options (`--log-dir`, `--log-max-mb`, `--log-max-files`, `--log-max-days`, `--trusted-ip`, `--rate-limit-loopback`, `--security-disabled`).
-4. [ ] Harden `deploy/server/` (`setup.sh`, `compose.yaml`, `entrypoint.sh`, `env.example`, and new `status.sh`): `nftables` UDP pre-filter, `fail2ban` (`iron-skies` + `sshd` jails via `ufw`), `ufw limit` SSH, `sysctl` network hardening, `journald` cap, and 7-day rolling `/data` state backup.
-5. [ ] Add comprehensive C# unit tests (`ServerSecurityAndRollingLogTests.cs`), Python deploy/script tests (`tests/python/test_server_deploy.py`), and headless Godot E2E security suite (`tools/net_security_test.sh`).
-6. [ ] Update docs (`docs/wiki/multiplayer-and-globe.md`, `docs/dedicated-server.md`, `docs/multiplayer.md`), pass full `tools/run_gates.sh`, open & merge PR, and rebuild owner checkout.
+2. [x] Implement engine-free `ServerIngressGuard` (per-IP connect rate, pending/active caps, global pending cap, pre-parse size caps, per-state packet/byte & command rate limits, auth-failure tracking, progressive timed auto-bans `15m -> 1h -> 24h`, trusted IPs/CIDRs, bounded memory, optional atomic JSON persistence) and `ServerRollingLogger` (async bounded JSONL rolling streams with size/count/age pruning and per-IP burst deduplication).
+3. [x] Wire `NetworkServer.Security.cs`, `NetworkServer.cs`, `NetworkServer.Oidc.cs` (bounded `SemaphoreSlim` JWT validation + `Unban` clearing auto-bans), `NetworkServer.OnlineOps.cs`, `NetworkServer.OnlineLogbook.cs`, `NetworkServer.Peers.cs` (`--admin-console` `security`/`autobans`/`unban-auto`), and CLI options (`--log-dir`, `--log-max-mb`, `--log-max-files`, `--log-max-days`, `--trusted-ip`, `--rate-limit-loopback`, `--security-disabled`).
+4. [x] Harden `deploy/server/` (`setup.sh`, `compose.yaml`, `entrypoint.sh`, `env.example`, and new `status.sh`): `nftables` UDP pre-filter, `fail2ban` (`iron-skies` + `sshd` jails via `ufw`), `ufw limit` SSH, `sysctl` network hardening, `journald` cap, and 7-day rolling `/data` state backup.
+5. [x] Add comprehensive C# unit tests (`ServerSecurityAndRollingLogTests.cs`), Python deploy/script tests (`tests/python/test_server_deploy.py`), and headless Godot E2E security suite (`tools/net_security_test.sh`).
+6. [x] Update docs (`docs/wiki/multiplayer-and-globe.md`, `docs/dedicated-server.md`, `docs/multiplayer.md`), pass full `tools/run_gates.sh`, open & merge PR, and rebuild owner checkout.
 
 ## Acceptance and verification
 
@@ -47,8 +47,9 @@ Protect internet-exposed Iron Skies dedicated servers against connection floods,
 
 ## Remaining work
 
-- Steps 2–6 in progress.
+- None (all acceptance criteria met).
 
 ## Changelog
 
 - 2026-12-28 — Spec 0144 created on `feature/server-ddos-hardening-and-rolling-logs`.
+- 2026-12-28 — Implemented 3-layer DDoS hardening (`ServerIngressGuard`, `ServerRollingLogger`, `NetworkServer.Security.cs`, OIDC concurrency cap, Server Admin auto-ban visibility/unban, `deploy/server/` `nftables`/`fail2ban`/`sysctl`/`journald`/backups/`status.sh`) and verified with `ServerSecurityAndRollingLogTests` (`6/6`), `test_server_deploy.py` (`29/29`), `net_security_test.sh`, `net_admin_test.sh`, and `net_oidc_test.sh`.
