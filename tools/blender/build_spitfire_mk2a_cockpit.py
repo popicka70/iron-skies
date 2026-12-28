@@ -919,6 +919,58 @@ def build(atlas: str, output: Path, exterior: Path):
     aft_ys = [-.262 + (-.805 + .262) * i / 22 for i in range(23)]
     aft_rings = [deck_ring(y, deck_z_low(y), .600, sample_y=min(y, -.550)) for y in aft_ys]
     skin_thickness(section_loft("Rear decking skin", aft_rings, paint, closed=False), .0035)
+    # Forward shoulder cheeks of the aft decking bridging y = -0.266 -> -0.156 strictly below
+    # the slanted rear edge of HoodPane/Hood slim alloy bow (z <= 0.600) down to Rolled side skin
+    # (z = 0.470), closing the rear-sill shoulder behind the pilot without obstructing rear glass.
+    for side in (-1, 1):
+        cheek_ys = [-.266 + (-.156 - (-.266)) * i / 8 for i in range(9)]
+        cheek_rows = []
+        for cy in cheek_ys:
+            ring_c = deck_ring(cy, .470, .600, inset=.0055, sample_y=-.550)
+            # Take starboard (first half) or port (second half) points up to the shoulder line z <= 0.608
+            half_pts = ring_c[:len(ring_c) // 2 + 1] if side > 0 else list(reversed(ring_c[len(ring_c) // 2:]))
+            t_f = (cy - (-.266)) / (-.156 - (-.266))
+            z_cap = .690 * (1.0 - t_f) + .598 * t_f
+            # Resample 9 points uniformly in z from 0.470 to z_cap along the fuselage shoulder
+            row_c = []
+            for j in range(9):
+                zt = .470 + (z_cap - .470) * j / 8.0
+                # Interpolate x(z) on half_pts
+                px_val = half_pts[0][0]
+                for a, b in zip(half_pts, half_pts[1:]):
+                    if (a[2] <= zt <= b[2]) or (b[2] <= zt <= a[2]):
+                        dz = b[2] - a[2]
+                        u = (zt - a[2]) / dz if abs(dz) > 1e-6 else 0.0
+                        px_val = a[0] + (b[0] - a[0]) * u
+                        break
+                else:
+                    if zt > half_pts[-1][2]:
+                        px_val = half_pts[-1][0]
+                row_c.append((px_val, cy, zt))
+            cheek_rows.append(row_c)
+        n_c = len(cheek_rows[0])
+        m_c = len(cheek_rows)
+        c_faces = [
+            (i * n_c + j, i * n_c + j + 1, (i + 1) * n_c + j + 1, (i + 1) * n_c + j)
+            for i in range(m_c - 1) for j in range(n_c - 1)
+        ]
+        skin_thickness(
+            mesh("Rear decking shoulder fairing", [p for r in cheek_rows for p in r],
+                 c_faces if side > 0 else [f[::-1] for f in c_faces], paint, smooth=True),
+            .004,
+        )
+        # Close the small forward step at y = -0.156.. -0.168 inward to Seat armour width so no grazing
+        # ray slips between the shoulder fairing and the cockpit side sill.
+        step_outer = cheek_rows[-1]
+        step_inner = [(side * max(.145, abs(p[0]) - .095), p[1] - .014, p[2]) for p in step_outer]
+        s_faces = [
+            (j, j + 1, n_c + j + 1, n_c + j) for j in range(n_c - 1)
+        ]
+        skin_thickness(
+            mesh("Rear decking shoulder lip", [*step_outer, *step_inner],
+                 s_faces if side > 0 else [f[::-1] for f in s_faces], paint, smooth=True),
+            .004,
+        )
     deck_centre = .600
     decking_frame_prof = [(-.009, 0.0), (.009, 0.0), (.009, .003), (.0025, .003),
                           (.0025, .016), (-.0025, .016), (-.0025, .003), (-.009, .003)]

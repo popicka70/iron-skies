@@ -2,7 +2,7 @@ aircraft = "la5fn"
 
 [exterior]
 canopy_objects = ["Canopy", "CanopyHoodGlass", "RearCanopyGlass"]
-hull_objects = ["FuselageFront", "FuselageCenter", "FuselageRear", "Canopy", "CanopyHoodGlass", "RearCanopyGlass", "WindscreenFrame", "CanopyHoodFrame", "RearCanopyFrame"]
+hull_objects = ["FuselageFront", "FuselageCenter", "FuselageRear", "ExteriorStatic", "ExteriorGearBay_wheel_well", "Canopy", "CanopyHoodGlass", "RearCanopyGlass", "WindscreenFrame", "CanopyHoodFrame", "RearCanopyFrame"]
 
 [glazing]
 objects = ["HoodPane", "QuarterPanes", "ArmourPane"]
@@ -36,6 +36,7 @@ require_control_column = true
 
 [see_through]
 deck_objects = ["Anti-glare instrument coaming"]
+require_extended_heads = true
 
 [bar_ends]
 gate = true

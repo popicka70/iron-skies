@@ -1055,9 +1055,9 @@ def build_tub_and_interior(c: La5fnShowcaseCockpit, ext: dict) -> None:
 
     c.skin("Lavochkin plywood cockpit wall", [tub_ring(y) for y in ys], "plywood", thickness=0.005, smooth=True)
 
-    # Forward engine firewall bulkhead (y=-0.395) & aft fuselage bulkhead (y=-1.615)
+    # Forward engine firewall bulkhead (y=-0.398) & aft fuselage bulkhead (y=-1.615)
     fwd_ring = tub_ring(-0.398)
-    c.plate("Forward engine firewall", [(p[0] * 0.96, p[2]) for p in fwd_ring], -0.405, .016, "paint", .002)
+    c.plate("Forward engine firewall", [(p[0] * 0.996, p[2]) for p in fwd_ring], -0.402, .016, "paint", .002)
     aft_ring = tub_ring(-1.612)
     c.plate("Aft cockpit bulkhead", [(p[0] * 0.96, p[2]) for p in aft_ring], -1.618, .016, "paint", .002)
 
@@ -1095,17 +1095,19 @@ def build_tub_and_interior(c: La5fnShowcaseCockpit, ext: dict) -> None:
 
     # Glare shield / coaming deck from main panel (Y=-0.625) forward to the windscreen foot
     coam_rings = []
-    for k in range(9):
-        yk = -0.630 + (CANOPY_FOOT_Y - 0.045 - (-0.630)) * k / 8.0
+    y_coam_end = ARMOUR_Y_BOT - 0.008
+    for k in range(11):
+        t_c = k / 10.0
+        yk = -0.630 + (y_coam_end - (-0.630)) * t_c
         wk, sk, _ = _interp_canopy(yk)
-        z_mid = 0.666 - 0.006 * k / 8.0
-        w_in = max(0.11, wk - 0.012)
+        z_mid = 0.668 - 0.012 * t_c
+        w_in = max(0.11, wk - 0.006)
         coam_rings.append([
-            (-w_in, yk, sk - 0.006),
-            (-w_in * 0.62, yk, z_mid - 0.018),
+            (-w_in, yk, sk - 0.002),
+            (-w_in * 0.68, yk, max(sk, z_mid - 0.008)),
             (0.0, yk, z_mid),
-            (w_in * 0.62, yk, z_mid - 0.018),
-            (w_in, yk, sk - 0.006),
+            (w_in * 0.68, yk, max(sk, z_mid - 0.008)),
+            (w_in, yk, sk - 0.002),
         ])
     c.skin("Anti-glare instrument coaming", coam_rings, "frame", thickness=0.007, smooth=True)
 

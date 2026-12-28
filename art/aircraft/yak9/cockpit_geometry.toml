@@ -2,7 +2,7 @@ aircraft = "yak9"
 
 [exterior]
 canopy_objects = ["Canopy", "CanopyHoodGlass", "RearCanopyGlass"]
-hull_objects = ["FuselageFront", "FuselageCenter", "FuselageRear", "ExteriorStatic", "Canopy", "CanopyHoodGlass", "RearCanopyGlass", "WindscreenFrame", "CanopyHoodFrame", "RearCanopyFrame"]
+hull_objects = ["FuselageFront", "FuselageCenter", "FuselageRear", "ExteriorStatic", "ExteriorGearBay_wheel_well", "Canopy", "CanopyHoodGlass", "RearCanopyGlass", "WindscreenFrame", "CanopyHoodFrame", "RearCanopyFrame"]
 
 [glazing]
 objects = ["HoodPane", "QuarterPanes", "ArmourPane"]
@@ -21,6 +21,9 @@ whitelist = { "ReflectorPane*" = "reflector glass is carried by the PBP-1A refle
 [skin]
 intrusion_objects = ["ExteriorStatic"]
 intrusion_box = { min_m = [-0.32, -1.25, -0.02], max_m = [0.32, 0.22, 0.86] }
+# Forward engine firewall (y=0.222..0.238, 104 mm inside FuselageCenter) is visible from forward-below
+# through the nose/radiator opening behind ExteriorHardware; keep box strictly hull-verified.
+inside_boxes = [{ min_m = [-0.21, 0.22, 0.15], max_m = [0.21, 0.24, 0.50] }]
 penetration_exceptions = { "CabinShadow*" = "non-visible shadow proxy" }
 
 [pilot]
@@ -36,6 +39,7 @@ require_control_column = true
 
 [see_through]
 deck_objects = ["Forward anti-glare cowl deck"]
+require_extended_heads = true
 
 [bar_ends]
 gate = true
