@@ -1024,7 +1024,7 @@ public sealed partial class NetworkServer
         if (_onlineDirector is null || killerHumanPeerId == 0) return;
         int killerCol = _onlineDirector.Planeset.GetPeerCoalitionIndex(killerHumanPeerId);
         bool sameSide = killerCol >= 0 && killerCol == victim.CoalitionIndex;
-        _onlineDirector.RecordAirKill(killerHumanPeerId, sameSide ? killerHumanPeerId : -(long)victim.Id);
+        _onlineDirector.RecordAiAirKill(killerHumanPeerId, victim.CoalitionIndex, -(long)victim.Id);
         if (!sameSide && _onlineTaskGenerator is not null)
         {
             GetAiGeodetic(victim, out double lat, out double lon);
