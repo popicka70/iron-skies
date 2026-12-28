@@ -1,7 +1,7 @@
 # Spitfire Mk IIa: one cantilever leg per side, outward and slightly aft; wheel on the outboard side; tail wheel fixed.
 # Places from photos of the same leg on MK732 (side view) and PL983 (straight from below).
-base = "268f0ee0dd4d1d674c1b2131e9ee9af9f78529485751aba4939379d07dfa9c83"
-base_size = 33981127
+base = "508ccda818f0bcfbc03994fe7931e5d4d98698b096edbbb1194e604a9eb5d830"
+base_size = 33979987
 
 [materials]
 wheel_well = [0.45, 0.50, 0.40]

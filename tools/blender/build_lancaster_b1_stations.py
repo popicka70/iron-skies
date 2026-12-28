@@ -55,7 +55,7 @@ OUT_GLB = REPO_ROOT / "game/assets/aircraft/lancaster-b1/model/lancaster-b1_stat
 # Authoritative body-frame coordinates (gunners.json & bombing.json)
 NOSE_PIVOT_BODY = (6.37, 0.0, -0.38)
 MID_UPPER_PIVOT_BODY = (-6.57, 0.0, -1.62)
-TAIL_PIVOT_BODY = (-13.33, 0.0, 0.18)
+TAIL_PIVOT_BODY = (-13.33, 0.0, -0.46)
 BOMB_EYE_BODY = (6.62, 0.0, 0.46)
 BOMB_LOOK_BODY = (0.74, 0.0, 0.67)
 BOMB_OPTICAL_BODY = (7.03, 0.0, 0.68)

@@ -506,9 +506,10 @@ def build(atlas: str, output: Path, exterior: Path):
     rod("Demister hose clamp", (.242, .552, .536), (.256, .551, .528), .0125, alloy, 16)
 
     # Iconic Spitfire arched-crest shock-mounted blind-flying six-pack sub-panel (#6)
+    # Standard RAF 12.25 x 8.5 in (312 x 216 mm) trapezoidal plate calibrated from FOF (2.048 px/mm).
     bf_outline = [
-        (-.190, .244), (.190, .244), (.192, .490), (.135, .506), (.065, .517),
-        (0.0, .520), (-.065, .517), (-.135, .506), (-.192, .490),
+        (-.148, .260), (.148, .260), (.156, .456), (.115, .467), (.056, .474),
+        (0.0, .476), (-.056, .474), (-.115, .467), (-.156, .456),
     ]
     # Dark recessed mounting sub-lip behind the blind-flying plate for crisp shadow depth
     plate("Blind flying shadow lip", [(x * 0.97, z) for x, z in bf_outline], .574, .012, rubber)
@@ -525,34 +526,34 @@ def build(atlas: str, output: Path, exterior: Path):
                         [(i, i + 1, n_g + i + 1, n_g + i) for i in range(n_g - 1)],
                         panel, True), .006)
 
-    # Four shock-mounting rubber bushes & bright retaining screws on the blind-flying plate
-    for x, z in ((-.174, .260), (.174, .260), (-.174, .484), (.174, .484), (0.0, .507)):
-        disk("Isolation mount", x, .556, z, .0095, .009, rubber, 16)
-        screw(x, .551, z, .0045)
+    # Five shock-mounting rubber bushes & bright retaining screws on the blind-flying plate
+    for x, z in ((-.136, .274), (.136, .274), (-.142, .446), (.142, .446), (0.0, .464)):
+        disk("Isolation mount", x, .556, z, .0085, .009, rubber, 16)
+        screw(x, .551, z, .0042)
 
-    # AP 1565J instrument layout (all 14 live bindings preserved + authentic Bakelite rims)
+    # AP 1565J instrument layout calibrated to FOF straight-on panel (2.048 px/mm, RAF 311 x 216 mm 6-pack)
     bakelite_brown_gauges = {"Boost", "OilTemp", "Coolant"}
     gauges = (
-        ("Airspeed", -.123, .436, .048), ("Horizon", 0.0, .438, .049), ("Climb", .123, .436, .048),
-        ("Altitude", -.123, .312, .046), ("Direction", 0.0, .312, .040), ("Turn", .123, .312, .046),
-        ("Rpm", .252, .474, .044), ("Boost", .302, .398, .031),
-        ("Coolant", .318, .322, .0255), ("OilTemp", .262, .324, .0255),
-        ("Fuel", .252, .242, .030), ("Brakes", -.308, .228, .029),
-        ("Oxygen", -.280, .422, .032), ("ElevTrimGauge", -.252, .268, .025),
+        ("Airspeed", -.101, .408, .038), ("Horizon", 0.0, .408, .039), ("Climb", .101, .408, .038),
+        ("Altitude", -.101, .321, .038), ("Direction", 0.0, .321, .036), ("Turn", .101, .321, .038),
+        ("Rpm", .220, .447, .040), ("Boost", .272, .377, .027),
+        ("Coolant", .293, .309, .025), ("OilTemp", .232, .309, .025),
+        ("Fuel", .188, .258, .024), ("Brakes", -.230, .267, .025),
+        ("Oxygen", -.192, .452, .022), ("ElevTrimGauge", -.180, .303, .022),
     )
     glazing = []
     for name, x, z, r in gauges:
-        y = .553 if abs(x) < .196 else .576
+        y = .553 if abs(x) < .160 else .576
         is_small_bakelite = name in bakelite_brown_gauges
         bmat = bakelite_brown if is_small_bakelite else black
-        rim("Bezel", x, y, z, r, bezel_mat=bmat, slim=is_small_bakelite)
+        rim(f"{name} bezel", x, y, z, r, bezel_mat=bmat, slim=is_small_bakelite)
         dial_y = y - (.0022 if is_small_bakelite else .0035)
         glass_y = y - (.0068 if is_small_bakelite else .010)
         needle_y = y - (.0042 if is_small_bakelite else .0065)
         boss_y = y - (.0058 if is_small_bakelite else .0085)
         dial_r = (.93 if is_small_bakelite else .91) * r
         glass_r = (.910 if is_small_bakelite else .870) * r
-        face("Dial", x, dial_y, z, dial_r, SLOTS[name])
+        face(f"{name} dial", x, dial_y, z, dial_r, SLOTS[name])
         circle = circular(glass_r, glass_y, 40)
         glazing.append(mesh("Gauge cover", [(x + vx, yy, z + vz) for vx, yy, vz in circle],
                             [tuple(range(len(circle)))], gauge_glass))
@@ -601,91 +602,91 @@ def build(atlas: str, output: Path, exterior: Path):
         return atlas_card(name, key, [(x - hw, y, z - hh), (x + hw, y, z - hh),
                                       (x + hw, y, z + hh), (x - hw, y, z + hh)])
 
-    # AP 1565J #20: Iconic vertical edgewise Oil Pressure strip gauge right next to six-pack
-    block("Oil pressure strip housing", (.214, .576, .322), (.027, .016, .060), alloy, .002)
-    block("Oil pressure strip frame", (.214, .572, .322), (.023, .010, .054), black, .0015)
-    rect_face("Oil pressure strip face", .214, .566, .322, .021, .051, "OilPressure")
-    glazing.append(mesh("Gauge cover", [(.204, .564, .297), (.224, .564, .297),
-                                        (.224, .564, .347), (.204, .564, .347)], [(0, 1, 2, 3)], gauge_glass))
+    # AP 1565J #20: Iconic vertical edgewise Oil Pressure strip gauge right next to six-pack (FOF x=+0.181, z=0.309)
+    block("Oil pressure strip housing", (.181, .576, .309), (.024, .016, .054), alloy, .002)
+    block("Oil pressure strip frame", (.181, .572, .309), (.020, .010, .048), black, .0015)
+    rect_face("Oil pressure strip face", .181, .566, .309, .018, .045, "OilPressure")
+    glazing.append(mesh("Gauge cover", [(.172, .564, .286), (.190, .564, .286),
+                                        (.190, .564, .332), (.172, .564, .332)], [(0, 1, 2, 3)], gauge_glass))
 
-    # AP 1565J #2: Iconic vertical Undercarriage Indicator box (UP red / DOWN green / CHASSIS)
-    block("Undercarriage indicator housing", (-.268, .574, .342), (.046, .020, .068), black, .0025)
-    rect_face("Undercarriage indicator face", -.268, .563, .342, .040, .062, "ChassisIndicator")
+    # AP 1565J #2: Iconic vertical Undercarriage Indicator box (UP red / DOWN green / CHASSIS, FOF x=-0.188, z=0.360)
+    block("Undercarriage indicator housing", (-.188, .574, .360), (.040, .020, .058), black, .0025)
+    rect_face("Undercarriage indicator face", -.188, .563, .360, .034, .052, "ChassisIndicator")
     # Separate live illuminated UP (red) and DOWN (green) semi-transparent windows per AP 1565J §14(a)
     for lamp_name, (u0, u1, v0, v1) in CHASSIS_LAMP_WINDOWS.items():
-        x0 = -.268 + (u0 - 0.5) * .040
-        x1 = -.268 + (u1 - 0.5) * .040
-        z0 = .342 + (v0 - 0.5) * .062
-        z1 = .342 + (v1 - 0.5) * .062
+        x0 = -.188 + (u0 - 0.5) * .034
+        x1 = -.188 + (u1 - 0.5) * .034
+        z0 = .360 + (v0 - 0.5) * .052
+        z1 = .360 + (v1 - 0.5) * .052
         lamp_obj = atlas_card(lamp_name, "ChassisIndicator", [(x0, .5618, z0), (x1, .5618, z0),
                                                               (x1, .5618, z1), (x0, .5618, z1)],
                               ((u0, v0), (u1, v0), (u1, v1), (u0, v1)))
         live.append(lamp_obj)
     # Raised sliding night-shutter bar across middle + 6-lobed dimmer/shutter knob above
-    block("Undercarriage shutter bar", (-.268, .560, .344), (.040, .005, .006), steel, .001)
-    disk("Undercarriage dimmer base", -.268, .572, .386, .012, .012, black, 16)
+    block("Undercarriage shutter bar", (-.188, .560, .362), (.034, .005, .005), steel, .001)
+    disk("Undercarriage dimmer base", -.188, .572, .400, .011, .012, black, 16)
     for k in range(6):
         a = k * math.tau / 6
-        disk("Undercarriage dimmer lobe", -.268 + .011 * math.cos(a), .564, .386 + .011 * math.sin(a), .0045, .009, black, 10)
-    disk("Undercarriage dimmer nut", -.268, .559, .386, .004, .004, alloy, 10)
+        disk("Undercarriage dimmer lobe", -.188 + .010 * math.cos(a), .564, .400 + .010 * math.sin(a), .0042, .009, black, 10)
+    disk("Undercarriage dimmer nut", -.188, .559, .400, .0038, .004, alloy, 10)
 
-    # AP 1565J #5: Iconic brushed-alloy Flap Selector Gate & live "UP/DOWN" finger paddle lever
-    block("Flap selector plate", (-.238, .578, .486), (.038, .010, .042), alloy, .002)
-    block("Flap selector slot", (-.238, .572, .486), (.012, .006, .030), black, .001)
-    disk("Flap lever boss", -.238, .566, .480, .008, .012, alloy, 14)
-    flap_pivot = (-.238, .566, .480)
+    # AP 1565J #5: Iconic brushed-alloy Flap Selector Gate & live "UP/DOWN" finger paddle lever (FOF x=-0.182, z=0.510)
+    block("Flap selector plate", (-.182, .578, .510), (.034, .010, .038), alloy, .002)
+    block("Flap selector slot", (-.182, .572, .510), (.010, .006, .026), black, .001)
+    disk("Flap lever boss", -.182, .566, .504, .0075, .012, alloy, 14)
+    flap_pivot = (-.182, .566, .504)
     flap_parts = [
-        rod("Flap lever", (-.238, .562, .480), (-.238, .550, .506), .0045, alloy, 14),
-        block("Flap paddle", (-.238, .548, .510), (.020, .006, .018), alloy, .002),
+        rod("Flap lever", (-.182, .562, .504), (-.182, .550, .528), .0042, alloy, 14),
+        block("Flap paddle", (-.182, .548, .532), (.018, .006, .016), alloy, .002),
     ]
     animated_specs.append(("FlapLever", flap_parts, flap_pivot, None))
-    for dx in (-.014, .014):
-        for dz in (-.016, .016):
-            screw(-.238 + dx, .572, .486 + dz, .0022)
+    for dx in (-.013, .013):
+        for dz in (-.015, .015):
+            screw(-.182 + dx, .572, .510 + dz, .0020)
 
     # AP 1565J #4 (Nav lamps), #8 (Sight dimmer switch), & Oxygen emergency lever (#3)
-    for x, z in ((-.292, .486), (-.214, .542), (-.316, .422)):
-        block("Switch plate", (x, .577, z), (.024, .012, .030), black, .002)
-        disk("Panel collar", x, .567, z, .0065, .006, alloy, 12)
-        rod("Toggle", (x, .565, z), (x, .553, z + .009), .0025, red if x < -.31 else silver, 10)
+    for x, z in ((-.236, .498), (-.236, .448), (-.258, .392)):
+        block("Switch plate", (x, .577, z), (.022, .012, .028), black, .002)
+        disk("Panel collar", x, .567, z, .0060, .006, alloy, 12)
+        rod("Toggle", (x, .565, z), (x, .553, z + .009), .0024, red if x < -.25 else silver, 10)
 
-    # AP 1565J #13/#15: Brushed-alloy Supercharger test/warning sub-plate (starboard)
-    placard("Cooling", .236, .576, .398, .046, .036)
-    disk("Supercharger test housing", .224, .569, .396, .007, .010, black, 14)
-    disk("Supercharger test button", .224, .562, .396, .005, .006, steel, 12)
-    disk("Supercharger lamp socket", .248, .569, .396, .0075, .010, black, 14)
-    disk("Supercharger lamp lens", .248, .562, .396, .0048, .005, red, 12)
+    # AP 1565J #13/#15: Brushed-alloy Supercharger test/warning sub-plate (starboard, FOF x=+0.208, z=0.377)
+    placard("Cooling", .208, .576, .377, .044, .032)
+    disk("Supercharger test housing", .197, .569, .375, .0065, .010, black, 14)
+    disk("Supercharger test button", .197, .562, .375, .0048, .006, steel, 12)
+    disk("Supercharger lamp socket", .219, .569, .375, .0070, .010, black, 14)
+    disk("Supercharger lamp lens", .219, .562, .375, .0045, .005, red, 12)
 
-    # AP 1565J #18/#19: Fuel Contents push-to-test button & Fuel Pressure Warning lamp
-    disk("Fuel test button housing", .212, .574, .242, .008, .012, steel, 14)
-    disk("Fuel test button", .212, .565, .242, .0055, .008, black, 12)
-    disk("Lamp socket", .316, .574, .254, .0085, .012, black, 14)
-    disk("Lamp lens", .316, .566, .254, .0052, .006, red, 12)
+    # AP 1565J #18/#19: Fuel Contents push-to-test button & Fuel Pressure Warning lamp (starboard of Fuel dial)
+    disk("Fuel test button housing", .244, .574, .258, .0075, .012, steel, 14)
+    disk("Fuel test button", .244, .565, .258, .0052, .008, black, 12)
+    disk("Lamp socket", .286, .574, .258, .0080, .012, black, 14)
+    disk("Lamp lens", .286, .566, .258, .0050, .006, red, 12)
 
-    # AP 1565J #1: Dual Magneto Ignition Switches with protective guards (far lower-left)
-    block("Magneto switch plate", (-.326, .576, .292), (.036, .010, .042), black, .002)
-    for x in (-.335, -.317):
-        pipe("Magneto guard", [(x - .006, .574, .282), (x - .006, .556, .282),
-                               (x + .006, .556, .300), (x + .006, .574, .300)], .0016, steel, 1)
-        disk("Magneto switch", x, .569, .291, .0045, .008, alloy, 12)
-        rod("Magneto toggle", (x, .566, .291), (x, .554, .298), .0018, silver, 10)
+    # AP 1565J #1: Dual Magneto Ignition Switches with protective guards (far lower-left, FOF x=-0.286, z=0.284)
+    block("Magneto switch plate", (-.286, .576, .284), (.034, .010, .040), black, .002)
+    for x in (-.294, -.278):
+        pipe("Magneto guard", [(x - .0055, .574, .274), (x - .0055, .556, .274),
+                               (x + .0055, .556, .292), (x + .0055, .574, .292)], .0016, steel, 1)
+        disk("Magneto switch", x, .569, .283, .0044, .008, alloy, 12)
+        rod("Magneto toggle", (x, .566, .283), (x, .554, .290), .0018, silver, 10)
 
     # AP 1565J #23 (Floodlight dimmers) & #21/#22 (Starter / Booster-coil with hinged covers)
-    for x in (-.118, -.058):
-        disk("Dimmer housing", x, .575, .218, .011, .014, black, 16)
-        disk("Dimmer knob", x, .563, .218, .0085, .012, black, 16)
-        block("Dimmer pointer", (x, .556, .221), (.0025, .003, .011), alloy, .0005)
-    for x in (.064, .116):
-        block("Starter cover base", (x, .575, .218), (.028, .014, .030), black, .002)
-        disk("Pushbutton housing", x, .566, .218, .0095, .010, silver, 14)
-        disk("Pushbutton", x, .559, .218, .0065, .008, black, 12)
+    for x in (-.112, -.056):
+        disk("Dimmer housing", x, .575, .224, .0105, .014, black, 16)
+        disk("Dimmer knob", x, .563, .224, .0082, .012, black, 16)
+        block("Dimmer pointer", (x, .556, .227), (.0024, .003, .010), alloy, .0005)
+    for x in (.060, .112):
+        block("Starter cover base", (x, .575, .224), (.026, .014, .028), black, .002)
+        disk("Pushbutton housing", x, .566, .224, .0090, .010, silver, 14)
+        disk("Pushbutton", x, .559, .224, .0062, .008, black, 12)
         # Hinged flip-up alloy safety guard hood over starter & booster buttons (FOF photo)
-        block("Starter safety flap", (x, .560, .232), (.024, .016, .004), alloy, .001, (math.radians(-28), 0, 0))
+        block("Starter safety flap", (x, .560, .238), (.022, .016, .004), alloy, .001, (math.radians(-28), 0, 0))
 
-    # Crisp Air Ministry data placards around the panel
+    # Crisp Air Ministry data placards around the panel (FOF placement)
     for key, x, z, width, height in (
-        ("Flaps", -.212, .520, .054, .017), ("Ignition", -.326, .322, .042, .015),
-        ("FuelLamp", .314, .226, .048, .016), ("Starting", .090, .199, .096, .014),
+        ("Flaps", -.128, .506, .052, .016), ("Ignition", -.286, .316, .042, .015),
+        ("FuelLamp", .270, .226, .048, .016), ("Starting", .086, .201, .092, .014),
     ):
         placard(key, x, .578, z, width, height)
 
@@ -1523,6 +1524,37 @@ def build(atlas: str, output: Path, exterior: Path):
                                  lambda p, c=arch_center: (c - p).normalized(), rubber, split_deg=35.0)
         if sec_idx == 0:
             hood_frame_parts.extend([bow_obj, seal_obj])
+            # Blown sliding hood overhangs the narrower razorback turtledeck at y = -0.262;
+            # close the annular rear-hood crescent between the rear bow and Rear decking skin
+            # (moves with CockpitHoodFrame when the canopy slides open).
+            outer_n = len(section)
+            inner_raw = aft_rings[0]
+            inner_n = len(inner_raw)
+            arch_outer = []
+            arch_inner = []
+            for k in range(outer_n):
+                p_out = Vector(section[k])
+                in_dir = (arch_center - p_out).normalized()
+                # Tuck 3.5 mm inside the rear bow extrusion so zero exterior protrusion
+                p_o = p_out + in_dir * 0.0035 + Vector((0.0, 0.0015, 0.0))
+                # Resample aft_rings[0] at the matching arc fraction along the arch
+                u = k / (outer_n - 1) * (inner_n - 1)
+                i0 = min(int(u), inner_n - 2)
+                frac = u - i0
+                p_in = Vector(inner_raw[i0]).lerp(Vector(inner_raw[i0 + 1]), frac)
+                in_dir_i = (Vector((0.0, p_in.y, 0.600)) - p_in).normalized()
+                p_i = p_in + in_dir_i * 0.0035 + Vector((0.0, -0.0040, 0.0))
+                arch_outer.append(tuple(p_o))
+                arch_inner.append(tuple(p_i))
+            hood_skirt = mesh(
+                "Hood aft fairing",
+                [*arch_outer, *arch_inner],
+                [(k, k + 1, outer_n + k + 1, outer_n + k) for k in range(outer_n - 1)],
+                rail,
+                smooth=True,
+            )
+            skin_thickness(hood_skirt, .0035)
+            hood_frame_parts.append(hood_skirt)
         for i in range(4, len(section) - 4, 6):
             p = Vector(section[i])
             in_n = (arch_center - p).normalized()

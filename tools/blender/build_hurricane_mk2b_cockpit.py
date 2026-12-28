@@ -31,7 +31,7 @@ from pathlib import Path
 _GEN_MAPS_MODE = "--gen-maps-dir" in sys.argv
 if not _GEN_MAPS_MODE:
     import bpy
-    from mathutils import Vector
+    from mathutils import Matrix, Vector
     from mathutils.bvhtree import BVHTree
 
     sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -1042,7 +1042,7 @@ class HurricaneShowcaseCockpit:
     def instrument(self, name: str, x: float, y: float, z: float, r: float, action: str | None = None,
                    bezel_mat: str = "black"):
         profile = [
-            (1.12, .004), (1.12, -.005), (1.08, -.0095), (1.04, -.0128),
+            (1.12, .008), (1.12, -.005), (1.08, -.0095), (1.04, -.0128),
             (.99, -.0138), (.92, -.0095), (.88, -.003),
         ]
         n = 32
@@ -1191,12 +1191,18 @@ class HurricaneShowcaseCockpit:
 # Bucket Seat, Double-Tier Rudder Pedals & Dunlop Spade-Grip Stick
 # ---------------------------------------------------------------------------
 
-# Main instrument panel contour at y = +0.440 (strictly inside fuselage_outer_x!)
+# Main instrument panel contour at PANEL_Y = +0.440 (strictly inside fuselage_outer_x!)
+PANEL_Y = 0.440
+PANEL_TILT_SLOPE = 0.155  # 8.8 deg tilt so panel normal meets hero eye (0, -0.02, 0.920) <= 24 deg
 PANEL_XZ = [
-    (-.345, .495), (.345, .495), (.352, .575), (.308, .668),
+    (-.336, .452), (.336, .452), (.352, .575), (.308, .668),
     (.260, .736), (.215, .774), (.128, .798), (-.128, .798),
     (-.215, .774), (-.260, .736), (-.308, .668), (-.352, .575),
 ]
+
+
+def _panel_y(z: float) -> float:
+    return PANEL_Y + (z - 0.620) * PANEL_TILT_SLOPE
 
 # Armour plate behind the seat, below the sill.
 SEAT_ARMOUR_Y = -0.325
@@ -1256,7 +1262,7 @@ def build_tub_and_spaceframe(c: HurricaneShowcaseCockpit, ext: dict) -> None:
 
     # Forward firewall bulkhead (y=+0.702) & aft turtledeck bulkhead (y=-0.545) closing ends watertight!
     fwd_ring = tub_ring(0.702)
-    c.plate("Forward engine firewall", [(p[0] * 0.94, p[2]) for p in fwd_ring], 0.692, .016, "paint", .002)
+    c.plate("Forward engine firewall", [(p[0] * 0.996, p[2]) for p in fwd_ring], 0.692, .016, "paint", .002)
     aft_ring = tub_ring(-0.542)
     c.plate("Aft cabin bulkhead", [(p[0] * 0.94, p[2]) for p in aft_ring], -0.552, .014, "paint", .002)
 
@@ -1307,17 +1313,18 @@ def build_tub_and_spaceframe(c: HurricaneShowcaseCockpit, ext: dict) -> None:
         cowl_rings.append(row)
     c.skin("Forward anti-glare cowl deck", cowl_rings, "frame", thickness=0.005, smooth=True)
 
-    # Side forward cheek bulkheads closing triangle between panel edges (y=+0.442) and curved sidewall!
+    # Side forward cheek bulkheads closing triangle between tilted panel edges and curved sidewall!
     for side in (-1, 1):
         cheek_verts = []
         z_top_c = hood_sill_z(0.442) - 0.002
-        cheek_zs = [0.495, 0.575, 0.668, 0.736, z_top_c]
-        pxs = [0.340, 0.346, 0.302, 0.254, 0.212]
+        cheek_zs = [0.452, 0.575, 0.668, 0.736, z_top_c]
+        pxs = [0.332, 0.346, 0.302, 0.254, 0.212]
         for z_c, px in zip(cheek_zs, pxs):
-            wx = tub_wall_x(0.442, min(z_c, 0.74), inset=0.022)
+            yc = _panel_y(z_c) + 0.004
+            wx = tub_wall_x(yc, min(z_c, 0.74), inset=0.022)
             wx = max(wx, px + 0.006)
-            cheek_verts.append((side * px, 0.442, z_c))
-            cheek_verts.append((side * wx, 0.442, z_c))
+            cheek_verts.append((side * px, yc, z_c))
+            cheek_verts.append((side * wx, yc, z_c))
         cheek_faces = [
             (i * 2, i * 2 + 1, (i + 1) * 2 + 1, (i + 1) * 2) if side > 0
             else (i * 2, (i + 1) * 2, (i + 1) * 2 + 1, i * 2 + 1)
@@ -1645,12 +1652,12 @@ def build_canopy(c: HurricaneShowcaseCockpit, ext: dict) -> None:
             (-w - 0.0020, 0.0042), (-f, 0.0030),
         ]
 
-    main_sec = tee(0.034, 0.014, 0.0165)
-    # The front arch is a round tube under a flat strip.
-    arch_sec = [(-0.017, 0.0005), (0.017, 0.0005), (0.017, 0.0030)] + [
+    main_sec = tee(0.038, 0.014, 0.0165)
+    # The front arch is a round tube under a flat strip (38 mm flange overlaps PANEL_REBATE even with bow rake).
+    arch_sec = [(-0.019, 0.0005), (0.019, 0.0005), (0.019, 0.0030)] + [
         (0.0145 * math.cos(math.pi * k / 10), 0.0040 + 0.0150 * math.sin(math.pi * k / 10)) for k in range(11)
-    ] + [(-0.017, 0.0030)]
-    mid_sec = tee(0.032, 0.010, 0.0120)
+    ] + [(-0.019, 0.0030)]
+    mid_sec = tee(0.037, 0.010, 0.0120)
     rail_sec = tee(0.022, 0.008, 0.0100)
     sill_sec = tee(0.030, 0.016, 0.0140)
 
@@ -1734,67 +1741,78 @@ def build_canopy(c: HurricaneShowcaseCockpit, ext: dict) -> None:
 
 
 def build_panel_and_sight(c: HurricaneShowcaseCockpit) -> None:
-    py = 0.440
+    tilt_x = math.atan(PANEL_TILT_SLOPE)
 
     # 1. Main Instrument Panel Carrier + Crinkle Panel Face (`HurricaneCockpitPanelFace`!)
-    c.plate("Instrument panel carrier", PANEL_XZ, py, .022, "panel", .004)
-    face_verts = [(x, py - 0.003 + (z - .495) * 0.050, z) for x, z in PANEL_XZ]
+    car = c.plate("Instrument panel carrier", PANEL_XZ, PANEL_Y, .022, "panel", .004)
+    car.data.transform(Matrix.Translation((0.0, -(PANEL_Y + 0.011), -0.620)))
+    car.rotation_euler = (-tilt_x, 0.0, 0.0)
+    car.location = (0.0, PANEL_Y + 0.011, 0.620)
+    face_verts = [(x, _panel_y(z) - 0.002, z) for x, z in PANEL_XZ]
     c.mesh("Instrument panel face", face_verts, [tuple(range(len(PANEL_XZ)))], "panel_face")
 
     # Padded matte black rubber anti-glare rolled brow over panel arch
-    brow = [(x, py - .010, z + .004) for x, z in PANEL_XZ[2:]]
+    brow = [(x, _panel_y(z) - .010, z + .004) for x, z in PANEL_XZ[2:]]
     c.tube("Padded rolled brow", brow, .0105, "rubber", 4)
 
-    # Under-panel tubular cross-bar & central red emergency release handle
-    c.rod("Under-panel cross tube", (-.338, py - .022, .498), (.338, py - .022, .498), .010, "tubular", 16)
-    for sx in (-.325, -.140, .140, .325):
-        c.box("Cross tube saddle", (sx, py - .008, .498), (.020, .026, .024), "paint", .003)
+    # Under-panel tubular cross-bar & saddles
+    y_bar = _panel_y(.456) - .022
+    c.rod("Under-panel cross tube", (-.332, y_bar, .456), (.332, y_bar, .456), .010, "tubular", 16)
+    for sx in (-.318, -.140, .140, .318):
+        c.box("Cross tube saddle", (sx, _panel_y(.456) - .008, .456), (.020, .028, .024), "paint", .003)
 
-    # 2. Raised Shock-Mounted RAF Standard 6-Pack Blind-Flying Panel (`x = 0.0`, y = py - 0.018)
+    # 2. Raised Shock-Mounted RAF Standard 6-Pack Blind-Flying Panel (Spec 0139 / NASM LF686: z = 0.492..0.684)
     blind_xz = [
-        (-.142, .600), (.142, .600), (.142, .765), (.122, .785),
-        (-.122, .785), (-.142, .765),
+        (-.142, .492), (.142, .492), (.142, .664), (.122, .684),
+        (-.122, .684), (-.142, .664),
     ]
-    c.plate("Shock-mounted blind-flying panel", blind_xz, py - .018, .018, "blind", .005)
-    for x, z in ((-.130, .612), (.130, .612), (.114, .772), (-.114, .772)):
-        c.disk("Resilient mounting washer", (x, py - .021, z), .0070, .006, "rubber", 16)
-        c.screw((x, py - .026, z), .0028)
+    bplate = c.plate("Shock-mounted blind-flying panel", blind_xz, PANEL_Y - .018, .018, "blind", .005)
+    bplate.data.transform(Matrix.Translation((0.0, -(PANEL_Y - 0.009), -0.620)))
+    bplate.rotation_euler = (-tilt_x, 0.0, 0.0)
+    bplate.location = (0.0, PANEL_Y - 0.009, 0.620)
+    for x, z in ((-.130, .504), (.130, .504), (.114, .672), (-.114, .672)):
+        ym = _panel_y(z) - .018
+        c.disk("Resilient mounting washer", (x, ym - .003, z), .0070, .006, "rubber", 16)
+        c.screw((x, ym - .008, z), .0028)
 
-    # 3. Full RAF Hurricane Mk IIb / Merlin XX Instrument Suite (>= 8 mm bezel clearance!)
+    # 3. Full RAF Hurricane Mk IIb / Merlin XX Instrument Suite (Spec 0139 / NASM LF686 stations!)
     gauges = (
-        # Standard Centered RAF Blind-Flying 6-Pack (y = py - 0.022 = 0.418)
-        ("Airspeed", -.092, .736, .036, "needle", "black"),
-        ("Horizon", 0.000, .740, .038, "horizon", "black"),
-        ("Climb", .092, .736, .036, "needle", "black"),
-        ("Altitude", -.092, .646, .036, "needle", "black"),
-        ("Direction", 0.000, .648, .037, "card", "black"),
-        ("Turn", .092, .646, .036, "needle", "black"),
-        # Port: oxygen regulator pair, clock; brake air below the blind-flying panel
-        ("OxygenAlt", -.270, .650, .023, None, "black"),
-        ("OxygenSupply", -.214, .650, .023, None, "black"),
-        ("Clock", -.232, .556, .026, None, "black"),
-        ("AirPressure", -.072, .546, .024, None, "black"),
-        # Starboard: RPM over boost, fuel contents outboard, oil and radiator along the bottom
-        ("Rpm", .198, .706, .031, "needle", "black"),
-        ("Boost", .206, .626, .030, "needle", "black"),
-        ("Fuel", .284, .622, .028, "needle", "black"),
-        ("OilTemp", .144, .546, .027, "needle", "black"),
-        ("Coolant", .212, .546, .027, "needle", "black"),
-        ("OilPressure", .280, .546, .025, None, "black"),
+        # Standard Centered RAF Blind-Flying 6-Pack (behind spade grip, z = 0.540 / 0.630)
+        ("Airspeed", -.092, .630, .036, "needle", "black"),
+        ("Horizon", 0.000, .632, .038, "horizon", "black"),
+        ("Climb", .092, .630, .036, "needle", "black"),
+        ("Altitude", -.092, .540, .036, "needle", "black"),
+        ("Direction", 0.000, .540, .037, "card", "black"),
+        ("Turn", .092, .540, .036, "needle", "black"),
+        # Port sub-panel: twin oxygen regulator, clock, brake air
+        ("OxygenAlt", -.268, .638, .023, None, "black"),
+        ("OxygenSupply", -.214, .638, .023, None, "black"),
+        ("Clock", -.228, .568, .026, None, "black"),
+        ("AirPressure", -.296, .570, .022, None, "black"),
+        # Starboard: RPM high in upper wing under crash arch (LF686); Boost, Fuel, Oil & Coolant below
+        ("Rpm", .155, .758, .028, "needle", "black"),
+        ("Boost", .208, .640, .028, "needle", "black"),
+        ("Fuel", .278, .568, .028, "needle", "black"),
+        ("OilPressure", .198, .570, .024, None, "black"),
+        ("OilTemp", .198, .502, .025, "needle", "black"),
+        ("Coolant", .268, .502, .025, "needle", "black"),
     )
     for name, x, z, r, action, bmat in gauges:
-        gy = (py - .022) if (-.142 < x < .142 and z >= .600) else (py - .004)
+        in_blind = (-.142 < x < .142 and .492 <= z <= .684)
+        gy = _panel_y(z) - (.021 if in_blind else .003)
         c.instrument(name, x, gy, z, r, action, bezel_mat=bmat)
 
     # Altimeter 1000-ft sub-dial & live thousands needle
-    c.face("Altimeter thousands inset", (-.092, py - .032, .632), .012, "AltitudeThousands")
-    c.needle("NeedleAltitudeThousands", (-.092, py - .035, .632), .012, .0009)
+    y_alt = _panel_y(.540) - .021
+    c.face("Altimeter thousands inset", (-.092, y_alt - .010, .526), .012, "AltitudeThousands")
+    c.needle("NeedleAltitudeThousands", (-.092, y_alt - .013, .526), .012, .0009)
 
     # Live SlipBall seated in Turn & Bank curved raceway
-    c.live.append(c.disk("SlipBall", (.092, py - .034, .630), .0036, .005, "ink", 18))
+    c.live.append(c.disk("SlipBall", (.092, y_alt - .012, .524), .0036, .005, "ink", 18))
 
-    # 4. Circular Hawker Undercarriage Indicator Dial (port upper dash) + live Gear lamps
-    ux, uy, uz = -.196, py - .004, .716
+    # 4. Circular Hawker Undercarriage Indicator Dial (port upper wing under crash arch, LF686) + live Gear lamps
+    ux, uz = -.155, .758
+    uy = _panel_y(uz) - .003
     c.instrument("Undercarriage", ux, uy, uz, .024, None, bezel_mat="black")
     for lx, lz, name, mat_k in (
         (ux - .010, uz - .007, "GearDownLeft", "green"),
@@ -1804,39 +1822,41 @@ def build_panel_and_sight(c: HurricaneShowcaseCockpit) -> None:
         c.live.append(c.disk(name, (lx, uy - .008, lz), .0040, .004, mat_k, 16))
         c.disk("Gear lamp rim", (lx, uy - .006, lz), .0054, .003, "steel", 14)
 
-    # 5. Vertical Linear Flap Indicator Strip (`-0.160, 0.646`) with live linear `NeedleFlap`
-    fx, fy, fz = -.160, py - .004, .646
-    c.box("Flap strip housing", (fx, fy - .002, fz), (.026, .010, .072), "black", .002)
-    c.placard_front("Flap", fx, fy - .008, fz, .022, .068)
+    # 5. Vertical Linear Flap Indicator Strip (`-0.165, 0.568`) with live linear `NeedleFlap`
+    fx, fz = -.165, .568
+    fy = _panel_y(fz) - .003
+    c.box("Flap strip housing", (fx, fy - .002, fz), (.024, .014, .068), "black", .002)
+    c.placard_front("Flap", fx, fy - .009, fz, .020, .064)
     c.covers.append(c.flat_mesh(
         "Flap strip glass",
-        [(fx - .011, fy - .014, fz - .034), (fx + .011, fy - .014, fz - .034),
-         (fx + .011, fy - .014, fz + .034), (fx - .011, fy - .014, fz + .034)],
+        [(fx - .010, fy - .015, fz - .032), (fx + .010, fy - .015, fz - .032),
+         (fx + .010, fy - .015, fz + .032), (fx - .010, fy - .015, fz + .032)],
         [(0, 1, 2, 3)], "glass",
     ))
-    c.live.append(c.box("NeedleFlap", (fx - .003, fy - .011, fz + .022), (.014, .003, .0030), "ink", .0006))
+    c.live.append(c.box("NeedleFlap", (fx - .003, fy - .012, fz + .020), (.014, .003, .0030), "ink", .0006))
 
-    # 6. Hurricane Mk IIb Z3152 Data & Merlin XX Boost Limits Plates (lower center & port)
-    c.placard_front("Limits", .036, py - .008, .556, .088, .021)
-    c.placard_front("Oxygen", -.270, py - .008, .608, .054, .019)
+    # 6. Hurricane Mk IIb Z3152 Data & Merlin XX Boost Limits Plates (upper center & port)
+    c.placard_front("Limits", .000, _panel_y(.735) - .004, .735, .088, .021)
+    c.placard_front("Oxygen", -.241, _panel_y(.676) - .004, .676, .054, .019)
 
-    # 7. Starter and booster-coil buttons, magneto switches and the switch row along the lower port edge
-    c.placard_front("Ignition", -.150, py - .008, .574, .080, .022)
-    for bx in (-.176, -.152):
-        c.disk("Starter button rim", (bx, py - .006, .546), .0098, .012, "black", 20)
-        c.disk("Starter button cap", (bx, py - .014, .546), .0066, .006, "bakelite_brown", 18)
-    for bx in (-.132, -.116):
-        c.disk("Magneto switch boss", (bx, py - .005, .544), .0060, .008, "steel", 14)
-        c.rod("Magneto toggle", (bx, py - .008, .544), (bx, py - .022, .550), .0025, "alloy", 10)
-    c.box("Port switch box", (-.300, py - .006, .546), (.062, .022, .032), "black", .003)
+    # 7. Starter and booster-coil buttons, magneto switches and the switch row along the lower port edge (LF686)
+    c.placard_front("Ignition", -.235, _panel_y(.520) - .004, .520, .078, .020)
+    y_sw = _panel_y(.486) - .003
+    for bx in (-.288, -.264):
+        c.disk("Starter button rim", (bx, y_sw - .002, .486), .0095, .014, "black", 20)
+        c.disk("Starter button cap", (bx, y_sw - .010, .486), .0064, .006, "bakelite_brown", 18)
+    for bx in (-.238, -.220):
+        c.disk("Magneto switch boss", (bx, y_sw - .001, .486), .0060, .010, "steel", 14)
+        c.rod("Magneto toggle", (bx, y_sw - .005, .486), (bx, y_sw - .019, .492), .0025, "alloy", 10)
+    c.box("Port switch box", (-.176, y_sw - .002, .486), (.054, .022, .030), "black", .003)
     for k in range(4):
-        bx = -.321 + k * .014
-        c.disk("Switch bezel nut", (bx, py - .018, .544), .0046, .004, "steel", 12)
-        c.rod("Switch toggle", (bx, py - .019, .544), (bx, py - .031, .550), .0020, "alloy", 10)
+        bx = -.194 + k * .012
+        c.disk("Switch bezel nut", (bx, y_sw - .014, .486), .0044, .004, "steel", 12)
+        c.rod("Switch toggle", (bx, y_sw - .015, .486), (bx, y_sw - .027, .492), .0020, "alloy", 10)
 
-    # 8. Slung Horizontal Face-Up RAF P.8 Magnetic Compass on Center Cradle below Panel
+    # 8. Slung Horizontal Face-Up RAF P.8 Magnetic Compass on Center Cradle below Panel (LF686)
     p8_tilt = -math.radians(72.0)
-    p8_ctr = Vector((0.0, .348, .448))
+    p8_ctr = Vector((0.0, .348, .422))
     p8_n = Vector((0.0, -math.cos(math.radians(72.0)), math.sin(math.radians(72.0)))).normalized()
     p8_up = Vector((0.0, math.sin(math.radians(72.0)), math.cos(math.radians(72.0)))).normalized()
     # Solid pedestal from center floor keel tube up to P.8 housing + twin struts to under-panel crossbar
@@ -1844,7 +1864,7 @@ def build_panel_and_sight(c: HurricaneShowcaseCockpit) -> None:
     c.disk("Compass cradle ring", tuple(p8_ctr - p8_n * .026), .056, .018, "paint", 32, tuple(p8_n))
     for side in (-1, 1):
         c.rod("Compass cradle strut", tuple(p8_ctr - p8_n * .022 + Vector((side * .048, .014, 0.0))),
-              (side * .046, py - .022, .498), .0052, "steel", 10)
+              (side * .046, y_bar, .456), .0052, "steel", 10)
     c.disk("P8 compass housing", tuple(p8_ctr - p8_n * .018), .048, .036, "black", 32, tuple(p8_n))
     bezel_pts = [
         tuple(p8_ctr + p8_n * .003 + Vector((math.cos(math.tau * i / 36) * .045, 0, 0))

@@ -35,8 +35,64 @@ panel_materials = ["*CockpitPanelFace*"]
 column_objects = ["ControlColumn"]
 require_control_column = true
 
+# Stations of the real Hurricane Mk II cockpit in the frame of the model (x right, y forward, z up, metres).
+# Sources (local measure-only copies in reference-photos/, never committed):
+#   LF686  Smithsonian NASM Hurricane Mk IIc LF686 cockpit photos (CC0; 00_cockpit_interior_forward_MkIIC_LF686_NASM.jpg
+#          and 00b_instrument_panel_MkIIC_LF686_crop.jpg). Scaled by standard RAF 3-1/4 in (82.55 mm) blind-flying dial
+#          bezel OD and Ref. 6A/760 13.5x8.5 in shock panel (0.935 mm/px on 1150 px crop), vertically anchored to the
+#          GM2 Mk II Reflector Sight forehead crash pad (z = +0.871 m, locked to hero eye z = +0.920 m). Horizontal donor
+#          cockpit width at y = +0.44 is 0.704 m vs LF686 0.753 m (~0.93x lateral width factor inside nicefilms.ua hull).
+#   BE485  In-flight starboard side photo of Hurricane Mk IIb BE485 (PD) & Hawker_Hurricane_3-view.svg (CC0) for
+#          eye, canopy roof, windscreen bow, seat/head armour longitudinal stations.
+#   W      tools/measure_windscreen_geometry.py (eye/sight boreline and windscreen bow datums).
+[layout]
+item = [
+  { name = "pilot's eye", eye = true, y_mid = [-0.020, 0.030], z_mid = [0.920, 0.025], source = "BE485, W" },
+  { name = "front canopy bow", objects = ["Hood bow main"], x_size = [0.501, 0.020], y_mid = [0.478, 0.020], z_max = [1.114, 0.020], source = "BE485, W" },
+  { name = "armoured windscreen pane", objects = ["ArmourPane"], x_size = [0.282, 0.020], y_max = [0.744, 0.020], z_min = [0.808, 0.020], z_max = [1.106, 0.015], source = "BE485, W" },
+  { name = "gunsight crash arch", objects = ["Gunsight tubular arch"], x_size = [0.442, 0.030], y_mid = [0.424, 0.025], z_max = [0.844, 0.020], source = "LF686" },
+  { name = "GM2 sight barrel", objects = ["GM2 barrel"], x_mid = [0.000, 0.015], y_mid = [0.366, 0.025], z_mid = [0.838, 0.020], source = "LF686, W" },
+  { name = "GM2 crash pad", objects = ["GM2 forehead crash pad"], x_mid = [0.000, 0.015], y_mid = [0.326, 0.025], z_mid = [0.871, 0.015], source = "LF686, W" },
+  { name = "reflector glass", objects = ["ReflectorPane"], x_mid = [0.000, 0.010], y_mid = [0.365, 0.025], z_mid = [0.920, 0.015], source = "LF686, W" },
+  # Upper-wing flanking dials high under the curved crash arch beside the GM2 barrel (LF686)
+  { name = "Undercarriage dial", objects = ["Undercarriage dial"], x_mid = [-0.155, 0.020], z_mid = [0.768, 0.020], source = "LF686 (upper port wing under arch)" },
+  { name = "Rpm dial", objects = ["Rpm dial"], x_mid = [0.155, 0.020], z_mid = [0.768, 0.020], source = "LF686 (upper starboard wing under arch)" },
+  # RAF Ref. 6A/760 blind-flying 6-pack shock panel below the arch and centered behind the spade grip (LF686)
+  { name = "shock-mounted blind-flying panel", objects = ["Shock-mounted blind-flying panel"], x_size = [0.284, 0.025], z_min = [0.490, 0.020], z_max = [0.688, 0.020], source = "LF686" },
+  { name = "Airspeed dial", objects = ["Airspeed dial"], x_mid = [-0.092, 0.015], z_mid = [0.630, 0.015], source = "LF686" },
+  { name = "Horizon dial", objects = ["Horizon dial"], x_mid = [0.000, 0.015], z_mid = [0.632, 0.015], source = "LF686" },
+  { name = "Climb dial", objects = ["Climb dial"], x_mid = [0.092, 0.015], z_mid = [0.630, 0.015], source = "LF686" },
+  { name = "Altitude dial", objects = ["Altitude dial"], x_mid = [-0.092, 0.015], z_mid = [0.540, 0.015], source = "LF686" },
+  { name = "Direction dial", objects = ["Direction dial"], x_mid = [0.000, 0.015], z_mid = [0.540, 0.015], source = "LF686" },
+  { name = "Turn dial", objects = ["Turn dial"], x_mid = [0.092, 0.015], z_mid = [0.540, 0.015], source = "LF686" },
+  # Port & starboard lower sub-panels flanking the blind-flying 6-pack (LF686)
+  { name = "OxygenAlt dial", objects = ["OxygenAlt dial"], x_mid = [-0.268, 0.020], z_mid = [0.638, 0.020], source = "LF686" },
+  { name = "OxygenSupply dial", objects = ["OxygenSupply dial"], x_mid = [-0.214, 0.020], z_mid = [0.638, 0.020], source = "LF686" },
+  { name = "Clock dial", objects = ["Clock dial"], x_mid = [-0.228, 0.020], z_mid = [0.570, 0.020], source = "LF686" },
+  { name = "Boost dial", objects = ["Boost dial"], x_mid = [0.208, 0.020], z_mid = [0.640, 0.020], source = "LF686" },
+  { name = "Fuel dial", objects = ["Fuel dial"], x_mid = [0.278, 0.025], z_mid = [0.568, 0.020], source = "LF686" },
+  { name = "OilTemp dial", objects = ["OilTemp dial"], x_mid = [0.198, 0.020], z_mid = [0.502, 0.020], source = "LF686" },
+  { name = "Coolant dial", objects = ["Coolant dial"], x_mid = [0.268, 0.020], z_mid = [0.502, 0.020], source = "LF686" },
+  { name = "P8 compass", objects = ["P8 compass housing"], x_mid = [0.000, 0.015], y_mid = [0.354, 0.030], z_mid = [0.425, 0.025], source = "LF686" },
+  # Controls, pedals, floor/heel troughs, seat, armour & consoles (LF686 & BE485)
+  { name = "spade grip ring", objects = ["Spade grip ring"], x_mid = [0.000, 0.015], y_mid = [0.172, 0.035], z_mid = [0.575, 0.025], z_max = [0.648, 0.025], source = "LF686" },
+  { name = "stick pivot fork", objects = ["Control column pivot fork"], y_mid = [0.140, 0.040], z_mid = [0.191, 0.030], source = "LF686" },
+  { name = "rudder pedals", objects = ["Rudder lower foot bar*", "Rudder upper foot bar*", "Pedal toe stirrup*"], x_size = [0.364, 0.035], y_mid = [0.490, 0.050], z_mid = [0.295, 0.040], source = "LF686" },
+  { name = "heel troughs", objects = ["Heel trough base*"], z_mid = [0.178, 0.030], source = "LF686" },
+  { name = "firewall", objects = ["Forward engine firewall"], y_mid = [0.700, 0.050], source = "BE485" },
+  { name = "seat pan", objects = ["Seat pan"], y_mid = [-0.100, 0.045], z_mid = [0.285, 0.035], source = "LF686, BE485" },
+  { name = "seat back", objects = ["Seat back"], y_mid = [-0.262, 0.045], z_mid = [0.505, 0.035], source = "LF686, BE485" },
+  { name = "head armour plate", objects = ["Head armour plate"], y_mid = [-0.279, 0.040], z_max = [1.064, 0.025], source = "LF686, BE485" },
+  { name = "throttle quadrant", objects = ["Port throttle quadrant"], y_mid = [0.199, 0.045], z_mid = [0.544, 0.035], source = "LF686" },
+  { name = "trim wheels", objects = ["Scalloped trim wheel*"], y_mid = [-0.062, 0.045], z_mid = [0.450, 0.035], source = "LF686" },
+  { name = "hydraulic gate selector", objects = ["Hydraulic gate selector"], y_mid = [0.313, 0.045], z_mid = [0.452, 0.035], source = "LF686" },
+  { name = "TR 1133 radio", objects = ["TR 1133 radio assembly"], y_mid = [-0.269, 0.045], z_mid = [0.493, 0.035], source = "LF686" },
+  { name = "main fuel cock", objects = ["Main fuel cock housing"], y_mid = [0.055, 0.045], z_mid = [0.325, 0.035], source = "LF686" },
+]
+
 [see_through]
 deck_objects = ["Forward anti-glare cowl deck"]
+require_extended_heads = true
 
 [bar_ends]
 gate = true

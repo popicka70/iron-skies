@@ -1179,7 +1179,7 @@ class SpitfireMk14ShowcaseCockpit:
 
     def face(self, name: str, xyz, r: float, tile: str | None = None):
         verts = self.circle(r)
-        obj = self.card(name, verts, [tuple(range(len(verts)))], "dial" if tile else "panel")
+        obj = self.card(name, verts, [tuple(range(len(verts)))], "dial" if tile else "enamel")
         obj.location = xyz
 
         def face_uv(vi):
@@ -1973,6 +1973,9 @@ def build_canopy(c: SpitfireMk14ShowcaseCockpit, ext: dict, hull: dict) -> None:
 
     # Watertight matte-black sealing apron closing the ENTIRE front windscreen & quarter-pane foot
     # from port sill -> q_fronts[-1] -> c_fl -> c_fr -> q_fronts[+1] -> starboard sill into Glare shield deck!
+    # The top row rides 5 mm aft and slightly above the front glass foot curve (still strictly inside
+    # the aft-raked Canopy & FuselageCenter skin) so grazing rays along the curved quarter corner cannot
+    # slip between Perspex quarter and the apron.
     full_front = (
         q_fronts[-1][:-1]
         + [tuple(c_fl.lerp(c_fr, k / 10.0)) for k in range(11)]
@@ -1983,12 +1986,28 @@ def build_canopy(c: SpitfireMk14ShowcaseCockpit, ext: dict, hull: dict) -> None:
     for f in (0.0, 0.45, 1.0):
         row_a = []
         for pt in full_front:
-            px, py, pz = pt[0], pt[1] - 0.004 - 0.014 * f, (pt[2] - 0.002) * (1.0 - f) + z_apron_bot * f
-            ax = max(0.0, abs(px) - 0.004)
-            if f > 0.0:
+            if f == 0.0:
+                py = pt[1] - 0.012
+                # Curved quarter pane shoulder (x in 0.145..0.215) rises convexly above the linear
+                # chord of q_fronts; lift top row by up to +18 mm along that shoulder (tucked aft
+                # of the raked glass) so grazing rays cannot slip between Perspex quarter and apron.
+                shoulder = max(0.0, min(1.0, (abs(pt[0]) - 0.140) / 0.035)) * max(0.0, min(1.0, (0.218 - abs(pt[0])) / 0.025))
+                pz = pt[2] + 0.008 + 0.014 * shoulder
+                ax = abs(pt[0])
+                # Stay strictly inside exterior Canopy/FuselageCenter at (ax, py, pz)
+                h_can, _, _, _ = ext["canopy_bvh"].ray_cast(Vector((0.0, py, pz)), Vector((1.0, 0.0, 0.0)), 0.50)
+                if h_can is not None:
+                    ax = min(ax, float(h_can.x) - 0.004)
+                ox_a = fuselage_outer_x(py, max(0.35, min(pz, 0.56)), fuse_bvh) - 0.008
+                if pz <= 0.565:
+                    ax = min(ax, ox_a)
+            else:
+                py = pt[1] - 0.010 - 0.014 * f
+                pz = (pt[2] + 0.006) * (1.0 - f) + z_apron_bot * f
+                ax = max(0.0, abs(pt[0]) - 0.003)
                 ox_a = fuselage_outer_x(py, max(0.35, min(pz, 0.56)), fuse_bvh) - 0.014
                 ax = min(ax, ox_a)
-            row_a.append((math.copysign(ax, px) if abs(px) > 1e-4 else 0.0, py, pz))
+            row_a.append((math.copysign(max(0.0, ax), pt[0]) if abs(pt[0]) > 1e-4 else 0.0, py, pz))
         apron_rows.append(row_a)
     c.skin("Windscreen base sealing apron", apron_rows, "enamel", thickness=0.005, smooth=True)
 
@@ -2006,7 +2025,7 @@ def build_panel_and_sight(c: SpitfireMk14ShowcaseCockpit, ext: dict, hull: dict)
     sill_x = hull["sill_x"]
 
     # 1. Main Instrument Bulkhead tilted 5.4 deg (k=0.095) upward toward pilot eye so
-    # gauges read cleanly and panel_face_angle_deg (~22.8 deg) passes comfortably <= 25 deg!
+    # gauges read cleanly and panel_face_angle_deg (~19.4 deg) passes comfortably <= 25 deg!
     def panel_y(z: float, base: float = .835, ref_z: float = .340) -> float:
         return base + (z - ref_z) * .095
 
@@ -2031,9 +2050,10 @@ def build_panel_and_sight(c: SpitfireMk14ShowcaseCockpit, ext: dict, hull: dict)
         (-sx_up, .405), (-sx_mid, .285),
     ]
     tilted_plate("Instrument bulkhead", arch, .835, .030, "enamel")
-    c.mesh("Instrument panel face",
-           [(x, panel_y(z, .8340), z) for x, z in arch],
-           [tuple(range(len(arch)))], "panel", smooth=False)
+    # Preserve explicit pilot-facing (-Y) winding via create_card so recalc_face_normals cannot flip the lone planar face.
+    create_card(c.group, "Instrument panel face",
+                [(x, panel_y(z, .8340), z) for x, z in arch],
+                [tuple(range(len(arch)))], c.mat["panel"])
 
     # Riveted RAF Interior Grey-Green upper brow arch & bolted steel gunsight crossbar
     bx_outer = min(sx_sh - .002, sill_x(.828) - .012)
@@ -2117,34 +2137,35 @@ def build_panel_and_sight(c: SpitfireMk14ShowcaseCockpit, ext: dict, hull: dict)
     c.skin("Windscreen cowl apron", apron_rings, "enamel", thickness=0.004, smooth=True, offset=-1.0)
 
     # 2. Iconic Shock-Mounted Arched-Crest Blind Flying 6-Pack (`SpitfireMk14Blind` on front face)
+    # Standard RAF 12.25 x 8.5 in (312 x 216 mm) trapezoidal plate calibrated from FOF (2.048 px/mm).
     bf_outline = [
-        (-.184, .175), (.184, .175), (.186, .431), (.132, .449), (.065, .460),
-        (0.0, .463), (-.065, .460), (-.132, .449), (-.186, .431),
+        (-.148, .206), (.148, .206), (.156, .402), (.115, .413), (.056, .420),
+        (0.0, .422), (-.056, .420), (-.115, .413), (-.156, .402),
     ]
-    tilted_plate("Blind flying shadow lip", [(x * .97, z) for x, z in bf_outline], .826, .012, "rubber", .319)
-    tilted_plate("Blind flying panel", bf_outline, .812, .022, "enamel", .319)
-    c.mesh("Blind flying face",
-           [(x, panel_y(z, .8110, .319), z) for x, z in bf_outline],
-           [tuple(range(len(bf_outline)))], "blind", smooth=False)
-    for x, z in ((-.166, .191), (.166, .191), (-.166, .423), (.166, .423), (0.0, .449)):
-        iy = panel_y(z, .808, .319)
-        c.disk("Isolation mount", (x, iy, z), .0095, .009, "rubber", 16)
-        c.screw((x, iy - .005, z), .0042)
+    tilted_plate("Blind flying shadow lip", [(x * .97, z) for x, z in bf_outline], .826, .012, "rubber", .314)
+    tilted_plate("Blind flying panel", bf_outline, .812, .022, "enamel", .314)
+    create_card(c.group, "Blind flying face",
+                [(x, panel_y(z, .8110, .314), z) for x, z in bf_outline],
+                [tuple(range(len(bf_outline)))], c.mat["blind"])
+    for x, z in ((-.136, .220), (.136, .220), (-.142, .392), (.142, .392), (0.0, .410)):
+        iy = panel_y(z, .808, .314)
+        c.disk("Isolation mount", (x, iy, z), .0085, .009, "rubber", 16)
+        c.screw((x, iy - .005, z), .0040)
 
-    # 3. Full RAF AP 1565TW Griffon 65 Instrument Fit (ALL 13 live needles/cards + HorizonBall + SlipBall!)
+    # 3. Full RAF AP 1565TW Griffon 65 Instrument Fit calibrated to FOF (2.048 px/mm) & Mk XVIII photo
     bakelite_brown_gauges = {"Boost", "Coolant", "OilTemp"}
     gauges = (
-        ("Airspeed", -.118, .371, .046), ("Horizon", 0.0, .373, .047), ("Climb", .118, .371, .046),
-        ("Altitude", -.118, .247, .044), ("Direction", 0.0, .247, .039), ("Turn", .118, .247, .044),
-        ("Rpm", .228, .398, .038), ("Boost", .286, .322, .029),
-        ("Coolant", .318, .252, .025), ("OilTemp", .258, .252, .025),
-        ("Voltmeter", .122, .494, .020),
-        ("Fuel", .284, .190, .023),
-        ("ElevTrimGauge", -.222, .172, .022),
-        ("Oxygen", -.260, .352, .029), ("Brakes", -.294, .172, .029),
+        ("Airspeed", -.101, .354, .038), ("Horizon", 0.0, .354, .039), ("Climb", .101, .354, .038),
+        ("Altitude", -.101, .267, .038), ("Direction", 0.0, .267, .036), ("Turn", .101, .267, .038),
+        ("Rpm", .220, .393, .038), ("Boost", .272, .323, .027),
+        ("Coolant", .293, .255, .025), ("OilTemp", .232, .255, .025),
+        ("Voltmeter", .122, .484, .020),
+        ("Fuel", .188, .204, .023),
+        ("ElevTrimGauge", -.180, .249, .022),
+        ("Oxygen", -.192, .398, .022), ("Brakes", -.230, .213, .025),
     )
     for name, x, z, r in gauges:
-        y = panel_y(z, .805, .319) if abs(x) < .190 else panel_y(z, .828, .340)
+        y = panel_y(z, .805, .314) if (abs(x) < .160 and z < .430) else panel_y(z, .828, .340)
         is_slim = name in bakelite_brown_gauges
         if name in {"Fuel", "Voltmeter"}:
             bw = .050 if name == "Fuel" else .044
@@ -2180,59 +2201,59 @@ def build_panel_and_sight(c: SpitfireMk14ShowcaseCockpit, ext: dict, hull: dict)
                 ball = c.disk("SlipBall", (x, y - .0076, z - .36 * r), .0039, .0042, "buff", 16)
                 c.live.append(ball)
 
-    # Vertical edgewise Oil Pressure strip gauge (AP 1565TW starboard sub-panel)
-    oy = panel_y(.244, .824, .340)
-    c.box("OilPressure frame", (.206, oy + .001, .244), (.027, .008, .057), "black", .0015)
-    c.placard_front("OilPressure", .206, oy - .0035, .244, .022, .052)
+    # Vertical edgewise Oil Pressure strip gauge (AP 1565TW starboard sub-panel, FOF x=+0.181, z=0.255)
+    oy = panel_y(.255, .824, .340)
+    c.box("OilPressure frame", (.181, oy + .001, .255), (.024, .008, .052), "black", .0015)
+    c.placard_front("OilPressure", .181, oy - .0035, .255, .020, .047)
 
     # 4. Port & Starboard Sub-Panel Controls, Undercarriage Indicator (live lamps), Flaps, Magnetos & T.R. 1143
-    # Vertical RAF Undercarriage Indicator Box (port sub-panel) + 6-lobed dimmer knob + live UP/DOWN lamps
-    cy_ind = panel_y(.272, .818, .340)
-    c.box("Undercarriage indicator housing", (-.238, cy_ind, .272), (.044, .022, .064), "black", .0025)
-    c.placard_front("ChassisIndicator", -.238, cy_ind - .0125, .272, .038, .056)
-    c.live.append(c.disk("GearLampUp", (-.238, cy_ind - .0136, .285), .0046, .0015, "red", 14))
-    c.live.append(c.disk("GearLampDown", (-.238, cy_ind - .0136, .259), .0046, .0015, "green_lamp", 14))
-    c.box("Undercarriage shutter bar", (-.238, cy_ind - .0155, .272), (.038, .004, .004), "steel", .001)
-    c.disk("Undercarriage dimmer", (-.238, cy_ind - .005, .312), .010, .012, "black", 14)
+    # Vertical RAF Undercarriage Indicator Box (port sub-panel, FOF x=-0.188, z=0.306) + dimmer knob + live lamps
+    cy_ind = panel_y(.306, .818, .340)
+    c.box("Undercarriage indicator housing", (-.188, cy_ind, .306), (.040, .022, .056), "black", .0025)
+    c.placard_front("ChassisIndicator", -.188, cy_ind - .0125, .306, .034, .050)
+    c.live.append(c.disk("GearLampUp", (-.188, cy_ind - .0136, .318), .0044, .0015, "red", 14))
+    c.live.append(c.disk("GearLampDown", (-.188, cy_ind - .0136, .294), .0044, .0015, "green_lamp", 14))
+    c.box("Undercarriage shutter bar", (-.188, cy_ind - .0155, .306), (.034, .004, .004), "steel", .001)
+    c.disk("Undercarriage dimmer", (-.188, cy_ind - .005, .344), .0095, .012, "black", 14)
 
-    # Brushed-alloy Flap Selector Gate & animated FlapLever (port upper sub-panel)
-    fy_flap = panel_y(.418, .828, .340)
-    c.box("Flap selector plate", (-.212, fy_flap, .418), (.034, .010, .040), "alloy", .002)
-    c.box("Flap selector slot", (-.212, fy_flap - .006, .418), (.010, .006, .028), "black", .001)
-    flap_pivot = (-.212, fy_flap - .009, .418)
+    # Brushed-alloy Flap Selector Gate & animated FlapLever (port upper sub-panel, FOF x=-0.182, z=0.456)
+    fy_flap = panel_y(.456, .828, .340)
+    c.box("Flap selector plate", (-.182, fy_flap, .456), (.034, .010, .038), "alloy", .002)
+    c.box("Flap selector slot", (-.182, fy_flap - .006, .456), (.010, .006, .026), "black", .001)
+    flap_pivot = (-.182, fy_flap - .009, .456)
     flap_parts = [
-        c.disk("Flap lever boss", flap_pivot, .0075, .011, "alloy", 14),
-        c.rod("Flap lever", flap_pivot, (-.212, fy_flap - .028, .436), .0040, "alloy", 14),
-        c.box("Flap paddle", (-.212, fy_flap - .030, .440), (.018, .006, .016), "alloy", .002),
+        c.disk("Flap lever boss", flap_pivot, .0072, .011, "alloy", 14),
+        c.rod("Flap lever", flap_pivot, (-.182, fy_flap - .028, .474), .0040, "alloy", 14),
+        c.box("Flap paddle", (-.182, fy_flap - .030, .478), (.018, .006, .016), "alloy", .002),
     ]
     c.animated_specs.append(("FlapLever", flap_parts, flap_pivot, None))
-    c.placard_front("Flaps", -.212, panel_y(.452, .830, .340), .452, .048, .016)
+    c.placard_front("Flaps", -.128, panel_y(.456, .830, .340), .456, .048, .016)
 
-    # Guarded Dual Magneto Ignition Switches (far port)
-    iy_mag = panel_y(.276, .816, .340)
-    c.box("Magneto switch plate", (-.306, iy_mag, .276), (.034, .010, .040), "black", .002)
-    for mx in (-.314, -.298):
+    # Guarded Dual Magneto Ignition Switches (far port, FOF x=-0.286, z=0.230)
+    iy_mag = panel_y(.230, .816, .340)
+    c.box("Magneto switch plate", (-.286, iy_mag, .230), (.034, .010, .040), "black", .002)
+    for mx in (-.294, -.278):
         c.tube("Magneto guard", [
-            (mx - .005, iy_mag - .002, .267), (mx - .005, iy_mag - .019, .267),
-            (mx + .005, iy_mag - .019, .285), (mx + .005, iy_mag - .002, .285),
+            (mx - .005, iy_mag - .002, .221), (mx - .005, iy_mag - .019, .221),
+            (mx + .005, iy_mag - .019, .239), (mx + .005, iy_mag - .002, .239),
         ], .0015, "steel", 1)
-        c.disk("Magneto switch", (mx, iy_mag - .007, .276), .0044, .008, "alloy", 12)
-        c.rod("Magneto toggle", (mx, iy_mag - .010, .276), (mx, iy_mag - .021, .284), .0018, "silver", 10)
-    c.placard_front("Ignition", -.306, panel_y(.308, .826, .340), .308, .044, .015)
+        c.disk("Magneto switch", (mx, iy_mag - .007, .230), .0044, .008, "alloy", 12)
+        c.rod("Magneto toggle", (mx, iy_mag - .010, .230), (mx, iy_mag - .021, .238), .0018, "silver", 10)
+    c.placard_front("Ignition", -.286, panel_y(.262, .826, .340), .262, .044, .015)
 
-    # Tailwheel lock / pressure placard under Undercarriage Indicator
-    c.placard_front("Tailwheel", -.238, panel_y(.225, .816, .340), .225, .044, .024)
+    # Tailwheel lock / pressure placard outboard of Undercarriage Indicator / above Brakes
+    c.placard_front("Tailwheel", -.236, panel_y(.268, .816, .340), .268, .042, .022)
 
     # Starboard Supercharger / Radiator test & Fuel Warning lamps + placards
-    c.placard_front("Cooling", .214, panel_y(.336, .826, .340), .336, .044, .015)
+    c.placard_front("Cooling", .208, panel_y(.336, .826, .340), .336, .044, .015)
     cy_cool = panel_y(.318, .820, .340)
-    c.disk("Supercharger test button", (.200, cy_cool, .318), .0050, .010, "steel", 14)
-    c.disk("Supercharger warning lamp", (.226, cy_cool, .318), .0050, .010, "red", 14)
-    cy_fuel = panel_y(.172, .814, .340)
-    c.disk("Fuel warning socket", (.214, cy_fuel, .172), .0072, .012, "black", 14)
-    fuel_lamp = c.disk("FuelPressureWarningLamp", (.214, cy_fuel - .007, .172), .0048, .006, "red", 14)
+    c.disk("Supercharger test button", (.196, cy_cool, .318), .0048, .010, "steel", 14)
+    c.disk("Supercharger warning lamp", (.220, cy_cool, .318), .0048, .010, "red", 14)
+    cy_fuel = panel_y(.196, .814, .340)
+    c.disk("Fuel warning socket", (.254, cy_fuel, .196), .0072, .012, "black", 14)
+    fuel_lamp = c.disk("FuelPressureWarningLamp", (.254, cy_fuel - .007, .196), .0048, .006, "red", 14)
     c.live.append(fuel_lamp)
-    c.placard_front("FuelLamp", .214, panel_y(.152, .815, .340), .152, .046, .015)
+    c.placard_front("FuelLamp", .254, panel_y(.174, .815, .340), .174, .046, .015)
 
     # Spitfire F Mk XIVe Griffon 65 Operating Limits plate (port top sub-panel, clear of blind-flying & flap gate)
     c.placard_front("Limits", -.128, panel_y(.494, .828, .340), .494, .064, .018)

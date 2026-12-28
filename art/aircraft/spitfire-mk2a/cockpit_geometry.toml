@@ -45,8 +45,56 @@ require_control_column = true
 
 [see_through]
 deck_objects = ["Glare shield deck"]
+require_extended_heads = true
 
 [bar_ends]
 gate = true
 bars = ["Windscreen armour extrusion*", "Hood slim alloy bow*", "Windscreen quarter extrusion*", "Canopy slide track*"]
 not_a_support = ["Windscreen sealing strip*", "Armour polished edges*"]
+
+# Stations of the real Spitfire Mk IIa cockpit in the frame of the model (x right, y forward, z up, metres).
+# Sources (local measure-only copies in reference-photos/, never committed):
+#   FOF   Fantasy of Flight Spitfire cockpit photos (CC BY 2.0; straight-on panel calibrated at 2.048 px/mm
+#         from standard RAF 311 x 216 mm / 12.25 x 8.5 in six-pack blind-flying plate; sight crossbar z = 0.584 m,
+#         top-row dial center z = 0.408 m, bottom-row z = 0.321 m; same Supermarine bulkhead & instrument geometry).
+#   AP    A.P. 1565B / 1565J Spitfire Pilot's Notes (PD; Figs. 1-3, same blind-flying & sub-panel stations).
+#   KB    Prague Kbely Spitfire cockpit photos (PD; spade grip, pedals, starboard CHASSIS selector drum, stick).
+#   W     tools/measure_windscreen_geometry.py & Mk IIa canopy datum (pilot eye [0, -0.050, 0.731]).
+[layout]
+item = [
+  { name = "pilot's eye", eye = true, y_mid = [-0.050, 0.030], z_mid = [0.731, 0.025], source = "FOF, W" },
+  { name = "armoured windscreen pane", objects = ["ArmourPane"], x_size = [0.264, 0.020], y_max = [0.739, 0.020], z_min = [0.680, 0.020], z_max = [0.925, 0.020], source = "FOF, W" },
+  { name = "sliding hood glass", objects = ["HoodPane"], x_size = [0.581, 0.025], y_max = [0.292, 0.020], z_max = [0.985, 0.020], source = "FOF, W" },
+  { name = "main instrument panel", objects = ["Instrument bulkhead"], x_size = [0.708, 0.025], y_mid = [0.599, 0.025], z_min = [0.197, 0.025], z_max = [0.609, 0.020], source = "FOF, AP" },
+  { name = "blind-flying six-pack panel", objects = ["Blind flying panel"], x_size = [0.312, 0.015], z_min = [0.260, 0.015], z_max = [0.476, 0.015], source = "FOF (RAF 12.25 x 8.5 in), AP" },
+  { name = "Airspeed dial", objects = ["Airspeed dial"], x_mid = [-0.101, 0.012], z_mid = [0.408, 0.012], source = "FOF, AP" },
+  { name = "Horizon dial", objects = ["Horizon dial"], x_mid = [0.000, 0.010], z_mid = [0.408, 0.012], source = "FOF, AP" },
+  { name = "Climb dial", objects = ["Climb dial"], x_mid = [0.101, 0.012], z_mid = [0.408, 0.012], source = "FOF, AP" },
+  { name = "Altitude dial", objects = ["Altitude dial"], x_mid = [-0.101, 0.012], z_mid = [0.321, 0.012], source = "FOF, AP" },
+  { name = "Direction dial", objects = ["Direction dial"], x_mid = [0.000, 0.010], z_mid = [0.321, 0.012], source = "FOF, AP" },
+  { name = "Turn dial", objects = ["Turn dial"], x_mid = [0.101, 0.012], z_mid = [0.321, 0.012], source = "FOF, AP" },
+  { name = "Rpm dial", objects = ["Rpm dial"], x_mid = [0.220, 0.015], z_mid = [0.447, 0.015], source = "FOF, AP" },
+  { name = "Boost dial", objects = ["Boost dial"], x_mid = [0.272, 0.015], z_mid = [0.377, 0.015], source = "FOF, AP" },
+  { name = "OilTemp dial", objects = ["OilTemp dial"], x_mid = [0.232, 0.015], z_mid = [0.309, 0.015], source = "FOF, AP" },
+  { name = "Coolant dial", objects = ["Coolant dial"], x_mid = [0.293, 0.015], z_mid = [0.309, 0.015], source = "FOF, AP" },
+  { name = "Fuel dial", objects = ["Fuel dial"], x_mid = [0.188, 0.015], z_mid = [0.258, 0.015], source = "FOF, AP" },
+  { name = "Oxygen dial", objects = ["Oxygen dial"], x_mid = [-0.192, 0.015], z_mid = [0.452, 0.015], source = "FOF, AP" },
+  { name = "ElevTrimGauge dial", objects = ["ElevTrimGauge dial"], x_mid = [-0.180, 0.015], z_mid = [0.303, 0.015], source = "FOF, AP" },
+  { name = "Brakes dial", objects = ["Brakes dial"], x_mid = [-0.230, 0.015], z_mid = [0.267, 0.015], source = "FOF, AP" },
+  { name = "flap selector", objects = ["Flap selector plate"], x_mid = [-0.182, 0.015], z_mid = [0.510, 0.015], source = "FOF, AP" },
+  { name = "undercarriage indicator", objects = ["Undercarriage indicator housing"], x_mid = [-0.188, 0.015], z_mid = [0.360, 0.015], source = "FOF, AP" },
+  { name = "Mk II* sight head", objects = ["Reflector casting"], x_mid = [0.000, 0.012], y_mid = [0.504, 0.020], z_mid = [0.668, 0.015], source = "FOF, AP" },
+  { name = "reflector glass", objects = ["ReflectorPane"], x_mid = [0.000, 0.010], y_mid = [0.497, 0.020], z_mid = [0.731, 0.015], source = "FOF, W" },
+  { name = "P8 magnetic compass", objects = ["CompassCard"], x_mid = [0.000, 0.015], y_mid = [0.486, 0.030], z_mid = [0.176, 0.025], source = "FOF, AP" },
+  { name = "spade grip", objects = ["Spade grip casting"], x_mid = [0.000, 0.015], y_mid = [0.204, 0.035], z_max = [0.400, 0.025], source = "FOF, KB" },
+  { name = "control column", objects = ["Control column"], x_mid = [0.000, 0.015], y_mid = [0.241, 0.035], z_min = [-0.057, 0.030], source = "FOF, KB" },
+  { name = "rudder pedals", objects = ["Pedal stirrup*"], x_size = [0.491, 0.035], y_mid = [0.502, 0.050], z_mid = [0.026, 0.035], source = "KB, AP" },
+  { name = "cockpit floor", objects = ["Lower fuselage skin"], z_min = [-0.120, 0.025], source = "KB, AP" },
+  { name = "seat pan", objects = ["Seat pan"], y_mid = [-0.331, 0.045], z_mid = [0.011, 0.035], source = "AP, KB" },
+  { name = "seat back", objects = ["Seat back"], y_mid = [-0.490, 0.040], z_mid = [0.177, 0.035], source = "AP, KB" },
+  { name = "headrest pad", objects = ["Head pad"], y_mid = [-0.512, 0.040], z_mid = [0.546, 0.035], source = "AP, FOF" },
+  { name = "throttle quadrant", objects = ["Throttle quadrant cheek"], y_mid = [0.289, 0.045], z_mid = [0.316, 0.035], source = "FOF, AP" },
+  { name = "elevator trim wheel", objects = ["Trim wheel"], y_mid = [0.083, 0.045], z_mid = [0.251, 0.035], source = "FOF, AP" },
+  { name = "rudder trim wheel", objects = ["Trim wheel.001"], y_mid = [-0.071, 0.045], z_mid = [0.212, 0.035], source = "FOF, AP" },
+  { name = "undercarriage selector", objects = ["Gear control gate"], y_mid = [0.360, 0.045], z_mid = [0.258, 0.035], source = "FOF, KB, AP" },
+]

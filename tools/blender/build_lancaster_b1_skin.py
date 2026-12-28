@@ -582,7 +582,7 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
     nac_y_bins = np.searchsorted(nac_y_stops, nac_dy).astype(np.int32)
     nac_ang_bins = np.floor(((nac_ang + math.pi) / math.tau) * 6.0).astype(np.int32)
 
-    fin_z_stops = np.array([-0.55, 0.05, 0.65, 1.25, 1.85, 2.35], dtype=np.float32)
+    fin_z_stops = np.array([-0.40, 0.20, 0.80, 1.40, 2.00, 2.55], dtype=np.float32)
     fin_z_bins = np.searchsorted(fin_z_stops, Z).astype(np.int32)
 
     side_sign = np.where(X >= 0.0, 1, 2)
@@ -653,21 +653,21 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
     wr_blue = np.where(in_wing_up, smoothstep(1.132, 1.108, r_wing_r), 0.0)
     wr_red = np.where(in_wing_up, smoothstep(0.452, 0.428, r_wing_r), 0.0)
 
-    # --- B. Type C1 Fuselage Roundels (Port & Starboard at Y = -6.40, Z = -0.14) ---
+    # --- B. Type C1 Fuselage Roundels (Port & Starboard at Y = -6.40, Z = +0.10) ---
     fuse_stbd = is_fuse & (X > 0.40) & (Nx > 0.45) & (Y > -11.2) & (Y < -2.8)
     fuse_port = is_fuse & (X < -0.40) & (Nx < -0.45) & (Y > -11.2) & (Y < -2.8)
     fuse_flank = fuse_stbd | fuse_port
 
-    r_fuse_r = np.hypot(Y - (-6.40), Z - (-0.14))
+    r_fuse_r = np.hypot(Y - (-6.40), Z - 0.10)
     fr_yellow = np.where(fuse_flank, smoothstep(0.688, 0.672, r_fuse_r), 0.0)
     fr_blue = np.where(fuse_flank, smoothstep(0.608, 0.592, r_fuse_r), 0.0)
     fr_white = np.where(fuse_flank, smoothstep(0.198, 0.182, r_fuse_r), 0.0)
     fr_red = np.where(fuse_flank, smoothstep(0.138, 0.122, r_fuse_r), 0.0)
 
-    # --- C. Type C Twin Oval Fin Flashes (Outer faces ONLY, red forward, centered above tailplane!) ---
-    # Fixed fin runs s = 17.60..18.62 (Y = -10.41..-11.43), Z = -0.98..+2.58; flash sits cleanly on fixed fin!
+    # --- C. Type C Twin Oval Fin Flashes (Outer faces ONLY, red forward, centered above raised tailplane!) ---
+    # Fixed fin runs s = 17.58..18.62 (Y = -10.39..-11.43), Z = -0.96..+2.86; flash sits cleanly above TAIL_Z=+0.18!
     fin_outer = is_fin_all & ((X * Nx) > 0.35)
-    ff_v = smoothstep(0.02, 0.05, Z) * smoothstep(0.94, 0.91, Z)
+    ff_v = smoothstep(0.36, 0.39, Z) * smoothstep(1.28, 1.25, Z)
     ff_red = np.where(fin_outer, smoothstep(-10.978, -10.962, Y) * smoothstep(-10.682, -10.698, Y) * ff_v, 0.0)
     ff_white = np.where(fin_outer, smoothstep(-11.088, -11.072, Y) * smoothstep(-10.962, -10.978, Y) * ff_v, 0.0)
     ff_blue = np.where(fin_outer, smoothstep(-11.368, -11.352, Y) * smoothstep(-11.072, -11.088, Y) * ff_v, 0.0)
@@ -680,32 +680,32 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
     #   'PO' at [-4.34, -4.98] ('P' left/forward, 'O' right -> reads PO [O] S), 'S' at -8.05
     #   'R5868' descending in Y: [-9.34, -9.51, -9.68, -9.85, -10.02]
     code_u_range = (-10.6, -3.4)
-    code_v_range = (-0.98, 0.70)
+    code_v_range = (-0.75, 1.05)
 
     po_stbd = rasterize_raf_string(
-        "PO", [-4.98, -4.34], -0.14, 0.94, 0.52, 0.138,
+        "PO", [-4.98, -4.34], -0.04, 0.94, 0.52, 0.138,
         code_u_range, code_v_range, ppm=220, mirror_u=False,
     )
     po_port = rasterize_raf_string(
-        "PO", [-4.34, -4.98], -0.14, 0.94, 0.52, 0.138,
+        "PO", [-4.34, -4.98], -0.04, 0.94, 0.52, 0.138,
         code_u_range, code_v_range, ppm=220, mirror_u=True,
     )
     s_stbd = rasterize_raf_string(
-        "S", [-8.05], -0.14, 0.94, 0.52, 0.138,
+        "S", [-8.05], 0.18, 0.94, 0.52, 0.138,
         code_u_range, code_v_range, ppm=220, mirror_u=False,
     )
     s_port = rasterize_raf_string(
-        "S", [-8.05], -0.14, 0.94, 0.52, 0.138,
+        "S", [-8.05], 0.18, 0.94, 0.52, 0.138,
         code_u_range, code_v_range, ppm=220, mirror_u=True,
     )
     ser_ys_stbd = [-10.02, -9.85, -9.68, -9.51, -9.34]
     ser_ys_port = list(reversed(ser_ys_stbd))
     ser_stbd = rasterize_raf_string(
-        "R5868", ser_ys_stbd, -0.14, 0.25, 0.138, 0.034,
+        "R5868", ser_ys_stbd, 0.26, 0.25, 0.138, 0.034,
         code_u_range, code_v_range, ppm=240, mirror_u=False,
     )
     ser_port = rasterize_raf_string(
-        "R5868", ser_ys_port, -0.14, 0.25, 0.138, 0.034,
+        "R5868", ser_ys_port, 0.26, 0.25, 0.138, 0.034,
         code_u_range, code_v_range, ppm=240, mirror_u=True,
     )
 

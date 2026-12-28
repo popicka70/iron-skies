@@ -1,0 +1,227 @@
+# Side outline of the Messerschmitt Me 262 A-1a in the frame of the model (y forward, z up, metres).
+# Checked by tools/check_side_profile.py (spec 0140).
+#
+# Sources (measured only; reference-photos/ is never committed, and no CC BY-SA drawing is used):
+#   F   USAAF Air Materiel Command, "Me-262 A-1 Pilot's Handbook" (Report F-SU-1111-ND,
+#       10 January 1946, Wright Field, Dayton, OH; public domain US federal publication),
+#       Fig. 8 factory-dimensioned orthographic side profile (overall length 417.63 in = 10.608 m,
+#       nose-to-windscreen-foot 138.43 in = 3.516 m, canopy base 78.06 in = 1.983 m;
+#       145.36 px/m, aligned +1.01 deg to the level flight-datum frame).
+#   S   Wikimedia Commons "File:Messerschmitt Me 262.svg" (CC0 1.0 vector side profile,
+#       251.98 px/m, aligned +0.56 deg), cross-checked against public-domain USAF photographs
+#       (050606-F-1234P-055, 060912-F-1234S-012, FE-108) and CC BY 4.0 blueprint-exact replica
+#       D-IMTT (3400x1912) for the smooth teardrop canopy, aft-sloped Jumo 004B nacelles, and fin.
+#   H   Published Me 262 A-1a dimensions & gear_reference.toml (span 12.60 m, length 10.60 m,
+#       max fuselage width 5 ft 6 in = 1.676 m, free-oleo height 12 ft 4 in = 3.76 m,
+#       main track 2.60 m, tyres 840x300 mm main & 660x160 mm nose, wheelbase 3.90-3.97 m).
+#
+# Frame: nose tip at y = +3.950 m, rudder trailing edge at y = -6.647 m (length 10.598 m),
+# windscreen bow at y = -0.064 m, free-oleo ground contact at z = -2.030 m.
+
+tolerance_m = 0.03
+
+# Upper outline: shark nose, gun-bay deck, windscreen, teardrop hood, rear glazing, spine, fin. [y, z]
+top = [
+  [3.70, 0.095], [3.30, 0.225], [2.90, 0.315], [2.50, 0.382], [2.10, 0.435],
+  [1.70, 0.480], [1.30, 0.508], [0.90, 0.525], [0.55, 0.542],
+  # Armoured windscreen & arched teardrop canopy hood (F & S; bow at y=-0.064, crown at y=-0.40)
+  [0.25, 0.680, 0.04], [-0.05, 0.815, 0.04], [-0.35, 0.855], [-0.70, 0.825], [-1.05, 0.755],
+  # Fixed rear teardrop glazing tapering smoothly into the triangular dorsal spine (F, S & USAF photos; no rear fairing cliff)
+  [-1.40, 0.640], [-1.70, 0.540], [-2.00, 0.435], [-2.20, 0.410],
+  # Rear fuselage dorsal spine tapering cleanly to fin root (F & S)
+  [-2.50, 0.390], [-2.90, 0.345], [-3.40, 0.285], [-3.90, 0.225], [-4.20, 0.190],
+  # Swept vertical fin upper crown (steep leading & trailing edges checked via [[edge]])
+  [-5.95, 1.710], [-6.10, 1.720], [-6.25, 1.700],
+]
+
+# Lower outline: nose underside, twin Jumo 004B underslung nacelles, rear triangular fuselage belly. [y, z]
+bottom = [
+  [3.70, -0.335], [3.30, -0.445], [2.90, -0.545], [2.50, -0.615], [2.10, -0.660],
+  # Underslung Jumo 004B nacelles (~1.5 deg tail-down thrust line matching S & D-IMTT)
+  [1.50, -1.210], [1.10, -1.245], [0.60, -1.262], [0.10, -1.275], [-0.40, -1.292],
+  [-0.90, -1.308], [-1.35, -1.305], [-1.65, -1.265],
+  # Rear fuselage belly tapering upward to rudder post (F & S)
+  [-2.20, -0.750], [-2.60, -0.725], [-3.10, -0.695], [-3.60, -0.665], [-4.10, -0.635],
+  [-4.60, -0.595], [-5.10, -0.565], [-5.60, -0.535], [-6.05, -0.500], [-6.35, -0.450],
+]
+
+# Steep edges and structural stations.
+[[edge]]
+name = "nose tip"
+node = ["FuselageFront"]
+edge = "front"
+z = -0.05
+y = 3.930
+tolerance_m = 0.025
+
+[[edge]]
+name = "windscreen slope"
+node = ["Canopy"]
+edge = "front"
+z = 0.70
+y = 0.200
+tolerance_m = 0.035
+
+[[edge]]
+name = "Jumo 004B nacelle intake lip"
+node = ["ExteriorStatic"]
+edge = "front"
+z = -0.80
+y = 1.885
+tolerance_m = 0.04
+
+[[edge]]
+name = "Jumo 004B nacelle exhaust nozzle"
+node = ["ExteriorStatic"]
+edge = "rear"
+z = -0.80
+y = -1.930
+tolerance_m = 0.04
+
+[[edge]]
+name = "fin leading edge, low"
+node = ["ExteriorStatic"]
+edge = "front"
+z = 0.80
+y = -4.990
+tolerance_m = 0.035
+
+[[edge]]
+name = "fin leading edge, high"
+node = ["ExteriorStatic"]
+edge = "front"
+z = 1.30
+y = -5.500
+tolerance_m = 0.035
+
+[[edge]]
+name = "rudder trailing edge, low"
+node = ["Rudder", "FuselageRear", "ExteriorStatic"]
+edge = "rear"
+z = 0.20
+y = -6.605
+tolerance_m = 0.025
+
+[[edge]]
+name = "rudder trailing edge, mid"
+node = ["Rudder", "ExteriorStatic"]
+edge = "rear"
+z = 0.80
+y = -6.555
+tolerance_m = 0.025
+
+[[edge]]
+name = "rudder trailing edge, high"
+node = ["Rudder", "ExteriorStatic"]
+edge = "rear"
+z = 1.30
+y = -6.505
+tolerance_m = 0.025
+
+# Part levels.
+[[level]]
+name = "tailplane"
+node = ["ElevatorL", "ElevatorR"]
+window = [-6.30, -5.85]
+side = "middle"
+z = 0.455
+
+[[level]]
+name = "canopy hood crown"
+node = ["CanopyHoodGlass"]
+window = [-0.95, -0.08]
+side = "high"
+z = 0.855
+tolerance_m = 0.025
+
+[[level]]
+name = "fin tip"
+node = ["ExteriorStatic"]
+window = [-6.40, -5.80]
+side = "high"
+z = 1.725
+tolerance_m = 0.03
+
+[[level]]
+name = "nacelle lowest skin"
+node = ["ExteriorStatic"]
+window = [-1.50, 1.40]
+side = "low"
+z = -1.315
+
+[[level]]
+name = "fuselage centre belly"
+node = ["FuselageCenter"]
+window = [-1.00, 0.40]
+side = "low"
+z = -0.830
+
+[[level]]
+name = "nose gun-bay deck"
+node = ["FuselageFront"]
+window = [0.60, 1.20]
+side = "high"
+z = 0.520
+
+# Half widths from factory dimensions & planform (H: span 12.60 m, max fuselage width 5 ft 6 in = 1.676 m).
+[[width]]
+name = "fuselage, nose"
+node = ["FuselageFront"]
+y = 2.50
+x = 0.600
+
+[[width]]
+name = "fuselage, maximum at cockpit chine"
+node = ["FuselageCenter"]
+y = -0.40
+x = 0.838
+tolerance_m = 0.025
+
+[[width]]
+name = "fuselage, rear"
+node = ["FuselageRear"]
+y = -3.00
+x = 0.625
+
+[[width]]
+name = "canopy hood half-width"
+node = ["CanopyHoodGlass"]
+y = -0.40
+x = 0.392
+tolerance_m = 0.02
+
+[[width]]
+name = "wingtip half-span"
+node = ["ExteriorStatic", "AileronL", "AileronR"]
+y = -1.35
+x = 6.300
+tolerance_m = 0.03
+
+[[width]]
+name = "tailplane half-span"
+node = ["ExteriorStatic", "ElevatorL", "ElevatorR"]
+y = -6.05
+x = 1.885
+tolerance_m = 0.03
+
+# Parts standing out of the fuselage silhouette (H & gear_reference.toml).
+[[part]]
+name = "main wheel (840 x 300 mm)"
+node = ["GearWheelR_tyre"]
+at_y = { middle = -0.402 }
+at_z = { low = -2.030, high = -1.190 }
+tolerance_m = 0.025
+
+[[part]]
+name = "nose wheel (660 x 160 mm)"
+node = ["GearWheelTail_tyre"]
+at_y = { middle = 3.500 }
+at_z = { low = -2.030, high = -1.370 }
+tolerance_m = 0.025
+
+[[part]]
+name = "Jumo 004B compressor face"
+node = ["CompressorR"]
+at_y = { middle = 1.564 }
+at_z = { middle = -0.772 }
+tolerance_m = 0.03

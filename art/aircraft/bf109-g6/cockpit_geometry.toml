@@ -27,6 +27,7 @@ penetration_exceptions = { "CabinShadow*" = "non-visible shadow proxy" }
 
 [see_through]
 deck_objects = ["Forward cowl deck bridge"]
+require_extended_heads = true
 
 [bar_ends]
 bars = ["Straight Erla bow*", "Erla sill rail*", "Windscreen armour channel*", "Windscreen quarter base*", "Windscreen roof rail*"]
@@ -49,3 +50,47 @@ panel_materials = ["*Crackle*", "*Blind*"]
 [controls]
 column_objects = ["ControlColumn"]
 require_control_column = true
+
+# Stations of the real Bf 109 G-6 cockpit in the frame of the model (x right, y forward, z up, metres).
+# The GRIP420 donor cockpit opening places the front windscreen bow at y = +0.330 (~6 cm aft of H5's +0.39),
+# so side-view cockpit stations from H5 shift by -0.06 m in y and map vertically via z = 0.035 + h (side_profile.toml).
+# Sources (local measure-only copies in reference-photos/, never committed):
+#   G6R3   Smithsonian NASM Bf 109 G-6/R3 cockpit photograph (CC0)
+#   G10    NMUSAF Bf 109 G-10 cockpit photographs (PD; panel height, KG 13 stick below sill, trim/flap wheels, O2 console)
+#   H5     B. Huber Bf 109 G-5 3-view (side/top canopy, Revi, seat, forward-leaning Galland-Panzer; shifted -0.06 m in y)
+#   W      bf109_windscreen.py & measure_windscreen_geometry.py (eye/Revi boreline and bow datums)
+[layout]
+item = [
+  { name = "pilot's eye", eye = true, y_mid = [-0.050, 0.030], z_mid = [0.720, 0.025], source = "H5, W" },
+  { name = "front canopy bow", objects = ["Straight Erla bow"], x_size = [0.590, 0.020], y_mid = [0.330, 0.015], z_max = [0.863, 0.020], source = "H5, W" },
+  { name = "armoured windscreen pane", objects = ["ArmourPane"], x_size = [0.390, 0.020], y_max = [0.658, 0.020], z_min = [0.625, 0.020], z_max = [0.845, 0.015], source = "H5, G6R3, W" },
+  { name = "main instrument panel", objects = ["Main instrument panel"], x_size = [0.610, 0.025], y_mid = [0.590, 0.025], z_min = [0.195, 0.025], z_max = [0.612, 0.020], source = "G6R3, G10, H5" },
+  { name = "Direction dial", objects = ["Direction dial"], x_mid = [-0.125, 0.015], y_mid = [0.561, 0.020], z_mid = [0.488, 0.015], source = "G6R3, G10" },
+  { name = "Horizon dial", objects = ["Horizon dial"], x_mid = [-0.025, 0.015], y_mid = [0.561, 0.020], z_mid = [0.488, 0.015], source = "G6R3, G10" },
+  { name = "Boost dial", objects = ["Boost dial"], x_mid = [0.088, 0.015], y_mid = [0.585, 0.020], z_mid = [0.468, 0.015], source = "G6R3, G10" },
+  { name = "Climb dial", objects = ["Climb dial"], x_mid = [0.174, 0.015], y_mid = [0.586, 0.020], z_mid = [0.472, 0.015], source = "G6R3, G10" },
+  { name = "Clock dial", objects = ["Clock dial"], x_mid = [0.098, 0.015], y_mid = [0.594, 0.020], z_mid = [0.548, 0.015], source = "G6R3" },
+  { name = "Altitude dial", objects = ["Altitude dial"], x_mid = [-0.125, 0.015], y_mid = [0.550, 0.020], z_mid = [0.386, 0.015], source = "G6R3, G10" },
+  { name = "Airspeed dial", objects = ["Airspeed dial"], x_mid = [-0.025, 0.015], y_mid = [0.550, 0.020], z_mid = [0.386, 0.015], source = "G6R3, G10" },
+  { name = "Rpm dial", objects = ["Rpm dial"], x_mid = [0.090, 0.015], y_mid = [0.576, 0.020], z_mid = [0.377, 0.015], source = "G6R3, G10" },
+  { name = "PropPitch dial", objects = ["PropPitch dial"], x_mid = [0.172, 0.015], y_mid = [0.576, 0.020], z_mid = [0.383, 0.015], source = "G6R3, G10" },
+  { name = "Coolant dial", objects = ["Coolant dial"], x_mid = [0.238, 0.015], y_mid = [0.572, 0.020], z_mid = [0.343, 0.015], source = "G6R3, G10" },
+  { name = "OilTemp dial", objects = ["OilTemp dial"], x_mid = [0.142, 0.015], y_mid = [0.567, 0.020], z_mid = [0.297, 0.015], source = "G6R3, G10" },
+  { name = "Fuel dial", objects = ["Fuel dial"], x_mid = [0.214, 0.015], y_mid = [0.565, 0.020], z_mid = [0.275, 0.015], source = "G6R3, G10" },
+  { name = "Pressure dial", objects = ["Pressure dial"], x_mid = [0.156, 0.015], y_mid = [0.560, 0.020], z_mid = [0.232, 0.015], source = "G6R3, G10" },
+  { name = "Revi 16 B housing", objects = ["Revi 16 B casting"], x_mid = [0.000, 0.015], y_mid = [0.439, 0.025], z_mid = [0.656, 0.020], source = "G6R3, H5, W" },
+  { name = "reflector glass", objects = ["ReflectorPane"], x_mid = [0.000, 0.010], y_mid = [0.445, 0.025], z_mid = [0.720, 0.015], source = "G6R3, W" },
+  { name = "KG 13 stick grip", objects = ["KG 13 grip casting", "Grip switch housing"], y_mid = [0.115, 0.040], z_max = [0.395, 0.025], source = "G6R3, G10 (below sill & lower panel edge)" },
+  { name = "stick gimbal", objects = ["Column gimbal"], y_mid = [0.153, 0.040], z_mid = [0.024, 0.025], source = "G6R3, G10" },
+  { name = "rudder pedals", objects = ["Pedal stirrup*"], x_size = [0.373, 0.035], y_mid = [0.440, 0.050], z_mid = [0.229, 0.035], source = "G6R3, G10" },
+  { name = "cockpit floor", objects = ["Cockpit floor pan"], z_min = [0.006, 0.025], source = "G6R3, G10" },
+  { name = "seat pan", objects = ["Seat bucket"], y_mid = [-0.242, 0.045], z_mid = [0.134, 0.035], source = "G6R3, G10, H5" },
+  { name = "seat back", objects = ["Seat back"], y_mid = [-0.384, 0.040], z_mid = [0.272, 0.035], source = "G6R3, H5" },
+  { name = "Galland-Panzer head armour", objects = ["RearArmourPane"], y_min = [-0.365, 0.035], y_max = [-0.305, 0.035], z_max = [0.822, 0.025], source = "H5 (forward-leaning Galland-Panzer behind eye)" },
+  { name = "headrest pad", objects = ["Headrest"], y_mid = [-0.350, 0.035], z_mid = [0.614, 0.030], source = "H5 (27-30 cm behind pilot eye)" },
+  { name = "throttle quadrant", objects = ["Throttle quadrant casing"], y_mid = [0.221, 0.045], z_mid = [0.285, 0.035], source = "G6R3, G10" },
+  { name = "trim handwheel", objects = ["Trim handwheel knurled rim"], y_mid = [-0.026, 0.045], z_mid = [0.258, 0.035], source = "G6R3, G10" },
+  { name = "flap handwheel", objects = ["Flap handwheel knurled rim"], y_mid = [0.008, 0.045], z_mid = [0.240, 0.035], source = "G6R3, G10" },
+  { name = "electrical breaker panel", objects = ["Breaker Bakelite face"], y_mid = [0.220, 0.045], z_mid = [0.276, 0.035], source = "G6R3, G10" },
+  { name = "oxygen regulator console", objects = ["Oxygen regulator console"], y_mid = [0.045, 0.045], z_mid = [0.285, 0.035], source = "G6R3, G10" },
+]

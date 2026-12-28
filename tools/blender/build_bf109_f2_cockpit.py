@@ -1522,17 +1522,17 @@ def build_tub(c: Bf109ShowcaseCockpit, ext: dict) -> None:
     c.skin("Column pleated boot", [r + [r[0]] for r in boot_rings], "rubber", thickness=0.003, smooth=True)
 
     col_parts = [
-        c.tube("Control column", [(0, .164, .062), (0, .145, .175), (-.010, .124, .295),
-                                  (-.014, .118, .362)], .0165, "frame", 4),
-        c.box("KG 13 grip casting", (-.014, .112, .410), (.052, .054, .114), "black", .020, (.19, 0, -.12)),
-        c.box("Grip palm heel", (-.022, .098, .362), (.066, .042, .026), "black", .009),
-        c.box("Grip switch housing", (-.011, .115, .462), (.058, .048, .030), "frame", .010),
-        c.knob_sculpted("Grip button cap", -.026, .088, .451, .010, .009, .010, "red"),
-        c.strip("KG 13 cannon trigger", (-.014, .146, .429), (-.014, .152, .395), .008, .012, "alloy"),
-        c.strip("KG 13 fold-over safety", (-.014, .144, .442), (-.002, .120, .455), .009, .006, "steel"),
-        c.rod("Grip guard", (.016, .095, .406), (.016, .094, .452), .005, "steel", 12),
+        c.tube("Control column", [(0, .164, .062), (0, .145, .155), (-.010, .124, .235),
+                                  (-.014, .118, .282)], .0165, "frame", 4),
+        c.box("KG 13 grip casting", (-.014, .112, .330), (.052, .054, .114), "black", .020, (.19, 0, -.12)),
+        c.box("Grip palm heel", (-.022, .098, .282), (.066, .042, .026), "black", .009),
+        c.box("Grip switch housing", (-.011, .115, .382), (.058, .048, .030), "frame", .010),
+        c.knob_sculpted("Grip button cap", -.026, .088, .371, .010, .009, .010, "red"),
+        c.strip("KG 13 cannon trigger", (-.014, .146, .349), (-.014, .152, .315), .008, .012, "alloy"),
+        c.strip("KG 13 fold-over safety", (-.014, .144, .362), (-.002, .120, .375), .009, .006, "steel"),
+        c.rod("Grip guard", (.016, .095, .326), (.016, .094, .372), .005, "steel", 12),
         c.tube("Stick trigger cable", [
-            (-.018, .128, .360), (-.024, .142, .250), (-.020, .156, .140), (-.012, .162, .065),
+            (-.018, .128, .280), (-.024, .142, .210), (-.020, .156, .130), (-.012, .162, .065),
         ], .0036, "rubber", 3),
     ]
     c.animated_specs.append(("ControlColumn", col_parts, (0.0, .153, .024), None))
@@ -1694,33 +1694,36 @@ def build_canopy(c: Bf109ShowcaseCockpit, ext: dict) -> None:
     sh_obj.data.name = "CabinShadowCanopy"
     c.live.append(sh_obj)
 
-    # Authentic Bf 109 F-2 solid 8 mm RLM 66 curved steel head & shoulder armour plate bolted inside rear birdcage hoop
+    # Authentic Bf 109 F-2 forward-leaning 8 mm RLM 66 curved steel head & shoulder armour plate
     # (NO transparent G-6 Galland Panzer glass! Keep RearArmourPane tucked flush behind the steel plate for
     # FighterCockpit.cs Fit.Bf109 contract compatibility.)
-    back_stub = [(-.080, -.514, .650), (.080, -.514, .650),
-                 (.068, -.532, .790), (-.068, -.532, .790)]
+    back_stub = [(-.080, -.370, .650), (.080, -.370, .650),
+                 (.068, -.328, .790), (-.068, -.328, .790)]
     c.pane("RearArmourPane", back_stub)
-    # Solid curved 8 mm steel head armour shield + riveted side gussets + top lip
-    armour_plate_pts = [
-        (-.145, .625), (.145, .625), (.132, .725), (.106, .815),
-        (0.0, .828), (-.106, .815), (-.132, .725),
+    # Forward-leaning curved 8 mm steel head armour shield + riveted side gussets + top lip
+    armour_rows = [
+        [(-.145, -.365, .625), (0.0, -.361, .625), (.145, -.365, .625)],
+        [(-.132, -.335, .725), (0.0, -.331, .725), (.132, -.335, .725)],
+        [(-.106, -.309, .815), (0.0, -.305, .815), (.106, -.309, .815)],
+        [(-.078, -.305, .828), (0.0, -.302, .828), (.078, -.305, .828)],
     ]
-    c.plate("F2 steel head armour", armour_plate_pts, -.512, .016, "frame", .005)
-    c.box("F2 head armour brow lip", (0.0, -.516, .822), (.205, .042, .016), "frame", .004)
+    c.skin("F2 steel head armour", armour_rows, "frame", thickness=0.016, smooth=False)
+    c.box("F2 head armour brow lip", (0.0, -.310, .824), (.195, .042, .016), "frame", .004)
     for side in (-1, 1):
-        c.box("F2 head armour flange", (side * .136, -.518, .718), (.020, .036, .185), "frame", .004)
+        c.box("F2 head armour flange", (side * .128, -.338, .718), (.020, .036, .185), "frame", .004, (-.29, 0, 0))
         for bz in (.648, .720, .792):
             bx = side * (.126 if bz < .75 else .094)
-            c.disk("Head armour bolt", (bx, -.494, bz), .0042, .0048, "alloy", 6, (0, 1, 0))
-    c.box("Rear armour centre brace", (0, -.502, .640), (.260, .022, .020), "frame", .003)
+            by = -.365 + (bz - .625) * .295 + .008
+            c.disk("Head armour bolt", (bx, by, bz), .0042, .0048, "alloy", 6, (0, 0.95, -0.31))
+    c.box("Rear armour centre brace", (0, -.365, .640), (.260, .022, .020), "frame", .003)
     c.plate("Rear head-plate", [(-.180, .378), (.180, .378), (.160, .645), (-.160, .645)],
-            -.520, .026, "frame", .007)
-    c.knob_sculpted("Headrest", 0.0, -.482, .614, .073, .024, .035, "leather")
-    c.tube("Headrest welt", [(.072 * math.cos(math.tau * k / 48), -.482, .614 + .034 * math.sin(math.tau * k / 48))
+            -.391, .026, "frame", .007)
+    c.knob_sculpted("Headrest", 0.0, -.352, .614, .073, .024, .035, "leather")
+    c.tube("Headrest welt", [(.072 * math.cos(math.tau * k / 48), -.352, .614 + .034 * math.sin(math.tau * k / 48))
                              for k in range(49)], .0016, "black", 1)
     for xq in (-.030, .030):
-        c.tube("Headrest stitch", [(xq, -.4640, .590), (xq, -.4590, .603), (xq, -.4578, .614),
-                                   (xq, -.4590, .625), (xq, -.4640, .638)], .0009, "black", 1)
+        c.tube("Headrest stitch", [(xq, -.3340, .590), (xq, -.3290, .603), (xq, -.3278, .614),
+                                   (xq, -.3290, .625), (xq, -.3340, .638)], .0009, "black", 1)
 
     for y in (-.43, -.17, .095):
         sill_pt = hood_ring_on(hood_bvh, y, 49, 0.452)[0]

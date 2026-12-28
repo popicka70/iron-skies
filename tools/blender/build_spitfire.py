@@ -456,6 +456,7 @@ def classify_aerial_mast(islands: list[dict]) -> dict[str, list[dict]]:
         "gear_door_l": [],
         "gear_door_r": [],
         "details_painted": [],
+        "aerial_mast": [],
         "cockpit_door": [],
     }
     for isl in islands:
@@ -533,8 +534,11 @@ def classify_aerial_mast(islands: list[dict]) -> dict[str, list[dict]]:
         # Port cockpit entry door panel outline (x < -0.30, -0.2 < y < 0.3, z 0.15..0.52)
         elif ctr.x < -0.30 and -0.25 < ctr.y < 0.30 and 0.15 < ctr.z < 0.50:
             groups["cockpit_door"].append(isl)
+        # Dorsal VHF aerial mast (x ~ 0, y in [-1.10, -0.78], z_max > 1.35) -> ExteriorHardware
+        elif abs(ctr.x) < 0.06 and -1.10 < ctr.y < -0.78 and hi.z > 1.35:
+            groups["aerial_mast"].append(isl)
         else:
-            # Mast, cannon blisters, cannon fairings, outboard stubs, chin carb
+            # Cannon blisters, cannon fairings, outboard stubs, chin carb
             # intake, twin radiator baths + shutters, tailwheel fairing, nose
             # fuel cap, rear canopy tracks.
             groups["details_painted"].append(isl)
@@ -1583,11 +1587,57 @@ def main() -> None:
         flap_obj = join_meshes(f"Flap{suffix}", flap_parts, exterior)
         return flap_obj, upper_obj, bay_parts
 
+    # Reshape MH434's slightly over-tall/full vertical Fin + Rudder to the measured standard
+    # rounded Spitfire LF Mk IX profile (IWM E(MOS) 1323 MJ502, CH 5291, CC0 Mk Vb: crown
+    # +1.595 m, fin LE -3.995..-4.310), preserving the exact vertical rudder hinge at Y = -4.591,
+    # untouched aft rudder TE at Y <= -4.86, and continuous fin-tip transition (<= 2.5 mm).
+    def _smoothstep(e0: float, e1: float, x: float) -> float:
+        t = max(0.0, min(1.0, (x - e0) / max(e1 - e0, 1e-6)))
+        return t * t * (3.0 - 2.0 * t)
+
+    def _warp_mk9_tail_islands(isls: list[dict]) -> list[dict]:
+        y_h = -4.591
+        z0 = 0.68
+        out = []
+        for isl in isls:
+            new_coords = []
+            for p in isl["coords"]:
+                y, z = p.y, p.z
+                if z > z0:
+                    wz = _smoothstep(z0, 0.88, z)
+                    wy_z = 1.0 - _smoothstep(4.58, 4.86, -y)
+                    t_z = max(0.0, (z - z0) / (1.665 - z0))
+                    z_new = z - 0.068 * (t_z ** 0.95) * wz * wy_z
+                    if y > y_h:
+                        frac_y = (
+                            0.145 * (1.0 - 0.55 * _smoothstep(0.82, 1.15, z))
+                            + 0.055 * _smoothstep(1.20, 1.50, z)
+                        ) * wz
+                        y_new = y_h + (y - y_h) * (1.0 - frac_y)
+                    else:
+                        y_new = y
+                    new_coords.append(Vector((p.x, y_new, z_new)))
+                else:
+                    new_coords.append(p.copy())
+            lo = Vector((min(q.x for q in new_coords), min(q.y for q in new_coords), min(q.z for q in new_coords)))
+            hi = Vector((max(q.x for q in new_coords), max(q.y for q in new_coords), max(q.z for q in new_coords)))
+            d = dict(isl)
+            d["coords"] = new_coords
+            d["min"] = lo
+            d["max"] = hi
+            d["size"] = hi - lo
+            d["ctr"] = (lo + hi) * 0.5
+            out.append(d)
+        return out
+
+    fin_isls_warped = _warp_mk9_tail_islands(am_grp["fin"])
+    rudder_isls_warped = _warp_mk9_tail_islands(am_grp["rudder"])
+
     _, flap_upper_l, flap_bay_l = build_split_flap("L", -1.0, am_grp["flap_l"], 0.14)
     _, flap_upper_r, flap_bay_r = build_split_flap("R", 1.0, am_grp["flap_r"], 0.14)
     build_hinged_surface("ElevatorL", am_grp["elevator_l"], 0.14, "tail_le")
     build_hinged_surface("ElevatorR", am_grp["elevator_r"], 0.14, "tail_le")
-    build_hinged_surface("Rudder", am_grp["rudder"], 0.20, "rudder")
+    build_hinged_surface("Rudder", rudder_isls_warped, 0.20, "rudder")
 
     # Twin underwing radiator exit flaps (automatic thermostatic shutters, hinged at forward edge)
     for side, suffix in (("l", "L"), ("r", "R")):
@@ -1618,7 +1668,7 @@ def main() -> None:
         flap_upper_l,
         flap_upper_r,
         make_mesh_from_islands("Tailplane", am_grp["tailplane"], exterior, mats["airframe"], decimate_ratio=0.11, split_angle_deg=28.0),
-        make_mesh_from_islands("Fin", am_grp["fin"], exterior, mats["airframe"], decimate_ratio=0.22, split_angle_deg=32.0),
+        make_mesh_from_islands("Fin", fin_isls_warped, exterior, mats["airframe"], decimate_ratio=0.22, split_angle_deg=32.0),
         make_mesh_from_islands("WingFillets", am_grp["fillets"], exterior, mats["airframe"], decimate_ratio=0.40, split_angle_deg=45.0),
         make_mesh_from_islands("PaintedDetails", am_grp["details_painted"], exterior, mats["airframe"], decimate_ratio=0.65, split_angle_deg=38.0),
         make_mesh_from_islands("SpinnerCone", bfp_grp["spinner_cone"], exterior, mats["airframe"], decimate_ratio=0.60, split_angle_deg=45.0),
@@ -1642,6 +1692,8 @@ def main() -> None:
         hardware_parts.append(make_mesh_from_islands("CannonBarrels", bfp_grp["gun_barrels"], exterior, mats["gun_metal"], split_angle_deg=42.0))
     if bfp_grp["gun_ports"]:
         hardware_parts.append(make_mesh_from_islands("GunPorts", bfp_grp["gun_ports"], exterior, mats["exhaust_bore"], split_angle_deg=60.0))
+    if am_grp["aerial_mast"]:
+        hardware_parts.append(make_mesh_from_islands("AerialMast", am_grp["aerial_mast"], exterior, mats["dark"], split_angle_deg=38.0))
     if bfp_grp["pitot_and_aerial"]:
         hardware_parts.append(make_mesh_from_islands("PitotAerial", bfp_grp["pitot_and_aerial"], exterior, mats["gun_metal"], split_angle_deg=42.0))
     if carb_islands or bfp_grp["radiator_matrices"]:

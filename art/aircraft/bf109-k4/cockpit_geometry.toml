@@ -27,6 +27,7 @@ penetration_exceptions = { "CabinShadow*" = "non-visible shadow proxy" }
 
 [see_through]
 deck_objects = ["Forward cowl deck bridge"]
+require_extended_heads = true
 
 [bar_ends]
 bars = ["Straight Erla bow*", "Erla sill rail*", "Windscreen armour channel*", "Windscreen quarter base*", "Windscreen roof rail*", "Erla roof rail*"]
@@ -41,7 +42,7 @@ drop = [0.22, 0.36]
 
 [pilot]
 eye_m = [0.0, -0.05, 0.72]
-windscreen_bow_z_m = 0.835
+windscreen_bow_z_m = 0.860
 reflector_objects = ["ReflectorPane"]
 frame_materials = ["*Frame*"]
 panel_materials = ["*Crackle*", "*Blind*"]
@@ -49,3 +50,49 @@ panel_materials = ["*Crackle*", "*Blind*"]
 [controls]
 column_objects = ["ControlColumn"]
 require_control_column = true
+
+# Stations of the real Bf 109 K-4 cockpit in the frame of the model (x right, y forward, z up, metres).
+# The GRIP420 donor cockpit opening places the front windscreen bow at y = +0.330 (~6 cm aft of HK4's +0.39),
+# so side-view cockpit stations from HK4 shift by -0.06 m in y and map vertically via z = 0.035 + h (side_profile.toml).
+# Sources (local measure-only copies in reference-photos/, never committed):
+#   K4M    Bf 109 K-4 Flugzeug-Handbuch Teil 9A Abb. 1 (1944 factory manual, PD; K-4 blind-flying & MW 50 dial layout)
+#   G10    NMUSAF Bf 109 G-10 cockpit photographs (PD; late-war Erla panel height, KG 13 stick below sill, controls)
+#   HK4    B. Huber Bf 109 K-4 3-view (flush Erla-Haube crown, Revi 16 B, seat, forward-leaning Galland-Panzer)
+#   W      bf109_windscreen.py & measure_windscreen_geometry.py (eye/Revi boreline and bow datums)
+[layout]
+item = [
+  { name = "pilot's eye", eye = true, y_mid = [-0.050, 0.030], z_mid = [0.720, 0.025], source = "HK4, W" },
+  { name = "front canopy bow", objects = ["Straight Erla bow"], x_size = [0.590, 0.020], y_mid = [0.330, 0.015], z_max = [0.863, 0.020], source = "HK4 (flush Erla roof), W" },
+  { name = "armoured windscreen pane", objects = ["ArmourPane"], x_size = [0.390, 0.020], y_max = [0.658, 0.020], z_min = [0.625, 0.020], z_max = [0.845, 0.015], source = "HK4, W" },
+  { name = "main instrument panel", objects = ["Main instrument panel"], x_size = [0.610, 0.025], y_mid = [0.590, 0.025], z_min = [0.195, 0.025], z_max = [0.612, 0.020], source = "K4M, G10, HK4" },
+  { name = "Airspeed dial", objects = ["Airspeed dial"], x_mid = [-0.142, 0.015], y_mid = [0.561, 0.020], z_mid = [0.483, 0.015], source = "K4M (item 35)" },
+  { name = "Horizon dial", objects = ["Horizon dial"], x_mid = [-0.045, 0.015], y_mid = [0.561, 0.020], z_mid = [0.483, 0.015], source = "K4M (item 36)" },
+  { name = "Climb dial", objects = ["Climb dial"], x_mid = [0.046, 0.015], y_mid = [0.561, 0.020], z_mid = [0.483, 0.015], source = "K4M (item 37)" },
+  { name = "Altitude dial", objects = ["Altitude dial"], x_mid = [-0.142, 0.015], y_mid = [0.551, 0.020], z_mid = [0.392, 0.015], source = "K4M (item 38)" },
+  { name = "Direction dial", objects = ["Direction dial"], x_mid = [-0.045, 0.015], y_mid = [0.551, 0.020], z_mid = [0.392, 0.015], source = "K4M (item 39)" },
+  { name = "Homing dial", objects = ["Homing dial"], x_mid = [0.046, 0.015], y_mid = [0.551, 0.020], z_mid = [0.392, 0.015], source = "K4M (item 40)" },
+  { name = "MW50 dial", objects = ["MW50 dial"], x_mid = [0.126, 0.015], y_mid = [0.594, 0.020], z_mid = [0.548, 0.015], source = "K4M (item 34)" },
+  { name = "Pressure dial", objects = ["Pressure dial"], x_mid = [0.138, 0.015], y_mid = [0.586, 0.020], z_mid = [0.474, 0.015], source = "K4M (item 42)" },
+  { name = "Coolant dial", objects = ["Coolant dial"], x_mid = [0.208, 0.015], y_mid = [0.586, 0.020], z_mid = [0.474, 0.015], source = "K4M (item 43)" },
+  { name = "Rpm dial", objects = ["Rpm dial"], x_mid = [0.138, 0.015], y_mid = [0.578, 0.020], z_mid = [0.397, 0.015], source = "K4M (item 44)" },
+  { name = "OilTemp dial", objects = ["OilTemp dial"], x_mid = [0.214, 0.015], y_mid = [0.578, 0.020], z_mid = [0.405, 0.015], source = "K4M (item 46)" },
+  { name = "PropPitch dial", objects = ["PropPitch dial"], x_mid = [0.214, 0.015], y_mid = [0.571, 0.020], z_mid = [0.333, 0.015], source = "K4M (item 47)" },
+  { name = "Boost dial", objects = ["Boost dial"], x_mid = [0.138, 0.015], y_mid = [0.569, 0.020], z_mid = [0.311, 0.015], source = "K4M (item 48)" },
+  { name = "Fuel dial", objects = ["Fuel dial"], x_mid = [0.206, 0.015], y_mid = [0.563, 0.020], z_mid = [0.260, 0.015], source = "K4M" },
+  { name = "Clock dial", objects = ["Clock dial"], x_mid = [0.136, 0.015], y_mid = [0.561, 0.020], z_mid = [0.238, 0.015], source = "K4M" },
+  { name = "Revi 16 B housing", objects = ["Revi 16 B casting"], x_mid = [0.000, 0.015], y_mid = [0.439, 0.025], z_mid = [0.656, 0.020], source = "K4M (item 32), HK4, W" },
+  { name = "reflector glass", objects = ["ReflectorPane"], x_mid = [0.000, 0.010], y_mid = [0.445, 0.025], z_mid = [0.720, 0.015], source = "K4M, W" },
+  { name = "KG 13 stick grip", objects = ["KG 13 grip casting", "Grip switch housing"], y_mid = [0.115, 0.040], z_max = [0.395, 0.025], source = "K4M (item 53), G10 (below sill & lower panel edge)" },
+  { name = "stick gimbal", objects = ["Column gimbal"], y_mid = [0.153, 0.040], z_mid = [0.024, 0.025], source = "K4M, G10" },
+  { name = "rudder pedals", objects = ["Pedal stirrup*"], x_size = [0.373, 0.035], y_mid = [0.440, 0.050], z_mid = [0.229, 0.035], source = "K4M, G10" },
+  { name = "cockpit floor", objects = ["Cockpit floor pan"], z_min = [0.006, 0.025], source = "K4M, G10" },
+  { name = "seat pan", objects = ["Seat bucket"], y_mid = [-0.242, 0.045], z_mid = [0.134, 0.035], source = "K4M, G10, HK4" },
+  { name = "seat back", objects = ["Seat back"], y_mid = [-0.384, 0.040], z_mid = [0.272, 0.035], source = "K4M, HK4" },
+  { name = "Galland-Panzer head armour", objects = ["RearArmourPane"], y_min = [-0.365, 0.035], y_max = [-0.305, 0.035], z_max = [0.822, 0.025], source = "HK4 (forward-leaning Galland-Panzer behind eye)" },
+  { name = "headrest pad", objects = ["Headrest"], y_mid = [-0.350, 0.035], z_mid = [0.614, 0.030], source = "HK4 (27-30 cm behind pilot eye)" },
+  { name = "throttle quadrant", objects = ["Throttle quadrant casing"], y_mid = [0.221, 0.045], z_mid = [0.285, 0.035], source = "K4M (item 16), G10" },
+  { name = "trim handwheel", objects = ["Trim handwheel knurled rim"], y_mid = [-0.026, 0.045], z_mid = [0.258, 0.035], source = "K4M (item 1), G10" },
+  { name = "flap handwheel", objects = ["Flap handwheel knurled rim"], y_mid = [0.008, 0.045], z_mid = [0.240, 0.035], source = "K4M (item 2), G10" },
+  { name = "electrical breaker panel", objects = ["Breaker Bakelite face"], y_mid = [0.220, 0.045], z_mid = [0.276, 0.035], source = "K4M (item 60), G10" },
+  { name = "oxygen regulator console", objects = ["Oxygen regulator console"], y_mid = [0.045, 0.045], z_mid = [0.285, 0.035], source = "K4M (items 62-66), G10" },
+]

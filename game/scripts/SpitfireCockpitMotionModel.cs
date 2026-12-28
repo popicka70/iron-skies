@@ -636,7 +636,7 @@ public static class SpitfireCockpitMotionModel
             "p38j" => (0.0f, 0.740f, -0.08f),
             "p39q" => (0.0f, 0.635f, -0.160f),
             // Mosquito: centered cleanly on seat datum (-0.238); widened flat windscreen clears port mullion by >=110 mm.
-            "mosquito-fb6" => (-0.238f, 0.850f, -0.905f),
+            "mosquito-fb6" => (-0.238f, 0.820f, -0.905f),
             "bf110-g4" => (0.0f, 0.905f, -1.040f),
             "hs129" => (0.0f, 0.735f, -0.850f),
             "ju87d" => (0.0f, 0.935f, 0.450f),

@@ -1,7 +1,7 @@
 # Tempest V: one splayed and raked leg per side with levered suspension and the wheel on its inboard side. It swings inboard and aft and
 # shortens. Plate on the leg, small door at the leg top, pointed inner door that hangs open beside the belly (Hendon NV778; three-view 56.9 px/m).
-base = "08b149f21d4c0e804694d1e464ebbee98302ff702cd69e1605630548d3bbd56c"
-base_size = 14952349
+base = "2aadf1eb843281b26b7bd87655d65d6b5c9f5e011a21915c29aa5210ece95eef"
+base_size = 14590641
 
 [materials]
 chrome = [0.80, 0.82, 0.84]
@@ -14,7 +14,7 @@ centre = [0.0, 0.0]
 span = [-4.70, -3.10]
 angles = [-165, -15]
 reach = 0.80
-donor = 1.6
+donor = 0.0
 
 [[heal]]
 name = "wing well"
