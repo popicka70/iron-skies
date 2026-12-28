@@ -1,5 +1,5 @@
-base = "16d896a9089e7d13eb9d8913db1142b92cfc145716282564c55156002e4678c2"
-base_size = 16974445
+base = "33857b8eb50ddd8ff0839d28099f5146e5ef03092bb22292fed004fb5dfec906"
+base_size = 16494163
 
 # Axles, rake of the struts and tyres come from the dimensioned drawing AN 01-75FF-2 (P-38L): track 198 in, axles with the oleos
 # extended 62.0 in (main) and 78.785 in (nose) below the fuselage reference line, which is z = -0.17 m in this model.
