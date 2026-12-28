@@ -1,0 +1,187 @@
+# Side outline of the Messerschmitt Me 163 B-1a Komet in the frame of the model (y forward, z up, metres).
+# Checked by tools/check_side_profile.py (spec 0140).
+#
+# Sources (independent PD/CC0 orthographic drawings & surviving museum airframes; zero GLB sampling):
+#   V   Wikimedia Commons CC0 orthographic 2-view "Me 163 variants" (Me 163B "PK+QL", 1885x1375; side scale
+#       73.45 px/m over 5.963 m nose-to-nozzle length, aligned via 2-point rigid similarity transform from nose tip
+#       to rocket nozzle center -> model (+2.949, +0.094) to (-3.014, +0.001), rotation -0.09 deg). Dorsal mast &
+#       text masked before column digitization.
+#   K   Wikimedia Commons CC0 orthographic 2-view "Me 163B-1a White 18" (575x333; side scale 47.79 px/m over
+#       5.963 m, 2-point rigid transform, rotation +0.79 deg). Agrees with V to within 1-3 cm along spine, canopy, fin.
+#   O   OKL Jan 1945 "Leistungsuebersicht" (Public domain, German Air Force, p. 26 Me 163 / Me 263 3-view with
+#       printed 9300 mm wingspan; plan/front span 331-334 px/m, side length 1895 px). Independently confirms the
+#       flush-faired canopy crown (~+0.84 m), vertical fin crest (~+1.65 m), and planform fuselage half-widths.
+#   R   RAF Museum surviving Me 163 B-1a W.Nr. 191614 (Wikimedia Commons, Public domain, 2816x2112 broadside photo,
+#       ~428 px/m, cross-checked against NMUSAF W.Nr. 191095 PD USAF photo). Independently confirms low flush rear
+#       canopy fairing, sloping dorsal spine, deep belly under cockpit, and tall rounded-trapezoidal vertical fin.
+#   G   art/aircraft/me163-b1a/gear_reference.toml (700x175 mm jettisonable takeoff dolly tyres, 260x85 mm
+#       retractable tailwheel, ventral landing skid).
+#
+# Frame: Blender +Y nose, +Z up, CoG origin; fuselage nose tip at (+2.949, +0.094), rocket nozzle center at
+# (-3.014, +0.001) (L = 5.963 m, nose-to-nozzle axis pitched +0.89 deg), wing span 9.30-9.33 m.
+#
+# Variant & gear-cutout notes:
+#   - Extended ventral landing skid, dorsal HF aerial mast, and port wing pitot live in ExteriorHardware (APART);
+#     `bottom` checks the clean fuselage belly ahead of the tailwheel bay cutout (GearTailDoor* in APART spans
+#     y = -2.86..-2.24 m, so `bottom` stops at y = -2.05 m).
+#   - Takeoff dolly main wheels, retractable tailwheel, and nose generator prop are checked separately in [[part]].
+
+tolerance_m = 0.03
+
+# Upper outline: streamlined nose, low flush-faired bubble canopy, tapering spine, tall vertical fin. [y, z]
+top = [
+  # Forward nose cone & windscreen foot (2-pt rigid mean of V & K; K at y +2.65 where V overlaps plan wing)
+  [2.65, 0.341, 0.04], [2.40, 0.412, 0.04], [2.10, 0.572, 0.04], [1.80, 0.756, 0.04],
+  # Low flush-faired teardrop canopy crown & rear fairing (2-pt rigid V & K, confirmed by O & R: +0.80..+0.84 m)
+  [1.50, 0.806, 0.035], [1.20, 0.811, 0.04], [0.90, 0.802, 0.04], [0.60, 0.793, 0.04],
+  [0.30, 0.771, 0.035], [0.00, 0.759, 0.035],
+  # Tapering dorsal spine aft of canopy fairing (2-pt rigid V & K)
+  [-0.35, 0.715], [-0.70, 0.661], [-1.05, 0.611], [-1.40, 0.550],
+  # Tall vertical fin & rudder crest (2-pt rigid V & K, confirmed by O = +1.649 m)
+  [-1.75, 1.185, 0.055], [-2.05, 1.639, 0.04], [-2.35, 1.661, 0.04], [-2.65, 1.635, 0.04],
+]
+
+# Lower outline: nose underside, deep fuselage belly under cockpit, aft taper ahead of tailwheel bay. [y, z]
+bottom = [
+  # Nose chin & deep belly under cockpit (2-pt rigid mean of V & K, confirmed by R)
+  [2.65, -0.187, 0.04], [2.40, -0.319, 0.04], [2.10, -0.469, 0.045], [1.80, -0.681, 0.045],
+  [1.50, -0.790, 0.045], [1.20, -0.792, 0.04], [0.90, -0.783, 0.04], [0.60, -0.785, 0.04],
+  [0.30, -0.776, 0.04], [0.00, -0.778, 0.045],
+  # Aft fuselage underside tapering toward nozzle ahead of tailwheel bay (y >= -2.05)
+  [-0.35, -0.687, 0.04], [-0.70, -0.655, 0.04], [-1.05, -0.633, 0.04], [-1.40, -0.594, 0.04],
+  [-1.75, -0.572, 0.04], [-2.05, -0.608, 0.04],
+]
+
+# Steep edges: swept vertical fin leading edge and nearly vertical rudder trailing edge (2-pt rigid V & K).
+[[edge]]
+name = "fin leading edge, low"
+node = ["Fin"]
+edge = "front"
+z = 0.850
+y = -1.612
+aft_of = -1.0
+tolerance_m = 0.05
+
+[[edge]]
+name = "fin leading edge, mid"
+node = ["Fin"]
+edge = "front"
+z = 1.050
+y = -1.691
+aft_of = -1.0
+tolerance_m = 0.05
+
+[[edge]]
+name = "fin leading edge, high"
+node = ["Fin"]
+edge = "front"
+z = 1.250
+y = -1.767
+aft_of = -1.0
+tolerance_m = 0.05
+
+[[edge]]
+name = "fin leading edge, upper"
+node = ["Fin"]
+edge = "front"
+z = 1.450
+y = -1.856
+aft_of = -1.0
+tolerance_m = 0.05
+
+[[edge]]
+name = "rudder trailing edge, low"
+node = ["Rudder"]
+edge = "rear"
+z = 0.850
+y = -2.873
+tolerance_m = 0.05
+
+[[edge]]
+name = "rudder trailing edge, mid"
+node = ["Rudder"]
+edge = "rear"
+z = 1.050
+y = -2.849
+tolerance_m = 0.05
+
+[[edge]]
+name = "rudder trailing edge, high"
+node = ["Rudder"]
+edge = "rear"
+z = 1.250
+y = -2.832
+tolerance_m = 0.05
+
+[[edge]]
+name = "rudder trailing edge, upper"
+node = ["Rudder"]
+edge = "rear"
+z = 1.450
+y = -2.814
+tolerance_m = 0.05
+
+# Half-widths from O primary Jan 1945 OKL plan view (334.09 px/m over 9.300 m printed span).
+[[width]]
+name = "wing half-span"
+node = ["ExteriorStatic"]
+y = -0.80
+x = 4.650
+tolerance_m = 0.04
+
+[[width]]
+name = "nose half-width at y +2.45"
+node = ["FuselageFront"]
+y = 2.45
+x = 0.338
+tolerance_m = 0.04
+
+[[width]]
+name = "nose half-width at y +1.95"
+node = ["FuselageFront"]
+y = 1.95
+x = 0.506
+tolerance_m = 0.04
+
+[[width]]
+name = "aft fuselage half-width at y -1.55"
+node = ["FuselageRear"]
+y = -1.55
+x = 0.385
+tolerance_m = 0.04
+
+[[width]]
+name = "aft fuselage half-width at y -2.05"
+node = ["FuselageRear"]
+y = -2.05
+x = 0.256
+tolerance_m = 0.04
+
+[[width]]
+name = "aft fuselage half-width at y -2.55"
+node = ["FuselageRear"]
+y = -2.55
+x = 0.166
+tolerance_m = 0.04
+
+# Standing parts outside the main outline: jettisonable takeoff dolly wheels, tailwheel, nose generator prop.
+[[part]]
+name = "takeoff dolly wheel"
+node = ["GearWheelL_tyre", "GearWheelR_tyre"]
+at_y = { middle = 0.450 }
+at_z = { low = -1.290, high = -0.590 }
+tolerance_m = 0.03
+
+[[part]]
+name = "tail wheel"
+node = ["GearWheelTail_tyre"]
+at_y = { middle = -2.665 }
+at_z = { low = -0.945, high = -0.685 }
+tolerance_m = 0.03
+
+[[part]]
+name = "nose generator propeller"
+node = ["PropellerBlades"]
+at_y = { middle = 2.965 }
+at_z = { middle = 0.088 }
+tolerance_m = 0.03
