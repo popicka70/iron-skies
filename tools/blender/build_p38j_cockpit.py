@@ -1472,22 +1472,41 @@ def build_canopy(c: LightningShowcaseCockpit) -> None:
                 in_n = (ctr - p).normalized()
                 c.rivet("Screw head bow rivet", tuple(p + in_n * 0.0213), tuple(in_n), .0021, "frame")
 
-    # Longitudinal window sill rails (j=0, 20) — NO hallucinated upper crown rails or blocky corner gussets
-    # (real P-38J/L has only the single horizontal side-window header rail below the open overhead hood).
+    # Longitudinal window sill rails (j=0, 20) — terminate cleanly on Inner Rear fairing bow (rings[15])
+    # and anchor at the front into Inner quarter lower rebate R/L along the QuarterPanes lower rim.
     for j, rname in (
         (0, "Inner window sill R"),
         (20, "Inner window sill L"),
     ):
         s = 1.0 if j == 0 else -1.0
-        raw_pts = [ring[j] for ring in rings]
-        # Extend window sill forward cleanly along quarter pane base to front foot y = +0.760
+        raw_pts = [ring[j] for ring in rings[:16]]
+        # Extend window sill forward cleanly along quarter pane base to exact QuarterPanes corner (sill_f)
+        foot_pt = fr_in if s > 0 else fl_in
         w_f = _interp(CANOPY_WIDTH, WS_FOOT_S) - 0.004
-        b_f = FUSELAGE_TOP(WS_FL[1])
-        raw_pts = [(s * w_f, WS_FL[1], b_f)] + raw_pts
+        b_f = FUSELAGE_TOP(foot_pt.y)
+        raw_pts = [(s * w_f, foot_pt.y, b_f)] + raw_pts
         pts = _subdiv(raw_pts, step=0.028)
         in_dir = Vector((-s * 0.78, 0.0, -0.35)).normalized()
         c.swept_section(rname, pts, rail_prof, lambda _p, d=in_dir: d, "frame", split_deg=26.0)
         shadows.append(c.tube(f"CabinShadow {rname}", raw_pts[::3] + [raw_pts[-1]], .007, "frame", 1))
+
+    # Curved quarter-windscreen lower rebates bridging Inner window sill R/L forward foot to Inner screen lower rebate
+    for s_dir, qname in ((1.0, "Inner quarter lower rebate R"), (-1.0, "Inner quarter lower rebate L")):
+        foot_pt = fr_in if s_dir > 0 else fl_in
+        w_f = _interp(CANOPY_WIDTH, WS_FOOT_S) - 0.004
+        b_f = FUSELAGE_TOP(foot_pt.y)
+        sill_f = Vector((s_dir * w_f, foot_pt.y, b_f))
+        q_foot_pts = _subdiv([
+            (
+                foot_pt.x + (sill_f.x - foot_pt.x) * (math.sin(k / 8.0 * math.pi * 0.5) ** 0.85),
+                foot_pt.y,
+                sill_f.z + (foot_pt.z - sill_f.z) * (math.cos(k / 8.0 * math.pi * 0.5) ** 0.85),
+            )
+            for k in range(9)
+        ] + [(sill_f.x, sill_f.y, sill_f.z - 0.011)], step=0.028)
+        in_q = Vector((-s_dir * 0.75, 0.0, -0.66)).normalized()
+        c.swept_section(qname, q_foot_pts, light_prof, lambda _p, d=in_q: d, "frame", split_deg=26.0)
+        shadows.append(c.tube(f"CabinShadow {qname}", q_foot_pts[::2] + [q_foot_pts[-1]], .007, "frame", 1))
 
     # Straight beveled flat windscreen A-pillar mullions cleanly seated into Inner Screen bow (rings[0][8/12])
     # and lower flat windscreen rebate (omitting redundant straight top bar whose corners poked past the curved bow)
