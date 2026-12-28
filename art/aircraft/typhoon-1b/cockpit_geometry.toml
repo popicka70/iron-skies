@@ -34,6 +34,5 @@ panel_materials = ["*CockpitPanelFace*"]
 deck_objects = ["Forward anti-glare cowl deck"]
 
 [bar_ends]
-# Report-only until Wave 2 closes any free bar ends via cockpit-bar-ends.
-gate = false
+gate = true
 bars = ["Glazing flange*", "Sliding rail web*", "Windscreen armour rebate*", "Windscreen quarter sill*"]

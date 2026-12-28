@@ -1311,9 +1311,9 @@ def build_canopy(c: La5fnShowcaseCockpit, ext: dict) -> None:
     ra_n = Vector((0.0, 0.99, -0.14)).normalized()
     c.mitred_bar("Rear armour frame", rear_armour_pts, screen_sec, lambda _d: ra_n, "canopy", closed=True, outward_from=ra_ctr)
     for side in (-1.0, 1.0):
-        c.rod("Rear armour post", (side * 0.145, -1.460, 0.655), (side * 0.155, SEAT_ARMOUR_Y + 0.006, 0.560), 0.009, "canopy", 12)
+        c.rod("Rear armour post", (side * 0.164, -1.454, 0.650), (side * 0.155, SEAT_ARMOUR_Y + 0.006, 0.560), 0.011, "canopy", 12)
 
-    # Canopy sill tracks & windscreen quarter sills on both flanks
+    # Canopy sill tracks, windscreen quarter sills & upper quarter-window header rails on both flanks
     for side in (-1.0, 1.0):
         n_in = Vector((-side * 0.92, 0.0, 0.39)).normalized()
         sill_pts = []
@@ -1329,6 +1329,17 @@ def build_canopy(c: La5fnShowcaseCockpit, ext: dict) -> None:
             q_sill.append(Vector((side * (wk - 0.006), yk, sk)))
         c.mitred_bar("Windscreen quarter sill", q_sill, rail_sec, lambda _d, n=n_in: n, "canopy")
         add_shadow("Quarter sill shadow", q_sill, 0.0045)
+
+        # Upper quarter-pane header rail connecting Windscreen frame top corner cleanly into Hood bow main
+        p_q_front = armour_pts[2] if side > 0 else armour_pts[3]
+        p_q_aft = bow_fwd[14] if side > 0 else bow_fwd[18]
+        p_q_guess = p_q_front.lerp(p_q_aft, 0.50)
+        p_q_guess.x *= 1.12
+        loc_q, _, _, _ = canopy_bvh.find_nearest(p_q_guess)
+        p_q_mid = (loc_q + (ctr_ref - loc_q).normalized() * 0.004) if loc_q is not None else p_q_front.lerp(p_q_aft, 0.50)
+        n_qtop = Vector((-side * 0.45, 0.0, -0.89)).normalized()
+        c.mitred_bar("Quarter panel rail", [p_q_front, p_q_mid, p_q_aft], rail_sec, lambda _d, n=n_qtop: n, "canopy")
+        add_shadow("Quarter panel rail shadow", [p_q_front, p_q_mid, p_q_aft], 0.0045)
 
     c.live.append(join_meshes("CabinShadowCanopy", shadows, c.group))
 

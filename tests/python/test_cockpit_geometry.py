@@ -585,6 +585,16 @@ class BarEndTests(unittest.TestCase):
         self.assertEqual(result["bars"], 1, result)
         self.assertEqual(result["problems"], 0, result)
 
+    def test_shadow_proxies_never_count_as_bar_supports(self):
+        # ShadowOnly tubes (e.g. "Canopy shadow *" split out of CabinShadowCanopy)
+        # sit directly on top of bars and must not spoof a structural support.
+        bar = self.rod("Inner Bar", (-.995, 0, .3), (.4, 0, .3))
+        shadow_tube = self.rod("Canopy shadow 0_0", (-.995, 0, .3), (.4, 0, .3))
+        cfg = {"bar_ends": {"bars": ["Inner *"]}}
+        result = measure_bars([self.bow(), bar, shadow_tube], cfg, TriangleBVH)
+        self.assertEqual(result["bars"], 1, result)
+        self.assertEqual([round(f["end_m"][0], 1) for f in result["free_ends"]], [.4], result)
+
 
 class LayoutTests(unittest.TestCase):
     """A panel 0.6 m wide that belongs 1.37 m ahead of the origin."""

@@ -1339,7 +1339,7 @@ def build_canopy(c: P39QCockpit, ext: dict) -> None:
         (-0.0080, 0.000), (0.000, 0.000), (0.0080, 0.000), (0.0088, 0.0035), (0.0080, 0.0095),
         (0.0046, 0.0125), (0.000, 0.0125), (-0.0046, 0.0125), (-0.0080, 0.0095), (-0.0088, 0.0035),
     ]
-    full_ys = [rear_y + i * (foot_rim_y - rear_y) / 48 for i in range(49)]
+    full_ys = [-1.370 + i * (foot_rim_y - (-1.370)) / 48 for i in range(49)]
     full_rings = [sample_canopy_ring(y, can_bvh, sill_table, count=25) for y in full_ys]
     for i in (0, 24):
         side = 1 if i == 0 else -1

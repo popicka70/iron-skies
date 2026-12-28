@@ -1315,8 +1315,14 @@ def build_canopy(c: P47BCockpit, ext: dict) -> None:
         (-0.0080, 0.000), (0.000, 0.000), (0.0080, 0.000), (0.0088, 0.0035), (0.0080, 0.0095),
         (0.0046, 0.0125), (0.000, 0.0125), (-0.0046, 0.0125), (-0.0080, 0.0095), (-0.0088, 0.0035),
     ]
-    full_ys = [rear_y + i * (foot_rim_y - rear_y) / 48 for i in range(49)]
+    full_ys = [-1.975 + i * (foot_rim_y - (-1.975)) / 48 for i in range(49)]
     full_rings = [sample_canopy_ring(y, can_bvh, sill_table, count=25) for y in full_ys]
+    # Front windscreen foot-rim bow closing the forward sill rails cleanly at foot_rim_y
+    _, sz_f, _ = canopy_sill_and_top(foot_rim_y, sill_table)
+    ctr_f = Vector((0.0, foot_rim_y - 0.04, sz_f - 0.04))
+    c.swept_section("Inner flange", full_rings[-1], slim_prof,
+                    lambda p, center=ctr_f: (center - p).normalized(),
+                    "frame", split_deg=26.0, flange_mat="flange", flange_edges=(4, 5, 6, 7, 8))
     for i in (0, 24):
         side = 1 if i == 0 else -1
         pts = [r[i] for r in full_rings]

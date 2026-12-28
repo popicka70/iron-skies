@@ -41,6 +41,5 @@ column_objects = ["ControlColumn"]
 require_control_column = true
 
 [bar_ends]
-# Report-only until Wave 2 closes any free bar ends via cockpit-bar-ends.
-gate = false
+gate = true
 bars = ["Inner perimeter flange*", "Sliding canopy sill*", "Canopy track*", "Windscreen armour rebate*"]
