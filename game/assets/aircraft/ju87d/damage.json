@@ -14,8 +14,8 @@
     {"partId": "ElevatorR", "center": [-6.809, 1.24, -0.409], "halfExtents": [0.124, 1.155, 0.025]},
     {"partId": "Rudder", "center": [-7.253, 0.0, -0.653], "halfExtents": [0.342, 0.07, 1.075]},
     {"partId": "FuselageFront", "center": [1.88, 0.0, 0.016], "halfExtents": [1.427, 0.454, 0.8]},
-    {"partId": "FuselageCenter", "center": [-0.711, 0.0, 0.015], "halfExtents": [1.158, 0.543, 0.81]},
-    {"partId": "FuselageRear", "center": [-4.45, -0.001, 0.05], "halfExtents": [2.563, 0.434, 0.698]},
+    {"partId": "FuselageCenter", "center": [-0.709, 0.0, 0.015], "halfExtents": [1.156, 0.543, 0.81]},
+    {"partId": "FuselageRear", "center": [-4.451, 0.001, 0.106], "halfExtents": [2.561, 0.423, 0.642]},
     {"partId": "Cockpit", "center": [-0.175, 0.0, -0.55], "halfExtents": [0.625, 0.42, 0.515]},
     {"partId": "Engine0", "center": [2.115, 0.0, -0.064], "halfExtents": [0.85, 0.345, 0.48]},
     {"partId": "FuelTankWingR", "center": [-0.15, 1.15, 0.376], "halfExtents": [0.45, 0.45, 0.254]},
@@ -32,6 +32,6 @@
     {"partId": "FuelTankWingL", "center": [-0.15, -1.15, 0.376], "halfExtents": [0.45, 0.45, 0.254]}
   ],
   "wires": [
-    {"end": [-6.418, 0.0, -1.72], "path": [[-1.388, 0.0, -1.853], [-3.918, 0.0, -1.807], [-6.418, 0.0, -1.72]]}
+    {"end": [-6.418, 0.0, -1.72], "path": [[-1.488, 0.0, -1.853], [-3.962, 0.0, -1.807], [-6.418, 0.0, -1.72]]}
   ]
 }

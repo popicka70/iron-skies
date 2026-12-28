@@ -4,9 +4,9 @@
     {
       "name": "rear",
       "pivot": [
-        -2.664,
+        -2.42,
         0.0,
-        -0.79
+        -0.68
       ],
       "gun": {
         "name": "MG 81Z",
@@ -39,9 +39,9 @@
       "powered": false,
       "computingSight": false,
       "crew": [
-        -2.1,
+        -1.82,
         0.0,
-        -0.58
+        -0.5
       ],
       "crewMemberId": "crew_gunner",
       "feedKind": "belt",
@@ -54,67 +54,59 @@
       "occlusion": [
         {
           "direction": [
-            1,
-            0,
-            0
-          ],
-          "halfAngle": 40
-        },
-        {
-          "direction": [
-            -0.996,
+            1.0,
             0.0,
-            -0.09
+            0.0
           ],
-          "halfAngle": 9
+          "halfAngle": 40.0
         },
         {
           "direction": [
-            -0.797,
+            -0.994,
             0.0,
-            0.604
+            -0.113
           ],
-          "halfAngle": 18.7
+          "halfAngle": 5.5
         },
         {
           "direction": [
-            -0.996,
+            -0.994,
             0.0,
-            0.091
+            0.113
           ],
-          "halfAngle": 3.0
+          "halfAngle": 4.5
         },
         {
           "direction": [
-            -0.791,
-            -0.451,
-            0.414
+            -0.971,
+            0.189,
+            0.148
           ],
-          "halfAngle": 21.2
+          "halfAngle": 7.0
         },
         {
           "direction": [
-            -0.625,
-            -0.17,
-            0.762
+            -0.971,
+            -0.189,
+            0.148
           ],
-          "halfAngle": 45.6
+          "halfAngle": 7.0
         },
         {
           "direction": [
-            -0.791,
-            0.451,
-            0.414
+            -0.906,
+            0.403,
+            0.131
           ],
-          "halfAngle": 21.2
+          "halfAngle": 7.5
         },
         {
           "direction": [
-            -0.625,
-            0.17,
-            0.762
+            -0.906,
+            -0.403,
+            0.131
           ],
-          "halfAngle": 45.6
+          "halfAngle": 7.5
         }
       ],
       "source": "D.(Luft) T. 2087 D-5 rear B-Stand GSL-K 81Z: twin 7.92 mm MG 81Z, 1,000 rpg (2,000 total) belt boxes, az +-60 deg ([120, 240]), el [-8, +70], Kreiskorn ring-and-bead sight, single vertical fin cutout."

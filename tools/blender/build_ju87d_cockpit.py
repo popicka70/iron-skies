@@ -806,10 +806,10 @@ def build_cabin(c: Ju87ShowcaseCockpit, ext: dict) -> None:
         (-0.38, FLOOR_Z), (0.38, FLOOR_Z), (0.38, 0.56), (0.31, 0.72), (-0.31, 0.72), (-0.38, 0.56),
     ], AFT_BULKHEAD_Y, 0.016, "frame", 0.004)
     # Heavy tubular inverted-U crash turnover pylon anchored cleanly inside Rear gunner partition bulkhead
-    c.rod("Rollover pylon L", (-0.28, AFT_BULKHEAD_Y + 0.008, 0.52), (-0.16, AFT_BULKHEAD_Y + 0.06, 1.075), 0.022, "frame", 14)
-    c.rod("Rollover pylon R", (0.28, AFT_BULKHEAD_Y + 0.008, 0.52), (0.16, AFT_BULKHEAD_Y + 0.06, 1.075), 0.022, "frame", 14)
-    c.rod("Rollover pylon crown", (-0.16, AFT_BULKHEAD_Y + 0.06, 1.075), (0.16, AFT_BULKHEAD_Y + 0.06, 1.075), 0.022, "frame", 14)
-    c.rod("Rollover pylon brace", (0.0, AFT_BULKHEAD_Y + 0.06, 1.075), (0.0, AFT_BULKHEAD_Y + 0.008, 0.54), 0.018, "frame", 12)
+    c.rod("Rollover pylon L", (-0.28, AFT_BULKHEAD_Y + 0.008, 0.52), (-0.145, AFT_BULKHEAD_Y + 0.06, 0.985), 0.022, "frame", 14)
+    c.rod("Rollover pylon R", (0.28, AFT_BULKHEAD_Y + 0.008, 0.52), (0.145, AFT_BULKHEAD_Y + 0.06, 0.985), 0.022, "frame", 14)
+    c.rod("Rollover pylon crown", (-0.145, AFT_BULKHEAD_Y + 0.06, 0.985), (0.145, AFT_BULKHEAD_Y + 0.06, 0.985), 0.022, "frame", 14)
+    c.rod("Rollover pylon brace", (0.0, AFT_BULKHEAD_Y + 0.06, 0.985), (0.0, AFT_BULKHEAD_Y + 0.008, 0.54), 0.018, "frame", 12)
     # Armored pilot headrest plate mounted to turnover pylon
     c.box("Armored headrest plate", (0.0, -0.780, 0.905), (0.24, 0.022, 0.165), "frame", 0.005)
     c.box("Headrest leather pad", (0.0, -0.766, 0.905), (0.20, 0.018, 0.130), "leather", 0.006)
@@ -932,8 +932,11 @@ def build_canopy(c: Ju87ShowcaseCockpit, ext: dict) -> None:
             hood_rings.append([qf_l, at_l, at_c, at_r, qf_r])
         else:
             sill_r = snap_canopy((0.355, yi, 0.680), inset=0.0022)
-            roof_r = snap_canopy((0.235, yi, 1.075 if yi < -0.05 else 1.015), inset=0.0022)
-            crown_p = snap_canopy((0.0, yi, 1.140 if yi < -0.05 else 1.055), inset=0.0022)
+            # Match gentle aft roofline taper behind pilot head (-0.60..-1.06, Spec 0138)
+            z_roof_seed = 1.015 if yi >= -0.05 else (1.075 if yi >= -0.55 else (1.045 if yi >= -0.80 else 0.990))
+            z_crown_seed = 1.055 if yi >= -0.05 else (1.140 if yi >= -0.55 else (1.106 if yi >= -0.80 else 1.048))
+            roof_r = snap_canopy((0.235, yi, z_roof_seed), inset=0.0022)
+            crown_p = snap_canopy((0.0, yi, z_crown_seed), inset=0.0022)
             crown = (0.0, crown_p[1], crown_p[2])
             hood_rings.append([mirror_x(sill_r), mirror_x(roof_r), crown, roof_r, sill_r])
 
@@ -1200,7 +1203,7 @@ def build_shadow_proxy(c: Ju87ShowcaseCockpit, ext: dict) -> None:
         (-0.34, 0.39), (0.34, 0.39), (0.34, 0.64), (0.0, 0.77), (-0.34, 0.64),
     ], PANEL_Y + 0.010, 0.010, "frame", 0.0))
     c.live.append(c.plate("CabinShadowHeadPlate", [
-        (-0.36, FLOOR_Z), (0.36, FLOOR_Z), (0.36, 0.62), (0.20, 1.06), (-0.20, 1.06), (-0.36, 0.62),
+        (-0.36, FLOOR_Z), (0.36, FLOOR_Z), (0.36, 0.62), (0.17, 0.98), (-0.17, 0.98), (-0.36, 0.62),
     ], AFT_BULKHEAD_Y + 0.010, 0.010, "frame", 0.0))
 
 
