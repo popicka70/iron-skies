@@ -34,11 +34,12 @@ def _is_agy(data: dict, client: str | None) -> bool:
 
 
 def deny_reason(command: str, cwd: str | None) -> str:
-    from lessons import GUARD_TAG, current_branch, lacks_main, load, violations
+    from lessons import GUARD_TAG, current_branch, lacks_main, load, remote_branch_absent, violations
 
     lessons, _ = load()
     found = violations(command, lessons, cwd, lambda where: current_branch(where, ROOT),
-                       lambda where, commit: lacks_main(where, commit, ROOT))
+                       lambda where, commit: lacks_main(where, commit, ROOT),
+                       lambda where, branch: remote_branch_absent(where, branch, ROOT))
     return "\n".join(f"{GUARD_TAG}{lesson.id}] {lesson.guard.message}\n  in: {part}" for lesson, part in found)
 
 
@@ -102,6 +103,8 @@ def friction(path: Path, offset: int) -> tuple[int, dict[str, int], bool]:
             changed = changed or bool(re.search(r"\bgit\b.{0,80}\b(commit|merge)\b|\bgh\s+pr\s+merge\b", ev.text))
         elif ev.kind == "edit":
             changed = changed or "iron-skies" in ev.text
+        elif ev.kind == "tool" and ev.text == "swarm":
+            changed = True
         elif ev.kind == "error":
             guard_match = GUARD_ID_RE.search(ev.text)
             if guard_match:
@@ -143,10 +146,17 @@ def merged_pr_shas(path: Path, offset: int) -> list[str]:
     return list(dict.fromkeys(shas))
 
 
+def used_swarm(path: Path, offset: int) -> bool:
+    """True when the session invoked the swarm tool (workers may have merged PRs into origin/main)."""
+    from transcripts import events
+
+    return any(ev.kind == "tool" and ev.text == "swarm" for ev in events(path, offset))
+
+
 def checkout_merge_issues(shas: list[str], checkout: Path | None = None) -> list[str]:
     """Problems left in the owner's checkout after merging PR commit(s) into main; empty when rebuilt."""
     import subprocess
-    from status import build_state, main_checkout
+    from status import main_checkout, owner_checkout_issues
 
     main = checkout or main_checkout()
     issues: list[str] = []
@@ -159,7 +169,7 @@ def checkout_merge_issues(shas: list[str], checkout: Path | None = None) -> list
                              capture_output=True)
         if anc.returncode != 0:
             issues.append(f"HEAD does not include merged commit {sha[:9]}")
-    issues += build_state(main)
+    issues += owner_checkout_issues(main)
     return issues
 
 
@@ -199,12 +209,15 @@ def stop(data: dict, client: str | None = None) -> None:
     reason = ""
     if not state.get("rebuild_asked"):
         shas = merged_pr_shas(path, offset)
-        if shas and (issues := checkout_merge_issues(shas)):
+        swarm = not shas and used_swarm(path, offset)
+        if (shas or swarm) and (issues := checkout_merge_issues(shas)):
             state["rebuild_asked"] = True
+            who = "This session merged a PR into main" if shas else "This swarm session finished"
             reason = (
-                f"This session merged a PR into main, but the owner's checkout is not rebuilt ({'; '.join(issues)}). "
-                "Pull, rebuild, reimport (`AGENTS.md`), and verify with `python3 tools/workflow/status.py --remote` "
-                "before finishing.")
+                f"{who}, but the owner's checkout is not rebuilt ({'; '.join(issues)}). "
+                "If it is clean on main, pull, rebuild, reimport (`AGENTS.md`), and verify with "
+                "`python3 tools/workflow/status.py --remote`; if another active session owns a branch there, "
+                "leave it untouched and state its exact branch, HEAD, and rebuild status before finishing.")
     if not reason and points >= REFLECT_AT:
         listed = ", ".join(f"{k} x{n}" for k, n in sorted(signals.items(), key=lambda kv: -kv[1]))
         state["offset"] = size

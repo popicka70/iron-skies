@@ -131,6 +131,22 @@ class JobTests(unittest.TestCase):
             proc.kill()
         self.assertEqual(jobs.state_of("d")[0], "ended")
 
+    def test_table_recent_hours_rolls_up_old_failures_and_keeps_running(self) -> None:
+        self.cli("start", "old-fail", "--", "bash", "-c", "exit 1")
+        self.cli("wait", "old-fail", "--poll", "0.05")
+        jobs.write_json(jobs.JOBS / "old-fail" / "exit.json", {"code": 1, "ended": time.time() - 48 * 3600})
+        self.cli("start", "fresh-fail", "--", "bash", "-c", "exit 2")
+        self.cli("wait", "fresh-fail", "--poll", "0.05")
+        self.cli("start", "still-running", "--", "sleep", "60")
+        try:
+            rows = jobs.table(False, recent_hours=24)
+            self.assertTrue(any("job fresh-fail: ended exit 2" in r for r in rows), rows)
+            self.assertTrue(any("job still-running: running" in r for r in rows), rows)
+            self.assertFalse(any("job old-fail:" in r for r in rows), rows)
+            self.assertTrue(any("1 older failed/lost job(s)" in r for r in rows), rows)
+        finally:
+            self.cli("stop", "still-running")
+
 
 class StatusTests(unittest.TestCase):
     def test_next_number_sees_other_branches_and_uncommitted_files(self) -> None:
@@ -254,6 +270,27 @@ class StatusTests(unittest.TestCase):
             issues = status.import_cache_issues(root)
             self.assertEqual(len(issues), 1)
             self.assertIn("compute shader cache STALE", issues[0])
+
+    def test_owner_checkout_issues_flags_off_main_branch_and_behind(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+
+            def git(*args: str) -> None:
+                subprocess.run(["git", "-C", tmp, "-c", "user.name=t", "-c", "user.email=t@example.invalid",
+                                "-c", "commit.gpgsign=false", *args], check=True, capture_output=True)
+
+            git("init", "-q", "-b", "main")
+            git("commit", "-q", "--allow-empty", "-m", "base")
+            git("update-ref", "refs/remotes/origin/main", "HEAD")
+            git("switch", "-q", "-c", "feature/wip")
+            git("switch", "-q", "main")
+            git("commit", "-q", "--allow-empty", "-m", "ahead")
+            git("update-ref", "refs/remotes/origin/main", "HEAD")
+            git("switch", "-q", "feature/wip")
+
+            issues = status.owner_checkout_issues(root)
+            self.assertTrue(any("on branch 'feature/wip' (not main)" in x for x in issues), issues)
+            self.assertTrue(any("1 commits behind origin/main" in x for x in issues), issues)
 
 
 class LoopTests(unittest.TestCase):

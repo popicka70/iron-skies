@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+import fcntl
+import os
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -49,6 +52,80 @@ class RunGatesTests(unittest.TestCase):
             capture_output=True,
         )
         self.assertEqual(proc.returncode, 2)
+
+    def test_heavy_gate_waits_for_cross_worktree_lock_while_light_checks_bypass(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            lock_path = root / "gate.lock"
+            fake = root / "repo"
+            (fake / "tools" / "workflow").mkdir(parents=True)
+            (fake / "tools" / "run_gates.sh").write_text(RUN_GATES.read_text(encoding="utf-8"), encoding="utf-8")
+            (fake / "tools" / "run_gates.sh").chmod(0o755)
+            (fake / "tools" / "workflow" / "status.py").write_text("import sys; sys.exit(0)\n", encoding="utf-8")
+            (fake / "tools" / "check_file_sizes.py").write_text("print('FILE SIZES OK')\n", encoding="utf-8")
+            stub_bin = root / "bin"
+            stub_bin.mkdir()
+            (stub_bin / "dotnet").write_text(
+                "#!/bin/sh\necho 'Failed:     0, Passed:     1'\nexit 0\n",
+                encoding="utf-8",
+            )
+            (stub_bin / "dotnet").chmod(0o755)
+            identity = ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false"]
+            subprocess.run(["git", "-C", str(fake), *identity, "init", "-q", "-b", "main"], check=True)
+            subprocess.run(["git", "-C", str(fake), "add", "tools"], check=True)
+            subprocess.run(["git", "-C", str(fake), *identity, "commit", "-q", "-m", "init"], check=True)
+
+            env = {**os.environ, "IRON_SKIES_GATE_LOCK_FILE": str(lock_path),
+                   "PATH": f"{stub_bin}:{os.environ.get('PATH', '')}"}
+            env.pop("IRON_SKIES_GATE_LOCKED", None)
+            env.pop("IRON_SKIES_NO_GATE_LOCK", None)
+
+            # Hold the cross-worktree lock in-process (O_CLOEXEC) until released explicitly — no wall-clock race.
+            lock_fh = lock_path.open("w", encoding="utf-8")
+            fcntl.flock(lock_fh.fileno(), fcntl.LOCK_EX)
+            heavy: subprocess.Popen[str] | None = None
+            try:
+                # Light check (`sizes`) completes while the lock is held.
+                light = subprocess.run(
+                    ["bash", str(fake / "tools" / "run_gates.sh"), "--only", "sizes"],
+                    cwd=str(fake),
+                    env=env,
+                    text=True,
+                    capture_output=True,
+                    timeout=30,
+                )
+                self.assertEqual(light.returncode, 0, light.stdout + light.stderr)
+                self.assertNotIn("waiting for", light.stderr)
+
+                # Heavy check (`unittest`) blocks on the lock until released.
+                stderr_log = root / "heavy.err"
+                with stderr_log.open("w", encoding="utf-8") as err_fh:
+                    heavy = subprocess.Popen(
+                        ["bash", str(fake / "tools" / "run_gates.sh"), "--only", "unittest"],
+                        cwd=str(fake),
+                        env=env,
+                        stdout=subprocess.PIPE,
+                        stderr=err_fh,
+                        text=True,
+                    )
+                    wait_deadline = time.monotonic() + 15.0
+                    while time.monotonic() < wait_deadline:
+                        if "waiting for" in stderr_log.read_text(encoding="utf-8"):
+                            break
+                        time.sleep(0.05)
+                    self.assertIn("waiting for", stderr_log.read_text(encoding="utf-8"))
+                    self.assertIsNone(heavy.poll(), "heavy check must remain blocked while lock is held")
+
+                    lock_fh.close()
+
+                    out, _ = heavy.communicate(timeout=30)
+                self.assertEqual(heavy.returncode, 0, out + stderr_log.read_text(encoding="utf-8"))
+            finally:
+                if not lock_fh.closed:
+                    lock_fh.close()
+                if heavy is not None and heavy.poll() is None:
+                    heavy.kill()
+                    heavy.wait(timeout=10)
 
     def test_unprepared_worktree_refuses_asset_gate_with_exit_2(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

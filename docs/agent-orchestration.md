@@ -228,7 +228,8 @@ The orchestrator never merges on the report alone. Per branch:
 5. **Verdict**:
    - **accept** → tick the spec row, changelog line, apply any **Wiki delta**, push the branch, open
      the PR, check `behind=0`, and merge it in a **standalone command** with the literal 40-hex SHA
-     (`gh pr merge <n> --merge --match-head-commit <40-hex-sha> --delete-branch`). Then in the main
+     (`gh pr merge <n> --merge --match-head-commit <40-hex-sha>`). GitHub deletes merged PR head
+     branches automatically, so do not run `git push origin --delete` afterwards. Then in the main
      checkout run `git fetch origin`, `git pull --ff-only`, and `git lfs pull` as separate checked steps
      (never overlapping a `git fetch` in another worktree) and verify `HEAD == origin/main` before
      `dotnet build game/IronSkies.Game.csproj` and
@@ -236,8 +237,8 @@ The orchestrator never merges on the report alone. Per branch:
      `python3 tools/workflow/status.py --check-imports` fails or any assets/`.import`/shaders changed
      (reverting stray `game/assets/terrain` and `game/default_bus_layout.tres`; clear
      `game/.godot/imported/volumetric_clouds_*.{res,md5}` first when a `.glslinc` changed), confirm
-     `python3 tools/workflow/status.py` reports a fresh build and import cache, and remove the worktree
-     (`git worktree remove` before `git branch -d`).
+     `python3 tools/workflow/status.py` reports a fresh build and import cache, and clean up with
+     `git worktree remove` before `git branch -d` plus `git fetch --prune`.
    - **fix** small defects directly (orchestrator commit with numbers in the body);
    - **rework** with a rework brief (same worker, or escalate per [Routing](#routing));
    - **drop** if unusable — tell the owner first.
