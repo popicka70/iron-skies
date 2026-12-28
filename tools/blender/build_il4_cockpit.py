@@ -1316,19 +1316,19 @@ def build_cabin(c: Il4ShowcaseCockpit, ext: dict) -> None:
     hull_bvh = ext["hull_bvh"]
     skin_bvh = ext["skin_bvh"]
 
-    ys = [AFT_BULKHEAD_Y + i * (FWD_FIREWALL_Y - AFT_BULKHEAD_Y) / 22 for i in range(23)]
+    ys = [AFT_BULKHEAD_Y - 0.040 + i * (FWD_FIREWALL_Y - (AFT_BULKHEAD_Y - 0.040)) / 24 for i in range(25)]
 
     def tub_half_ring(y: float) -> list[tuple[float, float, float]]:
-        z_hi = SILL_Z if y < 1.48 else max(0.975, SILL_Z - (y - 1.48) * 0.14)
+        z_hi = SILL_Z + 0.045 if y < 1.50 else max(SILL_Z + 0.010, SILL_Z + 0.045 - (y - 1.50) * 0.20)
         z_levels = [FLOOR_Z - 0.012, FLOOR_Z + 0.080, 0.740, 0.870, z_hi]
-        inset = 0.044
         pts = [(0.0, y, FLOOR_Z - 0.016)]
-        for z in z_levels:
+        for idx_z, z in enumerate(z_levels):
+            inset = 0.036 if idx_z == len(z_levels) - 1 else 0.044
             ox = min(
-                hull_outer_x(y, z, hull_bvh, skin_bvh),
+                hull_outer_x(y, min(SILL_Z, z), hull_bvh, skin_bvh),
                 hull_outer_x(y, min(SILL_Z, z + 0.020), hull_bvh, skin_bvh),
             )
-            x_lim = max(0.36, min(0.62, ox - inset))
+            x_lim = max(0.32, min(0.62, ox - inset))
             pts.append(_clamp_inside_hull(x_lim, y, z, hull_bvh, skin_bvh, margin=inset))
         return pts
 
@@ -1361,13 +1361,13 @@ def build_cabin(c: Il4ShowcaseCockpit, ext: dict) -> None:
     c.box("Nose navigator crawlway frame", (0.0, fwd_y - 0.008, FLOOR_Z + 0.145), (.280, .020, .250), "frame", .004)
     c.box("Nose crawlway dark recess", (0.0, fwd_y - 0.014, FLOOR_Z + 0.145), (.230, .014, .210), "doorway", .002)
 
-    # 3. Aft Dorsal-Spine & Radio-Op Partition Bulkhead (Y = AFT_BULKHEAD_Y = 0.210)
+    # 3. Aft Dorsal-Spine & Radio-Op Partition Bulkhead (Y = AFT_BULKHEAD_Y = 0.210; full-width seal to canopy sill)
     y_aft = AFT_BULKHEAD_Y
-    aft_zs = (FLOOR_Z - 0.010, 0.72, 0.90, 1.04, 1.22, 1.38, 1.44)
+    aft_zs = (FLOOR_Z - 0.010, 0.72, 0.90, 1.04, 1.22, 1.38, 1.45)
     aft_sb = []
     for z in aft_zs:
-        ox = min(0.58, hull_outer_x(y_aft, z, hull_bvh, skin_bvh) - 0.046)
-        tz_c = hull_top_z(max(0.10, ox * 0.45), y_aft, hull_bvh, skin_bvh) - 0.038
+        ox = min(0.58, hull_outer_x(y_aft, z, hull_bvh, skin_bvh) - 0.022)
+        tz_c = hull_top_z(max(0.10, ox * 0.45), y_aft, hull_bvh, skin_bvh) - 0.024
         if z <= tz_c:
             aft_sb.append((max(0.16, ox), z))
     lip_aft = [(-x, z) for x, z in reversed(aft_sb)] + aft_sb
@@ -1375,25 +1375,41 @@ def build_cabin(c: Il4ShowcaseCockpit, ext: dict) -> None:
     c.box("Aft bulkhead fuselage tunnel frame", (0.0, y_aft + .024, 1.000), (.320, .020, .620), "frame", .004)
     c.box("Aft bulkhead dark recess", (0.0, y_aft + .032, 1.000), (.260, .010, .560), "doorway", .002)
 
-    # 4. Forward Matte-Black Anti-Glare Coaming Deck (Y = 1.44..1.65, cleanly under windscreen!)
-    cowl_ys = [1.440, 1.495, 1.550, 1.600, 1.648]
+    # 4. Forward Matte-Black Anti-Glare Coaming Deck (Y = 1.425..1.648, matched to panel width so never overhangs QuarterPanes!)
+    cowl_ys = [1.425, 1.482, 1.538, 1.594, 1.648]
     cowl_rings = []
-    n_cx = 13
+    n_cx = 15
     for cy in cowl_ys:
-        t = (cy - 1.440) / (1.648 - 1.440)
+        t = (cy - 1.425) / (1.648 - 1.425)
         row = []
         for j in range(n_cx):
             u = -1.0 + 2.0 * j / (n_cx - 1)
-            z_brow = 1.230 - 0.038 * (u * u)
-            z_foot = 1.135 - 0.060 * (u * u)
+            z_brow = 1.234 - 0.034 * (u * u)
+            z_foot = 1.214 - 0.044 * (u ** 4)
             z_target = z_brow * (1.0 - t) + z_foot * t
-            ox_c = hull_outer_x(cy, min(z_target, 1.05), hull_bvh, skin_bvh) - 0.046
-            x = u * min(0.410 if t < 0.5 else 0.340, ox_c)
+            ox_c = hull_outer_x(cy, min(z_target, 1.05), hull_bvh, skin_bvh) - 0.038
+            w_cap = 0.322 * (1.0 - t) + 0.275 * t
+            x = u * min(w_cap, ox_c)
             tz = hull_top_z(x, cy, hull_bvh, skin_bvh)
-            z_p = min(z_target, tz - 0.030)
-            row.append(_clamp_inside_hull(x, cy, z_p, hull_bvh, skin_bvh, margin=0.040))
+            z_p = min(z_target, tz - 0.014)
+            row.append(_clamp_inside_hull(x, cy, z_p, hull_bvh, skin_bvh, margin=0.020))
         cowl_rings.append(row)
     c.skin("Forward anti-glare coaming", cowl_rings, "black", thickness=0.006, smooth=True)
+    # Vertical matte-black forward coaming apron closing between coaming front edge and forward bulkhead
+    fwd_lip_top = cowl_rings[-1]
+    fwd_lip_bot = [_clamp_inside_hull(p[0] * 0.94, fwd_y + 0.002, max(FLOOR_Z + 0.15, min(z_f2 - 0.02, p[2] - 0.15)), hull_bvh, skin_bvh, margin=0.040)
+                   for p in fwd_lip_top]
+    c.skin("Forward coaming windscreen baffle", [fwd_lip_top, fwd_lip_bot], "black", thickness=0.005, smooth=False)
+    # Lower outboard panel side cheeks below QuarterPanes (Z = FLOOR_Z..1.005) sealing footwell corners
+    for side_g, stag in ((-1, "L"), (1, "R")):
+        yg = 1.448
+        ox_g0 = hull_outer_x(yg, FLOOR_Z + 0.04, hull_bvh, skin_bvh) - 0.042
+        ox_g1 = hull_outer_x(yg, 0.850, hull_bvh, skin_bvh) - 0.042
+        ox_g2 = hull_outer_x(yg, 1.005, hull_bvh, skin_bvh) - 0.042
+        c.plate(f"Panel side closing cheek {stag}", [
+            (side_g * 0.360, FLOOR_Z + 0.010), (side_g * ox_g0, FLOOR_Z + 0.010),
+            (side_g * ox_g1, 0.850), (side_g * ox_g2, 1.005), (side_g * 0.360, 1.005),
+        ], yg, .014, "frame", .002)
 
     # 5. Structural A-14 Sidewall Frames, Longerons & Hydraulic/Oxygen Conduits
     #    Match tub shell wall X (`ox - 0.044`, clamped to 0.62) so longerons, ribs,
@@ -1746,26 +1762,26 @@ def build_canopy(c: Il4ShowcaseCockpit, ext: dict) -> None:
             )
             shadows.append(c.tube(f"Canopy shadow long_{li}_{bi}", seg, .0048, "frame", 2))
 
-    # Watertight Canopy Sill Fairing Skirts & Rubber Weather Seals
-    sill_ys = [1.560, 1.340, 1.060, 0.780, 0.500, 0.220]
+    # Watertight Canopy Sill Fairing Skirts & Rubber Weather Seals (Y = 1.65 back to 0.168)
+    sill_ys = [1.650, 1.500, 1.340, 1.060, 0.780, 0.500, 0.220, 0.168]
     for side, side_tag in ((-1, "L"), (1, "R")):
         s_out, s_mid, s_in, s_drop = [], [], [], []
         for sy in sill_ys:
-            z_ledge = SILL_Z - 0.025 if sy > 0.80 else SILL_Z - 0.010
+            z_ledge = SILL_Z + 0.050 + 0.35 * max(0.0, sy - 1.48)
             ox_l = min(
-                hull_outer_x(sy, z_ledge, hull_bvh, skin_bvh),
-                hull_outer_x(sy, z_ledge - 0.018, hull_bvh, skin_bvh),
+                hull_outer_x(sy, min(SILL_Z, z_ledge), hull_bvh, skin_bvh),
+                hull_outer_x(sy, min(SILL_Z, z_ledge - 0.018), hull_bvh, skin_bvh),
             )
-            x_out = max(0.36, min(0.56, ox_l - 0.052))
-            x_mid = x_out - 0.032
-            z_sh = z_ledge - 0.020
-            x_in = min(x_mid, max(0.34, hull_outer_x(sy, z_sh, hull_bvh, skin_bvh) - 0.056))
-            z_bot = z_ledge - 0.095
-            x_drop = min(x_in, max(0.34, hull_outer_x(sy, z_bot, hull_bvh, skin_bvh) - 0.056))
-            s_out.append(_clamp_inside_hull(side * x_out, sy, z_ledge, hull_bvh, skin_bvh, margin=0.046))
-            s_mid.append(_clamp_inside_hull(side * x_mid, sy, z_ledge, hull_bvh, skin_bvh, margin=0.046))
-            s_in.append(_clamp_inside_hull(side * x_in, sy, z_sh, hull_bvh, skin_bvh, margin=0.046))
-            s_drop.append(_clamp_inside_hull(side * x_drop, sy, z_bot, hull_bvh, skin_bvh, margin=0.046))
+            x_out = max(0.36, min(0.56, ox_l - 0.022))
+            x_mid = x_out - 0.042
+            z_sh = z_ledge - 0.026
+            x_in = min(x_mid, max(0.34, hull_outer_x(sy, min(SILL_Z, z_sh), hull_bvh, skin_bvh) - 0.044))
+            z_bot = z_ledge - 0.110
+            x_drop = min(x_in, max(0.34, hull_outer_x(sy, z_bot, hull_bvh, skin_bvh) - 0.048))
+            s_out.append(_clamp_inside_hull(side * x_out, sy, z_ledge, hull_bvh, skin_bvh, margin=0.020))
+            s_mid.append(_clamp_inside_hull(side * x_mid, sy, z_ledge, hull_bvh, skin_bvh, margin=0.026))
+            s_in.append(_clamp_inside_hull(side * x_in, sy, z_sh, hull_bvh, skin_bvh, margin=0.036))
+            s_drop.append(_clamp_inside_hull(side * x_drop, sy, z_bot, hull_bvh, skin_bvh, margin=0.042))
         rows_s = [s_out, s_mid, s_in, s_drop] if side > 0 else [s_drop, s_in, s_mid, s_out]
         c.skin(f"Canopy sill fairing skirt {side_tag}", rows_s, "frame", thickness=0.005, smooth=True)
 
