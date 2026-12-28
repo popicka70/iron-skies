@@ -1,7 +1,10 @@
 """Synthetic tests for every cockpit geometry gate (no Blender required)."""
 
+import json
 from pathlib import Path
 import sys
+import tempfile
+import tomllib
 import unittest
 
 import numpy as np
@@ -23,7 +26,7 @@ from cockpit_geometry.checks import (  # noqa: E402
     game_eye_to_blender,
 )
 from cockpit_geometry.crops import crop_box  # noqa: E402
-from cockpit_geometry.fleet_audit import audit_configs  # noqa: E402
+from cockpit_geometry.fleet_audit import OPEN_COCKPIT_SEE_THROUGH_EXEMPT, audit_configs  # noqa: E402
 from cockpit_geometry.mesh import Mesh, TriangleBVH, authored_parts, connected_islands  # noqa: E402
 from cockpit_geometry.see_through import EXTENDED_HEADS, HEADS, measure  # noqa: E402
 from cockpit_geometry.sight_view import measure as measure_sight  # noqa: E402
@@ -635,6 +638,65 @@ class FleetConfigCoverageTests(unittest.TestCase):
         by_id = {entry["aircraft"]: entry for entry in report["entries"]}
         for bf109 in ("bf109-f2", "bf109-g6", "bf109-k4"):
             self.assertTrue(by_id[bf109]["bar_ends_gated"], bf109)
+
+    def test_all_closed_cockpits_gate_extended_see_through_heads(self):
+        repo_root = Path(__file__).resolve().parents[2]
+        config_paths = sorted((repo_root / "art/aircraft").glob("*/cockpit_geometry.toml"))
+        self.assertGreaterEqual(len(config_paths), 47)
+
+        gated = set()
+        ungated = set()
+        for cfg_path in config_paths:
+            aircraft = cfg_path.parent.name
+            cfg = tomllib.loads(cfg_path.read_text(encoding="utf-8"))
+            if cfg.get("see_through", {}).get("require_extended_heads") is True:
+                gated.add(aircraft)
+            else:
+                ungated.add(aircraft)
+
+        self.assertEqual(
+            ungated,
+            set(OPEN_COCKPIT_SEE_THROUGH_EXEMPT),
+            f"Only open-cockpit aircraft {sorted(OPEN_COCKPIT_SEE_THROUGH_EXEMPT)} may omit "
+            f"[see_through].require_extended_heads = true; unexpected: {sorted(ungated)}",
+        )
+        self.assertEqual(len(gated), len(config_paths) - len(OPEN_COCKPIT_SEE_THROUGH_EXEMPT))
+
+        report = audit_configs(repo_root)
+        self.assertTrue(report["pass"], "\n".join(report["errors"]))
+        by_id = {entry["aircraft"]: entry for entry in report["entries"]}
+        for aircraft in gated:
+            self.assertTrue(by_id[aircraft]["see_through_extended_gated"], aircraft)
+        for aircraft in OPEN_COCKPIT_SEE_THROUGH_EXEMPT:
+            self.assertFalse(by_id[aircraft]["see_through_extended_gated"], aircraft)
+
+    def test_audit_configs_rejects_ungated_closed_cockpit(self):
+        minimal_toml = (
+            '[exterior]\ncanopy_objects = ["Canopy"]\n'
+            '[glazing]\nobjects = ["ArmourPane*"]\n'
+            '[frames]\nobjects = ["Inner *"]\n'
+            '[pilot]\neye_m = [0.0, 0.0, 0.7]\nwindscreen_bow_z_m = 0.85\n'
+            '[see_through]\ndeck_objects = ["Deck"]\n'
+            '[bar_ends]\ngate = true\nbars = ["Inner *"]\n'
+        )
+        parts_json = json.dumps({"parts": {"1": "Deck", "2": "Inner Bow"}, "meshes": []})
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for aircraft in ("demo-fighter", "po2"):
+                cfg_dir = root / "art/aircraft" / aircraft
+                cfg_dir.mkdir(parents=True)
+                (cfg_dir / "cockpit_geometry.toml").write_text(minimal_toml, encoding="utf-8")
+                model_dir = root / "game/assets/aircraft" / aircraft / "model"
+                model_dir.mkdir(parents=True)
+                (model_dir / f"{aircraft}_cockpit_parts.json").write_text(parts_json, encoding="utf-8")
+            report = audit_configs(root)
+            self.assertFalse(report["pass"])
+            by_id = {entry["aircraft"]: entry for entry in report["entries"]}
+            self.assertEqual(by_id["po2"]["errors"], [])
+            self.assertTrue(
+                any("require_extended_heads" in err for err in by_id["demo-fighter"]["errors"]),
+                by_id["demo-fighter"]["errors"],
+            )
 
 
 if __name__ == "__main__":
