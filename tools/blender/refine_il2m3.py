@@ -287,10 +287,62 @@ def crease_tail_hinges() -> None:
         o.data.set_sharp_from_angle(angle=math.radians(28))
 
 
+def lift_rear_belly() -> None:
+    """Spec 0140: lift the saggy rear ventral fuselage keel (y = -3.0..-7.2) by +6..7 cm to match
+    FM 30-30 (1954), PD 2-view Il-2M3, and FHC c/n 305401 photos without moving the tailplane,
+    fin, wing root, or fixed tailwheel strut."""
+    with world_bmesh(obj("FuselageRear")) as bm:
+        moved = 0
+        for v in bm.verts:
+            y, z = v.co.y, v.co.z
+            if -7.40 < y < -2.65 and z < 0.08:
+                wy_fwd = 1.0 - _smooth(-3.55, -2.65, y)
+                wy_aft = _smooth(-7.38, -6.55, y)
+                wy = wy_fwd * wy_aft
+                wz = 1.0 - _smooth(-0.12, 0.08, z)
+                # Slightly stronger lift around y = -6.2 where keel sag peaked at 7.7 cm
+                bump = 0.010 * math.exp(-((y + 6.20) / 0.55) ** 2)
+                dz = (0.062 + bump) * wy * wz
+                if dz > 1e-5:
+                    v.co.z += dz
+                    moved += 1
+        print(f"[il2m3] lifted rear ventral keel: {moved} verts")
+
+
+def widen_fin_and_rudder() -> None:
+    """Spec 0140: broaden vertical fin leading edge (+4.8 cm) and rudder trailing edge (-3.4 cm)
+    to match FM 30-30 (1954), keeping the hinge cove (y = -6.86), fin root fillet, and crown fixed."""
+    with world_bmesh(obj("Fin")) as bm:
+        fm = 0
+        for v in bm.verts:
+            y, z = v.co.y, v.co.z
+            if y > -6.84 and z > 0.95:
+                wh = _smooth(-6.84, -6.50, y)
+                wz = _smooth(0.95, 1.55, z) * (1.0 - _smooth(1.88, 2.04, z))
+                dy = 0.042 * wh * wz
+                if dy > 1e-5:
+                    v.co.y += dy
+                    fm += 1
+    with world_bmesh(obj("Rudder")) as bm:
+        rm = 0
+        for v in bm.verts:
+            y, z = v.co.y, v.co.z
+            if y < -6.88 and z > 0.25:
+                wh = 1.0 - _smooth(-7.28, -6.88, y)
+                wz = _smooth(0.25, 0.58, z)
+                dy = -0.034 * wh * wz
+                if dy < -1e-5:
+                    v.co.y += dy
+                    rm += 1
+    print(f"[il2m3] broadened fin LE ({fm} verts) and rudder TE ({rm} verts)")
+
+
 def main() -> None:
     args = parse_args()
     open_base("il2m3")
     close_rear_fuselage()
+    lift_rear_belly()
+    widen_fin_and_rudder()
     extend_stabiliser_to_elevator()
     # IL7: the inlet pipe exists on the starboard wing root only.
     n = delete_faces(obj("ExteriorStatic"), lambda f: -0.95 < f.calc_center_median().x < -0.70
