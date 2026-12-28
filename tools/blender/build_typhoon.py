@@ -132,12 +132,13 @@ SPINNER_BACK_S = 0.62
 PROP_S = 0.38
 PROP_Y = SPINNER_TIP_Y - PROP_S  # +4.020
 PROP_RADIUS = 2.135              # 4.27 m de Havilland 4-blade
-WINDSCREEN_S = 3.91              # Y = +0.490
-CANOPY_REAR_S = 5.75             # Y = -1.350
+WINDSCREEN_S = 3.19              # Y = +1.210 (EK427 bubble canopy)
+CANOPY_REAR_S = 5.06             # Y = -0.660 (EK427 bubble canopy)
 
-# Fuselage cutaway slice planes enclosing typhoon-1b_cockpit.glb (Y in [-1.350, +0.550])
-FUSELAGE_CUT_FRONT_Y = 0.680
-FUSELAGE_CUT_REAR_Y = -1.400
+# Fuselage cutaway slice planes enclosing typhoon-1b_cockpit.glb (Y in [-0.660, +1.240])
+# Keep FUSELAGE_CUT_FRONT_Y < 1.250 so Stage 2 gear.toml FuselageFront clean box stays intact.
+FUSELAGE_CUT_FRONT_Y = 1.245
+FUSELAGE_CUT_REAR_Y = -0.710
 
 # Wing constants (thick NACA 2219->2213, 1 deg inner anhedral, 5.5 deg outer dihedral)
 WING_ROOT_Z = THRUST_Z - 0.480   # -0.530
@@ -148,8 +149,8 @@ WING_ROOT_THICKNESS = 0.195
 WING_TIP_THICKNESS = 0.120
 WING_CAMBER = 0.020
 
-# Tailplane constants (shorter rounded Typhoon horizontal tail)
-TAIL_Z = THRUST_Z + 0.140        # +0.090
+# Tailplane constants (shorter rounded Typhoon horizontal tail, EK427/ZO-Z z = +0.110)
+TAIL_Z = THRUST_Z + 0.160        # +0.110
 TAIL_SPAN_HALF = 1.980
 TAIL_THICKNESS = 0.100
 
@@ -166,56 +167,55 @@ TAIL_WHEEL_WIDTH = 0.100
 # Compatibility exports for build_typhoon_cockpit.py (3D-model derived, no blueprint)
 # ---------------------------------------------------------------------------
 
-SILL_Z = 0.520
+SILL_Z = 0.455
 
-# Fuselage spine top (metres in model frame) matching fuz_L_L02 at THRUST_Z = -0.050
+# Fuselage spine top (metres in model frame) matching EK427 / ZO-Z at THRUST_Z = -0.050
 _FUSELAGE_TOP_POINTS = [
-    (0.62, 0.400),
-    (1.20, 0.490),
-    (2.00, 0.545),
-    (3.00, 0.585),
-    (3.91, 0.550),  # windscreen foot Y = +0.490
-    (4.23, 0.505),  # windscreen bow Y = +0.170
-    (4.40, 0.490),  # cockpit mid Y = 0.000
-    (5.75, 0.475),  # canopy rear Y = -1.350
-    (6.80, 0.415),
-    (8.06, 0.355),
-    (9.30, 0.275),
+    (0.62, 0.370),
+    (1.40, 0.495),
+    (2.40, 0.545),
+    (2.90, 0.550),
+    (3.19, 0.548),  # windscreen foot Y = +1.210
+    (3.51, 0.460),  # windscreen bow Y = +0.890
+    (3.90, 0.450),  # cockpit mid Y = +0.500
+    (5.06, 0.478),  # canopy rear Y = -0.660
+    (5.90, 0.455),  # Y = -1.500
+    (6.90, 0.390),  # Y = -2.500
+    (7.90, 0.315),  # Y = -3.500
+    (9.30, 0.250),
 ]
 
-# Sleek low-profile teardrop canopy (~188 mm headroom over eye 0.660 m) matching RAF_2nd_TAF_Typhoon_CL1176.jpg.
+# Sleek low-profile teardrop canopy (~190 mm headroom over eye 0.660 m) matching EK427 & CL1176.
 CANOPY_TOP_POINTS = [
-    (3.91, 0.592),  # y = +0.490 (windscreen foot)
-    (4.23, 0.840),  # y = +0.170 (windscreen bow)
-    (4.45, 0.846),  # y = -0.050
-    (4.65, 0.846),  # y = -0.250 (peak, ~186 mm above eye +0.660)
-    (4.90, 0.828),  # y = -0.500
-    (5.07, 0.805),  # y = -0.670 (clears ARMOUR +0.765 & head pad)
-    (5.35, 0.725),  # y = -0.950
-    (5.55, 0.635),  # y = -1.150
-    (5.75, 0.525),  # y = -1.350 (rear taper)
+    (3.19, 0.592),  # y = +1.210 (windscreen foot)
+    (3.51, 0.834),  # y = +0.890 (windscreen bow; rake = 54.1 deg exact)
+    (3.60, 0.836),  # y = +0.800 (EK427 0.820)
+    (3.90, 0.850),  # y = +0.500 (peak, ~190 mm above eye +0.660)
+    (4.20, 0.825),  # y = +0.200
+    (4.50, 0.750),  # y = -0.100
+    (4.80, 0.630),  # y = -0.400
+    (5.06, 0.490),  # y = -0.660 (rear taper onto spine)
 ]
 
 CANOPY_WIDTH_POINTS = [
-    (3.91, 0.285),
-    (4.23, 0.355),
-    (4.45, 0.372),
-    (4.65, 0.375),
-    (4.90, 0.365),
-    (5.07, 0.345),
-    (5.35, 0.295),
-    (5.55, 0.240),
-    (5.75, 0.160),
+    (3.19, 0.285),
+    (3.51, 0.355),
+    (3.60, 0.365),
+    (3.90, 0.375),
+    (4.20, 0.368),
+    (4.50, 0.345),
+    (4.80, 0.265),
+    (5.06, 0.160),
 ]
 
 
 def canopy_base_z(y: float) -> float:
-    """Typhoon bubble hood & windscreen sill Z (0.515 at bow, 0.485 aft, ramping up to 0.562 at foot)."""
-    if y >= 0.170:
-        t = max(0.0, min(1.0, (y - 0.170) / (0.490 - 0.170)))
-        return 0.515 + 0.047 * (t ** 1.15)
-    t = max(0.0, min(1.0, (y - (-1.350)) / (0.170 - (-1.350))))
-    return 0.485 + 0.030 * t
+    """Typhoon bubble hood & windscreen sill Z (0.460 at bow +0.890, 0.435 at rear -0.660, 0.545 at foot +1.210)."""
+    if y >= 0.890:
+        t = max(0.0, min(1.0, (y - 0.890) / (1.210 - 0.890)))
+        return 0.460 + 0.085 * (t ** 1.15)
+    t = max(0.0, min(1.0, (y - (-0.660)) / (0.890 - (-0.660))))
+    return 0.435 + 0.025 * t
 
 
 def _y(s: float) -> float:
@@ -425,17 +425,23 @@ def _sync_canopy_profile_from_vrml(shapes: dict[str, list[dict]]) -> None:
 
 
 def _map_y_to_typhoon(yt: float) -> float:
-    """Piecewise-smooth map from Tempest Y to Typhoon Mk Ib Y (shorter nose & tail, exact cockpit)."""
+    """Piecewise-smooth map from Tempest Y to Typhoon Mk Ib Y (removes Tempest 21-in nose tank plug)."""
     if yt >= 0.780:
-        return 0.550 + (yt - 0.780) * (3.780 - 0.550) / (3.926 - 0.780)
+        return 1.210 + (yt - 0.780) * (3.780 - 1.210) / (3.926 - 0.780)
     if yt >= -1.050:
-        return -1.350 + (yt - (-1.050)) * (0.550 - (-1.350)) / (0.780 - (-1.050))
-    return -4.880 + (yt - (-5.018)) * (-1.350 - (-4.880)) / (-1.050 - (-5.018))
+        return -0.660 + (yt - (-1.050)) * (1.210 - (-0.660)) / (0.780 - (-1.050))
+    return -4.880 + (yt - (-5.018)) * (-0.660 - (-4.880)) / (-1.050 - (-5.018))
 
 
 def _map_fuse_to_typhoon(v: Vector) -> Vector:
-    """Transform Tempest fuselage/exhaust vertex into Typhoon Mk Ib datum (THRUST_Z = -0.050)."""
+    """Transform Tempest fuselage vertex into Typhoon Mk Ib datum (THRUST_Z = -0.050)."""
     return Vector((v.x, _map_y_to_typhoon(v.y), THRUST_Z + v.z))
+
+
+def _map_exhaust_to_typhoon(v: Vector) -> Vector:
+    """Map Sabre exhaust bank to authentic Typhoon station (y in [2.25, 3.35], z centered at -0.070)."""
+    y_ex = 0.550 + (v.y - 0.780) * (3.780 - 0.550) / (3.926 - 0.780)
+    return Vector((v.x, y_ex, THRUST_Z + v.z + 0.015))
 
 
 # ---------------------------------------------------------------------------
@@ -680,46 +686,58 @@ def build_and_slice_fuselage(
     drop_raw = []
     for f in bm.faces:
         c = f.calc_center_median()
-        if abs(c.x) < 0.315 and -0.35 <= c.y <= 0.62 and c.z < 0.58 and not (c.y > 0.54 and c.z > 0.52):
+        if abs(c.x) < 0.315 and 0.32 <= c.y <= 1.28 and c.z < 0.58 and not (c.y > 1.22 and c.z > 0.50):
             drop_raw.append(f)
-        elif abs(c.x) < 0.32 and -0.35 <= c.y <= 0.56 and -0.05 <= c.z <= 0.52:
+        elif abs(c.x) < 0.32 and 0.32 <= c.y <= 1.24 and -0.05 <= c.z <= 0.52:
             drop_raw.append(f)
         elif c.y > 3.74 and f.normal.y > 0.65:
             drop_raw.append(f)
     if drop_raw:
         bmesh.ops.delete(bm, geom=drop_raw, context="FACES")
 
-    # 2. Extend nose lip inside spinner backplate & flare cockpit flanks around CockpitStructure
+    # 2. Extend nose lip inside spinner backplate, flare cockpit flanks around moved CockpitStructure,
+    #    and match EK427 / ZO-Z / FM 30-30 rear monocoque spine, belly & plan half-width.
+    def _smooth(u: float) -> float:
+        u = max(0.0, min(1.0, u))
+        return u * u * (3.0 - 2.0 * u)
+
     for v in bm.verts:
         p = v.co
         if p.y > 3.30:
             p.y += 0.020 * min(1.0, (p.y - 3.30) / 0.48)
-        if -1.55 <= p.y <= 0.88 and -0.25 <= p.z <= 0.62 and abs(p.x) > 0.16:
+        # Cockpit flank clearance around shifted CockpitStructure (Y in [-0.660, +1.210])
+        if -0.86 <= p.y <= 1.56 and -0.25 <= p.z <= 0.62 and abs(p.x) > 0.16:
             wy = (
-                0.5 * (1.0 - math.cos(math.pi * min(1.0, max(0.0, (p.y + 1.55) / 0.40))))
-                if p.y < -1.15
+                0.5 * (1.0 - math.cos(math.pi * min(1.0, max(0.0, (p.y + 0.86) / 0.36))))
+                if p.y < -0.50
                 else (
-                    0.5 * (1.0 - math.cos(math.pi * min(1.0, max(0.0, (0.88 - p.y) / 0.35))))
-                    if p.y > 0.53
+                    0.5 * (1.0 - math.cos(math.pi * min(1.0, max(0.0, (1.56 - p.y) / 0.34))))
+                    if p.y > 1.22
                     else 1.0
                 )
             )
             wz = min(1.0, max(0.0, (p.z + 0.25) / 0.25))
             sx = 1.0 if p.x >= 0.0 else -1.0
-            p.x += sx * 0.085 * wy * wz
-        # Smoothly adjust upper sill shoulder across [-1.42, +0.58]
-        if -1.42 <= p.y <= 0.58 and 0.16 <= abs(p.x) <= 0.58 and 0.18 <= p.z <= 0.62:
-            wy_s = (
-                0.5 * (1.0 - math.cos(math.pi * min(1.0, max(0.0, (p.y + 1.42) / 0.28))))
-                if p.y < -1.14
-                else (
-                    0.5 * (1.0 - math.cos(math.pi * min(1.0, max(0.0, (0.58 - p.y) / 0.22))))
-                    if p.y > 0.36
-                    else 1.0
-                )
-            )
-            wx_s = max(0.0, 1.0 - abs(abs(p.x) - 0.40) / 0.20)
-            p.z += 0.048 * wy_s * wx_s
+            p.x += sx * 0.072 * wy * wz
+        # Smoothly tuck forward cowl crest near y=+1.50 to match EK427/FM30 (+0.550)
+        if 1.15 <= p.y <= 2.15 and p.z > 0.20:
+            wy_cw = _smooth((p.y - 1.15) / 0.25) * _smooth((2.15 - p.y) / 0.55)
+            wz_cw = _smooth((p.z - 0.20) / 0.25)
+            p.z -= 0.028 * wy_cw * wz_cw
+        # Smoothly match rear monocoque spine height (EK427/ZO-Z: -1.00:+0.475 .. -3.50:+0.315)
+        if -4.40 <= p.y <= -0.50 and p.z > -0.05:
+            wy_top = _smooth((-0.50 - p.y) / 0.45) * _smooth((p.y + 4.40) / 0.65)
+            wz_top = _smooth((p.z + 0.05) / 0.35)
+            p.z -= 0.082 * wy_top * wz_top
+        # Match rear monocoque plan half-widths (FM 30-30: -1.50:0.395, -2.50:0.325, -3.50:0.256)
+        if -4.00 <= p.y <= -0.60:
+            wy_w = _smooth((-0.60 - p.y) / 0.55) * _smooth((p.y + 4.00) / 0.70)
+            p.x *= 1.0 - 0.025 * wy_w
+        # Smoothly match rear fuselage belly depth (-0.50:-0.905 .. -4.00:-0.550)
+        if -4.65 <= p.y <= -0.10 and p.z < -0.15:
+            wy_bf = _smooth((-0.10 - p.y) / 0.40) * _smooth((p.y + 4.65) / 0.45)
+            wz_bf = _smooth((-0.15 - p.z) / 0.35)
+            p.z -= 0.060 * wy_bf * wz_bf
 
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     bm.to_mesh(raw_obj.data)
@@ -747,69 +765,69 @@ def build_and_slice_fuselage(
     bpy.ops.object.modifier_apply(modifier=sub.name)
 
     def cut_half_width(yq: float) -> float:
-        w, _ = canopy_profile(min(0.490, max(-1.350, yq)))
+        w, _ = canopy_profile(min(1.210, max(-0.660, yq)))
         return max(0.165, w + 0.008)
 
     bm3 = bmesh.new()
     bm3.from_mesh(raw_obj.data)
-    for y_p in (-1.350, -0.450, 0.0, 0.490):
+    for y_p in (-0.660, 0.270, 0.720, 1.210):
         c_geom = [
             f for f in bm3.faces
-            if abs(f.calc_center_median().y - y_p) < 0.45 and f.calc_center_median().z > 0.35
+            if abs(f.calc_center_median().y - y_p) < 0.45 and f.calc_center_median().z > 0.30
         ]
         if c_geom:
             sv = list({v for f in c_geom for v in f.verts})
             se = list({e for f in c_geom for e in f.edges})
             bmesh.ops.bisect_plane(bm3, geom=sv + se + c_geom, plane_co=(0.0, y_p, 0.0), plane_no=(0.0, 1.0, 0.0))
 
-    # Forward tapered rails Y in [0.0, 0.49] from (sx*0.380, 0.0) to (sx*0.293, 0.49)
+    # Forward tapered rails Y in [0.72, 1.21] from (sx*0.380, 0.72) to (sx*0.293, 1.21)
     for sx in (-1.0, 1.0):
         c_geom = [
             f for f in bm3.faces
-            if -0.05 <= f.calc_center_median().y <= 0.56 and f.calc_center_median().z > 0.36
+            if 0.67 <= f.calc_center_median().y <= 1.28 and f.calc_center_median().z > 0.32
         ]
         if c_geom:
             sv = list({v for f in c_geom for v in f.verts})
             se = list({e for f in c_geom for e in f.edges})
             n_vec = Vector((0.490, sx * 0.087, 0.0)).normalized()
-            bmesh.ops.bisect_plane(bm3, geom=sv + se + c_geom, plane_co=(sx * 0.380, 0.0, 0.0), plane_no=n_vec)
+            bmesh.ops.bisect_plane(bm3, geom=sv + se + c_geom, plane_co=(sx * 0.380, 0.720, 0.0), plane_no=n_vec)
 
-    # Mid straight rails Y in [-0.45, 0.0] at X = +-0.382
+    # Mid straight rails Y in [0.27, 0.72] at X = +-0.382
     for sx in (-1.0, 1.0):
         c_geom = [
             f for f in bm3.faces
-            if -0.50 <= f.calc_center_median().y <= 0.05 and f.calc_center_median().z > 0.36
+            if 0.22 <= f.calc_center_median().y <= 0.77 and f.calc_center_median().z > 0.32
         ]
         if c_geom:
             sv = list({v for f in c_geom for v in f.verts})
             se = list({e for f in c_geom for e in f.edges})
-            bmesh.ops.bisect_plane(bm3, geom=sv + se + c_geom, plane_co=(sx * 0.382, 0.0, 0.0), plane_no=(1.0, 0.0, 0.0))
+            bmesh.ops.bisect_plane(bm3, geom=sv + se + c_geom, plane_co=(sx * 0.382, 0.720, 0.0), plane_no=(1.0, 0.0, 0.0))
 
-    # Aft tapered rails Y in [-1.35, -0.45] from (sx*0.168, -1.35) to (sx*0.382, -0.45)
+    # Aft tapered rails Y in [-0.66, 0.27] from (sx*0.168, -0.66) to (sx*0.382, 0.27)
     for sx in (-1.0, 1.0):
         c_geom = [
             f for f in bm3.faces
-            if -1.42 <= f.calc_center_median().y <= -0.40 and f.calc_center_median().z > 0.36
+            if -0.73 <= f.calc_center_median().y <= 0.32 and f.calc_center_median().z > 0.32
         ]
         if c_geom:
             sv = list({v for f in c_geom for v in f.verts})
             se = list({e for f in c_geom for e in f.edges})
-            n_vec = Vector((0.900, -sx * 0.214, 0.0)).normalized()
-            bmesh.ops.bisect_plane(bm3, geom=sv + se + c_geom, plane_co=(sx * 0.382, -0.45, 0.0), plane_no=n_vec)
+            n_vec = Vector((0.930, -sx * 0.214, 0.0)).normalized()
+            bmesh.ops.bisect_plane(bm3, geom=sv + se + c_geom, plane_co=(sx * 0.382, 0.270, 0.0), plane_no=n_vec)
 
     bm3.faces.ensure_lookup_table()
     open_faces = [
         f for f in bm3.faces
-        if -1.350 <= f.calc_center_median().y <= 0.490
+        if -0.660 <= f.calc_center_median().y <= 1.210
         and abs(f.calc_center_median().x) < cut_half_width(f.calc_center_median().y)
-        and f.calc_center_median().z > 0.40
+        and f.calc_center_median().z > 0.36
     ]
     open_faces.extend([
         f for f in bm3.faces
         if f not in open_faces
         and abs(f.calc_center_median().x) < cut_half_width(f.calc_center_median().y)
-        and -1.10 <= f.calc_center_median().y <= 0.49
-        and -0.05 <= f.calc_center_median().z <= 0.52
+        and -0.40 <= f.calc_center_median().y <= 1.21
+        and -0.05 <= f.calc_center_median().z <= 0.48
         and abs(f.normal.x) < 0.60
     ])
     if open_faces:
@@ -819,31 +837,31 @@ def build_and_slice_fuselage(
     bm3.free()
     raw_obj.data.update()
 
-    # Build flush upper Sabre cowling bridge (Y in [0.465, 0.765]) + raised sill collar (Y in [-1.355, +0.495]) + rear shelf
+    # Build flush upper Sabre cowling bridge (Y in [1.185, 1.485]) + raised sill collar (Y in [-0.665, +1.215]) + rear shelf
     bvh_fus = make_bvh([raw_obj])
 
     def flank_xz(side_s: float, y_q: float) -> tuple[float, float]:
         cw = cut_half_width(y_q)
         for dx in (0.010, 0.035, 0.065):
             hit, _, _, _ = bvh_fus.ray_cast(Vector((side_s * (cw + dx), y_q, 1.20)), Vector((0.0, 0.0, -1.0)), 1.4)
-            if hit is not None and hit.z > 0.35:
+            if hit is not None and hit.z > 0.30:
                 return hit.x, hit.z
-        loc, _, _, _ = bvh_fus.find_nearest(Vector((side_s * (cw + 0.01), y_q, 0.52)), 0.35)
-        if loc is not None and loc.z > 0.35:
+        loc, _, _, _ = bvh_fus.find_nearest(Vector((side_s * (cw + 0.01), y_q, 0.46)), 0.35)
+        if loc is not None and loc.z > 0.30:
             return loc.x, loc.z
-        return side_s * cw, 0.50
+        return side_s * cw, 0.45
 
     def top_z_at(x_q: float, y_q: float, fallback: float) -> float:
         hit, _, _, _ = bvh_fus.ray_cast(Vector((x_q, y_q, 1.30)), Vector((0.0, 0.0, -1.0)), 1.5)
-        if hit is not None and hit.z > 0.30:
+        if hit is not None and hit.z > 0.25:
             return hit.z
         return fallback
 
     cowl_rings = []
     for k in range(7):
         t_c = k / 6.0
-        yk = 0.465 + (0.765 - 0.465) * t_c
-        z_top_nom = 0.585 + 0.028 * t_c
+        yk = 1.185 + (1.485 - 1.185) * t_c
+        z_top_nom = 0.550 + 0.004 * t_c
         xl, zl = flank_xz(-1.0, yk)
         xr, zr = flank_xz(1.0, yk)
         ring = []
@@ -853,7 +871,7 @@ def build_and_slice_fuselage(
             z_edge = zl if u < 0 else zr
             z_nom = (z_edge - 0.002) + (z_top_nom - z_edge) * ((1.0 - u * u) ** 0.78)
             z_raw = top_z_at(x_j, yk, z_nom)
-            if yk >= 0.492:
+            if yk >= 1.212:
                 z_j = min(z_nom, z_raw - 0.001) if z_raw != z_nom else z_nom
             else:
                 z_j = z_nom
@@ -871,12 +889,12 @@ def build_and_slice_fuselage(
         pts_in = []
         pts_out = []
         for k in range(21):
-            yk = -1.355 + (0.490 - (-1.355)) * k / 20.0
+            yk = -0.665 + (1.210 - (-0.665)) * k / 20.0
             wk, _ = canopy_profile(yk)
             zk_sill = canopy_base_z(yk)
             x_rail = wk
             z_rail = zk_sill
-            x_fl, z_fl = flank_xz(side, min(max(yk, -1.34), 0.48))
+            x_fl, z_fl = flank_xz(side, min(max(yk, -0.65), 1.20))
             pts_in.append((side * max(0.145, x_rail - 0.006), yk, z_rail + 0.001))
             pts_out.append((x_fl + side * 0.015, yk, min(z_fl - 0.016, z_rail - 0.016)))
         sv = pts_in + pts_out
@@ -890,17 +908,17 @@ def build_and_slice_fuselage(
     rear_rings = []
     for k in range(5):
         t_r = k / 4.0
-        yk = -1.335 - 0.090 * t_r
-        xl, zl = flank_xz(-1.0, max(yk, -1.348))
-        xr, zr = flank_xz(1.0, max(yk, -1.348))
+        yk = -0.645 - 0.090 * t_r
+        xl, zl = flank_xz(-1.0, max(yk, -0.658))
+        xr, zr = flank_xz(1.0, max(yk, -0.658))
         ring = []
         for j in range(13):
             u = -1.0 + 2.0 * j / 12.0
             x_j = xl + (xr - xl) * (j / 12.0)
             z_edge = (zl if u < 0 else zr) - 0.002
-            z_nom = z_edge + (0.525 - 0.010 * t_r - z_edge) * ((1.0 - u * u) ** 0.72)
+            z_nom = z_edge + (0.486 - 0.008 * t_r - z_edge) * ((1.0 - u * u) ** 0.72)
             z_raw = top_z_at(x_j, yk, z_nom)
-            if yk <= -1.352:
+            if yk <= -0.662:
                 z_j = min(z_nom, z_raw - 0.001) if z_raw != z_nom else z_nom
             else:
                 z_j = z_nom
@@ -1182,20 +1200,25 @@ def build_typhoon_fin_and_rudder(
     mats: dict[str, bpy.types.Material],
     exterior: bpy.types.Collection,
 ) -> tuple[bpy.types.Object, bpy.types.Object, bpy.types.Object]:
-    """Build authentic Typhoon vertical Fin (without Tempest long dorsal strake) + horn-balanced Rudder."""
+    """Build authentic Typhoon vertical Fin (without Tempest dorsal strake) + deep horn-balanced Rudder."""
     z_profile = [
-        # (z, le_y, te_y, thick) — shifted to THRUST_Z = -0.050
-        (-0.40, -4.55, -5.05, 0.10),
-        (-0.20, -4.40, -5.18, 0.10),
-        (0.00, -3.95, -5.26, 0.105),
-        (0.20, -3.66, -5.31, 0.105),
-        (0.45, -3.86, -5.332, 0.100),
-        (0.72, -4.02, -5.332, 0.095),
-        (1.00, -4.16, -5.30, 0.088),
-        (1.26, -4.30, -5.22, 0.080),
-        (1.46, -4.46, -5.08, 0.072),
-        (1.58, -4.62, -4.92, 0.065),
-        (1.63, -4.74, -4.82, 0.055),
+        # (z, le_y, te_y, thick) — calibrated to EK427 / ZO-Z / FM 30-30 at THRUST_Z = -0.050
+        (-0.640, -4.50, -4.96, 0.095),
+        (-0.580, -4.34, -5.12, 0.100),
+        (-0.450, -4.18, -5.24, 0.102),
+        (-0.250, -4.00, -5.305, 0.104),
+        (0.000, -3.72, -5.326, 0.105),
+        (0.150, -3.62, -5.332, 0.105),
+        (0.350, -3.77, -5.332, 0.102),
+        (0.550, -3.86, -5.332, 0.098),
+        (0.850, -3.98, -5.302, 0.092),
+        (0.950, -4.02, -5.272, 0.088),
+        (1.150, -4.16, -5.182, 0.082),
+        (1.250, -4.24, -5.100, 0.078),
+        (1.350, -4.34, -5.000, 0.072),
+        (1.430, -4.48, -4.900, 0.064),
+        (1.480, -4.60, -4.800, 0.056),
+        (1.498, -4.68, -4.740, 0.048),
     ]
     rings = []
     for z, le_y, te_y, thick in z_profile:
@@ -1209,11 +1232,11 @@ def build_typhoon_fin_and_rudder(
 
     rud_lower = _bisect_split(
         fin_obj, Vector((0.0, -4.68, 0.45)), Vector((0.0, 1.0, 0.0)),
-        -0.5, 0.5, "RudderLower", exterior, z_min=-0.8, z_max=1.28,
+        -0.5, 0.5, "RudderLower", exterior, z_min=-0.8, z_max=1.18,
     )
     rud_horn = _bisect_split(
-        fin_obj, Vector((0.0, -4.48, 1.40)), Vector((0.0, 1.0, 0.0)),
-        -0.5, 0.5, "RudderHorn", exterior, z_min=1.28, z_max=2.00,
+        fin_obj, Vector((0.0, -4.48, 1.32)), Vector((0.0, 1.0, 0.0)),
+        -0.5, 0.5, "RudderHorn", exterior, z_min=1.18, z_max=1.80,
     )
 
     bpy.ops.object.select_all(action="DESELECT")
@@ -1225,15 +1248,15 @@ def build_typhoon_fin_and_rudder(
     bpy.ops.object.modifier_apply(modifier=es_fin.name)
     set_part_tag(fin_obj, 7)
 
-    rud_trim = box("RudderTrimTab", (0.0, -5.24, 0.43), (0.018, 0.12, 0.34), exterior, mats["airframe"])
+    rud_trim = box("RudderTrimTab", (0.0, -5.24, 0.40), (0.018, 0.12, 0.34), exterior, mats["airframe"])
     set_part_tag(rud_lower, 2)
     set_part_tag(rud_horn, 2)
     set_part_tag(rud_trim, 2)
-    rud_pivot = Vector((0.0, -4.68, 0.75))
+    rud_pivot = Vector((0.0, -4.68, 0.72))
     rud_empty = empty("Rudder", rud_pivot, exterior)
     rud_body = join_meshes("RudderSurface", [rud_lower, rud_horn, rud_trim], exterior)
     repivot_and_parent(rud_body, rud_pivot, rud_empty)
-    tail_nav = cylinder("NavLightTail", (0.0, -5.325, 0.16), 0.018, 0.032, exterior, mats["tail_lens"], axis=(0.0, 1.0, 0.0), vertices=10)
+    tail_nav = cylinder("NavLightTail", (0.0, -5.325, TAIL_Z), 0.018, 0.032, exterior, mats["tail_lens"], axis=(0.0, 1.0, 0.0), vertices=10)
     repivot_and_parent(tail_nav, rud_pivot, rud_empty)
 
     return fin_obj, rud_empty, tail_nav
@@ -1515,18 +1538,19 @@ def build_chin_radiator_and_sabre_details(
     # 1. Deep, muscular Hawker Typhoon Mk Ib Sabre IIA Chin Radiator Bath ("the beard")
     rad_stations = [
         # (y, half_w, z_top, z_bot) — first two rings fold inward to form recessed intake throat
-        (3.48, 0.33, -0.40, -1.04),
-        (3.62, 0.35, -0.36, -1.08),
-        (3.69, 0.38, -0.31, -1.10),
-        (3.58, 0.42, -0.28, -1.13),
-        (3.38, 0.44, -0.26, -1.15),
-        (3.05, 0.45, -0.25, -1.14),
-        (2.65, 0.44, -0.25, -1.11),
-        (2.20, 0.42, -0.26, -1.06),
-        (1.75, 0.40, -0.27, -1.00),
-        (1.30, 0.37, -0.29, -0.94),
-        (0.85, 0.33, -0.32, -0.88),
-        (0.42, 0.28, -0.34, -0.82),
+        (3.48, 0.33, -0.40, -1.08),
+        (3.62, 0.35, -0.36, -1.12),
+        (3.69, 0.38, -0.31, -1.15),
+        (3.56, 0.42, -0.28, -1.195),
+        (3.38, 0.44, -0.26, -1.195),
+        (3.16, 0.45, -0.25, -1.180),
+        (2.90, 0.44, -0.25, -1.095),
+        (2.55, 0.43, -0.25, -1.060),
+        (2.20, 0.42, -0.26, -1.020),
+        (1.75, 0.40, -0.27, -0.970),
+        (1.30, 0.37, -0.29, -0.920),
+        (0.85, 0.33, -0.32, -0.870),
+        (0.42, 0.28, -0.34, -0.820),
     ]
     n_ring = 36
     rad_rings = []
@@ -1564,7 +1588,7 @@ def build_chin_radiator_and_sabre_details(
     # 2. 12x Napier Sabre Recessed Side Exhaust Stubs (`Line18`, `Line32`)
     for key in ("Line18", "Line32"):
         for idx, ex_sh in enumerate(shapes[key]):
-            ex_verts = [_map_fuse_to_typhoon(v) for v in ex_sh["verts"]]
+            ex_verts = [_map_exhaust_to_typhoon(v) for v in ex_sh["verts"]]
             ex_obj = build_mesh_obj(
                 f"ExhaustBank_{key}_{idx}", ex_verts, ex_sh["faces"], exterior, mats["hot_steel"],
                 split_angle_deg=44.0,
@@ -1572,12 +1596,12 @@ def build_chin_radiator_and_sabre_details(
             hw_parts.append(ex_obj)
             xs = [v.x for v in ex_verts]
             side = 1.0 if sum(xs) > 0 else -1.0
-            hw_parts.append(box(f"ExhaustTrough_{key}", (side * 0.495, 2.86, -0.09), (0.035, 1.15, 0.11), exterior, mats["exhaust_bore"]))
+            hw_parts.append(box(f"ExhaustTrough_{key}", (side * 0.495, 2.86, -0.075), (0.035, 1.15, 0.11), exterior, mats["exhaust_bore"]))
             for s_idx in range(6):
                 sy = 3.32 - s_idx * 0.190
                 hw_parts.append(cylinder(
                     f"ExhaustBore_{key}_{s_idx}",
-                    (side * 0.610, sy - 0.04, -0.11),
+                    (side * 0.610, sy - 0.04, -0.095),
                     0.021, 0.024, exterior, mats["exhaust_bore"],
                     axis=(side * 0.4, -0.85, -0.25), vertices=10,
                 ))
@@ -1672,8 +1696,8 @@ def build_typhoon_canopy(
 
     fl = _near_x(front_ring, -0.185)
     fr = _near_x(front_ring, +0.185)
-    bl = _near_x(bow_ring, -0.135)
-    br = _near_x(bow_ring, +0.135)
+    bl = _near_x(bow_ring, -0.115)
+    br = _near_x(bow_ring, +0.115)
 
     wind_verts = [fl, fr, br, bl]
     wind_faces = [(0, 1, 2, 3)]
@@ -1726,9 +1750,9 @@ def build_typhoon_canopy(
     # Rear-view mirror blister on top of windscreen bow
     bow_top = canopy_profile(bow_y)[1]
     wf_parts.append(box("WindscreenMirror", (0.0, bow_y - 0.01, bow_top + 0.015), (0.10, 0.050, 0.036), exterior, mats["airframe"], rotation=(math.radians(-10.0), 0.0, 0.0)))
-    # Smoothly sculpted rear fairing behind bubble hood (Y in [-1.52, -1.35])
+    # Smoothly sculpted rear fairing behind bubble hood (Y in [-0.83, -0.66])
     rear_ring = _section(rear_y)
-    rear_end = [(x * 0.85, -1.52, min(z, 0.49)) for x, _, z in rear_ring]
+    rear_end = [(x * 0.85, rear_y - 0.17, min(z, 0.47)) for x, _, z in rear_ring]
     wf_parts.append(loft("CanopyRearFairing", [rear_ring, rear_end], exterior, mats["airframe"], cap_start=True, cap_end=True, split_angle_deg=36.0))
     # Flush windscreen sill collar sealing front windscreen foot to CowlUpperBridge
     foot_collar = [(x * 1.04, y + 0.01, z - 0.012) for x, y, z in front_ring]
@@ -1739,7 +1763,7 @@ def build_typhoon_canopy(
     repivot_and_parent(wind_frame, Vector((0.0, 0.0, 0.0)), canopy_obj)
 
     # 2. Sliding Bubble Canopy Hood (`CanopyHood` -> `CanopyHoodGlass` + `CanopyHoodFrame`)
-    hood_pivot = Vector((0.0, bow_y, 0.515))
+    hood_pivot = Vector((0.0, bow_y, 0.460))
     canopy_hood = empty("CanopyHood", hood_pivot, exterior)
     parent_keep(canopy_hood, canopy_obj)
 
@@ -1773,68 +1797,70 @@ def build_typhoon_canopy(
 
 def build_exterior_cockpit_legacy(mats: dict[str, bpy.types.Material], exterior: bpy.types.Collection) -> bpy.types.Object:
     """Exterior cockpit tub, panel, gyro sight & seated 1944 RAF Typhoon pilot (hidden in hero view)."""
+    dy = 0.720  # Shifted forward with authentic EK427 bubble canopy station
     parts = [
-        box("ExtCockpitFloor", (0.0, -0.35, -0.22), (0.58, 1.38, 0.04), exterior, mats["interior"]),
-        box("ExtCockpitWallL", (-0.31, -0.35, 0.14), (0.04, 1.38, 0.68), exterior, mats["interior"]),
-        box("ExtCockpitWallR", (0.31, -0.35, 0.14), (0.04, 1.38, 0.68), exterior, mats["interior"]),
-        box("ExtCockpitRear", (0.0, -1.02, 0.14), (0.54, 0.05, 0.68), exterior, mats["interior"]),
-        box("ExtCockpitFront", (0.0, 0.42, 0.18), (0.54, 0.05, 0.72), exterior, mats["interior"]),
-        box("ExtCoamingFront", (0.0, 0.40, 0.56), (0.48, 0.14, 0.05), exterior, mats["cockpit_dark"], rotation=(math.radians(-10.0), 0.0, 0.0)),
-        box("ExtCoamingL", (-0.30, -0.35, 0.44), (0.045, 1.32, 0.04), exterior, mats["leather"]),
-        box("ExtCoamingR", (0.30, -0.35, 0.44), (0.045, 1.32, 0.04), exterior, mats["leather"]),
-        box("ExtPanel", (0.0, 0.32, 0.38), (0.48, 0.04, 0.36), exterior, mats["cockpit_dark"], rotation=(math.radians(-8.0), 0.0, 0.0)),
-        box("ExtSeatPan", (0.0, -0.42, -0.10), (0.36, 0.32, 0.06), exterior, mats["interior"]),
-        box("ExtSeatBack", (0.0, -0.59, 0.14), (0.34, 0.05, 0.44), exterior, mats["interior"], rotation=(math.radians(8.0), 0.0, 0.0)),
-        box("ExtHeadArmour", (0.0, -0.63, 0.44), (0.30, 0.022, 0.44), exterior, mats["cockpit_dark"]),
-        box("ExtHeadPad", (0.0, -0.60, 0.64), (0.15, 0.065, 0.095), exterior, mats["leather"]),
-        box("ExtGyroBase", (0.026, 0.27, 0.58), (0.11, 0.10, 0.06), exterior, mats["cockpit_dark"]),
-        box("ExtGyroGlass", (0.026, 0.23, 0.65), (0.13, 0.008, 0.075), exterior, mats["glass"], rotation=(math.radians(24.0), 0.0, 0.0)),
-        cylinder_between("ExtStick", (0.0, -0.02, -0.18), (0.0, 0.01, 0.24), 0.018, exterior, mats["cockpit_dark"], vertices=10),
+        box("ExtCockpitFloor", (0.0, -0.35 + dy, -0.22), (0.58, 1.38, 0.04), exterior, mats["interior"]),
+        box("ExtCockpitWallL", (-0.31, -0.35 + dy, 0.12), (0.04, 1.38, 0.64), exterior, mats["interior"]),
+        box("ExtCockpitWallR", (0.31, -0.35 + dy, 0.12), (0.04, 1.38, 0.64), exterior, mats["interior"]),
+        box("ExtCockpitRear", (0.0, -1.02 + dy, 0.12), (0.54, 0.05, 0.64), exterior, mats["interior"]),
+        box("ExtCockpitFront", (0.0, 0.42 + dy, 0.18), (0.54, 0.05, 0.72), exterior, mats["interior"]),
+        box("ExtCoamingFront", (0.0, 0.40 + dy, 0.54), (0.48, 0.14, 0.05), exterior, mats["cockpit_dark"], rotation=(math.radians(-10.0), 0.0, 0.0)),
+        box("ExtCoamingL", (-0.30, -0.35 + dy, 0.41), (0.045, 1.32, 0.04), exterior, mats["leather"]),
+        box("ExtCoamingR", (0.30, -0.35 + dy, 0.41), (0.045, 1.32, 0.04), exterior, mats["leather"]),
+        box("ExtPanel", (0.0, 0.32 + dy, 0.38), (0.48, 0.04, 0.36), exterior, mats["cockpit_dark"], rotation=(math.radians(-8.0), 0.0, 0.0)),
+        box("ExtSeatPan", (0.0, -0.42 + dy, -0.10), (0.36, 0.32, 0.06), exterior, mats["interior"]),
+        box("ExtSeatBack", (0.0, -0.59 + dy, 0.14), (0.34, 0.05, 0.44), exterior, mats["interior"], rotation=(math.radians(8.0), 0.0, 0.0)),
+        box("ExtHeadArmour", (0.0, -0.63 + dy, 0.44), (0.30, 0.022, 0.44), exterior, mats["cockpit_dark"]),
+        box("ExtHeadPad", (0.0, -0.60 + dy, 0.64), (0.15, 0.065, 0.095), exterior, mats["leather"]),
+        box("ExtGyroBase", (0.026, 0.27 + dy, 0.58), (0.11, 0.10, 0.06), exterior, mats["cockpit_dark"]),
+        box("ExtGyroGlass", (0.026, 0.23 + dy, 0.65), (0.13, 0.008, 0.075), exterior, mats["glass"], rotation=(math.radians(24.0), 0.0, 0.0)),
+        cylinder_between("ExtStick", (0.0, -0.02 + dy, -0.18), (0.0, 0.01 + dy, 0.24), 0.018, exterior, mats["cockpit_dark"], vertices=10),
     ]
 
-    # Seated 1944 RAF Typhoon Mk Ib Pilot Figure (proportioned cleanly inside sleek 0.91 m canopy)
-    parts.append(clean_tube("PilotTorso", [(0.0, -0.46, -0.02), (0.0, -0.47, 0.22), (0.0, -0.47, 0.44)], 0.150, exterior, mats["pilot_suit"], resolution=1))
-    parts.append(box("PilotShoulders", (0.0, -0.47, 0.42), (0.36, 0.16, 0.12), exterior, mats["pilot_suit"]))
-    parts.append(box("PilotMaeWestCollar", (0.0, -0.45, 0.48), (0.22, 0.17, 0.065), exterior, mats["pilot_mae_west"]))
+    # Seated 1944 RAF Typhoon Mk Ib Pilot Figure (proportioned cleanly inside sleek 0.85 m canopy)
+    parts.append(clean_tube("PilotTorso", [(0.0, -0.46 + dy, -0.02), (0.0, -0.47 + dy, 0.22), (0.0, -0.47 + dy, 0.44)], 0.150, exterior, mats["pilot_suit"], resolution=1))
+    parts.append(box("PilotShoulders", (0.0, -0.47 + dy, 0.42), (0.36, 0.16, 0.12), exterior, mats["pilot_suit"]))
+    parts.append(box("PilotMaeWestCollar", (0.0, -0.45 + dy, 0.48), (0.22, 0.17, 0.065), exterior, mats["pilot_mae_west"]))
     for s in (-1.0, 1.0):
-        parts.append(box(f"PilotMaeWestLobe_{s:+.0f}", (s * 0.082, -0.37, 0.28), (0.105, 0.085, 0.24), exterior, mats["pilot_mae_west"], rotation=(math.radians(-6.0), 0.0, 0.0)))
-        parts.append(box(f"PilotHarness_{s:+.0f}", (s * 0.088, -0.34, 0.28), (0.035, 0.025, 0.34), exterior, mats["harness"], rotation=(math.radians(-6.0), 0.0, 0.0)))
-        parts.append(cylinder_between(f"PilotThigh_{s:+.0f}", (s * 0.10, -0.40, -0.02), (s * 0.11, -0.08, -0.04), 0.065, exterior, mats["pilot_suit"], vertices=10))
-        parts.append(cylinder_between(f"PilotShin_{s:+.0f}", (s * 0.11, -0.08, -0.04), (s * 0.11, 0.18, -0.14), 0.052, exterior, mats["pilot_suit"], vertices=10))
-    parts.append(cylinder_between("PilotArmR_Upper", (0.17, -0.44, 0.41), (0.15, -0.22, 0.24), 0.046, exterior, mats["pilot_suit"], vertices=10))
-    parts.append(cylinder_between("PilotArmR_Fore", (0.15, -0.22, 0.24), (0.03, 0.01, 0.25), 0.040, exterior, mats["pilot_suit"], vertices=10))
-    parts.append(cylinder("PilotGloveR", (0.02, 0.01, 0.25), 0.038, 0.07, exterior, mats["leather"], axis=(0.0, 1.0, 0.0), vertices=10))
-    parts.append(cylinder_between("PilotArmL_Upper", (-0.17, -0.44, 0.41), (-0.23, -0.24, 0.25), 0.046, exterior, mats["pilot_suit"], vertices=10))
-    parts.append(cylinder_between("PilotArmL_Fore", (-0.23, -0.24, 0.25), (-0.27, 0.06, 0.29), 0.040, exterior, mats["pilot_suit"], vertices=10))
-    parts.append(cylinder("PilotGloveL", (-0.27, 0.06, 0.29), 0.036, 0.07, exterior, mats["leather"], axis=(0.0, 1.0, 0.0), vertices=10))
-    # Scarf, neck, helmeted head (crown Z=+0.745, cleanly 0.16 m below sleek 0.91 m canopy)
-    parts.append(cylinder("PilotScarf", (0.0, -0.46, 0.50), 0.080, 0.055, exterior, mats["pilot_scarf"], axis=(0.0, 0.0, 1.0), vertices=14))
-    parts.append(cylinder("PilotNeck", (0.0, -0.45, 0.54), 0.054, 0.065, exterior, mats["pilot_skin"], axis=(0.0, 0.0, 1.0), vertices=12))
+        parts.append(box(f"PilotMaeWestLobe_{s:+.0f}", (s * 0.082, -0.37 + dy, 0.28), (0.105, 0.085, 0.24), exterior, mats["pilot_mae_west"], rotation=(math.radians(-6.0), 0.0, 0.0)))
+        parts.append(box(f"PilotHarness_{s:+.0f}", (s * 0.088, -0.34 + dy, 0.28), (0.035, 0.025, 0.34), exterior, mats["harness"], rotation=(math.radians(-6.0), 0.0, 0.0)))
+        parts.append(cylinder_between(f"PilotThigh_{s:+.0f}", (s * 0.10, -0.40 + dy, -0.02), (s * 0.11, -0.08 + dy, -0.04), 0.065, exterior, mats["pilot_suit"], vertices=10))
+        parts.append(cylinder_between(f"PilotShin_{s:+.0f}", (s * 0.11, -0.08 + dy, -0.04), (s * 0.11, 0.18 + dy, -0.14), 0.052, exterior, mats["pilot_suit"], vertices=10))
+    parts.append(cylinder_between("PilotArmR_Upper", (0.17, -0.44 + dy, 0.41), (0.15, -0.22 + dy, 0.24), 0.046, exterior, mats["pilot_suit"], vertices=10))
+    parts.append(cylinder_between("PilotArmR_Fore", (0.15, -0.22 + dy, 0.24), (0.03, 0.01 + dy, 0.25), 0.040, exterior, mats["pilot_suit"], vertices=10))
+    parts.append(cylinder("PilotGloveR", (0.02, 0.01 + dy, 0.25), 0.038, 0.07, exterior, mats["leather"], axis=(0.0, 1.0, 0.0), vertices=10))
+    parts.append(cylinder_between("PilotArmL_Upper", (-0.17, -0.44 + dy, 0.41), (-0.23, -0.24 + dy, 0.25), 0.046, exterior, mats["pilot_suit"], vertices=10))
+    parts.append(cylinder_between("PilotArmL_Fore", (-0.23, -0.24 + dy, 0.25), (-0.27, 0.06 + dy, 0.29), 0.040, exterior, mats["pilot_suit"], vertices=10))
+    parts.append(cylinder("PilotGloveL", (-0.27, 0.06 + dy, 0.29), 0.036, 0.07, exterior, mats["leather"], axis=(0.0, 1.0, 0.0), vertices=10))
+    # Scarf, neck, helmeted head (crown Z=+0.745, cleanly below 0.85 m canopy)
+    parts.append(cylinder("PilotScarf", (0.0, -0.46 + dy, 0.50), 0.080, 0.055, exterior, mats["pilot_scarf"], axis=(0.0, 0.0, 1.0), vertices=14))
+    parts.append(cylinder("PilotNeck", (0.0, -0.45 + dy, 0.54), 0.054, 0.065, exterior, mats["pilot_skin"], axis=(0.0, 0.0, 1.0), vertices=12))
     head_rings = []
     for hz, rx, ry in (
         (0.545, 0.072, 0.084), (0.590, 0.094, 0.108), (0.645, 0.098, 0.114),
         (0.695, 0.088, 0.104), (0.730, 0.058, 0.070), (0.745, 0.022, 0.026),
     ):
-        head_rings.append([(rx * math.cos(a), -0.42 + ry * math.sin(a), hz) for a in (math.tau * i / 16 for i in range(16))])
+        head_rings.append([(rx * math.cos(a), -0.42 + dy + ry * math.sin(a), hz) for a in (math.tau * i / 16 for i in range(16))])
     parts.append(loft("PilotHelmet", head_rings, exterior, mats["leather"], cap_start=True, cap_end=True, split_angle_deg=45.0))
     for s in (-1.0, 1.0):
-        parts.append(cylinder(f"PilotGoggleLens_{s:+.0f}", (s * 0.030, -0.318, 0.658), 0.021, 0.022, exterior, mats["cockpit_dark"], axis=(0.0, 1.0, 0.0), vertices=12))
+        parts.append(cylinder(f"PilotGoggleLens_{s:+.0f}", (s * 0.030, -0.318 + dy, 0.658), 0.021, 0.022, exterior, mats["cockpit_dark"], axis=(0.0, 1.0, 0.0), vertices=12))
     parts.append(loft("PilotOxygenMask", [
-        [(0.042 * math.cos(a), -0.318, 0.590 + 0.040 * math.sin(a)) for a in (math.tau * i / 12 for i in range(12))],
-        [(0.026 * math.cos(a), -0.274, 0.578 + 0.024 * math.sin(a)) for a in (math.tau * i / 12 for i in range(12))],
+        [(0.042 * math.cos(a), -0.318 + dy, 0.590 + 0.040 * math.sin(a)) for a in (math.tau * i / 12 for i in range(12))],
+        [(0.026 * math.cos(a), -0.274 + dy, 0.578 + 0.024 * math.sin(a)) for a in (math.tau * i / 12 for i in range(12))],
     ], exterior, mats["cockpit_dark"], cap_start=True, cap_end=True, split_angle_deg=45.0))
-    parts.append(clean_tube("PilotOxyHose", [(0.0, -0.280, 0.572), (0.04, -0.280, 0.47), (0.06, -0.33, 0.36)], 0.011, exterior, mats["cockpit_dark"], resolution=1))
+    parts.append(clean_tube("PilotOxyHose", [(0.0, -0.280 + dy, 0.572), (0.04, -0.280 + dy, 0.47), (0.06, -0.33 + dy, 0.36)], 0.011, exterior, mats["cockpit_dark"], resolution=1))
 
     return join_meshes("CanopyFrameLegacy", parts, exterior)
 
 
 def build_fallback_cockpit(cockpit: bpy.types.Collection, mats: dict[str, bpy.types.Material]) -> None:
     """Minimal fallback CockpitInterior + Needle* contract nodes for headless/no-hero runs."""
+    dy = 0.720
     root = empty("CockpitInterior", (0.0, 0.0, 0.0), cockpit)
     parts = [
-        box("FallbackFloor", (0.0, -0.35, -0.22), (0.58, 1.35, 0.04), cockpit, mats["interior"]),
-        box("FallbackPanel", (0.0, 0.32, 0.38), (0.48, 0.04, 0.36), cockpit, mats["cockpit_dark"], rotation=(math.radians(-8.0), 0.0, 0.0)),
-        box("FallbackSeat", (0.0, -0.45, 0.06), (0.36, 0.32, 0.38), cockpit, mats["interior"]),
+        box("FallbackFloor", (0.0, -0.35 + dy, -0.22), (0.58, 1.35, 0.04), cockpit, mats["interior"]),
+        box("FallbackPanel", (0.0, 0.32 + dy, 0.38), (0.48, 0.04, 0.36), cockpit, mats["cockpit_dark"], rotation=(math.radians(-8.0), 0.0, 0.0)),
+        box("FallbackSeat", (0.0, -0.45 + dy, 0.06), (0.36, 0.32, 0.38), cockpit, mats["interior"]),
     ]
     static_mesh = join_meshes("CockpitStatic", parts, cockpit)
     parent_keep(static_mesh, root)
@@ -1846,7 +1872,7 @@ def build_fallback_cockpit(cockpit: bpy.types.Collection, mats: dict[str, bpy.ty
     for idx, name in enumerate(needle_names):
         x = (-1.5 + (idx % 4)) * 0.10
         z = 0.44 - (idx // 4) * 0.115
-        n_obj = gauge_needle(name, (x, 0.29, z), 0.036, cockpit, mats["needle"])
+        n_obj = gauge_needle(name, (x, 0.29 + dy, z), 0.036, cockpit, mats["needle"])
         parent_keep(n_obj, root)
 
 
@@ -2309,16 +2335,16 @@ def main() -> None:
     extra_hw.append(cylinder_between("PitotMast", (px, le_p - 0.12, pz_lo + 0.02), (px, le_p - 0.12, pz_lo - 0.13), 0.013, exterior, mats["chrome"], vertices=8))
     extra_hw.append(cylinder_between("PitotTube", (px, le_p - 0.12, pz_lo - 0.13), (px, le_p + 0.34, pz_lo - 0.13), 0.011, exterior, mats["chrome"], vertices=8))
 
-    extra_hw.append(cylinder_between("AntennaMast", (0.0, -2.05, 0.42), (0.0, -2.08, 0.96), 0.014, exterior, mats["dark"], vertices=8))
-    extra_hw.append(cylinder_between("AerialWire", (0.0, -2.08, 0.95), (0.0, -4.62, 1.56), 0.003, exterior, mats["dark"], vertices=6))
+    extra_hw.append(cylinder_between("AntennaMast", (0.0, -2.05, 0.36), (0.0, -2.08, 0.90), 0.014, exterior, mats["dark"], vertices=8))
+    extra_hw.append(cylinder_between("AerialWire", (0.0, -2.08, 0.89), (0.0, -4.60, 1.44), 0.003, exterior, mats["dark"], vertices=6))
     extra_hw.append(cylinder_between("IFFBayonet", (0.0, -0.45, -0.84), (0.0, -0.45, -1.10), 0.011, exterior, mats["dark"], vertices=8))
 
     _, _, le_tip, z_tip = typhoon_wing_planform(6.28)
     extra_hw.append(cylinder("NavLightL", (-6.28, le_tip - 0.08, z_tip), 0.022, 0.045, exterior, mats["port_lens"], axis=(0.0, 1.0, 0.0), vertices=10))
     extra_hw.append(cylinder("NavLightR", (6.28, le_tip - 0.08, z_tip), 0.022, 0.045, exterior, mats["starboard_lens"], axis=(0.0, 1.0, 0.0), vertices=10))
 
-    extra_hw.append(cylinder("FuelCapFwd", (0.0, 0.78, 0.605), 0.055, 0.012, exterior, mats["metal_hub"], axis=(0.0, 0.0, 1.0), vertices=16))
-    extra_hw.append(cylinder("FuelCapAft", (0.0, -1.65, 0.455), 0.048, 0.012, exterior, mats["metal_hub"], axis=(0.0, 0.0, 1.0), vertices=16))
+    extra_hw.append(cylinder("FuelCapFwd", (0.0, 1.55, 0.550), 0.055, 0.012, exterior, mats["metal_hub"], axis=(0.0, 0.0, 1.0), vertices=16))
+    extra_hw.append(cylinder("FuelCapAft", (0.0, -1.65, 0.440), 0.048, 0.012, exterior, mats["metal_hub"], axis=(0.0, 0.0, 1.0), vertices=16))
 
     for sx in (-1.0, 1.0):
         for hx in (1.80, 2.20, 2.40, 3.00, 3.60):

@@ -25,6 +25,11 @@ public sealed partial class InGameMenu : CanvasLayer
     private OptionButton? _adminOpsSelector;
     private Label? _adminPlayersHeader;
     private VBoxContainer? _adminPlayersList;
+    private Label? _adminAdminsHeader;
+    private HBoxContainer? _adminAdminsAddRow;
+    private LineEdit? _adminAdminsInput;
+    private Button? _adminAdminsAddButton;
+    private VBoxContainer? _adminAdminsList;
     private Label? _adminAllowlistHeader;
     private LineEdit? _adminAllowlistInput;
     private Button? _adminAllowlistAddButton;
@@ -35,6 +40,7 @@ public sealed partial class InGameMenu : CanvasLayer
 
     private OidcAdminStatePacket? _latestAdminState;
     private bool _adminSyncing;
+    private bool _adminOpenedDirectly;
     private string[] _adminPlaylistOperationIds = Array.Empty<string>();
     private int _adminActiveOperationIndex = -1;
     private string _adminActiveOperationId = string.Empty;
@@ -218,6 +224,36 @@ public sealed partial class InGameMenu : CanvasLayer
         _adminPlayersList.AddThemeConstantOverride("separation", 4);
         body.AddChild(_adminPlayersList);
 
+        // Server admins management (Owner only — supports offline email or canonical iss|sub)
+        _adminAdminsHeader = MakeAdminSectionHeader(body, "admin.section_admins");
+        _adminAdminsHeader.Visible = false;
+        _adminAdminsAddRow = new HBoxContainer { Visible = false };
+        _adminAdminsAddRow.AddThemeConstantOverride("separation", 8);
+        body.AddChild(_adminAdminsAddRow);
+
+        _adminAdminsInput = new LineEdit
+        {
+            PlaceholderText = LocalizationService.Tr("admin.allowlist_placeholder"),
+            CustomMinimumSize = new Vector2(0.0f, 30.0f),
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+        };
+        RegisterFontScale(_adminAdminsInput, 13);
+        _adminAdminsInput.TextSubmitted += _ => SubmitAdminAdd();
+        _adminAdminsAddRow.AddChild(_adminAdminsInput);
+
+        _adminAdminsAddButton = new Button
+        {
+            Text = LocalizationService.Tr("admin.add_admin"),
+            CustomMinimumSize = new Vector2(108.0f, 30.0f),
+        };
+        RegisterFontScale(_adminAdminsAddButton, 13);
+        _adminAdminsAddButton.Pressed += SubmitAdminAdd;
+        _adminAdminsAddRow.AddChild(_adminAdminsAddButton);
+
+        _adminAdminsList = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, Visible = false };
+        _adminAdminsList.AddThemeConstantOverride("separation", 4);
+        body.AddChild(_adminAdminsList);
+
         // Allowlist section
         _adminAllowlistHeader = MakeAdminSectionHeader(body, "admin.section_allowlist");
         var allowAddRow = new HBoxContainer();
@@ -272,6 +308,48 @@ public sealed partial class InGameMenu : CanvasLayer
         return label;
     }
 
+    /// <summary>
+    /// Opens the Server Admin panel directly from the Ready Room without showing the intermediate
+    /// pause menu; pressing Back or Escape returns straight to the Ready Room.
+    /// </summary>
+    public void OpenAdminDirectly()
+    {
+        if (_kind != MenuKind.Multiplayer || _adminOverlay is null || _latestAdminState is not { CallerRole: >= OidcRole.Admin })
+        {
+            return;
+        }
+
+        if (IsOpen)
+        {
+            OpenAdminPanel();
+            return;
+        }
+
+        ApplyAccessibilityTheme();
+        _syncingSettings = true;
+        try
+        {
+            SelectLanguageOption(LocalizationService.CurrentLanguage);
+        }
+        finally
+        {
+            _syncingSettings = false;
+        }
+
+        _pendingAction = null;
+        _confirmation.Visible = false;
+        _settingsOverlay.Visible = false;
+        _mainPanel.Visible = false;
+        _buttons.Visible = true;
+        _root.Visible = true;
+        _adminOpenedDirectly = true;
+        RefreshAdminPanelUi();
+        _adminOverlay.Visible = true;
+        Opened?.Invoke();
+        EmitAdminCommand(new OidcAdminCommandPacket(OidcAdminOp.RequestState));
+        _adminBackButton?.CallDeferred(Control.MethodName.GrabFocus);
+    }
+
     private void OpenAdminPanel()
     {
         if (_adminOverlay is null)
@@ -279,6 +357,7 @@ public sealed partial class InGameMenu : CanvasLayer
             return;
         }
 
+        _adminOpenedDirectly = false;
         RefreshAdminPanelUi();
         _mainPanel.Visible = false;
         _adminOverlay.Visible = true;
@@ -291,6 +370,13 @@ public sealed partial class InGameMenu : CanvasLayer
         if (_adminOverlay is not null)
         {
             _adminOverlay.Visible = false;
+        }
+
+        if (_adminOpenedDirectly)
+        {
+            _adminOpenedDirectly = false;
+            ContinueFlight();
+            return;
         }
 
         _mainPanel.Visible = true;
@@ -306,6 +392,7 @@ public sealed partial class InGameMenu : CanvasLayer
 
     private void HideAdminPanelOnMenuTransition()
     {
+        _adminOpenedDirectly = false;
         if (_adminOverlay is not null)
         {
             _adminOverlay.Visible = false;
@@ -327,6 +414,7 @@ public sealed partial class InGameMenu : CanvasLayer
         _adminOpsCurrentLabel?.AddThemeColorOverride("font_color", textPrimary);
         _adminOpsCard?.AddThemeStyleboxOverride("panel", UiAccessibility.CreatePanelStyle(palette, GameSettings.HudHighContrast, 10.0f, 8.0f));
         _adminPlayersHeader?.AddThemeColorOverride("font_color", textMuted);
+        _adminAdminsHeader?.AddThemeColorOverride("font_color", textMuted);
         _adminAllowlistHeader?.AddThemeColorOverride("font_color", textMuted);
         _adminBansHeader?.AddThemeColorOverride("font_color", textMuted);
     }
@@ -345,6 +433,9 @@ public sealed partial class InGameMenu : CanvasLayer
         if (_adminOpsNextButton is not null) _adminOpsNextButton.Text = LocalizationService.Tr("admin.ops.next_button");
         if (_adminOpsSwitchButton is not null) _adminOpsSwitchButton.Text = LocalizationService.Tr("admin.ops.switch_button");
         if (_adminPlayersHeader is not null) _adminPlayersHeader.Text = LocalizationService.Tr("admin.section_players");
+        if (_adminAdminsHeader is not null) _adminAdminsHeader.Text = LocalizationService.Tr("admin.section_admins");
+        if (_adminAdminsInput is not null) _adminAdminsInput.PlaceholderText = LocalizationService.Tr("admin.allowlist_placeholder");
+        if (_adminAdminsAddButton is not null) _adminAdminsAddButton.Text = LocalizationService.Tr("admin.add_admin");
         if (_adminAllowlistHeader is not null) _adminAllowlistHeader.Text = LocalizationService.Tr("admin.section_allowlist");
         if (_adminAllowlistInput is not null) _adminAllowlistInput.PlaceholderText = LocalizationService.Tr("admin.allowlist_placeholder");
         if (_adminAllowlistAddButton is not null) _adminAllowlistAddButton.Text = LocalizationService.Tr("admin.add");
@@ -387,6 +478,7 @@ public sealed partial class InGameMenu : CanvasLayer
 
         RefreshAdminOperationsSection();
         RebuildAdminPlayersList(state);
+        RebuildAdminAdminsList(state);
         RebuildAdminAllowlist(state);
         RebuildAdminBansList(state);
     }
@@ -544,6 +636,93 @@ public sealed partial class InGameMenu : CanvasLayer
                 row.AddChild(roleBtn);
             }
         }
+    }
+
+    private void RebuildAdminAdminsList(OidcAdminStatePacket state)
+    {
+        bool isOwner = state.CallerRole == OidcRole.Owner;
+        if (_adminAdminsHeader is not null) _adminAdminsHeader.Visible = isOwner;
+        if (_adminAdminsAddRow is not null) _adminAdminsAddRow.Visible = isOwner;
+        if (_adminAdminsList is not null) _adminAdminsList.Visible = isOwner;
+        if (!isOwner || _adminAdminsList is null)
+        {
+            return;
+        }
+
+        ClearChildren(_adminAdminsList);
+        IReadOnlyList<string> admins = state.Admins ?? Array.Empty<string>();
+        if (admins.Count == 0)
+        {
+            AddEmptyAdminRow(_adminAdminsList, "admin.no_admins");
+            return;
+        }
+
+        int rowFontSize = UiAccessibility.ScaledFontSize(13, GameSettings.UiTextScale);
+        int btnFontSize = UiAccessibility.ScaledFontSize(12, GameSettings.UiTextScale);
+
+        for (int i = 0; i < admins.Count; i++)
+        {
+            string entry = admins[i];
+            bool isConfig = entry.StartsWith(OidcAccessStore.ConfigAdminPrefix, StringComparison.Ordinal);
+            string rawValue = isConfig ? entry[OidcAccessStore.ConfigAdminPrefix.Length..] : entry;
+            string formatted = rawValue.Contains('|', StringComparison.Ordinal)
+                ? FormatShortCanonicalId(rawValue)
+                : rawValue;
+            string display = isConfig
+                ? $"{formatted}  [{LocalizationService.Tr("admin.source_config")}]"
+                : (!rawValue.Contains('|', StringComparison.Ordinal)
+                    ? $"{formatted}  [{LocalizationService.Tr("admin.pending_signin")}]"
+                    : formatted);
+
+            var row = new HBoxContainer();
+            row.AddThemeConstantOverride("separation", 6);
+            _adminAdminsList.AddChild(row);
+
+            var label = new Label
+            {
+                Text = display,
+                TooltipText = rawValue,
+                SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+                SizeFlagsVertical = Control.SizeFlags.ShrinkCenter,
+                ClipText = true,
+            };
+            label.AddThemeFontSizeOverride("font_size", rowFontSize);
+            row.AddChild(label);
+
+            var removeBtn = new Button
+            {
+                Text = LocalizationService.Tr("admin.remove"),
+                CustomMinimumSize = new Vector2(80.0f, 26.0f),
+                Disabled = isConfig,
+                TooltipText = isConfig ? LocalizationService.Tr("admin.config_managed_hint") : string.Empty,
+            };
+            removeBtn.AddThemeFontSizeOverride("font_size", btnFontSize);
+            if (!isConfig)
+            {
+                string captured = entry;
+                removeBtn.Pressed += () => EmitAdminCommand(
+                    new OidcAdminCommandPacket(OidcAdminOp.SetRole, Target: captured, RoleArg: OidcRole.Player));
+            }
+
+            row.AddChild(removeBtn);
+        }
+    }
+
+    private void SubmitAdminAdd()
+    {
+        if (_adminAdminsInput is null)
+        {
+            return;
+        }
+
+        string entry = _adminAdminsInput.Text.Trim();
+        if (string.IsNullOrEmpty(entry))
+        {
+            return;
+        }
+
+        _adminAdminsInput.Text = string.Empty;
+        EmitAdminCommand(new OidcAdminCommandPacket(OidcAdminOp.SetRole, Target: entry, RoleArg: OidcRole.Admin));
     }
 
     private void RebuildAdminAllowlist(OidcAdminStatePacket state)

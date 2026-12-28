@@ -81,7 +81,8 @@ public sealed record OidcAdminStatePacket(
     string StatusMessage,
     IReadOnlyList<OidcAdminPeerEntry> Peers,
     IReadOnlyList<string> Allowlist,
-    IReadOnlyList<OidcAdminBanEntry> Bans);
+    IReadOnlyList<OidcAdminBanEntry> Bans,
+    IReadOnlyList<string>? Admins = null);
 
 /// <summary>
 /// Ephemeral ECDH P-256 + HKDF-SHA256 + AES-256-GCM envelope protecting
@@ -358,6 +359,9 @@ public static class OidcNetProtocol
     public const int MaxRosterEntries = 128;
     public const int MaxAllowlistEntries = 512;
     public const int MaxBanEntries = 512;
+    public const int MaxAdminEntries = 128;
+    private const byte AdminStateExtMagic0 = 0xA7;
+    private const byte AdminStateExtMagic1 = 0x01;
     public const int MaxCanonicalIdUtf8Bytes = 320;
     public const int MaxAdminTargetUtf8Bytes = MaxCanonicalIdUtf8Bytes;
     public const int MaxAdminReasonUtf8Bytes = 256;
@@ -519,12 +523,15 @@ public static class OidcNetProtocol
         IReadOnlyList<OidcAdminPeerEntry> peers = state.Peers ?? Array.Empty<OidcAdminPeerEntry>();
         IReadOnlyList<string> allowlist = state.Allowlist ?? Array.Empty<string>();
         IReadOnlyList<OidcAdminBanEntry> bans = state.Bans ?? Array.Empty<OidcAdminBanEntry>();
+        IReadOnlyList<string> admins = state.Admins ?? Array.Empty<string>();
         if (peers.Count > MaxRosterEntries)
             throw new ArgumentException($"Peer roster exceeds maximum ({MaxRosterEntries}).", nameof(state));
         if (allowlist.Count > MaxAllowlistEntries)
             throw new ArgumentException($"Allowlist exceeds maximum ({MaxAllowlistEntries}).", nameof(state));
         if (bans.Count > MaxBanEntries)
             throw new ArgumentException($"Ban list exceeds maximum ({MaxBanEntries}).", nameof(state));
+        if (admins.Count > MaxAdminEntries)
+            throw new ArgumentException($"Admin list exceeds maximum ({MaxAdminEntries}).", nameof(state));
 
         var buffer = new List<byte>(256)
         {
@@ -556,6 +563,15 @@ public static class OidcNetProtocol
             WriteString(buffer, b.Target, MaxCanonicalIdUtf8Bytes, nameof(state));
             WriteString(buffer, b.Reason, MaxAdminReasonUtf8Bytes, nameof(state));
             WriteInt64(buffer, b.CreatedUtc.ToUnixTimeSeconds());
+        }
+
+        if (admins.Count > 0)
+        {
+            buffer.Add(AdminStateExtMagic0);
+            buffer.Add(AdminStateExtMagic1);
+            WriteUInt16(buffer, (ushort)admins.Count);
+            for (int i = 0; i < admins.Count; i++)
+                WriteString(buffer, admins[i], MaxCanonicalIdUtf8Bytes, nameof(state));
         }
 
         if (buffer.Count > MaxAdminStatePacketBytes)
@@ -616,9 +632,28 @@ public static class OidcNetProtocol
             bans[i] = new OidcAdminBanEntry(id, target, reason, createdUtc);
         }
 
+        string[] admins = Array.Empty<string>();
+        if (off < data.Length)
+        {
+            if (data.Length - off < 4
+                || data[off] != AdminStateExtMagic0
+                || data[off + 1] != AdminStateExtMagic1)
+                return false;
+            off += 2;
+            if (!TryReadUInt16(data, ref off, out ushort adminCount)
+                || adminCount > MaxAdminEntries || data.Length - off < adminCount * 2)
+                return false;
+            admins = new string[adminCount];
+            for (int i = 0; i < adminCount; i++)
+            {
+                if (!TryReadString(data, ref off, MaxCanonicalIdUtf8Bytes, out string adminEntry)) return false;
+                admins[i] = adminEntry;
+            }
+        }
+
         if (off != data.Length) return false;
         state = new OidcAdminStatePacket(
-            (OidcRole)callerRoleByte, whitelistByte == 1, statusMessage, peers, allowlist, bans);
+            (OidcRole)callerRoleByte, whitelistByte == 1, statusMessage, peers, allowlist, bans, admins);
         return true;
     }
 

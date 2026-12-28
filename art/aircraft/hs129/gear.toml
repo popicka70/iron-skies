@@ -1,5 +1,5 @@
-base = "a48b7a39ac13c6a92a1a25063c76a36224a4ecfab7ef94847fdd41d24f4da49d"
-base_size = 5499745
+base = "1e149bc8798bfe2bc0b6d0ed66a5cfc8def8e265a6ff833875d667991e141d77"
+base_size = 5489370
 remove = ["NacelleWheelWells", "TailWheelHubMesh", "TailWheelMesh", "TailGearForkMesh"]
 
 [materials]

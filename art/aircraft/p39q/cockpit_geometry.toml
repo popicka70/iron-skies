@@ -43,3 +43,70 @@ require_extended_heads = true
 [bar_ends]
 gate = true
 bars = ["Inner flange*", "Canopy rail inner face*", "Windscreen armour rebate*"]
+
+# Measured cockpit stations of the real Bell P-39Q-15 Airacobra in the frame of the model
+# (x right, y forward, z up, metres; spec 0139).
+# Sources (strictly public domain / US Federal works; measure-only, never committed):
+#   F5    USAAF Pilot's Flight Operating Instructions for Army Model P-39Q-1 Airplane (1944, Public Domain),
+#         Figure 5 (Cockpit - Front View, 68 callouts, calibrated at 606 px/m on standard USAAF 3-1/8 in
+#         bezel diameter / 85.7 mm pitch; fuselage CL X = 0 anchored on #6 N-3B gunsight, #63 Bank & Turn,
+#         and #61 Tachometer).
+#   F67   Same USAAF P-39Q-1 manual, Figures 6 & 7 (Cockpit Left-hand & Right-hand Sides: throttle/mixture/prop
+#         quadrant, gear/flap switches, electrical/radio/O2 controls).
+#   F89   Same USAAF P-39Q-1 manual, Figures 8 & 9 (Left & Right Side of Seat: aileron/rudder/elevator trim
+#         pedestal, fuel selector valve, seat cushion, coolant/oil shutter controls).
+#   P9    Same USAAF P-39Q-1 manual, p. 9 factory side profile elevation (leveled +2.12 deg CW, 65.527 px/m)
+#         & p. 6 armour diagram, confirming seat, armour backplate, panel, gunsight, and windscreen stations.
+[layout]
+item = [
+  { name = "pilot's eye", eye = true, y_mid = [0.160, 0.045], z_mid = [0.635, 0.030], source = "P9" },
+  # Row 1 flanking N-3B sight pedestal (Fig. 5 #5 Altimeter, #66 Remote Reading Compass)
+  { name = "Altitude dial", objects = ["Altitude dial"], x_mid = [-0.082, 0.018], y_mid = [0.719, 0.025], z_mid = [0.456, 0.020], source = "F5 (#5)" },
+  { name = "Compass dial", objects = ["Compass dial"], x_mid = [0.082, 0.018], y_mid = [0.719, 0.025], z_mid = [0.456, 0.020], source = "F5 (#66)" },
+  # Row 2 below N-3B crash pad (Fig. 5 #7 Turn/Directional Gyro, #65 Flight Indicator)
+  { name = "Direction dial", objects = ["Direction dial"], x_mid = [-0.064, 0.018], y_mid = [0.709, 0.025], z_mid = [0.388, 0.020], source = "F5 (#7)" },
+  { name = "Horizon dial", objects = ["Horizon dial"], x_mid = [0.064, 0.018], y_mid = [0.709, 0.025], z_mid = [0.388, 0.020], source = "F5 (#65)" },
+  # Row 3 flight instruments (Fig. 5 #10 Airspeed, #63 Bank & Turn + SlipBall dead-center, #9 Climb)
+  { name = "Airspeed dial", objects = ["Airspeed dial"], x_mid = [-0.076, 0.018], y_mid = [0.699, 0.025], z_mid = [0.316, 0.020], source = "F5 (#10)" },
+  { name = "Turn dial", objects = ["Turn dial"], x_mid = [0.000, 0.018], y_mid = [0.699, 0.025], z_mid = [0.316, 0.020], source = "F5 (#63)" },
+  { name = "SlipBall", objects = ["SlipBall"], x_mid = [0.000, 0.018], y_mid = [0.692, 0.025], z_mid = [0.303, 0.018], source = "F5 (#63)" },
+  { name = "Climb dial", objects = ["Climb dial"], x_mid = [0.076, 0.018], y_mid = [0.699, 0.025], z_mid = [0.316, 0.020], source = "F5 (#9)" },
+  # Row 4 Allison V-1710 engine instruments (Fig. 5 #55 Manifold Pressure, #61 Tachometer, #60 Engine Gage)
+  { name = "Boost dial", objects = ["Boost dial"], x_mid = [-0.076, 0.018], y_mid = [0.689, 0.025], z_mid = [0.244, 0.020], source = "F5 (#55)" },
+  { name = "Rpm dial", objects = ["Rpm dial"], x_mid = [0.000, 0.018], y_mid = [0.689, 0.025], z_mid = [0.244, 0.020], source = "F5 (#61)" },
+  { name = "OilTemp dial", objects = ["OilTemp dial"], x_mid = [0.076, 0.018], y_mid = [0.689, 0.025], z_mid = [0.244, 0.020], source = "F5 (#60)" },
+  # Row 5 small 2-1/4 in auxiliary gauges (Fig. 5 #44 Clock, #45 Suction, #46 Coolant, #41 Fuel, #42 Hydraulic, #48 Carb)
+  { name = "Clock dial", objects = ["Clock dial"], x_mid = [-0.082, 0.018], y_mid = [0.681, 0.025], z_mid = [0.184, 0.020], source = "F5 (#44)" },
+  { name = "Suction dial", objects = ["Suction dial"], x_mid = [-0.028, 0.018], y_mid = [0.681, 0.025], z_mid = [0.184, 0.020], source = "F5 (#45)" },
+  { name = "Coolant dial", objects = ["Coolant dial"], x_mid = [0.028, 0.018], y_mid = [0.681, 0.025], z_mid = [0.184, 0.020], source = "F5 (#46)" },
+  { name = "Fuel dial", objects = ["Fuel dial"], x_mid = [0.082, 0.018], y_mid = [0.681, 0.025], z_mid = [0.184, 0.020], source = "F5 (#41)" },
+  { name = "Hydraulic dial", objects = ["Hydraulic dial"], x_mid = [-0.030, 0.018], y_mid = [0.673, 0.025], z_mid = [0.130, 0.020], source = "F5 (#42)" },
+  { name = "Carb dial", objects = ["Carb dial"], x_mid = [0.030, 0.018], y_mid = [0.673, 0.025], z_mid = [0.130, 0.020], source = "F5 (#48)" },
+  # Sub-panels flanking center stack (Fig. 5 #8 Gear lamps, #12-#14 Armament, #36 Ignition, starboard aux)
+  { name = "landing gear lamp box", objects = ["Gear indicator housing"], x_mid = [-0.196, 0.025], y_mid = [0.723, 0.025], z_mid = [0.378, 0.025], source = "F5 (#8)" },
+  { name = "armament switch box", objects = ["Armament switch box"], x_mid = [-0.205, 0.025], y_mid = [0.710, 0.025], z_mid = [0.285, 0.025], source = "F5 (#12-#14)" },
+  { name = "ignition switch housing", objects = ["Ignition switch housing"], x_mid = [-0.192, 0.025], y_mid = [0.692, 0.025], z_mid = [0.155, 0.025], source = "F5 (#36)" },
+  { name = "OilPress dial", objects = ["OilPress dial"], x_mid = [0.192, 0.025], y_mid = [0.707, 0.025], z_mid = [0.255, 0.025], source = "F5 (#54)" },
+  # Panel boards, N-3B optical gunsight, and separate internal armoured windscreen
+  { name = "main instrument panel", objects = ["Main instrument panel face"], x_size = [0.650, 0.035], y_mid = [0.714, 0.030], z_max = [0.504, 0.020], z_min = [0.065, 0.025], source = "F5, P9" },
+  { name = "center shock-mounted stack", objects = ["Shock-mounted flight instrument panel"], x_size = [0.252, 0.025], y_mid = [0.697, 0.025], z_max = [0.498, 0.020], z_min = [0.094, 0.025], source = "F5" },
+  { name = "N-3B lamp housing", objects = ["N-3B lamp housing"], x_mid = [0.000, 0.015], y_mid = [0.590, 0.035], z_mid = [0.566, 0.025], source = "F5 (#6), P9" },
+  { name = "reflector glass", objects = ["ReflectorPane"], x_size = [0.080, 0.015], y_mid = [0.575, 0.030], z_mid = [0.635, 0.015], source = "F5 (#6), P9" },
+  { name = "internal armoured windscreen", objects = ["ArmourPane"], x_size = [0.256, 0.025], y_min = [0.625, 0.030], y_max = [0.960, 0.030], z_min = [0.490, 0.025], z_max = [0.715, 0.025], source = "P9" },
+  # Flight controls, floor, driveshaft tunnel, seat, and Allison firewall armour
+  { name = "control stick grip", objects = ["Bell stick hand grip"], x_mid = [-0.005, 0.025], y_mid = [0.418, 0.050], z_mid = [0.355, 0.040], source = "F5 (#32), P9" },
+  { name = "rudder pedals", objects = ["Curved ribbed rudder pedal*"], x_size = [0.420, 0.050], y_mid = [0.673, 0.060], z_mid = [-0.055, 0.045], source = "F5 (#33), P9" },
+  { name = "cockpit floor", objects = ["Corrugated metal cockpit floor"], z_min = [-0.220, 0.040], source = "P9" },
+  { name = "37 mm / Allison driveshaft tunnel", objects = ["Allison driveshaft tunnel"], x_mid = [0.000, 0.020], y_mid = [0.360, 0.060], z_max = [-0.115, 0.035], source = "F5, P9" },
+  { name = "pilot seat pan", objects = ["Pilot seat bucket pan"], y_mid = [-0.025, 0.055], z_min = [-0.091, 0.045], source = "F89, P9" },
+  { name = "pilot armour backplate", objects = ["Pilot armour backplate"], y_mid = [-0.214, 0.045], z_max = [0.740, 0.035], source = "P9 (#8)" },
+  { name = "headrest cushion", objects = ["Leather headrest"], y_mid = [-0.194, 0.045], z_mid = [0.640, 0.035], source = "P9 (#8)" },
+  # Port & starboard consoles (Figs. 6-9)
+  { name = "throttle quadrant", objects = ["P-39 throttle quadrant"], x_mid = [-0.298, 0.035], y_mid = [0.385, 0.055], z_mid = [0.060, 0.035], source = "F67 (Fig. 6 #5/#7/#10)" },
+  { name = "gear and flap selector box", objects = ["Gear and flap selector box"], x_mid = [-0.294, 0.035], y_mid = [0.615, 0.055], z_mid = [0.022, 0.035], source = "F67 (Fig. 6 #3/#4)" },
+  { name = "trim pedestal", objects = ["Trim pedestal housing"], x_mid = [-0.302, 0.035], y_mid = [0.110, 0.055], z_mid = [0.050, 0.035], source = "F89 (Fig. 8 #1/#3/#6)" },
+  { name = "elevator trim wheel", objects = ["Elevator trim wheel rim"], x_mid = [-0.256, 0.035], y_mid = [0.125, 0.055], z_mid = [-0.004, 0.035], source = "F89 (Fig. 8 #6)" },
+  { name = "A-12 oxygen regulator dial", objects = ["Oxygen regulator dial"], x_mid = [0.293, 0.035], y_mid = [0.436, 0.055], z_mid = [0.086, 0.035], source = "F5 (#54), F67 (Fig. 7)" },
+  { name = "electrical switch box", objects = ["Electrical switch and breaker box"], x_mid = [0.304, 0.035], y_mid = [0.265, 0.055], z_mid = [0.056, 0.035], source = "F67 (Fig. 7)" },
+  { name = "VHF radio controller", objects = ["VHF radio controller box"], x_mid = [0.304, 0.035], y_mid = [0.060, 0.055], z_mid = [0.060, 0.035], source = "F5 (#59), F67 (Fig. 7 #2)" },
+]

@@ -40,3 +40,58 @@ require_control_column = true
 [bar_ends]
 gate = true
 bars = ["Greenhouse *"]
+
+# Measured cockpit stations of the real Henschel Hs 129 B-2 ("Panzerknacker") in the frame of
+# the model (x right, y forward, z up, metres; spec 0139).
+# Sources:
+#   ARP   US Navy ARP-095 (Feb 1944, Public Domain) Hs 129 B-2 3-view (295.94 px/m; triangular
+#         armoured nose cabin, flat 75 mm front Panzerglas windscreen y=1.46..1.69, sliding canopy
+#         sill z=0.555 & roof z=0.905, cockpit aft bulkhead y=0.495).
+#   FE46  USAF 1946 Freeman Field FE-4600 captured Hs 129 B-2 (Public Domain; armoured nose depth
+#         and cramped sloped-wall cockpit cross-section).
+#   T2129 D.(Luft) T. 2129 Hs 129 B-2 Flugzeug-Handbuch / Bedienvorschrift-Wa (cramped triangular
+#         armoured tub, compact Luftwaffe Hauptgeraetetafel + shock-mounted Blindflugtafel 6-pack,
+#         twin Gnome-Rhone 14M engine controls on port, gear/weapons/FuG 16Z/O2 on starboard; Revi
+#         C/12D reflector pane mounted inside behind 75 mm ArmourPane per game optics contract).
+[layout]
+item = [
+  { name = "pilot's eye", eye = true, x_mid = [0.000, 0.020], y_mid = [0.850, 0.035], z_mid = [0.735, 0.025], source = "ARP, T2129" },
+  # Center shock-mounted Blindflugtafel 6-pack (Airspeed, Horizon, Direction top; Altitude, TurnSlip, Climb bottom)
+  { name = "Airspeed dial", objects = ["Airspeed dial"], x_mid = [-0.096, 0.018], y_mid = [1.482, 0.025], z_mid = [0.498, 0.018], source = "T2129 (Blindflugtafel upper-left)" },
+  { name = "Horizon dial", objects = ["Horizon dial"], x_mid = [0.000, 0.018], y_mid = [1.482, 0.025], z_mid = [0.499, 0.018], source = "T2129 (Blindflugtafel upper-center)" },
+  { name = "Direction dial", objects = ["Direction dial"], x_mid = [0.096, 0.018], y_mid = [1.482, 0.025], z_mid = [0.498, 0.018], source = "T2129 (Blindflugtafel upper-right)" },
+  { name = "Altitude dial", objects = ["Altitude dial"], x_mid = [-0.096, 0.018], y_mid = [1.482, 0.025], z_mid = [0.416, 0.018], source = "T2129 (Blindflugtafel lower-left)" },
+  { name = "TurnSlip dial", objects = ["TurnSlip dial"], x_mid = [0.000, 0.018], y_mid = [1.482, 0.025], z_mid = [0.416, 0.018], source = "T2129 (Blindflugtafel lower-center)" },
+  { name = "Climb dial", objects = ["Climb dial"], x_mid = [0.096, 0.018], y_mid = [1.482, 0.025], z_mid = [0.416, 0.018], source = "T2129 (Blindflugtafel lower-right)" },
+  # Flanking twin Gnome-Rhone 14M-4/5 engine gauges + lower trim & fuel row
+  { name = "RpmLeft dial", objects = ["RpmLeft dial"], x_mid = [-0.184, 0.020], y_mid = [1.495, 0.025], z_mid = [0.480, 0.020], source = "T2129 (port GR 14M RPM)" },
+  { name = "BoostLeft dial", objects = ["BoostLeft dial"], x_mid = [-0.184, 0.020], y_mid = [1.495, 0.025], z_mid = [0.416, 0.020], source = "T2129 (port GR 14M boost)" },
+  { name = "CoolantLeft dial", objects = ["CoolantLeft dial"], x_mid = [-0.184, 0.020], y_mid = [1.495, 0.025], z_mid = [0.352, 0.020], source = "T2129 (port GR 14M cyl temp)" },
+  { name = "OilTempLeft dial", objects = ["OilTempLeft dial"], x_mid = [-0.242, 0.020], y_mid = [1.495, 0.025], z_mid = [0.352, 0.020], source = "T2129 (port GR 14M oil temp)" },
+  { name = "Clock dial", objects = ["Clock dial"], x_mid = [-0.240, 0.020], y_mid = [1.495, 0.025], z_mid = [0.416, 0.020], source = "T2129 (Bo-Uk 1 port flank)" },
+  { name = "RpmRight dial", objects = ["RpmRight dial"], x_mid = [0.184, 0.020], y_mid = [1.495, 0.025], z_mid = [0.480, 0.020], source = "T2129 (starboard GR 14M RPM)" },
+  { name = "BoostRight dial", objects = ["BoostRight dial"], x_mid = [0.184, 0.020], y_mid = [1.495, 0.025], z_mid = [0.416, 0.020], source = "T2129 (starboard GR 14M boost)" },
+  { name = "CoolantRight dial", objects = ["CoolantRight dial"], x_mid = [0.184, 0.020], y_mid = [1.495, 0.025], z_mid = [0.352, 0.020], source = "T2129 (starboard GR 14M cyl temp)" },
+  { name = "OilTempRight dial", objects = ["OilTempRight dial"], x_mid = [0.242, 0.020], y_mid = [1.495, 0.025], z_mid = [0.352, 0.020], source = "T2129 (starboard GR 14M oil temp)" },
+  { name = "Fuel dial", objects = ["Fuel dial"], x_mid = [0.118, 0.020], y_mid = [1.495, 0.025], z_mid = [0.340, 0.020], source = "T2129 (lower-right fuel gauge)" },
+  { name = "Gear indicator housing", objects = ["Gear indicator housing"], x_mid = [0.238, 0.025], y_mid = [1.496, 0.025], z_mid = [0.418, 0.025], source = "T2129 (retractable gear lamps)" },
+  # Main triangular panel, Revi C/12D gunsight, 75 mm armoured windscreen & greenhouse bow
+  { name = "main instrument panel", objects = ["Hauptgeraetetafel face"], x_size = [0.584, 0.030], y_mid = [1.503, 0.025], z_max = [0.544, 0.020], z_min = [0.290, 0.025], source = "T2129, FE46 (cramped triangular tub)" },
+  { name = "blind-flying sub-panel", objects = ["Blindflugtafel face"], x_size = [0.284, 0.025], y_mid = [1.490, 0.025], z_max = [0.543, 0.020], z_min = [0.374, 0.020], source = "T2129" },
+  { name = "Revi C/12D optical casting", objects = ["Revi C12D optical casting"], x_mid = [0.000, 0.015], y_mid = [1.380, 0.030], z_mid = [0.680, 0.025], source = "T2129, game optics contract" },
+  { name = "reflector glass", objects = ["ReflectorPane"], x_mid = [0.000, 0.010], y_mid = [1.380, 0.025], z_mid = [0.735, 0.015], source = "T2129, game optics contract" },
+  { name = "75 mm armoured windscreen", objects = ["ArmourPane"], x_size = [0.290, 0.025], y_min = [1.460, 0.025], y_max = [1.690, 0.025], z_min = [0.555, 0.025], z_max = [0.905, 0.025], source = "ARP, T2129 (flat 33.3 deg Panzerglas)" },
+  { name = "canopy top windscreen bar", objects = ["Greenhouse ArmourTop"], y_mid = [1.460, 0.030], z_max = [0.915, 0.025], source = "ARP" },
+  # Armoured tub, controls, seat, headrest & port/starboard consoles
+  { name = "KG 13B control grip", objects = ["KG13B grip head"], x_mid = [0.000, 0.015], y_mid = [1.143, 0.045], z_max = [0.449, 0.030], source = "T2129" },
+  { name = "rudder pedals", objects = ["Pedal plate RudderPedal*"], x_size = [0.432, 0.040], y_mid = [1.425, 0.050], z_mid = [0.102, 0.035], source = "T2129" },
+  { name = "armoured floor pan", objects = ["Armoured floor pan"], z_min = [0.003, 0.025], source = "FE46, T2129" },
+  { name = "armoured seat pan", objects = ["Seat pan"], y_mid = [0.800, 0.050], z_mid = [0.175, 0.035], source = "T2129" },
+  { name = "armoured headrest plate", objects = ["Armoured headrest plate"], y_mid = [0.610, 0.045], z_mid = [0.740, 0.035], source = "ARP, T2129" },
+  { name = "port throttle console", objects = ["Port throttle console"], x_mid = [-0.285, 0.045], y_mid = [1.120, 0.050], z_mid = [0.300, 0.035], source = "T2129" },
+  { name = "elevator trim handwheel", objects = ["Trim handwheel knurled rim"], x_mid = [-0.265, 0.045], y_mid = [0.855, 0.050], z_mid = [0.305, 0.035], source = "T2129" },
+  { name = "starboard gear selector", objects = ["Gear selector quadrant"], x_mid = [0.285, 0.045], y_mid = [1.210, 0.050], z_mid = [0.310, 0.035], source = "T2129" },
+  { name = "weapons breaker box", objects = ["Bordnetz weapons breaker box"], x_mid = [0.293, 0.045], y_mid = [0.990, 0.050], z_mid = [0.330, 0.035], source = "T2129" },
+  { name = "FuG 16Z radio box", objects = ["FuG 16Z radio box"], x_mid = [0.293, 0.045], y_mid = [0.760, 0.050], z_mid = [0.325, 0.035], source = "T2129" },
+  { name = "oxygen regulator box", objects = ["Hoehenatemgeraet O2 box"], x_mid = [0.293, 0.045], y_mid = [0.610, 0.050], z_mid = [0.340, 0.035], source = "T2129" },
+]

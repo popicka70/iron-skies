@@ -98,8 +98,8 @@ NOSE_GLASS_END_S = 2.04
 CANOPY_REAR_S = 4.12
 DORSAL_GUN_S = (4.68, 6.28)
 GONDOLA_S = (4.65, 9.25)
-FIN_LE_S = 13.86
-RUDDER_HINGE_S = 15.46
+FIN_LE_S = 13.64
+RUDDER_HINGE_S = 15.08
 FUSELAGE_END_S = 16.72
 
 # Smooth monotone fuselage curves (Spec 0138: true slim 1.64 m max width ovoid He 111 H hull,
@@ -120,13 +120,13 @@ FUSELAGE_TOP = Curve(
         (_y(5.50), 0.91),
         (_y(6.50), 0.90),
         (_y(7.50), 0.88),
-        (_y(8.50), 0.81),
-        (_y(9.50), 0.73),
-        (_y(10.50), 0.64),
-        (_y(11.50), 0.54),
-        (_y(12.50), 0.42),
-        (_y(13.50), 0.30),
-        (_y(14.50), 0.18),
+        (_y(8.50), 0.78),
+        (_y(9.50), 0.69),
+        (_y(10.50), 0.60),
+        (_y(11.50), 0.50),
+        (_y(12.50), 0.37),
+        (_y(13.50), 0.24),
+        (_y(14.50), 0.14),
         (_y(15.50), 0.06),
         (_y(16.25), -0.04),
         (_y(FUSELAGE_END_S), -0.09),
@@ -1247,34 +1247,33 @@ def tail_panel_loft(name: str, xs: list[float], c0: float, c1: float, exterior, 
     return loft(name, rings, exterior, mat, cap_start=True, cap_end=True, split_angle_deg=34.0)
 
 
-# Continuous C1 elliptical vertical fin + full-height rudder outline (Spec 0138 / #8):
-# Fin and Rudder share exact elliptical crown Z levels up to FIN_TOP_Z = 2.58 m across
-# RUDDER_HINGE_S = 15.46 m (check_fin_tip = 0.0 mm across LOD0/1/2).
+# Continuous C1 ovoid-elliptical vertical fin + full-height rudder outline (Spec 0140 / FM 30-30 p.124):
+# Fin and Rudder share exact crown Z levels up to FIN_TOP_Z = 2.575 m across
+# RUDDER_HINGE_S = 15.08 m (check_fin_tip = 0.0 mm across LOD0/1/2).
 FIN_BASE_Z = 0.14
-FIN_MID_Z = 0.86
-FIN_TOP_Z = 2.58
-FIN_A_LE = 1.48   # LE at FIN_MID_Z: 15.46 - 1.48 = 13.98 m
-FIN_A_TE = 0.71   # TE at FIN_MID_Z: 15.46 + 0.71 = 16.17 m
+FIN_MID_Z = 0.52
+FIN_TOP_Z = 2.575
+FIN_A_LE = 1.44   # LE at FIN_MID_Z: 15.08 - 1.44 = 13.64 m (y = -8.835 m)
+FIN_A_TE = 1.04   # TE at FIN_MID_Z: 15.08 + 1.04 = 16.12 m (y = -11.315 m)
 
 
 def fin_outline_at(z_m: float) -> tuple[float, float]:
     """Return (le_s, te_s) of the unified elliptical He 111 vertical tail at height z_m."""
     if z_m >= FIN_MID_Z:
         u = min(1.0, (z_m - FIN_MID_Z) / (FIN_TOP_Z - FIN_MID_Z))
-        s_root = math.sqrt(max(0.0, 1.0 - u * u))
-        le_s = RUDDER_HINGE_S - FIN_A_LE * s_root
-        te_s = RUDDER_HINGE_S + FIN_A_TE * s_root
+        le_s = RUDDER_HINGE_S - FIN_A_LE * (max(0.0, 1.0 - (u ** 1.90)) ** 0.72)
+        te_s = RUDDER_HINGE_S + FIN_A_TE * math.sqrt(max(0.0, 1.0 - (u ** 1.58)))
     else:
         u = max(0.0, (FIN_MID_Z - z_m) / (FIN_MID_Z - FIN_BASE_Z))
         # Subtle forward dorsal fillet into fuselage spine; crisp full-chord lower rudder above tail cone
-        le_s = (RUDDER_HINGE_S - FIN_A_LE) - 0.14 * (u ** 1.4)
-        te_s = (RUDDER_HINGE_S + FIN_A_TE) + 0.03 * u
+        le_s = (RUDDER_HINGE_S - FIN_A_LE) - 0.08 * (u ** 1.4)
+        te_s = (RUDDER_HINGE_S + FIN_A_TE) + 0.02 * u
     return le_s, te_s
 
 
 _FIN_ZS = (
-    [FIN_BASE_Z, 0.22, 0.44, 0.66, FIN_MID_Z]
-    + [FIN_MID_Z + (FIN_TOP_Z - FIN_MID_Z) * math.sin(0.5 * math.pi * i / 14.0) for i in range(1, 15)]
+    [FIN_BASE_Z, 0.22, 0.36, FIN_MID_Z]
+    + [FIN_MID_Z + (FIN_TOP_Z - FIN_MID_Z) * math.sin(0.5 * math.pi * i / 16.0) for i in range(1, 17)]
 )
 FIN_STATIONS = [(z, *fin_outline_at(z)) for z in _FIN_ZS]
 
@@ -1812,19 +1811,22 @@ def build_details(exterior, mats):
                       cap_start=True, cap_end=True, split_angle_deg=40.0)
     set_part_tag(tw_blister, 7)
 
-    # 2. Dorsal HF Antenna Mast (s = 7.75, matching the exact FM 30-30 side silhouette!)
-    my = _y(7.75)
+    # 2. Dorsal HF Antenna Mast (s = 8.05 -> y = -3.245 m, matching FM 30-30 p. 124!)
+    my = _y(8.05)
     _, m_top, _, _ = fuselage_station_at(my)
-    mast_top = (0.0, my - 0.04, m_top + 0.78)
-    cylinder_between("AntennaMast", (0.0, my, m_top - 0.02), mast_top,
-                     0.020, exterior, mats["metal_strut"], vertices=8)
-    # Tensioned HF antenna wire from mast top cleanly to vertical fin upper leading edge
-    fin_wire_pt = (0.0, _y(14.32), 2.18)
-    clean_tube("AntennaWireMain", [mast_top, (0.0, _y(11.0), 1.90), fin_wire_pt],
-               0.0045, exterior, mats["dark"], sides=5)
+    mast_top = (0.0, my - 0.03, m_top + 0.84)
+    mast_obj = cylinder_between("AntennaMast", (0.0, my, m_top - 0.02), mast_top,
+                                0.020, exterior, mats["metal_strut"], vertices=8)
+    mast_obj["he111_hardware_strut"] = 1
+    # Tensioned HF antenna wire from mast top cleanly to vertical fin upper leading edge (routed to ExteriorHardware)
+    fin_wire_pt = (0.0, _y(14.35), 2.12)
+    wire_main = clean_tube("AntennaWireMain", [mast_top, (0.0, _y(11.2), 1.90), fin_wire_pt],
+                           0.0045, exterior, mats["dark"], sides=5)
+    wire_main["he111_hardware"] = 1
     # Lead-in insulator drop wire to fuselage radio bay
-    clean_tube("AntennaWireLeadIn", [(0.0, _y(9.2), 1.78), (0.0, _y(9.35), 0.72)],
-               0.0040, exterior, mats["dark"], sides=5)
+    wire_lead = clean_tube("AntennaWireLeadIn", [(0.0, _y(9.4), 1.78), (0.0, _y(9.55), 0.72)],
+                           0.0040, exterior, mats["dark"], sides=5)
+    wire_lead["he111_hardware"] = 1
 
     # 3. Port Wing Leading-Edge Pitot Probe (x = -7.42 m, matching FM 30-30 plan spike!)
     px = -7.42
@@ -1844,7 +1846,7 @@ def build_details(exterior, mats):
         tz = wing_z(tx)
         cylinder(f"NavLight{side}", (tx, tle - 0.14, tz), 0.022, 0.050,
                  exterior, lmat, axis=(0, 1, 0), vertices=10)
-    cylinder("TailLight", (0.0, _y(16.28), 0.44), 0.020, 0.036,
+    cylinder("TailLight", (0.0, _y(16.12), 0.44), 0.020, 0.036,
              exterior, mats["tail_lens"], axis=(0, 1, 0), vertices=8)
 
 
@@ -2059,6 +2061,18 @@ def consolidate(exterior, mats):
         ))
         for part in descendants(obj)
     }
+
+    # Route aerial wires & dorsal mast into Hardware groups (excluded from main silhouette, 1 material slot each)
+    for hw_name, prop_key in (("ExteriorHardware", "he111_hardware"), ("ExteriorHardwareStrut", "he111_hardware_strut")):
+        hw_parts = [obj for obj in collection_objects(exterior) if obj.type == "MESH" and obj not in protected and obj.get(prop_key) == 1]
+        if hw_parts:
+            hw_joined = hw_parts[0] if len(hw_parts) == 1 else join_meshes(hw_name, hw_parts, exterior)
+            hw_joined.name = hw_name
+            protected.add(hw_joined)
+            bpy.ops.object.select_all(action="DESELECT")
+            hw_joined.select_set(True)
+            bpy.context.view_layer.objects.active = hw_joined
+            bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
 
     groups = [
         ("ExteriorSkin", mats["airframe"]),

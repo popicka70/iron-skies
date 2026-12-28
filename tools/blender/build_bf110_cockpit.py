@@ -582,8 +582,7 @@ def extract_exterior_geometry(exterior_path: Path) -> dict:
 
     # Extract exact exterior glass cross-section rings in the pilot station Y in [0.42, 2.15]
     glass_idx = mats.index("glass")
-    by_y: dict[float, list[tuple[float, float, float]]] = {}
-    seen: dict[float, set[tuple[int, int]]] = {}
+    by_y_clusters: dict[float, list[list[tuple[float, float, float]]]] = {}
     for p in obj.data.polygons:
         if p.material_index != glass_idx:
             continue
@@ -592,11 +591,30 @@ def extract_exterior_geometry(exterior_path: Path) -> dict:
             yk = round(v.y, 3)
             if not (0.41 <= yk <= 2.16):
                 continue
-            key_xz = (int(round(v.x * 10000)), int(round(v.z * 10000)))
-            s = seen.setdefault(yk, set())
-            if key_xz not in s:
-                s.add(key_xz)
-                by_y.setdefault(yk, []).append((float(v.x), float(v.y), float(v.z)))
+            pt = (float(v.x), float(v.y), float(v.z))
+            clusters = by_y_clusters.setdefault(yk, [])
+            # Merge seam vertices within 2.5 mm in (x, z) (e.g. windscreen/hood join at y=1.600)
+            merged = False
+            for cl in clusters:
+                cx, _, cz = cl[0]
+                if math.hypot(pt[0] - cx, pt[2] - cz) < 0.0025:
+                    cl.append(pt)
+                    merged = True
+                    break
+            if not merged:
+                clusters.append([pt])
+
+    by_y: dict[float, list[tuple[float, float, float]]] = {
+        yk: [
+            (
+                sum(q[0] for q in cl) / len(cl),
+                sum(q[1] for q in cl) / len(cl),
+                sum(q[2] for q in cl) / len(cl),
+            )
+            for cl in clusters
+        ]
+        for yk, clusters in by_y_clusters.items()
+    }
 
     # Order each 7-point hood ring starboard (+X) -> crown -> port (-X) and extract ws_foot
     glass_rings: list[list[tuple[float, float, float]]] = []
@@ -1843,60 +1861,63 @@ def build_panel(c: Bf110ShowcaseCockpit, ext: dict) -> None:
         for sz_g in (0.480, 0.530):
             c.screw((side_g * 0.340, PANEL_Y - .003, sz_g), .0034)
 
-    # 1. Shock-Mounted Blind-Flying Sub-Panel (Geräteträger, Port-Center, X in [-0.214, +0.036], Z in [0.562, 0.766])
+    # 1. Shock-Mounted Blind-Flying Sub-Panel (Geräteträger, aligned to real Bf 110 G-4 panel photo:
+    #    TurnSlip, Climb, Altitude across top; Horizon, Airspeed below; Direction + AFN 2 on port flank;
+    #    CoolantL, Fuel, CoolantR across center V-tongue; Rpm/Boost/OilTemp + Notwurf on starboard).
     blind_outline = [
-        (-0.214, 0.562), (0.034, 0.562), (0.038, 0.586), (0.038, 0.744),
-        (0.016, 0.766), (-0.194, 0.766), (-0.214, 0.734),
+        (-0.158, 0.568), (0.092, 0.568), (0.096, 0.592), (0.096, 0.736),
+        (0.074, 0.758), (-0.138, 0.758), (-0.158, 0.728),
     ]
     c.plate("Blind-flying rubber gasket", [(x * 0.994, z) for x, z in blind_outline], BLIND_Y + .010, .010, "rubber", .002)
     c.plate("Blind-flying sub-panel", blind_outline, BLIND_Y, .016, "blind", .0025)
-    for sx_b, sz_b in ((-0.204, 0.574), (-0.196, 0.744), (0.026, 0.746), (0.026, 0.574)):
+    for sx_b, sz_b in ((-0.148, 0.580), (-0.140, 0.738), (0.084, 0.738), (0.084, 0.580)):
         c.disk("Shock mount grommet", (sx_b, BLIND_Y - .005, sz_b), .0074, .010, "rubber", 14)
         c.screw((sx_b, BLIND_Y - .011, sz_b), .0030)
 
     blind_dials = (
-        ("Airspeed", -0.168, 0.714, 0.033, "needle", "black"),
-        ("Horizon", -0.088, 0.716, 0.036, "horizon", "frame"),
-        ("Climb", -0.008, 0.714, 0.031, "needle", "frame"),
-        ("Altitude", -0.168, 0.620, 0.033, None, "black"),
-        ("Direction", -0.088, 0.620, 0.035, "card", "frame"),
-        ("TurnSlip", -0.008, 0.620, 0.031, None, "frame"),
+        ("TurnSlip", -0.114, 0.708, 0.029, None, "frame"),
+        ("Climb", -0.034, 0.708, 0.029, "needle", "frame"),
+        ("Altitude", 0.048, 0.708, 0.031, None, "black"),
+        ("Horizon", -0.114, 0.618, 0.033, "horizon", "frame"),
+        ("Airspeed", -0.034, 0.618, 0.031, "needle", "black"),
     )
     for name, ix, iz, ir, action, fmat in blind_dials:
         c.instrument(name, ix, BLIND_Y - .003, iz, ir, action, flange_mat=fmat)
 
-    c.face("Altimeter km inset", (-0.168, BLIND_Y - .009, 0.608), 0.0108, "AltitudeThousands")
-    c.needle("NeedleAltitudeThousands", (-0.168, BLIND_Y - .0125, 0.608), 0.0095, .0008)
-    c.needle("NeedleAltitude", (-0.168, BLIND_Y - .0145, 0.620), 0.029, .0015)
-    c.disk("Altimeter center cap", (-0.168, BLIND_Y - .016, 0.620), .0034, .002, "black", 14)
-    c.live.append(c.disk("SlipBall", (-0.088, BLIND_Y - .017, 0.688), .0036, .005, "ink", 18))
+    c.face("Altimeter km inset", (0.048, BLIND_Y - .009, 0.696), 0.0102, "AltitudeThousands")
+    c.needle("NeedleAltitudeThousands", (0.048, BLIND_Y - .0125, 0.696), 0.0090, .0008)
+    c.needle("NeedleAltitude", (0.048, BLIND_Y - .0145, 0.708), 0.027, .0015)
+    c.disk("Altimeter center cap", (0.048, BLIND_Y - .016, 0.708), .0032, .002, "black", 14)
+    c.live.append(c.disk("SlipBall", (-0.114, BLIND_Y - .017, 0.592), .0036, .005, "ink", 18))
 
-    # Yellow ACHTUNG Vmax placard directly below blind-flying sub-panel (true 5:1 aspect)
-    c.placard_front("Warning", -0.088, PANEL_Y - .005, 0.528, 0.140, 0.028)
+    # Yellow ACHTUNG Vmax placard in lower-right bay of blind-flying block (matches Bf 110 G-4 panel)
+    c.placard_front("Warning", 0.044, BLIND_Y - .005, 0.618, 0.088, 0.018)
 
-    # 2. Paired Twin DB 605B Engine Bank + AFN 2, OAT, Fuel, Kurssteuerung & Oxygen (Starboard)
+    # 2. Left-of-center Navigation Column (Direction above AFN 2), Center V-Tongue (Coolant L / Fuel / Coolant R),
+    #    and Starboard Twin DB 605B Engine Bank (Rpm, Boost, OilTemp, OAT, Kurssteuerung & Oxygen)
     engine_dials = (
-        ("RpmLeft", 0.082, 0.736, 0.030, "needle", "RpmLeft", "frame"),
-        ("RpmRight", 0.154, 0.736, 0.030, "needle", "RpmRight", "frame"),
-        ("BoostLeft", 0.082, 0.664, 0.030, "needle", "BoostLeft", "black"),
-        ("BoostRight", 0.154, 0.664, 0.030, "needle", "BoostRight", "black"),
-        ("CoolantLeft", 0.082, 0.592, 0.027, "needle", "CoolantLeft", "frame"),
-        ("CoolantRight", 0.154, 0.592, 0.027, "needle", "CoolantRight", "frame"),
-        ("OilTempLeft", 0.082, 0.524, 0.025, "needle", "OilTempLeft", "frame"),
-        ("OilTempRight", 0.154, 0.524, 0.025, "needle", "OilTempRight", "frame"),
-        ("Afn2", 0.228, 0.678, 0.025, None, "Afn2", "frame"),
-        ("Fuel", 0.228, 0.606, 0.025, None, "Fuel", "frame"),
-        ("Oat", 0.300, 0.606, 0.023, None, "Oat", "frame"),
-        ("Oxygen", 0.300, 0.532, 0.023, None, "Oxygen", "blue"),
+        ("Direction", -0.204, 0.664, 0.032, "card", "Direction", "frame"),
+        ("Afn2", -0.204, 0.576, 0.027, None, "Afn2", "frame"),
+        ("CoolantLeft", -0.098, 0.520, 0.025, "needle", "CoolantLeft", "frame"),
+        ("Fuel", -0.024, 0.520, 0.025, None, "Fuel", "frame"),
+        ("CoolantRight", 0.050, 0.520, 0.025, "needle", "CoolantRight", "frame"),
+        ("Oat", 0.218, 0.728, 0.022, None, "Oat", "frame"),
+        ("RpmLeft", 0.146, 0.662, 0.028, "needle", "RpmLeft", "frame"),
+        ("RpmRight", 0.218, 0.662, 0.028, "needle", "RpmRight", "frame"),
+        ("BoostLeft", 0.146, 0.590, 0.028, "needle", "BoostLeft", "black"),
+        ("BoostRight", 0.218, 0.590, 0.028, "needle", "BoostRight", "black"),
+        ("OilTempLeft", 0.146, 0.520, 0.024, "needle", "OilTempLeft", "frame"),
+        ("OilTempRight", 0.218, 0.520, 0.024, "needle", "OilTempRight", "frame"),
+        ("Oxygen", 0.296, 0.560, 0.023, None, "Oxygen", "blue"),
     )
     for name, ix, iz, ir, action, tile_key, fmat in engine_dials:
         c.instrument(name, ix, PANEL_Y - .003, iz, ir, action, tile=tile_key, flange_mat=fmat)
 
-    c.placard_front("Kurssteuerung", 0.228, PANEL_Y - .006, 0.542, 0.0828, 0.023)
-    c.disk("Kurssteuerung switch collar", (0.228, PANEL_Y - .008, 0.514), .0065, .006, "steel", 14)
-    c.rod("Kurssteuerung switch toggle", (0.228, PANEL_Y - .010, 0.514), (0.228, PANEL_Y - .024, 0.522), .0024, "alloy", 10)
+    c.placard_front("Kurssteuerung", 0.148, PANEL_Y - .006, 0.742, 0.072, 0.020)
+    c.disk("Kurssteuerung switch collar", (0.148, PANEL_Y - .008, 0.716), .0060, .006, "steel", 14)
+    c.rod("Kurssteuerung switch toggle", (0.148, PANEL_Y - .010, 0.716), (0.148, PANEL_Y - .023, 0.723), .0024, "alloy", 10)
 
-    # 3. Upper-Center-Left Flush SZKK 4 (3-Drum Weapon Counter) + FK 38 + Port Borduhr/Automatik/Gear/Pressluft
+    # 3. Upper-Center-Left Flush SZKK 4 (3-Drum Weapon Counter) + FK 38 + Port Borduhr/Gear/Automatik/Pressluft
     c.box("SZKK 4 armament bezel", (-0.015, PANEL_Y - .004, 0.785), (.210, .010, .034), "frame", .003)
     for idx, (cx, ckey) in enumerate(((-0.082, "CounterMK"), (-0.015, "CounterMG"), (0.052, "CounterMG"))):
         c.box("Ammo counter bezel", (cx, PANEL_Y - .009, 0.781), (.044, .006, .018), "black", .0015)
@@ -1911,28 +1932,29 @@ def build_panel(c: Bf110ShowcaseCockpit, ext: dict) -> None:
     c.box("FK 38 gun camera indicator", (0.114, PANEL_Y - .008, 0.778), (.036, .010, .022), "black", .003)
     c.disk("FK 38 status lamp", (0.114, PANEL_Y - .014, 0.778), .0048, .004, "yellow", 14)
 
-    # Port upper-left Borduhr clock, Automatik/Hand selector block, Fahrwerk lamps, and Pressluft gauge
-    c.instrument("Clock", -0.264, PANEL_Y - .003, 0.706, 0.023, None, tile="Clock", flange_mat="frame")
-    c.placard_front("Automatik", -0.290, PANEL_Y - .006, 0.646, 0.095, 0.025)
-    c.box("Automatik rocker block", (-0.290, PANEL_Y - .011, 0.616), (.072, .016, .026), "black", .003)
-    for rx_a in (-0.308, -0.272):
-        c.box("Automatik rocker cap", (rx_a, PANEL_Y - .020, 0.616), (.014, .010, .018), "steel", .002)
+    # Port upper shoulder Borduhr clock, Fahrwerk lamps, Automatik/Hand selector block, and Pressluft gauge
+    c.instrument("Clock", -0.214, PANEL_Y - .003, 0.742, 0.022, None, tile="Clock", flange_mat="frame")
 
-    c.box("Fahrwerk indicator box", (-0.292, PANEL_Y - .012, 0.550), (.102, .024, .052), "frame", .004)
-    c.placard_front("Gear", -0.292, PANEL_Y - .026, 0.564, 0.084, 0.022)
+    c.box("Fahrwerk indicator box", (-0.296, PANEL_Y - .012, 0.654), (.088, .022, .048), "frame", .004)
+    c.placard_front("Gear", -0.296, PANEL_Y - .025, 0.667, 0.076, 0.020)
     for gx, gname, gmat in (
-        (-0.319, "GearDownLeft", "green"),
-        (-0.292, "GearUp", "red"),
-        (-0.265, "GearDownRight", "green"),
+        (-0.321, "GearDownLeft", "green"),
+        (-0.296, "GearUp", "red"),
+        (-0.271, "GearDownRight", "green"),
     ):
-        c.disk("Gear lamp bezel", (gx, PANEL_Y - .025, 0.536), .0084, .005, "steel", 18)
-        c.live.append(c.disk(gname, (gx, PANEL_Y - .028, 0.536), .0058, .006, gmat, 18))
+        c.disk("Gear lamp bezel", (gx, PANEL_Y - .024, 0.641), .0078, .005, "steel", 18)
+        c.live.append(c.disk(gname, (gx, PANEL_Y - .027, 0.641), .0054, .006, gmat, 18))
 
-    c.placard_front("Pressluft", -0.285, PANEL_Y - .006, 0.492, 0.090, 0.025)
-    c.disk("Pressluft valve collar", (-0.285, PANEL_Y - .009, 0.460), .012, .007, "brass", 16)
-    c.disk("Pressluft valve wheel", (-0.285, PANEL_Y - .018, 0.460), .015, .008, "black", 16)
+    c.placard_front("Automatik", -0.304, PANEL_Y - .006, 0.594, 0.088, 0.023)
+    c.box("Automatik rocker block", (-0.304, PANEL_Y - .011, 0.564), (.070, .016, .026), "black", .003)
+    for rx_a in (-0.322, -0.286):
+        c.box("Automatik rocker cap", (rx_a, PANEL_Y - .020, 0.564), (.014, .010, .018), "steel", .002)
 
-    # 4. Center Vertical Abwurfwaffe Bomb-Release Pedestal + Red Rumpf-Notwurf T-Handle + Magneto Box
+    c.placard_front("Pressluft", -0.300, PANEL_Y - .006, 0.514, 0.084, 0.023)
+    c.disk("Pressluft valve collar", (-0.300, PANEL_Y - .009, 0.484), .012, .007, "brass", 16)
+    c.disk("Pressluft valve wheel", (-0.300, PANEL_Y - .018, 0.484), .015, .008, "black", 16)
+
+    # 4. Center Vertical Abwurfwaffe Bomb-Release Pedestal + Starboard-Lower Red Rumpf-Notwurf T-Handle + Magneto Box
     c.box("Abwurfwaffe pedestal box", (0.0, PANEL_Y - .012, 0.415), (.128, .026, .092), "black", .004)
     c.placard_front("Abwurfwaffe", 0.0, PANEL_Y - .027, 0.442, 0.080, 0.025)
     for ax in (-0.036, 0.0, 0.036):
@@ -1940,23 +1962,23 @@ def build_panel(c: Bf110ShowcaseCockpit, ext: dict) -> None:
         c.rod("Abwurfwaffe switch toggle", (ax, PANEL_Y - .028, 0.402), (ax, PANEL_Y - .044, 0.412), .0024, "alloy", 10)
     c.box("Abwurfwaffe safety guard", (-0.036, PANEL_Y - .034, 0.406), (.014, .016, .024), "red", .002)
 
-    # Red Rumpf - Notwurf manual emergency release T-handle below blind panel
-    c.placard_front("Notwurf", -0.155, PANEL_Y - .006, 0.432, 0.096, 0.024)
-    c.rod("Notwurf release shaft", (-0.155, PANEL_Y + .005, 0.402), (-0.155, PANEL_Y - .032, 0.402), .0045, "steel", 12)
-    c.rod("Notwurf T-handle bar", (-0.182, PANEL_Y - .032, 0.402), (-0.128, PANEL_Y - .032, 0.402), .0065, "red", 14)
+    # Red Rumpf - Notwurf manual emergency release T-handle under starboard engine bank (matches G-4 panel photo!)
+    c.placard_front("Notwurf", 0.182, PANEL_Y - .006, 0.466, 0.092, 0.022)
+    c.rod("Notwurf release shaft", (0.182, PANEL_Y + .005, 0.436), (0.182, PANEL_Y - .032, 0.436), .0045, "steel", 12)
+    c.rod("Notwurf T-handle bar", (0.155, PANEL_Y - .032, 0.436), (0.209, PANEL_Y - .032, 0.436), .0065, "red", 14)
 
-    # Lower-right Twin DB 605B Magneto & Starter Box + Toggle Strip
-    c.box("Magneto selector box", (0.265, PANEL_Y - .012, 0.446), (.132, .030, .082), "black", .006)
-    c.placard_front("Magneto", 0.265, PANEL_Y - .029, 0.474, 0.110, 0.022)
-    for mx in (0.234, 0.296):
-        c.disk("Magneto switch bezel", (mx, PANEL_Y - .029, 0.434), .014, .008, "steel", 20)
-        c.disk("Magneto rotary knob", (mx, PANEL_Y - .036, 0.434), .010, .016, "red", 18)
-        c.box("Magneto rotary bar", (mx, PANEL_Y - .045, 0.434), (.022, .008, .006), "black", .0015)
+    # Lower-right Twin DB 605B Magneto & Starter Box + Lower-left Weapon Toggle Strip
+    c.box("Magneto selector box", (0.296, PANEL_Y - .012, 0.478), (.112, .028, .076), "black", .006)
+    c.placard_front("Magneto", 0.296, PANEL_Y - .028, 0.504, 0.096, 0.020)
+    for mx in (0.270, 0.322):
+        c.disk("Magneto switch bezel", (mx, PANEL_Y - .028, 0.468), .013, .008, "steel", 20)
+        c.disk("Magneto rotary knob", (mx, PANEL_Y - .035, 0.468), .009, .015, "red", 18)
+        c.box("Magneto rotary bar", (mx, PANEL_Y - .043, 0.468), (.020, .008, .006), "black", .0015)
 
-    c.box("Lower weapon switch strip", (0.128, PANEL_Y + .004, 0.432), (.110, .022, .054),
+    c.box("Lower weapon switch strip", (-0.168, PANEL_Y + .004, 0.432), (.110, .022, .054),
           "black", .004, rotation=(math.radians(-14.0), 0, 0))
     for k in range(4):
-        sx_t = 0.088 + k * 0.026
+        sx_t = -0.208 + k * 0.026
         c.disk("Weapon toggle nut", (sx_t, PANEL_Y - .009, 0.434), .0056, .005, "steel", 14)
         c.rod("Weapon toggle dolly", (sx_t, PANEL_Y - .011, 0.434),
               (sx_t, PANEL_Y - .025, 0.442 if k % 2 == 0 else 0.426), .0022, "alloy", 10)

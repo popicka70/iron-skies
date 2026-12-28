@@ -410,7 +410,7 @@
     "settings.keys.press_key": "Націсніце клавішу...",
     "settings.keys.press_key_for": "Націсніце клавішу для «{0}» (Esc — скасаваць)",
     "settings.keys.press_key_or_button": "Націсніце клавішу або кнопку...",
-    "settings.keys.press_key_or_button_for": "Націсніце клавішу або кнопку для «{0}» (Del/Backspace — ачысціць, Esc — скасаваць)",
+    "settings.keys.press_key_or_button_for": "Націсніце клавішу або кнопку для «{0}» (Esc — скасаваць)",
     "settings.keys.conflict": "{0} ужо выкарыстоўваецца для «{1}»",
     "settings.keys.saved": "Захавана",
     "settings.keys.clear_binding": "Ачысціць прызначэнне",
@@ -1211,6 +1211,16 @@
     "admin.ops.current_pos": "Бягучая: {0} ({1})",
     "admin.ops.next_button": "Наступная аперацыя",
     "admin.ops.switch_button": "Змяніць аперацыю",
-    "admin.ops.none": "Плэйліст не актыўны."
+    "admin.ops.none": "Плэйліст не актыўны.",
+    "online.direct_custom": "Уласны адрас (увядзіце IP / хост ніжэй)",
+    "online.direct_custom_loading": "Уласны адрас (загрузка спіса сервераў...)",
+    "online.direct_custom_offline": "Уласны адрас (спіс сервераў недаступны)",
+    "admin.section_admins": "АДМІНІСТРАТАРЫ СЕРВЕРА (УЛАДАЛЬНІК)",
+    "admin.add_admin": "Дадаць адміна",
+    "admin.no_admins": "Дадатковыя адміністратары не наладжаны.",
+    "admin.source_config": "Канфіг",
+    "admin.pending_signin": "Чакае ўваходу",
+    "admin.config_managed_hint": "Кіруецца канфігурацыяй сервера (--oidc-admin)",
+    "settings.keys.reserved": "{0} зарэзервавана для здымкаў экрана і не можа быць прызначана"
   }
 }

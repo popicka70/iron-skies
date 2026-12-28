@@ -410,7 +410,7 @@
     "settings.keys.press_key": "Tryck på en tangent...",
     "settings.keys.press_key_for": "Tryck på en tangent för {0} (Esc avbryter)",
     "settings.keys.press_key_or_button": "Tryck på tangent eller knapp...",
-    "settings.keys.press_key_or_button_for": "Tryck på tangent eller knapp för {0} (Del/Backspace rensar, Esc avbryter)",
+    "settings.keys.press_key_or_button_for": "Tryck på tangent eller knapp för {0} (Esc avbryter)",
     "settings.keys.conflict": "{0} används redan av {1}",
     "settings.keys.saved": "Sparat",
     "settings.keys.clear_binding": "Rensa bindning",
@@ -1211,6 +1211,16 @@
     "admin.ops.current_pos": "Aktuell: {0} ({1})",
     "admin.ops.next_button": "Nästa operation",
     "admin.ops.switch_button": "Byt operation",
-    "admin.ops.none": "Ingen spellista aktiv."
+    "admin.ops.none": "Ingen spellista aktiv.",
+    "online.direct_custom": "Anpassad adress (ange IP / värd nedan)",
+    "online.direct_custom_loading": "Anpassad adress (hämtar serverlista...)",
+    "online.direct_custom_offline": "Anpassad adress (serverlista otillgänglig)",
+    "admin.section_admins": "SERVERADMINISTRATÖRER (ÄGARE)",
+    "admin.add_admin": "Lägg till admin",
+    "admin.no_admins": "Inga ytterligare administratörer konfigurerade.",
+    "admin.source_config": "Konfig",
+    "admin.pending_signin": "Väntar på inloggning",
+    "admin.config_managed_hint": "Styrs av serverkonfiguration (--oidc-admin)",
+    "settings.keys.reserved": "{0} är reserverad för skärmdumpar och kan inte bindas"
   }
 }

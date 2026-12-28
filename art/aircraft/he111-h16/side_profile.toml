@@ -1,0 +1,202 @@
+# Side outline of the Heinkel He 111 H-16 in the frame of the model (y forward, z up, metres).
+# Checked by tools/check_side_profile.py.
+#
+# Sources (measured only; reference photographs are not committed to the repository)
+#   F   US War Department FM 30-30 / Navy Department BUAER 3, Aircraft Recognition Pictorial Manual,
+#       1 April 1943, p. 124 3-view (Public Domain, 17 U.S.C. Sec. 105; committed reference plate
+#       docs/art/reference/he111-h16/he111-h16-FM30-30-1943-p124.png, 600 dpi scan deskewed -0.333 deg
+#       by printed header rule): side elevation 1324 px = 16.40 m (80.732 px/m, excluding protruding
+#       nose MG barrel & left-edge rudder print ghost), plan span 1772 px = 22.60 m (78.407 px/m);
+#       cross-checked with p. 125 period photographs (especially C & D).
+#   M   Published Heinkel He 111 H-16 factory dimensions: span 22.60 m, length 16.40 m, tailplane
+#       8.00 m, VDM 11-120 prop dia 3.50 m, main tyres 1100 x 340 mm, tailwheel 370 x 140 mm.
+#
+# Frame: origin at sim CoG (30% MAC, s = 4.805 m; glazed Bugkanzel nose tip at s = 0.32 -> Y = +4.485 m,
+# tail cone tip at s = 16.72 -> Y = -11.915 m, exact 16.40 m airframe length). Vertical datum anchored to
+# the stepless cockpit roof Z = +0.915 m over s = 2.2..3.8 m (Y = +2.28..+0.68 m; horizontal tailplane
+# middle Z = +0.04 m). Note: halftone printing smudges along the lower aft keel (y = -5..-8) and the
+# left-edge double-ink ghost behind the rudder are excluded from the black fuselage outline.
+
+tolerance_m = 0.04
+
+# Upper outline: stepless glazed Bugkanzel nose, flight-deck roof, raised dorsal DL 131 cupola,
+# smooth tapered aft fuselage spine (skips dorsal MG 131 barrel at y = -1.70..-0.90 & DF loop blister
+# at y = -2.15), tall elliptical vertical fin/rudder crown, and extended tail cone. [y, z]
+top = [
+  # Glazed Bugkanzel nose & stepless cockpit roof (F; steep nose tip checked via [[edge]])
+  [  4.00,  0.460], [  3.50,  0.650], [  2.60,  0.840],
+  [  1.50,  0.915], [  0.80,  0.915],
+  # Raised dorsal DL 131 gunner cupola (F; skips MG 131 barrel aft of cupola)
+  [ -0.50,  1.225], [ -0.70,  1.210],
+  # Smooth tapered aft fuselage dorsal spine (F; skips DF loop at y = -2.15)
+  [ -2.60,  0.865], [ -3.50,  0.790], [ -4.50,  0.705], [ -5.50,  0.620],
+  [ -6.50,  0.530], [ -7.50,  0.395], [ -8.50,  0.255],
+  # Elliptical He 111 vertical fin & rudder crown (F: peak y = -10.24, z = +2.585)
+  [ -9.20,  1.670], [ -9.60,  2.165], [-10.00,  2.495], [-10.30,  2.575],
+  [-10.70,  2.340], [-11.10,  1.635],
+  # Extended tail cone tip aft of rudder trailing edge (F)
+  [-11.60,  0.045],
+]
+
+# Lower outline: glazed nose chin, Jumo 211F nacelle/radiator bath, ventral Bola MG 81Z gondola,
+# upswept rear fuselage keel, and tail cone (F). [y, z]
+bottom = [
+  # Forward glazed nose chin & Jumo 211F nacelle under-chin (F)
+  [  3.50, -0.960], [  2.50, -1.080], [  1.50, -1.495], [  0.50, -1.280],
+  # Ventral Bola gondola belly (F; skips forward & aft Bola gun barrels)
+  [ -2.60, -1.470], [ -3.50, -1.460],
+  # Upswept aft fuselage belly keel (F; clean black edge above halftone smudge)
+  [ -5.50, -1.020], [ -6.50, -0.995], [ -7.50, -0.935], [ -8.50, -0.805],
+  [ -9.20, -0.715], [-10.30, -0.530], [-10.70, -0.470], [-11.10, -0.405],
+]
+
+# Steep edges: elliptical vertical fin leading edge and rudder trailing edge (F).
+[[edge]]
+name = "fin leading edge, lower"
+node = ["ExteriorSkin"]
+edge = "front"
+z = 0.60
+y = -8.83
+aft_of = -8.00
+
+[[edge]]
+name = "fin leading edge, mid-low"
+node = ["ExteriorSkin"]
+edge = "front"
+z = 1.00
+y = -8.92
+aft_of = -8.00
+
+[[edge]]
+name = "fin leading edge, mid"
+node = ["ExteriorSkin"]
+edge = "front"
+z = 1.50
+y = -9.12
+aft_of = -8.00
+
+[[edge]]
+name = "fin leading edge, upper"
+node = ["ExteriorSkin"]
+edge = "front"
+z = 2.00
+y = -9.44
+aft_of = -8.00
+
+[[edge]]
+name = "fin leading edge, crown shoulder"
+node = ["ExteriorSkin"]
+edge = "front"
+z = 2.30
+y = -9.78
+aft_of = -8.00
+
+[[edge]]
+name = "rudder trailing edge, lower"
+node = ["RudderSurface"]
+edge = "rear"
+z = 0.60
+y = -11.31
+
+[[edge]]
+name = "rudder trailing edge, mid-low"
+node = ["RudderSurface"]
+edge = "rear"
+z = 1.00
+y = -11.25
+
+[[edge]]
+name = "rudder trailing edge, mid"
+node = ["RudderSurface"]
+edge = "rear"
+z = 1.50
+y = -11.16
+
+[[edge]]
+name = "rudder trailing edge, upper"
+node = ["RudderSurface"]
+edge = "rear"
+z = 2.00
+y = -10.96
+
+[[edge]]
+name = "rudder trailing edge, crown shoulder"
+node = ["RudderSurface"]
+edge = "rear"
+z = 2.30
+y = -10.74
+
+# Single-part levels: horizontal tailplane datum and dorsal cupola hood crown (F).
+[[level]]
+name = "tailplane elevator middle"
+node = ["ElevatorSurfaceL", "ElevatorSurfaceR"]
+window = [-11.60, -10.70]
+side = "middle"
+z = 0.045
+
+[[level]]
+name = "dorsal DL 131 cupola hood crown"
+node = ["DorsalDL131Glass", "DorsalBow_2", "DorsalBow_3"]
+window = [-0.85, -0.25]
+side = "high"
+z = 1.215
+
+# Half-widths from FM 30-30 p. 124 plan view (F: 78.407 px/m on 22.60 m span) & factory H-16 specs (M).
+[[width]]
+name = "wingspan half-width (22.60 m factory)"
+node = ["ExteriorSkin"]
+y = -1.20
+x = 11.30
+
+[[width]]
+name = "tailplane half-span (8.00 m factory)"
+node = ["ExteriorSkin"]
+y = -10.50
+x = 4.00
+
+[[width]]
+name = "fuselage half-width, forward glazed nose"
+node = ["ExteriorGlass", "ExteriorFrame"]
+y = 3.60
+x = 0.62
+
+[[width]]
+name = "fuselage half-width, aft of wing"
+node = ["ExteriorSkin"]
+y = -4.00
+x = 0.75
+
+[[width]]
+name = "fuselage half-width, rear waist"
+node = ["ExteriorSkin"]
+y = -6.00
+x = 0.62
+
+# Standing parts outside the airframe outline: main wheels, semi-retractable tailwheel, VDM props, mast (F & M).
+[[part]]
+name = "main landing gear tyres (1100 x 340 mm)"
+node = ["GearWheelL_tyre", "GearWheelR_tyre"]
+at_y = { middle = 0.90 }
+at_z = { low = -2.65, high = -1.55 }
+
+[[part]]
+name = "tailwheel tyre (370 x 140 mm)"
+node = ["GearWheelTail_tyre"]
+at_y = { middle = -9.94 }
+at_z = { low = -1.185, high = -0.815 }
+
+[[part]]
+name = "VDM 11-120 spinners & thrust axis"
+node = ["SpinnerL", "SpinnerR"]
+at_y = { middle = 3.66 }
+at_z = { middle = -0.44 }
+tolerance_m = 0.05
+
+[[part]]
+name = "dorsal HF antenna mast"
+node = ["ExteriorHardwareStrut"]
+y = [-3.40, -2.85]
+z = [0.75, 1.85]
+at_y = { middle = -3.24 }
+at_z = { high = 1.65 }
+tolerance_m = 0.05

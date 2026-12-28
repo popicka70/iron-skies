@@ -1,5 +1,5 @@
-base = "7ecddac034b9057cc5efd28ec40a50f3f47de266f79c734a6da871db02fa0c46"
-base_size = 3410521
+base = "5f81ddd2870dd626e7d623aa4a2dff6944ce741674f3aeaa47a87fe8fc4140f7"
+base_size = 3471414
 
 # Main legs = take-off dolly: it does not move, it goes out of sight when the gear is up, as the game did before. The skid is part of the airframe
 # and stays. Sizes: 700 x 175 and 260 x 85 (de.wikipedia), dolly after the photos "Me163 Dropping type wheel" and "ME 163 landing skid extended".

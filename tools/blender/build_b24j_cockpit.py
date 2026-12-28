@@ -667,7 +667,7 @@ def _extract_main_canopy(glass_obj: bpy.types.Object) -> dict:
 
     fd_faces = [
         f for f in bm.faces
-        if 2.70 <= (sum((mw @ v.co for v in f.verts), Vector()) / len(f.verts)).y <= 4.34
+        if 2.70 <= (sum((mw @ v.co for v in f.verts), Vector()) / len(f.verts)).y <= 4.42
         and (sum((mw @ v.co for v in f.verts), Vector()) / len(f.verts)).z >= 0.88
     ]
 
@@ -698,7 +698,7 @@ def _extract_main_canopy(glass_obj: bpy.types.Object) -> dict:
 def _compute_inward_inset(verts: list[Vector], amount: float = 0.0045) -> list[Vector]:
     out = []
     for p in verts:
-        ctr = Vector((0.0, max(2.77, min(3.96, p.y)), 0.78))
+        ctr = Vector((0.0, max(2.77, min(4.10, p.y)), 0.78))
         rad = p - ctr
         if rad.length > 0.02:
             out.append(ctr + rad * ((rad.length - amount) / rad.length))
@@ -750,7 +750,7 @@ def extract_exterior_geometry(exterior_path: Path) -> dict:
 
 def hull_outer_x(y: float, z: float, hull_bvh: BVHTree) -> float:
     """Measure exact outermost exterior half-width of the B-24J fuselage/glazing hull at (y, z)."""
-    y_q = max(2.65, min(4.34, y))
+    y_q = max(2.65, min(4.42, y))
     hit2, _, _, _ = hull_bvh.ray_cast(Vector((1.45, y_q, z)), Vector((-1.0, 0.0, 0.0)), 1.42)
     if hit2 is not None and 0.04 < abs(hit2.x) < 1.38:
         return abs(hit2.x)
@@ -762,7 +762,7 @@ def hull_outer_x(y: float, z: float, hull_bvh: BVHTree) -> float:
 
 def hull_top_z(x: float, y: float, hull_bvh: BVHTree) -> float:
     """Measure exact exterior roof/windscreen top Z at (x, y)."""
-    y_q = max(2.65, min(4.34, y))
+    y_q = max(2.65, min(4.42, y))
     hit, _, _, _ = hull_bvh.ray_cast(Vector((x, y_q, 2.00)), Vector((0.0, 0.0, -1.0)), 1.80)
     if hit is not None and hit.z > 0.50:
         return float(hit.z)
@@ -1386,9 +1386,9 @@ def build_cabin(c: LiberatorShowcaseCockpit, ext: dict) -> None:
     # 2. Interior Roof Liner & Overhead Framing Ribs (tapered along ws_top V-brow, flush behind header!)
     def _roof_front_y(x_abs: float) -> float:
         if x_abs <= 0.610:
-            return 3.875 - (x_abs / 0.610) * 0.060
+            return 4.035 - (x_abs / 0.610) * 0.080
         t = min(1.0, (x_abs - 0.610) / (0.785 - 0.610))
-        return 3.815 - t * 0.165
+        return 3.955 - t * 0.160
 
     roof_rings = []
     for it in range(6):
@@ -1466,7 +1466,7 @@ def build_cabin(c: LiberatorShowcaseCockpit, ext: dict) -> None:
         row = []
         for j in range(n_cx):
             u = -1.0 + 2.0 * j / (n_cx - 1)
-            cy_front = 4.240 - 0.145 * abs(u)
+            cy_front = 4.310 - 0.160 * abs(u)
             cy = (PANEL_Y + 0.004) * (1.0 - t) + cy_front * t
             ox_c = hull_outer_x(cy, 0.920, hull_bvh) - 0.044
             x = u * min(0.755, ox_c)
@@ -1737,12 +1737,12 @@ def build_canopy(c: LiberatorShowcaseCockpit, ext: dict) -> None:
         return vs, fs
 
     armour_f, quarter_f, hood_f = [], [], []
-    y_split = 3.875
+    y_split = 3.955
     for fi, f in enumerate(main_canopy["faces"]):
         cy = sum(main_canopy["verts"][vi].y for vi in f) / len(f)
         cx = sum(main_canopy["verts"][vi].x for vi in f) / len(f)
         if cy > y_split + 0.002:
-            if abs(cx) <= 0.775:
+            if abs(cx) <= 0.60:
                 armour_f.append(fi)
             else:
                 quarter_f.append(fi)
@@ -1773,7 +1773,7 @@ def build_canopy(c: LiberatorShowcaseCockpit, ext: dict) -> None:
     ]
 
     def _inward_fn(p: Vector) -> Vector:
-        return (Vector((0.0, max(2.77, min(3.96, p.y)), 0.78)) - p).normalized()
+        return (Vector((0.0, max(2.77, min(4.10, p.y)), 0.78)) - p).normalized()
 
     def _glass_pt_exact(p_guess: tuple[float, float, float], inset: float = 0.0045) -> tuple[float, float, float]:
         pg = Vector(p_guess)
@@ -1782,18 +1782,18 @@ def build_canopy(c: LiberatorShowcaseCockpit, ext: dict) -> None:
         return tuple(p_hit + _inward_fn(p_hit) * inset)
 
     ws_foot = [
-        _glass_pt_exact((-1.015, 3.890, 0.960)),
-        _glass_pt_exact((-0.775, 4.130, 0.965)),
-        _glass_pt_exact((0.000, 4.270, 0.975)),
-        _glass_pt_exact((0.775, 4.130, 0.965)),
-        _glass_pt_exact((1.015, 3.890, 0.960)),
+        _glass_pt_exact((-1.015, 3.970, 0.960)),
+        _glass_pt_exact((-0.775, 4.210, 0.965)),
+        _glass_pt_exact((0.000, 4.330, 0.975)),
+        _glass_pt_exact((0.775, 4.210, 0.965)),
+        _glass_pt_exact((1.015, 3.970, 0.960)),
     ]
     ws_top = [
-        _glass_pt_exact((-0.785, 3.670, 1.258)),
-        _glass_pt_exact((-0.610, 3.830, 1.298)),
-        _glass_pt_exact((0.000, 3.890, 1.328)),
-        _glass_pt_exact((0.610, 3.830, 1.298)),
-        _glass_pt_exact((0.785, 3.670, 1.258)),
+        _glass_pt_exact((-0.785, 3.810, 1.258)),
+        _glass_pt_exact((-0.610, 3.970, 1.298)),
+        _glass_pt_exact((0.000, 4.050, 1.328)),
+        _glass_pt_exact((0.610, 3.970, 1.298)),
+        _glass_pt_exact((0.785, 3.810, 1.258)),
     ]
 
     shadows = []
@@ -1991,11 +1991,11 @@ def build_panel(c: LiberatorShowcaseCockpit, ext: dict) -> None:
 
     blind_dials = (
         ("Airspeed", -0.514, 0.892, 0.038, "needle", "frame"),
-        ("Horizon", -0.410, 0.892, 0.041, "horizon", "frame"),
-        ("Climb", -0.306, 0.892, 0.037, "needle", "frame"),
+        ("Direction", -0.410, 0.892, 0.039, "card", "frame"),
+        ("Horizon", -0.306, 0.892, 0.041, "horizon", "frame"),
         ("Altitude", -0.514, 0.796, 0.038, None, "frame"),
-        ("Direction", -0.410, 0.796, 0.039, "card", "frame"),
-        ("TurnBank", -0.306, 0.796, 0.037, None, "frame"),
+        ("TurnBank", -0.410, 0.796, 0.037, None, "frame"),
+        ("Climb", -0.306, 0.796, 0.037, "needle", "frame"),
     )
     for name, ix, iz, ir, action, fmat in blind_dials:
         c.instrument(name, ix, BLIND_Y - .003, iz, ir, action, flange_mat=fmat)
@@ -2004,7 +2004,7 @@ def build_panel(c: LiberatorShowcaseCockpit, ext: dict) -> None:
     c.needle("NeedleAltitudeThousands", (-0.514, BLIND_Y - .0125, 0.782), 0.0104, .0008)
     c.needle("NeedleAltitude", (-0.514, BLIND_Y - .0145, 0.796), 0.034, .0016)
     c.disk("Altimeter center cap", (-0.514, BLIND_Y - .016, 0.796), .0035, .002, "black", 14)
-    c.live.append(c.disk("SlipBall", (-0.306, BLIND_Y - .017, 0.782), .0036, .005, "ink", 18))
+    c.live.append(c.disk("SlipBall", (-0.410, BLIND_Y - .017, 0.782), .0036, .005, "ink", 18))
 
     # Yellow Consolidated "RN-O" Limits placard + 3-Axis Trim Pod (above push-pull column housing)
     c.placard_front("Limits", -0.410, PANEL_Y - .005, 0.728, 0.200, 0.024)

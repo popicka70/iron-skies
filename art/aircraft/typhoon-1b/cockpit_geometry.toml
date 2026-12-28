@@ -20,17 +20,17 @@ whitelist = { "ReflectorPane*" = "reflector glass is carried by the RAF Mk II po
 
 [skin]
 intrusion_objects = ["ExteriorStatic"]
-intrusion_box = { min_m = [-0.37, -0.76, -0.02], max_m = [0.37, 0.88, 0.87] }
+intrusion_box = { min_m = [-0.37, -0.04, -0.02], max_m = [0.37, 1.60, 0.87] }
 # Sight lines from directly behind and below (y=-19.25, z=-3.79) look straight forward through
-# the open Spec 0136 tail-wheel bay onto the pilot seat harness 470 mm deep inside the fuselage.
+# the open Spec 0136 tail-wheel bay onto the pilot seat harness inside the fuselage.
 inside_boxes = [
-  { min_m = [-0.24, -0.60, -0.18], max_m = [0.24, -0.15, 0.20] },
+  { min_m = [-0.24, 0.12, -0.18], max_m = [0.24, 0.57, 0.20] },
 ]
 penetration_exceptions = { "CabinShadow*" = "non-visible shadow proxy" }
 
 [pilot]
-eye_m = [0.0, -0.27, 0.660]
-windscreen_bow_z_m = 0.840
+eye_m = [0.0, 0.450, 0.660]
+windscreen_bow_z_m = 0.836
 reflector_objects = ["ReflectorPane"]
 frame_materials = ["*Frame*"]
 panel_materials = ["*CockpitPanelFace*"]
@@ -42,3 +42,69 @@ require_extended_heads = true
 [bar_ends]
 gate = true
 bars = ["Glazing flange*", "Sliding rail web*", "Windscreen armour rebate*", "Windscreen quarter sill*"]
+
+# Measured cockpit stations of the Hawker Typhoon Mk Ib (bubble canopy) in the frame of the model
+# (x right, y forward, z up, metres; spec 0139).
+# Sources (strictly public domain; measure-only, never committed):
+#   AP2   Air Ministry Pilot's Notes A.P. 1804A-P.N. (2nd Ed., July 1944, expired UK Crown Copyright / PD),
+#         Fig. 2 (Cockpit - Port Side, callouts #1-#37: RAF 6-pack #24, undercarriage indicator #15, flap strip #21,
+#         oxygen regulator #25, pneumatic brake gauge #27, ignition #10/#22/#23, port throttle/prop/mixture #3-#8,
+#         hydraulic selectors #35-#37, hydraulic handpump #1, rudder pedals adjuster #29).
+#   AP3   Same A.P. 1804A-P.N., Fig. 3 (Cockpit - Starboard Side, callouts #38-#72: RPM #45, Boost #46,
+#         Radiator/Coolant temp #40, Oil temp #54, Fuel contents #43, Oil pressure strip #42, warning lamps
+#         #41/#50, fuel cock #38, priming #39/#55, bomb selector #48, IFF/electrical #52).
+#   EK    IWM starboard side photo of Typhoon FR Mk Ib EK427 (HawkerTyphoonFR1b.jpg, PD, 122.277 px/m) &
+#         IWM bubbletop pilot photo CL1176 (RAF_2nd_TAF_Typhoon_CL1176.jpg, PD), confirming forward windscreen
+#         foot (+1.21 m), bow (+0.89 m), pilot eye (+0.45 m, +0.66 m), sill (+0.445 m), and head-armour stations.
+[layout]
+item = [
+  { name = "pilot's eye", eye = true, y_mid = [0.450, 0.045], z_mid = [0.660, 0.030], source = "EK" },
+  # Standard RAF shock-mounted 6-pack blind-flying panel (AP2 #24)
+  { name = "Airspeed dial", objects = ["Airspeed dial"], x_mid = [-0.104, 0.018], y_mid = [1.020, 0.025], z_mid = [0.466, 0.020], source = "AP2 (#24)" },
+  { name = "Horizon dial", objects = ["Horizon dial"], x_mid = [0.000, 0.018], y_mid = [1.020, 0.025], z_mid = [0.474, 0.020], source = "AP2 (#24)" },
+  { name = "Climb dial", objects = ["Climb dial"], x_mid = [0.104, 0.018], y_mid = [1.020, 0.025], z_mid = [0.466, 0.020], source = "AP2 (#24)" },
+  { name = "Altitude dial", objects = ["Altitude dial"], x_mid = [-0.104, 0.018], y_mid = [1.020, 0.025], z_mid = [0.364, 0.020], source = "AP2 (#24)" },
+  { name = "Direction dial", objects = ["Direction dial"], x_mid = [0.000, 0.018], y_mid = [1.020, 0.025], z_mid = [0.368, 0.020], source = "AP2 (#24)" },
+  { name = "Turn dial", objects = ["Turn dial"], x_mid = [0.104, 0.018], y_mid = [1.020, 0.025], z_mid = [0.364, 0.020], source = "AP2 (#24)" },
+  { name = "SlipBall", objects = ["SlipBall"], x_mid = [0.104, 0.018], y_mid = [1.011, 0.025], z_mid = [0.346, 0.018], source = "AP2 (#24)" },
+  # Starboard Napier Sabre IIA engine & fuel gauges (AP3 #40-#46, #54)
+  { name = "Rpm dial", objects = ["Rpm dial"], x_mid = [0.194, 0.020], y_mid = [1.038, 0.025], z_mid = [0.494, 0.020], source = "AP3 (#45)" },
+  { name = "Boost dial", objects = ["Boost dial"], x_mid = [0.278, 0.020], y_mid = [1.038, 0.025], z_mid = [0.456, 0.020], source = "AP3 (#46)" },
+  { name = "Coolant dial", objects = ["Coolant dial"], x_mid = [0.194, 0.020], y_mid = [1.038, 0.025], z_mid = [0.404, 0.020], source = "AP3 (#40)" },
+  { name = "OilTemp dial", objects = ["OilTemp dial"], x_mid = [0.276, 0.020], y_mid = [1.038, 0.025], z_mid = [0.366, 0.020], source = "AP3 (#54)" },
+  { name = "Fuel dial", objects = ["Fuel dial"], x_mid = [0.194, 0.020], y_mid = [1.038, 0.025], z_mid = [0.314, 0.020], source = "AP3 (#43)" },
+  { name = "OilPressure strip", objects = ["Oil strip housing"], x_mid = [0.268, 0.022], y_mid = [1.040, 0.025], z_mid = [0.292, 0.022], source = "AP3 (#42)" },
+  # Port undercarriage, flaps, clock, pneumatic brake & Mk VIIIC oxygen gauges (AP2 #15, #21, #25, #27)
+  { name = "Undercarriage dial", objects = ["Undercarriage dial"], x_mid = [-0.208, 0.022], y_mid = [1.038, 0.025], z_mid = [0.504, 0.022], source = "AP2 (#15)" },
+  { name = "Flap strip", objects = ["Flap strip housing"], x_mid = [-0.172, 0.022], y_mid = [1.040, 0.025], z_mid = [0.440, 0.022], source = "AP2 (#21)" },
+  { name = "Clock dial", objects = ["Clock dial"], x_mid = [-0.244, 0.022], y_mid = [1.038, 0.025], z_mid = [0.418, 0.022], source = "AP2" },
+  { name = "AirPressure dial", objects = ["AirPressure dial"], x_mid = [-0.214, 0.022], y_mid = [1.038, 0.025], z_mid = [0.336, 0.022], source = "AP2 (#27)" },
+  { name = "OxygenAlt dial", objects = ["OxygenAlt dial"], x_mid = [-0.234, 0.022], y_mid = [1.038, 0.025], z_mid = [0.258, 0.022], source = "AP2 (#25)" },
+  { name = "OxygenSupply dial", objects = ["OxygenSupply dial"], x_mid = [-0.178, 0.022], y_mid = [1.038, 0.025], z_mid = [0.258, 0.022], source = "AP2 (#25)" },
+  # Lower panel sub-panels & P8 pedestal compass (AP2 #10/#22/#23, AP3 #38)
+  { name = "ignition switch plate", objects = ["Ignition switch plate"], x_mid = [-0.104, 0.025], y_mid = [1.038, 0.025], z_mid = [0.246, 0.025], source = "AP2 (#10/#22/#23)" },
+  { name = "fuel tank selector", objects = ["Tank selector backing"], x_mid = [0.140, 0.025], y_mid = [1.032, 0.025], z_mid = [0.244, 0.025], source = "AP3 (#38)" },
+  { name = "armament control panel", objects = ["Armament control housing"], x_mid = [-0.292, 0.025], y_mid = [1.032, 0.025], z_mid = [0.276, 0.025], source = "AP2" },
+  { name = "P8 magnetic compass", objects = ["CompassCard"], x_mid = [0.000, 0.020], y_mid = [0.927, 0.030], z_mid = [0.130, 0.025], source = "AP2, AP3" },
+  # Main panel, blind-flying panel, Mk II reflector gunsight & flat armoured windscreen
+  { name = "main instrument panel", objects = ["Instrument panel face"], x_size = [0.712, 0.035], y_mid = [1.056, 0.030], z_max = [0.572, 0.020], z_min = [0.202, 0.025], source = "AP2, AP3, EK" },
+  { name = "blind-flying panel", objects = ["Shock-mounted blind-flying panel"], x_size = [0.312, 0.025], y_mid = [1.037, 0.025], z_max = [0.534, 0.020], z_min = [0.304, 0.025], source = "AP2 (#24)" },
+  { name = "Mk II reflector body", objects = ["Mk II reflector body"], x_mid = [0.000, 0.015], y_mid = [0.984, 0.030], z_mid = [0.608, 0.025], source = "AP2, EK" },
+  { name = "reflector glass", objects = ["ReflectorPane"], x_size = [0.120, 0.015], y_mid = [0.952, 0.030], z_mid = [0.660, 0.015], source = "AP2, EK" },
+  { name = "armoured front windscreen", objects = ["ArmourPane"], x_size = [0.384, 0.030], y_min = [0.890, 0.030], y_max = [1.210, 0.030], z_min = [0.581, 0.025], z_max = [0.813, 0.025], source = "EK" },
+  # Spade grip stick, rudder pedals, floor, bucket seat & head armour
+  { name = "Hawker spade grip", objects = ["Hawker spade grip ring"], x_mid = [0.000, 0.025], y_mid = [0.735, 0.050], z_mid = [0.240, 0.040], source = "AP2 (#26), EK" },
+  { name = "rudder pedals", objects = ["Cast rudder pedal*"], x_size = [0.348, 0.050], y_mid = [1.006, 0.060], z_mid = [-0.059, 0.045], source = "AP2 (#29)" },
+  { name = "cockpit floor beam", objects = ["Floor centre beam"], z_min = [-0.250, 0.040], source = "AP2, EK" },
+  { name = "pilot seat pan", objects = ["Seat pan"], y_mid = [0.340, 0.055], z_min = [-0.166, 0.045], source = "AP2, EK" },
+  { name = "seat and head armour", objects = ["Seat and head armour"], y_mid = [0.121, 0.045], z_max = [0.752, 0.035], source = "EK" },
+  { name = "leather head pad", objects = ["Leather head pad"], y_mid = [0.172, 0.045], z_mid = [0.668, 0.035], source = "EK" },
+  # Port & starboard Hawker tubular-mounted controls (AP2 #1, #3-#8, #35-#37; AP3 #39, #48, #52, #55)
+  { name = "port throttle quadrant", objects = ["Port throttle quadrant"], x_mid = [-0.298, 0.040], y_mid = [0.785, 0.055], z_mid = [0.195, 0.040], source = "AP2 (#3-#8)" },
+  { name = "hydraulic selector bank", objects = ["Hydraulic selector bank"], x_mid = [-0.294, 0.040], y_mid = [0.968, 0.055], z_mid = [0.145, 0.045], source = "AP2 (#35-#37)" },
+  { name = "trim gearbox", objects = ["Trim gearbox housing"], x_mid = [-0.312, 0.035], y_mid = [0.552, 0.055], z_mid = [0.136, 0.035], source = "AP2" },
+  { name = "TR 1143 radio", objects = ["TR 1143 radio assembly"], x_mid = [0.306, 0.045], y_mid = [0.555, 0.065], z_mid = [0.220, 0.055], source = "AP2 (#12 late bubbletop)" },
+  { name = "bomb selector box", objects = ["Bomb selector box"], x_mid = [0.306, 0.035], y_mid = [0.755, 0.055], z_mid = [0.258, 0.035], source = "AP3 (#48)" },
+  { name = "electrical switch box", objects = ["Electrical switch box"], x_mid = [0.298, 0.035], y_mid = [0.748, 0.055], z_mid = [0.132, 0.035], source = "AP3 (#52)" },
+  { name = "starboard priming console", objects = ["Starboard priming console"], x_mid = [0.296, 0.035], y_mid = [0.956, 0.055], z_mid = [0.162, 0.035], source = "AP3 (#39/#55)" },
+]
