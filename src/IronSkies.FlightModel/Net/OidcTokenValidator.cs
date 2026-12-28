@@ -20,14 +20,26 @@ public sealed record OidcProviderConfig(
     string? DiscoveryUrl = null,
     string? JwksUri = null,
     string? StaticJwksJson = null,
-    string? StaticJwksFilePath = null)
+    string? StaticJwksFilePath = null,
+    string? AdminRoleClaim = null,
+    IReadOnlyList<string>? AdminRoleValues = null)
 {
     public const string GoogleIssuer = "https://accounts.google.com";
     public const string GoogleDiscoveryUrl = "https://accounts.google.com/.well-known/openid-configuration";
     public const string GoogleJwksUri = "https://www.googleapis.com/oauth2/v3/certs";
 
-    public static OidcProviderConfig CreateGoogleDefault(string clientId) =>
-        new(GoogleIssuer, clientId, "Google", GoogleDiscoveryUrl, GoogleJwksUri);
+    public static OidcProviderConfig CreateGoogleDefault(
+        string clientId,
+        string? adminRoleClaim = null,
+        IReadOnlyList<string>? adminRoleValues = null) =>
+        new(
+            GoogleIssuer,
+            clientId,
+            "Google",
+            GoogleDiscoveryUrl,
+            GoogleJwksUri,
+            AdminRoleClaim: adminRoleClaim,
+            AdminRoleValues: adminRoleValues);
 
     public OidcProviderHint ToHint() => new(Issuer, ClientId, DisplayName);
 }
@@ -40,7 +52,8 @@ public sealed record OidcValidatedIdentity(
     string? Email,
     bool EmailVerified,
     string SuggestedCallsign,
-    DateTimeOffset ExpiresAtUtc);
+    DateTimeOffset ExpiresAtUtc,
+    bool HasAdminClaim = false);
 
 /// <summary>Machine-readable JWT/JWKS validation error codes.</summary>
 public enum OidcValidationError
@@ -543,9 +556,10 @@ public sealed class OidcTokenValidator : IDisposable
                 ?? TryGetString(claims, "name")
                 ?? TryGetString(claims, "preferred_username")
                 ?? string.Empty;
+            bool hasAdminClaim = MatchesAdminRoleClaim(claims, provider.AdminRoleClaim, provider.AdminRoleValues);
             return OidcValidationResult.Success(new OidcValidatedIdentity(
                 canonicalIssuer, sub!, $"{canonicalIssuer}|{sub}", email, emailVerified,
-                SanitizeCallsign(rawName, "Pilot"), expUtc));
+                SanitizeCallsign(rawName, "Pilot"), expUtc, hasAdminClaim));
         }
     }
 
@@ -708,6 +722,61 @@ public sealed class OidcTokenValidator : IDisposable
 
     private static string? TryGetString(JsonElement obj, string name) =>
         obj.TryGetProperty(name, out JsonElement el) && el.ValueKind == JsonValueKind.String ? el.GetString() : null;
+
+    internal static bool MatchesAdminRoleClaim(
+        JsonElement claims, string? claimPath, IReadOnlyList<string>? roleValues)
+    {
+        if (string.IsNullOrWhiteSpace(claimPath) || claims.ValueKind != JsonValueKind.Object)
+            return false;
+
+        string[] segments = claimPath.Trim().Split('.');
+        if (segments.Length == 0 || segments.Length > 6) return false;
+
+        JsonElement current = claims;
+        for (int i = 0; i < segments.Length; i++)
+        {
+            string seg = segments[i].Trim();
+            if (seg.Length == 0 || current.ValueKind != JsonValueKind.Object || !current.TryGetProperty(seg, out current))
+                return false;
+        }
+
+        if (current.ValueKind == JsonValueKind.True)
+        {
+            if (roleValues is null || roleValues.Count == 0) return true;
+            for (int i = 0; i < roleValues.Count; i++)
+                if (string.Equals(roleValues[i]?.Trim(), "true", StringComparison.OrdinalIgnoreCase)) return true;
+            return false;
+        }
+
+        if (roleValues is null || roleValues.Count == 0) return false;
+
+        if (current.ValueKind == JsonValueKind.String)
+            return MatchesAnyRoleValue(current.GetString(), roleValues);
+
+        if (current.ValueKind == JsonValueKind.Array)
+        {
+            foreach (JsonElement item in current.EnumerateArray())
+                if (item.ValueKind == JsonValueKind.String && MatchesAnyRoleValue(item.GetString(), roleValues))
+                    return true;
+        }
+
+        return false;
+    }
+
+    private static bool MatchesAnyRoleValue(string? candidate, IReadOnlyList<string> expected)
+    {
+        if (string.IsNullOrWhiteSpace(candidate)) return false;
+        string trimmed = candidate.Trim();
+        for (int i = 0; i < expected.Count; i++)
+        {
+            string? want = expected[i];
+            if (!string.IsNullOrWhiteSpace(want)
+                && string.Equals(trimmed, want.Trim(), StringComparison.OrdinalIgnoreCase))
+                return true;
+        }
+
+        return false;
+    }
 
     private static bool TryGetTimestampUtc(JsonElement obj, string name, out DateTimeOffset utc)
     {

@@ -276,4 +276,54 @@ public sealed class OidcNetProtocolTests
         Array.Fill(offCurveWire, (byte)0xFF, clientPubOffset + 1, 64);
         Assert.False(OidcTokenEnvelope.DecryptTokenPacket(serverKey, nonce, offCurveWire, out _));
     }
+
+    [Fact]
+    public void AdminStatePacket_AdminsExtensionRoundTripsAndPreservesLegacyCompat()
+    {
+        var baseState = new OidcAdminStatePacket(
+            CallerRole: OidcRole.Owner,
+            WhitelistEnabled: false,
+            StatusMessage: "OK",
+            Peers: Array.Empty<OidcAdminPeerEntry>(),
+            Allowlist: Array.Empty<string>(),
+            Bans: Array.Empty<OidcAdminBanEntry>());
+
+        // Empty/null Admins produces compact legacy packet without extension bytes.
+        byte[] legacyWire = OidcNetProtocol.EncodeAdminState(baseState);
+        Assert.True(OidcNetProtocol.TryDecodeAdminState(legacyWire, out OidcAdminStatePacket? decodedLegacy));
+        Assert.NotNull(decodedLegacy);
+        Assert.Empty(decodedLegacy.Admins!);
+
+        // Garbage trailing byte after legacy packet still fails closed.
+        byte[] badTail = new byte[legacyWire.Length + 1];
+        legacyWire.CopyTo(badTail, 0);
+        badTail[^1] = 0x42;
+        Assert.False(OidcNetProtocol.TryDecodeAdminState(badTail, out _));
+
+        // Non-empty Admins round-trips cleanly.
+        var withAdmins = baseState with
+        {
+            Admins = new[]
+            {
+                "https://accounts.google.com|admin-1",
+                "pending@example.com",
+                "config:static@example.com",
+            },
+        };
+        byte[] extWire = OidcNetProtocol.EncodeAdminState(withAdmins);
+        Assert.True(extWire.Length > legacyWire.Length);
+        Assert.True(OidcNetProtocol.TryDecodeAdminState(extWire, out OidcAdminStatePacket? decodedExt));
+        Assert.NotNull(decodedExt);
+        Assert.Equal(withAdmins.Admins, decodedExt.Admins);
+
+        // Spoofed admin count over limit is rejected before allocation.
+        byte[] spoofedAdmins = new byte[legacyWire.Length + 4];
+        legacyWire.CopyTo(spoofedAdmins, 0);
+        spoofedAdmins[legacyWire.Length] = 0xA7;
+        spoofedAdmins[legacyWire.Length + 1] = 0x01;
+        BinaryPrimitives.WriteUInt16LittleEndian(
+            spoofedAdmins.AsSpan(legacyWire.Length + 2, 2),
+            OidcNetProtocol.MaxAdminEntries + 1);
+        Assert.False(OidcNetProtocol.TryDecodeAdminState(spoofedAdmins, out _));
+    }
 }
