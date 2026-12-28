@@ -1211,6 +1211,15 @@
     "admin.ops.current_pos": "Τρέχουσα: {0} ({1})",
     "admin.ops.next_button": "Επόμενη επιχείρηση",
     "admin.ops.switch_button": "Αλλαγή επιχείρησης",
-    "admin.ops.none": "Δεν υπάρχει ενεργή λίστα."
+    "admin.ops.none": "Δεν υπάρχει ενεργή λίστα.",
+    "online.direct_custom": "Προσαρμοσμένη διεύθυνση (εισαγάγετε IP / host παρακάτω)",
+    "online.direct_custom_loading": "Προσαρμοσμένη διεύθυνση (φόρτωση λίστας διακομιστών...)",
+    "online.direct_custom_offline": "Προσαρμοσμένη διεύθυνση (λίστα διακομιστών μη διαθέσιμη)",
+    "admin.section_admins": "ΔΙΑΧΕΙΡΙΣΤΕΣ ΔΙΑΚΟΜΙΣΤΗ (ΙΔΙΟΚΤΗΤΗΣ)",
+    "admin.add_admin": "Προσθήκη διαχειριστή",
+    "admin.no_admins": "Δεν έχουν ρυθμιστεί επιπλέον διαχειριστές.",
+    "admin.source_config": "Ρύθμιση",
+    "admin.pending_signin": "Αναμονή σύνδεσης",
+    "admin.config_managed_hint": "Διαχείριση από ρύθμιση διακομιστή (--oidc-admin)"
   }
 }

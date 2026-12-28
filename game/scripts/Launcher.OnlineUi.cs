@@ -36,8 +36,8 @@ public sealed partial class Launcher : Control
         var panel = (PanelContainer)_onlineOverlay.GetChild(1);
         panel.OffsetLeft = -400.0f;
         panel.OffsetRight = 400.0f;
-        panel.OffsetTop = -300.0f;
-        panel.OffsetBottom = 300.0f;
+        panel.OffsetTop = -304.0f;
+        panel.OffsetBottom = 344.0f;
 
         var content = (VBoxContainer)panel.GetChild(0);
         content.AddThemeConstantOverride("separation", 5);
@@ -216,7 +216,7 @@ public sealed partial class Launcher : Control
 
         _servers = new ItemList
         {
-            CustomMinimumSize = new Vector2(0.0f, 84.0f),
+            CustomMinimumSize = new Vector2(0.0f, 74.0f),
             SizeFlagsHorizontal = SizeFlags.ExpandFill,
             SizeFlagsVertical = SizeFlags.ExpandFill,
             AllowRmbSelect = false,

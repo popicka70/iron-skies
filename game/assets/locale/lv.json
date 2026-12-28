@@ -1211,6 +1211,15 @@
     "admin.ops.current_pos": "Aktīvā: {0} ({1})",
     "admin.ops.next_button": "Nākamā operācija",
     "admin.ops.switch_button": "Pārslēgt operāciju",
-    "admin.ops.none": "Nav aktīva saraksta."
+    "admin.ops.none": "Nav aktīva saraksta.",
+    "online.direct_custom": "Pielāgota adrese (ievadiet IP / resursdatoru zemāk)",
+    "online.direct_custom_loading": "Pielāgota adrese (ielādē serveru sarakstu...)",
+    "online.direct_custom_offline": "Pielāgota adrese (serveru saraksts nav pieejams)",
+    "admin.section_admins": "SERVERA ADMINISTRATORI (ĪPAŠNIEKS)",
+    "admin.add_admin": "Pievienot adminu",
+    "admin.no_admins": "Papildu administratori nav konfigurēti.",
+    "admin.source_config": "Konfig",
+    "admin.pending_signin": "Gaida pierakstīšanos",
+    "admin.config_managed_hint": "Pārvaldīts servera konfigurācijā (--oidc-admin)"
   }
 }

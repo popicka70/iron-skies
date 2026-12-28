@@ -1211,6 +1211,15 @@
     "admin.ops.current_pos": "Current: {0} ({1})",
     "admin.ops.next_button": "Next Operation",
     "admin.ops.switch_button": "Switch Operation",
-    "admin.ops.none": "No playlist active."
+    "admin.ops.none": "No playlist active.",
+    "online.direct_custom": "Custom address (type IP / host below)",
+    "online.direct_custom_loading": "Custom address (loading managed servers...)",
+    "online.direct_custom_offline": "Custom address (server list unavailable)",
+    "admin.section_admins": "SERVER ADMINS (OWNER)",
+    "admin.add_admin": "Add Admin",
+    "admin.no_admins": "No additional admins configured.",
+    "admin.source_config": "Config",
+    "admin.pending_signin": "Pending sign-in",
+    "admin.config_managed_hint": "Managed by server config (--oidc-admin)"
   }
 }

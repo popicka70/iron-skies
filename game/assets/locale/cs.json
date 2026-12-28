@@ -1211,6 +1211,15 @@
     "admin.ops.current_pos": "Aktuální: {0} ({1})",
     "admin.ops.next_button": "Další operace",
     "admin.ops.switch_button": "Přepnout operaci",
-    "admin.ops.none": "Žádný seznam není aktivní."
+    "admin.ops.none": "Žádný seznam není aktivní.",
+    "online.direct_custom": "Vlastní adresa (zadejte IP / host níže)",
+    "online.direct_custom_loading": "Vlastní adresa (načítání seznamu serverů...)",
+    "online.direct_custom_offline": "Vlastní adresa (seznam serverů nedostupný)",
+    "admin.section_admins": "SPRÁVCI SERVERU (VLASTNÍK)",
+    "admin.add_admin": "Přidat správce",
+    "admin.no_admins": "Žádní další správci nejsou nastaveni.",
+    "admin.source_config": "Konfigurace",
+    "admin.pending_signin": "Čeká na přihlášení",
+    "admin.config_managed_hint": "Spravováno konfigurací serveru (--oidc-admin)"
   }
 }

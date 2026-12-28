@@ -1211,6 +1211,15 @@
     "admin.ops.current_pos": "Virk: {0} ({1})",
     "admin.ops.next_button": "Næsta aðgerð",
     "admin.ops.switch_button": "Skipta um aðgerð",
-    "admin.ops.none": "Enginn listi virkur."
+    "admin.ops.none": "Enginn listi virkur.",
+    "online.direct_custom": "Sérsniðið vistfang (sláðu inn IP / hýsil neðar)",
+    "online.direct_custom_loading": "Sérsniðið vistfang (hleður netþjónalista...)",
+    "online.direct_custom_offline": "Sérsniðið vistfang (netþjónalisti ófáanlegur)",
+    "admin.section_admins": "STJÓRNENDUR NETÞJÓNS (EIGANDI)",
+    "admin.add_admin": "Bæta við stjórnanda",
+    "admin.no_admins": "Engir viðbótarstjórnendur stilltir.",
+    "admin.source_config": "Stilling",
+    "admin.pending_signin": "Bíður innskráningar",
+    "admin.config_managed_hint": "Stýrt af stillingum netþjóns (--oidc-admin)"
   }
 }

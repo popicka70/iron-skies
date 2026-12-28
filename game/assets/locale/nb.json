@@ -1211,6 +1211,15 @@
     "admin.ops.current_pos": "Aktiv: {0} ({1})",
     "admin.ops.next_button": "Neste operasjon",
     "admin.ops.switch_button": "Bytt operasjon",
-    "admin.ops.none": "Ingen spilleliste aktiv."
+    "admin.ops.none": "Ingen spilleliste aktiv.",
+    "online.direct_custom": "Egendefinert adresse (skriv IP / vert nedenfor)",
+    "online.direct_custom_loading": "Egendefinert adresse (laster serverliste...)",
+    "online.direct_custom_offline": "Egendefinert adresse (serverliste utilgjengelig)",
+    "admin.section_admins": "SERVERADMINISTRATORER (EIER)",
+    "admin.add_admin": "Legg til admin",
+    "admin.no_admins": "Ingen ekstra administratorer konfigurert.",
+    "admin.source_config": "Konfig",
+    "admin.pending_signin": "Venter på innlogging",
+    "admin.config_managed_hint": "Styres av serverkonfigurasjon (--oidc-admin)"
   }
 }

@@ -1211,6 +1211,15 @@
     "admin.ops.current_pos": "Bieżąca: {0} ({1})",
     "admin.ops.next_button": "Następna operacja",
     "admin.ops.switch_button": "Zmień operację",
-    "admin.ops.none": "Brak aktywnej listy."
+    "admin.ops.none": "Brak aktywnej listy.",
+    "online.direct_custom": "Własny adres (wpisz IP / host poniżej)",
+    "online.direct_custom_loading": "Własny adres (wczytywanie listy serwerów...)",
+    "online.direct_custom_offline": "Własny adres (lista serwerów niedostępna)",
+    "admin.section_admins": "ADMINISTRATORZY SERWERA (WŁAŚCICIEL)",
+    "admin.add_admin": "Dodaj admina",
+    "admin.no_admins": "Brak dodatkowych administratorów.",
+    "admin.source_config": "Konfig",
+    "admin.pending_signin": "Oczekuje na logowanie",
+    "admin.config_managed_hint": "Zarządzane przez konfigurację serwera (--oidc-admin)"
   }
 }

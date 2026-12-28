@@ -1211,6 +1211,15 @@
     "admin.ops.current_pos": "Aktuel: {0} ({1})",
     "admin.ops.next_button": "Næste operation",
     "admin.ops.switch_button": "Skift operation",
-    "admin.ops.none": "Ingen playliste aktiv."
+    "admin.ops.none": "Ingen playliste aktiv.",
+    "online.direct_custom": "Brugerdefineret adresse (indtast IP / vært nedenfor)",
+    "online.direct_custom_loading": "Brugerdefineret adresse (indlæser serverliste...)",
+    "online.direct_custom_offline": "Brugerdefineret adresse (serverliste utilgængelig)",
+    "admin.section_admins": "SERVERADMINISTRATORER (EJER)",
+    "admin.add_admin": "Tilføj admin",
+    "admin.no_admins": "Ingen ekstra administratorer konfigureret.",
+    "admin.source_config": "Konfig",
+    "admin.pending_signin": "Afventer login",
+    "admin.config_managed_hint": "Styres via serverkonfiguration (--oidc-admin)"
   }
 }

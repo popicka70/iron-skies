@@ -1211,6 +1211,15 @@
     "admin.ops.current_pos": "Actuelle : {0} ({1})",
     "admin.ops.next_button": "Opération suivante",
     "admin.ops.switch_button": "Changer d'opération",
-    "admin.ops.none": "Aucune liste active."
+    "admin.ops.none": "Aucune liste active.",
+    "online.direct_custom": "Adresse personnalisée (saisir IP / hôte ci-dessous)",
+    "online.direct_custom_loading": "Adresse personnalisée (chargement des serveurs...)",
+    "online.direct_custom_offline": "Adresse personnalisée (liste des serveurs indisponible)",
+    "admin.section_admins": "ADMINS SERVEUR (PROPRIÉTAIRE)",
+    "admin.add_admin": "Ajouter admin",
+    "admin.no_admins": "Aucun administrateur supplémentaire configuré.",
+    "admin.source_config": "Config",
+    "admin.pending_signin": "Connexion en attente",
+    "admin.config_managed_hint": "Géré par la configuration serveur (--oidc-admin)"
   }
 }

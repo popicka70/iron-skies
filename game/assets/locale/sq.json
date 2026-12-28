@@ -1211,6 +1211,15 @@
     "admin.ops.current_pos": "Aktual: {0} ({1})",
     "admin.ops.next_button": "Operacioni tjetër",
     "admin.ops.switch_button": "Ndërro operacionin",
-    "admin.ops.none": "Asnjë listë aktive."
+    "admin.ops.none": "Asnjë listë aktive.",
+    "online.direct_custom": "Adresë e personalizuar (shkruani IP / host më poshtë)",
+    "online.direct_custom_loading": "Adresë e personalizuar (po ngarkohet lista e serverëve...)",
+    "online.direct_custom_offline": "Adresë e personalizuar (lista e serverëve e padisponueshme)",
+    "admin.section_admins": "ADMINISTRATORËT E SERVERIT (PRONAR)",
+    "admin.add_admin": "Shto admin",
+    "admin.no_admins": "Nuk ka administratorë shtesë të konfiguruar.",
+    "admin.source_config": "Konfig",
+    "admin.pending_signin": "Në pritje të hyrjes",
+    "admin.config_managed_hint": "Menaxhohet nga konfigurimi i serverit (--oidc-admin)"
   }
 }

@@ -1211,6 +1211,15 @@
     "admin.ops.current_pos": "Huidig: {0} ({1})",
     "admin.ops.next_button": "Volgende operatie",
     "admin.ops.switch_button": "Wissel operatie",
-    "admin.ops.none": "Geen afspeellijst actief."
+    "admin.ops.none": "Geen afspeellijst actief.",
+    "online.direct_custom": "Aangepast adres (typ IP / host hieronder)",
+    "online.direct_custom_loading": "Aangepast adres (serverlijst laden...)",
+    "online.direct_custom_offline": "Aangepast adres (serverlijst niet beschikbaar)",
+    "admin.section_admins": "SERVERBEHEERDERS (EIGENAAR)",
+    "admin.add_admin": "Admin toevoegen",
+    "admin.no_admins": "Geen extra beheerders geconfigureerd.",
+    "admin.source_config": "Config",
+    "admin.pending_signin": "Wacht op aanmelding",
+    "admin.config_managed_hint": "Beheerd via serverconfiguratie (--oidc-admin)"
   }
 }

@@ -1211,6 +1211,15 @@
     "admin.ops.current_pos": "Тренутна: {0} ({1})",
     "admin.ops.next_button": "Следећа операција",
     "admin.ops.switch_button": "Промени операцију",
-    "admin.ops.none": "Нема активне листе."
+    "admin.ops.none": "Нема активне листе.",
+    "online.direct_custom": "Прилагођена адреса (унесите IP / хост испод)",
+    "online.direct_custom_loading": "Прилагођена адреса (учитавање листе сервера...)",
+    "online.direct_custom_offline": "Прилагођена адреса (листа сервера недоступна)",
+    "admin.section_admins": "АДМИНИСТРАТОРИ СЕРВЕРА (ВЛАСНИК)",
+    "admin.add_admin": "Додај админа",
+    "admin.no_admins": "Нема додатних подешених администратора.",
+    "admin.source_config": "Конфиг",
+    "admin.pending_signin": "Чека пријаву",
+    "admin.config_managed_hint": "Управља се конфигурацијом сервера (--oidc-admin)"
   }
 }

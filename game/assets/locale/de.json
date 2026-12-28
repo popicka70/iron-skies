@@ -1211,6 +1211,15 @@
     "admin.ops.current_pos": "Aktiv: {0} ({1})",
     "admin.ops.next_button": "Nächste Operation",
     "admin.ops.switch_button": "Operation wechseln",
-    "admin.ops.none": "Keine Playlist aktiv."
+    "admin.ops.none": "Keine Playlist aktiv.",
+    "online.direct_custom": "Benutzerdefinierte Adresse (IP / Host unten eingeben)",
+    "online.direct_custom_loading": "Benutzerdefinierte Adresse (Serverliste wird geladen...)",
+    "online.direct_custom_offline": "Benutzerdefinierte Adresse (Serverliste nicht erreichbar)",
+    "admin.section_admins": "SERVER-ADMINS (EIGENTÜMER)",
+    "admin.add_admin": "Admin hinzufügen",
+    "admin.no_admins": "Keine weiteren Admins konfiguriert.",
+    "admin.source_config": "Konfig",
+    "admin.pending_signin": "Anmeldung ausstehend",
+    "admin.config_managed_hint": "Über Serverkonfiguration verwaltet (--oidc-admin)"
   }
 }

@@ -1211,6 +1211,15 @@
     "admin.ops.current_pos": "Aktuell: {0} ({1})",
     "admin.ops.next_button": "Nästa operation",
     "admin.ops.switch_button": "Byt operation",
-    "admin.ops.none": "Ingen spellista aktiv."
+    "admin.ops.none": "Ingen spellista aktiv.",
+    "online.direct_custom": "Anpassad adress (ange IP / värd nedan)",
+    "online.direct_custom_loading": "Anpassad adress (hämtar serverlista...)",
+    "online.direct_custom_offline": "Anpassad adress (serverlista otillgänglig)",
+    "admin.section_admins": "SERVERADMINISTRATÖRER (ÄGARE)",
+    "admin.add_admin": "Lägg till admin",
+    "admin.no_admins": "Inga ytterligare administratörer konfigurerade.",
+    "admin.source_config": "Konfig",
+    "admin.pending_signin": "Väntar på inloggning",
+    "admin.config_managed_hint": "Styrs av serverkonfiguration (--oidc-admin)"
   }
 }
