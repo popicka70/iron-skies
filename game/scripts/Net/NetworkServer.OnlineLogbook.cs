@@ -443,6 +443,8 @@ public sealed partial class NetworkServer
 
         if (packet[0] != OnlineLogbookNetProtocol.TypeLogbookAction || !_onlineLobbyPeers.TryGetValue(peerId, out OnlineLobbyPeer? lobby))
             return true;
+        if (!CheckCommandRateSecurity(peerId, IngressCommandKind.LogbookAction))
+            return true;
 
         if (!OnlineLogbookNetProtocol.TryDecodeLogbookAction(packet, out OnlineLogbookActionPacket? action)
             || action is null)
@@ -651,6 +653,7 @@ public sealed partial class NetworkServer
         string sideStr = _onlineDirector.PlayMode == OnlinePlayMode.Coop ? _onlineDirector.CoopPlayerCoalition : "all";
         GD.Print(FormattableString.Invariant(
             $"[online-ops] play_mode_switched op={_onlineDirector.Operation.Id} mode={modeStr} coopSide={sideStr} byAdmin={adminLabel}"));
+        LogServerEvent("play_mode_switched", LogField.Str("operation", _onlineDirector.Operation.Id), LogField.Str("mode", modeStr), LogField.Str("coop_side", sideStr), LogField.Str("actor", adminLabel));
 
         FlushOnlineOpsBroadcasts(forceBriefing: true);
         BroadcastOnlineLogbookSnapshots();
@@ -738,6 +741,7 @@ public sealed partial class NetworkServer
         string adminLabel = string.IsNullOrWhiteSpace(triggeredByAdmin) ? "auto" : triggeredByAdmin.Trim();
         GD.Print(FormattableString.Invariant(
             $"[online-playlist] switched op={nextOp.Id} index={_onlinePlaylist.CurrentIndex + 1}/{_onlinePlaylist.Count} date={nextOp.MissionDate.ToIsoString()} weather={nextOp.Weather.Preset} byAdmin={adminLabel}"));
+        LogServerEvent("operation_switched", LogField.Str("operation", nextOp.Id), LogField.Str("date", nextOp.MissionDate.ToIsoString()), LogField.Str("actor", adminLabel));
         GD.Print($"[online-ops] rotated op={nextOp.Id}");
         LogOnlineOpsActive(_onlineDirector);
 

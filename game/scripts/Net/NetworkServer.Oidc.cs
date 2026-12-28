@@ -392,6 +392,7 @@ public sealed partial class NetworkServer
             _pending.Remove(peerId);
             CleanupOidcPending(peerId);
             GD.Print($"[oidc] peer={peerId} rejected reason=InvalidEnvelope");
+            RecordAuthFailureSecurity(peerId, pending.RemoteIp, isTokenExpired: false, "oidc_invalid_envelope");
             SendRejectNoticeAndScheduleDisconnect(
                 peerId, OidcNetProtocol.AuthFailOidcInvalid, "Invalid OIDC authentication token.");
             return true;
@@ -401,15 +402,33 @@ public sealed partial class NetworkServer
         string idToken = payload.IdToken;
         string requestedCallsign = payload.RequestedCallsign;
         OidcTokenValidator validator = _oidcValidator!;
+        SemaphoreSlim? sem = _oidcValidateSemaphore;
         CancellationToken ct = _oidcShutdownCts?.Token ?? CancellationToken.None;
         _ = Task.Run(async () =>
         {
             OidcValidationResult result;
+            bool acquired = false;
             try
             {
+                if (sem is not null)
+                {
+                    acquired = await sem.WaitAsync(TimeSpan.FromSeconds(5), ct).ConfigureAwait(false);
+                    if (!acquired)
+                    {
+                        result = OidcValidationResult.Fail(
+                            OidcValidationError.ProviderUnavailable, "Authentication service busy.");
+                        _oidcCompletions.Enqueue(new OidcVerificationCompletion(peerId, gen, requestedCallsign, result));
+                        return;
+                    }
+                }
+
                 result = await validator.ValidateAsync(idToken, ct).ConfigureAwait(false);
             }
             catch (OperationCanceledException)
+            {
+                return;
+            }
+            catch (ObjectDisposedException)
             {
                 return;
             }
@@ -417,6 +436,13 @@ public sealed partial class NetworkServer
             {
                 result = OidcValidationResult.Fail(
                     OidcValidationError.ProviderUnavailable, $"Validation error: {ex.GetType().Name}");
+            }
+            finally
+            {
+                if (acquired)
+                {
+                    try { sem?.Release(); } catch (ObjectDisposedException) { }
+                }
             }
 
             _oidcCompletions.Enqueue(new OidcVerificationCompletion(peerId, gen, requestedCallsign, result));
@@ -447,6 +473,11 @@ public sealed partial class NetworkServer
                 ? "OIDC session expired."
                 : "OIDC authentication token rejected.";
             GD.Print($"[oidc] peer={completion.PeerId} rejected reason={completion.Result.Error}");
+            RecordAuthFailureSecurity(
+                completion.PeerId,
+                pending.RemoteIp,
+                isTokenExpired: completion.Result.Error == OidcValidationError.TokenExpired,
+                $"oidc_{completion.Result.Error}");
             SendRejectNoticeAndScheduleDisconnect(completion.PeerId, failCode, notice);
             return;
         }
@@ -587,6 +618,11 @@ public sealed partial class NetworkServer
             return true;
         }
 
+        if (!CheckCommandRateSecurity(peerId, IngressCommandKind.AdminCommand))
+        {
+            return true;
+        }
+
         if (!OidcNetProtocol.TryDecodeAdminCommand(packet, out OidcAdminCommandPacket? cmd) || cmd is null)
         {
             GD.PushWarning($"[oidc-admin] Ignoring malformed admin command from peer {peerId}");
@@ -625,6 +661,14 @@ public sealed partial class NetworkServer
 
                 case OidcAdminOp.Unban:
                     result = _oidcAccessStore.Unban(actor.CanonicalId, cmd.Target);
+                    if (actorRole >= OidcRole.Admin && ClearAutoBanFromUnbanTarget(cmd.Target, actor.Callsign))
+                    {
+                        if (!result.Ok)
+                        {
+                            result = new OidcMutationResult(true, $"Cleared auto-ban for '{cmd.Target}'.", Modified: false);
+                        }
+                    }
+
                     broadcastAdmins = result.Ok;
                     break;
 
@@ -687,6 +731,10 @@ public sealed partial class NetworkServer
         }
 
         GD.Print($"[oidc-admin] actor={actor.CanonicalId} op={cmd.Op} target={cmd.Target} ok={result.Ok} msg={result.Message}");
+        if (cmd.Op != OidcAdminOp.RequestState)
+        {
+            LogSecurityModeration("admin_command", actor.RemoteIp, actor.Callsign, cmd.Target, $"{cmd.Op} ok={result.Ok}");
+        }
 
         // Refresh actor's own role and send immediate admin state reply.
         actorRole = _oidcAccessStore.GetRole(actor.CanonicalId);
@@ -1034,7 +1082,8 @@ public sealed partial class NetworkServer
             }
 
             cachedPeers ??= BuildOidcAdminPeerEntries();
-            OidcAdminStatePacket packet = _oidcAccessStore.BuildAdminStatePacket(role, statusMessage, cachedPeers);
+            OidcAdminStatePacket packet = MergeAutoBansIntoAdminState(
+                _oidcAccessStore.BuildAdminStatePacket(role, statusMessage, cachedPeers), role);
             _multiplayer.SendBytes(
                 OidcNetProtocol.EncodeAdminState(packet), (int)pid,
                 MultiplayerPeer.TransferModeEnum.Reliable, 0);
@@ -1049,7 +1098,8 @@ public sealed partial class NetworkServer
         }
 
         IReadOnlyList<OidcAdminPeerEntry>? peers = role >= OidcRole.Admin ? BuildOidcAdminPeerEntries() : null;
-        OidcAdminStatePacket packet = _oidcAccessStore.BuildAdminStatePacket(role, statusMessage, peers);
+        OidcAdminStatePacket packet = MergeAutoBansIntoAdminState(
+            _oidcAccessStore.BuildAdminStatePacket(role, statusMessage, peers), role);
         _multiplayer.SendBytes(
             OidcNetProtocol.EncodeAdminState(packet), (int)peerId,
             MultiplayerPeer.TransferModeEnum.Reliable, 0);

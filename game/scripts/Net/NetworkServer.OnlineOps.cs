@@ -216,6 +216,8 @@ public sealed partial class NetworkServer
         OnOidcPlayerJoined(peerId);
 
         _registryReporter?.UpdateState(TotalConnectedPlayerCount, EffectiveWhitelistEnabled);
+        PromotePeerSecurityStage(peerId, IngressPeerStage.Lobby);
+        LogServerEvent("ready_room_enter", LogField.Int("peer", peerId), LogField.Str("callsign", callsign), LogField.Int("online", TotalConnectedPlayerCount));
         GD.Print($"[online-ops] peer={peerId} ready_room callsign={callsign}");
 
         // Push updated roster/briefing to other already-connected peers.
@@ -232,6 +234,8 @@ public sealed partial class NetworkServer
         if (!OnlineNetProtocol.IsOnlineOpsPacket(packet[0]))
             return false;
         if (packet[0] != OnlineNetProtocol.TypeSortieRequest || !_onlineLobbyPeers.ContainsKey(peerId))
+            return true;
+        if (!CheckCommandRateSecurity(peerId, IngressCommandKind.SortieRequest))
             return true;
         if (!OnlineNetProtocol.TryDecodeSortieRequest(packet, out OnlineSortieRequestPacket? request) || request is null)
         {
@@ -413,6 +417,7 @@ public sealed partial class NetworkServer
         _players[peerId] = player;
         _playersById[playerId] = player;
         _destructionScheduler.AddPeer(peerId);
+        PromotePeerSecurityStage(peerId, IngressPeerStage.InFlight);
         SetPeerSilenceLimit(peerId, JoinSilenceLimitMs);
 
         // Send SpawnAccepted before TypeWelcome so the client closes Ready Room before spawning.
@@ -533,6 +538,7 @@ public sealed partial class NetworkServer
         CleanupHumanFromOnlineAiTargets(removed.Id);
         OnPeerDisconnectedLivingWorld(peerId);
         SetPeerSilenceLimit(peerId, JoinSilenceLimitMs);
+        PromotePeerSecurityStage(peerId, IngressPeerStage.Lobby);
         if (_onlineLobbyPeers.TryGetValue(peerId, out OnlineLobbyPeer? lobby))
         {
             lobby.ActiveAirfieldId = string.Empty;
