@@ -449,12 +449,40 @@ def main() -> None:
     shift = Vector((0.0, 0.75 - w_ymax, 0.95 - w_zmax))
     xform = Matrix.Translation(shift) @ Matrix.Scale(scale, 4) @ rot_z
 
-    # Unparent first and bake world transform into mesh data
+    # Bake world transform into mesh data and correct barking_dogo's -0.443 m short fuselage
+    # (8.677 m -> 9.120 m exact / 29 ft 11 in) while leaving Y in [-0.85, +2.20] (wing, cockpit,
+    # canopy, windscreen, main gear wells, carb scoop, antenna mast) 100% untouched:
+    # - Aft monocoque Y in [-3.20, -0.85] stretches smoothly by -0.375 m; entire tail unit
+    #   (Y <= -3.20: Fin, Rudder, Tailplane, tail fairing) shifts rigidly by -0.375 m
+    #   (sternpost -4.245 -> -4.620 m, Rudder TE -4.810 -> -5.185 m, matching real Mk I/II/IX).
+    # - Forward Merlin cowling Y in [+2.20, +3.369] stretches smoothly by +0.068 m; Spinner &
+    #   PropellerBlades shift rigidly by +0.068 m (nose tip +3.867 -> +3.935 m -> 9.120 m exact).
+    aft_y0, aft_y1, aft_dy = -0.85, -3.20, -0.375
+    nose_y0, nose_y1, nose_dy = 2.20, 3.369, 0.068
+    rigid_nose_names = {"Circle", "Cube.041"}
+
+    def _remap_y(y: float) -> float:
+        if y <= aft_y1:
+            return y + aft_dy
+        if y < aft_y0:
+            return y + aft_dy * ((aft_y0 - y) / (aft_y0 - aft_y1))
+        if y >= nose_y1:
+            return y + nose_dy
+        if y > nose_y0:
+            return y + nose_dy * ((y - nose_y0) / (nose_y1 - nose_y0))
+        return y
+
     for o in keep:
         mw = o.matrix_world.copy()
         o.parent = None
         o.matrix_world = Matrix.Identity(4)
         o.data.transform(xform @ mw)
+        if o.name in rigid_nose_names:
+            for v in o.data.vertices:
+                v.co.y += nose_dy
+        else:
+            for v in o.data.vertices:
+                v.co.y = _remap_y(v.co.y)
         o.data.update()
         o.data.materials.clear()
         for m in list(o.modifiers):
@@ -517,6 +545,9 @@ def main() -> None:
     mast_obj = bpy.data.objects.get("Cube.015")
     wire_obj = bpy.data.objects.get("BezierCurve")
     wing_misc = [bpy.data.objects.get(n) for n in ("Cube.025", "Cylinder.007")]
+    # Aft fuselage side access hatches + dorsal spine cap belong to FuselageRear (tag 0) so
+    # camouflage and squadron markings (QV-K / P7350) paint continuously across them.
+    fuse_rear_hatches = [bpy.data.objects.get(n) for n in ("Circle.005", "Circle.006", "Circle.009")]
 
     used = (
         {
@@ -533,6 +564,7 @@ def main() -> None:
         | set(wind_glass_srcs)
         | set(wind_frame_srcs)
         | set(wing_misc)
+        | set(fuse_rear_hatches)
     )
     extra_raw = [o for o in keep if o not in used]
     extra_ext: list[bpy.types.Object] = []
@@ -582,14 +614,16 @@ def main() -> None:
     f_front = bisect_slice(fuselage, "FuselageFront", fuse_planes, lambda c: c.y >= 0.90, col_ext, keep_normals_from=fuselage)
     f_center = bisect_slice(fuselage, "FuselageCenter", fuse_planes, lambda c: -0.80 <= c.y < 0.90, col_ext, keep_normals_from=fuselage)
 
+    fin_cut_y = -3.20 + aft_dy
     fin_planes = [
         ((0.0, -0.80, 0.0), (0.0, 1.0, 0.0)),
-        ((0.0, -3.20, 0.0), (0.0, 1.0, 0.0)),
+        ((0.0, fin_cut_y, 0.0), (0.0, 1.0, 0.0)),
         ((0.0, 0.0, 0.56), (0.0, 0.0, 1.0)),
     ]
-    is_fin = lambda c: c.y < -3.20 and c.z >= 0.56
+    is_fin = lambda c: c.y < fin_cut_y and c.z >= 0.56
     fin_obj = bisect_slice(fuselage, "Fin", fin_planes, is_fin, col_ext, keep_normals_from=fuselage)
-    f_rear = bisect_slice(fuselage, "FuselageRear", fin_planes, lambda c: c.y < -0.80 and not is_fin(c), col_ext, keep_normals_from=fuselage)
+    f_rear_base = bisect_slice(fuselage, "FuselageRearBase", fin_planes, lambda c: c.y < -0.80 and not is_fin(c), col_ext, keep_normals_from=fuselage)
+    f_rear = join_objects([f_rear_base] + [o for o in fuse_rear_hatches if o], "FuselageRear", col_ext)
     bpy.data.objects.remove(fuselage, do_unlink=True)
 
     # 2. Merge uncut elliptical wing (Cube.003 + Cube.020 airfoil shells) -> exact rebuild_trailing_surface
@@ -684,37 +718,40 @@ def main() -> None:
         if o is not None and o.name in bpy.data.objects:
             bpy.data.objects.remove(o, do_unlink=True)
 
-    y_hinge = -4.1011
+    y_hinge = -4.1011 + aft_dy
     z_hinge = 0.5215
 
-    # Spanwise planform stations: (|x|, y_fwd, y_aft, half_t_le)
+    # Spanwise planform stations: (|x|, y_fwd, y_aft, half_t_le) shifted cleanly with Tailplane by aft_dy
     # - |x| in [0.085, 1.245]: straight spar hinge with rounded nose wrapping forward past y_hinge
     # - |x| in [1.245, 1.505]: diagonal aerodynamic horn balance (8 mm clearance aft of Tailplane TE)
     # - |x| in [1.505, 1.596]: smooth semi-elliptical Spitfire horn tip
     # - |x| in [0.085, 0.320]: inboard rudder-deflection V-cutout matching Tailplane root
     elev_stations = [
-        (0.085, -4.101, -4.155, 0.024),
-        (0.145, -4.101, -4.245, 0.044),
-        (0.215, -4.101, -4.395, 0.054),
-        (0.285, -4.101, -4.535, 0.057),
-        (0.340, -4.101, -4.550, 0.058),
-        (0.460, -4.101, -4.549, 0.058),
-        (0.600, -4.101, -4.542, 0.058),
-        (0.750, -4.101, -4.531, 0.057),
-        (0.900, -4.101, -4.518, 0.055),
-        (1.050, -4.101, -4.504, 0.054),
-        (1.180, -4.101, -4.487, 0.053),
-        (1.245, -4.101, -4.474, 0.052),
-        (1.300, -4.055, -4.462, 0.051),
-        (1.355, -3.998, -4.446, 0.050),
-        (1.410, -3.962, -4.425, 0.048),
-        (1.460, -3.924, -4.398, 0.043),
-        (1.505, -3.896, -4.365, 0.036),
-        (1.538, -3.908, -4.326, 0.029),
-        (1.566, -3.936, -4.274, 0.021),
-        (1.585, -3.980, -4.212, 0.014),
-        (1.594, -4.028, -4.148, 0.008),
-        (1.596, -4.065, -4.105, 0.004),
+        (ax, yf + aft_dy, ya + aft_dy, ht)
+        for ax, yf, ya, ht in (
+            (0.085, -4.101, -4.155, 0.024),
+            (0.145, -4.101, -4.245, 0.044),
+            (0.215, -4.101, -4.395, 0.054),
+            (0.285, -4.101, -4.535, 0.057),
+            (0.340, -4.101, -4.550, 0.058),
+            (0.460, -4.101, -4.549, 0.058),
+            (0.600, -4.101, -4.542, 0.058),
+            (0.750, -4.101, -4.531, 0.057),
+            (0.900, -4.101, -4.518, 0.055),
+            (1.050, -4.101, -4.504, 0.054),
+            (1.180, -4.101, -4.487, 0.053),
+            (1.245, -4.101, -4.474, 0.052),
+            (1.300, -4.055, -4.462, 0.051),
+            (1.355, -3.998, -4.446, 0.050),
+            (1.410, -3.962, -4.425, 0.048),
+            (1.460, -3.924, -4.398, 0.043),
+            (1.505, -3.896, -4.365, 0.036),
+            (1.538, -3.908, -4.326, 0.029),
+            (1.566, -3.936, -4.274, 0.021),
+            (1.585, -3.980, -4.212, 0.014),
+            (1.594, -4.028, -4.148, 0.008),
+            (1.596, -4.065, -4.105, 0.004),
+        )
     ]
 
     def _build_mk2a_elevator(sfx: str, side: float) -> bpy.types.Object:

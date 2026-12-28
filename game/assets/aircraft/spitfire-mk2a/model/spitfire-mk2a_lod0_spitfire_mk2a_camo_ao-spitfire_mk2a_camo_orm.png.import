@@ -2,14 +2,14 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b45r0trrwq85i"
+uid="uid://cj85id7v0jwit"
 path.bptc="res://.godot/imported/spitfire-mk2a_lod0_spitfire_mk2a_camo_ao-spitfire_mk2a_camo_orm.png-19764e50f5a8724436ce8f1bddf743d3.bptc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 generator_parameters={
-"md5": "8adfb0989bae789e2008c9b4da7818e3"
+"md5": "8f5a372b1e248d435bea3987872123a4"
 }
 
 [deps]

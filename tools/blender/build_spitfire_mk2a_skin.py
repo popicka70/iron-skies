@@ -268,8 +268,8 @@ def build_camo_plan_mask(u_range=(-5.8, 5.8), v_range=(-5.4, 4.5), ppm=160) -> n
         draw.polygon(px, fill=255)
 
     poly_m([
-        (-0.55, 3.85), (0.55, 3.85), (0.55, 2.72), (0.25, 2.48),
-        (-0.12, 2.42), (-0.55, 2.68),
+        (-0.55, 4.05), (0.55, 4.05), (0.55, 2.75), (0.25, 2.50),
+        (-0.12, 2.44), (-0.55, 2.70),
     ])
     poly_m([
         (0.18, 2.28), (1.35, 2.28), (2.25, 2.12), (2.78, 1.48),
@@ -294,15 +294,15 @@ def build_camo_plan_mask(u_range=(-5.8, 5.8), v_range=(-5.4, 4.5), ppm=160) -> n
         (-0.55, -1.68),
     ])
     poly_m([
-        (-0.55, -2.85), (0.55, -2.85), (0.55, -3.72), (-0.55, -3.55),
+        (-0.55, -2.95), (0.55, -2.95), (0.55, -3.95), (-0.55, -3.78),
     ])
     poly_m([
-        (0.0, -3.55), (0.85, -3.55), (1.70, -4.05), (1.70, -4.95),
-        (0.55, -4.95), (0.0, -4.45),
+        (0.0, -3.75), (0.85, -3.75), (1.70, -4.35), (1.70, -5.35),
+        (0.55, -5.35), (0.0, -4.80),
     ])
     poly_m([
-        (-0.75, -3.60), (-1.70, -3.90), (-1.70, -4.90), (-1.05, -4.90),
-        (-0.60, -4.35),
+        (-0.75, -3.80), (-1.70, -4.20), (-1.70, -5.30), (-1.05, -5.30),
+        (-0.60, -4.70),
     ])
 
     img = img.filter(ImageFilter.GaussianBlur(0.038 * ppm))
@@ -323,17 +323,17 @@ def build_camo_side_mask(side: int, u_range=(-5.4, 4.5), v_range=(-0.9, 1.8), pp
         draw.polygon(px, fill=255)
 
     if side > 0:
-        poly_m([(3.85, 0.90), (2.68, 0.90), (2.42, 0.22), (2.82, -0.35), (3.85, -0.35)])
+        poly_m([(4.05, 0.90), (2.70, 0.90), (2.44, 0.22), (2.84, -0.35), (4.05, -0.35)])
         poly_m([(1.85, 0.95), (0.15, 1.15), (-0.42, 0.95), (-0.45, -0.35), (1.55, -0.35)])
-        poly_m([(-0.45, 1.05), (-1.78, 0.95), (-2.05, 0.12), (-1.62, -0.40), (-0.52, -0.40)])
-        poly_m([(-2.82, 0.95), (-3.75, 0.95), (-3.95, 0.10), (-3.45, -0.40), (-2.68, -0.40)])
-        poly_m([(-4.10, 1.75), (-5.20, 1.75), (-5.20, 0.55), (-4.55, 0.45), (-4.20, 0.95)])
+        poly_m([(-0.45, 1.05), (-1.92, 0.95), (-2.18, 0.12), (-1.72, -0.40), (-0.52, -0.40)])
+        poly_m([(-3.00, 0.95), (-4.05, 0.95), (-4.25, 0.10), (-3.72, -0.40), (-2.85, -0.40)])
+        poly_m([(-4.42, 1.75), (-5.45, 1.75), (-5.45, 0.55), (-4.88, 0.45), (-4.52, 0.95)])
     else:
-        poly_m([(3.85, 0.90), (2.68, 0.90), (2.55, 0.15), (3.10, -0.35), (3.85, -0.35)])
+        poly_m([(4.05, 0.90), (2.70, 0.90), (2.57, 0.15), (3.12, -0.35), (4.05, -0.35)])
         poly_m([(1.15, 0.95), (-0.05, 1.15), (-0.45, 0.95), (-0.30, -0.35), (0.95, -0.35)])
-        poly_m([(-0.48, 1.05), (-1.72, 0.95), (-1.85, 0.05), (-1.35, -0.40), (-0.45, -0.40)])
-        poly_m([(-2.78, 0.95), (-3.65, 0.95), (-3.85, 0.12), (-3.32, -0.40), (-2.62, -0.40)])
-        poly_m([(-4.05, 1.75), (-5.20, 1.75), (-5.20, 0.48), (-4.48, 0.48), (-4.18, 0.98)])
+        poly_m([(-0.48, 1.05), (-1.86, 0.95), (-1.98, 0.05), (-1.45, -0.40), (-0.45, -0.40)])
+        poly_m([(-2.95, 0.95), (-3.95, 0.95), (-4.15, 0.12), (-3.58, -0.40), (-2.78, -0.40)])
+        poly_m([(-4.38, 1.75), (-5.45, 1.75), (-5.45, 0.48), (-4.82, 0.48), (-4.50, 0.98)])
 
     img = img.filter(ImageFilter.GaussianBlur(0.036 * ppm))
     return np.asarray(img, dtype=np.float32) / 255.0
@@ -432,8 +432,8 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
     # 1. CAMOUFLAGE BASE (RAF Day Fighter Pattern A: Dark Green / Ocean Grey / MSG)
     # =========================================================================
     print("[skin] Painting Battle of Britain 1940 Dark Earth / Dark Green / Sky & P7350 QV-K markings...")
-    plan_u, plan_v = (-5.8, 5.8), (-5.4, 4.5)
-    side_u, side_v = (-5.4, 4.5), (-0.9, 1.8)
+    plan_u, plan_v = (-5.8, 5.8), (-5.6, 4.5)
+    side_u, side_v = (-5.6, 4.5), (-0.9, 1.8)
     camo_plan = build_camo_plan_mask(plan_u, plan_v)
     camo_stbd = build_camo_side_mask(+1, side_u, side_v)
     camo_port = build_camo_side_mask(-1, side_u, side_v)
@@ -452,10 +452,10 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
     demarc_z = np.where(
         Y > 1.5,
         -0.16 - 0.04 * smoothstep(1.5, 3.6, Y),
-        -0.18 - 0.04 * smoothstep(-1.0, -4.3, Y),
+        -0.18 - 0.04 * smoothstep(-1.0, -4.68, Y),
     ) + 0.025 * (n_broad - 0.5)
     lower_fuse_w = np.where(
-        is_fuse_or_fin & (Y > -4.55), 1.0 - smoothstep(demarc_z - 0.035, demarc_z + 0.035, Z), 0.0
+        is_fuse_or_fin & (Y > -4.95), 1.0 - smoothstep(demarc_z - 0.035, demarc_z + 0.035, Z), 0.0
     )
     is_wing_or_tail = (tag == 1) | (tag == 5) | (tag == 8) | ((tag == 2) & (absX >= 0.14))
     lower_wing_w = np.where(is_wing_or_tail, smoothstep(0.05, -0.22, Nz), 0.0)
@@ -475,10 +475,10 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
     is_spinner = (tag == 3)
     albedo = np.where(is_spinner[:, :, None], COL_SKY, albedo)
 
-    # 18-in Sky Type S rear fuselage band (Y in [-3.62, -3.163], fuselage only)
+    # 18-in Sky Type S rear fuselage band (Y in [-3.70, -3.243], cleanly ahead of Tailplane LE -3.759)
     sky_band_w = np.where(
         (tag == 0),
-        smoothstep(-3.635, -3.615, Y) * (1.0 - smoothstep(-3.173, -3.153, Y)),
+        smoothstep(-3.715, -3.695, Y) * (1.0 - smoothstep(-3.253, -3.233, Y)),
         0.0,
     )
     albedo = albedo * (1.0 - sky_band_w[:, :, None]) + COL_SKY * sky_band_w[:, :, None]
@@ -522,9 +522,9 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
         paint_disc(sx * 3.55, 1.08, 0.203, COL_RAF_WHITE, lower_wing)
         paint_disc(sx * 3.55, 1.08, 0.152, COL_RAF_RED, lower_wing)
 
-    # Fuselage Type C1 roundels (36 in = 0.914 m Ø, ratio 3:4:8:9, centered Y=-1.78, Z=+0.16)
-    fuse_side = (tag == 0) & (np.abs(Nx) > 0.45) & (Y < -0.4) & (Y > -3.7)
-    r_fuse = np.hypot(Y - (-1.78), Z - 0.16)
+    # Fuselage Type C1 roundels (36 in = 0.914 m Ø, ratio 3:4:8:9, centered Y=-1.90, Z=+0.16)
+    fuse_side = (tag == 0) & (np.abs(Nx) > 0.45) & (Y < -0.4) & (Y > -4.1)
+    r_fuse = np.hypot(Y - (-1.90), Z - 0.16)
     for r_m, col in (
         (0.457, COL_YELLOW),
         (0.406, COL_RAF_BLUE),
@@ -536,21 +536,21 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
         albedo = albedo * (1.0 - w[:, :, None]) + col * w[:, :, None]
         marking_mask = np.maximum(marking_mask, w)
 
-    # Fin flash Type A/C on fixed vertical Fin ahead of sternpost (Y=-4.245, 24 in x 24 in = 0.61 m)
+    # Fin flash Type A/C on fixed vertical Fin ahead of sternpost (Y=-4.620, 24 in x 24 in = 0.61 m)
     fin_side = (tag == 7) & (np.abs(Nx) > 0.45)
     ff_z = smoothstep(0.675, 0.688, Z) * (1.0 - smoothstep(1.285, 1.298, Z))
-    ff_red = np.where(fin_side, ff_z * smoothstep(-3.825, -3.815, Y) * (1.0 - smoothstep(-3.625, -3.615, Y)), 0.0)
-    ff_wht = np.where(fin_side, ff_z * smoothstep(-4.025, -4.015, Y) * (1.0 - smoothstep(-3.825, -3.815, Y)), 0.0)
-    ff_blu = np.where(fin_side, ff_z * smoothstep(-4.235, -4.225, Y) * (1.0 - smoothstep(-4.025, -4.015, Y)), 0.0)
+    ff_red = np.where(fin_side, ff_z * smoothstep(-4.200, -4.190, Y) * (1.0 - smoothstep(-4.000, -3.990, Y)), 0.0)
+    ff_wht = np.where(fin_side, ff_z * smoothstep(-4.400, -4.390, Y) * (1.0 - smoothstep(-4.200, -4.190, Y)), 0.0)
+    ff_blu = np.where(fin_side, ff_z * smoothstep(-4.610, -4.600, Y) * (1.0 - smoothstep(-4.400, -4.390, Y)), 0.0)
     for msk, col in ((ff_red, COL_RAF_RED), (ff_wht, COL_RAF_WHITE), (ff_blu, COL_RAF_BLUE)):
         albedo = albedo * (1.0 - msk[:, :, None]) + col * msk[:, :, None]
         marking_mask = np.maximum(marking_mask, msk)
 
-    # Squadron codes QV-K & serial P7350 (No. 19 Squadron, Battle of Britain 1940)
-    port_codes_img = rasterize_raf_string("QVK", [-0.82, -1.16, -2.44], 0.16, 0.60, 0.30, 0.095, side_u, side_v, ppm=240, mirror_u=True)
-    stbd_codes_img = rasterize_raf_string("KQV", [-2.44, -1.16, -0.82], 0.16, 0.60, 0.30, 0.095, side_u, side_v, ppm=240, mirror_u=False)
-    port_serial_img = rasterize_raf_string("P7350", [-2.76, -2.87, -2.98, -3.08, -3.19], 0.06, 0.21, 0.095, 0.026, side_u, side_v, ppm=240, mirror_u=True)
-    stbd_serial_img = rasterize_raf_string("P7350", [-3.19, -3.08, -2.98, -2.87, -2.76], 0.06, 0.21, 0.095, 0.026, side_u, side_v, ppm=240, mirror_u=False)
+    # Squadron codes QV-K & serial P7350 (No. 19 Squadron, Battle of Britain 1940) — cleanly ahead of Sky band (-3.243)
+    port_codes_img = rasterize_raf_string("QVK", [-0.90, -1.24, -2.56], 0.16, 0.60, 0.30, 0.095, side_u, side_v, ppm=240, mirror_u=True)
+    stbd_codes_img = rasterize_raf_string("KQV", [-2.56, -1.24, -0.90], 0.16, 0.60, 0.30, 0.095, side_u, side_v, ppm=240, mirror_u=False)
+    port_serial_img = rasterize_raf_string("P7350", [-2.78, -2.87, -2.96, -3.05, -3.14], 0.06, 0.21, 0.092, 0.025, side_u, side_v, ppm=240, mirror_u=True)
+    stbd_serial_img = rasterize_raf_string("P7350", [-3.14, -3.05, -2.96, -2.87, -2.78], 0.06, 0.21, 0.092, 0.025, side_u, side_v, ppm=240, mirror_u=False)
 
     code_w = np.where(
         fuse_side & (X < 0.0),
@@ -586,12 +586,12 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
 
     # (c) Red First-Aid cross stencil on port aft fuselage
     fa_mask = (tag == 0) & (X < -0.15) & (np.abs(Nx) > 0.5)
-    fa_bg = np.where(fa_mask, 1.0 - smoothstep(0.032, 0.036, np.maximum(np.abs(Y + 2.48), np.abs(Z + 0.16))), 0.0)
+    fa_bg = np.where(fa_mask, 1.0 - smoothstep(0.032, 0.036, np.maximum(np.abs(Y + 2.60), np.abs(Z + 0.16))), 0.0)
     fa_cross = np.where(
         fa_mask,
         np.maximum(
-            (1.0 - smoothstep(0.008, 0.010, np.abs(Y + 2.48))) * (1.0 - smoothstep(0.024, 0.027, np.abs(Z + 0.16))),
-            (1.0 - smoothstep(0.008, 0.010, np.abs(Z + 0.16))) * (1.0 - smoothstep(0.024, 0.027, np.abs(Y + 2.48))),
+            (1.0 - smoothstep(0.008, 0.010, np.abs(Y + 2.60))) * (1.0 - smoothstep(0.024, 0.027, np.abs(Z + 0.16))),
+            (1.0 - smoothstep(0.008, 0.010, np.abs(Z + 0.16))) * (1.0 - smoothstep(0.024, 0.027, np.abs(Y + 2.60))),
         ),
         0.0,
     )
@@ -619,7 +619,7 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
     # Align panel IDs to ACTUAL structural frames/ribs/spars so tonal shifts happen
     # cleanly at real metal sheet boundaries (cowling panels, gun bays, wing ribs)!
     fuse_bins = np.searchsorted(
-        np.array([-4.16, -3.63, -3.05, -2.35, -1.65, -0.95, -0.25, 0.74, 1.12, 1.72, 2.38, 3.06, 3.65], dtype=np.float32),
+        np.array([-4.56, -4.18, -3.72, -3.24, -2.50, -1.75, -1.00, -0.25, 0.74, 1.12, 1.72, 2.40, 3.08, 3.42], dtype=np.float32),
         Y,
     )
     fuse_z_bins = np.searchsorted(np.array([-0.12, 0.18, 0.50], dtype=np.float32), Z)
@@ -693,14 +693,14 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
 
     # --- A. Fuselage panel lines & cowling seams (crisper, narrower than round 1!) ---
     is_fuse = (tag == 0)
-    is_cowl = is_fuse & (Y > 1.70) & (Y < 3.68)
-    is_aft_fuse = is_fuse & (Y < -0.25) & (Y > -4.30)
+    is_cowl = is_fuse & (Y > 1.70) & (Y < 3.46)
+    is_aft_fuse = is_fuse & (Y < -0.25) & (Y > -4.68)
 
     # Removable Merlin cowling panel seams (crisp 2.8 mm gap, high edge-wear likelihood)
-    for cy in (3.65, 3.06, 2.38, 1.72):
+    for cy in (3.42, 3.08, 2.40, 1.72):
         add_groove(np.abs(Y - cy), is_fuse, 0.0028, 0.68, 0.42, edge_wear=0.95)
     # Fuel-tank deck & aft fuselage structural frame seams (tight flush lap seams)
-    for fy in (1.12, 0.74, -0.25, -0.95, -1.65, -2.35, -3.05, -3.63, -4.16):
+    for fy in (1.12, 0.74, -0.25, -1.00, -1.75, -2.50, -3.24, -3.72, -4.18, -4.56):
         add_groove(np.abs(Y - fy), is_fuse, 0.0021, 0.36, 0.24, edge_wear=0.35 if fy > 0.0 else 0.15)
     # Cowling horizontal panel splits
     add_groove(np.abs(Z - 0.50), is_cowl & (absX > 0.16), 0.0026, 0.62, 0.38, edge_wear=0.90)
@@ -731,7 +731,7 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
     theta = np.arctan2(Z - 0.20, X)
     arc_s = theta * 0.42
     arc_mod = np.abs(((arc_s + 0.055) % 0.11) - 0.055)
-    for cy in (3.65, 3.06, 2.38, 1.72):
+    for cy in (3.42, 3.08, 2.40, 1.72):
         dy_fast = np.minimum(np.abs(Y - (cy - 0.022)), np.abs(Y - (cy + 0.022)))
         dzus_d = np.minimum(dzus_d, np.hypot(dy_fast, arc_mod))
     y_mod = np.abs(((Y + 0.055) % 0.11) - 0.055)
@@ -781,7 +781,7 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
     # Aft fuselage circumferential mushroom rivets (every 3.8 cm) + longeron rows
     riv_arc = np.abs(((arc_s + 0.019) % 0.038) - 0.019)
     riv_fuse_d = np.full((H, W), 1.0, dtype=np.float32)
-    for fy in (-0.25, -0.95, -1.65, -2.35, -3.05, -3.63, -4.16):
+    for fy in (-0.25, -1.00, -1.75, -2.50, -3.24, -3.72, -4.18, -4.56):
         riv_fuse_d = np.minimum(riv_fuse_d, np.hypot(np.abs(Y - (fy - 0.016)), riv_arc))
         riv_fuse_d = np.minimum(riv_fuse_d, np.hypot(np.abs(Y - (fy + 0.016)), riv_arc))
     # Subtle longitudinal stringer rivets along aft fuselage
@@ -819,11 +819,11 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
     height[:] += np.where(is_fabric, fabric_sag + rib_tape, 0.0)
     cavity[:] *= np.where(is_fabric, 1.0 - 0.08 * np.sin(math.pi * rib_phase), 1.0)
     add_groove(np.abs(Z - 0.92), tag == 7, 0.0022, 0.38, 0.22)
-    add_groove(np.abs(Y + 4.02), tag == 8, 0.0022, 0.40, 0.22)
+    add_groove(np.abs(Y + 4.40), tag == 8, 0.0022, 0.40, 0.22)
 
     # --- F. Spinner seam & fasteners (tag == 3) ---
-    add_groove(np.abs(Y - 3.74), is_spinner, 0.0025, 0.55, 0.34, edge_wear=0.65)
-    sp_fast = np.where(is_spinner, 1.0 - smoothstep(0.0045, 0.0070, np.hypot(Y - 3.765, arc_mod)), 0.0)
+    add_groove(np.abs(Y - 3.81), is_spinner, 0.0025, 0.55, 0.34, edge_wear=0.65)
+    sp_fast = np.where(is_spinner, 1.0 - smoothstep(0.0045, 0.0070, np.hypot(Y - 3.835, arc_mod)), 0.0)
     height[:] -= sp_fast * 0.35
     cavity[:] *= 1.0 - sp_fast * 0.26
     dzus_metal = np.maximum(dzus_metal, sp_fast * 0.55)
