@@ -1,0 +1,228 @@
+# Side outline of the Republic P-47D-25-RE Thunderbolt (early bubble-top, no dorsal fillet)
+# in the frame of the model (y forward, z up, metres). Checked by tools/check_side_profile.py (spec 0140).
+#
+# Sources (measured only; reference-photos/ is never committed, and no CC BY-SA drawing is used):
+#   N   USAAF AN 01-65BC-2, Republic P-47N 3-view general arrangement (revised 20 Mar 1945;
+#       public domain, Wikimedia Commons File:Republic_P-47N_Thunderbolt_3-view_line_drawing.png;
+#       1603x2225). Authoritative USAAF orthographic drawing for the shared production bubble
+#       canopy, cut-down rear fuselage spine, and 36'-1" (11.00 m) fuselage length (fin+rudder
+#       total chord 6'-5 5/8" and 6'-10" crown height match P-47D-25 identically; P-47N square
+#       wingtips and 13'-0" prop are not used).
+#       Calibrated from spinner tip (u=219.5) to rudder TE (u=1354.0) across 11.00 m
+#       (px_y = 103.16 px/m) and from thrust line (v=1928.8) to 6'-10" (2.083 m) fin crown
+#       (v=1712.5) and 12" (0.305 m) tailplane datum (v=1897.0), giving px_z = 103.85 px/m.
+#   A   USAAF AN 01-65BC-2, page 3 (revised 25 Nov 1944; public domain, committed at
+#       docs/art/reference/p47d-25/P47D_AN01-65BC-2_p3.png) for the shared P-47B/C/D horse-collar
+#       R-2800 cowling, 12'-2" (3.71 m) Curtiss Electric prop, 15'-7" (4.75 m) gear track, and
+#       non-filleted vertical fin/rudder (4'-5 15/16" fin + 23 11/16" rudder).
+#   P   USAF side-profile photograph of bubble-top P-47D 44-90021 (public domain, Wikimedia Commons
+#       File:Republic_P-47D-30-RE_side_view_061020-F-1234P-021.jpg) & AN 01-65BC-1A Fig. 2
+#       (25 Jan 1945, public domain) independently confirming the sleek low bubble crown
+#       (~+0.50 m = +1.22 m above thrust line, ~+0.41 m above forward cowl deck), raked flat
+#       windscreen (~54-55 deg from vertical), aft teardrop sweep to y~-1.52 m, and tapered belly.
+#   H   USAAF AN 01-65BC-1A & art/aircraft/p47d-25/gear_reference.toml (12.42 m span, 11.00 m
+#       length, 54 in = 1.372 m cowl width, 3.71 m prop, 864x224 mm main tyres, 340 mm tail tyre).
+#
+# Frame: origin at CoG, thrust line z = -0.720 m, spinner tip y = +4.450 m, propeller blade
+# plane y = +4.090 m, rudder trailing edge y = -6.548 m.
+
+tolerance_m = 0.03
+
+# Upper outline: horse-collar R-2800 cowl, raked windscreen, teardrop bubble canopy, cut-down spine, fin. [y, z]
+top = [
+  # Horse-collar R-2800-59 cowling & forward deck (A & P)
+  [3.70, -0.095], [3.45, -0.045], [3.10, 0.005], [2.70, 0.045],
+  [2.20, 0.072], [1.70, 0.088], [1.20, 0.095], [0.95, 0.095],
+  # Raked flat armoured windscreen (~54.5 deg) & sleek low teardrop bubble canopy (N & P)
+  [0.75, 0.175], [0.55, 0.305], [0.35, 0.430], [0.15, 0.482],
+  [-0.10, 0.502], [-0.35, 0.492], [-0.65, 0.442], [-0.95, 0.355],
+  [-1.25, 0.232], [-1.50, 0.088],
+  # Cut-down P-47D-25 rear fuselage spine tapering cleanly into fin root (N & P; no dorsal fillet)
+  [-1.80, 0.038], [-2.60, -0.028], [-3.20, -0.076], [-3.80, -0.124], [-4.40, -0.175],
+  # Vertical fin leading edge ramp & 6'-10" (2.083 m above thrust -> z = +1.363 m) crown (N & A)
+  [-5.00, 0.435], [-5.40, 1.050], [-5.65, 1.320], [-5.88, 1.363], [-6.08, 1.230],
+]
+
+# Lower outline: horse-collar chin duct, wing centre belly, tailcone. [y, z]
+# Tapered rear belly follows P & A (open tailwheel bay cutout at y in [-5.21, -4.42] omitted).
+bottom = [
+  [3.70, -1.615], [3.30, -1.685], [2.90, -1.735], [2.50, -1.760], [2.00, -1.805],
+  [1.50, -1.825], [1.00, -1.815], [0.40, -1.785], [-0.20, -1.740], [-0.80, -1.680],
+  [-1.40, -1.605], [-2.00, -1.520], [-2.60, -1.430], [-3.20, -1.325], [-3.80, -1.220],
+  [-5.60, -0.860], [-6.10, -0.740],
+]
+
+# Steep edges and structural joints.
+[[edge]]
+name = "cowling nose lip, upper"
+node = ["FuselageFront"]
+edge = "front"
+z = -0.32
+y = 3.935
+tolerance_m = 0.03
+
+[[edge]]
+name = "windscreen bow, high"
+node = ["Canopy"]
+edge = "rear"
+z = 0.40
+y = 0.350
+tolerance_m = 0.025
+
+[[edge]]
+name = "fin leading edge, low"
+node = ["ExteriorStatic"]
+edge = "front"
+z = 0.08
+y = -4.775
+aft_of = -4.2
+
+[[edge]]
+name = "fin leading edge, middle"
+node = ["ExteriorStatic"]
+edge = "front"
+z = 0.48
+y = -5.035
+aft_of = -4.2
+
+[[edge]]
+name = "fin leading edge, high"
+node = ["ExteriorStatic"]
+edge = "front"
+z = 0.88
+y = -5.295
+aft_of = -4.2
+
+[[edge]]
+name = "fin leading edge, upper"
+node = ["ExteriorStatic"]
+edge = "front"
+z = 1.13
+y = -5.465
+aft_of = -4.2
+
+[[edge]]
+name = "rudder trailing edge, low"
+node = ["RudderSurface"]
+edge = "rear"
+z = -0.12
+y = -6.545
+
+[[edge]]
+name = "rudder trailing edge, middle"
+node = ["RudderSurface"]
+edge = "rear"
+z = 0.48
+y = -6.475
+
+[[edge]]
+name = "rudder trailing edge, high"
+node = ["RudderSurface"]
+edge = "rear"
+z = 0.88
+y = -6.320
+
+[[edge]]
+name = "rudder trailing edge, upper"
+node = ["RudderSurface"]
+edge = "rear"
+z = 1.13
+y = -6.165
+
+# Sill, glazing, and tailplane levels.
+[[level]]
+name = "bubble hood crown"
+node = ["CanopyHoodGlass"]
+side = "high"
+window = [-0.25, 0.05]
+z = 0.502
+tolerance_m = 0.02
+
+[[level]]
+name = "windscreen bow top"
+node = ["Canopy"]
+side = "high"
+window = [0.30, 0.40]
+z = 0.435
+tolerance_m = 0.02
+
+[[level]]
+name = "hood glass lower edge, mid"
+node = ["CanopyHoodGlass"]
+side = "low"
+window = [-0.30, -0.10]
+z = 0.068
+tolerance_m = 0.025
+
+[[level]]
+name = "elevator hinge line"
+node = ["ElevatorSurfL", "ElevatorSurfR"]
+side = "middle"
+window = [-6.30, -6.00]
+z = -0.405
+tolerance_m = 0.025
+
+# Half widths from factory R-2800 54-in cowl (0.686 m) & AN 01-65BC-2 planform.
+[[width]]
+name = "R-2800 cowling, half width"
+node = ["FuselageFront"]
+y = 2.65
+x = 0.686
+tolerance_m = 0.02
+
+[[width]]
+name = "bubble canopy, half width at bow"
+node = ["CanopyHoodGlass"]
+y = 0.30
+x = 0.365
+tolerance_m = 0.02
+
+[[width]]
+name = "bubble canopy, half width at mid"
+node = ["CanopyHoodGlass"]
+y = -0.15
+x = 0.386
+tolerance_m = 0.02
+
+[[width]]
+name = "rear fuselage, half width at y -2.05"
+node = ["FuselageRear"]
+y = -2.05
+x = 0.628
+tolerance_m = 0.025
+
+[[width]]
+name = "rear fuselage, half width at y -3.55"
+node = ["FuselageRear"]
+y = -3.55
+x = 0.484
+tolerance_m = 0.025
+
+# Parts outside the airframe skin (wheels, 4-blade 3.71 m Curtiss Electric prop, spinner hub).
+[[part]]
+name = "main wheel"  # H: 864 x 224 mm tyre on extended oleo
+node = ["GearWheelL_tyre", "GearWheelR_tyre"]
+at_y = { middle = 1.633 }
+at_z = { middle = -2.500 }
+tolerance_m = 0.025
+
+[[part]]
+name = "tail wheel"  # H: 340 x 125 mm retractable tail tyre
+node = ["GearWheelTail_tyre"]
+at_y = { middle = -4.720 }
+at_z = { middle = -1.420 }
+tolerance_m = 0.025
+
+[[part]]
+name = "propeller hub spinner"  # H: nose tip at y = +4.450 m, thrust z = -0.720 m
+node = ["PropellerHubDome"]
+at_y = { front = 4.450 }
+at_z = { middle = -0.720 }
+tolerance_m = 0.02
+
+[[part]]
+name = "propeller disc"  # H: 3.71 m 4-blade Curtiss Electric at 45-deg X pose (z = -0.720 +- 1.342 m)
+node = ["PropellerBlades", "PropellerBladesTips"]
+at_y = { middle = 4.090 }
+at_z = { high = 0.622, low = -2.062 }
+tolerance_m = 0.025
