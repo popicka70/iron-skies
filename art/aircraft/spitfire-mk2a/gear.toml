@@ -1,7 +1,7 @@
 # Spitfire Mk IIa: one cantilever leg per side, outward and slightly aft; wheel on the outboard side; tail wheel fixed.
 # Places from photos of the same leg on MK732 (side view) and PL983 (straight from below).
-base = "72fe27578e99254eda51718637e51f4684de64e44ae38fd5bbcbe3b37015f280"
-base_size = 33912597
+base = "268f0ee0dd4d1d674c1b2131e9ee9af9f78529485751aba4939379d07dfa9c83"
+base_size = 33981127
 
 [materials]
 wheel_well = [0.45, 0.50, 0.40]
@@ -15,7 +15,7 @@ materials = ["wheel_well.001", "wheel_well_rib", "dark", "hot_steel"]
 
 [[clean]]                             # the old tail leg, part of the skin object
 object = "ExteriorStatic"
-box = [0.0, 0.055, -4.235, -3.81, -0.26, 0.0]
+box = [0.0, 0.055, -4.610, -4.185, -0.26, 0.01]
 
 [[clean]]                             # a folded lip of the old well that hangs inside the new one
 object = "ExteriorStatic"
@@ -66,11 +66,11 @@ door = [{ name = "GearDoor", on = "GearMain", thickness = 0.006, range = [-0.60,
 
 [third]                               # fixed; the leg slants aft, a short trailing fork carries the wheel
 retracts = false
-pivot = [0, -3.87, -0.02]
-wheel = [0, -4.20, -0.23]
+pivot = [0, -4.21, -0.02]
+wheel = [0, -4.54, -0.23]
 tyre = { dia = 0.245, width = 0.062, rim = 0.12, style = "disc" }
 part = [
-  { kind = "tube", a = [0, -3.86, -0.01], b = [0, -4.06, -0.215], r = [0.030, 0.026] },
-  { kind = "tube", a = [0, -4.05, -0.18], b = [0, -4.065, -0.265], r = 0.024 },
-  { kind = "fork", a = [0, -4.06, -0.225], b = [0, -4.20, -0.23], gap = 0.072, r = 0.011 },
+  { kind = "tube", a = [0, -4.20, -0.01], b = [0, -4.40, -0.215], r = [0.030, 0.026] },
+  { kind = "tube", a = [0, -4.39, -0.18], b = [0, -4.405, -0.265], r = 0.024 },
+  { kind = "fork", a = [0, -4.40, -0.225], b = [0, -4.54, -0.23], gap = 0.072, r = 0.011 },
 ]
