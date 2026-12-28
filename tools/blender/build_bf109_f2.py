@@ -89,7 +89,7 @@ from aircraft_paint import (  # noqa: E402
     bake_atlas_ao,
     textured_objects,
 )
-from bf109_hood import corner_index, hood_ring  # noqa: E402
+from bf109_hood import add_cockpit_sill_shoulder, corner_index, hood_ring  # noqa: E402
 from bf109_windscreen import (  # noqa: E402
     F_G as WINDSCREEN,
     bars as windscreen_bars,
@@ -193,13 +193,14 @@ def FUSELAGE_TOP(y: float) -> float:
 def canopy_profile(y):
     _ensure_legacy_bp()
     s = _LEGACY_BP.s(y)
-    # Authentic tight Bf 109 G-6 Erla-Haube crown height (~142-144 mm above eye Z=0.72), flush with rear spine 0.854 m.
+    # Authentic tight Bf 109 F-2 birdcage crown height (~142-144 mm above eye Z=0.72), flush with rear spine 0.854 m.
+    # Sill width matches G-5 3-view (0.590 m = +-0.295 m at bow/mid-hood, tapering gently into rear spine).
     t_c = max(0.0, min(1.0, (y - (-0.590)) / (0.435 - (-0.590))))
     top = max(0.856 * (1.0 - t_c) + 0.863 * t_c + 0.012 * t_c * (1.0 - t_c), FUSELAGE_TOP(y) + 0.02)
     f = max(0.0, min(1.0, (s - WINDSCREEN_S) / 0.35))
-    width = 0.24 + 0.12 * math.sin(0.5 * math.pi * f)
+    width = 0.215 + 0.080 * math.sin(0.5 * math.pi * f)
     rear = max(0.0, (s - (CANOPY_REAR_S - 0.30)) / 0.30)
-    width -= 0.10 * min(1.0, rear)
+    width -= 0.042 * min(1.0, rear)
     return width, top
 
 
@@ -862,14 +863,14 @@ def build_f2_birdcage_canopy(
 
     def _section(y: float) -> list[tuple[float, float, float]]:
         width, top = canopy_profile(y)
-        base = min(FUSELAGE_TOP(y), 0.485) - 0.03
+        base = max(0.452, min(FUSELAGE_TOP(y), 0.485) - 0.025)
         return hood_ring(y, width, top, base, count)
 
     # 1. Fixed Windscreen (`Canopy`): flat raked armoured pane + triangular lower quarter-lights
     fore_ring = _section(fore_y)
     c_bl, c_br, c_tr, c_tl = wf_corners = WINDSCREEN.corners()
     # The F kept a glazed triangle between the quarter-light rail and the sill; the G closed it with sheet metal
-    sill_front = (0.348, 0.645, 0.485)
+    sill_front = (0.282, 0.645, 0.484)
     wind_verts, wind_faces = windscreen_glass(WINDSCREEN, fore_ring, sill_front)
 
     canopy_obj = mesh_object("Canopy", wind_verts, wind_faces, exterior, mats["glass"], smooth=False)
@@ -892,7 +893,7 @@ def build_f2_birdcage_canopy(
         wf_parts.append(cylinder_between(f"WindQuarterFoot_{side:+.0f}", foot, sill_fwd, 0.015, exterior, mats["airframe"], vertices=10))
         wf_parts.append(cylinder_between(f"WindQuarterSill_{side:+.0f}", sill_fwd, sill, 0.016, exterior, mats["airframe"], vertices=10))
         rear_sill = _section(rear_y)[0 if side > 0 else -1]
-        wf_parts.append(cylinder_between(f"HoodSillSkirt_{side:+.0f}", (sill[0], sill[1], 0.438), (rear_sill[0], rear_sill[1], 0.455), 0.016, exterior, mats["airframe"], vertices=10))
+        wf_parts.append(cylinder_between(f"HoodSillSkirt_{side:+.0f}", (sill[0], sill[1], 0.448), (rear_sill[0], rear_sill[1], 0.456), 0.015, exterior, mats["airframe"], vertices=10))
 
     # Rear fixed deck behind birdcage hood (Y in [-0.675, -0.590]) closing flush onto FuselageRear spine
     rear_ring = _section(rear_y)
@@ -975,8 +976,8 @@ def build_exterior_cockpit_legacy(mats: dict[str, bpy.types.Material], exterior:
         box("ExtCockpitRear", (0.0, -0.58, 0.22), (0.58, 0.05, 0.52), exterior, mats["interior"]),
         box("ExtCockpitFront", (0.0, 0.60, 0.19), (0.58, 0.05, 0.44), exterior, mats["interior"]),
         box("ExtCoamingFront", (0.0, 0.58, 0.58), (0.38, 0.14, 0.06), exterior, mats["cockpit_dark"], rotation=(math.radians(-10.0), 0.0, 0.0)),
-        box("ExtCoamingL", (-0.290, 0.0, 0.42), (0.045, 1.20, 0.04), exterior, mats["leather"]),
-        box("ExtCoamingR", (0.290, 0.0, 0.42), (0.045, 1.20, 0.04), exterior, mats["leather"]),
+        box("ExtCoamingL", (-0.270, 0.0, 0.425), (0.032, 1.18, 0.036), exterior, mats["leather"]),
+        box("ExtCoamingR", (0.270, 0.0, 0.425), (0.032, 1.18, 0.036), exterior, mats["leather"]),
         box("ExtPanel", (0.0, 0.55, 0.41), (0.44, 0.04, 0.36), exterior, mats["cockpit_dark"], rotation=(math.radians(-8.0), 0.0, 0.0)),
         box("ExtSeatPan", (0.0, -0.24, 0.09), (0.38, 0.34, 0.07), exterior, mats["interior"]),
         box("ExtSeatBack", (0.0, -0.40, 0.28), (0.38, 0.05, 0.36), exterior, mats["interior"], rotation=(math.radians(11.0), 0.0, 0.0)),
@@ -1392,6 +1393,12 @@ def main() -> None:
         fuse_raw, mats, exterior, carve_k4_tail_bay=False, strip_donor_tub=False, strip_inner_firewall=True,
     )
     fuse_front, fuse_center, fuse_rear = slice_fuselage(fuse_intact, FUSELAGE_CUT_FRONT_Y, FUSELAGE_CUT_REAR_Y, exterior, mats["airframe"])
+    fuse_center = add_cockpit_sill_shoulder(
+        fuse_center,
+        lambda y: (canopy_profile(min(y, WINDSCREEN.bow_y))[0], max(0.452, min(FUSELAGE_TOP(y), 0.485) - 0.025)),
+        exterior,
+        mats["airframe"],
+    )
     for f_part in (fuse_front, fuse_center, fuse_rear):
         stamp_skin_tag(f_part, 0)
 

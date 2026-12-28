@@ -90,7 +90,7 @@ CARGO_DOOR_S = (11.30, 12.80)
 
 # Level-frame heights (metres, model Z).
 WING_ROOT_Z = -0.55
-NACELLE_Z = -0.90
+NACELLE_Z = -1.04
 TAIL_Z = 0.85
 
 # Fuselage envelope curves refined directly against profiles.json & NASA EG-0016-01;
@@ -141,9 +141,10 @@ FUSELAGE_BOTTOM = BP.bottom_curve(
 )
 
 # Smooth rounded Douglas DC-3/C-47 oval nose transitioning cleanly into the
-# 1.245 m half-width cabin (eliminating the pinched spear tip on the old model).
+# 1.245 m half-width cabin (shielded across s=0..12.60 from the forward-shifted
+# nacelles and wing root so the fuselage/cockpit envelope stays exact).
 FUSELAGE_HALF_WIDTH = BP.half_width_curve(
-    windows=[(_y(0.0), _y(2.60)), (_y(5.50), _y(12.60)), (_y(16.30), _y(19.50))],
+    windows=[(_y(0.0), _y(12.60)), (_y(16.30), _y(19.50))],
     anchors=[
         (_y(0.00), 0.015),
         (_y(0.04), 0.105),
@@ -175,7 +176,7 @@ FUSELAGE_HALF_WIDTH = BP.half_width_curve(
 
 FUSELAGE_SEGMENTS = 44
 
-# Wing planform from NASA EG-0016-01
+# Wing planform from NASA EG-0016-01 (nose-aligned top view: center LE s=4.87, TE s=9.15)
 WING_BREAK_X = 3.80
 WING_DIHEDRAL = math.radians(5.5)
 WING_ROOT_THICKNESS = 0.15
@@ -184,7 +185,7 @@ WING_CAMBER = 0.02
 WING_ROOT_X = 3.80
 _WING_STATIONS = [
     (round(x, 3), le, te)
-    for x, le, te in BP.planform(y_min=_y(11.60), y_max=_y(5.00), x_min=WING_ROOT_X)
+    for x, le, te in BP.planform(y_min=_y(10.50), y_max=_y(4.50), x_min=WING_ROOT_X)
 ]
 WING = Planform(_WING_STATIONS, WING_ROOT_X, SPAN_HALF)
 
@@ -203,23 +204,23 @@ TAIL_SPAN_HALF = TAIL.tip_x
 TAIL_THICKNESS = 0.10
 
 # Pratt & Whitney R-1830-92 Twin Wasp nacelles & Hamilton Standard Hydromatic props
+# Measured directly on NASA EG-0016-01 side & plan (prop plane s=2.86, cowl lip s=3.00).
 NACELLE_X = 2.82
-NACELLE_FRONT_S = 4.08
-NACELLE_REAR_S = 6.75
-NACELLE_RADIUS = 0.72
-PROP_S = 3.95
+NACELLE_FRONT_S = 3.00
+NACELLE_REAR_S = 6.85
+NACELLE_RADIUS = 0.74
+PROP_S = 2.86
 PROP_RADIUS = 3.505 / 2.0  # 1.7525 m (11 ft 6 in Hamilton Standard Hydromatic)
 
-# Undercarriage (exact aircraft.json contacts: main +/-2.82, Y=+2.00, Z=-2.90;
-# tailwheel X=0, Y=-9.45, Z=-0.96)
-MAIN_WHEEL_RADIUS = 0.52
-MAIN_WHEEL_S = 5.00
-TAIL_WHEEL_S = 16.45
-TAIL_WHEEL_RADIUS = 0.30
-MAIN_CONTACT_Z = -2.90
-TAIL_CONTACT_Z = -0.96
-MAIN_AXLE_Z = MAIN_CONTACT_Z + MAIN_WHEEL_RADIUS  # -2.380 m
-TAIL_AXLE_Z = TAIL_CONTACT_Z + TAIL_WHEEL_RADIUS  # -0.660 m
+# Undercarriage (NASA EG-0016-01 wheelbase 11.16 m on aircraft.json 10.3 deg ground line)
+MAIN_WHEEL_RADIUS = 0.57
+MAIN_WHEEL_S = 5.89
+TAIL_WHEEL_S = 17.05
+TAIL_WHEEL_RADIUS = 0.28
+MAIN_CONTACT_Z = -3.182
+TAIL_CONTACT_Z = -1.144
+MAIN_AXLE_Z = MAIN_CONTACT_Z + MAIN_WHEEL_RADIUS  # -2.612 m
+TAIL_AXLE_Z = TAIL_CONTACT_Z + TAIL_WHEEL_RADIUS  # -0.864 m
 
 
 # ---------------------------------------------------------------------------
@@ -1045,10 +1046,10 @@ def build_surfaces(exterior, mats):
 
 
 def build_fin(exterior, mats):
-    """Large rounded Douglas C-47 vertical fin & cleanly separated rudder."""
+    """Large rounded Douglas C-47 vertical fin & cleanly separated rudder sharing one smooth C1 arch."""
     mat = mats["airframe"]
-    hinge_y = _y(RUDDER_HINGE_S)
-    root_z = 0.18
+    hinge_y = _y(RUDDER_HINGE_S)  # -11.500 m
+    root_z = 0.25
     outline = BP.fin_outline(y_min=_y(19.8), y_max=_y(FIN_LE_S - 0.1),
                              z_min=root_z, radius=2)
     if not outline:
@@ -1066,23 +1067,45 @@ def build_fin(exterior, mats):
                 outline[i][2] + (outline[i + 1][2] - outline[i][2]) * f)
 
     top_z = zs[-1]
-    fin_stations = []
-    for i in range(16):
-        z = root_z + (top_z - root_z) * math.sin(0.5 * math.pi * i / 15.0)
-        le_y, te_y = at(z)
-        if i == 0:
-            le_y, te_y = _y(FIN_LE_S), _y(18.70)
-        fin_stations.append((z, le_y, te_y))
-    fin_stations.append((top_z, hinge_y + 0.04, hinge_y - 0.04))
+    # Find exact height where the NASA crown outline crosses the rudder hinge (hinge_y = -11.500).
+    # Above z_hinge_top, the arch lies purely forward of the hinge on the fixed Fin; at and below
+    # z_hinge_top, Fin ends at hinge_y + 0.003 and RudderSurface begins at hinge_y - 0.003 (6 mm
+    # hinge gap, zero daylight slot, zero tip step).
+    z_hinge_top = top_z - 0.095
+    for idx in range(len(outline) - 1, 0, -1):
+        z1, _, te1 = outline[idx]
+        z0, _, te0 = outline[idx - 1]
+        if te0 <= hinge_y <= te1 or te1 <= hinge_y <= te0:
+            frac = (hinge_y - te0) / max(abs(te1 - te0), 1e-6) * (1.0 if te1 >= te0 else -1.0)
+            z_hinge_top = z0 + (z1 - z0) * max(0.0, min(1.0, frac))
+            break
 
+    f_te_hinge = hinge_y + 0.003
+    r_le_hinge = hinge_y - 0.003
+
+    # Dense stations across lower fin, smooth crown arch across z_hinge_top, and rounded peak
+    fin_zs = sorted(set(
+        [root_z + (z_hinge_top - root_z) * math.sin(0.5 * math.pi * i / 14.0) for i in range(15)]
+        + [z_hinge_top + (top_z - z_hinge_top) * k / 6.0 for k in range(1, 7)]
+    ))
     fin_rings = []
-    for z, le_y, te_y in fin_stations:
-        le_y = max(le_y, hinge_y + 0.06)
-        te_y = min(te_y, hinge_y - 0.04)
-        full_chord = le_y - te_y
-        f_te = hinge_y + 0.008
-        f_chord = max(0.05, le_y - f_te)
-        thickness = 0.115
+    for z in fin_zs:
+        le_y, te_y = at(z)
+        if z < 1.56:
+            # Blend smoothly into fuselage dorsal fillet below outline start
+            t_lo = max(0.0, (1.56 - z) / (1.56 - root_z))
+            le_y = le_y + (_y(FIN_LE_S) - le_y) * t_lo
+            te_y = min(te_y, _y(19.18))
+        # Above z_hinge_top the crown curves forward ahead of the hinge; at/below it ends at f_te_hinge
+        f_te = max(f_te_hinge, te_y) if z > z_hinge_top + 1e-4 else f_te_hinge
+        if z >= top_z - 1e-4:
+            mid_y = 0.5 * (le_y + f_te)
+            le_y, f_te = mid_y + 0.08, mid_y - 0.08
+        f_chord = max(0.06, le_y - f_te)
+        full_chord = max(f_chord, le_y - min(te_y, f_te))
+        # Taper thickness smoothly over the rounded fin crown (z > z_hinge_top - 0.12)
+        crown_f = max(0.0, min(1.0, (top_z - z) / 0.14))
+        thickness = 0.115 * (0.28 + 0.72 * math.sqrt(crown_f))
         xs = [0.5 * (1.0 - math.cos(math.pi * i / 12.0)) for i in range(13)]
         ring = []
         for xc in xs:
@@ -1101,18 +1124,31 @@ def build_fin(exterior, mats):
                    split_angle_deg=34.0)
     set_part_tag(fin_obj, 4)
 
-    # Cleanly separated Rudder (physical 8 mm gap -> zero Z-fighting!)
-    hinge_z = 0.5 * (root_z + top_z)
+    # Cleanly separated Rudder (6 mm physical hinge gap -> zero daylight slot, zero Z-fighting!)
+    # Shares the exact smooth convex NASA arch up to z_hinge_top so Fin & Rudder meet seamlessly.
+    hinge_z = 0.5 * (root_z + z_hinge_top)
     rudder_node = empty("Rudder", (0.0, hinge_y, hinge_z), exterior)
+    rud_zs = sorted(set(
+        [root_z + (z_hinge_top - root_z) * math.sin(0.5 * math.pi * i / 14.0) for i in range(14)]
+        + [z_hinge_top - 0.14, z_hinge_top - 0.09, z_hinge_top - 0.05, z_hinge_top - 0.025,
+           z_hinge_top - 0.010, z_hinge_top - 0.002]
+    ))
     rudder_rings = []
-    for z, le_y, te_y in fin_stations[:-1]:
-        le_y = max(le_y, hinge_y + 0.06)
-        te_y = min(te_y, hinge_y - 0.06)
-        full_chord = le_y - te_y
-        r_le = hinge_y - 0.006
-        r_chord = max(0.04, r_le - te_y)
-        hf = min(0.85, (le_y - r_le) / max(full_chord, 0.1))
-        hw_max = naca_offset(0.0, 0.4, 0.115, hf)[1] * full_chord
+    for z in rud_zs:
+        le_y, te_y = at(z)
+        if z < 1.56:
+            # Follow true NASA aft-leaning lower rudder TE down to tailplane/tailcone
+            t_lo = max(0.0, (1.56 - z) / (1.56 - root_z))
+            te_y = min(te_y, _y(19.14 + 0.14 * t_lo))
+        r_le = r_le_hinge
+        r_te = min(te_y, r_le - 0.015)
+        r_chord = max(0.015, r_le - r_te)
+        full_chord = max(0.25, le_y - r_te)
+        hf = min(0.85, max(0.10, (le_y - r_le) / full_chord))
+        crown_f = max(0.0, min(1.0, (top_z - z) / 0.14))
+        t_r = 0.115 * (0.28 + 0.72 * math.sqrt(crown_f))
+        hw_max = min(r_chord * 0.45, naca_offset(0.0, 0.4, t_r, hf)[1] * full_chord)
+        hw_max = max(0.006, hw_max)
         rudder_rings.append([
             (hw_max * math.sin(t), r_le - r_chord * (1.0 - math.cos(t)) * 0.5, z)
             for t in (math.tau * k / 18 for k in range(18))
@@ -1133,9 +1169,13 @@ def build_fin(exterior, mats):
 
 
 def nacelle_centre_z(st: float) -> float:
-    f = min(1.0, max(0.0, (st - NACELLE_FRONT_S) / (NACELLE_REAR_S - NACELLE_FRONT_S)))
+    # Stay level through the engine cowl and main wheel bay (s=3.00..5.25), then rise
+    # gently into the aft under-wing teardrop fairing (s=5.25..6.85) matching NASA EG-0016-01.
+    if st <= NACELLE_FRONT_S + 2.25:
+        return NACELLE_Z
+    f = min(1.0, max(0.0, (st - (NACELLE_FRONT_S + 2.25)) / (NACELLE_REAR_S - (NACELLE_FRONT_S + 2.25))))
     f = f * f * (3.0 - 2.0 * f)
-    return NACELLE_Z + 0.34 * f
+    return NACELLE_Z + 0.36 * f
 
 
 def build_engines(exterior, mats):
@@ -1153,18 +1193,24 @@ def build_engines(exterior, mats):
     for sign, suffix in ((-1.0, "L"), (1.0, "R")):
         x = sign * NACELLE_X
         front = NACELLE_FRONT_S
-        r_cowl = NACELLE_RADIUS  # 0.72 m
+        r_cowl = NACELLE_RADIUS  # 0.74 m
 
         # 1. Circular NACA Radial Cowling & Aft Wing Nacelle Fairing
+        # Dense stations across engine cowl (s=3.00..4.25), semi-retracted wheel bay
+        # (s=4.25..5.65), and aft under-wing fairing (s=5.65..6.85).
         nac_profile = [
             (front + 0.02, r_cowl * 0.90),
             (front + 0.14, r_cowl * 0.98),
             (front + 0.36, r_cowl),
             (front + 0.95, r_cowl),
-            (front + 1.24, r_cowl - 0.02),
-            (front + 1.65, r_cowl - 0.04),
-            (front + 2.05, r_cowl - 0.12),
-            (front + 2.38, r_cowl - 0.28),
+            (front + 1.24, r_cowl - 0.012),
+            (front + 1.55, r_cowl - 0.015),
+            (front + 1.90, r_cowl - 0.020),
+            (front + 2.25, r_cowl - 0.030),
+            (front + 2.55, r_cowl - 0.065),
+            (front + 2.85, r_cowl - 0.135),
+            (front + 3.15, r_cowl - 0.240),
+            (front + 3.45, r_cowl - 0.380),
             (NACELLE_REAR_S, 0.12),
         ]
         nac_rings = [
@@ -1251,26 +1297,26 @@ def build_engines(exterior, mats):
             (0.012, 0.040, 0.072), exterior, mats["metal_hub"])
 
         # Ventral oil-cooler radiator duct & adjustable exit door (iconic under-nacelle scoop!)
-        # Also fills the true NASA side silhouette under the nacelle ahead of the wheel well!
+        # Sits cleanly ahead of the semi-retracted main wheel bay (s=3.20..4.48 -> Y=+3.80..+2.52).
         oil_rings = [
             ellipse_y(x, _y(front + d), nacelle_centre_z(front + d) - r_cowl * 0.94 - dz, rx, rz, 16)
             for d, rx, rz, dz in (
-                (0.24, 0.16, 0.085, 0.04),
-                (0.45, 0.21, 0.125, 0.10),
-                (0.95, 0.22, 0.135, 0.12),
-                (1.45, 0.19, 0.115, 0.10),
-                (1.85, 0.12, 0.065, 0.04),
+                (0.20, 0.16, 0.085, 0.04),
+                (0.40, 0.21, 0.125, 0.10),
+                (0.82, 0.22, 0.135, 0.12),
+                (1.18, 0.18, 0.110, 0.09),
+                (1.48, 0.11, 0.060, 0.03),
             )
         ]
         oil_duct = loft(f"OilCoolerDuct{suffix}", oil_rings, exterior, mats["airframe"],
                         cap_start=True, cap_end=True, split_angle_deg=44.0)
         set_part_tag(oil_duct, 2)
-        box(f"OilCoolerMouth{suffix}", (x, _y(front + 0.235), NACELLE_Z - r_cowl * 0.94 - 0.04),
+        box(f"OilCoolerMouth{suffix}", (x, _y(front + 0.195), NACELLE_Z - r_cowl * 0.94 - 0.04),
             (0.24, 0.038, 0.12), exterior, mats["exhaust_bore"])
-        box(f"OilCoolerCore{suffix}", (x, _y(front + 0.25), NACELLE_Z - r_cowl * 0.94 - 0.04),
+        box(f"OilCoolerCore{suffix}", (x, _y(front + 0.21), NACELLE_Z - r_cowl * 0.94 - 0.04),
             (0.21, 0.022, 0.095), exterior, mats["metal_strut"])
         # Oil cooler hinged exit flap at rear of duct
-        box(f"OilCoolerExit{suffix}", (x, _y(front + 1.56), nacelle_centre_z(front + 1.56) - r_cowl * 0.94 - 0.13),
+        box(f"OilCoolerExit{suffix}", (x, _y(front + 1.28), nacelle_centre_z(front + 1.28) - r_cowl * 0.94 - 0.12),
             (0.22, 0.16, 0.018), exterior, mats["metal_strut"])
 
         # Heavy heat-tinted stainless Twin Wasp exhaust collector outlet stack (outboard lower flank)

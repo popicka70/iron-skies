@@ -101,7 +101,7 @@ from hinged_surface import (  # noqa: E402
     rebuild_trailing_surface,
     section_leading_edges,
 )
-from bf109_hood import BOW_RADIUS, arc_fractions, hood_ring  # noqa: E402
+from bf109_hood import BOW_RADIUS, add_cockpit_sill_shoulder, arc_fractions, hood_ring  # noqa: E402
 from bf109_windscreen import (  # noqa: E402
     K as WINDSCREEN,
     bars as windscreen_bars,
@@ -237,12 +237,13 @@ def canopy_profile(y):
     _ensure_legacy_bp()
     s = _LEGACY_BP.s(y)
     # Authentic tight Bf 109 K-4 Erla-Haube crown height (~130 mm above eye Z=0.72), flush with rear spine 0.854 m.
+    # Sill width matches G-5/K-4 3-views (0.590 m = +-0.295 m at bow/mid-hood, tapering to 0.520 m at rear bow).
     t_c = max(0.0, min(1.0, (y - (-0.470)) / (WINDSCREEN.bow_y - (-0.470))))
     top = max(0.854 * (1.0 - t_c) + 0.834 * t_c + 0.028 * t_c * (1.0 - t_c), FUSELAGE_TOP(y) + 0.02)
     f = max(0.0, min(1.0, (s - WINDSCREEN_S) / 0.35))
-    width = 0.24 + 0.12 * math.sin(0.5 * math.pi * f)
-    rear = max(0.0, (s - (CANOPY_REAR_S - 0.30)) / 0.30)
-    width -= 0.10 * min(1.0, rear)
+    width = 0.215 + 0.080 * math.sin(0.5 * math.pi * f)
+    rear = max(0.0, (s - (CANOPY_REAR_S - 0.25)) / 0.25)
+    width -= 0.035 * min(1.0, rear)
     return width, top
 
 
@@ -1161,11 +1162,11 @@ def build_erla_canopy(
     # Windscreen frame bars & rear canopy fairing deck (parented to Canopy so hidden in cockpit view)
     wf_parts = windscreen_bars(WINDSCREEN, fore_ring, exterior, mats["airframe"], 0.014, 0.013, 0.012)
     bvh_cowl = make_bvh([fuse_front, bpy.data.objects["FuselageCenter"]])
-    skirts = metal_skirts(WINDSCREEN, fore_ring, bvh_cowl, exterior, mats["airframe"], edge_x=(0.326, 0.337))
+    skirts = metal_skirts(WINDSCREEN, fore_ring, bvh_cowl, exterior, mats["airframe"], edge_x=(0.314, 0.314))
     for side in (-1, 1):
-        skirt = [(ring[0 if side > 0 else -1][0], yy, 0.440 + 0.015 * k / 8.0)
+        skirt = [(ring[0 if side > 0 else -1][0], yy, 0.450 + 0.008 * k / 8.0)
                  for k, (yy, ring) in enumerate(zip(ys_hood, map(_section, ys_hood)))]
-        wf_parts.append(clean_tube(f"HoodSillSkirt_{side:+.0f}", skirt, 0.016, exterior, mats["airframe"], resolution=1))
+        wf_parts.append(clean_tube(f"HoodSillSkirt_{side:+.0f}", skirt, 0.015, exterior, mats["airframe"], resolution=1))
 
     # Metal rear fairing: hood rear bow to the edge of the fuselage opening, lapped 12 mm under the skin
     rear_ring = _section(rear_y)
@@ -1229,8 +1230,8 @@ def build_exterior_cockpit_legacy(mats: dict[str, bpy.types.Material], exterior:
         box("ExtCockpitRear", (0.0, -0.58, 0.22), (0.58, 0.05, 0.52), exterior, mats["interior"]),
         box("ExtCockpitFront", (0.0, 0.60, 0.19), (0.58, 0.05, 0.44), exterior, mats["interior"]),
         box("ExtCoamingFront", (0.0, 0.58, 0.58), (0.38, 0.14, 0.06), exterior, mats["cockpit_dark"], rotation=(math.radians(-10.0), 0.0, 0.0)),
-        box("ExtCoamingL", (-0.290, 0.08, 0.42), (0.045, 1.04, 0.04), exterior, mats["leather"]),
-        box("ExtCoamingR", (0.290, 0.08, 0.42), (0.045, 1.04, 0.04), exterior, mats["leather"]),
+        box("ExtCoamingL", (-0.270, 0.08, 0.425), (0.032, 1.04, 0.036), exterior, mats["leather"]),
+        box("ExtCoamingR", (0.270, 0.08, 0.425), (0.032, 1.04, 0.036), exterior, mats["leather"]),
         box("ExtPanel", (0.0, 0.55, 0.41), (0.44, 0.04, 0.36), exterior, mats["cockpit_dark"], rotation=(math.radians(-8.0), 0.0, 0.0)),
         box("ExtSeatPan", (0.0, -0.24, 0.09), (0.38, 0.34, 0.07), exterior, mats["interior"]),
         box("ExtSeatBack", (0.0, -0.40, 0.28), (0.38, 0.05, 0.36), exterior, mats["interior"], rotation=(math.radians(11.0), 0.0, 0.0)),
@@ -1718,6 +1719,12 @@ def main() -> None:
         fuse_raw, mats, exterior, carve_k4_tail_bay=True, strip_donor_tub=True, strip_inner_firewall=True,
     )
     fuse_front, fuse_center, fuse_rear = slice_fuselage(fuse_intact, FUSELAGE_CUT_FRONT_Y, FUSELAGE_CUT_REAR_Y, exterior, mats["airframe"])
+    fuse_center = add_cockpit_sill_shoulder(
+        fuse_center,
+        lambda y: (canopy_profile(min(y, WINDSCREEN.bow_y))[0], min(FUSELAGE_TOP(y), 0.485) - 0.03),
+        exterior,
+        mats["airframe"],
+    )
     for f_part in (fuse_front, fuse_center, fuse_rear):
         stamp_skin_tag(f_part, 0)
 
