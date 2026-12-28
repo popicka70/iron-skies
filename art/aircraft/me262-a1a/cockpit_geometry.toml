@@ -45,3 +45,67 @@ gate = true
 bars = ["Inner *", "Armour rebate*"]
 not_a_support = ["*seal*"]
 exclude = ["Inner cheek liner*"]
+
+# Measured cockpit stations of the real Messerschmitt Me 262 A-1a in the frame of the model
+# (x right, y forward, z up, metres; spec 0139).
+# Sources (measured only; reference-photos/ is never committed):
+#   NM    National Museum of the USAF public-domain photographs of Me 262 A-1a W.Nr. 501232
+#         (nm_me262_cockpit_2007.jpg full cockpit & nm_me262_cockpit_3078.jpg blind-flying close-up;
+#         calibrated at 1036 px/m on standard DIN 80 mm / 100 mm / 60 mm Luftwaffe instrument bezels,
+#         with fuselage centreline X = 0 anchored on the KG 13B control column / Variometer axis).
+#   F8    USAAF Air Materiel Command "Me-262 A-1 Pilot's Handbook" (Report F-SU-1111-ND, 1946,
+#         public domain), Fig. 8 side profile (145.36 px/m, windscreen foot y=+0.430, bow y=-0.064,
+#         hood split y=-0.980, hood crown z=+0.855, cockpit sills z=+0.36..+0.42).
+[layout]
+item = [
+  { name = "pilot's eye", eye = true, y_mid = [-0.440, 0.050], z_mid = [0.720, 0.030], source = "F8, NM" },
+  # Left / centre shock-mounted Blind-Flying 6-pack (Geraetetraeger Fl 22000) + Staurohr
+  { name = "Airspeed dial", objects = ["Airspeed dial"], x_mid = [-0.205, 0.018], y_mid = [0.135, 0.025], z_mid = [0.490, 0.018], source = "NM (DIN 80 mm)" },
+  { name = "Horizon dial", objects = ["Horizon dial"], x_mid = [-0.106, 0.018], y_mid = [0.136, 0.025], z_mid = [0.490, 0.018], source = "NM (DIN 100 mm)" },
+  { name = "Climb dial", objects = ["Climb dial"], x_mid = [-0.005, 0.018], y_mid = [0.135, 0.025], z_mid = [0.490, 0.018], source = "NM (DIN 80 mm)" },
+  { name = "Altitude dial", objects = ["Altitude dial"], x_mid = [-0.205, 0.018], y_mid = [0.121, 0.025], z_mid = [0.388, 0.018], source = "NM (DIN 80 mm)" },
+  { name = "Direction dial", objects = ["Direction dial"], x_mid = [-0.106, 0.018], y_mid = [0.121, 0.025], z_mid = [0.386, 0.018], source = "NM (DIN 80 mm)" },
+  { name = "Homing dial", objects = ["Homing dial"], x_mid = [-0.005, 0.018], y_mid = [0.121, 0.025], z_mid = [0.388, 0.018], source = "NM (AFN 2 DIN 60 mm)" },
+  { name = "Staurohr indicator", objects = ["Staurohr dial"], x_mid = [-0.252, 0.020], y_mid = [0.128, 0.025], z_mid = [0.439, 0.020], source = "NM (close-up)" },
+  # Starboard Twin Jumo 004B engine matrix (2x RPM + 4x2 pressure/gas temp + 2x fuel)
+  { name = "RpmLeft dial", objects = ["RpmLeft dial"], x_mid = [0.112, 0.018], y_mid = [0.152, 0.025], z_mid = [0.464, 0.018], source = "NM" },
+  { name = "RpmRight dial", objects = ["RpmRight dial"], x_mid = [0.198, 0.018], y_mid = [0.152, 0.025], z_mid = [0.464, 0.018], source = "NM" },
+  { name = "GasPressureL dial", objects = ["GasPressureL dial"], x_mid = [0.084, 0.020], y_mid = [0.141, 0.025], z_mid = [0.394, 0.018], source = "NM" },
+  { name = "GasTempLeft dial", objects = ["GasTempLeft dial"], x_mid = [0.132, 0.020], y_mid = [0.141, 0.025], z_mid = [0.394, 0.018], source = "NM" },
+  { name = "GasTempRight dial", objects = ["GasTempRight dial"], x_mid = [0.192, 0.020], y_mid = [0.141, 0.025], z_mid = [0.394, 0.018], source = "NM" },
+  { name = "GasPressureR dial", objects = ["GasPressureR dial"], x_mid = [0.252, 0.020], y_mid = [0.141, 0.025], z_mid = [0.394, 0.018], source = "NM" },
+  { name = "OilPressureL dial", objects = ["OilPressureL dial"], x_mid = [0.084, 0.020], y_mid = [0.133, 0.025], z_mid = [0.334, 0.018], source = "NM" },
+  { name = "FuelPressureL dial", objects = ["FuelPressureL dial"], x_mid = [0.136, 0.020], y_mid = [0.133, 0.025], z_mid = [0.334, 0.018], source = "NM" },
+  { name = "FuelPressureR dial", objects = ["FuelPressureR dial"], x_mid = [0.194, 0.020], y_mid = [0.133, 0.025], z_mid = [0.334, 0.018], source = "NM" },
+  { name = "OilPressureR dial", objects = ["OilPressureR dial"], x_mid = [0.252, 0.020], y_mid = [0.133, 0.025], z_mid = [0.334, 0.018], source = "NM" },
+  { name = "FuelFront dial", objects = ["FuelFront dial"], x_mid = [0.122, 0.020], y_mid = [0.123, 0.025], z_mid = [0.266, 0.018], source = "NM" },
+  { name = "FuelRear dial", objects = ["FuelRear dial"], x_mid = [0.186, 0.020], y_mid = [0.123, 0.025], z_mid = [0.266, 0.018], source = "NM" },
+  # Lower main panel: Bo-Uk 1 clock & SZKK 4 MK 108 ammunition counter
+  { name = "Clock dial", objects = ["Clock dial"], x_mid = [-0.240, 0.025], y_mid = [0.127, 0.025], z_mid = [0.294, 0.025], source = "NM" },
+  { name = "SZKK 4 counter", objects = ["SZKK 4 slim flush plate"], x_mid = [-0.080, 0.025], y_mid = [0.126, 0.025], z_mid = [0.278, 0.025], source = "NM" },
+  # Instrument boards, crash bar, Revi 16 B sight, windscreen & sills
+  { name = "main instrument board", objects = ["Main panel crinkle fascia"], x_size = [0.654, 0.030], y_mid = [0.145, 0.025], z_max = [0.562, 0.020], z_min = [0.180, 0.025], source = "NM" },
+  { name = "blind-flying sub-panel", objects = ["Blind-flight board Fl 22000"], x_size = [0.326, 0.025], y_mid = [0.144, 0.025], z_max = [0.550, 0.020], z_min = [0.337, 0.020], source = "NM" },
+  { name = "Ueberrollbuegel crash bar", objects = ["Überrollbügel"], x_size = [0.673, 0.040], y_mid = [0.135, 0.030], z_max = [0.591, 0.025], source = "NM" },
+  { name = "Revi 16 B optical housing", objects = ["Revi 16 B optical housing"], y_mid = [-0.090, 0.035], z_mid = [0.646, 0.025], source = "NM, F8" },
+  { name = "reflector glass", objects = ["ReflectorPane"], x_size = [0.092, 0.015], y_mid = [-0.090, 0.030], z_mid = [0.720, 0.015], source = "NM, F8" },
+  { name = "armoured windscreen", objects = ["ArmourPane"], x_size = [0.292, 0.025], y_min = [-0.076, 0.025], y_max = [0.417, 0.025], z_min = [0.535, 0.025], z_max = [0.767, 0.025], source = "F8, NM" },
+  { name = "windscreen bow", objects = ["Inner Windscreen"], y_mid = [-0.064, 0.025], z_max = [0.798, 0.025], source = "F8" },
+  { name = "canopy hood sills", objects = ["Inner HoodSill*"], x_size = [0.780, 0.040], z_min = [0.346, 0.025], source = "F8, NM" },
+  # Flight controls, floor, firewall, seat, armour & side consoles
+  { name = "KG 13B stick grip", objects = ["KG 13B grip casting"], y_mid = [-0.190, 0.060], z_max = [0.320, 0.045], source = "NM" },
+  { name = "stick floor gimbal", objects = ["Control column gimbal"], y_mid = [-0.085, 0.050], z_mid = [-0.132, 0.040], source = "NM" },
+  { name = "rudder pedals", objects = ["Me cast rudder pedal*"], x_size = [0.396, 0.045], y_mid = [0.348, 0.070], z_mid = [0.035, 0.045], source = "NM" },
+  { name = "cockpit floor", objects = ["Cockpit stiffened floor pan"], z_min = [-0.190, 0.045], source = "NM, F8" },
+  { name = "forward nose-bay bulkhead", objects = ["Forward nose-bay bulkhead"], y_mid = [0.530, 0.070], source = "F8" },
+  { name = "seat pan", objects = ["Pressed seat pan"], y_mid = [-0.525, 0.060], z_min = [-0.078, 0.045], source = "F8, NM" },
+  { name = "seat backrest", objects = ["Seat backrest shell"], y_mid = [-0.660, 0.060], z_mid = [0.235, 0.045], source = "F8" },
+  { name = "head armour bulkhead", objects = ["Upper head armour shield"], y_max = [-0.712, 0.045], z_max = [0.705, 0.030], source = "F8" },
+  { name = "headrest pad", objects = ["Leather headrest pad"], y_max = [-0.676, 0.045], z_mid = [0.638, 0.035], source = "F8" },
+  { name = "port cheek oxygen gauge", objects = ["Oxygen cheek dial"], x_mid = [-0.303, 0.030], y_mid = [0.052, 0.045], z_mid = [0.399, 0.030], source = "NM" },
+  { name = "twin Jumo throttle quadrant", objects = ["Twin Jumo throttle quadrant"], x_mid = [-0.314, 0.035], y_mid = [-0.225, 0.060], z_mid = [0.298, 0.035], source = "NM" },
+  { name = "Riedel starter plate", objects = ["Riedel starter plate"], x_mid = [-0.328, 0.035], y_mid = [-0.380, 0.060], z_mid = [0.286, 0.035], source = "NM" },
+  { name = "starboard Bordnetz rack", objects = ["Bordnetz sloped rack chassis"], x_mid = [0.336, 0.035], y_mid = [-0.290, 0.060], z_mid = [0.322, 0.035], source = "NM" },
+  { name = "canopy jettison handle", objects = ["Canopy release lever"], x_mid = [0.320, 0.035], y_mid = [-0.038, 0.050], z_mid = [0.353, 0.035], source = "NM" },
+  { name = "FuG 16ZY radio", objects = ["FuG 16ZY radio chassis"], x_mid = [0.338, 0.035], y_mid = [-0.550, 0.060], z_mid = [0.298, 0.035], source = "NM" },
+]

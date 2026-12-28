@@ -111,13 +111,13 @@ FUSELAGE_TOP = Curve(
              (_y(6.50), 1.33),
              (_y(8.00), 1.33), (_y(9.50), 1.33),
              (_y(11.00), 1.33), (_y(12.50), 1.33),
-             (_y(13.70), 1.31), (_y(15.00), 1.28),
-             (_y(16.00), 1.24), (_y(17.00), 1.18),
-             (_y(17.55), 1.13), (_y(18.00), 1.08),
-             (_y(19.00), 0.95), (_y(19.60), 0.85),
-             (_y(20.10), 0.77), (_y(20.50), 0.72),
-             (_y(20.90), 0.36), (_y(21.05), -0.10),
-             (_y(FUSELAGE_END_S), -0.30)])
+             (_y(13.70), 1.33), (_y(15.00), 1.33),
+             (_y(16.00), 1.33), (_y(17.00), 1.325),
+             (_y(17.55), 1.32), (_y(18.00), 1.315),
+             (_y(19.00), 1.295), (_y(19.60), 1.28),
+             (_y(20.10), 1.27), (_y(20.50), 1.25),
+             (_y(20.90), 0.90), (_y(21.05), 0.50),
+             (_y(FUSELAGE_END_S), 0.36)])
 FUSELAGE_BOTTOM = Curve(
     [],
     windows=[],
@@ -127,11 +127,12 @@ FUSELAGE_BOTTOM = Curve(
              (_y(2.00), -1.27), (_y(2.60), -1.36),
              (_y(3.40), -1.44), (_y(4.00), -1.45),
              (_y(8.00), -1.45), (_y(12.00), -1.45),
-             (_y(14.50), -1.43), (_y(16.00), -1.38),
-             (_y(17.50), -1.24), (_y(18.50), -1.12),
-             (_y(19.50), -1.03), (_y(20.10), -0.96),
-             (_y(20.50), -0.90), (_y(21.00), -0.68),
-             (_y(FUSELAGE_END_S), -0.52)])
+             (_y(12.60), -1.29), (_y(13.50), -1.18),
+             (_y(14.50), -1.07), (_y(16.00), -0.895),
+             (_y(17.00), -0.775), (_y(17.50), -0.715),
+             (_y(18.50), -0.60), (_y(19.50), -0.49),
+             (_y(20.10), -0.43), (_y(20.50), -0.37),
+             (_y(21.00), -0.15), (_y(FUSELAGE_END_S), 0.05)])
 FUSELAGE_HALF_WIDTH = Curve(
     [],
     windows=[(_y(3.0), _y(10.9)), (_y(17.2), _y(19.8))],
@@ -189,20 +190,19 @@ _TAIL_STATIONS = [
 ]
 TAIL = Planform(_TAIL_STATIONS, TAIL_ROOT_X, max(x for x, _, _ in _TAIL_STATIONS))
 TAIL_SPAN_HALF = TAIL.tip_x
-TAIL_Z = -0.14
+TAIL_Z = 0.18
 TAIL_DIHEDRAL = math.radians(0.0)
 TAIL_THICKNESS = 0.10
 FIN_X = TAIL_SPAN_HALF - 0.10  # 5.03 m
 
 # Twin oval vertical fin stations (drawing z = world Z - SIDE_DZ, LE s, TE s).
-# Spec 0138: true unstretched Avro Lancaster oval twin fins spanning Z = -0.98 .. +2.58 m
-# (height 3.56 m vs FM 30-30 front 3.54 m and independent 3-view 3.54 m; smooth 17-station
-# cosine-spaced Avro super-oval eliminating flat tip facets and rudder-hinge notches).
+# Spec 0140: true Avro Lancaster 12 ft 6 in (3.82 m) oval twin fins spanning Z = -0.96 .. +2.86 m
+# matching CC BY 3.0 3-view line drawings & FM 30-30 (smooth 17-station cosine-spaced Avro super-oval).
 def _build_oval_fin_tables():
-    z_mid_d = 0.80 - SIDE_DZ   # -0.35 m -> world Z center = +0.80 m
-    rz = 1.78                  # Z spans -0.98 .. +2.58 m (3.56 m tall)
-    s_mid = 18.44              # LE = 17.60 m, TE = 19.28 m (1.68 m max chord)
-    rs = 0.84
+    z_mid_d = 0.95 - SIDE_DZ   # -0.20 m -> world Z center = +0.95 m
+    rz = 1.91                  # Z spans -0.96 .. +2.86 m (3.82 m = 12 ft 6 in tall)
+    s_mid = 18.44              # LE = 17.58 m, TE = 19.30 m (1.72 m max chord)
+    rs = 0.86
     n_st = 17
     sts = []
     wds = []
@@ -613,7 +613,7 @@ def build_bomb_aimer_nose(exterior, mats):
         # Tuck rear cap 4 cm inside Fuselage strictly inset -0.004 m so ZERO crossing crease!
         inset = 0.004 if s > 1.425 else 0.0
         z_top_c = 0.03 * (1.0 - sm) + (blister_zc + blister_rz) * sm
-        z_bot_c = zb_f * (1.0 - sm) + (blister_zc - blister_rz) * sm
+        z_bot_c = zb_f
         z_mid_c = mid_f * (1.0 - sm) + blister_zc * sm
         rx_c = max(0.05, w_f * (1.0 - sm) + blister_rx * sm - inset)
         n_up = 3.4 * (1.0 - sm) + 2.0 * sm
@@ -791,7 +791,7 @@ def build_fuselage_and_canopy(exterior, mats):
     ns_bulk = inset_bulkhead("NoseSealBulkhead", 1.56, -1.14, 0.98, 0.003, exterior, mats["airframe"])
     if ns_bulk is not None:
         set_part_tag(ns_bulk, 0)
-    inset_bulkhead("TailTurretBulkhead", 19.90, -0.94, 0.74, 0.055, exterior, mats["cockpit_dark"])
+    inset_bulkhead("TailTurretBulkhead", 19.90, -0.44, 1.25, 0.055, exterior, mats["cockpit_dark"])
 
     # Seal cockpit side sills (s = 2.40..5.96), front windscreen deck bevel corners, and aft canopy step
     # strictly clear of lowered intrusion_box ([-0.68..0.68, 1.50..4.74, 0.675..1.065]).
@@ -1077,17 +1077,17 @@ def build_fuselage_and_canopy(exterior, mats):
             0.008, exterior, mats["frame"], sides=5,
         )
 
-    # Ventral H2S ground-mapping radar blister radome (under aft-mid belly behind bomb bay)
-    # Sleek dielectric blister conforming to belly at s = 13.55..15.25 (projects ~0.22 m below belly)
+    # Ventral H2S ground-mapping radar blister radome (under upswept aft-mid belly behind bomb bay)
+    # Conforms to upswept belly at s = 13.55..15.28, reaching Z = -1.45 m flush with bomb-bay datum
     h2s_profile = (
-        (13.55, 0.14, 0.03),
-        (13.78, 0.34, 0.14),
-        (14.08, 0.44, 0.21),
-        (14.42, 0.45, 0.23),
-        (14.74, 0.41, 0.20),
-        (15.02, 0.28, 0.12),
-        (15.20, 0.12, 0.04),
-        (15.28, 0.03, 0.01),
+        (13.55, 0.14, 0.05),
+        (13.78, 0.34, 0.22),
+        (14.08, 0.44, 0.36),
+        (14.42, 0.45, 0.40),
+        (14.74, 0.41, 0.34),
+        (15.02, 0.28, 0.20),
+        (15.20, 0.12, 0.07),
+        (15.28, 0.03, 0.02),
     )
     h2s_rings = []
     for s_h, rx_h, depth_h in h2s_profile:
@@ -1208,7 +1208,7 @@ def fin_thickness(z_d: float) -> float:
 
 def build_surfaces(exterior, mats):
     mat = mats["airframe"]
-    rudder_root = empty("Rudder", (0.0, _y(RUDDER_HINGE_S), 0.80), exterior)
+    rudder_root = empty("Rudder", (0.0, _y(RUDDER_HINGE_S), 0.95), exterior)
 
     for sign, side in ((-1.0, "L"), (1.0, "R")):
         # Split wing cleanly into Centre, Inner (flap cut), Outer (aileron cut), Tip
@@ -1309,8 +1309,8 @@ def build_surfaces(exterior, mats):
         set_part_tag(rud_obj, 5)
         parent_keep(rud_obj, rudder_root)
 
-        # Fin-to-rudder hinge brackets (aligned to lowered Z = -0.98 .. +2.58 m oval fin)
-        for z_h in (-0.45, 0.80, 1.90):
+        # Fin-to-rudder hinge brackets (aligned to Z = -0.96 .. +2.86 m oval fin)
+        for z_h in (-0.30, 0.95, 2.15):
             box(f"FinHinge{side}_{z_h:.1f}", (x_fin, _y(RUDDER_HINGE_S), z_h),
                 (0.080, 0.055, 0.024), exterior, mats["metal_strut"])
 
@@ -1691,9 +1691,9 @@ def build_gear(exterior, mats):
         parent_keep(tyre, node)
         parent_keep(maybe_join(f"GearDoors{tag}", door_meshes, exterior), node)
 
-    # --- 2. Fixed Castoring Tailwheel (GearTail, exact contact at -1.700 m!) ---
+    # --- 2. Fixed Castoring Tailwheel (GearTail, base mesh replaced by Stage 2 gear.toml) ---
     ny = _y(TAIL_WHEEL_S)
-    t_top = -1.04
+    t_top = -0.60
     t_rad = TAIL_WHEEL_RADIUS  # 0.26 m
     t_wid = 0.20
     t_axle = TAIL_AXLE_Z  # -1.440 m -> bottom at exact -1.700 m!
@@ -1759,20 +1759,20 @@ def build_browning_guns(prefix: str, xs: tuple[float, ...], p_start_yz: tuple[fl
 
 def build_turrets_and_details(exterior, mats):
     # --- 1. Frazer-Nash FN.5 Twin-.303 Nose Turret (upper nose above bomb-aimer blister!) ---
-    # Sits cleanly at s = 0.52..1.44, z = 0.025..+0.985 (compact & snug against rounded nose deck!)
+    # Sits cleanly at s = 0.52..1.44, z = 0.030..+1.050 (matching CC BY 3.0 3-view +1.05 m crown!)
     fn5_yc = _y(0.98)
-    fn5_z0 = 0.025
-    fn5_h = 0.96
+    fn5_z0 = 0.030
+    fn5_h = 1.02
     fn5_rings = [
         [(0.47 * w * math.cos(a), fn5_yc + 0.46 * w * math.sin(a), fn5_z0 + h * fn5_h)
          for a in (i * math.tau / 28 for i in range(28))]
         for h, w in (
             (0.00, 0.96),
             (0.18, 1.00),
-            (0.56, 0.99),
-            (0.78, 0.91),
-            (0.92, 0.72),
-            (1.00, 0.34),
+            (0.50, 0.97),
+            (0.72, 0.85),
+            (0.88, 0.65),
+            (1.00, 0.30),
         )
     ]
     loft("NoseTurret", fn5_rings, exterior, mats["glass"],
@@ -1813,8 +1813,8 @@ def build_turrets_and_details(exterior, mats):
                  cap_start=True, cap_end=True, split_angle_deg=48.0)
     set_part_tag(dfair, 0)
 
-    d_base_z = d_top - 0.03  # ~1.28 m
-    d_height = 0.58          # reaches ~1.86 m (dropped 0.60 m from stretched 2.46 m!)
+    d_base_z = d_top - 0.03  # 1.30 m on +1.33 m flat dorsal spine
+    d_height = 0.655         # reaches +1.955 m matching CC BY 3.0 3-view (+1.96 m)!
     dorsal_rings = [
         [(0.50 * w * math.cos(a), dy + 0.50 * w * math.sin(a), d_base_z + h * d_height)
          for a in (i * math.tau / 28 for i in range(28))]
@@ -1841,21 +1841,21 @@ def build_turrets_and_details(exterior, mats):
     cylinder("DorsalGunnerHead", (0.0, dy + 0.04, d_base_z + 0.40), 0.076, 0.14,
              exterior, mats["leather"], axis=(0, 0, 1), vertices=10)
     # Twin .303 Brownings pointing cleanly aft (pivot Z = +1.62 m)
-    build_browning_guns("Dorsal", (-0.17, 0.17), (dy - 0.18, d_base_z + 0.34),
-                        (dy - 1.12, d_base_z + 0.30), exterior, mats)
+    build_browning_guns("Dorsal", (-0.17, 0.17), (dy - 0.18, d_base_z + 0.32),
+                        (dy - 1.12, d_base_z + 0.28), exterior, mats)
 
     # --- 3. Frazer-Nash FN.20 4-Gun (.303) Rear Tail Turret (s = 20.06..21.17) ---
-    # Lowered to match unstretched rear fuselage (Z = -0.94 .. +0.76 m)
+    # Aligned to flat dorsal spine (+1.28 m) and upswept rear belly (-0.37 m) per CC BY 3.0 3-view
     tail_rings = [
         ellipse_y(0.0, _y(st_t), zc_t, rx_t, rz_t, n=28)
         for st_t, zc_t, rx_t, rz_t in (
-            (20.06, -0.09, 0.50, 0.85),
-            (20.30, -0.09, 0.49, 0.85),
-            (20.55, -0.10, 0.47, 0.82),
-            (20.78, -0.14, 0.41, 0.72),
-            (20.98, -0.22, 0.30, 0.52),
-            (21.12, -0.32, 0.16, 0.28),
-            (21.17, -0.36, 0.03, 0.06),
+            (20.06, 0.455, 0.50, 0.825),
+            (20.30, 0.455, 0.49, 0.825),
+            (20.55, 0.455, 0.48, 0.815),
+            (20.78, 0.450, 0.43, 0.760),
+            (20.98, 0.380, 0.31, 0.540),
+            (21.12, 0.300, 0.16, 0.280),
+            (21.17, 0.260, 0.03, 0.060),
         )
     ]
     loft("TailTurret", tail_rings, exterior, mats["glass"],
@@ -1865,13 +1865,13 @@ def build_turrets_and_details(exterior, mats):
     for idx in (0, 4, 7, 11, 14, 18, 21, 25):
         clean_tube(f"TailTurretBow{idx}", [ring[idx] for ring in tail_rings], 0.014, exterior, mats["frame"], sides=6)
     # Armoured tail turret cradle + seated rear gunner silhouette
-    box("TailTurretCradle", (0.0, _y(20.42), -0.16), (0.46, 0.38, 0.52),
+    box("TailTurretCradle", (0.0, _y(20.42), 0.42), (0.46, 0.38, 0.52),
         exterior, mats["cockpit_dark"])
-    cylinder("TailGunnerHead", (0.0, _y(20.46), 0.24), 0.082, 0.15,
+    cylinder("TailGunnerHead", (0.0, _y(20.46), 0.82), 0.082, 0.15,
              exterior, mats["leather"], axis=(0, 0, 1), vertices=10)
     # 4x .303 Browning Mk II machine guns (twin pairs left & right, staying inside LENGTH = 21.18 m)
     build_browning_guns("Tail", (-0.30, -0.18, 0.18, 0.30),
-                        (_y(20.66), -0.16), (_y(21.175), -0.22), exterior, mats)
+                        (_y(20.66), 0.46), (_y(21.175), 0.40), exterior, mats)
 
     # --- 4. Navigator's Blown Perspex Astrodome (s = 6.32) ---
     ay = _y(ASTRODOME_S)
@@ -1913,11 +1913,11 @@ def build_turrets_and_details(exterior, mats):
     cylinder_between("AerialMastAft", (0.0, m2_y, m2_top - 0.02), mast2_top,
                      0.012, exterior, mats["metal_strut"], vertices=8)
 
-    # Tensioned HF antenna wires from forward mast to lowered twin oval fins (Z = 2.22 m)
+    # Tensioned HF antenna wires from forward mast to twin oval fins (Z = 2.52 m per 3-view)
     for sx, side in ((-1.0, "L"), (1.0, "R")):
         clean_tube(
             f"AntennaWire{side}",
-            [mast1_top, (sx * 2.40, _y(13.6), 1.94), (sx * FIN_X, _y(18.28), 2.22)],
+            [mast1_top, (sx * 2.40, _y(13.6), 2.10), (sx * FIN_X, _y(18.28), 2.52)],
             0.0045, exterior, mats["dark"], sides=5,
         )
 
@@ -1936,7 +1936,7 @@ def build_turrets_and_details(exterior, mats):
         tz = wing_z(tx)
         cylinder(f"NavLight{side}", (tx, tle - 0.18, tz), 0.020, 0.048,
                  exterior, lmat, axis=(0, 1, 0), vertices=10)
-    cylinder("TailLight", (0.0, _y(21.12), 0.12), 0.020, 0.032,
+    cylinder("TailLight", (0.0, _y(21.12), 0.62), 0.020, 0.032,
              exterior, mats["tail_lens"], axis=(0, 1, 0), vertices=8)
 
 
@@ -2167,7 +2167,7 @@ def consolidate(exterior, mats):
         ("ExteriorExhaustBore", mats["exhaust_bore"]),
         ("ExteriorRadiator", mats["radiator_core"]),
         ("ExteriorGunMetal", mats["gun_metal"]),
-        ("ExteriorDark", mats["dark"]),
+        ("ExteriorHardware", mats["dark"]),
         ("ExteriorInterior", mats["interior"]),
         ("ExteriorCockpitDark", mats["cockpit_dark"]),
         ("ExteriorLeather", mats["leather"]),
@@ -2380,8 +2380,8 @@ def articulate_exterior_turrets(exterior):
     ):
         _attach_local(_extract_islands_by_bbox(src, mid_pred, nm, exterior), dst)
 
-    # 3. FN.20 Tail Turret (pivot Body [-13.33, 0.0, 0.18] -> Blender (0.0, -13.33, -0.18), az0 = 180 deg)
-    hide_tail = _turret_empty("ExteriorHideCap_tail", (0.0, -13.33, -0.18), exterior)
+    # 3. FN.20 Tail Turret (pivot Body [-13.33, 0.0, -0.46] -> Blender (0.0, -13.33, +0.46), az0 = 180 deg)
+    hide_tail = _turret_empty("ExteriorHideCap_tail", (0.0, -13.33, 0.46), exterior)
     yaw_tail = _turret_empty("ExteriorTurretYaw_tail", (0.0, 0.0, 0.0), exterior, parent=hide_tail, rot=(0.0, 0.0, -math.pi))
     pitch_tail = _turret_empty("ExteriorTurretPitch_tail", (0.0, 0.0, 0.0), exterior, parent=yaw_tail)
     _attach_local(_extract_islands_by_bbox(g_dark, lambda mn, mx: -12.80 < mn.y and mx.y < -12.60, "TailTurretBulkhead", exterior), hide_tail)

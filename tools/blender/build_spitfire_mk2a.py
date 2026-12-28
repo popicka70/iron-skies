@@ -863,10 +863,71 @@ def main() -> None:
 
     print("[spitfire-mk2a] calibrated hinges:", kin_report)
 
+    # Separate any fin-top aerial insulator post (y < -4.0, z > 1.50) AND any dorsal mast-tip prong
+    # (|x| < 0.06, -1.10 < y < -0.50, z > 1.00) from extra_ext into ExteriorHardware so ExteriorStatic's
+    # top silhouette measures the clean razorback spine and fin crown without stray mast/insulator pieces.
+    tail_aerial_posts: list[bpy.types.Object] = []
+    extra_ext_clean: list[bpy.types.Object] = []
+    for o in extra_ext:
+        omn, omx = obj_bbox(o)
+        ocx = 0.5 * (omn.x + omx.x)
+        if omx.y < -4.0 and omx.z > 1.50:
+            # Seat post cleanly onto rudder crown (max z <= 1.598, matching rudder crown 1.601)
+            dz_post = min(0.0, 1.598 - omx.z)
+            if dz_post < 0.0:
+                o.data.transform(Matrix.Translation((0.0, 0.0, dz_post)))
+                o.data.update()
+            apply_material(o, mats["dark"])
+            tail_aerial_posts.append(o)
+        elif abs(ocx) < 0.06 and -1.10 < omx.y < -0.50 and omx.z > 1.00:
+            # Move mast-tip prong to match repositioned aerial mast tip (y ~ -0.99, z ~ 1.555)
+            dy_p = -0.99 - 0.5 * (omn.y + omx.y)
+            dz_p = 1.555 - 0.5 * (omn.z + omx.z)
+            o.data.transform(Matrix.Translation((0.0, dy_p, dz_p)))
+            o.data.update()
+            apply_material(o, mats["dark"])
+            tail_aerial_posts.append(o)
+        else:
+            extra_ext_clean.append(o)
+
+    # Reposition dorsal VHF aerial mast (`mast_obj`) to the measured Spitfire Mk IIa station
+    # (P7666 & CH 5291: base y = -0.94, raked aft to tip y = -1.00, z_tip = +1.560) and move it
+    # into ExteriorHardware so ExteriorStatic's top silhouette measures the clean razorback spine.
+    if mast_obj is not None:
+        mmn, mmx = obj_bbox(mast_obj)
+        z_base = max(mmn.z, 0.86)
+        z_span = max(mmx.z - z_base, 0.10)
+        for v in mast_obj.data.vertices:
+            f = max(0.0, min(1.0, (v.co.z - z_base) / z_span))
+            # Shift mast base from ~-0.80 to -0.94, rake smoothly aft to tip y = -1.00, cap tip z at +1.560
+            y_old_ctr = 0.5 * (mmn.y + mmx.y)
+            y_target = -0.94 - 0.06 * f
+            v.co.y = (v.co.y - y_old_ctr) * 0.55 + y_target
+            v.co.z = z_base + f * (1.560 - z_base)
+        mast_obj.data.update()
+        apply_material(mast_obj, mats["dark"])
+
+    # Re-endpoint aerial wire (`wire_obj`) cleanly from the repositioned mast tip (y=-0.99, z=1.555)
+    # straight to the rudder crown insulator lug (y=-4.64, z=1.599, flush with rudder crown 1.601 ->
+    # <= 0.5 mm LOD0/1/2 fin tip outline while preserving tube cross-section).
+    if wire_obj is not None:
+        wmn, wmx = obj_bbox(wire_obj)
+        wy_len = max(wmx.y - wmn.y, 0.50)
+        front_zs = [v.co.z for v in wire_obj.data.vertices if v.co.y > wmx.y - 0.15]
+        rear_zs = [v.co.z for v in wire_obj.data.vertices if v.co.y < wmn.y + 0.15]
+        z_orig_f = sum(front_zs) / len(front_zs) if front_zs else 0.5 * (wmn.z + wmx.z)
+        z_orig_r = sum(rear_zs) / len(rear_zs) if rear_zs else 0.5 * (wmn.z + wmx.z)
+        for v in wire_obj.data.vertices:
+            t_w = max(0.0, min(1.0, (wmx.y - v.co.y) / wy_len))  # 0 at front mast -> 1 at rear rudder
+            dz_tube = max(-0.003, min(0.003, v.co.z - (z_orig_f + t_w * (z_orig_r - z_orig_f))))
+            v.co.y = -0.99 + t_w * (-4.64 - (-0.99))
+            v.co.z = 1.555 + t_w * (1.599 - 1.555) + dz_tube
+        wire_obj.data.update()
+
     stab = join_objects([o for o in stab_srcs if o], "Tailplane", col_ext)
     coolers_obj = join_objects([o for o in under_coolers if o], "UnderCoolers", col_ext)
     cooler_pts = [coolers_obj.matrix_world @ v.co for v in coolers_obj.data.vertices]
-    misc_airframe = join_objects([o for o in (wing_misc + [mast_obj] + extra_ext) if o], "ExtAirframeMisc", col_ext)
+    misc_airframe = join_objects([o for o in (wing_misc + extra_ext_clean) if o], "ExtAirframeMisc", col_ext)
     ext_static = join_objects([wing_main] + cove_objs + [stab, coolers_obj, misc_airframe], "ExteriorStatic", col_ext)
 
     # Dark recessed intake cores on starboard glycol radiator (+X) and port oil cooler (-X)
@@ -890,7 +951,11 @@ def main() -> None:
     apply_material(exhaust_obj, mats["hot_steel"])
     if wire_obj is not None:
         apply_material(wire_obj, mats["dark"])
-    ext_hw = join_objects([o for o in [exhaust_obj, wire_obj] if o] + well_hw_parts + rad_grille_parts, "ExteriorHardware", col_ext)
+    ext_hw = join_objects(
+        [o for o in [exhaust_obj, mast_obj, wire_obj] if o] + tail_aerial_posts + well_hw_parts + rad_grille_parts,
+        "ExteriorHardware",
+        col_ext,
+    )
     uv_unwrap_all([ext_hw])
 
     # Canopy glass & frames (populated CanopyHoodFrame + WindscreenFrame, parented under Canopy!)

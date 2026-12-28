@@ -1,5 +1,5 @@
-base = "ff8206e1993f2bde8bfde6eb15436299857243185ec558642b5f80d79f27d31d"
-base_size = 18830165
+base = "07260fedf3cf3895c160e852963565a9d2b94606246215b548e917fbafd90bdf"
+base_size = 18423493
 
 # Places: 3-view docs/art/reference/me262-a1a (front view 241.7 px/m: wheels at +-1.30 m, legs 0.24 m outboard of them; view from below:
 # round bay up to the centre line with a straight inner door, leg slot out to x 1.60, so the main legs swing inward; nose bay behind the leg).

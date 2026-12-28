@@ -1,0 +1,246 @@
+# Side outline of the Junkers Ju 87 D-5 Stuka in the frame of the model (y forward, z up, metres).
+# Checked by tools/check_side_profile.py.
+#
+# Sources (measured only; reference photographs are not committed to the repository)
+#   S   SA-kuva 155373 & 155375 (Public Domain, Finnish Wartime Photo Archive, June 1944):
+#       1./SG 3 Ju 87 D-5 "S7+HH" at Immola airfield (front-starboard 3/4 and starboard rear-3/4,
+#       7-DOF perspective camera solved on 15.00 m span, 11.50 m length, and 3.40 m VS 11 prop)
+#   A   USAAF 342-FH-3A28607 (Public Domain, North Africa 1942-43):
+#       StG 3 Ju 87 D "S7+EP" port-side full profile, 7-DOF camera solved on length & wheel contacts
+#   H   RAF Museum Hendon Ju 87 G-2 W.Nr. 494083 (converted D-5 airframe; CC BY 2.0 straight-on rear
+#       photo 39859060265 + front-3/4 photos, plus CC0 base airframe scan dimensions)
+#   M   D.(Luft) T.2087 D-5 Teil 12A Schusswaffenanlage (Nov 1943, Public Domain) &
+#       L.Dv. T.2087/D-5/Bo (Jan 1944, Public Domain): factory Ju 87 D-5 specifications
+#       (15.00 m span, 11.50 m length, 3.40 m Junkers VS 11 prop, 4.80 m tailplane,
+#       840 x 300 mm main tyres, 350 x 135 mm tailwheel)
+#
+# Frame: origin at sim CoG, thrust axis horizontal at Z = +0.105 m (leveled from 9.00 deg
+# 3-point ground attitude), nose spinner tip at Y = +3.887 m, rudder trailing edge at Y = -7.603 m
+# (length 11.490 m vs 11.50 m factory).
+
+tolerance_m = 0.03
+
+# Upper outline: spinner, Jumo 211J cowl, windscreen, sliding pilot hood, rear gunner hood,
+# aft dorsal spine, and vertical fin/rudder crown (skips MG 81 Z gun barrels at y = -2.40..-2.95). [y, z]
+top = [
+  [ 3.80,  0.275], [ 3.50,  0.395], [ 3.20,  0.485], [ 2.80,  0.535], [ 2.40,  0.585],
+  [ 2.00,  0.625], [ 1.60,  0.675], [ 1.20,  0.715], [ 0.80,  0.755], [ 0.50,  0.795],
+  # Greenhouse windscreen, sliding pilot canopy hood, and rear gunner dome (S & A; steep windscreen pane checked via [[edge]])
+  [ 0.00,  1.060], [-0.25,  1.135], [-0.50,  1.150], [-0.75,  1.115],
+  [-1.00,  1.070], [-1.35,  1.000], [-1.70,  0.930], [-2.00,  0.875], [-2.10,  0.840],
+  # Aft fuselage dorsal spine behind rear gunner MG 81 Z mount (A & H)
+  [-3.30,  0.415], [-3.60,  0.390], [-4.00,  0.355], [-4.50,  0.325], [-5.00,  0.340],
+  [-5.50,  0.470],
+  # Tall angular Ju 87 D vertical fin and flat-topped rudder crown (S, A & H)
+  [-6.50,  1.725], [-6.80,  1.725], [-7.10,  1.725], [-7.35,  1.710],
+]
+
+# Lower outline: spinner, streamlined Jumo 211J nose, chin oil cooler bath, wing-root belly,
+# aft fuselage taper, and rudder bottom edge. [y, z]
+bottom = [
+  [ 3.80, -0.060], [ 3.50, -0.185], [ 3.20, -0.350], [ 2.80, -0.415], [ 2.40, -0.470],
+  # Under-nose Jumo 211J oil cooler bath (S, A & H)
+  [ 2.00, -0.805], [ 1.60, -0.810], [ 1.20, -0.810], [ 0.80, -0.815], [ 0.40, -0.820],
+  [ 0.00, -0.825], [-0.50, -0.825], [-1.00, -0.825], [-1.50, -0.815], [-2.00, -0.755],
+  # Tapered aft belly to tailwheel & rudder base (A & H)
+  [-2.50, -0.625], [-3.00, -0.580], [-3.50, -0.595], [-4.00, -0.570], [-4.50, -0.555],
+  [-5.00, -0.525], [-5.50, -0.495], [-6.00, -0.455], [-6.50, -0.435], [-7.10, -0.420],
+  [-7.40, -0.420],
+]
+
+# Steep edges: chin oil cooler face, windscreen, vertical fin LE, and rudder TE.
+[[edge]]
+name = "chin oil cooler intake, upper lip"
+node = ["FuselageFront"]
+edge = "front"
+z = -0.60
+y = 2.240
+aft_of = 2.40
+
+[[edge]]
+name = "chin oil cooler intake, lower lip"
+node = ["FuselageFront"]
+edge = "front"
+z = -0.75
+y = 2.210
+aft_of = 2.40
+
+[[edge]]
+name = "windscreen front pane, lower"
+node = ["Canopy"]
+edge = "front"
+z = 0.85
+y = 0.265
+
+[[edge]]
+name = "windscreen front pane, upper"
+node = ["Canopy"]
+edge = "front"
+z = 0.98
+y = 0.185
+
+[[edge]]
+name = "fin leading edge, low"
+node = ["ExteriorStatic"]
+edge = "front"
+z = 0.70
+y = -5.705
+aft_of = -5.0
+
+[[edge]]
+name = "fin leading edge, mid"
+node = ["ExteriorStatic"]
+edge = "front"
+z = 1.15
+y = -5.995
+aft_of = -5.0
+
+[[edge]]
+name = "fin leading edge, high"
+node = ["ExteriorStatic"]
+edge = "front"
+z = 1.55
+y = -6.230
+aft_of = -5.0
+
+[[edge]]
+name = "rudder trailing edge, low"
+node = ["Rudder"]
+edge = "rear"
+z = -0.20
+y = -7.600
+
+[[edge]]
+name = "rudder trailing edge, mid"
+node = ["Rudder"]
+edge = "rear"
+z = 0.60
+y = -7.595
+
+[[edge]]
+name = "rudder trailing edge, high"
+node = ["Rudder"]
+edge = "rear"
+z = 1.45
+y = -7.575
+
+# Key horizontal levels (canopy sills, tailplane datum, rudder bounds).
+[[level]]
+name = "pilot hood glass, lower rail"
+node = ["CanopyHoodGlass"]
+side = "low"
+window = [-0.90, -0.25]
+z = 0.660
+tolerance_m = 0.02
+
+[[level]]
+name = "pilot hood frame, crown"
+node = ["CanopyHoodFrame"]
+side = "high"
+window = [-0.65, -0.35]
+z = 1.145
+tolerance_m = 0.02
+
+[[level]]
+name = "tailplane / elevator datum"  # H: straight-on rear photo ratio 1.588 above/below
+node = ["ElevatorL", "ElevatorR"]
+side = "middle"
+window = [-6.85, -6.75]
+z = 0.410
+tolerance_m = 0.02
+
+[[level]]
+name = "rudder lower edge"
+node = ["Rudder"]
+side = "low"
+window = [-7.55, -7.00]
+z = -0.420
+tolerance_m = 0.02
+
+# Half widths from Hendon W.Nr. 494083 rear view (H), SA-kuva 155373 (S), and factory data (M).
+[[width]]
+name = "Jumo 211J cowling, half width at y +2.40"
+node = ["FuselageFront"]
+y = 2.40
+x = 0.425
+tolerance_m = 0.02
+
+[[width]]
+name = "forward fuselage, max half width at y +1.50"
+node = ["FuselageFront"]
+y = 1.50
+x = 0.455
+tolerance_m = 0.02
+
+[[width]]
+name = "pilot hood glass, half width at y -0.50"
+node = ["CanopyHoodGlass"]
+y = -0.50
+x = 0.355
+tolerance_m = 0.015
+
+[[width]]
+name = "cockpit fuselage, half width at y -1.50"
+node = ["FuselageCenter"]
+y = -1.50
+x = 0.450
+tolerance_m = 0.02
+
+[[width]]
+name = "rear fuselage, half width at y -4.00"
+node = ["FuselageRear"]
+y = -4.00
+x = 0.285
+tolerance_m = 0.02
+
+[[width]]
+name = "rear fuselage, half width at y -5.50"
+node = ["FuselageRear"]
+y = -5.50
+x = 0.165
+tolerance_m = 0.02
+
+[[width]]
+name = "tailplane, half span (4.80 m factory)"  # M & H
+node = ["ElevatorL", "ElevatorR"]
+y = -6.80
+x = 2.395
+tolerance_m = 0.03
+
+# Parts outside the main fuselage outline (spinner, prop, fixed gear tyres, dorsal aerial mast).
+[[part]]
+name = "spinner tip and cone"  # S, A & H
+node = ["Spinner"]
+at_y = { front = 3.887, rear = 3.265 }
+at_z = { middle = 0.105 }
+tolerance_m = 0.02
+
+[[part]]
+name = "Junkers VS 11 propeller disc (3.40 m dia)"  # M: R = 1.70 m about Z = +0.105 -> low -1.595
+node = ["PropBlade0", "PropBlade1", "PropBlade2"]
+at_y = { middle = 3.430 }
+at_z = { low = -1.595 }
+tolerance_m = 0.025
+
+[[part]]
+name = "main landing gear tyres"  # A, S & H: fixed trousered legs, ground contact Z = -2.230
+node = ["GearTyreHubL", "GearTyreHubR"]
+at_y = { middle = 0.851 }
+at_z = { low = -2.230, middle = -1.835 }
+tolerance_m = 0.025
+
+[[part]]
+name = "tailwheel tyre"  # A, S & H: 350 x 135 mm tyre, ground contact Z = -1.030
+node = ["GearTyreHubTail"]
+at_y = { middle = -6.731 }
+at_z = { low = -1.030, middle = -0.850 }
+tolerance_m = 0.02
+
+[[part]]
+name = "dorsal antenna mast"  # S & A: forward-raked vertical mast on rear of pilot canopy (front edge avoids aft wire)
+node = ["ExteriorHardware"]
+y = [-1.75, -1.35]
+z = [1.10, 1.95]
+at_y = { front = -1.440 }
+at_z = { high = 1.850 }
+tolerance_m = 0.025

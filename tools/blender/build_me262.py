@@ -1800,8 +1800,57 @@ def main() -> None:
     # Opaque light-blocker floor beneath exterior cockpit tub (z = -0.34, strictly below hero cockpit
     # floor z=-0.20 and above main wheel bay ceiling z~-0.58) so zero sunlight leaks onto ground shadow!
     fixed_frame_parts.append(box("ExtCockpitBellySeal", (0.0, -0.30, -0.34), (0.86, 1.62, 0.04), exterior, mats["cockpit_dark"]))
+    # Contour fixed rear teardrop glazing & FuselageRear dorsal turtledeck (y in [-2.55, -0.98])
+    # smoothly onto the measured Me 262 A-1a side profile (PD USAAF F-SU-1111-ND Fig. 8 & CC0 profile):
+    # lowers the stretched rear glass by 5-12 cm and removes mgg8's 9 cm vertical fairing cliff at y=-2.30..-2.35
+    # while staying C0/C1-continuous at y=-0.98 (hood split), y=-2.55 (rear spine), and z<=0.355 (cockpit sill).
+    _rear_profile = (
+        (-2.55, 0.397, 0.397),
+        (-2.50, 0.402, 0.398),
+        (-2.35, 0.418, 0.402),
+        (-2.30, 0.503, 0.404),
+        (-2.20, 0.515, 0.410),
+        (-2.00, 0.555, 0.435),
+        (-1.70, 0.616, 0.540),
+        (-1.40, 0.690, 0.640),
+        (-1.10, 0.757, 0.742),
+        (-0.98, 0.783, 0.783),
+    )
+
+    def _rear_top_scale(yv: float) -> float:
+        if yv <= -2.55 or yv >= -0.98:
+            return 1.0
+        for idx in range(len(_rear_profile) - 1):
+            y0, c0, t0 = _rear_profile[idx]
+            y1, c1, t1 = _rear_profile[idx + 1]
+            if y0 <= yv <= y1:
+                u = (yv - y0) / (y1 - y0)
+                cur = c0 + (c1 - c0) * u
+                tgt = t0 + (t1 - t0) * u
+                z_sill = 0.355
+                return min(1.0, max(0.0, (tgt - z_sill) / max(0.02, cur - z_sill)))
+        return 1.0
+
+    def _contour_rear_canopy_and_spine(obj: bpy.types.Object | None) -> None:
+        if obj is None or obj.type != "MESH":
+            return
+        z_sill = 0.355
+        changed = False
+        for v in obj.data.vertices:
+            yv = v.co.y
+            if -2.55 < yv < -0.98 and v.co.z > z_sill:
+                sc = _rear_top_scale(yv)
+                if sc < 0.9999:
+                    v.co.z = z_sill + (v.co.z - z_sill) * sc
+                    changed = True
+        if changed:
+            obj.data.update()
+
+    _contour_rear_canopy_and_spine(fuselage_rear)
+    _contour_rear_canopy_and_spine(canopy_fixed)
     if fixed_frame_parts:
         legacy_obj = join_meshes("CanopyFrameLegacy", fixed_frame_parts, exterior)
+        _contour_rear_canopy_and_spine(legacy_obj)
         fix_winding_per_island(legacy_obj, flip_open_radial=False)
 
     # --- Tricycle Landing Gear: GearMainL/R (inward retract + oleo + wheel) & GearTail (nose gear) ---

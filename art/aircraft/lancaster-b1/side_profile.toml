@@ -1,0 +1,213 @@
+# Side outline of the Avro Lancaster B Mk I in the frame of the model (y forward, z up, metres).
+# Checked by tools/check_side_profile.py.
+#
+# Sources (measured only; reference drawings/photos beyond docs/art/reference are not committed)
+#   E   Avro Lancaster 3-view line drawings (Emoscopes, CC BY 3.0): front elevation, plan view,
+#       and level side profiles (B Mk I Special, B Mk II, B Mk III Special + 3-point B Mk I
+#       with H2S radome), calibrated independently against the 7 m scale bar (28.714 px/m) and
+#       front 31.09 m wingspan (28.755 px/m, 0.14% agreement).
+#   F   US War Department FM 30-30 (April 1943, Public Domain) sheet 233 three-view
+#       (docs/art/reference/lancaster-b1/lancaster-b1-FM30-30-1943-card.jpg): flat dorsal spine,
+#       upswept rear belly, oval twin fins, planform, 102 ft 0 in (31.09 m) span, 69 ft 6 in (21.18 m) length.
+#   P   IWM CH 14680 (Public Domain, RAF Bomber Command 1942-45) & FM213 museum side photos
+#       (canopy/blister/astrodome, nose FN.5 turret, bomb-aimer dome, tailplane-on-fin height).
+#   M   A.P. 2062A, C & F Pilot's and Flight Engineer's Notes (Public Domain): factory Lancaster B.I
+#       dimensions (31.09 m span, 21.18 m length, 10.06 m tailplane, 3.96 m propellers,
+#       7.24 m track, 1.65 m main / 0.70 m tail tyres, 12 ft 6 in / 3.81 m oval twin fins).
+#
+# Frame: origin at sim CoG (30% MAC, s = 7.1895 m aft of nose tip), +Y forward, +Z up, metres.
+# Bomb-bay flat belly datum Z = -1.450 m; flat dorsal spine Z = +1.330 m (2.780 m mid-fuselage depth
+# vs E 2.782 m).
+
+tolerance_m = 0.035
+
+# Upper outline: nose FN.5 turret, forward nose deck, greenhouse canopy roof, astrodome,
+# razor-flat dorsal spine, FN.50 mid-upper turret, twin oval fin crowns, and FN.20 tail turret. [y, z]
+top = [
+  # FN.5 nose turret & forward nose decking (E & P; skips turret-aft fairing peak at y=+5.55)
+  [  6.55,  0.880], [  6.20,  1.045], [  5.19,  1.070],
+  # Flat greenhouse canopy roof & aft slope into dorsal spine (E & P: Z = +1.645 m)
+  [  4.20,  1.645], [  3.40,  1.645], [  2.65,  1.645], [  2.05,  1.560],
+  # Navigator's astrodome (s = 6.32 -> y = +0.87)
+  [  0.87,  1.495],
+  # Flat Avro Lancaster dorsal spine all the way from s = 7.0 to s = 17.3 (E & F: Z = +1.33 m)
+  [  0.19,  1.332], [ -1.31,  1.332], [ -2.81,  1.332], [ -4.31,  1.332], [ -5.31,  1.332],
+  # FN.50 mid-upper dorsal turret crown (s = 13.70 -> y = -6.51; E: +1.96 m)
+  [ -6.51,  1.955],
+  # Aft dorsal spine stays flat behind mid-upper turret (E & F: Z = +1.33 m -> +1.31 m)
+  [ -7.81,  1.332], [ -8.81,  1.330], [ -9.81,  1.325],
+  # Twin oval vertical fin crowns (s = 18.2..18.7 -> y = -11.0..-11.5; E: +2.86 m)
+  [-11.00,  2.810], [-11.25,  2.860], [-11.50,  2.810],
+  # Rear fuselage deck into FN.20 tail turret crown (E & F: Z = +1.27..+1.29 m)
+  [-12.60,  1.275], [-13.10,  1.285], [-13.55,  1.220],
+]
+
+# Lower outline: bomb-aimer nose blister, curved lower chin, flat 33-ft bomb bay, H2S radome,
+# straight upswept rear belly, twin oval fin lower lobes, and FN.20 tail turret chin. [y, z]
+bottom = [
+  # Lower nose chin sweep (E)
+  [  6.64, -0.815], [  6.19, -0.995], [  5.69, -1.140], [  5.19, -1.255], [  4.59, -1.360],
+  # Flat 33-ft bomb bay belly (E: Z = -1.450 m; skips inboard nacelle at y = +3.5..-2.0)
+  [  3.50, -1.450], [ -2.80, -1.450], [ -4.30, -1.450], [ -4.80, -1.450],
+  # Ventral H2S radar radome (E B Mk I: s = 14.2..14.6 -> y = -7.0..-7.4, flush with bomb-bay line)
+  [ -7.23, -1.450],
+  # Straight upswept rear fuselage belly behind H2S radome (E & F)
+  [ -8.81, -0.895], [ -9.81, -0.775], [-10.31, -0.715],
+  # Twin oval vertical fin lower lobes (s = 18.2..18.7 -> y = -11.0..-11.5; E: -0.96 m)
+  [-11.25, -0.960],
+  # Upswept tail cone and FN.20 tail turret lower fairing (E)
+  [-12.40, -0.490], [-12.90, -0.430], [-13.35, -0.370],
+]
+
+# Steep edges: nose tip, raked windscreen, twin oval fin LE & TE, and tail turret rear.
+[[edge]]
+name = "windscreen front pane, mid"
+node = ["ExteriorGlass"]
+edge = "front"
+z = 1.35
+y = 4.60
+aft_of = 5.00
+
+[[edge]]
+name = "twin oval fin leading edge, upper"
+node = ["ExteriorSkin"]
+edge = "front"
+z = 1.80
+y = -10.48
+aft_of = -9.50
+
+[[edge]]
+name = "twin oval fin leading edge, lower"
+node = ["ExteriorSkin"]
+edge = "front"
+z = -0.80
+y = -10.83
+aft_of = -10.35
+
+[[edge]]
+name = "twin oval rudder trailing edge, upper"
+node = ["RudderL", "RudderR"]
+edge = "rear"
+z = 1.80
+y = -12.06
+
+[[edge]]
+name = "twin oval rudder trailing edge, lower"
+node = ["RudderL", "RudderR"]
+edge = "rear"
+z = 0.00
+y = -12.03
+
+[[edge]]
+name = "FN.20 tail turret glass, rear"
+node = ["TailTurretGlass"]
+edge = "rear"
+z = 0.45
+y = -13.94
+
+# Key horizontal datums (canopy sill, tailplane datum, fin bounds, FN.20 turret height).
+[[level]]
+name = "canopy roof, flat crown"  # E & P: +1.645 m
+node = ["ExteriorGlass"]
+side = "high"
+window = [2.60, 4.30]
+z = 1.645
+tolerance_m = 0.025
+
+[[level]]
+name = "tailplane / elevator datum"  # E: horizontal airfoil line through twin fins at Z = +0.18 m
+node = ["ElevatorSurfaceL", "ElevatorSurfaceR"]
+side = "middle"
+window = [-12.30, -11.50]
+z = 0.180
+tolerance_m = 0.03
+
+[[level]]
+name = "twin oval fin top crown"  # E: +2.86 m (12 ft 6 in = 3.82 m fin height)
+node = ["ExteriorSkin"]
+side = "high"
+window = [-11.80, -10.80]
+z = 2.860
+tolerance_m = 0.03
+
+[[level]]
+name = "twin oval fin lower crown"  # E: -0.96 m
+node = ["ExteriorSkin"]
+side = "low"
+window = [-11.80, -10.80]
+z = -0.960
+tolerance_m = 0.03
+
+[[level]]
+name = "FN.50 mid-upper turret crown"  # E: +1.96 m
+node = ["MidUpperTurretGlass"]
+side = "high"
+window = [-7.00, -6.00]
+z = 1.955
+tolerance_m = 0.03
+
+[[level]]
+name = "FN.20 tail turret crown"  # E: +1.28 m
+node = ["TailTurretGlass"]
+side = "high"
+window = [-13.80, -12.80]
+z = 1.280
+tolerance_m = 0.03
+
+# Half widths from E plan view & front elevation and M factory dimensions.
+[[width]]
+name = "forward fuselage, half width ahead of nacelles at y +4.80"  # E plan 0.861 m, factory 1.75 m (0.875 m)
+node = ["ExteriorSkin"]
+y = 4.80
+x = 0.885
+tolerance_m = 0.03
+
+[[width]]
+name = "aft fuselage, half width at y -7.80"  # E plan 0.800 m
+node = ["ExteriorSkin"]
+y = -7.80
+x = 0.805
+tolerance_m = 0.03
+
+[[width]]
+name = "aft fuselage, half width at y -9.80"  # E plan 0.71 m
+node = ["ExteriorSkin"]
+y = -9.80
+x = 0.705
+tolerance_m = 0.03
+
+[[width]]
+name = "tail cone, half width at y -12.60"  # E plan 0.556 m
+node = ["ExteriorSkin"]
+y = -12.60
+x = 0.540
+tolerance_m = 0.03
+
+[[width]]
+name = "tailplane / twin fin spacing, half span (10.06 m)"  # M & E: +/-5.03 m outer fin face
+node = ["RudderL", "RudderR"]
+y = -11.75
+x = 5.085
+tolerance_m = 0.04
+
+# Parts outside the airframe skin (main & tail wheels, 3.96 m propellers).
+[[part]]
+name = "main landing gear tyres (1.60 m Dunlop)"  # M & E + FM213/PA474 gear.toml
+node = ["GearWheelL_tyre", "GearWheelR_tyre"]
+at_y = { middle = 1.020 }
+at_z = { low = -3.600, middle = -2.800 }
+tolerance_m = 0.03
+
+[[part]]
+name = "fixed tailwheel tyre (0.69 m)"  # E & FM213: bottom Z = -2.015 m
+node = ["GearWheelTail_tyre"]
+at_y = { middle = -10.790 }
+at_z = { low = -2.015, middle = -1.670 }
+tolerance_m = 0.03
+
+[[part]]
+name = "inboard Merlin propellers (3.96 m dia)"  # M: R = 1.98 m about Z = -0.35 -> [-2.33, +1.63]
+node = ["PropellerBladesL1", "PropellerBladesR1"]
+at_y = { middle = 3.970 }
+at_z = { high = 1.590 }
+tolerance_m = 0.04

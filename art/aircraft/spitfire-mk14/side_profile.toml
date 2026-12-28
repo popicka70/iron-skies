@@ -1,0 +1,213 @@
+# Side outline of the Spitfire F Mk XIVe (RB159 / DW-D, Griffon 65, cut-down spine & bubble canopy) in the model frame (y forward, z up, metres).
+# Checked by tools/check_side_profile.py.
+#
+# Sources
+#   FM  US War Dept FM 30-30 / Navy Dept BUAER 3 Supplement Two, August 1944, sheet 199 "SPITFIRE XIV" (PD;
+#       docs/art/reference/spitfire-mk14/spitfire-mk14-FM30-30-1944-p199.jpg; 36 ft 10 in / 11.23 m span,
+#       32 ft 8 in / 9.96 m length; cowl above thrust axis 0.463 m vs model 0.462 m = 1 mm datum agreement!
+#       Provides Griffon 65 sleek lower nose, tucked wing-root carburettor scoop, deep symmetrical radiators,
+#       lower belly, and enlarged broad Griffon vertical fin & rudder).
+#   P1  SDASM Flickr Commons Spitfire F Mk XIVe CF-GMZ (PD; 3-view ground walkaround, solved 7-DOF pose: confirms sleek
+#       lower Griffon nose without forward Merlin scoop, tucked wing-root carburettor scoop, lowered teardrop bubble
+#       canopy crown +0.880 m, cut-down rear spine, twin radiator depth -0.66 m, and enlarged fin/rudder crown +1.62 m).
+#   P2  IWM CH 13815 (PD; Spitfire F Mk XIVe RB159 DW-D in flight) & CL 1354 (PD; Griffon nose/rocker-cover close-up).
+#   G   art/aircraft/spitfire-mk14/gear_reference.toml (610 mm main tyre, 220 mm retractable tail wheel, 6.0 m wheelbase,
+#       1.73 m track).
+#
+# Frame: Blender +Y nose, +Z up, CoG origin; pointed 5-blade Rotol spinner tip at y = +4.860, rudder TE at y = -5.109
+# (L = 9.969 m), thrust line z = +0.150, wingspan 11.230 m.
+#
+# Variant notes:
+#   - Griffon 65 lower nose sweeps smoothly back from the spinner backplate with NO forward Merlin-style chin scoop; the
+#     compact Griffon carburettor intake sits tucked at the wing leading-edge root (y = +1.85..+2.85, z ~ -0.65 m).
+#   - Cut-down rear fuselage spine (z = +0.558 down to +0.495) and low-drag teardrop bubble canopy (crown z = +0.880 m).
+#   - Enlarged broad Griffon vertical fin & curved horn-balanced rudder: dorsal entry around y = -3.40, broad crown at
+#     z = +1.620 m (y = -4.45), curving cleanly down the upper trailing edge (FM, P1).
+
+tolerance_m = 0.03
+
+# Upper outline: Griffon 65 spinner/cowl with rocker blisters, teardrop bubble canopy, cut-down spine, broad Griffon fin/rudder. [y, z]
+top = [
+  # Pointed Griffon Rotol spinner & upper cowling with twin rocker-cover blisters (FM, P1, P2)
+  [4.60, 0.305], [4.30, 0.420], [4.00, 0.485], [3.60, 0.530], [3.20, 0.563], [2.80, 0.583],
+  [2.40, 0.598], [2.00, 0.612], [1.50, 0.621], [1.10, 0.628],
+  # Low-drag teardrop bubble canopy crown & aft slope (P1 CF-GMZ, P2 CH 13815)
+  [0.50, 0.860], [0.30, 0.880], [0.10, 0.865], [-0.15, 0.805], [-0.40, 0.675],
+  # Cut-down rear fuselage turtledeck spine (P1, P2)
+  [-0.80, 0.558], [-1.20, 0.543], [-1.60, 0.529], [-2.00, 0.515], [-2.50, 0.497], [-3.00, 0.500],
+  # Enlarged broad Griffon vertical fin & rudder (FM sheet 199 & P1 CF-GMZ crown +1.620)
+  [-3.50, 0.745], [-4.00, 1.335], [-4.25, 1.565], [-4.45, 1.620], [-4.65, 1.545], [-4.85, 1.345], [-5.00, 1.030],
+]
+
+# Lower outline: sleek Griffon lower nose, wing-root carb intake, deep twin radiators, rear fuselage belly, lower rudder. [y, z]
+bottom = [
+  # Smooth sleek Griffon 65 lower nose ahead of carburettor scoop (FM sheet 199 & P1 SDASM1/2)
+  [4.40, -0.080], [4.00, -0.215], [3.60, -0.355], [3.30, -0.435], [3.00, -0.485],
+  # Tucked wing-root Griffon carburettor scoop (y = +1.95..+2.85) & deep symmetrical underwing radiators (FM, P1)
+  [2.70, -0.630], [2.40, -0.665], [2.00, -0.650], [1.60, -0.642], [1.20, -0.655],
+  [0.80, -0.662], [0.40, -0.661], [0.00, -0.657],
+  # Rear fuselage belly & lower Griffon rudder (FM, P1)
+  [-0.40, -0.620], [-0.80, -0.574], [-1.20, -0.528], [-1.60, -0.483], [-2.00, -0.430],
+  [-2.50, -0.365], [-3.00, -0.300], [-3.50, -0.230], [-4.00, -0.130], [-4.40, -0.070],
+  [-4.70, -0.035], [-4.95, 0.160],
+]
+
+# Steep edges: enlarged Griffon fin leading edge and curved upper rudder trailing edge (FM sheet 199, P1 CF-GMZ).
+[[edge]]
+name = "fin leading edge, low"
+node = ["ExteriorStatic", "FuselageRear"]
+edge = "front"
+z = 0.80
+y = -3.550
+aft_of = -2.8
+
+[[edge]]
+name = "fin leading edge, mid"
+node = ["ExteriorStatic", "FuselageRear"]
+edge = "front"
+z = 1.00
+y = -3.735
+aft_of = -2.8
+
+[[edge]]
+name = "fin leading edge, high"
+node = ["ExteriorStatic", "FuselageRear"]
+edge = "front"
+z = 1.20
+y = -3.900
+aft_of = -2.8
+
+[[edge]]
+name = "fin leading edge, upper"
+node = ["ExteriorStatic", "FuselageRear"]
+edge = "front"
+z = 1.40
+y = -4.060
+aft_of = -2.8
+
+[[edge]]
+name = "rudder trailing edge, low"
+node = ["RudderBody"]
+edge = "rear"
+z = 0.80
+y = -5.065
+
+[[edge]]
+name = "rudder trailing edge, mid"
+node = ["RudderBody"]
+edge = "rear"
+z = 1.00
+y = -5.015
+
+[[edge]]
+name = "rudder trailing edge, high"
+node = ["RudderBody"]
+edge = "rear"
+z = 1.20
+y = -4.920
+
+[[edge]]
+name = "rudder trailing edge, upper"
+node = ["RudderBody"]
+edge = "rear"
+z = 1.40
+y = -4.795
+
+# Levels: horizontal tailplane elevator hinge and lowered bubble-canopy sill (FM, P1).
+[[level]]
+name = "elevator hinge line"
+node = ["ElevatorL", "ElevatorR"]
+side = "middle"
+window = [-4.58, -4.48]
+z = 0.433
+
+[[level]]
+name = "hood frame, lower edge mid"
+node = ["CanopyHoodFrame"]
+side = "low"
+window = [-0.20, 0.20]
+z = 0.445
+tolerance_m = 0.02
+
+[[level]]
+name = "hood glass, lower edge mid"
+node = ["CanopyHoodGlass"]
+side = "low"
+window = [-0.20, 0.20]
+z = 0.455
+tolerance_m = 0.02
+
+# Half-widths from top planform (FM sheet 199 & P1).
+[[width]]
+name = "hood frame, half width at y +0.20"
+node = ["CanopyHoodFrame"]
+y = 0.20
+x = 0.375
+tolerance_m = 0.02
+
+[[width]]
+name = "hood frame, half width at y 0.00"
+node = ["CanopyHoodFrame"]
+y = 0.00
+x = 0.380
+tolerance_m = 0.02
+
+[[width]]
+name = "hood frame, half width at y -0.20"
+node = ["CanopyHoodFrame"]
+y = -0.20
+x = 0.375
+tolerance_m = 0.02
+
+[[width]]
+name = "rear fuselage, half width at y -1.00"
+node = ["FuselageRear"]
+y = -1.00
+x = 0.374
+tolerance_m = 0.025
+
+[[width]]
+name = "rear fuselage, half width at y -2.00"
+node = ["FuselageRear"]
+y = -2.00
+x = 0.295
+tolerance_m = 0.025
+
+[[width]]
+name = "rear fuselage, half width at y -3.00"
+node = ["FuselageRear"]
+y = -3.00
+x = 0.230
+tolerance_m = 0.025
+
+# Standing parts: main wheels, retractable tail wheel, 6-stub Griffon exhaust row, and dorsal whip aerial (FM, P1, G).
+[[part]]
+name = "main wheel"
+node = ["GearWheelL_tyre", "GearWheelR_tyre"]
+at_y = { middle = 1.890 }
+at_z = { middle = -1.389 }
+tolerance_m = 0.03
+
+[[part]]
+name = "tail wheel"
+node = ["GearWheelTail_tyre"]
+at_y = { middle = -4.330 }
+at_z = { middle = -0.300 }
+tolerance_m = 0.03
+
+[[part]]
+name = "exhaust stub row"
+node = ["ExteriorHardware"]
+y = [2.55, 3.92]
+z = [0.20, 0.34]
+at_y = { front = 3.860, rear = 2.575 }
+at_z = { middle = 0.260 }
+tolerance_m = 0.03
+
+[[part]]
+name = "dorsal whip aerial"
+node = ["ExteriorHardware"]
+y = [-1.80, -1.50]
+z = [0.58, 1.02]
+at_z = { high = 0.960 }
+tolerance_m = 0.03
