@@ -217,16 +217,20 @@ def main() -> None:
     )
     base = np.clip(base * (1.0 + panel_var[..., None] + grain[..., None] - 0.17 * seam[..., None]), 0.0, 1.0)
 
-    # 3. Wing-root non-slip maintenance walkways (dark matte inboard of nacelles on upper wing)
-    on_walkway = (
-        (tag == 1)
-        & (nz > 0.55)
-        & (np.abs(x) > 0.72)
-        & (np.abs(x) < 1.82)
-        & (y > -2.10)
-        & (y < 0.25)
-    )
-    base = np.where(on_walkway[..., None], COL_WALKWAY, base)
+    # 3. Subtle VVS wing-root crew-step boot scuffing (replaces the old oversized black rectangles — Spec 0138 P2):
+    #    Keeps authentic AMT-4/AMT-12/AMT-1 upper camouflage continuous across the inner wing panels with only
+    #    soft weathered scuffing & thin muted stencil border along the narrow fuselage-side step strip.
+    walk_x = smoothstep(0.60, 0.66, np.abs(x)) * smoothstep(1.00, 0.92, np.abs(x))
+    walk_y = smoothstep(-1.55, -1.42, y) * smoothstep(0.10, -0.02, y)
+    scuff_n = 0.55 + 0.45 * np.sin(x * 19.0 + y * 13.0) * np.cos(y * 23.0 - x * 11.0)
+    on_walkway = (tag == 1) & (nz > 0.55) & (walk_x * walk_y > 0.05)
+    walk_w = np.where((tag == 1) & (nz > 0.55), walk_x * walk_y * scuff_n * 0.28, 0.0).astype(np.float32)
+    base = base * (1.0 - walk_w[..., None]) + COL_WALKWAY * walk_w[..., None]
+    # Thin muted dark stencil border along the inner wing-root walkway perimeter
+    b_x = ((np.abs(np.abs(x) - 0.96) < 0.012) & (y > -1.48) & (y < 0.04))
+    b_y = (((np.abs(y - (-1.48)) < 0.012) | (np.abs(y - 0.04) < 0.012)) & (np.abs(x) > 0.62) & (np.abs(x) < 0.97))
+    walk_border = (tag == 1) & (nz > 0.55) & (b_x | b_y)
+    base = np.where(walk_border[..., None], base * 0.62 + COL_CODE_OUTLINE * 0.38, base)
 
     # 4. Twin Shvetsov ASh-82FN 14-cylinder radial exhaust soot streaks along BOTH flanks of each nacelle
     #    Radial exhaust ports exit at Y ~ +1.85..+2.10, Z ~ -0.06, |X| ~ 3.28 (outboard) & 1.95 (inboard)
@@ -267,9 +271,9 @@ def main() -> None:
     on_fside = (tag == 0) & (np.abs(nx) > 0.50)
     base = paint_vvs_star(base, on_fside, y - (-5.38), z - 0.06, radius=0.36)
 
-    # 6c. Twin endplate vertical fins (BOTH outer faces, strictly forward of rudder hinge Y=-8.26!)
+    # 6c. Twin endplate vertical fins (BOTH outer faces, strictly forward of rudder hinge Y=-8.26, synced to lowered Z_top=1.85 m!)
     on_fin_outer = (tag == 7) & (np.abs(nx) > 0.45) & ((x * nx) > 0.0) & (y > -8.24)
-    base = paint_vvs_star(base, on_fin_outer, y - (-7.76), z - 1.05, radius=0.26)
+    base = paint_vvs_star(base, on_fin_outer, y - (-7.76), z - 0.95, radius=0.24)
 
     # 7. White Tactical Number "08" on BOTH fuselage flanks (readable left-to-right on BOTH sides!)
     #    Cleanly aft of wing trailing edge (Y=-2.70) and forward of rear fuselage star (Y=-5.74..-5.02):

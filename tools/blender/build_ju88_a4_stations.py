@@ -251,8 +251,8 @@ def main() -> None:
 
     # 2 & 3. Independent side-by-side B1 (dorsal_l) & B2 (dorsal_r) Linsenlafetten (1x MG 81J each)
     for sid, side_sign, piv_body, az0 in (
-        ("dorsal_l", -1.0, (0.51, -0.24, -1.68), 215.0),
-        ("dorsal_r", 1.0, (0.51, 0.24, -1.68), 145.0),
+        ("dorsal_l", -1.0, (0.51, -0.24, -1.64), 215.0),
+        ("dorsal_r", 1.0, (0.51, 0.24, -1.64), 145.0),
     ):
         hd = create_station_hierarchy(sid, body_to_blender(piv_body), col, start_az_deg=az0, start_el_deg=10.0)
         wd = build_weapon_mg81_single(sid, hd["pitch"], col, barrel_length=0.78)

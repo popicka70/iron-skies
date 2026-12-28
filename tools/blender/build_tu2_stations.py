@@ -221,7 +221,7 @@ def main() -> None:
 
     # 1. Forward dorsal navigator-gunner mount (1x 12.7 mm Berezin UBT, K-8T ring sight)
     h_df = create_station_hierarchy(
-        "dorsal_fwd", body_to_blender((0.50, 0.0, -0.99)), col, start_az_deg=180.0, start_el_deg=15.0,
+        "dorsal_fwd", body_to_blender((0.50, 0.0, -0.89)), col, start_az_deg=180.0, start_el_deg=15.0,
     )
     w_df = build_weapon_m2_50_single("dorsal_fwd", h_df["pitch"], col, barrel_length=0.84)
     build_sight_ring_and_bead("dorsal_fwd", h_df["pitch"], col, sight_origin=w_df["recommended_sight_origin"])
@@ -230,7 +230,7 @@ def main() -> None:
 
     # 2. Aft dorsal radio-operator VUB-2M hatch mount (1x 12.7 mm Berezin UBT, K-8T ring sight)
     h_da = create_station_hierarchy(
-        "dorsal_aft", body_to_blender((-4.65, 0.0, -0.66)), col, start_az_deg=180.0, start_el_deg=16.0,
+        "dorsal_aft", body_to_blender((-4.65, 0.0, -0.60)), col, start_az_deg=180.0, start_el_deg=16.0,
     )
     w_da = build_weapon_m2_50_single("dorsal_aft", h_da["pitch"], col, barrel_length=0.82)
     build_sight_ring_and_bead("dorsal_aft", h_da["pitch"], col, sight_origin=w_da["recommended_sight_origin"])

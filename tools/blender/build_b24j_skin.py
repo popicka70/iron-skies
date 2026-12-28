@@ -663,23 +663,13 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
     insignia_blue = np.maximum.reduce([sb_blue_f, sb_blue_wu, sb_blue_wl])
     insignia_white = np.maximum.reduce([sb_white_f, sb_white_wu, sb_white_wl])
 
-    # --- D. Davis Wing Non-Skid Walkways, Red NO STEP Borders & Fuel Cap Stencil Rings ---
-    # Authentic dark non-slip maintenance walkways along upper Davis wing center section
-    # Clear of the 4 nacelle crowns (|X| = 3.38 +/- 0.85, 7.80 +/- 0.85)
-    not_nac_crown = (np.abs(absX - ENGINE_X[0]) > 0.84) & (np.abs(absX - ENGINE_X[1]) > 0.84)
-    wing_walk_m = np.where(
-        is_wing & (Nz > 0.45) & (absX > 1.24) & (absX < 7.25) & not_nac_crown
-        & (c_frac > 0.46) & (c_frac < 0.67),
-        smoothstep(1.24, 1.28, absX) * smoothstep(7.25, 7.20, absX)
-        * smoothstep(0.46, 0.48, c_frac) * smoothstep(0.67, 0.65, c_frac),
-        0.0,
-    )
+    # --- D. Davis Wing Red NO STEP Flap-Spar Line & Yellow Fuel-Cap Stencil Rings ---
+    # Natural-metal B-24J upper Davis wings carry bare Alclad aluminum (no dark painted rectangles
+    # between nacelles, per Spec 0138) with a crisp red NO STEP flap-spar boundary at 72% chord.
     walk_red_line = np.where(
-        is_wing_all & (Nz > 0.45) & (absX > 1.24) & (absX < 9.15) & (
-            (np.abs(c_frac - 0.72) < 0.009)
-            | ((np.abs(c_frac - 0.445) < 0.007) & (absX < 7.30) & not_nac_crown)
-        ),
-        0.88,
+        is_wing_all & (Nz > 0.45) & (absX > 1.24) & (absX < 9.15)
+        & (np.abs(c_frac - 0.72) < 0.008),
+        0.86,
         0.0,
     )
     # Yellow rings around upper Davis wing fuel-filler caps between fuselage and outer nacelles
@@ -714,15 +704,12 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
     albedo = albedo * (1.0 - black_paint[:, :, None]) + black_col * black_paint[:, :, None]
     albedo = albedo * (1.0 - insignia_blue[:, :, None]) + COL_INSIGNIA_BLUE[None, None, :] * insignia_blue[:, :, None]
     albedo = albedo * (1.0 - insignia_white[:, :, None]) + COL_INSIGNIA_WHITE[None, None, :] * insignia_white[:, :, None]
-    albedo = albedo * (1.0 - wing_walk_m[:, :, None]) + (
-        COL_WALKWAY[None, None, :] * (0.86 + 0.26 * n_fine[:, :, None])
-    ) * wing_walk_m[:, :, None]
     albedo = albedo * (1.0 - walk_red_line[:, :, None]) + COL_STENCIL_RED[None, None, :] * walk_red_line[:, :, None]
     albedo = albedo * (1.0 - fuel_ring[:, :, None]) + COL_STENCIL_YELLOW[None, None, :] * fuel_ring[:, :, None]
 
     paint_mask = np.clip(
         ag_mask + fin_black_m + fin_white_band + black_paint + insignia_blue + insignia_white
-        + wing_walk_m + walk_red_line + fuel_ring + door_inner.astype(np.float32),
+        + walk_red_line + fuel_ring + door_inner.astype(np.float32),
         0.0, 1.0,
     )
 
@@ -903,7 +890,6 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
         0.60
         + 0.21 * ag_mask           # ANA 613 OD anti-glare is dead matte (~0.81)
         + 0.08 * fin_black_m       # Matte black tail fins (~0.68)
-        + 0.26 * wing_walk_m       # Gritty non-slip walkway (~0.86)
         + 0.07 * (n_broad - 0.5)
     ).astype(np.float32)
 
@@ -965,15 +951,7 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
     roughness = roughness * (1.0 - oil_w) + 0.22 * oil_w
     metallic *= 1.0 - 0.70 * oil_w
 
-    # --- C. Crew Walkway Boot Scuffing & Painted-Edge Micro-Chipping ---
-    walk_scuff = np.where(
-        wing_walk_m > 0.25,
-        np.clip((0.40 + 0.60 * n_mid) * 0.26, 0.0, 0.32),
-        0.0,
-    )
-    albedo = albedo * (1.0 - walk_scuff[:, :, None]) + COL_DIRT[None, None, :] * walk_scuff[:, :, None]
-    roughness = np.clip(roughness + 0.14 * walk_scuff, 0.18, 0.96)
-
+    # --- C. Painted-Edge Micro-Chipping ---
     chip_grain = 0.38 * n_fine + 0.62 * n_micro
     chip_cluster = smoothstep(0.48, 0.78, 0.65 * n_mid + 0.35 * n_broad)
     paint_chips = np.where(

@@ -86,6 +86,139 @@ COG_SHIFT = Vector((0.0, -2.85, -1.90))
 NAC_X = 2.615
 PROP_RADIUS_M = 1.900  # 3.80 m AV-5-167A 3-blade propeller
 
+# Spec 0138 shape refinement: lower pilot canopy (-0.150 m), shave post-war navigator blister
+# hump (-0.295 m) & aft gunner ramp (-0.115 m), level inner-wing gull root (-0.26 m top),
+# and lower twin endplate vertical fins to true OKB/GVG height (+2.135 -> +1.850 m).
+CANOPY_DZ = -0.150
+FIN_Z_ANCHOR = 0.400
+FIN_Z_OLD_TOP = 2.135
+FIN_Z_NEW_TOP = 1.850
+
+_FUSE_TOP_DZ_ANCHORS = (
+    (-5.35, 0.000),
+    (-5.30, -0.014),
+    (-5.20, -0.075),
+    (-5.10, -0.112),
+    (-4.55, -0.115),
+    (-4.35, -0.080),
+    (-4.15, -0.020),
+    (-3.80, -0.012),
+    (-0.90, -0.012),
+    (-0.70, -0.022),
+    (-0.55, -0.070),
+    (-0.40, -0.123),
+    (-0.25, -0.212),
+    (-0.10, -0.293),
+    (+0.00, -0.285),
+    (+0.20, -0.234),
+    (+0.35, -0.160),
+    (+0.45, -0.036),
+    (+0.55, -0.078),
+    (+0.70, CANOPY_DZ),
+    (+1.46, CANOPY_DZ),
+    (+3.12, CANOPY_DZ),
+    (+3.45, -0.130),
+    (+3.85, -0.080),
+    (+4.15, -0.035),
+    (+4.45, 0.000),
+)
+
+
+def _smoothstep(e0: float, e1: float, x: float) -> float:
+    if e1 == e0:
+        return 0.0
+    t = max(0.0, min(1.0, (x - e0) / (e1 - e0)))
+    return t * t * (3.0 - 2.0 * t)
+
+
+def _fuse_top_dz(y: float) -> float:
+    if y <= _FUSE_TOP_DZ_ANCHORS[0][0]:
+        return _FUSE_TOP_DZ_ANCHORS[0][1]
+    if y >= _FUSE_TOP_DZ_ANCHORS[-1][0]:
+        return _FUSE_TOP_DZ_ANCHORS[-1][1]
+    for (y0, d0), (y1, d1) in zip(_FUSE_TOP_DZ_ANCHORS, _FUSE_TOP_DZ_ANCHORS[1:]):
+        if y0 <= y <= y1:
+            t = _smoothstep(y0, y1, y)
+            return d0 + (d1 - d0) * t
+    return 0.0
+
+
+def deform_fuse_and_canopy_objects(objs: list[bpy.types.Object]) -> None:
+    """Smoothly lower fuselage upper spine, navigator blister, canopy glass/frames, and mast
+    while keeping belly (Z <= 0.00), lower nose glass, bomb bay, and tailcone unchanged."""
+    for o in objs:
+        if o is None or o.type != "MESH" or not o.data.vertices:
+            continue
+        mw = o.matrix_world
+        mwi = mw.inverted()
+        changed = False
+        for v in o.data.vertices:
+            p = mw @ v.co
+            if abs(p.x) > 0.72 or p.y < -6.40:
+                continue
+            dz_top = _fuse_top_dz(p.y)
+            if dz_top == 0.0:
+                continue
+            # Rigid full drop above Z=0.58 (preserves exact canopy/windscreen geometry & 53 deg rake),
+            # smooth C1 ramp from Z=0.00 (belly/bomb-bay/lower nose untouched) up to Z=0.58.
+            wz = _smoothstep(0.00, 0.58, p.z)
+            if wz > 0.0:
+                p.z += dz_top * wz
+                v.co = mwi @ p
+                changed = True
+        if changed:
+            o.data.update()
+
+
+def deform_inner_wing_objects(objs: list[bpy.types.Object]) -> None:
+    """Level the oversized inner-wing gull-roof ridge (|X| < 2.22 m) to a straight horizontal
+    section matching OKB/GVG front views while leaving nacelles (|X| >= 2.22), landing gear,
+    flaps, ailerons, and outer wings untouched."""
+    for o in objs:
+        if o is None or o.type != "MESH" or not o.data.vertices:
+            continue
+        mw = o.matrix_world
+        mwi = mw.inverted()
+        changed = False
+        for v in o.data.vertices:
+            p = mw @ v.co
+            ax = abs(p.x)
+            if ax >= 2.22:
+                continue
+            t_x = max(0.0, min(1.0, (2.22 - ax) / (2.22 - 0.65)))
+            wz_top = _smoothstep(0.05, 0.70, p.z)
+            wz_bot = _smoothstep(-0.05, 0.18, p.z)
+            dz = (0.08 * wz_bot + 0.14 * wz_top) * t_x
+            if dz > 0.0:
+                p.z -= dz
+                v.co = mwi @ p
+                changed = True
+        if changed:
+            o.data.update()
+
+
+def deform_twin_fin_objects(objs: list[bpy.types.Object]) -> None:
+    """Lower twin endplate vertical fins smoothly above the tailplane (Z > 0.34 m) from
+    +2.135 m down to true OKB/GVG +1.850 m while keeping the tailplane junction fixed."""
+    drop = FIN_Z_OLD_TOP - FIN_Z_NEW_TOP
+    span_z = FIN_Z_OLD_TOP - FIN_Z_ANCHOR
+    for o in objs:
+        if o is None or o.type != "MESH" or not o.data.vertices:
+            continue
+        mw = o.matrix_world
+        mwi = mw.inverted()
+        changed = False
+        for v in o.data.vertices:
+            p = mw @ v.co
+            if p.z > 0.34:
+                wz = _smoothstep(0.34, 0.56, p.z)
+                frac = max(0.0, (p.z - FIN_Z_ANCHOR) / span_z)
+                p.z -= drop * frac * wz
+                v.co = mwi @ p
+                changed = True
+        if changed:
+            o.data.update()
+
 
 def obj_bbox(o: bpy.types.Object | None) -> tuple[Vector, Vector]:
     if o is None or o.type != "MESH" or len(o.data.vertices) == 0:
@@ -281,7 +414,7 @@ def triangulate_ngons(objs: list[bpy.types.Object]) -> None:
 
 def cut_cockpit_aperture(fuse_center: bpy.types.Object) -> None:
     """Cut open the upper fuselage deck directly underneath the Tu-2S pilot canopy
-    (`Y in [1.48, 3.06], |X| < 0.41, Z > 0.56`) so the hero 3D cockpit sits in a
+    (`Y in [1.48, 3.06], |X| < 0.41, Z > 0.41`) so the hero 3D cockpit sits in a
     real open tub with zero horizontal exterior skin clipping the pilot or panel.
     """
     bm = bmesh.new()
@@ -306,7 +439,7 @@ def cut_cockpit_aperture(fuse_center: bpy.types.Object) -> None:
     drop = []
     for f in bm.faces:
         c = f.calc_center_median()
-        if 1.48 < c.y < 3.06 and abs(c.x) < 0.41 and c.z > 0.56:
+        if 1.48 < c.y < 3.06 and abs(c.x) < 0.41 and c.z > 0.41:
             drop.append(f)
     if drop:
         bmesh.ops.delete(bm, geom=drop, context="FACES")
@@ -329,7 +462,7 @@ def rebuild_endplate_rudder(
     mat: bpy.types.Material,
     hinge_y: float = -8.260,
     z_bot: float = -0.140,
-    z_top: float = 2.060,
+    z_top: float = 1.790,
     gap: float = 0.008,
     n_span: int = 18,
     n_chord: int = 8,
@@ -672,15 +805,15 @@ def build_armament_details(
         _cyl_bm(bm, (sx, 0.86, 0.46), (sx, 0.95, 0.46), 0.022, 0.019, segs=10)
         _cyl_bm(bm, (sx, 0.92, 0.46), (sx, 0.955, 0.46), 0.019, 0.024, segs=10)
 
-    # 2. Forward dorsal (navigator) 12.7 mm UBT (pivot (0, +0.50, +0.99), pointing aft-up)
-    _cyl_bm(bm, (0.0, 0.54, 0.99), (0.0, -0.28, 1.18), 0.022, 0.015, segs=10)
-    _cyl_bm(bm, (0.0, -0.24, 1.17), (0.0, -0.30, 1.185), 0.015, 0.021, segs=10)
-    _cyl_bm(bm, (0.0, 0.50, 0.88), (0.0, 0.50, 0.98), 0.075, 0.068, segs=14)
+    # 2. Forward dorsal (navigator) 12.7 mm UBT (pivot (0, +0.50, +0.89), pointing aft-up)
+    _cyl_bm(bm, (0.0, 0.54, 0.89), (0.0, -0.28, 1.08), 0.022, 0.015, segs=10)
+    _cyl_bm(bm, (0.0, -0.24, 1.07), (0.0, -0.30, 1.085), 0.015, 0.021, segs=10)
+    _cyl_bm(bm, (0.0, 0.50, 0.78), (0.0, 0.50, 0.88), 0.075, 0.068, segs=14)
 
-    # 3. Aft dorsal (radio-operator) 12.7 mm UBT (pivot (0, -4.65, +0.66), pointing aft-up)
-    _cyl_bm(bm, (0.0, -4.58, 0.65), (0.0, -5.40, 0.86), 0.022, 0.015, segs=10)
-    _cyl_bm(bm, (0.0, -5.36, 0.85), (0.0, -5.42, 0.865), 0.015, 0.021, segs=10)
-    _cyl_bm(bm, (0.0, -4.65, 0.56), (0.0, -4.65, 0.65), 0.070, 0.062, segs=14)
+    # 3. Aft dorsal (radio-operator) 12.7 mm UBT (pivot (0, -4.65, +0.60), pointing aft-up)
+    _cyl_bm(bm, (0.0, -4.58, 0.59), (0.0, -5.40, 0.80), 0.022, 0.015, segs=10)
+    _cyl_bm(bm, (0.0, -5.36, 0.79), (0.0, -5.42, 0.805), 0.015, 0.021, segs=10)
+    _cyl_bm(bm, (0.0, -4.65, 0.50), (0.0, -4.65, 0.59), 0.070, 0.062, segs=14)
 
     # 4. Ventral LU-68 belly hatch 12.7 mm UBT (pivot (0, -6.60, -0.62), pointing aft-down)
     _cyl_bm(bm, (0.0, -6.50, -0.58), (0.0, -7.32, -0.78), 0.022, 0.015, segs=10)
@@ -727,13 +860,13 @@ def build_interior_bulkheads(
     # - Aft dorsal gunner bay bulkheads at Y = -2.68 and Y = -5.20
     # - Oval waist window backing bulkheads at Y = -6.28 and Y = -6.82
     for y_ctr, z_ctr, inset_scale, half_thick, z_lo_cap, z_hi_cap in (
-        (3.10, 0.05, 0.88, 0.025, -0.58, 0.66),
-        (1.42, 0.10, 0.90, 0.025, -0.62, 0.80),
-        (0.40, 0.10, 0.90, 0.025, -0.62, 0.80),
-        (-2.68, 0.05, 0.90, 0.025, -0.62, 0.74),
-        (-5.20, 0.02, 0.90, 0.025, -0.60, 0.56),
-        (-6.28, -0.02, 0.90, 0.025, -0.56, 0.48),
-        (-6.82, -0.02, 0.90, 0.025, -0.52, 0.46),
+        (3.10, 0.05, 0.88, 0.025, -0.58, 0.52),
+        (1.42, 0.10, 0.90, 0.025, -0.62, 0.65),
+        (0.40, 0.10, 0.90, 0.025, -0.62, 0.62),
+        (-2.68, 0.05, 0.90, 0.025, -0.62, 0.66),
+        (-5.20, 0.02, 0.90, 0.025, -0.60, 0.36),
+        (-6.28, -0.02, 0.90, 0.025, -0.56, 0.46),
+        (-6.82, -0.02, 0.90, 0.025, -0.52, 0.44),
     ):
         ring_pts: list[tuple[float, float]] = []
         origin = Vector((0.0, y_ctr, z_ctr))
@@ -762,7 +895,7 @@ def build_interior_bulkheads(
     )
     bmesh.ops.create_cube(
         tb_bm, size=1.0,
-        matrix=Matrix.Translation((0.0, -3.95, 0.25)) @ Matrix.Diagonal((0.68, 2.35, 0.03, 1.0)),
+        matrix=Matrix.Translation((0.0, -3.95, 0.05)) @ Matrix.Diagonal((0.68, 2.35, 0.03, 1.0)),
     )
     bmesh.ops.recalc_face_normals(tb_bm, faces=tb_bm.faces)
     tb_me = bpy.data.meshes.new("CabinBulkheads")
@@ -786,13 +919,35 @@ def fix_cockpit_visibility_and_mast() -> None:
         lifted = 0
         for v in hw.data.vertices:
             wp = hw.matrix_world @ v.co
-            if abs(wp.x) < 0.08 and 2.55 < wp.y < 2.82 and 1.05 < wp.z < 1.210:
-                wp.z = 1.212
+            if abs(wp.x) < 0.08 and 2.55 < wp.y < 2.82 and 0.90 < wp.z < 1.060:
+                wp.z = 1.062
                 v.co = hw.matrix_world.inverted() @ wp
                 lifted += 1
         if lifted:
             hw.data.update()
             print(f"[tu2] lifted {lifted} ExteriorHardware radio-mast base verts flush above canopy roof")
+
+        # Strip stray aft-ramp hood rails behind Y=-4.25 that dropped below exterior_hide_cap's
+        # Z>0.61 threshold when the aft gunner ramp was shaved flush into the tailcone.
+        mw_hw = hw.matrix_world
+        bm_hw = bmesh.new()
+        bm_hw.from_mesh(hw.data)
+        stray_bars = [
+            f for f in bm_hw.faces
+            if abs((mw_hw @ f.calc_center_median()).x) < 0.30
+            and -5.10 < (mw_hw @ f.calc_center_median()).y < -4.25
+            and 0.48 < (mw_hw @ f.calc_center_median()).z < 0.68
+        ]
+        if stray_bars:
+            n_sb = len(stray_bars)
+            bmesh.ops.delete(bm_hw, geom=stray_bars, context="FACES")
+            orphan = [v for v in bm_hw.verts if not v.link_faces]
+            if orphan:
+                bmesh.ops.delete(bm_hw, geom=orphan, context="VERTS")
+            bm_hw.to_mesh(hw.data)
+            hw.data.update()
+            print(f"[tu2] stripped {n_sb} stray lowered aft-ramp rail faces from ExteriorHardware")
+        bm_hw.free()
 
     ws = bpy.data.objects.get("WindscreenFrame")
     if ws is not None and ws.type == "MESH":
@@ -802,7 +957,7 @@ def fix_cockpit_visibility_and_mast() -> None:
         to_del = [
             f for f in bm.faces
             if 2.618 < (mw @ f.calc_center_median()).y < 2.860
-            and 0.920 < (mw @ f.calc_center_median()).z < 1.020
+            and 0.770 < (mw @ f.calc_center_median()).z < 0.870
         ]
         if to_del:
             n_del = len(to_del)
@@ -923,6 +1078,12 @@ def main() -> None:
         f"[tu2] classified source skins: fuse={len(fuse_parts)} nac={len(nac_parts)} "
         f"wing={len(wing_parts)} tail={len(tail_parts)} finL={len(fin_l_parts)} finR={len(fin_r_parts)}"
     )
+
+    # Apply Spec 0138 shape refinement BEFORE building envelopes, control-surface bisections,
+    # cockpit aperture cut, glazing split, and hardware classification so all parts stay 100% locked!
+    deform_fuse_and_canopy_objects(fuse_parts + [by_name["Object_9"], by_name["Object_25"], by_name["Object_4"]])
+    deform_inner_wing_objects(wing_parts)
+    deform_twin_fin_objects(fin_l_parts + fin_r_parts)
 
     # Keep UNDECIMATED envelopes for razor-accurate hinge ray-casting & normal transfer
     fuse_env = join_objects([duplicate_mesh(o, f"FE_{i}", col_env) for i, o in enumerate(fuse_parts)], "FuseEnv", col_env)
@@ -1100,7 +1261,7 @@ def main() -> None:
     pilot_glz_parts, aft_nose_glz_parts = [], []
     for o in o9_parts:
         mn, mx = obj_bbox(o)
-        if mn.y > 0.2 and mx.y < 3.4 and mx.z > 0.8:
+        if mn.y > 0.2 and mx.y < 3.4 and mx.z > 0.65:
             pilot_glz_parts.append(o)
         else:
             aft_nose_glz_parts.append(o)
@@ -1176,9 +1337,9 @@ def main() -> None:
 
         # 8d. STRIP crude source gun barrels (replaced by crisp authored ArmamentDetails)
         if abs(c.x) < 0.08 and (
-            (-5.40 < c.y < -4.40 and 0.55 < c.z < 0.80)      # dorsal_aft old barrel
+            (-5.40 < c.y < -4.40 and 0.42 < c.z < 0.72)      # dorsal_aft old barrel
             or (-7.30 < c.y < -6.50 and -0.75 < c.z < -0.50)  # ventral old barrel
-            or (-0.45 < c.y < 0.60 and 0.85 < c.z < 1.25)     # dorsal_fwd old barrel
+            or (-0.45 < c.y < 0.60 and 0.60 < c.z < 1.15)     # dorsal_fwd old barrel
         ):
             bpy.data.objects.remove(o, do_unlink=True)
             stripped["old_guns"] += 1
@@ -1208,16 +1369,16 @@ def main() -> None:
             (prop_l_parts if c.x < 0 else prop_r_parts).append(o)
             continue
 
-        # 8h. Pilot & navigator cockpit zone (|X| < 0.50, Y in [0.40..3.20], Z in [-0.45..1.25]):
+        # 8h. Pilot & navigator cockpit zone (|X| < 0.50, Y in [0.40..3.20], Z in [-0.45..1.12]):
         #     Keep genuine exterior canopy frame hoops/rails hugging pilot_glass_bvh; STRIP all interior junk!
-        if abs(c.x) < 0.50 and 0.40 < c.y < 3.20 and mn.z > -0.45 and mx.z < 1.25:
+        if abs(c.x) < 0.50 and 0.40 < c.y < 3.20 and mn.z > -0.45 and mx.z < 1.12:
             verts_list = list(o.data.vertices)
             step = max(1, len(verts_list) // 16)
             sample_vs = [o.matrix_world @ v.co for v in verts_list[::step]]
             dists = [pilot_glass_bvh.find_nearest(v)[3] for v in sample_vs]
             max_d = max(dists) if dists else 9.0
             mean_d = sum(dists) / len(dists) if dists else 9.0
-            if mean_d < 0.045 and max_d < 0.090 and mn.z > 0.58:
+            if mean_d < 0.045 and max_d < 0.090 and mn.z > 0.43:
                 (ws_frame_parts if c.y >= 2.595 else hood_frame_parts).append(o)
             else:
                 bpy.data.objects.remove(o, do_unlink=True)
@@ -1309,6 +1470,7 @@ def main() -> None:
         mats_final = create_common_materials(TEX_DIR, "tu2", load_airframe=True)
         mats["airframe"] = mats_final["airframe"]
     else:
+        mats["airframe"].name = "airframe"
         for o in painted:
             ensure_box_uvs(o)
 
@@ -1436,11 +1598,11 @@ def main() -> None:
         repivot_and_parent(tw_hub_mesh, tw_piv, twh)
 
     # 15. Contract cockpit stubs (placed strictly inside cockpit well, parented under CockpitInterior)
-    empty_node("CockpitInterior", (0.0, 2.240, 1.005), col_cock)
-    empty_node("CockpitStatic", (0.0, 2.240, 1.005), col_cock)
+    empty_node("CockpitInterior", (0.0, 2.240, 0.855), col_cock)
+    empty_node("CockpitStatic", (0.0, 2.240, 0.855), col_cock)
     empty_node("DamageSmokeAnchor", (0.0, 1.20, 0.25), col_ext)
-    add_fallback_floor(col_cock, mats, center=(0.0, 2.22, 0.18), size=(0.66, 1.44, 0.03))
-    add_needle_stubs(col_cock, mats, origin=(0.0, 2.72, 0.68))
+    add_fallback_floor(col_cock, mats, center=(0.0, 2.22, 0.03), size=(0.66, 1.44, 0.03))
+    add_needle_stubs(col_cock, mats, origin=(0.0, 2.72, 0.53))
     fix_cockpit_visibility_and_mast()
     hang_parts("tu2")
 

@@ -209,7 +209,7 @@
       "name": "waist_l",
       "pivot": [
         -3.02,
-        -1.2,
+        -0.95,
         0.03
       ],
       "gun": {
@@ -240,7 +240,7 @@
       "computingSight": false,
       "crew": [
         -3.02,
-        -0.75,
+        -0.55,
         0.03
       ],
       "crewMemberId": "crew_waist",
@@ -275,7 +275,7 @@
       "name": "waist_r",
       "pivot": [
         -3.02,
-        1.2,
+        0.95,
         0.03
       ],
       "gun": {
@@ -306,7 +306,7 @@
       "computingSight": false,
       "crew": [
         -3.02,
-        0.75,
+        0.55,
         0.03
       ],
       "crewMemberId": "crew_waist",
