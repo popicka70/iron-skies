@@ -1,6 +1,6 @@
 # 0142 — Online Managed Server List, Ready Room Server Admin & RBAC Controls
 
-**Status:** active
+**Status:** done
 **Updated:** 2026-12-28
 **Area:** net, UI, security, server, deploy, localization, docs
 
@@ -74,22 +74,22 @@ improvements building on [ADR-0062](../adr/0062-oidc-online-authentication.md) a
 ## Plan
 
 1. [x] Author Spec `0142` and branch `feature/0142-online-managed-servers-and-admin-access` — one commit.
-2. [ ] Implement engine-free `ManagedServerListModel`, `OidcTokenValidator` JWT admin-claim
+2. [x] Implement engine-free `ManagedServerListModel`, `OidcTokenValidator` JWT admin-claim
    extraction, `OidcAccessStore` declarative/email/IdP admin roles, optional `Admins` wire tail
    in `OidcNetProtocol`, and comprehensive unit tests — one commit.
-3. [ ] Wire server CLI flags (`--oidc-admin`, `--oidc-admin-claim`, `--oidc-admin-role`),
+3. [x] Wire server CLI flags (`--oidc-admin`, `--oidc-admin-claim`, `--oidc-admin-role`),
    `deploy/server/` (`compose.yaml`, `entrypoint.sh`, `env.example`, `setup.sh`), Ready Room
    lobby-peer inclusion in `NetworkServer.Oidc`, Python deploy tests, and headless
    `tools/net_oidc_test.sh` coverage — one commit.
-4. [ ] Add `ManagedServerHttpClient`, **Direct Connect** managed-server dropdown + `host:port`
+4. [x] Add `ManagedServerHttpClient`, **Direct Connect** managed-server dropdown + `host:port`
    splitting + server-browser `[OFFICIAL]` listing in `Launcher.OnlineUi.cs` /
    `Launcher.ServerBrowser.cs`, **Server Admin** button on `ReadyRoomPanel.cs`, direct
    `OpenAdminDirectly()` modal flow + Owner-only offline **Admins** management section in
    `InGameMenu.AdminPanel.cs` — one commit.
-5. [ ] Add 29-locale translations (`tools/check_locales.py`), capture and visually inspect
+5. [x] Add 29-locale translations (`tools/check_locales.py`), capture and visually inspect
    `1280×720` Online and Ready Room + Server Admin screenshots, update `docs/dedicated-server.md`,
    `docs/multiplayer.md`, `docs/ui.md`, and `docs/wiki/multiplayer-and-globe.md`, and pass full
-   `tools/run_gates.sh` — one commit.
+   `tools/run_gates.sh` — completed.
 
 ## Acceptance and verification
 
@@ -127,7 +127,7 @@ zero overlap or clipping.
 
 ## Remaining work
 
-Steps 2–5 in progress.
+None.
 
 ## Changelog
 
@@ -135,3 +135,10 @@ Steps 2–5 in progress.
   Ready Room direct Server Admin access, Ready Room lobby peer moderation fix, declarative
   `IRON_SKIES_ADMINS`, Owner offline admin management, and optional OIDC JWT claim-to-role
   mapping.
+- 2026-12-28 — done — implemented all five steps across engine-free core, server CLI/deploy,
+  client Online & Ready Room/Admin UI, 29 locales (`1,218` keys each, `0` missing glyphs),
+  verified `1280×720` GPU captures (`docs/media/ui/online.png` plus Ready Room admin button &
+  modal), fixed `MergeTest.cs` orphan `AircraftVisual` `Free()` before `Quit` (`exit=0`), and
+  passed full `tools/run_gates.sh` (`15/15` checks: `4,944 + 59 = 5,003` C# unit tests,
+  `1,068` Python tests, `alloc 85.4 B/f`), `net_oidc_test.sh`, `net_registry_test.sh`,
+  `net_online_ops_test.sh`, and `net_online_playlist_test.sh`.

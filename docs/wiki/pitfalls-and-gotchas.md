@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-27
+updated: 2026-12-28
 covers:
   - "tools/**"
   - "game/scripts/**"
@@ -111,6 +111,7 @@ Hard-won debugging lessons so agents never repeat the same mistakes. Delete a bu
 - **Extracting old Git LFS assets (`git lfs smudge`):** `git show REV:path > out` writes the 130-byte LFS pointer text rather than the binary `.glb`/`.blend`/`.png`, breaking comparison scripts. Always pipe through `git show REV:path | git lfs smudge > out` (or copy the working file before rebuilding; guarded by `git-show-lfs-pointer`).
 - **Close lock fds across `dotnet` / MSBuild servers (`flock -o`):** Plain `flock /tmp/iron-skies-gate.lock` leaks the lock file descriptor to the persistent `VBCSCompiler` / MSBuild background server, stalling subsequent gate lanes for up to 10 minutes; wrap gates with `DOTNET_CLI_DO_NOT_USE_MSBUILD_SERVER=1 flock -o /tmp/iron-skies-gate.lock ...` (or pass `--disable-build-servers` to `dotnet build`).
 - **Verify `check_crew_stations.py --require-all` on every multi-crew aircraft before integration:** Run `python3 tools/check_crew_stations.py --require-all` before queueing any multi-crew aircraft branch so `*_stations.glb`, camera mounts, and `CrewManifest` bindings are validated with `0` pending warnings before merge.
+- **`Free()` (never `QueueFree()`) orphan C# `Node`s before `GetTree().Quit()` in `_Ready()` (`MergeTest.cs`):** Calling `QueueFree()` on `Node` instances never added to the `SceneTree` leaves their C# bindings alive when `_Ready()` exits immediately via `GetTree().Quit()`, aborting Godot 4.7.2 Mono shutdown with `FATAL: Condition "csharp_lang && !csharp_lang->script_bindings.is_empty()" is true` (`exit=134`). Always call `.Free()` on unparented test nodes before quitting.
 
 ## Key Entry Points
 
