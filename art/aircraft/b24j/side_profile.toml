@@ -1,0 +1,144 @@
+# Side outline of the Consolidated B-24J-155-CO Liberator in the frame of the model (y forward, z up, metres).
+# Checked by tools/check_side_profile.py.
+#
+# Sources (measured only; never sampled from *_lod0.glb):
+#   A   USAAF AN 01-5E-3 p. ix general arrangement (Public Domain, docs/art/reference/b24j/b24j-AN01-5E-3.png):
+#       2032 x 2442 px; printed span 110'-0" (33.528 m, plan 2017 px = 60.159 px/m), nominal length 67'-2"
+#       (20.47 m extreme nose-to-tail gun envelope x=377..1654 = 1277 px => 62.384 px/m), height 17'-11"
+#       (5.461 m), fuselage depth 10'-5" (3.175 m), tailplane 26'-0" (7.925 m), fuselage width 7'-5" (2.261 m),
+#       prop dia 11'-7" (3.531 m), main track 25'-7-1/2" (7.811 m), wheelbase 16'-0" (4.877 m), 56" / 36" tyres.
+#
+# Frame: origin at sim CoG (29.8% MAC, s = 7.85 m, y = 7.85 - s), vertical side-envelope midpoint (y_px = 2198.0)
+# at z = +0.560 m (ground plane main -2.30 m, nose -2.42 m). Per Spec 0136 / PR #150, the high-wing root band
+# y in [-1.20, +1.50] is preserved above the bomb bay for main-gear retraction and skipped in top outline.
+
+tolerance_m = 0.04
+
+# Upper outline: A-6 nose turret, forward deck, flight-deck roof, Martin A-3D dorsal turret,
+# dorsal spine, twin oval vertical fins, and tail turret (skips astrodome, wing root, DF loop, aerials). [y, z]
+top = [
+  [ +7.15, +0.704], [ +6.80, +0.688], [ +5.80, +0.736], [ +5.10, +0.784],
+  [ +3.80, +1.329], [ +3.40, +1.329], [ +1.90, +1.618], [ -2.20, +1.217],
+  [ -4.40, +1.169], [ -5.80, +1.121], [ -7.20, +1.089], [ -8.30, +1.057],
+  [ -9.20, +2.596], [ -9.70, +2.868], [-10.20, +2.948], [-10.70, +2.868],
+  [-11.15, +2.612], [-11.85, +0.993],
+]
+
+# Lower outline: nose chin, flat bomb-bay keel, and upswept aft belly (skips tyres & ball turret). [y, z]
+bottom = [
+  [ +6.80, -1.299], [ +6.20, -1.492], [ +5.00, -1.588], [ +3.20, -1.700],
+  [ +1.80, -1.764], [ -1.40, -1.796], [ -2.60, -1.812], [ -6.00, -1.476],
+  [ -7.50, -1.283], [ -9.00, -1.075], [-10.50, -0.835], [-11.70, -0.610],
+]
+
+# Steep edges: stepped windscreen, twin oval fin LE, and twin rudder TE (A).
+[[edge]]
+name = "windscreen front face"
+node = ["ExteriorGlass", "ExteriorFrame"]
+edge = "front"
+z = 1.15
+y = 4.211
+
+[[edge]]
+name = "fin leading edge, lower"
+node = ["ExteriorSkin"]
+edge = "front"
+z = 1.30
+y = -8.789
+aft_of = -8.50
+
+[[edge]]
+name = "fin leading edge, mid"
+node = ["ExteriorSkin"]
+edge = "front"
+z = 1.80
+y = -8.821
+aft_of = -8.50
+
+[[edge]]
+name = "fin leading edge, upper"
+node = ["ExteriorSkin"]
+edge = "front"
+z = 2.30
+y = -8.965
+aft_of = -8.50
+
+[[edge]]
+name = "rudder trailing edge, lower"
+node = ["RudderL", "RudderR"]
+edge = "rear"
+z = 1.30
+y = -11.546
+
+[[edge]]
+name = "rudder trailing edge, mid"
+node = ["RudderL", "RudderR"]
+edge = "rear"
+z = 1.80
+y = -11.562
+
+[[edge]]
+name = "rudder trailing edge, upper"
+node = ["RudderL", "RudderR"]
+edge = "rear"
+z = 2.30
+y = -11.402
+
+# Single-part levels: horizontal tailplane elevator middle and twin rudder lower oval edge (A).
+[[level]]
+name = "tailplane elevator middle"
+node = ["ElevatorL", "ElevatorR"]
+window = [-11.50, -9.50]
+side = "middle"
+z = 0.857
+
+[[level]]
+name = "twin rudder lower oval edge"
+node = ["RudderL", "RudderR"]
+window = [-11.50, -10.50]
+side = "low"
+z = -0.450
+
+# Half-widths from AN 01-5E-3 plan & front views: 110'-0" wing, 26'-0" tailplane, 7'-5" fuselage (A).
+[[width]]
+name = "wingspan half-width"
+node = ["ExteriorSkin"]
+y = -0.42
+x = 16.765
+
+[[width]]
+name = "tailplane elevator half-span"
+node = ["ElevatorL", "ElevatorR"]
+y = -10.40
+x = 3.962
+
+[[width]]
+name = "fuselage half-width, forward"
+node = ["ExteriorSkin"]
+y = 4.50
+x = 1.056
+
+[[width]]
+name = "fuselage half-width, rear waist"
+node = ["ExteriorSkin"]
+y = -6.15
+x = 0.997
+
+# Standing parts: 56" main wheels, 36" nose wheel, inboard propeller disc (A).
+[[part]]
+name = "main wheels"
+node = ["GearWheelL_tyre", "GearWheelR_tyre"]
+at_y = { middle = -0.70 }
+at_z = { low = -2.30, high = -0.88 }
+
+[[part]]
+name = "nose wheel"
+node = ["GearWheelTail_tyre"]
+at_y = { middle = 4.18 }
+at_z = { low = -2.42, high = -1.51 }
+
+[[part]]
+name = "inboard propellers"
+node = ["PropellerBladesL1_0", "PropellerBladesL1_1", "PropellerBladesL1_2", "PropellerBladesR1_0", "PropellerBladesR1_1", "PropellerBladesR1_2"]
+at_y = { middle = 2.61 }
+at_z = { high = 2.385 }

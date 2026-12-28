@@ -115,7 +115,7 @@ PROP_RADIUS = 1.150  # Exact 2.300 m 2-blade AV-1 metal propeller
 
 # Fuselage slice planes enclosing the open cockpit + headrest (`FuselageCenter`) while
 # keeping the unbroken forward nose cowling back to the windscreen foot on `FuselageFront`.
-FUSELAGE_CUT_FRONT_Y = -0.820
+FUSELAGE_CUT_FRONT_Y = -0.700
 FUSELAGE_CUT_REAR_Y = -1.780
 
 # Exact landing gear contacts matching aircraft.json (Z_bot = -1.669 main, -0.470 tail)
@@ -136,32 +136,32 @@ SHKAS_MUZZLE_STBD = (0.170, 1.000, 0.652)   # Upper-cowl 7.62 mm ShKAS (synchron
 # ---------------------------------------------------------------------------
 # Authoritative Open-Cockpit Wrap-Around Windscreen Geometry (Shared with Cockpit!)
 # ---------------------------------------------------------------------------
-# Polikarpov I-16 Type 24 open-cockpit 2-bay wrap-around windscreen:
-#   - Forward bay (Y = -0.820..-1.050): flat central front glass (`ArmourPane`) +
+# Polikarpov I-16 Type 24 open-cockpit 2-bay wrap-around windscreen (calibrated MAM D800/D200 & FH):
+#   - Forward bay (Y = -0.700..-0.940): flat central front glass (`ArmourPane`) +
 #     curved angled side cheeks (`QuarterPanes`)
-#   - Aft wrap-around bay (Y = -1.050..-1.285): curved wrap-around side/brow slipstream
+#   - Aft wrap-around bay (Y = -0.940..-1.175): curved wrap-around side/brow slipstream
 #     deflector (`HoodPane`) ending cleanly open ahead of the pilot's head (eye at Y=-1.340)!
-WS_FOOT_Y = -0.820
-WS_MID_Y = -1.050
-WS_AFT_Y = -1.285
+WS_FOOT_Y = -0.700
+WS_MID_Y = -0.940
+WS_AFT_Y = -1.175
 
 # Flat central front windscreen pane (Blender frame):
-# Bottom Y=-0.820, Z=0.600; Top Y=-1.050, Z=0.862 -> dy=0.230, dz=0.262 -> rake 41.28 deg
-ARMOUR_Y_BOT = -0.820
-ARMOUR_Z_BOT = 0.600
-ARMOUR_Y_TOP = -1.050
-ARMOUR_Z_TOP = 0.862
+# Bottom Y=-0.700, Z=0.640; Top Y=-0.940, Z=0.842 -> dy=0.240, dz=0.202 -> rake 49.9 deg
+ARMOUR_Y_BOT = -0.700
+ARMOUR_Z_BOT = 0.640
+ARMOUR_Y_TOP = -0.940
+ARMOUR_Z_TOP = 0.842
 ARMOUR_HW_BOT = 0.116
 ARMOUR_HW_TOP = 0.104
 
 # (y_blender, half_width, sill_z, crown_z) along the wrap-around windscreen
 WS_STATIONS = [
-    (-1.285, 0.228, 0.555, 0.878),  # open aft wrap-around windscreen arch (open sky behind!)
-    (-1.170, 0.230, 0.560, 0.872),  # mid-aft wrap-around side wing
-    (-1.050, 0.226, 0.566, 0.862),  # central windscreen bow arch (top of flat front pane)
-    (-0.960, 0.214, 0.576, 0.768),  # forward quarter cheek mid
-    (-0.880, 0.198, 0.588, 0.678),  # forward quarter cheek front
-    (-0.820, 0.172, 0.598, 0.604),  # windscreen foot rim seated on forward cowling deck
+    (-1.175, 0.228, 0.562, 0.850),  # open aft wrap-around windscreen arch (open sky behind!)
+    (-1.055, 0.230, 0.575, 0.848),  # mid-aft wrap-around side wing
+    (-0.940, 0.226, 0.592, 0.844),  # central windscreen bow arch (top of flat front pane)
+    (-0.855, 0.214, 0.608, 0.770),  # forward quarter cheek mid
+    (-0.775, 0.198, 0.624, 0.704),  # forward quarter cheek front
+    (-0.700, 0.172, 0.638, 0.644),  # windscreen foot rim seated on forward cowling deck
 ]
 
 
@@ -807,7 +807,7 @@ def build_fin_and_rudder(
 
     # Smooth cylindrical hinge-nose fairing on Rudder so deflecting +-28 deg never opens a slit
     rud_nose = cylinder(
-        "RudderHingeNose", (0.0, hinge_y, 0.68), 0.032, 1.38,
+        "RudderHingeNose", (0.0, hinge_y, 0.67), 0.030, 1.32,
         exterior, mats["airframe"], axis=(0.0, 0.0, 1.0), vertices=14,
     )
     rud_surf = join_meshes("RudderSurface", [rud_surf, rud_nose], exterior)
@@ -1270,10 +1270,10 @@ def build_open_cockpit_windscreen_and_legacy(
     # U-shaped padded leather coaming wrapping around the open cockpit sill (port -> aft -> stbd)
     coam_pts = []
     for k in range(25):
-        ang = math.pi * (-0.15 + 1.30 * k / 24.0)  # wraps rear semicircle around cockpit opening
-        cx = 0.255 * math.cos(ang)
-        cy = -1.28 - 0.24 * math.sin(ang)
-        cz = 0.520 + 0.065 * max(0.0, math.sin(ang))
+        ang = math.pi * (-0.05 + 1.10 * k / 24.0)  # wraps cleanly from aft windscreen sill around rear opening
+        cx = 0.240 * math.cos(ang)
+        cy = WS_AFT_Y - 0.35 * math.sin(ang)
+        cz = 0.545 + 0.045 * max(0.0, math.sin(ang))
         coam_pts.append((cx, cy, cz))
     coam_hw.append(clean_tube("CockpitLeatherCoaming", coam_pts, 0.024, exterior, mats["leather"], resolution=1))
 
@@ -1480,8 +1480,110 @@ def bake_geometry_buffers(objects: list[bpy.types.Object], out_dir: str, size: i
 # ---------------------------------------------------------------------------
 
 
+def _smooth(a: float, b: float, v: float) -> float:
+    t = max(0.0, min(1.0, (v - a) / (b - a)))
+    return t * t * (3.0 - 2.0 * t)
+
+
+def _pl_interp(table: list[tuple[float, float]], x: float) -> float:
+    if x <= table[0][0]:
+        return table[0][1]
+    if x >= table[-1][0]:
+        return table[-1][1]
+    for (x0, y0), (x1, y1) in zip(table, table[1:]):
+        if x0 <= x <= x1:
+            t = (x - x0) / max(1e-9, x1 - x0)
+            s = t * t * (3.0 - 2.0 * t)
+            return y0 + (y1 - y0) * s
+    return table[-1][1]
+
+
+def reshape_i16_buckets(buckets: dict[str, list[dict]]) -> None:
+    """Spec 0140 outline corrections against calibrated MAM Type 24 (D800/D200), Flying Heritage & FM 30-34:
+    1. Lift forward upper cowling deck behind M-63 cowl to meet windscreen foot at z=0.640 m (y=-0.70).
+    2. Raise bloated lower belly & rear fuselage underside flush with wing centre section & MAM contour.
+    3. Narrow overly bloated rear fuselage Karman taper (y=-1.75..-3.75) to FM 30-34 planform (0.386 m at y=-2.30).
+    4. Soften high fin-root dorsal toe at y=-2.80 & round upper fin/rudder TE crown (+2.2 cm height, +5.5% upper chord).
+    5. Scale horizontal tailplane outboard half-span to published 1.725 m (3.45 m span).
+    """
+    deck_dz = [
+        (-1.25, 0.000), (-1.00, 0.025), (-0.70, 0.056), (-0.55, 0.060),
+        (-0.20, 0.067), (0.15, 0.068), (0.50, 0.046), (0.85, 0.018), (1.15, 0.000),
+    ]
+    belly_dz = [
+        (-4.25, 0.104), (-4.08, 0.104), (-3.80, 0.102), (-3.50, 0.096), (-3.15, 0.093),
+        (-2.60, 0.132), (-2.05, 0.154), (-1.50, 0.135), (-1.10, 0.130), (-0.60, 0.133),
+        (0.00, 0.114), (0.32, 0.045), (0.55, 0.000),
+    ]
+    # Approximate upper spine / fade-out Z ceiling for belly lift along fuselage length
+    belly_z_top = [
+        (-4.25, 0.08), (-3.80, 0.26), (-3.20, 0.48), (-2.40, 0.55), (-1.50, 0.12), (0.60, 0.12),
+    ]
+    belly_z_bot = [
+        (-4.25, -0.14), (-3.80, -0.21), (-3.15, -0.37), (-2.60, -0.49), (-2.05, -0.57),
+        (-1.50, -0.63), (0.00, -0.67), (0.60, -0.69),
+    ]
+    rear_x_scale = [
+        (-3.85, 1.000), (-3.55, 0.940), (-3.15, 0.860), (-2.70, 0.810),
+        (-2.30, 0.790), (-1.95, 0.880), (-1.65, 1.000),
+    ]
+
+    for isl in buckets["fuselage"]:
+        new_v = []
+        for v in isl["verts"]:
+            x, y, z = v.x, v.y, v.z
+            # 1. Forward upper deck lift
+            if -1.25 < y < 1.15 and z > 0.10:
+                wz_top = _smooth(0.10, 0.45, z)
+                z += _pl_interp(deck_dz, y) * wz_top
+            # 2. Belly lift (uses local vertical fraction so thin tailcone lifts cleanly too)
+            if y < 0.55:
+                zt = _pl_interp(belly_z_top, y)
+                zb = _pl_interp(belly_z_bot, y)
+                if z < zt:
+                    u_b = max(0.0, min(1.0, (zt - z) / max(0.08, zt - zb)))
+                    wz_bot = u_b * u_b * (3.0 - 2.0 * u_b)
+                    z += _pl_interp(belly_dz, y) * wz_bot
+            # 3. Rear fuselage half-width taper
+            if -3.85 < y < -1.65:
+                x *= _pl_interp(rear_x_scale, y)
+            new_v.append(Vector((x, y, z)))
+        isl["verts"] = new_v
+
+    # 4. Vertical fin & rudder crown + fin-root toe polish (keeps hinge_y = -3.612 vertical!)
+    hinge_y = -3.612
+    for isl in buckets["fin_rudder"]:
+        new_v = []
+        for v in isl["verts"]:
+            x, y, z = v.x, v.y, v.z
+            # Lower overly proud fin-root dorsal toe around y=-2.80
+            if y > -3.02 and z < 0.82:
+                w_toe = _smooth(-3.02, -2.82, y) * (1.0 - _smooth(0.68, 0.82, z))
+                z -= 0.044 * w_toe
+            # Lift upper crown slightly & round upper rudder TE aftward around vertical hinge_y
+            dz_tip = 0.022 * _smooth(0.72, 1.38, z)
+            z += dz_tip
+            if y < hinge_y and z > 0.65:
+                scale_aft = 1.0 + 0.060 * _smooth(0.65, 1.15, z)
+                y = hinge_y + (y - hinge_y) * scale_aft
+            new_v.append(Vector((x, y, z)))
+        isl["verts"] = new_v
+
+    # 5. Horizontal tailplane half-span -> 1.723 m (keeps root inside fuselage at |x|<=0.12 fixed) & +18 mm z alignment
+    tp_scale = (1.723 - 0.120) / (1.6773 - 0.120)
+    for key, sgn in (("tailplane_l", -1.0), ("tailplane_r", 1.0)):
+        for isl in buckets[key]:
+            new_v = []
+            for v in isl["verts"]:
+                ax = abs(v.x)
+                nx = sgn * (0.120 + (ax - 0.120) * tp_scale) if ax > 0.120 else v.x
+                new_v.append(Vector((nx, v.y, v.z + 0.018)))
+            isl["verts"] = new_v
+
+
 def main() -> None:
     fast = os.environ.get("AIRCRAFT_FAST", "0") == "1"
+    scratch_glb = os.environ.get("AIRCRAFT_SCRATCH_GLB", "")
     root = Path(__file__).resolve().parents[2]
     model_dir = root / "game" / "assets" / "aircraft" / ID / "model"
     source_dir = root / "art" / "aircraft" / ID
@@ -1491,6 +1593,7 @@ def main() -> None:
 
     # 1. Extract verified CC0 1.0 mgg8 Polikarpov I-16 meshes (strip all materials/textures/UVs/decals/junk)
     buckets = extract_mgg8_i16(SRC_GLB)
+    reshape_i16_buckets(buckets)
 
     # 2. Clean Iron Skies scene
     reset_scene()
@@ -1597,14 +1700,14 @@ def main() -> None:
     exterior.objects.link(env_tpr)
 
     elev_l_res = rebuild_trailing_surface(
-        "ElevatorL", -1.0, 0.215, 1.540, -3.760, -3.810,
+        "ElevatorL", -1.0, 0.215, 1.584, -3.760, -3.812,
         static_objs=[tp_l], envelope_objs=[env_tpl],
         collection=exterior, mat=mats["airframe"],
         gap=0.008, end_gap=0.010, n_span=15, n_chord=8,
         nose_scale=0.95, line_is_axis=False, envelope_min_nz=0.30,
     )
     elev_r_res = rebuild_trailing_surface(
-        "ElevatorR", +1.0, 0.215, 1.540, -3.760, -3.810,
+        "ElevatorR", +1.0, 0.215, 1.584, -3.760, -3.812,
         static_objs=[tp_r], envelope_objs=[env_tpr],
         collection=exterior, mat=mats["airframe"],
         gap=0.008, end_gap=0.010, n_span=15, n_chord=8,
@@ -1767,6 +1870,12 @@ def main() -> None:
     bpy.context.preferences.filepaths.save_version = 0
     blend_path = str(source_dir / f"{ID}.blend")
     close_skin()  # spec 0119: nothing see-through where the game culls back faces
+    if scratch_glb:
+        Path(scratch_glb).parent.mkdir(parents=True, exist_ok=True)
+        objects = collection_objects(exterior) + collection_objects(cockpit)
+        export_glb(scratch_glb, objects)
+        print(f"Wrote scratch {scratch_glb}")
+        return
     bpy.ops.wm.save_as_mainfile(filepath=blend_path)
 
     glb_path = str(model_dir / f"{ID}_lod0.glb")

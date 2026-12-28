@@ -1,0 +1,169 @@
+# Side outline of the Hawker Typhoon Mk Ib (late production, bubble canopy) in the frame of the model
+# (y forward, z up, metres). Checked by tools/check_side_profile.py.
+#
+# Sources (strictly public domain / CC0; measure-only, never committed to the repository):
+#   E   Imperial War Museums starboard side photograph of Hawker Typhoon FR Mk Ib EK427 (March 1945,
+#       HawkerTyphoonFR1b.jpg, 1300x981 px, expired UK Crown Copyright / Public Domain), leveled -12.62 deg CW
+#       to the propeller disc verticality & Napier Sabre exhaust/thrust axis (spinner centerline y_th = 636.8 px
+#       at z = THRUST_Z = -0.050 m), scaled by authoritative length 9.732 m (122.277 px/m = 8.178 mm/px; lower
+#       4-blade de Havilland propeller blade radius 2.15 m vs real 2.135 m = 1.008; spinner backplate top
+#       0.409 m above thrust line = +0.359 m).
+#   Z   San Diego Air & Space Museum Flickr Commons port side photograph of Hawker Typhoon Mk Ib ZO-Z
+#       (15_Hawker_Typhoon_(15837610252).jpg, 1480x875 px, Public Domain / No known copyright restrictions),
+#       flipped nose-right & leveled -12.60 deg CW (prop blade vertical within 1.5 px over 400 px; 142.637 px/m
+#       = 7.011 mm/px), cross-checking cowling, chin radiator, Sabre exhaust slot, rear monocoque spine/belly,
+#       tailplane height, fin/rudder, and undercarriage.
+#   F   US War Department FM 30-30 (April 1943, p. 83 "TYPHOON", Public Domain, US Federal work) orthographic
+#       3-view (64.632 px/m side = 15.47 mm/px; 64.542 px/m plan span on 12.674 m = 41 ft 7 in), providing
+#       orthographic plan half-widths and chin/cowling/fuselage/tail silhouette cross-check.
+#   G   art/aircraft/typhoon-1b/gear_reference.toml (4.13 m main track, 0.86 m main tyre, 0.33 m retractable
+#       tail wheel, 6.8 m wheelbase on unloaded/extended Dowty oleos).
+#
+# Frame: Blender +X starboard, +Y nose, +Z up, metres; spinner tip at y = +4.400, rudder trailing-edge tip at
+# y = -5.332 (overall length 9.732 m exact, span 12.674 m), thrust line z = -0.050.
+
+tolerance_m = 0.03
+
+# Upper outline: spinner, Sabre IIA cowling (E, Z, F), windscreen & bubble canopy (E), rear spine & fin/rudder (E, Z, F).
+top = [
+  [4.20, 0.165], [4.00, 0.285], [3.80, 0.370], [3.50, 0.435], [3.00, 0.495],
+  [2.50, 0.525], [2.00, 0.545], [1.50, 0.550],
+  # Windscreen & blown bubble canopy crown (E: EK427, cross-checked against Z & F)
+  [1.00, 0.735], [0.80, 0.820], [0.50, 0.850], [0.20, 0.825], [-0.10, 0.750], [-0.40, 0.630],
+  # Rear monocoque fuselage spine (E & Z)
+  [-1.00, 0.475], [-1.50, 0.455], [-2.00, 0.425], [-2.50, 0.390], [-3.00, 0.355], [-3.50, 0.315],
+  # Vertical fin & rounded upper rudder crown (E, Z, F)
+  [-3.90, 0.670], [-4.20, 1.190], [-4.50, 1.440], [-4.70, 1.495], [-4.90, 1.430], [-5.10, 1.250],
+]
+
+# Lower outline: Sabre chin radiator bath (E, Z, F), rear fuselage belly & deep lower rudder (E, Z).
+bottom = [
+  [3.50, -1.195], [3.20, -1.185], [2.90, -1.095],
+  [-0.50, -0.905], [-1.00, -0.860], [-1.50, -0.815], [-2.00, -0.770],
+  [-2.50, -0.720], [-3.00, -0.665], [-3.50, -0.610], [-4.00, -0.550],
+  # Deep lower rudder fairing below rear belly (E, Z)
+  [-4.50, -0.630], [-4.80, -0.640], [-5.10, -0.580],
+]
+
+# Steep edges: fin leading edge and rudder trailing edge (E, Z, F).
+[[edge]]
+name = "fin leading edge, low"
+node = ["ExteriorStatic"]
+edge = "front"
+z = 0.55
+y = -3.840
+aft_of = -3.0
+
+[[edge]]
+name = "fin leading edge, mid"
+node = ["ExteriorStatic"]
+edge = "front"
+z = 0.85
+y = -3.960
+aft_of = -3.0
+
+[[edge]]
+name = "fin leading edge, high"
+node = ["ExteriorStatic"]
+edge = "front"
+z = 1.15
+y = -4.160
+aft_of = -3.0
+
+[[edge]]
+name = "fin leading edge, upper"
+node = ["ExteriorStatic"]
+edge = "front"
+z = 1.35
+y = -4.340
+aft_of = -3.0
+
+[[edge]]
+name = "rudder trailing edge, low"
+node = ["RudderSurface"]
+edge = "rear"
+z = -0.25
+y = -5.300
+
+[[edge]]
+name = "rudder trailing edge, mid"
+node = ["RudderSurface"]
+edge = "rear"
+z = 0.15
+y = -5.330
+
+[[edge]]
+name = "rudder trailing edge, high"
+node = ["RudderSurface"]
+edge = "rear"
+z = 0.55
+y = -5.330
+
+[[edge]]
+name = "rudder trailing edge, upper"
+node = ["RudderSurface"]
+edge = "rear"
+z = 0.95
+y = -5.270
+
+# Levels: tailplane/elevator middle height (E, Z) and bubble canopy sill rails (E).
+[[level]]
+name = "elevator hinge line"
+node = ["ElevatorMesh_L", "ElevatorMesh_R"]
+side = "middle"
+window = [-4.60, -4.40]
+z = 0.110
+
+[[level]]
+name = "hood glass, lower edge mid"
+node = ["CanopyHoodGlass"]
+side = "low"
+window = [-0.20, 0.40]
+z = 0.445
+tolerance_m = 0.025
+
+# Half-widths from orthographic plan view of F (FM 30-30 April 1943, 64.542 px/m on 12.674 m span).
+[[width]]
+name = "rear fuselage, half width at y -1.50"
+node = ["FuselageRear"]
+y = -1.50
+x = 0.395
+tolerance_m = 0.025
+
+[[width]]
+name = "rear fuselage, half width at y -2.50"
+node = ["FuselageRear"]
+y = -2.50
+x = 0.325
+tolerance_m = 0.025
+
+[[width]]
+name = "rear fuselage, half width at y -3.50"
+node = ["FuselageRear"]
+y = -3.50
+x = 0.256
+tolerance_m = 0.025
+
+# Standing parts: wide-track main wheels (G: 6.8 m wheelbase extended oleo ahead of tail wheel -4.290),
+# retractable tail wheel, and Sabre exhaust slot along thrust line (E, Z, G).
+[[part]]
+name = "main wheel"
+node = ["GearWheelL_tyre", "GearWheelR_tyre"]
+at_y = { middle = 2.510 }
+at_z = { middle = -1.950 }
+tolerance_m = 0.05
+
+[[part]]
+name = "tail wheel"
+node = ["GearWheelTail_tyre"]
+at_y = { middle = -4.290 }
+at_z = { middle = -0.785 }
+tolerance_m = 0.05
+
+[[part]]
+name = "Sabre exhaust stub row"
+node = ["ExteriorHardware"]
+y = [2.10, 3.45]
+z = [-0.18, 0.15]
+at_z = { middle = -0.070 }
+tolerance_m = 0.03

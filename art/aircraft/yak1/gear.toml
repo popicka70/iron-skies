@@ -1,7 +1,7 @@
 # Yak-1: one oleo leg per side with a half fork on the inboard side of the wheel, folding side brace at the front spar; the leg swings
 # inward into the wing nose. The tail wheel stays down in the game (owner decision), so its old bay is closed.
-base = "52712252dae3e4b100756602afe62a2db55406455d4afb37f19641f3be2fc50b"
-base_size = 5703269
+base = "ed8067bbc0ca8d95be72cf6f8fd6811e28bd10ec35d4988907af155b2f028dd7"
+base_size = 5681159
 
 # The walls of the old tail wheel bay (the patch lies above their lower edge).
 [[clean]]

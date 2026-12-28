@@ -44,3 +44,61 @@ require_extended_heads = true
 gate = true
 bars = ["Inner *"]
 not_a_support = ["*shadow*"]
+
+# Measured cockpit stations of the real Consolidated B-24J Liberator in the frame of the model
+# (x right, y forward, z up, metres; spec 0139).
+# Sources (measured only; reference-photos/ is never committed):
+#   EC1  USAAF AN 01-5EC-1 Pilot's Flight Operating Instructions for B-24D/J (Public Domain),
+#        Section I Fig. 9 (Engine Controls and Instruments, pp. 10-11) and Fig. 10 (Flight
+#        Controls and Instruments, p. 12: #5 Airspeed, #6 Directional Gyro, #7 Gyro Horizon,
+#        #10 Altimeter, #11 Turn & Bank, #12 Rate of Climb, #15-#18 C-1 & trim wheels).
+#   USAF Straight-on wartime USAF B-24 cockpit photograph (B24-Cockpit_USAF.jpg, Public Domain)
+#        & NMUSAF B-24D Strawberry Bitch cockpit photographs (Public Domain; calibrated from
+#        standard 3-1/8 in / 79.4 mm AN bezels).
+[layout]
+item = [
+  { name = "pilot's eye", eye = true, x_mid = [-0.410, 0.020], y_mid = [3.400, 0.040], z_mid = [1.080, 0.025], source = "EC1, USAF" },
+  # Shock-mounted Pilot Blind-Flying 6-Pack (EC1 Fig. 10 & USAF: top #5 Airspeed / #6 Direction / #7 Horizon; bottom #10 Altitude / #11 TurnBank / #12 Climb)
+  { name = "Airspeed dial", objects = ["Airspeed dial"], x_mid = [-0.514, 0.020], y_mid = [3.993, 0.025], z_mid = [0.892, 0.018], source = "EC1 Fig. 10 #5, USAF" },
+  { name = "Direction dial (Directional Gyro)", objects = ["Direction dial"], x_mid = [-0.410, 0.020], y_mid = [3.993, 0.025], z_mid = [0.892, 0.018], source = "EC1 Fig. 10 #6, USAF" },
+  { name = "Horizon dial (Gyro Horizon)", objects = ["Horizon dial"], x_mid = [-0.306, 0.020], y_mid = [3.993, 0.025], z_mid = [0.892, 0.018], source = "EC1 Fig. 10 #7, USAF" },
+  { name = "Altitude dial (Altimeter)", objects = ["Altitude dial"], x_mid = [-0.514, 0.020], y_mid = [3.993, 0.025], z_mid = [0.796, 0.018], source = "EC1 Fig. 10 #10, USAF" },
+  { name = "TurnBank dial", objects = ["TurnBank dial"], x_mid = [-0.410, 0.020], y_mid = [3.993, 0.025], z_mid = [0.796, 0.018], source = "EC1 Fig. 10 #11, USAF" },
+  { name = "Climb dial (Rate of Climb)", objects = ["Climb dial"], x_mid = [-0.306, 0.020], y_mid = [3.993, 0.025], z_mid = [0.796, 0.018], source = "EC1 Fig. 10 #12, USAF" },
+  # Port outboard auxiliary gauges, gear warning lamps & 3-axis trim pod (EC1 Fig. 10, USAF)
+  { name = "Flap position dial", objects = ["Flap dial"], x_mid = [-0.715, 0.025], y_mid = [4.014, 0.025], z_mid = [0.880, 0.020], source = "EC1 Fig. 10 #9, USAF" },
+  { name = "Port suction dial", objects = ["PortSuction dial"], x_mid = [-0.825, 0.025], y_mid = [4.014, 0.025], z_mid = [0.795, 0.020], source = "EC1 Fig. 10, USAF" },
+  { name = "Fuel quantity dial", objects = ["FuelQty dial"], x_mid = [-0.795, 0.025], y_mid = [4.014, 0.025], z_mid = [0.718, 0.020], source = "EC1 Fig. 10, USAF" },
+  { name = "Port hydraulic pressure dial", objects = ["PortHydraulic dial"], x_mid = [-0.680, 0.025], y_mid = [4.014, 0.025], z_mid = [0.600, 0.020], source = "USAF" },
+  { name = "Tricycle gear indicator box", objects = ["Tricycle gear indicator box"], x_mid = [-0.275, 0.025], y_mid = [4.008, 0.025], z_mid = [0.625, 0.020], source = "USAF" },
+  { name = "3-axis trim pod", objects = ["*Trim dial"], x_mid = [-0.295, 0.025], y_mid = [3.991, 0.025], z_mid = [0.680, 0.020], source = "USAF" },
+  # Center-top PDI, Manifold Pressure 1-4, C-1 Autopilot & Supercharger Warning (EC1 Fig. 9 & 10, USAF)
+  { name = "Pilot Director dial", objects = ["PDI dial"], x_mid = [-0.145, 0.025], y_mid = [4.014, 0.025], z_mid = [0.902, 0.020], source = "EC1 Fig. 10 #8, USAF" },
+  { name = "Manifold pressure 1-4 row", objects = ["Boost* dial"], x_mid = [0.065, 0.025], y_mid = [4.014, 0.025], z_mid = [0.902, 0.020], source = "EC1 Fig. 9 #2/#4, USAF" },
+  { name = "C-1 autopilot control box", objects = ["C-1 panel autopilot box"], x_mid = [-0.055, 0.025], y_mid = [4.008, 0.025], z_mid = [0.780, 0.025], source = "EC1 Fig. 10 #13, USAF" },
+  { name = "Supercharger warning lamp", objects = ["Supercharger warning lamp"], x_mid = [0.125, 0.025], y_mid = [3.993, 0.025], z_mid = [0.810, 0.020], source = "EC1 Fig. 9 #6" },
+  # Starboard 4x R-1830-65 Engine Matrix (EC1 Fig. 9 #3/#5/#7-#14, USAF)
+  { name = "Tachometer 1-4 row", objects = ["Rpm* dial"], x_mid = [0.410, 0.025], y_mid = [4.014, 0.025], z_mid = [0.902, 0.020], source = "EC1 Fig. 9 #3/#5, USAF" },
+  { name = "Cylinder head temp 1-4 row", objects = ["Coolant* dial"], x_mid = [0.410, 0.025], y_mid = [4.014, 0.025], z_mid = [0.822, 0.020], source = "EC1 Fig. 9 #11/#13, USAF" },
+  { name = "Oil temperature 1-4 row", objects = ["OilTemp* dial"], x_mid = [0.410, 0.025], y_mid = [4.014, 0.025], z_mid = [0.742, 0.020], source = "EC1 Fig. 9 #12/#14, USAF" },
+  { name = "Fuel pressure 1-4 pair", objects = ["FuelPressure* dial"], x_mid = [0.682, 0.025], y_mid = [4.014, 0.025], z_mid = [0.902, 0.020], source = "EC1 Fig. 9 #7/#9, USAF" },
+  { name = "Oil pressure 1-4 pair", objects = ["OilPressure* dial"], x_mid = [0.682, 0.025], y_mid = [4.014, 0.025], z_mid = [0.822, 0.020], source = "EC1 Fig. 9 #8/#10, USAF" },
+  { name = "Carb air temp 1-4 pair", objects = ["CarbAir* dial"], x_mid = [0.682, 0.025], y_mid = [4.014, 0.025], z_mid = [0.742, 0.020], source = "USAF" },
+  # Center-brow Magnetic Whiskey Compass, Overhead Switch Box & Stepped V-Windscreen (EC1 Fig. 10 #1, AN 01-5E-3, USAF)
+  { name = "Magnetic whiskey compass", objects = ["Magnetic compass housing"], x_mid = [0.000, 0.020], y_mid = [4.045, 0.030], z_mid = [1.028, 0.025], source = "EC1 Fig. 10 #1, USAF" },
+  { name = "Overhead magneto & bail-out box", objects = ["Overhead switch box"], x_mid = [0.000, 0.025], y_mid = [3.745, 0.035], z_mid = [1.272, 0.025], source = "EC1 Fig. 9 #1, USAF" },
+  { name = "Stepped V-windscreen panes", objects = ["ArmourPane"], y_min = [3.965, 0.030], y_max = [4.325, 0.030], z_min = [0.915, 0.030], z_max = [1.325, 0.025], source = "AN 01-5E-3, USAF" },
+  # Central Consolidated Pedestal, Dual Wheels, Rudder Pedals, Seats & Wall Controls (EC1 Fig. 9 & 10, USAF)
+  { name = "Engine quadrant housing", objects = ["Engine quadrant housing"], x_mid = [0.000, 0.025], y_mid = [3.870, 0.035], z_mid = [0.682, 0.030], source = "EC1 Fig. 9 #18-#21, USAF" },
+  { name = "Prop feathering buttons", objects = ["Prop feather button *"], x_mid = [0.000, 0.025], y_mid = [3.955, 0.035], z_mid = [0.711, 0.025], source = "EC1 Fig. 9 #1" },
+  { name = "Rudder trim clover wheel", objects = ["Rudder trim base dial"], x_mid = [0.000, 0.025], y_mid = [3.635, 0.035], z_mid = [0.646, 0.025], source = "EC1 Fig. 10 #17, USAF" },
+  { name = "Elevator trim wheel", objects = ["Elevator trim wheel"], x_mid = [0.000, 0.025], y_mid = [3.532, 0.035], z_mid = [0.585, 0.030], source = "EC1 Fig. 10 #15, USAF" },
+  { name = "Aileron trim wheel", objects = ["Aileron trim wheel"], x_mid = [-0.148, 0.025], y_mid = [3.640, 0.035], z_mid = [0.585, 0.030], source = "EC1 Fig. 10 #16, USAF" },
+  { name = "Pilot Consolidated wheel rim", objects = ["Pilot Consolidated wheel rim"], x_mid = [-0.410, 0.020], y_mid = [3.735, 0.045], z_mid = [0.645, 0.040], source = "USAF" },
+  { name = "Pilot cast rudder pedals", objects = ["Pilot cast Consolidated rudder pedal *"], x_mid = [-0.410, 0.025], y_mid = [4.070, 0.045], z_mid = [0.528, 0.035], source = "USAF" },
+  { name = "Pilot armoured seat pan", objects = ["Pilot seat pan"], x_mid = [-0.410, 0.025], y_mid = [3.280, 0.045], z_mid = [0.496, 0.035], source = "USAF" },
+  { name = "Pilot armoured headrest", objects = ["Pilot seat headrest"], x_mid = [-0.410, 0.025], y_mid = [3.134, 0.045], z_mid = [1.083, 0.035], source = "USAF" },
+  { name = "Port A-12 oxygen wall chassis", objects = ["Pilot oxygen wall chassis"], y_mid = [3.740, 0.045], z_mid = [0.700, 0.035], source = "USAF" },
+  { name = "Port interphone jack box", objects = ["Interphone jack box"], y_mid = [3.480, 0.045], z_mid = [0.785, 0.035], source = "USAF" },
+  { name = "Co-pilot oxygen regulator", objects = ["Co-pilot oxygen regulator"], y_mid = [3.040, 0.045], z_mid = [0.720, 0.035], source = "USAF" },
+]

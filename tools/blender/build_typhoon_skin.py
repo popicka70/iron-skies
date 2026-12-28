@@ -608,7 +608,7 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
             ew = np.where(mask, np.exp(-((dist_m / (width_m * 3.4)) ** 2)) * edge_wear, 0.0)
             np.maximum(wear_edge_prox, ew, out=wear_edge_prox)
 
-    is_cowl = is_fuse_body & (Y > 0.85)
+    is_cowl = is_fuse_body & (Y > 1.25)
     for fy in (3.55, 3.15, 2.60, 2.00, 1.35, 0.72, -0.45, -1.35, -2.05, -2.95, -3.55, -4.25):
         ew = 0.78 if fy > 0.85 else 0.14
         add_groove(np.abs(Y - fy), is_fuse_body, 0.0020, 0.44, 0.26, edge_wear=ew)
@@ -697,7 +697,7 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
 
     # --- A. 12-stub Napier Sabre exhaust soot & flame plumes ---
     ex_aft = np.clip(3.45 - Y, 0.0, 3.8)
-    ex_z_center = -0.11 - 0.04 * ex_aft
+    ex_z_center = -0.095 - 0.04 * ex_aft
     ex_half_z = 0.08 + 0.075 * ex_aft
     ex_dist = np.abs(Z - ex_z_center) / ex_half_z
     ex_reach = smoothstep(0.0, 0.22, 3.45 - Y) * (1.0 - smoothstep(1.80, 3.85, 3.45 - Y))

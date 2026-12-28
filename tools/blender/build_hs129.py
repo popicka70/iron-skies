@@ -1009,6 +1009,75 @@ def main() -> None:
         f"tail={len(tail_parts)} fin={len(fin_parts)} nac={len(nac_parts)} pod={len(pod_parts)}"
     )
 
+    # Spec 0140 outline corrections (ARP-095 2-pt aligned + USAF FE-4600 broadside photo):
+    # Strictly outside FuselageCenter (y in [+0.46, +1.71]) and upper fin dome (z >= 1.25) so the
+    # hero cockpit glazing/tub and Stage 2 [[tip]] fin dome stay 100% bit-for-bit untouched.
+    def _smoothstep(edge0: float, edge1: float, val: float) -> float:
+        t = max(0.0, min(1.0, (val - edge0) / (edge1 - edge0)))
+        return t * t * (3.0 - 2.0 * t)
+
+    def _band(val: float, a0: float, a1: float, b0: float, b1: float) -> float:
+        return _smoothstep(a0, a1, val) * (1.0 - _smoothstep(b0, b1, val))
+
+    # 1a. Widen horizontal tailplane span outboard of |x|=0.30 from 2.329 m -> 2.435 m (ARP-095: 2.439 m)
+    tail_x_scale = (2.435 - 0.30) / (2.329 - 0.30)
+    for o in tail_parts:
+        mw = o.matrix_world
+        mwi = mw.inverted()
+        for v in o.data.vertices:
+            wp = mw @ v.co
+            if abs(wp.x) > 0.30:
+                wp.x = math.copysign(0.30 + (abs(wp.x) - 0.30) * tail_x_scale, wp.x)
+                v.co = mwi @ wp
+        o.data.update()
+
+    # 1b. Fuselage boom & nose ridge refinements (strictly outside cockpit y in [+0.46..+1.71]):
+    #   - Forward nose upper ridge (y in [1.72..2.25]): +36 mm peak at y ~ 1.88 (ARP-095 +0.530 m)
+    #   - Aft dorsal spine lift (y in [-4.60..+0.40]): +42 mm peak across y = -0.45..-3.90
+    #   - Aft rear belly lift (y in [-5.40..-3.20]): +42 mm peak across y = -4.90..-4.15 (FE-4600 depth)
+    #   - Aft fuselage width fill (y in [-5.20..-1.50]): +7.5% half-width (ARP-095 planform)
+    for o in fuse_parts:
+        mw = o.matrix_world
+        mwi = mw.inverted()
+        for v in o.data.vertices:
+            wp = mw @ v.co
+            y, z = wp.y, wp.z
+            if 1.72 < y < 2.25 and z > 0.15:
+                w_n = _band(y, 1.72, 1.84, 1.96, 2.25)
+                h_n = max(0.0, min(1.0, (z - 0.15) / 0.32))
+                wp.z += 0.038 * w_n * h_n
+            if -4.60 < y < 0.40 and z > 0.35:
+                w_d = _band(y, -4.60, -3.85, -0.45, 0.40)
+                h_d = max(0.0, min(1.0, (z - 0.35) / 0.50))
+                wp.z += 0.044 * w_d * h_d
+            if -5.40 < y < -3.20 and z < 0.05:
+                w_b = _band(y, -5.40, -4.90, -4.15, -3.20)
+                h_b = max(0.0, min(1.0, (0.05 - z) / 0.25))
+                wp.z += 0.046 * w_b * h_b
+            if -5.20 < y < -1.50:
+                w_x = _band(y, -5.20, -4.55, -2.35, -1.50)
+                wp.x *= 1.0 + 0.080 * w_x
+            v.co = mwi @ wp
+        o.data.update()
+
+    # 1c. Lower vertical fin LE & rudder TE contour (z in [0.55..1.25], upper dome z >= 1.25 untouched)
+    for o in fin_parts:
+        mw = o.matrix_world
+        mwi = mw.inverted()
+        for v in o.data.vertices:
+            wp = mw @ v.co
+            y, z = wp.y, wp.z
+            if 0.60 < z < 1.25 and y > -6.30:
+                w_le = _band(z, 0.60, 0.85, 1.02, 1.25)
+                f_le = max(0.0, min(1.0, (y - (-6.30)) / 0.72))
+                wp.y -= 0.058 * w_le * f_le
+            if 0.55 < z < 1.25 and y < -6.40:
+                w_te = _band(z, 0.55, 0.82, 1.02, 1.25)
+                f_te = max(0.0, min(1.0, (-6.40 - y) / 0.50))
+                wp.y -= 0.042 * w_te * f_te
+            v.co = mwi @ wp
+        o.data.update()
+
     # Undecimated envelopes for hinge ray-casting & smooth-seam normal transfer
     fuse_env = join_objects([duplicate_mesh(o, f"FE_{i}", col_env) for i, o in enumerate(fuse_parts)], "FuseEnv", col_env)
     wing_env = join_objects([duplicate_mesh(o, f"WE_{i}", col_env) for i, o in enumerate(wing_parts)], "WingEnv", col_env)
@@ -1078,18 +1147,18 @@ def main() -> None:
         gap=0.008, end_gap=0.012, n_span=10, n_chord=8, te_fit_degree=None,
     )
 
-    # 3c. Elevators (|X| = 0.30..2.04 m, straight hinge at 64% chord)
-    el_hy_root_l, el_hy_tip_l = chord_fraction_hinge([tail_env], -1.0, 0.30, 2.04, 0.64, y_probe=-6.35)
-    el_hy_root_r, el_hy_tip_r = chord_fraction_hinge([tail_env], +1.0, 0.30, 2.04, 0.64, y_probe=-6.35)
+    # 3c. Elevators (|X| = 0.30..2.14 m, scaled with widened 2.435 m tailplane, straight hinge at 64% chord)
+    el_hy_root_l, el_hy_tip_l = chord_fraction_hinge([tail_env], -1.0, 0.30, 2.14, 0.64, y_probe=-6.35)
+    el_hy_root_r, el_hy_tip_r = chord_fraction_hinge([tail_env], +1.0, 0.30, 2.14, 0.64, y_probe=-6.35)
     el_hy_root = 0.5 * (el_hy_root_l + el_hy_root_r)
     el_hy_tip = 0.5 * (el_hy_tip_l + el_hy_tip_r)
     surf_el_l = rebuild_trailing_surface(
-        "ElevatorL", -1.0, 0.30, 2.04, el_hy_root, el_hy_tip,
+        "ElevatorL", -1.0, 0.30, 2.14, el_hy_root, el_hy_tip,
         [stab_l], [tail_env], col_ext, mats["airframe"],
         gap=0.008, end_gap=0.012, n_span=10, n_chord=8, te_fit_degree=None,
     )
     surf_el_r = rebuild_trailing_surface(
-        "ElevatorR", +1.0, 0.30, 2.04, el_hy_root, el_hy_tip,
+        "ElevatorR", +1.0, 0.30, 2.14, el_hy_root, el_hy_tip,
         [stab_r], [tail_env], col_ext, mats["airframe"],
         gap=0.008, end_gap=0.012, n_span=10, n_chord=8, te_fit_degree=None,
     )

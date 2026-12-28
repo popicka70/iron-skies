@@ -1,5 +1,5 @@
-base = "6b768b08ba3acb9b0cc69aa7e3744e2c77ba499b98bf0bffd345957d8ed31918"
-base_size = 15391761
+base = "f7fb5aeb756d7042677b585bd000aee643c947d0cb10e06818dd1b3f1bed8d1a"
+base_size = 15616436
 close_skin = true   # old skin seen from behind
 
 # True shoulder wing (z = +0.45), AN 01-35E-2 nacelles (x = 3.34, z = +0.13, prop y = 2.92),
@@ -72,6 +72,9 @@ part = [
   { kind = "tube", a = [-0.26, 4.85, -0.42], b = [0.26, 4.85, -0.42], r = 0.040 },
   { kind = "tube", a = [-0.24, 4.852, -0.44], b = [-0.05, 4.944, -0.96], r = 0.024 },
   { kind = "tube", a = [0.24, 4.852, -0.44], b = [0.05, 4.944, -0.96], r = 0.024 },
+  # Dark cockpit sub-floor sealing the nose gear well ceiling from external canopy view (strictly below FLOOR_Z = -0.005).
+  { kind = "plate", on = "airframe", mat = "dark", points = [[-0.66, 2.70, -0.06], [0.66, 2.70, -0.06], [0.60, 4.48, -0.06]], thickness = 0.008 },
+  { kind = "plate", on = "airframe", mat = "dark", points = [[-0.66, 2.70, -0.06], [0.60, 4.48, -0.06], [-0.60, 4.48, -0.06]], thickness = 0.008 },
 ]
 link = [
   { name = "GearNoseDrag", kind = "fold", a = [0, 4.05, -0.30], b = [0, 4.90, -0.96], bend = [0, 0, 1], width = 0.14, r = 0.024 },
@@ -79,6 +82,6 @@ link = [
 ]
 well = [{ outline = [[-0.46, 2.96], [0.46, 2.96], [0.46, 4.84], [0.15, 4.84], [0.15, 5.05], [-0.15, 5.05], [-0.15, 4.84], [-0.46, 4.84]], depth = 0.85, ribs = 0.45 }]
 door = [
-  { name = "GearNoseDoor", pair = true, outline = [[0.0, 2.96], [0.46, 2.96], [0.46, 4.84], [0.0, 4.84]], hinge = [[0.46, 3.02], [0.46, 4.78]], open = 88 },
+  { name = "GearNoseDoor", pair = true, outline = [[0.0, 2.96], [0.46, 2.96], [0.46, 4.84], [0.0, 4.84]], hinge = [[0.46, 3.35], [0.46, 4.45]], open = 88, thickness = 0.006, gap = 0.008 },
   { name = "GearNoseLegDoor", outline = [[-0.15, 4.84], [0.15, 4.84], [0.15, 5.05], [-0.15, 5.05]], hinge = [[-0.15, 4.86], [-0.15, 5.03]], open = 95 },
 ]

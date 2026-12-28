@@ -934,8 +934,8 @@ class P39QCockpit:
 
 PANEL_XZ = [
     (-.280, .065), (.280, .065), (.315, .165), (.325, .285),
-    (.305, .385), (.250, .445), (.172, .475), (.085, .488),
-    (-.085, .488), (-.172, .475), (-.250, .445), (-.305, .385),
+    (.305, .385), (.250, .445), (.165, .480), (.115, .504),
+    (-.115, .504), (-.165, .480), (-.250, .445), (-.305, .385),
     (-.325, .285), (-.315, .165),
 ]
 
@@ -1028,7 +1028,7 @@ def build_tub_and_cabin(c: P39QCockpit, ext: dict) -> None:
 
     # Forward Anti-Glare Coaming Deck sealing y in [+0.715, +1.094] edge-to-edge under windscreen
     # (extending cleanly forward to the windscreen foot rim closes extended forward/up see-through slits -> 0.0 deg2)
-    cowl_ys = [0.715 + i * (1.094 - 0.715) / 20.0 for i in range(21)]
+    cowl_ys = [0.704 + i * (1.094 - 0.704) / 20.0 for i in range(21)]
     cowl_rings = []
     for cy in cowl_ys:
         sx, sz, _ = canopy_sill_and_top(cy, sill_table)
@@ -1037,7 +1037,7 @@ def build_tub_and_cabin(c: P39QCockpit, ext: dict) -> None:
         w_out = min(sx - 0.024, (can_edge_x - 0.018) if can_edge_x is not None else 0.280, 0.295)
         if cy <= 0.960:
             t_f = max(0.0, (cy - 0.755) / (0.960 - 0.755))
-            center_z = 0.492 * (1.0 - t_f) + 0.486 * t_f
+            center_z = 0.508 * (1.0 - t_f) + 0.486 * t_f
             p_exp = 1.9
         else:
             t_up = (cy - 0.960) / (1.094 - 0.960)
@@ -1376,76 +1376,85 @@ def build_panel_and_sight(c: P39QCockpit) -> None:
     c.flat_mesh("Main instrument panel face", [(x, panel_y_at(z) - .0005, z) for x, z in PANEL_XZ], [tuple(range(len(PANEL_XZ)))], "panel")
     c.tube("Padded glare-shield brow", [(x, panel_y_at(z) - 0.008, z + .004) for x, z in PANEL_XZ[4:12]], .009, "rubber", 4)
 
-    blind_xz = [(-.176, .265), (.176, .265), (.176, .432), (.150, .448), (-.150, .448), (-.176, .432)]
+    # Iconic narrow, tall USAAF P-39Q shock-mounted center instrument stack (USAAF P-39Q-1 Fig. 5)
+    blind_xz = [(-.126, .094), (.126, .094), (.126, .476), (.106, .498), (-.106, .498), (-.126, .476)]
     c.plate(
         "Shock-mounted flight panel backing", blind_xz, PANEL_Y - .015, .016, "antiglare", .004,
         tilt_slope=PANEL_TILT_SLOPE, z_ref=PANEL_Z_REF,
     )
     c.flat_mesh("Shock-mounted flight instrument panel", [(x, panel_y_at(z) - .0165, z) for x, z in blind_xz], [tuple(range(len(blind_xz)))], "blind")
 
+    # Authentic USAAF P-39Q-1 Pilot's Flight Operating Instructions Fig. 5 dial layout:
+    #   Row 1 (flanking N-3B sight): #5 Altimeter (L), #66 Remote Compass (R)
+    #   Row 2 (below N-3B crash pad): #7 Turn/Directional Gyro (L), #65 Flight Indicator/Horizon (R)
+    #   Row 3 (3x 3-1/8" flight): #10 Airspeed (L), #63 Bank & Turn + SlipBall (C), #9 Climb (R)
+    #   Row 4 (3x 3-1/8" engine): #55 Manifold Pressure (L), #61 Tachometer (C), #60 Engine Gage/OilTemp (R)
+    #   Row 5a (4x 2-1/4" aux): #44 Clock, #45 Suction, #46 Coolant, #41 Fuel Liquidometer
+    #   Row 5b (2x 2-1/4" aux): #42 Gearbox/Hydraulic Press, #48 Carb Air Temp
+    #   Starboard wing: #54 Aux/OilPress
     gauges = (
-        ("Airspeed", -.132, .395, .034, "needle", True),
-        ("Direction", -.044, .398, .035, "card", True),
-        ("Horizon", .044, .398, .035, "horizon", True),
-        ("Climb", .132, .395, .033, "needle", True),
-        ("Altitude", -.132, .308, .034, "needle", True),
-        ("Turn", -.044, .308, .033, "needle", True),
-        ("Coolant", .044, .308, .032, "needle", True),
-        ("Suction", .132, .308, .029, None, True),
-        ("Clock", -.228, .352, .024, None, False),
-        ("Hydraulic", -.228, .274, .024, None, False),
-        ("Rpm", .228, .352, .030, "needle", False),
-        ("Boost", .230, .274, .030, "needle", False),
-        ("OilTemp", -.136, .208, .029, "needle", False),
-        ("Compass", .000, .210, .031, "compass", False),
-        ("Fuel", .092, .208, .028, "needle", False),
-        ("OilPress", .210, .200, .026, None, False),
-        ("Carb", .160, .122, .024, None, False),
+        ("Altitude", -.082, .456, .029, "needle", True),
+        ("Compass", .082, .456, .029, "compass", True),
+        ("Direction", -.064, .388, .029, "card", True),
+        ("Horizon", .064, .388, .029, "horizon", True),
+        ("Airspeed", -.076, .316, .030, "needle", True),
+        ("Turn", .000, .316, .030, "needle", True),
+        ("Climb", .076, .316, .030, "needle", True),
+        ("Boost", -.076, .244, .029, "needle", True),
+        ("Rpm", .000, .244, .029, "needle", True),
+        ("OilTemp", .076, .244, .029, "needle", True),
+        ("Clock", -.082, .184, .021, None, True),
+        ("Suction", -.028, .184, .021, None, True),
+        ("Coolant", .028, .184, .021, "needle", True),
+        ("Fuel", .082, .184, .021, "needle", True),
+        ("Hydraulic", -.030, .130, .021, None, True),
+        ("Carb", .030, .130, .021, None, True),
+        ("OilPress", .192, .255, .025, None, False),
     )
     for name, x, z, r, action, on_blind in gauges:
         y = panel_y_at(z) - (.019 if on_blind else .003)
         c.instrument(name, x, y, z, r, action)
 
-    alt_y = panel_y_at(.308) - .019
-    c.face("Altimeter thousands inset", (-.132, alt_y - .009, .294), .0110, "AltitudeThousands")
-    c.needle("NeedleAltitudeThousands", (-.132, alt_y - .0125, .294), .0110, .00080)
-    turn_y = panel_y_at(.308) - .019
-    c.live.append(c.disk("SlipBall", (-.044, turn_y - .011, .294), .0036, .005, "ink", 18))
+    alt_y = panel_y_at(.456) - .019
+    c.face("Altimeter thousands inset", (-.082, alt_y - .009, .444), .0095, "AltitudeThousands")
+    c.needle("NeedleAltitudeThousands", (-.082, alt_y - .0125, .444), .0095, .00075)
+    turn_y = panel_y_at(.316) - .019
+    c.live.append(c.disk("SlipBall", (.000, turn_y - .011, .303), .0036, .005, "ink", 18))
 
-    # Tricycle Landing Gear Lamp Box (upper port) & P-39Q Limits Plate (upper starboard)
-    gy = panel_y_at(.416) - .008
-    c.box("Gear indicator housing", (-.220, gy, .416), (.072, .022, .030), "ddg", .004)
-    c.box("Gear indicator bezel", (-.220, gy - .011, .420), (.064, .006, .016), "black", .002)
-    for x, nm, mk in ((-.240, "GearDownLeft", "green"), (-.220, "GearUp", "red"), (-.200, "GearDownRight", "green")):
-        c.live.append(c.disk(nm, (x, gy - .014, .420), .0045, .006, mk, 16))
-    c.placard_front("Gear", -.220, gy - .013, .406, .064, .014)
+    # Tricycle Landing Gear Lamp Box (Fig. 5 #8, upper port wing) & P-39Q Limits Plate (upper starboard wing)
+    gy = panel_y_at(.378) - .008
+    c.box("Gear indicator housing", (-.196, gy, .378), (.072, .022, .030), "ddg", .004)
+    c.box("Gear indicator bezel", (-.196, gy - .011, .382), (.064, .006, .016), "black", .002)
+    for x, nm, mk in ((-.216, "GearDownLeft", "green"), (-.196, "GearUp", "red"), (-.176, "GearDownRight", "green")):
+        c.live.append(c.disk(nm, (x, gy - .014, .382), .0045, .006, mk, 16))
+    c.placard_front("Gear", -.196, gy - .013, .368, .064, .014)
 
-    ly = panel_y_at(.416) - .007
-    c.box("Limits plate carrier", (.220, ly, .416), (.076, .014, .022), "ddg", .003)
-    c.placard_front("Limits", .220, ly - .009, .416, .070, .017)
+    ly = panel_y_at(.378) - .007
+    c.box("Limits plate carrier", (.196, ly, .378), (.076, .014, .022), "ddg", .003)
+    c.placard_front("Limits", .196, ly - .009, .378, .070, .017)
 
-    # Lower-port 37 mm + 4x .50 Armament Switch Box & Bendix-Scintilla Magneto Ignition Switch
-    ay = panel_y_at(.122) - .008
-    c.box("Armament switch box", (-.200, ay, .122), (.092, .024, .060), "ddg", .005)
-    c.placard_front("Armament", -.200, ay - .014, .140, .080, .020)
-    for i, sx in enumerate((-.228, -.200, -.172)):
-        c.rod("Armament switch toggle", (sx, ay - .014, .110), (sx, ay - .026, .116), .0026, "red" if i == 0 else "alloy", 10)
-    iy = panel_y_at(.122) - .008
-    c.box("Ignition switch housing", (-.092, iy, .122), (.082, .022, .060), "antiglare", .005)
-    c.placard_front("Ignition", -.092, iy - .013, .140, .072, .021)
-    c.disk("Magneto switch collar", (-.104, iy - .013, .110), .012, .012, "steel", 16)
-    c.box("Magneto rotary key", (-.104, iy - .018, .110), (.0065, .012, .021), "black", .002, (0, .42, 0))
+    # Port-wing 37 mm + 4x .50 Armament Switch Box (Fig. 5 #12-#14) & Bendix-Scintilla Ignition Switch (#36)
+    ay = panel_y_at(.285) - .008
+    c.box("Armament switch box", (-.205, ay, .285), (.088, .024, .060), "ddg", .005)
+    c.placard_front("Armament", -.205, ay - .014, .303, .078, .020)
+    for i, sx in enumerate((-.231, -.205, -.179)):
+        c.rod("Armament switch toggle", (sx, ay - .014, .273), (sx, ay - .026, .279), .0026, "red" if i == 0 else "alloy", 10)
+    iy = panel_y_at(.155) - .008
+    c.box("Ignition switch housing", (-.192, iy, .155), (.082, .022, .060), "antiglare", .005)
+    c.placard_front("Ignition", -.192, iy - .013, .173, .072, .021)
+    c.disk("Magneto switch collar", (-.204, iy - .013, .143), .012, .012, "steel", 16)
+    c.box("Magneto rotary key", (-.204, iy - .018, .143), (.0065, .012, .021), "black", .002, (0, .42, 0))
 
     # Authentic USAAF Bell P-39Q Type N-3B Optical Reflector Gunsight
     # Centered strictly on EYE_BLENDER = (0.000, +0.160, +0.635), cleanly behind ArmourPane!
-    c.box("N-3B mounting plinth", (0.0, .650, .492), (.092, .090, .020), "ddg", .004)
-    c.box("N-3B sight pedestal", (0.0, .615, .526), (.066, .074, .054), "black", .006)
-    c.placard_front("N3BSwitch", 0.0, .576, .526, .056, .0165)
+    c.box("N-3B mounting plinth", (0.0, .635, .506), (.076, .090, .020), "ddg", .004)
+    c.box("N-3B sight pedestal", (0.0, .615, .530), (.062, .074, .048), "black", .006)
+    c.placard_front("N3BSwitch", 0.0, .576, .528, .054, .0160)
     c.disk("N-3B lamp housing", (0.0, .590, .566), .028, .072, "black", 24, (0, 1, 0))
     c.disk("N-3B collimator rim", (0.0, .584, .586), .024, .010, "black", 24, (0, 0, 1))
     c.disk("N-3B projection lens", (0.0, .584, .590), .019, .004, "blue", 24, (0, 0, 1))
-    c.box("N-3B crash pad", (0.0, .548, .566), (.068, .018, .040), "leather", .008, smooth=True)
-    c.tube("N-3B power cable", [(.030, .590, .552), (.036, .618, .520), (.036, .648, .488)], .0030, "rubber", 2)
+    c.box("N-3B crash pad", (0.0, .548, .566), (.066, .018, .040), "leather", .008, smooth=True)
+    c.tube("N-3B power cable", [(.030, .590, .552), (.034, .618, .524), (.034, .648, .502)], .0030, "rubber", 2)
 
     # ReflectorPane centered strictly at (0.000, +0.575, +0.635) matching eye_m = [0, 0.160, 0.635]!
     refl_pane = [(-.040, .558, .605), (.040, .558, .605), (.040, .592, .665), (-.040, .592, .665)]

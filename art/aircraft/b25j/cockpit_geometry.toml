@@ -47,3 +47,62 @@ require_extended_heads = true
 [bar_ends]
 gate = true
 bars = ["Inner *"]
+
+# Measured cockpit stations of the real North American B-25J-25-NC Mitchell in the frame of the model
+# (x right, y forward, z up, metres; spec 0139).
+# Sources (measured only; reference-photos/ is never committed):
+#   GE1  USAAF AN 01-60GE-1 Pilot's Flight Operating Instructions for B-25J (Dec 1944, Public Domain),
+#        Section I Fig. 2 (Pilot's Compartment — Forward View, p. 2), Fig. 3 (Left Side, p. 3),
+#        Fig. 4 (Right Side), and Section II Fig. 18 (Instrument Panels — Late Airplanes, p. 20:
+#        #2-#4/#18-#20 blind 6-pack, #6-#8/#21-#24/#34 center nav, #9-#16/#25-#33 engine & fuel bank).
+#   HB   B-25J Heavenly Body straight-on cockpit photograph (CC BY 3.0) & NMUSAF B-25B/C cockpit
+#        photographs (Public Domain; calibrated from standard 3-1/8 in / 79.4 mm AN bezels).
+[layout]
+item = [
+  { name = "pilot's eye", eye = true, x_mid = [-0.270, 0.020], y_mid = [2.550, 0.040], z_mid = [1.135, 0.025], source = "GE1 Fig. 2, HB" },
+  # Shock-mounted Pilot Blind-Flying 6-Pack (GE1 Fig. 18 #2-#4/#18-#20 & HB)
+  { name = "Airspeed dial", objects = ["Airspeed dial"], x_mid = [-0.445, 0.020], y_mid = [3.148, 0.025], z_mid = [0.912, 0.018], source = "GE1 Fig. 18 #2, HB" },
+  { name = "Direction dial (Directional Gyro)", objects = ["Direction dial"], x_mid = [-0.345, 0.020], y_mid = [3.148, 0.025], z_mid = [0.915, 0.018], source = "GE1 Fig. 18 #3, HB" },
+  { name = "Horizon dial (Flight Indicator)", objects = ["Horizon dial"], x_mid = [-0.242, 0.020], y_mid = [3.148, 0.025], z_mid = [0.915, 0.018], source = "GE1 Fig. 18 #4, HB" },
+  { name = "Altitude dial (Altimeter)", objects = ["Altitude dial"], x_mid = [-0.445, 0.020], y_mid = [3.148, 0.025], z_mid = [0.805, 0.018], source = "GE1 Fig. 18 #18, HB" },
+  { name = "TurnBank dial", objects = ["TurnBank dial"], x_mid = [-0.345, 0.020], y_mid = [3.148, 0.025], z_mid = [0.805, 0.018], source = "GE1 Fig. 18 #19, HB" },
+  { name = "Climb dial (Rate of Climb)", objects = ["Climb dial"], x_mid = [-0.242, 0.020], y_mid = [3.148, 0.025], z_mid = [0.805, 0.018], source = "GE1 Fig. 18 #20, HB" },
+  # Center Navigation, Suction, Radio Compass & Gun Sight Rheostat (GE1 Fig. 18 #6-#8, #23, #34)
+  { name = "Clock dial", objects = ["Clock dial"], x_mid = [-0.155, 0.022], y_mid = [3.169, 0.025], z_mid = [0.988, 0.018], source = "GE1 Fig. 18 #6" },
+  { name = "Suction dial", objects = ["Suction dial"], x_mid = [-0.155, 0.022], y_mid = [3.169, 0.025], z_mid = [0.922, 0.018], source = "GE1 Fig. 18 #7" },
+  { name = "Remote compass dial", objects = ["Compass dial"], x_mid = [-0.078, 0.022], y_mid = [3.169, 0.025], z_mid = [1.005, 0.018], source = "GE1 Fig. 18 #8" },
+  { name = "Radio compass dial", objects = ["RadioCompass dial"], x_mid = [-0.078, 0.022], y_mid = [3.169, 0.025], z_mid = [0.828, 0.018], source = "GE1 Fig. 18 #23" },
+  { name = "Gun sight rheostat", objects = ["SightRheostat dial"], x_mid = [-0.005, 0.022], y_mid = [3.169, 0.025], z_mid = [1.022, 0.018], source = "GE1 Fig. 18 #34" },
+  # Dual-Needle Twin Wright R-2600-29 Engine, Fuel & Hydraulic Bank (GE1 Fig. 18 #9-#16, #25-#33 Late Airplanes)
+  { name = "Manifold pressure dual dial", objects = ["Boost dial"], x_mid = [0.068, 0.022], y_mid = [3.169, 0.025], z_mid = [0.996, 0.018], source = "GE1 Fig. 18 #9, HB" },
+  { name = "Oil pressure dual dial", objects = ["OilPress dial"], x_mid = [0.068, 0.022], y_mid = [3.169, 0.025], z_mid = [0.922, 0.018], source = "GE1 Fig. 18 #10, HB" },
+  { name = "Cylinder head temp dual dial", objects = ["Coolant dial"], x_mid = [0.068, 0.022], y_mid = [3.169, 0.025], z_mid = [0.854, 0.018], source = "GE1 Fig. 18 #25, HB" },
+  { name = "Oil temperature dual dial", objects = ["OilTemp dial"], x_mid = [0.068, 0.022], y_mid = [3.169, 0.025], z_mid = [0.788, 0.018], source = "GE1 Fig. 18 #26, HB" },
+  { name = "Tachometer dual dial", objects = ["Rpm dial"], x_mid = [0.152, 0.022], y_mid = [3.169, 0.025], z_mid = [0.996, 0.018], source = "GE1 Fig. 18 #11, HB" },
+  { name = "Fuel pressure dual dial", objects = ["FuelPress dial"], x_mid = [0.152, 0.022], y_mid = [3.169, 0.025], z_mid = [0.922, 0.018], source = "GE1 Fig. 18 #12, HB" },
+  { name = "Carburetor air temp dial", objects = ["CarbAir dial"], x_mid = [0.152, 0.022], y_mid = [3.169, 0.025], z_mid = [0.854, 0.018], source = "GE1 Fig. 18 #28" },
+  { name = "Free air temp dial", objects = ["FreeAir dial"], x_mid = [0.152, 0.022], y_mid = [3.169, 0.025], z_mid = [0.788, 0.018], source = "GE1 Fig. 18 #27" },
+  { name = "Aux fuel level dial", objects = ["FuelAux dial"], x_mid = [0.238, 0.022], y_mid = [3.169, 0.025], z_mid = [0.968, 0.018], source = "GE1 Fig. 18 #13" },
+  { name = "Front main fuel level dial", objects = ["FuelFront dial"], x_mid = [0.238, 0.022], y_mid = [3.169, 0.025], z_mid = [0.892, 0.018], source = "GE1 Fig. 18 #33 Late" },
+  { name = "Rear main fuel level dial", objects = ["Fuel dial"], x_mid = [0.238, 0.022], y_mid = [3.169, 0.025], z_mid = [0.816, 0.018], source = "GE1 Fig. 18 #32 Late" },
+  { name = "Gear & wing flap position dial", objects = ["Flap dial"], x_mid = [0.332, 0.022], y_mid = [3.169, 0.025], z_mid = [0.848, 0.020], source = "GE1 Fig. 18 #30, HB" },
+  { name = "Hydraulic pressure dial", objects = ["Hydraulic dial"], x_mid = [0.424, 0.022], y_mid = [3.169, 0.025], z_mid = [0.892, 0.020], source = "GE1 Fig. 18 #16" },
+  { name = "Brake system pressure dial", objects = ["BrakePress dial"], x_mid = [0.424, 0.022], y_mid = [3.169, 0.025], z_mid = [0.816, 0.020], source = "GE1 Fig. 18 #31" },
+  # Center-post Magnetic Compass, Type N-3B Optical Sight, Wire Ring Sight & Stepped V-Windscreen (GE1 Fig. 2)
+  { name = "Magnetic standby compass", objects = ["Magnetic compass housing"], x_mid = [0.000, 0.020], y_mid = [3.245, 0.030], z_mid = [1.132, 0.025], source = "GE1 Fig. 2, HB" },
+  { name = "Type N-3B reflector sight pane", objects = ["ReflectorPane"], x_mid = [-0.270, 0.015], y_mid = [3.120, 0.030], z_mid = [1.135, 0.018], source = "GE1 Fig. 2 #4" },
+  { name = "Wire ring backup sight", objects = ["Wire ring sight"], x_mid = [-0.175, 0.025], y_mid = [3.155, 0.030], z_mid = [1.112, 0.025], source = "GE1 Fig. 2 #3" },
+  { name = "Stepped V-windscreen panes", objects = ["ArmourPane"], y_min = [3.120, 0.030], y_max = [3.448, 0.030], z_min = [1.015, 0.025], z_max = [1.438, 0.025], source = "GE1 Fig. 2" },
+  # Switch Panel, Curved Center Pedestal, Yokes, Pedals, Seats & Sidewall Consoles (GE1 Fig. 2, 3 & 4)
+  { name = "Pilot lower switch panel", objects = ["Pilot switch panel"], x_mid = [-0.340, 0.025], y_mid = [3.179, 0.030], z_mid = [0.655, 0.025], source = "GE1 Fig. 2 #13" },
+  { name = "Center pedestal carcass", objects = ["Center pedestal carcass"], x_mid = [0.000, 0.025], y_mid = [2.950, 0.035], z_mid = [0.625, 0.030], source = "GE1 Fig. 2 #14, HB" },
+  { name = "Engine quadrant housing", objects = ["Engine quadrant housing"], x_mid = [0.000, 0.025], y_mid = [3.035, 0.035], z_mid = [0.715, 0.025], source = "GE1 Fig. 2 #14, HB" },
+  { name = "Elevator trim wheel port", objects = ["Elevator trim wheel L"], x_mid = [-0.094, 0.025], y_mid = [2.865, 0.035], z_mid = [0.615, 0.030], source = "GE1 Fig. 3 #31" },
+  { name = "Rudder trim wheel", objects = ["Rudder trim wheel"], x_mid = [0.000, 0.025], y_mid = [2.785, 0.035], z_mid = [0.678, 0.025], source = "GE1 Fig. 2 #14" },
+  { name = "Pilot crescent yoke rim", objects = ["Pilot crescent yoke rim"], x_mid = [-0.270, 0.020], y_mid = [2.903, 0.045], z_mid = [0.773, 0.040], source = "GE1 Fig. 2 #5, HB" },
+  { name = "Pilot cast rudder pedals", objects = ["Pilot cast rudder pedal*"], x_mid = [-0.270, 0.025], y_mid = [3.243, 0.045], z_mid = [0.444, 0.035], source = "GE1 Fig. 2" },
+  { name = "Pilot seat pan", objects = ["Pilot seat pan"], x_mid = [-0.270, 0.025], y_mid = [2.430, 0.045], z_mid = [0.414, 0.035], source = "GE1 Fig. 3 #35" },
+  { name = "Pilot leather headrest", objects = ["Pilot leather headrest"], x_mid = [-0.270, 0.025], y_mid = [2.266, 0.045], z_mid = [1.110, 0.035], source = "GE1 Fig. 2" },
+  { name = "Port bomb control panel", objects = ["Bomb control panel"], y_mid = [2.740, 0.045], z_mid = [0.540, 0.035], source = "GE1 Fig. 3 #33" },
+  { name = "Co-pilot folding wood table", objects = ["Co-pilot folding wood table"], y_mid = [2.440, 0.045], z_mid = [0.785, 0.035], source = "GE1 Fig. 4 #40" },
+]
