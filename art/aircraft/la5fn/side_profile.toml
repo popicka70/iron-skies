@@ -1,0 +1,219 @@
+# Side outline of the Lavochkin La-5FN (1944, Shvetsov ASh-82FN) in the frame of the model (y forward, z up, metres).
+# Checked by tools/check_side_profile.py (spec 0140).
+#
+# Sources (independent PD orthographic drawings, wartime/museum photos & factory specs; zero mesh sampling; zero CC BY-SA/NC/ND):
+#   FM  U.S. Air Force / Navy AFM 50-40 / OPNAV 32P-1200 (May 1949, Public Domain; FM 30-30 1954 compilation pp. 547-548)
+#       La-5F/La-5FN cut-down orthographic 3-view (side length 8.68 m = 655 px -> 75.46 px/m; top wingspan 9.80 m = 734 px
+#       -> 74.90 px/m, scale ratio 1.0075; thrust line z = 0.000 m at spinner centerline) plus in-flight wartime broadside
+#       La-5FN photograph on p. 547 confirming chin oil cooler under aft cowling, dorsal scoop, canopy, spine, and tail.
+#   P1  41st GIAP wartime La-5FN nose close-up (Wikimedia Commons File:Lavochkin La-5FN, 41st GIAP.jpg, Public Domain)
+#       — verifies full 1.260 m (+/-0.630 m) ASh-82FN circular cowling, dorsal supercharger intake flush with front cowl
+#       ring (+0.695 m crown), and upper forward decking running straight aft from cowling (+0.625 m) to windscreen foot.
+#   P2  1st Czechoslovak Fighter Regt. wartime La-5FN on wheels (Wikimedia Commons File:Lavochkin La-5FN Czechoslovakia.png,
+#       Public Domain) — cross-checks chin oil cooler tucked beneath aft cowling, gear stance, and canopy.
+#   U   UMMC Museum Complex Lavochkin La-5FN (Wikimedia Commons File:UMMC Museum Complex 365.jpg, CC BY 4.0)
+#       — confirms chin oil cooler depth/fore-aft position beneath aft cowling, flush dorsal scoop, sliding hood, and gear.
+#   F   1944 NKAP "Instruktsiya letchiku... samoleta La-5 s motorom M-82 FN" & art/aircraft/la5fn/gear_reference.toml:
+#       wingspan 9.800 m, length 8.670 m, 3-blade VISh-105V propeller diameter 3.100 m, ASh-82FN radial cowling diameter
+#       1.260 m, 650 x 200 mm main tyres (axle y = +0.593 m, z = -1.420 m), 300 x 125 mm retractable tailwheel (axle
+#       y = -4.640 m, z = -0.341 m).
+#
+# Frame: spinner tip at y = +2.793 m (SpinnerCone/PropellerRoot are APART -> checked in [[edge]]/[[part]]), rudder TE at
+# y = -5.887 m (length 8.68 m), ASh-82FN thrust axis z = 0.000 m.
+# Note: open retractable tailwheel bay runs y = -4.90..-4.36 m (GearTailDoor is APART), so bottom[] omits y = -4.36..-4.90 m
+# and checks the tailwheel explicitly via [[part]].
+
+tolerance_m = 0.03
+
+# Upper outline: ASh-82FN cowling with flush dorsal supercharger scoop, teardrop sliding canopy, cut-down spine, fin. [y, z]
+top = [
+  # ASh-82FN cowling & flush dorsal supercharger intake scoop (P1, FM, U)
+  [2.20, 0.560, 0.04], [1.70, 0.690], [1.25, 0.690],
+  # Upper forward cowling decking behind ASh-82FN cowl ring (P1, F 1.26 m radial)
+  [0.75, 0.625], [0.25, 0.625],
+  # Flat raked armoured windscreen (steep slope checked via [[edge]]), teardrop sliding hood & rear glazing (FM, U)
+  [-0.20, 0.630], [-0.85, 0.915], [-1.25, 0.915], [-1.75, 0.875], [-2.10, 0.810, 0.04],
+  # Cut-down wooden rear fuselage spine (FM 75.46 px/m)
+  [-2.60, 0.740], [-3.05, 0.735], [-3.55, 0.728], [-4.05, 0.718],
+  # Swept Lavochkin vertical fin & balanced rudder crest (FM 75.46 px/m)
+  [-4.50, 0.980, 0.04], [-4.75, 1.230, 0.04], [-5.15, 1.530], [-5.55, 1.350, 0.04], [-5.75, 1.115, 0.04],
+]
+
+# Lower outline: ASh-82FN cowling, chin oil cooler under aft cowl, wing-root belly, tapered wooden rear belly. [y, z]
+bottom = [
+  # Lower forward cowl nose & chin oil cooler tucked beneath mid-aft cowling (FM, U, P2)
+  [2.20, -0.520, 0.04], [1.70, -0.745], [1.35, -0.755], [1.05, -0.730, 0.04],
+  # Belly under wing root & centre section (F 1.26 m radial, FM, U)
+  [0.50, -0.630], [0.00, -0.630], [-0.85, -0.610], [-1.50, -0.575],
+  # Tapered rear fuselage belly ahead of open tailwheel bay (FM 75.46 px/m)
+  [-2.10, -0.530], [-2.60, -0.475], [-3.05, -0.400], [-3.55, -0.310], [-4.05, -0.215],
+  # Lower rudder keel behind open tailwheel bay (FM 75.46 px/m)
+  [-5.15, 0.050, 0.04], [-5.55, 0.170, 0.04],
+]
+
+# Steep edges and structural stations (FM, F).
+[[edge]]
+name = "spinner nose tip"
+node = ["SpinnerCone", "SpinnerStarterCap"]
+edge = "front"
+z = 0.000
+y = 2.790
+tolerance_m = 0.025
+
+[[edge]]
+name = "windscreen front slope"
+node = ["Canopy"]
+edge = "front"
+z = 0.74
+y = -0.40
+tolerance_m = 0.04
+
+[[edge]]
+name = "fin leading edge, low"
+node = ["ExteriorStatic"]
+edge = "front"
+z = 0.95
+y = -4.46
+tolerance_m = 0.04
+
+[[edge]]
+name = "fin leading edge, high"
+node = ["ExteriorStatic"]
+edge = "front"
+z = 1.25
+y = -4.77
+tolerance_m = 0.04
+
+[[edge]]
+name = "rudder trailing edge, lower"
+node = ["RudderSurface"]
+edge = "rear"
+z = 0.25
+y = -5.66
+tolerance_m = 0.04
+
+[[edge]]
+name = "rudder trailing edge, mid"
+node = ["RudderSurface"]
+edge = "rear"
+z = 0.60
+y = -5.86
+tolerance_m = 0.04
+
+[[edge]]
+name = "rudder trailing edge, upper"
+node = ["RudderSurface"]
+edge = "rear"
+z = 1.15
+y = -5.73
+tolerance_m = 0.04
+
+# Part levels (FM, U, F).
+[[level]]
+name = "canopy hood crown"
+node = ["CanopyHoodGlass"]
+window = [-1.40, -0.75]
+side = "high"
+z = 0.925
+tolerance_m = 0.03
+
+[[level]]
+name = "chin oil cooler floor"
+node = ["FuselageFront"]
+window = [1.05, 1.75]
+side = "low"
+z = -0.755
+tolerance_m = 0.025
+
+[[level]]
+name = "dorsal spine behind canopy"
+node = ["FuselageRear"]
+window = [-3.30, -2.80]
+side = "high"
+z = 0.735
+tolerance_m = 0.025
+
+[[level]]
+name = "tailplane"
+node = ["ElevatorL", "ElevatorR"]
+window = [-5.40, -4.85]
+side = "middle"
+z = 0.495
+tolerance_m = 0.03
+
+[[level]]
+name = "fin tip"
+node = ["ExteriorStatic", "RudderSurface"]
+window = [-5.35, -4.95]
+side = "high"
+z = 1.530
+tolerance_m = 0.025
+
+# Half-widths from AFM 50-40 planform (FM 74.90 px/m) and factory specs (F).
+[[width]]
+name = "wing half-span"
+node = ["ExteriorStatic"]
+y = 0.00
+x = 4.900
+tolerance_m = 0.03
+
+[[width]]
+name = "cowling half-width"
+node = ["FuselageFront"]
+y = 1.50
+x = 0.630
+tolerance_m = 0.03
+
+[[width]]
+name = "canopy half-width"
+node = ["CanopyHoodGlass"]
+y = -1.00
+x = 0.335
+tolerance_m = 0.03
+
+[[width]]
+name = "rear fuselage half-width"
+node = ["FuselageRear"]
+y = -2.50
+x = 0.370
+tolerance_m = 0.03
+
+[[width]]
+name = "tailplane half-span"
+node = ["ExteriorStatic", "ElevatorL", "ElevatorR"]
+y = -4.95
+x = 1.700
+tolerance_m = 0.04
+
+# Parts outside the main outline: spinner, dorsal aerial mast, main & tail wheels.
+[[part]]
+name = "spinner"
+node = ["SpinnerCone", "SpinnerStarterCap"]
+at_y = { front = 2.790, rear = 2.280 }
+at_z = { middle = 0.000 }
+tolerance_m = 0.03
+
+[[part]]
+name = "aerial mast"
+node = ["ExteriorHardware"]
+y = [-2.42, -2.18]
+z = [1.05, 1.70]
+at_y = { middle = -2.31 }
+at_z = { high = 1.54 }
+tolerance_m = 0.04
+
+[[part]]
+name = "main wheel"
+node = ["GearWheelR_tyre"]
+# F & gear_reference.toml: 650 x 200 mm tyre, axle y = +0.593, z = -1.420 -> z = -1.745..-1.095 m
+at_y = { middle = 0.593 }
+at_z = { low = -1.745, high = -1.095 }
+tolerance_m = 0.025
+
+[[part]]
+name = "tail wheel"
+node = ["GearWheelTail_tyre"]
+# F & gear_reference.toml: 300 x 125 mm tyre, axle y = -4.640, z = -0.341 -> z = -0.491..-0.191 m
+at_y = { middle = -4.640 }
+at_z = { low = -0.491, high = -0.191 }
+tolerance_m = 0.025

@@ -308,7 +308,7 @@ def synthesize(cache_dir: Path, tex_dir: Path) -> None:
     is_tail = (tag == 5)
     is_under = (tag == 6)   # belly oil cooler + gear doors
     is_fin = (tag == 7)
-    is_rudder = is_ctrl & (ax < 0.22) & (y < -4.40)
+    is_rudder = is_ctrl & (ax < 0.10) & (y < -4.88)
 
     n_macro = value_noise_3d(x, y, z, 0.85, 11)
     n_med = value_noise_3d(x, y, z, 3.2, 23)
@@ -362,11 +362,12 @@ def synthesize(cache_dir: Path, tex_dir: Path) -> None:
     )
     albedo = albedo * (1.0 - 0.62 * antiglare[..., None]) + COL_ANTIGLARE * (0.62 * antiglare[..., None])
 
-    # Guards White Diagonal Tactical Stripe across Vertical Fin/Rudder Cap (z in [1.28, 1.41])
-    fin_stripe = (
-        ((is_fin | is_rudder) & (ax < 0.14) & (y < -4.25) & (z > 1.28) & (z < 1.40)).astype(np.float32)
-    )
-    albedo = albedo * (1.0 - fin_stripe[..., None]) + COL_STAR_WHITE * fin_stripe[..., None]
+    # 176th GIAP "27 white" (Kozhedub, Monino PD photos): continuous unstepped diagonal white fin top + whole rudder white!
+    # Diagonal runs straight from fin LE near upper-forward star tip (y=-4.74, z=1.18) down to sternpost at tailplane root (-5.086, 0.42).
+    z_tail_diag = 1.18 + (0.42 - 1.18) * ((y - (-4.74)) / (-5.086 - (-4.74)))
+    fin_white = (is_fin & (ax < 0.16) & (y < -4.20)).astype(np.float32) * smoothstep(-0.004, 0.004, z - z_tail_diag)
+    tail_white = np.maximum(fin_white, is_rudder.astype(np.float32))
+    albedo = albedo * (1.0 - tail_white[..., None]) + COL_STAR_WHITE * tail_white[..., None]
 
     # 3. Bare Heat-Resistant Stainless Steel Exhaust Shields behind lower cowl flanks
     heat_plate = (
@@ -383,8 +384,8 @@ def synthesize(cache_dir: Path, tex_dir: Path) -> None:
     side_v_range = (-0.90, 1.70)
     # 4a. Fuselage flank Red Stars centered at Y = -3.30, Z = +0.16, R = 0.31 m
     star_fus_r, star_fus_w = rasterize_vvs_star(-3.30, 0.16, 0.31, side_u_range, side_v_range, ppm=320)
-    # 4b. Vertical fin/rudder Red Stars centered at Y = -5.18, Z = +0.96, R = 0.24 m
-    star_fin_r, star_fin_w = rasterize_vvs_star(-5.18, 0.96, 0.24, side_u_range, side_v_range, ppm=320)
+    # 4b. Vertical fin/rudder Red Stars centered at Y = -5.13, Z = +1.01, R = 0.36 m (Monino 27 white)
+    star_fin_r, star_fin_w = rasterize_vvs_star(-5.13, 1.01, 0.36, side_u_range, side_v_range, ppm=320)
 
     # 4c. White Tactical Number "27" ahead of fuselage Red Star (Y = -2.42..-2.04, Z = +0.17)
     # Starboard (+X, looking from right): nose is RIGHT (+Y), so L->R means '2' aft (-2.42), '7' fwd (-2.04), mirror_u=False!

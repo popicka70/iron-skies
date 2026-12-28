@@ -29,17 +29,73 @@ from gear_doors import Fold, circle, fit_error, main_doors, near, rim_lid, skin_
 from refine_yak1 import empty_at, split_off
 from vvs_refine import add_loft, new_object, render_shots
 
-# --- LA2: spine -----------------------------------------------------------------------------------
+# --- LA2: spine & fuselage envelope ---------------------------------------------------------------
 
-SPINE_Z = 0.780  # two drawings: 0.73 and 0.80 above the thrust line; donor 0.764
+SPINE_Z = 0.738  # AFM 50-40 (May 1949) cut-down spine: +0.740 m behind canopy, sloping to +0.718 m at y=-4.05
+
+
+def _step(a: float, b: float, v: float) -> float:
+    t = min(1.0, max(0.0, (v - a) / (b - a)))
+    return t * t * (3.0 - 2.0 * t)
 
 
 def raise_spine(p: Vector) -> float:
-    """Height added to a donor point: 16 mm on top of the spine, nothing at the cockpit sill."""
-    def step(a: float, b: float, v: float) -> float:
-        t = min(1.0, max(0.0, (v - a) / (b - a)))
-        return t * t * (3.0 - 2.0 * t)
-    return (SPINE_Z - 0.764) * step(0.50, 0.70, p.z) * step(-1.50, -2.20, p.y) * step(-5.05, -4.40, p.y)
+    """Height delta on the donor rear fuselage: lowers spine to AFM 50-40 (+0.740 -> +0.718 m)
+    and lifts rear belly gently ahead of the tailwheel bay while leaving cockpit sill untouched."""
+    slope_z = -0.026 - 0.020 * _step(-2.25, -4.05, p.y)
+    spine = slope_z * _step(0.45, 0.68, p.z) * _step(-1.65, -2.25, p.y) * _step(-5.05, -4.40, p.y)
+    belly = 0.024 * _step(0.0, -0.25, p.z) * _step(-1.80, -2.50, p.y) * _step(-4.28, -3.70, p.y)
+    return spine + belly
+
+
+def shape_fuselage_x(p: Vector) -> float:
+    """Broaden rear wooden fuselage gently to match AFM 50-40 planform half-width (0.370 m at y=-2.50)."""
+    return p.x * (1.0 + 0.080 * _step(-1.70, -2.40, p.y) * _step(-4.25, -3.50, p.y))
+
+
+def reshape_skirt_verts(nm: str, verts: list[Vector]) -> list[Vector]:
+    """Align dorsal supercharger scoop and chin oil cooler with PD AFM 50-40 / 41st GIAP / UMMC refs."""
+    if nm == "Line_G12-FACES.001":
+        y0, y1 = min(v.y for v in verts), max(v.y for v in verts)
+        k = (2.290 - y0) / max(0.1, y1 - y0)
+        return [Vector((v.x, y0 + (v.y - y0) * k, v.z - 0.020 * _step(0.56, 0.64, v.z))) for v in verts]
+    if nm in ("Line__II07-FACES.001", "Box01-FACES.001"):
+        # Tuck chin oil cooler forward beneath mid-aft cowling (y=+0.96..+1.78, floor z=-0.755 m)
+        z_top = -0.580
+        z_scale = (-0.755 - z_top) / (-0.841 - z_top)
+        out = []
+        for v in verts:
+            y_new = 1.770 + (v.y - 1.350) * 1.18
+            z_new = v.z if v.z >= z_top else z_top + (v.z - z_top) * z_scale
+            out.append(Vector((v.x, y_new, z_new)))
+        return out
+    return verts
+
+
+def reshape_fin(fin: bpy.types.Object, hinge_y: float = -5.120) -> None:
+    """Align vertical fin LE, crest height (1.530 m), and rudder TE with AFM 50-40 before sternpost bisection."""
+    bm = bmesh.new()
+    bm.from_mesh(fin.data)
+    z_base = 0.720
+    z_scale = (1.530 - z_base) / (1.588 - z_base)
+    for v in bm.verts:
+        p = v.co
+        # Lower fillet foot slightly to sit on lowered spine (+0.720 m) and scale fin height to 1.530 m
+        if p.z > z_base:
+            p.z = z_base + (p.z - z_base) * z_scale
+        else:
+            p.z -= 0.042 * _step(0.55, 0.72, p.z) * _step(-5.10, -4.55, p.y)
+        # Shift fin leading edge aft onto AFM 50-40 curve, keeping vertical hinge_y locked
+        if p.y > hinge_y:
+            p.y -= 0.088 * _step(0.73, 0.98, p.z) * _step(hinge_y, hinge_y + 0.35, p.y)
+        else:
+            w_aft = _step(hinge_y, hinge_y - 0.38, p.y)
+            # Fuller upper rudder TE (z ~ 1.0..1.35) and tucked lower rudder heel (z < 0.45)
+            p.y -= 0.072 * _step(0.84, 1.14, p.z) * (1.0 - _step(1.28, 1.49, p.z)) * w_aft
+            p.y += 0.062 * _step(0.46, 0.20, p.z) * w_aft
+    bm.to_mesh(fin.data)
+    bm.free()
+    fin.data.update()
 
 
 # --- LA5: canopy ----------------------------------------------------------------------------------
@@ -56,15 +112,15 @@ ARMOUR_Y_TOP, ARMOUR_Z_TOP, ARMOUR_HW_TOP = -0.575, 0.897, 0.086
 
 # (y, half-width at the sill, sill z, crown z). The sill follows the cut edge of the fuselage.
 CANOPY_STATIONS = [
-    (-2.278, 0.045, 0.774, 0.781),
-    (-2.250, 0.120, 0.734, 0.785),
-    (-2.200, 0.179, 0.685, 0.793),
-    (-2.150, 0.214, 0.654, 0.802),
-    (-2.100, 0.243, 0.628, 0.811),
-    (-2.050, 0.266, 0.603, 0.820),
-    (-2.000, 0.285, 0.572, 0.829),
-    (-1.950, 0.303, 0.541, 0.838),
-    (-1.830, 0.311, 0.533, 0.860),
+    (-2.278, 0.045, 0.731, 0.739),
+    (-2.250, 0.120, 0.696, 0.745),
+    (-2.200, 0.179, 0.654, 0.757),
+    (-2.150, 0.214, 0.629, 0.770),
+    (-2.100, 0.243, 0.608, 0.783),
+    (-2.050, 0.266, 0.588, 0.796),
+    (-2.000, 0.285, 0.562, 0.810),
+    (-1.950, 0.303, 0.536, 0.824),
+    (-1.830, 0.311, 0.532, 0.856),
     (-1.430, 0.328, 0.523, 0.928),
     (-1.300, 0.331, 0.521, 0.931),
     (-0.760, 0.339, 0.515, 0.929),
@@ -349,7 +405,7 @@ def build_fuselage(donor: dict, extra: Sequence[bpy.types.Object], mats: dict, c
     _clean_exhaust_channel(bm)
     for v in bm.verts:
         v.co.z += raise_spine(v.co)
-        v.co.x *= 1.0 - 0.24 * min(1.0, max(0.0, (-4.80 - v.co.y) / 0.30))  # sternpost as thick as the rudder
+        v.co.x = shape_fuselage_x(v.co) * (1.0 - 0.24 * min(1.0, max(0.0, (-4.80 - v.co.y) / 0.30)))  # sternpost as thick as the rudder
     bm.to_mesh(skin.data)
     bm.free()
     smooth_skin(skin)

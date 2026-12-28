@@ -450,7 +450,7 @@ def synthesize(cache_dir: Path, tex_dir: Path) -> None:
         (is_fin | is_ctrl)
         & (ax < 0.14)
         & (y < -4.20)
-    ).astype(np.float32) * smoothstep(1.238, 1.242, z) * (1.0 - smoothstep(1.398, 1.402, z))
+    ).astype(np.float32) * smoothstep(1.198, 1.202, z) * (1.0 - smoothstep(1.348, 1.352, z))
     albedo = albedo * (1.0 - fin_stripe[:, :, None]) + COL_INSIG_WHITE * fin_stripe[:, :, None]
 
     # 4. Bare heat-resistant steel plate behind each exhaust flap (drawing: y -0.22 to 0.75, z -0.20 to 0.42)
