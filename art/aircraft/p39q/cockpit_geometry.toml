@@ -2,7 +2,7 @@ aircraft = "p39q"
 
 [exterior]
 canopy_objects = ["Canopy", "CanopyHoodGlass"]
-hull_objects = ["FuselageFront", "FuselageCenter", "FuselageRear", "Canopy", "CanopyHoodGlass", "WindscreenFrame", "CanopyHoodFrame"]
+hull_objects = ["FuselageFront", "FuselageCenter", "FuselageRear", "ExteriorStatic", "ExteriorGearBay_wheel_well", "Canopy", "CanopyHoodGlass", "WindscreenFrame", "CanopyHoodFrame"]
 
 [glazing]
 objects = ["HoodPane", "QuarterPanes", "ArmourPane"]
@@ -38,6 +38,7 @@ require_control_column = true
 
 [see_through]
 deck_objects = ["Forward anti-glare coaming deck"]
+require_extended_heads = true
 
 [bar_ends]
 gate = true

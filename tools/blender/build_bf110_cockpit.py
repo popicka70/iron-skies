@@ -1327,7 +1327,7 @@ def build_cabin(c: Bf110ShowcaseCockpit, ext: dict) -> None:
     ], .011, "frame", 3)
 
     # Forward glare-shield coaming deck sealing behind main panel (Y = PANEL_Y+0.005 .. ws_foot_y-0.010)
-    # Strictly <= 0.742 m so zero coaming triangle intrudes on 0° or -2° sightlines!
+    # Strictly <= 0.742 m at foot so zero coaming triangle intrudes on 0° or -2° sightlines!
     ws_foot_y = ext["ws_foot"][0][1]
     cowl_end_y = min(1.970, ws_foot_y - 0.010)
     cowl_ys = [PANEL_Y + 0.005, 1.72, 1.80, 1.88, cowl_end_y]
@@ -1777,8 +1777,12 @@ def build_canopy(c: Bf110ShowcaseCockpit, ext: dict) -> None:
         c.tube(f"Canopy sill pad {'R' if side > 0 else 'L'}", pad_pts, .0070, "rubber", 3)
 
     # Forward nose-deck sealing skirt strictly inside nose below windscreen foot
+    # Hugs Inner WindscreenFoot & Inner WindscreenPostL/R corners cleanly so zero extended slit opens at Y=1.97.
     fwd_foot = [tuple(p_sill_r_f), tuple(fr_in), tuple(fl_in), tuple(p_sill_l_f)]
-    fwd_top = [(p[0] * 0.92, p[1] - 0.010, p[2] + 0.001) for p in fwd_foot]
+    fwd_top = [
+        _clamp_inside_skin(p[0] * 0.985, p[1] - 0.003, p[2] + 0.008, air_bvh, margin=0.008)
+        for p in fwd_foot
+    ]
     fwd_bot = [_clamp_inside_skin(p[0] * 0.72, p[1] - 0.018, p[2] - 0.060, air_bvh, margin=0.020) for p in fwd_foot]
     c.skin("Windscreen foot deck skirt", [fwd_top, fwd_bot], "paint", thickness=0.006, smooth=False)
 

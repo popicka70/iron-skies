@@ -2,7 +2,7 @@ aircraft = "yak3"
 
 [exterior]
 canopy_objects = ["Canopy", "CanopyHoodGlass", "RearCanopyGlass"]
-hull_objects = ["FuselageFront", "FuselageCenter", "FuselageRear", "Fin", "Rudder", "Canopy", "CanopyHoodGlass", "RearCanopyGlass", "CanopyHoodFrame", "WindscreenFrame", "RearCanopyFrame"]
+hull_objects = ["FuselageFront", "FuselageCenter", "FuselageRear", "ExteriorGearBay_wheel_well", "TailWheelBay", "Fin", "Rudder", "Canopy", "CanopyHoodGlass", "RearCanopyGlass", "CanopyHoodFrame", "WindscreenFrame", "RearCanopyFrame"]
 
 [glazing]
 objects = ["HoodPane", "ArmourPane", "QuarterPanes"]
@@ -22,6 +22,11 @@ whitelist = { "ArmourPane" = "planar 64 mm internal armoured glass slab carried 
 [skin]
 intrusion_objects = ["FuselageFront", "FuselageRear", "ExteriorStatic"]
 intrusion_box = { min_m = [-0.36, -1.055, -0.32], max_m = [0.36, 0.565, 0.78] }
+# Truss gussets/stringers at Y=0.22..0.24 sit strictly inside the Yak-3 wing-root fuselage shoulder
+# (seen only through the open main wheel bay / opposite canopy glass); check_skin verifies this box stays inside the hull.
+inside_boxes = [
+  { min_m = [-0.425, 0.205, -0.122], max_m = [0.425, 0.255, -0.080] },
+]
 penetration_exceptions = { "CabinShadow*" = "shadow-only cabin proxy, not a physical fitting", "* shadow" = "shadow-only canopy frame proxy, not a physical fitting" }
 
 [pilot]
@@ -37,6 +42,7 @@ require_control_column = true
 
 [see_through]
 deck_objects = ["Forward cowl glare deck"]
+require_extended_heads = true
 
 [bar_ends]
 gate = true
