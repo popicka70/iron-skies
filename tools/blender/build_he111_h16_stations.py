@@ -299,8 +299,8 @@ def main() -> None:
 
     # 4 & 5. D-Stand waist_l & waist_r (1x 7.92 mm MG 81 each, Kreiskorn + Windfahnenkorn)
     for sid, side, piv_body, az0 in (
-        ("waist_l", -1, (-3.02, -1.20, 0.03), -90.0),
-        ("waist_r", 1, (-3.02, 1.20, 0.03), 90.0),
+        ("waist_l", -1, (-3.02, -0.95, 0.03), -90.0),
+        ("waist_r", 1, (-3.02, 0.95, 0.03), 90.0),
     ):
         hw = create_station_hierarchy(sid, body_to_blender(piv_body), col, start_az_deg=az0, start_el_deg=0.0)
         ww = build_weapon_mg81_single(sid, hw["pitch"], col, barrel_length=0.47)

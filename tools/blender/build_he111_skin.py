@@ -65,23 +65,23 @@ COL_SOOT_LEAD = np.array([92, 86, 76], dtype=np.float32) / 255.0        # B4/C3 
 COL_OIL = np.array([18, 16, 14], dtype=np.float32) / 255.0              # Glycol / oil seepage
 COL_DIRT = np.array([76, 70, 58], dtype=np.float32) / 255.0             # Wing-walk boot scuff dust
 
-# Exact He 111 H-16 geometry references matching tools/blender/build_he111.py
+# Exact He 111 H-16 geometry references matching tools/blender/build_he111.py (Spec 0138)
 COG_S = 3.56 + 0.30 * 4.15  # 4.805 m
 NACELLE_X = 2.84
-NACELLE_FRONT_S = 1.24
-NACELLE_FRONT_Y = COG_S - NACELLE_FRONT_S  # +3.565 m
+NACELLE_FRONT_S = 1.46
+NACELLE_FRONT_Y = COG_S - NACELLE_FRONT_S  # +3.345 m
 NACELLE_Z = -0.44
 
 _WING_X = np.array(
-    [0.00, 1.00, 1.50, 2.00, 2.50, 3.00, 4.00, 5.00, 6.00, 7.00, 8.00, 9.00, 10.00, 10.50, 11.05, 11.30],
+    [0.00, 0.85, 1.25, 1.85, 2.40, 2.84, 4.00, 5.00, 6.00, 7.00, 8.00, 9.00, 10.35, 10.75, 11.10, 11.30],
     dtype=np.float32,
 )
 _WING_LE_Y = (COG_S - np.array(
-    [3.02, 3.02, 3.04, 3.06, 3.09, 3.13, 3.20, 3.50, 3.60, 3.79, 3.99, 4.19, 4.37, 4.48, 4.86, 5.76],
+    [2.97, 2.97, 2.97, 2.97, 2.97, 2.97, 3.22, 3.43, 3.65, 3.86, 4.08, 4.29, 4.58, 4.78, 5.19, 5.95],
     dtype=np.float32,
 )).astype(np.float32)
 _WING_TE_Y = (COG_S - np.array(
-    [8.12, 8.12, 7.64, 7.78, 7.95, 8.03, 8.05, 7.97, 7.87, 7.79, 7.71, 7.59, 7.54, 7.41, 6.92, 6.26],
+    [7.36, 7.36, 7.36, 7.50, 7.71, 7.80, 7.73, 7.67, 7.61, 7.55, 7.49, 7.43, 7.35, 7.18, 6.82, 6.12],
     dtype=np.float32,
 )).astype(np.float32)
 
@@ -217,8 +217,8 @@ def rasterize_luftwaffe_splinter_plan(
         # Dorsal fuselage mid-aft angular splinter block
         [(-1.6, -2.8), (1.6, -1.6), (1.6, -5.8), (-1.6, -6.8)],
         # Rear fuselage & tailplane asymmetric splinter panels
-        [(-4.3, -8.2), (-1.2, -8.2), (-0.3, -11.8), (-4.3, -11.8)],
-        [(0.8, -8.2), (3.2, -8.2), (4.3, -10.2), (2.4, -11.8), (0.4, -11.8)],
+        [(-4.3, -8.4), (-1.2, -8.4), (-0.3, -12.3), (-4.3, -12.3)],
+        [(0.8, -8.4), (3.2, -8.4), (4.3, -10.5), (2.4, -12.3), (0.4, -12.3)],
     ]
     for poly in splinter_polys:
         draw.polygon([to_px(u, v) for u, v in poly], fill=255)
@@ -437,13 +437,13 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
     # =========================================================================
     print("[he111-skin] Synthesizing RLM 70/71 splinter + RLM 65 Wellenmuster over RLM 22 Night...")
     plan_u = (-11.6, 11.6)
-    plan_v = (-12.0, 5.0)
+    plan_v = (-12.3, 5.0)
     splinter_plan = rasterize_luftwaffe_splinter_plan(plan_u, plan_v, ppm=100)
     rlm70_w = sample_2d(splinter_plan, X, Y, plan_u, plan_v, clamp_outside=True)
     del splinter_plan
 
     # Vertical fin & rudder angular RLM 70 / RLM 71 splinter split
-    fin_splinter = smoothstep(-0.04, 0.04, (Y + 9.85) * 0.55 + (Z - 1.35) * 0.85)
+    fin_splinter = smoothstep(-0.04, 0.04, (Y + 10.25) * 0.55 + (Z - 1.35) * 0.85)
     rlm70_w = np.where(is_fin_all, fin_splinter, rlm70_w).astype(np.float32)
 
     # Upper camo vs dead-matte RLM 22 Schwarz night underside/flank demarcation:
@@ -503,7 +503,7 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
 
     # Stressed-skin panel grid for subtle panel-to-panel tonal & roughness variation
     fuse_y_stops = np.array(
-        [-11.0, -10.1, -9.2, -8.3, -7.4, -6.5, -5.6, -4.7, -3.8, -2.9, -2.0, -1.1, -0.2, 0.7, 1.6, 2.5],
+        [-11.6, -10.8, -10.0, -9.2, -8.3, -7.4, -6.5, -5.6, -4.7, -3.8, -2.9, -2.0, -1.1, -0.2, 0.7, 1.6, 2.5],
         dtype=np.float32,
     )
     fuse_z_stops = np.array([-0.92, -0.52, -0.10, 0.30, 0.68], dtype=np.float32)
@@ -591,20 +591,21 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
     # =========================================================================
     print("[he111-skin] Painting A1+AF fuselage codes, Balkenkreuz, wing walks & fuel triangles...")
 
-    # --- A. Upper & Lower Wing Balkenkreuz (Port & Starboard at |X| = 7.85, Y = -1.15) ---
+    # --- A. Upper & Lower Wing Balkenkreuz (Port & Starboard at |X| = 7.85, Y = -0.88) ---
+    # Sized and centered cleanly between 22% front spar and 73% aileron hinge on the Spec 0138 wing
     in_wing_cross = is_wing_all & (np.abs(Nz) > 0.35) & (absX > 6.5) & (absX < 9.2)
     wc_w, wc_b = balkenkreuz_masks(
-        absX - 7.85, Y - (-1.15),
-        outer_half=0.84, white_arm_half=0.20,
-        inner_half=0.60, black_arm_half=0.12,
+        absX - 7.85, Y - (-0.88),
+        outer_half=0.78, white_arm_half=0.19,
+        inner_half=0.56, black_arm_half=0.115,
     )
     wc_w = np.where(in_wing_cross, wc_w, 0.0)
     wc_b = np.where(in_wing_cross, wc_b, 0.0)
 
     # --- B. Fuselage Side Balkenkreuz (Port & Starboard at Y = -5.75, Z = -0.20) ---
-    # Sits cleanly aft of waist windows (Y = -2.7..-3.4) & ahead of tailplane (Y = -8.7)!
-    fuse_stbd = is_fuse & (X > 0.32) & (Nx > 0.42) & (Y > -8.6) & (Y < -3.4)
-    fuse_port = is_fuse & (X < -0.32) & (Nx < -0.42) & (Y > -8.6) & (Y < -3.4)
+    # Sits cleanly aft of waist windows (Y = -2.7..-3.4) & ahead of tailplane (Y = -9.08)!
+    fuse_stbd = is_fuse & (X > 0.24) & (Nx > 0.42) & (Y > -8.6) & (Y < -3.4)
+    fuse_port = is_fuse & (X < -0.24) & (Nx < -0.42) & (Y > -8.6) & (Y < -3.4)
     fuse_flank = fuse_stbd | fuse_port
 
     fc_w, fc_b = balkenkreuz_masks(
@@ -664,17 +665,17 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
     del a1_port, af_port, a1_stbd, af_stbd, m_code_port, m_code_stbd
 
     # --- D. Luftwaffe "Nicht betreten" Red Wing-Walk Stencils & Yellow Fuel Triangles ---
-    not_nac = np.abs(absX - NACELLE_X) > 0.78
+    not_nac = np.abs(absX - NACELLE_X) > 0.68
     wing_walk_m = np.where(
-        is_wing & (Nz > 0.45) & (absX > 1.06) & (absX < 5.60) & not_nac & (c_frac > 0.44) & (c_frac < 0.62),
-        smoothstep(1.06, 1.12, absX) * smoothstep(5.60, 5.54, absX)
+        is_wing & (Nz > 0.45) & (absX > 0.88) & (absX < 5.60) & not_nac & (c_frac > 0.44) & (c_frac < 0.62),
+        smoothstep(0.88, 0.94, absX) * smoothstep(5.60, 5.54, absX)
         * smoothstep(0.44, 0.46, c_frac) * smoothstep(0.62, 0.60, c_frac),
         0.0,
     )
     # Dashed red Luftwaffe "Nicht betreten" no-step boundary lines along flap hinge & walkway edges
     dash_x = (np.sin(absX * 22.0) > -0.25)
     walk_red_line = np.where(
-        is_wing_all & (Nz > 0.45) & (absX > 1.05) & (absX < 9.40) & (
+        is_wing_all & (Nz > 0.45) & (absX > 0.88) & (absX < 9.40) & (
             ((np.abs(c_frac - 0.71) < 0.0075) & dash_x)
             | ((np.abs(c_frac - 0.432) < 0.0065) & (absX < 5.65) & not_nac)
             | ((np.abs(c_frac - 0.630) < 0.0065) & (absX < 5.65) & not_nac)
@@ -738,7 +739,7 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
 
     # Fuselage ventral bomb-bay / service hatches & starboard rear crew hatch
     for hy0, hy1, hz0, hz1, side_cond in (
-        (-7.85, -7.15, -0.78, 0.10, (X > 0.35) & (Nx > 0.45)),   # Starboard aft access hatch
+        (-7.85, -7.15, -0.78, 0.10, (X > 0.24) & (Nx > 0.45)),   # Starboard aft access hatch
         (-3.60, -2.95, -0.70, -0.15, np.abs(Nx) > 0.50),          # Mid-fuselage equipment hatch
     ):
         hd = np.minimum(
@@ -749,7 +750,7 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
 
     # Elliptical wing spars (22%, 52%, 73% chord) & spanwise skin panel joints
     for cf_s, dep in ((0.22, 0.50), (0.52, 0.40), (0.73, 0.52)):
-        add_groove(np.abs(c_frac - cf_s) * chord, is_wing_all & (absX > 0.98) & (absX < 10.95), 0.0040, dep, 0.32, edge_wear=0.30)
+        add_groove(np.abs(c_frac - cf_s) * chord, is_wing_all & (absX > 0.84) & (absX < 10.95), 0.0040, dep, 0.32, edge_wear=0.30)
     for wx in wing_x_stops:
         add_groove(np.abs(absX - float(wx)), is_wing_all & (c_frac > 0.04) & (c_frac < 0.96), 0.0036, 0.40, 0.26, edge_wear=0.24)
 
@@ -785,13 +786,13 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
     # Tailplane, single elliptical fin & rudder panel seams + rudder trim tab outline
     for tx in (0.95, 1.95, 2.95, 3.65):
         add_groove(np.abs(absX - tx), is_tailplane | is_elevator, 0.0034, 0.36, 0.24)
-    add_groove(np.abs(Y - (-9.85)), is_tailplane, 0.0034, 0.38, 0.24)
+    add_groove(np.abs(Y - (-10.25)), is_tailplane, 0.0034, 0.38, 0.24)
     for fz in fin_z_stops:
         add_groove(np.abs(Z - float(fz)), is_fin_all, 0.0034, 0.38, 0.24)
-    add_groove(np.abs(Y - (-9.65)), is_fin, 0.0034, 0.40, 0.26)
+    add_groove(np.abs(Y - (-10.05)), is_fin, 0.0034, 0.40, 0.26)
     rt_d = np.minimum(
-        np.minimum(np.abs(Z - 0.62), np.abs(Z - 1.75)) + np.where(Y < -10.65, 0.0, 1.0),
-        np.abs(Y - (-10.65)) + np.where((Z >= 0.62) & (Z <= 1.75), 0.0, 1.0),
+        np.minimum(np.abs(Z - 0.62), np.abs(Z - 1.75)) + np.where(Y < -10.98, 0.0, 1.0),
+        np.abs(Y - (-10.98)) + np.where((Z >= 0.62) & (Z <= 1.75), 0.0, 1.0),
     )
     add_groove(rt_d, is_rudder, 0.0035, 0.45, 0.32)
 
@@ -884,7 +885,7 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
 
     y_exit = NACELLE_FRONT_Y - 0.66
     d_aft = np.clip(y_exit - Y, 0.0, 5.8)
-    for flank_dx in (-0.68, +0.68):
+    for flank_dx in (-0.58, +0.58):
         dx_e = absX - (NACELLE_X + flank_dx)
         sig_x = 0.25 + 0.22 * (d_aft / 4.4)
         trail = smoothstep(0.0, 0.28, d_aft) * (1.0 - smoothstep(2.20, 5.55, d_aft))

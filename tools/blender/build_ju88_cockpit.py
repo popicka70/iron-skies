@@ -96,8 +96,9 @@ if not _GEN_MAPS_MODE:
 # ---------------------------------------------------------------------------
 
 PILOT_X = -0.220
-PILOT_EYE = (-0.220, 2.080, 1.955)
-FLOOR_Z = 1.040
+PILOT_EYE = (-0.220, 2.080, 1.815)
+FLOOR_Z = 0.940
+PANEL_DZ = -0.125
 PANEL_Y = 2.630
 BLIND_Y = 2.612
 AFT_BULKHEAD_Y = 1.185
@@ -514,36 +515,36 @@ def extract_exterior_geometry(exterior_path: Path) -> dict:
         n = (Vector(p1) - Vector(p0)).cross(Vector(p2) - Vector(p0))
         return (Vector(p0).dot(n) - n.x * x_val - n.z * z_val) / n.y
 
-    p_cf_r = (0.000, 2.860, 1.725)
-    p_ct_r = (0.000, 2.520, 2.065)
-    p_af_r = (0.470, 2.790, 1.655)
-    at_y = _solve_coplanar_y(p_cf_r, p_ct_r, p_af_r, 0.405, 2.020)
-    qt_y = _solve_coplanar_y(p_af_r, (0.405, at_y, 2.020), (0.585, 2.480, 1.445), 0.440, 2.005)
+    p_cf_r = (0.000, 2.860, 1.640)
+    p_ct_r = (0.000, 2.520, 1.935)
+    p_af_r = (0.470, 2.790, 1.600)
+    at_y = _solve_coplanar_y(p_cf_r, p_ct_r, p_af_r, 0.405, 1.895)
+    qt_y = _solve_coplanar_y(p_af_r, (0.405, at_y, 1.895), (0.585, 2.480, 1.445), 0.440, 1.880)
 
     kp = {
-        "cf": _nearest_g(0.000, 2.860, 1.725),
-        "ct": _nearest_g(0.000, 2.520, 2.065),
-        "pk_c": _nearest_g(0.000, 2.020, 2.115),
-        "aft_c": _nearest_g(0.000, 1.160, 1.935),
-        "af_l": _nearest_g(-0.470, 2.790, 1.655),
-        "af_r": _nearest_g(0.470, 2.790, 1.655),
-        "at_l": _nearest_g(-0.405, at_y, 2.020),
-        "at_r": _nearest_g(0.405, at_y, 2.020),
+        "cf": _nearest_g(0.000, 2.860, 1.640),
+        "ct": _nearest_g(0.000, 2.520, 1.935),
+        "pk_c": _nearest_g(0.000, 2.020, 1.990),
+        "aft_c": _nearest_g(0.000, 1.160, 1.840),
+        "af_l": _nearest_g(-0.470, 2.790, 1.600),
+        "af_r": _nearest_g(0.470, 2.790, 1.600),
+        "at_l": _nearest_g(-0.405, at_y, 1.895),
+        "at_r": _nearest_g(0.405, at_y, 1.895),
         "qf_l": _nearest_g(-0.585, 2.480, 1.445),
         "qf_r": _nearest_g(0.585, 2.480, 1.445),
-        "qt_l": _nearest_g(-0.440, qt_y, 2.005),
-        "qt_r": _nearest_g(0.440, qt_y, 2.005),
+        "qt_l": _nearest_g(-0.440, qt_y, 1.880),
+        "qt_r": _nearest_g(0.440, qt_y, 1.880),
         "mf_l": _nearest_g(-0.615, 2.020, 1.445),
         "mf_r": _nearest_g(0.615, 2.020, 1.445),
-        "mt_l": _nearest_g(-0.445, 2.020, 2.015),
-        "mt_r": _nearest_g(0.445, 2.020, 2.015),
+        "mt_l": _nearest_g(-0.445, 2.020, 1.895),
+        "mt_r": _nearest_g(0.445, 2.020, 1.895),
         "rf_l": _nearest_g(-0.585, 1.160, 1.460),
         "rf_r": _nearest_g(0.585, 1.160, 1.460),
-        "rt_l": _nearest_g(-0.410, 1.160, 1.870),
-        "rt_r": _nearest_g(0.410, 1.160, 1.870),
+        "rt_l": _nearest_g(-0.410, 1.160, 1.785),
+        "rt_r": _nearest_g(0.410, 1.160, 1.785),
         "ns_l": _nearest_g(-0.515, 3.220, 1.120),
         "ns_r": _nearest_g(0.515, 3.220, 1.120),
-        "ns_c": _nearest_g(0.000, 3.220, 1.560),
+        "ns_c": _nearest_g(0.000, 3.220, 1.505),
     }
     assert len({v[1] for v in kp.values()}) == len(kp), "Steilkanzel kp corner aliasing detected"
 
@@ -1069,17 +1070,17 @@ def build_cabin(c: Ju88ShowcaseCockpit, ext: dict) -> None:
 
     # 1. Aft Spant 8b bulkhead (Y = 1.185) + lower RLM 02/66 cabin walls ending cleanly at Y = 2.40!
     y_aft = AFT_BULKHEAD_Y + 0.012
-    aft_zs = (FLOOR_Z - 0.02, 1.24, 1.44, 1.62, 1.76, 1.86)
+    aft_zs = (FLOOR_Z - 0.02, 1.18, 1.36, 1.52, 1.64, 1.74)
     aft_sb = []
     for z in aft_zs:
         xl = max(0.14, hull_outer_x(y_aft, z, hull_bvh) - 0.036)
         zl = min(z, hull_top_z(xl, y_aft, hull_bvh) - 0.036)
         aft_sb.append((min(xl, hull_outer_x(y_aft, zl, hull_bvh) - 0.036), zl))
     aft_cap_x = max(0.14, aft_sb[-1][0] - 0.12)
-    aft_sb.append((aft_cap_x, min(aft_sb[-1][1] + 0.05, hull_top_z(aft_cap_x, y_aft, hull_bvh) - 0.038)))
-    aft_sb.append((0.0, min(1.88, hull_top_z(0.0, y_aft, hull_bvh) - 0.038)))
+    aft_sb.append((aft_cap_x, min(aft_sb[-1][1] + 0.04, hull_top_z(aft_cap_x, y_aft, hull_bvh) - 0.038)))
+    aft_sb.append((0.0, min(1.75, hull_top_z(0.0, y_aft, hull_bvh) - 0.038)))
     c.plate("Aft Spant 8b bulkhead", [(-x, z) for x, z in reversed(aft_sb[:-1])] + aft_sb, y_aft, .018, "paint", .004)
-    c.box("Bordnetz junction box", (-0.34, y_aft + .014, 1.66), (.14, .032, .18), "black", .004)
+    c.box("Bordnetz junction box", (-0.34, y_aft + .014, 1.56), (.14, .032, .18), "black", .004)
 
     # Lower cabin floor & Wellblech sidewalls (Y = 1.19..2.40) -> LEAVES Y > 2.40 WIDE OPEN TO GLAZED NOSE!
     fl_ys = [1.20 + 1.20 * i / 10 for i in range(11)]
@@ -1117,42 +1118,42 @@ def build_cabin(c: Ju88ShowcaseCockpit, ext: dict) -> None:
         c.box("Pilot seat rail", (px + s * 0.135, sy_s + 0.04, sz + .018), (.030, .44, .030), "steel", .004)
     c.box("Pilot seat pan", (px, sy_s + 0.06, sz + .165), (.38, .34, .044), "paint", .012)
     c.box("Pilot seat cushion", (px, sy_s + 0.07, sz + .198), (.34, .30, .036), "leather", .012, smooth=True)
-    c.box("Pilot armoured backrest", (px, sy_s - 0.115, sz + .440), (.35, .034, .500), "paint", .010, (0.14, 0, 0))
-    sculpted_headrest(c, "Pilot seat headrest", px, sy_s - 0.142, sz + .730, .175, .052, .098, "leather", "fastener")
+    c.box("Pilot armoured backrest", (px, sy_s - 0.115, sz + .440), (.35, .034, .480), "paint", .010, (0.14, 0, 0))
+    sculpted_headrest(c, "Pilot seat headrest", px, sy_s - 0.142, sz + .700, .175, .052, .095, "leather", "fastener")
     # Starboard low Beobachter jump seat (below bombardier nose sill so view stays open!)
     c.box("Observer jump pan", (0.31, 1.80, sz + .130), (.30, .28, .036), "paint", .010)
     c.box("Observer seat pad", (0.31, 1.81, sz + .156), (.26, .24, .028), "leather", .010, smooth=True)
 
     # 3. Cantilevered Skeletonized Luftwaffe Truss Pedals suspended over open nose glazing (Y = 2.66)
-    c.rod("Pedal overhead torque bar", (-0.42, 2.50, 1.32), (-0.02, 2.50, 1.32), .012, "steel", 10)
-    c.rod("Pedal mount hanger L", (-0.42, 2.50, 1.32), (-0.42, 2.40, FLOOR_Z + 0.01), .011, "frame", 10)
-    c.rod("Pedal mount hanger R", (-0.02, 2.50, 1.32), (-0.04, 2.40, FLOOR_Z + 0.01), .011, "frame", 10)
+    c.rod("Pedal overhead torque bar", (-0.42, 2.50, 1.24), (-0.02, 2.50, 1.24), .012, "steel", 10)
+    c.rod("Pedal mount hanger L", (-0.42, 2.50, 1.24), (-0.42, 2.40, FLOOR_Z + 0.01), .011, "frame", 10)
+    c.rod("Pedal mount hanger R", (-0.02, 2.50, 1.24), (-0.04, 2.40, FLOOR_Z + 0.01), .011, "frame", 10)
     for s, lr in ((-1, "Left"), (1, "Right")):
         rx = PILOT_X + s * 0.105
         p_s = len(c.group.objects)
-        c.rod(f"Rudder truss arm {lr}", (rx, 2.50, 1.32), (rx, 2.68, 1.24), .011, "steel", 10)
+        c.rod(f"Rudder truss arm {lr}", (rx, 2.50, 1.24), (rx, 2.68, 1.16), .011, "steel", 10)
         c.plate(f"Cast rudder pedal {lr}", [
-            (rx - .042, 1.18), (rx + .042, 1.18), (rx + .044, 1.26),
-            (rx + .032, 1.34), (rx - .032, 1.34), (rx - .044, 1.26),
+            (rx - .042, 1.10), (rx + .042, 1.10), (rx + .044, 1.18),
+            (rx + .032, 1.26), (rx - .032, 1.26), (rx - .044, 1.18),
         ], 2.675, .012, "alloy", .003)
         for j in range(3):
-            c.box(f"Pedal grip rib {lr}", (rx, 2.672, 1.20 + j * .036), (.062, .009, .006), "rubber", .001)
-        c.animated_specs.append((f"RudderPedal{lr}", list(c.group.objects)[p_s:], (rx, 2.675, 1.25), None))
+            c.box(f"Pedal grip rib {lr}", (rx, 2.672, 1.12 + j * .036), (.062, .009, .006), "rubber", .001)
+        c.animated_specs.append((f"RudderPedal{lr}", list(c.group.objects)[p_s:], (rx, 2.675, 1.17), None))
 
     # 4. Rearward-Raked Heavy Cast Asymmetric Junkers ControlColumn (taped horns + thumbwheel!)
     col_pivot = (PILOT_X, 2.390, FLOOR_Z + 0.02)
     c.disk("Control column floor collar", col_pivot, .048, .022, "frame", 18, (0, 0, 1))
     col_s = len(c.group.objects)
-    top_p = (PILOT_X, 2.355, 1.525)
+    top_p = (PILOT_X, 2.355, 1.405)
     c.rod("Junkers column tube", col_pivot, top_p, .024, "frame", 18)
-    c.box("Junkers cast yoke cradle", (PILOT_X, 2.350, 1.550), (.135, .052, .085), "frame", .014, smooth=True)
-    c.disk("Yoke center data medallion", (PILOT_X, 2.322, 1.550), .036, .008, "alloy", 22, (0, 1, 0))
-    c.disk("Yoke center screw boss", (PILOT_X, 2.316, 1.550), .014, .006, "black", 14, (0, 1, 0))
+    c.box("Junkers cast yoke cradle", (PILOT_X, 2.350, 1.430), (.135, .052, .085), "frame", .014, smooth=True)
+    c.disk("Yoke center data medallion", (PILOT_X, 2.322, 1.430), .036, .008, "alloy", 22, (0, 1, 0))
+    c.disk("Yoke center screw boss", (PILOT_X, 2.316, 1.430), .014, .006, "black", 14, (0, 1, 0))
     # Broad asymmetric tape-wrapped cast curved horns flanking open center (photo 001_.jpg!)
-    horn_l = [(PILOT_X - .058, 2.345, 1.545), (PILOT_X - .120, 2.340, 1.565),
-              (PILOT_X - .152, 2.338, 1.613), (PILOT_X - .136, 2.342, 1.680), (PILOT_X - .112, 2.345, 1.713)]
-    horn_r = [(PILOT_X + .058, 2.345, 1.545), (PILOT_X + .115, 2.340, 1.575),
-              (PILOT_X + .140, 2.338, 1.633), (PILOT_X + .126, 2.342, 1.695), (PILOT_X + .108, 2.345, 1.723)]
+    horn_l = [(PILOT_X - .058, 2.345, 1.425), (PILOT_X - .120, 2.340, 1.445),
+              (PILOT_X - .152, 2.338, 1.493), (PILOT_X - .136, 2.342, 1.560), (PILOT_X - .112, 2.345, 1.593)]
+    horn_r = [(PILOT_X + .058, 2.345, 1.425), (PILOT_X + .115, 2.340, 1.455),
+              (PILOT_X + .140, 2.338, 1.513), (PILOT_X + .126, 2.342, 1.575), (PILOT_X + .108, 2.345, 1.603)]
     for hname, hpts in (("L", horn_l), ("R", horn_r)):
         c.tube(f"Junkers yoke horn {hname}", hpts, .0165, "frame", 4)
         c.tube(f"Junkers grip tape {hname}", hpts[1:4], .0180, "tape", 4)
@@ -1179,7 +1180,7 @@ def build_canopy(c: Ju88ShowcaseCockpit, ext: dict) -> None:
         cy = sum(verts[i][1] for i in f) / len(f)
         cx = sum(abs(verts[i][0]) for i in f) / len(f)
         cz = sum(verts[i][2] for i in f) / len(f)
-        if 2.50 < cy < 2.88 and cx < 0.44 and cz > 1.66:
+        if 2.50 < cy < 2.88 and cx < 0.44 and cz > 1.56:
             armour_f.append(f)
         elif 2.42 < cy < 2.84 and cx >= 0.44 and cz > 1.44:
             quarter_f.append(f)
@@ -1304,7 +1305,7 @@ def build_canopy(c: Ju88ShowcaseCockpit, ext: dict) -> None:
 
     # Compact upper-starboard Rückblickspiegel (mirror) & tiny Abkipp-Schauzeichen strip (NO overhead bar!)
     hz_mir = hull_top_z(0.145, 2.435, hull_bvh) - 0.024
-    mz_top = min(2.018, hz_mir)
+    mz_top = min(1.885, hz_mir)
     c.box("Mirror arm bracket", (0.145, 2.435, mz_top - 0.014), (.014, .016, .028), "frame", .002)
     c.box("Mirror housing", (0.145, 2.425, mz_top - 0.036), (.082, .014, .034), "frame", .003, rotation=(math.radians(14), 0, math.radians(-16)))
     c.box("Mirror glass face", (0.144, 2.417, mz_top - 0.037), (.072, .004, .026), "mirror", .001, rotation=(math.radians(14), 0, math.radians(-16)))
@@ -1323,8 +1324,9 @@ def build_canopy(c: Ju88ShowcaseCockpit, ext: dict) -> None:
 
 def build_panel(c: Ju88ShowcaseCockpit, ext: dict) -> None:
     hull_bvh = ext["hull_bvh"]
+    dz = PANEL_DZ
 
-    # 1. Glare coaming tucked cleanly from upper panel brow (Y=2.63, Z=1.885) forward toward nose windscreen foot
+    # 1. Glare coaming tucked cleanly from upper panel brow (Y=2.63, Z=1.885+dz) forward toward nose windscreen foot
     gl_rings = []
     for it in range(4):
         t = it / 3.0
@@ -1332,21 +1334,23 @@ def build_panel(c: Ju88ShowcaseCockpit, ext: dict) -> None:
         for j in range(13):
             u = -1.0 + 2.0 * j / 12.0
             cy = (PANEL_Y + 0.004) + (2.825 - 0.24 * abs(u) - (PANEL_Y + 0.004)) * t
-            ox_g = min(0.455, hull_outer_x(cy, 1.72, hull_bvh) - 0.032)
+            ox_g = min(0.455, hull_outer_x(cy, 1.72 + dz, hull_bvh) - 0.032)
             x = u * ox_g
-            z_b = 1.885 - 0.165 * (u ** 2)
-            z_f = 1.715 - 0.065 * (u ** 2)
+            z_b = 1.885 + dz - 0.165 * (u ** 2)
+            z_f = 1.715 + dz - 0.065 * (u ** 2)
             z_p = min(z_b * (1.0 - t) + z_f * t, hull_top_z(x, cy, hull_bvh) - 0.022)
             row.append(_clamp_inside_hull(x, cy, z_p, hull_bvh, margin=0.026))
         gl_rings.append(row)
     c.skin("Hauptgeraetetafel glare brow", gl_rings, "frame", thickness=0.004, smooth=True)
 
-    # 2. Suspended Gull-Wing Hauptgerätetafel (open center arch at Z=1.62 -> exposes glazed nose below!)
+    # 2. Suspended Gull-Wing Hauptgerätetafel (open center arch -> exposes glazed nose below!)
     gw_raw = [
-        (-0.460, 1.380), (-0.445, 1.310), (-0.315, 1.310), (-0.275, 1.460),
-        (-0.220, 1.620), (-0.015, 1.620), (0.015, 1.620), (0.160, 1.615),
-        (0.220, 1.500), (0.435, 1.500), (0.450, 1.565), (0.445, 1.655), (0.415, 1.725),
-        (0.265, 1.840), (0.000, 1.880), (-0.265, 1.840), (-0.425, 1.730), (-0.455, 1.625),
+        (gx, gz + dz) for gx, gz in (
+            (-0.460, 1.380), (-0.445, 1.310), (-0.315, 1.310), (-0.275, 1.460),
+            (-0.220, 1.620), (-0.015, 1.620), (0.015, 1.620), (0.160, 1.615),
+            (0.220, 1.500), (0.435, 1.500), (0.450, 1.565), (0.445, 1.655), (0.415, 1.725),
+            (0.265, 1.840), (0.000, 1.880), (-0.265, 1.840), (-0.425, 1.730), (-0.455, 1.625),
+        )
     ]
     gw_outline = []
     for gx, gz in gw_raw:
@@ -1361,8 +1365,10 @@ def build_panel(c: Ju88ShowcaseCockpit, ext: dict) -> None:
         pface.data.flip_normals()
     # Authentic shock-mounted Blindflugtafel sub-plate facing pilot eye <= 25 deg
     blind_raw = [
-        (-0.440, 1.600), (-0.440, 1.710), (-0.255, 1.825), (0.000, 1.860),
-        (0.160, 1.815), (0.160, 1.640), (-0.220, 1.640), (-0.265, 1.600),
+        (bx, bz + dz) for bx, bz in (
+            (-0.440, 1.600), (-0.440, 1.710), (-0.255, 1.825), (0.000, 1.860),
+            (0.160, 1.815), (0.160, 1.640), (-0.220, 1.640), (-0.265, 1.600),
+        )
     ]
     blind_outline = []
     for bx, bz in blind_raw:
@@ -1375,59 +1381,59 @@ def build_panel(c: Ju88ShowcaseCockpit, ext: dict) -> None:
                    [tuple(range(len(blind_outline)))], "blind")
     if bface.data.polygons[0].normal.y > 0:
         bface.data.flip_normals()
-    for sx_b, sz_b in ((-0.41, 1.64), (-0.26, 1.80), (0.13, 1.80), (0.13, 1.66)):
+    for sx_b, sz_b in ((-0.41, 1.64 + dz), (-0.26, 1.80 + dz), (0.13, 1.80 + dz), (0.13, 1.66 + dz)):
         c.disk("Blindflugtafel shock grommet", (sx_b, BLIND_Y + .005, sz_b), .007, .010, "rubber", 12)
     # Lateral suspension shock-mounts tying top shoulders into side sills (no floor stanchions!)
     for side in (-1, 1):
-        p_in = (side * 0.440, PANEL_Y, 1.600)
-        p_out = _clamp_inside_hull(side * 0.560, 2.52, 1.455, hull_bvh, margin=0.026)
+        p_in = (side * 0.440, PANEL_Y, 1.600 + dz)
+        p_out = _clamp_inside_hull(side * 0.560, 2.52, 1.455 + dz * 0.4, hull_bvh, margin=0.026)
         c.rod("Panel shoulder shock mount", p_in, p_out, .011, "steel", 10)
-    c.placard_front("Warning", -0.02, PANEL_Y - .004, 1.860, 0.140, 0.140 / 5.69)
+    c.placard_front("Warning", -0.02, PANEL_Y - .004, 1.860 + dz, 0.140, 0.140 / 5.69)
 
     # 3. Authentic Ju 88 Dial Distribution (Photo 001_.jpg + panel_analysis.jpg)
     # Top Center Arch: Wendehorizont (#1), square Kurssteuerung (#3), Führer-Tochterkompass (#5)
-    build_recessed_bezel(c, "Horizon", -0.145, BLIND_Y, 1.745, 0.041, "horizon", "Horizon", "frame")
-    c.box("Kurssteuerung square bezel", (-0.015, BLIND_Y + .002, 1.745), (.088, .012, .088), "black", .004)
-    build_recessed_bezel(c, "Kurssteuerung", -0.015, BLIND_Y - .003, 1.745, 0.036, None, "Kurssteuerung", "frame")
-    build_recessed_bezel(c, "Direction", 0.115, BLIND_Y, 1.745, 0.040, "card", "Direction", "frame")
+    build_recessed_bezel(c, "Horizon", -0.145, BLIND_Y, 1.745 + dz, 0.041, "horizon", "Horizon", "frame")
+    c.box("Kurssteuerung square bezel", (-0.015, BLIND_Y + .002, 1.745 + dz), (.088, .012, .088), "black", .004)
+    build_recessed_bezel(c, "Kurssteuerung", -0.015, BLIND_Y - .003, 1.745 + dz, 0.036, None, "Kurssteuerung", "frame")
+    build_recessed_bezel(c, "Direction", 0.115, BLIND_Y, 1.745 + dz, 0.040, "card", "Direction", "frame")
 
     # Port Wing Cascade beside/above Yoke (#14 Wendezeiger, #21 Variometer, #19 Fahrt, #16 Höhe, El-Höhe, Borduhr)
     for name, ix, iz, ir, action, tile_k in (
-        ("TurnSlip", -0.250, 1.715, 0.033, None, "TurnSlip"),
-        ("Climb", -0.332, 1.715, 0.032, "needle", "Climb"),
-        ("Clock", -0.250, 1.785, 0.024, None, "Clock"),
-        ("Airspeed", -0.405, 1.625, 0.031, "needle", "Airspeed"),
-        ("Altitude", -0.328, 1.625, 0.032, None, "Altitude"),
-        ("ElAlt", -0.402, 1.515, 0.030, None, "ElAlt"),
-        ("ElAlt2", -0.328, 1.515, 0.030, None, "ElAlt"),
+        ("TurnSlip", -0.250, 1.715 + dz, 0.033, None, "TurnSlip"),
+        ("Climb", -0.332, 1.715 + dz, 0.032, "needle", "Climb"),
+        ("Clock", -0.250, 1.785 + dz, 0.024, None, "Clock"),
+        ("Airspeed", -0.405, 1.625 + dz, 0.031, "needle", "Airspeed"),
+        ("Altitude", -0.328, 1.625 + dz, 0.032, None, "Altitude"),
+        ("ElAlt", -0.402, 1.515 + dz, 0.030, None, "ElAlt"),
+        ("ElAlt2", -0.328, 1.515 + dz, 0.030, None, "ElAlt"),
     ):
         build_recessed_bezel(c, name, ix, BLIND_Y, iz, ir, action, tile_k, "frame")
-    c.face("Altimeter thousands inset", (-0.328, BLIND_Y - .009, 1.611), 0.0105, "AltitudeThousands")
-    c.needle("NeedleAltitudeThousands", (-0.328, BLIND_Y - .0125, 1.611), 0.0095, .0008)
-    c.needle("NeedleAltitude", (-0.328, BLIND_Y - .0145, 1.625), 0.028, .0015)
-    c.live.append(c.disk("SlipBall", (-0.250, BLIND_Y - .017, 1.701), .0036, .005, "ink", 16))
+    c.face("Altimeter thousands inset", (-0.328, BLIND_Y - .009, 1.611 + dz), 0.0105, "AltitudeThousands")
+    c.needle("NeedleAltitudeThousands", (-0.328, BLIND_Y - .0125, 1.611 + dz), 0.0095, .0008)
+    c.needle("NeedleAltitude", (-0.328, BLIND_Y - .0145, 1.625 + dz), 0.028, .0015)
+    c.live.append(c.disk("SlipBall", (-0.250, BLIND_Y - .017, 1.701 + dz), .0036, .005, "ink", 16))
     # Undercarriage indicator box flush on port wing lower skirt
-    c.box("Gear lamp bezel", (-0.395, PANEL_Y - .009, 1.395), (.084, .016, .040), "black", .003)
-    c.placard_front("Gear", -0.395, PANEL_Y - .018, 1.405, 0.068, 0.068 / 4.09)
+    c.box("Gear lamp bezel", (-0.395, PANEL_Y - .009, 1.395 + dz), (.084, .016, .040), "black", .003)
+    c.placard_front("Gear", -0.395, PANEL_Y - .018, 1.405 + dz, 0.068, 0.068 / 4.09)
     for gx, gname, gmat in ((-0.416, "GearDownLeft", "green"), (-0.395, "GearUp", "red"), (-0.374, "GearDownRight", "green")):
-        c.live.append(c.disk(gname, (gx, PANEL_Y - .020, 1.386), .0052, .006, gmat, 14))
+        c.live.append(c.disk(gname, (gx, PANEL_Y - .020, 1.386 + dz), .0052, .006, gmat, 14))
 
     # Suspended Spherical Patinkompass hanging beneath right-center panel arch (no "bow"/"bowl" substring!)
-    comp_ctr = (0.085, PANEL_Y - .020, 1.535)
-    c.rod("Patin compass hanger", (0.085, PANEL_Y - .010, 1.620), comp_ctr, .011, "frame", 12)
+    comp_ctr = (0.085, PANEL_Y - .020, 1.535 + dz)
+    c.rod("Patin compass hanger", (0.085, PANEL_Y - .010, 1.620 + dz), comp_ctr, .011, "frame", 12)
     c.knob_sculpted("Patin compass housing", *comp_ctr, .062, .052, .062, "black")
-    c.oriented_dial("Patinkompass", (0.085, PANEL_Y - .066, 1.535), PILOT_EYE, 0.048, "Compass")
+    c.oriented_dial("Patinkompass", (0.085, PANEL_Y - .066, 1.535 + dz), PILOT_EYE, 0.048, "Compass")
 
     # Starboard Main Wing: Bold Staggered Twin Rpm & Boost (Fl.22266 / Fl.22371) + Coolant/OilTemp starboard-inboard
     for name, ix, iz, ir in (
-        ("RpmLeft", 0.246, 1.710, 0.034),
-        ("RpmRight", 0.318, 1.652, 0.033),
-        ("BoostLeft", 0.382, 1.688, 0.026),
-        ("BoostRight", 0.395, 1.608, 0.028),
-        ("CoolantLeft", 0.265, 1.575, 0.029),
-        ("CoolantRight", 0.340, 1.575, 0.029),
-        ("OilTempLeft", 0.395, 1.535, 0.025),
-        ("OilTempRight", 0.285, 1.508, 0.026),
+        ("RpmLeft", 0.246, 1.710 + dz, 0.034),
+        ("RpmRight", 0.318, 1.652 + dz, 0.033),
+        ("BoostLeft", 0.382, 1.688 + dz, 0.026),
+        ("BoostRight", 0.395, 1.608 + dz, 0.028),
+        ("CoolantLeft", 0.265, 1.575 + dz, 0.029),
+        ("CoolantRight", 0.340, 1.575 + dz, 0.029),
+        ("OilTempLeft", 0.395, 1.535 + dz, 0.025),
+        ("OilTempRight", 0.285, 1.508 + dz, 0.026),
     ):
         build_recessed_bezel(c, name, ix, PANEL_Y - .002, iz, ir, "needle", name,
                              "frame", code_mat=GLAZED_LUFTWAFFE_BEZEL_CODE.get(name))
@@ -1445,10 +1451,10 @@ def build_panel(c: Ju88ShowcaseCockpit, ext: dict) -> None:
     c.box("Starboard engine gauge housing", (0.510, 2.185, 1.425), (.088, .640, .052), "frame", .006)
     c.oriented_dial("OxygenFlow", (0.460, 2.535, 1.445), PILOT_EYE, 0.022, "OxygenFlow", code_mat="blue")
 
-    # 5. Coaming-Mounted Stuvi 5B Dive-Bomb Sight (exact ReflectorPane on PILOT_EYE = -0.220, 1.955!)
+    # 5. Coaming-Mounted Stuvi 5B Dive-Bomb Sight (exact ReflectorPane on PILOT_EYE = -0.220, 1.815!)
     sx, sy, sz = PILOT_X, 2.425, PILOT_EYE[2]
-    c.rod("Stuvi dash stay arm", (-0.285, PANEL_Y - .030, 1.815), (sx, sy + 0.01, sz - 0.058), .0070, "frame", 10)
-    sculpted_reflector_sight(c, "Stuvi 5B", sx, sy, sz, PANEL_Y - .072, 1.795, "Sight", "zinc", "leather", body_drop=0.052)
+    c.rod("Stuvi dash stay arm", (-0.285, PANEL_Y - .030, 1.815 + dz), (sx, sy + 0.01, sz - 0.058), .0070, "frame", 10)
+    sculpted_reflector_sight(c, "Stuvi 5B", sx, sy, sz, PANEL_Y - .072, 1.795 + dz, "Sight", "zinc", "leather", body_drop=0.052)
 
 
 # ---------------------------------------------------------------------------
@@ -1531,13 +1537,13 @@ def build_consoles(c: Ju88ShowcaseCockpit, ext: dict) -> None:
     c.placard_front("Lotfe", lx, ly - .080, lz - .042, 0.095, 0.095 / 4.08)
 
     # 3. Aft Spant 8b Bulkhead FuG 10 (EK / SK / SL) Radio Stack & Starboard Höhenatemgerät (O2)
-    ox_r = hull_outer_x(1.26, 1.56, hull_bvh) - 0.040
+    ox_r = hull_outer_x(1.26, 1.48, hull_bvh) - 0.040
     rx_c = min(0.300, ox_r - 0.120)
-    c.box("FuG 10 EK/SK/SL rack", (rx_c, AFT_BULKHEAD_Y + .060, 1.580), (.240, .110, .340), "black", .006)
-    c.placard_front("Radio", rx_c, AFT_BULKHEAD_Y + .118, 1.710, 0.165, 0.165 / 5.12, forward_y=True)
-    # Forward-facing RadioDial aiming into cabin toward (-0.220, 2.080, 1.955)
-    c.oriented_dial("RadioDial", (rx_c - .045, AFT_BULKHEAD_Y + .120, 1.595), PILOT_EYE, 0.036, "RadioDial")
-    for kz in (1.46, 1.54, 1.62):
+    c.box("FuG 10 EK/SK/SL rack", (rx_c, AFT_BULKHEAD_Y + .060, 1.490), (.240, .110, .320), "black", .006)
+    c.placard_front("Radio", rx_c, AFT_BULKHEAD_Y + .118, 1.615, 0.165, 0.165 / 5.12, forward_y=True)
+    # Forward-facing RadioDial aiming into cabin toward (-0.220, 2.080, 1.815)
+    c.oriented_dial("RadioDial", (rx_c - .045, AFT_BULKHEAD_Y + .120, 1.505), PILOT_EYE, 0.036, "RadioDial")
+    for kz in (1.38, 1.46, 1.54):
         c.disk("FuG 10 tuning knob", (rx_c + .065, AFT_BULKHEAD_Y + .120, kz), .011, .010, "frame", 12)
     # Höhenatemgerät O2 regulator & hose on aft starboard sidewall
     ox_o2 = hull_outer_x(1.56, 1.38, hull_bvh) - 0.042
@@ -1561,8 +1567,8 @@ def build_shadow_proxy(c: Ju88ShowcaseCockpit, ext: dict) -> None:
         ox_lo = min(0.54, hull_outer_x(yf, FLOOR_Z + 0.04, hull_bvh) - 0.030)
         rings.append([(ox_hi, yf, 1.40), (ox_lo, yf, FLOOR_Z + 0.04), (-ox_lo, yf, FLOOR_Z + 0.04), (-ox_hi, yf, 1.40)])
     c.live.append(c.skin("CabinShadowTub", rings, "frame", smooth=False))
-    c.live.append(c.plate("CabinShadowPanel", [(-0.48, 1.34), (-0.28, 1.34), (-0.22, 1.62), (0.16, 1.62), (0.24, 1.50), (0.48, 1.50), (0.46, 1.73), (0.0, 1.88), (-0.46, 1.73)], PANEL_Y + 0.010, .010, "frame", 0))
-    c.live.append(c.plate("CabinShadowHeadPlate", [(-0.48, 1.45), (-0.52, FLOOR_Z), (0.52, FLOOR_Z), (0.48, 1.45), (0.34, 1.82), (-0.34, 1.82)], AFT_BULKHEAD_Y + 0.010, .010, "frame", 0))
+    c.live.append(c.plate("CabinShadowPanel", [(x, z + PANEL_DZ) for x, z in ((-0.48, 1.34), (-0.28, 1.34), (-0.22, 1.62), (0.16, 1.62), (0.24, 1.50), (0.48, 1.50), (0.46, 1.73), (0.0, 1.88), (-0.46, 1.73))], PANEL_Y + 0.010, .010, "frame", 0))
+    c.live.append(c.plate("CabinShadowHeadPlate", [(-0.48, 1.40), (-0.52, FLOOR_Z), (0.52, FLOOR_Z), (0.48, 1.40), (0.34, 1.70), (-0.34, 1.70)], AFT_BULKHEAD_Y + 0.010, .010, "frame", 0))
 
 
 def build_all(output: Path, exterior: Path, atlas_override: str | None = None) -> None:

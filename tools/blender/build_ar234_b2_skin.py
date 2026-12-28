@@ -329,10 +329,10 @@ def build_side_camo_masks(side: int, u_range=(-7.65, 5.10), v_range=(-1.15, 2.65
 
 
 def wing_le_te_ar234(abs_x: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    """Piecewise-linear fit to the Ar 234 B-2 wing planform LE & TE Y (metres)."""
-    xs = np.array([0.0, 0.73, 1.00, 2.00, 3.00, 4.40, 4.60, 6.80, 7.205], dtype=np.float32)
-    les = np.array([0.850, 0.830, 0.803, 0.688, 0.567, 0.380, 0.348, -0.040, -0.340], dtype=np.float32)
-    tes = np.array([-1.650, -1.638, -1.627, -1.563, -1.468, -1.380, -1.343, -0.960, -0.770], dtype=np.float32)
+    """Piecewise-linear fit matching the analytic Ar 234 B-2 double-taper wing planform."""
+    xs = np.array([0.0, 0.73, 1.00, 2.00, 3.00, 4.18, 6.80, 7.205], dtype=np.float32)
+    les = np.array([0.918, 0.830, 0.798, 0.678, 0.558, 0.416, -0.045, -0.490], dtype=np.float32)
+    tes = np.array([-1.712, -1.653, -1.631, -1.551, -1.470, -1.375, -0.958, -0.640], dtype=np.float32)
     return np.interp(abs_x, xs, les).astype(np.float32), np.interp(abs_x, xs, tes).astype(np.float32)
 
 
@@ -423,7 +423,7 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
 
     is_fuse = (tag == 0)
     is_wing = (tag == 1)
-    is_fin = ((tag == 2) | (tag == 5)) & (absX < 0.24) & (Y < -5.20) & (Z > 0.56)
+    is_fin = ((tag == 2) | (tag == 5)) & (absX < 0.20) & (Y < -4.85) & ((Z > 0.56) | (Y < -6.85) | (np.abs(Nx) > 0.55))
     is_tailplane = ((tag == 2) | (tag == 5)) & ~is_fin & (Y < -5.00)
     is_wing_ctrl = (tag == 5) & (Y > -2.50)
     is_wing_all = is_wing | is_wing_ctrl
@@ -436,15 +436,15 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
     # Start from RLM 76 Lichtblau everywhere
     albedo = np.broadcast_to(COL_RLM76, (H, W, 3)).copy()
 
-    # Fuselage & vertical fin sprayed RLM 81/82 mottle over RLM 76 sides
+    # Fuselage & vertical fin/full-height rudder sprayed RLM 81/82 mottle over RLM 76 sides
     fuse_mottle_env = np.where(
-        is_fuse & (np.abs(Nx) > 0.26) & (Y < 4.45) & (Y > -6.90),
+        is_fuse & (np.abs(Nx) > 0.26) & (Y < 4.45) & (Y > -6.99),
         smoothstep(-0.62, -0.12, Z) * (1.0 - smoothstep(0.24, 0.44, Z) * 0.35),
         0.0,
     )
     fin_mottle_env = np.where(
         is_fin & (np.abs(Nx) > 0.30),
-        0.72 * smoothstep(0.65, 1.05, Z),
+        0.68 * smoothstep(-0.04, 0.35, Z),
         0.0,
     )
     mottle_env = np.maximum(fuse_mottle_env, fin_mottle_env)
@@ -509,11 +509,10 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
     # so there is NEVER a bright pale RLM 76 line along the flap/aileron gap or rudder wedge!
     wing_cove = is_wing_all & (c_frac > 0.66) & (c_frac < 0.78) & (np.abs(Nz) < 0.45)
     tail_cove = is_tailplane & (Y < -6.45) & (Y > -6.85) & (np.abs(Nz) < 0.45)
-    fin_cove = is_fin & (Y < -6.65) & (np.abs(Ny) > 0.42)
-    tailcone_cap = is_fuse & (Y < -7.25) & (Z > -0.15) & (Ny < -0.45)
-    is_cove_shadow = wing_cove | tail_cove | fin_cove
+    fin_cove = is_fin & (Y < -6.82) & (Y > -7.02) & (np.abs(Ny) > 0.42)
+    tailcone_cap = is_fuse & (Y < -6.82) & (Ny < -0.45)
+    is_cove_shadow = wing_cove | tail_cove | fin_cove | tailcone_cap
     albedo = np.where(is_cove_shadow[:, :, None], COL_RLM02[None, None, :] * 0.48, albedo)
-    albedo = np.where(tailcone_cap[:, :, None], COL_RLM81 * 0.72 + COL_RLM76 * 0.28, albedo)
 
     # =========================================================================
     # 2. NATIONAL INSIGNIA, 8./KG 76 `F1+GS` CODES, W.NR. 140312 & STENCILS
@@ -640,7 +639,7 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
     )
     fuse_z_bins = np.searchsorted(np.array([-0.52, -0.16, 0.20], dtype=np.float32), Z)
     wing_x_bins = np.searchsorted(
-        np.array([0.74, 1.45, 2.35, 3.30, 4.45, 5.55, 6.75], dtype=np.float32), absX
+        np.array([0.74, 1.45, 2.35, 3.30, 4.18, 5.50, 6.80], dtype=np.float32), absX
     )
     wing_c_bins = np.searchsorted(np.array([0.28, 0.68], dtype=np.float32), c_frac)
     nac_y_bins = np.searchsorted(
@@ -734,7 +733,7 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
     add_groove(np.abs(absX - 0.74), is_wing & (Y > -1.70) & (Y < 0.90), 0.0024, 0.52, 0.34, edge_wear=0.72)
     add_groove(np.abs(c_frac - 0.28) * chord, is_wing & (absX > 0.72) & (absX < 6.95), 0.0021, 0.44, 0.28, edge_wear=0.22)
     add_groove(np.abs(c_frac - 0.68) * chord, is_wing & (absX > 0.72) & (absX < 6.90), 0.0022, 0.48, 0.30, edge_wear=0.22)
-    for wx in (1.45, 2.35, 3.30, 4.45, 5.55, 6.75):
+    for wx in (1.45, 2.35, 3.30, 4.18, 5.50, 6.80):
         ew = 0.30 if wx in (1.45, 2.35) else 0.14
         add_groove(np.abs(absX - wx), is_wing_all & (c_frac > 0.05) & (c_frac < 0.94), 0.0019, 0.36, 0.22, edge_wear=ew)
 

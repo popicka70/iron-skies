@@ -181,7 +181,7 @@ def main() -> None:
     wing_rib = np.exp(-((np.sin(x * math.pi / 0.74) / 0.020) ** 2))
     wing_spar = np.exp(-((np.sin(y * math.pi / 0.82) / 0.024) ** 2))
     nac_frame = np.exp(-((np.sin(y * math.pi / 0.54) / 0.024) ** 2))
-    nac_long = np.exp(-((np.sin(np.arctan2(z + 0.30, np.abs(x) - 2.75) * 4.0) / 0.032) ** 2))
+    nac_long = np.exp(-((np.sin(np.arctan2(z + 0.30, np.abs(x) - 2.60) * 4.0) / 0.032) ** 2))
 
     # Crisp belly clamshell bomb-bay door seam lines (Y in [-1.45, +1.35], |X| <= 0.46, nz < -0.55)
     in_bb_y = (y >= -1.48) & (y <= 1.38)
@@ -213,12 +213,12 @@ def main() -> None:
     )
     base = np.clip(base * (1.0 + panel_var[..., None] + grain[..., None] - 0.17 * seam[..., None]), 0.0, 1.0)
 
-    # 3. Wing-root non-slip maintenance walkways (inboard of Tumansky M-88B nacelles)
+    # 3. Wing-root non-slip maintenance walkways (inboard of Tumansky M-88B nacelles at |X|=2.60)
     on_walkway = (
         (tag == 1)
         & (nz > 0.55)
         & (np.abs(x) > 0.86)
-        & (np.abs(x) < 1.98)
+        & (np.abs(x) < 1.84)
         & (y > -1.75)
         & (y < 0.40)
     )
@@ -240,8 +240,8 @@ def main() -> None:
 
     # Soot wash trailing back across lower & upper wing flanks directly behind the 4 radial exhaust stacks
     wing_soot_x = (
-        np.exp(-(((np.abs(x) - 3.30) / 0.34) ** 2))
-        + np.exp(-(((np.abs(x) - 2.20) / 0.32) ** 2))
+        np.exp(-(((np.abs(x) - 3.15) / 0.34) ** 2))
+        + np.exp(-(((np.abs(x) - 2.05) / 0.32) ** 2))
     )
     wing_soot_y = np.clip((1.15 - y) / 3.20, 0.0, 1.0)
     on_wing_soot = (tag == 1) & (np.abs(nz) > 0.38) & (y < 1.15) & (y > -2.30)
@@ -257,11 +257,11 @@ def main() -> None:
     base = base * (1.0 - chip_w[..., None]) + COL_ALUMINUM_CHIP * chip_w[..., None]
 
     # 6. National Insignia — 1943-45 NKAP 5-pointed VVS Red Stars (white + thin red border)
-    # 6a. Outer wing panels (upper AND lower surfaces, centered at |X|=7.35 m, Y=-0.38 m, clear of ailerons!)
+    # 6a. Outer wing panels (upper AND lower surfaces, centered at |X|=7.35 m, Y=-0.05 m, clear of ailerons!)
     on_wing_top = (tag == 1) & (nz > 0.45) & (np.abs(x) > 5.4) & (np.abs(x) < 9.4)
     on_wing_bot = (tag == 1) & (nz < -0.45) & (np.abs(x) > 5.4) & (np.abs(x) < 9.4)
-    base = paint_vvs_star(base, on_wing_top, np.abs(x) - 7.35, y - (-0.38), radius=0.68)
-    base = paint_vvs_star(base, on_wing_bot, np.abs(x) - 7.35, y - (-0.38), radius=0.72)
+    base = paint_vvs_star(base, on_wing_top, np.abs(x) - 7.35, y - (-0.05), radius=0.68)
+    base = paint_vvs_star(base, on_wing_bot, np.abs(x) - 7.35, y - (-0.05), radius=0.72)
 
     # 6b. Rear fuselage flanks (port & starboard, aft of dorsal turret & tactical "15", clear of tailplane LE)
     on_fside = (tag == 0) & (np.abs(nx) > 0.48)

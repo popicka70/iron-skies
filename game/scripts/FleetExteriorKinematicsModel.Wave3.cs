@@ -240,13 +240,13 @@ public static partial class FleetExteriorKinematicsModel
         rudderMaxDeg: 25.0f,
         hasTwinRudder: false,
         slidingCanopyTravelM: 0.0f,
-        aileronLeft: H(0.9957f, -0.0422f, 0.0824f),
+        aileronLeft: H(0.9912f, -0.0420f, 0.1259f),
         elevatorLeft: H(0.9894f, -0.0240f, 0.1434f),
         rudderLeftOrSingle: H(0.0f, 1.0f, 0.0f),
         radiator: RadiatorSpec.None,
         mainWheelLeft: W(0.500f),
         thirdWheel: W(0.240f),
-        flapLeft: H(0.9986f, -0.0499f, 0.0180f),
+        flapLeft: H(0.9926f, -0.0497f, 0.1111f),
         flapMaxDeg: 45.0f);
 
     // Tupolev Tu-2S (twin Shvetsov ASh-82FN fast medium/dive bomber; twin endplate vertical

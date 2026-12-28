@@ -1,5 +1,5 @@
-base = "8afe669ef3fcaa664548f08ded61b07b638de106353fde9b9beb031dd3f4fe08"
-base_size = 18656665
+base = "32f76ad68c5ebc1d3ec6264a3d84d665a25664b2d665a4f9f254c151ed4201c1"
+base_size = 18346183
 close_skin = true   # old skin seen from behind
 remove = ["ExteriorWell"]
 

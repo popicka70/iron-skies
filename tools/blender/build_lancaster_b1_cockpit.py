@@ -87,8 +87,11 @@ if not _GEN_MAPS_MODE:
 COG_S = 7.1895
 PILOT_X = -0.340
 ENGINEER_X = 0.340
-PILOT_EYE = (-0.340, 3.860, 1.620)
-FLOOR_Z = 0.800
+# Spec 0138 unstretched canopy drop: exterior canopy lowered -0.175 m (roof 1.815 -> 1.640 m),
+# moving PILOT_EYE Z from 1.620 -> 1.445 m in lockstep with SpitfireCockpitMotionModel.cs.
+COCKPIT_DZ = -0.175
+PILOT_EYE = (-0.340, 3.860, 1.445)
+FLOOR_Z = 0.800  # build-frame datum; shifted by COCKPIT_DZ (-0.175 m -> 0.625 m) in export()
 PANEL_Y = 4.500
 BLIND_Y = 4.480
 FWD_FIREWALL_Y = 4.820
@@ -649,13 +652,13 @@ def _extract_canopy_components(glass_obj: bpy.types.Object) -> dict:
     bm.from_mesh(glass_obj.data)
     bm.faces.ensure_lookup_table()
 
-    # Keep only flight-deck greenhouse & blown side blisters (Y in [1.24, 4.95], Z >= 1.15).
-    # Excludes FN.5 nose turret (Y >= 5.69), bomb-aimer blister (Y >= 6.21), astrodome (Y <= 1.17),
+    # Keep only flight-deck greenhouse & blown side blisters (Y in [1.24, 4.95], Z >= 0.975).
+    # Excludes FN.5 nose turret (Y >= 5.69), bomb-aimer blister (Y >= 6.60), astrodome (Y <= 1.17),
     # dorsal turret (Y <= -5.93), and tail turret (Y <= -12.87).
     fd_faces = []
     for f in bm.faces:
         c = sum((mw @ v.co for v in f.verts), Vector()) / len(f.verts)
-        if 1.24 <= c.y <= 4.95 and c.z >= 1.15:
+        if 1.24 <= c.y <= 4.95 and c.z >= 1.15 + COCKPIT_DZ:
             fd_faces.append(f)
 
     def qkey(v: Vector) -> tuple[int, int, int]:
@@ -750,16 +753,17 @@ def extract_exterior_geometry(exterior_path: Path) -> dict:
     if skin_obj is None or glass_obj is None:
         raise RuntimeError(f"{exterior_path} is missing ExteriorSkin or ExteriorGlass")
 
-    def bvh_for(objs: list[bpy.types.Object | None]) -> BVHTree:
+    def bvh_for(objs: list[bpy.types.Object | None], z_shift: float = 0.0) -> BVHTree:
         verts: list[Vector] = []
         tris: list[tuple[int, int, int]] = []
         off = 0
+        dz_v = Vector((0.0, 0.0, z_shift))
         for obj in objs:
             if obj is None or obj.type != "MESH":
                 continue
             obj.data.calc_loop_triangles()
             mw = obj.matrix_world
-            verts.extend(mw @ v.co for v in obj.data.vertices)
+            verts.extend((mw @ v.co) + dz_v for v in obj.data.vertices)
             tris.extend(
                 (t.vertices[0] + off, t.vertices[1] + off, t.vertices[2] + off)
                 for t in obj.data.loop_triangles
@@ -769,16 +773,35 @@ def extract_exterior_geometry(exterior_path: Path) -> dict:
 
     canopy_parts = _extract_canopy_components(glass_obj)
 
+    def _shift_comp(cp: dict, dz_val: float) -> dict:
+        if dz_val == 0.0:
+            return cp
+        dz_v = Vector((0.0, 0.0, dz_val))
+        vs = [v + dz_v for v in cp["verts"]]
+        x0, x1, y0, y1, z0, z1 = cp["bounds"]
+        return {"verts": vs, "faces": cp["faces"], "bounds": (x0, x1, y0, y1, z0 + dz_val, z1 + dz_val)}
+
+    up = -COCKPIT_DZ
     return {
-        "skin_bvh": bvh_for([skin_obj]),
-        "glass_bvh": bvh_for([glass_obj]),
-        "hull_bvh": bvh_for([skin_obj, glass_obj]),
-        "full_bvh": bvh_for([skin_obj, glass_obj, frame_obj]),
+        "skin_bvh": bvh_for([skin_obj], 0.0),
+        "glass_bvh": bvh_for([glass_obj], 0.0),
+        "hull_bvh": bvh_for([skin_obj, glass_obj], 0.0),
+        "full_bvh": bvh_for([skin_obj, glass_obj, frame_obj], 0.0),
+        "build": {
+            "skin_bvh": bvh_for([skin_obj], up),
+            "glass_bvh": bvh_for([glass_obj], up),
+            "hull_bvh": bvh_for([skin_obj, glass_obj], up),
+            "full_bvh": bvh_for([skin_obj, glass_obj, frame_obj], up),
+            "main_canopy": _shift_comp(canopy_parts["main_canopy"], up),
+            "blister_l": _shift_comp(canopy_parts["blister_l"], up),
+            "blister_r": _shift_comp(canopy_parts["blister_r"], up),
+        },
         **canopy_parts,
     }
 
 
-def hull_outer_x(y: float, z: float, hull_bvh: BVHTree, skin_bvh: BVHTree | None = None) -> float:
+def hull_outer_x(y: float, z: float, hull_bvh: BVHTree, skin_bvh: BVHTree | None = None,
+                 skin_z_cap: float = 1.38) -> float:
     """Measure exact outermost safe interior half-width inside Lancaster hull at (y, z)."""
     y_q = max(1.30, min(4.88, y))
     res = 0.84
@@ -789,7 +812,7 @@ def hull_outer_x(y: float, z: float, hull_bvh: BVHTree, skin_bvh: BVHTree | None
         hit, _, _, _ = hull_bvh.ray_cast(Vector((0.01, y_q, z)), Vector((1.0, 0.0, 0.0)), 1.35)
         if hit is not None and 0.04 < abs(hit.x) < 1.25:
             res = abs(hit.x)
-    if skin_bvh is not None and z < 1.38:
+    if skin_bvh is not None and z < skin_z_cap:
         hs, _, _, _ = skin_bvh.ray_cast(Vector((1.35, y_q, z)), Vector((-1.0, 0.0, 0.0)), 1.33)
         if hs is not None and 0.04 < abs(hs.x) < 1.25:
             res = min(res, abs(hs.x))
@@ -799,8 +822,8 @@ def hull_outer_x(y: float, z: float, hull_bvh: BVHTree, skin_bvh: BVHTree | None
 def hull_top_z(x: float, y: float, hull_bvh: BVHTree) -> float:
     """Measure exact exterior greenhouse canopy/fuselage top Z at (x, y)."""
     y_q = max(1.30, min(4.88, y))
-    hit, _, _, _ = hull_bvh.ray_cast(Vector((x, y_q, 2.80)), Vector((0.0, 0.0, -1.0)), 2.20)
-    if hit is not None and hit.z > 0.80:
+    hit, _, _, _ = hull_bvh.ray_cast(Vector((x, y_q, 2.80)), Vector((0.0, 0.0, -1.0)), 2.40)
+    if hit is not None and hit.z > 0.55:
         return float(hit.z)
     return 1.95
 
@@ -1368,7 +1391,7 @@ class LancasterShowcaseCockpit:
             mw = obj.matrix_world
             for v in obj.data.vertices:
                 p = mw @ v.co
-                ox = hull_outer_x(p.y, p.z, hull_bvh, skin_bvh)
+                ox = hull_outer_x(p.y, p.z, hull_bvh, skin_bvh, skin_z_cap=1.38 + COCKPIT_DZ)
                 tz = hull_top_z(p.x, p.y, hull_bvh)
                 pen_mm = 0.0
                 if abs(p.x) > ox + 0.001:
@@ -1395,6 +1418,21 @@ class LancasterShowcaseCockpit:
         print(f"Pilot eye nearest exterior hull: {dist * 1000.0:.2f} mm")
 
     def export(self, output: Path, ext: dict) -> None:
+        if COCKPIT_DZ != 0.0:
+            # Shift built cockpit geometry & animated pivots from build datum to lowered world datum
+            live_set = set(self.live)
+            for obj in self.group.objects:
+                if obj in live_set and obj.location.length < 1e-6 and obj.type == "MESH":
+                    for v in obj.data.vertices:
+                        v.co.z += COCKPIT_DZ
+                    obj.data.update()
+                else:
+                    obj.location.z += COCKPIT_DZ
+            self.animated_specs = [
+                (nm, parts, (pv[0], pv[1], pv[2] + COCKPIT_DZ), par)
+                for nm, parts, pv, par in self.animated_specs
+            ]
+            bpy.context.view_layer.update()
         self.audit_cards()
         for obj in self.covers:
             obj.data.materials[0] = self.mat["glass"]
@@ -2041,7 +2079,7 @@ def build_canopy(c: LancasterShowcaseCockpit, ext: dict) -> None:
             roof_z = 1.815
         else:
             t_r = (s - 4.85) / (5.92 - 4.85)
-            roof_z = 1.815 * (1.0 - t_r) + 1.545 * t_r
+            roof_z = 1.815 * (1.0 - t_r) + (1.350 - COCKPIT_DZ) * t_r
         sh_z = sill_z + (roof_z - sill_z) * 0.915
         return [
             _glass_pt_exact((-w, y, sill_z)),
@@ -2156,12 +2194,13 @@ def build_canopy(c: LancasterShowcaseCockpit, ext: dict) -> None:
 
     # 4. Heavy Bomber: NO Forward Reflector Gunsight!
     # Tiny 12x12 mm hidden eye-line reference quad flush on the inner port windscreen along PILOT_EYE (+Y)
-    hit_g, _, _, _ = glass_bvh.ray_cast(Vector(PILOT_EYE), Vector((0.0, 1.0, 0.0)), 2.0)
+    eye_build = Vector((PILOT_EYE[0], PILOT_EYE[1], PILOT_EYE[2] - COCKPIT_DZ))
+    hit_g, _, _, _ = glass_bvh.ray_cast(eye_build, Vector((0.0, 1.0, 0.0)), 2.0)
     if hit_g is None:
         raise RuntimeError("Level 0-deg ray from PILOT_EYE missed ExteriorGlass windscreen!")
     y_ref = float(hit_g.y) - 0.025
     rw = 0.006
-    sx, sz = PILOT_EYE[0], PILOT_EYE[2]
+    sx, sz = eye_build.x, eye_build.z
     c.pane("ReflectorPane", [
         (sx - rw, y_ref, sz - rw),
         (sx + rw, y_ref, sz - rw),
@@ -2582,11 +2621,12 @@ def build_all(output: Path, exterior: Path, atlas_override: str | None = None) -
         }
 
         c = LancasterShowcaseCockpit(atlas_path, surface_maps)
-        build_cabin(c, ext)
-        build_canopy(c, ext)
-        build_panel(c, ext)
-        build_consoles(c, ext)
-        build_shadow_proxy(c, ext)
+        ext_b = ext["build"]
+        build_cabin(c, ext_b)
+        build_canopy(c, ext_b)
+        build_panel(c, ext_b)
+        build_consoles(c, ext_b)
+        build_shadow_proxy(c, ext_b)
         c.export(output, ext)
 
 
