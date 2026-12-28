@@ -1,0 +1,181 @@
+# Side outline of the Lockheed P-38J-25-LO Lightning in the frame of the model (y forward, z up, metres).
+# Checked by tools/check_side_profile.py (spec 0140).
+#
+# Sources (measured only; reference-photos/ is never committed, and no CC BY-SA drawing is used):
+#   A   USAAF AN 01-75FF-2, p. 2 (1945), Lockheed P-38L Lightning general-arrangement 3-view
+#       (docs/art/reference/p38j/P-38L_AN01-75FF-2_p2.png; public domain, US federal work, 1929x2362;
+#       externally identical to P-38J-25-LO). Isotropic 93.712 px/m across printed length
+#       37'-9 15/16" = 11.530 m (x = 307.5..1388.0; horizontal FRL at v = 322.55 px, zero tilt;
+#       verified to <= 4 mm against canopy crown 41.250" = +0.881 m, tailplane CL +21.099" above
+#       Thrust Line = +0.497 m, fin top = +1.799 m, and ventral fin tip -2.828" below FRL = -0.242 m).
+#       Printed Lockheed dimensions:
+#         - Wing span 52'-0" = 15.850 m, tailplane span 261" = 6.629 m, boom track 198" = 5.029 m.
+#         - Thrust line +5.078" (+0.129 m) above Fuselage Reference Line (FRL).
+#         - Propeller plane Sta 61.875" (1.572 m aft of nose tip), Curtiss Electric prop dia 11'-6" = 3.505 m.
+#         - Tailplane CL +21.099" (+0.536 m) above Thrust Line (+0.665 m above FRL = +0.495 m).
+#         - Fin total height 82.156" = 2.087 m; drawn dorsal crest z = +1.799 m, ventral fin tip -2.828" = -0.242 m.
+#         - Extended gear axles: main -62.000" (-1.575 m below FRL), nose -78.785" (-2.001 m below FRL);
+#           tyres 36" (0.914 m) main, 27" (0.686 m) nose; wheelbase 120.831" = 3.069 m.
+#   P   NMUSAF P-38L-5-LO side & head-on photographs (public domain USGov) and P-38F CC0 3-view
+#       (docs/art/reference/p38j/P-38F_CC0_3view.png) used as visual cross-checks.
+#
+# Frame: nose tip Sta 0 at y = +3.700 m (CoG station s = 3.700 m), rudder trailing edge at y = -7.830 m
+# (length 11.530 m), Fuselage Reference Line (FRL) at z = -0.170 m (matching gear.toml), Thrust Line at
+# z = -0.170 + 0.129 = -0.041 m (matching aircraft.json engine Z = -0.06 m).
+
+tolerance_m = 0.03
+
+# Upper outline: central nose pod, flat bulletproof windscreen, teardrop canopy, tail booms, twin fins. [y, z]
+# Note: outer wings with 5 deg 40' dihedral reach z ~ +0.78 m at y = -0.80..-0.20, so rear canopy slope is
+# checked directly on the Canopy node in [[level]] below.
+top = [
+  # Central nose pod upper contour (A, isotropic 93.712 px/m)
+  [3.50, 0.007, 0.04], [3.20, 0.167], [2.70, 0.305], [2.00, 0.423], [1.40, 0.465],
+  # Flat windscreen & teardrop canopy crown (A: 41.250" = 1.048 m above FRL -> z = +0.878 m)
+  [0.45, 0.860], [0.15, 0.878],
+  # Flat twin-boom upper decks aft of wing/turbo to fin root (A)
+  [-1.50, 0.490], [-2.50, 0.535], [-3.50, 0.520], [-4.50, 0.520], [-5.50, 0.529], [-6.00, 0.540],
+  # Twin vertical fins & rudders (A: dorsal crest z = +1.799 m, upper rudder TE smooth arc)
+  [-6.60, 1.400, 0.05], [-7.10, 1.799], [-7.50, 1.580, 0.04],
+]
+
+# Lower outline: central nose belly, deep J-25 chin scoops, tapered booms, twin ventral fins. [y, z]
+bottom = [
+  # Central nose belly (A, outer ink edge)
+  [3.50, -0.506, 0.04], [3.20, -0.634], [2.70, -0.762], [2.00, -0.858], [1.30, -0.890],
+  # Under-wing nacelle/chin belly & aft boom taper (A)
+  [0.50, -0.879], [-0.20, -0.804], [-1.50, -0.525], [-2.50, -0.405], [-3.50, -0.260],
+  [-4.50, -0.095], [-5.50, 0.081], [-6.00, 0.156],
+  # Twin ventral fin lower lobes (A: -2.828" = -0.072 m below FRL -> z = -0.242 m)
+  [-6.80, -0.175, 0.035], [-7.10, -0.242], [-7.50, -0.150, 0.04],
+]
+
+# Steep edges and structural stations.
+[[edge]]
+name = "central pod nose tip"
+node = ["ExteriorSkin"]
+edge = "front"
+z = -0.24
+y = 3.680
+tolerance_m = 0.025
+
+[[edge]]
+name = "windscreen front glass"
+node = ["Canopy"]
+edge = "front"
+z = 0.72
+y = 0.640
+tolerance_m = 0.035
+
+[[edge]]
+name = "fin leading edge, mid"
+node = ["ExteriorSkin"]
+edge = "front"
+z = 1.15
+y = -6.480
+aft_of = -5.5
+tolerance_m = 0.04
+
+[[edge]]
+name = "rudder trailing edge, widest"
+node = ["RudderL", "RudderR"]
+edge = "rear"
+z = 0.65
+y = -7.830
+tolerance_m = 0.03
+
+[[edge]]
+name = "rudder trailing edge, upper"
+node = ["RudderL", "RudderR"]
+edge = "rear"
+z = 1.10
+y = -7.755
+tolerance_m = 0.035
+
+# Part levels.
+[[level]]
+name = "canopy crown"
+node = ["Canopy"]
+window = [-0.20, 0.50]
+side = "high"
+z = 0.878
+tolerance_m = 0.02
+
+[[level]]
+name = "tailplane"
+node = ["ElevatorL", "ElevatorR"]
+window = [-7.60, -7.10]
+side = "middle"
+z = 0.495
+tolerance_m = 0.02
+
+[[level]]
+name = "dorsal fin tip"
+node = ["ExteriorSkin"]
+window = [-7.30, -6.90]
+side = "high"
+z = 1.799
+tolerance_m = 0.025
+
+[[level]]
+name = "ventral fin tip"
+node = ["ExteriorSkin"]
+window = [-7.35, -6.95]
+side = "low"
+z = -0.242
+tolerance_m = 0.025
+
+# Half-widths from plan & front views (A: span 52'-0" = 15.850 m, tailplane 261" = 6.629 m, track 198" = 5.029 m).
+[[width]]
+name = "wing half-span"
+node = ["ExteriorSkin"]
+y = -0.40
+x = 7.925
+tolerance_m = 0.03
+
+[[width]]
+name = "tailplane half-span"
+node = ["ExteriorSkin"]
+y = -7.00
+x = 3.315
+tolerance_m = 0.03
+
+[[width]]
+name = "canopy half-width"
+node = ["Canopy"]
+y = 0.30
+x = 0.400
+tolerance_m = 0.025
+
+# Parts outside the main outline: spinners, propellers, tricycle wheels (extended axles from A).
+[[part]]
+name = "starboard spinner"
+node = ["SpinnerR"]
+# A: Thrust Line +5.078" (+0.129 m) above FRL (-0.170) -> z = -0.041 m; backplate behind prop plane Sta 61.875"
+at_y = { front = 2.630, rear = 2.030 }
+at_z = { middle = -0.041 }
+tolerance_m = 0.035
+
+[[part]]
+name = "starboard propeller plane"
+node = ["PropBladesR0", "PropBladesR1", "PropBladesR2"]
+# A: Sta 61.875" (1.572 m) -> y = +2.128 m; 11'-6" (3.505 m) dia centered on Thrust Line z = -0.041 m
+at_y = { middle = 2.128 }
+at_z = { low = -1.794 }
+tolerance_m = 0.04
+
+[[part]]
+name = "main wheel (extended)"
+node = ["GearWheelR_tyre"]
+# A: extended axle -62.000" (-1.575 m below FRL = -1.745 m), 36" (0.914 m) tyre -> z = -2.202..-1.288 m
+at_y = { middle = -0.740 }
+at_z = { low = -2.202, high = -1.288 }
+tolerance_m = 0.025
+
+[[part]]
+name = "nose wheel (extended)"
+node = ["GearWheelTail_tyre"]
+# A: extended axle -78.785" (-2.001 m below FRL = -2.171 m), 27" (0.686 m) tyre -> z = -2.514..-1.828 m
+at_y = { middle = 2.340 }
+at_z = { low = -2.514, high = -1.828 }
+tolerance_m = 0.025

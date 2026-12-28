@@ -83,9 +83,14 @@ LENGTH = 11.53
 # gear fit the drawing; validation.md records the 25 % MAC check.
 COG_S = 3.70
 # Drawing Z of the nose-tip column centre is raw z -0.69; the boom and wing
-# centre read 0 after dz, so the thrust line is raw -0.24 and dz = +0.45.
+# centre read 0 after dz, so BP.dz = +0.45 places FRL at z = -0.170 m (gear.toml).
 THRUST_Z = -0.24
 BP = Blueprint(ID, nose_y=COG_S, thrust_z=THRUST_Z)
+# AN 01-75FF-2 p. 2 printed dimensions: Thrust Line is +5.078 in (+0.129 m) above
+# FRL (-0.170 m) -> z = -0.041 m (matching aircraft.json engine Z = -0.06 m), and
+# propeller plane (CL PROPELLER) is Sta 61.875 in = 1.572 m aft of nose tip (y = +2.128 m).
+PROP_THRUST_Z = -0.041
+PROP_PLANE_S = 1.572
 
 
 def y(s: float) -> float:
@@ -671,8 +676,22 @@ def build_tail(exterior, mats):
 
 
 def _fin_outline():
-    """The drawing's own fin side outline (z, leading edge y, trailing edge y)."""
-    return BP.fin_outline(y(11.6), y(10.0), FIN_BASE_Z - 0.02)
+    """The drawing's own fin side outline (z, leading edge y, trailing edge y).
+
+    Smooths the small CL HINGE arrow-gap flat in profiles.json around z = 1.00..1.76
+    so the upper rudder trailing edge follows the smooth elliptical AN 01-75FF-2 curve.
+    """
+    raw = BP.fin_outline(y(11.6), y(10.0), FIN_BASE_Z - 0.02)
+    out = []
+    for zv, le, te in raw:
+        if 1.00 <= zv <= 1.76:
+            # Smooth elliptical arc through (z=0.65, y=-7.82), (z=1.10, y=-7.76),
+            # (z=1.58, y=-7.51), merging into profiles.json at z=1.76 (y=-7.25).
+            u = (zv - 0.65) / 1.14
+            te_ell = -7.08 - 0.74 * math.sqrt(max(0.0, 1.0 - u * u))
+            te = min(te, te_ell)
+        out.append((zv, le, te))
+    return out
 
 
 def _outline_edges(outline, z_val):
@@ -1070,18 +1089,18 @@ def boom_ring(x: float, s: float, rx: float, rz: float, zc: float, count=32):
 
 def _boom_chin_intake(x: float, sign: int, side: str, exterior, mats):
     """P-38J-25 sculpted rounded Allison chin intercooler / oil-cooler scoop & recessed throat."""
-    # Fits cleanly under the forward engine cowling (s=1.56..3.24) staying strictly
-    # inside the drawing's side_bottom envelope, with a rolled aerodynamic intake lip
-    # (no flat vertical plug or proud black box).
+    # Fits cleanly under the forward engine cowling (s=1.68..3.32) staying strictly
+    # inside the drawing's side_bottom envelope, tucked directly beneath the raised
+    # spinner backplate (z_bot = -0.255 at s=1.67) for the iconic P-38J "beard" chin.
     chin_outer = [
         # (s, half_w, z_top, z_bot)
-        (1.56, 0.215, -0.34, -0.73),
-        (1.62, 0.255, -0.32, -0.80),
-        (1.76, 0.285, -0.30, -0.85),
-        (2.08, 0.300, -0.30, -0.86),
-        (2.50, 0.288, -0.32, -0.82),
-        (2.90, 0.245, -0.35, -0.72),
-        (3.22, 0.140, -0.38, -0.58),
+        (1.68, 0.215, -0.18, -0.70),
+        (1.76, 0.258, -0.16, -0.78),
+        (1.92, 0.288, -0.16, -0.84),
+        (2.22, 0.302, -0.18, -0.86),
+        (2.60, 0.288, -0.22, -0.82),
+        (2.98, 0.245, -0.28, -0.72),
+        (3.32, 0.140, -0.34, -0.58),
     ]
 
     def _chin_ring(s_val: float, hw: float, zt: float, zb: float) -> list[tuple[float, float, float]]:
@@ -1100,11 +1119,11 @@ def _boom_chin_intake(x: float, sign: int, side: str, exterior, mats):
         return pts
 
     # Rolled front lip: inner recessed duct -> lip rim -> outer sculpted fairing
-    lip_zt, lip_zb = -0.36, max(-0.74, side_bottom(1.58) + 0.025)
+    lip_zt, lip_zb = -0.22, max(-0.72, side_bottom(1.70) + 0.025)
     rings = [
-        _chin_ring(1.78, 0.175, lip_zt - 0.03, lip_zb + 0.045),
-        _chin_ring(1.62, 0.185, lip_zt - 0.02, lip_zb + 0.035),
-        _chin_ring(1.555, 0.198, lip_zt - 0.005, lip_zb + 0.018),
+        _chin_ring(1.90, 0.175, lip_zt - 0.03, lip_zb + 0.045),
+        _chin_ring(1.74, 0.185, lip_zt - 0.02, lip_zb + 0.035),
+        _chin_ring(1.675, 0.198, lip_zt - 0.005, lip_zb + 0.018),
     ] + [_chin_ring(s, hw, zt, zb) for s, hw, zt, zb in chin_outer]
     scoop = loft(f"ChinScoop{side}", rings, exterior, mats["skin"],
                  cap_start=True, cap_end=True, split_angle_deg=40.0)
@@ -1112,24 +1131,24 @@ def _boom_chin_intake(x: float, sign: int, side: str, exterior, mats):
     set_part_tag(scoop, 2)
 
     # Recessed dark radiator core, horizontal intercooler/oil-cooler splitter & vanes
-    # strictly INSIDE the rolled aluminum lip (s >= 1.63)
-    zb0 = max(-0.76, side_bottom(1.66) + 0.04)
-    zt0 = -0.40
+    # strictly INSIDE the rolled aluminum lip (s >= 1.75)
+    zb0 = max(-0.74, side_bottom(1.78) + 0.04)
+    zt0 = -0.26
     zc0 = 0.5 * (zt0 + zb0)
-    h0 = max(0.16, zt0 - zb0)
-    box(f"ChinThroat{side}", (x, y(1.75), zc0), (0.34, 0.04, h0 * 0.84),
+    h0 = max(0.18, zt0 - zb0)
+    box(f"ChinThroat{side}", (x, y(1.86), zc0), (0.34, 0.04, h0 * 0.84),
         exterior, mats["exhaust_bore"])
-    box(f"ChinMatrix{side}", (x, y(1.71), zc0), (0.34, 0.03, h0 * 0.80),
+    box(f"ChinMatrix{side}", (x, y(1.82), zc0), (0.34, 0.03, h0 * 0.80),
         exterior, mats["radiator_core"])
     # Horizontal splitter vane dividing upper intercooler from lower oil cooler
-    box(f"ChinSplitter{side}", (x, y(1.67), zc0 + 0.01), (0.36, 0.14, 0.016),
+    box(f"ChinSplitter{side}", (x, y(1.78), zc0 + 0.01), (0.36, 0.14, 0.016),
         exterior, mats["metal_strut"])
     for vi in (-0.10, 0.0, 0.10):
-        box(f"ChinVane{side}_{vi:+.2f}", (x + vi, y(1.69), zc0), (0.010, 0.08, h0 * 0.76),
+        box(f"ChinVane{side}_{vi:+.2f}", (x + vi, y(1.80), zc0), (0.010, 0.08, h0 * 0.76),
             exterior, mats["metal_strut"])
     # Hinged lower outlet cooling shutter flap at the aft lip of the chin bath
-    zb_aft = max(-0.74, side_bottom(2.90) + 0.02)
-    box(f"ChinShutter{side}", (x, y(2.96), zb_aft - 0.01), (0.34, 0.24, 0.016),
+    zb_aft = max(-0.74, side_bottom(2.98) + 0.02)
+    box(f"ChinShutter{side}", (x, y(3.04), zb_aft - 0.01), (0.34, 0.24, 0.016),
         exterior, mats["metal_strut"], rotation=(math.radians(-14.0), 0.0, 0.0))
 
 
@@ -1255,14 +1274,16 @@ def _boom_radiator_scoops(x: float, sign: int, side: str, exterior, mats):
 def build_booms(exterior, mats):
     for sign, side in ((-1, "L"), (1, "R")):
         x = sign * BOOM_X
+        # Forward Allison V-1710 engine cowling aligned to AN 01-75FF-2 Thrust Line
+        # (PROP_THRUST_Z = -0.041 m) right behind spinner backplate (s = 1.66), smoothly
+        # blending into existing main-boom station at s = 4.20 (well ahead of gear bay).
         profile = [
-            (BOOM_FRONT_S, 0.05, 0.05, -0.24, 2.43),
-            (1.25, 0.14, 0.13, -0.24, 2.43),
-            (1.50, 0.30, 0.27, -0.24, 2.43),
-            (1.80, 0.44, 0.40, -0.24, 2.43),
-            (2.10, 0.52, 0.50, -0.24, 2.42),
-            (2.60, 0.55, 0.50, -0.24, 2.43),
-            (3.20, 0.58, 0.50, -0.24, 2.40),
+            (1.66, 0.21, 0.21, PROP_THRUST_Z, 2.43),
+            (1.78, 0.34, 0.29, -0.04, 2.43),
+            (2.00, 0.46, 0.36, -0.06, 2.43),
+            (2.35, 0.52, 0.43, -0.10, 2.42),
+            (2.80, 0.55, 0.47, -0.14, 2.43),
+            (3.30, 0.57, 0.49, -0.17, 2.40),
             (4.20, 0.55, 0.47, -0.20, 2.42),
         ]
         aft = [
@@ -1275,6 +1296,9 @@ def build_booms(exterior, mats):
         for s, rx, xc in aft:
             top = min(side_top(s), FIN_BASE_Z)
             bot = side_bottom(s)
+            # Keep aft boom-to-ventral-fin transition crisp on AN 01-75FF-2 (avoid early droop at s=10.5)
+            if 10.35 <= s <= 10.65:
+                bot = max(bot, -0.165)
             profile.append((s, rx, 0.5 * (top - bot), 0.5 * (top + bot), xc))
         rings = [boom_ring(sign * xc, s, rx, rz, zc, count=24)
                  for s, rx, rz, zc, xc in profile]
@@ -1294,15 +1318,15 @@ def build_booms(exterior, mats):
             # Streamlined exhaust manifold collector tube leading aft toward turbo
             bx_out = x + bank_sign * 0.525
             clean_tube(f"ExhaustCollector{side}_{bank_sign:+.0f}", [
-                (x + bank_sign * 0.48, y(2.12), -0.09),
-                (bx_out, y(2.45), -0.10),
-                (bx_out, y(2.95), -0.11),
-                (x + bank_sign * 0.44, y(3.32), -0.10),
+                (x + bank_sign * 0.48, y(2.12), -0.01),
+                (bx_out, y(2.45), -0.02),
+                (bx_out, y(2.95), -0.03),
+                (x + bank_sign * 0.44, y(3.32), -0.02),
             ], 0.036, exterior, mats["hot_steel"], resolution=1)
             for k in range(6):
                 s = 2.18 + 0.18 * k
-                p0 = (x + bank_sign * 0.45, y(s), -0.07)
-                p1 = (x + bank_sign * 0.545, y(s + 0.04), -0.12)
+                p0 = (x + bank_sign * 0.45, y(s), 0.01)
+                p1 = (x + bank_sign * 0.545, y(s + 0.04), -0.04)
                 cylinder_between(f"Exhaust{side}_{bank_sign:+.0f}_{k}", p0, p1,
                                  0.028, exterior, mats["exhaust"], vertices=10)
                 cylinder_between(f"ExhaustBore{side}_{bank_sign:+.0f}_{k}",
@@ -1313,10 +1337,10 @@ def build_booms(exterior, mats):
         # Sleek streamlined carburetor air intake scoop flush on upper engine cowling
         carb_rings = []
         for cs, crx, crz in (
-            (1.90, 0.055, 0.022), (2.02, 0.068, 0.032), (2.22, 0.064, 0.030),
-            (2.45, 0.044, 0.020), (2.64, 0.014, 0.008),
+            (2.05, 0.055, 0.022), (2.17, 0.068, 0.032), (2.37, 0.064, 0.030),
+            (2.60, 0.044, 0.020), (2.78, 0.014, 0.008),
         ):
-            cz0 = 0.235
+            cz0 = 0.312
             carb_rings.append([
                 (x + crx * math.cos(math.pi * j / 9.0), y(cs), cz0 + crz * math.sin(math.pi * j / 9.0))
                 for j in range(10)
@@ -1324,7 +1348,7 @@ def build_booms(exterior, mats):
         carb_scoop = loft(f"CarbScoop{side}", carb_rings, exterior, mats["skin"],
                           cap_start=True, cap_end=True, split_angle_deg=40.0)
         set_part_tag(carb_scoop, 2)
-        box(f"CarbMouth{side}", (x, y(1.905), 0.246), (0.088, 0.030, 0.026),
+        box(f"CarbMouth{side}", (x, y(2.055), 0.323), (0.088, 0.030, 0.026),
             exterior, mats["exhaust_bore"])
 
         build_engine_prop(x, sign, side, exterior, mats)
@@ -1336,28 +1360,28 @@ def build_engine_prop(x, sign, side, exterior, mats):
     """
     hub = bpy.data.objects.new("Propeller" + side, None)
     exterior.objects.link(hub)
-    hub.location = (x, y(1.30), THRUST_Z)
+    hub.location = (x, y(PROP_PLANE_S), PROP_THRUST_Z)
 
-    # Smooth parabolic spinner cone (32 segments, tagged part_tag=3 for Alclad PBR)
+    # Smooth parabolic spinner cone on AN 01-75FF-2 Thrust Line (z = -0.041 m, s = 1.07..1.67)
     rings = []
     for s, r in (
-        (1.08, 0.012), (1.12, 0.048), (1.18, 0.095), (1.26, 0.142),
-        (1.36, 0.182), (1.46, 0.206), (1.56, 0.214),
+        (1.07, 0.012), (1.13, 0.052), (1.21, 0.100), (1.31, 0.146),
+        (1.43, 0.184), (1.55, 0.208), (1.67, 0.215),
     ):
         rings.append([(x + r * math.cos(math.tau * i / 32), y(s),
-                       THRUST_Z + r * math.sin(math.tau * i / 32)) for i in range(32)])
+                       PROP_THRUST_Z + r * math.sin(math.tau * i / 32)) for i in range(32)])
     spinner = loft("Spinner" + side, rings, exterior, mats["skin"],
                    cap_start=True, cap_end=True, split_angle_deg=44.0)
     set_part_tag(spinner, 3)
     _parent(spinner, hub)
 
     # Dark backplate collar behind spinner
-    backplate = cylinder(f"SpinnerBackplate{side}", (x, y(1.575), THRUST_Z),
-                         0.210, 0.030, exterior, mats["dark"], axis=(0, 1, 0), vertices=28)
+    backplate = cylinder(f"SpinnerBackplate{side}", (x, y(1.685), PROP_THRUST_Z),
+                         0.212, 0.030, exterior, mats["dark"], axis=(0, 1, 0), vertices=28)
     _parent(backplate, hub)
 
-    # 3 counter-rotating twisted airfoil Curtiss Electric blades with yellow warning tips
-    yy = y(1.45)
+    # 3 counter-rotating twisted airfoil Curtiss Electric blades at Sta 61.875 in (y = +2.128 m)
+    yy = y(PROP_PLANE_S)
     for k in range(3):
         theta = math.radians(90.0 + 120.0 * k) * (1 if sign < 0 else -1)
         rx, rz = math.cos(theta), math.sin(theta)
@@ -1385,7 +1409,7 @@ def build_engine_prop(x, sign, side, exterior, mats):
         )
         for r, chord, pitch, thick in stations:
             cx = x + rx * r
-            cz = THRUST_Z + rz * r
+            cz = PROP_THRUST_Z + rz * r
             p_ang = pitch * twist_sign
             cdir = (tx * math.cos(p_ang), math.sin(p_ang), tz * math.cos(p_ang))
             hdir = (-tx * math.sin(p_ang), math.cos(p_ang), -tz * math.sin(p_ang))
@@ -1401,15 +1425,15 @@ def build_engine_prop(x, sign, side, exterior, mats):
         blade.data.materials.append(mats["yellow_tip"])
         for poly in blade.data.polygons:
             pc = poly.center
-            if math.hypot(pc.x - x, pc.z - THRUST_Z) > 1.60:
+            if math.hypot(pc.x - x, pc.z - PROP_THRUST_Z) > 1.60:
                 poly.material_index = 1
         _parent(blade, hub)
 
         # Machined root collar cuff on spinner
         cuff = cylinder_between(
             f"PropBladesCuff{side}{k}",
-            (x + rx * 0.16, yy, THRUST_Z + rz * 0.16),
-            (x + rx * 0.26, yy, THRUST_Z + rz * 0.26),
+            (x + rx * 0.16, yy, PROP_THRUST_Z + rz * 0.16),
+            (x + rx * 0.26, yy, PROP_THRUST_Z + rz * 0.26),
             0.052, exterior, mats["metal_hub"], vertices=12,
         )
         _parent(cuff, hub)

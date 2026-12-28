@@ -116,15 +116,15 @@ P38_DIALS: dict[str, tuple] = {
                       tuple(range(0, 360, 30)), 3),
     "TurnBank": ("TURN & BANK", "AN 5820-1", (), (), 1),
     "Clock": ("ELAPSED TIME", "8 DAYS", tuple(range(1, 13)), tuple(range(30, 361, 30)), 5),
-    "RpmLeft": ("RPM  L", "x100", (0, 5, 10, 15, 20, 25, 30, 35),
+    "RpmLeft": ("RPM  L·R", "x100", (0, 5, 10, 15, 20, 25, 30, 35),
                 tuple(-135 + 270 * i / 7 for i in range(8)), 5),
     "RpmRight": ("RPM  R", "x100", (0, 5, 10, 15, 20, 25, 30, 35),
                  tuple(-135 + 270 * i / 7 for i in range(8)), 5),
-    "BoostLeft": ("MAN PRESS L", "IN. HG", (10, 20, 30, 40, 50, 60, 70, 80),
+    "BoostLeft": ("MAN PRESS L·R", "IN. HG", (10, 20, 30, 40, 50, 60, 70, 80),
                   tuple(-135 + 270 * i / 7 for i in range(8)), 5),
     "BoostRight": ("MAN PRESS R", "IN. HG", (10, 20, 30, 40, 50, 60, 70, 80),
                    tuple(-135 + 270 * i / 7 for i in range(8)), 5),
-    "CoolantLeft": ("COOLANT L", "°C", (0, 20, 40, 60, 80, 100, 120, 140),
+    "CoolantLeft": ("COOLANT L·R", "°C", (0, 20, 40, 60, 80, 100, 120, 140),
                     tuple(-135 + 270 * i / 7 for i in range(8)), 2),
     "CoolantRight": ("COOLANT R", "°C", (0, 20, 40, 60, 80, 100, 120, 140),
                      tuple(-135 + 270 * i / 7 for i in range(8)), 2),
@@ -1613,7 +1613,7 @@ def build_cabin(c: LightningShowcaseCockpit) -> None:
         sb = [(0.0, yy, FLOOR_Z - 0.055)]
         for zz in z_levels:
             ox = nacelle_outer_x(yy, zz)
-            inset = 0.026 if zz <= 0.100 else (0.032 if zz <= 0.220 else 0.038)
+            inset = 0.026 if zz <= 0.100 else (0.028 if zz <= 0.220 else 0.024)
             x = max(0.015, ox - inset)
             if yy <= 0.78 and zz >= 0.220:
                 x = min(x, 0.358 if zz <= 0.250 else 0.340)
@@ -1633,8 +1633,8 @@ def build_cabin(c: LightningShowcaseCockpit) -> None:
         track_pts_a = []
         for wy in well_ys:
             can_w, _, can_base = canopy_section_params(wy)
-            x_in_bot = max(0.20, nacelle_outer_x(wy, 0.365) - 0.038)
-            x_in_lo = max(0.20, nacelle_outer_x(wy, 0.405) - 0.038)
+            x_in_bot = max(0.20, nacelle_outer_x(wy, 0.365) - 0.024)
+            x_in_lo = max(0.20, nacelle_outer_x(wy, 0.405) - 0.024)
             if wy <= 0.78:
                 x_in_bot = min(x_in_bot, 0.340)
                 x_in_lo = min(x_in_lo, 0.340)
@@ -1936,14 +1936,14 @@ def build_cabin(c: LightningShowcaseCockpit) -> None:
     # 10. Center Floor Rudder-Trim Pedestal & Projecting Under-Panel Main Switch Box (nm_p38l_interior_001.jpg)
     c.box("Center floor pedestal base", (0.0, 0.390, FLOOR_Z + 0.110), (.118, .280, .230), "black", .010,
           rotation=(math.radians(-22), 0, 0))
-    c.box("Center rudder trim housing", (0.0, 0.455, 0.048), (.114, .112, .052), "panel", .006)
+    c.box("Center rudder trim housing", (0.0, 0.455, 0.048), (.114, .112, .052), "black", .006)
     c.placard_front("RudderTrim", 0.0, 0.400, 0.068, 0.056, 0.0215, tilt_deg=-25.0)
     # Live NeedleYawTrim on center pedestal face
     c.instrument("YawTrim", 0.0, 0.402, 0.018, 0.024, "needle", flange_mat="black")
 
     # Projecting Horizontal Main Switch Box under Main Panel Center/Right
     c.box("Under-panel switch deck", (0.030, 0.618, 0.242), (.340, .148, .042), "black", .006)
-    c.box("Under-panel switch faceplate", (0.030, 0.542, 0.242), (.322, .008, .034), "panel", .002)
+    c.box("Under-panel switch faceplate", (0.030, 0.542, 0.242), (.322, .008, .034), "black", .002)
     c.placard_front("MainSwitchBox", 0.030, 0.537, 0.252, 0.120, 0.026)
     for sw_x in (-0.11, -0.07, -0.03, 0.01, 0.05, 0.09, 0.13, 0.17):
         c.disk("Main switch collar", (sw_x, 0.538, 0.232), .0055, .005, "alloy", 12)
@@ -2005,10 +2005,12 @@ def _build_seat(
 
 def build_panel(c: LightningShowcaseCockpit) -> None:
     # Main P-38J-25-LO instrument board strictly fitted inside nacelle & quarter-pane envelope at PANEL_Y = 0.700
+    # Use z = 0.512 (cleanly above FUSELAGE_TOP = 0.498) so _clamp_inside_nacelle queries canopy_outer_x
+    # instead of pinching to 0 at the nacelle dome crest!
     raw_board = [
-        (-0.295, 0.250), (0.295, 0.250), (0.312, 0.355), (0.298, 0.500),
-        (0.285, 0.578), (0.210, 0.634), (-0.210, 0.634), (-0.285, 0.578),
-        (-0.298, 0.500), (-0.312, 0.355),
+        (-0.295, 0.250), (0.295, 0.250), (0.312, 0.355), (0.292, 0.415),
+        (0.298, 0.512), (0.285, 0.578), (0.210, 0.634), (-0.210, 0.634),
+        (-0.285, 0.578), (-0.298, 0.512), (-0.292, 0.415), (-0.312, 0.355),
     ]
     board = []
     for bx, bz in raw_board:
@@ -2032,110 +2034,124 @@ def build_panel(c: LightningShowcaseCockpit) -> None:
         for sz in (0.305, 0.525):
             c.screw((sx, PANEL_Y - .003, sz), .0032)
 
-    # 1. Stepped Shock-Mounted USAAF Blind-Flying 6-Pack Sub-Panel (Left-Center)
+    # 1. Stepped Shock-Mounted USAAF Blind-Flying Sub-Panel (AN 01-75FF-1 Fig. 8 / NMUSAF 008)
+    # Encloses #19 RemoteCompass, #18 Direction, #4 Horizon (dead-center!), #23 Altitude,
+    # #17 Airspeed, #16 TurnBank, and #15 Climb.
     blind_outline = [
-        (-0.244, 0.422), (0.036, 0.422), (0.038, 0.448), (0.038, 0.598),
-        (0.012, 0.614), (-0.214, 0.614), (-0.244, 0.586),
+        (-0.232, 0.362), (0.060, 0.362), (0.060, 0.542),
+        (0.046, 0.554), (-0.218, 0.554), (-0.232, 0.542),
     ]
     c.plate("Blind-flying rubber gasket", [(x * 0.994, z) for x, z in blind_outline], BLIND_Y + .009, .009, "rubber", .002)
-    c.plate("USAAF blind-flying sub-panel", blind_outline, BLIND_Y, .014, "blind", .0025)
-    for sx, sz in ((-0.234, 0.432), (-0.234, 0.576), (0.026, 0.590), (0.026, 0.432)):
-        c.disk("Blind-panel Lord mount", (sx, BLIND_Y - .004, sz), .0070, .008, "rubber", 14)
-        c.screw((sx, BLIND_Y - .009, sz), .0028)
+    c.plate("USAAF blind-flying sub-panel backing", blind_outline, BLIND_Y + .0006, .014, "black", .0025)
+    blind_face = c.mesh("USAAF blind-flying sub-panel", [(x, BLIND_Y - .0004, z) for x, z in blind_outline],
+                        [tuple(range(len(blind_outline)))], "blind")
+    if blind_face.data.polygons[0].normal.y > 0:
+        blind_face.data.flip_normals()
+    for sx, sz in ((-0.222, 0.372), (-0.218, 0.542), (0.046, 0.542), (0.050, 0.372)):
+        c.disk("Blind-panel Lord mount", (sx, BLIND_Y - .004, sz), .0065, .008, "rubber", 14)
+        c.screw((sx, BLIND_Y - .009, sz), .0026)
 
-    # Crisp USAAF Flight 6-Pack (0 overlap, generous clearance inside blind sub-panel)
+    # Authentic AN 01-75FF-1 Fig. 8 Flight Group (Horizon dead-center at X=+0.008!)
     flight_dials = (
-        ("Airspeed", -0.196, 0.564, 0.036, "needle"),
-        ("Horizon", -0.102, 0.564, 0.040, "horizon"),
-        ("Direction", -0.010, 0.564, 0.038, "card"),
-        ("Altitude", -0.196, 0.474, 0.037, None),
-        ("Climb", -0.102, 0.474, 0.037, "needle"),
-        ("TurnBank", -0.010, 0.474, 0.035, None),
+        ("RemoteCompass", -0.200, 0.488, 0.027, None),
+        ("Direction", -0.114, 0.506, 0.034, "card"),
+        ("Horizon", 0.008, 0.500, 0.040, "horizon"),
+        ("Altitude", -0.194, 0.402, 0.030, None),
+        ("Airspeed", -0.122, 0.402, 0.030, "needle"),
+        ("TurnBank", -0.052, 0.402, 0.029, None),
+        ("Climb", 0.018, 0.402, 0.030, "needle"),
     )
     for name, ix, iz, ir, action in flight_dials:
         c.instrument(name, ix, BLIND_Y - .0025, iz, ir, action, flange_mat="black")
 
-    # Dual Altimeter needles (100-ft primary hand + 1000-ft inset dial)
-    c.face("Altimeter thousands inset", (-0.196, BLIND_Y - .0085, 0.462), 0.0110, "AltitudeThousands")
-    c.needle("NeedleAltitudeThousands", (-0.196, BLIND_Y - .0115, 0.462), 0.0098, .0008)
-    c.needle("NeedleAltitude", (-0.196, BLIND_Y - .0135, 0.474), 0.032, .0016)
-    c.disk("Altimeter center cap", (-0.196, BLIND_Y - .0150, 0.474), .0034, .002, "black", 14)
+    # Dual Altimeter needles (100-ft primary hand + 1000-ft inset dial at Fig. 8 #23)
+    c.face("Altimeter thousands inset", (-0.194, BLIND_Y - .0085, 0.391), 0.0092, "AltitudeThousands")
+    c.needle("NeedleAltitudeThousands", (-0.194, BLIND_Y - .0115, 0.391), 0.0084, .0008)
+    c.needle("NeedleAltitude", (-0.194, BLIND_Y - .0135, 0.402), 0.026, .0016)
+    c.disk("Altimeter center cap", (-0.194, BLIND_Y - .0150, 0.402), .0032, .002, "black", 14)
 
-    # Live SlipBall nestled at lower arc of Artificial Horizon
-    c.live.append(c.disk("SlipBall", (-0.102, BLIND_Y - .0160, 0.533), .0034, .0045, "ink", 18))
+    # Live SlipBall nestled at lower arc of dead-center Artificial Horizon (X=+0.008)
+    c.live.append(c.disk("SlipBall", (0.008, BLIND_Y - .0160, 0.469), .0034, .0045, "ink", 18))
 
-    # Iconic P-38 Top-Left Protruding Square-Cased Standby Magnetic Compass (clear above Airspeed!)
-    sbx, sby, sbz = -0.236, 0.666, 0.622
-    c.rod("Standby compass arm", (sbx, BLIND_Y, sbz + 0.008), (sbx, sby + 0.016, sbz + 0.006), .0070, "steel", 12)
-    c.box("Standby compass square case", (sbx, sby, sbz), (.044, .042, .044), "black", .004)
-    c.instrument("StandbyCompass", sbx, sby - 0.021, sbz, 0.0175, None, tile="StandbyCompass", flange_mat="black")
-
-    # Left-wing auxiliary dials: Suction & Elapsed-Time Clock strictly clear of 6-pack & canopy
-    c.instrument("Suction", -0.268, PANEL_Y - .0025, 0.556, 0.020, None, tile="Suction", flange_mat="black")
-    c.instrument("Clock", -0.272, BLIND_Y - .0025, 0.484, 0.025, None, flange_mat="black")
+    # Top Brow (AN 01-75FF-1 Fig. 8 #1 StandbyCompass, #2 Suction, #3 Clock, Warning placard)
+    sbx, sby, sbz = -0.204, 0.666, 0.588
+    c.rod("Standby compass arm", (sbx, PANEL_Y, sbz + 0.004), (sbx, sby + 0.016, sbz + 0.004), .0065, "steel", 12)
+    c.box("Standby compass square case", (sbx, sby, sbz), (.042, .040, .042), "black", .004)
+    c.instrument("StandbyCompass", sbx, sby - 0.020, sbz, 0.0170, None, tile="StandbyCompass", flange_mat="black")
+    c.instrument("Suction", -0.128, PANEL_Y - .0025, 0.584, 0.021, None, tile="Suction", flange_mat="black")
+    c.instrument("Clock", -0.066, PANEL_Y - .0025, 0.584, 0.023, None, flange_mat="black")
+    c.placard_front("Warning", 0.036, PANEL_Y - .004, 0.598, 0.110, 0.025)
 
     # Single Port Cockpit Utility Lamp mounted onto Inner Screen bow at Y = 0.498
     c.box("Port cockpit utility lamp mount", (-0.362, 0.498, 0.598), (.030, .026, .022), "frame", .003)
     c.rod("Port cockpit utility lamp stem", (-0.352, 0.498, 0.598), (-0.318, 0.514, 0.598), .0050, "steel", 12)
     c.rod("Port cockpit utility lamp barrel", (-0.322, 0.510, 0.600), (-0.296, 0.538, 0.592), .0105, "black", 16)
 
-    # 2. Twin-Allison V-1710 Paired Engine Instrument Bank (AN 01-75FF-1 Fig. 8, Starboard Board)
-    engine_dials = (
-        ("BoostLeft", 0.076, 0.568, 0.030, "needle", "BoostLeft"),
-        ("BoostRight", 0.150, 0.568, 0.030, "needle", "BoostRight"),
-        ("RpmLeft", 0.076, 0.492, 0.030, "needle", "RpmLeft"),
-        ("RpmRight", 0.150, 0.492, 0.030, "needle", "RpmRight"),
-        ("CoolantLeft", 0.076, 0.418, 0.028, "needle", "CoolantLeft"),
-        ("CoolantRight", 0.150, 0.418, 0.028, "needle", "CoolantRight"),
-        ("EngineGageLeft", 0.076, 0.346, 0.028, None, "EngineGageLeft"),
-        ("EngineGageRight", 0.150, 0.346, 0.028, None, "EngineGageRight"),
-        # Secondary Twin-Allison systems column (X = +0.216)
-        ("CarbAir", 0.216, 0.556, 0.020, None, "CarbAir"),
-        ("RemoteCompass", 0.216, 0.494, 0.022, None, "RemoteCompass"),
-        ("Ammeter", 0.216, 0.436, 0.018, None, "Ammeter"),
-        ("FuelFront", 0.216, 0.382, 0.019, None, "FuelFront"),
-        ("FuelRear", 0.216, 0.328, 0.019, None, "FuelRear"),
-        ("Hydraulic", 0.216, 0.276, 0.018, None, "Hydraulic"),
-    )
-    for name, ix, iz, ir, action, tile_key in engine_dials:
-        c.instrument(name, ix, PANEL_Y - .0025, iz, ir, action, tile=tile_key, flange_mat="black")
-
-    # Live oil-temperature needles on the two combined Engine Gage faces (C# Required nodes)
-    for side, gx in (("Left", 0.076), ("Right", 0.150)):
-        c.needle(f"NeedleOilTemp{side}", (gx, PANEL_Y - .0025 - .0095, 0.346), .88 * 0.028)
-        c.disk(f"EngineGage{side} pointer boss", (gx, PANEL_Y - .0025 - .0115, 0.346), .0032, .0022, "black", 14)
-    # FuelRear indicator needle (FuelFront parked in atlas)
-    c.needle("NeedleFuel", (0.216, PANEL_Y - .0025 - .0095, 0.328), .88 * 0.019)
-    c.disk("FuelRear pointer boss", (0.216, PANEL_Y - .0025 - .0115, 0.328), .0030, .0022, "black", 14)
-
-    # Top engine-bank Placards ("Warning") + Starboard Panel "Limits" ("CompassCard" sits cleanly on starboard sub-panel)
-    c.placard_front("Warning", 0.113, PANEL_Y - .004, 0.614, 0.110, 0.025)
-    c.placard_front("Limits", 0.118, PANEL_Y - .004, 0.280, 0.132, 0.025)
-
-    # 3. Lower-Left Landing Gear Warning Lamp Box & Ordnance / Generator / Dive Switch Sub-Panel
-    c.box("Landing gear lamp housing", (-0.218, PANEL_Y - .012, 0.356), (.106, .024, .052), "black", .004)
-    c.placard_front("GearLamps", -0.218, PANEL_Y - .025, 0.370, 0.088, 0.020)
-    for gx, gname, gmat in (
-        (-0.248, "GearDownLeft", "green"),
-        (-0.218, "GearUp", "red"),
-        (-0.188, "GearDownRight", "green"),
+    # 2. Left-Wing Fuel & Hydraulic Gauges (AN 01-75FF-1 Fig. 8 #20 FuelFront, #21 FuelRear, #22 Hydraulic)
+    for name, ix, iz, ir, tile_key in (
+        ("FuelFront", -0.256, 0.402, 0.019, "FuelFront"),
+        ("FuelRear", -0.254, 0.324, 0.020, "FuelRear"),
+        ("Hydraulic", -0.200, 0.324, 0.020, "Hydraulic"),
     ):
-        c.disk("Undercarriage lamp bezel", (gx, PANEL_Y - .025, 0.346), .0085, .005, "alloy", 18)
-        c.live.append(c.disk(gname, (gx, PANEL_Y - .028, 0.346), .0062, .006, gmat, 18))
+        c.instrument(name, ix, PANEL_Y - .0025, iz, ir, None, tile=tile_key, flange_mat="black")
+    c.needle("NeedleFuel", (-0.254, PANEL_Y - .0025 - .0095, 0.324), .88 * 0.020)
+    c.disk("FuelRear pointer boss", (-0.254, PANEL_Y - .0025 - .0115, 0.324), .0030, .0022, "black", 14)
 
-    # Fixed Lower-Center Switch Panel (Master Arm / Generators / Dive Recovery Breakers)
-    c.box("Lower center switch subpanel", (-0.068, PANEL_Y - .012, 0.344), (.142, .024, .112), "black", .005)
-    c.placard_front("GenSwitch", -0.068, PANEL_Y - .025, 0.382, 0.098, 0.035)
-    for idx, ax in enumerate((-0.112, -0.082, -0.052, -0.022)):
-        c.disk("Panel generator switch collar", (ax, PANEL_Y - .025, 0.348), .0055, .005, "alloy", 14)
-        c.rod("Panel generator toggle", (ax, PANEL_Y - .027, 0.348),
-              (ax, PANEL_Y - .040, 0.354 if idx < 2 else 0.342), .0022, "alloy", 10)
+    # 3. Starboard Twin-Allison V-1710 Coaxial Dual-Pointer Engine Bank (AN 01-75FF-1 Fig. 8 #5..#9, #12, #14)
+    for name, ix, iz, ir, tile_key in (
+        ("Boost", 0.104, 0.516, 0.032, "BoostLeft"),
+        ("Rpm", 0.180, 0.516, 0.032, "RpmLeft"),
+        ("EngineGageLeft", 0.104, 0.436, 0.030, "EngineGageLeft"),
+        ("EngineGageRight", 0.180, 0.436, 0.030, "EngineGageRight"),
+        ("Coolant", 0.244, 0.468, 0.023, "CoolantLeft"),
+        ("AmmeterLeft", 0.118, 0.364, 0.020, "Ammeter"),
+        ("AmmeterRight", 0.174, 0.364, 0.020, "Ammeter"),
+        ("CarbAir", 0.244, 0.396, 0.022, "CarbAir"),
+    ):
+        c.instrument(name, ix, PANEL_Y - .0025, iz, ir, None, tile=tile_key, flange_mat="black")
+
+    # Coaxial dual live pointers (L primary + R stepped pointer) on Boost, Rpm, and Coolant (C# PistonTwinMovingNodes)
+    for stem, gx, gz, gr in (
+        ("Boost", 0.104, 0.516, 0.032),
+        ("Rpm", 0.180, 0.516, 0.032),
+        ("Coolant", 0.244, 0.468, 0.023),
+    ):
+        c.needle(f"Needle{stem}Left", (gx, PANEL_Y - .0025 - .0090, gz), .88 * gr, width=.0017)
+        c.needle(f"Needle{stem}Right", (gx, PANEL_Y - .0025 - .0112, gz), .75 * gr, width=.0014)
+        c.disk(f"{stem} pointer boss", (gx, PANEL_Y - .0025 - .0128, gz), .0036, .0024, "black", 14)
+
+    # Live oil-temperature needles on the two combined Engine Gage faces (Fig. 8 #14 Left & #7 Right)
+    for side, gx in (("Left", 0.104), ("Right", 0.180)):
+        c.needle(f"NeedleOilTemp{side}", (gx, PANEL_Y - .0025 - .0095, 0.436), .88 * 0.030)
+        c.disk(f"EngineGage{side} pointer boss", (gx, PANEL_Y - .0025 - .0115, 0.436), .0032, .0022, "black", 14)
+
+    # 4. Lower Panel: #24-#26 Gear Warning Lamps, #13 Compass Deviation Card, Limits, Dive & #11 Generator Switches
+    c.box("Landing gear lamp housing", (-0.108, PANEL_Y - .012, 0.322), (.104, .024, .050), "black", .004)
+    c.placard_front("GearLamps", -0.108, PANEL_Y - .025, 0.335, 0.088, 0.020)
+    for gx, gname, gmat in (
+        (-0.138, "GearDownLeft", "green"),
+        (-0.108, "GearUp", "red"),
+        (-0.078, "GearDownRight", "green"),
+    ):
+        c.disk("Undercarriage lamp bezel", (gx, PANEL_Y - .025, 0.312), .0085, .005, "alloy", 18)
+        c.live.append(c.disk(gname, (gx, PANEL_Y - .028, 0.312), .0062, .006, gmat, 18))
+
+    c.placard_front("Limits", -0.108, PANEL_Y - .004, 0.272, 0.1056, 0.020)
+    c.placard_front("CompassCard", 0.014, PANEL_Y - .004, 0.322, 0.056, 0.032)
+    c.placard_front("Dive", 0.014, PANEL_Y - .004, 0.276, 0.0748, 0.022)
+
+    # Lower-Starboard Generator & Dive Recovery Switch Sub-Panel (Fig. 8 #11)
+    c.box("Lower center switch subpanel", (0.148, PANEL_Y - .012, 0.296), (.118, .024, .072), "black", .005)
+    c.placard_front("GenSwitch", 0.148, PANEL_Y - .025, 0.317, 0.0672, 0.024)
+    for idx, ax in enumerate((0.108, 0.134, 0.160, 0.186)):
+        c.disk("Panel generator switch collar", (ax, PANEL_Y - .025, 0.294), .0052, .005, "alloy", 14)
+        c.rod("Panel generator toggle", (ax, PANEL_Y - .027, 0.294),
+              (ax, PANEL_Y - .040, 0.300 if idx < 2 else 0.288), .0021, "alloy", 10)
         if idx == 0:
-            c.box("Master switch red guard", (ax, PANEL_Y - .033, 0.350), (.015, .015, .020), "red", .002)
-    c.placard_front("Dive", -0.068, PANEL_Y - .025, 0.312, 0.085, 0.025)
-    for dx in (-0.095, -0.041):
-        c.disk("Dive switch collar", (dx, PANEL_Y - .025, 0.288), .0055, .005, "alloy", 12)
-        c.rod("Dive switch toggle", (dx, PANEL_Y - .027, 0.288), (dx, PANEL_Y - .038, 0.292), .0020, "yellow", 10)
+            c.box("Master switch red guard", (ax, PANEL_Y - .033, 0.296), (.014, .014, .018), "red", .002)
+    for dx in (0.126, 0.170):
+        c.disk("Dive switch collar", (dx, PANEL_Y - .025, 0.272), .0050, .005, "alloy", 12)
+        c.rod("Dive switch toggle", (dx, PANEL_Y - .027, 0.272), (dx, PANEL_Y - .038, 0.276), .0020, "yellow", 10)
 
     # 4. Tapered Conical Lockheed N-3B / L-3 Reflector Gunsight on Coaming-Mounted A-Frame
     # Coaming-bolted mounting feet sit cleanly inside the windscreen envelope (Y = 0.674, Z = 0.640),
@@ -2356,15 +2372,14 @@ def build_consoles(c: LightningShowcaseCockpit) -> None:
     ]
     c.animated_specs.append(("FlapLever", flap_parts, (fx_s - 0.014, fy_s, fz_s), None))
 
-    # Front-facing live NeedleRollTrim & CompassCard on starboard forward sub-panel (X = +0.262, Y = +0.560)
-    c.box("Roll trim sub-panel", (0.262, 0.578, 0.328), (.054, .034, .088), "frame", .005)
+    # Front-facing live NeedleRollTrim on starboard forward sub-panel (X = +0.262, Y = +0.560)
+    c.box("Roll trim sub-panel", (0.262, 0.578, 0.352), (.054, .034, .054), "frame", .005)
     c.instrument("RollTrim", 0.262, 0.560, 0.352, 0.0185, "needle", flange_mat="black")
-    c.placard_front("CompassCard", 0.262, 0.560, 0.304, 0.044, 0.025)
 
     # 2. TYPE A-12 DEMAND OXYGEN REGULATOR + CORRUGATED BREATHING HOSE (Starboard Y = +0.43)
     ox_x, ox_y = 0.285, 0.425
     c.box("A-12 oxygen regulator body", (ox_x, ox_y, 0.302), (.092, .126, .092), "frame", .008)
-    c.box("A-12 oxygen regulator face", (ox_x - .047, ox_y, 0.302), (.008, .108, .076), "panel", .002)
+    c.box("A-12 oxygen regulator face", (ox_x - .047, ox_y, 0.302), (.008, .108, .076), "black", .002)
     r_ox = 0.025
     n_ox = 24
     verts_ox = [(ox_x - 0.053, ox_y - r_ox * math.cos(math.tau * k / n_ox),
@@ -2404,7 +2419,7 @@ def build_consoles(c: LightningShowcaseCockpit) -> None:
     # 3. BANKED CIRCUIT BREAKER & ELECTRICAL SWITCH PANEL (Mid Starboard, Y = +0.20 .. +0.34)
     c.box("Starboard electrical switch box", (0.288, 0.270, 0.284), (.104, .160, .050), "frame", .007,
           rotation=(0, math.radians(-16), 0))
-    c.box("Starboard breaker faceplate", (0.280, 0.270, 0.308), (.088, .144, .010), "panel", .002,
+    c.box("Starboard breaker faceplate", (0.280, 0.270, 0.308), (.088, .144, .010), "black", .002,
           rotation=(0, math.radians(-16), 0))
     c.placard_console("Electrical", 0.256, 0.270, 0.304, 0.108, 0.030, side=1)
     for col in range(2):

@@ -882,7 +882,7 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
 
     # --- B. Forward Allison V-1710 Exhaust Streaks along Boom Engine Cowlings ---
     d_ex = np.clip(1.55 - Y, 0.0, 2.6)
-    ex_z_ctr = -0.11 - 0.03 * d_ex
+    ex_z_ctr = -0.03 - 0.03 * d_ex
     ex_sig_z = 0.065 + 0.055 * (d_ex / 2.2)
     ex_trail = smoothstep(0.0, 0.12, d_ex) * (1.0 - smoothstep(0.85, 2.40, d_ex))
     ex_surf = is_boom & (np.abs(Nx) > 0.45) & (Y < 1.60) & (Y > -1.05)

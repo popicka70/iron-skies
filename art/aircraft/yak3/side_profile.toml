@@ -1,0 +1,275 @@
+# Side outline of the Yakovlev Yak-3 (1944, Klimov VK-105PF2) in the frame of the model (y forward, z up, metres).
+# Checked by tools/check_side_profile.py (spec 0140).
+#
+# Sources (measured only; reference-photos/ is never committed, and no CC BY-SA drawing is used):
+#   B   Belgrade Aeronautical Museum surviving wartime 1945 VK-105PF2 Yak-3 "2252" (Wikimedia Commons
+#       File:BAM-11-Jak 3.jpg, 3008x2000, CC BY 3.0; Nikon D70 30.0 mm EXIF -> f_px = 3807.6 px).
+#       6-DOF perspective camera solved on rigid airframe & gear corners (dist 10.73 m, yaw -37.5 deg,
+#       pitch +10.1 deg, roll +6.9 deg; mean residual 15.2 px = 4.3 cm across 9 rigid landmarks).
+#   L   Musee de l'Air et de l'Espace Le Bourget surviving wartime 1945 Normandie-Niemen VK-105PF2
+#       Yak-3 "4" (Wikimedia Commons File:Yakovlev Yak-3 (14260359080).jpg, Public Domain).
+#       7-DOF perspective camera solved on rigid corners (f_px = 1262 px at 1200 px width, dist 9.4 m,
+#       yaw -38.8 deg, pitch +20.6 deg, roll +11.2 deg; mean residual 8.8 px across 8 rigid landmarks).
+#   D2  In-flight telephoto starboard-front pass of factory-blueprint Yak-3M "White 100" D-FJAK
+#       (Wikimedia Commons File:Yak 3M 2 (7576592466).jpg, 3120x1620, CC BY 2.0; Canon EOS 7D
+#       300.0 mm EXIF -> f_px = 69740 px, dist 213 m, yaw +36.0 deg, pitch -2.4 deg, roll -4.4 deg).
+#   D4  In-flight telephoto starboard-aft pass of D-FJAK (Wikimedia Commons File:Yak 3M 4 (7576595328).jpg,
+#       3492x2200, CC BY 2.0; Canon EOS 7D 300.0 mm EXIF -> f_px = 69740 px, dist 210 m, yaw -23.6 deg,
+#       pitch -5.2 deg, roll -20.5 deg). Note: D2/D4 exclude the Yak-3M Allison dorsal carb scoop ahead
+#       of the windscreen and aft-shifted Allison radiator outlet; wartime VK-105PF2 cowl & radiator
+#       station follow B, L, and W.
+#   W   Wartime 1945 VVS VK-105PF2 Yak-3 line-up ("74", Wikimedia Commons File:Серийный одноместный
+#       истребитель Як-3, 1945 г.jpg, Public Domain) — verifies smooth chinless cowl and ventral water
+#       radiator placement directly beneath the cockpit ahead of the fuselage red star.
+#   U   UMMC Museum Complex VK-105PF2 Yak-3 mod. 1944 head-on front view (File:UMMC Museum Complex 107.jpg,
+#       CC BY 4.0; wheel track 3.24 m = 467 px -> 144.1 px/m, 600 mm tyre = 88 px -> 146.7 px/m):
+#       cowling half-width 0.415 m, oil-cooler inlet centre z = -0.454 m, x = 0.516 m.
+#   G   Public-domain orthographic 3-view silhouette (File:Yakovlev Yak-3 three-view silhouette.png,
+#       GVG/PD/1.1; planform 34.78 x 34.94 px/m isotropic) — verifies 9.20 m span, 3.10 m tailplane span,
+#       and rear fuselage taper.
+#   F   1944-45 NKAP / Yakovlev OKB Yak-3 (VK-105PF2) factory specifications & gear_reference.toml:
+#       wingspan 9.200 m, length 8.50-8.55 m, 3-blade VISh-105SV propeller diameter 3.000 m,
+#       main wheel track 3.22-3.24 m, 600 x 180 mm main tyres, 255 x 110 mm tail tyre.
+#
+# Frame: spinner tip at y = +3.378 m, rudder trailing edge at y = -5.134 m (length 8.512 m; fixed trim tab
+# -5.154 m), VK-105PF2 thrust axis at z = +0.095 m.
+# Note: AerialWire spans y = -3.95..-0.92 above the rear spine and is not in check_side_profile.APART, so
+# the dorsal spine behind the canopy is checked directly on FuselageCenter/FuselageRear in [[level]].
+
+tolerance_m = 0.03
+
+# Upper outline: pointed spinner, sleek VK-105PF2 cowling, low-drag blown bubble canopy, rounded fin. [y, z]
+# Consensus of calibrated 6-DOF/7-DOF solves on B, L, D2, and D4 (all four agree within 2-3 cm).
+top = [
+  # Pointed spinner & smooth tapered VK-105PF2 upper cowling (B, L, D2, D4; no Yak-3M carb scoop)
+  [3.20, 0.270], [2.90, 0.380], [2.50, 0.455], [2.00, 0.495], [1.50, 0.515], [1.00, 0.538], [0.55, 0.562],
+  # Forward-placed low-drag blown windscreen, gently arched sliding hood, and rear glazing (B, L, D2, D4)
+  [0.35, 0.690, 0.04], [0.10, 0.802], [-0.20, 0.812], [-0.50, 0.802], [-0.80, 0.758],
+  # Tall rounded Yakovlev fin & balanced rudder crown aft of aerial attachment (B, L, D2, D4, G)
+  [-4.10, 1.445, 0.04], [-4.25, 1.485], [-4.40, 1.465], [-4.60, 1.370, 0.04], [-4.90, 1.050, 0.04],
+]
+
+# Lower outline: clean chinless VK-105PF2 cowling, deeply recessed wartime water radiator bath, tapered tail. [y, z]
+bottom = [
+  # Clean chinless VK-105PF2 nose belly (B, L, D2, D4)
+  [3.20, -0.075], [2.90, -0.195], [2.50, -0.425], [2.00, -0.585], [1.50, -0.645], [1.00, -0.655],
+  [0.55, -0.660], [0.10, -0.665], [-0.20, -0.668],
+  # Deeply recessed wartime VK-105PF2 ventral water radiator bath & outlet flap (W, D2, D4, G)
+  [-0.50, -0.785, 0.04], [-0.80, -0.840], [-1.10, -0.825], [-1.50, -0.765],
+  # Tapered rear fuselage & full-depth rudder sternpost (B, L, D2, D4; -4.35 lies inside open tailwheel bay cutout y=-4.405..-3.875)
+  [-2.00, -0.535], [-2.50, -0.480], [-3.00, -0.420], [-3.50, -0.358], [-3.80, -0.318],
+  [-4.45, -0.208], [-4.60, -0.200], [-4.90, -0.105, 0.04],
+]
+
+# Steep edges and structural stations (D2, D4, B, L).
+[[edge]]
+name = "spinner nose tip"
+node = ["Spinner"]
+edge = "front"
+z = 0.095
+y = 3.378
+tolerance_m = 0.02
+
+[[edge]]
+name = "windscreen front slope"
+node = ["Canopy"]
+edge = "front"
+z = 0.68
+y = 0.355
+tolerance_m = 0.04
+
+[[edge]]
+name = "ventral radiator inlet lip"
+node = ["RadiatorBath"]
+edge = "front"
+z = -0.68
+y = -0.385
+tolerance_m = 0.04
+
+[[edge]]
+name = "fin leading edge, low"
+node = ["Fin"]
+edge = "front"
+z = 0.75
+y = -3.720
+tolerance_m = 0.04
+
+[[edge]]
+name = "fin leading edge, mid"
+node = ["Fin"]
+edge = "front"
+z = 1.05
+y = -3.865
+tolerance_m = 0.04
+
+[[edge]]
+name = "fin leading edge, high"
+node = ["Fin"]
+edge = "front"
+z = 1.30
+y = -3.990
+tolerance_m = 0.04
+
+[[edge]]
+name = "rudder trailing edge, lower"
+node = ["Rudder"]
+edge = "rear"
+z = 0.10
+y = -5.090
+tolerance_m = 0.035
+
+[[edge]]
+name = "rudder trailing edge, mid"
+node = ["Rudder"]
+edge = "rear"
+z = 0.40
+y = -5.130
+tolerance_m = 0.035
+
+[[edge]]
+name = "rudder trailing edge, upper"
+node = ["Rudder"]
+edge = "rear"
+z = 1.05
+y = -4.875
+tolerance_m = 0.035
+
+# Part levels (dorsal spine measured directly on fuselage meshes, clear of AerialWire).
+[[level]]
+name = "canopy crown"
+node = ["CanopyHoodGlass"]
+window = [-0.40, 0.10]
+side = "high"
+z = 0.812
+tolerance_m = 0.025
+
+[[level]]
+name = "dorsal spine aft of canopy"
+node = ["FuselageCenter", "FuselageRear"]
+window = [-1.25, -1.15]
+side = "high"
+z = 0.605
+tolerance_m = 0.025
+
+[[level]]
+name = "dorsal spine mid-aft"
+node = ["FuselageRear"]
+window = [-2.55, -2.45]
+side = "high"
+z = 0.575
+tolerance_m = 0.025
+
+[[level]]
+name = "dorsal spine before fin"
+node = ["FuselageRear"]
+window = [-3.50, -3.40]
+side = "high"
+z = 0.545
+tolerance_m = 0.025
+
+[[level]]
+name = "tailplane"
+node = ["ElevatorL", "ElevatorR"]
+window = [-4.65, -4.15]
+side = "middle"
+z = 0.380
+tolerance_m = 0.025
+
+[[level]]
+name = "fin tip"
+node = ["Fin"]
+window = [-4.45, -4.10]
+side = "high"
+z = 1.485
+tolerance_m = 0.025
+
+[[level]]
+name = "ventral radiator bath floor"
+node = ["RadiatorBath"]
+window = [-1.00, -0.65]
+side = "low"
+z = -0.840
+tolerance_m = 0.025
+
+[[level]]
+name = "wing-root oil cooler inlet"
+node = ["OilInletR"]
+window = [1.45, 1.65]
+side = "middle"
+z = -0.454
+tolerance_m = 0.025
+
+# Half-widths from UMMC front view (U), GVG PD planform (G), and NKAP factory dimensions (F).
+[[width]]
+name = "wing half-span"
+node = ["ExteriorStatic"]
+y = 0.40
+x = 4.600
+tolerance_m = 0.03
+
+[[width]]
+name = "cowling half-width"
+node = ["FuselageFront"]
+y = 2.40
+x = 0.415
+tolerance_m = 0.025
+
+[[width]]
+name = "canopy half-width"
+node = ["CanopyHoodGlass"]
+y = -0.10
+x = 0.340
+tolerance_m = 0.025
+
+[[width]]
+name = "rear fuselage half-width"
+node = ["FuselageRear"]
+y = -2.50
+x = 0.305
+tolerance_m = 0.025
+
+[[width]]
+name = "tailplane half-span"
+node = ["ExteriorStatic"]
+y = -4.10
+x = 1.565
+tolerance_m = 0.035
+
+# Parts outside the main outline: spinner, VISh-105SV propeller, aerial wire, main & tail wheels.
+[[part]]
+name = "spinner"
+node = ["Spinner"]
+at_y = { front = 3.378, rear = 2.820 }
+at_z = { middle = 0.095 }
+tolerance_m = 0.025
+
+[[part]]
+name = "VISh-105SV 3.00 m propeller"
+node = ["PropellerBlades"]
+# F: 3.000 m diameter centered on thrust axis z = +0.095 m -> top blade +1.595 m
+at_y = { middle = 2.955 }
+at_z = { high = 1.595 }
+tolerance_m = 0.03
+
+[[part]]
+name = "aerial wire"
+node = ["AerialWire"]
+at_y = { front = -0.930, rear = -4.000 }
+at_z = { low = 0.720, high = 1.370 }
+tolerance_m = 0.035
+
+[[part]]
+name = "main wheel"
+node = ["GearWheelR_tyre"]
+# F & gear_reference.toml: 600 x 180 mm tyre, axle y = +1.05, z = -1.36 -> z = -1.660..-1.060 m
+at_y = { middle = 1.050 }
+at_z = { low = -1.660, high = -1.060 }
+tolerance_m = 0.025
+
+[[part]]
+name = "tail wheel"
+node = ["GearWheelTail_tyre"]
+# F & gear_reference.toml: 255 x 110 mm tyre, axle y = -4.10, z = -0.497 -> z = -0.625..-0.370 m
+at_y = { middle = -4.100 }
+at_z = { low = -0.625, high = -0.370 }
+tolerance_m = 0.025
