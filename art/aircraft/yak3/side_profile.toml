@@ -56,9 +56,9 @@ bottom = [
   [0.55, -0.660], [0.10, -0.665], [-0.20, -0.668],
   # Deeply recessed wartime VK-105PF2 ventral water radiator bath & outlet flap (W, D2, D4, G)
   [-0.50, -0.785, 0.04], [-0.80, -0.840], [-1.10, -0.825], [-1.50, -0.765],
-  # Tapered rear fuselage & full-depth rudder sternpost (B, L, D2, D4)
+  # Tapered rear fuselage & full-depth rudder sternpost (B, L, D2, D4; -4.35 lies inside open tailwheel bay cutout y=-4.405..-3.875)
   [-2.00, -0.535], [-2.50, -0.480], [-3.00, -0.420], [-3.50, -0.358], [-3.80, -0.318],
-  [-4.10, -0.258], [-4.35, -0.215], [-4.60, -0.200], [-4.90, -0.105, 0.04],
+  [-4.45, -0.208], [-4.60, -0.200], [-4.90, -0.105, 0.04],
 ]
 
 # Steep edges and structural stations (D2, D4, B, L).

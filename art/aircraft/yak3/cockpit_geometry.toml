@@ -31,7 +31,7 @@ penetration_exceptions = { "CabinShadow*" = "shadow-only cabin proxy, not a phys
 
 [pilot]
 eye_m = [0.0, -0.295, 0.680]
-windscreen_bow_z_m = 0.857
+windscreen_bow_z_m = 0.798
 reflector_objects = ["ReflectorPane"]
 frame_materials = ["*Frame*"]
 panel_materials = ["*Crackle*", "*Blind*"]
@@ -59,8 +59,8 @@ not_a_support = ["*seal*"]
 #         radiator wheels, starboard RSI-4M "Malyutka" radio, circuit breakers, canopy jettison & KPA-3B O2.
 #   PC    Normandie-Niemen Roger Penverne Yak-3 cockpit photograph (CC0, Wikimedia Commons) &
 #         Le Bourget / Belgrade / UMMC museum Yak-3 photographs (PD / CC BY 3.0 / CC BY 4.0) cross-checked
-#         against Spec 0119 dual-GA dimensions (windscreen foot y=+0.54 m, bow y=+0.165 m, crown z=+0.865 m,
-#         sills z=+0.43..+0.52 m, pilot eye y=-0.295 m, z=+0.680 m).
+#         against calibrated Belgrade/Le Bourget/D-FJAK exterior stations (windscreen foot y=+0.54 m, bow y=+0.165 m,
+#         crown z=+0.812 m, sills z=+0.43..+0.52 m, pilot eye y=-0.295 m, z=+0.680 m).
 [layout]
 item = [
   { name = "pilot's eye", eye = true, y_mid = [-0.295, 0.045], z_mid = [0.680, 0.030], source = "TD, PC" },
@@ -88,8 +88,8 @@ item = [
   { name = "blind-flying subpanel", objects = ["Blind-flying subpanel"], x_size = [0.260, 0.025], y_mid = [0.275, 0.025], z_max = [0.513, 0.020], z_min = [0.344, 0.020], source = "TD" },
   { name = "PBP-1A optical housing", objects = ["PBP-1A optical housing"], y_mid = [0.185, 0.035], z_mid = [0.608, 0.025], source = "TD, PC" },
   { name = "reflector glass", objects = ["ReflectorPane"], x_size = [0.084, 0.015], y_mid = [0.185, 0.030], z_mid = [0.680, 0.015], source = "TD, PC" },
-  { name = "internal 64 mm armour glass", objects = ["ArmourPane"], x_size = [0.270, 0.025], y_min = [0.276, 0.025], y_max = [0.470, 0.025], z_min = [0.578, 0.025], z_max = [0.735, 0.025], source = "TD, PC" },
-  { name = "windscreen bow", objects = ["Inner Windscreen"], y_mid = [0.165, 0.025], z_max = [0.848, 0.025], source = "TD, PC" },
+  { name = "internal 64 mm armour glass", objects = ["ArmourPane"], x_size = [0.256, 0.025], y_min = [0.265, 0.025], y_max = [0.450, 0.025], z_min = [0.560, 0.025], z_max = [0.710, 0.025], source = "TD, PC" },
+  { name = "windscreen bow", objects = ["Inner Windscreen"], y_mid = [0.165, 0.025], z_max = [0.793, 0.025], source = "TD, PC" },
   { name = "canopy hood sills", objects = ["Inner HoodSill*"], x_size = [0.702, 0.040], z_min = [0.427, 0.025], source = "TD, PC" },
   # Flight controls, floor, engine firewall, seat, 8.5 mm rear head armour & headrest
   { name = "Yak-3 stick grip", objects = ["Yak-3 stick grip body"], x_mid = [-0.006, 0.025], y_mid = [-0.087, 0.055], z_max = [0.302, 0.040], source = "TD" },

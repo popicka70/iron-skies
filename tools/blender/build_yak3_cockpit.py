@@ -1123,21 +1123,21 @@ def build_tub_and_truss(c: Yak3ShowcaseCockpit, ext: dict) -> None:
     fw_ring = rings[9]  # around y ~ -1.17
     c.plate("Aft radio bay bulkhead", [(p[0] * 0.95, p[2] - 0.008) for p in fw_ring], -1.160, .014, "frame", .002)
 
-    # Forward anti-glare cowl deck sealing top of instrument panel (y=-0.250) to windscreen foot (y=+0.032)
-    cowl_ys = [-0.250, -0.195, -0.140, -0.085, -0.025, 0.030]
+    # Forward anti-glare cowl deck sealing top of instrument panel (y=-0.250) to windscreen foot (y=+0.042)
+    cowl_ys = [-0.250, -0.195, -0.140, -0.085, -0.025, 0.042]
     cowl_rings = []
     n_cx = 19
     for cy in cowl_ys:
         sx, sz = canopy_sill_point(cy, canopy_bvh, fuse_bvh)
-        sx = max(0.10, sx - 0.014)
-        t = (cy - (-0.250)) / (0.030 - (-0.250))
-        zc = 0.542 * (1.0 - t) + 0.558 * t
+        sx = max(0.10, sx - 0.005)
+        t = (cy - (-0.250)) / (0.042 - (-0.250))
+        zc = 0.534 * (1.0 - t) + 0.536 * t
         row = []
         for j in range(n_cx):
             u = -1.0 + 2.0 * j / (n_cx - 1)
             x = u * sx
             z_prof = sz + (zc - sz) * (max(0.0, 1.0 - u * u) ** 0.72)
-            row.append(_clamp_inside_hull(x, cy, z_prof, hull_bvh, margin=0.012))
+            row.append(_clamp_inside_hull(x, cy, z_prof, hull_bvh, margin=0.008))
         cowl_rings.append(row)
     c.skin("Forward cowl glare deck", cowl_rings, "paint", thickness=0.005, smooth=True)
 
@@ -1351,25 +1351,26 @@ def build_canopy_and_armour(c: Yak3ShowcaseCockpit, ext: dict) -> dict:
     tail_bow = ring_at(y_tail, hood_bvh, count=25)
 
     # 1. Outer blown Plexiglas glazing (`HoodPane` sliding + rear, `QuarterPanes` forward windscreen)
+    # Share exact `wind_bow` ring at `y_bow` so zero hairline gap opens at extended head positions.
     hood_ys = [y_tail + i * (y_bow - y_tail) / 16.0 for i in range(17)]
-    hood_rings = [ring_at(yy, hood_bvh, count=45) for yy in hood_ys]
+    hood_rings = [ring_at(yy, hood_bvh, count=45) for yy in hood_ys[:-1]] + [ring_at(y_bow, canopy_bvh, count=45)]
     hood_obj = c.skin("HoodPane", hood_rings, "glass", smooth=True)
     c.live.append(hood_obj)
 
-    # Start 5 mm inside the glass: a ray on its exact rear edge misses and snaps 12 mm low.
+    # Start on the shared `y_bow` ring, then step onto `wind_bvh` from `y_bow + 0.005` forward.
     y_glass = y_bow + 0.005
     ws_ys = [y_glass + i * (y_foot - y_glass) / 9.0 for i in range(10)]
-    ws_rings = [ring_at(yy, wind_bvh, count=45) for yy in ws_ys]
+    ws_rings = [ring_at(y_bow, canopy_bvh, count=45)] + [ring_at(yy, wind_bvh, count=45) for yy in ws_ys]
     q_obj = c.skin("QuarterPanes", ws_rings, "glass", smooth=True)
     c.live.append(q_obj)
 
     # 2. Separate Internal 64 mm Flat Laminated Armoured Glass Slab (`ArmourPane` + `ArmourEdge` + bolted A-14 frame)
     # Mounted cleanly INSIDE the curved blown Plexiglas windscreen ahead of PBP-1A (~51.0 deg rake!)
-    c_bl = Vector((-0.135, -0.055, 0.578))
-    c_br = Vector((+0.135, -0.055, 0.578))
-    # Top edge under the narrow crown of the real section, on the same 51 deg plane.
-    c_tr = Vector((+0.095, -0.249, 0.735))
-    c_tl = Vector((-0.095, -0.249, 0.735))
+    c_bl = Vector((-0.128, -0.075, 0.560))
+    c_br = Vector((+0.128, -0.075, 0.560))
+    # Top edge under the sleek lowered crown of the real section, on the same 51.0 deg plane.
+    c_tr = Vector((+0.086, -0.260, 0.710))
+    c_tl = Vector((-0.086, -0.260, 0.710))
     inner_ws = [c_bl, c_br, c_tr, c_tl]
 
     pane_n = (c_br - c_bl).cross(c_tl - c_bl).normalized()
