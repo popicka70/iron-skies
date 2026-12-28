@@ -99,6 +99,10 @@ public sealed partial class NetworkClient
         SendAdminCommand(OidcAdminCommandPacket.CreateSwitchOperation(operationId.Trim(), reason));
     }
 
+    /// <summary>Requests the server to switch between Competitive (PvP) and Co-op (Players vs AI) mode.</summary>
+    public void SendAdminSetPlayMode(OnlinePlayMode mode, string? coopCoalition = "", string reason = "") =>
+        SendAdminCommand(OidcAdminCommandPacket.CreateSetPlayMode(mode, coopCoalition, reason));
+
     public override void _Process(double delta)
     {
         PollChallengeRefreshTask();
