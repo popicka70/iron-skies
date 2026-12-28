@@ -69,6 +69,24 @@ class WindscreenRoofTests(unittest.TestCase):
                         gap = np.min(np.hypot(half[:, 0] - (k * y + m), half[:, 1] - y))
                         self.assertLess(gap, 0.005)
 
+    def test_hood_sill_and_roof_width_match_3view(self):
+        """G-5/K-4 3-views (~404 px/m) put the hood sill at ~0.59 m and roof at ~0.33-0.36 m (not 0.72 m)."""
+        for aircraft in AIRCRAFT:
+            for model, node in (("lod0", "CanopyHoodGlass"), ("cockpit", "HoodPane")):
+                with self.subTest(f"{aircraft} {model}"):
+                    path = ROOT / f"game/assets/aircraft/{aircraft}/model/{aircraft}_{model}.glb"
+                    points = np.concatenate([p.tris.reshape(-1, 3) for p in primitives(*load_glb(path)) if p.node == node])
+                    front = points[np.abs(points[:, 2] + BOW_Y) < 0.015]
+                    self.assertGreater(len(front), 20)
+                    sill_pts = front[front[:, 1] <= front[:, 1].min() + 0.02]
+                    roof_pts = front[front[:, 1] >= front[:, 1].max() - 0.025]
+                    sill_w = float(2.0 * np.abs(sill_pts[:, 0]).max())
+                    roof_w = float(2.0 * np.abs(roof_pts[:, 0]).max())
+                    self.assertGreaterEqual(sill_w, 0.57, f"{aircraft} {model} sill too narrow: {sill_w:.4f} m")
+                    self.assertLessEqual(sill_w, 0.61, f"{aircraft} {model} sill too wide: {sill_w:.4f} m")
+                    self.assertGreaterEqual(roof_w, 0.33, f"{aircraft} {model} roof too narrow: {roof_w:.4f} m")
+                    self.assertLessEqual(roof_w, 0.37, f"{aircraft} {model} roof too wide: {roof_w:.4f} m")
+
 
 if __name__ == "__main__":
     unittest.main()

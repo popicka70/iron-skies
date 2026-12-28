@@ -1182,18 +1182,21 @@ def build_tub(c: Bf109K4ShowcaseCockpit, ext: dict) -> None:
                 c.rivet("Wall frame rivet", (px - side * .005, y, pz), (-side, 0, 0), .0022, "zinc")
 
         for z in (.380, .292, .178):
-            edge = [(side * tub_wall_x(y, z, inset=0.022), y, z) for y in ys[3:-3:2]]
+            edge = [(side * tub_wall_x(y, z, inset=0.026), y, z) for y in ys[3:-3:2]]
             c.tube("Wall longeron edge", edge, .0048, "frame", 3)
             for px, py, pz in edge[::3]:
                 c.rivet("Longeron rivet", (px - side * .0045, py, pz + .004), (-side, 0, 0), .0020, "zinc")
 
-        # Inner cockpit sill coaming capping tub wall strictly inside exterior fuselage skin
-        sill_in, sill_out = [], []
+        # Inner cockpit sill coaming capping tub wall inward beneath the narrowed 0.59 m fuselage shoulder
+        sill_in, sill_top, sill_out = [], [], []
         for y in ys[2:-2:2]:
             ox_wall = tub_wall_x(y, 0.425, inset=0.011)
-            sill_in.append((side * (ox_wall - 0.016), y, 0.426))
-            sill_out.append((side * ox_wall, y, 0.436))
-        c.skin("Cockpit sill coaming", [sill_in, sill_out] if side > 0 else [sill_out, sill_in],
+            sx_in = min(ox_wall - 0.016, 0.282)
+            sill_in.append((side * (sx_in - 0.006), y, 0.432))
+            sill_top.append((side * sx_in, y, 0.446))
+            sill_out.append((side * ox_wall, y, 0.434))
+        c.skin("Cockpit sill coaming",
+               [sill_in, sill_top, sill_out] if side > 0 else [sill_out, sill_top, sill_in],
                "frame", thickness=0.005, smooth=False)
 
         # Live rudder pedals on low floor heel-rail tracks (no diagonal bars piercing the pedals)
@@ -1368,18 +1371,20 @@ def build_canopy(c: Bf109K4ShowcaseCockpit, ext: dict) -> None:
 
     # Inner cheek liner covering FuselageCenter's sloping rear shoulder ahead of K-4 rear bow (y=-0.38..-0.48)
     cheek_stations = (
-        (-0.384, 0.312, 0.442),
-        (-0.418, 0.296, 0.484),
-        (-0.448, 0.282, 0.520),
-        (-0.478, 0.268, 0.556),
+        (-0.384, 0.272, 0.455),
+        (-0.418, 0.262, 0.484),
+        (-0.448, 0.252, 0.520),
+        (-0.478, 0.242, 0.556),
     )
     for side in (-1, 1):
         cheek_top, cheek_mid, cheek_bot = [], [], []
         for cy, cx, cz in cheek_stations:
+            hit_h, _, _, _ = hood_bvh.ray_cast(Vector((0.0, cy, cz)), Vector((1.0, 0.0, 0.0)), 0.5)
+            cx_clamped = min(cx, abs(hit_h.x) - 0.008) if hit_h is not None else cx
             ox_lo = fuselage_outer_x(cy, 0.415, fuse_bvh) - 0.018
-            cheek_top.append((side * (cx + 0.004), cy - 0.004, cz))
-            cheek_mid.append((side * (cx - 0.006), cy + 0.006, max(0.440, cz - 0.004)))
-            cheek_bot.append((side * ox_lo, cy + 0.006, 0.414))
+            cheek_top.append((side * (cx_clamped + 0.003), cy - 0.004, cz))
+            cheek_mid.append((side * (cx_clamped - 0.006), cy + 0.006, max(0.446, cz - 0.004)))
+            cheek_bot.append((side * min(ox_lo, cx_clamped + 0.014), cy + 0.006, 0.414))
         c.skin("Rear cheek liner",
                [cheek_top, cheek_mid, cheek_bot] if side > 0 else [cheek_bot, cheek_mid, cheek_top],
                "paint", thickness=0.004, smooth=True)
@@ -1391,13 +1396,12 @@ def build_canopy(c: Bf109K4ShowcaseCockpit, ext: dict) -> None:
         quarter_parts.append(add_quarter_light(c, side, corners, fore_bow, rail_i))
         add_side_fairing(c, side, corners[1 if side > 0 else 0], Vector(fore_bow[0 if side > 0 else -1]))
 
-        # Hood sill cap: L-shelf stepping cleanly OVER FuselageCenter's (x=0.326, z=0.436) lip down inside tub wall
+        # Hood sill cap: L-shelf stepping cleanly from narrowed 0.59 m sill rail down inside tub wall
         cap_out, cap_mid, cap_in = [], [], []
         for ring in hood_rings:
             sill = Vector(ring[0] if side > 0 else ring[-1])
-            cap_out.append((sill.x - side * 0.004, sill.y, sill.z + 0.003))
-            wall_mid = fuselage_outer_x(sill.y, 0.425, fuse_bvh) - 0.015
-            cap_mid.append((side * wall_mid, sill.y, 0.440))
+            cap_out.append((sill.x - side * 0.004, sill.y, sill.z + 0.002))
+            cap_mid.append((sill.x - side * 0.012, sill.y, 0.444))
             wall_in = fuselage_outer_x(sill.y, 0.415, fuse_bvh) - 0.020
             cap_in.append((side * wall_in, sill.y, 0.414))
         c.skin("Hood sill cap",
@@ -1443,13 +1447,15 @@ def build_canopy(c: Bf109K4ShowcaseCockpit, ext: dict) -> None:
 
     # Starboard canopy hinge bearings + port hinged side latch & red emergency jettison handle
     for y in (-.38, -.12, .14):
-        hx = fuselage_outer_x(y, 0.435, fuse_bvh) - 0.010
-        c.rod("Starboard hinge bearing", (hx - .010, y - .025, .445), (hx - .010, y + .025, .445),
+        sill_pt = hood_ring_on(hood_bvh, y, 49, 0.455)[0]
+        hx = abs(sill_pt[0]) - 0.012
+        hz = sill_pt[2] + 0.002
+        c.rod("Starboard hinge bearing", (hx, y - .025, hz), (hx, y + .025, hz),
               .010, "frame", 20)
-        c.rod("Hinge pin", (hx - .010, y - .032, .445), (hx - .010, y + .032, .445), .0042, "steel", 12)
+        c.rod("Hinge pin", (hx, y - .032, hz), (hx, y + .032, hz), .0042, "steel", 12)
 
     # Forward port windscreen sill red canopy emergency jettison handle (Kabinennotzuggriff, Part 9A item 19)
-    lx = -(fuselage_outer_x(0.46, 0.430, fuse_bvh) - 0.026)
+    lx = -min(0.280, fuselage_outer_x(0.46, 0.430, fuse_bvh) - 0.036)
     c.box("Hood latch bracket", (lx, .460, .432), (.020, .092, .020), "frame", .003)
     c.strip("Hood latch", (lx + .004, .426, .438), (lx + .018, .494, .466), .013, .015, "red")
     c.knob_sculpted("Hood latch ball", lx + .020, .498, .468, .0095, .0095, .0095, "red")

@@ -53,11 +53,11 @@ sim body origin is the real CoG (as on the Ju 88, tier B has no cockpit camera),
 so the main wheels (s = 5.0) are ahead of the origin and the tailwheel
 (s = 16.45) behind it.
 
-The engine axes are 3.05 m forward of the origin at ±2.82 m and 0.90 m below it:
+The engine axes are 4.14 m forward of the origin at ±2.82 m and 0.90 m below it (visual R-1830 hubs at `Y = +4.14 m, Z = -1.04 m` matching NASA `EG-0016-01`, with `aircraft.json` `positionM.Z = 0.90` kept so take-off goldens remain bit-identical):
 
 ```
-left  positionM [3.05, -2.82, 0.90]   right positionM [3.05, 2.82, 0.90]
-gear contacts   [2.0, -2.82, 2.90] and [2.0, 2.82, 2.90]; tail [-9.45, 0, 0.96]
+left  positionM [4.14, -2.82, 0.90]   right positionM [4.14, 2.82, 0.90]
+gear contacts   [2.0, -2.82, 3.344] and [2.0, 2.82, 3.344]; tail [-9.16, 0, 1.306]
 ```
 
 Per-engine full-throttle power curve (hp per engine, altitude m):
@@ -184,3 +184,17 @@ Verified by `FleetEnvelopeTests` (`240 Hz`, ISA calm air, clean config unless no
 | Roll rate (`1,000 m`, `300/450/600/700 km/h` IAS) | `14.0 / 17.6 / 15.6 / 13.3 °/s` (`700 km/h` = `13.3 °/s`) | Dynamic-pressure stiffening + class envelope |
 | Stall & spin (`3,000 m`) | Buffet margin `2.8°` (`13.2°` vs `16.0°` stall), `1G/3G` pre-stall `|p| = 0.7/0.0 °/s`, spin `max|r| = 17.1 °/s`, recovery loss `51.6 m` | Pre-stall buffet `1°–3°`, smooth break, loss `<= 300 m` |
 | Landing, trim & flat takeoff | `3 m/s` rebound `0.000 m`, rollout `Δhdg = 0.01°`, flap+gear `maxUpVz = 0.40 m/s`, takeoff `706 m` (`tick 6988`, hash `8AFEC8063B25564A`) | Rebound `< 0.50 m`, `Δhdg < 5.0°`, `maxUpVz <= 3.0 m/s` |
+
+## Exterior Fin-Tip & NASA Nacelle / Wing Alignment Pass (2026-12-28)
+
+Fixed ROADMAP fin-tip #8 and the Spec 0136 airframe fault ("C-47 nacelles too far aft", `docs/research/landing-gear/README.md`):
+
+- **Root cause (`art/aircraft/c47/blueprint.json`):** `top.crop` accidentally included an 11-px sliver of the side-view nose (`native_x = 1348..1359`) noseward of the true plan nose (`1251`) plus an unerased front-view wingtip fragment, shifting the extracted top planform ~1.0 m aft and compressing chords; side `clean.ops` also erased the front 0.7 m of the side nacelle cowl. Trimming `top.crop` to `[60, 60, 3870, 5760]`, erasing the plan blades/wingtip sliver cleanly, and tightening the side blade erase rect restored nose-aligned NASA `EG-0016-01` side and plan masks.
+- **Fin & rudder tip (#8):** Closed the 14.0 mm vertical daylight hinge slot (`+0.008 / -0.006`) to 6.0 mm (`+0.003 / -0.003`), unified `Fin` and `RudderSurface` onto one continuous C¹ Douglas crown arch (`z_hinge_top = 3.798 m`) with aft-sloping lower rudder TE, and added `[[tip]]` in `art/aircraft/c47/gear.toml` hard-gating `check_fin_tip.py --aircraft c47`: **3895.0 mm → 2.3 / 2.1 / 4.4 mm** across LOD0 / LOD1 / LOD2 (`<= 5.0 mm` PASS).
+- **Wing, nacelles, props & gear (Spec 0136):** Moved props (`PROP_S 3.95 → 2.86 m`, `Y = +4.14 m`), R-1830 cowls (`NACELLE_FRONT_S 4.08 → 3.00 m`, `NACELLE_Z -0.90 → -1.04 m`), wing planform (center LE `s = 5.83 → 4.87 m`, TE `9.83 → 9.15 m`, area `88.3 → 94.7 m²`, ripple `LE 2.7 / TE 1.2 / L/R 2.5 cm`), main gear (`Y -0.05 → +1.11 m`, stowed `Y +0.505 → +1.758 m`), and tailwheel (`Y -10.40 → -10.05 m`) forward to NASA `EG-0016-01` along the existing `10.3°` ground line.
+  - `blueprint_score.py`: **side IoU `0.933 → 0.957`**, **top IoU `0.960 → 0.964`** (outline mean **`37.0 → 10.2 cm`**, `-72%`), front IoU `0.264 → 0.345`.
+  - `audit_gear.py -- c47`: **PASS** (`poke=0`, `side=0`, `clash_wheel/leg/door=0`, `bay_out=65`, `bay_top_cm2=0`, `hollow_cm2=0`, `contact_mm=0.5`, `track_pct=1.1`, **`wheelbase = 11.16 m / wheelbase_pct = 0.0%`** — removed `[accept] wheelbase_pct = 7.5` from `gear_reference.toml`).
+  - `validate_aircraft.py`: `58,545` tris (`<= 66,000`), `29.110 × 19.406 × 7.078 m`, `0` missing nodes/warnings/failures.
+  - `build_hit_volumes.py --report --aircraft c47`: `worst 99%` (`WingInnerR 99%`, `WingOuterR 100%`, `TailplaneR 100%`, `Fin 100%`, `body 1.24`).
+  - `check_takeoffs.py --only c47`: **bit-identical** (`703 m, tick 7084, hash 6390FDC720788936 OK`).
+  - `check_airframe_skin` (`0` patches `> 80 cm²`), `check_normal_maps` (`airframe +1.00 u +0.67 v +0.63` + 7/7 cockpit maps `+0.99/+1.00`), `aircraft_texture_import --check` (`0` wrong), `check_crew_stations --require-all` (`0` warnings), `--crew-station-test` (`18/18` PASS), `measure_windscreen_geometry --check c47` (`ok`), `check_cockpit_geometry --aircraft c47` (untouched cockpit parity PASS).
