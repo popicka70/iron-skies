@@ -410,7 +410,7 @@
     "settings.keys.press_key": "Pritisnite tipku...",
     "settings.keys.press_key_for": "Pritisnite tipku za {0} (Esc odustaje)",
     "settings.keys.press_key_or_button": "Pritisnite tipku ili gumb...",
-    "settings.keys.press_key_or_button_for": "Pritisnite tipku ili gumb za {0} (Del/Backspace briše, Esc odustaje)",
+    "settings.keys.press_key_or_button_for": "Pritisnite tipku ili gumb za {0} (Esc odustaje)",
     "settings.keys.conflict": "{0} već koristi {1}",
     "settings.keys.saved": "Spremljeno",
     "settings.keys.clear_binding": "Ukloni dodjelu",
@@ -1211,6 +1211,16 @@
     "admin.ops.current_pos": "Trenutna: {0} ({1})",
     "admin.ops.next_button": "Sljedeća operacija",
     "admin.ops.switch_button": "Promijeni operaciju",
-    "admin.ops.none": "Nema aktivnog popisa."
+    "admin.ops.none": "Nema aktivnog popisa.",
+    "online.direct_custom": "Prilagođena adresa (upišite IP / poslužitelj ispod)",
+    "online.direct_custom_loading": "Prilagođena adresa (učitavanje popisa poslužitelja...)",
+    "online.direct_custom_offline": "Prilagođena adresa (popis poslužitelja nedostupan)",
+    "admin.section_admins": "ADMINISTRATORI POSLUŽITELJA (VLASNIK)",
+    "admin.add_admin": "Dodaj admina",
+    "admin.no_admins": "Nema dodatnih konfiguriranih administratora.",
+    "admin.source_config": "Konfig",
+    "admin.pending_signin": "Čeka prijavu",
+    "admin.config_managed_hint": "Upravlja se konfiguracijom poslužitelja (--oidc-admin)",
+    "settings.keys.reserved": "{0} je rezervirana za snimke zaslona i ne može se dodijeliti"
   }
 }

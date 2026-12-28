@@ -410,7 +410,7 @@
     "settings.keys.press_key": "Press a key...",
     "settings.keys.press_key_for": "Press a key for {0} (Esc cancels)",
     "settings.keys.press_key_or_button": "Press key or button...",
-    "settings.keys.press_key_or_button_for": "Press key or button for {0} (Del/Backspace clears, Esc cancels)",
+    "settings.keys.press_key_or_button_for": "Press key or button for {0} (Esc cancels)",
     "settings.keys.conflict": "{0} is already used by {1}",
     "settings.keys.saved": "Saved",
     "settings.keys.clear_binding": "Clear binding",
@@ -1211,6 +1211,16 @@
     "admin.ops.current_pos": "Current: {0} ({1})",
     "admin.ops.next_button": "Next Operation",
     "admin.ops.switch_button": "Switch Operation",
-    "admin.ops.none": "No playlist active."
+    "admin.ops.none": "No playlist active.",
+    "online.direct_custom": "Custom address (type IP / host below)",
+    "online.direct_custom_loading": "Custom address (loading managed servers...)",
+    "online.direct_custom_offline": "Custom address (server list unavailable)",
+    "admin.section_admins": "SERVER ADMINS (OWNER)",
+    "admin.add_admin": "Add Admin",
+    "admin.no_admins": "No additional admins configured.",
+    "admin.source_config": "Config",
+    "admin.pending_signin": "Pending sign-in",
+    "admin.config_managed_hint": "Managed by server config (--oidc-admin)",
+    "settings.keys.reserved": "{0} is reserved for screenshots and cannot be bound"
   }
 }

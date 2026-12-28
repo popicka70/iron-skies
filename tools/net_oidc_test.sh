@@ -42,6 +42,10 @@ allowlisted_log="$tmpdir/allowlisted.log"
 kick_target_log="$tmpdir/kick-target.log"
 owner_kick_log="$tmpdir/owner-kick.log"
 admin_log="$tmpdir/admin.log"
+static_admin_log="$tmpdir/static-admin.log"
+idp_admin_log="$tmpdir/idp-admin.log"
+offline_admin_log="$tmpdir/offline-admin.log"
+restart_static_revoked_log="$tmpdir/restart-static-revoked.log"
 restart_unlisted_log="$tmpdir/restart-unlisted.log"
 restart_allowlisted_log="$tmpdir/restart-allowlisted.log"
 restart_admin_log="$tmpdir/restart-admin.log"
@@ -240,6 +244,46 @@ mint_jwt(
         "given_name": "PlayerOne",
     },
 )
+mint_jwt(
+    "static_admin.jwt",
+    {
+        "iss": issuer,
+        "sub": "static-admin-sub",
+        "aud": client_id,
+        "iat": now - 10,
+        "exp": now + 3600,
+        "email": "staticadmin@example.test",
+        "email_verified": True,
+        "given_name": "StaticMod",
+    },
+)
+mint_jwt(
+    "idp_admin.jwt",
+    {
+        "iss": issuer,
+        "sub": "idp-admin-sub",
+        "aud": client_id,
+        "iat": now - 10,
+        "exp": now + 3600,
+        "email": "idpadmin@example.test",
+        "email_verified": True,
+        "given_name": "IdpMod",
+        "roles": ["pilot", "iron-skies-admin"],
+    },
+)
+mint_jwt(
+    "offline_admin.jwt",
+    {
+        "iss": issuer,
+        "sub": "offline-admin-sub",
+        "aud": client_id,
+        "iat": now - 10,
+        "exp": now + 3600,
+        "email": "offlineadmin@example.test",
+        "email_verified": True,
+        "given_name": "OfflineMod",
+    },
+)
 PY
 
 player1_jwt="$tmpdir/player1.jwt"
@@ -249,11 +293,17 @@ admin_jwt="$tmpdir/admin.jwt"
 banned_jwt="$tmpdir/banned.jwt"
 expired_jwt="$tmpdir/expired.jwt"
 wrong_aud_jwt="$tmpdir/wrong_aud.jwt"
+static_admin_jwt="$tmpdir/static_admin.jwt"
+idp_admin_jwt="$tmpdir/idp_admin.jwt"
+offline_admin_jwt="$tmpdir/offline_admin.jwt"
 
 player2_id="$issuer|player2-sub"
 admin_id="$issuer|admin-sub"
 banned_id="$issuer|banned-sub"
 owner_id="$issuer|owner-sub"
+static_admin_id="$issuer|static-admin-sub"
+idp_admin_id="$issuer|idp-admin-sub"
+offline_admin_id="$issuer|offline-admin-sub"
 
 wait_for_log() {
   local file="$1"
@@ -309,8 +359,12 @@ if [ "$missing_cid_rc" -eq 0 ] || grep -q "server listening" "$missing_cid_log";
   exit 1
 fi
 
-# Start OIDC server #1 with one-time owner bootstrap by verified email.
-start_oidc_server "$server1_log" --oidc-owner "owner@example.test"
+# Start OIDC server #1 with owner bootstrap, static admin email, and IdP claim mapping.
+start_oidc_server "$server1_log" \
+  --oidc-owner "owner@example.test" \
+  --oidc-admin "staticadmin@example.test" \
+  --oidc-admin-claim "roles" \
+  --oidc-admin-role "iron-skies-admin"
 
 # 1. ServerModeProbe / --join against --auth oidc server succeeds cleanly with 0 extra players.
 timeout 90 stdbuf -oL godot --headless --path game -- \
@@ -396,6 +450,7 @@ timeout 60 stdbuf -oL godot --headless --path game scenes/Multiplayer.tscn -- \
   --oidc-admin-cmd "AllowlistAdd|$player2_id|" \
   --oidc-admin-cmd "BanIdentity|$banned_id|test ban" \
   --oidc-admin-cmd "SetRole|$admin_id|admin" \
+  --oidc-admin-cmd "SetRole|offlineadmin@example.test|admin" \
   --net-test 8 --headless-client >"$owner_log" 2>&1 || true
 if ! grep -q "welcome=True" "$owner_log" \
   || ! grep -q "\[oidc\] peer=.* authenticated id=$owner_id role=owner callsign=OwnerLead" "$server1_log" \
@@ -490,20 +545,48 @@ if ! grep -q "welcome=True" "$admin_log" \
   fail=1
 fi
 
+# 3b-static-idp. Pre-configured --oidc-admin email and --oidc-admin-claim JWT claim both grant Admin & bypass whitelist.
+timeout 60 stdbuf -oL godot --headless --path game scenes/Multiplayer.tscn -- \
+  --connect 127.0.0.1 --port "$port" \
+  --oidc-token-file "$static_admin_jwt" --callsign StaticMod \
+  --net-test 5 --headless-client >"$static_admin_log" 2>&1 || true
+if ! grep -q "welcome=True" "$static_admin_log" \
+  || ! grep -q "\[oidc\] peer=.* authenticated id=$static_admin_id role=admin callsign=StaticMod" "$server1_log"; then
+  echo "static --oidc-admin email did not grant Admin:" >&2
+  cat "$static_admin_log" >&2
+  cat "$server1_log" >&2
+  fail=1
+fi
+
+timeout 60 stdbuf -oL godot --headless --path game scenes/Multiplayer.tscn -- \
+  --connect 127.0.0.1 --port "$port" \
+  --oidc-token-file "$idp_admin_jwt" --callsign IdpMod \
+  --net-test 5 --headless-client >"$idp_admin_log" 2>&1 || true
+if ! grep -q "welcome=True" "$idp_admin_log" \
+  || ! grep -q "\[oidc\] peer=.* authenticated id=$idp_admin_id role=admin callsign=IdpMod" "$server1_log"; then
+  echo "OIDC JWT --oidc-admin-claim did not grant Admin:" >&2
+  cat "$idp_admin_log" >&2
+  cat "$server1_log" >&2
+  fail=1
+fi
+
 # Verify atomic JSON access file persisted expected state.
-if ! python3 - "$access_json" "$owner_id" "$admin_id" "$player2_id" "$banned_id" <<'PY'
+if ! python3 - "$access_json" "$owner_id" "$admin_id" "$player2_id" "$banned_id" "$static_admin_id" "$idp_admin_id" <<'PY'
 import json
 import os
 import stat
 import sys
 
-path, owner_id, admin_id, player2_id, banned_id = sys.argv[1:6]
+path, owner_id, admin_id, player2_id, banned_id, static_admin_id, idp_admin_id = sys.argv[1:8]
 data = json.loads(open(path, encoding="utf-8").read())
 mode = stat.S_IMODE(os.stat(path).st_mode)
 assert mode == 0o600, f"expected 0600 permissions, got {oct(mode)}"
 assert data.get("whitelistEnabled") is True, f"whitelistEnabled not persisted: {data}"
 assert data.get("roles", {}).get(owner_id) == "owner", f"owner role missing: {data}"
 assert data.get("roles", {}).get(admin_id) == "admin", f"admin role missing: {data}"
+assert "offlineadmin@example.test" in data.get("adminEmails", []), f"pending admin email missing: {data}"
+assert static_admin_id not in data.get("roles", {}), f"static admin must not persist to roles: {data}"
+assert idp_admin_id not in data.get("roles", {}), f"idp claim admin must not persist to roles: {data}"
 assert player2_id in data.get("allowlist", []), f"allowlist entry missing: {data}"
 assert all(b.get("target") != banned_id for b in data.get("bans", [])), f"unbanned id still in bans: {data}"
 PY
@@ -559,6 +642,31 @@ if ! grep -q "welcome=True" "$restart_owner_log" \
   echo "persisted owner role did not survive restart:" >&2
   cat "$restart_owner_log" >&2
   cat "$server2_log" >&2
+  fail=1
+fi
+
+# Pending offline admin email resolves to persisted Admin across restart!
+timeout 60 stdbuf -oL godot --headless --path game scenes/Multiplayer.tscn -- \
+  --connect 127.0.0.1 --port "$port" \
+  --oidc-token-file "$offline_admin_jwt" --callsign OfflineMod \
+  --net-test 5 --headless-client >"$offline_admin_log" 2>&1 || true
+if ! grep -q "welcome=True" "$offline_admin_log" \
+  || ! grep -q "\[oidc\] peer=.* authenticated id=$offline_admin_id role=admin" "$server2_log"; then
+  echo "pending offline admin email did not resolve after restart:" >&2
+  cat "$offline_admin_log" >&2
+  cat "$server2_log" >&2
+  fail=1
+fi
+
+# Removing --oidc-admin on restart revokes static admin (rejected by whitelist).
+timeout 60 stdbuf -oL godot --headless --path game scenes/Multiplayer.tscn -- \
+  --connect 127.0.0.1 --port "$port" \
+  --oidc-token-file "$static_admin_jwt" --callsign RevokedStatic \
+  --net-test 5 --headless-client >"$restart_static_revoked_log" 2>&1 || true
+if grep -q "welcome=True" "$restart_static_revoked_log" \
+  || ! grep -q "Not whitelisted on 127.0.0.1:$port" "$restart_static_revoked_log"; then
+  echo "removed --oidc-admin was not revoked after restart:" >&2
+  cat "$restart_static_revoked_log" >&2
   fail=1
 fi
 

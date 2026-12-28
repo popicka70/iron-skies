@@ -29,7 +29,8 @@ public sealed partial class Launcher : Control
         string Theatre,
         string WeatherPreset,
         string Version,
-        ServerSource Source);
+        ServerSource Source,
+        bool IsManaged = false);
     private ServerModeProbe? _joinProbe;
 
     private void OnServerSelected(long index)
@@ -38,8 +39,18 @@ public sealed partial class Launcher : Control
         string[] parts = metadata.Split('\n');
         if (parts.Length == 2)
         {
-            _address.Text = parts[0];
-            _port.Text = parts[1];
+            _syncingDirectConnect = true;
+            try
+            {
+                _address.Text = parts[0];
+                _port.Text = parts[1];
+            }
+            finally
+            {
+                _syncingDirectConnect = false;
+            }
+
+            SyncManagedServerSelectionFromInputs();
         }
     }
 
@@ -79,11 +90,19 @@ public sealed partial class Launcher : Control
     {
         CloseBrowserSocket();
         CancelRegistryFetch();
+        CancelManagedServerFetch();
         _found.Clear();
         _servers?.Clear();
         _registryFetchError = false;
         _registryInvalidUrl = false;
         _lanScanActive = false;
+
+        // Re-seed already-fetched managed servers immediately while refreshing in the background.
+        if (!_silentScan && _managedServers.Count > 0)
+        {
+            AddManagedServersToFound();
+            RebuildServerList();
+        }
 
         _browserSocket = new PacketPeerUdp();
         if (BindBrowserSocket(_browserSocket))
@@ -115,7 +134,9 @@ public sealed partial class Launcher : Control
             }
         }
 
-        if (!_lanScanActive && _registryFetchTask is null)
+        StartManagedServerFetch();
+
+        if (!_lanScanActive && _registryFetchTask is null && _managedServersFetchTask is null)
         {
             if (!_silentScan && _scanStatus is not null)
             {
@@ -135,6 +156,33 @@ public sealed partial class Launcher : Control
         {
             _scanStatus.Text = LocalizationService.Tr("menu.scan_scanning");
         }
+    }
+
+    private void StartManagedServerFetch()
+    {
+        CancelManagedServerFetch();
+        Uri? managedUri = ManagedServerHttpClient.ResolveManagedServersUri(requireExplicitEnv: _silentScan);
+        if (managedUri is null)
+        {
+            _managedServersLoading = false;
+            RebuildManagedServerDropdown();
+            return;
+        }
+
+        _managedServersLoading = true;
+        _managedServersFailed = false;
+        RebuildManagedServerDropdown();
+        _managedServersCts = new CancellationTokenSource();
+        _managedServersFetchTask = ManagedServerHttpClient.FetchAsync(managedUri, _managedServersCts.Token);
+    }
+
+    private void CancelManagedServerFetch()
+    {
+        _managedServersCts?.Cancel();
+        _managedServersCts?.Dispose();
+        _managedServersCts = null;
+        _managedServersFetchTask = null;
+        _managedServersLoading = false;
     }
 
     public override void _Process(double delta)
@@ -168,12 +216,24 @@ public sealed partial class Launcher : Control
             }
         }
 
+        if (_managedServersFetchTask is { IsCompleted: true } completedManaged)
+        {
+            _managedServersFetchTask = null;
+            _managedServersLoading = false;
+            ManagedServerFetchResult managedResult = completedManaged.GetAwaiter().GetResult();
+            HandleManagedServerFetchResult(managedResult);
+            if (!_lanScanActive && _registryFetchTask is null)
+            {
+                FinishScan();
+            }
+        }
+
         if (_registryFetchTask is { IsCompleted: true } completedFetch)
         {
             _registryFetchTask = null;
             RegistryFetchResult fetchResult = completedFetch.GetAwaiter().GetResult();
             HandleRegistryFetchResult(fetchResult);
-            if (!_lanScanActive)
+            if (!_lanScanActive && _managedServersFetchTask is null)
             {
                 FinishScan();
             }
@@ -201,7 +261,7 @@ public sealed partial class Launcher : Control
         {
             _lanScanActive = false;
             CloseBrowserSocket();
-            if (_registryFetchTask is null || _silentScan == false)
+            if ((_registryFetchTask is null && _managedServersFetchTask is null) || _silentScan == false)
             {
                 FinishScan();
             }
@@ -246,6 +306,67 @@ public sealed partial class Launcher : Control
         UpdateScanStatusLabel();
     }
 
+    private void HandleManagedServerFetchResult(ManagedServerFetchResult result)
+    {
+        if (!result.Ok)
+        {
+            _managedServersFailed = true;
+            if (!_silentScan)
+            {
+                RebuildManagedServerDropdown();
+                UpdateScanStatusLabel();
+            }
+
+            return;
+        }
+
+        _managedServersFailed = false;
+        _managedServers.Clear();
+        for (int i = 0; i < result.Servers.Count; i++)
+        {
+            _managedServers.Add(result.Servers[i]);
+        }
+
+        AddManagedServersToFound();
+        if (_silentScan)
+        {
+            return;
+        }
+
+        RebuildManagedServerDropdown();
+        RebuildServerList();
+        UpdateScanStatusLabel();
+    }
+
+    private void AddManagedServersToFound()
+    {
+        for (int i = 0; i < _managedServers.Count; i++)
+        {
+            ManagedServerEntry s = _managedServers[i];
+            string key = $"INET|{s.Address}|{s.Port}";
+            if (_found.TryGetValue(key, out FoundServer? existing) && !existing.IsManaged)
+            {
+                // Preserve live player/theatre metadata from a dynamic registry while tagging as managed.
+                _found[key] = existing with { IsManaged = true };
+                continue;
+            }
+
+            _found[key] = new FoundServer(
+                s.Name,
+                s.Address,
+                s.Port,
+                Players: 0,
+                MaxPlayers: 0,
+                HasPassword: false,
+                Whitelist: false,
+                Theatre: "",
+                WeatherPreset: "",
+                Version: ServerRegistryModel.CurrentServerVersion,
+                ServerSource.Internet,
+                IsManaged: true);
+        }
+    }
+
     private void HandleRegistryFetchResult(RegistryFetchResult result)
     {
         if (!result.Ok)
@@ -262,6 +383,7 @@ public sealed partial class Launcher : Control
         {
             ServerRegistryEntry s = result.Servers[i];
             string key = $"INET|{s.Host}|{s.Port}";
+            bool isManaged = _found.TryGetValue(key, out FoundServer? prev) && prev.IsManaged;
             _found[key] = new FoundServer(
                 s.Name,
                 s.Host,
@@ -273,7 +395,8 @@ public sealed partial class Launcher : Control
                 s.Theatre,
                 s.WeatherPreset,
                 s.Version,
-                ServerSource.Internet);
+                ServerSource.Internet,
+                IsManaged: isManaged);
         }
 
         if (_silentScan)
@@ -307,6 +430,8 @@ public sealed partial class Launcher : Control
         {
             int cmp = b.Players.CompareTo(a.Players);
             if (cmp != 0) return cmp;
+            cmp = b.IsManaged.CompareTo(a.IsManaged);
+            if (cmp != 0) return cmp;
             cmp = string.Compare(a.Name, b.Name, StringComparison.OrdinalIgnoreCase);
             if (cmp != 0) return cmp;
             cmp = a.Source.CompareTo(b.Source);
@@ -331,16 +456,18 @@ public sealed partial class Launcher : Control
         {
             FoundServer server = visible[i];
             int index = _servers.ItemCount;
-            string line = ServerRegistryModel.FormatBrowserEntry(
-                server.Source,
-                server.Name,
-                server.Address,
-                server.Port,
-                server.Players,
-                server.MaxPlayers,
-                server.HasPassword,
-                server.Whitelist,
-                server.Source == ServerSource.Internet ? server.Theatre : null);
+            string line = server.IsManaged && server.MaxPlayers <= 0
+                ? new ManagedServerEntry(server.Name, server.Address, server.Port).BrowserLine
+                : ServerRegistryModel.FormatBrowserEntry(
+                    server.Source,
+                    server.Name,
+                    server.Address,
+                    server.Port,
+                    server.Players,
+                    server.MaxPlayers,
+                    server.HasPassword,
+                    server.Whitelist,
+                    server.Source == ServerSource.Internet ? server.Theatre : null);
             _servers.AddItem(line);
             _servers.SetItemMetadata(index, $"{server.Address}\n{server.Port}");
         }
@@ -360,7 +487,7 @@ public sealed partial class Launcher : Control
             return;
         }
 
-        if (_lanScanActive || _registryFetchTask is not null)
+        if (_lanScanActive || _registryFetchTask is not null || _managedServersFetchTask is not null)
         {
             _scanStatus.Text = visibleCount == 0
                 ? LocalizationService.Tr("menu.scan_scanning")
@@ -419,7 +546,7 @@ public sealed partial class Launcher : Control
         CloseBrowserSocket();
         if (_silentScan)
         {
-            if (_registryFetchTask is not null)
+            if (_registryFetchTask is not null || _managedServersFetchTask is not null)
             {
                 return;
             }
@@ -428,7 +555,9 @@ public sealed partial class Launcher : Control
             for (int i = 0; i < sorted.Count; i++)
             {
                 FoundServer server = sorted[i];
-                string srcTag = server.Source == ServerSource.Lan ? "[LAN]" : "[INET]";
+                string srcTag = server.Source == ServerSource.Lan
+                    ? "[LAN]"
+                    : (server.IsManaged && server.MaxPlayers <= 0 ? "[OFFICIAL]" : "[INET]");
                 string pwTag = server.HasPassword ? "[PW] " : "";
                 string wlTag = server.Whitelist ? "[WL] " : "";
                 GD.Print($"[scan] {srcTag} {pwTag}{wlTag}{server.Name} | " +
@@ -469,8 +598,25 @@ public sealed partial class Launcher : Control
 
         CloseBrowserSocket();
         CancelRegistryFetch();
-        string address = string.IsNullOrWhiteSpace(_address.Text) ? "127.0.0.1" : _address.Text.Trim();
+        CancelManagedServerFetch();
+        string rawAddress = string.IsNullOrWhiteSpace(_address.Text) ? "127.0.0.1" : _address.Text.Trim();
         int port = ParsePort();
+        string address = rawAddress;
+        if (ManagedServerListModel.TrySplitHostAndPort(rawAddress, port, out string splitHost, out int splitPort))
+        {
+            address = splitHost;
+            port = splitPort;
+            _syncingDirectConnect = true;
+            try
+            {
+                _address.Text = address;
+                _port.Text = port.ToString(CultureInfo.InvariantCulture);
+            }
+            finally
+            {
+                _syncingDirectConnect = false;
+            }
+        }
         string password = _password?.Text ?? "";
         if (ReadOption("--join") is null)
         {

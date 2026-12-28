@@ -410,7 +410,7 @@
     "settings.keys.press_key": "Nyomj le egy billentyűt...",
     "settings.keys.press_key_for": "Nyomj le egy billentyűt ehhez: {0} (Esc: mégse)",
     "settings.keys.press_key_or_button": "Nyomj billentyűt vagy gombot...",
-    "settings.keys.press_key_or_button_for": "Nyomj billentyűt vagy gombot ehhez: {0} (Del/Backspace: törlés, Esc: mégse)",
+    "settings.keys.press_key_or_button_for": "Nyomj billentyűt vagy gombot ehhez: {0} (Esc: mégse)",
     "settings.keys.conflict": "A(z) {0} már hozzá van rendelve ehhez: {1}",
     "settings.keys.saved": "Mentve",
     "settings.keys.clear_binding": "Kiosztás törlése",
@@ -1211,6 +1211,16 @@
     "admin.ops.current_pos": "Aktuális: {0} ({1})",
     "admin.ops.next_button": "Következő hadművelet",
     "admin.ops.switch_button": "Hadművelet váltása",
-    "admin.ops.none": "Nincs aktív lista."
+    "admin.ops.none": "Nincs aktív lista.",
+    "online.direct_custom": "Egyéni cím (adja meg az IP-t / kiszolgálót alább)",
+    "online.direct_custom_loading": "Egyéni cím (szerverlista betöltése...)",
+    "online.direct_custom_offline": "Egyéni cím (szerverlista nem elérhető)",
+    "admin.section_admins": "SZERVERADMINOK (TULAJDONOS)",
+    "admin.add_admin": "Admin hozzáadása",
+    "admin.no_admins": "Nincs további admin beállítva.",
+    "admin.source_config": "Konfig",
+    "admin.pending_signin": "Bejelentkezésre vár",
+    "admin.config_managed_hint": "Szerverkonfigurációból kezelve (--oidc-admin)",
+    "settings.keys.reserved": "A(z) {0} képernyőképekhez van fenntartva, nem rendelhető hozzá"
   }
 }

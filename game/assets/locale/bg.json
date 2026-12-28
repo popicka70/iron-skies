@@ -410,7 +410,7 @@
     "settings.keys.press_key": "Натиснете клавиш...",
     "settings.keys.press_key_for": "Натиснете клавиш за {0} (Esc отказва)",
     "settings.keys.press_key_or_button": "Натиснете клавиш или бутон...",
-    "settings.keys.press_key_or_button_for": "Натиснете клавиш или бутон за {0} (Del/Backspace изчиства, Esc отказва)",
+    "settings.keys.press_key_or_button_for": "Натиснете клавиш или бутон за {0} (Esc отказва)",
     "settings.keys.conflict": "{0} вече се използва от {1}",
     "settings.keys.saved": "Запазено",
     "settings.keys.clear_binding": "Изчисти връзката",
@@ -1211,6 +1211,16 @@
     "admin.ops.current_pos": "Текуща: {0} ({1})",
     "admin.ops.next_button": "Следваща операция",
     "admin.ops.switch_button": "Смени операция",
-    "admin.ops.none": "Няма активен списък."
+    "admin.ops.none": "Няма активен списък.",
+    "online.direct_custom": "Потребителски адрес (въведете IP / хост отдолу)",
+    "online.direct_custom_loading": "Потребителски адрес (зареждане на сървъри...)",
+    "online.direct_custom_offline": "Потребителски адрес (списъкът е недостъпен)",
+    "admin.section_admins": "АДМИНИСТРАТОРИ НА СЪРВЪРА (СОБСТВЕНИК)",
+    "admin.add_admin": "Добави админ",
+    "admin.no_admins": "Няма конфигурирани допълнителни администратори.",
+    "admin.source_config": "Конфиг",
+    "admin.pending_signin": "Очаква вход",
+    "admin.config_managed_hint": "Управлява се от сървърната конфигурация (--oidc-admin)",
+    "settings.keys.reserved": "{0} е запазен за снимки на екрана и не може да бъде зададен"
   }
 }
