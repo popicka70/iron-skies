@@ -534,8 +534,8 @@ def build(atlas: str, output: Path, exterior: Path):
     # AP 1565J instrument layout calibrated to FOF straight-on panel (2.048 px/mm, RAF 311 x 216 mm 6-pack)
     bakelite_brown_gauges = {"Boost", "OilTemp", "Coolant"}
     gauges = (
-        ("Airspeed", -.101, .408, .042), ("Horizon", 0.0, .408, .043), ("Climb", .101, .408, .042),
-        ("Altitude", -.101, .321, .041), ("Direction", 0.0, .321, .037), ("Turn", .101, .321, .041),
+        ("Airspeed", -.101, .408, .038), ("Horizon", 0.0, .408, .039), ("Climb", .101, .408, .038),
+        ("Altitude", -.101, .321, .038), ("Direction", 0.0, .321, .036), ("Turn", .101, .321, .038),
         ("Rpm", .220, .447, .040), ("Boost", .272, .377, .027),
         ("Coolant", .293, .309, .025), ("OilTemp", .232, .309, .025),
         ("Fuel", .188, .258, .024), ("Brakes", -.230, .267, .025),

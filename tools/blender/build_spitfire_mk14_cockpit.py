@@ -1179,7 +1179,7 @@ class SpitfireMk14ShowcaseCockpit:
 
     def face(self, name: str, xyz, r: float, tile: str | None = None):
         verts = self.circle(r)
-        obj = self.card(name, verts, [tuple(range(len(verts)))], "dial" if tile else "panel")
+        obj = self.card(name, verts, [tuple(range(len(verts)))], "dial" if tile else "enamel")
         obj.location = xyz
 
         def face_uv(vi):
@@ -2025,7 +2025,7 @@ def build_panel_and_sight(c: SpitfireMk14ShowcaseCockpit, ext: dict, hull: dict)
     sill_x = hull["sill_x"]
 
     # 1. Main Instrument Bulkhead tilted 5.4 deg (k=0.095) upward toward pilot eye so
-    # gauges read cleanly and panel_face_angle_deg (~22.8 deg) passes comfortably <= 25 deg!
+    # gauges read cleanly and panel_face_angle_deg (~19.4 deg) passes comfortably <= 25 deg!
     def panel_y(z: float, base: float = .835, ref_z: float = .340) -> float:
         return base + (z - ref_z) * .095
 
@@ -2050,9 +2050,10 @@ def build_panel_and_sight(c: SpitfireMk14ShowcaseCockpit, ext: dict, hull: dict)
         (-sx_up, .405), (-sx_mid, .285),
     ]
     tilted_plate("Instrument bulkhead", arch, .835, .030, "enamel")
-    c.mesh("Instrument panel face",
-           [(x, panel_y(z, .8340), z) for x, z in arch],
-           [tuple(range(len(arch)))], "panel", smooth=False)
+    # Preserve explicit pilot-facing (-Y) winding via create_card so recalc_face_normals cannot flip the lone planar face.
+    create_card(c.group, "Instrument panel face",
+                [(x, panel_y(z, .8340), z) for x, z in arch],
+                [tuple(range(len(arch)))], c.mat["panel"])
 
     # Riveted RAF Interior Grey-Green upper brow arch & bolted steel gunsight crossbar
     bx_outer = min(sx_sh - .002, sill_x(.828) - .012)
@@ -2143,9 +2144,9 @@ def build_panel_and_sight(c: SpitfireMk14ShowcaseCockpit, ext: dict, hull: dict)
     ]
     tilted_plate("Blind flying shadow lip", [(x * .97, z) for x, z in bf_outline], .826, .012, "rubber", .314)
     tilted_plate("Blind flying panel", bf_outline, .812, .022, "enamel", .314)
-    c.mesh("Blind flying face",
-           [(x, panel_y(z, .8110, .314), z) for x, z in bf_outline],
-           [tuple(range(len(bf_outline)))], "blind", smooth=False)
+    create_card(c.group, "Blind flying face",
+                [(x, panel_y(z, .8110, .314), z) for x, z in bf_outline],
+                [tuple(range(len(bf_outline)))], c.mat["blind"])
     for x, z in ((-.136, .220), (.136, .220), (-.142, .392), (.142, .392), (0.0, .410)):
         iy = panel_y(z, .808, .314)
         c.disk("Isolation mount", (x, iy, z), .0085, .009, "rubber", 16)
@@ -2154,8 +2155,8 @@ def build_panel_and_sight(c: SpitfireMk14ShowcaseCockpit, ext: dict, hull: dict)
     # 3. Full RAF AP 1565TW Griffon 65 Instrument Fit calibrated to FOF (2.048 px/mm) & Mk XVIII photo
     bakelite_brown_gauges = {"Boost", "Coolant", "OilTemp"}
     gauges = (
-        ("Airspeed", -.101, .354, .042), ("Horizon", 0.0, .354, .043), ("Climb", .101, .354, .042),
-        ("Altitude", -.101, .267, .041), ("Direction", 0.0, .267, .037), ("Turn", .101, .267, .041),
+        ("Airspeed", -.101, .354, .038), ("Horizon", 0.0, .354, .039), ("Climb", .101, .354, .038),
+        ("Altitude", -.101, .267, .038), ("Direction", 0.0, .267, .036), ("Turn", .101, .267, .038),
         ("Rpm", .220, .393, .038), ("Boost", .272, .323, .027),
         ("Coolant", .293, .255, .025), ("OilTemp", .232, .255, .025),
         ("Voltmeter", .122, .484, .020),
