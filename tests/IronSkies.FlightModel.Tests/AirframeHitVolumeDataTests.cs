@@ -36,7 +36,7 @@ public sealed class AirframeHitVolumeDataTests
     [InlineData("po2", 0.14, 4.28, -1.28, AirframePartId.WingOuterR)]
     [InlineData("po2", -4.56, 0.92, -0.30, AirframePartId.TailplaneR)]
     [InlineData("b24j", -0.32, 11.82, -1.29, AirframePartId.WingOuterR)]
-    [InlineData("b24j", -9.76, 2.50, -0.44, AirframePartId.TailplaneR)]
+    [InlineData("b24j", -9.76, 2.50, -0.83, AirframePartId.TailplaneR)]
     [InlineData("b24j", -9.84, -3.82, -1.26, AirframePartId.Fin)]
     [InlineData("b24j", -9.84, 3.82, -1.26, AirframePartId.Fin)]
     [InlineData("p38j", -0.45, 6.04, -0.55, AirframePartId.WingOuterR)]

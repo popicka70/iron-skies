@@ -1,0 +1,158 @@
+# Side outline of the Martin B-26B-55-MA Marauder in the frame of the model (y forward, z up, metres).
+# Checked by tools/check_side_profile.py.
+#
+# Sources (measured only; never sampled from *_lod0.glb):
+#   A   USAAF AN 01-35E-2 p. 7 general arrangement (revised 25 Aug 1945, Public Domain,
+#       docs/art/reference/b26b/b26b-AN01-35E-2-3view.png, 1745 x 2432 px):
+#       printed length 697.892" (17.7265 m, x=172..1501 = 1329 px = 74.972 px/m), span 852" (21.641 m,
+#       front 1660 px = 76.706 px/m), engine centres 131.5" (3.340 m), fuselage half-width 46"/47" (1.17/1.19 m),
+#       tailplane chord 124.467" (3.162 m), 8 deg tailplane dihedral, fin tip chord 64.041" (1.627 m), 13'-6" props.
+#   F   War Department FM 30-30 / Navy BUAER 3 (April 1943, Public Domain,
+#       docs/art/reference/b26b/b26b-FM30-30-1943-B26-card.jpg): 71 ft span, 58'-3" length plan & side cross-check.
+#
+# Frame: origin at sim CoG (s = 6.70 m aft of glazed nose tip, y = 6.70 - s),
+# AN 01-35E-2 thrust/fuselage datum (y_px = 2262.0) at z = 0.000 m (ground contact z = -2.300 m).
+
+tolerance_m = 0.04
+
+# Upper outline: glazed nose cone, flush canopy roof ahead of props, cigar dorsal spine,
+# Martin 250CE dorsal turret, tall rounded fin/rudder, and rear tail cone (skips props & aerials). [y, z]
+top = [
+  [ +6.00, +0.347], [ +5.40, +0.480], [ +4.60, +0.574], [ +3.55, +0.960],
+  [ +3.15, +1.000], [ +2.20, +1.040], [ +1.50, +1.067], [ +0.50, +1.080],
+  [ -1.00, +1.067], [ -2.50, +1.040], [ -4.00, +0.987], [ -5.25, +1.267],
+  [ -6.80, +0.894], [ -7.60, +2.561], [ -8.10, +3.428], [ -8.50, +3.668],
+  [ -8.90, +3.681], [ -9.30, +3.495], [ -9.70, +2.961], [-10.50, +0.720],
+]
+
+# Lower outline: full glazed chin, deep circular belly, and upswept aft keel (skips open nose wheel bay y=2.96..5.05, wheels & DF loop). [y, z]
+bottom = [
+  [ +6.40, -0.614], [ +5.80, -0.840], [ +5.20, -0.987], [ +2.50, -1.254],
+  [ +0.40, -1.294], [ -2.20, -1.227], [ -3.50, -1.160], [ -5.00, -1.067],
+  [ -6.50, -0.920], [ -8.00, -0.720], [ -9.50, -0.494], [-10.60, -0.320],
+]
+
+# Steep edges: flush windscreen ahead of props, fin LE, rudder TE, nose tip, and Bell M-6 tail cap (A).
+[[edge]]
+name = "windscreen front face"
+node = ["ExteriorGlass", "ExteriorCockpitFrame"]
+edge = "front"
+z = 0.90
+y = 3.979
+
+[[edge]]
+name = "fin leading edge, lower"
+node = ["ExteriorStatic"]
+edge = "front"
+z = 1.50
+y = -7.318
+aft_of = -6.50
+
+[[edge]]
+name = "fin leading edge, mid"
+node = ["ExteriorStatic"]
+edge = "front"
+z = 2.40
+y = -7.559
+aft_of = -6.50
+
+[[edge]]
+name = "fin leading edge, upper"
+node = ["ExteriorStatic"]
+edge = "front"
+z = 3.00
+y = -7.692
+aft_of = -6.50
+
+[[edge]]
+name = "rudder trailing edge, lower"
+node = ["Rudder"]
+edge = "rear"
+z = 1.50
+y = -10.186
+
+[[edge]]
+name = "rudder trailing edge, mid"
+node = ["Rudder"]
+edge = "rear"
+z = 2.40
+y = -9.893
+
+[[edge]]
+name = "rudder trailing edge, upper"
+node = ["Rudder"]
+edge = "rear"
+z = 3.00
+y = -9.679
+
+[[edge]]
+name = "nose glazing tip"
+node = ["ExtBombardierNose_optical_glass", "ExteriorStatic"]
+edge = "front"
+z = -0.10
+y = 6.713
+
+[[edge]]
+name = "tail turret rear cap"
+node = ["ExtTailCap_optical_glass", "ExtTailCap_frame_ext", "ExteriorStatic"]
+edge = "rear"
+z = 0.10
+y = -11.027
+
+# Single-part levels: rudder top crown and 8-deg dihedral tailplane elevator middle (A).
+[[level]]
+name = "rudder crown"
+node = ["Rudder"]
+window = [-9.80, -8.30]
+side = "high"
+z = 3.681
+
+[[level]]
+name = "tailplane elevator dihedral middle"
+node = ["ElevatorL", "ElevatorR"]
+window = [-9.90, -8.50]
+side = "middle"
+z = 1.007
+
+# Half-widths from AN 01-35E-2 & FM 30-30 plan views (852" span at tip, tailplane, fuselage). [A, F]
+[[width]]
+name = "wingspan half-width"
+node = ["ExteriorStatic"]
+y = -1.25
+x = 10.820
+
+[[width]]
+name = "tailplane half-span"
+node = ["ExteriorStatic"]
+y = -9.00
+x = 4.040
+
+[[width]]
+name = "fuselage half-width, forward"
+node = ["ExteriorStatic"]
+y = 3.20
+x = 1.070
+
+[[width]]
+name = "fuselage half-width, rear"
+node = ["ExteriorStatic"]
+y = -6.30
+x = 0.960
+
+# Standing parts: 50" main wheels, 33" nose wheel, 13'-6" 4-blade Curtiss propellers (A).
+[[part]]
+name = "main wheels"
+node = ["GearWheelL_tyre", "GearWheelR_tyre"]
+at_y = { middle = -1.06 }
+at_z = { low = -2.30, high = -1.03 }
+
+[[part]]
+name = "nose wheel"
+node = ["GearWheelTail_tyre"]
+at_y = { middle = 5.10 }
+at_z = { low = -2.30, high = -1.46 }
+
+[[part]]
+name = "propellers"
+node = ["PropellerBladesL", "PropellerBladesR"]
+at_y = { middle = 2.92 }
