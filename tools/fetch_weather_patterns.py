@@ -23,6 +23,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import os
 import sys
 import time
 import urllib.error
@@ -31,8 +32,14 @@ import urllib.request
 from pathlib import Path
 from typing import Any
 
+TOOLS_DIR = Path(__file__).resolve().parent
+if str(TOOLS_DIR) not in sys.path:
+    sys.path.insert(0, str(TOOLS_DIR))
+
+from reference_paths import reference_dir  # noqa: E402
+
 ROOT = Path(__file__).resolve().parents[1]
-REF_DIR = ROOT / "reference-photos" / "weather"
+REF_DIR = reference_dir(ROOT) / "weather"
 REF_MANIFEST = REF_DIR / "manifest.json"
 ERA5_OUT = ROOT / "data" / "weather" / "era5_synoptic_patterns.json"
 COAST_OUT = ROOT / "data" / "weather" / "europe_coastlines_ne110m.json"
@@ -171,11 +178,13 @@ def _http_get_bytes(url: str, timeout: int = 60, max_attempts: int = 5) -> bytes
 
 
 def fetch_satellite() -> None:
-    REF_DIR.mkdir(parents=True, exist_ok=True)
+    ref_dir = reference_dir(ROOT) / "weather" if os.environ.get("IRON_SKIES_REFERENCE_DIR", "").strip() else REF_DIR
+    ref_manifest = ref_dir / "manifest.json"
+    ref_dir.mkdir(parents=True, exist_ok=True)
     manifest_items: list[dict[str, Any]] = []
 
     for case in SATELLITE_CASES:
-        out_path = REF_DIR / case["file"]
+        out_path = ref_dir / case["file"]
         chosen_layer = ""
         blob = b""
         for layer in GIBS_FALLBACK_LAYERS:
@@ -236,8 +245,9 @@ def fetch_satellite() -> None:
         "licence": "Public Domain (US Government / NASA)",
         "cases": manifest_items,
     }
-    REF_MANIFEST.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
-    print(f"[satellite] wrote {REF_MANIFEST.relative_to(ROOT)}")
+    ref_manifest.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+    shown = ref_manifest.relative_to(ROOT) if ref_manifest.is_relative_to(ROOT) else ref_manifest
+    print(f"[satellite] wrote {shown}")
 
 
 def _extract_noon_index(times: list[str], target_date: str) -> int:

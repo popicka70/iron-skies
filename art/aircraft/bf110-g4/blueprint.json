@@ -12,7 +12,7 @@
     "Radar"
   ],
   "clean": {
-    "input": "docs/art/reference/bf110-g4/bf110c-1943.png",
+    "input": "reference-photos/aircraft/bf110-g4/blueprints/bf110c-1943.png",
     "ops": [
       {
         "rect": [

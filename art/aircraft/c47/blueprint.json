@@ -9,7 +9,7 @@
   "close_px": 8,
   "blob_min_px": 64,
   "clean": {
-    "input": "docs/art/reference/c47/c47-nasa-EG-0016-01.png",
+    "input": "reference-photos/aircraft/c47/blueprints/c47-nasa-EG-0016-01.png",
     "ops": [
       {
         "rect": [

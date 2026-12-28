@@ -2,14 +2,14 @@
   "source": "build/blueprint-src/ar234-b2/ar234-b2-clean.png",
   "source_url": "https://commons.wikimedia.org/wiki/File:Arado_Ar_234_B_3-view.svg",
   "author": "Joy Cohn (Wikimedia Commons, 2008)",
-  "license": "CC BY-SA 4.0 (recorded licence exception; see docs/art/reference/ar234-b2/ar234-b2-3view.svg.LICENSE)",
+  "license": "CC BY-SA 4.0 (recorded licence exception; see docs/art/aircraft-references.md and game/assets/aircraft/ar234-b2/LICENSE)",
   "note": "Six-view B-series sheet (SVG rasterised at 300 dpi). Side is a level in-flight elevation (nose right, gear up). The plan is drawn nose-up and is rotated -90; the front view is reported only. Masks are flood fills of the drawing's own lines; no typed silhouette_polygon. The two clean rects erase non-airframe ink that is not part of the shipped bare airframe: the drawn external bomb and rack under the nacelle (stores are runtime S5 objects) and the drawn extended nose wheel in the front view (the score renders gear up, lesson 49). Size stated in the report.",
   "threshold": 128,
   "upsample": 1,
   "close_px": 0,
   "blob_min_px": 0,
   "clean": {
-    "input": "docs/art/reference/ar234-b2/ar234-b2-3view.png",
+    "input": "reference-photos/aircraft/ar234-b2/blueprints/ar234-b2-3view.png",
     "output": "build/blueprint-src/ar234-b2/ar234-b2-clean.png",
     "ops": [
       {

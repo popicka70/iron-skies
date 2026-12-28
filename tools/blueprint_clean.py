@@ -15,7 +15,7 @@ The same tool replaces the old `blueprint_clean.py` (Bf 109) and
 Config, in `art/aircraft/<id>/blueprint.json`:
 
     "clean": {
-      "input": "reference-photos/<id>/blueprints/<original>",
+      "input": "reference-photos/aircraft/<id>/blueprints/<original>",
       "output": "build/blueprint-src/<id>/<clean>.png",  # default: config["source"]
       "canvas": [width, height],                  # optional, white background
       "ops": [
@@ -27,7 +27,7 @@ Config, in `art/aircraft/<id>/blueprint.json`:
       ]
     },
     "clean_sources": [                            # optional, one per extra view source
-      {"input": "docs/art/reference/<id>/<card>.jpg",
+      {"input": "reference-photos/aircraft/<id>/blueprints/<card>.jpg",
        "output": "build/blueprint-src/<id>/<card>-cleaned.png",
        "ops": [{"rect": [x0, y0, x1, y1], "why": "erase a neighbouring view"}]}
     ]
@@ -49,8 +49,15 @@ from __future__ import annotations
 import argparse
 import json
 from pathlib import Path
+import sys
 
 from PIL import Image, ImageDraw
+
+TOOLS_DIR = Path(__file__).resolve().parent
+if str(TOOLS_DIR) not in sys.path:
+    sys.path.insert(0, str(TOOLS_DIR))
+
+from reference_paths import resolve_reference_path  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -65,7 +72,8 @@ def ensure_canvas(image: Image.Image, width: int, height: int) -> Image.Image:
 
 def apply_clean(clean: dict) -> None:
     """Apply one clean block and write its output."""
-    image = Image.open(ROOT / clean["input"]).convert("L")
+    input_path = resolve_reference_path(clean["input"], ROOT)
+    image = Image.open(input_path).convert("L")
     if "canvas" in clean:
         image = ensure_canvas(image, int(clean["canvas"][0]), int(clean["canvas"][1]))
     draw = ImageDraw.Draw(image)
@@ -92,6 +100,9 @@ def apply_clean(clean: dict) -> None:
         else:
             raise SystemExit(f"unknown clean op: {sorted(op)}")
 
+    out_rel = Path(clean["output"]).as_posix()
+    if out_rel == "reference-photos" or out_rel.startswith("reference-photos/"):
+        raise SystemExit(f"refusing to write cleaned output into reference-photos/: {clean['output']}")
     target = ROOT / clean["output"]
     target.parent.mkdir(parents=True, exist_ok=True)
     image.save(target)

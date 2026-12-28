@@ -18,6 +18,7 @@ from __future__ import annotations
 import argparse
 import base64
 import json
+import os
 import random
 import re
 import subprocess
@@ -30,10 +31,16 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
+TOOLS_DIR = Path(__file__).resolve().parent
+if str(TOOLS_DIR) not in sys.path:
+    sys.path.insert(0, str(TOOLS_DIR))
+
+from reference_paths import reference_dir  # noqa: E402
+
 ROOT = Path(__file__).resolve().parents[1]
 VIEWS = ROOT / "data/photoreal/views.json"
 REFERENCES = ROOT / "data/photoreal/references.json"
-PHOTOS = ROOT / "reference-photos/photoreal"
+PHOTOS = reference_dir(ROOT) / "photoreal"
 USER_AGENT = "IronSkies-reference-fetch/1.0 (open-source flight sim; contact via repo)"
 
 MAX_REPEAT_LUMA_DIFF = 0.1
@@ -57,8 +64,14 @@ def load_references() -> list[dict]:
     return json.loads(REFERENCES.read_text(encoding="utf-8"))["references"] if REFERENCES.exists() else []
 
 
+def photos_dir() -> Path:
+    if os.environ.get("IRON_SKIES_REFERENCE_DIR", "").strip():
+        return reference_dir(ROOT) / "photoreal"
+    return PHOTOS
+
+
 def photo_path(ref: dict) -> Path:
-    return PHOTOS / ref["view"] / f"{ref['id']}.jpg"
+    return photos_dir() / ref["view"] / f"{ref['id']}.jpg"
 
 
 # --- capture -------------------------------------------------------------------------------------

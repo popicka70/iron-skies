@@ -1,5 +1,5 @@
 {
-  "source": "docs/art/reference/lancaster-b1/lancaster-b1-FM30-30-1943-card.jpg",
+  "source": "reference-photos/aircraft/lancaster-b1/blueprints/lancaster-b1-FM30-30-1943-card.jpg",
   "source_url": "https://www.maritime.org/doc/id/fm30-30-air/sheet233.htm",
   "author": "US War Department FM 30-30 / Navy Department BUAER 3, April 1943, sheet 233 (LANCASTER, R.A.F.)",
   "license": "Public domain",
@@ -9,8 +9,9 @@
   "close_px": 14,
   "blob_min_px": 0,
   "clean": {
-    "input": "docs/art/reference/lancaster-b1/lancaster-b1-FM30-30-1943-card.jpg",
-    "ops": []
+    "input": "reference-photos/aircraft/lancaster-b1/blueprints/lancaster-b1-FM30-30-1943-card.jpg",
+    "ops": [],
+    "output": "build/blueprint-src/lancaster-b1/lancaster-b1-cleaned.png"
   },
   "views": {
     "side": {
@@ -22,7 +23,7 @@
       ],
       "flip_x": true,
       "length_m": 21.18,
-      "span_m": 4.40,
+      "span_m": 4.4,
       "close_px": 14,
       "mask_blob_min_px": 800,
       "note": "FM 30-30 side elevation, nose left, flipped to the canonical nose-right frame. Drawn gear-up and level; span_m = 4.40 m matches the card's unstretched front elevation (4.405 m) and true gear-up airframe height (~4.30-4.40 m, vs 6.25 m three-point gear-down height)."
