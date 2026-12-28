@@ -498,7 +498,7 @@ def build_body(exterior, mats):
     inset_bulkhead("TailTurretBulkhead", 19.44, z(-0.92), z(0.42), 0.055, exterior, mats["cockpit_dark"])
 
     # Watertight flight-deck hull seals (`ExteriorSkin`) closing nose/aft/sill gaps cleanly outside intrusion_box
-    nose_seal = inset_bulkhead("NoseSealBulkhead", 3.44, z(-1.60), 0.915, 0.002, exterior, mats["airframe"])
+    nose_seal = inset_bulkhead("NoseSealBulkhead", 3.50, z(-1.60), 0.925, 0.002, exterior, mats["airframe"])
     if nose_seal is not None:
         set_part_tag(nose_seal, 0)
     aft_seal = inset_bulkhead("AftCabinSealBulkhead", 5.20, z(-1.68), 1.300, 0.002, exterior, mats["airframe"])

@@ -593,7 +593,7 @@ def build_fuselage_and_cockpit(exterior, mats):
     bm.from_mesh(fuse.data)
     drop_faces = [
         f for f in bm.faces
-        if 2.065 <= f.calc_center_median().y <= 3.455 and f.calc_center_median().z >= 0.960
+        if 2.065 <= f.calc_center_median().y <= 3.455 and f.calc_center_median().z >= 0.990
     ]
     if drop_faces:
         bmesh.ops.delete(bm, geom=drop_faces, context="FACES")
