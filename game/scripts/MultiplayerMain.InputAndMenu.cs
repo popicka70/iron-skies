@@ -54,12 +54,14 @@ public sealed partial class MultiplayerMain : Node3D
         if (_client.LatestAdminState is { } latest)
         {
             _inGameMenu?.UpdateAdminState(latest);
+            _readyRoomPanel?.SetServerAdminVisible(latest.CallerRole >= OidcRole.Admin);
         }
     }
 
     private void OnClientAdminStateReceived(OidcAdminStatePacket state)
     {
         _inGameMenu?.UpdateAdminState(state);
+        _readyRoomPanel?.SetServerAdminVisible(state.CallerRole >= OidcRole.Admin);
     }
 
     private void OnInGameAdminCommandRequested(OidcAdminCommandPacket command)

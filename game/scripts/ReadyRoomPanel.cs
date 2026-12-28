@@ -43,6 +43,7 @@ public sealed partial class ReadyRoomPanel : CanvasLayer
     public event Action<OnlineSortieRequestPacket>? SortieRequested;
     public event Action<string>? LogbookRefreshRequested;
     public event Action<string>? SquadronTagChangeRequested;
+    public event Action? ServerAdminRequested;
     public event Action? LeaveServerRequested;
     public event Action? SettingsChanged;
 
@@ -76,7 +77,9 @@ public sealed partial class ReadyRoomPanel : CanvasLayer
     private readonly Control[] _tabPages = new Control[5];
     private int _activeTab;
     private Button _flyButton = null!;
+    private Button _serverAdminButton = null!;
     private Button _leaveButton = null!;
+    private bool _serverAdminVisible;
 
     private OnlineBriefingPacket? _briefing;
     private OnlineFrontlinePacket? _frontline;
@@ -168,6 +171,15 @@ public sealed partial class ReadyRoomPanel : CanvasLayer
     }
 
     public void Close() => Visible = false;
+
+    public void SetServerAdminVisible(bool visible)
+    {
+        _serverAdminVisible = visible;
+        if (_built && _serverAdminButton is not null)
+        {
+            _serverAdminButton.Visible = visible;
+        }
+    }
 
     public void TickClock(double delta)
     {
@@ -507,12 +519,28 @@ public sealed partial class ReadyRoomPanel : CanvasLayer
         footer.AddThemeConstantOverride("separation", 8);
         col.AddChild(footer);
 
-        _flyButton = new Button { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(0.0f, 38.0f) };
+        _flyButton = new Button { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(120.0f, 38.0f) };
         RegisterScale(_flyButton, 16);
         _flyButton.Pressed += OnFlyPressed;
         footer.AddChild(_flyButton);
 
-        _leaveButton = new Button { CustomMinimumSize = new Vector2(138.0f, 38.0f) };
+        _serverAdminButton = new Button
+        {
+            Visible = _serverAdminVisible,
+            CustomMinimumSize = new Vector2(118.0f, 38.0f),
+            ClipText = true,
+            TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
+        };
+        RegisterScale(_serverAdminButton, 13);
+        _serverAdminButton.Pressed += () => ServerAdminRequested?.Invoke();
+        footer.AddChild(_serverAdminButton);
+
+        _leaveButton = new Button
+        {
+            CustomMinimumSize = new Vector2(118.0f, 38.0f),
+            ClipText = true,
+            TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
+        };
         RegisterScale(_leaveButton, 13);
         _leaveButton.Pressed += () => LeaveServerRequested?.Invoke();
         footer.AddChild(_leaveButton);
@@ -706,7 +734,10 @@ public sealed partial class ReadyRoomPanel : CanvasLayer
         _tabButtons[3].Text = LocalizationService.Tr("online.ready.tab.roster");
         _tabButtons[4].Text = LocalizationService.Tr("online.ready.tab.logbook");
         _flyButton.Text = LocalizationService.Tr("online.ready.fly_button");
+        _serverAdminButton.Text = LocalizationService.Tr("admin.menu_button");
+        _serverAdminButton.TooltipText = _serverAdminButton.Text;
         _leaveButton.Text = LocalizationService.Tr("pause.leave_server");
+        _leaveButton.TooltipText = _leaveButton.Text;
         ApplyTabsLocalization();
         ApplyLogbookTabLocalization();
     }
@@ -726,6 +757,12 @@ public sealed partial class ReadyRoomPanel : CanvasLayer
         _flyButton.AddThemeStyleboxOverride("hover", MakeBox(new Color(0.20f, 0.46f, 0.26f, 1.0f), FlyGreenBorder, 2, 14.0f, 6.0f));
         _flyButton.AddThemeStyleboxOverride("pressed", flyNorm);
         _flyButton.AddThemeColorOverride("font_color", Colors.White);
+
+        StyleBoxFlat adminNorm = MakeBox(SubCardBg, BrassBorder, 1, 10.0f, 6.0f);
+        _serverAdminButton.AddThemeStyleboxOverride("normal", adminNorm);
+        _serverAdminButton.AddThemeStyleboxOverride("hover", MakeBox(new Color(0.16f, 0.18f, 0.22f, 0.98f), BrassAccent, 2, 10.0f, 6.0f));
+        _serverAdminButton.AddThemeStyleboxOverride("pressed", adminNorm);
+        _serverAdminButton.AddThemeColorOverride("font_color", BrassAccent);
 
         StyleBoxFlat leaveNorm = MakeBox(DangerBg, DangerBorder, 1, 10.0f, 6.0f);
         _leaveButton.AddThemeStyleboxOverride("normal", leaveNorm);

@@ -731,6 +731,7 @@ public sealed partial class Launcher : Control
         CancelOidcUiFlow(showCancelledMessage: false);
         CloseBrowserSocket();
         CancelRegistryFetch();
+        CancelManagedServerFetch();
     }
 
     private async void CaptureScreenshot(string path)

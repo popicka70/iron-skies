@@ -54,6 +54,7 @@ public sealed partial class MultiplayerMain : Node3D
         _readyRoomPanel.SortieRequested += OnReadyRoomSortieRequested;
         _readyRoomPanel.LogbookRefreshRequested += OnReadyRoomLogbookRefreshRequested;
         _readyRoomPanel.SquadronTagChangeRequested += OnReadyRoomSquadronTagChangeRequested;
+        _readyRoomPanel.ServerAdminRequested += OnReadyRoomServerAdminRequested;
         _readyRoomPanel.LeaveServerRequested += LeaveServer;
         _readyRoomPanel.SettingsChanged += OnInGameSettingsChanged;
 
@@ -487,6 +488,12 @@ public sealed partial class MultiplayerMain : Node3D
     private void OnReadyRoomSquadronTagChangeRequested(string tag) =>
         _client?.SendSetSquadronTag(tag);
 
+    private void OnReadyRoomServerAdminRequested()
+    {
+        EnsureClientAdminEventsWired();
+        _inGameMenu?.OpenAdminDirectly();
+    }
+
     private void OnInGameAdminNextOperationRequested() =>
         _client?.SendAdminNextOperation();
 
@@ -732,7 +739,49 @@ public sealed partial class MultiplayerMain : Node3D
         _readyRoomPanel.SetWeatherPreset(preset);
         _readyRoomPanel.SelectTabByName(ReadOption("--ready-room-tab"));
 
+        if (HasFlag("--ready-room-admin") || HasFlag("--ready-room-admin-open"))
+        {
+            var sampleAdminState = new OidcAdminStatePacket(
+                CallerRole: OidcRole.Owner,
+                WhitelistEnabled: false,
+                StatusMessage: string.Empty,
+                Peers: new[]
+                {
+                    new OidcAdminPeerEntry(101, "Sqn Ldr. Caldwell", "https://accounts.google.com|owner-101", OidcRole.Owner),
+                    new OidcAdminPeerEntry(102, "F/Lt. Davies", "https://accounts.google.com|admin-102", OidcRole.Admin),
+                    new OidcAdminPeerEntry(201, "Oblt. Hartmann", "https://accounts.google.com|pilot-201", OidcRole.Player),
+                },
+                Allowlist: new[] { "https://accounts.google.com|pilot-201" },
+                Bans: Array.Empty<OidcAdminBanEntry>(),
+                Admins: new[]
+                {
+                    "https://accounts.google.com|admin-102",
+                    "squadron-officer@example.test",
+                    "config:ops-lead@example.test",
+                });
+            _inGameMenu?.UpdateAdminPlaylist(
+                new[]
+                {
+                    "battle-of-britain-1940",
+                    "el-alamein-1942",
+                    "kursk-belgorod-1943",
+                    "normandy-breakout-1944",
+                    "ardennes-winter-1944",
+                    "defense-of-the-reich-1945",
+                },
+                activeOperationIndex: 3,
+                activeOperationId: op.Id,
+                activeOperationTitle: op.Title);
+            _inGameMenu?.UpdateAdminState(sampleAdminState);
+            _readyRoomPanel.SetServerAdminVisible(true);
+        }
+
         _readyRoomPanel.Open();
+        if (HasFlag("--ready-room-admin-open"))
+        {
+            _inGameMenu?.OpenAdminDirectly();
+        }
+
         Input.MouseMode = Input.MouseModeEnum.Visible;
     }
 }
