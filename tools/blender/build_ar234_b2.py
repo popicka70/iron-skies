@@ -135,18 +135,16 @@ FUSELAGE_BOTTOM_ORIG = BP.bottom_curve(
              (12.0, -0.805), (12.5, -0.485), (12.63, -0.420)], z), radius=2)
 
 # Corrected smooth lower belly curve (using z_old so anchors align with the
-# cleaned drawing frame; s <= 9.0 bit-identical for cockpit & landing gear;
-# aft of s = 9.5 follows the true straight upward rear-fuselage taper to the
-# rudder hinge sternpost at s = 11.976 without the drawn wire tail-bumper sag).
+# cleaned drawing frame; s <= 3.7 bit-identical for glazed nose, hero cockpit &
+# nose wheel bay; s = 3.7..6.7 follows the straight horizontal Ar 234 B-2 belly
+# from D.(Luft) T. 2234 B-2 Abb. 1 & Abb. 78 without the old bomb-erasure scoop;
+# aft of s = 6.7 tapers cleanly in a straight line to the sternpost at s = 11.976).
 FUSELAGE_BOTTOM_SMOOTH = BP.bottom_curve(
-    windows((3.9, 7.4), (9.5, 12.63)),
+    windows((3.9, 12.63)),
     anchors([(0, -.985), (.25, -1.200), (.5, -1.395), (1.0, -1.455),
-             (2.0, -1.455), (3.0, -1.440), (3.7, -1.420), (4.0, -1.380),
-             (4.5, -1.200), (5.0, -1.140), (5.5, -1.140), (6.0, -1.120),
-             (6.5, -1.140), (7.0, -1.210), (7.4, -1.250),
-             (8.0, -1.205), (8.5, -1.135), (9.0, -1.065), (9.5, -0.985),
-             (10.0, -0.900), (10.5, -0.818), (11.0, -0.736), (11.5, -0.654),
-             (11.976, -0.570)], z_old), radius=2)
+             (2.0, -1.455), (3.0, -1.440), (3.7, -1.420),
+             (5.2, -1.402), (6.7, -1.368), (8.2, -1.200),
+             (10.0, -0.946), (11.976, -0.618)], z_old), radius=2)
 
 FUSELAGE_END_S = 11.976
 FUSELAGE_SEGMENTS = 44
@@ -195,8 +193,9 @@ def wing_edges(x: float) -> tuple[float, float]:
     return y(s_le), y(s_te)
 
 
-WING_ROOT_Z = z_old(-0.180)
-WING_TIP_Z = z_old(-0.165)
+# Shoulder-mounted wing flush with flat fuselage dorsal spine (D.(Luft) T. 2234 B-2 Abb. 1 & 78)
+WING_ROOT_Z = z_old(-0.260)
+WING_TIP_Z = z_old(-0.220)
 WING_DIHEDRAL = math.atan2(WING_TIP_Z - WING_ROOT_Z, SPAN / 2)
 WING_ROOT_THICKNESS = 0.140
 WING_TIP_THICKNESS = 0.100
@@ -209,14 +208,14 @@ TAIL_TIP_Z = z_old(0.16)
 TAIL_DIHEDRAL = math.atan2(TAIL_TIP_Z - TAIL_ROOT_Z, TAIL_HALF_SPAN)
 TAIL_THICKNESS = 0.10
 
-# Continuous C1 vertical fin + full-height rudder outline (Spec 0138):
-# matches Joy Cohn 3-view to <= 2 cm from z = -0.068 (lower rudder heel flush with
-# rear fuselage belly) to z = +2.430 (rounded fin crown), with hinge line aligned
-# to ProfileAr234.RudderLeftOrSingle H(0, 0.9998, -0.0204).
+# Continuous C1 vertical fin + full-height rudder outline (Spec 0138 & Spec 0140):
+# matches D.(Luft) T. 2234 B-2 Abb. 1 & Abb. 78 to <= 2 cm from z = -0.116 (lower
+# rudder heel flush with rear fuselage belly) to z = +2.426 (rounded fin crown),
+# with hinge line aligned to ProfileAr234.RudderLeftOrSingle H(0, 0.9998, -0.0204).
 FIN_BASE_Z = 0.440
-FIN_TOP_Z = 2.430
-RUDDER_BOT_Z = -0.068
-RUDDER_TOP_Z = 2.358
+FIN_TOP_Z = 2.426
+RUDDER_BOT_Z = -0.116
+RUDDER_TOP_Z = 2.367
 RUDDER_HINGE_Z_REF = 1.000
 RUDDER_HINGE_S_REF = 11.968
 RUDDER_HINGE_DS_DZ = -0.0204
@@ -230,20 +229,20 @@ def fin_rudder_s(level: float) -> tuple[float, float]:
     """Return (s_LE, s_TE) of the continuous Ar 234 B-2 vertical fin + full-height rudder."""
     z_cr = 2.080
     if level >= FIN_TOP_Z:
-        return 11.690, 11.690
+        return 11.727, 11.727
     if level > z_cr:
         u = min(1.0, (level - z_cr) / (FIN_TOP_Z - z_cr))
-        # Exact C1 tangent match at z = 2.080 (LE slope +0.618, TE slope -0.2444)
-        hw = 0.5005 * (1.0 - 0.3015 * u) * math.sqrt(max(0.0, 1.0 - u * u))
-        mid = 11.7045 + 0.0654 * u - 0.080 * (u * u)
+        # Exact C1 tangent match at z = 2.080 (LE slope +0.506, TE slope -0.2444)
+        hw = 0.463 * (1.0 - 0.2804 * u) * math.sqrt(max(0.0, 1.0 - u * u))
+        mid = 11.742 + 0.0453 * u - 0.060 * (u * u)
         return mid - hw, mid + hw
     if level >= 0.750:
-        s_le = 10.382 + 0.618 * (level - 0.750)
+        s_le = 10.606 + 0.506 * (level - 0.750)
     elif level >= 0.440:
         t = (0.750 - level) / 0.310
-        s_le = 10.382 - 0.191 * t - 0.250 * (t * t)
+        s_le = 10.606 - 0.157 * t - 0.229 * (t * t)
     else:
-        s_le = 9.941
+        s_le = 10.220
     if level >= 0.300:
         s_te = 12.205 + 0.2444 * (z_cr - level)
     else:
@@ -1186,7 +1185,7 @@ def carve_wheel_wells(fuse: bpy.types.Object, exterior, mats) -> None:
         for f in bm.faces:
             ctr = f.calc_center_median()
             in_nose = abs(f.normal.z) > 0.55 and ctr.z < -0.74 and _in_nose_well(ctr.x, ctr.y, pad=0.08)
-            in_main = f.normal.z < -0.55 and ctr.z < -0.48 and _in_main_well(ctr.x, ctr.y, pad=0.08)
+            in_main = f.normal.z < -0.55 and ctr.z < -0.74 and _in_main_well(ctr.x, ctr.y, pad=0.08)
             if in_nose or in_main:
                 for e in f.edges:
                     sub_edges.add(e)
@@ -1207,7 +1206,7 @@ def carve_wheel_wells(fuse: bpy.types.Object, exterior, mats) -> None:
         )
         or (
             f.normal.z < -0.55
-            and all(v.co.z < -0.48 and _in_main_well(v.co.x, v.co.y, pad=-0.005) for v in f.verts)
+            and all(v.co.z < -0.74 and _in_main_well(v.co.x, v.co.y, pad=-0.005) for v in f.verts)
         )
     ]
     if del_faces:
