@@ -349,26 +349,18 @@ def move_origin(name: str, to: Vector) -> None:
     bpy.context.view_layer.update()
 
 
-# --- fin and rudder crown (spec 0140) --------------------------------------------------------------
-# Hinge axis in Blender frame (+Y nose, +Z up) matching FleetExteriorKinematicsModel.Wave3.cs
-# ProfileYak1 rudderLeftOrSingle = H(0.0, 0.9866, -0.1629) -> dy/dz = +0.16511 through pivot (0, -4.710, 0.620).
+# Fin/rudder crown (spec 0140): hinge axis matches FleetExteriorKinematicsModel.Wave3.cs (dy/dz=+0.16511 through -4.710, 0.620).
 RUDDER_PIVOT_Y, RUDDER_PIVOT_Z, RUDDER_HINGE_SLOPE = -4.710, 0.620, 0.1629 / 0.9866
-
-
-def rudder_hinge_y(z: float) -> float:
-    return RUDDER_PIVOT_Y + RUDDER_HINGE_SLOPE * (z - RUDDER_PIVOT_Z)
 
 
 def tail_shape(p: Vector) -> Vector:
     """Stretch fin + rudder crown along the exact straight rudder hinge line (W1/W2 wartime broadsides)."""
-    dz = 0.074 * smooth(0.82, 1.40, p.z)
-    z1 = p.z + dz
-    yh0, yh1 = rudder_hinge_y(p.z), rudder_hinge_y(z1)
+    z1 = p.z + 0.074 * smooth(0.82, 1.40, p.z)
+    yh0 = RUDDER_PIVOT_Y + RUDDER_HINGE_SLOPE * (p.z - RUDDER_PIVOT_Z)
+    yh1 = RUDDER_PIVOT_Y + RUDDER_HINGE_SLOPE * (z1 - RUDDER_PIVOT_Z)
     d = p.y - yh0
-    if d >= 0.0:
-        scale = 1.0 + 0.02 * smooth(1.15, 1.42, p.z)
-    else:
-        scale = 1.0 + 0.075 * smooth(0.24, 0.60, p.z) + 0.075 * smooth(0.60, 1.20, p.z)
+    scale = (1.0 + 0.02 * smooth(1.15, 1.42, p.z)) if d >= 0.0 else (
+        1.0 + 0.075 * smooth(0.24, 0.60, p.z) + 0.075 * smooth(0.60, 1.20, p.z))
     return Vector((p.x, yh1 + d * scale, z1))
 
 
@@ -1191,23 +1183,9 @@ def wheel_wells() -> None:
 def main() -> None:
     args = parse_args()
     open_base("yak1")
-    remove_invented()
-    mirror_wing()
-    flap_coves()
-    reshape()
-    chin_mouth()
-    radiator()
-    wing_root_intakes()
-    canopy()
-    exhausts()
-    guns()
-    pitot()
-    aerial_mast()
-    lamps()
-    propeller_tips()
-    gear_legs()
-    folding_gear()
-    wheel_wells()
+    for step in (remove_invented, mirror_wing, flap_coves, reshape, chin_mouth, radiator, wing_root_intakes,
+                 canopy, exhausts, guns, pitot, aerial_mast, lamps, propeller_tips, gear_legs, folding_gear, wheel_wells):
+        step()
     for n in FUSELAGE:
         restore_shading(n, 32.0)
     restore_shading("ExteriorStatic", 35.0)
