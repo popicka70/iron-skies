@@ -766,24 +766,24 @@ class Ju87ShowcaseCockpit:
 def build_cabin(c: Ju87ShowcaseCockpit, ext: dict) -> None:
     hull_bvh = ext["hull_bvh"]
 
-    # Inner sidewall liner skin hugging exterior FuselageCenter (Y = -1.06 .. +0.28)
+    # Inner sidewall liner skin hugging exterior FuselageCenter (Y = -1.07 .. +0.28)
     for side in (-1, 1):
         rings = []
-        for y in (-1.05, -0.75, -0.45, -0.15, 0.12, 0.27):
+        for y in (-1.068, -0.75, -0.45, -0.15, 0.12, 0.278):
             row = []
-            for z in (FLOOR_Z, 0.24, 0.46, 0.665):
-                ox = hull_outer_x(y, z, hull_bvh) - 0.022
+            for z in (FLOOR_Z - 0.024, 0.24, 0.46, 0.678):
+                ox = hull_outer_x(y, min(0.665, z), hull_bvh) - 0.020
                 row.append((side * ox, y, z))
             rings.append(row)
         c.skin(f"Cabin sidewall liner {'R' if side > 0 else 'L'}", rings if side > 0 else [list(reversed(r)) for r in rings],
                "paint", thickness=0.008, smooth=False)
 
     # Structural floor pans framing the ventral Bodenfenster dive-sight window (X in [-0.125, +0.125], Y in [-0.04, +0.25])
-    # Aft floor deck under pilot seat (Y = -1.05 .. -0.04)
-    c.box("Pilot aft floor deck", (0.0, -0.545, FLOOR_Z - 0.012), (0.76, 1.01, 0.024), "rlm02", 0.003)
-    # Port & starboard footwell floor planks straddling the ventral dive-sight floor window
+    # Aft floor deck under pilot seat (Y = -1.065 .. -0.04)
+    c.box("Pilot aft floor deck", (0.0, -0.550, FLOOR_Z - 0.012), (0.76, 1.03, 0.024), "rlm02", 0.003)
+    # Port & starboard footwell floor planks straddling the ventral dive-sight floor window (flush to firewall Y=0.285)
     for side, sfx in ((-1.0, "L"), (1.0, "R")):
-        c.box(f"Footwell floor plank {sfx}", (side * 0.255, 0.115, FLOOR_Z - 0.012), (0.25, 0.31, 0.024), "rlm02", 0.003)
+        c.box(f"Footwell floor plank {sfx}", (side * 0.255, 0.125, FLOOR_Z - 0.012), (0.26, 0.34, 0.024), "rlm02", 0.003)
     # Recessed ventral Bodenfenster dive-sight window frame, shutter guide rails & floor glazing
     c.box("Bodenfenster frame L", (-0.132, 0.105, FLOOR_Z + 0.004), (0.018, 0.30, 0.024), "frame", 0.003)
     c.box("Bodenfenster frame R", (0.132, 0.105, FLOOR_Z + 0.004), (0.018, 0.30, 0.024), "frame", 0.003)
@@ -792,19 +792,18 @@ def build_cabin(c: Ju87ShowcaseCockpit, ext: dict) -> None:
     # Crosshair optical reticle bars inside the floor dive window
     c.rod("Bodenfenster grid bar Y", (0.0, -0.032, FLOOR_Z + 0.002), (0.0, 0.240, FLOOR_Z + 0.002), 0.003, "steel", 8)
     c.rod("Bodenfenster grid bar X", (-0.122, 0.105, FLOOR_Z + 0.002), (0.122, 0.105, FLOOR_Z + 0.002), 0.003, "steel", 8)
-    # Recessed dark optical floor well overlapping Bodenfenster frame walls (zero gap!)
-    c.box("Bodenfenster optical well", (0.0, 0.105, FLOOR_Z - 0.014), (0.265, 0.290, 0.028), "black", 0.001)
+    # Recessed dark optical floor well overlapping Bodenfenster frame walls & firewall (zero gap!)
+    c.box("Bodenfenster optical well", (0.0, 0.120, FLOOR_Z - 0.014), (0.300, 0.325, 0.028), "black", 0.001)
     c.placard_front("FloorSight", 0.0, -0.054, FLOOR_Z + 0.026, 0.112, 0.112 / 4.0)
 
-    # Forward firewall bulkhead (Y = +0.275)
+    # Forward firewall bulkhead (Y = +0.270, sealing floor pan up to windscreen foot coaming)
     c.plate("Forward firewall bulkhead", [
-        (-0.36, FLOOR_Z), (0.36, FLOOR_Z), (0.38, 0.45), (0.31, 0.72), (0.0, 0.775), (-0.31, 0.72), (-0.38, 0.45),
+        (-0.38, FLOOR_Z - 0.028), (0.38, FLOOR_Z - 0.028), (0.38, 0.45), (0.31, 0.72), (0.18, 0.804), (0.0, 0.808), (-0.18, 0.804), (-0.31, 0.72), (-0.38, 0.45),
     ], 0.270, 0.014, "rlm02", 0.003)
 
     # Aft Rear-Gunner Partition Bulkhead (Y = AFT_BULKHEAD_Y = -1.060) & Heavy Roll-Over Pylon (Ueberschlagbuegel)
-    c.plate("Rear gunner partition bulkhead", [
-        (-0.38, FLOOR_Z), (0.38, FLOOR_Z), (0.38, 0.56), (0.31, 0.72), (-0.31, 0.72), (-0.38, 0.56),
-    ], AFT_BULKHEAD_Y, 0.016, "frame", 0.004)
+    aft_sb = [(hull_outer_x(AFT_BULKHEAD_Y, z, hull_bvh) - 0.018, z) for z in (FLOOR_Z - 0.024, 0.24, 0.46, 0.62, 0.71, 0.785)]
+    c.plate("Rear gunner partition bulkhead", [(-x, z) for x, z in reversed(aft_sb)] + aft_sb, AFT_BULKHEAD_Y, 0.016, "frame", 0.004)
     # Heavy tubular inverted-U crash turnover pylon anchored cleanly inside Rear gunner partition bulkhead
     c.rod("Rollover pylon L", (-0.28, AFT_BULKHEAD_Y + 0.008, 0.52), (-0.145, AFT_BULKHEAD_Y + 0.06, 0.985), 0.022, "frame", 14)
     c.rod("Rollover pylon R", (0.28, AFT_BULKHEAD_Y + 0.008, 0.52), (0.145, AFT_BULKHEAD_Y + 0.06, 0.985), 0.022, "frame", 14)
@@ -1023,20 +1022,21 @@ def build_canopy(c: Ju87ShowcaseCockpit, ext: dict) -> None:
 def build_panel(c: Ju87ShowcaseCockpit, ext: dict) -> None:
     hull_bvh = ext["hull_bvh"]
 
-    # Glare coaming tucked cleanly below ArmourPane bottom (Z = 0.785..0.790) so boreline stays 100% open!
+    # Glare coaming tucked cleanly into ArmourPane bottom sill (Z = 0.795..0.802) so boreline stays 100% open & 0 slits!
     gl_rings = []
     for it in range(4):
         t = it / 3.0
         row = []
         for j in range(11):
             u = -1.0 + 2.0 * j / 10.0
-            cy = (PANEL_Y - 0.010) + (ARMOUR_Y_BOT - 0.006 - (PANEL_Y - 0.010)) * t
-            ox = min(0.325, hull_outer_x(cy, 0.72, hull_bvh) - 0.022)
+            cy = (PANEL_Y - 0.010) + (ARMOUR_Y_BOT - (PANEL_Y - 0.010)) * t
+            ox = min(0.285, hull_outer_x(cy, 0.72, hull_bvh) - 0.028)
             x = u * ox
-            z_b = 0.772 - 0.052 * (u ** 2)
-            z_f = 0.786 - 0.068 * (u ** 2)
-            zp = min(z_b * (1.0 - t) + z_f * t, hull_top_z(x, cy, hull_bvh) - 0.018)
-            row.append(clamp_inside(x, cy, zp, hull_bvh, margin=0.022))
+            z_b = 0.788 - 0.056 * (u ** 2)
+            z_f = 0.812 - 0.095 * (u ** 4)
+            m_cl = 0.014 if abs(u) < 0.65 else 0.024
+            zp = min(z_b * (1.0 - t) + z_f * t, hull_top_z(x, cy, hull_bvh) - m_cl)
+            row.append(clamp_inside(x, cy, zp, hull_bvh, margin=m_cl))
         gl_rings.append(row)
     c.skin("Hauptgeraetetafel glare coaming", gl_rings, "frame", thickness=0.005, smooth=True)
 

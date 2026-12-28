@@ -1850,13 +1850,13 @@ def build_canopy(c: HavocShowcaseCockpit, ext: dict) -> None:
                for x in (-0.34, -0.24, -0.12, 0.0, 0.12, 0.24, 0.34)]
     c.skin("Windscreen foot deck skirt", [fwd_top, fwd_bot], "black", thickness=0.005, smooth=False)
 
-    # Rear painted metal cap sealing the aft canopy arch (ring 5 Y=1.018) cleanly above Z_sill
+    # Rear painted metal cap sealing the aft canopy arch cleanly down past Z_sill (including outer corners!)
     aft_ring = rings[5]
-    aft_z_base = aft_ring[0][2] + 0.008
-    aft_cap_pts = [(p[0] * 0.975, max(aft_z_base + 0.004, p[2] - 0.002)) for p in aft_ring[1:-1]] + [
-        (aft_ring[-2][0] * 0.975, aft_z_base), (aft_ring[1][0] * 0.975, aft_z_base),
+    aft_z_base = min(aft_ring[0][2], aft_ring[-1][2]) - 0.020
+    aft_cap_pts = [(p[0] * 0.992, max(aft_z_base + 0.004, p[2] - 0.002)) for p in aft_ring] + [
+        (aft_ring[-1][0] * 0.992, aft_z_base), (aft_ring[0][0] * 0.992, aft_z_base),
     ]
-    c.plate("Aft canopy arch closeout", aft_cap_pts, aft_ring[0][1] + 0.006, .014, "paint", .002)
+    c.plate("Aft canopy arch closeout", aft_cap_pts, aft_ring[0][1] + 0.006, .018, "paint", .002)
 
     c.live.append(join_cockpit_meshes("CabinShadowCanopy", shadows, c.group))
 

@@ -1068,42 +1068,75 @@ class Ju88ShowcaseCockpit:
 def build_cabin(c: Ju88ShowcaseCockpit, ext: dict) -> None:
     hull_bvh = ext["hull_bvh"]
 
-    # 1. Aft Spant 8b bulkhead (Y = 1.185) + lower RLM 02/66 cabin walls ending cleanly at Y = 2.40!
-    y_aft = AFT_BULKHEAD_Y + 0.012
-    aft_zs = (FLOOR_Z - 0.02, 1.18, 1.36, 1.52, 1.64, 1.74)
+    # 1. Aft Spant 8b bulkhead (Y = 1.170) + lower RLM 02/66 cabin walls + solid lower nose-well belly tub!
+    y_aft = AFT_BULKHEAD_Y - 0.015
+    aft_zs = (FLOOR_Z - 0.02, 1.18, 1.36, 1.52, 1.66, 1.74, 1.79)
     aft_sb = []
     for z in aft_zs:
-        xl = max(0.14, hull_outer_x(y_aft, z, hull_bvh) - 0.036)
-        zl = min(z, hull_top_z(xl, y_aft, hull_bvh) - 0.036)
-        aft_sb.append((min(xl, hull_outer_x(y_aft, zl, hull_bvh) - 0.036), zl))
-    aft_cap_x = max(0.14, aft_sb[-1][0] - 0.12)
-    aft_sb.append((aft_cap_x, min(aft_sb[-1][1] + 0.04, hull_top_z(aft_cap_x, y_aft, hull_bvh) - 0.038)))
-    aft_sb.append((0.0, min(1.75, hull_top_z(0.0, y_aft, hull_bvh) - 0.038)))
+        xl = max(0.14, hull_outer_x(y_aft, z, hull_bvh) - 0.016)
+        zl = min(z, hull_top_z(xl, y_aft, hull_bvh) - 0.014)
+        aft_sb.append((min(xl, hull_outer_x(y_aft, zl, hull_bvh) - 0.016), zl))
+    aft_cap_x = max(0.14, aft_sb[-1][0] - 0.06)
+    aft_sb.append((aft_cap_x, min(aft_sb[-1][1] + 0.04, hull_top_z(aft_cap_x, y_aft, hull_bvh) - 0.014)))
+    aft_sb.append((0.0, min(1.825, hull_top_z(0.0, y_aft, hull_bvh) - 0.014)))
     c.plate("Aft Spant 8b bulkhead", [(-x, z) for x, z in reversed(aft_sb[:-1])] + aft_sb, y_aft, .018, "paint", .004)
     c.box("Bordnetz junction box", (-0.34, y_aft + .014, 1.56), (.14, .032, .18), "black", .004)
 
-    # Lower cabin floor & Wellblech sidewalls (Y = 1.19..2.40) -> LEAVES Y > 2.40 WIDE OPEN TO GLAZED NOSE!
-    fl_ys = [1.20 + 1.20 * i / 10 for i in range(11)]
+    # Lower cabin floor & Wellblech sidewalls (Y = 1.17..2.40) -> steps down into lined solid nose well (Y = 2.40..3.22)
+    # leaving the glazed beetle-eye nose dome (Y >= 3.22) 100% open and unobstructed!
+    fl_ys = [1.17 + 1.23 * i / 10 for i in range(11)]
     fl_rings = []
     for fy in fl_ys:
-        w = min(0.56, hull_outer_x(fy, FLOOR_Z, hull_bvh) - 0.032)
+        w = min(0.57, hull_outer_x(fy, FLOOR_Z, hull_bvh) - 0.028)
         fl_rings.append([(-w + 2.0 * w * ix / 10, fy, FLOOR_Z) for ix in range(11)])
     c.skin("Pilot floor deck", fl_rings, "paint", thickness=0.012, smooth=False)
     for xr in (-0.36, -0.22, -0.06, 0.22, 0.40):
         c.box("Floor longitudinal beam", (xr, 1.80, FLOOR_Z + .005), (.020, 1.18, .016), "frame", 0.0)
+    # Authentic solid metal lower nose-well belly & cheek liner (Y = 2.38..3.228, hugging ExteriorSkin + NoseCabinBelly)
+    # Seals below pilot floor step without obstructing a single triangle of ExteriorGlass (which starts at Y >= 3.220)!
+    air_bvh = ext["air_bvh"]
+    nw_ys = [2.37, 2.50, 2.64, 2.78, 2.92, 3.06, 3.16, 3.228]
+    nw_rings = []
+    for ny in nw_ys:
+        t_ny = max(0.0, min(1.0, (ny - 2.37) / (3.228 - 2.37)))
+        # Side upper sill tapers from ~1.43 at Y=2.40 (CanopySill) down to ~1.14 at Y=3.22 (ns_l/r glazing sill)
+        ang_top = 24.0 * (1.0 - t_ny) + 4.0 * t_ny
+        o_nw = Vector((0.0, ny, 1.15))
+        ring_nw = []
+        n_ang = 25
+        for ia in range(n_ang):
+            u = ia / (n_ang - 1)
+            ang_deg = (-180.0 - ang_top) + u * (180.0 + 2.0 * ang_top)
+            rad = math.radians(ang_deg)
+            d_nw = Vector((math.cos(rad), 0.0, math.sin(rad))).normalized()
+            hit_nw, _, _, _ = air_bvh.ray_cast(o_nw, d_nw, 1.20)
+            if hit_nw is None:
+                hit_nw, _, _, _ = hull_bvh.ray_cast(o_nw, d_nw, 1.20)
+            if hit_nw is not None:
+                p_nw = o_nw + d_nw * max(0.08, (hit_nw - o_nw).length - 0.024)
+            else:
+                p_nw = o_nw + d_nw * 0.45
+            ring_nw.append(_clamp_inside_hull(p_nw.x, ny, p_nw.z, hull_bvh, margin=0.024))
+        nw_rings.append(ring_nw)
+    c.skin("Nose well lower belly tub", nw_rings, "paint", thickness=0.008, smooth=True)
+    # Aft vertical step riser sealing beneath front edge of Pilot floor deck (Y = 2.385, belly -> FLOOR_Z)
+    step_pts = [(p[0], p[2]) for p in nw_rings[0] if p[2] <= FLOOR_Z + 0.015]
+    if len(step_pts) >= 3:
+        c.plate("Pilot floor step riser", step_pts, 2.382, .014, "paint", .002)
+
     # Tubular floor forward sill beam + glazed-nose pipe truss framing around Bodenfenster
     c.rod("Forward floor edge crossbeam", (-0.54, 2.40, FLOOR_Z), (0.52, 2.40, FLOOR_Z), .015, "frame", 12)
     c.rod("Bodenfenster port rail", (-0.16, 2.40, FLOOR_Z), (-0.12, 3.22, 0.88), .013, "frame", 10)
     c.rod("Bodenfenster stbd rail", (0.28, 2.40, FLOOR_Z), (0.26, 3.22, 0.88), .013, "frame", 10)
     c.rod("Bodenfenster fwd crosspipe", (-0.12, 3.22, 0.88), (0.26, 3.22, 0.88), .012, "frame", 10)
 
-    # Corrugated Wellblech port & starboard side skirts below sill (Y = 1.20..2.75)
+    # Corrugated Wellblech port & starboard side skirts below sill (Y = 1.17..2.75)
     for side in (-1, 1):
         corrugated_sidewall_sheet(
             c, f"Wellblech sidewall {'R' if side > 0 else 'L'}",
-            [1.20 + 1.50 * i / 12 for i in range(13)],
-            FLOOR_Z + 0.02, lambda yy: 1.40 - 0.06 * max(0.0, (yy - 2.40) / 0.35),
-            side, lambda yy, zz, sd=side: min(0.565, hull_outer_x(yy, zz, hull_bvh) - 0.032),
+            [1.17 + 1.58 * i / 12 for i in range(13)],
+            FLOOR_Z - 0.02, lambda yy: 1.455 + 0.12 * max(0.0, (yy - 2.48) / 0.27),
+            side, lambda yy, zz, sd=side: min(0.585, hull_outer_x(yy, zz, hull_bvh) - 0.022),
             mat_key="wellblech", n_z=21, amp=0.0040,
         )
         for yf in (1.42, 1.82, 2.22, 2.58):
@@ -1289,17 +1322,17 @@ def build_canopy(c: Ju88ShowcaseCockpit, ext: dict) -> None:
         c.tube(f"Nose dome ring {y_ring_n:.2f}", r_pts, .008, "frame", 3)
         c.rod(f"Nose dome ring tie {y_ring_n:.2f}", r_pts[3], _clamp_inside_hull(*top_rib, hull_bvh, margin=0.022), .008, "frame", 8)
 
-    # Flush canopy sill skirts along port & starboard side sills (Y = 1.18..2.75)
+    # Flush canopy sill skirts along port & starboard side sills (Y = 1.17..2.75)
     for side in (-1, 1):
         s_out, s_in = [], []
-        for sy, pt_e in ((1.18, kp_ext["rf_r"]), (1.60, ((kp_ext["rf_r"][0] + kp_ext["mf_r"][0]) * 0.5, 1.60, 1.452)),
+        for sy, pt_e in ((1.17, kp_ext["rf_r"]), (1.60, ((kp_ext["rf_r"][0] + kp_ext["mf_r"][0]) * 0.5, 1.60, 1.452)),
                          (2.02, kp_ext["mf_r"]), (2.48, kp_ext["qf_r"]), (2.75, kp_ext["af_r"])):
-            ox = min(abs(pt_e[0]) - 0.016, hull_outer_x(sy, pt_e[2] - 0.02, hull_bvh) - 0.022)
+            ox = min(abs(pt_e[0]) - 0.012, hull_outer_x(sy, pt_e[2] - 0.01, hull_bvh) - 0.016)
             px_o = side * max(0.32, ox)
-            px_i = side * max(0.26, abs(px_o) - 0.044)
-            zz = min(pt_e[2] - 0.012, hull_top_z(px_o, sy, hull_bvh) - 0.020)
+            px_i = side * max(0.26, abs(px_o) - 0.050)
+            zz = min(pt_e[2] - 0.001, hull_top_z(px_o, sy, hull_bvh) - 0.014)
             s_out.append((px_o, sy, zz))
-            s_in.append((px_i, sy, zz - 0.014))
+            s_in.append((px_i, sy, zz - 0.016))
         c.skin(f"Canopy sill skirt {'R' if side > 0 else 'L'}", [s_out, s_in] if side > 0 else [s_in, s_out],
                "frame", thickness=0.004, smooth=False)
 

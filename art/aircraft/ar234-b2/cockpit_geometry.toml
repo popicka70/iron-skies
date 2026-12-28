@@ -41,6 +41,7 @@ panel_materials = ["*Crackle*", "*Blind*"]
 [see_through]
 # Fully glazed nose with no forward cowl deck.
 deck_objects = []
+require_extended_heads = true
 
 [bar_ends]
 gate = true

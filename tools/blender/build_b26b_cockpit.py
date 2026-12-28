@@ -1113,16 +1113,16 @@ def build_cabin(c: MarauderShowcaseCockpit, ext: dict) -> None:
     ys = [AFT_BULKHEAD_Y + i * (FWD_FIREWALL_Y - AFT_BULKHEAD_Y) / 22 for i in range(23)]
 
     def tub_half_ring(y: float) -> list[tuple[float, float, float]]:
-        z_hi = 0.825 if y <= 2.60 else max(0.790, 0.825 - (y - 2.60) * 0.10)
+        z_hi = 0.892 if y <= 2.74 else max(0.845, 0.892 - (y - 2.74) * 0.14)
         z_levels = [FLOOR_Z - 0.024, FLOOR_Z + 0.06, 0.50, 0.66, z_hi]
-        inset = 0.028
         pts = [(0.0, y, FLOOR_Z - 0.032)]
-        for z in z_levels:
-            ox = min(hull_outer_x(y, z, hull_bvh), hull_outer_x(y, min(0.84, z + 0.02), hull_bvh))
+        for idx_z, z in enumerate(z_levels):
+            inset = 0.018 if idx_z == len(z_levels) - 1 else 0.028
+            ox = min(hull_outer_x(y, min(0.84, z), hull_bvh), hull_outer_x(y, min(0.84, z + 0.02), hull_bvh))
             px, py, pz = _clamp_inside_hull(max(0.32, ox - inset), y, z, hull_bvh, margin=inset)
             tz = hull_top_z(px, py, hull_bvh)
-            if pz > tz - 0.024:
-                pz = tz - 0.024
+            if pz > tz - 0.018:
+                pz = tz - 0.018
                 px, py, pz = _clamp_inside_hull(min(px, hull_outer_x(py, pz, hull_bvh) - inset), py, pz, hull_bvh, margin=inset)
             pts.append((px, py, pz))
         return pts
@@ -1135,12 +1135,12 @@ def build_cabin(c: MarauderShowcaseCockpit, ext: dict) -> None:
 
     # 2. Forward Nose Firewall (`Y = 2.93`) with OPEN Starboard Bombardier Nose Passage (`X > +0.34 m`)
     fwd_y = FWD_FIREWALL_Y - 0.015
-    z_f2 = min(0.820, hull_top_z(0.0, fwd_y + 0.014, hull_bvh) - 0.036)
-    ox_f0 = min(hull_outer_x(fwd_y - 0.012, FLOOR_Z, hull_bvh), hull_outer_x(fwd_y + 0.014, FLOOR_Z, hull_bvh)) - 0.044
-    ox_f1 = min(hull_outer_x(fwd_y - 0.012, 0.580, hull_bvh), hull_outer_x(fwd_y + 0.014, 0.580, hull_bvh)) - 0.044
-    ox_f2 = min(hull_outer_x(fwd_y - 0.012, z_f2, hull_bvh), hull_outer_x(fwd_y + 0.014, z_f2, hull_bvh)) - 0.050
-    while ox_f2 > 0.25 and hull_top_z(ox_f2, fwd_y + 0.014, hull_bvh) < z_f2 + 0.028:
-        ox_f2 -= 0.020
+    z_f2 = min(0.848, hull_top_z(0.0, fwd_y + 0.014, hull_bvh) - 0.024)
+    ox_f0 = min(hull_outer_x(fwd_y - 0.012, FLOOR_Z, hull_bvh), hull_outer_x(fwd_y + 0.014, FLOOR_Z, hull_bvh)) - 0.022
+    ox_f1 = min(hull_outer_x(fwd_y - 0.012, 0.580, hull_bvh), hull_outer_x(fwd_y + 0.014, 0.580, hull_bvh)) - 0.022
+    ox_f2 = min(hull_outer_x(fwd_y - 0.012, z_f2, hull_bvh), hull_outer_x(fwd_y + 0.014, z_f2, hull_bvh)) - 0.026
+    while ox_f2 > 0.25 and hull_top_z(ox_f2, fwd_y + 0.014, hull_bvh) < z_f2 + 0.022:
+        ox_f2 -= 0.016
     c.plate("Forward port nose bulkhead", [
         (-ox_f0, FLOOR_Z - 0.010), (0.310, FLOOR_Z - 0.010),
         (0.310, z_f2), (-ox_f2, z_f2), (-ox_f1, 0.580),
@@ -1153,9 +1153,9 @@ def build_cabin(c: MarauderShowcaseCockpit, ext: dict) -> None:
     c.box("Forward nose junction box", (0.420, 2.830, 0.500), (.115, .140, .200), "paint", .005)
     c.box("Forward nose junction lid", (0.358, 2.830, 0.500), (.010, .122, .182), "frame", .002)
 
-    # 3. Compact Forward Matte-Black Glare Shield (`Y = 2.385 .. 2.545`, strictly behind panel arch!)
+    # 3. Compact Forward Matte-Black Glare Shield (`Y = _panel_y_at(z_brow) .. +0.145`, flush behind canted panel arch!)
     ox_b2 = min(0.620, hull_outer_x(_panel_y_at(0.900), 0.900, hull_bvh) - 0.044)
-    coaming_xs = [-ox_b2 + (0.335 + ox_b2) * (j / 14.0) for j in range(15)]
+    coaming_xs = [-ox_b2 + (0.320 + ox_b2) * (j / 14.0) for j in range(15)]
 
     def _brow_z_at(x: float) -> float:
         if x < -0.430:
@@ -1172,9 +1172,10 @@ def build_cabin(c: MarauderShowcaseCockpit, ext: dict) -> None:
         t = it / 3.0
         row = []
         for x0 in coaming_xs:
-            cy = (PANEL_Y + 0.006) + 0.160 * t
-            xt = x0 * (1.0 - 0.06 * t) if x0 < 0.0 else min(x0, 0.335 - 0.02 * t)
             z_brow = _brow_z_at(x0) - 0.002
+            cy_start = _panel_y_at(z_brow, PANEL_Y) + 0.004
+            cy = cy_start + (2.546 - cy_start) * t
+            xt = x0 * (1.0 - 0.06 * t) if x0 < 0.0 else min(x0, 0.320 - 0.02 * t)
             z_rear = min(z_brow - 0.065, 0.875)
             tz = hull_top_z(xt, cy, hull_bvh)
             z_p = min(z_brow * (1.0 - t) + z_rear * t, tz - 0.026)
@@ -1184,9 +1185,13 @@ def build_cabin(c: MarauderShowcaseCockpit, ext: dict) -> None:
 
     # 4. Aft Bulkhead & Dual Companionway (`Y = AFT_BULKHEAD_Y = 1.360`)
     y_aft = AFT_BULKHEAD_Y
-    aft_zs = (FLOOR_Z - 0.016, 0.50, 0.70, 0.86, 1.02, 1.15, 1.22)
-    aft_sb = [(max(0.14, hull_outer_x(y_aft, z, hull_bvh) - 0.032), z) for z in aft_zs]
-    c.plate("Aft radio bulkhead", [(-x, z) for x, z in reversed(aft_sb)] + aft_sb, y_aft, .024, "paint", .004)
+    aft_sb = [(max(0.14, hull_outer_x(y_aft, z, hull_bvh) - 0.028), z) for z in (FLOOR_Z - 0.016, 0.50, 0.70, 0.86, 1.02, 1.12)]
+    x_arch_max = aft_sb[-1][0]
+    for k in range(1, 9):
+        xk = x_arch_max * (1.0 - k / 8.0)
+        zk = min(1.345, hull_top_z(xk, y_aft, hull_bvh) - 0.016)
+        aft_sb.append((xk, zk))
+    c.plate("Aft radio bulkhead", [(-x, z) for x, z in reversed(aft_sb[:-1])] + aft_sb, y_aft, .024, "paint", .004)
     c.box("Aft radio access hatch", (0.0, y_aft + .028, 0.680), (.290, .022, .680), "frame", .006)
     c.box("Aft radio hatch recess", (0.0, y_aft + .038, 0.680), (.245, .012, .620), "crawlway", .003)
     c.rod("Aft radio grab handle", (-0.105, y_aft + .048, 0.940), (0.105, y_aft + .048, 0.940), .0065, "steel", 12)
@@ -1445,15 +1450,15 @@ def build_canopy(c: MarauderShowcaseCockpit, ext: dict) -> None:
     # Flush watertight sill fairing skirts strictly inside (hull_outer_x, hull_top_z)
     for side, tag in ((-1, "L"), (1, "R")):
         s_out, s_in = [], []
-        for sy in (2.52, 2.34, 2.05, 1.75, 1.38):
-            tz = hull_top_z(side * 0.70, sy, hull_bvh)
-            z_top = min(0.838, tz - 0.024)
-            ox_min = min(hull_outer_x(sy, zz, hull_bvh) for zz in (z_top - 0.030, z_top - 0.015, z_top, z_top + 0.015))
-            px_o = side * min(0.750, max(0.0, ox_min - 0.042))
-            pz_o = min(z_top, hull_top_z(px_o, sy, hull_bvh) - 0.024)
-            px_i = side * (abs(px_o) - 0.045)
+        for sy in (2.78, 2.66, 2.54, 2.42, 2.28, 2.02, 1.72, 1.38):
+            tz = hull_top_z(side * 0.68, sy, hull_bvh)
+            z_top = min(0.896, tz - 0.016)
+            ox_min = min(hull_outer_x(sy, min(0.84, zz), hull_bvh) for zz in (z_top - 0.030, z_top - 0.015, z_top, z_top + 0.015))
+            px_o = side * min(0.775, max(0.0, ox_min - 0.018))
+            pz_o = min(z_top, hull_top_z(px_o, sy, hull_bvh) - 0.016)
+            px_i = side * (abs(px_o) - 0.055)
             s_out.append((px_o, sy, pz_o))
-            s_in.append((px_i, sy, pz_o - 0.014))
+            s_in.append((px_i, sy, pz_o - 0.018))
         c.skin(f"Canopy sill skirt {tag}", [s_in, s_out] if side > 0 else [s_out, s_in], "paint", thickness=0.005, smooth=False)
 
     c.live.append(join_cockpit_meshes("CabinShadowCanopy", shadows, c.group))
@@ -1697,7 +1702,7 @@ def build_consoles(c: MarauderShowcaseCockpit, ext: dict) -> None:
     for dy in (-0.052, 0.0, 0.052):
         c.disk("Port radio dial knob", (-ox_l + 0.074, 1.860 + dy, 0.735), .014, .010, "frame", 16, (1, 0, 0))
     ox_ip = min(hull_outer_x(yy, zz, hull_bvh) for yy in (2.00, 2.04, 2.08) for zz in (0.72, 0.755, 0.79)) - 0.038
-    c.box("Port interphone jack box", (-ox_ip + 0.018, 2.040, 0.755), (.056, .072, .068), "alloy", .003)
+    c.box("Port interphone jack box", (-ox_ip + 0.008, 2.040, 0.755), (.056, .072, .068), "alloy", .003)
 
     # 3. STARBOARD WALL-HUNG COMMAND TUNER + VERTICAL BOMB DROPPING TABLE PLACARD (`Flak-Bait 00239` far right)
     ox_r = min(hull_outer_x(yy, zz, hull_bvh) for yy in (1.75, 1.84, 1.93) for zz in (0.68, 0.74, 0.79)) - 0.044

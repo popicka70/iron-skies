@@ -1223,13 +1223,13 @@ def build_cabin(c: Ar234ShowcaseCockpit, ext: dict) -> None:
     skin_bvh = ext["skin_bvh"]
     hull_bvh = ext["hull_bvh"]
 
-    # 1. Pressurized Aft Cabin Tub (Y = 2.660 .. 3.595), stopping cleanly at main ring frame (Y = 3.600)
+    # 1. Pressurized Aft Cabin Tub (Y = 2.630 .. 3.602), stopping cleanly at main ring frame (Y = 3.600)
     # Forward of Y = 3.600 is the unobstructed 360-deg blown Perspex lower nose bowl.
-    ys = [2.66, 2.86, 3.06, 3.26, 3.44, 3.595]
+    ys = [2.63, 2.86, 3.06, 3.26, 3.44, 3.602]
     tub_rings = []
     for y in ys:
-        sz, _ = sill_at(y)
-        z_hi = sz - 0.012
+        sz, _ = sill_at(min(y, 3.600))
+        z_hi = sz + 0.008
         z_lo = max(FLOOR_Z, skin_bottom_z(y, skin_bvh) + 0.060)
         z_lo = min(z_lo, z_hi - 0.080)
         zs_side = [
@@ -1240,22 +1240,23 @@ def build_cabin(c: Ar234ShowcaseCockpit, ext: dict) -> None:
             z_lo,
         ]
         right_pts = []
-        for z in zs_side:
-            ox = max(0.06, skin_outer_x(y, z, skin_bvh) - 0.022)
+        for idx_z, z in enumerate(zs_side):
+            ref_bvh = hull_bvh if idx_z == 0 else skin_bvh
+            ox = max(0.06, skin_outer_x(y, z, ref_bvh) - 0.020)
             right_pts.append((ox, y, z))
         left_pts = [(-p[0], y, p[2]) for p in reversed(right_pts)]
         tub_rings.append(right_pts + [(0.0, y, z_lo)] + left_pts)
     c.skin("Pressurized cabin lower tub", tub_rings, "paint", thickness=0.010, smooth=True)
 
-    # Smooth RLM 66 sill coaming lips bridging inward below AftSillL/R (Y = 2.660 .. 3.595)
+    # Smooth RLM 66 sill coaming lips bridging inward below AftSillL/R (Y = 2.630 .. 3.602)
     for side, sfx in ((-1, "Port"), (1, "Starboard")):
         lip_rings = []
         for y in ys:
-            sz, _ = sill_at(y)
-            z_s = sz - 0.014
-            ox = max(0.08, skin_outer_x(y, z_s, skin_bvh) - 0.020)
+            sz, _ = sill_at(min(y, 3.600))
+            z_s = sz + 0.002
+            ox = max(0.08, skin_outer_x(y, z_s, hull_bvh) - 0.014)
             ix = max(0.05, ox - 0.055)
-            pts = [(side * ox, y, z_s), (side * ix, y, z_s - 0.008)]
+            pts = [(side * ox, y, z_s), (side * ix, y, z_s - 0.010)]
             lip_rings.append(pts if side > 0 else list(reversed(pts)))
         c.skin(f"{sfx} glazing sill ledge", lip_rings, "frame", thickness=0.008, smooth=False)
 
@@ -1312,7 +1313,7 @@ def build_cabin(c: Ar234ShowcaseCockpit, ext: dict) -> None:
         ox = skin_outer_x(AFT_BULKHEAD_Y, z, skin_bvh) - 0.020
         bh_pts.append((ox, z))
     arch_bh = sample_nose_glass_ring(AFT_BULKHEAD_Y, ext["glass_bvh"], count=17, inset=0.012,
-                                     ang_min_deg=18.0, ang_max_deg=162.0)
+                                     ang_min_deg=0.0, ang_max_deg=180.0, z_origin=sz_bh + 0.006)
     for px, _, pz in arch_bh:
         bh_pts.append((px, pz))
     for k in range(4, -1, -1):
@@ -1474,20 +1475,21 @@ def build_canopy(c: Ar234ShowcaseCockpit, ext: dict) -> None:
     glass_bvh = ext["glass_bvh"]
 
     # 1. Sample ExteriorGlass cleanly across three Ar 234 glazing zones:
-    #    - Aft glazed cabin (Y = 2.63 .. 3.60, 18..162 deg)
+    #    - Aft glazed cabin (Y = 2.63 .. 3.60, 0..180 deg from true aft sill Z)
     #    - Forward blown upper dome (Y = 3.60 .. 4.96, 0..180 deg) -> ArmourPane (Y >= 4.00, 22.5..157.5 deg) + HoodPane
     #    - Forward blown lower nose bowl (Y = 3.60 .. 4.96, -180..0 deg) -> seamless 360-deg lower glazing!
     aft_ys = [2.63 + (3.60 - 2.63) * (k / 8.0) for k in range(9)]
     fwd_ys = [3.60 + (4.96 - 3.60) * (k / 12.0) for k in range(13)]
     n_arc = 33
-    idx_top_r = 10
-    idx_top_l = 22
+    idx_top_r = 11
+    idx_top_l = 21
     idx_arm_r = 4    # 22.5 deg
     idx_arm_l = 28   # 157.5 deg
 
-    # Forward blown Perspex nose bowl stations (Y = 3.60 .. 4.96, z_origin = -0.44 near tip, -0.35 aft)
+    # Aft glazed cabin (down to true ExteriorGlass aft sill Z) & forward blown Perspex nose bowl stations
     aft_rings = [sample_nose_glass_ring(y, glass_bvh, count=n_arc, inset=0.004,
-                                        ang_min_deg=18.0, ang_max_deg=162.0) for y in aft_ys]
+                                        ang_min_deg=0.0, ang_max_deg=180.0,
+                                        z_origin=sill_at(y)[0] + 0.006) for y in aft_ys]
     fwd_up_rings = [sample_nose_glass_ring(y, glass_bvh, count=n_arc, inset=0.004,
                                            ang_min_deg=0.0, ang_max_deg=180.0,
                                            z_origin=sill_at(max(y, 3.61))[0]) for y in fwd_ys]
@@ -1549,9 +1551,9 @@ def build_canopy(c: Ar234ShowcaseCockpit, ext: dict) -> None:
     shadows = []
     # Only AftBow (Y=2.63), MidBow (Y=3.115), and MainBow (Y=3.60) on the aft glazed cabin!
     for btag, r_idx, prof, screw_idxs in (
-        ("AftBow", 0, bow_prof, (4, 10, 16, 22, 28)),
+        ("AftBow", 0, bow_prof, (5, 11, 16, 21, 27)),
         ("MidBow", 4, rail_prof, (6, 16, 26)),
-        ("MainBow", 8, bow_prof, (4, 10, 16, 22, 28)),
+        ("MainBow", 8, bow_prof, (5, 11, 16, 21, 27)),
     ):
         ring_pts = aft_rings[r_idx]
         by = aft_ys[r_idx]
@@ -1626,12 +1628,24 @@ def build_canopy(c: Ar234ShowcaseCockpit, ext: dict) -> None:
     )
     shadows.append(c.tube("CanopyShadow NoseBeltFront", nb_front_pts, .0055, "frame", 2))
 
-    # Side transition ring pillars at Y = 3.600 connecting AftSill (18 deg) down to NoseBelt (0 deg)
-    main_trans_r = sample_nose_glass_ring(3.600, glass_bvh, count=7, inset=0.004,
-                                          ang_min_deg=0.0, ang_max_deg=18.0, z_origin=-0.335)
-    main_trans_l = sample_nose_glass_ring(3.600, glass_bvh, count=7, inset=0.004,
-                                          ang_min_deg=162.0, ang_max_deg=180.0, z_origin=-0.335)
-    for tag, tpts in (("R", main_trans_r), ("L", main_trans_l)):
+    # Side transition ring pillars at Y = 3.600 connecting NoseBelt (0 deg, Z=-0.335) cleanly up to AftSill / MainBow!
+    def _main_trans_arc(side: int) -> list[tuple[float, float, float]]:
+        p_bot = Vector(fwd_up_rings[0][0 if side > 0 else -1])
+        p_top = Vector(aft_rings[-1][0 if side > 0 else -1])
+        pts = [tuple(p_bot)]
+        for k in range(1, 6):
+            z_k = p_bot.z + (p_top.z - p_bot.z) * (k / 6.0)
+            origin_k = Vector((0.0, 3.600, z_k))
+            dir_k = Vector((float(side), 0.0, 0.0))
+            hit_k, _, _, _ = glass_bvh.ray_cast(origin_k, dir_k, 1.0)
+            if hit_k is not None:
+                pts.append((hit_k.x - side * 0.004, 3.600, z_k))
+            else:
+                pts.append(tuple(p_bot.lerp(p_top, k / 6.0)))
+        pts.append(tuple(p_top))
+        return pts
+
+    for tag, tpts in (("R", _main_trans_arc(1)), ("L", _main_trans_arc(-1))):
         c.swept_section(f"Inner MainRingSide {tag}", tpts, bow_prof, _aft_inward,
                         "frame", split_deg=26.0, flange_mat="flange", flange_edges=(4, 5, 6))
 
@@ -1683,9 +1697,10 @@ def build_canopy(c: Ar234ShowcaseCockpit, ext: dict) -> None:
     # Matching IL-2 01-forward-panel.jpg & Stormbirds 3D cutaway (zero long forward cantilever boom!)
     p_fk_bow = Vector(aft_rings[-1][idx_top_l])
     in_fk = _aft_inward(p_fk_bow)
-    p_fk_anchor = p_fk_bow + in_fk * 0.012
+    p_fk_anchor = p_fk_bow + in_fk * 0.008
     fk_pos = p_fk_bow + in_fk * 0.048 + Vector((0.0, 0.012, -0.008))
-    c.rod("FK 38 bow flange bracket", tuple(p_fk_anchor), tuple(fk_pos), .0085, "frame", 12)
+    p_fk_mount = p_fk_anchor.lerp(fk_pos, 0.56)
+    c.rod("FK 38 bow flange bracket", tuple(p_fk_anchor), tuple(p_fk_mount), .0085, "frame", 12)
     c.box("FK 38 compass body", tuple(fk_pos), (.048, .040, .048), "black", .007, smooth=True)
     c.box("FK 38 placard plate", (fk_pos.x, fk_pos.y - 0.015, fk_pos.z - 0.030), (.050, .010, .018), "frame", .002)
     c.disk("Compass bezel", (fk_pos.x, fk_pos.y - 0.022, fk_pos.z), .0195, .007, "black", 22, (0, 1, 0))
