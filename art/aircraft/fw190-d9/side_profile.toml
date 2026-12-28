@@ -1,0 +1,241 @@
+# Side outline of the Focke-Wulf Fw 190 D-9 in the frame of the model (y forward, z up, metres).
+# Checked by tools/check_side_profile.py (spec 0140).
+#
+# Sources (measured only; reference-photos/ is never committed, and no CC BY-SA drawing is used):
+#   R   NMUSAF Fw 190 D-9 (W.Nr. 601088): square-pixel starboard DSLR profile (CC BY 2.0),
+#       outdoor starboard USAF profile (public domain), and starboard nose close-up (public domain).
+#       7-DOF perspective camera solved on rigid airframe corners (spinner tip, annular radiator
+#       ring top & bottom, fin aerial horn, rudder bottom post, starboard wingtip, starboard
+#       tailplane tip; vertical residual <= 1.6 px / 1.4 cm on the DSLR photo).
+#   N   Smithsonian NASM Fw 190 F-8 (W.Nr. 931884, CC0) for the late-production blown 8-190.1072
+#       Galland canopy hood shared by late A-8/F-8/D-9 (W.Nr. 601088 carries the early flat hood),
+#       mapped from the A-8 frame by dy = -0.22 m, dz = +0.02 m.
+#   C   Wartime Focke-Wulf Fw 190 A-8 orthographic longitudinal section (public domain, 87.00 px/m)
+#       and US War Dept FM 30-30 planform (public domain) for the shared A-8 centre fuselage,
+#       cockpit sills, tailplane, and fuselage widths.
+#   H   Fw 190 D-9 handbook & gear_reference.toml (10.20 m overall length, 1.124 m Jumo 213A
+#       annular radiator barrel, +0.50 m aft plug ahead of fin, 3.50 m VS 111 propeller,
+#       740 x 210 mm main tyres, 380 x 150 mm tail tyre).
+#
+# Frame: thrust axis at z = 0.000 m, spinner tip at y = +4.346 m, annular radiator lip at
+# y = +3.740 m, rudder post at y = -5.295 m, rudder trailing edge at y = -5.850 m.
+
+tolerance_m = 0.03
+
+# Upper outline: spinner, Jumo 213A cowl, MG 131 cover, windscreen, blown hood, D-9 spine, fin. [y, z]
+top = [
+  [4.10, 0.270], [3.85, 0.315], [3.60, 0.560], [3.30, 0.562], [3.00, 0.570],
+  [2.70, 0.575], [2.40, 0.585], [2.10, 0.600],
+  # Smooth convex rise from Jumo 213A cowling over firewall & MG 131 breech cover (R; no step cliff)
+  [1.80, 0.625], [1.55, 0.650], [1.30, 0.675], [1.05, 0.695], [0.80, 0.715],
+  # Windscreen & blown 8-190.1072 Galland hood (N translated into D-9 frame; R shows flat hood)
+  [0.50, 0.835], [0.30, 0.935], [0.18, 0.985], [0.00, 1.010], [-0.20, 1.010],
+  [-0.45, 0.975], [-0.70, 0.925], [-0.95, 0.870], [-1.10, 0.835],
+  # Rear fuselage spine tapering cleanly behind blown hood into extended D-9 tailcone & fin root (R & N)
+  [-1.40, 0.745], [-1.70, 0.670], [-2.00, 0.605], [-2.30, 0.545], [-2.60, 0.510],
+  [-2.95, 0.475], [-3.30, 0.445], [-3.65, 0.425], [-3.95, 0.415],
+  # Enlarged D-9 vertical fin flat crown (steep leading edge checked via [[edge]]; aerial horn at y=-5.02 via [[part]])
+  [-5.20, 1.475], [-5.30, 1.475], [-5.45, 1.420],
+]
+
+# Lower outline: spinner, Jumo 213A cowl, clean wing centre belly (no ETC rack), stretched tailcone. [y, z]
+bottom = [
+  [4.10, -0.270], [3.60, -0.560], [3.30, -0.562], [3.00, -0.578], [2.60, -0.602],
+  [2.20, -0.625], [1.80, -0.652], [1.40, -0.675], [1.00, -0.675], [0.50, -0.675],
+  [0.00, -0.675], [-0.50, -0.650], [-0.90, -0.600], [-1.30, -0.540], [-1.70, -0.480],
+  [-2.10, -0.445], [-2.50, -0.420], [-2.95, -0.395], [-3.40, -0.375], [-3.85, -0.340],
+  [-4.30, -0.300], [-4.75, -0.260], [-5.25, -0.155],
+]
+
+# Steep edges and structural joints.
+[[edge]]
+name = "spinner tip"
+node = ["ExteriorStatic"]
+edge = "front"
+z = 0.00
+y = 4.346
+tolerance_m = 0.02
+
+[[edge]]
+name = "fin leading edge, low"
+node = ["ExteriorStatic"]
+edge = "front"
+z = 0.70
+y = -4.300
+aft_of = -3.5
+
+[[edge]]
+name = "fin leading edge, middle"
+node = ["ExteriorStatic"]
+edge = "front"
+z = 1.00
+y = -4.525
+aft_of = -3.5
+
+[[edge]]
+name = "fin leading edge, high"
+node = ["ExteriorStatic"]
+edge = "front"
+z = 1.30
+y = -4.750
+aft_of = -3.5
+
+[[edge]]
+name = "rudder trailing edge, low"
+node = ["RudderBody"]
+edge = "rear"
+z = 0.40
+y = -5.835
+
+[[edge]]
+name = "rudder trailing edge, middle"
+node = ["RudderBody"]
+edge = "rear"
+z = 0.80
+y = -5.760
+
+[[edge]]
+name = "rudder trailing edge, high"
+node = ["RudderBody"]
+edge = "rear"
+z = 1.20
+y = -5.660
+
+[[edge]]
+name = "windscreen bow, high"
+node = ["Canopy"]
+edge = "rear"
+z = 0.80
+y = 0.180
+tolerance_m = 0.02
+
+[[edge]]
+name = "windscreen bow, low"
+node = ["Canopy"]
+edge = "rear"
+z = 0.55
+y = 0.180
+tolerance_m = 0.02
+
+# Sill, glazing, and tailplane levels.
+[[level]]
+name = "windscreen lower edge, aft"
+node = ["Canopy"]
+side = "low"
+window = [0.20, 0.26]
+z = 0.455
+tolerance_m = 0.02
+
+[[level]]
+name = "windscreen lower edge, mid"
+node = ["Canopy"]
+side = "low"
+window = [0.43, 0.50]
+z = 0.550
+tolerance_m = 0.02
+
+[[level]]
+name = "hood glass lower edge, front"
+node = ["CanopyHoodGlass"]
+side = "low"
+window = [-0.02, 0.08]
+z = 0.455
+tolerance_m = 0.02
+
+[[level]]
+name = "hood glass lower edge, mid"
+node = ["CanopyHoodGlass"]
+side = "low"
+window = [-0.47, -0.37]
+z = 0.465
+tolerance_m = 0.02
+
+[[level]]
+name = "hood glass lower edge, rear"
+node = ["CanopyHoodGlass"]
+side = "low"
+window = [-0.92, -0.82]
+z = 0.480
+tolerance_m = 0.02
+
+[[level]]
+name = "elevator hinge line"
+node = ["ElevatorL", "ElevatorR"]
+side = "middle"
+window = [-4.95, -4.85]
+z = 0.310
+tolerance_m = 0.02
+
+# Half widths from factory dimensions (1.124 m Jumo annular radiator, 0.61 m canopy) & planform.
+[[width]]
+name = "Jumo 213A annular radiator, half width"
+node = ["FuselageFront"]
+y = 3.50
+x = 0.562
+tolerance_m = 0.015
+
+[[width]]
+name = "hood glass, half width at front"
+node = ["CanopyHoodGlass"]
+y = -0.20
+x = 0.305
+tolerance_m = 0.015
+
+[[width]]
+name = "hood glass, half width at mid"
+node = ["CanopyHoodGlass"]
+y = -0.60
+x = 0.305
+tolerance_m = 0.015
+
+[[width]]
+name = "rear fuselage, half width at y -2.00"
+node = ["FuselageRear"]
+y = -2.00
+x = 0.335
+tolerance_m = 0.025
+
+[[width]]
+name = "rear fuselage, half width at y -3.00"
+node = ["FuselageRear"]
+y = -3.00
+x = 0.265
+tolerance_m = 0.025
+
+# Parts outside the airframe skin (wheels, propeller, Jumo exhausts, fin horn).
+[[part]]
+name = "main wheel"  # H: 740 x 210 mm tyre on extended oleo
+node = ["GearWheelR_tyre", "GearWheelL_tyre"]
+at_y = { middle = 1.930 }
+at_z = { middle = -1.675 }
+tolerance_m = 0.025
+
+[[part]]
+name = "tail wheel"  # H: 380 x 150 mm semi-retractable tyre
+node = ["GearWheelTail_tyre"]
+at_y = { middle = -5.010 }
+at_z = { middle = -0.490 }
+tolerance_m = 0.025
+
+[[part]]
+name = "propeller disc"  # H: 3.50 m VS 111 propeller (blade 0 horizontal, blades 1/2 at +-120 deg -> z = +-1.516 m)
+node = ["PropBlade0", "PropBlade1", "PropBlade2"]
+at_y = { middle = 3.815 }
+at_z = { high = 1.525, low = -1.525 }
+tolerance_m = 0.025
+
+[[part]]
+name = "Jumo 213A exhaust ejector bank"  # R: 6 stacks per side aft of radiator gills
+node = ["ExteriorHardware"]
+y = [1.80, 3.00]
+z = [-0.25, 0.15]
+at_y = { front = 2.870, rear = 1.800 }
+tolerance_m = 0.03
+
+[[part]]
+name = "fin aerial horn"  # R: mast horn atop vertical fin
+node = ["ExteriorHardware"]
+y = [-5.20, -4.80]
+z = [1.45, 1.65]
+at_z = { high = 1.592 }
+tolerance_m = 0.025
