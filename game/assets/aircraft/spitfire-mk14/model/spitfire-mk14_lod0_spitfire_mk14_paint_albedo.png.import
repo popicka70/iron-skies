@@ -2,14 +2,14 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dl8pdk7gpl3k3"
+uid="uid://bowc7x6ao4rk1"
 path.bptc="res://.godot/imported/spitfire-mk14_lod0_spitfire_mk14_paint_albedo.png-dc382df1cbfafd7e1d4bfed4915a222a.bptc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 generator_parameters={
-"md5": "b196fd773564c7ba7b6f7fcdbdc7064d"
+"md5": "579a58a137f6bed827601b2edc75a71d"
 }
 
 [deps]

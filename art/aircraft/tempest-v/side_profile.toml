@@ -1,0 +1,207 @@
+# Side outline of the Hawker Tempest Mk V in the frame of the model (y forward, z up, metres).
+# Checked by tools/check_side_profile.py.
+#
+# Sources (strictly public domain / CC0; measure-only, never committed to the repository)
+#   P   In-flight pure starboard side photo of Tempest Mk V JN802 (Hawker_Tempest_V_Hawker_Tempest_V_JN802_(16960174209).jpg,
+#       PD), leveled -9.5 deg to the propeller thrust line, scaled by overall Mk V length 10.26 m (13.196 mm/px native;
+#       vertical propeller disc check 4.30 m vs real 4.27 m = 1.007).
+#   D   Hawker_Tempest_Mk_II_3-view.svg (CC0, MLWatts; 3.5311 mm/px from 12.50 m span; identical to Mk V aft of the
+#       firewall across the monocoque rear fuselage, dorsal fin, vertical tail, tailplane, laminar wing, and wide-track
+#       undercarriage). Drawn with the fuselage datum horizontal (+1.40 deg relative to the thrust line).
+#   C   IWM ground starboard side photo of Tempest Mk V JN682 JF-Z (CH 14095, PD; confirms tailplane height split
+#       64.6% above tailplane vs JN802 64.0%, Sabre exhaust slot height on thrust line, wide-track gear, and chin bath).
+#   F   US War Department FM 30-30 Sheet 201 (Tempest V, PD recognition 3-view).
+#   G   art/aircraft/tempest-v/gear_reference.toml (30x9 main tyre 0.76 m, 0.33 m retractable tail wheel, 6.8 m wheelbase).
+#
+# Frame: Blender +Y nose, +Z up, metres; spinner tip at y = +4.594, rudder trailing-edge tip at y = -5.666
+# (overall length 10.260 m, span 12.500 m exact), thrust line z = 0.000.
+# D maps aft of the firewall by rotating -1.40 deg about the rudder trailing-edge tip:
+#   y = -5.666 + s_from_tail,  z = h_raw - s_from_tail * tan(1.40 deg).
+#
+# Variant and donor notes:
+#   - Forward Napier Sabre IIA cowling and chin radiator (`FuselageFront`, `ChinRadiator`, y = +1.00..+4.59) are
+#     measured from Mk V photos P (JN802) and C (CH 14095) rather than D's Centaurus radial cowling.
+#   - The bubble canopy rear fairing extends cleanly to y = -1.05 (`CanopyHoodGlass`), coupled strictly to
+#     tempest-v_cockpit.glb and tools/measure_windscreen_geometry.py; `top` samples the clear canopy crown at
+#     y = +0.40..-0.50 and resumes on the monocoque rear spine at y = -1.20.
+
+tolerance_m = 0.03
+
+# Upper outline: spinner, Sabre cowling (P), windscreen & bubble canopy (P), rear spine, dorsal fin & rudder (P & D). [y, z]
+top = [
+  [4.40, 0.230], [4.10, 0.360], [3.80, 0.450], [3.50, 0.500], [3.00, 0.550],
+  [2.50, 0.575], [2.00, 0.595], [1.50, 0.615], [1.00, 0.660],
+  # Windscreen & blown bubble canopy crown (P)
+  [0.70, 0.745], [0.40, 0.935], [0.10, 0.960], [-0.20, 0.925], [-0.50, 0.850],
+  # Rear monocoque spine (P & D rotated -1.40 deg)
+  [-1.20, 0.588], [-1.60, 0.567], [-2.00, 0.547], [-2.50, 0.522],
+  # Dorsal fin fillet, tall fin crest & upper rudder curve (P & D)
+  [-3.00, 0.525], [-3.50, 0.700], [-4.00, 1.130], [-4.50, 1.705],
+  [-4.80, 1.830], [-5.00, 1.815], [-5.25, 1.685], [-5.45, 1.440],
+]
+
+# Lower outline: Sabre chin radiator bath (P), wing-root belly (P), rear monocoque belly & lower rudder (P & D). [y, z]
+bottom = [
+  # Chin radiator bath (P: JN802)
+  [3.50, -1.200], [3.20, -1.195], [2.90, -1.170], [2.60, -1.125],
+  # Wing-root & centre belly (P)
+  [1.50, -0.950], [0.80, -0.945], [0.00, -0.910],
+  # Monocoque rear belly (P & D rotated -1.40 deg)
+  [-0.80, -0.835], [-1.20, -0.785], [-1.60, -0.745], [-2.00, -0.700],
+  [-2.50, -0.640], [-3.00, -0.580], [-3.50, -0.530], [-4.00, -0.485], [-4.50, -0.450],
+  # Lower rudder fairing (P & D)
+  [-4.90, -0.500], [-5.20, -0.475], [-5.45, -0.375],
+]
+
+# Steep edges: fin leading edge and rudder trailing edge (P & D).
+[[edge]]
+name = "fin leading edge, low"
+node = ["ExteriorStatic"]
+edge = "front"
+z = 0.80
+y = -3.620
+aft_of = -2.5
+
+[[edge]]
+name = "fin leading edge, mid"
+node = ["ExteriorStatic"]
+edge = "front"
+z = 1.10
+y = -3.980
+aft_of = -2.5
+
+[[edge]]
+name = "fin leading edge, high"
+node = ["ExteriorStatic"]
+edge = "front"
+z = 1.40
+y = -4.235
+aft_of = -2.5
+
+[[edge]]
+name = "fin leading edge, upper"
+node = ["ExteriorStatic"]
+edge = "front"
+z = 1.65
+y = -4.435
+aft_of = -2.5
+
+[[edge]]
+name = "rudder trailing edge, low"
+node = ["RudderSurface"]
+edge = "rear"
+z = 0.00
+y = -5.625
+
+[[edge]]
+name = "rudder trailing edge, mid"
+node = ["RudderSurface"]
+edge = "rear"
+z = 0.60
+y = -5.650
+
+[[edge]]
+name = "rudder trailing edge, high"
+node = ["RudderSurface"]
+edge = "rear"
+z = 1.10
+y = -5.595
+
+[[edge]]
+name = "rudder trailing edge, upper"
+node = ["RudderSurface"]
+edge = "rear"
+z = 1.50
+y = -5.425
+
+# Levels: tailplane/elevator hinge line (P, D & C) and bubble canopy sill rails (P & D).
+[[level]]
+name = "elevator hinge line"  # D +0.232 (rotated -1.40 deg), P (JN802) +0.250, C (CH14095) 64.6% tail split
+node = ["ElevatorMesh_L", "ElevatorMesh_R"]
+side = "middle"
+window = [-4.50, -4.40]
+z = 0.240
+
+[[level]]
+name = "hood frame, lower edge front"
+node = ["CanopyHoodFrame"]
+side = "low"
+window = [0.10, 0.30]
+z = 0.595
+tolerance_m = 0.02
+
+[[level]]
+name = "hood frame, lower edge rear"
+node = ["CanopyHoodFrame"]
+side = "low"
+window = [-0.60, -0.40]
+z = 0.575
+tolerance_m = 0.02
+
+[[level]]
+name = "hood glass, lower edge mid"
+node = ["CanopyHoodGlass"]
+side = "low"
+window = [-0.30, 0.20]
+z = 0.595
+tolerance_m = 0.02
+
+# Half-widths from top view of D (3.5311 mm/px from 12.50 m span; identical aft of firewall on Mk V).
+[[width]]
+name = "hood frame, half width at y +0.30"
+node = ["CanopyHoodFrame"]
+y = 0.30
+x = 0.375
+tolerance_m = 0.02
+
+[[width]]
+name = "rear fuselage, half width at y -1.50"
+node = ["FuselageRear"]
+y = -1.50
+x = 0.452
+tolerance_m = 0.02
+
+[[width]]
+name = "rear fuselage, half width at y -2.50"
+node = ["FuselageRear"]
+y = -2.50
+x = 0.364
+tolerance_m = 0.02
+
+[[width]]
+name = "rear fuselage, half width at y -3.50"
+node = ["FuselageRear"]
+y = -3.50
+x = 0.258
+tolerance_m = 0.02
+
+# Standing parts: wide-track main wheels, retractable tail wheel, Sabre recessed exhausts, dorsal mast (P, D, C & G).
+[[part]]
+name = "main wheel"
+node = ["GearWheelL_tyre", "GearWheelR_tyre"]
+at_y = { middle = 2.350 }
+at_z = { middle = -2.020 }
+tolerance_m = 0.03
+
+[[part]]
+name = "tail wheel"
+node = ["GearWheelTail_tyre"]
+at_y = { middle = -4.500 }
+at_z = { middle = -0.710 }
+tolerance_m = 0.03
+
+[[part]]
+name = "Sabre exhaust stub row"  # P (JN802) & C (CH14095): recessed slot straddles z = 0.00 thrust line (-0.06..+0.07)
+node = ["ExteriorHardware"]
+y = [2.30, 3.65]
+z = [-0.20, 0.20]
+at_z = { middle = 0.005 }
+tolerance_m = 0.025
+
+[[part]]
+name = "dorsal aerial mast"
+node = ["ExteriorHardware"]
+y = [-1.72, -1.55]
+z = [0.55, 1.50]
+at_z = { high = 1.250 }
+tolerance_m = 0.03

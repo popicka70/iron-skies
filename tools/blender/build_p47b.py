@@ -1234,20 +1234,23 @@ def build_razorback_canopy_and_legacy(
     # 1. Authentic P-47B Razorback Birdcage Framing (OD 41 exterior frames)
     #    - Windscreen foot sill rim (-0.155), windscreen main horseshoe bow (-0.645),
     #      mid hinged birdcage bow (-1.050), rear hinged birdcage bow (-1.465),
-    #      and rear quarter glazing aft frame (-1.985)
+    #      and rear quarter glazing aft frame (-1.985).
+    #    Flush sheet-metal channel thickness (inflate=-0.004, rad=0.009..0.011) keeps
+    #    exterior framing proud of Canopy glass by ~5-7 mm without bloating the side
+    #    outline crown above the AN 01-65BC-2 razorback profile (spec 0140).
     for nm, y_b, rad in (
-        ("WindFootBow", -0.155, 0.015),
-        ("WindMainBow", -0.645, 0.022),
-        ("HoodMidBow", -1.050, 0.017),
-        ("HoodRearBow", -1.465, 0.020),
-        ("RearQtrBow", -1.985, 0.018),
+        ("WindFootBow", -0.155, 0.011),
+        ("WindMainBow", -0.645, 0.011),
+        ("HoodMidBow", -1.050, 0.010),
+        ("HoodRearBow", -1.465, 0.010),
+        ("RearQtrBow", -1.985, 0.011),
     ):
-        frame_parts.append(clean_tube(nm, canopy_ring(y_b, count=33, inflate=0.005), rad, exterior, mats["frame_od"], resolution=1))
+        frame_parts.append(clean_tube(nm, canopy_ring(y_b, count=33, inflate=-0.004), rad, exterior, mats["frame_od"], resolution=1))
 
     # Authentic Republic P-47B wrap-around outer windscreen upper curved brow / transom arch
     # Planar oblique cut across upper outer windscreen (y=-0.645, z=1.138 -> y=-0.445, z=1.114)
     # matching 1942 NACA P-47B 41-5897 & NMUSAF Razorback (ZERO exterior vertical side mullions!)
-    def _brow_pt(side_sign: float, u: float, inflate: float = 0.005) -> Vector:
+    def _brow_pt(side_sign: float, u: float, inflate: float = -0.003) -> Vector:
         y0, y1 = -0.645, -0.445
         z0, z1 = 1.138, 1.114
         y_b = y0 + (y1 - y0) * (1.0 - (1.0 - u) ** 1.6)
@@ -1262,16 +1265,16 @@ def build_razorback_canopy_and_legacy(
         c, s = math.cos(theta), math.sin(theta)
         return Vector((side_sign * w * (abs(c) ** pwr), y_b, sill_z + (top_z - sill_z) * (abs(s) ** pwr)))
 
-    brow_full = [tuple(_brow_pt(-1.0, k / 10.0, inflate=0.005)) for k in range(10)] + [
-        tuple(_brow_pt(1.0, (10 - k) / 10.0, inflate=0.005)) for k in range(11)
+    brow_full = [tuple(_brow_pt(-1.0, k / 10.0, inflate=-0.003)) for k in range(10)] + [
+        tuple(_brow_pt(1.0, (10 - k) / 10.0, inflate=-0.003)) for k in range(11)
     ]
-    frame_parts.append(clean_tube("WindBrowArch", brow_full, 0.017, exterior, mats["frame_od"], resolution=1))
+    frame_parts.append(clean_tube("WindBrowArch", brow_full, 0.011, exterior, mats["frame_od"], resolution=1))
 
     # Longitudinal birdcage framing bars (NO mid-window horizontal rail on real P-47B!)
-    r_bow = canopy_ring(-0.645, count=33, inflate=0.005)
-    r_mid = canopy_ring(-1.050, count=33, inflate=0.005)
-    r_rear = canopy_ring(-1.465, count=33, inflate=0.005)
-    r_aft = canopy_ring(-1.985, count=33, inflate=0.005)
+    r_bow = canopy_ring(-0.645, count=33, inflate=-0.004)
+    r_mid = canopy_ring(-1.050, count=33, inflate=-0.004)
+    r_rear = canopy_ring(-1.465, count=33, inflate=-0.004)
+    r_aft = canopy_ring(-1.985, count=33, inflate=-0.004)
 
     for side in (-1.0, 1.0):
         # Upper birdcage horizontal greenhouse longeron bars (classic P-47B birdcage!)
@@ -1279,15 +1282,15 @@ def build_razorback_canopy_and_legacy(
         frame_parts.append(clean_tube(
             f"BirdcageUpperRail_{side:+.0f}",
             [r_bow[idx_hi], r_mid[idx_hi], r_rear[idx_hi]],
-            0.015, exterior, mats["frame_od"], resolution=1,
+            0.011, exterior, mats["frame_od"], resolution=1,
         ))
         # Lower cockpit sill rail running full canopy length
         idx_lo = 0 if side > 0 else 32
-        sill_pts = [canopy_ring(y, count=33, inflate=0.005)[idx_lo] for y in ys_can[::2]]
-        frame_parts.append(clean_tube(f"CanopySillRail_{side:+.0f}", sill_pts, 0.016, exterior, mats["frame_od"], resolution=1))
+        sill_pts = [canopy_ring(y, count=33, inflate=0.002)[idx_lo] for y in ys_can[::2]]
+        frame_parts.append(clean_tube(f"CanopySillRail_{side:+.0f}", sill_pts, 0.013, exterior, mats["frame_od"], resolution=1))
         # Rear quarter glazing diagonal window sill/spine frame
         frame_parts.append(cylinder_between(
-            f"RearQtrDiag_{side:+.0f}", r_rear[idx_hi], r_aft[idx_lo], 0.015, exterior, mats["frame_od"], vertices=8,
+            f"RearQtrDiag_{side:+.0f}", r_rear[idx_hi], r_aft[idx_lo], 0.011, exterior, mats["frame_od"], vertices=8,
         ))
 
     # Internal flat bulletproof armored glass slab standing INSIDE the curved outer windscreen,
@@ -1334,14 +1337,14 @@ def build_razorback_canopy_and_legacy(
     frame_parts.append(clean_tube(
         "BirdcageDorsalBar",
         [r_bow[16], r_mid[16], r_rear[16]],
-        0.018, exterior, mats["frame_od"], resolution=1,
+        0.010, exterior, mats["frame_od"], resolution=1,
     ))
     # Solid opaque OD 41 razorback turtledeck spine roof capping rear quarter bay (-2.005 to -1.465)
     # so the exterior shows the iconic triangular rear quarter windows tucked under the solid razorback spine!
     spine_rings = []
     for k in range(7):
         yk = -2.005 + (-1.465 - (-2.005)) * k / 6.0
-        ring_k = canopy_ring(yk, count=33, inflate=0.006)
+        ring_k = canopy_ring(yk, count=33, inflate=0.002)
         # Keep upper crown arc (indices 10..22 at rear bow, widening down to full sill at y=-2.005!)
         t_sp = k / 6.0  # 0 at aft (-2.005), 1 at rear bow (-1.465)
         span_half_idx = int(round(16 * (1.0 - 0.62 * t_sp)))  # 16 (full arch) at aft -> 6 (upper spine) at rear bow
@@ -1660,10 +1663,47 @@ def main() -> None:
         repivot_and_parent(el_obj, piv, el_empty)
 
     # --- Vertical Fin (`Circle10`, no dorsal fillet!) & Metal-Covered Horn-Balanced Rudder (`Object01`) ---
+    # Smoothly reshape vertical fin + rudder around fixed vertical rudder hinge plane (y = -6.715)
+    # to match USAAF AN 01-65BC-2 p.3: 6'-10 1/32" (2.084 m) crown height, authentic swept fin LE,
+    # and full upper horn-balanced rudder TE while preserving fin/rudder crest continuity (spec 0140).
+    def _pw_interp(x_val: float, xs: tuple[float, ...], ys: tuple[float, ...]) -> float:
+        if x_val <= xs[0]:
+            return ys[0]
+        if x_val >= xs[-1]:
+            return ys[-1]
+        for x0, y0, x1, y1 in zip(xs, ys, xs[1:], ys[1:]):
+            if x0 <= x_val <= x1:
+                t = (x_val - x0) / max(1e-6, x1 - x0)
+                return y0 + (y1 - y0) * t
+        return ys[-1]
+
+    def reshape_p47b_fin_rudder(obj: bpy.types.Object, y_max_gate: float = 0.0) -> None:
+        z_knots = (0.42, 0.80, 1.20, 1.60, 1.85, 2.06, 2.17)
+        dz_knots = (0.000, 0.004, 0.012, 0.028, 0.044, 0.056, 0.072)
+        kf_knots = (0.000, 0.082, 0.100, 0.130, 0.165, 0.215, 0.230)
+        kr_knots = (0.000, 0.020, 0.185, 0.255, 0.350, 0.440, 0.470)
+        y_hinge = -6.715
+        for v in obj.data.vertices:
+            if v.co.y > y_max_gate:
+                continue
+            zr = v.co.z - THRUST_Z
+            if zr <= z_knots[0]:
+                continue
+            v.co.z -= _pw_interp(zr, z_knots, dz_knots)
+            zr2 = v.co.z - THRUST_Z
+            if v.co.y > y_hinge:
+                kf = _pw_interp(zr2, z_knots, kf_knots)
+                v.co.y = y_hinge + (v.co.y - y_hinge) * (1.0 - kf)
+            elif v.co.y < y_hinge:
+                kr = _pw_interp(zr2, z_knots, kr_knots)
+                v.co.y = y_hinge + (v.co.y - y_hinge) * (1.0 + kr)
+        obj.data.update()
+
     fin_obj = build_mesh_obj(
         "Fin", extracted["Circle10-FACES.001"]["verts"], extracted["Circle10-FACES.001"]["faces"],
         exterior, mats["airframe"], subsurf_levels=1, crease_angle_deg=34.0, decimate_ratio=0.44, split_angle_deg=35.0,
     )
+    reshape_p47b_fin_rudder(fin_obj)
     set_part_tag(fin_obj, 4)
 
     rud_src = extracted["Object01-FACES.001"]
@@ -1671,6 +1711,7 @@ def main() -> None:
         "RudderSurface", rud_src["verts"], rud_src["faces"],
         exterior, mats["airframe"], subsurf_levels=1, crease_angle_deg=34.0, decimate_ratio=0.44, split_angle_deg=35.0,
     )
+    reshape_p47b_fin_rudder(rud_obj)
     set_part_tag(rud_obj, 5)
     rud_pivot = Vector((0.0, -6.715, 0.920))
     rud_empty = empty("Rudder", rud_pivot, exterior)
@@ -1705,7 +1746,11 @@ def main() -> None:
     ):
         if nm in extracted:
             sh = extracted[nm]
-            extra_hw.append(build_mesh_obj(f"Detail_{nm.split('-')[0]}", sh["verts"], sh["faces"], exterior, mats[mkey], split_angle_deg=42.0))
+            det_obj = build_mesh_obj(f"Detail_{nm.split('-')[0]}", sh["verts"], sh["faces"], exterior, mats[mkey], split_angle_deg=42.0)
+            if nm == "Line01-FACES.001":
+                # Keep aft wire anchor seated cleanly on reshaped fin leading edge
+                reshape_p47b_fin_rudder(det_obj, y_max_gate=-5.20)
+            extra_hw.append(det_obj)
 
     # Wingtip navigation lights & flush dorsal fuel filler cap
     extra_hw.append(cylinder("NavLightL", (-6.19, 0.25, 0.03), 0.022, 0.045, exterior, mats["port_lens"], axis=(0.0, 1.0, 0.0), vertices=10))
