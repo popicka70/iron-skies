@@ -160,6 +160,12 @@ configure_env() {
     ensure_setting_present IRON_SKIES_CAMPAIGN_DB "/data/campaign.db"
     ensure_setting_present IRON_SKIES_LOGBOOK_DB "/data/pilot-logbook.db"
     ensure_setting_present IRON_SKIES_TRAFFIC_DENSITY ""
+    ensure_setting_present IRON_SKIES_LOG_DIR "/data/logs"
+    ensure_setting_present IRON_SKIES_LOG_MAX_MB "10"
+    ensure_setting_present IRON_SKIES_LOG_MAX_FILES "10"
+    ensure_setting_present IRON_SKIES_LOG_MAX_DAYS "30"
+    ensure_setting_present IRON_SKIES_TRUSTED_IPS ""
+    ensure_setting_present IRON_SKIES_HOST_UDP_PPS "300"
   fi
 
   chmod 600 "$env_file"
@@ -188,12 +194,203 @@ resolve_data_dir() {
 
 ensure_data_dir() {
   local dir="$1"
-  mkdir -p "$dir"
+  mkdir -p "$dir" "$dir/logs" "$dir/backups"
+  touch "$dir/logs/security.jsonl" "$dir/logs/events.jsonl"
   if [ "$(id -u)" -eq 0 ]; then
     # Container runs as unprivileged user 'app' (uid/gid 1654 in Dockerfile).
-    chown 1654:1654 "$dir"
+    chown -R 1654:1654 "$dir"
   fi
-  chmod 0700 "$dir"
+  chmod 0700 "$dir" "$dir/logs" "$dir/backups"
+  chmod 0600 "$dir/logs/security.jsonl" "$dir/logs/events.jsonl"
+}
+
+render_nftables_guard() {
+  local port="$1" pps="$2" trusted_csv="${3:-}" burst v4_list="" v6_list="" item
+  case "$pps" in
+    ''|*[!0-9]*) pps=300 ;;
+  esac
+  [ "$pps" -ge 30 ] || pps=30
+  [ "$pps" -le 5000 ] || pps=5000
+  burst=$(( pps * 2 ))
+
+  IFS=',' read -ra _titems <<<"$trusted_csv"
+  for item in "${_titems[@]:-}"; do
+    item="$(printf '%s' "$item" | tr -d ' \t\r\n')"
+    [ -n "$item" ] || continue
+    case "$item" in
+      *:*) v6_list="${v6_list:+${v6_list}, }${item}" ;;
+      *.*) v4_list="${v4_list:+${v4_list}, }${item}" ;;
+    esac
+  done
+
+  cat <<NFT
+# Managed by Iron Skies deploy/server/setup.sh (Spec 0144).
+# Runs at input priority -10 before UFW to drop malformed UDP packets and
+# volumetric per-IP UDP floods on game port ${port} in kernel space.
+table inet iron_skies_guard
+flush table inet iron_skies_guard
+
+table inet iron_skies_guard {
+  chain input {
+    type filter hook input priority -10; policy accept;
+    iifname "lo" accept
+NFT
+  if [ -n "$v4_list" ]; then
+    printf '    ip saddr { %s } accept\n' "$v4_list"
+  fi
+  if [ -n "$v6_list" ]; then
+    printf '    ip6 saddr { %s } accept\n' "$v6_list"
+  fi
+  cat <<NFT
+    meta l4proto udp udp dport ${port} udp length < 12 drop
+    meta l4proto udp udp dport ${port} udp length > 1500 drop
+    meta l4proto udp udp dport ${port} meter iron_skies_udp4 { ip saddr limit rate over ${pps}/second burst ${burst} packets } drop
+    meta l4proto udp udp dport ${port} meter iron_skies_udp6 { ip6 saddr limit rate over ${pps}/second burst ${burst} packets } drop
+  }
+}
+NFT
+}
+
+render_fail2ban_filter() {
+  cat <<'F2B'
+# Managed by Iron Skies deploy/server/setup.sh (Spec 0144).
+# Matches structured auto_ban events emitted by ServerRollingLogger to security.jsonl.
+[Definition]
+failregex = ^\{"ts":"[^"]+","event":"auto_ban","ip":"<HOST>"
+ignoreregex =
+F2B
+}
+
+render_fail2ban_jail() {
+  local security_log="$1" trusted_csv="${2:-}" ignore_ips="127.0.0.1/8 ::1" item
+  IFS=',' read -ra _fitems <<<"$trusted_csv"
+  for item in "${_fitems[@]:-}"; do
+    item="$(printf '%s' "$item" | tr -d ' \t\r\n')"
+    [ -n "$item" ] || continue
+    ignore_ips="${ignore_ips} ${item}"
+  done
+
+  cat <<JAIL
+# Managed by Iron Skies deploy/server/setup.sh (Spec 0144).
+[sshd]
+enabled = true
+maxretry = 5
+findtime = 10m
+bantime = 1h
+bantime.increment = true
+bantime.maxtime = 24h
+
+[iron-skies]
+enabled = true
+filter = iron-skies
+logpath = ${security_log}
+backend = auto
+maxretry = 1
+findtime = 24h
+bantime = 15m
+bantime.increment = true
+bantime.factor = 4
+bantime.maxtime = 24h
+banaction = ufw
+ignoreip = ${ignore_ips}
+JAIL
+}
+
+render_sysctl_hardening() {
+  cat <<'SYSCTL'
+# Managed by Iron Skies deploy/server/setup.sh (Spec 0144).
+net.ipv4.tcp_syncookies = 1
+net.ipv4.conf.all.rp_filter = 1
+net.ipv4.conf.default.rp_filter = 1
+net.ipv4.conf.all.accept_redirects = 0
+net.ipv4.conf.default.accept_redirects = 0
+net.ipv6.conf.all.accept_redirects = 0
+net.ipv6.conf.default.accept_redirects = 0
+net.ipv4.conf.all.send_redirects = 0
+net.ipv4.conf.default.send_redirects = 0
+net.ipv4.conf.all.accept_source_route = 0
+net.ipv6.conf.all.accept_source_route = 0
+net.ipv4.icmp_echo_ignore_broadcasts = 1
+net.ipv4.icmp_ignore_bogus_error_responses = 1
+net.core.rmem_max = 8388608
+net.core.rmem_default = 1048576
+net.core.netdev_max_backlog = 4096
+SYSCTL
+}
+
+render_journald_cap() {
+  cat <<'JOURNALD'
+# Managed by Iron Skies deploy/server/setup.sh (Spec 0144).
+[Journal]
+SystemMaxUse=200M
+MaxRetentionSec=30day
+JOURNALD
+}
+
+render_daily_backup_script() {
+  local data_dir="$1"
+  cat <<BACKUP
+#!/usr/bin/env bash
+# Managed by Iron Skies deploy/server/setup.sh (Spec 0144).
+# Daily rolling 7-day compressed backup of small persistent server state in /data.
+set -euo pipefail
+data_dir="${data_dir}"
+backup_dir="\${data_dir}/backups"
+mkdir -p "\$backup_dir"
+chmod 0700 "\$backup_dir"
+stamp="\$(date -u +%Y%m%d-%H%M%S)"
+archive="\${backup_dir}/state-\${stamp}.tar.gz"
+
+files=()
+for rel in oidc-access.json campaign.db campaign.db.wal pilot-logbook.db pilot-logbook.db.wal logs/active-autobans.json; do
+  [ -f "\${data_dir}/\${rel}" ] && files+=("\$rel")
+done
+if [ "\${#files[@]}" -gt 0 ]; then
+  (umask 077; tar -czf "\$archive" -C "\$data_dir" "\${files[@]}")
+  chown 1654:1654 "\$archive" 2>/dev/null || true
+  chmod 0600 "\$archive"
+fi
+
+# Retain only the 7 newest state backups.
+mapfile -t old_backups < <(ls -1t "\${backup_dir}"/state-*.tar.gz 2>/dev/null | tail -n +8 || true)
+for f in "\${old_backups[@]:-}"; do
+  [ -n "\$f" ] && rm -f "\$f"
+done
+BACKUP
+}
+
+configure_host_hardening() {
+  local port="$1" data_dir="$2" pps="$3" trusted_ips="$4"
+
+  say "Kernel sysctl hardening & journald SSD cap"
+  render_sysctl_hardening > /etc/sysctl.d/99-iron-skies-net.conf
+  sysctl --system >/dev/null 2>&1 || true
+
+  mkdir -p /etc/systemd/journald.conf.d
+  render_journald_cap > /etc/systemd/journald.conf.d/iron-skies.conf
+  systemctl restart systemd-journald 2>/dev/null || true
+
+  say "Kernel UDP flood pre-filter (nftables: UDP $port <= ${pps} pps/IP)"
+  mkdir -p /etc/nftables.d
+  render_nftables_guard "$port" "$pps" "$trusted_ips" > /etc/nftables.d/iron-skies.nft
+  if [ -f /etc/nftables.conf ] && ! grep -q '/etc/nftables.d/\*\.nft' /etc/nftables.conf; then
+    printf '\ninclude "/etc/nftables.d/*.nft"\n' >> /etc/nftables.conf
+  fi
+  if command -v nft >/dev/null 2>&1; then
+    nft -f /etc/nftables.d/iron-skies.nft
+    systemctl enable nftables >/dev/null 2>&1 || true
+  fi
+
+  say "Fail2ban auto-ban bridge (security.jsonl -> ufw DROP) & SSH jail"
+  mkdir -p /etc/fail2ban/filter.d /etc/fail2ban/jail.d
+  render_fail2ban_filter > /etc/fail2ban/filter.d/iron-skies.conf
+  render_fail2ban_jail "$data_dir/logs/security.jsonl" "$trusted_ips" > /etc/fail2ban/jail.d/iron-skies.conf
+  systemctl enable --now fail2ban >/dev/null 2>&1 || true
+  systemctl reload fail2ban 2>/dev/null || systemctl restart fail2ban 2>/dev/null || true
+
+  say "Daily 7-day rolling backup of persistent /data state"
+  render_daily_backup_script "$data_dir" > /etc/cron.daily/iron-skies-backup
+  chmod 0755 /etc/cron.daily/iron-skies-backup
 }
 
 main() {
@@ -223,7 +420,7 @@ main() {
   export DEBIAN_FRONTEND=noninteractive
   apt-get -o DPkg::Lock::Timeout=300 update -q
   apt-get -o DPkg::Lock::Timeout=300 install -yq --no-install-recommends \
-    ca-certificates curl python3 openssl ufw unattended-upgrades \
+    ca-certificates curl python3 openssl ufw nftables fail2ban unattended-upgrades \
     docker.io docker-compose-v2 docker-buildx
   systemctl enable --now docker
   cat > /etc/apt/apt.conf.d/20auto-upgrades <<'APT'
@@ -250,13 +447,19 @@ APT
   say "Persistent state directory ($data_dir)"
   ensure_data_dir "$data_dir"
 
-  say "Firewall: SSH and UDP $port"
+  say "Firewall: rate-limited SSH and UDP $port"
   # Every port sshd listens on, so a custom SSH port is not locked out.
   ssh_ports="$(sshd -T 2>/dev/null | awk '$1 == "port" {print $2}')"
-  for p in ${ssh_ports:-22}; do ufw allow "$p/tcp" comment SSH; done
+  for p in ${ssh_ports:-22}; do ufw limit "$p/tcp" comment SSH; done
   ufw allow "$port/udp" comment 'Iron Skies'
   ufw default deny incoming
   ufw --force enable
+
+  configure_host_hardening \
+    "$port" \
+    "$data_dir" \
+    "$(setting IRON_SKIES_HOST_UDP_PPS)" \
+    "$(setting IRON_SKIES_TRUSTED_IPS)"
 
   say "Server package"
   package="$root/build/server"
@@ -336,6 +539,7 @@ APT
       ;;
   esac
   echo "Logs:          sudo docker compose -f $here/compose.yaml logs -f"
+  echo "Security/Ops:  sudo $here/status.sh"
 }
 
 if [ "${BASH_SOURCE[0]}" = "$0" ]; then
