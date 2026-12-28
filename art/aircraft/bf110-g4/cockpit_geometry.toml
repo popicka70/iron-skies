@@ -49,3 +49,63 @@ require_control_column = true
 gate = true
 bars = ["Inner *"]
 not_a_support = ["*shadow*"]
+
+# Measured cockpit stations of the real Messerschmitt Bf 110 G-4/R6 in the frame of the model
+# (x right, y forward, z up, metres; spec 0139).
+# Sources (local measure-only copies in reference-photos/, never committed):
+#   GP5   Bf 110 G-4 museum instrument panel photograph (ref_dl_bf110g4_panel_05.jpg; calibrated
+#         at ~1850 px/m on standard DIN 100 mm Wendehorizont / 80 mm flight / 60 mm engine bezels,
+#         centred on Revi 16B / V-tongue centreline; panel scaled ~0.82x to fit slab nose width).
+#   RAF   RAF Museum London Bf 110 G-4 W.Nr. 730301 cockpit canopy & glazing photograph
+#         (Bf-110_G-4_cockpit_RAF_Museum_London.jpg; greenhouse bow/sill & dorsal frame spacing).
+#   FM30  US War Department FM 30-30 (1943, Public Domain) Bf 110 side/plan view & D.(Luft) T. 2110 G-4
+#         twin DB 605B cockpit layout (port quadrant/trim/flap-gear, starboard Bordnetz/FuG 16ZY/O2).
+[layout]
+item = [
+  { name = "pilot's eye", eye = true, x_mid = [0.000, 0.020], y_mid = [1.040, 0.035], z_mid = [0.905, 0.025], source = "RAF, FM30" },
+  # Shock-mounted Blind-Flying sub-panel (TurnSlip, Climb, Altitude top; Horizon, Airspeed bottom; GP5)
+  { name = "TurnSlip dial", objects = ["TurnSlip dial"], x_mid = [-0.114, 0.020], y_mid = [1.617, 0.025], z_mid = [0.708, 0.020], source = "GP5 (DIN 80 mm top-left of blind block)" },
+  { name = "Climb dial", objects = ["Climb dial"], x_mid = [-0.034, 0.020], y_mid = [1.617, 0.025], z_mid = [0.708, 0.020], source = "GP5 (DIN 80 mm top-center of blind block)" },
+  { name = "Altitude dial", objects = ["Altitude dial"], x_mid = [0.048, 0.020], y_mid = [1.617, 0.025], z_mid = [0.708, 0.020], source = "GP5 (DIN 80 mm top-right of blind block)" },
+  { name = "Horizon dial", objects = ["Horizon dial"], x_mid = [-0.114, 0.020], y_mid = [1.617, 0.025], z_mid = [0.618, 0.020], source = "GP5 (DIN 100 mm lower-left of blind block)" },
+  { name = "Airspeed dial", objects = ["Airspeed dial"], x_mid = [-0.034, 0.020], y_mid = [1.617, 0.025], z_mid = [0.618, 0.020], source = "GP5 (DIN 80 mm lower-center of blind block)" },
+  # Port navigation column (Clock upper-left, Direction above AFN 2; GP5)
+  { name = "Clock dial", objects = ["Clock dial"], x_mid = [-0.214, 0.022], y_mid = [1.637, 0.025], z_mid = [0.742, 0.022], source = "GP5 (Bo-Uk 1 upper port brow)" },
+  { name = "Direction dial", objects = ["Direction dial"], x_mid = [-0.204, 0.022], y_mid = [1.637, 0.025], z_mid = [0.664, 0.022], source = "GP5 (Fuehrertochterkompass port of blind block)" },
+  { name = "Afn2 dial", objects = ["Afn2 dial"], x_mid = [-0.204, 0.022], y_mid = [1.637, 0.025], z_mid = [0.576, 0.022], source = "GP5 (AFN 2 homing indicator beneath compass)" },
+  # Center V-tongue (Coolant L / Fuel / Coolant R above Abwurfwaffe; GP5)
+  { name = "CoolantLeft dial", objects = ["CoolantLeft dial"], x_mid = [-0.098, 0.020], y_mid = [1.637, 0.025], z_mid = [0.520, 0.020], source = "GP5 (V-tongue port coolant)" },
+  { name = "Fuel dial", objects = ["Fuel dial"], x_mid = [-0.024, 0.020], y_mid = [1.637, 0.025], z_mid = [0.520, 0.020], source = "GP5 (V-tongue center fuel)" },
+  { name = "CoolantRight dial", objects = ["CoolantRight dial"], x_mid = [0.050, 0.020], y_mid = [1.637, 0.025], z_mid = [0.520, 0.020], source = "GP5 (V-tongue starboard coolant)" },
+  { name = "Abwurfwaffe pedestal", objects = ["Abwurfwaffe pedestal box"], x_mid = [0.000, 0.025], y_mid = [1.628, 0.030], z_mid = [0.415, 0.025], source = "GP5 (center lower bomb-release box)" },
+  # Starboard twin DB 605B engine bank + OAT + Oxygen + red Notwurf T-handle (GP5)
+  { name = "Oat dial", objects = ["Oat dial"], x_mid = [0.218, 0.022], y_mid = [1.637, 0.025], z_mid = [0.728, 0.022], source = "GP5 (upper starboard outside-air temp)" },
+  { name = "RpmLeft dial", objects = ["RpmLeft dial"], x_mid = [0.146, 0.020], y_mid = [1.637, 0.025], z_mid = [0.662, 0.020], source = "GP5 (DB 605B left tachometer)" },
+  { name = "RpmRight dial", objects = ["RpmRight dial"], x_mid = [0.218, 0.020], y_mid = [1.637, 0.025], z_mid = [0.662, 0.020], source = "GP5 (DB 605B right tachometer)" },
+  { name = "BoostLeft dial", objects = ["BoostLeft dial"], x_mid = [0.146, 0.020], y_mid = [1.637, 0.025], z_mid = [0.590, 0.020], source = "GP5 (DB 605B left manifold pressure)" },
+  { name = "BoostRight dial", objects = ["BoostRight dial"], x_mid = [0.218, 0.020], y_mid = [1.637, 0.025], z_mid = [0.590, 0.020], source = "GP5 (DB 605B right manifold pressure)" },
+  { name = "OilTempLeft dial", objects = ["OilTempLeft dial"], x_mid = [0.146, 0.020], y_mid = [1.637, 0.025], z_mid = [0.520, 0.020], source = "GP5 (DB 605B left oil temp)" },
+  { name = "OilTempRight dial", objects = ["OilTempRight dial"], x_mid = [0.218, 0.020], y_mid = [1.637, 0.025], z_mid = [0.520, 0.020], source = "GP5 (DB 605B right oil temp)" },
+  { name = "Oxygen dial", objects = ["Oxygen dial"], x_mid = [0.296, 0.025], y_mid = [1.637, 0.025], z_mid = [0.560, 0.025], source = "GP5, D.(Luft) T. 2110 G-4" },
+  { name = "Notwurf release T-handle", objects = ["Notwurf T-handle bar"], x_mid = [0.182, 0.030], y_mid = [1.608, 0.030], z_mid = [0.436, 0.025], source = "GP5 (red Rumpf-Notwurf below starboard boost)" },
+  # Main board, blind sub-panel, Revi 16B gunsight, windscreen & greenhouse arch (GP5, RAF)
+  { name = "main instrument board", objects = ["Main instrument board face"], x_size = [0.750, 0.030], y_mid = [1.638, 0.025], z_max = [0.802, 0.020], z_min = [0.360, 0.025], source = "GP5" },
+  { name = "blind-flying sub-panel", objects = ["Blind-flying sub-panel"], x_size = [0.254, 0.025], y_mid = [1.628, 0.025], z_max = [0.758, 0.020], z_min = [0.568, 0.020], source = "GP5" },
+  { name = "Revi 16B optical casting", objects = ["Revi 16B optical casting"], x_mid = [0.000, 0.015], y_mid = [1.545, 0.030], z_mid = [0.844, 0.025], source = "GP5, RAF" },
+  { name = "reflector glass", objects = ["ReflectorPane"], x_mid = [0.000, 0.010], y_mid = [1.545, 0.025], z_mid = [0.905, 0.015], source = "GP5, RAF" },
+  { name = "armoured windscreen", objects = ["ArmourPane"], y_min = [1.447, 0.035], y_max = [1.985, 0.035], z_min = [0.730, 0.035], z_max = [1.015, 0.030], source = "RAF, FM30" },
+  { name = "windscreen arch bow", objects = ["Inner WindscreenArch"], y_mid = [1.447, 0.035], z_max = [1.020, 0.030], source = "RAF, FM30" },
+  # Flight controls, floor, seat, head armour & twin-engine consoles (D.(Luft) T. 2110 G-4, RAF)
+  { name = "KG 13B control grip", objects = ["KG 13B grip head"], x_mid = [0.000, 0.015], y_mid = [1.394, 0.045], z_max = [0.653, 0.030], source = "D.(Luft) T. 2110 G-4" },
+  { name = "stick floor gimbal", objects = ["Stick floor gimbal"], y_mid = [1.440, 0.045], z_mid = [0.095, 0.030], source = "D.(Luft) T. 2110 G-4" },
+  { name = "rudder pedals", objects = ["Luftwaffe cast rudder pedal*"], x_size = [0.374, 0.040], y_mid = [1.853, 0.050], z_mid = [0.208, 0.035], source = "D.(Luft) T. 2110 G-4" },
+  { name = "cockpit floor", objects = ["RLM 02 floor pan"], z_min = [0.030, 0.030], source = "D.(Luft) T. 2110 G-4" },
+  { name = "pilot seat pan", objects = ["Pilot seat pan"], y_mid = [0.880, 0.050], z_mid = [0.178, 0.035], source = "RAF, D.(Luft) T. 2110 G-4" },
+  { name = "pilot leather headrest", objects = ["Pilot leather headrest"], y_mid = [0.508, 0.050], z_mid = [0.820, 0.040], source = "RAF, D.(Luft) T. 2110 G-4" },
+  { name = "twin DB 605B throttle quadrant", objects = ["DB 605B quadrant housing"], x_mid = [-0.332, 0.040], y_mid = [1.440, 0.050], z_mid = [0.451, 0.035], source = "D.(Luft) T. 2110 G-4" },
+  { name = "elevator trim handwheel", objects = ["Elevator trim wheel"], x_mid = [-0.260, 0.040], y_mid = [1.240, 0.050], z_mid = [0.384, 0.035], source = "D.(Luft) T. 2110 G-4" },
+  { name = "flap and gear selector box", objects = ["Flap and gear selector box"], x_mid = [-0.352, 0.040], y_mid = [1.145, 0.050], z_mid = [0.448, 0.035], source = "D.(Luft) T. 2110 G-4" },
+  { name = "Bordnetz breaker panel", objects = ["Bordnetz breaker chassis"], x_mid = [0.322, 0.040], y_mid = [1.478, 0.050], z_mid = [0.454, 0.035], source = "D.(Luft) T. 2110 G-4" },
+  { name = "FuG 16ZY radio box", objects = ["FuG 16ZY control chassis"], x_mid = [0.332, 0.040], y_mid = [1.298, 0.050], z_mid = [0.476, 0.035], source = "D.(Luft) T. 2110 G-4" },
+  { name = "starboard oxygen regulator", objects = ["Oxygen regulator body"], x_mid = [0.344, 0.040], y_mid = [1.115, 0.050], z_mid = [0.470, 0.035], source = "D.(Luft) T. 2110 G-4" },
+]
