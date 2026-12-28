@@ -1847,10 +1847,11 @@ def build_panel(c: Tu2ShowcaseCockpit, ext: dict) -> None:
         top_p = panel_pt(sx_s, 0.475 + dz, -0.016)
         c.rod("Panel support strut", top_p, (sx_s, top_p[1], FLOOR_Z + 0.010), .0100, "frame", 12)
 
-    # 1. Shock-Mounted VVS Primary Blind-Flying 6-Pack
+    # 1. Shock-Mounted VVS Primary Blind-Flying 6-Pack (Spec 0139: centered at X = 0.000
+    #    directly below the PBP-1 gunsight, matching File:Tupolev_Tu-2_Cockpit.jpg CC BY 2.0)
     blind_outline = [
-        (-0.224, 0.638 + dz), (0.036, 0.638 + dz), (0.038, 0.654 + dz), (0.038, 0.808 + dz),
-        (0.018, 0.820 + dz), (-0.206, 0.820 + dz), (-0.224, 0.804 + dz),
+        (-0.132, 0.638 + dz), (0.132, 0.638 + dz), (0.132, 0.804 + dz),
+        (0.114, 0.820 + dz), (-0.114, 0.820 + dz), (-0.132, 0.804 + dz),
     ]
     c.canted_plate("Blind-flying rubber gasket", blind_outline, 0.006, 0.007, "rubber", .002)
     c.canted_plate("Blind-flying sub-panel backing", blind_outline, BLIND_OFFSET_N - 0.002, 0.012, "subpanel", .0025)
@@ -1859,95 +1860,93 @@ def build_panel(c: Tu2ShowcaseCockpit, ext: dict) -> None:
     if b_face.data.polygons[0].normal.y > 0:
         b_face.data.flip_normals()
     n_dir = (0.0, -_CANT_COS, _CANT_SIN)
-    for sx, sz in ((-0.214, 0.648 + dz), (-0.208, 0.808 + dz), (0.026, 0.808 + dz), (0.026, 0.648 + dz)):
+    for sx, sz in ((-0.122, 0.648 + dz), (-0.116, 0.808 + dz), (0.116, 0.808 + dz), (0.122, 0.648 + dz)):
         c.disk("Shock mount grommet", panel_pt(sx, sz, BLIND_OFFSET_N + 0.003), .0055, .007, "rubber", 14, axis=n_dir)
         c.screw(panel_pt(sx, sz, BLIND_OFFSET_N + 0.008), .0022, axis=n_dir)
 
     blind_dials = (
-        ("Airspeed", -0.174, 0.772 + dz, 0.032, "needle", "frame"),
-        ("Horizon", -0.092, 0.773 + dz, 0.034, "horizon", "frame"),
-        ("Climb", -0.010, 0.772 + dz, 0.031, "needle", "frame"),
-        ("Altitude", -0.174, 0.688 + dz, 0.032, None, "frame"),
-        ("Direction", -0.092, 0.688 + dz, 0.033, "card", "frame"),
-        ("TurnBank", -0.010, 0.688 + dz, 0.031, None, "frame"),
+        ("Airspeed", -0.082, 0.772 + dz, 0.032, "needle", "frame"),
+        ("Horizon", 0.000, 0.773 + dz, 0.034, "horizon", "frame"),
+        ("Climb", 0.082, 0.772 + dz, 0.031, "needle", "frame"),
+        ("Altitude", -0.082, 0.688 + dz, 0.032, None, "frame"),
+        ("Direction", 0.000, 0.688 + dz, 0.033, "card", "frame"),
+        ("TurnBank", 0.082, 0.688 + dz, 0.031, None, "frame"),
     )
     for name, ix, iz, ir, action, fmat in blind_dials:
         c.instrument(name, ix, iz, ir, base_n_off=BLIND_OFFSET_N + 0.002, action=action, flange_mat=fmat)
 
-    c.face_canted("Altimeter thousands inset", panel_pt(-0.174, 0.677 + dz, BLIND_OFFSET_N + 0.008), 0.0095, "AltitudeThousands")
-    c.needle_canted("NeedleAltitudeThousands", panel_pt(-0.174, 0.677 + dz, BLIND_OFFSET_N + 0.0115), 0.0088, .0008)
-    c.needle_canted("NeedleAltitude", panel_pt(-0.174, 0.688 + dz, BLIND_OFFSET_N + 0.0135), 0.027, .0013)
-    c.disk("Altimeter center cap", panel_pt(-0.174, 0.688 + dz, BLIND_OFFSET_N + 0.0150), .0028, .002, "black", 14, axis=n_dir)
-    c.live.append(c.disk("SlipBall", panel_pt(-0.010, 0.676 + dz, BLIND_OFFSET_N + 0.0155), .0030, .005, "ink", 18, axis=n_dir))
+    c.face_canted("Altimeter thousands inset", panel_pt(-0.082, 0.677 + dz, BLIND_OFFSET_N + 0.008), 0.0095, "AltitudeThousands")
+    c.needle_canted("NeedleAltitudeThousands", panel_pt(-0.082, 0.677 + dz, BLIND_OFFSET_N + 0.0115), 0.0088, .0008)
+    c.needle_canted("NeedleAltitude", panel_pt(-0.082, 0.688 + dz, BLIND_OFFSET_N + 0.0135), 0.027, .0013)
+    c.disk("Altimeter center cap", panel_pt(-0.082, 0.688 + dz, BLIND_OFFSET_N + 0.0150), .0028, .002, "black", 14, axis=n_dir)
+    c.live.append(c.disk("SlipBall", panel_pt(0.082, 0.676 + dz, BLIND_OFFSET_N + 0.0155), .0030, .005, "ink", 18, axis=n_dir))
 
-    # 2. Twin Shvetsov ASh-82FN Engine Instrument Matrix (Starboard Side: X = +0.08..+0.29)
-    engine_row1 = (
-        ("RpmLeft", 0.084, 0.776 + dz, 0.025, "needle", "frame"),
-        ("RpmRight", 0.146, 0.776 + dz, 0.025, "needle", "frame"),
-        ("BoostLeft", 0.210, 0.776 + dz, 0.025, "needle", "oxide"),
-        ("BoostRight", 0.272, 0.776 + dz, 0.025, "needle", "oxide"),
+    # 2. Starboard 2x4 Vertical Twin Shvetsov ASh-82FN Engine Matrix (X = +0.168 / +0.232)
+    #    + Far-Starboard Systems Column (X = +0.296), matching Tupolev_Tu-2_Cockpit.jpg
+    engine_rows = (
+        ("RpmLeft", 0.168, 0.778 + dz, 0.024, "needle", "frame"),
+        ("RpmRight", 0.232, 0.778 + dz, 0.024, "needle", "frame"),
+        ("BoostLeft", 0.168, 0.714 + dz, 0.024, "needle", "oxide"),
+        ("BoostRight", 0.232, 0.714 + dz, 0.024, "needle", "oxide"),
+        ("CoolantLeft", 0.168, 0.650 + dz, 0.024, "needle", "frame"),
+        ("CoolantRight", 0.232, 0.650 + dz, 0.024, "needle", "frame"),
+        ("OilTempLeft", 0.168, 0.586 + dz, 0.024, "needle", "oxide"),
+        ("OilTempRight", 0.232, 0.586 + dz, 0.024, "needle", "oxide"),
     )
-    engine_row2 = (
-        ("CoolantLeft", 0.084, 0.708 + dz, 0.025, "needle", "frame"),
-        ("CoolantRight", 0.146, 0.708 + dz, 0.025, "needle", "frame"),
-        ("OilTempLeft", 0.210, 0.708 + dz, 0.025, "needle", "oxide"),
-        ("OilTempRight", 0.272, 0.708 + dz, 0.025, "needle", "oxide"),
+    stbd_sys_col = (
+        ("OilPressLeft", 0.296, 0.772 + dz, 0.021, None, "frame"),
+        ("OilPressRight", 0.296, 0.712 + dz, 0.021, None, "frame"),
+        ("FuelMain", 0.296, 0.652 + dz, 0.022, None, "frame"),
+        ("VoltsAmps", 0.296, 0.592 + dz, 0.021, None, "frame"),
+        ("Oxygen", 0.296, 0.532 + dz, 0.021, None, "oxygen_blue"),
     )
-    engine_row3 = (
-        ("OilPressLeft", 0.084, 0.640 + dz, 0.023, None, "frame"),
-        ("OilPressRight", 0.146, 0.640 + dz, 0.023, None, "frame"),
-        ("FuelMain", 0.210, 0.640 + dz, 0.024, None, "frame"),
-        ("Clock", 0.272, 0.640 + dz, 0.024, None, "frame"),
-    )
-    for row in (engine_row1, engine_row2, engine_row3):
-        for name, ix, iz, ir, action, fmat in row:
+    for group in (engine_rows, stbd_sys_col):
+        for name, ix, iz, ir, action, fmat in group:
             c.instrument(name, ix, iz, ir, base_n_off=0.002, action=action, flange_mat=fmat)
 
-    # 3. Port Auxiliary Strip (X = -0.284): Bomb Bay Doors, Flaps, Brake Air & Suction
+    # 3. Port Panel Section (X = -0.194 / -0.278): Clock, Bomb Bay, Flaps, Brake Air, Suction & Gear Lamps
     port_dials = (
-        ("BombBayInd", -0.284, 0.770 + dz, 0.024, None, "oxide"),
-        ("FlapInd", -0.284, 0.704 + dz, 0.024, None, "frame"),
-        ("BrakePress", -0.284, 0.638 + dz, 0.023, None, "frame"),
-        ("Suction", -0.284, 0.572 + dz, 0.022, None, "frame"),
+        ("Clock", -0.194, 0.776 + dz, 0.024, None, "frame"),
+        ("BombBayInd", -0.194, 0.710 + dz, 0.024, None, "oxide"),
+        ("FlapInd", -0.194, 0.644 + dz, 0.024, None, "frame"),
+        ("BrakePress", -0.278, 0.772 + dz, 0.023, None, "frame"),
+        ("Suction", -0.278, 0.708 + dz, 0.022, None, "frame"),
     )
     for name, ix, iz, ir, action, fmat in port_dials:
         c.instrument(name, ix, iz, ir, base_n_off=0.002, action=action, flange_mat=fmat)
 
-    # 4. Lower Flight / Undercarriage / 3-Axis Trim / Systems Row (Z = 0.568 + dz)
-    c.box("Undercarriage indicator box", panel_pt(-0.180, 0.568 + dz, 0.006), (.082, .016, .040),
+    c.box("Undercarriage indicator box", panel_pt(-0.236, 0.576 + dz, 0.006), (.082, .016, .040),
           "frame", .003, rotation=(-PANEL_CANT_RAD, 0, 0))
-    u_plq = panel_pt(-0.180, 0.578 + dz, 0.015)
+    u_plq = panel_pt(-0.236, 0.586 + dz, 0.015)
     c.placard_front("Undercarriage", u_plq[0], u_plq[1], u_plq[2], 0.072, 0.016, tilt_deg=PANEL_CANT_DEG)
     for gx, gname, gmat in (
-        (-0.204, "GearDownLeft", "green"),
-        (-0.180, "GearUp", "red"),
-        (-0.156, "GearDownRight", "green"),
+        (-0.260, "GearDownLeft", "green"),
+        (-0.236, "GearUp", "red"),
+        (-0.212, "GearDownRight", "green"),
     ):
-        c.disk("Gear lamp bezel", panel_pt(gx, 0.560 + dz, 0.014), .0060, .004, "steel", 16, axis=n_dir)
-        c.live.append(c.disk(gname, panel_pt(gx, 0.560 + dz, 0.017), .0045, .005, gmat, 16, axis=n_dir))
+        c.disk("Gear lamp bezel", panel_pt(gx, 0.568 + dz, 0.014), .0060, .004, "steel", 16, axis=n_dir)
+        c.live.append(c.disk(gname, panel_pt(gx, 0.568 + dz, 0.017), .0045, .005, gmat, 16, axis=n_dir))
 
-    c.instrument("PitchTrim", -0.074, 0.568 + dz, 0.021, base_n_off=0.003, action="needle", flange_mat="frame")
-    c.instrument("RollTrim", -0.012, 0.568 + dz, 0.021, base_n_off=0.003, action="needle", flange_mat="frame")
-    c.instrument("YawTrim", 0.050, 0.568 + dz, 0.021, base_n_off=0.003, action="needle", flange_mat="frame")
+    # 4. Lower Centered 3-Axis Trim Pod & Starboard Magneto Switch Plate
+    c.instrument("PitchTrim", -0.062, 0.568 + dz, 0.021, base_n_off=0.003, action="needle", flange_mat="frame")
+    c.instrument("RollTrim", 0.000, 0.568 + dz, 0.021, base_n_off=0.003, action="needle", flange_mat="frame")
+    c.instrument("YawTrim", 0.062, 0.568 + dz, 0.021, base_n_off=0.003, action="needle", flange_mat="frame")
 
-    c.instrument("Oxygen", 0.140, 0.568 + dz, 0.023, base_n_off=0.002, action=None, flange_mat="oxygen_blue")
-    c.instrument("VoltsAmps", 0.210, 0.568 + dz, 0.023, base_n_off=0.002, action=None, flange_mat="frame")
-
-    c.box("Magneto switch plate", panel_pt(0.290, 0.558 + dz, 0.004), (.082, .012, .058),
+    c.box("Magneto switch plate", panel_pt(0.200, 0.520 + dz, 0.004), (.082, .012, .052),
           "black", .0025, rotation=(-PANEL_CANT_RAD, 0, 0))
     for k in range(2):
-        mx = 0.270 + k * 0.036
-        p0 = panel_pt(mx, 0.570 + dz, 0.010)
-        p1 = panel_pt(mx, 0.576 + dz, 0.023)
+        mx = 0.182 + k * 0.036
+        p0 = panel_pt(mx, 0.530 + dz, 0.010)
+        p1 = panel_pt(mx, 0.536 + dz, 0.023)
         c.disk(f"Magneto nut {k}", p0, .0046, .005, "steel", 12, axis=n_dir)
         c.rod(f"Magneto toggle {k}", p0, p1, .0020, "alloy", 10)
-        c.disk(f"Starter button {k}", panel_pt(mx, 0.544 + dz, 0.014), .0068, .008, "brass", 14, axis=n_dir)
+        c.disk(f"Starter button {k}", panel_pt(mx, 0.506 + dz, 0.014), .0068, .008, "brass", 14, axis=n_dir)
 
-    lim_p = panel_pt(-0.155, 0.492 + dz, 0.005)
+    lim_p = panel_pt(-0.210, 0.484 + dz, 0.005)
     c.placard_front("Limits", lim_p[0], lim_p[1], lim_p[2], 0.178, 0.023, tilt_deg=PANEL_CANT_DEG)
-    tr_p = panel_pt(0.025, 0.492 + dz, 0.005)
+    tr_p = panel_pt(-0.040, 0.484 + dz, 0.005)
     c.placard_front("TrimPlq", tr_p[0], tr_p[1], tr_p[2], 0.090, 0.023, tilt_deg=PANEL_CANT_DEG)
-    sg_p = panel_pt(0.165, 0.492 + dz, 0.005)
+    sg_p = panel_pt(0.075, 0.484 + dz, 0.005)
     c.placard_front("SightPlq", sg_p[0], sg_p[1], sg_p[2], 0.098, 0.023, tilt_deg=PANEL_CANT_DEG)
 
 

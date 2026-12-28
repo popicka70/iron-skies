@@ -632,7 +632,7 @@ public static class SpitfireCockpitMotionModel
             // Me 262: under the peak teardrop crown (Z=0.855 at Y=-0.44), aligned to stepped panel.
             "me262-a1a" => (0.0f, 0.720f, 0.44f),
             "ho229-v3" => (0.0f, 0.90f, -2.50f),
-            "me163-b1a" => (0.0f, 0.82f, -0.88f),
+            "me163-b1a" => (0.0f, 0.70f, -0.88f),
             "p38j" => (0.0f, 0.740f, -0.08f),
             "p39q" => (0.0f, 0.635f, -0.160f),
             // Mosquito: centered cleanly on seat datum (-0.238); widened flat windscreen clears port mullion by >=110 mm.
@@ -645,7 +645,7 @@ public static class SpitfireCockpitMotionModel
             "a20g" => (0.0f, 1.120f, -1.900f),
             "ju88-a4" => (-0.220f, 1.815f, -2.080f),
             "b25j" => (-0.270f, 1.135f, -2.550f),
-            "b26b" => (-0.270f, 1.145f, -1.750f),
+            "b26b" => (-0.270f, 0.840f, -3.170f),
             "he111-h16" => (-0.285f, 0.715f, -2.260f),
             "c47" => (-0.340f, 1.220f, -4.480f),
             "b17g" => (-0.420f, 0.345f, -2.250f),

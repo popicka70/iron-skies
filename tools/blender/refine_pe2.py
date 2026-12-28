@@ -19,6 +19,7 @@ from typing import Callable, Sequence
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from vvs_refine import *  # noqa: E402,F403
 from vvs_refine import ROOT, Matrix, Vector, bmesh, bpy, export_aircraft_glb  # noqa: E402
+from exterior_hide_cap import hang_parts  # noqa: E402
 
 XC, ZC = 2.28, -0.245          # nacelle axis
 WING_DROP = 0.17               # inner wing sits this much lower on both drawings
@@ -496,9 +497,10 @@ def radiator_inlets() -> None:
 
 FIN_TOP, FIN_H, FIN_LE, FIN_C = 1.685, 1.815, -6.360, 1.520
 # height fraction from the top, front edge, rear edge (fractions of the chord, 0 = front)
-EGG = [(.000, .478, .478), (.012, .385, .565), (.035, .300, .640), (.075, .232, .706), (.130, .172, .776), (.213, .118, .844),
-       (.339, .058, .930), (.476, .015, .985), (.600, .000, 1.000), (.718, .028, .988), (.813, .085, .940), (.880, .150, .880),
-       (.930, .225, .805), (.965, .310, .715), (.988, .395, .620), (1.00, .505, .505)]
+EGG = [(.000, .555, .555), (.012, .465, .645), (.035, .385, .712), (.072, .312, .765), (.130, .240, .825),
+       (.213, .178, .882), (.251, .158, .905), (.330, .125, .942), (.450, .062, .982), (.580, .008, 1.000),
+       (.640, .000, .998), (.718, .028, .988), (.813, .085, .940), (.880, .150, .880), (.930, .225, .805),
+       (.965, .310, .715), (.988, .395, .620), (1.00, .505, .505)]
 _EGG_ROWS = [(-t, a, b) for t, a, b in EGG]
 _EGG_FINE = [(i / 1200, *lerp(_EGG_ROWS, -i / 1200)) for i in range(1201)]
 
@@ -730,6 +732,66 @@ def control_surface_shading() -> None:
         me.set_sharp_from_angle(angle=math.radians(28))
 
 
+def nose_profile() -> None:
+    """Spec 0140: raise bloated lower glazed nose chin (+21..31 cm at y=+2.70..+3.50) and sleek upper nose deck.
+
+    Measured independently on GVG/PD Pe-2FT (1:1), FM 30-30 p.453 (600 dpi), and Warsaw museum photos.
+    Applies identically to FuselageFront, FuselageCenter, NoseAndWaistGlass, and CabinBulkheads so
+    glazing stays flush; stays strictly below z=+0.15 (chin) or ahead of y=+3.08 (upper deck),
+    leaving WindscreenFrame, Canopy, pe2_cockpit.glb (FLOOR_Z=+0.220), wings, and nacelles untouched.
+    """
+    # Target lower nose chin lift (y, dz_at_belly, z_belly_old) sorted by falling y
+    chin_table = (
+        (4.35, 0.000,  0.140),
+        (4.20, 0.000,  0.032),
+        (4.00, 0.015, -0.059),
+        (3.80, 0.060, -0.173),
+        (3.60, 0.135, -0.285),
+        (3.40, 0.215, -0.394),
+        (3.20, 0.285, -0.513),
+        (3.00, 0.315, -0.603),
+        (2.80, 0.285, -0.675),
+        (2.70, 0.245, -0.698),
+        (2.50, 0.145, -0.740),
+        (2.30, 0.060, -0.770),
+        (2.05, 0.000, -0.795),
+    )
+    # Subtle upper nose deck sleeking ahead of WindscreenFrame (y >= 3.08, z > 0.30)
+    top_table = (
+        (4.30,  0.000),
+        (4.00, -0.012),
+        (3.80, -0.024),
+        (3.55, -0.036),
+        (3.40, -0.036),
+        (3.22, -0.018),
+        (3.08,  0.000),
+    )
+
+    def _sstep(t: float) -> float:
+        t = max(0.0, min(1.0, t))
+        return t * t * (3.0 - 2.0 * t)
+
+    for name in ("FuselageFront", "FuselageCenter", "NoseAndWaistGlass", "CabinBulkheads"):
+        o = bpy.data.objects.get(name)
+        if o is None or o.type != "MESH":
+            continue
+        with world_bmesh(o) as bm:
+            for v in bm.verts:
+                y, z = v.co.y, v.co.z
+                if 2.05 < y < 4.35 and z < 0.15:
+                    dz_b, z_b = lerp(chin_table, y)
+                    if dz_b > 0.0:
+                        # Linearly compress [z_b, 0.15] -> [z_b + dz_b, 0.15] with C1 transition at z = 0.15
+                        span = max(0.15 - z_b, 0.05)
+                        w = _sstep((0.15 - z) / span)
+                        v.co.z += dz_b * w
+                elif 3.08 < y < 4.30 and z > 0.30:
+                    dz_t = lerp(top_table, y)[0]
+                    if dz_t < 0.0:
+                        w = _sstep((z - 0.30) / 0.35)
+                        v.co.z += dz_t * w
+
+
 def main() -> None:
     if "--ventral-cap-only" in sys.argv:
         add_ventral_cap_to_finished_scene()
@@ -742,9 +804,11 @@ def main() -> None:
     propellers()
     radiator_inlets()
     fins()
+    nose_profile()
     main_gear()
     crew()
     ventral_hide_cap()
+    hang_parts("pe2", only_new=True)
     control_surface_shading()
     finish("pe2", args)
 

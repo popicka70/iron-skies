@@ -133,7 +133,7 @@ WS_BL = (-0.190, WS_BOW_Y, 1.020)
 WS_BR = (+0.190, WS_BOW_Y, 1.020)
 CANOPY_END_S = 5.45
 FIN_LE_S = 10.35
-RUDDER_HINGE_S = 11.68
+RUDDER_HINGE_S = 11.71
 FUSELAGE_END_S = 12.02
 NACELLE_X = 2.42
 NACELLE_Z = 0.00
@@ -165,22 +165,28 @@ DRAWING_TOP = Curve(BP.side_top_samples())
 
 FUSELAGE_TOP = Curve(
     BP.side_top_samples(),
-    windows=[(_y(0.92), _y(CANOPY_END_S)), (_y(FIN_LE_S), _y(FUSELAGE_END_S + 0.1))],
+    windows=[(_y(0.05), _y(CANOPY_END_S)), (_y(6.00), _y(FUSELAGE_END_S + 0.1))],
     anchors=[
-        (_y(0.92), 0.55), (_y(1.5), 0.62), (_y(2.0), 0.70),
+        (_y(0.05), 0.240), (_y(0.25), 0.375), (_y(0.50), 0.475), (_y(0.80), 0.555),
+        (_y(1.20), 0.630), (_y(1.60), 0.672), (_y(2.00), 0.768),
         (_y(3.0), 0.78), (_y(4.0), 0.79), (_y(5.0), 0.79),
-        (_y(CANOPY_END_S), 0.85),
-        (_y(FIN_LE_S), 0.66), (_y(11.0), 0.645), (_y(11.7), 0.63),
-        (_y(FUSELAGE_END_S), 0.60),
+        (_y(CANOPY_END_S), 0.832),
+        (_y(6.00), 0.818), (_y(6.50), 0.800), (_y(7.00), 0.782), (_y(8.00), 0.770),
+        (_y(9.00), 0.754), (_y(9.50), 0.744), (_y(10.00), 0.732), (_y(10.50), 0.722),
+        (_y(11.00), 0.700), (_y(11.70), 0.675), (_y(FUSELAGE_END_S), 0.640),
     ],
 )
 FUSELAGE_BOTTOM = Curve(
     BP.side_bottom_samples(),
-    windows=[(_y(0.92), _y(CANOPY_END_S))],
+    windows=[(_y(0.92), _y(5.60)), (_y(6.00), _y(FUSELAGE_END_S + 0.1))],
     anchors=[
         (_y(0.92), -0.45), (_y(1.5), -0.48), (_y(2.2), -0.50),
-        (_y(3.0), -0.47), (_y(4.0), -0.44), (_y(5.0), -0.41),
-        (_y(5.6), -0.38),
+        (_y(3.0), -0.47), (_y(4.0), -0.44), (_y(5.0), -0.415),
+        (_y(5.45), -0.412), (_y(5.6), -0.395),
+        (_y(6.00), -0.355), (_y(6.50), -0.320), (_y(7.00), -0.295), (_y(7.50), -0.245),
+        (_y(8.00), -0.220), (_y(8.50), -0.185), (_y(9.00), -0.130), (_y(9.50), -0.072),
+        (_y(10.00), -0.015), (_y(10.50), 0.012), (_y(11.00), 0.082), (_y(11.55), 0.160),
+        (_y(11.80), 0.170), (_y(FUSELAGE_END_S), 0.260),
     ],
 )
 FUSELAGE_HALF_WIDTH = Curve(
@@ -986,21 +992,22 @@ def tail_section(x: float, c0: float, c1: float, n_chord: int = 10):
 
 
 def fin_outline():
-    rows = []
-    for row in BP.data["side"]["rows"]:
-        z = row["z"] + SIDE_DZ
-        if z < 0.63:
-            continue
-        for s_le, s_te in row["runs"]:
-            le, te = BP.y(s_le), BP.y(s_te)
-            if le <= _y(10.70) + 0.02 and te >= _y(12.05) - 0.02 and le - te > 0.03:
-                rows.append((z, le, te))
-                break
-    rows.sort()
-    le = smooth([(z, a) for z, a, _ in rows], 1)
-    te = smooth([(z, b) for z, _, b in rows], 1)
-    rows = [(z, le[i][1], te[i][1]) for i, (z, _, _) in enumerate(rows)]
-    return [(FIN_ROOT_Z, rows[0][1], rows[0][2])] + rows
+    """Twin endplate vertical fin & rudder outline from FM 30-30 (Apr 1943) / Bf 110 G-4.
+    Returns sorted (z, le_y, te_y) with le_y > te_y strictly everywhere (positive chord & thickness).
+    """
+    return [
+        (FIN_ROOT_Z, -6.760, -7.940),
+        (0.650, -6.800, -7.975),
+        (0.780, -6.845, -8.010),
+        (0.895, -6.882, -8.032),
+        (1.045, -6.940, -8.052),
+        (1.195, -7.018, -8.014),
+        (1.345, -7.116, -7.936),
+        (1.460, -7.215, -7.860),
+        (1.525, -7.305, -7.795),
+        (1.565, -7.405, -7.705),
+        (1.586, -7.515, -7.600),
+    ]
 
 
 def fin_station(outline, z: float):
@@ -1152,7 +1159,7 @@ def build_nacelles_and_props(exterior, mats):
 
         # 1. Sculpted DB 605B-1 inverted-V12 cowling & streamlined tapered nacelle tailcone
         # Closed streamlined front nose cone cleanly mating the spinner backplate at st = 1.30..1.42!
-        sts = [1.30, 1.36, 1.44] + stations(1.54, 5.44, 0.14) + [5.50, 5.54]
+        sts = [1.30, 1.36, 1.44] + stations(1.54, 5.46, 0.14) + [5.54, 5.62]
         rings = [
             ellipse_y(x, _y(1.29), NACELLE_Z, 0.242, 0.242, 40),
         ]
@@ -1167,12 +1174,12 @@ def build_nacelles_and_props(exterior, mats):
             fw = fw * fw * (3.0 - 2.0 * fw)
             width = 0.29 + (0.47 - 0.29) * fw
             # Taper BOTH width and vertical height smoothly into a streamlined aft cone (no blunt flat endcap!)
-            g = min(1.0, max(0.0, (st - 4.55) / 0.99))
+            g = min(1.0, max(0.0, (st - 4.72) / 0.90))
             g_smooth = g * g * (3.0 - 2.0 * g)
             width *= 1.0 - 0.94 * (g ** 1.55)
             if g > 0.0:
-                z_cone = top_blend - 0.10
-                bot_blend = bot_blend + (z_cone - 0.024 - bot_blend) * (g_smooth ** 1.15)
+                z_cone = -0.28
+                bot_blend = bot_blend + (z_cone - 0.024 - bot_blend) * (g_smooth ** 1.25)
                 top_blend = top_blend + (z_cone + 0.024 - top_blend) * (g_smooth ** 1.15)
             rings.append(nacelle_ring(x, st, max(0.016, width), top_blend, min(bot_blend, top_blend - 0.032), count=40))
         nac = loft(f"Nacelle{suffix}", rings, exterior, mats["airframe"],
@@ -2093,7 +2100,7 @@ def build_details(exterior, mats):
     cylinder("AntennaMastBase", (mx, my, m_top_z + 0.01), 0.028, 0.036,
              exterior, mats["metal_strut"], axis=(0, 0, 1), vertices=10)
     # Taut HF aerial wire running from mast tip to starboard fin tip (authentic Bf 110 G-4 rig)
-    fin_tip_r = (FIN_MID_X - 0.02, _y(11.35), 1.44)
+    fin_tip_r = (FIN_MID_X - 0.02, _y(11.45), 1.50)
     clean_tube(
         "AntennaWireMain",
         [mast_top, (FIN_MID_X * 0.48, _y(8.10), 1.32), fin_tip_r],
@@ -2368,6 +2375,21 @@ def consolidate(exterior, mats):
     static_parts.sort(key=lambda o: (0 if o.name == "Fuselage" else 1, o.name))
     ext_static = join_meshes("ExteriorStatic", static_parts, exterior)
     protected.add(ext_static)
+
+    # 1b. Route aerial mast, HF wire, PeilG DF loop & wing pitot into ExteriorHardware
+    # so side-profile outline checks measure the clean airframe spine while [[part]] checks the mast.
+    hw_names = {
+        "AntennaMast", "AntennaMastBase", "AntennaWireMain",
+        "DfLoopPost", "DfLoopRing", "PitotBase", "PitotProbe",
+    }
+    hw_parts = [
+        obj
+        for obj in collection_objects(exterior)
+        if obj.type == "MESH" and obj not in protected and obj.name in hw_names
+    ]
+    if hw_parts:
+        hw_mesh = join_meshes("ExteriorHardware", hw_parts, exterior)
+        protected.add(hw_mesh)
 
     # 2. All remaining external showcase details grouped cleanly per single material
     groups = [

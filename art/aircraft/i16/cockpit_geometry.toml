@@ -19,12 +19,13 @@ whitelist = { "ReflectorPane*" = "PAK-1 optical combiner carried by lower corner
 
 [skin]
 intrusion_objects = ["FuselageFront", "FuselageRear", "ExteriorStatic"]
-intrusion_box = { min_m = [-0.36, -1.77, -0.35], max_m = [0.36, -0.83, 0.78] }
+intrusion_box = { min_m = [-0.36, -1.77, -0.35], max_m = [0.36, -0.71, 0.78] }
 penetration_exceptions = { "CabinShadow*" = "shadow-only cabin proxy, not a physical fitting", "* shadow" = "shadow-only canopy frame proxy, not a physical fitting" }
 
 [pilot]
 eye_m = [0.0, -1.340, 0.765]
-windscreen_bow_z_m = 0.862
+windscreen_bow_z_m = 0.844
+open_cockpit = true
 reflector_objects = ["ReflectorPane"]
 frame_materials = ["*Frame*"]
 panel_materials = ["*Crackle*", "*Blind*"]
@@ -39,3 +40,67 @@ deck_objects = ["Forward cowl glare deck"]
 [bar_ends]
 gate = true
 bars = ["Inner *"]
+
+# Measured cockpit stations of the Polikarpov I-16 Type 24 (1940, Shvetsov M-63)
+# in the frame of the model (x right, y forward, z up, metres; spec 0139).
+# Sources (independent primary manuals & CC BY/CC0 museum cockpit photos; zero reference-photos/ committed):
+#   TO    NKAP USSR "Самолет И-16 тип 24 с мотором М-63 — Техническое описание" (1940, Public Domain):
+#         birch-plywood monocoque (`shpon`) open cockpit, 496 mm wide VVS metric instrument panel
+#         (3 rows: US-800 ASI, AGP-2 horizon + slip ball, VR-30 VSI, TE-22 RPM, MV-16 boost;
+#         VD-12 altimeter, KI-11 compass, TCT-9 CHT, TUE-48 oil temp, fuel; AChS-1 clock,
+#         EM-10 oil press, 50 atm air, weapon arming plate), centered PAK-1 reflector sight on
+#         forward glare deck, wrap-around open-cockpit windscreen, 8.5 mm armoured backrest,
+#         port M-63 triple quadrant / trim wheel / flap lever / radial cowl shutter wheel,
+#         and iconic starboard manual cable undercarriage retraction hand-crank.
+#   MC    Military Aviation Museum surviving airworthy I-16 Type 24 c/n 2421028 cockpit & exterior
+#         photographs (CC BY 2.0, Wikimedia Commons) & Flying Heritage c/n 2421014 (CC0) — verifies
+#         open-cockpit windscreen foot (y=-0.700 m), bow over instrument panel (y=-0.940 m, z=0.844 m),
+#         aft wrap arch (y=-1.175 m, z=0.850 m), padded brown leather coaming & headrest, and
+#         pilot eye (y=-1.340 m, z=+0.765 m).
+[layout]
+item = [
+  { name = "pilot's eye", eye = true, y_mid = [-1.340, 0.045], z_mid = [0.765, 0.030], source = "TO, MC" },
+  # Row 1: Flight & Shvetsov M-63 primary engine instruments (US-800, AGP-2 + SlipBall, VR-30, TE-22, MV-16)
+  { name = "Airspeed dial", objects = ["Airspeed dial"], x_mid = [-0.164, 0.018], y_mid = [-0.936, 0.025], z_mid = [0.502, 0.018], source = "TO, MC (US-800)" },
+  { name = "Horizon dial", objects = ["Horizon dial"], x_mid = [-0.086, 0.018], y_mid = [-0.933, 0.025], z_mid = [0.514, 0.018], source = "TO, MC (AGP-2)" },
+  { name = "SlipBall", objects = ["SlipBall"], x_mid = [-0.086, 0.018], y_mid = [-0.952, 0.025], z_mid = [0.482, 0.018], source = "TO, MC" },
+  { name = "Climb dial", objects = ["Climb dial"], x_mid = [-0.008, 0.018], y_mid = [-0.933, 0.025], z_mid = [0.512, 0.018], source = "TO, MC (VR-30)" },
+  { name = "Rpm dial", objects = ["Rpm dial"], x_mid = [0.070, 0.018], y_mid = [-0.931, 0.025], z_mid = [0.511, 0.018], source = "TO, MC (TE-22)" },
+  { name = "Boost dial", objects = ["Boost dial"], x_mid = [0.148, 0.018], y_mid = [-0.934, 0.025], z_mid = [0.502, 0.018], source = "TO, MC (MV-16)" },
+  # Row 2: Navigation & M-63 CHT / Oil Temp / Fuel (VD-12, KI-11, TCT-9, TUE-48, Fuel)
+  { name = "Altitude dial", objects = ["Altitude dial"], x_mid = [-0.164, 0.018], y_mid = [-0.957, 0.025], z_mid = [0.429, 0.018], source = "TO, MC (VD-12)" },
+  { name = "Direction dial", objects = ["Direction dial"], x_mid = [-0.086, 0.018], y_mid = [-0.957, 0.025], z_mid = [0.429, 0.018], source = "TO, MC (KI-11)" },
+  { name = "Coolant dial", objects = ["Coolant dial"], x_mid = [-0.008, 0.018], y_mid = [-0.954, 0.025], z_mid = [0.432, 0.018], source = "TO, MC (TCT-9 CHT)" },
+  { name = "OilTemp dial", objects = ["OilTemp dial"], x_mid = [0.070, 0.018], y_mid = [-0.954, 0.025], z_mid = [0.432, 0.018], source = "TO, MC (TUE-48)" },
+  { name = "Fuel dial", objects = ["Fuel dial"], x_mid = [0.148, 0.018], y_mid = [-0.955, 0.025], z_mid = [0.429, 0.018], source = "TO, MC" },
+  # Row 3: AChS-1 Clock, EM-10 Oil Pressure, 50 atm Air & Weapon Arming Plate
+  { name = "Clock dial", objects = ["Clock dial"], x_mid = [-0.164, 0.018], y_mid = [-0.978, 0.025], z_mid = [0.350, 0.018], source = "TO, MC (AChS-1)" },
+  { name = "OilPressure dial", objects = ["OilPressure dial"], x_mid = [-0.008, 0.018], y_mid = [-0.978, 0.025], z_mid = [0.350, 0.018], source = "TO, MC (EM-10)" },
+  { name = "AirPressure dial", objects = ["AirPressure dial"], x_mid = [0.062, 0.018], y_mid = [-0.978, 0.025], z_mid = [0.350, 0.018], source = "TO, MC" },
+  { name = "weapons control plate", objects = ["Weapons control plate"], x_mid = [0.146, 0.020], y_mid = [-0.976, 0.025], z_mid = [0.349, 0.020], source = "TO, MC (ShVAK/ShKAS)" },
+  # Instrument boards, PAK-1 reflector sight, wrap-around open-cockpit windscreen & sills
+  { name = "main instrument panel", objects = ["Main instrument panel"], x_size = [0.496, 0.025], y_mid = [-0.947, 0.025], z_max = [0.569, 0.020], z_min = [0.291, 0.025], source = "TO, MC" },
+  { name = "blind-flying subpanel", objects = ["Blind-flying subpanel"], x_size = [0.250, 0.025], y_mid = [-0.941, 0.025], z_max = [0.553, 0.020], z_min = [0.380, 0.020], source = "TO, MC" },
+  { name = "PAK-1 optical housing", objects = ["PAK-1 optical housing"], x_mid = [0.000, 0.015], y_mid = [-1.070, 0.030], z_mid = [0.694, 0.025], source = "TO, MC" },
+  { name = "reflector glass", objects = ["ReflectorPane"], x_size = [0.080, 0.015], y_mid = [-1.070, 0.030], z_mid = [0.765, 0.015], source = "TO, MC" },
+  { name = "flat front windscreen pane", objects = ["ArmourPane"], x_size = [0.224, 0.025], y_min = [-0.940, 0.025], y_max = [-0.700, 0.025], z_min = [0.640, 0.025], z_max = [0.840, 0.025], source = "TO, MC" },
+  { name = "windscreen bow", objects = ["Inner Windscreen"], y_mid = [-0.940, 0.025], z_max = [0.844, 0.025], source = "TO, MC" },
+  { name = "windscreen sills", objects = ["Inner WindscreenSill*"], x_size = [0.460, 0.040], y_min = [-1.175, 0.025], y_max = [-0.700, 0.025], source = "TO, MC" },
+  # Primary flight controls, floor pan, M-63 firewall, seat, 8.5 mm armour, leather coaming & headrest
+  { name = "I-16 stick grip", objects = ["I-16 stick grip body"], x_mid = [-0.006, 0.025], y_mid = [-1.188, 0.055], z_max = [0.251, 0.040], source = "TO, MC" },
+  { name = "I-16 control column", objects = ["I-16 control column shaft"], y_mid = [-1.146, 0.055], z_min = [-0.175, 0.040], source = "TO, MC" },
+  { name = "rudder pedals", objects = ["VVS cast rudder pedal*"], x_size = [0.352, 0.045], y_mid = [-0.872, 0.060], z_mid = [-0.022, 0.045], source = "TO, MC" },
+  { name = "cockpit floor", objects = ["Cockpit floor pan"], z_min = [-0.228, 0.045], source = "TO" },
+  { name = "forward M-63 firewall", objects = ["Forward M-63 firewall"], y_mid = [-0.730, 0.060], source = "TO, MC" },
+  { name = "seat base frame", objects = ["Pilot seat base frame"], y_mid = [-1.400, 0.055], z_min = [-0.170, 0.045], source = "TO, MC" },
+  { name = "8.5 mm rear armour plate", objects = ["Rear 8.5mm armour plate"], y_mid = [-1.578, 0.045], z_max = [0.670, 0.030], source = "TO, MC" },
+  { name = "leather headrest bolster", objects = ["Leather headrest bolster"], y_mid = [-1.545, 0.045], z_mid = [0.618, 0.035], source = "TO, MC" },
+  { name = "padded leather coaming rim", objects = ["Padded leather cockpit coaming rim"], x_size = [0.452, 0.040], y_max = [-1.175, 0.030], z_mid = [0.545, 0.035], source = "TO, MC" },
+  # Port M-63 quadrant / trim / flaps / cowl shutters & Starboard manual cable gear hand-crank / electrical
+  { name = "M-63 throttle quadrant", objects = ["M-63 quadrant housing"], x_mid = [-0.275, 0.035], y_mid = [-1.160, 0.055], z_mid = [0.222, 0.035], source = "TO, MC" },
+  { name = "elevator trim mount", objects = ["Trim wheel mount block"], x_mid = [-0.234, 0.035], y_mid = [-1.330, 0.055], z_mid = [0.216, 0.035], source = "TO, MC" },
+  { name = "flap sector quadrant", objects = ["Flap sector quadrant"], x_mid = [-0.284, 0.035], y_mid = [-1.450, 0.055], z_mid = [0.218, 0.035], source = "TO, MC" },
+  { name = "cowl shutter handwheel", objects = ["CowlShutterWheel knurled rim"], x_mid = [-0.268, 0.035], y_mid = [-1.260, 0.055], z_mid = [0.090, 0.035], source = "TO, MC" },
+  { name = "manual gear hand-crank", objects = ["Gear crank hub"], x_mid = [0.252, 0.035], y_mid = [-1.220, 0.055], z_mid = [0.268, 0.035], source = "TO, MC" },
+  { name = "starboard electrical panel", objects = ["Electrical switchboard chassis"], x_mid = [0.276, 0.035], y_mid = [-1.430, 0.055], z_mid = [0.220, 0.035], source = "TO, MC" },
+]

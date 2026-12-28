@@ -506,32 +506,89 @@ def rebuild_endplate_rudder(
     def cosine_u(n: int) -> list[float]:
         return [0.5 * (1.0 - math.cos(math.pi * i / (n - 1))) for i in range(n)]
 
-    z0 = z_bot + 0.025
-    z1 = z_top - 0.025
-    stations = [z0 + (z1 - z0) * i / (n_span - 1) for i in range(n_span)]
+    # Smooth ovoid upper trailing-edge contour for Tu-2S twin endplate fins/rudders
+    # (C1-tangent to the existing lower rudder TE at z=0.65, y=-8.930, meeting the
+    # static fin contour at hinge y=-8.260, z=+1.783; verified against Tupolev_Tu-2_23Jun1945.jpg,
+    # GVG/PD/2.1, and FM 30-30 p.457).
+    def ovoid_te_y(z: float, y_te_env: float) -> float:
+        zc, yc, ry, rz = 0.580, -8.020, 0.910, 1.245
+        if z <= zc:
+            return y_te_env
+        v = (z - zc) / rz
+        if v >= 1.0:
+            return y_te_env
+        y_ov = yc - ry * math.sqrt(max(0.0, 1.0 - v * v))
+        if y_ov >= hinge_y - 0.008:
+            return y_te_env
+        # Smooth ramp from 0 at z=0.58 to 1 at z=0.83 so lower rudder is untouched
+        blend = max(0.0, min(1.0, (z - zc) / 0.25))
+        blend = blend * blend * (3.0 - 2.0 * blend)
+        return y_te_env + blend * min(0.0, y_ov - y_te_env)
+
+    # Spec 0140: find exact bottom/top extent of the ovoid endplate envelope at the hinge
+    # instead of hardcoding z_bot=-0.140 / dropping stations with chord < 8 cm (which
+    # left an 11.1 cm top cliff and 7.4 cm bottom step at y = -8.26).
+    def has_rudder_section(z: float) -> bool:
+        if x_width(hinge_y, z) is None and x_width(hinge_y + 0.015, z) is None:
+            return False
+        y_te_raw = trailing_y(z, hinge_y + 0.006)
+        return ovoid_te_y(z, y_te_raw) < hinge_y - 0.010
+
+    z_scan = [-0.45 + 0.005 * i for i in range(520)]
+    valid_scan = [z for z in z_scan if has_rudder_section(z)]
+    if len(valid_scan) >= 2:
+        # Refine exact bottom and top limits by binary search
+        lo_a, lo_b = valid_scan[0] - 0.005, valid_scan[0]
+        for _ in range(10):
+            mid = 0.5 * (lo_a + lo_b)
+            if has_rudder_section(mid):
+                lo_b = mid
+            else:
+                lo_a = mid
+        z_lo_exact = lo_b
+
+        hi_a, hi_b = valid_scan[-1], valid_scan[-1] + 0.005
+        for _ in range(10):
+            mid = 0.5 * (hi_a + hi_b)
+            if has_rudder_section(mid):
+                hi_a = mid
+            else:
+                hi_b = mid
+        z_hi_exact = hi_a
+    else:
+        z_lo_exact, z_hi_exact = z_bot, z_top
+
+    # Cosine-clustered stations trace the rounded ovoid top & bottom smoothly to the hinge
+    n_dense = max(n_span, 32)
+    z0 = z_lo_exact + 0.005
+    z1 = z_hi_exact - 0.005
+    stations = [z0 + (z1 - z0) * u for u in cosine_u(n_dense)]
     arc = [math.radians(a) for a in (90, 60, 30, 0, -30, -60, -90)]
 
     rings = []
     radii = []
     valid_zs = []
     for z in stations:
-        y_te = trailing_y(z, hinge_y + 0.01)
-        if y_te > hinge_y - 0.08:
+        y_te_env = trailing_y(z, hinge_y + 0.006)
+        y_te = ovoid_te_y(z, y_te_env)
+        if y_te > hinge_y - 0.008:
             continue
         xw = x_width(hinge_y, z)
         if xw is None:
-            xw = x_width(hinge_y + 0.02, z)
+            xw = x_width(hinge_y + 0.015, z)
         if xw is None:
             continue
         xc = 0.5 * (xw[0] + xw[1])
-        r = max(0.012, min(0.085, 0.5 * (xw[1] - xw[0]) * 0.94))
+        r = max(0.006, min(0.085, 0.5 * (xw[1] - xw[0]) * 0.94))
         radii.append(r)
         valid_zs.append(z)
 
         stbd_pts, port_pts = [], []
         for u in cosine_u(n_chord)[:-1]:
             y = y_te + u * (hinge_y - y_te)
-            w = x_width(y, z)
+            # Sample envelope thickness at matching fractional chord so airfoil stays smooth
+            y_src = y_te_env + u * (hinge_y - y_te_env) if y_te_env < hinge_y - 0.005 else hinge_y
+            w = x_width(y_src, z)
             if w is None:
                 hw = max(0.003, r * (0.18 + 0.82 * u))
                 xl, xr = xc - hw, xc + hw
@@ -546,12 +603,12 @@ def rebuild_endplate_rudder(
         rings.append(stbd_pts + nose + list(reversed(port_pts)))
 
     if len(rings) >= 2:
-        for end_idx, dz_cap, insert_front in ((0, -0.020, True), (-1, +0.020, False)):
+        for end_idx, z_cap, insert_front in ((0, z_lo_exact, True), (-1, z_hi_exact, False)):
             ref = rings[end_idx]
             ys_r = [p[1] for p in ref]
-            ym = 0.5 * (min(ys_r) + max(ys_r))
-            z_cap = ref[0][2] + dz_cap
-            cap_ring = [(x_center + (p[0] - x_center) * 0.35, ym + (p[1] - ym) * 0.72, z_cap) for p in ref]
+            # Pull cap gently toward hinge edge where the ovoid contour meets the cut plane
+            ym = 0.35 * min(ys_r) + 0.65 * max(ys_r)
+            cap_ring = [(x_center + (p[0] - x_center) * 0.35, ym + (p[1] - ym) * 0.60, z_cap) for p in ref]
             if insert_front:
                 rings.insert(0, cap_ring)
             else:

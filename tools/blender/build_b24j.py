@@ -74,15 +74,16 @@ def anchors(points, convert=lambda value: value):
 
 FUSELAGE_TOP = BP.top_curve(
     windows((0, 3.46), (5.30, 11.82), (16.46, 19.48)),
-    anchors([(0.49, -0.02), (0.66, 0.14), (1.02, 0.155), (1.32, 0.11),
-             (1.55, 0.06), (2.1, 0.13), (2.8, 0.23), (3.45, 0.28),
+    anchors([(0.49, -0.02), (0.66, 0.14), (1.02, 0.165), (1.32, 0.155),
+             (1.55, 0.145), (2.1, 0.185), (2.8, 0.24), (3.45, 0.28),
              (5.32, 0.746), (6.2, 0.748), (7.5, 0.713), (8.5, 0.705),
              (9.5, 0.678), (10.5, 0.648), (11.8, 0.622),
              (16.46, 0.485), (17.4, 0.475), (18.5, 0.445), (19.48, 0.454)], z),
 )
 FUSELAGE_BOTTOM = BP.bottom_curve(
-    windows((5.15, 13.00), (14.28, 14.86)),
-    anchors([(5.15, -2.265), (6.2, -2.315), (7.1, -2.335),
+    windows((0.85, 2.00), (5.15, 13.00), (14.28, 14.86)),
+    anchors([(0.85, -1.72), (1.05, -1.86), (1.35, -2.00), (1.70, -2.06), (2.00, -2.08),
+             (5.15, -2.265), (6.2, -2.315), (7.1, -2.335),
              (8.3, -2.345), (9.5, -2.385), (10.6, -2.40),
              (11.3, -2.38), (11.8, -2.32), (12.3, -2.24), (13.0, -2.125),
              (14.28, -1.98), (14.86, -1.89)], z),
@@ -119,9 +120,9 @@ CONTACT_Z = -2.545
 FIN_X = 3.96
 
 FIN_STATIONS = [
-    (-0.840, 18.09, 18.23), (-0.825, 17.88, 18.42), (-0.805, 17.74, 18.555),
-    (-0.780, 17.60, 18.69), (-0.725, 17.42, 18.88), (-0.650, 17.27, 19.02),
-    (-0.540, 17.11, 19.16), (-0.420, 16.98, 19.27), (-0.120, 16.77, 19.38),
+    (-1.030, 18.08, 18.24), (-1.010, 17.86, 18.46), (-0.980, 17.68, 18.64),
+    (-0.940, 17.50, 18.82), (-0.870, 17.32, 19.00), (-0.770, 17.16, 19.14),
+    (-0.630, 17.01, 19.26), (-0.450, 16.88, 19.34), (-0.120, 16.75, 19.39),
     ( 0.250, 16.67, 19.40), ( 0.650, 16.65, 19.40), ( 1.200, 16.66, 19.41),
     ( 1.500, 16.72, 19.34), ( 1.800, 16.86, 19.20), ( 2.000, 17.03, 19.02),
     ( 2.120, 17.18, 18.88), ( 2.200, 17.31, 18.74), ( 2.238, 17.38, 18.678),
@@ -430,12 +431,12 @@ def build_body(exterior, mats):
     for f in bm.faces:
         c = f.calc_center_median()
         s_c = COG_S - c.y
-        # 1. Wrap-around front windscreen opening (s in [3.55, 3.96], above sill Z = 0.935)
-        if 3.55 <= s_c <= 3.96 and c.z >= 0.935:
+        # 1. Wrap-around front windscreen opening (s in [3.50, 3.88], above sill Z = 0.935)
+        if 3.50 <= s_c <= 3.88 and c.z >= 0.935:
             to_delete.append(f)
             continue
-        # 2. Side pilot/co-pilot greenhouse openings (s in [3.96, 5.08], z in [0.935, 1.245])
-        if 3.96 <= s_c <= 5.08 and 0.935 <= c.z <= 1.245 and abs(c.x) >= 0.72:
+        # 2. Side pilot/co-pilot greenhouse openings (s in [3.88, 5.08], z in [0.935, 1.245])
+        if 3.88 <= s_c <= 5.08 and 0.935 <= c.z <= 1.245 and abs(c.x) >= 0.72:
             to_delete.append(f)
             continue
         # 3. Forward A-6B nose turret recess (upper front nose, s < 1.08, above chin floor z(-0.84))
@@ -497,7 +498,7 @@ def build_body(exterior, mats):
     inset_bulkhead("TailTurretBulkhead", 19.44, z(-0.92), z(0.42), 0.055, exterior, mats["cockpit_dark"])
 
     # Watertight flight-deck hull seals (`ExteriorSkin`) closing nose/aft/sill gaps cleanly outside intrusion_box
-    nose_seal = inset_bulkhead("NoseSealBulkhead", 3.50, z(-1.60), 0.915, 0.002, exterior, mats["airframe"])
+    nose_seal = inset_bulkhead("NoseSealBulkhead", 3.50, z(-1.60), 0.925, 0.002, exterior, mats["airframe"])
     if nose_seal is not None:
         set_part_tag(nose_seal, 0)
     aft_seal = inset_bulkhead("AftCabinSealBulkhead", 5.20, z(-1.68), 1.300, 0.002, exterior, mats["airframe"])
@@ -510,18 +511,18 @@ def build_body(exterior, mats):
     # Single connected watertight flat-faceted B-24J greenhouse (`CanopyGlass`, zero center gap!)
     # Lower front sill (`f0..f4`) and upper roof brow (`t0..t4`), center V-post cleanly along X = 0
     ws_foot = [
-        (-1.015, y(3.96), 0.960),
-        (-0.775, y(3.72), 0.965),
-        (0.000, y(3.58), 0.975),
-        (0.775, y(3.72), 0.965),
-        (1.015, y(3.96), 0.960),
+        (-1.015, y(3.88), 0.960),
+        (-0.775, y(3.64), 0.965),
+        (0.000, y(3.52), 0.975),
+        (0.775, y(3.64), 0.965),
+        (1.015, y(3.88), 0.960),
     ]
     ws_top = [
-        (-0.785, y(4.18), 1.258),
-        (-0.610, y(4.02), 1.298),
-        (0.000, y(3.96), 1.328),
-        (0.610, y(4.02), 1.298),
-        (0.785, y(4.18), 1.258),
+        (-0.785, y(4.04), 1.258),
+        (-0.610, y(3.88), 1.298),
+        (0.000, y(3.80), 1.328),
+        (0.610, y(3.88), 1.298),
+        (0.785, y(4.04), 1.258),
     ]
     cg_verts: list[tuple[float, float, float]] = []
     cg_faces: list[tuple[int, int, int, int]] = []
@@ -797,7 +798,8 @@ def wing_point(surface, x: float, f: float, upper: bool):
         thick = 0.145 - 0.068 * abs(x) / WING.tip_x
         camber = 0.013
     else:
-        height, thick, camber = z(-0.02), 0.088, 0.0
+        # AN 01-5E-3 p. ix: high-set horizontal tailplane just below the rear dorsal spine (z = +0.85 m).
+        height, thick, camber = z(0.29), 0.088, 0.0
     yc, yt, _ = naca_offset(camber, 0.4, thick, f)
     return (x, le - f * chord, height + (yc + (yt if upper else -yt)) * chord)
 
@@ -928,7 +930,7 @@ def build_surfaces(exterior, mats):
         parent_at(rud_obj, rudder)
 
         # Fin-to-rudder hinge bracket fairings
-        for hz in (z(0.15), z(1.35)):
+        for hz in (z(-0.15), z(1.35)):
             box(f"FinHingeBracket{side}_{hz:.1f}", (sign * FIN_X, y(18.56), hz),
                 (0.08, 0.06, 0.025), exterior, mats["metal_strut"])
 
@@ -1420,7 +1422,7 @@ def build_turret_dome(name: str, s: float, height: float, sizes, exterior, mats,
 
 def build_turrets_and_details(exterior, mats):
     # 1. Consolidated A-6B Nose Power Turret
-    build_turret_dome("NoseTurret", 0.81, -0.37, (0.435, 0.38, 0.53), exterior, mats,
+    build_turret_dome("NoseTurret", 0.86, -0.36, (0.435, 0.46, 0.53), exterior, mats,
                       n_lon=24, n_lat=11, frame_rows=(2, 5, 8), bow_cols=(0, 4, 8, 12, 16, 20))
     # Armored gun-slot face collar + interior gunner seat & trunnion cradle
     cylinder("NoseTurretRing", (0.0, y(0.84), z(-0.84)), 0.41, 0.075,
@@ -1502,7 +1504,7 @@ def build_turrets_and_details(exterior, mats):
 
     # Forward dorsal radio mast (just aft of flight deck / behind dorsal turret) + twin HF wires to tail fins!
     mast_top = (0.0, y(7.60), z(1.10))
-    cylinder_between("AerialMast", (0.0, y(7.65), z(0.70)), mast_top, 0.022, exterior, mats["metal_strut"], vertices=8)
+    cylinder_between("AerialMast", (0.0, y(7.65), z(0.70)), mast_top, 0.022, exterior, mats["dark"], vertices=8)
     for sx, side in ((-1.0, "L"), (1.0, "R")):
         clean_tube(
             f"AntennaWire{side}",
@@ -2085,6 +2087,21 @@ def consolidate(exterior, mats):
         )
         for part in descendants(obj)
     }
+
+    # Route aerial mast & HF wires into ExteriorHardware so thin aerials stay out of side-profile scanning.
+    hw_parts = [
+        obj for obj in collection_objects(exterior)
+        if obj.type == "MESH" and obj not in protected
+        and obj.name in ("AerialMast", "AntennaWireL", "AntennaWireR")
+    ]
+    if hw_parts:
+        ext_hw = join_meshes("ExteriorHardware", hw_parts, exterior) if len(hw_parts) > 1 else hw_parts[0]
+        ext_hw.name = "ExteriorHardware"
+        bpy.ops.object.select_all(action="DESELECT")
+        ext_hw.select_set(True)
+        bpy.context.view_layer.objects.active = ext_hw
+        bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+        protected.add(ext_hw)
 
     groups = [
         ("ExteriorSkin", mats["airframe"]),

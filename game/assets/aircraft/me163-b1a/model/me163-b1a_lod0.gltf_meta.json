@@ -5,7 +5,7 @@
     "min": [
       -4.6491,
       -3.0142,
-      -1.2211
+      -1.29
     ],
     "max": [
       4.6491,
@@ -15,14 +15,14 @@
     "size": [
       9.2982,
       6.027,
-      2.8733
+      2.9422
     ]
   },
-  "expected_span_m": 9.33,
-  "expected_length_m": 5.7,
-  "triangles": 43544,
-  "objects": 54,
-  "meshes": 33,
+  "expected_span_m": 9.3,
+  "expected_length_m": 5.98,
+  "triangles": 44293,
+  "objects": 59,
+  "meshes": 46,
   "materials": [
     "ArmourWindscreenTint",
     "CanopyFrameRLM66",
@@ -34,14 +34,17 @@
     "chrome",
     "cockpit_dark",
     "dark",
+    "door_inner",
     "exhaust_bore",
     "glass",
     "gun_metal",
     "hot_steel",
+    "metal_hub",
     "metal_strut",
     "needle",
     "prop_blade",
-    "tyre"
+    "tyre",
+    "wheel_well"
   ],
   "images": [
     "me163_b1a_camo_ao-me163_b1a_camo_orm",
@@ -61,6 +64,7 @@
     "DamageSmokeAnchor",
     "ElevatorL",
     "ElevatorR",
+    "ExteriorGearBay_wheel_well",
     "ExteriorHardware",
     "ExteriorStatic",
     "FallbackFloor",
@@ -70,22 +74,32 @@
     "FuselageCenter",
     "FuselageFront",
     "FuselageRear",
-    "GearAssemblyL",
-    "GearAssemblyR",
-    "GearAssemblyTail",
     "GearMainL",
+    "GearMainL_metal_hub",
+    "GearMainL_metal_strut",
     "GearMainR",
-    "GearOleoL",
-    "GearOleoPistonL",
-    "GearOleoPistonR",
-    "GearOleoR",
+    "GearMainR_metal_hub",
+    "GearMainR_metal_strut",
     "GearTail",
-    "GearTyreHubL",
-    "GearTyreHubR",
-    "GearTyreHubTail",
+    "GearTailDoorL",
+    "GearTailDoorL_lining3",
+    "GearTailDoorL_skin2",
+    "GearTailDoorR",
+    "GearTailDoorR_lining1",
+    "GearTailDoorR_skin0",
+    "GearTail_metal_strut",
     "GearWheelL",
+    "GearWheelL_dark",
+    "GearWheelL_metal_hub",
+    "GearWheelL_tyre",
     "GearWheelR",
+    "GearWheelR_dark",
+    "GearWheelR_metal_hub",
+    "GearWheelR_tyre",
     "GearWheelTail",
+    "GearWheelTail_dark",
+    "GearWheelTail_metal_hub",
+    "GearWheelTail_tyre",
     "NeedleAirspeed",
     "NeedleAltimeter",
     "NeedleCoolant",
@@ -96,17 +110,9 @@
     "Propeller",
     "PropellerBlades",
     "Rudder",
-    "StrutMeshL",
-    "StrutMeshR",
-    "StrutMeshTail",
-    "TailWheelMesh",
-    "TyreMeshL",
-    "TyreMeshR",
     "WindscreenFrame"
   ],
   "missing_contract_nodes": [],
-  "warnings": [
-    "length 6.03 m differs from 5.70 m by 5.7%"
-  ],
+  "warnings": [],
   "failures": []
 }
