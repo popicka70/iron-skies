@@ -1470,8 +1470,8 @@ def build_cabin(c: HalifaxShowcaseCockpit, ext: dict) -> None:
     ys = [AFT_BULKHEAD_Y + i * (FWD_FIREWALL_Y - 0.005 - AFT_BULKHEAD_Y) / 24 for i in range(25)]
 
     def tub_half_ring(y: float) -> list[tuple[float, float, float]]:
-        # Side greenhouse lower sill sits at Z = 0.825; raise tub rim to Z = 0.818 to seal wall cleanly
-        z_hi = 0.818 if y < 4.86 else max(0.790, 0.818 - (y - 4.86) * 0.14)
+        # Side greenhouse lower sill sits at Z = 0.825..0.845; raise tub rim to Z = 0.848 tucked behind sill rail!
+        z_hi = 0.848 if y < 4.80 else min(0.878, 0.848 + (y - 4.80) * 0.14)
         z_levels = [
             FLOOR_Z - 0.016,
             FLOOR_Z + 0.070,
@@ -1479,14 +1479,14 @@ def build_cabin(c: HalifaxShowcaseCockpit, ext: dict) -> None:
             0.705,
             z_hi,
         ]
-        inset = 0.032
         pts = [(0.0, y, FLOOR_Z - 0.020)]
-        for z in z_levels:
+        for idx_z, z in enumerate(z_levels):
+            inset = 0.020 if idx_z == len(z_levels) - 1 else 0.032
             ox = min(
-                hull_outer_x(y, z, hull_bvh, skin_bvh),
+                hull_outer_x(y, min(0.820, z), hull_bvh, skin_bvh),
                 hull_outer_x(y, min(0.820, z + 0.020), hull_bvh, skin_bvh),
             )
-            x_lim = max(0.50, min(0.675 if y >= 4.84 else 0.840, ox - inset))
+            x_lim = max(0.50, min(0.735 if y >= 4.84 else 0.840, ox - inset))
             pts.append(_clamp_inside_hull(x_lim, y, z, hull_bvh, skin_bvh, margin=inset))
         return pts
 
@@ -1556,12 +1556,12 @@ def build_cabin(c: HalifaxShowcaseCockpit, ext: dict) -> None:
         if abs(bx) + 0.014 < ox_top:
             c.box("Aft bulkhead stiffener", (bx, y_aft + .026, zc_s), (.020, .016, h_s), "primer", .002)
 
-    # 5. Forward Night Matte-Black Anti-Glare Coaming Deck (Y = PANEL_Y .. 5.080)
-    cowl_ys = [PANEL_Y + 0.004, 4.895, 4.960, 5.025, 5.075]
+    # 5. Forward Night Matte-Black Anti-Glare Coaming Deck (Y = PANEL_Y - 0.004 .. 5.075)
+    cowl_ys = [PANEL_Y - 0.004, 4.895, 4.960, 5.025, 5.075]
     cowl_rings = []
     n_cx = 17
     for cy in cowl_ys:
-        t = (cy - (PANEL_Y + 0.004)) / (5.075 - (PANEL_Y + 0.004))
+        t = (cy - (PANEL_Y - 0.004)) / (5.075 - (PANEL_Y - 0.004))
         row = []
         for j in range(n_cx):
             u = -1.0 + 2.0 * j / (n_cx - 1)
@@ -1569,7 +1569,7 @@ def build_cabin(c: HalifaxShowcaseCockpit, ext: dict) -> None:
             z_foot = 1.032 - 0.195 * (u * u)
             z_target = z_brow * (1.0 - t) + z_foot * t
             ox_c = hull_outer_x(cy, min(z_target, 0.96), hull_bvh, skin_bvh) - 0.038
-            x = u * min(0.640 if t < 0.5 else 0.700, ox_c)
+            x = u * min(0.610 if t < 0.5 else 0.650, ox_c)
             tz = hull_top_z(x, cy, hull_bvh, skin_bvh)
             z_p = min(z_target, tz - 0.022)
             row.append(_clamp_inside_hull(x, cy, z_p, hull_bvh, skin_bvh, margin=0.030))
@@ -2019,29 +2019,31 @@ def build_canopy(c: HalifaxShowcaseCockpit, ext: dict) -> None:
     c.rod("DV window sliding handle", (x_dv_latch + 0.014, 4.548, 0.850),
           (x_dv_latch + 0.034, 4.505, 0.868), .0045, "alloy", 10)
 
-    # 3. Flush Watertight Canopy Sill Fairing Skirts & Rubber Weather Seals (Y = 4.86 back to 3.785)
-    sill_ys = [4.860, 4.720, 4.500, 4.220, 3.960, 3.785]
+    # 3. Flush Watertight Canopy Sill Fairing Skirts & Rubber Weather Seals (Y = 4.96 back to 3.785)
+    sill_ys = [4.960, 4.860, 4.720, 4.500, 4.220, 3.960, 3.785]
     for side, side_tag in ((-1, "L"), (1, "R")):
-        s_out, s_mid, s_in, s_drop = [], [], [], []
+        s_wall, s_out, s_mid, s_in, s_drop = [], [], [], [], []
         for sy in sill_ys:
-            z_ledge = 0.816
+            z_ledge = 0.846 + 0.38 * max(0.0, sy - 4.78)
             ox_l = min(
-                hull_outer_x(sy, z_ledge, hull_bvh, skin_bvh),
-                hull_outer_x(sy, z_ledge - 0.015, hull_bvh, skin_bvh),
+                hull_outer_x(sy, min(0.820, z_ledge), hull_bvh, skin_bvh),
+                hull_outer_x(sy, min(0.805, z_ledge - 0.015), hull_bvh, skin_bvh),
             )
-            x_out = min(0.710 if sy > 4.74 else 0.755, ox_l - 0.036)
-            x_mid = x_out - 0.038
-            z_sh = z_ledge - 0.020
-            ox_sh = hull_outer_x(sy, z_sh, hull_bvh, skin_bvh)
-            x_in = min(x_mid, max(0.46, ox_sh - 0.038))
-            z_bot = z_ledge - 0.120
+            x_out = min(0.750 if sy > 4.82 else 0.790, ox_l - 0.016)
+            x_mid = x_out - 0.044
+            z_sh = z_ledge - 0.024
+            ox_sh = hull_outer_x(sy, min(0.815, z_sh), hull_bvh, skin_bvh)
+            x_in = min(x_mid, max(0.46, ox_sh - 0.036))
+            z_bot = z_ledge - 0.130
             ox_b = hull_outer_x(sy, z_bot, hull_bvh, skin_bvh)
-            x_drop = min(x_in, max(0.50, ox_b - 0.038))
-            s_out.append(_clamp_inside_hull(side * x_out, sy, z_ledge, hull_bvh, skin_bvh, margin=0.028))
-            s_mid.append(_clamp_inside_hull(side * x_mid, sy, z_ledge, hull_bvh, skin_bvh, margin=0.028))
+            x_drop = min(x_in, max(0.50, ox_b - 0.036))
+            # Outer vertical seat lip down to Z=0.810 so Inner ws_foot_3 embeds cleanly (0 free bar ends)
+            s_wall.append(_clamp_inside_hull(side * x_out, sy, z_ledge - 0.042, hull_bvh, skin_bvh, margin=0.016))
+            s_out.append(_clamp_inside_hull(side * x_out, sy, z_ledge, hull_bvh, skin_bvh, margin=0.016))
+            s_mid.append(_clamp_inside_hull(side * x_mid, sy, z_ledge, hull_bvh, skin_bvh, margin=0.022))
             s_in.append(_clamp_inside_hull(side * x_in, sy, z_sh, hull_bvh, skin_bvh, margin=0.028))
             s_drop.append(_clamp_inside_hull(side * x_drop, sy, z_bot, hull_bvh, skin_bvh, margin=0.028))
-        rows_s = [s_out, s_mid, s_in, s_drop] if side > 0 else [s_drop, s_in, s_mid, s_out]
+        rows_s = [s_wall, s_out, s_mid, s_in, s_drop] if side > 0 else [s_drop, s_in, s_mid, s_out, s_wall]
         c.skin(f"Canopy sill fairing skirt {side_tag}", rows_s, "frame", thickness=0.005, smooth=True)
 
         pad_pts = []
@@ -2127,6 +2129,18 @@ def build_panel(c: HalifaxShowcaseCockpit, ext: dict) -> None:
           "subpanel", .004, rotation=(math.radians(-12.0), 0, 0))
     c.box("Starboard lower switch apron", (0.370, PANEL_Y + .015, 0.715), (.380, .020, .076),
           "subpanel", .004, rotation=(math.radians(-12.0), 0, 0))
+    # Outboard cheek gussets closing the 3 cm vertical slit between panel edge and cockpit tub wall under coaming
+    for side_g, stag in ((-1, "L"), (1, "R")):
+        yg = PANEL_Y + 0.012
+        ox_g0 = hull_outer_x(yg, FLOOR_Z + 0.04, hull_bvh, skin_bvh) - 0.028
+        ox_g1 = hull_outer_x(yg, 0.735, hull_bvh, skin_bvh) - 0.026
+        ox_g2 = hull_outer_x(yg, 0.855, hull_bvh, skin_bvh) - 0.024
+        z_gtop = min(0.942, hull_top_z(side_g * ox_p2, yg, hull_bvh, skin_bvh) - 0.028)
+        c.plate(f"Panel side closing gusset {stag}", [
+            (side_g * 0.490, FLOOR_Z + 0.015), (side_g * ox_g0, FLOOR_Z + 0.015),
+            (side_g * ox_g1, 0.735), (side_g * ox_g2, 0.855),
+            (side_g * ox_p2, z_gtop), (side_g * 0.490, z_gtop),
+        ], yg, .014, "frame", .002)
 
     # 2. Shock-Mounted RAF Standard 6-Pack Blind-Flying Panel (`#8`, centered on PILOT_X = -0.300)
     blind_outline = [

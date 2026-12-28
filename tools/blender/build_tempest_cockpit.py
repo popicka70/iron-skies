@@ -1853,6 +1853,8 @@ def build_canopy(c: TempestShowcaseCockpit, ext: dict) -> list[tuple[float, floa
     c.live.append(hood_mesh)
 
     # Quarter panes flanking the flat ArmourPane (each part named `Perspex quarter` for TOML, joined as `QuarterPanes`)
+    # The aft rib (k=14) follows the exact fore_bow arch at y=bow_y (zero Y-drift slit against HoodPane!).
+    fore_bow_q = sample_hood_ring(bow_y, hood_bvh, sill_table, count=37)
     quarters = []
     q_sills: dict[int, list[tuple[float, float, float]]] = {}
     q_shoulders: dict[int, list[tuple[float, float, float]]] = {}
@@ -1860,23 +1862,37 @@ def build_canopy(c: TempestShowcaseCockpit, ext: dict) -> list[tuple[float, floa
     for side in (-1, 1):
         foot_pt = Vector(armour_corners[1 if side > 0 else 0])
         top_pt = Vector(armour_corners[2 if side > 0 else 3])
+        # Extract the exact bow arch segment from top_pt down to the sill at y=bow_y
+        half_bow = fore_bow_q[:19] if side > 0 else list(reversed(fore_bow_q[18:]))
+        i_top = min(range(len(half_bow)), key=lambda i: abs(half_bow[i][0] - top_pt.x) + abs(half_bow[i][2] - top_pt.z))
+        bow_seg = list(reversed(half_bow[:i_top + 1]))  # top_pt -> sill
+        bow_row = []
+        for j in range(13):
+            u = j / 12.0 * max(1, len(bow_seg) - 1)
+            i0 = min(int(u), max(0, len(bow_seg) - 2))
+            frac = u - i0
+            p_b = Vector(bow_seg[i0]).lerp(Vector(bow_seg[min(i0 + 1, len(bow_seg) - 1)]), frac)
+            bow_row.append((side * abs(p_b.x), p_b.y, p_b.z))
         q_ribs = []
         sill_pts = []
         shoulder_pts = []
         front_edge_pts = []
         for k in range(15):
             t = k / 14.0
-            p_edge = foot_pt.lerp(top_pt, t)
-            y_k = p_edge.y
-            sx, sz = interp_sill(y_k, sill_table)
-            p_sill = snap_to_bvh((side * sx, y_k, sz), ws_bvh)
-            p_sill = Vector((side * abs(p_sill.x), y_k, p_sill.z))
-            row = []
-            for j in range(13):
-                u = j / 12.0
-                guess = p_edge.lerp(p_sill, u)
-                snapped = snap_to_bvh((guess.x, y_k, guess.z), ws_bvh)
-                row.append((side * abs(snapped.x), snapped.y, snapped.z))
+            if k == 14:
+                row = bow_row
+            else:
+                p_edge = foot_pt.lerp(top_pt, t)
+                y_k = p_edge.y
+                sx, sz = interp_sill(y_k, sill_table)
+                p_sill = snap_to_bvh((side * sx, y_k, sz), ws_bvh)
+                p_sill = Vector((side * abs(p_sill.x), y_k, p_sill.z))
+                row = []
+                for j in range(13):
+                    u = j / 12.0
+                    guess = p_edge.lerp(p_sill, u)
+                    snapped = snap_to_bvh((guess.x, y_k, guess.z), ws_bvh)
+                    row.append((side * abs(snapped.x), snapped.y, snapped.z))
             if k == 0:
                 front_edge_pts = list(row)
             sill_pts.append(row[-1])
@@ -1977,6 +1993,7 @@ def build_canopy(c: TempestShowcaseCockpit, ext: dict) -> list[tuple[float, floa
     # Watertight matte-black sealing apron closing the ENTIRE front windscreen & quarter-pane base
     # from port sill -> c_bl -> c_br -> starboard sill straight down into cowl deck (zero corner slits!)
     fuse_bvh = ext["fuselage_bvh"]
+    canopy_bvh_all = ext["canopy_bvh"]
     full_front_pts = (
         list(reversed(q_fronts[-1]))[:-1]
         + [tuple(c_bl.lerp(c_br, k / 10.0)) for k in range(11)]
@@ -1985,10 +2002,15 @@ def build_canopy(c: TempestShowcaseCockpit, ext: dict) -> list[tuple[float, floa
     apron_top = []
     apron_bot = []
     for pt in full_front_pts:
-        px, py, pz = pt[0], pt[1] - 0.004, pt[2] - 0.002
-        px_t = math.copysign(max(0.0, abs(px) - 0.004), px) if abs(px) > 1e-4 else 0.0
-        zb = pz - 0.085
-        ox_b = fuselage_outer_x(py, min(zb, 0.58), fuse_bvh) - 0.018
+        py = pt[1] - 0.008
+        pz = pt[2] + 0.012
+        ax = abs(pt[0])
+        h_can, _, _, _ = canopy_bvh_all.ray_cast(Vector((0.0, py, pz)), Vector((1.0, 0.0, 0.0)), 0.50)
+        if h_can is not None:
+            ax = min(ax, float(h_can.x) - 0.004)
+        px_t = math.copysign(max(0.0, ax), pt[0]) if abs(pt[0]) > 1e-4 else 0.0
+        zb = pt[2] - 0.085
+        ox_b = fuselage_outer_x(py - 0.010, min(zb, 0.58), fuse_bvh) - 0.018
         px_b = math.copysign(min(abs(px_t), ox_b), px_t) if abs(px_t) > 1e-4 else 0.0
         apron_top.append((px_t, py, pz))
         apron_bot.append((px_b, py - 0.012, zb))

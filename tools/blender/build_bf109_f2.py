@@ -958,10 +958,10 @@ def build_f2_birdcage_canopy(
         hx, _, hz = _section(hy)[0]
         hf_parts.append(cylinder_between(f"HoodHinge_{hy:+.2f}", (hx + 0.006, hy - 0.025, hz), (hx + 0.006, hy + 0.025, hz), 0.012, exterior, mats["airframe"], vertices=10))
 
-    # Solid 8 mm curved steel head & shoulder armour plate bolted inside rear birdcage hoop
-    hf_parts.append(box("HeadArmourLowerPlate", (0.0, -0.510, 0.520), (0.35, 0.022, 0.25), exterior, mats["airframe"], rotation=(math.radians(10.0), 0.0, 0.0)))
-    hf_parts.append(box("HeadArmourUpperSteel", (0.0, -0.502, 0.725), (0.25, 0.018, 0.19), exterior, mats["airframe"], rotation=(math.radians(11.0), 0.0, 0.0)))
-    hf_parts.append(box("HeadArmourTopCap", (0.0, -0.520, 0.818), (0.19, 0.040, 0.018), exterior, mats["airframe"]))
+    # Forward-leaning solid 8 mm curved steel head & shoulder armour plate (matched to Huber G-5 & cockpit)
+    hf_parts.append(box("HeadArmourLowerPlate", (0.0, -0.378, 0.520), (0.35, 0.022, 0.25), exterior, mats["airframe"], rotation=(math.radians(-6.0), 0.0, 0.0)))
+    hf_parts.append(box("HeadArmourUpperSteel", (0.0, -0.335, 0.725), (0.25, 0.018, 0.19), exterior, mats["airframe"], rotation=(math.radians(-18.0), 0.0, 0.0)))
+    hf_parts.append(box("HeadArmourTopCap", (0.0, -0.308, 0.822), (0.19, 0.040, 0.018), exterior, mats["airframe"]))
 
     hood_frame = join_meshes("CanopyHoodFrame", hf_parts, exterior)
     repivot_and_parent(hood_frame, hood_hinge_pt, canopy_hood)
@@ -981,7 +981,7 @@ def build_exterior_cockpit_legacy(mats: dict[str, bpy.types.Material], exterior:
         box("ExtPanel", (0.0, 0.55, 0.41), (0.44, 0.04, 0.36), exterior, mats["cockpit_dark"], rotation=(math.radians(-8.0), 0.0, 0.0)),
         box("ExtSeatPan", (0.0, -0.24, 0.09), (0.38, 0.34, 0.07), exterior, mats["interior"]),
         box("ExtSeatBack", (0.0, -0.40, 0.28), (0.38, 0.05, 0.36), exterior, mats["interior"], rotation=(math.radians(11.0), 0.0, 0.0)),
-        box("ExtHeadrest", (0.0, -0.48, 0.60), (0.15, 0.05, 0.08), exterior, mats["leather"]),
+        box("ExtHeadrest", (0.0, -0.352, 0.614), (0.15, 0.05, 0.08), exterior, mats["leather"]),
         box("ExtReviBase", (0.0, 0.44, 0.65), (0.065, 0.08, 0.055), exterior, mats["cockpit_dark"], rotation=(math.radians(-16.0), 0.0, 0.0)),
         box("ExtReviGlass", (0.0, 0.45, 0.72), (0.068, 0.006, 0.068), exterior, mats["glass"], rotation=(math.radians(38.0), 0.0, 0.0)),
         cylinder_between("ExtStick", (0.0, 0.16, 0.02), (-0.01, 0.12, 0.36), 0.018, exterior, mats["cockpit_dark"], vertices=10),

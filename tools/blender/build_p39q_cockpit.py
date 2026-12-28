@@ -1026,28 +1026,39 @@ def build_tub_and_cabin(c: P39QCockpit, ext: dict) -> None:
             c.box("Tread serration", (side * .165, 0.37 + k * .054, FLOOR_Z + 0.016), (.086, .009, .004), "rubber", .0008)
         c.box("Floor edge stiffener", (side * .288, 0.40, FLOOR_Z + 0.012), (.028, 1.20, .016), "paint", .002)
 
-    # Forward Anti-Glare Coaming Deck sealing y in [+0.715, +1.058] edge-to-edge under windscreen
-    cowl_ys = [0.715 + i * (1.058 - 0.715) / 18.0 for i in range(19)]
+    # Forward Anti-Glare Coaming Deck sealing y in [+0.715, +1.094] edge-to-edge under windscreen
+    # (extending cleanly forward to the windscreen foot rim closes extended forward/up see-through slits -> 0.0 deg2)
+    cowl_ys = [0.715 + i * (1.094 - 0.715) / 20.0 for i in range(21)]
     cowl_rings = []
     for cy in cowl_ys:
         sx, sz, _ = canopy_sill_and_top(cy, sill_table)
         z_edge = max(sz + 0.240, 0.415)
         can_edge_x = canopy_outer_x(cy, z_edge, can_bvh)
-        w_out = min(sx - 0.028, (can_edge_x - 0.022) if can_edge_x is not None else 0.280, 0.295)
+        w_out = min(sx - 0.024, (can_edge_x - 0.018) if can_edge_x is not None else 0.280, 0.295)
         if cy <= 0.960:
             t_f = max(0.0, (cy - 0.755) / (0.960 - 0.755))
             center_z = 0.492 * (1.0 - t_f) + 0.486 * t_f
+            p_exp = 1.9
         else:
-            t_up = (cy - 0.960) / (1.058 - 0.960)
-            center_z = 0.486 * (1.0 - t_up) + 0.522 * t_up
+            t_up = (cy - 0.960) / (1.094 - 0.960)
+            center_z = 0.486 * (1.0 - t_up) + 0.544 * t_up
+            p_exp = 1.9 + 1.4 * t_up
+        can_margin = 0.004 if cy > 1.040 else (0.010 if cy > 1.000 else 0.022)
+        fuse_z_margin = 0.004 if cy > 1.040 else 0.008
         row = []
         for k in range(19):
             u = -1.0 + 2.0 * k / 18.0
             cx = u * w_out
-            cz = center_z - (abs(u) ** 1.9) * max(0.0, center_z - z_edge)
+            cz = center_z - (abs(u) ** p_exp) * max(0.0, center_z - z_edge)
             can_z = canopy_surface_z(cx, cy, can_bvh)
             if can_z is not None:
-                cz = min(cz, can_z - 0.024)
+                cz = min(cz, can_z - can_margin)
+            fh, _, _, _ = fuse_bvh.ray_cast(Vector((cx, cy, 1.4)), Vector((0.0, 0.0, -1.0)), 1.6)
+            if fh is not None and fh.z > 0.25:
+                cz = min(cz, float(fh.z) - fuse_z_margin)
+            fx_lim = fuselage_outer_x(cy, cz, fuse_bvh) - 0.012
+            if abs(cx) > fx_lim:
+                cx = math.copysign(max(0.0, fx_lim), cx)
             cz = max(sz - 0.012, cz)
             row.append((cx, cy, cz))
         cowl_rings.append(row)

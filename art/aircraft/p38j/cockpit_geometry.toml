@@ -30,6 +30,7 @@ panel_materials = ["*Crackle*"]
 
 [see_through]
 deck_objects = ["Forward nose anti-glare coaming"]
+require_extended_heads = true
 
 [bar_ends]
 gate = true

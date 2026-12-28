@@ -931,28 +931,36 @@ def build_tub_and_truss(c: Ho229ShowcaseCockpit, ext: dict) -> None:
     c.plate("Aft cockpit bulkhead", [(p[0] * 0.99, p[2]) for p in aft_r], 1.742, .014, "frame", .002)
 
     # Sealed upper glare-shield deck seated flush at panel top (y=2.890, cleanly forward of Überrollbügel y=2.875)
-    # forward to nose windscreen foot (y=3.204). Center gunsight channel (|u| <= 0.35) stays <= 0.862 m so 0 deg
-    # and -2 deg borelines pass freely; outboard flanks tuck smoothly into the birch tub sill (sz - 0.004) with
-    # zero floating overhang or protruding horns!
-    glare_ys = [2.890, 2.955, 3.030, 3.110, 3.165, 3.204]
+    # forward to nose windscreen foot (y=3.222). Center gunsight channel (|u| <= 0.26) stays <= 0.864 m so 0 deg
+    # and -2 deg borelines pass freely; outboard flanks tuck smoothly into the windscreen foot & birch tub sill
+    # with zero floating overhang and 0.0 deg2 extended forward/up see-through!
+    glare_ys = [2.890, 2.955, 3.030, 3.110, 3.165, 3.204, 3.222]
     glare_rings = []
     for idx_g, gy in enumerate(glare_ys):
         sx, sz = canopy_sill_at(gy)
         gx = min(0.396, sx - 0.005)
-        z_ctr = 0.844 if gy <= 3.11 else (0.844 + 0.018 * (gy - 3.11) / 0.094)
-        z_edge = (sz - 0.006) if idx_g == 0 else (sz + 0.008 if idx_g >= 2 else sz + 0.001)
+        z_ctr = 0.844 if gy <= 3.11 else (0.844 + 0.020 * (gy - 3.11) / 0.112)
+        if idx_g == 0:
+            z_edge = sz - 0.006
+        elif idx_g >= 2:
+            z_edge = sz + 0.008
+        else:
+            z_edge = sz + 0.001
         row = []
-        for u in (-1.0, -0.78, -0.52, -0.32, 0.0, 0.32, 0.52, 0.78, 1.0):
+        for u in (-1.0, -0.82, -0.62, -0.45, -0.26, 0.0, 0.26, 0.45, 0.62, 0.82, 1.0):
             px = u * gx
             au = abs(u)
-            if au <= 0.32:
+            if au <= 0.26:
                 pz = z_ctr
-                row.append(_clamp_inside_hull(px, gy, pz, hull_bvh, margin=0.008))
+                row.append(_clamp_inside_hull(px, gy, pz, hull_bvh, margin=0.007 if idx_g >= 5 else 0.008))
             else:
-                t_fl = (au - 0.32) / 0.68
+                t_fl = (au - 0.26) / 0.74
                 t_sm = t_fl * t_fl * (3.0 - 2.0 * t_fl)
-                pz = z_ctr + (z_edge - z_ctr) * t_sm
-                row.append(_clamp_inside_hull(px, gy, pz, hull_bvh, margin=0.010 if idx_g >= 3 else 0.014))
+                # Keep outer rim (au=1.0) at sz+0.008 anchoring Inner WindscreenSillL/R tips,
+                # while lifting the mid-flank (|X|=0.12..0.16 at y>=3.165) to seal the forward/up slit.
+                flank_lift = 0.015 * math.sin(math.pi * min(1.0, max(0.0, (au - 0.26) / 0.64))) if (idx_g >= 4 and au < 0.90) else 0.0
+                pz = z_ctr + (z_edge - z_ctr) * t_sm + flank_lift
+                row.append(_clamp_inside_hull(px, gy, pz, hull_bvh, margin=0.007 if idx_g >= 5 else (0.010 if idx_g >= 3 else 0.014)))
         glare_rings.append(row)
     c.skin("Forward glare shield shroud", glare_rings, "frame", thickness=0.006, smooth=True)
     # Forward nose shadow baffle directly behind main panel sealing footwell to glare shield (0 deg2 see-through)

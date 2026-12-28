@@ -724,34 +724,34 @@ def build_bf109_tail(
     """
     is_k4 = variant == "k4"
     hinge_y = -4.705
-    z_top = 1.695 if is_k4 else 1.560
+    z_top = 1.706 if is_k4 else 1.552
 
     # --- 1. Continuous Vertical Fin & Rudder Profile ---
     if is_k4:
-        # Tall broad wooden K-4 fin & large rudder (matched to bf109-k4/profiles.json)
+        # Tall broad wooden K-4 fin & large rudder (matched to Huber K-4 3-view / side_profile.toml)
         le_knots = [
-            (0.48, -3.72), (0.62, -3.79), (0.80, -3.90),
-            (1.02, -4.05), (1.24, -4.20), (1.44, -4.34), (1.56, -4.44),
-            (1.64, -4.54), (1.682, -4.63), (1.695, -4.700),
+            (0.48, -3.72), (0.62, -3.79), (0.80, -3.89),
+            (0.95, -3.987), (1.15, -4.118), (1.35, -4.246), (1.55, -4.377),
+            (1.635, -4.480), (1.685, -4.585), (1.706, -4.685),
         ]
         te_knots = [
             (0.22, -4.73), (0.26, -4.96), (0.33, -5.24), (0.43, -5.390),
-            (0.54, -5.412), (0.76, -5.406), (1.02, -5.366), (1.26, -5.300),
-            (1.44, -5.218), (1.56, -5.118), (1.64, -4.990), (1.682, -4.862),
-            (1.695, -4.745),
+            (0.54, -5.412), (0.74, -5.362), (0.95, -5.301), (1.15, -5.256),
+            (1.35, -5.215), (1.50, -5.158), (1.55, -5.095), (1.635, -4.980),
+            (1.685, -4.865), (1.706, -4.745),
         ]
     else:
-        # Standard rounded Bf 109 F-2 / G-6 vertical fin & rudder (matched to bf109-g6/profiles.json)
+        # Standard rounded Bf 109 F-2 / G-6 vertical fin & rudder (matched to Huber G-5 & D.(Luft) T. 2109 G-4)
         le_knots = [
-            (0.48, -3.74), (0.62, -3.81), (0.80, -3.91),
-            (1.00, -4.04), (1.20, -4.17), (1.36, -4.28), (1.46, -4.38),
-            (1.525, -4.49), (1.552, -4.60), (1.560, -4.695),
+            (0.48, -3.72), (0.62, -3.78), (0.80, -3.86),
+            (0.95, -3.958), (1.15, -4.088), (1.35, -4.218), (1.45, -4.294),
+            (1.505, -4.405), (1.538, -4.540), (1.552, -4.685),
         ]
         te_knots = [
             (0.22, -4.73), (0.26, -4.95), (0.33, -5.22), (0.43, -5.350),
-            (0.54, -5.365), (0.74, -5.355), (0.96, -5.315), (1.18, -5.245),
-            (1.36, -5.145), (1.46, -5.045), (1.525, -4.930), (1.552, -4.825),
-            (1.560, -4.735),
+            (0.54, -5.365), (0.74, -5.320), (0.95, -5.259), (1.15, -5.187),
+            (1.35, -5.060), (1.45, -4.952), (1.515, -4.850), (1.542, -4.785),
+            (1.552, -4.740),
         ]
 
     def _fuse_spine_half_w(y: float) -> float:
@@ -2280,8 +2280,8 @@ def build_erla_canopy(
     ]
     hood_glass = mesh_object("CanopyHoodGlass", hood_verts, hood_faces, exterior, mats["glass"], smooth=True, split_angle_deg=28.0)
 
-    # Armored glass headrest ("Galland-Panzer") inside hood
-    galland_corners = [(-0.125, -0.486, 0.637), (0.125, -0.486, 0.637), (0.098, -0.523, 0.817), (-0.098, -0.523, 0.817)]
+    # Forward-leaning armored glass headrest ("Galland-Panzer") inside hood (matched to Huber G-5 & cockpit)
+    galland_corners = [(-0.125, -0.365, 0.637), (0.125, -0.365, 0.637), (0.098, -0.305, 0.822), (-0.098, -0.305, 0.822)]
     galland_pane = mesh_object("ArmourHeadGlass", galland_corners, [(0, 1, 2, 3)], exterior, mats["glass"], smooth=False)
     hood_glass_joined = join_meshes("CanopyHoodGlass", [hood_glass, galland_pane], exterior)
     repivot_and_parent(hood_glass_joined, hood_hinge_pt, canopy_hood)
@@ -2299,7 +2299,7 @@ def build_erla_canopy(
         hf_parts.append(cylinder_between(f"HoodHinge_{hy:+.2f}", (hx + 0.006, hy - 0.025, hz), (hx + 0.006, hy + 0.025, hz), 0.012, exterior, mats["airframe"], vertices=10))
     for i in range(4):
         hf_parts.append(cylinder_between(f"GallandFrame_{i}", galland_corners[i], galland_corners[(i + 1) % 4], 0.013, exterior, mats["airframe"], vertices=10))
-    hf_parts.append(box("HeadArmourPlate", (0.0, -0.515, 0.51), (0.34, 0.025, 0.26), exterior, mats["airframe"], rotation=(math.radians(10.0), 0.0, 0.0)))
+    hf_parts.append(box("HeadArmourPlate", (0.0, -0.378, 0.51), (0.34, 0.025, 0.26), exterior, mats["airframe"], rotation=(math.radians(-6.0), 0.0, 0.0)))
 
     hood_frame = join_meshes("CanopyHoodFrame", hf_parts, exterior)
     repivot_and_parent(hood_frame, hood_hinge_pt, canopy_hood)
@@ -2319,7 +2319,7 @@ def build_exterior_cockpit_legacy(mats: dict[str, bpy.types.Material], exterior:
         box("ExtPanel", (0.0, 0.55, 0.41), (0.44, 0.04, 0.36), exterior, mats["cockpit_dark"], rotation=(math.radians(-8.0), 0.0, 0.0)),
         box("ExtSeatPan", (0.0, -0.24, 0.09), (0.38, 0.34, 0.07), exterior, mats["interior"]),
         box("ExtSeatBack", (0.0, -0.40, 0.28), (0.38, 0.05, 0.36), exterior, mats["interior"], rotation=(math.radians(11.0), 0.0, 0.0)),
-        box("ExtHeadrest", (0.0, -0.48, 0.60), (0.15, 0.05, 0.08), exterior, mats["leather"]),
+        box("ExtHeadrest", (0.0, -0.352, 0.614), (0.15, 0.05, 0.08), exterior, mats["leather"]),
         box("ExtReviBase", (0.0, 0.44, 0.65), (0.065, 0.08, 0.055), exterior, mats["cockpit_dark"], rotation=(math.radians(-16.0), 0.0, 0.0)),
         box("ExtReviGlass", (0.0, 0.45, 0.72), (0.068, 0.006, 0.068), exterior, mats["glass"], rotation=(math.radians(38.0), 0.0, 0.0)),
         cylinder_between("ExtStick", (0.0, 0.16, 0.02), (-0.01, 0.12, 0.36), 0.018, exterior, mats["cockpit_dark"], vertices=10),
@@ -2827,15 +2827,19 @@ def main() -> None:
         scoop_hw.append(cylinder("SuperchargerThroat", (-0.49, 2.34, 0.145), 0.088, 0.05, exterior, mats["exhaust_bore"], axis=(0.0, 1.0, 0.0), vertices=18))
         scoop_hw.append(box("SuperchargerVane", (-0.49, 2.36, 0.145), (0.012, 0.06, 0.16), exterior, mats["dark"]))
 
-    # --- Asymmetric Lower-Cowl Oil Cooler Bath ---
+    # --- Deepened G-6 Fo 870 Lower-Cowl Oil Cooler Bath (matched to Huber G-5 -0.556 m) ---
     oil_af: list[bpy.types.Object] = []
     oil_hw: list[bpy.types.Object] = []
     if oil_cooler_isl is not None:
-        oc_obj = build_mesh_obj("OilCooler", oil_cooler_isl["verts"], oil_cooler_isl["faces"], exterior, mats["airframe"], split_angle_deg=40.0)
+        oc_verts = [
+            Vector((v.x * 1.02, v.y, v.z - 0.032 * max(0.0, (-0.22 - v.z) / 0.22)))
+            for v in oil_cooler_isl["verts"]
+        ]
+        oc_obj = build_mesh_obj("OilCooler", oc_verts, oil_cooler_isl["faces"], exterior, mats["airframe"], split_angle_deg=40.0)
         stamp_skin_tag(oc_obj, 0)
         oil_af.append(oc_obj)
-        oil_hw.append(box("OilCoolerCore", (0.0, 2.25, -0.42), (0.27, 0.04, 0.12), exterior, mats["exhaust_bore"]))
-        oc_flap = box("OilCoolerExitFlap", (0.0, 1.54, -0.45), (0.24, 0.16, 0.016), exterior, mats["airframe"], rotation=(math.radians(-14.0), 0.0, 0.0))
+        oil_hw.append(box("OilCoolerCore", (0.0, 2.25, -0.44), (0.27, 0.04, 0.14), exterior, mats["exhaust_bore"]))
+        oc_flap = box("OilCoolerExitFlap", (0.0, 1.54, -0.48), (0.24, 0.16, 0.016), exterior, mats["airframe"], rotation=(math.radians(-14.0), 0.0, 0.0))
         stamp_skin_tag(oc_flap, 0)
         oil_af.append(oc_flap)
 

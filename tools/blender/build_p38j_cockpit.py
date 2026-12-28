@@ -1681,35 +1681,73 @@ def build_cabin(c: LightningShowcaseCockpit) -> None:
               (x_cr - side * .036, 0.234, 0.356),
               (x_cr - side * .060, 0.234, 0.356), .0098, "black", 18)
 
-    # 3. Tight Matte-Black Anti-Glare Coaming Deck (Y = BLIND_Y - 0.008 .. +0.768)
-    # Rises cleanly onto Inner screen lower rebate (Z = 0.614) -> ZERO transparent chin gap!
-    cowl_ys = [BLIND_Y - 0.008, 0.705, 0.725, 0.745, 0.768]
+    # 3. Tight Matte-Black Anti-Glare Coaming Deck (Y = BLIND_Y - 0.008 .. +0.748)
+    # Follows the exact flat-centre + quarter-arch windscreen base profile capped strictly inside
+    # canopy_outer_x(cy, pz) and inside the cutaway envelope (y <= 0.750) so all 19 columns span the
+    # full +-0.325 m width cleanly with zero exterior penetration!
+    w_foot_in = _interp(CANOPY_WIDTH, WS_FOOT_S) - 0.016  # 0.324 m (16 mm inside Canopy width)
+    x_flat_in = abs(WS_FL[0]) - 0.008  # 0.207 m
+    cowl_ys = [BLIND_Y - 0.008, 0.702, 0.718, 0.734, 0.746]
     cowl_rings = []
-    n_cx = 19
     for cy in cowl_ys:
-        t = (cy - (BLIND_Y - 0.008)) / (0.768 - (BLIND_Y - 0.008))
-        z_ctr = 0.648 * (1.0 - t) + (WS_FL[2] - 0.004) * t
-        z_side = FUSELAGE_TOP(cy) + 0.006
-        w_max = min(0.325, nacelle_outer_x(cy, z_side) - 0.018)
+        t = (cy - (BLIND_Y - 0.008)) / (0.746 - (BLIND_Y - 0.008))
+        can_w, can_top, can_base = canopy_section_params(cy)
+        z_ctr = min(can_top - 0.010, 0.646 * (1.0 - t) + (WS_FL[2] - 0.004) * t)
+        b_cy = can_base - 0.004
+        w_cy = min(w_foot_in, can_w - 0.012, nacelle_outer_x(cy, 0.36) - 0.010)
+        # Port shoulder (sill -> flat corner) + flat center + starboard shoulder (flat corner -> sill)
+        raw_row = (
+            [
+                (
+                    -(x_flat_in + (w_cy - x_flat_in) * (math.sin((1.0 - j / 6.0) * math.pi * 0.5) ** 0.85)),
+                    b_cy + (z_ctr - 0.006 - b_cy) * (math.cos((1.0 - j / 6.0) * math.pi * 0.5) ** 0.85),
+                )
+                for j in range(6)
+            ]
+            + [
+                (-x_flat_in + 2.0 * x_flat_in * j / 6.0, z_ctr - 0.006 * ((-1.0 + 2.0 * j / 6.0) ** 2))
+                for j in range(7)
+            ]
+            + [
+                (
+                    x_flat_in + (w_cy - x_flat_in) * (math.sin((j / 6.0) * math.pi * 0.5) ** 0.85),
+                    b_cy + (z_ctr - 0.006 - b_cy) * (math.cos((j / 6.0) * math.pi * 0.5) ** 0.85),
+                )
+                for j in range(1, 7)
+            ]
+        )
         row = []
-        for j in range(n_cx):
-            u = -1.0 + 2.0 * j / (n_cx - 1)
-            px = u * w_max
-            if abs(px) <= 0.215:
-                pz = z_ctr - 0.006 * (px / 0.215) ** 2
-            else:
-                frac = (abs(px) - 0.215) / max(1e-4, w_max - 0.215)
-                pz = z_ctr - 0.006 - (z_ctr - 0.006 - z_side) * (frac ** 1.3)
+        for px, pz in raw_row:
+            if pz >= can_base:
+                ratio = min(0.995, (abs(px) + 0.008) / max(1e-4, can_w))
+                z_env = can_base + (can_top - can_base) * ((max(0.0, 1.0 - ratio ** 2.5)) ** (1.0 / 2.5))
+                pz = min(pz, z_env - 0.006)
             row.append((px, cy, pz))
         cowl_rings.append(row)
+    # Drop a watertight vertical apron from the forward coaming lip (y=0.746) straight down into the
+    # lower nacelle bay (z=0.390, strictly inside nacelle_outer_x & cutaway envelope) so no ray escapes.
+    front_lip = cowl_rings[-1]
+    x_cut_lim = min(nacelle_outer_x(0.744, 0.36), canopy_section_params(0.744)[0]) - 0.012
+    apron_mid = [
+        (math.copysign(min(abs(p[0]), x_cut_lim), p[0]) if abs(p[0]) > 1e-4 else 0.0,
+         0.744, min(p[2] - 0.004, 0.460))
+        for p in front_lip
+    ]
+    apron_bot = [
+        (math.copysign(min(abs(p[0]), x_cut_lim - 0.006), p[0]) if abs(p[0]) > 1e-4 else 0.0,
+         0.740, 0.390)
+        for p in front_lip
+    ]
     c.skin("Forward nose anti-glare coaming", cowl_rings, "black", thickness=0.005, smooth=True)
+    c.skin("Forward coaming nose apron", [front_lip, apron_mid, apron_bot], "black", thickness=0.005, smooth=True)
 
     # Forward coaming vertical side cheek seals bridging panel outer edges to window well & nacelle walls
+    # (extend down to z=0.080 so oblique side-head rays under the panel edge cannot slip beneath the coaming)
     for side in (-1, 1):
         cheek_xz = [
-            (side * 0.285, 0.250), (side * 0.345, 0.250), (side * 0.335, 0.360),
-            (side * 0.290, 0.440), (side * 0.310, 0.500), (side * 0.260, 0.560),
-            (side * 0.205, 0.595),
+            (side * 0.240, 0.080), (side * 0.360, 0.080), (side * 0.352, 0.250),
+            (side * 0.335, 0.360), (side * 0.290, 0.440), (side * 0.310, 0.500),
+            (side * 0.260, 0.560), (side * 0.205, 0.595),
         ]
         cheek_clamped = []
         for cx, cz in cheek_xz:

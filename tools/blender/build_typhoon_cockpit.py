@@ -1329,7 +1329,7 @@ def build_tub_and_spaceframe(c: TyphoonShowcaseCockpit, ext: dict) -> None:
 
     # Forward firewall bulkhead (y=+0.670) & aft cabin bulkhead (y=-1.348) closing ends watertight!
     fwd_ring = tub_ring(0.668)
-    c.plate("Forward engine firewall", [(p[0] * 0.96, p[2]) for p in fwd_ring], 0.654, .016, "frame", .002)
+    c.plate("Forward engine firewall", [(p[0] * 0.996, p[2]) for p in fwd_ring], 0.654, .016, "frame", .002)
     aft_ring = tub_ring(-1.340)
     c.plate("Aft cabin bulkhead", [(p[0] * 0.94, min(p[2], 0.442)) for p in aft_ring], -1.348, .014, "paint", .002)
 
@@ -1665,27 +1665,69 @@ def build_canopy(c: TyphoonShowcaseCockpit, ext: dict) -> None:
     ws_ys = [0.170 + i * (0.490 - 0.170) / 14 for i in range(15)]
     ws_rings = [sample_hood_ring(y, ws_bvh, count=37) for y in ws_ys]
 
+    fore_bow_q = sample_hood_ring(0.170, hood_bvh, count=37)
     quarter_glazing = []
+    q_fronts: dict[int, list[tuple[float, float, float]]] = {}
     for side in (-1, 1):
         foot_pt = Vector(armour_corners[1 if side > 0 else 0])
         top_pt = Vector(armour_corners[2 if side > 0 else 3])
+        # Extract exact bow arch segment at y=0.170 from top_pt down to sill so aft rib meets HoodPane cleanly!
+        half_bow = fore_bow_q[:19] if side > 0 else list(reversed(fore_bow_q[18:]))
+        i_top = min(range(len(half_bow)), key=lambda i: abs(half_bow[i][0] - top_pt.x) + abs(half_bow[i][2] - top_pt.z))
+        bow_seg = list(reversed(half_bow[:i_top + 1]))
+        bow_row = []
+        for j in range(13):
+            u = j / 12.0 * max(1, len(bow_seg) - 1)
+            i0 = min(int(u), max(0, len(bow_seg) - 2))
+            frac = u - i0
+            p_b = Vector(bow_seg[i0]).lerp(Vector(bow_seg[min(i0 + 1, len(bow_seg) - 1)]), frac)
+            bow_row.append((side * abs(p_b.x), p_b.y, p_b.z))
         q_ribs = []
         for k in range(15):
             t = k / 14.0
-            p_edge = foot_pt.lerp(top_pt, t)
-            y_k = p_edge.y
-            z_s = hood_sill_z(y_k)
-            p_sill = snap_to_bvh((side * 0.40, y_k, z_s), ws_bvh)
-            p_sill = Vector((side * abs(p_sill.x), y_k, p_sill.z))
-            row = []
-            for j in range(13):
-                u = j / 12.0
-                guess = p_edge.lerp(p_sill, u)
-                snapped = snap_to_bvh((guess.x, y_k, guess.z), ws_bvh)
-                row.append((side * abs(snapped.x), snapped.y, snapped.z))
+            if k == 14:
+                row = bow_row
+            else:
+                p_edge = foot_pt.lerp(top_pt, t)
+                y_k = p_edge.y
+                z_s = hood_sill_z(y_k)
+                p_sill = snap_to_bvh((side * 0.40, y_k, z_s), ws_bvh)
+                p_sill = Vector((side * abs(p_sill.x), y_k, p_sill.z))
+                row = []
+                for j in range(13):
+                    u = j / 12.0
+                    guess = p_edge.lerp(p_sill, u)
+                    snapped = snap_to_bvh((guess.x, y_k, guess.z), ws_bvh)
+                    row.append((side * abs(snapped.x), snapped.y, snapped.z))
+            if k == 0:
+                q_fronts[side] = list(row)
             q_ribs.append(row if side > 0 else list(reversed(row)))
         quarter_glazing.append(c.skin("Windscreen quarter glazing", q_ribs, "glass", smooth=True))
     c.live.append(join_meshes("QuarterPanes", quarter_glazing, c.group))
+
+    # Watertight matte-black sealing apron closing front windscreen & quarter-pane base into cowl deck
+    fuse_bvh = ext["fuselage_bvh"]
+    canopy_bvh_all = ext["canopy_bvh"]
+    full_front_pts = (
+        list(reversed(q_fronts[-1]))[:-1]
+        + [tuple(c_bl.lerp(c_br, k / 10.0)) for k in range(11)]
+        + q_fronts[1][1:]
+    )
+    apron_top, apron_bot = [], []
+    for pt in full_front_pts:
+        py = pt[1] - 0.008
+        pz = pt[2] + 0.010
+        ax = abs(pt[0])
+        h_can, _, _, _ = canopy_bvh_all.ray_cast(Vector((0.0, py, pz)), Vector((1.0, 0.0, 0.0)), 0.50)
+        if h_can is not None:
+            ax = min(ax, float(h_can.x) - 0.004)
+        px_t = math.copysign(max(0.0, ax), pt[0]) if abs(pt[0]) > 1e-4 else 0.0
+        zb = pt[2] - 0.085
+        ox_b = fuselage_outer_x(py - 0.010, min(zb, 0.50), fuse_bvh) - 0.018
+        px_b = math.copysign(min(abs(px_t), ox_b), px_t) if abs(px_t) > 1e-4 else 0.0
+        apron_top.append((px_t, py, pz))
+        apron_bot.append((px_b, py - 0.012, zb))
+    c.skin("Windscreen base sealing apron", [apron_top, apron_bot], "panel", thickness=0.005, smooth=True)
 
     # 3. Slim machined canopy arches (`Glazing flange*` in TOML)
     bow_prof = [

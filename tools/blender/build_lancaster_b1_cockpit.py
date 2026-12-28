@@ -1521,8 +1521,8 @@ def build_cabin(c: LancasterShowcaseCockpit, ext: dict) -> None:
     ys = [AFT_BULKHEAD_Y + i * (FWD_FIREWALL_Y - 0.005 - AFT_BULKHEAD_Y) / 28 for i in range(29)]
 
     def tub_half_ring(y: float) -> list[tuple[float, float, float]]:
-        # Canopy lower sill sits at Z = 1.225; tuck tub rim cleanly behind sill fairing at Z = 1.216
-        z_hi = 1.216 if y < 4.64 else max(1.190, 1.216 - (y - 4.64) * 0.18)
+        # Canopy lower sill sits at Z = 1.225 (1.050 exported); raise tub rim to Z = 1.242 tucked behind sill rail!
+        z_hi = 1.242 if y < 4.64 else max(1.220, 1.242 - (y - 4.64) * 0.14)
         z_levels = [
             FLOOR_Z - 0.018,
             FLOOR_Z + 0.070,
@@ -1530,14 +1530,14 @@ def build_cabin(c: LancasterShowcaseCockpit, ext: dict) -> None:
             1.075,
             z_hi,
         ]
-        inset = 0.032
         pts = [(0.0, y, FLOOR_Z - 0.022)]
-        for z in z_levels:
+        for idx_z, z in enumerate(z_levels):
+            inset = 0.022 if idx_z == len(z_levels) - 1 else 0.032
             ox = min(
-                hull_outer_x(y, z, hull_bvh, skin_bvh),
+                hull_outer_x(y, min(1.220, z), hull_bvh, skin_bvh),
                 hull_outer_x(y, min(1.220, z + 0.020), hull_bvh, skin_bvh),
             )
-            x_lim = max(0.56, min(0.750 if y >= 4.55 else 0.900, ox - inset))
+            x_lim = max(0.56, min(0.765 if y >= 4.55 else 0.900, ox - inset))
             pts.append(_clamp_inside_hull(x_lim, y, z, hull_bvh, skin_bvh, margin=inset))
         return pts
 
@@ -2166,26 +2166,26 @@ def build_canopy(c: LancasterShowcaseCockpit, ext: dict) -> None:
     # Note: Lancaster port side bay (s=2.76..3.35) carries the unobstructed blown observation blister
     # with no mid-pane horizontal DV divider bar cutting across it (real BBMF PA474 & NX611 photos).
 
-    # 3. Flush Watertight Canopy Sill Fairing Skirts & Rubber Weather Seals (Y = 4.60 back to 1.460)
-    sill_ys = [4.620, 4.430, 4.10, 3.70, 3.25, 2.70, 2.10, 1.460]
+    # 3. Flush Watertight Canopy Sill Fairing Skirts & Rubber Weather Seals (Y = 4.74 back to 1.460)
+    sill_ys = [4.740, 4.620, 4.430, 4.10, 3.70, 3.25, 2.70, 2.10, 1.460]
     for side, side_tag in ((-1, "L"), (1, "R")):
         s_out, s_mid, s_in, s_drop = [], [], [], []
         for sy in sill_ys:
-            z_ledge = 1.212
+            z_ledge = 1.242
             ox_l = min(
-                hull_outer_x(sy, z_ledge, hull_bvh, skin_bvh),
-                hull_outer_x(sy, z_ledge - 0.016, hull_bvh, skin_bvh),
+                hull_outer_x(sy, 1.220, hull_bvh, skin_bvh),
+                hull_outer_x(sy, 1.200, hull_bvh, skin_bvh),
             )
-            x_out = min(0.710 if sy > 4.45 else 0.795, ox_l - 0.036)
-            x_mid = x_out - 0.038
-            z_sh = z_ledge - 0.022
+            x_out = min(0.780 if sy > 4.58 else 0.865, ox_l - 0.016)
+            x_mid = x_out - 0.042
+            z_sh = z_ledge - 0.028
             ox_sh = hull_outer_x(sy, z_sh, hull_bvh, skin_bvh)
-            x_in = min(x_mid, max(0.50, ox_sh - 0.038))
-            z_bot = z_ledge - 0.140
+            x_in = min(x_mid, max(0.50, ox_sh - 0.036))
+            z_bot = z_ledge - 0.145
             ox_b = hull_outer_x(sy, z_bot, hull_bvh, skin_bvh)
-            x_drop = min(x_in, max(0.56, ox_b - 0.038))
-            s_out.append(_clamp_inside_hull(side * x_out, sy, z_ledge, hull_bvh, skin_bvh, margin=0.028))
-            s_mid.append(_clamp_inside_hull(side * x_mid, sy, z_ledge, hull_bvh, skin_bvh, margin=0.028))
+            x_drop = min(x_in, max(0.56, ox_b - 0.036))
+            s_out.append(_clamp_inside_hull(side * x_out, sy, z_ledge, hull_bvh, skin_bvh, margin=0.016))
+            s_mid.append(_clamp_inside_hull(side * x_mid, sy, z_ledge, hull_bvh, skin_bvh, margin=0.022))
             s_in.append(_clamp_inside_hull(side * x_in, sy, z_sh, hull_bvh, skin_bvh, margin=0.028))
             s_drop.append(_clamp_inside_hull(side * x_drop, sy, z_bot, hull_bvh, skin_bvh, margin=0.028))
         rows_s = [s_out, s_mid, s_in, s_drop] if side > 0 else [s_drop, s_in, s_mid, s_out]

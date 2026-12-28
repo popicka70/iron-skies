@@ -1354,10 +1354,10 @@ def build_cabin(c: Tu2ShowcaseCockpit, ext: dict) -> None:
 
     # 2. Forward Glazed-Nose Crawlway Bulkhead (Y = 3.02)
     fwd_y = FWD_FIREWALL_Y - 0.020
-    z_f2 = min(0.675 + Z_SHIFT, hull_top_z(0.0, fwd_y, hull_bvh, skin_bvh) - 0.045)
-    ox_f0 = hull_outer_x(fwd_y, FLOOR_Z, hull_bvh, skin_bvh) - 0.044
-    ox_f1 = hull_outer_x(fwd_y, 0.440 + Z_SHIFT, hull_bvh, skin_bvh) - 0.044
-    ox_f2 = hull_outer_x(fwd_y, z_f2, hull_bvh, skin_bvh) - 0.048
+    z_f2 = min(0.735 + Z_SHIFT, hull_top_z(0.0, fwd_y, hull_bvh, skin_bvh) - 0.038)
+    ox_f0 = hull_outer_x(fwd_y, FLOOR_Z, hull_bvh, skin_bvh) - 0.034
+    ox_f1 = hull_outer_x(fwd_y, 0.440 + Z_SHIFT, hull_bvh, skin_bvh) - 0.034
+    ox_f2 = hull_outer_x(fwd_y, z_f2, hull_bvh, skin_bvh) - 0.038
     c.plate("Forward nose bulkhead", [
         (-ox_f0, FLOOR_Z - 0.010), (ox_f0, FLOOR_Z - 0.010),
         (ox_f1, 0.440 + Z_SHIFT), (ox_f2, z_f2),
@@ -1380,25 +1380,31 @@ def build_cabin(c: Tu2ShowcaseCockpit, ext: dict) -> None:
     c.box("Aft bulkhead navigator pass-through frame", (0.0, y_aft + .024, 0.640 + Z_SHIFT), (.290, .020, .620), "frame", .004)
     c.box("Aft bulkhead dark recess", (0.0, y_aft + .032, 0.640 + Z_SHIFT), (.235, .010, .560), "doorway", .002)
 
-    # 4. Forward Matte-Black Anti-Glare Coaming Deck (Y = 2.76..3.035, cleanly under windscreen!)
-    cowl_ys = [2.760, 2.830, 2.905, 2.975, 3.035]
+    # 4. Forward Matte-Black Anti-Glare Coaming Deck (Y = 2.75..3.085, panel-matched width so never overhangs QuarterPanes!)
+    cowl_ys = [2.750, 2.835, 2.920, 3.005, 3.085]
     cowl_rings = []
-    n_cx = 13
+    n_cx = 15
     for cy in cowl_ys:
-        t = (cy - 2.760) / (3.035 - 2.760)
+        t = (cy - 2.750) / (3.085 - 2.750)
         row = []
         for j in range(n_cx):
             u = -1.0 + 2.0 * j / (n_cx - 1)
-            z_brow = (0.852 + Z_SHIFT) - 0.042 * (u * u)
-            z_foot = (0.695 + Z_SHIFT) - 0.050 * (u * u)
+            z_brow = (0.856 + Z_SHIFT) - 0.040 * (u * u)
+            z_foot = (0.836 + Z_SHIFT) - 0.042 * (u ** 4)
             z_target = z_brow * (1.0 - t) + z_foot * t
-            ox_c = hull_outer_x(cy, min(z_target, 0.68 + Z_SHIFT), hull_bvh, skin_bvh) - 0.044
-            x = u * min(0.350 if t < 0.5 else 0.310, ox_c)
+            ox_c = hull_outer_x(cy, min(z_target, 0.68 + Z_SHIFT), hull_bvh, skin_bvh) - 0.026
+            w_cap = 0.312 * (1.0 - t) + 0.282 * t
+            x = u * min(w_cap, ox_c)
             tz = hull_top_z(x, cy, hull_bvh, skin_bvh)
-            z_p = min(z_target, tz - 0.028)
-            row.append(_clamp_inside_hull(x, cy, z_p, hull_bvh, skin_bvh, margin=0.038))
+            z_p = min(z_target, tz - 0.012)
+            row.append(_clamp_inside_hull(x, cy, z_p, hull_bvh, skin_bvh, margin=0.016))
         cowl_rings.append(row)
     c.skin("Forward anti-glare coaming", cowl_rings, "black", thickness=0.006, smooth=True)
+    # Matte-black vertical nose coaming baffle anchored at y=3.005 (strictly behind nose skin) down to forward bulkhead
+    fwd_lip_top = cowl_rings[-2]
+    fwd_lip_bot = [_clamp_inside_hull(p[0] * 0.90, fwd_y + 0.002, max(FLOOR_Z + 0.15, min(z_f2 - 0.02, p[2] - 0.14)), hull_bvh, skin_bvh, margin=0.040)
+                   for p in fwd_lip_top]
+    c.skin("Forward coaming windscreen baffle", [fwd_lip_top, fwd_lip_bot], "black", thickness=0.005, smooth=False)
 
     # 5. Structural A-14 Sidewall Frames, Longerons & Color-Coded Hydraulic/Oxygen Conduits
     for side in (-1, 1):

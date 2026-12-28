@@ -1256,7 +1256,7 @@ def build_tub_and_spaceframe(c: HurricaneShowcaseCockpit, ext: dict) -> None:
 
     # Forward firewall bulkhead (y=+0.702) & aft turtledeck bulkhead (y=-0.545) closing ends watertight!
     fwd_ring = tub_ring(0.702)
-    c.plate("Forward engine firewall", [(p[0] * 0.94, p[2]) for p in fwd_ring], 0.692, .016, "paint", .002)
+    c.plate("Forward engine firewall", [(p[0] * 0.996, p[2]) for p in fwd_ring], 0.692, .016, "paint", .002)
     aft_ring = tub_ring(-0.542)
     c.plate("Aft cabin bulkhead", [(p[0] * 0.94, p[2]) for p in aft_ring], -0.552, .014, "paint", .002)
 
@@ -1645,12 +1645,12 @@ def build_canopy(c: HurricaneShowcaseCockpit, ext: dict) -> None:
             (-w - 0.0020, 0.0042), (-f, 0.0030),
         ]
 
-    main_sec = tee(0.034, 0.014, 0.0165)
-    # The front arch is a round tube under a flat strip.
-    arch_sec = [(-0.017, 0.0005), (0.017, 0.0005), (0.017, 0.0030)] + [
+    main_sec = tee(0.038, 0.014, 0.0165)
+    # The front arch is a round tube under a flat strip (38 mm flange overlaps PANEL_REBATE even with bow rake).
+    arch_sec = [(-0.019, 0.0005), (0.019, 0.0005), (0.019, 0.0030)] + [
         (0.0145 * math.cos(math.pi * k / 10), 0.0040 + 0.0150 * math.sin(math.pi * k / 10)) for k in range(11)
-    ] + [(-0.017, 0.0030)]
-    mid_sec = tee(0.032, 0.010, 0.0120)
+    ] + [(-0.019, 0.0030)]
+    mid_sec = tee(0.037, 0.010, 0.0120)
     rail_sec = tee(0.022, 0.008, 0.0100)
     sill_sec = tee(0.030, 0.016, 0.0140)
 

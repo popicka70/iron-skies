@@ -1523,6 +1523,37 @@ def build(atlas: str, output: Path, exterior: Path):
                                  lambda p, c=arch_center: (c - p).normalized(), rubber, split_deg=35.0)
         if sec_idx == 0:
             hood_frame_parts.extend([bow_obj, seal_obj])
+            # Blown sliding hood overhangs the narrower razorback turtledeck at y = -0.262;
+            # close the annular rear-hood crescent between the rear bow and Rear decking skin
+            # (moves with CockpitHoodFrame when the canopy slides open).
+            outer_n = len(section)
+            inner_raw = aft_rings[0]
+            inner_n = len(inner_raw)
+            arch_outer = []
+            arch_inner = []
+            for k in range(outer_n):
+                p_out = Vector(section[k])
+                in_dir = (arch_center - p_out).normalized()
+                # Tuck 3.5 mm inside the rear bow extrusion so zero exterior protrusion
+                p_o = p_out + in_dir * 0.0035 + Vector((0.0, 0.0015, 0.0))
+                # Resample aft_rings[0] at the matching arc fraction along the arch
+                u = k / (outer_n - 1) * (inner_n - 1)
+                i0 = min(int(u), inner_n - 2)
+                frac = u - i0
+                p_in = Vector(inner_raw[i0]).lerp(Vector(inner_raw[i0 + 1]), frac)
+                in_dir_i = (Vector((0.0, p_in.y, 0.600)) - p_in).normalized()
+                p_i = p_in + in_dir_i * 0.0035 + Vector((0.0, -0.0040, 0.0))
+                arch_outer.append(tuple(p_o))
+                arch_inner.append(tuple(p_i))
+            hood_skirt = mesh(
+                "Hood aft fairing",
+                [*arch_outer, *arch_inner],
+                [(k, k + 1, outer_n + k + 1, outer_n + k) for k in range(outer_n - 1)],
+                rail,
+                smooth=True,
+            )
+            skin_thickness(hood_skirt, .0035)
+            hood_frame_parts.append(hood_skirt)
         for i in range(4, len(section) - 4, 6):
             p = Vector(section[i])
             in_n = (arch_center - p).normalized()
