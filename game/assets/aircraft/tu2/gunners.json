@@ -3,7 +3,7 @@
   "mounts": [
     {
       "name": "dorsal_fwd",
-      "pivot": [0.50, 0.0, -0.99],
+      "pivot": [0.50, 0.0, -0.89],
       "gun": {
         "name": "12.7 mm Berezin UBT",
         "muzzleVelocity": 850,
@@ -24,7 +24,7 @@
       "elevationRate": 50,
       "powered": false,
       "computingSight": false,
-      "crew": [0.95, 0.0, -0.62],
+      "crew": [0.95, 0.0, -0.52],
       "crewMemberId": "crew_navigator",
       "feedKind": "belt",
       "sightKind": "RingAndBead",
@@ -39,7 +39,7 @@
     },
     {
       "name": "dorsal_aft",
-      "pivot": [-4.65, 0.0, -0.66],
+      "pivot": [-4.65, 0.0, -0.60],
       "gun": {
         "name": "12.7 mm Berezin UBT",
         "muzzleVelocity": 850,
@@ -60,7 +60,7 @@
       "elevationRate": 50,
       "powered": false,
       "computingSight": false,
-      "crew": [-4.15, 0.0, -0.35],
+      "crew": [-4.15, 0.0, -0.29],
       "crewMemberId": "crew_radio_op",
       "feedKind": "belt",
       "sightKind": "RingAndBead",
