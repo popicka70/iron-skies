@@ -29,6 +29,8 @@ if str(ROOT / "tools") not in sys.path:
 from cockpit_geometry.checks import GLAZING_NODE_PATTERNS  # noqa: E402
 from cockpit_geometry.config import load_config  # noqa: E402
 
+OPEN_COCKPIT_SEE_THROUGH_EXEMPT = frozenset({"i16", "po2"})
+
 
 def _matches(name: str, patterns: list[str] | tuple[str, ...]) -> bool:
     lowered = name.lower()
@@ -89,11 +91,16 @@ def audit_configs(root: Path = ROOT) -> dict:
         if "see_through" not in cfg:
             ac_errors.append("missing [see_through] section")
             matched_decks = []
+            see_through_ext_gated = False
         else:
-            decks = cfg["see_through"].get("deck_objects", [])
+            st_cfg = cfg["see_through"]
+            decks = st_cfg.get("deck_objects", [])
             matched_decks = [name for name in part_names if _matches(name, decks)]
             if decks and not matched_decks:
                 ac_errors.append(f"[see_through].deck_objects {decks} matched no part")
+            see_through_ext_gated = bool(st_cfg.get("require_extended_heads", False))
+            if aircraft not in OPEN_COCKPIT_SEE_THROUGH_EXEMPT and not see_through_ext_gated:
+                ac_errors.append("closed cockpit missing [see_through].require_extended_heads = true")
 
         # 3. [bar_ends] coverage.
         if "bar_ends" not in cfg:
@@ -122,6 +129,7 @@ def audit_configs(root: Path = ROOT) -> dict:
             "glazing_parts": len(pane_parts),
             "skipped_glazing_parts": skipped_panes,
             "see_through_decks": len(matched_decks),
+            "see_through_extended_gated": see_through_ext_gated,
             "bar_ends_bars": len(matched_bars),
             "bar_ends_gated": bar_gated,
             "errors": ac_errors,
@@ -215,6 +223,7 @@ def _run_blender_sweep(aircraft_ids: list[str], output_path: Path | None, step_d
             "see_through_base_deg2": st.get("baseline_area_deg2"),
             "see_through_ext_deg2": st.get("extended_area_deg2"),
             "see_through_all_deg2": st.get("all_heads_area_deg2"),
+            "see_through_extended_gated": bool(cfg.get("see_through", {}).get("require_extended_heads", False)),
             "bar_ends_problems": be.get("problems") if be else None,
             "bar_ends_bars": be.get("bars") if be else None,
             "bar_ends_free": be.get("free_ends", []) if be else [],
