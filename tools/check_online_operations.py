@@ -80,6 +80,10 @@ VALID_SPAWN_MODES = frozenset({"apron", "runway", "air_gate"})
 GROUND_SPAWN_MODES = frozenset({"apron", "runway"})
 AIR_GATE_SPAWN_MODES = frozenset({"air_gate"})
 VALID_CORRIDOR_KINDS = frozenset({"road", "rail", "sea"})
+VALID_MISSION_PROFILES = frozenset(
+    {"theatre_ops", "fast_air_combat", "long_range_bomber", "bomber_swarm_defense"}
+)
+VALID_PLAY_MODES = frozenset({"pvp", "competitive", "coop", "co-op"})
 VALID_TARGET_KINDS = frozenset(
     {
         "strategic_facility",
@@ -846,6 +850,51 @@ def validate_operation(
                                 f"{t_prefix}: aaaSiteId {aaa_id} ('{site.get('slug')}') is not active on "
                                 f"{mission_date.isoformat()} (active {site.get('activeFrom')}..{site.get('activeTo')})"
                             )
+
+    # Optional Spec 0143 mission profile, default play mode, Co-op coalition, and AI tuning
+    profile = data.get("missionProfile")
+    if profile is not None:
+        if not isinstance(profile, str) or profile not in VALID_MISSION_PROFILES:
+            errors.append(
+                f"{prefix}: invalid missionProfile {profile!r} "
+                f"(expected one of {sorted(VALID_MISSION_PROFILES)})"
+            )
+    play_mode = data.get("defaultPlayMode")
+    if play_mode is not None:
+        if not isinstance(play_mode, str) or play_mode not in VALID_PLAY_MODES:
+            errors.append(
+                f"{prefix}: invalid defaultPlayMode {play_mode!r} "
+                f"(expected one of {sorted(VALID_PLAY_MODES)})"
+            )
+    coop_col = data.get("defaultCoopCoalition")
+    if coop_col is not None and coop_col != "":
+        if not isinstance(coop_col, str) or coop_col not in coalition_ids:
+            errors.append(f"{prefix}: defaultCoopCoalition {coop_col!r} references unknown coalition")
+    ai_tuning = data.get("aiTuning")
+    if ai_tuning is not None:
+        if not isinstance(ai_tuning, dict):
+            errors.append(f"{prefix}: aiTuning must be an object")
+        else:
+            ws = ai_tuning.get("bomberWaveSize")
+            if ws is not None and (not _is_int(ws) or not (0 <= ws <= 16)):
+                errors.append(f"{prefix}: aiTuning.bomberWaveSize must be an integer in 0..16")
+            mw = ai_tuning.get("maxConcurrentBomberWaves")
+            if mw is not None and (not _is_int(mw) or not (0 <= mw <= 3)):
+                errors.append(f"{prefix}: aiTuning.maxConcurrentBomberWaves must be an integer in 0..3")
+            if _is_int(mw) and mw > 0 and _is_int(ws) and ws < 1:
+                errors.append(f"{prefix}: aiTuning.bomberWaveSize must be >= 1 when maxConcurrentBomberWaves > 0")
+            atk = ai_tuning.get("bomberAttackerCoalition")
+            if atk is not None and atk != "" and (not isinstance(atk, str) or atk not in coalition_ids):
+                errors.append(f"{prefix}: aiTuning.bomberAttackerCoalition {atk!r} references unknown coalition")
+            tm = ai_tuning.get("airCombatTempoMultiplier")
+            if tm is not None and (not _is_number(tm) or not (0.5 <= float(tm) <= 3.0)):
+                errors.append(f"{prefix}: aiTuning.airCombatTempoMultiplier must be in [0.5, 3.0]")
+            kd = ai_tuning.get("airKillTicketDrain")
+            if kd is not None and (not _is_int(kd) or not (0 <= kd <= 100)):
+                errors.append(f"{prefix}: aiTuning.airKillTicketDrain must be an integer in 0..100")
+            ps = ai_tuning.get("preferredDefaultSpawn")
+            if ps is not None and ps != "" and (not isinstance(ps, str) or ps not in VALID_SPAWN_MODES):
+                errors.append(f"{prefix}: aiTuning.preferredDefaultSpawn {ps!r} invalid")
 
     # Logistics links (optional, Spec 0129)
     if "logisticsLinks" in data and data["logisticsLinks"] is not None:
