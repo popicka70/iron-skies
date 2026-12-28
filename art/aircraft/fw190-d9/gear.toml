@@ -1,5 +1,5 @@
-base = "7ea7ee8f365d5d3ca74f5e0a1e60d778999ca71614c4c414e4c821125820b08f"
-base_size = 18277657
+base = "d40192ed74644009765bc462f60fad45692626e22ad97578a95eeca3295d4083"
+base_size = 17954800
 
 # The old well and strut slot: too far outboard, for a leg of the wrong length.
 [[heal]]

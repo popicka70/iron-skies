@@ -1,0 +1,243 @@
+# Side outline of the Focke-Wulf Fw 190 A-8 in the frame of the model (y forward, z up, metres).
+# Checked by tools/check_side_profile.py (spec 0140).
+#
+# Sources (measured only; reference-photos/ is never committed, and no CC BY-SA drawing is used):
+#   C   Wartime Focke-Wulf Fw 190 A-8 orthographic longitudinal section (public domain; 800x351).
+#       Scale 87.00 px/m verified independently from both the 3.30 m VDM 9-12067 propeller
+#       (287.0 px -> 86.97 px/m) and the 8.95 m overall length (779 px -> 87.04 px/m).
+#       Frame: y = -5.102 + (789 - u) / 87.00,  z = -0.020 + (161.25 - v) / 87.00
+#       (model thrust axis sits at z = -0.020 m, nose spinner tip at y = +3.850 m,
+#       rudder trailing edge at y = -5.102 m).
+#   N   Smithsonian NASM Fw 190 F-8 (W.Nr. 931884, CC0 port-side museum photograph; same A-8
+#       airframe, blown 8-190.1072 Galland canopy hood, and centreline ETC 501 rack fairing).
+#       7-DOF perspective camera solved on rigid airframe corners (spinner, cowl ring, windscreen
+#       bow, rear belly, fin top, rudder TE, port wingtip LE, port tailplane TE).
+#   F   US War Department FM 30-30 Fw 190 recognition 3-view (public domain,
+#       docs/art/reference/fw190-a8/FW190_A-3_FM30-30_p116.png), planform scale 51.11 px/m
+#       across from the 10.506 m wingspan, plus factory BMW 801 cowl (1.32 m) and canopy (0.61 m)
+#       widths.
+#   H   Fw 190 A-8 handbook & gear_reference.toml (700 x 175 mm main tyres, 350 x 135 mm tail
+#       tyre, 3.30 m propeller diameter, 8.95 m overall length).
+#
+# Values are C and N in agreement (within 1-2.5 cm everywhere); blown hood crown and ETC 501
+# centreline fairing follow N (C depicts the early flat hood without an ETC 501 rack).
+
+tolerance_m = 0.03
+
+# Upper outline: spinner, BMW 801 cowl, windscreen, blown 8-190.1072 hood, rear spine, fin. [y, z]
+top = [
+  [3.50, 0.205], [3.20, 0.515], [3.00, 0.600], [2.70, 0.635], [2.40, 0.650], [2.10, 0.690],
+  [1.80, 0.725], [1.50, 0.740], [1.20, 0.745], [0.95, 0.745],
+  # Windscreen & blown 8-190.1072 Galland hood (N; C shows early flat hood ~5 cm lower at crown)
+  [0.70, 0.825], [0.55, 0.898], [0.40, 0.970], [0.20, 0.995], [0.00, 0.995],
+  [-0.20, 0.960], [-0.45, 0.910], [-0.70, 0.855], [-0.90, 0.815],
+  # Rear fuselage spine behind sliding hood (C & N agree within 1-2 cm)
+  [-1.20, 0.745], [-1.50, 0.690], [-1.80, 0.635], [-2.10, 0.575], [-2.40, 0.525],
+  [-2.70, 0.475], [-3.00, 0.445], [-3.20, 0.445],
+  # Vertical fin crown (steep leading edge checked via [[edge]]; aerial horn via [[part]])
+  [-4.40, 1.495], [-4.60, 1.495],
+]
+
+# Lower outline: spinner, BMW 801 cowl, centreline ETC 501 fairing (N), rear belly, tailcone. [y, z]
+bottom = [
+  [3.60, -0.230], [3.10, -0.605], [2.90, -0.655], [2.50, -0.670], [2.10, -0.670],
+  [1.70, -0.690],
+  # ETC 501 centreline rack fairing under wing centre section (N; bare fuselage belly in C is -0.63)
+  [1.30, -0.770], [0.90, -0.815], [0.50, -0.795], [0.10, -0.730], [-0.30, -0.665],
+  # Clean rear fuselage belly tapering to tailwheel bay & rudder heel (C & N; bay opening at -4.30 omitted)
+  [-0.70, -0.605], [-1.10, -0.555], [-1.50, -0.505], [-1.90, -0.465], [-2.30, -0.435],
+  [-2.70, -0.405], [-3.10, -0.360], [-3.50, -0.325], [-3.90, -0.285], [-4.05, -0.265],
+  [-4.65, -0.140],
+]
+
+# Steep edges and structural joints.
+[[edge]]
+name = "spinner tip"
+node = ["ExteriorStatic"]
+edge = "front"
+z = -0.02
+y = 3.850
+tolerance_m = 0.02
+
+[[edge]]
+name = "fin leading edge, low"
+node = ["ExteriorStatic"]
+edge = "front"
+z = 0.70
+y = -3.680
+aft_of = -3.0
+
+[[edge]]
+name = "fin leading edge, middle"
+node = ["ExteriorStatic"]
+edge = "front"
+z = 1.00
+y = -3.880
+aft_of = -3.0
+
+[[edge]]
+name = "fin leading edge, high"
+node = ["ExteriorStatic"]
+edge = "front"
+z = 1.30
+y = -4.085
+aft_of = -3.0
+
+[[edge]]
+name = "rudder trailing edge, low"
+node = ["Rudder"]
+edge = "rear"
+z = 0.40
+y = -5.095
+
+[[edge]]
+name = "rudder trailing edge, middle"
+node = ["Rudder"]
+edge = "rear"
+z = 0.80
+y = -5.000
+
+[[edge]]
+name = "rudder trailing edge, high"
+node = ["Rudder"]
+edge = "rear"
+z = 1.20
+y = -4.920
+
+[[edge]]
+name = "windscreen bow, high"
+node = ["Canopy"]
+edge = "rear"
+z = 0.80
+y = 0.400
+tolerance_m = 0.02
+
+[[edge]]
+name = "windscreen bow, low"
+node = ["Canopy"]
+edge = "rear"
+z = 0.55
+y = 0.400
+tolerance_m = 0.02
+
+# Sill, glazing, and tailplane levels.
+[[level]]
+name = "windscreen lower edge, aft"
+node = ["Canopy"]
+side = "low"
+window = [0.42, 0.48]
+z = 0.435
+tolerance_m = 0.02
+
+[[level]]
+name = "windscreen lower edge, mid"
+node = ["Canopy"]
+side = "low"
+window = [0.65, 0.72]
+z = 0.530
+tolerance_m = 0.02
+
+[[level]]
+name = "hood glass lower edge, front"
+node = ["CanopyHoodGlass"]
+side = "low"
+window = [0.20, 0.30]
+z = 0.435
+tolerance_m = 0.02
+
+[[level]]
+name = "hood glass lower edge, mid"
+node = ["CanopyHoodGlass"]
+side = "low"
+window = [-0.25, -0.15]
+z = 0.445
+tolerance_m = 0.02
+
+[[level]]
+name = "hood glass lower edge, rear"
+node = ["CanopyHoodGlass"]
+side = "low"
+window = [-0.70, -0.60]
+z = 0.460
+tolerance_m = 0.02
+
+[[level]]
+name = "elevator hinge line"
+node = ["ElevatorL", "ElevatorR"]
+side = "middle"
+window = [-4.25, -4.15]
+z = 0.290
+tolerance_m = 0.02
+
+# Half widths from factory dimensions & FM 30-30 planform.
+[[width]]
+name = "hood glass, half width at bow"
+node = ["CanopyHoodGlass"]
+y = 0.20
+x = 0.305
+tolerance_m = 0.015
+
+[[width]]
+name = "hood glass, half width at mid"
+node = ["CanopyHoodGlass"]
+y = -0.20
+x = 0.305
+tolerance_m = 0.015
+
+[[width]]
+name = "hood glass, half width at rear"
+node = ["CanopyHoodGlass"]
+y = -0.60
+x = 0.300
+tolerance_m = 0.015
+
+[[width]]
+name = "BMW 801 cowl, max half width"
+node = ["FuselageFront"]
+y = 2.20
+x = 0.650
+tolerance_m = 0.02
+
+[[width]]
+name = "rear fuselage, half width at y -2.00"
+node = ["FuselageRear"]
+y = -2.00
+x = 0.310
+tolerance_m = 0.025
+
+[[width]]
+name = "rear fuselage, half width at y -3.00"
+node = ["FuselageRear"]
+y = -3.00
+x = 0.210
+tolerance_m = 0.025
+
+# Parts outside the airframe skin (wheels, propeller, fin aerial horn).
+[[part]]
+name = "main wheel"  # H: 700 x 175 mm tyre on extended oleo
+node = ["GearWheelR_tyre", "GearWheelL_tyre"]
+at_y = { middle = 2.130 }
+at_z = { middle = -1.685 }
+tolerance_m = 0.025
+
+[[part]]
+name = "tail wheel"  # H: 350 x 135 mm semi-retractable tyre
+node = ["GearWheelTail_tyre"]
+at_y = { middle = -4.280 }
+at_z = { middle = -0.480 }
+tolerance_m = 0.025
+
+[[part]]
+name = "propeller disc"  # H & C: 3.30 m diameter VDM 9-12067 (R = 1.65 m about z = -0.020 -> top +1.630)
+node = ["PropBlade0", "PropBlade1", "PropBlade2"]
+at_y = { middle = 3.425 }
+at_z = { high = 1.630 }
+tolerance_m = 0.025
+
+[[part]]
+name = "fin aerial horn"  # N & C: mast horn atop vertical fin
+node = ["ExteriorHardware"]
+y = [-4.60, -4.05]
+z = [1.45, 1.65]
+at_z = { high = 1.555 }
+tolerance_m = 0.025
