@@ -410,7 +410,7 @@
     "settings.keys.press_key": "Prima uma tecla...",
     "settings.keys.press_key_for": "Prima uma tecla para {0} (Esc cancela)",
     "settings.keys.press_key_or_button": "Prima tecla ou botão...",
-    "settings.keys.press_key_or_button_for": "Prima tecla ou botão para {0} (Del/Backspace limpa, Esc cancela)",
+    "settings.keys.press_key_or_button_for": "Prima tecla ou botão para {0} (Esc cancela)",
     "settings.keys.conflict": "{0} já está atribuído a {1}",
     "settings.keys.saved": "Guardado",
     "settings.keys.clear_binding": "Limpar atribuição",
@@ -1220,6 +1220,7 @@
     "admin.no_admins": "Nenhum administrador adicional configurado.",
     "admin.source_config": "Config",
     "admin.pending_signin": "Aguardando login",
-    "admin.config_managed_hint": "Gerenciado pela configuração do servidor (--oidc-admin)"
+    "admin.config_managed_hint": "Gerenciado pela configuração do servidor (--oidc-admin)",
+    "settings.keys.reserved": "{0} está reservada para capturas de ecrã e não pode ser atribuída"
   }
 }

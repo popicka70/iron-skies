@@ -410,7 +410,7 @@
     "settings.keys.press_key": "Притисните тастер...",
     "settings.keys.press_key_for": "Притисните тастер за {0} (Esc отказује)",
     "settings.keys.press_key_or_button": "Притисните тастер или дугме...",
-    "settings.keys.press_key_or_button_for": "Притисните тастер или дугме за {0} (Del/Backspace брише, Esc отказује)",
+    "settings.keys.press_key_or_button_for": "Притисните тастер или дугме за {0} (Esc отказује)",
     "settings.keys.conflict": "{0} већ користи {1}",
     "settings.keys.saved": "Сачувано",
     "settings.keys.clear_binding": "Обриши доделу",
@@ -1220,6 +1220,7 @@
     "admin.no_admins": "Нема додатних подешених администратора.",
     "admin.source_config": "Конфиг",
     "admin.pending_signin": "Чека пријаву",
-    "admin.config_managed_hint": "Управља се конфигурацијом сервера (--oidc-admin)"
+    "admin.config_managed_hint": "Управља се конфигурацијом сервера (--oidc-admin)",
+    "settings.keys.reserved": "{0} је резервисан за снимке екрана и не може се доделити"
   }
 }

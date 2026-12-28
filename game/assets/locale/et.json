@@ -410,7 +410,7 @@
     "settings.keys.press_key": "Vajutage klahvi...",
     "settings.keys.press_key_for": "Vajutage klahvi tegevusele „{0}“ (Esc tühistab)",
     "settings.keys.press_key_or_button": "Vajutage klahvi või nuppu...",
-    "settings.keys.press_key_or_button_for": "Vajutage klahvi või nuppu tegevusele „{0}“ (Del/Backspace kustutab, Esc tühistab)",
+    "settings.keys.press_key_or_button_for": "Vajutage klahvi või nuppu tegevusele „{0}“ (Esc tühistab)",
     "settings.keys.conflict": "{0} on juba kasutuses tegevuse „{1}“ jaoks",
     "settings.keys.saved": "Salvestatud",
     "settings.keys.clear_binding": "Tühjenda seos",
@@ -1220,6 +1220,7 @@
     "admin.no_admins": "Lisaadministraatoreid pole seadistatud.",
     "admin.source_config": "Konfig",
     "admin.pending_signin": "Ootab sisselogimist",
-    "admin.config_managed_hint": "Hallatav serveri konfiguratsioonist (--oidc-admin)"
+    "admin.config_managed_hint": "Hallatav serveri konfiguratsioonist (--oidc-admin)",
+    "settings.keys.reserved": "{0} on reserveeritud ekraanipiltide jaoks ja seda ei saa siduda"
   }
 }

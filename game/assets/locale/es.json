@@ -410,7 +410,7 @@
     "settings.keys.press_key": "Pulse una tecla...",
     "settings.keys.press_key_for": "Pulse una tecla para {0} (Esc cancela)",
     "settings.keys.press_key_or_button": "Pulse tecla o botón...",
-    "settings.keys.press_key_or_button_for": "Pulse tecla o botón para {0} (Supr/Retroceso borra, Esc cancela)",
+    "settings.keys.press_key_or_button_for": "Pulse tecla o botón para {0} (Esc cancela)",
     "settings.keys.conflict": "{0} ya está asignada a {1}",
     "settings.keys.saved": "Guardado",
     "settings.keys.clear_binding": "Borrar asignación",
@@ -1220,6 +1220,7 @@
     "admin.no_admins": "No hay administradores adicionales configurados.",
     "admin.source_config": "Config",
     "admin.pending_signin": "Pendiente de inicio",
-    "admin.config_managed_hint": "Gestionado por configuración del servidor (--oidc-admin)"
+    "admin.config_managed_hint": "Gestionado por configuración del servidor (--oidc-admin)",
+    "settings.keys.reserved": "{0} está reservada para capturas de pantalla y no se puede asignar"
   }
 }

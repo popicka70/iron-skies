@@ -410,7 +410,7 @@
     "settings.keys.press_key": "Pritisnite tipku...",
     "settings.keys.press_key_for": "Pritisnite tipku za {0} (Esc odustaje)",
     "settings.keys.press_key_or_button": "Pritisnite tipku ili gumb...",
-    "settings.keys.press_key_or_button_for": "Pritisnite tipku ili gumb za {0} (Del/Backspace briše, Esc odustaje)",
+    "settings.keys.press_key_or_button_for": "Pritisnite tipku ili gumb za {0} (Esc odustaje)",
     "settings.keys.conflict": "{0} već koristi {1}",
     "settings.keys.saved": "Spremljeno",
     "settings.keys.clear_binding": "Ukloni dodjelu",
@@ -1220,6 +1220,7 @@
     "admin.no_admins": "Nema dodatnih konfiguriranih administratora.",
     "admin.source_config": "Konfig",
     "admin.pending_signin": "Čeka prijavu",
-    "admin.config_managed_hint": "Upravlja se konfiguracijom poslužitelja (--oidc-admin)"
+    "admin.config_managed_hint": "Upravlja se konfiguracijom poslužitelja (--oidc-admin)",
+    "settings.keys.reserved": "{0} je rezervirana za snimke zaslona i ne može se dodijeliti"
   }
 }

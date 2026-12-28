@@ -1102,6 +1102,7 @@ public sealed partial class InGameMenu : CanvasLayer
         bool back = @event is InputEventKey key && key.Pressed && !key.Echo
             && (key.Keycode == Key.Escape || key.PhysicalKeycode == Key.Escape);
         back |= @event is InputEventJoypadButton joypad && joypad.Pressed
+            && Input.IsJoyKnown(joypad.Device)
             && (joypad.ButtonIndex == JoyButton.Start || joypad.ButtonIndex == JoyButton.Back);
         if (!back)
         {

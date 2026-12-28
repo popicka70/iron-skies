@@ -744,6 +744,7 @@ public partial class Main : Node3D
         }
 
         return @event is InputEventJoypadButton button && button.Pressed
+            && Input.IsJoyKnown(button.Device)
             && button.ButtonIndex == JoyButton.Start;
     }
 

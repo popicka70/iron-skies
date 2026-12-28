@@ -330,6 +330,7 @@ public sealed partial class Launcher : Control
         CancelRebind();
         HideKeys();
         _rebindConflicts.Reset();
+        _axisCaptureLatch.Reset();
         HotasInput.SnapshotAllAxisValues(_axisCaptureBaselines);
         _awaitingHotasButton = action;
         _hotasBindingButton = button;
@@ -344,6 +345,7 @@ public sealed partial class Launcher : Control
         _awaitingHotasButton = null;
         _hotasBindingButton = null;
         _rebindConflicts.Reset();
+        _axisCaptureLatch.Reset();
         _axisCaptureBaselines.Clear();
         if (_hotasCaptureClearButton is not null)
         {
@@ -651,6 +653,7 @@ public sealed partial class Launcher : Control
         CancelHotasCapture();
         CancelRebind();
         _rebindConflicts.Reset();
+        _axisCaptureLatch.Reset();
         HotasInput.SnapshotAllAxisValues(_axisCaptureBaselines);
         _rebindAction = action;
         _rebindButton = button;
@@ -664,6 +667,7 @@ public sealed partial class Launcher : Control
         CancelHotasCapture();
         CancelRebind();
         _rebindConflicts.Reset();
+        _axisCaptureLatch.Reset();
         HotasInput.SnapshotAllAxisValues(_axisCaptureBaselines);
         _rebindJoyAction = action;
         _rebindJoyButton = button;
@@ -770,7 +774,9 @@ public sealed partial class Launcher : Control
             return;
         }
 
-        bool awaitingDigitalJoy = _awaitingHotasButton is not null || _rebindJoyAction is not null;
+        bool awaitingDigitalJoy = _awaitingHotasButton is not null
+            || _rebindJoyAction is not null
+            || _rebindAction is not null;
         if (!awaitingDigitalJoy && UiInputSanitizer.ShouldConsumeUiEvent(
                 @event, uiActive: true, awaitingHotasAxisBind: false))
         {
@@ -920,6 +926,17 @@ public sealed partial class Launcher : Control
                 return;
             }
 
+            if (@event is InputEventJoypadMotion joyMotion)
+            {
+                GetViewport().SetInputAsHandled();
+                if (TryDetectCapturedAxisHalf(joyMotion, out int dir)
+                    && HotasInput.TryGetHotasButton(_rebindAction.Value, out HotasButton hb))
+                {
+                    TryBindHotasButtonOrAxis(hb, joyMotion.Device, null, joyMotion.Axis, dir, fromKeysOverlay: true);
+                }
+                return;
+            }
+
             if (@event is not InputEventKey key || !key.Pressed || key.Echo)
             {
                 return;
@@ -939,7 +956,8 @@ public sealed partial class Launcher : Control
                 // Wait for the main key so chords like Ctrl+. or Shift+R bind cleanly (Spec 0132).
                 if (_rebindButton is not null)
                 {
-                    string modPrefix = FlightInput.FormatModifierPrefix(modifiers);
+                    FlightModifiers previewMods = FlightInput.ModifiersIncludingKey(code, modifiers);
+                    string modPrefix = FlightInput.FormatModifierPrefix(previewMods);
                     _rebindButton.Text = modPrefix.Length > 0
                         ? modPrefix + "..."
                         : LocalizationService.Tr("settings.keys.press_key_or_button");
@@ -948,9 +966,11 @@ public sealed partial class Launcher : Control
                 return;
             }
 
-            if (modifiers == FlightModifiers.None && code is Key.Delete or Key.Backspace)
+            if (FlightInput.IsReservedSystemKey(code))
             {
-                ClearActiveKeyRebind();
+                _keysStatus!.Text = LocalizationService.Tr(
+                    "settings.keys.reserved",
+                    FlightInput.FormatChord(code, FlightModifiers.None));
                 GetViewport().SetInputAsHandled();
                 return;
             }
@@ -998,11 +1018,12 @@ public sealed partial class Launcher : Control
         var key = (motion.Device, (int)motion.Axis);
         if (!_axisCaptureBaselines.TryGetValue(key, out double baseline))
         {
-            baseline = 0.0;
-            _axisCaptureBaselines[key] = motion.AxisValue;
+            baseline = AxisDigitalTriggerModel.ResolveFallbackBaseline(motion.AxisValue);
+            _axisCaptureBaselines[key] = baseline;
         }
 
-        return AxisDigitalTriggerModel.TryDetectBindTrigger(baseline, motion.AxisValue, out direction);
+        return _axisCaptureLatch.TryTriggerEdge(
+            motion.Device, (int)motion.Axis, baseline, motion.AxisValue, out direction);
     }
 
     private void TryBindHotasButtonOrAxis(
@@ -1063,6 +1084,7 @@ public sealed partial class Launcher : Control
         _rebindJoyAction = null;
         _rebindJoyButton = null;
         _keysCaptureClearButton.Visible = false;
+        _axisCaptureLatch.Reset();
         _axisCaptureBaselines.Clear();
         RefreshKeyBindings();
         RefreshHotas();
@@ -1073,6 +1095,7 @@ public sealed partial class Launcher : Control
         bool back = @event is InputEventKey key && key.Pressed && !key.Echo
             && (key.Keycode == Key.Escape || key.PhysicalKeycode == Key.Escape);
         back |= @event is InputEventJoypadButton button && button.Pressed
+            && Input.IsJoyKnown(button.Device)
             && button.ButtonIndex == JoyButton.Back;
         if (!back || _navigation.Current == LauncherScreen.MainMenu)
         {
@@ -1112,6 +1135,7 @@ public sealed partial class Launcher : Control
         _rebindJoyAction = null;
         _rebindJoyButton = null;
         _rebindConflicts.Reset();
+        _axisCaptureLatch.Reset();
         _axisCaptureBaselines.Clear();
         if (_keysCaptureClearButton is not null)
         {

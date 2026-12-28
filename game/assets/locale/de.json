@@ -410,7 +410,7 @@
     "settings.keys.press_key": "Taste drücken...",
     "settings.keys.press_key_for": "Taste für {0} drücken (Esc bricht ab)",
     "settings.keys.press_key_or_button": "Taste / Knopf...",
-    "settings.keys.press_key_or_button_for": "Taste oder Knopf für {0} (Entf/Backspace löscht, Esc bricht ab)",
+    "settings.keys.press_key_or_button_for": "Taste oder Knopf für {0} (Esc bricht ab)",
     "settings.keys.conflict": "{0} wird bereits von {1} verwendet",
     "settings.keys.saved": "Gespeichert",
     "settings.keys.clear_binding": "Belegung löschen",
@@ -1220,6 +1220,7 @@
     "admin.no_admins": "Keine weiteren Admins konfiguriert.",
     "admin.source_config": "Konfig",
     "admin.pending_signin": "Anmeldung ausstehend",
-    "admin.config_managed_hint": "Über Serverkonfiguration verwaltet (--oidc-admin)"
+    "admin.config_managed_hint": "Über Serverkonfiguration verwaltet (--oidc-admin)",
+    "settings.keys.reserved": "{0} ist für Bildschirmfotos reserviert und kann nicht belegt werden"
   }
 }
