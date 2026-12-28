@@ -1,0 +1,213 @@
+# Side outline of the Henschel Hs 129 B-2 in the frame of the model (y forward, z up, metres).
+# Checked by tools/check_side_profile.py (spec 0140).
+#
+# Sources (independent PD orthographic 3-view, USAF broadside photo & factory specs; zero GLB sampling):
+#   A   U.S. Navy Bureau of Aeronautics Aircraft Recognition Poster ARP-095, "Henschel Hs 129", February 1944
+#       (Public domain, publicdomain/mark/1.0/, Internet Archive). Digitized from 7763x10361 scan:
+#       side view aligned by 2-point rigid similarity transform from nose tip (262, 563) to tailcone tip (3149, 548)
+#       -> model nose (+2.543, -0.071) & tailcone (-7.207, +0.244): scale 295.94 px/m (2887 px over 9.750 m),
+#       datum rotation -1.55 deg (ARP-095 drew the nose-to-tailcone line horizontal rather than the engine thrust line).
+#       Plan view scale 279.65 px/m (3971 px over 14.200 m span), length 292.51 px/m (2852 px over 9.750 m).
+#   F   USAF Freeman Field 1946 broadside photograph of captured Hs 129 B-1/B-2 FE-4600
+#       (Wikimedia Commons, PD-USGov-Military-Air Force, 799x450, cross-checked against 3000x1311 port-3/4 photo
+#       of FE-4600). Perpendicular fuselage depth along rear boom (y = -2.26..-4.86 m: 1.250 -> 1.171 -> 1.051 ->
+#       0.942 -> 0.833 m at centerline scale 69.6-71.0 px/m, cos 9.5 deg = 0.986) corrects ARP-095's pre-capture
+#       10 cm-too-slim mid-fuselage sketch and confirms the smooth rounded vertical fin crest without a notch.
+#   D   D.(Luft) T. 2129 Henschel Hs 129 B-1/B-2 Flugzeug-Handbuch & art/aircraft/hs129/gear_reference.toml:
+#       span 14.20 m, length 9.75 m, height 3.25 m, 770x260 mm main tyres, 350x135 mm fixed tailwheel,
+#       Ratier 3-blade propellers on Gnome-Rhone 14M radials (nacelle centers x = +/-1.855 m, thrust axis z = -0.095 m).
+#
+# Frame: Blender +Y nose, +Z up, CoG origin; nose tip at (+2.543, -0.071), tailcone tip at (-7.207, +0.244),
+# canopy roof / windscreen top corner at y = +1.460 m, z = +0.905 m, thrust axis at z = -0.095 m.
+#
+# Variant & gear-cutout notes:
+#   - Open nacelle wheel-well bays span y = -0.68..+0.85 m and the half-exposed retracted main-wheel nacelle fairing
+#     extends to y = -1.10 m; the conformal ventral 30 mm MK 103 anti-tank cannon pod (Hs 129 B-2/R2, not fitted on
+#     the B-1 in A) spans y = +0.44..+2.10 m on centerline. `bottom` therefore checks the bare nose ahead of the pod
+#     (y = +2.40, +2.25), the radial cowling chin ahead of the wheel wells (y = +1.65..+1.00), and the rear fuselage
+#     belly aft of y = -2.20 m (omitting y = -6.35 at the fixed tailwheel); the MK 103 pod is checked in [[part]].
+#   - Steep 57 deg armored windscreen transition (y = +1.45..+1.70) is checked via `[[edge]]` rather than vertical `top`.
+#   - Dorsal HF aerial mast & wire and starboard pitot live in ExteriorHardware (APART).
+
+tolerance_m = 0.03
+
+# Upper outline: triangular armored nose, canopy roof, dorsal spine, smooth tall vertical fin. [y, z]
+top = [
+  # Armored nose ahead of 75 mm windscreen (A, 295.94 px/m 2-pt rigid aligned)
+  [2.40, 0.197, 0.035], [2.25, 0.326, 0.035], [2.05, 0.433, 0.04], [1.85, 0.530, 0.04],
+  # Canopy roof & mid/aft dorsal spine (A, 2-pt rigid aligned)
+  [1.25, 0.921], [1.00, 0.921], [0.50, 0.921], [0.00, 0.924],
+  [-0.50, 0.954, 0.04], [-1.00, 0.958, 0.04], [-1.50, 0.955, 0.04],
+  [-2.00, 0.938, 0.04], [-2.50, 0.931, 0.04], [-3.00, 0.897, 0.035],
+  [-3.50, 0.880, 0.04], [-4.00, 0.833, 0.04], [-4.50, 0.779, 0.035], [-5.00, 0.729, 0.035],
+  # Tall vertical fin & rudder upper curve (A, 2-pt rigid aligned, confirmed smooth by F)
+  [-5.85, 1.756, 0.055], [-6.10, 2.056, 0.04], [-6.35, 2.073, 0.04], [-6.60, 2.035, 0.04], [-6.85, 1.606, 0.05],
+]
+
+# Lower outline: bare nose chin, radial cowling chin ahead of wheel wells, rear belly & tailcone. [y, z]
+bottom = [
+  # Bare nose ahead of B-2/R2 MK 103 pod & Gnome-Rhone radial cowling chin ahead of wheel wells (A)
+  [2.25, -0.306, 0.035],
+  [1.65, -0.641, 0.04], [1.45, -0.690, 0.04], [1.25, -0.695, 0.04], [1.00, -0.641, 0.04],
+  # Rear fuselage belly: F real FE-4600 depth (1.250->0.833 m below spine) at mid-boom, A at tailcone
+  [-2.26, -0.330, 0.04], [-2.87, -0.281, 0.04], [-3.64, -0.221, 0.045],
+  [-4.25, -0.172, 0.05], [-4.86, -0.143, 0.05],
+  [-5.50, -0.137, 0.035], [-5.85, -0.081, 0.035], [-6.10, -0.070, 0.035],
+  [-6.60, -0.006, 0.035], [-6.85, 0.048, 0.035],
+]
+
+# Steep edges: vertical fin leading edge and rudder trailing edge (A, 2-pt rigid aligned).
+[[edge]]
+name = "fin leading edge, low"
+node = ["ExteriorStatic"]
+edge = "front"
+z = 0.950
+y = -5.592
+aft_of = -5.0
+tolerance_m = 0.055
+
+[[edge]]
+name = "fin leading edge, mid"
+node = ["ExteriorStatic"]
+edge = "front"
+z = 1.200
+y = -5.656
+aft_of = -5.0
+tolerance_m = 0.05
+
+[[edge]]
+name = "fin leading edge, high"
+node = ["ExteriorStatic"]
+edge = "front"
+z = 1.450
+y = -5.758
+aft_of = -5.0
+tolerance_m = 0.05
+
+[[edge]]
+name = "fin leading edge, upper"
+node = ["ExteriorStatic"]
+edge = "front"
+z = 1.700
+y = -5.839
+aft_of = -5.0
+tolerance_m = 0.05
+
+[[edge]]
+name = "rudder trailing edge, low"
+node = ["Rudder"]
+edge = "rear"
+z = 0.950
+y = -6.989
+tolerance_m = 0.05
+
+[[edge]]
+name = "rudder trailing edge, mid"
+node = ["Rudder"]
+edge = "rear"
+z = 1.200
+y = -6.948
+tolerance_m = 0.05
+
+[[edge]]
+name = "rudder trailing edge, high"
+node = ["Rudder"]
+edge = "rear"
+z = 1.450
+y = -6.854
+tolerance_m = 0.05
+
+[[edge]]
+name = "rudder trailing edge, upper"
+node = ["Rudder"]
+edge = "rear"
+z = 1.700
+y = -6.813
+tolerance_m = 0.05
+
+# Levels: horizontal tailplane / elevator plane (A & F).
+[[level]]
+name = "elevator plane"
+node = ["ElevatorL", "ElevatorR"]
+side = "middle"
+window = [-6.95, -6.55]
+z = 0.250
+tolerance_m = 0.04
+
+# Half-widths from A plan view (279.65 px/m over 14.200 m span) & D.
+[[width]]
+name = "wing half-span"
+node = ["ExteriorStatic"]
+y = 0.25
+x = 7.100
+tolerance_m = 0.04
+
+[[width]]
+name = "tailplane half-span"
+node = ["ExteriorStatic"]
+y = -6.56
+x = 2.439
+tolerance_m = 0.05
+
+[[width]]
+name = "nose half-width at y +2.04"
+node = ["FuselageFront"]
+y = 2.04
+x = 0.452
+tolerance_m = 0.04
+
+[[width]]
+name = "fuselage half-width at y -2.46"
+node = ["FuselageRear"]
+y = -2.46
+x = 0.492
+tolerance_m = 0.04
+
+[[width]]
+name = "fuselage half-width at y -3.46"
+node = ["FuselageRear"]
+y = -3.46
+x = 0.447
+tolerance_m = 0.04
+
+[[width]]
+name = "fuselage half-width at y -4.46"
+node = ["FuselageRear"]
+y = -4.46
+x = 0.395
+tolerance_m = 0.04
+
+[[width]]
+name = "fuselage half-width at y -5.46"
+node = ["FuselageRear"]
+y = -5.46
+x = 0.300
+tolerance_m = 0.04
+
+# Standing parts outside the main outline: 770x260 mm main wheels, 350x135 mm tailwheel, spinners, B-2/R2 MK 103 pod.
+[[part]]
+name = "main wheel"
+node = ["GearWheelL_tyre", "GearWheelR_tyre"]
+at_y = { middle = 0.770 }
+at_z = { low = -1.780, high = -1.010 }
+tolerance_m = 0.03
+
+[[part]]
+name = "tail wheel"
+node = ["GearWheelTail_tyre"]
+at_y = { middle = -6.316 }
+at_z = { low = -0.595, high = -0.245 }
+tolerance_m = 0.03
+
+[[part]]
+name = "propeller spinner"
+node = ["PropellerSpinnerL", "PropellerSpinnerR"]
+at_y = { high = 2.438 }
+at_z = { middle = -0.095 }
+tolerance_m = 0.03
+
+[[part]]
+name = "ventral MK 103 cannon pod"
+node = ["ArmamentDetails"]
+at_z = { low = -0.645 }
+tolerance_m = 0.035
