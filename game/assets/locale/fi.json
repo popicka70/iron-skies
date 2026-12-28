@@ -1211,6 +1211,15 @@
     "admin.ops.current_pos": "Nykyinen: {0} ({1})",
     "admin.ops.next_button": "Seuraava operaatio",
     "admin.ops.switch_button": "Vaihda operaatio",
-    "admin.ops.none": "Ei aktiivista soittolistaa."
+    "admin.ops.none": "Ei aktiivista soittolistaa.",
+    "online.direct_custom": "Mukautettu osoite (kirjoita IP / isäntä alle)",
+    "online.direct_custom_loading": "Mukautettu osoite (ladataan palvelinlistaa...)",
+    "online.direct_custom_offline": "Mukautettu osoite (palvelinlista ei saatavilla)",
+    "admin.section_admins": "PALVELIMEN YLLÄPITÄJÄT (OMISTAJA)",
+    "admin.add_admin": "Lisää ylläpitäjä",
+    "admin.no_admins": "Lisäylläpitäjiä ei ole määritetty.",
+    "admin.source_config": "Asetus",
+    "admin.pending_signin": "Odottaa kirjautumista",
+    "admin.config_managed_hint": "Hallitaan palvelimen asetuksilla (--oidc-admin)"
   }
 }

@@ -1211,6 +1211,15 @@
     "admin.ops.current_pos": "Бягучая: {0} ({1})",
     "admin.ops.next_button": "Наступная аперацыя",
     "admin.ops.switch_button": "Змяніць аперацыю",
-    "admin.ops.none": "Плэйліст не актыўны."
+    "admin.ops.none": "Плэйліст не актыўны.",
+    "online.direct_custom": "Уласны адрас (увядзіце IP / хост ніжэй)",
+    "online.direct_custom_loading": "Уласны адрас (загрузка спіса сервераў...)",
+    "online.direct_custom_offline": "Уласны адрас (спіс сервераў недаступны)",
+    "admin.section_admins": "АДМІНІСТРАТАРЫ СЕРВЕРА (УЛАДАЛЬНІК)",
+    "admin.add_admin": "Дадаць адміна",
+    "admin.no_admins": "Дадатковыя адміністратары не наладжаны.",
+    "admin.source_config": "Канфіг",
+    "admin.pending_signin": "Чакае ўваходу",
+    "admin.config_managed_hint": "Кіруецца канфігурацыяй сервера (--oidc-admin)"
   }
 }

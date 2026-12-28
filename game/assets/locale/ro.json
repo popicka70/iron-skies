@@ -1211,6 +1211,15 @@
     "admin.ops.current_pos": "Curentă: {0} ({1})",
     "admin.ops.next_button": "Următoarea operațiune",
     "admin.ops.switch_button": "Schimbă operațiunea",
-    "admin.ops.none": "Nicio listă activă."
+    "admin.ops.none": "Nicio listă activă.",
+    "online.direct_custom": "Adresă personalizată (introduceți IP / gazdă mai jos)",
+    "online.direct_custom_loading": "Adresă personalizată (se încarcă lista de servere...)",
+    "online.direct_custom_offline": "Adresă personalizată (lista de servere indisponibilă)",
+    "admin.section_admins": "ADMINISTRATORI SERVER (PROPRIETAR)",
+    "admin.add_admin": "Adaugă admin",
+    "admin.no_admins": "Niciun administrator suplimentar configurat.",
+    "admin.source_config": "Config",
+    "admin.pending_signin": "Așteaptă autentificare",
+    "admin.config_managed_hint": "Gestionat din configurația serverului (--oidc-admin)"
   }
 }

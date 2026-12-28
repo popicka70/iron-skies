@@ -1211,6 +1211,15 @@
     "admin.ops.current_pos": "Поточна: {0} ({1})",
     "admin.ops.next_button": "Наступна операція",
     "admin.ops.switch_button": "Змінити операцію",
-    "admin.ops.none": "Плейлист не активний."
+    "admin.ops.none": "Плейлист не активний.",
+    "online.direct_custom": "Власна адреса (введіть IP / хост нижче)",
+    "online.direct_custom_loading": "Власна адреса (завантаження списку серверів...)",
+    "online.direct_custom_offline": "Власна адреса (список серверів недоступний)",
+    "admin.section_admins": "АДМІНІСТРАТОРИ СЕРВЕРА (ВЛАСНИК)",
+    "admin.add_admin": "Додати адміна",
+    "admin.no_admins": "Додаткових адміністраторів не налаштовано.",
+    "admin.source_config": "Конфіг",
+    "admin.pending_signin": "Очікує входу",
+    "admin.config_managed_hint": "Керується конфігурацією сервера (--oidc-admin)"
   }
 }

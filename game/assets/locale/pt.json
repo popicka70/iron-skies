@@ -1211,6 +1211,15 @@
     "admin.ops.current_pos": "Atual: {0} ({1})",
     "admin.ops.next_button": "Próxima operação",
     "admin.ops.switch_button": "Trocar operação",
-    "admin.ops.none": "Nenhuma playlist ativa."
+    "admin.ops.none": "Nenhuma playlist ativa.",
+    "online.direct_custom": "Endereço personalizado (digite IP / host abaixo)",
+    "online.direct_custom_loading": "Endereço personalizado (carregando lista de servidores...)",
+    "online.direct_custom_offline": "Endereço personalizado (lista de servidores indisponível)",
+    "admin.section_admins": "ADMINISTRADORES DO SERVIDOR (PROPRIETÁRIO)",
+    "admin.add_admin": "Adicionar admin",
+    "admin.no_admins": "Nenhum administrador adicional configurado.",
+    "admin.source_config": "Config",
+    "admin.pending_signin": "Aguardando login",
+    "admin.config_managed_hint": "Gerenciado pela configuração do servidor (--oidc-admin)"
   }
 }

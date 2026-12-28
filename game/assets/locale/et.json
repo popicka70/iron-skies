@@ -1211,6 +1211,15 @@
     "admin.ops.current_pos": "Aktiivne: {0} ({1})",
     "admin.ops.next_button": "Järgmine operatsioon",
     "admin.ops.switch_button": "Vaheta operatsioon",
-    "admin.ops.none": "Aktiivset loendit pole."
+    "admin.ops.none": "Aktiivset loendit pole.",
+    "online.direct_custom": "Kohandatud aadress (sisesta IP / host allpool)",
+    "online.direct_custom_loading": "Kohandatud aadress (serverite loendi laadimine...)",
+    "online.direct_custom_offline": "Kohandatud aadress (serverite loend pole saadaval)",
+    "admin.section_admins": "SERVERI ADMINISTRAATORID (OMANIK)",
+    "admin.add_admin": "Lisa admin",
+    "admin.no_admins": "Lisaadministraatoreid pole seadistatud.",
+    "admin.source_config": "Konfig",
+    "admin.pending_signin": "Ootab sisselogimist",
+    "admin.config_managed_hint": "Hallatav serveri konfiguratsioonist (--oidc-admin)"
   }
 }

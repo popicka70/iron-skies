@@ -1211,6 +1211,15 @@
     "admin.ops.current_pos": "Dabartinė: {0} ({1})",
     "admin.ops.next_button": "Kita operacija",
     "admin.ops.switch_button": "Perjungti operaciją",
-    "admin.ops.none": "Nėra aktyvaus sąrašo."
+    "admin.ops.none": "Nėra aktyvaus sąrašo.",
+    "online.direct_custom": "Pasirinktinis adresas (įveskite IP / mazgą žemiau)",
+    "online.direct_custom_loading": "Pasirinktinis adresas (įkeliamas serverių sąrašas...)",
+    "online.direct_custom_offline": "Pasirinktinis adresas (serverių sąrašas nepasiekiamas)",
+    "admin.section_admins": "SERVERIO ADMINISTRATORIAI (SAVININKAS)",
+    "admin.add_admin": "Pridėti adminą",
+    "admin.no_admins": "Papildomų administratorių nesukonfigūruota.",
+    "admin.source_config": "Konfig",
+    "admin.pending_signin": "Laukia prisijungimo",
+    "admin.config_managed_hint": "Tvarkoma serverio konfigūracijoje (--oidc-admin)"
   }
 }

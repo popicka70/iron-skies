@@ -1211,6 +1211,15 @@
     "admin.ops.current_pos": "Trenutna: {0} ({1})",
     "admin.ops.next_button": "Naslednja operacija",
     "admin.ops.switch_button": "Preklopi operacijo",
-    "admin.ops.none": "Ni aktivnega seznama."
+    "admin.ops.none": "Ni aktivnega seznama.",
+    "online.direct_custom": "Naslov po meri (spodaj vnesite IP / gostitelja)",
+    "online.direct_custom_loading": "Naslov po meri (nalaganje seznama strežnikov...)",
+    "online.direct_custom_offline": "Naslov po meri (seznam strežnikov ni na voljo)",
+    "admin.section_admins": "SKRBNIKI STREŽNIKA (LASTNIK)",
+    "admin.add_admin": "Dodaj skrbnika",
+    "admin.no_admins": "Dodatni skrbniki niso nastavljeni.",
+    "admin.source_config": "Konfig",
+    "admin.pending_signin": "Čaka na prijavo",
+    "admin.config_managed_hint": "Upravljano prek konfiguracije strežnika (--oidc-admin)"
   }
 }

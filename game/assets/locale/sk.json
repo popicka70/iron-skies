@@ -1211,6 +1211,15 @@
     "admin.ops.current_pos": "Aktuálna: {0} ({1})",
     "admin.ops.next_button": "Ďalšia operácia",
     "admin.ops.switch_button": "Prepnúť operáciu",
-    "admin.ops.none": "Žiadny zoznam nie je aktívny."
+    "admin.ops.none": "Žiadny zoznam nie je aktívny.",
+    "online.direct_custom": "Vlastná adresa (zadajte IP / host nižšie)",
+    "online.direct_custom_loading": "Vlastná adresa (načítavanie zoznamu serverov...)",
+    "online.direct_custom_offline": "Vlastná adresa (zoznam serverov nedostupný)",
+    "admin.section_admins": "SPRÁVCOVIA SERVERA (VLASTNÍK)",
+    "admin.add_admin": "Pridať správcu",
+    "admin.no_admins": "Žiadni ďalší správcovia nie sú nastavení.",
+    "admin.source_config": "Konfigurácia",
+    "admin.pending_signin": "Čaká na prihlásenie",
+    "admin.config_managed_hint": "Spravované konfiguráciou servera (--oidc-admin)"
   }
 }

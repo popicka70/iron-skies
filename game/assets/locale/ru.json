@@ -1211,6 +1211,15 @@
     "admin.ops.current_pos": "Текущая: {0} ({1})",
     "admin.ops.next_button": "След. операция",
     "admin.ops.switch_button": "Сменить операцию",
-    "admin.ops.none": "Плейлист не активен."
+    "admin.ops.none": "Плейлист не активен.",
+    "online.direct_custom": "Свой адрес (введите IP / хост ниже)",
+    "online.direct_custom_loading": "Свой адрес (загрузка списка серверов...)",
+    "online.direct_custom_offline": "Свой адрес (список серверов недоступен)",
+    "admin.section_admins": "АДМИНИСТРАТОРЫ СЕРВЕРА (ВЛАДЕЛЕЦ)",
+    "admin.add_admin": "Добавить админа",
+    "admin.no_admins": "Дополнительные администраторы не настроены.",
+    "admin.source_config": "Конфиг",
+    "admin.pending_signin": "Ожидает входа",
+    "admin.config_managed_hint": "Управляется конфигурацией сервера (--oidc-admin)"
   }
 }

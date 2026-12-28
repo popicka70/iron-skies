@@ -1211,6 +1211,15 @@
     "admin.ops.current_pos": "Trenutna: {0} ({1})",
     "admin.ops.next_button": "Sljedeća operacija",
     "admin.ops.switch_button": "Promijeni operaciju",
-    "admin.ops.none": "Nema aktivnog popisa."
+    "admin.ops.none": "Nema aktivnog popisa.",
+    "online.direct_custom": "Prilagođena adresa (upišite IP / poslužitelj ispod)",
+    "online.direct_custom_loading": "Prilagođena adresa (učitavanje popisa poslužitelja...)",
+    "online.direct_custom_offline": "Prilagođena adresa (popis poslužitelja nedostupan)",
+    "admin.section_admins": "ADMINISTRATORI POSLUŽITELJA (VLASNIK)",
+    "admin.add_admin": "Dodaj admina",
+    "admin.no_admins": "Nema dodatnih konfiguriranih administratora.",
+    "admin.source_config": "Konfig",
+    "admin.pending_signin": "Čeka prijavu",
+    "admin.config_managed_hint": "Upravlja se konfiguracijom poslužitelja (--oidc-admin)"
   }
 }
