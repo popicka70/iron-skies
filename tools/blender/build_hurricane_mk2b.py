@@ -797,6 +797,58 @@ def main() -> None:
     f_center = bisect_y_band(fuselage, "FuselageCenter", -0.70, 0.78, col_ext, keep_normals_from=fuselage)
     f_rear = bisect_y_band(fuselage, "FuselageRear", None, -0.70, col_ext, keep_normals_from=fuselage)
     bpy.data.objects.remove(fuselage, do_unlink=True)
+
+    # Spec 0140 Merlin XX cowling profile fix (`art/aircraft/hurricane-mk2b/side_profile.toml`, BE485 PD):
+    # Lift the donor mesh's pot-bellied lower cowling (y in +1.60..+3.271, z < +0.206) by +3..+12.6 cm
+    # and lift the upper cowling crown near the firewall (+0.78..+3.271, z > +0.46) by up to +2.2 cm,
+    # keeping the y=+0.78 firewall seam, y=+3.271 spinner collar, carburettor scoop (y<=1.62), and
+    # Merlin exhaust flanks (z in +0.24..+0.52) anchored flush.
+    def _pw_interp(val: float, knots: tuple[tuple[float, float], ...]) -> float:
+        if val <= knots[0][0]:
+            return knots[0][1]
+        for (y0, v0), (y1, v1) in zip(knots, knots[1:]):
+            if val <= y1:
+                t = (val - y0) / (y1 - y0)
+                return v0 + (v1 - v0) * t
+        return knots[-1][1]
+
+    bot_dz_knots = (
+        (1.60, 0.000), (1.75, 0.036), (2.00, 0.072), (2.25, 0.100),
+        (2.50, 0.120), (2.75, 0.126), (3.00, 0.098), (3.15, 0.062), (3.271, 0.000),
+    )
+    bot_zmin_knots = (
+        (1.60, -0.595), (1.75, -0.587), (2.00, -0.579), (2.25, -0.546),
+        (2.50, -0.487), (2.75, -0.389), (3.00, -0.250), (3.15, -0.167), (3.271, -0.095),
+    )
+    top_dz_knots = (
+        (0.78, 0.000), (1.00, 0.022), (1.25, 0.024), (1.50, 0.020),
+        (2.00, 0.015), (2.50, 0.010), (3.00, 0.006), (3.271, 0.000),
+    )
+    top_zmax_knots = (
+        (0.78, 0.791), (1.00, 0.777), (1.25, 0.761), (1.50, 0.742),
+        (2.00, 0.696), (2.50, 0.625), (3.00, 0.534), (3.271, 0.485),
+    )
+    bm_ff = bmesh.new()
+    bm_ff.from_mesh(f_front.data)
+    for v in bm_ff.verts:
+        y, z = v.co.y, v.co.z
+        if 1.60 < y < 3.271 and z < 0.206:
+            dz_b = _pw_interp(y, bot_dz_knots)
+            z_lo = _pw_interp(y, bot_zmin_knots)
+            span = max(0.05, 0.206 - z_lo)
+            u = max(0.0, min(1.0, (0.206 - z) / span))
+            v.co.z += dz_b * (u ** 1.35)
+        elif 0.78 < y < 3.271 and z > 0.44:
+            dz_t = _pw_interp(y, top_dz_knots)
+            z_hi = _pw_interp(y, top_zmax_knots)
+            z_anc = 0.46 if y < 2.60 else 0.40
+            if z > z_anc and z_hi > z_anc + 0.02:
+                u = max(0.0, min(1.0, (z - z_anc) / (z_hi - z_anc)))
+                v.co.z += dz_t * (u ** 1.40)
+    bmesh.ops.recalc_face_normals(bm_ff, faces=bm_ff.faces)
+    bm_ff.to_mesh(f_front.data)
+    bm_ff.free()
+    f_front.data.update()
     # Only the bulkhead: 1941 photographs show bare bolted armour here, not the source model's headrest pad.
     fairing_front_parts.sort(key=lambda o: o.dimensions.z)
     print("fairing front:", [tuple(round(d, 3) for d in o.dimensions) for o in fairing_front_parts])
