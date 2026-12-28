@@ -404,9 +404,10 @@ def _jumo_cross_section(
     if y_val < 3.12:
         u = max(0.0, min(1.0, (y_val - FIREWALL_Y) / (3.12 - FIREWALL_Y)))
         half_w = 0.625 - 0.065 * u
-        # Clean step off MG 131 breech cover (Y=1.55..1.86) onto straight gently-sloped Jumo upper deck
-        step_cover = 1.0 - smoothstep_scalar(1.56, 1.88, y_val)
-        z_top = (0.612 - 0.054 * u) + 0.095 * step_cover
+        # Smooth convex transition from MG 131 breech cover (Y=1.55, z=0.650) onto the sleek
+        # gently-sloped Jumo 213A upper cowling (spec 0140, NMUSAF W.Nr. 601088 DSLR profile).
+        cover_rise = 1.0 - smoothstep_scalar(1.55, 2.20, y_val)
+        z_top = (0.614 - 0.056 * u) + 0.036 * cover_rise
         z_bot = -0.665 + 0.097 * u
         n_upper = 2.25 - 0.25 * u
         n_lower = 2.15 - 0.15 * u
@@ -506,30 +507,39 @@ def build_and_slice_d9_fuselage(
             t_plug = smoothstep_scalar(2.20, 3.25, -p.y)
             p.y += PLUG_SHIFT_Y * t_plug
 
-        # Trim excess mgg8 A-8 cowl hump ahead of windscreen (Y > 0.78) to Huber's sleek D-9 MG 131 cover
-        # while keeping cockpit bay Y <= 0.72 100% untouched.
-        if p.y > 0.78 and p.z > 0.45:
-            wy_n = smoothstep_scalar(0.78, 1.12, p.y)
-            wz_n = smoothstep_scalar(0.45, 0.62, p.z)
+        # Smoothly contour the MG 131 breech cover (Y=0.65..1.55) to the NMUSAF D-9 upper deck
+        # (z_top 0.728 at windscreen base Y=0.65 -> 0.650 at firewall Y=1.55, zero stair-step),
+        # while keeping cockpit bay Y <= 0.64 and windscreen contact untouched.
+        if p.y > 0.65 and p.z > 0.45:
+            wy_n = smoothstep_scalar(0.65, 0.78, p.y)
+            wz_n = smoothstep_scalar(0.45, 0.60, p.z)
+            t_deck = max(0.0, min(1.0, (p.y - 0.65) / (FIREWALL_Y - 0.65)))
+            deck_z = 0.728 - 0.078 * t_deck
             # Subtle twin MG 131 breech blisters around |X|=0.145 m
-            blister = 0.016 * math.exp(-((abs(p.x) - 0.145) / 0.075) ** 2) * smoothstep_scalar(0.82, 1.15, p.y)
-            target_z = min(p.z, 0.715 + blister)
+            blister = (
+                0.012
+                * math.exp(-((abs(p.x) - 0.145) / 0.070) ** 2)
+                * smoothstep_scalar(0.82, 1.10, p.y)
+                * (1.0 - smoothstep_scalar(1.38, 1.55, p.y))
+            )
+            target_z = min(p.z, deck_z + blister)
             p.z = p.z + (target_z - p.z) * wy_n * wz_n
 
         # Trim excess mgg8 A-8 belly pylon bulge under center wing (Y in [-0.55, +1.55], Z < -0.58)
-        # smoothly to Huber's clean Fw 190 D-9 belly contour (Z_min ~ -0.672, 63 cm below cockpit floor)
+        # smoothly to the clean Fw 190 D-9 belly contour (Z_min ~ -0.672, 63 cm below cockpit floor)
         if -0.55 <= p.y <= 1.55 and p.z < -0.58:
             wy_b = smoothstep_scalar(-0.55, -0.10, p.y) * (1.0 - smoothstep_scalar(1.15, 1.55, p.y))
             wz_b = 1.0 - smoothstep_scalar(-0.72, -0.58, p.z)
             target_zb = max(p.z, -0.672)
             p.z = p.z + (target_zb - p.z) * wy_b * wz_b
 
-        # Taper stretched aft dorsal spine cleanly to Huber's straight slender D-9 turtledeck
-        # (strictly aft of cockpit bulkhead Y <= -0.95)
-        if -3.85 <= p.y <= -0.95 and p.z > 0.32:
-            wy_s = smoothstep_scalar(0.95, 1.55, -p.y) * (1.0 - smoothstep_scalar(3.35, 3.85, -p.y))
-            wz_s = smoothstep_scalar(0.32, 0.52, p.z)
-            p.z -= 0.045 * wy_s * wz_s
+        # Taper stretched aft dorsal spine cleanly to the slender D-9 turtledeck all the way
+        # into the fin root (strictly aft of cockpit bulkhead Y <= -0.95; no upward bump at -3.8 m).
+        if p.y <= -0.95 and p.z > 0.34:
+            wy_s = smoothstep_scalar(0.95, 1.55, -p.y)
+            wz_s = smoothstep_scalar(0.34, 0.48, p.z)
+            drop_s = 0.045 + 0.015 * smoothstep_scalar(3.10, 3.85, -p.y)
+            p.z -= drop_s * wy_s * wz_s
 
         # Gently raise rear-most tailcone belly aft of Y=-4.55 to meet Huber's rudder bottom (-0.148 m)
         if p.y < -4.55 and p.z < 0.05:
@@ -896,6 +906,19 @@ def build_and_slice_d9_fuselage(
             "AftCanopySpine", aft_spine_isls, exterior, mats["airframe"],
             decimate_ratio=0.45, split_angle_deg=38.0,
         )
+        # Taper AftCanopySpine smoothly down into the lowered FuselageRear spine (0 mm at canopy
+        # rear bow y=-1.10 for a watertight hood seam, -5.5 cm by y=-1.85 -> removes the 6 cm cliff).
+        bm_sp = bmesh.new()
+        bm_sp.from_mesh(spine_obj.data)
+        for v in bm_sp.verts:
+            if v.co.y < -1.10 and v.co.z > 0.34:
+                wy_sp = smoothstep_scalar(1.10, 1.85, -v.co.y)
+                wz_sp = smoothstep_scalar(0.34, 0.50, v.co.z)
+                v.co.z -= 0.055 * wy_sp * wz_sp
+        bmesh.ops.recalc_face_normals(bm_sp, faces=bm_sp.faces)
+        bm_sp.to_mesh(spine_obj.data)
+        bm_sp.free()
+        spine_obj.data.update()
         set_part_tag(spine_obj, 0)
         f_rear = join_meshes("FuselageRear", [f_rear, spine_obj], exterior)
 
@@ -929,9 +952,9 @@ def build_d9_fin_and_rudder(
         (0.080, -4.18, -5.770),
         (0.200, -3.98, -5.838),
         (0.270, -3.86, -5.850),
-        (0.400, -3.80, -5.835),
-        (0.480, -3.96, -5.822),
-        (0.560, -4.16, -5.810),
+        (0.400, -3.94, -5.835),
+        (0.480, -4.09, -5.822),
+        (0.560, -4.19, -5.810),
         (0.640, -4.26, -5.794),
         (0.800, -4.38, -5.756),
         (1.000, -4.53, -5.708),
@@ -1167,9 +1190,9 @@ def build_jumo_cowl_and_details(
     #    into the shallow upper cowl blast troughs (per Huber side & top views)
     for side, sfx in ((-1.0, "L"), (1.0, "R")):
         gx = side * 0.155
-        hw_parts.append(tapered_tube(f"MG131Barrel_{sfx}", (gx, 1.70, 0.608), (gx, 1.94, 0.602),
+        hw_parts.append(tapered_tube(f"MG131Barrel_{sfx}", (gx, 1.70, 0.596), (gx, 1.94, 0.590),
                                      0.019, 0.014, exterior, mats["gun_metal"], segments=10))
-        hw_parts.append(cylinder(f"MG131Muzzle_{sfx}", (gx, 1.944, 0.602), 0.008, 0.012,
+        hw_parts.append(cylinder(f"MG131Muzzle_{sfx}", (gx, 1.944, 0.590), 0.008, 0.012,
                                  exterior, mats["exhaust_bore"], axis=(0.0, 1.0, 0.0), vertices=8))
 
     # 6. Flush wing-root 20 mm MG 151/20 cannon barrels + muzzles (|X| = 1.08 m, muzzle Y = 1.96 m)

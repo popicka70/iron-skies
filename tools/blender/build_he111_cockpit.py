@@ -868,10 +868,10 @@ def build_cabin(c: He111ShowcaseCockpit, ext: dict) -> None:
         c.disk("Door porthole bezel", (dx, y_aft + .027, 0.24), .040, .006, "alloy", 16)
         c.disk("Door porthole glass", (dx, y_aft + .030, 0.24), .030, .004, "glass", 16)
 
-    # 2. Cabin floor ending cleanly at Y = 2.75 (EXPOSES open glazed Bugkanzel nose well Y > 2.75!)
+    # 2. Cabin floor ending cleanly at Y = 2.755 (EXPOSES open glazed Bugkanzel nose well Y > 2.755!)
     fl_rings = []
-    for fy in [0.78 + 1.97 * i / 10 for i in range(11)]:
-        w = min(0.76, hull_outer_x(fy, FLOOR_Z, hull_bvh) - 0.034)
+    for fy in [0.76 + 2.00 * i / 10 for i in range(11)]:
+        w = min(0.77, hull_outer_x(fy, FLOOR_Z, hull_bvh) - 0.024)
         fl_rings.append([(-w + 2.0 * w * ix / 10, fy, FLOOR_Z) for ix in range(11)])
     c.skin("Pilot floor deck", fl_rings, "rlm02", thickness=0.012, smooth=False)
     for xr in (-0.42, -0.22, -0.02, 0.22, 0.44):
@@ -879,13 +879,13 @@ def build_cabin(c: He111ShowcaseCockpit, ext: dict) -> None:
     c.rod("Forward floor edge crossbeam", (-0.64, 2.75, FLOOR_Z), (0.64, 2.75, FLOOR_Z), .015, "frame", 12)
     c.box("Pilot rubber heel mat", (PILOT_X, 2.52, FLOOR_Z + .012), (.34, .40, .008), "rubber", .002)
 
-    # Corrugated RLM 02/66 sidewalls below sill (Y = 0.78..2.75) + ring formers
+    # Corrugated RLM 02/66 sidewalls below sill (Y = 0.76..2.765) + ring formers (extend below FLOOR_Z to close footwell corners)
     for side in (-1, 1):
         corrugated_sidewall_sheet(
             c, f"Wellblech sidewall {'R' if side > 0 else 'L'}",
-            [0.78 + 1.96 * i / 12 for i in range(13)],
-            FLOOR_Z + 0.02, lambda _yy: 0.22,
-            side, lambda yy, zz, sd=side: min(0.84, hull_outer_x(yy, zz, hull_bvh) - 0.032),
+            [0.76 + 2.005 * i / 12 for i in range(13)],
+            FLOOR_Z - 0.03, lambda _yy: 0.23,
+            side, lambda yy, zz, sd=side: min(0.84, hull_outer_x(yy, zz, hull_bvh) - 0.028),
             mat_key="wellblech", n_z=21, amp=0.0040,
         )
         for yf in (1.06, 1.56, 2.06, 2.56):
@@ -1011,6 +1011,35 @@ def build_canopy(c: He111ShowcaseCockpit, ext: dict) -> None:
                 continue
             a = off_c + ri * 17 + ki
             hf.append((a, a + 1, a + 18, a + 17))
+    # Bridge the 20 mm Y-overlap / 2-4 mm radial step between CanopyGlass (can_rings[0], y=2.765) and
+    # BugkanzelGlass (nose_rings[8], y=2.745) with a watertight transparent glass collar so forward-grazing
+    # rays through ExteriorGlass never slip between the two open inset shells!
+    z_mid8 = 0.5 * (min(p[2] for p in nose_rings[8]) + max(p[2] for p in nose_rings[8]))
+    n8_ang = [math.atan2(p[2] - z_mid8, p[0]) % math.tau for p in nose_rings[8]]
+
+    def _interp_n8(ang: float) -> tuple[float, float, float]:
+        for idx_n in range(28):
+            a0 = n8_ang[idx_n]
+            a1 = n8_ang[(idx_n + 1) % 28]
+            span = (a1 - a0) % math.tau
+            rel = (ang - a0) % math.tau
+            if rel <= span + 1e-6:
+                t = rel / max(span, 1e-9)
+                p0, p1 = nose_rings[8][idx_n], nose_rings[8][(idx_n + 1) % 28]
+                return (
+                    p0[0] + (p1[0] - p0[0]) * t,
+                    p0[1] + (p1[1] - p0[1]) * t,
+                    p0[2] + (p1[2] - p0[2]) * t,
+                )
+        return nose_rings[8][0]
+
+    off_collar = len(hv)
+    for ki in range(17):
+        pc = can_rings[0][ki]
+        ang_c = math.atan2(pc[2] - z_mid8, pc[0]) % math.tau
+        hv.append(_interp_n8(ang_c))
+    for ki in range(16):
+        hf.append((off_c + ki, off_c + ki + 1, off_collar + ki + 1, off_collar + ki))
     c.live.append(c.mesh("HoodPane", hv, hf, "glass", smooth=False, split_deg=42.0))
 
     # 2. Inner Bugkanzel & Canopy Mullions (step = 0.028 so section_dimensions depth <= 35 mm!)

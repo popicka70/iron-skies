@@ -1117,15 +1117,17 @@ def build_tub_and_frames(c: La7ShowcaseCockpit, ext: dict) -> None:
     n_cx = 19
     for cy in cowl_ys:
         sx, sz = canopy_sill_point(cy, canopy_bvh, fuse_bvh)
-        sx = max(0.12, sx - 0.014)
+        sx = max(0.12, sx - (0.004 if cy > -0.320 else 0.008))
         t = (cy - (-0.544)) / (-0.298 - (-0.544))
         zc = 0.620 * (1.0 - t) + 0.614 * t
+        sz_eff = sz + (0.018 * max(0.0, (cy + 0.360) / 0.062))
+        margin = 0.004 if cy > -0.320 else (0.008 if cy > -0.360 else 0.012)
         row = []
         for j in range(n_cx):
             u = -1.0 + 2.0 * j / (n_cx - 1)
             x = u * sx
-            z_prof = sz + (zc - sz) * (max(0.0, 1.0 - u * u) ** 0.72)
-            row.append(_clamp_inside_hull(x, cy, z_prof, hull_bvh, margin=0.012))
+            z_prof = sz_eff + (zc - sz_eff) * (max(0.0, 1.0 - u * u) ** 0.35)
+            row.append(_clamp_inside_hull(x, cy, z_prof, hull_bvh, margin=margin))
         cowl_rings.append(row)
     c.skin("Forward cowl glare deck", cowl_rings, "paint", thickness=0.005, smooth=True)
 

@@ -1774,16 +1774,16 @@ def build_panel(c: Fw190ShowcaseCockpit, ext: dict) -> None:
     c.box("Ventilation slide bracket", (0.0, .539, .326), (.038, .010, .014), "frame", .002)
     c.knob_sculpted("Ventilation lever knob", -.008, .530, .326, .0065, .0065, .0065, "black")
 
-    # 3. Authentic Fw 190 A-8 Upper & Spant 3 Lower Instruments (100% calibrated to Fit.Fw190, 0 overlap)
+    # 3. Authentic Fw 190 A-8 Upper & Spant 3 Lower Instruments (M6203 8-190.000-6203 & NMUSAF layout, 0 overlap)
     instruments = (
-        ("Horizon", -.118, .552, .043, "horizon"),
-        ("Airspeed", -.022, .558, .036, "needle"),
-        ("Rpm", .072, .554, .036, "needle"),
-        ("Direction", .166, .542, .041, "card"),
-        ("Climb", -.214, .518, .034, "needle"),
-        ("Altitude", -.228, .434, .035, None),
-        ("Boost", .228, .448, .035, "needle"),
-        # Upper-right brow: Bo-Uk 1 Clock + AFN 2 Homing
+        ("Airspeed", -.184, .548, .035, "needle"),
+        ("Horizon", -.094, .554, .042, "horizon"),
+        ("Direction", .014, .554, .040, "card"),
+        ("Climb", .108, .552, .035, "needle"),
+        ("Boost", .198, .544, .035, "needle"),
+        ("Altitude", -.230, .452, .035, None),
+        ("Rpm", .230, .452, .035, "needle"),
+        # Upper-right brow: Bo-Uk 1 Clock (#23) + AFN 2 Homing
         ("Clock", .106, .638, .024, None),
         ("Homing", .174, .622, .024, None),
         # Lower recessed Spant 3 engine & oxygen panel (y = 0.569)
@@ -1801,13 +1801,13 @@ def build_panel(c: Fw190ShowcaseCockpit, ext: dict) -> None:
         c.instrument(name, x, y, z, r, action)
 
     # Altimeter dual needles (100 m main needle + 1000 m inset needle)
-    c.face("Kilometre inset", (-.228, .528, .421), .0125, "AltitudeThousands")
-    c.needle("NeedleAltitudeThousands", (-.228, .525, .421), .0115, .0008)
-    c.needle("NeedleAltitude", (-.228, .523, .434), .031)
-    c.disk("Altimeter pivot pin", (-.228, .521, .434), .0035, .0022, "black", 14)
+    c.face("Kilometre inset", (-.230, .528, .439), .0125, "AltitudeThousands")
+    c.needle("NeedleAltitudeThousands", (-.230, .525, .439), .0115, .0008)
+    c.needle("NeedleAltitude", (-.230, .523, .452), .031)
+    c.disk("Altimeter pivot pin", (-.230, .521, .452), .0035, .0022, "black", 14)
 
     # Live SlipBall tucked cleanly into lower slip raceway of Horizon gauge
-    c.live.append(c.disk("SlipBall", (-.118, .521, .521), .0038, .007, "ink", 18))
+    c.live.append(c.disk("SlipBall", (-.094, .521, .523), .0038, .007, "ink", 18))
 
     # Port Spant 3 leg: F 207 Magneto (Zündung), Primer pump, Notzug Fahrwerk, red Brandhahn
     c.box("Magneto selector box", (-.196, .568, .354), (.054, .022, .054), "black", .005)
@@ -1833,23 +1833,23 @@ def build_panel(c: Fw190ShowcaseCockpit, ext: dict) -> None:
                       teeth=6, spokes=3, spoke_mat="alloy", hub_r=.0055, hub_len=.006)
     pull_handle(c, "Fuel shut-off pull", (.238, .5765, .296), (0, -1, 0), "red", length=.018, grip_w=.024)
 
-    # 4. Upper-Left Brow: Authentic SZKK 4 (tucked cleanly >= 15 mm clear below stitched leather Crash pad arch)
-    c.box("SZKK display housing", (-.094, .534, .626), (.124, .040, .054), "frame", .005)
-    c.placard_front("Szkk", -.094, .511, .646, .112, .017)
+    # 4. Upper-Left Brow: Authentic SZKK 4 (tucked cleanly clear of Horizon bezel below and Crash pad arch above)
+    c.box("SZKK display housing", (-.094, .534, .634), (.124, .040, .052), "frame", .005)
+    c.placard_front("Szkk", -.094, .511, .651, .112, .017)
     for j in range(2):
         lx = -.144 + j * .014
-        c.disk("MG131 armed housing", (lx, .512, .622), .0050, .006, "black", 14)
-        c.disk("MG131 armed lamp", (lx, .509, .622), .0036, .004, "red", 14)
+        c.disk("MG131 armed housing", (lx, .512, .627), .0050, .006, "black", 14)
+        c.disk("MG131 armed lamp", (lx, .509, .627), .0036, .004, "red", 14)
     for i, ckey in enumerate(("CounterBarOut", "CounterBarIn", "CounterBarIn", "CounterBarOut")):
         cx = -.106 + i * .020
-        c.box("Counter aperture", (cx, .512, .620), (.016, .008, .031), "black", .0015)
+        c.box("Counter aperture", (cx, .512, .626), (.016, .008, .029), "black", .0015)
         c.badge(f"Counter slot {i} label", [
-            (cx - .0066, .5075, .6055), (cx + .0066, .5075, .6055),
-            (cx + .0066, .5075, .6345), (cx - .0066, .5075, .6345),
+            (cx - .0066, .5075, .6125), (cx + .0066, .5075, .6125),
+            (cx + .0066, .5075, .6395), (cx - .0066, .5075, .6395),
         ], key=ckey)
         c.covers.append(c.mesh("Counter glass", [
-            (cx - .0070, .506, .6045), (cx + .0070, .506, .6045),
-            (cx + .0070, .506, .6355), (cx - .0070, .506, .6355),
+            (cx - .0070, .506, .6115), (cx + .0070, .506, .6115),
+            (cx + .0070, .506, .6405), (cx - .0070, .506, .6405),
         ], [(0, 1, 2, 3)], "glass"))
 
     # 5. Upper-Right Brow Hood framing Bo-Uk 1 Clock & AFN 2 Homing (recessed behind y=0.520 bezels!)

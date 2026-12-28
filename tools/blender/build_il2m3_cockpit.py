@@ -1135,10 +1135,13 @@ def build_armoured_tub_and_seat(c: Il2ShowcaseCockpit, ext: dict) -> None:
         rings.append(pt + sb)
     c.skin("Armoured bronekorpus tub", rings, "armour", thickness=.008, smooth=True)
 
-    # Forward firewall bulkhead closing nose end cleanly at y = -0.095
+    # Forward firewall bulkhead closing nose end cleanly at y = -0.100, overlapping the bronekorpus tub walls
+    # down to z = 0.090 so zero beneath-deck rays leak past the lower firewall corners (0.0/0.0 deg2 see-through).
+    fw_x_lo = min(0.390, fuselage_outer_x(-0.100, 0.110, fuse_bvh) - 0.024)
+    fw_x_mid = min(0.390, fuselage_outer_x(-0.100, 0.440, fuse_bvh) - 0.024)
     fw_xz = [
-        (-.36, .10), (.36, .10), (.38, .44), (.25, .67), (.15, .75),
-        (-.15, .75), (-.25, .67), (-.38, .44),
+        (-fw_x_lo, .090), (fw_x_lo, .090), (fw_x_mid, .44), (.26, .67), (.15, .75),
+        (-.15, .75), (-.26, .67), (-fw_x_mid, .44),
     ]
     c.plate("Forward armoured firewall", fw_xz, -0.100, .016, "armour", .003)
 
