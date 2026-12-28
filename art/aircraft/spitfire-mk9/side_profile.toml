@@ -1,0 +1,209 @@
+# Side outline of the Spitfire LF Mk IXc (MK392 / JE-J, Merlin 66, standard rounded rudder) in the model frame (y forward, z up, metres).
+# Checked by tools/check_side_profile.py.
+#
+# Sources
+#   P1  IWM E(MOS) 1323 (PD; Spitfire LF Mk IX MJ502, standard rounded rudder, 4-blade Rotol, Merlin 66 + Aero-Vee chin
+#       intake, fixed tail wheel; solved 7-DOF pose RMS 10.5 px: clean spine/belly/exhaust/mast/fin-rudder check).
+#   MC  Marek Cel Supermarine Spitfire Mk Vb 3-view (CC0; 246.60 px/m; shares identical aft fuselage, tailplane, and
+#       standard rounded fin/rudder geometry with early/mid LF Mk IXc; nose elongated +0.346 m forward for two-stage
+#       Merlin 66 + Aero-Vee chin intake, L = 9.466 m vs 9.120 m).
+#   P2  IWM CH 5291 (PD; standard rounded Spitfire fin crown +1.586 m above Mk II datum -> +1.595 m on Mk IX cowl +0.705).
+#   G   art/aircraft/spitfire-mk9/gear_reference.toml (610 mm main tyre, 240 mm fixed tail wheel, 6.17 m wheelbase,
+#       1.73 m track).
+#
+# Frame: Blender +Y nose, +Z up, CoG origin; nose spinner tip at y = +4.280, rudder TE at y = -5.186 (L = 9.466 m),
+# thrust line z = +0.230, wingspan 11.230 m.
+#
+# Variant and donor notes:
+#   - Two-stage Merlin 66 elongates the cowling +0.346 m ahead of the firewall compared with Mk IIa/Vb, with an Aero-Vee
+#     chin carburettor intake fairing beneath y = +2.00..+2.60 and symmetrical twin underwing radiators beneath y = +0.40..+1.30.
+#   - Standard rounded Mk IX vertical fin and rudder (matching MJ502 / JE-J): fin LE curves cleanly from dorsal spine at
+#     y = -3.95 through z = +1.25 at y = -4.20 to crown z = +1.595 at y = -4.60.
+#   - Dorsal VHF aerial mast sits at y = -0.95..-1.02 (tip z = +1.560) under ExteriorHardware so the clean rear dorsal
+#     spine is checked unobstructed across y = -0.50..-3.50.
+
+tolerance_m = 0.03
+
+# Upper outline: 4-blade Rotol spinner, elongated Merlin 66 cowl, blown hood crown, rear spine, standard rounded fin/rudder. [y, z]
+top = [
+  # Elongated Merlin 66 spinner & engine cowling (P1)
+  [4.00, 0.460], [3.70, 0.550], [3.40, 0.590], [3.00, 0.630], [2.60, 0.658], [2.20, 0.675],
+  [1.80, 0.689], [1.40, 0.699], [1.00, 0.705],
+  # Blown sliding hood crown (P1, MC)
+  [0.30, 0.970], [0.05, 0.965], [-0.20, 0.955], [-0.50, 0.918],
+  # Clean rear dorsal spine (P1, MC; aerial mast under ExteriorHardware)
+  [-1.00, 0.895], [-1.50, 0.869], [-2.00, 0.834], [-2.50, 0.797], [-3.00, 0.761], [-3.50, 0.726],
+  # Standard rounded Mk IX vertical fin & rudder (P1 MJ502, P2 CH5291, MC; cowl datum +0.705 -> +1.595 crown)
+  [-4.00, 0.875], [-4.20, 1.240], [-4.40, 1.505], [-4.60, 1.595], [-4.80, 1.545], [-5.00, 1.320],
+]
+
+# Lower outline: Merlin 66 lower cowl, Aero-Vee chin intake, twin radiators, rear fuselage belly, lower rudder. [y, z]
+bottom = [
+  [3.80, -0.070], [3.50, -0.255], [3.20, -0.405], [2.80, -0.485],
+  # Aero-Vee chin carburettor intake & symmetrical underwing radiators (P1 MJ502)
+  [2.40, -0.755], [2.00, -0.720], [1.20, -0.660], [0.80, -0.670], [0.40, -0.640],
+  # Rear fuselage lower belly (P1 MJ502)
+  [0.00, -0.580], [-0.40, -0.565], [-0.80, -0.524], [-1.20, -0.477], [-1.60, -0.432],
+  [-2.00, -0.385], [-2.50, -0.318], [-3.00, -0.255], [-3.50, -0.190], [-4.00, -0.120],
+  [-4.50, -0.045], [-4.80, 0.055], [-5.00, 0.205],
+]
+
+# Steep edges: standard rounded Mk IX fin leading edge and rudder trailing edge (P1 MJ502, MC).
+[[edge]]
+name = "fin leading edge, low"
+node = ["ExteriorStatic", "FuselageRear"]
+edge = "front"
+z = 0.85
+y = -3.995
+aft_of = -3.0
+
+[[edge]]
+name = "fin leading edge, mid"
+node = ["ExteriorStatic", "FuselageRear"]
+edge = "front"
+z = 1.05
+y = -4.100
+aft_of = -3.0
+
+[[edge]]
+name = "fin leading edge, high"
+node = ["ExteriorStatic", "FuselageRear"]
+edge = "front"
+z = 1.25
+y = -4.205
+aft_of = -3.0
+
+[[edge]]
+name = "fin leading edge, upper"
+node = ["ExteriorStatic", "FuselageRear"]
+edge = "front"
+z = 1.40
+y = -4.310
+aft_of = -3.0
+
+[[edge]]
+name = "rudder trailing edge, low"
+node = ["Rudder"]
+edge = "rear"
+z = 0.85
+y = -5.165
+
+[[edge]]
+name = "rudder trailing edge, mid"
+node = ["Rudder"]
+edge = "rear"
+z = 1.05
+y = -5.120
+
+[[edge]]
+name = "rudder trailing edge, high"
+node = ["Rudder"]
+edge = "rear"
+z = 1.25
+y = -5.035
+
+[[edge]]
+name = "rudder trailing edge, upper"
+node = ["Rudder"]
+edge = "rear"
+z = 1.40
+y = -4.945
+
+# Levels: horizontal tailplane elevator hinge and sliding hood sill (P1, MC).
+[[level]]
+name = "elevator hinge line"
+node = ["ElevatorL", "ElevatorR"]
+side = "middle"
+window = [-4.68, -4.58]
+z = 0.513
+
+[[level]]
+name = "hood frame, lower edge mid"
+node = ["CanopyHoodFrame"]
+side = "low"
+window = [-0.15, 0.15]
+z = 0.515
+tolerance_m = 0.02
+
+[[level]]
+name = "hood glass, lower edge mid"
+node = ["CanopyHoodGlass"]
+side = "low"
+window = [-0.15, 0.15]
+z = 0.500
+tolerance_m = 0.02
+
+# Half-widths from top view (MC planform, cross-checked against MH434/P1).
+[[width]]
+name = "hood frame, half width at y +0.20"
+node = ["CanopyHoodFrame"]
+y = 0.20
+x = 0.325
+tolerance_m = 0.02
+
+[[width]]
+name = "hood frame, half width at y 0.00"
+node = ["CanopyHoodFrame"]
+y = 0.00
+x = 0.345
+tolerance_m = 0.02
+
+[[width]]
+name = "hood frame, half width at y -0.20"
+node = ["CanopyHoodFrame"]
+y = -0.20
+x = 0.355
+tolerance_m = 0.02
+
+[[width]]
+name = "rear fuselage, half width at y -1.00"
+node = ["FuselageRear"]
+y = -1.00
+x = 0.385
+tolerance_m = 0.025
+
+[[width]]
+name = "rear fuselage, half width at y -2.00"
+node = ["FuselageRear"]
+y = -2.00
+x = 0.325
+tolerance_m = 0.025
+
+[[width]]
+name = "rear fuselage, half width at y -3.00"
+node = ["FuselageRear"]
+y = -3.00
+x = 0.255
+tolerance_m = 0.025
+
+# Standing parts: main wheels, fixed tail wheel, 6-stub fishtail exhausts, and dorsal aerial mast (P1, G).
+[[part]]
+name = "main wheel"
+node = ["GearWheelL_tyre", "GearWheelR_tyre"]
+at_y = { middle = 1.635 }
+at_z = { middle = -1.270 }
+tolerance_m = 0.03
+
+[[part]]
+name = "tail wheel"
+node = ["GearWheelTail_tyre"]
+at_y = { middle = -4.540 }
+at_z = { middle = -0.250 }
+tolerance_m = 0.03
+
+[[part]]
+name = "exhaust stub row"
+node = ["ExteriorHardware"]
+y = [2.25, 3.55]
+z = [0.25, 0.45]
+at_y = { front = 3.400, rear = 2.300 }
+at_z = { middle = 0.372 }
+tolerance_m = 0.03
+
+[[part]]
+name = "aerial mast"
+node = ["ExteriorHardware"]
+y = [-1.05, -0.85]
+z = [0.92, 1.68]
+at_z = { high = 1.560 }
+tolerance_m = 0.03
