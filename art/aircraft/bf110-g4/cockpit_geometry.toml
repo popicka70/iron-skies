@@ -93,8 +93,8 @@ item = [
   { name = "blind-flying sub-panel", objects = ["Blind-flying sub-panel"], x_size = [0.254, 0.025], y_mid = [1.628, 0.025], z_max = [0.758, 0.020], z_min = [0.568, 0.020], source = "GP5" },
   { name = "Revi 16B optical casting", objects = ["Revi 16B optical casting"], x_mid = [0.000, 0.015], y_mid = [1.545, 0.030], z_mid = [0.844, 0.025], source = "GP5, RAF" },
   { name = "reflector glass", objects = ["ReflectorPane"], x_mid = [0.000, 0.010], y_mid = [1.545, 0.025], z_mid = [0.905, 0.015], source = "GP5, RAF" },
-  { name = "armoured windscreen", objects = ["ArmourPane"], y_min = [1.447, 0.035], y_max = [1.985, 0.035], z_min = [0.730, 0.035], z_max = [1.015, 0.030], source = "RAF, FM30" },
-  { name = "windscreen arch bow", objects = ["Inner WindscreenArch"], y_mid = [1.447, 0.035], z_max = [1.020, 0.030], source = "RAF, FM30" },
+  { name = "armoured windscreen", objects = ["ArmourPane"], y_min = [1.600, 0.035], y_max = [1.985, 0.035], z_min = [0.730, 0.035], z_max = [1.015, 0.030], source = "RAF, FM30" },
+  { name = "windscreen arch bow", objects = ["Inner WindscreenArch"], y_mid = [1.600, 0.035], z_max = [1.020, 0.030], source = "RAF, FM30" },
   # Flight controls, floor, seat, head armour & twin-engine consoles (D.(Luft) T. 2110 G-4, RAF)
   { name = "KG 13B control grip", objects = ["KG 13B grip head"], x_mid = [0.000, 0.015], y_mid = [1.394, 0.045], z_max = [0.653, 0.030], source = "D.(Luft) T. 2110 G-4" },
   { name = "stick floor gimbal", objects = ["Stick floor gimbal"], y_mid = [1.440, 0.045], z_mid = [0.095, 0.030], source = "D.(Luft) T. 2110 G-4" },

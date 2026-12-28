@@ -582,8 +582,7 @@ def extract_exterior_geometry(exterior_path: Path) -> dict:
 
     # Extract exact exterior glass cross-section rings in the pilot station Y in [0.42, 2.15]
     glass_idx = mats.index("glass")
-    by_y: dict[float, list[tuple[float, float, float]]] = {}
-    seen: dict[float, set[tuple[int, int]]] = {}
+    by_y_clusters: dict[float, list[list[tuple[float, float, float]]]] = {}
     for p in obj.data.polygons:
         if p.material_index != glass_idx:
             continue
@@ -592,11 +591,30 @@ def extract_exterior_geometry(exterior_path: Path) -> dict:
             yk = round(v.y, 3)
             if not (0.41 <= yk <= 2.16):
                 continue
-            key_xz = (int(round(v.x * 10000)), int(round(v.z * 10000)))
-            s = seen.setdefault(yk, set())
-            if key_xz not in s:
-                s.add(key_xz)
-                by_y.setdefault(yk, []).append((float(v.x), float(v.y), float(v.z)))
+            pt = (float(v.x), float(v.y), float(v.z))
+            clusters = by_y_clusters.setdefault(yk, [])
+            # Merge seam vertices within 2.5 mm in (x, z) (e.g. windscreen/hood join at y=1.600)
+            merged = False
+            for cl in clusters:
+                cx, _, cz = cl[0]
+                if math.hypot(pt[0] - cx, pt[2] - cz) < 0.0025:
+                    cl.append(pt)
+                    merged = True
+                    break
+            if not merged:
+                clusters.append([pt])
+
+    by_y: dict[float, list[tuple[float, float, float]]] = {
+        yk: [
+            (
+                sum(q[0] for q in cl) / len(cl),
+                sum(q[1] for q in cl) / len(cl),
+                sum(q[2] for q in cl) / len(cl),
+            )
+            for cl in clusters
+        ]
+        for yk, clusters in by_y_clusters.items()
+    }
 
     # Order each 7-point hood ring starboard (+X) -> crown -> port (-X) and extract ws_foot
     glass_rings: list[list[tuple[float, float, float]]] = []
