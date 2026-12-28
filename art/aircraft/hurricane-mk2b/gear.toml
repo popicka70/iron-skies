@@ -1,8 +1,8 @@
 # Hurricane Mk IIb: one leg per side, inward and aft into one large opening in the belly in front of the radiator. The wheel
 # is inboard of the leg, the fairing plate on its outboard side; the inboard half of each tyre stays open when stowed.
 # Plate, brace and tail wheel are measured on the side photo of LF738 (Cosford; scale: tyre 0.62 m).
-base = "059e1c165af5c8f7a701ff199829ac6248389c3ba647acbc26285b64f3044f8d"
-base_size = 2661221
+base = "4eda493b93356a8f4186d431315afff27e03755d706905aa79c46c8191e46497"
+base_size = 2796294
 
 [materials]
 wheel_well = [0.45, 0.50, 0.40]
