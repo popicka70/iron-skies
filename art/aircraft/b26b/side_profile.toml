@@ -25,9 +25,9 @@ top = [
   [ -8.90, +3.681], [ -9.30, +3.495], [ -9.70, +2.961], [-10.50, +0.720],
 ]
 
-# Lower outline: full glazed chin, deep circular belly, and upswept aft keel (skips wheels & DF loop). [y, z]
+# Lower outline: full glazed chin, deep circular belly, and upswept aft keel (skips open nose wheel bay y=2.96..5.05, wheels & DF loop). [y, z]
 bottom = [
-  [ +6.40, -0.614], [ +5.80, -0.840], [ +4.00, -1.160], [ +2.50, -1.254],
+  [ +6.40, -0.614], [ +5.80, -0.840], [ +5.20, -0.987], [ +2.50, -1.254],
   [ +0.40, -1.294], [ -2.20, -1.227], [ -3.50, -1.160], [ -5.00, -1.067],
   [ -6.50, -0.920], [ -8.00, -0.720], [ -9.50, -0.494], [-10.60, -0.320],
 ]
