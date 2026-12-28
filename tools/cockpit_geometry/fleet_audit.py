@@ -28,6 +28,7 @@ if str(ROOT / "tools") not in sys.path:
 
 from cockpit_geometry.checks import GLAZING_NODE_PATTERNS  # noqa: E402
 from cockpit_geometry.config import load_config  # noqa: E402
+from cockpit_geometry.layout import KEYS as LAYOUT_KEYS, OTHER_KEYS as LAYOUT_OTHER_KEYS  # noqa: E402
 
 OPEN_COCKPIT_SEE_THROUGH_EXEMPT = frozenset({"i16", "po2"})
 
@@ -47,7 +48,7 @@ def _glb_mesh_nodes(path: Path) -> set[str]:
 
 
 def audit_configs(root: Path = ROOT) -> dict:
-    """Validate glazing, [see_through], and [bar_ends] coverage across all cockpit_geometry.toml files."""
+    """Validate glazing, [see_through], [bar_ends], and [layout] coverage across all cockpit_geometry.toml files."""
     configs = sorted((root / "art/aircraft").glob("*/cockpit_geometry.toml"))
     entries = []
     errors = []
@@ -124,6 +125,34 @@ def audit_configs(root: Path = ROOT) -> dict:
             if not matched_bars:
                 ac_errors.append(f"[bar_ends].bars {be.get('bars', [])} matched no non-detail bar")
 
+        # 4. [layout] coverage (spec 0139).
+        layout_cfg = cfg.get("layout")
+        layout_items = layout_cfg.get("item", []) if isinstance(layout_cfg, dict) else []
+        if not isinstance(layout_cfg, dict) or not isinstance(layout_items, list) or not layout_items:
+            ac_errors.append("missing [layout] section or empty [[layout.item]] list")
+            layout_count = 0
+        else:
+            layout_count = len(layout_items)
+            all_cockpit_names = sorted(set(part_names) | glb_nodes)
+            for idx, item in enumerate(layout_items):
+                if not isinstance(item, dict):
+                    ac_errors.append(f"[layout].item[{idx}] is not a table")
+                    continue
+                item_name = item.get("name", f"#{idx}")
+                unknown = set(item) - LAYOUT_OTHER_KEYS - set(LAYOUT_KEYS)
+                expected = {k: v for k, v in item.items() if k in LAYOUT_KEYS}
+                if unknown or not expected or ("objects" in item) == bool(item.get("eye")):
+                    ac_errors.append(
+                        f"[layout].item[{idx}] ({item_name}): needs objects or eye and valid axis keys"
+                    )
+                    continue
+                if not item.get("eye") and all_cockpit_names:
+                    pats = item.get("objects", [])
+                    if not any(_matches(name, pats) for name in all_cockpit_names):
+                        ac_errors.append(
+                            f"[layout].item ({item_name}) objects {pats} matched no cockpit part"
+                        )
+
         entries.append({
             "aircraft": aircraft,
             "glazing_parts": len(pane_parts),
@@ -132,6 +161,7 @@ def audit_configs(root: Path = ROOT) -> dict:
             "see_through_extended_gated": see_through_ext_gated,
             "bar_ends_bars": len(matched_bars),
             "bar_ends_gated": bar_gated,
+            "layout_items": layout_count,
             "errors": ac_errors,
         })
         for err in ac_errors:

@@ -634,10 +634,35 @@ class FleetConfigCoverageTests(unittest.TestCase):
         self.assertGreaterEqual(report["aircraft_count"], 47)
         self.assertEqual(report["errors"], [], "\n".join(report["errors"]))
         self.assertTrue(report["pass"])
-        # At least the three Bf 109s must remain strictly gated on [bar_ends].
+        # At least the three Bf 109s must remain strictly gated on [bar_ends], and every type must define [layout].
         by_id = {entry["aircraft"]: entry for entry in report["entries"]}
         for bf109 in ("bf109-f2", "bf109-g6", "bf109-k4"):
             self.assertTrue(by_id[bf109]["bar_ends_gated"], bf109)
+        for aircraft, entry in by_id.items():
+            self.assertGreater(entry["layout_items"], 0, aircraft)
+
+    def test_all_shipped_cockpit_configs_gate_layout_stations(self):
+        repo_root = Path(__file__).resolve().parents[2]
+        flyable = sorted(p.parent.name for p in (repo_root / "game/assets/aircraft").glob("*/aircraft.json"))
+        config_paths = sorted((repo_root / "art/aircraft").glob("*/cockpit_geometry.toml"))
+        configured = [p.parent.name for p in config_paths]
+        self.assertGreaterEqual(len(flyable), 47)
+        self.assertEqual(configured, flyable)
+
+        missing = []
+        for cfg_path in config_paths:
+            cfg = tomllib.loads(cfg_path.read_text(encoding="utf-8"))
+            items = cfg.get("layout", {}).get("item", [])
+            if not isinstance(items, list) or not items:
+                missing.append(cfg_path.parent.name)
+        self.assertEqual(missing, [], f"Aircraft missing [layout] [[layout.item]] entries: {missing}")
+
+        report = audit_configs(repo_root)
+        self.assertTrue(report["pass"], "\n".join(report["errors"]))
+        by_id = {entry["aircraft"]: entry for entry in report["entries"]}
+        self.assertEqual(sorted(by_id), flyable)
+        for aircraft in flyable:
+            self.assertGreater(by_id[aircraft]["layout_items"], 0, aircraft)
 
     def test_all_closed_cockpits_gate_extended_see_through_heads(self):
         repo_root = Path(__file__).resolve().parents[2]
@@ -678,6 +703,7 @@ class FleetConfigCoverageTests(unittest.TestCase):
             '[pilot]\neye_m = [0.0, 0.0, 0.7]\nwindscreen_bow_z_m = 0.85\n'
             '[see_through]\ndeck_objects = ["Deck"]\n'
             '[bar_ends]\ngate = true\nbars = ["Inner *"]\n'
+            '[[layout.item]]\nname = "pilot eye"\neye = true\ny_mid = [0.0, 0.05]\nsource = "synthetic"\n'
         )
         parts_json = json.dumps({"parts": {"1": "Deck", "2": "Inner Bow"}, "meshes": []})
         with tempfile.TemporaryDirectory() as tmp:
@@ -697,6 +723,46 @@ class FleetConfigCoverageTests(unittest.TestCase):
                 any("require_extended_heads" in err for err in by_id["demo-fighter"]["errors"]),
                 by_id["demo-fighter"]["errors"],
             )
+
+    def test_audit_configs_rejects_missing_or_empty_layout(self):
+        base_toml = (
+            '[exterior]\ncanopy_objects = ["Canopy"]\n'
+            '[glazing]\nobjects = ["ArmourPane*"]\n'
+            '[frames]\nobjects = ["Inner *"]\n'
+            '[pilot]\neye_m = [0.0, 0.0, 0.7]\nwindscreen_bow_z_m = 0.85\n'
+            '[see_through]\ndeck_objects = ["Deck"]\nrequire_extended_heads = true\n'
+            '[bar_ends]\ngate = true\nbars = ["Inner *"]\n'
+        )
+        valid_layout = (
+            '[[layout.item]]\nname = "pilot eye"\neye = true\ny_mid = [0.0, 0.05]\nsource = "synthetic"\n'
+            '[[layout.item]]\nname = "glare deck"\nobjects = ["Deck"]\ny_mid = [0.5, 0.03]\nsource = "synthetic"\n'
+        )
+        cases = {
+            "missing-layout": base_toml,
+            "empty-layout": base_toml + "[layout]\nitem = []\n",
+            "valid-layout": base_toml + valid_layout,
+        }
+        parts_json = json.dumps({"parts": {"1": "Deck", "2": "Inner Bow"}, "meshes": []})
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for aircraft, toml_text in cases.items():
+                cfg_dir = root / "art/aircraft" / aircraft
+                cfg_dir.mkdir(parents=True)
+                (cfg_dir / "cockpit_geometry.toml").write_text(toml_text, encoding="utf-8")
+                model_dir = root / "game/assets/aircraft" / aircraft / "model"
+                model_dir.mkdir(parents=True)
+                (model_dir / f"{aircraft}_cockpit_parts.json").write_text(parts_json, encoding="utf-8")
+            report = audit_configs(root)
+            self.assertFalse(report["pass"])
+            by_id = {entry["aircraft"]: entry for entry in report["entries"]}
+            self.assertEqual(by_id["valid-layout"]["errors"], [])
+            self.assertEqual(by_id["valid-layout"]["layout_items"], 2)
+            for bad_id in ("missing-layout", "empty-layout"):
+                self.assertEqual(by_id[bad_id]["layout_items"], 0, bad_id)
+                self.assertTrue(
+                    any("[layout]" in err for err in by_id[bad_id]["errors"]),
+                    by_id[bad_id]["errors"],
+                )
 
 
 if __name__ == "__main__":
