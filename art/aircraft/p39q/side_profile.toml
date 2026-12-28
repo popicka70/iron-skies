@@ -1,0 +1,163 @@
+# Side outline of the Bell P-39Q-15 Airacobra in the frame of the model (y forward, z up, metres).
+# Checked by tools/check_side_profile.py.
+#
+# Sources (strictly public domain / US Federal works; measure-only, never committed to the repository):
+#   P   US Dept of the Army / Navy FM 30-30 Supplement No. 2 (June 1951, USSR "BELL P-39 AIRACOBRA",
+#       Allison V-1710-85, 34'0" span, 30'2" length, Public Domain), in-flight pure level starboard side
+#       photograph (p. 543, 200.92 px/m = 4.98 mm/px on 9.210 m spinner-to-rudder frame, leveled +6.90 deg CCW
+#       to thrust axis / propeller disc plane).
+#   F   US Dept of the Army / Navy FM 30-30 Supplement No. 2 (June 1951, p. 543, Public Domain) orthographic
+#       3-view (77.199 px/m = 12.95 mm/px side; 75.097 px/m = 13.32 mm/px plan span on 10.36 m), providing
+#       plan half-widths, dorsal mast height, and tailplane/fin cross-check.
+#   U   USAAF Pilot's Flight Operating Instructions for Army Model P-39Q-1 Airplane (1944, Public Domain),
+#       factory side profile elevation (p. 9, leveled +2.12 deg CW to prop vertical / 37 mm cannon datum,
+#       65.527 px/m = 15.26 mm/px) & armour-diagram plan/side elevation (p. 6, 27.524 px/m verified against
+#       3.96 m tailplane span to 0.02%), confirming clean belly depth (without belly drop-tank shackle),
+#       canopy crown, fin peak, plan half-widths, and tricycle wheel stations.
+#   G   art/aircraft/p39q/gear_reference.toml (3.35 m main track, 2.96 m wheelbase, 0.66 m main tyre, 0.483 m nose tyre).
+#
+# Frame: Blender +X starboard, +Y nose, +Z up, metres; spinner tip at y = +3.388 (37 mm M4 muzzle protrudes to +3.500),
+# rudder trailing-edge tip at y = -5.822 (spinner-to-rudder 9.210 m vs published 9.19 m / 30 ft 2 in, span 10.36 m),
+# thrust line z = 0.000.
+
+tolerance_m = 0.03
+
+# Upper outline: spinner, nose cowling, windscreen & car-door cabin, dorsal carburettor scoop, rear spine & fin/rudder (P, U, F).
+top = [
+  [3.20, 0.193], [2.80, 0.353], [2.40, 0.432], [2.00, 0.472], [1.60, 0.502], [1.20, 0.522],
+  # Curved windscreen, car-door cabin roof & aft glazed fairing (P & U)
+  [0.80, 0.680], [0.40, 0.870], [0.00, 0.860], [-0.40, 0.801], [-0.80, 0.721], [-1.20, 0.636],
+  # Dorsal Allison V-1710 carburettor air scoop & rear fuselage spine (P & U)
+  [-1.60, 0.751], [-2.00, 0.636], [-2.50, 0.507], [-3.00, 0.477], [-3.50, 0.452], [-4.00, 0.502],
+  # Vertical fin & rudder crown (P, U, F)
+  [-4.40, 0.935], [-4.70, 1.403], [-5.00, 1.520], [-5.20, 1.488], [-5.40, 1.393], [-5.60, 1.184],
+]
+
+# Lower outline: nose lower cowl, wing-root / mid-engine belly, tapered aft fuselage & lower rudder (P & U).
+bottom = [
+  [3.20, -0.185], [2.80, -0.354], [2.40, -0.489], [2.00, -0.603], [1.60, -0.698], [1.20, -0.773],
+  [0.80, -0.832], [0.40, -0.875], [0.00, -0.920], [-0.40, -0.930], [-0.80, -0.935], [-1.20, -0.920],
+  [-1.60, -0.852], [-2.00, -0.783], [-2.50, -0.688], [-3.00, -0.608], [-3.50, -0.524],
+  [-4.00, -0.429], [-4.40, -0.364], [-4.70, -0.305], [-5.00, -0.250], [-5.40, -0.155],
+]
+
+# Steep edges: fin leading edge and rudder trailing edge (P, U, F).
+[[edge]]
+name = "fin leading edge, low"
+node = ["Fin"]
+edge = "front"
+z = 0.60
+y = -4.120
+aft_of = -3.4
+
+[[edge]]
+name = "fin leading edge, mid"
+node = ["Fin"]
+edge = "front"
+z = 0.95
+y = -4.410
+aft_of = -3.4
+
+[[edge]]
+name = "fin leading edge, high"
+node = ["Fin"]
+edge = "front"
+z = 1.30
+y = -4.640
+aft_of = -3.4
+
+[[edge]]
+name = "rudder trailing edge, low"
+node = ["Rudder"]
+edge = "rear"
+z = 0.00
+y = -5.730
+
+[[edge]]
+name = "rudder trailing edge, mid"
+node = ["Rudder"]
+edge = "rear"
+z = 0.30
+y = -5.815
+
+[[edge]]
+name = "rudder trailing edge, high"
+node = ["Rudder"]
+edge = "rear"
+z = 0.70
+y = -5.795
+
+[[edge]]
+name = "rudder trailing edge, upper"
+node = ["Rudder"]
+edge = "rear"
+z = 1.10
+y = -5.660
+
+# Levels: tailplane/elevator hinge line (U & F).
+[[level]]
+name = "elevator hinge line"
+node = ["ElevatorL", "ElevatorR"]
+side = "middle"
+window = [-5.10, -4.95]
+z = 0.270
+
+# Half-widths from orthographic plan view of F (FM 30-30 1951, 75.097 px/m on 10.36 m span).
+[[width]]
+name = "forward fuselage, half width at y +2.00"
+node = ["FuselageFront"]
+y = 2.00
+x = 0.433
+tolerance_m = 0.025
+
+[[width]]
+name = "rear fuselage, half width at y -2.50"
+node = ["FuselageRear"]
+y = -2.50
+x = 0.399
+tolerance_m = 0.025
+
+[[width]]
+name = "rear fuselage, half width at y -3.50"
+node = ["FuselageRear"]
+y = -3.50
+x = 0.326
+tolerance_m = 0.025
+
+[[width]]
+name = "rear fuselage, half width at y -4.00"
+node = ["FuselageRear"]
+y = -4.00
+x = 0.273
+tolerance_m = 0.025
+
+# Standing parts: tricycle main & nose wheels, mid-fuselage Allison exhaust row, dorsal aerial mast (U, F, G).
+[[part]]
+name = "main wheel"
+node = ["GearWheelL_tyre", "GearWheelR_tyre"]
+at_y = { middle = -0.540 }
+at_z = { middle = -1.527 }
+tolerance_m = 0.04
+
+[[part]]
+name = "nose wheel"
+node = ["GearWheelTail_tyre"]
+at_y = { middle = 2.417 }
+at_z = { middle = -1.775 }
+tolerance_m = 0.04
+
+[[part]]
+name = "Allison exhaust stack row"
+node = ["ExhaustStacks"]
+y = [-1.40, 0.20]
+z = [-0.20, 0.20]
+at_z = { middle = 0.010 }
+tolerance_m = 0.03
+
+[[part]]
+name = "dorsal aerial mast"
+node = ["ExteriorStatic"]
+y = [-2.65, -2.45]
+z = [0.55, 1.50]
+at_z = { high = 1.180 }
+tolerance_m = 0.04
