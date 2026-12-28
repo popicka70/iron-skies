@@ -1465,14 +1465,16 @@ def build_cabin(c: MitchellShowcaseCockpit, ext: dict) -> None:
             q_rings.append(col)
         c.skin(f"{sfx} quilted sidewall blanket", q_rings, "quilt", thickness=0.004, smooth=True)
 
-    # Forward Nose Bulkhead (Y = 3.400, strictly forward of PANEL_Y = 3.175!) with central crawlway
+    # Forward Nose Bulkhead (Y = 3.390, strictly forward of PANEL_Y = 3.175!) with central crawlway
+    # Spans cleanly out to the lower/mid tub walls (inset=0.026) and down to the tub bottom (FLOOR_Z-0.034)
+    # while keeping upper crown inset safely inside the sloping nose glazing (zero skin penetration).
     fwd_y = FWD_FIREWALL_Y - 0.010
     _, fwd_sill_z = canopy_sill_at(fwd_y, deck_grid)
-    fwd_hi = min(fwd_sill_z - 0.045, fuselage_top_z(0.16, fwd_y + 0.015, hull_bvh) - 0.030)
-    fwd_zs = (FLOOR_Z - 0.010, 0.560, 0.760, 0.880, fwd_hi)
+    fwd_hi = min(fwd_sill_z - 0.055, fuselage_top_z(0.16, fwd_y + 0.015, hull_bvh) - 0.032)
+    fwd_zs = (FLOOR_Z - 0.034, 0.460, 0.620, 0.780, 0.880, fwd_hi)
     fwd_xs = [
         max(0.18, min(fuselage_outer_x(fwd_y + 0.015, z, air_bvh),
-                      fuselage_outer_x(fwd_y + 0.015, z, hull_bvh)) - 0.034)
+                      fuselage_outer_x(fwd_y + 0.015, z, hull_bvh)) - (0.026 if z <= 0.65 else 0.036))
         for z in fwd_zs
     ]
     for side in (-1, 1):

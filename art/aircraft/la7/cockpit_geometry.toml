@@ -2,7 +2,7 @@ aircraft = "la7"
 
 [exterior]
 canopy_objects = ["Canopy", "CanopyHoodGlass", "RearCanopyGlass"]
-hull_objects = ["FuselageFront", "FuselageCenter", "FuselageRear", "Fin", "Rudder", "Canopy", "CanopyHoodGlass", "RearCanopyGlass", "CanopyHoodFrame", "WindscreenFrame", "RearCanopyFrame"]
+hull_objects = ["FuselageFront", "FuselageCenter", "FuselageRear", "ExteriorStatic", "ExteriorGearBay_wheel_well", "Fin", "Rudder", "Canopy", "CanopyHoodGlass", "RearCanopyGlass", "CanopyHoodFrame", "WindscreenFrame", "RearCanopyFrame"]
 
 [glazing]
 objects = ["HoodPane", "ArmourPane", "QuarterPanes"]
@@ -37,6 +37,7 @@ require_control_column = true
 
 [see_through]
 deck_objects = ["Forward cowl glare deck"]
+require_extended_heads = true
 
 [bar_ends]
 gate = true

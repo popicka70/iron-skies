@@ -1489,25 +1489,62 @@ def build_cabin(c: WellingtonShowcaseCockpit, ext: dict) -> None:
             c.rod(f"Aft geodetic diag B {side}_{k}", (x_out, y_aft + 0.028, z0), (x_in, y_aft + 0.028, z1), .0072, "alloy", 8)
             c.rivet("Geodetic gusset rivet", (0.5 * (x_in + x_out), y_aft + 0.035, 0.5 * (z0 + z1)), (0, 1, 0), .0028)
 
-    # 4. Forward Night Matte-Black Anti-Glare Coaming Deck (Y = 6.38..6.63, cleanly under windscreen!)
-    cowl_ys = [6.365, 6.430, 6.495, 6.560, 6.620]
+    # 4. Forward Night Matte-Black Anti-Glare Coaming Deck (Y = 6.365..6.722, cleanly under windscreen!)
+    # Extends to the windscreen foot rim (narrowing along the nose contour so outer corners stay inside skin)
+    # and closes outboard under-coaming side cheeks down to the tub sill (0.0/0.0 deg2 see-through).
+    cowl_ys = [6.365, 6.430, 6.495, 6.560, 6.620, 6.670, 6.722]
     cowl_rings = []
     n_cx = 15
     for cy in cowl_ys:
-        t = (cy - 6.365) / (6.620 - 6.365)
+        t = min(1.0, (cy - 6.365) / (6.620 - 6.365))
+        t_tip = max(0.0, (cy - 6.620) / (6.722 - 6.620))
         row = []
         for j in range(n_cx):
             u = -1.0 + 2.0 * j / (n_cx - 1)
             z_brow = 0.278 - 0.042 * (u * u)
             z_foot = 0.215 - 0.055 * (u * u)
-            z_target = z_brow * (1.0 - t) + z_foot * t
-            ox_c = hull_outer_x(cy, min(z_target, 0.22), hull_bvh, skin_bvh) - 0.042
-            x = u * min(0.430 if t < 0.5 else 0.415, ox_c)
-            tz = hull_top_z(x, cy, hull_bvh, skin_bvh)
-            z_p = min(z_target, tz - 0.026)
-            row.append(_clamp_inside_hull(x, cy, z_p, hull_bvh, skin_bvh, margin=0.034))
+            z_target = z_brow * (1.0 - t) + z_foot * t + 0.105 * t_tip * (1.0 - 0.15 * u * u)
+            cy_q = min(6.725, cy + 0.006) if cy > 6.620 else cy
+            hit_x, _, _, _ = hull_bvh.ray_cast(Vector((1.40, cy_q, min(z_target, 0.24))), Vector((-1.0, 0.0, 0.0)), 1.38)
+            ox_raw = abs(hit_x.x) if (hit_x is not None and 0.05 < abs(hit_x.x) < 1.10) else hull_outer_x(min(6.68, cy), min(z_target, 0.22), hull_bvh, skin_bvh)
+            if skin_bvh is not None:
+                for z_chk in (z_target, min(z_target, 0.20)):
+                    hs, _, _, _ = skin_bvh.ray_cast(Vector((1.40, cy_q, z_chk)), Vector((-1.0, 0.0, 0.0)), 1.38)
+                    if hs is not None and 0.05 < abs(hs.x) < 1.10:
+                        ox_raw = min(ox_raw, abs(hs.x))
+            ox_c = max(0.16, ox_raw - (0.036 if cy > 6.620 else 0.042))
+            x = u * min(0.430 if t < 0.5 else (0.415 * (1.0 - 0.36 * t_tip)), ox_c)
+            hit_z, _, _, _ = hull_bvh.ray_cast(Vector((x, cy, 1.50)), Vector((0.0, 0.0, -1.0)), 1.80)
+            tz = float(hit_z.z) if (hit_z is not None and hit_z.z > -0.20) else hull_top_z(x, min(6.68, cy), hull_bvh, skin_bvh)
+            z_clr = (0.004 if abs(u) <= 0.80 else 0.008) if cy > 6.620 else 0.026
+            z_p = min(z_target, tz - z_clr)
+            margin = 0.036 if cy > 6.620 else 0.034
+            if abs(x) > ox_raw - margin:
+                x = math.copysign(max(0.0, ox_raw - margin), x)
+            row.append((x, cy, z_p))
         cowl_rings.append(row)
     c.skin("Forward anti-glare coaming", cowl_rings, "black", thickness=0.006, smooth=True)
+
+    # Closed matte-black side cheeks under the outboard edges of Forward anti-glare coaming (Y = 6.35..6.62)
+    for side, sfx in ((-1, "L"), (1, "R")):
+        idx_e = 0 if side < 0 else -1
+        top_edge = [cowl_rings[k][idx_e] for k in range(5)]
+        p_rear0 = top_edge[0]
+        rear_y_top = min(p_rear0[1], panel_y_at(p_rear0[2]) - 0.006)
+        rear_y_bot = min(p_rear0[1], panel_y_at(SILL_Z - 0.035) - 0.006)
+        raw_top = [(p_rear0[0], rear_y_top, p_rear0[2])] + top_edge
+        cheek_top = [_clamp_inside_hull(px, py, pz, hull_bvh, skin_bvh, margin=0.038) for px, py, pz in raw_top]
+        cheek_bot = []
+        for idx_c, (px, py, _pz) in enumerate(cheek_top):
+            by = rear_y_bot if idx_c == 0 else py
+            bz = SILL_Z - 0.038 if by < 6.42 else max(0.135, SILL_Z - 0.038 - (by - 6.42) * 0.30)
+            cheek_bot.append(_clamp_inside_hull(px, by, bz, hull_bvh, skin_bvh, margin=0.040))
+        rows_c = [cheek_top, cheek_bot] if side > 0 else [cheek_bot, cheek_top]
+        c.skin(f"Forward coaming side cheek {sfx}", rows_c, "black", thickness=0.006, smooth=False)
+    # Front drop apron beneath the forward coaming lip closing down to Forward nose bulkhead
+    fwd_lip_top = cowl_rings[-1]
+    fwd_lip_bot = [(p[0] * 0.92, min(p[1], fwd_y + 0.004), min(p[2] - 0.02, z_f2 - 0.030)) for p in fwd_lip_top]
+    c.skin("Forward coaming nose apron", [fwd_lip_bot, fwd_lip_top], "black", thickness=0.006, smooth=False)
 
     # 5. ICONIC EXPOSED BARNES WALLIS GEODETIC DIAMOND-LATTICE SIDEWALLS + LONGERONS + CONDUITS!
     for side in (-1, 1):
@@ -1892,7 +1929,8 @@ def build_canopy(c: WellingtonShowcaseCockpit, ext: dict) -> None:
         _glass_pt_exact((0.340, 6.670, 0.220)),
         _glass_pt_exact((0.445, 6.550, 0.185)),
     ]
-    bow_ys = (6.300, 5.990, 5.710, 5.490)
+    # Place front greenhouse arch bow directly on the Canopy/CanopyHoodGlass seam (Y=6.262)
+    bow_ys = (6.262, 5.990, 5.710, 5.490)
     rings_in = [_ring_7(y) for y in bow_ys]
     r0 = rings_in[0]
 

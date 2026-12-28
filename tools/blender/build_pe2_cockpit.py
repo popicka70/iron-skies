@@ -1380,25 +1380,59 @@ def build_cabin(c: Pe2ShowcaseCockpit, ext: dict) -> None:
     c.box("Aft bulkhead navigator pass-through frame", (0.0, y_aft + .024, 0.680), (.300, .020, .640), "frame", .004)
     c.box("Aft bulkhead dark recess", (0.0, y_aft + .032, 0.680), (.245, .010, .580), "doorway", .002)
 
-    # 4. Forward Matte-Black Anti-Glare Coaming Deck (Y = 2.61..2.91, cleanly under windscreen!)
-    cowl_ys = [2.600, 2.680, 2.760, 2.835, 2.905]
+    # 4. Forward Matte-Black Anti-Glare Coaming Deck (Y = 2.60..2.982, cleanly under windscreen!)
+    # Extends to the windscreen foot rim and closes outboard under-coaming side cheeks down to the tub sill
+    # so zero baseline or extended forward/up rays escape beneath the deck (0.0/0.0 deg2 see-through).
+    cowl_ys = [2.600, 2.680, 2.760, 2.835, 2.905, 2.948, 2.982]
     cowl_rings = []
     n_cx = 13
     for cy in cowl_ys:
-        t = (cy - 2.600) / (2.905 - 2.600)
+        t = min(1.0, (cy - 2.600) / (2.905 - 2.600))
+        t_tip = max(0.0, (cy - 2.905) / (2.982 - 2.905))
+        margin = 0.008 if cy > 2.905 else 0.036
         row = []
         for j in range(n_cx):
             u = -1.0 + 2.0 * j / (n_cx - 1)
             z_brow = 0.892 - 0.042 * (u * u)
             z_foot = 0.730 - 0.050 * (u * u)
-            z_target = z_brow * (1.0 - t) + z_foot * t
-            ox_c = hull_outer_x(cy, min(z_target, 0.72), hull_bvh, skin_bvh) - 0.042
-            x = u * min(0.355 if t < 0.5 else 0.320, ox_c)
-            tz = hull_top_z(x, cy, hull_bvh, skin_bvh)
-            z_p = min(z_target, tz - 0.028)
-            row.append(_clamp_inside_hull(x, cy, z_p, hull_bvh, skin_bvh, margin=0.036))
+            z_target = z_brow * (1.0 - t) + z_foot * t + 0.040 * t_tip * (1.0 - 0.3 * u * u)
+            hit_x, _, _, _ = hull_bvh.ray_cast(Vector((1.20, cy, min(z_target, 0.74))), Vector((-1.0, 0.0, 0.0)), 1.18)
+            ox_raw = abs(hit_x.x) if (hit_x is not None and 0.05 < abs(hit_x.x) < 0.90) else hull_outer_x(cy, min(z_target, 0.72), hull_bvh, skin_bvh)
+            if skin_bvh is not None and z_target < 0.68:
+                hs, _, _, _ = skin_bvh.ray_cast(Vector((1.20, cy, z_target)), Vector((-1.0, 0.0, 0.0)), 1.18)
+                if hs is not None and 0.05 < abs(hs.x) < 0.90:
+                    ox_raw = min(ox_raw, abs(hs.x))
+            ox_c = max(0.14, ox_raw - (0.012 if cy > 2.905 else 0.048))
+            x = u * min(0.340 if t < 0.5 else (0.315 * (1.0 - 0.25 * t_tip)), ox_c)
+            hit_z, _, _, _ = hull_bvh.ray_cast(Vector((x, cy, 2.20)), Vector((0.0, 0.0, -1.0)), 2.50)
+            tz = float(hit_z.z) if (hit_z is not None and hit_z.z > 0.25) else hull_top_z(x, cy, hull_bvh, skin_bvh)
+            z_p = min(z_target, tz - (0.005 if cy > 2.905 else 0.028))
+            if abs(x) > ox_raw - margin:
+                x = math.copysign(max(0.0, ox_raw - margin), x)
+            row.append((x, cy, z_p))
         cowl_rings.append(row)
     c.skin("Forward anti-glare coaming", cowl_rings, "black", thickness=0.006, smooth=True)
+
+    # Closed matte-black side cheeks flush under the outboard edges of Forward anti-glare coaming (Y = 2.58..2.905)
+    # with zero lateral overhang outside the cheek (0.0/0.0 deg2 see-through) and >= 40 mm inside skin.
+    for side, sfx in ((-1, "L"), (1, "R")):
+        idx_e = 0 if side < 0 else -1
+        top_edge = [cowl_rings[k][idx_e] for k in range(5)]
+        p_rear0 = top_edge[0]
+        rear_y_top = min(p_rear0[1], panel_y_at(p_rear0[2]) - 0.006)
+        rear_y_bot = min(p_rear0[1], panel_y_at(SILL_Z - 0.020) - 0.006)
+        cheek_top = [(p_rear0[0], rear_y_top, p_rear0[2])] + top_edge
+        cheek_bot = []
+        for idx_c, (px, py, _pz) in enumerate(cheek_top):
+            by = rear_y_bot if idx_c == 0 else py
+            bz = SILL_Z - 0.022 if by < 2.66 else max(0.575, SILL_Z - 0.022 - (by - 2.66) * 0.16)
+            cheek_bot.append((px, by, bz))
+        rows_c = [cheek_top, cheek_bot] if side > 0 else [cheek_bot, cheek_top]
+        c.skin(f"Forward coaming side cheek {sfx}", rows_c, "black", thickness=0.006, smooth=False)
+    # Front drop apron from cowl_rings[-2] (Y = 2.948, safely aft of windscreen tip) down to Forward nose bulkhead
+    fwd_lip_top = [(p[0] * 0.98, p[1] - 0.004, p[2] - 0.002) for p in cowl_rings[-2]]
+    fwd_lip_bot = [(p[0] * 0.94, min(p[1], fwd_y + 0.004), min(p[2] - 0.02, z_f2 - 0.030)) for p in fwd_lip_top]
+    c.skin("Forward coaming nose apron", [fwd_lip_bot, fwd_lip_top], "black", thickness=0.006, smooth=False)
 
     # 5. Structural A-14 Sidewall Frames, Longerons & Color-Coded Hydraulic/Oxygen Conduits
     for side in (-1, 1):

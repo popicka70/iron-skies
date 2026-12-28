@@ -1406,10 +1406,10 @@ def build_cabin(c: FortressShowcaseCockpit, ext: dict) -> None:
     c.skin("Flight deck cockpit tub shell", rings, "paint", thickness=0.006, smooth=True)
 
     # 2. Forward Nose Firewall Bulkhead (Y = 2.884, cleanly BEHIND main panel backing 2.860..2.882,
-    #    spanning full hull interior width wall-to-wall so zero terrain shows beside panel ends!)
+    #    spanning full hull interior width wall-to-wall and down to the tub bottom so zero terrain shows!)
     fwd_y = 2.884
     _, fwd_sill_z = canopy_sill_at(fwd_y, deck_grid)
-    fwd_zs = (FLOOR_Z - 0.012, -0.340, -0.220, -0.100, 0.020, min(fwd_sill_z - 0.010, 0.135))
+    fwd_zs = (FLOOR_Z - 0.032, -0.340, -0.220, -0.100, 0.020, min(fwd_sill_z - 0.010, 0.135))
     fwd_sb = []
     for fz in fwd_zs:
         ox_f = min(hull_outer_x(fwd_y, fz, hull_bvh), hull_outer_x(fwd_y + 0.014, fz, hull_bvh)) - 0.032
@@ -1539,7 +1539,7 @@ def build_cabin(c: FortressShowcaseCockpit, ext: dict) -> None:
     floor_rings = []
     n_fy, n_fx = 16, 15
     for iy in range(n_fy):
-        yf = AFT_BULKHEAD_Y + 0.01 + (FWD_FIREWALL_Y - 0.02 - AFT_BULKHEAD_Y) * iy / (n_fy - 1)
+        yf = AFT_BULKHEAD_Y + 0.01 + (2.888 - AFT_BULKHEAD_Y - 0.01) * iy / (n_fy - 1)
         ox = hull_outer_x(yf, FLOOR_Z, hull_bvh)
         w = max(0.84, ox - 0.034)
         row = []
