@@ -1973,6 +1973,9 @@ def build_canopy(c: SpitfireMk14ShowcaseCockpit, ext: dict, hull: dict) -> None:
 
     # Watertight matte-black sealing apron closing the ENTIRE front windscreen & quarter-pane foot
     # from port sill -> q_fronts[-1] -> c_fl -> c_fr -> q_fronts[+1] -> starboard sill into Glare shield deck!
+    # The top row rides 5 mm aft and slightly above the front glass foot curve (still strictly inside
+    # the aft-raked Canopy & FuselageCenter skin) so grazing rays along the curved quarter corner cannot
+    # slip between Perspex quarter and the apron.
     full_front = (
         q_fronts[-1][:-1]
         + [tuple(c_fl.lerp(c_fr, k / 10.0)) for k in range(11)]
@@ -1983,12 +1986,28 @@ def build_canopy(c: SpitfireMk14ShowcaseCockpit, ext: dict, hull: dict) -> None:
     for f in (0.0, 0.45, 1.0):
         row_a = []
         for pt in full_front:
-            px, py, pz = pt[0], pt[1] - 0.004 - 0.014 * f, (pt[2] - 0.002) * (1.0 - f) + z_apron_bot * f
-            ax = max(0.0, abs(px) - 0.004)
-            if f > 0.0:
+            if f == 0.0:
+                py = pt[1] - 0.012
+                # Curved quarter pane shoulder (x in 0.145..0.215) rises convexly above the linear
+                # chord of q_fronts; lift top row by up to +18 mm along that shoulder (tucked aft
+                # of the raked glass) so grazing rays cannot slip between Perspex quarter and apron.
+                shoulder = max(0.0, min(1.0, (abs(pt[0]) - 0.140) / 0.035)) * max(0.0, min(1.0, (0.218 - abs(pt[0])) / 0.025))
+                pz = pt[2] + 0.008 + 0.014 * shoulder
+                ax = abs(pt[0])
+                # Stay strictly inside exterior Canopy/FuselageCenter at (ax, py, pz)
+                h_can, _, _, _ = ext["canopy_bvh"].ray_cast(Vector((0.0, py, pz)), Vector((1.0, 0.0, 0.0)), 0.50)
+                if h_can is not None:
+                    ax = min(ax, float(h_can.x) - 0.004)
+                ox_a = fuselage_outer_x(py, max(0.35, min(pz, 0.56)), fuse_bvh) - 0.008
+                if pz <= 0.565:
+                    ax = min(ax, ox_a)
+            else:
+                py = pt[1] - 0.010 - 0.014 * f
+                pz = (pt[2] + 0.006) * (1.0 - f) + z_apron_bot * f
+                ax = max(0.0, abs(pt[0]) - 0.003)
                 ox_a = fuselage_outer_x(py, max(0.35, min(pz, 0.56)), fuse_bvh) - 0.014
                 ax = min(ax, ox_a)
-            row_a.append((math.copysign(ax, px) if abs(px) > 1e-4 else 0.0, py, pz))
+            row_a.append((math.copysign(max(0.0, ax), pt[0]) if abs(pt[0]) > 1e-4 else 0.0, py, pz))
         apron_rows.append(row_a)
     c.skin("Windscreen base sealing apron", apron_rows, "enamel", thickness=0.005, smooth=True)
 
