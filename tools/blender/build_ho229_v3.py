@@ -1247,6 +1247,40 @@ def main() -> None:
         bpy.ops.object.modifier_apply(modifier=mod.name)
         set_smooth_shading(wf_all)
 
+    # Spec 0140 ventral belly fairing: remove the donor mesh's bloated -18 cm centerline keel
+    # aft of y = +0.50 m so the center-section underside follows the smooth continuous lower
+    # longeron of the real Ho 229 V3 (1945 USAAF photo "Horten Ho9 airfield.jpg" & PD 3-view
+    # "Horten HIX line drawing.svg"), eliminating the 17 cm vertical step behind the nose bay
+    # without disturbing any upper skin, exhaust trough, wing, canopy, or cockpit vertex.
+    belly_ys = np.array([-3.65, -3.50, -3.00, -2.50, -2.00, -1.50, -1.00, -0.50, 0.00, 0.20, 0.50, 0.95], dtype=np.float64)
+    belly_zs = np.array([-0.800, -0.785, -0.735, -0.680, -0.630, -0.575, -0.520, -0.455, -0.385, -0.355, -0.310, -0.230], dtype=np.float64)
+    bm_b = bmesh.new()
+    bm_b.from_mesh(wf_all.data)
+    bm_b.normal_update()
+    raised_n = 0
+    for v in bm_b.verts:
+        vx, vy, vz = v.co.x, v.co.y, v.co.z
+        if vy < 0.95 and abs(vx) < 1.15 and v.normal.z < 0.15:
+            zb = float(np.interp(vy, belly_ys, belly_zs))
+            # Shallow dish cross-section matching the flat Horten center-section belly
+            z_lim = zb + 0.085 * (vx / 0.85) ** 2 - 0.008
+            if vz < z_lim + 0.08:
+                # Smooth C1 fade-in across y in [0.62, 0.95] and monotonic softplus lift
+                t_y = max(0.0, min(1.0, (0.95 - vy) / (0.95 - 0.62)))
+                wy = t_y * t_y * (3.0 - 2.0 * t_y)
+                m = 0.012
+                diff = (vz - z_lim) / m
+                z_soft = z_lim + m * (diff if diff > 20.0 else math.log1p(math.exp(max(-40.0, diff))))
+                if z_soft > vz:
+                    v.co.z = vz + (z_soft - vz) * wy
+                    raised_n += 1
+    bm_b.normal_update()
+    bm_b.to_mesh(wf_all.data)
+    bm_b.free()
+    wf_all.data.update()
+    set_smooth_shading(wf_all)
+    print(f"[ho229-v3] ventral belly fairing raised {raised_n} keel vertices cleanly")
+
     # Snapshot unbroken airframe envelope BEFORE any control-surface cuts!
     env_src = duplicate_mesh(wf_all, "AirframeEnvelopeRef", col_ext)
     env_full = Envelope([env_src])
