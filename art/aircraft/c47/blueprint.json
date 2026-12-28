@@ -140,12 +140,23 @@
       },
       {
         "rect": [
-          1487,
+          1485,
           1604,
-          1548,
-          1680
+          1517,
+          1686
         ],
-        "why": "side-view propeller blade below the nacelle"
+        "why": "side-view propeller blade below the nacelle (tightened to x<=1517 so the front cowl lip at x=1520 stays intact)"
+      },
+      {
+        "line": [
+          1521,
+          1586,
+          1521,
+          1618
+        ],
+        "width": 5,
+        "value": 0,
+        "why": "seal the side-view front cowl lip right behind the erased lower propeller blade"
       },
       {
         "polygon": [
@@ -319,21 +330,70 @@
       },
       {
         "rect": [
-          1265,
-          455,
+          1020,
+          395,
           1362,
           505
         ],
-        "why": "erase the front view's port wing-tip line that crosses the plan crop's right edge (a 0.8 x 0.2 m sliver, not the plan)"
+        "why": "erase the front view's port wing tip completely where it crosses the plan crop ahead of the starboard wing"
       },
       {
         "rect": [
-          1020,
-          395,
-          1190,
-          500
+          1082,
+          670,
+          1106,
+          768
         ],
-        "why": "erase the front view's port wing tip where it crosses the plan crop ahead of the starboard wing (the 1265-1362 op missed this part)"
+        "why": "plan-view port outboard propeller blade (PropellerBlades are hidden when scoring)"
+      },
+      {
+        "rect": [
+          1082,
+          811,
+          1106,
+          895
+        ],
+        "why": "plan-view port inboard propeller blade"
+      },
+      {
+        "line": [
+          1088,
+          766,
+          1088,
+          813
+        ],
+        "width": 6,
+        "value": 0,
+        "why": "seal port Hydromatic spinner dome base behind erased plan-view blades"
+      },
+      {
+        "rect": [
+          1082,
+          1045,
+          1106,
+          1132
+        ],
+        "why": "plan-view starboard inboard propeller blade"
+      },
+      {
+        "rect": [
+          1082,
+          1175,
+          1106,
+          1275
+        ],
+        "why": "plan-view starboard outboard propeller blade"
+      },
+      {
+        "line": [
+          1088,
+          1130,
+          1088,
+          1177
+        ],
+        "width": 6,
+        "value": 0,
+        "why": "seal starboard Hydromatic spinner dome base behind erased plan-view blades"
       },
       {
         "polygon": [
@@ -377,7 +437,7 @@
       "crop": [
         60,
         60,
-        4080,
+        3870,
         5760
       ],
       "length_m": 19.43,
