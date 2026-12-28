@@ -196,3 +196,49 @@ forward `BolaFwdGun` removed from the exterior bomber *Bola* glazing.
 | `nose` (`A-Stand`) | *Beobachter* (`crew_observer`) | `1× 7.92 mm MG 81J` (`750` rds belt) | `[-35, 35]` / `[-25, 30]`, *Kreiskorn* (`WeathervaneRing`) | Starboard beetle-eye *Linsenlafette* clear of Jumo 211 props |
 | `dorsal_l` / `dorsal_r` (`B1` / `B2`) | *Bordfunker* (`crew_radio_op`, dual-role) | `1× 7.92 mm MG 81J` each (`750` rds belt each) | `[170, 260]` / `[100, 190]`, `[0, 52]`, *VE 42* (`RingAndBead`) | Independent side-by-side rear *Doppellinsendach* *Linsenlafetten*; tail-fin cutouts |
 | `ventral` (`C-Stand`) | *Bordschütze* (`crew_ventral`) | `1× twin 7.92 mm MG 81Z` (`750` rpg / `1,500` total) | `[140, 220]` / `[-40, 0]`, *VE 42* (`RingAndBead`) | Prone aft-facing armored *Bola 81Z* gondola; belly & tailwheel cutout |
+
+## Spec 0138 Exterior Shape & Steilkanzel Cockpit Refit
+
+Measured against both the public-domain 1943 U.S. Navy *Naval Aviation News* card (`blueprint.json`)
+and an independent Ju 88 A-4 3-view drawing (`Junkers_Ju_88_A-4.svg`, measure-only), resolving all
+three P0 and both P1 shape defects:
+
+- **P0 — Wavy wing edges:** Replaced the pixel-traced NAN wing outline (`LE 6.2 / TE 5.1 cm`) with
+  an analytic straight-tapered Ju 88 A-4 wing (`wing_le_te_at`, `54.4 m²`, `-0.5%` of `54.7 m²`,
+  14-station C¹ rounded wingtips, half-cosine TE control-surface spacing, wing-root fillets tucked
+  flush inside `s_te_r = 6.27` with wing-camo `tag = 1`), cutting planform ripple to
+  **`LE 2.9 / TE 2.4 / L/R 0.0 cm`** (`<= 3.0 cm`).
+- **P0 — Ragged tailplane tips:** Replaced the noisy pixel-traced stabilizer with an analytic
+  straight-tapered tailplane (`7.42 m` span) and 12-station full-chord C¹ rounded `TailplaneTipL/R`
+  closing the outer elevator step cleanly.
+- **P0 — Flat-cut fin tip:** Replaced the flat-chopped fin with a C¹-continuous rounded arch
+  (`top_z = 3.220 m`, centered at `s_c = 13.450 m`, meeting the full-height `Rudder` across a 6 mm
+  hinge seam at `RUDDER_HINGE_S = 13.640 m`), reducing `check_fin_tip.py` from
+  **`150.5 / 151.2 / 150.5 mm`** to **`1.4 / 1.5 / 1.4 mm`** across LOD0 / LOD1 / LOD2.
+- **P1 — High canopy & hero cockpit refit:** Lowered the *Steilkanzel* roof `-125 mm`
+  (`2.115 -> 1.990 m`, matching the independent Ju 88 A-4 side profile rather than the NAN card's
+  inflated greenhouse; smoothed the dorsal spine over `s = 4.3..6.5`), shifted `PILOT_EYE.z`
+  `1.955 -> 1.815 m` in lockstep across `ju88-a4_cockpit.glb`, `cockpit_geometry.toml`,
+  `SpitfireCockpitMotionModel.cs`, `cockpit_card_audit.py`, and `measure_windscreen_geometry.py`,
+  and aligned `dorsal_l` / `dorsal_r` (`[0.51, ±0.24, -1.64]`) in `gunners.json` and
+  `ju88-a4_stations.glb`. Because the 1943 NAN side card drew an oversized canopy and taller mast,
+  `blueprint_score.py` side IoU shifts `0.932 -> 0.916` (while `front` rises `0.929 -> 0.930`,
+  `top` stays `0.928` with `p95 198 -> 154.6 cm`, and independent SVG `top` overlap improves
+  `0.919 -> 0.937`).
+- **P1 — Spiked nacelle tails:** Replaced the pointed `s = 6.60` Jumo 211J aft cones with blunt
+  cosine-clustered teardrop domes ending flush at the wing TE (`s = 6.14`), preserving the exact
+  baseline nacelle centerline for `s <= 4.95` so `gear.toml` wheel wells and curved rear doors pass
+  with zero clashes (`audit_gear.py`: `PASS`, `poke=0`, `clash_*=0`, `bay_out=0`, `hollow_cm2=37`,
+  `contact_mm=0.6`).
+
+| Verification Check | Result |
+| --- | --- |
+| `validate_aircraft.py` (`ju88-a4_lod0.glb`) | `58,046` tris (`<= 66,000`), `20.10 × 14.386 × 4.74 m`, `0` missing nodes / warnings / failures |
+| `measure_planform.py` | `span 20.10`, `length 14.39`, `area 54.4 (-0.5%)`, `sweep 5.6`, `tail 7.42`, `ripple LE 2.9 / TE 2.4 / L/R 0.0 cm` |
+| `check_fin_tip.py --aircraft ju88-a4` | `ok 1.4 / 1.5 / 1.4 mm` across LOD0 / LOD1 / LOD2 (was `150.5 / 151.2 / 150.5 mm`) |
+| `audit_gear.py -- ju88-a4` | `PASS` (`poke=0`, `clash_*=0`, `bay_out=0`, `bay_top_cm2=0`, `hollow_cm2=37`, `contact_mm=0.6`) |
+| `check_cockpit_geometry.py --strict-controls` | `8/8 PASS`, `0` authored-part defects (`glazing_fit 4.50 mm`, `frames_hug_glass 27.99 mm`, `skin_penetration 0`, `pilot_clearance_view 120.22`) |
+| `measure_windscreen_geometry.py --check ju88-a4` | `ok` (`eye -0.22,1.815,-2.08`, `roof 122.4 mm`, `reticle on glass`, `margin 202.2 mm`, `W 1.000`) |
+| `check_normal_maps.py` / `check_airframe_skin.py` | `ok` (airframe `+1.00 u +0.66 v +0.77` + all 5 cockpit maps `+0.99/+1.00`) / `0` patches `> 80 cm²` |
+| `check_gun_arcs` / `check_station_arcs` / `crew-station-test` | `0` airframe hits / `nose 30%`, `dorsal_l/r 8%`, `ventral 2%` (`ok`) / `PASS 18/18` (`ju88-a4 stations=6`) |
+| `build_hit_volumes.py` / `check_takeoffs.py --only ju88-a4` | `worst 99%` (`Fin=100%`, `TailplaneR=100%`, `WingOuterR=100%`) / `931 m`, tick `6855`, hash `B8F072BDB4C542DD` (bit-identical) |

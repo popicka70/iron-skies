@@ -73,26 +73,32 @@ MAC_LE_S = 5.07
 MAC_M = 177.5 * 0.0254
 COG_S = MAC_LE_S + 0.25 * MAC_M  # 6.197125 m
 NACELLE_X = (3.22, 6.72)
-NACELLE_FRONT_S = (3.12, 3.62)
+NACELLE_FRONT_S = (3.18, 3.75)
 NACELLE_FRONT_Y = (COG_S - NACELLE_FRONT_S[0], COG_S - NACELLE_FRONT_S[1])
-NACELLE_Z = (-0.52, -0.44)
+NACELLE_Z = (-1.16, -0.89)
 
 _WING_X = np.array(
-    [0.00, 1.50, 2.00, 4.00, 5.00, 8.00, 9.00, 10.00, 11.00, 12.00, 13.00, 14.00, 14.50, 15.00, 15.50, 15.81],
+    [0.00, 1.50, 3.22, 6.72, 10.00, 12.50, 14.60, 14.84, 15.06, 15.27, 15.46, 15.61, 15.72, 15.79, 15.81],
     dtype=np.float32,
 )
 _WING_LE_Y = (COG_S - np.array(
-    [4.55, 4.55, 4.62, 4.88, 5.01, 5.40, 5.54, 5.67, 5.80, 5.94, 6.06, 6.20, 6.26, 6.64, 6.96, 7.46],
+    [4.710, 4.925, 5.171, 5.672, 6.142, 6.500, 6.801, 6.842, 6.912, 7.018, 7.163, 7.350, 7.568, 7.805, 8.016],
     dtype=np.float32,
 )).astype(np.float32)
 _WING_TE_Y = (COG_S - np.array(
-    [10.62, 10.58, 10.56, 10.36, 10.26, 9.97, 9.87, 9.77, 9.68, 9.58, 9.49, 9.40, 9.34, 9.06, 8.61, 8.05],
+    [10.890, 10.748, 10.584, 10.252, 9.941, 9.704, 9.504, 9.454, 9.358, 9.216, 9.026, 8.786, 8.516, 8.245, 8.024],
     dtype=np.float32,
 )).astype(np.float32)
 
-_TAIL_X = np.array([0.35, 1.00, 2.00, 3.00, 4.00, 5.00, 6.00, 6.55], dtype=np.float32)
-_TAIL_LE_Y = (COG_S - np.array([17.40, 17.40, 17.65, 17.90, 18.15, 18.39, 18.65, 18.88], dtype=np.float32)).astype(np.float32)
-_TAIL_TE_Y = (COG_S - np.array([20.70, 20.69, 20.62, 20.54, 20.46, 20.39, 20.29, 19.98], dtype=np.float32)).astype(np.float32)
+_TAIL_X = np.array([0.25, 1.00, 2.50, 4.00, 5.20, 6.05, 6.20, 6.35, 6.46, 6.53, 6.55], dtype=np.float32)
+_TAIL_LE_Y = (COG_S - np.array(
+    [17.199, 17.381, 17.745, 18.109, 18.400, 18.606, 18.655, 18.765, 18.928, 19.152, 19.442],
+    dtype=np.float32,
+)).astype(np.float32)
+_TAIL_TE_Y = (COG_S - np.array(
+    [20.632, 20.577, 20.466, 20.355, 20.266, 20.203, 20.165, 20.068, 19.918, 19.710, 19.450],
+    dtype=np.float32,
+)).astype(np.float32)
 
 def _load_fin_skin_curves():
     """Fin/rudder outline from the committed T.O. 01-20EF-2 digitisation."""
@@ -100,14 +106,14 @@ def _load_fin_skin_curves():
     data = json.loads(path.read_text(encoding="utf-8"))
     rows = []
     for row in data["side"]["rows"]:
-        z = float(row["z"]) + 0.72
-        if z < 0.05 or z > 3.80:
+        z = float(row["z"]) + 0.675
+        if z < 0.05 or z > 4.20:
             continue
         runs = [run for run in row["runs"] if run[0] > 10.0 and run[1] >= 15.0]
         if not runs:
             continue
         le_s, te_s = max(runs, key=lambda run: run[1] - run[0])
-        if te_s > 22.2 or le_s >= te_s:
+        if te_s > 22.3 or le_s >= te_s:
             continue
         rows.append((z, float(le_s), float(te_s)))
     rows.sort()
@@ -441,7 +447,7 @@ def rasterize_bomb_tally(
     def to_px(u: float, v: float) -> tuple[float, float]:
         return (u - u0) * ppm, (v1 - v) * ppm
 
-    row_zs = (-0.70, -0.84, -0.98)
+    row_zs = (-0.52, -0.66, -0.80)
     y_start = 3.96
     y_step = -0.102  # moving aft along port nose (well clear of cheek window!)
     for r_idx, rz in enumerate(row_zs):
@@ -641,15 +647,15 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
     # =========================================================================
     print("[b17g-skin] Synthesizing weathered USAAF Olive Drab 41, Medium Green 42 & Neutral Gray 43...")
 
-    # Undulating lower-fuselage Olive Drab 41 -> Neutral Gray 43 demarcation (~Z = -1.25 m)
+    # Undulating lower-fuselage Olive Drab 41 -> Neutral Gray 43 demarcation (~Z = -1.04 m)
     demarc_wave = (
-        -1.24
-        + 0.095 * np.sin(Y * 0.58 + 0.6 * np.sign(X))
-        + 0.055 * (n_broad - 0.5) * 2.0
+        -1.04
+        + 0.090 * np.sin(Y * 0.58 + 0.6 * np.sign(X))
+        + 0.050 * (n_broad - 0.5) * 2.0
     )
-    # Slightly higher NG sweep under nose chin turret & tail cone
+    # Slightly higher NG sweep under nose chin turret & rising cleanly along straight rear keel
     demarc_wave = np.where(Y > 3.5, demarc_wave + 0.08 * smoothstep(3.5, 5.2, Y), demarc_wave)
-    demarc_wave = np.where(Y < -11.0, demarc_wave + 0.14 * smoothstep(-11.0, -15.5, Y), demarc_wave)
+    demarc_wave = np.where(Y < -4.5, demarc_wave + 0.34 * smoothstep(-4.5, -15.5, Y), demarc_wave)
 
     fuse_od_w = smoothstep(-0.075, 0.075, Z - demarc_wave) * smoothstep(-0.42, -0.05, Nz)
     wing_od_w = smoothstep(-0.08, 0.18, Nz)
@@ -705,7 +711,7 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
         [-15.2, -14.1, -13.0, -11.9, -10.8, -9.7, -8.6, -7.5, -6.4, -5.3, -4.1, -2.9, -1.7, -0.5, 0.7, 1.9, 3.1, 4.2],
         dtype=np.float32,
     )
-    fuse_z_stops = np.array([-1.95, -1.40, -0.85, -0.32, 0.22], dtype=np.float32)
+    fuse_z_stops = np.array([-1.80, -1.30, -0.78, -0.26, 0.26], dtype=np.float32)
     fuse_y_bins = np.searchsorted(fuse_y_stops, Y).astype(np.int32)
     fuse_z_bins = np.searchsorted(fuse_z_stops, Z).astype(np.int32)
 
@@ -720,7 +726,7 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
     nac_y_bins = np.searchsorted(nac_y_stops, nac_dy).astype(np.int32)
     nac_ang_bins = np.floor(((nac_ang + math.pi) / math.tau) * 6.0).astype(np.int32)
 
-    fin_z_stops = np.array([0.55, 1.25, 1.95, 2.65, 3.25], dtype=np.float32)
+    fin_z_stops = np.array([0.55, 1.30, 2.05, 2.80, 3.50], dtype=np.float32)
     fin_z_bins = np.searchsorted(fin_z_stops, Z).astype(np.int32)
 
     side_sign = np.where(X >= 0.0, 1, 2)
@@ -790,7 +796,7 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
     not_nac_le = (np.abs(absX - NACELLE_X[0]) > 0.82) & (np.abs(absX - NACELLE_X[1]) > 0.78)
     boot_wing = is_wing & (absX > 1.25) & (absX < 14.85) & not_nac_le & (c_frac < 0.072)
     boot_tail = is_tailplane & (absX > 0.45) & (absX < 6.20) & (tc_frac < 0.095)
-    boot_fin = is_fin & (Z > 1.05) & (Z < 3.45) & (fc_frac < 0.085)
+    boot_fin = is_fin & (Z > 1.05) & (Z < 3.72) & (fc_frac < 0.085)
     deicer_m = np.where(
         boot_wing,
         smoothstep(0.072, 0.058, c_frac),
@@ -815,7 +821,7 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
     fuse_port = is_fuse & (X < -0.38) & (Nx < -0.42) & (Y > -13.2) & (Y < -5.2)
     fuse_flank = fuse_stbd | fuse_port
 
-    sb_blue_f, sb_white_f = star_and_bar_masks(Y, Z, -9.95, -0.82, 0.52, star_up_sign=1.0)
+    sb_blue_f, sb_white_f = star_and_bar_masks(Y, Z, -9.95, -0.66, 0.52, star_up_sign=1.0)
     sb_blue_f = np.where(fuse_flank, sb_blue_f, 0.0)
     sb_white_f = np.where(fuse_flank, sb_white_f, 0.0)
 
@@ -825,21 +831,21 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
     # Port (-X, Nx < 0): left is +Y (nose), right is -Y (tail) -> mirror_u=True
     #   'OR' forward with 'O' left (-6.06) and 'R' right (-6.60); 'R' aft at -11.95 -> reads "OR [star] R"
     code_u_range = (-12.8, -5.4)
-    code_v_range = (-1.45, -0.15)
+    code_v_range = (-1.30, 0.00)
     or_stbd = rasterize_usaaf_string(
-        "OR", [-6.60, -6.06], -0.80, 0.56, 0.37, 0.095,
+        "OR", [-6.60, -6.06], -0.66, 0.56, 0.37, 0.095,
         code_u_range, code_v_range, ppm=240, mirror_u=False,
     )
     or_port = rasterize_usaaf_string(
-        "OR", [-6.06, -6.60], -0.80, 0.56, 0.37, 0.095,
+        "OR", [-6.06, -6.60], -0.66, 0.56, 0.37, 0.095,
         code_u_range, code_v_range, ppm=240, mirror_u=True,
     )
     r_stbd = rasterize_usaaf_string(
-        "R", [-11.95], -0.80, 0.56, 0.37, 0.095,
+        "R", [-11.95], -0.66, 0.56, 0.37, 0.095,
         code_u_range, code_v_range, ppm=240, mirror_u=False,
     )
     r_port = rasterize_usaaf_string(
-        "R", [-11.95], -0.80, 0.56, 0.37, 0.095,
+        "R", [-11.95], -0.66, 0.56, 0.37, 0.095,
         code_u_range, code_v_range, ppm=240, mirror_u=True,
     )
     m_code_stbd = np.where(
@@ -859,48 +865,46 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
 
     # --- B. Wing USAAF Star-and-Bar (Port Upper & Starboard Lower) ---
     in_wing_up_l = is_wing_all & (Nz > 0.35) & (X < -7.2) & (X > -13.0)
-    sb_blue_wu, sb_white_wu = star_and_bar_masks(X, Y, -9.55, -1.78, 0.72, star_up_sign=1.0)
+    sb_blue_wu, sb_white_wu = star_and_bar_masks(X, Y, -9.55, -1.83, 0.72, star_up_sign=1.0)
     sb_blue_wu = np.where(in_wing_up_l, sb_blue_wu, 0.0)
     sb_white_wu = np.where(in_wing_up_l, sb_white_wu, 0.0)
 
     in_wing_lo_r = is_wing_all & (Nz < -0.35) & (X > 7.2) & (X < 13.0)
-    sb_blue_wl, sb_white_wl = star_and_bar_masks(X, Y, 9.55, -1.78, 0.72, star_up_sign=1.0)
+    sb_blue_wl, sb_white_wl = star_and_bar_masks(X, Y, 9.55, -1.83, 0.72, star_up_sign=1.0)
     sb_blue_wl = np.where(in_wing_lo_r, sb_blue_wl, 0.0)
     sb_white_wl = np.where(in_wing_lo_r, sb_white_wl, 0.0)
 
     # --- C. 91st BG Triangle-A on Vertical Fin (Both Sides) & Starboard Upper Wing ---
-    # Vertical fin fixed region at Z=2.0..3.1 spans Y ~ -14.70..-12.60 -> centered cleanly at Y=-13.85!
-    # Markings sit entirely on the fixed fin forward of the slanted rudder hinge
-    # (the hinge at z 3.12 is Y = -14.25, at z 2.02 Y = -14.18).
-    fin_stbd = is_fin & (Nx > 0.35) & (Z > 1.10) & (Z < 3.60)
-    fin_port = is_fin & (Nx < -0.35) & (Z > 1.10) & (Z < 3.60)
+    # Vertical fin fixed region at Z=2.2..3.4 spans Y ~ -14.26..-12.60 -> centered cleanly at Y=-13.42!
+    fin_stbd = is_fin & (Nx > 0.35) & (Z > 1.20) & (Z < 3.88)
+    fin_port = is_fin & (Nx < -0.35) & (Z > 1.20) & (Z < 3.88)
     fin_u_range = (-15.3, -12.0)
-    fin_v_range = (1.15, 3.55)
+    fin_v_range = (1.25, 3.85)
 
-    fin_tri_outer = [(-14.10, 2.02), (-13.43, 3.12), (-12.76, 2.02)]
-    fin_tri_inner = [(-13.86, 2.15), (-13.43, 2.86), (-13.00, 2.15)]
+    fin_tri_outer = [(-14.08, 2.24), (-13.42, 3.38), (-12.76, 2.24)]
+    fin_tri_inner = [(-13.84, 2.38), (-13.42, 3.12), (-13.00, 2.38)]
     ft_w_stbd, _ = rasterize_triangle_a(
         fin_u_range, fin_v_range, fin_tri_outer, fin_tri_inner,
-        (-13.43, 2.40), 0.36, 0.28, 0.068, ppm=260, mirror_u=False,
+        (-13.42, 2.63), 0.36, 0.28, 0.068, ppm=260, mirror_u=False,
     )
     ft_w_port, _ = rasterize_triangle_a(
         fin_u_range, fin_v_range, fin_tri_outer, fin_tri_inner,
-        (-13.43, 2.40), 0.36, 0.28, 0.068, ppm=260, mirror_u=True,
+        (-13.42, 2.63), 0.36, 0.28, 0.068, ppm=260, mirror_u=True,
     )
     fin_tri_white = np.maximum(
         np.where(fin_stbd, sample_2d(ft_w_stbd, Y, Z, fin_u_range, fin_v_range), 0.0),
         np.where(fin_port, sample_2d(ft_w_port, Y, Z, fin_u_range, fin_v_range), 0.0),
     )
 
-    # Yellow fin serial '231909' directly below Triangle-A (Z = 1.68, completely inside fin!)
-    ser_ys_stbd = [-14.00, -13.78, -13.56, -13.34, -13.12, -12.90]
+    # Yellow fin serial '231909' directly below Triangle-A (Z = 1.90, completely inside fin!)
+    ser_ys_stbd = [-13.98, -13.76, -13.54, -13.32, -13.10, -12.88]
     ser_ys_port = list(reversed(ser_ys_stbd))
     ser_stbd_img = rasterize_usaaf_string(
-        "231909", ser_ys_stbd, 1.68, 0.24, 0.145, 0.036,
+        "231909", ser_ys_stbd, 1.90, 0.24, 0.145, 0.036,
         fin_u_range, fin_v_range, ppm=260, mirror_u=False,
     )
     ser_port_img = rasterize_usaaf_string(
-        "231909", ser_ys_port, 1.68, 0.24, 0.145, 0.036,
+        "231909", ser_ys_port, 1.90, 0.24, 0.145, 0.036,
         fin_u_range, fin_v_range, ppm=260, mirror_u=True,
     )
     fin_serial_y = np.maximum(
@@ -909,28 +913,28 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
     )
     del ft_w_stbd, ft_w_port, ser_stbd_img, ser_port_img
 
-    # Starboard upper wing 91st BG Triangle-A (X = +9.50, Y = -0.35, crisp upright white triangle + A)
+    # Starboard upper wing 91st BG Triangle-A (X = +9.50, centered cleanly within chord Y in [+0.12..-3.79])
     in_wing_up_r = is_wing_all & (Nz > 0.35) & (X > 7.8) & (X < 11.4)
     w_tri_u = (8.0, 11.1)
-    w_tri_v = (-1.6, 1.1)
+    w_tri_v = (-3.1, -0.5)
     wt_w, _ = rasterize_triangle_a(
         w_tri_u, w_tri_v,
-        [(8.66, -1.00), (9.50, 0.42), (10.34, -1.00)],
-        [(8.92, -0.84), (9.50, 0.16), (10.08, -0.84)],
-        (9.50, -0.50), 0.50, 0.38, 0.095, ppm=240, mirror_u=False,
+        [(8.66, -2.55), (9.50, -1.13), (10.34, -2.55)],
+        [(8.92, -2.39), (9.50, -1.39), (10.08, -2.39)],
+        (9.50, -2.05), 0.50, 0.38, 0.095, ppm=240, mirror_u=False,
     )
     wing_tri_white = np.where(in_wing_up_r, sample_2d(wt_w, X, Y, w_tri_u, w_tri_v), 0.0)
     del wt_w
 
     # --- D. Port Forward Nose "NINE-O-NINE" & Yellow 36-Mission Bomb Tally ---
-    nose_port = is_fuse & (X < -0.45) & (Nx < -0.42) & (Y > 2.35) & (Y < 4.25) & (Z > -1.25) & (Z < -0.22)
+    nose_port = is_fuse & (X < -0.45) & (Nx < -0.42) & (Y > 2.35) & (Y < 4.25) & (Z > -1.10) & (Z < -0.02)
     nose_u_range = (2.45, 4.20)
-    nose_v_range = (-1.22, -0.24)
+    nose_v_range = (-1.05, -0.05)
     name_str = "NINE-O-NINE"
     # Descending Y on port side so nose (+Y, left) reads 'N' -> tail (-Y, right) reads 'E'!
     name_ys = [3.98 - i * 0.120 for i in range(len(name_str))]
     nose_name_img = rasterize_usaaf_string(
-        name_str, name_ys, -0.48, 0.155, 0.095, 0.025,
+        name_str, name_ys, -0.30, 0.155, 0.095, 0.025,
         nose_u_range, nose_v_range, ppm=300, mirror_u=True,
     )
     tally_img = rasterize_bomb_tally(nose_u_range, nose_v_range, ppm=300)
@@ -1038,9 +1042,9 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
 
     # Starboard aft main crew entry door & forward/nose access hatches
     for hy0, hy1, hz0, hz1, side_cond in (
-        (-12.85, -12.05, -1.62, -0.42, (X > 0.40) & (Nx > 0.48)),   # Starboard aft crew entry door
-        (2.40, 3.15, -1.78, -1.12, np.abs(Nx) > 0.50),              # Forward nose equipment hatch
-        (-6.20, -5.45, -1.65, -0.95, np.abs(Nx) > 0.50),            # Radio/ammo service hatch
+        (-12.85, -12.05, -1.38, -0.18, (X > 0.40) & (Nx > 0.48)),   # Starboard aft crew entry door
+        (2.40, 3.15, -1.62, -0.96, np.abs(Nx) > 0.50),              # Forward nose equipment hatch
+        (-6.20, -5.45, -1.48, -0.78, np.abs(Nx) > 0.50),            # Radio/ammo service hatch
     ):
         hd = np.minimum(
             np.minimum(np.abs(Y - hy0), np.abs(Y - hy1)) + np.where((Z >= hz0) & (Z <= hz1), 0.0, 1.0),
@@ -1093,8 +1097,8 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
     # Rudder trim tab outline measured from the T.O. side view: top edge at
     # z = 1.23, slanted inboard edge from (Y -15.06, z 1.23) to (Y -15.24, z 0.13)
     # and the bottom seam at z = 0.13 on the outer trailing edge.
-    tab_top = 1.23
-    tab_btm = 0.13
+    tab_top = 1.48
+    tab_btm = 0.22
     tab_frac = np.clip((Z - tab_btm) / (tab_top - tab_btm), 0.0, 1.0)
     tab_inboard_y = -15.24 + 0.18 * tab_frac
     rt_d = np.minimum(np.abs(Y - tab_inboard_y), np.minimum(np.abs(Z - tab_top), np.abs(Z - tab_btm)))

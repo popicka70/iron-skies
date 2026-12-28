@@ -139,30 +139,18 @@ lofted from it. No typed `silhouette_polygon` is used. The A-20G-20 deltas
 from the published arrangement; the longer nose is the documented horizontal
 stretch.
 
-**Side IoU 0.934** (outline mean 7.1 cm, p95 29 cm) and **top IoU 0.936**
-(0.924 raw, outline mean 24.0 cm, p95 110 cm) after the propeller-disc
-exclusion bands. The side passes 0.93 directly. The top's two
-`exclude_regions_m` bands cover only the 1.0 x 3.65 m propeller/spinner disc in
-front of each nacelle (s 3.13-4.13 m) and are applied to both the drawing mask
-and the model render, so the nacelle and cowl outlines stay in the comparison.
-The Martin turret is counted (the raw and turret-banded side scores are the same
-to 0.001). Remaining: the plan's port tailplane carries a sealed elevator pocket
-(the visible-line plan's hinge/tab lines) that the flood fill could not enter;
-the model correctly fills it, so the mask understates the top score.
+**Side IoU 0.936** (outline mean 21.2 cm, p95 151.7 cm; model `14.64 × 4.66 m` vs drawing `14.63 × 4.65 m`) and **top IoU 0.936** (outline mean 22.9 cm, p95 107.1 cm; model `14.64 × 18.69 m` vs drawing `14.63 × 18.69 m`) after the propeller-disc exclusion bands. The side passes 0.93 directly after cleaning the `55.70` horizontal fin-top tangent line, its two slanted tangent drop lines, and the `111.40` rudder-TE drop line in `art/aircraft/a20g/blueprint.json` (previously these dimension lines sealed a flat trapezoid over the rounded factory fin dome). The top's two `exclude_regions_m` bands cover only the 1.0 × 3.65 m propeller/spinner disc in front of each nacelle (`s = 3.13–4.13 m`) and are applied to both the drawing mask and the model render, so the nacelle and cowl outlines stay in the comparison. The Martin 250CE-10 dorsal turret is counted (absent from the A-20G-1 sheet). Remaining mask note: the plan's port tailplane carries a sealed elevator pocket that the flood fill could not enter; the model correctly fills it, so the mask understates the top score.
 
-LOD0 **17,448 tris**, GLB 7.14 MB (LOD1 0.32 MB / 7,838 tris, LOD2 0.16 MB /
-2,776 tris), packed textures 6.3 MB (4K normal 3.6 MB, 4K albedo 1.8 MB, 2K AO
-1.2 MB), model directory
-20 MB including the Godot-extracted copies, 951 px side impostor.
+### Spec 0138 exterior shape & nacelle provenance
 
-Part bounds (model metres, final CoG frame): `ExteriorStatic` 18.69 x 14.65 x
-4.50 (span x length x airframe height, gear up); fuselage 1.40 m wide (published
-G-20 55 in), 1.99 m deep (roof +1.21 to belly -0.78); fin 0.28 m x 3.55 m x
-2.60 m (x, y, z bounds, z 1.11-3.71; 0.08-0.11 m airfoil thickness); rudder
-0.17 m wide; nacelles 1.44 m wide x 5.10 m long including the spinner (z
-0.16-1.51, hub at +0.835); turret 1.16 m x 0.58 m x 0.34 m; tailplane 6.452 m
-span, 2.00 m chord; main wheels 1.12 m, nose wheel 0.66 m diameter. Overall
-height (fin top 3.71 to wheel bottom -2.03) is 5.74 m.
+- **Vertical fin & rudder (`P0` flat/broad fin + `P1` rudder step):** Rebuilt `build_fin()` in `tools/blender/build_a20g.py` as one continuous swept-leading-edge, full-rounded semi-elliptical dome peaking at `z = 3.590 m` pre-shift (`3.800 m` post-shift; airframe height `4.66 m` vs `AN 01-40AL-2` `4.65 m`), with the vertical rudder hinge moved to factory `s = 13.12 m` (`AN 01-40AL-2` Fig. 9 `13.14 m`, Wikimedia `Douglas_A-20_Havoc.svg` `13.11 m`) running all the way up into the dome with zero `FinCap` overhang or horizontal step (`check_fin_tip.py`: `1.2 / 1.2 / 1.9 mm` across LOD0/1/2). Updated `build_a20g_skin.py` fin sweep/stripe/trim-tab alignment and HF aerial wire anchor.
+- **Dorsal turret & aft spine (`P1` flush turret):** Raised the Martin 250CE-10 dorsal turret dome (`r = 0.48 m`, rotating aluminum skirt `z_pre = 0.89–0.96 m` + hemispherical Perspex dome `z_pre = 0.955–1.355 m`, `z_post = 1.565 m`, rising `0.455 m` above the turret deck and `0.565 m` above the stepped-down aft spine) while keeping static `DorsalTurretCollar` inside `exterior_hide_cap.py` `DorsalCollarLids` (`z_post = 1.059–1.131 m`) and `dorsal.pivot = [-2.29, 0.0, -1.25]` aligned with `a20g_stations.glb`. Removed the artificial `s = 9.0–10.5 m` rear-spine hump/dip while preserving `0.000 mm` pilot-cockpit vertex parity (`s <= 5.5 m`) with `a20g_cockpit.glb`.
+- **Engine nacelles (6-source length verification + aft width/tip slimming):** Spec 0138 noted `"nacelle tails about 1 m too long (O)"`, but six independent A-20G sources unanimously confirm the true R-2600 A-20G nacelle tail ends at `s ≈ 9.14–9.20 m` (~1.5 m aft of wing TE, unlike early short-nacelle Twin Wasp DB-7s): (1) factory `AN 01-40AL-2` Fig. 10 plan (`9.20 m`), (2) `AN 01-40AL-2` Fig. 9 side (`~9.17 m`), (3) `T.O. 01-40-1` Fig. 7 + Fig. 4/6 photos (`~9.15 m`), (4) independent Wikimedia `Douglas_A-20_Havoc.svg` plan (`9.18 m` vs model `9.14 m`), (5) US War Dept `FM 30-30` (1943, explicit callout `"PROJECTING NACELLES"`, `~9.18 m`), and (6) USAF A-20G-35-DO photos (`43-9701` `5H-H` and `43-21475` `"Little Joe"`), plus the retracted 44 in main tyre well ending at `s = 7.81 m` (stowed tyre aft edge `7.78 m`). Kept the verified `s = 9.14 m` length, slimmed the bloated aft nacelle width `-14..20 cm` over `s = 7.6–8.9 m` in `build_a20g.py` and `art/aircraft/a20g/gear.toml`, and softened the sharp rear dart cone into a rounded teardrop cap (`audit_gear.py`: `PASS`, `poke=0, clash=0, bay_out=0, contact_mm=0.4`).
+- **Independent-drawing overlays (`overlay_drawing.py`, measure-only):** Wikimedia `Douglas_A-20_Havoc.svg` top `0.916 -> 0.918` (`red 2.72 -> 2.23 m²`), side `0.923 -> 0.931` (`blue 0.85 -> 0.64 m²`); War Dept `FM 30-30` orthographic side `0.922 -> 0.931` (`blue 0.81 -> 0.49 m²`). `measure_planform.py`: `span 18.69 m, length 14.64 m, area 44.3 m² (+2.6%), ripple LE 1.2 / TE 3.0 / L-R 2.5 cm`.
+
+LOD0 **55,219 tris** (`10,653` in gear/wells), GLB 14.02 MB (LOD1 1.20 MB / 24,816 tris, LOD2 0.57 MB / 8,817 tris), 4K PBR textures (`a20g_paint_albedo.png` 4.60 MB, `a20g_camo_normal.png` 4.03 MB, `a20g_camo_orm.png` 2.27 MB, `a20g_camo_ao.png` 1.12 MB), 951 px side impostor (`10.6 KB`). `build_hit_volumes.py` (`damage.json`): `worst 100%` across all zones.
+
+Part bounds (model metres, final CoG frame): `ExteriorStatic` 18.69 × 14.64 × 4.66 (span × length × airframe height, gear up); fuselage 1.40 m wide (published G-20 55 in), 1.99 m deep (roof +1.21 to belly -0.78); fin + full-height rudder `z = 1.05–3.80` (rounded dome, `check_fin_tip <= 1.9 mm` across LOD0–2); nacelles 1.40 m wide × 5.14 m long (`s = 4.00–9.14 m`, slimmed teardrop tail); Martin 250CE-10 dorsal turret dome `z_post = 1.16–1.565 m`; tailplane 6.452 m span, 2.00 m chord; main wheels 1.12 m, nose wheel 0.66 m diameter. Overall height (fin top 3.80 to wheel bottom -2.03) is 5.83 m.
 
 ## Sources
 

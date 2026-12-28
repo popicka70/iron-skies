@@ -1,58 +1,58 @@
-base = "e99112495e06424940a30ad6f42dab61028117aa543a37b7a6f49ed9c493f37d"
-base_size = 40041429
+base = "3d028dce3d944966c2fcc3adc8ba2b20ca3a80352a9c32c4a0e63b42d4fc78d6"
+base_size = 15947834
 remove = ["ExteriorWheelWell"]
 # The turbocharger and its pipe hung where the wheel well is: the disc is set again behind the well.
 clean = [
-  { object = "ExteriorExhaust", box = [2.7, 3.7, -0.90, 0.60, -1.10, -0.80] },
-  { object = "ExteriorExhaustBore", box = [2.7, 3.7, -0.90, 0.60, -1.10, -0.80] },
-  { object = "ExteriorHotSteel", box = [2.7, 3.7, -0.90, 1.74, -1.10, -0.75] },
+  { object = "ExteriorExhaust", box = [2.7, 3.7, -0.90, 0.60, -1.85, -1.30] },
+  { object = "ExteriorExhaustBore", box = [2.7, 3.7, -0.90, 0.60, -1.85, -1.30] },
+  { object = "ExteriorHotSteel", box = [2.7, 3.7, -0.90, 1.74, -1.85, -1.25] },
+  { object = "ExteriorSkin", box = [2.78, 3.53, -0.60, 1.08, -1.05, -0.58] },
 ]
 
-# One leg on the inboard side of the wheel, its top aft of the axle; the wheel swings forward into the nacelle behind the
-# engine and the lower third of the tyre stays outside. No doors. Drag strut and retracting screw go forward and up.
-# Positions: T.O. 01-20EF-2 three-view, wheel down 3.0 m behind the inner propeller, stowed 0.9 m further forward.
-# The fuselage of the model hangs 0.9 m lower under the wing than in the drawing: the leg is 0.2 m longer to keep the
-# ball turret off the ground.
+# One leg on the inboard side of the wheel, its top aft of the axle; the wheel swings forward into the low-wing
+# inner nacelle behind the engine and the lower portion of the tyre stays outside. No doors. Drag strut and
+# retracting screw go forward and up. Wing and nacelles were lowered to true T.O. 01-20EF-2 height (Spec 0138),
+# removing the previous 0.9 m fuselage drop while preserving exact aircraft.json ground contacts (3.4 deg pinned stance).
 [main]
-pivot = [3.22, -0.73, -0.87]
+pivot = [3.22, -0.24, -1.183]
 wheel = [3.22, 0.12, -2.42]
-stowed = [3.22, 1.02, -0.865]
+stowed = [3.22, 1.00, -1.53]
 window = [0.0, 1.0]
-node = [{ name = "GearOleo", pivot = [2.93, -0.10, -2.00], dir = [0, -0.468, 0.884], oleo = 0.25 }]
+node = [{ name = "GearOleo", pivot = [2.93, 0.00, -2.02], dir = [0, -0.280, 0.960], oleo = 0.22 }]
 tyre = { dia = 1.42, width = 0.43, rim = 0.66, style = "holes:14", tread = "ribs", out = 1 }
 part = [
   { kind = "tube", on = "GearWheel", mat = "metal_hub", a = [3.095, 0.12, -2.42], b = [3.125, 0.12, -2.42], r = 0.342, seg = 20 },  # closes the back of the wheel
-  { kind = "oleo", low_on = "GearOleo", a = [2.93, -0.73, -0.87], b = [2.93, 0.10, -2.38], r = 0.072, stroke = 0.16, split = 0.70 },
+  { kind = "oleo", low_on = "GearOleo", a = [2.93, -0.24, -1.183], b = [2.93, 0.10, -2.38], r = 0.072, stroke = 0.16, split = 0.65 },
   { kind = "tube", on = "GearOleo", a = [2.93, 0.085, -2.35], b = [2.93, 0.13, -2.45], r = 0.075 },
   { kind = "tube", on = "GearOleo", a = [2.88, 0.12, -2.42], b = [3.40, 0.12, -2.42], r = 0.045 },
-  { kind = "tube", a = [2.87, -0.73, -0.87], b = [3.44, -0.73, -0.87], r = 0.045 },
-  { kind = "tube", a = [3.40, -0.73, -0.87], b = [2.95, -0.38, -1.47], r = 0.032 },
-  { kind = "hose", on = "GearOleo", points = [[2.95, -0.14, -2.12], [2.90, -0.06, -2.24], [2.90, 0.03, -2.36], [2.93, 0.10, -2.42]], r = 0.008 },
-  { kind = "lathe", on = "airframe", mat = "exhaust", centre = [3.22, -1.13, -0.925], axis = [0, -0.12, -1], profile = [[0.178, -0.05], [0.178, 0.045], [0.155, 0.055], [0.148, 0.02]], seg = 24 },
-  { kind = "lathe", on = "airframe", mat = "hot_steel", centre = [3.22, -1.13, -0.925], axis = [0, -0.12, -1], profile = [[0.15, 0.02], [0.07, 0.026], [0.055, 0.05], [0, 0.055]], seg = 24 },
+  { kind = "tube", a = [2.87, -0.24, -1.183], b = [3.44, -0.24, -1.183], r = 0.045 },
+  { kind = "tube", a = [3.40, -0.24, -1.183], b = [2.95, -0.06, -1.80], r = 0.032 },
+  { kind = "hose", on = "GearOleo", points = [[2.95, -0.02, -2.10], [2.90, 0.02, -2.23], [2.90, 0.06, -2.35], [2.93, 0.10, -2.42]], r = 0.008 },
+  { kind = "lathe", on = "airframe", mat = "exhaust", centre = [3.22, -1.13, -1.58], axis = [0, -0.12, -1], profile = [[0.178, -0.05], [0.178, 0.045], [0.155, 0.055], [0.148, 0.02]], seg = 24 },
+  { kind = "lathe", on = "airframe", mat = "hot_steel", centre = [3.22, -1.13, -1.58], axis = [0, -0.12, -1], profile = [[0.15, 0.02], [0.07, 0.026], [0.055, 0.05], [0, 0.055]], seg = 24 },
 ]
 link = [
-  { name = "GearScissor", kind = "fold", from = "GearMain", on = "GearOleo", a = [2.93, -0.27, -1.85], b = [2.93, -0.01, -2.33], knee = [2.93, -0.36, -2.20], bend = [0, -1, -0.5], width = 0.11, r = 0.014 },
-  { name = "GearBrace", kind = "fold", a = [2.93, 1.12, -0.98], b = [2.93, -0.20, -1.81], bend = [0, -0.5, 1], split = 0.5, r = 0.036 },
-  { name = "GearScrew", kind = "slide", a = [2.86, 1.25, -0.62], b = [2.86, -0.30, -1.62], r = 0.036 },
+  { name = "GearScissor", kind = "fold", from = "GearMain", on = "GearOleo", a = [2.93, -0.07, -1.78], b = [2.93, 0.05, -2.28], knee = [2.93, -0.19, -2.06], bend = [0, -1, -0.5], width = 0.11, r = 0.014 },
+  { name = "GearBrace", kind = "fold", a = [2.93, 1.12, -1.50], b = [2.93, -0.02, -1.96], bend = [0, -0.5, 1], split = 0.5, r = 0.036 },
+  { name = "GearScrew", kind = "slide", a = [2.86, 1.22, -1.04], b = [2.86, -0.08, -1.68], r = 0.036 },
 ]
 well = [
-  { outline = [[2.84, -0.84], [3.46, -0.84], [3.52, 0.30], [3.53, 1.58], [3.47, 1.735], [2.90, 1.735], [2.785, 1.58], [2.785, 0.05], [2.84, -0.30]], depth = 1.15, ribs = 0.3, clearance = 0.05 },
+  { outline = [[2.84, -0.58], [3.46, -0.58], [3.52, 0.30], [3.53, 1.56], [3.47, 1.74], [2.90, 1.74], [2.785, 1.56], [2.785, 0.05], [2.84, -0.30]], depth = 1.04, ribs = 0.3 },
 ]
 
-# Yoke, treadle and oleo: the treadle hinges at the belly ahead of the wheel and carries it up into the fuselage.
+# Yoke, treadle and oleo: the treadle hinges at the raised straight rear belly ahead of the wheel and carries it up into the fuselage.
 [third]
-pivot = [0, -10.72, -1.56]
+pivot = [0, -10.72, -1.38]
 wheel = [0, -11.36, -2.115]
-stowed = [0, -11.554, -1.41]
+stowed = [0, -11.66, -1.12]
 window = [0.0, 1.0]
 tyre = { dia = 0.66, width = 0.20, rim = 0.29, style = "disc" }
 part = [
-  { kind = "tube", a = [-0.13, -10.72, -1.56], b = [0.13, -10.72, -1.56], r = 0.028 },
-  { kind = "tube", a = [-0.09, -10.72, -1.56], b = [-0.03, -11.25, -1.80], r = 0.026 },
-  { kind = "tube", a = [0.09, -10.72, -1.56], b = [0.03, -11.25, -1.80], r = 0.026 },
-  { kind = "tube", a = [0, -11.24, -1.73], b = [0, -11.265, -1.86], r = 0.045 },
+  { kind = "tube", a = [-0.13, -10.72, -1.38], b = [0.13, -10.72, -1.38], r = 0.028 },
+  { kind = "tube", a = [-0.09, -10.72, -1.38], b = [-0.03, -11.25, -1.78], r = 0.026 },
+  { kind = "tube", a = [0.09, -10.72, -1.38], b = [0.03, -11.25, -1.78], r = 0.026 },
+  { kind = "tube", a = [0, -11.24, -1.70], b = [0, -11.265, -1.86], r = 0.045 },
   { kind = "fork", a = [0, -11.265, -1.85], b = [0, -11.36, -2.115], gap = 0.235, r = 0.02 },
 ]
-link = [ { name = "GearTailOleo", kind = "slide", a = [0, -11.20, -0.62], b = [0, -11.25, -1.77], r = 0.038 } ]
-well = [ { outline = [[-0.17, -11.93], [0.17, -11.93], [0.17, -10.64], [-0.17, -10.64]], depth = 0.75, ribs = 0.3 } ]
+link = [ { name = "GearTailOleo", kind = "slide", a = [0, -11.20, -0.25], b = [0, -11.25, -1.74], r = 0.038 } ]
+well = [ { outline = [[-0.17, -12.10], [0.17, -12.10], [0.17, -10.64], [-0.17, -10.64]], depth = 0.72, ribs = 0.3 } ]

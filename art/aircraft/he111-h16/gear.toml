@@ -1,5 +1,5 @@
-base = "8bf79fecd6276e4eaba41bb50cfe24128946a072d4cc611f7f19a519c0471274"
-base_size = 16311729
+base = "680dbf6d0629ff43a4dcaf4b3fc85073da5513b6799ba90486e70723a17d672d"
+base_size = 15169854
 
 # The old well boxes.
 [[clean]]
