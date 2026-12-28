@@ -1348,6 +1348,7 @@ def build_canopy_and_armour(c: Yak3ShowcaseCockpit, ext: dict) -> dict:
     foot_bow = ring_at(y_foot, wind_bvh, count=33)
     wind_bow = ring_at(y_bow, canopy_bvh, count=49)
     rear_bow = ring_at(y_rear_hoop, hood_bvh, count=45)
+    tail_bow = ring_at(y_tail, hood_bvh, count=25)
 
     # 1. Outer blown Plexiglas glazing (`HoodPane` sliding + rear, `QuarterPanes` forward windscreen)
     hood_ys = [y_tail + i * (y_bow - y_tail) / 16.0 for i in range(17)]
@@ -1455,6 +1456,7 @@ def build_canopy_and_armour(c: Yak3ShowcaseCockpit, ext: dict) -> dict:
         ("Inner Foot", foot_bow, light_bow_prof, y_foot, (8, 16, 24)),
         ("Inner Windscreen", wind_bow, bow_prof, y_bow, (6, 14, 24, 34, 42)),
         ("Inner HoodRear", rear_bow, light_bow_prof, y_rear_hoop, (8, 22, 36)),
+        ("Inner HoodTail", tail_bow, light_bow_prof, y_tail, ()),
     ):
         ctr = Vector((0.0, bow_y, 0.42))
         c.swept_section(
@@ -1492,6 +1494,8 @@ def build_canopy_and_armour(c: Yak3ShowcaseCockpit, ext: dict) -> dict:
                 pt = base + inw * 0.004
                 s_pts.append((pt.x, sy, pt.z))
                 sh_pts.append(_clamp_inside_hull(pt.x - side * 0.018, sy, pt.z - 0.012, hull_bvh, margin=0.022))
+            if seg_name == "HoodSill":
+                s_pts[0] = tail_bow[0] if tail_bow[0][0] * side > 0 else tail_bow[-1]
             sfx = "R" if side > 0 else "L"
             c.swept_section(
                 f"Inner {seg_name}{sfx}", s_pts, sill_prof,

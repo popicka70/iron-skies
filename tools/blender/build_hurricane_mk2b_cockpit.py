@@ -1714,6 +1714,8 @@ def build_canopy(c: HurricaneShowcaseCockpit, ext: dict) -> None:
         (-0.0060, 0.0180), (-0.0080, 0.0160), (-0.0080, 0.0060), (-0.0120, 0.0045),
     ]
     c.mitred_bar("Windscreen frame", loop, screen_sec, lambda _d: pane_n, "canopy", closed=True, outward_from=centre)
+    # Upper crown header tie bolting the top of Windscreen frame directly into Hood bow main crown
+    c.strip("Windscreen crown tie", (0.0, 0.456, 1.104), (0.0, 0.416, 1.108), 0.036, 0.014, "canopy")
     shadow("Windscreen shadow", loop, .006)
     for p, q in ((loop[0], loop[1]), (loop[-1], loop[-2]), (loop[0], loop[-1])):
         along = (q - p).normalized()

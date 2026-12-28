@@ -47,7 +47,6 @@ require_control_column = true
 deck_objects = ["Glare shield deck"]
 
 [bar_ends]
-# Report-only until Wave 2 closes any free bar ends via cockpit-bar-ends.
-gate = false
+gate = true
 bars = ["Windscreen armour extrusion*", "Hood slim alloy bow*", "Windscreen quarter extrusion*", "Canopy slide track*"]
 not_a_support = ["Windscreen sealing strip*", "Armour polished edges*"]

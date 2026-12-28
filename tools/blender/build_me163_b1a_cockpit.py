@@ -1401,6 +1401,7 @@ def build_canopy_and_armour(c: KometShowcaseCockpit, ext: dict) -> dict:
     foot_bow = ring_at(y_foot, wind_bvh, count=33)
     wind_bow = ring_at(y_bow, canopy_bvh, count=49)
     rear_bow = ring_at(y_rear_hoop, hood_bvh, count=45)
+    tail_bow = ring_at(y_tail, hood_bvh, count=17)
 
     # 1. Outer teardrop Plexiglas glazing (`HoodPane` aft + `QuarterPanes` forward curved nose)
     hood_ys = [y_tail + i * (y_bow - y_tail) / 14.0 for i in range(15)]
@@ -1505,6 +1506,7 @@ def build_canopy_and_armour(c: KometShowcaseCockpit, ext: dict) -> dict:
         ("Inner Foot", foot_bow, light_bow_prof, y_foot, (8, 16, 24)),
         ("Inner Windscreen", wind_bow, bow_prof, y_bow, (6, 14, 24, 34, 42)),
         ("Inner HoodRear", rear_bow, light_bow_prof, y_rear_hoop, (8, 22, 36)),
+        ("Inner HoodTail", tail_bow, light_bow_prof, y_tail, ()),
     ):
         ctr = Vector((0.0, bow_y, 0.60))
         c.swept_section(
@@ -1547,6 +1549,12 @@ def build_canopy_and_armour(c: KometShowcaseCockpit, ext: dict) -> dict:
                 pt = base + inw * 0.004
                 s_pts.append((pt.x, sy, pt.z))
                 sh_pts.append(_clamp_inside_hull(pt.x - side * 0.018, sy, pt.z - 0.012, hull_bvh, margin=0.022))
+            if seg_name == "WindscreenSill":
+                fb_end = foot_bow[0] if foot_bow[0][0] * side > 0 else foot_bow[-1]
+                s_pts[-1] = fb_end
+                s_pts.append((0.0, fb_end[1], fb_end[2]))
+            else:
+                s_pts[0] = tail_bow[0] if tail_bow[0][0] * side > 0 else tail_bow[-1]
             sfx = "R" if side > 0 else "L"
             c.swept_section(
                 f"Inner {seg_name}{sfx}", s_pts, _komet_sill_prof(side),

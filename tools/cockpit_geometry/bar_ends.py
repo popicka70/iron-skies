@@ -52,12 +52,17 @@ def _braces(parts: list[Mesh], settings: dict) -> list[str]:
 
 def measure(parts: list[Mesh], config: dict, bvh_factory) -> dict:
     settings = config["bar_ends"]
-    details = [*settings.get("not_a_support", []), *config.get("floating", {}).get("detail_objects", [])]
+    # ShadowOnly proxy meshes (e.g. ``Canopy shadow *`` split out of ``CabinShadowCanopy``)
+    # are never drawn in-game and must never count as either bars or structural supports.
+    details = [
+        *settings.get("not_a_support", []),
+        *config.get("floating", {}).get("detail_objects", []),
+        "*shadow*",
+    ]
     bar_excludes = [
         *details,
         *settings.get("exclude", []),
         *config.get("frames", {}).get("excluded_objects", []),
-        "*shadow*",
     ]
     bars = [
         p for p in parts
