@@ -1,5 +1,5 @@
-base = "d3b3551922ed4c5c14dd58387063e6af23e08d70dddecc2c6dda680b0b9ee809"
-base_size = 5414045
+base = "637e8120cfa26c3b31b6ef3e93a1fd74ff2829050367d6efbff7c150edb12d90"
+base_size = 5378991
 
 # Places: P-39D three-view on Wikimedia Commons (span 10.36 m = 848 px): track 3.35 m, wheelbase 2.96 m, main ground line 1.857 m and
 # nose ground line 2.016 m below the propeller hub (z = 0 in this model), propeller 3.51 m.
@@ -71,6 +71,6 @@ link = [
 ]
 well = [{ outline = [[-0.155, 0.62], [0.155, 0.62], [0.155, 2.02], [0.10, 2.02], [0.10, 2.33], [-0.10, 2.33], [-0.10, 2.02], [-0.155, 2.02]], depth = 0.50, ribs = 0.35 }]
 door = [
-  { name = "GearNoseDoor", pair = true, outline = [[0.0, 0.62], [0.155, 0.62], [0.155, 2.02], [0.0, 2.02]], hinge = [[0.155, 0.68, -0.837], [0.155, 1.98, -0.580]], open = 90, thickness = 0.008 },
+  { name = "GearNoseDoor", pair = true, outline = [[0.0, 0.62], [0.155, 0.62], [0.155, 2.02], [0.0, 2.02]], hinge = [[0.155, 0.68, -0.837], [0.155, 1.98, -0.606]], open = 90, thickness = 0.008 },
   { name = "GearNoseLegDoor", on = "GearMain", thickness = 0.006, outline = [[-0.10, 2.02], [0.10, 2.02], [0.10, 2.33], [-0.10, 2.33]] },
 ]
