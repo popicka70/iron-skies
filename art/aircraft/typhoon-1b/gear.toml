@@ -14,7 +14,7 @@ centre = [0.0, 0.0]
 span = [-4.46, -3.10]
 angles = [-165, -15]
 reach = 0.80
-donor = 1.5
+donor = 0.0
 
 [[heal]]
 name = "wing well"
