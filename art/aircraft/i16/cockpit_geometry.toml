@@ -37,6 +37,5 @@ require_control_column = true
 deck_objects = ["Forward cowl glare deck"]
 
 [bar_ends]
-# Report-only until Wave 2 closes any free bar ends via cockpit-bar-ends.
-gate = false
+gate = true
 bars = ["Inner *"]

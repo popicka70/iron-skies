@@ -1045,10 +1045,29 @@ def build_canopy(c: He111ShowcaseCockpit, ext: dict) -> None:
         pts = _sub([can_rings[ri][idx_l] for ri in range(1, len(can_rings))])
         c.swept_section(f"Inner CanopyLong_{idx_l}", pts, prof, _inward_center, "frame", flange_mat="flange", flange_edges=(3, 4, 5))
         shadows.append(c.tube(f"Canopy shadow long_{idx_l}", pts, .0055, "frame", 2))
-    # Authentic Bugkanzel nose framing: ONLY 2 hoops ahead of main arch (gun-ring ri=2 s=0.48 & mid-nose ri=5 s=1.20)
-    for ri_n in (2, 5):
-        pts = _sub(nose_rings[ri_n] + [nose_rings[ri_n][0]])
-        c.swept_section(f"Inner NoseHoop_{ri_n}", pts, prof, lambda p, cy=nose_rings[ri_n][0][1]: Vector((0.0, cy, -0.35)) - p, "frame")
+    # Authentic Bugkanzel nose framing: 2 forward hoops (gun-ring ri=2 s=0.48 & mid-nose ri=5 s=1.20)
+    # Split NoseHoop_2 cleanly at real NoseRib junctions (0, 6, 16) so every arc < 180 deg anchors on both ends!
+    for seg_tag, idxs in (
+        ("A", list(range(0, 7))),
+        ("B", list(range(6, 17))),
+        ("C", list(range(16, 28)) + [0]),
+    ):
+        pts = _sub([nose_rings[2][k] for k in idxs])
+        c.swept_section(f"Inner NoseHoop_2_{seg_tag}", pts, prof,
+                        lambda p, cy=nose_rings[2][0][1]: Vector((0.0, cy, -0.35)) - p, "frame")
+    pts_h5 = _sub(nose_rings[5] + [nose_rings[5][0]])
+    c.swept_section("Inner NoseHoop_5", pts_h5, prof,
+                    lambda p, cy=nose_rings[5][0][1]: Vector((0.0, cy, -0.35)) - p, "frame")
+    # Bugkanzel-to-fuselage lower junction ring at nose_rings[8] (Y=2.744, Z<=+0.11, below pilot sightline),
+    # split cleanly into port/starboard quarter-arcs (< 110 deg each) meeting at keel NoseRib_20:
+    # ties Inner CanopyLong_16 (port sill) -> NoseRib_16 -> NoseRib_20 -> NoseRib_24 -> NoseRib_0 -> CanopyLong_0!
+    for j_tag, j_raw in (
+        ("L", [can_rings[0][16]] + [nose_rings[8][k] for k in range(14, 21)]),
+        ("R", [nose_rings[8][k] for k in range(20, 28)] + [nose_rings[8][0], can_rings[0][0]]),
+    ):
+        junc_pts = _sub(j_raw)
+        c.swept_section(f"Inner NoseHoop_8_{j_tag}", junc_pts, prof,
+                        lambda p, cy=nose_rings[8][0][1]: Vector((0.0, cy, -0.35)) - p, "frame")
     # Clean radiating nose ribs leaving pilot's direct forward view (77..154 deg) unobstructed;
     # upper ribs (3, 6, 12) terminate cleanly on Inner CanopyBow_1 with zero floating gap!
     for kn in (0, 3, 6, 12, 16, 20, 24):

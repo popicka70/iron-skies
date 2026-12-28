@@ -78,7 +78,7 @@
   "engines": [
     {
       "id": "left",
-      "positionM": [2.820, -2.750, 0.300],
+      "positionM": [2.820, -2.600, 0.300],
       "thrustAxis": [1, 0, 0],
       "rotation": "cw",
       "propellerDiameterM": 3.40,
@@ -117,7 +117,7 @@
     },
     {
       "id": "right",
-      "positionM": [2.820, 2.750, 0.300],
+      "positionM": [2.820, 2.600, 0.300],
       "thrustAxis": [1, 0, 0],
       "rotation": "cw",
       "propellerDiameterM": 3.40,
@@ -167,7 +167,7 @@
   "gearTravelSeconds": 12.0,
   "gear": [
     {
-      "contact": [0.86, -2.75, 2.3],
+      "contact": [0.86, -2.60, 2.3],
       "spring": 340000,
       "damping": 70000,
       "maxCompression": 0.42,
@@ -177,7 +177,7 @@
       "reboundDampingMultiplier": 3.8
     },
     {
-      "contact": [0.86, 2.75, 2.3],
+      "contact": [0.86, 2.60, 2.3],
       "spring": 340000,
       "damping": 70000,
       "maxCompression": 0.42,
