@@ -41,28 +41,28 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
-# Calibrated Spring 1945 VVS RKKA NKAP AMT-11 / AMT-12 / AMT-7 + Guards Crimson
-COL_AMT11 = np.array([105, 115, 124], dtype=np.float32) / 255.0        # AMT-11 Blue-Grey
-COL_AMT11_FADE = np.array([121, 130, 138], dtype=np.float32) / 255.0   # Sun-chalked AMT-11
-COL_AMT12 = np.array([60, 66, 70], dtype=np.float32) / 255.0           # AMT-12 Dark Grey
-COL_AMT12_FADE = np.array([74, 80, 84], dtype=np.float32) / 255.0      # Sun-weathered AMT-12
-COL_AMT7 = np.array([118, 158, 180], dtype=np.float32) / 255.0         # AMT-7 Light Blue underside
-COL_AMT7_SHADE = np.array([98, 136, 158], dtype=np.float32) / 255.0    # Weathered AMT-7
-COL_ANTIGLARE = np.array([40, 43, 46], dtype=np.float32) / 255.0       # Matte dark anti-glare cowl deck
-COL_GUARDS_RED = np.array([164, 30, 26], dtype=np.float32) / 255.0     # Guards nose cowl & spinner crimson
-COL_STAR_RED = np.array([178, 30, 26], dtype=np.float32) / 255.0       # VVS Red Star crimson
-COL_STAR_WHITE = np.array([232, 230, 222], dtype=np.float32) / 255.0   # Warm white trim/numerals
-COL_NUM_OUTLINE = np.array([28, 30, 32], dtype=np.float32) / 255.0     # Tactical numeral shadow border
-COL_HEAT_SHIELD = np.array([146, 142, 134], dtype=np.float32) / 255.0  # Bare heat-blued steel exhaust shield
+# Calibrated Spring 1945 VVS RKKA NKAP AMT-11 / AMT-12 / AMT-7 + Guards Crimson (Monino White 27)
+COL_AMT11 = np.array([116, 128, 136], dtype=np.float32) / 255.0        # AMT-11 Blue-Grey
+COL_AMT11_FADE = np.array([132, 142, 150], dtype=np.float32) / 255.0   # Sun-chalked AMT-11
+COL_AMT12 = np.array([66, 73, 78], dtype=np.float32) / 255.0           # AMT-12 Dark Grey
+COL_AMT12_FADE = np.array([80, 87, 92], dtype=np.float32) / 255.0      # Sun-weathered AMT-12
+COL_AMT7 = np.array([124, 174, 200], dtype=np.float32) / 255.0         # AMT-7 Light Blue underside
+COL_AMT7_SHADE = np.array([104, 152, 178], dtype=np.float32) / 255.0   # Weathered AMT-7
+COL_ANTIGLARE = np.array([46, 50, 54], dtype=np.float32) / 255.0       # Matte dark anti-glare cowl deck
+COL_GUARDS_RED = np.array([178, 28, 24], dtype=np.float32) / 255.0     # Guards nose chevron & spinner crimson
+COL_STAR_RED = np.array([186, 28, 24], dtype=np.float32) / 255.0       # VVS Red Star crimson
+COL_STAR_WHITE = np.array([236, 234, 228], dtype=np.float32) / 255.0   # Warm white trim/numerals
+COL_NUM_OUTLINE = np.array([34, 38, 42], dtype=np.float32) / 255.0     # Subtle numeral edge shadow
+COL_HEAT_SHIELD = np.array([152, 150, 144], dtype=np.float32) / 255.0  # Bare heat-blued stainless exhaust shield
+COL_CLAMP_BAND = np.array([186, 190, 194], dtype=np.float32) / 255.0   # Bare aluminum cowl clamping straps
 COL_METAL_CHIP = np.array([178, 184, 190], dtype=np.float32) / 255.0   # Duralumin cowling chip
 COL_PLY_WEAR = np.array([120, 106, 76], dtype=np.float32) / 255.0      # Birch plywood edge wear
-COL_WALKWAY = np.array([38, 40, 42], dtype=np.float32) / 255.0         # Wing-root anti-slip step
-COL_FRAME = np.array([54, 60, 65], dtype=np.float32) / 255.0           # AMT-12 canopy framing
+COL_FRAME = np.array([62, 69, 75], dtype=np.float32) / 255.0           # AMT-12 canopy framing
 COL_STENCIL_YEL = np.array([216, 182, 60], dtype=np.float32) / 255.0   # Fuel filler stencil ring
-COL_SOOT_DARK = np.array([18, 16, 15], dtype=np.float32) / 255.0       # ASh-82FN exhaust soot
-COL_SOOT_BROWN = np.array([56, 42, 28], dtype=np.float32) / 255.0      # Burnt carbon halo
-COL_SOOT_LEAD = np.array([94, 90, 82], dtype=np.float32) / 255.0       # Pale leaded exhaust core
-COL_OIL = np.array([22, 19, 14], dtype=np.float32) / 255.0             # Ventral oil cooler seepage
+COL_SOOT_DARK = np.array([22, 20, 18], dtype=np.float32) / 255.0       # ASh-82FN exhaust soot
+COL_SOOT_BROWN = np.array([62, 48, 34], dtype=np.float32) / 255.0      # Burnt carbon halo
+COL_SOOT_LEAD = np.array([102, 98, 90], dtype=np.float32) / 255.0      # Pale leaded exhaust core
+COL_OIL = np.array([24, 20, 15], dtype=np.float32) / 255.0             # Ventral oil cooler seepage
 COL_DIRT = np.array([84, 76, 62], dtype=np.float32) / 255.0            # Airfield dust/mud
 
 # Exact La-7 planform coordinates in shifted Iron Skies Blender frame (measured from build_la7.py)
@@ -275,8 +275,8 @@ def vvs_camo_dark_mask(x: np.ndarray, y: np.ndarray, z: np.ndarray) -> np.ndarra
     b3 = smoothstep(2.20, 2.85, xw) * smoothstep(-1.10, -0.45, yw) * (1.0 - smoothstep(0.05, 0.55, yw))
     b4 = smoothstep(-2.35, -3.05, xw) * smoothstep(-0.25, 0.30, yw)
     b5 = smoothstep(-3.95, -3.35, yw + 0.26 * xw) * (1.0 - smoothstep(-2.60, -2.00, yw + 0.22 * xw))
-    b6 = smoothstep(-5.85, -5.20, yw) * smoothstep(0.42, 0.88, z + 0.16 * xw)
-    b7 = smoothstep(-5.05, -4.45, yw) * (1.0 - smoothstep(-0.15, 0.52, xw)) * smoothstep(0.28, 0.48, z)
+    b6 = smoothstep(-5.85, -5.20, yw) * smoothstep(0.45, 0.92, z + 0.14 * xw)
+    b7 = smoothstep(-4.95, -4.35, yw) * (1.0 - smoothstep(-0.25, 0.55, xw)) * smoothstep(0.32, 0.52, z) * (1.0 - smoothstep(0.45, 0.72, np.abs(xw)))
     return np.clip(np.maximum.reduce([b1, b2, b3, b4, b5, b6, b7]), 0.0, 1.0)
 
 
@@ -315,9 +315,15 @@ def synthesize(cache_dir: Path, tex_dir: Path) -> None:
     n_fine = value_noise_3d(x, y, z, 14.0, 37)
     n_micro = value_noise_3d(x, y, z, 42.0, 53)
 
-    # 1. Base VVS NKAP AMT-11 / AMT-12 over AMT-7 Light Blue
-    demarc_z = -0.18 + 0.14 * smoothstep(-0.6, -4.6, y) - 0.10 * smoothstep(0.6, 2.0, y) + (n_med - 0.5) * 0.05
-    upper_fuse = smoothstep(demarc_z - 0.070, demarc_z + 0.070, z)
+    # 1. Base VVS NKAP AMT-11 / AMT-12 over AMT-7 Light Blue (sweeping up under rear tailplane to rudder heel!)
+    #    Matches la7_monino_side_right.jpg: low under cowl (-0.30), rising cleanly aft of wing TE (-1.7) to +0.20 under tailplane
+    demarc_z = (
+        -0.19
+        + 0.38 * smoothstep(-1.75, -4.75, y)
+        - 0.12 * smoothstep(0.55, 1.85, y)
+        + (n_med - 0.5) * 0.045
+    )
+    upper_fuse = smoothstep(demarc_z - 0.065, demarc_z + 0.065, z)
     upper_wing = smoothstep(-0.16, 0.16, nz)
     is_upper = np.where(
         is_fuse, upper_fuse,
@@ -338,29 +344,44 @@ def synthesize(cache_dir: Path, tex_dir: Path) -> None:
     # Canopy framing: crisp AMT-12 matte dark grey
     albedo = np.where(is_frame[..., None], COL_FRAME, albedo)
 
-    # 2. Iconic 176th GIAP / Berlin 1945 Guards Crimson Nose Cowl Band & Crimson/White Spinner!
-    #    Forward radial nose cowling lip (y > +1.76 m) painted crimson red with crisp demarcation
-    nose_band = is_fuse.astype(np.float32) * smoothstep(1.755, 1.775, y)
-    # Thin white trim pinstripe immediately aft of crimson cowl band (y in [1.70, 1.755])
-    nose_white_pin = is_fuse.astype(np.float32) * smoothstep(1.695, 1.710, y) * (1.0 - smoothstep(1.748, 1.762, y))
+    # 2. Iconic 176th GIAP / Monino White 27 Guards Crimson Nose Ring + Pointed Side Chevrons & Crimson Spinner!
+    #    Matches la7_monino_front_3q_right.jpg & la7_monino_front_3q_left.jpg:
+    #    Forward nose ring (y > 1.62) solid crimson, sweeping aft into sharp triangular side chevrons
+    #    pointing back to y = 0.88 m at z = 0.02 m, edged with a crisp thin white pinstripe!
+    y_chev_edge = 1.62 - 0.74 * np.clip(1.0 - np.abs(z - 0.02) / 0.44, 0.0, 1.0) * smoothstep(0.18, 0.34, ax)
+    nose_chevron = is_fuse.astype(np.float32) * smoothstep(y_chev_edge - 0.012, y_chev_edge + 0.012, y)
+    nose_white_pin = (
+        is_fuse.astype(np.float32)
+        * smoothstep(y_chev_edge - 0.030, y_chev_edge - 0.018, y)
+        * (1.0 - smoothstep(y_chev_edge - 0.004, y_chev_edge + 0.008, y))
+        * smoothstep(-0.34, -0.22, z)
+    )
     albedo = albedo * (1.0 - nose_white_pin[..., None]) + COL_STAR_WHITE * nose_white_pin[..., None]
-    albedo = albedo * (1.0 - nose_band[..., None]) + COL_GUARDS_RED * nose_band[..., None]
+    albedo = albedo * (1.0 - nose_chevron[..., None]) + COL_GUARDS_RED * nose_chevron[..., None]
 
-    # Spinner: crimson forward cone (y > +2.42) + crisp white rear band
-    spin_red = is_spin.astype(np.float32) * smoothstep(2.415, 2.435, y)
-    spin_wht = is_spin.astype(np.float32) * (1.0 - spin_red)
-    albedo = albedo * (1.0 - spin_wht[..., None]) + COL_STAR_WHITE * spin_wht[..., None]
+    # Two authentic bare-aluminum circumferential cowl clamping straps (y = 1.62 & y = 0.77)
+    clamp_band = (
+        is_fuse.astype(np.float32)
+        * (
+            np.exp(-((y - 1.620) / 0.016) ** 2)
+            + np.exp(-((y - 0.770) / 0.016) ** 2)
+        )
+    )
+    albedo = albedo * (1.0 - 0.85 * clamp_band[..., None]) + COL_CLAMP_BAND * (0.85 * clamp_band[..., None])
+
+    # Spinner: solid Guards crimson matching Monino White 27 (la7_monino_front_3q_right.jpg)
+    spin_red = is_spin.astype(np.float32)
     albedo = albedo * (1.0 - spin_red[..., None]) + COL_GUARDS_RED * spin_red[..., None]
 
-    # Matte anti-glare strip along top of smooth upper cowling aft of crimson nose band (-0.28 < y < 1.70)
+    # Subtle matte anti-glare strip along top of smooth upper cowling aft of crimson nose (-0.28 < y < 1.60)
     antiglare = (
         is_fuse.astype(np.float32)
-        * smoothstep(0.40, 0.65, nz)
-        * smoothstep(0.28, 0.19, ax)
+        * smoothstep(0.50, 0.75, nz)
+        * smoothstep(0.24, 0.16, ax)
         * smoothstep(-0.30, -0.22, y)
-        * (1.0 - smoothstep(1.68, 1.72, y))
+        * (1.0 - smoothstep(1.56, 1.62, y))
     )
-    albedo = albedo * (1.0 - 0.62 * antiglare[..., None]) + COL_ANTIGLARE * (0.62 * antiglare[..., None])
+    albedo = albedo * (1.0 - 0.35 * antiglare[..., None]) + COL_ANTIGLARE * (0.35 * antiglare[..., None])
 
     # 176th GIAP "27 white" (Kozhedub, Monino PD photos): continuous unstepped diagonal white fin top + whole rudder white!
     # Diagonal runs straight from fin LE near upper-forward star tip (y=-4.74, z=1.18) down to sternpost at tailplane root (-5.086, 0.42).
@@ -369,33 +390,34 @@ def synthesize(cache_dir: Path, tex_dir: Path) -> None:
     tail_white = np.maximum(fin_white, is_rudder.astype(np.float32))
     albedo = albedo * (1.0 - tail_white[..., None]) + COL_STAR_WHITE * tail_white[..., None]
 
-    # 3. Bare Heat-Resistant Stainless Steel Exhaust Shields behind lower cowl flanks
+    # 3. Bare Heat-Resistant Stainless Steel Exhaust Collector Shields behind lower cowl flanks
+    #    Matches la7_kbely_front_3q_left.jpg & la7_monino_front_3q_left.jpg
     heat_plate = (
         is_fuse.astype(np.float32)
-        * smoothstep(0.46, 0.50, ax)
-        * smoothstep(0.18, 0.22, y) * (1.0 - smoothstep(0.84, 0.88, y))
-        * smoothstep(-0.42, -0.38, z) * (1.0 - smoothstep(-0.12, -0.08, z))
+        * smoothstep(0.42, 0.48, ax)
+        * smoothstep(0.24, 0.27, y) * (1.0 - smoothstep(0.75, 0.78, y))
+        * smoothstep(-0.36, -0.33, z) * (1.0 - smoothstep(-0.14, -0.11, z))
     )
-    heat_tint = COL_HEAT_SHIELD * (0.86 + 0.16 * n_fine[..., None])
-    albedo = albedo * (1.0 - 0.86 * heat_plate[..., None]) + heat_tint * (0.86 * heat_plate[..., None])
+    heat_tint = COL_HEAT_SHIELD * (0.88 + 0.14 * n_fine[..., None])
+    albedo = albedo * (1.0 - 0.90 * heat_plate[..., None]) + heat_tint * (0.90 * heat_plate[..., None])
 
-    # 4. Pure-Vector Historical 1945 VVS Markings: Red Stars + White "27" readable L->R on BOTH flanks!
+    # 4. Pure-Vector Historical 1945 VVS Markings: Red Star FORWARD + Tall White "27" AFT (Monino White 27!)
     side_u_range = (-6.00, 2.85)
     side_v_range = (-0.90, 1.70)
-    # 4a. Fuselage flank Red Stars centered at Y = -3.30, Z = +0.16, R = 0.31 m
-    star_fus_r, star_fus_w = rasterize_vvs_star(-3.30, 0.16, 0.31, side_u_range, side_v_range, ppm=320)
+    # 4a. Fuselage flank Red Stars FORWARD right aft of cockpit/wing TE (Y = -2.38, Z = +0.20, R = 0.34 m)
+    star_fus_r, star_fus_w = rasterize_vvs_star(-2.38, 0.20, 0.34, side_u_range, side_v_range, ppm=320)
     # 4b. Vertical fin/rudder Red Stars centered at Y = -5.13, Z = +1.01, R = 0.36 m (Monino 27 white)
     star_fin_r, star_fin_w = rasterize_vvs_star(-5.13, 1.01, 0.36, side_u_range, side_v_range, ppm=320)
 
-    # 4c. White Tactical Number "27" ahead of fuselage Red Star (Y = -2.42..-2.04, Z = +0.17)
-    # Starboard (+X, looking from right): nose is RIGHT (+Y), so L->R means '2' aft (-2.42), '7' fwd (-2.04), mirror_u=False!
-    # Port (-X, looking from left): nose is LEFT (+Y), so L->R means '2' fwd (-2.04), '7' aft (-2.42), mirror_u=True!
+    # 4c. Bold tall White Tactical Number "27" AFT of fuselage Red Star (Y = -3.22..-3.70, Z = +0.15, H = 0.56 m)
+    # Starboard (+X, looking from right): nose is RIGHT (+Y), so L->R means '2' aft (-3.68), '7' fwd (-3.22), mirror_u=False!
+    # Port (-X, looking from left): nose is LEFT (+Y), so L->R means '2' fwd (-3.22), '7' aft (-3.68), mirror_u=True!
     num_stbd_w, num_stbd_b = rasterize_vvs_tactical_number(
-        "27", [-2.42, -2.04], 0.17, 0.42, 0.27, 0.062,
+        "27", [-3.68, -3.22], 0.15, 0.56, 0.34, 0.068,
         side_u_range, side_v_range, ppm=320, mirror_u=False,
     )
     num_port_w, num_port_b = rasterize_vvs_tactical_number(
-        "27", [-2.04, -2.42], 0.17, 0.42, 0.27, 0.062,
+        "27", [-3.22, -3.68], 0.15, 0.56, 0.34, 0.068,
         side_u_range, side_v_range, ppm=320, mirror_u=True,
     )
 
@@ -442,151 +464,140 @@ def synthesize(cache_dir: Path, tex_dir: Path) -> None:
     albedo = albedo * (1.0 - total_white[..., None]) + COL_STAR_WHITE * total_white[..., None]
     albedo = albedo * (1.0 - total_red[..., None]) + COL_STAR_RED * total_red[..., None]
 
-    # 5. Wing-Root Non-Skid Walkway Strips & Yellow Fuel Cap Stencils
-    walkway = (
-        is_wing.astype(np.float32)
-        * smoothstep(0.55, 0.80, nz)
-        * smoothstep(0.62, 0.66, ax) * (1.0 - smoothstep(1.02, 1.06, ax))
-        * smoothstep(-1.40, -1.32, y) * (1.0 - smoothstep(-0.32, -0.24, y))
-    )
-    albedo = albedo * (1.0 - 0.78 * walkway[..., None]) + COL_WALKWAY * (0.78 * walkway[..., None])
+    # 5. Clean lacquered upper wing root (no hallucinated black walkways or yellow fuel rings — Reviewer #6!)
 
-    fuel_d = np.hypot(ax - 1.12, y - (-0.12))
-    fuel_ring = is_wing.astype(np.float32) * smoothstep(0.55, 0.80, nz) * np.exp(-((fuel_d - 0.048) / 0.008) ** 2)
-    albedo = albedo * (1.0 - 0.85 * fuel_ring[..., None]) + COL_STENCIL_YEL * (0.85 * fuel_ring[..., None])
-
-    # 6. Authentic La-7 Mixed Metal Cowling / Delta-Drevesina Plywood Panel Relief
+    # 6. Authentic La-7 Smooth Spun Duralumin Cowling & Putty-Filled Birch-Plywood Wing Relief (EXT-03/09)
     seam_mask = np.zeros((H, W), dtype=np.float32)
-    for sy in (2.14, 1.76, 1.32, 0.88, 0.62):
-        seam_mask = np.maximum(seam_mask, np.exp(-((y - sy) / 0.0065) ** 2) * is_fuse)
+    # Forward cowling circumferential seams only (zero washboard corrugation!)
+    for sy in (2.14, 1.62, 0.77, 0.54):
+        seam_mask = np.maximum(seam_mask, 0.72 * np.exp(-((y - sy) / 0.0055) ** 2) * is_fuse)
 
-    cowl_zone = (is_fuse & (y > 0.60) & (y < 2.26)).astype(np.float32)
+    cowl_zone = (is_fuse & (y > 0.56) & (y < 2.26)).astype(np.float32)
     ang_cowl = np.arctan2(z, x)
-    for a_deg in (-150, -90, -30, 30, 90, 150):
+    # Subtle cowling access-panel horizontal break lines
+    for a_deg in (-145, -35, 35, 145):
         da = np.abs(np.arctan2(np.sin(ang_cowl - math.radians(a_deg)), np.cos(ang_cowl - math.radians(a_deg))))
-        seam_mask = np.maximum(seam_mask, np.exp(-((da / 0.015) ** 2)) * cowl_zone)
+        seam_mask = np.maximum(seam_mask, 0.55 * np.exp(-((da / 0.012) ** 2)) * cowl_zone)
 
-    # Subtle aft plywood monocoque skin joints
+    # Very subtle aft plywood monocoque skin joints
     for sy in (-0.26, -1.52, -2.68, -3.72, -4.60):
-        seam_mask = np.maximum(seam_mask, 0.52 * np.exp(-((y - sy) / 0.008) ** 2) * is_fuse)
+        seam_mask = np.maximum(seam_mask, 0.24 * np.exp(-((y - sy) / 0.007) ** 2) * is_fuse)
 
-    # Wing spar lines & automatic leading-edge slats (|X| = 2.48..4.68)
+    # Wing spar lines (soft putty-filled wood) & crisp automatic leading-edge metal slats (|X| = 2.48..4.68)
     w_le = np.interp(ax, _WING_X, _WING_LE_Y)
     w_te = np.interp(ax, _WING_X, _WING_TE_Y)
     w_chord = np.maximum(0.15, w_le - w_te)
     w_frac = np.clip((w_le - y) / w_chord, 0.0, 1.0)
-    for cf in (0.14, 0.30, 0.68):
-        w_line = np.exp(-(((w_frac - cf) * w_chord) / 0.0065) ** 2) * is_wing * (ax > 0.62)
-        seam_mask = np.maximum(seam_mask, w_line * (1.0 if cf == 0.14 else 0.70))
-    slat_end = (np.exp(-((ax - 2.48) / 0.007) ** 2) + np.exp(-((ax - 4.68) / 0.007) ** 2)) * (w_frac < 0.16) * is_wing
-    seam_mask = np.maximum(seam_mask, slat_end)
-    for rx in (1.10, 1.80, 2.48, 3.10, 3.85, 4.45):
-        seam_mask = np.maximum(seam_mask, 0.62 * np.exp(-((ax - rx) / 0.007) ** 2) * is_wing)
+    # Crisp leading-edge slat line on outer wing panels only; very faint spar lines inboard
+    slat_line = np.exp(-(((w_frac - 0.14) * w_chord) / 0.0060) ** 2) * is_wing * smoothstep(2.44, 2.52, ax) * (1.0 - smoothstep(4.65, 4.72, ax))
+    seam_mask = np.maximum(seam_mask, 0.78 * slat_line)
+    for cf in (0.30, 0.68):
+        w_line = np.exp(-(((w_frac - cf) * w_chord) / 0.0060) ** 2) * is_wing * (ax > 0.62)
+        seam_mask = np.maximum(seam_mask, 0.22 * w_line)
+    slat_end = (np.exp(-((ax - 2.48) / 0.006) ** 2) + np.exp(-((ax - 4.68) / 0.006) ** 2)) * (w_frac < 0.16) * is_wing
+    seam_mask = np.maximum(seam_mask, 0.75 * slat_end)
+    for rx in (1.10, 2.48, 3.10):
+        seam_mask = np.maximum(seam_mask, 0.22 * np.exp(-((ax - rx) / 0.0065) ** 2) * is_wing)
 
     t_le = np.interp(ax, _TAIL_X, _TAIL_LE_Y)
     t_te = np.interp(ax, _TAIL_X, _TAIL_TE_Y)
     t_chord = np.maximum(0.15, t_le - t_te)
     t_frac = np.clip((t_le - y) / t_chord, 0.0, 1.0)
-    seam_mask = np.maximum(seam_mask, 0.68 * np.exp(-(((t_frac - 0.35) * t_chord) / 0.006) ** 2) * is_tail)
+    seam_mask = np.maximum(seam_mask, 0.28 * np.exp(-(((t_frac - 0.35) * t_chord) / 0.006) ** 2) * is_tail)
 
-    # Dzus fasteners along forward metal cowling
-    dzus_u = np.sin((y - 0.62) * 48.0) ** 24
-    dzus_v = np.sin(ang_cowl * 28.0) ** 24
-    dzus = (dzus_u * np.exp(-((ax - 0.58) / 0.12) ** 2) + dzus_v * (np.exp(-((y - 1.76) / 0.025) ** 2) + np.exp(-((y - 0.88) / 0.025) ** 2))) * cowl_zone
+    # Discrete fine Dzus fasteners ONLY directly adjacent to the two real cowl clamp rings (NO full-cowl ribbing!)
+    dzus_dots = (np.sin(ang_cowl * 24.0) ** 32) * (
+        np.exp(-((y - 1.59) / 0.008) ** 2) + np.exp(-((y - 0.80) / 0.008) ** 2)
+    ) * cowl_zone
 
     # Fabric rib scalloping on ailerons, elevators, and rudder (tag == 2)
     rib_wing = np.cos(ax * math.tau / 0.16) * (~is_rudder) * is_ctrl
     rib_rud = np.cos(z * math.tau / 0.14) * is_rudder
-    fabric_relief = 0.22 * (rib_wing + rib_rud)
+    fabric_relief = 0.20 * (rib_wing + rib_rud)
 
     height = (
-        -0.75 * seam_mask
-        - 0.25 * dzus
+        -0.55 * seam_mask
+        + 0.32 * clamp_band
+        - 0.18 * dzus_dots
         + fabric_relief
-        + 0.07 * (n_fine - 0.5) * (1.0 - 0.5 * is_fuse)
-        + 0.04 * (n_micro - 0.5)
+        + 0.045 * (n_fine - 0.5) * (1.0 - 0.5 * is_fuse)
+        + 0.025 * (n_micro - 0.5)
     )
 
-    albedo = albedo * (1.0 - 0.20 * seam_mask[..., None])
-    ao_cavity = np.clip(ao * (1.0 - 0.28 * seam_mask), 0.20, 1.0)
+    albedo = albedo * (1.0 - 0.14 * seam_mask[..., None])
+    ao_cavity = np.clip(ao * (1.0 - 0.20 * seam_mask), 0.25, 1.0)
 
-    # 7. Weathering: ASh-82FN Lower-Flank Exhaust Soot, ShVAK Scorch, Mid-Belly Oil Cooler Streak & Chipping
-    ex_dy = np.clip(0.76 - y, 0.0, 3.0)
-    ex_valid = ((y < 0.78) & (y > -2.20) & (ax > 0.34)).astype(np.float32)
-    ex_spread_z = 0.13 + 0.09 * ex_dy
-    ex_center_z = -0.28 - 0.04 * ex_dy
-    ex_profile = np.exp(-((z - ex_center_z) / ex_spread_z) ** 2) * np.exp(-ex_dy / 1.10) * ex_valid * (is_fuse | is_wing)
-    ex_soot = np.clip(ex_profile * (0.68 + 0.42 * n_med), 0.0, 0.82)
-    ex_core = np.clip(ex_profile ** 1.8 * (0.60 + 0.35 * n_fine), 0.0, 0.50)
-    albedo = albedo * (1.0 - ex_soot[..., None]) + COL_SOOT_BROWN * (0.55 * ex_soot[..., None]) + COL_SOOT_DARK * (0.45 * ex_soot[..., None])
-    albedo = albedo * (1.0 - 0.36 * ex_core[..., None]) + COL_SOOT_LEAD * (0.36 * ex_core[..., None])
+    # 7. Weathering: Controlled ASh-82FN Exhaust Streak aft of stainless shield, subtle ShVAK scorch & oil streak
+    ex_dy = np.clip(0.45 - y, 0.0, 2.5)
+    ex_valid = ((y < 0.45) & (y > -1.80) & (ax > 0.36)).astype(np.float32) * (1.0 - 0.85 * heat_plate)
+    ex_spread_z = 0.08 + 0.06 * ex_dy
+    ex_center_z = -0.26 - 0.03 * ex_dy
+    ex_profile = np.exp(-((z - ex_center_z) / ex_spread_z) ** 2) * np.exp(-ex_dy / 0.85) * ex_valid * (is_fuse | is_wing)
+    ex_soot = np.clip(ex_profile * (0.42 + 0.26 * n_med), 0.0, 0.52)
+    ex_core = np.clip(ex_profile ** 1.8 * (0.35 + 0.22 * n_fine), 0.0, 0.30)
+    albedo = albedo * (1.0 - ex_soot[..., None]) + COL_SOOT_BROWN * (0.60 * ex_soot[..., None]) + COL_SOOT_DARK * (0.40 * ex_soot[..., None])
+    albedo = albedo * (1.0 - 0.30 * ex_core[..., None]) + COL_SOOT_LEAD * (0.30 * ex_core[..., None])
 
-    # 2x 20 mm ShVAK upper-nose blast scorching near (|X|=0.130, Y=+1.95..+2.28, Z>+0.36)
+    # Subtle 2x 20 mm ShVAK upper-nose blast scorching near troughs (|X|=0.130, Y=+1.92..+2.24, Z>+0.38)
     gun_dx = np.abs(ax - 0.130)
     gun_scorch = (
         is_fuse.astype(np.float32)
-        * (y >= 1.92) * (y < 2.28)
-        * (z > 0.36)
-        * np.exp(-(gun_dx / 0.038) ** 2)
-        * np.exp(-np.clip(2.26 - y, 0.0, 0.40) / 0.20)
-    ) * 0.48
+        * (y >= 1.92) * (y < 2.24)
+        * (z > 0.38)
+        * np.exp(-(gun_dx / 0.030) ** 2)
+        * np.exp(-np.clip(2.22 - y, 0.0, 0.35) / 0.18)
+    ) * 0.34
     albedo = albedo * (1.0 - gun_scorch[..., None]) + COL_SOOT_DARK * gun_scorch[..., None]
 
     # Aft mid-belly oil cooler seepage streak (behind Y = -2.24)
-    oil_dy = np.clip(-2.24 - y, 0.0, 2.4)
+    oil_dy = np.clip(-2.24 - y, 0.0, 2.2)
     oil_streak = (
         (is_fuse | is_under).astype(np.float32)
-        * (nz < -0.45) * (y < -2.22) * (y > -4.60)
-        * np.exp(-(ax / (0.18 + 0.05 * oil_dy)) ** 2)
-        * np.exp(-oil_dy / 1.35)
-        * smoothstep(0.45, 0.82, n_fine)
-    ) * 0.45
+        * (nz < -0.45) * (y < -2.22) * (y > -4.40)
+        * np.exp(-(ax / (0.15 + 0.04 * oil_dy)) ** 2)
+        * np.exp(-oil_dy / 1.10)
+        * smoothstep(0.48, 0.84, n_fine)
+    ) * 0.34
     albedo = albedo * (1.0 - oil_streak[..., None]) + COL_OIL * oil_streak[..., None]
 
-    # Subtle duralumin cowling seam chipping + wing-root wear + birch leading-edge wear
-    cowl_chip = cowl_zone * (seam_mask > 0.28).astype(np.float32) * smoothstep(0.68, 0.84, n_fine) * 0.58
-    root_chip = (
-        is_wing.astype(np.float32) * smoothstep(0.55, 0.82, nz)
-        * smoothstep(0.62, 0.68, ax) * (1.0 - smoothstep(1.02, 1.08, ax))
-        * smoothstep(-1.38, -1.24, y) * (1.0 - smoothstep(-0.30, -0.16, y))
-        * smoothstep(0.74, 0.88, n_micro) * 0.38
-    )
-    le_wear = is_wing.astype(np.float32) * (w_frac < 0.045) * smoothstep(0.62, 0.85, n_fine) * 0.30
+    # Subtle duralumin cowling seam chipping + leading-edge wear
+    cowl_chip = cowl_zone * (seam_mask > 0.35).astype(np.float32) * smoothstep(0.72, 0.88, n_fine) * 0.42
+    le_wear = is_wing.astype(np.float32) * (w_frac < 0.035) * smoothstep(0.68, 0.88, n_fine) * 0.22
     albedo = albedo * (1.0 - cowl_chip[..., None]) + COL_METAL_CHIP * cowl_chip[..., None]
-    albedo = albedo * (1.0 - root_chip[..., None]) + COL_METAL_CHIP * root_chip[..., None]
     albedo = albedo * (1.0 - le_wear[..., None]) + COL_PLY_WEAR * le_wear[..., None]
 
     # Subtle airfield dust spray behind main wheel tracks
     mud = (
         is_wing.astype(np.float32) * smoothstep(-0.45, -0.75, nz)
-        * np.exp(-((ax - 1.40) / 0.34) ** 2)
+        * np.exp(-((ax - 1.40) / 0.32) ** 2)
         * smoothstep(0.35, -0.10, y) * (1.0 - smoothstep(-1.45, -1.70, y))
-        * (0.35 + 0.45 * n_med)
-    ) * 0.28
+        * (0.30 + 0.40 * n_med)
+    ) * 0.22
     albedo = albedo * (1.0 - mud[..., None]) + COL_DIRT * mud[..., None]
 
-    albedo = np.clip(albedo * (0.86 + 0.14 * ao_cavity[..., None]), 0.0, 1.0)
+    albedo = np.clip(albedo * (0.88 + 0.12 * ao_cavity[..., None]), 0.0, 1.0)
 
     # 8. ORM (R=AO, G=Roughness, B=Metallic)
-    roughness = np.full((H, W), 0.48, dtype=np.float32)
-    roughness = np.where(is_fuse & (y > 0.60), 0.44, roughness)
-    roughness = np.where(is_wing, 0.43, roughness)        # waxed aerodynamic birch-plywood wing
-    roughness = np.where(is_ctrl, 0.62, roughness)        # doped fabric control surfaces
-    roughness = np.where(is_spin, 0.35, roughness)        # glossy painted crimson spinner
-    roughness = np.where(is_frame, 0.46, roughness)
-    roughness += (n_med - 0.5) * 0.10 + (n_fine - 0.5) * 0.05
-    roughness = roughness * (1.0 - 0.55 * antiglare) + 0.84 * (0.55 * antiglare)
-    roughness = roughness * (1.0 - 0.65 * ex_soot) + 0.86 * (0.65 * ex_soot)
-    roughness = roughness * (1.0 - 0.70 * walkway) + 0.88 * (0.70 * walkway)
-    roughness = roughness * (1.0 - 0.65 * heat_plate) + 0.36 * (0.65 * heat_plate)
-    roughness = roughness * (1.0 - 0.70 * oil_streak) + 0.24 * (0.70 * oil_streak)
-    roughness = roughness * (1.0 - 0.75 * np.maximum(cowl_chip, root_chip)) + 0.28 * (0.75 * np.maximum(cowl_chip, root_chip))
-    roughness = np.clip(roughness, 0.18, 0.94)
+    roughness = np.full((H, W), 0.44, dtype=np.float32)
+    roughness = np.where(is_fuse & (y > 0.56), 0.38, roughness)
+    roughness = np.where(is_wing, 0.39, roughness)        # waxed aerodynamic birch-plywood wing
+    roughness = np.where(is_ctrl, 0.60, roughness)        # doped fabric control surfaces
+    roughness = np.where(is_spin, 0.30, roughness)        # glossy painted crimson spinner
+    roughness = np.where(is_frame, 0.44, roughness)
+    roughness += (n_med - 0.5) * 0.08 + (n_fine - 0.5) * 0.04
+    roughness = roughness * (1.0 - 0.45 * antiglare) + 0.80 * (0.45 * antiglare)
+    roughness = roughness * (1.0 - 0.60 * ex_soot) + 0.84 * (0.60 * ex_soot)
+    roughness = roughness * (1.0 - 0.72 * heat_plate) + 0.32 * (0.72 * heat_plate)
+    roughness = roughness * (1.0 - 0.80 * clamp_band) + 0.26 * (0.80 * clamp_band)
+    roughness = roughness * (1.0 - 0.65 * oil_streak) + 0.24 * (0.65 * oil_streak)
+    roughness = roughness * (1.0 - 0.70 * cowl_chip) + 0.28 * (0.70 * cowl_chip)
+    roughness = np.clip(roughness, 0.18, 0.92)
 
-    metallic = np.full((H, W), 0.03, dtype=np.float32)
-    metallic = np.where(cowl_zone > 0.5, 0.08, metallic)
-    metallic = np.maximum(metallic, 0.76 * heat_plate)
-    metallic = np.maximum(metallic, 0.82 * np.maximum(cowl_chip, root_chip))
+    metallic = np.full((H, W), 0.04, dtype=np.float32)
+    metallic = np.where(cowl_zone > 0.5, 0.10, metallic)
+    metallic = np.maximum(metallic, 0.82 * heat_plate)
+    metallic = np.maximum(metallic, 0.88 * clamp_band)
+    metallic = np.maximum(metallic, 0.80 * cowl_chip)
     metallic = np.clip(metallic, 0.0, 0.92)
 
     # 9. Tangent-Space OpenGL (+Y) Normal Map (4K)
