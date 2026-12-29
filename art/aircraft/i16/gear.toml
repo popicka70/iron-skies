@@ -1,11 +1,16 @@
 # I-16 type 24. The main strut hangs from a cardan at the end of the centre section, swings inward and aft and becomes 183 mm shorter (hand winch,
 # cable). Two rods behind it: the drag rod pulls the leg aft, the foot of the second one slides outboard in the wing. The wheel sits inboard of the strut.
 # Covers on the legs only; the lower half of the wheel cover folds out when the gear is down (manual drawing, photos of the aircraft of B. Safonov).
-base = "514c2482dd1512639b9c81eb0787371b13c87660a3c090df5def9c34d2b37f6e"
-base_size = 14246664
+base = "b70716fb4423c29f427588a2cd043447f042eabe126ce3b6b4a2614650f714e1"
+base_size = 12738569
 
 [materials]
 chrome = [0.80, 0.82, 0.84]
+metal_hub = [0.54, 0.63, 0.68]
+metal_strut = [0.52, 0.64, 0.70]
+door_inner = [0.46, 0.56, 0.62]
+wheel_well = [0.36, 0.42, 0.46]
+wheel_well_rib = [0.42, 0.48, 0.52]
 
 [[clean]]                             # wells that were only painted boxes
 object = "ExteriorHardware"
@@ -55,7 +60,7 @@ tyre = { dia = 0.70, width = 0.15, rim = 0.42, style = "disc", seg = 26 }
 node = [
   { name = "GearStrut", on = "GearMain", pivot = [1.2, 0.2, -0.385], axis = [-0.82858, -0.23178, 0.50965], deg = 24.033, keys = [[0.02, 0], [0.52, 1]] },
   { name = "GearOleo", on = "GearStrut", pivot = [1.2, 0.413, -0.964], dir = [-0.0000, -0.3447, 0.9387], move = 0.1829, move_keys = [[0.04, 0], [0.55, 1]], oleo = 0.12 },
-  { name = "GearCover", on = "GearOleo", pivot = [1.255, 0.57, -1.37], axis = [-0.0450, 0.9355, 0.3504], deg = 95, keys = [[0, 0], [0.40, 0], [0.82, 1]] },
+  { name = "GearCover", on = "GearOleo", pivot = [1.255, 0.57, -1.37], axis = [-0.0450, 0.9355, 0.3504], deg = 82, keys = [[0, 0], [0.40, 0], [0.82, 1]] },
   { name = "GearRodFoot", on = "airframe", pivot = [1.1, -0.25, -0.42], dir = [1, 0, 0], move = 0.14, move_keys = [[0.04, 0], [0.60, 1]] },
   { name = "GearRodYaw", on = "airframe", pivot = [1.21, -0.25, -0.4], axis = [0, 0, 1], deg = 69.68, keys = [[0, 0.0], [0.1, -0.002], [0.2, 0.217], [0.3, 0.454], [0.4, 0.665], [0.5, 0.825], [0.6, 0.909], [0.68, 0.953], [0.76, 0.982], [0.82, 0.995], [0.86, 1.0]] },
   { name = "GearRodCover", on = "GearRodYaw", pivot = [1.21, -0.25, -0.4], axis = [0.9983, 0.0579, 0], deg = 44.56, keys = [[0, 0.0], [0.1, -0.046], [0.2, -0.105], [0.3, -0.087], [0.4, 0.006], [0.5, 0.158], [0.6, 0.374], [0.68, 0.56], [0.76, 0.753], [0.82, 0.901], [0.86, 1.0]] },

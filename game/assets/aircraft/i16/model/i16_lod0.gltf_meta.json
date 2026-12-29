@@ -3,30 +3,33 @@
   "source": "i16_lod0.glb",
   "bounds": {
     "min": [
-      -4.512,
-      -4.305,
+      -4.505,
+      -4.2949,
       -1.669
     ],
     "max": [
-      4.512,
+      4.505,
       1.8338,
       1.4261
     ],
     "size": [
-      9.024,
-      6.1388,
+      9.01,
+      6.1287,
       3.0951
     ]
   },
   "expected_span_m": 9.0,
   "expected_length_m": 6.13,
-  "triangles": 59750,
-  "objects": 120,
-  "meshes": 85,
+  "triangles": 64056,
+  "objects": 119,
+  "meshes": 84,
   "materials": [
     "airframe",
     "chrome",
     "cockpit_dark",
+    "cowl_rim",
+    "cowl_shutter_inner",
+    "cowl_strap",
     "dark",
     "door_inner",
     "engine_grey",
@@ -44,15 +47,14 @@
     "needle",
     "pilot_skin",
     "pilot_tunic",
-    "plywood",
     "port_lens",
     "prop_blade",
     "prop_tip",
     "starboard_lens",
-    "tail_lens",
     "tyre",
     "wheel_well",
-    "wheel_well_rib"
+    "wheel_well_rib",
+    "ws_frame"
   ],
   "images": [
     "i16_camo_ao-i16_camo_orm",
@@ -164,7 +166,6 @@
     "GearWheelTail_dark",
     "GearWheelTail_metal_hub",
     "GearWheelTail_tyre",
-    "NavLightTail",
     "NeedleAirspeed",
     "NeedleAltimeter",
     "NeedleCoolant",
