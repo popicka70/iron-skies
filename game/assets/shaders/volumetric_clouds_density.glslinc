@@ -215,6 +215,7 @@ CloudMatter vc_sample_matter(
     float time_sec,
     float detail_weight,
     float footprint_m,
+    float sheet_footprint_m,
     sampler3D base_noise_tex,
     sampler3D detail_noise_tex,
     sampler2D curl_tex)
@@ -230,10 +231,14 @@ CloudMatter vc_sample_matter(
     vec2 flow_dir = vec2(-sin(wf.flow_angle_rad), -cos(wf.flow_angle_rad));
     // A look that only searches for cloud has a negative weight and finds everything the knobs can reach.
     float search = detail_weight < 0.0 ? 1.0 : 0.0;
-    float med_detail_w = detail_weight * (1.0 - smoothstep(110.0, 360.0, footprint_m));
-    float fine_detail_w = detail_weight * (1.0 - smoothstep(20.0, 62.0, footprint_m));
+    float detail_pos = max(detail_weight, 0.0);
+    // Multi-octave Nyquist-bandlimited detail cascade matched to each channel's world wavelength:
+    // med (.r @ 1280m = 320m), fine (fn.r @ 512m = 128m, dn.g = 160m), micro (fn.g = 64m, fn.b = 32m).
+    float med_detail_w = detail_pos * (1.0 - smoothstep(110.0, 320.0, footprint_m));
+    float fine_detail_w = detail_pos * (1.0 - smoothstep(45.0, 130.0, footprint_m));
+    float micro_detail_w = detail_pos * (1.0 - smoothstep(14.0, 44.0, footprint_m));
 
-    if (has_low && alt_msl_m >= wf.low_base_m - 80.0 && alt_msl_m <= low_top_m + 260.0) {
+    if (has_low && alt_msl_m >= wf.low_base_m - 100.0 && alt_msl_m <= low_top_m + 340.0) {
         vec2 adv_en = pos_en_m + low_adv_en_m;
         vec2 curl = textureLod(curl_tex, adv_en / VC_CURL_TILE_M, 0.0).rg * 2.0 - 1.0;
         float flat_w = family.x + family.y;
@@ -260,7 +265,7 @@ CloudMatter vc_sample_matter(
             float h = clamp(above_base / full_m, 0.0, 1.0);
             float inset = mix(mix(vc_dome_inset(h, rim_share, reach), vc_tower_inset(h), tower), vc_anvil_inset(h), anvil_top);
             float dist_m = (wf.low_rim - inset) * unit_m - max(above_base - full_m, 0.0);
-            if (above_base > 0.0 && dist_m > mix(-420.0, -900.0, storm)) {
+            if (above_base > 0.0 && dist_m > mix(-480.0, -960.0, storm)) {
                 // Upper parts lean with the wind. Turrets of 1.3 km on big clouds, of 640 m on small ones,
                 // rounder and stronger towards the top.
                 vec2 lean_en = adv_en - flow_dir * (h * 160.0);
@@ -276,25 +281,31 @@ CloudMatter vc_sample_matter(
                 if (storm > 0.01) {
                     turrets += storm * (textureLod(base_noise_tex, at / (3.0 * VC_BASE_TILE_M), 0.0).g - 0.45) * 1900.0;
                 }
-                dist_m += mix(0.55, 1.0, upper) * turrets + search * 120.0;
+                dist_m += mix(0.55, 1.0, upper) * turrets + search * 235.0;
 
-                // Knobs of 320 m down to a few metres, only near the surface: shreds below, heads above.
-                // Bent, or a high sun would show rows of them at one height.
-                if (med_detail_w > 0.005 && dist_m > -145.0 && dist_m < 260.0) {
+                // Multi-scale cauliflower knobs (320 m -> 160 m -> 128 m -> 64 m -> 32 m), strictly band-limited
+                // by pixel footprint so close clouds are crisp and distant ones never shimmer.
+                if (med_detail_w > 0.005 && dist_m > -235.0 && dist_m < 290.0) {
                     vec4 dn = textureLod(detail_noise_tex,
                         vec3(lean_en, alt_msl_m + 160.0 * bend) / VC_DETAIL_MED_M - vec3(0.0, 0.0, boil), 0.0);
-                    float knobs = (dn.r - 0.35) * 150.0;
-                    float shreds = (dn.a - 0.5) * 200.0;
+                    float knobs = (dn.r - 0.38) * 145.0;
+                    float shreds = (dn.a - 0.5) * 190.0;
                     if (fine_detail_w > 0.01) {
+                        knobs += (fine_detail_w / max(med_detail_w, 1e-4)) * (dn.g - 0.42) * 55.0;
                         vec4 fn = textureLod(detail_noise_tex,
                             vec3(lean_en.yx, alt_msl_m + 90.0 * bend) / VC_DETAIL_FINE_M - vec3(0.0, 0.0, boil * 1.6), 0.0);
-                        knobs += fine_detail_w * (fn.r - 0.35) * 70.0;
-                        shreds += fine_detail_w * (fn.a - 0.5) * 90.0;
+                        float f_rel = fine_detail_w / max(med_detail_w, 1e-4);
+                        float m_rel = micro_detail_w / max(med_detail_w, 1e-4);
+                        knobs += f_rel * (fn.r - 0.40) * 82.0
+                            + m_rel * ((fn.g - 0.45) * 44.0 + (fn.b - 0.48) * 20.0);
+                        shreds += f_rel * (fn.a - 0.5) * 90.0;
                     }
-                    dist_m += med_detail_w * mix(shreds * 0.6, knobs, upper) * mix(1.0, 0.6, storm);
+                    dist_m += med_detail_w * mix(shreds * 0.6, knobs, upper) * mix(1.0, 0.65, storm);
                 }
 
-                float heap = smoothstep(0.0, mix(110.0, 36.0, upper), dist_m) * smoothstep(0.0, min(full_m * 0.3, 40.0), above_base);
+                // Crisp condensation boundary up close, widening smoothly with pixel footprint at range.
+                float edge_m = max(mix(52.0, 16.0, upper), footprint_m * 1.15);
+                float heap = smoothstep(0.0, edge_m, dist_m) * smoothstep(0.0, min(full_m * 0.25, 28.0), above_base);
                 float left = 1.0 - clamp(wf.low_rim / reach, 0.0, 1.0);
                 float top_share = mix(rim_share + (1.0 - rim_share) * (1.0 - left * left * left),
                     mix(VC_TOWER_RIM, 1.0, clamp(wf.low_rim / VC_TOWER_REACH, 0.0, 1.0)), tower);
@@ -304,36 +315,55 @@ CloudMatter vc_sample_matter(
             }
         }
         if (flat_w > 0.01) {
-            // Sheets: the noise lifts and lowers the top instead of moving the sides. Seams between the
-            // elements are thin and open first where the sheet ends.
+            // Sheets: the noise lifts and lowers the top and sculpts stratocumulus rims. Horizontal detail
+            // band-limits against the projected sheet footprint so grazing horizon views never shimmer.
+            float sheet_foot = max(footprint_m, sheet_footprint_m * 0.65);
+            float s_med_w = detail_pos * (1.0 - smoothstep(110.0, 320.0, sheet_foot));
+            float s_fine_w = detail_pos * (1.0 - smoothstep(45.0, 130.0, sheet_foot));
+            float s_micro_w = detail_pos * (1.0 - smoothstep(16.0, 48.0, sheet_foot));
+
             float lump = vc_sheet_lump(adv_en, family, base_noise_tex);
             float rim = wf.low_rim + 0.9 * family.y * (lump - 0.55) * (1.0 - smoothstep(0.3, 1.2, wf.low_rim));
             float lobes = textureLod(base_noise_tex, vec3(vc_rot_pos(adv_en + curl * 260.0) / VC_CELL2D_SMALL_M, 0.47), 0.0).r;
-            float dist_m = rim * unit_m + (lobes - 0.52) * 700.0;
+            float dist_m = rim * unit_m + (lobes - 0.52) * 700.0 + search * 240.0;
             float thick_m = full_m * mix(1.0, mix(0.72, 0.30, family.y), 1.0 - lump);
             float left = 1.0 - clamp(dist_m / unit_m, 0.0, 1.0);
             thick_m *= rim_share + (1.0 - rim_share) * (1.0 - left * left * left);
             float sheet_base_m = base_m + full_m * 0.22 * family.y * (1.0 - lump);
             float top_m = sheet_base_m + thick_m;
-            if (dist_m > 0.0 && alt_msl_m < top_m + 90.0 && alt_msl_m > sheet_base_m - 60.0) {
+            // Gate strictly below the max positive (ragged*2 + side_billow <= 220 m) so no vertical clip step forms.
+            if (dist_m > -280.0 && alt_msl_m < top_m + 150.0 && alt_msl_m > sheet_base_m - 80.0) {
                 float scale = min(full_m / 400.0, 1.0);
                 float relief = (textureLod(base_noise_tex, vec3(vc_rot_neg(adv_en), alt_msl_m) / (0.5 * VC_BASE_TILE_M), 0.0).g - 0.45)
-                    * mix(70.0, 170.0, family.y) + search * 50.0;
-                float ragged = 0.0;
-                if (med_detail_w > 0.005) {
+                    * mix(70.0, 175.0, family.y) + search * 120.0;
+                float ragged = search * 60.0;
+                float side_billow = 0.0;
+                if (s_med_w > 0.005) {
                     vec4 dn = textureLod(detail_noise_tex, vec3(adv_en, alt_msl_m) / VC_DETAIL_MED_M - vec3(0.0, 0.0, boil), 0.0);
-                    relief += med_detail_w * (dn.r - 0.35) * mix(34.0, 70.0, family.y);
-                    ragged = med_detail_w * (dn.a - 0.5) * 70.0;
-                    if (fine_detail_w > 0.01) {
-                        relief += fine_detail_w * mix(12.0, 24.0, family.y) * (textureLod(detail_noise_tex,
-                            vec3(adv_en.yx, alt_msl_m) / VC_DETAIL_FINE_M - vec3(0.0, 0.0, boil * 1.6), 0.0).r - 0.35);
+                    relief += s_med_w * (dn.r - 0.38) * mix(36.0, 82.0, family.y);
+                    ragged = s_med_w * (dn.a - 0.5) * 70.0;
+                    side_billow = s_med_w * (dn.r - 0.42) * 110.0 * family.y;
+                    if (s_fine_w > 0.01) {
+                        relief += s_fine_w * (dn.g - 0.42) * mix(14.0, 38.0, family.y);
+                        vec4 fn = textureLod(detail_noise_tex,
+                            vec3(adv_en.yx, alt_msl_m) / VC_DETAIL_FINE_M - vec3(0.0, 0.0, boil * 1.6), 0.0);
+                        relief += s_fine_w * mix(16.0, 42.0, family.y) * (fn.r - 0.40)
+                            + s_micro_w * mix(8.0, 22.0, family.y) * (fn.g - 0.45);
+                        ragged += s_fine_w * (fn.a - 0.5) * 36.0;
+                        side_billow += (s_fine_w * (fn.r - 0.42) * 58.0 + s_micro_w * (fn.g - 0.45) * 28.0) * family.y;
                     }
                 }
                 float to_top_m = top_m + relief * scale - alt_msl_m;
                 float to_base_m = alt_msl_m - sheet_base_m + ragged * scale;
-                float sheet = smoothstep(0.0, mix(34.0, 24.0, family.y), to_top_m)
-                    * smoothstep(0.0, mix(80.0, 45.0, family.y) * scale, to_base_m)
-                    * smoothstep(0.0, 120.0, dist_m + ragged * 2.0);
+                float top_edge = max(mix(28.0, 14.0, family.y), footprint_m * 1.0);
+                float rim_edge = max(mix(95.0, 42.0, family.y), sheet_foot * 0.90);
+                // Smoothly zero density before wf.low_rim reaches -VC_RIM_REACH so the vc_has_low gate
+                // never clips billowing rims along a hard CloudMap texel edge.
+                float rim_guard = smoothstep(-VC_RIM_REACH, -VC_RIM_REACH + 0.16, wf.low_rim);
+                float sheet = smoothstep(0.0, top_edge, to_top_m)
+                    * smoothstep(0.0, mix(65.0, 36.0, family.y) * scale, to_base_m)
+                    * smoothstep(0.0, rim_edge, dist_m + ragged * 2.0 + side_billow)
+                    * rim_guard;
                 float share = clamp(to_base_m / max(thick_m, 1.0), 0.0, 1.0);
                 d += sheet * flat_w * mix(0.6, 1.0, smoothstep(0.0, 0.40, share));
                 above_m = mix(above_m, max(to_top_m, 0.0), flat_w);
@@ -347,20 +377,37 @@ CloudMatter vc_sample_matter(
     // The upper part of a tower is drawn above; this deck is for separate layers and the anvil, which also
     // covers the sloping sides of its tower.
     float mid_w = 1.0 - tower * vc_young_storm(wf);
-    if (has_mid && mid_w > 0.02 && alt_msl_m >= wf.mid_base_m - 60.0 && alt_msl_m <= wf.mid_top_m + 60.0) {
+    if (has_mid && mid_w > 0.02 && alt_msl_m >= wf.mid_base_m - 90.0 && alt_msl_m <= wf.mid_top_m + 90.0) {
         vec2 adv_en = pos_en_m + mid_adv_en_m;
         vec2 curl = textureLod(curl_tex, adv_en / VC_CURL_TILE_M, 0.0).rg * 2.0 - 1.0;
         float anvil = smoothstep(0.05, 0.15, wf.storm_weight);
         float w_lens = smoothstep(0.62, 0.80, wf.mid_type) * (1.0 - anvil);
         float w_ac = smoothstep(0.24, 0.46, wf.mid_type) * (1.0 - anvil) * (1.0 - w_lens);
 
+        // Projected horizontal footprint along the flat mid-deck prevents grazing-angle Ac shimmer.
+        float ac_foot = max(footprint_m, sheet_footprint_m * 0.72);
+        float ac_meso_band = 1.0 - smoothstep(260.0, 720.0, ac_foot);
+        float ac_cell_band = 1.0 - smoothstep(115.0, 330.0, ac_foot);
+        float ac_sub_band = 1.0 - smoothstep(48.0, 145.0, ac_foot);
+        float ac_med_w = detail_pos * (1.0 - smoothstep(95.0, 290.0, ac_foot));
+        float ac_fine_w = detail_pos * (1.0 - smoothstep(32.0, 105.0, ac_foot));
+
         vec2 warped = adv_en + curl * (280.0 * (1.0 - w_lens));
         vec4 sheet = textureLod(base_noise_tex, vec3(vc_rot_neg(warped) / VC_CELL2D_TILE_M, alt_msl_m / 6400.0), 0.0);
-        // Altocumulus is a patch of small elements of 320 m, finer than the map can hold.
+        // Altocumulus: 640 m meso-clumps carry broken texture out toward the horizon while 320 m elements
+        // and 160 m sub-puffs resolve overhead, smoothly band-limiting toward their mean without flat discs.
         float lump = 1.0;
         if (w_ac > 0.01) {
-            vec4 cells = textureLod(detail_noise_tex, vec3(vc_rot_pos(warped) / VC_DETAIL_MED_M, 0.21), 0.0);
-            lump = mix(1.0, smoothstep(0.30, 0.85, cells.r), w_ac * (1.0 - smoothstep(150.0, 500.0, footprint_m)));
+            float meso = textureLod(base_noise_tex, vec3(vc_rot_neg(warped) / (0.5 * VC_BASE_TILE_M), 0.43), 0.0).g;
+            float meso_lump = mix(0.55, smoothstep(0.24, 0.78, meso), ac_meso_band);
+            float cell_lump = meso_lump;
+            if (ac_cell_band > 0.01) {
+                vec4 cells = textureLod(detail_noise_tex, vec3(vc_rot_pos(warped) / VC_DETAIL_MED_M, 0.21), 0.0);
+                float cell_shape = mix(cells.r, cells.r * 0.68 + cells.g * 0.32, ac_sub_band);
+                float fine_lump = smoothstep(0.28, 0.76, cell_shape);
+                cell_lump = mix(meso_lump, fine_lump * 0.78 + meso_lump * 0.22, ac_cell_band);
+            }
+            lump = mix(1.0, cell_lump, w_ac);
         }
         float full_m = max(wf.mid_top_m - wf.mid_base_m, 60.0);
         // Elements are flatter than wide; the layer keeps its optical depth.
@@ -369,18 +416,42 @@ CloudMatter vc_sample_matter(
         float base_m = wf.mid_base_m + 0.35 * (full_m - thick_m);
         float h = clamp((alt_msl_m - base_m) / thick_m, 0.0, 1.0);
         float rim_share = mix(0.85, 0.50, max(w_ac, w_lens));
-        float inside = wf.mid_rim + 1.5 * w_ac * (lump - 0.65) * (1.0 - 0.7 * smoothstep(0.4, 1.6, wf.mid_rim))
+        // Guard altocumulus against hard CloudMap texel cutoffs at wf.mid_rim == -VC_RIM_REACH without clipping storm anvils.
+        float mid_rim_guard = mix(1.0, smoothstep(-VC_RIM_REACH, -VC_RIM_REACH + 0.20, wf.mid_rim), w_ac);
+        float inside = wf.mid_rim + 1.45 * w_ac * (lump - 0.62) * (1.0 - 0.7 * smoothstep(0.4, 1.6, wf.mid_rim))
             - vc_dome_inset(h, rim_share, 1.0);
-        if (inside > -VC_RIM_REACH && alt_msl_m > base_m && alt_msl_m < base_m + thick_m) {
-            float s = inside + (sheet.r - 0.52) * 0.9 * (1.0 - w_lens);
-            float d = clamp(s / mix(0.5, 0.16, w_lens), 0.0, 1.0);
-            if (d > 0.002 && med_detail_w > 0.005 && w_lens < 0.9) {
-                vec4 dn = textureLod(detail_noise_tex, vec3(warped / VC_DETAIL_MED_M, alt_msl_m / VC_DETAIL_MED_M), 0.0);
-                float cut = 1.0 - (dn.r * 0.55 + dn.g * 0.30 + dn.b * 0.15);
-                float surface = 1.0 - smoothstep(0.25, 0.95, d);
-                d = vc_remap_clamped(d, cut * mix(0.30, 0.45, w_ac) * med_detail_w * surface, 1.0, 0.0, 1.0);
+        float search_pad_m = search * 45.0;
+        if (inside > -VC_RIM_REACH && alt_msl_m > base_m - search_pad_m && alt_msl_m < base_m + thick_m + search_pad_m) {
+            float s = inside + (sheet.r - 0.52) * 0.9 * (1.0 - w_lens) + search * 0.22 * w_ac;
+            vec4 dn = vec4(0.5);
+            vec4 fn = vec4(0.5);
+            bool sampled_dn = false;
+            if (s > -0.22 && ac_med_w > 0.005 && w_lens < 0.9) {
+                dn = textureLod(detail_noise_tex, vec3(warped / VC_DETAIL_MED_M, alt_msl_m / VC_DETAIL_MED_M), 0.0);
+                sampled_dn = true;
+                float lobe_disp = (dn.r - 0.45) * 0.18;
+                if (ac_fine_w > 0.01) {
+                    fn = textureLod(detail_noise_tex, vec3(warped.yx / VC_DETAIL_FINE_M, alt_msl_m / VC_DETAIL_FINE_M), 0.0);
+                    lobe_disp += (ac_fine_w / max(ac_med_w, 1e-4)) * (fn.r - 0.45) * 0.11;
+                }
+                // Displace altocumulus lobes slightly before clamping so Worley facets break into fluffy puffs.
+                s += lobe_disp * ac_med_w * w_ac;
             }
-            d *= smoothstep(0.0, 0.16, h) * (1.0 - smoothstep(0.80, 1.0, h));
+            float ramp = mix(mix(0.50, mix(0.34, 0.48, 1.0 - ac_cell_band), w_ac), 0.16, w_lens);
+            float d = clamp(s / ramp, 0.0, 1.0) * mid_rim_guard;
+            if (d > 0.002 && sampled_dn) {
+                float cut = 1.0 - (dn.r * 0.50 + dn.g * 0.32 + dn.b * 0.18);
+                if (ac_fine_w > 0.01) {
+                    float fine_cut = 1.0 - (fn.r * 0.52 + fn.g * 0.34 + fn.b * 0.14);
+                    float fine_mix = ac_fine_w / max(ac_med_w, 1e-4);
+                    cut = mix(cut, cut * 0.48 + fine_cut * 0.52, 0.68 * fine_mix);
+                }
+                float surface = 1.0 - smoothstep(0.20, 0.95, d);
+                d = vc_remap_clamped(d, cut * mix(0.32, 0.56, w_ac) * ac_med_w * surface, 1.0, 0.0, 1.0);
+            }
+            if (search < 0.5) {
+                d *= smoothstep(0.0, 0.14, h) * (1.0 - smoothstep(0.82, 1.0, h));
+            }
             float ext = d * wf.mid_ext * mid_w * min(full_m / element_m, 3.0);
             if (ext > m.ext) {
                 m = CloudMatter(ext, 1.0, base_m + thick_m - alt_msl_m, alt_msl_m - base_m);
@@ -397,8 +468,9 @@ float vc_high_cover(CloudWeatherSample wf) {
 }
 
 // High ice cloud at a place, 0 to about 1: fibres along the wind (high_type near 0), ripples (0.5) or a
-// veil (1).
-float vc_cirrus(vec2 pos_en_m, CloudWeatherSample wf, vec2 high_adv_en_m, sampler3D detail_noise_tex, sampler2D curl_tex) {
+// veil (1). Every high-frequency octave band-limits smoothly against the projected sheet footprint so
+// overhead wisps and ripples stay crisp while grazing horizon angles never alias or shimmer.
+float vc_cirrus(vec2 pos_en_m, CloudWeatherSample wf, vec2 high_adv_en_m, float sheet_footprint_m, sampler3D detail_noise_tex, sampler2D curl_tex) {
     if (wf.high_rim <= -0.98) {
         return 0.0;
     }
@@ -411,21 +483,54 @@ float vc_cirrus(vec2 pos_en_m, CloudWeatherSample wf, vec2 high_adv_en_m, sample
     float w_cc = smoothstep(0.22, 0.44, wf.high_type) * (1.0 - smoothstep(0.58, 0.78, wf.high_type));
     float w_cs = smoothstep(0.60, 0.86, wf.high_type);
 
+    float w_hairs = 1.0 - smoothstep(110.0, 340.0, sheet_footprint_m);
+    float w_threads = 1.0 - smoothstep(45.0, 145.0, sheet_footprint_m);
+    float w_grains = 1.0 - smoothstep(100.0, 320.0, sheet_footprint_m);
+    float w_fine = 1.0 - smoothstep(25.0, 85.0, sheet_footprint_m);
+
     // Fibres: ice that falls out of small heads and is drawn out by the wind, so noise stretched about ten
     // times along the wind and bent by slow eddies.
     vec2 bent = aligned + curl * vec2(1500.0, 3200.0);
     float strands = textureLod(detail_noise_tex, vec3(bent * vec2(1.0 / 46000.0, 1.0 / 6200.0), 0.22), 0.0).a;
-    float hairs = textureLod(detail_noise_tex, vec3(bent * vec2(1.0 / 17000.0, 1.0 / 1500.0) + strands * 0.05, 0.68), 0.0).a;
-    float threads = textureLod(detail_noise_tex, vec3(bent.yx * vec2(1.0 / 640.0, 1.0 / 8200.0), 0.41), 0.0).a;
+    float hairs_raw = w_hairs > 0.01
+        ? textureLod(detail_noise_tex, vec3(bent * vec2(1.0 / 17000.0, 1.0 / 1500.0) + strands * 0.05, 0.68), 0.0).a
+        : 0.5;
+    float hairs = mix(0.5, hairs_raw, w_hairs);
+    float threads_raw = w_threads > 0.01
+        ? textureLod(detail_noise_tex, vec3(bent.yx * vec2(1.0 / 640.0, 1.0 / 8200.0), 0.41), 0.0).a
+        : 0.5;
+    float threads = mix(0.5, threads_raw, w_threads);
     float fibres = strands * 0.50 + hairs * 0.32 + threads * 0.18;
-    // Ripples: grains of a few hundred metres.
-    float grains = textureLod(detail_noise_tex, vec3((aligned + curl * 900.0) * vec2(1.0 / 2100.0, 1.0 / 2600.0), 0.44), 0.0).g;
+    if (w_fine > 0.01) {
+        float wisps = textureLod(detail_noise_tex, vec3(bent * vec2(1.0 / 4200.0, 1.0 / 420.0), 0.79), 0.0).a;
+        fibres = clamp(fibres + w_fine * (wisps - 0.5) * 0.24, 0.0, 1.0);
+    }
+
+    // Ripples: mackerel-sky wavelets with fine overhead breakup, smoothly fading toward their mean near the horizon.
+    float grains = 0.55;
+    float cc_patch_noise = fibres;
+    if (w_cc > 0.01) {
+        vec2 gpos = aligned + curl * 1100.0;
+        // Isotropic macro breakup avoids dragging cirrocumulus cell gaps into 10:1 smeared streaks overhead.
+        cc_patch_noise = textureLod(detail_noise_tex, vec3(gpos * vec2(1.0 / 9500.0, 1.0 / 7200.0), 0.33), 0.0).a;
+        if (w_grains > 0.01) {
+            float g0 = textureLod(detail_noise_tex, vec3(gpos * vec2(1.0 / 2100.0, 1.0 / 2600.0), 0.44), 0.0).g;
+            float g_comb = g0;
+            if (w_fine > 0.01) {
+                vec4 gf = textureLod(detail_noise_tex, vec3(gpos.yx * vec2(1.0 / 1350.0, 1.0 / 1650.0), 0.63), 0.0);
+                g_comb = mix(g0, g0 * 0.60 + gf.g * 0.26 + gf.a * 0.14, w_fine);
+            }
+            grains = mix(0.55, g_comb, w_grains);
+        }
+    }
 
     // The streaks fray the patch of the map, so its outline never shows.
-    float patch_en = wf.high_rim + (fibres - 0.5) * mix(3.6, 1.2, w_cs);
-    float high_cover = smoothstep(-0.7, 1.3, patch_en) * smoothstep(-0.98, -0.55, wf.high_rim);
+    float fray = mix(fibres, cc_patch_noise, w_cc);
+    float patch_en = wf.high_rim + (fray - 0.5) * mix(mix(3.6, 2.4, w_cc), 1.2, w_cs);
+    float high_cover = smoothstep(-0.78, 1.20, patch_en) * smoothstep(-0.98, mix(-0.55, -0.82, w_cc), wf.high_rim);
     float body = smoothstep(0.30, 0.78, fibres);
-    body = mix(body, body * 0.3 + 0.9 * smoothstep(0.35, 0.80, grains), w_cc);
+    float cc_body = mix(0.22, 0.36, cc_patch_noise) + 0.86 * smoothstep(0.32, 0.74, grains);
+    body = mix(body, cc_body, w_cc);
     body = mix(body, 0.75 + 0.5 * (fibres - 0.5), w_cs);
     return clamp(body, 0.0, 1.0) * high_cover;
 }

@@ -83,14 +83,14 @@ public static class VolumetricCloudModel
     public const double EdgeTransitionMeters = 120.0;
 
     /// <summary>Deterministic longest-edge caps for internal volumetric cloud raymarch targets.</summary>
-    public const int MaxLowResExtentLow = 640;
-    public const int MaxLowResExtentMedium = 800;
-    public const int MaxLowResExtentHigh = 960;
-    public const int MaxLowResExtentUltra = 1920;
+    public const int MaxLowResExtentLow = 800;
+    public const int MaxLowResExtentMedium = 1280;
+    public const int MaxLowResExtentHigh = 1600;
+    public const int MaxLowResExtentUltra = 2048;
 
     private static readonly VolumetricCloudQualityConfig LowQuality = new(
         Preset: GraphicsQualityPreset.Low,
-        ResolutionScale: 0.25,
+        ResolutionScale: 0.35,
         CheckerboardSize: 2,
         PrimarySteps: 28,
         LightSteps: 4);
@@ -104,17 +104,16 @@ public static class VolumetricCloudModel
 
     private static readonly VolumetricCloudQualityConfig HighQuality = new(
         Preset: GraphicsQualityPreset.High,
-        ResolutionScale: 0.50,
+        ResolutionScale: 0.55,
         CheckerboardSize: 2,
         PrimarySteps: 48,
         LightSteps: 6);
 
-    // Spec 0038 L3: CheckerboardSize 2 (a quarter of the rays per frame, history fills the rest) saves
-    // 3.6 ms in the London storm at 3608x2030 and the frames stay within PSNR 53-62 dB of the full march
-    // in three moving views (storm sideways, convective sky, storm with a rotating camera).
+    // Spec 0038 L3: CheckerboardSize 2 (a quarter of the rays per frame, history fills the rest) keeps
+    // 4K Ultra within the ADR-0041 cloud budget while raising buffer resolution so clouds stay sharp.
     private static readonly VolumetricCloudQualityConfig UltraQuality = new(
         Preset: GraphicsQualityPreset.Ultra,
-        ResolutionScale: 0.50,
+        ResolutionScale: 0.65,
         CheckerboardSize: 2,
         PrimarySteps: 64,
         LightSteps: 6);
