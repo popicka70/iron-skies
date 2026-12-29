@@ -996,7 +996,7 @@ def main() -> None:
         restore_shading(n, 32.0)
     restore_shading_clean(
         "ExteriorStatic", 38.0, SHADING, clear_normals,
-        skip_pred=lambda c: (0.30 < abs(c.x) < 0.96 and 0.25 < c.y < 1.38)
+        skip_pred=lambda c: (0.30 < abs(c.x) < 1.40 and 0.25 < c.y < 1.38)
         or (abs(c.x) > 4.56 and c.y > -1.0) or (abs(c.x) > 1.40 and c.y < -3.5),
     )
     clear_normals(("Rudder", "ElevatorL", "ElevatorR", "Fin", "AileronL", "AileronR", "FlapL", "FlapR"), 28.0)

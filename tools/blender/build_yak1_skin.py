@@ -184,17 +184,24 @@ def main() -> None:
     upper = (COL_AMT4 * (1.0 - blend_black) + COL_AMT6 * blend_black) * mottle[..., None]
 
     # Soft AMT-7 Light Blue underside demarcation along lower fuselage flanks & full underwings/radiator
+    # (R2-04: smoothly feather chin directly below spinner y>2.25 so zero triangulated sawtooth band!)
+    nose_t = np.clip((y - 2.22) / 0.42, 0.0, 1.0)
     demarc_z = np.where(
         (tag == 0) | (tag == 5),
-        -0.19 + 0.038 * np.sin(y * 1.35 + 0.4),
+        -0.19 + 0.038 * np.sin(y * 1.35 + 0.4) + 0.075 * nose_t,
         -0.25,
     )
     is_side_fuse = (tag == 0) | (tag == 5)
-    upper_w_fuse = np.clip((z - demarc_z) / 0.15 + 0.5, 0.0, 1.0)
+    feather_z = 0.15 + 0.10 * nose_t
+    upper_w_fuse = np.clip((z - demarc_z) / feather_z + 0.5, 0.0, 1.0)
     upper_w_wing = np.clip((nz + 0.16) / 0.26, 0.0, 1.0)
     fillet = (tag == 1) & (np.abs(x) < 0.78) & (nz > -0.45) & (z > -0.50)
     upper_w_wing = np.where(fillet, np.maximum(upper_w_wing, np.clip((z + 0.50) / 0.05, 0.0, 1.0)), upper_w_wing)
     is_rudder = (tag == 2) & (np.abs(x) < 0.22) & (y < -4.45) & ((z > 0.45) | (z < 0.25) | (np.abs(x) < 0.07))
+    # R2-02: Tuck AMT-7 underside transition cleanly under horizontal stabilizer leading/tip edges (zero frayed blue/grey tip!)
+    is_hstab = ((tag == 1) | ((tag == 2) & (~is_rudder))) & (y < -3.5)
+    upper_w_hstab = np.clip((nz + 0.44) / 0.22, 0.0, 1.0)
+    upper_w_wing = np.where(is_hstab, upper_w_hstab, upper_w_wing)
     upper_w_wing = np.where(is_rudder, 1.0, upper_w_wing)
     upper_w = np.where(is_side_fuse, upper_w_fuse, upper_w_wing)[..., None]
     base = (COL_AMT7 * (0.97 + 0.05 * (mottle - 0.95)[..., None])) * (1.0 - upper_w) + upper * upper_w
@@ -259,9 +266,10 @@ def main() -> None:
     on_fin = ((tag == 7) | is_rudder) & (np.abs(nx) > 0.45) & (z > 0.46)
     base = paint_vvs_star(base, on_fin, y - (-4.64), z - 0.96, radius=0.32)
 
-    #    c) Underwings (|x| = 3.45 m, y = -0.04 m, R = 0.48 m, apex pointing forward +Y)
-    on_wing_bot = ((tag == 1) | ((tag == 2) & (y > -1.3))) & (nz < -0.45) & (np.abs(x) > 1.8)
-    base = paint_vvs_star(base, on_wing_bot, np.abs(x) - 3.45, y + 0.04, radius=0.48)
+    #    c) Underwings (|x| = 3.62 m, y = -0.02 m, R = 0.45 m, apex pointing forward +Y;
+    #       clear of wheel-well UV margin so dilation bleeds pure AMT-7 blue, R2-03!)
+    on_wing_bot = ((tag == 1) | ((tag == 2) & (y > -1.3))) & (nz < -0.45) & (np.abs(x) > 2.4)
+    base = paint_vvs_star(base, on_wing_bot, np.abs(x) - 3.62, y + 0.02, radius=0.45)
 
     # 4. Crisp tactical white "12" forward of fuselage star (reads left-to-right on BOTH sides)
     m_12 = draw_text_mask("12", 360, 240, stroke=28)
@@ -391,8 +399,8 @@ def main() -> None:
     rough = np.where(metal_cowl, 0.64, rough)
     rough = np.where(is_spin, 0.66, rough)
     rough = np.where(ply_wing, 0.68, rough)
-    fillet_mask = (ax > 0.30) & (ax < 0.96) & (y > 0.25) & (y < 1.38)
-    rough = np.where(fillet_mask, np.maximum(rough, 0.74), rough)
+    fillet_mask = (ax > 0.30) & (ax < 1.08) & (y > 0.25) & (y < 1.38)
+    rough = np.where(fillet_mask, np.maximum(rough, 0.82), rough)
     rough = np.where(rear_fab | ctrl_fab, 0.82, rough)
     rough = np.where(is_well, 0.72, rough)
     rough = rough + (0.90 - rough) * np.clip((soot_core + cord_a) * 1.6, 0.0, 1.0)

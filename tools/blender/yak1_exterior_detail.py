@@ -395,11 +395,15 @@ def smooth_nose_and_fair_gun_troughs() -> None:
                     v.co.z = z + (target_z - z) * min(1.0, 0.96 * w_box + 0.04)
                     trough_vs.append(v)
 
-        # Relax trough transition & forward nose/chin vertical flutes while holding open boundaries fixed (R1-05)
+        # Relax trough transition & forward nose/chin vertical flutes while holding open boundaries fixed (R1-05/R2-04)
         nose_vs = [
             v for v in bm.verts
             if not v.is_boundary
-            and ((2.12 < v.co.y < 2.642) or (v.co.y > 1.95 and v.co.z < -0.14 and abs(v.co.x) < 0.32))
+            and ((2.12 < v.co.y < 2.642) or (v.co.y > 1.95 and v.co.z < -0.06 and abs(v.co.x) < 0.34))
+        ]
+        chin_vs = [
+            v for v in bm.verts
+            if not v.is_boundary and v.co.y > 2.18 and v.co.z < -0.06 and abs(v.co.x) < 0.34
         ]
         if trough_vs:
             for fac in (0.48, 0.40, 0.32):
@@ -407,6 +411,10 @@ def smooth_nose_and_fair_gun_troughs() -> None:
         if nose_vs:
             for fac in (0.48, 0.44, 0.38, 0.34, 0.30):
                 bmesh.ops.smooth_vert(bm, verts=nose_vs, factor=fac, use_axis_x=True, use_axis_y=False, use_axis_z=True)
+        if chin_vs:
+            for fac in (0.45, 0.40, 0.35):
+                bmesh.ops.smooth_vert(bm, verts=chin_vs, factor=fac, use_axis_x=True, use_axis_y=True, use_axis_z=True)
+        if nose_vs or chin_vs:
             for v in bm.verts:
                 if v.co.y > 2.635:
                     v.co.y = max(v.co.y, 2.651)
@@ -445,28 +453,40 @@ def add_chin_slot_and_smooth_fillets(merge_into_fn) -> None:
     back_b = [p + Vector((0.0, -0.026, -h * 0.55)) for p, h in zip(pts, prof_h)]
     fs_d = add_loft(slot_dark, [top_f, back_t, back_b, bot_f], closed=False)
     _orient(slot_dark, fs_d, lambda _c: Vector((0.0, 1.0, -0.2)))
-    # Subtle smooth cowl lip bezel framing the slot cleanly
-    lip_top = [p + Vector((0.0, -0.006, +h + 0.006)) for p, h in zip(pts, prof_h)]
-    lip_bot = [p + Vector((0.0, -0.003, -h - 0.006)) for p, h in zip(pts, prof_h)]
+    # Subtle flush cowl lip framing the upper chin bypass slot (R2-04: smooth, zero ridge crease)
+    lip_top = [p + Vector((0.0, -0.005, +h + 0.004)) for p, h in zip(pts, prof_h)]
+    lip_bot = [p + Vector((0.0, -0.003, -h - 0.004)) for p, h in zip(pts, prof_h)]
     fs_l1 = add_loft(slot_lip, [lip_top, top_f], closed=False)
     fs_l2 = add_loft(slot_lip, [bot_f, lip_bot], closed=False)
     _orient(slot_lip, fs_l1 + fs_l2, lambda _c: Vector((0.0, 1.0, -0.25)))
     merge_into_fn("ExteriorHardware", [new_object("ChinBypassSlot", slot_dark, "exhaust_bore", smooth_deg=35.0)])
-    merge_into_fn("FuselageFront", [new_object("ChinBypassLip", slot_lip, "airframe", tag=0, smooth_deg=45.0)])
+    merge_into_fn("FuselageFront", [new_object("ChinBypassLip", slot_lip, "airframe", tag=0, smooth_deg=60.0)])
 
     with world_bmesh(obj("ExteriorStatic")) as bm_w:
+        # R1-05 & R2-04: Relax wing-root fillet crease AND scalloped dip on lower wing LE outboard of intake
         fillet_vs = [
             v for v in bm_w.verts
             if not v.is_boundary
-            and 0.34 < abs(v.co.x) < 0.90
+            and 0.34 < abs(v.co.x) < 1.06
             and 0.35 < v.co.y < 1.32
-            and -0.52 < v.co.z < -0.10
+            and -0.56 < v.co.z < -0.10
         ]
         if fillet_vs:
-            for fac in (0.45, 0.42, 0.38, 0.34, 0.30, 0.26):
+            for fac in (0.46, 0.42, 0.38, 0.34, 0.30, 0.26):
                 bmesh.ops.smooth_vert(bm_w, verts=fillet_vs, factor=fac, use_axis_x=True, use_axis_y=True, use_axis_z=True)
+        # Level & relax scalloped upward bite on lower wing LE (0.68 < |x| < 1.36, y > 0.85)
+        le_dip_vs = [
+            v for v in bm_w.verts
+            if not v.is_boundary
+            and 0.68 < abs(v.co.x) < 1.38
+            and 0.84 < v.co.y < 1.24
+            and -0.62 < v.co.z < -0.34
+        ]
+        if le_dip_vs:
+            for fac in (0.50, 0.46, 0.42, 0.38, 0.34, 0.30):
+                bmesh.ops.smooth_vert(bm_w, verts=le_dip_vs, factor=fac, use_axis_x=False, use_axis_y=True, use_axis_z=True)
         bm_w.normal_update()
-    print("[yak1-ext] EXT-01/07/R1-05 added recessed chin bypass slot, sealed spinner gap, smoothed wing-root fillets")
+    print("[yak1-ext] EXT-01/07/R1-05/R2-04 smoothed chin, wing-root fillets, and outboard intake LE")
 
 
 def round_wing_and_tail_tips() -> None:
@@ -493,20 +513,20 @@ def round_wing_and_tail_tips() -> None:
                 if not v.is_boundary and ax > 4.74:
                     wt_smooth.append(v)
                 wt_count += 1
-            # Stabilizer tip: gentle smooth pull strictly on outer cap (no hard boundary clamp -> zero sawtooth!)
-            elif ax > 1.44 and y < -3.5 and y > -4.44:
+            # Stabilizer tip: smooth convex rounding across full curved tip (R1-01/R2-02: zero sawtooth or step!)
+            elif ax > 1.44 and -4.62 < y < -3.95:
                 t = _smoothstep(1.44, 1.662, ax)
-                eta = min(1.0, abs(y - (-4.390)) / 0.285)
+                eta = min(1.0, abs(y - (-4.380)) / 0.285)
                 drop = 1.0 - math.sqrt(max(0.0, 1.0 - eta * eta))
                 v.co.x = s * (ax - 0.022 * t * drop)
-                if not v.is_boundary and ax > 1.48:
+                if not v.is_boundary and ax > 1.46:
                     st_smooth.append(v)
                 st_count += 1
         if wt_smooth:
             bmesh.ops.smooth_vert(bm, verts=wt_smooth, factor=0.35, use_axis_x=True, use_axis_y=True, use_axis_z=False)
             bmesh.ops.smooth_vert(bm, verts=wt_smooth, factor=0.25, use_axis_x=True, use_axis_y=True, use_axis_z=False)
         if st_smooth:
-            for fac in (0.40, 0.35, 0.30):
+            for fac in (0.44, 0.38, 0.34, 0.28):
                 bmesh.ops.smooth_vert(bm, verts=st_smooth, factor=fac, use_axis_x=True, use_axis_y=True, use_axis_z=True)
         bm.normal_update()
     print(f"[yak1-ext] EXT-12/R1-01 smooth semi-elliptical wingtips ({wt_count} verts) & stabilizer tips ({st_count} verts)")
@@ -555,9 +575,38 @@ def fix_shvak_prop_and_radiators(drop_islands_fn, merge_into_fn) -> None:
 
 
 def tighten_control_surface_end_gaps() -> None:
-    """EXT-08 & EXT-12: Close white daylight slits at flap, aileron, and elevator ends to ~2 mm,
-    and seal the upper-wing Schrenk split-flap L-seam tear cleanly while preserving hinge axes.
+    """EXT-08, EXT-12, R2-01: Close white daylight slits at flap, aileron, and elevator ends,
+    bring upper Schrenk split-flap skin flush to ExteriorStatic wing upper cutout across the full
+    span (zero dark V-slot), and align outer flap TE cleanly to inner aileron TE (zero TE step).
     """
+    # Sample ExteriorStatic wing cutout upper lip along flap bay & inner aileron TE for exact continuity
+    with world_bmesh(obj("ExteriorStatic")) as bm_w:
+        wing_pts = [v.co.copy() for v in bm_w.verts if 0.50 < abs(v.co.x) < 2.60 and -1.35 < v.co.y < -0.45]
+
+    ail_inner_te: dict[int, tuple[float, float]] = {}
+    for s, aname in ((+1, "AileronR"), (-1, "AileronL")):
+        with world_bmesh(obj(aname)) as bm_a:
+            avs = [v.co.copy() for v in bm_a.verts]
+            amin = min(v.x * s for v in avs)
+            in_end = [v for v in avs if v.x * s < amin + 0.045]
+            te_v = min(in_end, key=lambda v: v.y)
+            ail_inner_te[s] = (te_v.y, te_v.z)
+
+    def wing_cut_at(s: int, ax: float) -> tuple[float, float] | None:
+        # Use straight wing-bay upper lip ahead of flap cove (exclude x>2.46 wing-rib between flap & aileron)
+        ax_c = min(max(ax, 0.70), 2.42)
+        band = [p for p in wing_pts if abs(p.x * s - ax_c) < 0.14]
+        if not band:
+            return None
+        y_min = min(p.y for p in band)
+        lip = [p for p in band if p.y < y_min + 0.05]
+        z_top = max(p.z for p in lip)
+        # Extrapolate wing upper dihedral & sweep gently past 2.42 to flap outer tip (~2.54)
+        if ax > 2.42:
+            dax = ax - 2.42
+            return (y_min + 0.181 * dax, z_top + 0.088 * dax)
+        return (y_min, z_top)
+
     specs = (
         ("FlapR", +1, 0.015, 0.017),
         ("FlapL", -1, 0.015, 0.017),
@@ -570,30 +619,57 @@ def tighten_control_surface_end_gaps() -> None:
         o = obj(name)
         is_flap = name.startswith("Flap")
         with world_bmesh(o) as bm:
-            xs = [v.co.x * s for v in bm.verts]
-            ys = [v.co.y for v in bm.verts]
+            raw_co = [v.co.copy() for v in bm.verts]
+            xs = [c.x * s for c in raw_co]
             x_min, x_max = min(xs), max(xs)
-            y_min, y_max = min(ys), max(ys)
-            for v in bm.verts:
-                ax = v.co.x * s
+            # Measure flap outer TE before edits for exact flush alignment with aileron inner TE (R2-01)
+            if is_flap:
+                out_end = [c for c in raw_co if c.x * s > x_max - 0.05]
+                flap_out_te = min(out_end, key=lambda c: c.y)
+                ail_te_y, ail_te_z = ail_inner_te[s]
+                dy_te_fix = ail_te_y - flap_out_te.y
+                dz_te_fix = ail_te_z - flap_out_te.z
+            for v, orig in zip(bm.verts, raw_co):
+                ax = orig.x * s
                 if ax < x_min + 0.018:
                     t = 1.0 - (ax - x_min) / 0.018
                     v.co.x -= s * d_in * t
                 elif ax > x_max - 0.018:
                     t = 1.0 - (x_max - ax) / 0.018
                     v.co.x += s * d_out * t
-                # R1-07: Yak-1 has underside Schrenk split flaps — raise & advance upper flap skin cleanly flush
-                #        with upper wing skin (eliminating stark black upper-wing trench & daylight top-view slit!)
                 if is_flap:
-                    if v.co.z > -0.465:
-                        t_le = _smoothstep(y_min, y_max, v.co.y)
-                        v.co.z += 0.014 * (t_le ** 1.4)
-                        v.co.y += 0.010 * _smoothstep(y_max - 0.08, y_max, v.co.y)
+                    # Local spanwise chord & vertical midpoint (handles swept dihedral wing accurately!)
+                    loc = [c for c in raw_co if abs(c.x * s - ax) < 0.085]
+                    y_te_l = min(c.y for c in loc)
+                    y_le_l = max(c.y for c in loc)
+                    z_te_l = max(c.z for c in loc if c.y < y_te_l + 0.03)
+                    z_mid_l = 0.5 * (min(c.z for c in loc) + max(c.z for c in loc))
+                    u = min(max((orig.y - y_te_l) / max(y_le_l - y_te_l, 0.06), 0.0), 1.0)
+                    # Bring upper flap skin cleanly flush to ExteriorStatic wing upper lip across FULL span!
+                    cut = wing_cut_at(s, ax)
+                    if cut is not None and orig.z >= z_mid_l - 0.008:
+                        y_cut, z_cut = cut
+                        u_cut = min(max((y_cut - y_te_l) / max(y_le_l - y_te_l, 0.06), 0.25), 0.96)
+                        if u <= u_cut:
+                            f_u = u / u_cut
+                            z_want = z_te_l + (z_cut + 0.0012 - z_te_l) * (f_u ** 0.92)
+                        else:
+                            # Gently tuck leading nose inside wing skin ahead of y_cut (never pokes above wing!)
+                            f_ov = (u - u_cut) / max(1.0 - u_cut, 0.04)
+                            z_want = (z_cut + 0.0012) - 0.004 * (f_ov ** 1.5)
+                        if v.co.z < z_want:
+                            v.co.z = z_want
+                    # Smoothly align outer flap TE corner to inner aileron TE (zero step at x~2.55, hinge untouched!)
+                    if ax > x_max - 0.34:
+                        t_j = _smoothstep(x_max - 0.34, x_max, ax)
+                        v.co.y += dy_te_fix * t_j * ((1.0 - u) ** 1.3)
+                        v.co.z += dz_te_fix * t_j * ((1.0 - u) ** 1.3)
                     if ax < x_min + 0.022:
                         v.co.x -= s * 0.004 * (1.0 - (ax - x_min) / 0.022)
                     elif ax > x_max - 0.022:
                         v.co.x += s * 0.004 * (1.0 - (x_max - ax) / 0.022)
-    print("[yak1-ext] EXT-08/12/R1-07 tightened flap/aileron/elevator end gaps & sealed upper Schrenk flap seam")
+            bm.normal_update()
+    print("[yak1-ext] EXT-08/12/R2-01 flush full-span upper Schrenk flaps, aligned flap-aileron TE & tight end gaps")
 
 
 def build_compact_lamps(merge_into_fn, bvh_edge_fn) -> None:
