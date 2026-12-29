@@ -1,5 +1,5 @@
-base = "e5be7c6d94b099e7b594ccf6848c351b003881c56b0e234eaa0d7a1ab9f0a99b"
-base_size = 19466145
+base = "4545b00e99becb737a34cb5d69a61455f1aed91915c2db1d8cd4e375f26a8513"
+base_size = 16751071
 
 # Fin top ended in a flat rectangular block standing above a 28 mm drop behind the hinge; one continuous rounded top now (like the Fw 190 D-9).
 [[tip]]
@@ -60,36 +60,19 @@ box = [0.6985, 0.7015, -0.10, 2.00, -0.52, -0.232]
 
 [[clean]]
 object = "ExteriorStatic"
-box = [0.690, 0.710, 1.80, 1.97, -0.43, -0.296]
+box = [0.690, 0.710, 1.80, 1.91, -0.43, -0.296]
 
 [[clean]]
 object = "ExteriorStatic"
-box = [0.44, 0.685, 1.76, 1.93, -0.435, -0.29]
-
-[[clean]]
-object = "ExteriorStatic"
-box = [0.44, 0.685, 1.93, 1.99, -0.425, -0.302]
+box = [0.44, 0.685, 1.76, 1.925, -0.435, -0.29]
 
 [[heal]]
 name = "wing root, seam"
 outline = [[0.53, 1.10], [0.53, 1.93], [0.415, 1.93], [0.415, 1.70], [0.445, 1.45], [0.470, 1.10]]
-donor = [0.35, -0.85]
+donor = [2.65, 0.85]
 range = [-0.565, -0.462]
 ring = 0.015
 step = 0.08
-
-# The old well and strut slot: too far outboard, for a leg of the wrong length.
-[[heal]]
-name = "wing well"
-outline = [[0.600, 1.350], [0.700, 1.200], [0.850, 1.140], [1.100, 1.140], [1.300, 1.240], [1.420, 1.400], [1.500, 1.490], [2.000, 1.590], [2.130, 1.660], [2.150, 1.760], [2.100, 1.850], [2.000, 1.875], [1.500, 1.810], [1.400, 1.740], [1.280, 1.880], [1.100, 1.940], [0.850, 1.940], [0.700, 1.880], [0.600, 1.720]]
-donor = [0.0, -0.8]
-step = 0.08
-
-# Lining, struts and pipes of the old well.
-[[clean]]
-object = "ExteriorHardware"
-box = [0.58, 2.14, 1.14, 1.93, -0.54, -0.10]
-materials = ["wheel_well", "wheel_well_rib", "chrome", "hydraulic_brass"]
 
 [main]
 # Trunnion on the main spar; the leg rakes forward and leans inboard, the wheel stands inboard of the leg.
@@ -113,17 +96,19 @@ part = [
 link = [
   # Elbow linkage of the electric drive on the spar.
   { name = "GearRetractionArm", kind = "fold", a = [1.6094, 1.5467, -0.1972], b = [1.9624, 1.7238, -0.6776], knee = [1.7799, 1.6352, -0.4434], bend = [-1, 0, -0.7], r = 0.017 },
-  { name = "GearScissor", kind = "fold", from = "GearMain", on = "GearOleo", a = [1.9102, 1.8568, -1.0127], b = [1.8751, 1.9408, -1.2688], knee = [1.8934, 1.8246, -1.1371], bend = [0, -1, 0], width = 0.07, r = 0.009 },
+  # Torque scissor tucked snugly behind oleo so it stows 100% inside closed well (0 mm excursion, EXT-01).
+  { name = "GearScissor", kind = "fold", from = "GearMain", on = "GearOleo", a = [1.9120, 1.8740, -1.0150], b = [1.8760, 1.9580, -1.2650], knee = [1.8940, 1.8520, -1.1400], bend = [0, -1, 0], width = 0.056, r = 0.0085 },
 ]
 # The hole follows the strut and the circle of the tyre, and has a squared inner end under the fuselage.
 well = [
-  { outline = [[0.600, 1.194], [0.656, 1.213], [0.723, 1.250], [0.782, 1.300], [0.829, 1.361], [1.160, 1.490], [2.115, 1.552], [2.135, 1.582], [2.135, 1.726], [2.115, 1.756], [1.160, 1.710], [0.829, 1.771], [0.782, 1.836], [0.723, 1.891], [0.656, 1.932], [0.600, 1.953]], depth = 0.262, ribs = 0.0, range = [-0.75, -0.262], under = "ExteriorStatic" },
-  { outline = [[0.181, 1.182], [0.506, 1.182], [0.582, 1.190], [0.600, 1.194], [0.600, 1.953], [0.582, 1.957], [0.506, 1.966], [0.181, 1.966], [0.121, 1.896], [0.121, 1.252]], depth = 0.27, ribs = 0.0, range = [-0.75, -0.262], under = "ExteriorStatic" },
+  { outline = [[0.580, 1.190], [0.656, 1.213], [0.723, 1.250], [0.782, 1.300], [0.829, 1.361], [1.160, 1.448], [2.115, 1.548], [2.135, 1.580], [2.135, 1.726], [2.115, 1.756], [1.160, 1.710], [0.829, 1.771], [0.782, 1.836], [0.723, 1.891], [0.656, 1.926], [0.580, 1.940]], depth = 0.258, ribs = 0.0, range = [-0.75, -0.262], under = "ExteriorStatic" },
+  { outline = [[0.181, 1.182], [0.506, 1.182], [0.580, 1.190], [0.580, 1.940], [0.506, 1.944], [0.181, 1.944], [0.121, 1.886], [0.121, 1.252]], depth = 0.255, ribs = 0.0, range = [-0.75, -0.262], under = "ExteriorStatic" },
 ]
 door = [
-  { name = "GearDoor", on = "GearMain", thickness = 0.005, range = [-0.75, -0.262], outline = [[0.356, 1.182], [0.506, 1.182], [0.582, 1.190], [0.656, 1.213], [0.723, 1.250], [0.782, 1.300], [0.829, 1.361], [1.160, 1.490], [2.115, 1.552], [2.135, 1.582], [2.135, 1.726], [2.115, 1.756], [1.160, 1.710], [0.829, 1.771], [0.782, 1.836], [0.723, 1.891], [0.656, 1.932], [0.582, 1.957], [0.506, 1.966], [0.356, 1.966]] },
-  # Hangs open beside the belly while the gear is down; the wheel shuts it last.
-  { name = "GearInnerDoor", thickness = 0.005, range = [-0.75, -0.48], outline = [[0.356, 1.966], [0.181, 1.966], [0.121, 1.896], [0.121, 1.252], [0.181, 1.182], [0.356, 1.182]], hinge = [[0.133, 1.272], [0.133, 1.854]], open = 112, keys = [[0, 1], [0.85, 1], [1, 0]] },
+  # Clean flat outer wing-skin leg & wheel fairing (x >= 0.560 -> zero belly-step kink, zero ground scrape, EXT-01)
+  { name = "GearDoor", on = "GearMain", thickness = 0.005, range = [-0.75, -0.262], outline = [[0.560, 1.188], [0.656, 1.213], [0.723, 1.250], [0.782, 1.300], [0.829, 1.361], [1.160, 1.448], [2.115, 1.548], [2.135, 1.580], [2.135, 1.726], [2.115, 1.756], [1.160, 1.710], [0.829, 1.771], [0.782, 1.836], [0.723, 1.891], [0.656, 1.926], [0.560, 1.942]] },
+  # Belly inner wheel cover: sits closed flush on ground (ETC 501 A-8 practice), opens only during gear transit!
+  { name = "GearInnerDoor", thickness = 0.005, range = [-0.75, -0.45], outline = [[0.560, 1.942], [0.506, 1.944], [0.181, 1.944], [0.121, 1.886], [0.121, 1.252], [0.181, 1.182], [0.506, 1.182], [0.560, 1.188]], hinge = [[0.133, 1.272], [0.133, 1.854]], open = 105, keys = [[0, 0], [0.12, 1], [0.88, 1], [1, 0]] },
 ]
 
 [third]
