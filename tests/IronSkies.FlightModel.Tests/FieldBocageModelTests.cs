@@ -134,4 +134,22 @@ public sealed class FieldBocageModelTests
         Assert.Equal(capAfterWarmup, list.Capacity);
         Assert.Equal(0L, allocated);
     }
+
+    [Theory]
+    [InlineData(3196675.0, -1593090.0, 31.1342, 29.9566)] // Giza Plateau, Egypt
+    [InlineData(3207912.0, -1582472.0, 31.2615, 30.0073)] // Cairo Citadel, Egypt
+    [InlineData(1329983.0, -1696868.0, 13.1804, 32.8736)] // Tripoli, Libya
+    [InlineData(349063.0, -1367177.0, 3.0552, 36.7616)]   // Algiers, Algeria
+    public void NorthAfricaCoordinatesSuppressEuropeanBocageWithZeroAllocation(
+        double focusEast, double focusNorth, double lonDeg, double latDeg)
+    {
+        var list = new List<FieldBocageCandidate>(256);
+        FieldBocageModel.GenerateCandidates(focusEast, focusNorth, 900.0, 0.0, lonDeg, latDeg, 65.0, list);
+        Assert.Empty(list);
+
+        long allocated = AllocationProbe.MinAllocatedBytes(() =>
+            FieldBocageModel.GenerateCandidates(focusEast, focusNorth, 900.0, 0.0, lonDeg, latDeg, 65.0, list));
+        Assert.Equal(0L, allocated);
+        Assert.Empty(list);
+    }
 }

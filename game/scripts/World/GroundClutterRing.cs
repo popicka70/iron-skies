@@ -737,6 +737,14 @@ public sealed partial class GroundClutterRing : Node3D
             g11 = Math.Max(h11, _gradedGround.HeightAt(baseE + grid, baseN + grid));
         }
 
+        bool isAridNorthAfrica = false;
+        if (_globe is not null)
+        {
+            _globe.SurfaceAt(cellCenterE, cellCenterN, out Vector2 geoUv);
+            isAridNorthAfrica = -geoUv.Y < 35.5f;
+        }
+        LandmarkPrecincts? precincts = _structures?.Precincts;
+
         double slopeSin = GroundClutterCellCache.EstimateCellSlopeSin(h00, h10, h01, h11, grid);
         uint cellHash = GroundClutterModel.HashCell(gx, gy, 0x1944u);
         int maxItems = GroundClutterModel.ItemsPerCellForDistance(0.0, inForest, cellInAirfieldClear);
@@ -757,7 +765,8 @@ public sealed partial class GroundClutterRing : Node3D
                 continue;
             }
 
-            if (hasRoadside && _roadsideSnapshot.IsBlocked(east, north))
+            if ((hasRoadside && _roadsideSnapshot.IsBlocked(east, north))
+                || (precincts is not null && precincts.Contains(east, north)))
             {
                 continue;
             }
@@ -778,6 +787,11 @@ public sealed partial class GroundClutterRing : Node3D
             float yaw = (float)((((itemHash >> 20) & 0xFFFu) / 4096.0) * (Math.PI * 2.0));
             float phase = ((itemHash >> 8) & 0xFFu) / 255.0f;
             float hueShift = ((((itemHash >> 16) & 0xFFu) / 255.0f) - 0.5f) * 2.0f;
+
+            if (isAridNorthAfrica && cat != ClutterCategory.Rock)
+            {
+                continue;
+            }
 
             if (cat == ClutterCategory.Rock)
             {
