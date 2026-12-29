@@ -153,39 +153,48 @@ def paint_vvs_star(
 
 
 def _nkap_dark_mask(x: np.ndarray, y: np.ndarray, z: np.ndarray) -> np.ndarray:
-    """Authentic 1943-44 NKAP Factory No. 153 asymmetric AMT-12 dark-grey camo bands over AMT-11.
+    """Authentic 1943-44 NKAP Factory No. 153 asymmetric diagonal AMT-12 camo bands over AMT-11.
 
-    Covers nose/forward cowl, sweeping port mid-wing & starboard wing-root/outer-tip bands,
-    mid-rear fuselage & fin crown, and asymmetric tailplane bands (matches wartime Poltava,
-    Sevastopol, Zadorozhny & Seattle Yak-9 patterns).
+    Full-chord sweeping bands (NOT isolated round blobs!) matching wartime Yak-9D Poltava 1944,
+    Sevastopol inflight, Zadorozhny & Seattle Yak-9 top/side views.
     """
-    # Soft organic spatial wave distortion so band boundaries follow hand-sprayed curves
-    warp = 0.24 * np.sin(y * 1.15 - x * 0.75 + 0.4) + 0.14 * np.cos(x * 1.55 + y * 0.90)
+    # Gentle organic airbrush wave so band boundaries curve naturally across fuselage & wings
+    w1 = 0.22 * np.sin(y * 1.15 - x * 0.55 + 0.35) + 0.12 * np.cos(x * 1.35 + y * 0.85)
+    w2 = 0.18 * np.cos(y * 0.95 + x * 0.70 - 0.50)
 
-    def blob(cx: float, cy: float, rx: float, ry: float, ang_deg: float = 0.0) -> np.ndarray:
-        ca, sa = math.cos(math.radians(ang_deg)), math.sin(math.radians(ang_deg))
-        dx, dy = x - cx, y - cy
-        u = (dx * ca + dy * sa) / rx
-        v = (-dx * sa + dy * ca) / ry
-        d = np.hypot(u, v) + 0.14 * warp
-        return ramp(1.06, 0.92, d)
+    def band(coord: np.ndarray, lo: float, hi: float, feather: float = 0.10) -> np.ndarray:
+        return ramp(lo - feather, lo + feather, coord) * ramp(hi + feather, hi - feather, coord)
 
     dark = np.zeros_like(x, dtype=np.float32)
-    # 1. Forward engine cowling upper/side nose band (leaves lighter AMT-11 panel mid-nose)
-    dark = np.maximum(dark, blob(0.10, 2.38, 0.85, 0.62, 12.0))
-    # 2. Cockpit / wing-root diagonal sweeping dark band (port wing root across cockpit into stbd inner wing)
-    dark = np.maximum(dark, blob(-0.45, 0.18, 1.45, 0.88, -22.0))
-    # 3. Port outer wing sweeping dark AMT-12 patch (x ~ -3.2..-4.8)
-    dark = np.maximum(dark, blob(-3.65, 0.08, 1.15, 0.92, 18.0))
-    # 4. Starboard mid-outer wing diagonal AMT-12 band (x ~ +1.6..+3.5)
-    dark = np.maximum(dark, blob(2.55, 0.12, 1.18, 0.86, -24.0))
-    # 5. Aft fuselage oblique AMT-12 saddle (between cockpit and tail star)
-    dark = np.maximum(dark, blob(0.05, -2.05, 0.72, 0.82, 16.0))
-    # 6. Tail fin & rudder upper-aft dark band + asymmetric tailplane patches
-    fin_band = ramp(-4.22, -4.46, y + 0.35 * (z - 0.85) + 0.10 * warp)
-    dark = np.maximum(dark, fin_band * ramp(0.45, 0.65, z))
-    dark = np.maximum(dark, blob(-1.05, -4.55, 0.68, 0.52, -18.0))
-    dark = np.maximum(dark, blob(0.92, -4.75, 0.64, 0.48, 22.0))
+
+    # 1. Forward engine cowling upper/side dark nose band (nose tip y=2.70 back to mid-cowl y=1.55)
+    nose_coord = y + 0.22 * x + 0.16 * z + 0.18 * w1
+    dark = np.maximum(dark, ramp(1.48, 1.66, nose_coord) * ramp(0.80, 0.50, np.abs(x)))
+
+    # 2. Diagonal sweeping central-port band: across port inner/mid wing (-0.3..-2.4) & cockpit deck
+    s_center = (y + 0.42 * x) + 0.26 * w1
+    center_band = band(s_center, -0.78, 0.52, feather=0.11) * ramp(-2.65, -2.30, x) * ramp(1.25, 0.90, x)
+    dark = np.maximum(dark, center_band)
+
+    # 3. Port outer wing sweeping diagonal dark band (full chord LE->TE across x in [-3.1..-4.9])
+    s_port_out = (x - 0.58 * y) + 0.24 * w2
+    dark = np.maximum(dark, ramp(-3.05, -3.28, s_port_out))
+
+    # 4. Starboard mid-wing sweeping diagonal dark band (full chord LE->TE across x in [+1.55..+3.55])
+    s_stbd_mid = (x + 0.55 * y) + 0.25 * w1
+    dark = np.maximum(dark, band(s_stbd_mid, 1.55, 3.45, feather=0.12) * ramp(0.55, 0.85, x))
+
+    # 5. Aft fuselage sweeping dark saddle (behind cockpit across tactical "24" and front half of star)
+    s_aft = (y - 0.28 * z + 0.25 * x) + 0.20 * w2
+    dark = np.maximum(dark, band(s_aft, -2.95, -1.42, feather=0.11) * ramp(0.65, 0.40, np.abs(x)))
+
+    # 6. Tail fin & rudder upper-aft dark sweep + asymmetric full-chord tailplane bands
+    fin_coord = y + 0.42 * (z - 0.80) + 0.12 * w1
+    dark = np.maximum(dark, ramp(-4.26, -4.48, fin_coord) * ramp(0.45, 0.62, z) * ramp(0.25, 0.12, np.abs(x)))
+    # Port tailplane outer band & starboard tailplane inner-mid band
+    dark = np.maximum(dark, ramp(-0.72, -0.92, x - 0.35 * (y + 4.4) + 0.12 * w1) * ramp(-3.40, -3.65, y))
+    dark = np.maximum(dark, band(x + 0.32 * (y + 4.4) + 0.12 * w2, 0.28, 1.18, feather=0.09) * ramp(-3.40, -3.65, y))
+
     return np.clip(dark, 0.0, 1.0)
 
 
@@ -226,10 +235,14 @@ def main() -> None:
     demarc_wave = 0.022 * np.sin(y * 1.4 + 0.3)
     demarc_h = np.interp(y, demarc_y, demarc_z) + demarc_wave
     upper_w_fuse = ramp(-0.045, 0.045, z - demarc_h)
-    # Wings & tailplane: upper camouflage wraps cleanly around leading edges & hinge bevels
+    # Upward-facing wing-root & tailplane fillets on fuselage meshes (tag 0/5) NEVER get AMT-7 bleed!
+    upper_w_fuse = np.maximum(upper_w_fuse, ramp(0.20, 0.38, nz) * ramp(-0.62, -0.57, z))
+    # Wings & tailplane: upper camouflage wraps cleanly around leading edges & hinge bevels;
+    # NEVER apply fuselage height demarcation to upward-facing wing-root fillets (nz >= 0.30)!
     upper_w_wing = ramp(-0.34, -0.06, nz)
-    on_body = np.where((tag == 1) & (y < -3.2), ramp(0.28, 0.20, np.abs(x)), 0.0)
-    on_body = np.where((tag == 1) & (y > -2.0) & (y < 0.3), ramp(0.60, 0.52, np.abs(x)), on_body)
+    side_only = ramp(0.38, 0.14, nz)
+    on_body = np.where((tag == 1) & (y < -3.2), ramp(0.28, 0.20, np.abs(x)) * side_only, 0.0)
+    on_body = np.where((tag == 1) & (y > -2.0) & (y < 0.3), ramp(0.56, 0.48, np.abs(x)) * side_only, on_body)
     on_body = np.where((tag == 0) | (tag == 5) | ((tag == 2) & (np.abs(x) < 0.065) & (y < -4.40)), 1.0, on_body)
     upper_w = (upper_w_wing * (1.0 - on_body) + upper_w_fuse * on_body)[..., None]
     base = amt7 * (1.0 - upper_w) + upper * upper_w
@@ -245,8 +258,8 @@ def main() -> None:
     is_spin = tag == 3
     spin_r = np.hypot(x, z - 0.120)
     in_funnel = is_spin & (y > 3.10) & (spin_r < 0.0212)
-    spin_back = is_spin & ((y < 2.680) | (ny < -0.25))
-    cowl_collar = (tag == 0) & (y > 2.652) & ((ny > 0.25) | (y > 2.668))
+    spin_back = is_spin & ((y < 2.675) | (ny < -0.35))
+    cowl_collar = (tag == 0) & (y > 2.654) & (ny > 0.45)
     base = np.where(is_spin[..., None], COL_AMT12 * 1.04, base)
     base = over(base, COL_STAR_WHITE * 0.94, np.where(is_spin & ~in_funnel & ~spin_back, ramp(3.00 - TEXEL_M, 3.00 + TEXEL_M, y), 0.0))
     base = np.where((in_funnel | spin_back | cowl_collar)[..., None], COL_METAL_DARK * 0.30, base)
