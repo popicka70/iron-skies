@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Procedural 4K PBR surface & paint synthesizer for the Yakovlev Yak-3.
+"""Procedural 4K PBR surface & paint synthesizer for the Yakovlev Yak-3 (Spec 0151).
 
 Consumes UV-space world geometry buffers (`pos.npy`, `nrm.npy`, `tag.npy`) and
-ambient occlusion (`ao_raw.png`) baked by `build_yak3.py` and writes:
+ambient occlusion (`ao_raw.png`) baked by `refine_yak3.py` and writes:
 
     <texture_dir>/yak3_paint_albedo.png
     <texture_dir>/yak3_camo_normal.png
@@ -10,12 +10,13 @@ ambient occlusion (`ao_raw.png`) baked by `build_yak3.py` and writes:
     <texture_dir>/yak3_camo_ao.png
 
 Identity: Late-1944 VVS Air Superiority Fighter Scheme (NKAP 1943-45 order):
-AMT-11 Blue-Grey / AMT-12 Dark Grey disruptive upper camouflage over AMT-7 Light
-Blue undersides, glossy-satin waxed aerodynamic birch-plywood wing & metal forward
-cowling finish, doped-fabric rear fuselage & control surfaces, VVS crimson red
-stars with white + outer red borders on underwings, rear fuselage, and fin,
-plausible late-1944 VVS white tactical number "27" readable left-to-right on BOTH
-sides, crimson/white-banded spinner, and warm VK-105PF2 exhaust soot streaking.
+sweeping diagonal AMT-11 Blue-Grey / AMT-12 Dark Grey disruptive upper camouflage
+over AMT-7 Light Sky-Blue undersides, realistic wartime satin-matte waxed birch-plywood
+wing & metal forward cowling finish (zero glossy plastic sheen, zero hallucinated black
+wing-root square), doped-fabric rear fuselage & control surfaces, VVS crimson red stars
+with white + outer red borders on underwings, rear fuselage, and fin, bold authentic
+late-1944 VVS white tactical number "27" readable left-to-right on BOTH sides, crimson /
+white-banded Guards spinner, and feathered warm VK-105PF2 exhaust soot streaking.
 100% original Iron Skies artwork (Protected, ADR-0015).
 """
 
@@ -28,46 +29,45 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw
 
-# Authentic late-1944 VVS NKAP paint tones (slightly sun-weathered, realistic reflectance)
-COL_AMT11 = np.array([108, 118, 126], dtype=np.float32) / 255.0       # AMT-11 Blue-Grey
-COL_AMT12 = np.array([64, 70, 74], dtype=np.float32) / 255.0          # AMT-12 Dark Grey
-COL_AMT7 = np.array([124, 168, 190], dtype=np.float32) / 255.0        # AMT-7 Light Blue underside
-COL_STAR_RED = np.array([162, 36, 32], dtype=np.float32) / 255.0      # VVS Red Star crimson
-COL_STAR_WHITE = np.array([224, 222, 214], dtype=np.float32) / 255.0  # Warm white trim/numerals
-COL_OUTLINE = np.array([34, 38, 40], dtype=np.float32) / 255.0        # Thin numeral drop border
-COL_SOOT = np.array([28, 24, 21], dtype=np.float32) / 255.0           # VK-105PF2 exhaust soot
-COL_OIL = np.array([38, 34, 26], dtype=np.float32) / 255.0            # Subtle radiator/belly oil grime
-COL_WALKWAY = np.array([46, 48, 50], dtype=np.float32) / 255.0        # Wing-root anti-slip step
-COL_FRAME = np.array([56, 62, 66], dtype=np.float32) / 255.0          # AMT-12 canopy framing
+# Authentic late-1944 VVS NKAP paint tones calibrated against surviving wartime Yak-3 airframes
+COL_AMT11 = np.array([116, 126, 134], dtype=np.float32) / 255.0       # AMT-11 Blue-Grey
+COL_AMT12 = np.array([66, 72, 76], dtype=np.float32) / 255.0          # AMT-12 Dark Grey
+COL_AMT7 = np.array([128, 174, 198], dtype=np.float32) / 255.0        # AMT-7 Light Sky-Blue underside
+COL_STAR_RED = np.array([164, 36, 32], dtype=np.float32) / 255.0      # VVS Red Star crimson
+COL_STAR_WHITE = np.array([228, 226, 218], dtype=np.float32) / 255.0  # Warm white trim/numerals
+COL_OUTLINE = np.array([48, 52, 56], dtype=np.float32) / 255.0        # Subtle numeral edge shadow
+COL_SOOT = np.array([30, 25, 22], dtype=np.float32) / 255.0           # VK-105PF2 exhaust soot
+COL_OIL = np.array([42, 37, 29], dtype=np.float32) / 255.0            # Subtle radiator/belly grime
+COL_FRAME = np.array([64, 70, 75], dtype=np.float32) / 255.0          # AMT-12 satin canopy framing
 
-# Bold angular VVS stencil numerals
+# Bold period VVS tactical numerals (thick solid painted stencil proportions)
 GLYPHS: dict[str, list[tuple[tuple[float, float], tuple[float, float]]]] = {
     "2": [
-        ((0.12, 0.16), (0.30, 0.04)),
-        ((0.30, 0.04), (0.74, 0.04)),
-        ((0.74, 0.04), (0.88, 0.18)),
-        ((0.88, 0.18), (0.88, 0.36)),
-        ((0.88, 0.36), (0.12, 0.94)),
-        ((0.12, 0.94), (0.90, 0.94)),
+        ((0.12, 0.22), (0.24, 0.06)),
+        ((0.24, 0.06), (0.74, 0.06)),
+        ((0.74, 0.06), (0.88, 0.20)),
+        ((0.88, 0.20), (0.88, 0.36)),
+        ((0.88, 0.36), (0.14, 0.92)),
+        ((0.14, 0.92), (0.90, 0.92)),
     ],
     "7": [
-        ((0.10, 0.04), (0.90, 0.04)),
-        ((0.90, 0.04), (0.40, 0.96)),
+        ((0.10, 0.06), (0.90, 0.06)),
+        ((0.90, 0.06), (0.42, 0.94)),
     ],
 }
 
 
-def draw_text_mask(text: str, w: int = 320, h: int = 220, stroke: int = 24) -> np.ndarray:
+def draw_text_mask(text: str, w: int = 340, h: int = 240, stroke: int = 38) -> np.ndarray:
     img = Image.new("L", (w, h), 0)
     dr = ImageDraw.Draw(img)
     n = len(text)
-    pad_x = 18
-    pad_y = 14
+    pad_x = 22
+    pad_y = 18
     gw = (w - 2 * pad_x) / max(n, 1)
     for i, ch in enumerate(text):
         segs = GLYPHS.get(ch, [])
-        x0 = pad_x + i * gw + gw * 0.08
-        cw = gw * 0.84
+        x0 = pad_x + i * gw + gw * 0.07
+        cw = gw * 0.86
         ch_h = h - 2 * pad_y
         for (ax, ay), (bx, by) in segs:
             p0 = (x0 + ax * cw, pad_y + ay * ch_h)
@@ -90,17 +90,14 @@ def sample_mask(mask: np.ndarray, u: np.ndarray, v: np.ndarray) -> np.ndarray:
 def five_point_star_mask(du: np.ndarray, dv: np.ndarray, radius: float) -> np.ndarray:
     """Exact 5-point star mask centered at (0,0) with top apex along +dv."""
     r = np.hypot(du, dv)
-    ang = np.arctan2(du, dv)  # 0 at top (+dv), periodic mod 2*pi/5
+    ang = np.arctan2(du, dv)
     sector = 2.0 * math.pi / 5.0
     a = np.abs(((ang + 0.5 * sector) % sector) - 0.5 * sector)
-    # Regular pentagram outer-to-inner radius ratio = sin(18 deg) / sin(54 deg) = 0.381966
     r_in = radius * 0.381966
-    # Line joining outer vertex (angle=0, r=radius) to inner valley (angle=pi/5, r=r_in)
     x0, y0 = 0.0, radius
     x1, y1 = r_in * math.sin(math.pi / 5.0), r_in * math.cos(math.pi / 5.0)
     px = r * np.sin(a)
     py = r * np.cos(a)
-    # Point is inside when on origin side of segment (x0,y0)->(x1,y1)
     cross = (x1 - x0) * (py - y0) - (y1 - y0) * (px - x0)
     return (r <= radius) & (cross <= 0.0)
 
@@ -122,6 +119,22 @@ def paint_vvs_star(
     return base
 
 
+def _nkap_dark_patch(x: np.ndarray, y: np.ndarray, z: np.ndarray) -> np.ndarray:
+    """Authentic sweeping diagonal 1943-45 NKAP AMT-12 disruptive bands over AMT-11 (~45% AMT-12 / ~55% AMT-11)."""
+    # Diagonal band coordinate sweeping nose-right to tail-left across fuselage & wings (no vertical cockpit chop!)
+    d1 = y + 0.42 * x + 0.55 * z + 0.24 * np.sin(x * 0.95 - y * 0.55)
+    # Three balanced diagonal AMT-12 bands: forward nose, mid-wing/aft-cockpit, aft-tail/fin
+    b_nose = np.exp(-((d1 - 2.45) / 0.72) ** 2)
+    b_mid = np.exp(-((d1 - (-0.65)) / 0.78) ** 2)
+    b_tail = np.exp(-((d1 - (-3.65)) / 0.78) ** 2)
+    # Wing outer diagonal blotches matching 1943 NKAP Yak-3 factory template
+    b_wing_l = np.exp(-(((x + 2.85) / 0.85) ** 2 + ((y - 0.15 + 0.35 * (x + 2.85)) / 0.68) ** 2))
+    b_wing_r = np.exp(-(((x - 2.75) / 0.82) ** 2 + ((y + 0.25 - 0.32 * (x - 2.75)) / 0.66) ** 2))
+    field = np.maximum.reduce([b_nose, b_mid, b_tail, b_wing_l * 0.92, b_wing_r * 0.92])
+    # Soft airbrush transition (~6 cm feather)
+    return np.clip((field - 0.56) * 7.5 + 0.5, 0.0, 1.0)
+
+
 def main() -> None:
     cache = Path(sys.argv[1])
     tex_dir = Path(sys.argv[2])
@@ -139,55 +152,44 @@ def main() -> None:
     x, y, z = pos[..., 0], pos[..., 1], pos[..., 2]
     nx, ny, nz = nrm[..., 0], nrm[..., 1], nrm[..., 2]
 
-    # 1. NKAP 1943-45 Yak-3 disruptive AMT-11 Blue-Grey / AMT-12 Dark Grey upper camouflage
-    # Asymmetric sweeping VVS pattern across cowl, wings, fuselage, and tailplane
-    camo_wave = (
-        np.sin(y * 0.92 + x * 0.48 + 0.35)
-        + 0.55 * np.cos(x * 0.85 - y * 0.62 + z * 0.45)
-        + 0.25 * np.sin((x + y) * 1.40)
-    )
-    # Soft-edged airbrush blend between AMT-11 and AMT-12
-    t_dark = np.clip((camo_wave - 0.05) * 6.5 + 0.5, 0.0, 1.0)
+    # 1. NKAP 1943-45 Yak-3 sweeping diagonal AMT-11 / AMT-12 upper camouflage
+    t_dark = _nkap_dark_patch(x, y, z)
     upper = COL_AMT11 * (1.0 - t_dark[..., None]) + COL_AMT12 * t_dark[..., None]
 
-    # Sprayed demarcation line between upper camo and AMT-7 Light Blue underside
-    # Fuselage side demarcation runs cleanly along the lower flank
-    fuse_demarc_z = -0.14 + 0.06 * np.clip((-y) / 4.5, 0.0, 1.0) + 0.03 * np.sin(y * 1.8)
+    # Sprayed demarcation line between upper camo and AMT-7 Light Sky-Blue underside
+    # Sweeps cleanly along the lower fuselage flank all the way back to the rudder heel
+    fuse_demarc_z = -0.15 + 0.08 * np.clip((-y) / 4.4, 0.0, 1.0) + 0.025 * np.sin(y * 1.45)
     is_fuse = tag == 0
-    is_wing_or_tail = (tag == 1) | (tag == 2) | (tag == 5) | (tag == 8)
+    is_rudder = (tag == 2) & (np.abs(x) < 0.12) & (y < -4.0)
     t_under_fuse = np.clip((fuse_demarc_z - z) * 14.0 + 0.5, 0.0, 1.0)
     t_under_wing = np.clip((-0.14 - nz) * 8.0 + 0.5, 0.0, 1.0)
     t_under = np.where(is_fuse, np.maximum(t_under_fuse, np.clip((-0.45 - nz) * 6.0, 0.0, 1.0)), t_under_wing)
-    # Fin and rudder wear the upper camouflage; below the fuselage line the rudder (which runs down to the
-    # keel) takes the underside blue like the skin in front of it. Elevator roots start at |x| = 0.15.
-    is_rudder = (tag == 2) & (np.abs(x) < 0.12) & (y < -4.0)
-    t_under = np.where((tag == 7) | is_rudder, np.where(z < 0.05, t_under_fuse, 0.0), t_under)
+    t_under = np.where((tag == 7) | is_rudder, np.where(z < 0.06, t_under_fuse, 0.0), t_under)
     base = upper * (1.0 - t_under[..., None]) + COL_AMT7 * t_under[..., None]
 
     # Landing gear doors, ventral radiator bath & exit flap (tag == 6): clean AMT-7 underside blue
     base = np.where((tag == 6)[..., None], COL_AMT7, base)
 
-    # Flush wing-root oil cooler intake lips (y > 1.35, 0.36 < |x| < 0.72): AMT-7 lower / AMT-11-12 top
-    oil_lip_bot = (tag == 1) & (np.abs(x) > 0.36) & (np.abs(x) < 0.72) & (y > 1.35) & (nz < -0.05)
+    # Flush wing-root oil cooler intake lips (y > 1.32, 0.30 < |x| < 0.74): AMT-7 lower / upper camo top
+    oil_lip_bot = (tag == 1) & (np.abs(x) > 0.30) & (np.abs(x) < 0.74) & (y > 1.32) & (nz < -0.04)
     base = np.where(oil_lip_bot[..., None], COL_AMT7, base)
 
-    # 2. Subtle surface-material micro-modulation
-    # Fine paint-sheen tonal variation across airframe so panels never look flat plastic
+    # 2. Subtle organic paint-sheen & surface micro-modulation
     micro_var = (
         0.5
-        + 0.30 * np.sin(x * 7.3 + y * 5.1) * np.cos(y * 3.7 - z * 6.2)
-        + 0.20 * np.sin(x * 17.0 - y * 13.0)
+        + 0.28 * np.sin(x * 7.3 + y * 5.1) * np.cos(y * 3.7 - z * 6.2)
+        + 0.22 * np.sin(x * 16.5 - y * 12.5)
     )
-    base = base * (0.975 + 0.045 * micro_var[..., None])
+    base = base * (0.972 + 0.052 * micro_var[..., None])
 
-    # Doped-fabric rear fuselage stringer modulation (authentic Yak-3 aft of cockpit, y < -1.75)
+    # Doped-fabric rear fuselage stringer modulation (aft of cockpit, y < -1.70)
     rear_fab = is_fuse & (y < -1.70)
     theta_f = np.arctan2(z - 0.10, np.abs(x) + 1e-4)
     stringer = 0.5 + 0.5 * np.cos(theta_f * 16.0)
     rear_fade = np.clip((-1.70 - y) / 0.45, 0.0, 1.0)
     base = np.where(
         (rear_fab & (rear_fade > 0.05))[..., None],
-        base * (0.985 + 0.025 * stringer[..., None] * rear_fade[..., None]),
+        base * (0.985 + 0.024 * stringer[..., None] * rear_fade[..., None]),
         base,
     )
 
@@ -198,22 +200,18 @@ def main() -> None:
         0.5 + 0.5 * np.cos(z * math.tau / 0.145),
         0.5 + 0.5 * np.cos(x * math.tau / 0.150),
     )
-    base = np.where(ctrl_fab[..., None], base * (0.975 + 0.040 * ctrl_rib[..., None]), base)
+    base = np.where(ctrl_fab[..., None], base * (0.978 + 0.036 * ctrl_rib[..., None]), base)
 
-    # Wing-root port anti-slip walkway strip (near cockpit boarding area)
-    walkway = (tag == 1) & (nz > 0.65) & (x < -0.42) & (x > -0.92) & (y > -0.91) & (y < -0.01)
-    base = np.where(walkway[..., None], COL_WALKWAY, base)
-
-    # 3. Spinner (tag == 3): classic late-1944 VVS red spinner tip + crisp white band + AMT-12 base
+    # 3. Spinner (tag == 3): classic late-1944 Guards crimson nose + white ring + AMT-12 base
     is_spin = tag == 3
     spin_col = np.where(
-        (y > 3.07)[..., None],
+        (y > 3.065)[..., None],
         COL_STAR_RED,
-        np.where((y > 2.97)[..., None], COL_STAR_WHITE, COL_AMT12),
+        np.where((y > 2.975)[..., None], COL_STAR_WHITE, COL_AMT12),
     )
     base = np.where(is_spin[..., None], spin_col, base)
 
-    # 4. Canopy framing (tag == 4): AMT-12 dark grey matte framing
+    # 4. Canopy framing (tag == 4): AMT-12 satin grey framing
     base = np.where((tag == 4)[..., None], COL_FRAME, base)
 
     # 5. VVS Red Stars (1943-45 NKAP standard: red + white border + outer red outline)
@@ -221,108 +219,98 @@ def main() -> None:
     on_wing_bot = ((tag == 1) | (tag == 8)) & (nz < -0.45) & (np.abs(x) > 1.70) & (np.abs(x) < 3.40)
     base = paint_vvs_star(base, on_wing_bot, np.abs(x) - 2.48, y - 0.30, outer_r=0.47)
 
-    # 5b. Rear fuselage side stars (port & starboard, centered at y = -2.92 m, z = +0.15 m, apex +Z)
+    # 5b. Rear fuselage side stars (port & starboard, centered at y = -2.92 m, z = +0.16 m, apex +Z)
     on_fside = is_fuse & (np.abs(nx) > 0.52)
-    base = paint_vvs_star(base, on_fside, y - (-2.92), z - 0.15, outer_r=0.29)
+    base = paint_vvs_star(base, on_fside, y - (-2.92), z - 0.16, outer_r=0.30)
 
-    # 5c. Vertical tail / rudder stars (centred on the tail silhouette at y=-4.50, z=0.90, r=0.235)
+    # 5c. Vertical tail / rudder stars (centered at y = -4.48, z = 0.90, r = 0.24)
     on_tail_v = ((tag == 7) | is_rudder) & (np.abs(nx) > 0.45) & (z > 0.48) & (z < 1.35)
-    base = paint_vvs_star(base, on_tail_v, y - (-4.50), z - 0.90, outer_r=0.235)
+    base = paint_vvs_star(base, on_tail_v, y - (-4.48), z - 0.90, outer_r=0.24)
 
-    # 6. White Tactical Number "27" with thin dark outline, reading left-to-right on BOTH sides!
-    m_num_fill = draw_text_mask("27", 320, 220, stroke=24)
-    m_num_out = draw_text_mask("27", 320, 220, stroke=34)
+    # 6. Bold authentic VVS White Tactical Number "27", reading left-to-right on BOTH sides
+    m_num_fill = draw_text_mask("27", 340, 240, stroke=38)
+    m_num_out = draw_text_mask("27", 340, 240, stroke=44)
 
-    # Centered on mid-rear fuselage flank (y in [-2.36, -1.78], z in [-0.07, +0.35])
-    v_num = (0.35 - z) / 0.42
+    v_num = (0.39 - z) / 0.48
     # Port side (-X): nose (+Y) is left (u=0), tail (-Y) is right (u=1)
     port_m = on_fside & (nx < -0.52)
-    u_port = (-1.78 - y) / 0.58
-    p_out = port_m & (sample_mask(m_num_out, u_port, v_num) > 0.35)
+    u_port = (-1.74 - y) / 0.64
+    p_out = port_m & (sample_mask(m_num_out, u_port, v_num) > 0.40)
     p_fill = port_m & (sample_mask(m_num_fill, u_port, v_num) > 0.40)
-    base = np.where(p_out[..., None], COL_OUTLINE, base)
+    base = np.where(p_out[..., None], base * 0.72 + COL_OUTLINE * 0.28, base)
     base = np.where(p_fill[..., None], COL_STAR_WHITE, base)
 
     # Starboard side (+X): tail (-Y) is left (u=0), nose (+Y) is right (u=1)
     stbd_m = on_fside & (nx > 0.52)
-    u_stbd = (y - (-2.36)) / 0.58
-    s_out = stbd_m & (sample_mask(m_num_out, u_stbd, v_num) > 0.35)
+    u_stbd = (y - (-2.38)) / 0.64
+    s_out = stbd_m & (sample_mask(m_num_out, u_stbd, v_num) > 0.40)
     s_fill = stbd_m & (sample_mask(m_num_fill, u_stbd, v_num) > 0.40)
-    base = np.where(s_out[..., None], COL_OUTLINE, base)
+    base = np.where(s_out[..., None], base * 0.72 + COL_OUTLINE * 0.28, base)
     base = np.where(s_fill[..., None], COL_STAR_WHITE, base)
 
-    # 7. Authentic panel seams: crisp metal cowling panels forward of the windscreen (y > +0.60),
-    #    minimal aerodynamic plywood wing-root / inspection seams (Yak-3 wings were smooth waxed plywood!)
-    cowl_zone = is_fuse & (y > 0.60) & (y < 2.80)
+    # 7. Fine flush metal cowling seams & subtle putty-filled wooden wing joints (NO magic-marker rings!)
+    cowl_zone = is_fuse & (y > 0.62) & (y < 2.78)
     cowl_y_seam = np.zeros_like(cowl_zone)
-    for ys in (0.72, 1.35, 1.98, 2.52):
-        cowl_y_seam |= np.abs(y - ys) < 0.0065
-    cowl_z_seam = (np.abs(z - 0.17) < 0.006) | (np.abs(z - (-0.18)) < 0.006)
+    for ys in (0.72, 1.36, 1.98, 2.54):
+        cowl_y_seam |= (np.abs(y - ys) < 0.0032) & (z > -0.35)
+    cowl_z_seam = ((np.abs(z - 0.175) < 0.0028) | (np.abs(z - (-0.19)) < 0.0028)) & (np.abs(nx) > 0.50)
     cowl_seam = cowl_zone & (cowl_y_seam | cowl_z_seam)
 
+    # Wartime Yak-3 birch-plywood wing was smooth putty-filled: only faint root fillet & fuel tank seams
     wing_seam = (
         (tag == 1)
         & (
-            (np.abs(np.abs(x) - 0.48) < 0.007)
-            | (np.abs(np.abs(x) - 1.48) < 0.006)
-            | (np.abs(np.abs(x) - 2.96) < 0.006)
-            | ((np.abs(x) < 1.55) & (np.abs(y - 0.76) < 0.006))
+            (np.abs(np.abs(x) - 0.48) < 0.0035)
+            | ((np.abs(x) < 1.48) & (np.abs(y - 0.76) < 0.0030))
         )
     )
-    all_seam = cowl_seam | wing_seam
-    base = np.where(all_seam[..., None], base * 0.76, base)
+    base = np.where(cowl_seam[..., None], base * 0.89, base)
+    base = np.where(wing_seam[..., None], base * 0.93, base)
 
-    # 8. Weathering: subtle VK-105PF2 exhaust soot & radiator/gun smudges
-    # Exhaust stacks sit along y in [1.35, 2.38], z ~ +0.168 on both cowling sides
-    soot_zone = is_fuse & (np.abs(nx) > 0.48) & (y < 2.35) & (y > -0.65)
-    # Slight downward trail slope from exhaust line toward wing root
-    z_soot_ctr = 0.165 - 0.032 * np.clip((2.20 - y) / 2.4, 0.0, 1.0)
+    # 8. Weathering: feathered warm VK-105PF2 exhaust soot plume & subtle belly grime
+    soot_zone = is_fuse & (np.abs(nx) > 0.46) & (y < 2.38) & (y > -0.75)
+    z_soot_ctr = 0.170 - 0.036 * np.clip((2.25 - y) / 2.6, 0.0, 1.0)
+    soot_spread = 0.055 + 0.065 * np.clip((2.25 - y) / 2.6, 0.0, 1.0)
     soot_a = (
-        np.clip((y - (-0.65)) / 2.85, 0.0, 1.0) ** 1.35
-        * 0.36
-        * np.exp(-((z - z_soot_ctr) / 0.095) ** 2)
+        np.clip((y - (-0.75)) / 3.05, 0.0, 1.0) ** 1.45
+        * 0.34
+        * np.exp(-((z - z_soot_ctr) / soot_spread) ** 2)
     )
     soot_a = np.where(soot_zone, soot_a, 0.0)
     base = base * (1.0 - soot_a[..., None]) + COL_SOOT * soot_a[..., None]
 
-    # Subtle oil/grime streak aft of ventral radiator exit flap on lower belly
-    belly_oil = is_fuse & (nz < -0.50) & (np.abs(x) < 0.24) & (y < -1.90) & (y > -4.10)
-    oil_a = (
-        np.clip((y - (-4.10)) / 2.20, 0.0, 1.0)
-        * 0.18
-        * np.exp(-(x / 0.11) ** 2)
-    )
+    # Subtle oil/grime streak aft of ventral radiator outlet
+    belly_oil = is_fuse & (nz < -0.50) & (np.abs(x) < 0.22) & (y < -1.85) & (y > -4.05)
+    oil_a = np.clip((y - (-4.05)) / 2.20, 0.0, 1.0) * 0.16 * np.exp(-(x / 0.10) ** 2)
     oil_a = np.where(belly_oil, oil_a, 0.0)
     base = base * (1.0 - oil_a[..., None]) + COL_OIL * oil_a[..., None]
 
-    # Subtle gun soot ahead of twin 12.7 mm UBS upper cowl blast troughs (x = +-0.115, y = 1.8..2.6)
-    gun_soot = is_fuse & (nz > 0.55) & (np.abs(np.abs(x) - 0.115) < 0.055) & (y > 1.75) & (y < 2.65)
-    gun_a = (
-        np.clip((2.65 - y) / 0.90, 0.0, 1.0)
-        * 0.24
-        * np.exp(-((np.abs(x) - 0.115) / 0.025) ** 2)
-    )
+    # Subtle gun blast smudge ahead of twin 12.7 mm UBS upper cowl blast troughs
+    gun_soot = is_fuse & (nz > 0.55) & (np.abs(np.abs(x) - 0.115) < 0.045) & (y > 2.08) & (y < 2.68)
+    gun_a = np.clip((2.68 - y) / 0.60, 0.0, 1.0) * 0.22 * np.exp(-((np.abs(x) - 0.115) / 0.020) ** 2)
     gun_a = np.where(gun_soot, gun_a, 0.0)
     base = base * (1.0 - gun_a[..., None]) + COL_SOOT * gun_a[..., None]
 
-    # 9. Load Cycles AO & blend subtle ambient occlusion into albedo
+    # 9. Load Cycles AO & blend gently into albedo (keeps underside/wheel-well rim & radiator clean AMT-7)
     ao_path = cache / "ao_raw.png"
     if ao_path.exists():
         ao_im = Image.open(ao_path).convert("L").resize((w, h), Image.BILINEAR)
         ao = np.asarray(ao_im, dtype=np.float32) / 255.0
     else:
         ao = np.ones((h, w), dtype=np.float32)
-    ao = np.clip(0.38 + 0.62 * ao, 0.0, 1.0)
-    base = np.clip(base * (0.80 + 0.20 * ao[..., None]), 0.0, 1.0)
+    ao_under = np.clip(0.64 + 0.36 * ao, 0.0, 1.0)
+    ao = np.where((nz < -0.35) & (z < -0.18), ao_under, np.clip(0.48 + 0.52 * ao, 0.0, 1.0))
+    base = np.clip(base * (0.85 + 0.15 * ao[..., None]), 0.0, 1.0)
 
-    # 10. Tangent-space normal map (cowl panel grooves, fabric rib tapes, rear stringers)
+    # 10. Tangent-space normal map (subtle flush seams, gentle fabric rib tapes & rear stringers)
     height = np.zeros((h, w), dtype=np.float32)
-    height = np.where(all_seam, -0.38, height)
-    height = np.where(rear_fab, 0.16 * stringer * rear_fade, height)
-    height = np.where(ctrl_fab, 0.20 * ctrl_rib, height)
+    height = np.where(cowl_seam, -0.18, height)
+    height = np.where(wing_seam, -0.10, height)
+    height = np.where(rear_fab, 0.12 * stringer * rear_fade, height)
+    height = np.where(ctrl_fab, 0.15 * ctrl_rib, height)
     dx_h = np.roll(height, -1, axis=1) - np.roll(height, 1, axis=1)
     dy_h = np.roll(height, -1, axis=0) - np.roll(height, 1, axis=0)
-    strength = 1.45
+    strength = 1.25
     nnx = -dx_h * strength
     nny = dy_h * strength
     nnz = np.ones_like(nnx)
@@ -330,20 +318,19 @@ def main() -> None:
     normal_rgb = np.stack([nnx * inv_l * 0.5 + 0.5, nny * inv_l * 0.5 + 0.5, nnz * inv_l * 0.5 + 0.5], axis=-1)
     normal_rgb = np.where(valid[..., None], normal_rgb, np.array([0.5, 0.5, 1.0], dtype=np.float32))
 
-    # 11. ORM: Glossy-satin aerodynamic Yak-3 finish!
-    # Waxed plywood wing & forward cowl ~0.38-0.44; doped fabric rear/controls ~0.60; soot ~0.84; walkway ~0.88
-    rough = np.full((h, w), 0.42, dtype=np.float32)
-    rough = np.where(tag == 1, 0.37, rough)               # polished waxed plywood wing
-    rough = np.where(cowl_zone, 0.41, rough)              # satin painted aluminum engine cowl
-    rough = np.where(rear_fab | ctrl_fab, 0.60, rough)    # doped fabric rear fuselage & controls
-    rough = np.where(is_spin, 0.34, rough)                # glossy painted spinner
-    rough = np.where(tag == 4, 0.44, rough)               # canopy frame
-    rough = np.where(walkway, 0.88, rough)
-    rough = np.where(soot_a > 0.08, np.maximum(rough, 0.80), rough)
-    rough = np.clip(rough + (micro_var - 0.5) * 0.05, 0.25, 0.95)
+    # 11. ORM: Authentic wartime VVS satin-matte paint finish (eliminates glossy wet-plastic sheen!)
+    rough = np.full((h, w), 0.55, dtype=np.float32)
+    rough = np.where((tag == 1) | (tag == 8), 0.53, rough)  # waxed matte-satin birch plywood wing
+    rough = np.where(cowl_zone, 0.49, rough)                # satin painted duralumin cowling
+    rough = np.where(rear_fab | ctrl_fab, 0.67, rough)      # matte doped-fabric rear & controls
+    rough = np.where(is_spin, 0.45, rough)                  # satin painted spinner
+    rough = np.where(tag == 4, 0.52, rough)                 # canopy framing
+    rough = np.where(tag == 6, 0.54, rough)                 # gear doors & radiator bath
+    rough = np.where(soot_a > 0.06, np.maximum(rough, 0.84), rough)
+    rough = np.clip(rough + (micro_var - 0.5) * 0.06, 0.36, 0.95)
 
-    metal = np.full((h, w), 0.04, dtype=np.float32)
-    metal = np.where(cowl_zone | is_spin | (tag == 8), 0.09, metal)
+    metal = np.full((h, w), 0.02, dtype=np.float32)
+    metal = np.where(cowl_zone | is_spin, 0.06, metal)
     orm = np.stack([ao, rough, metal], axis=-1)
 
     albedo_u8 = np.clip(base * 255.0, 0, 255).astype(np.uint8)

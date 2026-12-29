@@ -21,6 +21,7 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from vvs_refine import *  # noqa: E402,F403
 from vvs_refine import set_tag_attribute  # noqa: E402
+import yak3_exterior_detail as y3d  # noqa: E402
 
 CANOPY_DY = 0.525      # Y3-2: canopy, cockpit, pilot and eye move forward together
 WING_DY = 0.14         # Y3-4: the wing itself; without it the longer leg cannot fold into its well
@@ -656,23 +657,25 @@ def canopy() -> None:
                 high.append(r[k])
             frame_strip(bm, shape, low, high)
 
-    front = [.583, .57, .55, .52, .48, .43, .37, .30, .24, .19]
+    front = [.583, .57, .55, .52, .48, .43, .37, .30, .24, .18]
     bm = bmesh.new()
-    bow(bm, .200, .163)
+    bow(bm, .200, .154)
     sill(bm, front)
     replace_mesh("WindscreenFrame", bm, "airframe", tag=4)
     bm = bmesh.new()
-    bow(bm, .152, .116, out=.007, depth=.012)
-    bow(bm, -.462, -.502, out=.007, depth=.012)
-    sill(bm, [.12, .0, -.15, -.30, -.465], .034)
+    bow(bm, .158, .116, out=.007, depth=.012)
+    bow(bm, -.462, -.508, out=.007, depth=.012)
+    sill(bm, [.155, .0, -.15, -.30, -.504], .034)
     for s in (-1, 1):  # outside handle
         p = [Vector((s * .331, y, .497)) for y in (.055, .0)]
         add_tube(bm, [p[0] + Vector((-s * .01, 0, 0)), p[0] + Vector((s * .014, -.008, 0)), p[1] + Vector((s * .014, .008, 0)),
                       p[1] + Vector((-s * .01, 0, 0))], .005, 6)
     replace_mesh("CanopyHoodFrame", bm, "airframe", tag=4)
     bm = bmesh.new()
-    bow(bm, -.508, -.545)
-    sill(bm, [-.53, -.62, -.72, -.82, -.92, -1.0, -1.07, -1.12, -1.16, -1.178])
+    bow(bm, -.502, -.545)
+    # Subtle rear teardrop glazing splice arch (Belgrade #52 / Le Bourget c/n 2530)
+    bow(bm, -.845, -.865, out=.0035, depth=.007)
+    sill(bm, [-.505, -.62, -.72, -.82, -.92, -1.0, -1.07, -1.12, -1.16, -1.178])
     replace_mesh("RearCanopyFrame", bm, "airframe", tag=4)
 
     for n in ("CanopyFrameLegacy", "CockpitInterior", "FallbackFloor", *(o.name for o in bpy.data.objects if o.name.startswith("Needle"))):
@@ -887,10 +890,10 @@ def leg_mesh(side: str, mir: Matrix) -> None:
 
 # --- Y3-3: ventral radiator ---------------------------------------------------------------------------------
 
-BATH_Z = pchip([(-.55, -.808), (-.66, -.832), (-.80, -.842), (-.95, -.836), (-1.20, -.808), (-1.43, -.770), (-1.70, -.720), (-1.94, -.670)])
-BATH_W = pchip([(-.36, .325), (-.55, .338), (-1.0, .338), (-1.43, .322), (-1.94, .292)])
-BATH_TOP = pchip([(-.36, -.47), (-.70, -.43), (-1.0, -.40), (-1.2, -.38), (-1.94, -.36)])
-FLAP_H = .095          # the flap is the bottom of the outlet; fixed cheeks stand above it
+BATH_Z = pchip([(-.55, -.808), (-.66, -.832), (-.80, -.840), (-.95, -.834), (-1.20, -.806), (-1.43, -.766), (-1.50, -.744), (-1.70, -.656), (-1.88, -.578)])
+BATH_W = pchip([(-.36, .322), (-.55, .336), (-1.0, .336), (-1.43, .316), (-1.70, .282), (-1.88, .248)])
+BATH_TOP = pchip([(-.36, -.47), (-.70, -.43), (-1.0, -.40), (-1.2, -.38), (-1.88, -.36)])
+FLAP_H = .068          # sleek tapered outlet flap with fixed cheeks above it
 
 
 def bath_section(skin: BVHTree, y: float, inset: float = 0.0, rake: float = 0.0, n: int = 8,
@@ -956,12 +959,12 @@ def radiator() -> None:
     duct = add_loft(bm, [bath_section(skin, y, i, k) for (y, i), k in zip(lip[3:], (1, 1, 1, .9, .5, 0))], closed=False)
     orient(bm, duct, lambda c: -axis(c))
     bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-4)
-    aft = (-1.43, -1.56, -1.69, -1.82, -1.94)
+    aft = (-1.43, -1.54, -1.65, -1.76, -1.88)
     for s in (-1, 1):  # fixed cheeks beside the flap
         part = bmesh.new()
-        faces = add_loft(part, [[Vector((s * p.x, p.y, p.z)) for p in bath_section(skin, y, 0, lo=FLAP_H + .003)] for y in aft], closed=False)
+        faces = add_loft(part, [[Vector((s * p.x, p.y, p.z)) for p in bath_section(skin, y, 0, lo=FLAP_H + .002)] for y in aft], closed=False)
         orient(part, faces, axis)
-        solidify(part, .010)
+        solidify(part, .009)
         append(bm, part)
         part.free()
     new_object("RadiatorBath", bm, "airframe", tag=6, smooth_deg=50)
@@ -974,9 +977,10 @@ def radiator() -> None:
     new_object("RadiatorMatrix", core, "rad_core", smooth_deg=None)
 
     flap = bmesh.new()
-    faces = add_loft(flap, [bath_section(skin, y, 0, hi=FLAP_H) for y in (-1.434, *aft[1:])], closed=False)
+    # Slight 6 mm overlap at hinge closes side-silhouette daylight slit cleanly
+    faces = add_loft(flap, [bath_section(skin, y, 0, hi=FLAP_H) for y in (-1.424, *aft[1:])], closed=False)
     orient(flap, faces, axis)
-    solidify(flap, .010)
+    solidify(flap, .009)
     place("RadiatorFlap", (0, RAD_HINGE_Y, BATH_Z(RAD_HINGE_Y) + .004))
     replace_mesh("RadiatorFlap", flap, "airframe", tag=6, smooth_deg=50)
 
@@ -993,56 +997,57 @@ def leading_edge(bvh: BVHTree, x: float, z0: float) -> Vector:
 
 
 def pitot() -> None:
-    """Y3-8: pitot tube on the port wing at 3.42 m, 0.55 m ahead of the leading edge (both drawings)."""
+    """EXT-09: slender realistic Yak-3 port-wing pitot tube (1.1 cm root tapering to 5.5 mm tip)."""
     bvh = BVHTree.FromBMesh(_bm(obj("ExteriorStatic")))
     le = leading_edge(bvh, -3.42, -.10)
     print("[yak3] pitot root", tuple(round(c, 3) for c in le))
     bm = bmesh.new()
     p = lambda y, dz=0.0: Vector((le.x, y, le.z + dz))
-    add_tube(bm, [p(le.y - .06), p(le.y + .05), p(le.y + .16), p(le.y + .36), p(le.y + .55)], [.021, .019, .0145, .0125, .0095], 12)
-    add_tube(bm, [p(le.y + .355), p(le.y + .375)], .0165, 12)
-    new_object("PitotTube", bm, "metal_strut")
+    add_tube(bm, [p(le.y - .05), p(le.y + .04), p(le.y + .14), p(le.y + .34), p(le.y + .48)], [.011, .010, .0078, .0065, .0050], 12)
+    add_tube(bm, [p(le.y + .335), p(le.y + .352)], .0090, 12)
+    new_object("PitotTube", bm, "gun_metal")
 
 
 def aerial() -> None:
-    """Y3-9: aerial wire from the fin leading edge to the rear glazing."""
-    a, b = Vector((0, FIN_LE(1.37) + .004, 1.37)), Vector((0, -.93, CREST(-.93) + .030))
+    """EXT-08: sleek aerial wire from fin leading edge into low-profile flush rear-canopy grommet."""
+    a, b = Vector((0, FIN_LE(1.37) + .004, 1.37)), Vector((0, -.93, CREST(-.93) + .010))
     bm = bmesh.new()
-    pts = [a.lerp(b, t) + Vector((0, 0, -.018 * 4 * t * (1 - t))) for t in (0, .04, .25, .5, .75, .97, 1)]
-    add_tube(bm, pts, .0022, 5)
-    for t, r in ((.035, .009), (.965, .008)):
+    pts = [a.lerp(b, t) + Vector((0, 0, -.016 * 4 * t * (1 - t))) for t in (0, .04, .25, .5, .75, .97, 1)]
+    add_tube(bm, pts, .0020, 5)
+    for t, r in ((.035, .007), (.965, .006)):
         c = a.lerp(b, t)
-        d = (b - a).normalized() * .022
+        d = (b - a).normalized() * .018
         add_tube(bm, [c - d, c - d * .5, c + d * .5, c + d], [r * .5, r, r, r * .5], 8)
-    add_tube(bm, [Vector((0, -.93, CREST(-.93) - .004)), Vector((0, -.93, CREST(-.93) + .034))], [.011, .006], 8)
+    # Compact low-profile 1.0 cm lead-in grommet (no tall chimney peg)
+    add_tube(bm, [Vector((0, -.93, CREST(-.93) - .005)), Vector((0, -.93, CREST(-.93) + .011))], [.008, .0045], 8)
     new_object("AerialWire", bm, "dark")
 
 
-INLET_X, INLET_Z, INLET_RX, INLET_RZ = .535, -.446, .150, .078
+INLET_X, INLET_Z, INLET_RX, INLET_RZ = .520, -.446, .172, .080
 
 
 def oil_inlets() -> None:
-    """Y3-9: oval oil-cooler mouths flush in the wing root, one upright splitter, matrix behind."""
+    """EXT-06: wider flush wing-root oil-cooler mouths hugging the fuselage fillet, thin dark recessed splitter."""
     n = 28
     for s in (-1, 1):
         o = obj("ExteriorStatic")
         bvh = BVHTree.FromBMesh(_bm(o))
-        le = pchip([(x, leading_edge(bvh, s * x, INLET_Z).y) for x in (.34, .40, .46, .52, .58, .64, .70, .76)])
+        le = pchip([(x, leading_edge(bvh, s * x, INLET_Z).y) for x in (.32, .38, .44, .50, .56, .62, .68, .74)])
         ring = lambda rx, rz, dy: [
-            Vector((s * (INLET_X + rx * math.copysign(abs(math.cos(t)) ** .85, math.cos(t))),
+            Vector((s * (INLET_X + rx * math.copysign(abs(math.cos(t)) ** .82, math.cos(t))),
                     le(INLET_X + rx * math.cos(t)) + dy, INLET_Z + rz * math.sin(t))) for t in (math.tau * (i + .5) / n for i in range(n))]
         with world_bmesh(o) as bm:
-            near = [f for f in bm.faces if .30 < s * f.calc_center_median().x < .80 and 1.36 < f.calc_center_median().y < 1.8
+            near = [f for f in bm.faces if .28 < s * f.calc_center_median().x < .80 and 1.32 < f.calc_center_median().y < 1.82
                     and f.calc_center_median().z < 0]
             pts = [(p.x, p.z) for p in ring(INLET_RX - .010, INLET_RZ - .010, 0)]
-            a, b = (Vector((s * x, le(x) - .055, 0)) for x in (.38, .69))
+            a, b = (Vector((s * x, le(x) - .060, 0)) for x in (.35, .69))
             back = Vector((a.y - b.y, b.x - a.x, 0)) * -s  # nothing further aft than the new lip reaches
             planes = prism(pts if s > 0 else pts[::-1], (0, 2)) + [(a, back.normalized())]
             bmesh.ops.delete(bm, geom=convex_cut(bm, near, planes), context="FACES")
         bm = bmesh.new()
-        # (width, height, fore-and-aft): sunk in the wing, out over the lip, back down the duct.
-        prof = [(.145, .046, -.20), (.150, .068, -.12), (.152, .078, -.04), (.150, .078, .004), (.145, .073, .018), (.137, .066, .020),
-                (.130, .060, .010), (.126, .057, -.02), (.124, .055, -.08), (.122, .054, -.14)]
+        # Smoothly faired flush intake duct: blends cleanly into root fillet with zero protruding lower tube step
+        prof = [(.166, .048, -.22), (.172, .068, -.12), (.174, .079, -.04), (.172, .080, .003), (.166, .075, .014), (.158, .068, .015),
+                (.150, .062, .006), (.145, .058, -.02), (.143, .056, -.08), (.140, .055, -.14)]
         rings = [ring(rx, rz, dy) for rx, rz, dy in prof]
         faces = add_loft(bm, rings, closed=True, cap_start=False, cap_end=False)
         mid = Vector((s * INLET_X, 0, INLET_Z))
@@ -1058,15 +1063,16 @@ def oil_inlets() -> None:
         assert m == n * (len(prof) - 1)
         new_object(f"OilInlet{'R' if s > 0 else 'L'}", bm, "airframe", tag=1, smooth_deg=60)
         core = bmesh.new()
-        back = ring(.125, .056, -.13)
+        back = ring(.142, .056, -.13)
         f = core.faces.new([core.verts.new(p) for p in back])
         orient(core, [f], lambda c: Vector((0, 1, 0)))
         bmesh.ops.triangulate(core, faces=core.faces)
         new_object(f"OilMatrix{'R' if s > 0 else 'L'}", core, "rad_core", smooth_deg=None)
+        # Thin dark-painted vertical internal splitter recessed cleanly inside the intake throat
         web = bmesh.new()
         yl = le(INLET_X)
-        add_box(web, (s * INLET_X, yl - .055, INLET_Z), (.011, .115, 2 * INLET_RZ - .03))
-        new_object(f"OilSplitter{'R' if s > 0 else 'L'}", web, "airframe", tag=1, smooth_deg=30)
+        add_box(web, (s * INLET_X, yl - .065, INLET_Z), (.007, .105, 2 * INLET_RZ - .036))
+        new_object(f"OilSplitter{'R' if s > 0 else 'L'}", web, "dark", smooth_deg=30)
 
 
 def propeller() -> None:
@@ -1091,10 +1097,10 @@ def propeller() -> None:
 
 
 def trim_tab() -> None:
-    """Y3-6: fixed tab that stands proud of the rudder's trailing edge."""
+    """EXT-12: slim authentic sheet-metal fixed rudder trim tab."""
     bm = bmesh.new()
-    zs = (.455, .47, .56, .65, .74, .82, .835)
-    rings = [[(s * .0035, RUDDER_TE(z) + (.03 if k == 0 else -.032 * (0.4 if z in (.455, .835) else 1.0)), z)
+    zs = (.46, .475, .56, .65, .74, .815, .83)
+    rings = [[(s * .0022, RUDDER_TE(z) + (.024 if k == 0 else -.016 * (0.45 if z in (.46, .83) else 1.0)), z)
               for k, s in ((0, -1), (0, 1), (1, 1), (1, -1))] for z in zs]
     add_loft(bm, rings)
     new_object("RudderTab", bm, "airframe", obj("Rudder"), tag=2)
@@ -1134,8 +1140,12 @@ def main() -> None:
     pitot()
     aerial()
     propeller()
+    y3d.rebuild_spinner()
+    y3d.rebuild_exhausts_and_guns()
+    y3d.refine_exterior_cockpit_and_pilot()
     trim_tab()
     control_surface_shading()
+    y3d.clean_control_surfaces_and_gaps()
     preview_gear_down(args)
     finish("yak3", args)
 
