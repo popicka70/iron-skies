@@ -427,7 +427,7 @@ def create_materials(texture_dir: str) -> dict[str, bpy.types.Material]:
         "exhaust_bore": material("exhaust_bore", (0.008, 0.008, 0.009), roughness=0.95, metallic=0.0),
         "gun_metal": material("gun_metal", (0.050, 0.053, 0.058), roughness=0.35, metallic=0.84),
         "prop_blade": material("prop_blade", (0.022, 0.024, 0.025), roughness=0.38, metallic=0.14),
-        "prop_tip": material("prop_tip", (0.58, 0.60, 0.62), roughness=0.34, metallic=0.72),
+        "prop_tip": material("prop_tip", (0.032, 0.034, 0.036), roughness=0.34, metallic=0.28),  # VVS VISh-105V all-black blades with subtle tip sheen
         "metal_strut": material("metal_strut", (0.20, 0.24, 0.26), roughness=0.44, metallic=0.55),  # Soviet A-14/AMT-7 gear struts
         "metal_hub": material("metal_hub", (0.12, 0.20, 0.12), roughness=0.48, metallic=0.32),      # VVS green painted wheel hubs
         "chrome": material("chrome", (0.78, 0.80, 0.82), roughness=0.12, metallic=0.96),
@@ -464,14 +464,12 @@ def build_and_slice_fuselage(
     """Donor skin with its own spine (`la5fn_refine.build_fuselage`), scoop, cooler, blisters and exhaust flaps."""
     skirt_parts: list[bpy.types.Object] = []
     # Join dorsal supercharger intake scoop (`Line_G12` — extended forward cleanly to cowl lip Y=+2.29
-    # matching authentic La-5FN vs earlier La-5F!), chin oil cooler (`Line__II07`, `Box01`),
-    # and twin ShVAK breech blisters (`Sphere03`, `Sphere04`) into intact fuselage BEFORE slicing!
+    # matching authentic La-5FN vs earlier La-5F!) and chin oil cooler (`Line__II07`, `Box01`) into
+    # intact fuselage BEFORE slicing. Omit donor's asymmetric egg blisters (`Sphere03`/`Sphere04`, EXT-05).
     for nm, tag_nm in (
         ("Line_G12-FACES.001", "DorsalScoop"),
         ("Line__II07-FACES.001", "ChinCooler"),
         ("Box01-FACES.001", "CoolerExitFlap"),
-        ("Sphere03-FACES.001", "GunFairingR"),
-        ("Sphere04-FACES.001", "GunFairingL"),
     ):
         if nm in extracted:
             sh = extracted[nm]
@@ -644,11 +642,11 @@ def build_engine_and_cowl_details(
                     ))
 
     # 3. Recessed Dark Throat cleanly tucked inside Dorsal Supercharger Scoop (`Line_G12`) & Chin Oil Cooler (`Line__II07`)
-    hw_parts.append(box("DorsalScoopThroat", (0.0, 2.10, 0.563), (0.22, 0.05, 0.074), exterior, mats["exhaust_bore"]))
-    hw_parts.append(box("DorsalScoopSplitter", (0.0, 2.15, 0.555), (0.010, 0.05, 0.062), exterior, mats["metal_strut"]))
-    hw_parts.append(box("ChinOilCoolerCore", (0.0, 1.72, -0.680), (0.36, 0.05, 0.115), exterior, mats["exhaust_bore"]))
-    for zv in (-0.65, -0.68, -0.71):
-        hw_parts.append(box(f"OilCoolerVane_{zv:.2f}", (0.0, 1.75, zv), (0.34, 0.07, 0.008), exterior, mats["metal_strut"]))
+    hw_parts.append(box("DorsalScoopThroat", (0.0, 2.08, 0.562), (0.20, 0.05, 0.070), exterior, mats["exhaust_bore"]))
+    hw_parts.append(box("DorsalScoopSplitter", (0.0, 2.11, 0.556), (0.008, 0.04, 0.056), exterior, mats["dark"]))
+    hw_parts.append(box("ChinOilCoolerCore", (0.0, 1.69, -0.680), (0.29, 0.05, 0.110), exterior, mats["exhaust_bore"]))
+    for zv in (-0.655, -0.680, -0.705):
+        hw_parts.append(box(f"OilCoolerVane_{zv:.2f}", (0.0, 1.715, zv), (0.27, 0.04, 0.006), exterior, mats["dark"]))
 
     return hw_parts
 
@@ -931,9 +929,10 @@ def build_teardrop_canopy_and_legacy(
         box("ExtInstPanel", (0.0, -0.60, 0.46), (0.44, 0.04, 0.30), exterior, mats["cockpit_dark"]),
         box("ExtPBP1ABody", (0.0, -0.57, 0.70), (0.075, 0.12, 0.055), exterior, mats["cockpit_dark"]),
         box("ExtPBP1AGlass", (0.0, -0.59, 0.765), (0.082, 0.008, 0.076), exterior, mats["glass"], rotation=(math.radians(-45.0), 0.0, 0.0)),
-        # Iconic La-5FN rear armoured backrest plate + transparent 55 mm rear armoured glass!
-        box("ExtRearSteelPlate", (0.0, -1.50, 0.52), (0.36, 0.025, 0.34), exterior, mats["cockpit_dark"], rotation=(math.radians(-8.0), 0.0, 0.0)),
-        box("ExtRearArmourGlass", (0.0, -1.52, 0.765), (0.26, 0.036, 0.185), exterior, mats["armour_glass"], rotation=(math.radians(-8.0), 0.0, 0.0)),
+        # Iconic La-5FN rear armoured backrest plate + arched 55 mm rear armoured glass!
+        box("ExtRearSteelPlate", (0.0, -1.46, 0.50), (0.34, 0.022, 0.32), exterior, mats["interior"], rotation=(math.radians(-8.0), 0.0, 0.0)),
+        box("ExtRearArmourGlass", (0.0, -1.475, 0.755), (0.25, 0.045, 0.175), exterior, mats["armour_glass"], rotation=(math.radians(-8.0), 0.0, 0.0)),
+        box("ExtRearArmourFrameTop", (0.0, -1.488, 0.848), (0.25, 0.048, 0.018), exterior, mats["frame_amt11"], rotation=(math.radians(-8.0), 0.0, 0.0)),
         cylinder_between("ExtStick", (0.0, -0.88, 0.12), (0.0, -0.90, 0.52), 0.016, exterior, mats["cockpit_dark"], vertices=8),
     ]
     # Seated 1944 VVS RKKA Fighter Pilot (khaki tunic, brown leather shlemofon helmet & goggles)
@@ -1174,14 +1173,14 @@ def main() -> None:
         "AileronL", -1.0, 2.550, 4.550, -0.775, -0.355,
         static_objs=[wing_l], envelope_objs=[env_l],
         collection=exterior, mat=mats["airframe"],
-        gap=0.008, end_gap=0.012, n_span=18, n_chord=10,
+        gap=0.005, end_gap=0.005, n_span=18, n_chord=10,
         nose_scale=0.95, line_is_axis=False, envelope_min_nz=0.30,
     )
     ail_r_res = rebuild_trailing_surface(
         "AileronR", +1.0, 2.550, 4.550, -0.775, -0.355,
         static_objs=[wing_r], envelope_objs=[env_r],
         collection=exterior, mat=mats["airframe"],
-        gap=0.008, end_gap=0.012, n_span=18, n_chord=10,
+        gap=0.005, end_gap=0.005, n_span=18, n_chord=10,
         nose_scale=0.95, line_is_axis=False, envelope_min_nz=0.30,
     )
     set_part_tag(ail_l_res.obj, 5)
@@ -1195,14 +1194,14 @@ def main() -> None:
         "FlapL", -1.0, 0.650, 2.500, -1.040, -0.785,
         static_objs=[wing_l], envelope_objs=[env_l],
         collection=exterior, mat=mats["airframe"],
-        gap=0.008, end_gap=0.012, n_span=16, n_chord=10,
+        gap=0.005, end_gap=0.005, n_span=16, n_chord=10,
         nose_scale=0.94, line_is_axis=False, envelope_min_nz=0.30,
     )
     flp_r_res = rebuild_trailing_surface(
         "FlapR", +1.0, 0.650, 2.500, -1.040, -0.785,
         static_objs=[wing_r], envelope_objs=[env_r],
         collection=exterior, mat=mats["airframe"],
-        gap=0.008, end_gap=0.012, n_span=16, n_chord=10,
+        gap=0.005, end_gap=0.005, n_span=16, n_chord=10,
         nose_scale=0.94, line_is_axis=False, envelope_min_nz=0.30,
     )
     set_part_tag(flp_l_res.obj, 8)
@@ -1244,14 +1243,14 @@ def main() -> None:
         "ElevatorL", -1.0, 0.115, 1.4475, -4.830, -4.830,
         static_objs=[tp_l], envelope_objs=[env_tpl],
         collection=exterior, mat=mats["airframe"],
-        gap=0.008, end_gap=0.010, n_span=15, n_chord=8,
+        gap=0.005, end_gap=0.005, n_span=15, n_chord=8,
         nose_scale=0.95, line_is_axis=False, envelope_min_nz=0.30,
     )
     elev_r_res = rebuild_trailing_surface(
         "ElevatorR", +1.0, 0.115, 1.4475, -4.830, -4.830,
         static_objs=[tp_r], envelope_objs=[env_tpr],
         collection=exterior, mat=mats["airframe"],
-        gap=0.008, end_gap=0.010, n_span=15, n_chord=8,
+        gap=0.005, end_gap=0.005, n_span=15, n_chord=8,
         nose_scale=0.95, line_is_axis=False, envelope_min_nz=0.30,
     )
     bpy.data.objects.remove(env_tpl, do_unlink=True)
@@ -1301,18 +1300,30 @@ def main() -> None:
             0.011, 0.016, exterior, mats["exhaust_bore"], axis=(0.0, 1.0, 0.0), vertices=10,
         ))
 
-    # Dorsal radio mast on the spine right behind the glazing, top at 1.54 m (drawings 1.50 and 1.57),
-    # fin aerial post, twin wires + insulators, and starboard wing pitot (`Line03`)
-    extra_hw.append(cylinder_between("RadioMast", (0.0, -2.40, SPINE_Z - 0.03), (0.0, -2.22, 1.54), 0.013, exterior, mats["frame_amt11"], vertices=10))
-    extra_hw.append(cylinder_between("FinAerialPost", (0.0, -4.87, 1.33), (0.0, -4.89, 1.57), 0.010, exterior, mats["frame_amt11"], vertices=8))
-    extra_hw.append(cylinder_between("AerialWireTop", (0.0, -2.22, 1.53), (0.0, -4.89, 1.55), 0.003, exterior, mats["dark"], vertices=6))
-    extra_hw.append(cylinder_between("AerialLeadIn", (0.0, -2.42, 1.535), (0.0, -2.55, SPINE_Z - 0.02), 0.0025, exterior, mats["dark"], vertices=6))
-    for nm, mkey in (
-        ("Line03-FACES.001", "chrome"),
-    ):
-        if nm in extracted:
-            sh = extracted[nm]
-            extra_hw.append(build_mesh_obj(f"Detail_{nm.split('-')[0]}", sh["verts"], sh["faces"], exterior, mats[mkey], split_angle_deg=42.0))
+    # EXT-03: Upright tapered airfoil dorsal radio mast behind rear canopy (Mayorov & Kozhedub wartime
+    # photos: vertical/barely-aft blade mast, NOT forward-leaning rod) + compact fin-crest wire lug.
+    mast_rings = []
+    for k in range(7):
+        t_m = k / 6.0
+        zm = (SPINE_Z - 0.03) + (1.48 - (SPINE_Z - 0.03)) * t_m
+        ym = -2.36 - 0.02 * t_m
+        ch = 0.028 * (1.0 - 0.52 * t_m)
+        th = 0.0085 * (1.0 - 0.50 * t_m)
+        mast_rings.append([
+            (th * math.sin(a), ym + ch * math.cos(a), zm)
+            for a in (math.tau * i / 12 for i in range(12))
+        ])
+    extra_hw.append(loft("RadioMast", mast_rings, exterior, mats["frame_amt11"], cap_start=True, cap_end=True, split_angle_deg=42.0))
+    extra_hw.append(cylinder("RadioMastBase", (0.0, -2.36, SPINE_Z - 0.005), 0.022, 0.035, exterior, mats["frame_amt11"], axis=(0.0, 0.0, 1.0), vertices=12))
+    extra_hw.append(cylinder_between("FinAerialPost", (0.0, -5.06, 1.50), (0.0, -5.07, 1.538), 0.006, exterior, mats["frame_amt11"], vertices=8))
+    extra_hw.append(cylinder_between("AerialWireTop", (0.0, -2.38, 1.465), (0.0, -5.07, 1.532), 0.0025, exterior, mats["dark"], vertices=6))
+    extra_hw.append(cylinder_between("AerialLeadIn", (0.0, -2.41, 1.465), (0.0, -2.56, SPINE_Z - 0.02), 0.0022, exterior, mats["dark"], vertices=6))
+
+    # EXT-04: Slender authentic starboard wing pitot tube (0.38 m tapered painted/dark-metal tube,
+    # replacing oversized 0.98 m bright-chrome donor Line03).
+    extra_hw.append(cylinder_between("PitotPylon", (3.55, 0.42, -0.145), (3.55, 0.46, -0.205), 0.0065, exterior, mats["frame_amt11"], vertices=8))
+    extra_hw.append(cylinder_between("PitotBody", (3.55, 0.40, -0.205), (3.55, 0.72, -0.205), 0.0055, exterior, mats["frame_amt11"], vertices=10))
+    extra_hw.append(cylinder_between("PitotTip", (3.55, 0.72, -0.205), (3.55, 0.80, -0.205), 0.0038, exterior, mats["gun_metal"], vertices=8))
 
     # Wingtip navigation lights & flush wing fuel filler caps
     extra_hw.append(cylinder("NavLightL", (-4.88, 0.02, -0.065), 0.018, 0.038, exterior, mats["port_lens"], axis=(0.0, 1.0, 0.0), vertices=10))

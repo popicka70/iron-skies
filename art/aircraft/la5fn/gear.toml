@@ -1,7 +1,7 @@
 # La-5FN: one straight oleo strut per side on the outboard side of the wheel; the hydraulic jack in the wing swings it inward into the wing
 # leading edge. Blade door on the strut, wheel cover on the piston, one inner door per side (seen on the La-7, taken over from the old model).
-base = "824f031529d34a6d102a5a78de466e69b7df00acd90996d2f1caadfba012984b"
-base_size = 14564453
+base = "340426924a64e4d635280e34b4ffb75e67b615030d13bf7aee152dd8739f0fc5"
+base_size = 14329224
 
 [materials]
 chrome = [0.80, 0.82, 0.84]
@@ -136,7 +136,7 @@ well = [
 door = [
   { name = "GearLegDoor", on = "GearMain", thickness = 0.005, outline = [[0.82, 0.572], [1.64, 0.42], [1.628, 0.233], [1.18, 0.31], [1.145, 0.373], [0.82, 0.429]] },
   { name = "GearWheelDoor", on = "GearOleo", thickness = 0.005, outline = [[0.328, 0.902], [0.407, 0.918], [0.488, 0.914], [0.566, 0.893], [0.638, 0.854], [0.699, 0.8], [0.746, 0.734], [0.777, 0.658], [0.79, 0.576], [0.82, 0.572], [0.82, 0.429], [0.768, 0.438], [0.737, 0.378], [0.696, 0.324], [0.645, 0.28], [0.588, 0.246], [0.525, 0.223], [0.459, 0.212], [0.393, 0.214], [0.328, 0.228]] },
-  { name = "GearInnerDoor", thickness = 0.005, outline = [[0.093, 0.673], [0.145, 0.774], [0.226, 0.853], [0.328, 0.902], [0.328, 0.228], [0.226, 0.277], [0.145, 0.356], [0.093, 0.457]], hinge = [[0.101, 0.661], [0.101, 0.469]], open = 88, keys = [[0, 1], [0.88, 1], [1, 0]] },
+  { name = "GearInnerDoor", thickness = 0.005, outline = [[0.093, 0.673], [0.145, 0.774], [0.226, 0.853], [0.328, 0.902], [0.328, 0.228], [0.226, 0.277], [0.145, 0.356], [0.093, 0.457]], hinge = [[0.101, 0.661], [0.101, 0.469]], open = 88, keys = [[0, 0], [0.12, 1], [0.88, 1], [1, 0]] },
 ]
 
 [third]
@@ -151,4 +151,4 @@ part = [
   { kind = "fork", a = [0, -4.475, -0.198], b = [0, -4.64, -0.341], gap = 0.115, r = 0.007 },
 ]
 well = [{ outline = [[-0.048, -4.90], [0.048, -4.90], [0.079, -4.73], [0.088, -4.36], [-0.088, -4.36], [-0.079, -4.73]], range = [-0.25, 0.03], depth = 0.44, ribs = 0.0 }]
-door = [{ name = "GearTailDoor", pair = true, range = [-0.25, 0.03], outline = [[0.0, -4.90], [0.048, -4.90], [0.079, -4.73], [0.088, -4.36], [0.0, -4.36]], hinge = [[0.078, -4.73], [0.087, -4.38]], open = 100 }]
+door = [{ name = "GearTailDoor", pair = true, range = [-0.25, 0.03], outline = [[0.0, -4.90], [0.048, -4.90], [0.079, -4.73], [0.088, -4.36], [0.0, -4.36]], hinge = [[0.078, -4.73], [0.087, -4.38]], open = 78 }]
