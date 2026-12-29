@@ -69,6 +69,7 @@ YAK3_DIALS: dict[str, tuple] = {
     "OilPressure": ("ДАВЛ. МАСЛА", "кг/см²", (0, 2, 4, 6, 8, 10), (-135, -81, -27, 27, 81, 135), 2),
     "Oxygen": ("КИСЛОРОД", "атм", (0, 50, 100, 150), (-135, -45, 45, 135), 5),
     "OxygenFlow": ("ПОТОК", "л/м", (0, 2, 4, 6), (-120, -40, 40, 120), 2),
+    "RadioDial": ("РСИ-4М", "МГц", (3.7, 4.0, 4.5, 5.0, 5.5, 6.0), (-115, -70, -24, 24, 70, 115), 2),
 }
 
 YAK3_ARCS: dict[str, list[tuple[float, float, tuple[int, int, int]]]] = {
@@ -103,6 +104,7 @@ STATIC_POINTERS: dict[str, float] = {
     "OilPressure": 18.0,
     "Oxygen": 56.0,
     "OxygenFlow": -18.0,
+    "RadioDial": -14.0,
 }
 
 # Authentic concise VVS Cyrillic stencil placards (NO fictional museum plaques or US/German legends!)
@@ -261,10 +263,22 @@ def generate_yak3_atlas(path: str) -> None:
             draw.line((c, c - 10, c, c + 12), fill=muted, width=5)
 
         elif name == "Direction":
-            # Authentic hooded КИ-11 magnetic compass window
-            draw.rounded_rectangle((74, 144, 438, 354), radius=18, fill=(18, 22, 24), outline=muted, width=4)
-            draw.polygon([(c, 156), (c - 12, 132), (c + 12, 132)], fill=ink)
-            draw.text((c, 396), "КИ-11 КОМПАС", font=fonts[20], fill=muted, anchor="mm")
+            # R1-04(b): Authentic Yak-3 hooded rectangular КИ-11 drum compass window (horizontal moving tape)
+            draw.rectangle((0, 0, ART_PX, ART_PX), fill=(12, 13, 15))
+            # Recessed matte-black rectangular aperture framing horizontal rotating cardinal drum
+            draw.rounded_rectangle((48, 148, 464, 344), radius=14, fill=(16, 18, 20), outline=(88, 96, 98), width=6)
+            # Horizontal rotating white-on-black cardinal strip markings visible inside the KI-11 drum window
+            draw.rectangle((60, 184, 452, 308), fill=(20, 23, 25))
+            for tx in range(76, 444, 24):
+                h_t = 34 if (tx - 76) % 72 == 0 else 18
+                draw.line((tx, 192, tx, 192 + h_t), fill=ink if h_t > 20 else muted, width=4 if h_t > 20 else 2)
+                draw.line((tx, 300 - h_t, tx, 300), fill=muted, width=2)
+            for lbl, lx in (("30", 104), ("З", 176), ("24", 256), ("Ю", 336), ("18", 408)):
+                draw.text((lx, 248), lbl, font=fonts[34], fill=ink, anchor="mm")
+            # Iconic vertical central lubber wire & top index triangle
+            draw.line((c, 156, c, 336), fill=(224, 230, 204), width=5)
+            draw.polygon([(c, 184), (c - 12, 156), (c + 12, 156)], fill=ink)
+            draw.text((c, 392), "КИ-11", font=fonts[24], fill=muted, anchor="mm")
 
         elif name == "Compass":
             draw.ellipse((c - 126, c - 126, c + 126, c + 126), outline=(66, 74, 76), width=2)
@@ -360,29 +374,29 @@ def generate_surface_maps(tmp_dir: Path) -> dict[str, tuple[str, str, str]]:
     crinkle_orm[..., 1] = np.clip(186 + crinkle_h * 26, 146, 232)
     crinkle_orm[..., 2] = 16
 
-    # 2. Authentic Medium-Light VVS A-14 Steel-Grey Enamel (#748088) for cabin walls, tub & decks (CKP-08)
+    # 2. Authentic Weathered Neutral Matte VVS A-14 Steel-Grey Enamel (#62696c) for cabin tub, walls & floor (R1-08)
     metal_h = 0.24 * _tile_noise(128) + 0.44 * _tile_noise(32) + 0.32 * _tile_noise(12)
     metal_albedo = np.zeros((n, n, 3), dtype=np.uint8)
-    metal_albedo[..., 0] = np.clip(114 + metal_h * 20, 86, 144)
-    metal_albedo[..., 1] = np.clip(126 + metal_h * 20, 98, 156)
-    metal_albedo[..., 2] = np.clip(134 + metal_h * 22, 106, 166)
-    metal_nrm = _height_to_normal(metal_h, 1.25)
+    metal_albedo[..., 0] = np.clip(96 + metal_h * 18, 70, 126)
+    metal_albedo[..., 1] = np.clip(103 + metal_h * 18, 76, 132)
+    metal_albedo[..., 2] = np.clip(106 + metal_h * 19, 80, 136)
+    metal_nrm = _height_to_normal(metal_h, 1.35)
     metal_orm = np.zeros((n, n, 3), dtype=np.uint8)
     metal_orm[..., 0] = 255
-    metal_orm[..., 1] = np.clip(154 + metal_h * 26, 118, 202)
-    metal_orm[..., 2] = 32
+    metal_orm[..., 1] = np.clip(178 + metal_h * 26, 144, 224)
+    metal_orm[..., 2] = 18
 
-    # 3. Authentic VVS A-14 Satin Structural Frames, Crash Arch, Windscreen Arch & Rollover Hoop (#6a767f)
+    # 3. Authentic VVS A-14 Satin Structural Frames, Crash Arch, Windscreen Arch & Rollover Hoop (#666e72)
     frame_h = 0.22 * _tile_noise(96) + 0.40 * _tile_noise(24)
     frame_albedo = np.zeros((n, n, 3), dtype=np.uint8)
-    frame_albedo[..., 0] = np.clip(104 + frame_h * 18, 76, 134)
-    frame_albedo[..., 1] = np.clip(116 + frame_h * 18, 88, 146)
-    frame_albedo[..., 2] = np.clip(125 + frame_h * 20, 96, 156)
-    frame_nrm = _height_to_normal(frame_h, 1.15)
+    frame_albedo[..., 0] = np.clip(100 + frame_h * 18, 74, 128)
+    frame_albedo[..., 1] = np.clip(108 + frame_h * 18, 82, 136)
+    frame_albedo[..., 2] = np.clip(112 + frame_h * 19, 86, 142)
+    frame_nrm = _height_to_normal(frame_h, 1.20)
     frame_orm = np.zeros((n, n, 3), dtype=np.uint8)
     frame_orm[..., 0] = 255
-    frame_orm[..., 1] = np.clip(132 + frame_h * 24, 96, 178)
-    frame_orm[..., 2] = 48
+    frame_orm[..., 1] = np.clip(146 + frame_h * 24, 112, 192)
+    frame_orm[..., 2] = 36
 
     # 4. Brushed Satin Aircraft Aluminum / Steel
     yy, xx = np.mgrid[0:n, 0:n]

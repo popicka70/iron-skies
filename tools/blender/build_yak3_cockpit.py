@@ -1,29 +1,12 @@
 """Build the authentic 1944 Yakovlev Yak-3 hero 3D cockpit (Spec 0151).
 
-Refitted directly to `yak3_lod0.glb` exterior BVHs (`FuselageFront`, `FuselageCenter`,
-`FuselageRear`, `Canopy`, `CanopyHoodGlass`, `RearCanopyGlass`) with zero exterior hull
-penetration, zero floating parts, and zero invented Western console clutter:
-- Calibrated medium-light VVS A-14 steel-grey cabin tub, sealed canopy sills, sealed aft
-  turtledeck shelf, exposed lower welded 30KhGSA steel trusses, and twin diamond-tread
-  aluminum foot troughs.
-- Clean curved A-14 blown-windscreen arch with riveted lightening-hole inner flanges, flush
-  64 mm internal laminated armoured glass slab (`ArmourPane` @ 51.0 deg, `W=1.000`),
-  overhead crown rear-view mirror, and upper-right red canopy jettison pull ball.
-- Modular 3-section winged matte-black/brushed-metal panel (`yak3_cockpit_panel.py`):
-  curved A-14 tubular crash arch with rubber sleeves & central stitched leather bumper,
-  Golovaty #2 instrument layout (hooded KI-11 compass, live PD-1 Turn-and-Slip, cyan
-  KPA-3bis oxygen regulator on port wing, olive 4-spoke oil-radiator handwheel on starboard
-  wing), and 1944 olive-green PBP-1A sight w/ left range drum & left folding ring-and-bead.
-- Modular authentic sidewalls (`yak3_cockpit_consoles.py`): port 6-toggle switchboard,
-  vertical 4-spoke trim wheel & low yellow/blue/yellow throttle rail; starboard oval
-  water-radiator crank, low rail & aft light-grey RSI-4M radio boxes.
-- Pressed aluminum bucket seat pan, lower shoulder steel armour, vertically-pleated dark
-  leather backrest, flat draped 4-point webbing harness, and large transparent curved-top
-  64 mm rear armoured glass (`RearArmourPane`) in an A-14 rollover hoop & brow cap.
-- Authentic single-grip cylindrical Yak-3 `ControlColumn` and cross-bar-linked ribbed
-  cast-aluminum `RudderPedalLeft/Right` with leather toe straps.
-
-100% original geometry & procedural textures (Protected ADR-0015).
+Refitted directly to `yak3_lod0.glb` exterior BVHs with zero exterior hull penetration,
+zero floating parts, and zero invented Western console clutter: weathered matte A-14 tub,
+sealed canopy sills & full-length aft turtledeck shelf, 30KhGSA trusses, twin diamond-tread
+foot troughs, clean smoothed windscreen arch w/ lightening holes & flush 64 mm ArmourPane
+(51.0 deg, W=1.000), overhead mirror & upper-right red jettison ball, modular winged panel
+(`yak3_cockpit_panel.py`), sidewalls/seat/transparent rear glass (`yak3_cockpit_consoles.py`),
+curved single-grip stick & buckled ribbed pedals. 100% original geometry (Protected ADR-0015).
 """
 
 from __future__ import annotations
@@ -201,6 +184,18 @@ def sample_canopy_ring(
     return sym
 
 
+def _smooth_curve(pts: list[tuple[float, float, float]], passes: int = 3) -> list[tuple[float, float, float]]:
+    """Laplacian-smooth interior polyline vertices (endpoints fixed) to eliminate canopy bow/sill facets (R1-09)."""
+    cur = [Vector(p) for p in pts]
+    for _ in range(passes):
+        nxt = [cur[0]]
+        for i in range(1, len(cur) - 1):
+            nxt.append(cur[i] * 0.50 + (cur[i - 1] + cur[i + 1]) * 0.25)
+        nxt.append(cur[-1])
+        cur = nxt
+    return [tuple(p) for p in cur]
+
+
 def _clamp_inside_hull(x: float, y: float, z: float, hull_bvh: BVHTree, margin: float = 0.010) -> tuple[float, float, float]:
     sx = 1.0 if x >= 0 else -1.0
     hx, _, _, _ = hull_bvh.ray_cast(Vector((sx * 1.4, y, z)), Vector((-sx, 0.0, 0.0)), 1.5)
@@ -264,8 +259,8 @@ class Yak3ShowcaseCockpit:
             "red": material("Yak3Red", (.52, .035, .022), .38, .05),
             "yellow": material("Yak3Yellow", (.74, .50, .035), .44, .03),
             "cyan": material("Yak3OxygenCyan", (.135, .335, .445), .44, .14),
-            "dark_leather": material("Yak3DarkLeather", (.030, .030, .032), .74, .0),
-            "leather": material("Yak3Leather", (.095, .050, .026), .70, .0),
+            "dark_leather": material("Yak3CharcoalCushion", (.034, .036, .040), .80, .0),
+            "leather": material("Yak3Leather", (.165, .086, .036), .68, .0),
             "webbing": material("Yak3Webbing", (.24, .22, .16), .88, .0, double_sided=True),
             "rubber": rubber_mat,
             "ink": material("Yak3Needle", (.84, .88, .76), .48, .04),
@@ -699,16 +694,16 @@ def build_tub_and_truss(c: Yak3ShowcaseCockpit, ext: dict) -> None:
     canopy_bvh = ext["canopy_bvh"]
     hull_bvh = ext["hull_bvh"]
 
-    # Cabin tub spans y in [-1.575, +0.035] (strictly aft of FuselageFront y=+0.060!)
-    y_aft = -1.575
+    # Cabin tub spans y in [-1.706, +0.035] — full length of RearCanopyGlass (y_ext=-1.180 -> y_ckp=-1.705)!
+    y_aft = -1.706
     y_fwd = 0.035
-    ys = [y_aft + i * (y_fwd - y_aft) / 36 for i in range(37)]
+    ys = [y_aft + i * (y_fwd - y_aft) / 40 for i in range(41)]
 
     def tub_half_ring(y: float) -> list[tuple[float, float, float]]:
         sx_sill, sz_sill = canopy_sill_point(y, canopy_bvh, fuse_bvh)
-        # Extend upper edge right up to sz_sill to seal cockpit sill strip (CKP-08)
+        # Extend upper edge right up to sz_sill to seal cockpit sill strip (CKP-08 / R1-03)
         z_levels = [-0.21, -0.10, 0.02, 0.14, 0.26, min(0.37, sz_sill - 0.022), sz_sill - 0.002]
-        inset = 0.015 if (y < -1.48 or y > -0.04) else 0.011
+        inset = 0.015 if (y < -1.62 or y > -0.04) else 0.011
         pts = [(0.0, y, -0.22)]
         for z in z_levels:
             ox = fuselage_outer_x(y, z, fuse_bvh)
@@ -727,8 +722,8 @@ def build_tub_and_truss(c: Yak3ShowcaseCockpit, ext: dict) -> None:
     fwd_ring = rings[-2]
     c.plate("Forward engine firewall", [(p[0] * 0.95, p[2] - 0.004) for p in fwd_ring], 0.016, .012, "frame", .002)
     aft_ring = rings[1]
-    c.plate("Rear canopy closure bulkhead", [(p[0] * 0.93, min(p[2] - 0.006, 0.44)) for p in aft_ring], -1.555, .012, "frame", .002)
-    fw_ring = rings[9]
+    c.plate("Rear canopy closure bulkhead", [(p[0] * 0.93, min(p[2] - 0.006, 0.44)) for p in aft_ring], -1.690, .012, "frame", .002)
+    fw_ring = rings[12]
     c.plate("Aft radio bay bulkhead", [(p[0] * 0.96, p[2] - 0.004) for p in fw_ring], -1.160, .014, "frame", .002)
 
     # Forward anti-glare cowl deck sealing top of instrument panel (y=-0.244) to windscreen foot (y=+0.042)
@@ -751,33 +746,38 @@ def build_tub_and_truss(c: Yak3ShowcaseCockpit, ext: dict) -> None:
         cowl_rings.append(row)
     c.skin("Forward cowl glare deck", cowl_rings, "paint", thickness=0.005, smooth=True)
 
-    # CKP-11: Continuous sealed A-14 aft turtledeck shelf bridging from behind seat (-1.035) all the way
-    # back under RearCanopyGlass (-1.585), sitting cleanly above FuselageCenter's aft spine and strictly
-    # inside RearCanopyGlass so 0% exterior hull pokes through inside the cockpit!
+    # CKP-11 / R1-03: Continuous sealed A-14 aft turtledeck shelf running ALL THE WAY back to RearCanopyGlass
+    # rear tip (-1.706!), sitting cleanly ABOVE FuselageCenter's aft spine & strictly INSIDE RearCanopyGlass!
     aft_deck_rings = []
-    for ay in (-1.585, -1.520, -1.420, -1.300, -1.160, -1.035):
+    deck_center_z: dict[float, float] = {}
+    for ay in (-1.706, -1.655, -1.585, -1.500, -1.425, -1.320, -1.180, -1.035):
         sx, sz = canopy_sill_point(ay, canopy_bvh, fuse_bvh)
-        sx = max(0.08, sx - 0.005)
+        sx = max(0.08, sx - 0.003)
         row = []
         for u in (-1.0, -0.68, -0.34, 0.0, 0.34, 0.68, 1.0):
             x = u * sx
-            hx, _, _, _ = canopy_bvh.ray_cast(Vector(((1.0 if x >= 0 else -1.0) * 1.2, ay, sz + 0.02)),
-                                              Vector((-(1.0 if x >= 0 else -1.0), 0.0, 0.0)), 1.3)
-            if hx is not None and abs(x) > abs(hx.x) - 0.007:
-                x = (1.0 if x >= 0 else -1.0) * max(0.0, abs(hx.x) - 0.007)
+            sgn = 1.0 if x >= 0 else -1.0
+            hx, _, _, _ = canopy_bvh.ray_cast(Vector((sgn * 1.2, ay, sz + 0.016)), Vector((-sgn, 0.0, 0.0)), 1.3)
+            if hx is not None and abs(x) > abs(hx.x) - 0.004:
+                x = sgn * max(0.0, abs(hx.x) - 0.004)
             ht_f, _, _, _ = fuse_bvh.ray_cast(Vector((x, ay, 1.2)), Vector((0.0, 0.0, -1.0)), 1.6)
             ht_c, _, _, _ = canopy_bvh.ray_cast(Vector((x, ay, 1.4)), Vector((0.0, 0.0, -1.0)), 1.8)
             z = sz + 0.016 * (max(0.0, 1.0 - u * u) ** 0.70)
             if ht_f is not None and ht_f.z > 0.35:
-                z = max(z, ht_f.z + 0.004)
+                z = max(z, ht_f.z + 0.005)
             if ht_c is not None and ht_c.z > 0.35:
-                z = min(z, ht_c.z - 0.007)
+                z = min(z, ht_c.z - 0.005)
             row.append((x, ay, z))
+            if u == 0.0:
+                deck_center_z[ay] = z
         aft_deck_rings.append(row)
     c.skin("Aft RSI-4M radio deck cover", aft_deck_rings, "paint", thickness=0.004, smooth=True)
-    # Subtle authentic rear canopy radio-mast lead-in insulator & internal aerial wire
-    c.disk("Rear aerial lead-in boss", (0.0, -1.425, 0.560), 0.011, 0.012, "black", 14, (0, 0, 1))
-    c.rod("Internal aerial lead wire", (0.0, -1.425, 0.562), (0.0, -1.450, 0.690), 0.0022, "steel", 8)
+    # Matte dark aft RSI-4M equipment deck housing & grounded rear aerial lead-in boss (ZERO floating cylinder!)
+    z_rad = deck_center_z[-1.320]
+    c.box("Aft RSI-4M deck housing", (-0.055, -1.320, z_rad + 0.018), (0.125, 0.140, 0.044), "frame", 0.004)
+    z_ant = deck_center_z[-1.425]
+    c.disk("Rear aerial lead-in boss", (0.0, -1.425, z_ant + 0.006), 0.011, 0.016, "black", 14, (0, 0, 1))
+    c.rod("Internal aerial lead wire", (0.0, -1.425, z_ant + 0.010), (0.0, -1.445, 0.690), 0.0020, "steel", 8)
 
     # CKP-07: Structural A-14 floor pan + low control tunnel + TWIN DIAMOND-TREAD FOOT TROUGHS!
     # Raised slightly above exterior FallbackFloor (z_max=-0.105) so diamond-tread troughs run heel-to-toe!
@@ -825,24 +825,45 @@ def build_tub_and_truss(c: Yak3ShowcaseCockpit, ext: dict) -> None:
                 else:
                     c.rod(f"{sname} truss diagonal", mid_nodes[idx], lower_nodes[idx + 1], 0.0082, "frame", 10)
 
-        # CKP-08: Tightly sealed inner sill coaming ledge bridging right up to exterior canopy sill
-        sill_in, sill_out = [], []
-        for y in ys[1:-1:2]:
+        # CKP-08 / R1-03: Full-length sealed A-14 canopy sill cap wrapping OVER FuselageCenter's top sill lip
+        # right up to the inner face of canopy_bvh (clamped strictly to canopy_bvh so 0% magenta sill strip leaks!)
+        sill_in, sill_mid, sill_out = [], [], []
+        for y in ys[1:-1]:
             sx, sz = canopy_sill_point(y, canopy_bvh, fuse_bvh)
-            sill_in.append(_clamp_inside_hull(side * (sx - 0.038), y, sz - 0.012, hull_bvh, margin=0.008))
-            sill_out.append(_clamp_inside_hull(side * (sx - 0.001), y, sz + 0.004, hull_bvh, margin=0.005))
-        c.skin("Cockpit sill ledge", [sill_in, sill_out] if side > 0 else [sill_out, sill_in], "frame", thickness=0.007, smooth=False)
+            p_in = _clamp_inside_hull(side * (sx - 0.044), y, sz - 0.012, hull_bvh, margin=0.008)
+            hx_c, _, _, _ = canopy_bvh.ray_cast(Vector((side * 1.2, y, sz + 0.008)), Vector((-side, 0.0, 0.0)), 1.3)
+            x_outer = (abs(hx_c.x) - 0.004) if (hx_c is not None and abs(hx_c.x) > 0.08) else (sx - 0.004)
+            p_out = (side * x_outer, y, sz + 0.007)
+            p_mid = (side * (0.5 * (abs(p_in[0]) + x_outer)), y, sz + 0.004)
+            sill_in.append(p_in)
+            sill_mid.append(p_mid)
+            sill_out.append(p_out)
+        sill_rings = [sill_in, sill_mid, sill_out] if side > 0 else [sill_out, sill_mid, sill_in]
+        c.skin("Cockpit sill ledge", sill_rings, "frame", thickness=0.006, smooth=False)
 
     # Seat, pleated dark leather backrest, draped harness & transparent rear armored glass
     build_rear_seat_and_armour_glass(c, ext)
 
-    # CKP-07: Cross-Bar-Linked Ribbed Cast-Aluminum Rudder Pedals (`RudderPedalLeft` / `RudderPedalRight`)
+    # CKP-07 / R1-08: Cross-Bar-Linked Ribbed Cast-Aluminum Rudder Pedals w/ Riveted Brown Leather Buckled Straps!
     c.rod("Rudder cross-bar shaft", (-0.285, -0.140, -0.058), (0.285, -0.140, -0.058), 0.012, "frame", 14)
     for sx in (-0.215, 0.215):
         c.box("Rudder cross-bar bracket", (sx, -0.140, -0.104), (0.024, 0.036, 0.114), "frame", 0.003)
     for side in (-1, 1):
         px = side * 0.148
         pname = "RudderPedalLeft" if side < 0 else "RudderPedalRight"
+        # Flat stitched saddle-brown leather toe strap loop wrapping cleanly over pedal front (sim_il2_yak3)
+        strap_pts = [
+            (px - 0.048, -0.106, 0.036), (px - 0.048, -0.148, 0.044),
+            (px - 0.024, -0.160, 0.048), (px + 0.024, -0.160, 0.048),
+            (px + 0.048, -0.148, 0.044), (px + 0.048, -0.106, 0.036),
+        ]
+        s_rings = []
+        for sp in strap_pts:
+            s_rings.append([
+                (sp[0], sp[1] - 0.0028, sp[2] - 0.012), (sp[0], sp[1] + 0.0028, sp[2] - 0.012),
+                (sp[0], sp[1] + 0.0028, sp[2] + 0.012), (sp[0], sp[1] - 0.0028, sp[2] + 0.012),
+                (sp[0], sp[1] - 0.0028, sp[2] - 0.012),
+            ])
         pedal_parts = [
             c.disk("Rudder pedal pivot collar", (px, -0.140, -0.058), 0.018, 0.036, "frame", 14, (1, 0, 0)),
             c.rod("Rudder pedal torque arm", (px, -0.140, -0.058), (px, -0.105, 0.048), 0.010, "steel", 12),
@@ -851,17 +872,19 @@ def build_tub_and_truss(c: Yak3ShowcaseCockpit, ext: dict) -> None:
                 (px - 0.048, -0.024), (px + 0.048, -0.024), (px + 0.052, 0.018),
                 (px + 0.040, 0.112), (px - 0.040, 0.112), (px - 0.052, 0.018),
             ], -0.108, 0.015, "alloy", 0.004),
-            c.tube("Rudder pedal toe strap", [
-                (px - 0.045, -0.108, 0.026), (px - 0.044, -0.146, 0.040),
-                (px, -0.154, 0.050), (px + 0.044, -0.146, 0.040), (px + 0.045, -0.108, 0.026),
-            ], 0.0068, "leather", 3),
-            c.box("Pedal strap buckle", (px + side * 0.032, -0.145, 0.042), (0.014, 0.008, 0.016), "brass", 0.0015),
+            c.skin("Rudder pedal toe strap", s_rings, "leather", thickness=0.0, smooth=False),
+            # Riveted side mounts & rectangular brass/steel buckle frame on front of leather strap
+            c.box("Pedal strap buckle", (px + side * 0.016, -0.163, 0.048), (0.018, 0.006, 0.028), "brass", 0.0015),
+            c.box("Pedal buckle cutout", (px + side * 0.016, -0.165, 0.048), (0.010, 0.004, 0.020), "leather", 0.001),
+            c.rod("Pedal buckle pin", (px + side * 0.016, -0.166, 0.036), (px + side * 0.016, -0.166, 0.060), 0.0014, "alloy", 8),
         ]
+        for bx in (-0.028, -0.016, -0.004):
+            pedal_parts.append(c.disk("Strap eyelet hole", (px + side * bx, -0.1635, 0.048), 0.0022, 0.002, "black", 8, (0, 1, 0)))
         for rz in (-0.004, 0.024, 0.052, 0.080):
             pedal_parts.append(c.box("Pedal tread rib", (px, -0.112, rz), (0.074, 0.005, 0.007), "steel", 0.001))
         c.animated_specs.append((pname, pedal_parts, (px, -0.140, -0.058), None))
 
-    # CKP-07: Authentic Slender Single-Grip Cylindrical Yak-3 Control Column (`ControlColumn`)
+    # CKP-07 / R1-08: Authentic Lengthened Curved Single-Grip Yak-3 Control Column (`ControlColumn`)
     boot_rings = []
     n_rad = 22
     for i in range(13):
@@ -877,23 +900,25 @@ def build_tub_and_truss(c: Yak3ShowcaseCockpit, ext: dict) -> None:
         ])
     c.skin("Control column bellows boot", [r + [r[0]] for r in boot_rings], "rubber", thickness=0.003, smooth=True)
 
-    # Slender cylindrical single-grip stick (NO spade loop, NO cartoonish square grey block with giant marbles!)
+    # Tall curved Yak-3 single-grip stick w/ textured dark grip, machined silver trigger head & hinged brake lever!
     col_parts = [
         c.tube("Yak-3 curved control column", [
-            (0.0, -0.520, -0.095), (0.0, -0.540, -0.005), (-0.002, -0.568, 0.098), (-0.004, -0.594, 0.184),
-        ], 0.0142, "frame", 4),
-        c.rod("Yak-3 stick grip body", (-0.004, -0.594, 0.182), (-0.004, -0.614, 0.292), 0.0172, "rubber", 20),
-        c.disk("Yak-3 grip bottom collar", (-0.004, -0.595, 0.184), 0.0195, 0.010, "steel", 18, (0, -0.18, 0.98)),
-        c.disk("Yak-3 stick trigger cap", (-0.004, -0.616, 0.296), 0.0185, 0.018, "black", 20, (0, -0.18, 0.98)),
+            (0.0, -0.520, -0.095), (0.0, -0.542, 0.005), (-0.002, -0.576, 0.112), (-0.004, -0.606, 0.214),
+        ], 0.0145, "frame", 4),
+        c.rod("Yak-3 stick grip body", (-0.004, -0.606, 0.212), (-0.004, -0.628, 0.336), 0.0176, "rubber", 22),
+        c.disk("Yak-3 grip bottom collar", (-0.004, -0.607, 0.214), 0.020, 0.012, "steel", 18, (0, -0.18, 0.98)),
+        c.disk("Yak-3 stick trigger cap", (-0.004, -0.630, 0.340), 0.0185, 0.018, "steel", 20, (0, -0.18, 0.98)),
+        c.box("Yak-3 trigger guard hood", (-0.004, -0.623, 0.347), (0.015, 0.018, 0.007), "black", 0.002),
         # Realistic compact top ShVAK cannon & UBS MG dual fire buttons
-        c.knob_sculpted("ShVAK 20mm fire button", -0.009, -0.628, 0.304, 0.0055, 0.005, 0.0055, "red"),
-        c.knob_sculpted("UBS 12.7mm fire button", 0.006, -0.628, 0.302, 0.0048, 0.0045, 0.0048, "steel"),
-        # Slender curved brushed-alloy wheel-brake lever along front grip face
+        c.knob_sculpted("ShVAK 20mm fire button", -0.009, -0.642, 0.348, 0.0055, 0.005, 0.0055, "red"),
+        c.knob_sculpted("UBS 12.7mm fire button", 0.006, -0.642, 0.346, 0.0048, 0.0045, 0.0048, "black"),
+        # Prominent hinged brushed-alloy pneumatic wheel-brake lever along front grip face (`sim_il2_yak3_right_console_seat`)
+        c.box("Brake lever hinge lug", (-0.004, -0.606, 0.326), (0.012, 0.016, 0.014), "alloy", 0.002),
         c.tube("Pneumatic wheel brake lever", [
-            (-0.004, -0.594, 0.284), (-0.004, -0.574, 0.264), (-0.004, -0.570, 0.228), (-0.004, -0.578, 0.198),
-        ], 0.0042, "alloy", 3),
+            (-0.004, -0.602, 0.326), (-0.004, -0.576, 0.304), (-0.004, -0.570, 0.258), (-0.004, -0.584, 0.220),
+        ], 0.0046, "alloy", 3),
         c.tube("Pneumatic brake hose", [
-            (-0.012, -0.588, 0.182), (-0.018, -0.556, 0.092), (-0.016, -0.534, 0.004), (-0.011, -0.520, -0.088),
+            (-0.012, -0.600, 0.212), (-0.018, -0.562, 0.102), (-0.016, -0.536, 0.004), (-0.011, -0.520, -0.088),
         ], 0.0032, "rubber", 3),
     ]
     c.animated_specs.append(("ControlColumn", col_parts, (0.0, -0.520, -0.095), None))
@@ -920,13 +945,13 @@ def build_canopy_and_armour(c: Yak3ShowcaseCockpit, ext: dict) -> dict:
         sx, sz = canopy_sill_point(y, canopy_bvh, fuse_bvh)
         return sample_canopy_ring(y, bvh, sz, sx, count=count, inset=inset)
 
-    foot_bow = ring_at(y_foot, wind_bvh, count=33)
-    wind_bow = ring_at(y_bow, canopy_bvh, count=49)
-    rear_bow = ring_at(y_rear_hoop, hood_bvh, count=45)
-    tail_bow = ring_at(y_tail, hood_bvh, count=25)
+    foot_bow = _smooth_curve(ring_at(y_foot, wind_bvh, count=41), passes=2)
+    wind_bow = _smooth_curve(ring_at(y_bow, canopy_bvh, count=73), passes=4)
+    rear_bow = _smooth_curve(ring_at(y_rear_hoop, hood_bvh, count=57), passes=3)
+    tail_bow = _smooth_curve(ring_at(y_tail, hood_bvh, count=33), passes=2)
 
     # 1. Outer blown Plexiglas glazing (`HoodPane` sliding + rear, `QuarterPanes` windscreen)
-    hood_ys = [y_tail + i * (y_bow - y_tail) / 16.0 for i in range(17)]
+    hood_ys = [y_tail + i * (y_bow - y_tail) / 18.0 for i in range(19)]
     hood_rings = [ring_at(yy, hood_bvh, count=45) for yy in hood_ys[:-1]] + [ring_at(y_bow, canopy_bvh, count=45)]
     c.live.append(c.skin("HoodPane", hood_rings, "glass", smooth=True))
 
@@ -935,8 +960,8 @@ def build_canopy_and_armour(c: Yak3ShowcaseCockpit, ext: dict) -> dict:
     ws_rings = [ring_at(y_bow, canopy_bvh, count=45)] + [ring_at(yy, wind_bvh, count=45) for yy in ws_ys]
     c.live.append(c.skin("QuarterPanes", ws_rings, "glass", smooth=True))
 
-    # 2. CKP-02: Sleek Flush Internal 64 mm Laminated Armoured Windscreen (`ArmourPane` @ 51.0 deg)
-    # ZERO heavy boxy black scaffolding or hanging oblique upper side struts!
+    # 2. CKP-02 / R1-02: Sleek Flush Internal 64 mm Laminated Armoured Windscreen (`ArmourPane` @ 51.0 deg)
+    # ZERO dark floating rectangular box cage, ZERO vertical legs, ZERO diagonal corner struts, ZERO wide header shelf!
     c_bl = Vector((-0.128, -0.075, 0.560))
     c_br = Vector((+0.128, -0.075, 0.560))
     c_tr = Vector((+0.086, -0.260, 0.710))
@@ -956,7 +981,7 @@ def build_canopy_and_armour(c: Yak3ShowcaseCockpit, ext: dict) -> dict:
             slab_d = min(slab_d, max(0.015, (ht - p).length - 0.012))
 
     pane_ctr = sum(inner_ws, Vector((0.0, 0.0, 0.0))) * 0.25
-    inner_edge_ws = [p + (pane_ctr - p).normalized() * 0.004 for p in inner_ws]
+    inner_edge_ws = [p + (pane_ctr - p).normalized() * 0.0025 for p in inner_ws]
     outer_edge_ws = [p + pane_n * slab_d for p in inner_edge_ws]
     c.live.append(c.mesh(
         "ArmourEdge",
@@ -964,43 +989,10 @@ def build_canopy_and_armour(c: Yak3ShowcaseCockpit, ext: dict) -> dict:
         [(i, (i + 1) % 4, (i + 1) % 4 + 4, i + 4) for i in range(4)],
         "armour_edge", smooth=False,
     ))
+    # Subtle flush bottom rubber seating gasket along the forward glare deck directly beneath ArmourPane
+    c.box("Armour sill seal", (0.0, -0.072, 0.556), (0.252, 0.018, 0.010), "rubber", 0.002)
 
-    # Slim sleek A-14 steel-grey perimeter retainer (`Armour rebate`, only 11 mm wide — NO thick black cage!)
-    pv_out = -(slab_d + 0.0010)
-    rebate_prof = [
-        (-0.0052, pv_out), (0.0052, pv_out),
-        (0.0056, 0.0028), (0.0038, 0.0046),
-        (-0.0038, 0.0046), (-0.0056, 0.0028),
-    ]
-    inward_n = -pane_n
-    for i in range(4):
-        a, b = inner_ws[i], inner_ws[(i + 1) % 4]
-        pts_e = [a.lerp(b, k / 6.0) for k in range(7)]
-        c.swept_section("Armour rebate", pts_e, rebate_prof, lambda _p: inward_n, "frame", split_deg=26.0)
-        for t in (0.20, 0.50, 0.80):
-            bp = a.lerp(b, t) + inward_n * 0.0058
-            c.disk("Armour rebate bolt", bp, 0.0022, 0.0028, "alloy", 6, tuple(inward_n))
-
-    # Slim bottom deck tabs & short top crown tabs anchoring Armour rebate cleanly to glare deck & bow
-    for side in (-1, 1):
-        bot_c = c_br if side > 0 else c_bl
-        top_c = c_tr if side > 0 else c_tl
-        c.strip(
-            f"Armour lower mount {'R' if side > 0 else 'L'}",
-            tuple(bot_c + Vector((0, 0.004, 0.004))),
-            (side * 0.132, -0.068, 0.530),
-            0.010, 0.012, "frame",
-        )
-        # Anchor top corners cleanly straight aft into Inner Windscreen crown arch (no obtrusive oblique cage!)
-        bow_anchor = min(wind_bow, key=lambda p: abs(p[0] - top_c.x))
-        c.strip(
-            f"Armour upper mount {'R' if side > 0 else 'L'}",
-            tuple(top_c),
-            tuple(Vector(bow_anchor) + (Vector((0, y_bow, 0.42)) - Vector(bow_anchor)).normalized() * 0.008),
-            0.0085, 0.0085, "frame",
-        )
-
-    # 3. Clean Curved A-14 Canopy Bows + Riveted Lightening-Hole Inner Flanges on Windscreen Arch (CKP-02)
+    # 3. Clean Smooth Curved A-14 Canopy Bows + Riveted Lightening-Hole Inner Flanges on Windscreen Arch (R1-09)
     bow_prof = [
         (-0.0095, 0.000), (0.0095, 0.000),
         (0.0108, 0.0035), (0.0098, 0.012),
@@ -1012,9 +1004,9 @@ def build_canopy_and_armour(c: Yak3ShowcaseCockpit, ext: dict) -> dict:
 
     shadows = []
     for name, bow, prof, bow_y, screws in (
-        ("Inner Foot", foot_bow, light_bow_prof, y_foot, (8, 16, 24)),
-        ("Inner Windscreen", wind_bow, bow_prof, y_bow, (6, 14, 24, 34, 42)),
-        ("Inner HoodRear", rear_bow, light_bow_prof, y_rear_hoop, (8, 22, 36)),
+        ("Inner Foot", foot_bow, light_bow_prof, y_foot, (10, 20, 30)),
+        ("Inner Windscreen", wind_bow, bow_prof, y_bow, (10, 22, 36, 50, 62)),
+        ("Inner HoodRear", rear_bow, light_bow_prof, y_rear_hoop, (10, 28, 46)),
         ("Inner HoodTail", tail_bow, light_bow_prof, y_tail, ()),
     ):
         ctr = Vector((0.0, bow_y, 0.42))
@@ -1031,62 +1023,78 @@ def build_canopy_and_armour(c: Yak3ShowcaseCockpit, ext: dict) -> dict:
             in_n = (ctr - p).normalized()
             c.screw(tuple(p + in_n * 0.015), 0.0024, tuple(in_n))
         lift = 0.016 if prof is bow_prof else 0.016 * 0.80
-        rivet_polyline(c, f"{name} rivet", bow, lambda p, cc=ctr: (cc - p).normalized(), lift, every=3, radius=0.0015, skip_ends=3)
+        rivet_polyline(c, f"{name} rivet", bow, lambda p, cc=ctr: (cc - p).normalized(), lift, every=4, radius=0.0014, skip_ends=4)
 
-    # Authentic Yak-3 flush recessed lightening holes punched along the Inner Windscreen A-14 arch face
+    # R1-09: Authentic Yak-3 flush recessed lightening holes punched evenly all along Inner Windscreen A-14 arch!
     ws_ctr = Vector((0.0, y_bow, 0.42))
-    for idx in (4, 8, 12, 16, 32, 36, 40, 44):
+    for idx in (5, 10, 15, 20, 25, 30, 42, 47, 52, 57, 62, 67):
         p = Vector(wind_bow[idx])
         in_n = (ws_ctr - p).normalized()
-        hole_pos = p + in_n * 0.0105 - Vector((0.0, 0.0085, 0.0))
-        c.disk("Windscreen lightening hole", tuple(hole_pos), 0.0042, 0.0025, "black", 12, (0, 1, 0))
+        hole_pos = p + in_n * 0.0108 - Vector((0.0, 0.0085, 0.0))
+        c.disk("Windscreen lightening hole", tuple(hole_pos), 0.0044, 0.0025, "black", 12, (0, 1, 0))
 
-    # 4. CKP-09: Compact Overhead Crown Rear-View Mirror & Upper-Right Red Canopy Jettison Pull Ball!
-    # Crown mirror sits at z = 0.778 (strictly ABOVE +10 deg scan top 0.762 m -> W=1.000 unobstructed!)
+    # 4. CKP-09 / R1-02: Compact Overhead Crown Rear-View Mirror & Upper-Right Red Canopy Jettison Ball on Arch!
     crown_pt = Vector(wind_bow[len(wind_bow) // 2])
     mir_z = crown_pt.z - 0.024
     c.rod("Overhead mirror stalk", (0.0, y_bow, crown_pt.z - 0.004), (0.0, y_bow - 0.004, mir_z + 0.008), 0.0032, "frame", 10)
     c.box("Overhead mirror housing", (0.0, y_bow - 0.006, mir_z), (0.064, 0.009, 0.024), "frame", 0.0025, (math.radians(8), 0, 0))
     c.box("Overhead mirror glass", (0.0, y_bow - 0.010, mir_z), (0.056, 0.003, 0.018), "mirror", 0.0008, (math.radians(8), 0, 0))
 
-    # Signature RED canopy-jettison pull ball on short lanyard cord at upper-right windscreen arch
-    jet_anchor = Vector(wind_bow[19])  # starboard upper-right windscreen arch (~x=+0.11, z=0.75)
-    jet_in = (ws_ctr - jet_anchor).normalized()
-    jet_top = jet_anchor + jet_in * 0.012
-    jet_ball = Vector((jet_top.x - 0.010, y_bow - 0.008, jet_top.z - 0.034))
-    c.disk("Jettison lanyard eyelet", tuple(jet_top), 0.0055, 0.006, "steel", 10, tuple(jet_in))
-    c.rod("Canopy jettison lanyard", tuple(jet_top), tuple(jet_ball), 0.0022, "rubber", 8)
-    c.knob_sculpted("Canopy jettison red ball", jet_ball.x, jet_ball.y, jet_ball.z, 0.0125, 0.0125, 0.0125, "red")
+    # Signature RED canopy-jettison pull ball on short braided cord hugging upper-right windscreen arch crown!
+    jet_eye1 = Vector(wind_bow[33])  # just starboard of center crown
+    jet_mid = Vector(wind_bow[30])   # follows arch curvature smoothly (no V-dip!)
+    jet_eye2 = Vector(wind_bow[27])  # upper-right shoulder of crown arch
+    in1 = (ws_ctr - jet_eye1).normalized()
+    inm = (ws_ctr - jet_mid).normalized()
+    in2 = (ws_ctr - jet_eye2).normalized()
+    p_e1 = jet_eye1 + in1 * 0.015
+    p_mid = jet_mid + inm * 0.022
+    p_e2 = jet_eye2 + in2 * 0.015
+    p_ball = Vector((p_e2.x - 0.004, y_bow - 0.008, p_e2.z - 0.018))
+    c.disk("Jettison lanyard eyelet", tuple(p_e1), 0.0042, 0.005, "steel", 10, tuple(in1))
+    c.disk("Jettison clip eyelet", tuple(p_e2), 0.0042, 0.005, "steel", 10, tuple(in2))
+    c.tube("Canopy jettison lanyard", [
+        tuple(p_e1), tuple(p_mid), tuple(p_e2), tuple(p_ball),
+    ], 0.0018, "rubber", 3)
+    c.knob_sculpted("Canopy jettison red ball", p_ball.x, p_ball.y, p_ball.z, 0.0115, 0.0115, 0.0115, "red")
 
-    # 5. Clean Sill Rails (ZERO hallucinated mid-sill lollipop latch cranks!)
+    # 5. Clean Smooth Sill Rails w/ Tangent-Continuous Forward Sill Corner (R1-09: zero angular bevel kink!)
     sill_prof = [
         (-0.0095, 0.000), (0.0095, 0.000),
         (0.0105, 0.004), (0.0095, 0.014),
         (0.0055, 0.017), (-0.0055, 0.017),
         (-0.0095, 0.014), (-0.0105, 0.004),
     ]
-    for seg_name, y0, y1, steps in (
-        ("WindscreenSill", y_bow, y_foot, 8),
-        ("HoodSill", y_tail, y_bow, 16),
-    ):
-        seg_ys = [y0 + i * (y1 - y0) / steps for i in range(steps + 1)]
-        for side in (-1, 1):
-            s_pts, sh_pts = [], []
-            for sy in seg_ys:
-                sx, sz = canopy_sill_point(sy, canopy_bvh, fuse_bvh)
-                base = snap_to_bvh((side * sx, sy, sz + 0.004), canopy_bvh)
-                inw = Vector((-side * 0.85, 0.0, -0.35)).normalized()
-                pt = base + inw * 0.004
-                s_pts.append((pt.x, sy, pt.z))
-                sh_pts.append(_clamp_inside_hull(pt.x - side * 0.018, sy, pt.z - 0.012, hull_bvh, margin=0.022))
-            if seg_name == "HoodSill":
-                s_pts[0] = tail_bow[0] if tail_bow[0][0] * side > 0 else tail_bow[-1]
-            sfx = "R" if side > 0 else "L"
+    hood_sill_ys = [y_tail + i * (y_bow - y_tail) / 16.0 for i in range(17)]
+    ws_sill_ys = [y_bow + i * (y_foot - y_bow) / 8.0 for i in range(1, 9)]
+    full_ys = hood_sill_ys + ws_sill_ys
+    split_i = len(hood_sill_ys) - 1  # exact y_bow index!
+    for side in (-1, 1):
+        full_pts = []
+        inw = Vector((-side * 0.85, 0.0, -0.35)).normalized()
+        for sy in full_ys:
+            sx, sz = canopy_sill_point(sy, canopy_bvh, fuse_bvh)
+            base = snap_to_bvh((side * sx, sy, sz + 0.004), canopy_bvh)
+            pt = base + inw * 0.004
+            full_pts.append((pt.x, sy, pt.z))
+        full_pts[0] = tail_bow[0] if tail_bow[0][0] * side > 0 else tail_bow[-1]
+        # Smooth ONLY across the forward windscreen/hood corner junction (split_i-2 .. split_i+2) so aft rail hugs HoodPane <= 20 mm!
+        for _ in range(3):
+            for k in range(split_i - 2, split_i + 3):
+                a, b, d = Vector(full_pts[k - 1]), Vector(full_pts[k]), Vector(full_pts[k + 1])
+                m = b * 0.50 + (a + d) * 0.25
+                full_pts[k] = (m.x, full_pts[k][1], m.z)
+        sfx = "R" if side > 0 else "L"
+        for seg_name, seg_pts in (
+            ("HoodSill", full_pts[:split_i + 1]),
+            ("WindscreenSill", full_pts[split_i:]),
+        ):
             c.swept_section(
-                f"Inner {seg_name}{sfx}", s_pts, sill_prof,
+                f"Inner {seg_name}{sfx}", seg_pts, sill_prof,
                 lambda _p, s=side: Vector((-s * 0.85, 0.0, -0.45)).normalized(),
                 "frame", split_deg=26.0, flange_mat="flange", flange_edges=(3, 4, 5, 6),
             )
+            sh_pts = [_clamp_inside_hull(p[0] - side * 0.018, p[1], p[2] - 0.012, hull_bvh, margin=0.022) for p in seg_pts]
             shadows.append(c.tube(f"{seg_name}{sfx} shadow", sh_pts, 0.005, "frame", 2))
 
     c.live.append(join_cockpit_meshes("CabinShadowCanopy", shadows, c.group))

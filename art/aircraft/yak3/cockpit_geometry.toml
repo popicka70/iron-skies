@@ -7,17 +7,16 @@ hull_objects = ["FuselageFront", "FuselageCenter", "FuselageRear", "ExteriorGear
 [glazing]
 objects = ["HoodPane", "ArmourPane", "QuarterPanes"]
 internal_objects = ["ArmourPane"]
-mount_objects = ["Armour rebate*"]
+mount_objects = ["ArmourEdge"]
 
 [frames]
-objects = ["Inner *", "Armour rebate*"]
-internal_mounts = { "Armour rebate*" = "ArmourPane" }
+objects = ["Inner *"]
 materials = ["*Frame*"]
 excluded_objects = ["CabinShadow*"]
 
 [floating]
 detail_objects = ["*rivet*", "*screw*", "*bolt*", "*slot*", "*nut*", "*washer*", "*clamp*", "*placard*", "*dial*", "*toggle*", "*button*", "*guard*", "*cap*", "Needle*", "*glass*", "*hole*", "ThrottleQuad", "Trim", "Flap", "Gear", "OilRad", "WaterRad", "Weapons", "Radio", "Electrical", "Ignition", "CanopyRelease", "OxygenValve"]
-whitelist = { "ArmourPane" = "planar 64 mm internal armoured glass slab carried along all edges by the bolted Armour rebate", "ReflectorPane*" = "optical combiner carried by lower corner ear clips", "GaugeGlazing*" = "gauge cover glass mounted to instrument bezels", "RearArmourPane" = "transparent curved-top 64 mm aft armoured glass framed in the A-14 rollover hoop", "RearArmourEdge" = "laminated perimeter edge of RearArmourPane inside the rollover hoop", "CabinShadow*" = "shadow-only cabin proxy, not a physical fitting" }
+whitelist = { "ArmourPane" = "planar 64 mm internal armoured glass slab seated cleanly inside windscreen arch", "ArmourEdge" = "laminated glass perimeter edge of ArmourPane", "ReflectorPane*" = "optical combiner carried by lower corner ear clips", "GaugeGlazing*" = "gauge cover glass mounted to instrument bezels", "RearArmourPane" = "transparent curved-top 64 mm aft armoured glass framed in the A-14 rollover hoop", "RearArmourEdge" = "laminated perimeter edge of RearArmourPane inside the rollover hoop", "CabinShadow*" = "shadow-only cabin proxy, not a physical fitting" }
 
 [skin]
 intrusion_objects = ["FuselageFront", "FuselageRear", "ExteriorStatic"]
@@ -46,7 +45,7 @@ require_extended_heads = true
 
 [bar_ends]
 gate = true
-bars = ["Inner *", "Armour rebate*"]
+bars = ["Inner *"]
 not_a_support = ["*seal*"]
 
 # Measured cockpit stations of the real 1944 Yakovlev Yak-3 (VK-105PF2) in the frame of the model
@@ -85,33 +84,33 @@ item = [
   { name = "gear valve housing", objects = ["Gear valve housing"], x_mid = [-0.238, 0.025], y_mid = [0.263, 0.025], z_mid = [0.284, 0.025], source = "TD, GP" },
   { name = "AirPressure dial", objects = ["AirPressure dial"], x_mid = [0.188, 0.018], y_mid = [0.274, 0.025], z_mid = [0.449, 0.018], source = "TD, GP" },
   { name = "Coolant dial", objects = ["Coolant dial"], x_mid = [0.182, 0.018], y_mid = [0.265, 0.025], z_mid = [0.383, 0.018], source = "TD, GP (TVE-41)" },
-  { name = "oil radiator wheel bracket", objects = ["Oil radiator wheel bracket"], x_mid = [0.214, 0.025], y_mid = [0.277, 0.025], z_mid = [0.266, 0.025], source = "TD, GP" },
+  { name = "oil radiator wheel bracket", objects = ["Oil radiator wheel bracket"], x_mid = [0.270, 0.025], y_mid = [0.257, 0.025], z_mid = [0.352, 0.025], source = "TD, GP" },
   # Instrument board, Curved Crash Arch, PBP-1A sight, 64 mm internal armour slab, windscreen & overhead
   { name = "main instrument panel", objects = ["Main instrument panel"], x_size = [0.512, 0.025], y_mid = [0.274, 0.025], z_max = [0.535, 0.020], z_min = [0.247, 0.025], source = "TD, GP" },
   { name = "lower engine subplate", objects = ["Lower engine subplate"], x_size = [0.272, 0.025], y_mid = [0.260, 0.025], z_mid = [0.320, 0.020], source = "TD, GP" },
   { name = "curved A-14 crash arch", objects = ["Curved A-14 crash arch"], x_size = [0.570, 0.030], y_mid = [0.247, 0.025], z_max = [0.573, 0.020], source = "TD, GP" },
-  { name = "PBP-1A optical housing", objects = ["PBP-1A optical housing"], y_mid = [0.185, 0.035], z_mid = [0.608, 0.025], source = "TD, GP" },
-  { name = "reflector glass", objects = ["ReflectorPane"], x_size = [0.080, 0.015], y_mid = [0.185, 0.030], z_mid = [0.680, 0.015], source = "TD, GP" },
+  { name = "PBP-1A optical housing", objects = ["PBP-1A optical housing"], y_mid = [0.185, 0.035], z_mid = [0.610, 0.025], source = "TD, GP" },
+  { name = "reflector glass", objects = ["ReflectorPane"], x_size = [0.062, 0.015], y_mid = [0.185, 0.030], z_mid = [0.680, 0.015], source = "TD, GP" },
   { name = "internal 64 mm armour glass", objects = ["ArmourPane"], x_size = [0.256, 0.025], y_min = [0.265, 0.025], y_max = [0.450, 0.025], z_min = [0.560, 0.025], z_max = [0.710, 0.025], source = "TD, GP" },
   { name = "windscreen bow", objects = ["Inner Windscreen"], y_mid = [0.165, 0.025], z_max = [0.791, 0.025], source = "TD, GP" },
   { name = "overhead mirror", objects = ["Overhead mirror housing"], x_mid = [0.000, 0.020], y_mid = [0.159, 0.025], z_mid = [0.767, 0.025], source = "GP" },
   { name = "canopy hood sills", objects = ["Inner HoodSill*"], x_size = [0.672, 0.045], z_min = [0.427, 0.025], source = "TD, GP" },
   # Flight controls, floor, engine firewall, seat, transparent 64 mm rear armoured glass & rollover hoop
-  { name = "Yak-3 stick grip", objects = ["Yak-3 stick grip body"], x_mid = [-0.004, 0.025], y_mid = [-0.079, 0.055], z_max = [0.295, 0.040], source = "TD" },
-  { name = "Yak-3 control column", objects = ["Yak-3 curved control column"], y_mid = [-0.032, 0.055], z_min = [-0.098, 0.040], source = "TD" },
+  { name = "Yak-3 stick grip", objects = ["Yak-3 stick grip body"], x_mid = [-0.004, 0.025], y_mid = [-0.092, 0.055], z_max = [0.338, 0.040], source = "TD" },
+  { name = "Yak-3 control column", objects = ["Yak-3 curved control column"], y_mid = [-0.038, 0.055], z_min = [-0.098, 0.040], source = "TD" },
   { name = "rudder pedals", objects = ["VVS cast rudder pedal*"], x_size = [0.400, 0.045], y_mid = [0.424, 0.060], z_mid = [0.044, 0.045], source = "TD" },
   { name = "cockpit floor", objects = ["Cockpit floor pan"], z_min = [-0.152, 0.045], source = "TD" },
   { name = "forward engine firewall", objects = ["Forward engine firewall"], y_mid = [0.547, 0.060], source = "TD, GP" },
   { name = "seat base frame", objects = ["Pilot seat base frame"], y_mid = [-0.350, 0.055], z_min = [-0.106, 0.045], source = "TD, GP" },
-  { name = "seat backrest", objects = ["Seat armoured backrest"], y_mid = [-0.505, 0.055], z_mid = [0.220, 0.045], source = "TD, GP" },
+  { name = "seat backrest", objects = ["Seat armoured backrest"], y_mid = [-0.507, 0.055], z_mid = [0.220, 0.045], source = "TD, GP" },
   { name = "rear A-14 rollover hoop", objects = ["Rear A-14 rollover hoop"], y_mid = [-0.521, 0.045], z_max = [0.771, 0.030], source = "TD, GP" },
-  { name = "rear 64 mm armoured glass", objects = ["RearArmourPane"], x_size = [0.278, 0.030], y_mid = [-0.517, 0.040], z_mid = [0.602, 0.030], source = "TD, GP" },
+  { name = "rear 64 mm armoured glass", objects = ["RearArmourPane"], x_size = [0.294, 0.030], y_mid = [-0.517, 0.040], z_mid = [0.602, 0.030], source = "TD, GP" },
   { name = "upper headrest bumper", objects = ["Upper headrest leather bumper"], y_mid = [-0.508, 0.045], z_mid = [0.735, 0.035], source = "TD, GP" },
   # Authentic Port & Starboard Sidewall Equipment
   { name = "port electrical switchboard", objects = ["Port electrical switchboard"], x_mid = [-0.312, 0.035], y_mid = [-0.055, 0.055], z_mid = [0.364, 0.035], source = "TD, GP" },
-  { name = "VK-105PF2 throttle quadrant", objects = ["VK-105PF2 quadrant housing"], x_mid = [-0.298, 0.035], y_mid = [-0.055, 0.055], z_mid = [0.214, 0.035], source = "TD" },
-  { name = "elevator trim mount", objects = ["Trim wheel mount block"], x_mid = [-0.282, 0.035], y_mid = [0.045, 0.055], z_mid = [0.145, 0.035], source = "TD" },
-  { name = "flap pneumatic valve", objects = ["Flap pneumatic valve"], x_mid = [-0.298, 0.035], y_mid = [-0.275, 0.055], z_mid = [0.208, 0.035], source = "TD" },
-  { name = "water radiator oval crank", objects = ["Water radiator oval housing"], x_mid = [0.306, 0.035], y_mid = [0.085, 0.055], z_mid = [0.338, 0.035], source = "TD, GP" },
-  { name = "RSI-4M radio control box", objects = ["RSI-4M radio control box"], x_mid = [0.296, 0.035], y_mid = [-0.365, 0.055], z_mid = [0.242, 0.035], source = "TD" },
+  { name = "VK-105PF2 throttle quadrant", objects = ["VK-105PF2 quadrant housing"], x_mid = [-0.302, 0.035], y_mid = [-0.055, 0.055], z_mid = [0.206, 0.035], source = "TD" },
+  { name = "elevator trim mount", objects = ["Trim wheel mount block"], x_mid = [-0.288, 0.035], y_mid = [0.170, 0.055], z_mid = [0.305, 0.035], source = "TD" },
+  { name = "flap pneumatic valve", objects = ["Flap pneumatic valve"], x_mid = [-0.302, 0.035], y_mid = [-0.275, 0.055], z_mid = [0.204, 0.035], source = "TD" },
+  { name = "water radiator oval crank", objects = ["Water radiator oval housing"], x_mid = [0.302, 0.035], y_mid = [0.085, 0.055], z_mid = [0.340, 0.035], source = "TD, GP" },
+  { name = "RSI-4M radio control box", objects = ["RSI-4M radio control box"], x_mid = [0.296, 0.035], y_mid = [-0.335, 0.055], z_mid = [0.242, 0.035], source = "TD" },
 ]

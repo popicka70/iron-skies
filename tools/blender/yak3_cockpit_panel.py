@@ -35,36 +35,28 @@ from build_bf109_cockpit import knurled_handwheel
 from gunsight_geometry import corner_ear
 
 
-def _build_hooded_compass_visor(c, cx: float, cy: float, cz: float, r: float) -> None:
-    """Signature dark sheet-metal hooded cowl overarching the top half of the KI-11 compass."""
-    n = 16
-    r_out = r + 0.0045
-    r_in = r + 0.0020
-    depth = 0.022
-    verts = []
-    # Front and rear arcs spanning top semicircle (-15 deg .. 195 deg)
-    for y_off in (0.0, -depth):
-        for rr in (r_out, r_in):
-            for i in range(n + 1):
-                a = math.radians(-12.0 + 204.0 * i / n)
-                # Taper visor depth smoothly toward lower sides
-                dy = y_off * (0.35 + 0.65 * max(0.0, math.sin(a)))
-                verts.append((cx + rr * math.cos(a), cy + dy, cz + rr * math.sin(a)))
-    stride = n + 1
-    faces = []
-    # Outer shell (0..stride-1 to 2*stride..3*stride-1)
-    for i in range(n):
-        faces.append((i, i + 1, 2 * stride + i + 1, 2 * stride + i))
-        # Inner shell (stride..2*stride-1 to 3*stride..4*stride-1)
-        faces.append((stride + i + 1, stride + i, 3 * stride + i, 3 * stride + i + 1))
-        # Front lip
-        faces.append((2 * stride + i, 2 * stride + i + 1, 3 * stride + i + 1, 3 * stride + i))
-        # Rear rim
-        faces.append((stride + i, stride + i + 1, i + 1, i))
-    # End caps
-    faces.append((0, 2 * stride, 3 * stride, stride))
-    faces.append((n, stride + n, 3 * stride + n, 2 * stride + n))
-    c.mesh("KI-11 compass visor hood", verts, faces, "black", smooth=True, split_deg=35.0)
+def _build_hooded_ki11_compass(c, cx: float, cy: float, cz: float) -> None:
+    """R1-04(b): Authentic Yak-3 recessed rectangular hooded KI-11 drum compass window."""
+    # Open-front matte-black cast hood housing framing the recessed rectangular KI-11 drum window
+    # Backing sits BEHIND y_face (cy - 0.012) while brow/lip/cheeks project forward to form a real hood!
+    c.box("KI-11 compass outer hood", (cx, cy - 0.001, cz + 0.002), (0.056, 0.014, 0.050), "black", 0.004, smooth=True)
+    c.box("KI-11 window top brow", (cx, cy - 0.016, cz + 0.021), (0.054, 0.020, 0.010), "black", 0.003)
+    c.box("KI-11 window bottom lip", (cx, cy - 0.013, cz - 0.019), (0.054, 0.014, 0.008), "black", 0.002)
+    for side in (-1, 1):
+        c.box(f"KI-11 window cheek {'R' if side > 0 else 'L'}",
+              (cx + side * 0.024, cy - 0.013, cz + 0.001), (0.008, 0.016, 0.040), "black", 0.0015)
+        c.screw((cx + side * 0.024, cy - 0.008, cz + 0.022), 0.0022, (0, -1, 0), "zinc")
+        c.screw((cx + side * 0.024, cy - 0.008, cz - 0.020), 0.0022, (0, -1, 0), "zinc")
+    # Recessed rectangular KI-11 drum face card (`Direction dial`) & live rotating `DirectionCard` inside hood
+    hw, hh = 0.0195, 0.0165
+    y_face = cy - 0.011
+    c.face("Direction dial", (cx, y_face, cz), 0.0200, tile="Direction")
+    # Compact live DirectionCard centered inside the rectangular window so heading rotates live
+    c.live.append(c.face("DirectionCard", (cx, y_face - 0.0016, cz), 0.0092, tile="Compass"))
+    # Glossy rectangular cover glass seated cleanly inside the hood aperture
+    verts = [(cx - hw, y_face - 0.0034, cz - hh), (cx + hw, y_face - 0.0034, cz - hh),
+             (cx + hw, y_face - 0.0034, cz + hh), (cx - hw, y_face - 0.0034, cz + hh)]
+    c.covers.append(c.mesh("KI-11 compass glass", verts, [(0, 1, 2, 3)], "glass", smooth=False))
 
 
 def _build_curved_crash_arch(c, panel_y: float, ext: dict, clamp_fn) -> None:
@@ -105,15 +97,11 @@ def _build_curved_crash_arch(c, panel_y: float, ext: dict, clamp_fn) -> None:
             sl_pts.append(clamp_fn(x, y, z, hull_bvh, margin=0.018))
         c.tube(f"Crash arch rubber sleeve {'R' if side > 0 else 'L'}", sl_pts, 0.0142, "rubber", 3)
 
-    # Central stitched dark charcoal-black leather forehead bumper pad directly beneath PBP-1A
-    pad_y = panel_y - 0.034
-    pad_z = 0.562
-    c.disk("Forehead bumper core", (0.0, pad_y, pad_z), 0.0195, 0.072, "dark_leather", 22, axis=(1, 0, 0))
-    for side in (-1, 1):
-        c.knob_sculpted(f"Forehead bumper cap {'R' if side > 0 else 'L'}",
-                        side * 0.036, pad_y, pad_z, 0.012, 0.019, 0.019, "dark_leather")
-        c.disk(f"Forehead bumper clamp {'R' if side > 0 else 'L'}",
-               (side * 0.042, pad_y + 0.002, pad_z), 0.0125, 0.006, "frame", 16, axis=(1, 0, 0))
+    # Central stitched dark charcoal-black vertical rectangular forehead bumper pad directly beneath PBP-1A
+    pad_y = panel_y - 0.036
+    pad_z = 0.556
+    c.box("Forehead bumper core", (0.0, pad_y, pad_z), (0.048, 0.032, 0.056), "dark_leather", 0.010, smooth=True)
+    c.box("Forehead bumper backing", (0.0, pad_y + 0.014, pad_z + 0.004), (0.054, 0.010, 0.046), "frame", 0.0025)
 
     # Signature turquoise-cyan pneumatic/oxygen tube arching cleanly behind the tubular crash arch
     tube_pts = []
@@ -127,95 +115,88 @@ def _build_curved_crash_arch(c, panel_y: float, ext: dict, clamp_fn) -> None:
 
 
 def _build_pbp1a_gunsight(c, eye_z: float, panel_y: float, ext: dict, clamp_fn) -> None:
-    """CKP-04: Authentic 1944 Yak-3 PBP-1A olive-green gunsight + left drum/ring + forward blister."""
+    """CKP-04 / R1-04(a): Authentic 1944 Yak-3 PBP-1A olive-green sight w/ vertical side ears & close backup sight."""
     hull_bvh = ext["hull_bvh"]
     sy = -0.340  # 480 mm ahead of pilot eye (-0.820), 173 mm aft of ArmourPane
 
-    # 1. Raised A-14 sheet-metal forward coaming blister fairing ahead of gunsight on glare deck
-    # Top stays <= 0.568 m (well below -2 deg boreline ray ~0.652 m -> W=1.000 unobstructed!)
+    # 1. Sculpted matte A-14 sheet-metal forward coaming blister fairing cleanly around PBP-1A base
+    # Top stays <= 0.578 m (well below -2 deg boreline ray ~0.652 m -> W=1.000 unobstructed!)
     bl_rings = []
     for by, hw, hz in (
-        (-0.260, 0.056, 0.566),
-        (-0.185, 0.054, 0.566),
-        (-0.110, 0.048, 0.558),
-        (-0.040, 0.036, 0.546),
-        (0.018, 0.018, 0.536),
+        (-0.268, 0.072, 0.576),
+        (-0.195, 0.070, 0.576),
+        (-0.120, 0.062, 0.568),
+        (-0.045, 0.046, 0.552),
+        (0.018, 0.022, 0.538),
     ):
         row = []
-        for k in range(9):
-            a = math.pi * k / 8.0
+        for k in range(11):
+            a = math.pi * k / 10.0
             px = -hw * math.cos(a)
-            pz = 0.530 + (hz - 0.530) * math.sin(a)
+            pz = 0.528 + (hz - 0.528) * (math.sin(a) ** 0.72)
             row.append(clamp_fn(px, by, pz, hull_bvh, margin=0.012))
         bl_rings.append(row)
     c.skin("PBP-1A forward coaming blister", bl_rings, "paint", thickness=0.004, smooth=True)
 
     # 2. Central machined A-14 mounting bracket clamped directly to curved crash arch -> PBP-1A body
-    c.box("PBP-1A arch clamp", (0.0, panel_y - 0.030, 0.566), (0.034, 0.028, 0.024), "frame", 0.003)
+    c.box("PBP-1A arch clamp", (0.0, panel_y - 0.028, 0.566), (0.044, 0.030, 0.024), "frame", 0.003)
     c.tube("PBP-1A mounting bracket", [
-        (0.0, panel_y - 0.032, 0.572), (0.0, -0.305, 0.580), (0.0, sy, 0.584),
-    ], 0.0085, "frame", 3)
-    c.box("PBP-1A cradle base", (0.0, sy, 0.586), (0.050, 0.058, 0.012), "frame", 0.003)
+        (0.0, panel_y - 0.030, 0.572), (0.0, -0.305, 0.580), (0.0, sy, 0.584),
+    ], 0.0090, "frame", 3)
+    c.box("PBP-1A cradle base", (0.0, sy, 0.588), (0.052, 0.060, 0.012), "frame", 0.003)
 
-    # 3. Compact 4BO olive-green prismatic PBP-1A optical housing (top z=0.630 -> 50 mm below boreline!)
-    c.box("PBP-1A optical housing", (0.0, sy, 0.608), (0.048, 0.070, 0.042), "olive", 0.007, (math.radians(-6), 0, 0))
-    c.box("PBP-1A front prism snout", (0.0, sy + 0.032, 0.614), (0.038, 0.022, 0.030), "olive", 0.005)
-    # Matte black recessed collimator bezel (NO glowing bright blue puck!)
-    c.disk("PBP-1A collimator bezel", (0.0, sy, 0.631), 0.020, 0.006, "black", 24, (0, 0, 1))
-    c.disk("PBP-1A collimator glass", (0.0, sy, 0.634), 0.016, 0.002, "sight_glass", 22, (0, 0, 1))
+    # 3. Authentic compact 4BO olive-green prismatic + cylindrical PBP-1A optical housing (top z=0.634)
+    c.box("PBP-1A optical housing", (0.0, sy, 0.610), (0.050, 0.062, 0.038), "olive", 0.005)
+    c.disk("PBP-1A optical turret", (0.0, sy, 0.634), 0.024, 0.022, "olive", 24, (0, 0, 1))
+    # Matte black recessed collimator lens ring (NO glowing bright blue puck!)
+    c.disk("PBP-1A collimator bezel", (0.0, sy, 0.646), 0.020, 0.005, "black", 24, (0, 0, 1))
+    c.disk("PBP-1A collimator glass", (0.0, sy, 0.648), 0.016, 0.002, "sight_glass", 22, (0, 0, 1))
 
     # Right-side brightness rheostat knob + neatly routed black power cord into glare deck
-    c.disk("PBP-1A dimmer knob", (0.029, sy - 0.004, 0.608), 0.0075, 0.010, "black", 16, (1, 0, 0))
+    c.disk("PBP-1A dimmer knob", (0.030, sy - 0.002, 0.610), 0.0075, 0.010, "black", 16, (1, 0, 0))
     c.tube("PBP-1A power lead", [
-        (0.022, sy + 0.016, 0.596), (0.026, sy + 0.044, 0.580), (0.024, panel_y - 0.012, 0.556),
+        (0.024, sy + 0.016, 0.598), (0.028, sy + 0.044, 0.580), (0.026, panel_y - 0.012, 0.556),
     ], 0.0024, "rubber", 3)
 
-    # 4. LEFT-SIDE graduated silver range drum & LEFT-SIDE folding ring-and-bead backup iron sight
-    # (Authentic 1944 PBP-1A — distinct from late PKI right-side ring; offset left of x=0 boreline!)
-    c.disk("PBP-1A range drum", (-0.032, sy - 0.004, 0.612), 0.0125, 0.014, "alloy", 20, (1, 0, 0))
-    c.disk("PBP-1A range drum cap", (-0.040, sy - 0.004, 0.612), 0.0075, 0.004, "black", 16, (1, 0, 0))
-    # Left-mounted folding backup ring-and-bead iron sight anchored solidly to left optical cheek
-    c.rod("PBP-1A backup sight stem", (-0.026, sy - 0.006, 0.616), (-0.056, sy - 0.006, 0.642), 0.0026, "steel", 10)
+    # 4. Compact LEFT-SIDE graduated silver range drum & close-mounted black-bracket folding ring-and-bead backup sight
+    c.disk("PBP-1A range drum", (-0.031, sy - 0.002, 0.610), 0.0125, 0.014, "alloy", 22, (1, 0, 0))
+    c.disk("PBP-1A range drum cap", (-0.039, sy - 0.002, 0.610), 0.0072, 0.004, "black", 16, (1, 0, 0))
+    # Close-mounted black rectangular backup-sight cheek bracket snug against left optical cheek (NO floating pole!)
+    c.box("PBP-1A backup bracket", (-0.036, sy + 0.002, 0.626), (0.016, 0.024, 0.026), "black", 0.002)
+    c.rod("PBP-1A backup sight stem", (-0.037, sy + 0.002, 0.638), (-0.037, sy + 0.002, 0.654), 0.0020, "black", 10)
     ring_pts = [
-        (-0.056 + 0.012 * math.cos(math.tau * k / 16), sy - 0.006, 0.654 + 0.012 * math.sin(math.tau * k / 16))
+        (-0.037 + 0.0085 * math.cos(math.tau * k / 16), sy + 0.002, 0.662 + 0.0085 * math.sin(math.tau * k / 16))
         for k in range(17)
     ]
-    c.tube("PBP-1A backup ring sight", ring_pts, 0.0014, "black", 2)
-    c.rod("PBP-1A backup bead post", (-0.056, sy - 0.006, 0.643), (-0.056, sy - 0.006, 0.654), 0.0011, "steel", 8)
+    c.tube("PBP-1A backup ring sight", ring_pts, 0.0012, "black", 2)
+    c.rod("PBP-1A backup bead post", (-0.037, sy + 0.002, 0.654), (-0.037, sy + 0.002, 0.662), 0.0010, "steel", 8)
 
     # 5. Open-top 45 deg ReflectorPane centered strictly at (0.0, -0.340, +0.680) — 0.00 mm offset!
+    hw_r = 0.031
     reflector = [
-        (-0.040, sy - 0.019, eye_z - 0.025), (0.040, sy - 0.019, eye_z - 0.025),
-        (0.040, sy + 0.019, eye_z + 0.025), (-0.040, sy + 0.019, eye_z + 0.025),
+        (-hw_r, sy - 0.019, eye_z - 0.025), (hw_r, sy - 0.019, eye_z - 0.025),
+        (hw_r, sy + 0.019, eye_z + 0.025), (-hw_r, sy + 0.019, eye_z + 0.025),
     ]
     c.pane("ReflectorPane", reflector)
     rn = (Vector(reflector[1]) - Vector(reflector[0])).cross(Vector(reflector[3]) - Vector(reflector[0])).normalized()
     if rn.y > 0:
         rn = -rn
-    refl_back = [tuple(Vector(p) - rn * 0.0034) for p in reflector]
+    refl_back = [tuple(Vector(p) - rn * 0.0032) for p in reflector]
     c.mesh("Reflector polished edge", [*reflector, *refl_back],
            [(1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)], "refl_edge", smooth=False)
 
-    # Sleek low-profile olive-green side cradle ears (NO tall splayed crab-claws, NO floating sun filter!)
+    # R1-04(a): Compact PARALLEL VERTICAL PBP-1A side clip ears hugging ReflectorPane (ZERO splayed crab-claw V-arms!)
     for side_ear in (-1, 1):
         ev, ef = corner_ear(
-            reflector[0], reflector[1], reflector[3], side_ear, 0.0034,
-            0.0005, 0.0035, 0.008, 0.016, 0.0028, 0.0020, 0.0020,
+            reflector[0], reflector[1], reflector[3], side_ear, 0.0032,
+            0.0005, 0.0030, 0.007, 0.015, 0.0026, 0.0018, 0.0018,
         )
         sfx = "R" if side_ear > 0 else "L"
         c.mesh(f"PBP-1A corner ear {sfx}", ev, ef, "olive", smooth=False)
-        px = side_ear * 0.042
-        c.disk(f"PBP-1A thumbscrew {sfx}", (px + side_ear * 0.0025, sy - 0.012, eye_z - 0.018),
-               0.0034, 0.004, "steel", 12, (1, 0, 0))
-        c.tube(
-            f"PBP-1A cradle arm {sfx}",
-            [
-                (side_ear * 0.024, sy - 0.010, 0.620),
-                (side_ear * 0.036, sy - 0.013, 0.638),
-                (px, sy - 0.014, eye_z - 0.022),
-            ],
-            0.0032, "olive", 3,
-        )
+        px = side_ear * (hw_r + 0.002)
+        c.box(f"PBP-1A vertical ear {sfx}", (px, sy - 0.009, 0.646), (0.0055, 0.016, 0.028), "olive", 0.0012)
+        c.disk(f"PBP-1A thumbscrew {sfx}", (px + side_ear * 0.003, sy - 0.010, eye_z - 0.020),
+               0.0028, 0.004, "steel", 12, (1, 0, 0))
 
 
 def build_panel_and_sight(c, ext: dict, eye_z: float, clamp_fn) -> None:
@@ -256,8 +237,7 @@ def build_panel_and_sight(c, ext: dict, eye_z: float, clamp_fn) -> None:
     c.instrument("Altitude", -0.096, panel_y - 0.005, 0.484, 0.025, "needle", flange_mat="frame")
     c.needle("NeedleAltitudeThousands", (-0.096, panel_y - 0.017, 0.484), 0.025 * 0.58, width=0.0020)
 
-    c.instrument("Direction", 0.000, panel_y - 0.005, 0.492, 0.027, "card", flange_mat="black")
-    _build_hooded_compass_visor(c, 0.000, panel_y - 0.009, 0.492, 0.027)
+    _build_hooded_ki11_compass(c, 0.000, panel_y - 0.003, 0.492)
 
     c.instrument("Clock", 0.096, panel_y - 0.005, 0.484, 0.023, None, flange_mat="frame")
 
@@ -283,16 +263,31 @@ def build_panel_and_sight(c, ext: dict, eye_z: float, clamp_fn) -> None:
     c.instrument("Oxygen", -0.214, panel_y - 0.004, 0.456, 0.018, None, flange_mat="frame")
     c.instrument("OxygenFlow", -0.166, panel_y - 0.004, 0.456, 0.014, None, flange_mat="frame")
 
-    # Iconic cyan-blue KPA-3bis Oxygen Regulator with silver circular perforated mixing wheel
-    kx, kz = -0.194, 0.398
-    c.box("KPA-3bis oxygen regulator", (kx, panel_y - 0.012, kz), (0.068, 0.022, 0.056), "cyan", 0.004)
-    c.disk("KPA-3bis silver dial base", (kx, panel_y - 0.024, kz + 0.008), 0.0155, 0.006, "alloy", 20, (0, 1, 0))
-    c.disk("KPA-3bis mixing knob", (kx, panel_y - 0.029, kz + 0.008), 0.0085, 0.008, "steel", 12, (0, 1, 0))
-    for k in range(6):
-        ang = math.tau * k / 6.0
-        c.disk("KPA-3bis dial hole", (kx + 0.0115 * math.cos(ang), panel_y - 0.027, kz + 0.008 + 0.0115 * math.sin(ang)),
-               0.0019, 0.002, "black", 8, (0, 1, 0))
-    c.placard_front("OxygenValve", kx, panel_y - 0.024, kz - 0.019, 0.040, 0.013)
+    # R1-04(c): Sculpted cast cyan-blue KPA-3bis Oxygen Regulator valve body + large silver perforated mixing wheel!
+    kx, kz = -0.194, 0.408
+    # Cast cyan-blue cylindrical horizontal manifold + vertical pressure-reducer dome (NOT a flat blue cube!)
+    c.disk("KPA-3bis oxygen regulator", (kx, panel_y - 0.015, kz + 0.004), 0.0165, 0.056, "cyan", 20, (1, 0, 0))
+    c.disk("KPA-3bis reducer dome", (kx, panel_y - 0.014, kz + 0.004), 0.0185, 0.024, "cyan", 20, (0, 1, 0))
+    c.box("KPA-3bis mount flange", (kx, panel_y - 0.006, kz + 0.004), (0.062, 0.010, 0.030), "cyan", 0.003)
+    # Brass side union fittings + cyan oxygen delivery tube into port wall
+    for side_u in (-1, 1):
+        c.disk(f"KPA-3bis brass nut {'R' if side_u > 0 else 'L'}",
+               (kx + side_u * 0.031, panel_y - 0.015, kz + 0.004), 0.0095, 0.010, "brass", 6, (1, 0, 0))
+    c.tube("KPA-3bis oxygen pipe", [
+        (kx - 0.034, panel_y - 0.015, kz + 0.004),
+        (kx - 0.050, panel_y - 0.010, kz - 0.008),
+        (kx - 0.056, panel_y + 0.002, kz - 0.024),
+    ], 0.0036, "cyan", 3)
+    # Prominent large bright machined-aluminum perforated circular mixing wheel facing pilot
+    c.disk("KPA-3bis wheel stem", (kx, panel_y - 0.026, kz + 0.004), 0.0105, 0.012, "steel", 16, (0, 1, 0))
+    c.disk("KPA-3bis silver dial base", (kx, panel_y - 0.034, kz + 0.004), 0.0215, 0.008, "alloy", 26, (0, 1, 0))
+    c.disk("KPA-3bis wheel inner dish", (kx, panel_y - 0.038, kz + 0.004), 0.0145, 0.004, "steel", 22, (0, 1, 0))
+    c.disk("KPA-3bis mixing knob", (kx, panel_y - 0.042, kz + 0.004), 0.0080, 0.007, "alloy", 6, (0, 1, 0))
+    for k in range(10):
+        ang = math.tau * k / 10.0
+        c.disk("KPA-3bis dial hole", (kx + 0.0168 * math.cos(ang), panel_y - 0.0385, kz + 0.004 + 0.0168 * math.sin(ang)),
+               0.0020, 0.002, "black", 8, (0, 1, 0))
+    c.placard_front("OxygenValve", kx, panel_y - 0.008, kz - 0.030, 0.040, 0.013)
 
     # Live 3-Lamp Undercarriage Indicator (`GearDownLeft`, `GearUp`, `GearDownRight`)
     c.box("Gear indicator housing", (-0.192, panel_y - 0.007, 0.340), (0.072, 0.012, 0.036), "black", 0.002)
@@ -338,15 +333,16 @@ def build_panel_and_sight(c, ext: dict, eye_z: float, clamp_fn) -> None:
     ]
     c.animated_specs.append(("GearLever", gear_parts, (-0.238, panel_y - 0.028, 0.284), None))
 
-    # 6. Iconic 4-Spoke OLIVE-GREEN OIL RADIATOR HANDWHEEL below right panel wing (Golovaty #2!)
-    wx, wy, wz = 0.214, panel_y - 0.036, 0.256
-    c.box("Oil radiator wheel bracket", (0.214, panel_y + 0.002, 0.266), (0.044, 0.058, 0.022), "frame", 0.003)
-    c.rod("Oil radiator wheel stem", (0.214, panel_y - 0.014, 0.268), (wx, wy, wz), 0.007, "steel", 12)
+    # 6. R1-07(a): Iconic VERTICAL 4-Spoke OLIVE-GREEN OIL RADIATOR HANDWHEEL parallel to starboard sidewall!
+    # Mounted vertically on right edge of starboard panel wing (matching yak3_golovaty & sim_il2_yak3_right_console_seat)
+    wx, wy, wz = 0.252, panel_y - 0.036, 0.352
+    c.box("Oil radiator wheel bracket", (0.270, panel_y - 0.018, 0.352), (0.036, 0.038, 0.032), "frame", 0.003)
+    c.rod("Oil radiator wheel stem", (0.270, panel_y - 0.026, 0.352), (wx, wy, wz), 0.0075, "steel", 12)
     knurled_handwheel(
-        c, "OilRadiatorWheel", (wx, wy, wz), (0.0, 0.42, 0.91),
-        0.044, 0.0068, "olive", teeth=28, spokes=4, spoke_mat="olive", hub_r=0.011, hub_len=0.012,
+        c, "OilRadiatorWheel", (wx, wy, wz), (1.0, 0.0, 0.0),
+        0.048, 0.0068, "green", teeth=28, spokes=4, spoke_mat="green", hub_r=0.011, hub_len=0.012,
     )
-    c.placard_front("OilRad", 0.214, panel_y - 0.016, 0.294, 0.050, 0.014)
+    c.placard_front("OilRad", 0.214, panel_y - 0.016, 0.296, 0.050, 0.014)
 
     # 7. Curved A-14 Tubular Crash Arch & 1944 PBP-1A Reflector Gunsight
     _build_curved_crash_arch(c, panel_y, ext, clamp_fn)
