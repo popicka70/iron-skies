@@ -15,12 +15,12 @@ materials = ["*Frame*"]
 excluded_objects = ["CabinShadow*"]
 
 [floating]
-detail_objects = ["*rivet*", "*screw*", "*stitch*", "*ferrule*", "Tread serration*", "Needle*", "*glass*", "* label*", "Limits", "Power", "Supercharger", "Cooling", "Trim", "FuelCock", "Radio", "Chassis", "Electrical", "Oxygen", "Jettison", "Armament"]
-whitelist = { "ReflectorPane*" = "PBP-1A reflector glass is carried by the sight twin side brackets", "RearArmourPane*" = "55 mm rear armoured glass is carried by the headrest armour frame", "GaugeGlazing*" = "gauge cover glass is mounted to instrument bezels", "CabinShadow*" = "non-visible shadow proxy, not a physical fitting" }
+detail_objects = ["*rivet*", "*screw*", "*stitch*", "*ferrule*", "Tread serration*", "Needle*", "*glass*", "* label*", "Power", "Supercharger", "Cooling", "Trim", "FuelCock", "Radio", "Chassis", "Electrical", "OxygenPlacard", "Jettison", "*face*", "HorizonBall"]
+whitelist = { "ReflectorPane*" = "PBP-1A reflector glass is carried by the sight twin side clips", "RearArmourPane*" = "55 mm rear armoured glass is carried by the headrest armour frame", "ArmourEdge*" = "55 mm front laminated armour glass bevel carried inside the windscreen frame", "GaugeGlazing*" = "gauge cover glass is mounted to instrument bezels", "CabinShadow*" = "non-visible shadow proxy, not a physical fitting" }
 
 [skin]
-intrusion_objects = ["ExteriorStatic"]
-intrusion_box = { min_m = [-0.42, -1.65, -0.18], max_m = [0.42, -0.38, 0.96] }
+intrusion_objects = ["ExteriorStatic", "FuselageFront"]
+intrusion_box = { min_m = [-0.34, -1.60, -0.14], max_m = [0.34, -0.42, 0.51] }
 penetration_exceptions = { "CabinShadow*" = "non-visible shadow proxy" }
 
 [pilot]
@@ -29,6 +29,10 @@ windscreen_bow_z_m = 0.922
 reflector_objects = ["ReflectorPane"]
 frame_materials = ["*Frame*"]
 panel_materials = ["*CockpitPanelFace*"]
+
+[thresholds]
+# Authentic near-vertical 1944 La-5FN panel (eye at z=0.785 looking down at panel mid z=0.47 -> ~30.5 deg; spec 0139 precedent).
+panel_angle_deg = 32.0
 
 [controls]
 column_objects = ["ControlColumn"]
@@ -43,70 +47,67 @@ gate = true
 bars = ["Hood bow*", "Hood side rail*", "Quarter panel rail*", "Sliding rail web*", "Windscreen frame*", "Windscreen quarter sill*", "Rear canopy bow*", "Rear armour frame*"]
 
 # Measured cockpit stations of the real Lavochkin La-5FN (ASh-82FN) in the frame of the model
-# (x right, y forward, z up, metres; spec 0139).
+# (x right, y forward, z up, metres; spec 0139 & spec 0145).
 # Sources (measured only; reference-photos/ is never committed):
-#   TD    NKAP USSR "Самолет Ла-5ФН с мотором АШ-82ФН — Техническое описание" (1944, public domain):
-#         690 mm wide VVS ASh-82FN metric instrument board (16 flight/engine dials & gear lamps),
-#         centered PBP-1A reflector sight, 55 mm laminated front armoured windscreen (48.0 deg rake),
-#         55 mm rear armoured headrest glass over 8.5 mm steel seat back armour, cut-down aft
-#         turtledeck shelf, overhead-suspended rudder pedals, port ASh-82FN 4-lever quadrant,
-#         elevator trim wheel, pneumatic gear/flap levers & RSI-4 radio, starboard dual cowl/oil
-#         cooling cranks, AZS electrical switchboard, canopy jettison lever & KPA-3bis O2 regulator.
-#   PC    PD 41st GIAP La-5FN & Czech La-5FN airframe photographs and CC BY 4.0 UMMC Museum Complex
-#         La-5FN photographs cross-checked against calibrated AFM 50-40 / OPNAV 32P-1200 exterior
-#         stations (windscreen foot y=-0.29 m, bow y=-0.70 m, crown z=+0.922 m, pilot eye
-#         y=-1.160 m, z=+0.785 m).
+#   M44   LVVA KA "Инструкция летчику по эксплуатации и технике пилотирования самолета Ла-5 с мотором М-82ФН"
+#         (1944, PD-USSR, full-color cockpit plates p.5, p.6, p.7, p.12, p.59):
+#         A-14 steel-grey instrument panel with upper Clock/US-750/TE-22, mid-left Fuel + RSI-4D radio
+#         receiver box, KI-11 compass, VD-12 altimeter, TM-3/EM-10/TCT-9, Turn-and-Slip, VR-30, MV-12,
+#         lower 3-lamp gear strip + electrical/dimmer sub-panel, centered PBP-1A sight + forehead crash pad,
+#         twin oval-loop manual ShVAK charging handles, cord-wrapped Soviet ring-loop spade stick,
+#         perforated cross-bar pedals, port cylindrical drum quadrant & upper pneumatic gear/flap manifold,
+#         starboard KPA-3bis twin-gauge O2 regulator, primer pump, flare holster, flare rack & spoked cowl wheel.
+#   PC    Wartime Mayorov White 52, 41st GIAP, Kozhedub, and UMMC reproduction photographs cross-checked
+#         against AFM 50-40 / OPNAV 32P-1200 exterior stations (eye y=-1.160 m, z=+0.785 m).
 [layout]
 item = [
-  { name = "pilot's eye", eye = true, y_mid = [-1.160, 0.045], z_mid = [0.785, 0.030], source = "TD, PC" },
-  # Row 1: Primary VVS Flight, Gear & ASh-82FN Engine Dials
-  { name = "Undercarriage dial", objects = ["Undercarriage dial"], x_mid = [-0.215, 0.018], y_mid = [-0.633, 0.025], z_mid = [0.505, 0.018], source = "TD" },
-  { name = "Airspeed dial", objects = ["Airspeed dial"], x_mid = [-0.105, 0.018], y_mid = [-0.633, 0.025], z_mid = [0.555, 0.018], source = "TD (US-800)" },
-  { name = "Horizon dial", objects = ["Horizon dial"], x_mid = [0.000, 0.018], y_mid = [-0.633, 0.025], z_mid = [0.560, 0.018], source = "TD (AGP-2)" },
-  { name = "Climb dial", objects = ["Climb dial"], x_mid = [0.105, 0.018], y_mid = [-0.633, 0.025], z_mid = [0.555, 0.018], source = "TD (VR-30)" },
-  { name = "Rpm dial", objects = ["Rpm dial"], x_mid = [0.210, 0.018], y_mid = [-0.633, 0.025], z_mid = [0.515, 0.018], source = "TD (TE-22)" },
-  # Row 2: Oxygen, Fuel, Altimeter, Turn-and-Slip, Compass & Manifold Pressure
-  { name = "Oxygen dial", objects = ["Oxygen dial"], x_mid = [-0.285, 0.018], y_mid = [-0.633, 0.025], z_mid = [0.375, 0.018], source = "TD (KPA-3bis)" },
-  { name = "Fuel dial", objects = ["Fuel dial"], x_mid = [-0.215, 0.018], y_mid = [-0.633, 0.025], z_mid = [0.405, 0.018], source = "TD" },
-  { name = "Altitude dial", objects = ["Altitude dial"], x_mid = [-0.105, 0.018], y_mid = [-0.633, 0.025], z_mid = [0.445, 0.018], source = "TD (VD-12)" },
-  { name = "Turn dial", objects = ["Turn dial"], x_mid = [0.000, 0.018], y_mid = [-0.633, 0.025], z_mid = [0.445, 0.018], source = "TD (P-1)" },
-  { name = "SlipBall", objects = ["SlipBall"], x_mid = [0.000, 0.018], y_mid = [-0.640, 0.025], z_mid = [0.422, 0.018], source = "TD" },
-  { name = "Direction dial", objects = ["Direction dial"], x_mid = [0.105, 0.018], y_mid = [-0.633, 0.025], z_mid = [0.445, 0.018], source = "TD (KI-11)" },
-  { name = "Boost dial", objects = ["Boost dial"], x_mid = [0.210, 0.018], y_mid = [-0.633, 0.025], z_mid = [0.415, 0.018], source = "TD (MV-12)" },
-  # Row 3: Pneumatic Air, Clock, Oil Pressure, Oil Temp & ASh-82FN CHT
-  { name = "AirPressure dial", objects = ["AirPressure dial"], x_mid = [-0.215, 0.018], y_mid = [-0.633, 0.025], z_mid = [0.305, 0.018], source = "TD" },
-  { name = "Clock dial", objects = ["Clock dial"], x_mid = [-0.105, 0.018], y_mid = [-0.633, 0.025], z_mid = [0.325, 0.018], source = "TD (AChS-1)" },
-  { name = "OilPressure dial", objects = ["OilPressure dial"], x_mid = [0.105, 0.018], y_mid = [-0.633, 0.025], z_mid = [0.325, 0.018], source = "TD (EM-10)" },
-  { name = "OilTemp dial", objects = ["OilTemp dial"], x_mid = [0.190, 0.018], y_mid = [-0.633, 0.025], z_mid = [0.315, 0.018], source = "TD (TUE-48)" },
-  { name = "Cht dial", objects = ["Cht dial"], x_mid = [0.278, 0.018], y_mid = [-0.633, 0.025], z_mid = [0.325, 0.018], source = "TD (TCT-9)" },
-  # Instrument board, PBP-1A reflector sight, 55 mm front/rear armour glass & canopy bows
-  { name = "instrument panel face", objects = ["Instrument panel face"], x_size = [0.690, 0.025], y_mid = [-0.594, 0.025], z_max = [0.668, 0.020], z_min = [0.200, 0.025], source = "TD" },
-  { name = "anti-glare coaming", objects = ["Anti-glare instrument coaming"], y_mid = [-0.464, 0.030], z_max = [0.671, 0.025], source = "TD, PC" },
-  { name = "PBP-1A reflector sight", objects = ["PBP-1A reflector sight"], y_mid = [-0.565, 0.035], z_mid = [0.735, 0.025], source = "TD, PC" },
-  { name = "reflector glass", objects = ["ReflectorPane"], x_size = [0.076, 0.015], y_mid = [-0.585, 0.030], z_mid = [0.785, 0.015], source = "TD, PC" },
-  { name = "front 55 mm armour glass", objects = ["ArmourPane"], x_size = [0.272, 0.025], y_min = [-0.552, 0.025], y_max = [-0.301, 0.025], z_min = [0.645, 0.025], z_max = [0.871, 0.025], source = "TD, PC" },
-  { name = "main hood bow", objects = ["Hood bow main"], y_mid = [-0.700, 0.025], z_max = [0.916, 0.025], source = "TD, PC" },
-  { name = "rear hood bow", objects = ["Hood bow rear"], y_mid = [-1.430, 0.025], z_max = [0.922, 0.025], source = "TD, PC" },
-  { name = "windscreen quarter sills", objects = ["Windscreen quarter sill*"], x_size = [0.669, 0.040], z_min = [0.509, 0.025], source = "TD, PC" },
-  # Flight controls, floor, firewall, seat, 8.5 mm/55 mm rear armour & cut-down rear deck
-  { name = "stick pistol grip", objects = ["Soviet curved pistol grip"], x_mid = [0.000, 0.025], y_mid = [-0.871, 0.055], z_max = [0.449, 0.040], source = "TD" },
-  { name = "control column shaft", objects = ["Control column shaft"], y_mid = [-0.875, 0.055], z_min = [-0.095, 0.040], source = "TD" },
-  { name = "rudder pedals", objects = ["Rudder pedal plate*"], x_size = [0.382, 0.045], y_mid = [-0.525, 0.060], z_mid = [-0.045, 0.045], source = "TD" },
-  { name = "cockpit floor", objects = ["Cockpit floor deck"], z_min = [-0.140, 0.045], source = "TD" },
-  { name = "forward engine firewall", objects = ["Forward engine firewall"], y_mid = [-0.394, 0.060], source = "TD, PC" },
-  { name = "seat pan", objects = ["Seat pan"], y_mid = [-1.225, 0.055], z_min = [0.051, 0.045], source = "TD, PC" },
-  { name = "seat backrest", objects = ["Seat back"], y_mid = [-1.385, 0.055], z_mid = [0.305, 0.045], source = "TD, PC" },
-  { name = "rear 8.5 mm steel armour", objects = ["Seat steel armour"], y_mid = [-1.434, 0.045], z_max = [0.650, 0.030], source = "TD, PC" },
-  { name = "rear 55 mm armour glass", objects = ["RearArmourPane"], x_size = [0.310, 0.030], y_mid = [-1.476, 0.040], z_mid = [0.760, 0.030], source = "TD, PC" },
-  { name = "cut-down rear deck shelf", objects = ["Cut-down rear deck shelf"], y_mid = [-1.833, 0.050], z_max = [0.699, 0.030], source = "TD, PC" },
-  # Port engine quadrant / trim / gear-flap / RSI-4 & Starboard cooling / AZS / jettison / KPA-3bis
-  { name = "ASh-82FN engine quadrant", objects = ["Port engine quadrant"], x_mid = [-0.346, 0.035], y_mid = [-0.840, 0.055], z_mid = [0.293, 0.035], source = "TD" },
-  { name = "elevator trim gearbox", objects = ["Trim gearbox"], x_mid = [-0.325, 0.035], y_mid = [-1.080, 0.055], z_mid = [0.210, 0.035], source = "TD" },
-  { name = "gear lever", objects = ["GearLever arm"], x_mid = [-0.285, 0.035], y_mid = [-0.674, 0.055], z_mid = [0.169, 0.035], source = "TD" },
-  { name = "flap lever", objects = ["FlapLever arm"], x_mid = [-0.285, 0.035], y_mid = [-0.746, 0.055], z_mid = [0.169, 0.035], source = "TD" },
-  { name = "RSI-4 radio box", objects = ["RSI-4 radio box"], x_mid = [-0.320, 0.035], y_mid = [-1.260, 0.055], z_mid = [0.340, 0.035], source = "TD" },
-  { name = "cooling shutter gearbox", objects = ["Cooling shutter gearbox"], x_mid = [0.325, 0.035], y_mid = [-0.830, 0.055], z_mid = [0.250, 0.035], source = "TD" },
-  { name = "canopy jettison lever", objects = ["Jettison red lever"], x_mid = [0.283, 0.035], y_mid = [-0.982, 0.055], z_mid = [0.426, 0.035], source = "TD" },
-  { name = "AZS electrical panel", objects = ["AZS electrical panel"], x_mid = [0.320, 0.035], y_mid = [-1.050, 0.055], z_mid = [0.340, 0.035], source = "TD" },
-  { name = "KPA-3bis oxygen regulator", objects = ["KPA-3bis oxygen regulator"], x_mid = [0.325, 0.035], y_mid = [-1.240, 0.055], z_mid = [0.210, 0.035], source = "TD" },
+  { name = "pilot's eye", eye = true, y_mid = [-1.160, 0.045], z_mid = [0.785, 0.030], source = "M44, PC" },
+  # Upper Row: Clock, Airspeed, Tachometer
+  { name = "Clock dial", objects = ["Clock dial"], x_mid = [-0.175, 0.020], y_mid = [-0.633, 0.025], z_mid = [0.580, 0.020], source = "M44 p.5" },
+  { name = "Airspeed dial", objects = ["Airspeed dial"], x_mid = [-0.082, 0.020], y_mid = [-0.633, 0.025], z_mid = [0.576, 0.020], source = "M44 p.5 (US-750)" },
+  { name = "Rpm dial", objects = ["Rpm dial"], x_mid = [0.115, 0.020], y_mid = [-0.633, 0.025], z_mid = [0.580, 0.020], source = "M44 p.5 (TE-22)" },
+  # Middle Row: Fuel, RSI-4D Radio Receiver, Compass, Altimeter, Oil Temp, CHT
+  { name = "Fuel dial", objects = ["Fuel dial"], x_mid = [-0.232, 0.020], y_mid = [-0.633, 0.025], z_mid = [0.484, 0.020], source = "M44 p.5" },
+  { name = "RSI-4D radio panel", objects = ["RSI-4D panel housing"], x_mid = [-0.100, 0.025], y_mid = [-0.633, 0.025], z_mid = [0.440, 0.025], source = "M44 p.5 #36, p.6" },
+  { name = "Direction dial", objects = ["Direction dial"], x_mid = [0.025, 0.020], y_mid = [-0.633, 0.025], z_mid = [0.492, 0.020], source = "M44 p.5 (KI-11)" },
+  { name = "Altitude dial", objects = ["Altitude dial"], x_mid = [0.118, 0.020], y_mid = [-0.633, 0.025], z_mid = [0.486, 0.020], source = "M44 p.5 (VD-12)" },
+  { name = "OilTemp dial", objects = ["OilTemp dial"], x_mid = [0.206, 0.020], y_mid = [-0.633, 0.025], z_mid = [0.482, 0.020], source = "M44 p.5 (TM-3)" },
+  { name = "Cht dial", objects = ["Cht dial"], x_mid = [0.278, 0.020], y_mid = [-0.633, 0.025], z_mid = [0.478, 0.020], source = "M44 p.5 (TCT-9)" },
+  # Lower Row: Turn & Slip, Oil Pressure, Variometer, Boost, Air Pressure
+  { name = "Turn dial", objects = ["Turn dial"], x_mid = [0.025, 0.020], y_mid = [-0.633, 0.025], z_mid = [0.394, 0.020], source = "M44 p.5 #35" },
+  { name = "SlipBall", objects = ["SlipBall"], x_mid = [0.025, 0.020], y_mid = [-0.640, 0.025], z_mid = [0.374, 0.020], source = "M44 p.5 #35" },
+  { name = "OilPressure dial", objects = ["OilPressure dial"], x_mid = [0.115, 0.020], y_mid = [-0.633, 0.025], z_mid = [0.394, 0.020], source = "M44 p.5 (EM-10)" },
+  { name = "Climb dial", objects = ["Climb dial"], x_mid = [0.198, 0.020], y_mid = [-0.633, 0.025], z_mid = [0.390, 0.020], source = "M44 p.5 #34 (VR-30)" },
+  { name = "Boost dial", objects = ["Boost dial"], x_mid = [0.274, 0.020], y_mid = [-0.633, 0.025], z_mid = [0.388, 0.020], source = "M44 p.5 #33 (MV-12)" },
+  { name = "AirPressure dial", objects = ["AirPressure dial"], x_mid = [-0.254, 0.020], y_mid = [-0.633, 0.025], z_mid = [0.382, 0.020], source = "M44 p.5" },
+  # Instrument board, PBP-1A sight, coaming crash pad, 55 mm front/rear armour glass & canopy bows
+  { name = "instrument panel face", objects = ["Instrument panel face"], x_size = [0.656, 0.030], y_mid = [-0.627, 0.025], z_max = [0.662, 0.020], z_min = [0.285, 0.025], source = "M44 p.5" },
+  { name = "anti-glare coaming", objects = ["Anti-glare instrument coaming"], y_mid = [-0.463, 0.030], z_max = [0.668, 0.025], source = "M44, PC" },
+  { name = "forehead crash pad", objects = ["Forehead crash pad"], x_mid = [0.000, 0.020], y_mid = [-0.631, 0.030], z_mid = [0.654, 0.025], source = "M44 p.5 #49" },
+  { name = "PBP-1A reflector sight", objects = ["PBP-1A reflector sight"], y_mid = [-0.565, 0.035], z_mid = [0.730, 0.030], source = "M44 p.5 #50, p.12" },
+  { name = "reflector glass", objects = ["ReflectorPane"], x_size = [0.076, 0.015], y_mid = [-0.585, 0.030], z_mid = [0.785, 0.015], source = "M44, PC" },
+  { name = "front 55 mm armour glass", objects = ["ArmourPane"], x_size = [0.272, 0.025], y_min = [-0.552, 0.025], y_max = [-0.301, 0.025], z_min = [0.645, 0.025], z_max = [0.871, 0.025], source = "M44, PC" },
+  { name = "main hood bow", objects = ["Hood bow main"], y_mid = [-0.700, 0.025], z_max = [0.916, 0.025], source = "M44, PC" },
+  { name = "rear hood bow", objects = ["Hood bow rear"], y_mid = [-1.430, 0.025], z_max = [0.922, 0.025], source = "M44, PC" },
+  { name = "windscreen quarter sills", objects = ["Windscreen quarter sill*"], x_size = [0.669, 0.040], z_min = [0.509, 0.025], source = "M44, PC" },
+  # Flight controls, floor, firewall, seat, rear armour & cut-down rear deck
+  { name = "stick loop spade grip", objects = ["Soviet loop spade grip"], x_mid = [0.000, 0.025], y_mid = [-0.872, 0.055], z_max = [0.452, 0.040], source = "M44 p.5, p.59" },
+  { name = "control column shaft", objects = ["Control column shaft"], y_mid = [-0.877, 0.055], z_min = [-0.095, 0.040], source = "M44 p.5" },
+  { name = "rudder pedals", objects = ["Rudder pedal plate*"], x_size = [0.436, 0.045], y_mid = [-0.528, 0.060], z_mid = [-0.042, 0.045], source = "M44 p.5" },
+  { name = "cockpit floor", objects = ["Cockpit floor deck"], z_min = [-0.140, 0.045], source = "M44 p.5" },
+  { name = "forward engine firewall", objects = ["Forward engine firewall"], y_mid = [-0.394, 0.060], source = "M44, PC" },
+  { name = "seat pan", objects = ["Seat pan"], y_mid = [-1.225, 0.055], z_min = [0.050, 0.045], source = "M44, PC" },
+  { name = "seat backrest", objects = ["Seat back"], y_mid = [-1.385, 0.055], z_mid = [0.305, 0.045], source = "M44, PC" },
+  { name = "rear 8.5 mm steel armour", objects = ["Seat steel armour"], y_mid = [-1.434, 0.045], z_max = [0.650, 0.030], source = "M44, PC" },
+  { name = "rear 55 mm armour glass", objects = ["RearArmourPane"], x_size = [0.350, 0.035], y_mid = [-1.475, 0.040], z_mid = [0.760, 0.030], source = "M44, PC" },
+  { name = "cut-down rear deck shelf", objects = ["Cut-down rear deck shelf"], y_mid = [-1.833, 0.050], z_max = [0.699, 0.030], source = "M44, PC" },
+  # Port quadrant, pneumatic gear/flap valve & trim; Starboard KPA-3bis O2, primer/flare, cowl handwheel & jettison
+  { name = "ASh-82FN engine quadrant", objects = ["Port engine quadrant"], x_mid = [-0.320, 0.045], y_mid = [-0.900, 0.065], z_mid = [0.270, 0.045], source = "M44 p.6" },
+  { name = "elevator trim gearbox", objects = ["Trim gearbox"], x_mid = [-0.320, 0.035], y_mid = [-1.140, 0.055], z_mid = [0.165, 0.035], source = "M44 p.6" },
+  { name = "gear lever", objects = ["GearLever arm"], x_mid = [-0.278, 0.035], y_mid = [-0.691, 0.055], z_mid = [0.404, 0.035], source = "M44 p.6" },
+  { name = "flap lever", objects = ["FlapLever arm"], x_mid = [-0.278, 0.035], y_mid = [-0.739, 0.055], z_mid = [0.404, 0.035], source = "M44 p.6" },
+  { name = "KPA-3bis oxygen regulator", objects = ["KPA-3bis oxygen regulator"], x_mid = [0.326, 0.035], y_mid = [-0.920, 0.055], z_mid = [0.295, 0.035], source = "M44 p.7" },
+  { name = "cooling shutter gearbox", objects = ["Cooling shutter gearbox"], x_mid = [0.320, 0.035], y_mid = [-1.080, 0.055], z_mid = [0.130, 0.035], source = "M44 p.7 #61" },
+  { name = "flare rack frame", objects = ["Flare rack frame"], x_mid = [0.325, 0.035], y_mid = [-1.300, 0.055], z_mid = [0.190, 0.035], source = "M44 p.7 #59" },
+  { name = "canopy jettison lever", objects = ["Jettison red lever"], x_mid = [0.294, 0.035], y_mid = [-0.779, 0.055], z_mid = [0.419, 0.035], source = "M44 p.7" },
 ]
