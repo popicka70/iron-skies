@@ -471,7 +471,6 @@
     "hud.key_legend_mp": "W/S przep  Space ogień  [ \\\\ ] FOV  F klap  G podw  B ham  I/O miesz  E/A/R trym ,/.  Z rst  X ext  T/Y uzbr  F7 strz  V bomb  Ctrl+C zał  H HUD  F9/F10  Tab GCI",
     "hud.banner.mission_failed": "MISJA NIEUDANA — R ABY PONOWIĆ",
     "hud.banner.mission_complete": "MISJA UKOŃCZONA  {0} — R ABY LECIEĆ PONOWNIE",
-    "hud.banner.takeoff_prompt": "TRZYMAJ W — POCIĄGNIJ DRĄŻEK PRZY 90–100 MPH",
     "hud.banner.shot_down_resetting": "ZESTRZELONY — RESETOWANIE",
     "hud.banner.shot_down_respawning": "ZESTRZELONY — odrodzenie",
     "hud.banner.bombers_down": "BOMBOWCE ZESTRZELONE",

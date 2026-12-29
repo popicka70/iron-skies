@@ -733,11 +733,8 @@ public partial class Main : Node3D
         bool allBombersDown = _bombers.Count > 0 && BombersDown() == _bombers.Count;
         bool missionOver = _mission is { Active: false };
         bool showCrashBanner = _sim.Crashed && !IsAutomatedOrHeadlessRun();
-        bool takeoffPrompt = HudMessagePolicy.ShouldShowTakeoffPrompt(
-            _hudVisible, _replaying, _sim.Telemetry.OnGround, _tick);
         _message.Visible = HudMessagePolicy.ShouldShowBanner(
-            _hudVisible, _playerDown || showCrashBanner, showAllBanditsDown, allBombersDown, missionOver,
-            _replaying, _sim.Telemetry.OnGround, _tick);
+            _hudVisible, _playerDown || showCrashBanner, showAllBanditsDown, allBombersDown, missionOver);
         AccessibilityPalette palette = GameSettings.CurrentPalette;
         if (showCrashBanner)
         {
@@ -763,12 +760,6 @@ public partial class Main : Node3D
             _message.Size = new Vector2(420.0f, 44.0f);
             _message.Text = LocalizationService.Tr("hud.banner.shot_down_resetting");
             _message.AddThemeColorOverride("font_color", UiAccessibility.ToColor(palette.Danger));
-        }
-        else if (!_replaying && _sim.Telemetry.OnGround && _tick > 30)
-        {
-            _message.Size = new Vector2(420.0f, 44.0f);
-            _message.Text = LocalizationService.Tr("hud.banner.takeoff_prompt");
-            _message.AddThemeColorOverride("font_color", UiAccessibility.ToColor(palette.Caution));
         }
         else if (allBombersDown)
         {

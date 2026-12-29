@@ -471,7 +471,6 @@
     "hud.key_legend_mp": "W/S pot  Space fogo  [ \\\\ ] FOV  F flap  G trem  B trv  I/O mist  E/A/R trim ,/.  Z rst  X ext  T/Y armas  F7 art  V bomb  Ctrl+C trip  H HUD  F9/F10  Tab GCI",
     "hud.banner.mission_failed": "MISSÃO FALHADA — R PARA TENTAR DE NOVO",
     "hud.banner.mission_complete": "MISSÃO CONCLUÍDA  {0} — R PARA VOAR DE NOVO",
-    "hud.banner.takeoff_prompt": "MANTENHA W — PUXE SUAVEMENTE AOS 90-100 MPH",
     "hud.banner.shot_down_resetting": "ABATIDO — A REINICIAR",
     "hud.banner.shot_down_respawning": "ABATIDO — a reaparecer",
     "hud.banner.bombers_down": "BOMBARDEIROS ABATIDOS",

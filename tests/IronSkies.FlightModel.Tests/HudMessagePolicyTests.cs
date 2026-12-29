@@ -5,22 +5,6 @@ namespace IronSkies.FlightModel.Tests;
 public sealed class HudMessagePolicyTests
 {
     [Fact]
-    public void TakeoffPromptHiddenWhenNoHud()
-    {
-        Assert.False(HudMessagePolicy.ShouldShowTakeoffPrompt(
-            hudVisible: false, replaying: false, onGround: true, tick: 240));
-        Assert.False(HudMessagePolicy.ShouldShowBanner(
-            hudVisible: false,
-            playerDown: false,
-            allBanditsDown: false,
-            allBombersDown: false,
-            missionOver: false,
-            replaying: false,
-            onGround: true,
-            tick: 240));
-    }
-
-    [Fact]
     public void AllBannersHiddenWhenNoHud()
     {
         Assert.False(HudMessagePolicy.ShouldShowBanner(
@@ -28,37 +12,47 @@ public sealed class HudMessagePolicyTests
             playerDown: true,
             allBanditsDown: true,
             allBombersDown: true,
-            missionOver: true,
-            replaying: false,
-            onGround: true,
-            tick: 240));
+            missionOver: true));
     }
 
     [Fact]
-    public void TakeoffPromptShownWhenHudVisibleOnGroundAfterWarmup()
+    public void BannerHiddenWhenNoStatusConditionIsActive()
     {
-        Assert.False(HudMessagePolicy.ShouldShowTakeoffPrompt(
-            hudVisible: true, replaying: false, onGround: true, tick: 30));
-        Assert.True(HudMessagePolicy.ShouldShowTakeoffPrompt(
-            hudVisible: true, replaying: false, onGround: true, tick: 31));
+        Assert.False(HudMessagePolicy.ShouldShowBanner(
+            hudVisible: true,
+            playerDown: false,
+            allBanditsDown: false,
+            allBombersDown: false,
+            missionOver: false));
+    }
+
+    [Fact]
+    public void BannerShownForActiveStatusWhenHudVisible()
+    {
+        Assert.True(HudMessagePolicy.ShouldShowBanner(
+            hudVisible: true,
+            playerDown: true,
+            allBanditsDown: false,
+            allBombersDown: false,
+            missionOver: false));
+        Assert.True(HudMessagePolicy.ShouldShowBanner(
+            hudVisible: true,
+            playerDown: false,
+            allBanditsDown: true,
+            allBombersDown: false,
+            missionOver: false));
+        Assert.True(HudMessagePolicy.ShouldShowBanner(
+            hudVisible: true,
+            playerDown: false,
+            allBanditsDown: false,
+            allBombersDown: true,
+            missionOver: false));
         Assert.True(HudMessagePolicy.ShouldShowBanner(
             hudVisible: true,
             playerDown: false,
             allBanditsDown: false,
             allBombersDown: false,
-            missionOver: false,
-            replaying: false,
-            onGround: true,
-            tick: 240));
-    }
-
-    [Fact]
-    public void TakeoffPromptHiddenInAirOrDuringReplay()
-    {
-        Assert.False(HudMessagePolicy.ShouldShowTakeoffPrompt(
-            hudVisible: true, replaying: true, onGround: true, tick: 240));
-        Assert.False(HudMessagePolicy.ShouldShowTakeoffPrompt(
-            hudVisible: true, replaying: false, onGround: false, tick: 240));
+            missionOver: true));
     }
 
     [Fact]
@@ -156,9 +150,6 @@ public sealed class HudMessagePolicyTests
             playerDown: false,
             allBanditsDown: showAfterExpiry,
             allBombersDown: false,
-            missionOver: false,
-            replaying: false,
-            onGround: false,
-            tick: 240));
+            missionOver: false));
     }
 }

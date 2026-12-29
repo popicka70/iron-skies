@@ -471,7 +471,6 @@
     "hud.key_legend_mp": "W/S gaz  Space tir  [ \\\\ ] FOV  F vol  G train  B frein  I/O mél  E/A/R trim ,/.  Z rst  X ext  T/Y emp  F7 mitr  V bomb  Ctrl+C éq  H HUD  F9/F10  Tab GCI",
     "hud.banner.mission_failed": "MISSION ÉCHOUÉE — R POUR RÉESSAYER",
     "hud.banner.mission_complete": "MISSION ACCOMPLIE  {0} — R POUR REVOLER",
-    "hud.banner.takeoff_prompt": "MAINTENEZ W — TIREZ DOUCEMENT À 90-100 MPH",
     "hud.banner.shot_down_resetting": "ABATTU — RÉINITIALISATION",
     "hud.banner.shot_down_respawning": "ABATTU — réapparition",
     "hud.banner.bombers_down": "BOMBARDIERS ABATTUS",

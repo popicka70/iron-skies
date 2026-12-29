@@ -60,7 +60,7 @@ public sealed class LocalizationModelTests
             "pause.restart_mission", "pause.leave_server", "pause.confirm_heading",
             "pause.yes", "pause.no",
             // HUD labels & alert captions
-            "hud.key_legend_sp", "hud.banner.mission_complete", "hud.banner.takeoff_prompt",
+            "hud.key_legend_sp", "hud.banner.mission_complete",
             "hud.alert.flameout", "hud.alert.overheat",
             "caption.fire", "caption.stall", "caption.engine_overheat", "caption.flaps",
             // Accessibility mode labels

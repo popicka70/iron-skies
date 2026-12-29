@@ -471,7 +471,6 @@
     "hud.key_legend_mp": "W/S gaze  Space foc  [ \\\\ ] FOV  F flaps  G tren  B frână  I/O amest.  E/A/R comp ,/.  Z rst  X sting.  T/Y încărc.  F7 mitr  V bomb  Ctrl+C ech  H HUD  F9/F10  Tab GCI",
     "hud.banner.mission_failed": "MISIUNE EȘUATĂ — R PENTRU REÎNCERCARE",
     "hud.banner.mission_complete": "MISIUNE ÎNDEPLINITĂ  {0} — R PENTRU A ZBURA DIN NOU",
-    "hud.banner.takeoff_prompt": "ȚINE W — TRAGE UȘOR LA 90-100 MPH",
     "hud.banner.shot_down_resetting": "DOBORÂT — RESETARE",
     "hud.banner.shot_down_respawning": "DOBORÂT — reînviere",
     "hud.banner.bombers_down": "BOMBARDIERELE AU FOST DOBORÂTE",

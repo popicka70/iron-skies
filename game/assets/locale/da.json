@@ -471,7 +471,6 @@
     "hud.key_legend_mp": "W/S gas  Mellemrum skyd  [ \\\\ ] FOV  F flaps  G hjul  B bremse  I/O blnd  E/A/R trim ,/.  Z rst  X sluk  T/Y last  F7 skyt  V bomb  Ctrl+C bes  H HUD  F9/F10  Tab GCI",
     "hud.banner.mission_failed": "MISSION MISLYKKEDES — R FOR NYT FORSØG",
     "hud.banner.mission_complete": "MISSION FULDFØRT  {0} — R FOR AT FLYVE IGEN",
-    "hud.banner.takeoff_prompt": "HOLD W — TRÆK ROLIGT OP VED 90-100 MPH",
     "hud.banner.shot_down_resetting": "SKUDT NED — NULSTILLER",
     "hud.banner.shot_down_respawning": "SKUDT NED — genopstår",
     "hud.banner.bombers_down": "BOMBEFLY NEDE",

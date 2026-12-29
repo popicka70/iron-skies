@@ -471,7 +471,6 @@
     "hud.key_legend_mp": "W/S kaasu  Väli tuli  [ \\\\ ] FOV  F laip  G tel  B jarru  I/O seos  E/A/R trim ,/.  Z noll  X sam  T/Y kuorma  F7 amp  V pomm  Ctrl+C mieh  H HUD  F9/F10  Tab GCI",
     "hud.banner.mission_failed": "TEHTÄVÄ EPÄONNISTUI — R YRITÄ UUDELLEEN",
     "hud.banner.mission_complete": "TEHTÄVÄ SUORITETTU  {0} — R LENNÄ UUDELLEEN",
-    "hud.banner.takeoff_prompt": "PIDÄ W — VEDÄ KEVYESTI NOPEUDESSA 90-100 MPH",
     "hud.banner.shot_down_resetting": "AMMUTTU ALAS — NOLLATAAN",
     "hud.banner.shot_down_respawning": "AMMUTTU ALAS — palataan peliin",
     "hud.banner.bombers_down": "POMMIKONEET ALAS",

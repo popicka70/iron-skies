@@ -471,7 +471,6 @@
     "hud.key_legend_mp": "W/S gas  Space fuego  [ \\\\ ] FOV  F flap  G tren  B frn  I/O mez  E/A/R trim ,/.  Z rst  X ext  T/Y armas  F7 art  V bomb  Ctrl+C trip  H HUD  F9/F10  Tab GCI",
     "hud.banner.mission_failed": "MISIÓN FALLIDA — R PARA REINTENTAR",
     "hud.banner.mission_complete": "MISIÓN COMPLETADA  {0} — R PARA VOLAR DE NUEVO",
-    "hud.banner.takeoff_prompt": "MANTENGA W — TIRE SUAVEMENTE A 90-100 MPH",
     "hud.banner.shot_down_resetting": "DERRIBADO — REINICIANDO",
     "hud.banner.shot_down_respawning": "DERRIBADO — reapareciendo",
     "hud.banner.bombers_down": "BOMBARDEROS DERRIBADOS",

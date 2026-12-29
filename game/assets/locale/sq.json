@@ -471,7 +471,6 @@
     "hud.key_legend_mp": "W/S gaz  Space zjarr  [ \\\\ ] FOV  F flap  G tren  B fren  I/O përz  E/A/R trim ,/.  Z rst  X fik  T/Y ngark  F7 mitr  V bomb  Ctrl+C ek  H HUD  F9/F10  Tab GCI",
     "hud.banner.mission_failed": "MISIONI DËSHTOI — R PËR TA PROVUAR PËRSËRI",
     "hud.banner.mission_complete": "MISIONI U KRYE  {0} — R PËR FLUTURIM TË RI",
-    "hud.banner.takeoff_prompt": "MBANI W — TËRHIQNI LEHTË NË 90-100 MPH",
     "hud.banner.shot_down_resetting": "U RRËZUAT — DUKE RIVENDOSUR",
     "hud.banner.shot_down_respawning": "U RRËZUAT — duke u rishfaqur",
     "hud.banner.bombers_down": "BOMBARDUESIT U RRËZUAN",
