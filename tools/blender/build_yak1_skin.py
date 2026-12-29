@@ -198,9 +198,10 @@ def main() -> None:
     fillet = (tag == 1) & (np.abs(x) < 0.78) & (nz > -0.45) & (z > -0.50)
     upper_w_wing = np.where(fillet, np.maximum(upper_w_wing, np.clip((z + 0.50) / 0.05, 0.0, 1.0)), upper_w_wing)
     is_rudder = (tag == 2) & (np.abs(x) < 0.22) & (y < -4.45) & ((z > 0.45) | (z < 0.25) | (np.abs(x) < 0.07))
-    # R2-02: Tuck AMT-7 underside transition cleanly under horizontal stabilizer leading/tip edges (zero frayed blue/grey tip!)
+    # R2-02: Tuck AMT-7 underside cleanly under horizontal stabilizer & wrap outer 10 cm tip rim in upper camo
+    #        so zero underside blue pixels bleed across the stabilizer tip UV seam!
     is_hstab = ((tag == 1) | ((tag == 2) & (~is_rudder))) & (y < -3.5)
-    upper_w_hstab = np.clip((nz + 0.44) / 0.22, 0.0, 1.0)
+    upper_w_hstab = np.where(np.abs(x) > 1.54, 1.0, np.clip((nz + 0.44) / 0.22, 0.0, 1.0))
     upper_w_wing = np.where(is_hstab, upper_w_hstab, upper_w_wing)
     upper_w_wing = np.where(is_rudder, 1.0, upper_w_wing)
     upper_w = np.where(is_side_fuse, upper_w_fuse, upper_w_wing)[..., None]
@@ -266,10 +267,10 @@ def main() -> None:
     on_fin = ((tag == 7) | is_rudder) & (np.abs(nx) > 0.45) & (z > 0.46)
     base = paint_vvs_star(base, on_fin, y - (-4.64), z - 0.96, radius=0.32)
 
-    #    c) Underwings (|x| = 3.62 m, y = -0.02 m, R = 0.45 m, apex pointing forward +Y;
-    #       clear of wheel-well UV margin so dilation bleeds pure AMT-7 blue, R2-03!)
-    on_wing_bot = ((tag == 1) | ((tag == 2) & (y > -1.3))) & (nz < -0.45) & (np.abs(x) > 2.4)
-    base = paint_vvs_star(base, on_wing_bot, np.abs(x) - 3.62, y + 0.02, radius=0.45)
+    #    c) Underwings (|x| = 3.68 m, y = +0.10 m, R = 0.44 m, apex pointing forward +Y;
+    #       centered on outer wing chord & 90+ px clear of wheel-well UV seam -> zero red bleed, R2-03!)
+    on_wing_bot = ((tag == 1) | ((tag == 2) & (y > -1.3))) & (nz < -0.45) & (np.abs(x) > 2.6)
+    base = paint_vvs_star(base, on_wing_bot, np.abs(x) - 3.68, y - 0.10, radius=0.44)
 
     # 4. Crisp tactical white "12" forward of fuselage star (reads left-to-right on BOTH sides)
     m_12 = draw_text_mask("12", 360, 240, stroke=28)

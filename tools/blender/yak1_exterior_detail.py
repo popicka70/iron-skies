@@ -579,7 +579,8 @@ def tighten_control_surface_end_gaps() -> None:
     bring upper Schrenk split-flap skin flush to ExteriorStatic wing upper cutout across the full
     span (zero dark V-slot), and align outer flap TE cleanly to inner aileron TE (zero TE step).
     """
-    # Sample ExteriorStatic wing cutout upper lip along flap bay & inner aileron TE for exact continuity
+    # Sample ExteriorStatic wing cutout upper lip & BVH upper skin + inner aileron TE for exact continuity
+    wing_bvh = _bvh_of("ExteriorStatic")
     with world_bmesh(obj("ExteriorStatic")) as bm_w:
         wing_pts = [v.co.copy() for v in bm_w.verts if 0.50 < abs(v.co.x) < 2.60 and -1.35 < v.co.y < -0.45]
 
@@ -593,18 +594,19 @@ def tighten_control_surface_end_gaps() -> None:
             ail_inner_te[s] = (te_v.y, te_v.z)
 
     def wing_cut_at(s: int, ax: float) -> tuple[float, float] | None:
-        # Use straight wing-bay upper lip ahead of flap cove (exclude x>2.46 wing-rib between flap & aileron)
-        ax_c = min(max(ax, 0.70), 2.42)
+        # Exact swept flap-bay upper lip line + direct BVH raycast onto ExteriorStatic upper wing skin (R2-01)
+        ax_c = min(max(ax, 0.70), 2.40)
         band = [p for p in wing_pts if abs(p.x * s - ax_c) < 0.14]
         if not band:
             return None
         y_min = min(p.y for p in band)
+        if ax > 2.40:
+            y_min += 0.181 * (ax - 2.40)
+        hit = wing_bvh.ray_cast(Vector((s * ax, y_min + 0.025, 1.0)), Vector((0.0, 0.0, -1.0)), 2.5)[0]
+        if hit is not None:
+            return (y_min, hit.z)
         lip = [p for p in band if p.y < y_min + 0.05]
-        z_top = max(p.z for p in lip)
-        # Extrapolate wing upper dihedral & sweep gently past 2.42 to flap outer tip (~2.54)
-        if ax > 2.42:
-            dax = ax - 2.42
-            return (y_min + 0.181 * dax, z_top + 0.088 * dax)
+        z_top = max(p.z for p in lip) + (0.095 * max(0.0, ax - 2.40))
         return (y_min, z_top)
 
     specs = (
@@ -652,11 +654,11 @@ def tighten_control_surface_end_gaps() -> None:
                         u_cut = min(max((y_cut - y_te_l) / max(y_le_l - y_te_l, 0.06), 0.25), 0.96)
                         if u <= u_cut:
                             f_u = u / u_cut
-                            z_want = z_te_l + (z_cut + 0.0012 - z_te_l) * (f_u ** 0.92)
+                            z_want = z_te_l + (z_cut + 0.0020 - z_te_l) * (f_u ** 0.88)
                         else:
-                            # Gently tuck leading nose inside wing skin ahead of y_cut (never pokes above wing!)
+                            # Stay cleanly flush under wing skin ahead of y_cut (zero dark outer-corner speck!)
                             f_ov = (u - u_cut) / max(1.0 - u_cut, 0.04)
-                            z_want = (z_cut + 0.0012) - 0.004 * (f_ov ** 1.5)
+                            z_want = (z_cut + 0.0020) - 0.0015 * (f_ov ** 2.0)
                         if v.co.z < z_want:
                             v.co.z = z_want
                     # Smoothly align outer flap TE corner to inner aileron TE (zero step at x~2.55, hinge untouched!)
