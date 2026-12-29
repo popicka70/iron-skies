@@ -69,6 +69,12 @@ public sealed partial class OpticalFinishCompositorEffect : CompositorEffect
 
     private Vector2I _cachedSize;
     private RenderingDevice.DataFormat _cachedFormat = RenderingDevice.DataFormat.Max;
+    private Rid _cachedFormatColorLayer;
+    private Vector2I _cachedFormatSize;
+    private bool _cachedColorLayerValid;
+    private bool _cachedCanDmaCopy;
+    private bool _cachedCanComputeCopy;
+    private RenderingDevice.DataFormat _cachedColorFormat = RenderingDevice.DataFormat.Max;
     private Rid _colorCopyTex;
     private Rid _cachedColorLayer;
     private Rid _cachedUniformSet;
@@ -163,6 +169,12 @@ public sealed partial class OpticalFinishCompositorEffect : CompositorEffect
         }
 
         _cachedColorLayer = default;
+        _cachedFormatColorLayer = default;
+        _cachedFormatSize = default;
+        _cachedColorLayerValid = false;
+        _cachedCanDmaCopy = false;
+        _cachedCanComputeCopy = false;
+        _cachedColorFormat = RenderingDevice.DataFormat.Max;
         _cachedUniformSet = default;
         _cachedCopyUniformSet = default;
         FreeRid(rd, _colorCopyTex);
@@ -229,26 +241,47 @@ public sealed partial class OpticalFinishCompositorEffect : CompositorEffect
             return;
         }
 
-        RDTextureFormat? colorFmt = rd.TextureGetFormat(colorLayer);
-        if (colorFmt is null
-            || colorFmt.Samples != RenderingDevice.TextureSamples.Samples1
-            || (colorFmt.UsageBits & RenderingDevice.TextureUsageBits.StorageBit) == 0)
+        if (colorLayer != _cachedFormatColorLayer || fullSize != _cachedFormatSize)
         {
-            LogSkipOnce($"unsupported_color_fmt(samples={colorFmt?.Samples},usage={colorFmt?.UsageBits})");
+            _cachedFormatColorLayer = colorLayer;
+            _cachedFormatSize = fullSize;
+            _cachedColorLayerValid = false;
+            _cachedCanDmaCopy = false;
+            _cachedCanComputeCopy = false;
+            _cachedColorFormat = RenderingDevice.DataFormat.Max;
+
+            using RDTextureFormat? colorFmt = rd.TextureGetFormat(colorLayer);
+            if (colorFmt is null
+                || colorFmt.Samples != RenderingDevice.TextureSamples.Samples1
+                || (colorFmt.UsageBits & RenderingDevice.TextureUsageBits.StorageBit) == 0)
+            {
+                LogSkipOnce($"unsupported_color_fmt(samples={colorFmt?.Samples},usage={colorFmt?.UsageBits})");
+                return;
+            }
+
+            bool dma = (colorFmt.UsageBits & RenderingDevice.TextureUsageBits.CanCopyFromBit) != 0;
+            bool compute = !dma
+                && _copyPipelineRid.IsValid
+                && (colorFmt.UsageBits & RenderingDevice.TextureUsageBits.SamplingBit) != 0;
+            if (!dma && !compute)
+            {
+                LogSkipOnce($"no_copy_path(usage={colorFmt.UsageBits})");
+                return;
+            }
+
+            _cachedColorFormat = colorFmt.Format;
+            _cachedCanDmaCopy = dma;
+            _cachedCanComputeCopy = compute;
+            _cachedColorLayerValid = true;
+        }
+
+        if (!_cachedColorLayerValid || (!_cachedCanDmaCopy && !_cachedCanComputeCopy))
+        {
             return;
         }
 
-        bool canDmaCopy = (colorFmt.UsageBits & RenderingDevice.TextureUsageBits.CanCopyFromBit) != 0;
-        bool canComputeCopy = !canDmaCopy
-            && _copyPipelineRid.IsValid
-            && (colorFmt.UsageBits & RenderingDevice.TextureUsageBits.SamplingBit) != 0;
-        if (!canDmaCopy && !canComputeCopy)
-        {
-            LogSkipOnce($"no_copy_path(usage={colorFmt.UsageBits})");
-            return;
-        }
-
-        if (!EnsureColorCopyTexture(rd, fullSize, colorFmt.Format))
+        bool canDmaCopy = _cachedCanDmaCopy;
+        if (!EnsureColorCopyTexture(rd, fullSize, _cachedColorFormat))
         {
             return;
         }
@@ -343,7 +376,7 @@ public sealed partial class OpticalFinishCompositorEffect : CompositorEffect
         {
             _loggedFirstDispatch = true;
             LastStatus = canDmaCopy ? "active_dma_copy" : "active_compute_copy";
-            GD.Print($"[optical-finish] active: {fullSize.X}x{fullSize.Y} fmt={colorFmt.Format} msaa={sceneBuffers.GetMsaa3D()} copy={(canDmaCopy ? "dma" : "compute")}");
+            GD.Print($"[optical-finish] active: {fullSize.X}x{fullSize.Y} fmt={_cachedColorFormat} msaa={sceneBuffers.GetMsaa3D()} copy={(canDmaCopy ? "dma" : "compute")}");
         }
     }
 
@@ -458,7 +491,7 @@ public sealed partial class OpticalFinishCompositorEffect : CompositorEffect
         _cachedSize = fullSize;
         _cachedFormat = format;
 
-        var fmt = new RDTextureFormat
+        using var fmt = new RDTextureFormat
         {
             TextureType = RenderingDevice.TextureType.Type2D,
             Width = (uint)fullSize.X,
@@ -472,7 +505,8 @@ public sealed partial class OpticalFinishCompositorEffect : CompositorEffect
                 | RenderingDevice.TextureUsageBits.StorageBit
                 | RenderingDevice.TextureUsageBits.CanCopyToBit,
         };
-        _colorCopyTex = rd.TextureCreate(fmt, new RDTextureView());
+        using var view = new RDTextureView();
+        _colorCopyTex = rd.TextureCreate(fmt, view);
         return _colorCopyTex.IsValid;
     }
 
