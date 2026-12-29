@@ -3,24 +3,24 @@
   "source": "yak1_lod0.glb",
   "bounds": {
     "min": [
-      -4.9993,
-      -5.3775,
+      -4.9963,
+      -5.3705,
       -1.76
     ],
     "max": [
-      4.9993,
-      3.167,
-      1.6091
+      4.9963,
+      3.128,
+      1.5806
     ],
     "size": [
-      9.9986,
-      8.5445,
-      3.3691
+      9.9927,
+      8.4985,
+      3.3406
     ]
   },
   "expected_span_m": 10.0,
   "expected_length_m": 8.48,
-  "triangles": 63138,
+  "triangles": 64730,
   "objects": 98,
   "meshes": 75,
   "materials": [
@@ -45,7 +45,6 @@
     "prop_blade",
     "starboard_lens.001",
     "tail_lens",
-    "tip_white",
     "tyre",
     "wheel_well",
     "wheel_well.001",
