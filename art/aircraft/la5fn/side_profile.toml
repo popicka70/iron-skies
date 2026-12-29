@@ -196,10 +196,10 @@ tolerance_m = 0.03
 [[part]]
 name = "aerial mast"
 node = ["ExteriorHardware"]
-y = [-2.42, -2.18]
-z = [1.05, 1.70]
-at_y = { middle = -2.31 }
-at_z = { high = 1.54 }
+y = [-2.44, -2.30]
+z = [1.05, 1.60]
+at_y = { middle = -2.37 }
+at_z = { high = 1.48 }
 tolerance_m = 0.04
 
 [[part]]
