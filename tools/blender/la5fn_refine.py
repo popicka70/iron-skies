@@ -58,16 +58,34 @@ def reshape_skirt_verts(nm: str, verts: list[Vector]) -> list[Vector]:
     if nm == "Line_G12-FACES.001":
         y0, y1 = min(v.y for v in verts), max(v.y for v in verts)
         k = (2.290 - y0) / max(0.1, y1 - y0)
-        return [Vector((v.x, y0 + (v.y - y0) * k, v.z - 0.020 * _step(0.56, 0.64, v.z))) for v in verts]
+        out = []
+        for v in verts:
+            yn = y0 + (v.y - y0) * k
+            # Fair aft tail of dorsal scoop smoothly into the cowling roof (41st GIAP / UMMC photos)
+            aft_taper = _step(1.30, 0.86, yn)
+            zn = v.z - 0.020 * _step(0.56, 0.64, v.z) - 0.048 * aft_taper * _step(0.50, 0.66, v.z)
+            xn = v.x * (1.0 - 0.12 * aft_taper)
+            out.append(Vector((xn, yn, zn)))
+        return out
     if nm in ("Line__II07-FACES.001", "Box01-FACES.001"):
         # Tuck chin oil cooler forward beneath mid-aft cowling (y=+0.96..+1.78, floor z=-0.755 m)
+        # and curve flat-bottomed boxy lip into a smooth rounded semi-oval bath (UMMC White 72 / right 3/4)
         z_top = -0.580
         z_scale = (-0.755 - z_top) / (-0.841 - z_top)
         out = []
         for v in verts:
             y_new = 1.770 + (v.y - 1.350) * 1.18
             z_new = v.z if v.z >= z_top else z_top + (v.z - z_top) * z_scale
-            out.append(Vector((v.x, y_new, z_new)))
+            x_new = v.x * 0.86
+            # Round outer lower corners upward into semi-oval profile (keeps centerline floor at -0.755)
+            x_frac = min(1.0, abs(x_new) / 0.22)
+            if z_new < -0.66:
+                z_new += 0.034 * (x_frac ** 2.2) * _step(-0.65, -0.75, z_new)
+            if nm == "Box01-FACES.001":
+                # Seat rear oil-cooler exit flap neatly flush instead of hanging low
+                z_new = max(z_new, -0.742)
+                y_new = min(y_new, 1.18)
+            out.append(Vector((x_new, y_new, z_new)))
         return out
     return verts
 
@@ -271,15 +289,37 @@ def build_glazing(mats: dict, empty: Callable, repivot: Callable, parent_keep: C
     canopy = _glass("Canopy", [windscreen_ring(y) for y in ws_ys], mats["glass"], 24.0)
 
     def windscreen(bm: bmesh.types.BMesh) -> None:
-        _hoop(bm, canopy_ring(CANOPY_BOW_Y + 0.016, 33), 0.030)
+        _hoop(bm, canopy_ring(CANOPY_BOW_Y + 0.016, 33), 0.038)
         pane = Vector((0.0, ARMOUR_Z_TOP - ARMOUR_Z_BOT, ARMOUR_Y_BOT - ARMOUR_Y_TOP)).normalized()
         bot = [Vector((s * ARMOUR_HW_BOT, ARMOUR_Y_BOT, ARMOUR_Z_BOT)) for s in (1, -1)]
         top = [Vector((s * ARMOUR_HW_TOP, ARMOUR_Y_TOP, ARMOUR_Z_TOP)) for s in (1, -1)]
         for k, s in ((0, 1), (1, -1)):
-            _strap(bm, [bot[k], top[k]], [pane + Vector((0.45 * s, 0, 0))] * 2, 0.030)
-        _strap(bm, top, [pane, pane], 0.026)
-        _strap(bm, bot, [pane, pane], 0.026)
-        _side_strap(bm, ws_ys, windscreen_ring, 0, 0.022)
+            _strap(bm, [bot[k], top[k]], [pane + Vector((0.45 * s, 0, 0))] * 2, 0.034, 0.010)
+        # Gently arched upper header over the flat 55 mm front armour pane (Mayorov / UMMC photos)
+        top_arch = [
+            top[0],
+            Vector((ARMOUR_HW_TOP * 0.55, ARMOUR_Y_TOP - 0.008, ARMOUR_Z_TOP + 0.009)),
+            Vector((0.0, ARMOUR_Y_TOP - 0.012, ARMOUR_Z_TOP + 0.013)),
+            Vector((-ARMOUR_HW_TOP * 0.55, ARMOUR_Y_TOP - 0.008, ARMOUR_Z_TOP + 0.009)),
+            top[1],
+        ]
+        _strap(bm, top_arch, [pane] * len(top_arch), 0.030, 0.010)
+        _strap(bm, bot, [pane, pane], 0.028, 0.009)
+        _side_strap(bm, ws_ys, windscreen_ring, 0, 0.028)
+        # Iconic La-5FN horizontal side-pane divider bar aligned seamlessly with hood side rail (index 10)
+        bow_r33 = canopy_ring(CANOPY_BOW_Y + 0.016, 33)
+        for s, idx_bow in ((1, 10), (-1, 22)):
+            p_aft = Vector(bow_r33[idx_bow])
+            z_bar = p_aft.z
+            u_b = min(1.0, max(0.0, (z_bar - ARMOUR_Z_BOT) / (ARMOUR_Z_TOP - ARMOUR_Z_BOT)))
+            y_fwd = ARMOUR_Y_BOT + (ARMOUR_Y_TOP - ARMOUR_Y_BOT) * u_b
+            x_fwd = s * (ARMOUR_HW_BOT + (ARMOUR_HW_TOP - ARMOUR_HW_BOT) * u_b)
+            p_fwd = Vector((x_fwd, y_fwd, z_bar))
+            p_mid_y = 0.5 * (p_fwd.y + p_aft.y)
+            r_mid = [Vector(p) for p in windscreen_ring(p_mid_y) if p[0] * s >= 0.0]
+            p_mid = min(r_mid, key=lambda p: abs(p.z - z_bar))
+            n_out = Vector((s * 0.90, 0.14, 0.40)).normalized()
+            _strap(bm, [p_fwd, p_mid, p_aft], [n_out, n_out, n_out], 0.024, 0.009)
     frame("WindscreenFrame", windscreen)
 
     pivot = Vector((0.0, CANOPY_BOW_Y, 0.521))
@@ -292,18 +332,18 @@ def build_glazing(mats: dict, empty: Callable, repivot: Callable, parent_keep: C
         return canopy_ring(y, 33)
 
     def hood_frame(bm: bmesh.types.BMesh) -> None:
-        _hoop(bm, ring33(CANOPY_BOW_Y - 0.018), 0.032)
-        _hoop(bm, ring33(CANOPY_SLIDE_REAR_Y + 0.020), 0.038)
-        _side_strap(bm, hood_ys, ring33, 0, 0.028)
-        _side_strap(bm, hood_ys, ring33, 9, 0.014)  # longeron above the side pane, photos la5fn-3 and -6
+        _hoop(bm, ring33(CANOPY_BOW_Y - 0.018), 0.038)
+        _hoop(bm, ring33(CANOPY_SLIDE_REAR_Y + 0.020), 0.042)
+        _side_strap(bm, hood_ys, ring33, 0, 0.030)
+        _side_strap(bm, hood_ys, ring33, 10, 0.022)  # horizontal side rail aligned with windscreen bar
     repivot(frame("CanopyHoodFrame", hood_frame), pivot, hood)
 
     rear_ys = [s[0] for s in CANOPY_STATIONS if s[0] < CANOPY_SLIDE_REAR_Y] + [-1.63, CANOPY_SLIDE_REAR_Y]
     _glass("RearCanopyGlass", [canopy_ring(y, 29) for y in sorted(rear_ys)], mats["glass"], 55.0)
 
     def rear_frame(bm: bmesh.types.BMesh) -> None:
-        _hoop(bm, ring33(CANOPY_SLIDE_REAR_Y - 0.014), 0.022)
-        _hoop(bm, ring33(CANOPY_MID_ARCH_Y), 0.024)
+        _hoop(bm, ring33(CANOPY_SLIDE_REAR_Y - 0.014), 0.028)
+        _hoop(bm, ring33(CANOPY_MID_ARCH_Y), 0.028)
         edge = [ring33(y) for y in sorted(rear_ys, reverse=True)]
         pts = [r[0] for r in edge] + [(0.0, CANOPY_REAR_Y - 0.006, SPINE_Z + 0.001)] + [r[-1] for r in reversed(edge)]
         nrm = [_ring_normals(r)[0] for r in edge] + [Vector((0, 0, 1))] + [_ring_normals(r)[-1] for r in reversed(edge)]
@@ -402,6 +442,24 @@ def build_fuselage(donor: dict, extra: Sequence[bpy.types.Object], mats: dict, c
     bm = bmesh.new()
     bm.from_mesh(skin.data)
     bmesh.ops.symmetrize(bm, input=bm.verts[:] + bm.edges[:] + bm.faces[:], direction="X", dist=1e-4)
+    # EXT-01 (spec 0145): strip donor Line_R01 internal cockpit-well / dashboard / bulkhead faces
+    # inside the cabin cavity while keeping 100% of the outward-facing outer fuselage skin intact.
+    inner_cockpit_faces = []
+    for f in bm.faces:
+        c = f.calc_center_median()
+        if -1.65 < c.y < -0.30 and abs(c.x) < 0.35 and -0.15 < c.z < 0.65:
+            n = f.normal
+            if (
+                (c.x * n.x < -0.02)
+                or (n.y < -0.45)
+                or (n.z < -0.45)
+                or (abs(c.x) < 0.24 and c.z < 0.605 and n.z < 0.35)
+            ):
+                inner_cockpit_faces.append(f)
+    if inner_cockpit_faces:
+        bmesh.ops.delete(bm, geom=inner_cockpit_faces, context="FACES")
+        bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
+        print(f"[la5fn] stripped {len(inner_cockpit_faces)} internal donor cockpit faces from fuselage skin")
     _clean_exhaust_channel(bm)
     for v in bm.verts:
         v.co.z += raise_spine(v.co)
@@ -482,16 +540,20 @@ def exhaust_group(surface: BVHTree, mats: dict, set_part_tag: Callable) -> tuple
     wall = [side_x(0.700, z) for z in zs]
     flap, bores, pipes = bmesh.new(), bmesh.new(), bmesh.new()
     for s in (1, -1):
-        rows = []
-        for v in range(5):  # hinge to trailing edge; the plate opens by 5 degrees
-            t = v / 4
-            y = FLAP_HINGE_Y + (FLAP_EDGE_Y - FLAP_HINGE_Y) * t
-            rows.append([(cowl[i] + 0.0035 + 0.010 * t, y, z) for i, z in enumerate(zs)])
-        outer = [[Vector((s * x, y, z)) for x, y, z in r] for r in rows]
-        inner = [[Vector((s * (x - 0.006), y, z)) for x, y, z in r] for r in rows]
-        add_loft(flap, [o + list(reversed(i)) for o, i in zip(outer, inner)])
-        hinge = [Vector((s * (cowl[i] + 0.003), FLAP_HINGE_Y + 0.004, z)) for i, z in enumerate(zs)]
-        _strap(flap, hinge, [Vector((s, 0, 0))] * (nz + 1), 0.014, 0.0045)
+        # Upper and lower split side cooling gills flanking the mid-side exhaust outlet (UMMC / 41st GIAP)
+        for z_lo, z_hi in ((FLAP_Z[0], 0.048), (0.066, FLAP_Z[1])):
+            zs_g = _span(z_lo, z_hi, 5)
+            cowl_g = [side_x(FLAP_HINGE_Y + 0.004, z) for z in zs_g]
+            rows = []
+            for v in range(5):  # hinge to trailing edge; clean flush 4-deg cowl flap
+                t = v / 4
+                y = FLAP_HINGE_Y + (FLAP_EDGE_Y - FLAP_HINGE_Y) * t
+                rows.append([(cowl_g[i] + 0.003 + 0.008 * t, y, z) for i, z in enumerate(zs_g)])
+            outer = [[Vector((s * x, y, z)) for x, y, z in r] for r in rows]
+            inner = [[Vector((s * (x - 0.0055), y, z)) for x, y, z in r] for r in rows]
+            add_loft(flap, [o + list(reversed(i)) for o, i in zip(outer, inner)])
+            hinge = [Vector((s * (cowl_g[i] + 0.0025), FLAP_HINGE_Y + 0.004, z)) for i, z in enumerate(zs_g)]
+            _strap(flap, hinge, [Vector((s, 0, 0))] * len(zs_g), 0.013, 0.004)
         pitch = (FLAP_Z[1] - FLAP_Z[0] - 0.036) / PIPE_COUNT
         for k in range(PIPE_COUNT):
             z = FLAP_Z[0] + 0.018 + pitch * (k + 0.5)

@@ -37,7 +37,7 @@ public sealed class VolumetricCloudModelTests
         VolumetricCloudQualityConfig high = VolumetricCloudModel.QualityFor(GraphicsQualityPreset.High);
         VolumetricCloudQualityConfig ultra = VolumetricCloudModel.QualityFor(GraphicsQualityPreset.Ultra);
 
-        Assert.Equal(0.25, low.ResolutionScale);
+        Assert.Equal(0.35, low.ResolutionScale);
         Assert.Equal(2, low.CheckerboardSize);
         Assert.Equal(28, low.PrimarySteps);
         Assert.Equal(4, low.LightSteps);
@@ -47,13 +47,13 @@ public sealed class VolumetricCloudModelTests
         Assert.Equal(36, med.PrimarySteps);
         Assert.Equal(5, med.LightSteps);
 
-        Assert.Equal(0.50, high.ResolutionScale);
+        Assert.Equal(0.55, high.ResolutionScale);
         Assert.Equal(2, high.CheckerboardSize);
         Assert.Equal(48, high.PrimarySteps);
         Assert.Equal(6, high.LightSteps);
 
-        Assert.Equal(0.50, ultra.ResolutionScale);
-        // Spec 0038 L3: Ultra's march is checkerboarded like High's (measured invisible), at 3.8x High's rays.
+        Assert.Equal(0.65, ultra.ResolutionScale);
+        // Spec 0038 L3: Ultra's march is checkerboarded like High's, at higher buffer resolution for sharp rims.
         Assert.Equal(2, ultra.CheckerboardSize);
         Assert.Equal(64, ultra.PrimarySteps);
         Assert.Equal(6, ultra.LightSteps);
@@ -231,16 +231,17 @@ public sealed class VolumetricCloudModelTests
     [Fact]
     public void ComputeLowResolution_CapsHighResViewportsAndPreservesEvenDimensions()
     {
-        // 1600x900 High stays 800x450; 1920x1080 High stays 960x540; 4K High caps to 960x540.
-        Assert.Equal((800, 450), VolumetricCloudModel.ComputeLowResolution(1600, 900, GraphicsQualityPreset.High));
-        Assert.Equal((960, 540), VolumetricCloudModel.ComputeLowResolution(1920, 1080, GraphicsQualityPreset.High));
-        Assert.Equal((960, 540), VolumetricCloudModel.ComputeLowResolution(3608, 2030, GraphicsQualityPreset.High));
-        Assert.Equal((960, 540), VolumetricCloudModel.ComputeLowResolution(3840, 2160, GraphicsQualityPreset.High));
+        // High scales at 0.55x up to 1600px wide (2.4x at 4K instead of 4x).
+        Assert.Equal((880, 496), VolumetricCloudModel.ComputeLowResolution(1600, 900, GraphicsQualityPreset.High));
+        Assert.Equal((1056, 594), VolumetricCloudModel.ComputeLowResolution(1920, 1080, GraphicsQualityPreset.High));
+        Assert.Equal((1600, 900), VolumetricCloudModel.ComputeLowResolution(3608, 2030, GraphicsQualityPreset.High));
+        Assert.Equal((1600, 900), VolumetricCloudModel.ComputeLowResolution(3840, 2160, GraphicsQualityPreset.High));
 
-        // Ultra allows up to 1920x1080; Low/Medium cap lower.
-        Assert.Equal((1920, 1080), VolumetricCloudModel.ComputeLowResolution(3840, 2160, GraphicsQualityPreset.Ultra));
-        Assert.Equal((640, 360), VolumetricCloudModel.ComputeLowResolution(3840, 2160, GraphicsQualityPreset.Low));
-        Assert.Equal((800, 450), VolumetricCloudModel.ComputeLowResolution(3840, 2160, GraphicsQualityPreset.Medium));
+        // Ultra scales at 0.65x up to 2048px wide; Low/Medium cap cleanly without extreme 4K murkiness.
+        Assert.Equal((1248, 702), VolumetricCloudModel.ComputeLowResolution(1920, 1080, GraphicsQualityPreset.Ultra));
+        Assert.Equal((2048, 1152), VolumetricCloudModel.ComputeLowResolution(3840, 2160, GraphicsQualityPreset.Ultra));
+        Assert.Equal((800, 450), VolumetricCloudModel.ComputeLowResolution(3840, 2160, GraphicsQualityPreset.Low));
+        Assert.Equal((1280, 720), VolumetricCloudModel.ComputeLowResolution(3840, 2160, GraphicsQualityPreset.Medium));
 
         // Always even >= 16 and zero allocations.
         foreach (GraphicsQualityPreset preset in Enum.GetValues<GraphicsQualityPreset>())
