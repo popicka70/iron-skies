@@ -25,9 +25,12 @@ from vvs_refine import (  # noqa: E402
     set_tag_attribute, world_bmesh,
 )
 from yak1_canopy_shape import (  # noqa: E402
-    CANOPY_ARMOUR_BOT_X, CANOPY_ARMOUR_BOT_Z, CANOPY_ARMOUR_TOP_X, CANOPY_ARMOUR_TOP_Z, CANOPY_CROWN_Z,
-    CANOPY_HOOD_REAR_Y, CANOPY_REAR_CROWN_Z, CANOPY_REAR_END_Y, CANOPY_WS_BOW_Y, CANOPY_WS_FOOT_Y, REAR_WINDOW,
-    canopy_arch_points, canopy_sill_z, quarter_pane, rear_surface,
+    CANOPY_REAR_CROWN_Z,
+)
+from yak1_exterior_detail import (  # noqa: E402
+    add_chin_slot_and_smooth_fillets, build_compact_lamps, build_refined_mast, build_yak1_canopy,
+    fix_shvak_prop_and_radiators, restore_shading_clean, round_wing_and_tail_tips,
+    smooth_nose_and_fair_gun_troughs, tighten_control_surface_end_gaps,
 )
 
 FUSELAGE = ("FuselageFront", "FuselageCenter", "FuselageRear")
@@ -467,16 +470,16 @@ def chin_mouth() -> None:
         k, d = i // m, inward(i % m)
         if f.normal.dot(-d if k < 5 else Vector((0, 1, 0)) if k < 7 else d) < 0:
             f.normal_flip()
-    # Bulge: from the cowling above the mouth down and back into it.
+    # Bulge: smooth bulbous crankcase dome carrying cowling down into crescent chin oil-cooler throat.
     us = [i / 8 - 1 for i in range(17)]
-    top = [skin.ray_cast(Vector((u * .262, 4, -.306)), Vector((0, -1, 0)), 3)[0] for u in us]
+    top = [skin.ray_cast(Vector((u * .260, 4, -.298)), Vector((0, -1, 0)), 3)[0] for u in us]
     rows = []
     for t, back in ((0, 0), (.25, 0), (.5, 0), (.75, 0), (.92, 0), (1, .03), (1, .12), (1, .26)):
         row = []
         for u, p in zip(us, top):
-            drop = max(.504 - .160 * abs(u) ** 1.9 - .306, 0)
-            y1 = 2.150
-            row.append(Vector((p.x, p.y + (y1 - p.y) * t - back, p.z - drop * math.sin(math.pi / 2 * t) ** 1.15 + (.004 if t == 0 else 0))))
+            drop = max(.514 - .168 * abs(u) ** 1.85 - .298, 0)
+            y1 = 2.155 + 0.018 * (1.0 - u * u) * math.sin(math.pi * t)
+            row.append(Vector((p.x, p.y + (y1 - p.y) * t - back, p.z - drop * math.sin(math.pi / 2 * t) ** 1.15 + (.0015 if t == 0 else 0))))
         rows.append(row)
     orient(bm, add_loft(bm, rows, closed=False), lambda c: Vector((0, .6, -1)))
     merge_into("FuselageFront", [new_object("ChinMouth", bm, "airframe", tag=0, smooth_deg=50)])
@@ -583,7 +586,7 @@ def radiator() -> None:
 
 # --- wing root ----------------------------------------------------------------------------------------
 
-INTAKE_X, INTAKE_Z, INTAKE_RX, INTAKE_RZ = .385, -.575, .062, .040
+INTAKE_X, INTAKE_Z, INTAKE_RX, INTAKE_RZ = .400, -.572, .086, .050
 
 
 def leading_edge(bvh: BVHTree, x: float, z: float) -> float:
@@ -673,179 +676,19 @@ def grid(rings: Sequence[Sequence[Vector]], ref: Vector) -> bmesh.types.BMesh:
 
 
 def canopy() -> None:
-    """Y1-3, Y1-10: framed windscreen, hood framed at its ends, solid rear roof with a D window per side."""
-    ref = Vector((0, -.30, .42))
-    bl, br = (Vector((s * CANOPY_ARMOUR_BOT_X, CANOPY_WS_FOOT_Y, CANOPY_ARMOUR_BOT_Z)) for s in (-1, 1))
-    tl, tr = (Vector((s * CANOPY_ARMOUR_TOP_X, CANOPY_WS_BOW_Y, CANOPY_ARMOUR_TOP_Z)) for s in (-1, 1))
-    glass = bmesh.new()
-    f = glass.faces.new([glass.verts.new(p) for p in (bl, br, tr, tl)])
-    orient(glass, [f], lambda c: Vector((0, 1, 1)))
-    for s in (-1, 1):
-        q = add_loft(glass, [[quarter_pane(s, h / 6, v / 8) for v in range(9)] for h in range(7)], closed=False)
-        orient(glass, q, lambda c: Vector((c.x, .3, .2)))
-    replace_mesh("Canopy", glass, "glass", smooth_deg=30)
-
-    hood_ys = [CANOPY_WS_BOW_Y + (CANOPY_HOOD_REAR_Y - CANOPY_WS_BOW_Y) * k / 10 for k in range(11)]
-    replace_mesh("CanopyHoodGlass", grid([canopy_arch_points(y, 25) for y in hood_ys[::2]], AXIS), "glass", smooth_deg=180)
-
-    up = (tl + tr - bl - br).normalized()
-    bm = bmesh.new()
-    add_strip(bm, [bl - up * .012, br - up * .012], [bl + up * .022, br + up * .022], ref, .004, .008)
-    add_strip(bm, [tl - up * .026, tr - up * .026], [tl + up * .002, tr + up * .002], ref, .004, .008)
-    tvs = [i / 8 for i in range(9)]
-    for s, b, t in ((-1, bl, tl), (1, br, tr)):
-        edge = [b.lerp(t, v) for v in tvs]
-        flat = [e + Vector((-s * .016, 0, 0)) for e in edge]
-        side = [e + (q - e).normalized() * min(.016, (q - e).length) for e, q in zip(edge, (quarter_pane(s, .10, v) for v in tvs))]
-        add_strip(bm, flat, edge, ref, .005, .008)
-        add_strip(bm, edge, side, ref, .005, .008)
-        bow = [quarter_pane(s, 1.0, v) for v in tvs]
-        fwd = [a + (q - a).normalized() * min(.026, (q - a).length) for a, q in zip(bow, (quarter_pane(s, .70, v) for v in tvs))]
-        add_strip(bm, bow, fwd, ref, .005, .008)
-        ths = [i / 8 for i in range(9)]
-        add_strip(bm, [quarter_pane(s, h, 0) + Vector((s * .005, 0, -.020)) for h in ths], [quarter_pane(s, h, .10) for h in ths], ref, .004, .008)
-    # Fairing from the foot of the glass to the cowling, all the way round the front.
-    cowl = bvh_of(*FUSELAGE)
-    path = [quarter_pane(-1, h, 0) for h in (1, .9, .75, .6, .45, .3, .15, 0)]
-    path += [Vector((x, CANOPY_WS_FOOT_Y, CANOPY_ARMOUR_BOT_Z)) for x in (-.11, -.055, 0, .055, .11)] + [Vector((-p.x, p.y, p.z)) for p in reversed(path)]
-    rows = []
-    for i, p in enumerate(path):
-        t = path[min(i + 1, len(path) - 1)] - path[max(i - 1, 0)]
-        n = Vector((-t.y, t.x, 0)).normalized()
-        q = p + n * .045
-        hit = cowl.ray_cast(q + Vector((0, 0, .12)) + n * .04, Vector((-n.x * .5, -n.y * .5, -1)).normalized(), .5)[0]
-        low = hit if hit and (hit - p).length < .11 else p + n * .035 - Vector((0, 0, .03))
-        high = p + n * .005 + Vector((0, 0, .012))
-        rows.append([high, high.lerp(low, .4) + Vector((0, 0, .001)), low + n * .004 - Vector((0, 0, .003))])
-    orient(bm, add_loft(bm, rows, closed=False), lambda c: Vector((c.x, max(c.y, 0), .6)))
-    replace_mesh("WindscreenFrame", bm, "airframe", 4)
-
-    bm = bmesh.new()
-    arch_strip(bm, CANOPY_WS_BOW_Y - .004, CANOPY_WS_BOW_Y - .040, .006)
-    arch_strip(bm, CANOPY_HOOD_REAR_Y + .040, CANOPY_HOOD_REAR_Y + .004, .006)
-    for s in (-1, 1):  # bottom rail
-        low, high = [], []
-        for y in hood_ys:
-            y = min(max(y, CANOPY_HOOD_REAR_Y + .006), CANOPY_WS_BOW_Y - .006)
-            sec = canopy_arch_points(y, 31)
-            low.append(up_section(sec, s, 0) + Vector((s * .003, 0, -.022)))
-            high.append(up_section(sec, s, .026))
-        add_strip(bm, low, high, AXIS, .005, .006)
-    replace_mesh("CanopyHoodFrame", bm, "airframe", 4)
-
-    # Rear part: the roof is skin. The window is cut out of it and gets a raised rim.
-    for name in FUSELAGE[1:]:  # loose collars of the old cage
-        drop_islands(name, lambda lo, hi, m, n: hi.y - lo.y < .06 and hi.z > .75 and lo.z > .45)
-    drop_islands("FuselageFront", lambda lo, hi, m, n: n in (6, 32) and lo.z > .44 and hi.z < .57)
-    with world_bmesh(obj("FuselageCenter")) as bm:  # sill plates that stood out of the skin beside the rear part
-        plates = [f for isl in islands(bm) if len(isl) == 19 for f in isl if f.calc_center_median().y < CANOPY_HOOD_REAR_Y - .02]
-        bmesh.ops.delete(bm, geom=plates, context="FACES")
-    hull = bvh_of(*FUSELAGE)
-    end_y = CANOPY_REAR_END_Y - .095
-
-    def skirt(y: float, s: int, sill: Vector) -> list[Vector]:
-        """From the hull up to the sill, never inside the hull: this closes the open corners of Y1-10."""
-        hits = [hull.ray_cast(Vector((s, y, z)), Vector((-s, 0, 0)), 1)[0] for z in SKIRT_Z]
-        x0, x1, off = abs(hits[0].x), abs(sill.x), .001 if y < end_y + 1e-3 else .002
-        out = []
-        for z, hit in zip(SKIRT_Z, hits):
-            x = x1 + (x0 - x1) * math.sin(math.pi / 2 * (sill.z - z) / (sill.z - SKIRT_Z[0]))
-            h = abs(hit.x) if hit and abs(hit.x) > x1 + .01 else 0
-            out.append(Vector((s * (h if h and y < end_y + 1e-3 else max(x, h)) + s * off, y, z)))
-        return out
-
-    def ring(y: float, n: int) -> list[Vector]:
-        sec = [Vector((p.x, y, p.z)) for p in canopy_arch_points(max(y, CANOPY_REAR_END_Y), n)]
-        w = smooth(-1.18, end_y, y)
-        if w > 0:
-            c = Vector((0, end_y, .40))
-            out = []
-            for p in sec:
-                d = (Vector((p.x, end_y, p.z)) - c).normalized()
-                hit = hull.ray_cast(c + d * .9, -d, .85)[0]
-                q = hit + d * (.002 if w < 1 else .001)
-                r = p.lerp(Vector((q.x, y, q.z)), w)
-                if y < -1.18:  # never under the front edge of the rear fuselage
-                    e = Vector((0, min(y, -1.303), .40))
-                    k = (Vector((r.x, e.y, r.z)) - e).normalized()
-                    top = hull.ray_cast(e + k * .9, -k, .85)[0]
-                    if top and (top - e).length + .002 > (Vector((r.x, e.y, r.z)) - e).length:
-                        r = r.lerp(Vector((top.x, y, top.z)) + k * .002, smooth(-1.18, -1.284, y))
-                out.append(r)
-            sec = out
-        return [*skirt(y, -1, sec[0]), *sec, *reversed(skirt(y, 1, sec[-1]))]
-    ys = [-.782, -.80, -.86, -.93, -1.0, -1.07, -1.13, -1.18, -1.22, -1.26, -1.285, -1.302, -1.34, end_y]
-    rings = [ring(y, 23) for y in ys]
-    roof = grid(rings, AXIS)
-    cuts = 0
-    for s in (-1, 1):
-        cuts += cut_polygon(roof, REAR_WINDOW, (1, 2), lambda f, s=s: f.calc_center_median().x * s > .10)
-    # The inside of the roof is seen through the windows.
-    inner = grid([canopy_arch_points(y, 15) for y in (-.79, -.90, -1.02, -1.12, -1.18)], AXIS)
-    for s in (-1, 1):
-        cut_polygon(inner, REAR_WINDOW, (1, 2), lambda f, s=s: f.calc_center_median().x * s > .10)
-    bmesh.ops.reverse_faces(inner, faces=inner.faces)
-    for v in inner.verts:
-        d = Vector((v.co.x, 0, v.co.z - .45)).normalized()
-        v.co -= d * .006
-    cx, cz = (sum(p[i] for p in REAR_WINDOW) / len(REAR_WINDOW) for i in (0, 1))
-    panes = bmesh.new()
-    for s in (-1, 1):
-        def on(y: float, z: float, off: float) -> Vector:
-            p = rear_surface(y, z, s)
-            q = rear_surface(y, z + .004, s)
-            n = Vector((0, 1, 0)).cross(q - p).normalized()
-            return p + (n if n.x * s > 0 else -n) * off
-
-        def scaled(k: float) -> list[tuple[float, float]]:
-            out = []
-            for y, z in REAR_WINDOW:
-                d = Vector((y - cx, z - cz))
-                out.append((y + d.x / d.length * k, z + d.y / d.length * k))
-            return out
-        loops = [[on(y, z, o) for y, z in scaled(k)] for k, o in ((.020, .0005), (.018, .005), (-.003, .005), (-.004, -.006))]
-        faces = []
-        vs = [[roof.verts.new(p) for p in ring] for ring in loops]
-        m = len(REAR_WINDOW)
-        for a, b in zip(vs, vs[1:]):
-            for i in range(m):
-                faces.append(roof.faces.new((a[i], a[(i + 1) % m], b[(i + 1) % m], b[i])))
-        mid = on(cx, cz, 0)
-        roof.normal_update()
-        for i, f in enumerate(faces):
-            want = Vector((s, 0, .4)) if i // m < 2 else (mid - f.calc_center_median())
-            if f.normal.dot(want) < 0:
-                f.normal_flip()
-        # Glass: a fan of quads between the outline and its centre line, on the roof's own curve.
-        half = [scaled(-.002)[i] for i in range(m)]
-        c = panes.verts.new(on(cx, cz, -.002))
-        mids = [panes.verts.new(on(cx + (y - cx) * .55, cz + (z - cz) * .55, -.002)) for y, z in half]
-        rim = [panes.verts.new(on(y, z, -.002)) for y, z in half]
-        fs = []
-        for i in range(m):
-            j = (i + 1) % m
-            fs += [panes.faces.new((mids[i], mids[j], rim[j], rim[i])), panes.faces.new((c, mids[j], mids[i]))]
-        orient(panes, fs, lambda c, s=s: Vector((s, 0, .4)))
-    arch_strip(roof, CANOPY_HOOD_REAR_Y - .002, CANOPY_HOOD_REAR_Y - .024, .004, .008)
-    replace_mesh("RearCanopyFrame", roof, "airframe", 4, 40)
-    replace_mesh("RearCanopyGlass", panes, "glass", None, 180)
-    new_object("RearRoofInside", inner, "interior", obj("Canopy"), smooth_deg=40)
-    with world_bmesh(obj("CanopyFrameLegacy")) as bm:  # fairing block behind the headrest: below the lowered roof
-        for v in bm.verts:
-            if v.co.y < -.79 and v.co.z > .5:
-                v.co.z = .5 + (v.co.z - .5) * .62
-    print(f"[yak1] Y1-3 windows: {cuts} roof faces removed")
+    """Y1-3, Y1-10 + Spec 0150 EXT-02: arched windscreen, mid-hood arch, clean rear D-windows."""
+    build_yak1_canopy(drop_islands, replace_mesh, cut_polygon)
 
 
 # --- step 3: details --------------------------------------------------------------------------------------
 
 EXHAUST_Z = .157
-# exit y, front y, half-height, half-depth (drawing A; short, long, long, short)
-OUTLETS = ((2.052, 2.165, .024, .026), (1.674, 1.890, .026, .032), (1.331, 1.540, .026, .032), (1.114, 1.225, .024, .026))
+# exit y, front y, half-height, half-depth (1-2-2-1 early M-105PA, tucked snugly into recessed cowl slots)
+OUTLETS = ((2.052, 2.165, .022, .017), (1.674, 1.890, .024, .021), (1.331, 1.540, .024, .021), (1.114, 1.225, .022, .017))
 
 
 def exhausts() -> None:
-    """Y1-9: four flattened outlets per side, each through its own opening in the cowling."""
+    """Y1-9 + Spec 0150 EXT-10: four snug swept paired outlets per side in darkened recessed cowl ports."""
     skin = bvh_of("FuselageFront")
     pipes, bores, rims = bmesh.new(), bmesh.new(), bmesh.new()
 
@@ -858,29 +701,32 @@ def exhausts() -> None:
             for i in range(steps):
                 t = i / (steps - 1)
                 y = y_front + (y_exit - y_front) * t
-                path.append(Vector((s * (side_x(s, y, EXHAUST_Z) - .034 + .078 * t ** 1.1), y, EXHAUST_Z - .012 * t)))
+                # Snugly tucked along cowling flank (eliminates sawtooth spikes in top/front views)
+                path.append(Vector((s * (side_x(s, y, EXHAUST_Z) - .030 + .044 * t ** 1.1), y, EXHAUST_Z - .010 * t)))
             rings = []
             for i, p in enumerate(path):
                 d = (path[min(i + 1, steps - 1)] - path[max(i - 1, 0)]).normalized()
                 side = Vector((0, 0, 1)).cross(d).normalized()
-                g = .60 + .40 * smooth(0, .5, i / (steps - 1))
+                g = .62 + .38 * smooth(0, .5, i / (steps - 1))
                 rings.append([p + side * hd * g * math.copysign(abs(math.cos(a)) ** .8, math.cos(a))
                               + Vector((0, 0, 1)) * hh * g * math.copysign(abs(math.sin(a)) ** .8, math.sin(a))
                               for a in (math.tau * j / 12 for j in range(12))])
             last, d, c = rings[-1], (path[-1] - path[-2]).normalized(), path[-1]
-            collar = [[c + (q - c) * k + d * o for q in last] for k, o in ((1.0, .0), (.86, .0), (.82, -.05))]
+            collar = [[c + (q - c) * k + d * o for q in last] for k, o in ((1.0, .0), (.85, .0), (.80, -.045))]
             add_loft(pipes, [*rings[:-1], *collar], cap_end=False)
-            f = bores.faces.new([bores.verts.new(c + (q - c) * .83 + d * -.045) for q in last])
+            f = bores.faces.new([bores.verts.new(c + (q - c) * .81 + d * -.042) for q in last])
             orient(bores, [f], lambda _c, d=d: d)
-            # pressed rim round the opening
-            yc, hl, hz = y_exit + .43 * (y_front - y_exit), .43 * (y_front - y_exit) + .016, hh + .010
+            # Dark recessed cowl exhaust slot backing + subtle flush rim
+            yc, hl, hz = y_exit + .43 * (y_front - y_exit), .43 * (y_front - y_exit) + .012, hh + .008
             outline = []
             for k in range(20):
                 a = math.tau * k / 20
                 outline.append((max(hl - hz, 0) * math.copysign(1, math.cos(a)), hz * math.cos(a), hz * math.sin(a)))
             on = lambda k, off, g: Vector((s * (side_x(s, yc + outline[k][0] + outline[k][1] * g, EXHAUST_Z - .004 + outline[k][2] * g) + off),
                                            yc + outline[k][0] + outline[k][1] * g, EXHAUST_Z - .004 + outline[k][2] * g))
-            add_loft(rims, [[on(k % 20, -.004, 1.0), on(k % 20, .004, 1.0), on(k % 20, .004, 1.22), on(k % 20, -.004, 1.36)] for k in range(21)],
+            f_port = bores.faces.new([bores.verts.new(on(k, .0015, 0.98)) for k in range(20)])
+            orient(bores, [f_port], lambda _c, s=s: Vector((s, 0, 0)))
+            add_loft(rims, [[on(k % 20, -.003, 0.98), on(k % 20, .0025, 1.00), on(k % 20, .0020, 1.15), on(k % 20, -.003, 1.26)] for k in range(21)],
                      cap_start=False, cap_end=False)
     bmesh.ops.remove_doubles(rims, verts=rims.verts, dist=1e-5)
     merge_into("ExteriorHardware", [new_object("ExhaustPipes", pipes, "hot_steel", smooth_deg=40),
@@ -888,85 +734,55 @@ def exhausts() -> None:
     merge_into("ExteriorStatic", [new_object("ExhaustRims", rims, "airframe", tag=0, smooth_deg=50)])
 
 
-GUN_X, GUN_Z, MUZZLE_Y = .2475, .418, 2.215
+GUN_X, MUZZLE_Y = .2475, 2.125
 
 
 def guns() -> None:
-    """Y1-16: ShKAS barrels lie in the troughs with their muzzles in the open part."""
-    steel, bore = bmesh.new(), bmesh.new()
+    """Y1-16 + Spec 0150 EXT-11: sleek faired cowl blast-port hoods with flush recessed ShKAS muzzles."""
+    skin = bvh_of("FuselageFront")
+    steel, bore, hoods = bmesh.new(), bmesh.new(), bmesh.new()
     for s in (-1, 1):
-        p = lambda y: Vector((s * GUN_X, y, GUN_Z))
-        add_tube(steel, [p(1.84), p(2.04)], .0165, 14)
-        add_tube(steel, [p(2.03), p(MUZZLE_Y)], .0105, 12)
-        add_tube(bore, [p(MUZZLE_Y - .01), p(MUZZLE_Y + .001)], .0058, 8)
+        hit = skin.ray_cast(Vector((s * GUN_X, 2.09, 1.0)), Vector((0.0, 0.0, -1.0)), 1.5)[0]
+        gz = (hit.z + 0.001) if hit is not None else 0.400
+        p = lambda y: Vector((s * GUN_X, y, gz))
+        # Subtle streamlined aerodynamic cowl fairing lip immediately behind the recessed muzzle port
+        hood_rings = []
+        for y_h, rx, rz, dz in ((1.93, .016, .003, -.004), (2.00, .017, .008, .001), (2.07, .014, .010, .003), (2.11, .011, .009, .002)):
+            h_y = skin.ray_cast(Vector((s * GUN_X, y_h, 1.0)), Vector((0.0, 0.0, -1.0)), 1.5)[0]
+            z0 = (h_y.z if h_y is not None else gz) + dz
+            hood_rings.append([
+                Vector((s * GUN_X + rx * math.cos(a), y_h, z0 + rz * math.sin(a)))
+                for a in (math.pi * i / 8 for i in range(9))
+            ])
+        add_loft(hoods, hood_rings, closed=False)
+        add_tube(steel, [p(2.04), p(2.118)], [.0088, .0076], 12)
+        add_tube(bore, [p(2.105), p(MUZZLE_Y)], .0048, 10)
+    merge_into("FuselageFront", [new_object("ShkasFairings", hoods, "airframe", tag=0, smooth_deg=45)])
     merge_into("ExteriorHardware", [new_object("ShkasBarrels", steel, "gun_metal", smooth_deg=40),
                                     new_object("ShkasBores", bore, "exhaust_bore", smooth_deg=40)])
 
 
 def pitot() -> None:
-    """Y1-17: pitot tube on the port wing at x -3.67, tip at y 1.19 (drawings A, B and C)."""
+    """Y1-17 + Spec 0150 EXT-13: slender camo-painted port pitot boom with compact metallic probe tip."""
     bvh = bvh_of("ExteriorStatic")
     best = max((h for h in (bvh.ray_cast(Vector((-3.67, 4, -.30 + i * .01)), Vector((0, -1, 0)), 8)[0] for i in range(25)) if h), key=lambda h: h.y)
     p = lambda y: Vector((-3.67, y, best.z))
-    bm = bmesh.new()
-    add_tube(bm, [p(best.y - .06), p(best.y + .05), p(best.y + .16), p(1.02), p(1.19)], [.021, .019, .0145, .0125, .0095], 12)
-    add_tube(bm, [p(1.0), p(1.02)], .0165, 12)
-    merge_into("ExteriorHardware", [new_object("Pitot", bm, "metal_strut", smooth_deg=40)])
-    print("[yak1] Y1-17 pitot root", tuple(round(c, 3) for c in best))
+    boom, tip = bmesh.new(), bmesh.new()
+    add_tube(boom, [p(best.y - .05), p(best.y + .06), p(best.y + .27)], [.0105, .0080, .0062], 12)
+    add_tube(tip, [p(best.y + .26), p(best.y + .34)], [.0060, .0042], 10)
+    merge_into("ExteriorStatic", [new_object("PitotBoom", boom, "airframe", tag=1, smooth_deg=40)])
+    merge_into("ExteriorHardware", [new_object("PitotTip", tip, "gun_metal", smooth_deg=40)])
+    print("[yak1] Y1-17 slender pitot root", tuple(round(c, 3) for c in best))
 
 
 def aerial_mast() -> None:
-    """Y1-17: mast right behind the rear windows, wires to the fin top and the fin leading edge."""
-    deck, fin = bvh_of("FuselageRear", "FuselageCenter"), bvh_of("Fin")
-    y0 = -1.365
-    z0 = deck.ray_cast(Vector((0.002, y0, 1.5)), Vector((0, 0, -1)))[0].z
-    top = Vector((0, y0 + .012, 1.500))
-
-    def section(z: float, chord: float, thick: float, y: float) -> list[tuple[float, float, float]]:
-        return [(thick / 2 * math.sin(t), y + chord / 2 * math.cos(t), z) for t in (math.tau * i / 12 for i in range(12))]
-    bm = bmesh.new()
-    add_loft(bm, [section(z0 - .02, .078, .054, y0), section(z0 + .006, .074, .050, y0), section(z0 + .030, .048, .028, y0),
-                  section(z0 + .20, .042, .023, y0 + .003), section(top.z, .022, .013, top.y)])
-    merge_into("ExteriorStatic", [new_object("AerialMast", bm, "airframe", tag=7, smooth_deg=50)])
-    fin_top = fin.ray_cast(Vector((0, -4.50, 2.0)), Vector((0, 0, -1)))[0]
-    fin_le = fin.ray_cast(Vector((0, -2.0, 1.32)), Vector((0, -1, 0)))[0]
-    bm = bmesh.new()
-    post = fin_top + Vector((0, 0, .06))
-    add_tube(bm, [fin_top - Vector((0, 0, .02)), post], [.008, .005], 8)
-    a = top - Vector((0, .008, .012))
-    for end, bead in ((post - Vector((0, 0, .006)), .30), (fin_le - Vector((0, .01, 0)), .16)):
-        d = (end - a).normalized()
-        add_tube(bm, [a.lerp(end, t) - Vector((0, 0, .12 * t * (1 - t))) for t in (0, .25, .5, .75, 1)], .0024, 5)
-        add_ball(bm, end - d * bead, (.0085, .0085, .019), 8, 6, d.to_track_quat("Z", "Y").to_matrix())
-    merge_into("ExteriorHardware", [new_object("AerialWire", bm, "dark", smooth_deg=60)])
+    """Y1-17 + Spec 0150 EXT-09: tapered airfoil dorsal mast and compact 2 cm fin lug."""
+    build_refined_mast(merge_into)
 
 
 def lamps() -> None:
-    """Y1-15: tail lamp in the rudder's trailing edge and wing-tip lamps cut flush out of the tip itself."""
-    glasses = []
-    with world_bmesh(obj("ExteriorStatic")) as bm:
-        for s in (-1, 1):
-            tip = max((v.co for v in bm.verts), key=lambda c: c.x * s)
-            le_y = .26
-            planes = [(Vector((s * 4.905, 0, 0)), Vector((1, 0, 0))), (Vector((0, le_y - .13, 0)), Vector((0, 1, 0)))]
-            for co, no in planes:
-                near = [f for f in bm.faces if f.calc_center_median().x * s > 4.75]
-                geom = list({v for f in near for v in f.verts}) + list({e for f in near for e in f.edges}) + near
-                bmesh.ops.bisect_plane(bm, geom=geom, dist=1e-5, plane_co=co, plane_no=no)
-            lens = [f for f in bm.faces if f.calc_center_median().x * s > 4.905 and f.calc_center_median().y > le_y - .13]
-            part = bmesh.new()
-            vm = {v: part.verts.new(v.co) for v in {v for f in lens for v in f.verts}}
-            for f in lens:
-                part.faces.new([vm[v] for v in f.verts])
-            area = sum(f.calc_area() for f in lens) * 1e4
-            bmesh.ops.delete(bm, geom=lens, context="FACES")
-            glasses.append((s, part))
-            print(f"[yak1] Y1-15 lamp {s}: tip {tuple(round(c, 3) for c in tip)}, glass {area:.0f} cm2")
-    merge_into("ExteriorHardware", [new_object(f"TipLamp{s}", p, "port_lens.001" if s < 0 else "starboard_lens.001", smooth_deg=60) for s, p in glasses])
-    te = min((v for v in bvh_edge("Rudder", .34)), key=lambda c: c.y)
-    bm = bmesh.new()
-    add_ball(bm, (0, te.y + .004, .34), (.013, .020, .024), 12, 8)
-    new_object("RudderTailLamp", bm, "tail_lens", parent=obj("Rudder"), smooth_deg=60)
+    """Y1-15 + Spec 0150 EXT-09: compact teardrop wingtip and rudder navigation lamps."""
+    build_compact_lamps(merge_into, bvh_edge)
 
 
 def bvh_edge(name: str, z: float) -> list[Vector]:
@@ -980,25 +796,8 @@ def bvh_edge(name: str, z: float) -> list[Vector]:
 
 
 def propeller_tips() -> None:
-    """Y1-14: the tip paint ends on a line across the blade."""
-    o = obj("PropellerBlades")
-    white = next(i for i, m in enumerate(o.data.materials) if m.name == "tip_white")
-    hub = o.matrix_world.translation.copy()
-    axes = [Vector((math.sin(a), 0, math.cos(a))) for a in (0, math.tau / 3, 2 * math.tau / 3)]
-    with world_bmesh(o) as bm:
-        for f in bm.faces:
-            f.material_index = 1 - white
-        for ax in axes:
-            near = [f for f in bm.faces if (f.calc_center_median() - hub).dot(ax) > .9]
-            cut = max((v.co - hub).dot(ax) for f in near for v in f.verts) - .10
-            geom = list({v for f in near for v in f.verts}) + list({e for f in near for e in f.edges}) + near
-            bmesh.ops.bisect_plane(bm, geom=geom, dist=1e-5, plane_co=hub + ax * cut, plane_no=ax)
-            n = 0
-            for f in bm.faces:
-                if (f.calc_center_median() - hub).dot(ax) > cut:
-                    f.material_index = white
-                    n += 1
-            print(f"[yak1] Y1-14 blade tip from {cut:.3f} m: {n} faces")
+    """Spec 0150 EXT-03/07/10: all-black VISh-61P blades, flush ShVAK hub, darkened cooler vanes."""
+    fix_shvak_prop_and_radiators(drop_islands, merge_into)
 
 
 def gear_legs() -> None:
@@ -1183,12 +982,23 @@ def wheel_wells() -> None:
 def main() -> None:
     args = parse_args()
     open_base("yak1")
-    for step in (remove_invented, mirror_wing, flap_coves, reshape, chin_mouth, radiator, wing_root_intakes,
+    for step in (remove_invented, mirror_wing, flap_coves, reshape, smooth_nose_and_fair_gun_troughs,
+                 round_wing_and_tail_tips, chin_mouth, radiator, wing_root_intakes,
                  canopy, exhausts, guns, pitot, aerial_mast, lamps, propeller_tips, gear_legs, folding_gear, wheel_wells):
         step()
-    for n in FUSELAGE:
+    add_chin_slot_and_smooth_fillets(merge_into)
+    tighten_control_surface_end_gaps()
+    restore_shading_clean(
+        "FuselageFront", 42.0, SHADING, clear_normals,
+        skip_pred=lambda c: c.y > 1.72 and (c.y > 2.02 or c.z < -0.25 or (c.z > 0.26 and 0.16 < abs(c.x) < 0.34)),
+    )
+    for n in FUSELAGE[1:]:
         restore_shading(n, 32.0)
-    restore_shading("ExteriorStatic", 35.0)
+    restore_shading_clean(
+        "ExteriorStatic", 38.0, SHADING, clear_normals,
+        skip_pred=lambda c: (0.34 < abs(c.x) < 0.88 and 0.40 < c.y < 1.28 and c.z < -0.15)
+        or (abs(c.x) > 4.62 and c.y > -1.0) or (abs(c.x) > 1.44 and c.y < -3.5),
+    )
     clear_normals(("Rudder", "ElevatorL", "ElevatorR", "Fin", "AileronL", "AileronR", "FlapL", "FlapR"), 28.0)
     if os.environ.get("YAK1_GEAR_UP"):  # preview with --shots, never for a bake
         stow_gear()
