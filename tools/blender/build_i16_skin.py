@@ -306,6 +306,11 @@ def synthesize(cache_dir: Path, tex_dir: Path) -> None:
     is_spin = (tag == 6)
     is_door = (tag == 7)
 
+    # Neutralize dark pre-gear wing-root intersection AO sawtooth inside belly gear-door cutout
+    # (|X| < 0.88, Y in [-0.45, +0.42], nz < -0.35) so GearWheelDoor & GearLowerDoor stay clean AMT-7!
+    gear_belly_zone = (ax < 0.88) & (y > -0.45) & (y < 0.42) & (nz < -0.35) & (is_fuse | is_wing)
+    ao = np.where(gear_belly_zone, np.maximum(ao, 0.92), ao)
+
     n_macro = value_noise_3d(x, y, z, 0.85, 17)
     n_med = value_noise_3d(x, y, z, 3.2, 31)
     n_fine = value_noise_3d(x, y, z, 14.0, 47)
@@ -319,9 +324,10 @@ def synthesize(cache_dir: Path, tex_dir: Path) -> None:
     demarc_z = np.where(y > -1.20, demarc_fwd, demarc_aft) + (n_med - 0.5) * 0.025
     upper_fuse = smoothstep(demarc_z - 0.045, demarc_z + 0.045, z)
 
-    # Wing & tailplane upper/lower demarcation: clean sharp leading-edge transition (no jagged tip smear!)
-    # Use smooth nz + tip wrap protection so rounded wingtips stay cleanly AMT-4 on top & AMT-7 below
-    upper_wing = smoothstep(-0.12, 0.14, nz)
+    # Wing & tailplane upper/lower demarcation: clean sharp leading-edge transition (no jagged tip smear or TE blue bleed!)
+    # Lower nz cutoff (-0.38..-0.14) keeps 100% of upper wingtip & trailing-edge faces solid AMT-4 (nz >= 0)
+    # and 100% of lower wing undersides crisp AMT-7 (nz <= -0.38)!
+    upper_wing = smoothstep(-0.38, -0.14, nz)
     is_rudder = is_ctrl & (ax < 0.22) & (y < -3.20)
     is_upper = np.where(
         is_fuse, upper_fuse,
@@ -413,9 +419,9 @@ def synthesize(cache_dir: Path, tex_dir: Path) -> None:
     # 4. Authentic Polikarpov I-16 Mixed Construction Relief (Metal Cowl + Hinged Doors + Birch Shpon + Linen Ribs!)
     seam_mask = np.zeros((H, W), dtype=np.float32)
 
-    # 4a. Smooth spun aluminium barrel cowling (subtle panel seams at rear cowl lip y=0.36 and nose strap edge)
-    cowl_zone = (is_fuse & (y > 0.34) & (y < 1.48)).astype(np.float32)
-    for sy, wt in ((1.18, 0.55), (1.10, 0.55), (0.37, 0.85)):
+    # 4a. Smooth spun aluminium barrel cowling (subtle panel seams; real 3D step handles rear cowl lip at y=0.365)
+    cowl_zone = (is_fuse & (y > 0.35) & (y < 1.48)).astype(np.float32)
+    for sy, wt in ((1.18, 0.55), (1.10, 0.55), (0.37, 0.42)):
         seam_mask = np.maximum(seam_mask, wt * np.exp(-((y - sy) / 0.0055) ** 2) * is_fuse)
 
     ang_cowl = np.arctan2(z, x)

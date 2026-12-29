@@ -50,24 +50,24 @@ from aircraft_common import (
 # (`i16_fhcam_entry_door_headrest.jpg`), `side_profile.toml` (front slope y=-0.82
 # at z=0.75, crown z=0.845), and `measure_windscreen_geometry.py` (eye=(0,-1.340,0.765)).
 WS_FOOT_Y = -0.695
-WS_MID_Y = -0.955    # curved intermediate riveted cross-stiffener arch
+WS_MID_Y = -0.960    # high front-top riveted brow crease (level visor cap behind!)
 WS_AFT_Y = -1.085    # single graceful open rear windscreen arch over coaming
 
 # Compatibility constants used by cockpit layout/windscreen checks
 ARMOUR_Y_BOT = WS_FOOT_Y
 ARMOUR_Z_BOT = 0.640
 ARMOUR_Y_TOP = WS_MID_Y
-ARMOUR_Z_TOP = 0.836
+ARMOUR_Z_TOP = 0.845
 ARMOUR_HW_BOT = 0.115
 ARMOUR_HW_TOP = 0.110
 
 # (y_blender, half_width, sill_z, crown_z) along smooth horseshoe open windscreen
 WS_STATIONS = [
     (-1.085, 0.228, 0.542, 0.848),  # open aft rounded windscreen arch
-    (-1.020, 0.228, 0.556, 0.846),  # aft slipstream brow mid
-    (-0.955, 0.224, 0.572, 0.836),  # intermediate riveted cross-stiffener arch
-    (-0.870, 0.210, 0.594, 0.786),  # forward curved windscreen upper
-    (-0.785, 0.184, 0.616, 0.720),  # forward curved windscreen lower
+    (-1.022, 0.228, 0.556, 0.848),  # level overhead visor cap mid
+    (-0.960, 0.226, 0.571, 0.845),  # high front-top riveted brow ridge (ZERO dome bulge above!)
+    (-0.872, 0.212, 0.594, 0.802),  # forward curved windscreen upper
+    (-0.785, 0.184, 0.616, 0.728),  # forward curved windscreen lower
     (-0.695, 0.125, 0.638, 0.646),  # curved horseshoe foot on cowl deck
 ]
 
@@ -112,23 +112,23 @@ def windscreen_ring(
     return ring
 
 
-def windscreen_brow_seam(count: int = 25, inflate: float = 0.0) -> list[tuple[float, float, float]]:
-    """Curved upper-front riveted brow join band matching MAM/FHCAM/DCS I-16 Type 24.
+def windscreen_brow_seam(count: int = 65, inflate: float = 0.0) -> list[tuple[float, float, float]]:
+    """Curved upper-front riveted brow join band along the high visor ridge (`y = WS_MID_Y`).
 
-    Sweeps from starboard upper shoulder of the aft horseshoe hoop (`theta = 32 deg`,
-    `y = WS_AFT_Y`) gently forward across the upper windscreen (`y = -0.925` at crown)
-    back to the port upper shoulder (`theta = 148 deg`, `y = WS_AFT_Y`). Both endpoints
-    land directly on `Inner AftBow` / `WindAftArch`, eliminating double full-height cages.
+    Sweeps from starboard shoulder of the aft horseshoe hoop (`theta = 20 deg`, `y = WS_AFT_Y`)
+    cleanly up along the high front-top ridge (`y = -0.960`, `z = 0.845`) back to port shoulder
+    (`theta = 160 deg`, `y = WS_AFT_Y`). Both endpoints land directly on `Inner AftBow`, keeping
+    clear sky above the PAK-1 sight with ZERO plexiglass dome bulging above the brow bar.
     """
     pts: list[tuple[float, float, float]] = []
-    th0 = math.radians(30.0)
-    th1 = math.radians(150.0)
+    th0 = math.radians(20.0)
+    th1 = math.radians(160.0)
     for i in range(count):
         u = i / (count - 1)
         theta = th0 + (th1 - th0) * u
-        # Smooth arch forward across the upper front windscreen crown
-        s_fwd = math.sin(math.pi * u) ** 1.15
-        y = WS_AFT_Y + (-0.915 - WS_AFT_Y) * s_fwd
+        # Broad smooth crown along high front-top visor ridge (y = -0.960, z = 0.845!)
+        s_fwd = math.sin(math.pi * u) ** 0.72
+        y = WS_AFT_Y + (WS_MID_Y - WS_AFT_Y) * s_fwd
         w, sill_z, top_z = interp_windscreen(y)
         w = w + inflate
         top_z = top_z + inflate
@@ -246,6 +246,77 @@ def build_cowl_front_faceplate(
             # Outward normal points +Y (forward)
             faces.append((a, d, c, b))
     return mesh_object("CowlFrontFaceplate", verts, faces, exterior, mats["airframe"], smooth=True, split_angle_deg=55.0)
+
+
+def clean_cowl_firewall_joint(buckets: dict[str, list[dict]]) -> None:
+    """Eliminate coplanar `fus[0]`/`fus[1]` overlap z-fighting & jagged chevron seam at `y ~ 0.36..0.50`.
+
+    Raw `mgg8` `fus[0]` (body, up to y=0.498) and `fus[1]` (cowl barrel, down to y=0.305)
+    overlap coplanarly at r=0.672..0.673 with hidden flat internal end-cap disks. We strip
+    both internal end-caps, cleanly tuck `fus[0]`'s forward rim 12 mm radially inside the
+    rear cowl lip, and gently flare `fus[1]`'s rear edge ring (+4 mm) for an authentic,
+    razor-clean circular M-63 cowling-to-fuselage lap joint (FHCAM/MAM).
+    """
+    if len(buckets["fuselage"]) < 2:
+        return
+
+    def _sstep(a: float, b: float, v: float) -> float:
+        t = max(0.0, min(1.0, (v - a) / (b - a)))
+        return t * t * (3.0 - 2.0 * t)
+
+    # 1. Fuselage body (`fus[0]`): strip hidden internal front cap disk (y > 0.44 or r < 0.56 at y > 0.34),
+    # and smoothly tuck outer forward rim (y in [0.30, 0.44]) radially inward -11 mm beneath cowling!
+    fus0 = buckets["fuselage"][0]
+    v0 = fus0["verts"]
+    kept0 = []
+    for f in fus0["faces"]:
+        pts = [v0[i] for i in f]
+        cy = sum(p.y for p in pts) / len(pts)
+        cr = sum(math.hypot(p.x, p.z) for p in pts) / len(pts)
+        if cy > 0.445 or (cy > 0.34 and cr < 0.58):
+            continue
+        kept0.append(f)
+    fus0["faces"] = kept0
+    fus0["nf"] = len(kept0)
+    new_v0 = []
+    for v in v0:
+        x, y, z = v.x, v.y, v.z
+        if y > 0.28:
+            r = math.hypot(x, z)
+            if r > 0.55:
+                tuck = 0.012 * _sstep(0.28, 0.40, y)
+                s = (r - tuck) / r
+                x *= s
+                z *= s
+        new_v0.append(Vector((x, y, z)))
+    fus0["verts"] = new_v0
+
+    # 2. Cowling barrel (`fus[1]`): strip hidden rear end-cap disk (y < 0.360 or r < 0.59 at y < 0.40),
+    # and smoothly fair rear cowling lip (y in [0.36, 0.62]) +4 mm proud for a crisp circular overlap!
+    fus1 = buckets["fuselage"][1]
+    v1 = fus1["verts"]
+    kept1 = []
+    for f in fus1["faces"]:
+        pts = [v1[i] for i in f]
+        cy = sum(p.y for p in pts) / len(pts)
+        cr = sum(math.hypot(p.x, p.z) for p in pts) / len(pts)
+        if cy < 0.360 or (cy < 0.42 and cr < 0.60):
+            continue
+        kept1.append(f)
+    fus1["faces"] = kept1
+    fus1["nf"] = len(kept1)
+    new_v1 = []
+    for v in v1:
+        x, y, z = v.x, v.y, v.z
+        if 0.34 < y < 0.66:
+            r = math.hypot(x, z)
+            if r > 0.58:
+                flare = 0.0045 * (1.0 - _sstep(0.40, 0.66, y))
+                s = (r + flare) / r
+                x *= s
+                z *= s
+        new_v1.append(Vector((x, y, z)))
+    fus1["verts"] = new_v1
 
 
 def fix_wing_root_fillet(buckets: dict[str, list[dict]]) -> None:
@@ -617,21 +688,21 @@ def build_horseshoe_windscreen_and_legacy(
     move ALL exterior-only coaming, headrest cushion & pilot strictly into `CanopyFrameLegacy`
     (so ZERO exterior coaming/headrest leaks into hero cockpit view!).
     """
-    count = 33
+    count = 65
     ws_ys = [WS_AFT_Y + (WS_FOOT_Y - WS_AFT_Y) * i / 14.0 for i in range(15)]
     ws_rings = [windscreen_ring(y, count=count, inflate=0.0) for y in ws_ys]
     _open_grid_mesh("Canopy", ws_rings, exterior, mats["glass"], smooth=True)
 
-    # Slender riveted satin light-frame horseshoe windscreen (ONE rear hoop + upper-front brow join seam!)
+    # Slender riveted satin light-frame horseshoe windscreen (ONE rear hoop + high visor brow join!)
     # Matches i16_mam_windscreen_close.jpg, i16_fhcam_entry_door_headrest.jpg, sim_dcs_i16_pilot_eye_windscreen_gunsight.jpg
     ws_frame_parts = [
-        _clean_tube("WindAftArch", windscreen_ring(WS_AFT_Y + 0.002, count=33, inflate=0.003), 0.0072, exterior, mats["ws_frame"], resolution=1),
-        _clean_tube("WindBrowSeam", windscreen_brow_seam(count=25, inflate=0.003), 0.0062, exterior, mats["ws_frame"], resolution=1),
-        _clean_tube("WindFootArch", windscreen_ring(WS_FOOT_Y + 0.002, count=25, inflate=0.003), 0.0068, exterior, mats["ws_frame"], resolution=1),
+        _clean_tube("WindAftArch", windscreen_ring(WS_AFT_Y + 0.002, count=count, inflate=0.003), 0.0072, exterior, mats["ws_frame"], resolution=1),
+        _clean_tube("WindBrowSeam", windscreen_brow_seam(count=count, inflate=0.003), 0.0062, exterior, mats["ws_frame"], resolution=1),
+        _clean_tube("WindFootArch", windscreen_ring(WS_FOOT_Y + 0.002, count=33, inflate=0.003), 0.0068, exterior, mats["ws_frame"], resolution=1),
     ]
     for side in (-1.0, 1.0):
-        idx_s = 0 if side > 0 else 32
-        sill_pts = [windscreen_ring(y, count=33, inflate=0.003)[idx_s] for y in ws_ys[::2]]
+        idx_s = 0 if side > 0 else (count - 1)
+        sill_pts = [windscreen_ring(y, count=count, inflate=0.003)[idx_s] for y in ws_ys[::2]]
         ws_frame_parts.append(_clean_tube(f"WindSillRail_{side:+.0f}", sill_pts, 0.0075, exterior, mats["ws_frame"], resolution=1))
     join_meshes("WindscreenFrame", ws_frame_parts, exterior)
 

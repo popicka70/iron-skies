@@ -102,6 +102,7 @@ from i16_exterior_detail import (  # noqa: E402
     build_horseshoe_windscreen_and_legacy,
     build_wing_guns_pitot_doors_and_lights,
     carve_front_cowling_apertures,
+    clean_cowl_firewall_joint,
     fix_wing_root_fillet,
     interp_windscreen,
     windscreen_brow_seam,
@@ -603,11 +604,26 @@ def build_and_slice_fuselage(
     mats: dict[str, bpy.types.Material],
     exterior: bpy.types.Collection,
 ) -> tuple[bpy.types.Object, bpy.types.Object, bpy.types.Object]:
-    verts, faces = merge_islands(buckets["fuselage"])
-    raw_obj = build_mesh_obj(
-        "FuselageRaw", verts, faces, exterior, mats["airframe"],
-        decimate_ratio=0.44, split_angle_deg=180.0, weld_dist=0.002,
+    # Build fuselage body (`fus[0]`) and M-63 barrel cowling (`fus[1]`) separately prior to joining
+    # so decimation preserves a razor-clean circular rear cowling lip with zero firewall pinching!
+    body_isls = [buckets["fuselage"][0]] + buckets["fuselage"][2:]
+    bv, bf = merge_islands(body_isls)
+    raw_body = build_mesh_obj(
+        "FuselageBodyRaw", bv, bf, exterior, mats["airframe"],
+        decimate_ratio=0.42, split_angle_deg=180.0, weld_dist=0.002,
     )
+    ensure_outward_normals(raw_body)
+    if len(buckets["fuselage"]) >= 2:
+        cv, cf = merge_islands([buckets["fuselage"][1]])
+        raw_cowl = build_mesh_obj(
+            "FuselageCowlRaw", cv, cf, exterior, mats["airframe"],
+            decimate_ratio=0.72, split_angle_deg=180.0, weld_dist=0.0015,
+        )
+        ensure_outward_normals(raw_cowl)
+        raw_obj = join_meshes("FuselageRaw", [raw_body, raw_cowl], exterior)
+    else:
+        raw_obj = raw_body
+        raw_obj.name = "FuselageRaw"
     ensure_outward_normals(raw_obj)
 
     # Smooth vertical pinch/ridges along mid-aft birch-plywood flanks (y in [-3.30, -1.50], EXT-11)
@@ -1348,6 +1364,19 @@ def reshape_i16_buckets(buckets: dict[str, list[dict]]) -> None:
             # 3. Rear fuselage half-width taper (long smooth transition -> zero vertical pinch at y=-1.78!)
             if -3.95 < y < -1.05:
                 x *= _pl_interp(rear_x_scale, y)
+            # 3b. Gently lean & lift headrest front brow lip (y in [-1.85, -1.50], z > 0.65):
+            # -30 mm aft lean keeps every front headrest face normal.Y <= 0.72 << 0.80, and
+            # +15 mm lip lift (fading out above z=0.775 so the peak stays at 0.824 m for side_profile)
+            # puts the two inner brow faces cleanly above pilot eye.Y (0.765 m) -> ZERO dropped tris!
+            if -1.85 < y < -1.50 and z > 0.65:
+                y -= 0.030 * _smooth(-1.85, -1.58, y) * _smooth(0.68, 0.83, z)
+                w_lip = (
+                    _smooth(-1.85, -1.62, y)
+                    * _smooth(0.65, 0.73, z)
+                    * (1.0 - _smooth(0.775, 0.815, z))
+                    * (1.0 - _smooth(0.06, 0.16, abs(x)))
+                )
+                z += 0.015 * w_lip
             new_v.append(Vector((x, y, z)))
         isl["verts"] = new_v
 
@@ -1396,6 +1425,7 @@ def main() -> None:
     buckets = extract_mgg8_i16(SRC_GLB)
     reshape_i16_buckets(buckets)
     carve_front_cowling_apertures(buckets)
+    clean_cowl_firewall_joint(buckets)
     fix_wing_root_fillet(buckets)
 
     # 2. Clean Iron Skies scene
