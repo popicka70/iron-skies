@@ -448,30 +448,27 @@ def add_chin_slot_and_smooth_fillets(merge_into_fn) -> None:
 
 def round_wing_and_tail_tips() -> None:
     """EXT-12: Replace blunt flat-chopped wingtips (x=4.999) and horizontal stabilizer tips
-    (x=1.663) with smooth convex semi-elliptical Yak-1 bows (zero concave shoulder pinch).
+    (x=1.663) with exact C-infinity convex semi-elliptical Yak-1 bows (zero step or knob).
     """
     with world_bmesh(obj("ExteriorStatic")) as bm:
         wt_count = st_count = 0
         for v in bm.verts:
             ax, y = abs(v.co.x), v.co.y
             s = 1.0 if v.co.x >= 0.0 else -1.0
-            # Wingtip convex semi-elliptical bow (|x| > 4.78, y > -1.0; exact span 9.999 m preserved at y_mid=+0.034)
-            if ax > 4.78 and y > -1.0:
-                t = _smoothstep(4.78, 4.9993, ax)
-                y_mid, half_c = 0.034, 0.215 * (1.0 - 0.34 * t)
-                eta = min(1.0, abs(y - y_mid) / max(half_c, 0.08))
-                # True circular/elliptical arc drop (1 - sqrt(1 - eta^2)) stays strictly convex!
-                arc = 1.0 - math.sqrt(max(0.0, 1.0 - eta * eta))
-                v.co.x = s * (ax - 0.056 * t * arc)
-                wt_count += 1
-            # Horizontal tailplane tip convex semi-elliptical bow (|x| > 1.50, y < -3.5)
-            elif ax > 1.50 and y < -3.5:
-                t = _smoothstep(1.50, 1.6635, ax)
-                y_mid, half_c = -4.407, 0.195 * (1.0 - 0.28 * t)
-                eta = min(1.0, abs(y - y_mid) / max(half_c, 0.07))
-                arc = 1.0 - math.sqrt(max(0.0, 1.0 - eta * eta))
-                v.co.x = s * (ax - 0.048 * t * arc)
-                st_count += 1
+            # Wingtip exact convex semi-ellipse clamp: center (4.62, +0.060), semi-axes (0.376, 0.373) -> span 9.992 m
+            if ax > 4.62 and y > -1.0:
+                eta = min(1.0, abs(y - 0.060) / 0.373)
+                x_ell = 4.62 + 0.376 * math.sqrt(max(0.0, 1.0 - eta * eta))
+                if ax > x_ell:
+                    v.co.x = s * x_ell
+                    wt_count += 1
+            # Horizontal tailplane tip exact convex semi-ellipse clamp: center (1.36, -4.440), semi-axes (0.302, 0.295)
+            elif ax > 1.36 and y < -3.5:
+                eta = min(1.0, abs(y - (-4.440)) / 0.295)
+                x_ell = 1.36 + 0.302 * math.sqrt(max(0.0, 1.0 - eta * eta))
+                if ax > x_ell:
+                    v.co.x = s * x_ell
+                    st_count += 1
         bm.normal_update()
     print(f"[yak1-ext] EXT-12 convex semi-elliptical wingtips ({wt_count} verts) & tailplane tips ({st_count} verts)")
 
