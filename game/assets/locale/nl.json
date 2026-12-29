@@ -468,7 +468,7 @@
     "pause.yes": "Ja",
     "pause.no": "Nee",
     "hud.key_legend_sp": "W/S gas  B rem  SPATIE vuur  C cam  [ \\\\ ] FOV  RMB kijk  PgUp/Dn stoel  F klep  G gestel  K/L rad  I/O mng  U compr  E/A/R trim ,/.  Z rst  X blus  T/Y last  F7 schut  V bomb  Ctrl+C bem  ↑/↓ stamp  ←/→ rol  A/D roer  H HUD  F9/F10",
-    "hud.key_legend_mp": "W/S gas  Spatie vuur  [ \\\\ ] FOV  F klep  G gestel  B rem  I/O mng  E/A/R trim ,/.  Z rst  X blus  T/Y last  F7 schut  V bomb  Ctrl+C bem  H HUD  F9/F10",
+    "hud.key_legend_mp": "W/S gas  Spatie vuur  [ \\\\ ] FOV  F klep  G gestel  B rem  I/O mng  E/A/R trim ,/.  Z rst  X blus  T/Y last  F7 schut  V bomb  Ctrl+C bem  H HUD  F9/F10  Tab GCI",
     "hud.banner.mission_failed": "MISSIE MISLUKT — R VOOR OPNIEUW",
     "hud.banner.mission_complete": "MISSIE VOLTOOID  {0} — R OM OPNIEUW TE VLIEGEN",
     "hud.banner.takeoff_prompt": "HOUD W IN — TREK RUSTIG OP BIJ 90-100 MPH",
@@ -1247,6 +1247,23 @@
     "online.ready.air_gate_short": "Lucht {0} m",
     "admin.ops.play_mode_pvp": "Competitief (Spelers vs Spelers)",
     "admin.ops.play_mode_coop": "Co-op ({0} Spelers vs AI)",
-    "admin.ops.apply_mode_button": "Modus toepassen"
+    "admin.ops.apply_mode_button": "Modus toepassen",
+    "radio.gci.action_vector": "Luchtverkeersleider: Gevechtskoers — {0}, peiling {1}°, {2} km, hoogte {3}, koers {4} ({5}).",
+    "radio.gci.strike_vector": "Luchtverkeersleider: Aanvalskoers — doel peiling {0}°, {1} km in sector {2}.",
+    "radio.gci.supply_vector": "Luchtverkeersleider: Bevoorradingskoers — stuur {0}°, {1} km naar {2}.",
+    "radio.gci.patrol_vector": "Luchtverkeersleider: Actie gemeld peiling {0}°, {1} km boven {2} — stuur {0}°.",
+    "online.radio.tag_gci": "GCI",
+    "online.radio.tag_ops": "OPS",
+    "online.radio.tag_pilot": "PILOOT",
+    "input.action.radio_request_vector": "Radio: GCI-koers opvragen",
+    "online.pace.fast_badge": "SNEL TEMPO",
+    "online.pace.medium_badge": "GEMIDDELD TEMPO",
+    "online.pace.long_term_badge": "LANGE TERMIJN",
+    "online.pace.tag_fast": "SNEL",
+    "online.pace.tag_medium": "MID",
+    "online.pace.tag_long_term": "LANG",
+    "admin.ops.pace_all": "Alle tempo's",
+    "online.op.caen_scramble.title": "Alarmstart bruggenhoofd Caen — Snel luchtgevecht",
+    "online.op.caen_scramble.briefing": "20-06-1944 — Snelle luchtgevechten van 25 minuten boven Bayeux, Omaha en Caen met nabije luchtpoorten en actieve radargeleiding."
   }
 }

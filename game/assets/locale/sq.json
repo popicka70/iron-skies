@@ -468,7 +468,7 @@
     "pause.yes": "Po",
     "pause.no": "Jo",
     "hud.key_legend_sp": "W/S gaz  B fren  SPACE zjarr  C kam  [ \\\\ ] FOV  BD shikim  PgUp/Dn sed  F flap  G tren  K/L rad  I/O përz  U komp  E/A/R trim ,/.  Z rst  X fik  T/Y ngark  F7 mitr  V bomb  Ctrl+C ek  ↑/↓ pjerr  ←/→ rrot  A/D tim  H HUD  F9/F10",
-    "hud.key_legend_mp": "W/S gaz  Space zjarr  [ \\\\ ] FOV  F flap  G tren  B fren  I/O përz  E/A/R trim ,/.  Z rst  X fik  T/Y ngark  F7 mitr  V bomb  Ctrl+C ek  H HUD  F9/F10",
+    "hud.key_legend_mp": "W/S gaz  Space zjarr  [ \\\\ ] FOV  F flap  G tren  B fren  I/O përz  E/A/R trim ,/.  Z rst  X fik  T/Y ngark  F7 mitr  V bomb  Ctrl+C ek  H HUD  F9/F10  Tab GCI",
     "hud.banner.mission_failed": "MISIONI DËSHTOI — R PËR TA PROVUAR PËRSËRI",
     "hud.banner.mission_complete": "MISIONI U KRYE  {0} — R PËR FLUTURIM TË RI",
     "hud.banner.takeoff_prompt": "MBANI W — TËRHIQNI LEHTË NË 90-100 MPH",
@@ -1247,6 +1247,23 @@
     "online.ready.air_gate_short": "Ajër {0} m",
     "admin.ops.play_mode_pvp": "Garues (Lojtarë vs Lojtarë)",
     "admin.ops.play_mode_coop": "Bashkëpunim ({0} Lojtarë vs IA)",
-    "admin.ops.apply_mode_button": "Apliko modalitetin"
+    "admin.ops.apply_mode_button": "Apliko modalitetin",
+    "radio.gci.action_vector": "Kontrolluesi: Kursi i betejës — {0}, azimuti {1}°, {2} km, lartësia {3}, kursi {4} ({5}).",
+    "radio.gci.strike_vector": "Kontrolluesi: Kursi i goditjes — objektivi në {0}°, {1} km në sektorin {2}.",
+    "radio.gci.supply_vector": "Kontrolluesi: Kursi i furnizimit — drejtohu {0}°, {1} km drejt {2}.",
+    "radio.gci.patrol_vector": "Kontrolluesi: Luftime në {0}°, {1} km mbi {2} — kursi {0}°.",
+    "online.radio.tag_gci": "GCI",
+    "online.radio.tag_ops": "OPS",
+    "online.radio.tag_pilot": "PILOT",
+    "input.action.radio_request_vector": "Radio: kërko vektor GCI",
+    "online.pace.fast_badge": "RITËM I SHPEJTË",
+    "online.pace.medium_badge": "RITËM MESATAR",
+    "online.pace.long_term_badge": "AFATGJATË",
+    "online.pace.tag_fast": "SHPEJT",
+    "online.pace.tag_medium": "MESAT",
+    "online.pace.tag_long_term": "GJATË",
+    "admin.ops.pace_all": "Të gjitha ritmet",
+    "online.op.caen_scramble.title": "Alarm në urën e Kaenit — Luftim ajror i shpejtë",
+    "online.op.caen_scramble.briefing": "20.06.1944 — Luftime të shpejta 25-minutëshe në ajër mbi Bayeux, Omaha dhe Kaen me porta ajrore të afërta dhe drejtim aktiv me radar."
   }
 }

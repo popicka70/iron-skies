@@ -468,7 +468,7 @@
     "pause.yes": "Ja",
     "pause.no": "Nei",
     "hud.key_legend_sp": "W/S gass  B brems  MELLOMROM skyt  C kam  [ \\\\ ] FOV  RMB se  PgUp/Dn sete  F flaps  G hjul  K/L rad  I/O blnd  U komp  E/A/R trim ,/.  Z rst  X slukk  T/Y last  F7 skyt  V bomb  Ctrl+C man  ↑/↓ høyde  ←/→ rull  A/D side  H HUD  F9/F10",
-    "hud.key_legend_mp": "W/S gass  Mellomrom skyt  [ \\\\ ] FOV  F flaps  G hjul  B brems  I/O blnd  E/A/R trim ,/.  Z rst  X slukk  T/Y last  F7 skyt  V bomb  Ctrl+C man  H HUD  F9/F10",
+    "hud.key_legend_mp": "W/S gass  Mellomrom skyt  [ \\\\ ] FOV  F flaps  G hjul  B brems  I/O blnd  E/A/R trim ,/.  Z rst  X slukk  T/Y last  F7 skyt  V bomb  Ctrl+C man  H HUD  F9/F10  Tab GCI",
     "hud.banner.mission_failed": "OPPDRAG MISLYKTES — R FOR NYTT FORSØK",
     "hud.banner.mission_complete": "OPPDRAG FULLFØRT  {0} — R FOR Å FLY IGJEN",
     "hud.banner.takeoff_prompt": "HOLD W — TREKK ROLIG OPP VED 90-100 MPH",
@@ -1247,6 +1247,23 @@
     "online.ready.air_gate_short": "Luft {0} m",
     "admin.ops.play_mode_pvp": "Konkurranse (Spillere mot Spillere)",
     "admin.ops.play_mode_coop": "Co-op ({0} Spillere mot KI)",
-    "admin.ops.apply_mode_button": "Bruk modus"
+    "admin.ops.apply_mode_button": "Bruk modus",
+    "radio.gci.action_vector": "Kontrollør: Kampkurs — {0}, peiling {1}°, {2} km, høyde {3}, kurs {4} ({5}).",
+    "radio.gci.strike_vector": "Kontrollør: Angrepskurs — mål i peiling {0}°, {1} km i sektor {2}.",
+    "radio.gci.supply_vector": "Kontrollør: Forsyningskurs — styr {0}°, {1} km til {2}.",
+    "radio.gci.patrol_vector": "Kontrollør: Kamp meldt i peiling {0}°, {1} km over {2} — styr {0}°.",
+    "online.radio.tag_gci": "GCI",
+    "online.radio.tag_ops": "OPS",
+    "online.radio.tag_pilot": "PILOT",
+    "input.action.radio_request_vector": "Radio: be om GCI-kurs",
+    "online.pace.fast_badge": "RASKT TEMPO",
+    "online.pace.medium_badge": "MIDDELS TEMPO",
+    "online.pace.long_term_badge": "LANGSIKTIG",
+    "online.pace.tag_fast": "RASK",
+    "online.pace.tag_medium": "MID",
+    "online.pace.tag_long_term": "LANG",
+    "admin.ops.pace_all": "Alle tempo",
+    "online.op.caen_scramble.title": "Alarmstart brohodet Caen — Rask luftkamp",
+    "online.op.caen_scramble.briefing": "20.06.1944 — Raske 25-minutters jagerkamper i luften over Bayeux, Omaha og Caen med nære luftporter og aktiv radarveiledning."
   }
 }

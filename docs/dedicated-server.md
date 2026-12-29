@@ -242,7 +242,8 @@ airborne gates, **Long-Range Strategic Bombers**, and **AI Bomber Swarm Defense*
 **Competitive (PvP)** and **Co-op (Players vs AI)** modes, living AI/GCI, supply logistics,
 transport sorties, persistent dynamic campaigns, and OIDC pilot logbooks
 ([Spec 0127](specs/0127-online-theatre-operations-and-ready-room.md)–[Spec 0130](specs/0130-online-playlist-and-oidc-logbook.md),
-[Spec 0143](specs/0143-online-mission-variety-and-coop-mode.md)):
+[Spec 0143](specs/0143-online-mission-variety-and-coop-mode.md),
+[Spec 0147](specs/0147-online-action-radio-and-mission-tiers.md)):
 
 - `--operation <id-or-path>` / `IRON_SKIES_OPERATION`: single operation ID bundled in
   `game/assets/online_operations/` (e.g. `normandy-breakout-1944`, `channel-fighter-sweep-1944`,
@@ -251,16 +252,16 @@ transport sorties, persistent dynamic campaigns, and OIDC pilot logbooks
   `--operation-playlist` (e.g. `kursk-belgorod-1943`). Invalid operation IDs fail closed with
   non-zero exit status before binding the game port.
 - `--operation-playlist <path>` / `IRON_SKIES_OPERATION_PLAYLIST`: JSON playlist file, custom file
-  path, or comma-separated IDs. Five playlists ship out of the box:
-  - `default-playlist.json` — all 11 operations (original 6 combined-arms theatres at indices `0..5`
-    followed by the 5 fast-combat, long-range bomber, and bomber-swarm defense operations at `6..10`)
-  - `fast-combat-playlist.json` — fast-paced airborne fighter sweeps (`channel-fighter-sweep-1944`,
-    `kursk-air-supremacy-1943`)
+  path, or comma-separated IDs. Eight playlists ship out of the box across **Fast-Paced**,
+  **Medium-Paced**, and **Long-Term** tiers:
+  - `default-playlist.json` — all 12 operations (`4 Fast`, `4 Medium`, `4 Long-Term`; original 6 theatres at indices `0..5`, Spec 0143 ops at `6..10`, `caen-scramble-1944` at `11`)
+  - `fast-paced-playlist.json` — Fast-Paced 25–45 min instant airborne combat & scrambles (`caen-scramble-1944`, `channel-fighter-sweep-1944`, `kursk-air-supremacy-1943`, `blitz-london-swarm-defense-1940`)
+  - `medium-paced-playlist.json` — Medium-Paced 60–90 min tactical frontline battles & swarm intercepts (`battle-of-britain-1940`, `el-alamein-1942`, `ardennes-winter-1944`, `ruhr-bomber-swarm-defense-1945`)
+  - `long-term-playlist.json` — Long-Term 3 hr / multi-day dynamic campaigns & strategic bombers (`normandy-breakout-1944`, `kursk-belgorod-1943`, `defense-of-the-reich-1945`, `big-week-strategic-raids-1944`)
+  - `fast-combat-playlist.json` — pure airborne dogfight sweeps (`caen-scramble-1944`, `channel-fighter-sweep-1944`, `kursk-air-supremacy-1943`)
   - `bomber-ops-playlist.json` — long-range heavy bomber raids & Reich bomber campaigns
-    (`big-week-strategic-raids-1944`, `defense-of-the-reich-1945`, `normandy-breakout-1944`)
   - `coop-bomber-defense-playlist.json` — Co-op defense against multi-wave AI bomber swarms
-    (`blitz-london-swarm-defense-1940`, `ruhr-bomber-swarm-defense-1945`)
-  - `all-coop-playlist.json` — Co-op rotation combining swarm defense, bomber ops, and classic theatres
+  - `all-coop-playlist.json` — Co-op rotation combining Fast, Medium, and Long-Term theatres
   Fails closed if unknown or malformed.
 - `--operations-dir <dir>` / `IRON_SKIES_OPERATIONS_DIR`: optional operator drop-in directory
   for custom operation and playlist JSON files (e.g. `/data/operations`).
@@ -298,7 +299,7 @@ transport sorties, persistent dynamic campaigns, and OIDC pilot logbooks
   receive the updated briefing, date, weather, and logbook snapshot without dropping ENet or OIDC
   sessions.
 
-Example `deploy/server/.env` running the full 11-operation WW2 playlist with OIDC persistent
+Example `deploy/server/.env` running the full 12-operation WW2 playlist with OIDC persistent
 logbooks and dynamic campaign storage in `/data` (set `IRON_SKIES_PLAY_MODE=coop` and
 `IRON_SKIES_COOP_SIDE=allies` for a dedicated Co-op PvE server):
 

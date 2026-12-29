@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "id": "medium-paced-playlist",
+  "title": "Medium-Paced Actions (60–90 min) — Tactical Frontline Battles & Swarm Intercepts",
+  "loop": true,
+  "operations": [
+    "battle-of-britain-1940",
+    "el-alamein-1942",
+    "ardennes-winter-1944",
+    "ruhr-bomber-swarm-defense-1945"
+  ]
+}

@@ -97,6 +97,7 @@ public enum HotasButton
     GunnerReload,
     GunnerRoeCycle,
     GunnerRangeCycle,
+    RadioRequestVector,
 }
 
 public sealed class HotasAxisBinding
@@ -298,6 +299,7 @@ public static class HotasInput
         HotasButton.GunnerReload => "input.action.gunner_reload",
         HotasButton.GunnerRoeCycle => "input.action.gunner_roe_cycle",
         HotasButton.GunnerRangeCycle => "input.action.gunner_range_cycle",
+        HotasButton.RadioRequestVector => "input.action.radio_request_vector",
         _ => string.Empty,
     };
 
@@ -382,6 +384,7 @@ public static class HotasInput
             HotasButton.GunnerReload => "Gunner reload",
             HotasButton.GunnerRoeCycle => "AI gunners: fire / hold",
             HotasButton.GunnerRangeCycle => "AI gunners: engagement range",
+            HotasButton.RadioRequestVector => "Radio: request GCI vector",
             _ => action.ToString(),
         };
     }
@@ -465,6 +468,7 @@ public static class HotasInput
             case FlightAction.GunnerReload: button = HotasButton.GunnerReload; return true;
             case FlightAction.GunnerRoeCycle: button = HotasButton.GunnerRoeCycle; return true;
             case FlightAction.GunnerRangeCycle: button = HotasButton.GunnerRangeCycle; return true;
+            case FlightAction.RadioRequestVector: button = HotasButton.RadioRequestVector; return true;
             default:
                 button = default;
                 return false;

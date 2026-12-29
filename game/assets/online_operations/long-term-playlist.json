@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "id": "long-term-playlist",
+  "title": "Long-Term Actions (3 hr / Multi-Day) — Theatre Campaigns & Strategic Bombers",
+  "loop": true,
+  "operations": [
+    "normandy-breakout-1944",
+    "kursk-belgorod-1943",
+    "defense-of-the-reich-1945",
+    "big-week-strategic-raids-1944"
+  ]
+}

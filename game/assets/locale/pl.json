@@ -468,7 +468,7 @@
     "pause.yes": "Tak",
     "pause.no": "Nie",
     "hud.key_legend_sp": "W/S przep  B ham  SPACE ogień  C kam  [ \\\\ ] FOV  PPM wzr  PgUp/Dn fot  F klap  G podw  K/L chł  I/O miesz  U spr  E/A/R trym ,/.  Z rst  X ext  T/Y uzbr  F7 strz  V bomb  Ctrl+C zał  ↑/↓ poch  ←/→ przech  A/D kier  H HUD  F9/F10",
-    "hud.key_legend_mp": "W/S przep  Space ogień  [ \\\\ ] FOV  F klap  G podw  B ham  I/O miesz  E/A/R trym ,/.  Z rst  X ext  T/Y uzbr  F7 strz  V bomb  Ctrl+C zał  H HUD  F9/F10",
+    "hud.key_legend_mp": "W/S przep  Space ogień  [ \\\\ ] FOV  F klap  G podw  B ham  I/O miesz  E/A/R trym ,/.  Z rst  X ext  T/Y uzbr  F7 strz  V bomb  Ctrl+C zał  H HUD  F9/F10  Tab GCI",
     "hud.banner.mission_failed": "MISJA NIEUDANA — R ABY PONOWIĆ",
     "hud.banner.mission_complete": "MISJA UKOŃCZONA  {0} — R ABY LECIEĆ PONOWNIE",
     "hud.banner.takeoff_prompt": "TRZYMAJ W — POCIĄGNIJ DRĄŻEK PRZY 90–100 MPH",
@@ -1247,6 +1247,23 @@
     "online.ready.air_gate_short": "Pow. {0} m",
     "admin.ops.play_mode_pvp": "Rywalizacja (Gracze vs Gracze)",
     "admin.ops.play_mode_coop": "Koop ({0} Gracze vs SI)",
-    "admin.ops.apply_mode_button": "Zastosuj tryb"
+    "admin.ops.apply_mode_button": "Zastosuj tryb",
+    "radio.gci.action_vector": "Kontroler: Kurs bojowy — {0}, namiar {1}°, {2} km, pułap {3}, kurs {4} ({5}).",
+    "radio.gci.strike_vector": "Kontroler: Kurs uderzeniowy — cel na namiarze {0}°, {1} km w sektorze {2}.",
+    "radio.gci.supply_vector": "Kontroler: Kurs zaopatrzenia — leć {0}°, {1} km do {2}.",
+    "radio.gci.patrol_vector": "Kontroler: Walka zgłoszona na namiarze {0}°, {1} km nad {2} — kurs {0}°.",
+    "online.radio.tag_gci": "GCI",
+    "online.radio.tag_ops": "OPS",
+    "online.radio.tag_pilot": "PILOT",
+    "input.action.radio_request_vector": "Radio: poproś o wektor GCI",
+    "online.pace.fast_badge": "SZYBKA AKCJA",
+    "online.pace.medium_badge": "ŚREDNIA AKCJA",
+    "online.pace.long_term_badge": "DŁUGOTERMINOWA",
+    "online.pace.tag_fast": "SZYBKA",
+    "online.pace.tag_medium": "ŚREDNIA",
+    "online.pace.tag_long_term": "DŁUGA",
+    "admin.ops.pace_all": "Wszystkie tempa",
+    "online.op.caen_scramble.title": "Alarm nad przyczółkiem Caen — Szybka walka powietrzna",
+    "online.op.caen_scramble.briefing": "20.06.1944 — Szybkie 25-minutowe starty myśliwców w powietrzu nad Bayeux, Omahą i Caen z bliskimi bramami bojowymi i naprowadzaniem radiowym."
   }
 }

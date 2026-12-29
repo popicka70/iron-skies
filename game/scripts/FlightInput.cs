@@ -78,6 +78,7 @@ public enum FlightAction
     GunnerReload,
     GunnerRoeCycle,
     GunnerRangeCycle,
+    RadioRequestVector,
 }
 
 [Flags]
@@ -171,6 +172,8 @@ public static class FlightInput
         [FlightAction.GunnerReload] = Key.R,
         [FlightAction.GunnerRoeCycle] = Key.G,
         [FlightAction.GunnerRangeCycle] = Key.G,
+        // Spec 0147 online GCI action guidance vector request (classic WW2 sim radio key).
+        [FlightAction.RadioRequestVector] = Key.Tab,
     };
 
     private static readonly Dictionary<FlightAction, Key> Keys = new();
@@ -528,6 +531,7 @@ public static class FlightInput
         FlightAction.GunnerReload => "input.action.gunner_reload",
         FlightAction.GunnerRoeCycle => "input.action.gunner_roe_cycle",
         FlightAction.GunnerRangeCycle => "input.action.gunner_range_cycle",
+        FlightAction.RadioRequestVector => "input.action.radio_request_vector",
         _ => string.Empty,
     };
 
@@ -612,6 +616,7 @@ public static class FlightInput
             FlightAction.GunnerReload => "Gunner reload",
             FlightAction.GunnerRoeCycle => "AI gunners: fire / hold",
             FlightAction.GunnerRangeCycle => "AI gunners: engagement range",
+            FlightAction.RadioRequestVector => "Radio: request GCI vector",
             _ => action.ToString(),
         };
     }

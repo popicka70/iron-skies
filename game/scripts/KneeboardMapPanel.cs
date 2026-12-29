@@ -680,7 +680,9 @@ public sealed partial class KneeboardMapPanel : Control
                     ? _lblGciRadarLost
                     : (a.Kind == OnlineGciCalloutKind.TaskAssigned
                         ? LocalizationService.Tr("online.gci.legend_alert")
-                        : LocalizationService.Tr("online.gci.sector_alert", string.Create(CultureInfo.InvariantCulture, $"{a.BearingDeg:000}"), a.AltitudeAngels));
+                        : (a.AltitudeAngels > 0
+                            ? LocalizationService.Tr("online.gci.sector_alert", string.Create(CultureInfo.InvariantCulture, $"{a.BearingDeg:000}"), a.AltitudeAngels)
+                            : string.Create(CultureInfo.InvariantCulture, $"{LocalizationService.Tr("online.gci.legend_alert")} {a.BearingDeg:000}°")));
                 DrawAnchoredLabel(p, lbl, 1, -1, MathF.Min(r * 0.45f, 14.0f), 9, new Color(col.R, col.G, col.B, MathF.Min(1.0f, alpha * 1.25f)), backdrop);
             }
         }

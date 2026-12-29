@@ -523,6 +523,7 @@ public sealed partial class MultiplayerMain : Node3D
         if (_enginePanel is not null) _enginePanel.Visible = false;
         if (_telemetryGraphPanel is not null) _telemetryGraphPanel.Visible = false;
         if (_visualCaptionsPanel is not null) _visualCaptionsPanel.Visible = false;
+        if (_radioFeedPanel is not null) _radioFeedPanel.Visible = false;
         if (_mpKneeboardPanel is not null) _mpKneeboardPanel.Visible = false;
     }
 

@@ -381,15 +381,18 @@ public sealed class OnlineMissionVarietyAndCoopTests
     }
 
     [Fact]
-    public void AllElevenShippedOperationsAndFivePlaylists_LoadValidateAndEncodeCleanly()
+    public void AllTwelveShippedOperationsAndEightPlaylists_LoadValidateAndEncodeCleanly()
     {
         string dir = OperationsDir();
         OperationCatalog catalog = OperationCatalog.LoadFromDirectories(dir);
-        Assert.Equal(11, catalog.Operations.Count);
+        Assert.Equal(12, catalog.Operations.Count);
 
         string[] expectedPlaylists =
         {
             "default-playlist.json",
+            "fast-paced-playlist.json",
+            "medium-paced-playlist.json",
+            "long-term-playlist.json",
             "fast-combat-playlist.json",
             "bomber-ops-playlist.json",
             "coop-bomber-defense-playlist.json",

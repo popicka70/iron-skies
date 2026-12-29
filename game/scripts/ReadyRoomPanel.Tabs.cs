@@ -31,8 +31,8 @@ public sealed partial class ReadyRoomPanel : CanvasLayer
 
     private OnlineLogisticsStatePacket? _logistics;
     private HBoxContainer? _campaignStrip;
-    private PanelContainer _playModeBadgePanel = null!, _profileBadgePanel = null!;
-    private Label _playModeBadgeLabel = null!, _profileBadgeLabel = null!;
+    private PanelContainer _playModeBadgePanel = null!, _paceBadgePanel = null!, _profileBadgePanel = null!;
+    private Label _playModeBadgeLabel = null!, _paceBadgeLabel = null!, _profileBadgeLabel = null!;
     private PanelContainer _campaignBadgePanel = null!, _afLogisticsCard = null!;
     private Label _campaignBadgeLabel = null!, _campaignSummaryLabel = null!;
     private Label _afLogisticsReadinessLabel = null!, _afLogisticsPadsLabel = null!, _afLogisticsHintLabel = null!, _transportHintLabel = null!;
@@ -743,6 +743,9 @@ public sealed partial class ReadyRoomPanel : CanvasLayer
         _playModeBadgePanel = new PanelContainer(); _playModeBadgePanel.AddThemeStyleboxOverride("panel", MakeBox(SubCardBg, BrassBorder, 1, 8.0f, 2.0f));
         _campaignStrip.AddChild(_playModeBadgePanel);
         _playModeBadgeLabel = MakeLabel(11, BrassAccent); _playModeBadgePanel.AddChild(_playModeBadgeLabel);
+        _paceBadgePanel = new PanelContainer(); _paceBadgePanel.AddThemeStyleboxOverride("panel", MakeBox(SubCardBg, ContestedColor, 1, 8.0f, 2.0f));
+        _campaignStrip.AddChild(_paceBadgePanel);
+        _paceBadgeLabel = MakeLabel(11, ContestedColor); _paceBadgePanel.AddChild(_paceBadgeLabel);
         _profileBadgePanel = new PanelContainer(); _profileBadgePanel.AddThemeStyleboxOverride("panel", MakeBox(SubCardBg, SubtleBorder, 1, 8.0f, 2.0f));
         _campaignStrip.AddChild(_profileBadgePanel);
         _profileBadgeLabel = MakeLabel(11, TextIvory); _profileBadgePanel.AddChild(_profileBadgeLabel);
@@ -770,6 +773,17 @@ public sealed partial class ReadyRoomPanel : CanvasLayer
             _playModeBadgeLabel.AddThemeColorOverride("font_color", modeBorder);
             _playModeBadgeLabel.Text = LocalizationService.Tr(isCoop ? "online.mode.coop_badge" : "online.mode.pvp_badge");
 
+            (string paceKey, Color paceCol, Color paceBg) = _briefing.EffectiveMissionPace switch
+            {
+                OnlineMissionPace.Fast => ("online.pace.fast_badge", new Color(0.99f, 0.64f, 0.22f, 1.0f), new Color(0.26f, 0.14f, 0.05f, 0.95f)),
+                OnlineMissionPace.Medium => ("online.pace.medium_badge", new Color(0.36f, 0.78f, 0.98f, 1.0f), new Color(0.08f, 0.19f, 0.27f, 0.95f)),
+                _ => ("online.pace.long_term_badge", BrassAccent, new Color(0.19f, 0.16f, 0.09f, 0.95f)),
+            };
+            _paceBadgePanel.Visible = true;
+            _paceBadgePanel.AddThemeStyleboxOverride("panel", MakeBox(paceBg, paceCol, 1, 8.0f, 2.0f));
+            _paceBadgeLabel.AddThemeColorOverride("font_color", paceCol);
+            _paceBadgeLabel.Text = LocalizationService.Tr(paceKey);
+
             (string profKey, Color profCol) = _briefing.MissionProfile switch
             {
                 OnlineMissionProfile.FastAirCombat => ("online.profile.fast_air_combat", ContestedColor),
@@ -785,6 +799,7 @@ public sealed partial class ReadyRoomPanel : CanvasLayer
         else
         {
             _playModeBadgePanel.Visible = false;
+            _paceBadgePanel.Visible = false;
             _profileBadgePanel.Visible = false;
         }
 

@@ -9,6 +9,7 @@
   "utcStartHour": 6.0,
   "durationSeconds": 10800,
   "debriefSeconds": 60,
+  "missionPace": "long_term",
   "aoBounds": {
     "minLat": 49.4,
     "maxLat": 52.3,
@@ -39,12 +40,27 @@
       "airfieldId": "oboyan-steppe",
       "coalition": "allies",
       "tier": "forward",
-      "spawnModes": ["apron", "runway"],
-      "airSpawnGate": null,
+      "spawnModes": [
+        "apron",
+        "runway",
+        "air_gate"
+      ],
+      "airSpawnGate": {
+        "lat": 51.2,
+        "lon": 36.38,
+        "altitudeM": 2200.0,
+        "headingDeg": 165.0,
+        "speedMs": 128.0
+      },
       "planeset": [
         {
           "aircraftId": "yak1",
-          "allowedLoadouts": ["", "6x-rs82", "2x-fab50sv", "2x-fab100"],
+          "allowedLoadouts": [
+            "",
+            "6x-rs82",
+            "2x-fab50sv",
+            "2x-fab100"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
@@ -56,13 +72,24 @@
         },
         {
           "aircraftId": "il2m3",
-          "allowedLoadouts": ["", "4x-fab100", "2x-fab250", "4x-rs82+4x-fab100", "4x-rs132"],
+          "allowedLoadouts": [
+            "",
+            "4x-fab100",
+            "2x-fab250",
+            "4x-rs82+4x-fab100",
+            "4x-rs132"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
         {
           "aircraftId": "po2",
-          "allowedLoadouts": ["", "4x-fab50sv", "6x-fab50sv", "2x-fab100"],
+          "allowedLoadouts": [
+            "",
+            "4x-fab50sv",
+            "6x-fab50sv",
+            "2x-fab100"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         }
@@ -72,36 +99,64 @@
       "airfieldId": "korocha-steppe",
       "coalition": "allies",
       "tier": "forward",
-      "spawnModes": ["apron", "runway"],
+      "spawnModes": [
+        "apron",
+        "runway"
+      ],
       "airSpawnGate": null,
       "planeset": [
         {
           "aircraftId": "yak1",
-          "allowedLoadouts": ["", "6x-rs82", "2x-fab50sv", "2x-fab100"],
+          "allowedLoadouts": [
+            "",
+            "6x-rs82",
+            "2x-fab50sv",
+            "2x-fab100"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
         {
           "aircraftId": "la5fn",
-          "allowedLoadouts": ["", "2xFAB-50sv", "2xFAB-100"],
+          "allowedLoadouts": [
+            "",
+            "2xFAB-50sv",
+            "2xFAB-100"
+          ],
           "maxStock": 6,
           "replenishSeconds": 600
         },
         {
           "aircraftId": "il2m3",
-          "allowedLoadouts": ["", "4x-fab100", "2x-fab250", "4x-rs82+4x-fab100", "4x-rs132"],
+          "allowedLoadouts": [
+            "",
+            "4x-fab100",
+            "2x-fab250",
+            "4x-rs82+4x-fab100",
+            "4x-rs132"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
         {
           "aircraftId": "p39q",
-          "allowedLoadouts": ["", "1xFAB-250", "1x500lb", "1x75gal"],
+          "allowedLoadouts": [
+            "",
+            "1xFAB-250",
+            "1x500lb",
+            "1x75gal"
+          ],
           "maxStock": 6,
           "replenishSeconds": 600
         },
         {
           "aircraftId": "po2",
-          "allowedLoadouts": ["", "4x-fab50sv", "6x-fab50sv", "2x-fab100"],
+          "allowedLoadouts": [
+            "",
+            "4x-fab50sv",
+            "6x-fab50sv",
+            "2x-fab100"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         }
@@ -111,7 +166,10 @@
       "airfieldId": "kursk-vostochny",
       "coalition": "allies",
       "tier": "tactical",
-      "spawnModes": ["apron", "runway"],
+      "spawnModes": [
+        "apron",
+        "runway"
+      ],
       "airSpawnGate": null,
       "planeset": [
         {
@@ -122,31 +180,55 @@
         },
         {
           "aircraftId": "la5fn",
-          "allowedLoadouts": ["", "2xFAB-50sv", "2xFAB-100"],
+          "allowedLoadouts": [
+            "",
+            "2xFAB-50sv",
+            "2xFAB-100"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
         {
           "aircraftId": "p39q",
-          "allowedLoadouts": ["", "1xFAB-250", "1x500lb", "1x75gal"],
+          "allowedLoadouts": [
+            "",
+            "1xFAB-250",
+            "1x500lb",
+            "1x75gal"
+          ],
           "maxStock": 6,
           "replenishSeconds": 600
         },
         {
           "aircraftId": "il2m3",
-          "allowedLoadouts": ["", "4x-fab100", "2x-fab250", "4x-rs82+4x-fab100", "4x-rs132"],
+          "allowedLoadouts": [
+            "",
+            "4x-fab100",
+            "2x-fab250",
+            "4x-rs82+4x-fab100",
+            "4x-rs132"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
         {
           "aircraftId": "pe2",
-          "allowedLoadouts": ["", "4x-fab100", "4x-fab250sv", "2x-fab500sv+2x-fab100"],
+          "allowedLoadouts": [
+            "",
+            "4x-fab100",
+            "4x-fab250sv",
+            "2x-fab500sv+2x-fab100"
+          ],
           "maxStock": 6,
           "replenishSeconds": 600
         },
         {
           "aircraftId": "c47",
-          "allowedLoadouts": ["", "supply-cargo", "paratroop-stick"],
+          "allowedLoadouts": [
+            "",
+            "supply-cargo",
+            "paratroop-stick"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         }
@@ -156,36 +238,63 @@
       "airfieldId": "shchigry-field",
       "coalition": "allies",
       "tier": "tactical",
-      "spawnModes": ["apron", "runway"],
+      "spawnModes": [
+        "apron",
+        "runway"
+      ],
       "airSpawnGate": null,
       "planeset": [
         {
           "aircraftId": "yak1",
-          "allowedLoadouts": ["", "6x-rs82", "2x-fab50sv", "2x-fab100"],
+          "allowedLoadouts": [
+            "",
+            "6x-rs82",
+            "2x-fab50sv",
+            "2x-fab100"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
         {
           "aircraftId": "la5fn",
-          "allowedLoadouts": ["", "2xFAB-50sv", "2xFAB-100"],
+          "allowedLoadouts": [
+            "",
+            "2xFAB-50sv",
+            "2xFAB-100"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
         {
           "aircraftId": "pe2",
-          "allowedLoadouts": ["", "4x-fab100", "4x-fab250sv", "2x-fab500sv+2x-fab100"],
+          "allowedLoadouts": [
+            "",
+            "4x-fab100",
+            "4x-fab250sv",
+            "2x-fab500sv+2x-fab100"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
         {
           "aircraftId": "il2m3",
-          "allowedLoadouts": ["", "4x-fab100", "2x-fab250", "4x-rs82+4x-fab100", "4x-rs132"],
+          "allowedLoadouts": [
+            "",
+            "4x-fab100",
+            "2x-fab250",
+            "4x-rs82+4x-fab100",
+            "4x-rs132"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
         {
           "aircraftId": "c47",
-          "allowedLoadouts": ["", "supply-cargo", "paratroop-stick"],
+          "allowedLoadouts": [
+            "",
+            "supply-cargo",
+            "paratroop-stick"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         }
@@ -195,7 +304,11 @@
       "airfieldId": "ru-voronezh-baltimore-air-base",
       "coalition": "allies",
       "tier": "strategic",
-      "spawnModes": ["apron", "runway", "air_gate"],
+      "spawnModes": [
+        "apron",
+        "runway",
+        "air_gate"
+      ],
       "airSpawnGate": {
         "lat": 51.55,
         "lon": 37.8,
@@ -206,25 +319,43 @@
       "planeset": [
         {
           "aircraftId": "il4",
-          "allowedLoadouts": ["", "10x-fab100", "4x-fab250sv", "2x-fab500sv+4x-fab100"],
+          "allowedLoadouts": [
+            "",
+            "10x-fab100",
+            "4x-fab250sv",
+            "2x-fab500sv+4x-fab100"
+          ],
           "maxStock": 6,
           "replenishSeconds": 900
         },
         {
           "aircraftId": "pe2",
-          "allowedLoadouts": ["", "4x-fab100", "4x-fab250sv", "2x-fab500sv+2x-fab100"],
+          "allowedLoadouts": [
+            "",
+            "4x-fab100",
+            "4x-fab250sv",
+            "2x-fab500sv+2x-fab100"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
         {
           "aircraftId": "c47",
-          "allowedLoadouts": ["", "supply-cargo", "paratroop-stick"],
+          "allowedLoadouts": [
+            "",
+            "supply-cargo",
+            "paratroop-stick"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
         {
           "aircraftId": "la5fn",
-          "allowedLoadouts": ["", "2xFAB-50sv", "2xFAB-100"],
+          "allowedLoadouts": [
+            "",
+            "2xFAB-50sv",
+            "2xFAB-100"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         }
@@ -234,30 +365,65 @@
       "airfieldId": "belgorod-mikoyanovka",
       "coalition": "axis",
       "tier": "forward",
-      "spawnModes": ["apron", "runway"],
-      "airSpawnGate": null,
+      "spawnModes": [
+        "apron",
+        "runway",
+        "air_gate"
+      ],
+      "airSpawnGate": {
+        "lat": 50.52,
+        "lon": 36.42,
+        "altitudeM": 2200.0,
+        "headingDeg": 10.0,
+        "speedMs": 128.0
+      },
       "planeset": [
         {
           "aircraftId": "bf109-g6",
-          "allowedLoadouts": ["", "1x300l-tank", "1xsc250", "4xsc50", "2xwgr21", "4xsd50"],
+          "allowedLoadouts": [
+            "",
+            "1x300l-tank",
+            "1xsc250",
+            "4xsc50",
+            "2xwgr21",
+            "4xsd50"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
         {
           "aircraftId": "fw190-a8",
-          "allowedLoadouts": ["", "1x300l-tank", "1xsc250", "1xsc500", "2xwgr21", "1xpc500"],
+          "allowedLoadouts": [
+            "",
+            "1x300l-tank",
+            "1xsc250",
+            "1xsc500",
+            "2xwgr21",
+            "1xpc500"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
         {
           "aircraftId": "ju87d",
-          "allowedLoadouts": ["", "sc-500", "sc-1000", "sc-250+4x-sc50", "sc-500+4x-sc50"],
+          "allowedLoadouts": [
+            "",
+            "sc-500",
+            "sc-1000",
+            "sc-250+4x-sc50",
+            "sc-500+4x-sc50"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
         {
           "aircraftId": "hs129",
-          "allowedLoadouts": ["", "4x-sc50", "4x-sd50", "2x-ab250"],
+          "allowedLoadouts": [
+            "",
+            "4x-sc50",
+            "4x-sd50",
+            "2x-ab250"
+          ],
           "maxStock": 6,
           "replenishSeconds": 600
         }
@@ -267,30 +433,58 @@
       "airfieldId": "ru-belgorod-international-airport",
       "coalition": "axis",
       "tier": "forward",
-      "spawnModes": ["apron", "runway"],
+      "spawnModes": [
+        "apron",
+        "runway"
+      ],
       "airSpawnGate": null,
       "planeset": [
         {
           "aircraftId": "bf109-g6",
-          "allowedLoadouts": ["", "1x300l-tank", "1xsc250", "4xsc50", "2xwgr21", "4xsd50"],
+          "allowedLoadouts": [
+            "",
+            "1x300l-tank",
+            "1xsc250",
+            "4xsc50",
+            "2xwgr21",
+            "4xsd50"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
         {
           "aircraftId": "fw190-a8",
-          "allowedLoadouts": ["", "1x300l-tank", "1xsc250", "1xsc500", "2xwgr21", "1xpc500"],
+          "allowedLoadouts": [
+            "",
+            "1x300l-tank",
+            "1xsc250",
+            "1xsc500",
+            "2xwgr21",
+            "1xpc500"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
         {
           "aircraftId": "ju87d",
-          "allowedLoadouts": ["", "sc-500", "sc-1000", "sc-250+4x-sc50", "sc-500+4x-sc50"],
+          "allowedLoadouts": [
+            "",
+            "sc-500",
+            "sc-1000",
+            "sc-250+4x-sc50",
+            "sc-500+4x-sc50"
+          ],
           "maxStock": 6,
           "replenishSeconds": 600
         },
         {
           "aircraftId": "hs129",
-          "allowedLoadouts": ["", "4x-sc50", "4x-sd50", "2x-ab250"],
+          "allowedLoadouts": [
+            "",
+            "4x-sc50",
+            "4x-sd50",
+            "2x-ab250"
+          ],
           "maxStock": 6,
           "replenishSeconds": 600
         }
@@ -300,36 +494,72 @@
       "airfieldId": "kharkiv-rogan",
       "coalition": "axis",
       "tier": "tactical",
-      "spawnModes": ["apron", "runway"],
+      "spawnModes": [
+        "apron",
+        "runway"
+      ],
       "airSpawnGate": null,
       "planeset": [
         {
           "aircraftId": "bf109-g6",
-          "allowedLoadouts": ["", "1x300l-tank", "1xsc250", "4xsc50", "2xwgr21", "4xsd50"],
+          "allowedLoadouts": [
+            "",
+            "1x300l-tank",
+            "1xsc250",
+            "4xsc50",
+            "2xwgr21",
+            "4xsd50"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
         {
           "aircraftId": "fw190-a8",
-          "allowedLoadouts": ["", "1x300l-tank", "1xsc250", "1xsc500", "2xwgr21", "1xpc500"],
+          "allowedLoadouts": [
+            "",
+            "1x300l-tank",
+            "1xsc250",
+            "1xsc500",
+            "2xwgr21",
+            "1xpc500"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
         {
           "aircraftId": "ju88-a4",
-          "allowedLoadouts": ["", "internal-sc50+2xsc250", "2xsc500", "2xsc1000", "4xpc500", "4xsd250", "4xab250", "2xsc1800"],
+          "allowedLoadouts": [
+            "",
+            "internal-sc50+2xsc250",
+            "2xsc500",
+            "2xsc1000",
+            "4xpc500",
+            "4xsd250",
+            "4xab250",
+            "2xsc1800"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
         {
           "aircraftId": "hs129",
-          "allowedLoadouts": ["", "4x-sc50", "4x-sd50", "2x-ab250"],
+          "allowedLoadouts": [
+            "",
+            "4x-sc50",
+            "4x-sd50",
+            "2x-ab250"
+          ],
           "maxStock": 6,
           "replenishSeconds": 600
         },
         {
           "aircraftId": "ju52-3m",
-          "allowedLoadouts": ["", "10xsc50", "supply-cargo", "paratroop-stick"],
+          "allowedLoadouts": [
+            "",
+            "10xsc50",
+            "supply-cargo",
+            "paratroop-stick"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         }
@@ -339,36 +569,75 @@
       "airfieldId": "ua-kharkiv-international-airport",
       "coalition": "axis",
       "tier": "tactical",
-      "spawnModes": ["apron", "runway"],
+      "spawnModes": [
+        "apron",
+        "runway"
+      ],
       "airSpawnGate": null,
       "planeset": [
         {
           "aircraftId": "bf109-g6",
-          "allowedLoadouts": ["", "1x300l-tank", "1xsc250", "4xsc50", "2xwgr21", "4xsd50"],
+          "allowedLoadouts": [
+            "",
+            "1x300l-tank",
+            "1xsc250",
+            "4xsc50",
+            "2xwgr21",
+            "4xsd50"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
         {
           "aircraftId": "fw190-a8",
-          "allowedLoadouts": ["", "1x300l-tank", "1xsc250", "1xsc500", "2xwgr21", "1xpc500"],
+          "allowedLoadouts": [
+            "",
+            "1x300l-tank",
+            "1xsc250",
+            "1xsc500",
+            "2xwgr21",
+            "1xpc500"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
         {
           "aircraftId": "he111-h16",
-          "allowedLoadouts": ["", "8xsc250", "2xsc1000", "1xsc1000+1xsc500", "1xsc1800", "2xpc1000", "8xsd250"],
+          "allowedLoadouts": [
+            "",
+            "8xsc250",
+            "2xsc1000",
+            "1xsc1000+1xsc500",
+            "1xsc1800",
+            "2xpc1000",
+            "8xsd250"
+          ],
           "maxStock": 6,
           "replenishSeconds": 600
         },
         {
           "aircraftId": "ju88-a4",
-          "allowedLoadouts": ["", "internal-sc50+2xsc250", "2xsc500", "2xsc1000", "4xpc500", "4xsd250", "4xab250", "2xsc1800"],
+          "allowedLoadouts": [
+            "",
+            "internal-sc50+2xsc250",
+            "2xsc500",
+            "2xsc1000",
+            "4xpc500",
+            "4xsd250",
+            "4xab250",
+            "2xsc1800"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
         {
           "aircraftId": "ju52-3m",
-          "allowedLoadouts": ["", "10xsc50", "supply-cargo", "paratroop-stick"],
+          "allowedLoadouts": [
+            "",
+            "10xsc50",
+            "supply-cargo",
+            "paratroop-stick"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         }
@@ -378,7 +647,11 @@
       "airfieldId": "poltava",
       "coalition": "axis",
       "tier": "strategic",
-      "spawnModes": ["apron", "runway", "air_gate"],
+      "spawnModes": [
+        "apron",
+        "runway",
+        "air_gate"
+      ],
       "airSpawnGate": {
         "lat": 50.15,
         "lon": 35.6,
@@ -389,25 +662,54 @@
       "planeset": [
         {
           "aircraftId": "he111-h16",
-          "allowedLoadouts": ["", "8xsc250", "2xsc1000", "1xsc1000+1xsc500", "1xsc1800", "2xpc1000", "8xsd250"],
+          "allowedLoadouts": [
+            "",
+            "8xsc250",
+            "2xsc1000",
+            "1xsc1000+1xsc500",
+            "1xsc1800",
+            "2xpc1000",
+            "8xsd250"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
         {
           "aircraftId": "ju88-a4",
-          "allowedLoadouts": ["", "internal-sc50+2xsc250", "2xsc500", "2xsc1000", "4xpc500", "4xsd250", "4xab250", "2xsc1800"],
+          "allowedLoadouts": [
+            "",
+            "internal-sc50+2xsc250",
+            "2xsc500",
+            "2xsc1000",
+            "4xpc500",
+            "4xsd250",
+            "4xab250",
+            "2xsc1800"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
         {
           "aircraftId": "ju52-3m",
-          "allowedLoadouts": ["", "10xsc50", "supply-cargo", "paratroop-stick"],
+          "allowedLoadouts": [
+            "",
+            "10xsc50",
+            "supply-cargo",
+            "paratroop-stick"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
         {
           "aircraftId": "fw190-a8",
-          "allowedLoadouts": ["", "1x300l-tank", "1xsc250", "1xsc500", "2xwgr21", "1xpc500"],
+          "allowedLoadouts": [
+            "",
+            "1x300l-tank",
+            "1xsc250",
+            "1xsc500",
+            "2xwgr21",
+            "1xpc500"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         }

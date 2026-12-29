@@ -468,7 +468,7 @@
     "pause.yes": "Так",
     "pause.no": "Ні",
     "hud.key_legend_sp": "W/S газ  B гальм  SPACE вог  C кам  [ \\\\ ] FOV  RMB огл  PgUp/Dn сид  F закр  G шасі  K/L рад  I/O сум  U нагн  E/A/R трим ,/.  Z скид  X вогн  T/Y підв  F7 стр  V бомб  Ctrl+C ек  ↑/↓ танг  ←/→ крен  A/D кер  H HUD  F9/F10",
-    "hud.key_legend_mp": "W/S газ  Space вогонь  [ \\\\ ] FOV  F закр.  G шасі  B гальма  I/O суміш  E/A/R трим. ,/.  Z скид  X вогнегасн.  T/Y підвіси  F7 стр  V бомб  Ctrl+C екіп  H HUD  F9/F10",
+    "hud.key_legend_mp": "W/S газ  Space вогонь  [ \\\\ ] FOV  F закр.  G шасі  B гальма  I/O суміш  E/A/R трим. ,/.  Z скид  X вогнегасн.  T/Y підвіси  F7 стр  V бомб  Ctrl+C екіп  H HUD  F9/F10  Tab GCI",
     "hud.banner.mission_failed": "МІСІЮ ПРОВАЛЕНО — R ДЛЯ ПОВТОРУ",
     "hud.banner.mission_complete": "МІСІЮ ВИКОНАНО  {0} — R ДЛЯ НОВОГО ВИЛЬОТУ",
     "hud.banner.takeoff_prompt": "ТРИМАЙТЕ W — ПЛАВНО НА СЕБЕ НА 90–100 МИЛЬ/ГОД",
@@ -1247,6 +1247,23 @@
     "online.ready.air_gate_short": "Пов. {0} м",
     "admin.ops.play_mode_pvp": "Змагальний (Гравці проти Гравців)",
     "admin.ops.play_mode_coop": "Кооп ({0}: Гравці проти ШІ)",
-    "admin.ops.apply_mode_button": "Застосувати режим"
+    "admin.ops.apply_mode_button": "Застосувати режим",
+    "radio.gci.action_vector": "Наведення: Курс у бій — {0}, пеленг {1}°, {2} км, висота {3}, курс {4} ({5}).",
+    "radio.gci.strike_vector": "Наведення: Ударний курс — ціль за пеленгом {0}°, {1} км у секторі {2}.",
+    "radio.gci.supply_vector": "Наведення: Курс постачання — тримайте {0}°, {1} км на {2}.",
+    "radio.gci.patrol_vector": "Наведення: Бій за пеленгом {0}°, {1} км над {2} — курс {0}°.",
+    "online.radio.tag_gci": "РЛС",
+    "online.radio.tag_ops": "ОПС",
+    "online.radio.tag_pilot": "ПІЛОТ",
+    "input.action.radio_request_vector": "Радіо: запитати курс наведення",
+    "online.pace.fast_badge": "ШВИДКИЙ БІЙ",
+    "online.pace.medium_badge": "СЕРЕДНІЙ ТЕМП",
+    "online.pace.long_term_badge": "ДОВГОСТРОКОВА",
+    "online.pace.tag_fast": "ШВИДК",
+    "online.pace.tag_medium": "СЕРЕД",
+    "online.pace.tag_long_term": "ДОВГ",
+    "admin.ops.pace_all": "Усі темпи",
+    "online.op.caen_scramble.title": "Перехоплення біля плацдарму Кан — Швидкий повітряний бій",
+    "online.op.caen_scramble.briefing": "20.06.1944 — Швидкі 25-хвилинні повітряні бої над Байо, Омахою та Каном із близькими повітряними воротами та радіонаведенням."
   }
 }

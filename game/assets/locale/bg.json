@@ -468,7 +468,7 @@
     "pause.yes": "Да",
     "pause.no": "Не",
     "hud.key_legend_sp": "W/S газ  B спир.  SPACE огън  C кам.  [ \\\\ ] FOV  RMB огл.  PgUp/Dn сед.  F закр.  G кол.  K/L рад.  I/O смес  U нагн.  E/A/R трим ,/.  Z нул.  X пож.  T/Y тов.  F7 стр.  V бомб.  Ctrl+C ек.  ↑/↓ танг.  ←/→ крен  A/D кор.  H HUD  F9/F10",
-    "hud.key_legend_mp": "W/S газ  Space огън  [ \\\\ ] FOV  F закр.  G кол.  B спир.  I/O смес  E/A/R трим ,/.  Z нул.  X пож.  T/Y товар  F7 стр.  V бомб.  Ctrl+C екип.  H HUD  F9/F10",
+    "hud.key_legend_mp": "W/S газ  Space огън  [ \\\\ ] FOV  F закр.  G кол.  B спир.  I/O смес  E/A/R трим ,/.  Z нул.  X пож.  T/Y товар  F7 стр.  V бомб.  Ctrl+C екип.  H HUD  F9/F10  Tab GCI",
     "hud.banner.mission_failed": "МИСИЯТА Е ПРОВАЛЕНА — R ЗА ПОВТОРЕНИЕ",
     "hud.banner.mission_complete": "МИСИЯТА Е ИЗПЪЛНЕНА  {0} — R ЗА НОВ ПОЛЕТ",
     "hud.banner.takeoff_prompt": "ЗАДРЪЖТЕ W — ИЗТЕГЛЕТЕ ЛЕКО ПРИ 90-100 MPH",
@@ -1247,6 +1247,23 @@
     "online.ready.air_gate_short": "Въздух {0} м",
     "admin.ops.play_mode_pvp": "Състезателен (Играчи срещу Играчи)",
     "admin.ops.play_mode_coop": "Кооп ({0} Играчи срещу ИИ)",
-    "admin.ops.apply_mode_button": "Приложи режим"
+    "admin.ops.apply_mode_button": "Приложи режим",
+    "radio.gci.action_vector": "Насочване: Курс към боя — {0}, пеленг {1}°, {2} км, височина {3}, курс {4} ({5}).",
+    "radio.gci.strike_vector": "Насочване: Ударен курс — цел на пеленг {0}°, {1} км в сектор {2}.",
+    "radio.gci.supply_vector": "Насочване: Курс снабдяване — дръжте {0}°, {1} км към {2}.",
+    "radio.gci.patrol_vector": "Насочване: Бой на пеленг {0}°, {1} км над {2} — курс {0}°.",
+    "online.radio.tag_gci": "РЛС",
+    "online.radio.tag_ops": "ОПС",
+    "online.radio.tag_pilot": "ПИЛОТ",
+    "input.action.radio_request_vector": "Радио: поискай курс от РЛС",
+    "online.pace.fast_badge": "БЪРЗ БОЙ",
+    "online.pace.medium_badge": "СРЕДНО ТЕМПО",
+    "online.pace.long_term_badge": "ДЪЛГОСРОЧНА",
+    "online.pace.tag_fast": "БЪРЗ",
+    "online.pace.tag_medium": "СРЕД",
+    "online.pace.tag_long_term": "ДЪЛГ",
+    "admin.ops.pace_all": "Всички темпа",
+    "online.op.caen_scramble.title": "Тревога при плацдарма Кан — Бърз въздушен бой",
+    "online.op.caen_scramble.briefing": "20.06.1944 — Бързи 25-минутни въздушни боеве над Байо, Омаха и Кан с близки въздушни врати и активно радио насочване."
   }
 }

@@ -173,6 +173,9 @@ public sealed partial class MultiplayerMain : Node3D
             _visualCaptionsPanel?.RefreshPresentation(
                 GameSettings.HudScale, GameSettings.UiTextScale, viewport,
                 GameSettings.ColorVision, GameSettings.HudHighContrast);
+            _radioFeedPanel?.RefreshPresentation(
+                GameSettings.HudScale, GameSettings.UiTextScale, viewport,
+                GameSettings.ColorVision, GameSettings.HudHighContrast);
         }
     }
 
@@ -200,6 +203,10 @@ public sealed partial class MultiplayerMain : Node3D
         if (_visualCaptionsPanel is not null)
         {
             _visualCaptionsPanel.Visible = false;
+        }
+        if (_radioFeedPanel is not null)
+        {
+            _radioFeedPanel.Visible = false;
         }
         Input.MouseMode = Input.MouseModeEnum.Visible;
         GD.Print($"[menu] multiplayer opened paused={GetTree().Paused} " +
@@ -616,6 +623,7 @@ public sealed partial class MultiplayerMain : Node3D
 
         _prevDebugHudTextKey = debugHudTextKey;
         ReadMpKneeboardControls();
+        ReadMpRadioVectorControls();
 
         double cameraYaw = HotasInput.IsAxisAvailable(HotasAxis.CameraYaw)
             ? HotasInput.GetAxis(HotasAxis.CameraYaw) : 0.0;

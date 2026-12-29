@@ -468,7 +468,7 @@
     "pause.yes": "Ναι",
     "pause.no": "Όχι",
     "hud.key_legend_sp": "W/S ισχύς  B φρ.  SPACE πυρ  C κάμ.  [ \\\\ ] FOV  RMB όψη  PgUp/Dn κάθ.  F φλαπς  G τροχ.  K/L ψυγ.  I/O μείγ.  U υπερ.  E/A/R τριμ ,/.  Z επ.  X πυρ.  T/Y φορτ.  F7 πολ.  V βομβ.  Ctrl+C πληρ.  ↑/↓ πρόν.  ←/→ κλ.  A/D πηδ.  H HUD  F9/F10",
-    "hud.key_legend_mp": "W/S ισχύς  Space πυρ  [ \\\\ ] FOV  F φλαπς  G τροχοί  B φρένο  I/O μείγμα  E/A/R τριμ ,/.  Z επαν.  X πυρσβ.  T/Y φορτίο  F7 πολ.  V βομβ.  Ctrl+C πλήρ.  H HUD  F9/F10",
+    "hud.key_legend_mp": "W/S ισχύς  Space πυρ  [ \\\\ ] FOV  F φλαπς  G τροχοί  B φρένο  I/O μείγμα  E/A/R τριμ ,/.  Z επαν.  X πυρσβ.  T/Y φορτίο  F7 πολ.  V βομβ.  Ctrl+C πλήρ.  H HUD  F9/F10  Tab GCI",
     "hud.banner.mission_failed": "ΑΠΟΤΥΧΙΑ ΑΠΟΣΤΟΛΗΣ — R ΓΙΑ ΕΠΑΝΑΛΗΨΗ",
     "hud.banner.mission_complete": "ΕΠΙΤΥΧΙΑ ΑΠΟΣΤΟΛΗΣ  {0} — R ΓΙΑ ΝΕΑ ΠΤΗΣΗ",
     "hud.banner.takeoff_prompt": "ΚΡΑΤΗΣΤΕ W — ΤΡΑΒΗΞΤΕ ΑΠΑΛΑ ΣΤΑ 90-100 MPH",
@@ -1247,6 +1247,23 @@
     "online.ready.air_gate_short": "Αέρας {0} μ",
     "admin.ops.play_mode_pvp": "Ανταγωνιστικό (Παίκτες vs Παίκτες)",
     "admin.ops.play_mode_coop": "Συνεργατικό ({0} Παίκτες vs AI)",
-    "admin.ops.apply_mode_button": "Εφαρμογή"
+    "admin.ops.apply_mode_button": "Εφαρμογή",
+    "radio.gci.action_vector": "Ελεγκτής: Πορεία δράσης — {0}, διόπτευση {1}°, {2} χλμ, ύψος {3}, πορεία {4} ({5}).",
+    "radio.gci.strike_vector": "Ελεγκτής: Πορεία προσβολής — στόχος σε διόπτευση {0}°, {1} χλμ στον τομέα {2}.",
+    "radio.gci.supply_vector": "Ελεγκτής: Πορεία ανεφοδιασμού — στρίψτε {0}°, {1} χλμ προς {2}.",
+    "radio.gci.patrol_vector": "Ελεγκτής: Μάχη σε διόπτευση {0}°, {1} χλμ πάνω από {2} — πορεία {0}°.",
+    "online.radio.tag_gci": "GCI",
+    "online.radio.tag_ops": "OPS",
+    "online.radio.tag_pilot": "ΠΙΛΟΤ",
+    "input.action.radio_request_vector": "Ασύρματος: αίτημα πορείας GCI",
+    "online.pace.fast_badge": "ΓΡΗΓΟΡΟΣ ΡΥΘΜΟΣ",
+    "online.pace.medium_badge": "ΜΕΣΑΙΟΣ ΡΥΘΜΟΣ",
+    "online.pace.long_term_badge": "ΜΑΚΡΑΣ ΔΙΑΡΚΕΙΑΣ",
+    "online.pace.tag_fast": "ΓΡΗΓ",
+    "online.pace.tag_medium": "ΜΕΣ",
+    "online.pace.tag_long_term": "ΜΑΚΡ",
+    "admin.ops.pace_all": "Όλοι οι ρυθμοί",
+    "online.op.caen_scramble.title": "Συναγερμός προγεφυρώματος Καέν — Γρήγορη αερομαχία",
+    "online.op.caen_scramble.briefing": "20/06/1944 — Γρήγορες αερομαχίες 25 λεπτών πάνω από Μπαγιέ, Όμαχα και Καέν με κοντινές εναέριες πύλες και ενεργή καθοδήγηση ραντάρ."
   }
 }

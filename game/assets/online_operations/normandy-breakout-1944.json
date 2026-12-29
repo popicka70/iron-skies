@@ -9,6 +9,7 @@
   "utcStartHour": 9.5,
   "durationSeconds": 10800,
   "debriefSeconds": 60,
+  "missionPace": "long_term",
   "aoBounds": {
     "minLat": 48.6,
     "maxLat": 51.4,
@@ -39,24 +40,45 @@
       "airfieldId": "alg-a1-saint-pierre-du-mont",
       "coalition": "allies",
       "tier": "forward",
-      "spawnModes": ["apron", "runway"],
+      "spawnModes": [
+        "apron",
+        "runway"
+      ],
       "airSpawnGate": null,
       "planeset": [
         {
           "aircraftId": "p47d-25",
-          "allowedLoadouts": ["", "2x500lb+108gal", "10xHVAR", "2x1000lb+1x500lb", "1x108gal"],
+          "allowedLoadouts": [
+            "",
+            "2x500lb+108gal",
+            "10xHVAR",
+            "2x1000lb+1x500lb",
+            "1x108gal"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
         {
           "aircraftId": "spitfire-mk9",
-          "allowedLoadouts": ["", "1x500lb", "1x500lb+2x250lb", "1x45gal-slipper", "1x90gal-slipper"],
+          "allowedLoadouts": [
+            "",
+            "1x500lb",
+            "1x500lb+2x250lb",
+            "1x45gal-slipper",
+            "1x90gal-slipper"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
         {
           "aircraftId": "typhoon-1b",
-          "allowedLoadouts": ["", "2x500lb", "2x1000lb", "8xRP3", "2x45gal"],
+          "allowedLoadouts": [
+            "",
+            "2x500lb",
+            "2x1000lb",
+            "8xRP3",
+            "2x45gal"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         }
@@ -66,24 +88,45 @@
       "airfieldId": "alg-a8-picauville",
       "coalition": "allies",
       "tier": "forward",
-      "spawnModes": ["apron", "runway"],
+      "spawnModes": [
+        "apron",
+        "runway"
+      ],
       "airSpawnGate": null,
       "planeset": [
         {
           "aircraftId": "p47d-25",
-          "allowedLoadouts": ["", "2x500lb+108gal", "10xHVAR", "2x1000lb+1x500lb", "1x108gal"],
+          "allowedLoadouts": [
+            "",
+            "2x500lb+108gal",
+            "10xHVAR",
+            "2x1000lb+1x500lb",
+            "1x108gal"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
         {
           "aircraftId": "spitfire-mk9",
-          "allowedLoadouts": ["", "1x500lb", "1x500lb+2x250lb", "1x45gal-slipper", "1x90gal-slipper"],
+          "allowedLoadouts": [
+            "",
+            "1x500lb",
+            "1x500lb+2x250lb",
+            "1x45gal-slipper",
+            "1x90gal-slipper"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
         {
           "aircraftId": "typhoon-1b",
-          "allowedLoadouts": ["", "2x500lb", "2x1000lb", "8xRP3", "2x45gal"],
+          "allowedLoadouts": [
+            "",
+            "2x500lb",
+            "2x1000lb",
+            "8xRP3",
+            "2x45gal"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         }
@@ -93,24 +136,52 @@
       "airfieldId": "alg-b3-sainte-croix",
       "coalition": "allies",
       "tier": "forward",
-      "spawnModes": ["apron", "runway"],
-      "airSpawnGate": null,
+      "spawnModes": [
+        "apron",
+        "runway",
+        "air_gate"
+      ],
+      "airSpawnGate": {
+        "lat": 49.33,
+        "lon": -0.58,
+        "altitudeM": 2400.0,
+        "headingDeg": 130.0,
+        "speedMs": 132.0
+      },
       "planeset": [
         {
           "aircraftId": "spitfire-mk9",
-          "allowedLoadouts": ["", "1x500lb", "1x500lb+2x250lb", "1x45gal-slipper", "1x90gal-slipper"],
+          "allowedLoadouts": [
+            "",
+            "1x500lb",
+            "1x500lb+2x250lb",
+            "1x45gal-slipper",
+            "1x90gal-slipper"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
         {
           "aircraftId": "typhoon-1b",
-          "allowedLoadouts": ["", "2x500lb", "2x1000lb", "8xRP3", "2x45gal"],
+          "allowedLoadouts": [
+            "",
+            "2x500lb",
+            "2x1000lb",
+            "8xRP3",
+            "2x45gal"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
         {
           "aircraftId": "p47d-25",
-          "allowedLoadouts": ["", "2x500lb+108gal", "10xHVAR", "2x1000lb+1x500lb", "1x108gal"],
+          "allowedLoadouts": [
+            "",
+            "2x500lb+108gal",
+            "10xHVAR",
+            "2x1000lb+1x500lb",
+            "1x108gal"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         }
@@ -120,42 +191,80 @@
       "airfieldId": "gb-goodwood-aerodrome",
       "coalition": "allies",
       "tier": "tactical",
-      "spawnModes": ["apron", "runway"],
+      "spawnModes": [
+        "apron",
+        "runway"
+      ],
       "airSpawnGate": null,
       "planeset": [
         {
           "aircraftId": "p51d-25",
-          "allowedLoadouts": ["", "2x75gal", "2x108gal", "2x500lb", "2x1000lb", "6xHVAR"],
+          "allowedLoadouts": [
+            "",
+            "2x75gal",
+            "2x108gal",
+            "2x500lb",
+            "2x1000lb",
+            "6xHVAR"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
         {
           "aircraftId": "spitfire-mk9",
-          "allowedLoadouts": ["", "1x500lb", "1x500lb+2x250lb", "1x45gal-slipper", "1x90gal-slipper"],
+          "allowedLoadouts": [
+            "",
+            "1x500lb",
+            "1x500lb+2x250lb",
+            "1x45gal-slipper",
+            "1x90gal-slipper"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
         {
           "aircraftId": "typhoon-1b",
-          "allowedLoadouts": ["", "2x500lb", "2x1000lb", "8xRP3", "2x45gal"],
+          "allowedLoadouts": [
+            "",
+            "2x500lb",
+            "2x1000lb",
+            "8xRP3",
+            "2x45gal"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
         {
           "aircraftId": "p38j",
-          "allowedLoadouts": ["", "2x150gal", "2x500lb", "2x1000lb", "10xHVAR"],
+          "allowedLoadouts": [
+            "",
+            "2x150gal",
+            "2x500lb",
+            "2x1000lb",
+            "10xHVAR"
+          ],
           "maxStock": 6,
           "replenishSeconds": 600
         },
         {
           "aircraftId": "mosquito-fb6",
-          "allowedLoadouts": ["", "4x500lb-bay-and-wings", "8xRP3", "2x500lb-bay+2x45gal", "4x500lb-SAP"],
+          "allowedLoadouts": [
+            "",
+            "4x500lb-bay-and-wings",
+            "8xRP3",
+            "2x500lb-bay+2x45gal",
+            "4x500lb-SAP"
+          ],
           "maxStock": 6,
           "replenishSeconds": 600
         },
         {
           "aircraftId": "c47",
-          "allowedLoadouts": ["", "supply-cargo", "paratroop-stick"],
+          "allowedLoadouts": [
+            "",
+            "supply-cargo",
+            "paratroop-stick"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         }
@@ -165,48 +274,88 @@
       "airfieldId": "gb-lasham-airfield",
       "coalition": "allies",
       "tier": "tactical",
-      "spawnModes": ["apron", "runway"],
+      "spawnModes": [
+        "apron",
+        "runway"
+      ],
       "airSpawnGate": null,
       "planeset": [
         {
           "aircraftId": "p51d-25",
-          "allowedLoadouts": ["", "2x75gal", "2x108gal", "2x500lb", "2x1000lb", "6xHVAR"],
+          "allowedLoadouts": [
+            "",
+            "2x75gal",
+            "2x108gal",
+            "2x500lb",
+            "2x1000lb",
+            "6xHVAR"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
         {
           "aircraftId": "p38j",
-          "allowedLoadouts": ["", "2x150gal", "2x500lb", "2x1000lb", "10xHVAR"],
+          "allowedLoadouts": [
+            "",
+            "2x150gal",
+            "2x500lb",
+            "2x1000lb",
+            "10xHVAR"
+          ],
           "maxStock": 6,
           "replenishSeconds": 600
         },
         {
           "aircraftId": "mosquito-fb6",
-          "allowedLoadouts": ["", "4x500lb-bay-and-wings", "8xRP3", "2x500lb-bay+2x45gal", "4x500lb-SAP"],
+          "allowedLoadouts": [
+            "",
+            "4x500lb-bay-and-wings",
+            "8xRP3",
+            "2x500lb-bay+2x45gal",
+            "4x500lb-SAP"
+          ],
           "maxStock": 6,
           "replenishSeconds": 600
         },
         {
           "aircraftId": "a20g",
-          "allowedLoadouts": ["", "4x500lb-bay", "4x500lb+4x250lb"],
+          "allowedLoadouts": [
+            "",
+            "4x500lb-bay",
+            "4x500lb+4x250lb"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
         {
           "aircraftId": "b25j",
-          "allowedLoadouts": ["", "6x500lb-bay", "3x1000lb-bay", "8x250lb-bay"],
+          "allowedLoadouts": [
+            "",
+            "6x500lb-bay",
+            "3x1000lb-bay",
+            "8x250lb-bay"
+          ],
           "maxStock": 6,
           "replenishSeconds": 600
         },
         {
           "aircraftId": "b26b",
-          "allowedLoadouts": ["", "8x500lb-bay", "4x1000lb-bay", "2x2000lb-bay"],
+          "allowedLoadouts": [
+            "",
+            "8x500lb-bay",
+            "4x1000lb-bay",
+            "2x2000lb-bay"
+          ],
           "maxStock": 6,
           "replenishSeconds": 600
         },
         {
           "aircraftId": "c47",
-          "allowedLoadouts": ["", "supply-cargo", "paratroop-stick"],
+          "allowedLoadouts": [
+            "",
+            "supply-cargo",
+            "paratroop-stick"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         }
@@ -216,7 +365,11 @@
       "airfieldId": "gb-raf-odiham",
       "coalition": "allies",
       "tier": "strategic",
-      "spawnModes": ["apron", "runway", "air_gate"],
+      "spawnModes": [
+        "apron",
+        "runway",
+        "air_gate"
+      ],
       "airSpawnGate": {
         "lat": 50.25,
         "lon": -0.75,
@@ -227,25 +380,53 @@
       "planeset": [
         {
           "aircraftId": "b17g",
-          "allowedLoadouts": ["", "12x500lb", "20x250lb", "6x1000lb", "4x2000lb", "12x500lb-M76-inc", "6x1000lb-sap"],
+          "allowedLoadouts": [
+            "",
+            "12x500lb",
+            "20x250lb",
+            "6x1000lb",
+            "4x2000lb",
+            "12x500lb-M76-inc",
+            "6x1000lb-sap"
+          ],
           "maxStock": 4,
           "replenishSeconds": 900
         },
         {
           "aircraftId": "b24j",
-          "allowedLoadouts": ["", "12x500lb", "20x250lb", "8x1000lb", "4x2000lb", "6x1000lb-sap"],
+          "allowedLoadouts": [
+            "",
+            "12x500lb",
+            "20x250lb",
+            "8x1000lb",
+            "4x2000lb",
+            "6x1000lb-sap"
+          ],
           "maxStock": 4,
           "replenishSeconds": 900
         },
         {
           "aircraftId": "lancaster-b1",
-          "allowedLoadouts": ["", "cookie+12x500lb", "14x1000lb", "14x500lb", "24x250lb", "cookie+12xSBC-inc"],
+          "allowedLoadouts": [
+            "",
+            "cookie+12x500lb",
+            "14x1000lb",
+            "14x500lb",
+            "24x250lb",
+            "cookie+12xSBC-inc"
+          ],
           "maxStock": 4,
           "replenishSeconds": 900
         },
         {
           "aircraftId": "halifax-b3",
-          "allowedLoadouts": ["", "12x500lb", "8x1000lb+4x500lb", "1x4000lb+6x500lb", "2x2000lb-hc+6x500lb"],
+          "allowedLoadouts": [
+            "",
+            "12x500lb",
+            "8x1000lb+4x500lb",
+            "1x4000lb+6x500lb",
+            "2x2000lb-hc+6x500lb"
+          ],
           "maxStock": 4,
           "replenishSeconds": 900
         }
@@ -255,24 +436,54 @@
       "airfieldId": "caen-carpiquet",
       "coalition": "axis",
       "tier": "forward",
-      "spawnModes": ["apron", "runway"],
-      "airSpawnGate": null,
+      "spawnModes": [
+        "apron",
+        "runway",
+        "air_gate"
+      ],
+      "airSpawnGate": {
+        "lat": 49.12,
+        "lon": -0.28,
+        "altitudeM": 2400.0,
+        "headingDeg": 308.0,
+        "speedMs": 132.0
+      },
       "planeset": [
         {
           "aircraftId": "bf109-g6",
-          "allowedLoadouts": ["", "1x300l-tank", "1xsc250", "4xsc50", "2xwgr21", "4xsd50"],
+          "allowedLoadouts": [
+            "",
+            "1x300l-tank",
+            "1xsc250",
+            "4xsc50",
+            "2xwgr21",
+            "4xsd50"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
         {
           "aircraftId": "fw190-a8",
-          "allowedLoadouts": ["", "1x300l-tank", "1xsc250", "1xsc500", "2xwgr21", "1xpc500"],
+          "allowedLoadouts": [
+            "",
+            "1x300l-tank",
+            "1xsc250",
+            "1xsc500",
+            "2xwgr21",
+            "1xpc500"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
         {
           "aircraftId": "ju87d",
-          "allowedLoadouts": ["", "sc-500", "sc-1000", "sc-250+4x-sc50", "sc-500+4x-sc50"],
+          "allowedLoadouts": [
+            "",
+            "sc-500",
+            "sc-1000",
+            "sc-250+4x-sc50",
+            "sc-500+4x-sc50"
+          ],
           "maxStock": 6,
           "replenishSeconds": 600
         }
@@ -282,24 +493,47 @@
       "airfieldId": "beaumont-le-roger",
       "coalition": "axis",
       "tier": "forward",
-      "spawnModes": ["apron", "runway"],
+      "spawnModes": [
+        "apron",
+        "runway"
+      ],
       "airSpawnGate": null,
       "planeset": [
         {
           "aircraftId": "bf109-g6",
-          "allowedLoadouts": ["", "1x300l-tank", "1xsc250", "4xsc50", "2xwgr21", "4xsd50"],
+          "allowedLoadouts": [
+            "",
+            "1x300l-tank",
+            "1xsc250",
+            "4xsc50",
+            "2xwgr21",
+            "4xsd50"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
         {
           "aircraftId": "fw190-a8",
-          "allowedLoadouts": ["", "1x300l-tank", "1xsc250", "1xsc500", "2xwgr21", "1xpc500"],
+          "allowedLoadouts": [
+            "",
+            "1x300l-tank",
+            "1xsc250",
+            "1xsc500",
+            "2xwgr21",
+            "1xpc500"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
         {
           "aircraftId": "ju87d",
-          "allowedLoadouts": ["", "sc-500", "sc-1000", "sc-250+4x-sc50", "sc-500+4x-sc50"],
+          "allowedLoadouts": [
+            "",
+            "sc-500",
+            "sc-1000",
+            "sc-250+4x-sc50",
+            "sc-500+4x-sc50"
+          ],
           "maxStock": 6,
           "replenishSeconds": 600
         }
@@ -309,42 +543,87 @@
       "airfieldId": "evreux-fauville",
       "coalition": "axis",
       "tier": "tactical",
-      "spawnModes": ["apron", "runway"],
+      "spawnModes": [
+        "apron",
+        "runway"
+      ],
       "airSpawnGate": null,
       "planeset": [
         {
           "aircraftId": "bf109-g6",
-          "allowedLoadouts": ["", "1x300l-tank", "1xsc250", "4xsc50", "2xwgr21", "4xsd50"],
+          "allowedLoadouts": [
+            "",
+            "1x300l-tank",
+            "1xsc250",
+            "4xsc50",
+            "2xwgr21",
+            "4xsd50"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
         {
           "aircraftId": "fw190-a8",
-          "allowedLoadouts": ["", "1x300l-tank", "1xsc250", "1xsc500", "2xwgr21", "1xpc500"],
+          "allowedLoadouts": [
+            "",
+            "1x300l-tank",
+            "1xsc250",
+            "1xsc500",
+            "2xwgr21",
+            "1xpc500"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
         {
           "aircraftId": "bf110-g4",
-          "allowedLoadouts": ["", "2x300l-tank", "2xsc250", "2xsc500", "4xwgr21"],
+          "allowedLoadouts": [
+            "",
+            "2x300l-tank",
+            "2xsc250",
+            "2xsc500",
+            "4xwgr21"
+          ],
           "maxStock": 6,
           "replenishSeconds": 600
         },
         {
           "aircraftId": "ju88-a4",
-          "allowedLoadouts": ["", "internal-sc50+2xsc250", "2xsc500", "2xsc1000", "4xpc500", "4xsd250", "4xab250", "2xsc1800"],
+          "allowedLoadouts": [
+            "",
+            "internal-sc50+2xsc250",
+            "2xsc500",
+            "2xsc1000",
+            "4xpc500",
+            "4xsd250",
+            "4xab250",
+            "2xsc1800"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
         {
           "aircraftId": "he111-h16",
-          "allowedLoadouts": ["", "8xsc250", "2xsc1000", "1xsc1000+1xsc500", "1xsc1800", "2xpc1000", "8xsd250"],
+          "allowedLoadouts": [
+            "",
+            "8xsc250",
+            "2xsc1000",
+            "1xsc1000+1xsc500",
+            "1xsc1800",
+            "2xpc1000",
+            "8xsd250"
+          ],
           "maxStock": 6,
           "replenishSeconds": 600
         },
         {
           "aircraftId": "ju52-3m",
-          "allowedLoadouts": ["", "10xsc50", "supply-cargo", "paratroop-stick"],
+          "allowedLoadouts": [
+            "",
+            "10xsc50",
+            "supply-cargo",
+            "paratroop-stick"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         }
@@ -354,7 +633,11 @@
       "airfieldId": "fr-les-mureaux-airfield",
       "coalition": "axis",
       "tier": "strategic",
-      "spawnModes": ["apron", "runway", "air_gate"],
+      "spawnModes": [
+        "apron",
+        "runway",
+        "air_gate"
+      ],
       "airSpawnGate": {
         "lat": 49.05,
         "lon": 1.45,
@@ -365,31 +648,66 @@
       "planeset": [
         {
           "aircraftId": "ju88-a4",
-          "allowedLoadouts": ["", "internal-sc50+2xsc250", "2xsc500", "2xsc1000", "4xpc500", "4xsd250", "4xab250", "2xsc1800"],
+          "allowedLoadouts": [
+            "",
+            "internal-sc50+2xsc250",
+            "2xsc500",
+            "2xsc1000",
+            "4xpc500",
+            "4xsd250",
+            "4xab250",
+            "2xsc1800"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
         {
           "aircraftId": "he111-h16",
-          "allowedLoadouts": ["", "8xsc250", "2xsc1000", "1xsc1000+1xsc500", "1xsc1800", "2xpc1000", "8xsd250"],
+          "allowedLoadouts": [
+            "",
+            "8xsc250",
+            "2xsc1000",
+            "1xsc1000+1xsc500",
+            "1xsc1800",
+            "2xpc1000",
+            "8xsd250"
+          ],
           "maxStock": 6,
           "replenishSeconds": 900
         },
         {
           "aircraftId": "bf110-g4",
-          "allowedLoadouts": ["", "2x300l-tank", "2xsc250", "2xsc500", "4xwgr21"],
+          "allowedLoadouts": [
+            "",
+            "2x300l-tank",
+            "2xsc250",
+            "2xsc500",
+            "4xwgr21"
+          ],
           "maxStock": 6,
           "replenishSeconds": 600
         },
         {
           "aircraftId": "fw190-a8",
-          "allowedLoadouts": ["", "1x300l-tank", "1xsc250", "1xsc500", "2xwgr21", "1xpc500"],
+          "allowedLoadouts": [
+            "",
+            "1x300l-tank",
+            "1xsc250",
+            "1xsc500",
+            "2xwgr21",
+            "1xpc500"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
         {
           "aircraftId": "ju52-3m",
-          "allowedLoadouts": ["", "10xsc50", "supply-cargo", "paratroop-stick"],
+          "allowedLoadouts": [
+            "",
+            "10xsc50",
+            "supply-cargo",
+            "paratroop-stick"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         }

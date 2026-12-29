@@ -750,7 +750,8 @@ public sealed partial class NetworkServer
         if (ai.Role is OnlineAiRole.BomberRaid or OnlineAiRole.Recon || _onlineDirector is null) return;
 
         Vec3 myPos = AiPosition(ai);
-        double bestDistSq = AiEngageRadiusMeters * AiEngageRadiusMeters;
+        double engageRadiusM = ActiveAiEngageRadiusMeters;
+        double bestDistSq = engageRadiusM * engageRadiusM;
         foreach ((long peerId, ServerPlayer human) in _players)
         {
             if (human.Sim.Destroyed || human.Sim.Health <= 0.0) continue;

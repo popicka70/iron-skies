@@ -82,6 +82,12 @@ public enum RadioMessageId
     GciBomberRaid = 32,
     GciRadarLost = 33,
     GciTaskAssigned = 34,
+
+    // Online Player-Relative Action Guidance (4 — Spec 0147 / ADR-0063)
+    GciActionVector = 35,
+    GciStrikeVector = 36,
+    GciSupplyVector = 37,
+    GciPatrolVector = 38,
 }
 
 /// <summary>
@@ -181,6 +187,10 @@ public static class RadioCommsCatalog
         RadioMessageId.GciBomberRaid => "radio.gci.bomber_raid",
         RadioMessageId.GciRadarLost => "radio.gci.radar_lost",
         RadioMessageId.GciTaskAssigned => "radio.gci.task_assigned",
+        RadioMessageId.GciActionVector => "radio.gci.action_vector",
+        RadioMessageId.GciStrikeVector => "radio.gci.strike_vector",
+        RadioMessageId.GciSupplyVector => "radio.gci.supply_vector",
+        RadioMessageId.GciPatrolVector => "radio.gci.patrol_vector",
         RadioMessageId.FlightTallyHo => "radio.flight.tally_ho",
         RadioMessageId.FlightEngaging => "radio.flight.engaging",
         RadioMessageId.FlightBreakLeft => "radio.flight.break_left",
@@ -219,7 +229,11 @@ public static class RadioCommsCatalog
             or RadioMessageId.GciBanditVector
             or RadioMessageId.GciBomberRaid
             or RadioMessageId.GciRadarLost
-            or RadioMessageId.GciTaskAssigned => RadioChannel.GroundControl,
+            or RadioMessageId.GciTaskAssigned
+            or RadioMessageId.GciActionVector
+            or RadioMessageId.GciStrikeVector
+            or RadioMessageId.GciSupplyVector
+            or RadioMessageId.GciPatrolVector => RadioChannel.GroundControl,
 
         RadioMessageId.PilotMayday
             or RadioMessageId.PilotBailingOut => RadioChannel.Guard,
@@ -246,7 +260,11 @@ public static class RadioCommsCatalog
             or RadioMessageId.GciBanditVector
             or RadioMessageId.GciBomberRaid
             or RadioMessageId.GciRadarLost
-            or RadioMessageId.GciTaskAssigned => RadioSpeakerRole.GroundController,
+            or RadioMessageId.GciTaskAssigned
+            or RadioMessageId.GciActionVector
+            or RadioMessageId.GciStrikeVector
+            or RadioMessageId.GciSupplyVector
+            or RadioMessageId.GciPatrolVector => RadioSpeakerRole.GroundController,
 
         RadioMessageId.PilotRequestTakeoff
             or RadioMessageId.PilotRequestLanding
@@ -286,6 +304,10 @@ public static class RadioCommsCatalog
         RadioMessageId.GciBomberRaid => 6,          // {0} size, {1} bearing°, {2} range km, {3} angels, {4} heading, {5} sector
         RadioMessageId.GciRadarLost => 1,           // {0} sector
         RadioMessageId.GciTaskAssigned => 1,        // {0} sector
+        RadioMessageId.GciActionVector => 6,        // {0} size, {1} bearing°, {2} range km, {3} angels, {4} heading, {5} sector
+        RadioMessageId.GciStrikeVector => 3,        // {0} bearing°, {1} range km, {2} sector
+        RadioMessageId.GciSupplyVector => 3,        // {0} bearing°, {1} range km, {2} sector
+        RadioMessageId.GciPatrolVector => 3,        // {0} bearing°, {1} range km, {2} sector
         RadioMessageId.FlightTallyHo => 1,          // {0} clock/bearing
         RadioMessageId.FlightEngaging => 1,         // {0} callsign
         RadioMessageId.FlightBreakLeft => 1,        // {0} callsign
