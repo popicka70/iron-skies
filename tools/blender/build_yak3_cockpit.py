@@ -20,16 +20,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from yak3_cockpit_atlas import (  # noqa: E402
-    ATLAS_COLS,
-    ATLAS_CELL,
-    ATLAS_SIZE,
-    ATLAS_SLOTS,
-    CARD_AUDIT_ID,
-    COCKPIT_DY,
-    YAK3_BEZEL_CODE,
-    YAK3_PLACARDS,
-    generate_surface_maps,
-    generate_yak3_atlas,
+    ATLAS_COLS, ATLAS_CELL, ATLAS_SIZE, ATLAS_SLOTS, CARD_AUDIT_ID, COCKPIT_DY,
+    YAK3_BEZEL_CODE, YAK3_PLACARDS, generate_surface_maps, generate_yak3_atlas,
 )
 
 _GEN_MAPS_MODE = "--gen-maps-dir" in sys.argv
@@ -40,28 +32,14 @@ if not _GEN_MAPS_MODE:
     from mathutils.bvhtree import BVHTree
 
     from aircraft_common import (  # noqa: E402
-        box,
-        cylinder,
-        cylinder_between,
-        export_glb,
-        image_material,
-        join_cockpit_meshes,
-        material,
-        mesh_object,
-        new_collection,
-        reset_scene,
-        tube_from_points,
+        box, cylinder, cylinder_between, export_glb, image_material, join_cockpit_meshes,
+        material, mesh_object, new_collection, reset_scene, tube_from_points,
     )
     from build_me262_cockpit import rivet_polyline, tier2_instrument  # noqa: E402
     from build_spitfire_cockpit import bake_contact_ao  # noqa: E402
     from cockpit_card_audit import (  # noqa: E402
-        CardRegistry,
-        audit_cards,
-        create_card,
-        pilot_eye_blender,
-        placard_uv_corners,
-        set_card_uvs,
-        unregistered_atlas_objects,
+        CardRegistry, audit_cards, create_card, pilot_eye_blender,
+        placard_uv_corners, set_card_uvs, unregistered_atlas_objects,
     )
     from yak3_cockpit_consoles import build_consoles, build_rear_seat_and_armour_glass  # noqa: E402
     from yak3_cockpit_panel import build_panel_and_sight  # noqa: E402
@@ -746,38 +724,47 @@ def build_tub_and_truss(c: Yak3ShowcaseCockpit, ext: dict) -> None:
         cowl_rings.append(row)
     c.skin("Forward cowl glare deck", cowl_rings, "paint", thickness=0.005, smooth=True)
 
-    # CKP-11 / R1-03: Continuous sealed A-14 aft turtledeck shelf running ALL THE WAY back to RearCanopyGlass
-    # rear tip (-1.706!), sitting cleanly ABOVE FuselageCenter's aft spine & strictly INSIDE RearCanopyGlass!
+    # CKP-11 / R2-01: Continuous sealed A-14 aft turtledeck shelf running ALL THE WAY back to RearCanopyGlass
+    # rear tip (-1.706!), with raised outer coaming rim (+22 mm inside RearCanopyGlass) sealing 100% of hull!
     aft_deck_rings = []
     deck_center_z: dict[float, float] = {}
     for ay in (-1.706, -1.655, -1.585, -1.500, -1.425, -1.320, -1.180, -1.035):
         sx, sz = canopy_sill_point(ay, canopy_bvh, fuse_bvh)
-        sx = max(0.08, sx - 0.003)
+        sx = max(0.08, sx - 0.002)
         row = []
-        for u in (-1.0, -0.68, -0.34, 0.0, 0.34, 0.68, 1.0):
+        for u in (-1.0, -0.82, -0.52, -0.25, 0.0, 0.25, 0.52, 0.82, 1.0):
             x = u * sx
             sgn = 1.0 if x >= 0 else -1.0
-            hx, _, _, _ = canopy_bvh.ray_cast(Vector((sgn * 1.2, ay, sz + 0.016)), Vector((-sgn, 0.0, 0.0)), 1.3)
-            if hx is not None and abs(x) > abs(hx.x) - 0.004:
-                x = sgn * max(0.0, abs(hx.x) - 0.004)
+            hx, _, _, _ = canopy_bvh.ray_cast(Vector((sgn * 1.2, ay, sz + 0.022)), Vector((-sgn, 0.0, 0.0)), 1.3)
+            if hx is not None and abs(x) > abs(hx.x) - 0.003:
+                x = sgn * max(0.0, abs(hx.x) - 0.003)
             ht_f, _, _, _ = fuse_bvh.ray_cast(Vector((x, ay, 1.2)), Vector((0.0, 0.0, -1.0)), 1.6)
             ht_c, _, _, _ = canopy_bvh.ray_cast(Vector((x, ay, 1.4)), Vector((0.0, 0.0, -1.0)), 1.8)
-            z = sz + 0.016 * (max(0.0, 1.0 - u * u) ** 0.70)
+            edge_lip = 0.022 if abs(u) > 0.90 else 0.012
+            z = sz + edge_lip + 0.010 * (max(0.0, 1.0 - u * u) ** 0.70)
             if ht_f is not None and ht_f.z > 0.35:
-                z = max(z, ht_f.z + 0.005)
+                z = max(z, ht_f.z + 0.006)
             if ht_c is not None and ht_c.z > 0.35:
-                z = min(z, ht_c.z - 0.005)
+                z = min(z, ht_c.z - 0.004)
             row.append((x, ay, z))
             if u == 0.0:
                 deck_center_z[ay] = z
         aft_deck_rings.append(row)
-    c.skin("Aft RSI-4M radio deck cover", aft_deck_rings, "paint", thickness=0.004, smooth=True)
-    # Matte dark aft RSI-4M equipment deck housing & grounded rear aerial lead-in boss (ZERO floating cylinder!)
+    c.skin("Aft RSI-4M radio deck cover", aft_deck_rings, "paint", thickness=0.005, smooth=True)
+    # R2-04: Detailed aft RSI-4M deck radio unit (beveled lid, cooling ribs, corner latches) & porcelain antenna insulator
     z_rad = deck_center_z[-1.320]
-    c.box("Aft RSI-4M deck housing", (-0.055, -1.320, z_rad + 0.018), (0.125, 0.140, 0.044), "frame", 0.004)
+    c.box("Aft RSI-4M deck housing", (-0.055, -1.320, z_rad + 0.018), (0.128, 0.144, 0.044), "frame", 0.004)
+    c.box("Aft RSI-4M lid plate", (-0.055, -1.320, z_rad + 0.042), (0.118, 0.132, 0.008), "paint", 0.002)
+    for rx_off in (-0.034, 0.0, 0.034):
+        c.box("Aft RSI-4M cooling rib", (-0.055 + rx_off, -1.320, z_rad + 0.047), (0.008, 0.112, 0.004), "frame", 0.001)
+    for dx_l, dy_l in ((-0.052, -0.058), (0.052, -0.058), (-0.052, 0.058), (0.052, 0.058)):
+        c.disk("Aft RSI-4M lid fastener", (-0.055 + dx_l, -1.320 + dy_l, z_rad + 0.046), 0.0042, 0.004, "brass", 8, (0, 0, 1))
     z_ant = deck_center_z[-1.425]
-    c.disk("Rear aerial lead-in boss", (0.0, -1.425, z_ant + 0.006), 0.011, 0.016, "black", 14, (0, 0, 1))
-    c.rod("Internal aerial lead wire", (0.0, -1.425, z_ant + 0.010), (0.0, -1.445, 0.690), 0.0020, "steel", 8)
+    c.disk("Rear aerial base grommet", (0.0, -1.425, z_ant + 0.005), 0.013, 0.010, "black", 16, (0, 0, 1))
+    c.disk("Rear aerial ceramic collar", (0.0, -1.425, z_ant + 0.014), 0.0095, 0.008, "alloy", 16, (0, 0, 1))
+    c.disk("Rear aerial ceramic dome", (0.0, -1.425, z_ant + 0.022), 0.0068, 0.008, "alloy", 14, (0, 0, 1))
+    c.disk("Rear aerial terminal nut", (0.0, -1.425, z_ant + 0.028), 0.0042, 0.005, "brass", 6, (0, 0, 1))
+    c.rod("Internal aerial lead wire", (0.0, -1.425, z_ant + 0.028), (0.0, -1.445, 0.690), 0.0020, "steel", 8)
 
     # CKP-07: Structural A-14 floor pan + low control tunnel + TWIN DIAMOND-TREAD FOOT TROUGHS!
     # Raised slightly above exterior FallbackFloor (z_max=-0.105) so diamond-tread troughs run heel-to-toe!
@@ -825,20 +812,25 @@ def build_tub_and_truss(c: Yak3ShowcaseCockpit, ext: dict) -> None:
                 else:
                     c.rod(f"{sname} truss diagonal", mid_nodes[idx], lower_nodes[idx + 1], 0.0082, "frame", 10)
 
-        # CKP-08 / R1-03: Full-length sealed A-14 canopy sill cap wrapping OVER FuselageCenter's top sill lip
-        # right up to the inner face of canopy_bvh (clamped strictly to canopy_bvh so 0% magenta sill strip leaks!)
-        sill_in, sill_mid, sill_out = [], [], []
-        for y in ys[1:-1]:
+        # CKP-08 / R2-01: Authentic Yak-3 24 mm raised A-14 lower canopy sill coaming rail hugging canopy_bvh
+        # along BOTH full sills (y=-1.66..+0.025), eliminating 100% of grazing exterior FuselageCenter magenta slivers!
+        sill_in, sill_mid, sill_bot, sill_top = [], [], [], []
+        for y in ys[1:]:
             sx, sz = canopy_sill_point(y, canopy_bvh, fuse_bvh)
-            p_in = _clamp_inside_hull(side * (sx - 0.044), y, sz - 0.012, hull_bvh, margin=0.008)
-            hx_c, _, _, _ = canopy_bvh.ray_cast(Vector((side * 1.2, y, sz + 0.008)), Vector((-side, 0.0, 0.0)), 1.3)
-            x_outer = (abs(hx_c.x) - 0.004) if (hx_c is not None and abs(hx_c.x) > 0.08) else (sx - 0.004)
-            p_out = (side * x_outer, y, sz + 0.007)
-            p_mid = (side * (0.5 * (abs(p_in[0]) + x_outer)), y, sz + 0.004)
+            p_in = _clamp_inside_hull(side * (sx - 0.044), y, sz - 0.014, hull_bvh, margin=0.008)
+            hx_b, _, _, _ = canopy_bvh.ray_cast(Vector((side * 1.2, y, sz + 0.006)), Vector((-side, 0.0, 0.0)), 1.3)
+            hx_t, _, _, _ = canopy_bvh.ray_cast(Vector((side * 1.2, y, sz + 0.026)), Vector((-side, 0.0, 0.0)), 1.3)
+            x_bot = (abs(hx_b.x) - 0.003) if (hx_b is not None and abs(hx_b.x) > 0.08) else (sx - 0.003)
+            x_top = (abs(hx_t.x) - 0.003) if (hx_t is not None and abs(hx_t.x) > 0.08) else (x_bot - 0.004)
+            z_top = sz + (0.026 if y > -1.45 else 0.018)
+            ht_c, _, _, _ = canopy_bvh.ray_cast(Vector((side * x_top, y, 1.3)), Vector((0.0, 0.0, -1.0)), 1.6)
+            if ht_c is not None and ht_c.z > 0.35:
+                z_top = min(z_top, ht_c.z - 0.004)
             sill_in.append(p_in)
-            sill_mid.append(p_mid)
-            sill_out.append(p_out)
-        sill_rings = [sill_in, sill_mid, sill_out] if side > 0 else [sill_out, sill_mid, sill_in]
+            sill_mid.append((side * (0.5 * (abs(p_in[0]) + x_bot)), y, sz + 0.004))
+            sill_bot.append((side * x_bot, y, sz + 0.005))
+            sill_top.append((side * x_top, y, z_top))
+        sill_rings = [sill_in, sill_mid, sill_bot, sill_top] if side > 0 else [sill_top, sill_bot, sill_mid, sill_in]
         c.skin("Cockpit sill ledge", sill_rings, "frame", thickness=0.006, smooth=False)
 
     # Seat, pleated dark leather backrest, draped harness & transparent rear armored glass
@@ -945,10 +937,17 @@ def build_canopy_and_armour(c: Yak3ShowcaseCockpit, ext: dict) -> dict:
         sx, sz = canopy_sill_point(y, canopy_bvh, fuse_bvh)
         return sample_canopy_ring(y, bvh, sz, sx, count=count, inset=inset)
 
-    foot_bow = _smooth_curve(ring_at(y_foot, wind_bvh, count=41), passes=2)
-    wind_bow = _smooth_curve(ring_at(y_bow, canopy_bvh, count=73), passes=4)
-    rear_bow = _smooth_curve(ring_at(y_rear_hoop, hood_bvh, count=57), passes=3)
-    tail_bow = _smooth_curve(ring_at(y_tail, hood_bvh, count=33), passes=2)
+    def seat_bow_feet(pts: list[tuple[float, float, float]], drop: float = 0.024) -> list[tuple[float, float, float]]:
+        """R2-01: Extend both lower canopy-bow feet cleanly down into the sill rail so zero floating gap shows."""
+        p0, p1 = pts[0], pts[-1]
+        f0 = _clamp_inside_hull(p0[0], p0[1], p0[2] - drop, hull_bvh, margin=0.009)
+        f1 = _clamp_inside_hull(p1[0], p1[1], p1[2] - drop, hull_bvh, margin=0.009)
+        return [f0, *pts, f1]
+
+    foot_bow = seat_bow_feet(_smooth_curve(ring_at(y_foot, wind_bvh, count=41), passes=2), drop=0.014)
+    wind_bow = seat_bow_feet(_smooth_curve(ring_at(y_bow, canopy_bvh, count=97), passes=6), drop=0.016)
+    rear_bow = seat_bow_feet(_smooth_curve(ring_at(y_rear_hoop, hood_bvh, count=65), passes=4), drop=0.018)
+    tail_bow = seat_bow_feet(_smooth_curve(ring_at(y_tail, hood_bvh, count=33), passes=2), drop=0.012)
 
     # 1. Outer blown Plexiglas glazing (`HoodPane` sliding + rear, `QuarterPanes` windscreen)
     hood_ys = [y_tail + i * (y_bow - y_tail) / 18.0 for i in range(19)]
@@ -1004,9 +1003,9 @@ def build_canopy_and_armour(c: Yak3ShowcaseCockpit, ext: dict) -> dict:
 
     shadows = []
     for name, bow, prof, bow_y, screws in (
-        ("Inner Foot", foot_bow, light_bow_prof, y_foot, (10, 20, 30)),
-        ("Inner Windscreen", wind_bow, bow_prof, y_bow, (10, 22, 36, 50, 62)),
-        ("Inner HoodRear", rear_bow, light_bow_prof, y_rear_hoop, (10, 28, 46)),
+        ("Inner Foot", foot_bow, light_bow_prof, y_foot, (11, 21, 31)),
+        ("Inner Windscreen", wind_bow, bow_prof, y_bow, (14, 30, 49, 68, 84)),
+        ("Inner HoodRear", rear_bow, light_bow_prof, y_rear_hoop, (12, 33, 54)),
         ("Inner HoodTail", tail_bow, light_bow_prof, y_tail, ()),
     ):
         ctr = Vector((0.0, bow_y, 0.42))
@@ -1016,18 +1015,18 @@ def build_canopy_and_armour(c: Yak3ShowcaseCockpit, ext: dict) -> dict:
         )
         shadows.append(c.tube(f"{name} shadow", bow, 0.0055, "frame", 3))
         if name in {"Inner Windscreen", "Inner HoodRear"}:
-            seal_pts = [Vector(p) + (ctr - Vector(p)).normalized() * 0.0035 for p in bow]
+            seal_pts = [Vector(p) + (ctr - Vector(p)).normalized() * 0.0035 for p in bow[1:-1]]
             c.swept_section(f"{name} seal", seal_pts, seal_prof, lambda p, cc=ctr: (cc - p).normalized(), "rubber", split_deg=35.0)
         for idx in screws:
             p = Vector(bow[idx])
             in_n = (ctr - p).normalized()
             c.screw(tuple(p + in_n * 0.015), 0.0024, tuple(in_n))
         lift = 0.016 if prof is bow_prof else 0.016 * 0.80
-        rivet_polyline(c, f"{name} rivet", bow, lambda p, cc=ctr: (cc - p).normalized(), lift, every=4, radius=0.0014, skip_ends=4)
+        rivet_polyline(c, f"{name} rivet", bow, lambda p, cc=ctr: (cc - p).normalized(), lift, every=5, radius=0.0014, skip_ends=5)
 
     # R1-09: Authentic Yak-3 flush recessed lightening holes punched evenly all along Inner Windscreen A-14 arch!
     ws_ctr = Vector((0.0, y_bow, 0.42))
-    for idx in (5, 10, 15, 20, 25, 30, 42, 47, 52, 57, 62, 67):
+    for idx in (8, 15, 22, 29, 36, 42, 56, 62, 69, 76, 83, 90):
         p = Vector(wind_bow[idx])
         in_n = (ws_ctr - p).normalized()
         hole_pos = p + in_n * 0.0108 - Vector((0.0, 0.0085, 0.0))
@@ -1041,9 +1040,9 @@ def build_canopy_and_armour(c: Yak3ShowcaseCockpit, ext: dict) -> dict:
     c.box("Overhead mirror glass", (0.0, y_bow - 0.010, mir_z), (0.056, 0.003, 0.018), "mirror", 0.0008, (math.radians(8), 0, 0))
 
     # Signature RED canopy-jettison pull ball on short braided cord hugging upper-right windscreen arch crown!
-    jet_eye1 = Vector(wind_bow[33])  # just starboard of center crown
-    jet_mid = Vector(wind_bow[30])   # follows arch curvature smoothly (no V-dip!)
-    jet_eye2 = Vector(wind_bow[27])  # upper-right shoulder of crown arch
+    jet_eye1 = Vector(wind_bow[45])  # just starboard of center crown (49)
+    jet_mid = Vector(wind_bow[41])   # follows arch curvature smoothly (no V-dip!)
+    jet_eye2 = Vector(wind_bow[37])  # upper-right shoulder of crown arch
     in1 = (ws_ctr - jet_eye1).normalized()
     inm = (ws_ctr - jet_mid).normalized()
     in2 = (ws_ctr - jet_eye2).normalized()

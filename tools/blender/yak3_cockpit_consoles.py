@@ -266,9 +266,8 @@ def build_rear_seat_and_armour_glass(c, ext: dict) -> None:
     c.box("Backrest upper trim", (0.0, -1.016, 0.414), (0.356, 0.026, 0.018), "dark_leather", 0.005, (math.radians(-10), 0, 0))
     c.box("Rear armour lower sill channel", (0.0, -1.044, 0.440), (0.580, 0.034, 0.024), "frame", 0.003)
 
-    # R1-03: Transparent Curved-Top 64 mm Rear Armoured Glass (`RearArmourPane`) + Flush Seated A-14 Rollover Arch!
-    # Anchored SOLIDLY down into Seat armoured backrest & lower sill channel (ZERO floating pipe stumps!)
-    n_arc = 21
+    # R1-03 / R2-04: Transparent Curved-Top 64 mm Rear Armoured Glass + Smooth High-Res Flush A-14 Rollover Arch!
+    n_arc = 33
     y_gl = -1.046
     z_base = 0.448
     z_shoulder = 0.608
@@ -281,7 +280,7 @@ def build_rear_seat_and_armour_glass(c, ext: dict) -> None:
         a = math.pi * (1.0 - i / (n_arc - 1))
         hoop_pts.append((hw * math.cos(a), y_gl, z_shoulder + (z_crown - z_shoulder) * math.sin(a)))
     hoop_pts.extend([(hw, y_gl, z_shoulder), (hw, y_gl, 0.395)])
-    c.tube("Rear A-14 rollover hoop", hoop_pts, 0.0115, "frame", 3)
+    c.tube("Rear A-14 rollover hoop", hoop_pts, 0.0115, "frame", 4)
 
     # Side gusset collars anchoring rollover hoop cleanly into the horizontal sill channel
     for side in (-1, 1):
@@ -291,13 +290,13 @@ def build_rear_seat_and_armour_glass(c, ext: dict) -> None:
               (side * (hw - 0.004), y_gl - 0.008, 0.560),
               (side * 0.210, -1.165, 0.442), 0.0085, "frame", 12)
 
-    # Authentic curved A-14 overhead steel brow/bumper cap hugging the rollover crown (`sim_il2_yak3_canopy_rear_seat_4k`)
+    # Authentic curved A-14 overhead charcoal bumper pad hugging the rollover crown (high segment smoothness)
     bumper_pts = [
-        ((hw - 0.004) * math.cos(math.pi * (1.0 - i / 12.0)), y_gl + 0.012,
-         z_shoulder + (z_crown - z_shoulder - 0.004) * math.sin(math.pi * (1.0 - i / 12.0)))
-        for i in range(3, 10)
+        ((hw - 0.004) * math.cos(math.pi * (1.0 - i / 20.0)), y_gl + 0.012,
+         z_shoulder + (z_crown - z_shoulder - 0.004) * math.sin(math.pi * (1.0 - i / 20.0)))
+        for i in range(5, 16)
     ]
-    c.tube("Upper headrest leather bumper", bumper_pts, 0.0105, "dark_leather", 3)
+    c.tube("Upper headrest leather bumper", bumper_pts, 0.0105, "dark_leather", 4)
 
     # Smooth curved-top arch `RearArmourPane` & laminated `RearArmourEdge` strictly nested flush inside hoop & channel!
     hw_g = hw - 0.007

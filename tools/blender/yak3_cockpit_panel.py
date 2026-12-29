@@ -263,31 +263,28 @@ def build_panel_and_sight(c, ext: dict, eye_z: float, clamp_fn) -> None:
     c.instrument("Oxygen", -0.214, panel_y - 0.004, 0.456, 0.018, None, flange_mat="frame")
     c.instrument("OxygenFlow", -0.166, panel_y - 0.004, 0.456, 0.014, None, flange_mat="frame")
 
-    # R1-04(c): Sculpted cast cyan-blue KPA-3bis Oxygen Regulator valve body + large silver perforated mixing wheel!
-    kx, kz = -0.194, 0.408
-    # Cast cyan-blue cylindrical horizontal manifold + vertical pressure-reducer dome (NOT a flat blue cube!)
-    c.disk("KPA-3bis oxygen regulator", (kx, panel_y - 0.015, kz + 0.004), 0.0165, 0.056, "cyan", 20, (1, 0, 0))
-    c.disk("KPA-3bis reducer dome", (kx, panel_y - 0.014, kz + 0.004), 0.0185, 0.024, "cyan", 20, (0, 1, 0))
-    c.box("KPA-3bis mount flange", (kx, panel_y - 0.006, kz + 0.004), (0.062, 0.010, 0.030), "cyan", 0.003)
-    # Brass side union fittings + cyan oxygen delivery tube into port wall
+    # R1-04(c) / R2-04: Sculpted cast cyan-blue KPA-3bis Oxygen Regulator + perforated silver wheel (clear of placard!)
+    kx, kz = -0.194, 0.415
+    c.disk("KPA-3bis oxygen regulator", (kx, panel_y - 0.015, kz + 0.003), 0.0155, 0.054, "cyan", 20, (1, 0, 0))
+    c.disk("KPA-3bis reducer dome", (kx, panel_y - 0.014, kz + 0.003), 0.0175, 0.022, "cyan", 20, (0, 1, 0))
+    c.box("KPA-3bis mount flange", (kx, panel_y - 0.006, kz + 0.003), (0.060, 0.010, 0.028), "cyan", 0.003)
     for side_u in (-1, 1):
         c.disk(f"KPA-3bis brass nut {'R' if side_u > 0 else 'L'}",
-               (kx + side_u * 0.031, panel_y - 0.015, kz + 0.004), 0.0095, 0.010, "brass", 6, (1, 0, 0))
+               (kx + side_u * 0.030, panel_y - 0.015, kz + 0.003), 0.0090, 0.010, "brass", 6, (1, 0, 0))
     c.tube("KPA-3bis oxygen pipe", [
-        (kx - 0.034, panel_y - 0.015, kz + 0.004),
-        (kx - 0.050, panel_y - 0.010, kz - 0.008),
-        (kx - 0.056, panel_y + 0.002, kz - 0.024),
+        (kx - 0.033, panel_y - 0.015, kz + 0.003),
+        (kx - 0.049, panel_y - 0.010, kz - 0.009),
+        (kx - 0.055, panel_y + 0.002, kz - 0.025),
     ], 0.0036, "cyan", 3)
-    # Prominent large bright machined-aluminum perforated circular mixing wheel facing pilot
-    c.disk("KPA-3bis wheel stem", (kx, panel_y - 0.026, kz + 0.004), 0.0105, 0.012, "steel", 16, (0, 1, 0))
-    c.disk("KPA-3bis silver dial base", (kx, panel_y - 0.034, kz + 0.004), 0.0215, 0.008, "alloy", 26, (0, 1, 0))
-    c.disk("KPA-3bis wheel inner dish", (kx, panel_y - 0.038, kz + 0.004), 0.0145, 0.004, "steel", 22, (0, 1, 0))
-    c.disk("KPA-3bis mixing knob", (kx, panel_y - 0.042, kz + 0.004), 0.0080, 0.007, "alloy", 6, (0, 1, 0))
+    c.disk("KPA-3bis wheel stem", (kx, panel_y - 0.025, kz + 0.003), 0.0100, 0.011, "steel", 16, (0, 1, 0))
+    c.disk("KPA-3bis silver dial base", (kx, panel_y - 0.032, kz + 0.003), 0.0192, 0.007, "alloy", 26, (0, 1, 0))
+    c.disk("KPA-3bis wheel inner dish", (kx, panel_y - 0.036, kz + 0.003), 0.0130, 0.004, "steel", 22, (0, 1, 0))
+    c.disk("KPA-3bis mixing knob", (kx, panel_y - 0.040, kz + 0.003), 0.0072, 0.007, "alloy", 6, (0, 1, 0))
     for k in range(10):
         ang = math.tau * k / 10.0
-        c.disk("KPA-3bis dial hole", (kx + 0.0168 * math.cos(ang), panel_y - 0.0385, kz + 0.004 + 0.0168 * math.sin(ang)),
-               0.0020, 0.002, "black", 8, (0, 1, 0))
-    c.placard_front("OxygenValve", kx, panel_y - 0.008, kz - 0.030, 0.040, 0.013)
+        c.disk("KPA-3bis dial hole", (kx + 0.0152 * math.cos(ang), panel_y - 0.0365, kz + 0.003 + 0.0152 * math.sin(ang)),
+               0.0018, 0.002, "black", 8, (0, 1, 0))
+    c.placard_front("OxygenValve", kx, panel_y - 0.010, 0.376, 0.042, 0.013)
 
     # Live 3-Lamp Undercarriage Indicator (`GearDownLeft`, `GearUp`, `GearDownRight`)
     c.box("Gear indicator housing", (-0.192, panel_y - 0.007, 0.340), (0.072, 0.012, 0.036), "black", 0.002)
