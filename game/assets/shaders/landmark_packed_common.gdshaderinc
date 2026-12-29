@@ -26,12 +26,32 @@ uniform vec4 blast_light_col_energy[4];
 
 varying vec3 v_lm_world_pos;
 varying vec3 v_lm_world_nrm;
+varying vec3 v_lm_stone_pos;
 varying float v_lm_collapse_dust;
 
 float landmark_hash31(vec3 p) {
 	p = fract(p * vec3(127.1, 311.7, 74.7));
 	p += dot(p, p.yzx + 33.33);
 	return fract((p.x + p.y) * p.z);
+}
+
+float landmark_vnoise3(vec3 p) {
+	vec3 i = floor(p);
+	vec3 f = p - i;
+	f = f * f * (3.0 - 2.0 * f);
+	float n000 = landmark_hash31(i);
+	float n100 = landmark_hash31(i + vec3(1.0, 0.0, 0.0));
+	float n010 = landmark_hash31(i + vec3(0.0, 1.0, 0.0));
+	float n110 = landmark_hash31(i + vec3(1.0, 1.0, 0.0));
+	float n001 = landmark_hash31(i + vec3(0.0, 0.0, 1.0));
+	float n101 = landmark_hash31(i + vec3(1.0, 0.0, 1.0));
+	float n011 = landmark_hash31(i + vec3(0.0, 1.0, 1.0));
+	float n111 = landmark_hash31(i + vec3(1.0, 1.0, 1.0));
+	float nx00 = mix(n000, n100, f.x);
+	float nx10 = mix(n010, n110, f.x);
+	float nx01 = mix(n001, n101, f.x);
+	float nx11 = mix(n011, n111, f.x);
+	return mix(mix(nx00, nx10, f.y), mix(nx01, nx11, f.y), f.z);
 }
 
 vec3 landmark_linear_to_srgb(vec3 c) {
@@ -83,6 +103,11 @@ void vertex() {
 
 	v_lm_world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	v_lm_world_nrm = normalize(mat3(MODEL_MATRIX) * NORMAL);
+	vec3 lm_scale = vec3(
+		length(MODEL_MATRIX[0].xyz),
+		length(MODEL_MATRIX[1].xyz),
+		length(MODEL_MATRIX[2].xyz));
+	v_lm_stone_pos = VERTEX * lm_scale;
 }
 
 void fragment() {
@@ -90,6 +115,29 @@ void fragment() {
 	float rough = UV.x;
 	float metal = UV.y;
 	float spec = 0.5;
+
+#ifndef LANDMARK_FAR_CONTRAST
+	// Close-range colour-only mineral stone & bedding grain on matte masonry
+	// (0 texture taps, 0 NORMAL/ROUGHNESS writes so Ultra pre-pass drops it cleanly).
+	float lm_dist = length(VERTEX);
+	float grain_fade = (1.0 - smoothstep(320.0, 820.0, lm_dist))
+		* smoothstep(0.76, 0.88, rough)
+		* (1.0 - smoothstep(0.02, 0.10, metal));
+	if (grain_fade > 0.005) {
+		float lum_base = dot(col, vec3(0.2126, 0.7152, 0.0722));
+		// Skip near-black recessed openings so shadows stay crisp.
+		float mask = grain_fade * smoothstep(0.035, 0.095, lum_base);
+		if (mask > 0.005) {
+			vec3 sp = v_lm_stone_pos;
+			// Coarse geological mottling (~3.8 m) + fine weathered stone pitting (~0.85 m)
+			// + subtle horizontal bedding-plane variation along Y (0.95 m vertical pitch).
+			float n_macro = landmark_vnoise3(sp * vec3(0.26, 0.42, 0.26)) - 0.5;
+			float n_fine = landmark_vnoise3(sp * vec3(1.18, 1.55, 1.18) + vec3(17.3, 9.1, 23.7)) - 0.5;
+			float mod_val = (0.62 * n_macro + 0.38 * n_fine) * (0.14 * mask);
+			col = max(col * (1.0 + mod_val), vec3(0.0));
+		}
+	}
+#endif
 
 #ifdef LANDMARK_FAR_CONTRAST
 	float lum = 0.2126 * col.r + 0.7152 * col.g + 0.0722 * col.b;

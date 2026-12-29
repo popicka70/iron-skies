@@ -931,19 +931,28 @@ void fragment() {
                     smoothstep(0.24, 0.48, gd_sin_slope) * smoothstep(260.0, 680.0, gd_elev_m));
                 float med_lat = 1.0 - smoothstep(43.2, 45.6, gd_lat);
                 float med_dry = smoothstep(0.02, 0.14, p_warm) * (1.0 - smoothstep(0.025, 0.075, p_green));
+                // Arid North Africa / Sahara desert mask (strictly 0.0 north of 37.6 N).
+                float arid_lat = 1.0 - smoothstep(36.8, 37.6, gd_lat);
+                float desert_sand = arid_lat
+                    * (1.0 - smoothstep(-0.004, 0.018, p_green))
+                    * smoothstep(0.055, 0.135, p_warm)
+                    * smoothstep(0.38, 0.54, p_luma);
                 float coast_elev = (1.0 - smoothstep(4.0, 18.0, gd_elev_m)) * flat_fac;
                 float coast_sand = (1.0 - smoothstep(0.015, 0.06, p_green))
                     * smoothstep(0.32, 0.62, p_luma) * (1.0 - smoothstep(0.18, 0.34, p_sat));
 
-                float w0 = 0.30 + 0.85 * lush_green * smoothstep(0.28, 0.56, p_luma) * flat_fac;
+                float w0 = (0.30 + 0.85 * lush_green * smoothstep(0.28, 0.56, p_luma) * flat_fac)
+                    * (1.0 - 0.85 * desert_sand);
                 float w1 = (0.18 + 0.92 * smoothstep(0.03, 0.16, p_warm) * smoothstep(0.30, 0.62, p_luma))
-                    * flat_fac * (1.0 - 0.65 * canopy_edge);
+                    * flat_fac * (1.0 - 0.65 * canopy_edge) * (1.0 - 0.90 * desert_sand);
                 float w2 = (0.20 + 0.70 * lush_green * (1.0 - smoothstep(0.38, 0.58, p_luma)))
-                    * (1.0 - 0.55 * med_lat);
+                    * (1.0 - 0.55 * med_lat) * (1.0 - desert_sand);
                 float w3 = max(canopy_edge * 1.45, dark_wood_photo * 0.95);
                 float w4 = alpine_fac * 1.65;
-                float w5 = med_lat * (0.55 + 1.15 * med_dry) * (1.0 - 0.60 * alpine_fac);
-                float w6 = max(coast_elev * coast_sand * 1.35, smoothstep(0.02, 0.35, water) * 0.95);
+                float w5 = med_lat * (0.55 + 1.15 * med_dry) * (1.0 - 0.60 * alpine_fac)
+                    + desert_sand * 0.95;
+                float w6 = max(max(coast_elev * coast_sand * 1.35, smoothstep(0.02, 0.35, water) * 0.95),
+                    desert_sand * 1.55);
                 float w7 = max(landcover.b * 1.25,
                     (1.0 - smoothstep(0.0, 0.03, p_green)) * (1.0 - smoothstep(0.10, 0.24, p_sat))
                     * smoothstep(0.25, 0.58, p_luma) * flat_fac * 0.85)
@@ -1005,6 +1014,7 @@ void fragment() {
                 env_scale *= 1.0 - 0.62 * plan_w * (1.0 - 0.5 * plan_green);
                 float field_far = 1.0 - smoothstep(6500.0, 11000.0, gd_cam_dist);
                 float field_w = field_far * (1.0 - plan_w)
+                    * (1.0 - arid_lat)
                     * (1.0 - smoothstep(0.07, 0.22, town))
                     * (1.0 - smoothstep(0.10, 0.22, canopy_edge))
                     * (1.0 - smoothstep(0.02, 0.12, water))

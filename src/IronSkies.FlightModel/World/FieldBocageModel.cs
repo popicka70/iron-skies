@@ -54,6 +54,8 @@ public static class FieldBocageModel
     public const double TreeSlotSpacingMeters = 25.6;
     public const double GateSlotSpacingMeters = 32.0;
     public const double DeformMarginMeters = 360.0;
+    /// <summary>Southern latitude cutoff excluding North Africa &amp; arid desert from European bocage.</summary>
+    public const double MinBocageLatitudeDeg = 37.2;
     private const int InverseDeformIterations = 5;
 
     /// <summary>
@@ -360,7 +362,8 @@ public static class FieldBocageModel
     {
         output.Clear();
         if (radiusMeters <= 0.0 || !double.IsFinite(radiusMeters)
-            || !double.IsFinite(focusEast) || !double.IsFinite(focusNorth))
+            || !double.IsFinite(focusEast) || !double.IsFinite(focusNorth)
+            || !double.IsFinite(latDeg) || latDeg < MinBocageLatitudeDeg)
         {
             return;
         }
