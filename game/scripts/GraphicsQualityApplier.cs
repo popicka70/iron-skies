@@ -125,6 +125,7 @@ internal static class GraphicsQualityApplier
             profile.StructureDetailScale,
             allowShadows: profile.Preset >= GraphicsQualityPreset.Medium);
         structures?.SetGroundPlanQuality(profile.Preset);
+        OpticalFinishCompositorEffect.SetGlobalQualityPreset(profile.Preset);
 
         return profile;
     }
@@ -271,6 +272,9 @@ internal static class GraphicsQualityApplier
     internal static void FitFirstShadowCascade(
         DirectionalLight3D? sun, DirectionalLight3D? moon, bool inCockpit, float cameraDistanceM, double wingSpanM)
     {
+        bool trueInteriorView = inCockpit && cameraDistanceM <= (float)Math.Max(4.5, 0.65 * wingSpanM);
+        OpticalFinishCompositorEffect.UpdateCameraInterior(trueInteriorView);
+
         double end = GraphicsQualityModel.FirstShadowCascade(inCockpit, cameraDistanceM, wingSpanM);
         if (GpuBudgetDiagnostics.ShadowSplits.Length > 0)
         {
