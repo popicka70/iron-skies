@@ -29,12 +29,17 @@ public static partial class StructureNetwork
         public readonly ulong BridgeId;
         public readonly StructureCell.Line Line;
         public readonly Frame Frame;
+        public readonly Color RoadColour;
+        public readonly float RoadSurfaceCode;
 
-        public CachedCellBridge(ulong bridgeId, StructureCell.Line line, Frame frame)
+        public CachedCellBridge(ulong bridgeId, StructureCell.Line line, Frame frame,
+            Color roadColour, float roadSurfaceCode)
         {
             BridgeId = bridgeId;
             Line = line;
             Frame = frame;
+            RoadColour = roadColour;
+            RoadSurfaceCode = roadSurfaceCode;
         }
     }
 
@@ -42,7 +47,8 @@ public static partial class StructureNetwork
     private static readonly Dictionary<long, List<CachedCellBridge>> s_cellBridgeCache = new();
     private static readonly List<long> s_cellBridgePruneScratch = new();
 
-    private static void CacheCellBridgeLine(int cellX, int cellY, ulong bridgeId, StructureCell.Line line, in Frame frame)
+    private static void CacheCellBridgeLine(int cellX, int cellY, ulong bridgeId, StructureCell.Line line,
+        in Frame frame, Color roadColour, float roadSurfaceCode)
     {
         long cellKey = StructureIdentity.PackCellKey(cellX, cellY);
         lock (s_cellBridgeCacheLock)
@@ -57,12 +63,12 @@ public static partial class StructureNetwork
             {
                 if (list[i].BridgeId == bridgeId)
                 {
-                    list[i] = new CachedCellBridge(bridgeId, line, frame);
+                    list[i] = new CachedCellBridge(bridgeId, line, frame, roadColour, roadSurfaceCode);
                     return;
                 }
             }
 
-            list.Add(new CachedCellBridge(bridgeId, line, frame));
+            list.Add(new CachedCellBridge(bridgeId, line, frame, roadColour, roadSurfaceCode));
         }
     }
 
@@ -98,7 +104,9 @@ public static partial class StructureNetwork
         {
             totalSamples += AddBridge(
                 bridges, snapshot[i].Line, in snapshot[i].Frame, map, cellX, cellY, segmentedDamage,
-                cacheLine: false);
+                cacheLine: false,
+                roadColourOverride: snapshot[i].RoadColour,
+                roadSurfaceCode: snapshot[i].RoadSurfaceCode);
         }
 
         return totalSamples;
@@ -269,7 +277,7 @@ public static partial class StructureNetwork
 
     private static int AddBridge(NetMesh mesh, StructureCell.Line line, in Frame frame,
         ITerrainSource map, int cellX = 0, int cellY = 0, ISegmentedDamageReader? segmentedDamage = null,
-        bool cacheLine = true)
+        bool cacheLine = true, Color? roadColourOverride = null, float roadSurfaceCode = 0.0f)
     {
         List<Sample> s = Densify(line, frame, DeckStep);
         if (s.Count < 2)
@@ -291,6 +299,7 @@ public static partial class StructureNetwork
             s, lift, thickness, map, map as IWaterSurfaceProvider, ground.AsSpan(0, s.Count));
         RaiseEndsToApproach(s, line, map, lift, length);
 
+        Color roadColour = roadColourOverride ?? KindColour(line.Kind);
         int sectionCount = BridgeGeometry.ComputeBridgeSectionCount(length, type);
         bool hasSeg = false;
         SegmentedStructureSnapshot seg = default;
@@ -299,7 +308,7 @@ public static partial class StructureNetwork
             ulong bridgeId = BridgeGeometry.ComputeCellBridgeId(cellX, cellY, line);
             if (cacheLine && Math.Abs(frame.CentreEast - frame.OriginEast) < 2500.0)
             {
-                CacheCellBridgeLine(cellX, cellY, bridgeId, line, in frame);
+                CacheCellBridgeLine(cellX, cellY, bridgeId, line, in frame, roadColour, roadSurfaceCode);
             }
 
             if (segmentedDamage is not null)
@@ -327,13 +336,12 @@ public static partial class StructureNetwork
 
         bool masonry = type is StructureCell.Bridge.StoneArch or StructureCell.Bridge.Viaduct;
         double half = line.Width * 0.5 + (line.IsRail ? 0.8 : 0.7);
-        Color roadColour = KindColour(line.Kind);
         Color walkColour = masonry ? MasonryColour : PierColour;
         Color sideColour = masonry ? MasonryColour : SteelColour;
 
         if (!hasSeg)
         {
-            AddStrip(mesh, s, frame, line.Width * 0.5, roadColour);
+            AddStrip(mesh, s, frame, line.Width * 0.5, roadColour, roadSurfaceCode);
             List<Sample> walkway = t_bridgeWalkway ??= new List<Sample>(s.Count);
             walkway.Clear();
             if (walkway.Capacity < s.Count) walkway.Capacity = s.Count;
@@ -350,7 +358,7 @@ public static partial class StructureNetwork
         else
         {
             AddSegmentedDeckAndEdges(mesh, s, frame, length, line.Width * 0.5, half,
-                thickness, roadColour, walkColour, sideColour, masonry, sectionCount, in seg);
+                thickness, roadColour, walkColour, sideColour, masonry, sectionCount, in seg, roadSurfaceCode);
         }
 
         int spans = BridgeGeometry.ComputeVisualSpanCount(length, type);
@@ -445,7 +453,8 @@ public static partial class StructureNetwork
         Color sideColour,
         bool masonry,
         int sectionCount,
-        in SegmentedStructureSnapshot seg)
+        in SegmentedStructureSnapshot seg,
+        float roadSurfaceCode = 0.0f)
     {
         double pHeight = masonry ? 1.0 : 1.1;
         double pThick = masonry ? 0.45 : 0.12;
@@ -496,7 +505,8 @@ public static partial class StructureNetwork
             Vector3 rr1 = frame.Local(s[i + 1].East - nx1 * roadHalf, s[i + 1].North - ny1 * roadHalf, s[i + 1].Y);
             mesh.Quad(rl0, rr0, rr1, rl1,
                 new Vector2(-(float)roadHalf, a0), new Vector2((float)roadHalf, a0),
-                new Vector2((float)roadHalf, a1), new Vector2(-(float)roadHalf, a1), rc);
+                new Vector2((float)roadHalf, a1), new Vector2(-(float)roadHalf, a1),
+                rc, (float)roadHalf, roadSurfaceCode);
 
             // Walkway deck slab
             Vector3 wl0 = frame.Local(s[i].East + nx0 * totalHalf, s[i].North + ny0 * totalHalf, s[i].Y - 0.02);

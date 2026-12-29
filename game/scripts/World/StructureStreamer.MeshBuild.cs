@@ -19,6 +19,9 @@ namespace IronSkies.Game.World;
 
 public sealed partial class StructureStreamer : Node3D
 {
+    private RoadUrbanGrid? _bridgeUrbanGrid;
+    private StructureCell.Data? _bridgeUrbanGridData;
+
     // ---------------------------------------------------------------- finishing
 
     private Job? StartJob(Decoded decoded, long key)
@@ -152,6 +155,8 @@ public sealed partial class StructureStreamer : Node3D
         }
 
         var frame = new StructureNetwork.Frame(originEast, originNorth, centreEast, centreNorth);
+        bool isBlock = request.Kind == Kind.Block;
+        RoadRegionStyle bridgeRoadRegion = RoadSurfaceModel.RegionFromKitId(PaletteOf(request).Kit.Id);
         while (job.LineIndex < data.Lines.Length)
         {
             StructureCell.Line line = data.Lines[job.LineIndex];
@@ -166,10 +171,19 @@ public sealed partial class StructureStreamer : Node3D
                     job.BridgeIds.Add(BridgeGeometry.ComputeCellBridgeId(cellX, cellY, line));
                 }
 
+                if (!ReferenceEquals(_bridgeUrbanGridData, data))
+                {
+                    _bridgeUrbanGrid ??= new RoadUrbanGrid();
+                    _bridgeUrbanGrid.Populate(data, originEast, originNorth, size, isBlock);
+                    _bridgeUrbanGridData = data;
+                }
+
+                var bridgeSurface = new StructureNetwork.RoadSurfaceContext(bridgeRoadRegion, _bridgeUrbanGrid);
                 StructureNetwork.AddLine(
                     job.Roads, job.Bridges, line, frame, _map,
-                    isBlock: request.Kind == Kind.Block,
-                    cellX: cellX, cellY: cellY, segmentedDamage: _destructionState);
+                    isBlock: isBlock,
+                    cellX: cellX, cellY: cellY, segmentedDamage: _destructionState,
+                    surface: bridgeSurface);
                 job.LineIndex++;
                 if (Elapsed(start) >= budgetMilliseconds)
                 {
@@ -180,6 +194,11 @@ public sealed partial class StructureStreamer : Node3D
             }
 
             job.LineIndex++;
+        }
+
+        if (ReferenceEquals(_bridgeUrbanGridData, data))
+        {
+            _bridgeUrbanGridData = null;
         }
 
         if (request.Kind == Kind.Block && !StepPartitionNetworkQuadrants(

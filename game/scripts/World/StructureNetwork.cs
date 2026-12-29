@@ -69,34 +69,34 @@ public sealed class NetMesh
     }
 
     public void Quad(Vector3 a, Vector3 b, Vector3 c, Vector3 d,
-        Vector2 ua, Vector2 ub, Vector2 uc, Vector2 ud, Color colour, float halfWidth = 0.0f)
+        Vector2 ua, Vector2 ub, Vector2 uc, Vector2 ud, Color colour, float halfWidth = 0.0f, float surfaceCode = 0.0f)
     {
-        Add(a, ua, colour, halfWidth);
-        Add(b, ub, colour, halfWidth);
-        Add(c, uc, colour, halfWidth);
-        Add(a, ua, colour, halfWidth);
-        Add(c, uc, colour, halfWidth);
-        Add(d, ud, colour, halfWidth);
+        Add(a, ua, colour, halfWidth, surfaceCode);
+        Add(b, ub, colour, halfWidth, surfaceCode);
+        Add(c, uc, colour, halfWidth, surfaceCode);
+        Add(a, ua, colour, halfWidth, surfaceCode);
+        Add(c, uc, colour, halfWidth, surfaceCode);
+        Add(d, ud, colour, halfWidth, surfaceCode);
     }
 
     public void QuadGradient(Vector3 a, Vector3 b, Vector3 c, Vector3 d,
         Vector2 ua, Vector2 ub, Vector2 uc, Vector2 ud,
-        Color ca, Color cb, Color cc, Color cd, float halfWidth = 0.0f)
+        Color ca, Color cb, Color cc, Color cd, float halfWidth = 0.0f, float surfaceCode = 0.0f)
     {
-        Add(a, ua, ca, halfWidth);
-        Add(b, ub, cb, halfWidth);
-        Add(c, uc, cc, halfWidth);
-        Add(a, ua, ca, halfWidth);
-        Add(c, uc, cc, halfWidth);
-        Add(d, ud, cd, halfWidth);
+        Add(a, ua, ca, halfWidth, surfaceCode);
+        Add(b, ub, cb, halfWidth, surfaceCode);
+        Add(c, uc, cc, halfWidth, surfaceCode);
+        Add(a, ua, ca, halfWidth, surfaceCode);
+        Add(c, uc, cc, halfWidth, surfaceCode);
+        Add(d, ud, cd, halfWidth, surfaceCode);
     }
 
     public void Triangle(Vector3 a, Vector3 b, Vector3 c,
-        Vector2 ua, Vector2 ub, Vector2 uc, Color colour, float halfWidth = 0.0f)
+        Vector2 ua, Vector2 ub, Vector2 uc, Color colour, float halfWidth = 0.0f, float surfaceCode = 0.0f)
     {
-        Add(a, ua, colour, halfWidth);
-        Add(b, ub, colour, halfWidth);
-        Add(c, uc, colour, halfWidth);
+        Add(a, ua, colour, halfWidth, surfaceCode);
+        Add(b, ub, colour, halfWidth, surfaceCode);
+        Add(c, uc, colour, halfWidth, surfaceCode);
     }
 
     /// <summary>
@@ -105,20 +105,20 @@ public sealed class NetMesh
     /// </summary>
     public void QuadCw(Vector3 a, Vector3 b, Vector3 c, Vector3 d,
         Vector2 ua, Vector2 ub, Vector2 uc, Vector2 ud,
-        Vector3 outwardNormal, Color colour, float halfWidth = 0.0f)
+        Vector3 outwardNormal, Color colour, float halfWidth = 0.0f, float surfaceCode = 0.0f)
     {
-        TriangleCw(a, b, c, ua, ub, uc, outwardNormal, colour, halfWidth);
-        TriangleCw(a, c, d, ua, uc, ud, outwardNormal, colour, halfWidth);
+        TriangleCw(a, b, c, ua, ub, uc, outwardNormal, colour, halfWidth, surfaceCode);
+        TriangleCw(a, c, d, ua, uc, ud, outwardNormal, colour, halfWidth, surfaceCode);
     }
 
     /// <summary>
     /// Emits a double-sided quad (front and back) for thin planar details rendered under <c>cull_back</c>.
     /// </summary>
     public void QuadDoubleSided(Vector3 a, Vector3 b, Vector3 c, Vector3 d,
-        Vector2 ua, Vector2 ub, Vector2 uc, Vector2 ud, Color colour, float halfWidth = 0.0f)
+        Vector2 ua, Vector2 ub, Vector2 uc, Vector2 ud, Color colour, float halfWidth = 0.0f, float surfaceCode = 0.0f)
     {
-        Quad(a, b, c, d, ua, ub, uc, ud, colour, halfWidth);
-        Quad(a, d, c, b, ua, ud, uc, ub, colour, halfWidth);
+        Quad(a, b, c, d, ua, ub, uc, ud, colour, halfWidth, surfaceCode);
+        Quad(a, d, c, b, ua, ud, uc, ub, colour, halfWidth, surfaceCode);
     }
 
     /// <summary>
@@ -126,10 +126,10 @@ public sealed class NetMesh
     /// </summary>
     public void QuadGradientCw(Vector3 a, Vector3 b, Vector3 c, Vector3 d,
         Vector2 ua, Vector2 ub, Vector2 uc, Vector2 ud,
-        Vector3 outwardNormal, Color ca, Color cb, Color cc, Color cd, float halfWidth = 0.0f)
+        Vector3 outwardNormal, Color ca, Color cb, Color cc, Color cd, float halfWidth = 0.0f, float surfaceCode = 0.0f)
     {
-        TriangleGradientCw(a, b, c, ua, ub, uc, outwardNormal, ca, cb, cc, halfWidth);
-        TriangleGradientCw(a, c, d, ua, uc, ud, outwardNormal, ca, cc, cd, halfWidth);
+        TriangleGradientCw(a, b, c, ua, ub, uc, outwardNormal, ca, cb, cc, halfWidth, surfaceCode);
+        TriangleGradientCw(a, c, d, ua, uc, ud, outwardNormal, ca, cc, cd, halfWidth, surfaceCode);
     }
 
     /// <summary>
@@ -138,7 +138,7 @@ public sealed class NetMesh
     /// </summary>
     public void TriangleCw(Vector3 a, Vector3 b, Vector3 c,
         Vector2 ua, Vector2 ub, Vector2 uc,
-        Vector3 outwardNormal, Color colour, float halfWidth = 0.0f)
+        Vector3 outwardNormal, Color colour, float halfWidth = 0.0f, float surfaceCode = 0.0f)
     {
         if (StructureStreamingMath.ShouldFlipToCw(
                 a.X, a.Y, a.Z, b.X, b.Y, b.Z, c.X, c.Y, c.Z,
@@ -148,14 +148,14 @@ public sealed class NetMesh
             (ub, uc) = (uc, ub);
         }
 
-        Add(a, ua, colour, halfWidth);
-        Add(b, ub, colour, halfWidth);
-        Add(c, uc, colour, halfWidth);
+        Add(a, ua, colour, halfWidth, surfaceCode);
+        Add(b, ub, colour, halfWidth, surfaceCode);
+        Add(c, uc, colour, halfWidth, surfaceCode);
     }
 
     private void TriangleGradientCw(Vector3 a, Vector3 b, Vector3 c,
         Vector2 ua, Vector2 ub, Vector2 uc,
-        Vector3 outwardNormal, Color ca, Color cb, Color cc, float halfWidth = 0.0f)
+        Vector3 outwardNormal, Color ca, Color cb, Color cc, float halfWidth = 0.0f, float surfaceCode = 0.0f)
     {
         if (StructureStreamingMath.ShouldFlipToCw(
                 a.X, a.Y, a.Z, b.X, b.Y, b.Z, c.X, c.Y, c.Z,
@@ -166,16 +166,16 @@ public sealed class NetMesh
             (cb, cc) = (cc, cb);
         }
 
-        Add(a, ua, ca, halfWidth);
-        Add(b, ub, cb, halfWidth);
-        Add(c, uc, cc, halfWidth);
+        Add(a, ua, ca, halfWidth, surfaceCode);
+        Add(b, ub, cb, halfWidth, surfaceCode);
+        Add(c, uc, cc, halfWidth, surfaceCode);
     }
 
-    private void Add(Vector3 position, Vector2 uv, Color colour, float halfWidth)
+    private void Add(Vector3 position, Vector2 uv, Color colour, float halfWidth, float surfaceCode = 0.0f)
     {
         Vertices.Add(position);
         Uv.Add(uv);
-        Uv2.Add(new Vector2(halfWidth, 0.0f));
+        Uv2.Add(new Vector2(halfWidth, surfaceCode));
         Colors.Add(colour);
     }
 
@@ -264,17 +264,116 @@ public static partial class StructureNetwork
             new((float)(east - CentreEast), (float)y, (float)-(north - CentreNorth));
     }
 
-    public static Color KindColour(StructureCell.LineKind kind) => kind switch
+    /// <summary>Regional and local urbanity context for deterministic road surface classification.</summary>
+    public readonly struct RoadSurfaceContext
     {
-        StructureCell.LineKind.Primary => new Color(0.33f, 0.32f, 0.30f, Road),
-        StructureCell.LineKind.Secondary => new Color(0.37f, 0.35f, 0.32f, Road),
-        StructureCell.LineKind.Tertiary => new Color(0.42f, 0.39f, 0.34f, Road),
-        StructureCell.LineKind.Minor => new Color(0.47f, 0.43f, 0.37f, Road),
-        StructureCell.LineKind.Lane => new Color(0.52f, 0.46f, 0.36f, Road),
-        StructureCell.LineKind.Rail => new Color(0.40f, 0.38f, 0.35f, Rail),
-        StructureCell.LineKind.RailService => new Color(0.36f, 0.33f, 0.30f, Rail),
-        _ => new Color(0.42f, 0.40f, 0.36f, Rail),
-    };
+        public readonly RoadRegionStyle Region;
+        public readonly RoadUrbanGrid? UrbanGrid;
+        internal readonly bool HasValue;
+
+        public RoadSurfaceContext(RoadRegionStyle region, RoadUrbanGrid? urbanGrid = null)
+        {
+            Region = region;
+            UrbanGrid = urbanGrid;
+            HasValue = true;
+        }
+
+        public float SampleUrbanity(double worldEast, double worldNorth) =>
+            UrbanGrid?.SampleUrbanity(worldEast, worldNorth) ?? 0.0f;
+    }
+
+    [ThreadStatic]
+    private static double t_lastTileOriginEast;
+    [ThreadStatic]
+    private static double t_lastTileOriginNorth;
+    [ThreadStatic]
+    private static bool t_lastTileIsBlock;
+    [ThreadStatic]
+    private static bool t_hasLastTileContext;
+    [ThreadStatic]
+    private static RoadSurfaceContext t_lastTileContext;
+
+    /// <summary>
+    /// Records the current worker thread's tile road-surface context so subsequent bridge calls
+    /// for the same tile (e.g. parallel immediate prewarm) reuse the populated urban grid and
+    /// regional style with zero extra allocations.
+    /// </summary>
+    internal static void SetThreadTileSurfaceContext(
+        double originEast, double originNorth, bool isBlock, in RoadSurfaceContext context)
+    {
+        t_lastTileOriginEast = originEast;
+        t_lastTileOriginNorth = originNorth;
+        t_lastTileIsBlock = isBlock;
+        t_lastTileContext = context;
+        t_hasLastTileContext = true;
+    }
+
+    private static RoadSurfaceContext ResolveContext(
+        in Frame frame, bool isBlock, in RoadSurfaceContext surface)
+    {
+        if (surface.HasValue)
+        {
+            return surface;
+        }
+
+        if (t_hasLastTileContext
+            && t_lastTileIsBlock == isBlock
+            && t_lastTileOriginEast == frame.OriginEast
+            && t_lastTileOriginNorth == frame.OriginNorth)
+        {
+            return t_lastTileContext;
+        }
+
+        return surface;
+    }
+
+    private static void ResolveLineSurface(
+        StructureCell.Line line,
+        in Frame frame,
+        bool isBlock,
+        in RoadSurfaceContext surface,
+        out Color colour,
+        out float surfaceCode)
+    {
+        if (line.IsRail)
+        {
+            colour = KindColour(line.Kind);
+            surfaceCode = 0.0f;
+            return;
+        }
+
+        RoadSurfaceContext ctx = ResolveContext(in frame, isBlock, in surface);
+        RoadSurfaceModel.ComputeLineMidpoint(line, frame.OriginEast, frame.OriginNorth, out double midE, out double midN);
+        float urbanity = ctx.SampleUrbanity(midE, midN);
+        RoadSurfaceStyle style = RoadSurfaceModel.Classify(line.Kind, midE, midN, line.Width, urbanity, ctx.Region);
+        colour = new Color(style.R, style.G, style.B, Road);
+        surfaceCode = style.ShaderCode;
+    }
+
+    /// <summary>
+    /// True when a network mesh vertex colour belongs to a road ribbon/deck (<c>COLOR.a ≈ 0.25</c>)
+    /// or railway track bed (<c>COLOR.a ≈ 0.50</c>), independent of surface RGB tinting.
+    /// </summary>
+    public static bool IsSurfaceDeck(Color color, bool isRail) =>
+        isRail
+            ? color.A > 0.37f && color.A < 0.62f
+            : color.A > 0.12f && color.A < 0.37f;
+
+    public static Color KindColour(StructureCell.LineKind kind)
+    {
+        if (kind is StructureCell.LineKind.Rail or StructureCell.LineKind.NarrowGauge or StructureCell.LineKind.RailService)
+        {
+            return kind switch
+            {
+                StructureCell.LineKind.Rail => new Color(0.40f, 0.38f, 0.35f, Rail),
+                StructureCell.LineKind.RailService => new Color(0.36f, 0.33f, 0.30f, Rail),
+                _ => new Color(0.42f, 0.40f, 0.36f, Rail),
+            };
+        }
+
+        RoadSurfaceStyle style = RoadSurfaceModel.ClassifyDefault(kind);
+        return new Color(style.R, style.G, style.B, Road);
+    }
 
     internal static double Lift(StructureCell.LineKind kind) => kind switch
     {
@@ -292,17 +391,21 @@ public static partial class StructureNetwork
     /// <summary>Adds one network line; returns the number of height samples taken.</summary>
     public static int AddLine(NetMesh roads, NetMesh bridges, StructureCell.Line line,
         in Frame frame, ITerrainSource map, bool isBlock = false,
-        int cellX = 0, int cellY = 0, ISegmentedDamageReader? segmentedDamage = null)
+        int cellX = 0, int cellY = 0, ISegmentedDamageReader? segmentedDamage = null,
+        RoadSurfaceContext surface = default)
     {
         if (line.Points.Length < 4)
         {
             return 0;
         }
 
+        ResolveLineSurface(line, in frame, isBlock, in surface, out Color lineColour, out float surfaceCode);
+
         if ((line.Flags & StructureCell.LineBridge) != 0
             && line.Bridge != StructureCell.Bridge.None)
         {
-            return AddBridge(bridges, line, frame, map, cellX, cellY, segmentedDamage);
+            return AddBridge(bridges, line, frame, map, cellX, cellY, segmentedDamage,
+                cacheLine: true, roadColourOverride: lineColour, roadSurfaceCode: surfaceCode);
         }
 
         double lift = Lift(line.Kind);
@@ -321,7 +424,7 @@ public static partial class StructureNetwork
         }
 
         List<Sample> simplified = Simplify(samples, isBlock, line.IsRail);
-        AddStrip(roads, simplified, frame, line.Width * 0.5, KindColour(line.Kind));
+        AddStrip(roads, simplified, frame, line.Width * 0.5, lineColour, surfaceCode);
         if (nearWater)
         {
             AddRoadWalls(roads, simplified, t_waterCrossings!, frame, map, line.Width * 0.5);
@@ -361,13 +464,29 @@ public static partial class StructureNetwork
     /// at <see cref="JunctionCapPlan.SurfaceLift"/> below the highest road class.
     /// </summary>
     public static void AddJunctionCap(NetMesh roads, in JunctionCapPlan cap,
-        in Frame frame, ITerrainSource map)
+        in Frame frame, ITerrainSource map, RoadSurfaceContext surface = default)
     {
         const int sides = 8;
         double r = cap.Radius;
         double lift = cap.SurfaceLift;
         float rf = (float)r;
-        Color colour = KindColour(cap.HighestKind);
+        Color colour;
+        float surfaceCode = 0.0f;
+        if (cap.HighestKind is StructureCell.LineKind.Rail
+            or StructureCell.LineKind.NarrowGauge
+            or StructureCell.LineKind.RailService)
+        {
+            colour = KindColour(cap.HighestKind);
+        }
+        else
+        {
+            RoadSurfaceContext ctx = surface.HasValue ? surface : ResolveContext(in frame, isBlock: false, in surface);
+            float urbanity = ctx.SampleUrbanity(cap.East, cap.North);
+            RoadSurfaceStyle style = RoadSurfaceModel.Classify(
+                cap.HighestKind, cap.East, cap.North, (float)(r * 2.0), urbanity, ctx.Region);
+            colour = new Color(style.R, style.G, style.B, Road);
+            surfaceCode = style.ShaderCode;
+        }
 
         // Rim and centre sit on the drawn ground; a ridge under a wedge lifts the whole apron.
         var terrain = new DrawnTerrain();
@@ -402,7 +521,7 @@ public static partial class StructureNetwork
             Vector3 next = frame.Local(rimE[rim], rimN[rim], rimY[rim] + lift);
             Vector2 uvPrev = new(rf * 0.68f, (k - 1) * rf * 0.8f);
             Vector2 uvNext = new(rf * 0.68f, k * rf * 0.8f);
-            roads.TriangleCw(center, next, prev, centerUv, uvNext, uvPrev, Vector3.Up, colour, rf);
+            roads.TriangleCw(center, next, prev, centerUv, uvNext, uvPrev, Vector3.Up, colour, rf, surfaceCode);
             prev = next;
         }
     }
@@ -696,9 +815,9 @@ public static partial class StructureNetwork
         return samples;
     }
 
-    /// <summary>Flat ribbon through samples with mitred joints (UV: across, along).</summary>
+    /// <summary>Flat ribbon through samples with mitred joints (UV: across, along; UV2: half-width, surface code).</summary>
     private static void AddStrip(NetMesh mesh, List<Sample> s, in Frame frame, double half,
-        Color colour)
+        Color colour, float surfaceCode = 0.0f)
     {
         if (s.Count < 2)
         {
@@ -727,7 +846,7 @@ public static partial class StructureNetwork
             float a0 = (float)s[i].Along, a1 = (float)s[i + 1].Along;
             mesh.QuadCw(left[i], left[i + 1], right[i + 1], right[i],
                 new Vector2(-h, a0), new Vector2(-h, a1), new Vector2(h, a1), new Vector2(h, a0),
-                Vector3.Up, colour, h);
+                Vector3.Up, colour, h, surfaceCode);
         }
     }
 
