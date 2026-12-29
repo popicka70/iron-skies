@@ -468,7 +468,7 @@
     "pause.yes": "Ja",
     "pause.no": "Nein",
     "hud.key_legend_sp": "W/S Schub  B Bremse  SPACE Feuer  C Kam  [ \\\\ ] FOV  RMB Sicht  PgUp/Dn Sitz  F Klapp  G Fahrw  K/L Kühl  I/O Gem  U Lad  E/A/R Trim ,/.  Z Rst  X Ext  T/Y Last  F7 Schütz  V Bomb  Strg+C Bes  ↑/↓ Höhe  ←/→ Quer  A/D Seite  H HUD  F9/F10",
-    "hud.key_legend_mp": "W/S Schub  Space Feuer  [ \\\\ ] FOV  F Klapp  G Fahrw  B Bremse  I/O Gem  E/A/R Trim ,/.  Z Rst  X Ext  T/Y Last  F7 Schütz  V Bomb  Strg+C Bes  H HUD  F9/F10",
+    "hud.key_legend_mp": "W/S Schub  Space Feuer  [ \\\\ ] FOV  F Klapp  G Fahrw  B Bremse  I/O Gem  E/A/R Trim ,/.  Z Rst  X Ext  T/Y Last  F7 Schütz  V Bomb  Strg+C Bes  H HUD  F9/F10  Tab GCI",
     "hud.banner.mission_failed": "EINSATZ GESCHEITERT — R FÜR NEUSTART",
     "hud.banner.mission_complete": "EINSATZ ERFÜLLT  {0} — R FÜR ERNEUTEN FLUG",
     "hud.banner.takeoff_prompt": "W HALTEN — BEI 90–100 MPH SANFT ZIEHEN",
@@ -1247,6 +1247,23 @@
     "online.ready.air_gate_short": "Luft {0} m",
     "admin.ops.play_mode_pvp": "Wettkampf (Spieler gegen Spieler)",
     "admin.ops.play_mode_coop": "Koop ({0} Spieler gegen KI)",
-    "admin.ops.apply_mode_button": "Modus anwenden"
+    "admin.ops.apply_mode_button": "Modus anwenden",
+    "radio.gci.action_vector": "Jägerleitstelle: Gefechtskurs — {0} Peilung {1}°, {2} km, Höhe {3}, Kurs {4} ({5}).",
+    "radio.gci.strike_vector": "Jägerleitstelle: Zielkurs — Ziel Peilung {0}°, {1} km im Sektor {2}.",
+    "radio.gci.supply_vector": "Jägerleitstelle: Versorgungskurs — Kurs {0}°, {1} km nach {2}.",
+    "radio.gci.patrol_vector": "Jägerleitstelle: Luftkampf gemeldet Peilung {0}°, {1} km über {2} — Kurs {0}°.",
+    "online.radio.tag_gci": "LEIT",
+    "online.radio.tag_ops": "OPS",
+    "online.radio.tag_pilot": "PILOT",
+    "input.action.radio_request_vector": "Funk: Jägerleitkurs anfordern",
+    "online.pace.fast_badge": "SCHNELL",
+    "online.pace.medium_badge": "MITTEL",
+    "online.pace.long_term_badge": "LANGZEIT",
+    "online.pace.tag_fast": "SCHNELL",
+    "online.pace.tag_medium": "MITTEL",
+    "online.pace.tag_long_term": "LANG",
+    "admin.ops.pace_all": "Alle Tempi",
+    "online.op.caen_scramble.title": "Alarmstart Brückenkopf Caen — Schneller Luftkampf",
+    "online.op.caen_scramble.briefing": "20.06.1944 — Schnelle 25-Minuten-Alarmstarts über Bayeux, Omaha und Caen mit nahen Luftstarttoren in mehreren Höhen und aktiver Funkführung."
   }
 }

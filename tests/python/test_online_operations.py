@@ -260,14 +260,14 @@ class OnlineOperationsValidatorTests(unittest.TestCase):
             errors_empty_links,
         )
 
-    def test_all_eleven_shipped_operations_and_five_playlists_validate_cleanly(self) -> None:
+    def test_all_twelve_shipped_operations_and_eight_playlists_validate_cleanly(self) -> None:
         errors, op_count, playlist_count = checker.validate_operations_and_playlists_dir(
             checker.DEFAULT_OPERATIONS_DIR,
             self.catalogs,
         )
         self.assertEqual(errors, [])
-        self.assertEqual(op_count, 11)
-        self.assertEqual(playlist_count, 5)
+        self.assertEqual(op_count, 12)
+        self.assertEqual(playlist_count, 8)
 
         playlist_path = checker.DEFAULT_OPERATIONS_DIR / "default-playlist.json"
         playlist = json.loads(playlist_path.read_text(encoding="utf-8"))
@@ -289,6 +289,7 @@ class OnlineOperationsValidatorTests(unittest.TestCase):
             "big-week-strategic-raids-1944",
             "blitz-london-swarm-defense-1940",
             "ruhr-bomber-swarm-defense-1945",
+            "caen-scramble-1944",
         ]
         self.assertEqual(playlist["operations"], expected_theatre_order + expected_new_order)
 
@@ -329,17 +330,19 @@ class OnlineOperationsValidatorTests(unittest.TestCase):
             self.assertTrue(exp_facs.issubset(facs), f"{op_slug} facilities {facs} missing {exp_facs}")
             self.assertTrue(exp_aaa.issubset(aaas), f"{op_slug} aaa {aaas} missing {exp_aaa}")
 
-        # Verify the 5 Spec 0143 mission-variety & Co-op operations + 4 themed playlists.
+        # Verify the 6 Spec 0143/0147 mission-variety & Co-op operations + themed/pace playlists.
         expected_new_meta = {
-            "channel-fighter-sweep-1944": ("fast_air_combat", "pvp", "allies"),
-            "kursk-air-supremacy-1943": ("fast_air_combat", "pvp", "allies"),
-            "big-week-strategic-raids-1944": ("long_range_bomber", "pvp", "allies"),
-            "blitz-london-swarm-defense-1940": ("bomber_swarm_defense", "coop", "allies"),
-            "ruhr-bomber-swarm-defense-1945": ("bomber_swarm_defense", "coop", "axis"),
+            "caen-scramble-1944": ("fast_air_combat", "fast", "pvp", "allies"),
+            "channel-fighter-sweep-1944": ("fast_air_combat", "fast", "pvp", "allies"),
+            "kursk-air-supremacy-1943": ("fast_air_combat", "fast", "pvp", "allies"),
+            "big-week-strategic-raids-1944": ("long_range_bomber", "long_term", "pvp", "allies"),
+            "blitz-london-swarm-defense-1940": ("bomber_swarm_defense", "fast", "coop", "allies"),
+            "ruhr-bomber-swarm-defense-1945": ("bomber_swarm_defense", "medium", "coop", "axis"),
         }
-        for op_slug, (exp_profile, exp_mode, exp_coop_side) in expected_new_meta.items():
+        for op_slug, (exp_profile, exp_pace, exp_mode, exp_coop_side) in expected_new_meta.items():
             op = json.loads((checker.DEFAULT_OPERATIONS_DIR / f"{op_slug}.json").read_text(encoding="utf-8"))
             self.assertEqual(op["missionProfile"], exp_profile)
+            self.assertEqual(op["missionPace"], exp_pace)
             self.assertEqual(op["defaultPlayMode"], exp_mode)
             self.assertEqual(op["defaultCoopCoalition"], exp_coop_side)
             self.assertEqual(op["aiTuning"]["preferredDefaultSpawn"], "air_gate")
@@ -348,6 +351,9 @@ class OnlineOperationsValidatorTests(unittest.TestCase):
             self.assertGreaterEqual(len(gate_afs), 6, f"{op_slug} air_gate airfields")
 
         for themed_pl in (
+            "fast-paced-playlist.json",
+            "medium-paced-playlist.json",
+            "long-term-playlist.json",
             "fast-combat-playlist.json",
             "bomber-ops-playlist.json",
             "coop-bomber-defense-playlist.json",
@@ -365,6 +371,7 @@ class OnlineOperationsValidatorTests(unittest.TestCase):
     def test_rejects_invalid_mission_profile_play_mode_coop_side_and_ai_tuning(self) -> None:
         op = self._clone_normandy()
         op["missionProfile"] = "arcade_dogfight"
+        op["missionPace"] = "hyper_fast"
         op["defaultPlayMode"] = "battle_royale"
         op["defaultCoopCoalition"] = "neutral"
         op["aiTuning"] = {

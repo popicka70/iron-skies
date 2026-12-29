@@ -468,7 +468,7 @@
     "pause.yes": "Так",
     "pause.no": "Не",
     "hud.key_legend_sp": "W/S газ  B торм.  SPACE агонь  C кам.  [ \\\\ ] FOV  RMB агляд  PgUp/Dn сядз.  F закр.  G шасі  K/L рад.  I/O сум.  U нагн.  E/A/R трым. ,/.  Z скід  X вогн.  T/Y падв.  F7 стр.  V бомб.  Ctrl+C эк.  ↑/↓ танг.  ←/→ крэн  A/D руль  H HUD  F9/F10",
-    "hud.key_legend_mp": "W/S газ  Space агонь  [ \\\\ ] FOV  F закр.  G шасі  B торм.  I/O сумесь  E/A/R трым. ,/.  Z скід  X вогнетуш.  T/Y падвесы  F7 стр.  V бомб.  Ctrl+C экіп.  H HUD  F9/F10",
+    "hud.key_legend_mp": "W/S газ  Space агонь  [ \\\\ ] FOV  F закр.  G шасі  B торм.  I/O сумесь  E/A/R трым. ,/.  Z скід  X вогнетуш.  T/Y падвесы  F7 стр.  V бомб.  Ctrl+C экіп.  H HUD  F9/F10  Tab GCI",
     "hud.banner.mission_failed": "МІСІЯ ПРАВАЛЕНА — R ДЛЯ ПАЎТОРУ",
     "hud.banner.mission_complete": "МІСІЯ ВЫКАНАНА  {0} — R ДЛЯ НОВАГА ВЫЛЕТУ",
     "hud.banner.takeoff_prompt": "ТРЫМАЙЦЕ W — ПЛАЎНА НА СЯБЕ НА 90–100 МІЛЬ/Г",
@@ -1247,6 +1247,23 @@
     "online.ready.air_gate_short": "Пав. {0} м",
     "admin.ops.play_mode_pvp": "Спаборніцкі (Гульцы супраць Гульцоў)",
     "admin.ops.play_mode_coop": "Каап ({0}: Гульцы супраць ШІ)",
-    "admin.ops.apply_mode_button": "Ужыць рэжым"
+    "admin.ops.apply_mode_button": "Ужыць рэжым",
+    "radio.gci.action_vector": "Навядзенне: Курс у бой — {0}, пеленг {1}°, {2} км, вышыня {3}, курс {4} ({5}).",
+    "radio.gci.strike_vector": "Навядзенне: Ударны курс — цэль па пеленгу {0}°, {1} км у сектары {2}.",
+    "radio.gci.supply_vector": "Навядзенне: Курс забеспячэння — трымайце {0}°, {1} км на {2}.",
+    "radio.gci.patrol_vector": "Навядзенне: Бой па пеленгу {0}°, {1} км над {2} — курс {0}°.",
+    "online.radio.tag_gci": "РЛС",
+    "online.radio.tag_ops": "ОПС",
+    "online.radio.tag_pilot": "ПІЛОТ",
+    "input.action.radio_request_vector": "Радыё: запытаць курс навядзення",
+    "online.pace.fast_badge": "ХУТКІ БОЙ",
+    "online.pace.medium_badge": "СЯРЭДНІ ТЭМП",
+    "online.pace.long_term_badge": "ДОЎГАТЭРМІНОВАЯ",
+    "online.pace.tag_fast": "ХУТК",
+    "online.pace.tag_medium": "СЯРЭД",
+    "online.pace.tag_long_term": "ДОЎГ",
+    "admin.ops.pace_all": "Усе тэмпы",
+    "online.op.caen_scramble.title": "Перахоп ля плацдарма Кан — Хуткі паветраны бой",
+    "online.op.caen_scramble.briefing": "20.06.1944 — Хуткія 25-хвілінныя паветраныя баі над Баё, Омахай і Канам з блізкімі паветранымі брамамі і радыёнавядзеннем."
   }
 }

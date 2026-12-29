@@ -9,11 +9,12 @@ using IronSkies.FlightModel.Online;
 namespace IronSkies.Game;
 
 /// <summary>
-/// Client-side Radar-Driven GCI radio callout handler and coarse fading sector-alert tracker
-/// (ADR-0063 / Spec 0128). Maps <see cref="OnlineGciVectorPacket"/> (<c>TypeGciVector = 51</c>)
-/// to the 4 localized <see cref="RadioMessageId"/> entries via <see cref="RadioCommsService"/>
-/// and feeds strictly coarse sector alert rings (never real-time enemy GPS pins or HUD markers)
-/// into <see cref="KneeboardMapPanel"/> and <see cref="ReadyRoomPanel"/>.
+/// Client-side Radar-Driven GCI &amp; Action Radio callout handler, synthesized WW2 VHF radio cue,
+/// on-demand <c>RequestVector</c> hotkey, and coarse fading sector-alert tracker
+/// (ADR-0063 / Spec 0128 / Spec 0147). Maps <see cref="OnlineGciVectorPacket"/>
+/// (<c>TypeGciVector = 51</c>) to localized <see cref="RadioMessageId"/> entries rendered in
+/// the dedicated <see cref="HudRadioFeedPanel"/> (never clobbered by status toasts) and feeds
+/// strictly coarse sector alert rings (never enemy GPS pins or HUD markers) into the maps.
 /// </summary>
 public sealed partial class MultiplayerMain : Node3D
 {
@@ -21,6 +22,7 @@ public sealed partial class MultiplayerMain : Node3D
     private const double DefaultGciVectorAlertSeconds = 45.0;
     private const double DefaultGciRadarLostAlertSeconds = 60.0;
     private const double DefaultGciCoarseRadiusKm = 22.0;
+    private const double ClientVectorRequestCooldownSeconds = 8.0;
 
     private static readonly string[] GciOctantLocaleKeys =
     [
@@ -36,15 +38,66 @@ public sealed partial class MultiplayerMain : Node3D
 
     private readonly List<OnlineGciSectorAlert> _onlineGciAlerts = new(MaxActiveGciAlerts);
     private AudioStreamPlayer? _gciVoicePlayer;
+    private AudioStreamWav? _vhfCueAdvisoryWav;
+    private AudioStreamWav? _vhfCueUrgentWav;
+    private AudioStreamWav? _vhfCuePilotKeyWav;
     private double _gciClockSeconds;
     private double _gciUiRefreshAccum;
+    private double _vectorRequestCooldownS;
+    private bool _prevVectorRequestKey;
 
     private void ClearOnlineGciAlerts()
     {
         _onlineGciAlerts.Clear();
+        _radioFeedPanel?.Clear();
         _readyRoomPanel?.UpdateGciAlerts(_onlineGciAlerts);
         _mpKneeboardPanel?.SetOnlineOperationOverlay(
             _client?.LatestFrontline, _client?.LatestObjectives, _client?.ActiveSortieCoalition, _onlineGciAlerts);
+    }
+
+    private void ReadMpRadioVectorControls()
+    {
+        if (_client is null || !_client.IsOnlineOpsSession || _localSim is null || _headlessClient)
+        {
+            _prevVectorRequestKey = false;
+            return;
+        }
+
+        bool down = FlightInput.Pressed(FlightAction.RadioRequestVector)
+            || HotasInput.Pressed(HotasButton.RadioRequestVector);
+        if (down && !_prevVectorRequestKey)
+        {
+            RequestOnlineActionVectorFromCockpit();
+        }
+
+        _prevVectorRequestKey = down;
+    }
+
+    private void RequestOnlineActionVectorFromCockpit()
+    {
+        if (_client is null || !_client.IsOnlineOpsSession || _localSim is null)
+            return;
+        if (_vectorRequestCooldownS > 0.0)
+            return;
+
+        _vectorRequestCooldownS = ClientVectorRequestCooldownSeconds;
+        _client.SendRequestVector();
+
+        double simTime = _tick * PhysicsDt;
+        string station = LocalizationService.Tr("radio.speaker.gci");
+        string callsign = !string.IsNullOrWhiteSpace(GameSettings.PlayerCallsign)
+            ? GameSettings.PlayerCallsign
+            : LocalizationService.Tr("radio.speaker.pilot");
+        RadioCommsEntry pilotCall = RadioCommsService.Emit(simTime, RadioMessageId.PilotRequestVectors, station, callsign);
+        if (!_headlessClient)
+        {
+            _radioFeedPanel?.PushMessage(
+                LocalizationService.Tr("online.radio.tag_pilot"),
+                pilotCall.FormattedText,
+                RadioFeedAccent.Pilot,
+                durationSeconds: 5.5);
+            TryPlaySynthesizedVhfCue(RadioFeedAccent.Pilot);
+        }
     }
 
     private void OnClientGciVector(OnlineGciVectorPacket packet)
@@ -70,8 +123,13 @@ public sealed partial class MultiplayerMain : Node3D
             out bool hasGeo);
 
         string sectorTag = string.IsNullOrWhiteSpace(sectorId) ? "ao" : sectorId;
+        bool isRadarGciKind = kind is OnlineGciCalloutKind.BanditVector
+            or OnlineGciCalloutKind.BomberRaid
+            or OnlineGciCalloutKind.RadarLost
+            or OnlineGciCalloutKind.TaskAssigned;
+        string logPrefix = isRadarGciKind ? "[online-gci]" : "[online-radio-guide]";
         GD.Print(string.Create(CultureInfo.InvariantCulture,
-            $"[online-gci] kind={kind} sector={sectorTag} bearing={packet.BearingDeg:000} " +
+            $"{logPrefix} kind={kind} sector={sectorTag} bearing={packet.BearingDeg:000} " +
             $"rangeKm={packet.RangeKm} angels={packet.AltitudeAngels} size={packet.ContactSize}"));
 
         RadioCommsEntry radioEntry = EmitLocalizedGciRadio(kind, packet, sectorName);
@@ -80,10 +138,22 @@ public sealed partial class MultiplayerMain : Node3D
         {
             if (_localSim is not null && !string.IsNullOrWhiteSpace(radioEntry.FormattedText))
             {
-                ShowHeadTrackStatus(radioEntry.FormattedText, 7.5);
+                RadioFeedAccent accent = AccentForCalloutKind(kind);
+                string tag = TagForCalloutKind(kind);
+                if (_radioFeedPanel is not null)
+                {
+                    _radioFeedPanel.PushMessage(tag, radioEntry.FormattedText, accent);
+                }
+                else
+                {
+                    ShowHeadTrackStatus(radioEntry.FormattedText, 7.5);
+                }
             }
 
-            TryPlayGciVoiceClip(radioEntry.VoiceClipPath);
+            if (!TryPlayGciVoiceClip(radioEntry.VoiceClipPath))
+            {
+                TryPlaySynthesizedVhfCue(AccentForCalloutKind(kind));
+            }
         }
 
         if (hasGeo)
@@ -118,6 +188,31 @@ public sealed partial class MultiplayerMain : Node3D
         }
 
         _gciClockSeconds += delta;
+        if (_vectorRequestCooldownS > 0.0)
+        {
+            _vectorRequestCooldownS = Math.Max(0.0, _vectorRequestCooldownS - delta);
+        }
+
+        if (!_headlessClient && _radioFeedPanel is not null)
+        {
+            bool hoodedEyepiece = _cameraMode == CameraMode.Bombardier && _mpBombardierEyepiece;
+            bool canShowRadio = _hasWelcome
+                && _localSim is not null
+                && _hudVisible
+                && !hoodedEyepiece
+                && !_inGameMenu.IsOpen
+                && !GetTree().Paused
+                && !IsOnlineOpsUiOpen();
+            _radioFeedPanel.Tick(
+                delta,
+                canShowRadio,
+                GameSettings.HudScale,
+                GameSettings.UiTextScale,
+                GetViewport().GetVisibleRect().Size,
+                GameSettings.ColorVision,
+                GameSettings.HudHighContrast);
+        }
+
         if (_onlineGciAlerts.Count == 0)
         {
             return;
@@ -153,6 +248,8 @@ public sealed partial class MultiplayerMain : Node3D
         string sectorName)
     {
         double simTime = _localSim is not null ? _tick * PhysicsDt : _gciClockSeconds;
+        string brgStr = string.Create(CultureInfo.InvariantCulture, $"{packet.BearingDeg:000}");
+        string rngStr = packet.RangeKm.ToString(CultureInfo.InvariantCulture);
         switch (kind)
         {
             case OnlineGciCalloutKind.BanditVector:
@@ -160,8 +257,8 @@ public sealed partial class MultiplayerMain : Node3D
                     simTime,
                     RadioMessageId.GciBanditVector,
                     FormatGciRaidSize(packet.ContactSize),
-                    string.Create(CultureInfo.InvariantCulture, $"{packet.BearingDeg:000}"),
-                    packet.RangeKm.ToString(CultureInfo.InvariantCulture),
+                    brgStr,
+                    rngStr,
                     packet.AltitudeAngels.ToString(CultureInfo.InvariantCulture),
                     FormatGciHeadingOctant(packet.HeadingOctant),
                     sectorName);
@@ -171,11 +268,31 @@ public sealed partial class MultiplayerMain : Node3D
                     simTime,
                     RadioMessageId.GciBomberRaid,
                     FormatGciRaidSize(packet.ContactSize),
-                    string.Create(CultureInfo.InvariantCulture, $"{packet.BearingDeg:000}"),
-                    packet.RangeKm.ToString(CultureInfo.InvariantCulture),
+                    brgStr,
+                    rngStr,
                     packet.AltitudeAngels.ToString(CultureInfo.InvariantCulture),
                     FormatGciHeadingOctant(packet.HeadingOctant),
                     sectorName);
+
+            case OnlineGciCalloutKind.ActionVector:
+                return RadioCommsService.Emit(
+                    simTime,
+                    RadioMessageId.GciActionVector,
+                    FormatGciRaidSize(packet.ContactSize),
+                    brgStr,
+                    rngStr,
+                    packet.AltitudeAngels.ToString(CultureInfo.InvariantCulture),
+                    FormatGciHeadingOctant(packet.HeadingOctant),
+                    sectorName);
+
+            case OnlineGciCalloutKind.StrikeVector:
+                return RadioCommsService.Emit(simTime, RadioMessageId.GciStrikeVector, brgStr, rngStr, sectorName);
+
+            case OnlineGciCalloutKind.SupplyVector:
+                return RadioCommsService.Emit(simTime, RadioMessageId.GciSupplyVector, brgStr, rngStr, sectorName);
+
+            case OnlineGciCalloutKind.PatrolVector:
+                return RadioCommsService.Emit(simTime, RadioMessageId.GciPatrolVector, brgStr, rngStr, sectorName);
 
             case OnlineGciCalloutKind.RadarLost:
                 return RadioCommsService.Emit(simTime, RadioMessageId.GciRadarLost, sectorName);
@@ -185,28 +302,116 @@ public sealed partial class MultiplayerMain : Node3D
         }
     }
 
-    private void TryPlayGciVoiceClip(string? resVoicePath)
+    private bool TryPlayGciVoiceClip(string? resVoicePath)
     {
         if (string.IsNullOrEmpty(resVoicePath) || !ResourceLoader.Exists(resVoicePath))
         {
-            return;
+            return false;
         }
 
         AudioStream? stream = GD.Load<AudioStream>(resVoicePath);
         if (stream is null)
         {
-            return;
+            return false;
         }
 
-        if (_gciVoicePlayer is null)
-        {
-            _gciVoicePlayer = new AudioStreamPlayer { Name = "OnlineGciVoicePlayer" };
-            AddChild(_gciVoicePlayer);
-        }
-
+        EnsureGciVoicePlayer();
+        _gciVoicePlayer!.VolumeDb = -4.0f;
         _gciVoicePlayer.Stream = stream;
         _gciVoicePlayer.Play();
+        return true;
     }
+
+    private void TryPlaySynthesizedVhfCue(RadioFeedAccent accent)
+    {
+        if (_headlessClient || _serverMode || DisplayServer.GetName() == "headless")
+            return;
+
+        AudioStreamWav wav = accent switch
+        {
+            RadioFeedAccent.Warning => _vhfCueUrgentWav ??= BuildVhfRadioCueWav(urgent: true, pilotKey: false),
+            RadioFeedAccent.Pilot => _vhfCuePilotKeyWav ??= BuildVhfRadioCueWav(urgent: false, pilotKey: true),
+            _ => _vhfCueAdvisoryWav ??= BuildVhfRadioCueWav(urgent: false, pilotKey: false),
+        };
+
+        EnsureGciVoicePlayer();
+        _gciVoicePlayer!.VolumeDb = accent == RadioFeedAccent.Pilot ? -18.0f : -13.0f;
+        _gciVoicePlayer.Stream = wav;
+        _gciVoicePlayer.Play();
+    }
+
+    private void EnsureGciVoicePlayer()
+    {
+        if (_gciVoicePlayer is not null) return;
+        _gciVoicePlayer = new AudioStreamPlayer { Name = "OnlineGciVoicePlayer" };
+        AddChild(_gciVoicePlayer);
+    }
+
+    private static AudioStreamWav BuildVhfRadioCueWav(bool urgent, bool pilotKey)
+    {
+        const int sampleRate = 22050;
+        double durationS = pilotKey ? 0.085 : (urgent ? 0.22 : 0.145);
+        int sampleCount = (int)(sampleRate * durationS);
+        byte[] pcm = new byte[sampleCount * 2];
+        uint rng = urgent ? 0x6C1A551Du : (pilotKey ? 0x7107A123u : 0x52AD1099u);
+        double lpNoise = 0.0;
+
+        for (int i = 0; i < sampleCount; i++)
+        {
+            double t = (double)i / sampleRate;
+            rng = rng * 1664525u + 1013904223u;
+            double white = ((rng >> 9) / 4194304.0) - 1.0;
+            lpNoise = lpNoise * 0.72 + white * 0.28;
+
+            double env = 1.0;
+            if (t < 0.012) env = t / 0.012;
+            else if (t > durationS - 0.025) env = Math.Max(0.0, (durationS - t) / 0.025);
+
+            double squelch = lpNoise * 0.24 * env;
+            double tone = 0.0;
+            if (!pilotKey)
+            {
+                if (urgent)
+                {
+                    bool secondPip = t >= 0.105 && t <= 0.185;
+                    bool firstPip = t >= 0.015 && t <= 0.085;
+                    if (firstPip) tone = Math.Sin(2.0 * Math.PI * 880.0 * t) * 0.26;
+                    else if (secondPip) tone = Math.Sin(2.0 * Math.PI * 1046.5 * t) * 0.28;
+                }
+                else if (t >= 0.018 && t <= 0.11)
+                {
+                    tone = Math.Sin(2.0 * Math.PI * 820.0 * t) * 0.22;
+                }
+            }
+
+            double sample = Math.Clamp((squelch + tone) * env, -0.95, 0.95);
+            short s16 = (short)(sample * 32767.0);
+            pcm[i * 2] = (byte)(s16 & 0xFF);
+            pcm[i * 2 + 1] = (byte)((s16 >> 8) & 0xFF);
+        }
+
+        return new AudioStreamWav
+        {
+            Format = AudioStreamWav.FormatEnum.Format16Bits,
+            MixRate = sampleRate,
+            Stereo = false,
+            Data = pcm,
+        };
+    }
+
+    private static RadioFeedAccent AccentForCalloutKind(OnlineGciCalloutKind kind) => kind switch
+    {
+        OnlineGciCalloutKind.BomberRaid or OnlineGciCalloutKind.RadarLost => RadioFeedAccent.Warning,
+        OnlineGciCalloutKind.StrikeVector or OnlineGciCalloutKind.SupplyVector or OnlineGciCalloutKind.TaskAssigned => RadioFeedAccent.Objective,
+        _ => RadioFeedAccent.Advisory,
+    };
+
+    private static string TagForCalloutKind(OnlineGciCalloutKind kind) => kind switch
+    {
+        OnlineGciCalloutKind.StrikeVector or OnlineGciCalloutKind.SupplyVector or OnlineGciCalloutKind.PatrolVector or OnlineGciCalloutKind.TaskAssigned =>
+            LocalizationService.Tr("online.radio.tag_ops"),
+        _ => LocalizationService.Tr("online.radio.tag_gci"),
+    };
 
     private void UpsertGciSectorAlert(in OnlineGciSectorAlert alert)
     {
@@ -275,10 +480,28 @@ public sealed partial class MultiplayerMain : Node3D
             }
         }
 
-        if (_client?.LatestBriefing is { } br)
+        OnlineBriefingPacket? briefing = _client?.LatestBriefing;
+        if (briefing is not null && sectorId.Length > 0)
         {
-            lat = 0.5 * (br.AoBounds.MinLat + br.AoBounds.MaxLat);
-            lon = 0.5 * (br.AoBounds.MinLon + br.AoBounds.MaxLon);
+            for (int i = 0; i < briefing.Airfields.Count; i++)
+            {
+                OnlineBriefingAirfield af = briefing.Airfields[i];
+                if (string.Equals(af.AirfieldId, sectorId, StringComparison.OrdinalIgnoreCase))
+                {
+                    sectorName = _readyRoomPanel?.MapModel.GetFullAirfieldName(af.AirfieldId) ?? FormatLogisticsLinkName(af.AirfieldId);
+                    lat = af.Lat;
+                    lon = af.Lon;
+                    radiusKm = 16.0;
+                    hasGeo = true;
+                    return;
+                }
+            }
+        }
+
+        if (briefing is not null)
+        {
+            lat = 0.5 * (briefing.AoBounds.MinLat + briefing.AoBounds.MaxLat);
+            lon = 0.5 * (briefing.AoBounds.MinLon + briefing.AoBounds.MaxLon);
             radiusKm = DefaultGciCoarseRadiusKm;
             hasGeo = true;
         }
@@ -290,6 +513,10 @@ public sealed partial class MultiplayerMain : Node3D
         (uint)OnlineGciCalloutKind.BomberRaid or (uint)RadioMessageId.GciBomberRaid => OnlineGciCalloutKind.BomberRaid,
         (uint)OnlineGciCalloutKind.RadarLost or (uint)RadioMessageId.GciRadarLost => OnlineGciCalloutKind.RadarLost,
         (uint)OnlineGciCalloutKind.TaskAssigned or (uint)RadioMessageId.GciTaskAssigned => OnlineGciCalloutKind.TaskAssigned,
+        (uint)OnlineGciCalloutKind.ActionVector or (uint)RadioMessageId.GciActionVector => OnlineGciCalloutKind.ActionVector,
+        (uint)OnlineGciCalloutKind.StrikeVector or (uint)RadioMessageId.GciStrikeVector => OnlineGciCalloutKind.StrikeVector,
+        (uint)OnlineGciCalloutKind.SupplyVector or (uint)RadioMessageId.GciSupplyVector => OnlineGciCalloutKind.SupplyVector,
+        (uint)OnlineGciCalloutKind.PatrolVector or (uint)RadioMessageId.GciPatrolVector => OnlineGciCalloutKind.PatrolVector,
         _ => OnlineGciCalloutKind.None,
     };
 

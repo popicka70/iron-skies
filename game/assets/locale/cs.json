@@ -468,7 +468,7 @@
     "pause.yes": "Ano",
     "pause.no": "Ne",
     "hud.key_legend_sp": "W/S plyn  B brzda  SPACE palba  C kam  [ \\\\ ] FOV  PTM rozhl  PgUp/Dn sed  F klap  G podv  K/L chl  I/O směs  U komp  E/A/R trim ,/.  Z rst  X ext  T/Y podv  F7 stř  V bomb  Ctrl+C pos  ↑/↓ výšk  ←/→ křid  A/D směr  H HUD  F9/F10",
-    "hud.key_legend_mp": "W/S plyn  Space palba  [ \\\\ ] FOV  F klap  G podv  B brzda  I/O směs  E/A/R trim ,/.  Z rst  X ext  T/Y podv  F7 stř  V bomb  Ctrl+C pos  H HUD  F9/F10",
+    "hud.key_legend_mp": "W/S plyn  Space palba  [ \\\\ ] FOV  F klap  G podv  B brzda  I/O směs  E/A/R trim ,/.  Z rst  X ext  T/Y podv  F7 stř  V bomb  Ctrl+C pos  H HUD  F9/F10  Tab GCI",
     "hud.banner.mission_failed": "MISE SELHALA — R PRO OPAKOVÁNÍ",
     "hud.banner.mission_complete": "MISE SPLNĚNA  {0} — R PRO DALŠÍ LET",
     "hud.banner.takeoff_prompt": "DRŽTE W — PŘITÁHNĚTE PŘI 90–100 MPH",
@@ -1247,6 +1247,23 @@
     "online.ready.air_gate_short": "Vzduch {0} m",
     "admin.ops.play_mode_pvp": "Soutěžní (Hráči vs Hráči)",
     "admin.ops.play_mode_coop": "Kooperace ({0} hráči vs AI)",
-    "admin.ops.apply_mode_button": "Použít režim"
+    "admin.ops.apply_mode_button": "Použít režim",
+    "radio.gci.action_vector": "Navádění: Kurz do akce — {0}, azimut {1}°, {2} km, výška {3}, kurz {4} ({5}).",
+    "radio.gci.strike_vector": "Navádění: Úderný kurz — cíl na azimutu {0}°, {1} km v sektoru {2}.",
+    "radio.gci.supply_vector": "Navádění: Zásobovací kurz — leťte {0}°, {1} km směr {2}.",
+    "radio.gci.patrol_vector": "Navádění: Hlášena akce na azimutu {0}°, {1} km nad {2} — kurz {0}°.",
+    "online.radio.tag_gci": "GCI",
+    "online.radio.tag_ops": "OPS",
+    "online.radio.tag_pilot": "PILOT",
+    "input.action.radio_request_vector": "Rádio: vyžádat kurz GCI",
+    "online.pace.fast_badge": "RYCHLÁ AKCE",
+    "online.pace.medium_badge": "STŘEDNÍ AKCE",
+    "online.pace.long_term_badge": "DLOUHODOBÁ",
+    "online.pace.tag_fast": "RYCHLÁ",
+    "online.pace.tag_medium": "STŘEDNÍ",
+    "online.pace.tag_long_term": "DLOUHÁ",
+    "admin.ops.pace_all": "Všechna tempa",
+    "online.op.caen_scramble.title": "Poplach u předmostí Caen — Rychlý vzdušný boj",
+    "online.op.caen_scramble.briefing": "20. 6. 1944 — Rychlé 25minutové vzdušné starty stíhačů nad Bayeux, Omahou a Caen s blízkými vzdušnými branami a průběžným rádiovým naváděním."
   }
 }

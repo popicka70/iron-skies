@@ -29,6 +29,30 @@ public enum OnlineMissionProfile : byte
 }
 
 /// <summary>
+/// Player-facing online mission pacing tier (Spec 0147 / ADR-0063):
+/// <see cref="Fast"/> (20–45 min instant airborne combat &amp; scrambles),
+/// <see cref="Medium"/> (60–90 min tactical frontline sorties &amp; intercepts),
+/// <see cref="LongTerm"/> (2–3+ hr / multi-day strategic campaigns &amp; heavy bomber offensives).
+/// </summary>
+public enum OnlineMissionPace : byte
+{
+    Fast = 0,
+    Medium = 1,
+    LongTerm = 2,
+}
+
+/// <summary>
+/// Pace-calibrated timing and engagement parameters for occasional radio action guidance
+/// and AI CAP fighter acquisition (Spec 0147).
+/// </summary>
+public readonly record struct ActionRadioCadence(
+    double WelcomeDelaySeconds,
+    double PeriodicIntervalSeconds,
+    double CombatSilenceRadiusMeters,
+    double ManualRequestCooldownSeconds,
+    double AiEngageRadiusMeters);
+
+/// <summary>
 /// Optional per-operation AI, wave, tempo, and spawn-preference tuning (Spec 0143).
 /// Pure engine-free immutable value configuration; omitted fields inherit profile defaults.
 /// </summary>
@@ -161,6 +185,91 @@ public static class OnlineMissionModeHelpers
         OnlineMissionProfile.LongRangeBomber => "long_range_bomber",
         OnlineMissionProfile.BomberSwarmDefense => "bomber_swarm_defense",
         _ => "theatre_ops",
+    };
+
+    public static bool TryParseMissionPace(string? raw, out OnlineMissionPace pace)
+    {
+        pace = OnlineMissionPace.LongTerm;
+        if (string.IsNullOrWhiteSpace(raw)) return false;
+        switch (raw.Trim().ToLowerInvariant())
+        {
+            case "fast":
+            case "fast_paced":
+            case "fast-paced":
+            case "short":
+            case "quick":
+                pace = OnlineMissionPace.Fast;
+                return true;
+            case "medium":
+            case "medium_paced":
+            case "medium-paced":
+            case "mid":
+            case "middle":
+            case "tactical":
+                pace = OnlineMissionPace.Medium;
+                return true;
+            case "long":
+            case "long_term":
+            case "long-term":
+            case "campaign":
+            case "strategic":
+                pace = OnlineMissionPace.LongTerm;
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    public static string FormatMissionPace(OnlineMissionPace pace) => pace switch
+    {
+        OnlineMissionPace.Fast => "fast",
+        OnlineMissionPace.Medium => "medium",
+        _ => "long_term",
+    };
+
+    /// <summary>
+    /// Derives the canonical <see cref="OnlineMissionPace"/> tier when an operation JSON omits
+    /// an explicit <c>missionPace</c> field (0 B, deterministic).
+    /// </summary>
+    public static OnlineMissionPace DefaultPaceFor(OnlineMissionProfile profile, double durationSeconds)
+    {
+        if (profile == OnlineMissionProfile.FastAirCombat) return OnlineMissionPace.Fast;
+        if (profile == OnlineMissionProfile.LongRangeBomber) return OnlineMissionPace.LongTerm;
+        if (profile == OnlineMissionProfile.BomberSwarmDefense)
+            return durationSeconds > 0.0 && durationSeconds <= 3000.0
+                ? OnlineMissionPace.Fast
+                : OnlineMissionPace.Medium;
+
+        if (durationSeconds > 0.0 && durationSeconds <= 3000.0) return OnlineMissionPace.Fast;
+        if (durationSeconds > 0.0 && durationSeconds <= 6300.0) return OnlineMissionPace.Medium;
+        return OnlineMissionPace.LongTerm;
+    }
+
+    /// <summary>
+    /// Returns pace-calibrated occasional radio guidance intervals and AI fighter engagement range
+    /// (Spec 0147, 0 B): faster missions vector slightly more frequently and merge sooner;
+    /// long-term campaigns keep radio chatter calm and atmospheric.
+    /// </summary>
+    public static ActionRadioCadence GetActionRadioCadence(OnlineMissionPace pace) => pace switch
+    {
+        OnlineMissionPace.Fast => new ActionRadioCadence(
+            WelcomeDelaySeconds: 5.5,
+            PeriodicIntervalSeconds: 38.0,
+            CombatSilenceRadiusMeters: 4500.0,
+            ManualRequestCooldownSeconds: 8.0,
+            AiEngageRadiusMeters: 18_000.0),
+        OnlineMissionPace.Medium => new ActionRadioCadence(
+            WelcomeDelaySeconds: 7.0,
+            PeriodicIntervalSeconds: 58.0,
+            CombatSilenceRadiusMeters: 4500.0,
+            ManualRequestCooldownSeconds: 8.0,
+            AiEngageRadiusMeters: 15_000.0),
+        _ => new ActionRadioCadence(
+            WelcomeDelaySeconds: 8.5,
+            PeriodicIntervalSeconds: 80.0,
+            CombatSilenceRadiusMeters: 4500.0,
+            ManualRequestCooldownSeconds: 8.0,
+            AiEngageRadiusMeters: 12_000.0),
     };
 
     public static bool TryParseSpawnKind(string? raw, out SpawnKind kind)

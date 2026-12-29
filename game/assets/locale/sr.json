@@ -468,7 +468,7 @@
     "pause.yes": "Да",
     "pause.no": "Не",
     "hud.key_legend_sp": "W/S гас  B коч  SPACE паљба  C кам  [ \\\\ ] FOV  RMB погл  PgUp/Dn сед  F закр  G трап  K/L хлад  I/O смеш  U комп  E/A/R трим ,/.  Z рес  X пож  T/Y тер  F7 стр  V бомб  Ctrl+C пос  ↑/↓ проп  ←/→ ваљ  A/D кор  H HUD  F9/F10",
-    "hud.key_legend_mp": "W/S гас  Space паљба  [ \\\\ ] FOV  F закр.  G трап  B кочн.  I/O смеша  E/A/R трим ,/.  Z рес.  X пож.  T/Y терет  F7 стр  V бомб  Ctrl+C пос  H HUD  F9/F10",
+    "hud.key_legend_mp": "W/S гас  Space паљба  [ \\\\ ] FOV  F закр.  G трап  B кочн.  I/O смеша  E/A/R трим ,/.  Z рес.  X пож.  T/Y терет  F7 стр  V бомб  Ctrl+C пос  H HUD  F9/F10  Tab GCI",
     "hud.banner.mission_failed": "МИСИЈА НЕУСПЕШНА — R ЗА ПОНОВНИ ПОКУШАЈ",
     "hud.banner.mission_complete": "МИСИЈА ЗАВРШЕНА  {0} — R ЗА НОВИ ЛЕТ",
     "hud.banner.takeoff_prompt": "ДРЖИТЕ W — ПОВУЦИТЕ БЛАГО НА 90-100 MPH",
@@ -1247,6 +1247,23 @@
     "online.ready.air_gate_short": "Ваздух {0} м",
     "admin.ops.play_mode_pvp": "Такмичарски (Играчи против Играча)",
     "admin.ops.play_mode_coop": "Кооп ({0} Играчи против ВИ)",
-    "admin.ops.apply_mode_button": "Примени режим"
+    "admin.ops.apply_mode_button": "Примени режим",
+    "radio.gci.action_vector": "Контролор: Курс у борбу — {0}, азимут {1}°, {2} km, висина {3}, курс {4} ({5}).",
+    "radio.gci.strike_vector": "Контролор: Нападни курс — циљ на азимуту {0}°, {1} km у сектору {2}.",
+    "radio.gci.supply_vector": "Контролор: Курс снабдевања — држите {0}°, {1} km ка {2}.",
+    "radio.gci.patrol_vector": "Контролор: Борба на {0}°, {1} km изнад {2} — курс {0}°.",
+    "online.radio.tag_gci": "GCI",
+    "online.radio.tag_ops": "ОПС",
+    "online.radio.tag_pilot": "ПИЛОТ",
+    "input.action.radio_request_vector": "Радио: затражи GCI курс",
+    "online.pace.fast_badge": "БРЗА АКЦИЈА",
+    "online.pace.medium_badge": "СРЕДЊИ ТЕМПО",
+    "online.pace.long_term_badge": "ДУГОРОЧНА",
+    "online.pace.tag_fast": "БРЗА",
+    "online.pace.tag_medium": "СРЕД",
+    "online.pace.tag_long_term": "ДУГА",
+    "admin.ops.pace_all": "Сви темпови",
+    "online.op.caen_scramble.title": "Узбуна на мостобрану Кан — Брза ваздушна борба",
+    "online.op.caen_scramble.briefing": "20.06.1944. — Брзе 25-минутне ваздушне борбе изнад Бајеа, Омахе и Кана са блиским ваздушним капијама и активним радарским навођењем."
   }
 }

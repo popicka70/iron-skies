@@ -13,6 +13,9 @@ public sealed partial class OnlineMissionDirector
     /// <summary>Mission archetype of the currently active operation.</summary>
     public OnlineMissionProfile MissionProfile => _operation.MissionProfile;
 
+    /// <summary>Player-facing pacing tier of the currently active operation (Spec 0147).</summary>
+    public OnlineMissionPace MissionPace => _operation.EffectiveMissionPace;
+
     /// <summary>Human player coalition ID when <see cref="PlayMode"/> is <see cref="OnlinePlayMode.Coop"/>; empty in PvP.</summary>
     public string CoopPlayerCoalition => _planeset.CoopPlayerCoalitionId;
 

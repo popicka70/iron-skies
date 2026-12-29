@@ -17,6 +17,10 @@ public enum OnlineGciCalloutKind : byte
     BomberRaid = 2,
     RadarLost = 3,
     TaskAssigned = 4,
+    ActionVector = 5,
+    StrikeVector = 6,
+    SupplyVector = 7,
+    PatrolVector = 8,
 }
 
 /// <summary>Coarse raid contact-size category derived from clustered enemy aircraft count.</summary>
@@ -63,7 +67,10 @@ public readonly record struct GciDetectedRaid(
     GciRaidSize RaidSize,
     string SectorId,
     int RadarSiteId,
-    bool HasBombers);
+    bool HasBombers,
+    double CentroidLat = 0.0,
+    double CentroidLon = 0.0,
+    bool HasCentroid = false);
 
 /// <summary>
 /// Coalition-scoped GCI vector emission produced by <see cref="OnlineGciDirector.Step"/> (0 B/tick).
@@ -79,10 +86,25 @@ public readonly record struct OnlineGciBroadcast(
     byte ContactSize,
     GciRaidSize RaidSize,
     string SectorId,
-    int RadarSiteId)
+    int RadarSiteId,
+    double CentroidLat = 0.0,
+    double CentroidLon = 0.0,
+    bool HasCentroid = false)
 {
     public OnlineGciVectorPacket ToPacket() => new(
         (uint)(byte)CalloutKind, BearingDeg, RangeKm, AltitudeAngels, HeadingOctant, ContactSize, SectorId, RadarSiteId);
+
+    /// <summary>
+    /// Recomputes bearing and range relative to an individual airborne pilot's current coordinates
+    /// while preserving all raid metadata (Spec 0147, 0 B).
+    /// </summary>
+    public OnlineGciBroadcast ForPlayerPosition(double playerLat, double playerLon, int bearingStepDeg = 10, int rangeStepKm = 1)
+    {
+        if (!HasCentroid) return this;
+        OnlineGciDirector.ComputePlayerRelativeBearingAndRange(
+            playerLat, playerLon, CentroidLat, CentroidLon, bearingStepDeg, rangeStepKm, out ushort brg, out ushort rng);
+        return this with { BearingDeg = brg, RangeKm = rng };
+    }
 }
 
 /// <summary>
@@ -248,12 +270,39 @@ public sealed class OnlineGciDirector
     };
 
     /// <summary>Rounds a true azimuth in degrees to the nearest 10° in [0, 350].</summary>
-    public static ushort RoundBearingToNearestTenDegrees(double bearingDeg)
+    public static ushort RoundBearingToNearestTenDegrees(double bearingDeg) =>
+        QuantizeBearingDegrees(bearingDeg, 10);
+
+    /// <summary>Rounds a true azimuth in degrees to the nearest step (e.g. 5°, 10°, or 15°) in [0, 360).</summary>
+    public static ushort QuantizeBearingDegrees(double bearingDeg, int stepDeg)
     {
         if (!double.IsFinite(bearingDeg)) return 0;
+        int step = stepDeg > 0 ? stepDeg : 10;
         double norm = OperationDefinition.NormalizeDegrees(bearingDeg);
-        int rounded = ((int)DeterministicMath.Floor((norm + 5.0) / 10.0) * 10) % 360;
+        int rounded = ((int)DeterministicMath.Floor((norm + step * 0.5) / step) * step) % 360;
         return (ushort)(rounded < 0 ? rounded + 360 : rounded);
+    }
+
+    /// <summary>
+    /// Computes player-relative quantized true bearing and distance (km) from pilot to target (0 B).
+    /// </summary>
+    public static void ComputePlayerRelativeBearingAndRange(
+        double fromLat,
+        double fromLon,
+        double toLat,
+        double toLon,
+        int bearingStepDeg,
+        int rangeStepKm,
+        out ushort bearingDeg,
+        out ushort rangeKm)
+    {
+        ComputeBearingAndDistanceMeters(fromLat, fromLon, toLat, toLon, out double rawBrg, out double distM);
+        bearingDeg = QuantizeBearingDegrees(rawBrg, bearingStepDeg);
+        double km = distM * 0.001;
+        int rStep = rangeStepKm > 1 ? rangeStepKm : 1;
+        double quantizedKm = DeterministicMath.Floor((km + rStep * 0.5) / rStep) * rStep;
+        if (km >= 0.5 && quantizedKm < 1.0) quantizedKm = 1.0;
+        rangeKm = (ushort)DeterministicMath.Clamp(quantizedKm, 0.0, 2000.0);
     }
 
     /// <summary>Converts a true heading in degrees into an 8-way compass octant (0=N, 1=NE, ..., 7=NW).</summary>
@@ -396,6 +445,14 @@ public sealed class OnlineGciDirector
             $"GCI: Early-warning radar lost in sector {b.SectorId}; coverage degraded."),
         OnlineGciCalloutKind.TaskAssigned => string.Create(CultureInfo.InvariantCulture,
             $"GCI: New mission task assigned in sector {b.SectorId}."),
+        OnlineGciCalloutKind.ActionVector => string.Create(CultureInfo.InvariantCulture,
+            $"Controller: Action vector — {b.ContactSize} hostile(s) bearing {b.BearingDeg:000}°, {b.RangeKm} km, angels {b.AltitudeAngels} near {b.SectorId}."),
+        OnlineGciCalloutKind.StrikeVector => string.Create(CultureInfo.InvariantCulture,
+            $"Controller: Strike vector — target bearing {b.BearingDeg:000}°, {b.RangeKm} km in sector {b.SectorId}."),
+        OnlineGciCalloutKind.SupplyVector => string.Create(CultureInfo.InvariantCulture,
+            $"Controller: Supply vector — steer {b.BearingDeg:000}°, {b.RangeKm} km to {b.SectorId}."),
+        OnlineGciCalloutKind.PatrolVector => string.Create(CultureInfo.InvariantCulture,
+            $"Controller: Patrol vector — steer {b.BearingDeg:000}°, {b.RangeKm} km toward active combat zone {b.SectorId}."),
         _ => string.Empty,
     };
 
@@ -468,7 +525,10 @@ public sealed class OnlineGciDirector
                 raid.ContactSize,
                 raid.RaidSize,
                 raid.SectorId,
-                raid.RadarSiteId);
+                raid.RadarSiteId,
+                raid.CentroidLat,
+                raid.CentroidLon,
+                raid.HasCentroid);
             col.CooldownRemainingS = NextBroadcastInterval();
         }
 
@@ -626,7 +686,10 @@ public sealed class OnlineGciDirector
                 raidSize,
                 refRadar.SectorId ?? string.Empty,
                 refRadar.SiteId < 0 ? 0 : refRadar.SiteId,
-                hasBombers);
+                hasBombers,
+                centroidLat,
+                centroidLon,
+                HasCentroid: true);
         }
 
         return raidCount;

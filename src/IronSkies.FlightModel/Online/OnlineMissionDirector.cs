@@ -897,7 +897,8 @@ public sealed partial class OnlineMissionDirector
             _winnerCoalitionId, _operation.AoBounds,
             _operation.Weather.Preset, _currentWeatherSeed, _operation.Weather.Evolving,
             coalitions, airfields,
-            PlayMode, _operation.MissionProfile, CoopPlayerCoalition, _operation.EffectiveAiTuning.PreferredDefaultSpawn);
+            PlayMode, _operation.MissionProfile, CoopPlayerCoalition,
+            _operation.EffectiveAiTuning.PreferredDefaultSpawn, _operation.MissionPace);
     }
 
     public OnlineFrontlinePacket BuildFrontlinePacket()

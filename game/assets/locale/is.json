@@ -468,7 +468,7 @@
     "pause.yes": "Já",
     "pause.no": "Nei",
     "hud.key_legend_sp": "W/S afl  B bremsa  BIL skot  C mynd  [ \\\\ ] sjón  RMB líta  PgUp/Dn sæti  F börð  G hjól  K/L kæl  I/O blnd  U þjap  E/A/R trimm ,/.  Z end  X slök  T/Y farm  F7 skyt  V spr  Ctrl+C áh  ↑/↓ kink  ←/→ velt  A/D geig  H HUD  F9/F10",
-    "hud.key_legend_mp": "W/S afl  Bil skot  [ \\\\ ] sjón  F börð  G hjól  B bremsa  I/O blnd  E/A/R trimm ,/.  Z end  X slökkv  T/Y farm  F7 skyt  V spr  Ctrl+C áh  H HUD  F9/F10",
+    "hud.key_legend_mp": "W/S afl  Bil skot  [ \\\\ ] sjón  F börð  G hjól  B bremsa  I/O blnd  E/A/R trimm ,/.  Z end  X slökkv  T/Y farm  F7 skyt  V spr  Ctrl+C áh  H HUD  F9/F10  Tab GCI",
     "hud.banner.mission_failed": "VERKEFNI MISTÓKST — R TIL AÐ REYNA AFTUR",
     "hud.banner.mission_complete": "VERKEFNI LOKIÐ  {0} — R TIL AÐ FLJÚGA AFTUR",
     "hud.banner.takeoff_prompt": "HALTU W — TOGAÐU MJÚKLEGA AFTUR VIÐ 90-100 MPH",
@@ -1247,6 +1247,23 @@
     "online.ready.air_gate_short": "Loft {0} m",
     "admin.ops.play_mode_pvp": "Keppni (Leikmenn vs Leikmenn)",
     "admin.ops.play_mode_coop": "Samvinna ({0} Leikmenn vs AI)",
-    "admin.ops.apply_mode_button": "Virkja ham"
+    "admin.ops.apply_mode_button": "Virkja ham",
+    "radio.gci.action_vector": "Stjórnandi: Bardagastefna — {0}, mið {1}°, {2} km, hæð {3}, stefna {4} ({5}).",
+    "radio.gci.strike_vector": "Stjórnandi: Árásarstefna — skotmark í miði {0}°, {1} km á svæði {2}.",
+    "radio.gci.supply_vector": "Stjórnandi: Birgðastefna — stýrðu {0}°, {1} km til {2}.",
+    "radio.gci.patrol_vector": "Stjórnandi: Bardagi tilkynntur í miði {0}°, {1} km yfir {2} — stýrðu {0}°.",
+    "online.radio.tag_gci": "GCI",
+    "online.radio.tag_ops": "OPS",
+    "online.radio.tag_pilot": "FLUGM",
+    "input.action.radio_request_vector": "Talstöð: biðja um GCI-stefnu",
+    "online.pace.fast_badge": "HRAÐUR TAKTUR",
+    "online.pace.medium_badge": "MIÐLUNGS",
+    "online.pace.long_term_badge": "LANGTÍMA",
+    "online.pace.tag_fast": "HRAÐ",
+    "online.pace.tag_medium": "MIÐ",
+    "online.pace.tag_long_term": "LANG",
+    "admin.ops.pace_all": "Allir taktar",
+    "online.op.caen_scramble.title": "Neyðarflug við Caen-brúarsporðinn — Hraður loftbardagi",
+    "online.op.caen_scramble.briefing": "20.06.1944 — Hraðir 25 mínútna loftbardagar yfir Bayeux, Omaha og Caen með nánum lofthliðum og virkri ratsjárleiðsögn."
   }
 }

@@ -62,6 +62,7 @@ public sealed partial class NetworkServer
         public int LastReleasedParatroops;
         public bool ParatroopStickAccepted;
         public ParatroopDropRejectReason LastParatroopRejectReason;
+        public bool AirborneSpawn;
     }
 
     internal OnlineOpsServerConfig? OnlineOpsConfig { get; set; }
@@ -160,11 +161,12 @@ public sealed partial class NetworkServer
         int c1 = (int)System.Math.Round(director.GetCoalitionTickets(1));
         string modeStr = OnlineMissionModeHelpers.FormatPlayMode(director.PlayMode);
         string profileStr = OnlineMissionModeHelpers.FormatMissionProfile(director.MissionProfile);
+        string paceStr = OnlineMissionModeHelpers.FormatMissionPace(director.MissionPace);
         string coopSuffix = director.PlayMode == OnlinePlayMode.Coop
             ? $" coopSide={director.CoopPlayerCoalition}"
             : string.Empty;
         GD.Print(FormattableString.Invariant(
-            $"[online-ops] active op={op.Id} date={director.CurrentMissionDate.ToIsoString()} airfields={op.Airfields.Length} targets={op.StaticTargets.Length} tickets={c0}/{c1} mode={modeStr} profile={profileStr}{coopSuffix}"));
+            $"[online-ops] active op={op.Id} date={director.CurrentMissionDate.ToIsoString()} airfields={op.Airfields.Length} targets={op.StaticTargets.Length} tickets={c0}/{c1} mode={modeStr} profile={profileStr} pace={paceStr}{coopSuffix}"));
     }
 
     private void TickOnlineOps(double delta)
@@ -256,6 +258,9 @@ public sealed partial class NetworkServer
                 break;
             case SortieRequestAction.ReturnToReadyRoom:
                 HandleOnlineReturnToReadyRoom(peerId, request);
+                break;
+            case SortieRequestAction.RequestVector:
+                HandleOnlineRequestVector(peerId);
                 break;
             default:
                 SendOnlineSortieResult(peerId, new OnlineSortieResultPacket(
@@ -363,6 +368,7 @@ public sealed partial class NetworkServer
         lobby.LastReleasedParatroops = 0;
         lobby.ParatroopStickAccepted = false;
         lobby.LastParatroopRejectReason = ParatroopDropRejectReason.None;
+        lobby.AirborneSpawn = assignment.Kind == SpawnKind.AirSpawnGate;
 
         GlobeNetworkGround? globeGround = GetOrCreateSharedGlobeGround();
         IGroundSurface ground = globeGround?.Surface ?? _map;
@@ -536,6 +542,7 @@ public sealed partial class NetworkServer
         if (!RemovePeer(peerId, out removed, preserveOidcSession: true) || removed is null) return false;
         _bombingStates.Remove(removed.Id);
         CleanupHumanFromOnlineAiTargets(removed.Id);
+        NotifyActionRadioPeerRemoved(peerId);
         OnPeerDisconnectedLivingWorld(peerId);
         SetPeerSilenceLimit(peerId, JoinSilenceLimitMs);
         PromotePeerSecurityStage(peerId, IngressPeerStage.Lobby);
@@ -547,6 +554,7 @@ public sealed partial class NetworkServer
             lobby.LastReleasedParatroops = 0;
             lobby.ParatroopStickAccepted = false;
             lobby.LastParatroopRejectReason = ParatroopDropRejectReason.None;
+            lobby.AirborneSpawn = false;
         }
         if (_players.Count > 0) Broadcast();
         return true;
@@ -573,6 +581,7 @@ public sealed partial class NetworkServer
     {
         if (_players.TryGetValue(peerId, out ServerPlayer? activePlayer))
             CleanupHumanFromOnlineAiTargets(activePlayer.Id);
+        NotifyActionRadioPeerRemoved(peerId);
         if (_onlineDirector is null || !_onlineLobbyPeers.Remove(peerId, out OnlineLobbyPeer? removedLobby)) return;
 
         if (_onlineDirector.Scoreboard.IsPeerInFlight(peerId))

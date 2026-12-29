@@ -83,6 +83,7 @@ VALID_CORRIDOR_KINDS = frozenset({"road", "rail", "sea"})
 VALID_MISSION_PROFILES = frozenset(
     {"theatre_ops", "fast_air_combat", "long_range_bomber", "bomber_swarm_defense"}
 )
+VALID_MISSION_PACES = frozenset({"fast", "medium", "long_term"})
 VALID_PLAY_MODES = frozenset({"pvp", "competitive", "coop", "co-op"})
 VALID_TARGET_KINDS = frozenset(
     {
@@ -851,13 +852,20 @@ def validate_operation(
                                 f"{mission_date.isoformat()} (active {site.get('activeFrom')}..{site.get('activeTo')})"
                             )
 
-    # Optional Spec 0143 mission profile, default play mode, Co-op coalition, and AI tuning
+    # Optional Spec 0143 / Spec 0147 mission profile, mission pace, default play mode, Co-op coalition, and AI tuning
     profile = data.get("missionProfile")
     if profile is not None:
         if not isinstance(profile, str) or profile not in VALID_MISSION_PROFILES:
             errors.append(
                 f"{prefix}: invalid missionProfile {profile!r} "
                 f"(expected one of {sorted(VALID_MISSION_PROFILES)})"
+            )
+    pace = data.get("missionPace")
+    if pace is not None:
+        if not isinstance(pace, str) or pace not in VALID_MISSION_PACES:
+            errors.append(
+                f"{prefix}: invalid missionPace {pace!r} "
+                f"(expected one of {sorted(VALID_MISSION_PACES)})"
             )
     play_mode = data.get("defaultPlayMode")
     if play_mode is not None:

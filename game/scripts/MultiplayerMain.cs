@@ -112,6 +112,7 @@ public sealed partial class MultiplayerMain : Node3D
     private HudEnginePanel? _enginePanel;
     private HudTelemetryGraphPanel? _telemetryGraphPanel;
     private HudVisualCaptionsPanel? _visualCaptionsPanel;
+    private HudRadioFeedPanel? _radioFeedPanel;
     private InGameMenu _inGameMenu = null!;
     private double _prevLocalHealth = double.NaN;
     private double _captionDeltaAccum;

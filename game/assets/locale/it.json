@@ -468,7 +468,7 @@
     "pause.yes": "Sì",
     "pause.no": "No",
     "hud.key_legend_sp": "W/S man  B frn  SPAZIO fuoco  C cam  [ \\\\ ] FOV  TD guarda  PgSu/Giù sed  F flap  G car  K/L rad  I/O misc  U comp  E/A/R trim ,/.  Z rst  X est  T/Y car  F7 mitr  V bomb  Ctrl+C eq  ↑/↓ becc  ←/→ roll  A/D tim  H HUD  F9/F10",
-    "hud.key_legend_mp": "W/S man  Spazio fuoco  [ \\\\ ] FOV  F flap  G car  B frn  I/O misc  E/A/R trim ,/.  Z rst  X est  T/Y carichi  F7 mitr  V bomb  Ctrl+C eq  H HUD  F9/F10",
+    "hud.key_legend_mp": "W/S man  Spazio fuoco  [ \\\\ ] FOV  F flap  G car  B frn  I/O misc  E/A/R trim ,/.  Z rst  X est  T/Y carichi  F7 mitr  V bomb  Ctrl+C eq  H HUD  F9/F10  Tab GCI",
     "hud.banner.mission_failed": "MISSIONE FALLITA — R PER RIPROVARE",
     "hud.banner.mission_complete": "MISSIONE COMPLETATA  {0} — R PER RIVOLARE",
     "hud.banner.takeoff_prompt": "TIENI W — TIRA DOLCEMENTE A 90-100 MPH",
@@ -1247,6 +1247,23 @@
     "online.ready.air_gate_short": "Volo {0} m",
     "admin.ops.play_mode_pvp": "Competitivo (Giocatori vs Giocatori)",
     "admin.ops.play_mode_coop": "Coop ({0} Giocatori vs IA)",
-    "admin.ops.apply_mode_button": "Applica modalità"
+    "admin.ops.apply_mode_button": "Applica modalità",
+    "radio.gci.action_vector": "Controllore: Rotta di combattimento — {0}, rilevamento {1}°, {2} km, quota {3}, rotta {4} ({5}).",
+    "radio.gci.strike_vector": "Controllore: Rotta d'attacco — bersaglio a {0}°, {1} km nel settore {2}.",
+    "radio.gci.supply_vector": "Controllore: Rotta rifornimento — prua {0}°, {1} km verso {2}.",
+    "radio.gci.patrol_vector": "Controllore: Azione segnalata a {0}°, {1} km su {2} — rotta {0}°.",
+    "online.radio.tag_gci": "GCI",
+    "online.radio.tag_ops": "OPS",
+    "online.radio.tag_pilot": "PILOTA",
+    "input.action.radio_request_vector": "Radio: richiedi vettore GCI",
+    "online.pace.fast_badge": "RITMO RAPIDO",
+    "online.pace.medium_badge": "RITMO MEDIO",
+    "online.pace.long_term_badge": "LUNGO TERMINE",
+    "online.pace.tag_fast": "RAPIDO",
+    "online.pace.tag_medium": "MEDIO",
+    "online.pace.tag_long_term": "LUNGO",
+    "admin.ops.pace_all": "Tutti i ritmi",
+    "online.op.caen_scramble.title": "Allarme testa di ponte di Caen — Combattimento aereo rapido",
+    "online.op.caen_scramble.briefing": "20/06/1944 — Rapidi scontri in volo di 25 minuti su Bayeux, Omaha e Caen con varchi aerei ravvicinati e guida radar attiva."
   }
 }

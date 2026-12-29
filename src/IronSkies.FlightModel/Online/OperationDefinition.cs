@@ -117,7 +117,8 @@ public sealed record OperationDefinition(
     OnlineMissionProfile MissionProfile = OnlineMissionProfile.TheatreOps,
     OnlinePlayMode DefaultPlayMode = OnlinePlayMode.Competitive,
     string DefaultCoopCoalition = "",
-    OperationAiTuning? AiTuning = null)
+    OperationAiTuning? AiTuning = null,
+    OnlineMissionPace? MissionPace = null)
 {
     public const int CurrentSchemaVersion = 1;
     public const int MaxCoalitions = 4;
@@ -133,6 +134,10 @@ public sealed record OperationDefinition(
 
     /// <summary>Effective AI/wave/spawn tuning, falling back to canonical defaults for <see cref="MissionProfile"/>.</summary>
     public OperationAiTuning EffectiveAiTuning => AiTuning ?? OperationAiTuning.DefaultsFor(MissionProfile);
+
+    /// <summary>Effective player-facing pace tier (explicit <see cref="MissionPace"/> or derived from profile &amp; duration).</summary>
+    public OnlineMissionPace EffectiveMissionPace =>
+        MissionPace ?? OnlineMissionModeHelpers.DefaultPaceFor(MissionProfile, DurationSeconds);
 
     /// <summary>Resolves the human coalition ID for Co-op mode (requested override -> op default -> first coalition).</summary>
     public string ResolveEffectiveCoopCoalition(string? requested = null)
@@ -342,12 +347,13 @@ public sealed record OperationDefinition(
         if (defaultCoopCoalition.Length > 0 && !coalitionIds.Contains(defaultCoopCoalition))
             throw new JsonException($"Operation '{id}' defaultCoopCoalition '{defaultCoopCoalition}' references unknown coalition.");
         OperationAiTuning? aiTuning = ParseAiTuning(id, root, missionProfile, coalitionIds);
+        OnlineMissionPace? missionPace = ParseMissionPace(id, root);
 
         var op = new OperationDefinition(
             version, id, title, titleKey, briefingKey, theatre, missionDate,
             utcStartHour, durationSeconds, debriefSeconds, aoBounds, weather,
             coalitions, airfields, sectors, staticTargets, logisticsLinks,
-            missionProfile, defaultPlayMode, defaultCoopCoalition, aiTuning);
+            missionProfile, defaultPlayMode, defaultCoopCoalition, aiTuning, missionPace);
         Validate(op);
         return op;
     }
@@ -418,6 +424,8 @@ public sealed record OperationDefinition(
 
         if ((byte)op.MissionProfile > (byte)OnlineMissionProfile.BomberSwarmDefense)
             throw new JsonException($"Operation '{op.Id}' invalid missionProfile '{op.MissionProfile}'.");
+        if (op.MissionPace is OnlineMissionPace paceVal && (byte)paceVal > (byte)OnlineMissionPace.LongTerm)
+            throw new JsonException($"Operation '{op.Id}' invalid missionPace '{paceVal}'.");
         if ((byte)op.DefaultPlayMode > (byte)OnlinePlayMode.Coop)
             throw new JsonException($"Operation '{op.Id}' invalid defaultPlayMode '{op.DefaultPlayMode}'.");
         if (!string.IsNullOrWhiteSpace(op.DefaultCoopCoalition) && op.FindCoalitionIndex(op.DefaultCoopCoalition) < 0)
@@ -781,6 +789,15 @@ public sealed record OperationDefinition(
         if (!OnlineMissionModeHelpers.TryParseMissionProfile(raw, out OnlineMissionProfile profile))
             throw new JsonException($"Operation '{opId}' invalid missionProfile '{raw}'.");
         return profile;
+    }
+
+    private static OnlineMissionPace? ParseMissionPace(string opId, JsonElement root)
+    {
+        string raw = OptionalString(root, "missionPace", 24);
+        if (raw.Length == 0) return null;
+        if (!OnlineMissionModeHelpers.TryParseMissionPace(raw, out OnlineMissionPace pace))
+            throw new JsonException($"Operation '{opId}' invalid missionPace '{raw}'.");
+        return pace;
     }
 
     private static OnlinePlayMode ParseDefaultPlayMode(string opId, JsonElement root)

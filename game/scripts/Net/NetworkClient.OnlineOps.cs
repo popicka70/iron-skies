@@ -60,6 +60,11 @@ public sealed partial class NetworkClient
     private double _cliFinishSortieRemainingS;
     private bool _cliFinishSortieSent;
     private bool _holdGroundIdleForHeadlessSortie;
+    private bool _hasCliRequestVector;
+    private double _cliRequestVectorDelayS;
+    private bool _cliRequestVectorArmed;
+    private double _cliRequestVectorRemainingS;
+    private bool _cliRequestVectorSent;
 
     internal static bool HasReadyRoomShotFlag()
     {
@@ -124,6 +129,11 @@ public sealed partial class NetworkClient
         SendSortieRequest(new OnlineSortieRequestPacket(SortieRequestAction.ReturnToReadyRoom));
     }
 
+    public void SendRequestVector()
+    {
+        SendSortieRequest(new OnlineSortieRequestPacket(SortieRequestAction.RequestVector));
+    }
+
     public void SendSortieRequest(OnlineSortieRequestPacket request)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -183,16 +193,30 @@ public sealed partial class NetworkClient
 
     internal void TickOnlineOps(double delta)
     {
-        if (!_cliFinishSortieArmed || _cliFinishSortieSent || !Connected || !_inActiveSortieFlight)
+        if (!Connected || !_inActiveSortieFlight)
         {
             return;
         }
 
-        _cliFinishSortieRemainingS -= delta;
-        if (_cliFinishSortieRemainingS <= 0.0)
+        if (_cliRequestVectorArmed && !_cliRequestVectorSent)
         {
-            _cliFinishSortieSent = true;
-            SendFinishSortie();
+            _cliRequestVectorRemainingS -= delta;
+            if (_cliRequestVectorRemainingS <= 0.0)
+            {
+                _cliRequestVectorSent = true;
+                SendRequestVector();
+                GD.Print("[online-client] sent manual RequestVector");
+            }
+        }
+
+        if (_cliFinishSortieArmed && !_cliFinishSortieSent)
+        {
+            _cliFinishSortieRemainingS -= delta;
+            if (_cliFinishSortieRemainingS <= 0.0)
+            {
+                _cliFinishSortieSent = true;
+                SendFinishSortie();
+            }
         }
     }
 
@@ -203,6 +227,8 @@ public sealed partial class NetworkClient
         _cliSortieRequest = null;
         _hasCliFinishSortie = false;
         _cliFinishSortieDelayS = 0.0;
+        _hasCliRequestVector = false;
+        _cliRequestVectorDelayS = 0.0;
 
         string[] args = OS.GetCmdlineUserArgs();
         for (int i = 0; i < args.Length; i++)
@@ -232,6 +258,16 @@ public sealed partial class NetworkClient
                 {
                     _hasCliFinishSortie = true;
                     _cliFinishSortieDelayS = delayS;
+                }
+            }
+            else if (arg == "--online-request-vector" && i + 1 < args.Length)
+            {
+                if (double.TryParse(
+                        args[++i], NumberStyles.Float, CultureInfo.InvariantCulture, out double delayS)
+                    && double.IsFinite(delayS) && delayS >= 0.0)
+                {
+                    _hasCliRequestVector = true;
+                    _cliRequestVectorDelayS = delayS;
                 }
             }
         }
@@ -268,6 +304,9 @@ public sealed partial class NetworkClient
         _cliFinishSortieRemainingS = 0.0;
         _cliFinishSortieSent = false;
         _holdGroundIdleForHeadlessSortie = false;
+        _cliRequestVectorArmed = false;
+        _cliRequestVectorRemainingS = 0.0;
+        _cliRequestVectorSent = false;
     }
 
     private Controls ApplyOnlineOpsControlOverride(Controls controls)
@@ -437,6 +476,13 @@ public sealed partial class NetworkClient
                         _cliFinishSortieRemainingS = _cliFinishSortieDelayS;
                         _cliFinishSortieSent = false;
                     }
+
+                    if (_hasCliRequestVector)
+                    {
+                        _cliRequestVectorArmed = true;
+                        _cliRequestVectorRemainingS = _cliRequestVectorDelayS;
+                        _cliRequestVectorSent = false;
+                    }
                 }
                 break;
 
@@ -456,6 +502,7 @@ public sealed partial class NetworkClient
                 _inActiveSortieFlight = false;
                 InReadyRoom = true;
                 _cliFinishSortieArmed = false;
+                _cliRequestVectorArmed = false;
                 _holdGroundIdleForHeadlessSortie = false;
                 GD.Print($"[online-client] debrief outcome={result.OutcomeKind} rtb_refund={result.RtbAirframeReturned}");
                 break;

@@ -9,6 +9,7 @@
   "utcStartHour": 10.0,
   "durationSeconds": 10800,
   "debriefSeconds": 60,
+  "missionPace": "long_term",
   "aoBounds": {
     "minLat": 50.6,
     "maxLat": 53.5,
@@ -39,24 +40,52 @@
       "airfieldId": "volkel",
       "coalition": "allies",
       "tier": "forward",
-      "spawnModes": ["apron", "runway"],
-      "airSpawnGate": null,
+      "spawnModes": [
+        "apron",
+        "runway",
+        "air_gate"
+      ],
+      "airSpawnGate": {
+        "lat": 51.62,
+        "lon": 5.82,
+        "altitudeM": 3800.0,
+        "headingDeg": 95.0,
+        "speedMs": 145.0
+      },
       "planeset": [
         {
           "aircraftId": "spitfire-mk14",
-          "allowedLoadouts": ["", "1x500lb", "1x500lb+2x250lb", "1x45gal-slipper", "1x90gal-slipper"],
+          "allowedLoadouts": [
+            "",
+            "1x500lb",
+            "1x500lb+2x250lb",
+            "1x45gal-slipper",
+            "1x90gal-slipper"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
         {
           "aircraftId": "tempest-v",
-          "allowedLoadouts": ["", "2x45gal", "2x500lb", "2x1000lb", "8xRP3"],
+          "allowedLoadouts": [
+            "",
+            "2x45gal",
+            "2x500lb",
+            "2x1000lb",
+            "8xRP3"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
         {
           "aircraftId": "p47d-25",
-          "allowedLoadouts": ["", "2x500lb+108gal", "10xHVAR", "2x1000lb+1x500lb", "1x108gal"],
+          "allowedLoadouts": [
+            "",
+            "2x500lb+108gal",
+            "10xHVAR",
+            "2x1000lb+1x500lb",
+            "1x108gal"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         }
@@ -66,30 +95,58 @@
       "airfieldId": "eindhoven-welschap",
       "coalition": "allies",
       "tier": "forward",
-      "spawnModes": ["apron", "runway"],
+      "spawnModes": [
+        "apron",
+        "runway"
+      ],
       "airSpawnGate": null,
       "planeset": [
         {
           "aircraftId": "spitfire-mk14",
-          "allowedLoadouts": ["", "1x500lb", "1x500lb+2x250lb", "1x45gal-slipper", "1x90gal-slipper"],
+          "allowedLoadouts": [
+            "",
+            "1x500lb",
+            "1x500lb+2x250lb",
+            "1x45gal-slipper",
+            "1x90gal-slipper"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
         {
           "aircraftId": "tempest-v",
-          "allowedLoadouts": ["", "2x45gal", "2x500lb", "2x1000lb", "8xRP3"],
+          "allowedLoadouts": [
+            "",
+            "2x45gal",
+            "2x500lb",
+            "2x1000lb",
+            "8xRP3"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
         {
           "aircraftId": "p51d-25",
-          "allowedLoadouts": ["", "2x75gal", "2x108gal", "2x500lb", "2x1000lb", "6xHVAR"],
+          "allowedLoadouts": [
+            "",
+            "2x75gal",
+            "2x108gal",
+            "2x500lb",
+            "2x1000lb",
+            "6xHVAR"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
         {
           "aircraftId": "mosquito-fb6",
-          "allowedLoadouts": ["", "4x500lb-bay-and-wings", "8xRP3", "2x500lb-bay+2x45gal", "4x500lb-SAP"],
+          "allowedLoadouts": [
+            "",
+            "4x500lb-bay-and-wings",
+            "8xRP3",
+            "2x500lb-bay+2x45gal",
+            "4x500lb-SAP"
+          ],
           "maxStock": 6,
           "replenishSeconds": 600
         }
@@ -99,30 +156,58 @@
       "airfieldId": "gilze-rijen",
       "coalition": "allies",
       "tier": "tactical",
-      "spawnModes": ["apron", "runway"],
+      "spawnModes": [
+        "apron",
+        "runway"
+      ],
       "airSpawnGate": null,
       "planeset": [
         {
           "aircraftId": "p51d-25",
-          "allowedLoadouts": ["", "2x75gal", "2x108gal", "2x500lb", "2x1000lb", "6xHVAR"],
+          "allowedLoadouts": [
+            "",
+            "2x75gal",
+            "2x108gal",
+            "2x500lb",
+            "2x1000lb",
+            "6xHVAR"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
         {
           "aircraftId": "p47d-25",
-          "allowedLoadouts": ["", "2x500lb+108gal", "10xHVAR", "2x1000lb+1x500lb", "1x108gal"],
+          "allowedLoadouts": [
+            "",
+            "2x500lb+108gal",
+            "10xHVAR",
+            "2x1000lb+1x500lb",
+            "1x108gal"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
         {
           "aircraftId": "tempest-v",
-          "allowedLoadouts": ["", "2x45gal", "2x500lb", "2x1000lb", "8xRP3"],
+          "allowedLoadouts": [
+            "",
+            "2x45gal",
+            "2x500lb",
+            "2x1000lb",
+            "8xRP3"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
         {
           "aircraftId": "mosquito-fb6",
-          "allowedLoadouts": ["", "4x500lb-bay-and-wings", "8xRP3", "2x500lb-bay+2x45gal", "4x500lb-SAP"],
+          "allowedLoadouts": [
+            "",
+            "4x500lb-bay-and-wings",
+            "8xRP3",
+            "2x500lb-bay+2x45gal",
+            "4x500lb-SAP"
+          ],
           "maxStock": 6,
           "replenishSeconds": 600
         }
@@ -132,30 +217,58 @@
       "airfieldId": "be-kleine-brogel-air-base",
       "coalition": "allies",
       "tier": "tactical",
-      "spawnModes": ["apron", "runway"],
+      "spawnModes": [
+        "apron",
+        "runway"
+      ],
       "airSpawnGate": null,
       "planeset": [
         {
           "aircraftId": "p51d-25",
-          "allowedLoadouts": ["", "2x75gal", "2x108gal", "2x500lb", "2x1000lb", "6xHVAR"],
+          "allowedLoadouts": [
+            "",
+            "2x75gal",
+            "2x108gal",
+            "2x500lb",
+            "2x1000lb",
+            "6xHVAR"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
         {
           "aircraftId": "p47d-25",
-          "allowedLoadouts": ["", "2x500lb+108gal", "10xHVAR", "2x1000lb+1x500lb", "1x108gal"],
+          "allowedLoadouts": [
+            "",
+            "2x500lb+108gal",
+            "10xHVAR",
+            "2x1000lb+1x500lb",
+            "1x108gal"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
         {
           "aircraftId": "spitfire-mk14",
-          "allowedLoadouts": ["", "1x500lb", "1x500lb+2x250lb", "1x45gal-slipper", "1x90gal-slipper"],
+          "allowedLoadouts": [
+            "",
+            "1x500lb",
+            "1x500lb+2x250lb",
+            "1x45gal-slipper",
+            "1x90gal-slipper"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
         {
           "aircraftId": "mosquito-fb6",
-          "allowedLoadouts": ["", "4x500lb-bay-and-wings", "8xRP3", "2x500lb-bay+2x45gal", "4x500lb-SAP"],
+          "allowedLoadouts": [
+            "",
+            "4x500lb-bay-and-wings",
+            "8xRP3",
+            "2x500lb-bay+2x45gal",
+            "4x500lb-SAP"
+          ],
           "maxStock": 6,
           "replenishSeconds": 600
         }
@@ -165,7 +278,11 @@
       "airfieldId": "nl-woensdrecht-air-base",
       "coalition": "allies",
       "tier": "strategic",
-      "spawnModes": ["apron", "runway", "air_gate"],
+      "spawnModes": [
+        "apron",
+        "runway",
+        "air_gate"
+      ],
       "airSpawnGate": {
         "lat": 51.58,
         "lon": 5.2,
@@ -176,31 +293,66 @@
       "planeset": [
         {
           "aircraftId": "b17g",
-          "allowedLoadouts": ["", "12x500lb", "20x250lb", "6x1000lb", "4x2000lb", "12x500lb-M76-inc", "6x1000lb-sap"],
+          "allowedLoadouts": [
+            "",
+            "12x500lb",
+            "20x250lb",
+            "6x1000lb",
+            "4x2000lb",
+            "12x500lb-M76-inc",
+            "6x1000lb-sap"
+          ],
           "maxStock": 4,
           "replenishSeconds": 900
         },
         {
           "aircraftId": "b24j",
-          "allowedLoadouts": ["", "12x500lb", "20x250lb", "8x1000lb", "4x2000lb", "6x1000lb-sap"],
+          "allowedLoadouts": [
+            "",
+            "12x500lb",
+            "20x250lb",
+            "8x1000lb",
+            "4x2000lb",
+            "6x1000lb-sap"
+          ],
           "maxStock": 4,
           "replenishSeconds": 900
         },
         {
           "aircraftId": "lancaster-b1",
-          "allowedLoadouts": ["", "cookie+12x500lb", "14x1000lb", "14x500lb", "24x250lb", "cookie+12xSBC-inc"],
+          "allowedLoadouts": [
+            "",
+            "cookie+12x500lb",
+            "14x1000lb",
+            "14x500lb",
+            "24x250lb",
+            "cookie+12xSBC-inc"
+          ],
           "maxStock": 4,
           "replenishSeconds": 900
         },
         {
           "aircraftId": "halifax-b3",
-          "allowedLoadouts": ["", "12x500lb", "8x1000lb+4x500lb", "1x4000lb+6x500lb", "2x2000lb-hc+6x500lb"],
+          "allowedLoadouts": [
+            "",
+            "12x500lb",
+            "8x1000lb+4x500lb",
+            "1x4000lb+6x500lb",
+            "2x2000lb-hc+6x500lb"
+          ],
           "maxStock": 4,
           "replenishSeconds": 900
         },
         {
           "aircraftId": "p51d-25",
-          "allowedLoadouts": ["", "2x75gal", "2x108gal", "2x500lb", "2x1000lb", "6xHVAR"],
+          "allowedLoadouts": [
+            "",
+            "2x75gal",
+            "2x108gal",
+            "2x500lb",
+            "2x1000lb",
+            "6xHVAR"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         }
@@ -210,24 +362,50 @@
       "airfieldId": "nl-deelen-air-base",
       "coalition": "axis",
       "tier": "forward",
-      "spawnModes": ["apron", "runway"],
-      "airSpawnGate": null,
+      "spawnModes": [
+        "apron",
+        "runway",
+        "air_gate"
+      ],
+      "airSpawnGate": {
+        "lat": 51.96,
+        "lon": 6.08,
+        "altitudeM": 3800.0,
+        "headingDeg": 250.0,
+        "speedMs": 145.0
+      },
       "planeset": [
         {
           "aircraftId": "bf109-k4",
-          "allowedLoadouts": ["", "1x300l-tank", "1xsc250", "1xsc500"],
+          "allowedLoadouts": [
+            "",
+            "1x300l-tank",
+            "1xsc250",
+            "1xsc500"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
         {
           "aircraftId": "fw190-d9",
-          "allowedLoadouts": ["", "1x300l-tank", "1xsc250", "1xsc500"],
+          "allowedLoadouts": [
+            "",
+            "1x300l-tank",
+            "1xsc250",
+            "1xsc500"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
         {
           "aircraftId": "bf110-g4",
-          "allowedLoadouts": ["", "2x300l-tank", "2xsc250", "2xsc500", "4xwgr21"],
+          "allowedLoadouts": [
+            "",
+            "2x300l-tank",
+            "2xsc250",
+            "2xsc500",
+            "4xwgr21"
+          ],
           "maxStock": 6,
           "replenishSeconds": 600
         }
@@ -237,18 +415,31 @@
       "airfieldId": "cologne-butzweilerhof",
       "coalition": "axis",
       "tier": "forward",
-      "spawnModes": ["apron", "runway"],
+      "spawnModes": [
+        "apron",
+        "runway"
+      ],
       "airSpawnGate": null,
       "planeset": [
         {
           "aircraftId": "bf109-k4",
-          "allowedLoadouts": ["", "1x300l-tank", "1xsc250", "1xsc500"],
+          "allowedLoadouts": [
+            "",
+            "1x300l-tank",
+            "1xsc250",
+            "1xsc500"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
         {
           "aircraftId": "fw190-d9",
-          "allowedLoadouts": ["", "1x300l-tank", "1xsc250", "1xsc500"],
+          "allowedLoadouts": [
+            "",
+            "1x300l-tank",
+            "1xsc250",
+            "1xsc500"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
@@ -264,36 +455,64 @@
       "airfieldId": "de-gutersloh-air-base",
       "coalition": "axis",
       "tier": "tactical",
-      "spawnModes": ["apron", "runway"],
+      "spawnModes": [
+        "apron",
+        "runway"
+      ],
       "airSpawnGate": null,
       "planeset": [
         {
           "aircraftId": "bf109-k4",
-          "allowedLoadouts": ["", "1x300l-tank", "1xsc250", "1xsc500"],
+          "allowedLoadouts": [
+            "",
+            "1x300l-tank",
+            "1xsc250",
+            "1xsc500"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
         {
           "aircraftId": "fw190-d9",
-          "allowedLoadouts": ["", "1x300l-tank", "1xsc250", "1xsc500"],
+          "allowedLoadouts": [
+            "",
+            "1x300l-tank",
+            "1xsc250",
+            "1xsc500"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
         {
           "aircraftId": "me262-a1a",
-          "allowedLoadouts": ["", "24xr4m", "2xsc250"],
+          "allowedLoadouts": [
+            "",
+            "24xr4m",
+            "2xsc250"
+          ],
           "maxStock": 4,
           "replenishSeconds": 900
         },
         {
           "aircraftId": "ar234-b2",
-          "allowedLoadouts": ["", "3xsc500", "2xsc500", "1xsc1000"],
+          "allowedLoadouts": [
+            "",
+            "3xsc500",
+            "2xsc500",
+            "1xsc1000"
+          ],
           "maxStock": 4,
           "replenishSeconds": 900
         },
         {
           "aircraftId": "bf110-g4",
-          "allowedLoadouts": ["", "2x300l-tank", "2xsc250", "2xsc500", "4xwgr21"],
+          "allowedLoadouts": [
+            "",
+            "2x300l-tank",
+            "2xsc250",
+            "2xsc500",
+            "4xwgr21"
+          ],
           "maxStock": 6,
           "replenishSeconds": 600
         }
@@ -303,24 +522,43 @@
       "airfieldId": "de-diepholz-air-base",
       "coalition": "axis",
       "tier": "tactical",
-      "spawnModes": ["apron", "runway"],
+      "spawnModes": [
+        "apron",
+        "runway"
+      ],
       "airSpawnGate": null,
       "planeset": [
         {
           "aircraftId": "fw190-d9",
-          "allowedLoadouts": ["", "1x300l-tank", "1xsc250", "1xsc500"],
+          "allowedLoadouts": [
+            "",
+            "1x300l-tank",
+            "1xsc250",
+            "1xsc500"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
         {
           "aircraftId": "bf109-k4",
-          "allowedLoadouts": ["", "1x300l-tank", "1xsc250", "1xsc500"],
+          "allowedLoadouts": [
+            "",
+            "1x300l-tank",
+            "1xsc250",
+            "1xsc500"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
         {
           "aircraftId": "bf110-g4",
-          "allowedLoadouts": ["", "2x300l-tank", "2xsc250", "2xsc500", "4xwgr21"],
+          "allowedLoadouts": [
+            "",
+            "2x300l-tank",
+            "2xsc250",
+            "2xsc500",
+            "4xwgr21"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
@@ -336,7 +574,11 @@
       "airfieldId": "de-wunstorf-air-base",
       "coalition": "axis",
       "tier": "strategic",
-      "spawnModes": ["apron", "runway", "air_gate"],
+      "spawnModes": [
+        "apron",
+        "runway",
+        "air_gate"
+      ],
       "airSpawnGate": {
         "lat": 51.95,
         "lon": 8.2,
@@ -347,31 +589,56 @@
       "planeset": [
         {
           "aircraftId": "me262-a1a",
-          "allowedLoadouts": ["", "24xr4m", "2xsc250"],
+          "allowedLoadouts": [
+            "",
+            "24xr4m",
+            "2xsc250"
+          ],
           "maxStock": 6,
           "replenishSeconds": 600
         },
         {
           "aircraftId": "ar234-b2",
-          "allowedLoadouts": ["", "3xsc500", "2xsc500", "1xsc1000"],
+          "allowedLoadouts": [
+            "",
+            "3xsc500",
+            "2xsc500",
+            "1xsc1000"
+          ],
           "maxStock": 4,
           "replenishSeconds": 900
         },
         {
           "aircraftId": "fw190-d9",
-          "allowedLoadouts": ["", "1x300l-tank", "1xsc250", "1xsc500"],
+          "allowedLoadouts": [
+            "",
+            "1x300l-tank",
+            "1xsc250",
+            "1xsc500"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
         {
           "aircraftId": "bf109-k4",
-          "allowedLoadouts": ["", "1x300l-tank", "1xsc250", "1xsc500"],
+          "allowedLoadouts": [
+            "",
+            "1x300l-tank",
+            "1xsc250",
+            "1xsc500"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
         {
           "aircraftId": "bf110-g4",
-          "allowedLoadouts": ["", "2x300l-tank", "2xsc250", "2xsc500", "4xwgr21"],
+          "allowedLoadouts": [
+            "",
+            "2x300l-tank",
+            "2xsc250",
+            "2xsc500",
+            "4xwgr21"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         }

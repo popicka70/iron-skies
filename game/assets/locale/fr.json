@@ -468,7 +468,7 @@
     "pause.yes": "Oui",
     "pause.no": "Non",
     "hud.key_legend_sp": "W/S gaz  B frein  SPACE tir  C cam  [ \\\\ ] FOV  RMB vue  PgUp/Dn siège  F vol  G train  K/L rad  I/O mél  U comp  E/A/R trim ,/.  Z rst  X ext  T/Y emp  F7 mitr  V bomb  Ctrl+C éq  ↑/↓ tang  ←/→ roul  A/D lac  H HUD  F9/F10",
-    "hud.key_legend_mp": "W/S gaz  Space tir  [ \\\\ ] FOV  F vol  G train  B frein  I/O mél  E/A/R trim ,/.  Z rst  X ext  T/Y emp  F7 mitr  V bomb  Ctrl+C éq  H HUD  F9/F10",
+    "hud.key_legend_mp": "W/S gaz  Space tir  [ \\\\ ] FOV  F vol  G train  B frein  I/O mél  E/A/R trim ,/.  Z rst  X ext  T/Y emp  F7 mitr  V bomb  Ctrl+C éq  H HUD  F9/F10  Tab GCI",
     "hud.banner.mission_failed": "MISSION ÉCHOUÉE — R POUR RÉESSAYER",
     "hud.banner.mission_complete": "MISSION ACCOMPLIE  {0} — R POUR REVOLER",
     "hud.banner.takeoff_prompt": "MAINTENEZ W — TIREZ DOUCEMENT À 90-100 MPH",
@@ -1247,6 +1247,23 @@
     "online.ready.air_gate_short": "Vol {0} m",
     "admin.ops.play_mode_pvp": "Compétitif (Joueurs vs Joueurs)",
     "admin.ops.play_mode_coop": "Coop ({0} Joueurs vs IA)",
-    "admin.ops.apply_mode_button": "Appliquer mode"
+    "admin.ops.apply_mode_button": "Appliquer mode",
+    "radio.gci.action_vector": "Contrôleur : Cap combat — {0} relèvement {1}°, {2} km, altitude {3}, cap {4} ({5}).",
+    "radio.gci.strike_vector": "Contrôleur : Cap d'attaque — cible relèvement {0}°, {1} km secteur {2}.",
+    "radio.gci.supply_vector": "Contrôleur : Cap ravitaillement — prenez le {0}°, {1} km vers {2}.",
+    "radio.gci.patrol_vector": "Contrôleur : Combat signalé relèvement {0}°, {1} km sur {2} — cap {0}°.",
+    "online.radio.tag_gci": "GCI",
+    "online.radio.tag_ops": "OPS",
+    "online.radio.tag_pilot": "PILOTE",
+    "input.action.radio_request_vector": "Radio : demander un cap GCI",
+    "online.pace.fast_badge": "RYTHME RAPIDE",
+    "online.pace.medium_badge": "RYTHME MOYEN",
+    "online.pace.long_term_badge": "LONG TERME",
+    "online.pace.tag_fast": "RAPIDE",
+    "online.pace.tag_medium": "MOYEN",
+    "online.pace.tag_long_term": "LONG",
+    "admin.ops.pace_all": "Tous les rythmes",
+    "online.op.caen_scramble.title": "Alerte Tête de Pont de Caen — Combat Aérien Rapide",
+    "online.op.caen_scramble.briefing": "20/06/1944 — Engagements rapides de 25 minutes en vol au-dessus de Bayeux, Omaha et Caen avec portes aériennes proches et guidage radar actif."
   }
 }

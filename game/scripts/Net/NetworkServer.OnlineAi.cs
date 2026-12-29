@@ -128,6 +128,7 @@ public sealed partial class NetworkServer
             op,
             minBroadcastIntervalSeconds: fastTimers ? 2.0 : OnlineGciDirector.DefaultMinBroadcastIntervalSeconds,
             maxBroadcastIntervalSeconds: fastTimers ? 3.0 : OnlineGciDirector.DefaultMaxBroadcastIntervalSeconds);
+        InitOnlineActionRadio();
 
         int humans = EffectiveOnlineHumanCount;
         OnlineAiBudget initialBudget = _onlineAiScaler.Tick(
@@ -516,6 +517,8 @@ public sealed partial class NetworkServer
         {
             BroadcastGciToCoalition(in _gciBroadcastsScratch[i]);
         }
+
+        StepOnlineActionRadio(dt, contactCount);
     }
 
     private int ExtractLiveEwrRadars(Span<AaaRadarSiteState> dest)
@@ -585,9 +588,12 @@ public sealed partial class NetworkServer
             return;
         }
 
-        byte[] encoded = OnlineNetProtocol.EncodeGciVector(broadcast.ToPacket());
+        bool personalizeAirborne = broadcast.HasCentroid
+            && broadcast.CalloutKind is OnlineGciCalloutKind.BanditVector or OnlineGciCalloutKind.BomberRaid;
+        byte[]? sharedEncoded = null;
         int recipients = 0;
         int foreignSkipped = 0;
+        int personalizedLogged = 0;
         foreach (long peerId in _onlineLobbyPeers.Keys)
         {
             string peerCoalition = _onlineDirector.Planeset.GetPeerCoalitionId(peerId);
@@ -597,22 +603,42 @@ public sealed partial class NetworkServer
                 continue;
             }
 
-            _multiplayer.SendBytes(encoded, (int)peerId, MultiplayerPeer.TransferModeEnum.Reliable, 0);
-            _bytesThisSecond += encoded.Length;
+            if (personalizeAirborne && IsPeerAirborneForRelativeGci(peerId, out double pLat, out double pLon))
+            {
+                OnlineGciBroadcast personal = broadcast.ForPlayerPosition(pLat, pLon, bearingStepDeg: 5, rangeStepKm: 1);
+                byte[] personalBytes = OnlineNetProtocol.EncodeGciVector(personal.ToPacket());
+                _multiplayer.SendBytes(personalBytes, (int)peerId, MultiplayerPeer.TransferModeEnum.Reliable, 0);
+                _bytesThisSecond += personalBytes.Length;
+                recipients++;
+                personalizedLogged++;
+                GD.Print(FormattableString.Invariant(
+                    $"[online-gci] coalition={personal.RecipientCoalition} kind={personal.CalloutKind} sector={personal.SectorId} bearing={personal.BearingDeg} rangeKm={personal.RangeKm} angels={personal.AltitudeAngels} size={personal.ContactSize} site={personal.RadarSiteId} recipients=1 foreignSkipped={CountForeignOnlinePeers(personal.RecipientCoalition)}"));
+                continue;
+            }
+
+            sharedEncoded ??= OnlineNetProtocol.EncodeGciVector(broadcast.ToPacket());
+            _multiplayer.SendBytes(sharedEncoded, (int)peerId, MultiplayerPeer.TransferModeEnum.Reliable, 0);
+            _bytesThisSecond += sharedEncoded.Length;
             recipients++;
         }
 
         _onlineGciSentCount++;
+        if (broadcast.CalloutKind is OnlineGciCalloutKind.BanditVector or OnlineGciCalloutKind.BomberRaid && recipients > 0)
+        {
+            NotifyActionRadioCoalitionGciSent(broadcast.RecipientCoalition);
+        }
+
         if (broadcast.CalloutKind == OnlineGciCalloutKind.RadarLost)
         {
             _onlineGciRadarLostCount++;
             GD.Print(FormattableString.Invariant(
                 $"[online-gci] radar-lost coalition={broadcast.RecipientCoalition} site={broadcast.RadarSiteId} sector={broadcast.SectorId} recipients={recipients} foreignSkipped={foreignSkipped}"));
         }
-        else
+        else if (personalizedLogged == 0 || recipients > personalizedLogged)
         {
+            int sharedRecipients = recipients - personalizedLogged;
             GD.Print(FormattableString.Invariant(
-                $"[online-gci] coalition={broadcast.RecipientCoalition} kind={broadcast.CalloutKind} sector={broadcast.SectorId} bearing={broadcast.BearingDeg} rangeKm={broadcast.RangeKm} angels={broadcast.AltitudeAngels} size={broadcast.ContactSize} site={broadcast.RadarSiteId} recipients={recipients} foreignSkipped={foreignSkipped}"));
+                $"[online-gci] coalition={broadcast.RecipientCoalition} kind={broadcast.CalloutKind} sector={broadcast.SectorId} bearing={broadcast.BearingDeg} rangeKm={broadcast.RangeKm} angels={broadcast.AltitudeAngels} size={broadcast.ContactSize} site={broadcast.RadarSiteId} recipients={sharedRecipients} foreignSkipped={foreignSkipped}"));
         }
     }
 
@@ -814,16 +840,20 @@ public sealed partial class NetworkServer
     {
         lat = op.AoBounds.CenterLat;
         lon = op.AoBounds.CenterLon;
-        int contestedCount = 0;
-        for (int i = 0; i < op.Sectors.Length; i++) if (op.Sectors[i].Contested) contestedCount++;
-        if (contestedCount > 0)
+        bool focusHotSector = ((_nextAiFlightId + (uint)coalitionIndex) & 1u) == 0u;
+        if (!focusHotSector || !TryPickHotSectorNearEnemyHumans(op, coalitionIndex, out lat, out lon))
         {
-            int pick = (int)((_nextAiFlightId + (uint)coalitionIndex) % (uint)contestedCount);
-            int seen = 0;
-            for (int i = 0; i < op.Sectors.Length; i++)
+            int contestedCount = 0;
+            for (int i = 0; i < op.Sectors.Length; i++) if (op.Sectors[i].Contested) contestedCount++;
+            if (contestedCount > 0)
             {
-                if (!op.Sectors[i].Contested) continue;
-                if (seen++ == pick) { lat = op.Sectors[i].Lat; lon = op.Sectors[i].Lon; break; }
+                int pick = (int)((_nextAiFlightId + (uint)coalitionIndex) % (uint)contestedCount);
+                int seen = 0;
+                for (int i = 0; i < op.Sectors.Length; i++)
+                {
+                    if (!op.Sectors[i].Contested) continue;
+                    if (seen++ == pick) { lat = op.Sectors[i].Lat; lon = op.Sectors[i].Lon; break; }
+                }
             }
         }
 
