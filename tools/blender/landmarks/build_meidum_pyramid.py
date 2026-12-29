@@ -15,6 +15,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from egypt_dem import egypt_terrain_z  # noqa: E402
 from egypt_pyramids import (  # noqa: E402
     add_loft_grid,
     clamp,
@@ -34,102 +35,91 @@ Z_GRADE = 0.0
 APEX_Z = 65.0
 
 
-def _meidum_talus_mound(m, pal, lod):
+def _meidum_talus_mound(m, pal, tz, lod):
     """Build Meidum's iconic gullied conical debris & sand mound (-16 m -> ~24.5 m)."""
     if lod == 2:
         m.block(0.0, 0.0, BASE_Z, 71.6, 75.2, (Z_GRADE + 0.6) - BASE_Z,
-                pal["sand"][1], top=(67.5, 69.5))
+                pal["sand"][0], top=(67.5, 69.5))
         m.block(0.0, 0.0, Z_GRADE + 0.4, 67.5, 69.5, 23.8,
-                pal["sand"][2], top=(46.2, 46.2))
+                pal["sand"][1], top=(46.2, 46.2))
         return
 
-    n_ang = 32 if lod == 0 else 16
-    n_z = 8 if lod == 0 else 5
+    n_ang = 48 if lod == 0 else 20
+    n_z = 9 if lod == 0 else 5
     hx_base = SIZE[0] * 0.5 - 0.12
     hy_base = SIZE[1] * 0.5 - 0.12
-    h_collar = 23.2  # inner collar half-width tucked tightly into E5 (46.6 m)
+    h_collar = 23.0  # inner collar half-width tucked tightly into E5 (47.4 m)
 
-    # Ring heights from buried skirt (-16 m) up to wavy debris collar (~24.5 m)
-    z_fracs = [0.0] + [0.16 + 0.84 * (k / (n_z - 1)) for k in range(1, n_z)]
+    z_fracs = [0.0] + [0.14 + 0.86 * (k / (n_z - 1)) for k in range(1, n_z)]
     rings = []
     for zi, zf in enumerate(z_fracs):
         ring = []
         for ai in range(n_ang):
             ang = (ai / n_ang) * math.tau
             ca, sa = math.cos(ang), math.sin(ang)
-            # Superellipse perimeter smoothly morphing from rectangular OSM footprint at base
-            # to a rounded-square heaped talus collar hugging the E5 tower at top
-            p_exp = 6.0 * (1.0 - zf) + 3.4 * zf
+            p_exp = 6.0 * (1.0 - zf) + 3.6 * zf
             scale_sq = (abs(ca) ** p_exp + abs(sa) ** p_exp) ** (-1.0 / p_exp)
             ux = ca * scale_sq
             uy = sa * scale_sq
 
             if zi == 0:
-                px = ux * hx_base
-                py = uy * hy_base
-                pz = BASE_Z
+                px, py, pz = ux * hx_base, uy * hy_base, BASE_Z
             else:
-                t_up = clamp((zf - 0.16) / 0.84, 0.0, 1.0)
-                # Concave natural angle-of-repose debris profile
-                prof = t_up ** 0.86
-                hx = hx_base * (1.0 - prof) + (h_collar - 0.9) * prof
-                hy = hy_base * (1.0 - prof) + (h_collar - 0.9) * prof
-                # Radial erosion gullies and slumped limestone scree lobes along the flanks
+                t_up = clamp((zf - 0.14) / 0.86, 0.0, 1.0)
+                prof = t_up ** 0.88
+                hx = hx_base * (1.0 - prof) + (h_collar - 0.8) * prof
+                hy = hy_base * (1.0 - prof) + (h_collar - 0.8) * prof
                 gully = (
-                    0.55 * math.sin(ang * 4.0 + 0.35)
-                    + 0.35 * math.sin(ang * 9.0 - 0.8)
-                    + (fbm2(ca * 18.0, sa * 18.0, 7.5, 401.0) - 0.5) * 2.2
+                    0.45 * math.sin(ang * 4.0 + 0.35)
+                    + 0.25 * math.sin(ang * 8.0 - 0.7)
+                    + (fbm2(ca * 16.0, sa * 16.0, 8.0, 401.0) - 0.5) * 1.6
                 )
-                rad_mod = 1.0 + 0.045 * gully * math.sin(t_up * math.pi)
+                rad_mod = 1.0 + 0.032 * gully * math.sin(t_up * math.pi)
                 px = clamp(ux * hx * rad_mod, -hx_base, hx_base)
                 py = clamp(uy * hy * rad_mod, -hy_base, hy_base)
-                # Debris heaps ~2.5 m higher at mid-faces (where collapsed casing slid down)
-                # than at exposed corners
-                mid_face = 1.0 - 0.55 * abs(math.sin(2.0 * ang))
-                z_base_ring = Z_GRADE + t_up * 23.8
-                z_wave = (1.8 * mid_face + 1.3 * gully) * (t_up ** 1.15)
-                pz = z_base_ring + z_wave
+                # Blend outer base ring seamlessly into local GLO-90 hill; rise smoothly above
+                # E5 base (20.5 m) at both mid-faces AND corners so zero corner gap opens!
+                z_edge = tz(ux * hx_base, uy * hy_base) - 0.25
+                mid_face = 1.0 - 0.30 * abs(math.sin(2.0 * ang))
+                z_target_top = 23.6 + 1.5 * mid_face + 0.75 * gully
+                pz = z_edge * (1.0 - t_up) + z_target_top * t_up
             ring.append((px, py, pz))
         rings.append(ring)
 
     def _mound_mat(iz, iu, x, y, z, nx, ny, nz):
-        # Mix golden desert sand drifts with pale crushed limestone scree streaks
-        n = fbm2(x, y, 14.0, 419.0)
-        # Upper collar & steeper scree tongues show more crushed limestone debris
-        scree_w = clamp((z - 6.0) / 22.0, 0.0, 1.0) * 0.35 + (1.0 - clamp(nz, 0.0, 1.0)) * 0.30
-        if n + scree_w > 0.78:
-            return pick_ramp(pal["giza"], clamp(0.15 + 0.55 * n, 0.05, 0.85))
-        return pick_ramp(pal["sand"], clamp(0.12 + 0.58 * n + scree_w * 0.45, 0.02, 0.98))
+        # Cohesive sunlit Sahara sand & warm crushed limestone scree (zero dark blotches!)
+        n = fbm2(x, y, 16.0, 419.0)
+        slope_w = (1.0 - clamp(nz, 0.0, 1.0)) * 0.28
+        return pick_ramp(pal["sand"], clamp(0.06 + 0.58 * n + slope_w, 0.02, 0.94))
 
-    add_loft_grid(m, rings, _mound_mat, closed_u=True, cap_bottom=False, cap_top=True, smooth=True)
+    add_loft_grid(m, rings, _mound_mat, closed_u=True, cap_bottom=False, cap_top=True,
+                  smooth=True, auto_outward=True)
 
-    # Scatter tumbled limestone boulders protruding from the collapsed casing debris slope
+    # Scatter tumbled warm limestone boulders protruding from the debris cone
     if lod == 0:
-        for k in range(36):
+        for k in range(32):
             ang = hash01(k * 17.9 + 5.0) * math.tau
-            t_r = 0.18 + 0.72 * hash01(k * 31.3 + 11.0)
-            r = 34.5 * (1.0 - t_r) + 23.8 * t_r
-            bx = clamp(math.cos(ang) * r, -hx_base + 2.0, hx_base - 2.0)
-            by = clamp(math.sin(ang) * r, -hy_base + 2.0, hy_base - 2.0)
-            bz = Z_GRADE + t_r * 22.5 - 0.5
-            bw = 1.2 + 2.1 * hash01(k * 43.7)
-            bl = 1.0 + 1.8 * hash01(k * 59.1)
-            bh = 0.7 + 1.3 * hash01(k * 71.3)
-            mat = pick_ramp(pal["giza"], 0.15 + 0.65 * hash01(k * 83.9))
-            m.block(bx, by, bz, bw, bl, bh, mat, top=(bw * 0.70, bl * 0.68))
+            t_r = 0.22 + 0.68 * hash01(k * 31.3 + 11.0)
+            r = 33.5 * (1.0 - t_r) + 23.6 * t_r
+            bx = clamp(math.cos(ang) * r, -hx_base + 2.2, hx_base - 2.2)
+            by = clamp(math.sin(ang) * r, -hy_base + 2.2, hy_base - 2.2)
+            z_edge = tz(bx, by)
+            bz = z_edge * (1.0 - t_r) + 22.4 * t_r - 0.35
+            bw = 1.1 + 1.8 * hash01(k * 43.7)
+            bl = 0.9 + 1.6 * hash01(k * 59.1)
+            bh = 0.65 + 1.15 * hash01(k * 71.3)
+            mat = pick_ramp(pal["giza"], 0.08 + 0.45 * hash01(k * 83.9))
+            m.block(bx, by, bz, bw, bl, bh, mat, top=(bw * 0.72, bl * 0.68))
 
 
 def _meidum_casing_fn(pal, stage_id):
-    """Dressed smooth-battered internal backing faces of E5/E6 with eroded broken corners."""
+    """Dressed smooth-battered internal backing faces of E5/E6 (coherent weathered stone)."""
     tura = pal["tura"]
 
     def _fn(face_idx, u_norm, zm):
-        # E5 & E6 preserve crisp smooth dressed backing stone across most of each face,
-        # with weathered ragged erosion near corners and vertical settlement fractures.
-        n = fbm2(u_norm * 32.0 + face_idx * 47.0, zm * 1.1, 8.5, 431.0 + stage_id * 19.0)
-        corner_wear = clamp((abs(u_norm) - 0.76) / 0.24, 0.0, 1.0)
-        score = n * 0.52 + corner_wear * 0.62
-        if score > 0.64:
+        # Coherent low-frequency weathering patches so corners close cleanly without slit gaps
+        n = fbm2(u_norm * 14.0 + face_idx * 47.0, zm * 0.35, 9.0, 431.0 + stage_id * 19.0)
+        if n > 0.78:
             return False, None
         return True, tura
 
@@ -171,21 +161,21 @@ def _meidum_step_scree(m, z_ledge, outer_w, inner_w, pal, lod, seed):
 
 def build(m, lod):
     pal = egypt_palette()
+    tz = egypt_terrain_z("meidum-pyramid")
 
     # 1. Iconic broad radial-gullied conical limestone debris & sand talus mound
-    _meidum_talus_mound(m, pal, lod)
+    _meidum_talus_mound(m, pal, tz, lod)
 
     # 2. Lower exposed tower stage (E5: z = 20.5 .. 36.8 m) — steep smooth-battered backing
-    #    Starts slightly inside talus collar (20.5 m) so zero seam opens anywhere.
     n_e5 = (14, 6, 2)[lod]
     sculpted_pyramid(
         m, 20.5, 36.8, 47.4, 41.8, n_e5,
         pal["giza"], lod,
         block_len=5.8,
-        riser_slope=0.84,
-        depth_jitter=0.22,
-        corner_erosion=0.78,
-        missing_rate=0.05,
+        riser_slope=0.92,
+        depth_jitter=0.14,
+        corner_erosion=0.32,
+        missing_rate=0.0,
         casing_fn=_meidum_casing_fn(pal, 1),
         seed=443.0,
     )
@@ -197,26 +187,25 @@ def build(m, lod):
         m, 36.8, 52.0, 35.8, 30.8, n_e6,
         pal["giza"], lod,
         block_len=5.2,
-        riser_slope=0.84,
-        depth_jitter=0.24,
-        corner_erosion=0.82,
-        missing_rate=0.06,
+        riser_slope=0.92,
+        depth_jitter=0.14,
+        corner_erosion=0.35,
+        missing_rate=0.0,
         casing_fn=_meidum_casing_fn(pal, 2),
         seed=461.0,
     )
     _meidum_step_scree(m, 51.95, 31.0, 24.4, pal, lod, seed=467.0)
 
     # 4. Heavily eroded ruined upper core stump (E7: z = 52.0 .. 65.0 m)
-    #    Outer smooth mantle collapsed away here, leaving jagged rough stepped core masonry.
     n_e7 = (12, 5, 2)[lod]
     sculpted_pyramid(
         m, 52.0, APEX_Z, 24.6, 16.8, n_e7,
         pal["giza"], lod,
         block_len=4.6,
-        riser_slope=0.52,
-        depth_jitter=0.48,
-        corner_erosion=1.15,
-        missing_rate=0.14,
+        riser_slope=0.72,
+        depth_jitter=0.34,
+        corner_erosion=0.90,
+        missing_rate=0.10,
         seed=479.0,
     )
     summit_ruin_blocks(m, APEX_Z, 16.6, pal["giza"], lod, seed=491.0)

@@ -82,8 +82,18 @@ def build(m, lod):
     dark = material("Recessed gallery arches & windows", (0.022, 0.020, 0.018), 0.97)
 
     # 1. Hillside-conforming courtyard terrace fill & -16 m downhill battered stone plinth
-    polygon_ground_fill(m, OUTER_RING, terrain_z, battered_base, dz=-0.25, skirt=16.0, inset=1.5)
-    polygon_ground_fill(m, OUTER_RING, terrain_z, paving, dz=0.55, skirt=1.6, inset=2.2)
+    polygon_ground_fill(m, OUTER_RING, terrain_z, battered_base, dz=0.0, skirt=16.0, inset=1.5)
+    polygon_ground_fill(m, OUTER_RING, terrain_z, paving, dz=1.45, skirt=2.4, inset=1.7)
+    # Stepped interior limestone courtyard slabs bridging the convex mid-hill dome so zero
+    # hillside dirt pokes through the downhill eastern parade ground.
+    if lod < 2:
+        for sx, sy, sl, sw, yaw in (
+            (18.0, -28.0, 56.0, 34.0, -18.0),
+            (54.0, -34.0, 42.0, 24.0, -22.0),
+        ):
+            sz_c = max(terrain_z(sx, sy), terrain_z(sx - 12.0, sy), terrain_z(sx + 12.0, sy))
+            wing_block(m, sx, sy, sz_c - 6.0, sz_c + 0.95, sl, sw, paving, cream_stone,
+                       dark, lod, yaw_deg=yaw, parapet_h=0.0, bay_pitch=999.0)
 
     # 2. Outer Ottoman curtain walls with dark battered hillside escarpment, cordon & embrasures
     ring_curtain(m, OUTER_RING, terrain_z, whitewash, cream_stone, lod,

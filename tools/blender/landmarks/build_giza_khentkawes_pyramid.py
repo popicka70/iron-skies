@@ -16,6 +16,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from egypt_dem import egypt_terrain_z  # noqa: E402
 from egypt_pyramids import (  # noqa: E402
     desert_talus_apron,
     egypt_palette,
@@ -34,12 +35,13 @@ Z_GRADE = 0.0
 
 def build(m, lod):
     pal = egypt_palette()
+    tz = egypt_terrain_z("giza-khentkawes-pyramid")
 
-    # 1. Desert sand & limestone plateau apron (-9 m skirt)
+    # 1. DEM-conforming desert sand & limestone plateau apron (-9 m skirt)
     desert_talus_apron(
         m, SIZE[0], SIZE[1], 46.2, 44.8,
         BASE_Z, Z_GRADE, pal, lod,
-        bank_h=1.4, scatter_boulders=(lod == 0), seed=211.0,
+        bank_h=1.2, terrain_z=tz, slope_tan=2.2, scatter_boulders=(lod == 0), seed=211.0,
     )
 
     # 2. Lower stage: stratified carved Giza bedrock mastaba cliff (z = 0.3 .. 10.0 m)
@@ -48,8 +50,8 @@ def build(m, lod):
         m, 0.3, z1, 46.0, 42.0, (9, 5, 2)[lod],
         pal["giza"], lod,
         base_l=44.6, top_l=40.6,
-        block_len=5.8, riser_slope=0.72, depth_jitter=0.45,
-        corner_erosion=0.55, missing_rate=0.04, seed=217.0,
+        block_len=5.8, riser_slope=0.80, depth_jitter=0.28,
+        corner_erosion=0.45, missing_rate=0.035, seed=217.0,
     )
 
     # Rock-cut eastern mortuary chapel entrance recess (-Y side, offset slightly south)

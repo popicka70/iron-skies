@@ -301,10 +301,10 @@ def build(m, lod):
     wing_block(m, 305.0, 130.0, bz - 8.0, bz + 10.5, 92.0, 26.0, stone, trim, dark, lod,
                yaw_deg=72.0, roof_mat=clay_tile, roof_h=2.8, floors=2, bay_pitch=18.0,
                z_grade=bz, pilasters=False, max_bays=5, simple_windows=True)
-    mz_w = terrain_z(-82.0, 135.0)
-    wing_block(m, -82.0, 135.0, mz_w - 6.0, mz_w + 10.5, 74.0, 22.0, stone, trim, dark, lod,
-               yaw_deg=-18.0, floors=2, bay_pitch=18.0, parapet_h=0.8,
-               z_grade=mz_w, pilasters=False, max_bays=4, simple_windows=True)
+    mz_w = terrain_z(-106.0, 138.0)
+    wing_block(m, -106.0, 138.0, mz_w - 6.0, mz_w + 10.5, 68.0, 22.0, ochre, trim, dark, lod,
+               yaw_deg=-10.0, roof_mat=clay_tile, roof_h=2.8, floors=2, bay_pitch=16.0,
+               z_grade=mz_w, plinth_mat=stone_dark, pilasters=False, max_bays=4, simple_windows=True)
 
 
 if __name__ == "__main__":

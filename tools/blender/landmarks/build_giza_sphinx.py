@@ -1,23 +1,25 @@
 """Great Sphinx of Giza — mid-1944 (spec 0025, egypt-delta-1944).
 
 Organically sculpted anatomical & geologically stratified colour-only PBR model
-(zero textures, <= 0.43 linear RGB) anchored to way/540058405:
-  * Exact 39-vertex U-shaped sunken limestone quarry floor (SPHINX_RING) with
-    stepped Mokattam bedrock cliff walls on the western rim and -14 m skirt.
-  * Smoothly lofted reclining lion body (26 longitudinal stations x 20 radial
-    segments at LOD0) with realistic anatomical haunches, tapered waist, broad
-    muscular shoulders, sloping chest, curled feline tail wrapping the right
-    haunch, and carved horizontal Member II sedimentary wind-erosion flutes.
-  * Stepped coursed ancient/Roman limestone masonry restoration veneer hugging
-    the lower flanks, haunches, and extended forepaws.
-  * Extended sculpted forepaws with arched feline toe pads & claws, paved inner
-    sanctuary court, and rose-granite lunette-topped Dream Stele of Thutmose IV
-    on a stepped altar plinth.
-  * Sculpted royal Pharaonic head & flaring pleated Nemes headdress: narrow
-    eroded neck, broad trapezoidal Nemes wings with carved horizontal pleat
-    bands, draped front lappets, rear gathered queue/pigtail, sculpted brow &
-    uraeus ridge, deep-set eye orbits, high cheekbones, authentic broken nose
-    cavity, royal lips, chin scar, and flattened crown head-socket.
+(zero textures, <= 0.43 linear RGB, verified outward normals on every loft)
+anchored to way/540058405:
+  * Exact 39-vertex U-shaped sunken limestone quarry floor (SPHINX_RING) grounded
+    to the real sloping Giza GLO-90 escarpment (+0.62 m W -> -6.15 m E) with -14 m
+    bedrock skirt and stepped western quarry rock ledges.
+  * Solid outward-normal reclining lion torso (22 longitudinal stations x 20 radial
+    segments at LOD0) with anatomical haunches, tapered waist, broad muscular
+    shoulders & chest seamlessly rising into the neck, carved horizontal Member II
+    Mokattam sedimentary wind-erosion ripples, curled feline tail on right haunch,
+    and tight stepped Roman/ancient masonry repair veneer hugging the lower flanks.
+  * Authentic long, low rectangular-rounded masonry-clad lion forepaws with softly
+    rounded front masonry knuckle lobes (zero spikes), sandstone sanctuary court,
+    and arched lunette-topped rose-granite Dream Stele of Thutmose IV.
+  * Iconic royal Pharaonic head & broad flat-topped trapezoidal Nemes headdress:
+    thick carved limestone neck, crisp wide flaring trapezoidal Nemes wings with
+    subtle weathered horizontal pleat shading, draped chest lappets resting flush
+    on the lion's chest, rear gathered queue resting on the back, and a sculpted
+    regal Pharaoh face (brow ridge, uraeus, gentle shaded eye orbits, cheekbones,
+    authentic broken nose bridge, sculpted lips, jaw & chin, royal ears).
 
 Anchor: way/540058405, 86.068 x 21.673 m envelope, bearing 71.5333 deg
 (+X = ENE head/paws, -X = WSW rump/tail). GRADE at (-42.5, 0.0) (29.04 m MSL).
@@ -31,6 +33,7 @@ from mathutils import Vector
 from mathutils.geometry import tessellate_polygon
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from egypt_dem import egypt_terrain_z  # noqa: E402
 from egypt_pyramids import (  # noqa: E402
     add_loft_grid,
     clamp,
@@ -62,10 +65,17 @@ SPHINX_RING = (
 )
 
 
-def _extrude_ring(m, ring, z_bot, z_top, mat):
+def _extrude_sloped_ring(m, ring, tz, z_bot, mat):
+    """Extrude SPHINX_RING cleanly conforming to the sloping eastern Giza terrain."""
     n = len(ring)
     tris = tessellate_polygon([[Vector((x, y, 0.0)) for x, y in ring]])
-    verts = [(x, y, z_bot) for x, y in ring] + [(x, y, z_top) for x, y in ring]
+    top_zs = []
+    for x, y in ring:
+        # Quarry floor sits near Z_FLOOR (-2.2 m) under the statue body, stepping down
+        # smoothly at the far east paw tips (x > 25) to meet the -5.5 m eastern terrain.
+        z_local = Z_FLOOR + 0.12 if x < 18.0 else max(tz(x, y) - 0.15, Z_FLOOR - 1.45)
+        top_zs.append(z_local)
+    verts = [(x, y, z_bot) for x, y in ring] + [(x, y, z) for (x, y), z in zip(ring, top_zs)]
     faces = [(c, b, a) for a, b, c in tris]
     faces.extend((n + a, n + b, n + c) for a, b, c in tris)
     for i in range(n):
@@ -75,147 +85,140 @@ def _extrude_ring(m, ring, z_bot, z_top, mat):
 
 
 def _sphinx_materials(pal):
-    """Mokattam Formation sedimentary strata palette (Member I/II/III, <= 0.42 linear)."""
+    """Sunlit Mokattam Formation limestone strata palette (<= 0.43 linear RGB)."""
     strata = (
-        material("Sphinx caprock cream-buff 0", (0.405, 0.328, 0.205), 0.92),
-        material("Sphinx sunlit limestone 1", (0.372, 0.296, 0.180), 0.93),
-        material("Sphinx warm amber marl 2", (0.335, 0.260, 0.154), 0.94),
-        material("Sphinx eroded ochre bed 3", (0.292, 0.222, 0.128), 0.95),
-        material("Sphinx recessed marl flute 4", (0.242, 0.180, 0.102), 0.96),
-        material("Sphinx deep shadow cleft 5", (0.182, 0.134, 0.074), 0.97),
+        material("Sphinx sunlit caprock 0", (0.428, 0.368, 0.252), 0.91),
+        material("Sphinx warm limestone 1", (0.404, 0.342, 0.230), 0.92),
+        material("Sphinx honey marl 2", (0.376, 0.314, 0.206), 0.93),
+        material("Sphinx ochre bed 3", (0.342, 0.280, 0.180), 0.94),
+        material("Sphinx shaded marl 4", (0.304, 0.244, 0.154), 0.95),
+        material("Sphinx recessed cleft 5", (0.252, 0.198, 0.122), 0.96),
     )
     repair = (
-        material("Sphinx Roman repair stone 0", (0.390, 0.322, 0.208), 0.92),
-        material("Sphinx Roman repair stone 1", (0.352, 0.285, 0.180), 0.93),
-        material("Sphinx Roman repair stone 2", (0.312, 0.248, 0.154), 0.94),
+        material("Sphinx Roman repair 0", (0.418, 0.360, 0.248), 0.92),
+        material("Sphinx Roman repair 1", (0.392, 0.334, 0.226), 0.93),
+        material("Sphinx Roman repair 2", (0.362, 0.304, 0.202), 0.94),
     )
     return strata, repair
 
 
 def _strata_mat(strata, x, y, z, nz=0.0):
-    """Realistic Mokattam horizontal geological bedding bands + 3D weathering."""
+    """Subtle Mokattam horizontal geological strata + 3D weathering."""
     h = z - Z_FLOOR
-    # Member III harder pale limestone forms the head (h > 10.5 m)
-    if h > 10.5:
-        head_base = 0.18 + 0.30 * fbm3(x, y, z, 6.0, 11.0)
-        return pick_ramp(strata, clamp(head_base + (0.14 if nz < -0.25 else 0.0), 0.02, 0.85))
-    # Member II softer alternating marl/limestone strata across the torso (2..10.5 m)
-    bed = 0.5 + 0.5 * math.sin(h * 2.45 + 0.7 * vnoise3(x, y, z, 11.0, 3.0))
-    bed2 = 0.5 + 0.5 * math.sin(h * 5.8 + 1.4)
+    if h > 10.6:
+        # Harder paler Member III limestone forming the royal head
+        t = 0.08 + 0.26 * fbm3(x, y, z, 6.5, 11.0) + (0.14 if nz < -0.25 else 0.0)
+        return pick_ramp(strata, clamp(t, 0.02, 0.62))
+    # Member II horizontal wind-eroded limestone/marl strata on the torso
+    bed = 0.5 + 0.5 * math.sin(h * 2.25 + 0.65 * vnoise3(x, y, z, 11.0, 3.0))
     w = fbm3(x, y, z, 10.0, 19.0)
-    t = 0.16 + 0.36 * bed + 0.16 * bed2 + 0.26 * w + (0.16 if nz < -0.2 else 0.0)
-    return pick_ramp(strata, clamp(t, 0.02, 0.98))
+    t = 0.12 + 0.34 * bed + 0.28 * w + (0.14 if nz < -0.2 else 0.0)
+    return pick_ramp(strata, clamp(t, 0.02, 0.88))
 
 
 def _build_lion_body(m, strata, repair, lod):
-    """Lofted anatomical reclining lion torso with sedimentary wind-erosion grooves."""
-    # Longitudinal stations: (x, half_w_base, half_w_top, z_crest, shoulder_lift)
-    # Anatomical profile: rounded rump (-40..-26), folded hind thighs (-28..-14),
-    # waisted ribcage (-12..+4), muscular broad shoulders (+6..+19), sloping chest (+20..+24.5)
+    """Solid outward-normal anatomical reclining lion torso with sedimentary ripples."""
+    # Longitudinal stations: (x, half_w_base, half_w_top, h_crest)
+    # Authentic Great Sphinx proportions: rounded rear haunches (-38..-16), narrowed
+    # feline waist (-12..+4), tall muscular lion shoulders & sloping chest (+8..+24.5).
     stations_hi = (
-        (-39.6, 2.2, 1.0, 2.2),
-        (-38.0, 5.2, 3.4, 4.8),
-        (-35.2, 7.4, 5.0, 6.8),
-        (-31.5, 8.4, 5.6, 7.8),
-        (-26.8, 8.6, 5.8, 8.3),
-        (-21.5, 8.3, 5.6, 8.4),
-        (-16.0, 7.6, 5.0, 8.2),
-        (-11.5, 6.0, 4.2, 7.9),
-        (-7.0,  5.6, 4.0, 8.0),
-        (-2.0,  5.7, 4.1, 8.3),
-        (3.0,   6.0, 4.4, 8.8),
-        (7.5,   6.8, 5.0, 9.5),
-        (11.5,  7.6, 5.6, 10.0),
-        (15.2,  7.8, 5.8, 10.1),
-        (18.5,  7.2, 5.2, 9.4),
-        (21.2,  6.2, 4.0, 7.4),
-        (23.2,  5.0, 2.8, 5.0),
-        (24.4,  3.8, 1.8, 2.6),
+        (-39.2, 2.2, 1.0, 2.6),
+        (-37.4, 5.4, 3.6, 5.4),
+        (-34.2, 7.6, 5.2, 7.4),
+        (-30.0, 8.6, 5.8, 8.5),
+        (-25.2, 8.8, 6.0, 9.0),
+        (-20.0, 8.5, 5.8, 9.1),
+        (-15.0, 7.6, 5.1, 8.9),
+        (-10.5, 6.1, 4.3, 8.6),
+        (-6.0,  5.7, 4.1, 8.7),
+        (-1.0,  5.8, 4.2, 9.0),
+        (4.0,   6.2, 4.5, 9.6),
+        (8.5,   7.1, 5.2, 10.3),
+        (12.8,  7.9, 5.8, 10.8),
+        (16.2,  8.0, 6.0, 10.9),
+        (19.2,  7.4, 5.3, 10.2),
+        (21.6,  6.5, 4.3, 8.4),
+        (23.6,  5.4, 3.2, 6.0),
+        (25.0,  4.0, 2.0, 3.4),
     )
     stations = stations_hi if lod == 0 else (stations_hi[::2] if lod == 1 else stations_hi[::4])
-    n_arc = (16, 10, 6)[lod]
+    n_arc = (18, 10, 6)[lod]
 
     rings = []
     for x, hw_b, hw_t, h_crest in stations:
         ring = []
-        # Arch cross-section from -Y ground over back crest to +Y ground (closed loop with flat base)
+        # Cross-section arch from -Y ground over dorsal spine to +Y ground
         for k in range(n_arc + 1):
-            th = math.pi * k / n_arc  # 0 = -Y ground, pi/2 = top crest, pi = +Y ground
+            th = math.pi * k / n_arc
             s = math.sin(th)
             c = math.cos(th)
-            # Organic feline back flattening & flank fullness
-            h_rel = (s ** 0.78) * h_crest
-            z = Z_FLOOR + 0.05 + h_rel
-            # Width tapers smoothly from broad haunch base toward rounded dorsal ridge
+            h_rel = (s ** 0.74) * h_crest
+            z = Z_FLOOR - 0.15 + h_rel
             hw = hw_b * (1.0 - (s ** 1.35) * (1.0 - hw_t / max(hw_b, 0.1)))
-            # Authentic Member II wind-erosion horizontal undercut flutes along the mid-flanks
-            if lod < 2 and 1.8 < h_rel < h_crest - 0.9:
-                flute = 0.24 * math.sin(h_rel * 2.55) + 0.12 * math.sin(h_rel * 5.8 + 0.9)
-                erode = (0.35 + 0.65 * vnoise3(x, c * hw, z, 8.0, 7.0)) * (1.0 - abs(s - 0.52) * 1.4)
-                hw = max(0.6, hw - max(0.0, erode) * (0.28 + flute))
-            y = -c * hw
-            ring.append((x, y, z))
-        # Close bottom return cleanly under floor
-        ring.append((x, 0.0, Z_FLOOR - 0.35))
+            # Subtle Member II horizontal wind-erosion ripples on mid flanks
+            if lod < 2 and 1.8 < h_rel < h_crest - 1.0:
+                flute = 0.22 * math.sin(h_rel * 2.4) + 0.10 * math.sin(h_rel * 5.2 + 0.8)
+                erode = (0.35 + 0.65 * vnoise3(x, c * hw, z, 8.5, 7.0)) * (1.0 - abs(s - 0.50) * 1.45)
+                hw = max(0.8, hw - max(0.0, erode) * (0.22 + flute))
+            ring.append((x, -c * hw, z))
+        ring.append((x, 0.0, Z_FLOOR - 1.2))
         rings.append(ring)
 
-    def body_mat(iz, iu, x, y, z, nx, ny, nz):
-        return _strata_mat(strata, x, y, z, nz)
-
-    add_loft_grid(m, rings, body_mat, closed_u=True, cap_bottom=True, cap_top=True, smooth=True)
+    add_loft_grid(
+        m, rings,
+        lambda iz, iu, x, y, z, nx, ny, nz: _strata_mat(strata, x, y, z, nz),
+        closed_u=True, cap_bottom=True, cap_top=True, smooth=True, auto_outward=True,
+    )
 
     # Curled feline tail wrapping gracefully around right rear haunch (-Y side)
     if lod < 2:
         tail_pts = (
-            (-36.5, -2.5, 2.2, 1.4),
-            (-37.8, -6.2, 2.0, 1.3),
-            (-34.0, -8.8, 1.9, 1.25),
-            (-26.5, -9.2, 1.8, 1.15),
-            (-18.5, -8.6, 1.9, 1.05),
-            (-14.5, -7.8, 2.5, 0.90),
+            (-36.2, -3.2, 2.4, 1.35),
+            (-37.2, -6.5, 2.1, 1.25),
+            (-33.4, -8.8, 2.0, 1.20),
+            (-26.0, -9.1, 1.9, 1.12),
+            (-18.2, -8.5, 2.0, 1.02),
+            (-14.2, -7.7, 2.6, 0.85),
         )
         n_t = 8 if lod == 0 else 5
-        t_rings = []
-        for tx, ty, th, tr in tail_pts:
-            t_rings.append([
-                (tx, ty + tr * math.cos(math.tau * k / n_t),
-                 Z_FLOOR + th + tr * 0.78 * math.sin(math.tau * k / n_t))
-                for k in range(n_t)
-            ])
+        t_rings = [
+            [(tx, ty + tr * math.cos(math.tau * k / n_t),
+              Z_FLOOR + th + tr * 0.76 * math.sin(math.tau * k / n_t))
+             for k in range(n_t)]
+            for tx, ty, th, tr in tail_pts
+        ]
         add_loft_grid(m, t_rings, lambda *a: strata[2], closed_u=True,
-                      cap_bottom=True, cap_top=True, smooth=True)
+                      cap_bottom=True, cap_top=True, smooth=True, auto_outward=True)
 
-    # Stepped Roman/ancient coursed limestone repair masonry hugging lower body flanks
+    # Subtle weathered ancient/Roman limestone repair casing hugging lower flanks smoothly
     if lod < 2:
-        n_courses = 4 if lod == 0 else 2
+        n_courses = 3 if lod == 0 else 2
         for side in (-1.0, 1.0):
             for c_i in range(n_courses):
-                zc = Z_FLOOR + 0.1 + c_i * 0.78
-                # Rear haunch repair masonry wall
-                w_off = (8.9 - c_i * 0.34)
-                m.block(-24.5, side * w_off, zc, 22.0 - c_i * 1.4, 1.35, 0.76,
-                        repair[c_i % len(repair)], top=(21.2 - c_i * 1.4, 1.05))
-                # Mid-flank stepped masonry casing
-                m.block(-3.0, side * (6.1 - c_i * 0.28), zc, 19.5, 1.15, 0.76,
-                        repair[(c_i + 1) % len(repair)], top=(19.0, 0.92))
+                zc = Z_FLOOR - 0.1 + c_i * 0.78
+                # Continuous lower flank masonry veneer tapering seamlessly into haunch & ribs
+                m.block(-16.0, side * (6.8 - c_i * 0.25), zc, 34.0 - c_i * 1.6, 1.5, 0.80,
+                        repair[c_i % len(repair)], top=(32.8 - c_i * 1.6, 1.15))
 
 
 def _build_forepaws_and_stele(m, pal, strata, repair, lod):
-    """Extended masonry-repaired lion forepaws with arched feline toes & Dream Stele."""
+    """Authentic low masonry-clad lion forepaws with softly rounded toes & Dream Stele."""
     for side in (-1.0, 1.0):
-        py = side * 5.95
-        # Sculpted upper foreleg/elbow blending out of shoulder
+        py = side * 5.85
+        # Massive long low rectangular-rounded masonry-encased lion forelegs blending smoothly
+        # back into the muscular shoulders (no abrupt vertical seam on the side flank!)
         leg_stations = (
-            (13.5, 3.0, 5.2),
-            (18.0, 2.75, 4.4),
-            (23.5, 2.65, 3.5),
-            (30.5, 2.55, 3.25),
-            (36.5, 2.55, 3.15),
-            (39.8, 2.75, 2.95),
-            (41.8, 2.45, 2.10),
-            (42.8, 1.55, 1.05),
+            (9.5,  1.80, 3.0),
+            (13.8, 2.75, 4.4),
+            (18.5, 2.80, 4.0),
+            (24.0, 2.72, 3.45),
+            (30.5, 2.66, 3.20),
+            (36.8, 2.70, 3.10),
+            (40.2, 2.76, 2.85),
+            (41.9, 2.45, 2.20),
+            (42.8, 1.65, 1.25),
         )
-        n_arc = (12, 8, 5)[lod]
+        n_arc = (14, 8, 5)[lod]
         p_rings = []
         for lx, hw, lh in leg_stations if lod < 2 else leg_stations[::2]:
             ring = []
@@ -223,234 +226,218 @@ def _build_forepaws_and_stele(m, pal, strata, repair, lod):
                 th = math.pi * k / n_arc
                 s = math.sin(th)
                 c = math.cos(th)
-                # Slightly flattened architectural top with rounded shoulders (masonry veneer)
-                z = Z_FLOOR + 0.05 + (s ** 0.65) * lh
-                y = py - c * hw * (1.0 - 0.14 * (s ** 2.0))
+                # Superellipse cross-section: flat weathered top & gently battered masonry sides
+                z = Z_FLOOR - 1.2 + (s ** 0.55) * (lh + 1.15)
+                y = py - c * hw * (1.0 - 0.10 * (s ** 2.0))
                 ring.append((lx, y, z))
-            ring.append((lx, py, Z_FLOOR - 0.3))
+            ring.append((lx, py, Z_FLOOR - 2.2))
             p_rings.append(ring)
 
         def paw_mat(iz, iu, x, y, z, nx, ny, nz):
-            idx = int(clamp(0.2 + 0.7 * hash01(math.floor(x * 0.45) * 13.1 + math.floor(z * 1.3) * 7.7), 0.0, 0.99) * len(repair))
+            idx = int(clamp(
+                0.15 + 0.72 * hash01(math.floor(x * 0.42) * 13.1 + math.floor(z * 1.2) * 7.7),
+                0.0, 0.99,
+            ) * len(repair))
             return repair[idx]
 
-        add_loft_grid(m, p_rings, paw_mat, closed_u=True, cap_bottom=True, cap_top=True, smooth=(lod == 0))
+        add_loft_grid(m, p_rings, paw_mat, closed_u=True, cap_bottom=True, cap_top=True,
+                      smooth=False, auto_outward=True)
 
-        # Sculpted rounded feline toe digits & shadow clefts at paw tips (x = 40.5..43.0)
-        if lod < 2:
-            for ti, ty_off in enumerate((-1.65, -0.55, 0.55, 1.65)):
-                toe_len = 2.6 if abs(ty_off) < 1.0 else 2.2
-                toe_h = 1.65 if abs(ty_off) < 1.0 else 1.40
-                toe_w = 0.88
-                # Arched toe ridge
-                t_st = (
-                    (39.8, toe_w * 0.52, toe_h * 1.05),
-                    (39.8 + toe_len * 0.55, toe_w * 0.50, toe_h * 0.92),
-                    (39.8 + toe_len, toe_w * 0.38, toe_h * 0.45),
+        # Subtle low rounded horizontal masonry toe knuckles protruding slightly at paw front
+        if lod == 0:
+            for ti, ty_off in enumerate((-1.55, -0.52, 0.52, 1.55)):
+                toe_len = 1.95 if abs(ty_off) < 1.0 else 1.55
+                toe_h = 1.75 if abs(ty_off) < 1.0 else 1.50
+                m.block(
+                    41.3 + toe_len * 0.35, py + ty_off, Z_FLOOR - 1.1,
+                    toe_len, 0.92, toe_h + 1.0,
+                    repair[ti % len(repair)], top=(toe_len * 0.65, 0.72),
                 )
-                trings = []
-                nt = 8 if lod == 0 else 5
-                for tx, tw, th in t_st:
-                    r = []
-                    for k in range(nt + 1):
-                        ang = math.pi * k / nt
-                        r.append((tx, py + ty_off - math.cos(ang) * tw,
-                                  Z_FLOOR + 0.05 + math.sin(ang) * th))
-                    r.append((tx, py + ty_off, Z_FLOOR - 0.1))
-                    trings.append(r)
-                add_loft_grid(m, trings, lambda *a, i=ti: repair[(i + 1) % len(repair)],
-                              closed_u=True, cap_bottom=True, cap_top=True, smooth=True)
 
-            # Stepped masonry restoration courses along outer & inner lower paw walls
-            if lod == 0:
-                for c_i in range(3):
-                    zc = Z_FLOOR + 0.1 + c_i * 0.72
-                    m.block(30.0, py + side * (2.68 - c_i * 0.16), zc, 21.0, 0.55, 0.68,
-                            repair[c_i % len(repair)])
-
-    # Sanctuary court paving & low stepped altar platform between the forepaws
-    m.block(29.0, 0.0, Z_FLOOR - 0.2, 13.5, 6.0, 0.42, pal["plateau"])
+    # Sanctuary court sandstone paving & stepped altar plinth between the forepaws
+    m.block(29.5, 0.0, Z_FLOOR - 1.6, 14.0, 6.2, 1.85, pal["plateau"])
     if lod < 2:
-        m.block(25.2, 0.0, Z_FLOOR + 0.15, 2.8, 4.4, 0.48, repair[0])
+        m.block(25.3, 0.0, Z_FLOOR + 0.20, 2.8, 4.4, 0.48, repair[0])
 
-    # Rose-granite Dream Stele of Thutmose IV (rounded lunette top)
-    sx = 24.85
-    m.block(sx, 0.0, Z_FLOOR + 0.55, 0.78, 2.15, 2.85, pal["granite"][1], top=(0.72, 2.10))
+    # Rose-granite Dream Stele of Thutmose IV (rounded lunette top against chest)
+    sx = 25.0
+    m.block(sx, 0.0, Z_FLOOR + 0.60, 0.78, 2.15, 2.85, pal["granite"][1], top=(0.72, 2.10))
     if lod < 2:
-        # Rounded arched lunette cap on Dream Stele
         n_lun = 8 if lod == 0 else 5
         l_pts = [
             (sx - 0.36, 1.05 * math.cos(math.pi * k / n_lun),
-             Z_FLOOR + 3.40 + 0.72 * math.sin(math.pi * k / n_lun))
+             Z_FLOOR + 3.45 + 0.72 * math.sin(math.pi * k / n_lun))
             for k in range(n_lun + 1)
         ]
         l_pts_f = [(sx + 0.36, py, pz) for _, py, pz in l_pts]
         m.prism(l_pts, l_pts_f, pal["granite"][0])
-        # Subtle recessed carved inscription register on east face
-        m.block(sx + 0.35, 0.0, Z_FLOOR + 1.35, 0.12, 1.65, 1.85, pal["granite"][2])
 
 
 def _build_pharaonic_head_and_nemes(m, pal, strata, lod):
-    """Sculpted Pharaonic royal head, pleated flaring Nemes headdress & eroded neck."""
-    z_neck0 = Z_FLOOR + 8.6   # +6.4 m
-    z_chin = Z_FLOOR + 12.0   # +9.8 m
-    z_brow = Z_FLOOR + 16.6   # +14.4 m
-    z_top = Z_FLOOR + 20.2    # +18.0 m (exact historical 20.2 m height above quarry floor!)
+    """Sculpted royal Pharaonic head & iconic wide flat-topped trapezoidal Nemes headdress."""
+    z_shldr = Z_FLOOR + 8.6   # +6.4 m (anchored deep inside lion shoulders)
+    z_chin = Z_FLOOR + 11.8   # +9.6 m
+    z_brow = Z_FLOOR + 16.4   # +14.2 m
+    z_top = Z_FLOOR + 20.2    # +18.0 m (exact historical 20.2 m height above quarry floor)
 
-    # 1. Narrow wind-eroded limestone neck column (distinctive undercut behind Nemes wings)
+    # 1. Thick wind-eroded Mokattam limestone neck rising seamlessly out of lion shoulders
     neck_st = (
-        (z_neck0 - 0.8, 14.6, 4.4, 4.5),
-        (z_neck0 + 1.2, 14.8, 3.8, 3.8),
-        (z_neck0 + 3.4, 15.1, 3.5, 3.5),
-        (z_neck0 + 5.2, 15.4, 3.6, 3.7),
+        (z_shldr - 1.2, 15.2, 5.4, 5.2),
+        (z_shldr + 1.0, 15.2, 4.4, 4.2),
+        (z_shldr + 3.2, 15.4, 3.8, 3.6),
+        (z_shldr + 5.2, 15.6, 4.0, 3.9),
     )
-    n_s = (14, 10, 6)[lod]
+    ns = (16, 10, 6)[lod]
     n_rings = [
-        [(nx_c + rx * math.cos(math.tau * k / n_s),
-          ry * math.sin(math.tau * k / n_s), nz)
-         for k in range(n_s)]
+        [(nx_c + rx * math.cos(math.tau * k / ns), ry * math.sin(math.tau * k / ns), nz)
+         for k in range(ns)]
         for nz, nx_c, rx, ry in neck_st
     ]
     add_loft_grid(m, n_rings, lambda iz, iu, x, y, z, *n: _strata_mat(strata, x, y, z, n[2]),
-                  closed_u=True, cap_bottom=True, cap_top=True, smooth=True)
+                  closed_u=True, cap_bottom=True, cap_top=True, smooth=True, auto_outward=True)
 
-    # 2. Flaring trapezoidal Pharaonic Nemes Headdress (sculpted multi-station dome & wings)
-    #    Widest just below cheek level (half_w = 6.9 m -> 13.8 m wide iconic silhouette!),
-    #    curving smoothly inward over the temples to the flattened royal crown at z_top (+18.0 m).
-    nemes_stations = (
-        (z_neck0 + 2.4, 14.8, 4.8, 5.8, 1.0),
-        (z_neck0 + 4.2, 14.7, 5.2, 6.85, 0.95),  # Broadest flaring wing point!
-        (z_neck0 + 6.0, 14.9, 5.1, 6.55, 0.92),
-        (z_neck0 + 7.8, 15.2, 4.8, 5.65, 0.88),
-        (z_neck0 + 9.4, 15.4, 4.3, 4.35, 0.85),
-        (z_top - 1.1,   15.5, 3.5, 3.30, 0.82),
-        (z_top - 0.25,  15.6, 2.5, 2.45, 0.80),
-        (z_top,         15.6, 1.7, 1.65, 0.80),
+    # 2. Iconic wide flat-topped trapezoidal Pharaonic Nemes Headdress
+    #    Historical shape: crisp wide flat-topped crown arching over temples,
+    #    flaring boldly OUTWARD into wide trapezoidal wing tips (~13.2 m total span!)
+    #    just below ear/cheek level, then cutting cleanly inward back to the neck.
+    nemes_st = (
+        (z_shldr + 2.5, 14.8, 4.6, 5.2, 0.95),  # Lower wing taper above shoulders
+        (z_shldr + 3.8, 14.6, 4.9, 6.65, 0.95), # Broadest flaring trapezoidal Nemes wings!
+        (z_shldr + 5.6, 14.8, 5.0, 6.50, 0.94), # Wide mid-wing flanks
+        (z_shldr + 7.4, 15.0, 4.9, 5.85, 0.92), # Upper angled wing shoulders
+        (z_shldr + 9.0, 15.3, 4.6, 4.85, 0.90), # High temple bevel
+        (z_top - 1.15,  15.5, 4.1, 3.95, 0.88), # Broad flat-ish royal crown brow
+        (z_top - 0.30,  15.6, 3.3, 3.20, 0.86), # Crown upper edge
+        (z_top,         15.6, 2.3, 2.25, 0.85), # Flat crown plateau
     )
-    ns_n = (20, 12, 8)[lod]
+    ns_n = (24, 12, 8)[lod]
     nemes_rings = []
-    for nz, x_c, rx, ry, back_pull in nemes_stations if lod < 2 else nemes_stations[::2]:
+    for nz, x_c, rx, ry, back_pull in nemes_st if lod < 2 else nemes_st[::2]:
         ring = []
         for k in range(ns_n):
             a = math.tau * k / ns_n
             ca, sa = math.cos(a), math.sin(a)
-            # Flatten front face slightly (ca > 0) so the sculpted face projects cleanly out of Nemes
-            x_rad = rx * (0.76 if ca > 0.0 else back_pull)
-            # Subtle angular trapezoidal flare on side wings (sa ~ +-1)
-            y_rad = ry * (1.0 + 0.06 * abs(sa) * (1.0 - abs(ca)))
+            # Slightly squared front temple plane & sharp flaring wing silhouette
+            sq = 1.0 / ((abs(ca) ** 2.6 + abs(sa) ** 2.6) ** (1.0 / 2.6))
+            blend_sq = 0.72 + 0.28 * sq
+            x_rad = rx * (0.72 if ca > 0.0 else back_pull) * blend_sq
+            y_rad = ry * blend_sq
             ring.append((x_c + x_rad * ca, y_rad * sa, nz))
         nemes_rings.append(ring)
 
     def nemes_mat(iz, iu, x, y, z, nx, ny, nz):
-        # Authentic subtle horizontal Nemes headdress pleat striping on the side wings
-        if lod == 0 and abs(ny) > 0.45 and z < z_top - 1.2:
-            pleat = int(math.floor((z - z_neck0) * 1.65)) % 2
-            return strata[0] if pleat == 0 else strata[2]
+        # Subtle warm weathered Nemes pleat bands (gentle 1-step contrast, never harsh stripes)
+        if lod == 0 and abs(ny) > 0.42 and z < z_top - 1.3:
+            pleat = int(math.floor((z - z_shldr) * 1.45)) % 2
+            return strata[0] if pleat == 0 else strata[1]
         return _strata_mat(strata, x, y, z, nz)
 
-    add_loft_grid(m, nemes_rings, nemes_mat, closed_u=True, cap_bottom=True, cap_top=True, smooth=True)
+    add_loft_grid(m, nemes_rings, nemes_mat, closed_u=True, cap_bottom=True, cap_top=True,
+                  smooth=True, auto_outward=True)
 
-    # Front Nemes lappets (the two broad folded cloth panels resting on the upper chest)
+    # Front Nemes chest lappets: FLAT, broad, gently tapered cloth panels hugging flush
+    # against the upper chest directly below the wide Nemes wings (NOT round tubes!).
     if lod < 2:
         for side in (-1.0, 1.0):
             lap_st = (
-                (z_neck0 + 4.4, 17.6, side * 4.7, 1.7, 1.7),
-                (z_neck0 + 2.4, 18.2, side * 4.4, 1.6, 1.5),
-                (z_neck0 + 0.4, 18.6, side * 4.1, 1.5, 1.35),
-                (z_neck0 - 1.2, 19.0, side * 3.8, 1.2, 1.1),
+                (z_shldr + 4.3, 17.5, side * 4.5, 0.75, 1.65),
+                (z_shldr + 2.4, 18.2, side * 4.2, 0.70, 1.55),
+                (z_shldr + 0.6, 18.9, side * 3.9, 0.65, 1.40),
+                (z_shldr - 1.1, 19.4, side * 3.6, 0.50, 1.15),
             )
             lr = [
-                [(lx + rx * math.cos(math.tau * k / 8),
-                  ly + ry * math.sin(math.tau * k / 8), lz)
-                 for k in range(8)]
+                [(lx + rx * math.cos(math.tau * k / 10),
+                  ly + ry * math.sin(math.tau * k / 10), lz)
+                 for k in range(10)]
                 for lz, lx, ly, rx, ry in lap_st
             ]
             add_loft_grid(m, lr, lambda iz, *a: strata[0 if iz % 2 == 0 else 1],
-                          closed_u=True, cap_bottom=True, cap_top=True, smooth=True)
+                          closed_u=True, cap_bottom=True, cap_top=True, smooth=True, auto_outward=True)
 
-        # Rear Nemes gathered cloth queue / pigtail resting on upper back (-X side of neck)
+        # Rear Nemes gathered cloth queue/pigtail resting flush on lion's upper back
         q_st = (
-            (z_neck0 + 4.6, 10.2, 1.5, 1.6),
-            (z_neck0 + 2.4, 9.6, 1.3, 1.3),
-            (z_neck0 + 0.5, 8.8, 1.1, 1.05),
+            (z_shldr + 4.8, 10.6, 1.8, 1.7),
+            (z_shldr + 2.8, 10.1, 1.5, 1.4),
+            (z_shldr + 0.8, 9.5, 1.3, 1.15),
+            (z_shldr - 0.6, 9.0, 1.1, 1.0),
         )
         qr = [
             [(qx + rx * math.cos(math.tau * k / 8), ry * math.sin(math.tau * k / 8), qz)
              for k in range(8)]
             for qz, qx, rx, ry in q_st
         ]
-        add_loft_grid(m, qr, lambda *a: strata[1], closed_u=True, cap_bottom=True, cap_top=True, smooth=True)
+        add_loft_grid(m, qr, lambda *a: strata[1], closed_u=True, cap_bottom=True, cap_top=True,
+                      smooth=True, auto_outward=True)
 
-    # 3. Sculpted Royal Pharaonic Face (+X ENE)
-    #    Multi-station facial profile: chin -> lips -> broken nose cavity -> cheekbones & eye orbits -> brow -> headband
+    # 3. Sculpted Regal Pharaonic Face (+X ENE)
+    #    Serene broad royal face with balanced brow, high cheekbones, flat broken nose bridge,
+    #    carved mouth/lips, and broad royal jaw (no overhanging visor brow!).
     face_st = (
-        (z_chin - 0.2, 18.2, 1.4, 1.5),  # Chin & broken beard scar
-        (z_chin + 0.9, 19.6, 1.8, 2.2),  # Jaw & lower lip
-        (z_chin + 1.8, 19.9, 1.9, 2.5),  # Broad royal mouth / lips
-        (z_chin + 2.7, 19.6, 1.8, 2.8),  # Philtrum & cheeks
-        (z_chin + 3.6, 19.5, 1.7, 2.9),  # Cheekbones & broken nose base
-        (z_chin + 4.4, 19.3, 1.6, 2.8),  # Recessed weathered eye orbits
-        (z_brow + 0.4, 20.1, 1.9, 2.7),  # Prominent royal brow ridge
-        (z_brow + 1.3, 19.7, 1.8, 2.5),  # Forehead & Nemes headband
-        (z_brow + 2.1, 18.8, 1.6, 2.1),  # Crown transition
+        (z_chin - 0.2, 18.2, 1.55, 1.75),  # Broad squared royal chin & beard scar
+        (z_chin + 0.8, 19.0, 1.85, 2.35),  # Jawline & lower lip
+        (z_chin + 1.7, 19.4, 1.90, 2.65),  # Broad sculpted royal mouth / lips
+        (z_chin + 2.6, 19.3, 1.85, 2.90),  # Full cheekbones & philtrum
+        (z_chin + 3.5, 19.3, 1.85, 3.00),  # High cheekbones & broken nose base
+        (z_chin + 4.3, 19.1, 1.78, 2.90),  # Gently recessed eye orbits
+        (z_brow + 0.2, 19.4, 1.85, 2.85),  # Clean royal brow ridge (flush, not visor!)
+        (z_brow + 1.1, 19.3, 1.80, 2.75),  # Forehead & Nemes headband
+        (z_brow + 2.0, 18.5, 1.70, 2.40),  # Smooth crown transition
     )
-    nf = (14, 10, 6)[lod]
+    nf = (16, 10, 6)[lod]
     f_rings = []
     for fz, fx_c, frx, fry in face_st if lod < 2 else face_st[::2]:
         ring = []
         for k in range(nf):
             a = math.tau * k / nf
             ca, sa = math.cos(a), math.sin(a)
-            # Only sculpt the front face arc; back anchors cleanly inside the Nemes volume
             x_off = frx * ca
-            # Carve realistic orbital eye recesses (at z ~ z_chin+4.4, y ~ +-1.25)
-            if lod < 2 and abs(fz - (z_chin + 4.4)) < 0.6 and ca > 0.35 and 0.22 < abs(sa) < 0.72:
-                x_off -= 0.45 * ca
-            # Carve authentic flat broken nose cavity at centre (ca > 0.82, |sa| < 0.28)
-            if lod < 2 and (z_chin + 2.6) < fz < (z_chin + 4.3) and ca > 0.78 and abs(sa) < 0.30:
-                x_off -= 0.38
+            # Subtle sculpted eye orbits (shallow anatomical hollow)
+            if lod < 2 and abs(fz - (z_chin + 4.3)) < 0.50 and ca > 0.35 and 0.25 < abs(sa) < 0.72:
+                x_off -= 0.26 * ca
+            # Authentic flat broken nose cavity in center face
+            if lod < 2 and (z_chin + 2.5) < fz < (z_chin + 4.2) and ca > 0.78 and abs(sa) < 0.24:
+                x_off -= 0.20
             ring.append((fx_c + x_off, fry * sa, fz))
         f_rings.append(ring)
 
     def face_mat(iz, iu, x, y, z, nx, ny, nz):
-        # Deeply shadowed eye sockets & broken nose scar read cleanly from aerial & eye views
-        if abs(z - (z_chin + 4.35)) < 0.52 and x > 19.5 and 0.55 < abs(y) < 1.95:
-            return strata[4]
-        if (z_chin + 2.7) < z < (z_chin + 4.1) and x > 19.8 and abs(y) < 0.65:
-            return strata[3]
-        return strata[0] if nz > 0.1 else strata[1]
+        if abs(z - (z_chin + 4.25)) < 0.45 and x > 19.5 and 0.55 < abs(y) < 1.85:
+            return strata[2]
+        if abs(z - (z_chin + 1.7)) < 0.30 and x > 19.9 and abs(y) < 1.15:
+            return strata[2]
+        return strata[0] if nz > -0.15 else strata[1]
 
-    add_loft_grid(m, f_rings, face_mat, closed_u=True, cap_bottom=True, cap_top=True, smooth=True)
+    add_loft_grid(m, f_rings, face_mat, closed_u=True, cap_bottom=True, cap_top=True,
+                  smooth=True, auto_outward=True)
 
-    # Raised royal headband & broken Uraeus cobra crest on centre forehead + sculpted ears
+    # Raised royal headband, broken Uraeus cobra crest & royal ears
     if lod == 0:
-        m.block(20.6, 0.0, z_brow + 0.8, 0.85, 0.68, 1.35, strata[0], top=(0.55, 0.48))
-        # Sculpted royal ears emerging at the Nemes temples
+        m.block(20.1, 0.0, z_brow + 0.65, 0.58, 0.56, 1.15, strata[0], top=(0.42, 0.40))
         for side in (-1.0, 1.0):
-            m.block(17.9, side * 3.15, z_chin + 2.8, 1.15, 0.65, 2.25, strata[1], top=(0.95, 0.52))
-        # Authentic square carved crown socket recess atop the flattened head
-        m.block(15.6, 0.0, z_top - 0.18, 1.4, 1.4, 0.22, pal["recess"])
+            m.block(17.9, side * 3.15, z_chin + 2.6, 1.05, 0.62, 2.25, strata[1], top=(0.88, 0.50))
+        m.block(15.6, 0.0, z_top - 0.16, 1.4, 1.4, 0.22, pal["recess"])
 
 
 def build(m, lod):
     pal = egypt_palette()
     strata, repair = _sphinx_materials(pal)
+    tz = egypt_terrain_z("giza-sphinx")
 
-    # 1. Exact 39-vertex U-shaped limestone quarry floor & battered -14 m plinth
-    _extrude_ring(m, SPHINX_RING, BASE_Z, Z_FLOOR + 0.15, pal["plateau"])
+    # 1. Exact 39-vertex U-shaped limestone quarry floor conforming to Giza GLO-90 slope
+    _extrude_sloped_ring(m, SPHINX_RING, tz, BASE_Z, pal["sand"][1])
 
-    # Stepped western bedrock quarry cliff walls framing the rear haunches (matches +0.6 m W DEM)
-    m.block(-30.0, 0.0, Z_FLOOR, 25.5, 20.6, 2.9, strata[2], top=(23.8, 19.2))
+    # Stepped western Mokattam bedrock quarry ledges framing the rear haunches
+    m.block(-30.5, 0.0, Z_FLOOR - 1.2, 25.0, 20.4, 3.6, strata[2], top=(23.2, 18.8))
     if lod < 2:
-        m.block(-36.5, 0.0, Z_FLOOR + 2.6, 12.0, 16.5, 0.85, strata[1], top=(10.5, 14.5))
+        m.block(-36.5, 0.0, Z_FLOOR + 2.2, 12.0, 16.4, 0.85, strata[1], top=(10.5, 14.4))
 
-    # 2. Anatomically sculpted reclining lion body + curled tail + Roman flank masonry
+    # 2. Solid anatomically sculpted reclining lion body + curled tail + Roman flank masonry
     _build_lion_body(m, strata, repair, lod)
 
-    # 3. Extended sculpted forepaws with feline toes + Dream Stele of Thutmose IV
+    # 3. Authentic low masonry-clad lion forepaws + Dream Stele of Thutmose IV
     _build_forepaws_and_stele(m, pal, strata, repair, lod)
 
-    # 4. Sculpted Pharaonic royal head, pleated flaring Nemes headdress & eroded neck
+    # 4. Sculpted royal Pharaonic head & broad trapezoidal Nemes headdress
     _build_pharaonic_head_and_nemes(m, pal, strata, lod)
 
 

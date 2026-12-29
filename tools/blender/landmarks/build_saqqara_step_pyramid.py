@@ -18,6 +18,7 @@ from mathutils import Vector
 from mathutils.geometry import tessellate_polygon
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from egypt_dem import egypt_terrain_z  # noqa: E402
 from egypt_pyramids import (  # noqa: E402
     add_loft_grid,
     clamp,
@@ -54,10 +55,11 @@ TIERS = (
 )
 
 
-def _extrude_ring(m, ring, z_bot, z_top, mat):
+def _extrude_ring(m, ring, tz, z_bot, mat):
     n = len(ring)
     tris = tessellate_polygon([[Vector((x, y, 0.0)) for x, y in ring]])
-    verts = [(x, y, z_bot) for x, y in ring] + [(x, y, z_top) for x, y in ring]
+    top_zs = [tz(x, y) - 0.15 for x, y in ring]
+    verts = [(x, y, z_bot) for x, y in ring] + [(x, y, z) for (x, y), z in zip(ring, top_zs)]
     faces = [(c, b, a) for a, b, c in tris]
     faces.extend((n + a, n + b, n + c) for a, b, c in tris)
     for i in range(n):
@@ -132,14 +134,15 @@ def _djoser_slump_fn(tier_idx):
 def build(m, lod):
     pal = egypt_palette()
     saqqara = pal["saqqara"]
+    tz = egypt_terrain_z("saqqara-step-pyramid")
 
-    # 1. Exact 13-vertex Saqqara limestone terrace socket & -10 m buried skirt
-    _extrude_ring(m, DJOSER_RING, BASE_Z, Z_GRADE + 0.45, pal["sand"][1])
+    # 1. Exact 13-vertex Saqqara limestone terrace socket conforming softly below local sand
+    _extrude_ring(m, DJOSER_RING, tz, BASE_Z, pal["sand"][0])
 
     # Ground-level drifted limestone rubble / sand apron banking around tier 1 base
     cx, cy = -3.0, 0.0
     if lod < 2:
-        _terrace_scree_cushion(m, cx, cy, Z_GRADE + 0.42, 119.5, 130.5, 110.2, 122.2, pal, lod, seed=9.0)
+        _terrace_scree_cushion(m, cx, cy, Z_GRADE + 0.10, 121.0, 131.5, 109.8, 121.8, pal, lod, seed=9.0)
 
     # 2. Six monumental battered stepped mastaba tiers in fine coursed Saqqara limestone
     courses_per_tier = (7, 4, 1)[lod]
@@ -148,7 +151,6 @@ def build(m, lod):
             mat = saqqara[idx % 3]
             m.block(cx, cy, zb, xb, yb, (zt - zb) + 0.08, mat, top=(xt, yt))
         else:
-            # Fine running-bond weathered blocks with battered accretion faces & eroded corners
             sculpted_pyramid(
                 m,
                 zb,
@@ -163,10 +165,10 @@ def build(m, lod):
                 cx=cx,
                 cy=cy,
                 block_len=6.8,
-                riser_slope=0.68,
-                depth_jitter=0.34,
-                corner_erosion=0.78 + 0.06 * idx,
-                missing_rate=0.075,
+                riser_slope=0.78,
+                depth_jitter=0.24,
+                corner_erosion=0.62 + 0.05 * idx,
+                missing_rate=0.055,
                 breach_fn=_djoser_slump_fn(idx),
                 seed=61.0 + idx * 17.3,
             )

@@ -16,6 +16,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from egypt_dem import egypt_terrain_z  # noqa: E402
 from egypt_pyramids import (  # noqa: E402
     clamp,
     desert_talus_apron,
@@ -91,13 +92,14 @@ def _bent_casing_fn(pal):
 
 def build(m, lod):
     pal = egypt_palette()
+    tz = egypt_terrain_z("dahshur-bent-pyramid")
     z0 = Z_GRADE + 0.65
 
-    # 1. Organic desert sand & scree talus apron (-14 m skirt, covers East GLO-90 ridge)
+    # 1. DEM-conforming desert sand & scree talus apron (eliminates East GLO-90 bite & rim)
     desert_talus_apron(
         m, SIZE[0], SIZE[1], PYRAMID_BASE - 2.0, PYRAMID_BASE - 2.0,
         BASE_Z, Z_GRADE, pal, lod,
-        bank_h=3.6, ridge_fn=_bent_ridge_fn, scatter_boulders=True, seed=211.0,
+        bank_h=3.2, terrain_z=tz, slope_tan=1.40, scatter_boulders=True, seed=211.0,
     )
 
     casing_fn = _bent_casing_fn(pal)
@@ -108,10 +110,10 @@ def build(m, lod):
         m, z0, BEND_Z, PYRAMID_BASE, BEND_WIDTH, n_low,
         pal["giza"], lod,
         block_len=10.5,
-        riser_slope=0.58,
-        depth_jitter=0.35,
-        corner_erosion=0.52,
-        missing_rate=0.05,
+        riser_slope=0.76,
+        depth_jitter=0.24,
+        corner_erosion=0.45,
+        missing_rate=0.038,
         casing_fn=casing_fn,
         seed=223.0,
     )
@@ -122,10 +124,10 @@ def build(m, lod):
         m, BEND_Z, APEX_Z, BEND_WIDTH, SUMMIT_SIZE, n_hi,
         pal["giza"], lod,
         block_len=10.0,
-        riser_slope=0.58,
-        depth_jitter=0.32,
-        corner_erosion=0.50,
-        missing_rate=0.04,
+        riser_slope=0.76,
+        depth_jitter=0.22,
+        corner_erosion=0.42,
+        missing_rate=0.032,
         casing_fn=casing_fn,
         seed=239.0,
     )
@@ -135,26 +137,23 @@ def build(m, lod):
 
     # 5. Iconic twin entrances (North +X at 11.8 m; unique West +Y at 33.3 m) & East chapel stubs
     if lod < 2:
-        # North entrance on steep lower face (+X)
         t_n = (11.8 - z0) / (BEND_Z - z0)
         x_n = 0.5 * (PYRAMID_BASE * (1.0 - t_n) + BEND_WIDTH * t_n)
         m.block(x_n + 0.55, 0.0, 10.6, 2.6, 3.0, 2.9, pal["recess"])
         m.block(x_n + 0.70, 0.0, 13.4, 2.8, 4.4, 1.15, pal["tura"][1])
 
-        # Unique West entrance on steep lower face (+Y, high at 33.3 m)
         t_w = (33.3 - z0) / (BEND_Z - z0)
         y_w = 0.5 * (PYRAMID_BASE * (1.0 - t_w) + BEND_WIDTH * t_w)
         m.block(-12.0, y_w + 0.55, 32.1, 3.0, 2.6, 2.8, pal["recess"])
         m.block(-12.0, y_w + 0.70, 34.8, 4.4, 2.8, 1.1, pal["tura"][0])
 
-        # Small East (-Y) offering chapel ruin & twin limestone round-topped stelae stubs
+        # Small East (-Y) offering chapel ruin & twin limestone stelae stubs seated on east DEM
         ey = -97.6
-        ez = Z_GRADE + 2.8
+        ez = max(tz(0.0, ey) + 0.85, Z_GRADE + 2.8)
         m.block(0.0, ey, BASE_Z, 18.0, 6.8, (ez - BASE_Z) + 0.4, pal["plateau"], top=(16.5, 5.8))
         m.block(-5.5, ey, ez + 0.3, 1.6, 5.2, 1.8, pal["mudbrick"], top=(1.3, 4.8))
         m.block(5.5, ey, ez + 0.3, 1.6, 5.2, 1.8, pal["mudbrick"], top=(1.3, 4.8))
         if lod == 0:
-            # Twin weathered stelae remnants flanking the offering altar
             for sx in (-2.4, 2.4):
                 m.block(sx, ey - 1.1, ez + 0.3, 1.35, 0.72, 3.2, pal["tura"][2], top=(1.15, 0.58))
             m.block(0.0, ey + 0.8, ez + 0.3, 2.4, 1.8, 1.05, pal["tura"][1])

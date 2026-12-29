@@ -21,10 +21,13 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from egypt_dem import egypt_terrain_z  # noqa: E402
 from egypt_pyramids import (  # noqa: E402
+    add_loft_grid,
     clamp,
     desert_talus_apron,
     egypt_palette,
+    fbm2,
     hash01,
     pick_ramp,
     ruined_mortuary_temple,
@@ -77,12 +80,13 @@ def _menkaure_granite_casing(pal):
 
 def build(m, lod):
     pal = egypt_palette()
+    tz = egypt_terrain_z("giza-menkaure-pyramid")
 
-    # 1. Organic desert sand & limestone scree talus apron
+    # 1. DEM-conforming desert sand & limestone scree talus apron
     desert_talus_apron(
         m, SIZE[0], SIZE[1], PYRAMID_BASE, PYRAMID_BASE,
         BASE_Z, Z_GRADE, pal, lod,
-        bank_h=2.4, scatter_boulders=True, seed=37.0,
+        bank_h=2.2, terrain_z=tz, slope_tan=1.25, scatter_boulders=True, seed=37.0,
     )
 
     # 2. Lower 16 courses of rusticated boss-faced reddish-pink Aswan granite
@@ -94,10 +98,10 @@ def build(m, lod):
         m, z0, GRANITE_TOP_Z, PYRAMID_BASE, w_gran_top, n_gran,
         pal["granite"], lod,
         block_len=6.8,
-        riser_slope=0.62,
-        depth_jitter=0.38,
-        corner_erosion=0.42,
-        missing_rate=0.03,
+        riser_slope=0.86,
+        depth_jitter=0.22,
+        corner_erosion=0.36,
+        missing_rate=0.025,
         casing_fn=_menkaure_granite_casing(pal),
         breach_fn=_menkaure_breach,
         seed=43.0,
@@ -109,10 +113,10 @@ def build(m, lod):
         m, GRANITE_TOP_Z, APEX_Z, w_gran_top, SUMMIT_SIZE, n_upper,
         pal["giza"], lod,
         block_len=6.8,
-        riser_slope=0.55,
-        depth_jitter=0.40,
-        corner_erosion=0.55,
-        missing_rate=0.055,
+        riser_slope=0.86,
+        depth_jitter=0.24,
+        corner_erosion=0.48,
+        missing_rate=0.042,
         breach_fn=_menkaure_breach,
         seed=59.0,
     )
@@ -120,30 +124,46 @@ def build(m, lod):
     # 4. Eroded summit capstones
     summit_ruin_blocks(m, APEX_Z, SUMMIT_SIZE, pal["giza"], lod, seed=67.0)
 
-    # 5. Deep shadowed floor & cascading limestone rubble fan below the 1196 CE north breach
+    # 5. Organic tumbled limestone & granite debris fan spilling out of the 1196 CE north breach
     if lod < 2:
-        # Dark recessed vertical cleft spine shadow inside the breach
-        for bz, bh, bw in ((8.5, 10.5, 6.2), (19.0, 11.5, 5.4), (30.5, 10.5, 4.4)):
-            t = (bz + bh * 0.5 - z0) / (APEX_Z - z0)
-            x_face = 0.5 * (PYRAMID_BASE * (1.0 - t) + SUMMIT_SIZE * t)
-            m.block(x_face - 6.8, 0.0, bz, 3.2, bw, bh, pal["recess"], top=(2.6, bw * 0.85))
-        # Cascading rubble scree fan spilling out from the bottom of the breach onto north base
-        m.block(PYRAMID_BASE * 0.5 - 0.5, 0.0, Z_GRADE + 0.2, 11.5, 22.0, 6.2,
-                pal["sand"][2], top=(4.2, 11.0))
+        # Smooth organic conical scree tongue cascading from breach base onto north desert floor
+        z_floor_n = tz(PYRAMID_BASE * 0.5 + 3.0, 0.0)
+        n_arc = 10 if lod == 0 else 6
+        fan_rings = []
+        for fi_r, (r_out, z_hi) in enumerate(((11.5, z_floor_n - 0.2), (8.0, z_floor_n + 2.2),
+                                              (4.5, z_floor_n + 4.8), (1.2, z_floor_n + 6.4))):
+            ring = []
+            for k in range(n_arc + 1):
+                ang = -0.48 * math.pi + 0.96 * math.pi * k / n_arc
+                px = PYRAMID_BASE * 0.5 - 3.0 + math.cos(ang) * r_out
+                py = math.sin(ang) * (r_out * 1.15)
+                px = min(px, SIZE[0] * 0.5 - 0.35)
+                pz = z_hi + (fbm2(px, py, 6.0, 81.0) - 0.5) * 0.75 * (fi_r / 3.0)
+                ring.append((px, py, pz))
+            fan_rings.append(ring)
+        add_loft_grid(
+            m, fan_rings,
+            lambda iz, iu, x, y, z, *n: pick_ramp(pal["sand"], clamp(0.15 + 0.65 * fbm2(x, y, 7.0, 83.0), 0.05, 0.95)),
+            closed_u=False, cap_bottom=False, cap_top=False, smooth=True, auto_outward=False,
+        )
         if lod == 0:
-            for k in range(14):
-                rx = PYRAMID_BASE * 0.5 - 1.5 + 5.8 * hash01(k * 13.1)
-                ry = (hash01(k * 29.3) - 0.5) * 18.0
-                rz = Z_GRADE + 0.5 + 4.8 * (1.0 - clamp((rx - PYRAMID_BASE * 0.5 + 1.5) / 6.2, 0.0, 1.0))
-                bw = 1.2 + 1.8 * hash01(k * 41.7)
-                bl = 1.1 + 1.6 * hash01(k * 53.9)
-                bh = 0.8 + 1.2 * hash01(k * 67.1)
-                mat = pick_ramp(pal["granite"] if k % 3 == 0 else pal["giza"], 0.2 + 0.6 * hash01(k * 17.3))
-                m.block(rx, ry, rz - 0.5, bw, bl, bh + 0.5, mat, top=(bw * 0.72, bl * 0.70))
+            # Scattered fallen granite & limestone demolition boulders across the debris cone
+            for k in range(22):
+                h0 = hash01(k * 13.1 + 3.0)
+                h1 = hash01(k * 29.3 + 7.0)
+                rx = PYRAMID_BASE * 0.5 - 2.6 + 6.8 * h0
+                ry = (h1 - 0.5) * 18.0 * (0.45 + 0.55 * h0)
+                rz = z_floor_n + 0.35 + 5.2 * (1.0 - h0)
+                bw = 1.0 + 1.6 * hash01(k * 41.7)
+                bl = 0.9 + 1.4 * hash01(k * 53.9)
+                bh = 0.65 + 1.1 * hash01(k * 67.1)
+                mat = pick_ramp(pal["granite"] if k % 3 == 0 else pal["giza"], 0.15 + 0.55 * hash01(k * 17.3))
+                m.block(rx, ry, rz - 0.4, bw, bl, bh + 0.4, mat, top=(bw * 0.72, bl * 0.70))
 
     # 6. East Mortuary Temple ruin (-Y side; weathered limestone & mudbrick walls)
+    z_mt = max(tz(0.0, -51.0) + 0.55, Z_GRADE + 0.35)
     ruined_mortuary_temple(
-        m, 0.0, -51.0, BASE_Z, Z_GRADE + 0.5, pal, lod,
+        m, 0.0, -51.0, BASE_Z, z_mt, pal, lod,
         length=30.0, width=6.2, has_basalt=False,
         wall_ramp=(pal["giza"][2], pal["mudbrick"], pal["giza"][4]), seed=79.0,
     )

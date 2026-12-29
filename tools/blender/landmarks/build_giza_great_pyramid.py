@@ -25,6 +25,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from egypt_dem import egypt_terrain_z  # noqa: E402
 from egypt_pyramids import (  # noqa: E402
     desert_talus_apron,
     egypt_palette,
@@ -143,12 +144,13 @@ def _north_entrance_and_breach(m, z0, pal, lod):
 
 def build(m, lod):
     pal = egypt_palette()
+    tz = egypt_terrain_z("giza-great-pyramid")
 
-    # 1. Sculpted desert sand & limestone scree talus apron hugging the GLO-90 relief
+    # 1. DEM-conforming desert sand & limestone scree talus apron (zero white GLO-90 bites)
     desert_talus_apron(
         m, SIZE[0], SIZE[1], PYRAMID_BASE, PYRAMID_BASE,
         BASE_Z, Z_GRADE, pal, lod,
-        bank_h=3.6, ridge_fn=_khufu_dem_ridge, scatter_boulders=True, seed=11.0,
+        bank_h=3.4, terrain_z=tz, slope_tan=1.27, scatter_boulders=True, seed=11.0,
     )
 
     # 2. Main sculpted Great Pyramid mass (66 / 30 / 9 courses, subtle 8-sided apothem hollow)
@@ -159,10 +161,10 @@ def build(m, lod):
         pal["giza"], lod,
         block_len=10.5,
         indent_m=0.90,
-        riser_slope=0.56,
-        depth_jitter=0.45,
-        corner_erosion=0.72,
-        missing_rate=0.055,
+        riser_slope=0.86,
+        depth_jitter=0.24,
+        corner_erosion=0.58,
+        missing_rate=0.042,
         seed=17.0,
     )
 
@@ -178,20 +180,20 @@ def build(m, lod):
     # 5. North-face original double-chevron entrance & Al-Ma'mun forced tunnel
     _north_entrance_and_breach(m, z0, pal, lod)
 
-    # 6. East Mortuary Temple (-Y side) cleanly elevated above the +10.05 m east GLO-90 hump
+    # 6. East Mortuary Temple (-Y side) cleanly seated on top of the eastern GLO-90 ridge
+    z_mt = max(tz(0.0, -121.0) + 0.85, tz(0.0, -114.0) * 0.72 + 1.0)
     ruined_mortuary_temple(
-        m, 0.0, -121.0, BASE_Z, 10.35, pal, lod,
+        m, 0.0, -121.0, BASE_Z, z_mt, pal, lod,
         length=52.0, width=13.5, has_basalt=True, seed=41.0,
     )
 
     # 7. Rock-cut Eastern Solar Boat Pits flanking the mortuary temple (-Y side, N & S wings)
     if lod < 2:
         for bx in (-46.0, 46.0):
-            z_pit = 3.2 if bx < 0 else 2.2
+            z_pit = max(tz(bx, -121.5) + 0.55, Z_GRADE + 1.5)
             m.block(bx, -121.5, BASE_Z, 30.0, 7.6, (z_pit - BASE_Z) + 0.6, pal["plateau"])
             m.block(bx, -121.5, z_pit + 0.4, 26.5, 4.4, 0.45, pal["recess"])
             if lod == 0:
-                # Tapered boat-shaped limestone rim curbs
                 for sy in (-2.9, 2.9):
                     m.block(bx, -121.5 + sy, z_pit + 0.3, 27.5, 1.4, 0.9, pal["giza"][3],
                             top=(25.5, 1.0))
@@ -199,10 +201,9 @@ def build(m, lod):
     # 8. South-side sealed Solar Boat Pit limestone cover slabs (-X side, historic 1944 state)
     if lod < 2:
         for by in (-38.0, 38.0):
-            z_s = 2.6 + max(0.0, 1.2 * (1.0 - abs(by) / 80.0))
+            z_s = max(tz(-122.0, by) + 0.45, Z_GRADE + 1.2)
             m.block(-122.0, by, BASE_Z, 7.2, 33.0, (z_s - BASE_Z) + 0.5, pal["plateau"])
             if lod == 0:
-                # Row of massive limestone pit-cover lintel blocks (sealed until 1954 excavation)
                 for k in range(8):
                     ly = by - 14.0 + k * 4.0
                     m.block(-122.0, ly, z_s + 0.35, 5.2, 3.6, 0.55,

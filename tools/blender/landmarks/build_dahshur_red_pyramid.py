@@ -15,6 +15,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from egypt_dem import egypt_terrain_z  # noqa: E402
 from egypt_pyramids import (  # noqa: E402
     clamp,
     desert_talus_apron,
@@ -61,13 +62,14 @@ def _red_base_casing_fn(pal):
 
 def build(m, lod):
     pal = egypt_palette()
+    tz = egypt_terrain_z("dahshur-red-pyramid")
     z0 = Z_GRADE + 0.75
 
-    # 1. Organic desert sand & scree apron (-18 m skirt + smooth north shoulder)
+    # 1. DEM-conforming desert sand & scree apron (eliminates North & East GLO-90 bites)
     desert_talus_apron(
         m, SIZE[0], SIZE[1], PYRAMID_BASE - 2.0, PYRAMID_BASE - 2.0,
         BASE_Z, Z_GRADE, pal, lod,
-        bank_h=4.0, ridge_fn=_red_ridge_fn, scatter_boulders=True, seed=307.0,
+        bank_h=3.6, terrain_z=tz, slope_tan=0.94, scatter_boulders=True, seed=307.0,
     )
 
     # 2. Shallower 43.3 deg luminous iron-oxide rose-terracotta limestone courses
@@ -76,10 +78,10 @@ def build(m, lod):
         m, z0, APEX_Z, PYRAMID_BASE, SUMMIT_SIZE, n_courses,
         pal["red"], lod,
         block_len=11.0,
-        riser_slope=0.58,
-        depth_jitter=0.38,
-        corner_erosion=0.60,
-        missing_rate=0.04,
+        riser_slope=0.86,
+        depth_jitter=0.24,
+        corner_erosion=0.52,
+        missing_rate=0.035,
         casing_fn=_red_base_casing_fn(pal),
         seed=317.0,
     )
@@ -91,23 +93,23 @@ def build(m, lod):
     if lod < 2:
         t_ent = (28.0 - z0) / (APEX_Z - z0)
         x_ent = 0.5 * (PYRAMID_BASE * (1.0 - t_ent) + SUMMIT_SIZE * t_ent)
-        # Deep shadowed passage mouth + dressed limestone architrave/gable blocks
         m.block(x_ent + 0.35, -3.8, 26.6, 3.6, 3.6, 3.4, pal["recess"])
         m.block(x_ent + 0.65, -3.8, 30.0, 3.8, 5.8, 1.35, pal["red"][0], top=(2.8, 2.2))
         m.block(x_ent + 0.65, -6.4, 26.4, 3.2, 1.7, 3.8, pal["red"][1])
         m.block(x_ent + 0.65, -1.2, 26.4, 3.2, 1.7, 3.8, pal["red"][1])
 
-        # Faint mudbrick East (-Y) Mortuary Temple foundation stubs inside envelope
+        # Faint mudbrick East (-Y) Mortuary Temple foundation stubs seated on east DEM
         ey = -116.8
-        m.block(0.0, ey, BASE_Z, 34.0, 8.6, (Z_GRADE + 0.9) - BASE_Z,
-                pal["sand"][2], top=(31.5, 7.6))
+        ez = max(tz(0.0, ey) + 0.65, Z_GRADE + 0.4)
+        m.block(0.0, ey, BASE_Z, 34.0, 8.6, (ez - BASE_Z) + 0.45,
+                pal["sand"][1], top=(31.5, 7.6))
         if lod == 0:
             for k in range(6):
                 wx = -13.0 + k * 5.2
                 wh = 0.75 + 0.95 * hash01(k * 29.3 + 3.0)
-                m.block(wx, ey - 2.6, Z_GRADE + 0.75, 4.2, 1.5, wh, pal["mudbrick"], top=(3.6, 1.2))
+                m.block(wx, ey - 2.6, ez + 0.25, 4.2, 1.5, wh, pal["mudbrick"], top=(3.6, 1.2))
             for sx in (-14.8, 14.8):
-                m.block(sx, ey, Z_GRADE + 0.75, 1.6, 6.2, 1.25, pal["mudbrick"], top=(1.3, 5.6))
+                m.block(sx, ey, ez + 0.25, 1.6, 6.2, 1.25, pal["mudbrick"], top=(1.3, 5.6))
 
 
 if __name__ == "__main__":

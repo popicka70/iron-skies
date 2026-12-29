@@ -14,6 +14,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from egypt_dem import egypt_terrain_z  # noqa: E402
 from egypt_pyramids import (  # noqa: E402
     desert_talus_apron,
     egypt_palette,
@@ -107,11 +108,12 @@ def _make_builder(spec):
 
     def build(m, lod):
         pal = egypt_palette()
+        tz = egypt_terrain_z(spec["id"])
 
-        # Organic wind-blown desert sand & limestone scree talus apron (-9 m skirt)
+        # DEM-conforming desert sand & limestone scree talus apron (-9 m skirt)
         desert_talus_apron(
             m, sx, sy, base, base, -9.0, 0.0, pal, lod,
-            bank_h=1.45, scatter_boulders=(lod == 0), seed=seed,
+            bank_h=1.25, terrain_z=tz, slope_tan=1.25, scatter_boulders=(lod == 0), seed=seed,
         )
         z0 = 0.35
 
@@ -129,25 +131,23 @@ def _make_builder(spec):
                 sculpted_pyramid(
                     m, zb, zt, w_bot, w_top, courses_per_step,
                     pal["giza"], lod,
-                    block_len=4.6, riser_slope=0.72, depth_jitter=0.28,
-                    corner_erosion=0.45, missing_rate=0.06,
+                    block_len=4.6, riser_slope=0.78, depth_jitter=0.22,
+                    corner_erosion=0.40, missing_rate=0.05,
                     seed=seed + step_i * 19.0,
                 )
-                # Rubble cushion along each broad horizontal step ledge
                 if lod < 2 and step_i < n_steps - 1:
-                    m.block(0.0, 0.0, zt - 0.15, w_top + 0.3, w_top + 0.3, 0.25, pal["sand"][2])
+                    m.block(0.0, 0.0, zt - 0.15, w_top + 0.3, w_top + 0.3, 0.25, pal["sand"][1])
             summit_ruin_blocks(m, apex, summit, pal["giza"], lod, seed=seed + 5.0)
             return
 
         if style == "g3a_granite_base":
-            # G3-a: Aswan red granite lower courses + weathered core w/ surviving Tura patches
             gran_h = 3.2
             w_mid = base * (1.0 - gran_h / (apex - z0)) + summit * (gran_h / (apex - z0))
             sculpted_pyramid(
                 m, z0, z0 + gran_h, base, w_mid, (4, 2, 1)[lod],
                 pal["granite"], lod,
-                block_len=4.8, riser_slope=0.68, depth_jitter=0.22,
-                corner_erosion=0.28, missing_rate=0.02, seed=seed + 3.0,
+                block_len=4.8, riser_slope=0.76, depth_jitter=0.20,
+                corner_erosion=0.26, missing_rate=0.02, seed=seed + 3.0,
             )
 
             def g3a_casing(fi, u_norm, z):
@@ -158,8 +158,8 @@ def _make_builder(spec):
             sculpted_pyramid(
                 m, z0 + gran_h, apex, w_mid, summit, tiers[lod],
                 pal["giza"], lod,
-                block_len=4.8, riser_slope=0.58, depth_jitter=0.30,
-                corner_erosion=0.42, missing_rate=0.04,
+                block_len=4.8, riser_slope=0.86, depth_jitter=0.20,
+                corner_erosion=0.35, missing_rate=0.03,
                 casing_fn=g3a_casing, seed=seed + 9.0,
             )
             summit_ruin_blocks(m, apex, summit, pal["giza"], lod, seed=seed + 13.0)
@@ -169,25 +169,27 @@ def _make_builder(spec):
         sculpted_pyramid(
             m, z0, apex, base, summit, tiers[lod],
             pal["giza"], lod,
-            block_len=5.2, riser_slope=0.55, depth_jitter=0.34,
-            corner_erosion=0.52, missing_rate=0.055, seed=seed,
+            block_len=5.2, riser_slope=0.86, depth_jitter=0.20,
+            corner_erosion=0.40, missing_rate=0.03, seed=seed,
         )
         summit_ruin_blocks(m, apex, summit, pal["giza"], lod, seed=seed + 7.0)
 
         # Eastern mortuary chapel ruin (-Y side; G1-c features larger Temple of Isis ruins)
         if lod < 2:
+            cy = -(base * 0.5 + 1.8)
+            z_ch = max(tz(0.0, cy) + 0.45, z0)
             if style == "stepped_g1_isis":
                 ruined_mortuary_temple(
-                    m, 0.0, -(base * 0.5 + 1.8), -9.0, z0, pal, lod,
+                    m, 0.0, cy, -9.0, z_ch, pal, lod,
                     length=16.5, width=4.6, has_basalt=False, seed=seed + 21.0,
                 )
             else:
                 cy = -(base * 0.5 + 1.2)
-                m.block(0.0, cy, -9.0, 9.0, 3.2, 9.5, pal["plateau"])
+                m.block(0.0, cy, -9.0, 9.0, 3.2, z_ch + 9.15, pal["plateau"])
                 for k in range(3 if lod == 0 else 2):
                     wx = -3.0 + k * 3.0
-                    m.block(wx, cy - 0.8, z0, 2.4, 1.1, 1.1 + 0.8 * hash01(k + seed),
-                            pick_ramp(pal["giza"], 0.3 + 0.4 * hash01(k * 7.3 + seed)))
+                    m.block(wx, cy - 0.8, z_ch, 2.4, 1.1, 1.1 + 0.8 * hash01(k + seed),
+                            pick_ramp(pal["giza"], 0.25 + 0.4 * hash01(k * 7.3 + seed)))
 
     return build
 

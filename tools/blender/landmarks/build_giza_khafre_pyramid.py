@@ -21,6 +21,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from egypt_dem import egypt_terrain_z  # noqa: E402
 from egypt_pyramids import (  # noqa: E402
     desert_talus_apron,
     egypt_palette,
@@ -81,12 +82,13 @@ def _khafre_casing_fn(pal):
 
 def build(m, lod):
     pal = egypt_palette()
+    tz = egypt_terrain_z("giza-khafre-pyramid")
 
-    # 1. Sculpted desert sand & limestone scree talus skirt (fixes east mid-face bite)
+    # 1. DEM-conforming desert sand & limestone scree talus skirt (eliminates east bite & lip)
     desert_talus_apron(
         m, SIZE[0], SIZE[1], PYRAMID_BASE, PYRAMID_BASE,
         BASE_Z, Z_GRADE, pal, lod,
-        bank_h=3.4, ridge_fn=_khafre_dem_ridge, scatter_boulders=True, seed=23.0,
+        bank_h=3.2, terrain_z=tz, slope_tan=1.33, scatter_boulders=True, seed=23.0,
     )
 
     # 2. Main sculpted 53.1 deg pyramid with ragged overhanging Tura apex cap & granite base
@@ -96,10 +98,10 @@ def build(m, lod):
         m, z0, APEX_Z, PYRAMID_BASE, CAP_TOP_SIZE, n_courses,
         pal["giza"], lod,
         block_len=10.2,
-        riser_slope=0.58,
-        depth_jitter=0.42,
-        corner_erosion=0.65,
-        missing_rate=0.05,
+        riser_slope=0.86,
+        depth_jitter=0.24,
+        corner_erosion=0.52,
+        missing_rate=0.04,
         casing_fn=_khafre_casing_fn(pal),
         seed=31.0,
     )
@@ -110,9 +112,10 @@ def build(m, lod):
     if lod < 2:
         m.block(0.0, 0.0, APEX_Z + 0.12, 1.35, 1.35, 0.32, pal["giza"][4])
 
-    # 4. East Mortuary Temple ruin (-Y side, cleanly seated at +4.7 m above east DEM hump)
+    # 4. East Mortuary Temple ruin (-Y side, cleanly seated above the eastern GLO-90 ridge)
+    z_mt = max(tz(0.0, -113.5) + 0.85, tz(0.0, -108.0) * 0.72 + 1.0)
     ruined_mortuary_temple(
-        m, 0.0, -113.5, BASE_Z, Z_GRADE + 4.75, pal, lod,
+        m, 0.0, -113.5, BASE_Z, z_mt, pal, lod,
         length=46.0, width=12.0, has_basalt=False, wall_ramp=pal["giza"], seed=53.0,
     )
 

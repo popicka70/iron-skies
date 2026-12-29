@@ -97,48 +97,48 @@ def pick_ramp(ramp, t):
 # ------------------------------------------------------------------ palette
 
 def egypt_palette():
-    """Return AgX-calibrated (<= 0.43 linear RGB) Egyptian stone & sand materials."""
+    """Return AgX-calibrated (<= 0.43 linear RGB) sunlit Egyptian stone & Sahara sand."""
     giza = (
-        material("Giza nummulitic buff 0", (0.388, 0.306, 0.186), 0.93),
-        material("Giza nummulitic buff 1", (0.360, 0.280, 0.168), 0.93),
-        material("Giza warm honey 2", (0.332, 0.256, 0.150), 0.94),
-        material("Giza ochre core 3", (0.305, 0.232, 0.135), 0.94),
-        material("Giza aged tawny 4", (0.278, 0.208, 0.120), 0.95),
-        material("Giza deep amber 5", (0.248, 0.184, 0.105), 0.95),
-        material("Giza shadowed core 6", (0.214, 0.156, 0.088), 0.96),
-        material("Giza recessed stone 7", (0.172, 0.124, 0.070), 0.97),
+        material("Giza nummulitic sunlit 0", (0.428, 0.362, 0.242), 0.92),
+        material("Giza nummulitic buff 1", (0.412, 0.344, 0.226), 0.93),
+        material("Giza warm honey 2", (0.394, 0.326, 0.210), 0.93),
+        material("Giza ochre core 3", (0.374, 0.306, 0.194), 0.94),
+        material("Giza aged tawny 4", (0.352, 0.285, 0.178), 0.94),
+        material("Giza warm amber 5", (0.330, 0.264, 0.162), 0.95),
+        material("Giza weathered stone 6", (0.305, 0.240, 0.146), 0.95),
+        material("Giza recessed core 7", (0.262, 0.204, 0.122), 0.96),
     )
     tura = (
-        material("Tura fine cream 0", (0.424, 0.360, 0.248), 0.86),
-        material("Tura warm cream 1", (0.396, 0.332, 0.224), 0.88),
-        material("Tura weathered cream 2", (0.366, 0.302, 0.198), 0.90),
-        material("Tura sandblasted 3", (0.334, 0.272, 0.174), 0.91),
+        material("Tura fine cream 0", (0.430, 0.386, 0.288), 0.85),
+        material("Tura warm cream 1", (0.414, 0.368, 0.268), 0.87),
+        material("Tura weathered cream 2", (0.394, 0.346, 0.246), 0.89),
+        material("Tura sandblasted 3", (0.372, 0.322, 0.224), 0.90),
     )
     granite = (
-        material("Aswan pink granite 0", (0.312, 0.200, 0.148), 0.88),
-        material("Aswan rose granite 1", (0.272, 0.168, 0.122), 0.89),
-        material("Aswan red granite 2", (0.232, 0.140, 0.100), 0.91),
-        material("Aswan shadow granite 3", (0.186, 0.112, 0.080), 0.93),
+        material("Aswan pink granite 0", (0.384, 0.262, 0.196), 0.88),
+        material("Aswan rose granite 1", (0.352, 0.236, 0.174), 0.89),
+        material("Aswan red granite 2", (0.320, 0.210, 0.152), 0.91),
+        material("Aswan shadow granite 3", (0.278, 0.180, 0.128), 0.92),
     )
     red = (
-        material("Dahshur rose ochre 0", (0.392, 0.262, 0.166), 0.92),
-        material("Dahshur terracotta 1", (0.356, 0.232, 0.144), 0.93),
-        material("Dahshur iron ochre 2", (0.320, 0.204, 0.124), 0.94),
-        material("Dahshur rust stone 3", (0.282, 0.176, 0.106), 0.95),
-        material("Dahshur deep rust 4", (0.240, 0.148, 0.088), 0.96),
+        material("Dahshur sunlit rose 0", (0.428, 0.302, 0.198), 0.92),
+        material("Dahshur terracotta 1", (0.402, 0.278, 0.178), 0.93),
+        material("Dahshur iron ochre 2", (0.374, 0.254, 0.160), 0.93),
+        material("Dahshur rust stone 3", (0.344, 0.230, 0.142), 0.94),
+        material("Dahshur deep rust 4", (0.306, 0.200, 0.122), 0.95),
     )
     saqqara = (
-        material("Saqqara cream 0", (0.408, 0.344, 0.228), 0.91),
-        material("Saqqara golden 1", (0.372, 0.308, 0.198), 0.92),
-        material("Saqqara weathered 2", (0.336, 0.272, 0.172), 0.93),
-        material("Saqqara ochre 3", (0.294, 0.234, 0.144), 0.95),
-        material("Saqqara recess 4", (0.238, 0.186, 0.112), 0.96),
+        material("Saqqara pale cream 0", (0.428, 0.372, 0.262), 0.91),
+        material("Saqqara golden 1", (0.406, 0.348, 0.240), 0.92),
+        material("Saqqara weathered 2", (0.382, 0.322, 0.218), 0.93),
+        material("Saqqara ochre 3", (0.352, 0.294, 0.194), 0.94),
+        material("Saqqara recess 4", (0.304, 0.248, 0.160), 0.95),
     )
     sand = (
-        material("Sahara sunlit sand 0", (0.416, 0.340, 0.212), 0.96),
-        material("Sahara plateau sand 1", (0.384, 0.308, 0.188), 0.96),
-        material("Desert limestone scree 2", (0.348, 0.276, 0.168), 0.96),
-        material("Shaded scree sand 3", (0.308, 0.240, 0.144), 0.97),
+        material("Sahara sunlit sand 0", (0.430, 0.388, 0.290), 0.96),
+        material("Sahara plateau sand 1", (0.416, 0.372, 0.272), 0.96),
+        material("Desert limestone scree 2", (0.394, 0.348, 0.248), 0.96),
+        material("Shaded scree sand 3", (0.366, 0.318, 0.222), 0.97),
     )
     return {
         "giza": giza,
@@ -147,7 +147,7 @@ def egypt_palette():
         "red": red,
         "saqqara": saqqara,
         "sand": sand,
-        "plateau": material("Giza Mokattam bedrock", (0.362, 0.290, 0.176), 0.95),
+        "plateau": material("Giza Mokattam bedrock", (0.396, 0.344, 0.242), 0.95),
         "core_light": giza[1],
         "core_mid": giza[3],
         "core_dark": giza[5],
@@ -157,10 +157,10 @@ def egypt_palette():
         "red_ochre": red[0],
         "red_mid": red[2],
         "red_dark": red[4],
-        "basalt": material("Mortuary temple basalt", (0.068, 0.064, 0.058), 0.86),
-        "basalt_lt": material("Dusty weathered basalt", (0.112, 0.102, 0.086), 0.90),
-        "mudbrick": material("Weathered desert mudbrick", (0.265, 0.205, 0.132), 0.96),
-        "recess": material("Shadowed tomb recess", (0.024, 0.020, 0.017), 0.98),
+        "basalt": material("Mortuary temple basalt", (0.095, 0.088, 0.078), 0.86),
+        "basalt_lt": material("Dusty weathered basalt", (0.148, 0.134, 0.112), 0.90),
+        "mudbrick": material("Weathered desert mudbrick", (0.328, 0.264, 0.178), 0.96),
+        "recess": material("Shadowed tomb recess", (0.036, 0.030, 0.024), 0.98),
         "iron": material("1874 survey mast iron", (0.085, 0.080, 0.074), 0.62, 0.45),
         "sand_talus": sand[1],
     }
@@ -197,10 +197,13 @@ def tri_out(m, a, b, c, mat, out_nrm, *, smooth=False):
     m.add_faces(start, [(0, 1, 2)], mat, smooth=smooth)
 
 
-def add_loft_grid(m, rings, mat_fn, *, closed_u=True, cap_bottom=False, cap_top=False, smooth=True):
+def add_loft_grid(m, rings, mat_fn, *, closed_u=True, cap_bottom=False, cap_top=False,
+                  smooth=True, auto_outward=True):
     """Emit a grid of rings ``[[(x,y,z), ...], ...]`` with per-quad material callback.
 
-    ``mat_fn(iz, iu, cx, cy, cz, nx, ny, nz)`` returns the material for quad (iz, iu).
+    When ``auto_outward=True`` and ``closed_u=True``, checks average signed normal
+    orientation relative to each ring's centroid and flips winding automatically so
+    a lofted tube/body can never end up inside-out / back-face culled.
     """
     nz_r = len(rings)
     nu = len(rings[0])
@@ -209,6 +212,36 @@ def add_loft_grid(m, rings, mat_fn, *, closed_u=True, cap_bottom=False, cap_top=
         m.verts.extend(ring)
 
     u_count = nu if closed_u else nu - 1
+
+    # Auto-detect whether natural winding (p00, p10, p11, p01) points outward or inward
+    flip = False
+    if auto_outward and closed_u and nz_r >= 2 and nu >= 3:
+        centers = [
+            (sum(p[0] for p in r) / nu, sum(p[1] for p in r) / nu, sum(p[2] for p in r) / nu)
+            for r in rings
+        ]
+        signed_sum = 0.0
+        for iz in range(nz_r - 1):
+            mx = 0.5 * (centers[iz][0] + centers[iz + 1][0])
+            my = 0.5 * (centers[iz][1] + centers[iz + 1][1])
+            mz = 0.5 * (centers[iz][2] + centers[iz + 1][2])
+            for iu in range(u_count):
+                jn = (iu + 1) % nu
+                p00 = rings[iz][iu]
+                p10 = rings[iz][jn]
+                p11 = rings[iz + 1][jn]
+                p01 = rings[iz + 1][iu]
+                cx = 0.25 * (p00[0] + p10[0] + p11[0] + p01[0])
+                cy = 0.25 * (p00[1] + p10[1] + p11[1] + p01[1])
+                cz = 0.25 * (p00[2] + p10[2] + p11[2] + p01[2])
+                ux, uy, uz = p10[0] - p00[0], p10[1] - p00[1], p10[2] - p00[2]
+                vx, vy, vz = p01[0] - p00[0], p01[1] - p00[1], p01[2] - p00[2]
+                nx = uy * vz - uz * vy
+                ny = uz * vx - ux * vz
+                nz = ux * vy - uy * vx
+                signed_sum += nx * (cx - mx) + ny * (cy - my) + nz * (cz - mz)
+        flip = signed_sum < 0.0
+
     for iz in range(nz_r - 1):
         r0 = iz * nu
         r1 = (iz + 1) * nu
@@ -226,9 +259,12 @@ def add_loft_grid(m, rings, mat_fn, *, closed_u=True, cap_bottom=False, cap_top=
             nx = uy * vz - uz * vy
             ny = uz * vx - ux * vz
             nz = ux * vy - uy * vx
+            if flip:
+                nx, ny, nz = -nx, -ny, -nz
             ln = math.sqrt(nx * nx + ny * ny + nz * nz) or 1.0
             mat = mat_fn(iz, iu, cx, cy, cz, nx / ln, ny / ln, nz / ln)
-            m.add_faces(start, [(r0 + iu, r0 + jn, r1 + jn, r1 + iu)], mat, smooth=smooth)
+            quad = (r0 + iu, r1 + iu, r1 + jn, r0 + jn) if flip else (r0 + iu, r0 + jn, r1 + jn, r1 + iu)
+            m.add_faces(start, [quad], mat, smooth=smooth)
 
     if cap_bottom:
         c = (
@@ -239,7 +275,11 @@ def add_loft_grid(m, rings, mat_fn, *, closed_u=True, cap_bottom=False, cap_top=
         c_idx = len(m.verts)
         m.verts.append(c)
         mat = mat_fn(0, 0, c[0], c[1], c[2], 0.0, 0.0, -1.0)
-        faces = [(c_idx - start, (iu + 1) % nu, iu) for iu in range(nu)]
+        faces = (
+            [(c_idx - start, iu, (iu + 1) % nu) for iu in range(nu)]
+            if flip else
+            [(c_idx - start, (iu + 1) % nu, iu) for iu in range(nu)]
+        )
         m.add_faces(start, faces, mat, smooth=False)
 
     if cap_top:
@@ -252,7 +292,11 @@ def add_loft_grid(m, rings, mat_fn, *, closed_u=True, cap_bottom=False, cap_top=
         c_idx = len(m.verts)
         m.verts.append(c)
         mat = mat_fn(nz_r - 2, 0, c[0], c[1], c[2], 0.0, 0.0, 1.0)
-        faces = [(c_idx - start, top_r + iu, top_r + (iu + 1) % nu) for iu in range(nu)]
+        faces = (
+            [(c_idx - start, top_r + (iu + 1) % nu, top_r + iu) for iu in range(nu)]
+            if flip else
+            [(c_idx - start, top_r + iu, top_r + (iu + 1) % nu) for iu in range(nu)]
+        )
         m.add_faces(start, faces, mat, smooth=False)
 
 
@@ -277,24 +321,27 @@ def _face_pt(face_idx, n_dist, u_coord, z, cx=0.0, cy=0.0):
 
 
 def _open_face_block(m, face_idx, u0, u1, z0, z1, d_back, d_bot, d_top, mat,
-                     cx=0.0, cy=0.0, *, cap_sides=True, cap_bottom=False):
+                     cx=0.0, cy=0.0, *, cap_sides=True, cap_bottom=False,
+                     u0_top=None, u1_top=None):
     """Emit a 3D weathered stone block anchored into the backing core at ``d_back``.
 
-    Only emits outward-visible faces (front battered riser, top ledge tread,
-    optional left/right cheeks & underside lip), never a wasted back quad.
+    Optional ``u0_top, u1_top`` taper the top lateral edges flush along the pyramid's
+    diagonal corner hips (used for smooth dressed Tura casing mantles).
     """
     nx, ny, tx, ty = _FACE_AXES[face_idx]
+    ut0 = u0 if u0_top is None else u0_top
+    ut1 = u1 if u1_top is None else u1_top
     b00 = _face_pt(face_idx, d_back, u0, z0, cx, cy)
     b10 = _face_pt(face_idx, d_back, u1, z0, cx, cy)
-    b11 = _face_pt(face_idx, d_back, u1, z1, cx, cy)
-    b01 = _face_pt(face_idx, d_back, u0, z1, cx, cy)
+    b11 = _face_pt(face_idx, d_back, ut1, z1, cx, cy)
+    b01 = _face_pt(face_idx, d_back, ut0, z1, cx, cy)
     f00 = _face_pt(face_idx, d_bot, u0, z0, cx, cy)
     f10 = _face_pt(face_idx, d_bot, u1, z0, cx, cy)
-    f11 = _face_pt(face_idx, d_top, u1, z1, cx, cy)
-    f01 = _face_pt(face_idx, d_top, u0, z1, cx, cy)
+    f11 = _face_pt(face_idx, d_top, ut1, z1, cx, cy)
+    f01 = _face_pt(face_idx, d_top, ut0, z1, cx, cy)
 
-    # Front battered riser (outward normal leans slightly up with slope)
-    quad_out(m, f00, f10, f11, f01, mat, (nx, ny, 0.25))
+    # Front battered riser (outward normal leans up with pyramid slope)
+    quad_out(m, f00, f10, f11, f01, mat, (nx, ny, 0.35))
     # Top step ledge tread
     quad_out(m, f01, f11, b11, b01, mat, (0.0, 0.0, 1.0))
     if cap_sides:
@@ -348,10 +395,10 @@ def sculpted_pyramid(
     cy=0.0,
     block_len=10.5,
     indent_m=0.0,
-    riser_slope=0.52,
-    depth_jitter=0.42,
-    corner_erosion=0.55,
-    missing_rate=0.045,
+    riser_slope=0.86,
+    depth_jitter=0.24,
+    corner_erosion=0.48,
+    missing_rate=0.035,
     casing_fn=None,
     breach_fn=None,
     seed=11.0,
@@ -403,22 +450,23 @@ def sculpted_pyramid(
         return
 
     # Inner recessed core for LOD0/LOD1: stays strictly inside the blocks (and behind breaches)
-    core_mat = core_ramp[-1]
+    # Use warm mid-tone limestone (never darkest stone) & generous 2.4 m inset so LOD1 courses
+    # never experience core bleed-through on smaller pyramids (e.g. Giza Queens G1-a/b/c).
+    core_inset = 2.40 if lod < 2 else 0.20
+    core_mat = core_ramp[len(core_ramp) // 2]
     hx0, hy0 = half_span(z0)
     hx1, hy1 = half_span(z1)
-    # Build backing core in 3 vertical stages so breach carve-outs can stay recessed cleanly
     core_steps = 4
     for s in range(core_steps):
         za = z0 + height * (s / core_steps)
         zb = z0 + height * ((s + 1) / core_steps)
         xa, ya = half_span(za)
         xb, yb = half_span(zb)
-        ins_a = min(core_inset + indent_m + 0.35, min(xa, ya) * 0.45)
-        ins_b = min(core_inset + indent_m + 0.35, min(xb, yb) * 0.45)
-        # If there is a breach, pull backing core slightly further back on the breached section
+        ins_a = min(core_inset + indent_m + (0.65 if lod == 1 else 0.35), min(xa, ya) * 0.45)
+        ins_b = min(core_inset + indent_m + (0.65 if lod == 1 else 0.35), min(xb, yb) * 0.45)
         if breach_fn is not None:
-            ins_a = min(ins_a + 4.5, min(xa, ya) * 0.55)
-            ins_b = min(ins_b + 4.5, min(xb, yb) * 0.55)
+            ins_a = min(ins_a + 4.8, min(xa, ya) * 0.58)
+            ins_b = min(ins_b + 4.8, min(xb, yb) * 0.58)
         m.block(cx, cy, za, max(0.8, (xa - ins_a) * 2.0), max(0.8, (ya - ins_a) * 2.0),
                 (zb - za) + 0.06, core_mat,
                 top=(max(0.6, (xb - ins_b) * 2.0), max(0.6, (yb - ins_b) * 2.0)))
@@ -493,16 +541,19 @@ def sculpted_pyramid(
                     is_casing, c_ramp = casing_fn(fi, u_norm, zm)
 
                 if is_casing and c_ramp is not None:
-                    # Smooth dressed Tura casing projecting cleanly (+0.48 m) proud of rough core
-                    # Follows exact pyramid batter angle with subtle block-to-block surface nuance
-                    micro = (hash3(ci * 2.3, si * 1.7, fi + seed) - 0.5) * 0.05
+                    # Smooth dressed Tura casing projecting cleanly (+0.48 m) proud of rough core.
+                    # Lateral edges taper exactly from span_a -> span_b at corners so diagonal
+                    # pyramid hips close razor-smooth with zero stair-step sawtooth.
+                    micro = (hash3(ci * 2.3, si * 1.7, fi + seed) - 0.5) * 0.03
                     c_proud = 0.48 + micro
                     d_bot = d_nom_a - indent + c_proud
                     d_top = d_nom_b - indent + c_proud
                     d_back = max(0.5, d_nom_b - indent - 0.85)
-                    # Overlap slightly at corners so the smooth casing arris closes cleanly
-                    c_ua = ua - (0.46 if si == 0 else 0.0)
-                    c_ub = ub + (0.46 if si == len(edges) - 2 else 0.0)
+                    scale_top = span_b / max(span_a, 0.1)
+                    c_ua = -(span_a + c_proud) if si == 0 else ua
+                    c_ub = (span_a + c_proud) if si == len(edges) - 2 else ub
+                    c_ua_top = -(span_b + c_proud) if si == 0 else ua * scale_top
+                    c_ub_top = (span_b + c_proud) if si == len(edges) - 2 else ub * scale_top
                     t_c = clamp(
                         0.45 * fbm3(px, py, pz, 28.0, seed + 19.0)
                         + 0.30 * vnoise3(px, py, pz * 0.25, 11.0, seed + 61.0)
@@ -511,9 +562,10 @@ def sculpted_pyramid(
                     )
                     mat = pick_ramp(c_ramp, t_c)
                     _open_face_block(
-                        m, fi, c_ua, c_ub, za, zb + 0.04,
+                        m, fi, c_ua, c_ub, za, zb + 0.03,
                         d_back, d_bot, d_top, mat, cx, cy,
                         cap_sides=True, cap_bottom=True,
+                        u0_top=c_ua_top, u1_top=c_ub_top,
                     )
                     continue
 
@@ -538,23 +590,27 @@ def sculpted_pyramid(
                         c_ub = ub - e_cut * 0.55
                     d_off -= e_cut * 0.35
 
-                # Course riser batter: partially sloped stone face (NOT 90 deg Lego stair!)
-                # riser_slope=0.52 means the top of the block retreats 52% of the way to d_nom_b
+                # Course riser batter: partially sloped weathered stone face (NOT 90 deg Lego stair)
+                # Slightly taper top corner edge inward so diagonal arrises look weathered, not blocky
+                scale_top = span_b / max(span_a, 0.1)
+                ut_a = c_ua * (0.35 + 0.65 * scale_top) if si == 0 else c_ua
+                ut_b = c_ub * (0.35 + 0.65 * scale_top) if si == len(edges) - 2 else c_ub
                 d_bot = d_nom_a - indent + d_off
                 d_top = d_bot * (1.0 - riser_slope) + (d_nom_b - indent + d_off * 0.85) * riser_slope
                 d_back = max(0.3, min(d_nom_a, d_nom_b) - indent - 1.35)
 
                 # Slight vertical course-top irregularity for weathered stone blocks
-                z_top = zb + 0.04 + (h_rnd2 - 0.5) * min(0.18, dz * 0.12)
+                z_top = zb + 0.04 + (h_rnd2 - 0.5) * min(0.14, dz * 0.10)
                 tone_t = _organic_stone_t(px, py, pz, z0, z1, seed, course_idx=ci)
                 if is_missing:
-                    tone_t = clamp(tone_t + 0.28, 0.0, 0.99)
+                    tone_t = clamp(tone_t + 0.20, 0.0, 0.96)
                 mat = pick_ramp(core_ramp, tone_t)
 
                 _open_face_block(
                     m, fi, c_ua, c_ub, za, z_top,
                     d_back, d_bot, d_top, mat, cx, cy,
                     cap_sides=True, cap_bottom=False,
+                    u0_top=ut_a, u1_top=ut_b,
                 )
 
 
@@ -573,16 +629,19 @@ def desert_talus_apron(
     *,
     cx=0.0,
     cy=0.0,
-    bank_h=3.4,
+    bank_h=3.2,
     ridge_fn=None,
+    terrain_z=None,
+    slope_tan=1.25,
     scatter_boulders=True,
     seed=3.0,
 ):
-    """Build an organic wind-blown desert sand & limestone scree apron around a pyramid.
+    """Build a DEM-conforming wind-blown desert sand & scree apron around a pyramid.
 
-    Stays strictly inside ``size_x x size_y`` (preserving OSM plan IoU) while
-    banking organically up against the lower pyramid flanks and smoothly covering
-    local GLO-90 radar humps supplied by ``ridge_fn(x, y)``.
+    When ``terrain_z(x, y)`` is provided, the outer perimeter lip feathers cleanly
+    below local GLO-90 sand (zero rectangular tray rim) while the inner scree
+    collar sweeps smoothly above any GLO-90 radar lump and tucks straight into the
+    pyramid's sloped flank along ``slope_tan`` (zero concave white terrain bites).
     """
     hx_out = size_x * 0.5 - 0.08
     hy_out = size_y * 0.5 - 0.08
@@ -590,99 +649,128 @@ def desert_talus_apron(
     hy_in = min(inner_y * 0.5, hy_out - 1.2)
 
     if lod == 2:
-        # Clean battered desert-sand foundation plinth for far LOD
         top_extra = 0.0
-        if ridge_fn is not None:
+        if terrain_z is not None:
+            top_extra = max(
+                0.0,
+                terrain_z(cx + hx_in, cy), terrain_z(cx - hx_in, cy),
+                terrain_z(cx, cy + hy_in), terrain_z(cx, cy - hy_in),
+            ) * 0.6
+        elif ridge_fn is not None:
             top_extra = max(
                 ridge_fn(hx_in, 0.0), ridge_fn(-hx_in, 0.0),
                 ridge_fn(0.0, hy_in), ridge_fn(0.0, -hy_in),
             ) * 0.5
         m.block(cx, cy, z_base, size_x - 0.16, size_y - 0.16,
-                (z_grade + 0.8 + top_extra) - z_base, pal["sand"][1],
+                (z_grade + 0.8 + top_extra) - z_base, pal["sand"][0],
                 top=(inner_x + 2.5, inner_y + 2.5))
         return
 
-    # Perimeter sample count per side
-    per_side = 14 if lod == 0 else 8
-    # Build CCW loop of unit-square perimeter coordinates (sx, sy) in [-1..1]
+    per_side = 16 if lod == 0 else 8
     loop = []
     for k in range(per_side):
-        t = -1.0 + 2.0 * k / per_side
-        loop.append((1.0, t))       # +X side (-Y -> +Y)
+        loop.append((1.0, -1.0 + 2.0 * k / per_side))
     for k in range(per_side):
-        t = 1.0 - 2.0 * k / per_side
-        loop.append((t, 1.0))       # +Y side (+X -> -X)
+        loop.append((1.0 - 2.0 * k / per_side, 1.0))
     for k in range(per_side):
-        t = 1.0 - 2.0 * k / per_side
-        loop.append((-1.0, t))      # -X side (+Y -> -Y)
+        loop.append((-1.0, 1.0 - 2.0 * k / per_side))
     for k in range(per_side):
-        t = -1.0 + 2.0 * k / per_side
-        loop.append((t, -1.0))      # -Y side (-X -> +X)
+        loop.append((-1.0 + 2.0 * k / per_side, -1.0))
 
-    # Four concentric rings: buried skirt -> outer ground -> mid scree slope -> inner pyramid bank
-    # Inner ring tucks -3.0 m inside the pyramid base so zero gap can ever open.
-    ring_specs = (
-        (1.00, 1.00, 0.0, z_base, 0.0),
-        (1.00, 1.00, 0.0, z_grade - 0.4, 0.25),
-        (0.50, 0.50, 0.0, z_grade + bank_h * 0.42, 0.72),
-        (0.00, 0.00, -3.2, z_grade + bank_h, 1.00),
-    )
+    # 4 concentric rings: buried skirt -> outer feather lip -> mid drift -> inner slope collar
+    rings = [[], [], [], []]
+    for sx, sy in loop:
+        x_out = cx + sx * hx_out
+        y_out = cy + sy * hy_out
+        x_base = cx + sx * hx_in
+        y_base = cy + sy * hy_in
+        x_mid = 0.5 * (x_out + x_base)
+        y_mid = 0.5 * (y_out + y_base)
 
-    rings = []
-    for f_out_x, f_out_y, inset_in, z_nom, h_w in ring_specs:
-        ring = []
-        for sx, sy in loop:
-            x_in = cx + sx * (hx_in + inset_in)
-            y_in = cy + sy * (hy_in + inset_in)
-            x_out = cx + sx * hx_out
-            y_out = cy + sy * hy_out
-            px = x_in * (1.0 - f_out_x) + x_out * f_out_x
-            py = y_in * (1.0 - f_out_y) + y_out * f_out_y
-            if h_w <= 0.0:
-                pz = z_base
-            else:
-                # Organic sand-drift undulations + rubble fans thicker at mid-faces than corners
-                corner_f = max(abs(sx), abs(sy))
-                mid_f = 1.0 - 0.45 * (min(abs(sx), abs(sy)) ** 1.5)
-                drift = (fbm2(px, py, 32.0, seed + 5.0) - 0.35) * bank_h * 0.85 * mid_f
-                extra = ridge_fn(px, py) if ridge_fn is not None else 0.0
-                pz = z_nom + h_w * (drift + max(0.0, extra))
-                # Keep outer lip cleanly below/at terrain except where ridge_fn raises it
-                if f_out_x >= 0.99:
-                    pz = z_grade - 0.35 + max(0.0, extra) * 0.75 + 0.35 * fbm2(px, py, 24.0, seed)
-            ring.append((px, py, pz))
-        rings.append(ring)
+        mid_f = 1.0 - 0.42 * (min(abs(sx), abs(sy)) ** 1.4)
+        drift = (fbm2(x_base, y_base, 30.0, seed + 5.0) - 0.30) * bank_h * 0.72 * mid_f
+
+        if terrain_z is not None:
+            tz_out = terrain_z(x_out, y_out)
+            tz_mid = terrain_z(x_mid, y_mid)
+            tz_base = terrain_z(x_base, y_base)
+            # Sample deeper along the lower pyramid flank so broad GLO-90 radar domes
+            # (Khufu East +20 m, Red North +22 m) are 100% enveloped by smooth desert sand.
+            x_p1 = cx + sx * max(1.0, hx_in - 12.0)
+            y_p1 = cy + sy * max(1.0, hy_in - 12.0)
+            x_p2 = cx + sx * max(1.0, hx_in - 24.0)
+            y_p2 = cy + sy * max(1.0, hy_in - 24.0)
+            tz_p1 = terrain_z(x_p1, y_p1)
+            tz_p2 = terrain_z(x_p2, y_p2)
+
+            # Outer edge feathers softly below GLO-90 sand where flat, or hugs local hump cleanly
+            z1 = tz_out - 0.18
+            # Mid-apron rises generously above convex GLO-90 ridges (prevents any white hole)
+            hump_boost = 1.65 if max(tz_out, tz_mid, tz_base) > z_grade + 1.5 else 0.75
+            z2 = max(tz_mid + hump_boost, tz_out + 0.95, z_grade + bank_h * 0.36) + drift * 0.55
+            # Inner collar banks smoothly ABOVE every GLO-90 radar lump along the lower flank
+            z3_dem = max(
+                tz_base + 3.2,
+                tz_mid + 2.5,
+                tz_p1 + 2.4,
+                tz_p2 * 0.96 + 1.8,
+            )
+            z3 = max(z3_dem, z_grade + bank_h) + drift
+            # Pull inner ring inward along the pyramid's batter slope so it tucks cleanly INTO stone
+            extra_h = max(0.0, z3 - (z_grade + 0.75))
+            slope_retreat = extra_h / max(slope_tan, 0.5)
+            in_rx = max(2.0, hx_in - slope_retreat - 4.2)
+            in_ry = max(2.0, hy_in - slope_retreat - 4.2)
+            x_in = cx + sx * in_rx
+            y_in = cy + sy * in_ry
+            mid_retreat = min(slope_retreat * 0.32, 6.5)
+            x_mid = cx + sx * max(in_rx + 1.8, 0.5 * (hx_out + hx_in) - mid_retreat)
+            y_mid = cy + sy * max(in_ry + 1.8, 0.5 * (hy_out + hy_in) - mid_retreat)
+        else:
+            extra_out = max(0.0, ridge_fn(x_out, y_out)) if ridge_fn is not None else 0.0
+            extra_in = max(0.0, ridge_fn(x_base, y_base)) if ridge_fn is not None else 0.0
+            z1 = z_grade - 0.35 + extra_out * 0.85
+            z2 = z_grade + bank_h * 0.42 + (extra_in * 0.72 + drift) * 0.72
+            z3 = z_grade + bank_h + extra_in + drift
+            x_in = cx + sx * max(2.0, hx_in - 3.2)
+            y_in = cy + sy * max(2.0, hy_in - 3.2)
+
+        rings[0].append((x_out, y_out, z_base))
+        rings[1].append((x_out, y_out, z1))
+        rings[2].append((x_mid, y_mid, z2))
+        rings[3].append((x_in, y_in, z3))
 
     sand_ramp = pal["sand"]
 
     def _sand_mat(iz, iu, x, y, z, nx, ny, nz):
         n = fbm2(x, y, 22.0, seed + 31.0)
-        # Steeper scree looks slightly darker limestone scree; flat drifts look sunlit sand
-        slope_bias = (1.0 - clamp(nz, 0.0, 1.0)) * 0.42
-        return pick_ramp(sand_ramp, clamp(0.18 + 0.52 * n + slope_bias, 0.02, 0.98))
+        slope_bias = (1.0 - clamp(nz, 0.0, 1.0)) * 0.32
+        return pick_ramp(sand_ramp, clamp(0.08 + 0.52 * n + slope_bias, 0.02, 0.96))
 
     add_loft_grid(m, rings, _sand_mat, closed_u=True, cap_bottom=False, cap_top=True, smooth=True)
 
-    # Scatter fallen weathered limestone boulders & rubble clusters along the scree collar
+    # Scatter fallen weathered limestone boulders along the scree collar
     if scatter_boulders and lod == 0:
-        n_boulders = max(12, int((inner_x + inner_y) * 0.09))
+        n_boulders = max(12, int((inner_x + inner_y) * 0.08))
         for k in range(n_boulders):
             h0 = hash01(k * 17.3 + seed * 11.1)
             h1 = hash01(k * 29.7 + seed * 5.3)
             h2 = hash01(k * 43.1 + seed * 2.7)
             fi = k % 4
-            u = (h0 * 1.88 - 0.94) * (hy_in if fi in (0, 2) else hx_in)
-            d = (hx_in if fi in (0, 2) else hy_in) + 1.2 + h1 * min(4.8, max(1.0, (hx_out - hx_in) * 0.55))
+            u = (h0 * 1.84 - 0.92) * (hy_in if fi in (0, 2) else hx_in)
+            d = (hx_in if fi in (0, 2) else hy_in) + 1.4 + h1 * min(4.5, max(1.0, (hx_out - hx_in) * 0.50))
             bx, by, _ = _face_pt(fi, d, u, 0.0, cx, cy)
-            # Keep strictly inside footprint margin
-            if abs(bx - cx) > hx_out - 1.5 or abs(by - cy) > hy_out - 1.5:
+            if abs(bx - cx) > hx_out - 1.8 or abs(by - cy) > hy_out - 1.8:
                 continue
-            extra = ridge_fn(bx, by) if ridge_fn is not None else 0.0
-            bz = z_grade + max(0.0, extra) * 0.85 + bank_h * (0.25 + 0.45 * (1.0 - h1)) - 0.5
-            bw = 1.1 + 1.9 * h2
-            bl = 0.9 + 1.7 * hash01(k * 53.3 + seed)
-            bh = 0.65 + 1.15 * hash01(k * 71.9 + seed)
-            mat = pick_ramp(pal["giza"], 0.25 + 0.55 * h2)
+            if terrain_z is not None:
+                bz = max(terrain_z(bx, by) + 0.55, z_grade + bank_h * 0.35)
+            else:
+                extra = ridge_fn(bx, by) if ridge_fn is not None else 0.0
+                bz = z_grade + max(0.0, extra) * 0.85 + bank_h * (0.25 + 0.45 * (1.0 - h1)) - 0.4
+            bw = 1.1 + 1.8 * h2
+            bl = 0.9 + 1.6 * hash01(k * 53.3 + seed)
+            bh = 0.60 + 1.05 * hash01(k * 71.9 + seed)
+            mat = pick_ramp(pal["giza"], 0.15 + 0.55 * h2)
             m.block(bx, by, bz - 0.35, bw, bl, bh + 0.35, mat, top=(bw * 0.72, bl * 0.68))
 
 
