@@ -473,8 +473,13 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
     )
     # Keep lower cowl / belly clean RLM 76
     upper_fuse_w = np.where(is_fuse_or_fin & (Z < -0.10) & (Nz < 0.15), 0.0, upper_fuse_w)
-    # Keep vertical fin & rudder softly mottled without any sharp rectangular sticker box
-    upper_fuse_w = np.where((tag == 7) | ((tag == 2) & (absX < 0.14)), side_75 * 0.52, upper_fuse_w)
+    # Keep vertical fin & rudder sides softly mottled, while horizontal upward-facing tailplane-root fillet
+    # (Nz >= 0.30) keeps full upper RLM 74/75 camo (eliminates bright white/blue root stripe in ext_09/ext_10!)
+    upper_fuse_w = np.where(
+        ((tag == 7) | ((tag == 2) & (absX < 0.14))) & (Nz < 0.30),
+        side_75 * 0.52,
+        upper_fuse_w,
+    )
 
     # Wrap upper wing & horizontal tailplane camouflage cleanly over the rounded leading edge
     # down to the lower stagnation curvature (eliminates light RLM 76 leading-edge/root glare stripe, EXT-03)

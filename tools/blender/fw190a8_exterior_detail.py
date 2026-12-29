@@ -332,44 +332,33 @@ def build_cowl_gills_and_exhausts(
                 )
             )
 
-        # 2. Lower-aft BMW 801 recessed exhaust bank (5 hot_steel stub pipes + dark trough)
-        ex_ys = [1.66 + 0.42 * i / 6.0 for i in range(7)]
-        ex_zs = [-0.50 + 0.28 * j / 4.0 for j in range(5)]
-        ex_v: list[tuple[float, float, float]] = []
-        for y in ex_ys:
-            for z in ex_zs:
-                x = surf_x(side, y, z, fallback=0.52) + 0.0025
-                ex_v.append((side * x, y, z))
-        ex_f = []
-        nez = len(ex_zs)
-        for i in range(len(ex_ys) - 1):
-            for j in range(nez - 1):
-                a, b = i * nez + j, (i + 1) * nez + j
-                c, d = (i + 1) * nez + (j + 1), i * nez + (j + 1)
-                ex_f.append((a, b, c, d) if side > 0 else (a, d, c, b))
-        hw_parts.append(
-            mesh_object(f"ExhaustTrough_{sfx}", ex_v, ex_f, exterior, mats["exhaust_bore"], smooth=True, split_angle_deg=60.0)
-        )
-
-        # 5 paired exhaust stub nozzles emerging cleanly from the lower-aft cowl trough
+        # 2. Compact authentic BMW 801 lower-aft exhaust stubs tucked cleanly on lower cowling AHEAD of
+        #    the wing-root leading edge (NO giant 42x28 cm black ExhaustTrough slab across the wing root
+        #    that masqueraded as an open belly pocket in ext_06/ext_07! Spec 0153 EXT-02 / EXT-01)
         stub_specs = [
-            (2.00, -0.255),
-            (1.93, -0.315),
-            (1.86, -0.375),
-            (1.79, -0.430),
-            (1.72, -0.478),
+            (2.14, -0.235),
+            (2.07, -0.280),
+            (2.00, -0.325),
+            (1.94, -0.368),
+            (1.88, -0.408),
         ]
         for si, (sy, sz) in enumerate(stub_specs):
-            sx = surf_x(side, sy, sz, fallback=0.50)
-            p_in = Vector((side * (sx - 0.035), sy + 0.025, sz + 0.008))
-            p_out = Vector((side * (sx + 0.028), sy - 0.048, sz - 0.010))
+            sx = surf_x(side, sy, sz, fallback=0.52)
+            # Small individual flush dark port bezel around each exhaust stub
+            p_port0 = Vector((side * (sx - 0.014), sy + 0.008, sz + 0.002))
+            p_port1 = Vector((side * (sx + 0.006), sy - 0.008, sz - 0.002))
             hw_parts.append(
-                cylinder_between(f"ExhaustStub_{sfx}_{si}", p_in, p_out, 0.020, exterior, mats["hot_steel"], vertices=8)
+                cylinder_between(f"ExhaustPort_{sfx}_{si}", p_port0, p_port1, 0.022, exterior, mats["exhaust_bore"], vertices=8)
             )
-            p_bore0 = p_out - (p_out - p_in).normalized() * 0.012
+            p_in = Vector((side * (sx - 0.028), sy + 0.020, sz + 0.006))
+            p_out = Vector((side * (sx + 0.024), sy - 0.042, sz - 0.008))
+            hw_parts.append(
+                cylinder_between(f"ExhaustStub_{sfx}_{si}", p_in, p_out, 0.017, exterior, mats["hot_steel"], vertices=8)
+            )
+            p_bore0 = p_out - (p_out - p_in).normalized() * 0.010
             p_bore1 = p_out + (p_out - p_in).normalized() * 0.002
             hw_parts.append(
-                cylinder_between(f"ExhaustBore_{sfx}_{si}", p_bore0, p_bore1, 0.0135, exterior, mats["exhaust_bore"], vertices=8)
+                cylinder_between(f"ExhaustBore_{sfx}_{si}", p_bore0, p_bore1, 0.0115, exterior, mats["exhaust_bore"], vertices=8)
             )
 
         # 3. Streamlined painted cheek supercharger scoop & recessed oval intake mouth (replaces collar!)
@@ -703,8 +692,8 @@ def build_exterior_cockpit_and_canopy(
     # Raised authentic wrap-around side consoles & throttle/switchgear blocks filling interior flush to sill line
     legacy_parts.append(box("ExtConsoleL", (-0.208, 0.05, 0.365), (0.175, 0.96, 0.24), exterior, mats["cockpit_dark"]))
     legacy_parts.append(box("ExtConsoleR", (0.208, 0.05, 0.365), (0.175, 0.96, 0.24), exterior, mats["cockpit_dark"]))
-    legacy_parts.append(box("ExtThrottleBlock", (-0.215, 0.20, 0.500), (0.11, 0.34, 0.065), exterior, mats["cockpit_dark"]))
-    legacy_parts.append(box("ExtBreakerBlock", (0.215, 0.14, 0.498), (0.11, 0.42, 0.060), exterior, mats["cockpit_dark"]))
+    legacy_parts.append(box("ExtThrottleBlock", (-0.212, 0.20, 0.514), (0.12, 0.38, 0.078), exterior, mats["cockpit_dark"]))
+    legacy_parts.append(box("ExtBreakerBlock", (0.212, 0.14, 0.514), (0.12, 0.48, 0.078), exterior, mats["cockpit_dark"]))
 
     # Forward instrument panel shroud + dark curved leather crash pad + sleek Revi 16B gunsight
     legacy_parts.append(box("ExtInstCoaming", (0.0, 0.60, 0.645), (0.52, 0.38, 0.12), exterior, mats["cockpit_dark"]))
@@ -723,8 +712,8 @@ def build_exterior_cockpit_and_canopy(
     # Raised full-height opaque pilot seat bucket at authentic Y=-0.27 (matches hero cockpit!), side bolsters & stick
     legacy_parts.append(box("ExtSeatPan", (0.0, -0.13, 0.15), (0.46, 0.40, 0.07), exterior, mats["cockpit_dark"]))
     legacy_parts.append(box("ExtSeatPad", (0.0, -0.13, 0.20), (0.38, 0.34, 0.05), exterior, mats["leather"]))
-    legacy_parts.append(box("ExtSeatBolsterL", (-0.215, -0.06, 0.43), (0.055, 0.42, 0.26), exterior, mats["cockpit_dark"]))
-    legacy_parts.append(box("ExtSeatBolsterR", (0.215, -0.06, 0.43), (0.055, 0.42, 0.26), exterior, mats["cockpit_dark"]))
+    legacy_parts.append(box("ExtSeatBolsterL", (-0.212, -0.02, 0.44), (0.060, 0.50, 0.28), exterior, mats["cockpit_dark"]))
+    legacy_parts.append(box("ExtSeatBolsterR", (0.212, -0.02, 0.44), (0.060, 0.50, 0.28), exterior, mats["cockpit_dark"]))
     seat_back = box("ExtSeatBack", (0.0, -0.27, 0.38), (0.46, 0.06, 0.52), exterior, mats["interior"])
     seat_back.rotation_euler = (math.radians(-14.0), 0.0, 0.0)
     bpy.context.view_layer.update()
