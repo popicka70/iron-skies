@@ -91,6 +91,37 @@ def _set_bsdf_color(mat_name: str, rgb: tuple[float, float, float],
     bsdf.inputs["Metallic"].default_value = metal
 
 
+def _set_glass_lens(mat_name: str, rgb: tuple[float, float, float],
+                    rough: float = 0.06, alpha: float = 0.30) -> None:
+    """Configure translucent glossy glass wingtip fairing (R1-03: clear lens over recessed bulb)."""
+    mat = bpy.data.materials.get(mat_name)
+    if mat is None or not mat.use_nodes:
+        return
+    bsdf = next((n for n in mat.node_tree.nodes if n.type == "BSDF_PRINCIPLED"), None)
+    if bsdf is None:
+        return
+    bsdf.inputs["Base Color"].default_value = (*rgb, 1.0)
+    bsdf.inputs["Roughness"].default_value = rough
+    bsdf.inputs["Metallic"].default_value = 0.02
+    if "Alpha" in bsdf.inputs:
+        bsdf.inputs["Alpha"].default_value = alpha
+    if hasattr(mat, "blend_method"):
+        mat.blend_method = "BLEND"
+
+
+def _ensure_solid_mat(name: str, rgb: tuple[float, float, float], rough: float, metal: float) -> bpy.types.Material:
+    mat = bpy.data.materials.get(name)
+    if mat is None:
+        mat = bpy.data.materials.new(name)
+        mat.use_nodes = True
+    bsdf = next((n for n in mat.node_tree.nodes if n.type == "BSDF_PRINCIPLED"), None)
+    if bsdf is not None:
+        bsdf.inputs["Base Color"].default_value = (*rgb, 1.0)
+        bsdf.inputs["Roughness"].default_value = rough
+        bsdf.inputs["Metallic"].default_value = metal
+    return mat
+
+
 # --- EXT-01: 4 sleek tucked grouped 1-2-2-1 Klimov M-105PF exhaust outlets per side ---------------
 
 SLOT_Z, SLOT_H = 0.2055, 0.035
@@ -342,27 +373,44 @@ def seal_spinner_collar() -> None:
     print(f"[yak9] EXT-15: sealed spinner-to-cowl collar joint ({moved} rear spinner rim verts seated)")
 
 
-# --- EXT-14: Round flat-chopped horizontal stabilizer outer tips ----------------------------------
+# --- EXT-14 / R1-03: Smoothly rounded horizontal stabilizer & elevator outer tips -----------------
 
 def round_hstab_tips() -> None:
-    """EXT-14: round flat-chopped horizontal stabilizer outer LE corners into smooth Yakovlev bows."""
-    es = obj("ExteriorStatic")
+    """EXT-14 / R1-03: round BOTH HStab and Elevator outer tips into smooth Yak-9 elliptic bows
+    and close the thin horizontal elevator hinge daylight slit in ortho top silhouettes."""
+    y_mid = -4.490
+    half_chord = 0.305
     moved = 0
-    with world_bmesh(es) as bm:
-        for v in bm.verts:
-            p = v.co
-            ax = abs(p.x)
-            # Only horizontal stabilizer outboard corner (y in [-4.507, -4.18], |x| > 1.44, z in [0.25, 0.45])
-            # Keep elevator hinge line at y <= -4.505 completely untouched!
-            if ax > 1.44 and -4.505 < p.y < -4.18 and 0.25 < p.z < 0.45:
-                # Smoothly curve outer LE corner aft & slightly inward along an elliptic bow
-                t_x = _smoothstep(1.44, 1.635, ax)
-                t_y = _smoothstep(-4.505, -4.24, p.y)
-                # Sweep corner aft up to 78 mm and curve tip smoothly inward by up to 24 mm near LE
-                v.co.y -= 0.078 * (t_x ** 1.7) * (t_y ** 0.85)
-                v.co.x -= math.copysign(0.026 * (t_x ** 1.4) * (t_y ** 1.25), p.x)
-                moved += 1
-    print(f"[yak9] EXT-14: rounded horizontal stabilizer outer tips ({moved} verts)")
+
+    def _round_tail_obj(name: str, is_elev: bool) -> int:
+        cnt = 0
+        o = obj(name)
+        with world_bmesh(o) as bm:
+            for v in bm.verts:
+                p = v.co
+                ax = abs(p.x)
+                if not (0.20 < p.z < 0.48 and -4.90 < p.y < -4.05):
+                    continue
+                # Close horizontal hinge slit between HStab TE (-4.505) and Elevator LE
+                if is_elev and p.y > -4.525 and ax < 1.62:
+                    v.co.y += 0.008 * _smoothstep(-4.525, -4.475, p.y)
+                if ax > 1.34:
+                    # Smooth continuous elliptic tip bow across BOTH HStab (y > y_mid) & Elevator (y < y_mid)
+                    dy_norm = min(1.0, abs(p.y - y_mid) / half_chord)
+                    # Elliptic max half-span drops cleanly from 1.634 at y_mid to ~1.43 at LE/TE
+                    t_x = _smoothstep(1.34, 1.634, ax)
+                    bow_in = 0.175 * (dy_norm ** 1.85) * (t_x ** 1.15)
+                    v.co.x -= math.copysign(bow_in, p.x)
+                    # Gently pull leading/trailing outer tip corners toward y_mid for smooth tangent arc
+                    y_pull = 0.048 * (t_x ** 1.8) * (dy_norm ** 0.9)
+                    v.co.y += (-y_pull if p.y > y_mid else y_pull * 0.70)
+                    cnt += 1
+        return cnt
+
+    moved += _round_tail_obj("ExteriorStatic", is_elev=False)
+    moved += _round_tail_obj("ElevatorL", is_elev=True)
+    moved += _round_tail_obj("ElevatorR", is_elev=True)
+    print(f"[yak9] EXT-14/R1-03: rounded HStab & Elevator outer tips into smooth Yak-9 bows ({moved} verts)")
 
 
 # --- EXT-02 & EXT-12: Chin oil cooler, ventral water radiator & wing-root carb intakes ------------
@@ -646,10 +694,43 @@ def slender_pitot_and_lenses() -> None:
     _merge_into("ExteriorStatic", [new_object("PitotBoomPainted", bm_mast, "airframe", tag=1, smooth_deg=45)])
     _merge_into("ExteriorHardware", [new_object("PitotStaticTip", bm_tip, "gun_metal", smooth_deg=45)])
 
-    # Darken glossy ruby/emerald wingtip nav lenses (avoid opaque neon plastic triangles!)
-    _set_bsdf_color("port_lens.001", (0.16, 0.012, 0.010), rough=0.10, metal=0.06)
-    _set_bsdf_color("starboard_lens.001", (0.010, 0.13, 0.032), rough=0.10, metal=0.06)
-    print(f"[yak9] EXT-03: slender port pitot built (removed {n_old} bazooka faces) & nav lenses darkened")
+    # R1-03: Clear glossy wingtip glass covers over recessed dark housings & tiny colored bulbs
+    # (replaces solid opaque dark-red/green triangular plastic wedges!)
+    _set_glass_lens("port_lens.001", (0.76, 0.78, 0.80), rough=0.06, alpha=0.28)
+    _set_glass_lens("starboard_lens.001", (0.76, 0.78, 0.80), rough=0.06, alpha=0.28)
+    _ensure_solid_mat("nav_bulb_red", (0.55, 0.035, 0.028), rough=0.14, metal=0.05)
+    _ensure_solid_mat("nav_bulb_green", (0.028, 0.44, 0.12), rough=0.14, metal=0.05)
+
+    lens_mats = {
+        -1: [i for i, m in enumerate(hw.data.materials) if m.name == "port_lens.001"],
+        +1: [i for i, m in enumerate(hw.data.materials) if m.name == "starboard_lens.001"],
+    }
+    bulb_parts = []
+    for s in (-1, 1):
+        idxs = lens_mats[s]
+        pts = [
+            hw.matrix_world @ hw.data.vertices[vi].co
+            for p in hw.data.polygons if p.material_index in idxs
+            for vi in p.vertices
+        ]
+        if not pts:
+            continue
+        cx = sum(p.x for p in pts) / len(pts)
+        cy = sum(p.y for p in pts) / len(pts)
+        cz = sum(p.z for p in pts) / len(pts)
+        # Recessed dark lamp bay backing plate + chrome parabolic reflector + tiny colored bulb
+        bm_bay = bmesh.new()
+        add_box(bm_bay, (cx - s * 0.020, cy - 0.018, cz), (0.024, 0.030, 0.022))
+        bulb_parts.append(new_object(f"NavLampBay{s}", bm_bay, "dark", smooth_deg=35))
+        bm_ref = bmesh.new()
+        add_ball(bm_ref, Vector((cx - s * 0.010, cy - 0.008, cz)), (0.010, 0.012, 0.008), 10, 6)
+        bulb_parts.append(new_object(f"NavLampReflector{s}", bm_ref, "chrome", smooth_deg=50))
+        bm_b = bmesh.new()
+        add_ball(bm_b, Vector((cx - s * 0.004, cy + 0.002, cz)), (0.0065, 0.0085, 0.0060), 10, 8)
+        bulb_parts.append(new_object(f"NavLampBulb{s}", bm_b, "nav_bulb_red" if s < 0 else "nav_bulb_green", smooth_deg=50))
+    if bulb_parts:
+        _merge_into("ExteriorHardware", bulb_parts)
+    print(f"[yak9] EXT-03/R1-03: slender port pitot (removed {n_old} faces) & clear wingtip glass over recessed bulbs")
 
 
 # --- EXT-04: Tapered airfoil dorsal mast, compact 18 mm fin lug & single tensioned aerial wire ----
@@ -732,19 +813,42 @@ def propeller_all_black() -> None:
     print("[yak9] EXT-07: VISh-105SV blades set to authentic wartime satin black")
 
 
-# --- EXT-09: Rudder lower heel fairing, hinge slit closure & flush teardrop tail lamp ------------
+# --- EXT-09 / R1-01: Rudder heel fairing, tailpost sweep, hinge closure & flush teardrop lamp ----
 
 def rudder_heel_and_tail_lamp() -> None:
-    """EXT-09: fair drooping rudder heel corner, close hinge gap & replace glowing toothpick lamp."""
+    """EXT-09/R1-01: eliminate drooping square FuselageRear tailpost tooth, close rudder/fin
+    hinge daylight slits, fair rudder heel & replace protruding lamp with flush teardrop lens."""
+    # 1. Sweep drooping square FuselageRear tailpost (y in [-4.81, -4.68], z < -0.10) smoothly up
+    #    from z=-0.215 at y=-4.68 (preserving side_profile.toml [-4.68, -0.220+-0.04]!) to z=-0.140
+    #    at y=-4.81 so it merges cleanly into Rudder's lower heel with ZERO hanging square tooth!
+    fr = obj("FuselageRear")
+    lifted = 0
+    with world_bmesh(fr) as bm:
+        for v in bm.verts:
+            p = v.co
+            if p.y < -4.685 and p.z < -0.095:
+                t_y = _smoothstep(-4.685, -4.805, p.y)
+                z_floor = -0.212 + 0.072 * t_y
+                if p.z < z_floor:
+                    v.co.z = z_floor
+                    lifted += 1
+
+    # 2. Tuck Rudder leading edge smoothly forward (+14 mm lower heel, +10 mm mid/upper fin hinge)
+    #    inside the FuselageRear tailpost & Fin shroud so ZERO white daylight slits appear!
     rudder = obj("Rudder")
     with world_bmesh(rudder) as bm:
         for v in bm.verts:
             p = v.co
-            # Smoothly lift only the sharp protruding lower-front corner tooth (z < -0.10, y > -4.96)
+            # Approximate rudder hinge line y_h(z): -4.775 at z=-0.10 up to -4.595 at z=1.50
+            y_h = -4.765 + 0.112 * max(0.0, p.z + 0.10)
+            if p.y > y_h - 0.040:
+                t_le = _smoothstep(y_h - 0.040, y_h + 0.005, p.y)
+                pull = 0.015 if p.z < 0.10 else (0.012 if p.z > 1.25 else 0.010)
+                v.co.y += pull * t_le
+            # Smoothly blend lower rudder heel corner
             if p.z < -0.08 and p.y > -4.98:
-                wt = _smoothstep(-4.98, -4.82, p.y) * _smoothstep(-0.08, -0.175, p.z)
-                v.co.z += 0.036 * wt
-                v.co.y -= 0.010 * wt
+                wt = _smoothstep(-4.98, -4.80, p.y) * _smoothstep(-0.08, -0.155, p.z)
+                v.co.z += 0.024 * wt
 
     # Replace protruding glowing toothpick RudderTailLamp with compact flush teardrop glass lens
     lamp_obj = bpy.data.objects.get("RudderTailLamp")
@@ -759,7 +863,7 @@ def rudder_heel_and_tail_lamp() -> None:
         lamp_obj.data = tmp.data
         bpy.data.objects.remove(tmp)
         _set_bsdf_color("tail_lens", (0.76, 0.78, 0.80), rough=0.14, metal=0.05)
-    print("[yak9] EXT-09: rudder heel faired and flush teardrop tail lamp built")
+    print(f"[yak9] EXT-09/R1-01: swept {lifted} tailpost tooth verts, sealed rudder hinge & built flush tail lamp")
 
 
 # --- EXT-10: Slim clamped rear bulletproof glass & detailed RSI-4 radio in CanopyFrameLegacy ------
@@ -829,20 +933,32 @@ def rear_bay_authentic() -> None:
     print(f"[yak9] EXT-10: slim clamped rear armour glass + RSI-4 radio bay built (old glass={len(old)})")
 
 
-# --- EXT-11: Tighten flap/aileron end-gaps & weld control-surface UVs/normals ---------------------
+# --- EXT-11 / R1-01 / R1-08: Seal flap/aileron daylight slits & flush upper flap nose -------------
 
 def tighten_control_end_gaps() -> None:
-    """EXT-11/14: shrink 12 mm flap/aileron end-gaps to crisp 2.5 mm seams (zero ortho daylight slits)."""
+    """EXT-11/R1-01/R1-08: seat flap & aileron end-caps flush inside wing rib walls (0 ortho daylight
+    slits) and pull upper flap leading edge flush so no double-line crease shows from cockpit."""
     for name in ("FlapL", "FlapR", "AileronL", "AileronR"):
         o = obj(name)
+        is_flap = name.startswith("Flap")
         with world_bmesh(o) as bm:
             xs = [v.co.x for v in bm.verts]
             x_lo, x_hi = min(xs), max(xs)
-            # Pull outer 18 mm end-cap vertices outward by 9.5 mm (leaving crisp 2.5 mm clearance, zero overlap)
+            # Seat outer 20 mm end-cap vertices 13.5 mm outward (~1 mm tucked inside wing cutout rib ->
+            # ZERO white vertical daylight slits in 90 px/m top ortho silhouette!)
             for v in bm.verts:
-                if v.co.x < x_lo + 0.018:
-                    v.co.x -= 0.0095 * _smoothstep(x_lo + 0.018, x_lo, v.co.x)
-                elif v.co.x > x_hi - 0.018:
-                    v.co.x += 0.0095 * _smoothstep(x_hi - 0.018, x_hi, v.co.x)
+                if v.co.x < x_lo + 0.020:
+                    v.co.x -= 0.0135 * _smoothstep(x_lo + 0.020, x_lo, v.co.x)
+                elif v.co.x > x_hi - 0.020:
+                    v.co.x += 0.0135 * _smoothstep(x_hi - 0.020, x_hi, v.co.x)
+            # R1-08: Flush upper flap leading-edge seam (removes double-line dark trench in cockpit-down view)
+            if is_flap:
+                # Flap hinge line sweeps linearly along |x| from y=-0.77 at |x|=0.60 to y=-0.44 at |x|=2.52
+                for v in bm.verts:
+                    ax = abs(v.co.x)
+                    y_hinge = -0.772 + (ax - 0.60) * ((-0.442 - (-0.772)) / (2.52 - 0.60))
+                    z_mid = -0.46 + (ax - 0.60) * 0.09
+                    if v.co.y > y_hinge - 0.045 and v.co.z > z_mid:
+                        v.co.y += 0.008 * _smoothstep(y_hinge - 0.045, y_hinge, v.co.y)
             bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=1e-4)
-    print("[yak9] EXT-11/14: flap & aileron end-gaps tightened to 2.5 mm shadow seams")
+    print("[yak9] EXT-11/R1-01/R1-08: flap & aileron end-slits sealed and upper flap hinge flushed")

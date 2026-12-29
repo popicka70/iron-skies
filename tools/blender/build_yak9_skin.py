@@ -253,15 +253,14 @@ def main() -> None:
     # Gear doors & ventral radiator exit flap (tag == 6): AMT-7 Light Sky Blue underside
     base = np.where((tag == 6)[..., None], amt7, base)
 
-    # Spinner (tag == 3): weathered AMT-12 Dark Grey harmonized with NKAP camo + compact tactical
-    # off-white nose tip (y > 3.00 m) + darkened backplate & recessed hollow ShVAK cannon funnel
+    # Spinner (tag == 3): R1-04 unified wartime weathered AMT-12 Dark Grey (matching Sevastopol
+    # inflight & Zadorozhny Yak-9D) + darkened backplate & recessed hollow ShVAK cannon funnel
     is_spin = tag == 3
     spin_r = np.hypot(x, z - 0.120)
     in_funnel = is_spin & (y > 3.10) & (spin_r < 0.0212)
     spin_back = is_spin & ((y < 2.675) | (ny < -0.35))
     cowl_collar = (tag == 0) & (y > 2.654) & (ny > 0.45)
-    base = np.where(is_spin[..., None], COL_AMT12 * 1.04, base)
-    base = over(base, COL_STAR_WHITE * 0.94, np.where(is_spin & ~in_funnel & ~spin_back, ramp(3.00 - TEXEL_M, 3.00 + TEXEL_M, y), 0.0))
+    base = np.where(is_spin[..., None], COL_AMT12 * 1.06, base)
     base = np.where((in_funnel | spin_back | cowl_collar)[..., None], COL_METAL_DARK * 0.30, base)
 
     # Canopy frames (tag == 4): weathered AMT-12 framing; rear U-collar blends with aft fuselage camo
@@ -340,15 +339,6 @@ def main() -> None:
     dzus_d = np.hypot(dzus_y, np.abs(z - 0.282) - 0.015)
     dzus = np.where(metal_cowl & flank & (y > 0.35) & (y < 2.58), ramp(0.0065, 0.0032, dzus_d), 0.0)
 
-    # Subtle flush cowling side-vent hatch outline (EXT-13: flush panel replacing boxy pocket)
-    vent_h = (
-        line(y - 0.84, 0.0028) * ramp(-0.10, -0.09, z) * ramp(0.045, 0.035, z)
-        + line(y - 0.78, 0.0028) * ramp(-0.10, -0.09, z) * ramp(0.045, 0.035, z)
-        + line(z - 0.04, 0.0028) * ramp(0.775, 0.785, y) * ramp(0.845, 0.835, y)
-        + line(z + 0.095, 0.0028) * ramp(0.775, 0.785, y) * ramp(0.845, 0.835, y)
-    )
-    joints = np.maximum(joints, np.where(metal_cowl & flank, np.clip(vent_h, 0.0, 1.0) * 0.65, 0.0))
-
     # Yak-9D 4 wing fuel tank filler caps (2 per upper wing: inner + outer tanks)
     caps = np.zeros((h, w), dtype=np.float32)
     for x0, y0, r0 in ((1.01, 0.03, 0.052), (2.69, 0.10, 0.048)):
@@ -356,8 +346,8 @@ def main() -> None:
     caps = np.where(ply_wing & (nz > 0.5), caps, 0.0)
 
     # Subtle wing-root fillet seam (no heavy checkerboard on smooth birch-plywood Yak-9D wings!)
-    fillet_seam = np.where(ply_wing & (nz > 0.3), line(np.abs(x) - 0.62, 0.0035) * ramp(-1.25, -1.10, y) * ramp(1.10, 0.90, y), 0.0)
-    base = base * (1.0 - 0.26 * joints[..., None] - 0.22 * caps[..., None] - 0.16 * dzus[..., None] - 0.14 * fillet_seam[..., None])
+    fillet_seam = np.where(ply_wing & (nz > 0.3), line(np.abs(x) - 0.62, 0.0032) * ramp(-1.25, -1.10, y) * ramp(1.10, 0.90, y), 0.0)
+    base = base * (1.0 - 0.24 * joints[..., None] - 0.22 * caps[..., None] - 0.16 * dzus[..., None] - 0.08 * fillet_seam[..., None])
 
     # Subtle port wing-root pilot step scuffing (warm weathered plywood/primer wear, NOT chrome!)
     walk = np.where(ply_wing & (nz > 0.55), 1.0, 0.0) * (
