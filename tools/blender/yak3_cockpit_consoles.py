@@ -47,18 +47,18 @@ def _build_port_sidewall(c, ext: dict, outer_x_fn, clamp_fn) -> None:
     c.skin("Port A-14 upper wall panel", wall_rings, "paint", thickness=0.004, smooth=False)
 
     # 2. Matte-black 6-Toggle Electrical Switchboard mounted on upper port A-14 wall (CKP-06)
-    ex = -min(0.312, outer_x_fn(-0.58, 0.340, fuse_bvh) - 0.028)
-    c.box("Port electrical switchboard", (ex, -0.58, 0.342), (0.018, 0.175, 0.082), "black", 0.003)
-    c.box("Port switchboard bezel", (ex + 0.006, -0.58, 0.342), (0.008, 0.166, 0.074), "black", 0.002)
+    ex = -min(0.312, outer_x_fn(-0.58, 0.362, fuse_bvh) - 0.028)
+    c.box("Port electrical switchboard", (ex, -0.58, 0.364), (0.018, 0.175, 0.076), "black", 0.003)
+    c.box("Port switchboard bezel", (ex + 0.006, -0.58, 0.364), (0.008, 0.166, 0.068), "black", 0.002)
     for i in range(6):
         ty = -0.515 - i * 0.024
-        c.disk("Electrical switch nut", (ex + 0.012, ty, 0.354), 0.0045, 0.004, "steel", 10, (1, 0, 0))
-        c.rod("Electrical switch toggle", (ex + 0.013, ty, 0.354), (ex + 0.027, ty, 0.360), 0.0022, "alloy", 8)
+        c.disk("Electrical switch nut", (ex + 0.012, ty, 0.374), 0.0045, 0.004, "steel", 10, (1, 0, 0))
+        c.rod("Electrical switch toggle", (ex + 0.013, ty, 0.374), (ex + 0.027, ty, 0.380), 0.0022, "alloy", 8)
     # Sight dimmer & cabin-light rotary rheostat knobs on lower switchboard edge
     for ry in (-0.535, -0.615):
-        c.disk("Dimmer rheostat collar", (ex + 0.012, ry, 0.318), 0.010, 0.005, "steel", 14, (1, 0, 0))
-        c.disk("Dimmer rheostat knob", (ex + 0.018, ry, 0.318), 0.0085, 0.010, "black", 14, (1, 0, 0))
-    c.placard_side("Electrical", ex + 0.012, -0.58, 0.376, 0.105, 0.022, side=-1)
+        c.disk("Dimmer rheostat collar", (ex + 0.012, ry, 0.340), 0.010, 0.005, "steel", 14, (1, 0, 0))
+        c.disk("Dimmer rheostat knob", (ex + 0.018, ry, 0.340), 0.0085, 0.010, "black", 14, (1, 0, 0))
+    c.placard_side("Electrical", ex + 0.012, -0.58, 0.396, 0.105, 0.022, side=-1)
 
     # Stitched dark-leather aft port map pocket
     mx = -min(0.308, outer_x_fn(-0.84, 0.310, fuse_bvh) - 0.028)
@@ -231,55 +231,55 @@ def build_rear_seat_and_armour_glass(c, ext: dict) -> None:
               "dark_leather", 0.011, (math.radians(-10), 0, 0), smooth=True)
     c.disk("Backrest shoulder lip", (0.0, -1.038, 0.444), 0.014, 0.35, "frame", 18, axis=(1, 0, 0))
 
-    # Transparent Curved-Top 64 mm Rear Armoured Glass (`RearArmourPane`) + A-14 Rollover Hoop + Brow Cap!
-    # Crown raised to z=0.758 so pilot eye (z=0.680) looks straight through clear 64 mm glass over aft deck!
-    n_arc = 15
+    # Transparent Curved-Top 64 mm Rear Armoured Glass (`RearArmourPane`) + Smooth Continuous A-14 Rollover Hoop!
+    # Smooth U-arch (zero shoulder kink!) with curved-top 16-segment RearArmourPane nested strictly inside hoop!
+    n_arc = 17
     y_gl = -1.046
     z_base = 0.448
-    z_shoulder = 0.605
+    z_shoulder = 0.608
     z_crown = 0.758
-    hw_base = 0.152
-    hw_top = 0.130
+    hw = 0.146
 
-    hoop_pts = [(-hw_base, y_gl, z_base - 0.016), (-hw_base, y_gl, z_shoulder)]
+    hoop_pts = [(-hw, y_gl, z_base - 0.016), (-hw, y_gl, z_shoulder)]
     for i in range(n_arc):
         a = math.pi * (1.0 - i / (n_arc - 1))
-        hoop_pts.append((hw_top * math.cos(a), y_gl, z_shoulder + (z_crown - z_shoulder) * math.sin(a)))
-    hoop_pts.extend([(hw_base, y_gl, z_shoulder), (hw_base, y_gl, z_base - 0.016)])
-    c.tube("Rear A-14 rollover hoop", hoop_pts, 0.0125, "frame", 3)
+        hoop_pts.append((hw * math.cos(a), y_gl, z_shoulder + (z_crown - z_shoulder) * math.sin(a)))
+    hoop_pts.extend([(hw, y_gl, z_shoulder), (hw, y_gl, z_base - 0.016)])
+    c.tube("Rear A-14 rollover hoop", hoop_pts, 0.0120, "frame", 3)
 
     for side in (-1, 1):
         c.rod(f"Rollover aft brace {'R' if side > 0 else 'L'}",
-              (side * 0.128, y_gl - 0.004, 0.585),
-              (side * 0.175, -1.160, 0.425), 0.010, "frame", 12)
+              (side * (hw - 0.004), y_gl - 0.010, 0.585),
+              (side * 0.175, -1.160, 0.425), 0.0095, "frame", 12)
 
-    # Slim arched upper steel headrest brow cap + leather bumper seated neatly at crown (z=0.746..0.764)
-    brow_pts = [
-        (0.114 * math.cos(math.pi * (1.0 - i / 10.0)), y_gl + 0.005,
-         z_shoulder + (z_crown - z_shoulder) * math.sin(math.pi * (1.0 - i / 10.0)))
-        for i in range(2, 9)
+    # Smooth slim dark-leather headrest bumper pad hugging the curved top crown of the rollover hoop (CKP-11)
+    bumper_pts = [
+        ((hw - 0.006) * math.cos(math.pi * (1.0 - i / 12.0)), y_gl + 0.013,
+         z_shoulder + (z_crown - z_shoulder - 0.004) * math.sin(math.pi * (1.0 - i / 12.0)))
+        for i in range(3, 10)
     ]
-    c.tube("Upper headrest armour brow", brow_pts, 0.0145, "frame", 3)
-    bumper_pts = [(p[0], p[1] + 0.012, p[2] - 0.003) for p in brow_pts[1:-1]]
     c.tube("Upper headrest leather bumper", bumper_pts, 0.0115, "dark_leather", 3)
 
-    rear_pane = [
-        (-0.138, y_gl + 0.004, z_base + 0.008),
-        (0.138, y_gl + 0.004, z_base + 0.008),
-        (0.114, y_gl + 0.004, z_crown - 0.022),
-        (-0.114, y_gl + 0.004, z_crown - 0.022),
-    ]
-    c.pane("RearArmourPane", rear_pane)
-    re_back = [(p[0], p[1] - 0.024, p[2]) for p in rear_pane]
-    c.mesh("RearArmourEdge", [*rear_pane, *re_back],
-           [(i, (i + 1) % 4, (i + 1) % 4 + 4, i + 4) for i in range(4)], "armour_edge", smooth=False)
+    # Smooth curved-top arch `RearArmourPane` & laminated `RearArmourEdge` strictly nested 6 mm INSIDE hoop!
+    hw_g = hw - 0.007
+    zc_g = z_crown - 0.007
+    arch_pane = [(-hw_g, y_gl + 0.004, z_base + 0.006), (hw_g, y_gl + 0.004, z_base + 0.006)]
+    for i in range(n_arc):
+        a = math.pi * i / (n_arc - 1)  # 0 -> pi (right to left over curved arch)
+        arch_pane.append((hw_g * math.cos(a), y_gl + 0.004, z_shoulder + (zc_g - z_shoulder) * math.sin(a)))
+    c.arch_pane("RearArmourPane", arch_pane)
+    n_p = len(arch_pane)
+    re_back = [(p[0], p[1] - 0.022, p[2]) for p in arch_pane]
+    c.mesh("RearArmourEdge", [*arch_pane, *re_back],
+           [(i, (i + 1) % n_p, (i + 1) % n_p + n_p, i + n_p) for i in range(n_p)], "armour_edge", smooth=False)
 
+    # Flat draped harness straps anchored cleanly on FRONT of pleated backrest (zero poke behind armour!)
     for sx in (-0.105, 0.105):
         build_flat_harness_ribbon(c, "Shoulder harness strap", [
-            (sx * 0.85, -1.032, 0.425),
-            (sx * 0.90, -0.996, 0.310),
-            (sx * 0.95, -0.968, 0.165),
-            (sx * 0.88, -0.946, 0.045),
+            (sx * 0.85, -1.008, 0.415),
+            (sx * 0.90, -0.988, 0.305),
+            (sx * 0.95, -0.964, 0.165),
+            (sx * 0.88, -0.944, 0.045),
             (sx * 0.55, -0.900, -0.028),
         ], width=0.038, thick=0.0045)
         build_flat_harness_ribbon(c, "Lap harness belt", [

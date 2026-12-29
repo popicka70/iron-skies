@@ -277,7 +277,7 @@ def build_panel_and_sight(c, ext: dict, eye_z: float, clamp_fn) -> None:
     c.instrument("Rpm", 0.000, panel_y - 0.006, 0.324, 0.026, "needle", flange_mat="black")
     c.instrument("OilTemp", 0.088, panel_y - 0.006, 0.324, 0.025, "needle", flange_mat="black")
     # Tucked lower-left fuel gauge right below left corner of subplate
-    c.instrument("Fuel", -0.118, panel_y - 0.005, 0.256, 0.020, "needle", flange_mat="frame")
+    c.instrument("Fuel", -0.104, panel_y - 0.005, 0.256, 0.019, "needle", flange_mat="frame")
 
     # 3. LEFT PANEL WING: Twin O2 gauges, iconic cyan KPA-3bis regulator, live gear lamps, GearLever, weapons, magneto
     c.instrument("Oxygen", -0.214, panel_y - 0.004, 0.456, 0.018, None, flange_mat="frame")
@@ -285,14 +285,14 @@ def build_panel_and_sight(c, ext: dict, eye_z: float, clamp_fn) -> None:
 
     # Iconic cyan-blue KPA-3bis Oxygen Regulator with silver circular perforated mixing wheel
     kx, kz = -0.194, 0.398
-    c.box("KPA-3bis oxygen regulator", (kx, panel_y - 0.012, kz), (0.068, 0.022, 0.054), "cyan", 0.004)
-    c.disk("KPA-3bis silver dial base", (kx, panel_y - 0.024, kz + 0.002), 0.019, 0.006, "alloy", 20, (0, 1, 0))
-    c.disk("KPA-3bis mixing knob", (kx, panel_y - 0.029, kz + 0.002), 0.010, 0.008, "steel", 12, (0, 1, 0))
+    c.box("KPA-3bis oxygen regulator", (kx, panel_y - 0.012, kz), (0.068, 0.022, 0.056), "cyan", 0.004)
+    c.disk("KPA-3bis silver dial base", (kx, panel_y - 0.024, kz + 0.008), 0.0155, 0.006, "alloy", 20, (0, 1, 0))
+    c.disk("KPA-3bis mixing knob", (kx, panel_y - 0.029, kz + 0.008), 0.0085, 0.008, "steel", 12, (0, 1, 0))
     for k in range(6):
         ang = math.tau * k / 6.0
-        c.disk("KPA-3bis dial hole", (kx + 0.014 * math.cos(ang), panel_y - 0.027, kz + 0.002 + 0.014 * math.sin(ang)),
-               0.0022, 0.002, "black", 8, (0, 1, 0))
-    c.placard_front("OxygenValve", kx, panel_y - 0.024, kz - 0.020, 0.048, 0.015)
+        c.disk("KPA-3bis dial hole", (kx + 0.0115 * math.cos(ang), panel_y - 0.027, kz + 0.008 + 0.0115 * math.sin(ang)),
+               0.0019, 0.002, "black", 8, (0, 1, 0))
+    c.placard_front("OxygenValve", kx, panel_y - 0.024, kz - 0.019, 0.040, 0.013)
 
     # Live 3-Lamp Undercarriage Indicator (`GearDownLeft`, `GearUp`, `GearDownRight`)
     c.box("Gear indicator housing", (-0.192, panel_y - 0.007, 0.340), (0.072, 0.012, 0.036), "black", 0.002)
@@ -307,19 +307,19 @@ def build_panel_and_sight(c, ext: dict, eye_z: float, clamp_fn) -> None:
 
     # Compact gun-arming / pneumatic charging toggles + Rotary Magneto (`ЗАЖИГАНИЕ`)
     for wx, wmat in ((-0.204, "red"), (-0.184, "yellow"), (-0.164, "alloy")):
-        c.disk("Weapon switch nut", (wx, panel_y - 0.008, 0.300), 0.0045, 0.004, "steel", 10)
-        c.rod("Weapon switch toggle", (wx, panel_y - 0.010, 0.300), (wx, panel_y - 0.022, 0.306), 0.0022, wmat, 8)
-    c.placard_front("Weapons", -0.184, panel_y - 0.009, 0.284, 0.054, 0.016)
+        c.disk("Weapon switch nut", (wx, panel_y - 0.008, 0.302), 0.0045, 0.004, "steel", 10)
+        c.rod("Weapon switch toggle", (wx, panel_y - 0.010, 0.302), (wx, panel_y - 0.022, 0.308), 0.0022, wmat, 8)
+    c.placard_front("Weapons", -0.184, panel_y - 0.009, 0.286, 0.052, 0.015)
 
-    c.disk("Magneto switch bezel", (-0.192, panel_y - 0.008, 0.258), 0.015, 0.010, "black", 16)
-    c.box("Magneto selector lever", (-0.192, panel_y - 0.015, 0.258), (0.007, 0.014, 0.022), "black", 0.002)
-    c.placard_front("Ignition", -0.162, panel_y - 0.009, 0.258, 0.044, 0.014)
+    c.disk("Magneto switch bezel", (-0.192, panel_y - 0.008, 0.262), 0.013, 0.010, "black", 16)
+    c.box("Magneto selector lever", (-0.192, panel_y - 0.015, 0.262), (0.006, 0.013, 0.019), "black", 0.002)
+    c.placard_front("Ignition", -0.192, panel_y - 0.009, 0.240, 0.042, 0.013)
 
     # 4. RIGHT PANEL WING (Golovaty #2 authentic layout): Air-network, Coolant (`NeedleCoolant`), OilPress, Emergency Air
     c.instrument("AirPressure", 0.188, panel_y - 0.004, 0.448, 0.022, None, flange_mat="frame")
-    c.instrument("Coolant", 0.182, panel_y - 0.004, 0.382, 0.022, "needle", flange_mat="frame")
-    c.instrument("OilPressure", 0.230, panel_y - 0.004, 0.382, 0.017, None, flange_mat="frame")
-    c.instrument("AirEmergency", 0.186, panel_y - 0.004, 0.322, 0.019, None, flange_mat="frame")
+    c.instrument("Coolant", 0.182, panel_y - 0.004, 0.384, 0.022, "needle", flange_mat="frame")
+    c.instrument("OilPressure", 0.230, panel_y - 0.004, 0.384, 0.017, None, flange_mat="frame")
+    c.instrument("AirEmergency", 0.184, panel_y - 0.004, 0.330, 0.0165, None, flange_mat="frame")
 
     # Apply ergonomic -8 deg tilt to panel & dials before mounting arch, gear lever, oil wheel & gunsight
     bpy.context.view_layer.update()
@@ -346,7 +346,7 @@ def build_panel_and_sight(c, ext: dict, eye_z: float, clamp_fn) -> None:
         c, "OilRadiatorWheel", (wx, wy, wz), (0.0, 0.42, 0.91),
         0.044, 0.0068, "olive", teeth=28, spokes=4, spoke_mat="olive", hub_r=0.011, hub_len=0.012,
     )
-    c.placard_front("OilRad", 0.216, panel_y - 0.016, 0.296, 0.058, 0.016)
+    c.placard_front("OilRad", 0.214, panel_y - 0.016, 0.294, 0.050, 0.014)
 
     # 7. Curved A-14 Tubular Crash Arch & 1944 PBP-1A Reflector Gunsight
     _build_curved_crash_arch(c, panel_y, ext, clamp_fn)

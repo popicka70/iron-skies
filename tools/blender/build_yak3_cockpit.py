@@ -529,6 +529,21 @@ class Yak3ShowcaseCockpit:
         self.live.append(o)
         return o
 
+    def arch_pane(self, name: str, pts):
+        """Curved-top multi-vertex glazing pane nested cleanly inside an arched rollover hoop."""
+        n = len(pts)
+        o = self.card(name, pts, [tuple(range(n))], "glass", facing="any", kind="pane")
+        xs = [p[0] for p in pts]
+        zs = [p[2] for p in pts]
+        x0, x1 = min(xs), max(xs)
+        z0, z1 = min(zs), max(zs)
+        dx, dz = max(1e-5, x1 - x0), max(1e-5, z1 - z0)
+        uv = o.data.uv_layers.new().data
+        for i, p in enumerate(pts):
+            uv[i].uv = ((p[0] - x0) / dx, (p[2] - z0) / dz)
+        self.live.append(o)
+        return o
+
     def face(self, name: str, xyz, r: float, tile: str | None = None):
         verts = self.circle(r)
         o = self.card(name, verts, [tuple(range(len(verts)))], "dial" if tile else "frame")
@@ -736,37 +751,49 @@ def build_tub_and_truss(c: Yak3ShowcaseCockpit, ext: dict) -> None:
         cowl_rings.append(row)
     c.skin("Forward cowl glare deck", cowl_rings, "paint", thickness=0.005, smooth=True)
 
-    # CKP-11: Continuous sealed A-14 aft turtledeck shelf bridging directly from behind seat (-1.035) to -1.565!
+    # CKP-11: Continuous sealed A-14 aft turtledeck shelf bridging from behind seat (-1.035) all the way
+    # back under RearCanopyGlass (-1.585), sitting cleanly above FuselageCenter's aft spine and strictly
+    # inside RearCanopyGlass so 0% exterior hull pokes through inside the cockpit!
     aft_deck_rings = []
-    for ay in (-1.565, -1.440, -1.300, -1.160, -1.035):
+    for ay in (-1.585, -1.520, -1.420, -1.300, -1.160, -1.035):
         sx, sz = canopy_sill_point(ay, canopy_bvh, fuse_bvh)
-        sx = max(0.10, sx - 0.006)
-        aft_deck_rings.append([
-            _clamp_inside_hull(-sx, ay, sz - 0.004, hull_bvh, margin=0.009),
-            _clamp_inside_hull(-sx * 0.55, ay, sz + 0.006, hull_bvh, margin=0.009),
-            _clamp_inside_hull(0.0, ay, sz + 0.012, hull_bvh, margin=0.009),
-            _clamp_inside_hull(sx * 0.55, ay, sz + 0.006, hull_bvh, margin=0.009),
-            _clamp_inside_hull(sx, ay, sz - 0.004, hull_bvh, margin=0.009),
-        ])
-    c.skin("Aft RSI-4M radio deck cover", aft_deck_rings, "paint", thickness=0.007, smooth=True)
+        sx = max(0.08, sx - 0.005)
+        row = []
+        for u in (-1.0, -0.68, -0.34, 0.0, 0.34, 0.68, 1.0):
+            x = u * sx
+            hx, _, _, _ = canopy_bvh.ray_cast(Vector(((1.0 if x >= 0 else -1.0) * 1.2, ay, sz + 0.02)),
+                                              Vector((-(1.0 if x >= 0 else -1.0), 0.0, 0.0)), 1.3)
+            if hx is not None and abs(x) > abs(hx.x) - 0.007:
+                x = (1.0 if x >= 0 else -1.0) * max(0.0, abs(hx.x) - 0.007)
+            ht_f, _, _, _ = fuse_bvh.ray_cast(Vector((x, ay, 1.2)), Vector((0.0, 0.0, -1.0)), 1.6)
+            ht_c, _, _, _ = canopy_bvh.ray_cast(Vector((x, ay, 1.4)), Vector((0.0, 0.0, -1.0)), 1.8)
+            z = sz + 0.016 * (max(0.0, 1.0 - u * u) ** 0.70)
+            if ht_f is not None and ht_f.z > 0.35:
+                z = max(z, ht_f.z + 0.004)
+            if ht_c is not None and ht_c.z > 0.35:
+                z = min(z, ht_c.z - 0.007)
+            row.append((x, ay, z))
+        aft_deck_rings.append(row)
+    c.skin("Aft RSI-4M radio deck cover", aft_deck_rings, "paint", thickness=0.004, smooth=True)
     # Subtle authentic rear canopy radio-mast lead-in insulator & internal aerial wire
-    c.disk("Rear aerial lead-in boss", (0.0, -1.425, 0.455), 0.012, 0.012, "black", 14, (0, 0, 1))
-    c.rod("Internal aerial lead wire", (0.0, -1.425, 0.458), (0.0, -1.450, 0.680), 0.0022, "steel", 8)
+    c.disk("Rear aerial lead-in boss", (0.0, -1.425, 0.560), 0.011, 0.012, "black", 14, (0, 0, 1))
+    c.rod("Internal aerial lead wire", (0.0, -1.425, 0.562), (0.0, -1.450, 0.690), 0.0022, "steel", 8)
 
     # CKP-07: Structural A-14 floor pan + low control tunnel + TWIN DIAMOND-TREAD FOOT TROUGHS!
+    # Raised slightly above exterior FallbackFloor (z_max=-0.105) so diamond-tread troughs run heel-to-toe!
     floor_rings = []
     for y in ys[8:-1]:
         w = min(0.35, max(0.24, fuselage_outer_x(y, -0.145, fuse_bvh) - 0.022))
         floor_rings.append([(-w, y, -0.144), (0.0, y, -0.148), (w, y, -0.144)])
     c.skin("Cockpit floor pan", floor_rings, "paint", thickness=0.008, smooth=False)
-    c.box("Control torque tunnel", (0.0, -0.58, -0.122), (0.096, 0.92, 0.042), "frame", 0.006)
+    c.box("Control torque tunnel", (0.0, -0.58, -0.102), (0.092, 0.92, 0.068), "frame", 0.006)
     for side in (-1, 1):
-        # Twin metallic sheet-metal foot troughs with diamond-tread non-slip heel plates
+        # Twin metallic sheet-metal foot troughs with continuous diamond-tread non-slip heel plates
         fx = side * 0.148
-        c.box(f"Foot trough tray {'R' if side > 0 else 'L'}", (fx, -0.44, -0.132), (0.148, 0.64, 0.010), "paint", 0.002)
-        c.box(f"Foot trough inner rail {'R' if side > 0 else 'L'}", (fx - side * 0.072, -0.44, -0.118), (0.008, 0.64, 0.026), "frame", 0.0015)
-        c.box(f"Foot trough outer rail {'R' if side > 0 else 'L'}", (fx + side * 0.072, -0.44, -0.118), (0.008, 0.64, 0.026), "frame", 0.0015)
-        c.box(f"Diamond tread heel plate {'R' if side > 0 else 'L'}", (fx, -0.42, -0.125), (0.132, 0.56, 0.006), "tread", 0.001)
+        c.box(f"Foot trough tray {'R' if side > 0 else 'L'}", (fx, -0.44, -0.114), (0.148, 0.66, 0.026), "paint", 0.002)
+        c.box(f"Foot trough inner rail {'R' if side > 0 else 'L'}", (fx - side * 0.072, -0.44, -0.098), (0.008, 0.66, 0.030), "frame", 0.0015)
+        c.box(f"Foot trough outer rail {'R' if side > 0 else 'L'}", (fx + side * 0.072, -0.44, -0.098), (0.008, 0.66, 0.030), "frame", 0.0015)
+        c.box(f"Diamond tread heel plate {'R' if side > 0 else 'L'}", (fx, -0.43, -0.099), (0.132, 0.62, 0.007), "tread", 0.001)
 
     # Welded 30KhGSA Chrome-Moly Tubular Steel Side Trusses (tucked neatly against wall, NO Western tabletops!)
     truss_ys = (-1.14, -0.86, -0.58, -0.30, -0.02)
@@ -800,10 +827,10 @@ def build_tub_and_truss(c: Yak3ShowcaseCockpit, ext: dict) -> None:
 
         # CKP-08: Tightly sealed inner sill coaming ledge bridging right up to exterior canopy sill
         sill_in, sill_out = [], []
-        for y in ys[2:-1:2]:
+        for y in ys[1:-1:2]:
             sx, sz = canopy_sill_point(y, canopy_bvh, fuse_bvh)
-            sill_in.append(_clamp_inside_hull(side * (sx - 0.036), y, sz - 0.014, hull_bvh, margin=0.010))
-            sill_out.append(_clamp_inside_hull(side * (sx - 0.004), y, sz - 0.001, hull_bvh, margin=0.008))
+            sill_in.append(_clamp_inside_hull(side * (sx - 0.038), y, sz - 0.012, hull_bvh, margin=0.008))
+            sill_out.append(_clamp_inside_hull(side * (sx - 0.001), y, sz + 0.004, hull_bvh, margin=0.005))
         c.skin("Cockpit sill ledge", [sill_in, sill_out] if side > 0 else [sill_out, sill_in], "frame", thickness=0.007, smooth=False)
 
     # Seat, pleated dark leather backrest, draped harness & transparent rear armored glass
