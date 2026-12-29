@@ -83,12 +83,12 @@ def generate_surface_maps(tmp_dir: Path) -> dict[str, tuple[str, str, str]]:
     frame_orm[..., 1] = np.clip(168 + frame_h * 22, 134, 206)
     frame_orm[..., 2] = 32
 
-    wall_h = 0.36 * _tile_noise(64) + 0.44 * _tile_noise(24) + 0.20 * _tile_noise(10)
+    wall_h = 0.32 * _tile_noise(120) + 0.42 * _tile_noise(48) + 0.26 * _tile_noise(16)
     wall_albedo = np.zeros((n, n, 3), dtype=np.uint8)
     wall_albedo[..., 0] = np.clip(84 + wall_h * 15, 62, 110)
     wall_albedo[..., 1] = np.clip(93 + wall_h * 15, 70, 120)
     wall_albedo[..., 2] = np.clip(99 + wall_h * 15, 76, 126)
-    wall_nrm = _height_to_normal(wall_h, 0.85)
+    wall_nrm = _height_to_normal(wall_h, 1.85)
     wall_orm = np.zeros((n, n, 3), dtype=np.uint8)
     wall_orm[..., 0] = 255
     wall_orm[..., 1] = np.clip(196 + wall_h * 18, 166, 228)

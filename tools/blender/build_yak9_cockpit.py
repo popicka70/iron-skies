@@ -919,23 +919,28 @@ def build_canopy(c: Yak9ShowcaseCockpit) -> None:
            [(i, (i + 1) % na, na + (i + 1) % na, na + i) for i in range(na)], "armour_edge", smooth=False)
 
     # 2. Curved Side Quarter Panes (`QuarterPanes`)
+    # Front edge (th=0) kisses ArmourPane's straight corner post; aft edge (th=1) stays pinned
+    # strictly at y=CANOPY_WS_BOW_Y along Hood bow front so extended see-through is 0.00 deg2!
     q_objs = []
     for sign, sfx in ((-1.0, "L"), (+1.0, "R")):
         n_v, n_h = 9, 6
         grid = []
         top_pt = _armour_top_pt(sign * CANOPY_ARMOUR_TOP_X)
+        bow_top = Vector((sign * CANOPY_ARMOUR_TOP_X, CANOPY_WS_BOW_Y, bow_z_at(sign * CANOPY_ARMOUR_TOP_X)))
         for ih in range(n_h):
             th = ih / (n_h - 1)
             sill_x = sign * (CANOPY_ARMOUR_BOT_X + (0.342 - CANOPY_ARMOUR_BOT_X) * (th ** 0.70))
             sill_y = CANOPY_WS_FOOT_Y + (CANOPY_WS_BOW_Y - CANOPY_WS_FOOT_Y) * th
             sill_z = CANOPY_ARMOUR_BOT_Z + (CANOPY_SILL_Z_MID - CANOPY_ARMOUR_BOT_Z) * (th ** 0.85)
+            col_top = top_pt.lerp(bow_top, th)
+            pow_x = 1.0 + 0.25 * th
             col = []
             for iv in range(n_v):
                 tv = iv / (n_v - 1)
                 bulge = math.sin(math.pi * tv) * 0.024 * th
-                px = sill_x + (top_pt.x - sill_x) * (tv ** 1.25) + sign * bulge
-                py = sill_y + (top_pt.y - sill_y) * tv
-                pz = sill_z + (top_pt.z - sill_z) * tv
+                px = sill_x + (col_top.x - sill_x) * (tv ** pow_x) + sign * bulge
+                py = sill_y + (col_top.y - sill_y) * tv
+                pz = sill_z + (col_top.z - sill_z) * tv
                 col.append((px, py, pz))
             grid.append(col)
         q_objs.append(c.skin(f"Windscreen quarter {sfx}", grid, "glass", smooth=True))
@@ -1019,9 +1024,10 @@ def build_canopy(c: Yak9ShowcaseCockpit) -> None:
     centre = sum(arm_corners, Vector()) / 4.0
     c.mitred_bar("Windscreen frame", [tl_in, arm_bl, arm_br, tr_in], ws_side_sec, lambda _d: pane_n, "canopy",
                  closed=False, outward_from=centre)
-    top_seal_pts = [p + Vector((0.0, 0.001, -0.003)) for p in reversed(arm_top_arc)]
-    c.mitred_bar("Windscreen top gasket", top_seal_pts, [(-0.006, 0.0), (0.006, 0.0), (0.006, 0.010), (-0.006, 0.010)],
-                 lambda _d: Vector((0.0, -1.0, 0.0)), "canopy")
+    # Flush curved A-14 windscreen header plate bridging ArmourPane top arch strictly beneath front_bow
+    hdr_fwd = [(p.x, p.y + 0.002, p.z - 0.002) for p in reversed(arm_top_arc)]
+    hdr_aft = [(p.x, CANOPY_WS_BOW_Y - 0.004, bow_z_at(p.x) - 0.003) for p in reversed(arm_top_arc)]
+    c.skin("Windscreen top header", [hdr_fwd, hdr_aft], "canopy", thickness=0.006, smooth=False)
     shadows.append(c.tube("Windscreen shadow", [tuple(p) for p in [tl_in, arm_bl, arm_br, tr_in]], .0045, "canopy", 2))
 
     # R1-07: Authentic Yak-9 Horizontal Steel Upper Windscreen Cross-Brace & Twin Machined Silver Turnbuckles!
