@@ -185,4 +185,61 @@ public sealed class AtmosphereModelTests
 
         Assert.InRange(stops, 0.8, 0.9);
     }
+
+    [Fact]
+    public void FineHazeSpectralSlopeIsCalibratedAndPreservesVisibility()
+    {
+        var clear = new AtmosphereModel();
+        clear.SetMedium(new AtmosphereMedium(45.0, 1_000.0));
+        LinearRgb h = clear.HazeExtinction;
+        Assert.True(h.B > h.G && h.G > h.R);
+        // Temperate maritime/continental aerosol slope (Angstrom ~0.4): avoids milky cyan-blue veil at 1-4 km.
+        Assert.InRange(h.B / h.R, 1.12, 1.32);
+
+        var fog = new AtmosphereModel();
+        fog.SetMedium(new AtmosphereMedium(2.0, 1_000.0));
+        Assert.Equal(fog.HazeExtinction.R, fog.HazeExtinction.G, 9);
+        Assert.Equal(fog.HazeExtinction.B, fog.HazeExtinction.G, 9);
+    }
+
+    [Fact]
+    public void DirectGasShareTracksCloudSunTransmissionMonotonically()
+    {
+        double clear = AtmosphereModel.DirectGasShare(1.0);
+        double broken = AtmosphereModel.DirectGasShare(0.50);
+        double overcast = AtmosphereModel.DirectGasShare(0.05);
+        double dark = AtmosphereModel.DirectGasShare(0.0);
+
+        Assert.Equal(AtmosphereModel.ClearGasDirectShare, clear, 9);
+        Assert.True(clear > broken && broken > overcast && overcast > dark);
+        Assert.Equal(0.0, dark, 9);
+        Assert.InRange(overcast, 0.05, 0.12);
+    }
+
+    [Fact]
+    public void MeterViewLuminanceUsesLogAverageSoBrightSkyDoesNotOverDarkenTerrain()
+    {
+        double[] weights = [1.10, 1.30, 1.10, 1.20, 1.50, 1.20, 0.60, 0.70, 0.60];
+        double[] mixedSkyAndGround = [0.16, 0.16, 0.16, 0.45, 0.45, 0.45, 2.50, 3.00, 2.50];
+        double[] allUniform = [0.26, 0.26, 0.26, 0.26, 0.26, 0.26, 0.26, 0.26, 0.26];
+        double[] straightAtSun = [2.80, 3.00, 2.80, 3.00, 5.00, 3.00, 2.80, 3.00, 2.80];
+
+        Assert.Equal(0.26, ExposureModel.MeterViewLuminance(allUniform, weights, 3.0), 9);
+
+        double mixed = ExposureModel.MeterViewLuminance(mixedSkyAndGround, weights, 3.0);
+        // Geometric weighting resists the 3 bright upper sky points (arithmetic mean would be ~1.09).
+        Assert.InRange(mixed, 0.30, 0.55);
+        double mixedStops = ExposureModel.TargetStops(mixed, 0.26);
+        Assert.InRange(mixedStops, -0.60, -0.10);
+
+        double glare = ExposureModel.MeterViewLuminance(straightAtSun, weights, 3.0);
+        Assert.InRange(glare, 2.75, 3.00);
+        Assert.True(ExposureModel.TargetStops(glare, 0.26) < -0.90);
+
+        long alloc = AllocationProbe.MinAllocatedBytes(() =>
+        {
+            _ = ExposureModel.MeterViewLuminance(mixedSkyAndGround, weights, 3.0);
+        });
+        Assert.Equal(0L, alloc);
+    }
 }

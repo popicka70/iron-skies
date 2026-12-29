@@ -131,6 +131,7 @@ public sealed partial class MultiplayerMain : Node3D
             }
         }
         AttachShockwaveRefractionCompositor(worldEnv);
+        AttachOpticalFinishCompositor(worldEnv);
         AddChild(worldEnv);
 
         var sun = new DirectionalLight3D
@@ -467,6 +468,37 @@ public sealed partial class MultiplayerMain : Node3D
         BuildInGameMenu();
         InitOnlineOpsVisuals(layer);
         SyncHeadTrackingConfig();
+    }
+
+    private static void AttachOpticalFinishCompositor(WorldEnvironment worldEnv)
+    {
+        var optical = new OpticalFinishCompositorEffect();
+        if (!optical.PreloadShaders())
+        {
+            return;
+        }
+
+        OpticalFinishCompositorEffect.SetGlobalQualityPreset(GameSettings.GraphicsQuality);
+        if (worldEnv.Compositor is { } existing)
+        {
+            var prev = existing.CompositorEffects;
+            var next = new Godot.Collections.Array<CompositorEffect>();
+            if (prev is not null)
+            {
+                for (int i = 0; i < prev.Count; i++)
+                {
+                    next.Add(prev[i]);
+                }
+            }
+            next.Add(optical);
+            existing.CompositorEffects = next;
+        }
+        else
+        {
+            var compositor = new Compositor();
+            compositor.CompositorEffects = [optical];
+            worldEnv.Compositor = compositor;
+        }
     }
 
     private static AircraftDefinition LoadAircraft(string id)

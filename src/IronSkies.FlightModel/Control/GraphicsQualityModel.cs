@@ -156,11 +156,12 @@ public static class GraphicsQualityModel
     public const GraphicsAntiAliasingSetting DefaultAntiAliasingSetting = GraphicsAntiAliasingSetting.Auto;
 
     /// <summary>
-    /// Tone curve for calculated light (spec 0075), chosen once for all scenes against the reference
-    /// photographs: bright sky keeps its shades up to ten times a sunlit white, shadows become dark.
+    /// Tone curve for calculated light (spec 0075, refined in spec 0154 / ADR-0067), chosen once for
+    /// all scenes: sunlit highlights and cloud sun-breaks reach crisp white without clipping while
+    /// shadows drop cleanly to photographic depth without crushing dark detail or night views.
     /// </summary>
-    public const double PhotographicWhite = 10.0;
-    public const double PhotographicContrast = 1.55;
+    public const double PhotographicWhite = 6.8;
+    public const double PhotographicContrast = 1.64;
 
     /// <summary>Every anti-aliasing setting in menu order (allocation-free enumeration).</summary>
     public static ReadOnlySpan<GraphicsAntiAliasingSetting> AntiAliasingSettings =>
@@ -190,7 +191,7 @@ public static class GraphicsQualityModel
         GlowEnabled: false,
         GlowIntensity: 0.00,
         GlowBloom: 0.00,
-        GlowHdrThreshold: 1.15,
+        GlowHdrThreshold: 1.75,
         SsaoEnabled: false,
         SsaoIntensity: 0.00,
         SsaoRadius: 0.00,
@@ -224,9 +225,9 @@ public static class GraphicsQualityModel
         TonemapWhite: PhotographicWhite,
         TonemapAgxContrast: PhotographicContrast,
         GlowEnabled: true,
-        GlowIntensity: 0.24,
-        GlowBloom: 0.04,
-        GlowHdrThreshold: 1.10,
+        GlowIntensity: 0.28,
+        GlowBloom: 0.05,
+        GlowHdrThreshold: 1.72,
         SsaoEnabled: false,
         SsaoIntensity: 0.00,
         SsaoRadius: 0.00,
@@ -260,9 +261,9 @@ public static class GraphicsQualityModel
         TonemapWhite: PhotographicWhite,
         TonemapAgxContrast: PhotographicContrast,
         GlowEnabled: true,
-        GlowIntensity: 0.35,
-        GlowBloom: 0.07,
-        GlowHdrThreshold: 1.05,
+        GlowIntensity: 0.36,
+        GlowBloom: 0.08,
+        GlowHdrThreshold: 1.65,
         SsaoEnabled: true,
         SsaoIntensity: 1.00,
         SsaoRadius: 1.00,
@@ -298,7 +299,7 @@ public static class GraphicsQualityModel
         GlowEnabled: true,
         GlowIntensity: 0.42,
         GlowBloom: 0.10,
-        GlowHdrThreshold: 1.00,
+        GlowHdrThreshold: 1.60,
         SsaoEnabled: true,
         SsaoIntensity: 1.30,
         SsaoRadius: 1.20,
