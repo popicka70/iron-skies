@@ -659,9 +659,13 @@ def gen_tarmac(size: int) -> tuple[np.ndarray, np.ndarray, np.ndarray, float]:
 
     p1_body, p1_seam = soft_patch(-0.62, 0.06, 0.14, 0.52)
     p2_body, p2_seam = soft_patch(0.10, 0.68, 0.60, 0.88)
-    patch_tone = -0.036 * p1_body + 0.028 * p2_body
-    patch_seam = np.clip(p1_seam * 0.36 + p2_seam * 0.30, 0.0, 1.0)
-    broad_wear = periodic_fbm(size, 4.0, 3.0, 4, 2.0, 0.55, rng)
+    patch_tone = -0.055 * p1_body + 0.042 * p2_body
+    patch_seam = np.clip(p1_seam * 0.42 + p2_seam * 0.34, 0.0, 1.0)
+    # Multi-scale 1-4 m weathered bitumen oxidation & traffic mottling (survives mip 2-4 at 90-220 m).
+    broad_wear = periodic_fbm(size, 3.5, 2.5, 4, 2.0, 0.58, rng)
+    med_mottle = periodic_fbm(size, 10.0, 8.0, 3, 2.05, 0.56, rng)
+    oil_mod = 0.40 + 0.60 * periodic_fbm(size, 2.0, 4.0, 2, 2.0, 0.5, rng)
+    oil_center = np.exp(-(u / 0.14) ** 2) * oil_mod * 0.045
 
     # Sparse rectilinear/angled hairline tar-sealed fatigue cracks (NOT marble contours!).
     crack_wu = (periodic_fbm(size, 14.0, 14.0, 3, 2.0, 0.55, rng) - 0.5) * 0.030
@@ -669,60 +673,64 @@ def gen_tarmac(size: int) -> tuple[np.ndarray, np.ndarray, np.ndarray, float]:
     _, c_edge1, _, _, _ = periodic_voronoi(
         size, 5, 7, seed=194713, warp_u=crack_wu, warp_v=crack_wv, jitter=0.55,
     )
-    stress_zone = smoothstep(0.50, 0.74, periodic_fbm(size, 3.0, 3.0, 3, 2.0, 0.55, rng))
-    primary_crack = (1.0 - smoothstep(0.007, 0.024, c_edge1)) * stress_zone
+    stress_zone = smoothstep(0.46, 0.72, periodic_fbm(size, 3.0, 3.0, 3, 2.0, 0.55, rng))
+    primary_crack = (1.0 - smoothstep(0.008, 0.028, c_edge1)) * stress_zone
     _, c_edge2, _, _, _ = periodic_voronoi(
         size, 9, 13, seed=194714, warp_u=crack_wu * 0.65, warp_v=crack_wv * 0.65, jitter=0.60,
     )
-    sub_zone = smoothstep(0.66, 0.84, periodic_fbm(size, 4.0, 4.0, 3, 2.0, 0.5, rng))
-    secondary_crack = (1.0 - smoothstep(0.006, 0.019, c_edge2)) * sub_zone * 0.70
+    sub_zone = smoothstep(0.62, 0.82, periodic_fbm(size, 4.0, 4.0, 3, 2.0, 0.5, rng))
+    secondary_crack = (1.0 - smoothstep(0.006, 0.021, c_edge2)) * sub_zone * 0.75
     # Subtle broken longitudinal centre construction joint near u = 0.
     joint_jitter = (periodic_fbm(size, 2.0, 12.0, 2, 2.0, 0.5, rng) - 0.5) * 0.012
     centre_joint = (1.0 - smoothstep(0.003, 0.011, np.abs(u + joint_jitter))) * (
         0.25 + 0.55 * smoothstep(0.32, 0.72, np.sin(2.0 * math.pi * v * 2.0 + 0.7) * 0.5 + 0.5)
-    ) * 0.48
+    ) * 0.52
     tar_crack = np.clip(np.maximum(primary_crack, np.maximum(secondary_crack, centre_joint)), 0.0, 1.0)
     tar_seal = np.clip(np.maximum(tar_crack, patch_seam), 0.0, 1.0)
 
-    # Height: punchy high-frequency stone grit worn slightly flatter in wheel paths, recessed cracks.
-    grit_relief = 0.24 * agg_coarse + 0.30 * agg_med + 0.22 * agg_fine + 0.24 * chip_h
+    # Height: crisp high-frequency stone grit + medium surface undulation, worn flatter in tire paths.
+    grit_relief = 0.22 * agg_coarse + 0.30 * agg_med + 0.22 * agg_fine + 0.26 * chip_h
     wear_flatten = 1.0 - 0.28 * tracks
     height = (
-        0.16 * broad_wear
-        + 0.86 * grit_relief * wear_flatten
-        + 0.05 * (p1_body - p2_body)
-        - 0.28 * tar_crack
+        0.22 * broad_wear
+        + 0.22 * med_mottle
+        + 1.05 * grit_relief * wear_flatten
+        + 0.08 * (p1_body - p2_body)
+        - 0.36 * tar_crack
     )
 
-    # Neutral-cool tintable albedo (~0.79 mean, [0.99, 1.00, 1.01]), clear dark tire polish bands.
+    # Neutral-cool tintable albedo (~0.79 mean, [0.99, 1.00, 1.01]), rich 1-4 m aerial patchiness.
     lum = (
-        0.825
-        + (broad_wear - 0.5) * 0.065
-        + (agg_coarse - 0.5) * 0.055
-        + (agg_med - 0.5) * 0.115
-        + (agg_fine - 0.5) * 0.105
-        + (chip_lum - 0.5) * 0.075 * chip_cov
+        0.840
+        + (broad_wear - 0.5) * 0.145
+        + (med_mottle - 0.5) * 0.115
+        + (agg_coarse - 0.5) * 0.065
+        + (agg_med - 0.5) * 0.125
+        + (agg_fine - 0.5) * 0.110
+        + (chip_lum - 0.5) * 0.085 * chip_cov
         + quartz
         - dark_pit
         + patch_tone
-        - 0.092 * tracks
-        - 0.185 * tar_crack
-        - 0.085 * patch_seam
+        - 0.112 * tracks
+        - oil_center
+        - 0.210 * tar_crack
+        - 0.095 * patch_seam
     )
     rgb = np.stack([lum * 0.99, lum * 1.00, lum * 1.01], axis=-1)
 
-    # Roughness: 0.68-0.92; tire-wear polish bands noticeably smoother (~0.68-0.77), tar seams glossier.
+    # Roughness: 0.68-0.92; tire-wear polish bands noticeably smoother (~0.68-0.76), mottled patches.
     rough = (
         0.875
-        - 0.145 * tracks
-        - 0.105 * tar_seal
-        + (agg_med - 0.5) * 0.06
-        + (agg_fine - 0.5) * 0.045
-        - 0.030 * p1_body
-        + 0.020 * p2_body
+        - 0.150 * tracks
+        - 0.110 * tar_seal
+        + (broad_wear - 0.5) * 0.065
+        + (med_mottle - 0.5) * 0.055
+        + (agg_med - 0.5) * 0.055
+        - 0.040 * p1_body
+        + 0.028 * p2_body
     )
     rough = np.clip(rough, 0.68, 0.92)
-    return calibrate_albedo(rgb, 0.79), rough, height, 3.3
+    return calibrate_albedo(rgb, 0.79), rough, height, 3.4
 
 
 def gen_gravel(size: int) -> tuple[np.ndarray, np.ndarray, np.ndarray, float]:
@@ -743,84 +751,94 @@ def gen_gravel(size: int) -> tuple[np.ndarray, np.ndarray, np.ndarray, float]:
     warp_u = (periodic_fbm(size, 28.0, 28.0, 2, 2.0, 0.5, rng) - 0.5) * 0.006
     warp_v = (periodic_fbm(size, 28.0, 28.0, 2, 2.0, 0.5, rng) - 0.5) * 0.006
 
-    # Layer 1: Dense bed of small crushed macadam aggregate chips (~104x124 -> ~4-5 px / ~4-6 cm).
+    # Medium-scale 0.5-3 m coarser aggregate drifts & dusty tonal patches (survive mip 2-4).
+    drift_macro = periodic_fbm(size, 4.0, 3.0, 4, 2.0, 0.58, rng)
+    drift_med = periodic_fbm(size, 11.0, 8.5, 3, 2.05, 0.56, rng)
+
+    # Layer 1: Dense bed of small crushed macadam aggregate chips (~96x112).
     h_fine, cov_fine, lum_fine, hue_fine, ao_fine = periodic_pebbles(
-        size, 104, 124, seed=194721, keep_prob=0.92, rad_min=0.36, rad_max=0.56,
+        size, 96, 112, seed=194721, keep_prob=0.92, rad_min=0.36, rad_max=0.56,
         warp_u=warp_u * 0.6, warp_v=warp_v * 0.6, angularity=2.4,
     )
-    # Layer 2: Medium crushed limestone/granite gravel stones (~66x80 -> ~5-8 px / ~6-9 cm),
-    # denser on loose crown/shoulders and sparser in compacted tracks.
-    med_prob = np.clip(0.46 + 0.34 * loose_zone - 0.22 * tracks, 0.18, 0.85)
+    # Layer 2: Medium crushed limestone/granite gravel stones (~58x70), denser in loose drifts.
+    med_prob = np.clip(0.46 + 0.30 * loose_zone + 0.20 * (drift_med - 0.5) - 0.22 * tracks, 0.18, 0.88)
     h_med, cov_med, lum_med, hue_med, ao_med = periodic_pebbles(
-        size, 66, 80, seed=194722, keep_prob=med_prob, rad_min=0.28, rad_max=0.46,
+        size, 58, 70, seed=194722, keep_prob=med_prob, rad_min=0.28, rad_max=0.47,
         warp_u=warp_u, warp_v=warp_v, angularity=2.3,
     )
-    # Layer 3: Sparse loose coarse roadside pebbles (~44x54) scattered mainly along crown & shoulders.
-    coarse_prob = np.clip(0.06 + 0.24 * loose_zone - 0.05 * tracks, 0.02, 0.34)
+    # Layer 3: Coarser loose aggregate stones (~36x44) concentrated along crown, shoulders & gravel drifts.
+    coarse_prob = np.clip(0.10 + 0.28 * loose_zone + 0.22 * (drift_med - 0.45) - 0.08 * tracks, 0.03, 0.46)
     h_crs, cov_crs, lum_crs, hue_crs, ao_crs = periodic_pebbles(
-        size, 44, 54, seed=194723, keep_prob=coarse_prob, rad_min=0.22, rad_max=0.38,
+        size, 36, 44, seed=194723, keep_prob=coarse_prob, rad_min=0.24, rad_max=0.42,
         warp_u=warp_u * 1.2, warp_v=warp_v * 1.2, angularity=2.2,
     )
 
     # Underlying compacted stone dust/screenings + faint longitudinal grading/wheel streaks.
-    dust_bed = periodic_fbm(size, 7.0, 4.0, 4, 2.0, 0.55, rng)
-    drag_streaks = periodic_fbm(size, 32.0, 4.0, 3, 2.0, 0.52, rng)
-    grit_hi = periodic_highpass_grit(size, 60.0, 215.0, rng)
+    drag_streaks = periodic_fbm(size, 32.0, 4.0, 3, 2.0, 0.54, rng)
+    grit_hi = periodic_highpass_grit(size, 55.0, 210.0, rng)
 
-    # Z-composite stone layers for crisp tactile gravel height without mosaic seams.
-    relief_scale = 1.0 - 0.28 * tracks + 0.20 * loose_zone
-    peb_h = np.maximum(0.48 * h_fine, np.maximum(0.76 * h_med, 0.96 * h_crs))
+    # Z-composite stone layers for strong tactile granular normal relief (nz ~0.90).
+    relief_scale = 1.0 - 0.26 * tracks + 0.24 * loose_zone + 0.22 * (drift_med - 0.5)
+    peb_h = np.maximum(0.54 * h_fine, np.maximum(0.86 * h_med, 1.08 * h_crs))
     height = (
-        0.14 * dust_bed
-        + 0.07 * drag_streaks * (0.35 + 0.65 * tracks)
-        + 0.64 * peb_h * relief_scale
-        + 0.19 * grit_hi
-        + 0.09 * loose_zone
-        - 0.13 * tracks
+        0.22 * drift_macro
+        + 0.24 * drift_med
+        + 0.11 * drag_streaks * (0.35 + 0.65 * tracks)
+        + 0.86 * peb_h * relief_scale
+        + 0.24 * grit_hi
+        + 0.12 * loose_zone
+        - 0.16 * tracks
     )
 
-    # Albedo: crisp multi-tone pale limestone & cool grey granite chips over pale stone dust.
-    bed_lum = 0.77 + (dust_bed - 0.5) * 0.09 + (drag_streaks - 0.5) * 0.05 + (grit_hi - 0.5) * 0.13
-    fine_tone = 0.75 + (lum_fine - 0.5) * 0.24 + (h_fine - 0.45) * 0.12
-    med_tone = 0.79 + (lum_med - 0.5) * 0.26 + (h_med - 0.45) * 0.14
-    crs_tone = 0.82 + (lum_crs - 0.5) * 0.24 + (h_crs - 0.45) * 0.14
+    # Albedo: high-contrast pale limestone & cool grey granite chips + 0.5-3 m dusty/stony drifts.
+    bed_lum = (
+        0.785
+        + (drift_macro - 0.5) * 0.165
+        + (drift_med - 0.5) * 0.145
+        + (drag_streaks - 0.5) * 0.075
+        + (grit_hi - 0.5) * 0.155
+    )
+    fine_tone = 0.76 + (lum_fine - 0.5) * 0.30 + (h_fine - 0.45) * 0.15 + (drift_macro - 0.5) * 0.10
+    med_tone = 0.80 + (lum_med - 0.5) * 0.34 + (h_med - 0.45) * 0.17 + (drift_macro - 0.5) * 0.09
+    crs_tone = 0.84 + (lum_crs - 0.5) * 0.32 + (h_crs - 0.45) * 0.17 + (drift_macro - 0.5) * 0.08
 
-    lum = bed_lum * (1.0 - 0.58 * cov_fine) + fine_tone * (0.58 * cov_fine)
-    lum *= 1.0 - 0.11 * ao_fine
-    lum = lum * (1.0 - 0.74 * cov_med) + med_tone * (0.74 * cov_med)
-    lum *= 1.0 - 0.14 * ao_med
-    lum = lum * (1.0 - 0.84 * cov_crs) + crs_tone * (0.84 * cov_crs)
-    lum *= 1.0 - 0.15 * ao_crs
-    # Looser slightly brighter dry crushed stone along centre crown & outer shoulders; darker compacted tracks.
-    lum += 0.060 * loose_zone - 0.082 * tracks
+    lum = bed_lum * (1.0 - 0.60 * cov_fine) + fine_tone * (0.60 * cov_fine)
+    lum *= 1.0 - 0.16 * ao_fine
+    lum = lum * (1.0 - 0.76 * cov_med) + med_tone * (0.76 * cov_med)
+    lum *= 1.0 - 0.20 * ao_med
+    lum = lum * (1.0 - 0.86 * cov_crs) + crs_tone * (0.86 * cov_crs)
+    lum *= 1.0 - 0.22 * ao_crs
+    # Brighter loose dry gravel ridge on crown/shoulders, noticeably darker compacted wheel tracks.
+    lum += 0.075 * loose_zone - 0.108 * tracks
 
     # Subtle mineral chip hue variation (pale limestone vs cool grey granite), overall [1.01, 1.00, 0.98].
     chip_hue = (
         (hue_fine - 0.5) * 0.45
-        + (hue_med - 0.5) * 0.40 * cov_med
-        + (hue_crs - 0.5) * 0.35 * cov_crs
+        + (hue_med - 0.5) * 0.42 * cov_med
+        + (hue_crs - 0.5) * 0.38 * cov_crs
     )
-    r = lum * (1.010 + 0.026 * chip_hue)
+    r = lum * (1.010 + 0.028 * chip_hue)
     g = lum * 1.000
-    b = lum * (0.980 - 0.026 * chip_hue)
+    b = lum * (0.980 - 0.028 * chip_hue)
     rgb = np.stack([r, g, b], axis=-1)
 
     # Roughness: 0.85-0.98 (matte crushed stone; slightly tighter compacted wheel tracks).
     rough = (
         0.928
-        - 0.048 * tracks
-        + 0.028 * loose_zone
+        - 0.052 * tracks
+        + 0.030 * loose_zone
+        + (drift_med - 0.5) * 0.045
         + (grit_hi - 0.5) * 0.04
-        - 0.020 * cov_crs
+        - 0.024 * cov_crs
     )
     rough = np.clip(rough, 0.85, 0.98)
-    return calibrate_albedo(rgb, 0.81), rough, height, 4.7
+    return calibrate_albedo(rgb, 0.813), rough, height, 5.0
 
 
 def gen_paved(size: int) -> tuple[np.ndarray, np.ndarray, np.ndarray, float]:
     """Authentic European stone setts / cobblestones (pave / Kopfsteinpflaster)."""
     rng = np.random.default_rng(194740)
-    cols, rows = 26, 38
+    cols, rows = 20, 30
 
     u_norm = np.linspace(0.0, 1.0, size, endpoint=False, dtype=np.float32)[None, :]
     v_norm = np.linspace(0.0, 1.0, size, endpoint=False, dtype=np.float32)[:, None]
@@ -828,8 +846,8 @@ def gen_paved(size: int) -> tuple[np.ndarray, np.ndarray, np.ndarray, float]:
     # Subtle hand-laid course undulation + fine quarried stone edge irregularity (toroidal).
     # +0.5 vertical phase puts tile boundary mid-course instead of along a mortar joint.
     row_wave = (periodic_fbm(size, 4.0, 6.0, 2, 2.0, 0.5, rng) - 0.5) * 0.14
-    edge_chip_v = (periodic_fbm(size, 42.0, 42.0, 2, 2.0, 0.5, rng) - 0.5) * 0.12
-    edge_chip_u = (periodic_fbm(size, 42.0, 42.0, 2, 2.0, 0.5, rng) - 0.5) * 0.10
+    edge_chip_v = (periodic_fbm(size, 36.0, 36.0, 2, 2.0, 0.5, rng) - 0.5) * 0.11
+    edge_chip_u = (periodic_fbm(size, 36.0, 36.0, 2, 2.0, 0.5, rng) - 0.5) * 0.09
 
     v = (v_norm * float(rows) + 0.5 + row_wave + edge_chip_v) % float(rows)
     row_idx = np.floor(v).astype(np.int64) % rows
@@ -869,64 +887,66 @@ def gen_paved(size: int) -> tuple[np.ndarray, np.ndarray, np.ndarray, float]:
     edge_y = dv_row * px_per_row
 
     # Slight per-stone gap/size jitter so setts sit organically in the sand bed.
-    stone_fit = (hash_2d(col_idx, row_idx, 194743) - 0.5) * 0.45
+    stone_fit = (hash_2d(col_idx, row_idx, 194743) - 0.5) * 0.55
     edge_x = np.maximum(edge_x + stone_fit, 0.0)
     edge_y = np.maximum(edge_y + stone_fit * 0.75, 0.0)
 
     # Rounded pillowed stone corners (exact inset distance from rounded rectangle).
-    corner_r = 2.4
+    corner_r = 3.0
     in_corner = (edge_x < corner_r) & (edge_y < corner_r)
     corner_dist = corner_r - np.hypot(corner_r - edge_x, corner_r - edge_y)
     inset_px = np.where(in_corner, corner_dist, np.minimum(edge_x, edge_y))
 
-    # Crisp recessed dark sand/mortar joints (~2.0 px gap) and rounded bevel up to stone crown.
-    stone_mask = smoothstep(0.55, 1.80, inset_px)
-    crown_bevel = smoothstep(0.65, 3.80, inset_px)
+    # Deeper, crisper recessed dark sand/mortar joints (~2.6 px gap) that survive mipmaps at 100-220 m.
+    stone_mask = smoothstep(0.85, 2.25, inset_px)
+    crown_bevel = smoothstep(0.95, 4.90, inset_px)
     dx_c = (2.0 * fu - 1.0)
     dy_c = (2.0 * fv - 1.0)
-    dome = np.sqrt(np.clip(1.0 - 0.42 * (dx_c * dx_c + dy_c * dy_c), 0.15, 1.0))
+    dome = np.sqrt(np.clip(1.0 - 0.44 * (dx_c * dx_c + dy_c * dy_c), 0.15, 1.0))
 
-    # Per-stone deterministic variation: height, tilt, luminance, subtle cool/warm granite mineral tint.
+    # Per-stone deterministic variation: height, tilt, strong luminance contrast, granite tint.
     stone_lum_r = hash_2d(col_idx, row_idx, 194744)
     stone_h_r = hash_2d(col_idx + 19, row_idx + 37, 194745)
     stone_hue_r = hash_2d(col_idx + 53, row_idx + 11, 194746)
-    stone_tilt_x = (hash_2d(col_idx + 71, row_idx + 23, 194747) - 0.5) * 0.14
-    stone_tilt_y = (hash_2d(col_idx + 89, row_idx + 41, 194748) - 0.5) * 0.14
+    stone_tilt_x = (hash_2d(col_idx + 71, row_idx + 23, 194747) - 0.5) * 0.16
+    stone_tilt_y = (hash_2d(col_idx + 89, row_idx + 41, 194748) - 0.5) * 0.16
     tilt = stone_tilt_x * dx_c + stone_tilt_y * dy_c
 
-    # Fine granite/stone micro-grain on each sett face + gritty mortar sand + subtle broad street patina.
-    street_patina = periodic_fbm(size, 3.0, 3.0, 3, 2.0, 0.55, rng)
+    # Medium-scale (3-8 stone cluster) weathered soot/dust mottling + fine granite face grain.
+    cluster_soot = periodic_fbm(size, 4.5, 4.5, 3, 2.0, 0.56, rng)
+    cluster_dust = periodic_fbm(size, 9.0, 9.0, 3, 2.0, 0.55, rng)
     stone_grain = periodic_fbm(size, 34.0, 34.0, 3, 2.0, 0.54, rng)
     micro_grit = periodic_highpass_grit(size, 64.0, 200.0, rng)
     mortar_sand = periodic_highpass_grit(size, 44.0, 175.0, rng)
 
-    # Height: deep recessed joints (~0.10) vs raised rounded granite setts (~0.62-0.98).
+    # Height: deep recessed joints (~0.06) vs raised rounded granite setts (~0.60-1.00).
     sett_height = (
-        0.58
-        + 0.24 * crown_bevel * dome
-        + 0.12 * (stone_h_r - 0.5)
-        + 0.08 * tilt
+        0.56
+        + 0.28 * crown_bevel * dome
+        + 0.14 * (stone_h_r - 0.5)
+        + 0.09 * tilt
         + 0.06 * (stone_grain - 0.5)
         + 0.05 * (micro_grit - 0.5)
     )
-    joint_height = 0.09 + 0.07 * mortar_sand
+    joint_height = 0.06 + 0.06 * mortar_sand
     height = joint_height + (sett_height - joint_height) * stone_mask
 
-    # Albedo: balanced granite setts with zero white-clipping so every stone preserves micro-grain
-    # and crown shading, contrasted cleanly against recessed dark sand/mortar joints.
+    # Albedo: strong per-stone value contrast (+-0.13) + 3-8 stone weathered cluster mottling
+    # + deep crisp dark joints, calibrated to mean ~0.80 without blowing out highlights.
     stone_lum = (
-        0.815
-        + (stone_lum_r - 0.5) * 0.145
-        + (street_patina - 0.5) * 0.055
-        + (crown_bevel - 0.65) * 0.070
-        + (stone_grain - 0.5) * 0.095
-        + (micro_grit - 0.5) * 0.065
+        0.825
+        + (stone_lum_r - 0.5) * 0.245
+        + (cluster_soot - 0.5) * 0.115
+        + (cluster_dust - 0.5) * 0.080
+        + (crown_bevel - 0.65) * 0.080
+        + (stone_grain - 0.5) * 0.090
+        + (micro_grit - 0.5) * 0.060
     )
-    joint_lum = 0.53 + (mortar_sand - 0.5) * 0.080
+    joint_lum = 0.47 + (mortar_sand - 0.5) * 0.080 + (cluster_soot - 0.5) * 0.05
     lum = joint_lum + (stone_lum - joint_lum) * stone_mask
 
     # Subtle mineral tint per stone (cool granite / neutral / faint warm gneiss), neutral mean.
-    hue_shift = (stone_hue_r - 0.5) * 0.044 * stone_mask
+    hue_shift = (stone_hue_r - 0.5) * 0.046 * stone_mask
     rgb = np.stack([
         lum * (1.00 + hue_shift),
         lum * 1.00,
@@ -943,13 +963,14 @@ def gen_paved(size: int) -> tuple[np.ndarray, np.ndarray, np.ndarray, float]:
         0.745
         - 0.045 * crown_bevel
         - 0.035 * wheel_polish
-        + (stone_grain - 0.5) * 0.06
+        + (cluster_soot - 0.5) * 0.065
+        + (stone_grain - 0.5) * 0.055
         + (stone_h_r - 0.5) * 0.04
     )
     joint_rough = 0.915 + (mortar_sand - 0.5) * 0.04
     rough = joint_rough + (stone_rough - joint_rough) * stone_mask
     rough = np.clip(rough, 0.64, 0.92)
-    return calibrate_albedo(rgb, 0.80), rough, height, 5.3
+    return calibrate_albedo(rgb, 0.810), rough, height, 5.4
 
 
 def gen_dirt(size: int) -> tuple[np.ndarray, np.ndarray, np.ndarray, float]:
@@ -990,49 +1011,52 @@ def gen_dirt(size: int) -> tuple[np.ndarray, np.ndarray, np.ndarray, float]:
         warp_u=clod_wu * 0.6, warp_v=clod_wv * 0.6, angularity=2.3,
     )
 
-    # Broad soil compaction variation, lumpy medium earth, crisp soil grit, wheel striations & rain-wash.
-    broad_soil = periodic_fbm(size, 5.0, 3.0, 4, 2.0, 0.56, rng)
-    med_earth = periodic_fbm(size, 18.0, 15.0, 4, 2.05, 0.56, rng)
+    # Broad 1-4 m soil moisture/compaction mottling, lumpy medium earth, soil grit, striations & rain-wash.
+    broad_soil = periodic_fbm(size, 4.0, 2.5, 4, 2.0, 0.58, rng)
+    clod_patch = periodic_fbm(size, 10.5, 8.5, 4, 2.05, 0.57, rng)
+    med_earth = periodic_fbm(size, 20.0, 16.0, 3, 2.05, 0.56, rng)
     crumb_hi = periodic_highpass_grit(size, 34.0, 130.0, rng)
     fine_grit = periodic_highpass_grit(size, 78.0, 215.0, rng)
     striations = periodic_fbm(size, 42.0, 3.2, 3, 2.0, 0.55, rng)
     rain_wash = periodic_fbm(size, 26.0, 8.5, 3, 2.0, 0.54, rng, angle_deg=16.0)
 
-    # Height: punchy earthy relief — depressed ruts, raised cloddy berms/crown, tire grooves, stones.
+    # Height: strong tactile earthy relief (nz ~0.91) — deep ruts, cloddy berms/crown, tire grooves, stones.
     height = (
-        0.48
-        + 0.18 * (broad_soil - 0.5)
-        + 0.34 * (med_earth - 0.5) * (1.0 - 0.35 * ruts + 0.25 * loose_soil)
-        + 0.36 * clod_h * (1.0 - 0.45 * ruts + 0.35 * loose_soil)
-        + 0.22 * (crumb_hi - 0.5)
-        + 0.16 * (fine_grit - 0.5)
-        + 0.18 * (striations - 0.5) * (0.25 + 0.75 * ruts)
-        + 0.11 * (rain_wash - 0.5) * (0.25 + 0.75 * loose_soil)
-        + 0.18 * loose_soil
-        - 0.34 * ruts
-        + 0.34 * st_h
+        0.50
+        + 0.24 * (broad_soil - 0.5)
+        + 0.28 * (clod_patch - 0.5)
+        + 0.42 * (med_earth - 0.5) * (1.0 - 0.35 * ruts + 0.28 * loose_soil)
+        + 0.46 * clod_h * (1.0 - 0.45 * ruts + 0.38 * loose_soil)
+        + 0.26 * (crumb_hi - 0.5)
+        + 0.20 * (fine_grit - 0.5)
+        + 0.24 * (striations - 0.5) * (0.25 + 0.75 * ruts)
+        + 0.14 * (rain_wash - 0.5) * (0.25 + 0.75 * loose_soil)
+        + 0.22 * loose_soil
+        - 0.42 * ruts
+        + 0.40 * st_h
     )
 
-    # Albedo: slightly warm neutral tintable earth (mean ~0.78, [1.02, 1.00, 0.96]); vertex colour sets soil hue.
+    # Albedo: rich 1-4 m cloddy soil mottling & crisp wheel ruts (mean ~0.78, [1.02, 1.00, 0.96]).
     soil_lum = (
-        0.805
-        + (broad_soil - 0.5) * 0.14
-        + (med_earth - 0.5) * 0.13
-        + (crumb_hi - 0.5) * 0.10
-        + (fine_grit - 0.5) * 0.09
-        + (striations - 0.5) * 0.085 * (0.30 + 0.70 * ruts)
-        + (rain_wash - 0.5) * 0.055
-        + 0.065 * loose_soil
-        - 0.125 * ruts
+        0.820
+        + (broad_soil - 0.5) * 0.205
+        + (clod_patch - 0.5) * 0.165
+        + (med_earth - 0.5) * 0.135
+        + (crumb_hi - 0.5) * 0.110
+        + (fine_grit - 0.5) * 0.095
+        + (striations - 0.5) * 0.095 * (0.30 + 0.70 * ruts)
+        + (rain_wash - 0.5) * 0.065
+        + 0.082 * loose_soil
+        - 0.155 * ruts
     )
-    clod_tone = soil_lum + (clod_lum - 0.5) * 0.14 + (clod_h - 0.4) * 0.08
-    soil_lum = soil_lum * (1.0 - 0.52 * clod_cov) + clod_tone * (0.52 * clod_cov)
-    soil_lum *= 1.0 - 0.11 * clod_ao
+    clod_tone = soil_lum + (clod_lum - 0.5) * 0.17 + (clod_h - 0.4) * 0.10
+    soil_lum = soil_lum * (1.0 - 0.56 * clod_cov) + clod_tone * (0.56 * clod_cov)
+    soil_lum *= 1.0 - 0.15 * clod_ao
 
     # Dust-coated embedded fieldstones with subtle dark soil socket around perimeter.
-    stone_lum = 0.85 + (st_lum - 0.5) * 0.14 + (st_h - 0.45) * 0.10
-    lum = soil_lum * (1.0 - 0.18 * st_ao)
-    lum = lum * (1.0 - 0.76 * st_cov) + stone_lum * (0.76 * st_cov)
+    stone_lum = 0.86 + (st_lum - 0.5) * 0.16 + (st_h - 0.45) * 0.11
+    lum = soil_lum * (1.0 - 0.22 * st_ao)
+    lum = lum * (1.0 - 0.78 * st_cov) + stone_lum * (0.78 * st_cov)
 
     warm_scale = 1.0 - 0.65 * st_cov
     rgb = np.stack([
@@ -1044,13 +1068,14 @@ def gen_dirt(size: int) -> tuple[np.ndarray, np.ndarray, np.ndarray, float]:
     # Roughness: 0.88-0.98 (very matte dry earth; subtly smoother compressed troughs in wheel ruts).
     rough = (
         0.942
-        - 0.048 * ruts
-        + 0.028 * loose_soil
+        - 0.052 * ruts
+        + 0.030 * loose_soil
+        + (clod_patch - 0.5) * 0.035
         + (fine_grit - 0.5) * 0.04
         - 0.030 * st_cov
     )
     rough = np.clip(rough, 0.88, 0.98)
-    return calibrate_albedo(rgb, 0.78), rough, height, 4.8
+    return calibrate_albedo(rgb, 0.78), rough, height, 5.0
 
 
 def gen_ballast(size: int) -> tuple[np.ndarray, np.ndarray, np.ndarray, float]:
