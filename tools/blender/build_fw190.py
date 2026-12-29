@@ -812,12 +812,14 @@ def create_materials(texture_dir: str) -> dict[str, bpy.types.Material]:
     return {
         "airframe": airframe,
         "prop_blade": material("prop_blade", (0.022, 0.028, 0.022), roughness=0.40, metallic=0.06),
+        "fan_blade": material("fan_blade", (0.020, 0.022, 0.025), roughness=0.46, metallic=0.44),
         "hot_steel": material("hot_steel", (0.088, 0.056, 0.044), roughness=0.56, metallic=0.72),
         "exhaust_bore": material("exhaust_bore", (0.008, 0.008, 0.009), roughness=0.95, metallic=0.0),
         "gun_metal": material("gun_metal", (0.055, 0.058, 0.064), roughness=0.38, metallic=0.82),
         "metal_strut": material("metal_strut", (0.145, 0.148, 0.125), roughness=0.46, metallic=0.35),
-        "metal_hub": material("metal_hub", (0.045, 0.047, 0.045), roughness=0.42, metallic=0.65),
-        "chrome": material("chrome", (0.76, 0.78, 0.80), roughness=0.14, metallic=0.95),
+        "metal_hub": material("metal_hub", (0.068, 0.072, 0.068), roughness=0.44, metallic=0.52),
+        # Realistic oiled steel oleo rod (toned down from mirror chrome per Phase 1 #5)
+        "chrome": material("chrome", (0.44, 0.46, 0.48), roughness=0.26, metallic=0.82),
         "tyre": material("tyre", (0.032, 0.031, 0.030), roughness=0.84, metallic=0.0),
         "tyre_tread": material("tyre_tread", (0.060, 0.056, 0.049), roughness=0.93, metallic=0.0),
         "wheel_well": material("wheel_well", (0.125, 0.130, 0.105), roughness=0.68, metallic=0.14, double_sided=True),
@@ -828,7 +830,7 @@ def create_materials(texture_dir: str) -> dict[str, bpy.types.Material]:
         "port_lens": material("port_lens", (0.42, 0.014, 0.010), roughness=0.12, metallic=0.15),
         "starboard_lens": material("starboard_lens", (0.012, 0.28, 0.095), roughness=0.12, metallic=0.15),
         "tail_lens": material("tail_lens", (0.85, 0.84, 0.78), roughness=0.12, metallic=0.10),
-        "interior": material("interior", (0.080, 0.086, 0.084), roughness=0.74, metallic=0.06),
+        "interior": material("interior", (0.048, 0.052, 0.055), roughness=0.78, metallic=0.05),
         "cockpit_dark": material("cockpit_dark", (0.018, 0.019, 0.018), roughness=0.78, metallic=0.08),
         "leather": material("leather", (0.075, 0.032, 0.018), roughness=0.66, metallic=0.02),
         "gauge_face": material("gauge_face", (0.35, 0.35, 0.33), roughness=0.55, metallic=0.05),
@@ -1547,53 +1549,16 @@ def main() -> None:
             )))
         return 0.5 * (endpoints[0] + endpoints[1])
 
+    import fw190a8_exterior_detail as ext_detail
+
     def build_hinged_surface(name: str, isls: list[dict], decimate: float):
         all_pts = [p for isl in isls for p in isl["coords"]]
         pivot = fit_leading_edge_pivot(all_pts)
         obj = make_mesh_from_islands(
             name, isls, exterior, mats["airframe"], pivot=pivot, decimate_ratio=decimate, split_angle_deg=180.0
         )
-        # Clean stray open/nonmanifold edges on decimated mgg8 control surfaces before EdgeSplit
-        bm_h = bmesh.new()
-        bm_h.from_mesh(obj.data)
-        bmesh.ops.remove_doubles(bm_h, verts=bm_h.verts, dist=0.0025)
-        bmesh.ops.dissolve_degenerate(bm_h, edges=bm_h.edges, dist=0.001)
-        bm_h.edges.ensure_lookup_table()
-        bm_h.faces.ensure_lookup_table()
-        for _ in range(6):
-            nm_edges = [e for e in bm_h.edges if len(e.link_faces) > 2]
-            if not nm_edges:
-                break
-            drop_f = set()
-            for e in nm_edges:
-                fs = sorted(e.link_faces, key=lambda f: f.calc_area())
-                for f in fs[:-2]:
-                    drop_f.add(f)
-            if not drop_f:
-                break
-            bmesh.ops.delete(bm_h, geom=list(drop_f), context="FACES")
-            bmesh.ops.remove_doubles(bm_h, verts=bm_h.verts, dist=0.001)
-        b_edges = [e for e in bm_h.edges if e.is_boundary]
-        if b_edges:
-            bmesh.ops.holes_fill(bm_h, edges=b_edges, sides=0)
-        for _ in range(4):
-            nm_edges = [e for e in bm_h.edges if len(e.link_faces) > 2]
-            if not nm_edges:
-                break
-            drop_f = set()
-            for e in nm_edges:
-                fs = sorted(e.link_faces, key=lambda f: f.calc_area())
-                for f in fs[:-2]:
-                    drop_f.add(f)
-            if not drop_f:
-                break
-            bmesh.ops.delete(bm_h, geom=list(drop_f), context="FACES")
-        ngons = [f for f in bm_h.faces if len(f.verts) > 4]
-        if ngons:
-            bmesh.ops.triangulate(bm_h, faces=ngons)
-        _ensure_outward_winding(bm_h)
-        bm_h.to_mesh(obj.data)
-        bm_h.free()
+        # Watertight manifold cleanup on decimated mgg8 control surfaces before EdgeSplit (Spec 0153 EXT-11)
+        ext_detail.clean_manifold_control_surface(obj)
         for p in obj.data.polygons:
             p.use_smooth = True
         bpy.ops.object.select_all(action="DESELECT")
@@ -1601,17 +1566,17 @@ def main() -> None:
         bpy.context.view_layer.objects.active = obj
         es = obj.modifiers.new("EdgeSplit", "EDGE_SPLIT")
         es.use_edge_angle = True
-        es.split_angle = math.radians(28.0)
+        es.split_angle = math.radians(32.0)
         es.use_edge_sharp = False
         bpy.ops.object.modifier_apply(modifier=es.name)
         return obj
 
     build_hinged_surface("FlapL", air_grp["flap_l"], 0.16)
     build_hinged_surface("FlapR", air_grp["flap_r"], 0.16)
-    build_hinged_surface("AileronL", air_grp["aileron_l"], 0.16)
-    build_hinged_surface("AileronR", air_grp["aileron_r"], 0.16)
-    build_hinged_surface("ElevatorL", air_grp["elevator_l"], 0.14)
-    build_hinged_surface("ElevatorR", air_grp["elevator_r"], 0.14)
+    build_hinged_surface("AileronL", air_grp["aileron_l"], 0.17)
+    build_hinged_surface("AileronR", air_grp["aileron_r"], 0.17)
+    build_hinged_surface("ElevatorL", air_grp["elevator_l"], 0.16)
+    build_hinged_surface("ElevatorR", air_grp["elevator_r"], 0.16)
 
     fin_rudder_raw = make_mesh_from_islands(
         "FinRudderIntact", air_grp["fin_rudder"], exterior, mats["airframe"],
@@ -1620,14 +1585,19 @@ def main() -> None:
     fin_obj, _ = slice_fin_rudder(fin_rudder_raw, RUDDER_HINGE_Y, exterior, mats["airframe"])
 
     # --- Static painted airframe (ExteriorStatic) ---
-    wing_obj = make_mesh_from_islands("Wing", air_grp["wings"], exterior, mats["airframe"], decimate_ratio=0.20, split_angle_deg=180.0)
-    well_hw_parts = carve_and_build_wheel_wells(wing_obj, mats, exterior)
+    # Keep lower wing skin intact (no obsolete keyhole carving; build_gear.py cuts true A-8 wells cleanly!)
+    wing_obj = make_mesh_from_islands("Wing", air_grp["wings"], exterior, mats["airframe"], decimate_ratio=0.19, split_angle_deg=180.0)
 
-    # Weld outer nose cowl ring (details_painted island at y>3.15) with inner CowlLip
-    # into one continuous rolled manifold shell so outer cowl + concave intake throat
-    # have seamless normals, positive signed volume, and zero inward-shell artifacts.
+    # Weld outer nose cowl ring (details_painted island at y>3.15) with inner CowlLip,
+    # then open the flat solid inner backplate disc (Spec 0153 EXT-05) so the dark BMW 801
+    # oil-cooler throat & twin-row radial cylinders show behind the 12-blade cooling fan.
     cowl_outer_isls = [isl for isl in air_grp["details_painted"] if isl["max"].y > 3.15]
-    other_details_isls = [isl for isl in air_grp["details_painted"] if isl["max"].y <= 3.15]
+    # Replace old tiny upper-cowl MG 131 stubs with sculpted A-8 teardrop breech bulges (EXT-06)
+    other_details_isls = [
+        isl for isl in air_grp["details_painted"]
+        if isl["max"].y <= 3.15
+        and not (1.05 < isl["ctr"].y < 1.85 and isl["ctr"].z > 0.55 and abs(isl["ctr"].x) < 0.35)
+    ]
     cowl_ring_obj = make_mesh_from_islands(
         "NoseCowlRing",
         cowl_outer_isls + cowl_lip_islands,
@@ -1636,12 +1606,7 @@ def main() -> None:
         decimate_ratio=1.0,
         split_angle_deg=180.0,
     )
-    bm_cowl = bmesh.new()
-    bm_cowl.from_mesh(cowl_ring_obj.data)
-    bmesh.ops.remove_doubles(bm_cowl, verts=bm_cowl.verts, dist=0.001)
-    _ensure_outward_winding(bm_cowl)
-    bm_cowl.to_mesh(cowl_ring_obj.data)
-    bm_cowl.free()
+    ext_detail.open_cowl_intake_throat(cowl_ring_obj, THRUST_Z)
     bpy.ops.object.select_all(action="DESELECT")
     cowl_ring_obj.select_set(True)
     bpy.context.view_layer.objects.active = cowl_ring_obj
@@ -1651,44 +1616,52 @@ def main() -> None:
     es_cowl.use_edge_sharp = False
     bpy.ops.object.modifier_apply(modifier=es_cowl.name)
 
+    mg131_bulge_objs, mg131_hw_objs = ext_detail.build_mg131_cowl_bulges_and_troughs(
+        fuselage_front, exterior, mats
+    )
+
     static_painted = [
         wing_obj,
         fin_obj,
-        make_mesh_from_islands("Tailplane", air_grp["tailplane"], exterior, mats["airframe"], decimate_ratio=0.14, split_angle_deg=28.0),
+        make_mesh_from_islands("Tailplane", air_grp["tailplane"], exterior, mats["airframe"], decimate_ratio=0.19, split_angle_deg=50.0),
         make_mesh_from_islands("WingFillets", air_grp["fillets"], exterior, mats["airframe"], decimate_ratio=0.45, split_angle_deg=42.0),
         cowl_ring_obj,
         make_mesh_from_islands("SpinnerCone", hw_grp["spinner_cone"], exterior, mats["airframe"], decimate_ratio=0.65, split_angle_deg=45.0),
+        *mg131_bulge_objs,
     ]
     if other_details_isls:
-        static_painted.append(
-            make_mesh_from_islands("PaintedDetails", other_details_isls, exterior, mats["airframe"], decimate_ratio=0.65, split_angle_deg=38.0)
+        det_obj = make_mesh_from_islands("PaintedDetails", other_details_isls, exterior, mats["airframe"], decimate_ratio=0.65, split_angle_deg=38.0)
+        # Trim the closed pointed bullet tips (y > 2.84) off the cheek supercharger scoops so open
+        # recessed intake mouths seat flush into the cowling (#4 EXT-13)
+        bm_d = bmesh.new()
+        bm_d.from_mesh(det_obj.data)
+        bmesh.ops.bisect_plane(
+            bm_d,
+            geom=[*bm_d.verts, *bm_d.edges, *bm_d.faces],
+            plane_co=(0.0, 2.842, 0.0),
+            plane_no=(0.0, 1.0, 0.0),
+            clear_outer=True,
         )
+        bm_d.to_mesh(det_obj.data)
+        bm_d.free()
+        det_obj.data.update()
+        static_painted.append(det_obj)
     join_meshes("ExteriorStatic", static_painted, exterior)
 
-    # --- Static unpainted exterior hardware ---
-    hardware_parts = list(well_hw_parts)
-    # Dark radial engine recess behind the 12-blade cooling fan
-    hardware_parts.append(
-        cylinder("CowlRecess", (0.0, 2.94, THRUST_Z), 0.42, 0.04, exterior, mats["exhaust_bore"], axis=(0.0, 1.0, 0.0), vertices=24)
-    )
+    # --- Static unpainted exterior hardware (Spec 0153 EXT-02, EXT-05, EXT-06, EXT-10) ---
+    hardware_parts: list[bpy.types.Object] = []
+    hardware_parts.extend(ext_detail.build_bmw801_radial_bay(exterior, mats, THRUST_Z))
     if hw_grp["spinner_back"]:
         hardware_parts.append(make_mesh_from_islands("SpinnerBack", hw_grp["spinner_back"], exterior, mats["dark"], split_angle_deg=42.0))
-    if hw_grp["oil_cooler_ring"]:
-        hardware_parts.append(make_mesh_from_islands("OilCoolerRing", hw_grp["oil_cooler_ring"], exterior, mats["gun_metal"], split_angle_deg=42.0))
-    if hw_grp["cowl_louvers"]:
-        hardware_parts.append(make_mesh_from_islands("CowlLouvers", hw_grp["cowl_louvers"], exterior, mats["dark"], split_angle_deg=42.0))
-    if hw_grp["exhaust_pipes"]:
-        hardware_parts.append(make_mesh_from_islands("Exhausts", hw_grp["exhaust_pipes"], exterior, mats["hot_steel"], split_angle_deg=42.0))
-    if hw_grp["mg131_barrels"]:
-        hardware_parts.append(make_mesh_from_islands("MG131Barrels", hw_grp["mg131_barrels"], exterior, mats["gun_metal"], split_angle_deg=42.0))
-    if hw_grp["cannon_barrels"]:
-        hardware_parts.append(make_mesh_from_islands("CannonBarrels", hw_grp["cannon_barrels"], exterior, mats["gun_metal"], split_angle_deg=42.0))
-    if hw_grp["cannon_ports"]:
-        hardware_parts.append(make_mesh_from_islands("GunPorts", hw_grp["cannon_ports"], exterior, mats["exhaust_bore"], split_angle_deg=60.0))
+    hardware_parts.extend(ext_detail.build_cowl_gills_and_exhausts(fuselage_front, exterior, mats))
+    hardware_parts.extend(mg131_hw_objs)
+    hardware_parts.extend(ext_detail.build_wing_cannons_and_intakes(bpy.data.objects["ExteriorStatic"], exterior, mats))
     if hw_grp["etc501_rack"]:
         hardware_parts.append(make_mesh_from_islands("ETC501Rack", hw_grp["etc501_rack"], exterior, mats["dark"], split_angle_deg=42.0))
-    if hw_grp["pitot_and_aerial"]:
-        hardware_parts.append(make_mesh_from_islands("PitotAerial", hw_grp["pitot_and_aerial"], exterior, mats["gun_metal"], split_angle_deg=42.0))
+    # Keep fin aerial wire, DF loop & ventral FuG 25a mast; replace raw mgg8 pitot (ctr.x > 4.5) with sleek boss+probe
+    aerial_only = [isl for isl in hw_grp["pitot_and_aerial"] if isl["ctr"].x <= 4.5]
+    if aerial_only:
+        hardware_parts.append(make_mesh_from_islands("PitotAerial", aerial_only, exterior, mats["gun_metal"], split_angle_deg=42.0))
     # Authentic swept-aft FuG 16ZY Morane whip under port wing
     hardware_parts.append(cylinder_between("MoraneWhip", (-2.42, 0.42, -0.27), (-2.42, 0.22, -0.51), 0.005, exterior, mats["dark"], vertices=8))
     if nav_green_isl:
@@ -1696,7 +1669,11 @@ def main() -> None:
     if nav_red_isl:
         hardware_parts.append(make_mesh_from_islands("NavRed", nav_red_isl, exterior, mats["port_lens"], split_angle_deg=60.0))
     if nav_tail_isl:
-        hardware_parts.append(make_mesh_from_islands("NavTail", nav_tail_isl, exterior, mats["tail_lens"], split_angle_deg=60.0))
+        nav_t = make_mesh_from_islands("NavTail", nav_tail_isl, exterior, mats["tail_lens"], split_angle_deg=60.0)
+        # Seat tail white nav light flush into rudder trailing edge (zero floating dot, #5)
+        nav_t.data.transform(Matrix.Translation((0.0, 0.016, 0.0)))
+        nav_t.data.update()
+        hardware_parts.append(nav_t)
     if hardware_parts:
         join_meshes("ExteriorHardware", hardware_parts, exterior)
 
@@ -1713,16 +1690,16 @@ def main() -> None:
         parent_keep(blade_obj, prop_empty)
     if hw_grp["cooling_fan"]:
         fan_obj = make_mesh_from_islands(
-            "CoolingFan", hw_grp["cooling_fan"], exterior, mats["gun_metal"],
+            "CoolingFan", hw_grp["cooling_fan"], exterior, mats["fan_blade"],
             pivot=prop_pivot, decimate_ratio=1.0, split_angle_deg=42.0,
         )
         parent_keep(fan_obj, prop_empty)
+    ext_detail.build_prop_blade_collars(prop_empty, exterior, mats)
 
     # --- Fixed windscreen glazing (Canopy) + Sliding hood (CanopyHood parented under Canopy) ---
     # Parenting CanopyHood under Canopy ensures AircraftVisual.SetCockpitView hides both
     # the windscreen and sliding blown hood cleanly in cockpit view without C# changes.
     main_glass_isls = [isl for isl in glass_islands if isl["n_faces"] > 50]
-    inner_sight_glass = [isl for isl in glass_islands if isl["n_faces"] <= 50]
 
     raw_glass = make_mesh_from_islands(
         "CanopyGlassIntact", main_glass_isls, exterior, mats["glass"], decimate_ratio=1.0, split_angle_deg=180.0
@@ -1738,28 +1715,26 @@ def main() -> None:
     parent_keep(canopy_hood_empty, canopy_windscreen)
     parent_keep(hood_glass_obj, canopy_hood_empty)
     if air_grp["hood_frames"]:
-        hood_frame_obj = make_mesh_from_islands(
-            "CanopyHoodFrame", air_grp["hood_frames"], exterior, mats["airframe"], split_angle_deg=42.0
-        )
-        parent_keep(hood_frame_obj, canopy_hood_empty)
+        # Keep only the clean front & rear canopy arches (drop black aerial pebble [0] & blocky sill rails [3,4];
+        # sleek flush-seated sliding rails & ferrule are built cleanly in fw190a8_exterior_detail.py, #2 EXT-04)
+        arch_isls = [
+            isl for isl in air_grp["hood_frames"]
+            if isl["n_faces"] > 200 and isl["size"].y < 0.20
+        ]
+        if arch_isls:
+            hood_frame_obj = make_mesh_from_islands(
+                "CanopyHoodFrame", arch_isls, exterior, mats["airframe"], split_angle_deg=42.0
+            )
+            parent_keep(hood_frame_obj, canopy_hood_empty)
 
-    legacy_frame_parts = []
-    if air_grp["canopy_frames"]:
-        legacy_frame_parts.append(
-            make_mesh_from_islands("CanopyFramesPainted", air_grp["canopy_frames"], exterior, mats["airframe"], split_angle_deg=42.0)
-        )
-    if inner_sight_glass:
-        legacy_frame_parts.append(make_mesh_from_islands("ExtSightGlass", inner_sight_glass, exterior, mats["glass"], split_angle_deg=45.0))
-    if hw_grp["cockpit_interior_ext"]:
-        legacy_frame_parts.append(make_mesh_from_islands("ExtCockpitTub", hw_grp["cockpit_interior_ext"], exterior, mats["interior"], decimate_ratio=0.70, split_angle_deg=45.0))
-    if hw_grp["cockpit_leather"]:
-        legacy_frame_parts.append(make_mesh_from_islands("ExtCockpitSeat", hw_grp["cockpit_leather"], exterior, mats["leather"], split_angle_deg=45.0))
-    if hw_grp["cockpit_dark"]:
-        legacy_frame_parts.append(make_mesh_from_islands("ExtCockpitDark", hw_grp["cockpit_dark"], exterior, mats["cockpit_dark"], split_angle_deg=45.0))
-    if hw_grp["cockpit_dials"]:
-        legacy_frame_parts.append(make_mesh_from_islands("ExtCockpitDials", hw_grp["cockpit_dials"], exterior, mats["gauge_face"], split_angle_deg=45.0))
-    if legacy_frame_parts:
-        join_meshes("CanopyFrameLegacy", legacy_frame_parts, exterior)
+    legacy_ckp_parts, hood_ckp_parts = ext_detail.build_exterior_cockpit_and_canopy(
+        canopy_windscreen, canopy_hood_empty, exterior, mats
+    )
+    if hood_ckp_parts:
+        hood_armor = join_meshes("CanopyHoodKopfpanzer", hood_ckp_parts, exterior)
+        parent_keep(hood_armor, canopy_hood_empty)
+    if legacy_ckp_parts:
+        join_meshes("CanopyFrameLegacy", legacy_ckp_parts, exterior)
 
     # --- Landing gear: GearMainL, GearMainR (articulated oleo + spinning wheel), GearTail ---
     for side, suffix, sign in (("l", "L", -1.0), ("r", "R", 1.0)):
@@ -1849,11 +1824,20 @@ def main() -> None:
     uv_unwrap_all(others)
 
     # 4. Bake 2K world-space AO + 4K geometry buffers, then synthesize 4K photoreal PBR maps!
+    #    Hide legacy Gear*, PropBlade*, CoolingFan, PropCollar* from AO occluders so underwing
+    #    skin and future build_gear.py doors never inherit dark strut-shadow stripes (Spec 0153 EXT-01).
     ao_path = os.path.join(texture_dir, "fw190_camo_ao.png")
     if not fast:
         cache_dir = os.path.expanduser("~/.cache/iron-skies/agy-fw190/skin_bake")
         os.makedirs(cache_dir, exist_ok=True)
-        bake_atlas_ao(painted, ao_path, size=2048)
+        ao_hidden = []
+        for obj in bpy.data.objects:
+            if obj.name.startswith(("Gear", "PropBlade", "PropCollar", "CoolingFan")):
+                ao_hidden.append((obj, obj.hide_render))
+                obj.hide_render = True
+        bake_atlas_ao([o for o in painted if not o.name.startswith("Gear")], ao_path, size=2048)
+        for obj, prev_h in ao_hidden:
+            obj.hide_render = prev_h
         import shutil
         shutil.copyfile(ao_path, os.path.join(cache_dir, "ao_raw.png"))
 

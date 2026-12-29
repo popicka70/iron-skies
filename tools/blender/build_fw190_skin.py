@@ -378,12 +378,13 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
     n_stream = value_noise_3d(X * 6.8, Y * 0.55, Z * 6.8, 2.1, 1707)
     n_stream_fine = value_noise_3d(X * 14.5, Y * 1.15, Z * 14.5, 2.3, 1808)
 
-    # Organic Luftwaffe spraygun mottle fields (clustered soft spots, asymmetric port/stbd)
-    m_75_a = value_noise_3d(X * 1.1, Y * 2.4, Z * 3.1, 1.85, 2001)
-    m_75_b = value_noise_3d(X * 1.3, Y * 3.8, Z * 4.4, 2.6, 2002)
-    m_74_a = value_noise_3d(X * 1.2, Y * 2.7, Z * 3.4, 2.0, 2003)
-    m_74_b = value_noise_3d(X * 1.4, Y * 4.2, Z * 4.8, 2.9, 2004)
-    m_cluster = value_noise_3d(X, Y * 0.65, Z * 1.1, 1.05, 2005)
+    # Organic Luftwaffe spraygun mottle fields (soft multi-scale feathered spray clouds, Spec 0153 EXT-09)
+    m_75_a = value_noise_3d(X * 1.1, Y * 1.9, Z * 2.5, 1.45, 2001)
+    m_75_b = value_noise_3d(X * 1.3, Y * 3.4, Z * 4.0, 2.35, 2002)
+    m_74_a = value_noise_3d(X * 1.2, Y * 2.2, Z * 2.8, 1.60, 2003)
+    m_74_b = value_noise_3d(X * 1.4, Y * 3.8, Z * 4.4, 2.65, 2004)
+    m_cluster = value_noise_3d(X, Y * 0.60, Z * 1.0, 0.95, 2005)
+    m_mist = value_noise_3d(X * 2.2, Y * 6.5, Z * 6.5, 3.2, 2006)
 
     # =========================================================================
     # 1. CAMOUFLAGE BASE (RLM 74/75 upper splinter over RLM 76 sides/undersides)
@@ -405,18 +406,27 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
     # Start from RLM 76 Lichtblau everywhere
     albedo = np.broadcast_to(COL_RLM76, (H, W, 3)).copy()
 
-    # Fuselage & fin sprayed mottle on RLM 76 sides (denser upper-mid & fin, fading low on belly)
+    # Fuselage & fin sprayed mottle on RLM 76 sides (soft feathered airbrush transition, never blocky)
     fuse_mottle_env = np.where(
         is_fuse_or_fin & (np.abs(Nx) > 0.25) & (Y < 3.12),
-        smoothstep(-0.36, 0.15, Z) * (1.0 - smoothstep(0.45, 0.70, Z) * 0.35),
+        smoothstep(-0.34, 0.16, Z) * (1.0 - smoothstep(0.45, 0.72, Z) * 0.30),
         0.0,
     )
-    fin_mottle_boost = np.where((tag == 7) | ((tag == 2) & (absX < 0.14)), 0.18, 0.0)
-    mottle_field_75 = smoothstep(0.56, 0.72, m_75_a * 0.62 + m_75_b * 0.38 + 0.12 * m_cluster + fin_mottle_boost)
-    mottle_field_74 = smoothstep(0.60, 0.76, m_74_a * 0.60 + m_74_b * 0.40 + 0.10 * m_cluster + fin_mottle_boost)
+    # Keep upper fin Werknummer zone gently lighter RLM 76 mist so "170393" stays clearly legible
+    wn_clear = np.where(
+        (tag == 7) & (Y > -4.40) & (Y < -3.86) & (Z > 0.80) & (Z < 1.01),
+        0.48,
+        1.0,
+    )
+    fin_mottle_boost = np.where((tag == 7) | ((tag == 2) & (absX < 0.14)), 0.10, 0.0)
+    m75_raw = m_75_a * 0.54 + m_75_b * 0.30 + m_mist * 0.16 + 0.10 * m_cluster + fin_mottle_boost
+    m74_raw = m_74_a * 0.52 + m_74_b * 0.30 + m_mist * 0.18 + 0.08 * m_cluster + fin_mottle_boost
+    # Wide soft airbrush ramp (0.40..0.78) + gentle mist veil eliminates hard pixelated edges
+    mottle_field_75 = 0.22 * smoothstep(0.32, 0.68, m75_raw) + 0.78 * smoothstep(0.46, 0.79, m75_raw)
+    mottle_field_74 = 0.18 * smoothstep(0.36, 0.72, m74_raw) + 0.82 * smoothstep(0.52, 0.83, m74_raw)
 
-    m75_w = fuse_mottle_env * mottle_field_75 * 0.78
-    m74_w = fuse_mottle_env * mottle_field_74 * 0.72
+    m75_w = fuse_mottle_env * wn_clear * mottle_field_75 * 0.72
+    m74_w = fuse_mottle_env * wn_clear * mottle_field_74 * 0.62
     albedo = albedo * (1.0 - m75_w[:, :, None]) + COL_RLM75 * m75_w[:, :, None]
     albedo = albedo * (1.0 - m74_w[:, :, None]) + COL_RLM74 * m74_w[:, :, None]
 
@@ -429,9 +439,11 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
     # Keep lower cowl / belly clean RLM 76
     upper_fuse_w = np.where(is_fuse_or_fin & (Z < -0.10) & (Nz < 0.15), 0.0, upper_fuse_w)
     # Keep entire vertical fin & rudder mottled/camo (fin sides are RLM 76+mottle, spine RLM 74/75)
-    upper_fuse_w = np.where((tag == 7) | ((tag == 2) & (absX < 0.14)), side_75 * 0.75, upper_fuse_w)
+    upper_fuse_w = np.where((tag == 7) | ((tag == 2) & (absX < 0.14)), side_75 * 0.65 * wn_clear, upper_fuse_w)
 
-    upper_wing_w = np.where(is_wing_or_tail, smoothstep(-0.10, 0.20, Nz), 0.0)
+    # Wrap upper wing & horizontal tailplane camouflage cleanly over the rounded leading edge
+    # down to the lower stagnation curvature (eliminates light RLM 76 leading-edge stripe, EXT-03)
+    upper_wing_w = np.where(is_wing_or_tail, smoothstep(-0.34, -0.02, Nz), 0.0)
     # Gear doors & belly details stay RLM 76
     upper_w = np.where(tag == 6, 0.0, np.maximum(upper_fuse_w, upper_wing_w))
 
@@ -444,14 +456,18 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
     canopy_frame_col = COL_RLM74 * 0.85 + COL_RLM75 * 0.15
     albedo = np.where((tag == 4)[:, :, None], canopy_frame_col, albedo)
 
-    # RLM 70 Schwarzgrün Spinner with iconic 1/3 white Luftwaffe spiral (tag == 3)
+    # RLM 70 Schwarzgrün Spinner with iconic crisp continuous Luftwaffe white spiral (tag == 3, EXT-08)
     is_spinner = (tag == 3)
     sp_theta = np.arctan2(Z + 0.02, X)
-    # Spiral wraps ~1.1 turns from spinner base (Y=3.305) to tip (Y=3.85)
-    sp_phase = (sp_theta - (3.85 - Y) * 11.2) % math.tau
+    # Smooth ~1.22 turns from spinner backplate (Y=3.305) to tip (Y=3.845), tapering cleanly near nose tip
+    sp_phase = (sp_theta - (3.85 - Y) * 13.8) % math.tau
     sp_dist = np.minimum(sp_phase, math.tau - sp_phase)
-    # Taper angular width slightly so linear arc width stays ~7-9 cm
-    spiral_w = np.where(is_spinner & (Y < 3.835), 1.0 - smoothstep(0.95, 1.10, sp_dist), 0.0)
+    sp_half_w = 0.86 - 0.14 * smoothstep(3.56, 3.84, Y)
+    spiral_w = np.where(
+        is_spinner & (Y < 3.843),
+        1.0 - smoothstep(sp_half_w - 0.065, sp_half_w + 0.065, sp_dist),
+        0.0,
+    )
     spinner_col = COL_RLM70 * (1.0 - spiral_w[:, :, None]) + COL_LW_WHITE * spiral_w[:, :, None]
     albedo = np.where(is_spinner[:, :, None], spinner_col, albedo)
 
@@ -514,15 +530,15 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
     marking_mask = np.maximum(marking_mask, n4_blk)
     del n4_blk_port, n4_wht_port, n4_blk_stbd, n4_wht_stbd, n4_blk, n4_wht
 
-    # Representative Werknummer "170393" on vertical fin (Y = -4.35..-3.90, Z = +0.86)
+    # Representative Werknummer "170393" on vertical fin (Y = -4.35..-3.90, Z = +0.90; zero forbidden tail insignia)
     fin_side = (tag == 7) & (np.abs(Nx) > 0.45)
     wn_ys_port = [-3.95, -4.02, -4.09, -4.16, -4.23, -4.30]
     wn_ys_stbd = [-4.30, -4.23, -4.16, -4.09, -4.02, -3.95]
-    wn_port_img = rasterize_lw_string("170393", wn_ys_port, 0.86, 0.11, 0.054, 0.014, side_u, side_v, ppm=280, mirror_u=True)
-    wn_stbd_img = rasterize_lw_string("170393", wn_ys_stbd, 0.86, 0.11, 0.054, 0.014, side_u, side_v, ppm=280, mirror_u=False)
+    wn_port_img = rasterize_lw_string("170393", wn_ys_port, 0.90, 0.115, 0.056, 0.015, side_u, side_v, ppm=280, mirror_u=True)
+    wn_stbd_img = rasterize_lw_string("170393", wn_ys_stbd, 0.90, 0.115, 0.056, 0.015, side_u, side_v, ppm=280, mirror_u=False)
     wn_w = np.where(fin_side & (X < 0.0), sample_2d(wn_port_img, Y, Z, side_u, side_v),
                     np.where(fin_side & (X >= 0.0), sample_2d(wn_stbd_img, Y, Z, side_u, side_v), 0.0))
-    albedo = albedo * (1.0 - 0.90 * wn_w[:, :, None]) + COL_LW_BLACK * (0.90 * wn_w[:, :, None])
+    albedo = albedo * (1.0 - 0.92 * wn_w[:, :, None]) + COL_LW_BLACK * (0.92 * wn_w[:, :, None])
     marking_mask = np.maximum(marking_mask, wn_w)
     del wn_port_img, wn_stbd_img, wn_w
 
@@ -534,28 +550,28 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
     walk_w = np.where(upper_inboard, np.clip(walk_x + walk_y, 0.0, 1.0), 0.0)
     albedo = albedo * (1.0 - 0.80 * walk_w[:, :, None]) + COL_LW_BLACK * (0.80 * walk_w[:, :, None])
 
-    # (b) Yellow C3 100-Oktan fuel filler triangles on port fuselage (forward Y=-0.42, Z=0.14 and aft Y=-1.75, Z=0.22)
+    # (b) Sharp inverted equilateral yellow C3 100-Oktan fuel triangles on port fuselage (EXT-12)
+    #     Placed cleanly clear of the fuselage Balkenkreuz (forward Y=-0.42, Z=0.14; aft Y=-1.48, Z=0.25)
     port_fuse = (tag == 0) & (X < -0.15) & (np.abs(Nx) > 0.45)
-    for ty, tz in ((-0.42, 0.14), (-1.75, 0.22)):
-        dy_t = Y - ty
-        dz_t = tz - Z
-        in_tri = (dz_t > -0.045) & (dz_t < 0.045) & (np.abs(dy_t) < 0.045 * (0.045 - dz_t) / 0.090 + 0.025)
-        w_tri = np.where(port_fuse & in_tri, 0.90, 0.0)
-        albedo = albedo * (1.0 - w_tri[:, :, None]) + COL_RLM04 * w_tri[:, :, None]
+    for ty, tz in ((-0.42, 0.14), (-1.48, 0.25)):
+        dy_t = np.abs(Y - ty)
+        dz_t = tz - Z  # positive downward toward lower vertex
+        t_frac = np.clip((0.042 - dz_t) / 0.078, 0.0, 1.0)
+        in_border = (dz_t > -0.040) & (dz_t < 0.046) & (dy_t < 0.049 * np.clip((0.046 - dz_t) / 0.086, 0.0, 1.0))
+        in_fill = (dz_t > -0.036) & (dz_t < 0.042) & (dy_t < 0.044 * t_frac)
+        w_b = np.where(port_fuse & in_border, 0.85, 0.0)
+        w_f = np.where(port_fuse & in_fill, 0.92, 0.0)
+        albedo = albedo * (1.0 - w_b[:, :, None]) + COL_LW_BLACK * w_b[:, :, None]
+        albedo = albedo * (1.0 - w_f[:, :, None]) + COL_RLM04 * w_f[:, :, None]
+        marking_mask = np.maximum(marking_mask, w_b)
 
-    # (c) Red/white MW 50 / battery hatch stencil on port aft fuselage (Y=-2.80, Z=0.24)
-    paint_rect(-2.80, 0.24, 0.045, 0.024, Y, Z, COL_LW_RED, port_fuse, soft=0.003)
-
-    # (d) Underwing wheel-well bay grime rim (recessed bay at |X|=0.98, Y=1.88, R=0.365 + leg trough)
-    lower_inboard = (tag == 1) & (Nz < -0.55) & (absX > 0.52) & (absX < 2.15) & (Y > 1.35) & (Y < 2.35)
-    ww_circ = 1.0 - smoothstep(0.355, 0.395, np.hypot(absX - 0.98, Y - 1.88))
-    ww_trough = (
-        smoothstep(1.22, 1.28, absX)
-        * (1.0 - smoothstep(2.00, 2.06, absX))
-        * (1.0 - smoothstep(0.10, 0.135, np.abs(Y - (1.84 - 0.07 * (absX - 1.25)))))
-    )
-    wheel_well = np.where(lower_inboard, np.clip(np.maximum(ww_circ, ww_trough), 0.0, 1.0), 0.0)
-    albedo = albedo * (1.0 - 0.65 * wheel_well[:, :, None]) + COL_WHEEL_WELL * (0.65 * wheel_well[:, :, None])
+    # (c) Authentic Luftwaffe Sanitätspack (First Aid) white circle + red cross on port aft fuselage (#5 EXT-09)
+    san_r = np.hypot(Y - (-2.76), Z - 0.22)
+    san_disc = np.where(port_fuse, 1.0 - smoothstep(0.032, 0.036, san_r), 0.0)
+    albedo = albedo * (1.0 - 0.85 * san_disc[:, :, None]) + COL_LW_WHITE * (0.85 * san_disc[:, :, None])
+    marking_mask = np.maximum(marking_mask, san_disc)
+    paint_rect(-2.76, 0.22, 0.021, 0.007, Y, Z, COL_LW_RED, port_fuse, soft=0.002)
+    paint_rect(-2.76, 0.22, 0.007, 0.021, Y, Z, COL_LW_RED, port_fuse, soft=0.002)
 
     # =========================================================================
     # 3. OPERATIONAL PAINT PATINA: SUN-CHALKING, PANEL TONING & AIRFLOW STREAKS
@@ -632,9 +648,10 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
     is_cowl = (is_fuse | (tag == 1)) & (Y > 1.38) & (Y < 3.28)
     is_aft_fuse = is_fuse & (Y < -0.50) & (Y > -4.55)
 
-    # BMW 801 cowling removable panel seams & nose ring joint
-    for cy in (3.15, 2.65, 1.95, 1.38):
-        add_groove(np.abs(Y - cy), is_fuse | (tag == 1), 0.0026, 0.64, 0.40, edge_wear=0.95)
+    # BMW 801 cowling removable panel seams & clean machined nose ring joint (EXT-09)
+    add_groove(np.abs(Y - 3.15), is_fuse | (tag == 1), 0.0020, 0.36, 0.20, edge_wear=0.14)
+    for cy in (2.65, 1.95, 1.38):
+        add_groove(np.abs(Y - cy), is_fuse | (tag == 1), 0.0024, 0.56, 0.34, edge_wear=0.68)
     # Aft fuselage circumferential structural frame seams
     for fy in (0.85, -0.55, -1.15, -1.75, -2.35, -2.95, -3.55, -4.15):
         add_groove(np.abs(Y - fy), is_fuse, 0.0020, 0.34, 0.22, edge_wear=0.30 if fy > 0.0 else 0.14)
@@ -655,21 +672,22 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
     # Fuel filler hatch ring aft of cockpit (X=0, Y=-1.15, Z>0.50)
     add_groove(np.abs(np.hypot(X, Y + 1.15) - 0.052), is_fuse & (Z > 0.45), 0.0022, 0.52, 0.34, edge_wear=0.85)
 
-    # Cowling toggle clasps & quarter-turn fasteners along cowl panel seams
+    # Cowling toggle clasps & quarter-turn fasteners along cowl panel seams (keep nose ring lip clean)
     theta = np.arctan2(Z + 0.02, X)
     arc_s = theta * 0.54
     arc_mod = np.abs(((arc_s + 0.055) % 0.11) - 0.055)
     fast_d = np.full((H, W), 1.0, dtype=np.float32)
-    for cy in (3.15, 2.65, 1.95, 1.38):
+    for cy in (2.65, 1.95, 1.38):
         dy_f = np.minimum(np.abs(Y - (cy - 0.020)), np.abs(Y - (cy + 0.020)))
         fast_d = np.minimum(fast_d, np.hypot(dy_f, arc_mod))
     y_mod = np.abs(((Y + 0.055) % 0.11) - 0.055)
     for cz in (0.45, 0.15, -0.15):
         dz_f = np.minimum(np.abs(Z - (cz - 0.020)), np.abs(Z - (cz + 0.020)))
         fast_d = np.minimum(fast_d, np.hypot(y_mod, dz_f))
-    fast_ring = np.where(is_cowl, np.exp(-((fast_d - 0.0065) / 0.0016) ** 2), 0.0)
-    fast_ctr = np.where(is_cowl, 1.0 - smoothstep(0.0046, 0.0068, fast_d), 0.0)
-    fast_halo = np.where(is_cowl, 1.0 - smoothstep(0.007, 0.015, fast_d), 0.0)
+    is_cowl_body = is_cowl & (Y < 3.04)
+    fast_ring = np.where(is_cowl_body, np.exp(-((fast_d - 0.0065) / 0.0016) ** 2), 0.0)
+    fast_ctr = np.where(is_cowl_body, 1.0 - smoothstep(0.0046, 0.0068, fast_d), 0.0)
+    fast_halo = np.where(is_cowl_body, 1.0 - smoothstep(0.007, 0.015, fast_d), 0.0)
     height[:] -= fast_ring * 0.40
     height[:] += fast_ctr * 0.11
     cavity[:] *= 1.0 - fast_ring * 0.34
@@ -696,9 +714,6 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
             np.minimum(np.abs(c_frac - c0), np.abs(c_frac - c1)) * chord + np.where(in_x, 0.0, 1.0),
         )
         add_groove(edge_d, is_wing, 0.0023, 0.56, 0.34, edge_wear=0.42)
-
-    height[:] -= wheel_well * 0.72
-    cavity[:] *= 1.0 - wheel_well * 0.58
 
     # Flush paint-over-rivet rows along aft fuselage formers and wing spars/ribs
     riv_arc = np.abs(((arc_s + 0.019) % 0.038) - 0.019)
@@ -831,43 +846,41 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
     albedo = albedo * (1.0 - cordite[:, :, None]) + COL_SOOT_DARK * cordite[:, :, None]
     roughness = np.maximum(roughness, 0.52 + 0.36 * cordite)
 
-    # --- C. Wing-root boot dirt & two-stage duralumin chipping ---
+    # --- C. Wing-root boot dirt & two-stage duralumin chipping (organic fade, no hard box) ---
     port_root = (tag == 1) & (Nz > 0.30) & (X < -0.45) & (X > -1.20) & (Y > -0.25) & (Y < 1.35)
     stbd_root = (tag == 1) & (Nz > 0.30) & (X > 0.45) & (X < 1.15) & (Y > -0.20) & (Y < 1.15)
-    root_falloff = (1.0 - smoothstep(0.52, 1.12, absX)) * smoothstep(-0.22, 0.12, Y) * (1.0 - smoothstep(0.70, 1.25, Y))
-    fillet_hug = np.exp(-((absX - 0.58) / 0.14) ** 2) * smoothstep(-0.24, 0.05, Y) * (1.0 - smoothstep(0.80, 1.30, Y))
+    root_falloff = (1.0 - smoothstep(0.54, 1.12, absX)) * smoothstep(-0.22, 0.20, Y) * (1.0 - smoothstep(0.60, 1.25, Y))
+    fillet_hug = np.exp(-((absX - 0.62) / 0.16) ** 2) * smoothstep(-0.24, 0.15, Y) * (1.0 - smoothstep(0.65, 1.25, Y))
     dirt_w = np.where(
         port_root,
-        np.clip((root_falloff * 0.36 + fillet_hug * 0.24) * (0.55 + 0.55 * n_mid + 0.25 * n_stream), 0.0, 0.52),
-        np.where(stbd_root, root_falloff * 0.16 * (0.5 + 0.5 * n_mid), 0.0),
+        np.clip((root_falloff * 0.16 + fillet_hug * 0.12) * (0.45 + 0.55 * n_mid + 0.20 * n_stream), 0.0, 0.24),
+        np.where(stbd_root, root_falloff * 0.09 * (0.5 + 0.5 * n_mid), 0.0),
     )
     albedo = albedo * (1.0 - dirt_w[:, :, None]) + COL_DIRT * dirt_w[:, :, None]
-    roughness = np.clip(roughness + 0.20 * dirt_w, 0.16, 0.96)
+    roughness = np.clip(roughness + 0.14 * dirt_w, 0.16, 0.96)
 
     chip_grain = 0.35 * n_fine + 0.42 * n_micro + 0.23 * n_ultra
     chip_cluster = smoothstep(0.42, 0.74, n_mid * 0.70 + n_broad * 0.30)
     root_bias = np.clip(fillet_hug * 0.80 + root_falloff * 0.34, 0.0, 1.0)
     chip_root = np.where(
         port_root,
-        smoothstep(0.62, 0.74, chip_grain + 0.10 * root_bias) * root_bias * (0.45 + 0.55 * chip_cluster),
-        np.where(stbd_root, smoothstep(0.70, 0.80, chip_grain) * root_bias * 0.40, 0.0),
+        smoothstep(0.64, 0.76, chip_grain + 0.08 * root_bias) * root_bias * (0.45 + 0.55 * chip_cluster),
+        np.where(stbd_root, smoothstep(0.70, 0.80, chip_grain) * root_bias * 0.35, 0.0),
     )
     chip_panel = np.where(
-        wear_edge_prox > 0.05,
-        smoothstep(0.62, 0.74, chip_grain + 0.06 * wear_edge_prox) * wear_edge_prox * chip_cluster * 0.76,
+        (wear_edge_prox > 0.05) & (Y < 3.04),
+        smoothstep(0.64, 0.76, chip_grain + 0.05 * wear_edge_prox) * wear_edge_prox * chip_cluster * 0.66,
         0.0,
     )
-    chip_cowl = fastener_metal * smoothstep(0.46, 0.68, 0.5 * n_fine + 0.5 * n_micro) * (0.45 + 0.55 * chip_cluster)
+    chip_cowl = fastener_metal * smoothstep(0.48, 0.70, 0.5 * n_fine + 0.5 * n_micro) * (0.45 + 0.55 * chip_cluster)
     inboard_wash = 1.0 - 0.45 * smoothstep(1.5, 4.4, absX)
     chip_le = np.where(
         is_wing & (c_frac < 0.036) & (absX > 0.56) & (absX < 5.05),
-        smoothstep(0.62, 0.73, chip_grain) * (1.0 - c_frac / 0.036) * inboard_wash * (0.5 + 0.5 * chip_cluster) * 0.68,
+        smoothstep(0.64, 0.75, chip_grain) * (1.0 - c_frac / 0.036) * inboard_wash * (0.5 + 0.5 * chip_cluster) * 0.62,
         0.0,
     )
-    # Propeller spinner nose & blade-root edge chipping
-    chip_spinner = np.where(is_spinner & (Y > 3.74), smoothstep(0.60, 0.73, chip_grain) * 0.55, 0.0)
 
-    chips_raw = np.maximum.reduce([chip_root, chip_panel, chip_cowl, chip_le, chip_spinner])
+    chips_raw = np.maximum.reduce([chip_root, chip_panel, chip_cowl, chip_le])
     primer_halo = np.clip(smoothstep(0.24, 0.52, chips_raw) * (1.0 - smoothstep(0.46, 0.70, chips_raw)), 0.0, 0.55)
     chips_metal = np.clip(smoothstep(0.42, 0.70, chips_raw), 0.0, 1.0)
 
@@ -888,20 +901,21 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
         )
     oil_belly = np.where(is_belly, np.clip((belly_env * 0.54 + cowl_drip * 0.44) * oil_streaks_fine, 0.0, 0.70), 0.0)
 
-    is_ww_trail = (tag == 1) & (Nz < -0.35) & (absX > 0.70) & (absX < 1.50) & (Y > 0.35) & (Y < 1.55)
+    # Subtle hydraulic trace behind wheel bay (keep gear doors clean RLM 76, EXT-01)
+    is_ww_trail = (tag == 1) & (Nz < -0.35) & (absX > 0.70) & (absX < 1.50) & (Y > 0.25) & (Y < 1.15)
     oil_ww = np.where(
         is_ww_trail,
-        smoothstep(0.56, 0.78, n_stream_fine) * smoothstep(0.38, 1.15, Y) * (1.0 - smoothstep(1.35, 1.55, Y)) * 0.38,
+        smoothstep(0.62, 0.82, n_stream_fine) * smoothstep(0.30, 0.90, Y) * (1.0 - smoothstep(1.00, 1.15, Y)) * 0.14,
         0.0,
     )
-    is_gun_under = (tag == 1) & (Nz < -0.35) & (absX > 0.75) & (absX < 2.55) & (Y > 0.20) & (Y < 1.45)
+    is_gun_under = (tag == 1) & (Nz < -0.35) & (absX > 0.75) & (absX < 2.55) & (Y > 0.20) & (Y < 1.35)
     gun_under_w = np.zeros((H, W), dtype=np.float32)
     for gx in (0.93, 2.34):
-        w_lat = np.exp(-((absX - gx) / 0.075) ** 2)
-        gun_under_w = np.maximum(gun_under_w, w_lat * smoothstep(0.25, 1.05, Y) * (1.0 - smoothstep(1.20, 1.42, Y)))
-    oil_gun = np.where(is_gun_under, gun_under_w * (0.4 + 0.6 * n_stream_fine) * 0.34, 0.0)
+        w_lat = np.exp(-((absX - gx) / 0.065) ** 2)
+        gun_under_w = np.maximum(gun_under_w, w_lat * smoothstep(0.25, 0.95, Y) * (1.0 - smoothstep(1.12, 1.32, Y)))
+    oil_gun = np.where(is_gun_under, gun_under_w * (0.4 + 0.6 * n_stream_fine) * 0.20, 0.0)
 
-    oil_w = np.clip(np.maximum.reduce([oil_belly, oil_ww, oil_gun]), 0.0, 0.70)
+    oil_w = np.clip(np.maximum.reduce([oil_belly, oil_ww, oil_gun]), 0.0, 0.62)
     albedo = albedo * (1.0 - oil_w[:, :, None]) + COL_OIL * oil_w[:, :, None]
     roughness = roughness * (1.0 - oil_w) + 0.21 * oil_w
 
@@ -924,9 +938,10 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
     cavity_s = np.asarray(cav_img.filter(ImageFilter.GaussianBlur(0.60)), dtype=np.float32) / 255.0
     del cav_img, cavity
 
-    combined_ao = np.clip(ao_4k * cavity_s, 0.0, 1.0)
-    albedo *= (0.75 + 0.25 * cavity_s)[:, :, None]
-    albedo *= (0.85 + 0.15 * ao_4k)[:, :, None]
+    ao_lifted = 0.20 + 0.80 * np.clip(ao_4k, 0.0, 1.0)
+    combined_ao = np.clip(ao_lifted * cavity_s, 0.0, 1.0)
+    albedo *= (0.78 + 0.22 * cavity_s)[:, :, None]
+    albedo *= (0.86 + 0.14 * ao_lifted)[:, :, None]
     roughness = np.clip(roughness + (1.0 - cavity_s) * 0.20, 0.15, 0.96)
 
     # =========================================================================
