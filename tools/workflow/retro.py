@@ -29,7 +29,7 @@ import tomllib
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from lessons import CONDITIONS, LEDGER, STAGES, Lesson, load, violations  # noqa: E402
-from transcripts import GUARD_ID_RE, STATE_DIR, all_transcripts, events, is_subagent  # noqa: E402
+from transcripts import GUARD_ID_RE, STATE_DIR, all_transcripts, antigravity_dirs, events, is_subagent  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 SCORECARD = Path(__file__).with_name("scorecard.json")
@@ -85,7 +85,8 @@ def lesson_hits(event_kind: str, text: str, lessons: list[Lesson]) -> list[str]:
 def signature(error: str) -> str:
     """Short form of an error without numbers and paths, so equal failures group together."""
     skip = ("Exit code", "Command exited with code", "Created At:", "Completed At:",
-            "Command output:", "Error Message:", "Stack Trace:")
+            "Command output:", "Error Message:", "Stack Trace:", "Duration:",
+            "Log: file://", "The tool's output was truncated", "Here is a preview")
     lines = [s for x in error.splitlines() if (s := x.strip()) and not s.startswith(skip)]
     if not lines:
         return ""
@@ -172,9 +173,16 @@ def gate_health(days: int) -> tuple[list[tuple[str, int, int, float]], list[tupl
     runs: dict[str, list[tuple[bool, float]]] = defaultdict(list)
     failed: dict[str, list[str]] = defaultdict(list)
     main = main_checkout()
+    agy_tsvs = [
+        tsv
+        for brain in antigravity_dirs()
+        if (wt_root := brain.parent / "worktrees").is_dir()
+        for tsv in wt_root.glob(f"*/*-{main.name}/build/gates/*/summary.tsv")
+    ]
     for tsv in [*main.glob("build/gates/*/summary.tsv"),
                 *main.glob(".claude/worktrees/*/build/gates/*/summary.tsv"),
-                *(main.parent / (main.name + "-wt")).glob("*/build/gates/*/summary.tsv")]:
+                *(main.parent / (main.name + "-wt")).glob("*/build/gates/*/summary.tsv"),
+                *agy_tsvs]:
         stamp = tsv.stat().st_mtime
         if stamp < cutoff:
             continue

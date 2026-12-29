@@ -24,6 +24,17 @@ GUARD_TAG = "[workflow-guard:"
 GUARD_ID_RE = re.compile(r"\[workflow-guard:([a-z0-9-]+)\]")
 GUARD_DENY_RE = re.compile(r"^(?:[^\n]{0,120})?\[workflow-guard:[a-z0-9-]+\]")
 AGY_EXIT_FAIL_RE = re.compile(r"^Command exited with code [1-9]\d*\.")
+AGY_BG_RESULT_RE = re.compile(
+    r'Task id "[^"]+" finished with result:\n(.*?)(?:</SYSTEM_MESSAGE>|$)',
+    re.S,
+)
+AGY_WRAPPER_PREFIXES = (
+    "Created At:",
+    "Completed At:",
+    "Duration:",
+    "The tool's output was truncated",
+    "Here is a preview",
+)
 TRUNC_RE = re.compile(r"\n<truncated \d+ bytes>$")
 
 
@@ -137,6 +148,21 @@ def _strip_agy_header(content: str) -> str:
     return "\n".join(lines).strip()
 
 
+def _agy_leading_exit_fail(content: str) -> str:
+    """Return text starting at a leading non-zero `Command exited with code N.` header, else empty."""
+    lines = content.splitlines()
+    i = 0
+    while i < len(lines):
+        s = lines[i].strip()
+        if not s or s.startswith(AGY_WRAPPER_PREFIXES):
+            i += 1
+            continue
+        break
+    if i < len(lines) and AGY_EXIT_FAIL_RE.match(lines[i].strip()):
+        return "\n".join(lines[i:]).strip()
+    return ""
+
+
 def _agy_events(row: dict, session: str) -> Iterator[Event]:
     kind = row.get("type")
     when = row.get("created_at", "")
@@ -161,10 +187,16 @@ def _agy_events(row: dict, session: str) -> Iterator[Event]:
             yield Event("error", _strip_agy_header(content), when, session)
         elif row.get("exit_code") is None:
             stripped = _strip_agy_header(content)
-            if not stripped.startswith("Showing lines ") and (
-                GUARD_DENY_RE.match(stripped) or AGY_EXIT_FAIL_RE.match(stripped)
-            ):
-                yield Event("error", stripped, when, session)
+            if not stripped.startswith("Showing lines "):
+                if GUARD_DENY_RE.match(stripped):
+                    yield Event("error", stripped, when, session)
+                elif fail := _agy_leading_exit_fail(stripped):
+                    yield Event("error", fail, when, session)
+    elif kind == "SYSTEM_MESSAGE":
+        content = row.get("content") if isinstance(row.get("content"), str) else ""
+        if match := AGY_BG_RESULT_RE.search(content):
+            if fail := _agy_leading_exit_fail(match.group(1)):
+                yield Event("error", fail, when, session)
     elif kind == "USER_INPUT" and row.get("source") == "USER_EXPLICIT":
         said = _agy_owner_text(row.get("content") if isinstance(row.get("content"), str) else "")
         if said:
@@ -217,7 +249,7 @@ def events(path: Path, offset: int = 0) -> Iterator[Event]:
                     said = _owner_text(said)
                     if said:
                         yield Event("owner", said, when, session)
-            elif row.get("type") in ("PLANNER_RESPONSE", "GENERIC", "USER_INPUT"):
+            elif row.get("type") in ("PLANNER_RESPONSE", "GENERIC", "SYSTEM_MESSAGE", "USER_INPUT"):
                 yield from _agy_events(row, session)
 
 
@@ -247,7 +279,13 @@ def all_transcripts(project: Path, since_mtime: float = 0.0) -> list[Path]:
             except OSError:
                 continue
             found.append(path)
-    pat = re.compile(re.escape(str(project)) + r'(?:-wt(?:/|"|\\|\s|$)|/|"|\\|\s|$)')
+    boundary = r"""(?=$|[/"'\\\s),;:\]}`]|\.(?![A-Za-z0-9_-]))"""
+    pat = re.compile(
+        r"(?:"
+        + re.escape(str(project)) + r"(?:-wt)?" + boundary
+        + r"|/worktrees/[A-Za-z0-9._-]+/[^/\"'\\\s]+-" + re.escape(project.name) + boundary
+        + r")"
+    )
     for brain in antigravity_dirs():
         for path in sorted(brain.glob("*/.system_generated/logs/transcript.jsonl")):
             try:

@@ -87,7 +87,7 @@ Visual/art changes require a reimport first (`XDG_DATA_HOME="$PWD/build/gates/xd
 ## Repo rules
 
 - **Simulation core is engine-free:** `src/IronSkies.FlightModel` builds/tests without Godot; conversions live in `game/scripts/SimBridge.cs`.
-- **Determinism & zero allocation:** fixed timestep in `AircraftSimulator.Step`; no `System.Math` transcendentals, `float`, FMA, parallelism, or heap allocations (use `DeterministicMath`). Physics changes require validation numbers.
+- **Determinism & zero allocation:** fixed timestep in `AircraftSimulator.Step`; no `System.Math` transcendentals, `float`, FMA, parallelism, or heap allocations (use `DeterministicMath`; measure zero-alloc tests with `AllocationProbe.MinAllocatedBytes`, never bare `GC.GetAllocatedBytesForCurrentThread`). Physics changes require validation numbers.
 - **Art review loop:** loft from PD/CC0 3-view drawings (`blueprint_score.py` IoU >= 0.93), data-authored paint (`scheme.json`), and judge visuals only from reimported snapshots (ADR-0009, ADR-0010, `.opencode/skills/`).
 - **Data, not code:** aircraft, weather presets, and maps are data files.
 - **Every irreversible decision gets an ADR** in `docs/adr/`, dated with alternatives and consequences.
