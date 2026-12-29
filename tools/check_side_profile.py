@@ -10,6 +10,7 @@ point of ``top`` or ``bottom`` may carry its own tolerance as a third number.
     python3 tools/check_side_profile.py [--aircraft p51d-25] [--glb file.glb] [--json out.json]
 
 Without ``--aircraft`` it checks every aircraft that has the file. Exit 1 when a point is off by more than its tolerance.
+``--json`` writes ``{"<aircraft>": [{"name", "wanted", "found", "error", "ok"}, ...]}`` (each aircraft maps to a list of rows).
 """
 
 from __future__ import annotations

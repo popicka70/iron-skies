@@ -564,7 +564,9 @@ gate_unittest() {  # dotnet test (C# unit tests, Release); the timed ones too, u
   local log="$1" rc=0 key
   local -a filter=()
   in_list "$(IFS=,; echo "${SELECTED[*]}")" timing && filter=(--filter 'Category!=WallClock')
-  run_timed "$log" 1200 dotnet test tests/IronSkies.FlightModel.Tests -c Release --nologo "${filter[@]}" || rc=$?
+  # Match IronSkies.Game.csproj (<TieredCompilation>false</TieredCompilation>, ADR-0007):
+  # prevents tiered-JIT OSR bookkeeping (~7 KiB) from flaking zero-allocation tests under parallel gate load.
+  run_timed "$log" 1200 env DOTNET_TieredCompilation=0 dotnet test tests/IronSkies.FlightModel.Tests -c Release --nologo "${filter[@]}" || rc=$?
   key="$(last_match "$log" 'Failed: +[0-9]+, Passed: +[0-9]+')"
   if [ "$rc" -eq 0 ]; then
     finish PASS "${key:-passed}"
@@ -576,7 +578,7 @@ gate_unittest() {  # dotnet test (C# unit tests, Release); the timed ones too, u
 gate_timing() {  # unit tests with a time limit (WallClockCollection), with nothing else of this gate running
   local log="$1" rc=0 key load
   read -r load _ < /proc/loadavg
-  run_timed "$log" 600 dotnet test tests/IronSkies.FlightModel.Tests -c Release --nologo --filter 'Category=WallClock' || rc=$?
+  run_timed "$log" 600 env DOTNET_TieredCompilation=0 dotnet test tests/IronSkies.FlightModel.Tests -c Release --nologo --filter 'Category=WallClock' || rc=$?
   key="$(last_match "$log" 'Failed: +[0-9]+, Passed: +[0-9]+')"
   if [ "$rc" -eq 0 ] && [ -n "$key" ]; then  # a filter that matches nothing also exits 0
     finish PASS "$key"

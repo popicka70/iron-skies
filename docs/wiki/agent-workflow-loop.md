@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-28
+updated: 2026-12-29
 covers:
   - "tools/workflow/**"
   - ".claude/**"
@@ -88,7 +88,7 @@ way is impossible). Text that did not help is not rewritten, it moves up.
   before you list a version: the code of the pin date must give the same bytes there as today's code.
 - **The merge guard asks the server** (`merge-behind-main`). `gh pr merge` passes only as its own standalone command, with the literal 40-character commit id written out (not `$SHA` or `$(git rev-parse HEAD)`), and when that commit contains `main` as it is on GitHub at that moment. A printed "behind 9" in the same line as the merge stopped nobody (2026-12-26). It does not check that the gate ran on that commit. Commands targeting another repository via `-R`/`--repo` (including repos whose names start with `iron-skies-`) or run from another repository's working directory are skipped.
 - **Stop hook checks the owner's checkout after merges and `/swarm` runs (`owner-asks-for-status`).** `status.py` always prints the owner's checkout branch (flagging off-`main`, behind-`origin/main`, and stale build/import state, while rolling up failed/lost jobs older than 24 h into one line at session start). When a session runs `gh pr merge ... --match-head-commit <sha>` for this repository or coordinates a `/swarm` and tries to stop while the owner's checkout is off `main`, behind `origin/main`, missing `<sha>`, or stale, `hook.py stop` prompts once to pull/rebuild/reimport (if clean on `main`) or report its exact branch/HEAD/rebuild status.
-- **Heavy cross-worktree gates serialize automatically (`tools/run_gates.sh`).** Running heavy gates from sibling worktrees simultaneously pushed CPU load above 30, timing out `test_airframe_skin.py` (300 s) and preempting `timing` (`LearnedPilotTests` 20 µs budget). `run_gates.sh` now wraps heavy checks in `flock -o /tmp/iron-skies-gate-runner.lock` with `DOTNET_CLI_DO_NOT_USE_MSBUILD_SERVER=1` (so MSBuild servers never inherit the lock fd); light `docs`/`licenses`/`sizes` runs and `--print-plan`/`--check-worktree` fail-fast checks bypass the lock (`--no-lock` opts out).
+- **Heavy cross-worktree gates serialize automatically (`tools/run_gates.sh`).** Running heavy gates from sibling worktrees simultaneously pushed CPU load above 30, timing out `test_airframe_skin.py` (300 s) and preempting `timing` (`LearnedPilotTests` 20 µs budget). `run_gates.sh` now wraps heavy checks in `flock -o /tmp/iron-skies-gate-runner.lock` with `DOTNET_CLI_DO_NOT_USE_MSBUILD_SERVER=1` (so MSBuild servers never inherit the lock fd); light `docs`/`licenses`/`sizes` runs and `--print-plan`/`--check-worktree` fail-fast checks bypass the lock (`--no-lock` opts out). Both `gate_unittest` and `gate_timing` also run with `DOTNET_TieredCompilation=0` (matching shipped `game/IronSkies.Game.csproj`, ADR-0007) so tiered-JIT OSR bookkeeping (~7 KiB) does not flake zero-allocation tests under parallel gate load.
 - **Antigravity non-zero exit codes live in `content` (`transcripts.py`).** Antigravity `GENERIC` tool rows record `status: "DONE"` and `exit_code: null` with `Command exited with code <N>.` in `content`; `transcripts.py` parses non-zero `Command exited with code` lines (skipping `Showing lines ` file reads) so `retro.py` and `hook.py` see failed shell commands.
 - **GitHub deletes merged PR branches automatically (`delete-merged-remote-branch`).** Running `git push origin --delete <branch>` after a merged PR fails (`remote ref does not exist`) and aborts chained rebuild commands; the `remote-branch-gone` guard checks `git ls-remote --exit-code --heads origin refs/heads/<branch>` and reminds to clean up with `git worktree remove`, `git branch -d`, and `git fetch --prune`.
 - **Unprepared worktrees fail fast in `run_gates.sh`.** Desktop-app worktrees start with LFS pointers and missing terrain sets/region links, which used to fail `python` (`BakedLodOrthoTests`) and `destruction` minutes into a gate. `run_gates.sh` now calls `status.py --check-worktree` up front for non-doc checks and exits 2 naming `tools/new_worktree.sh --here`.
@@ -109,20 +109,26 @@ way is impossible). Text that did not help is not rewritten, it moves up.
   that executed zero tests cannot count as green.
 - **Session handoff briefs are not owner messages:** `transcripts.py` skips `"Background (from the session..."` handoff preambles in
   `_owner_text()` so delegated continuations do not produce false `owner-asks-for-status` or `owner-finds-defect` hits.
+- **Blender-only scripts & cockpit JSON lists (`blender-script-under-python`, `cockpit-report-checks-list`):** Running
+  Blender-only `tools/blender/*.py` scripts (except `*_skin.py`, `*_atlas.py`, `--gen-maps-dir`, `landmarks/`, `airfields/`, or
+  `-m py_compile`) or misguessed paths (`tools/check_cockpit_geometry.py`, `tools/cockpit_geometry/check_cockpit_geometry.py`,
+  `tools/audit_gear.py`, `tools/validate_aircraft.py`) under system `python3` fails with missing file or `No module named 'bpy*'`
+  — invoke them under locked `blender --background ... --python tools/blender/<script>.py -- <args>`.
+  `build/cockpit_geometry/<id>.json` stores `checks` as a list of `{"name": ...}` dicts (index via `{c["name"]: c for c in d["checks"]}`,
+  not `d["checks"]["<name>"]`), and `tools/check_docs.py` checks concrete paths in `docs/*-playbook.md` File map tables.
 
 ## Open Proposals
 
 The loop may not do these alone. Remove an entry when it is decided or done.
 
-- **Allocation tests that fail in a busy gate and pass in the next:** `TrainConsistSim_LoopShuttleReversesInPlaceZeroAlloc`
+- **Allocation tests with legacy bare brackets outside `run_gates.sh`:** `TrainConsistSim_LoopShuttleReversesInPlaceZeroAlloc`
   (3 gates), `DetonationAudioSynthTests.Next_AllocatesZeroBytesAndTerminatesCleanly` (2 gates on 2026-12-27),
-  `GunnerStep_WithKinematicsDrumHeatAndTelemetry_AllocatesZeroBytesPerStep` (1 gate, `6792 B`), and
-  `Buffet_DoesNotAllocate` (1 gate). The first three use a bare single `GC.GetAllocatedBytesForCurrentThread()` bracket
-  instead of `AllocationProbe.MinAllocatedBytes` (documented in `pitfalls-and-gotchas.md` for tiered-JIT OSR noise).
-  `tests/python/test_zero_alloc_probe.py` now blocks any *new* bare `GetAllocatedBytesForCurrentThread()` usage outside
-  `AllocationProbe.cs` via a per-file ratchet; remaining work: migrate the legacy bare brackets in
-  `tests/IronSkies.FlightModel.Tests/` to `AllocationProbe.MinAllocatedBytes` (or run allocation tests alone like `timing`).
-  Never raise the 0 bytes.
+  `GunnerStep_WithKinematicsDrumHeatAndTelemetry_AllocatesZeroBytesPerStep` (2 gates, including `6952 B` on 2026-12-29), and
+  `Buffet_DoesNotAllocate` (1 gate). `tools/run_gates.sh` now disables tiered compilation (`DOTNET_TieredCompilation=0`, matching
+  `IronSkies.Game.csproj`) in `gate_unittest`/`gate_timing` to eliminate OSR flakes in gates, and `tests/python/test_zero_alloc_probe.py`
+  blocks any *new* bare `GetAllocatedBytesForCurrentThread()` usage outside `AllocationProbe.cs`; remaining work: migrate the legacy
+  bare brackets in `tests/IronSkies.FlightModel.Tests/` to `AllocationProbe.MinAllocatedBytes` so standalone `dotnet test` runs are
+  immune too. Never raise the 0 bytes.
 
 ## Key Entry Points
 

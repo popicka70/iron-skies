@@ -18,6 +18,10 @@ from wiki_for_paths import parse_frontmatter  # noqa: E402
 LINK_RE = re.compile(r"(?<!!)\[[^\]]*\]\(([^)]+)\)")
 INLINE_CODE_RE = re.compile(r"`[^`\n]+`")
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+FILE_MAP_HEADING_RE = re.compile(r"^##\s+.*\bfile map\b", re.I)
+CONCRETE_REPO_PATH_RE = re.compile(
+    r"^(?:src|game|tools|tests|docs|art|theatres|content)/[A-Za-z0-9_./-]+$"
+)
 
 MAX_AGENTS_LINES = 180
 MAX_WIKI_INDEX_LINES = 120
@@ -120,6 +124,38 @@ def _check_numbers(repo_root: Path, entries: list[Path], issues: list[DocIssue])
                                    f"{entry.name[:4]} is also {first.name}"))
 
 
+def _check_playbook_file_maps(repo_root: Path, issues: list[DocIssue]) -> None:
+    """Verify concrete repo-relative paths listed in `## ... File map` tables of docs/*-playbook.md."""
+    docs_dir = repo_root / "docs"
+    if not docs_dir.is_dir():
+        return
+    for playbook in sorted(docs_dir.glob("*-playbook.md")):
+        rel_src = playbook.relative_to(repo_root).as_posix()
+        in_fence = False
+        in_map = False
+        for lineno, raw in enumerate(playbook.read_text(encoding="utf-8").splitlines(), start=1):
+            stripped = raw.lstrip()
+            if stripped.startswith("```"):
+                in_fence = not in_fence
+                continue
+            if in_fence:
+                continue
+            if FILE_MAP_HEADING_RE.match(stripped):
+                in_map = True
+                continue
+            if in_map and stripped.startswith("## "):
+                in_map = False
+                continue
+            if not in_map or not stripped.startswith("|"):
+                continue
+            for match in INLINE_CODE_RE.finditer(raw):
+                token = match.group(0)[1:-1].strip()
+                if CONCRETE_REPO_PATH_RE.match(token) and not (repo_root / token).exists():
+                    issues.append(
+                        DocIssue(rel_src, "missing-file-map-path", f"line {lineno}: {token}")
+                    )
+
+
 def _check_wiki_and_budgets(repo_root: Path, issues: list[DocIssue]) -> None:
     agents = repo_root / "AGENTS.md"
     if agents.is_file():
@@ -194,6 +230,7 @@ def check_docs(repo_root: Path) -> list[DocIssue]:
         _check_index(repo_root, adr_dir / "README.md", adr_files, "orphan-adr", issues)
         _check_numbers(repo_root, adr_files, issues)
 
+    _check_playbook_file_maps(repo_root, issues)
     _check_wiki_and_budgets(repo_root, issues)
     return issues
 
