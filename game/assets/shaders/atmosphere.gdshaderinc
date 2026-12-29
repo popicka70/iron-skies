@@ -40,9 +40,12 @@ vec3 atmo_mirrored(vec3 dir) {
 	return mix(atmo_sky(up), atmo_ceiling.rgb, atmo_ceiling.a);
 }
 
-// Light added by the air up to a point (rgb) and the share of green light that is lost (a). Red passes
-// better and blue worse than green; "tint" is what that does to the colour of the point.
-vec4 atmo_air(vec3 to_point, out vec3 tint) {
+// Shadow-aware aerial perspective (Spec 0154): sun_lit is the physical direct-sun share [0..1]
+// at the fragment (e.g. cloud_sun_share(world_pos), NOT camera-normalized sun_factor). When
+// sun_lit < 1.0 under a cloud shadow, attenuates the direct-sun component of near-camera Mie and
+// Rayleigh in-scattering while retaining ambient sky-lit airlight and smoothly recovering to full
+// regional aerial perspective toward the distant horizon (12..18 km).
+vec4 atmo_air_lit(vec3 to_point, float sun_lit, out vec3 tint) {
 	tint = vec3(1.0);
 	if (atmo_range.w <= 0.0) {
 		return vec4(0.0);
@@ -58,8 +61,29 @@ vec4 atmo_air(vec3 to_point, out vec3 tint) {
 	float gas_phase = mix(1.0, (1.0 + c * c) / (1.0 + side * side), atmo_sun.w);
 	vec4 haze = textureLod(atmo_air_haze, uv, 0.0);
 	tint = vec3(1.0 + 0.55 * (1.0 - haze.a), 1.0, haze.a);
+
+	float lit = clamp(sun_lit, 0.0, 1.0);
+	float gas_scale = 1.0;
+	float haze_scale = 1.0;
+	if (lit < 0.999) {
+		// Local cloud shadows dominate the foreground air column (< ~3.5 km) and average out
+		// to the regional path by ~18 km so horizon aerial perspective stays intact.
+		float near_w = 1.0 - smoothstep(3500.0, 18000.0, d);
+		float direct_share = clamp(atmo_sun.w, 0.0, 0.85);
+		// Retain ambient skylight airlight so shadowed air never turns black; only trim
+		// ambient fill slightly when open-sky vs shadow contrast is strong (not solid overcast).
+		float contrast_w = clamp(direct_share * 1.65, 0.0, 1.0);
+		float ambient_shadow = mix(1.0, mix(0.62, 1.0, lit), contrast_w);
+		float gas_shadow = (1.0 - direct_share) * ambient_shadow + direct_share * lit;
+		// Direct-sun Mie forward glare collapses inside a shadowed air column; keep a subtle
+		// indirect-scatter floor so transitions across shadow edges remain smooth.
+		float haze_shadow = mix(0.12, 1.0, lit);
+		gas_scale = mix(1.0, gas_shadow, near_w);
+		haze_scale = mix(1.0, haze_shadow, near_w);
+	}
+
 	vec4 air = vec4(
-		gas.rgb * gas_phase + haze.rgb * atmo_haze_phase(c),
+		gas.rgb * (gas_phase * gas_scale) + haze.rgb * (atmo_haze_phase(c) * haze_scale),
 		1.0 - gas.a);
 	if (d > atmo_range.y) {
 		air = mix(air, vec4(atmo_sky(dir), 1.0), smoothstep(atmo_range.y, atmo_range.z, d));
@@ -67,18 +91,34 @@ vec4 atmo_air(vec3 to_point, out vec3 tint) {
 	return air;
 }
 
-// Value for FOG: the renderer mixes the lit colour towards rgb by a.
-vec4 atmo_fog(vec3 to_point, inout vec3 albedo) {
+// Light added by the air up to a point (rgb) and the share of green light that is lost (a). Red passes
+// better and blue worse than green; "tint" is what that does to the colour of the point.
+vec4 atmo_air(vec3 to_point, out vec3 tint) {
+	return atmo_air_lit(to_point, 1.0, tint);
+}
+
+// Shadow-aware value for FOG (Spec 0154): pass physical direct-sun share sun_lit in [0..1].
+vec4 atmo_fog_lit(vec3 to_point, inout vec3 albedo, float sun_lit) {
 	vec3 tint;
-	vec4 air = atmo_air(to_point, tint);
+	vec4 air = atmo_air_lit(to_point, sun_lit, tint);
 	albedo *= tint;
 	return vec4(air.rgb / max(air.a, 1e-4), air.a);
 }
 
-// The same for shaders that write their own light.
-void atmo_apply(vec3 to_point, inout vec3 albedo, inout vec3 emission) {
+// Value for FOG: the renderer mixes the lit colour towards rgb by a.
+vec4 atmo_fog(vec3 to_point, inout vec3 albedo) {
+	return atmo_fog_lit(to_point, albedo, 1.0);
+}
+
+// Shadow-aware variant for shaders that write their own light.
+void atmo_apply_lit(vec3 to_point, float sun_lit, inout vec3 albedo, inout vec3 emission) {
 	vec3 tint;
-	vec4 air = atmo_air(to_point, tint);
+	vec4 air = atmo_air_lit(to_point, sun_lit, tint);
 	albedo *= tint * (1.0 - air.a);
 	emission = emission * tint * (1.0 - air.a) + air.rgb;
+}
+
+// The same for shaders that write their own light.
+void atmo_apply(vec3 to_point, inout vec3 albedo, inout vec3 emission) {
+	atmo_apply_lit(to_point, 1.0, albedo, emission);
 }

@@ -227,8 +227,9 @@ internal static class PhysicalAtmosphere
         AirGas.Upload();
         AirHaze.Upload();
         AtmosphereInputs i = s_shown.Inputs;
+        float gasDirectShare = (float)AtmosphereModel.DirectGasShare(i.Medium.CloudSunTransmission);
         RenderingServer.GlobalShaderParameterSet(
-            ParamSun, new Vector4((float)i.SunX, (float)i.SunY, (float)i.SunZ, GasPhaseShare));
+            ParamSun, new Vector4((float)i.SunX, (float)i.SunY, (float)i.SunZ, gasDirectShare));
         s_ready = true;
         Revision++;
         SetRange();

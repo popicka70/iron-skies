@@ -185,4 +185,34 @@ public sealed class AtmosphereModelTests
 
         Assert.InRange(stops, 0.8, 0.9);
     }
+
+    [Fact]
+    public void FineHazeSpectralSlopeIsCalibratedAndPreservesVisibility()
+    {
+        var clear = new AtmosphereModel();
+        clear.SetMedium(new AtmosphereMedium(45.0, 1_000.0));
+        LinearRgb h = clear.HazeExtinction;
+        Assert.True(h.B > h.G && h.G > h.R);
+        // Temperate maritime/continental aerosol slope (Angstrom ~0.6): avoids milky cyan-blue veil at 1-4 km.
+        Assert.InRange(h.B / h.R, 1.20, 1.40);
+
+        var fog = new AtmosphereModel();
+        fog.SetMedium(new AtmosphereMedium(2.0, 1_000.0));
+        Assert.Equal(fog.HazeExtinction.R, fog.HazeExtinction.G, 9);
+        Assert.Equal(fog.HazeExtinction.B, fog.HazeExtinction.G, 9);
+    }
+
+    [Fact]
+    public void DirectGasShareTracksCloudSunTransmissionMonotonically()
+    {
+        double clear = AtmosphereModel.DirectGasShare(1.0);
+        double broken = AtmosphereModel.DirectGasShare(0.50);
+        double overcast = AtmosphereModel.DirectGasShare(0.05);
+        double dark = AtmosphereModel.DirectGasShare(0.0);
+
+        Assert.Equal(AtmosphereModel.ClearGasDirectShare, clear, 9);
+        Assert.True(clear > broken && broken > overcast && overcast > dark);
+        Assert.Equal(0.0, dark, 9);
+        Assert.InRange(overcast, 0.05, 0.12);
+    }
 }

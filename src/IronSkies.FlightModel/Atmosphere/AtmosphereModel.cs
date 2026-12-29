@@ -56,8 +56,26 @@ public sealed class AtmosphereModel
     public const double CloudDiffuseTransmission = 0.42;
 
     private const double RayleighScaleM = 8_000.0;
-    private const double AerosolAlbedo = 0.93;
+    private const double AerosolAlbedo = 0.89;
     private const double InverseFourPi = 0.079577471545947673;
+
+    /// <summary>
+    /// Clear-sky share of gas scattering (<c>atmo_air_gas.rgb</c>) originating from direct sunlight
+    /// rather than isotropic multiple scattering or cloud-ceiling diffuse fill.
+    /// </summary>
+    public const double ClearGasDirectShare = 0.60;
+
+    /// <summary>
+    /// Effective direct-sun share of <c>atmo_air_gas.rgb</c> for a given cloud-layer direct-sun
+    /// transmission (<c>0</c> = solid overcast, <c>1</c> = clear sky). Used both for Rayleigh phase
+    /// anisotropy and shadow-aware foreground haze attenuation (Spec 0154) so solid overcast mist is
+    /// never double-dimmed.
+    /// </summary>
+    public static double DirectGasShare(double cloudSunTransmission)
+    {
+        double t = DeterministicMath.Clamp(cloudSunTransmission, 0.0, 1.0);
+        return ClearGasDirectShare * t / (0.35 + 0.65 * t);
+    }
 
     private const int TransMu = 64;
     private const int TransHeight = 32;
@@ -94,9 +112,10 @@ public sealed class AtmosphereModel
         double visibilityKm = DeterministicMath.Clamp(medium.SurfaceVisibilityKm, 0.05, 280.0);
         double green = DeterministicMath.Max(
             ContrastConstant / (visibilityKm * 1_000.0) - Rayleigh.G, 1.0e-6);
-        // Fine haze scatters blue more; fog droplets are too large for that.
+        // Fine maritime/continental haze scatters blue moderately more than red (Angstrom ~0.6);
+        // fog droplets are too large for strong wavelength dependence. Green stays exact for visibility.
         double fine = WeatherVisualParams.SmoothStep(4.0, 25.0, visibilityKm);
-        _haze = new LinearRgb(green * (1.0 - 0.21 * fine), green, green * (1.0 + 0.30 * fine));
+        _haze = new LinearRgb(green * (1.0 - 0.12 * fine), green, green * (1.0 + 0.14 * fine));
         BuildTransmittance();
         BuildMultipleScattering();
         _ready = true;
