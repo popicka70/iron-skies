@@ -10,17 +10,17 @@
     "max": [
       4.9,
       2.7909,
-      1.5453
+      1.5152
     ],
     "size": [
       9.8,
       8.7049,
-      3.3853
+      3.3552
     ]
   },
   "expected_span_m": 9.8,
   "expected_length_m": 8.67,
-  "triangles": 60677,
+  "triangles": 61610,
   "objects": 98,
   "meshes": 77,
   "materials": [
@@ -28,7 +28,9 @@
     "armour_glass.001",
     "chrome",
     "cockpit_dark",
-    "cowl_gill",
+    "cowl_clamp_steel",
+    "cowl_flap_metal",
+    "cowl_shutter",
     "dark",
     "door_inner",
     "engine_grey",
@@ -38,6 +40,7 @@
     "gun_metal",
     "harness.001",
     "hydraulic_brass",
+    "intake_bezel",
     "interior_a14.001",
     "leather.001",
     "metal_hub",
@@ -48,7 +51,7 @@
     "pilot_suit.001",
     "port_lens",
     "prop_blade",
-    "rad_core",
+    "prop_tip_yellow",
     "starboard_lens",
     "tail_lens",
     "tyre",

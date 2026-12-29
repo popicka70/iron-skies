@@ -116,10 +116,35 @@ All references are stored outside Git under `reference-photos/aircraft/la7/` (gi
 
 ### P2 — Minor Exterior Detail Polish
 
-11. **EXT-11 (P2) — Fin aerial post height & belly oil cooler lip definition**
-    - **Evidence:** Baseline `ext_port_side.png`, `ext_belly_cooler.png` vs `exterior/la7_monino_side_right.jpg`, `blueprints/la7_1945_manual_cutaway_rear.jpg`.
-    - **Defect:** The white fin aerial post (`z = 1.545 m`) protrudes slightly higher and thinner than the stubby fin-shoulder fitting on Monino #27; belly oil cooler intake lip and honeycomb core can read crisper from low 3/4 views.
-    - **Fix:** Refine fin aerial post height to `z = 1.515 m` (within `side_profile.toml` tolerance `1.54 ± 0.035 m` -> `1.51–1.52 m`) with clean tapered fairing base and crisp belly oil cooler lip + recessed matrix.
+11. **EXT-11 (P1 — upgraded from P2 per `@reviewer` audit) — Ventral belly oil cooler depth/mouth & fin aerial post height**
+    - **Evidence:** Baseline `ext_stbd_side.png`, `ext_port_side.png`, `ext_belly_cooler.png` vs `exterior/la7_monino_side_right.jpg`, `exterior/la7_kbely_front_3q_left.jpg`, `blueprints/la7_1945_manual_cutaway_rear.jpg`.
+    - **Defect:** The ventral mid-belly oil cooler bath under the cockpit/wing trailing edge reads too shallow and closed-off compared to Monino #27 and Kbely #77, lacking an open intake mouth and crisp radiator louvers. The white fin aerial post (`z = 1.545 m`) also protrudes slightly higher than Monino #27's stubby fin-shoulder fitting.
+    - **Fix:** Deepen the ventral oil cooler floor to `-0.722 m` (matching `side_profile.toml` `-0.705 ± 0.025 m`), sculpt an open rounded-rectangular intake lip with dark recessed radiator core and 3 horizontal vanes, and refine the white fin aerial post to `z = 1.515 m`.
+
+12. **EXT-12 (P0 — `@reviewer` audit) — Daylight see-through hole straight through wheel wells in side silhouette**
+    - **Evidence:** Baseline `la7_before-side.png` orthographic silhouette vs `blueprints/la7_fm3030_1954_p479.png`.
+    - **Defect:** Side silhouette shows a bright white see-through gap straight through the lower wing-root main-gear bay.
+    - **Fix:** Add an internal central wheel-well keel bulkhead septum inside `FuselageFront` separating port/starboard wells so zero daylight leaks across the airframe.
+
+13. **EXT-13 (P0 — `@reviewer` audit) — Semicircular "shark-fin" inner belly doors & disconnected outer leg fairing**
+    - **Evidence:** Baseline `ext_belly_cooler.png`, `ext_gear_front_l.png` vs `exterior/la7_monino_front_3q_left.jpg`, `exterior/la7_kbely_front_3q_left.jpg`.
+    - **Defect:** `GearInnerDoor` is cut as a semicircular half-moon shark-fin with hollow scalloped backing instead of the real La-7's **rectangular/trapezoidal straight-bottom hinged center-belly wheel-well doors**, and `GearLegDoor` has an abrupt jagged step where it meets `GearWheelDoor`.
+    - **Fix:** Reshape `GearInnerDoor` and the matching inner belly well outline in `art/aircraft/la7/gear.toml` to straight-edged rectangular hinged doors (`hollow` reduced, zero shark-fin silhouette), smooth `GearLegDoor` lower contour into `GearWheelDoor`, and adjust `GearJack` inner anchor to eliminate stowed lower-skin excursion while preserving exact wheel contact coordinates.
+
+14. **EXT-14 (P0 — `@reviewer` audit) — Curved windscreen front, short/boxy rear canopy glazing & overly raked dorsal mast**
+    - **Evidence:** Baseline `ext_port_side.png`, `ext_canopy_close_l/r.png`, `ext_tail_close_l.png` vs `exterior/la7_monino_side_right.jpg`, `cockpit/la7_monino_canopy_close.jpg`, `cockpit/la7_monino_rear_canopy_radio.jpg`.
+    - **Defect:** Beyond EXT-06, the front armored windscreen glass curves like a bubble instead of a flat angled bulletproof pane; the rear teardrop glazing stops too early (~35 cm ahead of the dorsal aerial mast instead of tapering cleanly toward it); and the dorsal aerial mast leans too far forward (~16° instead of ~5.5°).
+    - **Fix:** Flatten the central armored windscreen glass pane (`Canopy`), smoothly extend/fair the rear canopy teardrop glazing & frame aft toward the dorsal mast while keeping `side_profile.toml` green, and straighten the dorsal aerial mast to ~5.5° forward rake (`la7_exterior_detail.py`).
+
+15. **EXT-15 (P1 — `@reviewer` audit) — Blunt squared wingtips & visible white control-surface hinge slits**
+    - **Evidence:** Baseline `la7_before-top.png` vs `blueprints/la7_fm3030_1954_p479.png`, `blueprints/la7_1945_manual_cutaway_rear.jpg`.
+    - **Defect:** Outer wingtips have blunt squared corners instead of the La-7's smooth semi-elliptical planform tips, and top-down view shows bright white daylight slits along aileron, flap, and elevator hinge lines.
+    - **Fix:** Round the outer 28 cm of both wingtips into smooth semi-elliptical tips (preserving exact `9.800 m` span) and close visible hinge daylight slits along aileron/flap/elevator leading edges (`la7_exterior_detail.py`).
+
+16. **EXT-16 (P1 — `@reviewer` audit) — Rear lower belly AMT-7 blue demarcation & hallucinated yellow wing fuel filler rings**
+    - **Evidence:** Baseline `ext_stbd_side.png`, `ext_top.png`, `18-lean-l-out.jpg` vs `exterior/la7_monino_side_right.jpg`, `exterior/la7_kbely_rear.jpg`.
+    - **Defect:** Rear lower fuselage beneath the tailplane stays dark grey instead of carrying AMT-7 light blue cleanly back to the rudder heel, and upper wing roots show invented bright-yellow fuel filler rings.
+    - **Fix:** Sweep AMT-7 light blue cleanly along the entire lower rear fuselage beneath the tailplane root to the rudder heel and remove the bright-yellow wing-root filler rings (`build_la7_skin.py`).
 
 ---
 
@@ -179,21 +204,40 @@ All references are stored outside Git under `reference-photos/aircraft/la7/` (gi
     - **Defect:** (a) Control stick has a chunky square grey block head with huge red/yellow balls instead of the slender curved **R-1 Lavochkin stick** with tapered dark grip, vertical **front pneumatic brake lever**, and top firing trigger with hinged flip-up silver safety guard. (b) Floor is painted bright blue-grey with black stripes and an oversized blocky central square beam instead of **weathered dark wooden plank floorboards** with floor fuel selector valve and sleek pedal channels. (c) Shoulder harness straps are rigid tan sticks floating in mid-air above the seat pan; seat cushions are flat brown blocks instead of the authentic **quilted dark-leather backrest cushion** and **olive-drab stitched seat pad** with naturally draped canvas belts.
     - **Fix:** Sculpt the authentic R-1 control stick with front brake lever and flip-up trigger safety, leather dust boot, weathered dark wooden plank floorboards + fuel selector valve, authentic armored seat with quilted black backrest + olive-drab seat cushion + flush-draped 4-point harness belts.
 
-### P2 — Cockpit Material & Finish Refinements
+### P1 — Cockpit Material, Geometry & Detail Refinements (incl. `@reviewer` audit)
 
-20. **CKP-09 (P2) — Authentic Soviet A-14 interior tone, weathered wooden floor texture, Cyrillic stencil placards & cockpit tub rib clamping**
-    - **Evidence:** Baseline `02-fwd-down.jpg`, `side.png` diagnostic (lower ribs protruding outside tub bottom) vs `cockpit/sim_dcs_la7_rear_interior_seat_consoles.jpg`, `cockpit/la7_monino_instrument_panel.jpg`.
-    - **Defect:** Lower structural ribs poke outside the curved tub underside in `side.png`; interior materials lack dedicated dark wood floor & stitched leather/canvas differentiation; placards are generic modern summaries rather than period Cyrillic warning/control stencils (`ЗАКРЫЛКИ`, `ШАССИ`, `АВАРИЙНЫЙ СБРАСЫВАТЕЛЬ ФОНАРЯ`, `ПНЕВМОПЕРЕЗАРЯДКА`, `ЗАЖИГАНИЕ`).
-    - **Fix:** Clamp all structural ribs strictly inside the tub shell; add procedural weathered dark wood floor texture and quilted leather/olive canvas materials; update atlas placards to crisp period Cyrillic markings.
+20. **CKP-09 (P1 — upgraded per `@reviewer` audit) — Authentic Soviet A-14 steel blue-grey frames vs matte-black panel, weathered wood floor & Cyrillic placards**
+    - **Evidence:** Baseline `01-fwd.jpg`, `02-fwd-down.jpg`, `17-lean-fwd-up.jpg`, `side.png` diagnostic vs `cockpit/la7_monino_instrument_panel.jpg`, `cockpit/sim_dcs_la7_rear_interior_seat_consoles.jpg`.
+    - **Defect:** Canopy arches, windscreen frames, coaming, and sidewalls render too dark charcoal instead of authentic Soviet **A-14 steel blue-grey** contrasting cleanly against the **matte-black** instrument panel; lower structural ribs poke outside the tub underside; interior lacks weathered wooden plank floor & stitched leather/canvas materials; placards are generic modern summaries rather than period Cyrillic stencils (`ЗАКРЫЛКИ`, `ШАССИ`, `АВАРИЙНЫЙ СБРОС`, `ПНЕВМОПЕРЕЗАРЯДКА`, `ЗАЖИГАНИЕ`).
+    - **Fix:** Brighten `La7A14Frame` / `La7A14Tub` to authentic A-14 steel blue-grey against deep matte-black `La7PanelCrackle`; clamp all structural ribs strictly inside `hull_bvh`; add procedural weathered dark wood floor texture and quilted black leather / olive canvas materials; update atlas placards to crisp period Cyrillic markings.
+
+21. **CKP-10 (P0 — `@reviewer` audit) — `RearArmourPane` upper corner pokes outside canopy glass**
+    - **Evidence:** Baseline `10-l145.jpg` vs `cockpit/la7_monino_rear_canopy_radio.jpg`.
+    - **Defect:** The upper-right corner of the boxy `RearArmourPane` frame protrudes straight through the canopy glass into open air.
+    - **Fix:** Narrow and contour the top of `RearArmourPane` and its mitered frame strictly inside `hood_bvh` (at least `25 mm` inward margin at top corners) so zero corner can poke outside the glazing.
+
+22. **CKP-11 (P1 — `@reviewer` audit) — Open sill-rail gap, generic lollipop mid-sill latch levers & protruding rear-armour hex bolts**
+    - **Evidence:** Baseline `08-l90-down.jpg`, `09-r90-down.jpg`, `20-lean-l-back.jpg` vs `cockpit/sim_dcs_la7_rear_interior_seat_consoles.jpg`.
+    - **Defect:** Open gaps remain under both canopy sill rails, generic mid-sill lollipop latch levers float on the rails, and oversized hex bolts protrude on the rear seat armour plate.
+    - **Fix:** Close the sill-rail gap tightly with padded leather cockpit sill bolsters + canopy-jettison coiled return springs & cables, and remove both the generic mid-sill lollipop levers and protruding rear-bulkhead hex bolts.
+
+23. **CKP-12 (P1 — `@reviewer` audit) — Rudder pedals shape**
+    - **Evidence:** Baseline `02-fwd-down.jpg` vs `cockpit/la7_1945_manual_cockpit_p162.jpg` (#66), `cockpit/sim_dcs_la7_right_console_floor.jpg`.
+    - **Defect:** Baseline pedals look like tiny smooth vertical paddles on grey posts instead of Lavochkin's tubular cross-bar & perforated rectangular metal stirrup pedals with leather heel straps.
+    - **Fix:** Rebuild `RudderPedalLeft` and `RudderPedalRight` as tubular steel cross-bar & perforated rectangular steel stirrup pedals with lower heel cradle and dark leather straps.
+
+## Key Engineering Decisions
+
+- **2-Gun ShVAK Upper-Nose Blast Troughs (EXT-05):** Both surviving 2-gun La-7s (Monino #27 and Kbely #77) mounted both 20 mm ShVAK cannons on the **port** side of the upper cowling (whereas late 3-gun B-20 La-7s added the third gun on the starboard upper cowl). Because `game/assets/aircraft/la7/aircraft.json` defines symmetric 2×20 mm ShVAK muzzle stations at `x = ±0.130 m` (and modifying `aircraft.json` alters ballistic/takeoff determinism and requires a full 15-check FM gate), we keep the flush recessed blast troughs aligned with `aircraft.json` (`x = ±0.130 m`, passing `check_gun_placement.py` and preserving the `854 m` takeoff golden unchanged) while eliminating the protruding snorkel pipes and flat black boxes.
 
 ---
 
 ## Implementation Plan
 
 1. [x] Phase 1: Full visual audit of all 25 references, baseline measurements, BEFORE renders (`build/review/la7/before/`), and discrepancy spec `0146`.
-2. [ ] `@reviewer` independent audit of spec `0146` and baseline captures; incorporate any additional discrepancies caught.
-3. [ ] Exterior & paint overhaul (modularized into `tools/blender/la7_exterior_detail.py` + updates to `tools/blender/refine_la7.py`, `tools/blender/build_la7_skin.py`, `art/aircraft/la7/gear.toml`, `art/aircraft/la7/side_profile.toml` — obeying the `<= 1200`-line `check_file_sizes.py` ratchet).
-4. [ ] Cockpit overhaul (modularized into `tools/blender/la7_cockpit_parts.py` + updates to `tools/blender/build_la7_cockpit.py`, `art/aircraft/la7/cockpit_geometry.toml` `[layout]` stations) validated via `tools/workflow/loop.py` (`cockpit-geometry`, `cockpit-layout`, `cockpit-see-through`, `cockpit-bar-ends`, `cockpit-sight-view`) and `measure_windscreen_geometry.py --check`.
+2. [x] `@reviewer` independent audit of spec `0146` and baseline captures; all 11 additions (`EXT-12..16`, `CKP-10..12`, upgraded `EXT-11`/`CKP-09`, ShVAK decision) incorporated.
+3. [ ] Exterior & paint overhaul (modularized into `tools/blender/la7_exterior_detail.py` + updates to `tools/blender/refine_la7.py`, `tools/blender/build_la7_skin.py`, `art/aircraft/la7/gear.toml` — obeying the `<= 1200`-line `check_file_sizes.py` ratchet).
+4. [ ] Cockpit overhaul (modularized into `tools/blender/la7_cockpit_panel.py` + `tools/blender/la7_cockpit_consoles.py` + updates to `tools/blender/build_la7_cockpit.py`, `art/aircraft/la7/cockpit_geometry.toml` `[layout]` stations) validated via `tools/workflow/loop.py` and `measure_windscreen_geometry.py --check`.
 5. [ ] Rebuild LOD0/LOD1/LOD2, gear (`build_gear.py -- la7`), textures, imposter, hit volumes (if needed), review sheets, Godot `--import`, and capture matched AFTER renders (`build/review/la7/after/`).
 6. [ ] Blind A/B visual verification (`build/review/la7/blind_r1/`, repeating rounds as needed) with `@reviewer` until zero P0/P1 defects remain.
 7. [ ] Final gates, Before/After metrics table update, and `@coordinator [done]` handoff.
@@ -218,3 +262,4 @@ flock /tmp/iron-skies-gpu.lock ./tools/cockpit_smoke_test.sh la7
 ## Changelog
 
 - 2026-12-29 — Initial Phase 1 discrepancy audit across all 25 references and baseline exterior/cockpit captures (`EXT-01`..`EXT-11`, `CKP-01`..`CKP-09`).
+- 2026-12-29 — Incorporated `@reviewer` Phase 1 audit additions (`EXT-12`..`EXT-16`, `CKP-10`..`CKP-12`, upgraded `EXT-11` & `CKP-09`, and ShVAK symmetric-trough decision).
