@@ -13,6 +13,117 @@ movable control node (`ControlColumn`, `RudderPedalLeft`, `RudderPedalRight`,
 from __future__ import annotations
 
 import math
+from pathlib import Path
+
+
+def generate_surface_maps(tmp_dir: Path) -> dict[str, tuple[str, str, str]]:
+    """Synthesize seamless 512x512 Soviet VVS Yak-9D PBR maps (matte A-14, no corduroy weave!)."""
+    import numpy as np
+    from PIL import Image
+
+    rng = np.random.default_rng(19449)
+    n = 512
+
+    def _tile_noise(scale: int) -> np.ndarray:
+        grid = rng.normal(0.0, 1.0, (scale, scale)).astype(np.float32)
+        img = Image.fromarray(((grid - grid.min()) / max(1e-5, grid.max() - grid.min()) * 255).astype(np.uint8))
+        up = np.asarray(img.resize((n, n), Image.Resampling.BICUBIC), dtype=np.float32) / 255.0
+        return up - up.mean()
+
+    def _height_to_normal(h: np.ndarray, strength: float) -> np.ndarray:
+        dx = (np.roll(h, -1, axis=1) - np.roll(h, 1, axis=1)) * 0.5 * strength
+        dy = (np.roll(h, -1, axis=0) - np.roll(h, 1, axis=0)) * 0.5 * strength
+        nz = np.ones_like(h)
+        nx, ny = -dx, dy
+        inv = 1.0 / np.sqrt(nx * nx + ny * ny + nz * nz)
+        rgb = np.stack([(nx * inv * 0.5 + 0.5), (ny * inv * 0.5 + 0.5), (nz * inv * 0.5 + 0.5)], axis=-1)
+        return np.clip(rgb * 255.0, 0, 255).astype(np.uint8)
+
+    crinkle_h = 0.50 * _tile_noise(140) + 0.34 * _tile_noise(64) + 0.18 * _tile_noise(24)
+    crinkle_albedo = np.zeros((n, n, 3), dtype=np.uint8)
+    crinkle_albedo[..., 0] = np.clip(32 + crinkle_h * 16, 16, 54)
+    crinkle_albedo[..., 1] = np.clip(36 + crinkle_h * 16, 18, 58)
+    crinkle_albedo[..., 2] = np.clip(40 + crinkle_h * 16, 20, 62)
+    crinkle_nrm = _height_to_normal(crinkle_h, 2.4)
+    crinkle_orm = np.zeros((n, n, 3), dtype=np.uint8)
+    crinkle_orm[..., 0] = 255
+    crinkle_orm[..., 1] = np.clip(180 + crinkle_h * 24, 144, 224)
+    crinkle_orm[..., 2] = 18
+
+    a14_h = 0.24 * _tile_noise(120) + 0.46 * _tile_noise(36) + 0.30 * _tile_noise(12)
+    a14_albedo = np.zeros((n, n, 3), dtype=np.uint8)
+    a14_albedo[..., 0] = np.clip(90 + a14_h * 16, 66, 118)
+    a14_albedo[..., 1] = np.clip(100 + a14_h * 18, 74, 128)
+    a14_albedo[..., 2] = np.clip(107 + a14_h * 18, 80, 136)
+    a14_nrm = _height_to_normal(a14_h, 1.15)
+    a14_orm = np.zeros((n, n, 3), dtype=np.uint8)
+    a14_orm[..., 0] = 255
+    a14_orm[..., 1] = np.clip(148 + a14_h * 22, 114, 188)
+    a14_orm[..., 2] = 34
+
+    tube_h = 0.24 * _tile_noise(108) + 0.42 * _tile_noise(28)
+    tube_albedo = np.zeros((n, n, 3), dtype=np.uint8)
+    tube_albedo[..., 0] = np.clip(94 + tube_h * 16, 70, 122)
+    tube_albedo[..., 1] = np.clip(104 + tube_h * 18, 78, 132)
+    tube_albedo[..., 2] = np.clip(111 + tube_h * 18, 84, 140)
+    tube_nrm = _height_to_normal(tube_h, 1.05)
+    tube_orm = np.zeros((n, n, 3), dtype=np.uint8)
+    tube_orm[..., 0] = 255
+    tube_orm[..., 1] = np.clip(124 + tube_h * 20, 92, 160)
+    tube_orm[..., 2] = 68
+
+    frame_h = 0.24 * _tile_noise(96) + 0.44 * _tile_noise(24)
+    frame_albedo = np.zeros((n, n, 3), dtype=np.uint8)
+    frame_albedo[..., 0] = np.clip(40 + frame_h * 14, 24, 60)
+    frame_albedo[..., 1] = np.clip(44 + frame_h * 14, 27, 64)
+    frame_albedo[..., 2] = np.clip(48 + frame_h * 14, 30, 68)
+    frame_nrm = _height_to_normal(frame_h, 1.25)
+    frame_orm = np.zeros((n, n, 3), dtype=np.uint8)
+    frame_orm[..., 0] = 255
+    frame_orm[..., 1] = np.clip(168 + frame_h * 22, 134, 206)
+    frame_orm[..., 2] = 32
+
+    wall_h = 0.36 * _tile_noise(64) + 0.44 * _tile_noise(24) + 0.20 * _tile_noise(10)
+    wall_albedo = np.zeros((n, n, 3), dtype=np.uint8)
+    wall_albedo[..., 0] = np.clip(84 + wall_h * 15, 62, 110)
+    wall_albedo[..., 1] = np.clip(93 + wall_h * 15, 70, 120)
+    wall_albedo[..., 2] = np.clip(99 + wall_h * 15, 76, 126)
+    wall_nrm = _height_to_normal(wall_h, 0.85)
+    wall_orm = np.zeros((n, n, 3), dtype=np.uint8)
+    wall_orm[..., 0] = 255
+    wall_orm[..., 1] = np.clip(196 + wall_h * 18, 166, 228)
+    wall_orm[..., 2] = 10
+
+    yy = np.linspace(0, math.tau * 36.0, n, endpoint=False, dtype=np.float32)[:, None]
+    rib_wave = np.sin(yy) * np.ones((1, n), dtype=np.float32) * 0.44
+    rubber_h = rib_wave + 0.28 * _tile_noise(140) + 0.16 * _tile_noise(48)
+    rubber_albedo = np.zeros((n, n, 3), dtype=np.uint8)
+    rubber_albedo[..., 0] = np.clip(26 + rubber_h * 11, 14, 42)
+    rubber_albedo[..., 1] = np.clip(28 + rubber_h * 11, 15, 44)
+    rubber_albedo[..., 2] = np.clip(29 + rubber_h * 11, 16, 46)
+    rubber_nrm = _height_to_normal(rubber_h, 2.4)
+    rubber_orm = np.zeros((n, n, 3), dtype=np.uint8)
+    rubber_orm[..., 0] = 255
+    rubber_orm[..., 1] = np.clip(212 + rubber_h * 18, 180, 240)
+    rubber_orm[..., 2] = 4
+
+    out = {}
+    for key, alb, nrm, orm in (
+        ("crinkle", crinkle_albedo, crinkle_nrm, crinkle_orm),
+        ("a14", a14_albedo, a14_nrm, a14_orm),
+        ("tubular", tube_albedo, tube_nrm, tube_orm),
+        ("frame", frame_albedo, frame_nrm, frame_orm),
+        ("wall", wall_albedo, wall_nrm, wall_orm),
+        ("rubber", rubber_albedo, rubber_nrm, rubber_orm),
+    ):
+        p_a = str(tmp_dir / f"{key}_alb.png")
+        p_n = str(tmp_dir / f"{key}_nrm.png")
+        p_o = str(tmp_dir / f"{key}_orm.png")
+        Image.fromarray(alb, "RGB").save(p_a)
+        Image.fromarray(nrm, "RGB").save(p_n)
+        Image.fromarray(orm, "RGB").save(p_o)
+        out[key] = (p_a, p_n, p_o)
+    return out
 
 
 def build_floor_pedals_stick_seat(c, fuse_bvh, tub_wall_x, truss_x, seat_armour_y: float, armour_xz, foot_at) -> None:
@@ -104,13 +215,13 @@ def build_floor_pedals_stick_seat(c, fuse_bvh, tub_wall_x, truss_x, seat_armour_
         ], .0145, "frame", 4),
         c.disk("Stick neck collar", (0.0, -.159, .342), .019, .018, "black", 18, (0, 0, 1)),
         # Cord-wrapped continuous loop spade grip
-        c.tube("Yak stick handle", loop_pts, .0105, "rubber", 4),
-        # Upper cast firing hub mounted cleanly at crown of spade loop (z = 0.452)
-        c.box("Stick firing hub", (0.0, grip_y - .010, .454), (.042, .024, .020), "black", .004),
-        # ShVAK 20 mm cannon button (red), UBS 12.7 mm MG trigger (steel) & hinged safety flip-guard
-        c.disk("ShVAK cannon trigger", (-.010, grip_y - .022, .456), .0055, .009, "red", 12, (0, 1, 0)),
-        c.disk("UBS MG trigger", (+.010, grip_y - .022, .456), .0055, .009, "alloy", 12, (0, 1, 0)),
-        c.box("Stick trigger safety", (-.010, grip_y - .025, .467), (.014, .008, .006), "steel", .001),
+        c.tube("Yak stick handle", loop_pts, .0102, "rubber", 4),
+        # R1-06: Sleek beveled cast-aluminum upper firing yoke bridge (sim_il2_yak9_right_console.jpg!)
+        c.box("Stick firing hub", (0.0, grip_y - .010, .453), (.035, .016, .013), "alloy", .004, smooth=True),
+        # Flush ShVAK 20 mm cannon button (red), UBS 12.7 mm MG trigger (steel) & slim hinged safety
+        c.disk("ShVAK cannon trigger", (-.008, grip_y - .018, .454), .0045, .007, "red", 12, (0, 1, 0)),
+        c.disk("UBS MG trigger", (+.008, grip_y - .018, .454), .0045, .007, "steel", 12, (0, 1, 0)),
+        c.box("Stick trigger safety", (-.008, grip_y - .021, .462), (.011, .006, .0045), "steel", .001),
         # Perforated vertical front pneumatic brake lever inside the forward face of the spade loop!
         c.strip("Brake lever blade", (0.0, grip_y + .018, .426), (0.0, grip_y + .024, .362), .012, .0045, "steel"),
         c.rod("Brake lever hinge", (-.010, grip_y + .012, .432), (.010, grip_y + .012, .432), .0045, "steel", 10),
@@ -135,27 +246,40 @@ def build_floor_pedals_stick_seat(c, fuse_bvh, tub_wall_x, truss_x, seat_armour_
         # CKP-06: Seat guide rail terminates strictly at z=0.445 (BELOW shoulder height z=0.520 -> ZERO bright pegs!)
         c.rod("Seat guide rail", (side * .172, y_arm + .026, -.018), (side * .172, y_arm + .026, .445), .009, "tubular", 14)
 
-    # Contoured stitched dark leather headrest bolster on top of seat armour (NO sharp rectangular brick!)
+    # Contoured stitched dark charcoal-leather headrest bolster on top of seat armour
     hr_parts = [
-        c.disk("Rear armour headrest core", (0.0, y_arm + .018, .534), .028, .175, "leather", 22, (1, 0, 0)),
-        c.knob_sculpted("Rear armour headrest L", -.088, y_arm + .018, .534, .022, .027, .027, "leather"),
-        c.knob_sculpted("Rear armour headrest R", +.088, y_arm + .018, .534, .022, .027, .027, "leather"),
+        c.disk("Rear armour headrest core", (0.0, y_arm + .018, .534), .027, .175, "seat_leather", 22, (1, 0, 0)),
+        c.knob_sculpted("Rear armour headrest L", -.088, y_arm + .018, .534, .021, .026, .026, "seat_leather"),
+        c.knob_sculpted("Rear armour headrest R", +.088, y_arm + .018, .534, .021, .026, .026, "seat_leather"),
         c.box("Headrest mount plate", (0.0, y_arm - .002, .532), (.190, .012, .042), "paint", .003),
     ]
     join_meshes("Rear armour headrest pad", hr_parts, c.group)
 
-    # Pressed A-14 aluminum bucket seat pan with rolled upturned side flanges & contoured seat cushion
+    # Pressed A-14 aluminum bucket seat pan with rolled upturned side flanges & contoured cushion
     c.box("Seat pan", (0.0, -.475, .102), (.372, .328, .044), "paint", .018)
-    c.box("Seat cushion", (0.0, -.468, .138), (.316, .272, .042), "leather", .016, smooth=True)
-    c.box("Seat back", (0.0, -.628, .325), (.346, .036, .378), "paint", .014, (.11, 0, 0))
-    # Vertically-pleated stitched dark leather backrest cushion (5 sculpted vertical bolster pleats!)
-    pleat_parts = []
-    for i in range(5):
-        px_p = -0.118 + i * 0.059
+    c.box("Seat cushion", (0.0, -.468, .138), (.316, .272, .042), "seat_leather", .016, smooth=True)
+    c.box("Seat back", (0.0, -.628, .325), (.346, .034, .378), "paint", .014, (.11, 0, 0))
+    # R1-08: Cohesive stitched charcoal-leather quilted backrest (continuous welded pleated pad + piped welt,
+    # matching sim_il2_yak9_left_console_seat.jpg — ZERO separated brown brick slabs!)
+    pleat_parts = [
+        # Continuous backing cushion unifying all vertical pleats cleanly
+        c.box("Seat backrest core", (0.0, -.608, .324), (.316, .022, .348), "seat_leather", .011, (.11, 0, 0), smooth=True),
+    ]
+    for i in range(8):
+        px_p = -0.133 + i * 0.038
         pleat_parts.append(c.box(
             f"Seat leather pleat {i}",
-            (px_p, -.604, .324), (.054, .024, .348), "leather", .010, (.11, 0, 0), smooth=True,
+            (px_p, -.598, .324), (.037, .014, .336), "seat_leather", .0065, (.11, 0, 0), smooth=True,
         ))
+    # Continuous stitched piped perimeter welt framing the backrest cushion
+    tilt = 0.11
+    welt_pts = []
+    for wx_u, wz_u in (
+        (-.156, -.166), (+.156, -.166), (+.158, 0.0), (+.152, +.164),
+        (0.0, +.170), (-.152, +.164), (-.158, 0.0), (-.156, -.166),
+    ):
+        welt_pts.append((wx_u, -.598 - wz_u * math.sin(tilt), .324 + wz_u * math.cos(tilt)))
+    pleat_parts.append(c.tube("Seat backrest welt", welt_pts, .0072, "seat_leather", 3))
     join_meshes("Seat pleated backrest", pleat_parts, c.group)
 
     for side in (-1, 1):
@@ -399,28 +523,57 @@ def build_sidewall_controls(c, ext: dict, fuselage_outer_x) -> None:
     ]
     join_meshes("Emergency gear valve", em_parts, c.group)
 
-    # 5. Mid-Aft Starboard Truss Radio Group: RPK Tuning Crank (#66), PRD/PRM Switch Box (#64) & Aft RPK Unit (#65)
-    rpk_x, rpk_y, rpk_z = 0.294, -0.390, 0.392
+    # 5. R1-06: Authentic Bright Cast-Aluminum Starboard Aft Radio Group (sim_il2_yak9_right_console.jpg!):
+    #    (a) Cast-aluminum oval/teardrop RPK directional crank dial (#66)
+    rpk_x, rpk_y, rpk_z = 0.298, -0.375, 0.340
     rpk_crank = [
-        c.box("RPK crank gearbox", (rpk_x, rpk_y, rpk_z), (.038, .056, .052), "black", .004),
-        c.rod("RPK crank mount", (rpk_x, rpk_y, rpk_z), (wall_x(1, rpk_y, rpk_z), rpk_y, rpk_z), .007, "tubular", 10),
-        c.rod("RPK crank shaft", (rpk_x - .018, rpk_y, rpk_z), (rpk_x - .036, rpk_y, rpk_z), .005, "steel", 10),
-        c.strip("RPK crank arm", (rpk_x - .036, rpk_y, rpk_z), (rpk_x - .036, rpk_y + .028, rpk_z + .014), .005, .005, "alloy"),
-        c.rod("RPK crank handle", (rpk_x - .036, rpk_y + .028, rpk_z + .014), (rpk_x - .054, rpk_y + .028, rpk_z + .014), .0055, "bakelite_brown", 12),
+        c.disk("RPK oval dial body", (rpk_x, rpk_y, rpk_z), .032, .024, "alloy", 22, (1, 0, 0)),
+        c.disk("RPK degree scale ring", (rpk_x - .011, rpk_y, rpk_z), .028, .006, "black", 22, (1, 0, 0)),
+        c.box("RPK teardrop cover", (rpk_x - .013, rpk_y - .010, rpk_z - .010), (.014, .046, .042), "alloy", .005, (0, 0, 0), smooth=True),
+        c.rod("RPK crank mount", (rpk_x, rpk_y, rpk_z), (wall_x(1, rpk_y, rpk_z), rpk_y, rpk_z), .008, "tubular", 10),
+        c.rod("RPK crank shaft", (rpk_x - .018, rpk_y - .010, rpk_z - .012), (rpk_x - .036, rpk_y - .010, rpk_z - .012), .0045, "steel", 10),
+        c.strip("RPK crank arm", (rpk_x - .036, rpk_y - .010, rpk_z - .012), (rpk_x - .036, rpk_y + .016, rpk_z + .004), .005, .0045, "alloy"),
+        c.rod("RPK crank handle", (rpk_x - .036, rpk_y + .016, rpk_z + .004), (rpk_x - .052, rpk_y + .016, rpk_z + .004), .0050, "bakelite_brown", 12),
     ]
     join_meshes("RPK tuning crank", rpk_crank, c.group)
 
-    swx, swy, swz = 0.294, -0.482, 0.412
-    c.box("PRD/PRM switch box", (swx, swy, swz), (.042, .086, .054), "black", .004)
-    c.rod("PRD/PRM wall mount", (swx, swy, swz), (wall_x(1, swy, swz), swy, swz), .007, "tubular", 10)
-    c.placard_side("RadioMode", swx - .024, swy, swz + .014, .056, .016, normal_x=-1.0)
-    c.disk("PRD/PRM switch collar", (swx - .023, swy, swz - .012), .009, .008, "steel", 14, (1, 0, 0))
-    c.rod("PRD/PRM toggle", (swx - .026, swy, swz - .012), (swx - .040, swy + .006, swz - .006), .0028, "alloy", 10)
+    #    (b) Compact light-grey ПРД/ПРМ toggle switch plate (#64) with twin bakelite plug sockets
+    swx, swy, swz = 0.300, -0.478, 0.410
+    sw_parts = [
+        c.box("PRD/PRM switch box", (swx, swy, swz), (.026, .064, .052), "alloy", .003),
+        c.box("PRD/PRM lower socket block", (swx - .008, swy, swz - .012), (.014, .056, .024), "bakelite_brown", .002),
+        c.rod("PRD/PRM wall mount", (swx, swy, swz), (wall_x(1, swy, swz), swy, swz), .007, "tubular", 10),
+        c.disk("PRD/PRM socket fwd", (swx - .015, swy + .015, swz - .012), .0055, .005, "black", 12, (1, 0, 0)),
+        c.disk("PRD/PRM socket aft", (swx - .015, swy - .015, swz - .012), .0055, .005, "black", 12, (1, 0, 0)),
+        c.disk("PRD/PRM switch nut", (swx - .014, swy, swz + .002), .0055, .005, "steel", 12, (1, 0, 0)),
+        c.rod("PRD/PRM toggle", (swx - .016, swy, swz + .002), (swx - .030, swy + .005, swz + .008), .0025, "alloy", 10),
+    ]
+    join_meshes("PRD/PRM switch plate", sw_parts, c.group)
+    c.placard_side("RadioMode", swx - .015, swy, swz + .018, .052, .015, normal_x=-1.0)
 
-    ax, ay, az = 0.292, -0.578, 0.352
-    join_meshes("Aft RPK control unit", [
-        c.box("RPK aft unit body", (ax, ay, az), (.048, .102, .068), "black", .005),
+    #    (c) Light silver-grey metered РПК-10 tuning box (#65) with recessed circular dial & knobs!
+    ax, ay, az = 0.296, -0.575, 0.342
+    rpk_box_parts = [
+        c.box("RPK aft unit body", (ax, ay, az), (.036, .096, .092), "alloy", .005),
+        c.box("RPK aft unit bezel", (ax - .016, ay, az), (.006, .090, .086), "steel", .002),
         c.rod("RPK aft mount", (ax, ay, az), (wall_x(1, ay, az), ay, az), .008, "tubular", 10),
-        c.disk("RPK aft tuning knob", (ax - .026, ay + .022, az - .008), .010, .010, "bakelite_brown", 14, (1, 0, 0)),
-        c.disk("RPK aft volume knob", (ax - .026, ay - .022, az - .008), .0085, .008, "black", 14, (1, 0, 0)),
-    ], c.group)
+        c.disk("RPK meter bezel", (ax - .020, ay + .004, az + .018), .023, .009, "black", 22, (1, 0, 0)),
+        c.disk("RPK aft tuning knob", (ax - .022, ay + .024, az - .022), .010, .012, "bakelite_brown", 16, (1, 0, 0)),
+        c.disk("RPK aft selector knob", (ax - .022, ay - .018, az - .022), .009, .010, "black", 14, (1, 0, 0)),
+        c.box("RPK aft pointer", (ax - .028, ay - .018, az - .022), (.004, .018, .005), "steel", .001),
+        c.tube("RPK cable L", [(ax - .004, ay + .020, az - .044), (ax - .008, ay + .015, az - .078)], .005, "rubber", 2),
+        c.tube("RPK cable R", [(ax - .004, ay - .020, az - .044), (ax - .008, ay - .025, az - .078)], .005, "rubber", 2),
+    ]
+    join_meshes("Aft RPK control unit", rpk_box_parts, c.group)
+    # Recessed circular RpkMeter dial on the left (-X) face of the silver-grey РПК-10 box!
+    r_m = 0.0195
+    m_verts = [(ax - .025, ay + .004 - r_m * math.cos(math.tau * i / 20), az + .018 + r_m * math.sin(math.tau * i / 20))
+               for i in range(20)]
+    m_card = c.card("RPK meter dial", m_verts, [tuple(range(20))], "dial", facing="eye", kind="card")
+    uv_m = m_card.data.uv_layers.new(name="UVMap").data
+    for loop in m_card.data.loops:
+        _, vy, vz = m_verts[loop.vertex_index]
+        u = 0.5 - 0.5 * (vy - (ay + .004)) / r_m
+        v = 0.5 + 0.5 * (vz - (az + .018)) / r_m
+        uv_m[loop.index].uv = c.uv("RpkMeter", u, v)
+    c.atlas_objects.add(m_card)

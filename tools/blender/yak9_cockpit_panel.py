@@ -107,6 +107,18 @@ YAK9_DIALS: dict[str, tuple] = {
         (-130, -78, -26, 26, 78, 130),
         5,
     ),
+    "PbpRangeDrum": (
+        "", "",
+        ("0", "2", "4", "6", "8", "10", "12", "14", "16", "18", "20"),
+        tuple(-70.0 + k * 25.0 for k in range(11)),
+        2,
+    ),
+    "RpkMeter": (
+        "РПК-10", "Л     0     П",
+        ("5", "2", "0", "2", "5"),
+        (-56, -28, 0, 28, 56),
+        2,
+    ),
 }
 
 YAK9_ARCS: dict[str, list[tuple[float, float, tuple[int, int, int]]]] = {
@@ -128,6 +140,7 @@ STATIC_POINTERS: dict[str, float] = {
     "OxygenSupply": 62.0,
     "OxygenFlow": -68.0,
     "Rsi4Dial": -18.0,
+    "RpkMeter": 6.0,
 }
 
 # Compact authentic period VVS Cyrillic stencils (NO museum plaques!)
@@ -218,20 +231,33 @@ def generate_yak9_atlas(path: str) -> None:
                 v = bpx[xx, yy] + fpx[xx, yy] - 2
                 tpx[xx, yy] = (max(10, v), max(11, v + 1), max(12, v + 2))
 
-        draw = ImageDraw.Draw(tile)
-        ink = (232, 240, 218)
-        muted = (164, 178, 162)
+        if name == "PbpRangeDrum":
+            # Brushed metallic silver PBP-1A 0..20 range drum face (sim_il2_yak9_gunsight_closeup.jpg)
+            for yy in range(ART_PX):
+                for xx in range(ART_PX):
+                    v = 178 + (bpx[xx, yy] - 19) * 2 + fpx[xx, yy]
+                    tpx[xx, yy] = (max(120, min(230, v)), max(122, min(232, v + 2)), max(118, min(228, v - 2)))
+            draw = ImageDraw.Draw(tile)
+            ink = (22, 24, 26)
+            muted = (66, 70, 72)
+            draw.ellipse((c - 234, c - 234, c + 234, c + 234), outline=(44, 48, 50), width=6)
+            draw.ellipse((c - 110, c - 110, c + 110, c + 110), fill=(36, 40, 42), outline=(86, 90, 92), width=4)
+        else:
+            draw = ImageDraw.Draw(tile)
+            ink = (232, 240, 218)
+            muted = (164, 178, 162)
         label, unit, marks, angles, divisions = spec
 
-        draw.ellipse((c - 226, c - 226, c + 226, c + 226), outline=(52, 56, 60), width=2)
+        if name != "PbpRangeDrum":
+            draw.ellipse((c - 226, c - 226, c + 226, c + 226), outline=(52, 56, 60), width=2)
         for a0, a1, col in YAK9_ARCS.get(name, ()):
             draw.arc((c - 228, c - 228, c + 228, c + 228), a0 - 90, a1 - 90, fill=col, width=10)
 
         for j, (mark, angle) in enumerate(zip(marks, angles)):
-            draw.line((dial_pt(angle, 224), dial_pt(angle, 188)), fill=ink, width=8)
-            fsize = 34 if len(marks) <= 7 else (28 if len(marks) <= 10 else 24)
-            num_r = 148 if len(marks) <= 10 else 156
-            draw.text(dial_pt(angle, num_r), str(mark), font=fonts[fsize], fill=ink, anchor="mm")
+            draw.line((dial_pt(angle, 226), dial_pt(angle, 192 if name == "Compass" else 188)), fill=ink, width=8)
+            fsize = 38 if name == "Compass" else (34 if len(marks) <= 7 else (28 if len(marks) <= 10 else 24))
+            num_r = 166 if name == "Compass" else (152 if name == "PbpRangeDrum" else (148 if len(marks) <= 10 else 156))
+            draw.text(dial_pt(angle, num_r), str(mark), font=fonts[fsize] if fsize in fonts else fonts[36], fill=ink, anchor="mm")
             if j + 1 < len(angles) or name in {"Altitude", "AltitudeThousands", "Compass", "Clock"}:
                 end = angles[j + 1] if j + 1 < len(angles) else (angles[0] + 360)
                 if end > angle and divisions > 1:
@@ -240,12 +266,12 @@ def generate_yak9_atlas(path: str) -> None:
                         is_half = (divisions % 2 == 0 and k == divisions // 2)
                         r_in = 198 if is_half else 208
                         draw.line(
-                            (dial_pt(sub, 223), dial_pt(sub, r_in)),
+                            (dial_pt(sub, 225), dial_pt(sub, r_in)),
                             fill=ink if is_half else muted,
                             width=4 if is_half else 3,
                         )
 
-        if name not in {"Horizon", "Direction", "Compass", "AltitudeThousands", "Rsi4Dial"}:
+        if name not in {"Horizon", "Direction", "Compass", "AltitudeThousands", "Rsi4Dial", "PbpRangeDrum", "RpkMeter"}:
             for sx, sy in ((c - 26, c + 50), (c + 26, c + 50)):
                 draw.ellipse((sx - 6, sy - 6, sx + 6, sy + 6), fill=(44, 48, 52), outline=(80, 84, 88), width=1)
                 draw.line((sx - 4, sy - 2, sx + 4, sy + 2), fill=(16, 18, 20), width=2)
@@ -272,12 +298,14 @@ def generate_yak9_atlas(path: str) -> None:
             draw.ellipse((c - 188, c - 188, c + 188, c + 188), outline=muted, width=3)
             draw.polygon([(c, 84), (c - 14, 114), (c + 14, 114)], fill=ink)
         elif name == "Compass":
-            # KI-11 liquid magnetic compass card with bold luminous cardinal marks & parallel grid lines
-            draw.ellipse((c - 122, c - 122, c + 122, c + 122), outline=(74, 80, 82), width=3)
-            for off in (-18, 18):
-                draw.line((c + off, c - 118, c + off, c + 118), fill=(170, 186, 162), width=4)
-            draw.line((c - 58, c, c + 58, c), fill=(120, 128, 122), width=3)
-            draw.polygon([(c, c - 126), (c - 11, c - 104), (c + 11, c - 104)], fill=ink)
+            # KI-11 magnetic drum compass: bold outer degree band (top chord scrolls in rectangular window!)
+            draw.ellipse((c - 134, c - 134, c + 134, c + 134), fill=(18, 20, 22), outline=(66, 72, 74), width=4)
+            draw.line((c - 86, c, c + 86, c), fill=(72, 78, 76), width=3)
+            draw.line((c, c - 86, c, c + 86), fill=(72, 78, 76), width=3)
+        elif name == "RpkMeter":
+            draw.arc((c - 188, c - 188, c + 188, c + 188), -146, -34, fill=muted, width=4)
+            draw.rectangle((c - 150, c + 28, c + 150, c + 168), fill=(24, 26, 28))
+            draw.text((c, c + 86), "РПК-10", font=fonts[24], fill=ink, anchor="mm")
         elif name == "Altitude":
             draw.rounded_rectangle((c + 54, c - 24, c + 142, c + 24), radius=7,
                                    fill=(28, 32, 34), outline=muted, width=3)
@@ -387,30 +415,32 @@ def build_panel_and_sight(c) -> None:
     # Live SlipBall seated cleanly inside UP-37 lower curved raceway
     c.live.append(c.disk("SlipBall", (0.000, py - .018, .421), .0038, .005, "ink", 16))
 
-    # 3. Top-Center KI-11 Magnetic Compass (#10) — hollow chamfered bezel + live CompassCard (ZERO occlusion!)
-    kx, ky, kz, kr = 0.000, py - .005, 0.522, 0.029
-    # Hollow machined bezel ring (identical profile to c.instrument so CompassCard is 100% unobstructed!)
-    ki_prof = [
-        (1.14, .005), (1.14, -.005), (1.09, -.0095), (1.04, -.0125),
-        (.98, -.0135), (.91, -.0092), (.87, -.003),
+    # 3. R1-05: Authentic Top-Center Rectangular Hooded KI-11 Drum Compass Window (#10)!
+    #    Matches sim_il2_yak9_panel_windscreen.jpg & sim_il2_yak9_gunsight_closeup.jpg:
+    #    recessed rectangular A-14/dark hooded window showing horizontal scrolling degree band + vertical lubber!
+    kx, ky, kz = 0.000, py - .005, 0.520
+    ki_parts = [
+        # Sculpted A-14 hooded rectangular housing surrounding the recessed drum window (open front!)
+        c.box("KI-11 hood left cheek", (kx - .022, ky - .007, kz), (.012, .022, .048), "paint", .003),
+        c.box("KI-11 hood right cheek", (kx + .022, ky - .007, kz), (.012, .022, .048), "paint", .003),
+        c.box("KI-11 hood top arch", (kx, ky - .008, kz + .021), (.054, .024, .012), "paint", .004),
+        c.box("KI-11 hood bottom sill", (kx, ky - .008, kz - .021), (.054, .024, .014), "paint", .004),
+        c.box("KI-11 inner dark mask L", (kx - .016, ky - .010, kz), (.005, .012, .034), "black", .001),
+        c.box("KI-11 inner dark mask R", (kx + .016, ky - .010, kz), (.005, .012, .034), "black", .001),
+        c.box("KI-11 inner dark mask B", (kx, ky - .011, kz - .014), (.034, .010, .010), "black", .001),
+        c.box("KI-11 compensator boss", (kx, ky - .010, kz - .031), (.024, .016, .010), "paint", .003),
+        c.disk("KI-11 compensator screw L", (kx - .007, ky - .018, kz - .031), .0028, .003, "brass", 10, (0, 1, 0)),
+        c.disk("KI-11 compensator screw R", (kx + .007, ky - .018, kz - .031), .0028, .003, "brass", 10, (0, 1, 0)),
+        c.box("KI-11 vertical lubber wire", (kx, ky - .0135, kz + .001), (.0014, .0018, .026), "ink", .0003),
     ]
-    n_k = 32
-    ki_verts = [(kx + vx, yy, kz + vz) for rr, off in ki_prof for vx, yy, vz in c.circle(rr * kr, ky + off, n_k)]
-    ki_bez = c.mesh(
-        "KI-11 compass bezel",
-        ki_verts,
-        [(i * n_k + j, i * n_k + (j + 1) % n_k, (i + 1) * n_k + (j + 1) % n_k, (i + 1) * n_k + j)
-         for i in range(len(ki_prof) - 1) for j in range(n_k)],
-        "black", True,
-    )
-    ki_bez.data.materials.append(c.mat["steel"])
-    for poly in list(ki_bez.data.polygons)[2 * n_k:3 * n_k]:
-        poly.material_index = 1
-    c.box("KI-11 compensator lug", (kx, ky - .006, kz - kr - .005), (.024, .014, .009), "black", .002)
-    c.face("KI-11 compass backing", (kx, ky - .0035, kz), kr * 0.94, "Direction")
-    c.live.append(c.face("CompassCard", (kx, ky - .0085, kz), kr * 0.89, "Compass"))
-    c.box("KI-11 lubber hairline", (kx, ky - .0115, kz + kr * .68), (.0022, .0025, .009), "ink", .0004)
-    c.covers.append(c.face("Compass glass", (kx, ky - .0140, kz), kr * 0.91))
+    join_meshes("KI-11 compass housing", ki_parts, c.group)
+    # Live rotating CompassCard offset slightly downward behind the rectangular mask so its top curved
+    # degree band (33 С 3) scrolls cleanly horizontally across the hooded window!
+    c.live.append(c.face("CompassCard", (kx, ky - .0065, kz - .011), .028, "Compass"))
+    c.covers.append(c.pane("Compass glass", [
+        (kx - .017, ky - .0155, kz - .014), (kx + .017, ky - .0155, kz - .014),
+        (kx + .017, ky - .0155, kz + .015), (kx - .017, ky - .0155, kz + .015),
+    ]))
 
     # 4. Twin RED Vertical Pneumatic Weapon-Recharging Push-Buttons (#23) flanking lower-center engine dials!
     for side, sfx in ((-1, "L"), (1, "R")):
@@ -420,22 +450,31 @@ def build_panel_and_sight(c) -> None:
         c.disk(f"Weapon recharge button {sfx}", (rx, py - .020, .368), .0060, .010, "red", 14, (0, 1, 0))
         c.disk(f"Weapon safety guard {sfx}", (rx, py - .013, .348), .0052, .006, "steel", 12, (0, 1, 0))
 
-    # 5. Upper-Left Panel: Authentic KPA-3bis Oxygen Regulator with Perforated Silver Mixing Wheel
-    #    Raised cleanly above GearLamps label so zero placard text is clipped!
-    ox_x, ox_y, ox_z = -0.190, py - .012, 0.418
+    # 5. R1-05: Sculpted Cast Cyan-Blue KPA-3bis Oxygen Regulator Manifold & Deep Dished Silver Mixing Wheel!
+    #    Matches sim_il2_yak9_panel_windscreen.jpg (cast cylinders & pipe unions, ZERO sharp rectangular cube!)
+    ox_x, ox_y, ox_z = -0.188, py - .010, 0.418
     kpa_parts = [
-        c.box("KPA-3bis housing", (ox_x, ox_y, ox_z), (.064, .022, .054), "blue", .004),
-        c.disk("KPA-3bis perforated wheel", (ox_x - .006, ox_y - .015, ox_z - .003), .0185, .010, "alloy", 22, (0, 1, 0)),
-        c.disk("KPA-3bis center hub", (ox_x - .006, ox_y - .021, ox_z - .003), .0075, .008, "black", 14, (0, 1, 0)),
-        c.disk("KPA-3bis shutoff valve", (ox_x + .021, ox_y - .015, ox_z + .015), .0085, .012, "blue", 14, (0, 1, 0)),
-        c.disk("KPA-3bis brass union", (ox_x - .026, ox_y - .004, ox_z - .022), .0065, .014, "brass", 12, (0, 0, 1)),
+        # Cast cyan-blue main cylindrical valve manifold + side inlet/outlet barrels
+        c.disk("KPA-3bis central manifold", (ox_x - .004, ox_y, ox_z), .023, .022, "blue", 22, (0, 1, 0)),
+        c.disk("KPA-3bis cross barrel", (ox_x, ox_y + .002, ox_z + .006), .013, .062, "blue", 18, (1, 0, 0)),
+        c.disk("KPA-3bis upper union", (ox_x - .014, ox_y + .002, ox_z + .020), .009, .016, "blue", 14, (0, 0, 1)),
+        c.disk("KPA-3bis side union R", (ox_x + .030, ox_y + .002, ox_z + .006), .009, .014, "steel", 14, (1, 0, 0)),
+        c.disk("KPA-3bis brass fitting", (ox_x - .028, ox_y - .002, ox_z - .016), .0065, .016, "brass", 12, (0, 0, 1)),
+        # Lower cyan oxygen shutoff lever tucked cleanly below left barrel
+        c.strip("KPA-3bis shutoff lever", (ox_x - .022, ox_y - .006, ox_z - .012),
+                (ox_x - .024, ox_y - .014, ox_z - .034), .0065, .0055, "blue"),
+        # Prominent deep dished silver perforated mixing wheel (sim_il2_yak9_panel_windscreen.jpg!)
+        c.disk("KPA-3bis wheel outer rim", (ox_x - .004, ox_y - .016, ox_z - .002), .0215, .013, "alloy", 26, (0, 1, 0)),
+        c.disk("KPA-3bis wheel inner dish", (ox_x - .004, ox_y - .021, ox_z - .002), .0165, .006, "steel", 24, (0, 1, 0)),
+        c.disk("KPA-3bis wheel center boss", (ox_x - .004, ox_y - .025, ox_z - .002), .0075, .009, "alloy", 16, (0, 1, 0)),
+        c.disk("KPA-3bis wheel nut", (ox_x - .004, ox_y - .029, ox_z - .002), .0040, .005, "black", 6, (0, 1, 0)),
     ]
-    for k in range(6):
-        a = math.tau * k / 6.0
+    for k in range(8):
+        a = math.tau * k / 8.0
         kpa_parts.append(c.disk(
             "KPA-3bis wheel hole",
-            (ox_x - .006 + .012 * math.cos(a), ox_y - .0205, ox_z - .003 + .012 * math.sin(a)),
-            .0026, .003, "black", 8, (0, 1, 0),
+            (ox_x - .004 + .0125 * math.cos(a), ox_y - .0238, ox_z - .002 + .0125 * math.sin(a)),
+            .0024, .003, "black", 8, (0, 1, 0),
         ))
     join_meshes("KPA-3bis oxygen regulator", kpa_parts, c.group)
     # Corrugated oxygen supply hose curving cleanly from KPA-3bis bottom toward port truss
@@ -508,83 +547,94 @@ def build_panel_and_sight(c) -> None:
         ]
         c.tube("Cross-bar rubber grip", grip_pts, .0130, "rubber", 3)
         c.rod("Cross-bar support post", (side * .215, py - .017, .556), (side * .215, py + .004, .534), .007, "paint", 10)
-    # Compact stitched dark leather forehead crash bolster mounted centrally on cross-bar
+    # Molded stitched dark charcoal forehead crash pad mounted cleanly below PBP-1A (sim_il2_yak9_gunsight_closeup.jpg)
     pad_parts = [
-        c.disk("Forehead crash pad core", (0.0, py - .030, .591), .0175, .052, "leather", 20, axis=(1, 0, 0)),
-        c.knob_sculpted("Forehead crash pad L", -.026, py - .030, .591, .012, .017, .017, "leather"),
-        c.knob_sculpted("Forehead crash pad R", +.026, py - .030, .591, .012, .017, .017, "leather"),
+        c.box("Forehead crash pad body", (0.0, py - .030, .592), (.048, .030, .038), "seat_leather", .011, smooth=True),
+        c.box("Forehead crash pad mount", (0.0, py - .014, .588), (.072, .014, .018), "steel", .003),
     ]
     join_meshes("Forehead crash pad", pad_parts, c.group)
 
-    # Twin authentic sheet-metal rectangular ventilation / gun-breech ducts (#6) flanking PBP-1A!
+    # R1-05: Sculpted Curved Flared A-14 Sheet-Metal Ventilation / Breech Ducts (#6) flanking PBP-1A!
+    # Matches sim_il2_yak9_gunsight_closeup.jpg (sweeping curved trapezoidal metallic cowls, not boxes!)
     for side, sfx in ((-1, "L"), (1, "R")):
-        dx = side * 0.098
-        duct_parts = [
-            c.box(f"Coaming vent duct outer {sfx}", (dx, py + .042, .594), (.054, .112, .028), "paint", .003, (-.09, 0, 0)),
-            c.box(f"Coaming vent duct rim {sfx}", (dx, py - .014, .599), (.056, .010, .030), "steel", .0015, (-.09, 0, 0)),
-            c.box(f"Coaming vent duct bore {sfx}", (dx, py - .018, .599), (.046, .005, .020), "black", .001, (-.09, 0, 0)),
-        ]
-        join_meshes(f"Coaming vent duct {sfx}", duct_parts, c.group)
+        duct_rings = []
+        for k, (dy, x_in, x_out, z_bot, z_top) in enumerate((
+            (py - .018, .062, .118, .588, .608),
+            (py + .015, .056, .116, .594, .616),
+            (py + .055, .048, .108, .592, .614),
+            (py + .105, .040, .096, .578, .598),
+        )):
+            pts_r = [
+                (side * x_in, dy, z_bot), (side * x_out, dy, z_bot),
+                (side * x_out, dy, z_top), (side * x_in, dy, z_top),
+                (side * x_in, dy, z_bot),
+            ]
+            duct_rings.append(pts_r if side > 0 else list(reversed(pts_r)))
+        c.skin(f"Coaming vent duct {sfx}", duct_rings, "paint", thickness=0.003, smooth=True)
+        c.box(f"Coaming vent bore {sfx}", (side * .090, py - .017, .598), (.046, .006, .014), "black", .001)
 
-    # 9. CKP-02: Authentic Olive-Green Cast PBP-1A Reflector Gunsight (Eye-Line Centered!)
+    # 9. CKP-02 / R1-05: Sculpted Olive-Green Cast PBP-1A Reflector Gunsight (sim_il2_yak9_gunsight_closeup.jpg!)
     #    Preserves exact ReflectorPane center (0.000, -0.020, 0.720) & >= 64 mm clearance from ArmourPane!
-    #    BOTH graduated metallic range drum (0..20) AND folding ring-and-bead backup sight on LEFT (-X)!
     sy, sz = -0.020, 0.720
+    # Curved olive-green U-cradle combiner bracket (NO sharp boxy plate arms!)
+    u_pts = [
+        (-.044, sy - .002, .712), (-.044, sy - .014, .694), (-.032, sy - .020, .684),
+        (0.000, sy - .021, .682),
+        (+.032, sy - .020, .684), (+.044, sy - .014, .694), (+.044, sy - .002, .712),
+    ]
     sight_parts = [
         # Tubular A-14 mounting frame anchored cleanly onto cross-bar & cowl coaming
-        c.rod("PBP-1A mount leg L", (-.034, py - .022, .588), (-.026, sy + .018, .646), .0070, "tubular", 12),
-        c.rod("PBP-1A mount leg R", (+.034, py - .022, .588), (+.026, sy + .018, .646), .0070, "tubular", 12),
-        c.box("PBP-1A mount clamp L", (-.034, py - .022, .588), (.018, .022, .022), "paint", .002),
-        c.box("PBP-1A mount clamp R", (+.034, py - .022, .588), (.018, .022, .022), "paint", .002),
-        # Olive-green cast PBP-1A optical body & rear lamp barrel
-        c.box("PBP-1A optical body", (0.0, sy + .010, .654), (.058, .076, .044), "sight_body", .005),
-        c.disk("PBP-1A lamp barrel", (0.0, sy + .052, .650), .015, .028, "sight_body", 18, (0, 1, 0)),
-        c.disk("PBP-1A collimator collar", (0.0, sy, .678), .023, .012, "steel", 24, (0, 0, 1)),
-        c.disk("PBP-1A projector lens", (0.0, sy, .684), .019, .004, "refl_edge", 24, (0, 0, 1)),
-        # LEFT-mounted graduated metallic range/wingspan drum (0..20 scale + engraved ticks + knurled knob)
-        c.disk("PBP-1A range drum rim", (-.036, sy - .002, .656), .022, .012, "black", 24, (0, 1, 0)),
-        c.disk("PBP-1A range drum face", (-.036, sy - .005, .656), .020, .010, "alloy", 24, (0, 1, 0)),
-        c.disk("PBP-1A range knob collar", (-.036, sy - .011, .656), .010, .008, "black", 16, (0, 1, 0)),
-        c.disk("PBP-1A range knob", (-.036, sy - .015, .656), .0075, .007, "sight_body", 16, (0, 1, 0)),
-        c.box("PBP-1A range index", (-.036, sy - .012, .676), (.0026, .0035, .006), "black", .0004),
+        c.rod("PBP-1A mount leg L", (-.034, py - .022, .588), (-.024, sy + .018, .646), .0068, "tubular", 12),
+        c.rod("PBP-1A mount leg R", (+.034, py - .022, .588), (+.024, sy + .018, .646), .0068, "tubular", 12),
+        c.box("PBP-1A mount clamp L", (-.034, py - .022, .588), (.016, .020, .020), "paint", .003),
+        c.box("PBP-1A mount clamp R", (+.034, py - .022, .588), (.016, .020, .020), "paint", .003),
+        # Softly chamfered olive-green cast PBP-1A optical body + cylindrical collimator turret
+        c.box("PBP-1A optical body", (0.0, sy + .012, .654), (.054, .072, .040), "sight_body", .009, smooth=True),
+        c.disk("PBP-1A rear lamp barrel", (0.0, sy + .052, .650), .015, .026, "sight_body", 18, (0, 1, 0)),
+        c.disk("PBP-1A collimator turret", (0.0, sy + .004, .676), .026, .016, "sight_body", 26, (0, 0, 1)),
+        c.disk("PBP-1A collimator bezel", (0.0, sy + .004, .683), .023, .005, "steel", 24, (0, 0, 1)),
+        c.disk("PBP-1A projector lens", (0.0, sy + .004, .685), .019, .003, "refl_edge", 24, (0, 0, 1)),
+        # Sculpted curved U-saddle cradle embracing lower combiner edges
+        c.tube("PBP-1A combiner U-cradle", u_pts, .0052, "sight_body", 3),
+        # Prominent LEFT-mounted graduated metallic 0..20 range/wingspan drum + silver index plate + knurled knob!
+        c.disk("PBP-1A range drum housing", (-.036, sy - .004, .656), .024, .012, "steel", 26, (0, 1, 0)),
+        c.disk("PBP-1A range knob collar", (-.036, sy - .014, .656), .0115, .009, "black", 18, (0, 1, 0)),
+        c.disk("PBP-1A range knob face", (-.036, sy - .019, .656), .0085, .005, "steel", 16, (0, 1, 0)),
+        c.box("PBP-1A range index plate", (-.013, sy - .011, .656), (.010, .004, .026), "alloy", .0015),
+        c.disk("PBP-1A index screw top", (-.013, sy - .0135, .664), .0022, .002, "steel", 8, (0, 1, 0)),
+        c.disk("PBP-1A index screw bot", (-.013, sy - .0135, .648), .0022, .002, "steel", 8, (0, 1, 0)),
         # RIGHT-side bakelite dimmer rheostat knob
-        c.disk("PBP-1A dimmer knob", (+.036, sy + .004, .652), .0095, .013, "bakelite_brown", 16, (1, 0, 0)),
-        # LEFT-mounted folding vertical ring-and-bead backup mechanical iron sight!
-        c.rod("PBP-1A backup stem", (-.043, sy + .008, .672), (-.043, sy + .008, .712), .0024, "steel", 8),
+        c.disk("PBP-1A dimmer knob", (+.033, sy + .006, .652), .0090, .012, "bakelite_brown", 16, (1, 0, 0)),
+        # LEFT-mounted compact vertical folding backup ring-and-post iron sight (sim_il2_yak9_gunsight_closeup.jpg)
+        c.strip("PBP-1A backup post", (-.043, sy + .012, .670), (-.043, sy + .012, .712), .0055, .0038, "black"),
         c.tube("PBP-1A backup ring", [
-            (-.043 + .0065 * math.cos(math.tau * i / 12), sy + .008, .718 + .0065 * math.sin(math.tau * i / 12))
-            for i in range(13)
-        ], .0015, "steel", 2),
-        # Low-profile curved olive-green reflector glass cradle (NO blocky black saddle / triangular wings!)
-        c.box("PBP-1A head casting", (0.0, sy - .016, .683), (.082, .016, .012), "sight_body", .003),
+            (-.043 + .0062 * math.cos(math.tau * i / 14), sy + .012, .718 + .0062 * math.sin(math.tau * i / 14))
+            for i in range(15)
+        ], .0014, "black", 2),
     ]
-    for k in range(12):
-        ang_t = math.tau * k / 12.0
-        sight_parts.append(c.box(
-            "PBP-1A range tick",
-            (-.036 + .016 * math.cos(ang_t), sy - .011, .656 + .016 * math.sin(ang_t)),
-            (.0014, .002, .0048 if k % 3 == 0 else .0032),
-            "black", 0, (0, ang_t - math.pi * 0.5, 0),
-        ))
-    rw = 0.042
-    for side in (-1, 1):
-        sight_parts.append(c.strip(
-            "PBP-1A glass clip",
-            (side * (rw + .001), sy - .022, .686),
-            (side * (rw + .001), sy + .002, .714),
-            .0055, .0065, "sight_body",
-        ))
     join_meshes("PBP-1A head casting", sight_parts, c.group)
+    # Crisp 2K atlas-textured silver 0..20 range scale face seated cleanly on LEFT range drum!
+    c.face("PBP-1A range scale", (-.036, sy - .0112, .656), .0225, "PbpRangeDrum")
 
-    # Exact 45 deg raked ReflectorPane centered at (0.000, -0.020, 0.720) + green laminated edge
-    refl_pane = [
-        (-rw, sy - .025, sz - .025), (+rw, sy - .025, sz - .025),
-        (+rw, sy + .025, sz + .025), (-rw, sy + .025, sz + .025),
-    ]
+    # R1-05: Exact 45 deg raked ReflectorPane centered at (0.000, -0.020, 0.720) with SMOOTHLY ROUNDED
+    # upper corners (matches sim_il2_yak9_gunsight_closeup.jpg!) + laminated green bevel edge!
+    rw, rh = 0.042, 0.025
+    cr = 0.013  # 13 mm smooth corner fillet at top-left & top-right of combiner glass!
+    # Parameterize combiner plane: balanced vertices along bottom & rounded top so centroid stays at (0, sy, sz)!
+    plane_uv = [(-rw, -rh), (-rw * 0.6, -rh), (-rw * 0.2, -rh), (+rw * 0.2, -rh), (+rw * 0.6, -rh), (+rw, -rh)]
+    for i in range(4):
+        ang = math.pi * 0.5 * i / 3.0
+        plane_uv.append((+rw - cr + cr * math.cos(ang), +rh - cr + cr * math.sin(ang)))
+    for i in range(4):
+        ang = math.pi * 0.5 + math.pi * 0.5 * i / 3.0
+        plane_uv.append((-rw + cr + cr * math.cos(ang), +rh - cr + cr * math.sin(ang)))
+    refl_pane = [(u, sy + v, sz + v) for u, v in plane_uv]
     c.pane("ReflectorPane", refl_pane)
     rn = (Vector(refl_pane[1]) - Vector(refl_pane[0])).cross(Vector(refl_pane[3]) - Vector(refl_pane[0])).normalized()
     if rn.y > 0:
         rn = -rn
     refl_back = [tuple(Vector(p) - rn * 0.0032) for p in refl_pane]
+    np_r = len(refl_pane)
     c.mesh("Reflector glass edge", [*refl_pane, *refl_back],
-           [(1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)], "refl_edge", smooth=False)
+           [(i, (i + 1) % np_r, np_r + (i + 1) % np_r, np_r + i) for i in range(1, np_r)],
+           "refl_edge", smooth=True)
