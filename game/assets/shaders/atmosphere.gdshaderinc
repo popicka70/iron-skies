@@ -66,20 +66,24 @@ vec4 atmo_air_lit(vec3 to_point, float sun_lit, out vec3 tint) {
 	float gas_scale = 1.0;
 	float haze_scale = 1.0;
 	if (lit < 0.999) {
-		// Local cloud shadows dominate the foreground air column (< ~3.5 km) and average out
-		// to the regional path by ~18 km so horizon aerial perspective stays intact.
-		float near_w = 1.0 - smoothstep(3500.0, 18000.0, d);
+		// Local cloud shadows correlate strongly across the foreground air column (< ~2 km)
+		// and average back into the regional atmospheric path by ~8 km so distant villages and
+		// horizon haze stay seamless. At very low sun (< 15 deg), sunlight enters horizontally
+		// underneath cloud bases (crepuscular rays), so overhead cloud shadows do not erase dusk haze.
+		float near_w = 1.0 - smoothstep(1500.0, 8000.0, d);
+		float sun_overhead = smoothstep(0.06, 0.26, atmo_sun.y);
+		float shadow_w = near_w * sun_overhead;
 		float direct_share = clamp(atmo_sun.w, 0.0, 0.85);
 		// Retain ambient skylight airlight so shadowed air never turns black; only trim
 		// ambient fill slightly when open-sky vs shadow contrast is strong (not solid overcast).
 		float contrast_w = clamp(direct_share * 1.65, 0.0, 1.0);
-		float ambient_shadow = mix(1.0, mix(0.62, 1.0, lit), contrast_w);
+		float ambient_shadow = mix(1.0, mix(0.68, 1.0, lit), contrast_w);
 		float gas_shadow = (1.0 - direct_share) * ambient_shadow + direct_share * lit;
-		// Direct-sun Mie forward glare collapses inside a shadowed air column; keep a subtle
-		// indirect-scatter floor so transitions across shadow edges remain smooth.
-		float haze_shadow = mix(0.12, 1.0, lit);
-		gas_scale = mix(1.0, gas_shadow, near_w);
-		haze_scale = mix(1.0, haze_shadow, near_w);
+		// Direct-sun Mie forward glare drops inside a shadowed air column while preserving
+		// an indirect-scatter floor so shadowed structures never turn into dark cutouts.
+		float haze_shadow = mix(0.26, 1.0, lit);
+		gas_scale = mix(1.0, gas_shadow, shadow_w);
+		haze_scale = mix(1.0, haze_shadow, shadow_w);
 	}
 
 	vec4 air = vec4(

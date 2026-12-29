@@ -160,7 +160,7 @@ public static class GraphicsQualityModel
     /// all scenes: sunlit highlights and cloud sun-breaks reach crisp white without clipping while
     /// shadows drop cleanly to photographic depth without crushing dark detail or night views.
     /// </summary>
-    public const double PhotographicWhite = 7.4;
+    public const double PhotographicWhite = 6.8;
     public const double PhotographicContrast = 1.64;
 
     /// <summary>Every anti-aliasing setting in menu order (allocation-free enumeration).</summary>

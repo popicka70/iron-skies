@@ -193,8 +193,8 @@ public sealed class AtmosphereModelTests
         clear.SetMedium(new AtmosphereMedium(45.0, 1_000.0));
         LinearRgb h = clear.HazeExtinction;
         Assert.True(h.B > h.G && h.G > h.R);
-        // Temperate maritime/continental aerosol slope (Angstrom ~0.6): avoids milky cyan-blue veil at 1-4 km.
-        Assert.InRange(h.B / h.R, 1.20, 1.40);
+        // Temperate maritime/continental aerosol slope (Angstrom ~0.4): avoids milky cyan-blue veil at 1-4 km.
+        Assert.InRange(h.B / h.R, 1.12, 1.32);
 
         var fog = new AtmosphereModel();
         fog.SetMedium(new AtmosphereMedium(2.0, 1_000.0));

@@ -329,7 +329,10 @@ internal static class PhysicalAtmosphere
         }
 
         double metered = ExposureModel.MeterViewLuminance(samples, ViewMeterWeights, cap: 3.0);
-        double wanted = 0.26 * s_shown.RelativeLight * s_shown.Exposure;
+        // Geometric-mean metering sits lower than arithmetic mean (Jensen's inequality), so a 0.225
+        // photographic mid-grey target holds clear daylight neutral and prevents crushing dark
+        // cockpit panels while keeping bright sky breaks from over-darkening foreground terrain.
+        double wanted = 0.225 * s_shown.RelativeLight * s_shown.Exposure;
         double target = ExposureModel.TargetStops(metered, wanted);
         s_stops = force ? target : ExposureModel.Adapt(s_stops, target, deltaSeconds);
         return (float)ExposureModel.Factor(s_stops);

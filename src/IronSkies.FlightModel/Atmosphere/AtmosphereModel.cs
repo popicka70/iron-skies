@@ -56,7 +56,7 @@ public sealed class AtmosphereModel
     public const double CloudDiffuseTransmission = 0.42;
 
     private const double RayleighScaleM = 8_000.0;
-    private const double AerosolAlbedo = 0.89;
+    private const double AerosolAlbedo = 0.86;
     private const double InverseFourPi = 0.079577471545947673;
 
     /// <summary>
@@ -112,10 +112,10 @@ public sealed class AtmosphereModel
         double visibilityKm = DeterministicMath.Clamp(medium.SurfaceVisibilityKm, 0.05, 280.0);
         double green = DeterministicMath.Max(
             ContrastConstant / (visibilityKm * 1_000.0) - Rayleigh.G, 1.0e-6);
-        // Fine maritime/continental haze scatters blue moderately more than red (Angstrom ~0.6);
-        // fog droplets are too large for strong wavelength dependence. Green stays exact for visibility.
+        // Fine maritime/continental haze scatters blue slightly more than red (Angstrom ~0.4);
+        // fog droplets are too large for wavelength dependence. Green stays exact for visibility.
         double fine = WeatherVisualParams.SmoothStep(4.0, 25.0, visibilityKm);
-        _haze = new LinearRgb(green * (1.0 - 0.12 * fine), green, green * (1.0 + 0.14 * fine));
+        _haze = new LinearRgb(green * (1.0 - 0.08 * fine), green, green * (1.0 + 0.09 * fine));
         BuildTransmittance();
         BuildMultipleScattering();
         _ready = true;
