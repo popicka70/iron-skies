@@ -395,15 +395,15 @@ def smooth_nose_and_fair_gun_troughs() -> None:
                     v.co.z = z + (target_z - z) * min(1.0, 0.96 * w_box + 0.04)
                     trough_vs.append(v)
 
-        # Relax trough transition & forward nose/chin vertical flutes while holding open boundaries fixed (R1-05/R2-04)
+        # Relax trough transition & forward nose/chin vertical flutes while preserving exact side-profile Z (R1-05/R2-04)
         nose_vs = [
             v for v in bm.verts
             if not v.is_boundary
-            and ((2.12 < v.co.y < 2.642) or (v.co.y > 1.95 and v.co.z < -0.06 and abs(v.co.x) < 0.34))
+            and ((2.12 < v.co.y < 2.642) or (v.co.y > 1.95 and v.co.z < -0.14 and abs(v.co.x) < 0.32))
         ]
-        chin_vs = [
+        chin_x_vs = [
             v for v in bm.verts
-            if not v.is_boundary and v.co.y > 2.18 and v.co.z < -0.06 and abs(v.co.x) < 0.34
+            if not v.is_boundary and v.co.y > 2.20 and v.co.z < -0.06 and abs(v.co.x) < 0.34
         ]
         if trough_vs:
             for fac in (0.48, 0.40, 0.32):
@@ -411,10 +411,10 @@ def smooth_nose_and_fair_gun_troughs() -> None:
         if nose_vs:
             for fac in (0.48, 0.44, 0.38, 0.34, 0.30):
                 bmesh.ops.smooth_vert(bm, verts=nose_vs, factor=fac, use_axis_x=True, use_axis_y=False, use_axis_z=True)
-        if chin_vs:
+        if chin_x_vs:
             for fac in (0.45, 0.40, 0.35):
-                bmesh.ops.smooth_vert(bm, verts=chin_vs, factor=fac, use_axis_x=True, use_axis_y=True, use_axis_z=True)
-        if nose_vs or chin_vs:
+                bmesh.ops.smooth_vert(bm, verts=chin_x_vs, factor=fac, use_axis_x=True, use_axis_y=False, use_axis_z=False)
+        if nose_vs or chin_x_vs:
             for v in bm.verts:
                 if v.co.y > 2.635:
                     v.co.y = max(v.co.y, 2.651)
