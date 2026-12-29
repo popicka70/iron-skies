@@ -1,4 +1,4 @@
-// Opaque low-poly shadow-caster proxy shader for close 3D trees (spec 0017).
+// Opaque low-poly shadow-caster proxy shader for close 3D trees & bocage hedgerows (spec 0017 / spec 0079).
 // Renders strictly in DirectionalLight3D Split 0 with zero texture lookups,
 // zero alpha-scissor discard, and back-face culling for minimal GPU shadow cost.
 shader_type spatial;

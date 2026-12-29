@@ -1,8 +1,8 @@
-// Near forest tree trunk material (spec 0017): shares weather-driven wind sway,
-// winter bark muting, and screen-door Bayer cross-fade with tree.gdshader so
-// trunks sway and fade cleanly with crowns.
+// Near forest tree trunk material (spec 0017 / spec 0079): shares weather-driven wind sway,
+// bark crevice shading, grounded root-collar AO, winter bark muting, and IGN cross-fade
+// with tree.gdshader so trunks sway and fade cleanly without Bayer checkerboard stipple.
 shader_type spatial;
-render_mode diffuse_lambert, specular_disabled;
+render_mode diffuse_burley, specular_disabled;
 #include "atmosphere.gdshaderinc"
 #include "direct_sun.gdshaderinc"
 
@@ -24,19 +24,13 @@ uniform bool lod_debug = false;
 
 varying float cam_dist;
 varying float v_is_deciduous;
+varying float v_local_y;
+varying float v_phase;
 varying vec3 v_world_pos;
 varying float v_blast_char;
 
-float bayer4(vec2 p) {
-    ivec2 c = ivec2(mod(floor(p), 4.0));
-    int idx = c.y * 4 + c.x;
-    const float m[16] = float[16](
-        0.5/16.0,  8.5/16.0,  2.5/16.0, 10.5/16.0,
-       12.5/16.0,  4.5/16.0, 14.5/16.0,  6.5/16.0,
-        3.5/16.0, 11.5/16.0,  1.5/16.0,  9.5/16.0,
-       15.5/16.0,  7.5/16.0, 13.5/16.0,  5.5/16.0
-    );
-    return m[idx];
+float ign(vec2 p) {
+    return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715))));
 }
 
 void vertex() {
@@ -45,13 +39,15 @@ void vertex() {
     float origin_dist = length(origin_ws - main_cam_pos);
     float cull_dist = fade_end + 35.0;
     v_is_deciduous = INSTANCE_CUSTOM.y;
+    v_phase = INSTANCE_CUSTOM.x;
+    v_local_y = VERTEX.y;
     if (origin_dist > cull_dist + 12.0) {
         VERTEX = vec3(0.0);
         cam_dist = cull_dist + 100.0;
         v_world_pos = origin_ws;
         v_blast_char = 0.0;
     } else {
-        float phase = INSTANCE_CUSTOM.x * 6.2831853;
+        float phase = v_phase * 6.2831853;
         float height = clamp(VERTEX.y / 18.0, 0.0, 1.6);
         float h2 = height * height;
         float t = wind_time > 0.0 ? wind_time : TIME;
@@ -78,7 +74,7 @@ void vertex() {
         }
         float b_defol = 0.0;
         float b_char = 0.0;
-        apply_tree_blast_response(VERTEX, NORMAL, MODEL_MATRIX, INSTANCE_CUSTOM.x, true, b_defol, b_char);
+        apply_tree_blast_response(VERTEX, NORMAL, MODEL_MATRIX, v_phase, true, b_defol, b_char);
         v_blast_char = b_char;
         vec3 world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
         v_world_pos = world_pos;
@@ -92,13 +88,18 @@ void vertex() {
 void fragment() {
     if (cam_dist > fade_start) {
         float t = clamp((cam_dist - fade_start) / max(1.0, fade_end - fade_start), 0.0, 1.0);
-        if (t >= 1.0 || bayer4(FRAGCOORD.xy) < t) {
+        if (t >= 1.0 || ign(FRAGCOORD.xy) < t) {
             discard;
         }
     }
     // BarkColour() vertex colours are authored in sRGB-like 0..1 values; square to
     // approximate linear albedo without pow() cost, matching impostor atlases.
     vec3 col = COLOR.rgb * COLOR.rgb;
+    // Subtle vertical bark ridge variation & grounded root-collar shading.
+    float bark_grain = 0.88 + 0.22 * sin(UV.x * 37.7 + v_phase * 19.0) * cos(v_local_y * 2.4 + UV.x * 12.6);
+    float root_ao = mix(0.68, 1.0, smoothstep(0.0, 2.2, v_local_y));
+    float under_crown_ao = mix(1.0, 0.72, smoothstep(4.5, 11.0, v_local_y));
+    col *= bark_grain * root_ao * under_crown_ao;
     if (season_mode == 2 && v_is_deciduous > 0.5) {
         float grey = dot(col, vec3(0.33, 0.50, 0.17));
         vec3 winter_bark = mix(col, vec3(grey) * vec3(0.95, 0.93, 0.89), 0.20);
@@ -112,7 +113,10 @@ void fragment() {
         col = mix(col, vec3(0.026, 0.021, 0.017), clamp(v_blast_char * 0.86, 0.0, 0.90));
     }
     ALBEDO = lod_debug ? vec3(0.0, 0.92, 1.0) : col;
-    ROUGHNESS = 0.96;
-    FOG = atmo_fog(mat3(INV_VIEW_MATRIX) * VERTEX, ALBEDO);
-    direct_sun = vec2(sun_factor(CAMERA_POSITION_WORLD + mat3(INV_VIEW_MATRIX) * VERTEX), SPECULAR);
+    AO = root_ao * under_crown_ao;
+    AO_LIGHT_AFFECT = 0.50;
+    ROUGHNESS = 0.95;
+    vec3 to_frag = mat3(INV_VIEW_MATRIX) * VERTEX;
+    FOG = atmo_fog(to_frag, ALBEDO);
+    direct_sun = vec2(sun_factor(CAMERA_POSITION_WORLD + to_frag) * mix(0.55, 1.0, under_crown_ao), SPECULAR);
 }
