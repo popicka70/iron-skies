@@ -70,13 +70,17 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
     private sealed class ForestLayer
     {
         public readonly MultiMesh[] Buffers = new MultiMesh[2];
+        public readonly Rid[] Rids = new Rid[2];
         public readonly MultiMeshInstance3D[] Nodes = new MultiMeshInstance3D[2];
         public readonly int Capacity;
         private readonly float _aabbHalfExtent;
         private readonly bool _useCustomData;
         private readonly float[] _sharedBuffer;
+        private readonly int[] _visibleCounts = new int[2];
         private GeometryInstance3D.ShadowCastingSetting _shadowSetting = GeometryInstance3D.ShadowCastingSetting.Off;
         public int Active = -1;
+
+        public int ActiveVisibleCount => Active >= 0 ? _visibleCounts[Active] : 0;
 
         public ForestLayer(
             Node3D parent,
@@ -110,6 +114,7 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
                     VisibleInstanceCount = 0,
                 };
                 Buffers[buffer] = multiMesh;
+                Rids[buffer] = multiMesh.GetRid();
                 var node = new MultiMeshInstance3D
                 {
                     Name = $"{name}_{buffer}",
@@ -139,7 +144,11 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
 
         public void Begin(int buffer, Vector3 focus)
         {
-            Buffers[buffer].VisibleInstanceCount = 0;
+            if (_visibleCounts[buffer] != 0)
+            {
+                RenderingServer.MultimeshSetVisibleInstances(Rids[buffer], 0);
+                _visibleCounts[buffer] = 0;
+            }
             float h = _aabbHalfExtent;
             Buffers[buffer].CustomAabb = new Aabb(
                 new Vector3(focus.X - h, -600.0f, focus.Z - h),
@@ -151,9 +160,8 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
             int count = Math.Min(list.Count, Capacity);
             if (count > 0)
             {
-                // Always upload via MultiMesh.Buffer instead of SetInstanceTransform: the first
-                // SetInstanceTransform on an uncached MultiMesh triggers _multimesh_make_local ->
-                // RD::buffer_get_data and stalls the main thread for a full GPU frame (~12-15 ms on Ultra).
+                // Always upload via cached-RID RenderingServer.MultimeshSetBuffer (never SetInstanceTransform
+                // and never MultiMesh.Buffer setter): eliminates RD::buffer_get_data stalls and Resource::emit_changed().
                 float[] buf = _sharedBuffer;
                 if (_useCustomData)
                 {
@@ -205,7 +213,7 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
                     }
                 }
 
-                Buffers[buffer].Buffer = buf;
+                RenderingServer.MultimeshSetBuffer(Rids[buffer], buf);
             }
 
             Commit(buffer, count);
@@ -213,9 +221,17 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
 
         public void Commit(int buffer, int count)
         {
-            Buffers[buffer].VisibleInstanceCount = count;
-            Nodes[buffer].Visible = count > 0;
-            if (Active >= 0 && Active != buffer)
+            if (_visibleCounts[buffer] != count)
+            {
+                RenderingServer.MultimeshSetVisibleInstances(Rids[buffer], count);
+                _visibleCounts[buffer] = count;
+            }
+            bool show = count > 0;
+            if (Nodes[buffer].Visible != show)
+            {
+                Nodes[buffer].Visible = show;
+            }
+            if (Active >= 0 && Active != buffer && Nodes[Active].Visible)
             {
                 Nodes[Active].Visible = false;
             }
@@ -283,10 +299,6 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
     private readonly List<int> _required = new();
     private readonly List<(double Distance, int Key)> _sorted = new();
     private readonly Dictionary<(int Capacity, bool UseCustomData), float[]> _uploadBufferPool = new();
-    private readonly List<Instance>[] _nearLists = new List<Instance>[SpeciesCount * 2];
-    private readonly List<Instance>[] _midLists = new List<Instance>[SpeciesCount];
-    private readonly ForestLayer[,] _nearLayers = new ForestLayer[SpeciesCount, 2];
-    private readonly ForestLayer[] _midLayers = new ForestLayer[SpeciesCount];
     private ForestLayer? _poplarNear0;
     private ForestLayer? _poplarNear1;
     private ForestLayer? _poplarMid;
@@ -299,8 +311,6 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
     private readonly List<Instance> _shadowBroadleafList = new(8192);
     private readonly List<Instance> _shadowConiferList = new(8192);
     private readonly List<Instance> _shadowPoplarList = new(2048);
-    private readonly float[] _speciesShadowWidth = new float[SpeciesCount];
-    private readonly float[] _speciesShadowHeight = new float[SpeciesCount];
     private ForestAssets? _assets;
     private ITerrainSource _map = null!;
     private CarvedTerrain? _carvedTerrain;
@@ -388,6 +398,7 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
         _canopyLowlandMaterial = lowlandMaterial;
         ApplySeasonToCanopy();
         ApplyLightingToCanopy();
+        SetCanopyParam(ForestAssets.ParamField3DTreesActive, RoadsideEnabled ? 1.0f : 0.0f);
     }
 
     private void SetCanopyParam(StringName name, Variant value)
@@ -438,12 +449,14 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
         _assets?.SetLodRanges(
             (float)_lodRanges.NearFadeStart, (float)_lodRanges.NearFadeEnd,
             (float)_lodRanges.MidHandoverStart, (float)_lodRanges.MidHandoverEnd);
+        SyncFieldBocageRanges();
         _qualityAllowShadows = allowShadows;
         SetShadowsEnabled(_cliAllowShadows && _qualityAllowShadows);
         if (rangeChanged && _initialised)
         {
             _nearDirty = true;
             _midDirty = true;
+            _roadsideDirty = RoadsideEnabled;
         }
     }
 
@@ -479,6 +492,7 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
         _shadowConifer?.SetShadowCasting(shadowSetting);
         _shadowPoplar?.SetShadowCasting(shadowSetting);
         _shadowRoadBroadleaf?.SetShadowCasting(shadowSetting);
+        SetFieldBocageShadowCasting(shadowSetting);
     }
 
     private void ApplySeasonToCanopy()
@@ -689,30 +703,7 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
                 return;
             }
 
-            for (int i = 0; i < SpeciesCount * 2; i++)
-            {
-                _nearLists[i] = new List<Instance>(4096);
-            }
-
-            for (int i = 0; i < SpeciesCount; i++)
-            {
-                _midLists[i] = new List<Instance>(16384);
-            }
-
-            for (int species = 0; species < SpeciesCount; species++)
-            {
-                _nearLayers[species, 0] = new ForestLayer(this,
-                    $"ForestNear0_{species}", _assets.NearLod0(species)!, 12000,
-                    _uploadBufferPool, aabbHalfExtent: 1050.0f);
-                // Near impostor ring covers NearFadeStart..MidHandoverEnd with complementary
-                // Bayer dither fade from NearLod0 and into Mid.
-                _nearLayers[species, 1] = new ForestLayer(this,
-                    $"ForestNear1_{species}", _assets.NearImpostor(species)!, MaxNearPerTile,
-                    _uploadBufferPool, aabbHalfExtent: 2600.0f);
-                _midLayers[species] = new ForestLayer(this,
-                    $"ForestMid_{species}", _assets.Mid(species)!, 96000,
-                    _uploadBufferPool, aabbHalfExtent: 11000.0f);
-            }
+            InitExpandedSpeciesLayers();
 
             if (_roadsideEnabled
                 && _assets.PoplarNearLod0 is { } poplarNear0
@@ -725,13 +716,6 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
                     _uploadBufferPool, aabbHalfExtent: 2600.0f);
                 _poplarMid = new ForestLayer(this, "RoadsidePoplarMid", poplarMid, MaxPoplarMid,
                     _uploadBufferPool, aabbHalfExtent: 9500.0f);
-            }
-
-            for (int species = 0; species < SpeciesCount; species++)
-            {
-                ForestSpecies sp = _assets.Species[species];
-                _speciesShadowWidth[species] = sp.CrownWidth * ForestAssets.SpeciesCrownSpreadScale(sp);
-                _speciesShadowHeight[species] = sp.Height;
             }
 
             if (_assets.BroadleafShadowProxy is { } broadShadow
@@ -756,16 +740,18 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
             _assets.SetLodRanges(
                 (float)_lodRanges.NearFadeStart, (float)_lodRanges.NearFadeEnd,
                 (float)_lodRanges.MidHandoverStart, (float)_lodRanges.MidHandoverEnd);
+            SyncFieldBocageRanges();
             _assets.UpdateWindTime((float)_windTime);
             ApplySeasonToCanopy();
             ApplyLightingToCanopy();
+            SetCanopyParam(ForestAssets.ParamField3DTreesActive, RoadsideEnabled ? 1.0f : 0.0f);
 
             HasData = true;
             _hasShadowParams = false;
             UpdateShadowCasting();
-            GD.Print($"Forests: {_catalog.Count} tiles, 6 species, "
+            GD.Print($"Forests: {_catalog.Count} tiles, {ForestSpeciesCatalog.TotalSpeciesCount} species, "
                      + $"near ≤{NearRadius / 1000.0:0} km, mid ≤{MidRadius / 1000.0:0} km"
-                     + (RoadsideEnabled ? ", roadside poplars ON" : ", roadside poplars OFF")
+                     + (RoadsideEnabled ? ", roadside & 3D bocage ON" : ", roadside & 3D bocage OFF")
                      + (_shadowsEnabled ? ", near shadows ON" : ", near shadows OFF"));
         }
         catch (Exception error)
@@ -807,15 +793,15 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
                 }
 
                 // At high AGL build the whole 3x3 window synchronously; at low AGL build
-                // the focus tile (and adjacent tiles within 6 km) so frame 0 already has
-                // under-canopy forest floor darkening, streaming outer tiles off-thread.
-                if (_canopyStrength <= 0.0f)
+                // the focus tile and adjacent tiles within 10 km so frame 0 already has
+                // under-canopy darkening and mid/far continuous canopy surface relief.
+                if (_agl < 700.0)
                 {
                     double tileMinE = tile.X * (double)TileMeters;
                     double tileMinN = tile.Y * (double)TileMeters;
                     double dx = Math.Max(0.0, Math.Max(tileMinE - _focusEast, _focusEast - (tileMinE + TileMeters)));
                     double dn = Math.Max(0.0, Math.Max(tileMinN - _focusNorth, _focusNorth - (tileMinN + TileMeters)));
-                    if (dx * dx + dn * dn > 6000.0 * 6000.0)
+                    if (dx * dx + dn * dn > 10000.0 * 10000.0)
                     {
                         continue;
                     }
@@ -1128,8 +1114,10 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
     {
         if (_canopyMaterial is null)
             return;
-        float strength = Mathf.SmoothStep(700.0f, 1000.0f, (float)_agl);
-        float understory = 1.0f - strength;
+        // Keep continuous mid/far canopy pages enabled at all altitudes (terrain_common.gdshaderinc
+        // blends smoothly across 1.4-2.2 km distance at low AGL and overhead above 450 m AGL).
+        const float strength = 1.0f;
+        float understory = 1.0f - Mathf.SmoothStep(700.0f, 1000.0f, (float)_agl);
         if (strength != _canopyStrength)
         {
             _canopyStrength = strength;
@@ -1370,7 +1358,7 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
         }
 
         NearJob job = _nearJobPool;
-        job.Lists = _nearLists;
+        job.Lists = _spNear1Lists;
         job.East = _focusEast;
         job.North = _focusNorth;
         job.Agl = _agl;
@@ -1404,11 +1392,7 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
             }
         }
 
-        for (int i = 0; i < SpeciesCount * 2; i++)
-        {
-            job.Lists[i].Clear();
-        }
-
+        ClearExpandedNearLists();
         _shadowBroadleafList.Clear();
         _shadowConiferList.Clear();
 
@@ -1439,7 +1423,7 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
 
         double midRadius = _agl < 450.0 ? Math.Min(6000.0, _midRadius) : _midRadius;
         MidJob job = _midJobPool;
-        job.Lists = _midLists;
+        job.Lists = _spMidLists;
         job.East = _focusEast;
         job.North = _focusNorth;
         job.Agl = _agl;
@@ -1469,10 +1453,7 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
             }
         }
 
-        for (int i = 0; i < SpeciesCount; i++)
-        {
-            job.Lists[i].Clear();
-        }
+        ClearExpandedMidLists();
 
         _midJob = job;
         _midDirty = false;
@@ -1630,8 +1611,8 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
                             job.CellClaimed[bitIdx >> 6] |= 1UL << (bitIdx & 63);
                         }
 
-                        int species = ForestTileCodec.PickSpecies(in polygon,
-                            Hash(tile.X, tile.Y, pIdx, gridX, gridY, 3));
+                        uint speciesHash = Hash(tile.X, tile.Y, pIdx, gridX, gridY, 3);
+                        int baseSpecies = ForestTileCodec.PickSpecies(in polygon, speciesHash);
                         bool wantLod0 = distance <= job.NearLod0Radius;
                         bool wantImpostor = distance >= NearImpostorMinRadius;
                         if (!wantLod0 && !wantImpostor)
@@ -1648,60 +1629,11 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
                         float yaw = Mathf.Tau
                             * HashRange(tile.X, tile.Y, pIdx, gridX, gridY, 5);
                         float ground = (float)_map.HeightAt(east, north);
-                        var basis = Basis.Identity.Rotated(Vector3.Up, yaw)
-                            .Scaled(new Vector3(scale, scale, scale));
-                        var instance = new Instance
-                        {
-                            Transform = TreeTransform(job.Globe, job.Anchor, east, north, ground, basis),
-                            Custom = new Color(
-                                HashRange(tile.X, tile.Y, pIdx, gridX, gridY, 6),
-                                ForestVisualParams.IsDeciduousSpecies(species) ? 1.0f : 0.0f,
-                                species / (float)SpeciesCount,
-                                0.0f),
-                        };
-
-                        bool placedAny = false;
-                        if (wantLod0)
-                        {
-                            List<Instance> list0 = job.Lists[species * 2];
-                            if (list0.Count < _nearLayers[species, 0].Capacity)
-                            {
-                                list0.Add(instance);
-                                placedAny = true;
-                                if (job.ShadowsEnabled && distance <= ForestVisualParams.DefaultShadowCullDistanceMeters + NearRefocus)
-                                {
-                                    float sw = _speciesShadowWidth[species] * scale;
-                                    float sh = _speciesShadowHeight[species] * scale;
-                                    var shadowBasis = Basis.Identity.Rotated(Vector3.Up, yaw)
-                                        .Scaled(new Vector3(sw, sh, sw));
-                                    var shadowInst = new Instance
-                                    {
-                                        Transform = TreeTransform(job.Globe, job.Anchor, east, north, ground, shadowBasis),
-                                    };
-                                    if (species is 2 or 4)
-                                    {
-                                        if (_shadowConifer is not null && _shadowConiferList.Count < _shadowConifer.Capacity)
-                                        {
-                                            _shadowConiferList.Add(shadowInst);
-                                        }
-                                    }
-                                    else if (_shadowBroadleaf is not null && _shadowBroadleafList.Count < _shadowBroadleaf.Capacity)
-                                    {
-                                        _shadowBroadleafList.Add(shadowInst);
-                                    }
-                                }
-                            }
-                        }
-
-                        if (wantImpostor)
-                        {
-                            List<Instance> list1 = job.Lists[species * 2 + 1];
-                            if (list1.Count < _nearLayers[species, 1].Capacity)
-                            {
-                                list1.Add(instance);
-                                placedAny = true;
-                            }
-                        }
+                        float phase = HashRange(tile.X, tile.Y, pIdx, gridX, gridY, 6);
+                        bool placedAny = TryAddExpandedNearTree(
+                            job, baseSpecies, speciesHash, polygon.IsSwamp,
+                            east, north, ground, distance, scale, yaw, phase,
+                            wantLod0, wantImpostor);
 
                         if (!placedAny)
                         {
@@ -1725,56 +1657,8 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
         }
     }
 
-    private void StepNearUpload(NearJob job, long start)
-    {
-        int totalLayers = SpeciesCount * 2 + (_shadowBroadleaf is not null ? 2 : 0);
-        int bulkUploads = 0;
-        while (job.UploadLayer < totalLayers)
-        {
-            ForestLayer layer;
-            List<Instance> list;
-            if (job.UploadLayer < SpeciesCount * 2)
-            {
-                int species = job.UploadLayer / 2;
-                int lod = job.UploadLayer % 2;
-                layer = _nearLayers[species, lod];
-                list = job.Lists[job.UploadLayer];
-            }
-            else if (job.UploadLayer == SpeciesCount * 2)
-            {
-                layer = _shadowBroadleaf!;
-                list = _shadowBroadleafList;
-            }
-            else
-            {
-                layer = _shadowConifer!;
-                list = _shadowConiferList;
-            }
-
-            int buffer = layer.Inactive;
-            BeginUpload(layer, buffer, job.East, job.North);
-            layer.WriteBulk(buffer, list);
-            job.UploadLayer++;
-            if (list.Count > 0 && (list.Count > 512 || layer.Capacity >= 16384))
-            {
-                bulkUploads++;
-            }
-
-            if (start != long.MaxValue
-                && job.UploadLayer < totalLayers
-                && (bulkUploads >= 1 || (list.Count > 0 && Exceeded(start))))
-            {
-                return;
-            }
-        }
-
-        NearInstances = SumNearInstances();
-        _nearJob = null;
-        if (_midDirty && !Exceeded(start))
-        {
-            StartMidJob(synchronous: start == long.MaxValue);
-        }
-    }
+    private void StepNearUpload(NearJob job, long start) =>
+        StepExpandedNearUpload(job, start);
 
     private bool StepMid(long start)
     {
@@ -1876,35 +1760,23 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
                     }
 
                     uint speciesHash = Hash(tile.X, tile.Y, cell, 0, 0, 13);
-                    int species = isSwampCell
+                    int baseSpecies = isSwampCell
                         ? ForestSwampRules.MidSwampSpecies(tile.LeafAt(cell), speciesHash)
                         : MidSpecies(tile, tile.LeafAt(cell), speciesHash);
-                    List<Instance> list = job.Lists[species];
-                    if (list.Count >= _midLayers[species].Capacity)
-                    {
-                        continue;
-                    }
-
                     float scale = 0.88f + 0.36f
                         * HashRange(tile.X, tile.Y, cell, 0, 0, 14);
                     if (isSwampCell)
                     {
                         scale *= ForestSwampRules.ScaleFactor;
                     }
-                    float farFill = distance > 3800.0 ? 1.16f : (distance > 2700.0 ? 1.07f : 1.0f);
                     float yaw = Mathf.Tau * HashRange(tile.X, tile.Y, cell, 0, 0, 15);
                     float ground = (float)_map.HeightAt(east, north);
-                    var basis = Basis.Identity.Rotated(Vector3.Up, yaw)
-                        .Scaled(new Vector3(scale * farFill, scale, scale * farFill));
-                    list.Add(new Instance
+                    float phase = HashRange(tile.X, tile.Y, cell, 0, 0, 16);
+                    if (!TryAddExpandedMidTree(job, tile, cell, cx, cy, baseSpecies, speciesHash,
+                        isSwampCell, east, north, ground, distance, scale, yaw, phase))
                     {
-                        Transform = TreeTransform(job.Globe, job.Anchor, east, north, ground, basis),
-                        Custom = new Color(
-                            HashRange(tile.X, tile.Y, cell, 0, 0, 16),
-                            ForestVisualParams.IsDeciduousSpecies(species) ? 1.0f : 0.0f,
-                            species / (float)SpeciesCount,
-                            0.0f),
-                    });
+                        continue;
+                    }
                     job.Placed++;
                     if (job.Placed >= MaxMidTotal)
                     {
@@ -1915,33 +1787,8 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
         }
     }
 
-    private void StepMidUpload(MidJob job, long start)
-    {
-        int bulkUploads = 0;
-        while (job.UploadLayer < SpeciesCount)
-        {
-            ForestLayer layer = _midLayers[job.UploadLayer];
-            List<Instance> list = job.Lists[job.UploadLayer];
-            int buffer = layer.Inactive;
-            BeginUpload(layer, buffer, job.East, job.North);
-            layer.WriteBulk(buffer, list);
-            job.UploadLayer++;
-            if (list.Count > 0 && (list.Count > 512 || layer.Capacity >= 16384))
-            {
-                bulkUploads++;
-            }
-
-            if (start != long.MaxValue
-                && job.UploadLayer < SpeciesCount
-                && (bulkUploads >= 1 || (list.Count > 0 && Exceeded(start))))
-            {
-                return;
-            }
-        }
-
-        MidInstances = SumMidInstances();
-        _midJob = null;
-    }
+    private void StepMidUpload(MidJob job, long start) =>
+        StepExpandedMidUpload(job, start);
 
     private static Transform3D TreeTransform(
         GlobeRender? globe,
@@ -2094,7 +1941,13 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
 
     private void BuildRoadsideInstances(RoadsideJob job)
     {
-        if (job.Agl > 2000.0 || job.Blocks.Count == 0)
+        if (job.Agl > 2000.0)
+        {
+            return;
+        }
+
+        BuildFieldBocageInstances(job);
+        if (job.Blocks.Count == 0)
         {
             return;
         }
@@ -2163,8 +2016,8 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
                     Custom = new Color(
                         c.Phase,
                         1.0f,
-                        ForestAssets.PoplarAtlasColumn / (float)SpeciesCount,
-                        0.0f),
+                        (float)ForestSpeciesCatalog.EncodeShaderSpecies(ForestSpeciesCatalog.Poplar),
+                        (float)ForestSpeciesCatalog.EncodeShaderHeight(25.0)),
                 };
 
                 if (wantNear)
@@ -2255,47 +2108,16 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
 
     private int SumNearInstances()
     {
-        int total = 0;
-        for (int species = 0; species < SpeciesCount; species++)
-        {
-            for (int lod = 0; lod < 2; lod++)
-            {
-                ForestLayer layer = _nearLayers[species, lod];
-                if (layer.Active >= 0)
-                {
-                    total += layer.Buffers[layer.Active].VisibleInstanceCount;
-                }
-            }
-        }
-
-        if (_poplarNear0 is { Active: >= 0 })
-        {
-            total += _poplarNear0.Buffers[_poplarNear0.Active].VisibleInstanceCount;
-        }
-
-        if (_poplarNear1 is { Active: >= 0 })
-        {
-            total += _poplarNear1.Buffers[_poplarNear1.Active].VisibleInstanceCount;
-        }
+        int total = SumExpandedNearInstances();
+        if (_poplarNear0 is not null) total += _poplarNear0.ActiveVisibleCount;
+        if (_poplarNear1 is not null) total += _poplarNear1.ActiveVisibleCount;
         return total + SumBocageNearInstances();
     }
 
     private int SumMidInstances()
     {
-        int total = 0;
-        for (int species = 0; species < SpeciesCount; species++)
-        {
-            ForestLayer layer = _midLayers[species];
-            if (layer.Active >= 0)
-            {
-                total += layer.Buffers[layer.Active].VisibleInstanceCount;
-            }
-        }
-
-        if (_poplarMid is { Active: >= 0 })
-        {
-            total += _poplarMid.Buffers[_poplarMid.Active].VisibleInstanceCount;
-        }
+        int total = SumExpandedMidInstances();
+        if (_poplarMid is not null) total += _poplarMid.ActiveVisibleCount;
         return total + SumBocageMidInstances();
     }
 

@@ -45,6 +45,7 @@ public sealed partial class ForestAssets
     internal static readonly StringName ParamForestPageCenter = "forest_page_center";
     internal static readonly StringName ParamForestPageVisible = "forest_page_visible";
     internal static readonly StringName ParamForestPages = "forest_pages";
+    internal static readonly StringName ParamField3DTreesActive = "field_3d_trees_active";
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -147,6 +148,8 @@ public sealed partial class ForestAssets
             _midImpostorMaterial.SetShaderParameter("fade_in_start", midHandoverStart);
             _midImpostorMaterial.SetShaderParameter("fade_in_end", midHandoverEnd);
         }
+
+        SyncBocageMaterialLod(nearFadeStart, nearFadeEnd);
     }
 
     public void SetMidFarFade(float midRadius)
@@ -166,6 +169,7 @@ public sealed partial class ForestAssets
         _leafMaterial?.SetShaderParameter("lod_debug", enabled);
         _nearImpostorMaterial?.SetShaderParameter("lod_debug", enabled);
         _midImpostorMaterial?.SetShaderParameter("lod_debug", enabled);
+        _hedgeImpostorMaterial?.SetShaderParameter("lod_debug", enabled);
     }
 
     public void SetSeason(ForestSeason season)
@@ -232,6 +236,8 @@ public sealed partial class ForestAssets
             _midImpostorMaterial.SetShaderParameter(ParamAlphaScissor,
                 season == ForestSeason.Winter ? 0.26f : 0.28f);
         }
+
+        SyncBocageMaterialSeason(impTex, mode, autumn, winter);
     }
 
     public void SetWind(in ForestWindState wind)
@@ -264,6 +270,8 @@ public sealed partial class ForestAssets
             _midImpostorMaterial.SetShaderParameter(ParamWindStrength, wind.MidWindStrength);
             _midImpostorMaterial.SetShaderParameter(ParamWindLean, wind.LeanStrength);
         }
+
+        SyncBocageMaterialWind(dir, in wind);
     }
 
     public void UpdateWindTime(float windTime)
@@ -272,6 +280,7 @@ public sealed partial class ForestAssets
         _leafMaterial?.SetShaderParameter(ParamWindTime, windTime);
         _nearImpostorMaterial?.SetShaderParameter(ParamWindTime, windTime);
         _midImpostorMaterial?.SetShaderParameter(ParamWindTime, windTime);
+        _hedgeImpostorMaterial?.SetShaderParameter(ParamWindTime, windTime);
     }
 
     public void SetLighting(in ForestLightingState lighting)
@@ -304,6 +313,8 @@ public sealed partial class ForestAssets
             _midImpostorMaterial.SetShaderParameter(ParamFoliageTint, tint);
             _midImpostorMaterial.SetShaderParameter(ParamNightGain, lighting.MidBillboardGain);
         }
+
+        SyncBocageMaterialLighting(tint, in lighting);
     }
 
     public void SetShadowParams(in ForestShadowParams shadows)
@@ -395,45 +406,7 @@ public sealed partial class ForestAssets
             _nearImpostor = new ArrayMesh?[SpeciesCount];
             _mid = new ArrayMesh?[SpeciesCount];
             _impostorColumns = Math.Max(SpeciesCount, _impostorAtlas.GetWidth() / 256);
-            for (int i = 0; i < SpeciesCount; i++)
-            {
-                _nearLod0[i] = BuildNear(_species[i], i);
-                // NearImpostor (380-2000 m) keeps the horizontal top crown cap
-                // (6 tris) so steep angles never read as X-planes; Mid (1800-8000 m)
-                // is viewed at shallow angles and drops the cap (4 tris) to save
-                // ~130k triangles with identical spherical crown lighting.
-                _nearImpostor[i] = BuildMid(_species[i], i, _impostorColumns, _nearImpostorMaterial, sidePlanes: 2, topCap: true);
-                _mid[i] = BuildMid(_species[i], i, _impostorColumns, _midImpostorMaterial, sidePlanes: 2, topCap: false);
-                if (_nearLod0[i] is not null)
-                {
-                    if (_nearLod0[i]!.GetSurfaceCount() > 0)
-                    {
-                        _nearLod0[i]!.SurfaceSetMaterial(0, _trunkMaterial);
-                    }
-
-                    if (_nearLod0[i]!.GetSurfaceCount() > 1)
-                    {
-                        _nearLod0[i]!.SurfaceSetMaterial(1, _leafMaterial);
-                    }
-                }
-            }
-
-            if (_impostorColumns > PoplarAtlasColumn)
-            {
-                _poplarNearLod0 = BuildPoplarNear();
-                if (_poplarNearLod0.GetSurfaceCount() > 0)
-                {
-                    _poplarNearLod0.SurfaceSetMaterial(0, _trunkMaterial);
-                }
-
-                if (_poplarNearLod0.GetSurfaceCount() > 1)
-                {
-                    _poplarNearLod0.SurfaceSetMaterial(1, _leafMaterial);
-                }
-
-                _poplarNearImpostor = BuildPoplarMid(_nearImpostorMaterial, sidePlanes: 2, topCap: true);
-                _poplarMid = BuildPoplarMid(_midImpostorMaterial, sidePlanes: 2, topCap: false);
-            }
+            BuildExpandedSpeciesMeshes();
 
             _broadleafShadowProxy = BuildShadowProxy(_shadowMaterial, trunkTop: 0.44f, crownBottom: 0.34f, crownMid: 0.66f, crownTop: 1.00f, crownRadius: 0.44f, trunkRadius: 0.035f);
             _coniferShadowProxy = BuildShadowProxy(_shadowMaterial, trunkTop: 0.34f, crownBottom: 0.16f, crownMid: 0.38f, crownTop: 1.00f, crownRadius: 0.44f, trunkRadius: 0.032f);

@@ -59,9 +59,9 @@ public sealed partial class ForestStreamer
                 _uploadBufferPool, aabbHalfExtent: 3200.0f);
         }
 
-        if (_assets.NearLod0(0) is { } oakNear0
-            && _assets.NearImpostor(0) is { } oakNear1
-            && _assets.Mid(0) is { } oakMid)
+        if (_assets.NearLod0Variant(ForestSpeciesCatalog.Oak, 0) is { } oakNear0
+            && _assets.NearImpostorSpecies(ForestSpeciesCatalog.Oak) is { } oakNear1
+            && _assets.MidSpeciesMesh(ForestSpeciesCatalog.Oak) is { } oakMid)
         {
             _roadBroadleafNear0 = new ForestLayer(this, "RoadsideOakNear0", oakNear0, MaxRoadBroadleafNear0,
                 _uploadBufferPool, aabbHalfExtent: 1050.0f);
@@ -77,6 +77,7 @@ public sealed partial class ForestStreamer
                 _uploadBufferPool, aabbHalfExtent: 950.0f, useCustomData: false);
         }
 
+        InitFieldBocageLayers();
         _assets.SetSssScale(_surfaceSssScale, force: true);
     }
 
@@ -89,6 +90,7 @@ public sealed partial class ForestStreamer
         _roadBroadleafNear1List.Clear();
         _roadBroadleafMidList.Clear();
         _shadowRoadBroadleafList.Clear();
+        ClearFieldBocageLists();
     }
 
     private void AddBocageRoadsideCandidate(
@@ -102,13 +104,17 @@ public sealed partial class ForestStreamer
     {
         if (c.Kind == RoadsideAvenuePlanner.KindHedgerow)
         {
-            float sx = c.Scale * (0.92f + 0.22f * ((c.Phase * 7.13f) % 1.0f));
-            float sy = c.Scale * (0.85f + 0.28f * ((c.Phase * 3.71f) % 1.0f));
+            float sx = c.Scale * (0.94f + 0.22f * ((c.Phase * 7.13f) % 1.0f));
+            float sy = c.Scale * (0.86f + 0.28f * ((c.Phase * 3.71f) % 1.0f));
             var basis = Basis.Identity.Rotated(Vector3.Up, c.Yaw).Scaled(new Vector3(sx, sy, sx));
             var instance = new Instance
             {
                 Transform = TreeTransform(job.Globe, job.Anchor, c.East, c.North, ground, basis),
-                Custom = new Color(c.Phase, 1.0f, 0.0f, 0.0f),
+                Custom = new Color(
+                    c.Phase,
+                    1.0f,
+                    (float)ForestSpeciesCatalog.EncodeShaderSpecies(ForestSpeciesCatalog.Oak),
+                    (float)ForestSpeciesCatalog.EncodeShaderHeight(3.45)),
             };
             if (wantNear)
             {
@@ -135,7 +141,11 @@ public sealed partial class ForestStreamer
         var oakInst = new Instance
         {
             Transform = TreeTransform(job.Globe, job.Anchor, c.East, c.North, ground, oakBasis),
-            Custom = new Color(c.Phase, 1.0f, 0.0f, 0.0f),
+            Custom = new Color(
+                c.Phase,
+                1.0f,
+                (float)ForestSpeciesCatalog.EncodeShaderSpecies(ForestSpeciesCatalog.Oak),
+                (float)ForestSpeciesCatalog.EncodeShaderHeight(ForestSpeciesCatalog.NominalHeightMeters(ForestSpeciesCatalog.Oak))),
         };
         if (wantNear)
         {
@@ -168,24 +178,27 @@ public sealed partial class ForestStreamer
 
     private void StepRoadsideUploadAll(RoadsideJob job, long start)
     {
-        const int TotalLayers = 11;
+        const int RoadsideBaseLayers = 11;
+        const int TotalLayers = RoadsideBaseLayers + FieldBocageUploadLayerCount;
         int bulkUploads = 0;
         while (job.UploadLayer < TotalLayers)
         {
-            (ForestLayer? layer, List<Instance>? list) = job.UploadLayer switch
-            {
-                0 => (_poplarNear0, _poplarNear0List),
-                1 => (_poplarNear1, _poplarNear1List),
-                2 => (_poplarMid, _poplarMidList),
-                3 => (_shadowPoplar, _shadowPoplarList),
-                4 => (_hedgeNear0, _hedgeNear0List),
-                5 => (_hedgeNear1, _hedgeNear1List),
-                6 => (_hedgeMid, _hedgeMidList),
-                7 => (_roadBroadleafNear0, _roadBroadleafNear0List),
-                8 => (_roadBroadleafNear1, _roadBroadleafNear1List),
-                9 => (_roadBroadleafMid, _roadBroadleafMidList),
-                _ => (_shadowRoadBroadleaf, _shadowRoadBroadleafList),
-            };
+            (ForestLayer? layer, List<Instance>? list) = job.UploadLayer < RoadsideBaseLayers
+                ? job.UploadLayer switch
+                {
+                    0 => (_poplarNear0, _poplarNear0List),
+                    1 => (_poplarNear1, _poplarNear1List),
+                    2 => (_poplarMid, _poplarMidList),
+                    3 => (_shadowPoplar, _shadowPoplarList),
+                    4 => (_hedgeNear0, _hedgeNear0List),
+                    5 => (_hedgeNear1, _hedgeNear1List),
+                    6 => (_hedgeMid, _hedgeMidList),
+                    7 => (_roadBroadleafNear0, _roadBroadleafNear0List),
+                    8 => (_roadBroadleafNear1, _roadBroadleafNear1List),
+                    9 => (_roadBroadleafMid, _roadBroadleafMidList),
+                    _ => (_shadowRoadBroadleaf, _shadowRoadBroadleafList),
+                }
+                : GetFieldBocageUploadTarget(job.UploadLayer - RoadsideBaseLayers);
             job.UploadLayer++;
             if (layer is null || list is null)
             {
@@ -216,18 +229,18 @@ public sealed partial class ForestStreamer
     private int SumBocageNearInstances()
     {
         int total = 0;
-        if (_hedgeNear0 is { Active: >= 0 }) total += _hedgeNear0.Buffers[_hedgeNear0.Active].VisibleInstanceCount;
-        if (_hedgeNear1 is { Active: >= 0 }) total += _hedgeNear1.Buffers[_hedgeNear1.Active].VisibleInstanceCount;
-        if (_roadBroadleafNear0 is { Active: >= 0 }) total += _roadBroadleafNear0.Buffers[_roadBroadleafNear0.Active].VisibleInstanceCount;
-        if (_roadBroadleafNear1 is { Active: >= 0 }) total += _roadBroadleafNear1.Buffers[_roadBroadleafNear1.Active].VisibleInstanceCount;
-        return total;
+        if (_hedgeNear0 is not null) total += _hedgeNear0.ActiveVisibleCount;
+        if (_hedgeNear1 is not null) total += _hedgeNear1.ActiveVisibleCount;
+        if (_roadBroadleafNear0 is not null) total += _roadBroadleafNear0.ActiveVisibleCount;
+        if (_roadBroadleafNear1 is not null) total += _roadBroadleafNear1.ActiveVisibleCount;
+        return total + SumFieldBocageNearInstances();
     }
 
     private int SumBocageMidInstances()
     {
         int total = 0;
-        if (_hedgeMid is { Active: >= 0 }) total += _hedgeMid.Buffers[_hedgeMid.Active].VisibleInstanceCount;
-        if (_roadBroadleafMid is { Active: >= 0 }) total += _roadBroadleafMid.Buffers[_roadBroadleafMid.Active].VisibleInstanceCount;
+        if (_hedgeMid is not null) total += _hedgeMid.ActiveVisibleCount;
+        if (_roadBroadleafMid is not null) total += _roadBroadleafMid.ActiveVisibleCount;
         return total;
     }
 }
