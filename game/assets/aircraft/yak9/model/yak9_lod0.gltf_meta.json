@@ -20,7 +20,7 @@
   },
   "expected_span_m": 9.74,
   "expected_length_m": 8.5,
-  "triangles": 55678,
+  "triangles": 56620,
   "objects": 103,
   "meshes": 78,
   "materials": [
@@ -38,6 +38,8 @@
     "leather",
     "metal_hub",
     "metal_strut",
+    "nav_bulb_green",
+    "nav_bulb_red",
     "needle",
     "pilot_skin",
     "pilot_suit",
