@@ -255,6 +255,7 @@ void fragment() {
 #endif
 	vec3 colour;
 	float roughness = 0.92;
+	float roof_spec_class = 0.18;
 	vec3 blackout_emission = vec3(0.0);
 
 #ifdef STRUCTURE_MERGED_BLOCK_INTACT
@@ -277,13 +278,15 @@ void fragment() {
 		colour = mix(wall_lin * merged_wall_shade,
 			roof_lin * merged_roof_shade,
 			merged_wall_roof_mix);
+		// Ground-contact AO cradle on merged urban blocks (zero noise / zero discard).
+		colour *= mix(0.66, 1.0, smoothstep(0.0, 3.6, facade.y));
 	}
 	colour *= 0.94 + 0.12 * seed;
 	if (flat_top) {
 		float block_grain = hash12(floor(world_pos.xz * 0.065));
-		colour *= 0.93 + 0.14 * block_grain;
+		colour *= 0.91 + 0.18 * block_grain;
 	}
-	roughness = flat_top ? 0.88 : 0.92;
+	roughness = flat_top ? 0.84 : 0.92;
 	if (merged_normal_up > 0.0) {
 		vec3 up = (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz;
 		NORMAL = normalize(mix(NORMAL, up, merged_normal_up));
@@ -330,9 +333,10 @@ void fragment() {
 			colour = mix(wall_lin * merged_wall_shade,
 				roof_lin * merged_roof_shade,
 				merged_wall_roof_mix);
+			colour *= mix(0.66, 1.0, smoothstep(0.0, 3.6, facade.y));
 		}
 		colour *= 0.94 + 0.12 * seed;
-		roughness = flat_top ? 0.88 : 0.92;
+		roughness = flat_top ? 0.84 : 0.92;
 		if (merged_normal_up > 0.0) {
 			vec3 up = (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz;
 			NORMAL = normalize(mix(NORMAL, up, merged_normal_up));
@@ -366,10 +370,21 @@ void fragment() {
 		}
 	} else if (is_roof) {
 		colour = roof_colors[roof_index];
-		// Subtle per-house age/soot variation (preserves coherent terrace rows without clone look).
-		colour *= 0.88 + 0.22 * seed;
-		roughness = 0.85;
+		// Per-house age/soot variation (preserves coherent terrace rows without clone look).
+		colour *= 0.84 + 0.28 * seed;
+		int roof_slice_base = clamp(roof_materials[roof_index], 0, 11);
+		bool is_slate_roof = roof_slice_base == 5;
+		bool is_metal_roof = roof_slice_base == 6 || roof_slice_base == 8;
+		bool is_clay_roof = roof_slice_base == 4 || roof_slice_base == 10;
+		// Differentiate slate/metal grazing specular sheen vs warm matte-satin terracotta clay
+		// (Spec 0154; scalar constants only so depth pre-pass pays zero extra noise/texture work).
+		roughness = is_metal_roof ? 0.56 : is_slate_roof ? 0.62 : is_clay_roof ? 0.84 : 0.85;
+		roof_spec_class = is_metal_roof ? 0.36 : is_slate_roof ? 0.30 : is_clay_roof ? 0.15 : 0.18;
 		bool flat_roof = abs(n_world.y) > 0.94;
+		if (flat_roof && is_clay_roof) {
+			roughness = 0.88;
+			roof_spec_class = 0.16;
+		}
 		bool is_monitor_cap = instanced && style == 4 && body_top < 2.45;
 		if (is_monitor_cap) {
 			// Industrial roof-monitor cap reads as weathered galvanized metal/skylight over dark tar decks.
@@ -377,16 +392,16 @@ void fragment() {
 		}
 		vec2 r_p = mod(world_pos.xz, 1000.0);
 		float patina = value_noise(r_p * 0.028) * 0.55 + value_noise(r_p * 0.095) * 0.45;
-		colour *= mix(0.84, 1.13, patina);
+		colour *= mix(0.80, 1.16, patina);
 		float rough_detail = 1.0 - smoothstep(ROUGHNESS_DETAIL_START_M, ROUGHNESS_DETAIL_END_M, d);
 		if (rough_detail > 0.0) {
-			roughness = clamp(roughness + (patina - 0.5) * 0.15 * rough_detail, 0.30, 0.96);
+			roughness = clamp(roughness + (patina - 0.5) * 0.18 * rough_detail, 0.30, 0.96);
 		}
 
 		// Explicit 12-slice PBR roof atlas (ADR-0043).
 		float tex_w = struct_textures_enabled > 0.5 ? (1.0 - smoothstep(2200.0, 3500.0, d)) : 0.0;
 		if (tex_w > 0.005) {
-			int roof_slice = clamp(roof_materials[roof_index], 0, 11);
+			int roof_slice = roof_slice_base;
 			if (flat_roof && (roof_slice == 4 || roof_slice == 10)) {
 				// Never paint curved clay roof tiles onto a dead-flat horizontal deck.
 				roof_slice = 9;
@@ -403,8 +418,14 @@ void fragment() {
 			vec3 tex_mod = clamp(tex_alb.rgb / 0.80, vec3(0.42), vec3(1.48));
 			colour *= mix(vec3(1.0), tex_mod, tex_w);
 			float slice_rough = SLICE_ROUGHNESS[roof_slice];
+			if (is_slate_roof) {
+				slice_rough = min(slice_rough, 0.62);
+			} else if (is_metal_roof) {
+				slice_rough = min(slice_rough, 0.56);
+			}
 			if (rough_detail > 0.0) {
-				slice_rough = mix(slice_rough, tex_alb.a, rough_detail);
+				float det_r = is_slate_roof ? min(tex_alb.a, 0.66) : tex_alb.a;
+				slice_rough = mix(slice_rough, det_r, rough_detail);
 			}
 			roughness = mix(roughness, slice_rough, tex_w * 0.88);
 			float nrm_w = 1.0 - smoothstep(850.0, 1450.0, d);
@@ -456,19 +477,20 @@ void fragment() {
 				colour *= mix(1.0, 0.86 + 0.24 * gravel_patch, roof_det_w * 0.65);
 			}
 		} else {
-			// Pitched roof articulation: eave gutter grime, hip/slope contrast, and weathered ridge cap.
+			// Pitched roof articulation: deepened eave gutter shadow, crisp ridge cap spine,
+			// and down-slope weathering for clear roof separation from medium altitude (Spec 0154).
 			float rise_t = instanced
 				? clamp(roof_rise_norm, 0.0, 1.0)
 				: clamp((facade.y - body_top) / 3.2, 0.0, 1.0);
 			// Gutter / eave drip darkening at bottom of slope.
-			colour *= mix(0.78, 1.04, smoothstep(0.0, 0.24, rise_t));
-			// Crisp ridge-cap stone/tile highlight along top spine.
-			float ridge_cap = smoothstep(0.84, 0.99, rise_t);
-			colour = mix(colour, colour * 1.18 + vec3(0.015), ridge_cap * 0.48);
+			colour *= mix(0.70, 1.05, smoothstep(0.0, 0.28, rise_t));
+			// Crisp ridge-cap stone/tile spine along top ridge.
+			float ridge_cap = smoothstep(0.86, 0.992, rise_t);
+			colour = mix(colour, colour * 1.24 + vec3(0.018), ridge_cap * 0.56);
 			// Down-slope rain & moss streak variation.
-			if (d < 1800.0) {
+			if (d < 2200.0) {
 				float streak = value_noise(vec2(facade.x * 0.42 + seed * 9.1, facade.y * 0.11));
-				colour *= mix(1.0, 0.82 + 0.28 * streak, (1.0 - smoothstep(900.0, 1800.0, d)) * 0.52);
+				colour *= mix(1.0, 0.78 + 0.34 * streak, (1.0 - smoothstep(1050.0, 2200.0, d)) * 0.58);
 			}
 		}
 	} else {
@@ -891,13 +913,19 @@ void fragment() {
 				}
 			}
 		}
-		// Ground contact damp/dirt skirt (0..2.8 m) and crisp eave overhang shadow line under body_top.
-		if (y < 2.8) {
-			float base_dirt = 0.82 + 0.36 * value_noise(vec2(abs(facade.x) * 0.35, seed * 19.0));
-			colour *= mix(0.62 * base_dirt, 1.0, smoothstep(0.0, 2.8, y));
+		// Deepened ground-contact AO cradle (0..1.15 m), damp/dirt plinth skirt (0..3.2 m),
+		// and crisp eave overhang self-shadow under body_top (Spec 0154).
+		if (y < 3.2) {
+			float base_dirt = 0.84 + 0.32 * value_noise(vec2(abs(facade.x) * 0.35, seed * 19.0));
+			float contact_ao = mix(0.46, 1.0, smoothstep(0.0, 1.15, y));
+			float plinth_ao = mix(0.68 * base_dirt, 1.0, smoothstep(0.0, 3.2, y));
+			colour *= contact_ao * plinth_ao;
 		}
-		float eave_shadow_depth = mix(0.74, 0.58, clamp(kit_facade_params2.z * 2.0, 0.0, 1.0));
-		colour *= mix(1.0, eave_shadow_depth, smoothstep(body_top - 1.15, body_top, y) * step(y, body_top + 0.02));
+		float eave_overhang = clamp(kit_facade_params2.z * 2.0, 0.0, 1.0);
+		float eave_soft = smoothstep(body_top - 1.35, body_top, y) * step(y, body_top + 0.02);
+		float eave_core = smoothstep(body_top - 0.45, body_top, y) * step(y, body_top + 0.02);
+		colour *= mix(1.0, mix(0.70, 0.52, eave_overhang), eave_soft);
+		colour *= mix(1.0, mix(0.84, 0.72, eave_overhang), eave_core);
 	}
 
 	if (scorch > 0.001 || interior_char > 0.001) {
@@ -961,7 +989,7 @@ void fragment() {
 
 	ALBEDO = colour;
 	ROUGHNESS = roughness;
-	float base_spec = (is_roof ? 0.18 : 0.12) + wet_spec_boost;
+	float base_spec = (is_roof ? roof_spec_class : 0.12) + wet_spec_boost;
 #ifdef STRUCTURE_MERGED_BLOCK_INTACT
 	float spec_out = base_spec;
 #else
@@ -985,6 +1013,8 @@ void fragment() {
 			: (fade.x > 0.0 ? vec3(0.5, 0.22, 0.03) : vec3(0.05, 0.66, 0.8));
 #endif
 	}
-	FOG = atmo_fog(mat3(INV_VIEW_MATRIX) * VERTEX, ALBEDO);
-	direct_sun = vec2(sun_factor(CAMERA_POSITION_WORLD + mat3(INV_VIEW_MATRIX) * VERTEX), SPECULAR);
+	vec3 to_frag = mat3(INV_VIEW_MATRIX) * VERTEX;
+	float frag_sun = cloud_sun_share(CAMERA_POSITION_WORLD + to_frag);
+	FOG = atmo_fog_lit(to_frag, ALBEDO, frag_sun);
+	direct_sun = vec2(frag_sun * cloud_sun_light.x, SPECULAR);
 }

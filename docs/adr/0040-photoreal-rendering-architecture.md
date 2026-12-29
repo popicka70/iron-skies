@@ -1,13 +1,17 @@
 # ADR-0040: photoreal rendering — physical light, composed ground and reference-matched acceptance
 
-- **Status:** Accepted (extends [ADR-0025](0025-ground-photorealism-pipeline.md) and [ADR-0009](0009-aircraft-visual-review-loop.md); confirms [ADR-0001](0001-engine-and-language.md))
+- **Status:** Accepted (extends [ADR-0025](0025-ground-photorealism-pipeline.md) and [ADR-0009](0009-aircraft-visual-review-loop.md); confirms [ADR-0001](0001-engine-and-language.md); amended by [ADR-0067](0067-photoreal-finish-atmosphere-clouds-bocage-and-materials.md))
 - **Date:** 2026-12-23
 - **Area:** rendering, terrain, structures, vegetation, aircraft, assets, tools
 - **Related:** [ADR-0008](0008-ortho-imagery-source.md), [ADR-0011](0011-world-structures.md),
   [ADR-0015](0015-open-code-protected-assets.md),
   [ADR-0026](0026-europe-coastal-canopy-and-baked-lod-imagery.md),
+  [ADR-0067](0067-photoreal-finish-atmosphere-clouds-bocage-and-materials.md),
   [spec 0028](../specs/0028-volumetric-3d-clouds.md), [spec 0037](../specs/0037-temporal-aa-experiment.md),
-  [spec 0038](../specs/0038-cockpit-frame-pacing.md), [rendering architecture](../architecture/rendering.md)
+  [spec 0038](../specs/0038-cockpit-frame-pacing.md),
+  [spec 0154](../specs/0154-photoreal-atmosphere-tonemap-bloom-and-optical-finish.md),
+  [spec 0155](../specs/0155-volumetric-cloud-underside-relief-silver-lining-and-skylight.md),
+  [rendering architecture](../architecture/rendering.md)
 
 ## Context
 
@@ -124,6 +128,8 @@ Clouds and weather have their own decision and steps in
 (P2), [0078](../specs/0078-regional-building-kits.md) (P3), [0079](../specs/0079-vegetation-and-canopy.md)
 (P4), [0080](../specs/0080-aircraft-and-cockpit-materials.md) and
 [0081](../specs/0081-sea-and-inland-water.md) (P5).
+
+- **Amended 2026-12-29 ([ADR-0067](0067-photoreal-finish-atmosphere-clouds-bocage-and-materials.md)):** extends P1, P4, and P5 (alongside [ADR-0041](0041-living-weather-and-cloud-light.md) W2/W3) with shadow-aware foreground haze, photographic AgX/optical bloom, exterior optical finish, shutter prop blur, and urban contact AO ([spec 0154](../specs/0154-photoreal-atmosphere-tonemap-bloom-and-optical-finish.md)), volumetric cloud underside relief, silver lining, and spatial skylight ([spec 0155](../specs/0155-volumetric-cloud-underside-relief-silver-lining-and-skylight.md)), two-tier 3D *bocage* hedges & canopy ([spec 0079](../specs/0079-vegetation-and-canopy.md)), and unified layered aircraft/cockpit PBR materials ([spec 0080](../specs/0080-aircraft-and-cockpit-materials.md)), upholding the `8.5 / 16 ms` GPU budgets and rejecting real-time AI post-filters.
 
 **Budget.** Limits on the owner's Radeon RX 9060 XT at 3608×2030, London sideways, clear weather: `High`
 at most 8.5 ms, `Ultra` at most 16 ms median GPU time. After P0 the build measures 7.0 ms and 15.9 ms;

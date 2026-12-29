@@ -113,6 +113,13 @@ public sealed class GraphicsQualityModelTests
         Assert.Equal(GraphicsTonemapMode.Agx, med.Tonemap);
         Assert.Equal(GraphicsTonemapMode.Agx, high.Tonemap);
         Assert.Equal(GraphicsTonemapMode.Agx, ultra.Tonemap);
+
+        // Spec 0154: photographic AgX dynamic range and high-threshold optical bloom (no cloud washout).
+        Assert.InRange(GraphicsQualityModel.PhotographicWhite, 6.5, 8.0);
+        Assert.InRange(GraphicsQualityModel.PhotographicContrast, 1.60, 1.70);
+        Assert.InRange(med.GlowHdrThreshold, 1.50, 1.90);
+        Assert.InRange(high.GlowHdrThreshold, 1.50, 1.90);
+        Assert.InRange(ultra.GlowHdrThreshold, 1.50, 1.90);
     }
 
     [Fact]

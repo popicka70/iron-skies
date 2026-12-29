@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://df1arlmefve2e"
+path="res://.godot/imported/optical_finish.glsl-638999e8ece6e1e2c45868d199429dca.res"
+
+[deps]
+
+source_file="res://assets/shaders/optical_finish.glsl"
+dest_files=["res://.godot/imported/optical_finish.glsl-638999e8ece6e1e2c45868d199429dca.res"]
+
+[params]
+
