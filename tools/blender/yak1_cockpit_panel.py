@@ -89,6 +89,15 @@ def build_panel_and_sight(c) -> None:
     for name, x, z, r, action in central_gauges:
         c.instrument(name, x, gy_c, z, r, action, bezel_mat="black")
 
+    # KI-11 top-center compass hooded rectangular drum-window bezel framing live DirectionCard (R1-11)
+    join_meshes("KI-11 compass hood", [
+        c.box("KI-11 drum hood top", (0.000, gy_c - .016, .534), (.058, .012, .015), "black", .002),
+        c.box("KI-11 drum hood bot", (0.000, gy_c - .015, .490), (.058, .010, .015), "black", .002),
+        c.box("KI-11 drum side L", (-.027, gy_c - .015, .512), (.008, .010, .052), "black", .0015),
+        c.box("KI-11 drum side R", (.027, gy_c - .015, .512), (.008, .010, .052), "black", .0015),
+        c.rod("KI-11 lubber wire", (0.000, gy_c - .016, .492), (0.000, gy_c - .016, .532), .0010, "yellow", 8),
+    ], c.group)
+
     # VD-12 Altimeter 1000-m sub-dial & live thousands needle
     c.face("Altimeter thousands inset", (-.086, gy_c - .009, .497), .0105, "AltitudeThousands")
     c.needle("NeedleAltitudeThousands", (-.086, gy_c - .012, .497), .0105, .0008)
@@ -110,11 +119,12 @@ def build_panel_and_sight(c) -> None:
         c.disk("Gun handle ferrule top", (hx, gy_w - .014, .507), .0096, .005, "steel", 12, (0, 0, 1))
         c.disk("Gun handle ferrule bot", (hx, gy_w - .014, .447), .0096, .005, "steel", 12, (0, 0, 1))
 
-    # Three compact red pneumatic gun-charging levers (two port upper wing, one stbd upper wing)
-    for lx, lz in ((-.186, .488), (-.214, .468), (.186, .488)):
-        c.box("Pneumatic charger base", (lx, gy_w - .003, lz), (.016, .014, .018), "frame", .002)
-        c.rod("Pneumatic charger stalk", (lx, gy_w - .005, lz), (lx, gy_w - .022, lz + .010), .0030, "steel", 10)
-        c.knob_sculpted("Pneumatic charger knob", lx, gy_w - .025, lz + .012, .0065, .0075, .0065, "red")
+    # Three authentic flat red horizontal pneumatic gun-charging paddles BELOW the wooden grips (R1-11):
+    # 1 below LEFT wooden charging grip, 2 below RIGHT wooden charging grip (sim_il2_yak1_panel_controls_4k.jpg)
+    for lx, lz in ((-.166, .392), (.166, .392), (.220, .392)):
+        c.box("Pneumatic charger base", (lx, gy_w - .003, lz), (.020, .012, .016), "frame", .002)
+        c.disk("Pneumatic charger pivot", (lx, gy_w - .010, lz), .0055, .008, "steel", 10, (0, 1, 0))
+        c.box("Pneumatic charger paddle", (lx, gy_w - .014, lz), (.030, .007, .009), "red", .002)
 
     # Left lower wing: live Fuel gauge (NeedleFuel), rotary Magneto switch (0-1-2-1+2), PBP-1 rheostat
     c.instrument("Fuel", -.186, gy_w, .348, .024, "needle", bezel_mat="black")
@@ -176,20 +186,19 @@ def build_panel_and_sight(c) -> None:
     # Right-side sun-filter flip knob
     c.disk("PBP-1 filter knob", (.036, sy + .004, .666), .0065, .010, "black", 14, (1, 0, 0))
 
-    # Twin thin iron ring-and-bead backup sights flanking the PBP-1 (sim_il2_yak1_s69_pilot_eye_gunsight_4k.jpg)
-    # Kept off centerline (x = +-0.044) so 0 deg / -2 deg boreline stays 100% clear!
-    for side in (-1, 1):
-        bx = side * 0.046
-        c.rod("Backup sight rear stalk", (bx, sy - .016, .678), (bx, sy - .016, .716), .0016, "frame", 8)
-        ring_pts = [
-            (bx + .0085 * math.cos(math.tau * i / 16), sy - .016, .724 + .0085 * math.sin(math.tau * i / 16))
+    # Authentic SINGLE LEFT-SIDE compact ring-and-bead backup sight mounted directly onto PBP-1 housing (R1-04)
+    # (NO duplicate right ring, NO tall vertical poles running down to the glare deck!)
+    bx = -0.044
+    join_meshes("Backup sight assembly", [
+        c.box("Backup sight bracket", (bx + .008, sy - .004, .678), (.022, .036, .008), "olive", .0015),
+        c.rod("Backup sight rear stalk", (bx, sy - .016, .678), (bx, sy - .016, .712), .0018, "frame", 8),
+        c.tube("Backup sight iron ring", [
+            (bx + .0072 * math.cos(math.tau * i / 16), sy - .016, .719 + .0072 * math.sin(math.tau * i / 16))
             for i in range(17)
-        ]
-        c.tube("Backup sight iron ring", ring_pts, .0014, "frame", 2)
-        join_meshes("Backup sight front post", [
-            c.rod("Backup sight front pin", (bx, sy + .085, .568), (bx, sy + .085, .712), .0016, "frame", 8),
-            c.disk("Backup sight front foot", (bx, sy + .085, .571), .0055, .009, "frame", 10, (0, 0, 1)),
-        ], c.group)
+        ], .0013, "frame", 2),
+        c.rod("Backup sight fwd arm", (bx, sy - .004, .678), (bx, sy + .046, .678), .0024, "olive", 8),
+        c.rod("Backup sight front pin", (bx, sy + .046, .678), (bx, sy + .046, .719), .0015, "frame", 8),
+    ], c.group)
 
     # Rounded-top combiner glass (`ReflectorPane`) with exact vertex centroid on (0.0, 0.010, 0.720)
     # Matching 7 evenly spaced bottom vertices against 7 curved top-arch vertices keeps Δz = 0.0 mm!

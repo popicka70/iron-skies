@@ -55,19 +55,19 @@ YAK1_DIALS: dict[str, tuple] = {
         tuple(-135.0 + 270.0 * (m * 100.0 - 300.0) / 1300.0 for m in (3, 5, 7, 9, 11, 13, 15, 16)),
         2,
     ),
-    # TVE-41 Coolant temp (Linear 0..120 C -> -135..+135 deg)
+    # TVE-41 Coolant temp (Linear 0..120 C -> -135..+135 deg, distinct 6-mark scale from EM-3 oil temp, R1-11)
     "Coolant": (
-        "ВОДА", "°C · ТВЭ-41",
-        (0, 20, 40, 60, 80, 100, 120),
-        tuple(range(-135, 136, 45)),
+        "Т° ВОДЫ", "°C · ТВЭ-41",
+        (20, 40, 60, 80, 100, 120),
+        (-90, -45, 0, 45, 90, 135),
         2,
     ),
-    # TUE-48 Oil temp / 3-in-1 engine gauge (Linear 0..120 C -> -135..+135 deg)
+    # EM-3 / TUE-48 Oil temp (Linear 0..120 C -> -135..+135 deg, distinct 5-mark scale + lower oil-press band, R1-11)
     "OilTemp": (
-        "МАСЛО", "°C · ТМ-48",
-        (0, 20, 40, 60, 80, 100, 120),
-        tuple(range(-135, 136, 45)),
-        2,
+        "Т° МАСЛА", "ЭМ-3 · °C",
+        (0, 30, 60, 90, 120),
+        (-135, -67.5, 0, 67.5, 135),
+        3,
     ),
     # Auxiliary static oil pressure (kg/cm2)
     "OilPressure": (
@@ -137,6 +137,8 @@ YAK1_PLACARDS: dict[str, tuple[str, str, float, str]] = {
     "Magneto": ("МАГНЕТО", "0 · 1 · 2 · 1+2", 2.8, "dark"),
     "GearLamps": ("ШАССИ", "УБР · ВЫП", 2.93, "dark"),
     "Oxygen": ("КПА-3бис", "КИСЛОРОД", 3.86, "dark"),
+    "Radio": ("РСИ-4", "ПРИЕМ · ПЕРЕД", 2.40, "dark"),
+    "FirstAid": ("АПТЕЧКА", "ПЕРВАЯ ПОМОЩЬ", 2.20, "dark"),
 }
 
 ATLAS_SLOTS: dict[str, int] = {k: i for i, k in enumerate(YAK1_DIALS)}
@@ -264,9 +266,15 @@ def generate_yak1_atlas(path: str) -> None:
             # Stylized horizon wing silhouette
             draw.line((c - 86, c + 4, c + 86, c + 4), fill=muted, width=4)
         elif name == "Direction":
-            # KI-11 top-center compass housing ring
-            draw.ellipse((c - 188, c - 188, c + 188, c + 188), outline=muted, width=4)
-            draw.polygon([(c, c - 196), (c - 12, c - 170), (c + 12, c - 170)], fill=ink)
+            # KI-11 top-center compass drum-window housing (authentic rectangular reading cutout, R1-11)
+            draw.rounded_rectangle((c - 135, c - 90, c + 135, c + 22), radius=14,
+                                   fill=(14, 16, 18), outline=muted, width=4)
+            draw.line((c, c - 86, c, c + 18), fill=(224, 180, 56), width=5)
+            draw.text((c, c + 78), "КИ-11", font=fonts[24], fill=muted, anchor="mm")
+        elif name == "OilTemp":
+            # Distinct lower EM-3 triple-engine gauge decorative sub-bar (visually distinct from TVE-41 water temp)
+            draw.arc((c - 138, c - 138, c + 138, c + 138), 35, 145, fill=(140, 146, 138), width=5)
+            draw.text((c, c + 126), "ДАВЛ", font=fonts[16], fill=muted, anchor="mm")
         elif name == "Compass":
             draw.ellipse((c - 124, c - 124, c + 124, c + 124), outline=(72, 78, 80), width=3)
             for off in (-18, 18):
@@ -364,29 +372,29 @@ def generate_surface_maps(tmp_dir: Path) -> dict[str, tuple[str, str, str]]:
     crinkle_h = 0.52 * _tile_noise(140) + 0.32 * _tile_noise(72) + 0.16 * _tile_noise(24)
     crinkle = _pack((26, 28, 30), crinkle_h, 16.0, 2.4, 184, 24, 18, 12, 52)
 
-    # 2. Satin Soviet A-14 Steel-Grey Enamel (#68737c) - smooth painted aircraft sheet metal
+    # 2. Matte Weathered Soviet A-14 Steel Grey-Blue (#666c70, neutral steel-grey, NOT royal blue, R1-10)
     a14_h = 0.22 * _tile_noise(64) + 0.45 * _tile_noise(24) + 0.33 * _tile_noise(10)
-    a14 = _pack((104, 115, 124), a14_h, 14.0, 0.70, 142, 18, 38, 72, 156)
+    a14 = _pack((102, 108, 112), a14_h, 14.0, 0.70, 168, 18, 28, 70, 148)
 
-    # 3. Welded KhMA Tubular Steel Truss (satin A-14 painted steel tubes)
+    # 3. Welded KhMA Tubular Steel Truss (weathered satin A-14 painted steel tubes)
     tube_h = 0.20 * _tile_noise(64) + 0.45 * _tile_noise(20) + 0.35 * _tile_noise(8)
-    tubular = _pack((110, 121, 130), tube_h, 14.0, 0.65, 118, 16, 62, 76, 162)
+    tubular = _pack((108, 114, 118), tube_h, 14.0, 0.65, 144, 16, 48, 74, 156)
 
     # 4. Matte Dark Anti-Glare Forward Cowl Hood (#24282b)
     frame_h = 0.25 * _tile_noise(72) + 0.45 * _tile_noise(24) + 0.30 * _tile_noise(10)
-    frame = _pack((36, 40, 44), frame_h, 12.0, 0.85, 162, 18, 30, 20, 66)
+    frame = _pack((36, 40, 44), frame_h, 12.0, 0.85, 174, 18, 24, 20, 64)
 
-    # 5. Clean Smooth Matte A-14 Interior Sidewall Backing (NO corduroy moire, NO stripes!)
+    # 5. Clean Smooth Matte A-14 Interior Sidewall Backing (NO corduroy moire, neutral A-14 steel grey!)
     wall_h = 0.18 * _tile_noise(40) + 0.48 * _tile_noise(16) + 0.34 * _tile_noise(7)
-    wall = _pack((96, 107, 115), wall_h, 12.0, 0.45, 188, 16, 12, 68, 142)
+    wall = _pack((94, 100, 104), wall_h, 12.0, 0.45, 194, 16, 10, 66, 136)
 
     # 6. Authentic Olive-Khaki Painted Metal (PBP-1 reflector body, radiator valves)
     olive_h = 0.24 * _tile_noise(72) + 0.46 * _tile_noise(24) + 0.30 * _tile_noise(10)
     olive = _pack((78, 86, 60), olive_h, 14.0, 0.90, 156, 20, 34, 46, 118)
 
-    # 7. Warm Dark-Brown Stitched Leather (forehead crash pad, quilted seat backrest, pedal straps)
+    # 7. Warm Chestnut/Saddle-Brown Stitched Leather (bright enough so quilted seatback ribs read cleanly in shadow, R1-12)
     lth_h = 0.34 * _tile_noise(84) + 0.42 * _tile_noise(28) + 0.24 * _tile_noise(10)
-    leather = _pack((74, 46, 30), lth_h, 18.0, 1.45, 166, 22, 4, 34, 116)
+    leather = _pack((108, 69, 46), lth_h, 20.0, 1.50, 164, 22, 4, 48, 152)
 
     # 8. Braided Olive-Drab Grip Cord Wrap (spade control stick & curved panel arch grips)
     yy = np.linspace(0, math.tau * 22.0, n, endpoint=False, dtype=np.float32)[:, None]

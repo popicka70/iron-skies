@@ -77,24 +77,26 @@ def build_sidewall_controls(c, wall_x_fn) -> None:
     # Twin Star Air Valves & Air Pressure Gauge
     # =========================================================================
 
-    # 1. Upper-sill recessed black Electrical Switchboard (port sill, y = -0.52..-0.30, z = 0.432)
-    ex, ey, ez = -.302, -.410, .430
+    # 1. Upper-sill recessed A-14 framed Electrical Switchboard seated cleanly into sill panel (NO dangling brown box, R1-11)
+    ex, ey, ez = -.308, -.410, .434
     ewx = wall_x_fn(-1, ey, ez)
     sw_parts = [
-        c.box("Port electrical board", (ex, ey, ez), (.034, .188, .054), "black", .004),
-        c.rod("Electrical board mount F", (ex, ey + .065, ez), (ewx, ey + .065, ez), .006, "tubular", 8),
-        c.rod("Electrical board mount A", (ex, ey - .065, ez), (ewx, ey - .065, ez), .006, "tubular", 8),
+        c.box("Port electrical surround", (ex - .004, ey, ez), (.024, .210, .064), "paint", .004),
+        c.box("Port electrical face", (ex + .005, ey, ez), (.014, .182, .050), "frame", .002),
+        c.rod("Electrical board mount F", (ex, ey + .072, ez), (ewx, ey + .072, ez), .006, "tubular", 8),
+        c.rod("Electrical board mount A", (ex, ey - .072, ez), (ewx, ey - .072, ez), .006, "tubular", 8),
     ]
-    for i in range(5):
-        sy = ey + .066 - i * .030
-        sw_parts.append(c.disk("Switch nut", (ex + .018, sy, ez - .007), .0048, .005, "steel", 10, (1, 0, 0)))
-        sw_parts.append(c.rod("Switch toggle", (ex + .020, sy, ez - .007), (ex + .034, sy, ez + .001),
-                              .0022, "red" if i == 0 else "alloy", 8))
-    # Two small dimmer rheostats at aft end of switchboard
-    for ry in (ey - .068, ey - .084):
-        sw_parts.append(c.disk("Panel rheostat", (ex + .020, ry, ez - .005), .0075, .008, "bakelite_brown", 12, (1, 0, 0)))
+    for i in range(4):
+        sy = ey + .046 - i * .028
+        sw_parts.append(c.disk("Switch nut", (ex + .013, sy, ez - .006), .0045, .005, "steel", 10, (1, 0, 0)))
+        sw_parts.append(c.rod("Switch toggle", (ex + .015, sy, ez - .006), (ex + .029, sy, ez + .002),
+                              .0020, "alloy", 8))
+    # Twin rotary dimmer knobs flanking the switch cluster (Освещ & Прицел)
+    for ry in (ey + .072, ey - .068):
+        sw_parts.append(c.disk("Panel rheostat", (ex + .014, ry, ez - .004), .0080, .008, "black", 14, (1, 0, 0)))
+        sw_parts.append(c.box("Rheostat pointer", (ex + .019, ry, ez - .004), (.003, .012, .003), "ink", .0005))
     join_meshes("Port electrical switchboard", sw_parts, c.group)
-    c.placard_side("Electrical", ex + .020, ey + .008, ez + .014, .092, .018, normal_x=1.0)
+    c.placard_side("Electrical", ex + .015, ey + .004, ez + .014, .092, .018, normal_x=1.0)
 
     # 2. Forward Spoked Elevator Trim Handwheel (port forward wall next to left panel wing)
     _spoked_handwheel(
@@ -119,50 +121,52 @@ def build_sidewall_controls(c, wall_x_fn) -> None:
     ], c.group)
     c.placard_side("FuelCock", fx + .006, fy, fz - .024, .052, .016, normal_x=1.0)
 
-    # 5. Open-rack Klimov M-105PA Throttle / Prop / Mixture / Supercharger Quadrant (port mid-forward)
+    # 5. Authentic Yak-1 Sleek Narrow Angled Throttle/Prop/Mixture Rail (YELLOW throttle, BLUE prop/mix discs, R1-11)
+    #    Matches sim_il2_yak1_left_console_4k.jpg 1:1 (replaces generic wide 3-slot black box!)
     qx, qy, qz = -.288, -.288, .312
     quad_parts = [
-        c.box("Port quadrant frame", (qx, qy, qz), (.058, .165, .048), "paint", .004),
-        c.rod("Quadrant wall brace F", (qx, qy + .062, qz), (wall_x_fn(-1, qy + .062, qz), qy + .062, qz), .007, "tubular", 8),
-        c.rod("Quadrant wall brace A", (qx, qy - .062, qz), (wall_x_fn(-1, qy - .062, qz), qy - .062, qz), .007, "tubular", 8),
+        c.box("Port quadrant rail", (qx, qy, qz), (.042, .170, .026), "frame", .003, rotation=(.11, 0, 0)),
+        c.rod("Quadrant wall brace F", (qx, qy + .064, qz), (wall_x_fn(-1, qy + .064, qz), qy + .064, qz), .007, "tubular", 8),
+        c.rod("Quadrant wall brace A", (qx, qy - .064, qz), (wall_x_fn(-1, qy - .064, qz), qy - .064, qz), .007, "tubular", 8),
     ]
-    for lx, ly_tip, lz_tip, gmat, lname, aname in (
-        (-.302, -.238, .422, "black", "Throttle", "ThrottleLever"),
-        (-.282, -.274, .406, "alloy", "PropPitch", "PropLever"),
-        (-.264, -.306, .392, "red", "Mixture", "MixtureLever"),
+    for lx, ly_base, ly_tip, lz_tip, gmat, lname, aname in (
+        (-.292, -.245, -.215, .418, "yellow", "Throttle", "ThrottleLever"),
+        (-.278, -.288, -.278, .382, "blue", "PropPitch", "PropLever"),
+        (-.286, -.334, -.328, .372, "blue", "Mixture", "MixtureLever"),
     ):
-        quad_parts.append(c.box("Quadrant guide slot", (lx, qy - .004, qz + .024), (.008, .112, .007), "frame", .0015))
+        quad_parts.append(c.box("Quadrant guide slot", (lx, ly_base, qz + .014), (.006, .048, .005), "black", .001))
         arm_parts = [c.tube(
             f"{lname} lever arm",
-            [(lx, qy, qz), (lx, qy - .004, qz + .048), (lx, ly_tip, lz_tip)],
-            .0048, "steel", 3,
+            [(lx, ly_base, qz), (lx + .004, (ly_base + ly_tip) * 0.5, (qz + lz_tip) * 0.5), (lx + .006, ly_tip, lz_tip)],
+            .0044, "steel", 3,
         )]
         if lname == "Throttle":
-            arm_parts.append(c.rod("Throttle grip", (lx - .020, ly_tip, lz_tip), (lx + .020, ly_tip, lz_tip), .0105, "rubber", 16))
-            arm_parts.append(c.disk("Throttle R/T button", (lx - .022, ly_tip, lz_tip), .0048, .004, "red", 12, (1, 0, 0)))
+            # Iconic Yak-1 tall angled YELLOW oval throttle grip (sim_il2_yak1_left_console_4k.jpg)
+            arm_parts.append(c.rod("Throttle grip", (lx - .014, ly_tip, lz_tip), (lx + .026, ly_tip, lz_tip), .0105, "yellow", 16))
+            arm_parts.append(c.disk("Throttle cap", (lx + .027, ly_tip, lz_tip), .0092, .004, "yellow", 14, (1, 0, 0)))
         else:
-            arm_parts.append(c.knob_sculpted(f"{lname} knob", lx, ly_tip, lz_tip, .0085, .010, .0085, gmat))
-        c.animated_specs.append((aname, arm_parts, (lx, qy, qz), None))
+            # Signature flat circular BLUE/yellow-banded disc knobs for Prop Pitch & Mixture/Supercharger
+            arm_parts.append(c.disk(f"{lname} disc", (lx + .006, ly_tip, lz_tip), .0115, .008, "blue", 16, (1, 0, 0)))
+            arm_parts.append(c.disk(f"{lname} band", (lx + .006, ly_tip, lz_tip), .0100, .009, "yellow", 14, (1, 0, 0)))
+        c.animated_specs.append((aname, arm_parts, (lx, ly_base, qz), None))
 
-    # 2-speed M-105PA supercharger lever mounted on forward end of quadrant
-    quad_parts.append(c.strip("Supercharger lever", (-.272, -.218, .326), (-.260, -.204, .378), .006, .006, "steel"))
-    quad_parts.append(c.knob_sculpted("Supercharger knob", -.258, -.202, .382, .0075, .0075, .0075, "yellow"))
     join_meshes("Port throttle quadrant", quad_parts, c.group)
-    c.placard_side("Power", qx + .032, qy, qz - .002, .072, .018, normal_x=1.0)
+    c.placard_side("Power", qx + .024, qy, qz - .002, .072, .018, normal_x=1.0)
 
-    # 6. Authentic PORT Pneumatic Gear & Flap Selector Levers (right aft of throttle quadrant!)
+    # 6. Authentic PORT Pneumatic Gear & Flap Selector Levers (matte-grey cylindrical handles w/ silver top caps, R1-11)
     gx_p, gy_p, gz_p = -.288, -.435, .282
     join_meshes("Port pneumatic selector", [
-        c.box("Pneumatic valve body", (gx_p, gy_p, gz_p), (.052, .118, .048), "paint", .004),
+        c.box("Pneumatic valve rail", (gx_p, gy_p, gz_p), (.042, .122, .028), "frame", .003, rotation=(.11, 0, 0)),
         c.rod("Pneumatic wall brace", (gx_p, gy_p, gz_p), (wall_x_fn(-1, gy_p, gz_p), gy_p, gz_p), .007, "tubular", 8),
     ], c.group)
-    c.placard_side("Pneumatic", gx_p + .029, gy_p, gz_p - .004, .070, .018, normal_x=1.0)
-    for ly, lmat, aname in ((-.405, "red", "GearLever"), (-.462, "alloy", "FlapLever")):
+    c.placard_side("Pneumatic", gx_p + .024, gy_p, gz_p - .004, .070, .018, normal_x=1.0)
+    for ly, dz_h, aname in ((-.405, .078, "GearLever"), (-.462, .064, "FlapLever")):
         arm = [
-            c.strip(f"{aname} arm", (gx_p + .014, ly, gz_p + .010), (gx_p + .038, ly + .012, gz_p + .068), .006, .005, "steel"),
-            c.knob_sculpted(f"{aname} knob", gx_p + .040, ly + .014, gz_p + .072, .0085, .0085, .0085, lmat),
+            c.strip(f"{aname} arm", (gx_p + .010, ly, gz_p + .008), (gx_p + .026, ly + .010, gz_p + dz_h - .014), .006, .005, "steel"),
+            c.rod(f"{aname} handle", (gx_p + .024, ly + .009, gz_p + dz_h - .022), (gx_p + .030, ly + .012, gz_p + dz_h), .0082, "frame", 14),
+            c.disk(f"{aname} top cap", (gx_p + .030, ly + .012, gz_p + dz_h + .001), .0078, .004, "alloy", 14, (0, 0, 1)),
         ]
-        c.animated_specs.append((aname, arm, (gx_p + .014, ly, gz_p + .010), None))
+        c.animated_specs.append((aname, arm, (gx_p + .010, ly, gz_p + .008), None))
 
     # 7. Twin Aft Star-Shaped Pneumatic Air Valves & Port Air-Pressure Gauge
     _star_valve(c, "Main air bottle valve", -.272, -.552, .266, -1, wall_x_fn, mat_key="frame", lobes=5)
@@ -191,36 +195,38 @@ def build_sidewall_controls(c, wall_x_fn) -> None:
     )
     c.placard_side("OilRad", .284, -.124, .368, .066, .016, normal_x=-1.0)
 
-    # 2. Detailed KPA-3bis Oxygen Regulator (sculpted slate-blue/steel body, silver perforated mixing wheel,
-    #    twin angled oxygen dials, brass valve unions, corrugated breathing hose - NOT a bright blue cube!)
+    # 2. Contoured Cast-Metal KPA-3bis Oxygen Regulator (authentic cylindrical cast valve body + gleaming silver
+    #    perforated mixing wheel + twin recessed dials + corrugated hose — NO bright teal brick!, R1-11)
     ox_x, ox_y, ox_z = .282, -.300, .358
     ox_wx = wall_x_fn(1, ox_y, ox_z)
     kpa_parts = [
-        c.box("KPA-3bis regulator body", (ox_x, ox_y, ox_z), (.046, .112, .076), "blue", .006),
-        c.box("KPA-3bis top manifold", (ox_x, ox_y, ox_z + .040), (.038, .086, .016), "steel", .003),
-        c.rod("KPA-3bis wall mount F", (ox_x + .010, ox_y + .038, ox_z), (ox_wx, ox_y + .038, ox_z), .007, "tubular", 8),
-        c.rod("KPA-3bis wall mount A", (ox_x + .010, ox_y - .038, ox_z), (ox_wx, ox_y - .038, ox_z), .007, "tubular", 8),
+        # Contoured cast-metal backplate & cylindrical diaphragm drum matching sim_il2_yak1_right_console_4k.jpg
+        c.box("KPA-3bis mounting bracket", (ox_x + .010, ox_y, ox_z), (.020, .096, .058), "frame", .004),
+        c.disk("KPA-3bis diaphragm drum", (ox_x - .004, ox_y + .022, ox_z - .004), .028, .034, "steel", 24, (1, 0, 0)),
+        c.disk("KPA-3bis gauge pod", (ox_x - .002, ox_y - .022, ox_z - .002), .026, .036, "frame", 20, (1, 0, 0)),
+        c.rod("KPA-3bis top pipe", (ox_x, ox_y + .038, ox_z + .026), (ox_x, ox_y - .036, ox_z + .026), .0065, "steel", 12),
+        c.rod("KPA-3bis wall mount F", (ox_x + .010, ox_y + .036, ox_z), (ox_wx, ox_y + .036, ox_z), .007, "tubular", 8),
+        c.rod("KPA-3bis wall mount A", (ox_x + .010, ox_y - .036, ox_z), (ox_wx, ox_y - .036, ox_z), .007, "tubular", 8),
         # Prominent brushed-silver perforated mixing handwheel on forward-inboard face
-        c.disk("KPA-3bis mixing wheel", (ox_x - .028, ox_y + .026, ox_z - .004), .020, .009, "alloy", 20, (1, 0, 0)),
-        c.disk("KPA-3bis wheel boss", (ox_x - .034, ox_y + .026, ox_z - .004), .007, .008, "steel", 12, (1, 0, 0)),
+        c.disk("KPA-3bis mixing wheel", (ox_x - .026, ox_y + .022, ox_z - .004), .021, .009, "alloy", 22, (1, 0, 0)),
+        c.disk("KPA-3bis wheel boss", (ox_x - .032, ox_y + .022, ox_z - .004), .0075, .008, "steel", 12, (1, 0, 0)),
         # Brass oxygen shutoff T-valve & hose fitting
-        c.disk("KPA-3bis brass union", (ox_x - .016, ox_y - .040, ox_z - .034), .010, .018, "brass", 12, (0, 0, 1)),
-        c.box("KPA-3bis shutoff lever", (ox_x - .026, ox_y - .036, ox_z + .020), (.012, .024, .007), "red", .0015),
+        c.disk("KPA-3bis brass union", (ox_x - .014, ox_y - .036, ox_z - .034), .010, .018, "brass", 12, (0, 0, 1)),
+        c.box("KPA-3bis shutoff lever", (ox_x - .022, ox_y - .034, ox_z + .020), (.011, .022, .006), "red", .0015),
     ]
-    # Small dark perforation dimples around the silver KPA-3bis mixing wheel
     for k in range(6):
         a = math.tau * k / 6.0
-        kpa_parts.append(c.disk("KPA wheel hole", (ox_x - .033, ox_y + .026 + .012 * math.cos(a), ox_z - .004 + .012 * math.sin(a)),
+        kpa_parts.append(c.disk("KPA wheel hole", (ox_x - .031, ox_y + .022 + .013 * math.cos(a), ox_z - .004 + .013 * math.sin(a)),
                                 .0028, .002, "black", 8, (1, 0, 0)))
     join_meshes("KPA-3bis oxygen regulator", kpa_parts, c.group)
     # Corrugated black rubber breathing hose kept separate so KPA-3bis bounding box stays on regulator body
     c.tube("Oxygen breathing hose", [
-        (ox_x - .016, ox_y - .040, ox_z - .038),
-        (ox_x - .024, ox_y - .095, ox_z - .092),
+        (ox_x - .014, ox_y - .036, ox_z - .038),
+        (ox_x - .022, ox_y - .095, ox_z - .092),
         (.264, -.460, .210),
         (.288, -.565, .205),
     ], .0095, "rubber", 4)
-    c.placard_side("Oxygen", ox_x - .026, ox_y, ox_z + .030, .054, .014, normal_x=-1.0)
+    c.placard_side("Oxygen", ox_x - .014, ox_y, ox_z + .036, .054, .014, normal_x=-1.0)
 
     # Twin small KPA-3bis dials (supply pressure & altitude flow) angled cleanly toward pilot eye
     kpa_n = Vector((-0.88, -0.34, 0.32)).normalized()
@@ -256,17 +262,28 @@ def build_sidewall_controls(c, wall_x_fn) -> None:
         c.rod("Oil injector wall mount", (.276, -.272, .218), (wall_x_fn(1, -.272, .218), -.272, .218), .007, "tubular", 8),
     ], c.group)
 
-    # Compact aft starboard RSI-4 remote control head & map pocket / first-aid tin
+    # Compact aft starboard RSI-4 remote control head & detailed First-Aid tin (R1-12: crisp dials/stencils, no blank box!)
     rx, ry, rz = .294, -.592, .358
     join_meshes("RSI-4 radio controller", [
-        c.box("RSI-4 box", (rx, ry, rz), (.048, .112, .068), "black", .005),
+        c.box("RSI-4 box", (rx, ry, rz), (.046, .112, .072), "paint", .005),
+        c.box("RSI-4 face bezel", (rx - .022, ry, rz), (.006, .096, .058), "frame", .002),
         c.rod("RSI-4 wall mount", (rx, ry, rz), (wall_x_fn(1, ry, rz), ry, rz), .007, "tubular", 8),
-        c.disk("RSI-4 tuning knob", (rx - .028, ry + .022, rz - .008), .010, .010, "bakelite_brown", 14, (1, 0, 0)),
-        c.disk("RSI-4 volume knob", (rx - .028, ry - .022, rz - .008), .0085, .009, "black", 12, (1, 0, 0)),
+        c.disk("RSI-4 tuning dial", (rx - .027, ry + .022, rz + .004), .015, .008, "alloy", 16, (1, 0, 0)),
+        c.disk("RSI-4 tuning knob", (rx - .031, ry + .022, rz + .004), .0085, .008, "black", 14, (1, 0, 0)),
+        c.disk("RSI-4 volume knob", (rx - .028, ry - .024, rz - .012), .0085, .009, "bakelite_brown", 12, (1, 0, 0)),
+        c.rod("RSI-4 mode toggle", (rx - .026, ry - .024, rz + .014), (rx - .036, ry - .024, rz + .018), .0020, "alloy", 8),
     ], c.group)
-    # Map pocket / first-aid case tucked on lower aft starboard wall
-    c.box("Starboard map and first-aid case", (.298, -.615, .232), (.036, .125, .092), "paint", .005)
-    c.rod("Map case clasp", (.279, -.615, .270), (.279, -.615, .254), .0035, "steel", 8)
+    c.placard_side("Radio", rx - .027, ry - .002, rz + .022, .048, .020, normal_x=-1.0)
+    # Detailed aft starboard First-Aid case with crisp red-cross emblem & clasp (sim_il2_yak1_right_console_4k.jpg)
+    join_meshes("Starboard map and first-aid case", [
+        c.box("First-aid tin body", (.298, -.615, .232), (.036, .122, .090), "paint", .005),
+        c.rod("First-aid wall mount", (.300, -.615, .232), (wall_x_fn(1, -.615, .232), -.615, .232), .006, "tubular", 8),
+        c.disk("First-aid emblem oval", (.279, -.615, .226), .026, .003, "ink", 18, (1, 0, 0)),
+        c.box("First-aid cross H", (.277, -.615, .226), (.003, .034, .010), "red", .0005),
+        c.box("First-aid cross V", (.277, -.615, .226), (.003, .010, .034), "red", .0005),
+        c.box("First-aid clasp", (.279, -.615, .268), (.006, .016, .014), "steel", .001),
+    ], c.group)
+    c.placard_side("FirstAid", .278, -.615, .260, .044, .020, normal_x=-1.0)
 
     # 5. Subtle Starboard Copper/Steel Hydraulic Lines along lower truss & Upper Canopy-Lock Lever
     pipe_ys = [-0.66, -0.44, -0.22, -0.02]

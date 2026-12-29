@@ -3,24 +3,24 @@
   "source": "yak1_lod0.glb",
   "bounds": {
     "min": [
-      -4.9955,
+      -4.9959,
       -5.3705,
       -1.76
     ],
     "max": [
-      4.9955,
+      4.9959,
       3.128,
       1.5806
     ],
     "size": [
-      9.991,
+      9.9919,
       8.4985,
       3.3406
     ]
   },
   "expected_span_m": 10.0,
   "expected_length_m": 8.48,
-  "triangles": 64698,
+  "triangles": 64429,
   "objects": 98,
   "meshes": 75,
   "materials": [
