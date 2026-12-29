@@ -296,9 +296,18 @@ internal static class PhysicalAtmosphere
         environment.FogLightColor = SkyAtmosphereApplier.ToColor(ToSrgb(s_shown.HazeColor));
     }
 
+    // Center/ground-weighted metering matrix for the 3x3 view grid (y = -1 ground, 0 horizon, +1 sky).
+    private static readonly double[] ViewMeterWeights =
+    [
+        1.10, 1.30, 1.10, // lower (ground / foreground)
+        1.20, 1.50, 1.20, // center (horizon / target)
+        0.60, 0.70, 0.60, // upper (sky / sun glare)
+    ];
+
     /// <summary>
     /// Exposure of the picture relative to the base exposure, for a view direction. Brightness comes from
-    /// the calculated sky and ground in nine directions, so nothing is read back from the GPU.
+    /// the calculated sky and ground in nine center/ground-weighted log-average directions, so bright sky
+    /// corners do not over-darken foreground terrain and nothing is read back from the GPU.
     /// </summary>
     public static float ViewExposure(Basis view, float fovDeg, double deltaSeconds, bool force)
     {
@@ -307,20 +316,21 @@ internal static class PhysicalAtmosphere
             return 1.0f;
         }
 
-        double sum = 0.0;
+        Span<double> samples = stackalloc double[9];
+        int index = 0;
         float half = Mathf.Tan(Mathf.DegToRad(fovDeg) * 0.5f);
         for (int y = -1; y <= 1; y++)
         {
             for (int x = -1; x <= 1; x++)
             {
                 Vector3 d = (view * new Vector3(x * half, y * half * 0.6f, -1.0f)).Normalized();
-                // Limited, so that the glow around the sun darkens the picture but does not black it out.
-                sum += Math.Min(s_shown.SkyRadiance(d.X, d.Y, d.Z).Luminance, 3.0);
+                samples[index++] = s_shown.SkyRadiance(d.X, d.Y, d.Z).Luminance;
             }
         }
 
+        double metered = ExposureModel.MeterViewLuminance(samples, ViewMeterWeights, cap: 3.0);
         double wanted = 0.26 * s_shown.RelativeLight * s_shown.Exposure;
-        double target = ExposureModel.TargetStops(sum / 9.0, wanted);
+        double target = ExposureModel.TargetStops(metered, wanted);
         s_stops = force ? target : ExposureModel.Adapt(s_stops, target, deltaSeconds);
         return (float)ExposureModel.Factor(s_stops);
     }

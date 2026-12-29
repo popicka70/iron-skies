@@ -215,4 +215,31 @@ public sealed class AtmosphereModelTests
         Assert.Equal(0.0, dark, 9);
         Assert.InRange(overcast, 0.05, 0.12);
     }
+
+    [Fact]
+    public void MeterViewLuminanceUsesLogAverageSoBrightSkyDoesNotOverDarkenTerrain()
+    {
+        double[] weights = [1.10, 1.30, 1.10, 1.20, 1.50, 1.20, 0.60, 0.70, 0.60];
+        double[] mixedSkyAndGround = [0.16, 0.16, 0.16, 0.45, 0.45, 0.45, 2.50, 3.00, 2.50];
+        double[] allUniform = [0.26, 0.26, 0.26, 0.26, 0.26, 0.26, 0.26, 0.26, 0.26];
+        double[] straightAtSun = [2.80, 3.00, 2.80, 3.00, 5.00, 3.00, 2.80, 3.00, 2.80];
+
+        Assert.Equal(0.26, ExposureModel.MeterViewLuminance(allUniform, weights, 3.0), 9);
+
+        double mixed = ExposureModel.MeterViewLuminance(mixedSkyAndGround, weights, 3.0);
+        // Geometric weighting resists the 3 bright upper sky points (arithmetic mean would be ~1.09).
+        Assert.InRange(mixed, 0.30, 0.55);
+        double mixedStops = ExposureModel.TargetStops(mixed, 0.26);
+        Assert.InRange(mixedStops, -0.60, -0.10);
+
+        double glare = ExposureModel.MeterViewLuminance(straightAtSun, weights, 3.0);
+        Assert.InRange(glare, 2.75, 3.00);
+        Assert.True(ExposureModel.TargetStops(glare, 0.26) < -0.90);
+
+        long alloc = AllocationProbe.MinAllocatedBytes(() =>
+        {
+            _ = ExposureModel.MeterViewLuminance(mixedSkyAndGround, weights, 3.0);
+        });
+        Assert.Equal(0L, alloc);
+    }
 }
