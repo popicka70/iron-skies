@@ -310,6 +310,12 @@ def synthesize(cache_dir: Path, tex_dir: Path) -> None:
     # (|X| < 0.88, Y in [-0.45, +0.42], nz < -0.35) so GearWheelDoor & GearLowerDoor stay clean AMT-7!
     gear_belly_zone = (ax < 0.88) & (y > -0.45) & (y < 0.42) & (nz < -0.35) & (is_fuse | is_wing)
     ao = np.where(gear_belly_zone, np.maximum(ao, 0.92), ao)
+    # Neutralize corrupted Cycles coplanar AO sawtooth starburst on outer wingtips (|X| > 3.80)
+    # and sunlit outer upper wing skin (|X| > 2.20, nz > 0.05) so both wingtips render clean uniform AMT-4/AMT-7!
+    tip_ao_zone = is_wing & (ax > 3.80)
+    outer_upper_wing_ao = is_wing & (ax > 2.20) & (nz > 0.05)
+    ao = np.where(tip_ao_zone, np.maximum(ao, 0.96), ao)
+    ao = np.where(outer_upper_wing_ao, np.maximum(ao, 0.94), ao)
 
     n_macro = value_noise_3d(x, y, z, 0.85, 17)
     n_med = value_noise_3d(x, y, z, 3.2, 31)
@@ -611,12 +617,12 @@ def synthesize(cache_dir: Path, tex_dir: Path) -> None:
         np.clip(metallic * 255.0, 0, 255),
     ], axis=-1).astype(np.uint8)
     orm_4k[~valid] = np.array([255, 138, 6], dtype=np.uint8)
-    Image.fromarray(orm_4k, mode="RGB").resize((2048, 2048), Image.Resampling.LANCZOS).save(
+    Image.fromarray(orm_4k, mode="RGB").resize((2048, 2048), Image.Resampling.BILINEAR).save(
         tex_dir / "i16_camo_orm.png", optimize=True,
     )
     ao_u8 = np.clip(ao_cavity * 255.0, 0, 255).astype(np.uint8)
     ao_u8[~valid] = 255
-    Image.fromarray(ao_u8, mode="L").resize((2048, 2048), Image.Resampling.LANCZOS).save(
+    Image.fromarray(ao_u8, mode="L").resize((2048, 2048), Image.Resampling.BILINEAR).save(
         tex_dir / "i16_camo_ao.png", optimize=True,
     )
     print(f"[i16-skin] wrote 4K albedo/normal + 2K ORM/AO to {tex_dir}")
