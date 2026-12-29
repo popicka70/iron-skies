@@ -1357,6 +1357,213 @@
     }
    },
    "host": "fedora"
+  },
+  {
+   "date": "2026-12-29",
+   "days": 14,
+   "sessions": 113,
+   "commands": 13075,
+   "errors": 886,
+   "owner_messages": 95,
+   "lessons": {
+    "wait-by-process-name": {
+     "stage": "guard",
+     "before_per_1000": 0.0,
+     "after_per_1000": 0.0,
+     "stopped": 1,
+     "verdict": "quiet"
+    },
+    "unanchored-process-match": {
+     "stage": "guard",
+     "before_per_1000": 3.12,
+     "after_per_1000": 0.0,
+     "stopped": 8,
+     "verdict": "working"
+    },
+    "broad-git-add": {
+     "stage": "guard",
+     "before_per_1000": 0.26,
+     "after_per_1000": 0.0,
+     "stopped": 0,
+     "verdict": "working"
+    },
+    "commit-all": {
+     "stage": "guard",
+     "before_per_1000": 0.0,
+     "after_per_1000": 0.0,
+     "stopped": 0,
+     "verdict": "quiet"
+    },
+    "push-to-main": {
+     "stage": "guard",
+     "before_per_1000": 2.86,
+     "after_per_1000": 0.0,
+     "stopped": 0,
+     "verdict": "working"
+    },
+    "merge-behind-main": {
+     "stage": "guard",
+     "before_per_1000": 2.48,
+     "after_per_1000": 0.0,
+     "stopped": 7,
+     "verdict": "too early"
+    },
+    "force-push": {
+     "stage": "guard",
+     "before_per_1000": 0.0,
+     "after_per_1000": 0.0,
+     "stopped": 0,
+     "verdict": "quiet"
+    },
+    "commit-on-main": {
+     "stage": "guard",
+     "before_per_1000": 0.0,
+     "after_per_1000": 0.0,
+     "stopped": 0,
+     "verdict": "quiet"
+    },
+    "gate-exit-code-lost": {
+     "stage": "guard",
+     "before_per_1000": 0.0,
+     "after_per_1000": 0.0,
+     "stopped": 2,
+     "verdict": "quiet"
+    },
+    "installed-terrain-delete": {
+     "stage": "guard",
+     "before_per_1000": 0.0,
+     "after_per_1000": 0.0,
+     "stopped": 0,
+     "verdict": "quiet"
+    },
+    "godot-owner-profile": {
+     "stage": "guard",
+     "before_per_1000": 1.04,
+     "after_per_1000": 0.0,
+     "stopped": 2,
+     "verdict": "working"
+    },
+    "headless-test-missing-scene": {
+     "stage": "guard",
+     "before_per_1000": 1.24,
+     "after_per_1000": 0.0,
+     "stopped": 0,
+     "verdict": "too early"
+    },
+    "sudo-needs-owner": {
+     "stage": "guard",
+     "before_per_1000": 0.0,
+     "after_per_1000": 0.0,
+     "stopped": 0,
+     "verdict": "quiet"
+    },
+    "timeout-before-lock": {
+     "stage": "guard",
+     "before_per_1000": 1.6,
+     "after_per_1000": 0.0,
+     "stopped": 9,
+     "verdict": "too early"
+    },
+    "inline-python-quote-escape": {
+     "stage": "guard",
+     "before_per_1000": 4.69,
+     "after_per_1000": 0.0,
+     "stopped": 0,
+     "verdict": "working"
+    },
+    "owner-asks-for-status": {
+     "stage": "gate",
+     "before_per_1000": 0.23,
+     "after_per_1000": 0.0,
+     "stopped": 0,
+     "verdict": "too early"
+    },
+    "owner-finds-defect": {
+     "stage": "tool",
+     "before_per_1000": 0.52,
+     "after_per_1000": 0.27,
+     "stopped": 0,
+     "verdict": "not working"
+    },
+    "stale-artifact": {
+     "stage": "gate",
+     "before_per_1000": 0.78,
+     "after_per_1000": 0.0,
+     "stopped": 0,
+     "verdict": "working"
+    },
+    "result-read-too-early": {
+     "stage": "tool",
+     "before_per_1000": 1.77,
+     "after_per_1000": 0.0,
+     "stopped": 0,
+     "verdict": "too early"
+    },
+    "system-python-missing-module": {
+     "stage": "guard",
+     "before_per_1000": 1.42,
+     "after_per_1000": 0.0,
+     "stopped": 4,
+     "verdict": "too early"
+    },
+    "nvidia-tools-on-amd": {
+     "stage": "doc",
+     "before_per_1000": 0.0,
+     "after_per_1000": 0.0,
+     "stopped": 0,
+     "verdict": "quiet"
+    },
+    "permission-stall": {
+     "stage": "doc",
+     "before_per_1000": 0.71,
+     "after_per_1000": 0.0,
+     "stopped": 0,
+     "verdict": "too early"
+    },
+    "tail-obsolete-count-multi-file": {
+     "stage": "guard",
+     "before_per_1000": 2.13,
+     "after_per_1000": 0.0,
+     "stopped": 0,
+     "verdict": "too early"
+    },
+    "git-show-lfs-pointer": {
+     "stage": "guard",
+     "before_per_1000": 0.89,
+     "after_per_1000": 0.0,
+     "stopped": 0,
+     "verdict": "too early"
+    },
+    "delete-merged-remote-branch": {
+     "stage": "guard",
+     "before_per_1000": 0.08,
+     "after_per_1000": 0.0,
+     "stopped": 0,
+     "verdict": "too early"
+    },
+    "blender-script-under-python": {
+     "stage": "guard",
+     "before_per_1000": 2.03,
+     "after_per_1000": 0.0,
+     "stopped": 0,
+     "verdict": "too early"
+    },
+    "cockpit-report-checks-list": {
+     "stage": "guard",
+     "before_per_1000": 0.08,
+     "after_per_1000": 0.0,
+     "stopped": 0,
+     "verdict": "too early"
+    },
+    "number-collision": {
+     "stage": "gate",
+     "before_per_1000": 0.0,
+     "after_per_1000": 0.0,
+     "stopped": 0,
+     "verdict": "quiet"
+    }
+   },
+   "host": "debian"
   }
  ]
 }

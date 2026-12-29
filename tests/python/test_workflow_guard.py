@@ -515,10 +515,31 @@ class TranscriptTests(unittest.TestCase):
                 json.dumps({"type": "SYSTEM_MESSAGE", "source": "SYSTEM", "content": f"Working in {project}/tools"}) + "\n",
                 _agy_planner(("run_command", {"CommandLine": "git status"})),
             )
+            paren_p = make_conv(
+                "conv-paren",
+                json.dumps({"type": "SYSTEM_MESSAGE", "source": "SYSTEM", "content": f"Worker in ({project})."}) + "\n",
+                _agy_planner(("run_command", {"CommandLine": "git status"})),
+            )
+            swarm_p = make_conv(
+                "conv-swarm",
+                json.dumps({"type": "SYSTEM_MESSAGE", "source": "SYSTEM",
+                            "content": f"Worktree {root}/antigravity/worktrees/conv-1/swarm-clouds-abc123-{project.name}/docs/a.md"}) + "\n",
+                _agy_planner(("run_command", {"CommandLine": "git status"})),
+            )
             make_conv(
                 "conv-site",
                 _agy_user("Update website"),
                 _agy_planner(("read_file", {"Path": f"{project}-website/index.html"})),
+            )
+            make_conv(
+                "conv-site-swarm",
+                json.dumps({"type": "SYSTEM_MESSAGE", "source": "SYSTEM",
+                            "content": f"Worktree {root}/antigravity/worktrees/conv-1/swarm-site-abc123-{project.name}-website/index.html"}) + "\n",
+                _agy_planner(("run_command", {"CommandLine": "git status"})),
+            )
+            make_conv(
+                "conv-domain",
+                _agy_user(f"Check {project}.net links"),
             )
 
             evs = list(transcripts.events(main_p))
@@ -548,7 +569,7 @@ class TranscriptTests(unittest.TestCase):
                     os.environ.pop("ANTIGRAVITY_CONFIG_DIR", None)
                 else:
                     os.environ["ANTIGRAVITY_CONFIG_DIR"] = old_agy
-            self.assertEqual(set(found), {main_p, wt_p, sub_p})
+            self.assertEqual(set(found), {main_p, wt_p, sub_p, paren_p, swarm_p})
 
     def test_printing_the_ledger_is_not_an_occurrence(self) -> None:
         lessons, _ = ledger.load()
@@ -571,12 +592,20 @@ class TranscriptTests(unittest.TestCase):
                 run.mkdir(parents=True)
                 (run / "summary.tsv").write_text("python\tFAIL\texit=1 Ran 9 tests\t20\n")
                 (run / "python.log").write_text("FAIL: test_a (test_x.SomeTests.test_a)\nRan 9 tests\n")
-            env = {"CLAUDE_CONFIG_DIR": str(root / "claude"), "ANTIGRAVITY_CONFIG_DIR": str(root / "none")}
+            agy_wt = root / "agy" / "antigravity" / "worktrees" / "conv-1" / f"swarm-clouds-a1b2-{project.name}"
+            agy_other = root / "agy" / "antigravity" / "worktrees" / "conv-1" / f"swarm-site-a1b2-{project.name}-website"
+            for place in (agy_wt, agy_other):
+                run = place / "build" / "gates" / "20261229-000000"
+                run.mkdir(parents=True)
+                (run / "summary.tsv").write_text("python\tFAIL\texit=1 Ran 9 tests\t20\n")
+                (run / "python.log").write_text("FAIL: test_a (test_x.SomeTests.test_a)\nRan 9 tests\n")
+            (root / "agy" / "antigravity" / "brain").mkdir(parents=True)
+            env = {"CLAUDE_CONFIG_DIR": str(root / "claude"), "ANTIGRAVITY_CONFIG_DIR": str(root / "agy")}
             with mock.patch.dict(os.environ, env), mock.patch.object(retro, "main_checkout", lambda: project):
                 self.assertEqual(len(transcripts.all_transcripts(project)), len(places))
                 checks, tests = retro.gate_health(14)
-            self.assertEqual(checks, [("python", len(places), len(places), 20.0)])
-            self.assertEqual([(n, name) for n, _, name in tests], [(len(places), "SomeTests.test_a")])
+            self.assertEqual(checks, [("python", len(places) + 1, len(places) + 1, 20.0)])
+            self.assertEqual([(n, name) for n, _, name in tests], [(len(places) + 1, "SomeTests.test_a")])
 
     def test_agy_truncated_command_decoding_and_guard_read_file_filter(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -620,6 +649,63 @@ class TranscriptTests(unittest.TestCase):
             self.assertTrue(evs[0].text.startswith("cd /repo && python3 - <<'PY'\nprint(\"hi\")\nPY\n"))
             self.assertIn("[workflow-guard:broad-git-add]", evs[1].text)
             self.assertIn("remote ref does not exist", evs[2].text)
+
+    def test_agy_background_task_and_truncated_failures(self) -> None:
+        def sys_msg(body: str) -> str:
+            return json.dumps({
+                "type": "SYSTEM_MESSAGE",
+                "source": "SYSTEM",
+                "created_at": "2026-12-29T20:00:00Z",
+                "content": f"<SYSTEM_MESSAGE>\n[Message] content={body}\n</SYSTEM_MESSAGE>",
+            }) + "\n"
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "agy-bg.jsonl"
+            bg_fail = sys_msg(
+                'Task id "c/task-1" finished with result:\n'
+                "Duration: 2m48s\n"
+                "Command exited with code 1.\n\n"
+                "Command output:\n"
+                "GATE FAILED — 1 of 15 check(s) failed, logs: /tmp/a/b\n\n"
+                "Log: file:///tmp/task-1.log"
+            )
+            bg_trunc_fail = sys_msg(
+                'Task id "c/task-2" finished with result:\n'
+                "The tool's output was truncated due to being too long. You can find the full output in a file at file:///tmp/out.txt.\n\n"
+                "Here is a preview with the middle of the output truncated:\n"
+                "Command exited with code 2.\n\n"
+                "Command output:\n"
+                "fatal: merge conflict\n\n"
+                "Log: file:///tmp/task-2.log"
+            )
+            bg_ok_with_fail_text = sys_msg(
+                'Task id "c/task-3" finished with result:\n'
+                "Duration: 4s\n"
+                "Command exited with code 0.\n\n"
+                "Command output:\n"
+                "Command exited with code 1.\n"
+                "Log: file:///tmp/task-3.log"
+            )
+            bg_canceled = sys_msg(
+                'Task id "c/task-4" was canceled with result:\n'
+                "Tool execution was canceled\n"
+                "Log: file:///tmp/task-4.log"
+            )
+            generic_trunc_fail = _agy_generic(
+                "Created At: t\nCompleted At: t\n"
+                "The tool's output was truncated due to being too long.\n\n"
+                "Here is a preview with the middle of the output truncated:\n"
+                "Command exited with code 1.\n\n"
+                "Command output:\n"
+                "error CS0103: missing symbol",
+                status="DONE",
+            )
+            path.write_text(bg_fail + bg_trunc_fail + bg_ok_with_fail_text + bg_canceled + generic_trunc_fail)
+            evs = list(transcripts.events(path))
+            self.assertEqual([e.kind for e in evs], ["error", "error", "error"])
+            self.assertEqual(retro.signature(evs[0].text), "GATE FAILED — N of N check(s) failed, logs: <path>")
+            self.assertEqual(retro.signature(evs[1].text), "fatal: merge conflict")
+            self.assertEqual(retro.signature(evs[2].text), "error CSN: missing symbol")
 
     def test_retro_signature_skips_xunit_header_and_scorecard_fallback(self) -> None:
         err = (
