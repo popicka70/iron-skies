@@ -57,18 +57,18 @@ bars = ["Inner perimeter flange*", "Sliding canopy sill*", "Canopy track*", "Win
 [layout]
 item = [
   { name = "pilot's eye", eye = true, y_mid = [-0.050, 0.050], z_mid = [0.762, 0.030], source = "C, Ladeplan" },
-  # Upper Hauptgeraetebrett (5 top-row flight dials + lower-left Altimeter + lower-right RPM)
+  # Upper Hauptgeraetebrett (5 top-row flight dials: Airspeed, Horizon, Climb, Direction, Boost + Altitude/Rpm)
   { name = "Airspeed dial", objects = ["Airspeed dial"], x_mid = [-0.184, 0.015], y_mid = [0.531, 0.025], z_mid = [0.550, 0.015], source = "NM, M6203 #2" },
   { name = "Horizon dial", objects = ["Horizon dial"], x_mid = [-0.094, 0.015], y_mid = [0.531, 0.025], z_mid = [0.554, 0.015], source = "NM, M6203 #3" },
-  { name = "Direction dial", objects = ["Direction dial"], x_mid = [0.014, 0.015], y_mid = [0.531, 0.025], z_mid = [0.554, 0.015], source = "NM, M6203 #4" },
-  { name = "Climb dial", objects = ["Climb dial"], x_mid = [0.108, 0.015], y_mid = [0.531, 0.025], z_mid = [0.552, 0.015], source = "NM" },
+  { name = "Climb dial", objects = ["Climb dial"], x_mid = [0.010, 0.015], y_mid = [0.531, 0.025], z_mid = [0.554, 0.015], source = "A-8 panel, M6203 #4" },
+  { name = "Direction dial", objects = ["Direction dial"], x_mid = [0.106, 0.015], y_mid = [0.531, 0.025], z_mid = [0.554, 0.015], source = "A-8 panel" },
   { name = "Boost dial", objects = ["Boost dial"], x_mid = [0.198, 0.015], y_mid = [0.531, 0.025], z_mid = [0.548, 0.015], source = "NM, M6203 #5" },
   { name = "Altitude dial", objects = ["Altitude dial"], x_mid = [-0.234, 0.022], y_mid = [0.531, 0.025], z_mid = [0.456, 0.018], source = "NM, M6203 #1" },
   { name = "Rpm dial", objects = ["Rpm dial"], x_mid = [0.234, 0.022], y_mid = [0.531, 0.025], z_mid = [0.456, 0.018], source = "NM, M6203 #6" },
-  # Upper brow instruments (Aufsatz: SZKK 4 left, Revi centre, Bo-Uk 1 clock & AFN 2 right)
-  { name = "SZKK 4 counter", objects = ["SZKK display housing"], x_mid = [-0.094, 0.020], y_mid = [0.534, 0.030], z_mid = [0.632, 0.025], source = "NM, M6203 #21" },
-  { name = "Clock dial", objects = ["Clock dial"], x_mid = [0.106, 0.018], y_mid = [0.516, 0.025], z_mid = [0.642, 0.025], source = "NM, M6203 #23" },
-  { name = "Homing dial", objects = ["Homing dial"], x_mid = [0.174, 0.018], y_mid = [0.516, 0.025], z_mid = [0.622, 0.025], source = "M6203" },
+  # Upper brow instruments (Aufsatz: SZKK 4 left, Revi centre, AFN 2 right; Bo-Uk 1 clock on forward stbd console)
+  { name = "SZKK 4 counter", objects = ["SZKK display housing"], x_mid = [-0.104, 0.020], y_mid = [0.534, 0.030], z_mid = [0.630, 0.025], source = "NM, M6203 #21" },
+  { name = "Clock dial", objects = ["Clock dial"], x_mid = [0.244, 0.022], y_mid = [0.348, 0.035], z_mid = [0.396, 0.025], source = "A-8 stbd console, M6203 #23" },
+  { name = "Homing dial", objects = ["Homing dial"], x_mid = [0.138, 0.020], y_mid = [0.516, 0.025], z_mid = [0.628, 0.025], source = "M6203" },
   # Recessed lower Spant 3 engine & oxygen instruments
   { name = "Pressure dial", objects = ["Pressure dial"], x_mid = [-0.102, 0.020], y_mid = [0.565, 0.025], z_mid = [0.386, 0.020], source = "M6203 #7" },
   { name = "OilTemp dial", objects = ["OilTemp dial"], x_mid = [-0.034, 0.020], y_mid = [0.565, 0.025], z_mid = [0.386, 0.020], source = "M6203 #8" },
@@ -93,10 +93,11 @@ item = [
   { name = "forward firewall", objects = ["Forward footwell firewall"], y_mid = [0.736, 0.080], source = "C" },
   { name = "seat bucket", objects = ["Seat bucket"], y_mid = [-0.115, 0.060], z_min = [0.002, 0.040], source = "C" },
   { name = "seat back", objects = ["Seat back"], y_mid = [-0.280, 0.060], z_mid = [0.248, 0.040], source = "C" },
-  { name = "head armour", objects = ["Head armour"], y_max = [-0.283, 0.040], z_max = [0.774, 0.025], source = "C" },
-  { name = "headrest pad", objects = ["Leather headrest"], y_max = [-0.219, 0.040], z_mid = [0.718, 0.035], source = "C" },
-  { name = "throttle quadrant", objects = ["Kommandogeraet throttle quadrant"], x_mid = [-0.262, 0.030], y_mid = [0.220, 0.060], z_mid = [0.446, 0.035], source = "NM" },
-  { name = "canopy crank", objects = ["Canopy drive gearbox"], x_mid = [0.286, 0.030], y_mid = [-0.290, 0.060], z_mid = [0.414, 0.035], source = "NM" },
-  { name = "electrical breaker box", objects = ["Breaker enclosure"], x_mid = [0.258, 0.030], y_mid = [0.130, 0.060], z_mid = [0.432, 0.035], source = "NM" },
-  { name = "oxygen regulator", objects = ["Oxygen regulator body"], x_mid = [0.258, 0.030], y_mid = [-0.215, 0.060], z_mid = [0.436, 0.035], source = "Ladeplan, NM" },
+  { name = "head armour", objects = ["Head armour"], y_max = [-0.238, 0.045], z_max = [0.774, 0.030], source = "C" },
+  { name = "headrest pad", objects = ["Leather headrest"], y_max = [-0.215, 0.045], z_mid = [0.718, 0.035], source = "C" },
+  { name = "throttle quadrant", objects = ["Kommandogeraet throttle quadrant"], x_mid = [-0.258, 0.030], y_mid = [0.214, 0.060], z_mid = [0.384, 0.035], source = "A-8 port console" },
+  { name = "canopy crank", objects = ["Canopy drive gearbox"], x_mid = [0.290, 0.030], y_mid = [0.015, 0.060], z_mid = [0.400, 0.035], source = "A-8 stbd console" },
+  { name = "electrical breaker box", objects = ["Breaker enclosure"], x_mid = [0.258, 0.030], y_mid = [0.146, 0.060], z_mid = [0.376, 0.035], source = "A-8 stbd console" },
+  { name = "oxygen regulator", objects = ["Oxygen regulator body"], x_mid = [0.256, 0.030], y_mid = [-0.286, 0.060], z_mid = [0.380, 0.035], source = "Ladeplan, A-8 stbd console" },
+  { name = "ZSK 244 switchbox", objects = ["ZSK 244 housing"], x_mid = [0.0, 0.020], y_mid = [0.562, 0.030], z_mid = [0.258, 0.030], source = "ZSK 244 A-2 plate" },
 ]

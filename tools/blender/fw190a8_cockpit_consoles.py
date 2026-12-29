@@ -1,0 +1,344 @@
+"""Authentic Fw 190 A-8 port & starboard consoles, crank, clock & breakers (Spec 0153).
+
+100% original geometry (Protected ADR-0015), consumed by `tools/blender/build_fw190_cockpit.py`.
+Solves Spec 0153 cockpit items CKP-04 and CKP-05:
+  - Drops console trunks cleanly below canopy_sill_z (~0.365 m vs sill 0.435..0.465 m) -> ZERO sill clipping!
+  - Port console: forward Zündung / Autom.-Hand / Netz-Notschalter, Kommandogerät throttle + Drehzahl
+    rocker + yellow cord + Anlassen, authentic flush combined Landeklappen / Rollwerk pushbutton &
+    6-lamp indicator cluster (all 6 live Fit.Fw190 lamps, zero crooked traffic-light pod!), circular
+    Trimmung indicator + live ElevatorTrimWheel, aft FuG 16 ZY fluted radio unit.
+  - Starboard console: forward Bo-Uk 1 Clock + Ablenkungstafel, slim longitudinal hinged Selbstschalter
+    breaker strip, prominent visible forward-mid spoked canopy hand-crank wheel + red Not-Abwurf handle,
+    mid-aft Schußwaffen/Kraftstoffpumpen breaker strip + map pocket, matte RLM 66 Höhenatemgerät oxygen
+    regulator (no Fisher-Price sky-blue box!).
+"""
+
+from __future__ import annotations
+
+import math
+from mathutils import Vector
+
+from build_bf109_cockpit import cable_loom, corrugated_hose, knurled_handwheel
+
+# Console top surface geometry: strictly below canopy_sill_z (0.432..0.467) across entire Y span!
+SLOPE_DEG = 10.0
+Z_TRUNK = 0.304
+Z_TOP = 0.364
+
+
+def _top_z(side: int, x: float) -> float:
+    """Height of the tilted console top deck at lateral position x."""
+    # Center of console top is at x = side * 0.258, z = Z_TOP, tilting 10 deg down inboard
+    dx_out = side * x - 0.258
+    return Z_TOP + dx_out * math.tan(math.radians(SLOPE_DEG))
+
+
+def _top_normal(side: int) -> tuple[float, float, float]:
+    s = math.sin(math.radians(SLOPE_DEG))
+    c = math.cos(math.radians(SLOPE_DEG))
+    return (-side * s, 0.0, c)
+
+
+def build_consoles_a8(c, ext: dict) -> None:
+    """Build authentic wrap-around Fw 190 A-8 port & starboard consoles cleanly clear of sill rails."""
+    for side in (-1, 1):
+        rot_y = -side * math.radians(SLOPE_DEG)
+        c.box(
+            "Pressed console trunk",
+            (side * 0.262, 0.015, Z_TRUNK),
+            (0.136, 0.800, 0.118),
+            "frame",
+            0.010,
+            rotation=(0.0, rot_y, 0.0),
+        )
+        c.box(
+            "Console top sheet",
+            (side * 0.258, 0.015, Z_TOP),
+            (0.128, 0.780, 0.010),
+            "console",
+            0.0035,
+            rotation=(0.0, rot_y, 0.0),
+        )
+        c.box(
+            "Console forward apron",
+            (side * 0.258, 0.452, Z_TRUNK - 0.004),
+            (0.126, 0.118, 0.112),
+            "frame",
+            0.008,
+            rotation=(0.0, rot_y, 0.0),
+        )
+        # Edge fastening screws along console flange
+        n_top = _top_normal(side)
+        for x_abs in (0.206, 0.306):
+            z_s = _top_z(side, side * x_abs) + 0.0055
+            for i in range(9):
+                c.screw((side * x_abs, -0.330 + i * 0.084, z_s), 0.0026, n_top)
+
+    # =========================================================================
+    # PORT CONSOLE (-X, matched to fw190_a8_cockpit_port_console_4k.jpg, CKP-04)
+    # =========================================================================
+    rot_port = (0.0, math.radians(SLOPE_DEG), 0.0)
+    n_port = _top_normal(-1)
+
+    # 1. Forward Port: F 207 Magneto (Zündung), Autom.-Hand prop-pitch rocker & Netz-Notschalter
+    z_fwd = _top_z(-1, -0.254)
+    c.box("Magneto selector box", (-0.254, 0.352, z_fwd + 0.012), (0.096, 0.094, 0.022), "frame", 0.004, rotation=rot_port)
+    c.placard_console("Magneto", -0.220, 0.352, z_fwd + 0.024, 0.056, 0.020, side=-1, slope_deg=SLOPE_DEG, along_y=True)
+    # F 207 rotary magneto switch (0 / M1 / M2 / M1+2)
+    c.disk("Magneto rotary collar", (-0.268, 0.370, z_fwd + 0.026), 0.014, 0.005, "steel", 18, n_port)
+    c.disk("Magneto rotary knob", (-0.268, 0.370, z_fwd + 0.033), 0.011, 0.012, "black", 18, n_port)
+    c.box("Magneto pointer bar", (-0.268, 0.370, z_fwd + 0.041), (0.022, 0.0055, 0.005), "red", 0.001, rotation=rot_port)
+    # Autom.-Hand rocker + red Netz-Notschalter master switch
+    c.box("Autom Hand rocker", (-0.268, 0.330, z_fwd + 0.028), (0.016, 0.022, 0.011), "black", 0.002, rotation=(0.15, math.radians(SLOPE_DEG), 0.0))
+    c.disk("Netz master collar", (-0.250, 0.312, z_fwd + 0.024), 0.008, 0.005, "steel", 14, n_port)
+    c.disk("Netz master button", (-0.250, 0.312, z_fwd + 0.030), 0.006, 0.008, "red", 14, n_port)
+
+    # 2. Kommandogerät Single-Lever Throttle Quadrant + Yellow Cord + Anlassen (Live ThrottleLever!)
+    z_thr = _top_z(-1, -0.258)
+    c.box("Kommandogeraet throttle quadrant", (-0.258, 0.214, z_thr + 0.020), (0.084, 0.168, 0.040), "frame", 0.008, rotation=rot_port)
+    c.box("Single lever gate", (-0.250, 0.218, z_thr + 0.042), (0.016, 0.144, 0.007), "steel", 0.002, rotation=rot_port)
+    c.box("Throttle slot recess", (-0.250, 0.218, z_thr + 0.045), (0.0065, 0.130, 0.004), "black", 0.001, rotation=rot_port)
+    c.disk("Throttle friction wheel", (-0.214, 0.214, z_thr + 0.018), 0.015, 0.009, "black", 18, (1, 0, 0))
+    # Starter T-lever (Anlassen) inboard of quadrant
+    c.rod("Starter lever rod", (-0.214, 0.278, z_thr + 0.012), (-0.204, 0.290, z_thr + 0.034), 0.0038, "steel", 10)
+    c.box("Starter lever grip", (-0.204, 0.290, z_thr + 0.036), (0.018, 0.010, 0.009), "black", 0.002)
+    throttle_parts = [
+        c.tube(
+            "Single engine power lever",
+            [(-0.250, 0.222, z_thr + 0.036), (-0.248, 0.194, z_thr + 0.082), (-0.236, 0.168, z_thr + 0.106)],
+            0.0085,
+            "steel",
+            4,
+        ),
+        c.rod("Throttle grip", (-0.266, 0.166, z_thr + 0.109), (-0.214, 0.166, z_thr + 0.109), 0.0115, "black", 24),
+        c.disk("Prop pitch switch collar", (-0.212, 0.166, z_thr + 0.109), 0.0092, 0.006, "yellow", 18, (1, 0, 0)),
+        c.box("Drehzahl rocker", (-0.205, 0.166, z_thr + 0.110), (0.008, 0.015, 0.010), "black", 0.002),
+        # Iconic coiled yellow throttle electrical cord
+        c.tube(
+            "Throttle yellow cord",
+            [
+                (-0.258, 0.166, z_thr + 0.104),
+                (-0.274, 0.174, z_thr + 0.084),
+                (-0.278, 0.188, z_thr + 0.062),
+                (-0.268, 0.202, z_thr + 0.042),
+            ],
+            0.0026,
+            "yellow",
+            3,
+        ),
+    ]
+    c.animated_specs.append(("ThrottleLever", throttle_parts, (-0.250, 0.214, z_thr + 0.020)))
+    c.placard_console("Power", -0.244, 0.112, z_thr + 0.007, 0.074, 0.020, side=-1, slope_deg=SLOPE_DEG, along_y=False)
+
+    # 3. Authentic Flush Combined Rollwerk (Gear) & Landeklappen (Flap) Pushbutton + 6-Lamp Cluster (CKP-04)
+    #    Replaces the crooked 6-lamp traffic-light box with the real circular/beveled flush German
+    #    pushbutton bank + hinged gear guard + all 6 live FighterCockpit.cs annunciator lamps!
+    z_gf = _top_z(-1, -0.256)
+    c.box("Gear and flap indicator housing", (-0.256, 0.004, z_gf + 0.012), (0.114, 0.154, 0.022), "frame", 0.005, rotation=rot_port)
+    c.box("Gear flap fascia plate", (-0.254, 0.004, z_gf + 0.023), (0.104, 0.144, 0.005), "black", 0.002, rotation=rot_port)
+    c.placard_console("Gear", -0.214, 0.040, z_gf + 0.027, 0.060, 0.016, side=-1, slope_deg=SLOPE_DEG, along_y=True)
+    c.placard_console("Flap", -0.214, -0.036, z_gf + 0.027, 0.064, 0.016, side=-1, slope_deg=SLOPE_DEG, along_y=True)
+
+    # Forward half (y = +0.042): Rollwerk Ein/Aus circular pushbuttons + hinged steel cover + 3 live Gear lamps
+    for idx, (by, mat_k) in enumerate(((0.058, "red"), (0.026, "green"))):
+        bz = _top_z(-1, -0.278) + 0.026
+        c.disk("Gear button collar", (-0.278, by, bz), 0.0110, 0.007, "steel", 18, n_port)
+        c.disk("Gear push button", (-0.278, by, bz + 0.005), 0.0076, 0.009, mat_k, 18, n_port)
+    # Hinged curved protective guard over Rollwerk Ein button
+    c.tube(
+        "Gear button guard",
+        [
+            (-0.292, 0.069, z_gf + 0.028), (-0.292, 0.069, z_gf + 0.043),
+            (-0.264, 0.047, z_gf + 0.043), (-0.264, 0.047, z_gf + 0.028),
+        ],
+        0.0016,
+        "steel",
+        2,
+    )
+    # Three flush live Gear annunciator lamps (GearDownLeft, GearUp, GearDownRight)
+    for ly, lname, lmat in (
+        (0.062, "GearDownLeft", "green"),
+        (0.042, "GearUp", "red"),
+        (0.022, "GearDownRight", "green"),
+    ):
+        lz = _top_z(-1, -0.244) + 0.026
+        c.disk("Gear lamp bezel", (-0.244, ly, lz), 0.0066, 0.004, "steel", 16, n_port)
+        c.live.append(c.disk(lname, (-0.244, ly, lz + 0.003), 0.0046, 0.005, lmat, 16, n_port))
+
+    # Aft half (y = -0.036): Landeklappen 3-button bank (Ein / Start / Land) + 3 live Flap lamps
+    for by, mat_k in ((-0.010, "green"), (-0.036, "yellow"), (-0.062, "blue")):
+        bz = _top_z(-1, -0.278) + 0.026
+        c.disk("Flap button collar", (-0.278, by, bz), 0.0096, 0.007, "steel", 18, n_port)
+        c.disk("Flap push button", (-0.278, by, bz + 0.005), 0.0066, 0.009, mat_k, 18, n_port)
+    for ly, lname, lmat in (
+        (-0.010, "FlapRetracted", "green"),
+        (-0.036, "FlapTakeoff", "yellow"),
+        (-0.062, "FlapLanding", "yellow"),
+    ):
+        lz = _top_z(-1, -0.244) + 0.026
+        c.disk("Flap lamp bezel", (-0.244, ly, lz), 0.0064, 0.004, "steel", 16, n_port)
+        c.live.append(c.disk(lname, (-0.244, ly, lz + 0.003), 0.0045, 0.005, lmat, 16, n_port))
+
+    # 4. Circular Trimmung (Tailplane Incidence) Indicator & Rocker Switch (Live ElevatorTrimWheel!)
+    z_tr = _top_z(-1, -0.256)
+    c.box("Trim housing", (-0.256, -0.156, z_tr + 0.011), (0.106, 0.086, 0.020), "frame", 0.004, rotation=rot_port)
+    c.placard_console("Trim", -0.214, -0.156, z_tr + 0.022, 0.066, 0.016, side=-1, slope_deg=SLOPE_DEG, along_y=True)
+    # Recessed circular tailplane trim position indicator + live animated ElevatorTrimWheel drum
+    c.disk("Trim indicator bezel", (-0.264, -0.136, z_tr + 0.024), 0.019, 0.006, "black", 22, n_port)
+    c.box("Trim pitch rocker", (-0.264, -0.178, z_tr + 0.027), (0.022, 0.022, 0.012), "black", 0.0025, rotation=(0.18, math.radians(SLOPE_DEG), 0))
+    trim_parts = [
+        c.disk("Trim position drum", (-0.264, -0.136, z_tr + 0.026), 0.014, 0.008, "frame", 20, n_port),
+        c.box("Trim index needle", (-0.264, -0.136, z_tr + 0.031), (0.016, 0.0028, 0.0025), "ink", 0.0005, rotation=rot_port),
+    ]
+    c.animated_specs.append(("ElevatorTrimWheel", trim_parts, (-0.264, -0.136, z_tr + 0.026)))
+
+    # 5. Aft Port: FuG 16 ZY Radio Control Unit (fluted aluminum frequency drum & rotary switches)
+    z_rad = _top_z(-1, -0.258)
+    c.box("FuG 16 ZY enclosure", (-0.258, -0.292, z_rad + 0.016), (0.106, 0.132, 0.030), "frame", 0.006, rotation=rot_port)
+    c.box("FuG 16 ZY face", (-0.256, -0.292, z_rad + 0.031), (0.096, 0.120, 0.004), "black", 0.0015, rotation=rot_port)
+    c.placard_console("Radio", -0.216, -0.292, z_rad + 0.035, 0.084, 0.021, side=-1, slope_deg=SLOPE_DEG, along_y=True)
+    # Fluted tuning drum + 3 mode/volume selectors
+    c.disk("FuG tuning drum", (-0.272, -0.254, z_rad + 0.038), 0.016, 0.012, "alloy", 20, n_port)
+    c.disk("FuG tuning cap", (-0.272, -0.254, z_rad + 0.045), 0.010, 0.004, "black", 18, n_port)
+    for ky in (-0.296, -0.330):
+        c.disk("Radio selector collar", (-0.272, ky, z_rad + 0.035), 0.011, 0.004, "alloy", 16, n_port)
+        c.disk("Radio selector", (-0.272, ky, z_rad + 0.042), 0.0085, 0.011, "black", 16, n_port)
+
+    # =========================================================================
+    # STARBOARD CONSOLE (+X, matched to fw190_a8_cockpit_stbd_console_4k.jpg, CKP-05)
+    # =========================================================================
+    rot_stbd = (0.0, -math.radians(SLOPE_DEG), 0.0)
+    n_stbd = _top_normal(1)
+
+    # 1. Forward Starboard: Authentic Bo-Uk 1 Board Clock + Ablenkungstafel (Compass Deviation Card)
+    #    Clock sits cleanly above a compact pedestal on a tilted circular bezel (zero plinth intersection!)
+    z_clk = _top_z(1, 0.248)
+    c.box("Clock plinth", (0.248, 0.354, z_clk + 0.010), (0.072, 0.076, 0.016), "frame", 0.004, rotation=rot_stbd)
+    clk_n = Vector((-0.26, -0.58, 0.77)).normalized()
+    clk_up = Vector((-0.16, 0.79, 0.59)).normalized()
+    clk_ctr = Vector((0.246, 0.350, z_clk + 0.036))
+    # Tilted pedestal neck supporting the circular Bo-Uk 1 clock housing cleanly above the console deck
+    c.rod("Clock mount neck", tuple(clk_ctr - clk_n * 0.022), tuple(clk_ctr - clk_n * 0.004), 0.0245, "frame", 24)
+    # Recessed black clock backplate (behind dial!) + hollow chamfered outer bezel ring (around dial!)
+    c.disk("Clock backplate", tuple(clk_ctr - clk_n * 0.003), 0.0255, 0.005, "black", 28, tuple(clk_n))
+    u_clk = clk_up.cross(clk_n).normalized()
+    if u_clk.cross(clk_up).dot(clk_n) < 0:
+        u_clk = -u_clk
+    v_clk = clk_n.cross(u_clk).normalized()
+    bez_pts = [
+        tuple(clk_ctr + clk_n * 0.0035 + (u_clk * math.cos(math.tau * k / 28) + v_clk * math.sin(math.tau * k / 28)) * 0.0240)
+        for k in range(29)
+    ]
+    c.tube("Clock bezel ring", bez_pts, 0.0034, "black", 2)
+    c.face_oriented("Clock dial", tuple(clk_ctr + clk_n * 0.0018), 0.0222, tuple(clk_n), tuple(clk_up), "Clock")
+    c.covers.append(
+        c.face_oriented("Clock glass", tuple(clk_ctr + clk_n * 0.0052), 0.0218, tuple(clk_n), tuple(clk_up), None)
+    )
+    c.disk("Clock winding crown", tuple(clk_ctr - v_clk * 0.027 + clk_n * 0.002), 0.0042, 0.007, "brass", 12, tuple(v_clk))
+    c.placard_console("Ablenkung", 0.252, 0.278, _top_z(1, 0.252) + 0.008, 0.072, 0.022, side=1, slope_deg=SLOPE_DEG, along_y=False)
+
+    # 2. Slim Longitudinal Hinged Selbstschalter Circuit-Breaker Strip (replaces bulky 3x5 wire grid!)
+    z_brk = _top_z(1, 0.258)
+    c.box("Breaker enclosure", (0.258, 0.146, z_brk + 0.012), (0.092, 0.196, 0.022), "frame", 0.005, rotation=rot_stbd)
+    c.box("Breaker Bakelite face", (0.256, 0.146, z_brk + 0.023), (0.080, 0.184, 0.004), "black", 0.0015, rotation=rot_stbd)
+    c.placard_console("Electrical", 0.214, 0.146, z_brk + 0.018, 0.072, 0.020, side=1, slope_deg=SLOPE_DEG, along_y=True)
+    # Two clean longitudinal rows of 6 push-button Selbstschalter breakers + slim hinged frame rail
+    for col in range(2):
+        bx = 0.244 + col * 0.028
+        bz = _top_z(1, bx) + 0.025
+        for row in range(6):
+            by = 0.218 - row * 0.028
+            c.disk("Breaker collar", (bx, by, bz), 0.0062, 0.005, "steel", 14, n_stbd)
+            c.disk("Breaker plunger", (bx, by, bz + 0.0048), 0.0044, 0.007, "black", 14, n_stbd)
+            c.disk(
+                "Breaker dot",
+                (bx, by, bz + 0.0085),
+                0.0028,
+                0.002,
+                "red" if (col == 0 and row in (0, 3)) else "ink",
+                10,
+                n_stbd,
+            )
+    # Slim longitudinal hinged protective rail framing the outer edge of the breaker strip
+    c.tube(
+        "Breaker hinge rail",
+        [(0.288, 0.236, z_brk + 0.031), (0.288, 0.056, z_brk + 0.031)],
+        0.0020,
+        "steel",
+        2,
+    )
+
+    # 3. Prominent Visible Forward-Mid Starboard Spoked Canopy Hand-Crank Wheel + Red Not-Abwurf Handle!
+    #    Positioned at y = +0.015, z = 0.414, r = 0.031 — 100% of spoked rim clears console top deck
+    #    (z_top = 0.367) while staying strictly below canopy_sill_z (+0.442) with zero sill clipping!
+    hx, hy, hz = 0.274, 0.015, 0.414
+    c.box("Canopy drive gearbox", (hx + 0.014, hy, hz), (0.018, 0.048, 0.044), "frame", 0.005)
+    c.placard_side("CanopyCrank", 0.292, hy - 0.068, hz + 0.002, 0.062, 0.016, normal_x=-1.0)
+    knurled_handwheel(
+        c, "Sliding hood drive wheel", (hx, hy, hz), (-1, 0, 0), 0.031, 0.0046, "steel",
+        teeth=30, spokes=5, spoke_mat="steel", hub_r=0.009, hub_len=0.009,
+    )
+    c.rod("Hood drive crank", (hx, hy + 0.022, hz), (hx - 0.020, hy + 0.022, hz), 0.0038, "steel", 12)
+    c.disk("Hood crank grip", (hx - 0.024, hy + 0.022, hz), 0.0064, 0.015, "black", 18, (-1, 0, 0))
+
+    # Authentic Starboard Red Emergency Canopy Jettison Handle (Not-Abwurf) tucked just aft of crank
+    c.box("Jettison handle bracket", (0.286, -0.095, 0.386), (0.016, 0.056, 0.020), "frame", 0.003)
+    c.strip("Emergency jettison handle", (0.276, -0.118, 0.386), (0.264, -0.068, 0.402), 0.010, 0.010, "red")
+    c.knob_sculpted("Jettison ball grip", 0.262, -0.064, 0.404, 0.009, 0.009, 0.009, "red")
+    c.placard_console("Latch", 0.236, -0.055, _top_z(1, 0.236) + 0.007, 0.072, 0.017, side=1, slope_deg=SLOPE_DEG, along_y=True)
+
+    # 4. Mid-Aft Starboard: FuG 25a IFF + Schußwaffen/Kraftstoffpumpen Breakers + Inboard Map Pocket
+    z_iff = _top_z(1, 0.256)
+    c.box("FuG 25a radio enclosure", (0.256, -0.158, z_iff + 0.014), (0.096, 0.106, 0.026), "frame", 0.006, rotation=rot_stbd)
+    c.box("FuG 25a bezel face", (0.254, -0.158, z_iff + 0.027), (0.086, 0.096, 0.004), "black", 0.0015, rotation=rot_stbd)
+    c.placard_console("Iff", 0.214, -0.158, z_iff + 0.022, 0.072, 0.019, side=1, slope_deg=SLOPE_DEG, along_y=True)
+    for ry in (-0.128, -0.158, -0.188):
+        c.disk("IFF knob collar", (0.270, ry, z_iff + 0.031), 0.0095, 0.004, "alloy", 16, n_stbd)
+        c.disk("IFF selector knob", (0.270, ry, z_iff + 0.037), 0.0076, 0.010, "black", 16, n_stbd)
+
+    # Leather map pocket (Kartentasche) riveted onto inboard starboard console wall
+    c.box("Starboard map pocket", (0.191, 0.020, 0.285), (0.016, 0.210, 0.092), "leather", 0.004)
+    c.box("Map pocket lip", (0.190, 0.020, 0.330), (0.018, 0.212, 0.010), "black", 0.002)
+
+    # 5. Aft Starboard: Matte RLM 66 Höhenatemgerät Oxygen Regulator (subtle blue valve accent only!)
+    z_oxy = _top_z(1, 0.256)
+    c.box("Oxygen regulator body", (0.256, -0.286, z_oxy + 0.016), (0.096, 0.098, 0.030), "frame", 0.007, rotation=rot_stbd)
+    c.box("Oxygen regulator cap", (0.256, -0.286, z_oxy + 0.032), (0.084, 0.084, 0.004), "black", 0.002, rotation=rot_stbd)
+    c.placard_console("OxygenValve", 0.214, -0.286, z_oxy + 0.026, 0.070, 0.019, side=1, slope_deg=SLOPE_DEG, along_y=True)
+    c.disk("Oxygen blinker bezel", (0.268, -0.262, z_oxy + 0.036), 0.0095, 0.007, "brass", 18, n_stbd)
+    # Subtle Luftwaffe blue accent strictly on the oxygen valve star-wheel center
+    c.disk("Oxygen valve handwheel", (0.268, -0.308, z_oxy + 0.036), 0.014, 0.009, "blue", 18, n_stbd)
+    c.disk("Oxygen valve hub", (0.268, -0.308, z_oxy + 0.041), 0.006, 0.004, "alloy", 14, n_stbd)
+    c.tube(
+        "Oxygen feed tube",
+        [
+            (0.286, -0.286, z_oxy - 0.004), (0.302, -0.160, 0.312), (0.306, 0.160, 0.308),
+            (0.266, 0.440, 0.318), (0.212, 0.545, 0.326),
+        ],
+        0.0044,
+        "blue",
+        3,
+    )
+    corrugated_hose(
+        c, "Oxygen breathing hose",
+        [
+            (0.212, -0.296, z_oxy + 0.004), (0.198, -0.340, 0.328),
+            (0.210, -0.395, 0.305), (0.236, -0.445, 0.310),
+        ],
+        0.0088,
+        "rubber",
+    )
+
+    # Under-console multi-strand braided wiring looms on both sides
+    for side in (-1, 1):
+        cable_loom(
+            c, "Console wiring loom",
+            [
+                (side * 0.192, 0.380, 0.256), (side * 0.190, 0.140, 0.252),
+                (side * 0.192, -0.110, 0.256), (side * 0.196, -0.330, 0.268),
+            ],
+            strands=4,
+            r=0.0024,
+            mat_key="rubber",
+            up=(side, 0.0, 0.0),
+        )
