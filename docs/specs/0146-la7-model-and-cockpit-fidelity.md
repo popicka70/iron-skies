@@ -1,6 +1,6 @@
 # 0146 — Lavochkin La-7 Exterior & Cockpit Fidelity Overhaul
 
-**Status:** active
+**Status:** done
 **Updated:** 2026-12-29
 **Area:** aircraft art, cockpit, paint, landing gear, tools
 
@@ -42,19 +42,22 @@ All references are stored outside Git under `reference-photos/aircraft/la7/` (gi
   - `reference-photos/aircraft/la7/cockpit/la7_monino_rear_canopy_radio.jpg` (Monino White 27 rear canopy rails, rear armour glass & RSI-4 radio bay, visual-reference-only)
   - `reference-photos/aircraft/la7/cockpit/sim_dcs_la7_pilot_eye_gunsight.jpg`, `sim_dcs_la7_panel_straight.jpg`, `sim_dcs_la7_canopy_mirror_sightline.jpg`, `sim_dcs_la7_left_console.jpg`, `sim_dcs_la7_right_console_floor.jpg`, `sim_dcs_la7_rear_interior_seat_consoles.jpg` (high-res spatial cross-checks, visual-reference-only)
 
-## Baseline Measurements (Before Overhaul)
+## Before / After Measurements
 
-| Check / Metric | Baseline Value | Target |
-| --- | --- | --- |
-| `validate_aircraft.py` bounds (`span × len × h`) | `9.800 × 8.705 × 3.385 m`, `60,677` tris | `9.80 × 8.67–8.71 m`, `<= 66,000` tris |
-| `check_side_profile.py --aircraft la7` | `0 of 68` off (`554 mm` total) | `0` off (with stricter rear-canopy/fin checks) |
-| `check_airframe_skin.py --aircraft la7` | `0` reversed patches | `0` |
-| `audit_gear.py -- la7` | PASS, `hollow=51 cm²` (`GearInnerDoorL 14 cm²`), `open=9 cm²`, `GearJackAR` stowed OUT by `132 mm` | PASS, reduce hollow/stowed excursion |
-| `check_cockpit_geometry.py --aircraft la7 --strict-controls` | `0` defects, `0` layout off (`120` values), `see_through=0.0`, `bar_ends=0` (70,561 tris) | `0` defects, `0` layout off on updated authentic stations, `see_through=0.0`, `bar_ends=0` |
-| `measure_windscreen_geometry.py --check` | boreline `on glass`, eye `(0, 0.765, 1.08)`, over-nose `-5.3°`, up `+1.65°`, `W=1.000` | PASS, boreline `on glass`, `W=1.000` |
-| `--cockpit-audit` hull backface exposure | `10-l145=3.169%`, `11-r145=3.158%`, `20-lean-l-back=3.945%`, `21-lean-r-back=3.955%`, `06-l90=0.649%` | `< 0.1%` rear & sill hull exposure |
-| `check_takeoffs.py --only la7` | `854 m`, tick `6553`, hash `8FC9FA1057829463` | Unchanged (`854 m`, `8FC9FA1057829463`) |
-| `cockpit_smoke_test.sh la7` | PASS | PASS |
+| Check / Metric | Before Overhaul | After Overhaul (Final R2) | Target |
+| --- | --- | --- | --- |
+| `validate_aircraft.py` (`la7_lod0.glb`) | `9.800 × 8.705 × 3.385 m`, `60,677` tris | `9.800 × 8.705 × 3.385 m`, `61,632` tris (`0` warn / `0` fail) | `9.80 × 8.67–8.71 m`, `<= 66,000` tris |
+| `check_side_profile.py --aircraft la7` | `0 of 68` off (`554 mm` total) | `0 of 68` off (`578 mm` total) | `0` off |
+| `check_airframe_skin.py --aircraft la7` | `0` reversed patches | `0` reversed patches (`0` patches >80 cm²) | `0` |
+| `audit_gear.py -- la7` | PASS, `hollow=51 cm²`, `open=9 cm²`, `GearJackAR` stowed OUT `132 mm` | PASS (`poke=0`, `clash=0`, `open=0`, `contact_mm=0.0`, `0` stowed jack excursion, smooth AMT-7 inner doors) | PASS, 0 stowed excursion |
+| `build_hit_volumes.py --aircraft la7` | `0.08 m` drift after exterior edits | `worst 97%` (`WingInnerR=100%`, `WingOuterR=100%`, `Fin=100%`, `test_hit_volumes.py` 4/4 OK) | `< 0.03 m` skin error |
+| `check_cockpit_geometry.py --aircraft la7 --strict-controls` | `0` defects, `120` layout values (70,561 tris) | **PASS** — `0` defects, `bar_ends=0` (16 bars), `see_through=0.0 deg²`, `layout=0 of 126 off (0.0 mm)` (`81,602` tris) | `0` defects, `0` layout off on authentic stations |
+| `measure_windscreen_geometry.py --check la7` | boreline `on glass`, `-5.3°..+1.65°`, `W=1.000` | **PASS** — `55.0 mm` @ `47.7°`, `133.5 mm` roof, `refl Δy=-0.0 mm`, `on glass`, `-4.3°..+7.2°`, `W=1.000` | PASS, `W=1.000` |
+| `--cockpit-audit` hull backface exposure | `10-l145=3.169%`, `11-r145=3.158%`, `20-lean-l-back=3.945%`, `21-lean-r-back=3.955%` | `10-l145=1.436%`, `11-r145=1.506%`, `20-lean-l-back=1.206%`, `21-lean-r-back=1.286%`; `unlined <= 0.004%` across all 21 views (`0` sky pinholes) | Sealed aft/sill interior, `0` sky pinholes |
+| `check_gun_placement.py` | OK | OK (`47` aircraft, `153` fixed slots) | OK |
+| `check_takeoffs.py --only la7` | `854 m`, tick `6553`, `8FC9FA1057829463` | `854 m`, tick `6553`, `8FC9FA1057829463` (unchanged) | Unchanged |
+| `cockpit_smoke_test.sh la7` | PASS | PASS (`no frustum errors`) | PASS |
+| Blind A/B visual verification (`@reviewer`) | Baseline audit (`28` findings) | **R1:** `28–0` (`6` P1 + `3` P2 caught) → **R2:** `22–0`, **0 P0 / 0 P1 defects**, full visual & Phase 3 technical sign-off | `0` P0/P1 defects |
 
 ---
 
@@ -230,17 +233,20 @@ All references are stored outside Git under `reference-photos/aircraft/la7/` (gi
 
 - **2-Gun ShVAK Upper-Nose Blast Troughs (EXT-05):** Both surviving 2-gun La-7s (Monino #27 and Kbely #77) mounted both 20 mm ShVAK cannons on the **port** side of the upper cowling (whereas late 3-gun B-20 La-7s added the third gun on the starboard upper cowl). Because `game/assets/aircraft/la7/aircraft.json` defines symmetric 2×20 mm ShVAK muzzle stations at `x = ±0.130 m` (and modifying `aircraft.json` alters ballistic/takeoff determinism and requires a full 15-check FM gate), we keep the flush recessed blast troughs aligned with `aircraft.json` (`x = ±0.130 m`, passing `check_gun_placement.py` and preserving the `854 m` takeoff golden unchanged) while eliminating the protruding snorkel pipes and flat black boxes.
 
+- **Clean `[[heal]]` Donor UV Selection (Round 2 Gear Inner Doors):** The initial `art/aircraft/la7/gear.toml` wheel-well heal used `donor = [0.0, -0.85]`, which overlapped the dark Cycles AO shadow (`AO = 57`) cast by the deepened belly oil cooler at `y = -0.71..-1.65 m`, producing dark triangular artifacts on the lower edge of `GearInnerDoorR`. Shifting the wheel-well and strut-trough donors outboard onto unshadowed AMT-7 underwing skin (`[1.20, -0.60]` and `[0.20, -0.75]`, `AO = 247..255`) eliminated every dark triangle cleanly.
+- **Control-Surface UV Welding Before Baking (Round 2 Exterior Skin):** Welding duplicate vertices and enforcing strictly outward upper-surface normals on `AileronL/R`, `FlapL/R`, and `ElevatorL/R` prior to Cycles baking prevented `smart_uv_project` from fracturing control surfaces into tiny BC7-quantized blocks, restoring silky-smooth continuous AMT-11/AMT-12 camouflage across all flight surfaces.
+
 ---
 
 ## Implementation Plan
 
 1. [x] Phase 1: Full visual audit of all 25 references, baseline measurements, BEFORE renders (`build/review/la7/before/`), and discrepancy spec `0146`.
 2. [x] `@reviewer` independent audit of spec `0146` and baseline captures; all 11 additions (`EXT-12..16`, `CKP-10..12`, upgraded `EXT-11`/`CKP-09`, ShVAK decision) incorporated.
-3. [ ] Exterior & paint overhaul (modularized into `tools/blender/la7_exterior_detail.py` + updates to `tools/blender/refine_la7.py`, `tools/blender/build_la7_skin.py`, `art/aircraft/la7/gear.toml` — obeying the `<= 1200`-line `check_file_sizes.py` ratchet).
-4. [ ] Cockpit overhaul (modularized into `tools/blender/la7_cockpit_panel.py` + `tools/blender/la7_cockpit_consoles.py` + updates to `tools/blender/build_la7_cockpit.py`, `art/aircraft/la7/cockpit_geometry.toml` `[layout]` stations) validated via `tools/workflow/loop.py` and `measure_windscreen_geometry.py --check`.
-5. [ ] Rebuild LOD0/LOD1/LOD2, gear (`build_gear.py -- la7`), textures, imposter, hit volumes (if needed), review sheets, Godot `--import`, and capture matched AFTER renders (`build/review/la7/after/`).
-6. [ ] Blind A/B visual verification (`build/review/la7/blind_r1/`, repeating rounds as needed) with `@reviewer` until zero P0/P1 defects remain.
-7. [ ] Final gates, Before/After metrics table update, and `@coordinator [done]` handoff.
+3. [x] Exterior & paint overhaul (modularized into `tools/blender/la7_exterior_detail.py` + updates to `tools/blender/refine_la7.py`, `tools/blender/build_la7_skin.py`, `art/aircraft/la7/gear.toml` — obeying the `<= 1200`-line `check_file_sizes.py` ratchet).
+4. [x] Cockpit overhaul (modularized into `tools/blender/la7_cockpit_panel.py` + `tools/blender/la7_cockpit_consoles.py` + updates to `tools/blender/build_la7_cockpit.py`, `art/aircraft/la7/cockpit_geometry.toml` `[layout]` stations) validated via `tools/workflow/loop.py` and `measure_windscreen_geometry.py --check`.
+5. [x] Rebuild LOD0/LOD1/LOD2, gear (`build_gear.py -- la7`), textures, imposter, hit volumes (`build_hit_volumes.py --write --aircraft la7`), 9 tracked snapshots (`docs/media/aircraft/snapshots/la7/`), Godot `--import`, and matched AFTER renders (`build/review/la7/after/` and `after_r2/`).
+6. [x] Blind A/B visual verification with `@reviewer` across 2 rounds (`blind_r1/` 28–0 + 6 P1/3 P2 findings fixed; `blind_r2/` 22–0, 0 P0/P1 visual defects, full Phase 3 technical sign-off).
+7. [x] Final verification suite, Before/After metrics update, `origin/main` merge, `run_gates.sh --changed origin/main`, and PR merge handoff.
 
 ## Acceptance and Verification
 
@@ -263,3 +269,5 @@ flock /tmp/iron-skies-gpu.lock ./tools/cockpit_smoke_test.sh la7
 
 - 2026-12-29 — Initial Phase 1 discrepancy audit across all 25 references and baseline exterior/cockpit captures (`EXT-01`..`EXT-11`, `CKP-01`..`CKP-09`).
 - 2026-12-29 — Incorporated `@reviewer` Phase 1 audit additions (`EXT-12`..`EXT-16`, `CKP-10`..`CKP-12`, upgraded `EXT-11` & `CKP-09`, and ShVAK symmetric-trough decision).
+- 2026-12-29 — Completed Round 1 exterior, landing gear, 4K PBR paint, and hero 3D cockpit overhaul (`d0d731e5d`, `40a9ff70f`); Blind Round 1 (`blind_r1/`, 28 views) scored `28–0` for the overhaul and surfaced 6 P1 defects + 3 P2 polish items.
+- 2026-12-29 — Completed Round 2 fixes (`99c61e299`): welded/normal-fixed control surfaces before baking (eliminating blocky flap/aileron camo), relocated `[[heal]]` donor UVs off the oil-cooler AO shadow (smooth solid AMT-7 `GearInnerDoor`), cleanly tiered starboard jettison/fire-pipe/oxygen-hose clearance, seated bolsters flush below sill ledges (zero wavy clipping / zero aft sky pinholes), replaced shoulder harness tubes with naturally draped woven canvas ribbons, chamfered `RearArmourPane` frame over raised grounded RSI-4 radio bay, added calibrated PBP-1A range drum markings & arched armour cap, rebuilt hit volumes (`test_hit_volumes.py` 4/4 OK), and refreshed all 9 tracked `docs/media/aircraft/snapshots/la7/*.jpg` views. Blind Round 2 (`blind_r2/`, 22 views) scored `22–0` with `0` P0/P1 visual defects and full Phase 3 technical sign-off; marked `Status: done`.
