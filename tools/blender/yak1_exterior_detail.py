@@ -346,9 +346,9 @@ def build_yak1_canopy(drop_islands_fn, replace_mesh_fn, cut_polygon_fn) -> None:
                 if -0.22 < v.co.y < 0.14 and 0.44 < v.co.z < 0.53 and 0.16 < abs(v.co.x) < 0.328:
                     v.co.x = math.copysign(0.332, v.co.x)
                 # Gently recess top cowl deck inside windscreen cavity so green nose never clips glare deck (17-lean-fwd-up)
-                elif 0.03 < v.co.y < CANOPY_WS_FOOT_Y - 0.025 and abs(v.co.x) < 0.25 and v.co.z > 0.52:
-                    t_c = _smoothstep(CANOPY_WS_FOOT_Y - 0.025, 0.08, v.co.y)
-                    v.co.z -= 0.014 * t_c
+                elif 0.02 < v.co.y < CANOPY_WS_FOOT_Y - 0.018 and abs(v.co.x) < 0.26 and v.co.z > 0.50:
+                    t_c = _smoothstep(CANOPY_WS_FOOT_Y - 0.018, 0.08, v.co.y)
+                    v.co.z -= 0.022 * t_c
             bm_f.normal_update()
     print(f"[yak1-ext] EXT-02/R1-02/R1-06 canopy rebuilt (wrap-around hood, clean collar, cockpit lip cleared, {cuts} cuts)")
 
@@ -479,19 +479,18 @@ def round_wing_and_tail_tips() -> None:
         for v in bm.verts:
             ax, y = abs(v.co.x), v.co.y
             s = 1.0 if v.co.x >= 0.0 else -1.0
-            # Wingtip proportional semi-elliptical rounding: eliminates blunt flat outer vertical wall cleanly
-            if ax > 4.58 and y > -1.0:
-                eta = min(1.0, abs(y - 0.055) / 0.365)
+            # Wingtip proportional C2 semi-elliptical rounding (zero inflection at 4.56, zero blunt vertical end!)
+            if ax > 4.56 and y > -1.0:
+                eta = min(1.0, abs(y - 0.055) / 0.375)
                 arc = math.sqrt(max(0.0, 1.0 - eta * eta))
-                t = _smoothstep(4.58, 4.999, ax)
-                x_ell = 4.58 + 0.419 * arc
-                # Smoothly pull flat blunt outer vertices onto the true convex semi-ellipse
-                target_x = min(ax, x_ell) if ax > x_ell else ax
-                # Also gently curve the flat outer tip cap (|y - 0.055| < 0.18, ax > 4.90) outward to 4.999*arc
-                if ax > 4.88:
-                    target_x = target_x * (1.0 - 0.45 * t) + (4.58 + 0.419 * arc) * (0.45 * t)
+                t = _smoothstep(4.56, 4.94, ax)
+                x_ell = 4.56 + 0.439 * arc
+                target_x = ax * (1.0 - t) + min(ax, x_ell) * t
+                if ax > 4.86:
+                    t2 = _smoothstep(4.86, 4.999, ax)
+                    target_x = target_x * (1.0 - 0.45 * t2) + x_ell * (0.45 * t2)
                 v.co.x = s * min(4.999, target_x)
-                if not v.is_boundary and ax > 4.78:
+                if not v.is_boundary and ax > 4.74:
                     wt_smooth.append(v)
                 wt_count += 1
             # Stabilizer tip: gentle smooth pull strictly on outer cap (no hard boundary clamp -> zero sawtooth!)
@@ -560,10 +559,10 @@ def tighten_control_surface_end_gaps() -> None:
     and seal the upper-wing Schrenk split-flap L-seam tear cleanly while preserving hinge axes.
     """
     specs = (
-        ("FlapR", +1, 0.015, 0.013),
-        ("FlapL", -1, 0.015, 0.013),
-        ("AileronR", +1, 0.010, 0.013),
-        ("AileronL", -1, 0.010, 0.013),
+        ("FlapR", +1, 0.015, 0.017),
+        ("FlapL", -1, 0.015, 0.017),
+        ("AileronR", +1, 0.013, 0.013),
+        ("AileronL", -1, 0.013, 0.013),
         ("ElevatorR", +1, 0.011, 0.008),
         ("ElevatorL", -1, 0.011, 0.008),
     )
