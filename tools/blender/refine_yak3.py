@@ -419,8 +419,8 @@ def tail_surfaces() -> None:
         hit = skin.ray_cast(Vector((1.0, hinge_y(z) + 0.02, z)), Vector((-1, 0, 0)), 1.0)[0]
         return hit.x if hit else 0.0
 
-    # Rudder half thickness at the hinge: the fuselage tail below, the fin above.
-    zs = [-.204, -.190, -.16, -.12, -.075, -.02, .05, .12, .20, .27, .34, .40, .46, .52, .60, .72, .85, 1.0, 1.12, 1.24,
+    # Rudder half thickness at the hinge: the fuselage tail below, the fin above (R1-10: heel flush w/ tailcone!).
+    zs = [-.183, -.172, -.155, -.12, -.075, -.02, .05, .12, .20, .27, .34, .40, .46, .52, .60, .72, .85, 1.0, 1.12, 1.24,
           1.34, 1.40, 1.44, 1.465, 1.478, 1.486]
     half = {z: max(body(z), FIN_H(z) if z > .30 else 0.0, .004) for z in zs}
     print("[yak3] rudder half thickness", {z: round(h, 3) for z, h in half.items()})

@@ -448,11 +448,11 @@ def refine_exterior_cockpit_and_pilot() -> None:
 
 def clean_control_surfaces_and_gaps() -> None:
     """EXT-11 / R1-05 / R1-10: Close top-view aileron/elevator end slits & smooth rudder lower heel step."""
-    # Expand end-cap vertices along span cleanly to close remaining top-view daylight slits (R1-05)
-    for name, span_expand in (
-        ("AileronL", 0.0155), ("AileronR", 0.0155),
-        ("FlapL", 0.0125), ("FlapR", 0.0125),
-        ("ElevatorL", 0.0145), ("ElevatorR", 0.0145),
+    # Expand end-cap vertices along span cleanly to seal ALL top-view daylight slits to 0 px (R1-05)
+    for name, exp_min, exp_max in (
+        ("AileronL", 0.016, 0.026), ("AileronR", 0.026, 0.016),
+        ("FlapL", 0.018, 0.014), ("FlapR", 0.014, 0.018),
+        ("ElevatorL", 0.024, 0.014), ("ElevatorR", 0.014, 0.024),
     ):
         o = bpy.data.objects.get(name)
         if o is None or o.type != "MESH":
@@ -463,12 +463,12 @@ def clean_control_surfaces_and_gaps() -> None:
             x_min, x_max = min(xs), max(xs)
             for v in bm.verts:
                 # Expand outer/inner end caps cleanly (leave Elevator inboard near rudder clear)
-                if abs(v.co.x - x_min) < 0.018:
+                if abs(v.co.x - x_min) < 0.022:
                     if not (name == "ElevatorR" and abs(x_min) < 0.24):
-                        v.co.x -= span_expand
-                elif abs(v.co.x - x_max) < 0.018:
+                        v.co.x -= exp_min
+                elif abs(v.co.x - x_max) < 0.022:
                     if not (name == "ElevatorL" and abs(x_max) < 0.24):
-                        v.co.x += span_expand
+                        v.co.x += exp_max
             bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
         me = o.data
         if "custom_normal" in me.attributes:
@@ -476,15 +476,14 @@ def clean_control_surfaces_and_gaps() -> None:
         me.polygons.foreach_set("use_smooth", [True] * len(me.polygons))
         me.set_sharp_from_angle(angle=math.radians(32))
 
-    # R1-10: Smooth tiny square downward step under lower tailcone heel into rudder lower edge (y < -4.38)
+    # R1-10: Smooth lower tailcone heel into rudder lower edge (z = -0.183) with zero square step notch
     fr = bpy.data.objects.get("FuselageRear")
     if fr is not None and fr.type == "MESH":
         with world_bmesh(fr) as bm_fr:
             for v in bm_fr.verts:
-                if v.co.y < -4.38 and v.co.z < -0.196:
-                    # Linear slope from (-4.38, -0.214) smoothly up to (-4.56, -0.202) meeting Rudder heel flush
-                    t = min(1.0, max(0.0, (-4.38 - v.co.y) / 0.18))
-                    z_floor = -0.214 + 0.012 * t
+                if v.co.y < -4.35 and v.co.z < -0.180:
+                    t = min(1.0, max(0.0, (-4.35 - v.co.y) / 0.21))
+                    z_floor = -0.214 + 0.030 * t
                     if v.co.z < z_floor:
                         v.co.z = z_floor
             bmesh.ops.recalc_face_normals(bm_fr, faces=bm_fr.faces)
