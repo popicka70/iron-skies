@@ -1,7 +1,7 @@
 # Yak-1: one oleo leg per side with a half fork on the inboard side of the wheel, folding side brace at the front spar; the leg swings
 # inward into the wing nose. The tail wheel stays down in the game (owner decision), so its old bay is closed.
-base = "5d6aaa2315f9a80ae8f0460f3c71a9879adeb3454d1a77cd01542e230ac69cb4"
-base_size = 5755304
+base = "fdafad7709fc179a36c5868e370736f0d01b9834abf513f62f9bd9f9233d49d6"
+base_size = 5747698
 
 # Authentic Soviet VVS painted finishes (EXT-14: bare chrome stays strictly on sliding oleo piston rod)
 [materials]

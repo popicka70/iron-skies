@@ -663,6 +663,11 @@ def build_tub_and_spaceframe(c: Yak1ShowcaseCockpit, ext: dict):
         if z > 0.30:
             t_hi = min(1.0, (z - 0.30) / 0.20)
             limit = min(limit, cw - 0.012 * t_hi - 0.008)
+        # Smoothly clear the inward-folded exterior FuselageFront cockpit rim (x~0.293 at y~0.04, z~0.49)
+        if z > 0.40 and -0.18 < y < 0.20:
+            t_z = min(1.0, (z - 0.40) / 0.09)
+            t_y = 0.5 * (1.0 + math.cos(math.pi * min(1.0, abs(y - 0.02) / 0.18)))
+            limit = min(limit, 0.320 - 0.036 * t_z * t_y)
         if y < -0.92:
             limit = min(limit, cw - 0.010)
         return min(0.352, max(0.14, limit))
@@ -686,23 +691,25 @@ def build_tub_and_spaceframe(c: Yak1ShowcaseCockpit, ext: dict):
     c.plate("Forward engine firewall", [(p[0] * 0.996, min(p[2], 0.525)) for p in fwd_ring], 0.300, .016, "paint", .002)
 
     # Aft bulkhead spans BOTH lower fuselage tub AND full curved upper razorback arch up to z=0.785!
-    aft_y = -1.235
+    aft_y = -1.234
     aft_tub = tub_ring(aft_y)
     aft_arch_raw = canopy_arch_points(aft_y, 25)  # port sill -> crown -> stbd sill
-    aft_arch_in = [((p.x * 0.985), (p.z - 0.004)) for p in reversed(aft_arch_raw)]  # stbd -> crown -> port
-    aft_poly = [(p[0] * 0.995, p[2]) for p in aft_tub] + aft_arch_in
+    aft_arch_in = [((p.x * 0.996), (p.z - 0.002)) for p in reversed(aft_arch_raw)]  # overlaps Rear roof crown (-0.005) while staying inside RearCanopyFrame!
+    aft_poly = [(p[0] * 0.998, p[2]) for p in aft_tub] + aft_arch_in
     c.plate("Aft fuselage bulkhead", aft_poly, aft_y - 0.004, .016, "paint", .002)
 
-    # 3. Single Crisp Smooth Beaded A-14 Canopy Sill Coaming (eliminates wavy ripples & fighting strips, CKP-10)
+    # 3. Single Crisp Smooth Beaded A-14 Canopy Sill Coaming (pure analytic C2 curve, ZERO zigzag or green lip, CKP-10)
     sill_ys = [-1.242 + i * (CANOPY_WS_FOOT_Y - 0.002 - (-1.242)) / 36.0 for i in range(37)]
     for side in (-1, 1):
         s_in, s_mid, s_out = [], [], []
         for sy in sill_ys:
             z_s = canopy_sill_z(max(CANOPY_REAR_END_Y, min(CANOPY_WS_FOOT_Y, sy)))
-            x_out = smooth_sill_at(sy)
-            x_in = min(x_out - 0.018, tub_wall_x(sy, z_s - 0.012, inset=0.036) - 0.004)
+            x_out = min(quarter_sill_x(sy), smooth_sill_at(sy) + 0.004)
+            # Smoothly clear inward-folded green FuselageFront rim near y=0.02 while staying razor-smooth
+            t_lip = 0.5 * (1.0 + math.cos(math.pi * min(1.0, abs(sy - 0.02) / 0.18))) if -0.16 < sy < 0.20 else 0.0
+            x_in = min(x_out - 0.026, 0.316 - 0.036 * t_lip)
             s_in.append((side * x_in, sy, z_s - 0.022))
-            s_mid.append((side * (0.55 * x_in + 0.45 * x_out), sy, z_s + 0.003))
+            s_mid.append((side * (0.50 * x_in + 0.50 * x_out), sy, z_s + 0.005))
             s_out.append((side * (x_out + 0.003), sy, z_s + 0.008))
         c.skin(
             "Cockpit sill coaming",
@@ -756,10 +763,10 @@ def build_tub_and_spaceframe(c: Yak1ShowcaseCockpit, ext: dict):
         cowl_rings.append(row)
     c.skin("Forward anti-glare cowl deck", cowl_rings, "frame", thickness=0.006, smooth=True)
 
-    # Flush side forward cheek seals closing PANEL_Y shoulders cleanly to sidewall & cowl deck (0.00 deg2 see-through!)
-    z_sill_p = canopy_sill_z(PANEL_Y) + 0.032
+    # Flush side forward cheek seals closing PANEL_Y shoulders cleanly under cowl deck & sill (no sticking tab!)
+    z_sill_p = canopy_sill_z(PANEL_Y) - 0.004
     for side in (-1, 1):
-        cheek_zs = [0.275, 0.350, 0.440, 0.505, z_sill_p]
+        cheek_zs = [0.275, 0.350, 0.440, 0.485, z_sill_p]
         pxs = [0.230, 0.240, 0.215, 0.175, 0.130]
         c_rows = []
         for z_c, px in zip(cheek_zs, pxs):
@@ -771,11 +778,11 @@ def build_tub_and_spaceframe(c: Yak1ShowcaseCockpit, ext: dict):
         c.skin("Forward panel side cheek", c_rows, "paint", thickness=0.006, smooth=False)
 
     # 6. Seamless Un-Notched Aft Radio/Equipment Shelf Sealing Behind Seat Shoulders (CKP-09!)
-    aft_ys = [-1.242 + i * (-0.762 - (-1.242)) / 20.0 for i in range(21)]
+    aft_ys = [-1.248 + i * (-0.762 - (-1.248)) / 20.0 for i in range(21)]
     aft_rings = []
     for ay in aft_ys:
-        z_s = canopy_sill_z(max(CANOPY_REAR_END_Y, min(CANOPY_WS_FOOT_Y, ay))) - 0.006
-        hw = smooth_sill_at(ay) + 0.005  # tucks cleanly into sidewall & rear roof -> ZERO sky pinholes!
+        z_s = canopy_sill_z(max(CANOPY_REAR_END_Y, min(CANOPY_WS_FOOT_Y, ay))) - 0.004
+        hw = smooth_sill_at(ay) + 0.008  # tucks cleanly into sidewall & rear roof -> ZERO sky/magenta pinholes!
         aft_rings.append([((-1.0 + 2.0 * k / 10.0) * hw, ay, z_s + 0.010 * (1.0 - (-1.0 + 2.0 * k / 10.0) ** 2))
                           for k in range(11)])
     c.skin("Aft radio equipment deck", aft_rings, "paint", thickness=0.007, smooth=True)
@@ -863,17 +870,17 @@ def build_tub_and_spaceframe(c: Yak1ShowcaseCockpit, ext: dict):
             (rx, -.720, .165), (rx, -.732, .265), (rx, -.744, .365), (rx, -.754, .475),
         ], .024, "leather", 4)
 
-    # Smoothly curved naturally draped 4-point VVS canvas harness straps (NO jagged arrow notches!)
+    # Smoothly curved naturally draped 4-point VVS canvas harness straps cleanly IN FRONT OF quilted leather ribs!
     for side in (-1, 1):
         c.box("Seat side lip", (side * .170, -.588, .164), (.028, .290, .092), "paint", .010)
         web = [
-            (side * .076, -.752, .488),
-            (side * .074, -.738, .445),
-            (side * .070, -.718, .380),
-            (side * .064, -.692, .310),
-            (side * .054, -.660, .240),
-            (side * .038, -.615, .178),
-            (side * .022, -.566, .160),
+            (side * .076, -.734, .492),
+            (side * .074, -.716, .445),
+            (side * .070, -.702, .380),
+            (side * .064, -.686, .310),
+            (side * .054, -.666, .240),
+            (side * .038, -.618, .178),
+            (side * .022, -.566, .162),
         ]
         c.skin("VVS shoulder harness", [[(x - .017, y, z), (x, y + .004, z + .003), (x + .017, y, z)]
                                         for x, y, z in web], "webbing", .004, smooth=True)
