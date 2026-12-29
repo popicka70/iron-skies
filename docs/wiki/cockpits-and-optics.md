@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-28
+updated: 2026-12-29
 covers:
   - "tools/blender/build_*cockpit*.py"
   - "tools/blender/build_*_stations.py"
@@ -124,7 +124,7 @@ Distilled spatial conventions, optical periscope rules, and owner review standar
 ## Verification
 
 - `python3 tools/measure_windscreen_geometry.py [--all]` (`nose' <= -1.0°` on all 14 armoured fighters; `--all` checks all 26 aircraft for `0°` interior/exterior glazing hits, centerline gaps, and skin cutaways)
-- `flock /tmp/iron-skies-blender.lock blender --background --threads 6 --python-exit-code 1 --python tools/blender/check_cockpit_geometry.py -- --aircraft <id>`
+- `flock /tmp/iron-skies-blender.lock blender --background --threads 6 --python-exit-code 1 --python tools/blender/check_cockpit_geometry.py -- --aircraft <id>` (always run `tools/blender/check_cockpit_geometry.py` and `tools/blender/audit_gear.py` via Blender, never `python3`; `build/cockpit_geometry/<id>.json` stores `checks` as a list of `{"name": ...}` dicts so index via `{c["name"]: c for c in d["checks"]}`, and `tools/check_side_profile.py --json` maps `<aircraft>` to a list of row dicts)
 - `python3 tools/cockpit_geometry/fleet_audit.py --static` (`47 aircraft, 0 errors`; `45/45` closed cockpits `require_extended_heads = true` with `i16`/`po2` open-cockpit exempt, `47/47` `[bar_ends]` strictly gated), `python3 -m unittest tests/python/test_cockpit_geometry.py`, and `python3 tools/check_normal_maps.py --kind cockpit` (`263` cockpit materials ok, `0` failures)
 - `python3 tools/audit_german_fighters_controls.py` and `python3 -m unittest tests/python/test_german_fighters_controls.py`
 - `python3 tools/check_station_arcs.py` (line of sight over the firing arc, station and exterior)

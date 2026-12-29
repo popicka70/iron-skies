@@ -51,7 +51,7 @@ the same change, with the reason.
 | Roads/rail/bridges pipeline | `tools/mapgen/network.py` |
 | Bundle validator | `tools/check_structures.py` |
 | Unit tests | `tests/python/test_structures.py` (`python3 -m unittest discover -s tests/python`) |
-| Decoder (C#) | `game/scripts/World/StructureCell.cs` |
+| Decoder (C#) | `src/IronSkies.FlightModel/World/StructureCell.cs` |
 | Roof kit & near detail (C#) | `game/scripts/World/StructureKit.cs`, `StructureKit.NearDetail.cs` |
 | Worker detail models (C#) | `src/IronSkies.FlightModel/World/BuildingDetailModel.cs`, `TerraceClusterer.cs`, `ExtrudedRoofBuilder.cs` |
 | Streaming/commit (C#) | `game/scripts/World/StructureStreamer.cs`, `StructureStreamer.NearDetail.cs` |

@@ -9,7 +9,7 @@
 # detect: error = tool error text, user = owner message, command = Bash text (all regex).
 #         A lesson with a guard is measured by its guard rule and needs no detect.
 # guard:  match/unless = regex on one simple command (heredocs and quoted text are already removed).
-#         when = "wait-loop" | "pipe-then-chain" | "on-main" | "timeout-before-lock" | "main-moved" | "missing-python-module" | "tail-obsolete-count" | "lfs-show-redirect" | "remote-branch-gone".
+#         when = "wait-loop" | "pipe-then-chain" | "on-main" | "timeout-before-lock" | "main-moved" | "missing-python-module" | "tail-obsolete-count" | "lfs-show-redirect" | "remote-branch-gone" | "blender-script-under-python" | "cockpit-checks-dict-index".
 #         block/allow are the rule's tests; there, a commit that starts with 0 does not contain main,
 #         and a branch starting with gone/ is absent on origin.
 
@@ -484,6 +484,65 @@ allow = [
 ]
 [lesson.detect]
 error = "unable to delete '[^']+': remote ref does not exist"
+
+[[lesson]]
+id = "blender-script-under-python"
+title = "Blender-only scripts or misguessed check paths run under python3 fail with missing file or No module named bpy"
+stage = "guard"
+since = 2026-12-29
+fix = "run tools/blender/<script>.py under locked blender --background --threads 6 --python-exit-code 1 --python ..."
+[lesson.guard]
+match = '^(?:/usr/bin/)?python3?\b'
+when = "blender-script-under-python"
+message = """This is a Blender script (under `tools/blender/`) and needs Blender's `bpy` runtime, not system `python3`.
+Run it locked via Blender:
+`flock /tmp/iron-skies-blender.lock blender --background --threads 6 --python-exit-code 1 --python tools/blender/<script>.py -- <args>`
+(only `tools/blender/*_skin.py`, `*_atlas.py`, and `python3 -m py_compile ...` run under system `python3`)."""
+block = [
+  'python3 tools/check_cockpit_geometry.py --aircraft p51d-25',
+  'python3 tools/cockpit_geometry/check_cockpit_geometry.py --aircraft bf109-g6',
+  'python3 tools/cockpit_geometry/check.py --aircraft i16',
+  'python3 tools/audit_gear.py p51d-25',
+  'python3 tools/validate_aircraft.py --aircraft yak3',
+  'python3 tools/blender/check_cockpit_geometry.py --aircraft hurricane-mk2b --strict-controls',
+  'python3 tools/blender/audit_gear.py ho229-v3 ar234-b2',
+  'python3 tools/blender/build_yak3.py',
+  'python3 tools/blender/vehicles/build_uboat_viic.py',
+]
+allow = [
+  'flock /tmp/iron-skies-blender.lock blender --background --threads 6 --python-exit-code 1 --python tools/blender/check_cockpit_geometry.py -- --aircraft p51d-25',
+  'flock /tmp/iron-skies-blender.lock blender -b --threads 6 --python-exit-code 1 --python tools/blender/audit_gear.py -- p51d-25',
+  'python3 -m py_compile tools/blender/check_cockpit_geometry.py tools/blender/build_yak3.py',
+  'python3 tools/blender/build_p51d_skin.py',
+  'python3 tools/blender/build_yak3_cockpit.py --gen-maps-dir /tmp/maps --atlas-out /tmp/maps/atlas.png',
+  'python3 tools/blender/fighter_dial_atlas.py bf109-g6 /tmp/dials.png',
+  'python3 tools/blender/spitfire_dial_atlas.py /tmp/dials.png',
+  'python3 tools/blender/landmarks/check_fit.py game/assets/terrain/normandy-1944/structures/landmarks.json game/assets/landmarks',
+  'python3 tools/cockpit_geometry/fleet_audit.py --static',
+  'python3 tools/check_side_profile.py --aircraft yak3',
+]
+
+[[lesson]]
+id = "cockpit-report-checks-list"
+title = "build/cockpit_geometry/<id>.json stores checks as a list of dicts, so d['checks']['name'] raises TypeError"
+stage = "guard"
+since = 2026-12-29
+fix = "index cockpit geometry report checks by name via {c['name']: c for c in d['checks']}"
+[lesson.guard]
+match = '^(?:/usr/bin/)?python3?\b'
+when = "cockpit-checks-dict-index"
+message = """`build/cockpit_geometry/<id>.json` stores `checks` as a list of `{"name": ...}` dicts, not a dict keyed by check name.
+Index by name instead: `by_name = {c["name"]: c for c in d["checks"]}` (or iterate `for c in d["checks"]:`)."""
+block = [
+  "python3 - <<'PY'\nimport json\nd = json.load(open(\"build/cockpit_geometry/i16.json\"))\nprint(d[\"checks\"][\"skin_penetration\"])\nPY",
+  '''python3 -c 'import json; d = json.load(open("build/cockpit_geometry/p51d-25.json")); print(d["checks"]["glazing_fit"])' ''',
+  "python3 - <<'PY'\nimport json\nd = json.load(open(\"build/cockpit_geometry/b24j.json\"))\nprint(d.get(\"checks\")[\"floating_parts\"])\nPY",
+]
+allow = [
+  "python3 - <<'PY'\nimport json\nd = json.load(open(\"build/cockpit_geometry/i16.json\"))\nby_name = {c[\"name\"]: c for c in d[\"checks\"]}\nprint(by_name[\"skin_penetration\"])\nPY",
+  "python3 - <<'PY'\nimport json\nd = json.load(open(\"build/cockpit_geometry/i16.json\"))\nprint(d[\"checks\"][0][\"name\"])\nPY",
+  "python3 - <<'PY'\nd = {\"checks\": {\"skin_penetration\": 0}}\nprint(d[\"checks\"][\"skin_penetration\"])\nPY",
+]
 
 [[lesson]]
 id = "number-collision"

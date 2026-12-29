@@ -8,6 +8,7 @@ import importlib.util
 import io
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tarfile
@@ -163,10 +164,20 @@ class ColabRunnerTests(unittest.TestCase):
 
 class ColabTaskDryRunTests(unittest.TestCase):
     def test_radio_voice_parser_and_dry_run(self) -> None:
+        cs_text = gen_radio_voices.RADIO_MODEL_CS.read_text(encoding="utf-8")
+        enum_match = re.search(r"public\s+enum\s+RadioMessageId\s*\{(.*?)\}", cs_text, re.S)
+        self.assertIsNotNone(enum_match, "RadioMessageId enum not found in RadioCommsModel.cs")
+        assert enum_match is not None
+        enum_body = re.sub(r"//.*", "", enum_match.group(1))
+        enum_names = re.findall(r"\b([A-Za-z_][A-Za-z0-9_]*)\s*=", enum_body)
+        self.assertGreaterEqual(len(enum_names), 39)
+
         entries = gen_radio_voices.parse_radio_message_keys()
-        self.assertEqual(len(entries), 39)
+        parsed_names = [name for name, _, _ in entries]
+        self.assertEqual(len(parsed_names), len(set(parsed_names)))
+        self.assertEqual(set(parsed_names), set(enum_names))
         plan = gen_radio_voices.build_locale_plan("en")
-        self.assertEqual(len(plan["clips"]), 39)
+        self.assertEqual(len(plan["clips"]), len(entries))
         self.assertTrue(
             all(
                 c["rel_path"] == f"assets/audio/radio/en/{c['slug']}.ogg"
@@ -181,7 +192,7 @@ class ColabTaskDryRunTests(unittest.TestCase):
         with contextlib.redirect_stdout(buf):
             rc = gen_radio_voices.main(["--locales", "en", "--dry-run"])
         self.assertEqual(rc, 0)
-        self.assertIn("total_clips=39", buf.getvalue())
+        self.assertIn(f"total_clips={len(entries)}", buf.getvalue())
 
         # Verify generated remote Python script is syntactically valid.
         compile(gen_radio_voices.build_remote_script([plan]), "remote_radio.py", "exec")

@@ -24,6 +24,18 @@ CONDITIONS = (
     "tail-obsolete-count",
     "lfs-show-redirect",
     "remote-branch-gone",
+    "blender-script-under-python",
+    "cockpit-checks-dict-index",
+)
+MISGUESSED_BLENDER_PATH_RE = re.compile(
+    r"(?:^|/)tools/(?:(?:check_cockpit_geometry|audit_gear|validate_aircraft)\.py|cockpit_geometry/(?:check_cockpit_geometry|check)\.py)$"
+)
+BLENDER_ONLY_SCRIPT_RE = re.compile(
+    r"(?:^|/)tools/blender/(?:"
+    r"(?:check_cockpit_geometry|check_cockpit_fit|audit_gear|audit_control_surfaces|validate_aircraft|skin_closure)\.py"
+    r"|(?:build|render|refine)_[^/]+\.py"
+    r"|vehicles/[^/]+\.py"
+    r")$"
 )
 LFS_EXT_RE = re.compile(
     r"\.(?:glb|blend|fbx|psd|exr|hdr|tga|dds|ktx2|png|webp|wav|ogg|flac|mp3|ttf|otf)$",
@@ -181,6 +193,41 @@ def _deleted_origin_branches(argv: list[str]) -> list[str]:
     return [b for b in deleted if b]
 
 
+def _python_inline_code(cmd: Command) -> tuple[list[str], str]:
+    """Return (python_flags, inline_code) for `python3 [-flags] (-c <code> | - <<HEREDOC)`."""
+    flags: list[str] = []
+    code = cmd.stdin
+    k = 1
+    while k < len(cmd.argv) and cmd.argv[k].startswith("-") and cmd.argv[k] != "-":
+        arg = cmd.argv[k]
+        if arg == "-c":
+            if k + 1 < len(cmd.argv):
+                code = cmd.argv[k + 1] + ("\n" + code if code else "")
+            break
+        if arg == "-m":
+            break
+        flags.append(arg)
+        k += 2 if arg in ("-W", "-X") else 1
+    return flags, code
+
+
+def _python_script_arg(cmd: Command) -> str:
+    """First script path passed to `python3 <script>`, or empty for `-c`, `-m`, `-`, or none."""
+    k = 1
+    while k < len(cmd.argv):
+        arg = cmd.argv[k]
+        if arg in ("-c", "-m", "-"):
+            return ""
+        if arg in ("-W", "-X", "--check-hash-based-pycs"):
+            k += 2
+            continue
+        if arg.startswith("-"):
+            k += 1
+            continue
+        return arg
+    return ""
+
+
 def _hits(guard: Guard, cmd: Command, branch_of: Callable[[str | None], str | None] | None,
           stale: Callable[[str | None, str], bool] | None = None, before: list[Command] | None = None,
           remote_absent: Callable[[str | None, str], bool] | None = None) -> bool:
@@ -216,19 +263,7 @@ def _hits(guard: Guard, cmd: Command, branch_of: Callable[[str | None], str | No
             return True  # nothing to compare, or main can move while the earlier part runs
         return stale is not None and stale(None if targets_this_repo else cmd.cwd, m.group(1))
     if guard.when == "missing-python-module":
-        flags: list[str] = []
-        code = cmd.stdin
-        k = 1
-        while k < len(cmd.argv) and cmd.argv[k].startswith("-") and cmd.argv[k] != "-":
-            arg = cmd.argv[k]
-            if arg == "-c":
-                if k + 1 < len(cmd.argv):
-                    code = cmd.argv[k + 1] + ("\n" + code if code else "")
-                break
-            if arg == "-m":
-                break
-            flags.append(arg)
-            k += 2 if arg in ("-W", "-X") else 1
+        flags, code = _python_inline_code(cmd)
         if not code:
             return False
         stmt = r"(?:^|[;\n])[ \t]*(?:from[ \t]+|import[ \t]+(?:[A-Za-z0-9_., \t]+,[ \t]*)?)"
@@ -237,6 +272,26 @@ def _hits(guard: Guard, cmd: Command, branch_of: Callable[[str | None], str | No
         if any("I" in f or "s" in f for f in flags) and "sys.path" not in code:
             return bool(re.search(stmt + r"(?:numpy|rasterio|shapely|osmium)\b", code))
         return False
+    if guard.when == "blender-script-under-python":
+        script = _python_script_arg(cmd)
+        if not script:
+            return False
+        if MISGUESSED_BLENDER_PATH_RE.search(script):
+            return True
+        if BLENDER_ONLY_SCRIPT_RE.search(script):
+            if script.endswith(("_skin.py", "_atlas.py")):
+                return False
+            if any(a == "--gen-maps-dir" or a.startswith("--gen-maps-dir=") for a in cmd.argv):
+                return False
+            return True
+        return False
+    if guard.when == "cockpit-checks-dict-index":
+        _, code = _python_inline_code(cmd)
+        if not code or "cockpit_geometry" not in code:
+            return False
+        if re.search(r"""\[['"]checks['"]\]\s*=""", code):
+            return False
+        return bool(re.search(r"""(?:\[['"]checks['"]\]|\.get\(\s*['"]checks['"]\s*\))\s*\[['"][A-Za-z_][A-Za-z0-9_]*['"]\]""", code))
     if guard.when == "tail-obsolete-count":
         args = cmd.argv[1:]
         i, has_obsolete, other_flags, files = 0, False, False, []

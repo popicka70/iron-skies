@@ -134,6 +134,29 @@ class CheckDocsTests(unittest.TestCase):
             self.assertEqual(check_docs.main(["--root", str(root)]), 1)
             self.assertEqual(check_docs.main(["--root", str(root), "--warn-only"]), 0)
 
+    def test_detects_missing_playbook_file_map_paths(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._seed_minimal_repo(root)
+            (root / "src" / "World").mkdir(parents=True)
+            (root / "src" / "World" / "Real.cs").write_text("// ok\n", encoding="utf-8")
+            (root / "docs" / "demo-playbook.md").write_text(
+                "# Demo\n\n"
+                "## 2. File map\n\n"
+                "| Concern | File |\n"
+                "| --- | --- |\n"
+                "| Real | `src/World/Real.cs` |\n"
+                "| Template | `tools/era/<region>.toml` |\n"
+                "| Moved | `game/scripts/World/Moved.cs` |\n\n"
+                "## 3. Notes\n\n"
+                "| Not a map | `game/scripts/World/Ignored.cs` |\n",
+                encoding="utf-8",
+            )
+            issues = check_docs.check_docs(root)
+            self.assertEqual(len(issues), 1)
+            self.assertEqual(issues[0].kind, "missing-file-map-path")
+            self.assertIn("game/scripts/World/Moved.cs", issues[0].detail)
+
 
 if __name__ == "__main__":
     unittest.main()

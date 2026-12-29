@@ -176,6 +176,34 @@ class RunGatesTests(unittest.TestCase):
         out = subprocess.run(["bash", "-c", function + "missing_uids"], cwd=ROOT, capture_output=True, text=True)
         self.assertEqual((out.returncode, out.stdout), (0, ""))
 
+    def test_unittest_and_timing_disable_tiered_compilation(self) -> None:
+        body = RUN_GATES.read_text(encoding="utf-8")
+        functions = ""
+        for name in ("in_list() {", "run_timed() {", "last_match() {", "gate_unittest() {", "gate_timing() {"):
+            start = body.index("\n" + name)
+            functions += body[start:body.index("\n}\n", start) + 3]
+        with tempfile.TemporaryDirectory() as tmp:
+            stub = Path(tmp) / "dotnet"
+            stub.write_text(
+                '#!/bin/sh\n'
+                'echo "TIERED=${DOTNET_TieredCompilation:-unset}"\n'
+                'echo "Failed:     0, Passed:     1"\n',
+                encoding="utf-8",
+            )
+            stub.chmod(0o755)
+            for fn in ("gate_unittest", "gate_timing"):
+                log = Path(tmp) / f"{fn}.log"
+                script = (
+                    f'PATH="{tmp}:$PATH"\n'
+                    'SELECTED=(unittest timing)\n'
+                    'finish() { echo "$@"; }\n'
+                    f'{functions}\n'
+                    f'{fn} "{log}"\n'
+                )
+                out = subprocess.run(["bash", "-c", script], cwd=tmp, capture_output=True, text=True, check=True)
+                self.assertIn("PASS Failed:     0, Passed:     1", out.stdout, fn)
+                self.assertIn("TIERED=0", log.read_text(encoding="utf-8"), fn)
+
     def test_python_gate_runs_the_fleet_checks_after_a_failed_unit_test(self) -> None:
         body = RUN_GATES.read_text(encoding="utf-8")
         functions = ""
