@@ -938,7 +938,10 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
     cavity_s = np.asarray(cav_img.filter(ImageFilter.GaussianBlur(0.60)), dtype=np.float32) / 255.0
     del cav_img, cavity
 
-    ao_lifted = 0.20 + 0.80 * np.clip(ao_4k, 0.0, 1.0)
+    # Keep outer nose-ring cowling joint clean (eliminate wavy AO seam around Y=3.15)
+    is_outer_nose_seam = ((tag == 0) | (tag == 1)) & (Y > 3.06) & (Y < 3.24) & (np.hypot(X, Z + 0.02) > 0.44)
+    ao_clean = np.where(is_outer_nose_seam, np.maximum(ao_4k, 0.90), ao_4k)
+    ao_lifted = 0.20 + 0.80 * np.clip(ao_clean, 0.0, 1.0)
     combined_ao = np.clip(ao_lifted * cavity_s, 0.0, 1.0)
     albedo *= (0.78 + 0.22 * cavity_s)[:, :, None]
     albedo *= (0.86 + 0.14 * ao_lifted)[:, :, None]

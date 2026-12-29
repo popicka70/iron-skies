@@ -1523,6 +1523,20 @@ def main() -> None:
     fuselage_front, fuselage_center, fuselage_rear = slice_fuselage(
         fuse_raw, FUSELAGE_CUT_FRONT_Y, FUSELAGE_CUT_REAR_Y, exterior, mats["airframe"]
     )
+    # Trim FuselageFront cleanly at Y=3.155 so it tucks flush under NoseCowlRing (Y=3.150..3.28)
+    # without double-shell overlap / wavy nose-ring AO line.
+    bm_ff = bmesh.new()
+    bm_ff.from_mesh(fuselage_front.data)
+    bmesh.ops.bisect_plane(
+        bm_ff,
+        geom=[*bm_ff.verts, *bm_ff.edges, *bm_ff.faces],
+        plane_co=(0.0, 3.155, 0.0),
+        plane_no=(0.0, 1.0, 0.0),
+        clear_outer=True,
+    )
+    bm_ff.to_mesh(fuselage_front.data)
+    bm_ff.free()
+    fuselage_front.data.update()
     if air_grp["aft_spine"]:
         spine_obj = make_mesh_from_islands(
             "AftCanopySpine", air_grp["aft_spine"], exterior, mats["airframe"],
@@ -1586,17 +1600,20 @@ def main() -> None:
 
     # --- Static painted airframe (ExteriorStatic) ---
     # Keep lower wing skin intact (no obsolete keyhole carving; build_gear.py cuts true A-8 wells cleanly!)
-    wing_obj = make_mesh_from_islands("Wing", air_grp["wings"], exterior, mats["airframe"], decimate_ratio=0.19, split_angle_deg=180.0)
+    # Apply 28-deg EdgeSplit directly so wingtip caps & control-surface cutouts have crisp smooth normals!
+    wing_obj = make_mesh_from_islands("Wing", air_grp["wings"], exterior, mats["airframe"], decimate_ratio=0.19, split_angle_deg=28.0)
 
     # Weld outer nose cowl ring (details_painted island at y>3.15) with inner CowlLip,
     # then open the flat solid inner backplate disc (Spec 0153 EXT-05) so the dark BMW 801
     # oil-cooler throat & twin-row radial cylinders show behind the 12-blade cooling fan.
     cowl_outer_isls = [isl for isl in air_grp["details_painted"] if isl["max"].y > 3.15]
-    # Replace old tiny upper-cowl MG 131 stubs with sculpted A-8 teardrop breech bulges (EXT-06)
+    # Replace old tiny upper-cowl MG 131 stubs AND closed bullet cheek scoops with sculpted A-8
+    # MG 131 breech bulges & streamlined open-mouth painted cheek supercharger scoops (EXT-06/EXT-13)
     other_details_isls = [
         isl for isl in air_grp["details_painted"]
         if isl["max"].y <= 3.15
         and not (1.05 < isl["ctr"].y < 1.85 and isl["ctr"].z > 0.55 and abs(isl["ctr"].x) < 0.35)
+        and not (2.05 < isl["ctr"].y < 3.00 and -0.35 < isl["ctr"].z < 0.05 and abs(isl["ctr"].x) > 0.45)
     ]
     cowl_ring_obj = make_mesh_from_islands(
         "NoseCowlRing",
@@ -1619,6 +1636,9 @@ def main() -> None:
     mg131_bulge_objs, mg131_hw_objs = ext_detail.build_mg131_cowl_bulges_and_troughs(
         fuselage_front, exterior, mats
     )
+    cowl_gill_painted, cowl_gill_hw = ext_detail.build_cowl_gills_and_exhausts(
+        fuselage_front, exterior, mats
+    )
 
     static_painted = [
         wing_obj,
@@ -1628,23 +1648,10 @@ def main() -> None:
         cowl_ring_obj,
         make_mesh_from_islands("SpinnerCone", hw_grp["spinner_cone"], exterior, mats["airframe"], decimate_ratio=0.65, split_angle_deg=45.0),
         *mg131_bulge_objs,
+        *cowl_gill_painted,
     ]
     if other_details_isls:
         det_obj = make_mesh_from_islands("PaintedDetails", other_details_isls, exterior, mats["airframe"], decimate_ratio=0.65, split_angle_deg=38.0)
-        # Trim the closed pointed bullet tips (y > 2.84) off the cheek supercharger scoops so open
-        # recessed intake mouths seat flush into the cowling (#4 EXT-13)
-        bm_d = bmesh.new()
-        bm_d.from_mesh(det_obj.data)
-        bmesh.ops.bisect_plane(
-            bm_d,
-            geom=[*bm_d.verts, *bm_d.edges, *bm_d.faces],
-            plane_co=(0.0, 2.842, 0.0),
-            plane_no=(0.0, 1.0, 0.0),
-            clear_outer=True,
-        )
-        bm_d.to_mesh(det_obj.data)
-        bm_d.free()
-        det_obj.data.update()
         static_painted.append(det_obj)
     join_meshes("ExteriorStatic", static_painted, exterior)
 
@@ -1653,7 +1660,7 @@ def main() -> None:
     hardware_parts.extend(ext_detail.build_bmw801_radial_bay(exterior, mats, THRUST_Z))
     if hw_grp["spinner_back"]:
         hardware_parts.append(make_mesh_from_islands("SpinnerBack", hw_grp["spinner_back"], exterior, mats["dark"], split_angle_deg=42.0))
-    hardware_parts.extend(ext_detail.build_cowl_gills_and_exhausts(fuselage_front, exterior, mats))
+    hardware_parts.extend(cowl_gill_hw)
     hardware_parts.extend(mg131_hw_objs)
     hardware_parts.extend(ext_detail.build_wing_cannons_and_intakes(bpy.data.objects["ExteriorStatic"], exterior, mats))
     if hw_grp["etc501_rack"]:

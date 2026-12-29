@@ -267,70 +267,69 @@ def build_cowl_gills_and_exhausts(
     fuselage_front: bpy.types.Object,
     exterior: bpy.types.Collection,
     mats: dict[str, bpy.types.Material],
-) -> list[bpy.types.Object]:
-    """Replace Z-fighting mgg8 louver bars with surface-conformed cooling gills & exhaust stubs."""
+) -> tuple[list[bpy.types.Object], list[bpy.types.Object]]:
+    """Build authentic painted BMW 801 side cooling gills, recessed slots & lower exhaust bank.
+
+    Returns ``(painted_gill_parts, hw_parts)`` so the raised cooling louver slats inherit
+    exact 4K RLM 74/75/76 cowling camouflage in ``ExteriorStatic``, leaving only crisp narrow
+    dark recessed cooling slots behind each slat (never a black radiator block!).
+    """
     bvh = _bvh_from_objects([fuselage_front])
-    parts: list[bpy.types.Object] = []
+    painted_parts: list[bpy.types.Object] = []
+    hw_parts: list[bpy.types.Object] = []
 
     def surf_x(side: int, y: float, z: float, fallback: float = 0.58) -> float:
         h = bvh.ray_cast(Vector((side * 2.0, y, z)), Vector((-side, 0.0, 0.0)), 3.0)[0]
         return abs(h.x) if h is not None else fallback
 
     for side, sfx in ((-1, "L"), (1, "R")):
-        # 1. Taller framed mid-cowling vertical cooling-vent panel (z = -0.06..+0.42, #3 EXT-02)
-        ys_bg = [1.42 + 0.44 * i / 8.0 for i in range(9)]
-        zs_bg = [-0.06 + 0.48 * j / 8.0 for j in range(9)]
-        bg_v: list[tuple[float, float, float]] = []
-        for y in ys_bg:
-            for z in zs_bg:
-                x = surf_x(side, y, z) + 0.0025
-                bg_v.append((side * x, y, z))
-        bg_f: list[tuple[int, int, int, int]] = []
-        nz = len(zs_bg)
-        for i in range(len(ys_bg) - 1):
-            for j in range(nz - 1):
-                a, b = i * nz + j, (i + 1) * nz + j
-                c, d = (i + 1) * nz + (j + 1), i * nz + (j + 1)
-                bg_f.append((a, b, c, d) if side > 0 else (a, d, c, b))
-        parts.append(
-            mesh_object(f"CowlVentBacking_{sfx}", bg_v, bg_f, exterior, mats["exhaust_bore"], smooth=True, split_angle_deg=60.0)
-        )
-        # Flush framed vertical vent surround trim (top, bottom, front, aft thin borders)
-        for y_edge in (1.42, 1.86):
-            pts_e = [(side * (surf_x(side, y_edge, z) + 0.0045), y_edge, z) for z in zs_bg]
-            for a_p, b_p in zip(pts_e, pts_e[1:]):
-                parts.append(cylinder_between(f"VentFrameV_{sfx}", Vector(a_p), Vector(b_p), 0.0045, exterior, mats["dark"], vertices=6))
-        for z_edge in (-0.06, 0.42):
-            pts_e = [(side * (surf_x(side, y, z_edge) + 0.0045), y, z_edge) for y in ys_bg]
-            for a_p, b_p in zip(pts_e, pts_e[1:]):
-                parts.append(cylinder_between(f"VentFrameH_{sfx}", Vector(a_p), Vector(b_p), 0.0045, exterior, mats["dark"], vertices=6))
-
-        # 2. Six crisp swept-back angled cooling louver vanes conforming strictly to curved cowl skin
-        n_vanes = 6
-        z_steps = [-0.050 + 0.460 * k / 8.0 for k in range(9)]
+        # 1. Five authentic Fw 190 A-8 stamped painted cowling louvers (y = 1.48..1.85, z = 0.01..0.33)
+        #    with narrow recessed dark cooling slots tucked cleanly behind each slat trailing edge.
+        n_vanes = 5
+        z_steps = [0.015 + 0.310 * k / 7.0 for k in range(8)]
         for vi in range(n_vanes):
-            y_lead = 1.830 - vi * 0.070
-            y_trail = y_lead - 0.048
-            vane_rings: list[list[tuple[float, float, float]]] = []
+            y_lead = 1.845 - vi * 0.072
+            y_trail = y_lead - 0.044
+            # Narrow recessed dark slot strictly behind the louver trailing lip (width ~1.8 cm)
+            y_slot0 = y_trail + 0.002
+            y_slot1 = y_trail - 0.018
+            sl_v: list[tuple[float, float, float]] = []
             for z in z_steps:
-                # Authentic gentle aft rake on A-8 side cooling gills
-                y_off = (z - 0.18) * 0.035
+                y_off = (z - 0.17) * 0.032
+                ys0, ys1 = y_slot0 + y_off, y_slot1 + y_off
+                sl_v.append((side * (surf_x(side, ys0, z) + 0.0022), ys0, z))
+                sl_v.append((side * (surf_x(side, ys1, z) + 0.0022), ys1, z))
+            sl_f = []
+            for k in range(len(z_steps) - 1):
+                a, b, c, d = 2 * k, 2 * k + 1, 2 * (k + 1) + 1, 2 * (k + 1)
+                sl_f.append((a, b, c, d) if side < 0 else (a, d, c, b))
+            hw_parts.append(
+                mesh_object(f"CowlVentSlot_{sfx}_{vi}", sl_v, sl_f, exterior, mats["exhaust_bore"], smooth=True, split_angle_deg=60.0)
+            )
+
+            # Painted flush-tapered aerodynamic louver slat conforming cleanly to curved cowling skin
+            vane_rings: list[list[tuple[float, float, float]]] = []
+            for k, z in enumerate(z_steps):
+                # Smoothly taper slat relief to zero at top & bottom ends like stamped sheet metal
+                t_end = math.sin(math.pi * k / (len(z_steps) - 1)) ** 0.55
+                y_off = (z - 0.17) * 0.032
                 yl, yt = y_lead + y_off, y_trail + y_off
                 xl = surf_x(side, yl, z)
                 xt = surf_x(side, yt, z)
+                lift = 0.0105 * t_end + 0.0015
                 vane_rings.append([
-                    (side * (xl + 0.003), yl, z),
-                    (side * (xt + 0.012), yt, z),
-                    (side * (xt + 0.007), yt, z),
                     (side * (xl + 0.001), yl, z),
+                    (side * (xt + lift), yt, z),
+                    (side * (xt + max(0.001, lift - 0.0045)), yt, z),
+                    (side * (xl - 0.004), yl, z),
                 ])
-            parts.append(
+            painted_parts.append(
                 _loft_closed_rings(
-                    f"CowlLouver_{sfx}_{vi}", vane_rings, exterior, mats["dark"], split_deg=35.0
+                    f"CowlLouver_{sfx}_{vi}", vane_rings, exterior, mats["airframe"], split_deg=42.0
                 )
             )
 
-        # 3. Lower-aft BMW 801 recessed exhaust bank (5 hot_steel stub pipes + dark trough)
+        # 2. Lower-aft BMW 801 recessed exhaust bank (5 hot_steel stub pipes + dark trough)
         ex_ys = [1.66 + 0.42 * i / 6.0 for i in range(7)]
         ex_zs = [-0.50 + 0.28 * j / 4.0 for j in range(5)]
         ex_v: list[tuple[float, float, float]] = []
@@ -345,7 +344,7 @@ def build_cowl_gills_and_exhausts(
                 a, b = i * nez + j, (i + 1) * nez + j
                 c, d = (i + 1) * nez + (j + 1), i * nez + (j + 1)
                 ex_f.append((a, b, c, d) if side > 0 else (a, d, c, b))
-        parts.append(
+        hw_parts.append(
             mesh_object(f"ExhaustTrough_{sfx}", ex_v, ex_f, exterior, mats["exhaust_bore"], smooth=True, split_angle_deg=60.0)
         )
 
@@ -361,16 +360,54 @@ def build_cowl_gills_and_exhausts(
             sx = surf_x(side, sy, sz, fallback=0.50)
             p_in = Vector((side * (sx - 0.035), sy + 0.025, sz + 0.008))
             p_out = Vector((side * (sx + 0.028), sy - 0.048, sz - 0.010))
-            parts.append(
+            hw_parts.append(
                 cylinder_between(f"ExhaustStub_{sfx}_{si}", p_in, p_out, 0.020, exterior, mats["hot_steel"], vertices=8)
             )
             p_bore0 = p_out - (p_out - p_in).normalized() * 0.012
             p_bore1 = p_out + (p_out - p_in).normalized() * 0.002
-            parts.append(
+            hw_parts.append(
                 cylinder_between(f"ExhaustBore_{sfx}_{si}", p_bore0, p_bore1, 0.0135, exterior, mats["exhaust_bore"], vertices=8)
             )
 
-    return parts
+        # 3. Streamlined painted cheek supercharger scoop & recessed oval intake mouth (replaces collar!)
+        scoop_stations = [
+            # (y, center_z, out_bulge, half_z)
+            (2.12, -0.185, 0.010, 0.030),
+            (2.26, -0.184, 0.030, 0.056),
+            (2.44, -0.182, 0.052, 0.072),
+            (2.62, -0.180, 0.062, 0.076),
+            (2.76, -0.178, 0.060, 0.072),
+            (2.845, -0.178, 0.054, 0.064),
+        ]
+        n_sc = 12
+        sc_rings: list[list[tuple[float, float, float]]] = []
+        for y_s, cz_s, bulge, hz_s in scoop_stations:
+            ring_s: list[tuple[float, float, float]] = []
+            for j in range(n_sc):
+                a = math.tau * j / n_sc
+                ca, sa = math.cos(a), math.sin(a)
+                pz = cz_s + hz_s * sa
+                sx0 = surf_x(side, y_s, pz, fallback=0.59)
+                if ca >= 0.0:
+                    px = sx0 + bulge * (ca ** 0.85)
+                else:
+                    px = sx0 - 0.016 * (-ca) - 0.004
+                ring_s.append((side * px, y_s, pz))
+            sc_rings.append(ring_s)
+        painted_parts.append(
+            _loft_closed_rings(f"CheekScoop_{sfx}", sc_rings, exterior, mats["airframe"], split_deg=48.0)
+        )
+        # Flush dark recessed supercharger intake mouth strictly inside the painted front opening (y = 2.846)
+        sx_f = surf_x(side, 2.845, -0.178, fallback=0.59)
+        mx_c = side * (sx_f + 0.024)
+        m_v = [(mx_c, 2.840, -0.178)]
+        for j in range(14):
+            a = math.tau * j / 14
+            m_v.append((mx_c + side * 0.021 * math.cos(a), 2.847, -0.178 + 0.048 * math.sin(a)))
+        m_f = [(0, 1 + j, 1 + (j + 1) % 14) for j in range(14)] if side > 0 else [(0, 1 + (j + 1) % 14, 1 + j) for j in range(14)]
+        hw_parts.append(mesh_object(f"CheekIntakeMouth_{sfx}", m_v, m_f, exterior, mats["exhaust_bore"], smooth=False))
+
+    return painted_parts, hw_parts
 
 
 # ---------------------------------------------------------------------------
@@ -428,24 +465,22 @@ def build_mg131_cowl_bulges_and_troughs(
             _loft_closed_rings(f"MG131Bulge_{sfx}", rings, exterior, mats["airframe"], split_deg=55.0)
         )
 
-        # 2. Recessed dark blast trough channel running forward from breech to nose ring (Y = 1.86..3.13)
+        # 2. Slim flush recessed dark blast trough running forward from breech to nose ring (Y = 1.88..3.11)
         bx = side * 0.115
-        tr_ys = [1.86 + (3.13 - 1.86) * i / 10.0 for i in range(11)]
-        tr_xs = [-0.024, -0.018, 0.0, 0.018, 0.024]
+        tr_ys = [1.88 + (3.11 - 1.88) * i / 10.0 for i in range(11)]
+        tr_xs = [-0.015, -0.011, 0.0, 0.011, 0.015]
         tr_v: list[tuple[float, float, float]] = []
         for i, y in enumerate(tr_ys):
-            # Subtle lip taper at very front & rear
             t_end = min(i / 1.5, (10 - i) / 1.5, 1.0)
             for k, dx in enumerate(tr_xs):
                 px = bx + dx
                 z0 = cowl_z(px, y)
-                # Raised thin outer bevel lip (+3.5 mm), dark flat channel center (+1.5 mm)
                 if k in (0, 4):
-                    dz = 0.0015
+                    dz = 0.0005
                 elif k in (1, 3):
-                    dz = 0.0045 * t_end + 0.0015
+                    dz = 0.0018 * t_end + 0.0008
                 else:
-                    dz = 0.0020
+                    dz = 0.0010
                 tr_v.append((px, y, z0 + dz))
         tr_f = []
         nx = len(tr_xs)
@@ -464,16 +499,16 @@ def build_mg131_cowl_bulges_and_troughs(
         bm_t.free()
         hw_parts.append(tr_obj)
 
-        # 3. MG 131 13mm barrel recessed neatly inside forward blast trough
-        z_rear = cowl_z(bx, 2.38) + 0.005
-        z_mid = cowl_z(bx, 2.92) + 0.006
-        z_tip = cowl_z(bx, 3.14) + 0.012
+        # 3. MG 131 13mm barrel seated low and flush inside the blast trough (never proud above cowl!)
+        z_rear = cowl_z(bx, 2.38) + 0.001
+        z_mid = cowl_z(bx, 2.90) + 0.0015
+        z_tip = cowl_z(bx, 3.10) + 0.003
         hw_parts.append(
             cylinder_between(
                 f"MG131BarrelSleeve_{sfx}",
                 Vector((bx, 2.38, z_rear)),
-                Vector((bx, 2.92, z_mid)),
-                0.0155,
+                Vector((bx, 2.90, z_mid)),
+                0.0115,
                 exterior,
                 mats["gun_metal"],
                 vertices=10,
@@ -482,9 +517,9 @@ def build_mg131_cowl_bulges_and_troughs(
         hw_parts.append(
             cylinder_between(
                 f"MG131BarrelTip_{sfx}",
-                Vector((bx, 2.90, z_mid)),
-                Vector((bx, 3.145, z_tip)),
-                0.0120,
+                Vector((bx, 2.88, z_mid)),
+                Vector((bx, 3.105, z_tip)),
+                0.0092,
                 exterior,
                 mats["gun_metal"],
                 vertices=10,
@@ -493,9 +528,9 @@ def build_mg131_cowl_bulges_and_troughs(
         hw_parts.append(
             cylinder_between(
                 f"MG131MuzzleBore_{sfx}",
-                Vector((bx, 3.132, z_tip)),
-                Vector((bx, 3.148, z_tip)),
-                0.0075,
+                Vector((bx, 3.095, z_tip)),
+                Vector((bx, 3.108, z_tip)),
+                0.0058,
                 exterior,
                 mats["exhaust_bore"],
                 vertices=8,
@@ -533,27 +568,7 @@ def build_wing_cannons_and_intakes(
         return h.z if h is not None else fallback
 
     for side, sfx in ((-1, "L"), (1, "R")):
-        # 1. Open forward cheek supercharger intake mouth & rolled lip seated flush at trimmed y=2.84 (#4 EXT-13)
-        ix, iy, iz = side * 0.592, 2.842, -0.178
-        n_m = 16
-        rx, rz = 0.056, 0.086
-        m_rings = []
-        for y_pos, scale in ((iy - 0.030, 0.98), (iy + 0.006, 1.04), (iy + 0.012, 0.88), (iy - 0.024, 0.84)):
-            ring = []
-            for j in range(n_m):
-                a = math.tau * j / n_m
-                ring.append((ix + rx * scale * math.cos(a), y_pos, iz + rz * scale * math.sin(a)))
-            m_rings.append(ring)
-        parts.append(_loft_closed_rings(f"CheekIntakeLip_{sfx}", m_rings, exterior, mats["dark"], cap_start=False, cap_end=False, split_deg=48.0))
-        # Deep dark intake throat backplate inside the open scoop mouth
-        m_v = [(ix, iy - 0.028, iz)]
-        for j in range(n_m):
-            a = math.tau * j / n_m
-            m_v.append((ix + rx * 0.85 * math.cos(a), iy - 0.020, iz + rz * 0.85 * math.sin(a)))
-        m_f = [(0, 1 + j, 1 + (j + 1) % n_m) for j in range(n_m)]
-        parts.append(mesh_object(f"CheekIntakeMouth_{sfx}", m_v, m_f, exterior, mats["exhaust_bore"], smooth=False))
-
-        # 2. Inboard (|X|=0.93) and outboard (|X|=2.34) wing MG 151/20 cannons
+        # 1. Inboard (|X|=0.93) and outboard (|X|=2.34) wing MG 151/20 cannons
         for tag, gx, tip_y, r_collar, r_barrel in (
             ("In", side * 0.930, 2.320, 0.033, 0.017),
             ("Out", side * 2.340, 2.320, 0.030, 0.0165),
@@ -638,38 +653,38 @@ def build_exterior_cockpit_and_canopy(
     # 1. Heavy armored windscreen frame posts meeting sliding hood front arch flush (zero V-notch! #2 EXT-04)
     for side, sfx in ((-1, "L"), (1, "R")):
         p_bot = Vector((side * 0.188, 0.835, 0.722))
-        p_top = Vector((side * 0.162, 0.402, 0.942))
+        p_top = Vector((side * 0.162, 0.396, 0.942))
         legacy_parts.append(
-            cylinder_between(f"WindscreenPillar_{sfx}", p_bot, p_top, 0.017, exterior, mats["airframe"], vertices=8)
+            cylinder_between(f"WindscreenPillar_{sfx}", p_bot, p_top, 0.016, exterior, mats["airframe"], vertices=8)
         )
         # Sleek flush-seated fixed windscreen sill rail (tucked tight to fuselage contour)
-        p_sill_f = Vector((side * 0.274, 0.832, 0.696))
-        p_sill_r = Vector((side * 0.304, 0.400, 0.488))
+        p_sill_f = Vector((side * 0.270, 0.832, 0.696))
+        p_sill_r = Vector((side * 0.299, 0.398, 0.486))
         legacy_parts.append(
-            cylinder_between(f"WindscreenSill_{sfx}", p_sill_f, p_sill_r, 0.013, exterior, mats["airframe"], vertices=8)
+            cylinder_between(f"WindscreenSill_{sfx}", p_sill_f, p_sill_r, 0.011, exterior, mats["airframe"], vertices=8)
         )
-        # Flush-seated sleek sliding hood lower rail inside CanopyHood (replaces chunky boxy mgg8 blocks!)
+        # Flush-seated sleek sliding hood lower rail inside CanopyHood (tucked tight into sill seam)
         hood_parts.append(
             cylinder_between(
                 f"HoodFlushRail_{sfx}",
-                Vector((side * 0.304, 0.400, 0.488)),
-                Vector((side * 0.276, -0.875, 0.514)),
-                0.012,
+                Vector((side * 0.298, 0.398, 0.486)),
+                Vector((side * 0.271, -0.875, 0.512)),
+                0.0095,
                 exterior,
                 mats["airframe"],
                 vertices=8,
             )
         )
-    # Curved heavy armored windscreen top transom header meeting CanopyHood front arch flush (eliminates V-notch)
+    # Curved heavy armored windscreen top transom header seated flush against CanopyHood front arch
     hdr_pts = [
-        Vector((-0.245, 0.400, 0.848)),
-        Vector((-0.162, 0.402, 0.942)),
-        Vector((0.0, 0.402, 0.960)),
-        Vector((0.162, 0.402, 0.942)),
-        Vector((0.245, 0.400, 0.848)),
+        Vector((-0.244, 0.395, 0.848)),
+        Vector((-0.162, 0.396, 0.942)),
+        Vector((0.0, 0.396, 0.958)),
+        Vector((0.162, 0.396, 0.942)),
+        Vector((0.244, 0.395, 0.848)),
     ]
     for a_p, b_p in zip(hdr_pts, hdr_pts[1:]):
-        legacy_parts.append(cylinder_between("WindscreenHeader", a_p, b_p, 0.017, exterior, mats["airframe"], vertices=8))
+        legacy_parts.append(cylinder_between("WindscreenHeader", a_p, b_p, 0.016, exterior, mats["airframe"], vertices=8))
     # Lower front armored windscreen coaming bar
     legacy_parts.append(
         cylinder_between("WindscreenFrontBar", Vector((-0.198, 0.836, 0.720)), Vector((0.198, 0.836, 0.720)), 0.015, exterior, mats["airframe"], vertices=8)
