@@ -1,18 +1,18 @@
 """Citadel of Cairo & Mosque of Muhammad Ali — mid-1944 (spec 0025, egypt-delta-1944).
 
 Saladin's Mokattam bluff citadel curtain walls, semicircular Ayyubid/Mamluk
-towers, Bab al-Azab twin-towered western gateway, and the crowning alabaster-
-limestone Mosque of Muhammad Ali (grand lead-clad central dome, 4 half-domes,
-4 corner cupolas, twin 84 m Ottoman pencil minarets, colonnaded Sahn courtyard
-with domed Shadirvan pavilion & brass-capped Clock Tower), plus the Mosque of
-al-Nasir Muhammad, Al-Gawhara Palace, and Mosque of Sulayman Pasha.
+towers, Bab al-Azab twin-towered ablaq western gateway, and the crowning
+alabaster-limestone Mosque of Muhammad Ali (grand lead-clad central dome over
+buttressed arched clerestory drum, 4 half-domes, 4 corner cupolas, fluted twin
+84 m Ottoman pencil minarets with triple muqarnas sherefes, arcaded Sahn
+courtyard lined with small lead domes, octagonal Shadirvan pavilion & brass-
+domed Clock Tower), plus the ablaq Mosque of al-Nasir Muhammad, Al-Gawhara
+Palace, Mosque of Sulayman Pasha, and Northern Enclosure Harem Palace.
 
 Anchor: way/24908286 (Salah El Din Citadel), 915.065 x 686.449 m envelope,
 long edge bearing 75.3725 deg. Local GLO-90 relief spans 48.10 m from the
 western Bab al-Azab approach (48.9 m MSL) up to the Mokattam crest (97.1 m MSL).
-Every wall, tower, and courtyard samples the embedded 19x15 DEM grid relative
-to GRADE (-242.5, -49.5) on the Mosque of Muhammad Ali terrace, with -14 m
-battered limestone escarpment skirts down the bluff.
+Every light stone/alabaster tone is calibrated <= 0.43 linear RGB for AgX.
 """
 
 import math
@@ -22,7 +22,9 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from landmark_mesh import export, material
 from maghreb_masonry import (
+    arched_portal,
     bastion_tower,
+    courtyard_fountain,
     half_dome,
     make_terrain_sampler,
     ottoman_dome,
@@ -61,7 +63,7 @@ _DEM_GRID = (
 
 terrain_z = make_terrain_sampler(_DEM_XS, _DEM_YS, _DEM_GRID, GRADE)
 
-# Outer Citadel enclosure ring from way/24908286 (40 vertices, local metres)
+# Outer Citadel enclosure ring from way/24908286 (44 vertices, local metres)
 CURTAIN_RING = (
     (-88.86, 233.06), (-127.55, 217.63), (-154.07, 228.88), (-210.49, 299.51),
     (-280.63, 343.22), (-316.92, 275.10), (-363.25, 301.38), (-405.61, 261.75),
@@ -98,174 +100,211 @@ def _rot(x, y, cx, cy, ang_deg):
     return (cx + x * ca - y * sa, cy + x * sa + y * ca)
 
 
-def _build_muhammad_ali_mosque(m, lod, stone, alabaster, trim, lead, lead_rib,
-                               dark, gold, marble):
+def _build_muhammad_ali_mosque(m, lod, stone, stone_dark, alabaster, trim, lead,
+                               lead_rib, ablaq, dark, gold, marble, water):
     """Mosque of Muhammad Ali on relation/446128 (centre -242.5, -49.5, yaw -38 deg)."""
     cx, cy = -242.49, -49.51
     yaw = -38.0
     tz = 1.5  # Mosque terrace sits +1.5 m above GRADE on battered escarpment plinth
 
-    # Massive -14 m battered limestone escarpment plinth under entire 122 x 62 m footprint
+    # Massive -14 m battered limestone escarpment plinth under entire 124 x 64 m footprint
     px, py = _rot(-4.0, 0.0, cx, cy, yaw)
     wing_block(m, px, py, tz - 15.5, tz, 124.0, 64.0, stone, trim, dark, lod,
-               yaw_deg=yaw, parapet_h=1.2)
-    # Marble courtyard paving
+               yaw_deg=yaw, parapet_h=1.15, bay_pitch=999.0, plinth_mat=stone_dark)
+    # Marble Sahn courtyard paving + border band
     sx, sy = _rot(-30.0, 0.0, cx, cy, yaw)
-    wing_block(m, sx, sy, tz - 0.5, tz + 0.35, 58.0, 56.0, marble, trim, dark, lod,
-               yaw_deg=yaw, parapet_h=0.0)
+    wing_block(m, sx, sy, tz - 0.4, tz + 0.38, 58.0, 56.0, marble, trim, dark, lod,
+               yaw_deg=yaw, parapet_h=0.0, bay_pitch=999.0)
 
-    # Prayer hall (SE half, local u = +22 m): 45 x 48 m alabaster hall (h = 22 m)
+    # Prayer hall (SE half, local u = +24 m): 45 x 48 m alabaster hall (h = 21.5 m)
     hx, hy = _rot(24.0, 0.0, cx, cy, yaw)
     wing_block(m, hx, hy, tz - 2.0, tz + 21.5, 45.0, 48.0, alabaster, trim, dark, lod,
-               yaw_deg=yaw, floors=2, bay_pitch=7.2, parapet_h=1.1)
+               yaw_deg=yaw, floors=2, bay_pitch=7.2, parapet_h=1.15, z_grade=tz,
+               plinth_mat=stone, band_mat=trim, pilasters=True, max_bays=6)
 
-    # Grand central Ottoman lead dome (radius 11.2 m, drum + dome apex +52 m above terrace)
+    # Grand central Ottoman lead dome (radius 11.2 m, buttressed arched clerestory drum, +52 m)
     ottoman_dome(m, hx, hy, tz + 21.5, 11.2, 17.5, lead, alabaster, lead_rib, dark, lod,
-                 drum_h=11.0, finial_mat=gold, ribs=True)
+                 drum_h=11.0, finial_mat=gold, ribs=True, n_ribs=16)
 
     # 4 grand half-domes flanking the central dome + 4 corner cupolas
     for ang_offset in (0.0, 90.0, 180.0, 270.0):
         dx, dy = _rot(24.0 + 11.2 * math.cos(math.radians(ang_offset)),
                       11.2 * math.sin(math.radians(ang_offset)), cx, cy, yaw)
         half_dome(m, dx, dy, tz + 20.5, 9.6, 10.5, yaw + ang_offset, lead, lead_rib, lod)
-    for su in (-15.5, 15.5):
-        for sv in (-16.5, 16.5):
-            qx, qy = _rot(24.0 + su, sv, cx, cy, yaw)
-            ottoman_dome(m, qx, qy, tz + 21.5, 4.4, 4.8, lead, alabaster, lead_rib,
-                         dark, lod, drum_h=2.0, finial_mat=gold, ribs=False, small=True)
+    if lod < 2:
+        for su in (-15.5, 15.5):
+            for sv in (-16.5, 16.5):
+                qx, qy = _rot(24.0 + su, sv, cx, cy, yaw)
+                ottoman_dome(m, qx, qy, tz + 21.5, 4.4, 4.8, lead, alabaster, lead_rib,
+                             dark, lod, drum_h=2.1, finial_mat=gold, ribs=False, small=True)
 
-    # Twin slender 84 m Ottoman pencil minarets on NW/SW prayer-hall corners
+    # Twin slender fluted 84 m Ottoman pencil minarets on NW/SW prayer-hall corners
     for sv in (-22.5, 22.5):
         mx, my = _rot(4.0, sv, cx, cy, yaw)
         pencil_minaret(m, mx, my, tz + 4.0, 80.0, 2.55, alabaster, trim, lead,
-                       gold, lod, balconies=3)
+                       gold, lod, balconies=3, dark_mat=dark)
 
-    # Colonnaded Sahn courtyard wings (3 sides around NW half, u = -56..+2 m)
+    # Colonnaded Sahn courtyard wings (3 sides around NW half) with arched riwaq & small lead domes
     for sv in (-24.5, 24.5):
         rx, ry = _rot(-28.0, sv, cx, cy, yaw)
         wing_block(m, rx, ry, tz - 1.0, tz + 10.5, 58.0, 7.2, alabaster, trim, dark, lod,
-                   yaw_deg=yaw, floors=1, bay_pitch=6.5, arcade_ground=True, parapet_h=0.8)
+                   yaw_deg=yaw, floors=1, bay_pitch=7.6, arcade_ground=True, parapet_h=0.85,
+                   z_grade=tz, band_mat=ablaq, pilasters=True, max_bays=7)
         if lod == 0:
             for k in range(7):
                 du = -52.0 + k * 8.0
                 dx, dy = _rot(du, sv, cx, cy, yaw)
-                ottoman_dome(m, dx, dy, tz + 10.6, 3.1, 2.8, lead, alabaster, lead_rib,
-                             dark, lod, drum_h=0.8, ribs=False, small=True)
-    # NW courtyard front & Clock Tower (centre NW facade)
+                ottoman_dome(m, dx, dy, tz + 10.6, 3.05, 2.75, lead, alabaster, lead_rib,
+                             dark, lod, drum_h=0.85, ribs=False, small=True)
+    # NW courtyard front & copper-domed Louis-Philippe Clock Tower
     wx, wy = _rot(-56.0, 0.0, cx, cy, yaw)
     wing_block(m, wx, wy, tz - 1.0, tz + 10.5, 7.2, 56.0, alabaster, trim, dark, lod,
-               yaw_deg=yaw, floors=1, bay_pitch=6.5, arcade_ground=True, parapet_h=0.8)
-    # Brass-domed Clock Tower gifted by King Louis-Philippe
-    wing_block(m, wx, wy, tz + 10.5, tz + 30.0, 6.2, 6.2, trim, alabaster, dark, lod,
-               yaw_deg=yaw, floors=2, bay_pitch=5.0, parapet_h=0.9)
-    ottoman_dome(m, wx, wy, tz + 30.2, 2.8, 3.6, gold, trim, lead_rib, dark, lod,
+               yaw_deg=yaw, floors=1, bay_pitch=999.0, parapet_h=0.85)
+    if lod == 0:
+        for sv in (-18.0, -9.5, 9.5, 18.0):
+            dx, dy = _rot(-56.0, sv, cx, cy, yaw)
+            ottoman_dome(m, dx, dy, tz + 10.6, 3.05, 2.75, lead, alabaster, lead_rib,
+                         dark, lod, drum_h=0.85, ribs=False, small=True)
+    # Clock Tower shaft + gilded cupola
+    wing_block(m, wx, wy, tz + 10.5, tz + 30.0, 6.4, 6.4, trim, alabaster, dark, lod,
+               yaw_deg=yaw, floors=2, bay_pitch=4.2, parapet_h=0.85, z_grade=tz + 10.5,
+               band_mat=ablaq, pilasters=False, max_bays=2)
+    ottoman_dome(m, wx, wy, tz + 30.2, 2.85, 3.6, gold, trim, lead_rib, dark, lod,
                  drum_h=2.5, finial_mat=gold, ribs=False, small=True)
 
-    # Shadirvan octagonal ablution pavilion at centre of Sahn (-276.1, -22.1)
-    sx2, sy2 = -276.1, -22.1
-    wing_block(m, sx2, sy2, tz, tz + 5.8, 9.0, 9.0, marble, trim, dark, lod,
-               yaw_deg=yaw, floors=1, bay_pitch=4.5, arcade_ground=True, parapet_h=0.6)
-    ottoman_dome(m, sx2, sy2, tz + 6.0, 4.4, 4.6, lead, alabaster, lead_rib, dark, lod,
-                 drum_h=1.4, finial_mat=gold, ribs=False, small=True)
+    # Grand Shadirvan octagonal ablution pavilion at centre of Sahn (-276.1, -22.1)
+    if lod < 2:
+        sx2, sy2 = -276.1, -22.1
+        courtyard_fountain(m, sx2, sy2, tz + 0.35, 3.8, marble, water, trim, lod)
+        wing_block(m, sx2, sy2, tz + 0.2, tz + 6.0, 9.6, 9.6, marble, trim, dark, lod,
+                   yaw_deg=yaw, floors=1, bay_pitch=4.2, arcade_ground=True, parapet_h=0.75,
+                   z_grade=tz + 0.35, pilasters=False, max_bays=2)
+        ottoman_dome(m, sx2, sy2, tz + 6.2, 4.6, 4.8, lead, alabaster, lead_rib, dark, lod,
+                     drum_h=1.45, finial_mat=gold, ribs=False, small=True)
 
 
 def build(m, lod):
-    stone = material("Mokattam warm buff limestone", (0.458, 0.378, 0.252), 0.94)
-    trim = material("Citadel dressed pale stone", (0.565, 0.488, 0.352), 0.90)
-    alabaster = material("Muhammad Ali cream alabaster", (0.648, 0.585, 0.468), 0.82)
-    marble = material("Sahn courtyard pale marble", (0.680, 0.635, 0.545), 0.78)
-    ochre = material("Mamluk/Ottoman ochre plaster", (0.525, 0.388, 0.232), 0.92)
-    lead = material("Ottoman lead-clad domes", (0.145, 0.158, 0.172), 0.55, 0.35)
-    lead_rib = material("Lead dome seam ribs", (0.105, 0.115, 0.128), 0.62, 0.28)
-    green_tile = material("Al-Nasir green glazed dome", (0.095, 0.265, 0.148), 0.52)
-    clay_tile = material("Gawhara terracotta tile roof", (0.285, 0.095, 0.042), 0.90)
-    gold = material("Gilded crescent finials", (0.560, 0.415, 0.115), 0.42, 0.65)
-    dark = material("Recessed arches and openings", (0.024, 0.022, 0.020), 0.97)
+    # AgX-calibrated Cairo Mokattam limestone & Ottoman alabaster palette (all <= 0.43 linear RGB)
+    stone = material("Mokattam warm buff limestone", (0.348, 0.278, 0.180), 0.94)
+    stone_dark = material("Citadel battered stone escarpment", (0.246, 0.194, 0.128), 0.96)
+    trim = material("Citadel dressed pale sandstone", (0.402, 0.338, 0.232), 0.90)
+    alabaster = material("Muhammad Ali cream alabaster", (0.422, 0.376, 0.296), 0.84)
+    marble = material("Sahn courtyard warm marble", (0.428, 0.394, 0.332), 0.80)
+    ochre = material("Mamluk/Ottoman ochre limestone", (0.365, 0.264, 0.156), 0.92)
+    ablaq = material("Mamluk ablaq red-ochre band", (0.272, 0.126, 0.082), 0.91)
+    paving = material("Citadel sandstone plaza", (0.330, 0.266, 0.174), 0.94)
+    lead = material("Ottoman lead-clad domes", (0.142, 0.158, 0.176), 0.54, 0.36)
+    lead_rib = material("Lead dome seam ribs", (0.098, 0.108, 0.122), 0.62, 0.28)
+    green_tile = material("Al-Nasir emerald glazed dome", (0.072, 0.225, 0.126), 0.50)
+    clay_tile = material("Gawhara terracotta tile roof", (0.268, 0.092, 0.044), 0.90)
+    gold = material("Gilded brass finials", (0.485, 0.348, 0.092), 0.40, 0.68)
+    water = material("Shadirvan turquoise basin water", (0.068, 0.195, 0.188), 0.18)
+    dark = material("Recessed arches and openings", (0.022, 0.020, 0.018), 0.97)
 
     # 1. Outer Citadel curtain wall & -14 m battered Mokattam escarpment plinth
-    # (sub-grade solid fill preserves polygon envelope while natural Mokattam hill shows inside)
-    polygon_ground_fill(m, CURTAIN_RING, terrain_z, stone, dz=-3.5, skirt=14.0, inset=3.5)
+    #    Sub-grade fill preserves polygon envelope; inner stone plazas cover the core terraces.
+    polygon_ground_fill(m, CURTAIN_RING, terrain_z, stone_dark, dz=-3.5, skirt=14.0, inset=3.5)
     ring_curtain(m, CURTAIN_RING, terrain_z, stone, trim, lod,
-                 wall_h=11.5, width=3.4, batter=1.2, skirt=14.0,
-                 parapet_h=1.35, merlons=False)
+                 wall_h=11.5, width=3.4, batter=1.25, skirt=14.0,
+                 parapet_h=1.35, merlons=False, base_mat=stone_dark,
+                 dark_mat=dark, cordon=True, embrasures=False)
 
     # 2. Ayyubid & Mamluk flanking bastion towers
     for tx, ty, tr, th in BASTION_TOWERS:
         tz = terrain_z(tx, ty)
-        bastion_tower(m, tx, ty, tz - 12.0, tz + th, tr, stone, trim, lod, parapet=True)
+        bastion_tower(m, tx, ty, tz - 12.0, tz + th, tr, stone, trim, lod,
+                      sides=(10, 6, 6)[lod], parapet=(lod < 2), base_mat=stone_dark)
 
-    # Bab al-Azab twin-towered gatehouse on the lower NW cliff (-437.2, 198.8)
+    # Bab al-Azab twin-towered Mamluk ablaq gatehouse on lower NW cliff (-437.2, 198.8)
     baz_z = terrain_z(-437.2, 198.8)
     for dy in (-10.5, 10.5):
-        bastion_tower(m, -441.0, 198.8 + dy, baz_z - 10.0, baz_z + 18.0, 6.2,
-                      stone, trim, lod, parapet=True)
-    wing_block(m, -438.0, 198.8, baz_z - 6.0, baz_z + 13.5, 10.0, 16.0, stone, trim,
-               dark, lod, yaw_deg=0.0, floors=1, bay_pitch=6.0, arcade_ground=True)
+        bastion_tower(m, -441.0, 198.8 + dy, baz_z - 10.0, baz_z + 18.5, 6.2,
+                      stone, trim, lod, sides=(12, 8, 6)[lod], parapet=True,
+                      base_mat=stone_dark, dark_mat=dark)
+    arched_portal(m, -438.0, 198.8, baz_z - 4.0, 90.0, 15.5, 18.0, 9.5,
+                  stone, ablaq, trim, dark, lod)
 
     # 3. Mosque of Muhammad Ali (crowning centerpiece)
-    _build_muhammad_ali_mosque(m, lod, stone, alabaster, trim, lead, lead_rib,
-                               dark, gold, marble)
+    _build_muhammad_ali_mosque(m, lod, stone, stone_dark, alabaster, trim, lead,
+                               lead_rib, ablaq, dark, gold, marble, water)
 
-    # 4. Mosque of Al-Nasir Muhammad (relation/446129 at -136.3, -2.2)
+    # 4. Mosque of Al-Nasir Muhammad (relation/446129 at -136.3, -2.2) — Mamluk ablaq
     nz = terrain_z(-136.28, -2.20)
     nyaw = -33.0
+    if lod < 2:
+        wing_block(m, -136.28, -2.20, nz - 4.0, nz + 0.5, 56.0, 56.0, paving, trim, dark, lod,
+                   yaw_deg=nyaw, parapet_h=0.0, bay_pitch=999.0)
     for u, v, l, w in ((-22.0, 0.0, 14.0, 56.0), (22.0, 0.0, 18.0, 56.0),
                        (0.0, -23.0, 52.0, 12.0), (0.0, 23.0, 52.0, 12.0)):
         rx, ry = _rot(u, v, -136.28, -2.20, nyaw)
         wing_block(m, rx, ry, nz - 6.0, nz + 11.5, l, w, ochre, trim, dark, lod,
-                   yaw_deg=nyaw, floors=1, bay_pitch=6.5, arcade_ground=True, parapet_h=1.1)
+                   yaw_deg=nyaw, floors=1, bay_pitch=10.5, arcade_ground=True, parapet_h=1.15,
+                   z_grade=nz, band_mat=ablaq, pilasters=False, max_bays=5)
     # Green glazed dome over mihrab + twin Mamluk minarets
     mx, my = _rot(22.0, 0.0, -136.28, -2.20, nyaw)
     ottoman_dome(m, mx, my, nz + 11.5, 6.2, 7.8, green_tile, ochre, trim, dark, lod,
-                 drum_h=3.2, finial_mat=gold, ribs=False, small=True)
+                 drum_h=3.2, finial_mat=gold, ribs=True, small=True)
     for mu, mv, mh in ((-24.0, 24.0, 34.0), (24.0, -24.0, 31.0)):
         tx, ty = _rot(mu, mv, -136.28, -2.20, nyaw)
         square_minaret(m, tx, ty, nz, 4.6, mh, ochre, trim, green_tile, dark,
-                       gold, lod, yaw_deg=nyaw)
+                       gold, lod, yaw_deg=nyaw, accent_mat=ablaq)
 
     # 5. Al-Gawhara Palace (relation/16886994 at -184.8, -230.4)
     gz = terrain_z(-184.8, -230.4)
     wing_block(m, -145.0, -258.0, gz - 10.0, gz + 12.5, 110.0, 28.0, ochre, trim, dark, lod,
-               yaw_deg=-9.0, roof_mat=clay_tile, roof_h=3.8, floors=2, bay_pitch=10.5)
+               yaw_deg=-9.0, roof_mat=clay_tile, roof_h=3.8, floors=2, bay_pitch=14.0,
+               z_grade=gz, plinth_mat=stone_dark, band_mat=trim, pilasters=False,
+               max_bays=6, simple_windows=True)
     wing_block(m, -235.0, -205.0, gz - 10.0, gz + 12.0, 55.0, 32.0, ochre, trim, dark, lod,
-               yaw_deg=-4.0, roof_mat=clay_tile, roof_h=3.6, floors=2, bay_pitch=10.5)
+               yaw_deg=-4.0, roof_mat=clay_tile, roof_h=3.6, floors=2, bay_pitch=13.0,
+               z_grade=gz, plinth_mat=stone_dark, band_mat=trim, pilasters=False,
+               max_bays=4, simple_windows=True)
 
     # 6. Mosque of Sulayman Pasha (relation/16841663 at 233.9, 270.4)
     sz = terrain_z(233.94, 270.36)
     wing_block(m, 233.94, 270.36, sz - 8.0, sz + 9.0, 34.0, 30.0, stone, trim, dark, lod,
-               yaw_deg=44.0, floors=1, bay_pitch=7.5, arcade_ground=True, parapet_h=0.9)
+               yaw_deg=44.0, floors=1, bay_pitch=8.5, arcade_ground=True, parapet_h=0.9,
+               z_grade=sz, band_mat=ablaq, pilasters=False, max_bays=4)
     ottoman_dome(m, 238.0, 274.0, sz + 9.0, 5.2, 6.2, green_tile, stone, trim, dark, lod,
                  drum_h=2.5, finial_mat=gold, ribs=False, small=True)
     pencil_minaret(m, 224.0, 260.0, sz + 2.0, 32.0, 1.45, trim, alabaster, lead,
                    gold, lod, balconies=2)
 
     # 7. Bab al-Qulla inner partition wall & Northern Enclosure Harem Palace / Garrison
-    inner_ring = (
-        (-42.0, 225.0), (-36.0, 120.0), (-25.0, 25.0), (-45.0, -52.0),
-    )
-    for (ax, ay), (bx, by) in zip(inner_ring[:-1], inner_ring[1:]):
-        mx, my = (ax + bx) * 0.5, (ay + by) * 0.5
-        iz = terrain_z(mx, my)
-        seg = math.hypot(bx - ax, by - ay)
-        iyaw = math.degrees(math.atan2(by - ay, bx - ax))
-        wing_block(m, mx, my, iz - 8.0, iz + 11.0, seg, 3.6, stone, trim, dark, lod,
-                   yaw_deg=iyaw, floors=1, bay_pitch=999.0, parapet_h=0.9)
+    if lod < 2:
+        inner_ring = (
+            (-42.0, 225.0), (-36.0, 120.0), (-25.0, 25.0), (-45.0, -52.0),
+        )
+        for (ax, ay), (bx, by) in zip(inner_ring[:-1], inner_ring[1:]):
+            mx, my = (ax + bx) * 0.5, (ay + by) * 0.5
+            iz = terrain_z(mx, my)
+            seg = math.hypot(bx - ax, by - ay)
+            iyaw = math.degrees(math.atan2(by - ay, bx - ax))
+            wing_block(m, mx, my, iz - 8.0, iz + 11.0, seg, 3.6, stone, trim, dark, lod,
+                       yaw_deg=iyaw, floors=1, bay_pitch=999.0, parapet_h=0.9)
 
-    # Harem Palace (now National Military Museum) quadrangle in Northern Enclosure
+    # Harem Palace (National Military Museum) quadrangle + paved courtyard
     hz = terrain_z(155.0, 155.0)
     hyaw = 14.0
+    if lod < 2:
+        wing_block(m, 155.0, 155.0, hz - 6.0, hz + 0.45, 118.0, 96.0, paving, trim, dark, lod,
+                   yaw_deg=hyaw, parapet_h=0.0, bay_pitch=999.0)
     for hu, hv, hl, hw in ((0.0, -44.0, 128.0, 20.0), (0.0, 44.0, 128.0, 20.0),
                            (-54.0, 0.0, 20.0, 108.0), (54.0, 0.0, 20.0, 108.0)):
         rx, ry = _rot(hu, hv, 155.0, 155.0, hyaw)
         wing_block(m, rx, ry, hz - 8.0, hz + 12.5, hl, hw, ochre, trim, dark, lod,
-                   yaw_deg=hyaw, roof_mat=clay_tile, roof_h=3.2, floors=2, bay_pitch=14.0)
+                   yaw_deg=hyaw, roof_mat=clay_tile, roof_h=3.2, floors=2, bay_pitch=18.0,
+                   z_grade=hz, plinth_mat=stone_dark, pilasters=False, max_bays=6,
+                   simple_windows=True)
     # Eastern administrative barracks & middle ward hall
     bz = terrain_z(305.0, 130.0)
     wing_block(m, 305.0, 130.0, bz - 8.0, bz + 10.5, 92.0, 26.0, stone, trim, dark, lod,
-               yaw_deg=72.0, roof_mat=clay_tile, roof_h=2.8, floors=2, bay_pitch=14.0)
-    wing_block(m, -82.0, 135.0, terrain_z(-82.0, 135.0) - 6.0, terrain_z(-82.0, 135.0) + 10.5,
-               74.0, 22.0, stone, trim, dark, lod,
-               yaw_deg=-18.0, floors=2, bay_pitch=14.0, parapet_h=0.8)
+               yaw_deg=72.0, roof_mat=clay_tile, roof_h=2.8, floors=2, bay_pitch=18.0,
+               z_grade=bz, pilasters=False, max_bays=5, simple_windows=True)
+    mz_w = terrain_z(-82.0, 135.0)
+    wing_block(m, -82.0, 135.0, mz_w - 6.0, mz_w + 10.5, 74.0, 22.0, stone, trim, dark, lod,
+               yaw_deg=-18.0, floors=2, bay_pitch=18.0, parapet_h=0.8,
+               z_grade=mz_w, pilasters=False, max_bays=4, simple_windows=True)
 
 
 if __name__ == "__main__":

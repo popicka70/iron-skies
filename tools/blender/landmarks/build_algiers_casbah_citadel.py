@@ -1,16 +1,18 @@
 """Citadel of Algiers (Casbah / Dar Es-Soltane) — mid-1944 (spec 0025, algeria-morocco-1944).
 
-Ottoman Dey's Citadel perched atop the steep whitewashed Casbah hillside:
-polygonal stone/limewashed bastion circuit descending 15.8 m from the SW
-uphill rampart (126.5 m MSL) to the NE downhill nose (108.9 m MSL) with a
-deep -16 m battered downhill plinth so zero hover occurs on slope, housing
-the 3-tier arcaded Dey's Palace (relation/5838710) with glazed green & clay
-tile roofs, the Dey's Mosque with octagonal minaret, and stepped Janissary
-barracks wings.
+Ottoman Dey's Citadel perched atop the steep Casbah hillside: weathered
+warm Mediterranean limewashed ramparts over a deep battered sandstone hillside
+escarpment descending 15.8 m from the SW uphill rampart (126.5 m MSL) to the
+NE downhill nose (108.9 m MSL) with projecting cordon moulding, gun embrasures
+& stepped Maghrebi crenellations, housing the 3-tier horseshoe-arcaded Dey's
+Palace (relation/5838710) with glazed emerald-green & terracotta hipped tile
+roofs and courtyard fountain, the Dey's Mosque with ribbed dome & ceramic-
+banded Maghrebi square minaret, and stepped Janissary barracks wings.
 
 Anchor: way/26250727 (historic=citadel), 183.880 x 120.409 m envelope, long
 edge bearing 113.8805 deg (+X = ESE downhill toward bay, +Y = NNE).
 Sub-anchor: relation/5838710 (Dey's Palace at -37.17, +34.94, 124.05 m MSL).
+Every light limewash/stone tone is calibrated <= 0.43 linear RGB for AgX.
 """
 
 import math
@@ -20,12 +22,14 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from landmark_mesh import export, material
 from maghreb_masonry import (
+    arched_portal,
     bastion_tower,
+    courtyard_fountain,
     make_terrain_sampler,
     ottoman_dome,
-    pencil_minaret,
     polygon_ground_fill,
     ring_curtain,
+    square_minaret,
     wing_block,
 )
 
@@ -49,7 +53,7 @@ _DEM_GRID = (
 
 terrain_z = make_terrain_sampler(_DEM_XS, _DEM_YS, _DEM_GRID, GRADE)
 
-# 16-point simplified outer bastion perimeter from way/26250727 (local metres)
+# 16-point outer bastion perimeter from way/26250727 (local metres)
 OUTER_RING = (
     (89.71, -44.15), (91.94, -37.69), (64.56, 12.91), (1.13, 42.25),
     (5.89, 52.63), (-9.13, 59.45), (-13.82, 48.73), (-51.66, 60.20),
@@ -65,23 +69,28 @@ def _rot(x, y, cx, cy, ang_deg):
 
 
 def build(m, lod):
-    whitewash = material("Casbah Mediterranean limewash", (0.642, 0.620, 0.578), 0.90)
-    cream_stone = material("Casbah dressed sandstone trim", (0.545, 0.482, 0.372), 0.90)
-    battered_base = material("Citadel weathered stone escarpment", (0.372, 0.332, 0.268), 0.95)
-    paving = material("Citadel terrace limestone paving", (0.495, 0.448, 0.365), 0.93)
-    green_tile = material("Glazed Maghrebi green roof tile", (0.082, 0.215, 0.112), 0.62)
-    clay_tile = material("Algiers terracotta hipped roof", (0.285, 0.098, 0.045), 0.89)
-    gold = material("Ottoman brass crescent finial", (0.540, 0.398, 0.115), 0.44, 0.58)
-    dark = material("Recessed gallery arches & windows", (0.025, 0.024, 0.022), 0.97)
+    # AgX-calibrated Algiers Casbah Mediterranean palette (all <= 0.43 linear RGB; no white glare)
+    whitewash = material("Casbah aged Mediterranean limewash", (0.416, 0.396, 0.354), 0.90)
+    cream_stone = material("Casbah dressed warm sandstone", (0.374, 0.318, 0.232), 0.90)
+    ochre_band = material("Maghrebi ochre arch trim", (0.328, 0.228, 0.140), 0.91)
+    battered_base = material("Citadel weathered stone escarpment", (0.268, 0.234, 0.184), 0.95)
+    paving = material("Citadel terrace limestone paving", (0.358, 0.316, 0.246), 0.93)
+    green_tile = material("Glazed Maghrebi emerald roof tile", (0.068, 0.198, 0.104), 0.56)
+    clay_tile = material("Algiers terracotta hipped roof", (0.262, 0.088, 0.042), 0.89)
+    water = material("Dey courtyard turquoise basin", (0.062, 0.185, 0.176), 0.18)
+    gold = material("Ottoman brass crescent finial", (0.478, 0.346, 0.095), 0.43, 0.60)
+    dark = material("Recessed gallery arches & windows", (0.022, 0.020, 0.018), 0.97)
 
-    # 1. Hillside-conforming courtyard terrace fill & -16 m downhill stone plinth (exact polygon fill)
-    polygon_ground_fill(m, OUTER_RING, terrain_z, battered_base, dz=-0.3, skirt=16.0, inset=1.5)
-    polygon_ground_fill(m, OUTER_RING, terrain_z, paving, dz=0.35, skirt=1.5, inset=2.2)
+    # 1. Hillside-conforming courtyard terrace fill & -16 m downhill battered stone plinth
+    polygon_ground_fill(m, OUTER_RING, terrain_z, battered_base, dz=-0.25, skirt=16.0, inset=1.5)
+    polygon_ground_fill(m, OUTER_RING, terrain_z, paving, dz=0.55, skirt=1.6, inset=2.2)
 
-    # 2. Outer Ottoman curtain walls & -16 m downhill battered plinth around steep hillside
+    # 2. Outer Ottoman curtain walls with dark battered hillside escarpment, cordon & embrasures
     ring_curtain(m, OUTER_RING, terrain_z, whitewash, cream_stone, lod,
-                 wall_h=10.5, width=3.2, batter=1.1, skirt=16.0,
-                 parapet_h=1.2, merlons=(lod == 0))
+                 wall_h=10.5, width=3.2, batter=1.15, skirt=16.0,
+                 parapet_h=1.25, merlons=(lod == 0), merlon_pitch=2.9,
+                 base_mat=battered_base, dark_mat=dark, cordon=True,
+                 embrasures=True, stepped_merlons=True)
 
     # 3. Projecting corner bastions & downhill eastern artillery nose
     for bx, by, br, bh in (
@@ -92,13 +101,24 @@ def build(m, lod):
     ):
         tz = terrain_z(bx, by)
         bastion_tower(m, bx, by, tz - 16.0, tz + bh, br, whitewash, cream_stone,
-                      lod, sides=(10, 8, 6)[lod], parapet=True)
+                      lod, sides=(12, 8, 6)[lod], parapet=True,
+                      base_mat=battered_base, dark_mat=dark)
+
+    # Fortified North Citadel entry portal beside the North gate bastion
+    gz_n = terrain_z(-11.5, 53.5)
+    arched_portal(m, -11.5, 53.5, gz_n - 1.5, 22.0, 9.5, 11.2, 4.4,
+                  whitewash, ochre_band, cream_stone, dark, lod)
 
     # 4. Palace of the Dey (Dar Es-Soltane, relation/5838710 at -37.17, +34.94, yaw 16 deg)
     px, py = -37.17, 34.94
     pyaw = 16.0
     pz = terrain_z(px, py)
-    # 4-wing 3-tier whitewashed courtyard palace (approx 44 x 46 m)
+    # Paved raised inner palace court & central marble ablution fountain
+    wing_block(m, px, py, pz - 4.0, pz + 0.65, 36.0, 36.0, paving, cream_stone, dark, lod,
+               yaw_deg=pyaw, parapet_h=0.0, bay_pitch=999.0)
+    courtyard_fountain(m, px, py, pz + 0.65, 2.8, whitewash, water, cream_stone, lod)
+
+    # 4-wing 3-tier horseshoe-arcaded courtyard palace with alternating emerald & clay tile roofs
     for u, v, l, w, rmat in (
         (0.0, 18.0, 44.0, 10.5, green_tile),
         (0.0, -18.0, 44.0, 10.5, clay_tile),
@@ -107,18 +127,22 @@ def build(m, lod):
     ):
         wx, wy = _rot(u, v, px, py, pyaw)
         wing_block(m, wx, wy, pz - 6.0, pz + 13.5, l, w, whitewash, cream_stone,
-                   dark, lod, yaw_deg=pyaw, roof_mat=rmat, roof_h=2.4,
-                   floors=3, bay_pitch=5.5, arcade_ground=True)
+                   dark, lod, yaw_deg=pyaw, roof_mat=rmat, roof_h=2.5,
+                   floors=3, bay_pitch=5.8, arcade_ground=True, z_grade=pz + 0.6,
+                   plinth_mat=battered_base, band_mat=ochre_band,
+                   horseshoe=True, pilasters=True, max_bays=7)
 
-    # 5. Mosque of the Dey & octagonal minaret (centre-west terrace)
+    # 5. Mosque of the Dey & ceramic-banded Maghrebi square minaret (centre-west terrace)
     mx, my = -22.0, -10.0
     mz = terrain_z(mx, my)
     wing_block(m, mx, my, mz - 6.0, mz + 9.5, 24.0, 20.0, whitewash, cream_stone,
-               dark, lod, yaw_deg=16.0, floors=1, bay_pitch=5.5, arcade_ground=True, parapet_h=0.9)
+               dark, lod, yaw_deg=16.0, floors=1, bay_pitch=5.5, arcade_ground=True,
+               parapet_h=0.95, z_grade=mz + 0.5, band_mat=ochre_band,
+               horseshoe=True, pilasters=True, max_bays=4)
     ottoman_dome(m, mx, my, mz + 9.5, 5.2, 5.8, whitewash, cream_stone, paving,
-                 dark, lod, drum_h=2.4, finial_mat=gold, ribs=True)
-    pencil_minaret(m, mx - 10.0, my + 8.0, mz + 1.0, 27.0, 1.35, whitewash, cream_stone,
-                   green_tile, gold, lod, balconies=1)
+                 dark, lod, drum_h=2.4, finial_mat=gold, ribs=True, n_ribs=12)
+    square_minaret(m, mx - 10.0, my + 8.0, mz + 0.5, 4.2, 27.5, whitewash, cream_stone,
+                   green_tile, dark, gold, lod, yaw_deg=16.0, accent_mat=green_tile)
 
     # 6. Stepped Janissary Barracks & Powder Magazine descending the eastern slope
     for bx, by, bl, bw, bh, yaw in (
@@ -128,8 +152,10 @@ def build(m, lod):
     ):
         bz = terrain_z(bx, by)
         wing_block(m, bx, by, bz - 12.0, bz + bh, bl, bw, whitewash, cream_stone,
-                   dark, lod, yaw_deg=yaw, roof_mat=clay_tile, roof_h=2.2,
-                   floors=2, bay_pitch=6.0, arcade_ground=True, z_grade=bz)
+                   dark, lod, yaw_deg=yaw, roof_mat=clay_tile, roof_h=2.3,
+                   floors=2, bay_pitch=6.2, arcade_ground=True, z_grade=bz + 0.4,
+                   plinth_mat=battered_base, band_mat=ochre_band,
+                   horseshoe=True, pilasters=True, max_bays=6)
 
 
 if __name__ == "__main__":
