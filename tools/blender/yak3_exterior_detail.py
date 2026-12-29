@@ -414,7 +414,7 @@ def rebuild_spinner() -> None:
 
 
 def refine_exterior_cockpit_and_pilot() -> None:
-    """EXT-08: Mute stark white exterior pilot scarf & replace blocky solid seat armour slab with arched frame."""
+    """EXT-08 / R1-06: Mute stark exterior pilot scarf & lower bulky rear bulkhead/seat slabs inside canopy."""
     # Tone down pilot_scarf.001 so it doesn't glow stark white inside exterior canopy
     for m in bpy.data.materials:
         if m.name.startswith("pilot_scarf") and m.use_nodes:
@@ -422,31 +422,37 @@ def refine_exterior_cockpit_and_pilot() -> None:
             if bsdf:
                 bsdf.inputs["Base Color"].default_value = (0.34, 0.30, 0.24, 1.0)
                 bsdf.inputs["Roughness"].default_value = 0.85
-    # Replace the bulky high square ExtSeatArmour slab (z up to 0.60) in CanopyFrameLegacy with a lower shoulder plate
-    # so the pilot silhouette through the Yak-3 bubble canopy looks sleek and realistic.
+    # Replace bulky square rear bulkhead & high seat slab in CanopyFrameLegacy with a sleek low shoulder plate
+    # so the pilot silhouette through the Yak-3 bubble canopy is clean (R1-06).
     o = bpy.data.objects.get("CanopyFrameLegacy")
-    if o is None or o.type != "MESH":
-        return
-    with world_bmesh(o) as bm:
-        for isl in islands(bm):
-            vs = {v for f in isl for v in f.verts}
-            lo = Vector([min(v.co[i] for v in vs) for i in range(3)])
-            hi = Vector([max(v.co[i] for v in vs) for i in range(3)])
-            # After CANOPY_DY=+0.525 shift, ExtSeatArmour sits around y ~ -0.645, z up to 0.60
-            if -0.72 < lo.y < -0.58 and hi.z > 0.52 and lo.z < 0.20 and (hi.y - lo.y) < 0.04:
-                for v in vs:
-                    if v.co.z > 0.44:
-                        v.co.z = 0.44
-                        v.co.x *= 0.86
+    if o is not None and o.type == "MESH":
+        with world_bmesh(o) as bm:
+            for isl in islands(bm):
+                vs = {v for f in isl for v in f.verts}
+                lo = Vector([min(v.co[i] for v in vs) for i in range(3)])
+                hi = Vector([max(v.co[i] for v in vs) for i in range(3)])
+                # Rear vertical bulkhead slab at y ~ -0.813..-0.778 (z up to 0.55) & seat slabs at y ~ -0.65..-0.54
+                if -0.85 < lo.y < -0.52 and hi.z > 0.43 and lo.z < 0.25:
+                    for v in vs:
+                        if v.co.z > 0.415:
+                            v.co.z = 0.415
+                            v.co.x *= 0.84
+    # Tone down bright grey interior_a14.001 slightly to authentic matte A-14 steel-grey for exterior canopy views
+    for m in bpy.data.materials:
+        if m.name.startswith("interior_a14") and m.use_nodes:
+            bsdf = next((n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED"), None)
+            if bsdf:
+                bsdf.inputs["Base Color"].default_value = (0.16, 0.185, 0.20, 1.0)
+                bsdf.inputs["Roughness"].default_value = 0.78
 
 
 def clean_control_surfaces_and_gaps() -> None:
-    """EXT-11: Tighten visible top-view end slits and weld/smooth control surfaces before UV bake."""
-    # Gently expand end-cap vertices along span by 3.5 mm to close top-view daylight slits without rubbing wing coves
+    """EXT-11 / R1-05 / R1-10: Close top-view aileron/elevator end slits & smooth rudder lower heel step."""
+    # Expand end-cap vertices along span cleanly to close remaining top-view daylight slits (R1-05)
     for name, span_expand in (
-        ("AileronL", 0.0082), ("AileronR", 0.0082),
-        ("FlapL", 0.0085), ("FlapR", 0.0085),
-        ("ElevatorL", 0.0065), ("ElevatorR", 0.0065),
+        ("AileronL", 0.0155), ("AileronR", 0.0155),
+        ("FlapL", 0.0125), ("FlapR", 0.0125),
+        ("ElevatorL", 0.0145), ("ElevatorR", 0.0145),
     ):
         o = bpy.data.objects.get(name)
         if o is None or o.type != "MESH":
@@ -456,12 +462,12 @@ def clean_control_surfaces_and_gaps() -> None:
             xs = [v.co.x for v in bm.verts]
             x_min, x_max = min(xs), max(xs)
             for v in bm.verts:
-                # Expand outer/inner end caps slightly (leave Elevator inboard near rudder clear)
-                if abs(v.co.x - x_min) < 0.004:
-                    if not (name == "ElevatorR" and abs(x_min) < 0.22):
+                # Expand outer/inner end caps cleanly (leave Elevator inboard near rudder clear)
+                if abs(v.co.x - x_min) < 0.018:
+                    if not (name == "ElevatorR" and abs(x_min) < 0.24):
                         v.co.x -= span_expand
-                elif abs(v.co.x - x_max) < 0.004:
-                    if not (name == "ElevatorL" and abs(x_max) < 0.22):
+                elif abs(v.co.x - x_max) < 0.018:
+                    if not (name == "ElevatorL" and abs(x_max) < 0.24):
                         v.co.x += span_expand
             bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
         me = o.data
@@ -469,3 +475,16 @@ def clean_control_surfaces_and_gaps() -> None:
             me.attributes.remove(me.attributes["custom_normal"])
         me.polygons.foreach_set("use_smooth", [True] * len(me.polygons))
         me.set_sharp_from_angle(angle=math.radians(32))
+
+    # R1-10: Smooth tiny square downward step under lower tailcone heel into rudder lower edge (y < -4.38)
+    fr = bpy.data.objects.get("FuselageRear")
+    if fr is not None and fr.type == "MESH":
+        with world_bmesh(fr) as bm_fr:
+            for v in bm_fr.verts:
+                if v.co.y < -4.38 and v.co.z < -0.196:
+                    # Linear slope from (-4.38, -0.214) smoothly up to (-4.56, -0.202) meeting Rudder heel flush
+                    t = min(1.0, max(0.0, (-4.38 - v.co.y) / 0.18))
+                    z_floor = -0.214 + 0.012 * t
+                    if v.co.z < z_floor:
+                        v.co.z = z_floor
+            bmesh.ops.recalc_face_normals(bm_fr, faces=bm_fr.faces)

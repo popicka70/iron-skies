@@ -120,19 +120,21 @@ def paint_vvs_star(
 
 
 def _nkap_dark_patch(x: np.ndarray, y: np.ndarray, z: np.ndarray) -> np.ndarray:
-    """Authentic sweeping diagonal 1943-45 NKAP AMT-12 disruptive bands over AMT-11 (~45% AMT-12 / ~55% AMT-11)."""
-    # Diagonal band coordinate sweeping nose-right to tail-left across fuselage & wings (no vertical cockpit chop!)
-    d1 = y + 0.42 * x + 0.55 * z + 0.24 * np.sin(x * 0.95 - y * 0.55)
-    # Three balanced diagonal AMT-12 bands: forward nose, mid-wing/aft-cockpit, aft-tail/fin
-    b_nose = np.exp(-((d1 - 2.45) / 0.72) ** 2)
-    b_mid = np.exp(-((d1 - (-0.65)) / 0.78) ** 2)
-    b_tail = np.exp(-((d1 - (-3.65)) / 0.78) ** 2)
-    # Wing outer diagonal blotches matching 1943 NKAP Yak-3 factory template
-    b_wing_l = np.exp(-(((x + 2.85) / 0.85) ** 2 + ((y - 0.15 + 0.35 * (x + 2.85)) / 0.68) ** 2))
-    b_wing_r = np.exp(-(((x - 2.75) / 0.82) ** 2 + ((y + 0.25 - 0.32 * (x - 2.75)) / 0.66) ** 2))
-    field = np.maximum.reduce([b_nose, b_mid, b_tail, b_wing_l * 0.92, b_wing_r * 0.92])
+    """Authentic continuous sweeping diagonal 1943-45 NKAP AMT-12 bands over AMT-11 (~45% AMT-12, zero polka-dots)."""
+    # Continuous sweeping diagonal coordinate flowing cleanly across fuselage & both wings (R1-05)
+    d_fuse = y + 0.44 * x + 0.50 * z + 0.22 * np.sin(x * 0.80 - y * 0.48)
+    # Three continuous sweeping bands: nose/port-mid-wing, aft-cockpit/starboard-wing, aft-tail/fin
+    b_nose = np.exp(-((d_fuse - 2.35) / 0.78) ** 2)
+    b_mid = np.exp(-((d_fuse - (-0.75)) / 0.86) ** 2)
+    b_tail = np.exp(-((d_fuse - (-3.75)) / 0.84) ** 2)
+    # Continuous diagonal outer-wing NKAP bands sweeping leading-to-trailing edge (NO isolated circular polka-dots!)
+    d_wing_l = (y - 0.10) + 0.52 * (x + 2.35) + 0.16 * np.sin(x * 1.15)
+    d_wing_r = (y - 0.15) - 0.48 * (x - 2.35) + 0.16 * np.sin(x * 1.15)
+    b_wing_l = np.exp(-((d_wing_l - 0.05) / 0.72) ** 2) * np.clip((-x - 1.15) / 0.55, 0.0, 1.0)
+    b_wing_r = np.exp(-((d_wing_r - (-0.15)) / 0.76) ** 2) * np.clip((x - 1.25) / 0.55, 0.0, 1.0)
+    field = np.maximum.reduce([b_nose, b_mid, b_tail, b_wing_l * 0.94, b_wing_r * 0.94])
     # Soft airbrush transition (~6 cm feather)
-    return np.clip((field - 0.56) * 7.5 + 0.5, 0.0, 1.0)
+    return np.clip((field - 0.54) * 7.2 + 0.5, 0.0, 1.0)
 
 
 def main() -> None:
@@ -318,19 +320,19 @@ def main() -> None:
     normal_rgb = np.stack([nnx * inv_l * 0.5 + 0.5, nny * inv_l * 0.5 + 0.5, nnz * inv_l * 0.5 + 0.5], axis=-1)
     normal_rgb = np.where(valid[..., None], normal_rgb, np.array([0.5, 0.5, 1.0], dtype=np.float32))
 
-    # 11. ORM: Authentic wartime VVS satin-matte paint finish (eliminates glossy wet-plastic sheen!)
-    rough = np.full((h, w), 0.55, dtype=np.float32)
-    rough = np.where((tag == 1) | (tag == 8), 0.53, rough)  # waxed matte-satin birch plywood wing
-    rough = np.where(cowl_zone, 0.49, rough)                # satin painted duralumin cowling
-    rough = np.where(rear_fab | ctrl_fab, 0.67, rough)      # matte doped-fabric rear & controls
-    rough = np.where(is_spin, 0.45, rough)                  # satin painted spinner
-    rough = np.where(tag == 4, 0.52, rough)                 # canopy framing
-    rough = np.where(tag == 6, 0.54, rough)                 # gear doors & radiator bath
-    rough = np.where(soot_a > 0.06, np.maximum(rough, 0.84), rough)
-    rough = np.clip(rough + (micro_var - 0.5) * 0.06, 0.36, 0.95)
+    # 11. ORM: Authentic wartime VVS matte-satin nitro-enamel finish (R1-05: eliminates specular wing-LE band!)
+    rough = np.full((h, w), 0.70, dtype=np.float32)
+    rough = np.where((tag == 1) | (tag == 8), 0.69, rough)  # matte-satin waxed birch plywood wing
+    rough = np.where(cowl_zone, 0.63, rough)                # satin-matte painted duralumin cowling
+    rough = np.where(rear_fab | ctrl_fab, 0.79, rough)      # matte doped-fabric rear & controls
+    rough = np.where(is_spin, 0.56, rough)                  # satin painted spinner
+    rough = np.where(tag == 4, 0.65, rough)                 # canopy framing
+    rough = np.where(tag == 6, 0.67, rough)                 # gear doors & radiator bath
+    rough = np.where(soot_a > 0.06, np.maximum(rough, 0.88), rough)
+    rough = np.clip(rough + (micro_var - 0.5) * 0.06, 0.48, 0.96)
 
-    metal = np.full((h, w), 0.02, dtype=np.float32)
-    metal = np.where(cowl_zone | is_spin, 0.06, metal)
+    metal = np.full((h, w), 0.00, dtype=np.float32)
+    metal = np.where(cowl_zone | is_spin, 0.02, metal)
     orm = np.stack([ao, rough, metal], axis=-1)
 
     albedo_u8 = np.clip(base * 255.0, 0, 255).astype(np.uint8)

@@ -420,7 +420,7 @@ def tail_surfaces() -> None:
         return hit.x if hit else 0.0
 
     # Rudder half thickness at the hinge: the fuselage tail below, the fin above.
-    zs = [-.198, -.185, -.16, -.12, -.075, -.02, .05, .12, .20, .27, .34, .40, .46, .52, .60, .72, .85, 1.0, 1.12, 1.24,
+    zs = [-.204, -.190, -.16, -.12, -.075, -.02, .05, .12, .20, .27, .34, .40, .46, .52, .60, .72, .85, 1.0, 1.12, 1.24,
           1.34, 1.40, 1.44, 1.465, 1.478, 1.486]
     half = {z: max(body(z), FIN_H(z) if z > .30 else 0.0, .004) for z in zs}
     print("[yak3] rudder half thickness", {z: round(h, 3) for z, h in half.items()})
@@ -1023,31 +1023,31 @@ def aerial() -> None:
     new_object("AerialWire", bm, "dark")
 
 
-INLET_X, INLET_Z, INLET_RX, INLET_RZ = .520, -.446, .172, .080
+INLET_X, INLET_Z, INLET_RX, INLET_RZ = .508, -.440, .206, .073
 
 
 def oil_inlets() -> None:
-    """EXT-06: wider flush wing-root oil-cooler mouths hugging the fuselage fillet, thin dark recessed splitter."""
-    n = 28
+    """EXT-06 / R1-06: wide flush elliptical wing-root oil-cooler mouths blended into fuselage fillet."""
+    n = 32
     for s in (-1, 1):
         o = obj("ExteriorStatic")
         bvh = BVHTree.FromBMesh(_bm(o))
-        le = pchip([(x, leading_edge(bvh, s * x, INLET_Z).y) for x in (.32, .38, .44, .50, .56, .62, .68, .74)])
+        le = pchip([(x, leading_edge(bvh, s * x, INLET_Z).y) for x in (.26, .32, .38, .44, .50, .56, .62, .68, .76)])
         ring = lambda rx, rz, dy: [
-            Vector((s * (INLET_X + rx * math.copysign(abs(math.cos(t)) ** .82, math.cos(t))),
+            Vector((s * (INLET_X + rx * math.copysign(abs(math.cos(t)) ** .84, math.cos(t))),
                     le(INLET_X + rx * math.cos(t)) + dy, INLET_Z + rz * math.sin(t))) for t in (math.tau * (i + .5) / n for i in range(n))]
         with world_bmesh(o) as bm:
-            near = [f for f in bm.faces if .28 < s * f.calc_center_median().x < .80 and 1.32 < f.calc_center_median().y < 1.82
+            near = [f for f in bm.faces if .24 < s * f.calc_center_median().x < .82 and 1.30 < f.calc_center_median().y < 1.84
                     and f.calc_center_median().z < 0]
             pts = [(p.x, p.z) for p in ring(INLET_RX - .010, INLET_RZ - .010, 0)]
-            a, b = (Vector((s * x, le(x) - .060, 0)) for x in (.35, .69))
+            a, b = (Vector((s * x, le(x) - .065, 0)) for x in (.29, .73))
             back = Vector((a.y - b.y, b.x - a.x, 0)) * -s  # nothing further aft than the new lip reaches
             planes = prism(pts if s > 0 else pts[::-1], (0, 2)) + [(a, back.normalized())]
             bmesh.ops.delete(bm, geom=convex_cut(bm, near, planes), context="FACES")
         bm = bmesh.new()
-        # Smoothly faired flush intake duct: blends cleanly into root fillet with zero protruding lower tube step
-        prof = [(.166, .048, -.22), (.172, .068, -.12), (.174, .079, -.04), (.172, .080, .003), (.166, .075, .014), (.158, .068, .015),
-                (.150, .062, .006), (.145, .058, -.02), (.143, .056, -.08), (.140, .055, -.14)]
+        # Smoothly faired flush intake duct: blends seamlessly into fuselage-wing fillet with zero sleeve step
+        prof = [(.214, .046, -.26), (.211, .062, -.14), (.209, .072, -.04), (.206, .073, .003), (.199, .068, .013), (.190, .062, .014),
+                (.182, .057, .006), (.176, .053, -.02), (.173, .051, -.08), (.170, .050, -.14)]
         rings = [ring(rx, rz, dy) for rx, rz, dy in prof]
         faces = add_loft(bm, rings, closed=True, cap_start=False, cap_end=False)
         mid = Vector((s * INLET_X, 0, INLET_Z))
@@ -1063,7 +1063,7 @@ def oil_inlets() -> None:
         assert m == n * (len(prof) - 1)
         new_object(f"OilInlet{'R' if s > 0 else 'L'}", bm, "airframe", tag=1, smooth_deg=60)
         core = bmesh.new()
-        back = ring(.142, .056, -.13)
+        back = ring(.172, .051, -.13)
         f = core.faces.new([core.verts.new(p) for p in back])
         orient(core, [f], lambda c: Vector((0, 1, 0)))
         bmesh.ops.triangulate(core, faces=core.faces)
@@ -1071,7 +1071,7 @@ def oil_inlets() -> None:
         # Thin dark-painted vertical internal splitter recessed cleanly inside the intake throat
         web = bmesh.new()
         yl = le(INLET_X)
-        add_box(web, (s * INLET_X, yl - .065, INLET_Z), (.007, .105, 2 * INLET_RZ - .036))
+        add_box(web, (s * INLET_X, yl - .068, INLET_Z), (.007, .110, 2 * INLET_RZ - .032))
         new_object(f"OilSplitter{'R' if s > 0 else 'L'}", web, "dark", smooth_deg=30)
 
 
