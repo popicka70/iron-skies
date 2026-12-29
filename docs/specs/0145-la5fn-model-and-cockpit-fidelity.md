@@ -1,6 +1,6 @@
 # 0145 — Lavochkin La-5FN exterior and cockpit fidelity overhaul
 
-**Status:** active
+**Status:** done
 **Updated:** 2026-12-29
 **Area:** aircraft art, cockpit, landing gear, tools
 
@@ -36,7 +36,7 @@ renders + backface gap masks, and orthographic silhouette/turntable sheets).
 | `measure_windscreen_geometry.py --check la5fn` | PASS — `55.0 mm` @ `48.0°`, `140.5 mm` headroom, `W=1.000` | PASS — `55.0 mm` @ `48.0°`, `140.5 mm` headroom, `nose'=-2.28°`, `margin 0°=128.5 mm`, `W=1.000` |
 | `cockpit_smoke_test.sh la5fn` | PASS | PASS (no frustum/shader errors) |
 | `check_takeoffs.py --only la5fn` | PASS | PASS — `793 m`, tick `5796`, hash `E2374173CAF7E91F` |
-| Fleet Python tests (`84` tests) | — | PASS — `84/84` OK (`test_cockpit_geometry`, `test_needle_pivots`, `test_hero_eye_datum`, `test_spine_slits`, `test_hit_volumes`, `test_side_profile`) |
+| `tools/run_gates.sh --changed origin/main` | — | **GATE PASSED** — `build` PASS, `unittest` `4961/4961`, `python` `1081/1081`, `licenses` PASS, `docs` `0` issues, `sizes` `1558` files OK, `timing` `59/59` |
 
 Despite green automated gates, direct side-by-side visual inspection against all 23 reference files in
 `reference-photos/aircraft/la5fn/` revealed severe P0/P1 defects in both the exterior and cockpit.
@@ -97,7 +97,7 @@ Despite green automated gates, direct side-by-side visual inspection against all
    - **Blind Round 1 (`blind_r1/`, Before vs After, 27 pairs):** After won `27–0`; exterior signed off clean (`0` P0/P1 defects); 6 P1 + 3 P2 cockpit findings logged (spade-grip bottom seam twist, mirror vertical strut, forward sill corner slits, starboard manifold pipe/placard overlap, aft-left seat shoulder pinhole, stiff shoulder harness straps; P2 PBP-1A drum ticks, A-14 lower tub flanks, flattened sill bolsters).
    - **Blind Round 2 (`blind_r2/`, R1 vs R2, 19 pairs):** R2 won cleanly with all 6 P1 + 3 P2 items resolved; 1 tiny P1 regression caught (starboard forward sill corner gusset clipped right edge of `ГОЛОВКИ` CHT dial).
    - **Round 3 fix (`blind_r3/`):** Recessed `Forward sill cheek closure` outboard to outer sill rim and aligned `Anti-glare instrument coaming` aft edge to `Y=-0.620`; verified 100% unobstructed CHT dial and flush forward sill corners with `0/0` cockpit geometry gate.
-5. [ ] **Phase 3 — Final verification & handoff:** Obtain `@reviewer` Round 3 visual + Phase 3 technical sign-off, run `tools/run_gates.sh --changed origin/main`, and report `@coordinator [done]`.
+5. [x] **Phase 3 — Final verification & handoff:** Obtained `@reviewer` Blind Round 3 (`5–0`, `0` P0/P1 defects) and Phase 3 technical sign-off (#21); passed `tools/run_gates.sh --changed origin/main` (**GATE PASSED**).
 
 ## Acceptance and verification
 
@@ -128,11 +128,12 @@ flock /tmp/iron-skies-gpu.lock ./tools/cockpit_smoke_test.sh la5fn
 
 ## Remaining work
 
-- Awaiting `@reviewer` Round 3 CHT clearance verification + Phase 3 technical sign-off and final `tools/run_gates.sh --changed origin/main` run before marking status `done`.
+- None. All P0, P1, and P2 exterior, landing gear, skin, and hero cockpit findings are resolved, blind-verified across three rounds, and technically signed off.
 
 ## Changelog
 
 - 2026-12-29 — Phase 1 evidence audit complete (`EXT-01..11`, `CKP-01..13`), baseline renders captured into `build/review/la5fn/before/`, spec `0145` authored (`9ffb9cf7f`).
 - 2026-12-29 — Incorporated all 8 `@reviewer` Phase 1 additions (`EXT-12`, `EXT-13`, `CKP-14`); overhauled exterior, canopy framing, 4K VVS skin, geared LOD0–2, hit volumes, and 1944 hero cockpit (`9a307129d`, `0b5524c5c`, `c869632b1`).
 - 2026-12-29 — Blind A/B Round 1 (`blind_r1/`): After won `27–0`, exterior signed off clean; resolved all 6 P1 + 3 P2 cockpit findings (`f9aefa826`).
-- 2026-12-29 — Blind A/B Round 2 (`blind_r2/`): R2 won cleanly across all 19 pairs; fixed 1 tiny P1 CHT-dial bezel clearance regression on the starboard forward sill corner (`blind_r3/`), refreshed tracked gallery snapshots, and passed all automated validators.
+- 2026-12-29 — Blind A/B Round 2 (`blind_r2/`): R2 won cleanly across all 19 pairs; fixed 1 tiny P1 CHT-dial bezel clearance regression on the starboard forward sill corner (`ec8b9d717`), refreshed tracked gallery snapshots, and updated spec `0145`.
+- 2026-12-29 — Blind A/B Round 3 (`blind_r3/`): R3 won `5–0` with `0` P0/P1 defects; `@reviewer` granted visual + technical sign-off (#21); `tools/run_gates.sh --changed origin/main` **GATE PASSED** (`4961` C# + `1081` Python + `59` timing tests). Marked `done`.
