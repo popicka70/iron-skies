@@ -1152,10 +1152,22 @@ def build_tub_and_frames(c: La7ShowcaseCockpit, ext: dict) -> None:
     fwd_ring = rings[-2]
     c.plate("Forward engine firewall", [(p[0] * 0.95, p[2] - 0.004) for p in fwd_ring], -0.312, .012, "frame", .002)
 
-    # Rear canopy closure bulkhead stays LOW (at radio-shelf sill level) so 6-o'clock view through
-    # RearArmourPane & RearCanopyGlass over the RSI-4 radio bay is 100% clear (la7_monino_rear_canopy_radio.jpg)!
-    aft_ring = rings[1]
-    c.plate("Rear canopy closure bulkhead", [(p[0] * 0.98, min(p[2], 0.495)) for p in aft_ring], -1.956, .014, "paint", .002)
+    # Rear canopy closure bulkhead seals the FuselageCenter turtledeck opening at y=-1.960 (strictly inside the
+    # FuselageCenter arch so zero sky is occluded above the metal spine while eliminating check_spine_slits.py gaps!)
+    sx_aft, sz_aft = canopy_sill_point(-1.960, canopy_bvh, fuse_bvh)
+    arch_top = [
+        _clamp_inside_hull(
+            sx_aft * 1.08 * math.cos(a), -1.960,
+            sz_aft - 0.02 + (0.824 - (sz_aft - 0.02)) * (math.sin(a) ** 0.85),
+            hull_bvh, margin=0.004,
+        )
+        for a in (math.pi * k / 20.0 for k in range(21))
+    ]
+    c.plate(
+        "Rear canopy closure bulkhead",
+        [(p[0], p[2]) for p in arch_top] + [(-sx_aft * 1.04, 0.25), (0.0, 0.20), (sx_aft * 1.04, 0.25)],
+        -1.960, .014, "paint", .002,
+    )
 
     # Lower aft radio-bay bulkhead (y = -1.455) stopping cleanly at the radio shelf height (no dark upper wall!)
     fw_ring = rings[11]  # around y ~ -1.45
@@ -1182,7 +1194,7 @@ def build_tub_and_frames(c: La7ShowcaseCockpit, ext: dict) -> None:
     c.skin("Forward cowl glare deck", cowl_rings, "paint", thickness=0.005, smooth=True)
 
     # Aft turtledeck / RSI-4 radio equipment shelf bridging y=-1.445 back to y=-1.965 flush to canopy sills,
-    # rising gently at the very back into a painted A-14 rear fairing deck (hides bare exterior FuselageRear dome!)
+    # rising gently at the very back into a painted A-14 rear fairing deck meeting Rear canopy closure bulkhead.
     aft_deck_rings = []
     for ay, z_boost in ((-1.965, 0.145), (-1.860, 0.065), (-1.740, 0.015), (-1.595, 0.000), (-1.445, 0.000)):
         sx, sz = canopy_sill_point(ay, canopy_bvh, fuse_bvh)
