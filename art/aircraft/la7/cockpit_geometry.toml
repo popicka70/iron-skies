@@ -80,7 +80,7 @@ item = [
   { name = "Coolant/CHT dial", objects = ["Coolant dial"], x_mid = [0.168, 0.018], y_mid = [-0.584, 0.025], z_mid = [0.400, 0.018], source = "TD (TCT-9)" },
   # Side-mounted pneumatic AirPressure & KPA-3B Oxygen gauges
   { name = "AirPressure dial", objects = ["AirPressure dial"], x_mid = [-0.266, 0.025], y_mid = [-0.618, 0.030], z_mid = [0.358, 0.025], source = "TD" },
-  { name = "Oxygen dial", objects = ["Oxygen dial"], x_mid = [0.290, 0.025], y_mid = [-0.820, 0.030], z_mid = [0.258, 0.025], source = "TD (KPA-3B)" },
+  { name = "Oxygen dial", objects = ["Oxygen dial"], x_mid = [0.290, 0.025], y_mid = [-0.820, 0.030], z_mid = [0.236, 0.025], source = "TD (KPA-3B)" },
   # Instrument boards, PBP-1A reflector sight, 55 mm internal K-4 armour slab, windscreen bow, mirror & hood sills
   { name = "main instrument panel", objects = ["Main instrument panel"], x_size = [0.508, 0.025], y_mid = [-0.566, 0.025], z_max = [0.604, 0.020], z_min = [0.346, 0.025], source = "TD, PC" },
   { name = "blind-flying subpanel", objects = ["Blind-flying subpanel"], x_size = [0.264, 0.025], y_mid = [-0.566, 0.025], z_max = [0.592, 0.020], z_min = [0.433, 0.020], source = "TD, PC" },
@@ -99,16 +99,16 @@ item = [
   { name = "seat base frame", objects = ["Pilot seat base frame"], y_mid = [-1.140, 0.055], z_min = [-0.016, 0.045], source = "TD, PC" },
   { name = "seat backrest", objects = ["Seat armoured backrest"], y_mid = [-1.292, 0.055], z_mid = [0.305, 0.045], source = "TD, PC" },
   { name = "rear 10 mm steel seat armour", objects = ["Rear 10mm seat armour plate"], y_mid = [-1.322, 0.045], z_max = [0.715, 0.030], source = "TD, PC" },
-  { name = "rear 55 mm armour glass", objects = ["RearArmourPane"], x_size = [0.196, 0.035], y_mid = [-1.320, 0.040], z_mid = [0.770, 0.030], source = "TD, PC" },
+  { name = "rear 55 mm armour glass", objects = ["RearArmourPane"], x_size = [0.184, 0.035], y_mid = [-1.320, 0.040], z_mid = [0.768, 0.030], source = "TD, PC" },
   { name = "headrest bolster", objects = ["Leather headrest bolster"], y_mid = [-1.292, 0.045], z_mid = [0.652, 0.035], source = "TD, PC" },
-  { name = "RSI-4 rear radio bay", objects = ["RSI-4 rear receiver chassis"], x_mid = [-0.085, 0.040], y_mid = [-1.610, 0.060], z_mid = [0.560, 0.040], source = "PC (Monino)" },
+  { name = "RSI-4 rear radio bay", objects = ["RSI-4 rear receiver chassis"], x_mid = [-0.078, 0.040], y_mid = [-1.610, 0.060], z_mid = [0.638, 0.040], source = "PC (Monino)" },
   # Authentic sidewall-mounted port & starboard La-7 controls (NO tabletop consoles)
   { name = "ASh-82FN throttle quadrant", objects = ["ASh-82FN quadrant housing"], x_mid = [-0.312, 0.035], y_mid = [-0.845, 0.055], z_mid = [0.235, 0.035], source = "TD (Fig. 114)" },
   { name = "elevator trim mount", objects = ["Trim wheel mount block"], x_mid = [-0.342, 0.035], y_mid = [-1.035, 0.055], z_mid = [0.135, 0.035], source = "TD" },
   { name = "gear pneumatic valve", objects = ["Gear pneumatic valve block"], x_mid = [-0.282, 0.035], y_mid = [-0.640, 0.055], z_mid = [0.315, 0.035], source = "TD" },
   { name = "flap pneumatic valve", objects = ["Flap pneumatic valve"], x_mid = [-0.276, 0.035], y_mid = [-0.665, 0.055], z_mid = [0.450, 0.035], source = "TD" },
   { name = "cowl & oil cooler bracket", objects = ["Cowl & oil cooler control bracket"], x_mid = [-0.336, 0.035], y_mid = [-1.035, 0.055], z_mid = [0.215, 0.035], source = "TD (Fig. 117)" },
-  { name = "canopy jettison lever", objects = ["Canopy jettison red lever"], x_mid = [0.288, 0.035], y_mid = [-0.772, 0.055], z_mid = [0.306, 0.035], source = "TD (Fig. 11)" },
+  { name = "canopy jettison lever", objects = ["Canopy jettison red lever"], x_mid = [0.285, 0.035], y_mid = [-0.730, 0.055], z_mid = [0.374, 0.035], source = "TD (Fig. 11)" },
   { name = "RSI-4M radio chassis", objects = ["RSI-4M radio chassis"], x_mid = [0.252, 0.035], y_mid = [-0.615, 0.055], z_mid = [0.295, 0.035], source = "TD (#47)" },
-  { name = "KPA-3B oxygen regulator", objects = ["KPA-3B oxygen regulator box"], x_mid = [0.338, 0.035], y_mid = [-0.840, 0.055], z_mid = [0.252, 0.035], source = "TD (KPA-3B)" },
+  { name = "KPA-3B oxygen regulator", objects = ["KPA-3B oxygen regulator box"], x_mid = [0.338, 0.035], y_mid = [-0.840, 0.055], z_mid = [0.230, 0.035], source = "TD (KPA-3B)" },
 ]

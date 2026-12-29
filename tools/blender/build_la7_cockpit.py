@@ -147,6 +147,7 @@ LA7_DIALS: dict[str, tuple] = {
     "Oxygen": ("КИСЛОРОД", "атм", (0, 50, 100, 150), (-135, -45, 45, 135), 5),
     "TurnBank": ("ПОВОРОТ", "ПДП-4", ("Л", "", "0", "", "П"), (-52, -26, 0, 26, 52), 2),
     "CourseRpk": ("РПК-10", "КУРС", ("Л", "", "0", "", "П"), (-70, -35, 0, 35, 70), 2),
+    "RangeDrum": ("БАЗА", "м", (8, 10, 12, 15, 18, 22, 26), (-135, -90, -45, 0, 45, 90, 135), 2),
 }
 
 LA7_ARCS: dict[str, list[tuple[float, float, tuple[int, int, int]]]] = {
@@ -1180,20 +1181,21 @@ def build_tub_and_frames(c: La7ShowcaseCockpit, ext: dict) -> None:
         cowl_rings.append(row)
     c.skin("Forward cowl glare deck", cowl_rings, "paint", thickness=0.005, smooth=True)
 
-    # Aft turtledeck / RSI-4 radio equipment shelf bridging y=-1.445 back to y=-1.958 flush to canopy sills!
+    # Aft turtledeck / RSI-4 radio equipment shelf bridging y=-1.445 back to y=-1.965 flush to canopy sills,
+    # rising gently at the very back into a painted A-14 rear fairing deck (hides bare exterior FuselageRear dome!)
     aft_deck_rings = []
-    for ay in (-1.958, -1.785, -1.615, -1.445):
+    for ay, z_boost in ((-1.965, 0.145), (-1.860, 0.065), (-1.740, 0.015), (-1.595, 0.000), (-1.445, 0.000)):
         sx, sz = canopy_sill_point(ay, canopy_bvh, fuse_bvh)
-        sx = max(0.10, sx - 0.010)
-        z_s = sz - 0.004
+        sx = max(0.08, sx - 0.008)
+        z_s = sz - 0.002
         aft_deck_rings.append([
-            _clamp_inside_hull(-sx, ay, z_s, hull_bvh, margin=0.010),
-            _clamp_inside_hull(-sx * 0.55, ay, z_s + 0.010, hull_bvh, margin=0.010),
-            _clamp_inside_hull(0.0, ay, z_s + 0.016, hull_bvh, margin=0.010),
-            _clamp_inside_hull(sx * 0.55, ay, z_s + 0.010, hull_bvh, margin=0.010),
-            _clamp_inside_hull(sx, ay, z_s, hull_bvh, margin=0.010),
+            _clamp_inside_hull(-sx, ay, z_s, hull_bvh, margin=0.009),
+            _clamp_inside_hull(-sx * 0.58, ay, z_s + 0.012 + z_boost * 0.72, hull_bvh, margin=0.009),
+            _clamp_inside_hull(0.0, ay, z_s + 0.018 + z_boost, hull_bvh, margin=0.009),
+            _clamp_inside_hull(sx * 0.58, ay, z_s + 0.012 + z_boost * 0.72, hull_bvh, margin=0.009),
+            _clamp_inside_hull(sx, ay, z_s, hull_bvh, margin=0.009),
         ])
-    c.skin("Aft RSI-4M radio deck cover", aft_deck_rings, "paint", thickness=0.006, smooth=False)
+    c.skin("Aft RSI-4M radio deck cover", aft_deck_rings, "paint", thickness=0.006, smooth=True)
 
     # =========================================================================
     # LAVOCHKIN LA-7 DELTA-DREVESINA LONGERONS, FORMERS & GUSSETED SIDEWALL RIBS
@@ -1234,13 +1236,14 @@ def build_tub_and_frames(c: La7ShowcaseCockpit, ext: dict) -> None:
                 else:
                     c.rod(f"{sname} sidewall brace", upper_nodes[idx], lower_nodes[idx + 1], .0082, "frame", 12)
 
-        # Inner sill coaming ledge sealing sidewall to canopy sill all the way to rear canopy
+        # Inner sill coaming ledge seated cleanly ABOVE the leather bolsters (zero wavy clipping!)
+        # and running full cabin length back to y=-1.96 to seal the aft-left sill corner pinhole!
         sill_in, sill_out = [], []
-        for y in ys[2:-2:2]:
+        for y in ys[0:-1:2]:
             sx, sz = canopy_sill_point(y, canopy_bvh, fuse_bvh)
-            sill_in.append(_clamp_inside_hull(side * (sx - 0.044), y, sz - 0.014, hull_bvh, margin=0.012))
-            sill_out.append(_clamp_inside_hull(side * (sx - 0.010), y, sz - 0.006, hull_bvh, margin=0.010))
-        c.skin("Cockpit sill ledge", [sill_in, sill_out] if side > 0 else [sill_out, sill_in], "frame", thickness=0.005, smooth=False)
+            sill_in.append(_clamp_inside_hull(side * (sx - 0.032), y, sz - 0.005, hull_bvh, margin=0.009))
+            sill_out.append(_clamp_inside_hull(side * (sx - 0.004), y, sz - 0.002, hull_bvh, margin=0.007))
+        c.skin("Cockpit sill ledge", [sill_in, sill_out] if side > 0 else [sill_out, sill_in], "frame", thickness=0.004, smooth=False)
 
     # Delegate authentic wooden floorboards, armored seat + RSI-4 radio bay, stirrup pedals & R-1 stick!
     floor_ys = [y for y in ys if y >= -1.46]
@@ -1340,6 +1343,14 @@ def build_canopy_and_armour(c: La7ShowcaseCockpit, ext: dict) -> dict:
         for t in (0.16, 0.50, 0.84):
             bp = a.lerp(b, t) + inward_n * 0.0095
             c.disk("Armour rebate bolt", bp, .0032, .004, "alloy", 6, tuple(inward_n))
+    # Subtle arched upper steel cap hugging top of Armour rebate (matches Monino #27 rounded armoured top!)
+    arch_cap_pts = []
+    for k in range(9):
+        u = -1.0 + 2.0 * k / 8.0
+        p_base = c_tl.lerp(c_tr, k / 8.0)
+        z_lift = 0.011 * (1.0 - u * u)
+        arch_cap_pts.append(tuple(p_base + Vector((0.0, -0.004 * (1.0 - u * u), z_lift))))
+    c.tube("Armour top arch cap", arch_cap_pts, .0070, "frame", 3)
 
     # Solid steel mounting brackets anchoring the internal 55 mm armour frame directly to the
     # forward glare deck (bottom) and the windscreen canopy arch (top) — zero floating gap!

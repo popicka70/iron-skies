@@ -719,8 +719,8 @@ def refine_wingtips_and_flat_windscreen() -> None:
         bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
 
     # 2. Close white daylight hinge slits on AileronL/R, FlapL/R, and ElevatorL/R (Reviewer #5)
-    #    Gently extend leading edge by +8 mm AND tuck Z slightly toward local chord midplane so the
-    #    control surface seals the daylight slit WITHOUT poking through the upper/lower wing skin!
+    #    Weld duplicate verts so UV unwrap produces ONE clean smooth island (fixes blocky camo squares!),
+    #    force strictly outward normals BEFORE Cycles pos/nrm/AO baking, and gently tuck leading edge!
     for cname in ("AileronL", "AileronR", "FlapL", "FlapR", "ElevatorL", "ElevatorR"):
         co = bpy.data.objects.get(cname)
         if co is None or co.type != "MESH":
@@ -728,24 +728,32 @@ def refine_wingtips_and_flat_windscreen() -> None:
         with world_bmesh(co) as bm:
             if not bm.verts:
                 continue
+            bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=2e-4)
             y_hi = max(v.co.y for v in bm.verts)
             y_lo = min(v.co.y for v in bm.verts)
             chord = max(0.05, y_hi - y_lo)
-            # Compute local z_mid at the leading edge per span bucket so we tuck cleanly inside wing cove
-            le_zs = [v.co.z for v in bm.verts if (v.co.y - y_lo) / chord > 0.80]
-            if not le_zs:
-                continue
             for v in bm.verts:
                 u = (v.co.y - y_lo) / chord
-                if u > 0.78:
-                    w = (u - 0.78) / 0.22
+                if u > 0.80:
+                    w = (u - 0.80) / 0.20
                     v.co.y += 0.008 * (w * w)
-                    # Gently pinch leading-edge thickness inside wing cove to avoid AO/surface overlap
                     nbrs = [e.other_vert(v).co.z for e in v.link_edges]
                     if nbrs:
                         z_avg = sum(nbrs) / len(nbrs)
-                        v.co.z = v.co.z * (1.0 - 0.22 * w) + z_avg * (0.22 * w)
+                        v.co.z = v.co.z * (1.0 - 0.20 * w) + z_avg * (0.20 * w)
             bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+            # Verify upper-surface normals point +Z (open control-surface shells can invert on recalc!)
+            zs = [v.co.z for v in bm.verts]
+            z_mid = 0.5 * (min(zs) + max(zs))
+            up_nz = [f.normal.z for f in bm.faces if f.calc_center_median().z > z_mid and abs(f.normal.z) > 0.3]
+            if up_nz and sum(up_nz) < 0.0:
+                bmesh.ops.reverse_faces(bm, faces=bm.faces[:])
+            for f in bm.faces:
+                f.smooth = True
+        if "custom_normal" in co.data.attributes:
+            co.data.attributes.remove(co.data.attributes["custom_normal"])
+        co.data.polygons.foreach_set("use_smooth", [True] * len(co.data.polygons))
+        co.data.set_sharp_from_angle(angle=math.radians(42.0))
 
     # 3. Extend RearCanopyGlass teardrop aft from y=-1.978 to y=-2.24 (within ~9 cm of dorsal mast!)
     #    and softly recess the FuselageRear dorsal turtledeck directly beneath the new rear glass overlap

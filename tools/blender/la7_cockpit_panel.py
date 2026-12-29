@@ -211,10 +211,11 @@ def build_la7_panel_and_sight(c, ext: dict) -> None:
     c.disk("PBP-1A crash pad", (0.0, sy - .022, 0.646), .023, .086, "pad_canvas", 24, (1, 0, 0))
     c.box("PBP-1A crash pad bracket", (0.0, sy - .008, 0.646), (.054, .020, .020), "frame", .003)
 
-    # Iconic left-side knurled circular range/wingspan calibration drum (la7_monino_pbp1a_gunsight.jpg!)
-    c.disk("PBP-1A range drum collar", (-.034, sy + .004, 0.696), .018, .012, "steel", 24, (0, 1, 0))
-    c.disk("PBP-1A range drum dial", (-.038, sy - .004, 0.696), .016, .008, "alloy", 24, (0, 1, 0))
-    c.disk("PBP-1A range knob", (-.038, sy - .011, 0.696), .010, .012, "black", 20, (0, 1, 0))
+    # Iconic left-side knurled circular range/wingspan calibration drum with engraved scale dial!
+    c.disk("PBP-1A range drum collar", (-.034, sy + .004, 0.696), .019, .012, "steel", 24, (0, 1, 0))
+    c.disk("PBP-1A range drum body", (-.038, sy - .002, 0.696), .017, .006, "black", 24, (0, 1, 0))
+    c.face("PBP-1A range drum dial", (-.038, sy - .006, 0.696), .016, tile="RangeDrum")
+    c.disk("PBP-1A range knob", (-.038, sy - .011, 0.696), .0065, .010, "black", 20, (0, 1, 0))
     c.disk("PBP-1A right dimmer knob", (.030, sy, 0.688), .008, .010, "black", 16, (1, 0, 0))
 
     # Slender left-side iron backup ring sight post (sim_dcs_la7_pilot_eye_gunsight.jpg)

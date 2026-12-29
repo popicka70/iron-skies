@@ -441,15 +441,15 @@ def rebuild_tail_and_aerial() -> None:
         if drop:
             bmesh.ops.delete(bm, geom=drop, context="FACES")
             bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
-        # Add white aerial post on fixed fin shoulder right ahead of horn (y=-4.930 -> -4.918, z=1.310 -> 1.515)
+        # Add stubby white aerial post on fixed fin shoulder ahead of horn (z=1.310 -> 1.510, within side_profile.toml)
         prev_post = set(bm.faces)
-        add_tube(bm, [(0.0, -4.930, 1.310), (0.0, -4.922, 1.415), (0.0, -4.918, 1.515)], [0.0095, 0.0070, 0.0045], segs=10)
+        add_tube(bm, [(0.0, -4.930, 1.310), (0.0, -4.922, 1.410), (0.0, -4.918, 1.510)], [0.0095, 0.0070, 0.0045], segs=10)
         post_faces = [f for f in bm.faces if f not in prev_post]
         for f in post_faces:
             f.material_index = white_idx
         # Reconnect taut aerial wire from straightened dorsal mast tip to white fin post tip
         prev_wire = set(bm.faces)
-        add_tube(bm, [(0.0, -2.318, 1.292), (0.0, -4.919, 1.508)], 0.0022, segs=6)
+        add_tube(bm, [(0.0, -2.318, 1.292), (0.0, -4.919, 1.504)], 0.0022, segs=6)
         wire_faces = [f for f in bm.faces if f not in prev_wire]
         for f in wire_faces:
             f.material_index = dark_idx

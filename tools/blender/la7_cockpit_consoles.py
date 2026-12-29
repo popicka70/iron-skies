@@ -78,30 +78,40 @@ def build_la7_floor_stick_pedals_seat(c, ext: dict, clamp_fn, fuse_outer_x_fn, y
     c.box("Leather headrest bolster", (0.0, -1.292, 0.652), (.18, .048, .088), "black_leather", .020, smooth=True)
     c.box("Headrest mounting bracket", (0.0, -1.314, 0.652), (.14, .020, .054), "frame", .004)
 
-    # Contoured 55 mm laminated rear armoured headrest glass (`RearArmourPane`) strictly INSIDE hood glass!
-    # Measure exact hood_bvh half-width at y=-1.320, z=0.818 and inset by 34 mm so corners NEVER poke out!
-    from mathutils import Vector
+    # Contoured 55 mm laminated rear armoured headrest glass (`RearArmourPane`) strictly INSIDE hood glass
+    # with chamfered/arched upper steel surround frame following the canopy contour (no sharp boxy corners!).
+    from mathutils import Matrix, Vector
     hood_bvh = ext["hood_bvh"]
-    h_top, _, _, _ = hood_bvh.ray_cast(Vector((0.8, -1.320, 0.818)), Vector((-1.0, 0.0, 0.0)), 1.0)
-    top_hw = min(0.082, max(0.062, (abs(h_top.x) - 0.036) if h_top is not None else 0.074))
+    h_top, _, _, _ = hood_bvh.ray_cast(Vector((0.8, -1.320, 0.816)), Vector((-1.0, 0.0, 0.0)), 1.0)
+    top_hw = min(0.072, max(0.056, (abs(h_top.x) - 0.042) if h_top is not None else 0.066))
     h_bot, _, _, _ = hood_bvh.ray_cast(Vector((0.8, -1.320, 0.718)), Vector((-1.0, 0.0, 0.0)), 1.0)
-    bot_hw = min(0.104, max(0.080, (abs(h_bot.x) - 0.036) if h_bot is not None else 0.098))
+    bot_hw = min(0.100, max(0.078, (abs(h_bot.x) - 0.038) if h_bot is not None else 0.094))
     h_crn, _, _, _ = hood_bvh.ray_cast(Vector((0.0, -1.320, 1.20)), Vector((0.0, 0.0, -1.0)), 1.0)
-    top_z = min(0.822, (h_crn.z - 0.042) if h_crn is not None else 0.818)
+    top_z = min(0.818, (h_crn.z - 0.044) if h_crn is not None else 0.814)
     rear_pane = [
         (-bot_hw, -1.320, 0.718), (+bot_hw, -1.320, 0.718),
         (+top_hw, -1.320, top_z), (-top_hw, -1.320, top_z),
     ]
     c.pane("RearArmourPane", rear_pane)
-    # Clean beveled surround frame strictly inside hood glass (zero protruding corners!)
+    # 6-point chamfered arched surround frame (zero boxy sharp upper corners!)
+    sh_z = top_z - 0.024
+    sh_hw = bot_hw + (top_hw - bot_hw) * ((sh_z - 0.718) / max(1e-4, top_z - 0.718))
+    cr_hw = top_hw * 0.64
     c.box("Rear armour glass frame B", (0.0, -1.324, 0.716), (bot_hw * 2.0 + 0.014, .022, .014), "frame", .003)
-    c.box("Rear armour glass frame T", (0.0, -1.324, top_z + 0.002), (top_hw * 2.0 + 0.010, .022, .014), "frame", .003)
+    c.box("Rear armour glass frame T", (0.0, -1.324, top_z + 0.002), (cr_hw * 2.0 + 0.010, .022, .013), "frame", .003)
     for side in (-1, 1):
+        sfx = "R" if side > 0 else "L"
         c.strip(
-            f"Rear armour glass frame {'R' if side > 0 else 'L'}",
+            f"Rear armour glass frame {sfx}",
             (side * bot_hw, -1.324, 0.716),
-            (side * top_hw, -1.324, top_z + 0.002),
-            .014, .022, "frame",
+            (side * sh_hw, -1.324, sh_z),
+            .013, .022, "frame",
+        )
+        c.strip(
+            f"Rear armour chamfer {sfx}",
+            (side * sh_hw, -1.324, sh_z),
+            (side * cr_hw, -1.324, top_z + 0.002),
+            .013, .022, "frame",
         )
     rear_back = [(p[0], p[1] - 0.020, p[2]) for p in rear_pane]
     c.mesh(
@@ -112,41 +122,65 @@ def build_la7_floor_stick_pedals_seat(c, ext: dict, clamp_fn, fuse_outer_x_fn, y
         smooth=False,
     )
 
-    # Naturally draped 4-point light-grey/olive canvas harness straps resting cleanly OVER quilted backrest!
-    tan11 = math.tan(math.radians(11.0))
-    for sx in (-.095, .095):
-        c.tube(
-            "Shoulder harness strap",
-            [
-                (sx * 0.85, -1.251 + (0.48 - 0.30) * tan11, 0.48),
-                (sx * 0.92, -1.249 + (0.34 - 0.30) * tan11, 0.34),
-                (sx * 0.95, -1.247 + (0.19 - 0.30) * tan11, 0.19),
-                (sx * 0.80, -1.220, 0.068),
-                (sx * 0.32, -1.100, 0.064),
-            ],
-            .011, "webbing", 3,
-        )
-        c.tube(
-            "Lap harness belt",
-            [
-                (sx * 1.85, -1.160, 0.064),
-                (sx * 1.15, -1.115, 0.064),
-                (sx * 0.28, -1.095, 0.064),
-            ],
-            .012, "webbing", 3,
-        )
-    c.disk("Harness quick-release box", (0.0, -1.095, 0.063), .024, .014, "steel", 24, (0, 0, 1))
+    # Naturally draped FLAT woven canvas 4-point harness ribbons following the EXACT rotated backrest & seat cushion!
+    # Anchored into steel backrest harness slots at top (ZERO floating sticks, ZERO open pipe ends!)
+    rot_back = Matrix.Rotation(math.radians(-11.0), 4, "X")
+    back_ctr = Vector((0.0, -1.274, 0.300))
 
-    # 3. Authentic RSI-4 Radio Bay visible behind pilot seat under rear canopy (la7_monino_rear_canopy_radio.jpg!)
-    #    Two realistic boxes: silver-grey RSI-4 receiver (port) & matte-black RSI-4 transmitter (starboard/center)
-    c.box("RSI-4 rear receiver chassis", (-.085, -1.610, 0.560), (.135, .195, .130), "alloy", .005)
-    c.box("RSI-4 rear transmitter chassis", (.068, -1.640, 0.555), (.155, .210, .145), "black", .005)
-    for rx in (-.105, -.065):
-        c.disk("RSI-4 receiver dial", (rx, -1.510, 0.565), .016, .008, "black", 16, (0, 1, 0))
-    c.disk("RSI-4 transmitter dial", (.055, -1.532, 0.560), .022, .010, "steel", 18, (0, 1, 0))
+    def _back_pt(x: float, dz: float, dy_off: float = 0.019) -> tuple[float, float, float]:
+        p = back_ctr + rot_back @ Vector((x, dy_off, dz))
+        return (p.x, p.y, p.z)
+
+    for side in (-1, 1):
+        sx = side * 0.092
+        sfx = "R" if side > 0 else "L"
+        # Steel anchor slot lip at top of backrest where strap enters armour plate
+        top_a = _back_pt(sx * 0.86, 0.205, 0.014)
+        c.box(f"Harness shoulder slot {sfx}", top_a, (.048, .010, .012), "steel", .002, (math.radians(-11), 0, 0))
+        # Flat 38 mm-wide canvas shoulder strap draped flush down quilted backrest & across cushion to buckle!
+        spine_pts = [
+            _back_pt(sx * 0.86, 0.205, 0.015),
+            _back_pt(sx * 0.88, 0.125, 0.022),
+            _back_pt(sx * 0.90, 0.035, 0.022),
+            _back_pt(sx * 0.92, -0.055, 0.022),
+            _back_pt(sx * 0.94, -0.145, 0.022),
+            (sx * 0.85, -1.255, 0.070),
+            (sx * 0.62, -1.175, 0.068),
+            (sx * 0.22, -1.095, 0.068),
+        ]
+        hw_b = 0.018
+        belt_rings = [
+            [(p[0] - hw_b, p[1], p[2]), (p[0] + hw_b, p[1], p[2])]
+            for p in spine_pts
+        ]
+        c.skin(f"Shoulder harness strap {sfx}", belt_rings, "webbing", thickness=0.004, smooth=True)
+
+        # Flat draped lap belt across olive seat cushion from cheek bolster into quick-release buckle
+        lap_pts = [
+            (side * 0.175, -1.150, 0.068),
+            (side * 0.110, -1.115, 0.068),
+            (side * 0.020, -1.095, 0.068),
+        ]
+        lap_rings = [
+            [(p[0], p[1] - 0.018, p[2]), (p[0], p[1] + 0.018, p[2])]
+            for p in lap_pts
+        ]
+        c.skin(f"Lap harness belt {sfx}", lap_rings, "webbing", thickness=0.004, smooth=True)
+    c.disk("Harness quick-release box", (0.0, -1.095, 0.070), .024, .012, "steel", 24, (0, 0, 1))
+
+    # 3. Authentic RSI-4 Radio Bay mounted on raised A-14 shock tray cleanly visible through RearArmourPane!
+    #    Matches la7_monino_rear_canopy_radio.jpg (silver-alloy receiver + matte-black transmitter, tidy cable!)
+    c.box("RSI-4 radio shock tray", (0.0, -1.630, 0.562), (.310, .250, .026), "frame", .004)
+    c.box("RSI-4 tray pedestal", (0.0, -1.620, 0.517), (.240, .240, .088), "frame", .004)
+    c.box("RSI-4 rear receiver chassis", (-.078, -1.610, 0.638), (.132, .195, .135), "alloy", .005)
+    c.box("RSI-4 rear transmitter chassis", (.072, -1.640, 0.642), (.148, .205, .145), "black", .005)
+    for rx in (-.098, -.058):
+        c.disk("RSI-4 receiver dial", (rx, -1.510, 0.646), .016, .008, "black", 16, (0, 1, 0))
+    c.disk("RSI-4 transmitter dial", (.060, -1.534, 0.648), .022, .010, "steel", 18, (0, 1, 0))
+    # Tidy antenna feed routed cleanly DOWN from transmitter back into the rear deck shelf (no stray hook!)
     c.tube(
         "RSI-4 antenna feed cable",
-        [(.065, -1.640, 0.630), (.040, -1.720, 0.665), (.000, -1.810, 0.680)],
+        [(.065, -1.735, 0.640), (.055, -1.765, 0.595), (.045, -1.780, 0.545)],
         .004, "rubber", 3,
     )
 
@@ -240,25 +274,31 @@ def build_la7_sidewalls_and_consoles(c, ext: dict, clamp_fn, fuse_outer_x_fn, ca
     hull_bvh = ext["hull_bvh"]
 
     # 1. Padded dark-leather/canvas coaming sill bolsters + exposed silver canopy jettison cables & springs
-    #    Closes sill-rail gap tightly (matches sim_dcs_la7_rear_interior_seat_consoles.jpg!)
+    #    Seated smoothly INBOARD & directly below Cockpit sill ledge so zero grey flange weaves/clips!
     for side in (-1, 1):
         sname = "Port" if side < 0 else "Starboard"
+        sx_f, sz_f = canopy_sill_fn(-0.69, canopy_bvh, fuse_bvh)
+        sx_a, sz_a = canopy_sill_fn(-1.46, canopy_bvh, fuse_bvh)
         bolster_pts = []
         cable_pts = []
         for k in range(11):
-            sy = -0.68 - k * 0.074
-            sx, sz = canopy_sill_fn(sy, canopy_bvh, fuse_bvh)
-            bolster_pts.append(clamp_fn(side * (sx - 0.022), sy, sz - 0.020, hull_bvh, margin=0.016))
-            cable_pts.append(clamp_fn(side * (sx - 0.036), sy, sz - 0.048, hull_bvh, margin=0.018))
-        c.tube(f"{sname} coaming bolster pad", bolster_pts, .0195, "black_leather", 4)
+            t = k / 10.0
+            sy = -0.69 + (-1.46 - (-0.69)) * t
+            sx = sx_f * (1.0 - t) + sx_a * t
+            sz = sz_f * (1.0 - t) + sz_a * t
+            bolster_pts.append(clamp_fn(side * (sx - 0.036), sy, sz - 0.026, hull_bvh, margin=0.018))
+            cable_pts.append(clamp_fn(side * (sx - 0.038), sy, sz - 0.052, hull_bvh, margin=0.018))
+        c.tube(f"{sname} coaming bolster pad", bolster_pts, .0165, "black_leather", 4)
         c.tube(f"{sname} jettison release cable", cable_pts, .0024, "alloy", 2)
         # Coiled silver tension spring on forward sill underside
         spring_y0 = -0.82
-        sx0, sz0 = canopy_sill_fn(spring_y0, canopy_bvh, fuse_bvh)
+        t0 = (-0.82 - (-0.69)) / (-1.46 - (-0.69))
+        sx0 = sx_f * (1.0 - t0) + sx_a * t0
+        sz0 = sz_f * (1.0 - t0) + sz_a * t0
         c.rod(
             f"{sname} jettison tension spring",
-            clamp_fn(side * (sx0 - 0.036), spring_y0 + 0.045, sz0 - 0.048, hull_bvh, margin=0.018),
-            clamp_fn(side * (sx0 - 0.036), spring_y0 - 0.045, sz0 - 0.048, hull_bvh, margin=0.018),
+            clamp_fn(side * (sx0 - 0.038), spring_y0 + 0.045, sz0 - 0.052, hull_bvh, margin=0.018),
+            clamp_fn(side * (sx0 - 0.038), spring_y0 - 0.045, sz0 - 0.052, hull_bvh, margin=0.018),
             .0068, "alloy", 12,
         )
 
@@ -348,44 +388,46 @@ def build_la7_sidewalls_and_consoles(c, ext: dict, clamp_fn, fuse_outer_x_fn, ca
     # =========================================================================
 
     # 2a. Iconic Red Emergency Canopy Jettison Handle (АВАРИЙНЫЙ СБРАСЫВАТЕЛЬ ФОНАРЯ)
-    c.box("Canopy jettison bracket", (.314, -0.780, 0.352), (.042, .088, .046), "black", .004)
-    c.placard_side("CanopyRelease", .291, -0.780, 0.355, 0.074, 0.022, side=1)
+    #     Mounted cleanly UPPER-FORWARD strictly ABOVE the red fire-extinguisher pipe (ZERO intersection!)
+    c.box("Canopy jettison bracket", (.314, -0.745, 0.400), (.042, .084, .040), "black", .004)
+    c.placard_side("CanopyRelease", .291, -0.745, 0.402, 0.074, 0.020, side=1)
     c.tube(
         "Canopy jettison red lever",
-        [(.298, -0.780, 0.345), (.284, -0.770, 0.300), (.278, -0.764, 0.268)],
-        .0085, "red", 4,
+        [(.298, -0.745, 0.394), (.280, -0.728, 0.372), (.272, -0.714, 0.354)],
+        .0078, "red", 4,
     )
     # Diagonal steel pull rod up to canopy rail release mechanism
-    c.rod("Canopy jettison upper rod", (.306, -0.780, 0.372), (.318, -0.895, 0.422), .0052, "alloy", 10)
+    c.rod("Canopy jettison upper rod", (.306, -0.745, 0.416), (.316, -0.865, 0.436), .0050, "alloy", 10)
 
-    # 2b. Iconic Bright RED Fire-Extinguisher Piping & T-Valve running full starboard wall!
+    # 2b. Iconic Bright RED Fire-Extinguisher Piping & T-Valve routed cleanly BELOW jettison box & ABOVE oxygen hose!
     c.tube(
         "Fire extinguisher main pipe",
         [
-            (.322, -0.600, 0.355), (.322, -0.780, 0.320), (.324, -0.960, 0.312),
-            (.324, -1.160, 0.320), (.312, -1.320, 0.335),
+            (.332, -0.580, 0.284), (.332, -0.760, 0.282), (.332, -0.960, 0.280),
+            (.332, -1.160, 0.284), (.318, -1.320, 0.294),
         ],
-        .0095, "red", 4,
+        .0088, "red", 4,
     )
     c.tube(
         "Fire extinguisher lower branch",
-        [(.324, -0.960, 0.312), (.316, -0.960, 0.245), (.318, -1.240, 0.215)],
-        .0065, "red", 3,
+        [(.332, -0.960, 0.280), (.332, -0.960, 0.210), (.330, -1.240, 0.205)],
+        .0062, "red", 3,
     )
-    c.disk("Fire valve brass tee", (.320, -0.960, 0.312), .015, .022, "brass", 14, (0, 1, 0))
-    c.rod("Fire valve red T-handle", (.312, -0.960, 0.312), (.292, -0.950, 0.285), .0045, "red", 10)
+    c.disk("Fire valve brass tee", (.328, -0.960, 0.280), .014, .020, "brass", 14, (0, 1, 0))
+    c.rod("Fire valve red T-handle", (.320, -0.960, 0.280), (.298, -0.952, 0.262), .0045, "red", 10)
 
     # 2c. Oxygen Pressure Dial (`Oxygen`), KPA-3bis Regulator Valve & Clean Corrugated Breathing Hose
-    c.box("KPA-3B oxygen regulator box", (.338, -0.840, 0.252), (.088, .125, .062), "frame", .005)
-    c.instrument("Oxygen", .290, -0.820, 0.258, .021, None, flange_mat="frame")
-    c.disk("KPA-3B oxygen valve", (.292, -0.885, 0.240), .015, .010, "blue", 12, (1, 0, 0))
-    c.rod("Oxygen shutoff stem", (.312, -0.885, 0.240), (.292, -0.885, 0.195), .0055, "brass", 10)
-    c.disk("Oxygen shutoff red wheel", (.286, -0.885, 0.195), .015, .008, "red", 12, (1, 0, 0))
-    c.placard_side("OxygenValve", .316, -0.860, 0.300, 0.068, 0.018, side=1)
+    #     Hose routes strictly INBOARD & BELOW the red fire pipe (ZERO overlap!)
+    c.box("KPA-3B oxygen regulator box", (.338, -0.840, 0.230), (.088, .125, .054), "frame", .005)
+    c.instrument("Oxygen", .290, -0.820, 0.236, .020, None, flange_mat="frame")
+    c.disk("KPA-3B oxygen valve", (.292, -0.885, 0.220), .014, .010, "blue", 12, (1, 0, 0))
+    c.rod("Oxygen shutoff stem", (.312, -0.885, 0.220), (.292, -0.885, 0.182), .0055, "brass", 10)
+    c.disk("Oxygen shutoff red wheel", (.286, -0.885, 0.182), .014, .008, "red", 12, (1, 0, 0))
+    c.placard_side("OxygenValve", .300, -0.850, 0.260, 0.068, 0.017, side=1)
     corrugated_hose(
         c, "Oxygen breathing hose",
-        [(.304, -0.900, 0.238), (.322, -1.040, 0.275), (.324, -1.180, 0.315), (.310, -1.290, 0.345)],
-        r=.0105, mat_key="rubber",
+        [(.296, -0.900, 0.216), (.298, -1.030, 0.222), (.300, -1.160, 0.232), (.294, -1.290, 0.246)],
+        r=.0095, mat_key="rubber",
     )
 
     # 2d. Large 4-Spoke Side Cowl Flap Handwheel (#57), PN-1 Primer Pump (#55) & 4-Cartridge Flare Rack (#58)
