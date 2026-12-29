@@ -2,28 +2,8 @@
 
 Refitted directly to `i16_lod0.glb` exterior BVHs (`FuselageFront`, `FuselageCenter`,
 `FuselageRear`, `Canopy`) with zero exterior hull penetration, zero floating parts, and
-watertight aft headrest fairing & forward glare deck closure:
-- Authentic VVS A-14 steel blue-grey painted monocoque cabin shell (`shpon`) with tubular
-  steel fuselage longerons, welded diagonal side truss, curved transverse ring frames,
-  watertight forward glare deck with twin ShKAS deck openings & riveted metallic dive-angle
-  arc strip, subtle yellow-ochre lower forward fuel tank, and hinged drop-down padded side
-  entry doors with brown leather elbow bolsters & dual steel latch knobs.
-- Authentic single-piece smooth horseshoe curved open-cockpit windscreen (`ArmourPane`
-  forward bay + `HoodPane` aft brow, zero diagonal front mullions, zero octagonal creases)
-  framed by slender riveted satin A-14 arches & sill channels (`bar_ends = 0`).
-- 1941 Oborongiz Фиг. 124 bell-arched scalloped matte-black crinkle instrument panel with
-  central bottom chin lobe, live Turn-and-Bank (`NeedleTurn` + `SlipBall`), cylindrical
-  square-window `КИ-11` compass (`DirectionCard`), cast-aluminum `ПМ-1` magneto, 2x3
-  `ЭЛЕКТРОСВЕТ` switchbox, subtle flush gear jewel lamps, and compact cylindrical `PAK-1`
-  reflector sight (`ReflectorPane` centered 0.00 mm on pilot eye boreline).
-- Signature raised olive-green riveted central floor tunnel, stirrup rudder pedals with
-  steel toe loops & leather straps, iconic olive-green oval-loop `ControlColumn`, bare
-  riveted aluminum parachute-well bucket seat (`Фиг. 125`) with curved 8.5 mm armor backrest
-  and naturally draped flat canvas harness, port tubular-truss steel triple quadrant &
-  spoked trim wheel, and starboard vertical olive-green manual cable landing-gear winch
-  (`GearLever`), twin forward cable pulleys, and sky-blue KPA-3 oxygen system & 4 L bottle.
-
-100% original geometry & procedural textures (Protected ADR-0015).
+watertight aft headrest fairing & forward glare deck closure. 100% original geometry &
+procedural textures (Protected ADR-0015).
 """
 
 from __future__ import annotations
@@ -139,17 +119,16 @@ def generate_surface_maps(tmp_dir: Path) -> dict[str, tuple[str, str, str]]:
     crinkle_orm[..., 1] = np.clip(186 + crinkle_h * 26, 146, 232)
     crinkle_orm[..., 2] = 16
 
-    # 2. VVS A-14 Painted Steel Blue-Grey Monocoque Interior Shell (#6e808b)
-    # Authentic painted interior matching i16_airworthy34_full_interior.jpg & FHCAM!
+    # 2. VVS A-14 Weathered Steel Blue-Grey Monocoque Interior Shell (#626a6e — neutral, NOT cerulean!)
     wall_h = 0.30 * _tile_noise(128) + 0.45 * _tile_noise(32) + 0.25 * _tile_noise(12)
     wall_albedo = np.zeros((n, n, 3), dtype=np.uint8)
-    wall_albedo[..., 0] = np.clip(104 + wall_h * 20, 74, 134)
-    wall_albedo[..., 1] = np.clip(124 + wall_h * 22, 92, 154)
-    wall_albedo[..., 2] = np.clip(136 + wall_h * 22, 104, 168)
+    wall_albedo[..., 0] = np.clip(94 + wall_h * 18, 66, 122)
+    wall_albedo[..., 1] = np.clip(104 + wall_h * 18, 76, 132)
+    wall_albedo[..., 2] = np.clip(109 + wall_h * 18, 80, 138)
     wall_nrm = _height_to_normal(wall_h, 1.25)
     wall_orm = np.zeros((n, n, 3), dtype=np.uint8)
     wall_orm[..., 0] = 255
-    wall_orm[..., 1] = np.clip(142 + wall_h * 26, 104, 192)
+    wall_orm[..., 1] = np.clip(154 + wall_h * 26, 118, 204)
     wall_orm[..., 2] = 28
 
     # 3. VVS 4BO / AII Olive-Green Protective Enamel (#586e3e) for Floor Tunnel, Stick & Gear Winch
@@ -297,12 +276,20 @@ def fuselage_sill_point(y: float, fuse_bvh: BVHTree) -> tuple[float, float]:
         fx = fuselage_outer_x(y, sz - 0.02, fuse_bvh)
         return min(w, fx - 0.008), sz
     if y < WS_AFT_Y:
-        # Open cockpit sill runs cleanly from windscreen aft arch (-1.085) to headrest fairing (-1.62)
-        t = min(1.0, max(0.0, (WS_AFT_Y - y) / max(0.10, WS_AFT_Y - (-1.64))))
-        w = 0.228 * (1.0 - 0.24 * (t * t))
-        sz = 0.540 - 0.024 * t
-        fx = fuselage_outer_x(y, sz - 0.02, fuse_bvh)
-        return min(w, fx - 0.010), sz
+        # Measured FuselageCenter cutout rim (tracks drop-down side entry door dip at y=-1.29..-1.47!)
+        rim_tbl = (
+            (-1.085, 0.232, 0.528), (-1.200, 0.228, 0.506), (-1.264, 0.224, 0.501),
+            (-1.295, 0.270, 0.466), (-1.385, 0.264, 0.470), (-1.445, 0.256, 0.499),
+            (-1.505, 0.246, 0.540), (-1.545, 0.236, 0.572), (-1.660, 0.215, 0.560),
+        )
+        w, sz = rim_tbl[-1][1], rim_tbl[-1][2]
+        for (y0, w0, z0), (y1, w1, z1) in zip(rim_tbl, rim_tbl[1:]):
+            if y1 <= y <= y0:
+                u = (y0 - y) / max(1e-6, y0 - y1)
+                w, sz = w0 + (w1 - w0) * u, z0 + (z1 - z0) * u
+                break
+        fx = fuselage_outer_x(y, sz - 0.015, fuse_bvh)
+        return min(w, fx - 0.006), sz
     return 0.16, 0.638
 
 
@@ -355,6 +342,7 @@ class I16ShowcaseCockpit:
         self.mat = {
             "panel": panel_mat,
             "paint": wall_mat,
+            "floor": material("I16A14Floor", (.052, .058, .062), .68, .18),
             "olive": olive_mat,
             "frame": frame_mat,
             "flange": material("I16A14FrameFlange", (.088, .106, .118), .40, .28),
@@ -365,7 +353,7 @@ class I16ShowcaseCockpit:
             "zinc": material("I16Fasteners", (.28, .30, .28), .40, .68),
             "brass": material("I16Brass", (.38, .24, .075), .34, .82),
             "oxide": material("I16BrownPrimer", (.18, .055, .032), .48, .14),
-            "tank_ochre": material("I16TankOchre", (.36, .27, .065), .56, .08),
+            "tank_ochre": material("I16TankPrimer", (.105, .098, .062), .62, .14),
             "o2_blue": material("I16OxygenBlue", (.072, .255, .440), .40, .14),
             "green": material("I16GreenCode", (.048, .185, .060), .34, .06),
             "red": material("I16Red", (.44, .032, .020), .38, .05),
@@ -787,14 +775,20 @@ def build_tub_and_doors(c: I16ShowcaseCockpit, ext: dict) -> None:
 
     def tub_half_ring(y: float) -> list[tuple[float, float, float]]:
         sx_sill, sz_sill = fuselage_sill_point(y, fuse_bvh)
-        z_levels = [-0.28, -0.16, -0.02, 0.14, 0.28, 0.42, sz_sill - 0.008]
-        inset = 0.016 if (y < -1.72 or y > -0.75) else 0.013
+        z_top = max(0.44, sz_sill - 0.008)
+        if y < -1.48:
+            # Rise smoothly behind the rear cockpit corner & headrest cheeks to seal cheek seam
+            t_aft = min(1.0, (-1.48 - y) / 0.12)
+            z_top = max(z_top, sz_sill + 0.065 * t_aft)
+            z_top = min(z_top, 0.680)
+        z_levels = [-0.28, -0.16, -0.02, 0.14, 0.28, 0.40, z_top]
+        inset = 0.018 if (y < -1.72 or y > -0.75) else 0.015
         pts = [(0.0, y, -0.30)]
         for z in z_levels:
             ox = fuselage_outer_x(y, z, fuse_bvh)
-            x = max(0.06, min(ox, sx_sill + 0.15) - inset)
-            if z >= 0.42:
-                x = min(x, sx_sill + 0.020)
+            x = max(0.06, min(ox, sx_sill + 0.14, 0.355) - inset)
+            if z >= 0.40 and y >= -1.50:
+                x = min(x, sx_sill - 0.006)
             pts.append(_clamp_inside_hull(x, y, z, hull_bvh, margin=inset))
         return pts
 
@@ -824,105 +818,124 @@ def build_tub_and_doors(c: I16ShowcaseCockpit, ext: dict) -> None:
         (-0.228, 0.040), (0.228, 0.040), (0.240, 0.225), (0.170, 0.295), (-0.170, 0.295), (-0.240, 0.225),
     ], -0.918, .010, "tank_ochre", .003)
 
-    # 3. Full-height aft bulkheads & sealed headrest fairing inner dome (`y = -1.492..-1.762`)
-    # Hugs tightly under exterior green headrest fairing crown & extends cleanly to fairing lip
-    # (reduces --cockpit-audit 90°/145° hull backface by ~14x from 6.19% -> 0.40%!)
-    aft_dome_ys = [-1.762, -1.725, -1.688, -1.650, -1.610, -1.568, -1.528, -1.492]
+    # 3. Full-height aft bulkheads & recessed headrest fairing inner liner (`y = -1.552..-1.762`, z <= 0.742)
+    # Extends cheeks forward to y=-1.552 tucked directly behind the leather coaming rim to seal rear-corner
+    # gaps (`08/10-gaps.jpg`) while staying strictly below exterior headrest skin (`margin=0.022`, z <= 0.742)!
+    aft_dome_ys = [-1.762, -1.725, -1.688, -1.652, -1.618, -1.584, -1.552]
     aft_dome_rings = []
-    n_ad = 21
+    n_ad = 49
     for ay in aft_dome_ys:
-        sx_ext = fuselage_outer_x(ay, 0.56, fuse_bvh)
-        crown_ext = fuselage_crown_z(0.0, ay, fuse_bvh, fallback=0.778)
-        t_lip = max(0.0, min(1.0, (ay - (-1.620)) / 0.128))
-        crown_z = min(0.774, crown_ext - 0.006)
-        if ay > -1.545:
-            crown_z = min(crown_z, 0.768 - 0.045 * t_lip)
-        sx, sz = fuselage_sill_point(ay, fuse_bvh)
-        half_w = min(sx_ext - 0.010, sx + 0.026, 0.340)
-        z_base = sz - 0.040
+        sx_ext = fuselage_outer_x(ay, 0.52, fuse_bvh)
+        crown_ext = fuselage_crown_z(0.0, ay, fuse_bvh, fallback=0.753)
+        crown_cap = 0.752 if ay > -1.570 else 0.758
+        crown_z = min(crown_cap, crown_ext - 0.022)
+        half_w = min(sx_ext - 0.020, 0.335)
+        z_base = 0.420
         row = []
         for k in range(n_ad):
             ang = math.pi * k / (n_ad - 1)
             ax = half_w * math.cos(ang)
             ext_z_here = fuselage_crown_z(ax, ay, fuse_bvh, fallback=z_base + (crown_z - z_base) * math.sin(ang))
-            target_z = min(0.774, max(z_base, ext_z_here - 0.007))
+            target_z = min(crown_z, max(z_base, ext_z_here - 0.026))
             if k in (0, n_ad - 1):
                 target_z = z_base
-            pt = _clamp_inside_hull(ax, ay, target_z, hull_bvh, margin=0.006)
-            row.append((max(-0.345, min(0.345, pt[0])), ay, min(0.774, pt[2])))
+            pt = _clamp_inside_hull(ax, ay, target_z, hull_bvh, margin=0.020)
+            row.append((max(-0.338, min(0.338, pt[0])), ay, min(crown_cap, pt[2])))
         aft_dome_rings.append(row)
-    c.skin("Aft headrest fairing inner shell", aft_dome_rings, "paint", thickness=0.007, smooth=True)
+    c.skin("Aft headrest fairing inner shell", aft_dome_rings, "paint", thickness=0.005, smooth=True)
 
-    # Seal rear turtledeck bulkhead (`y=-1.758`) and aft cockpit seat bulkhead (`y=-1.640`) up to crown
-    rear_ring = tub_full_ring(-1.758)
-    rear_crown = min(0.772, fuselage_crown_z(0.0, -1.758, fuse_bvh, fallback=0.768) - 0.008)
-    rear_poly = [(max(-0.340, min(0.340, p[0] * 0.96)), p[2]) for p in rear_ring] + [
-        (0.14, rear_crown - 0.05), (0.0, rear_crown), (-0.14, rear_crown - 0.05),
-    ]
-    c.plate("Rear turtledeck closure bulkhead", rear_poly, -1.758, .012, "paint", .002)
+    # Seal rear turtledeck bulkhead (`y=-1.758`) and aft cockpit seat bulkhead (`y=-1.640`) safely inside crown
+    def _bulkhead_poly(by: float, fallback_crown: float) -> list[tuple[float, float]]:
+        ring = tub_full_ring(by)
+        crown = min(0.740, fuselage_crown_z(0.0, by, fuse_bvh, fallback=fallback_crown) - 0.028)
+        arch = []
+        for k in range(1, 10):
+            ang = math.pi * k / 10.0
+            ax = 0.19 * math.cos(ang)
+            az = 0.50 + (crown - 0.50) * math.sin(ang)
+            pt = _clamp_inside_hull(ax, by, az, hull_bvh, margin=0.020)
+            arch.append((pt[0], min(0.740, pt[2])))
+        return [(p[0] * 0.96, p[2]) for p in ring] + arch
 
-    seat_ring = tub_full_ring(-1.640)
-    seat_crown = min(0.772, fuselage_crown_z(0.0, -1.640, fuse_bvh, fallback=0.765) - 0.008)
-    seat_poly = [(p[0] * 0.96, p[2]) for p in seat_ring] + [
-        (0.14, seat_crown - 0.05), (0.0, seat_crown), (-0.14, seat_crown - 0.05),
-    ]
-    c.plate("Aft cockpit bulkhead", seat_poly, -1.640, .014, "paint", .002)
+    c.plate("Rear turtledeck closure bulkhead", _bulkhead_poly(-1.758, 0.805), -1.758, .012, "paint", .002)
+    c.plate("Aft cockpit bulkhead", _bulkhead_poly(-1.640, 0.815), -1.640, .014, "paint", .002)
 
-    # 4. Watertight Forward Anti-Glare Cowl Deck (`y=-0.958..-0.708`, ZERO green poke-through or holes!)
-    cowl_ys = [-0.958, -0.908, -0.858, -0.808, -0.758, -0.708]
+    # 4. Watertight Forward Anti-Glare Cowl Deck (`y=-0.958..-0.708`, wrapped outer skirt sealing sill slits!)
+    def _glare_deck_z(x_val: float, cy_val: float) -> float:
+        sx_d, sz_d = fuselage_sill_point(cy_val, fuse_bvh)
+        sx_f = max(0.14, min(fuselage_outer_x(cy_val, sz_d - 0.02, fuse_bvh) - 0.008, sx_d + 0.026))
+        u_d = max(-1.0, min(1.0, x_val / max(1e-4, sx_f)))
+        t_d = (cy_val - (-0.958)) / (-0.708 - (-0.958))
+        zc_d = 0.604 * (1.0 - t_d) + 0.646 * t_d
+        return (sz_d - 0.004 * (u_d ** 4)) + (zc_d - sz_d) * (max(0.0, 1.0 - u_d * u_d) ** 0.68)
+
+    cowl_ys = [-0.958, -0.908, -0.858, -0.808, -0.758, -0.706]
     cowl_rings = []
     n_cx = 19
     for cy in cowl_ys:
         sx, sz = fuselage_sill_point(cy, fuse_bvh)
-        sx_full = max(0.14, min(fuselage_outer_x(cy, sz - 0.02, fuse_bvh) - 0.010, sx + 0.022))
-        t = (cy - (-0.958)) / (-0.708 - (-0.958))
-        # Stay cleanly ABOVE exterior FuselageCenter forward deck (zero green triangle poke-through!)
-        zc = 0.604 * (1.0 - t) + 0.646 * t
+        t_aft_taper = max(0.0, min(1.0, (-0.908 - cy) / 0.050))
+        extra_w = 0.026 * (1.0 - t_aft_taper) - 0.012 * t_aft_taper
+        sx_full = max(0.14, min(fuselage_outer_x(cy, sz - 0.02, fuse_bvh) - 0.010, sx + extra_w))
         row = []
+        # Outer downward sealing tuck on port side (seals forward windscreen sill magenta slit!)
+        p_tuck_l = _clamp_inside_hull(-sx_full, cy, sz - 0.036, hull_bvh, margin=0.012)
+        row.append((p_tuck_l[0], cy, sz - 0.036))
         for j in range(n_cx):
             u = -1.0 + 2.0 * j / (n_cx - 1)
             x = u * sx_full
-            edge_drop = 0.012 * (u * u * u * u)
-            z_prof = (sz - edge_drop) + (zc - sz) * (max(0.0, 1.0 - u * u) ** 0.68)
+            z_prof = _glare_deck_z(x, cy)
             pt = _clamp_inside_hull(x, cy, z_prof, hull_bvh, margin=0.010)
             row.append((pt[0], cy, max(pt[2], z_prof)))
+        p_tuck_r = _clamp_inside_hull(+sx_full, cy, sz - 0.036, hull_bvh, margin=0.012)
+        row.append((p_tuck_r[0], cy, sz - 0.036))
         cowl_rings.append(row)
     c.skin("Forward cowl glare deck", cowl_rings, "paint", thickness=0.007, smooth=True)
 
-    # Subtle forward panel-to-sidewall vertical sealing webs (`y=-0.946`) closing any gap beside panel cheeks
+    # Strictly hull-clamped panel-to-sidewall vertical sealing webs (`y=-0.944`, ZERO exterior poke-through!)
     for side in (-1, 1):
+        xo_lo = min(0.285, fuselage_outer_x(-0.944, 0.295, fuse_bvh) - 0.022)
+        xo_md = min(0.260, fuselage_outer_x(-0.944, 0.420, fuse_bvh) - 0.022)
+        xo_hi = min(0.220, fuselage_outer_x(-0.944, 0.515, fuse_bvh) - 0.024)
         c.plate(f"Panel side seal {'R' if side > 0 else 'L'}", [
-            (side * 0.205, 0.295), (side * 0.295, 0.295), (side * 0.285, 0.525), (side * 0.195, 0.525),
+            (side * 0.200, 0.295), (side * xo_lo, 0.295),
+            (side * xo_md, 0.420), (side * xo_hi, 0.515), (side * 0.195, 0.515),
         ], -0.944, .012, "paint", .002)
 
-    # Flush recessed low-profile oval ShKAS breech inspection plates flanking PAK-1 base (zero chunky blocks!)
+    # Flush glare-deck-conformed oval ShKAS breech inspection hatches (ZERO jagged deck clipping!)
     for side in (-1, 1):
-        bx, by, bz = side * 0.115, -0.865, 0.596
-        c.box(f"ShKAS deck plate {'R' if side > 0 else 'L'}", (bx, by, bz), (.044, .064, .006), "frame", .002, (math.radians(-12), side * math.radians(-18), 0))
-        c.box(f"ShKAS breech slot {'R' if side > 0 else 'L'}", (bx, by, bz + .002), (.028, .046, .004), "black", .001, (math.radians(-12), side * math.radians(-18), 0))
+        bx, by = side * 0.105, -0.848
+        bz = _glare_deck_z(bx, by)
+        dz_dx = (_glare_deck_z(bx + 0.015, by) - _glare_deck_z(bx - 0.015, by)) / 0.030
+        dz_dy = (_glare_deck_z(bx, by + 0.015) - _glare_deck_z(bx, by - 0.015)) / 0.030
+        rot_e = (math.atan(dz_dy), -math.atan(dz_dx), 0.0)
+        c.box(f"ShKAS deck plate {'R' if side > 0 else 'L'}", (bx, by, bz + .004), (.038, .054, .005), "frame", .002, rot_e)
+        c.box(f"ShKAS breech slot {'R' if side > 0 else 'L'}", (bx, by, bz + .006), (.022, .038, .003), "black", .001, rot_e)
 
     # 5. Sleek Curved Transverse Monocoque Ring Frames (A-14 painted, NOT chunky wood pipes!)
     for r_idx, ty in enumerate((-1.58, -1.36, -1.14, -0.94, -0.78)):
         sx_sill, sz_sill = fuselage_sill_point(ty, fuse_bvh)
         for side in (-1, 1):
             f_pts = []
-            for fz in (-0.21, -0.08, 0.08, 0.24, 0.39, sz_sill - 0.014):
+            for fz in (-0.21, -0.08, 0.08, 0.24, 0.37, max(0.42, sz_sill - 0.022)):
                 ox = fuselage_outer_x(ty, fz, fuse_bvh)
-                x = min(ox, sx_sill + 0.14) - 0.018
-                if fz >= 0.40:
-                    x = min(x, sx_sill + 0.010)
-                f_pts.append(_clamp_inside_hull(side * max(0.18, x), ty, fz, hull_bvh, margin=0.016))
+                x = min(ox, sx_sill + 0.12, 0.345) - 0.020
+                if fz >= 0.36:
+                    x = min(x, sx_sill - 0.014)
+                f_pts.append(_clamp_inside_hull(side * max(0.18, x), ty, fz, hull_bvh, margin=0.018))
             c.tube(f"{'Port' if side < 0 else 'Starboard'} ring frame {r_idx + 1}", f_pts, .0075, "frame", 3)
 
     # 6. Inner Cockpit Sill Ledges + Authentic Hinged Drop-Down Side Entry Doors (CKP-02/13)
     for side in (-1, 1):
         sname = "Port" if side < 0 else "Starboard"
-        # Clean A-14 painted inner cockpit coaming lip running full opening length
+        # Clean A-14 painted inner cockpit coaming lip running full opening length back into headrest cheeks
         sill_in, sill_out = [], []
-        for y in ys[4:-2:2]:
+        for y in ys[2:-2:2]:
             sx, sz = fuselage_sill_point(y, fuse_bvh)
-            sill_in.append(_clamp_inside_hull(side * (sx - 0.032), y, sz - 0.014, hull_bvh, margin=0.015))
-            sill_out.append(_clamp_inside_hull(side * (sx - 0.006), y, sz - 0.006, hull_bvh, margin=0.013))
+            ox_lip = fuselage_outer_x(y, sz - 0.010, fuse_bvh)
+            x_out = min(ox_lip - 0.010, sx + 0.016)
+            sill_in.append(_clamp_inside_hull(side * (sx - 0.034), y, sz - 0.016, hull_bvh, margin=0.014))
+            sill_out.append(_clamp_inside_hull(side * x_out, y, sz - 0.004, hull_bvh, margin=0.010))
         c.skin(f"{sname} cockpit sill ledge", [sill_in, sill_out] if side > 0 else [sill_out, sill_in], "frame", thickness=0.006, smooth=False)
 
         # Hinged drop-down entry door inner panel (`y in [-1.43, -1.09], z in [0.28, 0.515]`)
@@ -931,21 +944,21 @@ def build_tub_and_doors(c: I16ShowcaseCockpit, ext: dict) -> None:
         door_bot_x = min(fuselage_outer_x(-1.26, 0.286, fuse_bvh) - 0.024, sx_mid + 0.088, 0.305)
         door_top_x = min(fuselage_outer_x(-1.26, 0.460, fuse_bvh) - 0.020, sx_mid + 0.014, 0.242)
         door_mid_x = 0.5 * (door_bot_x + door_top_x)
-        # Tapered inner aluminum door backing plate conformed inside the cabin shell curve
-        c.box(f"{sname} entry door backing", (side * door_mid_x, -1.260, 0.402), (.014, .330, .210), "paint", .003, (0, side * math.radians(-16), 0))
+        # Tapered inner aluminum door backing plate nestled cleanly below the dipped leather coaming rim
+        c.box(f"{sname} entry door backing", (side * door_mid_x, -1.260, 0.368), (.014, .325, .172), "paint", .003, (0, side * math.radians(-16), 0))
         # Structural door hinge bracket arms anchoring cleanly into upper longeron & ring frame
         for hy in (-1.36, -1.14):
             c.rod(f"{sname} door hinge strap", (side * (door_bot_x - .006), hy, 0.286), (side * (door_bot_x - .022), hy, 0.345), .0055, "frame", 8)
         # Bottom horizontal piano hinge knuckle rod welded solidly to door backing & hinge straps
         c.rod(f"{sname} door piano hinge", (side * (door_bot_x - .004), -1.425, 0.286), (side * (door_bot_x - .004), -1.095, 0.286), .0055, "steel", 12)
         # Contoured chestnut-brown leather elbow bolster pad riveted inside the upper entry door
-        c.box(f"{sname} entry door leather pad", (side * (door_top_x + .004), -1.260, 0.432), (.018, .310, .122), "leather", .008, (0, side * math.radians(-16), 0), smooth=True)
+        c.box(f"{sname} entry door leather pad", (side * (door_top_x + .004), -1.260, 0.398), (.018, .305, .098), "leather", .008, (0, side * math.radians(-16), 0), smooth=True)
         for dy_r in (-1.39, -1.31, -1.22, -1.14):
-            c.rivet(f"{sname} door trim rivet", (side * (door_top_x - .006), dy_r, 0.372), (-side, 0, 0), .0018, "alloy")
-        # Authentic dual brushed-steel spherical door-latch knobs at upper forward door corner
+            c.rivet(f"{sname} door trim rivet", (side * (door_top_x - .006), dy_r, 0.350), (-side, 0, 0), .0018, "alloy")
+        # Compact brushed-steel door-latch pins tucked neatly onto upper forward door rail
         for ky in (-1.155, -1.115):
-            c.rod(f"{sname} door latch stem", (side * (door_top_x + .004), ky, 0.494), (side * (door_top_x - .022), ky, 0.494), .0038, "alloy", 10)
-            c.knob_sculpted(f"{sname} door latch knob", side * (door_top_x - .026), ky, 0.494, .0092, .0092, .0092, "alloy")
+            c.rod(f"{sname} door latch stem", (side * (door_top_x + .004), ky, 0.450), (side * (door_top_x - .010), ky, 0.450), .0024, "steel", 8)
+            c.knob_sculpted(f"{sname} door latch knob", side * (door_top_x - .012), ky, 0.450, .0046, .0046, .0046, "steel")
 
     # 7. Padded Stitched Chestnut-Brown Leather Coaming Rolls (Capped & Smoothly Continuous!)
     fwd_coam_pts = []
@@ -959,23 +972,21 @@ def build_tub_and_doors(c: I16ShowcaseCockpit, ext: dict) -> None:
     for end_pt in (fwd_coam_pts[0], fwd_coam_pts[-1]):
         c.knob_sculpted("Fwd coaming end cap", end_pt[0], end_pt[1], end_pt[2], .0155, .0155, .0155, "leather")
 
-    # Continuous padded leather rim wrapping full cockpit sill (`y=-1.085` -> headrest arch `-1.61` -> `-1.085`)
-    # Capped cleanly at windscreen aft arch so ZERO hollow open pipe ends ever show!
+    # Continuous padded leather rim wrapping EXACT FuselageCenter cockpit cutout & headrest arch (`y=-1.555`)!
     rear_coam_pts = []
-    for k in range(11):
-        cy = WS_AFT_Y - k * (WS_AFT_Y - (-1.600)) / 10.0
+    side_ys = [-1.085, -1.145, -1.205, -1.264, -1.295, -1.340, -1.385, -1.445, -1.500, -1.542]
+    for cy in side_ys:
         sx, sz = fuselage_sill_point(cy, fuse_bvh)
-        rear_coam_pts.append(_clamp_inside_hull(-(sx - 0.010), cy, sz + 0.002, hull_bvh, margin=0.012))
-    for k in range(1, 24):
-        ang = math.pi * k / 24.0
-        cx = -0.184 * math.cos(ang)
-        cy = -1.602 - 0.016 * math.sin(ang)
-        cz = 0.525 + 0.205 * math.sin(ang)
-        rear_coam_pts.append(_clamp_inside_hull(cx, cy, cz, hull_bvh, margin=0.010))
-    for k in range(11):
-        cy = -1.600 + k * (WS_AFT_Y - (-1.600)) / 10.0
+        rear_coam_pts.append(_clamp_inside_hull(-(sx - 0.004), cy, sz + 0.001, hull_bvh, margin=0.006))
+    for k in range(1, 44):
+        ang = math.pi * k / 44.0
+        cx = -0.232 * math.cos(ang)
+        cy = -1.554 - 0.004 * math.sin(ang)
+        cz = 0.566 + 0.194 * math.sin(ang)
+        rear_coam_pts.append(_clamp_inside_hull(cx, cy, cz, hull_bvh, margin=0.005))
+    for cy in reversed(side_ys):
         sx, sz = fuselage_sill_point(cy, fuse_bvh)
-        rear_coam_pts.append(_clamp_inside_hull(+(sx - 0.010), cy, sz + 0.002, hull_bvh, margin=0.012))
+        rear_coam_pts.append(_clamp_inside_hull(+(sx - 0.004), cy, sz + 0.001, hull_bvh, margin=0.006))
     c.tube("Padded leather cockpit coaming rim", rear_coam_pts, .015, "leather", 4)
     for end_pt in (rear_coam_pts[0], rear_coam_pts[-1]):
         c.knob_sculpted("Rear coaming end cap", end_pt[0], end_pt[1], end_pt[2], .0145, .0145, .0145, "leather")
@@ -1005,10 +1016,10 @@ def build_open_windscreen(c: I16ShowcaseCockpit, ext: dict) -> dict:
             out.append(pt)
         return out
 
-    # 1. Forward curved horseshoe windscreen bay (`ArmourPane`: y in [WS_MID_Y, WS_FOOT_Y])
-    # Single continuous smooth curved plexiglass — ZERO flat octagon creases or front mullions!
+    # 1. Forward curved horseshoe windscreen bay (`ArmourPane`: y in [WS_MID_Y, WS_FOOT_Y], 65-seg smooth!)
+    n_arch = 65
     fwd_ys = [WS_MID_Y + i * (WS_FOOT_Y - WS_MID_Y) / 10.0 for i in range(11)]
-    fwd_rings = [_snap_ring(yy, 33, 0.0024) for yy in fwd_ys]
+    fwd_rings = [_snap_ring(yy, n_arch, 0.0024) for yy in fwd_ys]
     armour_obj = c.skin("ArmourPane", fwd_rings, "glass", smooth=True)
     # Verify outward normal points forward (+Y) so measure_windscreen_geometry.py fits pane cleanly
     bm_a = bmesh.new()
@@ -1021,14 +1032,13 @@ def build_open_windscreen(c: I16ShowcaseCockpit, ext: dict) -> dict:
     bm_a.free()
     c.live.append(armour_obj)
 
-    # 2. Aft curved horseshoe slipstream brow (`HoodPane`: y in [WS_AFT_Y, WS_MID_Y], OPEN behind!)
+    # 2. Aft curved horseshoe slipstream visor cap (`HoodPane`: y in [WS_AFT_Y, WS_MID_Y], OPEN behind!)
     aft_ys = [WS_AFT_Y + i * (WS_MID_Y - WS_AFT_Y) / 8.0 for i in range(9)]
-    aft_rings = [_snap_ring(yy, 33, 0.0026) for yy in aft_ys]
+    aft_rings = [_snap_ring(yy, n_arch, 0.0026) for yy in aft_ys]
     hood_obj = c.skin("HoodPane", aft_rings, "glass", smooth=True)
     c.live.append(hood_obj)
 
-    # 3. Slender Riveted Satin Pale-A-14 Windscreen Arches & Sills (`bar_ends = 0`, ZERO front mullions!)
-    # Delicate 13 mm wide x 11 mm deep U-channel profile — NO chunky double-arch cage or giant screws!
+    # 3. Slender Riveted Satin Pale-A-14 Windscreen Arches & Sills (`bar_ends = 0`, smooth 65-seg arches!)
     bow_prof = [
         (-0.0065, 0.000), (0.0065, 0.000),
         (0.0072, 0.0025), (0.0062, 0.0085),
@@ -1051,14 +1061,14 @@ def build_open_windscreen(c: I16ShowcaseCockpit, ext: dict) -> dict:
         return out
 
     foot_bow = _snap_ring(WS_FOOT_Y, 33, 0.0020)
-    brow_seam = _snap_pts(windscreen_brow_seam(count=25, inflate=inset), 0.0020)
-    aft_bow = _snap_ring(WS_AFT_Y, 33, 0.0020)
+    brow_seam = _snap_pts(windscreen_brow_seam(count=n_arch, inflate=inset), 0.0020)
+    aft_bow = _snap_ring(WS_AFT_Y, n_arch, 0.0020)
 
     shadows = []
-    for name, bow, prof, bow_y in (
-        ("Inner Foot", foot_bow, light_prof, WS_FOOT_Y),
-        ("Inner Windscreen", brow_seam, light_prof, WS_MID_Y),
-        ("Inner AftBow", aft_bow, bow_prof, WS_AFT_Y),
+    for name, bow, prof, bow_y, rv_step in (
+        ("Inner Foot", foot_bow, light_prof, WS_FOOT_Y, 3),
+        ("Inner Windscreen", brow_seam, light_prof, WS_MID_Y, 5),
+        ("Inner AftBow", aft_bow, bow_prof, WS_AFT_Y, 5),
     ):
         ctr = Vector((0.0, bow_y, 0.45))
         c.swept_section(
@@ -1067,32 +1077,31 @@ def build_open_windscreen(c: I16ShowcaseCockpit, ext: dict) -> dict:
         )
         shadows.append(c.tube(f"{name} shadow", bow, .0045, "frame", 3))
         lift = .0110 if prof is bow_prof else .0110 * .85
-        rivet_polyline(c, f"{name} rivet", bow, lambda p, cc=ctr: (cc - p).normalized(), lift, every=3, radius=.0013, skip_ends=2)
+        rivet_polyline(c, f"{name} rivet", bow, lambda p, cc=ctr: (cc - p).normalized(), lift, every=rv_step, radius=.0013, skip_ends=3)
 
-    # Port & starboard windscreen sill channels connecting all 3 arch ends cleanly (`bar_ends = 0`!)
+    # Port & starboard windscreen sill channels with deep downward lip sealing glare deck (`bar_ends = 0`!)
     sill_prof = [
         (-0.0065, 0.000), (0.0065, 0.000),
-        (0.0072, 0.0025), (0.0062, 0.0095),
-        (0.0038, 0.0120), (-0.0038, 0.0120),
-        (-0.0062, 0.0095), (-0.0072, 0.0025),
+        (0.0072, 0.0030), (0.0062, 0.0145),
+        (0.0038, 0.0185), (-0.0038, 0.0185),
+        (-0.0062, 0.0145), (-0.0072, 0.0030),
     ]
     for side in (-1, 1):
         sfx = "R" if side > 0 else "L"
         s_pts = []
         for k in range(13):
             sy = WS_AFT_Y + k * (WS_FOOT_Y - WS_AFT_Y) / 12.0
-            ring = _snap_ring(sy, 33, 0.0020)
+            ring = _snap_ring(sy, n_arch, 0.0020)
             s_pts.append(ring[0] if side > 0 else ring[-1])
         c.swept_section(
             f"Inner WindscreenSill{sfx}", s_pts, sill_prof,
-            lambda _p, s=side: Vector((-s * 0.85, 0.0, -0.45)).normalized(),
+            lambda _p, s=side: Vector((-s * 0.72, 0.0, -0.69)).normalized(),
             "frame", split_deg=26.0, flange_mat="flange", flange_edges=(3, 4, 5),
         )
         shadows.append(c.tube(f"WindscreenSill{sfx} shadow", s_pts, .0042, "frame", 2))
 
     c.live.append(join_cockpit_meshes("CabinShadowCanopy", shadows, c.group))
-    # Compute center front rake angle for telemetry
-    p_bot = Vector(foot_bow[16])
+    p_bot = Vector(foot_bow[len(foot_bow) // 2])
     p_top = Vector(brow_seam[len(brow_seam) // 2])
     v_up = (p_top - p_bot).normalized()
     pane_n = Vector((0.0, v_up.z, -v_up.y)).normalized()

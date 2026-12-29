@@ -564,33 +564,34 @@ def build_panel_and_sight(c, ext: dict) -> None:
 
     # =========================================================================
     # COMPACT CYLINDRICAL PAK-1 REFLECTOR GUNSIGHT (CKP-05)
-    # Centered strictly 0.00 mm on Pilot Eye Boreline (0.0, -1.340, 0.765)!
-    # Zero blocky Lego cube, zero splayed crab arms, zero floating blue filter!
+    # Seated squarely ON the forward glare deck ahead of brown leather coaming,
+    # centered strictly 0.00 mm on Pilot Eye Boreline (0.0, -1.340, 0.765)!
+    # Compact lower U-clamp combiner cradle — ZERO splayed V-arms or tall ears!
     # =========================================================================
     eye = pilot_eye_blender(CARD_AUDIT_ID)
     ez = eye.z  # 0.765 m
-    sy = -1.072  # 268 mm ahead of pilot eye, cleanly aft of curved horseshoe windscreen!
+    sy = -0.928  # squarely on forward glare deck ahead of leather brow (y=-0.970), 58 mm aft of ArmourPane!
 
-    # 1. Circular riveted metal base flange on forward glare deck + slender pedestal & diagonal strut
-    c.disk("PAK-1 deck mounting flange", (0.0, -0.922, 0.588), .030, .010, "frame", 24, (0, 0, 1))
-    c.rod("PAK-1 vertical pedestal", (0.0, -0.945, 0.590), (0.0, -1.035, 0.654), .0080, "frame", 14)
-    c.rod("PAK-1 diagonal brace strut", (0.0, -0.905, 0.596), (0.0, sy + .010, 0.668), .0055, "steel", 12)
+    # 1. Circular riveted metal base flange directly on glare deck + vertical pedestal & compact brace
+    c.disk("PAK-1 deck mounting flange", (0.0, -0.908, 0.612), .028, .010, "frame", 24, (0, 0, 1))
+    c.rod("PAK-1 vertical pedestal", (0.0, -0.918, 0.616), (0.0, sy, 0.664), .0085, "frame", 14)
+    c.rod("PAK-1 diagonal brace strut", (0.0, -0.892, 0.618), (0.0, sy + .014, 0.668), .0050, "steel", 12)
     c.disk("PAK-1 clamp collar", (0.0, sy, 0.664), .023, .016, "frame", 24, (0, 0, 1))
 
     # 2. Compact vertical cylindrical anodized black optical collimator barrel (authentic PAK-1 silhouette!)
-    c.disk("PAK-1 collimator barrel", (0.0, sy, 0.692), .021, .054, "black", 28, (0, 0, 1))
-    c.disk("PAK-1 upper ferrule", (0.0, sy, 0.720), .023, .009, "steel", 28, (0, 0, 1))
-    c.disk("PAK-1 optical lens", (0.0, sy, 0.724), .017, .004, "blue", 24, (0, 0, 1))
+    c.disk("PAK-1 collimator barrel", (0.0, sy, 0.694), .020, .056, "black", 28, (0, 0, 1))
+    c.disk("PAK-1 upper ferrule", (0.0, sy, 0.724), .022, .009, "steel", 28, (0, 0, 1))
+    c.disk("PAK-1 optical lens", (0.0, sy, 0.728), .016, .004, "blue", 24, (0, 0, 1))
     # Compact side lamp socket & knurled brightness dimmer knob
-    c.disk("PAK-1 lamp housing", (-0.025, sy, 0.686), .0095, .016, "black", 16, (1, 0, 0))
-    c.disk("PAK-1 rheostat knob", (0.024, sy, 0.688), .0075, .009, "brass", 16, (1, 0, 0))
-    coil_pts = [(0.018, sy + .014, 0.676), (0.024, sy + .040, 0.652), (0.020, -0.960, 0.620), (0.016, -0.922, 0.592)]
-    c.tube("PAK-1 power lead", coil_pts, .0022, "rubber", 3)
+    c.disk("PAK-1 lamp housing", (-0.024, sy, 0.688), .0090, .015, "black", 16, (1, 0, 0))
+    c.disk("PAK-1 rheostat knob", (0.023, sy, 0.690), .0070, .008, "brass", 16, (1, 0, 0))
+    coil_pts = [(0.017, sy + .012, 0.678), (0.022, sy + .022, 0.648), (0.018, -0.904, 0.618)]
+    c.tube("PAK-1 power lead", coil_pts, .0020, "rubber", 3)
 
-    # 3. Open-top 45 deg ReflectorPane centered strictly at (0.0, -1.072, +0.765) — 0.00 mm boreline!
+    # 3. Open-top 45 deg ReflectorPane centered strictly at (0.0, -0.928, +0.765) — 0.00 mm boreline!
     reflector = [
-        (-.038, sy - .016, ez - .022), (.038, sy - .016, ez - .022),
-        (.038, sy + .016, ez + .022), (-.038, sy + .016, ez + .022),
+        (-.036, sy - .015, ez - .022), (.036, sy - .015, ez - .022),
+        (.036, sy + .015, ez + .022), (-.036, sy + .015, ez + .022),
     ]
     c.pane("ReflectorPane", reflector)
     rn = (Vector(reflector[1]) - Vector(reflector[0])).cross(Vector(reflector[3]) - Vector(reflector[0])).normalized()
@@ -600,15 +601,8 @@ def build_panel_and_sight(c, ext: dict) -> None:
     c.mesh("Reflector polished edge", [*reflector, *refl_back],
            [(1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)], "refl_edge", smooth=False)
 
-    # Compact low-profile bottom glass cradle directly bridging collimator ferrule to ReflectorPane base
-    c.box("PAK-1 combiner saddle", (0.0, sy - .014, 0.728), (.054, .010, .014), "black", .002)
-    for side_ear in (-1, 1):
-        ev, ef = corner_ear(
-            reflector[0], reflector[1], reflector[3], side_ear, 0.0032,
-            0.0005, 0.0032, 0.008, 0.014, 0.0028, 0.0020, 0.0020,
-        )
-        sfx = "R" if side_ear > 0 else "L"
-        c.mesh(f"PAK-1 corner ear {sfx}", ev, ef, "black", smooth=False)
-        px = side_ear * .0395
-        c.rod(f"PAK-1 cradle post {sfx}", (side_ear * .024, sy - .014, 0.726), (px, sy - .015, ez - .020), .0030, "steel", 10)
-        c.disk("PAK-1 thumbscrew", (px + side_ear * .0028, sy - .014, ez - .018), .0034, .004, "steel", 12, (1, 0, 0))
+    # Sleek authentic PAK-1 lower U-channel bottom combiner clamp directly on collimator hood (ZERO V-arms!)
+    c.box("PAK-1 combiner saddle", (0.0, sy - .012, 0.735), (.068, .014, .016), "black", .002)
+    c.box("PAK-1 combiner lip", (0.0, sy - .015, 0.744), (.072, .008, .007), "steel", .0015)
+    for side_s in (-1, 1):
+        c.disk("PAK-1 thumbscrew", (side_s * .038, sy - .014, 0.741), .0036, .005, "steel", 12, (1, 0, 0))

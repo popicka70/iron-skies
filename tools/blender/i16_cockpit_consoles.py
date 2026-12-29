@@ -83,7 +83,7 @@ def build_floor_pedals_stick_and_seat(c, ext: dict, clamp_fn, outer_x_fn) -> Non
     for y in [-1.620 + i * (-0.735 - (-1.620)) / 20 for i in range(21)]:
         w = min(0.32, max(0.22, outer_x_fn(y, -0.222, fuse_bvh) - 0.026))
         floor_rings.append([(-w, y, -0.222), (0.0, y, -0.226), (w, y, -0.222)])
-    c.skin("Cockpit floor pan", floor_rings, "paint", thickness=0.008, smooth=False)
+    c.skin("Cockpit floor pan", floor_rings, "floor", thickness=0.008, smooth=False)
 
     # Raised wide flat-topped olive-green central control-stick floor tunnel (i16_airworthy34_full_interior.jpg)
     c.box("Olive floor tunnel deck", (0.0, -1.165, -0.172), (.226, .660, .062), "olive", .006)
@@ -204,10 +204,10 @@ def build_floor_pedals_stick_and_seat(c, ext: dict, clamp_fn, outer_x_fn) -> Non
     # Dark canvas/rubberized anti-slip parachute pan insert inside well
     c.box("Pilot seat cushion", (0.0, -1.392, -0.138), (.316, .275, .028), "black", .008, smooth=True)
 
-    # Riveted bare-aluminum lower seat backrest shell
-    c.box("Seat aluminum backrest", (0.0, -1.546, 0.105), (.338, .016, .405), "alloy", .005, (math.radians(-10), 0, 0))
-    # Contoured brown stitched leather lower lumbar back pad
-    c.box("Seat leather back pad", (0.0, -1.530, 0.125), (.286, .026, .310), "leather", .011, (math.radians(-10), 0, 0), smooth=True)
+    # Riveted bare-aluminum lower seat backrest shell reclined naturally (+8 deg aft toward armour!)
+    c.box("Seat aluminum backrest", (0.0, -1.536, 0.105), (.338, .016, .405), "alloy", .005, (math.radians(8), 0, 0))
+    # Contoured brown stitched leather lower lumbar back pad seated cleanly on backrest front face
+    c.box("Seat leather back pad", (0.0, -1.519, 0.125), (.286, .024, .310), "leather", .011, (math.radians(8), 0, 0), smooth=True)
 
     # Smooth curved 8.5 mm Soviet Type 24 armoured steel backrest & rounded headrest shield (ZERO protruding bolts!)
     armour_pts = [(-.200, 0.150), (.200, 0.150), (.172, 0.435)]
@@ -218,18 +218,24 @@ def build_floor_pedals_stick_and_seat(c, ext: dict, clamp_fn, outer_x_fn) -> Non
     c.plate("Rear 8.5mm armour plate", armour_pts, -1.578, .014, "olive", .004)
     for sx in (-.125, .125):
         c.rod("Rear armour tie brace", (sx, -1.578, 0.34), (sx, -1.645, 0.30), .009, "frame", 12)
+        c.box("Harness anchor lug", (sx, -1.570, 0.365), (.014, .018, .024), "steel", .002)
+    # Bolted steel shoulder-harness anchor crossbar on rear armour plate (ZERO floating strap ends!)
+    c.rod("Harness anchor crossbar", (-0.128, -1.564, 0.365), (0.128, -1.564, 0.365), .0065, "steel", 12)
 
     # Sculpted rounded stitched chestnut-brown leather headrest cushion nestled smoothly inside headrest arch
     c.knob_sculpted("Leather headrest bolster", 0.0, -1.546, 0.632, .086, .034, .068, "leather")
     c.box("Headrest backing plate", (0.0, -1.568, 0.632), (.135, .016, .078), "olive", .004)
 
-    # Naturally draped FLAT 4-point tan canvas webbing harness straps (zero rigid round floating sticks!)
+    # Naturally draped FLAT 4-point tan canvas webbing harness anchored around steel crossbar &
+    # passing smoothly OVER the top rim of the aluminum backrest (ZERO piercing through seat metal!)
     for sx in (-.095, .095):
         _ribbon_strap(c, "Shoulder harness strap", [
-            (sx * 0.72, -1.552, 0.385),
-            (sx * 0.85, -1.522, 0.255),
-            (sx * 0.94, -1.500, 0.115),
-            (sx * 0.88, -1.468, -0.020),
+            (sx * 0.78, -1.562, 0.366),
+            (sx * 0.80, -1.552, 0.340),
+            (sx * 0.84, -1.536, 0.314),
+            (sx * 0.88, -1.514, 0.240),
+            (sx * 0.92, -1.496, 0.120),
+            (sx * 0.84, -1.472, -0.020),
             (sx * 0.56, -1.425, -0.112),
             (sx * 0.26, -1.392, -0.118),
         ], half_w=0.017, thick=0.0045, mat_key="webbing")
