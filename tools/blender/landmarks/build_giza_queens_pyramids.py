@@ -1,20 +1,29 @@
 """Giza Queens' Pyramids (G1-a, G1-b, G1-c, G3-a, G3-b, G3-c) — mid-1944 (spec 0025).
 
-Shared parameterized builder generating all six Queens' Pyramid GLBs anchored
-to their pinned OSM footprints:
-  * G1-a Hetepheres I (way/198032492) — 30.25 m stepped limestone pyramid
-  * G1-b Meritites I  (way/219797724) — 30.00 m stepped limestone pyramid
-  * G1-c Henutsen     (way/219797726) — 29.60 m stepped limestone pyramid + Isis chapel
-  * G3-a (Menkaure)   (way/25416060)  — 28.40 m cased/stepped pyramid w/ granite base
-  * G3-b (Menkaure)   (way/25416067)  — 17.50 m 4-stepped unfinished mastaba pyramid
-  * G3-c (Menkaure)   (way/25416093)  — 17.50 m 4-stepped unfinished mastaba pyramid
+Upgraded sculpted archaeological pyramid builders (colour-only PBR, zero textures,
+<= 0.43 linear RGB):
+  * G1-a Hetepheres I (way/198032492) — 30.25 m weathered running-bond limestone pyramid
+  * G1-b Meritites I  (way/219797724) — 30.00 m weathered running-bond limestone pyramid
+  * G1-c Henutsen     (way/219797726) — 29.60 m limestone pyramid + ruined Temple of Isis
+  * G3-a (Menkaure)   (way/25416060)  — 28.40 m smooth Tura cap/patches + Aswan granite base
+  * G3-b (Menkaure)   (way/25416067)  — 17.50 m eroded 4-stepped unfinished core pyramid
+  * G3-c (Menkaure)   (way/25416093)  — 17.50 m eroded 4-stepped unfinished core pyramid
 """
 
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from egypt_pyramids import egypt_palette, stepped_pyramid_tiers  # noqa: E402
+from egypt_pyramids import (  # noqa: E402
+    desert_talus_apron,
+    egypt_palette,
+    fbm2,
+    hash01,
+    pick_ramp,
+    ruined_mortuary_temple,
+    sculpted_pyramid,
+    summit_ruin_blocks,
+)
 from landmark_mesh import export  # noqa: E402
 
 QUEENS = (
@@ -24,9 +33,10 @@ QUEENS = (
         "grade": (25.2, 24.8),
         "base": 46.7,
         "apex": 30.25,
-        "summit": 4.4,
-        "tiers": (18, 10, 5),
+        "summit": 4.6,
+        "tiers": (24, 12, 5),
         "style": "stepped_g1",
+        "seed": 101.0,
     },
     {
         "id": "giza-queen-g1b-meritites",
@@ -34,9 +44,10 @@ QUEENS = (
         "grade": (26.6, 26.1),
         "base": 48.0,
         "apex": 30.0,
-        "summit": 4.8,
-        "tiers": (18, 10, 5),
+        "summit": 5.0,
+        "tiers": (24, 12, 5),
         "style": "stepped_g1",
+        "seed": 117.0,
     },
     {
         "id": "giza-queen-g1c-henutsen",
@@ -44,9 +55,10 @@ QUEENS = (
         "grade": (27.1, 26.3),
         "base": 46.5,
         "apex": 29.6,
-        "summit": 5.2,
-        "tiers": (18, 10, 5),
+        "summit": 5.4,
+        "tiers": (24, 12, 5),
         "style": "stepped_g1_isis",
+        "seed": 133.0,
     },
     {
         "id": "giza-queen-g3a",
@@ -55,8 +67,9 @@ QUEENS = (
         "base": 38.0,
         "apex": 28.4,
         "summit": 3.4,
-        "tiers": (16, 9, 4),
+        "tiers": (22, 11, 5),
         "style": "g3a_granite_base",
+        "seed": 149.0,
     },
     {
         "id": "giza-queen-g3b",
@@ -64,9 +77,10 @@ QUEENS = (
         "grade": (17.6, 17.9),
         "base": 31.2,
         "apex": 17.5,
-        "summit": 10.5,
-        "tiers": (8, 4, 3),
+        "summit": 10.2,
+        "tiers": (12, 6, 3),
         "style": "four_step_unfinished",
+        "seed": 165.0,
     },
     {
         "id": "giza-queen-g3c",
@@ -74,9 +88,10 @@ QUEENS = (
         "grade": (15.7, 16.8),
         "base": 30.0,
         "apex": 17.5,
-        "summit": 10.0,
-        "tiers": (8, 4, 3),
+        "summit": 9.8,
+        "tiers": (12, 6, 3),
         "style": "four_step_unfinished",
+        "seed": 181.0,
     },
 )
 
@@ -88,57 +103,91 @@ def _make_builder(spec):
     summit = spec["summit"]
     style = spec["style"]
     tiers = spec["tiers"]
+    seed = spec["seed"]
 
     def build(m, lod):
         pal = egypt_palette()
-        # Pale limestone plateau apron & -9 m skirt
-        m.block(0.0, 0.0, -9.0, sx - 0.1, sy - 0.1, 9.4,
-                pal["plateau"], top=(min(sx - 0.5, base + 2.5), min(sy - 0.5, base + 2.5)))
-        z0 = 0.4
+
+        # Organic wind-blown desert sand & limestone scree talus apron (-9 m skirt)
+        desert_talus_apron(
+            m, sx, sy, base, base, -9.0, 0.0, pal, lod,
+            bank_h=1.45, scatter_boulders=(lod == 0), seed=seed,
+        )
+        z0 = 0.35
 
         if style == "four_step_unfinished":
-            # Authentic 4-stepped unfinished G3-b / G3-c mastaba-pyramid silhouette
+            # Authentic eroded 4-stepped unfinished mastaba-pyramid (G3-b & G3-c)
             n_steps = 4 if lod < 2 else 3
-            sub = 2 if lod == 0 else 1
             dz_step = (apex - z0) / n_steps
+            courses_per_step = (4, 2, 1)[lod]
             for step_i in range(n_steps):
                 t0 = step_i / n_steps
-                w_step_bot = base * (1.0 - t0 * 0.66)
-                w_step_top = w_step_bot * 0.90
-                dz_sub = dz_step / sub
-                for s in range(sub):
-                    f0 = s / sub
-                    f1 = (s + 1) / sub
-                    w0 = w_step_bot * (1.0 - f0) + w_step_top * f0
-                    w1 = w_step_bot * (1.0 - f1) + w_step_top * f1
-                    mat = (pal["core_light"], pal["core_mid"], pal["core_dark"])[(step_i + s) % 3] if lod < 2 else pal["core_light"]
-                    m.block(0.0, 0.0, z0 + step_i * dz_step + s * dz_sub, w0, w0, dz_sub + 0.04, mat, top=(w1, w1))
-            # Eroded flat top platform
-            m.block(0.0, 0.0, apex - 0.3, summit, summit, 0.35, pal["core_mid"])
+                w_bot = base * (1.0 - t0 * 0.65)
+                w_top = w_bot * 0.87
+                zb = z0 + step_i * dz_step
+                zt = zb + dz_step
+                sculpted_pyramid(
+                    m, zb, zt, w_bot, w_top, courses_per_step,
+                    pal["giza"], lod,
+                    block_len=4.6, riser_slope=0.72, depth_jitter=0.28,
+                    corner_erosion=0.45, missing_rate=0.06,
+                    seed=seed + step_i * 19.0,
+                )
+                # Rubble cushion along each broad horizontal step ledge
+                if lod < 2 and step_i < n_steps - 1:
+                    m.block(0.0, 0.0, zt - 0.15, w_top + 0.3, w_top + 0.3, 0.25, pal["sand"][2])
+            summit_ruin_blocks(m, apex, summit, pal["giza"], lod, seed=seed + 5.0)
             return
 
         if style == "g3a_granite_base":
-            # Reddish Aswan granite lower casing band (z = 0.4 .. 2.8 m)
-            gran_h = 2.4
+            # G3-a: Aswan red granite lower courses + weathered core w/ surviving Tura patches
+            gran_h = 3.2
             w_mid = base * (1.0 - gran_h / (apex - z0)) + summit * (gran_h / (apex - z0))
-            m.block(0.0, 0.0, z0, base, base, gran_h + 0.04, pal["granite_red"], top=(w_mid, w_mid))
-            stepped_pyramid_tiers(
-                m, z0 + gran_h, apex, w_mid, summit, tiers[lod],
-                (pal["tura_warm"], pal["core_light"], pal["core_mid"]), lod,
+            sculpted_pyramid(
+                m, z0, z0 + gran_h, base, w_mid, (4, 2, 1)[lod],
+                pal["granite"], lod,
+                block_len=4.8, riser_slope=0.68, depth_jitter=0.22,
+                corner_erosion=0.28, missing_rate=0.02, seed=seed + 3.0,
             )
-            m.block(0.0, 0.0, apex - 0.25, summit + 0.3, summit + 0.3, 0.3, pal["core_light"])
+
+            def g3a_casing(fi, u_norm, z):
+                if z > 18.0 and fbm2(fi * 17.0 + u_norm * 10.0, z * 0.5, 6.0, seed) > 0.42:
+                    return (True, pal["tura"])
+                return (False, None)
+
+            sculpted_pyramid(
+                m, z0 + gran_h, apex, w_mid, summit, tiers[lod],
+                pal["giza"], lod,
+                block_len=4.8, riser_slope=0.58, depth_jitter=0.30,
+                corner_erosion=0.42, missing_rate=0.04,
+                casing_fn=g3a_casing, seed=seed + 9.0,
+            )
+            summit_ruin_blocks(m, apex, summit, pal["giza"], lod, seed=seed + 13.0)
             return
 
-        # G1-a, G1-b, G1-c stepped limestone pyramids
-        stepped_pyramid_tiers(
+        # G1-a, G1-b, G1-c stepped weathered limestone pyramids
+        sculpted_pyramid(
             m, z0, apex, base, summit, tiers[lod],
-            (pal["core_light"], pal["core_mid"], pal["core_dark"]), lod,
+            pal["giza"], lod,
+            block_len=5.2, riser_slope=0.55, depth_jitter=0.34,
+            corner_erosion=0.52, missing_rate=0.055, seed=seed,
         )
-        m.block(0.0, 0.0, apex - 0.25, summit + 0.3, summit + 0.3, 0.3, pal["core_light"])
+        summit_ruin_blocks(m, apex, summit, pal["giza"], lod, seed=seed + 7.0)
+
+        # Eastern mortuary chapel ruin (-Y side; G1-c features larger Temple of Isis ruins)
         if lod < 2:
-            # Small eastern mortuary chapel ruin stub (-Y side)
-            chapel_w = 12.0 if style == "stepped_g1_isis" else 7.5
-            m.block(0.0, -(base * 0.5 + 1.6), z0 - 0.1, chapel_w, 3.0, 1.4, pal["core_mid"])
+            if style == "stepped_g1_isis":
+                ruined_mortuary_temple(
+                    m, 0.0, -(base * 0.5 + 1.8), -9.0, z0, pal, lod,
+                    length=16.5, width=4.6, has_basalt=False, seed=seed + 21.0,
+                )
+            else:
+                cy = -(base * 0.5 + 1.2)
+                m.block(0.0, cy, -9.0, 9.0, 3.2, 9.5, pal["plateau"])
+                for k in range(3 if lod == 0 else 2):
+                    wx = -3.0 + k * 3.0
+                    m.block(wx, cy - 0.8, z0, 2.4, 1.1, 1.1 + 0.8 * hash01(k + seed),
+                            pick_ramp(pal["giza"], 0.3 + 0.4 * hash01(k * 7.3 + seed)))
 
     return build
 
@@ -149,7 +198,6 @@ def main():
     for spec in QUEENS:
         if target_id and spec["id"] != target_id:
             continue
-        # Pass no trailing "--" overrides when exporting all
         if "--" in sys.argv and target_id:
             sys.argv = sys.argv[:sys.argv.index("--")]
         export(spec["id"], spec["size"], _make_builder(spec), grade=spec["grade"])
