@@ -548,9 +548,11 @@ void fragment() {
 
     vec4 landcover = geo_photo ? vec4(0.0) : texture(landcover_tex, uv);
 
-    // Forest canopy (spec 0017): darken the ground under woodland and give the
-    // edge a soft falloff. The height offset is applied in vertex().
+    // Forest canopy (spec 0017 / spec 0079): continuous mid/far bumpy crown-dome
+    // canopy surface from ~1.5 km outward at all altitudes (and overhead above 450 m AGL)
+    // with dark inter-crown crevices, handing off seamlessly from near/mid 3D trees.
     float canopy_edge = 0.0;
+    float terrain_sun_occ = 1.0;
     vec2 crown_slope = vec2(0.0);
     float crown_grain = 0.0;
     vec2 forest_map = vec2(0.0);
@@ -560,24 +562,30 @@ void fragment() {
         && (forest_page_strength > 0.0 || forest_understory_strength > 0.0);
     float forest_blend = 0.0;
     float forest_dist2 = 0.0;
+    float forest_horiz = 0.0;
     if (forest_detail) {
         forest_map = (source_pos + forest_page_origin) * vec2(1.0, -1.0) / 16000.0;
         forest_dx = dFdx(forest_map);
         forest_dy = dFdy(forest_map);
         vec2 delta = world_pos.xz - CAMERA_POSITION_WORLD.xz;
         forest_dist2 = dot(delta, delta);
+        forest_horiz = sqrt(forest_dist2);
         forest_blend = forest_page_strength
             * (1.0 - smoothstep(72250000.0, 210250000.0, forest_dist2));
     }
-    // Below ~450 m the near/mid trees and the ortho carry the forest; skipping
-    // the canopy shading there keeps the low-level frame budget.
     float canopy_camera_agl = max(0.0,
         CAMERA_POSITION_WORLD.y - world_pos.y);
-    if (canopy_enabled > 0.5 && canopy_camera_agl > 450.0) {
+    float canopy_agl_w = smoothstep(450.0, 1000.0, canopy_camera_agl);
+    float canopy_cam_dist = forest_detail ? forest_horiz : length(world_pos.xz - CAMERA_POSITION_WORLD.xz);
+    // Activate continuous mid/far canopy surface smoothly across the 1.4-2.2 km handover
+    // even at low altitude (200-400 m AGL), so distant woods never read as flat ortho patches.
+    float canopy_surface_w = max(canopy_agl_w, smoothstep(1400.0, 2200.0, canopy_cam_dist));
+    if (canopy_enabled > 0.5 && canopy_surface_w > 0.005) {
         float forest_weight = 0.0;
         float detail_coverage = 0.0;
         vec3 detailed = albedo;
-        if (forest_blend > 0.0) {
+        float page_eff = forest_blend * canopy_surface_w;
+        if (page_eff > 0.005) {
             vec2 page = floor(forest_map);
             vec2 slot = mod(page, vec2(3.0));
             int layer = int(slot.x + slot.y * 3.0);
@@ -585,11 +593,11 @@ void fragment() {
                     && (forest_page_visible & (1 << layer)) != 0) {
                 vec2 forest = textureGrad(forest_pages, vec3(fract(forest_map), float(layer)),
                     forest_dx, forest_dy).rg;
-                float coverage = smoothstep(0.15, 0.85, forest.r);
-                forest_weight = forest_blend;
+                float coverage = smoothstep(0.14, 0.84, forest.r);
+                forest_weight = page_eff;
                 detail_coverage = coverage;
                 if (coverage > 0.0) {
-                    float needles = clamp(forest.g / forest.r, 0.0, 1.0);
+                    float needles = clamp(forest.g / max(forest.r, 0.001), 0.0, 1.0);
                     float season_cov = coverage * mix(canopy_broadleaf_cov_scale, 1.0, needles);
                     detail_coverage = season_cov;
                     vec3 tint = mix(canopy_broadleaf_tint, canopy_conifer_tint, needles);
@@ -603,7 +611,7 @@ void fragment() {
                         canopy_base = mix(albedo, vec3(grey) * vec3(1.06, 0.98, 0.88),
                             0.55 * canopy_winter_amount * (1.0 - needles));
                     }
-                    // Keep the underlying photograph's colour and higher-resolution detail.
+                    // Calibrated continuous canopy albedo matching 3D tree crowns (spec 0079).
                     vec3 canopy_shaded = canopy_base * tint;
                     if (canopy_night_desat > 0.001 || canopy_night_gain < 0.999) {
                         float c_lum = dot(canopy_shaded, vec3(0.24, 0.66, 0.10));
@@ -611,14 +619,33 @@ void fragment() {
                     }
                     detailed = mix(albedo, canopy_shaded, season_cov);
                     float footprint2 = max(dot(forest_dx, forest_dx), dot(forest_dy, forest_dy))
-                        * (16000.0 * 16000.0 / (14.0 * 14.0));
-                    float crown_weight = season_cov * (1.0 - smoothstep(0.20, 2.10, footprint2));
-                    if (crown_weight > 0.0) {
-                        vec3 crown = crown_noise((source_pos + forest_page_origin) / 14.0);
-                        detailed *= 1.0 + (crown.x - 0.5) * 0.44 * crown_weight;
-                        crown_slope = crown.yz * (-0.55 * forest_blend * crown_weight);
+                        * (16000.0 * 16000.0 / (15.0 * 15.0));
+                    float crown_weight = season_cov * (1.0 - smoothstep(0.25, 2.50, footprint2));
+                    float macro_weight = season_cov * (1.0 - smoothstep(2.0, 14.0, footprint2));
+                    if (macro_weight > 0.005) {
+                        vec2 fp_world = source_pos + forest_page_origin;
+                        vec3 macro_c = crown_noise(fp_world / 42.0 + vec2(19.3, 7.1));
+                        // Stand-scale species hue & height patchiness visible out to ~9 km.
+                        float stand_hue = (macro_c.x - 0.5);
+                        detailed *= vec3(1.0 + stand_hue * 0.16, 1.0 + stand_hue * 0.06, 1.0 - stand_hue * 0.14)
+                            * (1.0 + stand_hue * 0.24 * macro_weight);
+                        if (crown_weight > 0.005) {
+                            vec3 crown = crown_noise(fp_world / 15.0);
+                            // Rounded individual tree-crown domes with dark inter-crown shadow crevices.
+                            float dome = sqrt(clamp(crown.x, 0.04, 1.0));
+                            float crevice = smoothstep(0.10, 0.44, crown.x);
+                            float relief_gain = mix(0.62, 1.20, dome) * mix(0.72, 1.06, crevice);
+                            detailed *= mix(1.0, relief_gain, crown_weight);
+                            terrain_sun_occ *= mix(1.0, 0.42 + 0.58 * crevice, crown_weight * page_eff);
+                            // Keep normal perturbation inside ~6.5 km for Ultra pre-pass budget.
+                            float nrm_fade = 1.0 - smoothstep(4200.0, 6800.0, canopy_cam_dist);
+                            if (nrm_fade > 0.01) {
+                                crown_slope = (crown.yz * -0.92 + macro_c.yz * -0.42)
+                                    * (page_eff * crown_weight * nrm_fade);
+                            }
+                        }
                     }
-                    crown_grain = smoothstep(0.35, 0.90, season_cov * forest_blend);
+                    crown_grain = smoothstep(0.35, 0.90, season_cov * page_eff);
                 }
             }
         }
@@ -634,12 +661,10 @@ void fragment() {
             } else {
                 canopy = texture(canopy_tex, uv);
             }
-            // Near trees carry the tint at low altitude. Above ~2 km AGL the
-            // tree tiers disappear, so allow coarse tint under the camera too.
             float high = smoothstep(400.0, 1500.0, canopy_camera_agl);
             float altitude = smoothstep(1800.0, 2400.0, canopy_camera_agl);
-            float fade_start = mix(mix(3000.0, 4000.0, high), 0.0, altitude);
-            float fade_end = mix(mix(7000.0, 9000.0, high), 2200.0, altitude);
+            float fade_start = mix(mix(2000.0, 3200.0, high), 0.0, altitude);
+            float fade_end = mix(mix(5200.0, 7500.0, high), 2200.0, altitude);
             float coarse_cov_scale = mix(canopy_broadleaf_cov_scale, 1.0, canopy.b);
             canopy_edge = smoothstep(0.03, 0.60, canopy.r)
                 * smoothstep(fade_start, fade_end, distance(world_pos, CAMERA_POSITION_WORLD))
@@ -667,9 +692,9 @@ void fragment() {
     }
     // Low-altitude under-canopy forest floor darkening under closed-canopy upland wood
     // (forest.r >= 0.75 targets natural=wood/landuse=forest while leaving open wetland=swamp
-    // at 0.50 and clearings at 0.0 untouched). Active out to 5.5 km so both near->impostor
-    // (380-520 m) and impostor->mid (1800-2000 m) handovers sit over the same shaded floor.
-    if (forest_understory_strength > 0.001 && forest_page_visible != 0 && forest_dist2 < 30250000.0) {
+    // at 0.50 and clearings at 0.0 untouched). Smoothly yields to the continuous canopy surface past 1.5-2.2 km.
+    float under_gate = forest_understory_strength * (1.0 - canopy_surface_w * 0.85);
+    if (under_gate > 0.001 && forest_page_visible != 0 && forest_dist2 < 12250000.0) {
         vec2 page_u = floor(forest_map);
         vec2 slot_u = mod(page_u, vec2(3.0));
         int layer_u = int(slot_u.x + slot_u.y * 3.0);
@@ -680,12 +705,12 @@ void fragment() {
             float closed_wood = smoothstep(0.62, 0.92, f_under.r);
             if (closed_wood > 0.001) {
                 float needles = clamp(f_under.g / max(f_under.r, 0.001), 0.0, 1.0);
-                float under_fade = forest_understory_strength
-                    * (1.0 - smoothstep(12250000.0, 30250000.0, forest_dist2));
-                float dapple = 0.78 + 0.44 * value_noise((source_pos + forest_page_origin) / 11.0);
+                float under_fade = under_gate
+                    * (1.0 - smoothstep(4840000.0, 12250000.0, forest_dist2));
+                float dapple = 0.76 + 0.48 * value_noise((source_pos + forest_page_origin) / 11.0);
                 vec3 floor_tint = mix(canopy_floor_broadleaf_tint, canopy_floor_conifer_tint, needles);
                 float floor_scale = mix(canopy_floor_broadleaf_scale, 1.0, needles);
-                float under_w = closed_wood * under_fade * 0.85 * floor_scale;
+                float under_w = closed_wood * under_fade * 0.88 * floor_scale;
                 vec3 floor_base = albedo;
                 if (canopy_autumn_amount > 0.001) {
                     float lum = dot(albedo, vec3(0.24, 0.66, 0.10));
@@ -877,9 +902,14 @@ void fragment() {
                 float gd_elev_m = globe_grid.z > 0.5
                     ? world_pos.y + dot(world_pos, world_pos) / (2.0 * EARTH_RADIUS)
                     : world_pos.y;
+                // geographic_pos.y is -latitude in --globe mode (GlobeRender.cs); negate to get +latitude.
                 float gd_lat = geo_photo
-                    ? geographic_pos.y
+                    ? -geographic_pos.y
                     : 49.17 + ((map_rect.y + 0.5 * map_rect.w) - source_pos.y) * (1.0 / 111320.0);
+                float gd_lon = geo_photo
+                    ? geographic_pos.x
+                    : -0.37 + (source_pos.x - (map_rect.x + 0.5 * map_rect.z))
+                        / (111320.0 * max(cos(radians(gd_lat)), 0.1));
 
                 // Perceptual sRGB metrics of the underlying Sentinel-2 / base orthophoto.
                 vec3 p_srgb = sqrt(max(photo, vec3(0.0)));
@@ -989,48 +1019,109 @@ void fragment() {
                 bool field_turned = false;
                 float field_edge = 0.0;
                 float field_rough = 0.0;
+                vec3 field_nrm_pert = vec3(0.0);
                 if (on_field) {
-                    // Bocage: small fields and a hedge on every line.
-                    float small = geo_photo
-                        ? smoothstep(-2.6, -2.0, geographic_pos.x) * (1.0 - smoothstep(-0.55, -0.25, geographic_pos.x))
-                            * smoothstep(48.0, 48.4, gd_lat) * (1.0 - smoothstep(49.7, 50.0, gd_lat))
-                        : 0.75;
-                    float hedge_h = mix(2.2, 4.5, small);
+                    // Bocage: small fields and a hedge on every line (matches FieldBocageModel.ComputeBocageSmallFactor).
+                    float small = smoothstep(-2.8, -2.2, gd_lon) * (1.0 - smoothstep(0.10, 0.50, gd_lon))
+                        * smoothstep(47.9, 48.3, gd_lat) * (1.0 - smoothstep(49.7, 50.0, gd_lat));
+                    float hedge_h = mix(2.7, 4.6, small);
                     vec2 flat_sun = atmo_sun.xz / max(length(atmo_sun.xz), 0.001);
                     float shadow_m = atmo_sun.y > 0.02
-                        ? min(hedge_h * length(atmo_sun.xz) / atmo_sun.y, 30.0) : 0.0;
+                        ? min(hedge_h * length(atmo_sun.xz) / atmo_sun.y, 34.0) : 0.0;
                     Field fd = field_at(det_xz, small, flat_sun, shadow_m);
                     vec3 seen = field_photo(fd.centre);
                     float worked;
                     vec3 crop = field_crop(fd.id, seen, worked);
                     float pixel = sqrt(max(min(gd_fp2, 40000.0), 0.0001));
 
-                    // Work leaves stripes along the field and across the headland.
+                    // Work leaves crisp crop/plough stripes along the field and across the headland.
+                    float furrow_w = 0.0;
+                    float furrow_phase = 0.0;
                     if (worked > 0.5 && pixel < 9.0) {
-                        float across = fd.edge_m < 9.0 ? fd.edge_m : fd.along.y;
-                        float beds = 0.5 + 0.5 * cos(across * (6.2831853 / 10.0));
-                        crop *= 1.0 + (beds - 0.5) * (worked > 1.5 ? 0.16 : 0.09) * (1.0 - smoothstep(2.5, 9.0, pixel));
+                        float across = fd.edge_m < 9.5 ? fd.edge_m : fd.along.y;
+                        furrow_phase = across * (6.2831853 / 8.5);
+                        float beds = 0.5 + 0.5 * cos(furrow_phase);
+                        furrow_w = 1.0 - smoothstep(2.2, 9.0, pixel);
+                        crop *= 1.0 + (beds - 0.5) * (worked > 1.5 ? 0.24 : 0.14) * furrow_w;
+                        // Subtle darker headland turn band right inside the hedge bank.
+                        float headland = (1.0 - smoothstep(3.0, 9.5, fd.edge_m)) * smoothstep(1.2, 3.2, fd.edge_m);
+                        crop *= mix(1.0, 0.91, headland * furrow_w);
                     }
-                    // Uneven growth: what the photograph shows inside the field, and patches of 45 m.
-                    vec3 inside = clamp(photo / max(seen, vec3(0.01)), vec3(0.6), vec3(1.6));
+                    // Uneven growth: what the photograph shows inside the field, and patches of 40 m.
+                    vec3 inside = clamp(photo / max(seen, vec3(0.01)), vec3(0.58), vec3(1.62));
                     crop *= mix(vec3(1.0), inside, 0.30)
-                        * (1.0 + 0.16 * (field_noise(det_xz / 40.0, 256.0, 5.0) - 0.5));
+                        * (1.0 + 0.18 * (field_noise(det_xz / 40.0, 256.0, 5.0) - 0.5));
 
-                    // Hedge or grass bank. Narrower than a pixel it keeps its share of the colour.
-                    float ragged = field_noise(det_xz / 5.0, 2048.0, 9.0);
-                    float half_w = fd.hedge > 0.5 ? mix(1.5, 3.2, small) * (0.55 + 0.9 * ragged) : 0.8;
-                    float line = (1.0 - smoothstep(half_w - 0.4 * pixel, half_w + 0.6 * pixel + 0.3, fd.edge_m))
-                        * clamp(2.0 * half_w / pixel, 0.0, 1.0);
+                    // Lumpy 3D hedgerow bank or grass balk, interrupted cleanly at deterministic farm gates.
+                    float ragged = fd.lump;
+                    float half_w = fd.hedge > 0.5 ? mix(1.7, 3.4, small) * (0.58 + 0.84 * ragged) : 0.85;
+                    float line = (1.0 - smoothstep(half_w - 0.45 * pixel, half_w + 0.55 * pixel + 0.25, fd.edge_m))
+                        * clamp(2.0 * half_w / max(pixel, 0.5), 0.0, 1.0);
+                    float gate_open = fd.gate * (1.0 - smoothstep(half_w + 1.5, half_w + 4.5, fd.edge_m));
+                    line *= 1.0 - fd.gate * 0.95;
+
+                    // Calibrated matte European bocage foliage matching 3D hedgerow meshes (<= 3% delta).
                     vec3 leaf = fd.hedge > 0.5
-                        ? mix(vec3(0.030, 0.050, 0.016), vec3(0.060, 0.085, 0.028), ragged)
-                        : vec3(0.095, 0.110, 0.045);
-                    float shade = fd.shade * clamp(shadow_m / pixel, 0.0, 1.0);
-                    crop *= 1.0 - 0.62 * shade * (1.0 - line);
-                    crop = mix(crop, leaf, line);
-                    // From further away hedgerow trees are painted; near ones would look flat.
-                    float tree = (1.0 - smoothstep(-0.7, 0.4 * pixel + 0.5, fd.tree)) * smoothstep(250.0, 700.0, gd_cam_dist);
-                    crop = mix(crop, mix(vec3(0.022, 0.038, 0.012), vec3(0.050, 0.075, 0.024),
-                        smoothstep(-1.0, -4.0, fd.tree) * (0.4 + 0.6 * ragged)), tree);
+                        ? mix(vec3(0.032, 0.054, 0.017), vec3(0.076, 0.110, 0.036), ragged)
+                        : vec3(0.095, 0.112, 0.044);
+                    // Worn earthy mud/track patch through open farm gates.
+                    if (gate_open > 0.02) {
+                        vec3 gate_soil = vec3(0.115, 0.092, 0.062) * (0.85 + 0.30 * ragged);
+                        crop = mix(crop, gate_soil, gate_open * 0.72);
+                    }
+
+                    // Physical directional cast shadows from ragged hedgerow ridge + emergent trees:
+                    // block direct sunlight (terrain_sun_occ -> cool sky ambient fill) + subtle base AO skirt.
+                    float raw_shadow = max(fd.shade, fd.tree_shade * 0.94)
+                        * clamp(max(shadow_m, 1.5) / max(pixel, 0.5), 0.0, 1.0) * (1.0 - line);
+                    float shadow_handoff = field_3d_trees_active > 0.5
+                        ? mix(0.62, 1.0, smoothstep(340.0, 480.0, gd_cam_dist)) : 1.0;
+                    float eff_shadow = raw_shadow * shadow_handoff;
+                    float skirt_ao = fd.hedge * (1.0 - fd.gate)
+                        * (1.0 - smoothstep(half_w * 0.7, half_w + 3.2, fd.edge_m)) * (1.0 - line);
+                    crop *= (1.0 - 0.24 * eff_shadow) * (1.0 - 0.22 * skirt_ao);
+                    terrain_sun_occ *= 1.0 - 0.84 * eff_shadow * field_w * env_scale;
+
+                    // Darken hedge flanks gently near base and brighten sunlit crest slightly.
+                    float flank_u = clamp(fd.edge_m / max(half_w, 0.5), 0.0, 1.0);
+                    vec3 hedge_col = leaf * mix(1.08, 0.74, flank_u * flank_u);
+                    crop = mix(crop, hedge_col, line);
+
+                    // Emergent hedgerow tree crowns fade in smoothly past Tier B 3D hedgerow trees (1.45-1.95 km)
+                    // or from 250-700 m when 3D field trees are inactive.
+                    float tree_fade_start = field_3d_trees_active > 0.5 ? 1450.0 : 250.0;
+                    float tree_fade_end = field_3d_trees_active > 0.5 ? 1950.0 : 700.0;
+                    float tree = (1.0 - smoothstep(-0.6, 0.4 * pixel + 0.5, fd.tree))
+                        * smoothstep(tree_fade_start, tree_fade_end, gd_cam_dist);
+                    if (tree > 0.005) {
+                        vec3 crown_col = mix(vec3(0.022, 0.039, 0.013), vec3(0.058, 0.084, 0.026),
+                            smoothstep(-0.8, -3.8, fd.tree) * (0.42 + 0.58 * ragged));
+                        crop = mix(crop, crown_col, tree);
+                    }
+
+                    // Distance- & pixel-gated 3D hedgerow ridge, tree-dome & furrow normal perturbation
+                    // (strictly inside 3.6 km & pixel < 5.5 m to keep Ultra normal-roughness pre-pass lean).
+                    float relief_fade = (1.0 - smoothstep(2200.0, 3600.0, gd_cam_dist))
+                        * (1.0 - smoothstep(3.2, 5.5, pixel)) * field_w * env_scale;
+                    if (relief_fade > 0.01) {
+                        if (line > 0.02 && fd.hedge > 0.5) {
+                            float ridge_slope = sin(flank_u * 1.42) * 0.92;
+                            vec3 bush_n = crown_noise(det_xz / 5.5);
+                            vec2 lump_tilt = bush_n.yz * 0.62;
+                            vec2 h_xz = fd.hedge_dir * ridge_slope + lump_tilt;
+                            field_nrm_pert += vec3(h_xz.x, 0.0, h_xz.y) * (line * relief_fade);
+                        }
+                        if (tree > 0.02) {
+                            vec2 t_xz = clamp(fd.tree_dir, vec2(-1.0), vec2(1.0)) * 0.85;
+                            field_nrm_pert += vec3(t_xz.x, 0.0, t_xz.y) * (tree * relief_fade);
+                        }
+                        if (furrow_w > 0.02 && gd_cam_dist < 900.0 && line < 0.5) {
+                            float fur_fade = (1.0 - smoothstep(450.0, 900.0, gd_cam_dist)) * furrow_w;
+                            float f_slope = -sin(furrow_phase) * (worked > 1.5 ? 0.20 : 0.11) * fur_fade * (1.0 - line);
+                            vec2 f_dir = fd.turned ? vec2(1.0, 0.0) : vec2(0.0, 1.0);
+                            field_nrm_pert += vec3(f_dir.x, 0.0, f_dir.y) * (f_slope * relief_fade);
+                        }
+                    }
 
                     crop = mix(crop, vec3(0.082, 0.102, 0.040), smoothstep(0.10, 0.55, road_verge)); // grass along roads
                     albedo = mix(albedo, crop, field_w * env_scale);
@@ -1040,7 +1131,7 @@ void fragment() {
                     blend1 *= 1.0 - field_w;
                     det_xz_use = fd.along;
                     field_turned = !fd.turned;
-                    field_edge = line;
+                    field_edge = max(line, tree);
                     field_rough = field_w;
                 }
 
@@ -1102,11 +1193,14 @@ void fragment() {
                     gd_roughness = det_val.a;
                     gd_rough_w = micro_strength * 0.82;
 
-                    vec3 gd_nrm_pert = vec3(pert_xz.x, 0.0, pert_xz.y) * (0.52 * micro_strength);
+                    vec3 gd_nrm_pert = vec3(pert_xz.x, 0.0, pert_xz.y) * (0.52 * micro_strength) + field_nrm_pert;
                     if (dot(gd_nrm_pert, gd_nrm_pert) > 0.00001) {
                         gd_nrm_pert -= gd_nw * dot(gd_nrm_pert, gd_nw);
                         NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(gd_nrm_pert, 0.0)).xyz);
                     }
+                } else if (dot(field_nrm_pert, field_nrm_pert) > 0.00001) {
+                    field_nrm_pert -= gd_nw * dot(field_nrm_pert, gd_nw);
+                    NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(field_nrm_pert, 0.0)).xyz);
                 }
 
                 if (macro_w > 0.005) {
@@ -1740,6 +1834,8 @@ void fragment() {
         EMISSION = debug_color;
         SPECULAR = 0.0;
     }
-    FOG = atmo_fog(mat3(INV_VIEW_MATRIX) * VERTEX, ALBEDO);
-    direct_sun = vec2(sun_factor(CAMERA_POSITION_WORLD + mat3(INV_VIEW_MATRIX) * VERTEX), SPECULAR);
+    vec3 to_frag = mat3(INV_VIEW_MATRIX) * VERTEX;
+    float frag_sun = cloud_sun_share(CAMERA_POSITION_WORLD + to_frag);
+    FOG = atmo_fog_lit(to_frag, ALBEDO, frag_sun);
+    direct_sun = vec2(frag_sun * cloud_sun_light.x * terrain_sun_occ, SPECULAR);
 }

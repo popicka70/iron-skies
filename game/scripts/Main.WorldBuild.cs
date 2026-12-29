@@ -178,6 +178,7 @@ public partial class Main : Node3D
             }
         }
         AttachShockwaveRefractionCompositor(worldEnv);
+        AttachOpticalFinishCompositor(worldEnv);
         AddChild(worldEnv);
 
         var sun = new DirectionalLight3D
@@ -246,6 +247,37 @@ public partial class Main : Node3D
             GameSettings.GraphicsQuality, GetViewport());
         ApplyExplosionsAndDestructionQuality(GameSettings.GraphicsQuality);
         ApplyDiagnosticQualityOverrides();
+    }
+
+    private void AttachOpticalFinishCompositor(WorldEnvironment worldEnv)
+    {
+        var optical = new OpticalFinishCompositorEffect();
+        if (!optical.PreloadShaders())
+        {
+            return;
+        }
+
+        OpticalFinishCompositorEffect.SetGlobalQualityPreset(GameSettings.GraphicsQuality);
+        if (worldEnv.Compositor is { } existing)
+        {
+            var prev = existing.CompositorEffects;
+            var next = new Godot.Collections.Array<CompositorEffect>();
+            if (prev is not null)
+            {
+                for (int i = 0; i < prev.Count; i++)
+                {
+                    next.Add(prev[i]);
+                }
+            }
+            next.Add(optical);
+            existing.CompositorEffects = next;
+        }
+        else
+        {
+            var compositor = new Compositor();
+            compositor.CompositorEffects = [optical];
+            worldEnv.Compositor = compositor;
+        }
     }
 
     private void OnViewportSizeChanged()
@@ -320,6 +352,8 @@ public partial class Main : Node3D
         {
             _volumetricClouds.Enabled = !Has("--no-clouds");
         }
+
+        OpticalFinishCompositorEffect.SetForceDisabled(Has("--no-optical-finish"));
 
         _structures.Visible = !Has("--no-structures");
         _forests.Visible = !Has("--no-forests");

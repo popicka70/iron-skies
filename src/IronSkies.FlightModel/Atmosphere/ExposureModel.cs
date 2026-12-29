@@ -37,8 +37,10 @@ public static class ExposureModel
     /// <summary>Share of the difference in brightness that the correction removes in a dark view.</summary>
     public const double CorrectionStrength = 0.45;
 
-    /// <summary>The same in a bright view: against the sun the eye narrows more readily.</summary>
-    public const double GlareStrength = 0.75;
+    /// <summary>The same in a bright view: against the sun the eye narrows cleanly without crushing foreground terrain.</summary>
+    public const double GlareStrength = 0.55;
+
+    private const double MinMeterSample = 1.0e-6;
 
     /// <summary>Factor for all natural light, given the light on the scene relative to midday.</summary>
     public static double BaseExposure(double relativeLight)
@@ -78,6 +80,46 @@ public static class ExposureModel
     {
         double t = 1.0 - DeterministicMath.Exp(-2.0 * DeterministicMath.Max(deltaSeconds, 0.0) / AdaptationSeconds);
         return currentStops + (targetStops - currentStops) * t;
+    }
+
+    /// <summary>
+    /// Center/ground-weighted geometric (log-average) luminance across metered sky/ground samples
+    /// (Spec 0154). Prevents a few bright sky or cloud sun-break corners from over-darkening
+    /// foreground terrain while preserving full glare adaptation when looking straight at the sun.
+    /// Zero allocations, double-only deterministic math.
+    /// </summary>
+    public static double MeterViewLuminance(
+        ReadOnlySpan<double> samples, ReadOnlySpan<double> weights, double cap)
+    {
+        int count = samples.Length < weights.Length ? samples.Length : weights.Length;
+        if (count <= 0)
+        {
+            return 0.0;
+        }
+
+        double maxLum = cap > MinMeterSample ? cap : MinMeterSample;
+        double logSum = 0.0;
+        double weightSum = 0.0;
+        for (int i = 0; i < count; i++)
+        {
+            double w = weights[i];
+            if (w <= 0.0 || !double.IsFinite(w))
+            {
+                continue;
+            }
+
+            double lum = samples[i];
+            if (!double.IsFinite(lum))
+            {
+                lum = MinMeterSample;
+            }
+
+            double clamped = DeterministicMath.Clamp(lum, MinMeterSample, maxLum);
+            logSum += w * DeterministicMath.Log(clamped);
+            weightSum += w;
+        }
+
+        return weightSum > 0.0 ? DeterministicMath.Exp(logSum / weightSum) : 0.0;
     }
 
     public static double Factor(double stops) => DeterministicMath.Exp(stops * 0.69314718055994531);
