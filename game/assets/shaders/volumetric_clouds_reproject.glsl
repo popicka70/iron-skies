@@ -88,82 +88,138 @@ void main() {
     }
 
     int cb = u.frame_and_quality.y;
+    int stride = max(cb, 1);
+    ivec2 bayer = (cb > 1) ? ivec2(u.flags_and_bayer.y, u.flags_and_bayer.z) : ivec2(0);
     bool reset_history = (u.flags_and_bayer.x != 0);
     bool is_updated = (cb <= 1)
-        || ((px.x % cb) == u.flags_and_bayer.y && (px.y % cb) == u.flags_and_bayer.z);
+        || ((px.x % cb) == bayer.x && (px.y % cb) == bayer.y);
 
     vec2 uv = (vec2(px) + 0.5) / vec2(low_size);
     ivec2 full_size = ivec2(u.screen.xy);
     ivec2 fpx = clamp(ivec2(uv * vec2(full_size)), ivec2(0), full_size - 1);
-    float cur_scene_depth = texelFetch(tex_scene_depth, fpx, 0).r;
+    float raw_depth = texelFetch(tex_scene_depth, fpx, 0).r;
+    // Match raymarch.glsl exactly: foreground stays exact, only distant terrain uses 2x2 conservative min.
+    float cur_scene_depth = raw_depth;
+    if (raw_depth <= 0.002) {
+        float d01 = texelFetch(tex_scene_depth, min(fpx + ivec2(1, 0), full_size - 1), 0).r;
+        float d10 = texelFetch(tex_scene_depth, min(fpx + ivec2(0, 1), full_size - 1), 0).r;
+        float d11 = texelFetch(tex_scene_depth, min(fpx + ivec2(1, 1), full_size - 1), 0).r;
+        cur_scene_depth = min(min(raw_depth, d01), min(d10, d11));
+    }
+    bool cur_is_sky = cur_scene_depth <= 1e-8;
+    bool cur_is_fg = cur_scene_depth > 0.002;
 
-    ivec2 active_px = px;
-    if (!is_updated && cb > 1) {
-        ivec2 block_origin = (px / cb) * cb;
-        active_px = min(block_origin + ivec2(u.flags_and_bayer.y, u.flags_and_bayer.z), low_size - 1);
+    // Valid updated checkerboard bounds [bayer, max_valid]: clamping to this grid guarantees every raw fetch
+    // is a freshly raymarched pixel from the current frame (never stale border texels from prior phases).
+    ivec2 max_valid = ((low_size - 1 - bayer) / stride) * stride + bayer;
+    ivec2 p0 = ivec2(floor(vec2(px - bayer) / float(stride))) * stride + bayer;
+    vec2 bfrac = (cb > 1) ? clamp(vec2(px - p0) / float(stride), vec2(0.0), vec2(1.0)) : vec2(0.0);
+
+    vec4 fresh_val = vec4(0.0, 0.0, 0.0, 1.0);
+    vec2 fresh_meta = vec2(200000.0, cur_scene_depth);
+    if (is_updated) {
+        fresh_val = texelFetch(tex_raw_cloud, px, 0);
+        fresh_meta = texelFetch(tex_raw_meta, px, 0).rg;
+        cur_scene_depth = fresh_meta.y;
+        cur_is_sky = cur_scene_depth <= 1e-8;
+        cur_is_fg = cur_scene_depth > 0.002;
     }
 
-    vec4 fresh_val = texelFetch(tex_raw_cloud, active_px, 0);
-    vec2 fresh_meta = texelFetch(tex_raw_meta, active_px, 0).rg;
+    // Exact centered depth-aware bilinear interpolation of the 4 enclosing updated samples for disocclusion
+    // fallback and accurate current-frame cloud distance (eliminates 6x6 Gaussian blur and Bayer shift).
+    vec4 bil_col = vec4(0.0);
+    float bil_dist = 0.0;
+    float bil_w = 0.0;
+    if (cb > 1 && !is_updated) {
+        for (int dy = 0; dy <= 1; dy++) {
+            for (int dx = 0; dx <= 1; dx++) {
+                ivec2 np = clamp(p0 + ivec2(dx, dy) * stride, bayer, max_valid);
+                vec4 nv = texelFetch(tex_raw_cloud, np, 0);
+                vec2 nm = texelFetch(tex_raw_meta, np, 0).rg;
+                bool nb_is_sky = nm.y <= 1e-8;
+                float dw = 1.0;
+                if (cur_is_sky != nb_is_sky) {
+                    if (cur_is_fg) {
+                        dw = 0.0;
+                    } else if (max(cur_scene_depth, nm.y) > 2e-6) {
+                        dw = 0.0;
+                    }
+                } else if (!cur_is_sky) {
+                    float dz = abs(cur_scene_depth - nm.y) / max(cur_scene_depth, 1e-4);
+                    dw = cur_is_fg ? (dz < 0.25 ? 1.0 : 0.0) : (dz < 0.25 ? 1.0 : 0.05);
+                }
+                float bw = ((dx == 0) ? (1.0 - bfrac.x) : bfrac.x) * ((dy == 0) ? (1.0 - bfrac.y) : bfrac.y);
+                float w = bw * dw;
+                bil_col += nv * w;
+                bil_dist += nm.x * w;
+                bil_w += w;
+            }
+        }
+    }
 
-    // 3x3 neighborhood moments (m1, m2) for Salvi variance clipping + continuous Gaussian spatial avg.
+    // Centered 3x3 fresh neighborhood moments (m1, m2) for Salvi YCoCg variance clipping.
     vec3 ycc_m1 = vec3(0.0);
     vec3 ycc_m2 = vec3(0.0);
     float t_m1 = 0.0;
     float t_m2 = 0.0;
     float stat_w = 0.0;
 
-    vec4 spatial_avg = vec4(0.0);
-    float spatial_w = 0.0;
-
-    int stride = max(cb, 1);
-    ivec2 block_base = (px / stride) * stride + ivec2(u.flags_and_bayer.y, u.flags_and_bayer.z);
-    bool cur_is_sky = cur_scene_depth <= 1e-8;
+    ivec2 center_upd = is_updated
+        ? px
+        : clamp(ivec2(round(vec2(px - bayer) / float(stride))) * stride + bayer, bayer, max_valid);
 
     for (int dy = -1; dy <= 1; dy++) {
         for (int dx = -1; dx <= 1; dx++) {
-            ivec2 np = clamp(block_base + ivec2(dx, dy) * stride, ivec2(0), low_size - 1);
+            ivec2 np = clamp(center_upd + ivec2(dx, dy) * stride, bayer, max_valid);
             vec4 nv = texelFetch(tex_raw_cloud, np, 0);
             vec2 nm = texelFetch(tex_raw_meta, np, 0).rg;
             bool nb_is_sky = nm.y <= 1e-8;
             bool hard_sky_edge = (cur_is_sky != nb_is_sky) && max(cur_scene_depth, nm.y) > 2e-6;
-            float depth_w = hard_sky_edge ? 0.05 : 1.0;
+            float depth_w = hard_sky_edge ? 0.0 : 1.0;
             if (!cur_is_sky && !nb_is_sky) {
                 float dz = abs(cur_scene_depth - nm.y) / max(cur_scene_depth, 1e-4);
-                depth_w = (dz < 0.25) ? 1.0 : 0.1;
+                depth_w = cur_is_fg ? (dz < 0.25 ? 1.0 : 0.0) : (dz < 0.25 ? 1.0 : 0.1);
             }
 
-            if (depth_w > 0.2 || (dx == 0 && dy == 0)) {
+            if (depth_w > 0.2 || (is_updated && dx == 0 && dy == 0)) {
+                float w = max(depth_w, 0.2);
                 vec3 nycc = rgb_to_ycocg(nv.rgb);
-                ycc_m1 += nycc * depth_w;
-                ycc_m2 += (nycc * nycc) * depth_w;
-                t_m1 += nv.a * depth_w;
-                t_m2 += (nv.a * nv.a) * depth_w;
-                stat_w += depth_w;
-
-                vec2 dp = vec2(np - px);
-                float dist_w = exp(-dot(dp, dp) * 0.30);
-                float w = dist_w * depth_w;
-                spatial_avg += nv * w;
-                spatial_w += w;
+                ycc_m1 += nycc * w;
+                ycc_m2 += (nycc * nycc) * w;
+                t_m1 += nv.a * w;
+                t_m2 += (nv.a * nv.a) * w;
+                stat_w += w;
             }
         }
     }
 
-    vec4 fallback_val = spatial_w > 1e-4 ? (spatial_avg / spatial_w) : fresh_val;
+    vec4 fallback_val;
+    float fallback_dist;
+    if (is_updated) {
+        fallback_val = fresh_val;
+        fallback_dist = fresh_meta.x;
+    } else if (bil_w > 1e-4) {
+        fallback_val = bil_col / bil_w;
+        fallback_dist = bil_dist / bil_w;
+    } else if (cur_is_fg) {
+        // Foreground pixel (cockpit strut/wing) with no matching foreground tap -> strictly no cloud.
+        fallback_val = vec4(0.0, 0.0, 0.0, 1.0);
+        fallback_dist = 50.0;
+    } else {
+        fallback_val = texelFetch(tex_raw_cloud, center_upd, 0);
+        fallback_dist = texelFetch(tex_raw_meta, center_upd, 0).x;
+    }
+
+    bool has_stats = stat_w > 1e-4;
     float inv_stat = 1.0 / max(stat_w, 1e-5);
     vec3 ycc_mean = ycc_m1 * inv_stat;
     vec3 ycc_sigma = sqrt(max(ycc_m2 * inv_stat - ycc_mean * ycc_mean, vec3(0.0)));
     float t_mean = t_m1 * inv_stat;
     float t_sigma = sqrt(max(t_m2 * inv_stat - t_mean * t_mean, 0.0));
 
-    float cloud_alpha = 1.0 - fallback_val.a;
-    float low_alpha = smoothstep(0.74, 0.10, cloud_alpha) * smoothstep(0.008, 0.06, cloud_alpha);
-
     if (reset_history) {
-        vec4 init_val = mix(fresh_val, fallback_val, mix(0.35, 0.80, low_alpha));
-        imageStore(out_history, px, vec4(init_val.rgb, clamp(init_val.a, 0.0, 1.0)));
-        imageStore(out_meta, px, vec4(fresh_meta.x, cur_scene_depth, 0.0, 0.0));
+        imageStore(out_history, px, vec4(fallback_val.rgb, clamp(fallback_val.a, 0.0, 1.0)));
+        imageStore(out_meta, px, vec4(fallback_dist, cur_scene_depth, 0.0, 0.0));
         return;
     }
 
@@ -174,15 +230,7 @@ void main() {
     }
     vec3 rd = normalize(mat3(u.cam_to_world) * view_dir);
 
-    // Non-updated pixels keep their own previous cloud distance to avoid checkerboard parallax jumps.
-    float cloud_dist = clamp(fresh_meta.x, 50.0, 200000.0);
-    if (!is_updated) {
-        vec4 self_prev_hist = texelFetch(tex_prev_history, px, 0);
-        vec2 self_prev_meta = texelFetch(tex_prev_meta, px, 0).rg;
-        if (self_prev_hist.a < 0.985 && self_prev_meta.x > 50.0) {
-            cloud_dist = clamp(self_prev_meta.x, 50.0, 200000.0);
-        }
-    }
+    float cloud_dist = clamp(fallback_dist, 50.0, 200000.0);
 
     // Wind-advected motion vector: subtract frame-to-frame cloud drift (dEast, 0, -dNorth).
     vec3 world_pos = u.cam_pos_and_alt.xyz + rd * cloud_dist
@@ -196,53 +244,60 @@ void main() {
     }
 
     vec4 result = fallback_val;
-    float out_dist = is_updated ? fresh_meta.x : cloud_dist;
+    float out_dist = fallback_dist;
 
     if (valid_prev) {
         vec4 prev_val = sample_history_catmull_rom(tex_prev_history, prev_uv, low_size);
         vec2 prev_meta = textureLod(tex_prev_meta, prev_uv, 0.0).rg;
 
-        bool cur_sky = cur_scene_depth <= 1e-8;
         bool prev_sky = prev_meta.y <= 1e-8;
-        bool depth_ok = (cur_sky == prev_sky) || max(cur_scene_depth, prev_meta.y) <= 2e-6;
-        if (depth_ok && !cur_sky && !prev_sky) {
+        bool depth_ok = (cur_is_sky == prev_sky) || max(cur_scene_depth, prev_meta.y) <= 2e-6;
+        if (depth_ok && !cur_is_sky && !prev_sky) {
             float tol = cur_scene_depth > 0.01 ? 0.08 : 0.25;
             float rel_diff = abs(cur_scene_depth - prev_meta.y) / max(cur_scene_depth, 1e-4);
             depth_ok = (rel_diff < tol);
         }
 
         if (depth_ok) {
-            // Salvi variance clipping eliminates both ghost trails and checkerboard shimmer
-            // with smooth continuous angular-velocity falloff (no hard cutoff cliff).
             float uv_delta = length(prev_uv - uv);
-            float gamma = mix(is_updated ? 1.35 : 1.65, 1.05, smoothstep(0.012, 0.055, uv_delta));
-            vec3 ycc_lo = ycc_mean - ycc_sigma * gamma;
-            vec3 ycc_hi = ycc_mean + ycc_sigma * gamma;
-            float t_lo = clamp(t_mean - t_sigma * gamma, 0.0, 1.0);
-            float t_hi = clamp(t_mean + t_sigma * gamma, 0.0, 1.0);
+            vec4 hist_val = prev_val;
+            if (has_stats) {
+                // Updated pixels use a tight-enough variance box to kill ghosting; non-updated pixels use
+                // a wider guard so sparse Bayer phase shifts never clip crisp cloud rims into 4-frame flicker.
+                float gamma = is_updated
+                    ? mix(1.75, 1.15, smoothstep(0.015, 0.060, uv_delta))
+                    : mix(2.35, 1.35, smoothstep(0.015, 0.065, uv_delta));
+                vec3 ycc_lo = ycc_mean - ycc_sigma * gamma;
+                vec3 ycc_hi = ycc_mean + ycc_sigma * gamma;
+                float t_lo = clamp(t_mean - t_sigma * gamma, 0.0, 1.0);
+                float t_hi = clamp(t_mean + t_sigma * gamma, 0.0, 1.0);
 
-            vec3 prev_ycc = rgb_to_ycocg(prev_val.rgb);
-            vec4 clipped_prev = vec4(
-                ycocg_to_rgb(clamp(prev_ycc, ycc_lo, ycc_hi)),
-                clamp(prev_val.a, t_lo, t_hi));
+                vec3 prev_ycc = rgb_to_ycocg(prev_val.rgb);
+                vec4 clipped_prev = vec4(
+                    ycocg_to_rgb(clamp(prev_ycc, ycc_lo, ycc_hi)),
+                    clamp(prev_val.a, t_lo, t_hi));
 
-            float clamp_w = is_updated
-                ? 1.0
-                : mix(0.65, 1.0, smoothstep(0.004, 0.035, uv_delta));
-            vec4 hist_val = mix(prev_val, clipped_prev, clamp_w);
+                float clamp_w = is_updated
+                    ? 1.0
+                    : mix(0.35, 0.90, smoothstep(0.008, 0.045, uv_delta));
+                hist_val = mix(prev_val, clipped_prev, clamp_w);
+            }
 
-            float blend_new = is_updated
-                ? mix(0.09, 0.52, smoothstep(0.003, 0.075, uv_delta))
-                : mix(0.02, 0.38, smoothstep(0.010, 0.085, uv_delta));
             float sky_disocc = smoothstep(0.92, 0.985, fallback_val.a) * smoothstep(0.94, 0.78, prev_val.a);
-            blend_new = max(blend_new, sky_disocc * 0.55);
-
-            vec4 cur_sample = is_updated
-                ? mix(fresh_val, fallback_val, low_alpha * 0.22)
-                : fallback_val;
-            result = mix(hist_val, cur_sample, blend_new);
-            result = mix(result, fallback_val, low_alpha * 0.06 * clamp_w);
-            out_dist = mix(prev_meta.x, is_updated ? fresh_meta.x : cloud_dist, blend_new);
+            if (is_updated) {
+                // Blend exact freshly marched ray directly without spatial rim blur; 0.14 static weight
+                // integrates ~7 jittered samples per pixel to silence rim jitter while keeping edges sharp.
+                float blend_new = mix(0.14, 0.58, smoothstep(0.004, 0.065, uv_delta));
+                blend_new = max(blend_new, sky_disocc * 0.60);
+                result = mix(hist_val, fresh_val, blend_new);
+                out_dist = mix(prev_meta.x, fresh_meta.x, blend_new);
+            } else {
+                // Preserve crisp reprojected history on non-updated pixels; only mix spatial bilinear
+                // fallback under fast motion or sky disocclusion so valid detail never degrades into blur.
+                float blend_new = max(smoothstep(0.035, 0.12, uv_delta) * 0.35, sky_disocc * 0.45);
+                result = mix(hist_val, fallback_val, blend_new);
+                out_dist = mix(prev_meta.x, fallback_dist, max(blend_new, 0.10));
+            }
         }
     }
 

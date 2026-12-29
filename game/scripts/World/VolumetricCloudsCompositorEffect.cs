@@ -696,7 +696,7 @@ public sealed partial class VolumetricCloudsCompositorEffect : CompositorEffect
                 Godot.Collections.Array<RDUniform> compUniforms =
                 [
                     MakeUniform(RenderingDevice.UniformType.UniformBuffer, 0, _uboRid),
-                    MakeSamplerTextureUniform(1, _samplerClampNearest, curHistCloud),
+                    MakeSamplerTextureUniform(1, _samplerClampLinear, curHistCloud),
                     MakeSamplerTextureUniform(2, _samplerClampNearest, curHistMeta),
                     MakeSamplerTextureUniform(3, _samplerClampNearest, resolvedDepthLayer),
                 ];

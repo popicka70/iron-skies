@@ -37,7 +37,7 @@ float deck_depth(vec2 foot_en, vec2 slope, vec2 range_m, int steps, float detail
         vec2 at_en = foot_en + slope * alt_m;
         float ext = vc_sample_matter(
             at_en, alt_m, map_at(at_en), u.adv_low_mid.xy, u.adv_low_mid.zw, u.glow_time_and_air.z,
-            detail, texel_m * 3.0, tex_base_noise, tex_detail_noise, tex_curl_noise).ext;
+            detail, texel_m * 3.0, texel_m * 3.0, tex_base_noise, tex_detail_noise, tex_curl_noise).ext;
         if (ext > 1.0e-4) {
             hit = vec2(min(hit.x, alt_m - 0.5 * step_m), max(hit.y, alt_m + 0.5 * step_m));
         }
@@ -101,7 +101,7 @@ void main() {
 
     vec2 cirrus_en = foot_en + slope * u.shell_bounds.w;
     CloudWeatherSample wf_hi = map_at(cirrus_en);
-    high += vc_cirrus(cirrus_en, wf_hi, u.adv_high_and_far_center.xy, tex_detail_noise, tex_curl_noise)
+    high += vc_cirrus(cirrus_en, wf_hi, u.adv_high_and_far_center.xy, texel_m * 2.0, tex_detail_noise, tex_curl_noise)
         * 2.0 * wf_hi.high_depth;
 
     // The ray is longer than the deck is high.
