@@ -43,7 +43,7 @@ struct RainShaft {
 };
 
 RainShaft rain_shafts(
-    vec3 ro, vec3 rd, vec3 earth_center, float scene_m, float cos_theta, vec3 phases, int steps, float jitter)
+    vec3 ro, vec3 rd, vec3 earth_center, float scene_m, float cos_theta, vec4 phases, int steps, float jitter)
 {
     RainShaft result = RainShaft(vec3(0.0), 1.0, 0.0);
     float top = u.rain.x;

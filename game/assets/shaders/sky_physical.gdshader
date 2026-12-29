@@ -5,6 +5,7 @@
 shader_type sky;
 
 #include "atmosphere.gdshaderinc"
+#include "cloud_shadow_map.gdshaderinc"
 #include "sky_celestial.gdshaderinc"
 
 global uniform float atmo_time;
@@ -35,9 +36,15 @@ void sky() {
     vec3 sky = atmo_sky(EYEDIR);
 
     if (AT_CUBEMAP_PASS) {
-        // Clouds are drawn over the picture, not into the cube map, but they light the scene.
+        // Reflect and light aircraft/world with the actual 3D overhead cloudscape when active
+        // (spec 0084 step 11 / spec 0155); fall back to mean ceiling when clear or at night.
         float up = smoothstep(-0.02, 0.10, EYEDIR.y);
-        sky = mix(sky, atmo_ceiling.rgb, atmo_ceiling.a * up);
+        if (cloud_sun_slope.w != 0.0) {
+            vec4 dome = cloud_reflection_dome(EYEDIR);
+            sky = sky * dome.a + dome.rgb;
+        } else {
+            sky = mix(sky, atmo_ceiling.rgb, atmo_ceiling.a * up);
+        }
         sky += vec3(0.68, 0.80, 1.00) * lightning_flash * 0.35 * up;
         COLOR = sky + refresh * 0.0;
     } else {
