@@ -39,12 +39,13 @@ CANOPY_REAR_CROWN_Z = 0.785   # smooth transition into high early Yak-1 razorbac
 CANOPY_BROW_BOW_U = 0.38
 
 # Clean trapezoidal-D side window in the solid rear razorback roof (side view: y, z).
-# Includes intermediate bottom points so exterior RearCanopyGlass & cockpit HoodPane match 0.0 mm.
+# Includes intermediate front-vertical & bottom points so exterior RearCanopyGlass and cockpit
+# HoodPane/Rear roof side hug the curved razorback arch with 0.0 mm gap (0.00 deg2 see-through).
 REAR_WINDOW = (
-    (-0.815, 0.518), (-0.815, 0.742), (-0.895, 0.740), (-0.975, 0.728),
-    (-1.055, 0.706), (-1.125, 0.676), (-1.182, 0.640), (-1.218, 0.602),
-    (-1.228, 0.568), (-1.214, 0.538), (-1.180, 0.522), (-1.115, 0.518),
-    (-1.015, 0.518), (-0.915, 0.518),
+    (-0.815, 0.518), (-0.815, 0.574), (-0.815, 0.630), (-0.815, 0.686), (-0.815, 0.742),
+    (-0.895, 0.740), (-0.975, 0.728), (-1.055, 0.706), (-1.125, 0.676),
+    (-1.182, 0.640), (-1.218, 0.602), (-1.228, 0.568), (-1.214, 0.538),
+    (-1.180, 0.522), (-1.115, 0.518), (-1.015, 0.518), (-0.915, 0.518),
 )
 
 
