@@ -245,9 +245,10 @@ def build_splinter_plan_mask(u_range=(-5.5, 5.5), v_range=(-5.4, 4.2), ppm=160) 
     # Nose upper cowling & spine
     poly_m([(-0.58, 3.45), (0.58, 3.45), (0.55, 1.85), (0.14, 1.50), (-0.14, 1.50), (-0.55, 1.85)])
     poly_m([(-0.35, -0.85), (0.35, -0.85), (0.30, -2.55), (-0.30, -2.55)])
-    # Tailplane port/starboard balanced RLM 74/75 splinter (avoids stark dark starboard root contrast, EXT-03)
-    poly_m([(-0.10, -3.45), (-1.22, -3.62), (-1.08, -4.55), (-0.10, -4.55)])
-    poly_m([(0.10, -3.45), (1.22, -3.62), (1.08, -4.55), (0.10, -4.55)])
+    # Tailplane authentic asymmetric factory RLM 74/75 splinter (starboard RLM 75 inboard / RLM 74 outboard
+    # avoids doubling vertical-fin shadow on dark RLM 74 in starboard tail views, Spec 0153 EXT-03)
+    poly_m([(-0.10, -3.45), (-1.18, -3.62), (-1.04, -4.55), (-0.10, -4.55)])
+    poly_m([(0.92, -3.45), (1.92, -3.55), (1.92, -4.55), (1.06, -4.55)])
 
     img = img.filter(ImageFilter.GaussianBlur(0.028 * ppm))
     return np.asarray(img, dtype=np.float32) / 255.0
@@ -476,8 +477,13 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
     upper_fuse_w = np.where((tag == 7) | ((tag == 2) & (absX < 0.14)), side_75 * 0.52, upper_fuse_w)
 
     # Wrap upper wing & horizontal tailplane camouflage cleanly over the rounded leading edge
-    # down to the lower stagnation curvature (eliminates light RLM 76 leading-edge stripe, EXT-03)
-    upper_wing_w = np.where(is_wing_or_tail, smoothstep(-0.34, -0.02, Nz), 0.0)
+    # down to the lower stagnation curvature (eliminates light RLM 76 leading-edge/root glare stripe, EXT-03)
+    is_tail_horz = (tag == 8) | ((tag == 2) & (absX >= 0.14))
+    upper_wing_w = np.where(
+        is_tail_horz,
+        np.maximum(smoothstep(-0.62, -0.18, Nz), smoothstep(0.268, 0.292, Z)),
+        np.where(is_wing_or_tail, smoothstep(-0.34, -0.02, Nz), 0.0),
+    )
     # Gear doors & belly details stay RLM 76
     upper_w = np.where(tag == 6, 0.0, np.maximum(upper_fuse_w, upper_wing_w))
 
@@ -832,6 +838,12 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
     ).astype(np.float32)
     roughness -= np.where(is_cowl, 0.045, 0.0)
     roughness -= np.where(is_wing & (c_frac < 0.18), 0.035, 0.0)
+    # Match upper horizontal tailplane lacquer matte sheen to doped fabric elevators (no specular step at hinge, EXT-03)
+    roughness = np.where(
+        (tag == 8) & (Nz > -0.15),
+        np.maximum(roughness, 0.68 + 0.05 * n_broad + 0.03 * (n_mid - 0.5)),
+        roughness,
+    )
     roughness += 0.02 * marking_mask * up_exposure
     metallic = np.full((H, W), 0.025, dtype=np.float32)
 

@@ -696,50 +696,54 @@ def build_exterior_cockpit_and_canopy(
     # 2. Sealed, solid, opaque RLM 66 exterior cockpit interior (authentic seat, consoles, crash pad, floor —
     #    prevents seeing far wing markings through a hollow cockpit from side 3/4 views, EXT-04!)
     legacy_parts.append(box("ExtCkpFloor", (0.0, -0.08, 0.06), (0.60, 1.50, 0.06), exterior, mats["interior"]))
-    legacy_parts.append(box("ExtCkpWallL", (-0.294, -0.08, 0.27), (0.045, 1.50, 0.46), exterior, mats["interior"]))
-    legacy_parts.append(box("ExtCkpWallR", (0.294, -0.08, 0.27), (0.045, 1.50, 0.46), exterior, mats["interior"]))
+    legacy_parts.append(box("ExtCkpWallL", (-0.288, -0.08, 0.295), (0.045, 1.50, 0.45), exterior, mats["cockpit_dark"]))
+    legacy_parts.append(box("ExtCkpWallR", (0.288, -0.08, 0.295), (0.045, 1.50, 0.45), exterior, mats["cockpit_dark"]))
     legacy_parts.append(box("ExtCkpBulkheadFwd", (0.0, 0.64, 0.28), (0.62, 0.04, 0.68), exterior, mats["cockpit_dark"]))
     legacy_parts.append(box("ExtCkpBulkheadAft", (0.0, -0.82, 0.28), (0.56, 0.05, 0.64), exterior, mats["interior"]))
-    # Raised authentic wrap-around side consoles filling interior to sill line
-    legacy_parts.append(box("ExtConsoleL", (-0.215, 0.04, 0.30), (0.16, 0.96, 0.24), exterior, mats["cockpit_dark"]))
-    legacy_parts.append(box("ExtConsoleR", (0.215, 0.04, 0.30), (0.16, 0.96, 0.24), exterior, mats["cockpit_dark"]))
+    # Raised authentic wrap-around side consoles & throttle/switchgear blocks filling interior flush to sill line
+    legacy_parts.append(box("ExtConsoleL", (-0.208, 0.05, 0.365), (0.175, 0.96, 0.24), exterior, mats["cockpit_dark"]))
+    legacy_parts.append(box("ExtConsoleR", (0.208, 0.05, 0.365), (0.175, 0.96, 0.24), exterior, mats["cockpit_dark"]))
+    legacy_parts.append(box("ExtThrottleBlock", (-0.215, 0.20, 0.500), (0.11, 0.34, 0.065), exterior, mats["cockpit_dark"]))
+    legacy_parts.append(box("ExtBreakerBlock", (0.215, 0.14, 0.498), (0.11, 0.42, 0.060), exterior, mats["cockpit_dark"]))
 
     # Forward instrument panel shroud + dark curved leather crash pad + sleek Revi 16B gunsight
-    legacy_parts.append(box("ExtInstCoaming", (0.0, 0.62, 0.65), (0.50, 0.36, 0.11), exterior, mats["cockpit_dark"]))
-    legacy_parts.append(box("ExtCrashPad", (0.0, 0.51, 0.705), (0.44, 0.055, 0.045), exterior, mats["leather"]))
-    legacy_parts.append(box("ExtInstPanelUpper", (0.0, 0.48, 0.54), (0.48, 0.06, 0.28), exterior, mats["cockpit_dark"]))
-    legacy_parts.append(box("ExtInstPanelLower", (0.0, 0.52, 0.30), (0.36, 0.06, 0.28), exterior, mats["cockpit_dark"]))
+    legacy_parts.append(box("ExtInstCoaming", (0.0, 0.60, 0.645), (0.52, 0.38, 0.12), exterior, mats["cockpit_dark"]))
+    legacy_parts.append(box("ExtCrashPad", (0.0, 0.49, 0.702), (0.46, 0.058, 0.048), exterior, mats["leather"]))
+    legacy_parts.append(box("ExtInstPanelUpper", (0.0, 0.46, 0.54), (0.50, 0.08, 0.30), exterior, mats["cockpit_dark"]))
+    legacy_parts.append(box("ExtInstPanelLower", (0.0, 0.50, 0.30), (0.38, 0.08, 0.28), exterior, mats["cockpit_dark"]))
     # Revi 16B body & small angled tinted reflector glass
-    legacy_parts.append(box("ExtReviBody", (0.0, 0.52, 0.73), (0.064, 0.10, 0.050), exterior, mats["cockpit_dark"]))
-    revi_g = box("ExtReviGlass", (0.0, 0.495, 0.782), (0.052, 0.004, 0.054), exterior, mats["glass"])
+    legacy_parts.append(box("ExtReviBody", (0.0, 0.50, 0.73), (0.064, 0.10, 0.050), exterior, mats["cockpit_dark"]))
+    revi_g = box("ExtReviGlass", (0.0, 0.475, 0.782), (0.052, 0.004, 0.054), exterior, mats["glass"])
     revi_g.rotation_euler = (math.radians(-45.0), 0.0, 0.0)
     bpy.context.view_layer.update()
     revi_g.data.transform(revi_g.matrix_world)
     revi_g.matrix_world = Matrix.Identity(4)
     legacy_parts.append(revi_g)
 
-    # Raised full-height opaque pilot seat bucket, side bolsters, tan pad & KG 13B stick silhouette
-    legacy_parts.append(box("ExtSeatPan", (0.0, -0.22, 0.14), (0.44, 0.40, 0.07), exterior, mats["interior"]))
-    legacy_parts.append(box("ExtSeatPad", (0.0, -0.22, 0.19), (0.38, 0.34, 0.05), exterior, mats["leather"]))
-    seat_back = box("ExtSeatBack", (0.0, -0.44, 0.36), (0.44, 0.06, 0.50), exterior, mats["interior"])
+    # Raised full-height opaque pilot seat bucket at authentic Y=-0.27 (matches hero cockpit!), side bolsters & stick
+    legacy_parts.append(box("ExtSeatPan", (0.0, -0.13, 0.15), (0.46, 0.40, 0.07), exterior, mats["cockpit_dark"]))
+    legacy_parts.append(box("ExtSeatPad", (0.0, -0.13, 0.20), (0.38, 0.34, 0.05), exterior, mats["leather"]))
+    legacy_parts.append(box("ExtSeatBolsterL", (-0.215, -0.06, 0.43), (0.055, 0.42, 0.26), exterior, mats["cockpit_dark"]))
+    legacy_parts.append(box("ExtSeatBolsterR", (0.215, -0.06, 0.43), (0.055, 0.42, 0.26), exterior, mats["cockpit_dark"]))
+    seat_back = box("ExtSeatBack", (0.0, -0.27, 0.38), (0.46, 0.06, 0.52), exterior, mats["interior"])
     seat_back.rotation_euler = (math.radians(-14.0), 0.0, 0.0)
     bpy.context.view_layer.update()
     seat_back.data.transform(seat_back.matrix_world)
     seat_back.matrix_world = Matrix.Identity(4)
     legacy_parts.append(seat_back)
     legacy_parts.append(
-        cylinder_between("ExtStick", Vector((0.0, 0.14, 0.08)), Vector((0.0, 0.08, 0.42)), 0.015, exterior, mats["cockpit_dark"], vertices=8)
+        cylinder_between("ExtStick", Vector((0.0, 0.18, 0.08)), Vector((0.0, 0.12, 0.46)), 0.015, exterior, mats["cockpit_dark"], vertices=8)
     )
 
     # 3. Authentic Fw 190 A-8 sloped Kopfpanzer headrest armor & aft deck (slides with CanopyHood!)
-    #    Meets ExtSeatBack cleanly with zero open gap below Kopfpanzer!
+    #    Aligned at authentic Y=-0.42..-0.26 meeting ExtSeatBack seamlessly with zero open gap!
     kp_rings = []
     for t_h, y_c, z_c, hw in (
-        (0.0, -0.58, 0.48, 0.185),
-        (0.5, -0.49, 0.66, 0.150),
-        (1.0, -0.40, 0.835, 0.105),
+        (0.0, -0.43, 0.47, 0.205),
+        (0.5, -0.35, 0.65, 0.165),
+        (1.0, -0.27, 0.835, 0.115),
     ):
-        th = 0.018
+        th = 0.019
         kp_rings.append([
             (-hw, y_c + th, z_c),
             (hw, y_c + th, z_c),
@@ -748,7 +752,7 @@ def build_exterior_cockpit_and_canopy(
         ])
     hood_parts.append(_loft_closed_rings("ExtKopfpanzer", kp_rings, exterior, mats["interior"], split_deg=35.0))
     # Quilted leather head pad on front face of Kopfpanzer
-    pad = box("ExtHeadrestPad", (0.0, -0.445, 0.725), (0.165, 0.040, 0.130), exterior, mats["leather"])
+    pad = box("ExtHeadrestPad", (0.0, -0.315, 0.725), (0.175, 0.042, 0.135), exterior, mats["leather"])
     pad.rotation_euler = (math.radians(-26.0), 0.0, 0.0)
     bpy.context.view_layer.update()
     pad.data.transform(pad.matrix_world)
@@ -756,10 +760,10 @@ def build_exterior_cockpit_and_canopy(
     hood_parts.append(pad)
     # Rear tubular armor bracing strut running aft into sliding canopy deck
     hood_parts.append(
-        cylinder_between("ExtKopfpanzerStrut", Vector((0.0, -0.46, 0.76)), Vector((0.0, -0.82, 0.55)), 0.015, exterior, mats["cockpit_dark"], vertices=8)
+        cylinder_between("ExtKopfpanzerStrut", Vector((0.0, -0.34, 0.76)), Vector((0.0, -0.82, 0.54)), 0.015, exterior, mats["cockpit_dark"], vertices=8)
     )
-    # Sealed full-width aft deck shelf inside rear sliding canopy
-    hood_parts.append(box("ExtAftCanopyDeck", (0.0, -0.68, 0.495), (0.54, 0.40, 0.04), exterior, mats["interior"]))
+    # Sealed full-width aft deck shelf inside rear sliding canopy meeting ExtSeatBack/ExtKopfpanzer
+    hood_parts.append(box("ExtAftCanopyDeck", (0.0, -0.59, 0.498), (0.56, 0.56, 0.045), exterior, mats["interior"]))
 
     return legacy_parts, hood_parts
 
@@ -1009,15 +1013,19 @@ def build_wing_root_belly_fairings(
         return h.z if h is not None else fb
 
     for side, sfx in ((-1.0, "L"), (1.0, "R")):
-        # Stations span strictly ahead of wheel well (y >= 1.955) from FuselageFront cheek into Wing LE
+        # Stations trace tightly along the front edge of the wheel well (y_max=1.940 at x=0.58,
+        # 1.926 at x=0.656, 1.891 at x=0.723, 1.836 at x=0.782, 1.771 at x=0.829) with >= 10 mm
+        # wheel/door clearance while sealing the open triangular root pocket flush to the belly!
         x_specs = [
             # (abs_x, y_aft, y_fwd, z_bot_fb, z_top_fb)
-            (0.42, 1.958, 2.22, -0.505, -0.220),
-            (0.54, 1.958, 2.18, -0.488, -0.215),
-            (0.68, 1.958, 2.13, -0.466, -0.210),
-            (0.82, 1.958, 2.08, -0.445, -0.205),
-            (0.95, 1.958, 2.04, -0.420, -0.205),
-            (1.04, 1.960, 2.01, -0.395, -0.210),
+            (0.42, 1.954, 2.26, -0.528, -0.220),
+            (0.54, 1.954, 2.22, -0.506, -0.215),
+            (0.62, 1.946, 2.18, -0.484, -0.210),
+            (0.69, 1.922, 2.14, -0.460, -0.210),
+            (0.76, 1.874, 2.10, -0.436, -0.205),
+            (0.84, 1.808, 2.06, -0.410, -0.205),
+            (0.95, 1.785, 2.03, -0.388, -0.205),
+            (1.06, 1.815, 2.00, -0.370, -0.210),
         ]
         n_seg = 12
         rings: list[list[tuple[float, float, float]]] = []
@@ -1025,8 +1033,8 @@ def build_wing_root_belly_fairings(
             px = side * ax
             yc = 0.5 * (ya + yf)
             hy = 0.5 * (yf - ya)
-            zb_m = _bot_z(bvh_w if ax > 0.58 else bvh_f, px, yc, zb_fb)
-            zb = min(zb_fb, zb_m + 0.004)
+            zb_m = _bot_z(bvh_w if ax > 0.62 else bvh_f, px, yc, zb_fb)
+            zb = min(zb_fb, zb_m + 0.002)
             zc = 0.5 * (zb + zt_fb)
             hz = 0.5 * (zt_fb - zb)
             ring = []
