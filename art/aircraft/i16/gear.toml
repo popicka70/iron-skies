@@ -1,8 +1,8 @@
 # I-16 type 24. The main strut hangs from a cardan at the end of the centre section, swings inward and aft and becomes 183 mm shorter (hand winch,
 # cable). Two rods behind it: the drag rod pulls the leg aft, the foot of the second one slides outboard in the wing. The wheel sits inboard of the strut.
 # Covers on the legs only; the lower half of the wheel cover folds out when the gear is down (manual drawing, photos of the aircraft of B. Safonov).
-base = "238e90d78a40aab9dd881ecc7a1721fc7b22442257e06a7704fda4cde950bd74"
-base_size = 12681610
+base = "59f86c4b3d1803c05afa9b35d915f036d0c3b71f8a9bd03335bf9808ad893935"
+base_size = 12181235
 
 [materials]
 chrome = [0.80, 0.82, 0.84]
