@@ -31,69 +31,49 @@ BROW_XZ = [
 def _build_zsk244_pedestal(c) -> None:
     """Authentic vertical ZSK 244 A-2 Waffenschalttafel center switchbox (CKP-01).
 
-    Replaces the invented horizontal 'WAFFEN / BELEUCHTUNG' box with the signature
-    vertical cast RLM 66 Fw 190 A-8 weapons selector pedestal suspended cleanly
-    between the Spant 3 horseshoe legs (clears pedals & full-forward stick throw).
+    Matches `fw190_a8_dl_waffenschalttafel_zsk244.jpg` 1:1:
+      - TOP: slim ZSK 244 A-2 stencil + red flip-up Absprengung safety guard + twin toggles ONLY
+      - BOTTOM: clean central 5-position bomb fuzing rotary selector (Aus / Sturz / Wagerecht / mV / oV)
     """
-    # Vertical stepped cast housing (x=0, y=0.556, z=0.258 -> clears pedals at y=0.455)
-    c.box("ZSK 244 housing", (0.0, 0.562, 0.258), (0.118, 0.036, 0.156), "frame", 0.005)
-    c.box("ZSK 244 front fascia", (0.0, 0.543, 0.258), (0.108, 0.005, 0.146), "black", 0.002)
-    # Recessed header placard: ZSK 244 A-2 WAFFENSCHALTTAFEL
-    c.placard_front("Zsk244", 0.0, 0.5385, 0.314, 0.098, 0.022)
+    c.box("ZSK 244 housing", (0.0, 0.562, 0.258), (0.114, 0.036, 0.152), "frame", 0.005)
+    c.box("ZSK 244 front fascia", (0.0, 0.543, 0.258), (0.104, 0.005, 0.142), "black", 0.002)
 
-    # Upper-center 5-position bomb fuzing rotary selector (Aus / mv / Sturz / Wagerecht / ov)
-    fz_y, fz_z = 0.537, 0.274
-    c.disk("ZSK fuze bezel ring", (0.0, fz_y + 0.002, fz_z), 0.022, 0.005, "steel", 24)
-    c.disk("ZSK fuze detent plate", (0.0, fz_y, fz_z), 0.018, 0.004, "frame", 24)
-    # Five angular position index pips around upper semicircle
-    for deg in (-60, -30, 0, 30, 60):
+    # TOP section: compact ZSK 244 A-2 designation + red Absprengung guard + twin toggles ONLY
+    c.placard_front("Zsk244", 0.0, 0.5385, 0.320, 0.081, 0.014)
+    c.box("Absprengung guard base", (0.0, 0.538, 0.298), (0.017, 0.008, 0.020), "red", 0.002)
+    c.box("Absprengung flip cover", (0.0, 0.531, 0.298), (0.014, 0.013, 0.018), "red", 0.002)
+    c.placard_front("Absprengung", 0.0, 0.5385, 0.268, 0.062, 0.012)
+    for side in (-1, 1):
+        sx = side * 0.034
+        c.disk("ZSK toggle nut", (sx, 0.539, 0.295), 0.0048, 0.005, "steel", 12)
+        c.rod("ZSK toggle bat", (sx, 0.537, 0.295), (sx, 0.526, 0.301), 0.0018, "alloy", 10)
+        c.tube(
+            "ZSK switch guard",
+            [
+                (sx - 0.005, 0.540, 0.287), (sx - 0.005, 0.527, 0.287),
+                (sx + 0.005, 0.527, 0.303), (sx + 0.005, 0.540, 0.303),
+            ],
+            0.0010,
+            "steel",
+            2,
+        )
+
+    # BOTTOM section: clean large 5-position rotary bomb-fuze selector (Aus / Sturz / Waag. / mV / oV)
+    fz_y, fz_z = 0.537, 0.232
+    c.disk("ZSK fuze bezel ring", (0.0, fz_y + 0.002, fz_z), 0.024, 0.005, "steel", 24)
+    c.disk("ZSK fuze detent plate", (0.0, fz_y, fz_z), 0.020, 0.004, "frame", 24)
+    for deg in (-72, -36, 0, 36, 72):
         a = math.radians(deg)
-        c.disk("ZSK fuze pip", (0.0155 * math.sin(a), fz_y - 0.002, fz_z + 0.0155 * math.cos(a)),
-               0.0016, 0.002, "ink", 8)
-    # Sculpted Bakelite pointer knob + white index rib
+        c.disk("ZSK fuze pip", (0.0168 * math.sin(a), fz_y - 0.002, fz_z + 0.0168 * math.cos(a)),
+               0.0017, 0.002, "ink", 8)
     c.disk("ZSK fuze knob hub", (0.0, fz_y - 0.006, fz_z), 0.010, 0.012, "black", 18)
-    c.box("ZSK fuze pointer bar", (0.0, fz_y - 0.010, fz_z + 0.002), (0.006, 0.010, 0.024), "black", 0.0015)
-    c.box("ZSK fuze white stripe", (0.0, fz_y - 0.0155, fz_z + 0.007), (0.0024, 0.0015, 0.011), "ink", 0.0004)
+    c.box("ZSK fuze pointer bar", (0.0, fz_y - 0.010, fz_z + 0.002), (0.006, 0.010, 0.026), "black", 0.0015)
+    c.box("ZSK fuze white stripe", (0.0, fz_y - 0.0155, fz_z + 0.008), (0.0024, 0.0015, 0.012), "ink", 0.0004)
 
-    # Left & right vertical rows of guarded weapon-group toggle switches (MG 131 / MG 151 / R6)
+    # Compact instrument-lighting rheostat knobs flanking the ZSK bottom corners
     for side in (-1, 1):
-        sx = side * 0.036
-        for idx, sz in enumerate((0.286, 0.254, 0.224)):
-            c.disk("ZSK toggle nut", (sx, 0.539, sz), 0.0050, 0.005, "steel", 12)
-            up_tilt = (idx != 2)
-            c.rod(
-                "ZSK toggle bat",
-                (sx, 0.537, sz),
-                (sx, 0.526, sz + (0.006 if up_tilt else -0.006)),
-                0.0019,
-                "alloy",
-                10,
-            )
-            c.tube(
-                "ZSK switch guard",
-                [
-                    (sx - 0.0055, 0.540, sz - 0.008),
-                    (sx - 0.0055, 0.526, sz - 0.008),
-                    (sx + 0.0055, 0.526, sz + 0.008),
-                    (sx + 0.0055, 0.540, sz + 0.008),
-                ],
-                0.0011,
-                "steel",
-                2,
-            )
-        # Small amber/red arming indicator jewel above each bank
-        c.disk("ZSK jewel bezel", (sx, 0.539, 0.300), 0.0040, 0.004, "steel", 12)
-        c.disk("ZSK jewel lamp", (sx, 0.5365, 0.300), 0.0026, 0.003, "red" if side < 0 else "yellow", 12)
-
-    # Lower center red flip-up guarded Absprengung (Emergency Stores Jettison) switch
-    c.box("Absprengung guard base", (0.0, 0.538, 0.226), (0.018, 0.008, 0.024), "red", 0.002)
-    c.box("Absprengung flip cover", (0.0, 0.530, 0.226), (0.015, 0.014, 0.022), "red", 0.002)
-    c.placard_front("Absprengung", 0.0, 0.5385, 0.197, 0.096, 0.018)
-
-    # Compact instrument-lighting rheostat knobs flanking the ZSK bottom edge
-    for side in (-1, 1):
-        c.disk("Rheostat collar", (side * 0.044, 0.540, 0.197), 0.0075, 0.004, "steel", 14)
-        c.disk("Rheostat knob", (side * 0.044, 0.534, 0.197), 0.0058, 0.009, "black", 14)
+        c.disk("Rheostat collar", (side * 0.039, 0.540, 0.197), 0.0070, 0.004, "steel", 14)
+        c.disk("Rheostat knob", (side * 0.039, 0.534, 0.197), 0.0054, 0.008, "black", 14)
 
 
 def _build_revi16b(c) -> None:
@@ -171,35 +151,23 @@ def _build_revi16b(c) -> None:
         "refl_edge",
         smooth=False,
     )
-    # Sleek slim machined Revi combiner side clips (replaces chunky crab-claw blocks, #8)
+    # Sleek low-profile beveled octagonal Revi 16B combiner base cradle (replaces boxy side posts!)
     casting_top = 0.720 + lift
+    c.box("Revi combiner base cradle", (0.0, 0.479, 0.737 + lift), (0.072, 0.010, 0.010), "black", 0.0025)
     for side in (-1, 1):
-        ear_v, ear_f = corner_ear(
-            reflector[0], reflector[1], reflector[3], side, 0.0032,
-            overlap=0.0022, outboard=0.0028, top_in=0.007, top_out=0.009,
-            below=0.003, front=0.0018, back=0.0018,
-        )
-        c.bevel(c.mesh("Revi glass ear", ear_v, ear_f, "black"), 0.0006)
-        # Sleek narrow stem joining lower corner clip directly into collimator rim
-        c.rod(
-            "Revi clip stem",
-            (side * 0.032, 0.486, casting_top + 0.002),
-            (side * 0.036, 0.482, 0.742 + lift),
-            0.0030,
-            "black",
-            10,
-        )
-        out_c = [sum(ear_v[k][i] for k in (4, 5, 6, 7)) / 4 for i in range(3)]
-        c.disk("Revi clamp screw", (out_c[0] + side * 0.0008, out_c[1], out_c[2]), 0.0015, 0.0016, "frame", 10, (1, 0, 0))
+        # Compact low-profile bottom corner spring-clip clamping ReflectorPane cleanly onto cradle
+        c.box("Revi glass clip", (side * 0.036, 0.479, 0.742 + lift), (0.005, 0.010, 0.009), "black", 0.0012)
+        c.rod("Revi cradle strut", (side * 0.026, 0.490, casting_top + 0.002), (side * 0.033, 0.479, 0.736 + lift), 0.0024, "black", 8)
+        c.disk("Revi clamp screw", (side * 0.039, 0.479, 0.742 + lift), 0.0014, 0.0014, "frame", 10, (1, 0, 0))
 
-    # Folded slim green-tinted sun filter tucked flat ahead of collimator (0 aiming obstruction)
+    # Folded slim dark-green sun filter tucked cleanly on left pivot arm ahead of collimator
     sf_pts = [
-        (-0.032, 0.512, 0.724 + lift), (0.032, 0.512, 0.724 + lift),
-        (0.032, 0.542, 0.723 + lift), (-0.032, 0.542, 0.723 + lift),
+        (-0.032, 0.512, 0.725 + lift), (0.032, 0.512, 0.725 + lift),
+        (0.032, 0.542, 0.724 + lift), (-0.032, 0.542, 0.724 + lift),
     ]
     c.mesh("Revi sun filter glass", sf_pts, [(0, 1, 2, 3)], "sun_filter", smooth=False)
-    c.rod("Revi sun filter side arm", (0.032, 0.506, 0.723 + lift), (0.032, 0.542, 0.723 + lift), 0.0015, "frame", 10)
-    c.rod("Revi sun filter hinge", (0.024, 0.506, 0.723 + lift), (0.036, 0.506, 0.723 + lift), 0.0020, "steel", 10)
+    c.rod("Revi sun filter side arm", (-0.032, 0.504, 0.725 + lift), (-0.032, 0.542, 0.724 + lift), 0.0015, "frame", 10)
+    c.rod("Revi sun filter hinge", (-0.036, 0.504, 0.725 + lift), (-0.024, 0.504, 0.725 + lift), 0.0020, "steel", 10)
 
 
 def build_panel_a8(c, ext: dict) -> None:
@@ -311,10 +279,10 @@ def build_panel_a8(c, ext: dict) -> None:
     c.box("Brandhahn slot recess", (-0.220, 0.568, 0.362), (0.008, 0.005, 0.046), "black", 0.001)
     c.strip("Brandhahn cock lever", (-0.220, 0.566, 0.362), (-0.220, 0.546, 0.378), 0.007, 0.007, "red")
     c.knob_sculpted("Brandhahn ball", -0.220, 0.544, 0.380, 0.0065, 0.0065, 0.0065, "red")
-    c.placard_front("Brandhahn", -0.214, 0.567, 0.324, 0.044, 0.015)
+    c.placard_front("Brandhahn", -0.214, 0.567, 0.324, 0.042, 0.015)
 
     # Prominent round red Notzug Fahrwerk (Emergency Gear Release) pull ring
-    c.placard_front("Notzug", -0.162, 0.567, 0.360, 0.048, 0.015)
+    c.placard_front("Notzug", -0.162, 0.567, 0.360, 0.045, 0.014)
     c.disk("Notzug boss", (-0.162, 0.570, 0.326), 0.011, 0.012, "frame", 16)
     c.rod("Notzug stem", (-0.162, 0.565, 0.326), (-0.162, 0.545, 0.326), 0.0042, "steel", 12)
     c.disk("Notzug red pull ring", (-0.162, 0.541, 0.326), 0.014, 0.008, "red", 20)
@@ -323,34 +291,34 @@ def build_panel_a8(c, ext: dict) -> None:
     pull_handle(c, "Primer pump", (-0.218, 0.575, 0.254), (0, -1, 0), "black", length=0.022, grip_w=0.026)
     pull_handle(c, "Buerstenabhebung pull", (-0.156, 0.575, 0.256), (0, -1, 0), "alloy", length=0.020, grip_w=0.024)
 
-    # 5. Starboard Spant 3 Wing: Oxygen gauges (above), Fuel Tank Selector, Oxygen Valve & Jettison Pull
-    c.placard_front("Tank", 0.164, 0.567, 0.254, 0.048, 0.017)
-    c.disk("Tank selector boss", (0.164, 0.573, 0.284), 0.010, 0.015, "brass", 18)
-    c.strip("Tank selector", (0.164, 0.562, 0.284), (0.148, 0.548, 0.304), 0.008, 0.008, "yellow")
-    c.knob_sculpted("Tank selector tip", 0.146, 0.546, 0.306, 0.006, 0.006, 0.006, "yellow")
+    # 5. Starboard Spant 3 Wing: Oxygen gauges (above), Fuel Tank Selector (clear of stbd console & pedal!), Oxygen Valve & Jettison Pull
+    c.placard_front("Tank", 0.186, 0.567, 0.256, 0.038, 0.014)
+    c.disk("Tank selector boss", (0.186, 0.573, 0.286), 0.010, 0.015, "brass", 18)
+    c.strip("Tank selector", (0.186, 0.562, 0.286), (0.172, 0.548, 0.305), 0.008, 0.008, "yellow")
+    c.knob_sculpted("Tank selector tip", 0.170, 0.546, 0.307, 0.006, 0.006, 0.006, "yellow")
 
     knurled_handwheel(
         c, "Spant 3 oxygen star valve", (0.232, 0.564, 0.354), (0, -1, 0), 0.0135, 0.0045, "blue",
         teeth=6, spokes=3, spoke_mat="alloy", hub_r=0.0052, hub_len=0.006,
     )
-    pull_handle(c, "Stores jettison pull", (0.232, 0.575, 0.286), (0, -1, 0), "red", length=0.020, grip_w=0.026)
+    pull_handle(c, "Stores jettison pull", (0.250, 0.575, 0.286), (0, -1, 0), "red", length=0.018, grip_w=0.022)
 
-    # 6. Upper-Left Brow: Tall 4-Channel SZKK 4 + Lower-Left MG 131 Indicator Lamps (CKP-02)
-    c.box("SZKK display housing", (-0.104, 0.534, 0.630), (0.128, 0.038, 0.060), "frame", 0.005)
-    c.placard_front("Szkk", -0.104, 0.512, 0.652, 0.114, 0.0184)
+    # 6. Upper-Left Brow: Compact Authentic 4-Channel SZKK 4 (NO oversized modern title banner!) + MG 131 Lamps
+    c.box("SZKK display housing", (-0.104, 0.534, 0.626), (0.118, 0.036, 0.048), "frame", 0.0045)
+    c.placard_front("Szkk", -0.104, 0.513, 0.643, 0.046, 0.010)
     # Twin MG 131 ready/firing lamps tucked on lower-left shoulder (authentic Fw 190 A-8 SZKK 4)
     for j in range(2):
-        lx = -0.152 + j * 0.015
-        c.disk("MG131 armed housing", (lx, 0.513, 0.618), 0.0048, 0.006, "black", 14)
-        c.disk("MG131 armed lamp", (lx, 0.510, 0.618), 0.0034, 0.004, "red", 14)
+        lx = -0.148 + j * 0.014
+        c.disk("MG131 armed housing", (lx, 0.514, 0.616), 0.0044, 0.006, "black", 14)
+        c.disk("MG131 armed lamp", (lx, 0.511, 0.616), 0.0031, 0.004, "red", 14)
     for i, ckey in enumerate(("CounterBarOut", "CounterBarIn", "CounterBarIn", "CounterBarOut")):
-        cx = -0.112 + i * 0.020
-        c.box("Counter aperture", (cx, 0.513, 0.625), (0.016, 0.008, 0.034), "black", 0.0015)
+        cx = -0.112 + i * 0.019
+        c.box("Counter aperture", (cx, 0.514, 0.621), (0.015, 0.008, 0.031), "black", 0.0015)
         c.badge(
             f"Counter slot {i} label",
             [
-                (cx - 0.0066, 0.5085, 0.6095), (cx + 0.0066, 0.5085, 0.6095),
-                (cx + 0.0066, 0.5085, 0.6405), (cx - 0.0066, 0.5085, 0.6405),
+                (cx - 0.0062, 0.5095, 0.6072), (cx + 0.0062, 0.5095, 0.6072),
+                (cx + 0.0062, 0.5095, 0.6348), (cx - 0.0062, 0.5095, 0.6348),
             ],
             key=ckey,
         )
@@ -358,8 +326,8 @@ def build_panel_a8(c, ext: dict) -> None:
             c.mesh(
                 "Counter glass",
                 [
-                    (cx - 0.0070, 0.507, 0.6085), (cx + 0.0070, 0.507, 0.6085),
-                    (cx + 0.0070, 0.507, 0.6415), (cx - 0.0070, 0.507, 0.6415),
+                    (cx - 0.0066, 0.508, 0.6062), (cx + 0.0066, 0.508, 0.6062),
+                    (cx + 0.0066, 0.508, 0.6358), (cx - 0.0066, 0.508, 0.6358),
                 ],
                 [(0, 1, 2, 3)],
                 "glass",

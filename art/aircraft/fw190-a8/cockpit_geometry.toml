@@ -98,6 +98,6 @@ item = [
   { name = "throttle quadrant", objects = ["Kommandogeraet throttle quadrant"], x_mid = [-0.258, 0.030], y_mid = [0.214, 0.060], z_mid = [0.384, 0.035], source = "A-8 port console" },
   { name = "canopy crank", objects = ["Canopy drive gearbox"], x_mid = [0.290, 0.030], y_mid = [0.015, 0.060], z_mid = [0.400, 0.035], source = "A-8 stbd console" },
   { name = "electrical breaker box", objects = ["Breaker enclosure"], x_mid = [0.258, 0.030], y_mid = [0.146, 0.060], z_mid = [0.376, 0.035], source = "A-8 stbd console" },
-  { name = "oxygen regulator", objects = ["Oxygen regulator body"], x_mid = [0.256, 0.030], y_mid = [-0.286, 0.060], z_mid = [0.380, 0.035], source = "Ladeplan, A-8 stbd console" },
+  { name = "weapons/pump breakers", objects = ["Weapons pump breaker housing"], x_mid = [0.258, 0.030], y_mid = [-0.136, 0.060], z_mid = [0.376, 0.035], source = "A-8 stbd console" },
   { name = "ZSK 244 switchbox", objects = ["ZSK 244 housing"], x_mid = [0.0, 0.020], y_mid = [0.562, 0.030], z_mid = [0.258, 0.030], source = "ZSK 244 A-2 plate" },
 ]
