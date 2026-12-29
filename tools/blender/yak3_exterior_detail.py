@@ -448,11 +448,11 @@ def refine_exterior_cockpit_and_pilot() -> None:
 
 def clean_control_surfaces_and_gaps() -> None:
     """EXT-11 / R1-05 / R1-10: Close top-view aileron/elevator end slits & smooth rudder lower heel step."""
-    # Expand end-cap vertices along span cleanly to seal ALL top-view daylight slits to 0 px (R1-05)
+    # Expand end-cap vertices along span cleanly to seal ALL top-view daylight slits to 0 px (R1-05 / R2-02)
     for name, exp_min, exp_max in (
         ("AileronL", 0.016, 0.026), ("AileronR", 0.026, 0.016),
         ("FlapL", 0.018, 0.014), ("FlapR", 0.014, 0.018),
-        ("ElevatorL", 0.024, 0.014), ("ElevatorR", 0.014, 0.024),
+        ("ElevatorL", 0.036, 0.014), ("ElevatorR", 0.014, 0.036),
     ):
         o = bpy.data.objects.get(name)
         if o is None or o.type != "MESH":
