@@ -318,5 +318,123 @@ public sealed class CloudMapCacheTests(Xunit.Abstractions.ITestOutputHelper outp
         Assert.Equal(VolumetricCloudModel.ShadowFarExtentM, Constant(Density, "VC_SHADOW_FAR_M"));
         Assert.Equal(VolumetricCloudModel.ShadowNearExtentM, Constant("cloud_shadow_map.gdshaderinc", "CLOUD_SHADOW_NEAR_M"));
         Assert.Equal(VolumetricCloudModel.ShadowFarExtentM, Constant("cloud_shadow_map.gdshaderinc", "CLOUD_SHADOW_FAR_M"));
+        Assert.Equal(CloudMapCache.NearExtentM, Constant("cloud_shadow_map.gdshaderinc", "CLOUD_SKYLIGHT_EXTENT_M"));
+
+        int skylightDim = int.Parse(
+            Regex.Match(
+                File.ReadAllText(Path.Combine(CloudSightTests.AssetDir("shaders"), "volumetric_clouds_shadow.glsl")),
+                @"const int VC_SKYLIGHT_DIM = (\d+);").Groups[1].Value,
+            CultureInfo.InvariantCulture);
+        Assert.Equal(128, skylightDim);
+    }
+
+    [Fact]
+    public void Silver_lining_dual_lobe_phase_peaks_near_sun_and_vanishes_wide_or_deep()
+    {
+        static double Hg(double cosTheta, double g)
+        {
+            double d = System.Math.Max(1.0 + g * g - 2.0 * g * cosTheta, 1e-4);
+            return (1.0 - g * g) / (4.0 * System.Math.PI * d * System.Math.Sqrt(d));
+        }
+
+        static double SmoothStep(double e0, double e1, double x)
+        {
+            double t = System.Math.Clamp((x - e0) / (e1 - e0), 0.0, 1.0);
+            return t * t * (3.0 - 2.0 * t);
+        }
+
+        static double SilverPhase(double cosTheta)
+        {
+            double cone = SmoothStep(0.76, 0.96, cosTheta);
+            double silver = System.Math.Min(Hg(cosTheta, 0.91), 13.0) * cone;
+            return System.Math.PI * 0.72 * silver;
+        }
+
+        static double SilverTerm(double cosTheta, double depthTo) =>
+            SilverPhase(cosTheta) * System.Math.Exp(-depthTo * 1.12);
+
+        // Zero beyond ~40 deg from the sun (preserving wide-angle Monte Carlo scattering parity).
+        Assert.Equal(0.0, SilverPhase(-1.0));
+        Assert.Equal(0.0, SilverPhase(0.0));
+        Assert.Equal(0.0, SilverPhase(0.72));
+
+        // Strong, finite, bounded forward peak at 0..8 deg for thin edges (depth_to <= 1.0),
+        // dropping cleanly near zero inside opaque backlit cores (depth_to >= 6).
+        double thin0 = SilverTerm(1.0, 0.35);
+        double thin8 = SilverTerm(System.Math.Cos(8.0 * System.Math.PI / 180.0), 0.45);
+        double thickCore = SilverTerm(1.0, 6.0);
+        Assert.True(double.IsFinite(thin0) && thin0 is > 14.0 and < 26.0);
+        Assert.True(double.IsFinite(thin8) && thin8 > 4.0);
+        Assert.True(thickCore < 0.04, $"Opaque backlit cloud cores must stay deeply shaded, got {thickCore}");
+    }
+
+    [Fact]
+    public void Octahedral_cloud_dome_mapping_round_trips_whole_sphere_and_wraps_border()
+    {
+        static (double X, double Y) Encode(double dx, double dy, double dz)
+        {
+            double sum = System.Math.Max(System.Math.Abs(dx) + System.Math.Abs(dy) + System.Math.Abs(dz), 1e-6);
+            double nx = dx / sum, ny = dy / sum, nz = dz / sum;
+            double ex = nx, ez = nz;
+            if (ny < 0.0)
+            {
+                double ox = ex, oz = ez;
+                ex = (1.0 - System.Math.Abs(oz)) * (ox >= 0.0 ? 1.0 : -1.0);
+                ez = (1.0 - System.Math.Abs(ox)) * (oz >= 0.0 ? 1.0 : -1.0);
+            }
+
+            return (ex, ez);
+        }
+
+        static (double X, double Y, double Z) Decode(double ex, double ez)
+        {
+            if (System.Math.Abs(ex) > 1.0)
+            {
+                ex = System.Math.Sign(ex) * (2.0 - System.Math.Abs(ex));
+                ez = -ez;
+            }
+
+            if (System.Math.Abs(ez) > 1.0)
+            {
+                ez = System.Math.Sign(ez) * (2.0 - System.Math.Abs(ez));
+                ex = -ex;
+            }
+
+            double vx = ex, vy = 1.0 - System.Math.Abs(ex) - System.Math.Abs(ez), vz = ez;
+            if (vy < 0.0)
+            {
+                double ox = vx, oz = vz;
+                vx = (1.0 - System.Math.Abs(oz)) * (ox >= 0.0 ? 1.0 : -1.0);
+                vz = (1.0 - System.Math.Abs(ox)) * (oz >= 0.0 ? 1.0 : -1.0);
+            }
+
+            double len = System.Math.Sqrt(vx * vx + vy * vy + vz * vz);
+            return (vx / len, vy / len, vz / len);
+        }
+
+        // Round-trip directions across upper and lower hemispheres.
+        foreach (double elDeg in new[] { -85.0, -30.0, -2.0, 0.0, 5.0, 35.0, 88.0 })
+        {
+            foreach (double azDeg in new[] { 0.0, 45.0, 127.0, 215.0, 310.0 })
+            {
+                double el = elDeg * System.Math.PI / 180.0;
+                double az = azDeg * System.Math.PI / 180.0;
+                double dx = System.Math.Cos(el) * System.Math.Cos(az);
+                double dy = System.Math.Sin(el);
+                double dz = System.Math.Cos(el) * System.Math.Sin(az);
+                (double ex, double ez) = Encode(dx, dy, dz);
+                Assert.InRange(ex, -1.0001, 1.0001);
+                Assert.InRange(ez, -1.0001, 1.0001);
+                (double rx, double ry, double rz) = Decode(ex, ez);
+                double dot = dx * rx + dy * ry + dz * rz;
+                Assert.True(dot > 0.999999, $"Round-trip error at az={azDeg}, el={elDeg}: dot={dot}");
+            }
+        }
+
+        // Verify 1-texel border wrap continuity across octahedral edge x = +1.
+        (double ax, double ay, double az0) = Decode(1.0 - 0.5 / 126.0, 0.35);
+        (double bx, double by, double bz0) = Decode(1.0 + 0.5 / 126.0, 0.35);
+        double seamDot = ax * bx + ay * by + az0 * bz0;
+        Assert.True(seamDot > 0.999, $"Octahedral border wrap discontinuity: dot={seamDot}");
     }
 }

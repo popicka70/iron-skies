@@ -90,6 +90,7 @@ public static class SkyAtmosphereApplier
     private static LinearRgb _skyLitZenith;
     private static Vector4 _skyLitCeiling;
     private static float _skyLitFlash;
+    private static int _skyLitCloudProbeRev = -1;
     private static float _refresh;
 
     /// <summary>
@@ -106,11 +107,13 @@ public static class SkyAtmosphereApplier
 
         AtmosphereFrame f = PhysicalAtmosphere.Shown;
         Vector4 ceiling = PhysicalAtmosphere.Ceiling;
+        int cloudProbeRev = CloudSunlight.ProbeRevision;
         if (!created && ReferenceEquals(_physicalSky, mat)
             && Near(_skyLitGround, f.SkyLight + f.Ground) && Near(_skyLitZenith, f.Zenith)
             && Mathf.Abs(ceiling.W - _skyLitCeiling.W) < 0.01f
             && Mathf.Abs(ceiling.Y - _skyLitCeiling.Y) < 0.015f * Mathf.Max(ceiling.Y, 0.001f)
-            && Mathf.Abs(state.LightningFlash - _skyLitFlash) < 0.01f)
+            && Mathf.Abs(state.LightningFlash - _skyLitFlash) < 0.01f
+            && cloudProbeRev == _skyLitCloudProbeRev)
         {
             return mat;
         }
@@ -120,6 +123,7 @@ public static class SkyAtmosphereApplier
         _skyLitZenith = f.Zenith;
         _skyLitCeiling = ceiling;
         _skyLitFlash = state.LightningFlash;
+        _skyLitCloudProbeRev = cloudProbeRev;
         (float mx, float my, float mz) = SkyAtmosphereModel.CurrentMoonDirection;
         (float sx, float sy, float sz) = SkyAtmosphereModel.CurrentSunDirection;
         mat.SetShaderParameter(ParamSunDir, new Vector3(sx, sy, sz));
@@ -450,6 +454,7 @@ public static class SkyAtmosphereApplier
         _lastSkyMaterial = null;
         _lastMoonIllum = float.NaN;
         _lastSkyTimeSec = float.NaN;
+        _skyLitCloudProbeRev = -1;
     }
 
     /// <summary>

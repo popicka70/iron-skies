@@ -112,16 +112,28 @@ CloudMatter matter_at(vec2 pos_en, float alt, CloudWeatherSample wf, float detai
         tex_base_noise, tex_detail_noise, tex_curl_noise);
 }
 
-// Optical depth towards the light: step 0 uses a deterministic (non-jittered) medium-detail sample
-// band-limited above the fine-octave threshold so sunlit billows get crisp self-shadowing with zero
-// shadow-jitter shimmer and minimal 3D texture traffic; farther steps use smooth density.
-float depth_to_light(vec3 start, vec3 light_dir, vec3 earth_center, float min_m, float max_m, int steps, float jitter, float footprint_m) {
+// Optical depth towards the light: steps 0..2 use deterministic (non-jittered) billow-scale detail
+// band-limited against footprint so cumulus lobes and stratocumulus crevices cast crisp self-shadows
+// even at high noon with zero shadow-jitter shimmer; step 3 uses macro matter_at so thin deck seams
+// actually let sunlight penetrate instead of being blocked by flat vc_smooth_density.
+float depth_to_light(
+    vec3 start, vec3 light_dir, vec3 earth_center, float min_m, float max_m,
+    int steps, float jitter, float footprint_m, float sheet_footprint_m)
+{
     float depth = 0.0;
     float step_len = 20.0;
     float dist = 0.0;
-    float light_foot0 = max(footprint_m * 1.5, 135.0);
+    float light_foot0 = max(footprint_m * 1.05, 52.0);
+    float light_sfoot0 = max(sheet_footprint_m * 1.05, 58.0);
+    float light_foot1 = max(footprint_m * 1.35, 88.0);
+    float light_sfoot1 = max(sheet_footprint_m * 1.35, 96.0);
+    float light_foot2 = max(footprint_m * 1.95, 148.0);
+    float light_sfoot2 = max(sheet_footprint_m * 1.95, 156.0);
+    float detail1 = 0.90 * (1.0 - smoothstep(115.0, 250.0, light_foot1));
+    float detail2 = 0.65 * (1.0 - smoothstep(155.0, 275.0, light_foot2));
     for (int i = 0; i < steps && depth < 80.0; i++) {
-        float offset = (i == 0) ? (step_len * 0.5) : (step_len * (0.25 + 0.5 * jitter));
+        bool det_step = (i == 0) || (i == 1 && detail1 > 0.01) || (i == 2 && detail2 > 0.01);
+        float offset = det_step ? (step_len * 0.5) : (step_len * (0.25 + 0.5 * jitter));
         vec3 p = start + light_dir * (dist + offset);
         float alt = height_of(p, earth_center);
         if (alt > max_m + 30.0) {
@@ -130,9 +142,18 @@ float depth_to_light(vec3 start, vec3 light_dir, vec3 earth_center, float min_m,
         if (alt >= min_m - 30.0) {
             vec2 pos_en = vec2(p.x, -p.z);
             CloudWeatherSample wf = map_at(pos_en);
-            float e = (i < 3)
-                ? matter_at(pos_en, alt, wf, i == 0 ? 0.75 : 0.0, i == 0 ? light_foot0 : 500.0, i == 0 ? light_foot0 : 500.0).ext
-                : vc_smooth_density(wf, alt);
+            float e;
+            if (i == 0) {
+                e = matter_at(pos_en, alt, wf, 0.95, light_foot0, light_sfoot0).ext;
+            } else if (i == 1) {
+                e = matter_at(pos_en, alt, wf, detail1, light_foot1, light_sfoot1).ext;
+            } else if (i == 2) {
+                e = matter_at(pos_en, alt, wf, detail2, light_foot2, light_sfoot2).ext;
+            } else if (i == 3) {
+                e = matter_at(pos_en, alt, wf, 0.0, 500.0, 500.0).ext;
+            } else {
+                e = vc_smooth_density(wf, alt);
+            }
             depth += step_len * e;
         }
         dist += step_len;
@@ -158,51 +179,96 @@ vec3 bows_of_drops(float cos_theta) {
         + vec3(0.035 * exp(-bow * bow));
 }
 
+// Spatial skylight map (spec 0084 step 6, Tile 0 in the bottom 128-row strip of tex_shadow_map):
+//   r: sky_open (0..1), g: cloud_sun_base (0..1), b: storm_cover (0..1), a: cloud_base_m.
+vec4 skylight_at(vec2 en) {
+    if (u.beam_slope.w <= 0.0) {
+        return vec4(1.0, 0.0, 0.0, 10000.0);
+    }
+    ivec2 sz = textureSize(tex_shadow_map, 0);
+    int dim = sz.x / 2;
+    if (sz.y <= dim) {
+        return vec4(1.0, 0.0, 0.0, 10000.0);
+    }
+    vec2 rel = (en - u.beam_centers.xy) / VC_NEAR_EXTENT_M;
+    float edge_w = 1.0 - smoothstep(0.42, 0.49, max(abs(rel.x), abs(rel.y)));
+    vec2 tc = clamp(rel + 0.5, vec2(0.0), vec2(1.0));
+    vec2 uv = vec2((tc.x * 127.0 + 0.5) / float(sz.x), (float(dim) + tc.y * 127.0 + 0.5) / float(sz.y));
+    vec4 s = textureLod(tex_shadow_map, uv, 0.0);
+    vec4 fallback = vec4(mix(0.35, 1.0, u.beam_share.x), 0.18 * u.beam_share.x, 0.0, 10000.0);
+    return mix(fallback, s, edge_w * u.beam_slope.w);
+}
+
 // Light that a point in a cloud sends to the eye (per unit of extinction).
 vec3 light_at(vec3 p, float alt, vec3 earth_center, CloudWeatherSample wf, CloudMatter m,
-    vec3 light_dir, vec3 phases, float min_m, float max_m, int steps, float jitter, float footprint_m)
+    vec3 light_dir, vec4 phases, float min_m, float max_m, int steps, float jitter,
+    float footprint_m, float sheet_footprint_m)
 {
     vec3 light = u.light_and_flash.rgb;
     vec3 sky = u.sky_light_and_night.rgb;
     float light_sin = max(light_dir.y, 0.0);
     bool tower = wf.storm_weight > 0.4;
     bool in_low = tower || !vc_has_mid(wf) || alt < wf.mid_base_m;
+    float deck_ext = in_low ? wf.low_ext : wf.mid_ext;
 
     // Through how much cloud the light from above and from below comes: this deck and the others.
-    vec2 around = vec2(m.above_m, m.below_m) * (in_low ? wf.low_ext : wf.mid_ext) * 0.75;
+    float local_density_ratio = clamp(m.ext / max(deck_ext, 1e-4), 0.0, 1.35);
+    vec2 around = vec2(m.above_m, m.below_m) * deck_ext * mix(0.50, 0.92, clamp(local_density_ratio, 0.0, 1.0));
     float above_deck = wf.high_depth * vc_high_cover(wf);
     if (in_low && !tower && vc_has_mid(wf)) {
         above_deck += vc_deck_depths(wf.mid_rim, wf.mid_base_m, wf.mid_top_m, wf.mid_ext, alt).x;
     }
     float below_deck = !in_low && vc_has_low(wf)
         ? vc_deck_depths(wf.low_rim, wf.low_base_m, wf.low_top_m, wf.low_ext, alt).y : 0.0;
-    // One look upwards finds the hollows between the heads (fast base-shape check, no fine detail fetches).
-    vec3 p_up = p + vec3(0.0, 75.0, 0.0);
-    float up_ext = matter_at(vec2(p_up.x, -p_up.z), alt + 75.0, wf, 0.0, 300.0, 300.0).ext;
-    around.x = max(around.x * mix(0.6, 1.0, m.sheet),
-        mix(1.0, 0.35, m.sheet) * 210.0 * up_ext);
+    // One upward look resolves billow crevices and underside thickness pockets (band-limited medium detail).
+    vec3 p_up = p + vec3(0.0, 68.0, 0.0);
+    float up_foot = max(footprint_m * 1.25, 92.0);
+    float up_sfoot = max(sheet_footprint_m * 1.25, 98.0);
+    float up_detail = 0.92 * (1.0 - smoothstep(105.0, 245.0, up_foot));
+    float up_ext = matter_at(vec2(p_up.x, -p_up.z), alt + 68.0, wf, up_detail, up_foot, up_sfoot).ext;
+    around.x = max(around.x * mix(0.55, 0.78, m.sheet),
+        mix(235.0, 185.0, m.sheet) * up_ext);
 
     float from_sky = vc_sky_share(around.x + above_deck, around.y + below_deck, m.sheet);
+    // Spatial skylight modulates ground bounce beneath thick storm cores vs bright sunlit gaps (spec 0084 step 6).
+    vec4 sl = skylight_at(vec2(p.x, -p.z));
+    float ground_lit = mix(0.42, 1.06, clamp(sl.x, 0.0, 1.0)) * (1.0 - 0.28 * clamp(sl.z, 0.0, 1.0));
     // Above a lower deck the light from below comes from its top, not from the ground.
     float deck = VC_TURN * below_deck / (VC_TURN * below_deck + 1.5);
-    vec3 below = mix(u.ground_light_and_outer.rgb, sky + light * light_sin, deck);
+    vec3 below = mix(u.ground_light_and_outer.rgb * ground_lit, sky + light * light_sin, deck);
     vec3 result = mix(below, sky, from_sky);
 
     // Decks far above are not reached by the few steps.
-    float depth = depth_to_light(p, light_dir, earth_center, min_m, max_m, steps, jitter, footprint_m)
+    float depth = depth_to_light(
+        p, light_dir, earth_center, min_m, max_m, steps, jitter, footprint_m, sheet_footprint_m)
         + above_deck / max(light_sin, 0.15);
+    // Physical local cavity occlusion: thick shaded pillows & billow troughs (high optical depth both
+    // directly overhead and toward the sun) block oblique skylight/side-scatter while sunlit rims stay untouched.
+    float up_tau = up_ext * 68.0;
+    float cavity_occ = smoothstep(1.2, 5.6, up_tau) * smoothstep(2.2, 11.5, depth);
+    float cavity_ao = mix(1.0, mix(0.64, 0.50, m.sheet), cavity_occ);
+    result *= cavity_ao;
+
     float away = min(around.y / max(light_sin, 0.15), m.ext * mix(0.5, 4.0, m.sheet) * wf.low_cell_m);
-    return result + light * (vc_sun_light(phases, depth, away, light_sin, m.sheet) + cloud_bows * exp(-depth));
+    float sun_contrib = vc_sun_light(phases, depth, away, light_sin, m.sheet)
+        * mix(1.0, mix(0.78, 0.66, m.sheet), cavity_occ);
+    return result + light * (sun_contrib + cloud_bows * exp(-depth));
 }
 
 // Share of the sun at a place in the air; cloud_sun_share() of cloud_shadow_map.gdshaderinc.
 float sun_share(vec2 en, float height) {
+    ivec2 sz = textureSize(tex_shadow_map, 0);
+    float dim_f = float(sz.x / 2);
+    float inv_w = 1.0 / float(sz.x);
+    float inv_h = 1.0 / float(sz.y);
     vec2 foot = en - u.beam_slope.xy * height;
     vec2 near_uv = (foot - u.beam_centers.xy) / VC_SHADOW_NEAR_M;
-    vec2 far_uv = clamp((foot - u.beam_centers.zw) / VC_SHADOW_FAR_M + 0.5, vec2(0.002), vec2(0.998));
+    vec2 far_uv = clamp((foot - u.beam_centers.zw) / VC_SHADOW_FAR_M + 0.5, vec2(0.0), vec2(1.0));
     bool near = max(abs(near_uv.x), abs(near_uv.y)) < 0.49;
-    vec4 deck = textureLod(tex_shadow_map, near
-        ? vec2(0.5 * (near_uv.x + 0.5), near_uv.y + 0.5) : vec2(0.5 + 0.5 * far_uv.x, far_uv.y), 0.0);
+    vec2 tile_uv = near ? clamp(near_uv + 0.5, vec2(0.0), vec2(1.0)) : far_uv;
+    float u_tex = ((near ? 0.0 : dim_f) + tile_uv.x * (dim_f - 1.0) + 0.5) * inv_w;
+    float v_tex = (tile_uv.y * (dim_f - 1.0) + 0.5) * inv_h;
+    vec4 deck = textureLod(tex_shadow_map, vec2(u_tex, v_tex), 0.0);
     float low = clamp((deck.b - height) / max(deck.b - deck.a, 20.0), 0.0, 1.0);
     float high = clamp((u.beam_slope.z - height) / max(u.beam_slope.z - deck.b, 20.0), 0.0, 1.0);
     return pow(max(deck.r, 1e-4), low) * pow(max(deck.g, 1e-4), high);
@@ -217,8 +283,8 @@ vec4 haze_light(vec3 rd, float distance_m) {
 }
 
 // Sunbeams: the haze table knows only the mean share of the sun below the clouds. Returns the light to
-// add, below zero where most of the haze on the way lies in shadow. Haze reaches to the cloud, or
-// through a gap to the scene behind it.
+// add, below zero where most of the haze on the way lies in shadow. Sunlit shafts through cloud gaps use
+// a narrower forward-scatter aerosol lobe when looking toward the sun without brightening shadowed air.
 const int BEAM_STEPS = 12;
 const float BEAM_REACH_M = 30000.0;
 
@@ -227,8 +293,8 @@ vec3 sunbeams(
 {
     float mean = u.beam_share.x;
     // Under a closed deck there are no beams, and the light of the haze comes from everywhere.
-    float strength = u.beam_slope.w * smoothstep(0.02, 0.20, mean);
-    float reach = min(transmittance > 0.3 ? scene_m : cloud_m, BEAM_REACH_M);
+    float strength = u.beam_slope.w * smoothstep(0.015, 0.14, mean);
+    float reach = mix(min(cloud_m, BEAM_REACH_M), min(scene_m, BEAM_REACH_M), smoothstep(0.15, 0.75, transmittance));
     if (strength <= 0.0 || reach < 60.0) {
         return vec3(0.0);
     }
@@ -246,15 +312,22 @@ vec3 sunbeams(
         sum += w;
         from = to;
     }
-    float change = clamp(lit / max(sum, 1.0) / max(mean, 0.05), 0.15, 3.0) - 1.0;
+    float change = clamp(lit / max(sum, 1.0) / max(mean, 0.045), 0.12, 4.2) - 1.0;
 
     vec4 haze = mix(haze_light(rd, min(cloud_m, BEAM_REACH_M)), haze_light(rd, min(scene_m, BEAM_REACH_M)), transmittance);
     float b = 1.3844 - 1.24 * cos_theta;
     float phase = 0.387267 * (1.0 + cos_theta * cos_theta) / (b * sqrt(b));
-    // Haze in shadow is not black: sky, ground and cloud light it from all sides. Below a nearly closed
-    // deck the table already holds that light.
-    vec3 around = 0.5 * (u.sky_light_and_night.rgb + u.ground_light_and_outer.rgb) * (haze.a * max(-change, 0.0) * smoothstep(0.05, 0.45, mean));
-    return (haze.rgb * (phase * change) + around) * strength;
+    // Forward-scattered crepuscular shaft enhancement applies strictly to sunlit shafts (change > 0).
+    float b_shaft = max(1.6084 - 1.56 * cos_theta, 0.03);
+    float phase_shaft = min(0.3118 / (b_shaft * sqrt(b_shaft)), 3.8);
+    float shaft_phase = mix(phase, max(phase, phase_shaft), 0.58 * smoothstep(0.35, 0.96, cos_theta));
+    float eff_phase = change > 0.0 ? shaft_phase : phase;
+    // Haze in shadow keeps sky/ground fill scaled by local spatial skylight so storm shadows never brighten.
+    vec4 sl = skylight_at(vec2(ro.x + rd.x * min(reach * 0.35, 6000.0), -(ro.z + rd.z * min(reach * 0.35, 6000.0))));
+    float shadow_fill = mix(0.28, 0.85, clamp(sl.x, 0.0, 1.0));
+    vec3 around = 0.42 * shadow_fill * (u.sky_light_and_night.rgb + u.ground_light_and_outer.rgb)
+        * (haze.a * max(-change, 0.0) * smoothstep(0.05, 0.45, mean));
+    return (haze.rgb * (eff_phase * change) + around) * strength;
 }
 
 // Light of a flash inside a cloud (spec 0086). Drops absorb nothing, so the light wanders outwards until
@@ -439,7 +512,7 @@ void main() {
 
     vec3 light_dir = u.light_dir_and_elev.xyz;
     float cos_theta = dot(rd, light_dir);
-    vec3 phases = vc_sun_phases(cos_theta);
+    vec4 phases = vc_sun_phases(cos_theta);
     cloud_bows = bows_of_drops(cos_theta);
 
     vec3 accum_col = vec3(0.0);
@@ -583,7 +656,7 @@ void main() {
             vec3 p_lit = p - rd * back_m;
             vec3 radiance = light_at(
                 p_lit, alt - rd.y * back_m, earth_center, wf, m, light_dir, phases,
-                shell_min_m, shell_max_m, light_steps, jitters.y, footprint_m);
+                shell_min_m, shell_max_m, light_steps, jitters.y, footprint_m, sheet_footprint_m);
             radiance += vec3(0.10, 0.62, 0.40) * (u.glow_time_and_air.x * 0.12);
             radiance += flash_light(p_lit, alt - rd.y * back_m);
 

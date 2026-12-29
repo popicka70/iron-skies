@@ -31,6 +31,13 @@ public static class CloudSunlight
     /// <summary>Mean share of the sun on the ground below the clouds.</summary>
     public static float MeanShare => s_light.Y;
 
+    /// <summary>
+    /// Monotonic revision bumped (throttled) whenever the cloud reflection dome in the active atlas updates,
+    /// or zero when no cloud atlas is active. Used by <see cref="SkyAtmosphereApplier"/> to dirty-check
+    /// cubemap refreshes without per-frame churn (spec 0084 step 11 / spec 0155).
+    /// </summary>
+    public static int ProbeRevision { get; private set; }
+
     /// <summary>No clouds: the state of a scene without weather.</summary>
     public static void Reset() => Publish(default, 1.0f, 1.0f, 1.0f, roundWorld: false);
 
@@ -41,6 +48,7 @@ public static class CloudSunlight
     public static void Publish(
         in CloudShadowBinding map, float cameraShare, float belowClouds, float effectShare, bool roundWorld)
     {
+        ProbeRevision = map.First is null ? 0 : map.ProbeRevision;
         Vector4 slope = map.First is null
             ? default
             : new Vector4(map.Slope.X, map.Slope.Y, map.TopM, map.ShowSecond ? -map.Strength : map.Strength);

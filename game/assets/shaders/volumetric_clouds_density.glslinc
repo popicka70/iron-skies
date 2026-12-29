@@ -185,12 +185,21 @@ float vc_low_reach(vec4 family) {
     return mix(1.0, VC_HEAP_REACH, family.z);
 }
 
-// Low deck at a place: lumps of a sheet, 1 in the middle of an element and 0 in the seams between them.
-// Elements are 1.3 km wide in stratocumulus; stratus has long, weak waves.
-float vc_sheet_lump(vec2 adv_en, vec4 family, sampler3D base_noise_tex) {
+// Low deck at a place: multi-scale lumps of a sheet, 1 in the middle of an element and 0 in the seams.
+// Uses all three Worley octaves packed in base_noise_tex (.g 1.3 km, .b 640 m, .a 320 m), band-limited
+// solely against sheet_foot so coarse search and fine march agree identically while overhead stratocumulus
+// resolves rich cellular billows and thin crevices with zero horizon aliasing (spec 0155).
+float vc_sheet_lump(vec2 adv_en, vec4 family, float sheet_foot, sampler3D base_noise_tex) {
     vec4 n = textureLod(base_noise_tex, vec3(vc_rot_neg(adv_en) / VC_BASE_TILE_M, 0.37), 0.0);
-    float cells = smoothstep(0.16, 0.62, n.g);
-    float waves = textureLod(base_noise_tex, vec3(vc_rot_pos(adv_en) / VC_CELL2D_SMALL_M, 0.47), 0.0).r * 0.7 + n.b * 0.3;
+    float w_sub = 1.0 - smoothstep(260.0, 720.0, sheet_foot);
+    float w_tuft = 1.0 - smoothstep(115.0, 320.0, sheet_foot);
+    float c0 = smoothstep(0.14, 0.78, n.g);
+    float c1 = mix(0.50, smoothstep(0.16, 0.78, n.b), w_sub);
+    float c2 = mix(0.50, smoothstep(0.18, 0.78, n.a), w_tuft);
+    // Gentle stretch preserves cellular range without vertical curtain streaks on side views.
+    float cells = smoothstep(0.10, 0.88, c0 * 0.54 + c1 * 0.30 + c2 * 0.16);
+    float waves_macro = textureLod(base_noise_tex, vec3(vc_rot_pos(adv_en) / VC_CELL2D_SMALL_M, 0.47), 0.0).r;
+    float waves = smoothstep(0.12, 0.88, waves_macro * 0.62 + c1 * 0.25 + c2 * 0.13);
     return mix(waves, cells, family.y / max(family.x + family.y, 1e-3));
 }
 
@@ -238,7 +247,7 @@ CloudMatter vc_sample_matter(
     float fine_detail_w = detail_pos * (1.0 - smoothstep(45.0, 130.0, footprint_m));
     float micro_detail_w = detail_pos * (1.0 - smoothstep(14.0, 44.0, footprint_m));
 
-    if (has_low && alt_msl_m >= wf.low_base_m - 100.0 && alt_msl_m <= low_top_m + 340.0) {
+    if (has_low && alt_msl_m >= wf.low_base_m - 140.0 && alt_msl_m <= low_top_m + 340.0) {
         vec2 adv_en = pos_en_m + low_adv_en_m;
         vec2 curl = textureLod(curl_tex, adv_en / VC_CURL_TILE_M, 0.0).rg * 2.0 - 1.0;
         float flat_w = family.x + family.y;
@@ -248,7 +257,7 @@ CloudMatter vc_sample_matter(
         float rim_share = vc_low_rim_share(family);
         float boil = time_sec * 0.0025;
 
-        // The base is flat, with a slow wave of a few dozen metres.
+        // The base is flat on macro scale, with a slow wave of a few dozen metres.
         float wave = textureLod(base_noise_tex, vec3(vc_rot_neg(adv_en) / VC_MESO_TILE_M, 0.31), 0.0).r - 0.5;
         float base_m = wf.low_base_m + wave * 50.0;
         float full_m = max(low_top_m - base_m, 60.0);
@@ -265,12 +274,13 @@ CloudMatter vc_sample_matter(
             float h = clamp(above_base / full_m, 0.0, 1.0);
             float inset = mix(mix(vc_dome_inset(h, rim_share, reach), vc_tower_inset(h), tower), vc_anvil_inset(h), anvil_top);
             float dist_m = (wf.low_rim - inset) * unit_m - max(above_base - full_m, 0.0);
-            if (above_base > 0.0 && dist_m > mix(-480.0, -960.0, storm)) {
+            if (above_base > -80.0 && dist_m > mix(-600.0, -1050.0, storm)) {
                 // Upper parts lean with the wind. Turrets of 1.3 km on big clouds, of 640 m on small ones,
                 // rounder and stronger towards the top.
                 vec2 lean_en = adv_en - flow_dir * (h * 160.0);
                 vec3 at = vec3(vc_rot_neg(lean_en + curl * 120.0), alt_msl_m);
                 float upper = smoothstep(0.02, 0.35, h);
+                float base_band = 1.0 - smoothstep(0.18, 0.46, h);
                 float small = 1.0 - smoothstep(1500.0, 3000.0, cell_m);
                 float bend = textureLod(base_noise_tex, at / (0.5 * VC_BASE_TILE_M), 0.0).g - 0.45;
                 float turrets = bend * mix(mix(320.0, 420.0, small), 300.0, storm);
@@ -281,92 +291,129 @@ CloudMatter vc_sample_matter(
                 if (storm > 0.01) {
                     turrets += storm * (textureLod(base_noise_tex, at / (3.0 * VC_BASE_TILE_M), 0.0).g - 0.45) * 1900.0;
                 }
-                dist_m += mix(0.55, 1.0, upper) * turrets + search * 235.0;
+                dist_m += mix(0.62, 1.0, upper) * turrets + search * 285.0;
+
+                // Lumpy undulating underside turbulence while preserving flat condensation macro-height (spec 0155).
+                float base_relief = bend * 26.0 * (1.0 - 0.45 * storm) + search * 76.0;
+                float density_mod = 1.0;
 
                 // Multi-scale cauliflower knobs (320 m -> 160 m -> 128 m -> 64 m -> 32 m), strictly band-limited
-                // by pixel footprint so close clouds are crisp and distant ones never shimmer.
-                if (med_detail_w > 0.005 && dist_m > -235.0 && dist_m < 290.0) {
+                // by pixel footprint so close clouds and undersides are crisp and distant ones never shimmer.
+                bool near_surface = (dist_m > -265.0 && dist_m < 320.0) || (base_band > 0.02 && above_base < 270.0);
+                if (med_detail_w > 0.005 && near_surface) {
                     vec4 dn = textureLod(detail_noise_tex,
                         vec3(lean_en, alt_msl_m + 160.0 * bend) / VC_DETAIL_MED_M - vec3(0.0, 0.0, boil), 0.0);
-                    float knobs = (dn.r - 0.38) * 145.0;
-                    float shreds = (dn.a - 0.5) * 190.0;
+                    float knobs = (dn.r - 0.41) * 182.0;
+                    float shreds = (dn.a - 0.5) * 185.0;
+                    float under_detail = (dn.r - 0.44) * 36.0 + (dn.a - 0.50) * 24.0;
+                    float billow_core = dn.r * 0.60 + dn.g * 0.40;
                     if (fine_detail_w > 0.01) {
-                        knobs += (fine_detail_w / max(med_detail_w, 1e-4)) * (dn.g - 0.42) * 55.0;
-                        vec4 fn = textureLod(detail_noise_tex,
-                            vec3(lean_en.yx, alt_msl_m + 90.0 * bend) / VC_DETAIL_FINE_M - vec3(0.0, 0.0, boil * 1.6), 0.0);
                         float f_rel = fine_detail_w / max(med_detail_w, 1e-4);
                         float m_rel = micro_detail_w / max(med_detail_w, 1e-4);
-                        knobs += f_rel * (fn.r - 0.40) * 82.0
-                            + m_rel * ((fn.g - 0.45) * 44.0 + (fn.b - 0.48) * 20.0);
+                        knobs += f_rel * (dn.g - 0.43) * 66.0;
+                        vec4 fn = textureLod(detail_noise_tex,
+                            vec3(lean_en.yx, alt_msl_m + 90.0 * bend) / VC_DETAIL_FINE_M - vec3(0.0, 0.0, boil * 1.6), 0.0);
+                        knobs += f_rel * (fn.r - 0.42) * 96.0
+                            + m_rel * ((fn.g - 0.45) * 48.0 + (fn.b - 0.48) * 24.0);
                         shreds += f_rel * (fn.a - 0.5) * 90.0;
+                        under_detail += f_rel * ((dn.g - 0.45) * 18.0 + (fn.r - 0.44) * 22.0 + (fn.a - 0.50) * 12.0)
+                            + m_rel * (fn.g - 0.46) * 11.0;
+                        billow_core = mix(billow_core, billow_core * 0.56 + fn.r * 0.30 + fn.g * 0.14, 0.80 * f_rel);
                     }
-                    dist_m += med_detail_w * mix(shreds * 0.6, knobs, upper) * mix(1.0, 0.65, storm);
+                    dist_m += med_detail_w * mix(shreds * 0.44 + knobs * 0.56, knobs, upper) * mix(1.0, 0.68, storm);
+                    base_relief += med_detail_w * under_detail * 0.82 * (1.0 - 0.45 * storm);
+                    float shell_w = max(base_band, 1.0 - smoothstep(45.0, 280.0, dist_m));
+                    float core_s = smoothstep(0.18, 0.82, billow_core);
+                    density_mod = mix(1.0,
+                        clamp(0.24 + 1.18 * core_s + 0.24 * (dn.a - 0.5), 0.20, 1.42),
+                        med_detail_w * shell_w * (1.0 - 0.35 * storm));
                 }
 
                 // Crisp condensation boundary up close, widening smoothly with pixel footprint at range.
-                float edge_m = max(mix(52.0, 16.0, upper), footprint_m * 1.15);
-                float heap = smoothstep(0.0, edge_m, dist_m) * smoothstep(0.0, min(full_m * 0.25, 28.0), above_base);
+                float eff_above_base = above_base + base_relief * base_band;
+                float edge_m = max(mix(38.0, 14.0, upper), footprint_m * 1.05);
+                float base_edge_m = max(min(full_m * 0.22, 24.0), footprint_m * 0.85);
+                float heap_rim_guard = smoothstep(-VC_RIM_REACH, -VC_RIM_REACH + 0.14, wf.low_rim);
+                float heap = smoothstep(0.0, edge_m, dist_m) * smoothstep(0.0, base_edge_m, eff_above_base) * heap_rim_guard;
                 float left = 1.0 - clamp(wf.low_rim / reach, 0.0, 1.0);
                 float top_share = mix(rim_share + (1.0 - rim_share) * (1.0 - left * left * left),
                     mix(VC_TOWER_RIM, 1.0, clamp(wf.low_rim / VC_TOWER_REACH, 0.0, 1.0)), tower);
                 float top_m = base_m + full_m * top_share;
-                d = heap * (1.0 - flat_w) * mix(0.6, 1.0, smoothstep(0.0, 0.40, h));
+                d = heap * (1.0 - flat_w) * mix(0.62, 1.0, smoothstep(0.0, 0.36, h)) * density_mod;
                 above_m = max(top_m - alt_msl_m, min(dist_m, 200.0));
             }
         }
         if (flat_w > 0.01) {
-            // Sheets: the noise lifts and lowers the top and sculpts stratocumulus rims. Horizontal detail
-            // band-limits against the projected sheet footprint so grazing horizon views never shimmer.
+            // Sheets: multi-scale cellular top & underside billow sculpting + optical-thickness pockets so
+            // overhead stratocumulus decks show rich billowing dark/bright undersides instead of flat grey slabs.
+            // Horizontal detail band-limits against the projected sheet footprint so horizon views never shimmer.
             float sheet_foot = max(footprint_m, sheet_footprint_m * 0.65);
+            float s_macro_w = 1.0 - smoothstep(260.0, 720.0, sheet_foot);
             float s_med_w = detail_pos * (1.0 - smoothstep(110.0, 320.0, sheet_foot));
             float s_fine_w = detail_pos * (1.0 - smoothstep(45.0, 130.0, sheet_foot));
             float s_micro_w = detail_pos * (1.0 - smoothstep(16.0, 48.0, sheet_foot));
 
-            float lump = vc_sheet_lump(adv_en, family, base_noise_tex);
+            float lump = vc_sheet_lump(adv_en, family, sheet_foot, base_noise_tex);
             float rim = wf.low_rim + 0.9 * family.y * (lump - 0.55) * (1.0 - smoothstep(0.3, 1.2, wf.low_rim));
             float lobes = textureLod(base_noise_tex, vec3(vc_rot_pos(adv_en + curl * 260.0) / VC_CELL2D_SMALL_M, 0.47), 0.0).r;
-            float dist_m = rim * unit_m + (lobes - 0.52) * 700.0 + search * 240.0;
-            float thick_m = full_m * mix(1.0, mix(0.72, 0.30, family.y), 1.0 - lump);
+            float dist_m = rim * unit_m + (lobes - 0.52) * 700.0 + search * 255.0;
+            float thick_m = full_m * mix(1.0, mix(0.68, 0.26, family.y), 1.0 - lump);
             float left = 1.0 - clamp(dist_m / unit_m, 0.0, 1.0);
             thick_m *= rim_share + (1.0 - rim_share) * (1.0 - left * left * left);
-            float sheet_base_m = base_m + full_m * 0.22 * family.y * (1.0 - lump);
+            float sheet_base_m = base_m + full_m * mix(0.06, 0.20, family.y) * (1.0 - lump);
             float top_m = sheet_base_m + thick_m;
-            // Gate strictly below the max positive (ragged*2 + side_billow <= 220 m) so no vertical clip step forms.
-            if (dist_m > -280.0 && alt_msl_m < top_m + 150.0 && alt_msl_m > sheet_base_m - 80.0) {
+            // Gates strictly enclose max relief, under_relief, and ragged*2 + side_billow so zero terraces form.
+            if (dist_m > -300.0 && alt_msl_m < top_m + 220.0 && alt_msl_m > sheet_base_m - 115.0) {
                 float scale = min(full_m / 400.0, 1.0);
-                float relief = (textureLod(base_noise_tex, vec3(vc_rot_neg(adv_en), alt_msl_m) / (0.5 * VC_BASE_TILE_M), 0.0).g - 0.45)
-                    * mix(70.0, 175.0, family.y) + search * 120.0;
+                vec4 b3 = textureLod(base_noise_tex, vec3(vc_rot_neg(adv_en), alt_msl_m) / (0.5 * VC_BASE_TILE_M), 0.0);
+                float relief = (b3.g - 0.45) * mix(65.0, 165.0, family.y) + search * 130.0;
+                float under_relief = (b3.g - 0.46) * mix(22.0, 46.0, family.y) * s_macro_w + search * 88.0;
                 float ragged = search * 60.0;
                 float side_billow = 0.0;
+                float cell_var = 0.50;
                 if (s_med_w > 0.005) {
                     vec4 dn = textureLod(detail_noise_tex, vec3(adv_en, alt_msl_m) / VC_DETAIL_MED_M - vec3(0.0, 0.0, boil), 0.0);
                     relief += s_med_w * (dn.r - 0.38) * mix(36.0, 82.0, family.y);
+                    under_relief += s_med_w * ((dn.r - 0.44) * mix(18.0, 42.0, family.y)
+                        + (dn.a - 0.50) * mix(12.0, 24.0, family.y));
                     ragged = s_med_w * (dn.a - 0.5) * 70.0;
                     side_billow = s_med_w * (dn.r - 0.42) * 110.0 * family.y;
+                    cell_var = mix(0.50, smoothstep(0.18, 0.82, dn.r * 0.56 + dn.g * 0.26 + dn.a * 0.18), s_med_w);
                     if (s_fine_w > 0.01) {
                         relief += s_fine_w * (dn.g - 0.42) * mix(14.0, 38.0, family.y);
                         vec4 fn = textureLod(detail_noise_tex,
                             vec3(adv_en.yx, alt_msl_m) / VC_DETAIL_FINE_M - vec3(0.0, 0.0, boil * 1.6), 0.0);
                         relief += s_fine_w * mix(16.0, 42.0, family.y) * (fn.r - 0.40)
                             + s_micro_w * mix(8.0, 22.0, family.y) * (fn.g - 0.45);
+                        under_relief += s_fine_w * ((dn.g - 0.45) * mix(9.0, 20.0, family.y)
+                            + (fn.r - 0.44) * mix(11.0, 24.0, family.y) + (fn.a - 0.50) * 14.0)
+                            + s_micro_w * (fn.g - 0.45) * mix(5.0, 12.0, family.y);
                         ragged += s_fine_w * (fn.a - 0.5) * 36.0;
                         side_billow += (s_fine_w * (fn.r - 0.42) * 58.0 + s_micro_w * (fn.g - 0.45) * 28.0) * family.y;
+                        float fine_var = smoothstep(0.16, 0.84, fn.r * 0.62 + fn.g * 0.38);
+                        cell_var = mix(cell_var, cell_var * 0.54 + fine_var * 0.46, 0.86 * (s_fine_w / max(s_med_w, 1e-4)));
                     }
                 }
                 float to_top_m = top_m + relief * scale - alt_msl_m;
-                float to_base_m = alt_msl_m - sheet_base_m + ragged * scale;
+                float to_base_m = alt_msl_m - sheet_base_m + under_relief * scale;
                 float top_edge = max(mix(28.0, 14.0, family.y), footprint_m * 1.0);
+                float base_edge = max(mix(42.0, 16.0, family.y) * scale, footprint_m * 0.88);
                 float rim_edge = max(mix(95.0, 42.0, family.y), sheet_foot * 0.90);
                 // Smoothly zero density before wf.low_rim reaches -VC_RIM_REACH so the vc_has_low gate
                 // never clips billowing rims along a hard CloudMap texel edge.
                 float rim_guard = smoothstep(-VC_RIM_REACH, -VC_RIM_REACH + 0.16, wf.low_rim);
                 float sheet = smoothstep(0.0, top_edge, to_top_m)
-                    * smoothstep(0.0, mix(65.0, 36.0, family.y) * scale, to_base_m)
+                    * smoothstep(0.0, base_edge, to_base_m)
                     * smoothstep(0.0, rim_edge, dist_m + ragged * 2.0 + side_billow)
                     * rim_guard;
                 float share = clamp(to_base_m / max(thick_m, 1.0), 0.0, 1.0);
-                d += sheet * flat_w * mix(0.6, 1.0, smoothstep(0.0, 0.40, share));
-                above_m = mix(above_m, max(to_top_m, 0.0), flat_w);
+                float pocket_amp = mix(0.44, 1.18, family.y);
+                // Weight 3D cell_var heavily over 2D lump so side views of stratocumulus never show vertical streaks.
+                float sheet_pocket = clamp(
+                    1.0 + pocket_amp * ((lump - 0.50) * 0.38 + (cell_var - 0.50) * 1.32),
+                    mix(0.44, 0.15, family.y), 1.52);
+                d += sheet * flat_w * mix(0.64, 1.0, smoothstep(0.0, 0.34, share)) * sheet_pocket;
+                above_m = mix(above_m, max(to_top_m, 0.0) * mix(0.42, 1.35, clamp(sheet_pocket / 1.45, 0.0, 1.0)), flat_w);
             }
         }
         if (d > 0.001) {
@@ -420,22 +467,30 @@ CloudMatter vc_sample_matter(
         float mid_rim_guard = mix(1.0, smoothstep(-VC_RIM_REACH, -VC_RIM_REACH + 0.20, wf.mid_rim), w_ac);
         float inside = wf.mid_rim + 1.45 * w_ac * (lump - 0.62) * (1.0 - 0.7 * smoothstep(0.4, 1.6, wf.mid_rim))
             - vc_dome_inset(h, rim_share, 1.0);
-        float search_pad_m = search * 45.0;
+        float search_pad_m = search * 55.0;
         if (inside > -VC_RIM_REACH && alt_msl_m > base_m - search_pad_m && alt_msl_m < base_m + thick_m + search_pad_m) {
-            float s = inside + (sheet.r - 0.52) * 0.9 * (1.0 - w_lens) + search * 0.22 * w_ac;
+            float s = inside + (sheet.r - 0.52) * 0.9 * (1.0 - w_lens) + search * 0.24 * w_ac;
             vec4 dn = vec4(0.5);
             vec4 fn = vec4(0.5);
             bool sampled_dn = false;
-            if (s > -0.22 && ac_med_w > 0.005 && w_lens < 0.9) {
+            float ac_under_h = 0.0;
+            float ac_pocket = 1.0;
+            if (s > -0.24 && ac_med_w > 0.005 && w_lens < 0.9) {
                 dn = textureLod(detail_noise_tex, vec3(warped / VC_DETAIL_MED_M, alt_msl_m / VC_DETAIL_MED_M), 0.0);
                 sampled_dn = true;
-                float lobe_disp = (dn.r - 0.45) * 0.18;
+                float lobe_disp = (dn.r - 0.45) * 0.20;
+                float ac_core = dn.r * 0.62 + dn.g * 0.38;
+                ac_under_h = (dn.r - 0.45) * 0.14 * ac_med_w * w_ac;
                 if (ac_fine_w > 0.01) {
+                    float f_rel = ac_fine_w / max(ac_med_w, 1e-4);
                     fn = textureLod(detail_noise_tex, vec3(warped.yx / VC_DETAIL_FINE_M, alt_msl_m / VC_DETAIL_FINE_M), 0.0);
-                    lobe_disp += (ac_fine_w / max(ac_med_w, 1e-4)) * (fn.r - 0.45) * 0.11;
+                    lobe_disp += f_rel * (fn.r - 0.45) * 0.12;
+                    ac_under_h += f_rel * (fn.r - 0.45) * 0.08 * ac_med_w * w_ac;
+                    ac_core = mix(ac_core, ac_core * 0.62 + fn.r * 0.38, 0.72 * f_rel);
                 }
                 // Displace altocumulus lobes slightly before clamping so Worley facets break into fluffy puffs.
                 s += lobe_disp * ac_med_w * w_ac;
+                ac_pocket = mix(1.0, clamp(0.46 + 0.88 * ac_core, 0.34, 1.28), ac_med_w * w_ac);
             }
             float ramp = mix(mix(0.50, mix(0.34, 0.48, 1.0 - ac_cell_band), w_ac), 0.16, w_lens);
             float d = clamp(s / ramp, 0.0, 1.0) * mid_rim_guard;
@@ -447,10 +502,11 @@ CloudMatter vc_sample_matter(
                     cut = mix(cut, cut * 0.48 + fine_cut * 0.52, 0.68 * fine_mix);
                 }
                 float surface = 1.0 - smoothstep(0.20, 0.95, d);
-                d = vc_remap_clamped(d, cut * mix(0.32, 0.56, w_ac) * ac_med_w * surface, 1.0, 0.0, 1.0);
+                d = vc_remap_clamped(d, cut * mix(0.32, 0.58, w_ac) * ac_med_w * surface, 1.0, 0.0, 1.0);
             }
             if (search < 0.5) {
-                d *= smoothstep(0.0, 0.14, h) * (1.0 - smoothstep(0.82, 1.0, h));
+                float h_eff = clamp(h + ac_under_h, 0.0, 1.0);
+                d *= smoothstep(0.0, 0.14, h_eff) * (1.0 - smoothstep(0.82, 1.0, h_eff)) * ac_pocket;
             }
             float ext = d * wf.mid_ext * mid_w * min(full_m / element_m, 3.0);
             if (ext > m.ext) {
