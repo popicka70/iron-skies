@@ -1,14 +1,17 @@
 # ADR-0041: living weather — cloud types, one shared cloud field and light that follows from it
 
 - **Status:** Accepted (extends [ADR-0040](0040-photoreal-rendering-architecture.md); replaces the
-  cloud part of its step P5)
+  cloud part of its step P5; amended by [ADR-0067](0067-photoreal-finish-atmosphere-clouds-bocage-and-materials.md))
 - **Date:** 2026-12-23
 - **Area:** atmosphere, weather, rendering, flight model, AI, multiplayer, UI
 - **Related:** [ADR-0004](0004-networking.md),
   [ADR-0024](0024-realistic-aircraft-visibility-and-spotting.md),
+  [ADR-0067](0067-photoreal-finish-atmosphere-clouds-bocage-and-materials.md),
   [spec 0024](../specs/0024-regional-variable-weather.md),
   [spec 0028](../specs/0028-volumetric-3d-clouds.md),
   [spec 0058](../specs/0058-realistic-clouds-and-synoptic-weather-maps.md),
+  [spec 0154](../specs/0154-photoreal-atmosphere-tonemap-bloom-and-optical-finish.md),
+  [spec 0155](../specs/0155-volumetric-cloud-underside-relief-silver-lining-and-skylight.md),
   [weather wiki](../wiki/weather-and-clouds.md)
 
 ## Context
@@ -117,6 +120,8 @@ Requires the ADR-0040 atmosphere and exposure (step P1).
 | W6 | Turbulence, icing, AI, flak and spotting | [0087](../specs/0087-weather-effects-on-flight-and-combat.md) | W1 |
 
 W0, W1, W4 and W6 do not depend on new rendering and can run beside ADR-0040.
+
+- **Amended 2026-12-29 ([ADR-0067](0067-photoreal-finish-atmosphere-clouds-bocage-and-materials.md)):** extends W2 and W3 via [spec 0155](../specs/0155-volumetric-cloud-underside-relief-silver-lining-and-skylight.md) (`St`/`Sc`/`Cu` underside billow relief, local billow self-shadowing, dual-lobe Mie silver lining, double-buffered spatial skylight map, sun-gap crepuscular shafts, and clouds mirrored in the aircraft reflection probe), paired with shadow-aware foreground haze and high-threshold HDR optical bloom in [spec 0154](../specs/0154-photoreal-atmosphere-tonemap-bloom-and-optical-finish.md), keeping the `3.0 / 4.0 ms` cloud budget and physical-only light invariant.
 
 **Review.** Twelve weather views join the ADR-0040 reference set, matched to openly licensed photographs
 and judged the same way: at least 9 of 12 wins and no view clearly worse. A cloud type ships only when
