@@ -476,6 +476,15 @@ def clean_control_surfaces_and_gaps() -> None:
         me.polygons.foreach_set("use_smooth", [True] * len(me.polygons))
         me.set_sharp_from_angle(angle=math.radians(32))
 
+    # R2-02: Close the 6.2 mm vertical daylight slit inside ExteriorStatic horizontal-tailplane tip (x=±1.4595..±1.4657)
+    es = bpy.data.objects.get("ExteriorStatic")
+    if es is not None and es.type == "MESH":
+        with world_bmesh(es) as bm_es:
+            for v in bm_es.verts:
+                if v.co.y < -4.24 and 1.454 <= abs(v.co.x) <= 1.462:
+                    v.co.x += math.copysign(0.012, v.co.x)
+            bmesh.ops.recalc_face_normals(bm_es, faces=bm_es.faces)
+
     # R1-10: Smooth lower tailcone heel into rudder lower edge (z = -0.183) with zero square step notch
     fr = bpy.data.objects.get("FuselageRear")
     if fr is not None and fr.type == "MESH":
