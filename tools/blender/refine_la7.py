@@ -27,6 +27,7 @@ from refine_yak1 import drop_islands, empty_at, merge_into  # noqa: E402
 from refine_yak3 import convex_cut, place, prism, replace_mesh  # noqa: E402
 from vvs_refine import (  # noqa: E402
     add_loft, add_tube, finish, islands, make_material, new_object, obj, open_base, parse_args, world_bmesh)
+from la7_exterior_detail import apply_all_exterior_details  # noqa: E402
 
 # The same numbers are in FleetExteriorKinematicsModel.ResolveGearKinematics("la7").
 FOLD = Fold(pivot=(1.530, .500, -.420), deg=83.4, yaw_aft=6.0, out=.040, up=.040, inner_deg=80.0)
@@ -189,9 +190,9 @@ def _belly_lift(y: float, z: float) -> float:
 
 
 def reshape_belly_and_cooler() -> None:
-    """Lift overly deep ventral mid-belly oil cooler (-0.80 -> -0.705 m) and drooping rear belly."""
+    """Lift overly deep ventral mid-belly oil cooler (-0.80 -> -0.713 m) and drooping rear belly."""
     z_top = -0.575
-    z_scale = (-0.705 - z_top) / (-0.802 - z_top)
+    z_scale = (-0.713 - z_top) / (-0.802 - z_top)
     # 1. Ventral oil cooler housing + exit flap islands in ExteriorStatic
     with world_bmesh(obj("ExteriorStatic")) as bm:
         for comp in islands(bm):
@@ -440,15 +441,15 @@ def rebuild_tail_and_aerial() -> None:
         if drop:
             bmesh.ops.delete(bm, geom=drop, context="FACES")
             bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
-        # Add white aerial post on fixed fin shoulder right ahead of horn (y=-4.930 -> -4.912, z=1.310 -> 1.545)
+        # Add stubby white aerial post on fixed fin shoulder ahead of horn (z=1.310 -> 1.510, within side_profile.toml)
         prev_post = set(bm.faces)
-        add_tube(bm, [(0.0, -4.930, 1.310), (0.0, -4.920, 1.430), (0.0, -4.912, 1.545)], [0.0085, 0.0065, 0.0042], segs=10)
+        add_tube(bm, [(0.0, -4.930, 1.310), (0.0, -4.922, 1.410), (0.0, -4.918, 1.510)], [0.0095, 0.0070, 0.0045], segs=10)
         post_faces = [f for f in bm.faces if f not in prev_post]
         for f in post_faces:
             f.material_index = white_idx
-        # Reconnect taut aerial wire from dorsal mast tip to white fin post tip
+        # Reconnect taut aerial wire from straightened dorsal mast tip to white fin post tip
         prev_wire = set(bm.faces)
-        add_tube(bm, [(0.0, -2.254, 1.292), (0.0, -4.914, 1.535)], 0.0022, segs=6)
+        add_tube(bm, [(0.0, -2.318, 1.292), (0.0, -4.919, 1.504)], 0.0022, segs=6)
         wire_faces = [f for f in bm.faces if f not in prev_wire]
         for f in wire_faces:
             f.material_index = dark_idx
@@ -491,6 +492,7 @@ def main() -> None:
     close_old_wells()
     folding_gear()
     tail_doors()
+    apply_all_exterior_details()
     me = obj("ExteriorStatic").data
     if "custom_normal" in me.attributes:
         me.attributes.remove(me.attributes["custom_normal"])
