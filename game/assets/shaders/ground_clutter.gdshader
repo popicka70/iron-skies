@@ -113,7 +113,9 @@ void fragment() {
 
 	float rough = 0.76;
 	float spec = 0.16;
-	float sss = sun_sss_strength * (0.25 + 0.75 * v_tip) * night_gain;
+	vec3 to_frag = mat3(INV_VIEW_MATRIX) * VERTEX;
+	float backlit = pow(clamp(dot(normalize(to_frag), atmo_sun.xyz), 0.0, 1.0), 2.2);
+	float sss = sun_sss_strength * (0.28 + 0.72 * v_tip) * (1.0 + 0.90 * backlit) * night_gain;
 
 	vec4 on_ground = ground_weather(v_world_pos, 0.0);
 	float weather_wetness = on_ground.x, weather_snow = on_ground.z;
@@ -134,7 +136,8 @@ void fragment() {
 	AO_LIGHT_AFFECT = 0.35;
 	ROUGHNESS = rough;
 	SPECULAR = spec;
-	BACKLIGHT = col * vec3(1.32, 1.46, 0.50) * sss;
-	FOG = atmo_fog(mat3(INV_VIEW_MATRIX) * VERTEX, ALBEDO);
-	direct_sun = vec2(sun_factor(CAMERA_POSITION_WORLD + mat3(INV_VIEW_MATRIX) * VERTEX), SPECULAR);
+	BACKLIGHT = col * vec3(1.36, 1.50, 0.46) * sss;
+	float frag_sun = cloud_sun_share(CAMERA_POSITION_WORLD + to_frag);
+	FOG = atmo_fog_lit(to_frag, ALBEDO, frag_sun);
+	direct_sun = vec2(frag_sun * cloud_sun_light.x, SPECULAR);
 }

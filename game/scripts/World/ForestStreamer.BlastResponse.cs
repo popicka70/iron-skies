@@ -314,6 +314,8 @@ public sealed partial class ForestStreamer
                 _assets.NearImpostorMaterial, wavesChanged, waveOut, uploadScars, scarOut);
             ApplyForestBlastUniforms(
                 _assets.MidImpostorMaterial, wavesChanged, waveOut, uploadScars, scarOut);
+            ApplyForestBlastUniforms(
+                _assets.HedgeImpostorMaterial, wavesChanged, waveOut, uploadScars, scarOut);
             _blastUniformsZeroed = waveOut == 0 && _activeScarCount == 0;
         }
     }
@@ -350,6 +352,7 @@ public sealed partial class ForestStreamer
         ZeroMaterialBlastUniforms(_assets.TrunkMaterial);
         ZeroMaterialBlastUniforms(_assets.NearImpostorMaterial);
         ZeroMaterialBlastUniforms(_assets.MidImpostorMaterial);
+        ZeroMaterialBlastUniforms(_assets.HedgeImpostorMaterial);
     }
 
     private static void ZeroMaterialBlastUniforms(ShaderMaterial? mat)

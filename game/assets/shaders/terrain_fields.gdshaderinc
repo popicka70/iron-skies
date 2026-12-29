@@ -1,21 +1,28 @@
-// Farmland (spec 0077). The photograph has 30 m pixels and shows fields as soft blobs. Here every place
-// belongs to one generated field with straight edges, a hedge, one crop and one direction of work. The
-// crop follows the photograph at the middle of the field, so the regional pattern of colours stays true.
-// All patterns repeat after 10,240 m, the wrap of the render origin, and depend on the position only.
+// Farmland (spec 0077 / spec 0079 Tier A). The photograph has 30 m pixels and shows fields as soft blobs.
+// Here every place belongs to one generated field with straight edges, a 3D-shaded lumpy hedgerow, farm
+// gates, emergent hedgerow trees casting directional shadows, one crop and one direction of work.
+// All patterns repeat after 10,240 m, the wrap of the render origin, and match FieldBocageModel.cs 1:1.
 
 // Runways of near airfields: x and z of both ends.
 uniform int field_gap_count = 0;
 uniform vec4 field_gaps[12];
+// 1.0 when ForestStreamer Tier B 3D field hedgerows/trees are active (hands off at 1.5-2.0 km).
+uniform float field_3d_trees_active = 0.0;
 
 struct Field {
     vec2 id;
     vec2 centre;     // metres from this pixel to the middle of the field
     vec2 along;      // coordinates along (x) and across (y) the direction of work, in metres
     float edge_m;    // to the nearest side
-    float shade;     // 1 in the shadow of the hedge
+    float shade;     // 1 in the directional cast shadow of the hedge
     float hedge;     // 1 where the nearest side has a hedge
     bool turned;     // work runs north-south
     float tree;      // metres outside the crown of the nearest hedgerow tree, negative inside
+    vec2 hedge_dir;  // outward unit normal in det_xz (world XZ) from nearest hedge into field
+    vec2 tree_dir;   // normalized offset in det_xz (world XZ) from nearest tree crown centre
+    float gate;      // 1 inside a deterministic 7.2 m farm gate opening
+    float lump;      // 0..1 lumpy bush height/density along the hedge (periodic 10,240 m)
+    float tree_shade;// 1 in the directional cast shadow of an emergent hedgerow tree
 };
 
 // 1 on an airfield: no hedges or crops within half a kilometre of a runway.
@@ -51,7 +58,20 @@ vec2 field_bend(vec2 p) {
     return (vec2(field_noise(p / 160.0, 64.0, 11.9), field_noise(p / 160.0, 64.0, 37.1)) - 0.5) * 13.0;
 }
 
-// small: 1 for bocage with fields of 1 to 2 ha, 0 for open country with 3 to 9 ha.
+// Deterministic farm-gate gap matching FieldBocageModel.EvaluateGateStrength (periodic 10,240 m).
+float field_gate_at(float line_at, float along_coord, bool is_world_ns, float small) {
+    float gt = along_coord / 32.0;
+    vec2 gkey = vec2(mod(floor(gt), 320.0) + (is_world_ns ? 1000.0 : 0.0),
+        mod(floor(line_at / 16.0 + 0.5), 640.0));
+    float glot = hash12(gkey + vec2(53.1, 19.7));
+    if (glot >= mix(0.10, 0.085, small)) {
+        return 0.0;
+    }
+    float gate_off = abs(fract(gt) - 0.5 - 0.36 * (hash12(gkey + vec2(14.3, 62.9)) - 0.5)) * 32.0;
+    return 1.0 - smoothstep(2.8, 4.2, gate_off);
+}
+
+// small: 1 for bocage with fields of 1 to 2 ha, 0 for open/English country with 3 to 9 ha.
 Field field_at(vec2 pos, float small, vec2 to_sun, float shadow_m) {
     // 32 or 24 blocks in 10,240 m.
     float count = small > 0.5 ? 32.0 : 24.0;
@@ -100,32 +120,117 @@ Field field_at(vec2 pos, float small, vec2 to_sun, float shadow_m) {
     r.edge_m = min(min(a.x, a.y), min(c.x, c.y));
     r.along = (turned ? p.yx : p).yx;
 
-    // Not every line between two fields of a block has a hedge; the lines around the block have one.
-    float open_x = step(mix(0.40, 0.97, small), hash12(bid + vec2(33.1, 77.9)));
-    float open_y = step(mix(0.40, 0.97, small), hash12(sid + vec2(81.7, 21.3)));
+    // Not every line between two fields of a block has a hedge; block borders always have one.
+    float hedge_thresh = mix(0.52, 0.97, small);
+    float open_x = step(hedge_thresh, hash12(bid + vec2(33.1, 77.9)));
+    float open_y = step(hedge_thresh, hash12(sid + vec2(81.7, 21.3)));
     vec4 has = 1.0 - vec4(step(0.001, lo.x) * open_x, step(0.001, lo.y) * open_y,
         step(hi.x, 0.999) * open_x, step(hi.y, 0.999) * open_y);
-    r.hedge = r.edge_m == a.x ? has.x : (r.edge_m == a.y ? has.y : (r.edge_m == c.x ? has.z : has.w));
 
-    // Trees in the line, found from both sides by the same numbers.
+    // Outward normal in det_xz (world XZ) from nearest hedge centreline into the field.
+    vec2 local_dir;
+    bool across;
+    float edge_sign;
+    if (r.edge_m == a.x) {
+        r.hedge = has.x; local_dir = vec2(1.0, 0.0); across = true; edge_sign = 1.0;
+    } else if (r.edge_m == a.y) {
+        r.hedge = has.y; local_dir = vec2(0.0, 1.0); across = false; edge_sign = 1.0;
+    } else if (r.edge_m == c.x) {
+        r.hedge = has.z; local_dir = vec2(-1.0, 0.0); across = true; edge_sign = -1.0;
+    } else {
+        r.hedge = has.w; local_dir = vec2(0.0, -1.0); across = false; edge_sign = -1.0;
+    }
+    r.hedge_dir = turned ? local_dir.yx : local_dir;
+
+    // Multi-frequency lumpy bush height along the hedge (exact 10,240 m wrap period).
+    float ragged = field_noise(pos / 5.0, 2048.0, 9.0);
+    float macro_lump = field_noise(pos / 20.0, 512.0, 41.3);
+    r.lump = 0.65 * ragged + 0.35 * macro_lump;
+
+    // Farm gate openings & hedgerow trees along the line (identical from both sides of the edge).
     vec2 pl = turned ? p.yx : p;
-    bool across = r.edge_m == a.x || r.edge_m == c.x;
     float line_at = across ? pl.x + (r.edge_m == a.x ? -a.x : c.x) : pl.y + (r.edge_m == a.y ? -a.y : c.y);
-    float t = (across ? pl.y : pl.x) / 25.6;
-    vec2 key = vec2(mod(floor(t), 400.0) + (across != turned ? 1000.0 : 0.0), mod(floor(line_at / 16.0 + 0.5), 640.0));
+    float along_coord = across ? pl.y : pl.x;
+    bool is_world_ns = across != turned;
+    r.gate = r.hedge > 0.5 ? field_gate_at(line_at, along_coord, is_world_ns, small) : 0.0;
+
+    float tree_prob = mix(0.24, 0.44, small);
+    float t = along_coord / 25.6;
+    vec2 key = vec2(mod(floor(t), 400.0) + (is_world_ns ? 1000.0 : 0.0),
+        mod(floor(line_at / 16.0 + 0.5), 640.0));
     float lot = hash12(key);
     r.tree = 100.0;
-    if (lot < mix(0.30, 0.72, small) * r.hedge) {
+    r.tree_dir = vec2(0.0);
+    if (lot < tree_prob * r.hedge && r.gate <= 0.25) {
         float radius = 2.6 + 3.2 * hash12(key + vec2(7.1, 3.9));
         float off = (fract(t) - 0.5 - 0.45 * (hash12(key + vec2(2.3, 8.8)) - 0.5)) * 25.6;
         r.tree = sqrt(off * off + r.edge_m * r.edge_m) - radius;
+        vec2 t_local = across
+            ? vec2(edge_sign * r.edge_m, off)
+            : vec2(off, edge_sign * r.edge_m);
+        vec2 t_world = turned ? t_local.yx : t_local;
+        r.tree_dir = t_world / max(radius, 1.0);
     }
 
-    vec2 s = (turned ? to_sun.yx : to_sun) * shadow_m;
-    vec4 reach = vec4(-s.x, -s.y, s.x, s.y);
+    // Ragged directional hedge cast shadow modulated by lumpy bush height and farm gates.
+    vec2 s_dir = turned ? to_sun.yx : to_sun;
+    vec2 s = s_dir * shadow_m;
+    float lump_h = 0.68 + 0.64 * r.lump;
+    vec4 reach = vec4(-s.x, -s.y, s.x, s.y) * lump_h;
     vec4 far = vec4(a, c);
-    vec4 dark = has * (1.0 - smoothstep(reach * 0.75, reach + 0.6, far)) * step(vec4(0.3), reach);
-    r.shade = max(max(dark.x, dark.y), max(dark.z, dark.w));
+    vec4 dark = has * (1.0 - smoothstep(reach * 0.62, reach + 0.85, far)) * step(vec4(0.25), reach);
+    float hedge_shade = max(max(dark.x, dark.y), max(dark.z, dark.w));
+    // Suppress shadow immediately behind an open farm gate.
+    if (r.edge_m < shadow_m + 2.0 && r.gate > 0.1) {
+        hedge_shade *= 1.0 - r.gate * 0.82;
+    }
+    r.shade = hedge_shade;
+
+    // Directional cast shadow protruding from emergent hedgerow trees on sun-facing edges.
+    r.tree_shade = 0.0;
+    if (shadow_m > 0.6) {
+        float best_reach = 0.0;
+        float best_far = 1e6;
+        float best_line = 0.0;
+        float best_along = 0.0;
+        float best_s_across = 0.0;
+        float best_s_along = 0.0;
+        bool best_ns = false;
+
+        // Check whichever sun-facing hedge side(s) are closest to this pixel.
+        if (has.x > 0.5 && -s_dir.x > 0.12 && a.x < shadow_m * 3.0) {
+            best_reach = -s.x; best_far = a.x; best_line = pl.x - a.x; best_along = pl.y;
+            best_s_across = -s_dir.x; best_s_along = s_dir.y; best_ns = !turned;
+        }
+        if (has.z > 0.5 && s_dir.x > 0.12 && c.x < shadow_m * 3.0 && c.x < best_far) {
+            best_reach = s.x; best_far = c.x; best_line = pl.x + c.x; best_along = pl.y;
+            best_s_across = s_dir.x; best_s_along = s_dir.y; best_ns = !turned;
+        }
+        if (has.y > 0.5 && -s_dir.y > 0.12 && a.y < shadow_m * 3.0 && a.y < best_far) {
+            best_reach = -s.y; best_far = a.y; best_line = pl.y - a.y; best_along = pl.x;
+            best_s_across = -s_dir.y; best_s_along = s_dir.x; best_ns = turned;
+        }
+        if (has.w > 0.5 && s_dir.y > 0.12 && c.y < shadow_m * 3.0 && c.y < best_far) {
+            best_reach = s.y; best_far = c.y; best_line = pl.y + c.y; best_along = pl.x;
+            best_s_across = s_dir.y; best_s_along = s_dir.x; best_ns = turned;
+        }
+
+        if (best_reach > 0.25 && best_far < 42.0) {
+            float along_sun = best_along + (best_s_along / max(best_s_across, 0.18)) * best_far;
+            float t_sh = along_sun / 25.6;
+            vec2 k_sh = vec2(mod(floor(t_sh), 400.0) + (best_ns ? 1000.0 : 0.0),
+                mod(floor(best_line / 16.0 + 0.5), 640.0));
+            if (hash12(k_sh) < tree_prob) {
+                float sz = hash12(k_sh + vec2(7.1, 3.9));
+                float rad_sh = 3.0 + 3.4 * sz;
+                float off_sh = (fract(t_sh) - 0.5 - 0.45 * (hash12(k_sh + vec2(2.3, 8.8)) - 0.5)) * 25.6;
+                float t_reach = min(best_reach * (2.15 + 1.10 * sz), 38.0);
+                float along_w = 1.0 - smoothstep(rad_sh * 0.55, rad_sh * 1.18, abs(off_sh));
+                float reach_w = 1.0 - smoothstep(t_reach * 0.58, t_reach + 1.5, best_far);
+                r.tree_shade = along_w * reach_w;
+            }
+        }
+    }
 
     // Where is the middle? Undo the bend with two steps.
     vec2 mid = (0.5 * (lo + hi) - f) * BLOCK;
@@ -142,7 +247,8 @@ vec3 field_photo(vec2 offset) {
     const float W = 70.0;
     if (geo_photo) {
         vec2 deg = vec2(1.0 / max(cos(radians(geographic_pos.y)), 0.1), 1.0) / 111320.0;
-        vec2 at = geographic_pos + vec2(offset.x, -offset.y) * deg;
+        // Both det_xz.y and geographic_pos.y (-latitude) increase southward.
+        vec2 at = geographic_pos + vec2(offset.x, offset.y) * deg;
         vec2 gx = vec2(W * deg.x, 0.0);
         vec2 gy = vec2(0.0, W * deg.y);
         float w = 0.0;
@@ -182,27 +288,27 @@ vec3 field_crop(vec2 id, vec3 seen, out float worked) {
     float arable = smoothstep(0.02, 0.17, warm - 2.0 * green);
     float lot = hash12(id + vec2(17.3, 43.1));
     float tone = hash12(id + vec2(41.7, 5.2));
-    float grass_share = mix(0.86, 0.22, arable);
+    float grass_share = mix(0.84, 0.22, arable);
     vec3 c;
     if (lot < grass_share) {
         worked = 0.0;
         float k = lot / grass_share;
-        c = k < 0.45 ? vec3(0.075, 0.110, 0.034)          // grazed
-            : (k < 0.80 ? vec3(0.100, 0.122, 0.044)       // dry pasture
-            : vec3(0.185, 0.180, 0.082));                 // hay lying in the field
+        c = k < 0.38 ? vec3(0.064, 0.104, 0.028)          // lush grazed bocage pasture
+            : (k < 0.74 ? vec3(0.102, 0.128, 0.042)       // dry sunlit meadow
+            : vec3(0.198, 0.188, 0.078));                 // cut hay / golden grass
     } else {
         float k = (lot - grass_share) / (1.0 - grass_share);
         worked = 1.0;
-        c = k < 0.34 ? vec3(0.255, 0.205, 0.098)          // ripening barley and wheat
-            : (k < 0.62 ? vec3(0.155, 0.160, 0.062)       // green wheat and oats
-            : (k < 0.80 ? vec3(0.066, 0.100, 0.030)       // potatoes, beet, beans
-            : vec3(0.170, 0.128, 0.086)));                // bare or fallow soil
-        if (k >= 0.62)
+        c = k < 0.34 ? vec3(0.272, 0.214, 0.092)          // ripening barley and wheat
+            : (k < 0.60 ? vec3(0.145, 0.158, 0.056)       // green wheat and oats
+            : (k < 0.79 ? vec3(0.056, 0.094, 0.025)       // potatoes, beet, clover
+            : vec3(0.158, 0.112, 0.070)));                // ploughed brown loam
+        if (k >= 0.60)
             worked = 2.0;
-        c = mix(c, vec3(0.225, 0.180, 0.105), canopy_autumn_amount * 0.7);  // stubble
+        c = mix(c, vec3(0.232, 0.184, 0.102), canopy_autumn_amount * 0.7);  // stubble
     }
     c = mix(c, vec3(dot(c, vec3(0.3, 0.55, 0.15))) * vec3(1.12, 1.0, 0.78), canopy_winter_amount * 0.55);
     // Half of the brightness comes from the photograph: the far ground is the photograph itself.
     float gain = dot(seen, vec3(0.2126, 0.7152, 0.0722)) / dot(c, vec3(0.2126, 0.7152, 0.0722));
-    return c * mix(1.0, clamp(gain, 0.4, 1.9), 0.55) * mix(0.90, 1.10, tone);
+    return c * mix(1.0, clamp(gain, 0.42, 1.85), 0.50) * mix(0.84, 1.16, tone);
 }
