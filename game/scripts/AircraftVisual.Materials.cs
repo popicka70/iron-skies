@@ -1,0 +1,410 @@
+using System;
+using System.Collections.Generic;
+using Godot;
+using IronSkies.FlightModel.Aircraft;
+
+namespace IronSkies.Game;
+
+public sealed partial class AircraftVisual : Node3D
+{
+    private const string ExteriorPbrShaderPath = "res://assets/shaders/airframe_exterior_pbr.gdshader";
+    private const string DamagedPbrShaderPath = "res://assets/shaders/airframe_damaged.gdshader";
+
+    private static readonly StringName MatParamAoTex = "ao_tex";
+    private static readonly StringName MatParamHasAoTex = "has_ao_tex";
+    private static readonly StringName MatParamSameOrmTex = "same_orm_tex";
+    private static readonly StringName MatParamMaterialMode = "material_mode";
+    private static readonly StringName MatParamFinishRough = "finish_rough_params";
+    private static readonly StringName MatParamFinishCoat = "finish_coat_params";
+    private static readonly StringName MatParamFinishSkin = "finish_skin_params";
+    private static readonly StringName MatParamFinishWear = "finish_wear_params";
+    private static readonly StringName MatParamFinishBounds = "finish_bounds";
+    private static readonly StringName MatParamInstanceWear = "instance_wear";
+
+    private readonly record struct ExteriorMaterialCacheKey(
+        string AircraftId,
+        string MaterialName,
+        ulong AlbedoTexId,
+        ulong RoughTexId,
+        ulong NormalTexId,
+        Color AlbedoColor,
+        float Roughness,
+        float Metallic,
+        ExteriorSurfaceRole Role);
+
+    private static Shader? s_exteriorPbrShader;
+    private static Shader? s_damagedPbrShader;
+    private static readonly Dictionary<ExteriorMaterialCacheKey, ShaderMaterial> s_exteriorPbrCache = new();
+    private static readonly Dictionary<string, List<ShaderMaterial>> s_exteriorMaterialsByAircraft =
+        new(StringComparer.Ordinal);
+    private static readonly Dictionary<string, int> s_spawnSlotByAircraft = new(StringComparer.Ordinal);
+
+    private bool _isWarmProbe;
+    private ExteriorMaterialParams _exteriorFinishParams;
+    private Vector4 _instanceWearVec = new(1.0f, 0.0f, 0.0f, 0.0f);
+    private float _exteriorWetnessOverride;
+    private readonly List<MeshInstance3D> _exteriorPbrMeshes = new();
+    private readonly Dictionary<MeshInstance3D, Material?[]> _savedCutawayOverrides = new();
+
+    private static Shader? EnsureExteriorPbrShader() =>
+        s_exteriorPbrShader ??= ResourceLoader.Load<Shader>(ExteriorPbrShaderPath);
+
+    private static Shader? EnsureDamagedPbrShader() =>
+        s_damagedPbrShader ??= ResourceLoader.Load<Shader>(DamagedPbrShaderPath);
+
+    internal static bool IsExteriorPbrShader(Shader? shader) =>
+        shader is not null
+        && (ReferenceEquals(shader, s_exteriorPbrShader) || ReferenceEquals(shader, s_damagedPbrShader));
+
+    /// <summary>
+    /// Overrides the deterministic squadron wear tier and mission seed for this aircraft instance
+    /// (zero allocations in steady state, safe to call before or after adding to the scene tree).
+    /// </summary>
+    public void SetWearPreset(SquadronWearPreset? preset, ulong missionSeed = 0UL, int slotIndex = 0)
+    {
+        _exteriorFinishParams = AircraftMaterialFinishModel.Resolve(_aircraftId, preset, missionSeed, slotIndex);
+        _instanceWearVec = new Vector4(
+            (float)_exteriorFinishParams.WearScale,
+            (float)_exteriorFinishParams.WearSeed,
+            _exteriorWetnessOverride,
+            0.0f);
+        PushInstanceWearToMeshes();
+    }
+
+    /// <summary>
+    /// Sets direct aircraft precipitation wetness in <c>[0, 1]</c> (dirty-checked, zero allocations).
+    /// </summary>
+    public void SetExteriorWetness(float wetness)
+    {
+        float clamped = Mathf.Clamp(wetness, 0.0f, 1.0f);
+        if (MathF.Abs(clamped - _exteriorWetnessOverride) <= 0.004f)
+        {
+            return;
+        }
+
+        _exteriorWetnessOverride = clamped;
+        _instanceWearVec.Z = clamped;
+        PushInstanceWearToMeshes();
+    }
+
+    private void InitializeExteriorFinishState()
+    {
+        int slotIndex = 0;
+        if (!_isWarmProbe && !string.IsNullOrEmpty(_aircraftId))
+        {
+            s_spawnSlotByAircraft.TryGetValue(_aircraftId, out slotIndex);
+            s_spawnSlotByAircraft[_aircraftId] = slotIndex + 1;
+        }
+
+        ulong missionSeed = GameSettings.SingleWeatherSeed;
+        _exteriorFinishParams = AircraftMaterialFinishModel.Resolve(
+            _aircraftId,
+            wearOverride: null,
+            missionSeed: missionSeed,
+            slotIndex: slotIndex);
+        _instanceWearVec = new Vector4(
+            (float)_exteriorFinishParams.WearScale,
+            (float)_exteriorFinishParams.WearSeed,
+            _exteriorWetnessOverride,
+            0.0f);
+    }
+
+    private ShaderMaterial? TryUpgradeExteriorMaterial(StandardMaterial3D src, out ExteriorSurfaceRole role)
+    {
+        role = AircraftMaterialFinishModel.ClassifyExteriorMaterial(
+            src.ResourceName,
+            isTransparent: src.Transparency != BaseMaterial3D.TransparencyEnum.Disabled
+                || src.BlendMode != BaseMaterial3D.BlendModeEnum.Mix,
+            isUnshaded: src.ShadingMode == BaseMaterial3D.ShadingModeEnum.Unshaded,
+            hasEmission: src.EmissionEnabled);
+        if (role == ExteriorSurfaceRole.Excluded)
+        {
+            return null;
+        }
+
+        Shader? shader = EnsureExteriorPbrShader();
+        if (shader is null)
+        {
+            return null;
+        }
+
+        // Pre-warm the cull_disabled fracture variant shader resource during load/preload so
+        // taking battle damage never stalls on shader load.
+        EnsureDamagedPbrShader();
+
+        var key = new ExteriorMaterialCacheKey(
+            _aircraftId,
+            src.ResourceName ?? string.Empty,
+            src.AlbedoTexture?.GetInstanceId() ?? 0UL,
+            src.RoughnessTexture?.GetInstanceId() ?? 0UL,
+            src.NormalEnabled && src.NormalTexture is not null ? src.NormalTexture.GetInstanceId() : 0UL,
+            src.AlbedoColor,
+            src.Roughness,
+            src.Metallic,
+            role);
+
+        if (s_exteriorPbrCache.TryGetValue(key, out ShaderMaterial? cached))
+        {
+            return cached;
+        }
+
+        ExteriorMaterialParams baseFinish = AircraftMaterialFinishModel.Resolve(_aircraftId, SquadronWearPreset.Used);
+        var mat = new ShaderMaterial
+        {
+            Shader = shader,
+            ResourceName = src.ResourceName,
+        };
+
+        CopyStandardToExteriorPbr(mat, src, role, in baseFinish);
+        if (role == ExteriorSurfaceRole.AirframeSkin)
+        {
+            AddHullInside(mat);
+        }
+
+        s_exteriorPbrCache[key] = mat;
+        if (!s_exteriorMaterialsByAircraft.TryGetValue(_aircraftId, out List<ShaderMaterial>? list))
+        {
+            list = new List<ShaderMaterial>(8);
+            s_exteriorMaterialsByAircraft[_aircraftId] = list;
+        }
+
+        list.Add(mat);
+        return mat;
+    }
+
+    private static void CopyStandardToExteriorPbr(
+        ShaderMaterial mat,
+        StandardMaterial3D src,
+        ExteriorSurfaceRole role,
+        in ExteriorMaterialParams finish)
+    {
+        mat.SetShaderParameter(DmgAlbedoColor, src.AlbedoColor);
+        mat.SetShaderParameter(DmgRoughnessVal, src.Roughness);
+        mat.SetShaderParameter(DmgMetallicVal, src.Metallic);
+        mat.SetShaderParameter(DmgNormalScale, src.NormalEnabled ? src.NormalScale : 1.0f);
+
+        mat.SetShaderParameter(DmgHasAlbedoTex, src.AlbedoTexture is not null);
+        if (src.AlbedoTexture is not null)
+        {
+            mat.SetShaderParameter(DmgAlbedoTex, src.AlbedoTexture);
+        }
+
+        Texture2D? normalTex = src.NormalEnabled ? src.NormalTexture : null;
+        mat.SetShaderParameter(DmgHasNormalTex, normalTex is not null);
+        if (normalTex is not null)
+        {
+            mat.SetShaderParameter(DmgNormalTex, normalTex);
+        }
+
+        Texture2D? roughTex = src.RoughnessTexture;
+        Texture2D? metalTex = src.MetallicTexture;
+        Texture2D? aoTex = src.AOEnabled ? src.AOTexture : null;
+        bool sameOrm = roughTex is not null
+            && (ReferenceEquals(roughTex, metalTex) || metalTex is null)
+            && (aoTex is null || ReferenceEquals(roughTex, aoTex));
+
+        mat.SetShaderParameter(MatParamSameOrmTex, sameOrm);
+        mat.SetShaderParameter(DmgHasRoughnessTex, roughTex is not null);
+        if (roughTex is not null)
+        {
+            mat.SetShaderParameter(DmgRoughnessTex, roughTex);
+        }
+
+        mat.SetShaderParameter(DmgHasMetallicTex, metalTex is not null);
+        if (metalTex is not null)
+        {
+            mat.SetShaderParameter(DmgMetallicTex, metalTex);
+        }
+
+        bool hasAo = aoTex is not null || (sameOrm && src.RoughnessTextureChannel == BaseMaterial3D.TextureChannel.Green);
+        mat.SetShaderParameter(MatParamHasAoTex, hasAo);
+        if (aoTex is not null)
+        {
+            mat.SetShaderParameter(MatParamAoTex, aoTex);
+        }
+
+        int mode = role switch
+        {
+            ExteriorSurfaceRole.AirframeSkin => 0,
+            ExteriorSurfaceRole.PaintedHardware => 1,
+            ExteriorSurfaceRole.MachinedMetal => 2,
+            ExteriorSurfaceRole.RubberTyre => 3,
+            _ => 1,
+        };
+        mat.SetShaderParameter(MatParamMaterialMode, mode);
+        ApplyFinishUniforms(mat, in finish);
+    }
+
+    private static void ApplyFinishUniforms(ShaderMaterial mat, in ExteriorMaterialParams f)
+    {
+        mat.SetShaderParameter(
+            MatParamFinishRough,
+            new Vector4((float)f.RoughnessScale, (float)f.RoughnessMin, (float)f.RoughnessMax, (float)f.BareMetalRoughnessTarget));
+        mat.SetShaderParameter(
+            MatParamFinishCoat,
+            new Vector4((float)f.ClearcoatStrength, (float)f.ClearcoatRoughness, (float)f.SpecularStrength, (float)f.SkyFresnelBoost));
+        mat.SetShaderParameter(
+            MatParamFinishSkin,
+            new Vector4((float)f.SkinWavinessStrength, (float)f.SkinRibSpacingM, (float)f.PanelVariationStrength, (float)f.BrushedAnisotropyStrength));
+        mat.SetShaderParameter(
+            MatParamFinishWear,
+            new Vector4((float)f.EdgeWearStrength, (float)f.ExhaustAndOilStrength, (float)f.GrimeStrength, (float)f.FabricControlBlend));
+    }
+
+    private void ApplyExteriorMaterialBounds(in FleetCombatFxModel.AirframeFxBounds fx)
+    {
+        if (!s_exteriorMaterialsByAircraft.TryGetValue(_aircraftId, out List<ShaderMaterial>? mats) || mats.Count == 0)
+        {
+            return;
+        }
+
+        float halfSpan = fx.HalfSpan > 0.5f ? fx.HalfSpan : 5.6f;
+        float noseZ = fx.LengthM > 1.0f ? fx.MinZ : -3.2f;
+        float tailZ = fx.LengthM > 1.0f ? fx.MaxZ : 5.5f;
+        float wingRootX = Mathf.Clamp(halfSpan * 0.13f, 0.45f, 1.45f);
+        // Rear tail control surfaces (rudder/elevators) begin near the aft quarter of the fuselage.
+        float tailFabricZ = Mathf.Lerp(noseZ, tailZ, 0.72f);
+        var boundsVec = new Vector4(wingRootX, noseZ, tailFabricZ, halfSpan);
+
+        for (int i = 0; i < mats.Count; i++)
+        {
+            mats[i].SetShaderParameter(MatParamFinishBounds, boundsVec);
+        }
+    }
+
+    /// <summary>
+    /// Collects all exterior PBR meshes after static-surface merging and binds per-instance
+    /// wear seed and local-frame placement uniforms (zero per-frame allocations).
+    /// </summary>
+    private void FinalizeExteriorPbrInstances()
+    {
+        _exteriorPbrMeshes.Clear();
+        if (_model is not null)
+        {
+            CollectExteriorPbrMeshes(_model, _model);
+        }
+
+        for (int i = 0; i < _lods.Count; i++)
+        {
+            CollectExteriorPbrMeshes(_lods[i], _lods[i]);
+        }
+
+        PushInstanceWearToMeshes();
+    }
+
+    private void CollectExteriorPbrMeshes(Node node, Node3D lodRoot)
+    {
+        string name = node.Name.ToString();
+        if (IsExcludedDamageShaderSubtree(name))
+        {
+            return;
+        }
+
+        if (node is MeshInstance3D { Mesh: not null } mi && UsesExteriorPbrMaterial(mi))
+        {
+            _exteriorPbrMeshes.Add(mi);
+            Transform3D toRoot = TransformBelow(mi, lodRoot);
+            if (!toRoot.IsEqualApprox(Transform3D.Identity))
+            {
+                Quaternion q = toRoot.Basis.GetRotationQuaternion();
+                mi.SetInstanceShaderParameter(DmgMeshOrigin, toRoot.Origin);
+                mi.SetInstanceShaderParameter(DmgMeshRotation, new Vector4(q.X, q.Y, q.Z, q.W));
+            }
+        }
+
+        int childCount = node.GetChildCount();
+        for (int i = 0; i < childCount; i++)
+        {
+            CollectExteriorPbrMeshes(node.GetChild(i), lodRoot);
+        }
+    }
+
+    private static bool UsesExteriorPbrMaterial(MeshInstance3D mi)
+    {
+        if (mi.MaterialOverride is ShaderMaterial ov && IsExteriorPbrShader(ov.Shader))
+        {
+            return true;
+        }
+
+        if (mi.Mesh is null)
+        {
+            return false;
+        }
+
+        int count = mi.Mesh.GetSurfaceCount();
+        for (int s = 0; s < count; s++)
+        {
+            if (mi.GetActiveMaterial(s) is ShaderMaterial sm && IsExteriorPbrShader(sm.Shader))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private void PushInstanceWearToMeshes()
+    {
+        for (int i = 0; i < _exteriorPbrMeshes.Count; i++)
+        {
+            MeshInstance3D mi = _exteriorPbrMeshes[i];
+            if (IsInstanceValid(mi))
+            {
+                mi.SetInstanceShaderParameter(MatParamInstanceWear, _instanceWearVec);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Swaps a mesh to a cutaway <see cref="ArrayMesh"/> whose surfaces already carry their
+    /// active materials, temporarily clearing index-based surface overrides so dropped surfaces
+    /// never shift override slots onto the wrong surface (and restoring them on exit).
+    /// </summary>
+    private void SwapMeshPreservingOverrides(MeshInstance3D node, Mesh targetMesh, bool toCutaway)
+    {
+        if (toCutaway)
+        {
+            if (!_savedCutawayOverrides.ContainsKey(node))
+            {
+                int overrideCount = node.GetSurfaceOverrideMaterialCount();
+                if (overrideCount > 0)
+                {
+                    var saved = new Material?[overrideCount];
+                    bool any = false;
+                    for (int s = 0; s < overrideCount; s++)
+                    {
+                        saved[s] = node.GetSurfaceOverrideMaterial(s);
+                        if (saved[s] is not null)
+                        {
+                            any = true;
+                        }
+                    }
+
+                    if (any)
+                    {
+                        _savedCutawayOverrides[node] = saved;
+                    }
+                }
+            }
+
+            node.Mesh = targetMesh;
+            int newCount = targetMesh.GetSurfaceCount();
+            for (int s = 0; s < newCount; s++)
+            {
+                node.SetSurfaceOverrideMaterial(s, null);
+            }
+        }
+        else
+        {
+            node.Mesh = targetMesh;
+            if (_savedCutawayOverrides.TryGetValue(node, out Material?[]? saved))
+            {
+                int limit = Math.Min(saved.Length, targetMesh.GetSurfaceCount());
+                for (int s = 0; s < limit; s++)
+                {
+                    node.SetSurfaceOverrideMaterial(s, saved[s]);
+                }
+            }
+        }
+    }
+}

@@ -263,6 +263,7 @@ public sealed partial class AircraftVisual
                         _aircraft.MergeStaticSurfaces();
                     }
 
+                    _aircraft.FinalizeExteriorPbrInstances();
                     _warmedTypes.Add(AircraftId);
                     Release();
                     return true;

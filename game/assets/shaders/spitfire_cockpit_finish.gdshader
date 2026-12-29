@@ -127,8 +127,15 @@ void fragment() {
 
 	ALBEDO = mix(base_col, wear, edge_rub * 0.70);
 
-	// Rich roughness breakup: matte dusty grime vs satin painted metal vs polished rubbed edges
-	float sheen_breakup = (vnoise(local_pos * 19.0 + vec3(2.3, 5.1, 8.7)) - 0.5) * 0.18 * painted_metal;
+	// Rich material-family roughness & Spec 0080 physical class separation:
+	// matte rubber/leather/webbing vs satin painted metal frames vs glossy Bakelite bezels vs brushed alloy.
+	float is_bare_metal = smoothstep(0.52, 0.72, metalness);
+	float is_bezel = (1.0 - smoothstep(0.01, 0.06, metalness))
+		* (1.0 - smoothstep(0.32, 0.44, roughness))
+		* (1.0 - smoothstep(0.18, 0.30, wrinkle))
+		* (1.0 - smoothstep(0.02, 0.12, weave));
+	float is_soft_organic = (1.0 - smoothstep(0.01, 0.05, metalness)) * smoothstep(0.26, 0.42, wrinkle);
+	float sheen_breakup = (vnoise(local_pos * 19.0 + vec3(2.3, 5.1, 8.7)) - 0.5) * 0.18 * max(painted_metal, is_soft_organic * 0.85);
 	float rough_var = roughness
 		+ sheen_breakup
 		+ 0.14 * wrinkle * pebble * cov
@@ -141,11 +148,29 @@ void fragment() {
 
 	// Bare metal stays metallic on scuffed high points, drops metallic where covered by mud/dust!
 	float met_base = metalness * (1.0 - dirt_mask * 0.72);
-	METALLIC = clamp(mix(met_base, max(metalness, 0.84), edge_rub * 0.82), 0.0, 0.92);
-	SPECULAR = mix(0.56, 0.64, painted_metal);
+	float wear_met = metalness >= 0.04 ? max(metalness, 0.84) : metalness;
+	METALLIC = clamp(mix(met_base, wear_met, edge_rub * 0.82), 0.0, 0.92);
+	SPECULAR = mix(0.48, 0.66, max(max(painted_metal, is_bezel), brushed * 0.5));
 
-	// Subtle view-space micro-bump from pebble enamel, cloth weave & brushed machining
-	float relief = (0.00018 * wrinkle * pebble + 0.00014 * cloth + 0.00009 * brush_g) * cov;
+	// Satin enamel & Bakelite bezel clearcoat catches cockpit sky-probe highlights cleanly;
+	// brushed bare alloy/steel/brass get procedural brushed grain + normal relief (avoid hardware
+	// ANISOTROPY because procedural cockpit cylinders/brackets may lack UV tangents).
+	float frame_coat = (painted_metal * 0.18 + is_bezel * 0.24) * (1.0 - dirt_mask * 0.74) * (1.0 - edge_rub * 0.85);
+	CLEARCOAT = clamp(frame_coat, 0.0, 0.30);
+	CLEARCOAT_ROUGHNESS = mix(0.28, 0.20, is_bezel);
+
+	if (weave > 0.05) {
+		float ndv_w = clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0);
+		float fuzz = pow(1.0 - ndv_w, 3.0) * weave * 0.10;
+		ALBEDO = clamp(ALBEDO + vec3(0.14, 0.125, 0.095) * fuzz, vec3(0.0), vec3(1.0));
+	}
+
+	// Subtle view-space micro-bump from pebble enamel, tactile leather/rubber grain, cloth weave & brushing.
+	float leather_grain = is_soft_organic > 0.01
+		? (vnoise(local_pos * 180.0) * 0.60 + vnoise(local_pos * 62.0) * 0.40 - 0.5) * is_soft_organic
+		: 0.0;
+	float relief = (0.00018 * wrinkle * pebble + 0.00014 * cloth + 0.00009 * brush_g) * cov
+		+ 0.00042 * leather_grain;
 	vec3 a = dFdx(VERTEX);
 	vec3 b = dFdy(VERTEX);
 	vec3 n = normalize(NORMAL);

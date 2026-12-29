@@ -75,12 +75,12 @@ public sealed partial class AircraftVisual : Node3D
                     arrays[(int)Mesh.ArrayType.Index] = retained.ToArray();
                     int outSurface = cutaway.GetSurfaceCount();
                     cutaway.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
-                    cutaway.SurfaceSetMaterial(outSurface, source.SurfaceGetMaterial(surface));
+                    cutaway.SurfaceSetMaterial(outSurface, entry.Node.GetActiveMaterial(surface) ?? source.SurfaceGetMaterial(surface));
                 }
                 entry = (entry.Node, entry.Exterior, cutaway);
                 _he111Cutaways[idx] = entry;
             }
-            entry.Node.Mesh = active ? entry.Cockpit : entry.Exterior;
+            SwapMeshPreservingOverrides(entry.Node, active ? entry.Cockpit! : entry.Exterior, active);
         }
     }
 
@@ -147,12 +147,12 @@ public sealed partial class AircraftVisual : Node3D
                     arrays[(int)Mesh.ArrayType.Index] = retained.ToArray();
                     int outSurface = cutaway.GetSurfaceCount();
                     cutaway.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
-                    cutaway.SurfaceSetMaterial(outSurface, source.SurfaceGetMaterial(surface));
+                    cutaway.SurfaceSetMaterial(outSurface, entry.Node.GetActiveMaterial(surface) ?? source.SurfaceGetMaterial(surface));
                 }
                 entry = (entry.Node, entry.Exterior, cutaway);
                 _c47Cutaways[idx] = entry;
             }
-            entry.Node.Mesh = active ? entry.Cockpit : entry.Exterior;
+            SwapMeshPreservingOverrides(entry.Node, active ? entry.Cockpit! : entry.Exterior, active);
         }
     }
 
@@ -222,12 +222,12 @@ public sealed partial class AircraftVisual : Node3D
                     arrays[(int)Mesh.ArrayType.Index] = retained.ToArray();
                     int outSurface = cutaway.GetSurfaceCount();
                     cutaway.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
-                    cutaway.SurfaceSetMaterial(outSurface, source.SurfaceGetMaterial(surface));
+                    cutaway.SurfaceSetMaterial(outSurface, entry.Node.GetActiveMaterial(surface) ?? source.SurfaceGetMaterial(surface));
                 }
                 entry = (entry.Node, entry.Exterior, cutaway);
                 _b17gCutaways[idx] = entry;
             }
-            entry.Node.Mesh = active ? entry.Cockpit : entry.Exterior;
+            SwapMeshPreservingOverrides(entry.Node, active ? entry.Cockpit! : entry.Exterior, active);
         }
     }
 
@@ -296,12 +296,12 @@ public sealed partial class AircraftVisual : Node3D
                     arrays[(int)Mesh.ArrayType.Index] = retained.ToArray();
                     int outSurface = cutaway.GetSurfaceCount();
                     cutaway.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
-                    cutaway.SurfaceSetMaterial(outSurface, source.SurfaceGetMaterial(surface));
+                    cutaway.SurfaceSetMaterial(outSurface, entry.Node.GetActiveMaterial(surface) ?? source.SurfaceGetMaterial(surface));
                 }
                 entry = (entry.Node, entry.Exterior, cutaway);
                 _b24jCutaways[idx] = entry;
             }
-            entry.Node.Mesh = active ? entry.Cockpit : entry.Exterior;
+            SwapMeshPreservingOverrides(entry.Node, active ? entry.Cockpit! : entry.Exterior, active);
         }
     }
 
@@ -372,12 +372,12 @@ public sealed partial class AircraftVisual : Node3D
                     arrays[(int)Mesh.ArrayType.Index] = retained.ToArray();
                     int outSurface = cutaway.GetSurfaceCount();
                     cutaway.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
-                    cutaway.SurfaceSetMaterial(outSurface, source.SurfaceGetMaterial(surface));
+                    cutaway.SurfaceSetMaterial(outSurface, entry.Node.GetActiveMaterial(surface) ?? source.SurfaceGetMaterial(surface));
                 }
                 entry = (entry.Node, entry.Exterior, cutaway);
                 _lancasterCutaways[idx] = entry;
             }
-            entry.Node.Mesh = active ? entry.Cockpit : entry.Exterior;
+            SwapMeshPreservingOverrides(entry.Node, active ? entry.Cockpit! : entry.Exterior, active);
         }
     }
 
@@ -451,12 +451,12 @@ public sealed partial class AircraftVisual : Node3D
                     arrays[(int)Mesh.ArrayType.Index] = retained.ToArray();
                     int outSurface = cutaway.GetSurfaceCount();
                     cutaway.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
-                    cutaway.SurfaceSetMaterial(outSurface, source.SurfaceGetMaterial(surface));
+                    cutaway.SurfaceSetMaterial(outSurface, entry.Node.GetActiveMaterial(surface) ?? source.SurfaceGetMaterial(surface));
                 }
                 entry = (entry.Node, entry.Exterior, cutaway);
                 _halifaxCutaways[idx] = entry;
             }
-            entry.Node.Mesh = active ? entry.Cockpit : entry.Exterior;
+            SwapMeshPreservingOverrides(entry.Node, active ? entry.Cockpit! : entry.Exterior, active);
         }
     }
 
@@ -531,12 +531,12 @@ public sealed partial class AircraftVisual : Node3D
                     arrays[(int)Mesh.ArrayType.Index] = retained.ToArray();
                     int outSurface = cutaway.GetSurfaceCount();
                     cutaway.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
-                    cutaway.SurfaceSetMaterial(outSurface, source.SurfaceGetMaterial(surface));
+                    cutaway.SurfaceSetMaterial(outSurface, entry.Node.GetActiveMaterial(surface) ?? source.SurfaceGetMaterial(surface));
                 }
                 entry = (entry.Node, entry.Exterior, cutaway);
                 _ju52Cutaways[idx] = entry;
             }
-            entry.Node.Mesh = active ? entry.Cockpit : entry.Exterior;
+            SwapMeshPreservingOverrides(entry.Node, active ? entry.Cockpit! : entry.Exterior, active);
         }
     }
 

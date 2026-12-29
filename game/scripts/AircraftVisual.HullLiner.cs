@@ -32,7 +32,7 @@ public sealed partial class AircraftVisual : Node3D
     /// Draws the inside of the skin in the outside view, as a second pass of the airframe material. The
     /// damaged material (airframe_damaged.gdshader) replaces that material and draws its own inside.
     /// </summary>
-    private static void AddHullInside(BaseMaterial3D airframe)
+    private static void AddHullInside(Material airframe)
     {
         if (HullLinerDisabledForDiagnostics)
         {
@@ -150,14 +150,14 @@ public sealed partial class AircraftVisual : Node3D
             var eye = new Vector3(x, y, z);
             string id = _aircraftId;
             _centreExteriorMesh = centre.Mesh;
-            _centreCockpitMesh = WithoutTriangles(centre.Mesh, (a, b, c) =>
+            _centreCockpitMesh = WithoutTriangles(centre, centre.Mesh, (a, b, c) =>
                 FacesIntoCockpit(a, b, c, eye)
                 || (id == "p51d-25" && InMustangWindscreenBay(a) && InMustangWindscreenBay(b) && InMustangWindscreenBay(c))
                 || (id == "me163-b1a" && (InKometCockpitWell(a) || InKometCockpitWell(b) || InKometCockpitWell(c))));
         }
         if (_centreCockpitMesh is not null)
         {
-            centre.Mesh = active ? _centreCockpitMesh : _centreExteriorMesh;
+            SwapMeshPreservingOverrides(centre, active ? _centreCockpitMesh : _centreExteriorMesh!, active);
         }
     }
 
@@ -210,7 +210,7 @@ public sealed partial class AircraftVisual : Node3D
     private Mesh? _centreExteriorMesh;
     private Mesh? _centreCockpitMesh;
 
-    private static ArrayMesh WithoutTriangles(Mesh source, Func<Vector3, Vector3, Vector3, bool> drop)
+    private static ArrayMesh WithoutTriangles(MeshInstance3D owner, Mesh source, Func<Vector3, Vector3, Vector3, bool> drop)
     {
         var result = new ArrayMesh();
         for (int s = 0; s < source.GetSurfaceCount(); s++)
@@ -235,14 +235,15 @@ public sealed partial class AircraftVisual : Node3D
             arrays[(int)Mesh.ArrayType.Index] = kept.ToArray();
             int surface = result.GetSurfaceCount();
             result.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
-            result.SurfaceSetMaterial(surface, source.SurfaceGetMaterial(s));
+            result.SurfaceSetMaterial(surface, owner.GetActiveMaterial(s) ?? source.SurfaceGetMaterial(s));
         }
         return result;
     }
 
     private bool IsHullSkin(MeshInstance3D node, Mesh mesh, int surface) =>
         HullSkinModel.IsHullSkin(
-            node.Name, node.GetParent() == _model ? null : node.GetParent().Name, mesh.SurfaceGetMaterial(surface)?.ResourceName);
+            node.Name, node.GetParent() == _model ? null : node.GetParent().Name,
+            (node.GetActiveMaterial(surface) ?? mesh.SurfaceGetMaterial(surface))?.ResourceName);
 
     private bool HasHullSkin(MeshInstance3D node)
     {

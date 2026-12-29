@@ -341,18 +341,18 @@ public sealed partial class AircraftVisual : Node3D
     private void EnsureFractureMaterialsInstalled()
     {
         if (_fractureMaterialsInstalled || _fractureShaderMissing) return;
-        Shader? shader = ResourceLoader.Load<Shader>("res://assets/shaders/airframe_damaged.gdshader");
+        Shader? shader = EnsureDamagedPbrShader();
         if (shader is null) { _fractureShaderMissing = true; return; }
         _fractureMaterialsInstalled = true;
         _damageMaterials = new List<ShaderMaterial>(4);
         _savedSurfaceMaterials = new List<SavedSurfaceMaterial>(16);
-        var clonedBySource = new Dictionary<StandardMaterial3D, ShaderMaterial>();
+        var clonedBySource = new Dictionary<Material, ShaderMaterial>();
         if (_model is not null) InstallFractureMaterialsRecursive(_model, shader, clonedBySource);
         for (int i = 0; i < _lods.Count; i++) InstallFractureMaterialsRecursive(_lods[i], shader, clonedBySource);
     }
 
     private void InstallFractureMaterialsRecursive(
-        Node node, Shader shader, Dictionary<StandardMaterial3D, ShaderMaterial> clonedBySource)
+        Node node, Shader shader, Dictionary<Material, ShaderMaterial> clonedBySource)
     {
         string name = node.Name.ToString();
         if (IsExcludedDamageShaderSubtree(name)) return;
@@ -370,20 +370,20 @@ public sealed partial class AircraftVisual : Node3D
                 mi.SetInstanceShaderParameter(DmgMeshOrigin, mi.Transform.Origin);
                 mi.SetInstanceShaderParameter(DmgMeshRotation, new Vector4(q.X, q.Y, q.Z, q.W));
             }
-            if (mi.MaterialOverride is StandardMaterial3D ovStd && IsExteriorDamageableMaterial(ovStd, hardware))
+            if (mi.MaterialOverride is Material ovMat && IsExteriorDamageableSource(ovMat, hardware))
             {
-                _savedSurfaceMaterials!.Add(new SavedSurfaceMaterial(mi, -1, ovStd));
-                mi.MaterialOverride = GetOrCloneDamageMaterial(shader, ovStd, clonedBySource);
+                _savedSurfaceMaterials!.Add(new SavedSurfaceMaterial(mi, -1, ovMat));
+                mi.MaterialOverride = GetOrCloneDamageMaterial(shader, ovMat, clonedBySource);
             }
             else if (mi.MaterialOverride is null)
             {
                 int surfCount = mesh.GetSurfaceCount();
                 for (int s = 0; s < surfCount; s++)
                 {
-                    if (mi.GetActiveMaterial(s) is StandardMaterial3D surfStd && IsExteriorDamageableMaterial(surfStd, hardware))
+                    if (mi.GetActiveMaterial(s) is Material surfMat && IsExteriorDamageableSource(surfMat, hardware))
                     {
                         _savedSurfaceMaterials!.Add(new SavedSurfaceMaterial(mi, s, mi.GetSurfaceOverrideMaterial(s)));
-                        mi.SetSurfaceOverrideMaterial(s, GetOrCloneDamageMaterial(shader, surfStd, clonedBySource));
+                        mi.SetSurfaceOverrideMaterial(s, GetOrCloneDamageMaterial(shader, surfMat, clonedBySource));
                     }
                 }
             }
@@ -392,29 +392,44 @@ public sealed partial class AircraftVisual : Node3D
         for (int i = 0; i < childCount; i++) InstallFractureMaterialsRecursive(node.GetChild(i), shader, clonedBySource);
     }
 
+    private static bool IsExteriorDamageableSource(Material mat, bool hardware) =>
+        mat is ShaderMaterial sm
+            ? IsExteriorPbrShader(sm.Shader)
+            : mat is StandardMaterial3D std && IsExteriorDamageableMaterial(std, hardware);
+
     private ShaderMaterial GetOrCloneDamageMaterial(
-        Shader shader, StandardMaterial3D src, Dictionary<StandardMaterial3D, ShaderMaterial> cache)
+        Shader shader, Material src, Dictionary<Material, ShaderMaterial> cache)
     {
         if (cache.TryGetValue(src, out ShaderMaterial? existing)) return existing;
-        var mat = new ShaderMaterial
+        ShaderMaterial mat;
+        if (src is ShaderMaterial srcShader)
         {
-            Shader = shader,
-            ResourceName = string.IsNullOrEmpty(src.ResourceName) ? "airframe_damaged" : src.ResourceName + "_damaged",
-        };
-        mat.SetShaderParameter(DmgAlbedoColor, src.AlbedoColor);
-        mat.SetShaderParameter(DmgRoughnessVal, src.Roughness);
-        mat.SetShaderParameter(DmgMetallicVal, src.Metallic);
-        mat.SetShaderParameter(DmgNormalScale, src.NormalEnabled ? src.NormalScale : 1.0f);
-
-        mat.SetShaderParameter(DmgHasAlbedoTex, src.AlbedoTexture is not null);
-        if (src.AlbedoTexture is not null) mat.SetShaderParameter(DmgAlbedoTex, src.AlbedoTexture);
-        Texture2D? normalTex = src.NormalEnabled ? src.NormalTexture : null;
-        mat.SetShaderParameter(DmgHasNormalTex, normalTex is not null);
-        if (normalTex is not null) mat.SetShaderParameter(DmgNormalTex, normalTex);
-        mat.SetShaderParameter(DmgHasRoughnessTex, src.RoughnessTexture is not null);
-        if (src.RoughnessTexture is not null) mat.SetShaderParameter(DmgRoughnessTex, src.RoughnessTexture);
-        mat.SetShaderParameter(DmgHasMetallicTex, src.MetallicTexture is not null);
-        if (src.MetallicTexture is not null) mat.SetShaderParameter(DmgMetallicTex, src.MetallicTexture);
+            // Already a Spec 0080 exterior PBR material: duplicate to keep all textures & finish uniforms
+            // bit-identical; keep cull_back intact shader until a part actually detaches.
+            mat = (ShaderMaterial)srcShader.Duplicate();
+            if (ReferenceEquals(srcShader.Shader, EnsureExteriorPbrShader())
+                && (_cachedDamageState is null || _cachedDamageState.DetachedMask == 0u))
+            {
+                mat.Shader = srcShader.Shader;
+                mat.NextPass = srcShader.NextPass;
+            }
+            else
+            {
+                mat.Shader = shader;
+                mat.NextPass = null;
+            }
+            mat.ResourceName = string.IsNullOrEmpty(src.ResourceName) ? "airframe_damaged" : src.ResourceName + "_damaged";
+        }
+        else
+        {
+            StandardMaterial3D std = (StandardMaterial3D)src;
+            mat = new ShaderMaterial
+            {
+                Shader = shader,
+                ResourceName = string.IsNullOrEmpty(src.ResourceName) ? "airframe_damaged" : src.ResourceName + "_damaged",
+            };
+            CopyStandardToExteriorPbr(mat, std, ExteriorSurfaceRole.PaintedHardware, in _exteriorFinishParams);
+        }
 
         cache[src] = mat;
         _damageMaterials!.Add(mat);
@@ -447,9 +462,20 @@ public sealed partial class AircraftVisual : Node3D
         Vector4 scorch = new(u.DamageScorch.X, u.DamageScorch.Y, u.DamageScorch.Z, u.DamageScorch.W);
         Vector4 panel = new(u.PanelDamage.X, u.PanelDamage.Y, u.PanelDamage.Z, u.PanelDamage.W);
         (Vector3[] wireFrom, Vector3[] wireTo, int wires) = LostWires(u.DetachedMask);
+        Shader? intactShader = EnsureExteriorPbrShader();
+        Shader? fractureShader = EnsureDamagedPbrShader();
         for (int i = 0; i < _damageMaterials.Count; i++)
         {
             ShaderMaterial mat = _damageMaterials[i];
+            if (u.DetachedMask != 0u && fractureShader is not null && !ReferenceEquals(mat.Shader, fractureShader))
+            {
+                mat.Shader = fractureShader;
+                mat.NextPass = null;
+            }
+            else if (u.DetachedMask == 0u && intactShader is not null && mat.NextPass is not null && !ReferenceEquals(mat.Shader, intactShader))
+            {
+                mat.Shader = intactShader;
+            }
             mat.SetShaderParameter(DmgLostWireCount, wires);
             if (wires > 0) { mat.SetShaderParameter(DmgLostWireFrom, wireFrom); mat.SetShaderParameter(DmgLostWireTo, wireTo); }
             mat.SetShaderParameter(DmgDetachedMask, u.DetachedMask); mat.SetShaderParameter(DmgWingCutX, wingCut);

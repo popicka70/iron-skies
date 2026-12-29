@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode cull_disabled, shadows_disabled;
 
 #include "res://assets/shaders/cockpit_rigid.gdshaderinc"
+#include "res://assets/shaders/atmosphere.gdshaderinc"
 
 // Shared optical combiner & cockpit glass shader across the 25 non-Spitfire-IX aircraft.
 // Models physical dielectric Schlick Fresnel sky/horizon reflection, thin chamfered
@@ -30,6 +31,31 @@ uniform float env_moon_illum = 0.0;
 
 varying vec3 vertex_local;
 varying vec3 eye_local;
+
+float cg_hash3(vec3 p) {
+	p = fract(p * vec3(0.1031, 0.1030, 0.0973));
+	p += dot(p, p.yxz + 33.33);
+	return fract((p.x + p.y) * p.z);
+}
+
+float cg_vnoise(vec3 p) {
+	vec3 i = floor(p);
+	vec3 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	float n000 = cg_hash3(i);
+	float n100 = cg_hash3(i + vec3(1.0, 0.0, 0.0));
+	float n010 = cg_hash3(i + vec3(0.0, 1.0, 0.0));
+	float n110 = cg_hash3(i + vec3(1.0, 1.0, 0.0));
+	float n001 = cg_hash3(i + vec3(0.0, 0.0, 1.0));
+	float n101 = cg_hash3(i + vec3(1.0, 0.0, 1.0));
+	float n011 = cg_hash3(i + vec3(0.0, 1.0, 1.0));
+	float n111 = cg_hash3(i + vec3(1.0, 1.0, 1.0));
+	return mix(
+		mix(mix(n000, n100, f.x), mix(n010, n110, f.x), f.y),
+		mix(mix(n001, n101, f.x), mix(n011, n111, f.x), f.y),
+		f.z
+	);
+}
 
 void vertex() {
 	MODELVIEW_MATRIX[3] = cockpit_rigid_origin(MODELVIEW_MATRIX[3]);
@@ -89,6 +115,29 @@ void fragment() {
 		: mix(sky_horizon * 0.72, ground_col, pow(clamp(-elev, 0.0, 1.0), 0.45));
 	float horiz_band = exp(-pow(elev / 0.16, 2.0)) * (0.20 + 0.14 * env_low_sun) * mix(1.0, 0.28, env_night);
 	env_col += horiz_glint_col * horiz_band + env_sun_color * sun_glint + vec3(0.76, 0.84, 0.98) * moon_glint;
+
+	// Couple live physical atmosphere sky/cloud reflections on canopy panes (keep reflector combiner clear).
+	if (!reflector && atmo_range.w > 0.0) {
+		vec3 phys_sky = atmo_mirrored(refl_world);
+		vec3 phys_mapped = phys_sky / (vec3(1.0) + phys_sky * 0.72);
+		vec3 phys_col = elev >= 0.0
+			? phys_mapped
+			: mix(phys_mapped * 0.68, ground_col * mix(1.0, 0.30, env_night), pow(clamp(-elev, 0.0, 1.0), 0.45));
+		env_col = mix(env_col, phys_col + env_sun_color * sun_glint + vec3(0.76, 0.84, 0.98) * moon_glint, 0.62);
+	}
+
+	// Ultra-subtle sun-facing Perspex micro-scratches on non-reflector glass only (reflector optics stay clear).
+	float sun_scratch = 0.0;
+	if (!reflector && env_night < 0.85) {
+		vec3 view_world = normalize((INV_VIEW_MATRIX * vec4(-v, 0.0)).xyz);
+		float toward_sun = pow(max(dot(view_world, normalize(env_sun_dir)), 0.0), 6.0) * (1.0 - env_night);
+		if (toward_sun > 0.008) {
+			vec3 p_a = vec3(vertex_local.x * 190.0 + vertex_local.y * 55.0, vertex_local.y * 16.0, vertex_local.z * 140.0);
+			vec3 p_b = vec3(vertex_local.x * 42.0 - vertex_local.z * 175.0, vertex_local.y * 165.0, vertex_local.z * 18.0);
+			float sc = max(smoothstep(0.85, 0.97, cg_vnoise(p_a)), smoothstep(0.86, 0.98, cg_vnoise(p_b)));
+			sun_scratch = clamp(sc * toward_sun * 0.12, 0.0, 0.24);
+		}
+	}
 
 	// Thin chamfered green-cyan optical border edge (~1.4% UV border, never a thick grey box).
 	float uv_border = min(min(UV.x, 1.0 - UV.x), min(UV.y, 1.0 - UV.y));
@@ -174,7 +223,8 @@ void fragment() {
 		EMISSION = env_col * (env_refl_strength * fresnel)
 			+ vec3(1.55, 0.50, 0.08) * (mark * dawn_dim);
 	} else {
-		ALPHA = clamp(opacity + 0.24 * fresnel, 0.0, 0.42);
-		EMISSION = env_col * (env_refl_strength * mix(0.65, 1.15, clamp(fresnel * 1.4, 0.0, 1.0)));
+		ALPHA = clamp(opacity + 0.24 * fresnel + sun_scratch * 0.36, 0.0, 0.42);
+		EMISSION = env_col * (env_refl_strength * mix(0.65, 1.15, clamp(fresnel * 1.4, 0.0, 1.0)))
+			+ env_sun_color * (sun_scratch * 1.05);
 	}
 }

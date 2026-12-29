@@ -501,12 +501,12 @@ public sealed partial class AircraftVisual : Node3D
                     arrays[(int)Mesh.ArrayType.Index] = retained.ToArray();
                     int outSurface = cutaway.GetSurfaceCount();
                     cutaway.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
-                    cutaway.SurfaceSetMaterial(outSurface, source.SurfaceGetMaterial(surface));
+                    cutaway.SurfaceSetMaterial(outSurface, entry.Node.GetActiveMaterial(surface) ?? source.SurfaceGetMaterial(surface));
                 }
                 entry = (entry.Node, entry.Exterior, cutaway);
                 _bombBayCutaways[idx] = entry;
             }
-            entry.Node.Mesh = active ? entry.BayCutaway : entry.Exterior;
+            SwapMeshPreservingOverrides(entry.Node, active ? entry.BayCutaway! : entry.Exterior, active);
         }
     }
 
